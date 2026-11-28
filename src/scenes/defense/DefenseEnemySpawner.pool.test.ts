@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { DataStore, EnemyDef } from "../../core/data/DataStore";
 import { fakeGameObject } from "../../test/fakeScene";
 import { shippedEnemyCombat } from "../../test/shippedEnemyCombat";
-import { spawnDefenseEnemyAt } from "./DefenseEnemySpawner";
+import { poolDefenseEnemy, spawnDefenseEnemyAt } from "./DefenseEnemySpawner";
 
 const gruntDef: EnemyDef = {
   behavior: "meleeChaser",
@@ -105,6 +105,8 @@ describe("spawnDefenseEnemyAt pool", () => {
     dead.damageable.alive = false;
     dead.damageable.onDeath?.();
     host.enemies.length = 0;
+    // Death retires the shell; leaving the live list returns it to the pool.
+    poolDefenseEnemy(host, dead);
     expect(dead.sprite.setActive).toHaveBeenCalledWith(false);
     expect(dead.nameplate.container.setVisible).toHaveBeenCalledWith(false);
 
@@ -112,6 +114,37 @@ describe("spawnDefenseEnemyAt pool", () => {
     expect(host.enemies).toHaveLength(1);
     expect(host.enemies[0]!.sprite).toBe(firstSprite);
     expect(host.enemies[0]!.damageable.alive).toBe(true);
+  });
+
+  it("pools a dead shell only after it leaves the live list", () => {
+    const host = mockHost();
+    spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
+    const first = host.enemies[0]!;
+    first.damageable.alive = false;
+    first.damageable.onDeath?.();
+
+    // Still listed, so the next spawn must build a fresh shell.
+    spawnDefenseEnemyAt(host, 10, 10, gruntDef, "grunt");
+    expect(host.enemies[0]).toBe(first);
+    expect(host.enemies[1]!.sprite).not.toBe(first.sprite);
+
+    // Once it leaves the list and is pooled, that shell is reused.
+    host.enemies.splice(0, 1);
+    poolDefenseEnemy(host, first);
+    spawnDefenseEnemyAt(host, 20, 20, gruntDef, "grunt");
+    expect(host.enemies[1]!.sprite).toBe(first.sprite);
+  });
+
+  it("skips a pooled shell that is somehow still listed", () => {
+    const host = mockHost();
+    spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
+    const listed = host.enemies[0]!;
+    // Force the state the release order is meant to prevent.
+    poolDefenseEnemy(host, listed);
+
+    spawnDefenseEnemyAt(host, 10, 10, gruntDef, "grunt");
+    expect(host.enemies).toHaveLength(2);
+    expect(host.enemies[1]).not.toBe(listed);
   });
 
   it("recycles a playing swing when a reconfigured pooled enemy dies", () => {
@@ -128,6 +161,7 @@ describe("spawnDefenseEnemyAt pool", () => {
     const shell = host.enemies[0]!;
     shell.damageable.onDeath?.();
     host.enemies.length = 0;
+    poolDefenseEnemy(host, shell);
 
     spawnDefenseEnemyAt(host, 10, 10, def, "grunt");
     const respawned = host.enemies[0]!;

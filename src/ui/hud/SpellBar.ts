@@ -12,6 +12,7 @@ import {
   createTouchButton,
   interactiveObjectScreenRect,
 } from "../touch/touchButton";
+import { buttonTapPoint } from "../panels/panelE2E";
 import { readSafeInsets, spellBarSlotCenter } from "../layout/screenLayout";
 import { frameTouchButton } from "../layout/uiFrame";
 import { uiTextStyle } from "../layout/uiTextStyle";
@@ -276,15 +277,9 @@ export class SpellBar {
   e2eSlotTapCenters(): { index: number; x: number; y: number }[] {
     const centers: { index: number; x: number; y: number }[] = [];
     for (let i = 0; i < this.slotChrome.length; i++) {
-      const r = interactiveObjectScreenRect(
-        this.slotChrome[i]!.button.container,
-      );
-      if (!r) continue;
-      centers.push({
-        index: i,
-        x: r.x + r.width / 2,
-        y: r.y + r.height / 2,
-      });
+      const point = buttonTapPoint(this.slotChrome[i]!.button.container);
+      if (!point) continue;
+      centers.push({ index: i, ...point });
     }
     return centers;
   }

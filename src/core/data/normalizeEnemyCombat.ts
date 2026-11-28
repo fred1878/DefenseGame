@@ -2,6 +2,7 @@ import { finalizeEnemyMeleeFxTiming } from "../../combat/fx/meleeFxTiming";
 import {
   ConfigLoadError,
   optionalFiniteNumber,
+  requireBoolean,
   requireNumberFields,
   requireRecord,
 } from "./configValidation";
@@ -170,13 +171,6 @@ function section<T extends Record<string, number>>(
 ): T {
   const block = requireRecord(raw, path);
   return requireNumberFields(block, keys, path) as T;
-}
-
-function requireBoolean(value: unknown, path: string): boolean {
-  if (typeof value !== "boolean") {
-    throw new ConfigLoadError(`Expected boolean at ${path}`);
-  }
-  return value;
 }
 
 /** Boot-required keys for `attackMovement` on phased attack kits. */

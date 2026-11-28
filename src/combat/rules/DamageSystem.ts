@@ -31,6 +31,11 @@ export type Damageable = {
     source?: string,
   ) => void;
   onHealed?: (amount: number) => void;
+  /**
+   * A hit was ignored by gear (aegis) instead of costing HP. The scene plays
+   * the block cue and floater from here, since no damage number is drawn.
+   */
+  onBlocked?: (flavor: DamageFlavor) => void;
 };
 
 /** Scales a hit the player deals (gear `execute` / `wallbond`). */
@@ -40,12 +45,16 @@ export type DamageDealtModifier = (
   source?: string,
 ) => number;
 
-/** Decides what a hit on the player does (gear `aegis`); `damage` 0 blocks it. */
+/**
+ * Decides what a hit on the player does (gear `aegis`). `blocked: true` means
+ * the hit was ignored: no HP is lost and `onBlocked` fires instead of
+ * `onDamaged`, so the scene can show the block cue.
+ */
 export type PlayerHitResolver = (
   amount: number,
   /** Id of the melee enemy that dealt it; unset for shots and splash. */
   meleeAttackerId?: string,
-) => { damage: number };
+) => { damage: number; blocked?: boolean };
 
 let damageDealtModifier: DamageDealtModifier | null = null;
 let playerHitResolver: PlayerHitResolver | null = null;
@@ -79,7 +88,12 @@ export function applyDamage(
     ? damageDealtModifier(target, amount, source)
     : amount;
   if (target.team === "player" && playerHitResolver) {
-    dealt = playerHitResolver(dealt, meleeAttackerId).damage;
+    const resolved = playerHitResolver(dealt, meleeAttackerId);
+    dealt = resolved.damage;
+    if (resolved.blocked === true) {
+      target.onBlocked?.(flavor);
+      return;
+    }
   }
   if (dealt <= 0) return;
   target.hp = Math.max(0, target.hp - dealt);

@@ -13,7 +13,7 @@ import { SpellBarSortPanel } from "../../ui/panels/SpellBarSortPanel";
 import { TownDefenseLoadingOverlay } from "../../ui/panels/TownDefenseLoadingOverlay";
 import { getGearCatalog } from "../../gear/gearCatalog";
 import { getLootConfig } from "../../gear/loot";
-import { createRng, randomSeed } from "../../gear/rng";
+import { createRng, randomSeed } from "../../core/rng";
 import {
   defaultShopContext,
   ensureShopStock,

@@ -1,4 +1,3 @@
-import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
   assertPvfxClipReady,
@@ -6,6 +5,7 @@ import {
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import { worldDisplayPx } from "../../config/worldScale";
+import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -25,17 +25,19 @@ export function playShadowformCastFx(
     PVFX_ANIM.shadowCast,
     "shadowform buff start",
   );
-  const reg = scene.registry;
-  const display = worldDisplayPx(SHADOW_CAST_DISPLAY_PX, reg);
-  const sprite = scene.add
-    .sprite(worldX, worldY, PVFX_TEXTURE.shadowCast)
-    .setDepth(DEPTH)
-    .setBlendMode(Phaser.BlendModes.ADD)
-    .setAlpha(SHADOW_CAST_ALPHA)
-    .setDisplaySize(display, display)
-    .play(PVFX_ANIM.shadowCast);
-  registerWorldDraw?.(sprite);
-  sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
-    sprite.destroy();
-  });
+  const display = worldDisplayPx(SHADOW_CAST_DISPLAY_PX, scene.registry);
+  spawnOneShotSpriteFx(
+    scene,
+    {
+      texture: PVFX_TEXTURE.shadowCast,
+      anim: PVFX_ANIM.shadowCast,
+      x: worldX,
+      y: worldY,
+      depth: DEPTH,
+      alpha: SHADOW_CAST_ALPHA,
+      width: display,
+      height: display,
+    },
+    registerWorldDraw,
+  );
 }

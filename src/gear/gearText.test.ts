@@ -40,6 +40,15 @@ const inst = (
 });
 
 describe("gearText labels", () => {
+  it("shows authored aegis charges in the mechanic line", () => {
+    expect(mechanicLabel({ kind: "aegis", cooldownMs: 5000 })).toBe(
+      "First hit taken ignored · back after 5s",
+    );
+    expect(mechanicLabel({ kind: "aegis", cooldownMs: 8000, charges: 3 })).toBe(
+      "First 3 hits taken ignored · one back every 8s",
+    );
+  });
+
   it("formats modifiers, procs and spell names", () => {
     expect(modifierLabel({ stat: "armour", value: 12 })).toBe("+12 Armour");
     expect(modifierLabel({ stat: "attackSpeedPct", value: -5 })).toBe(
@@ -163,7 +172,11 @@ describe("gearText labels", () => {
       "6 damage back to melee attackers",
     );
     expect(mechanicLabel({ kind: "aegis", cooldownMs: 8000 })).toBe(
-      "First hit taken ignored · recharges after 8s unhit",
+      "First hit taken ignored · back after 8s",
+    );
+    // Authored charges are named, and each comes back on its own timer.
+    expect(mechanicLabel({ kind: "aegis", cooldownMs: 8000, charges: 2 })).toBe(
+      "First 2 hits taken ignored · one back every 8s",
     );
     expect(
       mechanicLabel({ kind: "spellEcho", chancePct: 25, powerPct: 50 }),

@@ -1,4 +1,3 @@
-import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import type { SpellDefinition } from "../../content/spells";
 import {
@@ -6,6 +5,7 @@ import {
   PVFX_ANIM,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
+import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const RING_DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -67,16 +67,20 @@ export function showFireNovaRingFx(
     "fire_nova",
   );
   const { width, height } = flameRingDisplaySize(blastRadiusPx);
-  const sprite = scene.add
-    .sprite(centerX, centerY, PVFX_TEXTURE.flameRing)
-    .setDepth(RING_DEPTH)
-    .setBlendMode(Phaser.BlendModes.ADD)
-    .setAlpha(0.96)
-    .setOrigin(FLAME_RING_ORIGIN_X, FLAME_RING_ORIGIN_Y)
-    .setDisplaySize(width, height)
-    .play(PVFX_ANIM.flameRing);
-  registerWorldDraw?.(sprite);
-  sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () =>
-    sprite.destroy(),
+  spawnOneShotSpriteFx(
+    scene,
+    {
+      texture: PVFX_TEXTURE.flameRing,
+      anim: PVFX_ANIM.flameRing,
+      x: centerX,
+      y: centerY,
+      depth: RING_DEPTH,
+      alpha: 0.96,
+      width,
+      height,
+      originX: FLAME_RING_ORIGIN_X,
+      originY: FLAME_RING_ORIGIN_Y,
+    },
+    registerWorldDraw,
   );
 }

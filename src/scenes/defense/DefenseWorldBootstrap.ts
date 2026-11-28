@@ -12,6 +12,7 @@ import {
   defenseObstacleSpriteDisplayPosition,
 } from "../../config";
 import { flashSpriteTint } from "../../combat/fx/HitFlash";
+import { playBlockedHitSfx } from "../../audio/blockedHitSfx";
 import { Player } from "../../entities/Player";
 import { DamageNumberFx } from "./DamageNumberFx";
 import { worldUnit } from "../../config/worldScale";
@@ -83,6 +84,14 @@ export function bootstrapDefenseWorld(
     flashSpriteTint(scene, player.sprite, flavor);
     damageNumbers.floatFromSource(player.damageable.id, player.sprite, amount, {
       flavor,
+    });
+  };
+  // Aegis blocks cost no HP, so the damage path never reaches `onDamaged`:
+  // show the word where the number would be and play the armour clank.
+  player.damageable.onBlocked = () => {
+    playBlockedHitSfx(scene);
+    damageNumbers.floatFromSource(player.damageable.id, player.sprite, 1, {
+      blocked: true,
     });
   };
   player.damageable.onHealed = (amount) => {

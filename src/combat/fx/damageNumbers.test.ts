@@ -35,6 +35,11 @@ describe("damageNumberKindFromSource", () => {
     expect(damageNumberKindFromSource({ flavor: "poison" })).toBe("poison");
     expect(damageNumberKindFromSource({ flavor: "plague" })).toBe("poison");
     expect(damageNumberKindFromSource({ heal: true })).toBe("heal");
+    expect(damageNumberKindFromSource({ blocked: true })).toBe("blocked");
+  });
+
+  it("shows the word for a blocked hit instead of an amount", () => {
+    expect(formatDamageNumberText(1, "blocked")).toBe("BLOCKED");
   });
 
   it("treats missing or unknown flavors as physical", () => {

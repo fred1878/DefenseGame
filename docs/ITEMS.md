@@ -34,15 +34,20 @@ allowed, and how strong affix values are. It also raises the price.
    A unique fits when its `itemLevel` ≤ the ilvl and its base matches the rolled
    type; its item level is the rolled one (never below the unique's own level),
    and it keeps its authored stats and price. When the roll hits but no unique
-   fits, the item stays a normal item of that rarity. A chance of **100**
-   makes the rarity unique-only: it is skipped (weight 0) when no unique fits,
-   so legendary falls back to epic.
-   **Roll source moves those odds.** `uniqueChanceBySource` is a percent
-   modifier applied to the rarity's chance after the roll is drawn: night
-   drops are unchanged (0), trader stock rolls at +30% (a 20% magic roll
-   becomes 26%) and blacksmith masterworks at −50% (20% becomes 10%). The
-   result is clamped to 0–100, and the trader's plain catalogue rows are
-   commons, so the bonus only shows on its rolled stock and rerolls.
+   fits, the item stays a normal item of that rarity — the rarity is never
+   traded down to keep it unique-only. A chance of **100** therefore means every
+   roll of that rarity tries for a unique, and a guaranteed-unique rarity with
+   nothing that fits still rolls a plain item of itself.
+   **Roll source moves those odds.** `uniqueChanceBySource` is a
+   multiplicative percent modifier applied to the rarity's chance after the
+   roll is drawn: night drops are unchanged (0), trader stock rolls at +30% (a
+   20% magic roll becomes 26%) and blacksmith masterworks at −50% (20% becomes
+   10%, rare 30% becomes 15%, epic 45% becomes 22.5%). The result is clamped to
+   0–100, and the trader's plain catalogue rows are commons, so the bonus only
+   shows on its rolled stock and rerolls. The modifier changes only how often a
+   rarity turns into a unique, never which rarity the item ends up as: the
+   blacksmith's −50% can make a legendary unique roll miss, and that miss is a
+   plain legendary, not a lower tier.
 
 | Unique tier | Uniques | From ilvl | Price |
 |---|---|---|---|
@@ -140,7 +145,11 @@ The taper is linear between `outdatedBaseStartLevels` (4, weight
   armour's. Stat text is always the body colour, so only the roll is coloured;
   element stats and procs keep their element colour on the line's icon. Affix
   stats are bold and base stats are plain, so the two read differently at a
-  glance.
+  glance. Cards and the night-end rows grow their stat line to fit the item
+  (nothing is dropped by a fixed number of slots) and use the short proc
+  wording ("Burn 4/s") so the rolled number survives the line; what still does
+  not fit is trimmed with "…". The detail box spells procs out in full
+  ("10% on hit: Burn 4/s for 3s").
 - **Top 5% rounding.** A roll in the top 5% (the perfect band) is rounded up to
   the tier's maximum, so a perfect roll always reads as its best value.
 - **Top-roll glow.** An item whose rolls put at least two affixes in the
@@ -237,18 +246,33 @@ Uniques can carry `mechanics` rows next to their stats and procs.
 thorns flat, echo chance (capped 100%) and echo power, execute window (capped
 100%) and bonus, wallbond damage, and flurry / momentum per-stack plus max
 stacks all sum. Only timers and the wallbond radius keep their largest value
-(a longer window or a wider "near the wall" zone is not a magnitude), and each
-extra aegis item adds one ignored hit that recharges together.
+(a longer window or a wider "near the wall" zone is not a magnitude). Aegis
+authored `charges` (default 1) sum across pieces, and the whole stack shares the
+**shortest** authored `cooldownMs`, so a slow piece never lengthens a fast one's
+recharge.
 
-| Kind | Fields | Effect | Where it hooks |
-|---|---|---|---|
-| `thorns` | `flat` | Flat damage back to a **melee** attacker on every hit taken; shots and lobbed blasts never trigger it | hit-on-player resolver (reflects to `meleeAttackerId`, which only melee swings pass) |
-| `aegis` | `cooldownMs` | The first hit taken is ignored; re-arms after that long without a hit (blocked hits do not count as being hit). Each stacked piece adds one charge | hit-on-player resolver, returns 0 damage |
-| `spellEcho` | `chancePct`, `powerPct` | A cast spell resolves a second time at `powerPct` | `DefenseSpellDirector.resolveSpellEffect` (no blinks, walls, buffs or channels) |
-| `execute` | `belowPct`, `bonusPct` | Extra damage to enemies at or below `belowPct` health | damage-dealt modifier |
-| `momentum` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per kill, decaying | enemy `onDeath` |
-| `wallbond` | `rangeWu`, `damagePct` | Extra damage while within range of the wall | damage-dealt modifier + per-frame proximity |
-| `flurry` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per weapon hit, decaying | `onWeaponHit` |
+**Aegis cycle.** With `charges: 3` and `cooldownMs: 5000` the shield starts at
+three charges. Spend one at t=0 and a charge returns at t=5000 even if you are
+hit again at t=100; spend all three at t=0/100/200 and the charges come back at
+5000, 10000 and 15000, one timer after another. There is no "quiet period":
+damage taken, blocked hits and kills never delay a recharge, and an idle shield
+tops itself up on the frame tick. A charge spent the moment it returns starts
+its own cooldown then, so the steady state is one blocked hit per `cooldownMs`
+per charge.
+
+| Kind | Fields | Effect | Stacks | Where it hooks |
+|---|---|---|---|---|
+| `thorns` | `flat` | Flat damage back to a **melee** attacker on every hit taken, including one an aegis charge blocked (the hit still happened); shots and lobbed blasts never trigger it | `flat` adds | hit-on-player resolver queues it (`gearFlushThorns` lands it right after the enemy loop, so a thorns kill never frees a pooled enemy mid-iteration) |
+| `aegis` | `cooldownMs`, `charges` (optional, default 1, integer ≥ 1) | A run starts with `charges` hits ignored. Each spent charge starts regenerating **immediately** and comes back `cooldownMs` later; if the shield is still short, the next recharge begins the instant the previous one lands. Being hit or blocking never resets that timer. A blocked hit shows `BLOCKED` where the damage number would be and plays the armour clank | `charges` add (unset counts as 1); `cooldownMs` is the **shortest** authored value, since every charge shares that timer | hit-on-player resolver, `blocked` outcome → `onBlocked` |
+| `spellEcho` | `chancePct`, `powerPct` | A cast spell resolves a second time at `powerPct` | `chancePct` adds (capped at 100), `powerPct` adds | `DefenseSpellDirector.resolveSpellEffect` (no blinks, walls, buffs or channels) |
+| `execute` | `belowPct`, `bonusPct` | Extra damage to enemies at or below `belowPct` health | `belowPct` adds (capped at 100), `bonusPct` adds | damage-dealt modifier |
+| `momentum` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per kill, decaying | `perStackPct` and `maxStacks` add; `durationMs` is the **longest** | enemy `onDeath` |
+| `wallbond` | `rangeWu`, `damagePct` | Extra damage while within range of the wall | `damagePct` adds; `rangeWu` is the **widest** | damage-dealt modifier + per-frame proximity |
+| `flurry` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per weapon hit, decaying | `perStackPct` and `maxStacks` add; `durationMs` is the **longest** | `onWeaponHit` |
+
+The Stacks column is the contract `mergeMechanics` implements and
+`gearMechanics.test.ts` checks in one table (`MERGE_RULES`, keyed by kind so a
+new mechanic will not compile until its rule and this row exist).
 
 Stacks re-run `effectivePlayerTuning`; attack speed has no `statCaps` ceiling
 any more (§5), so flurry, momentum and Rally add up without a cap

@@ -11,7 +11,7 @@ import { normalizeLoot } from "../core/data/normalizeLoot";
 import { normalizeShops } from "../core/data/normalizeShops";
 import type { SaveGame } from "../core/save/saveTypes";
 import type { ItemInstance } from "../gear/gearTypes";
-import { createRng } from "../gear/rng";
+import { createRng } from "../core/rng";
 import type { ShopContext, ShopId } from "../gear/shops";
 import type { GearPanelContext } from "../ui/gearPanel/gearPanelLogic";
 
