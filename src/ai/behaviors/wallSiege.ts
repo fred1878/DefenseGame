@@ -33,6 +33,7 @@ export const wallSiegeBehavior: EnemyBehavior = (ctx) => {
     worldUnit(aggro, reg),
     ctx.objective ?? "defendWall",
     reg,
+    ctx.playerAggroProbe,
   );
   nav.replanMs = Math.max(0, nav.replanMs - deltaMs);
 

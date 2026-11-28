@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { GAME } from "../../config";
 import {
   DefenseMinimap,
+  MINIMAP_REDRAW_MS,
   defenseMinimapLayout,
   defenseMinimapScreenRect,
   worldToMinimapPoint,
@@ -102,16 +103,22 @@ describe("DefenseMinimap", () => {
       width: 80,
       height: 120,
     };
-    map.draw(layout, 0, 0, [
-      {
-        damageable: { alive: true },
-        sprite: { x: 10, y: 10 },
-      },
-      {
-        damageable: { alive: false },
-        sprite: { x: 20, y: 20 },
-      },
-    ] as EnemyInstance[]);
+    map.draw(
+      layout,
+      0,
+      0,
+      [
+        {
+          damageable: { alive: true },
+          sprite: { x: 10, y: 10 },
+        },
+        {
+          damageable: { alive: false },
+          sprite: { x: 20, y: 20 },
+        },
+      ] as EnemyInstance[],
+      0,
+    );
     // player + one living enemy
     expect(g.fillCircle).toHaveBeenCalledTimes(2);
     map.setVisible(false);
@@ -120,5 +127,39 @@ describe("DefenseMinimap", () => {
     expect(g.clear).toHaveBeenCalled();
     map.destroy();
     expect(g.destroy).toHaveBeenCalled();
+  });
+
+  it("redraws at most once per MINIMAP_REDRAW_MS", () => {
+    const g = mockGfx();
+    const scene = {
+      registry: { get: () => undefined },
+      add: { graphics: () => g },
+      scale: { width: GAME.width, height: GAME.height },
+    } as unknown as Phaser.Scene;
+    const map = new DefenseMinimap(scene);
+    const layout: DefenseMinimapLayout = {
+      x: 10,
+      y: 20,
+      width: 80,
+      height: 120,
+    };
+    const enemies = [
+      { damageable: { alive: true }, sprite: { x: 0, y: 0 } } as EnemyInstance,
+    ];
+
+    map.draw(layout, 0, 0, enemies, 0);
+    expect(g.clear).toHaveBeenCalledTimes(1);
+    map.draw(layout, 1, 1, enemies, MINIMAP_REDRAW_MS - 1);
+    expect(g.clear).toHaveBeenCalledTimes(1);
+    map.draw(layout, 2, 2, enemies, MINIMAP_REDRAW_MS);
+    expect(g.clear).toHaveBeenCalledTimes(2);
+    map.draw(layout, 3, 3, enemies, MINIMAP_REDRAW_MS * 1.5);
+    expect(g.clear).toHaveBeenCalledTimes(2);
+    map.draw(layout, 4, 4, enemies, MINIMAP_REDRAW_MS * 2);
+    expect(g.clear).toHaveBeenCalledTimes(3);
+
+    map.clear();
+    map.draw(layout, 5, 5, enemies, MINIMAP_REDRAW_MS * 2 + 1);
+    expect(g.clear).toHaveBeenCalledTimes(5);
   });
 });

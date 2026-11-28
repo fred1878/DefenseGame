@@ -91,6 +91,9 @@ type Bar = {
   innerX: number;
   innerW: number;
   value: Phaser.GameObjects.Text;
+  /** Painted fill width and value text, so an unchanged frame touches nothing. */
+  lastW: number;
+  lastText: string;
 };
 
 export type DefenseTopHud = {
@@ -223,7 +226,7 @@ export function createDefenseTopHud(
     }
     text(lx, y + h / 2, 12, "#f4ead8", 0, 0.5).setText(label);
     const value = text(x + w - 12, y + h / 2, 15, "#fdf6e3", 1, 0.5);
-    return { fill, innerX, innerW, value };
+    return { fill, innerX, innerW, value, lastW: -1, lastText: "" };
   };
   const wall = makeBar(L.pad, half, "da-fill-gold-hi", 0xc9a35a, "WALL", null);
   const hero = makeBar(
@@ -262,28 +265,60 @@ export function createDefenseTopHud(
     0.5,
   );
 
+  /** Resizing a fill is the expensive part; skip it when the width is unchanged. */
   const setFill = (b: Bar, ratio: number) => {
     const w = Math.round(b.innerW * ratio);
+    if (w === b.lastW) return;
+    b.lastW = w;
     b.fill.setVisible(w > 0);
     if (w > 0) b.fill.setDisplaySize(w, b.fill.displayHeight);
   };
 
+  let progWShown = -1;
+  /** Text last written per field (Phaser regenerates a text texture on setText). */
+  const shown = { title: "", subtitle: "", enemies: "", progress: "" };
+
   const update = (s: DefenseTopHudState) => {
-    title.setText(s.title);
-    subtitle.setText(s.subtitle);
-    enemies.setText(String(s.livingEnemies));
+    if (s.title !== shown.title) {
+      shown.title = s.title;
+      title.setText(s.title);
+    }
+    if (s.subtitle !== shown.subtitle) {
+      shown.subtitle = s.subtitle;
+      subtitle.setText(s.subtitle);
+    }
+    const living = String(s.livingEnemies);
+    if (living !== shown.enemies) {
+      shown.enemies = living;
+      enemies.setText(living);
+    }
     const wallNow = Math.max(0, Math.floor(s.wallHp));
     const wallMax = Math.max(wallNow, Math.floor(s.wallHpMax));
-    wall.value.setText(`${wallNow}/${wallMax}`);
+    const wallLabel = `${wallNow}/${wallMax}`;
+    if (wallLabel !== wall.lastText) {
+      wall.lastText = wallLabel;
+      wall.value.setText(wallLabel);
+    }
     setFill(wall, barRatio(wallNow, wallMax));
     const hp = Math.max(0, Math.floor(s.playerHp));
-    hero.value.setText(`${hp}/${s.playerHpMax}${s.heroTag}`);
+    const heroLabel = `${hp}/${s.playerHpMax}${s.heroTag}`;
+    if (heroLabel !== hero.lastText) {
+      hero.lastText = heroLabel;
+      hero.value.setText(heroLabel);
+    }
     setFill(hero, barRatio(hp, s.playerHpMax));
     const prog = barRatio(s.spawned, s.spawnTotal);
     const pw = Math.round((progW - 16) * prog);
-    progFill.setVisible(pw > 0);
-    if (pw > 0) progFill.setDisplaySize(pw, 6);
-    progText.setText(formatSpawnProgress(s.spawned, s.spawnTotal));
+    if (pw !== progWShown) {
+      progWShown = pw;
+      progFill.setVisible(pw > 0);
+      if (pw > 0) progFill.setDisplaySize(pw, 6);
+    }
+    const progLabel = formatSpawnProgress(s.spawned, s.spawnTotal);
+    if (progLabel !== shown.progress) {
+      shown.progress = progLabel;
+      progText.setText(progLabel);
+    }
   };
 
   return {

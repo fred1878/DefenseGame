@@ -1,4 +1,3 @@
-import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
   registerSmokeFxAnimations,
@@ -10,6 +9,7 @@ import {
   smokeFxPackLoaded,
 } from "../../content/smokeFxAssets";
 import { worldDisplayPx } from "../../config/worldScale";
+import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.enemyCombatFx;
 
@@ -37,18 +37,20 @@ export function spawnChargerChargeStartSmokeFx(
   }
 
   const reg = scene.registry;
-  const sprite = scene.add
-    .sprite(worldX, worldY, SMOKE_FX_TEXTURE.smokeA)
-    .setDepth(DEPTH)
-    .setAlpha(SMOKE_FX_A_ALPHA)
-    .setFlipX(flipX)
-    .setDisplaySize(
-      worldDisplayPx(SMOKE_FX_A_DISPLAY_W_PX, reg),
-      worldDisplayPx(SMOKE_FX_A_DISPLAY_H_PX, reg),
-    )
-    .play(SMOKE_FX_ANIM.chargeStart);
-  registerWorldDraw?.(sprite);
-  sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
-    sprite.destroy();
-  });
+  spawnOneShotSpriteFx(
+    scene,
+    {
+      texture: SMOKE_FX_TEXTURE.smokeA,
+      anim: SMOKE_FX_ANIM.chargeStart,
+      x: worldX,
+      y: worldY,
+      depth: DEPTH,
+      alpha: SMOKE_FX_A_ALPHA,
+      width: worldDisplayPx(SMOKE_FX_A_DISPLAY_W_PX, reg),
+      height: worldDisplayPx(SMOKE_FX_A_DISPLAY_H_PX, reg),
+      flipX,
+      blendMode: null,
+    },
+    registerWorldDraw,
+  );
 }

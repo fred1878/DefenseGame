@@ -12,15 +12,12 @@ import type {
 } from "../../talents/talentTypes";
 import {
   ConfigLoadError,
+  requireArray,
   requireFiniteNumber,
   requireRecord,
-} from "./configValidation";
-import {
-  normalizeOnHitProc,
-  normalizeStatModifier,
-  requireArray,
   requireString,
-} from "./normalizeItems";
+} from "./configValidation";
+import { normalizeOnHitProc, normalizeStatModifier } from "./normalizeItems";
 
 export const TALENTS_FILE_BOOT_KEYS = ["config", "trees", "pacts"] as const;
 export const TALENTS_CONFIG_BOOT_KEYS = [

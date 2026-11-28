@@ -60,6 +60,10 @@ export const FLAT_STAT_IDS = [
   "flatDamageReduction",
   /** Shorter cooldown on every spell (percent; stacks with spellCooldownPct). */
   "cooldownPct",
+  /** Crit chance percent, added to the player base (direct hits only). */
+  "critChancePct",
+  /** Extra crit damage percent, added to the player base (50 \u2192 \u00d71.5). */
+  "critDamagePct",
 ] as const;
 export type FlatStatId = (typeof FLAT_STAT_IDS)[number];
 
@@ -167,8 +171,10 @@ export type GearMechanic =
   /** Flat damage per hit taken, dealt back to the attacker. */
   | { kind: "thorns"; flat: number }
   /**
-   * This many hits are ignored; re-arms after `cooldownMs` without a hit.
-   * Data authors one charge per item; merging adds a charge per extra item.
+   * This many hits are ignored. Each spent charge starts regenerating at once
+   * and returns after `cooldownMs`; charges queue, so while one is still
+   * missing the next recharge begins the instant the previous lands. `charges`
+   * defaults to 1; merging sums the charges of every equipped aegis item.
    */
   | { kind: "aegis"; cooldownMs: number; charges?: number }
   /** Chance for a cast spell to resolve a second time at reduced power. */
@@ -241,8 +247,8 @@ export type GearCatalog = {
   /**
    * Percent chance per rarity that a roll is an authored unique of that
    * rarity instead (`items.json` `uniqueChanceByRarity`). Common never is.
-   * A chance of 100 makes the rarity unique-only: it is skipped when no
-   * unique fits, so it cannot fall back to a plain item of that rarity.
+   * A chance of 100 means every roll of that rarity tries for a unique; a
+   * miss (or no unique that fits) stays a plain item of the same rarity.
    */
   uniqueChanceByRarity: UniqueChanceByRarity;
   /**

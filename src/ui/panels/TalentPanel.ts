@@ -61,10 +61,8 @@ import {
   layoutTalentBoard,
   TALENT_LAYOUT as L,
 } from "../talentPanel/talentPanelLayout";
-import {
-  createTouchButton,
-  interactiveObjectScreenRect,
-} from "../touch/touchButton";
+import { createTouchButton } from "../touch/touchButton";
+import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 import { rerenderTextsWhenFontReady, uiTextStyle } from "../layout/uiTextStyle";
 
 type Button = ReturnType<typeof createTouchButton>;
@@ -1262,13 +1260,11 @@ export class TalentPanel {
     return this.view;
   }
 
-  e2eTapTargets(): Record<string, { x: number; y: number }> {
-    const out: Record<string, { x: number; y: number }> = {};
+  e2eTapTargets(): E2eTapTargets {
+    const out: E2eTapTargets = {};
     const add = (id: string, btn: Button): void => {
       if (btn.container.alpha < 0.5) return;
-      const r = interactiveObjectScreenRect(btn.container);
-      if (!r) return;
-      out[id] = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      addButtonTapTarget(out, id, btn.container);
     };
     add("talents-learn", this.learnBtn);
     add("talents-reset", this.resetBtn);

@@ -93,6 +93,31 @@ export function noteEnemyPathProgress(
   }
 }
 
+/**
+ * Per-tick cache for the player-aggro grid raycast. The enemy tick and the
+ * enemy's own behaviour resolve a target from the same positions in one frame,
+ * so the LOS ray should run once. Any position change (a wall-melee snap moves
+ * the enemy) invalidates it, keeping both resolutions exact.
+ */
+export type PlayerAggroProbe = {
+  los: boolean;
+  ex: number;
+  ey: number;
+  px: number;
+  py: number;
+};
+
+export function createPlayerAggroProbe(): PlayerAggroProbe {
+  // NaN never equals a position, so the first resolution always casts.
+  return {
+    los: false,
+    ex: Number.NaN,
+    ey: Number.NaN,
+    px: Number.NaN,
+    py: Number.NaN,
+  };
+}
+
 /** Instantaneous aggro check (LOS + radius); does not apply chase memory. */
 export function pickEnemyTarget(
   grid: NavGrid,
@@ -102,14 +127,38 @@ export function pickEnemyTarget(
   py: number,
   aggroRadius: number = tuning("enemyAi").playerAggroRadiusWu,
   objective: EnemyObjectiveMode = "defendWall",
+  probe?: PlayerAggroProbe,
 ): EnemyTargetKind {
   if (objective === "huntPlayer") {
     return "player";
   }
-  if (hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius)) {
+  if (hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius, probe)) {
     return "player";
   }
   return "wall";
+}
+
+function probeLineOfSight(
+  probe: PlayerAggroProbe,
+  grid: NavGrid,
+  ex: number,
+  ey: number,
+  px: number,
+  py: number,
+): boolean {
+  if (
+    probe.ex !== ex ||
+    probe.ey !== ey ||
+    probe.px !== px ||
+    probe.py !== py
+  ) {
+    probe.los = hasLineOfSight(grid, ex, ey, px, py);
+    probe.ex = ex;
+    probe.ey = ey;
+    probe.px = px;
+    probe.py = py;
+  }
+  return probe.los;
 }
 
 function hasLivePlayerAggro(
@@ -119,9 +168,13 @@ function hasLivePlayerAggro(
   px: number,
   py: number,
   aggroRadius: number = tuning("enemyAi").playerAggroRadiusWu,
+  probe?: PlayerAggroProbe,
 ): boolean {
   const dist = Math.hypot(px - ex, py - ey);
-  return dist <= aggroRadius && hasLineOfSight(grid, ex, ey, px, py);
+  if (dist > aggroRadius) return false;
+  return probe
+    ? probeLineOfSight(probe, grid, ex, ey, px, py)
+    : hasLineOfSight(grid, ex, ey, px, py);
 }
 
 /** Target resolution with chase memory and wall-abandon transition flags on nav. */
@@ -136,6 +189,7 @@ export function resolveEnemyTarget(
   aggroRadius: number = tuning("enemyAi").playerAggroRadiusWu,
   objective: EnemyObjectiveMode = "defendWall",
   registry?: Phaser.Data.DataManager,
+  probe?: PlayerAggroProbe,
 ): EnemyTargetResolution {
   if (objective === "huntPlayer") {
     nav.lastKnownPlayerX = px;
@@ -145,7 +199,7 @@ export function resolveEnemyTarget(
     nav.wallTransitionMs = 0;
     return { targetKind: "player", goalX: px, goalY: py };
   }
-  if (hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius)) {
+  if (hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius, probe)) {
     nav.lastKnownPlayerX = px;
     nav.lastKnownPlayerY = py;
     nav.chaseMemoryMs = tuning("enemyAi").playerChaseMemoryMs;

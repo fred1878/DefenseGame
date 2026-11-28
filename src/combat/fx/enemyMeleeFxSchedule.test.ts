@@ -1,17 +1,19 @@
+import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { ENEMY_MELEE_SLASH_SFX_KEYS } from "../../audio/enemyMeleeSlashSfx";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import type { EnemyInstance } from "../../entities/Enemy";
 import { createRangedHybridCombatState } from "../../entities/enemyRanged/types";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
-import { fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { enemyMeleeFxSpec } from "../../content/meleeFxAssets";
 import {
   cancelEnemyMeleeFxTimer,
-  destroyEnemyMeleeFx,
   enemyShouldShowMeleeSwipeFx,
   scheduleEnemyMeleeFx,
+  stopEnemyMeleeFx,
 } from "./enemyMeleeFxSchedule";
+import { releaseMeleeFxSprite } from "./meleeFxPool";
 
 function meleeEnemy(partial: Partial<EnemyInstance> = {}) {
   const scene = fakeScene({ audio: [...ENEMY_MELEE_SLASH_SFX_KEYS] });
@@ -135,13 +137,59 @@ describe("scheduleEnemyMeleeFx", () => {
     const remove = vi.fn();
     combat.slashFxTimer = { remove } as never;
 
-    destroyEnemyMeleeFx(combat);
+    stopEnemyMeleeFx(combat);
 
     expect(remove).toHaveBeenCalledOnce();
     expect(a.destroyed).toBe(false);
     expect(a.last("setVisible")).toEqual([false]);
     expect(b.last("setVisible")).toEqual([false]);
     expect(combat.slashFxSprites.size).toBe(0);
+  });
+
+  it("leaves a swipe that another enemy re-acquired after the swing ended", () => {
+    const spec = enemyMeleeFxSpec("grunt")!;
+    const scene = fakeScene({
+      textures: [spec.textureKey],
+      anims: [spec.animKey],
+      audio: [...ENEMY_MELEE_SLASH_SFX_KEYS],
+    });
+    const swap = (enemy: EnemyInstance) => {
+      (enemy.sprite as unknown as { scene: unknown }).scene = scene;
+      enemy.combat.phase = "windup";
+      scheduleEnemyMeleeFx(enemy);
+      scene.delayed.at(-1)!.fn();
+    };
+
+    const first = mockEnemyInstance({
+      behavior: "meleeChaser",
+      defId: "grunt",
+    });
+    swap(first);
+    const [sprite] = scene.made("sprite");
+    expect(sprite).toBeDefined();
+
+    // The swing finishes: the pool takes the sprite back, the set entry stays stale.
+    releaseMeleeFxSprite(
+      asScene(scene),
+      sprite as unknown as Phaser.GameObjects.Sprite,
+    );
+
+    const second = mockEnemyInstance({
+      behavior: "meleeChaser",
+      defId: "grunt",
+    });
+    swap(second);
+    expect(scene.made("sprite")).toHaveLength(1);
+    expect(first.combat.slashFxSprites.has(sprite as never)).toBe(true);
+    expect(second.combat.slashFxSprites.has(sprite as never)).toBe(true);
+
+    // The first enemy dies: its stale entry must not steal the live swipe.
+    stopEnemyMeleeFx(first.combat);
+
+    expect(sprite!.active).toBe(true);
+    expect(sprite!.visible).toBe(true);
+    expect(first.combat.slashFxSprites.size).toBe(0);
+    expect(second.combat.slashFxSprites.has(sprite as never)).toBe(true);
   });
 
   it("cancel removes a pending timer once", () => {

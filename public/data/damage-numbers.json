@@ -123,6 +123,22 @@
         "popMs": 120,
         "critPopScale": 1.7
       }
+    },
+    "blocked": {
+      "fill": "#dbe4ee",
+      "stroke": "#0f172a",
+      "strokeThickness": 4,
+      "fontSize": 16,
+      "critFontSize": 20,
+      "motion": {
+        "durationMs": 700,
+        "fadeStartT": 0.45,
+        "driftY": -22,
+        "driftX": 0,
+        "popScale": 1.2,
+        "popMs": 110,
+        "critPopScale": 1.3
+      }
     }
   }
 }

@@ -49,9 +49,11 @@ const sumOf = <T>(rows: readonly T[], key: keyof T): number =>
  * chance and power, execute window and bonus, wallbond damage, per-weapon
  * flurry and momentum per-stack, stacks and window, one aegis charge per item).
  * Flurry merges only within its weapon, so melee and ranged copies stay
- * separate buffs. Only the wallbond radius keeps its largest value, since a
- * wider "near the wall" zone is not a magnitude. Echo chance and execute
- * window stop at 100%.
+ * separate buffs. Timers and the wallbond radius keep their largest value,
+ * since a longer window or a wider "near the wall" zone is not a magnitude;
+ * the aegis cooldown is the exception and takes the shortest, because every
+ * charge of the stack shares that one timer. Echo chance and execute window
+ * stop at 100%.
  */
 export function mergeMechanics(all: readonly GearMechanic[]): GearMechanic[] {
   const out: GearMechanic[] = [];
@@ -103,7 +105,7 @@ export function mergeMechanics(all: readonly GearMechanic[]): GearMechanic[] {
       kind: "momentum",
       perStackPct: sumOf(momentum, "perStackPct"),
       maxStacks: sumOf(momentum, "maxStacks"),
-      durationMs: sumOf(momentum, "durationMs"),
+      durationMs: maxOf(momentum, "durationMs"),
     });
   }
 
@@ -115,7 +117,7 @@ export function mergeMechanics(all: readonly GearMechanic[]): GearMechanic[] {
       weapon,
       perStackPct: sumOf(rows, "perStackPct"),
       maxStacks: sumOf(rows, "maxStacks"),
-      durationMs: sumOf(rows, "durationMs"),
+      durationMs: maxOf(rows, "durationMs"),
     });
   }
 
@@ -142,10 +144,11 @@ export class GearMechanicsRuntime {
   private buffs = new StackBuffs();
   private active: ActiveAbilityDef | null = null;
   private activeReadyAt = 0;
-  private lastHitAt = NEVER;
   private now = 0;
-  /** Aegis charges left before the next recharge. */
+  /** Aegis charges available right now. */
   private aegisCharges = 0;
+  /** When the charge currently regenerating lands; `NEVER` when full. */
+  private aegisRechargeAt = NEVER;
   private nearWall = false;
   private attackSpeedBonusPct = 0;
 
@@ -182,9 +185,10 @@ export class GearMechanicsRuntime {
     this.buffs.configure(defs);
     this.active = active;
     this.activeReadyAt = 0;
-    this.lastHitAt = NEVER;
     this.now = 0;
+    // A run starts with the whole shield up: the first `charges` hits are free.
     this.aegisCharges = this.find("aegis")?.charges ?? 0;
+    this.aegisRechargeAt = NEVER;
     this.nearWall = false;
     this.attackSpeedBonusPct = 0;
   }
@@ -211,6 +215,7 @@ export class GearMechanicsRuntime {
   tick(now: number): boolean {
     this.now = now;
     this.buffs.expire(now);
+    this.refreshAegis(now);
     return this.updateBonus();
   }
 
@@ -241,24 +246,56 @@ export class GearMechanicsRuntime {
   }
 
   /**
-   * A hit landed on the player. Aegis ignores the first one and re-arms after
-   * `cooldownMs` without a hit; thorns is returned for the caller to apply.
+   * A hit landed on the player. Each aegis charge is spent on one hit and starts
+   * regenerating the moment it is used; a regenerated charge comes back after
+   * `cooldownMs` and, if the shield is still short, the next one starts charging
+   * immediately. Nothing about being hit (or blocked) slows this down, so the
+   * cycle is purely the authored timers. Thorns is returned for the caller to
+   * apply — it fires even when the hit is blocked.
    */
   playerHit(now: number): PlayerHitOutcome {
     const aegis = this.find("aegis");
+    this.refreshAegis(now);
     let blocked = false;
-    if (aegis) {
-      const maxCharges = aegis.charges ?? 1;
-      if (now - this.lastHitAt >= aegis.cooldownMs) {
-        this.aegisCharges = maxCharges;
-      }
-      if (this.aegisCharges > 0) {
-        this.aegisCharges -= 1;
-        blocked = true;
+    if (aegis && this.aegisCharges > 0) {
+      this.aegisCharges -= 1;
+      blocked = true;
+      // Spending the first missing charge starts the recharge right away.
+      if (this.aegisRechargeAt === NEVER) {
+        this.aegisRechargeAt = now + aegis.cooldownMs;
       }
     }
-    this.lastHitAt = now;
     return { blocked, thorns: this.find("thorns")?.flat ?? 0 };
+  }
+
+  /**
+   * Regenerate every aegis charge whose timer has passed, back to back: each
+   * charge needs `cooldownMs`, counting from the moment the previous one landed
+   * (or from the moment it was spent, for the first). Called on hits and on the
+   * frame tick, so charges come back while idle too.
+   */
+  private refreshAegis(now: number): void {
+    const aegis = this.find("aegis");
+    if (!aegis) return;
+    const max = aegis.charges ?? 1;
+    if (this.aegisCharges >= max) {
+      this.aegisRechargeAt = NEVER;
+      return;
+    }
+    if (this.aegisRechargeAt === NEVER) {
+      this.aegisRechargeAt = now + aegis.cooldownMs;
+      return;
+    }
+    if (now < this.aegisRechargeAt) return;
+    // Catch up on whole cooldowns at once (a long frame / long idle), and keep the
+    // leftover offset so the next charge is not delayed by the overshoot.
+    const restored =
+      1 + Math.floor((now - this.aegisRechargeAt) / aegis.cooldownMs);
+    this.aegisCharges = Math.min(max, this.aegisCharges + restored);
+    this.aegisRechargeAt =
+      this.aegisCharges >= max
+        ? NEVER
+        : this.aegisRechargeAt + restored * aegis.cooldownMs;
   }
 
   /** Damage multiplier for a hit the player deals (`execute`, `wallbond`). */

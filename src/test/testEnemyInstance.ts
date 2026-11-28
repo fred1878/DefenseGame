@@ -34,6 +34,8 @@ export function mockEnemyInstance(
       barH: 4,
       barY: 3,
       dying: false,
+      lastRatio: -1,
+      lastHpLabel: "",
     },
     sprite: {
       x: 0,

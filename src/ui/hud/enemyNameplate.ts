@@ -13,6 +13,9 @@ export type EnemyNameplate = {
   barH: number;
   barY: number;
   dying: boolean;
+  /** Last painted HP state, so an unchanged frame skips the graphics redraw. */
+  lastRatio: number;
+  lastHpLabel: string;
 };
 
 function plateOffsetY(spriteDisplaySide: number): number {
@@ -72,6 +75,8 @@ export function createEnemyNameplate(
     barH,
     barY,
     dying: false,
+    lastRatio: -1,
+    lastHpLabel: "",
   };
 }
 
@@ -114,8 +119,18 @@ export function updateEnemyNameplate(
   plate.container.setAlpha(alpha);
   const hp = Math.max(0, Math.floor(damageable.hp));
   const maxHp = Math.max(1, Math.floor(damageable.maxHp));
-  plate.hpText.setText(`${hp}/${maxHp}`);
-  drawHpBar(plate, hp / maxHp);
+  // The bar is a Graphics clear + repaint, so only redraw when HP moves
+  // (nameplates are pooled; the last drawing stays valid while HP is static).
+  const label = `${hp}/${maxHp}`;
+  if (label !== plate.lastHpLabel) {
+    plate.lastHpLabel = label;
+    plate.hpText.setText(label);
+  }
+  const ratio = hp / maxHp;
+  if (ratio !== plate.lastRatio) {
+    plate.lastRatio = ratio;
+    drawHpBar(plate, ratio);
+  }
 }
 
 /** Fade nameplate on death, then stash hidden for the inactive pool (PR12). */
@@ -161,6 +176,9 @@ export function prepareEnemyNameplateForRespawn(
   stashEnemyNameplateForPool(plate, scene);
   plate.container.setVisible(true);
   plate.container.setAlpha(1);
+  // The shell may come back with the same HP as its last life; force a repaint.
+  plate.lastRatio = -1;
+  plate.lastHpLabel = "";
 }
 
 export function destroyEnemyNameplate(plate: EnemyNameplate | undefined): void {

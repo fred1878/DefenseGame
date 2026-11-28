@@ -3,17 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 import { testWallSiegeCombat } from "../../test/fixtures/inlineCombat";
 import { createEnemyNav } from "../brainShared";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
-import { northWallAttackY } from "../../config";
+import { DEFENSE_MAP, northWallAttackY } from "../../config";
+import { buildNavGrid } from "../../pathfinding/grid";
 import { wallSiegeBehavior } from "./wallSiege";
 import { wallMeleeStandoffY } from "./movement";
 
 describe("wallSiegeBehavior", () => {
-  const openGrid = {
-    blocked: () => false,
-    width: 1,
-    height: 1,
-    cellSize: 40,
-  } as unknown as import("../../pathfinding/grid").NavGrid;
+  const openGrid = buildNavGrid([], DEFENSE_MAP.cellSize);
 
   it("ignores player beyond tight siege aggro", () => {
     const enemy = mockEnemyInstance({

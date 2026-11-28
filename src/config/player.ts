@@ -19,6 +19,10 @@ export type PlayerTuning = {
   meleeActivationSlackWu: number;
   meleeArcDeg: number;
   meleeDamage: number;
+  /** Percent chance a direct player hit (melee, ranged, spell) crits. */
+  critChancePct: number;
+  /** Extra damage a crit deals, in percent (50 → ×1.5). */
+  critDamagePct: number;
   rangedWindupMs: number;
   rangedActiveMs: number;
   rangedRecoveryMs: number;

@@ -150,7 +150,8 @@ Player-facing arc swipe (`meleeChaser`, `bruiser`, `wallSiege`, `charger`, `ward
 | `cooldownMs` | ms | Milliseconds before the same attack can be queued again. |
 | `fxStartMs` | ms | Required. Delay from **windup start** (idle→windup) until melee swipe VFX spawns. `0` = first windup frame. |
 | `fxDurationMs` | ms | Optional. Target on-screen swipe length. **Omit** → sheet plays at natural speed (no timeScale). **Shorter** → `timeScale = natural / fxDurationMs` (speed up). **Longer** → timeScale &lt; 1 (slow/stretch). Ends on anim complete, not clipped early. |
-| `fxRecycleOnDeath` | boolean | Required. `true` → a swipe that is still playing is stopped and returned to the sprite pool the instant the enemy dies. `false` → the swing finishes its animation after death. Does not affect swipes cancelled by a new swing or an interrupt. |
+| `fxRecycleOnDeath` | boolean | Required. `true` → a swipe that is still playing is stopped and returned to the sprite pool the instant the enemy dies. `false` → the swing finishes its animation after death. Does not affect swipes cancelled by a new swing, or by a stun when `fxSurvivesStun` is true. |
+| `fxSurvivesStun` | boolean | Required. A stun always ends the swing; this only decides the animation. `true` → a swipe already playing keeps running to its end (reaver scythe); `false` → the stun stops it and returns the sprite to the pool. A pending swing timer is cancelled either way. |
 | `vfxDisplayW` | px | Art px melee swipe PVFX width before world display scaling; should read against `rangeWu`. |
 | `vfxDisplayH` | px | Art px melee swipe PVFX height before world display scaling. |
 | `vfxOffsetWu` | WU | Spawn offset along attack facing from attacker center (positions swipe along thrust). |
@@ -408,14 +409,32 @@ Top level:
 | `halfReductionAt` | Armour value that gives 50% reduction; reduction = armour / (armour + halfReductionAt). |
 | `maxReductionPct` | Hard cap on armour damage reduction, in percent (0–100). |
 | `itemLevelPriceStepPct` | Price grows by this percent per item level above the base's `minItemLevel`. |
-| `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). Omitted stats are uncapped; only `spellCooldownPct` has a cap today (99). |
+| `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). Omitted stats are uncapped; capped today: `spellCooldownPct` (99) and `critChancePct` (100). Caps clip the gear sum only — the player's own base from `player.json` is added on top, and total crit chance is clamped at 100% in code. Crit damage has no cap. |
 | `uniqueChanceByRarity` | Object of percent chance per rarity that a roll becomes an authored unique (below). |
-| `uniqueChanceBySource` | Optional percent modifier per roll source (`loot`, `trader`, `blacksmith`) applied to those per-rarity chances, clamped to 0–100; omitted sources are unchanged. |
+| `uniqueChanceBySource` | Optional percent modifier per roll source (`loot`, `trader`, `blacksmith`) applied multiplicatively to those per-rarity chances (−50 halves them; a 20 % magic chance becomes 10 %), clamped to 0–100; omitted sources are unchanged. A miss keeps the rarity that was rolled (including a 100 % `uniqueChanceByRarity` tier whose unique does not fit), so the modifier changes how often a rarity is unique, never which rarity the item is. |
 | `generation` | Object of random item roll rules (below). |
 | `rarities` | Object keyed by `common`, `magic`, `rare`, `epic`, `legendary` (all five required). |
 | `bases` | Object keyed by base id: the item types players can own (weapons, armour, rings, trinkets). |
 | `affixes` | Object keyed by affix id: random prefix / suffix pool rolled onto magic, rare and epic items. |
 | `uniques` | Object keyed by unique id: authored items at each rarity above common, with fixed stats, procs, optional `mechanics` (thorns, aegis, spell echo, execute, momentum, wallbond, flurry) and an optional active-ability `active` row. |
+
+`uniques.*.mechanics` rows — one row per flag; every number is the authored absolute value (no percentage of a base), parsed by `normalizeGearMechanic` and folded per kind by `mergeMechanics` (stacking rules: [ITEMS.md](./ITEMS.md) §9). Not boot-required: a unique may omit `mechanics` entirely.
+
+| Field | Kinds | Meaning |
+|-------|-------|---------|
+| `kind` | every row | Which flag the row is: `thorns`, `aegis`, `spellEcho`, `execute`, `momentum`, `wallbond` or `flurry`. |
+| `flat` | `thorns` | Damage reflected to a melee attacker that hits the player, in HP. |
+| `cooldownMs` | `aegis` | Milliseconds each spent charge takes to regenerate; charges queue, so a shortfall refills one per interval. Must be greater than 0. |
+| `charges` | `aegis` | Optional hits the shield starts with, each on its own recharge timer; positive integer, defaults to 1. |
+| `chancePct` | `spellEcho` | Percent chance that a cast spell resolves a second time. |
+| `powerPct` | `spellEcho` | Power of the repeated cast, as a percent of the original. |
+| `belowPct` | `execute` | Enemy health percent at or below which the damage bonus applies. |
+| `bonusPct` | `execute` | Extra damage percent against enemies inside that health window. |
+| `perStackPct` | `momentum`, `flurry` | Attack-speed percent granted by each stack of the buff. |
+| `maxStacks` | `momentum`, `flurry` | Most stacks the buff holds before it stops growing. |
+| `durationMs` | `momentum`, `flurry` | Milliseconds a stack lasts before it decays away. |
+| `rangeWu` | `wallbond` | Distance from the wall band that still counts as "near the wall", in WU. |
+| `damagePct` | `wallbond` | Extra damage percent while the player is near the wall. |
 
 `generation`:
 
@@ -433,7 +452,7 @@ Top level:
 | `magic` | Percent chance a magic roll is an authored magic unique instead of a base with affixes. |
 | `rare` | Percent chance a rare roll is an authored rare unique instead of a base with affixes. |
 | `epic` | Percent chance an epic roll is an authored epic unique instead of a base with affixes. |
-| `legendary` | Percent chance a legendary roll is an authored legendary unique; 100 makes the rarity unique-only. |
+| `legendary` | Percent chance a legendary roll is an authored legendary unique. 100 means every legendary roll tries for a unique; a miss stays a plain legendary. |
 
 Each rarity:
 
@@ -501,7 +520,11 @@ Modifiers and procs:
 
 | Field | Meaning |
 |-------|---------|
+<<<<<<< HEAD
 | `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
+=======
+| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
+>>>>>>> 3e30671e4821b393e4ad25b4d8930aed51962763
 | `value` | Amount added; flat for damage, HP and armour, percent for every *Pct stat. |
 | `element` | Damage flavor for elementDamagePct (fire, frost, lightning, water, physical); boosts spells of that flavor. |
 | `spell` | Spell id for spellDamagePct (more damage) or spellCooldownPct (shorter cooldown). |
@@ -738,6 +761,8 @@ Player combat tuning (`normalizePlayerConfig` → `applyPlayerTuning`).
 | `meleeActivationSlackWu` | WU | WU subtracted when deriving autoAttackMeleeRange. |
 | `meleeArcDeg` | deg | Player melee arc width in degrees. |
 | `meleeDamage` | number | Player melee hit damage per connect. |
+| `critChancePct` | percent | Chance a player-dealt hit crits (melee, ranged, spells, their procs and DoT ticks); 0 disables crits and the total is clamped at 100. |
+| `critDamagePct` | percent | Extra damage a crit deals, in percent (50 → ×1.5). Thorns and untagged damage never crit. |
 | `meleeKnockbackWu` | knockback strength | Knockback impulse strength for player melee. |
 | `rangedWindupMs` | ms | Boot-required `rangedWindupMs`; see normalize* and combat code for usage. |
 | `rangedActiveMs` | ms | Boot-required `rangedActiveMs`; see normalize* and combat code for usage. |
@@ -987,7 +1012,7 @@ Floating combat numbers in Defense (`applyDamageNumbers` → `damageNumbersConfi
 | `aggregateWindowMs` | ms | Hits on the same target and kind within this window merge into one number. |
 | `offsetY` | px | Extra vertical offset (design px) for the number spawn point. |
 | `anchorHeightFrac` | dimensionless | Numbers spawn this fraction of the sprite height above its centre. |
-| `styles` | object | One style per kind: physical, fire, frost, lightning, water, poison, heal (all required). |
+| `styles` | object | One style per kind: physical, fire, frost, lightning, water, poison, heal, blocked (all required). |
 
 Each `styles.<kind>`:
 

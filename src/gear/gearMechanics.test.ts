@@ -24,6 +24,96 @@ afterEach(() => {
   setPlayerHitResolver(null);
 });
 
+/**
+ * The documented stacking rule per kind (`docs/ITEMS.md` §9 "Stacks"). Keyed
+ * by kind, so a new mechanic fails to compile until its rule and doc row exist.
+ */
+const MERGE_RULES: Record<
+  GearMechanic["kind"],
+  { rows: GearMechanic[]; merged: GearMechanic[] }
+> = {
+  thorns: {
+    rows: [
+      { kind: "thorns", flat: 3 },
+      { kind: "thorns", flat: 4 },
+    ],
+    merged: [{ kind: "thorns", flat: 7 }],
+  },
+  aegis: {
+    rows: [
+      { kind: "aegis", cooldownMs: 8000, charges: 2 },
+      { kind: "aegis", cooldownMs: 5000 },
+    ],
+    merged: [{ kind: "aegis", cooldownMs: 5000, charges: 3 }],
+  },
+  spellEcho: {
+    rows: [
+      { kind: "spellEcho", chancePct: 60, powerPct: 40 },
+      { kind: "spellEcho", chancePct: 60, powerPct: 30 },
+    ],
+    merged: [{ kind: "spellEcho", chancePct: 100, powerPct: 70 }],
+  },
+  execute: {
+    rows: [
+      { kind: "execute", belowPct: 60, bonusPct: 20 },
+      { kind: "execute", belowPct: 60, bonusPct: 35 },
+    ],
+    merged: [{ kind: "execute", belowPct: 100, bonusPct: 55 }],
+  },
+  momentum: {
+    rows: [
+      { kind: "momentum", perStackPct: 4, maxStacks: 5, durationMs: 4000 },
+      { kind: "momentum", perStackPct: 5, maxStacks: 6, durationMs: 3000 },
+    ],
+    merged: [
+      { kind: "momentum", perStackPct: 9, maxStacks: 11, durationMs: 4000 },
+    ],
+  },
+  wallbond: {
+    rows: [
+      { kind: "wallbond", rangeWu: 100, damagePct: 10 },
+      { kind: "wallbond", rangeWu: 150, damagePct: 5 },
+    ],
+    merged: [{ kind: "wallbond", rangeWu: 150, damagePct: 15 }],
+  },
+  flurry: {
+    rows: [
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 3,
+        maxStacks: 4,
+        durationMs: 3000,
+      },
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 2,
+        maxStacks: 2,
+        durationMs: 5000,
+      },
+    ],
+    merged: [
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 5,
+        maxStacks: 6,
+        durationMs: 5000,
+      },
+    ],
+  },
+};
+
+describe("documented merge rule per mechanic kind", () => {
+  it.each(Object.entries(MERGE_RULES))(
+    "merges %s by its documented rule",
+    (_kind, rule) => {
+      expect(mergeMechanics(rule.rows)).toEqual(rule.merged);
+    },
+  );
+});
+
 describe("mergeMechanics", () => {
   it("adds every stacked value together", () => {
     const merged = mergeMechanics([
@@ -71,7 +161,7 @@ describe("mergeMechanics", () => {
         weapon: "melee",
         perStackPct: 9,
         maxStacks: 11,
-        durationMs: 7000,
+        durationMs: 4000,
       },
       {
         kind: "flurry",
@@ -89,6 +179,14 @@ describe("mergeMechanics", () => {
       { kind: "aegis", cooldownMs: 4000 },
     ]);
     expect(merged).toEqual([{ kind: "aegis", cooldownMs: 4000, charges: 2 }]);
+  });
+
+  it("sums authored aegis charges and shares the fastest cooldown", () => {
+    const merged = mergeMechanics([
+      { kind: "aegis", cooldownMs: 8000, charges: 2 },
+      { kind: "aegis", cooldownMs: 5000 },
+    ]);
+    expect(merged).toEqual([{ kind: "aegis", cooldownMs: 5000, charges: 3 }]);
   });
 
   it("caps a summed spell-echo chance at 100%", () => {
@@ -173,17 +271,20 @@ describe("GearMechanicsRuntime", () => {
     expect(rt.attackSpeedBonus).toBe(0);
   });
 
-  it("ignores the first hit taken and re-arms after its cooldown", () => {
+  it("gives the spent charge back after one cooldown", () => {
     const rt = new GearMechanicsRuntime();
     rt.configure([{ kind: "aegis", cooldownMs: 5000 }], null);
+    // A run starts full: the first hit is free and starts the recharge.
     expect(rt.playerHit(0).blocked).toBe(true);
     expect(rt.playerHit(1000).blocked).toBe(false);
-    expect(rt.playerHit(2000).blocked).toBe(false);
+    expect(rt.playerHit(4999).blocked).toBe(false);
+    expect(rt.playerHit(5000).blocked).toBe(true);
+    // Spent again at 5000, so the next one lands at 10000.
     expect(rt.playerHit(6000).blocked).toBe(false);
-    expect(rt.playerHit(11001).blocked).toBe(true);
+    expect(rt.playerHit(10000).blocked).toBe(true);
   });
 
-  it("spends aegis charges one hit at a time, then refills them", () => {
+  it("regenerates stacked charges back to back", () => {
     const rt = new GearMechanicsRuntime();
     rt.configure(
       [
@@ -193,17 +294,49 @@ describe("GearMechanicsRuntime", () => {
       null,
     );
     expect(rt.playerHit(0).blocked).toBe(true);
+    // The second charge is spent while the first is already regenerating.
     expect(rt.playerHit(100).blocked).toBe(true);
     expect(rt.playerHit(200).blocked).toBe(false);
-    expect(rt.playerHit(6000).blocked).toBe(true);
-    expect(rt.playerHit(6100).blocked).toBe(true);
-    expect(rt.playerHit(6200).blocked).toBe(false);
+    // 5000 brings one back and the next recharge starts at once (lands at 10000).
+    expect(rt.playerHit(5000).blocked).toBe(true);
+    expect(rt.playerHit(5100).blocked).toBe(false);
+    expect(rt.playerHit(9999).blocked).toBe(false);
+    expect(rt.playerHit(10000).blocked).toBe(true);
+  });
+
+  it("regenerates while idle, without waiting for a hit", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        { kind: "aegis", cooldownMs: 5000 },
+        { kind: "aegis", cooldownMs: 5000 },
+      ],
+      null,
+    );
+    rt.playerHit(0);
+    rt.playerHit(100);
+    rt.tick(5000);
+    expect(rt.playerHit(5000).blocked).toBe(true);
+    rt.tick(10000);
+    expect(rt.playerHit(10001).blocked).toBe(true);
   });
 
   it("returns flat thorns damage for the caller to reflect", () => {
     const rt = new GearMechanicsRuntime();
     rt.configure([{ kind: "thorns", flat: 4 }], null);
     expect(rt.playerHit(0)).toEqual({ blocked: false, thorns: 4 });
+  });
+
+  it("still reflects thorns when aegis blocks the hit", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        { kind: "aegis", cooldownMs: 5000 },
+        { kind: "thorns", flat: 4 },
+      ],
+      null,
+    );
+    expect(rt.playerHit(0)).toEqual({ blocked: true, thorns: 4 });
   });
 
   it("thorns only retaliates against a melee attacker", () => {

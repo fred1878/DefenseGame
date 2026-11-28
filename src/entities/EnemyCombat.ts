@@ -53,8 +53,9 @@ export type EnemyCombatState = {
   slashFxShown: boolean;
   slashFxTimer?: Phaser.Time.TimerEvent | undefined;
   /**
-   * Swipe sprites still playing for this enemy. Cleared on `combat.melee.fxRecycleOnDeath`
-   * death cleanup; earlier swings are left to finish on their own.
+   * Swipe sprites still playing for this enemy. Cleared on death cleanup
+   * (`combat.melee.fxRecycleOnDeath`) and on stun interrupts; earlier swings are
+   * left to finish on their own. May hold a pooled sprite another enemy reuses.
    */
   slashFxSprites: Set<Phaser.GameObjects.Sprite>;
   facing: number;

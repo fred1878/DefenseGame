@@ -31,6 +31,7 @@ export type DefenseEnemySpawnerHost = {
     amount: number,
     flavor: DamageFlavor,
     source?: string,
+    crit?: boolean,
   ) => void;
 };
 
@@ -56,7 +57,32 @@ function nextDefenseEnemyId(scene: Phaser.Scene): string {
   return `e_${pool.serial}`;
 }
 
-function releaseDefenseEnemyToPool(
+/**
+ * Take a pooled shell that is no longer in `host.enemies`. Shells are pooled as
+ * they leave the live list, so this should always pass; the check stays as a cheap
+ * invariant, because handing a listed shell to a spawn would put one object in
+ * `host.enemies` twice and it would then be updated twice per frame.
+ */
+function takePooledEnemy(
+  host: DefenseEnemySpawnerHost,
+): EnemyInstance | undefined {
+  const inactive = enemyPoolFor(host.scene).inactive;
+  for (let i = inactive.length - 1; i >= 0; i--) {
+    const candidate = inactive[i]!;
+    if (host.enemies.includes(candidate)) continue;
+    inactive.splice(i, 1);
+    return candidate;
+  }
+  return undefined;
+}
+
+/**
+ * Take an enemy out of play on death: cancel its timers and telegraphs, stop its
+ * body, hide it and stash its nameplate. The shell is deliberately **not** pooled
+ * here — it is still in `run.enemies` until `filterDeadEnemies()` drops it, and a
+ * spawn in between must not get the same object back (see `takePooledEnemy`).
+ */
+export function retireDefenseEnemy(
   host: DefenseEnemySpawnerHost,
   enemy: EnemyInstance,
 ): void {
@@ -72,7 +98,17 @@ function releaseDefenseEnemyToPool(
   enemy.sprite.setActive(false).setVisible(false);
   host.enemyGroup.remove(enemy.sprite);
   stashEnemyNameplateForPool(enemy.nameplate, host.scene);
+}
 
+/**
+ * Return a retired shell to the scene pool. `filterDeadEnemies()` calls this as it
+ * drops the enemy from `run.enemies`: pooling at departure rather than at death
+ * keeps the pool and the live list in agreement for every kill path.
+ */
+export function poolDefenseEnemy(
+  host: DefenseEnemySpawnerHost,
+  enemy: EnemyInstance,
+): void {
   enemyPoolFor(host.scene).inactive.push(enemy);
   host.hooks.onRemovedFromPlay();
 }
@@ -113,9 +149,9 @@ export function spawnDefenseEnemyAt(
     hpOverride !== undefined ? { ...base, hp: hpOverride } : base;
   const id = nextDefenseEnemyId(host.scene);
   let enemy!: EnemyInstance;
-  const onDeath = () => releaseDefenseEnemyToPool(host, enemy);
+  const onDeath = () => retireDefenseEnemy(host, enemy);
   const onTap = () => host.hooks.onFocusEnemy(id);
-  const pooled = enemyPoolFor(host.scene).inactive.pop();
+  const pooled = takePooledEnemy(host);
   if (pooled) {
     enemy = pooled;
     reconfigureEnemyInstance(
@@ -133,9 +169,9 @@ export function spawnDefenseEnemyAt(
     enemy = spawnEnemy(host.scene, id, x, y, spawnDef, defId, onDeath, onTap);
   }
 
-  enemy.damageable.onDamaged = (amount, flavor, source) => {
+  enemy.damageable.onDamaged = (amount, flavor, source, crit) => {
     flashSpriteTint(host.scene, enemy.sprite, flavor);
-    host.notifyDamaged?.(enemy, amount, flavor, source);
+    host.notifyDamaged?.(enemy, amount, flavor, source, crit);
   };
   host.enemyGroup.add(enemy.sprite);
   host.maskWorldObject?.(enemy.sprite);
