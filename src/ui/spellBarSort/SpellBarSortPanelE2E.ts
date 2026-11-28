@@ -2,6 +2,7 @@ import {
   interactiveObjectScreenRect,
   type createTouchButton,
 } from "../touch/touchButton";
+import { addButtonTapTarget, type E2eTapTargets } from "../panels/panelE2E";
 import type { PoolChip, SlotView } from "./SpellBarSortPanelBuild";
 
 export type SpellSortSlotHitRect = {
@@ -17,34 +18,16 @@ export function spellBarSortE2eTapTargets(
   slotViews: readonly SlotView[],
   poolChips: readonly PoolChip[],
   clearAllBtn: ReturnType<typeof createTouchButton> | null,
-): Record<string, { x: number; y: number }> {
-  const out: Record<string, { x: number; y: number }> = {};
+): E2eTapTargets {
+  const out: E2eTapTargets = {};
   for (let i = 0; i < slotViews.length; i++) {
-    const r = interactiveObjectScreenRect(slotViews[i]!.frame);
-    if (!r) continue;
-    out[`spell-sort-slot-${i}`] = {
-      x: r.x + r.width / 2,
-      y: r.y + r.height / 2,
-    };
+    addButtonTapTarget(out, `spell-sort-slot-${i}`, slotViews[i]!.frame);
   }
   for (const chip of poolChips) {
     if (!chip.poolSelectable) continue;
-    const r = interactiveObjectScreenRect(chip.frame);
-    if (!r) continue;
-    out[`spell-sort-pool-${chip.spellId}`] = {
-      x: r.x + r.width / 2,
-      y: r.y + r.height / 2,
-    };
+    addButtonTapTarget(out, `spell-sort-pool-${chip.spellId}`, chip.frame);
   }
-  if (clearAllBtn) {
-    const r = interactiveObjectScreenRect(clearAllBtn.container);
-    if (r) {
-      out["spell-sort-clear-all"] = {
-        x: r.x + r.width / 2,
-        y: r.y + r.height / 2,
-      };
-    }
-  }
+  addButtonTapTarget(out, "spell-sort-clear-all", clearAllBtn?.container);
   return out;
 }
 
