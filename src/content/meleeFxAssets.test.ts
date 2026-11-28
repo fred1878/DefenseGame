@@ -100,6 +100,14 @@ describe("enemyMeleeFxTransform", () => {
     expect(meleeFxAnimDurationMs("skirmisher")).toBeCloseTo(4 * 60);
   });
 
+  it("aims eastAtZero clips with the flip and offsets the rest", () => {
+    const skirm = enemyMeleeFxSpec("skirmisher")!;
+    expect(enemyMeleeFxStrikeAim(0, skirm)).toBeCloseTo(0);
+    expect(enemyMeleeFxStrikeAim(Math.PI, skirm)).toBeCloseTo(Math.PI);
+    const arc = { ...skirm, animFacing: "slashArcV2" as const };
+    expect(enemyMeleeFxStrikeAim(Math.PI / 2, arc)).toBeCloseTo(Math.PI / 2);
+  });
+
   it("eastAtZero left vs right flip differs at same |facing|", () => {
     const spec = enemyMeleeFxSpec("bruiser")!;
     const right = enemyMeleeFxTransform(0, spec);

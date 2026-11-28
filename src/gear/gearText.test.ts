@@ -8,6 +8,7 @@ import {
   gearSummaryLines,
   itemDetailLines,
   itemTypeLabel,
+  mechanicLabel,
   modifierLabel,
   nightDropLines,
   procCardParts,
@@ -16,7 +17,12 @@ import {
   weaponLine,
 } from "./gearText";
 import { effectivePlayerTuning, gearStatsFor, resolveItem } from "./itemStats";
-import type { ItemInstance, SaveGear } from "./gearTypes";
+import type {
+  ActiveAbilityDef,
+  GearMechanic,
+  ItemInstance,
+  SaveGear,
+} from "./gearTypes";
 
 const catalog = gearFixture();
 
@@ -151,6 +157,62 @@ describe("gearText labels", () => {
     const bare = gearStatsFor(catalog, { items: [], equipped: {}, nextUid: 1 });
     expect(gearSummaryLines(catalog, bare, basePlayerTuning())).toHaveLength(2);
   });
+
+  it("writes one line for every gear mechanic", () => {
+    expect(mechanicLabel({ kind: "thorns", flat: 6 })).toBe(
+      "6 damage back to melee attackers",
+    );
+    expect(mechanicLabel({ kind: "aegis", cooldownMs: 8000 })).toBe(
+      "First hit taken ignored · recharges after 8s unhit",
+    );
+    expect(
+      mechanicLabel({ kind: "spellEcho", chancePct: 25, powerPct: 50 }),
+    ).toBe("25% of casts repeat at 50% power");
+    expect(mechanicLabel({ kind: "execute", belowPct: 30, bonusPct: 20 })).toBe(
+      "+20% damage below 30% enemy HP",
+    );
+    expect(
+      mechanicLabel({
+        kind: "momentum",
+        perStackPct: 5,
+        maxStacks: 3,
+        durationMs: 4000,
+      }),
+    ).toBe("On kill: +5% attack speed, 3 stacks, 4s");
+    expect(
+      mechanicLabel({ kind: "wallbond", rangeWu: 120, damagePct: 10 }),
+    ).toBe("Near the wall (120 wu): +10% damage");
+    expect(
+      mechanicLabel({
+        kind: "flurry",
+        perStackPct: 4,
+        maxStacks: 5,
+        durationMs: 3000,
+      }),
+    ).toBe("On hit: +4% attack speed, 5 stacks, 3s");
+  });
+
+  it("lists gear effects and a ready active ability in the summary", () => {
+    const bare = gearStatsFor(catalog, { items: [], equipped: {}, nextUid: 1 });
+    const rally: ActiveAbilityDef = {
+      id: "rally",
+      name: "Rally",
+      cooldownMs: 8000,
+      effect: {
+        kind: "rally",
+        healPct: 25,
+        attackSpeedPct: 20,
+        durationMs: 4000,
+      },
+    };
+    const mechanics: GearMechanic[] = [{ kind: "thorns", flat: 4 }];
+    const lines = gearSummaryLines(
+      catalog,
+      { ...bare, mechanics, active: rally },
+      basePlayerTuning(),
+    );
+    expect(lines.at(-1)).toBe("1 gear effects · Rally ready");
+  });
 });
 
 describe("gear diffs", () => {
@@ -208,6 +270,18 @@ describe("gear diffs", () => {
       /^\+/,
     );
     expect(removeAll.find((d) => d.label === "Swing time")?.better).toBe(false);
+  });
+
+  it("formats ranged shot time in whole tenths", () => {
+    const gear: SaveGear = {
+      items: [inst(1, "bow", { itemLevel: 2 })],
+      equipped: {},
+      nextUid: 2,
+    };
+    const shot = equipDiff(catalog, gear, 1).find(
+      (d) => d.label === "Shot time",
+    );
+    expect(shot).toMatchObject({ text: "−0.08s Shot time", better: true });
   });
 });
 
