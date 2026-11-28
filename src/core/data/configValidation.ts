@@ -43,6 +43,40 @@ export function optionalFiniteNumber(
   return requireFiniteNumber(value, path);
 }
 
+export function requireString(value: unknown, path: string): string {
+  if (typeof value !== "string" || value.length === 0) {
+    throw new ConfigLoadError(`Missing or invalid string at ${path}`);
+  }
+  return value;
+}
+
+export function requireArray(value: unknown, path: string): unknown[] {
+  if (!Array.isArray(value)) {
+    throw new ConfigLoadError(`Missing or invalid array at ${path}`);
+  }
+  return value;
+}
+
+export function requireBoolean(value: unknown, path: string): boolean {
+  if (typeof value !== "boolean") {
+    throw new ConfigLoadError(`Expected boolean at ${path}`);
+  }
+  return value;
+}
+
+export function requireOneOf<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  path: string,
+): T {
+  if (typeof value !== "string" || !allowed.includes(value as T)) {
+    throw new ConfigLoadError(
+      `Invalid value at ${path} (expected one of ${allowed.join(", ")})`,
+    );
+  }
+  return value as T;
+}
+
 /** Spec for a group of all-number JSON sections: section name → required keys. */
 export type NumberSectionSpec = Record<string, readonly string[]>;
 

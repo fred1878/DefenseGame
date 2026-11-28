@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { sfxVolumes } from "../config/audio";
+import { playSfx } from "./playSfx";
 
 export const ENEMY_MELEE_SLASH_SFX_KEYS = [
   "sfx_enemy_melee_slash_01",
@@ -21,6 +22,5 @@ export function pickEnemyMeleeSlashSfxKey(
 /** Plays a random variant when an enemy melee swipe becomes active. */
 export function playEnemyMeleeSlashSfx(scene: Phaser.Scene): void {
   const key = pickEnemyMeleeSlashSfxKey();
-  if (!scene.cache.audio.exists(key)) return;
-  scene.sound.play(key, { volume: sfxVolumes().enemyMeleeSlashVolume });
+  playSfx(scene, key, sfxVolumes().enemyMeleeSlashVolume);
 }

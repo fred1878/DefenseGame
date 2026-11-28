@@ -1,21 +1,18 @@
 import type Phaser from "phaser";
 import { sfxVolumes } from "../config/audio";
+import { playSfx } from "./playSfx";
 
 export const COIN_SPEND_SFX_KEY = "sfx_coin_spend_01";
 export const COIN_GAIN_SFX_KEY = "sfx_coin_gain_01";
 
 /** Plays when gold is spent (building upgrades, etc.). */
 export function playCoinSpendSfx(scene: Phaser.Scene): void {
-  if (!scene.cache.audio.exists(COIN_SPEND_SFX_KEY)) return;
-  scene.sound.play(COIN_SPEND_SFX_KEY, {
-    volume: sfxVolumes().coinSpendVolume,
-  });
+  playSfx(scene, COIN_SPEND_SFX_KEY, sfxVolumes().coinSpendVolume);
 }
 
 /** Plays when gold is earned (night rewards, etc.). */
 export function playCoinGainSfx(scene: Phaser.Scene): void {
-  if (!scene.cache.audio.exists(COIN_GAIN_SFX_KEY)) return;
-  scene.sound.play(COIN_GAIN_SFX_KEY, { volume: sfxVolumes().coinGainVolume });
+  playSfx(scene, COIN_GAIN_SFX_KEY, sfxVolumes().coinGainVolume);
 }
 
 /** Plays spend or gain one-shot from a gold balance change. */
