@@ -5,7 +5,7 @@ import { addItem, bagItems } from "./inventory";
 import { rollItem, type ItemDraft, type RarityWeights } from "./itemGen";
 import { resolveItem, sellValue } from "./itemStats";
 import type { GearCatalog, RarityId } from "./gearTypes";
-import { pickWeighted, randInt, type Rng } from "./rng";
+import { pickWeighted, randInt, type Rng } from "../core/rng";
 
 export type LootTable = {
   minRolls: number;

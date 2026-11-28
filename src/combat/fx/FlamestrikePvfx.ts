@@ -5,6 +5,7 @@ import {
   PVFX_ANIM,
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
+import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -85,17 +86,21 @@ export function playFlamestrikeFirePillarBurst(
     FLAMESTRIKE_PILLAR_COUNT,
     1,
   )) {
-    const sprite = scene.add
-      .sprite(pt.x, pt.y, PVFX_TEXTURE.firePillar)
-      .setDepth(DEPTH)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setAlpha(0.95)
-      .setOrigin(FIRE_PILLAR_ORIGIN_X, FIRE_PILLAR_ORIGIN_Y)
-      .setDisplaySize(display.width, display.height)
-      .play(PVFX_ANIM.firePillar);
-    registerWorldDraw?.(sprite);
-    sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () =>
-      sprite.destroy(),
+    spawnOneShotSpriteFx(
+      scene,
+      {
+        texture: PVFX_TEXTURE.firePillar,
+        anim: PVFX_ANIM.firePillar,
+        x: pt.x,
+        y: pt.y,
+        depth: DEPTH,
+        alpha: 0.95,
+        width: display.width,
+        height: display.height,
+        originX: FIRE_PILLAR_ORIGIN_X,
+        originY: FIRE_PILLAR_ORIGIN_Y,
+      },
+      registerWorldDraw,
     );
   }
 }

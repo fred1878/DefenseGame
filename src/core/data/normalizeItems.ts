@@ -30,6 +30,9 @@ import {
   requireFiniteNumber,
   requireNumberFields,
   requireRecord,
+  requireArray,
+  requireOneOf,
+  requireString,
 } from "./configValidation";
 
 export const ITEMS_FILE_BOOT_KEYS = [
@@ -67,6 +70,25 @@ export const GEAR_ROLL_SOURCES = [
 ] as const satisfies readonly ItemRollSource[];
 /** Documented (optional) `items.json` key: per-source unique chance modifiers. */
 export const ITEMS_UNIQUE_SOURCE_DOC_KEYS = ["uniqueChanceBySource"] as const;
+/**
+ * Fields documented for `uniques.*.mechanics[]` rows in DATA_FIELDS.md. Not boot
+ * keys (the list is optional), but the doc-parity test still wants them listed.
+ */
+export const ITEMS_MECHANIC_DOC_KEYS = [
+  "kind",
+  "flat",
+  "cooldownMs",
+  "charges",
+  "chancePct",
+  "powerPct",
+  "belowPct",
+  "bonusPct",
+  "perStackPct",
+  "maxStacks",
+  "durationMs",
+  "rangeWu",
+  "damagePct",
+] as const;
 export const ITEMS_RARITY_BOOT_KEYS = [
   "label",
   "color",
@@ -136,33 +158,6 @@ export const ITEMS_MODIFIER_BOOT_KEYS = [
   "ms",
   "slowPct",
 ] as const;
-
-export function requireString(value: unknown, path: string): string {
-  if (typeof value !== "string" || value.length === 0) {
-    throw new ConfigLoadError(`Missing or invalid string at ${path}`);
-  }
-  return value;
-}
-
-export function requireArray(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) {
-    throw new ConfigLoadError(`Missing or invalid array at ${path}`);
-  }
-  return value;
-}
-
-export function requireOneOf<T extends string>(
-  value: unknown,
-  allowed: readonly T[],
-  path: string,
-): T {
-  if (typeof value !== "string" || !allowed.includes(value as T)) {
-    throw new ConfigLoadError(
-      `Invalid value at ${path} (expected one of ${allowed.join(", ")})`,
-    );
-  }
-  return value as T;
-}
 
 export function requireFlavor(value: unknown, path: string): DamageFlavor {
   return requireOneOf(value, DAMAGE_FLAVORS, path);
@@ -395,6 +390,20 @@ export const GEAR_MECHANIC_KINDS = [
 const num = (row: Record<string, unknown>, key: string, path: string) =>
   requireFiniteNumber(row[key], `${path}.${key}`);
 
+/** Optional positive integer (`aegis.charges`); authored 0, fractions or junk throw. */
+function optionalPositiveInt(
+  row: Record<string, unknown>,
+  key: string,
+  path: string,
+): number | undefined {
+  if (row[key] === undefined) return undefined;
+  const n = num(row, key, path);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new ConfigLoadError(`${path}.${key} must be a positive integer`);
+  }
+  return n;
+}
+
 /** One authored unique mechanic (`items.json` `uniques.*.mechanics[]`). */
 function normalizeGearMechanic(raw: unknown, path: string): GearMechanic {
   const row = requireRecord(raw, path);
@@ -402,8 +411,17 @@ function normalizeGearMechanic(raw: unknown, path: string): GearMechanic {
   switch (kind) {
     case "thorns":
       return { kind, flat: num(row, "flat", path) };
-    case "aegis":
-      return { kind, cooldownMs: num(row, "cooldownMs", path) };
+    case "aegis": {
+      const cooldownMs = num(row, "cooldownMs", path);
+      if (cooldownMs <= 0) {
+        throw new ConfigLoadError(`${path}.cooldownMs must be > 0`);
+      }
+      // Optional: an item can ignore more than one hit per recharge.
+      const charges = optionalPositiveInt(row, "charges", path);
+      return charges === undefined
+        ? { kind, cooldownMs }
+        : { kind, cooldownMs, charges };
+    }
     case "spellEcho":
       return {
         kind,

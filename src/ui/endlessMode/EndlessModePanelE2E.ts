@@ -1,8 +1,6 @@
 import { GAME } from "../../config";
-import {
-  interactiveObjectScreenRect,
-  type createTouchButton,
-} from "../touch/touchButton";
+import type { createTouchButton } from "../touch/touchButton";
+import { addButtonTapTarget, type E2eTapTargets } from "../panels/panelE2E";
 import {
   MAX_VISIBLE_ROWS,
   type EndlessListLayout,
@@ -24,8 +22,8 @@ export type EndlessPanelTapTargetInput = {
 /** Screen tap points keyed by e2e test id (`endless-enemy-*`, `endless-cap-*`, `endless-start`, …). */
 export function endlessPanelE2eTapTargets(
   input: EndlessPanelTapTargetInput,
-): Record<string, { x: number; y: number }> {
-  const out: Record<string, { x: number; y: number }> = {};
+): E2eTapTargets {
+  const out: E2eTapTargets = {};
   for (const row of input.rows) {
     const center = input.scroll.rowScreenCenter(row);
     if (!center) continue;
@@ -35,24 +33,8 @@ export function endlessPanelE2eTapTargets(
     if (minus) out[`endless-cap-minus-${row.enemyId}`] = minus;
     if (plus) out[`endless-cap-plus-${row.enemyId}`] = plus;
   }
-  if (input.startBtn) {
-    const r = interactiveObjectScreenRect(input.startBtn.container);
-    if (r) {
-      out["endless-start"] = {
-        x: r.x + r.width / 2,
-        y: r.y + r.height / 2,
-      };
-    }
-  }
-  if (input.closeBtn) {
-    const r = interactiveObjectScreenRect(input.closeBtn.container);
-    if (r) {
-      out["endless-close"] = {
-        x: r.x + r.width / 2,
-        y: r.y + r.height / 2,
-      };
-    }
-  }
+  addButtonTapTarget(out, "endless-start", input.startBtn?.container);
+  addButtonTapTarget(out, "endless-close", input.closeBtn?.container);
   out["endless-infinite-hp"] = {
     x: GAME.width / 2,
     y: input.infiniteHpRowY,

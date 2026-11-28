@@ -16,7 +16,7 @@ import {
 } from "./buyRequests";
 import type { GearCatalog, ItemInstance } from "./gearTypes";
 import { resolveItem } from "./itemStats";
-import { createRng } from "./rng";
+import { createRng } from "../core/rng";
 
 const catalog = normalizeItems(itemsRaw);
 const config: BuyRequestsConfig = {

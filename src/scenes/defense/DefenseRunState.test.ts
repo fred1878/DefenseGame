@@ -40,6 +40,19 @@ describe("DefenseRunState", () => {
     expect(run.enemies.map((e) => e.id)).toEqual(["a", "c"]);
   });
 
+  it("releases each dropped enemy once, as it leaves the list", () => {
+    const run = new DefenseRunState(scene, services());
+    const live = enemy("a", true);
+    const dead = enemy("b", false);
+    const released = vi.fn();
+    run.onEnemyRemoved = released;
+    run.enemies = [live, dead];
+    run.filterDeadEnemies();
+    expect(released).toHaveBeenCalledTimes(1);
+    expect(released).toHaveBeenCalledWith(dead);
+    expect(run.enemies).toEqual([live]);
+  });
+
   it("notifies pending ground cast changes", () => {
     const onChange = vi.fn();
     const run = new DefenseRunState(

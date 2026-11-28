@@ -1,4 +1,3 @@
-import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
   registerSmokeFxAnimations,
@@ -9,6 +8,7 @@ import {
   smokeFxPackLoaded,
 } from "../../content/smokeFxAssets";
 import { worldDisplayPx, worldUnit } from "../../config/worldScale";
+import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.enemyCombatFx;
 
@@ -39,14 +39,19 @@ export function spawnLobberGroundImpactSmokeFx(
     blastRadiusPx * impactVfxBlastMul,
     worldDisplayPx(SMOKE_FX_B_DISPLAY_PX, reg),
   );
-  const sprite = scene.add
-    .sprite(worldX, worldY, SMOKE_FX_TEXTURE.smokeB)
-    .setDepth(DEPTH)
-    .setAlpha(SMOKE_FX_B_ALPHA)
-    .setDisplaySize(display, display)
-    .play(SMOKE_FX_ANIM.lobImpact);
-  registerWorldDraw?.(sprite);
-  sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
-    sprite.destroy();
-  });
+  spawnOneShotSpriteFx(
+    scene,
+    {
+      texture: SMOKE_FX_TEXTURE.smokeB,
+      anim: SMOKE_FX_ANIM.lobImpact,
+      x: worldX,
+      y: worldY,
+      depth: DEPTH,
+      alpha: SMOKE_FX_B_ALPHA,
+      width: display,
+      height: display,
+      blendMode: null,
+    },
+    registerWorldDraw,
+  );
 }
