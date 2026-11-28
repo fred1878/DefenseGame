@@ -20,6 +20,8 @@ export function resetDefenseRun(
   run.spawnPlanComplete = false;
   run.returnToTownBtn = null;
   run.enemies = [];
+  run.enemyTargetCache.length = 0;
+  run.enemyTargetPool.length = 0;
   run.projectiles = [];
   run.enemyProjectiles = [];
   run.projectileSerial = 0;

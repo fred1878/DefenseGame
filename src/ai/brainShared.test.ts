@@ -16,6 +16,7 @@ import {
 } from "../pathfinding/grid";
 import {
   createEnemyNav,
+  createPlayerAggroProbe,
   noteEnemyPathProgress,
   pathingPeerAgents,
   pickEnemyTarget,
@@ -25,6 +26,63 @@ import {
   wallPathingPlayerClearancePx,
   wallTargetPoint,
 } from "./brainShared";
+
+describe("player aggro probe", () => {
+  const grid = buildNavGrid(
+    defenseObstacles(),
+    16,
+    maxNavObstacleClearancePx(),
+  );
+  const radius = tuning("enemyAi").playerAggroRadiusWu;
+
+  it("caches the LOS raycast for both target resolutions in a tick", () => {
+    const probe = createPlayerAggroProbe();
+    const nav = createEnemyNav();
+    const resolved = resolveEnemyTarget(
+      nav,
+      grid,
+      40,
+      0,
+      0,
+      0,
+      16,
+      radius,
+      "defendWall",
+      undefined,
+      probe,
+    );
+    expect(resolved.targetKind).toBe("player");
+    expect(probe.ex).toBe(40);
+
+    expect(
+      pickEnemyTarget(grid, 40, 0, 0, 0, radius, "defendWall", probe),
+    ).toBe("player");
+    expect(probe.ex).toBe(40);
+  });
+
+  it("recomputes after the probed positions move", () => {
+    const probe = createPlayerAggroProbe();
+    const nav = createEnemyNav();
+    resolveEnemyTarget(
+      nav,
+      grid,
+      40,
+      0,
+      0,
+      0,
+      16,
+      radius,
+      "defendWall",
+      undefined,
+      probe,
+    );
+
+    expect(
+      pickEnemyTarget(grid, 60, 0, 0, 0, radius, "defendWall", probe),
+    ).toBe("player");
+    expect(probe.ex).toBe(60);
+  });
+});
 
 describe("pickEnemyTarget", () => {
   const grid = buildNavGrid(

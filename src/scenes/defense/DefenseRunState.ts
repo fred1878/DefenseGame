@@ -16,6 +16,7 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import type { FocusTapFlash } from "../../debug/TouchInputDebugDraw";
 import type { VirtualStick } from "../../input/VirtualStick";
 import type { EnemyInstance } from "../../entities/Enemy";
+import type { EnemyTarget } from "./DefenseEnemyTargets";
 import type {
   EnemyProjectile,
   PlayerProjectile,
@@ -91,6 +92,10 @@ export class DefenseRunState
 
   // Combat entities.
   enemies: EnemyInstance[] = [];
+  /** Combat targets for the current frame (see `refreshDefenseEnemyTargets`). */
+  enemyTargetCache: EnemyTarget[] = [];
+  /** Target objects dropped by the last refresh, reused by the next one. */
+  enemyTargetPool: EnemyTarget[] = [];
   projectiles: PlayerProjectile[] = [];
   enemyProjectiles: EnemyProjectile[] = [];
   projectileSerial = 0;

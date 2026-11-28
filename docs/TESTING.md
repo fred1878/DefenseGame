@@ -292,8 +292,12 @@ Baseline on the agent box (2026-11-27, Node 24; noisy, medians of 5 × 120 frame
 |---|---:|---:|---:|
 | Before QW3 (per-pair peer rows) | 0.50 ms | 14.4 ms | 17.2 ms |
 | After QW3 (per-frame peer rows) | 0.30 ms | 14.6 ms | 12.0 ms |
+| After A* hot-path rewrite (heap + peer mask, 2026-11-28) | 0.22 ms | 2.0 ms | 2.5 ms |
+| After aggro-probe + per-frame target list (2026-11-28) | 0.20 ms | 1.7 ms | 2.2 ms |
 
-At 60+ enemies the cost is dominated by A* replans with peer agents (`pathfinding/astar.ts`), not allocation.
+At 60+ enemies the cost is dominated by A* replans with peer agents (`pathfinding/astar.ts`), not allocation. The rewrite keeps `findPath` results identical (heap order is stable by insertion for equal `f`, and the peer-exclusion mask reproduces `cellBlocked`'s peer test cell for cell): a single path in a crowd of 120 peers went from ~45 ms to ~2 ms. Re-record the table when changing pathfinding, peers or the nav grid.
+
+The last row is the enemy tick only. One shared `PlayerAggroProbe` per tick means the player-aggro line-of-sight ray runs once per enemy instead of twice (the brain's movement target and the combat target resolve from the same positions; a wall-melee snap moves the enemy, which invalidates the probe), cutting LOS calls per frame by ~40–45% at every crowd size. Enemy combat targets are likewise refreshed into a pooled list once per `DefenseScene.update` instead of being rebuilt at each `enemyTargets()` call; that cost sits outside the harness above.
 
 ## Complexity gate
 

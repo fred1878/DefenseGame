@@ -10,7 +10,17 @@ import {
   type EnemyObjectiveMode,
   type EnemyTargetKind,
   noteEnemyPathProgress,
+  type PlayerAggroProbe,
 } from "./brainShared";
+
+/** Optional per-tick inputs for one enemy's brain step. */
+type EnemyBrainOptions = {
+  peerAgents?: readonly NavPeerAgent[] | undefined;
+  peerAllies?: readonly EnemyPeerAlly[] | undefined;
+  objective?: EnemyObjectiveMode;
+  /** Shared target-resolution cache; the tick reuses it for the combat target. */
+  playerAggroProbe?: PlayerAggroProbe | undefined;
+};
 
 /**
  * Per-frame enemy brain entry point. Shared helpers that behaviours use live
@@ -23,9 +33,7 @@ export function updateEnemyBrain(
   playerX: number,
   playerY: number,
   deltaMs: number,
-  peerAgents?: readonly NavPeerAgent[],
-  peerAllies?: readonly EnemyPeerAlly[],
-  objective: EnemyObjectiveMode = "defendWall",
+  options: EnemyBrainOptions = {},
 ): { targetX: number; targetY: number; targetKind: EnemyTargetKind } {
   const reg = enemy.sprite.scene.registry;
   noteEnemyPathProgress(
@@ -45,8 +53,9 @@ export function updateEnemyBrain(
     playerX,
     playerY,
     deltaMs,
-    peerAgents,
-    peerAllies,
-    objective,
+    peerAgents: options.peerAgents,
+    peerAllies: options.peerAllies,
+    objective: options.objective ?? "defendWall",
+    playerAggroProbe: options.playerAggroProbe,
   });
 }
