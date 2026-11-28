@@ -15,9 +15,10 @@ import { frameTouchButton, hasUiPart } from "../layout/uiFrame";
 import {
   DgKit,
   fitText,
-  layoutRuns,
   setTextGlow,
+  statLine,
   type Button,
+  type StatLine,
   type Tap,
 } from "../gearPanel/dgPanelKit";
 import {
@@ -86,8 +87,6 @@ export type NightSummaryLayout = {
 };
 
 export const NIGHT_ROW_H = 64;
-/** Stat runs per drop row (the card's parts, trimmed when the row fills). */
-const STAT_RUNS = 6;
 /**
  * Where a row's text column ends, leaving clear air before the verdict icon and
  * its label so a trimmed stat roll never reads as part of "NEW"/"BETTER".
@@ -469,13 +468,9 @@ export class NightLootSummaryPanel {
       size: 11,
       color: DG_THEME.textMuted,
     });
-    // Stat runs: laid out left to right so a rolled affix keeps its band colour.
-    const statRuns = Array.from({ length: STAT_RUNS }, () =>
-      kit.text(x + 66, y + 44, "", {
-        size: 12,
-        color: DG_THEME.textSecondary,
-      }),
-    );
+    // Stat line: runs grow to fit the item, so a long unique never loses a
+    // stat to a fixed pool; what does not fit is trimmed with "…".
+    const stats = statLine(kit);
     const vx = x + 296;
     const verdict = hasUiPart(this.scene, VERDICT_PART.better)
       ? this.scene.add.image(vx, y + 22, uiPartKey(VERDICT_PART.better))
@@ -541,7 +536,7 @@ export class NightLootSummaryPanel {
       name,
       sub,
       stat: {
-        runs: statRuns,
+        line: stats,
         x: x + 66,
         y: y + 44,
         right: x + ROW_TEXT_RIGHT,
@@ -762,9 +757,9 @@ type DropRowView = {
   box: ReturnType<DgKit["box"]>;
   name: Phaser.GameObjects.Text;
   sub: Phaser.GameObjects.Text;
-  /** Stat runs plus the line they are laid out on. */
+  /** Stat line plus where it is laid out. */
   stat: {
-    runs: Phaser.GameObjects.Text[];
+    line: StatLine;
     x: number;
     y: number;
     right: number;
@@ -779,8 +774,7 @@ function paintDropRow(view: DropRowView, row: NightDropRow): void {
   setTextGlow(view.name, row.color, row.glow);
   fitText(view.name, row.name, ROW_NAME_W);
   fitText(view.sub, row.sub, ROW_NAME_W);
-  layoutRuns(
-    view.stat.runs,
+  view.stat.line.layout(
     row.statParts,
     view.stat.x,
     view.stat.y,

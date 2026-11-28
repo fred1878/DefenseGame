@@ -1,10 +1,11 @@
 import { playerTuning } from "../config/player";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
-import type { Damageable } from "../combat/rules/DamageSystem";
+import { applyDamage, type Damageable } from "../combat/rules/DamageSystem";
 import { basePlayerTuning } from "../config/player";
 import { playerIncomingDamageMult } from "../combat/rules/shadowformRuntime";
-import { gearFixture } from "../test/gearFixture";
+import { normalizeItems } from "../core/data/normalizeItems";
+import { gearFixture, gearFixtureRaw } from "../test/gearFixture";
 import { getGearCatalog, setGearCatalog } from "./gearCatalog";
 import { applyWeaponHitEffects } from "./gearProcs";
 import {
@@ -12,6 +13,7 @@ import {
   gearActiveAbility,
   gearActiveCooldownRemaining,
   gearDamageTakenMult,
+  gearFlushThorns,
   gearNoteEnemyKilled,
   gearNoteWeaponHit,
   gearRangedProjectile,
@@ -23,6 +25,7 @@ import {
   gearUseActiveAbility,
   gearWallbondRangeWu,
   gearWeaponProcs,
+  setGearEnemyLookup,
   takeLifestealHeal,
 } from "./gearRuntime";
 import type { GearCatalog, ItemInstance, SaveGear } from "./gearTypes";
@@ -208,6 +211,63 @@ describe("gearRuntime", () => {
 
     gearTick(6001);
     expect(playerTuning().meleeWindupMs).toBeCloseTo(swing, 5);
+  });
+
+  it("queues thorns so the hit back lands after the enemy loop", () => {
+    const raw = gearFixtureRaw();
+    (raw.uniques as Record<string, unknown>).spike_cap = {
+      name: "Spike Cap",
+      rarity: "legendary",
+      baseId: "cap",
+      itemLevel: 5,
+      price: 200,
+      modifiers: [],
+      procs: [],
+      mechanics: [
+        { kind: "thorns", flat: 4 },
+        { kind: "aegis", cooldownMs: 5000 },
+      ],
+    };
+    const spikeCatalog = normalizeItems(raw);
+    applyGearLoadout(
+      gearOf(
+        [
+          {
+            baseId: "cap",
+            rarity: "legendary",
+            itemLevel: 5,
+            uniqueId: "spike_cap",
+            affixes: [],
+          },
+        ],
+        ["helm"],
+      ),
+      spikeCatalog,
+    );
+
+    const attacker: Damageable = {
+      id: "e7",
+      hp: 10,
+      maxHp: 10,
+      alive: true,
+      team: "enemy",
+    };
+    setGearEnemyLookup((id) => (id === "e7" ? attacker : undefined));
+    try {
+      const player = damageable(50);
+      applyDamage(player, 5, "physical", undefined, "e7");
+      // Aegis blocks it, so no HP is lost — but thorns still retaliates.
+      expect(player.hp).toBe(50);
+      // Not lethal from inside the hit resolver: the attacker is untouched
+      // until the frame flushes the queue.
+      expect(attacker.hp).toBe(10);
+      gearFlushThorns();
+      expect(attacker.hp).toBe(6);
+      gearFlushThorns();
+      expect(attacker.hp).toBe(6);
+    } finally {
+      setGearEnemyLookup(null);
+    }
   });
 
   it("uses the active catalog by default", () => {

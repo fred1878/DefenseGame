@@ -174,8 +174,16 @@ export class DefenseRunState
   nextPlayerProjectileId = (): string => `p_${this.projectileSerial++}`;
 
   /**
+   * Return a shell to the enemy pool as it leaves `enemies` (scene sets this to
+   * `poolDefenseEnemy`). Pooling at removal, not at death, keeps the pool and the
+   * live list in agreement: a shell is never reusable while still listed.
+   */
+  onEnemyRemoved: ((enemy: EnemyInstance) => void) | null = null;
+
+  /**
    * Drop dead enemies in place (no per-frame array copy). Only called between
    * enemy iterations: end of the scene update and after a spell resolves.
+   * Each dropped enemy is released to the spawn pool here, once.
    */
   filterDeadEnemies = (): void => {
     const list = this.enemies;
@@ -183,6 +191,7 @@ export class DefenseRunState
     for (let r = 0; r < list.length; r++) {
       const e = list[r]!;
       if (e.damageable.alive) list[w++] = e;
+      else this.onEnemyRemoved?.(e);
     }
     list.length = w;
   };

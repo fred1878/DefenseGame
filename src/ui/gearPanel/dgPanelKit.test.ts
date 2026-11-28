@@ -1,7 +1,13 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
-import { DgKit, fitText, layoutRuns, setTextGlow } from "./dgPanelKit";
+import {
+  DgKit,
+  fitText,
+  layoutRuns,
+  setTextGlow,
+  statLine,
+} from "./dgPanelKit";
 import type { TileView } from "./gearPanelView";
 
 /** Scene whose UI part / icon-strip textures are all loaded. */
@@ -189,5 +195,83 @@ describe("DgKit helpers", () => {
     expect(runs[2]!.visible).toBe(false);
     fitText(runs[0] as unknown as Phaser.GameObjects.Text, "20 dmg", 200);
     expect(runs[0]!.last("setText")).toEqual(["20 dmg"]);
+  });
+});
+
+/** Text stand-in for the lazy stat line (6 px per character). */
+function statText(str: string) {
+  return {
+    text: str,
+    visible: true,
+    width: str.length * 6,
+    x: 0,
+    y: 0,
+    setPosition(x: number, y: number) {
+      this.x = x;
+      this.y = y;
+      return this;
+    },
+    setColor() {
+      return this;
+    },
+    setFontStyle() {
+      return this;
+    },
+    setVisible(v: boolean) {
+      this.visible = v;
+      return this;
+    },
+    setText(s: string) {
+      this.text = s;
+      this.width = s.length * 6;
+      return this;
+    },
+  };
+}
+
+function statKit() {
+  return {
+    text: (_x: number, _y: number, str: string) => statText(str),
+  } as unknown as DgKit;
+}
+
+describe("statLine", () => {
+  it("creates one run per part, however many a unique needs", () => {
+    const line = statLine(statKit());
+    const parts = Array.from({ length: 13 }, (_, i) => ({ text: `s${i} ` }));
+    line.layout(parts, 0, 0, 10_000, "#ffffff");
+    expect(line.runs).toHaveLength(13);
+    expect(line.runs.every((r) => r.visible)).toBe(true);
+    expect(line.runs.map((r) => r.text)).toEqual(parts.map((p) => p.text));
+  });
+
+  it("marks a line that does not fit with an ellipsis instead of hiding it", () => {
+    const line = statLine(statKit());
+    const parts = [{ text: "aaaa" }, { text: "bbbb" }, { text: "cccc" }];
+    line.layout(parts, 0, 0, 40, "#ffffff");
+    expect(line.runs[0]!.text).toBe("aaaa");
+    expect(line.runs[1]!.text.endsWith("…")).toBe(true);
+    // Everything after the trimmed run is hidden (nothing can fit past it).
+    expect(line.runs[2]!.visible).toBe(false);
+  });
+
+  it("never ends the line on a separator", () => {
+    const line = statLine(statKit());
+    line.layout(
+      [{ text: "aaaa" }, { text: " · " }, { text: "bbbb" }],
+      0,
+      0,
+      30,
+      "#ffffff",
+    );
+    const last = line.runs.filter((r) => r.visible).at(-1)!;
+    expect(last.text).not.toMatch(/^[\s·]+$/);
+  });
+
+  it("hides every run when the line is cleared", () => {
+    const line = statLine(statKit());
+    line.layout([{ text: "aaaa" }], 0, 0, 100, "#ffffff");
+    line.hide();
+    expect(line.runs.every((r) => !r.visible)).toBe(true);
   });
 });

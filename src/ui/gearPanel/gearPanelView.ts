@@ -94,12 +94,8 @@ function rolledModifierRun(text: string, color: string | undefined): StatEntry {
 }
 
 /** Rolled proc runs: only the rolled number takes the roll colour. */
-function procRun(
-  p: OnHitProc,
-  color: string | undefined,
-  full: boolean,
-): StatEntry {
-  const s = full ? procLabelParts(p) : procCardParts(p);
+function procRun(p: OnHitProc, color: string | undefined): StatEntry {
+  const s = procCardParts(p);
   return [
     ...(s.before ? [{ text: s.before }] : []),
     { text: s.value, bold: !!color, ...(color ? { color } : {}) },
@@ -113,13 +109,12 @@ function procRun(
  * stats and rolled affixes, so a well-rolled weapon reads as one next to
  * armour. Base and unique stats stay plain while rolled affixes are bold and
  * take their roll quality colour, so the two read differently at a glance.
- * `fullProc` spells procs out in full (night-end rows); cards use the compact
- * wording that keeps the rolled number visible.
+ * Procs use the compact wording ("Burn 4/s") on every card and night-drop row
+ * so the rolled number stays visible; the detail box spells them out in full.
  */
 export function itemKeyStatParts(
   catalog: GearCatalog,
   r: ResolvedItem,
-  fullProc = false,
 ): StatPart[] {
   const entries: StatEntry[] = [];
   const m = r.base.melee;
@@ -130,7 +125,7 @@ export function itemKeyStatParts(
     entries.push([{ text: modifierLabel(mod) }]);
   }
   for (const p of r.unique?.procs ?? []) {
-    entries.push(procRun(p, undefined, fullProc));
+    entries.push(procRun(p, undefined));
   }
   for (const rolled of r.item.affixes) {
     const def = catalog.affixes[rolled.id];
@@ -140,7 +135,7 @@ export function itemKeyStatParts(
     if (c.modifier) {
       entries.push(rolledModifierRun(modifierLabel(c.modifier), color));
     }
-    if (c.proc) entries.push(procRun(c.proc, color, fullProc));
+    if (c.proc) entries.push(procRun(c.proc, color));
   }
   if (entries.length === 0) return [{ text: "No bonuses" }];
   const parts: StatPart[] = [];

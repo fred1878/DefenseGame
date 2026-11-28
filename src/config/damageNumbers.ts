@@ -13,6 +13,7 @@ export const DAMAGE_NUMBER_KINDS = [
   "water",
   "poison",
   "heal",
+  "blocked",
 ] as const;
 
 export type DamageNumberKind = (typeof DAMAGE_NUMBER_KINDS)[number];
