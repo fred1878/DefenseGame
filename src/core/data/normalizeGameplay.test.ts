@@ -1,30 +1,36 @@
 import { describe, expect, it } from "vitest";
-import shipped from "../../../public/data/gameplay.json";
 import { ConfigLoadError } from "./configValidation";
 import { GAMEPLAY_SECTION_KEYS, normalizeGameplay } from "./normalizeGameplay";
 
+type LooseJson = Record<string, Record<string, unknown>>;
+
+/** Inline `gameplay.json` with every boot-required section (not shipped data). */
+function gameplayFixture(): LooseJson {
+  return Object.fromEntries(
+    Object.entries(GAMEPLAY_SECTION_KEYS).map(([section, keys]) => [
+      section,
+      Object.fromEntries(keys.map((key) => [key, 1])),
+    ]),
+  );
+}
+
 describe("normalizeGameplay", () => {
-  it("reads every section of the shipped file", () => {
-    const out = normalizeGameplay(shipped);
-    for (const [section, keys] of Object.entries(GAMEPLAY_SECTION_KEYS)) {
-      for (const key of keys) {
-        expect(
-          typeof (out as Record<string, Record<string, number>>)[section]![key],
-        ).toBe("number");
-      }
-    }
-    expect(out.wall.baseHp).toBe(100);
+  it("returns the authored numbers for every section", () => {
+    const raw = gameplayFixture();
+    raw.wall = { baseHp: 3, hpPerLevel: 2, campaignWinWear: 1 };
+    raw.feel = { ...raw.feel, resetConfirmWindowMs: 900 };
+    const out = normalizeGameplay(raw);
+    expect(out.wall).toEqual({ baseHp: 3, hpPerLevel: 2, campaignWinWear: 1 });
+    expect(out.feel.resetConfirmWindowMs).toBe(900);
+    expect(out.combat.dotTickMs).toBe(1);
   });
 
   it("names the missing section or field", () => {
     expect(() => normalizeGameplay(null)).toThrow(ConfigLoadError);
-    const { wall: _wall, ...noWall } = shipped;
+    const { wall: _wall, ...noWall } = gameplayFixture();
     expect(() => normalizeGameplay(noWall)).toThrow(/gameplay\.wall/);
-    expect(() =>
-      normalizeGameplay({
-        ...shipped,
-        spawn: { ...shipped.spawn, jitterYWu: "x" },
-      }),
-    ).toThrow(/gameplay\.spawn\.jitterYWu/);
+    const raw = gameplayFixture();
+    raw.spawn = { ...raw.spawn, jitterYWu: "x" };
+    expect(() => normalizeGameplay(raw)).toThrow(/gameplay\.spawn\.jitterYWu/);
   });
 });

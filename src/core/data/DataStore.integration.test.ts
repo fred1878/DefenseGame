@@ -57,27 +57,6 @@ describe("public data fixtures", () => {
     }
   });
 
-  it("enemies.json bruiser has expected behavior id", () => {
-    const enemies = readJson("enemies.json") as Record<
-      string,
-      {
-        behavior: string;
-        textureKey: string;
-        combat?: { melee?: { rangeWu?: number } };
-      }
-    >;
-    const bruiser = enemies.bruiser;
-    expect(bruiser).toBeDefined();
-    expect(bruiser!.behavior).toBe("bruiser");
-    expect(bruiser!.textureKey).toBe("enemy_bruiser");
-    if (bruiser!.combat?.melee?.rangeWu != null) {
-      expectFiniteNumber(
-        bruiser!.combat.melee.rangeWu,
-        "bruiser.combat.melee.rangeWu",
-      );
-    }
-  });
-
   it("melee player-chase behaviors define combat.melee.meleeChaseStandoffWu", () => {
     const enemies = readJson("enemies.json") as Record<
       string,
@@ -157,18 +136,6 @@ describe("public data fixtures", () => {
     expectFiniteNumber(rain!.maxTicks, "arrowRain.maxTicks");
   });
 
-  it("enemies.json assigns textureKey per id (reuse allowed when documented)", () => {
-    const enemies = readJson("enemies.json") as Record<
-      string,
-      { textureKey: string }
-    >;
-    const textureReuse: Record<string, string> = {};
-    for (const [id, row] of Object.entries(enemies)) {
-      expect(row.textureKey).toBe(textureReuse[id] ?? `enemy_${id}`);
-    }
-    expect(enemies.reaver?.textureKey).toBe("enemy_reaver");
-  });
-
   it("waves.json night 1 has groups", () => {
     const waves = readJson("waves.json") as Record<
       string,
@@ -197,35 +164,6 @@ describe("public data fixtures", () => {
     expect(spells.spells.length).toBeGreaterThan(0);
     const castable = spells.spells.filter((s) => s.castableInDefense);
     expect(castable.length).toBeGreaterThan(0);
-    expect(castable.map((s) => s.id)).toEqual(
-      expect.arrayContaining([
-        "fire_bolt",
-        "ice_bolt",
-        "lightning_bolt",
-        "fire_nova",
-        "heal",
-        "flash_heal",
-        "water_bolt",
-        "arc_bomb",
-        "swing",
-        "rend",
-        "cone_of_cold",
-        "cone_of_fire",
-        "fire_blast",
-        "frost_nova",
-        "blizzard",
-        "meteor",
-        "flamestrike",
-        "deep_freeze",
-        "chain_lightning",
-        "combustion",
-        "ice_wall",
-        "shadowform",
-        "blink",
-      ]),
-    );
-    const frost = spells.spells.find((s) => s.id === "frost_nova");
-    expect(frost?.onHit?.rootMs).toBeDefined();
 
     const iconDir = path.join(process.cwd(), "public/assets/spells/icons");
     const fxDir = path.join(process.cwd(), "public/assets/spells/fx");

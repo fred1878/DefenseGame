@@ -46,6 +46,8 @@ const smith: GearPanelContext = {
   shop: { id: "blacksmith", ctx: shopCtx },
 };
 const plain: GearPanelContext = { catalog, loot };
+const payoutPct = shopCtx.shops.trader.requests.payoutPct;
+const sellBackPct = loot.sellBackPct;
 
 const sword = (uid: number, rarity: ItemInstance["rarity"] = "common") => ({
   uid,
@@ -81,19 +83,19 @@ describe("requestPanelLogic", () => {
     expect(cards[0]).toMatchObject({
       key: 0,
       name: "Rusty Sword",
-      meta: "Any rarity · pays 150%",
+      meta: `Any rarity · pays ${payoutPct}%`,
       selected: true,
     });
     expect(cards[0]!.stat).toMatch(/^Your .*Rusty Sword$/);
     expect(cards[0]!.price).toMatch(/^\d+g$/);
     expect(cards[1]).toMatchObject({
-      meta: "Any match · pays 150%",
+      meta: `Any match · pays ${payoutPct}%`,
       stat: "No match in your bag",
       price: "—",
       selected: false,
     });
     expect(cards[1]!.tile.icon).not.toBe("coins");
-    expect(cards[2]!.meta).toBe("Unique · pays 150%");
+    expect(cards[2]!.meta).toBe(`Unique · pays ${payoutPct}%`);
     // Only the trader posts requests.
     expect(requestCards(smith, save(), wants())).toEqual([]);
     expect(requestCards(plain, save(), wants())).toEqual([]);
@@ -114,10 +116,14 @@ describe("requestPanelLogic", () => {
   it("details a request with matches, or explains requests when none is picked", () => {
     const idle = requestDetail(trader, save(), wants());
     expect(idle.name).toBe("Trader wants");
-    expect(idle.info[0]).toMatch(/pays 150% of an item's value/);
+    expect(idle.info[0]).toMatch(
+      new RegExp(`pays ${payoutPct}% of an item's value`),
+    );
     const d = requestDetail(trader, save(), wants(0));
     expect(d.name).toBe("Rusty Sword");
-    expect(d.subline).toBe("Any rarity · pays 150% of the item's value");
+    expect(d.subline).toBe(
+      `Any rarity · pays ${payoutPct}% of the item's value`,
+    );
     expect(d.info[0]).toMatch(/^In your bag: .+\(\d+g\), .+\(\d+g\)$/);
     const miss = requestDetail(trader, save(), wants(2));
     expect(miss.info).toEqual([
@@ -145,7 +151,7 @@ describe("requestPanelLogic", () => {
     expect(requestPayoutFor(trader, save(), 9)).toBeNull();
     expect(requestPayoutFor(plain, save(), 0)).toBeNull();
     expect(shopFootnote(trader, wants()).text).toBe(
-      "Requests pay 150% (normal selling pays 30%).",
+      `Requests pay ${payoutPct}% (normal selling pays ${sellBackPct}%).`,
     );
   });
 
