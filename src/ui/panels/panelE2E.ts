@@ -11,7 +11,7 @@ type TapZone = {
 };
 
 /** Screen centre of an interactive container, or null when it has no rect. */
-function buttonTapPoint(
+export function buttonTapPoint(
   container: Phaser.GameObjects.GameObject | null | undefined,
 ): { x: number; y: number } | null {
   if (!container) return null;
