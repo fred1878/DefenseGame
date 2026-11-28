@@ -193,8 +193,13 @@ export function mechanicLabel(m: GearMechanic): string {
   switch (m.kind) {
     case "thorns":
       return `${round1(m.flat)} damage back to melee attackers`;
-    case "aegis":
-      return `First hit taken ignored · recharges after ${seconds(m.cooldownMs)} unhit`;
+    case "aegis": {
+      const charges = m.charges ?? 1;
+      const every = seconds(m.cooldownMs);
+      return charges === 1
+        ? `First hit taken ignored · back after ${every}`
+        : `First ${charges} hits taken ignored · one back every ${every}`;
+    }
     case "spellEcho":
       return `${round1(m.chancePct)}% of casts repeat at ${round1(m.powerPct)}% power`;
     case "execute":

@@ -244,7 +244,8 @@ export function defenseSceneE2eKillAllEnemies(
       e.damageable.onDeath?.();
     }
   }
-  scene.run.enemies.length = 0;
+  // Filter rather than truncate, so the killed shells are pooled as they leave.
+  scene.run.filterDeadEnemies();
 }
 
 export function defenseSceneE2eSetSpawnPlanComplete(

@@ -13,10 +13,11 @@ import { DG_ICON_TINT, DG_THEME, hexToInt } from "../theme/dgTheme";
 import {
   DgKit,
   fitText,
-  layoutRuns,
   setTextGlow,
+  statLine,
   type Box,
   type Button,
+  type StatLine,
   type Tap,
   type Tile,
 } from "./dgPanelKit";
@@ -54,8 +55,8 @@ export type Card = {
   price: Phaser.GameObjects.Text;
   coin: Phaser.GameObjects.Image | null;
   meta: Phaser.GameObjects.Text;
-  /** Stat line runs, laid out left to right. */
-  statRuns: Phaser.GameObjects.Text[];
+  /** Stat line runs, created on demand and laid out left to right. */
+  statLine: StatLine;
   lock: Phaser.GameObjects.Image | null;
   tap: Tap | null;
   key: number | null;
@@ -64,8 +65,6 @@ export type Card = {
 
 export const CARD_W = 246;
 export const CARD_H = 70;
-/** Stat runs a card can show; extra ones stay hidden (see `layoutRuns`). */
-const STAT_RUNS = 12;
 
 export function createCard(
   kit: DgKit,
@@ -99,13 +98,8 @@ export function createCard(
     size: 12,
     color: DG_THEME.textSecondary,
   });
-  /** Stat line runs, laid out left to right by `layoutRuns`. */
-  const statRuns = Array.from({ length: STAT_RUNS }, () =>
-    kit.text(x + 72, y + 48, "", {
-      size: 12,
-      color: DG_THEME.textSecondary,
-    }),
-  );
+  /** Stat line: runs grow to fit the item, so no stat is dropped by a pool. */
+  const stats = statLine(kit);
   const card: Card = {
     box,
     tile,
@@ -113,7 +107,7 @@ export function createCard(
     price,
     coin,
     meta,
-    statRuns,
+    statLine: stats,
     lock,
     tap: null,
     key: null,
@@ -121,7 +115,7 @@ export function createCard(
       const on = v !== null;
       card.key = v?.key ?? null;
       for (const go of [box.g, name, price, coin, meta]) go?.setVisible(on);
-      for (const t of statRuns) t.setVisible(false);
+      stats.hide();
       tile.setVisible(on);
       lock?.setVisible(on && !!v?.locked);
       card.tap?.setEnabled(on && !v?.locked);
@@ -155,8 +149,7 @@ export function createCard(
       meta.setColor(v.metaColor);
       fitText(meta, v.meta, CARD_W - 82);
       // Stat line: every stat, measured left to right and trimmed once full.
-      layoutRuns(
-        statRuns,
+      stats.layout(
         v.statParts ?? [{ text: v.stat }],
         x + 72,
         y + 48,

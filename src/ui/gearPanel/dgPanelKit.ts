@@ -695,6 +695,44 @@ export function setTextGlow(
 }
 
 /**
+ * A card / night-drop row stat line. Its text runs are created on demand, so
+ * every part of `itemKeyStatParts` gets laid out and nothing is dropped by a
+ * fixed pool; `layoutRuns` still trims what does not fit and marks the cut
+ * with "…".
+ */
+export type StatLine = {
+  /** Runs created so far (hidden ones included). */
+  readonly runs: readonly Phaser.GameObjects.Text[];
+  /** Hide every run (empty card slot / no item). */
+  hide(): void;
+  /** Place `parts` left to right from `x`, ending at `right`. */
+  layout(
+    parts: readonly StatPart[],
+    x: number,
+    y: number,
+    right: number,
+    baseColor: string,
+  ): void;
+};
+
+/** An empty stat line for one card or night-drop row. */
+export function statLine(kit: DgKit, size = 12): StatLine {
+  const runs: Phaser.GameObjects.Text[] = [];
+  return {
+    runs,
+    hide: () => {
+      for (const t of runs) t.setVisible(false);
+    },
+    layout: (parts, x, y, right, baseColor) => {
+      while (runs.length < parts.length) {
+        runs.push(kit.text(x, y, "", { size, color: baseColor }));
+      }
+      layoutRuns(runs, parts, x, y, right, baseColor);
+    },
+  };
+}
+
+/**
  * Lay a one-line stat entry (card / night-drop row) out left to right, trimming
  * the run that no longer fits and hiding the ones after it. Plain runs fall
  * back to `baseColor`; rolled runs keep their own colour and boldness.

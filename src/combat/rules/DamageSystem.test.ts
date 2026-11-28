@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyDamage,
   MELEE_HIT_FLAVOR,
+  setPlayerHitResolver,
   swingSpellDamageFlavor,
   type Damageable,
 } from "./DamageSystem";
@@ -49,6 +50,23 @@ describe("applyDamage", () => {
     t.onDamaged = onDamaged;
     applyDamage(t, 5, MELEE_HIT_FLAVOR);
     expect(onDamaged).toHaveBeenCalledWith(5, "physical");
+  });
+});
+
+describe("applyDamage on the player with a gear resolver", () => {
+  afterEach(() => setPlayerHitResolver(null));
+
+  it("calls onBlocked instead of onDamaged when the hit is blocked", () => {
+    const onDamaged = vi.fn();
+    const onBlocked = vi.fn();
+    const t: Damageable = { ...makeTarget(20), team: "player" };
+    t.onDamaged = onDamaged;
+    t.onBlocked = onBlocked;
+    setPlayerHitResolver(() => ({ damage: 0, blocked: true }));
+    applyDamage(t, 7, MELEE_HIT_FLAVOR, undefined, "e1");
+    expect(t.hp).toBe(20);
+    expect(onDamaged).not.toHaveBeenCalled();
+    expect(onBlocked).toHaveBeenCalledWith("physical");
   });
 });
 

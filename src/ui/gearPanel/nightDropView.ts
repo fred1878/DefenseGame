@@ -78,7 +78,7 @@ export type NightDropRow = {
   color: string;
   /** "Magic legs · ilvl 5" (or "Equipped" once worn). */
   sub: string;
-  /** Card-style stat runs: procs spelled out in full, rolls in band colours. */
+  /** Card-style stat runs: compact proc wording, rolls in band colours. */
   statParts: StatPart[];
   tile: TileView;
   /** Halo on the icon and name: two or more top-5% affixes. */
@@ -103,7 +103,7 @@ export function nightDropRow(
     sub: equipped
       ? "Equipped"
       : `${r.rarity.label} ${itemTypeShort(r.base.type).toLowerCase()} · ilvl ${displayItemLevel(r)}`,
-    statParts: itemKeyStatParts(catalog, r, true),
+    statParts: itemKeyStatParts(catalog, r),
     tile: itemTile(r),
     glow: perfectAffixGlow(r),
     verdict: equipped ? "same" : dropVerdict(catalog, gear, uid),

@@ -68,12 +68,13 @@ describe("gearPanelView", () => {
     expect(itemStatText(catalog, rolled)).toBe(
       "20 dmg · +10% Attack speed · Burn 4/s",
     );
-    // Night-end rows spell procs out in full.
+    // Cards and night-end rows share the compact wording, so the rolled number
+    // stays on the line instead of sitting behind "100% on hit:" prose.
     expect(
-      itemKeyStatParts(catalog, rolled, true)
+      itemKeyStatParts(catalog, rolled)
         .map((p) => p.text)
         .join(""),
-    ).toBe("20 dmg · +10% Attack speed · 100% on hit: Burn 4/s for 1s");
+    ).toBe("20 dmg · +10% Attack speed · Burn 4/s");
     const bareCatalog = {
       ...catalog,
       bases: {
