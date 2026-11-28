@@ -14,6 +14,30 @@ function poolMap(scene: Phaser.Scene): SceneMeleeFxPool {
 }
 
 /**
+ * Sprite → the enemy combat state playing it. A released sprite can be acquired
+ * by another enemy while the old owner still lists it in `slashFxSprites`, so
+ * cleanup must check ownership instead of trusting the set entry.
+ */
+const spriteOwners = new WeakMap<Phaser.GameObjects.Sprite, object>();
+
+/** Record which enemy is playing a freshly acquired swipe sprite. */
+export function claimMeleeFxSprite(
+  sprite: Phaser.GameObjects.Sprite,
+  owner: object,
+): void {
+  spriteOwners.set(sprite, owner);
+}
+
+/** True when an owner other than `owner` has the sprite now (pool reuse). */
+export function meleeFxSpriteOwnedByOther(
+  sprite: Phaser.GameObjects.Sprite,
+  owner: object,
+): boolean {
+  const current = spriteOwners.get(sprite);
+  return current !== undefined && current !== owner;
+}
+
+/**
  * Take an enemy swipe sprite for `textureKey`, reusing a released one when the
  * scene has it. Spawn code retunes display size, transform, depth and alpha.
  */
@@ -43,6 +67,7 @@ export function releaseMeleeFxSprite(
   sprite: Phaser.GameObjects.Sprite,
 ): void {
   if (!sprite.scene || !sprite.active) return;
+  spriteOwners.delete(sprite);
   sprite.anims.stop();
   sprite.off(Phaser.Animations.Events.ANIMATION_COMPLETE);
   sprite.setActive(false).setVisible(false);

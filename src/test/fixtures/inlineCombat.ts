@@ -35,6 +35,7 @@ export const testMeleeCombat: NonNullable<EnemyCombatPartial["melee"]> = {
   fxStartMs: 160,
   fxDurationMs: 200,
   fxRecycleOnDeath: false,
+  fxSurvivesStun: false,
   vfxDisplayW: 112,
   vfxDisplayH: 112,
   vfxOffsetWu: 26,
