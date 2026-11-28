@@ -32,6 +32,8 @@ const BASE: PlayerTuning = {
   meleeActivationSlackWu: 6,
   meleeArcDeg: 120,
   meleeDamage: 15,
+  critChancePct: 0,
+  critDamagePct: 50,
   rangedWindupMs: 100,
   rangedActiveMs: 50,
   rangedRecoveryMs: 400,
@@ -263,6 +265,22 @@ describe("gear stats", () => {
     expect(s.procs).toHaveLength(1);
   });
 
+  it("caps summed crit chance and crit damage", () => {
+    const c = {
+      ...catalog,
+      statCaps: { critChancePct: 10, critDamagePct: 50 },
+    };
+    const s = sumItemStats(c, [], {
+      modifiers: [
+        { stat: "critChancePct", value: 15 },
+        { stat: "critDamagePct", value: 90 },
+      ],
+      procs: [],
+    });
+    expect(s.flat.critChancePct).toBe(10);
+    expect(s.flat.critDamagePct).toBe(50);
+  });
+
   it("works without spell cooldown caps", () => {
     const c = { ...catalog, statCaps: {} };
     const band = resolveItem(
@@ -286,6 +304,24 @@ describe("gear stats", () => {
 describe("effectivePlayerTuning", () => {
   it("returns the base values with no gear", () => {
     expect(effectivePlayerTuning(BASE, emptyGearStats())).toEqual(BASE);
+  });
+
+  it("clamps total crit chance at 100% and leaves crit damage uncapped", () => {
+    const s = emptyGearStats();
+    s.flat.critChancePct = 95;
+    s.flat.critDamagePct = 900;
+    const t = effectivePlayerTuning({ ...BASE, critChancePct: 20 }, s);
+    expect(t.critChancePct).toBe(100);
+    expect(t.critDamagePct).toBe(BASE.critDamagePct + 900);
+  });
+
+  it("adds gear crit chance and crit damage to the player base", () => {
+    const s = emptyGearStats();
+    s.flat.critChancePct = 12;
+    s.flat.critDamagePct = 40;
+    const t = effectivePlayerTuning(BASE, s);
+    expect(t.critChancePct).toBe(BASE.critChancePct + 12);
+    expect(t.critDamagePct).toBe(BASE.critDamagePct + 40);
   });
 
   it("uses weapon profiles, attack speed and flat stats", () => {

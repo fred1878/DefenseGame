@@ -343,6 +343,12 @@ export function effectivePlayerTuning(
       ((melee?.damage ?? base.meleeDamage) + f.meleeDamage) * dmgMul,
     ),
     meleeKnockbackWu: melee?.knockbackWu ?? base.meleeKnockbackWu,
+    // Crit chance is a chance: the total (base + gear) never passes 100%.
+    critChancePct: Math.min(
+      100,
+      Math.max(0, base.critChancePct + f.critChancePct),
+    ),
+    critDamagePct: Math.max(0, base.critDamagePct + f.critDamagePct),
     rangedWindupMs: (ranged?.windupMs ?? base.rangedWindupMs) / speed,
     rangedActiveMs: (ranged?.activeMs ?? base.rangedActiveMs) / speed,
     rangedRecoveryMs: (ranged?.recoveryMs ?? base.rangedRecoveryMs) / speed,

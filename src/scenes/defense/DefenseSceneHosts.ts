@@ -87,13 +87,14 @@ export function defenseEnemySpawnerHost(
       onFocusEnemy: (id) => run.targeting.setFocusEnemy(id),
     },
     maskWorldObject: (go) => h.registerWorldDraw(go),
-    notifyDamaged: (enemy, amount, flavor, source) => {
+    notifyDamaged: (enemy, amount, flavor, source, crit) => {
       if (isE2EEnabled()) recordCombatDamage(flavor, amount, source);
       h.damageNumbers.floatFromSource(
         enemy.damageable.id,
         enemy.sprite,
         amount,
         { flavor },
+        crit,
       );
     },
   };

@@ -32,6 +32,8 @@ export const FLAT_STAT_LABELS: Record<
   rangedDamage: { label: "Ranged damage", pct: false },
   damagePct: { label: "Weapon damage", pct: true },
   attackSpeedPct: { label: "Attack speed", pct: true },
+  critChancePct: { label: "Crit chance", pct: true },
+  critDamagePct: { label: "Crit damage", pct: true },
   maxHp: { label: "Max HP", pct: false },
   armour: { label: "Armour", pct: false },
   moveSpeedPct: { label: "Move speed", pct: true },
@@ -255,6 +257,11 @@ export function gearSummaryLines(
     `Melee ${round1(tuning.meleeDamage)} · Ranged ${round1(tuning.rangedDamage)} · Atk speed ${signed(f.attackSpeedPct)}%`,
   ];
   const extras: string[] = [];
+  if (f.critChancePct || f.critDamagePct) {
+    extras.push(
+      `Crit ${round1(tuning.critChancePct)}% · ×${round2(1 + tuning.critDamagePct / 100)} damage`,
+    );
+  }
   if (f.spellPowerPct) extras.push(`Spell power ${signed(f.spellPowerPct)}%`);
   if (f.lifestealPct) extras.push(`Lifesteal ${round1(f.lifestealPct)}%`);
   if (stats.procs.length) extras.push(`${stats.procs.length} on-hit effects`);
@@ -306,6 +313,8 @@ const MEASURES: Measure[] = [
   { label: "Max HP", value: (_s, t) => t.maxHp },
   { label: "Armour", value: (s) => s.flat.armour },
   { label: "Attack speed", value: (s) => s.flat.attackSpeedPct, pct: true },
+  { label: "Crit chance", value: (_s, t) => t.critChancePct, pct: true },
+  { label: "Crit damage", value: (_s, t) => t.critDamagePct, pct: true },
   { label: "Move speed", value: (s) => s.flat.moveSpeedPct, pct: true },
   { label: "Spell power", value: (s) => s.flat.spellPowerPct, pct: true },
   { label: "Lifesteal", value: (s) => s.flat.lifestealPct, pct: true },

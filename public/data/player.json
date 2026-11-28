@@ -11,6 +11,8 @@
   "meleeActivationSlackWu": 6,
   "meleeArcDeg": 121,
   "meleeDamage": 15,
+  "critChancePct": 10,
+  "critDamagePct": 50,
   "rangedWindupMs": 100,
   "rangedActiveMs": 50,
   "rangedRecoveryMs": 380,
