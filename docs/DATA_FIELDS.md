@@ -150,7 +150,8 @@ Player-facing arc swipe (`meleeChaser`, `bruiser`, `wallSiege`, `charger`, `ward
 | `cooldownMs` | ms | Milliseconds before the same attack can be queued again. |
 | `fxStartMs` | ms | Required. Delay from **windup start** (idle→windup) until melee swipe VFX spawns. `0` = first windup frame. |
 | `fxDurationMs` | ms | Optional. Target on-screen swipe length. **Omit** → sheet plays at natural speed (no timeScale). **Shorter** → `timeScale = natural / fxDurationMs` (speed up). **Longer** → timeScale &lt; 1 (slow/stretch). Ends on anim complete, not clipped early. |
-| `fxRecycleOnDeath` | boolean | Required. `true` → a swipe that is still playing is stopped and returned to the sprite pool the instant the enemy dies. `false` → the swing finishes its animation after death. Does not affect swipes cancelled by a new swing or an interrupt. |
+| `fxRecycleOnDeath` | boolean | Required. `true` → a swipe that is still playing is stopped and returned to the sprite pool the instant the enemy dies. `false` → the swing finishes its animation after death. Does not affect swipes cancelled by a new swing, or by a stun when `fxSurvivesStun` is true. |
+| `fxSurvivesStun` | boolean | Required. A stun always ends the swing; this only decides the animation. `true` → a swipe already playing keeps running to its end (reaver scythe); `false` → the stun stops it and returns the sprite to the pool. A pending swing timer is cancelled either way. |
 | `vfxDisplayW` | px | Art px melee swipe PVFX width before world display scaling; should read against `rangeWu`. |
 | `vfxDisplayH` | px | Art px melee swipe PVFX height before world display scaling. |
 | `vfxOffsetWu` | WU | Spawn offset along attack facing from attacker center (positions swipe along thrust). |

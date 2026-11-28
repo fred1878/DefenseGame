@@ -1,11 +1,17 @@
 import { destroyArrowRainTelegraph } from "../../combat/fx/ArrowRainTelegraph";
-import { cancelEnemyMeleeFxTimer } from "../../combat/fx/enemyMeleeFxSchedule";
+import {
+  cancelEnemyMeleeFxTimer,
+  stopEnemyMeleeFx,
+} from "../../combat/fx/enemyMeleeFxSchedule";
 import type { EnemyInstance } from "../Enemy";
 import { clearEnemyAttackCommit } from "./attackCommit";
 
-/** External CC (stun) — clears telegraphs and attack phase; not used for range-based self-cancel. */
+/** External CC (stun) — clears telegraphs, the attack phase and any playing swipe; not used for range-based self-cancel. */
 export function interruptEnemyAttack(enemy: EnemyInstance): void {
   const c = enemy.combat;
+  // The stun always ends the swing below; `fxSurvivesStun` (reaver scythe) only
+  // lets the animation already on screen finish instead of rejoining the pool.
+  if (!enemy.combatTuning.melee?.fxSurvivesStun) stopEnemyMeleeFx(c);
   if (c.phase === "idle" && c.attackTargetKind == null) return;
 
   destroyArrowRainTelegraph(enemy.arrowRain?.telegraph);
