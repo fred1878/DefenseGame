@@ -103,7 +103,7 @@ describe("talent runtime", () => {
 
   it("falls back to the bundled tree and can be replaced", () => {
     const shipped = getTalentCatalog();
-    expect(shipped.trees).toHaveLength(3);
+    expect(shipped.trees).toHaveLength(7);
     setTalentCatalog(tree);
     expect(getTalentCatalog()).toBe(tree);
     setTalentCatalog(shipped);

@@ -137,6 +137,13 @@ type Profile = {
   flipRequests?: boolean;
 };
 
+/** Trees a profile with no `talentBranches` of its own spends in (see
+ * `talentCandidates`): the two physical core trees. Bone Choir, Kairos, Wager
+ * and Survivor are opt-in through `talentBranches` (the spell-caster profile
+ * takes Bone Choir), so the generic profiles keep the builds they are named
+ * for. */
+const CORE_TREES = ["blade", "marksman"] as const;
+
 const PROFILES: Record<StrategyId, Profile> = {
   "walls-first": { plan: "walls-first", spareToShops: true },
   "gear-first": { plan: "gear-first", spareToShops: true },
@@ -159,7 +166,7 @@ const PROFILES: Record<StrategyId, Profile> = {
     plan: "balanced",
     focus: (p) => p.spellMult,
     spareToShops: true,
-    talentBranches: ["sorcery"],
+    talentBranches: ["bonechoir"],
   },
   tank: {
     plan: "balanced",
@@ -555,7 +562,11 @@ class Run {
       const ids = open(idsIn(branchId));
       if (ids.length) return ids;
     }
-    return open(idsIn());
+    // A profile with no branch of its own spends in the core trees only. The
+    // experimental trees (Kairos, Wager, Survivor) are opt-in through
+    // `talentBranches`, so the generic profiles keep measuring the builds they
+    // are named for instead of chasing whatever the newest tree offers.
+    return open(CORE_TREES.flatMap((id) => idsIn(id)));
   }
 
   /** Spend every talent point, one rank at a time, on the best-scoring node. */

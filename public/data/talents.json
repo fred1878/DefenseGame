@@ -655,22 +655,14 @@
       ]
     },
     {
-      "id": "sorcery",
-      "name": "Sorcery",
+      "id": "bonechoir",
+      "name": "Bone Choir",
       "icon": "sparkles",
       "attunement": [
         {
           "modifiers": [
             {
               "stat": "spellPowerPct",
-              "value": 5
-            }
-          ]
-        },
-        {
-          "modifiers": [
-            {
-              "stat": "cooldownPct",
               "value": 4
             }
           ]
@@ -678,126 +670,264 @@
         {
           "modifiers": [
             {
-              "stat": "spellPowerPct",
-              "value": 8
+              "stat": "maxHp",
+              "value": 6
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "elementDamagePct",
+              "value": 5,
+              "element": "frost"
             }
           ]
         }
       ],
       "nodes": [
         {
-          "id": "arcane_study",
-          "name": "Arcane Study",
+          "id": "grave_touch",
+          "name": "Grave Touch",
           "icon": "sparkles",
           "station": 1,
-          "maxRank": 3,
-          "description": "Every spell on your bar hits harder.",
+          "maxRank": 2,
+          "description": "Cold hands, colder graves.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "spellPowerPct",
-                "value": 8
+                "value": 4
               }
             ]
-          }
+          },
+          "requires": []
         },
         {
-          "id": "kindling",
-          "name": "Kindling",
-          "icon": "flame",
+          "id": "ossuary",
+          "name": "Ossuary",
+          "icon": "shield",
           "station": 1,
           "maxRank": 2,
-          "description": "Fire spells burn hotter.",
+          "description": "Bones make a fine wall.",
           "perRank": {
             "modifiers": [
               {
-                "stat": "elementDamagePct",
-                "element": "fire",
-                "value": 12
+                "stat": "armour",
+                "value": 5
               }
             ]
-          }
+          },
+          "requires": []
         },
         {
-          "id": "frostbite",
-          "name": "Frostbite",
+          "id": "choir_initiate",
+          "name": "Choir Initiate",
+          "icon": "star",
+          "station": 1,
+          "maxRank": 1,
+          "description": "The first voice is the hardest.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 6
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "cold_hands",
+          "name": "Cold Hands",
           "icon": "snowflake",
-          "station": 1,
-          "maxRank": 2,
-          "description": "Frost spells bite deeper.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "elementDamagePct",
-                "element": "frost",
-                "value": 12
-              }
-            ]
-          }
-        },
-        {
-          "id": "focus",
-          "name": "Focus",
-          "icon": "refresh",
           "station": 2,
           "maxRank": 2,
-          "description": "All spells come back sooner.",
+          "description": "Frost bites harder in your grip.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "value": 8,
+                "element": "frost"
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "marrow_gift",
+          "name": "Marrow Gift",
+          "icon": "droplet",
+          "station": 2,
+          "maxRank": 2,
+          "description": "What the dead leave, you take.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "lifestealPct",
+                "value": 2
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "bone_armour",
+          "name": "Bone Armour",
+          "icon": "shield",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Ribs over ribs.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "flatDamageReduction",
+                "value": 2
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "grave_gift",
+          "name": "Grave Gift",
+          "icon": "star",
+          "station": 2,
+          "maxRank": 1,
+          "description": "A little more of you to spend.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 4
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "dirge",
+          "name": "Dirge",
+          "icon": "wind",
+          "station": 3,
+          "maxRank": 1,
+          "description": "The slow song shortens every incantation.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "cooldownPct",
+                "value": 5
+              }
+            ]
+          },
+          "requires": [],
+          "group": "bonechoir_3"
+        },
+        {
+          "id": "requiem",
+          "name": "Requiem",
+          "icon": "droplet",
+          "station": 3,
+          "maxRank": 1,
+          "description": "The fast song drinks deeper.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "lifestealPct",
+                "value": 4
+              }
+            ]
+          },
+          "requires": [],
+          "group": "bonechoir_3"
+        },
+        {
+          "id": "chorus_master",
+          "name": "Chorus Master",
+          "icon": "star",
+          "station": 3,
+          "maxRank": 2,
+          "description": "Keep time and the choir keeps up.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 4
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "necrotic_bloom",
+          "name": "Necrotic Bloom",
+          "icon": "snowflake",
+          "station": 4,
+          "maxRank": 2,
+          "description": "Cold flowers open where they fall.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "value": 8,
+                "element": "frost"
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "cold_hands",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "gravecall",
+          "name": "Gravecall",
+          "icon": "shield",
+          "station": 4,
+          "maxRank": 1,
+          "description": "The ground answers when you call.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
                 "value": 6
               }
             ]
-          }
-        },
-        {
-          "id": "conduction",
-          "name": "Conduction",
-          "icon": "zap",
-          "station": 2,
-          "maxRank": 2,
-          "description": "Lightning finds the seam.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "elementDamagePct",
-                "element": "lightning",
-                "value": 12
-              }
-            ]
-          }
-        },
-        {
-          "id": "cinder",
-          "name": "Cinder",
-          "icon": "flame",
-          "station": 2,
+          },
           "requires": [
             {
-              "node": "kindling",
+              "node": "ossuary",
               "minRank": 2
             }
-          ],
-          "maxRank": 2,
-          "description": "The fire, banked and banked again.",
+          ]
+        },
+        {
+          "id": "bone_wall",
+          "name": "Bone Wall",
+          "icon": "hammer",
+          "station": 4,
+          "maxRank": 3,
+          "description": "A rampart of the fallen.",
           "perRank": {
             "modifiers": [
               {
-                "stat": "elementDamagePct",
-                "element": "fire",
-                "value": 15
+                "stat": "flatDamageReduction",
+                "value": 1
               }
             ]
-          }
+          },
+          "requires": []
         },
         {
-          "id": "runic_ward",
-          "name": "Runic Ward",
-          "icon": "shield",
-          "station": 2,
+          "id": "deathless_vow",
+          "name": "Deathless Vow",
+          "icon": "star",
+          "station": 4,
           "maxRank": 1,
-          "description": "A ward chalked into the air.",
+          "description": "You promise the choir more of yourself.",
           "perRank": {
             "modifiers": [
               {
@@ -805,241 +935,1288 @@
                 "value": 10
               }
             ]
-          }
+          },
+          "requires": [
+            {
+              "node": "bone_armour",
+              "minRank": 2
+            }
+          ]
         },
         {
-          "id": "deep_winter",
-          "name": "Deep Winter",
-          "icon": "snowflake",
-          "station": 3,
-          "group": "sorcery_3",
-          "maxRank": 1,
-          "description": "Frost becomes your element.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "elementDamagePct",
-                "element": "frost",
-                "value": 25
-              }
-            ]
-          }
-        },
-        {
-          "id": "overcharge",
-          "name": "Overcharge",
-          "icon": "zap",
-          "station": 3,
-          "group": "sorcery_3",
-          "maxRank": 1,
-          "description": "Lightning becomes your element.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "elementDamagePct",
-                "element": "lightning",
-                "value": 25
-              }
-            ]
-          }
-        },
-        {
-          "id": "echo",
-          "name": "Echo",
-          "icon": "refresh",
-          "station": 3,
-          "maxRank": 2,
-          "description": "The second word is always louder.",
-          "perRank": {
-            "modifiers": [],
-            "procs": [],
-            "abilities": [
-              {
-                "kind": "spellEcho",
-                "chancePct": 10,
-                "powerPct": 50
-              }
-            ]
-          }
-        },
-        {
-          "id": "battle_trance",
-          "name": "Battle Trance",
+          "id": "rite_of_bones",
+          "name": "Rite of Bones",
           "icon": "sparkles",
           "station": 4,
           "maxRank": 2,
-          "description": "Raw spell power.",
+          "description": "Old rites sharpen new hands.",
           "perRank": {
             "modifiers": [
               {
-                "stat": "spellPowerPct",
-                "value": 7
+                "stat": "damagePct",
+                "value": 5
               }
             ]
-          }
-        },
-        {
-          "id": "shatter",
-          "name": "Shatter",
-          "icon": "snowflake",
-          "station": 4,
+          },
           "requires": [
             {
-              "node": "deep_winter",
-              "minRank": 1
-            }
-          ],
-          "maxRank": 1,
-          "description": "What the cold touches, it breaks.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "elementDamagePct",
-                "element": "frost",
-                "value": 20
-              }
-            ]
-          }
-        },
-        {
-          "id": "surge",
-          "name": "Surge",
-          "icon": "zap",
-          "station": 4,
-          "requires": [
-            {
-              "node": "overcharge",
-              "minRank": 1
-            }
-          ],
-          "maxRank": 1,
-          "description": "The bolt does not stop at one body.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "elementDamagePct",
-                "element": "lightning",
-                "value": 20
-              }
-            ]
-          }
-        },
-        {
-          "id": "emberheart",
-          "name": "Emberheart",
-          "icon": "flame",
-          "station": 4,
-          "requires": [
-            {
-              "node": "cinder",
+              "node": "grave_touch",
               "minRank": 2
             }
-          ],
-          "maxRank": 1,
-          "description": "The fire keeps its own counsel.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "elementDamagePct",
-                "element": "fire",
-                "value": 15
-              }
-            ]
-          }
+          ]
         },
         {
-          "id": "quickstudy",
-          "name": "Quick Study",
-          "icon": "refresh",
-          "station": 4,
-          "requires": [
-            {
-              "node": "focus",
-              "minRank": 1
-            }
-          ],
-          "maxRank": 2,
-          "description": "The page turns before you need it.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "cooldownPct",
-                "value": 4
-              }
-            ]
-          }
-        },
-        {
-          "id": "meteor_storm",
-          "name": "Meteor Storm",
-          "icon": "star",
+          "id": "the_choir",
+          "name": "The Choir",
+          "icon": "sparkles",
           "station": 5,
-          "group": "sorcery_5",
           "maxRank": 1,
-          "description": "Raw power, and a much bigger Meteor.",
+          "description": "Every voice at once.",
           "perRank": {
             "modifiers": [
               {
-                "stat": "spellPowerPct",
-                "value": 15
-              },
-              {
-                "stat": "spellDamagePct",
-                "spell": "meteor",
-                "value": 30
-              }
-            ]
-          }
-        },
-        {
-          "id": "rimebind",
-          "name": "Rimebind",
-          "icon": "snowflake",
-          "station": 5,
-          "group": "sorcery_5",
-          "requires": [
-            {
-              "node": "deep_winter",
-              "minRank": 1
-            }
-          ],
-          "maxRank": 1,
-          "description": "Frost that never lets go.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "cooldownPct",
+                "stat": "damagePct",
                 "value": 10
               },
               {
                 "stat": "elementDamagePct",
-                "element": "frost",
-                "value": 20
+                "value": 8,
+                "element": "frost"
               }
             ]
-          }
+          },
+          "requires": [],
+          "group": "bonechoir_5"
         },
         {
-          "id": "archmage",
-          "name": "Archmage",
-          "icon": "star",
+          "id": "deathless",
+          "name": "Deathless",
+          "icon": "shield",
+          "station": 5,
+          "maxRank": 1,
+          "description": "The choir does not let you stop.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "flatDamageReduction",
+                "value": 2
+              },
+              {
+                "stat": "maxHp",
+                "value": 8
+              }
+            ]
+          },
+          "requires": [],
+          "group": "bonechoir_5"
+        },
+        {
+          "id": "kindred_bones",
+          "name": "Kindred Bones",
+          "icon": "droplet",
           "station": 5,
           "maxRank": 3,
-          "description": "The whole discipline, held at once.",
+          "description": "Borrowed strength, freely given.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "lifestealPct",
+                "value": 2
+              },
+              {
+                "stat": "armour",
+                "value": 2
+              }
+            ]
+          },
+          "requires": [],
+          "attunement": 0
+        }
+      ]
+    },
+    {
+      "id": "kairos",
+      "name": "Kairos",
+      "icon": "refresh",
+      "attunement": [
+        {
+          "modifiers": [
+            {
+              "stat": "moveSpeedPct",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "cooldownPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "attackSpeedPct",
+              "value": 4
+            }
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "slowglass",
+          "name": "Slowglass",
+          "icon": "eye",
+          "station": 1,
+          "maxRank": 2,
+          "description": "Everything near you takes its time.",
+          "perRank": {
+            "procs": [
+              {
+                "kind": "slow",
+                "chancePct": 15,
+                "slowPct": 20,
+                "ms": 800
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "long_second",
+          "name": "Long Second",
+          "icon": "refresh",
+          "station": 1,
+          "maxRank": 2,
+          "description": "A second stretched is a second earned.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "damagePct",
+                "value": 3
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "sand",
+          "name": "Sand",
+          "icon": "wind",
+          "station": 1,
+          "maxRank": 2,
+          "description": "You move while the world dawdles.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "moveSpeedPct",
+                "value": 4
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "time_well",
+          "name": "Time Well",
+          "icon": "target",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Stand in it and the moment holds.",
+          "perRank": {
+            "procs": [
+              {
+                "kind": "stun",
+                "chancePct": 10,
+                "ms": 600
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "de_sync",
+          "name": "De-sync",
+          "icon": "wind",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Their rhythm is not yours.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 4
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "borrowed_hour",
+          "name": "Borrowed Hour",
+          "icon": "refresh",
+          "station": 2,
+          "maxRank": 2,
+          "description": "An hour on loan, spent fast.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 5
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "still_hour",
+          "name": "Still Hour",
+          "icon": "shield",
+          "station": 2,
+          "maxRank": 1,
+          "description": "One quiet hour in the middle of it.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 8
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "stutter",
+          "name": "Stutter",
+          "icon": "zap",
+          "station": 3,
+          "maxRank": 1,
+          "description": "Their swing never finishes.",
+          "perRank": {
+            "procs": [
+              {
+                "kind": "stun",
+                "chancePct": 20,
+                "ms": 400
+              }
+            ]
+          },
+          "requires": [],
+          "group": "kairos_3"
+        },
+        {
+          "id": "drift",
+          "name": "Drift",
+          "icon": "wind",
+          "station": 3,
+          "maxRank": 1,
+          "description": "You are already elsewhere.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "moveSpeedPct",
+                "value": 8
+              }
+            ]
+          },
+          "requires": [],
+          "group": "kairos_3"
+        },
+        {
+          "id": "echo_step",
+          "name": "Echo Step",
+          "icon": "link",
+          "station": 3,
+          "maxRank": 2,
+          "description": "Two of you arrive.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "damagePct",
+                "value": 3
+              },
+              {
+                "stat": "attackSpeedPct",
+                "value": 3
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "sandglass",
+          "name": "Sandglass",
+          "icon": "refresh",
+          "station": 4,
+          "maxRank": 2,
+          "description": "Every grain shortens the wait.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "cooldownPct",
+                "value": 4
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "slowglass",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "second_chance",
+          "name": "Second Chance",
+          "icon": "shield",
+          "station": 4,
+          "maxRank": 1,
+          "description": "A moment kept in reserve.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 12
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "still_hour",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "id": "still_field",
+          "name": "Still Field",
+          "icon": "target",
+          "station": 4,
+          "maxRank": 2,
+          "description": "The field takes the edge off every blow.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "flatDamageReduction",
+                "value": 1
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "time_well",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "kairos_due",
+          "name": "Kairos' Due",
+          "icon": "sparkles",
+          "station": 4,
+          "maxRank": 2,
+          "description": "The right moment pays its debt.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "spellPowerPct",
-                "value": 4
+                "value": 5
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "long_second",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "stolen_frame",
+          "name": "Stolen Frame",
+          "icon": "wind",
+          "station": 4,
+          "maxRank": 1,
+          "description": "One frame, taken back.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 6
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "de_sync",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "rewind",
+          "name": "Rewind",
+          "icon": "refresh",
+          "station": 5,
+          "maxRank": 1,
+          "description": "The night gives the last three seconds back.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 15
               },
               {
-                "stat": "cooldownPct",
+                "stat": "flatDamageReduction",
                 "value": 2
               }
             ]
-          }
+          },
+          "requires": [],
+          "group": "kairos_5"
+        },
+        {
+          "id": "stopped_clock",
+          "name": "Stopped Clock",
+          "icon": "target",
+          "station": 5,
+          "maxRank": 1,
+          "description": "The whole wave waits.",
+          "perRank": {
+            "procs": [
+              {
+                "kind": "stun",
+                "chancePct": 25,
+                "ms": 700
+              }
+            ]
+          },
+          "requires": [],
+          "group": "kairos_5"
+        },
+        {
+          "id": "due_time",
+          "name": "Due Time",
+          "icon": "sand",
+          "station": 5,
+          "maxRank": 3,
+          "description": "Everything you owe comes due at once.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "cooldownPct",
+                "value": 3
+              },
+              {
+                "stat": "damagePct",
+                "value": 3
+              }
+            ]
+          },
+          "requires": [],
+          "attunement": 0
         }
       ]
+    },
+    {
+      "id": "wager",
+      "name": "Wager",
+      "icon": "star",
+      "attunement": [
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critDamagePct",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "damagePct",
+              "value": 4
+            }
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "loaded_dice",
+          "name": "Loaded Dice",
+          "icon": "star",
+          "station": 1,
+          "maxRank": 2,
+          "description": "The dice remember who holds them.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critChancePct",
+                "value": 4
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "copper_coin",
+          "name": "Copper Coin",
+          "icon": "droplet",
+          "station": 1,
+          "maxRank": 1,
+          "description": "Heads you win.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "damagePct",
+                "value": 3
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "beginners_luck",
+          "name": "Beginner's Luck",
+          "icon": "sparkles",
+          "station": 1,
+          "maxRank": 2,
+          "description": "The house loves a new face.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critDamagePct",
+                "value": 6
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "sharp_edge",
+          "name": "Sharp Edge",
+          "icon": "sword",
+          "station": 2,
+          "maxRank": 3,
+          "description": "Fortune favours the sharp.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critChancePct",
+                "value": 3
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "double_or_nothing",
+          "name": "Double or Nothing",
+          "icon": "star",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Nothing is still a price.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critDamagePct",
+                "value": 10
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "house_odds",
+          "name": "House Odds",
+          "icon": "target",
+          "station": 2,
+          "maxRank": 2,
+          "description": "The house always has an angle.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critChancePct",
+                "value": 2
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "lucky_coin",
+          "name": "Lucky Coin",
+          "icon": "droplet",
+          "station": 2,
+          "maxRank": 1,
+          "description": "A second flip, never seen.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critDamagePct",
+                "value": 5
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "snake_eyes",
+          "name": "Snake Eyes",
+          "icon": "eye",
+          "station": 3,
+          "maxRank": 1,
+          "description": "Sometimes the roll turns on you.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critDamagePct",
+                "value": 12
+              }
+            ]
+          },
+          "requires": [],
+          "group": "wager_3"
+        },
+        {
+          "id": "jackpot",
+          "name": "Jackpot",
+          "icon": "star",
+          "station": 3,
+          "maxRank": 1,
+          "description": "Sometimes it pays five times.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critChancePct",
+                "value": 6
+              }
+            ]
+          },
+          "requires": [],
+          "group": "wager_3"
+        },
+        {
+          "id": "card_sharp",
+          "name": "Card Sharp",
+          "icon": "wind",
+          "station": 3,
+          "maxRank": 2,
+          "description": "Fast hands, faster odds.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 4
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "roulette",
+          "name": "Roulette",
+          "icon": "target",
+          "station": 4,
+          "maxRank": 2,
+          "description": "Every kill spins the wheel.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critChancePct",
+                "value": 5
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "loaded_dice",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "all_in",
+          "name": "All In",
+          "icon": "flame",
+          "station": 4,
+          "maxRank": 1,
+          "description": "Everything on one throw.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critDamagePct",
+                "value": 15
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "double_or_nothing",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "wildcard",
+          "name": "Wildcard",
+          "icon": "sparkles",
+          "station": 4,
+          "maxRank": 2,
+          "description": "Any card can be the one.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "damagePct",
+                "value": 3
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "copper_coin",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "id": "oddsmaker",
+          "name": "Oddsmaker",
+          "icon": "eye",
+          "station": 4,
+          "maxRank": 2,
+          "description": "You set the numbers.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critDamagePct",
+                "value": 6
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "house_odds",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "loaded_deck",
+          "name": "Loaded Deck",
+          "icon": "star",
+          "station": 4,
+          "maxRank": 2,
+          "description": "Every card a winner.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critChancePct",
+                "value": 3
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "beginners_luck",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "house_always_wins",
+          "name": "The House Always Wins",
+          "icon": "star",
+          "station": 5,
+          "maxRank": 1,
+          "description": "One hit in twenty-one is certain.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critChancePct",
+                "value": 8
+              },
+              {
+                "stat": "critDamagePct",
+                "value": 10
+              }
+            ]
+          },
+          "requires": [],
+          "group": "wager_5"
+        },
+        {
+          "id": "fates_favour",
+          "name": "Fate's Favour",
+          "icon": "shield",
+          "station": 5,
+          "maxRank": 1,
+          "description": "Death is a reroll.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critChancePct",
+                "value": 4
+              },
+              {
+                "stat": "flatDamageReduction",
+                "value": 1
+              }
+            ]
+          },
+          "requires": [],
+          "group": "wager_5"
+        },
+        {
+          "id": "the_twenty_first",
+          "name": "The Twenty-First",
+          "icon": "target",
+          "station": 5,
+          "maxRank": 3,
+          "description": "Count the hits. The last one counts.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critDamagePct",
+                "value": 6
+              },
+              {
+                "stat": "damagePct",
+                "value": 3
+              }
+            ]
+          },
+          "requires": [],
+          "attunement": 0
+        }
+      ]
+    },
+    {
+      "id": "survivor",
+      "name": "Survivor",
+      "icon": "shield",
+      "attunement": [
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 10
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "flatDamageReduction",
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "thick_hide",
+          "name": "Thick Hide",
+          "icon": "shield",
+          "station": 1,
+          "maxRank": 3,
+          "description": "Take it and keep standing.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 3
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "endure",
+          "name": "Endure",
+          "icon": "hammer",
+          "station": 1,
+          "maxRank": 2,
+          "description": "More of you to lose.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 8
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "second_wind",
+          "name": "Second Wind",
+          "icon": "wind",
+          "station": 1,
+          "maxRank": 1,
+          "description": "The first breath after the blow.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "flatDamageReduction",
+                "value": 1
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "grit",
+          "name": "Grit",
+          "icon": "shield",
+          "station": 2,
+          "maxRank": 3,
+          "description": "Every hit takes a little less.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "flatDamageReduction",
+                "value": 1
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "iron_stomach",
+          "name": "Iron Stomach",
+          "icon": "droplet",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Kills settle the stomach.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "lifestealPct",
+                "value": 1
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "steady",
+          "name": "Steady",
+          "icon": "wind",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Wounded feet still move.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "moveSpeedPct",
+                "value": 4
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "tough",
+          "name": "Tough",
+          "icon": "hammer",
+          "station": 2,
+          "maxRank": 1,
+          "description": "Stubborn flesh.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 6
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "last_stand",
+          "name": "Last Stand",
+          "icon": "flame",
+          "station": 3,
+          "maxRank": 1,
+          "description": "Cornered is a position.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "damagePct",
+                "value": 6
+              }
+            ]
+          },
+          "requires": [],
+          "group": "survivor_3"
+        },
+        {
+          "id": "unbowed",
+          "name": "Unbowed",
+          "icon": "shield",
+          "station": 3,
+          "maxRank": 1,
+          "description": "Cornered is a fortress.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "flatDamageReduction",
+                "value": 2
+              }
+            ]
+          },
+          "requires": [],
+          "group": "survivor_3"
+        },
+        {
+          "id": "bulwark_stance",
+          "name": "Bulwark Stance",
+          "icon": "hammer",
+          "station": 3,
+          "maxRank": 2,
+          "description": "Weight forward, guard up.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 4
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "regrowth",
+          "name": "Regrowth",
+          "icon": "droplet",
+          "station": 4,
+          "maxRank": 2,
+          "description": "Quiet minutes knit you back.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 6
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "endure",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "shieldwall",
+          "name": "Shieldwall",
+          "icon": "shield",
+          "station": 4,
+          "maxRank": 2,
+          "description": "A wall you carry.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "flatDamageReduction",
+                "value": 1
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "second_wind",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "id": "survivors_instinct",
+          "name": "Survivor's Instinct",
+          "icon": "eye",
+          "station": 4,
+          "maxRank": 2,
+          "description": "You see the blow before it lands.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "moveSpeedPct",
+                "value": 4
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "steady",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "stubborn",
+          "name": "Stubborn",
+          "icon": "hammer",
+          "station": 4,
+          "maxRank": 1,
+          "description": "Still here.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 8
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "thick_hide",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "iron_grit",
+          "name": "Iron Grit",
+          "icon": "droplet",
+          "station": 4,
+          "maxRank": 2,
+          "description": "Hard to hurt, harder to finish.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "lifestealPct",
+                "value": 1
+              },
+              {
+                "stat": "armour",
+                "value": 2
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "iron_stomach",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "cheat_death",
+          "name": "Cheat Death",
+          "icon": "sparkles",
+          "station": 5,
+          "maxRank": 1,
+          "description": "The night blinks first.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 8
+              },
+              {
+                "stat": "flatDamageReduction",
+                "value": 2
+              }
+            ]
+          },
+          "requires": [],
+          "group": "survivor_5"
+        },
+        {
+          "id": "undying_will",
+          "name": "Undying Will",
+          "icon": "flame",
+          "station": 5,
+          "maxRank": 1,
+          "description": "You simply refuse.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 6
+              },
+              {
+                "stat": "flatDamageReduction",
+                "value": 1
+              }
+            ]
+          },
+          "requires": [],
+          "group": "survivor_5"
+        },
+        {
+          "id": "hold_the_line",
+          "name": "Hold the Line",
+          "icon": "shield",
+          "station": 5,
+          "maxRank": 3,
+          "description": "Nothing gets past you tonight.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 3
+              },
+              {
+                "stat": "maxHp",
+                "value": 4
+              }
+            ]
+          },
+          "requires": [],
+          "attunement": 0
+        }
+      ]
+    },
+    {
+      "id": "defender",
+      "name": "Defender",
+      "icon": "hammer",
+      "attunement": [
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 10
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "flatDamageReduction",
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "nodes": []
     }
   ],
   "pacts": [
@@ -1083,58 +2260,211 @@
       ]
     },
     {
-      "id": "spellblade",
-      "name": "Spellblade",
-      "icon": "sword",
+      "id": "boneguard",
+      "name": "Bone Guard",
+      "icon": "shield",
       "trees": [
         "blade",
-        "sorcery"
+        "bonechoir"
       ],
       "ranks": [
         {
           "modifiers": [
             {
-              "stat": "spellPowerPct",
-              "value": 8
-            },
-            {
-              "stat": "lifestealPct",
+              "stat": "armour",
               "value": 4
-            }
-          ]
-        },
-        {
-          "procs": [
-            {
-              "kind": "dot",
-              "flavor": "fire",
-              "chancePct": 20,
-              "dps": 4,
-              "ms": 2000
             }
           ]
         },
         {
           "modifiers": [
             {
-              "stat": "spellPowerPct",
-              "value": 12
+              "stat": "lifestealPct",
+              "value": 3
             },
             {
-              "stat": "lifestealPct",
+              "stat": "maxHp",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
               "value": 6
+            },
+            {
+              "stat": "damagePct",
+              "value": 5
             }
           ]
         }
       ]
     },
     {
-      "id": "stormcaller",
-      "name": "Stormcaller",
-      "icon": "zap",
+      "id": "second_cut",
+      "name": "Second Cut",
+      "icon": "refresh",
+      "trees": [
+        "blade",
+        "kairos"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "attackSpeedPct",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "damagePct",
+              "value": 6
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "attackSpeedPct",
+              "value": 6
+            },
+            {
+              "stat": "cooldownPct",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gamblers_edge",
+      "name": "Gambler's Edge",
+      "icon": "star",
+      "trees": [
+        "blade",
+        "wager"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critDamagePct",
+              "value": 10
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 5
+            },
+            {
+              "stat": "meleeDamage",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hard_to_kill",
+      "name": "Hard to Kill",
+      "icon": "shield",
+      "trees": [
+        "blade",
+        "survivor"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 10
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 12
+            },
+            {
+              "stat": "lifestealPct",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "shield_wall",
+      "name": "Shield Wall",
+      "icon": "hammer",
+      "trees": [
+        "blade",
+        "defender"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "flatDamageReduction",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 5
+            },
+            {
+              "stat": "maxHp",
+              "value": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bone_arrows",
+      "name": "Bone Arrows",
+      "icon": "bow",
       "trees": [
         "marksman",
-        "sorcery"
+        "bonechoir"
       ],
       "ranks": [
         {
@@ -1149,8 +2479,242 @@
           "modifiers": [
             {
               "stat": "elementDamagePct",
-              "element": "lightning",
-              "value": 15
+              "value": 12,
+              "element": "frost"
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "rangedDamage",
+              "value": 4
+            },
+            {
+              "stat": "elementDamagePct",
+              "value": 10,
+              "element": "frost"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bullet_time",
+      "name": "Bullet Time",
+      "icon": "refresh",
+      "trees": [
+        "marksman",
+        "kairos"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "attackSpeedPct",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "procs": [
+            {
+              "kind": "slow",
+              "chancePct": 20,
+              "slowPct": 25,
+              "ms": 1200
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "attackSpeedPct",
+              "value": 8
+            },
+            {
+              "stat": "rangedRangePct",
+              "value": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "long_odds",
+      "name": "Long Odds",
+      "icon": "star",
+      "trees": [
+        "marksman",
+        "wager"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critDamagePct",
+              "value": 10
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 5
+            },
+            {
+              "stat": "rangedDamage",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "last_quiver",
+      "name": "Last Quiver",
+      "icon": "bow",
+      "trees": [
+        "marksman",
+        "survivor"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "rangedDamage",
+              "value": 3
+            },
+            {
+              "stat": "armour",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 10
+            },
+            {
+              "stat": "attackSpeedPct",
+              "value": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wall_watch",
+      "name": "Wall Watch",
+      "icon": "eye",
+      "trees": [
+        "marksman",
+        "defender"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "rangedRangePct",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "rangedDamage",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "rangedDamage",
+              "value": 5
+            },
+            {
+              "stat": "armour",
+              "value": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "grave_hour",
+      "name": "Grave Hour",
+      "icon": "refresh",
+      "trees": [
+        "bonechoir",
+        "kairos"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "cooldownPct",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "elementDamagePct",
+              "value": 12,
+              "element": "frost"
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "cooldownPct",
+              "value": 5
+            },
+            {
+              "stat": "spellPowerPct",
+              "value": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "grave_gamble",
+      "name": "Grave Gamble",
+      "icon": "star",
+      "trees": [
+        "bonechoir",
+        "wager"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 4
             }
           ]
         },
@@ -1158,12 +2722,350 @@
           "modifiers": [
             {
               "stat": "spellPowerPct",
-              "value": 10
+              "value": 6
+            },
+            {
+              "stat": "critDamagePct",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 5
             },
             {
               "stat": "elementDamagePct",
-              "element": "lightning",
-              "value": 15
+              "value": 10,
+              "element": "frost"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "undying_choir",
+      "name": "Undying Choir",
+      "icon": "sparkles",
+      "trees": [
+        "bonechoir",
+        "survivor"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 10
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "lifestealPct",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 12
+            },
+            {
+              "stat": "armour",
+              "value": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "bone_rampart",
+      "name": "Bone Rampart",
+      "icon": "shield",
+      "trees": [
+        "bonechoir",
+        "defender"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "flatDamageReduction",
+              "value": 1
+            },
+            {
+              "stat": "spellPowerPct",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 6
+            },
+            {
+              "stat": "maxHp",
+              "value": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fates_clock",
+      "name": "Fate's Clock",
+      "icon": "refresh",
+      "trees": [
+        "kairos",
+        "wager"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "cooldownPct",
+              "value": 4
+            },
+            {
+              "stat": "critDamagePct",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 6
+            },
+            {
+              "stat": "attackSpeedPct",
+              "value": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "borrowed_time",
+      "name": "Borrowed Time",
+      "icon": "refresh",
+      "trees": [
+        "kairos",
+        "survivor"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 10
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "flatDamageReduction",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 12
+            },
+            {
+              "stat": "moveSpeedPct",
+              "value": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "still_wall",
+      "name": "Still Wall",
+      "icon": "target",
+      "trees": [
+        "kairos",
+        "defender"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "procs": [
+            {
+              "kind": "slow",
+              "chancePct": 20,
+              "slowPct": 30,
+              "ms": 1500
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 6
+            },
+            {
+              "stat": "flatDamageReduction",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "all_in",
+      "name": "All In",
+      "icon": "flame",
+      "trees": [
+        "wager",
+        "survivor"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critDamagePct",
+              "value": 10
+            },
+            {
+              "stat": "maxHp",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 5
+            },
+            {
+              "stat": "flatDamageReduction",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "house_edge",
+      "name": "House Edge",
+      "icon": "star",
+      "trees": [
+        "wager",
+        "defender"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critDamagePct",
+              "value": 8
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "critChancePct",
+              "value": 5
+            },
+            {
+              "stat": "armour",
+              "value": 5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hold_the_line",
+      "name": "Hold the Line",
+      "icon": "shield",
+      "trees": [
+        "survivor",
+        "defender"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "maxHp",
+              "value": 10
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "armour",
+              "value": 6
+            },
+            {
+              "stat": "flatDamageReduction",
+              "value": 1
             }
           ]
         }

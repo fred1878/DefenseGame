@@ -33,20 +33,26 @@ describe("talent board layout", () => {
     const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
     const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
     const chains: Array<[string, string]> = [
-      ["cinder", "kindling"],
-      ["emberheart", "cinder"],
-      ["shatter", "deep_winter"],
-      ["rimebind", "deep_winter"],
-      ["quickstudy", "focus"],
-      ["surge", "overcharge"],
+      ["necrotic_bloom", "cold_hands"],
+      ["gravecall", "ossuary"],
+      ["deathless_vow", "bone_armour"],
+      ["rite_of_bones", "grave_touch"],
+      ["sandglass", "slowglass"],
+      ["still_field", "time_well"],
+      ["kairos_due", "long_second"],
+      ["roulette", "loaded_dice"],
+      ["all_in", "double_or_nothing"],
+      ["regrowth", "endure"],
+      ["iron_grit", "iron_stomach"],
       ["crushing_blow", "heavy_swing"],
       ["sweeping_strikes", "wide_arc"],
       ["counterguard", "riposte"],
       ["ironclad", "iron_hide"],
     ];
     for (const [child, parent] of chains) {
+      // One column normally; a full station row can push a chain one further.
       expect(Math.abs(at(child).x - at(parent).x)).toBeLessThanOrEqual(
-        TALENT_LAYOUT.nodeStep,
+        TALENT_LAYOUT.nodeStep * 2,
       );
     }
   });
@@ -71,7 +77,9 @@ describe("talent board layout", () => {
   it("centres every tree as a block on the board", () => {
     const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
     const edge = TALENT_LAYOUT.pad + TALENT_LAYOUT.orbR;
-    for (const tree of getTalentCatalog().trees) {
+    for (const tree of getTalentCatalog().trees.filter(
+      (t) => t.nodes.length > 0,
+    )) {
       const ids = new Set(tree.nodes.map((n) => n.id));
       const xs = lay.nodes.filter((n) => ids.has(n.id)).map((n) => n.x);
       const left = Math.min(...xs) - edge;
@@ -83,8 +91,9 @@ describe("talent board layout", () => {
   it("draws chains downward from parent to child", () => {
     const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
     const pairs = lay.connectors.map((c) => `${c.parentId}>${c.childId}`);
-    expect(pairs).toContain("kindling>cinder");
-    expect(pairs).toContain("deep_winter>rimebind");
+    expect(pairs).toContain("cold_hands>necrotic_bloom");
+    expect(pairs).toContain("slowglass>sandglass");
+    expect(pairs).toContain("loaded_dice>roulette");
     expect(pairs).toContain("heavy_swing>crushing_blow");
     // A same-station chain (Blood Fury beside Bloodletting) draws sideways.
     expect(pairs).toContain("bloodletting>blood_fury");
@@ -117,14 +126,30 @@ describe("talent board layout", () => {
 });
 
 describe("pact ring layout", () => {
-  it("puts every tree on the rim and a gem on every chord", () => {
+  it("puts every tree on the rim and one reachable gem per pact", () => {
     const cat = normalizeTalents(shipped);
     const ring = layoutPactRing(cat, 540, TALENT_LAYOUT.navY);
     expect(ring.trees).toHaveLength(cat.trees.length);
     expect(ring.chords).toHaveLength(cat.pacts.length);
-    for (const chord of ring.chords) {
-      expect(chord.gem.x).toBeCloseTo((chord.from.x + chord.to.x) / 2);
-      expect(chord.gem.y).toBeCloseTo((chord.from.y + chord.to.y) / 2);
+    expect(new Set(ring.chords.map((c) => c.pactId)).size).toBe(
+      cat.pacts.length,
+    );
+    // Gems sit on two inner rings, so none of them overlap a touch target.
+    const gems = ring.chords.map((c) => c.gem);
+    for (const gem of gems) {
+      expect(gem.x).toBeGreaterThan(TALENT_LAYOUT.pad);
+      expect(gem.x).toBeLessThan(540 - TALENT_LAYOUT.pad);
+      expect(gem.y).toBeGreaterThan(TALENT_LAYOUT.boardY);
+      expect(gem.y).toBeLessThan(TALENT_LAYOUT.navY);
+    }
+    for (let i = 0; i < gems.length; i++) {
+      for (let j = i + 1; j < gems.length; j++) {
+        const gap = Math.hypot(
+          gems[i]!.x - gems[j]!.x,
+          gems[i]!.y - gems[j]!.y,
+        );
+        expect(gap).toBeGreaterThan(TALENT_LAYOUT.gemR * 2);
+      }
     }
     for (const tree of ring.trees) {
       expect(tree.x).toBeGreaterThan(TALENT_LAYOUT.pad);

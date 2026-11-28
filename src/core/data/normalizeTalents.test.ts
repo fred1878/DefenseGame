@@ -18,15 +18,21 @@ function mutate(fn: (raw: Raw) => void): unknown {
 }
 
 describe("normalizeTalents", () => {
-  it("loads the shipped trees: three trees, five stations, pick-one at III and V", () => {
+  it("loads the shipped trees: seven trees, five stations, pick-one at III and V", () => {
     const cat = normalizeTalents(shipped);
     expect(cat.trees.map((t) => t.name)).toEqual([
       "Blade",
       "Marksman",
-      "Sorcery",
+      "Bone Choir",
+      "Kairos",
+      "Wager",
+      "Survivor",
+      "Defender",
     ]);
+    // Defender is a stub: it ships a chip but no nodes to learn.
+    expect(cat.trees.find((t) => t.id === "defender")?.nodes).toHaveLength(0);
     expect(cat.config.rowGates).toHaveLength(5);
-    for (const tree of cat.trees) {
+    for (const tree of cat.trees.filter((t) => t.nodes.length > 0)) {
       expect(tree.attunement).toHaveLength(3);
       const stations = new Set(tree.nodes.map((n) => n.station));
       expect(stations).toEqual(new Set([1, 2, 3, 4, 5]));
@@ -40,7 +46,8 @@ describe("normalizeTalents", () => {
       expect(capstones.length).toBeGreaterThanOrEqual(2);
       expect(capstones.length).toBeLessThanOrEqual(3);
     }
-    expect(cat.pacts).toHaveLength(3);
+    // One pact for every pair of the seven trees.
+    expect(cat.pacts).toHaveLength(21);
     for (const pact of cat.pacts) expect(pact.ranks).toHaveLength(3);
   });
 

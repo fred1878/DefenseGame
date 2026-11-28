@@ -123,14 +123,15 @@ describe("school builds", () => {
     });
   });
 
-  it("puts talent points into sorcery for the school, legally", () => {
+  it("puts talent points into the caster tree for the school, legally", () => {
     const save = {
       ranks: {
-        arcane_study: 3,
-        kindling: 2,
-        overcharge: 1,
-        focus: 3,
-        meteor_storm: 1,
+        grave_touch: 2,
+        ossuary: 2,
+        choir_initiate: 1,
+        cold_hands: 2,
+        dirge: 1,
+        the_choir: 1,
         sharpened_edge: 3,
         heavy_swing: 2,
         bloodletting: 1,
@@ -140,18 +141,23 @@ describe("school builds", () => {
       earned: 20,
     };
     const frost = schoolTalents(data.talents, save, "frost");
-    expect(frost.ranks.deep_winter).toBe(1);
-    expect(frost.ranks.overcharge).toBeUndefined();
+    expect(frost.ranks.dirge).toBe(1);
+    expect(frost.ranks.requiem).toBeUndefined();
     expect(frost.ranks.executioner).toBe(1);
     expect(talentsLegal(data.talents, frost.ranks)).toBe(true);
-    // Six vigils fill the sorcery opener only: station III needs six spent
+    // Six vigils fill the caster opener only: station III needs six spent
     // before it opens, so the pick-one node waits for the next point.
     const small = schoolTalents(
       data.talents,
       { ranks: { sharpened_edge: 3, heavy_swing: 2, wide_arc: 1 }, earned: 6 },
       "lightning",
     );
-    expect(small.ranks).toEqual({ arcane_study: 3, kindling: 2 });
+    expect(small.ranks).toEqual({
+      grave_touch: 2,
+      ossuary: 2,
+      choir_initiate: 1,
+      cold_hands: 1,
+    });
     expect(talentsLegal(data.talents, small.ranks)).toBe(true);
     // 13 vigils: sorcery first, the rest keep the save's shallow nodes and
     // whatever the row ladder still allows.
@@ -164,25 +170,26 @@ describe("school builds", () => {
           wide_arc: 1,
           steady_aim: 3,
           long_draw: 2,
-          arcane_study: 2,
+          grave_touch: 2,
         },
         earned: 13,
       },
       "fire",
     );
     expect(talentsLegal(data.talents, mixed.ranks)).toBe(true);
-    expect(mixed.ranks.arcane_study).toBe(3);
+    expect(mixed.ranks.grave_touch).toBe(2);
     expect(
       Object.values(mixed.ranks).reduce((a, b) => a + b, 0),
     ).toBeLessThanOrEqual(13);
     expect(mixed.ranks.wide_arc).toBeUndefined();
-    expect(talentsLegal(data.talents, { focus: 1 })).toBe(false);
+    expect(talentsLegal(data.talents, { marrow_gift: 1 })).toBe(false);
     expect(
       talentsLegal(data.talents, {
-        arcane_study: 3,
-        kindling: 2,
-        overcharge: 1,
-        deep_winter: 1,
+        grave_touch: 2,
+        ossuary: 2,
+        choir_initiate: 1,
+        dirge: 1,
+        requiem: 1,
       }),
     ).toBe(false);
   });
@@ -190,7 +197,7 @@ describe("school builds", () => {
   it("rebuilds the whole save with the school's bar", () => {
     const save = {
       gear: GEAR,
-      talents: { ranks: { arcane_study: 1 }, earned: 1 },
+      talents: { ranks: { grave_touch: 1 }, earned: 1 },
       spellBar: {
         slots: [
           "fire_nova",
@@ -217,7 +224,7 @@ describe("school builds", () => {
       "fire_bolt",
     ]);
     expect(fire.spellBar.autoCastSpellIds).toEqual(fire.spellBar.slots);
-    expect(fire.talents.ranks).toEqual({ arcane_study: 1 });
+    expect(fire.talents.ranks).toEqual({ grave_touch: 1 });
     const short = schoolSave(
       data.catalog,
       data.talents,
