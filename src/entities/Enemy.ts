@@ -14,6 +14,7 @@ import {
   resolveEnemyCombat,
   type ResolvedEnemyCombat,
 } from "../core/enemyTuning";
+import { gearNoteEnemyKilled } from "../gear/gearRuntime";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import { createEnemyCombat, type EnemyCombatState } from "./EnemyCombat";
 import {
@@ -216,6 +217,7 @@ export function reconfigureEnemyInstance(
       destroyEnemyMeleeFx(enemy.combat);
     }
     recycleEnemyNameplateAfterDeath(enemy.nameplate, scene, () => {});
+    gearNoteEnemyKilled(scene.time?.now ?? 0);
     onDeath();
   };
 

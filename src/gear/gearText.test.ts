@@ -10,6 +10,7 @@ import {
   itemTypeLabel,
   modifierLabel,
   nightDropLines,
+  procCardParts,
   procLabel,
   spellLabel,
   weaponLine,
@@ -74,6 +75,24 @@ describe("gearText labels", () => {
     expect(procLabel({ kind: "stun", chancePct: 10, ms: 400 })).toBe(
       "10% on hit: Stun 0.4s",
     );
+    // Cards use the compact wording so the rolled number stays visible.
+    expect(
+      procCardParts({
+        kind: "dot",
+        flavor: "fire",
+        chancePct: 20,
+        dps: 4,
+        ms: 3000,
+      }),
+    ).toEqual({ before: "Burn ", value: "4", after: "/s" });
+    expect(
+      procCardParts({ kind: "slow", chancePct: 10, slowPct: 30, ms: 1000 }),
+    ).toEqual({ before: "Slow ", value: "30%", after: " for 1s" });
+    expect(procCardParts({ kind: "stun", chancePct: 10, ms: 400 })).toEqual({
+      before: "Stun ",
+      value: "0.4s",
+      after: "",
+    });
     expect(itemTypeLabel("hands")).toBe("Gloves");
   });
 

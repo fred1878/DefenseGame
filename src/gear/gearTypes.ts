@@ -152,6 +152,57 @@ export type RarityDef = {
 /** Percent chance that a rolled item of each rarity is an authored unique. */
 export type UniqueChanceByRarity = Record<Exclude<RarityId, "common">, number>;
 
+/** Where an item roll came from: night drops, trader stock or blacksmith stock. */
+export type ItemRollSource = "loot" | "trader" | "blacksmith";
+
+/**
+ * Gear mechanics that are not plain stats: they need a combat hook in
+ * `gearMechanics.ts` / `gearRuntime.ts`. Uniques only.
+ */
+export type GearMechanic =
+  /** Flat damage per hit taken, dealt back to the attacker. */
+  | { kind: "thorns"; flat: number }
+  /**
+   * This many hits are ignored; re-arms after `cooldownMs` without a hit.
+   * Data authors one charge per item; merging adds a charge per extra item.
+   */
+  | { kind: "aegis"; cooldownMs: number; charges?: number }
+  /** Chance for a cast spell to resolve a second time at reduced power. */
+  | { kind: "spellEcho"; chancePct: number; powerPct: number }
+  /** Extra damage against enemies at or below `belowPct` health. */
+  | { kind: "execute"; belowPct: number; bonusPct: number }
+  /** Attack speed per enemy kill, stacking up and decaying. */
+  | {
+      kind: "momentum";
+      perStackPct: number;
+      maxStacks: number;
+      durationMs: number;
+    }
+  /** Extra damage while within `rangeWu` of the wall. */
+  | { kind: "wallbond"; rangeWu: number; damagePct: number }
+  /** Attack speed per weapon hit, stacking up and decaying. */
+  | {
+      kind: "flurry";
+      perStackPct: number;
+      maxStacks: number;
+      durationMs: number;
+    };
+
+/** A tap-to-use ability granted while the item is equipped. */
+export type ActiveAbilityDef = {
+  id: string;
+  name: string;
+  cooldownMs: number;
+  effect: {
+    kind: "rally";
+    /** Percent of max HP healed on use. */
+    healPct: number;
+    /** Attack speed for `durationMs`. */
+    attackSpeedPct: number;
+    durationMs: number;
+  };
+};
+
 export type UniqueDef = {
   id: string;
   name: string;
@@ -163,6 +214,10 @@ export type UniqueDef = {
   price: number;
   modifiers: StatModifier[];
   procs: OnHitProc[];
+  /** Combat mechanics beyond stats (thorns, aegis, flurry, …). */
+  mechanics: GearMechanic[];
+  /** Tap-to-use ability granted while equipped, or null. */
+  active: ActiveAbilityDef | null;
   /** Short flavour line shown in the item detail. */
   note: string;
 };
@@ -179,6 +234,12 @@ export type GearCatalog = {
    * unique fits, so it cannot fall back to a plain item of that rarity.
    */
   uniqueChanceByRarity: UniqueChanceByRarity;
+  /**
+   * Percent modifier per roll source applied to `uniqueChanceByRarity`
+   * (`items.json` `uniqueChanceBySource`): trader stock rolls hotter,
+   * blacksmith stock colder. Omitted sources are unchanged.
+   */
+  uniqueChanceBySource: Partial<Record<ItemRollSource, number>>;
   /** Random item roll rules (`items.json` `generation`). */
   generation: {
     /** Max affixes of each position (prefix / suffix) on one item. */

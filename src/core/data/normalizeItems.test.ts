@@ -55,9 +55,23 @@ describe("normalizeItems", () => {
     expect(c.bases.bow!.ranged?.projectileTint).toBeUndefined();
   });
 
+  it("parses optional per-source unique chance modifiers", () => {
+    const c = normalizeItems(
+      withPatch((r) => {
+        r.uniqueChanceBySource = { trader: 30, blacksmith: -50 };
+      }),
+    );
+    expect(c.uniqueChanceBySource).toEqual({ trader: 30, blacksmith: -50 });
+    expect(normalizeItems(gearFixtureRaw()).uniqueChanceBySource).toEqual({});
+  });
+
   it.each([
     ["missing root", () => null],
     ["bad cap stat", () => withPatch((r) => (r.statCaps.bogus = 1))],
+    [
+      "bad unique source",
+      () => withPatch((r) => (r.uniqueChanceBySource = { market: 10 })),
+    ],
     ["missing rarity", () => withPatch((r) => delete r.rarities.epic)],
     [
       "max < min affixes",

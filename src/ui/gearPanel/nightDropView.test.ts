@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import buildingsRaw from "../../../public/data/buildings.json";
+import { AFFIX_ROLL_COLORS } from "../../gear/affixQuality";
 import { gearFixture } from "../../test/gearFixture";
 import { owned, panelSave } from "../../test/gearPanelFixture";
 import { bagItems } from "../../gear/inventory";
@@ -74,6 +75,30 @@ describe("night drop rows", () => {
     expect(bagItems(next.gear).length).toBe(bagBefore);
     const [row] = nightDropRows(catalog, next.gear, [2]);
     expect(row?.equipped).toBe(true);
+  });
+
+  it("shows a weapon's rolled affix in its band colour", () => {
+    const s = panelSave(
+      1,
+      100,
+      [
+        owned(1, "cap"),
+        owned(2, "blade", {
+          rarity: "magic",
+          affixes: [{ id: "of_haste", value: 10 }],
+        }),
+      ],
+      { helm: 1 },
+    );
+    const [row] = nightDropRows(catalog, s.gear, [2]);
+    expect(row?.statParts.map((p) => p.text).join("")).toBe(
+      "20 dmg · +10% Attack speed",
+    );
+    expect(row?.statParts[2]).toMatchObject({
+      text: "+10%",
+      bold: true,
+      color: AFFIX_ROLL_COLORS.legendary,
+    });
   });
 
   it("rows carry name, verdict and the compare rows", () => {
