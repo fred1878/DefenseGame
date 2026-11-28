@@ -14,10 +14,12 @@ import type {
 import {
   optionalFiniteNumber,
   requireFiniteNumber,
+  requireArray,
   requireNumberFields,
+  requireOneOf,
   requireRecord,
+  requireString,
 } from "./configValidation";
-import { requireArray, requireOneOf, requireString } from "./normalizeItems";
 
 export const SHOPS_FILE_BOOT_KEYS = ["trader", "blacksmith"] as const;
 export const SHOPS_TRADER_BOOT_KEYS = [

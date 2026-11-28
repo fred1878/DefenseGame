@@ -30,6 +30,9 @@ import {
   requireFiniteNumber,
   requireNumberFields,
   requireRecord,
+  requireArray,
+  requireOneOf,
+  requireString,
 } from "./configValidation";
 
 export const ITEMS_FILE_BOOT_KEYS = [
@@ -155,33 +158,6 @@ export const ITEMS_MODIFIER_BOOT_KEYS = [
   "ms",
   "slowPct",
 ] as const;
-
-export function requireString(value: unknown, path: string): string {
-  if (typeof value !== "string" || value.length === 0) {
-    throw new ConfigLoadError(`Missing or invalid string at ${path}`);
-  }
-  return value;
-}
-
-export function requireArray(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) {
-    throw new ConfigLoadError(`Missing or invalid array at ${path}`);
-  }
-  return value;
-}
-
-export function requireOneOf<T extends string>(
-  value: unknown,
-  allowed: readonly T[],
-  path: string,
-): T {
-  if (typeof value !== "string" || !allowed.includes(value as T)) {
-    throw new ConfigLoadError(
-      `Invalid value at ${path} (expected one of ${allowed.join(", ")})`,
-    );
-  }
-  return value as T;
-}
 
 export function requireFlavor(value: unknown, path: string): DamageFlavor {
   return requireOneOf(value, DAMAGE_FLAVORS, path);

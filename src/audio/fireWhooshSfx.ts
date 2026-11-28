@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { sfxVolumes } from "../config/audio";
 import type { SpellDefinition } from "../content/spells";
+import { playSfx } from "./playSfx";
 
 export const FIRE_WHOOSH_SFX_KEY = "sfx_fire_whoosh_01";
 
@@ -40,8 +41,5 @@ export function spellPlaysFireWhooshOnChannelLinger(
 }
 
 export function playFireWhooshSfx(scene: Phaser.Scene): void {
-  if (!scene.cache.audio.exists(FIRE_WHOOSH_SFX_KEY)) return;
-  scene.sound.play(FIRE_WHOOSH_SFX_KEY, {
-    volume: sfxVolumes().fireWhooshVolume,
-  });
+  playSfx(scene, FIRE_WHOOSH_SFX_KEY, sfxVolumes().fireWhooshVolume);
 }
