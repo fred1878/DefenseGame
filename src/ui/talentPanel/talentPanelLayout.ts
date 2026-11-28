@@ -6,144 +6,331 @@ import type { TalentCatalog } from "../../talents/talentTypes";
  */
 export const TALENT_LAYOUT = {
   pad: 16,
-  headerY: 20,
-  headerH: 84,
-  pointsY: 116,
-  pointsH: 36,
-  treeY: 164,
-  treePad: 14,
-  gutterW: 30,
-  cellW: 146,
-  cellGap: 4,
-  branchHeadH: 52,
-  rowsTop: 242,
-  rowH: 112,
-  linkH: 22,
-  orbR: 28,
-  /** Max centre-to-centre spacing for nodes sharing a tier cell (pick-one tiers). */
-  pairSpacing: 76,
-  detailGap: 12,
-  detailH: 172,
+  headerY: 16,
+  headerH: 56,
+  /** Scrollable tree chips. */
+  barY: 80,
+  barH: 44,
+  chipW: 128,
+  chipGap: 8,
+  /** Vigil strip: remaining · spent/earned · attunement. */
+  stripY: 132,
+  stripH: 32,
+  /** One flat board, five stations. */
+  boardY: 172,
+  boardPad: 12,
+  stationPitch: 92,
+  orbR: 30,
+  /** Centre-to-centre spacing of two nodes at the same station. */
+  nodeStep: 118,
+  /** Pacts nav row under the board. */
+  navY: 672,
+  navH: 56,
+  detailY: 740,
+  detailH: 300,
   actionH: 56,
-  bottomPad: 28,
+  bottomPad: 24,
+  /** Learn / reset buttons, and the status line above them. */
+  actionCenterY: 1148,
+  actionLabelY: 1106,
+  /** Pacts screen: ring of trees inside the board area. */
+  ringPad: 40,
+  gemR: 14,
+  treeDotR: 22,
 } as const;
 
 export type NodeSlot = {
   id: string;
-  branchIndex: number;
-  tierIndex: number;
-  x: number;
+  station: number;
   /** Orb centre. */
+  x: number;
   y: number;
 };
 
 export type Connector = {
   parentId: string;
   childId: string;
-  /** Elbow polyline: down from the parent, across, down into the child orb. */
+  /**
+   * Parent bottom → elbow → child top, drawn behind the orbs. A same-station
+   * chain has two points instead: orb edge to orb edge, straight across.
+   */
   points: Array<{ x: number; y: number }>;
 };
 
-export type TalentTreeLayout = {
-  width: number;
-  height: number;
-  treeBottom: number;
-  detailY: number;
-  actionY: number;
-  branchCenters: number[];
-  tierRowTops: number[];
+export type TalentBoardLayout = {
+  stations: number;
+  boardBottom: number;
   nodes: NodeSlot[];
   connectors: Connector[];
+  /** Orb centre for each station row (for the numeral gutter). */
+  stationCentersY: number[];
 };
 
-export function branchCenterX(index: number, width: number): number {
+type StationNode = TalentCatalog["trees"][number]["nodes"][number];
+
+/** Shared column grid: chains read as vertical lines, rows never collide. */
+type ColumnGrid = {
+  columns: number;
+  xOf(col: number): number;
+};
+
+function columnGrid(catalog: TalentCatalog, width: number): ColumnGrid {
   const L = TALENT_LAYOUT;
-  const left = L.pad + L.treePad + L.gutterW + L.cellGap;
-  const inner = width - left - L.pad - L.treePad;
-  const cellW = (inner - L.cellGap * 2) / 3;
-  return left + index * (cellW + L.cellGap) + cellW / 2;
+  // Widest station of any tree decides the grid.
+  const widest = Math.max(
+    1,
+    ...catalog.trees.map((tree) => {
+      const perStation = new Map<number, number>();
+      for (const n of tree.nodes) {
+        perStation.set(n.station, (perStation.get(n.station) ?? 0) + 1);
+      }
+      return Math.max(1, ...perStation.values());
+    }),
+  );
+  // One spare column, so even a full row can put a child beside its parent.
+  const columns = widest + (widest >= 3 ? 1 : 0);
+  const span = width - 2 * L.pad - 2 * L.orbR;
+  const minX = L.pad + L.orbR;
+  const step = columns > 1 ? span / (columns - 1) : 0;
+  return {
+    columns,
+    xOf: (col) => (columns > 1 ? minX + col * step : width / 2),
+  };
 }
 
-/** Offsets of `count` nodes inside one cell, centred, spaced so orbs never touch. */
-export function nodeOffsets(count: number): number[] {
-  const L = TALENT_LAYOUT;
-  const room = (L.cellW - 2 * L.orbR) / Math.max(1, count - 1);
-  const spacing = Math.min(L.pairSpacing, room);
-  return Array.from(
-    { length: count },
-    (_, i) => (i - (count - 1) / 2) * spacing,
+/** Columns for `count` ungated nodes: spread evenly around the centre. */
+function spreadCols(count: number, columns: number): number[] {
+  const mid = (columns - 1) / 2;
+  const step = Math.min(2, (columns - 1) / Math.max(1, count - 1));
+  return Array.from({ length: count }, (_, i) =>
+    Math.min(
+      columns - 1,
+      Math.max(0, Math.round(mid + (i - (count - 1) / 2) * step)),
+    ),
   );
 }
 
-export function layoutTalentTree(
+/** The free column closest to `want` (lower wins ties); -1 for a full row. */
+function nearestColumn(
+  want: number,
+  used: ReadonlySet<number>,
+  columns: number,
+): number {
+  let best = -1;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (let c = 0; c < columns; c++) {
+    if (used.has(c)) continue;
+    const d = Math.abs(c - want);
+    if (d < bestDist) {
+      best = c;
+      bestDist = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * One station on the grid. A node gated by an earlier station takes the column
+ * nearest its parent(s) first, ungated nodes spread out across what is left,
+ * then same-row chains settle beside their parent.
+ */
+function placeStation(
+  atStation: readonly StationNode[],
+  placed: ReadonlyMap<string, { column: number }>,
+  columns: number,
+): Array<{ id: string; column: number }> {
+  const inRow = new Set(atStation.map((n) => n.id));
+  const kind = (n: StationNode): "earlier" | "row" | "free" => {
+    if (n.requires.some((r) => placed.has(r.node))) return "earlier";
+    if (n.requires.some((r) => inRow.has(r.node))) return "row";
+    return "free";
+  };
+  const used = new Set<number>();
+  const columnOf = new Map<string, number>();
+  const take = (n: StationNode, column: number) => {
+    used.add(column);
+    columnOf.set(n.id, column);
+  };
+  const takeNearParent = (n: StationNode) => {
+    const parents = n.requires
+      .map((r) => columnOf.get(r.node) ?? placed.get(r.node)?.column)
+      .filter((c): c is number => c !== undefined);
+    if (!parents.length) return;
+    const want = Math.round(
+      parents.reduce((a, b) => a + b, 0) / parents.length,
+    );
+    const column = nearestColumn(want, used, columns);
+    if (column >= 0) take(n, column);
+  };
+
+  for (const n of atStation.filter((n) => kind(n) === "earlier")) {
+    takeNearParent(n);
+  }
+  const free = atStation.filter((n) => kind(n) === "free");
+  spreadCols(free.length, columns).forEach((want, i) => {
+    const column = used.has(want) ? nearestColumn(want, used, columns) : want;
+    if (column >= 0) take(free[i]!, column);
+  });
+  // Two passes: a row-local chain needs its parent's column first.
+  for (let pass = 0; pass < 2; pass++) {
+    for (const n of atStation.filter((n) => kind(n) === "row")) {
+      if (!columnOf.has(n.id)) takeNearParent(n);
+    }
+  }
+  return atStation.flatMap((n) => {
+    const column = columnOf.get(n.id);
+    return column === undefined ? [] : [{ id: n.id, column }];
+  });
+}
+
+/** Downward elbow from a parent orb to its child, or a sideways link in one row. */
+function connectorFor(
+  parentId: string,
+  childId: string,
+  parent: NodeSlot,
+  child: NodeSlot,
+): Connector {
+  const L = TALENT_LAYOUT;
+  if (parent.y === child.y) {
+    const dir = child.x >= parent.x ? 1 : -1;
+    return {
+      parentId,
+      childId,
+      points: [
+        { x: parent.x + dir * L.orbR, y: parent.y },
+        { x: child.x - dir * L.orbR, y: child.y },
+      ],
+    };
+  }
+  const elbow = Math.round((parent.y + L.orbR + child.y - L.orbR) / 2);
+  return {
+    parentId,
+    childId,
+    points: [
+      { x: parent.x, y: parent.y + L.orbR },
+      { x: parent.x, y: elbow },
+      { x: child.x, y: elbow },
+      { x: child.x, y: child.y - L.orbR },
+    ],
+  };
+}
+
+/** Every requirement link of every tree, in catalog order. */
+function buildConnectors(
+  catalog: TalentCatalog,
+  byId: ReadonlyMap<string, NodeSlot>,
+): Connector[] {
+  const connectors: Connector[] = [];
+  for (const tree of catalog.trees) {
+    for (const node of tree.nodes) {
+      const child = byId.get(node.id);
+      if (!child) continue;
+      for (const req of node.requires) {
+        const parent = byId.get(req.node);
+        if (!parent) continue;
+        connectors.push(connectorFor(req.node, node.id, parent, child));
+      }
+    }
+  }
+  return connectors;
+}
+
+export function layoutTalentBoard(
   catalog: TalentCatalog,
   width: number,
   height: number,
-): TalentTreeLayout {
+): TalentBoardLayout {
   const L = TALENT_LAYOUT;
-  const tiers = Math.max(0, ...catalog.branches.map((b) => b.tiers.length));
-  const tierRowTops = Array.from(
-    { length: tiers },
-    (_, t) => L.rowsTop + t * (L.rowH + L.linkH),
+  const stations = catalog.config.rowGates.length;
+  const stationCentersY = Array.from(
+    { length: stations },
+    (_, i) => L.boardY + L.boardPad + L.orbR + i * L.stationPitch,
   );
-  const branchCenters = catalog.branches.map((_, i) => branchCenterX(i, width));
   const nodes: NodeSlot[] = [];
-  catalog.branches.forEach((branch, bi) => {
-    branch.tiers.forEach((tier, ti) => {
-      const offsets = nodeOffsets(tier.nodes.length);
-      tier.nodes.forEach((node, ni) => {
-        nodes.push({
-          id: node.id,
-          branchIndex: bi,
-          tierIndex: ti,
-          x: branchCenters[bi]! + offsets[ni]!,
-          y: tierRowTops[ti]! + 4 + L.orbR,
-        });
-      });
-    });
-  });
-  const byId = new Map(nodes.map((n) => [n.id, n]));
-  const connectors: Connector[] = [];
-  for (const branch of catalog.branches) {
-    branch.tiers.forEach((tier, ti) => {
-      if (ti === 0) return;
-      const prev = branch.tiers[ti - 1]!;
-      for (const node of tier.nodes) {
-        const parents = node.requires.length
-          ? node.requires
-          : prev.nodes.map((n) => n.id);
-        for (const parentId of parents) {
-          const p = byId.get(parentId);
-          const c = byId.get(node.id)!;
-          if (!p || p.tierIndex !== ti - 1) continue;
-          const top = tierRowTops[ti]!;
-          const from = tierRowTops[ti - 1]! + L.rowH;
-          const mid = from + Math.round(L.linkH / 2);
-          connectors.push({
-            parentId,
-            childId: node.id,
-            points: [
-              { x: p.x, y: from },
-              { x: p.x, y: mid },
-              { x: c.x, y: mid },
-              { x: c.x, y: top + 4 },
-            ],
-          });
-        }
+  const grid = columnGrid(catalog, width);
+  const boardMid = (grid.xOf(0) + grid.xOf(grid.columns - 1)) / 2;
+  for (const tree of catalog.trees) {
+    const placed = new Map<string, { x: number; column: number }>();
+    const treeNodes: NodeSlot[] = [];
+    for (let station = 1; station <= stations; station++) {
+      const atStation = tree.nodes.filter((n) => n.station === station);
+      if (!atStation.length) continue;
+      const y = stationCentersY[station - 1]!;
+      for (const { id, column } of placeStation(
+        atStation,
+        placed,
+        grid.columns,
+      )) {
+        const x = grid.xOf(column);
+        treeNodes.push({ id, station, x, y });
+        placed.set(id, { x, column });
       }
+    }
+    // Centre the tree's used columns as a block, so a grid with a spare column
+    // on one side does not leave every row hugging the other edge.
+    if (treeNodes.length) {
+      const xs = treeNodes.map((n) => n.x);
+      const shift = boardMid - (Math.min(...xs) + Math.max(...xs)) / 2;
+      if (shift) for (const n of treeNodes) n.x += shift;
+    }
+    nodes.push(...treeNodes);
+  }
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const connectors = buildConnectors(catalog, byId);
+  const boardBottom = stationCentersY.at(-1)! + L.orbR + 24;
+  void height;
+  return { stations, boardBottom, nodes, connectors, stationCentersY };
+}
+
+export type PactRingPoint = {
+  treeId: string;
+  x: number;
+  y: number;
+};
+
+export type PactChord = {
+  pactId: string;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  /** Gem sitting on the chord's midpoint. */
+  gem: { x: number; y: number };
+};
+
+/** Trees on the rim of an oval, one chord per pair, gem at each midpoint. */
+export function layoutPactRing(
+  catalog: TalentCatalog,
+  width: number,
+  height: number,
+): {
+  trees: PactRingPoint[];
+  chords: PactChord[];
+  center: { x: number; y: number };
+} {
+  const L = TALENT_LAYOUT;
+  const center = { x: width / 2, y: (L.boardY + height) / 2 };
+  const rx = width / 2 - L.pad - L.ringPad;
+  const ry = (L.boardY + height) / 2 - L.boardY - L.ringPad;
+  const n = Math.max(1, catalog.trees.length);
+  const trees = catalog.trees.map((tree, i) => {
+    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    return {
+      treeId: tree.id,
+      x: center.x + Math.cos(angle) * rx,
+      y: center.y + Math.sin(angle) * ry,
+    };
+  });
+  const byTree = new Map(trees.map((t) => [t.treeId, t]));
+  const chords: PactChord[] = [];
+  for (const pact of catalog.pacts) {
+    const a = byTree.get(pact.trees[0]);
+    const b = byTree.get(pact.trees[1]);
+    if (!a || !b) continue;
+    chords.push({
+      pactId: pact.id,
+      from: { x: a.x, y: a.y },
+      to: { x: b.x, y: b.y },
+      gem: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
     });
   }
-  const treeBottom = (tierRowTops.at(-1) ?? L.rowsTop) + L.rowH + L.treePad - 6;
-  const actionY = height - L.bottomPad - L.actionH / 2;
-  return {
-    width,
-    height,
-    treeBottom,
-    detailY: treeBottom + L.detailGap,
-    actionY,
-    branchCenters,
-    tierRowTops,
-    nodes,
-    connectors,
-  };
+  return { trees, chords, center };
 }

@@ -234,11 +234,13 @@ balanced run fills about 2 requests for about 500g over the campaign.
 Uniques can carry `mechanics` rows next to their stats and procs.
 `src/gear/gearMechanics.ts` merges every equipped item's rows with
 `mergeMechanics`, and `gearRuntime.ts` applies them. **Stacked copies add up**:
-thorns flat, echo chance (capped 100%) and echo power, execute window (capped
-100%) and bonus, wallbond damage, and flurry / momentum per-stack plus max
-stacks all sum. Only timers and the wallbond radius keep their largest value
-(a longer window or a wider "near the wall" zone is not a magnitude), and each
-extra aegis item adds one ignored hit that recharges together.
+thorns flat, echo chance (capped 100%) and echo power, execute window (capped 100%) and bonus, wallbond damage, and flurry / momentum per-stack, stack cap
+and window all sum. Flurry sums only within its weapon: `melee` and `ranged`
+flurry are separate buffs, so a shot never builds the stacks a swing earned.
+Only the wallbond radius keeps its largest value (a wider "near the wall" zone
+is not a magnitude), and each extra aegis item adds one ignored hit that
+recharges together. Talent stacks merge by the same rule, because both feed one
+`StackBuffs` runtime.
 
 | Kind | Fields | Effect | Where it hooks |
 |---|---|---|---|
@@ -248,7 +250,7 @@ extra aegis item adds one ignored hit that recharges together.
 | `execute` | `belowPct`, `bonusPct` | Extra damage to enemies at or below `belowPct` health | damage-dealt modifier |
 | `momentum` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per kill, decaying | enemy `onDeath` |
 | `wallbond` | `rangeWu`, `damagePct` | Extra damage while within range of the wall | damage-dealt modifier + per-frame proximity |
-| `flurry` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per weapon hit, decaying | `onWeaponHit` |
+| `flurry` | `weapon` (`melee` \| `ranged`), `perStackPct`, `maxStacks`, `durationMs` | Attack speed per hit of that weapon, decaying | `onWeaponHit(source)` |
 
 Stacks re-run `effectivePlayerTuning`; attack speed has no `statCaps` ceiling
 any more (§5), so flurry, momentum and Rally add up without a cap

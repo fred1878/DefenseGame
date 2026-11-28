@@ -501,7 +501,7 @@ Modifiers and procs:
 
 | Field | Meaning |
 |-------|---------|
-| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
+| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
 | `value` | Amount added; flat for damage, HP and armour, percent for every *Pct stat. |
 | `element` | Damage flavor for elementDamagePct (fire, frost, lightning, water, physical); boosts spells of that flavor. |
 | `spell` | Spell id for spellDamagePct (more damage) or spellCooldownPct (shorter cooldown). |
@@ -632,55 +632,88 @@ Blacksmith (`consumables` rows here are `{ id, unlockNight }` and always in stoc
 
 **TypeScript:** [TalentCatalog](../src/talents/talentTypes.ts) — [normalizeTalents.ts](../src/core/data/normalizeTalents.ts), [talentLogic.ts](../src/talents/talentLogic.ts), [talentRuntime.ts](../src/talents/talentRuntime.ts). Design notes: [TALENTS.md](./TALENTS.md).
 
-Talent tree: branches of tiers of nodes. Each learned rank adds the node's `perRank` stat modifiers and procs (same format as items.json Modifiers) into the gear stat sum, so combat, the Gear panel totals and the economy sim all see them. Saves store only `{ ranks: { id: rank }, earned }`; ranks that no longer fit the tree after an edit are refunded on load.
-
-**Placeholders awaiting confirmation:** `pointsPerNightWon`, `pointsPerNightLost`, `startingPoints`, `resetCostGold` and `tierThresholds` were picked for balance, not signed off (see TALENTS.md).
+One flat board per **tree**, five **stations** deep, with no sub-structure: nodes sit wherever the tree needs them and a station row can hold one node or four. Three currencies come from the same spend: rows open on total vigils spent, attunement opens on vigils spent in one tree, and pact ranks open on vigils spent in each tree of a pair. Nodes, attunement and pacts all feed the same gear stat sum, so combat, the Gear panel totals and the economy sim see them. Saves store only `{ ranks: { id: rank }, earned }`; ranks that no longer fit the tree after an edit are refunded on load.
 
 Top level:
 
 | Field | Meaning |
 |-------|---------|
-| `config` | Object with talent point income, reset cost and tier thresholds (below). |
-| `branches` | Array of branch objects shown as columns, left to right. |
+| `config` | Object with vigil income, the row ladder and the attunement / pact gates (below). |
+| `trees` | Array of trees; each is one screen, one axis, with its own flat node board. |
+| `pacts` | Array of tree pairs that pay out at 3 / 6 / 10 vigils in each of the two trees. |
 
 `config`:
 
 | Field | Meaning |
 |-------|---------|
-| `pointsPerNightWon` | Talent points earned for each campaign night won (integer ≥ 0). |
-| `pointsPerNightLost` | Talent points earned for each campaign night lost (integer ≥ 0). |
-| `startingPoints` | Talent points a new save starts with (old saves get this plus nights won × pointsPerNightWon). |
-| `resetCostGold` | Gold charged to refund every spent point (Reset button). |
-| `tierThresholds` | Array, one per tier: points spent in the same branch needed to open that tier (tier I first). |
+| `pointsPerNightWon` | Vigils earned for each campaign night won (integer ≥ 0). |
+| `pointsPerNightLost` | Vigils earned for each campaign night lost (integer ≥ 0). |
+| `startingPoints` | Vigils a new save starts with (old saves get this plus nights won × pointsPerNightWon). |
+| `rowGates` | Ascending array of total vigils spent needed to open each station, station I first (0 / 3 / 6 / 10 / 15). Rows are global: spend anywhere counts. |
+| `treeCap` | The ladder's top rung (the last `rowGates` value); attunement thresholds are ¼, ½ and ¾ of it. Not a cap on what one tree can hold. |
+| `capstoneAttunement` | Attunement tier a station V capstone needs in its own tree (2 = attunement II). |
+| `pactGates` | Ascending array of vigils needed in *each* tree of a pair for pact ranks 1, 2 and 3. |
+| `freeResetAfterLoss` | Boolean: a lost night also refunds every vigil. Reset is free either way. |
 
-Each branch (`id`, `name`, `icon` are also used by nodes):
-
-| Field | Meaning |
-|-------|---------|
-| `id` | Unique string id (branch id or talent id stored in saves). |
-| `name` | Display name of the branch column or talent node. |
-| `icon` | Line icon name: sword, hammer, wind, droplet, shield, star, bow, target, snowflake, arrowUp, sparkles, flame, zap, refresh. |
-| `tiers` | Array of tier objects, tier I first (at most one per tierThresholds entry). |
-
-Each tier:
+Each tree:
 
 | Field | Meaning |
 |-------|---------|
-| `exclusive` | Optional boolean; true makes the tier pick-one (learning a node locks the others). |
-| `nodes` | Array of talent nodes drawn side by side in the tier row. |
+| `id` | Unique tree id, used by the tree bar, the pact web and save ranks. |
+| `name` | Display name of the tree. |
+| `icon` | Line icon name: sword, hammer, wind, droplet, shield, star, bow, target, eye, snowflake, arrowUp, sparkles, flame, zap, refresh, link. |
+| `nodes` | Flat array of talent nodes; station numbers order the board, nothing else groups them. |
+| `attunement` | Exactly three free passives, gained at ¼, ½ and ¾ of `treeCap` vigils spent in this tree. Same effect shape as a node's `perRank`. |
 
 Each node:
 
 | Field | Meaning |
 |-------|---------|
-| `maxRank` | Highest rank (integer ≥ 1); each rank costs one point. |
-| `requires` | Optional array of talent ids; any one at rank ≥ 1 unlocks this node (draws the connectors). |
-| `description` | Short sentence shown in the detail panel. |
+| `station` | Station I–V, 1-based; must match an entry in `config.rowGates`, and a pick-one group must not span two stations. |
+| `attunement` | Optional attunement tier this node needs in its tree (whole number ≥ 0). Omitted = the capstone rule: a station V node needs `capstoneAttunement`, every other station 0. `0` opts a station V node out (Ironclad). |
+| `maxRank` | Highest rank (integer ≥ 1); each rank costs one vigil. |
+| `requires` | Optional array of parent objects; every parent must be learned at its `minRank`. Parents live in the same tree, on the child's station or a lower one; a dependency loop is rejected at load. |
+| `description` | Short sentence shown under the node's name on the card. |
 | `perRank` | Object with what one rank adds; values multiply by the rank (proc chance multiplies too). |
-| `modifiers` | Optional array of stat modifiers inside perRank (items.json Modifiers format). |
-| `procs` | Optional array of on-hit procs inside perRank (items.json Modifiers format). |
+| `modifiers` | Optional array of stat modifiers inside `perRank` (items.json Modifiers format). |
+| `procs` | Optional array of on-hit procs inside `perRank` (items.json Modifiers format). |
+| `abilities` | Optional array of runtime behaviours inside `perRank` (below). A modifier is always-on; an ability needs combat state (stacks, parry windows, conditional damage). Chances multiply by the rank; durations and caps do not. |
 
----
+Each ability entry (`abilities[]`):
+
+| Field | Meaning |
+|-------|---------|
+| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`. Unknown kinds fail the load. |
+| `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`. Both stack kinds multiply by the rank. |
+| `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: most stacks that can be held at once (integer ≥ 1). |
+| `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: how long each stack lives before it expires. |
+| `chancePct` | `sweepingStrikes` / `heavyBlow`: percent chance per melee hit; `spellEcho`: percent chance per cast. Multiplied by the node's rank. |
+| `windowMs` | `riposte`: how long after being hit the answer may land. |
+| `cooldownMs` | `riposte`: time before another hit can open a new window (from the hit taken). |
+| `stunMs` | `riposte`: stun applied by the answer. |
+| `invulnMs` | `riposteWard`: invulnerability granted when a riposte lands. |
+| `maxMultiplier` | `hangOn`: lifesteal multiplier reached near 0 HP (1 = flat, 2 = double). |
+| `multiplier` | `heavyBlow`: damage multiplier of the heavy blow itself. |
+| `knockbackPct` | `crushingBlow`: extra knockback on a heavy blow (100 = twice as far). |
+| `hpPerKill` | `bloodthirst`: current and max HP a kill adds for the rest of that fight. |
+| `powerPct` | `spellEcho`: share of the spell's power the repeat keeps (50 = half). |
+
+Each requirement:
+
+| Field | Meaning |
+|-------|---------|
+| `node` | Id of the parent node, in the same tree, on the child's station or a lower one. |
+| `minRank` | Rank the parent must have reached (integer ≥ 1). |
+
+Each pact (a pair of trees):
+
+| Field | Meaning |
+|-------|---------|
+| `id` | Unique pact id; a tree pair may appear only once. |
+| `name` | Display name shown on the pact card. |
+| `icon` | Line icon name drawn on the pact's gem. |
+| `trees` | Array of exactly two tree ids; rank gates need the spend in both. |
+| `ranks` | Array with one effect per `config.pactGates` entry, in order. Ranks escalate rather than stack: the current rank's effect is the one that applies. |
 
 ## player.json
 

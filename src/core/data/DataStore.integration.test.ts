@@ -390,7 +390,7 @@ describe("DataStore.loadTownBoot", () => {
     await store.loadTownBoot("https://example.test/");
     expect(store.buildings.wall).toBeDefined();
     expect(store.townBuildings).toBeTruthy();
-    expect(store.talents.branches.map((b) => b.id)).toEqual([
+    expect(store.talents.trees.map((t) => t.id)).toEqual([
       "blade",
       "marksman",
       "sorcery",

@@ -11,6 +11,10 @@ import { spellCastMs } from "../../content/spellTargeting";
 import { applyGearLoadout, gearSpellDamageMult } from "../../gear/gearRuntime";
 import type { GearCatalog, SaveGear, StatBonus } from "../../gear/gearTypes";
 import {
+  emptyAbilities,
+  type TalentAbilities,
+} from "../../talents/talentLogic";
+import {
   armourReduction,
   effectivePlayerTuning,
   type GearStats,
@@ -68,6 +72,12 @@ export type PowerModel = {
    * much less damage.
    */
   exposure: number;
+  /**
+   * Area (wu²) a melee pack is clustered over around the player. Smaller than
+   * `crowdAreaWu2` on purpose: enemies converge on the player, so a swing
+   * catches several. This is what makes melee arc worth anything here.
+   */
+  meleePackAreaWu2: number;
   /** Share of lifesteal healing over the fight that counts as extra EHP. */
   lifestealUptime: number;
   /** Damage taken removed per unit of slow / stun uptime on hit enemies (crowd control). */
@@ -87,6 +97,7 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   defenceWeight: 0.9,
   wallWeight: 0.1,
   crowdAreaWu2: 640000,
+  meleePackAreaWu2: 80000,
   exposure: 0.5,
   lifestealUptime: 1,
   crowdControl: 0.3,
@@ -117,6 +128,12 @@ export type PlayerPower = {
   procDps: number;
   /** Single-target weapon DPS of the better mode, procs included. */
   weaponDps: number;
+  /** Expected melee multiplier from heavy blows (1 = none). */
+  heavyBlowMult: number;
+  /** Learned talent behaviours this power was computed with. */
+  abilities: TalentAbilities;
+  /** Flat damage removed from every hit on the player after armour. */
+  flatDamageReduction: number;
   /** Melee is the better single-target mode (the fight bot picks the same). */
   meleeBest: boolean;
   /** Area of the melee swing (arc × reach²) in world units². */
@@ -245,20 +262,51 @@ export function playerPower(
   gear: SaveGear,
   model: PowerModel = DEFAULT_POWER_MODEL,
   bonus?: StatBonus,
+  abilities: TalentAbilities = emptyAbilities(),
 ): PlayerPower {
   const stats = applyGearLoadout(gear, catalog, bonus);
-  const t = effectivePlayerTuning(basePlayerTuning(), stats);
+  // Flurry ramps: a fight averages three of its five stacks, so the behaviour
+  // is priced as that share of the full attack-speed bonus. It is a melee
+  // talent, so it only speeds the melee cycle. Momentum needs a kill to start,
+  // so it is priced a little lower and applies to either weapon.
+  const flurry = abilities.flurry;
+  const momentum = abilities.momentum;
+  const flurryPct = flurry ? flurry.pctPerStack * flurry.maxStacks * 0.6 : 0;
+  const momentumPct = momentum
+    ? momentum.pctPerStack * momentum.maxStacks * 0.5
+    : 0;
+  const withStacks = (extraPct: number) => {
+    const total = extraPct + momentumPct;
+    return total
+      ? {
+          ...stats,
+          flat: {
+            ...stats.flat,
+            attackSpeedPct: stats.flat.attackSpeedPct + total,
+          },
+        }
+      : stats;
+  };
+  const t = effectivePlayerTuning(basePlayerTuning(), withStacks(0));
+  const tMelee = effectivePlayerTuning(
+    basePlayerTuning(),
+    withStacks(flurryPct),
+  );
   const meleeCycle = cycleSec(
-    t.meleeWindupMs,
-    t.meleeActiveMs,
-    t.meleeRecoveryMs,
+    tMelee.meleeWindupMs,
+    tMelee.meleeActiveMs,
+    tMelee.meleeRecoveryMs,
   );
   const rangedCycle = cycleSec(
     t.rangedWindupMs,
     t.rangedActiveMs,
     t.rangedRecoveryMs,
   );
-  const meleeDps = t.meleeDamage / meleeCycle;
+  const heavy = abilities.heavyBlow;
+  const heavyBlowMult = heavy
+    ? 1 + (heavy.chancePct / 100) * (heavy.multiplier - 1)
+    : 1;
+  const meleeDps = (t.meleeDamage * heavyBlowMult) / meleeCycle;
   const rangedDps = t.rangedDamage / rangedCycle;
   const meleeBest = meleeDps >= rangedDps;
   const procs = expectedProcs(
@@ -288,11 +336,20 @@ export function playerPower(
   const spellMult = spells.length
     ? spells.reduce((a, s) => a + s.mult, 0) / spells.length
     : 1;
-  const spellDps = spells.reduce((a, s) => a + spellDpsFor(s, model), 0);
+  // Spell echo: a share of casts resolves twice at reduced power.
+  const echo = abilities.spellEcho;
+  const echoMult = echo
+    ? 1 + (echo.chancePct / 100) * (echo.powerPct / 100)
+    : 1;
+  const spellDps =
+    spells.reduce((a, s) => a + spellDpsFor(s, model), 0) * echoMult;
   const damageReduction = armourReduction(catalog, stats.flat.armour);
   return {
     meleeDps,
     rangedDps,
+    heavyBlowMult,
+    abilities,
+    flatDamageReduction: stats.flat.flatDamageReduction,
     procDps: procs.dps,
     weaponDps,
     meleeBest,
@@ -306,7 +363,9 @@ export function playerPower(
     armour: stats.flat.armour,
     damageReduction,
     ehp: t.maxHp / (1 - damageReduction),
-    attackSpeedPct: stats.flat.attackSpeedPct,
+    // Stacks of the weapon this build actually swings (flurry is melee only).
+    attackSpeedPct:
+      stats.flat.attackSpeedPct + momentumPct + (meleeBest ? flurryPct : 0),
     spellPowerPct: stats.flat.spellPowerPct,
     lifestealPct: stats.flat.lifestealPct,
   };
@@ -342,9 +401,11 @@ export function crowdTargets(
   alive: number,
   areaWu2: number,
   model: PowerModel,
+  /** Area the crowd is spread over; defaults to the spell/player spread. */
+  spreadAreaWu2: number = model.crowdAreaWu2,
 ): number {
   if (areaWu2 <= 0 || alive <= 1) return 1;
-  return 1 + (alive - 1) * Math.min(1, areaWu2 / model.crowdAreaWu2);
+  return 1 + (alive - 1) * Math.min(1, areaWu2 / Math.max(1, spreadAreaWu2));
 }
 
 /** Compare player power and wall HP to a night's enemy totals. */
@@ -361,10 +422,39 @@ export function nightPressure(
   const weaponHit =
     power.weaponDps *
     (power.meleeBest ? model.meleeUptime : model.rangedUptime);
+  /** Extra enemies one melee swing catches (0 for ranged). */
+  const meleeExtra = (alive: number) =>
+    power.meleeBest
+      ? Math.max(
+          0,
+          crowdTargets(
+            alive,
+            power.meleeAreaWu2,
+            model,
+            model.meleePackAreaWu2,
+          ) - 1,
+        )
+      : 0;
+  /** Wide-arc stacks a fight holds at `alive` enemies. */
+  const arcMult = (extra: number) => {
+    const wide = power.abilities.wideArc;
+    if (!wide || extra <= 0) return 1;
+    const stacks = Math.min(wide.maxStacks, extra);
+    return 1 + (wide.pctPerStack * stacks) / 100;
+  };
+  /** Sweeping Strikes: share of swings that also hit a second enemy. */
+  const sweepMult = (extra: number) => {
+    const sweep = power.abilities.sweeping;
+    if (!sweep || extra <= 0) return 1;
+    return 1 + (sweep.chancePct / 100) * Math.min(1, extra);
+  };
   const dpsAt = (alive: number) => {
+    const extra = meleeExtra(alive);
+    // `weaponCrowd` damps the extra enemies a swing kills (knockback scatters
+    // packs, fitted to real fights); the talent multipliers below price the
+    // crowd the swing still sweeps through.
     const wt = power.meleeBest
-      ? 1 +
-        model.weaponCrowd * (crowdTargets(alive, power.meleeAreaWu2, model) - 1)
+      ? (1 + model.weaponCrowd * extra) * arcMult(extra) * sweepMult(extra)
       : 1;
     let spells = 0;
     for (const s of power.spells) {
@@ -390,9 +480,13 @@ export function nightPressure(
   // Enemies that die fast hit less often: scale incoming damage by kill time.
   const exposure = (killSec / fightSec) ** model.exposure;
   const cc = Math.max(0, 1 - model.crowdControl * power.ccUptime);
-  // Lifesteal heals a share of weapon damage dealt (all targets) over the fight.
+  // Lifesteal heals a share of weapon damage dealt (all targets) over the
+  // fight; low-health talents raise the rate across a typical fight.
+  const hangOn = power.abilities.hangOn;
+  const lifestealScale = hangOn ? 1 + 0.35 * (hangOn.maxMultiplier - 1) : 1;
   const sustain =
     (power.lifestealPct / 100) *
+    lifestealScale *
     weaponHit *
     cur.wt *
     Math.min(killSec, fightSec) *
@@ -400,10 +494,12 @@ export function nightPressure(
   const ehp = power.ehp + boost.healHp + sustain;
   const ratio = (have: number, need: number) => (need > 0 ? have / need : 10);
   const offenceRatio = ratio(cur.dps, requiredDps);
-  const defenceRatio = ratio(
-    ehp,
-    night.totalDamage * model.threatScale * exposure * cc,
-  );
+  // Flat mitigation (Ironclad) comes off each hit after armour. A night lands at
+  // least one hit per enemy, so that is the floor this prices; more hits would
+  // only make it worth more.
+  const incoming = night.totalDamage * model.threatScale * exposure * cc;
+  const flatSaved = power.flatDamageReduction * count * exposure;
+  const defenceRatio = ratio(ehp, Math.max(0, incoming - flatSaved));
   const wallRatio = ratio(
     wallHpMax,
     night.totalWallDamage * model.threatScale * exposure,

@@ -154,6 +154,14 @@ as gear, and `cooldownPct` divides into spell DPS. `--no-talents` turns this
 off. Each run's final ranks are on `RunResult.talents`. See
 [TALENTS.md](./TALENTS.md).
 
+The model prices the talents a stat or a cycle can express: flat stats, flurry
+(melee cycle only, 60% of its cap), momentum (50%, either weapon), heavy blows
+(expected multiplier), wide arc and Sweeping Strikes (extra bodies per swing),
+Hang On (lifesteal rate) and Ironclad (below). **Not priced:** Bloodthirsty's
+HP per kill and Crushing Blow's thrown body — both depend on the shape of a
+fight rather than a per-hit number, so a Blade build reads a little weaker here
+than it is in play.
+
 ### Win models
 
 - **`power` (default).** Win chance follows player power vs night
@@ -178,7 +186,9 @@ off. Each run's final ranks are on `RunResult.talents`. See
   - defence = EHP ÷ (wave damage × `threat` × exposure × crowd control),
     exposure = (kill time ÷ fight time)^`exposure`, crowd control = 1 −
     0.3 × slow/stun proc uptime. EHP = max HP ÷ (1 − armour reduction) +
-    potions + lifesteal healing over the kill time.
+    potions + lifesteal healing over the kill time. Flat damage reduction
+    (Ironclad) comes off the wave damage after armour, priced as at least one
+    hit per enemy; more hits can only make it worth more.
   - wall = wall HP ÷ (wall damage × `threat` × exposure).
   - ratio = offence^0 × defence^0.9 × wall^0.1; win = ratio^k / (1 + ratio^k), k = `steepness` (2).
   - The November 2026 fit put the wall coefficient at 0. The sim's default

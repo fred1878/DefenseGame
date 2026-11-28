@@ -1,6 +1,7 @@
 import type { Damageable } from "../combat/rules/DamageSystem";
 import { applyHealAmount } from "../combat/rules/SpellEffects";
 import type { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
+import { talentLifestealScale } from "../combat/rules/talentHooks";
 import { gearWeaponProcs, takeLifestealHeal } from "./gearRuntime";
 import type { Rng } from "./rng";
 
@@ -13,7 +14,10 @@ export function applyWeaponHitEffects(opts: {
   rng?: Rng;
 }): void {
   const rng = opts.rng ?? Math.random;
-  const heal = takeLifestealHeal(opts.damage);
+  const heal = takeLifestealHeal(
+    opts.damage,
+    talentLifestealScale(opts.player.hp, opts.player.maxHp),
+  );
   if (heal > 0) applyHealAmount(opts.player, heal);
   for (const proc of gearWeaponProcs()) {
     if (rng() * 100 >= proc.chancePct) continue;

@@ -1,12 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { SaveGear } from "../../gear/gearTypes";
+import { talentsLegal } from "../../talents/talentLogic";
 import { defaultRawData, loadSimData } from "./simData";
-import {
-  schoolGear,
-  schoolSave,
-  schoolTalents,
-  talentsLegal,
-} from "./schoolBuilds";
+import { schoolGear, schoolSave, schoolTalents } from "./schoolBuilds";
 
 const data = loadSimData(defaultRawData());
 
@@ -148,18 +144,17 @@ describe("school builds", () => {
     expect(frost.ranks.overcharge).toBeUndefined();
     expect(frost.ranks.executioner).toBe(1);
     expect(talentsLegal(data.talents, frost.ranks)).toBe(true);
+    // Six vigils fill the sorcery opener only: station III needs six spent
+    // before it opens, so the pick-one node waits for the next point.
     const small = schoolTalents(
       data.talents,
       { ranks: { sharpened_edge: 3, heavy_swing: 2, wide_arc: 1 }, earned: 6 },
       "lightning",
     );
-    expect(small.ranks).toEqual({
-      arcane_study: 3,
-      kindling: 2,
-      overcharge: 1,
-    });
-    // 13 points: 10 in sorcery, 3 left; blade's tier-2 node would need 2
-    // points under it, so only the shallow ones stay.
+    expect(small.ranks).toEqual({ arcane_study: 3, kindling: 2 });
+    expect(talentsLegal(data.talents, small.ranks)).toBe(true);
+    // 13 vigils: sorcery first, the rest keep the save's shallow nodes and
+    // whatever the row ladder still allows.
     const mixed = schoolTalents(
       data.talents,
       {
@@ -175,8 +170,11 @@ describe("school builds", () => {
       },
       "fire",
     );
-    expect(Object.values(mixed.ranks).reduce((a, b) => a + b, 0)).toBe(13);
     expect(talentsLegal(data.talents, mixed.ranks)).toBe(true);
+    expect(mixed.ranks.arcane_study).toBe(3);
+    expect(
+      Object.values(mixed.ranks).reduce((a, b) => a + b, 0),
+    ).toBeLessThanOrEqual(13);
     expect(mixed.ranks.wide_arc).toBeUndefined();
     expect(talentsLegal(data.talents, { focus: 1 })).toBe(false);
     expect(

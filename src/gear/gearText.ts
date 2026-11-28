@@ -39,6 +39,8 @@ export const FLAT_STAT_LABELS: Record<
   lifestealPct: { label: "Lifesteal", pct: true },
   meleeArcPct: { label: "Melee arc", pct: true },
   rangedRangePct: { label: "Ranged range", pct: true },
+  meleeRangePct: { label: "Melee range", pct: true },
+  flatDamageReduction: { label: "Damage reduction", pct: false },
   cooldownPct: { label: "Spell cooldowns", pct: true },
 };
 
@@ -203,8 +205,8 @@ export function mechanicLabel(m: GearMechanic): string {
       return `On kill: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
     case "wallbond":
       return `Near the wall (${Math.round(m.rangeWu)} wu): ${signed(m.damagePct)}% damage`;
-    default:
-      return `On hit: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
+    case "flurry":
+      return `On ${m.weapon} hit: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
   }
 }
 

@@ -3,162 +3,434 @@
     "pointsPerNightWon": 1,
     "pointsPerNightLost": 0,
     "startingPoints": 1,
-    "resetCostGold": 50,
-    "tierThresholds": [
+    "rowGates": [
       0,
-      2,
-      4,
-      5,
-      8
-    ]
+      3,
+      6,
+      10,
+      15
+    ],
+    "treeCap": 15,
+    "capstoneAttunement": 2,
+    "pactGates": [
+      3,
+      6,
+      10
+    ],
+    "freeResetAfterLoss": true
   },
-  "branches": [
+  "trees": [
     {
       "id": "blade",
       "name": "Blade",
       "icon": "sword",
-      "tiers": [
+      "attunement": [
         {
-          "nodes": [
+          "modifiers": [
             {
-              "id": "sharpened_edge",
-              "name": "Sharpened Edge",
-              "icon": "sword",
-              "maxRank": 3,
-              "description": "Melee hits deal more damage.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "meleeDamage",
-                    "value": 1.5
-                  }
-                ]
-              }
+              "stat": "armour",
+              "value": 4
             }
           ]
         },
         {
-          "nodes": [
+          "modifiers": [
             {
-              "id": "heavy_swing",
-              "name": "Heavy Swing",
-              "icon": "hammer",
-              "maxRank": 2,
-              "requires": [
-                "sharpened_edge"
-              ],
-              "description": "All weapon damage is increased.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "damagePct",
-                    "value": 3
-                  }
-                ]
-              }
+              "stat": "maxHp",
+              "value": 10
             }
           ]
         },
         {
-          "exclusive": true,
-          "nodes": [
+          "modifiers": [
             {
-              "id": "wide_arc",
-              "name": "Wide Arc",
-              "icon": "wind",
-              "maxRank": 1,
-              "requires": [
-                "heavy_swing"
-              ],
-              "description": "Your melee swing sweeps a wider arc.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "meleeArcPct",
-                    "value": 30
-                  },
-                  {
-                    "stat": "meleeDamage",
-                    "value": 1
-                  }
-                ]
-              }
-            },
-            {
-              "id": "bloodletting",
-              "name": "Bloodletting",
-              "icon": "droplet",
-              "maxRank": 1,
-              "requires": [
-                "heavy_swing"
-              ],
-              "description": "Weapon hits heal you.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "lifestealPct",
-                    "value": 4
-                  }
-                ]
-              }
+              "stat": "damagePct",
+              "value": 6
             }
           ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "sharpened_edge",
+          "name": "Sharpened Edge",
+          "icon": "sword",
+          "station": 1,
+          "maxRank": 3,
+          "description": "Melee hits deal more damage.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "meleeDamage",
+                "value": 3
+              }
+            ]
+          }
         },
         {
-          "nodes": [
-            {
-              "id": "iron_hide",
-              "name": "Iron Hide",
-              "icon": "shield",
-              "maxRank": 3,
-              "requires": [
-                "wide_arc",
-                "bloodletting"
-              ],
-              "description": "Tougher skin: armour and max HP.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "armour",
-                    "value": 5
-                  },
-                  {
-                    "stat": "maxHp",
-                    "value": 5
-                  }
-                ]
+          "id": "footwork",
+          "name": "Footwork",
+          "icon": "wind",
+          "station": 1,
+          "maxRank": 2,
+          "description": "Move and swing faster.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "moveSpeedPct",
+                "value": 4
+              },
+              {
+                "stat": "attackSpeedPct",
+                "value": 3
               }
-            }
-          ]
+            ]
+          }
         },
         {
-          "nodes": [
-            {
-              "id": "executioner",
-              "name": "Executioner",
-              "icon": "star",
-              "maxRank": 1,
-              "requires": [
-                "iron_hide"
-              ],
-              "description": "Brutal blows that can stun.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "damagePct",
-                    "value": 10
-                  }
-                ],
-                "procs": [
-                  {
-                    "kind": "stun",
-                    "chancePct": 12,
-                    "ms": 500
-                  }
-                ]
+          "id": "thick_skin",
+          "name": "Thick Skin",
+          "icon": "shield",
+          "station": 1,
+          "maxRank": 1,
+          "description": "Armour thickens across your body.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 4
               }
+            ]
+          }
+        },
+        {
+          "id": "heavy_swing",
+          "name": "Heavy Swing",
+          "icon": "hammer",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Every swing can land as a heavy blow.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "heavyBlow",
+                "chancePct": 15,
+                "multiplier": 1.7
+              }
+            ]
+          }
+        },
+        {
+          "id": "bloodletting",
+          "name": "Bloodletting",
+          "icon": "droplet",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Weapon hits heal you.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "lifestealPct",
+                "value": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "blood_fury",
+          "name": "Blood Fury",
+          "icon": "flame",
+          "station": 2,
+          "maxRank": 3,
+          "requires": [
+            {
+              "node": "bloodletting",
+              "minRank": 1
             }
-          ]
+          ],
+          "description": "Each kill leaves you swinging faster.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "momentumStacks",
+                "pctPerStack": 3,
+                "maxStacks": 5,
+                "ms": 6000
+              }
+            ]
+          }
+        },
+        {
+          "id": "flurry",
+          "name": "Flurry",
+          "icon": "wind",
+          "station": 2,
+          "maxRank": 2,
+          "requires": [
+            {
+              "node": "footwork",
+              "minRank": 2
+            }
+          ],
+          "description": "Every hit winds you into a faster swing.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "flurryStacks",
+                "pctPerStack": 2,
+                "maxStacks": 5,
+                "ms": 4000
+              }
+            ]
+          }
+        },
+        {
+          "id": "wide_arc",
+          "name": "Wide Arc",
+          "icon": "wind",
+          "station": 3,
+          "group": "blade_3",
+          "maxRank": 1,
+          "description": "Sweeps wide, and every enemy it catches feeds the next blow.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "meleeArcPct",
+                "value": 30
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "wideArcStacks",
+                "pctPerStack": 5,
+                "maxStacks": 4,
+                "ms": 4000
+              }
+            ]
+          }
+        },
+        {
+          "id": "riposte",
+          "name": "Riposte",
+          "icon": "shield",
+          "station": 3,
+          "group": "blade_3",
+          "maxRank": 1,
+          "description": "A hit taken opens a moment to answer with a stun.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 8
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "riposte",
+                "windowMs": 500,
+                "cooldownMs": 2000,
+                "stunMs": 500
+              }
+            ]
+          }
+        },
+        {
+          "id": "weapon_mastery",
+          "name": "Weapon Mastery",
+          "icon": "sword",
+          "station": 3,
+          "maxRank": 5,
+          "description": "Your swings reach further.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "meleeRangePct",
+                "value": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "iron_hide",
+          "name": "Iron Hide",
+          "icon": "shield",
+          "station": 4,
+          "maxRank": 2,
+          "description": "Tougher skin: armour and max HP.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 6
+              },
+              {
+                "stat": "maxHp",
+                "value": 8
+              }
+            ]
+          }
+        },
+        {
+          "id": "crushing_blow",
+          "name": "Crushing Blow",
+          "icon": "hammer",
+          "station": 4,
+          "maxRank": 1,
+          "requires": [
+            {
+              "node": "heavy_swing",
+              "minRank": 2
+            }
+          ],
+          "description": "Heavy blows hurl enemies into each other.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "crushingBlow",
+                "knockbackPct": 100
+              }
+            ]
+          }
+        },
+        {
+          "id": "sweeping_strikes",
+          "name": "Sweeping Strikes",
+          "icon": "link",
+          "station": 4,
+          "maxRank": 3,
+          "requires": [
+            {
+              "node": "wide_arc",
+              "minRank": 1
+            }
+          ],
+          "description": "Your swings carry on into a second enemy.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "sweepingStrikes",
+                "chancePct": 15
+              }
+            ]
+          }
+        },
+        {
+          "id": "counterguard",
+          "name": "Counterguard",
+          "icon": "shield",
+          "station": 4,
+          "maxRank": 1,
+          "requires": [
+            {
+              "node": "riposte",
+              "minRank": 1
+            }
+          ],
+          "description": "Answering a hit shields you for a breath.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "riposteWard",
+                "invulnMs": 500
+              }
+            ]
+          }
+        },
+        {
+          "id": "bloodthirsty",
+          "name": "Bloodthirsty",
+          "icon": "droplet",
+          "station": 4,
+          "maxRank": 1,
+          "requires": [
+            {
+              "node": "bloodletting",
+              "minRank": 2
+            }
+          ],
+          "description": "Each kill swells your health for the fight.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "bloodthirst",
+                "hpPerKill": 3
+              }
+            ]
+          }
+        },
+        {
+          "id": "executioner",
+          "name": "Executioner",
+          "icon": "star",
+          "station": 5,
+          "group": "blade_5",
+          "maxRank": 1,
+          "description": "Brutal blows that can stun.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "damagePct",
+                "value": 15
+              }
+            ],
+            "procs": [
+              {
+                "kind": "stun",
+                "chancePct": 15,
+                "ms": 500
+              }
+            ]
+          }
+        },
+        {
+          "id": "undying",
+          "name": "Undying",
+          "icon": "droplet",
+          "station": 5,
+          "group": "blade_5",
+          "maxRank": 1,
+          "description": "The closer to death, the harder you drink.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "lifestealPct",
+                "value": 5
+              },
+              {
+                "stat": "armour",
+                "value": 10
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "hangOn",
+                "maxMultiplier": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "ironclad",
+          "name": "Ironclad",
+          "icon": "shield",
+          "station": 5,
+          "attunement": 0,
+          "maxRank": 3,
+          "requires": [
+            {
+              "node": "iron_hide",
+              "minRank": 2
+            }
+          ],
+          "description": "Blows land softer on you.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "flatDamageReduction",
+                "value": 1
+              }
+            ]
+          }
         }
       ]
     },
@@ -166,143 +438,219 @@
       "id": "marksman",
       "name": "Marksman",
       "icon": "bow",
-      "tiers": [
+      "attunement": [
         {
-          "nodes": [
+          "modifiers": [
             {
-              "id": "steady_aim",
-              "name": "Steady Aim",
-              "icon": "target",
-              "maxRank": 3,
-              "description": "Ranged shots deal more damage.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "rangedDamage",
-                    "value": 1.5
-                  }
-                ]
-              }
+              "stat": "rangedDamage",
+              "value": 2
             }
           ]
         },
         {
-          "nodes": [
+          "modifiers": [
             {
-              "id": "long_draw",
-              "name": "Long Draw",
-              "icon": "bow",
-              "maxRank": 2,
-              "requires": [
-                "steady_aim"
-              ],
-              "description": "Longer ranged reach and harder shots.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "rangedRangePct",
-                    "value": 10
-                  },
-                  {
-                    "stat": "rangedDamage",
-                    "value": 1
-                  }
-                ]
-              }
+              "stat": "attackSpeedPct",
+              "value": 4
             }
           ]
         },
         {
-          "exclusive": true,
-          "nodes": [
+          "modifiers": [
             {
-              "id": "quick_nock",
-              "name": "Quick Nock",
-              "icon": "wind",
-              "maxRank": 1,
-              "requires": [
-                "long_draw"
-              ],
-              "description": "Attack faster.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "attackSpeedPct",
-                    "value": 12
-                  }
-                ]
-              }
-            },
-            {
-              "id": "frost_tips",
-              "name": "Frost Tips",
-              "icon": "snowflake",
-              "maxRank": 1,
-              "requires": [
-                "long_draw"
-              ],
-              "description": "Weapon hits can chill enemies.",
-              "perRank": {
-                "procs": [
-                  {
-                    "kind": "slow",
-                    "chancePct": 30,
-                    "slowPct": 30,
-                    "ms": 1500
-                  }
-                ]
-              }
+              "stat": "damagePct",
+              "value": 5
             }
           ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "steady_aim",
+          "name": "Steady Aim",
+          "icon": "target",
+          "station": 1,
+          "maxRank": 3,
+          "description": "Ranged shots deal more damage.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "rangedDamage",
+                "value": 2
+              }
+            ]
+          }
         },
         {
-          "nodes": [
-            {
-              "id": "deadeye",
-              "name": "Deadeye",
-              "icon": "arrowUp",
-              "maxRank": 3,
-              "requires": [
-                "quick_nock",
-                "frost_tips"
-              ],
-              "description": "All weapon damage is increased.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "damagePct",
-                    "value": 3
-                  }
-                ]
+          "id": "keen_eye",
+          "name": "Keen Eye",
+          "icon": "eye",
+          "station": 1,
+          "maxRank": 2,
+          "description": "Longer ranged reach.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "rangedRangePct",
+                "value": 12
               }
-            }
-          ]
+            ]
+          }
         },
         {
-          "nodes": [
-            {
-              "id": "volley",
-              "name": "Volley",
-              "icon": "star",
-              "maxRank": 1,
-              "requires": [
-                "deadeye"
-              ],
-              "description": "A relentless stream of shots.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "attackSpeedPct",
-                    "value": 10
-                  },
-                  {
-                    "stat": "rangedDamage",
-                    "value": 3
-                  }
-                ]
+          "id": "quick_nock",
+          "name": "Quick Nock",
+          "icon": "wind",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Attack faster.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 5
               }
-            }
-          ]
+            ]
+          }
+        },
+        {
+          "id": "long_draw",
+          "name": "Long Draw",
+          "icon": "bow",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Harder shots from further away.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "rangedDamage",
+                "value": 2
+              },
+              {
+                "stat": "rangedRangePct",
+                "value": 6
+              }
+            ]
+          }
+        },
+        {
+          "id": "frost_tips",
+          "name": "Frost Tips",
+          "icon": "snowflake",
+          "station": 3,
+          "group": "marksman_3",
+          "maxRank": 1,
+          "description": "Weapon hits can chill enemies.",
+          "perRank": {
+            "procs": [
+              {
+                "kind": "slow",
+                "chancePct": 30,
+                "slowPct": 30,
+                "ms": 1500
+              }
+            ]
+          }
+        },
+        {
+          "id": "piercing_shot",
+          "name": "Piercing Shot",
+          "icon": "arrowUp",
+          "station": 3,
+          "group": "marksman_3",
+          "maxRank": 1,
+          "description": "Heavy shots that can set enemies burning.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "rangedDamage",
+                "value": 5
+              }
+            ],
+            "procs": [
+              {
+                "kind": "dot",
+                "flavor": "fire",
+                "chancePct": 15,
+                "dps": 3,
+                "ms": 2000
+              }
+            ]
+          }
+        },
+        {
+          "id": "deadeye",
+          "name": "Deadeye",
+          "icon": "target",
+          "station": 4,
+          "maxRank": 2,
+          "description": "All weapon damage is increased.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "damagePct",
+                "value": 5
+              }
+            ]
+          }
+        },
+        {
+          "id": "suppressing_fire",
+          "name": "Suppressing Fire",
+          "icon": "wind",
+          "station": 4,
+          "maxRank": 2,
+          "description": "Keep shooting.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 5
+              }
+            ]
+          }
+        },
+        {
+          "id": "volley",
+          "name": "Volley",
+          "icon": "star",
+          "station": 5,
+          "group": "marksman_5",
+          "maxRank": 1,
+          "description": "A relentless stream of shots.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 15
+              },
+              {
+                "stat": "rangedDamage",
+                "value": 6
+              }
+            ]
+          }
+        },
+        {
+          "id": "hunters_mark",
+          "name": "Hunter's Mark",
+          "icon": "eye",
+          "station": 5,
+          "group": "marksman_5",
+          "maxRank": 1,
+          "description": "Everything you see, you can reach and hurt.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "damagePct",
+                "value": 12
+              },
+              {
+                "stat": "rangedRangePct",
+                "value": 20
+              }
+            ]
+          }
         }
       ]
     },
@@ -310,139 +658,512 @@
       "id": "sorcery",
       "name": "Sorcery",
       "icon": "sparkles",
-      "tiers": [
+      "attunement": [
         {
-          "nodes": [
+          "modifiers": [
             {
-              "id": "arcane_study",
-              "name": "Arcane Study",
-              "icon": "sparkles",
-              "maxRank": 3,
-              "description": "Every spell on your bar hits harder.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "spellPowerPct",
-                    "value": 8
-                  }
-                ]
-              }
+              "stat": "spellPowerPct",
+              "value": 5
             }
           ]
         },
         {
-          "nodes": [
+          "modifiers": [
             {
-              "id": "kindling",
-              "name": "Kindling",
-              "icon": "flame",
-              "maxRank": 2,
-              "requires": [
-                "arcane_study"
-              ],
-              "description": "Fire spells burn hotter.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "elementDamagePct",
-                    "element": "fire",
-                    "value": 12
-                  }
-                ]
-              }
+              "stat": "cooldownPct",
+              "value": 4
             }
           ]
         },
         {
-          "exclusive": true,
-          "nodes": [
+          "modifiers": [
             {
-              "id": "deep_winter",
-              "name": "Deep Winter",
-              "icon": "snowflake",
-              "maxRank": 1,
-              "requires": [
-                "kindling"
-              ],
-              "description": "Frost spells bite deeper.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "elementDamagePct",
-                    "element": "frost",
-                    "value": 25
-                  }
-                ]
+              "stat": "spellPowerPct",
+              "value": 8
+            }
+          ]
+        }
+      ],
+      "nodes": [
+        {
+          "id": "arcane_study",
+          "name": "Arcane Study",
+          "icon": "sparkles",
+          "station": 1,
+          "maxRank": 3,
+          "description": "Every spell on your bar hits harder.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "spellPowerPct",
+                "value": 8
               }
+            ]
+          }
+        },
+        {
+          "id": "kindling",
+          "name": "Kindling",
+          "icon": "flame",
+          "station": 1,
+          "maxRank": 2,
+          "description": "Fire spells burn hotter.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "element": "fire",
+                "value": 12
+              }
+            ]
+          }
+        },
+        {
+          "id": "frostbite",
+          "name": "Frostbite",
+          "icon": "snowflake",
+          "station": 1,
+          "maxRank": 2,
+          "description": "Frost spells bite deeper.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "element": "frost",
+                "value": 12
+              }
+            ]
+          }
+        },
+        {
+          "id": "focus",
+          "name": "Focus",
+          "icon": "refresh",
+          "station": 2,
+          "maxRank": 2,
+          "description": "All spells come back sooner.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "cooldownPct",
+                "value": 6
+              }
+            ]
+          }
+        },
+        {
+          "id": "conduction",
+          "name": "Conduction",
+          "icon": "zap",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Lightning finds the seam.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "element": "lightning",
+                "value": 12
+              }
+            ]
+          }
+        },
+        {
+          "id": "cinder",
+          "name": "Cinder",
+          "icon": "flame",
+          "station": 2,
+          "requires": [
+            {
+              "node": "kindling",
+              "minRank": 2
+            }
+          ],
+          "maxRank": 2,
+          "description": "The fire, banked and banked again.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "element": "fire",
+                "value": 15
+              }
+            ]
+          }
+        },
+        {
+          "id": "runic_ward",
+          "name": "Runic Ward",
+          "icon": "shield",
+          "station": 2,
+          "maxRank": 1,
+          "description": "A ward chalked into the air.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "maxHp",
+                "value": 10
+              }
+            ]
+          }
+        },
+        {
+          "id": "deep_winter",
+          "name": "Deep Winter",
+          "icon": "snowflake",
+          "station": 3,
+          "group": "sorcery_3",
+          "maxRank": 1,
+          "description": "Frost becomes your element.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "element": "frost",
+                "value": 25
+              }
+            ]
+          }
+        },
+        {
+          "id": "overcharge",
+          "name": "Overcharge",
+          "icon": "zap",
+          "station": 3,
+          "group": "sorcery_3",
+          "maxRank": 1,
+          "description": "Lightning becomes your element.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "element": "lightning",
+                "value": 25
+              }
+            ]
+          }
+        },
+        {
+          "id": "echo",
+          "name": "Echo",
+          "icon": "refresh",
+          "station": 3,
+          "maxRank": 2,
+          "description": "The second word is always louder.",
+          "perRank": {
+            "modifiers": [],
+            "procs": [],
+            "abilities": [
+              {
+                "kind": "spellEcho",
+                "chancePct": 10,
+                "powerPct": 50
+              }
+            ]
+          }
+        },
+        {
+          "id": "battle_trance",
+          "name": "Battle Trance",
+          "icon": "sparkles",
+          "station": 4,
+          "maxRank": 2,
+          "description": "Raw spell power.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "spellPowerPct",
+                "value": 7
+              }
+            ]
+          }
+        },
+        {
+          "id": "shatter",
+          "name": "Shatter",
+          "icon": "snowflake",
+          "station": 4,
+          "requires": [
+            {
+              "node": "deep_winter",
+              "minRank": 1
+            }
+          ],
+          "maxRank": 1,
+          "description": "What the cold touches, it breaks.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "element": "frost",
+                "value": 20
+              }
+            ]
+          }
+        },
+        {
+          "id": "surge",
+          "name": "Surge",
+          "icon": "zap",
+          "station": 4,
+          "requires": [
+            {
+              "node": "overcharge",
+              "minRank": 1
+            }
+          ],
+          "maxRank": 1,
+          "description": "The bolt does not stop at one body.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "element": "lightning",
+                "value": 20
+              }
+            ]
+          }
+        },
+        {
+          "id": "emberheart",
+          "name": "Emberheart",
+          "icon": "flame",
+          "station": 4,
+          "requires": [
+            {
+              "node": "cinder",
+              "minRank": 2
+            }
+          ],
+          "maxRank": 1,
+          "description": "The fire keeps its own counsel.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "element": "fire",
+                "value": 15
+              }
+            ]
+          }
+        },
+        {
+          "id": "quickstudy",
+          "name": "Quick Study",
+          "icon": "refresh",
+          "station": 4,
+          "requires": [
+            {
+              "node": "focus",
+              "minRank": 1
+            }
+          ],
+          "maxRank": 2,
+          "description": "The page turns before you need it.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "cooldownPct",
+                "value": 4
+              }
+            ]
+          }
+        },
+        {
+          "id": "meteor_storm",
+          "name": "Meteor Storm",
+          "icon": "star",
+          "station": 5,
+          "group": "sorcery_5",
+          "maxRank": 1,
+          "description": "Raw power, and a much bigger Meteor.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "spellPowerPct",
+                "value": 15
+              },
+              {
+                "stat": "spellDamagePct",
+                "spell": "meteor",
+                "value": 30
+              }
+            ]
+          }
+        },
+        {
+          "id": "rimebind",
+          "name": "Rimebind",
+          "icon": "snowflake",
+          "station": 5,
+          "group": "sorcery_5",
+          "requires": [
+            {
+              "node": "deep_winter",
+              "minRank": 1
+            }
+          ],
+          "maxRank": 1,
+          "description": "Frost that never lets go.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "cooldownPct",
+                "value": 10
+              },
+              {
+                "stat": "elementDamagePct",
+                "element": "frost",
+                "value": 20
+              }
+            ]
+          }
+        },
+        {
+          "id": "archmage",
+          "name": "Archmage",
+          "icon": "star",
+          "station": 5,
+          "maxRank": 3,
+          "description": "The whole discipline, held at once.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "spellPowerPct",
+                "value": 4
+              },
+              {
+                "stat": "cooldownPct",
+                "value": 2
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "pacts": [
+    {
+      "id": "skirmisher",
+      "name": "Skirmisher",
+      "icon": "wind",
+      "trees": [
+        "blade",
+        "marksman"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "attackSpeedPct",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "damagePct",
+              "value": 4
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "damagePct",
+              "value": 6
             },
             {
-              "id": "overcharge",
-              "name": "Overcharge",
-              "icon": "zap",
-              "maxRank": 1,
-              "requires": [
-                "kindling"
-              ],
-              "description": "Lightning spells strike harder.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "elementDamagePct",
-                    "element": "lightning",
-                    "value": 25
-                  }
-                ]
-              }
+              "stat": "attackSpeedPct",
+              "value": 8
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spellblade",
+      "name": "Spellblade",
+      "icon": "sword",
+      "trees": [
+        "blade",
+        "sorcery"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 8
+            },
+            {
+              "stat": "lifestealPct",
+              "value": 4
             }
           ]
         },
         {
-          "nodes": [
+          "procs": [
             {
-              "id": "focus",
-              "name": "Focus",
-              "icon": "refresh",
-              "maxRank": 3,
-              "requires": [
-                "deep_winter",
-                "overcharge"
-              ],
-              "description": "All spells come back sooner.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "cooldownPct",
-                    "value": 5
-                  }
-                ]
-              }
+              "kind": "dot",
+              "flavor": "fire",
+              "chancePct": 20,
+              "dps": 4,
+              "ms": 2000
             }
           ]
         },
         {
-          "nodes": [
+          "modifiers": [
             {
-              "id": "meteor_storm",
-              "name": "Meteor Storm",
-              "icon": "star",
-              "maxRank": 1,
-              "requires": [
-                "focus"
-              ],
-              "description": "Raw power, and a much bigger Meteor.",
-              "perRank": {
-                "modifiers": [
-                  {
-                    "stat": "spellPowerPct",
-                    "value": 12
-                  },
-                  {
-                    "stat": "spellDamagePct",
-                    "spell": "meteor",
-                    "value": 25
-                  }
-                ]
-              }
+              "stat": "spellPowerPct",
+              "value": 12
+            },
+            {
+              "stat": "lifestealPct",
+              "value": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stormcaller",
+      "name": "Stormcaller",
+      "icon": "zap",
+      "trees": [
+        "marksman",
+        "sorcery"
+      ],
+      "ranks": [
+        {
+          "modifiers": [
+            {
+              "stat": "rangedDamage",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "elementDamagePct",
+              "element": "lightning",
+              "value": 15
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "spellPowerPct",
+              "value": 10
+            },
+            {
+              "stat": "elementDamagePct",
+              "element": "lightning",
+              "value": 15
             }
           ]
         }

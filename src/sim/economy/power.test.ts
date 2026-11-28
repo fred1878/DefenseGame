@@ -14,6 +14,7 @@ import {
   winChance,
 } from "./power";
 import { autoCastOrder } from "./spellBars";
+import { emptyAbilities } from "../../talents/talentLogic";
 import { defaultRawData, loadSimData, type NightDifficulty } from "./simData";
 
 const data = loadSimData(defaultRawData());
@@ -262,6 +263,62 @@ describe("power", () => {
     expect(crowdTargets(1, 1000, DEFAULT_POWER_MODEL)).toBe(1);
     expect(crowdTargets(10, 0, DEFAULT_POWER_MODEL)).toBe(1);
     expect(crowdTargets(11, 1e9, DEFAULT_POWER_MODEL)).toBe(11);
+  });
+
+  it("prices wide-arc and sweeping talents from the swing a pack allows", () => {
+    const crowd: NightDifficulty = {
+      ...night,
+      enemyCount: 40,
+      totalHp: 4000,
+      totalDamage: 400,
+      totalWallDamage: 200,
+    };
+    const plain = playerPower(data.catalog, createEmptyGear());
+    const arcAbilities = {
+      ...emptyAbilities(),
+      wideArc: { pctPerStack: 5, maxStacks: 4, ms: 4000 },
+    };
+    const arc = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      arcAbilities,
+    );
+    const withSweep = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      { ...arcAbilities, sweeping: { chancePct: 45 } },
+    );
+    const plainNight = nightPressure(plain, crowd, 100);
+    const arcNight = nightPressure(arc, crowd, 100);
+    const sweepNight = nightPressure(withSweep, crowd, 100);
+    expect(arcNight.effectiveDps).toBeGreaterThan(plainNight.effectiveDps);
+    expect(sweepNight.effectiveDps).toBeGreaterThan(arcNight.effectiveDps);
+    // The same talent is worth more the wider the swing: arc is not free.
+    // (A 40-enemy night already caps the stacks, so compare a mid-sized pack.)
+    const pack: NightDifficulty = {
+      ...night,
+      enemyCount: 20,
+      totalHp: 3000,
+      totalDamage: 300,
+      totalWallDamage: 150,
+    };
+    const narrowSwing = nightPressure(arc, pack, 100);
+    const wideSwing = nightPressure(
+      { ...arc, meleeAreaWu2: arc.meleeAreaWu2 * 1.3 },
+      pack,
+      100,
+    );
+    expect(wideSwing.effectiveDps).toBeGreaterThan(narrowSwing.effectiveDps);
+    // Nothing to sweep in a single-enemy night.
+    const solo = nightPressure(withSweep, { ...night, enemyCount: 1 }, 100);
+    expect(solo.effectiveDps).toBeCloseTo(
+      nightPressure(plain, { ...night, enemyCount: 1 }, 100).effectiveDps,
+      5,
+    );
   });
 
   it("measures spell areas and max cast rates from spells.json", () => {

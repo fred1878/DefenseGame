@@ -13,6 +13,11 @@ import {
   setGearEnemyLookup,
 } from "../gear/gearRuntime";
 import type { ActiveAbilityButton } from "../ui/hud/ActiveAbilityButton";
+import {
+  applyTalentWeaponHit,
+  clearCrushingBlows,
+} from "./defense/talentWeaponHits";
+import { setTalentPlayer } from "../talents/talentCombat";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
 import { worldUnit } from "../config/worldScale";
 import { DefenseConsumables } from "./defense/DefenseConsumables";
@@ -151,6 +156,8 @@ export class DefenseScene extends Phaser.Scene {
     this.game.events.off(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     clearInputModalities(this);
     setGearEnemyLookup(null);
+    setTalentPlayer(null);
+    clearCrushingBlows();
     this.activeAbilityBtn?.destroy();
     this.activeAbilityBtn = null;
     this.input?.off("pointerup", this.onPointerUpBound);
@@ -218,15 +225,34 @@ export class DefenseScene extends Phaser.Scene {
     return worldUnit(atDefault2x, this.registry);
   }
 
-  /** Lifesteal and gear on-hit procs for player auto-attacks. */
-  private onWeaponHit(enemyId: string, damage: number): void {
-    gearNoteWeaponHit(this.time.now);
+  /** Lifesteal, gear procs and talent reactions for player auto-attacks. */
+  private onWeaponHit(
+    enemyId: string,
+    damage: number,
+    source: "melee" | "ranged",
+  ): void {
+    gearNoteWeaponHit(this.time.now, source);
     applyWeaponHitEffects({
       enemyId,
       damage,
       status: this.run.enemySpellStatus,
       player: this.run.player.damageable,
     });
+    applyTalentWeaponHit(
+      {
+        enemies: this.run.enemies,
+        playerX: this.run.player.sprite.x,
+        playerY: this.run.player.sprite.y,
+        playerRangePx: this.wu(playerTuning().meleeStrikeRangeWu),
+        status: this.run.enemySpellStatus,
+        nowMs: this.time.now,
+        wu: (atDefault2x) => this.wu(atDefault2x),
+        grantInvuln: (ms) => {
+          this.run.playerInvulnMs = Math.max(this.run.playerInvulnMs, ms);
+        },
+      },
+      { enemyId, damage, source },
+    );
   }
 
   isEndlessMode(): boolean {
@@ -275,6 +301,7 @@ export class DefenseScene extends Phaser.Scene {
       endless,
     });
     this.run.player = world.player;
+    setTalentPlayer(world.player.damageable);
     this.run.playerInvulnMs = world.playerInvulnMs;
     this.run.obstacleBlockers = world.obstacleBlockers;
     this.run.obstacleGroup = world.obstacleGroup;
@@ -383,7 +410,8 @@ export class DefenseScene extends Phaser.Scene {
       spellDirector: this.spellDirector,
       navGrid: () => this.navGrid,
       wu: (n) => this.wu(n),
-      onWeaponHit: (enemyId, damage) => this.onWeaponHit(enemyId, damage),
+      onWeaponHit: (enemyId, damage, source) =>
+        this.onWeaponHit(enemyId, damage, source),
       enemyTarget: (e) => defenseEnemyTarget(e, (n) => this.wu(n)),
       enemyTargets: () => this.enemyTargets(),
       registerWorldDraw: (go) => this.registerWorldDraw(go),

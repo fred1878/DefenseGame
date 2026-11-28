@@ -2,110 +2,148 @@ import { describe, expect, it } from "vitest";
 import { talentFixture } from "../test/talentFixture";
 import { findTalent } from "./talentLogic";
 import {
-  formatModifierValue,
-  modifierParts,
-  nextTierProgress,
-  perRankSummary,
-  pointsSubtitle,
+  abilityLine,
+  attunementLabel,
+  effectLines,
+  lockLine,
+  modifierLine,
+  nextRankLine,
+  nodeEffectLines,
+  nodeTag,
+  pactGateLines,
+  pactRankLabel,
+  pactTag,
   rankLabel,
-  talentDescription,
-  talentDiffRows,
-  talentProcLines,
-  tierNumeral,
+  stationNumeral,
 } from "./talentText";
+import type { SaveTalents } from "./talentTypes";
 
 const cat = talentFixture();
 const loc = (id: string) => findTalent(cat, id)!;
+const empty: SaveTalents = { ranks: {}, earned: 9 };
 
 describe("talentText", () => {
-  it("numbers tiers in roman numerals", () => {
-    expect(tierNumeral(0)).toBe("I");
-    expect(tierNumeral(4)).toBe("V");
-    expect(tierNumeral(12)).toBe("13");
+  it("names stations and ranks", () => {
+    expect(stationNumeral(1)).toBe("I");
+    expect(stationNumeral(5)).toBe("V");
+    expect(stationNumeral(9)).toBe("9");
+    expect(attunementLabel(2)).toBe("ATTUNED 2/3");
+    expect(rankLabel(empty, loc("a1"))).toBe("RANK 0 / 2");
   });
 
-  it("labels every modifier kind", () => {
-    expect(modifierParts({ stat: "armour", value: 1 })).toEqual({
-      label: "Armour",
-      pct: false,
-      negate: false,
-    });
-    expect(
-      modifierParts({ stat: "elementDamagePct", element: "frost", value: 1 })
-        .label,
-    ).toBe("Frost damage");
-    expect(
-      modifierParts({ stat: "spellDamagePct", spell: "meteor", value: 1 })
-        .label,
-    ).toBe("Meteor damage");
-    const cd = { stat: "spellCooldownPct" as const, spell: "meteor", value: 5 };
-    expect(modifierParts(cd).negate).toBe(true);
-    expect(formatModifierValue(cd, 5)).toBe("−5%");
-    expect(formatModifierValue({ stat: "cooldownPct", value: 4 }, 8)).toBe(
-      "−8%",
-    );
-    expect(formatModifierValue({ stat: "meleeDamage", value: 1.5 }, 3)).toBe(
-      "+3",
-    );
-  });
-
-  it("builds current → next rows and marks max rank", () => {
-    expect(talentDiffRows(loc("a1"), 1)).toEqual([
-      { label: "Melee damage from talent", from: "+3", to: "+6", delta: "▲ 3" },
+  it("formats effects, procs and modifiers", () => {
+    expect(nodeEffectLines(loc("a1"))).toEqual(["+3 Melee damage"]);
+    expect(effectLines(loc("a2y").node.perRank)).toEqual([
+      "10% on hit: Stun 0.3s",
     ]);
-    expect(talentDiffRows(loc("a1"), 2)[0]).toMatchObject({
-      to: "",
-      delta: "Max",
-    });
-    expect(talentDiffRows(loc("a2x"), 0)[0]).toMatchObject({
-      from: "0%",
-      to: "−10%",
-      delta: "▲ 10%",
-    });
+    expect(modifierLine({ stat: "cooldownPct", value: 6 })).toBe(
+      "−6% Spell cooldowns",
+    );
+    expect(nodeEffectLines(loc("b2"))).toEqual([]);
   });
 
-  it("describes procs and per-rank effects", () => {
-    expect(talentProcLines(loc("a2y"), 0)).toEqual(["10% on hit: Stun 0.3s"]);
-    expect(talentProcLines(loc("a2y"), 1)).toEqual(["10% on hit: Stun 0.3s"]);
-    expect(perRankSummary(loc("a1"))).toBe("+3 Melee damage per rank");
-    expect(perRankSummary(loc("a2y"))).toBe("on-hit effect");
-    expect(perRankSummary(loc("b2"))).toBe("");
-    expect(talentDescription(loc("b2"))).toBe(
-      "Beta · Tier II — No prerequisite listed.",
-    );
-    expect(talentDescription(loc("a1"))).toContain(
-      "(+3 Melee damage per rank)",
-    );
-  });
-
-  it("writes the subtitle from the points config", () => {
-    expect(pointsSubtitle(cat.config)).toBe(
-      "Earn 2 points for every night won, 1 point per loss",
+  it("describes runtime behaviours", () => {
+    expect(
+      abilityLine({
+        kind: "wideArcStacks",
+        pctPerStack: 5,
+        maxStacks: 4,
+        ms: 4000,
+      }),
+    ).toBe("+5% melee damage per enemy hit · 4 max");
+    expect(abilityLine({ kind: "sweepingStrikes", chancePct: 45 })).toBe(
+      "45% chance to also strike an enemy in reach",
     );
     expect(
-      pointsSubtitle({
-        ...cat.config,
-        pointsPerNightWon: 1,
-        pointsPerNightLost: 0,
+      abilityLine({
+        kind: "riposte",
+        windowMs: 500,
+        cooldownMs: 2000,
+        stunMs: 500,
       }),
-    ).toBe("Earn 1 point for every night won");
+    ).toBe(
+      "A hit taken opens 0.5 s to answer with a 0.5 s stun · 2 s cooldown",
+    );
+    expect(abilityLine({ kind: "riposteWard", invulnMs: 500 })).toBe(
+      "0.5 s invulnerable when the answer lands",
+    );
+    expect(abilityLine({ kind: "hangOn", maxMultiplier: 2 })).toBe(
+      "Lifesteal rises to ×2 at low health",
+    );
+    expect(
+      abilityLine({ kind: "heavyBlow", chancePct: 30, multiplier: 1.7 }),
+    ).toBe("30% chance for a heavy blow at +70%");
+    expect(
+      abilityLine({
+        kind: "flurryStacks",
+        pctPerStack: 2,
+        maxStacks: 5,
+        ms: 4000,
+      }),
+    ).toBe("+2% attack speed per melee hit · 5 max");
+    expect(abilityLine({ kind: "crushingBlow", knockbackPct: 100 })).toBe(
+      "Heavy blows push 100% further and hurt what they throw into",
+    );
+    expect(
+      abilityLine({
+        kind: "momentumStacks",
+        pctPerStack: 3,
+        maxStacks: 5,
+        ms: 6000,
+      }),
+    ).toBe("+3% attack speed per kill · 5 max");
+    expect(
+      abilityLine({ kind: "spellEcho", chancePct: 20, powerPct: 50 }),
+    ).toBe("20% chance a spell repeats at 50% power");
+    expect(abilityLine({ kind: "bloodthirst", hpPerKill: 3 })).toBe(
+      "A kill adds 3 current and max HP for the fight",
+    );
+    expect(
+      effectLines({
+        modifiers: [],
+        procs: [],
+        abilities: [{ kind: "riposteWard", invulnMs: 500 }],
+      }),
+    ).toEqual(["0.5 s invulnerable when the answer lands"]);
   });
 
-  it("tracks progress to the next tier in the branch", () => {
-    const empty = { ranks: {}, earned: 5 };
-    expect(nextTierProgress(cat, empty, loc("a1"))).toEqual({
-      label: "Tier II (A Two X / A Two Y) unlocks at 2 pts in Alpha",
-      have: 0,
-      need: 2,
-    });
-    const full = { ranks: { b1: 1, b2: 1 }, earned: 5 };
-    expect(nextTierProgress(cat, full, loc("b1"))).toEqual({
-      label: "Every tier in Beta is open",
-      have: 2,
-      need: 2,
-    });
-    expect(rankLabel({ ranks: { a1: 1 }, earned: 1 }, loc("a1"))).toBe(
-      "Rank 1 / 2",
+  it("tags capstones and reports progress to the next rank", () => {
+    expect(nodeTag(cat, loc("a1"))).toBe("STATION I");
+    expect(nodeTag(cat, loc("a3"))).toBe("STATION III · CAPSTONE");
+    expect(nextRankLine(cat, empty, cat.trees[0]!)).toBe("NEXT RANK · 0/1");
+    expect(
+      nextRankLine(cat, { ranks: { a1: 1 }, earned: 9 }, cat.trees[0]!),
+    ).toBe("NEXT RANK · 1/2");
+    expect(
+      nextRankLine(cat, { ranks: { a1: 2, a2x: 1 }, earned: 9 }, cat.trees[0]!),
+    ).toBe("");
+  });
+
+  it("explains a lock with the reason only", () => {
+    expect(lockLine(cat, empty, loc("a2x"))).toBe(
+      "2 vigils to open this station",
     );
+    expect(
+      lockLine(cat, { ranks: { a1: 0, b1: 1, b2: 1 }, earned: 9 }, loc("a2x")),
+    ).toBe("Needs A One 1/2");
+    expect(lockLine(cat, { ranks: { a1: 2 }, earned: 9 }, loc("a1"))).toBe("");
+  });
+
+  it("describes pacts and their gates", () => {
+    const pact = cat.pacts[0]!;
+    const one: SaveTalents = { ranks: { a1: 1, b1: 1 }, earned: 9 };
+    expect(pactTag(cat, pact)).toBe("PACT · ALPHA + BETA");
+    expect(pactRankLabel(cat, empty, pact)).toBe("RANK 0 / 3");
+    expect(pactRankLabel(cat, one, pact)).toBe("RANK 1 / 3");
+    expect(pactGateLines(cat, empty, pact)).toEqual([
+      "R1 · 1 EACH",
+      "R2 · 2 EACH",
+      "R3 · 3 EACH",
+    ]);
+    expect(pactGateLines(cat, one, pact)).toEqual([
+      "R1 · 1 EACH · EARNED",
+      "R2 · 2 EACH",
+      "R3 · 3 EACH",
+    ]);
   });
 });
