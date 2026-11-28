@@ -15,7 +15,7 @@ import { equipSlotsForType, type ItemDraft } from "../../gear/itemGen";
 import { resolveItem, sellValue } from "../../gear/itemStats";
 import { rollNightDrops } from "../../gear/loot";
 import { resolveCampaignNightEnd } from "../../gear/nightLootSummary";
-import { createRng, type Rng } from "../../gear/rng";
+import { createRng, type Rng } from "../../core/rng";
 import {
   requestMatches,
   requestMatchesInBag,

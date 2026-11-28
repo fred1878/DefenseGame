@@ -6,103 +6,40 @@ import {
   endlessRowVisibleScreenYBand,
   pickEndlessEnemyRowAtScreen,
 } from "../panels/endlessModePanelPick";
-import { layoutRosterScrollbar } from "../panels/rosterPanelShared";
+import { RosterListScroll } from "../panels/rosterListScroll";
 import {
   LIST_VIEWPORT_TOP_HIT_SLOP_PX,
   type EndlessListLayout,
   type EnemyRow,
 } from "./EndlessModePanelBuild";
 
-const TAP_DRAG_THRESHOLD_PX = 10;
-
-/** List widgets the scroll controller drives (set once by `attach`). */
-export type EndlessScrollView = {
-  listContent: Phaser.GameObjects.Container;
-  scrollTrack: Phaser.GameObjects.Rectangle;
-  scrollThumb: Phaser.GameObjects.Rectangle;
-  layout: EndlessListLayout;
-  rows: EnemyRow[];
-};
-
 type DragSource = "viewport" | "row" | "cap";
 
 /**
- * Roster list scrolling: drag-to-scroll (tap vs drag), wheel, scrollbar, and the
- * row / cap hit tests that keep taps inside the masked viewport.
+ * Endless roster scrolling: scene-level drag listeners shared by rows, cap
+ * steppers and the viewport, plus the masked hit tests that keep taps inside
+ * the visible viewport.
  */
-export class EndlessModePanelScroll {
-  private view!: EndlessScrollView;
-  private scrollYValue = 0;
-  private dragPointerId: number | null = null;
-  private dragStartScroll = 0;
-  private dragStartPointerY = 0;
-  private dragAccum = 0;
+export class EndlessModePanelScroll extends RosterListScroll<
+  EnemyRow,
+  EndlessListLayout
+> {
   private dragListening = false;
   private dragSource: DragSource | null = null;
   private dragRowEnemyId: string | null = null;
-  private readonly onWheel = (
-    _pointer: Phaser.Input.Pointer,
-    _objects: Phaser.GameObjects.GameObject[],
-    _dx: number,
-    deltaY: number,
-  ): void => {
-    if (deltaY === 0) return;
-    this.applyScroll(this.scrollYValue + deltaY * 0.35);
-  };
-
-  constructor(
-    private readonly scene: Phaser.Scene,
-    /** Called when a tap (not a drag) lands on a roster row name. */
-    private readonly onTapRow: (enemyId: string) => void,
-  ) {}
-
-  attach(view: EndlessScrollView): void {
-    this.view = view;
-  }
-
-  get scrollY(): number {
-    return this.scrollYValue;
-  }
-
-  bindWheel(): void {
-    this.scene.input.on("wheel", this.onWheel);
-  }
-
-  destroy(): void {
-    this.detachSceneDragListeners();
-    this.scene.input.off("wheel", this.onWheel);
-  }
-
-  /** Viewport scroll catcher: full roster band (row widgets sit above for taps/drags). */
-  listViewportHitForScroll(screenX: number, screenY: number): boolean {
-    const { listLeft, rowW, listTop, listViewportH } = this.view.layout;
-    const topSlop = scaleUiY(LIST_VIEWPORT_TOP_HIT_SLOP_PX);
-    if (screenX < listLeft || screenX > listLeft + rowW) return false;
-    if (screenY < listTop - topSlop || screenY > listTop + listViewportH) {
-      return false;
-    }
-    return true;
-  }
-
-  listViewportPointerToScreen(
-    viewport: Phaser.GameObjects.Rectangle,
-    localX: number,
-    localY: number,
-  ): { screenX: number; screenY: number } | null {
-    const pt = hitAreaLocalPointToScreen(viewport, localX, localY);
-    return pt ? { screenX: pt.x, screenY: pt.y } : null;
-  }
 
   private readonly onSceneDragMove = (pointer: Phaser.Input.Pointer): void => {
-    if (this.dragPointerId !== pointer.id) return;
-    this.continueDrag(pointer);
+    this.continuePointerDrag(pointer);
   };
 
   private readonly onSceneDragEnd = (pointer: Phaser.Input.Pointer): void => {
-    if (this.dragPointerId !== pointer.id) return;
+    if (!this.dragPointerMatches(pointer)) return;
     const source = this.dragSource;
     const rowEnemyId = this.dragRowEnemyId;
-    const tapped = this.endDrag();
+    this.dragSource = null;
+    this.dragRowEnemyId = null;
+    const tapped = this.endPointerDrag();
+    this.detachSceneDragListeners();
     if (!tapped) return;
     if (source === "row" && rowEnemyId) {
       this.onTapRow(rowEnemyId);
@@ -113,6 +50,11 @@ export class EndlessModePanelScroll {
       if (enemyId) this.onTapRow(enemyId);
     }
   };
+
+  override destroy(): void {
+    this.detachSceneDragListeners();
+    super.destroy();
+  }
 
   private attachSceneDragListeners(): void {
     if (this.dragListening) return;
@@ -135,29 +77,30 @@ export class EndlessModePanelScroll {
     source: DragSource,
     enemyId?: string,
   ): void {
-    this.dragPointerId = pointer.id;
     this.dragSource = source;
     this.dragRowEnemyId = enemyId ?? null;
-    this.dragStartScroll = this.scrollYValue;
-    this.dragStartPointerY = pointer.y;
-    this.dragAccum = 0;
+    this.beginPointerDrag(pointer);
     this.attachSceneDragListeners();
   }
 
-  private continueDrag(pointer: Phaser.Input.Pointer): void {
-    const dy = pointer.y - this.dragStartPointerY;
-    this.dragAccum = Math.max(this.dragAccum, Math.abs(dy));
-    this.applyScroll(this.dragStartScroll - dy);
+  /** Viewport scroll catcher: full roster band (row widgets sit above for taps/drags). */
+  listViewportHitForScroll(screenX: number, screenY: number): boolean {
+    const { listLeft, rowW, listTop, listViewportH } = this.view.layout;
+    const topSlop = scaleUiY(LIST_VIEWPORT_TOP_HIT_SLOP_PX);
+    if (screenX < listLeft || screenX > listLeft + rowW) return false;
+    if (screenY < listTop - topSlop || screenY > listTop + listViewportH) {
+      return false;
+    }
+    return true;
   }
 
-  private endDrag(): boolean {
-    const tapped = this.dragAccum < TAP_DRAG_THRESHOLD_PX;
-    this.dragPointerId = null;
-    this.dragAccum = 0;
-    this.dragSource = null;
-    this.dragRowEnemyId = null;
-    this.detachSceneDragListeners();
-    return tapped;
+  listViewportPointerToScreen(
+    viewport: Phaser.GameObjects.Rectangle,
+    localX: number,
+    localY: number,
+  ): { screenX: number; screenY: number } | null {
+    const pt = hitAreaLocalPointToScreen(viewport, localX, localY);
+    return pt ? { screenX: pt.x, screenY: pt.y } : null;
   }
 
   private rowViewportState(row: EnemyRow) {
@@ -260,17 +203,5 @@ export class EndlessModePanelScroll {
     }
     const obj = which === "minus" ? row.capMinus : row.capPlus;
     return { x: obj.x, y: cy };
-  }
-
-  applyScroll(next: number): void {
-    const { layout, listContent } = this.view;
-    this.scrollYValue = Phaser.Math.Clamp(next, 0, layout.maxScroll);
-    listContent.y = layout.listTop - this.scrollYValue;
-    this.refreshScrollbar();
-  }
-
-  private refreshScrollbar(): void {
-    const { layout, scrollTrack, scrollThumb } = this.view;
-    layoutRosterScrollbar(layout, this.scrollYValue, scrollTrack, scrollThumb);
   }
 }

@@ -1,4 +1,3 @@
-import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
   assertIceCombatFxReady,
@@ -7,6 +6,7 @@ import {
   ICE_FX_ROOT_DISPLAY_PX,
   ICE_FX_TEXTURE,
 } from "../../content/iceFxAssets";
+import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.obstacleBlock;
 
@@ -23,15 +23,18 @@ export function playIceWallSegmentEndFx(
       `Ice wall end FX: animation ${ICE_FX_ANIM.wallEnding} not registered`,
     );
   }
-  const sprite = scene.add
-    .sprite(worldX, worldY, ICE_FX_TEXTURE.rootEnding)
-    .setDepth(DEPTH + 0.5)
-    .setBlendMode(Phaser.BlendModes.ADD)
-    .setAlpha(ICE_FX_ROOT_ALPHA)
-    .setDisplaySize(ICE_FX_ROOT_DISPLAY_PX, ICE_FX_ROOT_DISPLAY_PX)
-    .play(ICE_FX_ANIM.wallEnding);
-  registerWorldDraw?.(sprite);
-  sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
-    sprite.destroy();
-  });
+  spawnOneShotSpriteFx(
+    scene,
+    {
+      texture: ICE_FX_TEXTURE.rootEnding,
+      anim: ICE_FX_ANIM.wallEnding,
+      x: worldX,
+      y: worldY,
+      depth: DEPTH + 0.5,
+      alpha: ICE_FX_ROOT_ALPHA,
+      width: ICE_FX_ROOT_DISPLAY_PX,
+      height: ICE_FX_ROOT_DISPLAY_PX,
+    },
+    registerWorldDraw,
+  );
 }

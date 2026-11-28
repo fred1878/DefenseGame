@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { createFrameAnim } from "./frameAnimations";
 
 /** Ice Effect 01 — Peter-approved combat FX under `public/assets/combat/fx/ice/`. */
 
@@ -108,24 +109,8 @@ export function assertIceCombatFxReady(
 }
 
 export function registerIceFxAnimations(scene: Phaser.Scene): void {
-  const createOnce = (
-    key: string,
-    texture: string,
-    start: number,
-    end: number,
-    frameRate: number,
-    repeat: number,
-  ) => {
-    if (!scene.textures.exists(texture) || scene.anims.exists(key)) return;
-    scene.anims.create({
-      key,
-      frames: scene.anims.generateFrameNumbers(texture, { start, end }),
-      frameRate,
-      repeat,
-    });
-  };
-
-  createOnce(
+  createFrameAnim(
+    scene,
     ICE_FX_ANIM.boltStart,
     ICE_FX_TEXTURE.boltStart,
     0,
@@ -133,7 +118,8 @@ export function registerIceFxAnimations(scene: Phaser.Scene): void {
     13,
     0,
   );
-  createOnce(
+  createFrameAnim(
+    scene,
     ICE_FX_ANIM.boltRepeat,
     ICE_FX_TEXTURE.boltRepeat,
     0,
@@ -141,7 +127,8 @@ export function registerIceFxAnimations(scene: Phaser.Scene): void {
     12,
     -1,
   );
-  createOnce(
+  createFrameAnim(
+    scene,
     ICE_FX_ANIM.boltHit,
     ICE_FX_TEXTURE.boltHit,
     0,
@@ -149,7 +136,8 @@ export function registerIceFxAnimations(scene: Phaser.Scene): void {
     14,
     0,
   );
-  createOnce(
+  createFrameAnim(
+    scene,
     ICE_FX_ANIM.castStart,
     ICE_FX_TEXTURE.castStart,
     0,
@@ -157,7 +145,8 @@ export function registerIceFxAnimations(scene: Phaser.Scene): void {
     12,
     0,
   );
-  createOnce(
+  createFrameAnim(
+    scene,
     ICE_FX_ANIM.rootActive,
     ICE_FX_TEXTURE.rootActive,
     0,
@@ -165,7 +154,8 @@ export function registerIceFxAnimations(scene: Phaser.Scene): void {
     12,
     0,
   );
-  createOnce(
+  createFrameAnim(
+    scene,
     ICE_FX_ANIM.rootEnding,
     ICE_FX_TEXTURE.rootEnding,
     0,
@@ -173,7 +163,8 @@ export function registerIceFxAnimations(scene: Phaser.Scene): void {
     12,
     0,
   );
-  createOnce(
+  createFrameAnim(
+    scene,
     ICE_FX_ANIM.wallEnding,
     ICE_FX_TEXTURE.rootEnding,
     WALL_ENDING_FIRST_FRAME,

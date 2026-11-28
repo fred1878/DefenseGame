@@ -10,7 +10,7 @@ import type {
   RolledAffix,
 } from "./gearTypes";
 import { RARITY_IDS } from "./gearTypes";
-import { pickWeighted, randInt, type Rng } from "./rng";
+import { pickWeighted, randInt, type Rng } from "../core/rng";
 
 /** An item before it is added to an inventory (no uid yet). */
 export type ItemDraft = Omit<ItemInstance, "uid">;

@@ -11,7 +11,7 @@ import {
   rollRarity,
   uniqueChanceFor,
 } from "./itemGen";
-import { createRng } from "./rng";
+import { createRng } from "../core/rng";
 
 const catalog = gearFixture();
 

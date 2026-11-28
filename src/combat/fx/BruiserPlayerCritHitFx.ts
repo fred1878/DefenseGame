@@ -1,4 +1,3 @@
-import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
   assertPvfxClipReady,
@@ -6,6 +5,7 @@ import {
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import { worldDisplayPx } from "../../config/worldScale";
+import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -30,18 +30,18 @@ export function playBruiserMeleeCritHitOnPlayerFx(
     "bruiser melee crit on player",
   );
   const reg = scene.registry;
-  const sprite = scene.add
-    .sprite(worldX, worldY, PVFX_TEXTURE.critHit)
-    .setDepth(DEPTH)
-    .setBlendMode(Phaser.BlendModes.ADD)
-    .setAlpha(CRIT_HIT_ALPHA)
-    .setDisplaySize(
-      worldDisplayPx(CRIT_HIT_DISPLAY_W_PX, reg),
-      worldDisplayPx(CRIT_HIT_DISPLAY_H_PX, reg),
-    )
-    .play(PVFX_ANIM.critHit);
-  registerWorldDraw?.(sprite);
-  sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
-    sprite.destroy();
-  });
+  spawnOneShotSpriteFx(
+    scene,
+    {
+      texture: PVFX_TEXTURE.critHit,
+      anim: PVFX_ANIM.critHit,
+      x: worldX,
+      y: worldY,
+      depth: DEPTH,
+      alpha: CRIT_HIT_ALPHA,
+      width: worldDisplayPx(CRIT_HIT_DISPLAY_W_PX, reg),
+      height: worldDisplayPx(CRIT_HIT_DISPLAY_H_PX, reg),
+    },
+    registerWorldDraw,
+  );
 }
