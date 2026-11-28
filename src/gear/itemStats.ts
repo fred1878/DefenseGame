@@ -313,7 +313,9 @@ export function effectivePlayerTuning(
 
   const meleeWindupMs = (melee?.windupMs ?? base.meleeWindupMs) / speed;
   const meleeActiveMs = (melee?.activeMs ?? base.meleeActiveMs) / speed;
-  const meleeStrikeRangeWu = melee?.rangeWu ?? base.meleeStrikeRangeWu;
+  const meleeStrikeRangeWu =
+    (melee?.rangeWu ?? base.meleeStrikeRangeWu) *
+    Math.max(0, 1 + f.meleeRangePct / 100);
   const rangedMaxRangeWu =
     (ranged?.rangeWu ?? base.rangedMaxRangeWu) *
     Math.max(0, 1 + f.rangedRangePct / 100);

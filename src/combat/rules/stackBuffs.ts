@@ -1,0 +1,109 @@
+/**
+ * Stacking, decaying buffs, shared by gear mechanics and talents so the same
+ * behaviour is written once: each stack adds `perStackPct`, a buff holds at
+ * most `maxStacks`, and adding a stack refreshes the whole buff's timer (so a
+ * sustained flurry stays up while it keeps landing). Callers supply an
+ * `add` source id ("flurry" on a hit, "momentum" on a kill, "rally" on use).
+ *
+ * Pure timestamps (`now` in ms), no Phaser and no data file: the runtime owns
+ * the clock, the tests pass the one they want.
+ */
+export type StackBuffDef = {
+  /** Stable id; the same id from two sources merges into one buff. */
+  id: string;
+  /** Percent per live stack. */
+  perStackPct: number;
+  /** Most stacks of this buff at once. */
+  maxStacks: number;
+  /** How long each stack lives from the last stack added, in ms. */
+  durationMs: number;
+};
+
+/**
+ * One def per id, summed field by field: an item and a talent both granting
+ * flurry add their per-stack value, their stack cap and their window together,
+ * so two sources of a buff are always worth more than either alone.
+ */
+export function mergeStackBuffDefs(
+  defs: readonly StackBuffDef[],
+): StackBuffDef[] {
+  const out = new Map<string, StackBuffDef>();
+  for (const def of defs) {
+    const cur = out.get(def.id);
+    out.set(
+      def.id,
+      cur
+        ? {
+            id: def.id,
+            perStackPct: cur.perStackPct + def.perStackPct,
+            maxStacks: cur.maxStacks + def.maxStacks,
+            durationMs: cur.durationMs + def.durationMs,
+          }
+        : { ...def },
+    );
+  }
+  return [...out.values()];
+}
+
+type LiveBuff = {
+  stacks: number;
+  /** When the whole buff lapses (refreshed by every add). */
+  expiresAt: number;
+};
+
+/** The live state of a set of stacking buffs. */
+export class StackBuffs {
+  private defs = new Map<string, StackBuffDef>();
+  private live = new Map<string, LiveBuff>();
+
+  /** Replace the definitions and clear every live stack (loadout / run start). */
+  configure(defs: readonly StackBuffDef[]): void {
+    this.defs = new Map(mergeStackBuffDefs(defs).map((d) => [d.id, d]));
+    this.live.clear();
+  }
+
+  /** Add one stack of `id`, refreshing the buff. False when it is not configured. */
+  add(id: string, now: number): boolean {
+    const def = this.defs.get(id);
+    if (!def) return false;
+    const cur = this.live.get(id);
+    this.live.set(id, {
+      stacks: Math.min(def.maxStacks, (cur?.stacks ?? 0) + 1),
+      expiresAt: now + def.durationMs,
+    });
+    return true;
+  }
+
+  /** Drop every lapsed buff. True when something lapsed. */
+  expire(now: number): boolean {
+    let lapsed = false;
+    for (const [id, buff] of this.live) {
+      if (now >= buff.expiresAt) {
+        this.live.delete(id);
+        lapsed = true;
+      }
+    }
+    return lapsed;
+  }
+
+  /** Def of one buff, or undefined when nothing grants it. */
+  def(id: string): StackBuffDef | undefined {
+    return this.defs.get(id);
+  }
+
+  /** Live stacks of one buff at `now` (lapses first). */
+  stacks(id: string, now: number): number {
+    this.expire(now);
+    return this.live.get(id)?.stacks ?? 0;
+  }
+
+  /** Total percent from every live stack at `now` (lapses first). */
+  totalPct(now: number): number {
+    this.expire(now);
+    let total = 0;
+    for (const [id, buff] of this.live) {
+      total += buff.stacks * (this.defs.get(id)?.perStackPct ?? 0);
+    }
+    return total;
+  }
+}

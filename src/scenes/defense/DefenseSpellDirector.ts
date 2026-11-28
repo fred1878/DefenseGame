@@ -1,3 +1,4 @@
+import { talentSpellEchoPowerPct } from "../../combat/rules/talentHooks";
 import {
   gearSpellDamageMult,
   gearSpellEchoPowerPct,
@@ -444,11 +445,16 @@ export class DefenseSpellDirector {
   resolveSpellEffect(def: SpellDefinition): void {
     const mult = this.spellDamageMult(def);
     resolveDefenseSpellEffect(this.host, def, mult);
-    // Spell echo gear: the cast resolves a second time at reduced power.
+    // Spell echo: the cast resolves a second time at reduced power. Gear and
+    // the Sorcery talent roll separately, so both can repeat a cast.
     if (!ECHOABLE_MECHANICS.has(def.mechanicType)) return;
     const echoPct = gearSpellEchoPowerPct();
     if (echoPct > 0) {
       resolveDefenseSpellEffect(this.host, def, (mult * echoPct) / 100);
+    }
+    const talentEchoPct = talentSpellEchoPowerPct();
+    if (talentEchoPct > 0) {
+      resolveDefenseSpellEffect(this.host, def, (mult * talentEchoPct) / 100);
     }
   }
 

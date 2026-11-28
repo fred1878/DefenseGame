@@ -289,7 +289,7 @@
     "fencers_jacket": { "name": "Fencer's Jacket", "rarity": "rare", "baseId": "padded_vest", "itemLevel": 4, "price": 230,
       "modifiers": [{ "stat": "armour", "value": 4 }, { "stat": "moveSpeedPct", "value": 4 }],
       "procs": [],
-      "mechanics": [{ "kind": "flurry", "perStackPct": 4, "maxStacks": 5, "durationMs": 4000 }],
+      "mechanics": [{ "kind": "flurry", "weapon": "melee", "perStackPct": 4, "maxStacks": 5, "durationMs": 4000 }],
       "note": "Light enough to keep the feet moving with the blade." },
 
     "obsidian_glaive": { "name": "Obsidian Glaive", "rarity": "epic", "baseId": "pike", "itemLevel": 7, "price": 380,
@@ -350,7 +350,7 @@
     "thousand_cuts": { "name": "Thousand Cuts", "rarity": "epic", "baseId": "steel_sword", "itemLevel": 8, "price": 395,
       "modifiers": [{ "stat": "meleeDamage", "value": 5 }, { "stat": "attackSpeedPct", "value": 5 }],
       "procs": [],
-      "mechanics": [{ "kind": "flurry", "perStackPct": 5, "maxStacks": 6, "durationMs": 4000 }],
+      "mechanics": [{ "kind": "flurry", "weapon": "melee", "perStackPct": 5, "maxStacks": 6, "durationMs": 4000 }],
       "note": "Count them later." },
 
     "emberbrand": { "name": "Emberbrand", "rarity": "legendary", "baseId": "steel_sword", "itemLevel": 8, "price": 420,

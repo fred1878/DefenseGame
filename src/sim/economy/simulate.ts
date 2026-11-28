@@ -53,6 +53,7 @@ import {
   canLearn,
   learnTalent,
   pointsAvailable,
+  talentAbilities,
   talentBonus,
 } from "../../talents/talentLogic";
 import type { SaveTalents } from "../../talents/talentTypes";
@@ -492,6 +493,7 @@ class Run {
       gear,
       this.opts.model,
       talentBonus(this.data.talents, talents),
+      talentAbilities(this.data.talents, talents),
     );
     this.powerCache.set(gear, { talents, power });
     return power;
@@ -545,10 +547,10 @@ class Run {
     const tree = this.data.talents;
     const t = this.save.talents;
     const open = (ids: string[]) => ids.filter((id) => canLearn(tree, t, id));
-    const idsIn = (branchId?: string) =>
-      tree.branches
-        .filter((b) => branchId === undefined || b.id === branchId)
-        .flatMap((b) => b.tiers.flatMap((tier) => tier.nodes.map((n) => n.id)));
+    const idsIn = (treeId?: string) =>
+      tree.trees
+        .filter((t) => treeId === undefined || t.id === treeId)
+        .flatMap((t) => t.nodes.map((n) => n.id));
     for (const branchId of this.profile.talentBranches ?? []) {
       const ids = open(idsIn(branchId));
       if (ids.length) return ids;

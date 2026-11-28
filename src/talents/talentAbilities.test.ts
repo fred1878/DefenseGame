@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vitest";
+import { normalizeTalents } from "../core/data/normalizeTalents";
+import { learnTalent, talentAbilities } from "./talentLogic";
+import type { SaveTalents } from "./talentTypes";
+
+function rawCatalog(nodes: unknown[]): Record<string, unknown> {
+  return {
+    config: {
+      pointsPerNightWon: 1,
+      pointsPerNightLost: 0,
+      startingPoints: 0,
+      rowGates: [0, 2],
+      treeCap: 4,
+      capstoneAttunement: 2,
+      pactGates: [1, 2],
+      freeResetAfterLoss: false,
+    },
+    trees: [
+      {
+        id: "a",
+        name: "Alpha",
+        icon: "sword",
+        attunement: [
+          {
+            abilities: [{ kind: "hangOn", maxMultiplier: 1.5 }],
+          },
+          {},
+          {},
+        ],
+        nodes,
+      },
+      {
+        id: "b",
+        name: "Beta",
+        icon: "bow",
+        attunement: [{}, {}, {}],
+        nodes: [
+          {
+            id: "b1",
+            name: "b1",
+            icon: "bow",
+            station: 1,
+            maxRank: 1,
+            description: "Test.",
+            perRank: { modifiers: [{ stat: "rangedDamage", value: 1 }] },
+          },
+        ],
+      },
+    ],
+    pacts: [
+      {
+        id: "p",
+        name: "Pact",
+        icon: "wind",
+        trees: ["a", "b"],
+        ranks: [{}, {}],
+      },
+    ],
+  };
+}
+
+const node = (id: string, station: number, perRank: unknown) => ({
+  id,
+  name: id,
+  icon: "sword",
+  station,
+  maxRank: 2,
+  description: "Test.",
+  perRank,
+});
+
+describe("talentAbilities", () => {
+  it("is all-off with nothing learned", () => {
+    const catalog = normalizeTalents(
+      rawCatalog([
+        node("a1", 1, {
+          abilities: [
+            { kind: "riposte", windowMs: 500, cooldownMs: 2000, stunMs: 400 },
+          ],
+        }),
+      ]),
+    );
+    const talents: SaveTalents = { ranks: {}, earned: 2 };
+    expect(talentAbilities(catalog, talents)).toEqual({
+      wideArc: null,
+      sweeping: null,
+      riposte: null,
+      riposteWardMs: 0,
+      hangOn: null,
+      heavyBlow: null,
+      flurry: null,
+      crushingBlow: null,
+      momentum: null,
+      bloodthirst: null,
+      spellEcho: null,
+    });
+  });
+
+  it("scales chances by rank but leaves durations alone", () => {
+    const catalog = normalizeTalents(
+      rawCatalog([
+        node("a1", 1, {
+          abilities: [
+            { kind: "sweepingStrikes", chancePct: 15 },
+            { kind: "wideArcStacks", pctPerStack: 5, maxStacks: 4, ms: 4000 },
+          ],
+        }),
+      ]),
+    );
+    let talents: SaveTalents = { ranks: {}, earned: 4 };
+    talents = learnTalent(catalog, talents, "a1");
+    talents = learnTalent(catalog, talents, "a1");
+    const abilities = talentAbilities(catalog, talents);
+    expect(abilities.sweeping).toEqual({ chancePct: 30 });
+    expect(abilities.wideArc).toEqual({
+      pctPerStack: 5,
+      maxStacks: 4,
+      ms: 4000,
+    });
+  });
+
+  it("scales momentum attack speed per rank", () => {
+    const catalog = normalizeTalents(
+      rawCatalog([
+        node("a1", 1, {
+          abilities: [
+            {
+              kind: "momentumStacks",
+              pctPerStack: 3,
+              maxStacks: 5,
+              ms: 6000,
+            },
+          ],
+        }),
+      ]),
+    );
+    let talents: SaveTalents = { ranks: {}, earned: 4 };
+    talents = learnTalent(catalog, talents, "a1");
+    talents = learnTalent(catalog, talents, "a1");
+    expect(talentAbilities(catalog, talents).momentum).toEqual({
+      pctPerStack: 6,
+      maxStacks: 5,
+      ms: 6000,
+    });
+  });
+
+  it("scales flurry attack speed per rank", () => {
+    const catalog = normalizeTalents(
+      rawCatalog([
+        node("a1", 1, {
+          abilities: [
+            {
+              kind: "flurryStacks",
+              pctPerStack: 2,
+              maxStacks: 5,
+              ms: 4000,
+            },
+          ],
+        }),
+      ]),
+    );
+    let talents: SaveTalents = { ranks: {}, earned: 4 };
+    talents = learnTalent(catalog, talents, "a1");
+    talents = learnTalent(catalog, talents, "a1");
+    expect(talentAbilities(catalog, talents).flurry).toEqual({
+      pctPerStack: 4,
+      maxStacks: 5,
+      ms: 4000,
+    });
+  });
+
+  it("scales the spell echo chance per rank, not its power", () => {
+    const catalog = normalizeTalents(
+      rawCatalog([
+        node("a1", 1, {
+          abilities: [{ kind: "spellEcho", chancePct: 10, powerPct: 50 }],
+        }),
+      ]),
+    );
+    let talents: SaveTalents = { ranks: {}, earned: 4 };
+    talents = learnTalent(catalog, talents, "a1");
+    talents = learnTalent(catalog, talents, "a1");
+    expect(talentAbilities(catalog, talents).spellEcho).toEqual({
+      chancePct: 20,
+      powerPct: 50,
+    });
+  });
+
+  it("includes attunement passives", () => {
+    const catalog = normalizeTalents(
+      rawCatalog([
+        node("a1", 1, { abilities: [{ kind: "riposteWard", invulnMs: 300 }] }),
+      ]),
+    );
+    let talents: SaveTalents = { ranks: {}, earned: 4 };
+    talents = learnTalent(catalog, talents, "a1");
+    talents = learnTalent(catalog, talents, "a1");
+    const abilities = talentAbilities(catalog, talents);
+    expect(abilities.riposteWardMs).toBe(300);
+    // treeCap 4 → attunement I at ceil(4 / 4) = 1 vigil in the tree.
+    expect(abilities.hangOn).toEqual({ maxMultiplier: 1.5 });
+  });
+});

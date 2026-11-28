@@ -3,6 +3,7 @@ import {
   setDamageDealtModifier,
   setPlayerHitResolver,
 } from "../combat/rules/DamageSystem";
+import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
 import { getGearCatalog } from "./gearCatalog";
 import {
@@ -16,6 +17,7 @@ import type {
   OnHitProc,
   SaveGear,
   StatBonus,
+  WeaponKind,
 } from "./gearTypes";
 import {
   armourReduction,
@@ -60,10 +62,23 @@ let lifestealCarry = 0;
 /** Back to "no gear" combat hooks (test setup; runs share module state). */
 export function resetGearRuntime(): void {
   runtime = emptyRuntime();
-  runtime.mechanics.configure([], null);
+  runtime.mechanics.configure([], null, []);
+  talentStackBuffs = [];
   setDamageDealtModifier(null);
   setPlayerHitResolver(null);
   lifestealCarry = 0;
+}
+
+/**
+ * Stack behaviours learned from talents (melee flurry, momentum). The talent runtime
+ * sets them, so gear never imports talents; they merge with the item stacks of
+ * the same id inside one `StackBuffs` runtime.
+ */
+let talentStackBuffs: readonly StackBuffDef[] = [];
+
+/** Replace the talent-provided stack buffs (call before `applyGearLoadout`). */
+export function setTalentStackBuffs(defs: readonly StackBuffDef[]): void {
+  talentStackBuffs = defs;
 }
 
 /** Recompute player tuning from the equipped stats plus live stacks. */
@@ -92,7 +107,11 @@ function installCombatHooks(): void {
     if (hit.thorns > 0 && meleeAttackerId) {
       applyThorns(runtime.enemyLookup?.(meleeAttackerId), hit.thorns);
     }
-    return { damage: hit.blocked ? 0 : amount };
+    // Flat mitigation lands after armour: the amount here is already reduced.
+    if (hit.blocked) return { damage: 0 };
+    return {
+      damage: Math.max(0, amount - runtime.stats.flat.flatDamageReduction),
+    };
   });
 }
 
@@ -116,7 +135,7 @@ export function applyGearLoadout(
       catalog.statCaps.attackSpeedPct ?? Number.POSITIVE_INFINITY,
     enemyLookup: runtime.enemyLookup,
   };
-  runtime.mechanics.configure(stats.mechanics, stats.active);
+  runtime.mechanics.configure(stats.mechanics, stats.active, talentStackBuffs);
   applyTuning();
   installCombatHooks();
   lifestealCarry = 0;
@@ -139,10 +158,10 @@ export function gearTick(now: number): void {
   if (runtime.mechanics.tick(now)) applyTuning();
 }
 
-/** A weapon hit landed: flurry gains a stack. */
-export function gearNoteWeaponHit(now: number): void {
+/** A weapon hit landed: that weapon's flurry gains a stack. */
+export function gearNoteWeaponHit(now: number, weapon: WeaponKind): void {
   runtime.now = now;
-  if (runtime.mechanics.weaponHit(now)) applyTuning();
+  if (runtime.mechanics.weaponHit(now, weapon)) applyTuning();
 }
 
 /** An enemy died from player damage: momentum gains a stack. */
@@ -229,11 +248,14 @@ export function gearRangedProjectile(): {
   return r ? { textureKey: r.projectile, tint: r.projectileTint } : null;
 }
 
-/** Whole HP to heal from a weapon hit of `damage`, keeping the fraction for later hits. */
-export function takeLifestealHeal(damage: number): number {
+/**
+ * Whole HP to heal from a weapon hit of `damage`, keeping the fraction for
+ * later hits. `scale` multiplies the lifesteal rate (low-health talents).
+ */
+export function takeLifestealHeal(damage: number, scale = 1): number {
   const pct = runtime.stats.flat.lifestealPct;
   if (pct <= 0 || damage <= 0) return 0;
-  lifestealCarry += (damage * pct) / 100;
+  lifestealCarry += (damage * pct * scale) / 100;
   const whole = Math.floor(lifestealCarry);
   lifestealCarry -= whole;
   return whole;
