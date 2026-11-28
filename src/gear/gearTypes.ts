@@ -56,6 +56,10 @@ export const FLAT_STAT_IDS = [
   "rangedRangePct",
   /** Shorter cooldown on every spell (percent; stacks with spellCooldownPct). */
   "cooldownPct",
+  /** Crit chance percent, added to the player base (direct hits only). */
+  "critChancePct",
+  /** Extra crit damage percent, added to the player base (50 \u2192 \u00d71.5). */
+  "critDamagePct",
 ] as const;
 export type FlatStatId = (typeof FLAT_STAT_IDS)[number];
 

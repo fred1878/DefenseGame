@@ -70,7 +70,9 @@ export function bootPublicConfigFixtures(): void {
   applyEnemyAi(normalizeEnemyAi(readPublicJson("enemy-ai.json")));
   const { endlessPanelDefaultConcurrent: _ui, ...tuning } =
     normalizePlayerConfig(readPublicJson("player.json"));
-  applyPlayerTuning(tuning);
+  // Crit rolls are random; suites that assert exact damage opt back in by
+  // applying tuning with a crit chance (see the DamageSystem crit tests).
+  applyPlayerTuning({ ...tuning, critChancePct: 0 });
   applyHitFlashConfig(normalizeHitFlash(readPublicJson("hit-flash.json")));
   const spells = normalizeSpellCatalog(
     readPublicJson<{ spells: SpellDefinition[] }>("spells.json"),

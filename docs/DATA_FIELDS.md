@@ -409,7 +409,7 @@ Top level:
 | `halfReductionAt` | Armour value that gives 50% reduction; reduction = armour / (armour + halfReductionAt). |
 | `maxReductionPct` | Hard cap on armour damage reduction, in percent (0–100). |
 | `itemLevelPriceStepPct` | Price grows by this percent per item level above the base's `minItemLevel`. |
-| `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). Omitted stats are uncapped; only `spellCooldownPct` has a cap today (99). |
+| `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). Omitted stats are uncapped; capped today: `spellCooldownPct` (99) and `critChancePct` (100). Caps clip the gear sum only — the player's own base from `player.json` is added on top, and total crit chance is clamped at 100% in code. Crit damage has no cap. |
 | `uniqueChanceByRarity` | Object of percent chance per rarity that a roll becomes an authored unique (below). |
 | `uniqueChanceBySource` | Optional percent modifier per roll source (`loot`, `trader`, `blacksmith`) applied multiplicatively to those per-rarity chances (−50 halves them; a 20 % magic chance becomes 10 %), clamped to 0–100; omitted sources are unchanged. A miss keeps the rarity that was rolled (including a 100 % `uniqueChanceByRarity` tier whose unique does not fit), so the modifier changes how often a rarity is unique, never which rarity the item is. |
 | `generation` | Object of random item roll rules (below). |
@@ -520,7 +520,7 @@ Modifiers and procs:
 
 | Field | Meaning |
 |-------|---------|
-| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
+| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
 | `value` | Amount added; flat for damage, HP and armour, percent for every *Pct stat. |
 | `element` | Damage flavor for elementDamagePct (fire, frost, lightning, water, physical); boosts spells of that flavor. |
 | `spell` | Spell id for spellDamagePct (more damage) or spellCooldownPct (shorter cooldown). |
@@ -724,6 +724,8 @@ Player combat tuning (`normalizePlayerConfig` → `applyPlayerTuning`).
 | `meleeActivationSlackWu` | WU | WU subtracted when deriving autoAttackMeleeRange. |
 | `meleeArcDeg` | deg | Player melee arc width in degrees. |
 | `meleeDamage` | number | Player melee hit damage per connect. |
+| `critChancePct` | percent | Chance a player-dealt hit crits (melee, ranged, spells, their procs and DoT ticks); 0 disables crits and the total is clamped at 100. |
+| `critDamagePct` | percent | Extra damage a crit deals, in percent (50 → ×1.5). Thorns and untagged damage never crit. |
 | `meleeKnockbackWu` | knockback strength | Knockback impulse strength for player melee. |
 | `rangedWindupMs` | ms | Boot-required `rangedWindupMs`; see normalize* and combat code for usage. |
 | `rangedActiveMs` | ms | Boot-required `rangedActiveMs`; see normalize* and combat code for usage. |

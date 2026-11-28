@@ -54,6 +54,12 @@ describe("gearText labels", () => {
     expect(modifierLabel({ stat: "attackSpeedPct", value: -5 })).toBe(
       "−5% Attack speed",
     );
+    expect(modifierLabel({ stat: "critChancePct", value: 4 })).toBe(
+      "+4% Crit chance",
+    );
+    expect(modifierLabel({ stat: "critDamagePct", value: 20 })).toBe(
+      "+20% Crit damage",
+    );
     expect(
       modifierLabel({ stat: "elementDamagePct", element: "fire", value: 15 }),
     ).toBe("+15% Fire damage");
@@ -165,6 +171,22 @@ describe("gearText labels", () => {
     );
     const bare = gearStatsFor(catalog, { items: [], equipped: {}, nextUid: 1 });
     expect(gearSummaryLines(catalog, bare, basePlayerTuning())).toHaveLength(2);
+  });
+
+  it("shows the crit total in the summary when gear adds crit", () => {
+    const base = basePlayerTuning();
+    const stats = gearStatsFor(catalog, {
+      items: [],
+      equipped: {},
+      nextUid: 1,
+    });
+    stats.flat.critChancePct = 12;
+    stats.flat.critDamagePct = 40;
+    const tuning = effectivePlayerTuning(base, stats);
+    const lines = gearSummaryLines(catalog, stats, tuning);
+    const chance = base.critChancePct + 12;
+    const critMul = 1 + (base.critDamagePct + 40) / 100;
+    expect(lines.at(-1)).toContain(`Crit ${chance}% · ×${critMul} damage`);
   });
 
   it("writes one line for every gear mechanic", () => {

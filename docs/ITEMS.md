@@ -51,10 +51,10 @@ allowed, and how strong affix values are. It also raises the price.
 
 | Unique tier | Uniques | From ilvl | Price |
 |---|---|---|---|
-| Magic | 20 | 1–3 | 70–100g |
-| Rare | 15 | 3–5 | 100–250g |
-| Epic | 14 | 7–9 | 350–420g |
-| Legendary | 15 | 8–17 | 400–620g |
+| Magic | 21 | 1–3 | 70–100g |
+| Rare | 16 | 3–5 | 100–250g |
+| Epic | 15 | 7–9 | 350–420g |
+| Legendary | 17 | 8–17 | 400–620g |
 
 Every row is in `public/data/items.json`; the tiers are deliberately bottom-heavy
 because magic and rare uniques are what most nights actually roll. A unique
@@ -85,6 +85,12 @@ stat and proc hooks in `itemStats.ts` / `gearProcs.ts`):
 - **Named-spell damage.** Meteorheart's `spellDamagePct` for `meteor` only.
 - **Weapon shape.** Widowmaker widens the swing arc (`meleeArcPct`); Longsight
   lengthens ranged reach (`rangedRangePct`).
+- **Crit stats.** `critChancePct` / `critDamagePct` are plain modifiers on
+  uniques too: Raptor's Hood, Hawkseye Visor, Duelist's Rapier, Crow's Bane
+  and Assassin's Seal are built around them, and Glass Cannon, Long Watch,
+  Widowmaker, Stormfingers and Headsman carry a crit row alongside their old
+  stats. They add to the player's `player.json` base and cap through
+  `statCaps` like any other flat stat (§5).
 - **Gear mechanics** (see §9): thorns, aegis, spell echo, execute, momentum,
   wallbond and flurry are authored in a unique's `mechanics` list, and the
   Warbanner legendary grants the game's first tap-to-use active ability.
@@ -160,15 +166,26 @@ The taper is linear between `outdatedBaseStartLevels` (4, weight
 - If a magic+ item can't roll any affix it is downgraded to common.
 - Spell affixes (e.g. "+% damage to a spell") pick a random spell from
   their list.
+- Crit affixes: "Precise" (+% crit chance) and "of Ruin" (+% crit damage). They
+  raise the same stats `player.json` carries and cap with them (see §5).
 
 ## 5. Stat caps
 
-Only spell cooldown is capped, at 99% (`statCaps.spellCooldownPct`, so a spell
-never drops below a 1% cooldown). Attack speed, move speed, lifesteal and every
-other flat stat are uncapped: they add up without a `statCaps` ceiling. Attack
-timings are divided by the attack-speed multiplier (multiplier floor 0.25) and
-move speed keeps `gearMinMoveSpeedMul` as its floor. Armour gives
-`armour / (armour + 60)` damage reduction, capped at 75%.
+Caps are applied to the summed gear stats before `player.json`'s own base
+(a talent or a base value is never clipped): spell cooldown is capped at 99%
+(`statCaps.spellCooldownPct`, so a spell never drops below a 1% cooldown) and
+crit chance at 100% (`statCaps.critChancePct`; the base + gear total is also
+clamped at 100%, so a crit is never a certainty past that point). Crit damage
+has no cap. Attack speed, move speed, lifesteal and every other flat stat are
+uncapped: they add up without a `statCaps` ceiling. Attack timings are divided
+by the attack-speed multiplier (multiplier floor 0.25) and move speed keeps
+`gearMinMoveSpeedMul` as its floor. Armour gives `armour / (armour + 60)`
+damage reduction, capped at 75%.
+
+Crit chance and crit damage add to the player's authored base (`player.json`
+10% / +50% today). Everything the player deals to an enemy rolls, including
+on-hit procs and damage-over-time ticks (each tick rolls on its own); thorns and
+untagged damage never crit, and nothing the enemies do to the player crits.
 
 ## 6. Price
 
