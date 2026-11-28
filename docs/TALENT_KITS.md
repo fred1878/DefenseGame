@@ -32,15 +32,24 @@ do not move. Anything that changes what a node *does* gets its table row in
 
 ## Kairos — tempo and the battlefield's clock
 
-Kairos is the time tree: slows and stuns are its vocabulary, and its identity
-is that the player's own clock runs faster than the wave's. The data pass gave
-it the stat half of that; this pass gives it the clock.
+**Approved scope: time control with a Rewind capstone.** That is the whole of
+the approval. Kairos keeps slows and stuns as its vocabulary, its nodes keep
+their names, stations, ranks and chains, and the tree gets the clock it is
+named for, ending in a capstone that takes a moment back. No number for that
+kit has been agreed.
+
+**Everything numeric below is a draft** — proposed while writing this, not
+approved, to be decided in play. That covers the per-node behaviours of Second
+Chance, Still Field and Stopped Clock as well as every value in the draft
+tuning table: only "time control with a Rewind capstone" is agreed for now.
+The stat values already in `talents.json` are approved data and are not what
+this pass tunes.
 
 ### What the nodes say now, and what they need
 
 | Node | Station | Today | Kit |
 |------|---------|-------|-----|
-| Slowglass | I | 15% slow 20% / 0.8 s per rank | Keep the proc; slows from Kairos stack their duration (not their strength) with Bullet Time's |
+| Slowglass | I | 15% slow 20% / 0.8 s per rank | Keep the proc; Kairos slows sharing duration (not strength) with Bullet Time's is a proposal |
 | Long Second | I | +3% damage | Stat only; the "stretched second" reads through Rewind |
 | Sand | I | +4% move speed | Stat only |
 | Time Well | II | 10% stun 0.6 s per rank | Keep the proc |
@@ -51,27 +60,49 @@ it the stat half of that; this pass gives it the clock.
 | Drift | III | +8% move speed | Stat only; pick-one against Stutter stays control-vs-pace |
 | Echo Step | III | +3% damage, +3% attack speed | Stat only |
 | Sandglass | IV | −4% cooldowns per rank | Stat only; chains from Slowglass 2 |
-| Second Chance | IV | +12 max HP | **Behaviour:** once per night, a killing blow leaves the player at 1 HP and grants a short ward (0.8 s). Reuses the one-shot guard Survivor's Cheat Death will need |
-| Still Field | IV | +1 flat damage reduction per rank | **Behaviour:** the flat reduction doubles while the player has not moved for 0.6 s (standing is already a first-class state in the defense scene, and standing also gates the whole spell bar) |
+| Second Chance | IV | +12 max HP | **Behaviour (proposed):** refuses the player's first death of the night — the blow is survived instead of landing, plus a short ward. Would reuse the same one-shot guard Survivor's Cheat Death wants; the survival floor and ward length are drafts |
+| Still Field | IV | +1 flat damage reduction per rank | **Behaviour (proposed):** the flat reduction is larger while the player has stood still briefly (standing is already a first-class state in the defense scene, and it also gates the whole spell bar) |
 | Kairos' Due | IV | +5% spell power per rank | Stat only; chains from Long Second 2 |
 | Stolen Frame | IV | +6% attack speed | Stat only |
-| Rewind | V | +15 max HP, +2 flat reduction | **Behaviour (capstone):** on lethal damage, rewind the player to their HP from 3 s earlier, snap them back to where they stood then, and ward them for 1 s. Once per night. Chains into the same guard as Second Chance: whichever is learned, the first death is refused |
-| Stopped Clock | V | 25% stun 0.7 s | **Behaviour (capstone):** every 10 s the wave stops — all enemies within 260 px are stunned 0.7 s and their projectiles freeze for the same time. Pick-one against Rewind |
+| Rewind | V | +15 max HP, +2 flat reduction | **Behaviour (capstone, the approved part):** the night gives the last moment back instead of ending — the player's recent history is restored and the death refused, once per night. Whether that restores health only or health and position is a draft question |
+| Stopped Clock | V | 25% stun 0.7 s | **Behaviour (proposed, capstone):** on a timer the wave stops — nearby enemies are stunned and their projectiles hang with them. Pick-one against Rewind |
 | Due Time | V | −3% cooldowns, +3% damage per rank | Stat only |
 
 Attunement stays as shipped: I +4% move speed, II −3% cooldowns, III +4%
 attack speed.
 
+### Draft tuning (not approved)
+
+These are the values written into the plan by the agent. None has been agreed;
+they are here to be tried, judged in play and replaced.
+
+| Knob | Draft | Belongs to |
+|------|-------|------------|
+| Rewind window | 3 s | Rewind |
+| Rewind restores | health only | Rewind (whether position comes back too is undecided) |
+| Rewind ward | 1 s | Rewind |
+| Survival floor on a refused death | 1 HP | Second Chance (shared guard) |
+| Second Chance ward | 0.8 s | Second Chance |
+| Charges when both are learned | one refusal per night, shared | Second Chance + Rewind |
+| Still Field still time before the bonus | 0.6 s | Still Field |
+| Still Field multiplier | ×2 flat reduction | Still Field |
+| Stopped Clock cooldown | 10 s | Stopped Clock |
+| Stopped Clock radius | 260 px | Stopped Clock |
+| Stopped Clock stun | 0.7 s | Stopped Clock |
+| HP history sample rate | every 250 ms | Rewind plumbing (follows the window) |
+
 ### Engine work this needs
 
-1. **A short HP history.** Rewind needs the player's HP (and position) from
-   `windowMs` ago. A small ring buffer sampled every ~250 ms in the defense
-   tick (16 samples for 4 s) is enough; nothing persists between nights.
+1. **A short HP history.** Rewind needs the player's HP (and, if the draft keeps
+   it, position) from `windowMs` ago. A small ring buffer sampled in the
+   defense tick is enough for a few seconds; nothing persists between nights.
+   Both the sample rate and the window are drafts.
 2. **A one-shot "refuse death" guard.** `notePlayerHit` already sees every hit
    on the player, and the damage path knows when the killing blow lands. One
    guard serves Second Chance, Rewind and Survivor's Cheat Death: the first
-   lethal hit inside a night is converted to survival at 1 HP plus a ward, and
-   the ability's own payload (rewind to the stored snapshot) runs after.
+   lethal hit inside a night is converted to survival at a configured floor
+   plus a ward (floor and ward length are drafts), and the ability's own
+   payload (rewind to the stored snapshot) runs after.
 3. **New `TalentAbility` kinds** in `talentTypes.ts`:
    - `{ kind: "rewind"; windowMs: number; wardMs: number }`
    - `{ kind: "refuseDeath"; hpFloor: number; wardMs: number }` (Second Chance)
@@ -85,16 +116,16 @@ attack speed.
    `notePlayerHit`), the movement tick for Still Field, and the wave tick for
    Stopped Clock's timer.
 5. **Tests:** `talentAbilities.test.ts` (aggregation), `talentCombat.test.ts`
-   (rewind snapshot, guard fires once per night, Still Field doubling),
-   and one sim note — none of these behaviours is priced by the economy model,
-   so `power.ts` stays as it is and the tree reads a little weaker there than
-   in play, as Blade's Bloodthirsty already does.
+   (rewind snapshot, guard fires once per night, Still Field's still-time
+   bonus), and one sim note — none of these behaviours is priced by the
+   economy model, so `power.ts` stays as it is and the tree reads a little
+   weaker there than in play, as Blade's Bloodthirsty already does.
 
 ### Order for the pass
 
-1. HP history + refuse-death guard + `rewind` + `refuseDeath` (Second Chance,
-   Rewind). These two capstones are the tree's identity and the guard is
-   shared with Survivor, so it is the piece to get right first.
+1. HP history + refuse-death guard + `rewind` (Rewind is the approved
+   capstone) + `refuseDeath` (Second Chance). The guard is shared with
+   Survivor's Cheat Death, so it is the piece to get right first.
 2. `stillField` (Still Field).
 3. `timeStop` (Stopped Clock) — the only item that touches enemies and
    projectiles rather than the player.
@@ -129,7 +160,10 @@ Each already has the stat skeleton in `talents.json`.
 
 | Question | Why it matters |
 |----------|----------------|
-| Is 3 s the right Rewind window, and should it restore position? | Position restore is the strongest part; a 3 s snap-back can undo a deliberate dodge |
+| The draft Rewind window (3 s) and whether it restores position | Position restore is the strongest part, but a snap-back can undo a deliberate dodge; the window itself is a feel question for play |
 | Does Stopped Clock freeze projectiles or only enemies? | Frozen projectiles are the memorable half, but they need a clock the projectile runtime reads |
 | Do Second Chance and Rewind share one charge when both are learned? | They are on different rows (IV and V), so a build can have both; two refusals per night may be too much |
+| Is Still Field's bonus worth adding when standing still already powers the spell bar? | It stacks two reasons onto one play pattern, which may over-reward standing |
+
+Every value named in these questions is a draft from the table above.
 | Does Still Field reward standing still, when standing is also what the spell bar needs? | It stacks two reasons to stand, which may over-reward one play pattern |
