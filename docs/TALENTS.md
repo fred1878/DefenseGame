@@ -76,7 +76,8 @@ vocabulary the engine has today — stats, crit, procs, flat reduction — so ev
 node they list already does what its text says. Their kits (raising the dead,
 battlefield time control, real coin flips with a downside, the tank wage) land
 in the next pass; the nodes keep their names and flavour now and get their
-behaviour then. Defender is an empty stub: the tree is on the bar with a `SOON`
+behaviour then. [TALENT_KITS.md](./TALENT_KITS.md) records what the seven-tree
+pass shipped and the node-by-node plan for those kits, Kairos first. Defender is an empty stub: the tree is on the bar with a `SOON`
 chip and a card that says it is in progress, its learn button is hidden and its
 nodes are empty, so every pact pair that names it can still be drawn on the
 ring. The validator allows a tree with no nodes for exactly that case.
