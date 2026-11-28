@@ -393,7 +393,11 @@ describe("DataStore.loadTownBoot", () => {
     expect(store.talents.trees.map((t) => t.id)).toEqual([
       "blade",
       "marksman",
-      "sorcery",
+      "bonechoir",
+      "kairos",
+      "wager",
+      "survivor",
+      "defender",
     ]);
     expect(store.defenseDataReady).toBe(false);
     expect(Object.keys(store.enemies)).toHaveLength(0);

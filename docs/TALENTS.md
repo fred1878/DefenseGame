@@ -67,10 +67,19 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
 
 ## Current content
 
-Three trees ship (Blade, Marksman, Sorcery); the bar and the pact web are
-written for more, and a new tree costs only data. Ten to twenty nodes per
-tree, and a station row can hold up to five (Blade's and Sorcery's station IV
-do).
+Seven trees ship: Blade, Marksman, Bone Choir, Kairos, Wager, Survivor and
+Defender. A tree costs only data. Ten to twenty nodes per tree, and a station
+row can hold up to five (Blade's and Bone Choir's station IV do).
+
+Four of them (Bone Choir, Kairos, Wager, Survivor) are written against the
+vocabulary the engine has today — stats, crit, procs, flat reduction — so every
+node they list already does what its text says. Their kits (raising the dead,
+battlefield time control, real coin flips with a downside, the tank wage) land
+in the next pass; the nodes keep their names and flavour now and get their
+behaviour then. Defender is an empty stub: the tree is on the bar with a `SOON`
+chip and a card that says it is in progress, its learn button is hidden and its
+nodes are empty, so every pact pair that names it can still be drawn on the
+ring. The validator allows a tree with no nodes for exactly that case.
 
 ### Blade — melee, armour, sustain
 
@@ -110,34 +119,105 @@ the hit.
 
 Attunement: I +2 ranged damage · II +4% attack speed · III +5% weapon damage.
 
-### Sorcery — spells, elements, cooldowns
+### Bone Choir — frost, spell power, borrowed strength
 
-Three elements on the board by II, a pick-one pair at III with Echo beside it,
-one follow-up at IV for every choice made below, and three capstones at V.
+The caster tree now: spell power and frost at I–II, a cooldown/lifesteal
+pick-one at III, one follow-up at IV for every opener, and three capstones.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Arcane Study** 3: +8% spell power · **Kindling** 2: +12% fire damage · **Frostbite** 2: +12% frost damage |
-| II | **Focus** 2: −6% spell cooldowns · **Conduction** 2: +12% lightning damage · **Cinder** 2: +15% fire damage *(needs Kindling 2/2)* · **Runic Ward** 1: +10 max HP |
-| III | **Deep Winter** 1: +25% frost damage · **Overcharge** 1: +25% lightning damage — those two are pick-one · **Echo** 2: 10% chance per rank for a spell to repeat at 50% power |
-| IV | **Battle Trance** 2: +7% spell power · **Shatter** 1: +20% frost damage *(needs Deep Winter)* · **Surge** 1: +20% lightning damage *(needs Overcharge)* · **Emberheart** 1: +15% fire damage *(needs Cinder 2/2)* · **Quick Study** 2: −4% spell cooldowns *(needs Focus)* |
-| V | **Meteor Storm** 1: +15% spell power, +30% Meteor damage · **Rimebind** 1: −10% cooldowns, +20% frost damage *(needs Deep Winter)* — pick one · **Archmage** 3: +4% spell power, −2% cooldowns, no pick-one |
+| I | **Grave Touch** 2: +4% spell power · **Ossuary** 2: +5 armour · **Choir Initiate** 1: +6 max HP |
+| II | **Cold Hands** 2: +8% frost damage · **Marrow Gift** 2: +2% lifesteal · **Bone Armour** 2: +2 damage reduction · **Grave Gift** 1: +4 max HP |
+| III | **Dirge** 1: −5% spell cooldowns · **Requiem** 1: +4% lifesteal — those two are pick-one · **Chorus Master** 2: +4% attack speed |
+| IV | **Necrotic Bloom** 2: +8% frost damage *(needs Cold Hands 2/2)* · **Gravecall** 1: +6 armour *(needs Ossuary 2/2)* · **Bone Wall** 3: +1 damage reduction · **Deathless Vow** 1: +10 max HP *(needs Bone Armour 2/2)* · **Rite of Bones** 2: +5% damage *(needs Grave Touch 2/2)* |
+| V | **The Choir** 1: +10% damage, +8% frost damage · **Deathless** 1: +2 damage reduction, +8 max HP — pick one · **Kindred Bones** 3: +2% lifesteal, +2 armour |
 
-Attunement: I +5% spell power · II −4% spell cooldowns · III +8% spell power.
+Attunement: I +4% spell power · II +6 max HP · III +5% frost damage.
 
-Echo is the tree's runtime behaviour: a damaging or healing cast has a chance to
-resolve a second time at half power, rolled per cast and independently of a gear
-`spellEcho`, so both can fire on one cast. The chance scales with rank; the 50%
-power does not. Every other Sorcery node is a stat, and frost/fire/lightning
-bonuses multiply the spell's own element (`gearSpellDamageMult`).
+### Kairos — tempo and the battlefield's clock
+
+Movespeed and slows open the tree, stuns and attack speed sit at II, the
+pick-one at III trades control for pace, and the capstones are the two defensive
+answers plus the flat damage/cooldown ladder.
+
+| Station | Nodes |
+|---------|-------|
+| I | **Slowglass** 2: 15% chance to slow 20% for 0.8 s · **Long Second** 2: +3% damage · **Sand** 2: +4% move speed |
+| II | **Time Well** 2: 10% chance to stun 0.6 s · **De-sync** 2: +4% attack speed · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +8 max HP |
+| III | **Stutter** 1: 20% chance to stun 0.4 s · **Drift** 1: +8% move speed — those two are pick-one · **Echo Step** 2: +3% damage, +3% attack speed |
+| IV | **Sandglass** 2: −4% spell cooldowns *(needs Slowglass 2/2)* · **Second Chance** 1: +12 max HP *(needs Still Hour)* · **Still Field** 2: +1 damage reduction *(needs Time Well 2/2)* · **Kairos' Due** 2: +5% spell power *(needs Long Second 2/2)* · **Stolen Frame** 1: +6% attack speed *(needs De-sync 2/2)* |
+| V | **Rewind** 1: +15 max HP, +2 damage reduction · **Stopped Clock** 1: 25% chance to stun 0.7 s — pick one · **Due Time** 3: −3% spell cooldowns, +3% damage |
+
+Attunement: I +4% move speed · II −3% spell cooldowns · III +4% attack speed.
+
+### Wager — crit, and the house's cut
+
+Every node is crit chance, crit damage or raw damage, so the tree leans on the
+crit rolls the combat layer already makes (`critChancePct`, `critDamagePct`);
+the coin-flip downsides arrive with the kit.
+
+| Station | Nodes |
+|---------|-------|
+| I | **Loaded Dice** 2: +4% crit chance · **Copper Coin** 1: +3% damage · **Beginner's Luck** 2: +6% crit damage |
+| II | **Sharp Edge** 3: +3% crit chance · **Double or Nothing** 2: +10% crit damage · **House Odds** 2: +2% crit chance · **Lucky Coin** 1: +5% crit damage |
+| III | **Snake Eyes** 1: +12% crit damage · **Jackpot** 1: +6% crit chance — those two are pick-one · **Card Sharp** 2: +4% attack speed |
+| IV | **Roulette** 2: +5% crit chance *(needs Loaded Dice 2/2)* · **All In** 1: +15% crit damage *(needs Double or Nothing 2/2)* · **Wildcard** 2: +3% damage *(needs Copper Coin)* · **Oddsmaker** 2: +6% crit damage *(needs House Odds 2/2)* · **Loaded Deck** 2: +3% crit chance *(needs Beginner's Luck 2/2)* |
+| V | **The House Always Wins** 1: +8% crit chance, +10% crit damage · **Fate's Favour** 1: +4% crit chance, +1 damage reduction — pick one · **The Twenty-First** 3: +6% crit damage, +3% damage |
+
+Attunement: I +3% crit chance · II +8% crit damage · III +4% damage.
+
+### Survivor — armour, health, flat reduction
+
+The tank tree. It is the only place besides Blade's Ironclad that pays flat
+damage reduction, and it stacks it: Grit, Shieldwall and the capstones all
+add to the per-hit subtraction that lands after armour.
+
+| Station | Nodes |
+|---------|-------|
+| I | **Thick Hide** 3: +3 armour · **Endure** 2: +8 max HP · **Second Wind** 1: +1 damage reduction |
+| II | **Grit** 3: +1 damage reduction · **Iron Stomach** 2: +1% lifesteal · **Steady** 2: +4% move speed · **Tough** 1: +6 max HP |
+| III | **Last Stand** 1: +6% damage · **Unbowed** 1: +2 damage reduction — those two are pick-one · **Bulwark Stance** 2: +4 armour |
+| IV | **Regrowth** 2: +6 max HP *(needs Endure 2/2)* · **Shieldwall** 2: +1 damage reduction *(needs Second Wind)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Stubborn** 1: +8 armour *(needs Thick Hide 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* |
+| V | **Cheat Death** 1: +8 max HP, +2 damage reduction · **Undying Will** 1: +6 armour, +1 damage reduction — pick one · **Hold the Line** 3: +3 armour, +4 max HP |
+
+Attunement: I +4 armour · II +10 max HP · III +1 damage reduction.
+
+### Defender — the stub
+
+Defender ships empty on purpose: it is the tree the next pass fills. It takes a
+chip on the bar (marked `SOON`), opens a card that says it is in progress, hides
+`LEARN`, and offers no node taps. It still counts as a tree for the pacts, so
+its six pairs are drawn and gated like any other; earning one needs ranks on
+both sides, so a Defender pact waits for the tree to exist.
 
 ### Pacts
 
 | Pact | Pair | R1 (3 each) | R2 (6 each) | R3 (10 each) |
 |------|------|-------------|-------------|--------------|
 | **Skirmisher** | Blade + Marksman | +4% attack speed | +4% weapon damage | +6% weapon damage, +8% attack speed |
-| **Spellblade** | Blade + Sorcery | +8% spell power, +4% lifesteal | 20% chance to burn 4/s for 2 s on hit | +12% spell power, +6% lifesteal |
-| **Stormcaller** | Marksman + Sorcery | +2 ranged damage | +15% lightning damage | +10% spell power, +15% lightning damage |
+| **Bone Guard** | Blade + Bone Choir | +4 armour | +3% lifesteal, +8 max HP | +6 armour, +5% weapon damage |
+| **Second Cut** | Blade + Kairos | +5% attack speed | +6% weapon damage | +6% attack speed, −3% spell cooldowns |
+| **Gambler's Edge** | Blade + Wager | +4% crit chance | +10% crit damage | +5% crit chance, +3 melee damage |
+| **Hard to Kill** | Blade + Survivor | +10 max HP | +5 armour | +12 max HP, +3% lifesteal |
+| **Shield Wall** | Blade + Defender | +3 armour | +1 damage reduction | +5 armour, +8 max HP |
+| **Bone Arrows** | Marksman + Bone Choir | +2 ranged damage | +12% frost damage | +4 ranged damage, +10% frost damage |
+| **Bullet Time** | Marksman + Kairos | +5% attack speed | 20% chance to slow 25% for 1.2 s | +8% attack speed, +6% ranged range |
+| **Long Odds** | Marksman + Wager | +4% crit chance | +10% crit damage | +5% crit chance, +3 ranged damage |
+| **Last Quiver** | Marksman + Survivor | +8 max HP | +3 ranged damage, +3 armour | +10 max HP, +5% attack speed |
+| **Wall Watch** | Marksman + Defender | +8% ranged range | +3 ranged damage | +5 ranged damage, +4 armour |
+| **Grave Hour** | Bone Choir + Kairos | −4% spell cooldowns | +12% frost damage | −5% spell cooldowns, +6% spell power |
+| **Grave Gamble** | Bone Choir + Wager | +4% crit chance | +6% spell power, +8% crit damage | +5% crit chance, +10% frost damage |
+| **Undying Choir** | Bone Choir + Survivor | +10 max HP | +4% lifesteal | +12 max HP, +5 armour |
+| **Bone Rampart** | Bone Choir + Defender | +4 armour | +1 damage reduction, +5% spell power | +6 armour, +8 max HP |
+| **Fate's Clock** | Kairos + Wager | +4% crit chance | −4% spell cooldowns, +8% crit damage | +6% crit chance, +5% attack speed |
+| **Borrowed Time** | Kairos + Survivor | +10 max HP | +1 damage reduction | +12 max HP, +6% move speed |
+| **Still Wall** | Kairos + Defender | +4 armour | 20% chance to slow 30% for 1.5 s | +6 armour, +1 damage reduction |
+| **All In** | Wager + Survivor | +4% crit chance | +10% crit damage, +8 max HP | +5% crit chance, +1 damage reduction |
+| **House Edge** | Wager + Defender | +3% crit chance | +8% crit damage | +5% crit chance, +5 armour |
+| **Hold the Line** | Survivor + Defender | +4 armour | +10 max HP | +6 armour, +1 damage reduction |
+
+All 21 pairs of the seven trees are on the ring; the gates are the same
+3/6/10 ladder, paid in ranks on both trees.
 
 ## The screen
 
@@ -153,7 +233,8 @@ pill) and **maxed**. Selecting a chained node pulses the card line naming the
 parent it needs, with its rank.
 
 The pact screen is a ring: trees on the rim, one chord per pair, the pact's gem
-at each midpoint (28 px drawn, 40 px touch), gold once the pact has a rank.
+on one of two inner rings (28 px drawn, 40 px touch) so 21 of them do not pile
+up at the centre; gold once the pact has a rank.
 Tapping a gem opens its card: tag, name, rank, the three gate lines and the
 effect at the current rank.
 
@@ -174,10 +255,12 @@ effect at the current rank.
 
 Profiles spend one rank at a time on whatever raises their own score most, and
 stay in their tree first: melee/tank/sustain/wall-turtle → Blade, ranged →
-Marksman, spell-caster → Sorcery, everyone else → the whole set. When the
-preferred tree has nothing learnable the profile falls back to the rest. Turn
+Marksman, spell-caster → Bone Choir. A profile with no branch of its own
+(balanced, walls-first, potion-hoarder and the rest) spends in the two core
+trees, Blade and Marksman; the newer trees are opt-in through `talentBranches`,
+so the generic profiles keep measuring the builds they are named for. Turn
 talents off with `--no-talents` to compare. The school builds
-(`npm run sim:fights -- --schools …`) rebuild the save as a Sorcery build and
+(`npm run sim:fights -- --schools …`) rebuild the save as a Bone Choir build and
 trim anything the row ladder no longer allows. See
 [ECONOMY_SIM.md](./ECONOMY_SIM.md).
 

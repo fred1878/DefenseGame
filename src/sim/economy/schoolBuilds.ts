@@ -26,9 +26,9 @@ import { type ElementBar, elementBar } from "./spellBars";
  *   weapon proc), rolled at the same point of the new affix's tier for the
  *   item level as the old roll. With no legal unused pick the old affix
  *   stays, so no item carries an affix twice.
- * - Talents: Sorcery first (Arcane Study 3, Kindling 2, the school's station-3
- *   node, Focus 2, Meteor Storm 1); points left over keep the save's other
- *   talents, dropping the deepest stations first.
+ * - Talents: Bone Choir first (Grave Touch 2, Ossuary 2, Choir Initiate 1,
+ *   Cold Hands 2, the school's station-3 node, The Choir 1); points left over
+ *   keep the save's other talents, dropping the deepest stations first.
  * - Bar: the school's element bar (spellBars.ELEMENT_BARS).
  */
 export type School = "fire" | "frost" | "lightning";
@@ -40,8 +40,7 @@ type SchoolSpec = {
   /** Spells for of Mastery / of Quickening, used in turn. */
   mastery: SpellId[];
   quickening: SpellId[];
-  /** Sorcery tier-3 pick (pick one). Fire has no fire node there, so it
-   * takes Overcharge only to reach Focus and Meteor Storm. */
+  /** Caster tree's tier-3 pick (pick one). Every school takes Dirge. */
   tier3: string;
 };
 
@@ -52,7 +51,7 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
     suffixes: ["of_mastery", "of_quickening", "of_embers"],
     mastery: ["cone_of_fire", "flamestrike", "combustion", "fire_nova"],
     quickening: ["fire_nova", "flamestrike", "combustion", "arc_bomb"],
-    tier3: "overcharge",
+    tier3: "dirge",
   },
   frost: {
     bar: "frost",
@@ -60,7 +59,7 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
     suffixes: ["of_quickening", "of_mastery", "of_frost"],
     mastery: ["blizzard"],
     quickening: ["cone_of_cold", "deep_freeze", "frost_nova"],
-    tier3: "deep_winter",
+    tier3: "dirge",
   },
   lightning: {
     bar: "lightning",
@@ -68,7 +67,7 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
     suffixes: ["of_mastery", "of_quickening", "of_thunder"],
     mastery: ["chain_lightning", "lightning_bolt"],
     quickening: ["chain_lightning", "lightning_bolt"],
-    tier3: "overcharge",
+    tier3: "dirge",
   },
 };
 
@@ -175,13 +174,15 @@ export function schoolTalents(
   school: School,
 ): SaveTalents {
   let left = Object.values(talents.ranks).reduce((a, b) => a + b, 0);
-  const sorcery = catalog.trees.find((t) => t.id === "sorcery");
+  // The caster school spends in Bone Choir (spell power, frost, cooldowns).
+  const caster = catalog.trees.find((t) => t.id === "bonechoir");
   const path: [string, number][] = [
-    ["arcane_study", 3],
-    ["kindling", 2],
+    ["grave_touch", 2],
+    ["ossuary", 2],
+    ["choir_initiate", 1],
+    ["cold_hands", 2],
     [SCHOOLS[school].tier3, 1],
-    ["focus", 2],
-    ["meteor_storm", 1],
+    ["the_choir", 1],
   ];
   const ranks: Record<string, number> = {};
   for (const [id, max] of path) {
@@ -189,10 +190,10 @@ export function schoolTalents(
     if (n > 0) ranks[id] = n;
     left -= n;
   }
-  const sorceryIds = new Set(sorcery?.nodes.map((n) => n.id) ?? []);
+  const casterIds = new Set(caster?.nodes.map((n) => n.id) ?? []);
   const others: Rank[] = catalog.trees.flatMap((tree, t) =>
     tree.nodes
-      .filter((n) => !sorceryIds.has(n.id))
+      .filter((n) => !casterIds.has(n.id))
       .flatMap((n) =>
         Array.from({ length: talents.ranks[n.id] ?? 0 }, () => ({
           tree: t,

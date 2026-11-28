@@ -267,9 +267,8 @@ function normalizeTree(raw: unknown, path: string): TalentTreeDef {
   const nodes = requireArray(row.nodes, `${path}.nodes`).map((n, i) =>
     normalizeNode(n, `${path}.nodes[${i}]`),
   );
-  if (nodes.length === 0) {
-    throw new ConfigLoadError(`Expected at least one node at ${path}.nodes`);
-  }
+  // An empty tree is a stub in progress: it ships a chip and a "coming soon"
+  // card, and can be a pact partner, but nothing can be learned in it.
   return {
     id: requireString(row.id, `${path}.id`),
     name: requireString(row.name, `${path}.name`),

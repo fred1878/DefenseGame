@@ -61,6 +61,7 @@ import {
   layoutTalentBoard,
   TALENT_LAYOUT as L,
 } from "../talentPanel/talentPanelLayout";
+import { fitText } from "../gearPanel/dgPanelKit";
 import { createTouchButton } from "../touch/touchButton";
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 import { rerenderTextsWhenFontReady, uiTextStyle } from "../layout/uiTextStyle";
@@ -317,12 +318,18 @@ export class TalentPanel {
     this.root.add([this.learnBtn.container, this.resetBtn.container]);
 
     const remembered = scene.registry.get(REGISTRY_TREE);
-    const firstTree = catalog.trees[0]!;
-    this.selectedTreeId =
-      catalog.trees.find((t) => t.id === remembered)?.id ?? firstTree.id;
+    // A stub tree has no nodes: open on a tree that has something to read.
+    const filled = catalog.trees.filter((t) => t.nodes.length > 0);
+    const rememberedTree = catalog.trees.find((t) => t.id === remembered);
+    const firstTree =
+      rememberedTree && rememberedTree.nodes.length > 0
+        ? rememberedTree
+        : (filled[0] ?? catalog.trees[0]!);
+    this.selectedTreeId = firstTree.id;
     this.selectedNodeId =
       firstTree.nodes.find((n) => n.station === 1)?.id ??
-      firstTree.nodes[0]!.id;
+      firstTree.nodes[0]?.id ??
+      "";
     this.selectedPactId = catalog.pacts[0]?.id ?? "";
 
     ensureTalentIcons(scene);
@@ -616,22 +623,29 @@ export class TalentPanel {
         g.strokeRoundedRect(x, L.barY, w, L.barH, 10);
         this.add(this.barLayer, g);
       }
-      this.layerText(
+      // Seven chips leave ~65px each: shrink the name and clip it to the chip.
+      const compact = total > 4;
+      const name = this.layerText(
         this.barLayer,
         x + 10,
         L.barY + 8,
-        tree.name,
-        14,
+        "",
+        compact ? 11 : 14,
         selected ? DG.goldBrightText : DG.textSecondary,
         { fontFamily: PIXEL_FONT },
       );
+      fitText(name, tree.name, w - 16);
       const tier = attunement.get(tree.id);
       this.layerText(
         this.barLayer,
         x + 10,
         L.barY + 26,
-        `${spent} PTS · ${tier ? `${tier.tier}/${tier.maxTier}` : "0/3"}`,
-        10,
+        tree.nodes.length === 0
+          ? "SOON"
+          : compact
+            ? `${spent} · ${tier ? `${tier.tier}/${tier.maxTier}` : "0/3"}`
+            : `${spent} PTS · ${tier ? `${tier.tier}/${tier.maxTier}` : "0/3"}`,
+        compact ? 9 : 10,
         selected ? DG.goldText : DG.textMuted,
       );
       this.tap(
@@ -679,6 +693,32 @@ export class TalentPanel {
         { fontFamily: PIXEL_FONT },
       ).setOrigin(0.5);
     });
+
+    // A name may use the gap to its nearest neighbour in the same station row:
+    // a five-wide row leaves about one column per name, so a longer name is
+    // cut rather than run into the name beside it.
+    const labelW = new Map<string, number>();
+    for (const station of new Set(tree.nodes.map((n) => n.station))) {
+      const row = tree.nodes
+        .filter((n) => n.station === station)
+        .map((n) => ({
+          id: n.id,
+          x: layout.nodes.find((l) => l.id === n.id)?.x,
+        }))
+        .filter((n): n is { id: string; x: number } => typeof n.x === "number")
+        .sort((a, b) => a.x - b.x);
+      row.forEach((node, i) => {
+        const left = i > 0 ? node.x - row[i - 1]!.x : Number.POSITIVE_INFINITY;
+        const right =
+          i < row.length - 1
+            ? row[i + 1]!.x - node.x
+            : Number.POSITIVE_INFINITY;
+        labelW.set(
+          node.id,
+          Math.max(56, Math.min(left, right, L.nodeStep) - 6),
+        );
+      });
+    }
 
     for (const node of tree.nodes) {
       const slot = layout.nodes.find((n) => n.id === node.id);
@@ -741,10 +781,13 @@ export class TalentPanel {
           : state === "rowLocked"
             ? DG.textMuted
             : DG.textSecondary,
-        { align: "center", wordWrap: { width: 100 }, fontFamily: PIXEL_FONT },
+        { align: "center", fontFamily: PIXEL_FONT },
       ).setOrigin(0.5, 0);
+      // One line, cut to a column's width: a full station row can put two long
+      // names side by side, and shorter names keep both readable.
+      fitText(label, node.name, labelW.get(node.id) ?? L.nodeStep);
       // Keep the name inside the board even on the outermost columns.
-      const half = Math.max((label.width || 0) / 2, 20);
+      const half = Math.max((label.width || 0) / 2, 28);
       label.x = Math.min(
         Math.max(slot.x, L.pad + half),
         GAME.width - L.pad - half,
@@ -866,6 +909,41 @@ export class TalentPanel {
 
   // ------------------------------------------------------------ detail card
 
+  /** Empty tree (Defender): a chip exists, but nothing can be learned yet. */
+  private stubSheet(left: number, top: number): void {
+    const tree = this.tree();
+    this.layerText(
+      this.sheetLayer,
+      left,
+      top,
+      tree.name.toUpperCase(),
+      10,
+      DG.gold,
+      {
+        fontFamily: PIXEL_FONT,
+      },
+    );
+    this.layerText(
+      this.sheetLayer,
+      left,
+      top + 18,
+      "In progress",
+      24,
+      DG.text,
+      {
+        fontFamily: PIXEL_FONT,
+      },
+    ).setFontStyle("bold");
+    this.layerText(
+      this.sheetLayer,
+      left,
+      top + 52,
+      "This tree is not written yet.",
+      12,
+      DG.textMuted,
+    );
+  }
+
   private buildSheet(talents: SaveTalents): void {
     this.clearLayer(this.sheetLayer);
     const left = L.pad + 16;
@@ -888,7 +966,10 @@ export class TalentPanel {
       return;
     }
     const loc = findTalent(this.catalog, this.selectedNodeId);
-    if (!loc) return;
+    if (!loc) {
+      this.stubSheet(left, top);
+      return;
+    }
     const tree = loc.tree;
     this.layerText(
       this.sheetLayer,
@@ -1112,7 +1193,8 @@ export class TalentPanel {
     this.scene.registry.set(REGISTRY_TREE, id);
     const tree = this.catalog.trees.find((t) => t.id === id);
     const first = tree?.nodes.find((n) => n.station === 1) ?? tree?.nodes[0];
-    if (first) this.selectedNodeId = first.id;
+    // A stub tree clears the selection so the card can say it is in progress.
+    this.selectedNodeId = first?.id ?? "";
     this.view = "tree";
     this.resetArmed = false;
     this.statusText.setText("");
@@ -1228,7 +1310,9 @@ export class TalentPanel {
       ? talentRank(talents, loc.node.id) >= loc.node.maxRank
       : true;
     this.learnBtn.setLabel(maxed ? "MAXED" : "LEARN · 1 VIGIL");
-    this.learnBtn.container.setVisible(this.view === "tree");
+    this.learnBtn.container.setVisible(
+      this.view === "tree" && this.tree().nodes.length > 0,
+    );
     this.learnBtn.container.setAlpha(learnable ? 1 : DISABLED_ALPHA);
     this.resetBtn.setLabel(this.resetArmed ? "CONFIRM RESET" : "RESET · FREE");
     this.resetBtn.container.setAlpha(

@@ -4,6 +4,8 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { talentFixture } from "../../test/talentFixture";
+import { getTalentCatalog } from "../../talents/talentCatalog";
+import type { TalentCatalog } from "../../talents/talentTypes";
 import { TalentPanel } from "./TalentPanel";
 import { talentIconKey } from "../talentPanel/talentIcons";
 
@@ -22,7 +24,7 @@ function textOf(t: FakeGameObject): string {
 
 function openPanel(
   init: Partial<SaveGame> = {},
-  opts: { textures?: string[]; fonts?: unknown } = {},
+  opts: { textures?: string[]; fonts?: unknown; catalog?: TalentCatalog } = {},
 ) {
   let save: SaveGame = {
     ...createNewSave(),
@@ -49,7 +51,7 @@ function openPanel(
     () => save,
     onChange,
     onDismiss,
-    talentFixture(),
+    opts.catalog ?? talentFixture(),
   );
   const ui = panel as unknown as Internals;
   const tap = (c: FakeGameObject) => {
@@ -168,6 +170,24 @@ describe("TalentPanel", () => {
     p.scene.input.emit("pointerdown", fakePointer(node.x, node.y, 7));
     p.scene.input.emit("pointerup", fakePointer(node.x, node.y, 7));
     expect(p.panel.selectedTalentId()).toBe("a2x");
+  });
+
+  it("shows seven chips and leaves the Defender stub unlearnable", () => {
+    const p = openPanel({}, { catalog: getTalentCatalog() });
+    const chips = Object.keys(p.panel.e2eTapTargets()).filter((k) =>
+      k.startsWith("talents-tree-"),
+    );
+    expect(chips).toHaveLength(7);
+    const stub = p.panel.e2eTapTargets()["talents-tree-defender"]!;
+    p.scene.input.emit("pointerdown", fakePointer(stub.x, stub.y, 1));
+    p.scene.input.emit("pointerup", fakePointer(stub.x, stub.y, 1));
+    expect(p.panel.selectedTree()).toBe("defender");
+    // No nodes to select or learn until the tree is written.
+    expect(
+      Object.keys(p.panel.e2eTapTargets()).filter((k) =>
+        k.startsWith("talents-node-"),
+      ),
+    ).toHaveLength(0);
   });
 
   it("switches to the pact web and back", () => {
