@@ -2,7 +2,7 @@ import type { Damageable } from "../combat/rules/DamageSystem";
 import { applyHealAmount } from "../combat/rules/SpellEffects";
 import type { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import { gearWeaponProcs, takeLifestealHeal } from "./gearRuntime";
-import type { Rng } from "./rng";
+import type { Rng } from "../core/rng";
 
 /** Lifesteal and on-hit procs after a weapon (melee or ranged auto-attack) hit. */
 export function applyWeaponHitEffects(opts: {

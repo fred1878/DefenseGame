@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { createFrameAnim } from "./frameAnimations";
 
 /** Smoke Effect 01 — Peter-approved combat FX under `public/assets/combat/fx/smoke/`. */
 
@@ -47,30 +48,16 @@ export function smokeFxPackLoaded(scene: Phaser.Scene): boolean {
 }
 
 export function registerSmokeFxAnimations(scene: Phaser.Scene): void {
-  const createOnce = (
-    key: string,
-    texture: string,
-    start: number,
-    end: number,
-    frameRate: number,
-  ) => {
-    if (!scene.textures.exists(texture) || scene.anims.exists(key)) return;
-    scene.anims.create({
-      key,
-      frames: scene.anims.generateFrameNumbers(texture, { start, end }),
-      frameRate,
-      repeat: 0,
-    });
-  };
-
-  createOnce(
+  createFrameAnim(
+    scene,
     SMOKE_FX_ANIM.chargeStart,
     SMOKE_FX_TEXTURE.smokeA,
     0,
     SMOKE_FX_A_FRAME_COUNT - 1,
     SMOKE_FX_A_FRAME_RATE,
   );
-  createOnce(
+  createFrameAnim(
+    scene,
     SMOKE_FX_ANIM.lobImpact,
     SMOKE_FX_TEXTURE.smokeB,
     0,

@@ -2,19 +2,14 @@ import type Phaser from "phaser";
 import { PALETTE, PALETTE_CSS } from "../theme/uiPalette";
 import type { DataStore } from "../../core/data/DataStore";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
-import type { ModalInputLease } from "../../input/modalBackdrop";
 import { listPlayableDefenseEnemyIds } from "../../systems/endlessEnemyRoster";
 import {
   clampEndlessConcurrent,
   ENDLESS_CONCURRENT_MIN,
 } from "../../core/endlessLimits";
-import { sumChallengeRating } from "../../systems/challengeRating";
-import {
-  paintRosterRowSelection,
-  setRosterStartEnabled,
-} from "./rosterPanelShared";
+import { paintRosterRowSelection } from "./rosterPanelShared";
+import { RosterPanelBase, type RosterChallengeRow } from "./rosterPanelBase";
 import type { ScreenRect } from "../layout/screenLayout";
-import type { createTouchButton } from "../touch/touchButton";
 import {
   paintUiRoundedRect,
   type UiRoundedRect,
@@ -37,32 +32,23 @@ import {
 
 /**
  * Town overlay: multi-select foes, per-type concurrent caps, then start endless defense.
- * UI build, list scrolling and e2e helpers live in `ui/endlessMode/`.
+ * UI build, list scrolling and e2e helpers live in `ui/endlessMode/`; selection,
+ * challenge rating and teardown come from `RosterPanelBase`.
  */
-export class EndlessModePanel {
-  private readonly store: DataStore;
-  private readonly root: Phaser.GameObjects.Container;
+export class EndlessModePanel extends RosterPanelBase {
   private readonly rows: EnemyRow[];
   private readonly layout: EndlessListLayout;
-  private readonly selectedIds = new Set<string>();
   private readonly caps = new Map<string, number>();
-  private startBtn: ReturnType<typeof createTouchButton> | null = null;
-  private closeBtn: ReturnType<typeof createTouchButton> | null = null;
-  private challengeRatingText!: Phaser.GameObjects.Text;
   private readonly onStart: (
     selections: EndlessRunSelection[],
     infiniteHp: boolean,
   ) => void;
-  private readonly onDismiss: (() => void) | undefined;
-  private readonly modalLease: ModalInputLease;
-  private tornDown = false;
   private infiniteHp = true;
   private infiniteHpBg!: UiRoundedRect;
   private infiniteHpCheck!: Phaser.GameObjects.Text;
   private infiniteHpRowY = 0;
   private readonly challengeRatingY: number;
   private readonly startButtonY: number;
-  private readonly maskGraphics: Phaser.GameObjects.Graphics;
   private readonly scroll: EndlessModePanelScroll;
   private readonly listViewport: Phaser.GameObjects.Rectangle;
   private readonly scrollTrack: Phaser.GameObjects.Rectangle;
@@ -74,9 +60,8 @@ export class EndlessModePanel {
     onStart: (selections: EndlessRunSelection[], infiniteHp: boolean) => void,
     onDismiss?: () => void,
   ) {
-    this.store = store;
+    super(store, onDismiss);
     this.onStart = onStart;
-    this.onDismiss = onDismiss;
 
     const enemyIds = listPlayableDefenseEnemyIds(store);
     if (enemyIds.length === 0) enemyIds.push("grunt");
@@ -130,13 +115,24 @@ export class EndlessModePanel {
     });
 
     const first = enemyIds[0];
-    if (first) this.selectedIds.add(first);
+    if (first) this.selectOnly(first);
     this.refreshSelection();
     this.refreshStartButton();
     this.refreshChallengeRating();
     this.refreshInfiniteHpVisuals();
     scroll.applyScroll(0);
     scroll.bindWheel();
+  }
+
+  protected challengeRows(): RosterChallengeRow[] {
+    return this.buildSelections().map((s) => ({
+      enemyId: s.enemyId,
+      count: s.concurrentCap,
+    }));
+  }
+
+  protected teardownScroll(): void {
+    this.scroll.destroy();
   }
 
   private bumpCap(enemyId: string, delta: number): void {
@@ -148,46 +144,22 @@ export class EndlessModePanel {
     this.refreshChallengeRating();
   }
 
-  private refreshChallengeRating(): void {
-    const rows = this.buildSelections().map((s) => ({
-      enemyId: s.enemyId,
-      count: s.concurrentCap,
-    }));
-    const total = sumChallengeRating(this.store, rows);
-    this.challengeRatingText.setText(`Challenge rating: ${total}`);
-  }
-
   private buildSelections(): EndlessRunSelection[] {
-    return [...this.selectedIds].map((enemyId) => ({
+    return this.selected.map((enemyId) => ({
       enemyId,
       concurrentCap: this.caps.get(enemyId) ?? ENDLESS_CONCURRENT_MIN,
     }));
   }
 
-  private toggleSelect(enemyId: string): void {
-    if (this.selectedIds.has(enemyId)) {
-      this.selectedIds.delete(enemyId);
-    } else {
-      this.selectedIds.add(enemyId);
-    }
-    this.refreshSelection();
-    this.refreshStartButton();
-    this.refreshChallengeRating();
-  }
-
-  private refreshSelection(): void {
+  protected refreshSelection(): void {
     for (const row of this.rows) {
-      const on = this.selectedIds.has(row.enemyId);
+      const on = this.isSelected(row.enemyId);
       paintRosterRowSelection(row, on);
       row.capBg.setStrokeStyle(2, on ? PALETTE.zinc600 : PALETTE.zinc700);
       row.capMinus.setAlpha(on ? 1 : 0.65);
       row.capPlus.setAlpha(on ? 1 : 0.65);
       row.capValue.setAlpha(on ? 1 : 0.65);
     }
-  }
-
-  private refreshStartButton(): void {
-    setRosterStartEnabled(this.startBtn, this.selectedIds.size > 0);
   }
 
   private refreshInfiniteHpVisuals(): void {
@@ -207,25 +179,12 @@ export class EndlessModePanel {
     this.refreshInfiniteHpVisuals();
   }
 
-  destroy(): void {
-    if (this.tornDown) return;
-    this.tornDown = true;
-    this.modalLease.release();
-    this.scroll.destroy();
-    if (this.maskGraphics.active) this.maskGraphics.destroy();
-    if (this.startBtn?.container.active) this.startBtn.container.destroy();
-    if (this.closeBtn?.container.active) this.closeBtn.container.destroy();
-    if (this.root.active) this.root.destroy();
-    this.onDismiss?.();
-  }
-
   e2eSelectedEnemyId(): string | null {
-    const first = [...this.selectedIds][0];
-    return first ?? null;
+    return this.selected[0] ?? null;
   }
 
   e2eSelectedEnemyIds(): string[] {
-    return [...this.selectedIds].sort();
+    return [...this.selected].sort();
   }
 
   e2eRosterEnemyIds(): string[] {
@@ -297,8 +256,7 @@ export class EndlessModePanel {
     this.caps.set(enemyId, defaultCap);
     const row = this.rows.find((r) => r.enemyId === enemyId);
     row?.capValue.setText(`${defaultCap}`);
-    this.selectedIds.clear();
-    this.selectedIds.add(enemyId);
+    this.selectOnly(enemyId);
     this.refreshSelection();
     this.refreshChallengeRating();
     this.e2eSetInfiniteHp(infiniteHp);

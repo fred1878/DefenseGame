@@ -11,10 +11,8 @@ import {
 } from "../../core/save/saveSlots";
 import { INPUT_MODALITY } from "../../input/inputModality";
 import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
-import {
-  createTouchButton,
-  interactiveObjectScreenRect,
-} from "../touch/touchButton";
+import { createTouchButton } from "../touch/touchButton";
+import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 import { uiTextStyle } from "../layout/uiTextStyle";
 import {
   applyDeleteResult,
@@ -259,13 +257,11 @@ export class SaveMenuPanel {
     this.onDismiss?.();
   }
 
-  e2eTapTargets(): Record<string, { x: number; y: number }> {
-    const out: Record<string, { x: number; y: number }> = {};
+  e2eTapTargets(): E2eTapTargets {
+    const out: E2eTapTargets = {};
     const add = (id: string, btn: SaveMenuButton): void => {
       if (!btn.container.visible) return;
-      const r = interactiveObjectScreenRect(btn.container);
-      if (!r) return;
-      out[id] = { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      addButtonTapTarget(out, id, btn.container);
     };
     add("save-menu-save", this.saveBtn);
     add("save-menu-load", this.loadBtn);
