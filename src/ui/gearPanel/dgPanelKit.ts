@@ -27,7 +27,7 @@ import {
   DG_TITLE_FONT,
   hexToInt,
 } from "../theme/dgTheme";
-import type { TileView } from "./gearPanelView";
+import type { StatPart, TileView } from "./gearPanelView";
 import type { ActionStyle } from "./shopPanelView";
 
 export type BoxStyle = {
@@ -423,6 +423,13 @@ export class DgKit {
           rarity.lineStyle(2, c, 1);
           rarity.strokeRect(x + 7, y + 7, size - 14, size - 14);
         }
+        if (view?.glow) {
+          const glow = hexToInt(view.color);
+          rarity.lineStyle(4, glow, 0.16);
+          rarity.strokeRoundedRect(x - 4, y - 4, size + 8, size + 8, 12);
+          rarity.lineStyle(2, glow, 0.45);
+          rarity.strokeRoundedRect(x - 1, y - 1, size + 2, size + 2, 9);
+        }
         const iconName = view?.icon ?? opts.emptyIcon ?? "sparkles";
         this.setIcon(icon, iconName, iconPx);
         icon?.setAlpha(empty ? 0.16 : opts.dim ? 0.3 : 1);
@@ -667,6 +674,63 @@ export class DgKit {
         originY: 0.5,
       }),
     };
+  }
+}
+
+/**
+ * Halo behind an item name whose item rolled two or more top-5% affixes, in
+ * `color` (the item's rarity colour; `on` false clears it). Pixel text
+ * shadow, so it works in every renderer.
+ */
+export function setTextGlow(
+  t: Phaser.GameObjects.Text,
+  color: string,
+  on: boolean,
+): void {
+  if (on) {
+    t.setShadow(0, 0, color, 10, false, true);
+  } else {
+    t.setShadow(0, 0, "#000000", 0, false, false);
+  }
+}
+
+/**
+ * Lay a one-line stat entry (card / night-drop row) out left to right, trimming
+ * the run that no longer fits and hiding the ones after it. Plain runs fall
+ * back to `baseColor`; rolled runs keep their own colour and boldness.
+ */
+export function layoutRuns(
+  runs: readonly Phaser.GameObjects.Text[],
+  parts: readonly StatPart[],
+  x: number,
+  y: number,
+  right: number,
+  baseColor: string,
+): void {
+  let px = x;
+  let cut = false;
+  for (let i = 0; i < runs.length; i++) {
+    const t = runs[i]!;
+    const part = parts[i];
+    if (!part || cut || px >= right) {
+      t.setVisible(false);
+      continue;
+    }
+    t.setPosition(px, y)
+      .setColor(part.color ?? baseColor)
+      .setFontStyle(part.bold ? "bold" : "normal")
+      .setVisible(true);
+    fitText(t, part.text, right - px);
+    px += t.width || 0;
+    // A trimmed run ends in "…", so nothing after it can fit either.
+    cut = t.text !== part.text;
+  }
+  // A separator whose stat did not fit would dangle at the end of the line.
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const t = runs[i]!;
+    if (!t.visible) continue;
+    if (/^[\s·]+$/.test(t.text)) t.setVisible(false);
+    break;
   }
 }
 

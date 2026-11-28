@@ -10,6 +10,8 @@ import { goldAfterRow, type CompareRow } from "../../gear/gearCompare";
 import { bagItems } from "../../gear/inventory";
 import { createBaseItem } from "../../gear/itemGen";
 import { resolveItem } from "../../gear/itemStats";
+import { displayItemLevel } from "../../gear/gearText";
+import type { GearCatalog } from "../../gear/gearTypes";
 import {
   blacksmithAt,
   nextBlacksmithUnlock,
@@ -40,13 +42,18 @@ import {
   draftItemCompare,
   type DetailPill,
   itemDetailLines,
-  itemKeyStat,
+  itemEffectLines,
+  itemKeyStatParts,
+  itemStatText,
+  itemRolledLines,
   itemStatPills,
   itemSubline,
   itemTile,
   itemTypeShort,
+  perfectAffixGlow,
   ownedItemCompare,
   type DetailLine,
+  type StatPart,
   type TileView,
 } from "./gearPanelView";
 import { shopUpgradeInfo } from "./shopPanelLogic";
@@ -59,9 +66,13 @@ export type ShopCardView = {
   tile: TileView;
   name: string;
   nameColor: string;
+  /** Halo behind the name: two or more top-5% affixes. */
+  glow?: boolean;
   meta: string;
   metaColor: string;
   stat: string;
+  /** Stat line segments with roll-quality colours (falls back to `stat`). */
+  statParts?: StatPart[];
   price: string;
   priceColor: string;
   selected: boolean;
@@ -134,6 +145,7 @@ function entryCard(
   save: SaveGame,
   selected: boolean,
   selling: boolean,
+  catalog: GearCatalog,
   policy?: EconomyPolicy,
 ): ShopCardView {
   const price = entry.price;
@@ -165,14 +177,17 @@ function entryCard(
     };
   }
   const r = entry.item;
+  const statParts = itemKeyStatParts(catalog, r);
   return {
     key: entry.key,
     tile: itemTile(r),
     name: r.name,
     nameColor: r.rarity.color,
-    meta: `${itemTypeShort(r.base.type)} · ilvl ${r.item.itemLevel}${left}`,
+    ...(perfectAffixGlow(r) ? { glow: true } : {}),
+    meta: `${itemTypeShort(r.base.type)} · ilvl ${displayItemLevel(r)}${left}`,
     metaColor: DG_THEME.textSecondary,
-    stat: itemKeyStat(r),
+    stat: statParts.map((p) => p.text).join(""),
+    statParts,
     price: priceText,
     priceColor,
     selected,
@@ -190,7 +205,7 @@ export function shopCards(
   const selectedKey = selling ? state.selectedUid : state.selectedOffer;
   const policy = shopEconomyPolicy(ctx);
   return listEntries(ctx, save, state).map((e) =>
-    entryCard(e, save, e.key === selectedKey, selling, policy),
+    entryCard(e, save, e.key === selectedKey, selling, ctx.catalog, policy),
   );
 }
 
@@ -283,7 +298,7 @@ export function lockedCards(
         tile: { ...itemTile(r), color: DG_THEME.borderIron },
         name: r.name,
         nameColor: DG_THEME.textMuted,
-        stat: itemKeyStat(r),
+        stat: itemStatText(ctx.catalog, r),
       });
     });
   return out.slice(0, max);
@@ -330,6 +345,8 @@ export type DetailView = {
   tile: TileView | null;
   name: string;
   nameColor: string;
+  /** Halo behind the name: two or more top-5% affixes. */
+  glow?: boolean;
   subline: string;
   /** Compact stat chips (shop buy detail). */
   pills: DetailPill[];
@@ -430,12 +447,15 @@ export function shopDetail(
   d.tile = itemTile(r);
   d.name = r.name;
   d.nameColor = r.rarity.color;
+  d.glow = perfectAffixGlow(r);
   d.subline = itemSubline(r);
   if (selling) {
     d.lines = itemDetailLines(ctx.catalog, r);
   } else {
     d.pills = itemStatPills(r);
-    d.lines = [];
+    // Buying: base stats stay as pills, then rolled affixes (roll colours) and
+    // gear-mechanic uniques list their effects.
+    d.lines = [...itemRolledLines(ctx.catalog, r), ...itemEffectLines(r)];
   }
   const cmp = selling
     ? ownedItemCompare(ctx.catalog, save.gear, entry.key)

@@ -9,6 +9,7 @@ import {
   equipSlotsForType,
   rollItem,
   rollRarity,
+  uniqueChanceFor,
 } from "./itemGen";
 import { createRng } from "./rng";
 
@@ -152,6 +153,25 @@ describe("itemGen", () => {
     });
   });
 
+  it("scales the unique chance by where the roll came from", () => {
+    const c: GearCatalog = {
+      ...catalog,
+      uniqueChanceByRarity: { ...catalog.uniqueChanceByRarity, magic: 20 },
+      uniqueChanceBySource: { trader: 30, blacksmith: -50 },
+    };
+    expect(uniqueChanceFor(c, "magic")).toBe(20);
+    expect(uniqueChanceFor(c, "magic", "loot")).toBe(20);
+    expect(uniqueChanceFor(c, "magic", "trader")).toBeCloseTo(26);
+    expect(uniqueChanceFor(c, "magic", "blacksmith")).toBe(10);
+    expect(uniqueChanceFor(c, "common", "trader")).toBe(0);
+    // A boosted chance never passes 100%.
+    const hot: GearCatalog = {
+      ...c,
+      uniqueChanceByRarity: { ...c.uniqueChanceByRarity, magic: 90 },
+    };
+    expect(uniqueChanceFor(hot, "magic", "trader")).toBe(100);
+  });
+
   it("honours a per-rarity unique chance and keeps the rolled level", () => {
     const half: GearCatalog = {
       ...catalog,
@@ -175,6 +195,37 @@ describe("itemGen", () => {
     }
     expect(uniques).toBeGreaterThan(60);
     expect(uniques).toBeLessThan(140);
+  });
+
+  it("rounds a generated top-5% roll up to the tier maximum", () => {
+    const wide: GearCatalog = {
+      ...catalog,
+      rarities: {
+        ...catalog.rarities,
+        magic: { ...catalog.rarities.magic!, minAffixes: 1, maxAffixes: 1 },
+      },
+      affixes: {
+        wide: {
+          id: "wide",
+          label: "Wide",
+          position: "prefix",
+          types: ["helm"],
+          weight: 1,
+          effect: { stat: "armour" },
+          tiers: [{ minItemLevel: 1, min: 0, max: 100 }],
+        },
+      },
+    };
+    const roll = (r: number) =>
+      rollItem(wide, () => r, {
+        itemLevel: 1,
+        rarity: "magic",
+        types: ["helm"],
+      })!;
+    // 99 is the top 5% of 0..100, so generation stores the maximum.
+    expect(roll(0.99).affixes).toEqual([{ id: "wide", value: 100 }]);
+    // 50 is mid-band and stays as rolled.
+    expect(roll(0.5).affixes).toEqual([{ id: "wide", value: 50 }]);
   });
 
   it("drops a unique-only rarity to the best normal rarity below", () => {
