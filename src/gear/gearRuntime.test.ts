@@ -9,14 +9,23 @@ import { getGearCatalog, setGearCatalog } from "./gearCatalog";
 import { applyWeaponHitEffects } from "./gearProcs";
 import {
   applyGearLoadout,
+  gearActiveAbility,
+  gearActiveCooldownRemaining,
   gearDamageTakenMult,
+  gearNoteEnemyKilled,
+  gearNoteWeaponHit,
   gearRangedProjectile,
+  gearSetWallProximity,
   gearSpellCooldownMul,
   gearSpellDamageMult,
+  gearSpellEchoPowerPct,
+  gearTick,
+  gearUseActiveAbility,
+  gearWallbondRangeWu,
   gearWeaponProcs,
   takeLifestealHeal,
 } from "./gearRuntime";
-import type { ItemInstance, SaveGear } from "./gearTypes";
+import type { GearCatalog, ItemInstance, SaveGear } from "./gearTypes";
 import { createEmptyGear } from "./saveGear";
 
 const catalog = gearFixture();
@@ -59,6 +68,55 @@ const LOADOUT = gearOf(
 function damageable(hp: number): Damageable {
   return { id: "player", hp, maxHp: 100, alive: true, team: "player" };
 }
+
+/** Fixture catalog plus one unique that carries mechanics and an active ability. */
+const RALLY_CATALOG: GearCatalog = {
+  ...catalog,
+  uniques: {
+    ...catalog.uniques,
+    warden_rally: {
+      id: "warden_rally",
+      name: "Warden Rally",
+      rarity: "legendary",
+      baseId: "blade",
+      itemLevel: 6,
+      price: 300,
+      modifiers: [],
+      procs: [],
+      mechanics: [
+        { kind: "flurry", perStackPct: 5, maxStacks: 3, durationMs: 4000 },
+        { kind: "momentum", perStackPct: 3, maxStacks: 2, durationMs: 2000 },
+        { kind: "wallbond", rangeWu: 120, damagePct: 20 },
+        { kind: "spellEcho", chancePct: 50, powerPct: 30 },
+      ],
+      active: {
+        id: "rally",
+        name: "Rally",
+        cooldownMs: 8000,
+        effect: {
+          kind: "rally",
+          healPct: 25,
+          attackSpeedPct: 20,
+          durationMs: 3000,
+        },
+      },
+      note: "Test only.",
+    },
+  },
+};
+
+const RALLY_GEAR = gearOf(
+  [
+    {
+      baseId: "blade",
+      rarity: "legendary",
+      itemLevel: 6,
+      uniqueId: "warden_rally",
+      affixes: [],
+    },
+  ],
+  ["meleeWeapon"],
+);
 
 describe("gearRuntime", () => {
   afterEach(() => {
@@ -105,6 +163,51 @@ describe("gearRuntime", () => {
     expect(takeLifestealHeal(3)).toBe(1); // 1.2 → 1, carry 0.2
     expect(takeLifestealHeal(0)).toBe(0);
     expect(takeLifestealHeal(4)).toBe(1); // 0.2 + 0.8
+  });
+
+  it("uses the gear active ability and its cooldown", () => {
+    applyGearLoadout(RALLY_GEAR, RALLY_CATALOG);
+    expect(gearActiveAbility()?.name).toBe("Rally");
+    expect(gearActiveCooldownRemaining(1000)).toBe(0);
+
+    const player = damageable(50);
+    expect(gearUseActiveAbility(1000, player)).toEqual({
+      healed: 25,
+      attackSpeedPct: 20,
+      durationMs: 3000,
+    });
+    expect(player.hp).toBe(75);
+    expect(gearActiveCooldownRemaining(2000)).toBe(7000);
+    expect(gearUseActiveAbility(2000, player)).toBeNull();
+  });
+
+  it("stacks flurry and momentum and drops them on expiry", () => {
+    applyGearLoadout(RALLY_GEAR, RALLY_CATALOG);
+    const swing = playerTuning().meleeWindupMs;
+
+    gearNoteWeaponHit(1000);
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.05, 5);
+    gearNoteWeaponHit(1100);
+    gearNoteWeaponHit(1200);
+    gearNoteWeaponHit(1300); // capped at 3 stacks
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.15, 5);
+
+    gearNoteEnemyKilled(2000);
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.18, 5);
+
+    expect(gearWallbondRangeWu()).toBe(120);
+    gearSetWallProximity(true);
+    const rnd = vi.spyOn(Math, "random").mockReturnValue(0.1);
+    try {
+      expect(gearSpellEchoPowerPct()).toBe(30);
+      rnd.mockReturnValue(0.9);
+      expect(gearSpellEchoPowerPct()).toBe(0);
+    } finally {
+      rnd.mockRestore();
+    }
+
+    gearTick(6001);
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing, 5);
   });
 
   it("uses the active catalog by default", () => {
