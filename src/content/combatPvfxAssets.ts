@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { createFrameAnim } from "./frameAnimations";
 
 /** PVFX Foundry (CC0) combat sheets under `public/assets/combat/fx/pvfx/`. */
 
@@ -225,27 +226,11 @@ export function enemyProjectileTextureKey(
 }
 
 export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
-  const createOnce = (
-    key: string,
-    texture: string,
-    start: number,
-    end: number,
-    frameRate: number,
-    repeat: number,
-  ) => {
-    if (!scene.textures.exists(texture) || scene.anims.exists(key)) return;
-    scene.anims.create({
-      key,
-      frames: scene.anims.generateFrameNumbers(texture, { start, end }),
-      frameRate,
-      repeat,
-    });
-  };
-
   const meteor = PVFX_FX_ASSETS.find(
     (a) => a.key === PVFX_TEXTURE.meteorStrike,
   )!;
-  createOnce(
+  createFrameAnim(
+    scene,
     PVFX_ANIM.meteorStrike,
     PVFX_TEXTURE.meteorStrike,
     0,
@@ -257,7 +242,8 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
   const shatter = PVFX_FX_ASSETS.find(
     (a) => a.key === PVFX_TEXTURE.iceShatter,
   )!;
-  createOnce(
+  createFrameAnim(
+    scene,
     PVFX_ANIM.iceShatterStunLoop,
     PVFX_TEXTURE.iceShatter,
     0,
@@ -265,7 +251,8 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
     shatter.frameRate,
     -1,
   );
-  createOnce(
+  createFrameAnim(
+    scene,
     PVFX_ANIM.iceShatterRelease,
     PVFX_TEXTURE.iceShatter,
     PVFX_ICE_SHATTER_STUN_LOOP_FRAMES,
@@ -277,7 +264,8 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
   const regenAura = PVFX_FX_ASSETS.find(
     (a) => a.key === PVFX_TEXTURE.regenAura,
   )!;
-  createOnce(
+  createFrameAnim(
+    scene,
     PVFX_ANIM.regenAuraLoop,
     PVFX_TEXTURE.regenAura,
     0,
@@ -298,7 +286,8 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
         : flightKey === PVFX_TEXTURE.fireballFlight
           ? PVFX_ANIM.fireballFlight
           : PVFX_ANIM.lightningFlight;
-    createOnce(
+    createFrameAnim(
+      scene,
       animKey,
       flightKey,
       0,
@@ -341,7 +330,8 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
     },
   ] as const) {
     const entry = PVFX_FX_ASSETS.find((a) => a.key === oneShot.key)!;
-    createOnce(
+    createFrameAnim(
+      scene,
       oneShot.anim,
       oneShot.texture,
       0,
@@ -354,7 +344,8 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
   const groundFlames = PVFX_FX_ASSETS.find(
     (a) => a.key === PVFX_TEXTURE.groundFlames,
   )!;
-  createOnce(
+  createFrameAnim(
+    scene,
     PVFX_ANIM.groundFlamesLoop,
     PVFX_TEXTURE.groundFlames,
     0,

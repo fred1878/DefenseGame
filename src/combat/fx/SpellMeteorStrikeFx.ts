@@ -1,10 +1,10 @@
-import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import {
   PVFX_ANIM,
   PVFX_TEXTURE,
   registerCombatPvfxAnimations,
 } from "../../content/combatPvfxAssets";
+import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -26,16 +26,19 @@ export function playMeteorStrikeFx(
   registerCombatPvfxAnimations(scene);
   if (!(scene.anims?.exists(PVFX_ANIM.meteorStrike) ?? false)) return;
   const display = Math.max(blastRadiusPx * 2.4, 96);
-  const sprite = scene.add
-    .sprite(x, y, PVFX_TEXTURE.meteorStrike)
-    .setDepth(DEPTH)
-    .setBlendMode(Phaser.BlendModes.ADD)
-    .setAlpha(0.95)
-    .setFlipX(flipX)
-    .setDisplaySize(display, display)
-    .play(PVFX_ANIM.meteorStrike);
-  registerWorldDraw?.(sprite);
-  sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () =>
-    sprite.destroy(),
+  spawnOneShotSpriteFx(
+    scene,
+    {
+      texture: PVFX_TEXTURE.meteorStrike,
+      anim: PVFX_ANIM.meteorStrike,
+      x,
+      y,
+      depth: DEPTH,
+      alpha: 0.95,
+      width: display,
+      height: display,
+      flipX,
+    },
+    registerWorldDraw,
   );
 }

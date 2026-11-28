@@ -1,4 +1,4 @@
-import type { Rng } from "../../gear/rng";
+import type { Rng } from "../../core/rng";
 import {
   nightPressure,
   winChance,

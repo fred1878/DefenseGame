@@ -22,7 +22,7 @@ import {
 } from "../../systems/nightEndRules";
 import { getGearCatalog } from "../../gear/gearCatalog";
 import { rollNightDrops } from "../../gear/loot";
-import { createRng, randomSeed } from "../../gear/rng";
+import { createRng, randomSeed } from "../../core/rng";
 import { NightLootSummaryPanel } from "../../ui/panels/NightLootSummaryPanel";
 import type { CampaignNightLossReason } from "../../systems/nightEndMessaging";
 import {
