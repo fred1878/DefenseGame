@@ -91,6 +91,7 @@ export function rollLoot(
     const item = rollItem(catalog, rng, {
       itemLevel,
       rarityWeights: rarityWeightsAt(table, itemLevel),
+      source: "loot",
     });
     if (item) out.push(item);
   }

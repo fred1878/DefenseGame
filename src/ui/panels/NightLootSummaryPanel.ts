@@ -12,7 +12,14 @@ import {
   type TouchButtonHandle,
 } from "../touch/touchButton";
 import { frameTouchButton, hasUiPart } from "../layout/uiFrame";
-import { DgKit, fitText, type Button, type Tap } from "../gearPanel/dgPanelKit";
+import {
+  DgKit,
+  fitText,
+  layoutRuns,
+  setTextGlow,
+  type Button,
+  type Tap,
+} from "../gearPanel/dgPanelKit";
 import {
   nightDropCompare,
   nightDropRows,
@@ -79,6 +86,15 @@ export type NightSummaryLayout = {
 };
 
 export const NIGHT_ROW_H = 64;
+/** Stat runs per drop row (the card's parts, trimmed when the row fills). */
+const STAT_RUNS = 6;
+/**
+ * Where a row's text column ends, leaving clear air before the verdict icon and
+ * its label so a trimmed stat roll never reads as part of "NEW"/"BETTER".
+ */
+const ROW_TEXT_RIGHT = 256;
+/** Name / subline width (ends the same distance short of the verdict column). */
+const ROW_NAME_W = 200;
 const ROW_GAP = 8;
 const TIP_H = 56;
 
@@ -436,6 +452,13 @@ export class NightLootSummaryPanel {
       radius: 6,
       frame: "slot",
     });
+    if (row.glow) {
+      const halo = this.scene.add.graphics();
+      kit.root.add(halo);
+      const glow = hexToInt(row.color);
+      halo.lineStyle(4, glow, 0.16).strokeRoundedRect(x + 4, y + 4, 56, 56, 8);
+      halo.lineStyle(2, glow, 0.45).strokeRoundedRect(x + 7, y + 7, 50, 50, 7);
+    }
     kit.icon(x + 32, y + 32, row.tile.icon, 28);
     const name = kit.text(x + 66, y + 9, "", {
       size: 15,
@@ -446,10 +469,13 @@ export class NightLootSummaryPanel {
       size: 11,
       color: DG_THEME.textMuted,
     });
-    const stat = kit.text(x + 66, y + 44, "", {
-      size: 12,
-      color: DG_THEME.textSecondary,
-    });
+    // Stat runs: laid out left to right so a rolled affix keeps its band colour.
+    const statRuns = Array.from({ length: STAT_RUNS }, () =>
+      kit.text(x + 66, y + 44, "", {
+        size: 12,
+        color: DG_THEME.textSecondary,
+      }),
+    );
     const vx = x + 296;
     const verdict = hasUiPart(this.scene, VERDICT_PART.better)
       ? this.scene.add.image(vx, y + 22, uiPartKey(VERDICT_PART.better))
@@ -514,7 +540,12 @@ export class NightLootSummaryPanel {
       box,
       name,
       sub,
-      stat,
+      stat: {
+        runs: statRuns,
+        x: x + 66,
+        y: y + 44,
+        right: x + ROW_TEXT_RIGHT,
+      },
       verdict,
       verdictLabel,
       info,
@@ -619,6 +650,7 @@ export class NightLootSummaryPanel {
       color: row.color,
       originX: 0.5,
     });
+    setTextGlow(mine, row.color, row.glow);
     fitText(mine, row.name, 200);
     kit.text(x + w / 2, top + 44, "vs", {
       size: 12,
@@ -730,7 +762,13 @@ type DropRowView = {
   box: ReturnType<DgKit["box"]>;
   name: Phaser.GameObjects.Text;
   sub: Phaser.GameObjects.Text;
-  stat: Phaser.GameObjects.Text;
+  /** Stat runs plus the line they are laid out on. */
+  stat: {
+    runs: Phaser.GameObjects.Text[];
+    x: number;
+    y: number;
+    right: number;
+  };
   verdict: Phaser.GameObjects.Image | null;
   verdictLabel: Phaser.GameObjects.Text;
   info: Tap;
@@ -738,9 +776,17 @@ type DropRowView = {
 };
 
 function paintDropRow(view: DropRowView, row: NightDropRow): void {
-  fitText(view.name, row.name, 220);
-  fitText(view.sub, row.sub, 220);
-  fitText(view.stat, row.stat, 220);
+  setTextGlow(view.name, row.color, row.glow);
+  fitText(view.name, row.name, ROW_NAME_W);
+  fitText(view.sub, row.sub, ROW_NAME_W);
+  layoutRuns(
+    view.stat.runs,
+    row.statParts,
+    view.stat.x,
+    view.stat.y,
+    view.stat.right,
+    DG_THEME.textSecondary,
+  );
   const v = row.equipped ? null : row.verdict;
   if (view.verdict) {
     view.verdict.setVisible(v !== null);

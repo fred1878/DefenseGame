@@ -2,9 +2,11 @@ import type { DamageFlavor } from "../combat/rules/DamageSystem";
 import type { PlayerTuning } from "../config/player";
 import {
   FLAT_STAT_IDS,
+  type ActiveAbilityDef,
   type AffixDef,
   type FlatStatId,
   type GearCatalog,
+  type GearMechanic,
   type ItemBase,
   type ItemInstance,
   type MeleeWeaponProfile,
@@ -17,6 +19,9 @@ import {
   type StatModifier,
   type UniqueDef,
 } from "./gearTypes";
+import { affixRollColor, isPerfectAffixRoll } from "./affixQuality";
+import { mergeMechanics } from "./gearMechanics";
+import { affixTierFor } from "./itemGen";
 
 export type ResolvedItem = {
   item: ItemInstance;
@@ -25,7 +30,15 @@ export type ResolvedItem = {
   rarity: RarityDef;
   name: string;
   modifiers: StatModifier[];
+  /** Leading `modifiers` from the base (and unique); the rest are rolled. */
+  baseModifierCount: number;
   procs: OnHitProc[];
+  /** Gear mechanics this item grants (uniques only). */
+  mechanics: GearMechanic[];
+  /** Active ability this item grants, or null. */
+  active: ActiveAbilityDef | null;
+  /** Rolled affixes in the perfect top 5% (two or more = glow). */
+  perfectAffixRolls: number;
   price: number;
 };
 
@@ -35,9 +48,45 @@ export type GearStats = {
   spellDamagePct: Record<string, number>;
   spellCooldownPct: Record<string, number>;
   procs: OnHitProc[];
+  /** Equipped mechanics, merged (see `mergeMechanics`). */
+  mechanics: GearMechanic[];
+  /** Active ability from gear, or null. */
+  active: ActiveAbilityDef | null;
   melee: MeleeWeaponProfile | null;
   ranged: RangedWeaponProfile | null;
 };
+
+/** Value range of one rolled affix at `itemLevel`, or undefined if data is missing. */
+function affixRange(
+  catalog: GearCatalog,
+  itemLevel: number,
+  rolled: RolledAffix,
+): { min: number; max: number } | undefined {
+  const def = catalog.affixes[rolled.id];
+  return def ? affixTierFor(def, itemLevel) : undefined;
+}
+
+/** Band colour of one rolled affix value. */
+export function affixValueColor(
+  catalog: GearCatalog,
+  itemLevel: number,
+  rolled: RolledAffix,
+): string | undefined {
+  const tier = affixRange(catalog, itemLevel, rolled);
+  return tier ? affixRollColor(rolled.value, tier.min, tier.max) : undefined;
+}
+
+/** Rolled affixes of `item` in the perfect top 5% (the glow). */
+function perfectAffixCount(catalog: GearCatalog, item: ItemInstance): number {
+  let count = 0;
+  for (const rolled of item.affixes) {
+    const tier = affixRange(catalog, item.itemLevel, rolled);
+    if (tier && isPerfectAffixRoll(rolled.value, tier.min, tier.max)) {
+      count += 1;
+    }
+  }
+  return count;
+}
 
 /** What one rolled affix adds (a stat modifier or an on-hit proc). */
 export function affixContribution(
@@ -110,7 +159,8 @@ export function resolveItem(
   // A unique's authored rarity wins, so old saves follow the data.
   const rarity = catalog.rarities[unique?.rarity ?? item.rarity];
   if (!rarity) return null;
-  const modifiers = [...base.modifiers, ...(unique?.modifiers ?? [])];
+  const baseModifiers = [...base.modifiers, ...(unique?.modifiers ?? [])];
+  const modifiers = [...baseModifiers];
   const procs = [...(unique?.procs ?? [])];
   let prefix: string | undefined;
   let suffix: string | undefined;
@@ -126,6 +176,7 @@ export function resolveItem(
   const name =
     unique?.name ??
     [prefix, base.name, suffix].filter((s) => s !== undefined).join(" ");
+  const perfectAffixRolls = perfectAffixCount(catalog, item);
   return {
     item,
     base,
@@ -133,7 +184,11 @@ export function resolveItem(
     rarity,
     name,
     modifiers,
+    baseModifierCount: baseModifiers.length,
     procs,
+    mechanics: unique?.mechanics ?? [],
+    active: unique?.active ?? null,
+    perfectAffixRolls,
     price: itemPrice(catalog, base, rarity, item.itemLevel, unique),
   };
 }
@@ -149,6 +204,8 @@ export function emptyGearStats(): GearStats {
     spellDamagePct: {},
     spellCooldownPct: {},
     procs: [],
+    mechanics: [],
+    active: null,
     melee: null,
     ranged: null,
   };
@@ -176,12 +233,16 @@ export function sumItemStats(
   bonus?: StatBonus,
 ): GearStats {
   const stats = emptyGearStats();
+  const rawMechanics: GearMechanic[] = [];
   for (const r of items) {
     for (const m of r.modifiers) addModifier(stats, m);
     stats.procs.push(...r.procs);
+    rawMechanics.push(...r.mechanics);
+    stats.active ??= r.active;
     if (r.base.melee) stats.melee = r.base.melee;
     if (r.base.ranged) stats.ranged = r.base.ranged;
   }
+  stats.mechanics = mergeMechanics(rawMechanics);
   if (bonus) {
     for (const m of bonus.modifiers) addModifier(stats, m);
     stats.procs.push(...bonus.procs);

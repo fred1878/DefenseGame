@@ -11,6 +11,8 @@ import type { Player } from "../../entities/Player";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { CastBar } from "../../ui/hud/CastBar";
 import { SpellBar } from "../../ui/hud/SpellBar";
+import { ActiveAbilityButton } from "../../ui/hud/ActiveAbilityButton";
+import { gearActiveAbility } from "../../gear/gearRuntime";
 import {
   createCombatHudChrome,
   type CombatHudChrome,
@@ -50,6 +52,7 @@ import { hudBandHeight } from "../../ui/layout/screenLayoutCore";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
 import {
   createDefenseHudActionButtons,
+  defenseActionRowX,
   publishHudDebug,
 } from "./DefenseHudButtons";
 
@@ -70,6 +73,8 @@ export type DefenseHudControllerDeps = {
   onLeaveEndless: () => void;
   onUsePotion: () => void;
   onUseBomb: () => void;
+  /** Gear-granted active ability tapped (no-op when gear grants none). */
+  onUseActive: () => void;
   getAutoAttackEnabled: () => boolean;
   setAutoAttackEnabled: (on: boolean) => void;
 };
@@ -88,6 +93,8 @@ export type DefenseHudBuild = {
   debugBtn: TouchButtonHandle;
   potionBtn: TouchButtonHandle;
   bombBtn: TouchButtonHandle;
+  /** Present only while the equipped gear grants an active ability. */
+  activeAbilityBtn: ActiveAbilityButton | null;
   leaveEndlessBtn: TouchButtonHandle | null;
   minimap: DefenseMinimap;
   minimapLayout: ReturnType<typeof defenseMinimapLayout>;
@@ -291,6 +298,22 @@ function buildDefenseHudController(
     },
   );
 
+  const activeAbility = gearActiveAbility();
+  const activeAbilityBtn = activeAbility
+    ? new ActiveAbilityButton(
+        scene,
+        defenseActionRowX(safe, 2),
+        dbgPos.y,
+        activeAbility.name,
+        deps.onUseActive,
+      )
+    : null;
+  if (activeAbilityBtn) {
+    activeAbilityBtn.setVisible(true);
+    registerUi(activeAbilityBtn.container);
+    uiBlockers.push(activeAbilityBtn.container);
+  }
+
   const minimap = new DefenseMinimap(scene, registerUi);
   const minimapLayout = defenseMinimapLayout(scene, safe);
   minimap.addFrame(scene, minimapLayout, registerUi);
@@ -336,6 +359,7 @@ function buildDefenseHudController(
     hudText.setVisible(visible);
     topHud.setVisible(visible);
     debugBtn.container.setVisible(visible);
+    activeAbilityBtn?.setVisible(visible);
     if (!visible) {
       potionBtn.container.setVisible(false);
       bombBtn.container.setVisible(false);
@@ -361,6 +385,7 @@ function buildDefenseHudController(
     debugBtn,
     potionBtn,
     bombBtn,
+    activeAbilityBtn,
     leaveEndlessBtn,
     minimap,
     minimapLayout,

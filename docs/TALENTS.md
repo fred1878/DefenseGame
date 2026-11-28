@@ -27,7 +27,8 @@ runtime), `src/ui/panels/TalentPanel.ts` + `src/ui/talentPanel/` (screen), and
 - **Effects.** Talent bonuses go into the gear stat sum
   (`gearStatsFor(catalog, gear, bonus)` / `applyGearLoadout(gear, catalog, bonus)`),
   so combat, max HP, the Gear panel totals and the economy sim all include
-  them. Caps from `items.json` `statCaps` still apply. Three new flat stats
+  them. Only `spellCooldownPct` still has an `items.json` `statCaps` ceiling
+  (99); every other stat is uncapped. Three new flat stats
   were added for talents (items can use them too): `meleeArcPct`,
   `rangedRangePct` and `cooldownPct`. `cooldownPct` is a flat spell cooldown
   cut, added to the per-spell cooldown reductions under the

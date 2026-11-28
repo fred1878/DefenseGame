@@ -14,13 +14,16 @@ import {
   targetSlotFor,
 } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
+import { displayItemLevel } from "../../gear/gearText";
 import type { UiIconName } from "../icons/uiIcons";
 import {
-  itemKeyStat,
+  itemKeyStatParts,
   itemTile,
   itemTypeShort,
   ownedItemCompare,
+  perfectAffixGlow,
   type CompareView,
+  type StatPart,
   type TileView,
 } from "./gearPanelView";
 
@@ -75,8 +78,11 @@ export type NightDropRow = {
   color: string;
   /** "Magic legs · ilvl 5" (or "Equipped" once worn). */
   sub: string;
-  stat: string;
+  /** Card-style stat runs: procs spelled out in full, rolls in band colours. */
+  statParts: StatPart[];
   tile: TileView;
+  /** Halo on the icon and name: two or more top-5% affixes. */
+  glow: boolean;
   verdict: DropVerdict;
   equipped: boolean;
 };
@@ -96,9 +102,10 @@ export function nightDropRow(
     color: r.rarity.color,
     sub: equipped
       ? "Equipped"
-      : `${r.rarity.label} ${itemTypeShort(r.base.type).toLowerCase()} · ilvl ${r.item.itemLevel}`,
-    stat: itemKeyStat(r),
+      : `${r.rarity.label} ${itemTypeShort(r.base.type).toLowerCase()} · ilvl ${displayItemLevel(r)}`,
+    statParts: itemKeyStatParts(catalog, r, true),
     tile: itemTile(r),
+    glow: perfectAffixGlow(r),
     verdict: equipped ? "same" : dropVerdict(catalog, gear, uid),
     equipped,
   };

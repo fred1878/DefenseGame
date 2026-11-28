@@ -30,23 +30,44 @@ allowed, and how strong affix values are. It also raises the price.
    epic 6, legendary 8.
 3. **Unique chance.** `uniqueChanceByRarity` gives each rarity a percent chance
    to be an authored unique *of that rarity* instead of a base plus affixes:
-   magic 3, rare 8, epic 18, legendary 100. Common never rolls a unique.
+   magic 20, rare 30, epic 45, legendary 100. Common never rolls a unique.
    A unique fits when its `itemLevel` ≤ the ilvl and its base matches the rolled
    type; its item level is the rolled one (never below the unique's own level),
    and it keeps its authored stats and price. When the roll hits but no unique
    fits, the item stays a normal item of that rarity. A chance of **100**
    makes the rarity unique-only: it is skipped (weight 0) when no unique fits,
    so legendary falls back to epic.
+   **Roll source moves those odds.** `uniqueChanceBySource` is a percent
+   modifier applied to the rarity's chance after the roll is drawn: night
+   drops are unchanged (0), trader stock rolls at +30% (a 20% magic roll
+   becomes 26%) and blacksmith masterworks at −50% (20% becomes 10%). The
+   result is clamped to 0–100, and the trader's plain catalogue rows are
+   commons, so the bonus only shows on its rolled stock and rerolls.
 
 | Unique tier | Uniques | From ilvl | Price |
 |---|---|---|---|
-| Magic | 6 (cinder blade, wayfarer boots, ember charm, hunter's sling, quickdraw charm, bramble gloves) | 1–3 | 70–110g |
-| Rare | 6 (warden helm, wolfpack bow, gilded band, thornhide vest, widowmaker, thunderhead hood) | 4–5 | 210–250g |
-| Epic | 6 (obsidian glaive, glacier crossbow, soulforge gauntlets, thunderplate, meteorheart, riftcleaver) | 7–9 | 350–420g |
-| Legendary | 11 (emberbrand, rimewood bow, bloodthirst, …, longsight, kingsguard plate) | 8–17 | 400–620g |
+| Magic | 20 | 1–3 | 70–100g |
+| Rare | 15 | 3–5 | 100–250g |
+| Epic | 14 | 7–9 | 350–420g |
+| Legendary | 15 | 8–17 | 400–620g |
+
+Every row is in `public/data/items.json`; the tiers are deliberately bottom-heavy
+because magic and rare uniques are what most nights actually roll. A unique
+shows its own `itemLevel` in the tooltip for life, even though the item keeps
+whatever level it rolled at (that level only gates which rolls can pick it).
 
 A unique only rolls at its own rarity: a legendary roll can only pick a
 legendary unique, an epic roll an epic one, and so on.
+
+Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
+cooldown) were promoted from magic to rare by **moving rarity only**: their
+stats, procs and 100–110g prices are unchanged, so they are the cheap end of
+  the rare tier and still roll less often in practice, because rare rolls are
+  a much smaller slice of the drop bands than magic rolls. Quickdraw Charm's own gate of ilvl 2 is below rare's minimum, so
+it still first appears on ilvl 3 rolls. The magic uniques are plain-stat
+items at two tier-1 affixes' worth each, so every slot has a magic unique
+(rings and trinkets use one of their two slots) without adding procs to the
+tier that shows up most.
 
 Signature mechanics the authored uniques cover (all resolve through the same
 stat and proc hooks in `itemStats.ts` / `gearProcs.ts`):
@@ -55,10 +76,13 @@ stat and proc hooks in `itemStats.ts` / `gearProcs.ts`):
   weapons: bramble gloves bleed, the thunderhead hood stuns.
 - **Two procs on one item.** Riftcleaver burns and stuns on the same hit.
 - **All-spell cooldown.** `cooldownPct` on quickdraw charm and kingsguard
-  plate shortens every spell, stacking with per-spell rolls under the 60% cap.
+  plate shortens every spell, stacking with per-spell rolls under the 99% cap.
 - **Named-spell damage.** Meteorheart's `spellDamagePct` for `meteor` only.
 - **Weapon shape.** Widowmaker widens the swing arc (`meleeArcPct`); Longsight
   lengthens ranged reach (`rangedRangePct`).
+- **Gear mechanics** (see §9): thorns, aegis, spell echo, execute, momentum,
+  wallbond and flurry are authored in a unique's `mechanics` list, and the
+  Warbanner legendary grants the game's first tap-to-use active ability.
 
 Current drop bands (`loot.json`, won night, common/magic/rare/epic/legendary):
 
@@ -106,14 +130,35 @@ The taper is linear between `outdatedBaseStartLevels` (4, weight
   tier's range. Most affixes unlock tiers at ilvl 1/4/7/10/13/16/19;
   elemental and on-hit proc affixes at 2/5/8/11/15/19 or similar. So *rarity decides how many affixes, item
   level decides how big they are.*
+- **Roll quality.** Every rolled value is graded by where it sits inside its
+  tier's range, using the item rarity colours: bottom 20% common grey, 20–40
+  magic blue, 40–60 rare yellow, 60–80 epic purple and the top 20% legendary
+  orange. The rolled number takes that colour (item stat lines, proc lines,
+  shop card stats and the night-end drop rows) while the affix name stays in
+  the row's tag. Cards list every stat an item has, and a weapon leads with its
+  damage (its swing timing is in the subline) so its rolls show next to the
+  armour's. Stat text is always the body colour, so only the roll is coloured;
+  element stats and procs keep their element colour on the line's icon. Affix
+  stats are bold and base stats are plain, so the two read differently at a
+  glance.
+- **Top 5% rounding.** A roll in the top 5% (the perfect band) is rounded up to
+  the tier's maximum, so a perfect roll always reads as its best value.
+- **Top-roll glow.** An item whose rolls put at least two affixes in the
+  perfect top-5% band gets a halo in its own rarity colour (common grey, magic
+  blue, rare yellow, epic purple, legendary orange) around its icon (bag,
+  equipment slots, shop cards, detail boxes and the night-end loot list) and
+  behind its name in the shop, trader and win screen.
 - If a magic+ item can't roll any affix it is downgraded to common.
 - Spell affixes (e.g. "+% damage to a spell") pick a random spell from
   their list.
 
 ## 5. Stat caps
 
-Attack speed 100% (attack timings are divided, multiplier floor 0.25), move
-speed 40%, lifesteal 25%, spell cooldown 60%. Armour gives
+Only spell cooldown is capped, at 99% (`statCaps.spellCooldownPct`, so a spell
+never drops below a 1% cooldown). Attack speed, move speed, lifesteal and every
+other flat stat are uncapped: they add up without a `statCaps` ceiling. Attack
+timings are divided by the attack-speed multiplier (multiplier floor 0.25) and
+move speed keeps `gearMinMoveSpeedMul` as its floor. Armour gives
 `armour / (armour + 60)` damage reduction, capped at 75%.
 
 ## 6. Price
@@ -180,7 +225,41 @@ Requests are rolled from **every** base and unique in `items.json`, ignoring
 the night and what you own, so most nights nothing in your bag matches. Only
 bag items count (unequip gear first). Each request takes one item and is then
 gone. They reroll with the trader stock after each night (and with a paid
-reroll) and are kept in the save (`save.shops.requests`). In the shop panel
-they are on the trader's **Wants** tab: pick a request, and **Sell to trader**
+reroll) and are kept in the save (`save.shops.requests`). In the shop panel they are on the trader's **Wants** tab: pick a request, and **Sell to trader**
 is enabled when a bag item matches (best payout first). In the sim, a median
 balanced run fills about 2 requests for about 500g over the campaign.
+
+## 9. Gear mechanics and active abilities
+
+Uniques can carry `mechanics` rows next to their stats and procs.
+`src/gear/gearMechanics.ts` merges every equipped item's rows with
+`mergeMechanics`, and `gearRuntime.ts` applies them. **Stacked copies add up**:
+thorns flat, echo chance (capped 100%) and echo power, execute window (capped
+100%) and bonus, wallbond damage, and flurry / momentum per-stack plus max
+stacks all sum. Only timers and the wallbond radius keep their largest value
+(a longer window or a wider "near the wall" zone is not a magnitude), and each
+extra aegis item adds one ignored hit that recharges together.
+
+| Kind | Fields | Effect | Where it hooks |
+|---|---|---|---|
+| `thorns` | `flat` | Flat damage back to a **melee** attacker on every hit taken; shots and lobbed blasts never trigger it | hit-on-player resolver (reflects to `meleeAttackerId`, which only melee swings pass) |
+| `aegis` | `cooldownMs` | The first hit taken is ignored; re-arms after that long without a hit (blocked hits do not count as being hit). Each stacked piece adds one charge | hit-on-player resolver, returns 0 damage |
+| `spellEcho` | `chancePct`, `powerPct` | A cast spell resolves a second time at `powerPct` | `DefenseSpellDirector.resolveSpellEffect` (no blinks, walls, buffs or channels) |
+| `execute` | `belowPct`, `bonusPct` | Extra damage to enemies at or below `belowPct` health | damage-dealt modifier |
+| `momentum` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per kill, decaying | enemy `onDeath` |
+| `wallbond` | `rangeWu`, `damagePct` | Extra damage while within range of the wall | damage-dealt modifier + per-frame proximity |
+| `flurry` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per weapon hit, decaying | `onWeaponHit` |
+
+Stacks re-run `effectivePlayerTuning`; attack speed has no `statCaps` ceiling
+any more (§5), so flurry, momentum and Rally add up without a cap
+(`Fencer's Jacket`, `Thousand Cuts`, `Warbringer`, and Rally). The hooks live
+in `combat/rules/DamageSystem.ts` (`setDamageDealtModifier`,
+`setPlayerHitResolver`); `resetGearRuntime` clears them for tests.
+
+**Active abilities.** A unique may also carry `active`: `id`, `name`,
+`cooldownMs` and an `effect`. The only kind today is `rally` (`healPct` of max
+HP plus `attackSpeedPct` for `durationMs`). The defense HUD builds a tap button
+in the potion / bomb row (`ui/hud/ActiveAbilityButton.ts`) only when the
+equipped gear grants one; it dims and counts whole seconds while recharging.
+New ability kinds plug into `GearMechanicsRuntime.useActive` and reuse the same
+button, cooldown and tuning refresh.

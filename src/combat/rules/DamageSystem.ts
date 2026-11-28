@@ -33,16 +33,58 @@ export type Damageable = {
   onHealed?: (amount: number) => void;
 };
 
+/** Scales a hit the player deals (gear `execute` / `wallbond`). */
+export type DamageDealtModifier = (
+  target: Damageable,
+  amount: number,
+  source?: string,
+) => number;
+
+/** Decides what a hit on the player does (gear `aegis`); `damage` 0 blocks it. */
+export type PlayerHitResolver = (
+  amount: number,
+  /** Id of the melee enemy that dealt it; unset for shots and splash. */
+  meleeAttackerId?: string,
+) => { damage: number };
+
+let damageDealtModifier: DamageDealtModifier | null = null;
+let playerHitResolver: PlayerHitResolver | null = null;
+
+/** Install / clear the player-dealt damage modifier (gear runtime sets it). */
+export function setDamageDealtModifier(next: DamageDealtModifier | null): void {
+  damageDealtModifier = next;
+}
+
+/** Install / clear the hit-on-player resolver (gear runtime sets it). */
+export function setPlayerHitResolver(next: PlayerHitResolver | null): void {
+  playerHitResolver = next;
+}
+
+/**
+ * Apply damage to a target. Player-dealt damage passes through the gear
+ * modifier (execute / wallbond); hits on the player pass through the resolver
+ * (aegis) before any HP is lost. `meleeAttackerId` lets the resolver find who
+ * to retaliate against; only melee swings set it, so thorns never hits ranged
+ * attackers or lobbed blasts.
+ */
 export function applyDamage(
   target: Damageable,
   amount: number,
   flavor: DamageFlavor,
   source?: string,
+  meleeAttackerId?: string,
 ): void {
   if (!target.alive || amount <= 0) return;
-  target.hp = Math.max(0, target.hp - amount);
-  if (source === undefined) target.onDamaged?.(amount, flavor);
-  else target.onDamaged?.(amount, flavor, source);
+  let dealt = damageDealtModifier
+    ? damageDealtModifier(target, amount, source)
+    : amount;
+  if (target.team === "player" && playerHitResolver) {
+    dealt = playerHitResolver(dealt, meleeAttackerId).damage;
+  }
+  if (dealt <= 0) return;
+  target.hp = Math.max(0, target.hp - dealt);
+  if (source === undefined) target.onDamaged?.(dealt, flavor);
+  else target.onDamaged?.(dealt, flavor, source);
   if (target.hp <= 0) {
     target.alive = false;
     target.onDeath?.();

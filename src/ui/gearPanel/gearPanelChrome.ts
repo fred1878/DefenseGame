@@ -13,6 +13,8 @@ import { DG_ICON_TINT, DG_THEME, hexToInt } from "../theme/dgTheme";
 import {
   DgKit,
   fitText,
+  layoutRuns,
+  setTextGlow,
   type Box,
   type Button,
   type Tap,
@@ -52,7 +54,8 @@ export type Card = {
   price: Phaser.GameObjects.Text;
   coin: Phaser.GameObjects.Image | null;
   meta: Phaser.GameObjects.Text;
-  stat: Phaser.GameObjects.Text;
+  /** Stat line runs, laid out left to right. */
+  statRuns: Phaser.GameObjects.Text[];
   lock: Phaser.GameObjects.Image | null;
   tap: Tap | null;
   key: number | null;
@@ -61,6 +64,8 @@ export type Card = {
 
 export const CARD_W = 246;
 export const CARD_H = 70;
+/** Stat runs a card can show; extra ones stay hidden (see `layoutRuns`). */
+const STAT_RUNS = 12;
 
 export function createCard(
   kit: DgKit,
@@ -94,10 +99,13 @@ export function createCard(
     size: 12,
     color: DG_THEME.textSecondary,
   });
-  const stat = kit.text(x + 72, y + 48, "", {
-    size: 12,
-    color: DG_THEME.textSecondary,
-  });
+  /** Stat line runs, laid out left to right by `layoutRuns`. */
+  const statRuns = Array.from({ length: STAT_RUNS }, () =>
+    kit.text(x + 72, y + 48, "", {
+      size: 12,
+      color: DG_THEME.textSecondary,
+    }),
+  );
   const card: Card = {
     box,
     tile,
@@ -105,15 +113,15 @@ export function createCard(
     price,
     coin,
     meta,
-    stat,
+    statRuns,
     lock,
     tap: null,
     key: null,
     show: (v) => {
       const on = v !== null;
       card.key = v?.key ?? null;
-      for (const go of [box.g, name, price, coin, meta, stat])
-        go?.setVisible(on);
+      for (const go of [box.g, name, price, coin, meta]) go?.setVisible(on);
+      for (const t of statRuns) t.setVisible(false);
       tile.setVisible(on);
       lock?.setVisible(on && !!v?.locked);
       card.tap?.setEnabled(on && !v?.locked);
@@ -142,10 +150,19 @@ export function createCard(
         ?.setPosition(x + CARD_W - 10 - pw - 10, y + 19)
         .setAlpha(v.locked ? 0.5 : 1);
       name.setColor(v.nameColor);
+      setTextGlow(name, v.tile.color, !!v.glow);
       fitText(name, v.name, CARD_W - 72 - pw - 30);
       meta.setColor(v.metaColor);
       fitText(meta, v.meta, CARD_W - 82);
-      fitText(stat, v.stat, CARD_W - 82);
+      // Stat line: every stat, measured left to right and trimmed once full.
+      layoutRuns(
+        statRuns,
+        v.statParts ?? [{ text: v.stat }],
+        x + 72,
+        y + 48,
+        x + CARD_W - 10,
+        DG_THEME.textSecondary,
+      );
     },
   };
   if (onTap) card.tap = kit.tap(x, y, CARD_W, CARD_H, () => onTap(card));
@@ -185,7 +202,10 @@ export function createDetailBox(
   });
   const lines = Array.from({ length: DETAIL_LINES }, () => ({
     icon: kit.icon(42, 0, "star", 16),
-    text: kit.text(58, 0, "", { size: 14, originY: 0.5 }),
+    /** Line runs: prefix, rolled value (band colour), suffix. */
+    runs: Array.from({ length: 3 }, () =>
+      kit.text(52, 0, "", { size: 14, originY: 0.5 }),
+    ),
     tag: kit.text(508, 0, "", {
       size: 12,
       color: DG_THEME.textSecondary,
@@ -260,7 +280,7 @@ export function createDetailBox(
     }
     for (const l of lines) {
       l.icon?.setVisible(false);
-      l.text.setVisible(false);
+      for (const t of l.runs) t.setVisible(false);
       l.tag.setVisible(false);
     }
     for (const r of rows) {
@@ -292,6 +312,7 @@ export function createDetailBox(
         frame: "dark",
       });
       name.setColor(d.nameColor);
+      setTextGlow(name, d.nameColor, !!d.glow);
       fitText(name, d.name, 508 - textX - 16);
       fitText(subline, d.subline, 508 - textX - 16);
       let y = top + (d.tile ? 68 : 52);
@@ -333,14 +354,28 @@ export function createDetailBox(
         const l = lines[i]!;
         l.icon?.setPosition(32, y).setVisible(true);
         kit.setIcon(l.icon, line.icon, 16);
-        l.icon?.setTint(hexToInt(line.color));
-        const textMax = line.tag ? 290 : 380;
-        l.text
-          .setPosition(52, y)
-          .setColor(line.color)
-          .setFontStyle(line.tag ? "bold" : "normal")
-          .setVisible(true);
-        fitText(l.text, line.text, textMax);
+        l.icon?.setTint(hexToInt(line.iconColor));
+        const right = 52 + (line.tag ? 290 : 380);
+        const style = line.tag ? "bold" : "normal";
+        const runs = line.segments ?? [{ text: line.text }];
+        let px = 52;
+        for (let ri = 0; ri < runs.length && ri < l.runs.length; ri++) {
+          const seg = runs[ri]!;
+          const t = l.runs[ri]!;
+          if (px >= right) break;
+          t.setPosition(px, y)
+            .setColor(
+              seg.value
+                ? (line.valueColor ?? DG_THEME.textPrimary)
+                : DG_THEME.textPrimary,
+            )
+            .setFontStyle(style)
+            .setVisible(true);
+          fitText(t, seg.text, right - px);
+          px += t.width || 0;
+          // A trimmed run ends in "…", so nothing after it can fit either.
+          if (t.text !== seg.text) break;
+        }
         l.tag.setPosition(508, y).setText(line.tag).setVisible(!!line.tag);
         y += 22;
       });
