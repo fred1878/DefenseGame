@@ -1,7 +1,22 @@
-import type { DamageFlavor } from "../combat/rules/DamageSystem";
+import type { DamageFlavor, Damageable } from "../combat/rules/DamageSystem";
+import {
+  setDamageDealtModifier,
+  setPlayerHitResolver,
+} from "../combat/rules/DamageSystem";
 import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
 import { getGearCatalog } from "./gearCatalog";
-import type { GearCatalog, OnHitProc, SaveGear, StatBonus } from "./gearTypes";
+import {
+  applyThorns,
+  GearMechanicsRuntime,
+  type RallyResult,
+} from "./gearMechanics";
+import type {
+  ActiveAbilityDef,
+  GearCatalog,
+  OnHitProc,
+  SaveGear,
+  StatBonus,
+} from "./gearTypes";
 import {
   armourReduction,
   effectivePlayerTuning,
@@ -16,24 +31,69 @@ type GearRuntime = {
   damageTakenMult: number;
   /** Max total cooldown reduction percent (`statCaps.spellCooldownPct`). */
   cooldownCapPct: number;
+  /** Cap for stacked attack speed (`statCaps.attackSpeedPct`; Infinity when uncapped). */
+  attackSpeedCapPct: number;
+  /** Flurry / momentum / rally stacks, aegis and ability timers. */
+  mechanics: GearMechanicsRuntime;
+  /** Latest frame timestamp (ms), advanced by `gearTick` / hit hooks. */
+  now: number;
+  /** Scene lookup for thorns retaliation by enemy id. */
+  enemyLookup: ((id: string) => Damageable | undefined) | null;
 };
 
-let runtime: GearRuntime = {
-  stats: emptyGearStats(),
-  damageTakenMult: 1,
-  cooldownCapPct: 100,
-};
+function emptyRuntime(): GearRuntime {
+  return {
+    stats: emptyGearStats(),
+    damageTakenMult: 1,
+    cooldownCapPct: 99,
+    attackSpeedCapPct: Number.POSITIVE_INFINITY,
+    mechanics: new GearMechanicsRuntime(),
+    now: 0,
+    enemyLookup: null,
+  };
+}
+
+let runtime: GearRuntime = emptyRuntime();
 /** Fractional lifesteal carried between hits so small heals still add up. */
 let lifestealCarry = 0;
 
 /** Back to "no gear" combat hooks (test setup; runs share module state). */
 export function resetGearRuntime(): void {
-  runtime = {
-    stats: emptyGearStats(),
-    damageTakenMult: 1,
-    cooldownCapPct: 100,
-  };
+  runtime = emptyRuntime();
+  runtime.mechanics.configure([], null);
+  setDamageDealtModifier(null);
+  setPlayerHitResolver(null);
   lifestealCarry = 0;
+}
+
+/** Recompute player tuning from the equipped stats plus live stacks. */
+function applyTuning(): void {
+  const stats = runtime.stats;
+  const attackSpeedPct = Math.min(
+    runtime.attackSpeedCapPct,
+    stats.flat.attackSpeedPct + runtime.mechanics.attackSpeedBonus,
+  );
+  applyEffectivePlayerTuning(
+    effectivePlayerTuning(basePlayerTuning(), {
+      ...stats,
+      flat: { ...stats.flat, attackSpeedPct },
+    }),
+  );
+}
+
+/** Install the damage choke-point hooks (player-dealt / player-taken). */
+function installCombatHooks(): void {
+  setDamageDealtModifier((target, amount, source) =>
+    Math.max(0, amount * runtime.mechanics.damageDealtMult(target, source)),
+  );
+  setPlayerHitResolver((amount, meleeAttackerId) => {
+    const hit = runtime.mechanics.playerHit(runtime.now);
+    // Thorns is melee-only: shots and splash never pass an attacker id.
+    if (hit.thorns > 0 && meleeAttackerId) {
+      applyThorns(runtime.enemyLookup?.(meleeAttackerId), hit.thorns);
+    }
+    return { damage: hit.blocked ? 0 : amount };
+  });
 }
 
 /**
@@ -47,14 +107,84 @@ export function applyGearLoadout(
   bonus?: StatBonus,
 ): GearStats {
   const stats = gearStatsFor(catalog, gear, bonus);
-  applyEffectivePlayerTuning(effectivePlayerTuning(basePlayerTuning(), stats));
   runtime = {
+    ...emptyRuntime(),
     stats,
     damageTakenMult: 1 - armourReduction(catalog, stats.flat.armour),
-    cooldownCapPct: catalog.statCaps.spellCooldownPct ?? 100,
+    cooldownCapPct: catalog.statCaps.spellCooldownPct ?? 99,
+    attackSpeedCapPct:
+      catalog.statCaps.attackSpeedPct ?? Number.POSITIVE_INFINITY,
+    enemyLookup: runtime.enemyLookup,
   };
+  runtime.mechanics.configure(stats.mechanics, stats.active);
+  applyTuning();
+  installCombatHooks();
   lifestealCarry = 0;
   return stats;
+}
+
+/**
+ * Scene hook: resolve thorns retaliation by enemy id. Set once per scene; it
+ * survives `applyGearLoadout` so a reload does not lose it.
+ */
+export function setGearEnemyLookup(
+  lookup: ((id: string) => Damageable | undefined) | null,
+): void {
+  runtime.enemyLookup = lookup;
+}
+
+/** Frame tick: advance stack / aegis / ability timers and re-apply attack speed. */
+export function gearTick(now: number): void {
+  runtime.now = now;
+  if (runtime.mechanics.tick(now)) applyTuning();
+}
+
+/** A weapon hit landed: flurry gains a stack. */
+export function gearNoteWeaponHit(now: number): void {
+  runtime.now = now;
+  if (runtime.mechanics.weaponHit(now)) applyTuning();
+}
+
+/** An enemy died from player damage: momentum gains a stack. */
+export function gearNoteEnemyKilled(now: number): void {
+  runtime.now = now;
+  if (runtime.mechanics.enemyKilled(now)) applyTuning();
+}
+
+/** Wallbond proximity, set each frame by the defense scene. */
+export function gearSetWallProximity(nearWall: boolean): void {
+  runtime.mechanics.setNearWall(nearWall);
+}
+
+/** Wallbond radius in world units (0 = no wallbond gear). */
+export function gearWallbondRangeWu(): number {
+  return runtime.mechanics.wallbondRangeWu;
+}
+
+/** Spell echo power percent for this cast (0 = no echo), rolled per cast. */
+export function gearSpellEchoPowerPct(): number {
+  return runtime.mechanics.spellEchoPowerPct(Math.random);
+}
+
+/** Active ability granted by the equipped gear, or null. */
+export function gearActiveAbility(): ActiveAbilityDef | null {
+  return runtime.mechanics.activeAbility;
+}
+
+/** Milliseconds until the active ability is ready again. */
+export function gearActiveCooldownRemaining(now: number): number {
+  return runtime.mechanics.activeCooldownRemaining(now);
+}
+
+/** Use the equipped active ability (heals the player, buffs attack speed). */
+export function gearUseActiveAbility(
+  now: number,
+  player: Damageable,
+): RallyResult | null {
+  runtime.now = now;
+  const result = runtime.mechanics.useActive(now, player);
+  if (result) applyTuning();
+  return result;
 }
 
 /** Incoming damage multiplier from armour (1 = no reduction). */

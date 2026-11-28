@@ -409,13 +409,14 @@ Top level:
 | `halfReductionAt` | Armour value that gives 50% reduction; reduction = armour / (armour + halfReductionAt). |
 | `maxReductionPct` | Hard cap on armour damage reduction, in percent (0–100). |
 | `itemLevelPriceStepPct` | Price grows by this percent per item level above the base's `minItemLevel`. |
-| `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). |
+| `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). Omitted stats are uncapped; only `spellCooldownPct` has a cap today (99). |
 | `uniqueChanceByRarity` | Object of percent chance per rarity that a roll becomes an authored unique (below). |
+| `uniqueChanceBySource` | Optional percent modifier per roll source (`loot`, `trader`, `blacksmith`) applied to those per-rarity chances, clamped to 0–100; omitted sources are unchanged. |
 | `generation` | Object of random item roll rules (below). |
 | `rarities` | Object keyed by `common`, `magic`, `rare`, `epic`, `legendary` (all five required). |
 | `bases` | Object keyed by base id: the item types players can own (weapons, armour, rings, trinkets). |
 | `affixes` | Object keyed by affix id: random prefix / suffix pool rolled onto magic, rare and epic items. |
-| `uniques` | Object keyed by unique id: authored items at each rarity above common, with fixed stats and procs. |
+| `uniques` | Object keyed by unique id: authored items at each rarity above common, with fixed stats, procs, optional `mechanics` (thorns, aegis, spell echo, execute, momentum, wallbond, flurry) and an optional active-ability `active` row. |
 
 `generation`:
 

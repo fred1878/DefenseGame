@@ -34,6 +34,14 @@ export function publishHudDebug(
   if (w.__HUD_DEBUG__) Object.assign(w.__HUD_DEBUG__, fields);
 }
 
+/**
+ * Center x of one button in the bottom-left action row (potion, bomb, then
+ * a gear active ability), so HUD pieces can share the spacing.
+ */
+export function defenseActionRowX(safe: SafeInsets, slot = 0): number {
+  return safe.left + scaleUiX(8 + 44) + scaleUiX(96) * slot;
+}
+
 export type DefenseHudActionButtonsInput = {
   scene: Phaser.Scene;
   safe: SafeInsets;
@@ -86,7 +94,7 @@ export function createDefenseHudActionButtons(
     addUi(btn.container);
     return btn;
   };
-  const potionX = safe.left + scaleUiX(8 + 44);
+  const potionX = defenseActionRowX(safe, 0);
   const potionBtn = consumableBtn(
     potionX,
     "Potion",
@@ -97,7 +105,7 @@ export function createDefenseHudActionButtons(
     "btnRed",
   );
   const bombBtn = consumableBtn(
-    potionX + scaleUiX(96),
+    defenseActionRowX(safe, 1),
     "Bomb",
     input.onUseBomb,
     0x78350f,

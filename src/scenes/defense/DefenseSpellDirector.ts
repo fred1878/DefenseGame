@@ -1,10 +1,17 @@
-import { gearSpellDamageMult } from "../../gear/gearRuntime";
+import {
+  gearSpellDamageMult,
+  gearSpellEchoPowerPct,
+} from "../../gear/gearRuntime";
 import type Phaser from "phaser";
 import { recordSpellCast } from "../../e2e/combatTally";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import { toggleAutoCastSpellId } from "../../content/spellBarAutoCast";
 import { spellGroundTapAutoCasts } from "../../content/spellGroundTapCast";
-import { spellById, type SpellDefinition } from "../../content/spells";
+import {
+  spellById,
+  type SpellDefinition,
+  type SpellMechanicType,
+} from "../../content/spells";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { persistSave } from "../../core/save/saveRepository";
 import { pickAutoCastSpell } from "../../combat/rules/spellAutoCast";
@@ -67,6 +74,20 @@ import {
   spawnDefenseIceWall,
   tickDefenseIceWalls,
 } from "./DefenseSpellResolve";
+
+/** Spell shapes a gear echo may repeat (no blinks, walls, buffs or channels). */
+const ECHOABLE_MECHANICS: ReadonlySet<SpellMechanicType> =
+  new Set<SpellMechanicType>([
+    "projectile",
+    "projectile_aoe",
+    "tracking_projectile",
+    "swing",
+    "tracking_swing",
+    "cone",
+    "blast",
+    "instant_targeted",
+    "heal",
+  ]);
 
 export type DefenseSpellDirectorHost = {
   scene: Phaser.Scene;
@@ -421,7 +442,14 @@ export class DefenseSpellDirector {
   }
 
   resolveSpellEffect(def: SpellDefinition): void {
-    resolveDefenseSpellEffect(this.host, def, this.spellDamageMult(def));
+    const mult = this.spellDamageMult(def);
+    resolveDefenseSpellEffect(this.host, def, mult);
+    // Spell echo gear: the cast resolves a second time at reduced power.
+    if (!ECHOABLE_MECHANICS.has(def.mechanicType)) return;
+    const echoPct = gearSpellEchoPowerPct();
+    if (echoPct > 0) {
+      resolveDefenseSpellEffect(this.host, def, (mult * echoPct) / 100);
+    }
   }
 
   /** Motion velocity when moving; otherwise caster facing (blink aim). */

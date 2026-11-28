@@ -178,6 +178,7 @@ export function rollTraderStock(
     const item = rollItem(ctx.catalog, rng, {
       itemLevel,
       rarityWeights: t.rarityWeights,
+      source: "trader",
     });
     if (item) out.push({ kind: "item", item, qty: 1 });
   }
@@ -203,6 +204,7 @@ export function rollBlacksmithStock(
     const item = rollItem(ctx.catalog, rng, {
       itemLevel: Math.max(1, night + b.stockItemLevelOffset),
       rarityWeights: b.stockRarityWeights,
+      source: "blacksmith",
     });
     if (item) out.push({ kind: "item", item, qty: 1 });
   }

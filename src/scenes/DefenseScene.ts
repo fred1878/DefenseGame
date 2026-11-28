@@ -6,6 +6,13 @@ import { DEFENSE_MAP, type AttackMode } from "../config";
 import type { EnemyDef } from "../core/data/DataStore";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
+import {
+  gearActiveCooldownRemaining,
+  gearNoteWeaponHit,
+  gearUseActiveAbility,
+  setGearEnemyLookup,
+} from "../gear/gearRuntime";
+import type { ActiveAbilityButton } from "../ui/hud/ActiveAbilityButton";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
 import { worldUnit } from "../config/worldScale";
 import { DefenseConsumables } from "./defense/DefenseConsumables";
@@ -111,6 +118,7 @@ export class DefenseScene extends Phaser.Scene {
   debugBtn!: TouchButtonHandle;
   potionBtn?: TouchButtonHandle;
   bombBtn?: TouchButtonHandle;
+  activeAbilityBtn: ActiveAbilityButton | null = null;
   private onPointerUpBound = (p: Phaser.Input.Pointer) => this.onScreenTap(p);
   private onPointerDownBound = (p: Phaser.Input.Pointer) =>
     this.groundAimCtl.onPointerDown(p);
@@ -142,6 +150,9 @@ export class DefenseScene extends Phaser.Scene {
     this.events.off(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
     this.game.events.off(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     clearInputModalities(this);
+    setGearEnemyLookup(null);
+    this.activeAbilityBtn?.destroy();
+    this.activeAbilityBtn = null;
     this.input?.off("pointerup", this.onPointerUpBound);
     this.input?.off("pointerdown", this.onPointerDownBound);
     this.input?.off("pointermove", this.onPointerMoveBound);
@@ -209,6 +220,7 @@ export class DefenseScene extends Phaser.Scene {
 
   /** Lifesteal and gear on-hit procs for player auto-attacks. */
   private onWeaponHit(enemyId: string, damage: number): void {
+    gearNoteWeaponHit(this.time.now);
     applyWeaponHitEffects({
       enemyId,
       damage,
@@ -300,6 +312,7 @@ export class DefenseScene extends Phaser.Scene {
       onLeaveEndless: () => this.leaveTrainingRun(),
       onUsePotion: () => this.consumables?.use("heal"),
       onUseBomb: () => this.consumables?.use("bomb"),
+      onUseActive: () => this.useActiveAbility(),
       getAutoAttackEnabled: () => this.run.autoAttackEnabled,
       setAutoAttackEnabled: (on) => {
         this.run.autoAttackEnabled = on;
@@ -318,6 +331,10 @@ export class DefenseScene extends Phaser.Scene {
     this.debugBtn = hud.debugBtn;
     this.potionBtn = hud.potionBtn;
     this.bombBtn = hud.bombBtn;
+    this.activeAbilityBtn = hud.activeAbilityBtn;
+    setGearEnemyLookup(
+      (id) => this.run.enemies.find((e) => e.id === id)?.damageable,
+    );
     this.run.leaveEndlessBtn = hud.leaveEndlessBtn;
     this.minimap = hud.minimap;
     this.minimapLayout = hud.minimapLayout;
@@ -429,6 +446,7 @@ export class DefenseScene extends Phaser.Scene {
 
     const living = this.run.enemies.length;
     this.run.spellBar.refreshCooldownOverlays();
+    this.activeAbilityBtn?.refresh(gearActiveCooldownRemaining(this.time.now));
     this.consumables?.refresh();
     if (!this.run.nightEnded) this.refreshHudText(living);
 
@@ -466,6 +484,12 @@ export class DefenseScene extends Phaser.Scene {
       spawned: this.waveProgress.spawned,
       spawnTotal: this.waveProgress.total,
     });
+  }
+
+  /** Tap-to-use gear ability (rally: heal + attack speed). */
+  private useActiveAbility(): void {
+    if (this.run.nightEnded || this.run.player.damageable.hp <= 0) return;
+    gearUseActiveAbility(this.time.now, this.run.player.damageable);
   }
 
   private spellDirector!: DefenseSpellDirector;
