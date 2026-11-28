@@ -26,7 +26,7 @@ import {
 import { resolveItem } from "./itemStats";
 import { getLootConfig, type LootConfig } from "./loot";
 import type { GearCatalog } from "./gearTypes";
-import { randInt, type Rng } from "./rng";
+import { randInt, type Rng } from "../core/rng";
 
 export const SHOP_IDS = ["trader", "blacksmith"] as const;
 export type ShopId = (typeof SHOP_IDS)[number];

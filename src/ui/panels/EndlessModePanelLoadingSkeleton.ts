@@ -4,10 +4,8 @@ import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { INPUT_MODALITY } from "../../input/inputModality";
 import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
-import {
-  createTouchButton,
-  interactiveObjectScreenRect,
-} from "../touch/touchButton";
+import { createTouchButton } from "../touch/touchButton";
+import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 import { uiTextStyle } from "../layout/uiTextStyle";
 
 /** Placeholder roster rows shown while endless panel data is still loading. */
@@ -141,15 +139,10 @@ export class EndlessModePanelLoadingSkeleton {
     this.root.add(this.closeBtn.container);
   }
 
-  e2eTapTargets(): Record<string, { x: number; y: number }> {
-    const r = interactiveObjectScreenRect(this.closeBtn.container);
-    if (!r) return {};
-    return {
-      "endless-close": {
-        x: r.x + r.width / 2,
-        y: r.y + r.height / 2,
-      },
-    };
+  e2eTapTargets(): E2eTapTargets {
+    const out: E2eTapTargets = {};
+    addButtonTapTarget(out, "endless-close", this.closeBtn.container);
+    return out;
   }
 
   private dismiss(): void {

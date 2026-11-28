@@ -1,8 +1,6 @@
 import type Phaser from "phaser";
 import type { DataStore, WaveGroup } from "../../core/data/DataStore";
-import type { ModalInputLease } from "../../input/modalBackdrop";
 import { listPlayableDefenseEnemyIds } from "../../systems/endlessEnemyRoster";
-import { sumChallengeRating } from "../../systems/challengeRating";
 import {
   clampWavePlannerCount,
   clampWavePlannerTimeMs,
@@ -11,14 +9,9 @@ import {
   WAVE_PLANNER_DEFAULT_INTERVAL_MS,
   WAVE_PLANNER_TIME_STEP_MS,
 } from "../../core/wavePlannerTiming";
-import {
-  paintRosterRowSelection,
-  setRosterStartEnabled,
-} from "./rosterPanelShared";
-import {
-  type createTouchButton,
-  interactiveObjectScreenRect,
-} from "../touch/touchButton";
+import { paintRosterRowSelection } from "./rosterPanelShared";
+import { RosterPanelBase, type RosterChallengeRow } from "./rosterPanelBase";
+import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 import {
   buildWavePlannerPanelUi,
   type NumField,
@@ -28,24 +21,15 @@ import { WavePlannerPanelScroll } from "../wavePlanner/WavePlannerPanelScroll";
 
 /**
  * Town overlay: pick foes, counts, spawn timing, then run a simulated defense wave.
- * UI build and list scrolling live in `ui/wavePlanner/`.
+ * UI build and list scrolling live in `ui/wavePlanner/`; selection, challenge
+ * rating and teardown come from `RosterPanelBase`.
  */
-export class WavePlannerPanel {
-  private readonly store: DataStore;
-  private readonly root: Phaser.GameObjects.Container;
+export class WavePlannerPanel extends RosterPanelBase {
   private readonly rows: PlannerRow[];
-  private readonly selectedIds = new Set<string>();
   private readonly counts = new Map<string, number>();
   private readonly atMs = new Map<string, number>();
   private readonly intervalMs = new Map<string, number>();
-  private startBtn: ReturnType<typeof createTouchButton> | null = null;
-  private closeBtn: ReturnType<typeof createTouchButton> | null = null;
-  private challengeRatingText!: Phaser.GameObjects.Text;
   private readonly onStart: (groups: WaveGroup[]) => void;
-  private readonly onDismiss: (() => void) | undefined;
-  private readonly modalLease: ModalInputLease;
-  private tornDown = false;
-  private readonly maskGraphics: Phaser.GameObjects.Graphics;
   private readonly scroll: WavePlannerPanelScroll;
 
   constructor(
@@ -54,9 +38,8 @@ export class WavePlannerPanel {
     onStart: (groups: WaveGroup[]) => void,
     onDismiss?: () => void,
   ) {
-    this.store = store;
+    super(store, onDismiss);
     this.onStart = onStart;
-    this.onDismiss = onDismiss;
 
     const enemyIds = listPlayableDefenseEnemyIds(store);
     if (enemyIds.length === 0) enemyIds.push("grunt");
@@ -100,12 +83,23 @@ export class WavePlannerPanel {
     });
 
     const first = enemyIds[0];
-    if (first) this.selectedIds.add(first);
+    if (first) this.selectOnly(first);
     this.refreshSelection();
     this.refreshStartButton();
     this.refreshChallengeRating();
     scroll.applyScroll(0);
     scroll.bindWheel();
+  }
+
+  protected challengeRows(): RosterChallengeRow[] {
+    return this.buildGroups().map((g) => ({
+      enemyId: g.enemyId,
+      count: g.count,
+    }));
+  }
+
+  protected teardownScroll(): void {
+    this.scroll.unbindWheel();
   }
 
   private bumpField(enemyId: string, field: NumField, delta: number): void {
@@ -136,7 +130,7 @@ export class WavePlannerPanel {
   }
 
   private buildGroups(): WaveGroup[] {
-    return [...this.selectedIds].map((enemyId) => ({
+    return this.selected.map((enemyId) => ({
       enemyId,
       count: this.counts.get(enemyId) ?? WAVE_PLANNER_COUNT_MIN,
       atMs: this.atMs.get(enemyId) ?? WAVE_PLANNER_DEFAULT_AT_MS,
@@ -145,30 +139,9 @@ export class WavePlannerPanel {
     }));
   }
 
-  private refreshChallengeRating(): void {
-    const rows = this.buildGroups().map((g) => ({
-      enemyId: g.enemyId,
-      count: g.count,
-    }));
-    this.challengeRatingText.setText(
-      `Challenge rating: ${sumChallengeRating(this.store, rows)}`,
-    );
-  }
-
-  private toggleSelect(enemyId: string): void {
-    if (this.selectedIds.has(enemyId)) {
-      this.selectedIds.delete(enemyId);
-    } else {
-      this.selectedIds.add(enemyId);
-    }
-    this.refreshSelection();
-    this.refreshStartButton();
-    this.refreshChallengeRating();
-  }
-
-  private refreshSelection(): void {
+  protected refreshSelection(): void {
     for (const row of this.rows) {
-      const on = this.selectedIds.has(row.enemyId);
+      const on = this.isSelected(row.enemyId);
       paintRosterRowSelection(row, on);
       const alpha = on ? 1 : 0.55;
       for (const key of ["count", "atMs", "intervalMs"] as const) {
@@ -179,42 +152,10 @@ export class WavePlannerPanel {
     }
   }
 
-  private refreshStartButton(): void {
-    setRosterStartEnabled(this.startBtn, this.selectedIds.size > 0);
-  }
-
-  destroy(): void {
-    if (this.tornDown) return;
-    this.tornDown = true;
-    this.modalLease.release();
-    this.scroll.unbindWheel();
-    if (this.maskGraphics.active) this.maskGraphics.destroy();
-    if (this.startBtn?.container.active) this.startBtn.container.destroy();
-    if (this.closeBtn?.container.active) this.closeBtn.container.destroy();
-    if (this.root.active) this.root.destroy();
-    this.onDismiss?.();
-  }
-
-  e2eTapTargets(): Record<string, { x: number; y: number }> {
-    const out: Record<string, { x: number; y: number }> = {};
-    if (this.startBtn) {
-      const r = interactiveObjectScreenRect(this.startBtn.container);
-      if (r) {
-        out["wave-planner-start"] = {
-          x: r.x + r.width / 2,
-          y: r.y + r.height / 2,
-        };
-      }
-    }
-    if (this.closeBtn) {
-      const r = interactiveObjectScreenRect(this.closeBtn.container);
-      if (r) {
-        out["wave-planner-close"] = {
-          x: r.x + r.width / 2,
-          y: r.y + r.height / 2,
-        };
-      }
-    }
+  e2eTapTargets(): E2eTapTargets {
+    const out: E2eTapTargets = {};
+    addButtonTapTarget(out, "wave-planner-start", this.startBtn?.container);
+    addButtonTapTarget(out, "wave-planner-close", this.closeBtn?.container);
     return out;
   }
 }

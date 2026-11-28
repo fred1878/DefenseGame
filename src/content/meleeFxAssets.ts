@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { createFrameAnim } from "./frameAnimations";
 
 /** Per-enemy melee swipe sheets under `public/assets/combat/fx/melee/`. */
 
@@ -255,26 +256,11 @@ export function meleeFxAnimDurationMs(clipId: MeleeFxClipId): number {
 }
 
 export function registerMeleeFxAnimations(scene: Phaser.Scene): void {
-  const createOnce = (
-    key: string,
-    texture: string,
-    start: number,
-    end: number,
-    frameRate: number,
-  ) => {
-    if (!scene.textures.exists(texture) || scene.anims.exists(key)) return;
-    scene.anims.create({
-      key,
-      frames: scene.anims.generateFrameNumbers(texture, { start, end }),
-      frameRate,
-      repeat: 0,
-    });
-  };
-
   for (const asset of MELEE_FX_ASSETS) {
     const clipId = asset.key.replace("fx_melee_", "") as MeleeFxClipId;
     if (!MELEE_FX_ANIM[clipId]) continue;
-    createOnce(
+    createFrameAnim(
+      scene,
       MELEE_FX_ANIM[clipId],
       asset.key,
       0,

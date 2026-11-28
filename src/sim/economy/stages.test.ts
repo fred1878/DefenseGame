@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createRng } from "../../core/rng";
 import { createEmptyGear } from "../../gear/saveGear";
 import {
   DEFAULT_POWER_MODEL,
@@ -132,7 +133,7 @@ describe("staged night resolution", () => {
     let late = 0;
     let early = 0;
     for (let i = 1; i <= 400; i++) {
-      const rng = createRngish(i);
+      const rng = createRng(i);
       const out = resolveNightStages(
         power,
         night,
@@ -161,7 +162,7 @@ describe("staged night resolution", () => {
       100,
       DEFAULT_POWER_MODEL,
       { healHp: 0, bombDamage: 0 },
-      createRngish(7),
+      createRng(7),
       pressure,
     );
     const b = resolveNightStages(
@@ -170,7 +171,7 @@ describe("staged night resolution", () => {
       100,
       DEFAULT_POWER_MODEL,
       { healHp: 0, bombDamage: 0 },
-      createRngish(7),
+      createRng(7),
       pressure,
     );
     expect(a).toEqual(b);
@@ -226,15 +227,3 @@ describe("staged night resolution", () => {
     );
   });
 });
-
-/** Local tiny PRNG so this test does not depend on the gear rng's internals. */
-function createRngish(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
