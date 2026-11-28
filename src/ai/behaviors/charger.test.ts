@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { testChargerCombat } from "../../test/fixtures/inlineCombat";
 import { createEnemyNav } from "../brainShared";
+import { DEFENSE_MAP } from "../../config";
+import { buildNavGrid } from "../../pathfinding/grid";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import { spawnChargerChargeStartSmokeFx } from "../../combat/fx/ChargerChargeSmokeFx";
 
@@ -11,12 +13,7 @@ vi.mock("../../combat/fx/ChargerChargeSmokeFx", () => ({
 import { chargerBehavior } from "./charger";
 
 describe("chargerBehavior", () => {
-  const openGrid = {
-    blocked: () => false,
-    width: 1,
-    height: 1,
-    cellSize: 40,
-  } as unknown as import("../../pathfinding/grid").NavGrid;
+  const openGrid = buildNavGrid([], DEFENSE_MAP.cellSize);
 
   it("does not start dash when player is inside dashMinRange", () => {
     const enemy = mockEnemyInstance({
@@ -126,12 +123,7 @@ describe("chargerBehavior", () => {
     enemy.behaviorExtra.chargeAimX = 100;
     enemy.behaviorExtra.chargeAimY = 0;
 
-    const openGrid = {
-      blocked: () => false,
-      width: 1,
-      height: 1,
-      cellSize: 40,
-    } as unknown as import("../../pathfinding/grid").NavGrid;
+    const openGrid = buildNavGrid([], DEFENSE_MAP.cellSize);
 
     chargerBehavior({
       enemy,

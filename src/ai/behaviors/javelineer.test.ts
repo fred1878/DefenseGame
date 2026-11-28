@@ -51,12 +51,7 @@ function mockJavelineer(x: number, y: number) {
 }
 
 describe("javelineerBehavior", () => {
-  const openGrid = {
-    blocked: () => false,
-    width: 1,
-    height: 1,
-    cellSize: 40,
-  } as unknown as import("../../pathfinding/grid").NavGrid;
+  const openGrid = buildNavGrid([], DEFENSE_MAP.cellSize);
   const navGrid = buildNavGrid(
     [],
     DEFENSE_MAP.cellSize,

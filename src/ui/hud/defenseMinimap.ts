@@ -14,6 +14,13 @@ const PLAYER_DOT = PALETTE.white;
 const ENEMY_DOT = PALETTE.red500;
 const MINIMAP_DEPTH = 205;
 
+/**
+ * Minimap repaint interval. Dots move a fraction of a pixel per frame on a
+ * 76px-wide map, so ~10 Hz reads the same as per-frame redraws for a tenth of
+ * the graphics work.
+ */
+export const MINIMAP_REDRAW_MS = 100;
+
 export type DefenseMinimapLayout = {
   x: number;
   y: number;
@@ -79,6 +86,7 @@ export class DefenseMinimap {
   private readonly g: Phaser.GameObjects.Graphics;
   private readonly registry: Phaser.Data.DataManager;
   private frame: Phaser.GameObjects.NineSlice | null = null;
+  private lastDrawMs = Number.NEGATIVE_INFINITY;
 
   constructor(
     scene: Phaser.Scene,
@@ -91,6 +99,8 @@ export class DefenseMinimap {
 
   clear(): void {
     this.g.clear();
+    // Repaint on the next draw even if it lands inside the throttle window.
+    this.lastDrawMs = Number.NEGATIVE_INFINITY;
   }
 
   destroy(): void {
@@ -131,7 +141,10 @@ export class DefenseMinimap {
     playerX: number,
     playerY: number,
     enemies: readonly EnemyInstance[],
+    nowMs: number,
   ): void {
+    if (nowMs - this.lastDrawMs < MINIMAP_REDRAW_MS) return;
+    this.lastDrawMs = nowMs;
     this.g.clear();
     if (!this.frame) {
       this.g.fillStyle(BACK_FILL, 0.72);

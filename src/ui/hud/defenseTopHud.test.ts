@@ -78,4 +78,43 @@ describe("defenseTopHud", () => {
       ),
     ).toBe(true);
   });
+
+  it("writes text and bar sizes only when the state changes", () => {
+    const scene = fakeScene();
+    const hud = createDefenseTopHud(
+      asScene(scene),
+      defenseTopHudLayout(540, 0, 126),
+    );
+    const total = (method: string) =>
+      hud.roots.reduce<number>(
+        (n, r) => n + (r as unknown as FakeGameObject).callsTo(method).length,
+        0,
+      );
+    const state = {
+      title: "Night 6",
+      subtitle: "Campaign",
+      livingEnemies: 12,
+      wallHp: 74,
+      wallHpMax: 100,
+      playerHp: 50,
+      playerHpMax: 136,
+      heroTag: "",
+      spawned: 17,
+      spawnTotal: 29,
+    };
+
+    hud.update(state);
+    const texts = total("setText");
+    const sizes = total("setDisplaySize");
+    expect(texts).toBeGreaterThan(0);
+    expect(sizes).toBe(3);
+
+    hud.update(state);
+    expect(total("setText")).toBe(texts);
+    expect(total("setDisplaySize")).toBe(sizes);
+
+    hud.update({ ...state, wallHp: 50 });
+    expect(total("setText")).toBe(texts + 1);
+    expect(total("setDisplaySize")).toBe(sizes + 1);
+  });
 });

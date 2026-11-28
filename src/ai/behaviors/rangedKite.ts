@@ -46,6 +46,7 @@ export function beginBehaviorFrame(ctx: EnemyBehaviorContext): BehaviorFrame {
     worldUnit(playerAggroRadiusWu(tuning("enemyAi").playerAggroRadiusWu), reg),
     ctx.objective ?? "defendWall",
     reg,
+    ctx.playerAggroProbe,
   );
   nav.replanMs = Math.max(0, nav.replanMs - deltaMs);
   return {

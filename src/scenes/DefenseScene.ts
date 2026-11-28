@@ -96,7 +96,7 @@ import {
 } from "./defense/DefenseFrameTick";
 import {
   defenseEnemyTarget,
-  defenseEnemyTargets,
+  refreshDefenseEnemyTargets,
 } from "./defense/DefenseEnemyTargets";
 import {
   defenseEnemySpawnerHost,
@@ -427,6 +427,14 @@ export class DefenseScene extends Phaser.Scene {
   }
 
   override update(_time: number, delta: number): void {
+    // One combat-target list per frame: projectiles, spell zones, channel ticks
+    // and casts all read it instead of rebuilding it at every call.
+    refreshDefenseEnemyTargets(
+      this.run.enemies,
+      this.run.wu,
+      this.run.enemyTargetCache,
+      this.run.enemyTargetPool,
+    );
     const { px, py } = tickDefensePlayer(this.frameHost, delta);
     tickDefenseWorld(this.frameHost, delta, px, py);
 
@@ -439,6 +447,7 @@ export class DefenseScene extends Phaser.Scene {
       this.run.player.sprite.x,
       this.run.player.sprite.y,
       this.run.enemies,
+      this.time.now,
     );
 
     this.run.filterDeadEnemies();
@@ -593,8 +602,9 @@ export class DefenseScene extends Phaser.Scene {
     });
   }
 
+  /** Combat targets for this frame (rebuilt once per `update`). */
   private enemyTargets() {
-    return defenseEnemyTargets(this.run.enemies, (n) => this.wu(n));
+    return this.run.enemyTargetCache;
   }
 
   refreshModeToggle!: (mode: AttackMode) => void;
