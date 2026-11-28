@@ -19,12 +19,32 @@ export function defenseEnemyTarget(
 
 export type EnemyTarget = ReturnType<typeof defenseEnemyTarget>;
 
-/** Every living enemy as a combat target. */
-export function defenseEnemyTargets(
+/**
+ * Rebuild `targets` in place from the living enemies, reusing target objects
+ * (`pool` holds the ones dropped by the last refresh) so a frame allocates
+ * nothing. Called once per defense tick; every consumer in that frame reads the
+ * same list.
+ */
+export function refreshDefenseEnemyTargets(
   enemies: readonly EnemyInstance[],
   wu: (atDefault2x: number) => number,
-): EnemyTarget[] {
-  return enemies
-    .filter((e) => e.damageable.alive)
-    .map((e) => defenseEnemyTarget(e, wu));
+  targets: EnemyTarget[],
+  pool: EnemyTarget[],
+): void {
+  let write = 0;
+  for (const e of enemies) {
+    if (!e.damageable.alive) continue;
+    const target = targets[write] ?? pool.pop() ?? defenseEnemyTarget(e, wu);
+    target.id = e.id;
+    target.x = e.sprite.x;
+    target.y = e.sprite.y;
+    target.radius = wu(enemyCollisionBodyRadius(e.defId));
+    target.damageable = e.damageable;
+    target.sprite = e.sprite;
+    target.enemy = e;
+    targets[write] = target;
+    write += 1;
+  }
+  for (let i = write; i < targets.length; i++) pool.push(targets[i]!);
+  targets.length = write;
 }

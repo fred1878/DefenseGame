@@ -1,3 +1,5 @@
+import { playerTuning } from "../../config/player";
+
 export const DAMAGE_FLAVORS = [
   "fire",
   "frost",
@@ -29,8 +31,15 @@ export type Damageable = {
     flavor: DamageFlavor,
     /** What dealt it: a spell id, "melee", "ranged" or "proc". */
     source?: string,
+    /** The hit crit; only passed as `true`, so non-crits keep 2–3 args. */
+    crit?: boolean,
   ) => void;
   onHealed?: (amount: number) => void;
+  /**
+   * A hit was ignored by gear (aegis) instead of costing HP. The scene plays
+   * the block cue and floater from here, since no damage number is drawn.
+   */
+  onBlocked?: (flavor: DamageFlavor) => void;
 };
 
 /** Scales a hit the player deals (gear `execute` / `wallbond`). */
@@ -40,15 +49,36 @@ export type DamageDealtModifier = (
   source?: string,
 ) => number;
 
-/** Decides what a hit on the player does (gear `aegis`); `damage` 0 blocks it. */
+/**
+ * Decides what a hit on the player does (gear `aegis`). `blocked: true` means
+ * the hit was ignored: no HP is lost and `onBlocked` fires instead of
+ * `onDamaged`, so the scene can show the block cue.
+ */
 export type PlayerHitResolver = (
   amount: number,
   /** Id of the melee enemy that dealt it; unset for shots and splash. */
   meleeAttackerId?: string,
-) => { damage: number };
+) => { damage: number; blocked?: boolean };
 
 let damageDealtModifier: DamageDealtModifier | null = null;
 let playerHitResolver: PlayerHitResolver | null = null;
+
+/**
+ * Everything the player deals to an enemy can crit once it names its source:
+ * swings, shots, spells and the ticks or procs they apply. Thorns and untagged
+ * damage (hazards, e2e helpers) deal the plain amount, and the player is never
+ * crit.
+ */
+function sourceCansCrit(source?: string): boolean {
+  return source !== undefined && source !== "thorns";
+}
+
+/** Roll `critChancePct` for one enemy hit. */
+function rollCrit(target: Damageable, source?: string): boolean {
+  if (target.team !== "enemy" || !sourceCansCrit(source)) return false;
+  const chance = playerTuning().critChancePct;
+  return chance > 0 && Math.random() * 100 < chance;
+}
 
 /** Install / clear the player-dealt damage modifier (gear runtime sets it). */
 export function setDamageDealtModifier(next: DamageDealtModifier | null): void {
@@ -79,11 +109,19 @@ export function applyDamage(
     ? damageDealtModifier(target, amount, source)
     : amount;
   if (target.team === "player" && playerHitResolver) {
-    dealt = playerHitResolver(dealt, meleeAttackerId).damage;
+    const resolved = playerHitResolver(dealt, meleeAttackerId);
+    dealt = resolved.damage;
+    if (resolved.blocked === true) {
+      target.onBlocked?.(flavor);
+      return;
+    }
   }
   if (dealt <= 0) return;
+  const crit = rollCrit(target, source);
+  if (crit) dealt *= 1 + playerTuning().critDamagePct / 100;
   target.hp = Math.max(0, target.hp - dealt);
-  if (source === undefined) target.onDamaged?.(dealt, flavor);
+  if (crit) target.onDamaged?.(dealt, flavor, source, true);
+  else if (source === undefined) target.onDamaged?.(dealt, flavor);
   else target.onDamaged?.(dealt, flavor, source);
   if (target.hp <= 0) {
     target.alive = false;

@@ -10,7 +10,7 @@ import {
 import { bagItems, removeItem } from "./inventory";
 import type { RarityWeights } from "./itemGen";
 import { resolveItem, type ResolvedItem } from "./itemStats";
-import { pickWeighted, type Rng } from "./rng";
+import { pickWeighted, type Rng } from "../core/rng";
 
 /**
  * A trader "buy request": the trader pays `payoutPct` of an item's value for

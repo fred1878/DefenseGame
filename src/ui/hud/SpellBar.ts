@@ -12,6 +12,7 @@ import {
   createTouchButton,
   interactiveObjectScreenRect,
 } from "../touch/touchButton";
+import { buttonTapPoint } from "../panels/panelE2E";
 import { readSafeInsets, spellBarSlotCenter } from "../layout/screenLayout";
 import { frameTouchButton } from "../layout/uiFrame";
 import { uiTextStyle } from "../layout/uiTextStyle";
@@ -30,6 +31,10 @@ type CooldownVisual = {
   overlay: Phaser.GameObjects.Rectangle;
   /** Seconds left, Departure Mono digits with an outline. */
   label: Phaser.GameObjects.Text;
+  /** Last rendered cooldown state; an unchanged frame writes nothing. */
+  lastOnCd: boolean | null;
+  lastLabel: string;
+  lastCoverH: number;
 };
 
 type SlotChrome = {
@@ -218,7 +223,13 @@ export class SpellBar {
         .setVisible(false);
 
       this.slotChrome.push({ autoBorder, autoTag, button: btn });
-      this.cooldownVisuals.push({ overlay, label: cdLabel });
+      this.cooldownVisuals.push({
+        overlay,
+        label: cdLabel,
+        lastOnCd: null,
+        lastLabel: "",
+        lastCoverH: -1,
+      });
     }
   }
 
@@ -266,15 +277,9 @@ export class SpellBar {
   e2eSlotTapCenters(): { index: number; x: number; y: number }[] {
     const centers: { index: number; x: number; y: number }[] = [];
     for (let i = 0; i < this.slotChrome.length; i++) {
-      const r = interactiveObjectScreenRect(
-        this.slotChrome[i]!.button.container,
-      );
-      if (!r) continue;
-      centers.push({
-        index: i,
-        x: r.x + r.width / 2,
-        y: r.y + r.height / 2,
-      });
+      const point = buttonTapPoint(this.slotChrome[i]!.button.container);
+      if (!point) continue;
+      centers.push({ index: i, ...point });
     }
     return centers;
   }
@@ -306,28 +311,37 @@ export class SpellBar {
   refreshCooldownOverlays(): void {
     const slotH = DEFENSE_SPELL_BAR.slotSizePx;
     for (let i = 0; i < this.slots.length; i++) {
-      const id = this.slots[i];
-      const remaining = id ? this.caster.getCooldownRemaining(id) : 0;
-      const def = id ? spellById(id) : undefined;
-      const onCd = remaining > 0 && !!def;
-      const btn = this.slotChrome[i]?.button;
-      const visual = this.cooldownVisuals[i];
-      if (!btn || !visual) continue;
+      this.syncCooldownSlot(i, slotH);
+    }
+  }
 
+  private syncCooldownSlot(i: number, slotH: number): void {
+    const id = this.slots[i];
+    const remaining = id ? this.caster.getCooldownRemaining(id) : 0;
+    const def = id ? spellById(id) : undefined;
+    const onCd = remaining > 0 && !!def;
+    const btn = this.slotChrome[i]?.button;
+    const visual = this.cooldownVisuals[i];
+    if (!btn || !visual) return;
+
+    if (visual.lastOnCd !== onCd) {
+      visual.lastOnCd = onCd;
       btn.container.setAlpha(onCd ? 0.45 : 1);
-
       visual.overlay.setVisible(onCd);
       visual.label.setVisible(onCd);
-      if (!onCd || !def) continue;
-      const secs = remaining / 1000;
-      visual.label.setText(
-        secs >= 10 ? String(Math.ceil(secs)) : secs.toFixed(1),
-      );
+    }
+    if (!onCd || !def) return;
+    const secs = remaining / 1000;
+    const label = secs >= 10 ? String(Math.ceil(secs)) : secs.toFixed(1);
+    if (label !== visual.lastLabel) {
+      visual.lastLabel = label;
+      visual.label.setText(label);
+    }
 
-      const ratio = Phaser.Math.Clamp(remaining / def.cooldownMs, 0, 1);
-      const coverH = slotH * ratio;
-      const bottomY = btn.container.y + slotH / 2;
-      visual.overlay.setPosition(btn.container.x, bottomY);
+    const ratio = Phaser.Math.Clamp(remaining / def.cooldownMs, 0, 1);
+    const coverH = slotH * ratio;
+    if (coverH !== visual.lastCoverH) {
+      visual.lastCoverH = coverH;
       visual.overlay.setSize(DEFENSE_SPELL_BAR.slotSizePx, coverH);
     }
   }

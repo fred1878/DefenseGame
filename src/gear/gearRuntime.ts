@@ -58,6 +58,14 @@ function emptyRuntime(): GearRuntime {
 let runtime: GearRuntime = emptyRuntime();
 /** Fractional lifesteal carried between hits so small heals still add up. */
 let lifestealCarry = 0;
+/**
+ * Thorns retaliation waiting for the enemy tick to finish. The hit resolver runs
+ * from inside `applyDamage(player, …)`, which the enemy loop itself calls; killing
+ * there would free a pooled enemy shell (on death) before `filterDeadEnemies()`
+ * drops it from the live list, letting a spawn hand the same object out twice.
+ * The queue is flushed right after the enemy loop, before the dead are pruned.
+ */
+let pendingThorns: { enemyId: string; flat: number }[] = [];
 
 /** Back to "no gear" combat hooks (test setup; runs share module state). */
 export function resetGearRuntime(): void {
@@ -67,6 +75,7 @@ export function resetGearRuntime(): void {
   setDamageDealtModifier(null);
   setPlayerHitResolver(null);
   lifestealCarry = 0;
+  pendingThorns = [];
 }
 
 /**
@@ -103,16 +112,32 @@ function installCombatHooks(): void {
   );
   setPlayerHitResolver((amount, meleeAttackerId) => {
     const hit = runtime.mechanics.playerHit(runtime.now);
-    // Thorns is melee-only: shots and splash never pass an attacker id.
+    // Thorns is melee-only: shots and splash never pass an attacker id. Queue it
+    // rather than hit back from inside the enemy loop; `gearFlushThorns` lands it.
     if (hit.thorns > 0 && meleeAttackerId) {
-      applyThorns(runtime.enemyLookup?.(meleeAttackerId), hit.thorns);
+      pendingThorns.push({ enemyId: meleeAttackerId, flat: hit.thorns });
     }
     // Flat mitigation lands after armour: the amount here is already reduced.
-    if (hit.blocked) return { damage: 0 };
+    if (hit.blocked) return { damage: 0, blocked: true };
     return {
       damage: Math.max(0, amount - runtime.stats.flat.flatDamageReduction),
+      blocked: false,
     };
   });
+}
+
+/**
+ * Land queued thorns retaliation. Call once per frame after the enemy tick and
+ * before `filterDeadEnemies()`: kills it causes are then pruned in the same
+ * frame, so a freed shell is never reused while the list still holds it.
+ */
+export function gearFlushThorns(): void {
+  if (pendingThorns.length === 0) return;
+  const queue = pendingThorns;
+  pendingThorns = [];
+  for (const { enemyId, flat } of queue) {
+    applyThorns(runtime.enemyLookup?.(enemyId), flat);
+  }
 }
 
 /**
@@ -139,6 +164,7 @@ export function applyGearLoadout(
   applyTuning();
   installCombatHooks();
   lifestealCarry = 0;
+  pendingThorns = [];
   return stats;
 }
 

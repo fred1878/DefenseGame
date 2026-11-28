@@ -10,9 +10,10 @@ import {
   ConfigLoadError,
   optionalFiniteNumber,
   requireNumberFields,
+  requireOneOf,
   requireRecord,
+  requireString,
 } from "./configValidation";
-import { requireOneOf, requireString } from "./normalizeItems";
 
 export const CONSUMABLES_ROW_BOOT_KEYS = [
   "items",

@@ -18,6 +18,8 @@ export const PLAYER_TUNING_BOOT_KEYS = [
   "meleeActivationSlackWu",
   "meleeArcDeg",
   "meleeDamage",
+  "critChancePct",
+  "critDamagePct",
   "rangedWindupMs",
   "rangedActiveMs",
   "rangedRecoveryMs",

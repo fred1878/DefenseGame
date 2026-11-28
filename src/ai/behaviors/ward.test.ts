@@ -1,6 +1,8 @@
 import type { EnemyPeerAlly } from "./types";
 import { describe, expect, it, vi } from "vitest";
 import { createEnemyNav } from "../brainShared";
+import { DEFENSE_MAP } from "../../config";
+import { buildNavGrid } from "../../pathfinding/grid";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import type { EnemyBehaviorExtra } from "../../entities/Enemy";
 import { updateEnemyCombat } from "../../entities/EnemyCombat";
@@ -257,12 +259,7 @@ describe("slewWardHoldFacing", () => {
 });
 
 describe("wardBehavior", () => {
-  const openGrid = {
-    blocked: () => false,
-    width: 1,
-    height: 1,
-    cellSize: 40,
-  } as unknown as import("../../pathfinding/grid").NavGrid;
+  const openGrid = buildNavGrid([], DEFENSE_MAP.cellSize);
 
   it("stands still at the screen post and faces the player", () => {
     const setVelocity = vi.fn();

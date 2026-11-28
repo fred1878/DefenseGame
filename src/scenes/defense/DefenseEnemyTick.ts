@@ -4,7 +4,11 @@ import { tuning } from "../../tuning/gameTuning";
 import type Phaser from "phaser";
 import { applyDamage, MELEE_HIT_FLAVOR } from "../../combat/rules/DamageSystem";
 import { updateEnemyBrain } from "../../ai/EnemyBrain";
-import { pickEnemyTarget, wallCombatPoint } from "../../ai/brainShared";
+import {
+  createPlayerAggroProbe,
+  pickEnemyTarget,
+  wallCombatPoint,
+} from "../../ai/brainShared";
 import {
   playerAggroRadiusWu,
   playerIncomingDamageMult,
@@ -81,6 +85,14 @@ export function tickDefenseEnemies(
 
   host.enemyPathGoals.clear();
   const liveEnemies = host.enemies.filter((e) => e.damageable.alive);
+  // Same aggro radius for every enemy this tick — scale it once, not per enemy.
+  const combatAggroPx = worldUnit(
+    playerAggroRadiusWu(tuning("enemyAi").playerAggroRadiusWu),
+    host.registry,
+  );
+  // One LOS cache for the tick: the brain resolves the movement target and the
+  // combat pick below resolves the attack target from the same positions.
+  const playerAggroProbe = createPlayerAggroProbe();
   // One peer row per live enemy per frame (not per enemy pair). Positions are
   // refreshed before each enemy's brain update so earlier bound clamps this
   // frame are still seen, exactly as when the rows were rebuilt per enemy.
@@ -123,16 +135,11 @@ export function tickDefenseEnemies(
       peerAgents.push(agent);
       peerAllies.push(ally);
     }
-    const brain = updateEnemyBrain(
-      e,
-      e.nav,
-      host.navGrid,
-      px,
-      py,
-      delta,
+    const brain = updateEnemyBrain(e, e.nav, host.navGrid, px, py, delta, {
       peerAgents,
       peerAllies,
-    );
+      playerAggroProbe,
+    });
     host.enemyPathGoals.set(e.id, {
       targetKind: brain.targetKind,
       x: brain.targetX,
@@ -143,10 +150,6 @@ export function tickDefenseEnemies(
       setEnemyChaseVelocity(e, 0, 0);
     }
 
-    const combatAggroPx = worldUnit(
-      playerAggroRadiusWu(tuning("enemyAi").playerAggroRadiusWu),
-      host.registry,
-    );
     const combatTargetKind = pickEnemyTarget(
       host.navGrid,
       e.sprite.x,
@@ -154,6 +157,8 @@ export function tickDefenseEnemies(
       px,
       py,
       combatAggroPx,
+      "defendWall",
+      playerAggroProbe,
     );
     const attackTarget =
       combatTargetKind === "player"

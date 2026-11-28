@@ -1,22 +1,34 @@
 import { playerTuning } from "../config/player";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
-import type { Damageable } from "../combat/rules/DamageSystem";
+import { applyDamage, type Damageable } from "../combat/rules/DamageSystem";
 import { basePlayerTuning } from "../config/player";
 import { playerIncomingDamageMult } from "../combat/rules/shadowformRuntime";
-import { gearFixture } from "../test/gearFixture";
+import { normalizeItems } from "../core/data/normalizeItems";
+import { gearFixture, gearFixtureRaw } from "../test/gearFixture";
 import { getGearCatalog, setGearCatalog } from "./gearCatalog";
 import { applyWeaponHitEffects } from "./gearProcs";
 import {
   applyGearLoadout,
+  gearActiveAbility,
+  gearActiveCooldownRemaining,
   gearDamageTakenMult,
+  gearFlushThorns,
+  gearNoteEnemyKilled,
+  gearNoteWeaponHit,
   gearRangedProjectile,
+  gearSetWallProximity,
   gearSpellCooldownMul,
   gearSpellDamageMult,
+  gearSpellEchoPowerPct,
+  gearTick,
+  gearUseActiveAbility,
+  gearWallbondRangeWu,
   gearWeaponProcs,
+  setGearEnemyLookup,
   takeLifestealHeal,
 } from "./gearRuntime";
-import type { ItemInstance, SaveGear } from "./gearTypes";
+import type { GearCatalog, ItemInstance, SaveGear } from "./gearTypes";
 import { createEmptyGear } from "./saveGear";
 
 const catalog = gearFixture();
@@ -59,6 +71,61 @@ const LOADOUT = gearOf(
 function damageable(hp: number): Damageable {
   return { id: "player", hp, maxHp: 100, alive: true, team: "player" };
 }
+
+/** Fixture catalog plus one unique that carries mechanics and an active ability. */
+const RALLY_CATALOG: GearCatalog = {
+  ...catalog,
+  uniques: {
+    ...catalog.uniques,
+    warden_rally: {
+      id: "warden_rally",
+      name: "Warden Rally",
+      rarity: "legendary",
+      baseId: "blade",
+      itemLevel: 6,
+      price: 300,
+      modifiers: [],
+      procs: [],
+      mechanics: [
+        {
+          kind: "flurry",
+          weapon: "melee",
+          perStackPct: 5,
+          maxStacks: 3,
+          durationMs: 4000,
+        },
+        { kind: "momentum", perStackPct: 3, maxStacks: 2, durationMs: 2000 },
+        { kind: "wallbond", rangeWu: 120, damagePct: 20 },
+        { kind: "spellEcho", chancePct: 50, powerPct: 30 },
+      ],
+      active: {
+        id: "rally",
+        name: "Rally",
+        cooldownMs: 8000,
+        effect: {
+          kind: "rally",
+          healPct: 25,
+          attackSpeedPct: 20,
+          durationMs: 3000,
+        },
+      },
+      note: "Test only.",
+    },
+  },
+};
+
+const RALLY_GEAR = gearOf(
+  [
+    {
+      baseId: "blade",
+      rarity: "legendary",
+      itemLevel: 6,
+      uniqueId: "warden_rally",
+      affixes: [],
+    },
+  ],
+  ["meleeWeapon"],
+);
 
 describe("gearRuntime", () => {
   afterEach(() => {
@@ -105,6 +172,108 @@ describe("gearRuntime", () => {
     expect(takeLifestealHeal(3)).toBe(1); // 1.2 → 1, carry 0.2
     expect(takeLifestealHeal(0)).toBe(0);
     expect(takeLifestealHeal(4)).toBe(1); // 0.2 + 0.8
+  });
+
+  it("uses the gear active ability and its cooldown", () => {
+    applyGearLoadout(RALLY_GEAR, RALLY_CATALOG);
+    expect(gearActiveAbility()?.name).toBe("Rally");
+    expect(gearActiveCooldownRemaining(1000)).toBe(0);
+
+    const player = damageable(50);
+    expect(gearUseActiveAbility(1000, player)).toEqual({
+      healed: 25,
+      attackSpeedPct: 20,
+      durationMs: 3000,
+    });
+    expect(player.hp).toBe(75);
+    expect(gearActiveCooldownRemaining(2000)).toBe(7000);
+    expect(gearUseActiveAbility(2000, player)).toBeNull();
+  });
+
+  it("stacks flurry and momentum and drops them on expiry", () => {
+    applyGearLoadout(RALLY_GEAR, RALLY_CATALOG);
+    const swing = playerTuning().meleeWindupMs;
+
+    gearNoteWeaponHit(1000, "melee");
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.05, 5);
+    gearNoteWeaponHit(1100, "melee");
+    gearNoteWeaponHit(1200, "melee");
+    gearNoteWeaponHit(1300, "melee"); // capped at 3 stacks
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.15, 5);
+
+    gearNoteEnemyKilled(2000);
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.18, 5);
+
+    expect(gearWallbondRangeWu()).toBe(120);
+    gearSetWallProximity(true);
+    const rnd = vi.spyOn(Math, "random").mockReturnValue(0.1);
+    try {
+      expect(gearSpellEchoPowerPct()).toBe(30);
+      rnd.mockReturnValue(0.9);
+      expect(gearSpellEchoPowerPct()).toBe(0);
+    } finally {
+      rnd.mockRestore();
+    }
+
+    gearTick(6001);
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing, 5);
+  });
+
+  it("queues thorns so the hit back lands after the enemy loop", () => {
+    const raw = gearFixtureRaw();
+    (raw.uniques as Record<string, unknown>).spike_cap = {
+      name: "Spike Cap",
+      rarity: "legendary",
+      baseId: "cap",
+      itemLevel: 5,
+      price: 200,
+      modifiers: [],
+      procs: [],
+      mechanics: [
+        { kind: "thorns", flat: 4 },
+        { kind: "aegis", cooldownMs: 5000 },
+      ],
+    };
+    const spikeCatalog = normalizeItems(raw);
+    applyGearLoadout(
+      gearOf(
+        [
+          {
+            baseId: "cap",
+            rarity: "legendary",
+            itemLevel: 5,
+            uniqueId: "spike_cap",
+            affixes: [],
+          },
+        ],
+        ["helm"],
+      ),
+      spikeCatalog,
+    );
+
+    const attacker: Damageable = {
+      id: "e7",
+      hp: 10,
+      maxHp: 10,
+      alive: true,
+      team: "enemy",
+    };
+    setGearEnemyLookup((id) => (id === "e7" ? attacker : undefined));
+    try {
+      const player = damageable(50);
+      applyDamage(player, 5, "physical", undefined, "e7");
+      // Aegis blocks it, so no HP is lost — but thorns still retaliates.
+      expect(player.hp).toBe(50);
+      // Not lethal from inside the hit resolver: the attacker is untouched
+      // until the frame flushes the queue.
+      expect(attacker.hp).toBe(10);
+      gearFlushThorns();
+      expect(attacker.hp).toBe(6);
+      gearFlushThorns();
+      expect(attacker.hp).toBe(6);
+    } finally {
+      setGearEnemyLookup(null);
+    }
   });
 
   it("uses the active catalog by default", () => {

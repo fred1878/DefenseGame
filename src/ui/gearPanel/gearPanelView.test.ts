@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AFFIX_ROLL_COLORS } from "../../gear/affixQuality";
 import type { ConsumableDef } from "../../gear/consumableTypes";
+import type { GearCatalog } from "../../gear/gearTypes";
 import { resolveItem } from "../../gear/itemStats";
 import { gearFixture } from "../../test/gearFixture";
 import { owned, panelSave } from "../../test/gearPanelFixture";
@@ -12,6 +13,7 @@ import {
   consumableTypeLabel,
   draftItemCompare,
   itemDetailLines,
+  itemEffectLines,
   itemKeyStatParts,
   itemStatText,
   itemSubline,
@@ -66,12 +68,13 @@ describe("gearPanelView", () => {
     expect(itemStatText(catalog, rolled)).toBe(
       "20 dmg · +10% Attack speed · Burn 4/s",
     );
-    // Night-end rows spell procs out in full.
+    // Cards and night-end rows share the compact wording, so the rolled number
+    // stays on the line instead of sitting behind "100% on hit:" prose.
     expect(
-      itemKeyStatParts(catalog, rolled, true)
+      itemKeyStatParts(catalog, rolled)
         .map((p) => p.text)
         .join(""),
-    ).toBe("20 dmg · +10% Attack speed · 100% on hit: Burn 4/s for 1s");
+    ).toBe("20 dmg · +10% Attack speed · Burn 4/s");
     const bareCatalog = {
       ...catalog,
       bases: {
@@ -236,6 +239,76 @@ describe("gearPanelView", () => {
       color: "#ffffff",
       badge: "3",
     });
+  });
+
+  it("lists unique procs, an active ability and move speed", () => {
+    const brand = r(
+      owned(3, "blade", {
+        rarity: "legendary",
+        itemLevel: 6,
+        uniqueId: "flamebrand",
+      }),
+    );
+    expect(
+      itemKeyStatParts(catalog, brand)
+        .map((p) => p.text)
+        .join(""),
+    ).toContain("Burn 5/s");
+
+    const rallyCatalog: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        rally_band: {
+          ...catalog.uniques.spark_band!,
+          id: "rally_band",
+          active: {
+            id: "rally",
+            name: "Rally",
+            cooldownMs: 8000,
+            effect: {
+              kind: "rally",
+              healPct: 25,
+              attackSpeedPct: 20,
+              durationMs: 4000,
+            },
+          },
+        },
+      },
+    };
+    const rally = resolveItem(
+      rallyCatalog,
+      owned(4, "band", { rarity: "magic", uniqueId: "rally_band" }),
+    )!;
+    expect(itemEffectLines(rally)).toEqual([
+      {
+        icon: "star",
+        text: expect.stringContaining("Rally (tap)"),
+        iconColor: DG_THEME.schoolArcane,
+        tag: "Active",
+      },
+    ]);
+
+    const bootsCatalog: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        boots: {
+          id: "boots",
+          name: "Boots",
+          type: "boots",
+          minItemLevel: 1,
+          price: 10,
+          modifiers: [{ stat: "moveSpeedPct", value: 10 }],
+        },
+      },
+    };
+    const rows = totalStatRows(
+      bootsCatalog,
+      { items: [owned(1, "boots")], equipped: { boots: 1 }, nextUid: 2 },
+      20,
+    );
+    expect(rows.find((x) => x.label === "Move speed")?.value).toBe("+10%");
   });
 
   it("totals stats with optional extras, capped to the list size", () => {

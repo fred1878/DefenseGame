@@ -13,7 +13,7 @@ import {
   setLootConfig,
   type LootConfig,
 } from "./loot";
-import { createRng } from "./rng";
+import { createRng } from "../core/rng";
 
 const catalog = gearFixture();
 

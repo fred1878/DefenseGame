@@ -209,6 +209,21 @@ describe("SpellBar", () => {
     expect(buttons[1]!.setAlpha).toHaveBeenLastCalledWith(1);
   });
 
+  it("writes nothing for a slot whose cooldown frame is unchanged", () => {
+    const remaining = cooldownSpell.cooldownMs / 2;
+    const { bar, rects } = make([cooldownSpell.id], [], () => remaining);
+    bar.refreshCooldownOverlays();
+    const overlay0 = rects[1]!;
+    const count = (m: ReturnType<typeof vi.fn> | undefined) =>
+      m?.mock.calls.length ?? 0;
+    const sizes = count(overlay0.setSize);
+    const visibles = count(overlay0.setVisible);
+
+    bar.refreshCooldownOverlays();
+    expect(count(overlay0.setSize)).toBe(sizes);
+    expect(count(overlay0.setVisible)).toBe(visibles);
+  });
+
   it("screen rect spans all slots plus padding; e2e helpers report every slot", () => {
     const { bar } = make([instant.id]);
     const r = bar.getScreenRect();

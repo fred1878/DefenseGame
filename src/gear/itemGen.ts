@@ -10,7 +10,7 @@ import type {
   RolledAffix,
 } from "./gearTypes";
 import { RARITY_IDS } from "./gearTypes";
-import { pickWeighted, randInt, type Rng } from "./rng";
+import { pickWeighted, randInt, type Rng } from "../core/rng";
 
 /** An item before it is added to an inventory (no uid yet). */
 export type ItemDraft = Omit<ItemInstance, "uid">;
@@ -76,19 +76,10 @@ export function rollRarity(
   rng: Rng,
   itemLevel: number,
   weights?: RarityWeights,
-  types?: readonly ItemType[],
-  source?: ItemRollSource,
 ): RarityId {
   const pick = pickWeighted(rng, RARITY_IDS, (id) => {
     const def = catalog.rarities[id];
     if (def.minItemLevel > itemLevel) return 0;
-    // A guaranteed-unique rarity needs a unique that fits, or it cannot roll.
-    if (
-      uniqueChanceFor(catalog, id, source) >= 100 &&
-      eligibleUniques(catalog, itemLevel, id, types).length === 0
-    ) {
-      return 0;
-    }
     return weights?.[id] ?? def.weight;
   });
   return pick ?? "common";
@@ -144,26 +135,6 @@ export function basePickWeight(
   return (
     generation.outdatedBaseStartWeight * (1 - (levelsStale - start) / span)
   );
-}
-
-/** Highest rarity below `from` that never rolls a unique and fits `itemLevel`. */
-function normalRarityBelow(
-  catalog: GearCatalog,
-  from: RarityId,
-  itemLevel: number,
-  source?: ItemRollSource,
-): RarityId {
-  for (let i = RARITY_IDS.indexOf(from) - 1; i > 0; i--) {
-    const id = RARITY_IDS[i]!;
-    const def = catalog.rarities[id];
-    if (
-      uniqueChanceFor(catalog, id, source) < 100 &&
-      def.minItemLevel <= itemLevel
-    ) {
-      return id;
-    }
-  }
-  return "common";
 }
 
 /** The unique a roll of `rarity` lands on, or null when it stays a normal item. */
@@ -247,15 +218,7 @@ export function rollItem(
 ): ItemDraft | null {
   const itemLevel = Math.max(1, Math.floor(opts.itemLevel));
   const rarity =
-    opts.rarity ??
-    rollRarity(
-      catalog,
-      rng,
-      itemLevel,
-      opts.rarityWeights,
-      opts.types,
-      opts.source,
-    );
+    opts.rarity ?? rollRarity(catalog, rng, itemLevel, opts.rarityWeights);
   const unique = rollUniqueFor(
     catalog,
     rng,
@@ -265,12 +228,10 @@ export function rollItem(
     opts.source,
   );
   if (unique) return createUniqueItem(catalog, unique.id, itemLevel);
-  // A unique-only rarity with nothing to give becomes the best normal rarity below.
-  const rolledRarity =
-    uniqueChanceFor(catalog, rarity, opts.source) >= 100
-      ? normalRarityBelow(catalog, rarity, itemLevel, opts.source)
-      : rarity;
-  const rarityDef = catalog.rarities[rolledRarity];
+  // A miss keeps the rarity it rolled — including a guaranteed-unique rarity
+  // whose unique does not fit, or whose source modifier made the roll miss.
+  // Uniqueness is a bonus on top of the rarity, never a reason to trade it down.
+  const rarityDef = catalog.rarities[rarity];
   const base = pickWeighted(rng, Object.values(catalog.bases), (b) => {
     if (b.minItemLevel > itemLevel) return 0;
     if (opts.types && !opts.types.includes(b.type)) return 0;
@@ -281,7 +242,7 @@ export function rollItem(
   const affixes = rollAffixes(catalog, rng, base.type, itemLevel, count);
   return {
     baseId: base.id,
-    rarity: affixes.length === 0 && count > 0 ? "common" : rolledRarity,
+    rarity: affixes.length === 0 && count > 0 ? "common" : rarity,
     itemLevel,
     affixes,
   };

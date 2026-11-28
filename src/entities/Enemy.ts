@@ -47,7 +47,7 @@ import {
 } from "../ui/hud/enemyNameplate";
 import {
   cancelEnemyMeleeFxTimer,
-  destroyEnemyMeleeFx,
+  stopEnemyMeleeFx,
 } from "../combat/fx/enemyMeleeFxSchedule";
 
 export type EnemyBehaviorExtra = {
@@ -215,7 +215,7 @@ export function reconfigureEnemyInstance(
   enemy.damageable.alive = true;
   enemy.damageable.onDeath = () => {
     if (enemy.combatTuning.melee?.fxRecycleOnDeath) {
-      destroyEnemyMeleeFx(enemy.combat);
+      stopEnemyMeleeFx(enemy.combat);
     }
     recycleEnemyNameplateAfterDeath(enemy.nameplate, scene, () => {});
     gearNoteEnemyKilled(scene.time?.now ?? 0);
@@ -287,7 +287,7 @@ export function spawnEnemy(
     team: "enemy",
     onDeath: () => {
       if (enemy.combatTuning.melee?.fxRecycleOnDeath) {
-        destroyEnemyMeleeFx(enemy.combat);
+        stopEnemyMeleeFx(enemy.combat);
       }
       recycleEnemyNameplateAfterDeath(nameplate, scene, () => {});
       onDeath();

@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { sfxVolumes } from "../config/audio";
+import { playSfx } from "./playSfx";
 
 /** Town menu sounds (CC0 clips, see CREDITS.md). Keys match `UI_SFX_ASSETS`. */
 export type UiSfx =
@@ -38,7 +39,5 @@ const VOLUME: Record<UiSfx, (v: AudioVolumes) => number> = {
 
 /** Play a town menu sound; silent when the clip has not loaded (tests, slow loads). */
 export function playUiSfx(scene: Phaser.Scene, id: UiSfx): void {
-  const key = KEYS[id];
-  if (!scene.cache?.audio?.exists(key)) return;
-  scene.sound.play(key, { volume: VOLUME[id](sfxVolumes()) });
+  playSfx(scene, KEYS[id], VOLUME[id](sfxVolumes()));
 }

@@ -4,6 +4,7 @@ import {
 } from "../../combat/rules/DamageSystem";
 import {
   ConfigLoadError,
+  requireBoolean,
   requireFiniteNumber,
   requireRecord,
 } from "./configValidation";
@@ -54,13 +55,6 @@ function requireTint(value: unknown, path: string): number {
     throw new ConfigLoadError(`Expected integer tint 0..16777215 at ${path}`);
   }
   return n;
-}
-
-function requireBoolean(value: unknown, path: string): boolean {
-  if (typeof value !== "boolean") {
-    throw new ConfigLoadError(`Expected boolean at ${path}`);
-  }
-  return value;
 }
 
 function requireHitFlashMode(value: unknown, path: string): HitFlashMode {

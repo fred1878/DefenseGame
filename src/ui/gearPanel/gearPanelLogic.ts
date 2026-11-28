@@ -25,7 +25,7 @@ import {
 } from "../../gear/gearTypes";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { BuildingDef } from "../../core/data/DataStore";
-import type { Rng } from "../../gear/rng";
+import type { Rng } from "../../core/rng";
 import {
   buyOffer,
   ensureShopStock,

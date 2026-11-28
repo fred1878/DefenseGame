@@ -1,4 +1,8 @@
-/** Small seeded PRNG (mulberry32) so loot rolls are reproducible in tests. */
+/**
+ * The project's seeded PRNG (mulberry32). Loot rolls, the economy sim,
+ * fixed-step e2e replays and the deterministic test harnesses all draw from
+ * this one implementation, so a seed replays identically everywhere.
+ */
 export type Rng = () => number;
 
 export function createRng(seed: number): Rng {
