@@ -4,6 +4,7 @@ import {
   inventoryPanelCtx,
   owned,
   panelSave,
+  shippedShopCtx,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
@@ -139,7 +140,9 @@ describe("ShopPanel", () => {
     h.tap("shop-tab-wants");
     let t = h.texts().join("\n");
     expect(t).toMatch(/TRADER WANTS/i);
-    expect(t).toMatch(/Requests pay 150%/);
+    expect(t).toContain(
+      `Requests pay ${shippedShopCtx.shops.trader.requests.payoutPct}%`,
+    );
     expect(h.ids()).not.toContain("shop-chip-all");
     expect(h.ids()).not.toContain("shop-sort");
     expect(h.ids()).not.toContain("shop-fill");

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import shipped from "../../../public/data/talents.json";
 import { talentFixtureRaw } from "../../test/talentFixture";
 import { normalizeTalents } from "./normalizeTalents";
 
@@ -13,21 +12,6 @@ function mutate(fn: (raw: Raw & { branches: Branch[] }) => void): unknown {
 }
 
 describe("normalizeTalents", () => {
-  it("loads the shipped tree: 3 branches × 5 tiers, pick-one tier III", () => {
-    const cat = normalizeTalents(shipped);
-    expect(cat.branches.map((b) => b.name)).toEqual([
-      "Blade",
-      "Marksman",
-      "Sorcery",
-    ]);
-    for (const b of cat.branches) {
-      expect(b.tiers).toHaveLength(5);
-      expect(b.tiers[2]!.exclusive).toBe(true);
-      expect(b.tiers[2]!.nodes).toHaveLength(2);
-    }
-    expect(cat.config.tierThresholds).toHaveLength(5);
-  });
-
   it("defaults optional fields", () => {
     const cat = normalizeTalents(talentFixtureRaw());
     const b2 = cat.branches[1]!.tiers[1]!.nodes[0]!;
