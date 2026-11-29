@@ -73,7 +73,17 @@
     wrap(p, "stencilFunc", () => P.frame.stencil++);
     wrap(p, "scissor", () => P.frame.scissor++);
     wrap(p, "bufferData", () => P.frame.bufferData++);
-    wrap(p, "linkProgram", () => P.frame.programLink++);
+    wrap(p, "linkProgram", function (a) {
+      P.frame.programLink++;
+      if (!P.recording) return;
+      try {
+        const names = (this.getAttachedShaders(a[0]) ?? []).map((sh) => {
+          const src = this.getShaderSource(sh) ?? "";
+          return (src.match(/#define SHADER_NAME (\S+)/) ?? [])[1] ?? src.slice(0, 60);
+        });
+        (P.linked ??= []).push({ frame: P.frames?.length ?? 0, names });
+      } catch { /* ignore */ }
+    });
   }
   const C2 = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
   const isGame = (ctx) => ctx.canvas && ctx.canvas.parentElement && ctx.canvas.parentElement.id === "game";
@@ -162,6 +172,9 @@
   /** Display-list census across active scenes (recursing containers / layers). */
   P.census = () => {
     const game = P.game;
+    // Scenes the renderer draws: visible and LOADING..PAUSED (a paused scene under a
+    // setup scene still renders every frame).
+    const drawn = () => game.scene.scenes.filter((s) => s.sys.settings.visible && s.sys.settings.status >= 3 && s.sys.settings.status < 7);
     const out = { scenes: {}, total: 0, visible: 0, byType: {}, masked: 0, filtered: 0, containers: 0, maxDepth: 0, cameras: 0, nonDefaultBlend: 0 };
     const walk = (list, depth, sc) => {
       for (const o of list) {
@@ -230,7 +243,7 @@
         });
       }
     };
-    for (const s of game.scene.getScenes(true)) {
+    for (const s of drawn()) {
       const sc = (out.scenes[s.scene.key] = { key: s.scene.key, total: 0, visible: 0, cameras: s.cameras.cameras.length });
       out.cameras += sc.cameras;
       walk(s.children.list, 0, sc);
@@ -245,7 +258,7 @@
     const SHAPES = new Set(["Graphics", "Rectangle", "Arc", "Ellipse", "Polygon", "Triangle", "Line", "Star", "IsoBox", "Grid", "Curve"]);
     out.pipeSwitches = 0;
     const pairs = {};
-    for (const s of game.scene.getScenes(true)) {
+    for (const s of drawn()) {
       let prev = null;
       const seq = (list, path) => {
         for (const o of list) {

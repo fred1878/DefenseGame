@@ -221,6 +221,9 @@ function summarize(frames) {
     renderMs: { p50: r1(pct(frames.map((f) => f.renderMs), 0.5)), p95: r1(pct(frames.map((f) => f.renderMs), 0.95)) },
     rafMs: { p50: r1(pct(frames.map((f) => f.rafMs), 0.5)), p95: r1(pct(frames.map((f) => f.rafMs), 0.95)) },
     gpuSyncMs: { p50: r1(pct(frames.map((f) => f.gpuSyncMs), 0.5)), p95: r1(pct(frames.map((f) => f.gpuSyncMs), 0.95)) },
+    stepMaxMs: r1(Math.max(0, ...frames.map((f) => f.stepMs))),
+    // Rare events that a per-frame average rounds away (shader links = hitches).
+    totals: { programLink: frames.reduce((a, f) => a + (f.programLink ?? 0), 0), texAdded: frames.reduce((a, f) => a + (f.texAdded ?? 0), 0) },
     avg,
   };
 }
@@ -253,6 +256,12 @@ async function runScenario(browser, mode, sc) {
     return { canvas: `${g.canvas.width}x${g.canvas.height}`, type: g.renderer.type === 2 ? "WEBGL" : g.renderer.type === 1 ? "CANVAS" : String(g.renderer.type), gl: (() => { try { const gl = g.renderer.gl; const ext = gl?.getExtension("WEBGL_debug_renderer_info"); return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : null; } catch { return null; } })() };
   });
   await sc.setup(page);
+  // What-if experiments: `--inject file.js` runs after setup (e.g. hide a layer to price
+  // a fix before writing it). Never used for the baseline numbers.
+  if (args.inject) {
+    await page.evaluate(fs.readFileSync(args.inject, "utf8"));
+    await page.waitForTimeout(300);
+  }
   // Warm up, then record.
   await page.evaluate((n) => new Promise((res) => { let k = 0; const g = window.__DEFENSEGAME_GAME__; const on = () => { if (++k >= n) { g.events.off("postrender", on); res(); } }; g.events.on("postrender", on); }), WARMUP);
   await page.evaluate(() => { window.__PERF__.frames = []; window.__PERF__.texAddedKeys = {}; window.__PERF__.recording = true; });
@@ -273,12 +282,12 @@ async function runScenario(browser, mode, sc) {
     const { profile } = await cdp.send("Profiler.stop");
     profileTop = topSelfTime(profile);
   }
-  const { frames, census, texAddedKeys, sceneAtEnd, enemiesAtEnd } = await page.evaluate(() => {
+  const { frames, census, texAddedKeys, linked, sceneAtEnd, enemiesAtEnd } = await page.evaluate(() => {
     window.__PERF__.recording = false;
-    return { frames: window.__PERF__.frames, census: window.__PERF__.census(), texAddedKeys: window.__PERF__.texAddedKeys, sceneAtEnd: window.__DEFENSEGAME_E2E__?.scene, enemiesAtEnd: window.__DEFENSEGAME_E2E__?.api?.getEnemyCount?.() ?? null };
+    return { frames: window.__PERF__.frames, census: window.__PERF__.census(), texAddedKeys: window.__PERF__.texAddedKeys, linked: window.__PERF__.linked ?? [], sceneAtEnd: window.__DEFENSEGAME_E2E__?.scene, enemiesAtEnd: window.__DEFENSEGAME_E2E__?.api?.getEnemyCount?.() ?? null };
   });
   await ctx.close();
-  return { id: sc.id, mode, sync: !!args.sync, throttle: Number(args.throttle ?? 1), renderer, wallMs, profileTop, texAddedKeys, sceneAtEnd, enemiesAtEnd, summary: summarize(frames), census };
+  return { id: sc.id, mode, inject: args.inject ?? null, sync: !!args.sync, throttle: Number(args.throttle ?? 1), renderer, wallMs, profileTop, texAddedKeys, linked, sceneAtEnd, enemiesAtEnd, summary: summarize(frames), census };
 }
 
 /** Self time per function (ms) from a CDP CPU profile, top 25 with source position. */
