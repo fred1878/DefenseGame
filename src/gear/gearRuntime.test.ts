@@ -17,6 +17,7 @@ import {
   gearNoteEnemyKilled,
   gearNoteWeaponHit,
   gearRangedProjectile,
+  gearSetTalentAttackSpeedPct,
   gearSetWallProximity,
   gearSpellCooldownMul,
   gearSpellDamageMult,
@@ -276,6 +277,19 @@ describe("gearRuntime", () => {
 
     gearTick(6001);
     expect(playerTuning().meleeWindupMs).toBeCloseTo(swing, 5);
+  });
+
+  it("adds non-stacking talent attack speed on top of the stacks", () => {
+    applyGearLoadout(RALLY_GEAR, RALLY_CATALOG);
+    const swing = playerTuning().meleeWindupMs;
+
+    gearSetTalentAttackSpeedPct(10); // the Wager coin's heads window
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.1, 5);
+    gearNoteWeaponHit(1000, "melee");
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.15, 5);
+
+    gearSetTalentAttackSpeedPct(0); // heads lapsed
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.05, 5);
   });
 
   it("queues thorns so the hit back lands after the enemy loop", () => {

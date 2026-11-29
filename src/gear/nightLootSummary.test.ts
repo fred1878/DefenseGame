@@ -215,6 +215,41 @@ describe("resolveCampaignNightEnd", () => {
     expect(resolved.summary.items[0]?.sold).toBe(false);
   });
 
+  it("adds banked Jackpot gold to a win and pays none of it on a loss", () => {
+    const win = createNewSave();
+    win.gold = 0;
+    const won = resolveCampaignNightEnd({
+      won: true,
+      wallHp: 100,
+      wallHpStart: 100,
+      rewardGold: 40,
+      jackpotGold: 7,
+      save: win,
+      drops: [],
+      catalog,
+      loot: loot(8),
+    });
+    expect(won.result.goldEarned).toBe(47);
+    expect(won.save.gold).toBe(47);
+
+    const loss = createNewSave();
+    loss.gold = 0;
+    const lost = resolveCampaignNightEnd({
+      won: false,
+      wallHp: 0,
+      wallHpStart: 100,
+      rewardGold: 40,
+      jackpotGold: 7,
+      save: loss,
+      drops: [],
+      catalog,
+      loot: loot(8),
+    });
+    // The loss quarter of the reward only: the jackpot pays nothing here.
+    expect(lost.result.goldEarned).toBe(10);
+    expect(lost.save.gold).toBe(10);
+  });
+
   it("writes the settled base layout back and carries its summary line", () => {
     const save = createNewSave();
     save.defense = {

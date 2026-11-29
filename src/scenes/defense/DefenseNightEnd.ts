@@ -198,6 +198,8 @@ export type DefenseCampaignNightEndInput = {
   wallHp: number;
   wallHpStart: number;
   rewardGold: number;
+  /** Jackpot gold banked by won coin flips; paid only on a won night. */
+  jackpotGold: number;
   save: SaveGame;
   /** Final state of the base-layout structures; omitted for runs that must not persist them. */
   structureEnds?: StructureEndState[];
@@ -235,6 +237,7 @@ export function runDefenseCampaignNightEnd(
     wallHp: input.wallHp,
     wallHpStart: input.wallHpStart,
     rewardGold: input.rewardGold,
+    jackpotGold: input.jackpotGold,
     save: input.save,
     drops: rollNightDrops(
       catalog,

@@ -24,6 +24,8 @@ export const testWallCombat: EnemyWallCombat = {
 };
 
 export const testMeleeCombat: NonNullable<EnemyCombatPartial["melee"]> = {
+  critChancePct: 0,
+  critDamagePct: 0,
   triggerRangeWu: 72,
   rangeWu: 68,
   meleeChaseStandoffWu: 3,
@@ -43,6 +45,8 @@ export const testMeleeCombat: NonNullable<EnemyCombatPartial["melee"]> = {
 };
 
 export const testChargerCombat: EnemyChargerCombat = {
+  critChancePct: 0,
+  critDamagePct: 0,
   chargeDamage: 30,
   dashMinRangeWu: 40,
   dashTriggerRangeWu: 120,
@@ -58,6 +62,8 @@ export const testWallSiegeCombat: EnemyWallSiegeCombat = {
 };
 
 export const testStationaryRangedCombat: EnemyStationaryRangedCombat = {
+  critChancePct: 0,
+  critDamagePct: 0,
   damage: 10,
   preferredRangeWu: 210,
   attackTriggerRangeWu: 290,
@@ -72,6 +78,8 @@ export const testStationaryRangedCombat: EnemyStationaryRangedCombat = {
 };
 
 export const testArrowRainCombat: EnemyArrowRainCombat = {
+  critChancePct: 0,
+  critDamagePct: 0,
   damage: 10,
   preferredRangeWu: 120,
   attackTriggerRangeWu: 150,
@@ -88,6 +96,8 @@ export const testArrowRainCombat: EnemyArrowRainCombat = {
 };
 
 export const testJavelineerCombat: EnemyJavelineerCombat = {
+  critChancePct: 0,
+  critDamagePct: 0,
   damage: 10,
   minRangeWu: 80,
   maxRangeWu: 289,

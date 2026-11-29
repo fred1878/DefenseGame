@@ -37,6 +37,8 @@ export const ENEMY_COMBAT_WALL_KEYS = [
   "hitRangeWu",
 ] as const;
 export const ENEMY_COMBAT_MELEE_KEYS = [
+  "critChancePct",
+  "critDamagePct",
   "triggerRangeWu",
   "rangeWu",
   "arcDeg",
@@ -58,6 +60,8 @@ export const ENEMY_COMBAT_MELEE_CHASE_STANDOFF_KEY =
   "meleeChaseStandoffWu" as const;
 export const ENEMY_COMBAT_ARROW_RAIN_KEYS = [
   "damage",
+  "critChancePct",
+  "critDamagePct",
   "preferredRangeWu",
   "attackTriggerRangeWu",
   "kiteBandSlackWu",
@@ -72,6 +76,8 @@ export const ENEMY_COMBAT_ARROW_RAIN_KEYS = [
 ] as const;
 export const ENEMY_COMBAT_JAVELINEER_KEYS = [
   "damage",
+  "critChancePct",
+  "critDamagePct",
   "minRangeWu",
   "maxRangeWu",
   "kiteBandSlackWu",
@@ -86,6 +92,8 @@ export const ENEMY_COMBAT_JAVELINEER_KEYS = [
 ] as const;
 export const ENEMY_COMBAT_STATIONARY_RANGED_KEYS = [
   "damage",
+  "critChancePct",
+  "critDamagePct",
   "preferredRangeWu",
   "attackTriggerRangeWu",
   "kiteBandSlackWu",
@@ -99,6 +107,8 @@ export const ENEMY_COMBAT_STATIONARY_RANGED_KEYS = [
 export const ENEMY_COMBAT_WALL_SIEGE_KEYS = ["playerAggroRadiusWu"] as const;
 export const ENEMY_COMBAT_CHARGER_KEYS = [
   "chargeDamage",
+  "critChancePct",
+  "critDamagePct",
   "dashMinRangeWu",
   "dashTriggerRangeWu",
   "dashWindupMs",
@@ -109,6 +119,8 @@ export const ENEMY_COMBAT_CHARGER_KEYS = [
 ] as const;
 export const ENEMY_COMBAT_LOBBER_KEYS = [
   "damage",
+  "critChancePct",
+  "critDamagePct",
   "preferredRangeWu",
   "attackTriggerRangeWu",
   "kiteBandSlackWu",
@@ -173,6 +185,24 @@ function section<T extends Record<string, number>>(
   return requireNumberFields(block, keys, path) as T;
 }
 
+/**
+ * Crit fields are required on every kit that deals player damage, and a chance
+ * outside 0–100 or a negative crit damage is a data error, not a clamp.
+ */
+function requireCritStats(
+  stats: { critChancePct: number; critDamagePct: number },
+  path: string,
+): void {
+  if (stats.critChancePct < 0 || stats.critChancePct > 100) {
+    throw new ConfigLoadError(
+      `${path}.critChancePct must be between 0 and 100`,
+    );
+  }
+  if (stats.critDamagePct < 0) {
+    throw new ConfigLoadError(`${path}.critDamagePct must be >= 0`);
+  }
+}
+
 /** Boot-required keys for `attackMovement` on phased attack kits. */
 export const ENEMY_ATTACK_MOVEMENT_KEYS = [
   "windupMul",
@@ -235,6 +265,8 @@ export function requireEnemyMeleeCombat(
     `${path}.fxDurationMs`,
   );
   const preFx: Omit<EnemyMeleeCombat, "attackMovement"> = {
+    critChancePct: base.critChancePct!,
+    critDamagePct: base.critDamagePct!,
     triggerRangeWu: base.triggerRangeWu!,
     rangeWu: base.rangeWu!,
     arcDeg: base.arcDeg!,
@@ -256,6 +288,7 @@ export function requireEnemyMeleeCombat(
     vfxDisplayH: base.vfxDisplayH!,
     vfxOffsetWu: base.vfxOffsetWu!,
   };
+  requireCritStats(preFx, path);
   if (MELEE_CHASE_STANDOFF_BEHAVIORS.has(behavior)) {
     const standoff = requireNumberFields(block, ["meleeChaseStandoffWu"], path)
       .meleeChaseStandoffWu!;
@@ -272,7 +305,7 @@ export function requireEnemyArrowRainCombat(
   raw: unknown,
   path: string,
 ): EnemyArrowRainCombat {
-  return withAttackMovement(
+  const resolved = withAttackMovement(
     raw,
     path,
     section<Omit<EnemyArrowRainCombat, "attackMovement">>(
@@ -281,13 +314,15 @@ export function requireEnemyArrowRainCombat(
       ENEMY_COMBAT_ARROW_RAIN_KEYS,
     ),
   );
+  requireCritStats(resolved, path);
+  return resolved;
 }
 
 export function requireEnemyJavelineerCombat(
   raw: unknown,
   path: string,
 ): EnemyJavelineerCombat {
-  return withAttackMovement(
+  const resolved = withAttackMovement(
     raw,
     path,
     section<Omit<EnemyJavelineerCombat, "attackMovement">>(
@@ -296,13 +331,15 @@ export function requireEnemyJavelineerCombat(
       ENEMY_COMBAT_JAVELINEER_KEYS,
     ),
   );
+  requireCritStats(resolved, path);
+  return resolved;
 }
 
 export function requireEnemyStationaryRangedCombat(
   raw: unknown,
   path: string,
 ): EnemyStationaryRangedCombat {
-  return withAttackMovement(
+  const resolved = withAttackMovement(
     raw,
     path,
     section<Omit<EnemyStationaryRangedCombat, "attackMovement">>(
@@ -311,6 +348,8 @@ export function requireEnemyStationaryRangedCombat(
       ENEMY_COMBAT_STATIONARY_RANGED_KEYS,
     ),
   );
+  requireCritStats(resolved, path);
+  return resolved;
 }
 
 export function requireEnemyWallSiegeCombat(
@@ -324,7 +363,13 @@ export function requireEnemyChargerCombat(
   raw: unknown,
   path: string,
 ): EnemyChargerCombat {
-  return section<EnemyChargerCombat>(raw, path, ENEMY_COMBAT_CHARGER_KEYS);
+  const resolved = section<EnemyChargerCombat>(
+    raw,
+    path,
+    ENEMY_COMBAT_CHARGER_KEYS,
+  );
+  requireCritStats(resolved, path);
+  return resolved;
 }
 
 export function requireEnemyLobberCombat(
@@ -343,6 +388,7 @@ export function requireEnemyLobberCombat(
   if (resolved.attackCreepSpeedMul < 0) {
     throw new ConfigLoadError(`${path}.attackCreepSpeedMul must be >= 0`);
   }
+  requireCritStats(resolved, path);
   return resolved;
 }
 

@@ -49,6 +49,24 @@ const SAMPLES: TalentAbility[] = [
   },
   { kind: "slowStrength", pctPerRank: 5, aoeRadiusPct: 10 },
   { kind: "lineStun", chancePct: 10, stunMs: 600, widthWu: 20, lengthWu: 80 },
+  { kind: "critReroll", chancePct: 25 },
+  {
+    kind: "coinFlip",
+    winChancePct: 50,
+    payoutMs: 2500,
+    penaltyMs: 2000,
+  },
+  { kind: "coinBias", chancePct: 15 },
+  { kind: "coinDouble", multiplier: 2 },
+  { kind: "coinGold", gold: 1 },
+  { kind: "coinHeadsHaste", attackSpeedPct: 10, moveSpeedPct: 10 },
+  { kind: "sureCrit", hits: 21 },
+  { kind: "critWeaponDamage", damage: 1, perCritPct: 10 },
+  { kind: "snakeEyes" },
+  { kind: "luckySeven", every: 7, pctByRank: [50, 100, 777] },
+  { kind: "critDamageAtLowHp", maxPct: 100 },
+  { kind: "doubleCrit", bonusPct: 30 },
+  { kind: "fateRoll", wardMs: 1000 },
 ];
 
 /** Catalog with one node per ability (maxRank 2, all in station I). */
@@ -134,6 +152,48 @@ describe("abilityAtRank", () => {
       pctPerRank: 15,
       aoeRadiusPct: 10,
     });
+    expect(abilityAtRank(byKind("critReroll"), 2)).toEqual({
+      kind: "critReroll",
+      chancePct: 50,
+    });
+    expect(abilityAtRank(byKind("coinBias"), 2)).toEqual({
+      kind: "coinBias",
+      chancePct: 30,
+    });
+    expect(abilityAtRank(byKind("coinDouble"), 2)).toEqual({
+      kind: "coinDouble",
+      multiplier: 4,
+    });
+    expect(abilityAtRank(byKind("coinGold"), 3)).toEqual({
+      kind: "coinGold",
+      gold: 3,
+    });
+    expect(abilityAtRank(byKind("coinHeadsHaste"), 2)).toEqual({
+      kind: "coinHeadsHaste",
+      attackSpeedPct: 20,
+      moveSpeedPct: 20,
+    });
+    expect(abilityAtRank(byKind("critWeaponDamage"), 3)).toEqual({
+      kind: "critWeaponDamage",
+      damage: 3,
+      perCritPct: 10,
+    });
+    expect(abilityAtRank(byKind("doubleCrit"), 2)).toEqual({
+      kind: "doubleCrit",
+      bonusPct: 60,
+    });
+    // Lucky 7 pays its own value per rank, not a linear multiple.
+    expect(abilityAtRank(byKind("luckySeven"), 2)).toMatchObject({
+      pctByRank: [100],
+    });
+    expect(abilityAtRank(byKind("luckySeven"), 3)).toMatchObject({
+      pctByRank: [777],
+    });
+    // Each rank of The Twenty-First counts five hits sooner.
+    expect(abilityAtRank(byKind("sureCrit"), 3)).toEqual({
+      kind: "sureCrit",
+      hits: 11,
+    });
   });
 
   it("leaves durations, damage and cooldowns alone", () => {
@@ -194,6 +254,23 @@ describe("talentAbilities (every kind)", () => {
       },
       slowStrength: { pct: 5, aoeRadiusPct: 10 },
       lineStun: { chancePct: 10, stunMs: 600, widthWu: 20, lengthWu: 80 },
+      critReroll: { chancePct: 25 },
+      coin: {
+        winChancePct: 50,
+        payoutMs: 2500,
+        penaltyMs: 2000,
+      },
+      coinBiasPct: 15,
+      coinDoubleMult: 2,
+      coinGold: 1,
+      coinHeadsHaste: { attackSpeedPct: 10, moveSpeedPct: 10 },
+      sureCrit: { hits: 21 },
+      critWeaponDamage: { damage: 1, perCritPct: 10 },
+      snakeEyes: true,
+      luckySeven: { every: 7, pct: 50 },
+      critDamageAtLowHp: { maxPct: 100 },
+      doubleCrit: { bonusPct: 30 },
+      fateRoll: { wardMs: 1000 },
     });
   });
 
@@ -241,6 +318,16 @@ describe("talentAbilities (every kind)", () => {
         { kind: "spellEcho", chancePct: 60, powerPct: 25, chain: true },
         { kind: "slowStrength", pctPerRank: 5, aoeRadiusPct: 10 },
         { kind: "slowStrength", pctPerRank: 4, aoeRadiusPct: 30 },
+        { kind: "critReroll", chancePct: 60 },
+        { kind: "critReroll", chancePct: 60 },
+        { kind: "coinDouble", multiplier: 2 },
+        { kind: "coinDouble", multiplier: 2 },
+        { kind: "coinGold", gold: 1 },
+        { kind: "coinGold", gold: 2 },
+        { kind: "coinBias", chancePct: 10 },
+        { kind: "coinBias", chancePct: 10 },
+        { kind: "sureCrit", hits: 21 },
+        { kind: "sureCrit", hits: 14 },
       ],
       1,
     );
@@ -265,6 +352,12 @@ describe("talentAbilities (every kind)", () => {
       chain: true,
     });
     expect(out.slowStrength).toEqual({ pct: 9, aoeRadiusPct: 30 });
+    expect(out.critReroll).toEqual({ chancePct: 100 });
+    expect(out.coinDoubleMult).toBe(4);
+    expect(out.coinGold).toBe(3);
+    expect(out.coinBiasPct).toBe(20);
+    // The shortest cycle of certain crits wins.
+    expect(out.sureCrit).toEqual({ hits: 14 });
   });
 });
 
@@ -294,6 +387,18 @@ describe("abilityLine (every kind)", () => {
     );
     expect(abilityLine(byKind("lineStun"))).toBe(
       "10% chance to stun for 0.6 s · also stuns a 20 wide, 80 long line behind",
+    );
+    expect(abilityLine(byKind("coinFlip"))).toBe(
+      "50% heads: the coin pays crit chance × crit damage ÷ 50 for 2.5 s, and half that on a loss",
+    );
+    expect(abilityLine(byKind("luckySeven"))).toBe(
+      "Every 7th crit deals +50% crit damage",
+    );
+    expect(abilityLine(byKind("coinHeadsHaste"))).toBe(
+      "While the coin is heads: +10% attack speed, +10% move speed",
+    );
+    expect(abilityLine(byKind("sureCrit"))).toBe(
+      "One hit in every 21 is a guaranteed crit",
     );
   });
 });

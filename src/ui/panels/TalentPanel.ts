@@ -1040,7 +1040,7 @@ export class TalentPanel {
       { fontFamily: PIXEL_FONT },
     ).setFontStyle("bold");
     let y = top + 52;
-    const lines = nodeEffectLines(loc);
+    const lines = nodeEffectLines(loc, talentRank(talents, loc.node.id));
     for (const line of lines.slice(0, 3)) {
       this.layerText(this.sheetLayer, left, y, line, 12, DG.text);
       y += 18;

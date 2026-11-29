@@ -89,6 +89,12 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "aoeRadiusPct",
   "widthWu",
   "lengthWu",
+  "every",
+  "pctByRank",
+  "perCritPct",
+  "gold",
+  "attackSpeedPct",
+  "moveSpeedPct",
 ] as const;
 export const TALENTS_REQUIREMENT_BOOT_KEYS = ["node", "minRank"] as const;
 export const TALENTS_PACT_BOOT_KEYS = [
@@ -296,6 +302,50 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         widthWu: n("widthWu"),
         lengthWu: n("lengthWu"),
       };
+    case "critReroll":
+      return { kind, chancePct: n("chancePct") };
+    case "coinFlip":
+      return {
+        kind,
+        winChancePct: n("winChancePct"),
+        payoutMs: whole("payoutMs"),
+        penaltyMs: whole("penaltyMs"),
+      };
+    case "coinBias":
+      return { kind, chancePct: n("chancePct") };
+    case "coinDouble":
+      return { kind, multiplier: n("multiplier") };
+    case "coinGold":
+      return { kind, gold: whole("gold") };
+    case "coinHeadsHaste":
+      return {
+        kind,
+        attackSpeedPct: n("attackSpeedPct"),
+        moveSpeedPct: n("moveSpeedPct"),
+      };
+    case "sureCrit":
+      return { kind, hits: whole("hits") };
+    case "critWeaponDamage":
+      return { kind, damage: n("damage"), perCritPct: n("perCritPct") };
+    case "snakeEyes":
+      return { kind };
+    case "luckySeven": {
+      const pctByRank = requireArray(row.pctByRank, `${path}.pctByRank`).map(
+        (v, i) => requireNonNegative(v, `${path}.pctByRank[${i}]`),
+      );
+      if (pctByRank.length === 0) {
+        throw new ConfigLoadError(
+          `Expected at least one value at ${path}.pctByRank`,
+        );
+      }
+      return { kind, every: whole("every"), pctByRank };
+    }
+    case "critDamageAtLowHp":
+      return { kind, maxPct: n("maxPct") };
+    case "doubleCrit":
+      return { kind, bonusPct: n("bonusPct") };
+    case "fateRoll":
+      return { kind, wardMs: whole("wardMs") };
     default:
       throw new ConfigLoadError(`Unknown talent ability "${kind}" at ${path}`);
   }

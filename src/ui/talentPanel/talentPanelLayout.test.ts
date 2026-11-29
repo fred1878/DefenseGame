@@ -42,7 +42,8 @@ describe("talent board layout", () => {
       ["still_field", "time_well"],
       ["stolen_frame", "de_sync"],
       ["kairos_due", "long_second"],
-      ["roulette", "loaded_dice"],
+      ["house_odds", "loaded_dice"],
+      ["lucky_coin", "copper_coin"],
       ["all_in", "double_or_nothing"],
       ["regrowth", "endure"],
       ["iron_grit", "iron_stomach"],
@@ -96,7 +97,8 @@ describe("talent board layout", () => {
     expect(pairs).toContain("cold_hands>necrotic_bloom");
     expect(pairs).toContain("sand>still_hour");
     expect(pairs).toContain("slowglass>sandglass");
-    expect(pairs).toContain("loaded_dice>roulette");
+    expect(pairs).toContain("loaded_dice>house_odds");
+    expect(pairs).toContain("copper_coin>lucky_coin");
     expect(pairs).toContain("heavy_swing>crushing_blow");
     // A same-station chain (Blood Fury beside Bloodletting) draws sideways.
     expect(pairs).toContain("bloodletting>blood_fury");

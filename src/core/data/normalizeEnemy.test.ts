@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ConfigLoadError } from "./configValidation";
-import { shippedEnemyCombat } from "../../test/shippedEnemyCombat";
+import {
+  shippedEnemyCombat,
+  shippedEnemyCombatForBehavior,
+} from "../../test/shippedEnemyCombat";
 import {
   assertEnemyResolvedCombat,
   normalizeEnemyRow,
@@ -126,6 +129,50 @@ describe("assertEnemyResolvedCombat", () => {
     expect(() => assertEnemyResolvedCombat("grunt", badGap)).toThrow(
       /meleeChaseStandoffWu/,
     );
+  });
+
+  it("requires a crit chance and crit damage on a melee kit", () => {
+    for (const key of ["critChancePct", "critDamagePct"] as const) {
+      const combat = structuredClone(meleeCombat) as NonNullable<
+        EnemyDefInput["combat"]
+      >;
+      delete (combat.melee as Record<string, unknown>)[key];
+      const row = normalizeEnemyRow("grunt", baseRow({ combat }));
+      expect(() => assertEnemyResolvedCombat("grunt", row)).toThrow(
+        new RegExp(`combat\\.melee\\.${key}`),
+      );
+    }
+  });
+
+  it("requires the crit fields on projectile kits too", () => {
+    const combat = structuredClone(
+      shippedEnemyCombatForBehavior("arrowRainArcher"),
+    );
+    delete (combat.arrowRain as Record<string, unknown>).critChancePct;
+    const row = normalizeEnemyRow(
+      "arrow_rain_archer",
+      baseRow({ behavior: "arrowRainArcher", combat }),
+    );
+    expect(() => assertEnemyResolvedCombat("arrow_rain_archer", row)).toThrow(
+      /combat\.arrowRain\.critChancePct/,
+    );
+  });
+
+  it("bounds a kit's crit chance to 0–100 and rejects negative crit damage", () => {
+    for (const [key, value] of [
+      ["critChancePct", 101],
+      ["critChancePct", -1],
+      ["critDamagePct", -5],
+    ] as const) {
+      const combat = structuredClone(meleeCombat) as NonNullable<
+        EnemyDefInput["combat"]
+      >;
+      (combat.melee as Record<string, unknown>)[key] = value;
+      const row = normalizeEnemyRow("grunt", baseRow({ combat }));
+      expect(() => assertEnemyResolvedCombat("grunt", row)).toThrow(
+        new RegExp(`combat\\.melee\\.${key}`),
+      );
+    }
   });
 
   it("rejects non-positive row damage", () => {

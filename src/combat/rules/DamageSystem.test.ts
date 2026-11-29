@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyPlayerTuning, basePlayerTuning } from "../../config/player";
 import {
   applyDamage,
+  applyKitDamage,
   MELEE_HIT_FLAVOR,
   setPlayerHitResolver,
   swingSpellDamageFlavor,
@@ -52,6 +53,30 @@ describe("refused death", () => {
     };
     applyDamage(player, 50, "physical");
     expect(player.hp).toBe(10);
+  });
+});
+
+describe("crit reroll", () => {
+  afterEach(() => {
+    setTalentHooks(null);
+    vi.restoreAllMocks();
+    applyPlayerTuning(BASE_TUNING);
+  });
+
+  it("takes a failed crit roll again when Loaded Dice is learned", () => {
+    setCrit(50);
+    setTalentHooks({ critRerollPct: () => 100 });
+    const rng = vi
+      .spyOn(Math, "random")
+      .mockReturnValueOnce(0.9) // 90 >= 50: the first roll misses
+      .mockReturnValueOnce(0) // 0 < 100: take the roll again
+      .mockReturnValueOnce(0.2); // 20 < 50: the second roll crits
+    const onDamaged = vi.fn();
+    const t = makeTarget(100);
+    t.onDamaged = onDamaged;
+    applyDamage(t, 10, "physical", "melee");
+    expect(rng).toHaveBeenCalledTimes(3);
+    expect(onDamaged).toHaveBeenCalledWith(15, "physical", "melee", true);
   });
 });
 
@@ -110,6 +135,7 @@ function rollOf(value: number): void {
 describe("applyDamage crits", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    setTalentHooks(null);
     applyPlayerTuning(BASE_TUNING);
   });
 
@@ -135,6 +161,21 @@ describe("applyDamage crits", () => {
     expect(onDamaged).toHaveBeenCalledWith(10, "physical", "melee");
   });
 
+  it("takes the better of Oddsmaker's two rolls at the same chance", () => {
+    setCrit(50);
+    setTalentHooks({ doubleCritBonusPct: () => 30 });
+    // The first roll misses and the second lands: a crit, not a double crit.
+    vi.spyOn(Math, "random").mockReturnValueOnce(0.9).mockReturnValueOnce(0.4);
+    const t = makeTarget(100);
+    applyDamage(t, 10, MELEE_HIT_FLAVOR, "melee");
+    expect(t.hp).toBe(85);
+    // Both land: the double crit adds its share of the crit's damage.
+    rollOf(0.4);
+    const both = makeTarget(100);
+    applyDamage(both, 10, MELEE_HIT_FLAVOR, "melee");
+    expect(both.hp).toBeCloseTo(80.5, 5); // 10 × 1.5 × 1.3
+  });
+
   it("does not crit while the chance is 0", () => {
     rollOf(0);
     const t = makeTarget(100);
@@ -156,6 +197,67 @@ describe("applyDamage crits", () => {
     const player: Damageable = { ...makeTarget(100), team: "player" };
     applyDamage(player, 10, "physical", "melee");
     expect(player.hp).toBe(90);
+  });
+});
+
+describe("applyDamage enemy crits", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setTalentHooks(null);
+    applyPlayerTuning(BASE_TUNING);
+  });
+
+  function playerTarget(): Damageable {
+    return { ...makeTarget(100), team: "player" };
+  }
+
+  const ENEMY_CRIT = { critChancePct: 40, critDamagePct: 50 };
+
+  it("adds the kit's crit damage when the attacker's roll crits", () => {
+    const player = playerTarget();
+    rollOf(0); // a 40%-chance attacker crits
+    applyDamage(player, 10, MELEE_HIT_FLAVOR, undefined, "e1", ENEMY_CRIT);
+    expect(player.hp).toBe(85); // 10 × 1.5
+  });
+
+  it("stays a plain hit when the roll misses or the kit cannot crit", () => {
+    const player = playerTarget();
+    rollOf(0.99);
+    applyDamage(player, 10, MELEE_HIT_FLAVOR, undefined, "e1", ENEMY_CRIT);
+    expect(player.hp).toBe(90);
+    rollOf(0);
+    applyDamage(player, 10, MELEE_HIT_FLAVOR, undefined, "e1", {
+      critChancePct: 0,
+      critDamagePct: 50,
+    });
+    expect(player.hp).toBe(80);
+  });
+
+  it("carries the kit's crit on a projectile-style hit", () => {
+    const player = playerTarget();
+    rollOf(0);
+    applyKitDamage(player, 10, MELEE_HIT_FLAVOR, {
+      critChancePct: 100,
+      critDamagePct: 50,
+    });
+    expect(player.hp).toBe(85);
+  });
+
+  it("tells the player-hit guard whether the hit crit", () => {
+    const negatePlayerHit = vi.fn(() => false);
+    setTalentHooks({ negatePlayerHit });
+    const player = playerTarget();
+    rollOf(0);
+    applyDamage(player, 10, MELEE_HIT_FLAVOR, undefined, "e1", ENEMY_CRIT);
+    applyDamage(player, 10, MELEE_HIT_FLAVOR, undefined, "e1", {
+      critChancePct: 0,
+      critDamagePct: 50,
+    });
+    expect(negatePlayerHit.mock.calls).toEqual([
+      [0, true],
+      [0, false],
+    ]);
+    expect(player.hp).toBe(75); // 10 × 1.5 plus 10, neither negated
   });
 });
 

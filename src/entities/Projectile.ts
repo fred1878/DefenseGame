@@ -6,8 +6,10 @@ import { worldDisplayPx } from "../config/worldScale";
 import type { Damageable, DamageFlavor } from "../combat/rules/DamageSystem";
 import {
   applyDamage,
+  applyKitDamage,
   STRUCTURE_DAMAGE_SOURCE,
 } from "../combat/rules/DamageSystem";
+import type { EnemyCritStats } from "../core/enemyTuning";
 import { segmentFirstCircleHitT } from "../combat/rules/Hitbox";
 import { applyKnockbackFrom } from "../combat/rules/Knockback";
 import {
@@ -56,6 +58,8 @@ export type PlayerProjectile = {
   pendingDetonation?: ProjectileDetonation;
   /** Owning enemy when spawned from `DefenseEnemyTick`. */
   sourceEnemyId?: string;
+  /** Crit stats of the enemy kit that fired it; player shots leave it unset. */
+  attackerCrit?: EnemyCritStats;
   /** Owning Fortify turret (uid): damage source "structure", no on-hit procs. */
   sourceStructureId?: string;
   /** Ice Effect 01 travel overlay for `ice_bolt`. */
@@ -77,6 +81,8 @@ export type ProjectileDetonation = {
   radiusWu: number;
   damage: number;
   flavor: DamageFlavor;
+  /** Carried from the shot so the blast can crit like a direct hit. */
+  attackerCrit?: EnemyCritStats;
 };
 
 /** MobileRPG atlas projectile slices only (never `fx_fire_bolt`). */
@@ -419,6 +425,23 @@ function enemyProjectilePlayerHitSlackPx(): number {
   return tuning("gameplay").combat.enemyProjectileHitSlackPx;
 }
 
+/** The blast an enemy shot leaves where it lands; its kit's crit rides along. */
+function enemyBlastDetonation(
+  projectile: EnemyProjectile,
+  radiusWu: number,
+): ProjectileDetonation {
+  return {
+    x: projectile.sprite.x,
+    y: projectile.sprite.y,
+    radiusWu,
+    damage: projectile.damage,
+    flavor: projectile.damageFlavor,
+    ...(projectile.attackerCrit
+      ? { attackerCrit: projectile.attackerCrit }
+      : {}),
+  };
+}
+
 export function updateEnemyProjectile(
   projectile: EnemyProjectile,
   deltaMs: number,
@@ -455,18 +478,16 @@ export function updateEnemyProjectile(
 
   if (t !== null && player.damageable.alive && !invulnerable) {
     if (projectile.spellBehavior === "aoe_on_hit" && projectile.blastRadiusWu) {
-      projectile.pendingDetonation = {
-        x: projectile.sprite.x,
-        y: projectile.sprite.y,
-        radiusWu: projectile.blastRadiusWu,
-        damage: projectile.damage,
-        flavor: projectile.damageFlavor,
-      };
+      projectile.pendingDetonation = enemyBlastDetonation(
+        projectile,
+        projectile.blastRadiusWu,
+      );
     } else {
-      applyDamage(
+      applyKitDamage(
         player.damageable,
         projectile.damage * incomingDamageMult,
         projectile.damageFlavor,
+        projectile.attackerCrit,
       );
       // Push away from the impact point on this step's path (see enemy hits).
       applyKnockbackFrom(
@@ -488,13 +509,10 @@ export function updateEnemyProjectile(
 
   if (projectile.traveled >= projectile.maxTravel) {
     if (projectile.spellBehavior === "aoe_on_hit" && projectile.blastRadiusWu) {
-      projectile.pendingDetonation = {
-        x: projectile.sprite.x,
-        y: projectile.sprite.y,
-        radiusWu: projectile.blastRadiusWu,
-        damage: projectile.damage,
-        flavor: projectile.damageFlavor,
-      };
+      projectile.pendingDetonation = enemyBlastDetonation(
+        projectile,
+        projectile.blastRadiusWu,
+      );
     }
     despawnProjectileSprite(projectile.sprite);
     return false;
