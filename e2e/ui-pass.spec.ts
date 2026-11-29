@@ -176,9 +176,16 @@ test.describe("UI pass captures", () => {
     await api(page, "api.setSave(arg)", {
       night: 3,
       gold: 300,
-      buildings: { yard: 1 },
+      buildings: { yard: 0 },
     });
-    await shot(page, "19-town-yard-built");
+    await shot(page, "19a-town-yard-plot-unbuilt");
+    await tapGameButton(page, YARD); // the plot builds on tap
+    await expect
+      .poll(() =>
+        api<number | undefined>(page, "api.getSave()?.buildings.yard"),
+      )
+      .toBe(1);
+    await shot(page, "19b-town-yard-built");
     await openFortify(page, 1);
     await api(page, "api.fortifyArm(arg)", "palisade");
     await api(page, "api.fortifyTapTile(arg[0], arg[1])", [3, 6]);
