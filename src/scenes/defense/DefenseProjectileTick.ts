@@ -55,6 +55,8 @@ export type DefenseProjectileTickHost = {
   ) => number;
   /** Player auto-attack shot hit an enemy (lifesteal / on-hit procs). */
   onWeaponHit?: (enemyId: string, damage: number) => void;
+  /** An enemy projectile hit the player (riposte window). */
+  onPlayerHit?: () => void;
   wu: (atDefault2x: number) => number;
   findEnemy: (id: string) => DefenseProjectileEnemyTarget | undefined;
   enemySpellStatus: EnemySpellStatusMap;
@@ -197,6 +199,7 @@ export function tickDefenseProjectiles(
           det.damage * scale * playerIncomingDamageMult(),
           det.flavor ?? MELEE_HIT_FLAVOR,
         );
+        host.onPlayerHit?.();
         playerInvulnMs = playerTuning().playerHitInvulnMs;
       }
       const source = p.sourceEnemyId

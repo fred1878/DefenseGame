@@ -220,11 +220,12 @@ describe("gearText labels", () => {
     expect(
       mechanicLabel({
         kind: "flurry",
+        weapon: "melee",
         perStackPct: 4,
         maxStacks: 5,
         durationMs: 3000,
       }),
-    ).toBe("On hit: +4% attack speed, 5 stacks, 3s");
+    ).toBe("On melee hit: +4% attack speed, 5 stacks, 3s");
   });
 
   it("lists gear effects and a ready active ability in the summary", () => {

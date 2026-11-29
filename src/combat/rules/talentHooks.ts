@@ -1,0 +1,107 @@
+/**
+ * Talent behaviours that non-talent layers need: the low-health lifesteal rate
+ * (gear owns the healing), the kill hook (enemies own the death), the crit
+ * roll (damage owns it) and the spell-damage multipliers (gear owns the cast).
+ *
+ * The talent runtime registers them, exactly like `setTalentStackBuffs` does for
+ * stacks, so `gear/`, `combat/` and `entities/` never import `talents/`.
+ */
+export type TalentSpellEcho = {
+  chancePct: number;
+  powerPct: number;
+  /** Echoes roll again and may echo themselves (Cascade). */
+  chain: boolean;
+};
+
+export type TalentHooks = {
+  /** Multiplier on the lifesteal rate for a player at `hp`/`maxHp`. */
+  lifestealScale: (hp: number, maxHp: number) => number;
+  /** An enemy died at `nowMs`. */
+  onEnemyKilled: (nowMs: number) => void;
+  /** Echo chance and power from talents (null when none is learned). */
+  spellEcho: () => TalentSpellEcho | null;
+  /** Spell damage multiplier from talents (1 when none applies). */
+  spellDamageMult: () => number;
+  /** Extra lightning-spell knockback percent from talents. */
+  lightningKnockbackPct: () => number;
+  /** Extra crit chance for one player-dealt hit (percent). */
+  critChanceBonusPct: (targetId: string) => number;
+  /** Extra crit damage for player-dealt hits (percent). */
+  critDamageBonusPct: () => number;
+  /** A player-dealt hit crit. */
+  onPlayerCrit: (targetId: string, source?: string) => void;
+  /** A player-dealt hit could have crit and did not. */
+  onPlayerNonCrit: () => void;
+  /** Extra damage multiplier against one target (Shatterpoint). */
+  damageDealtMult: (targetId: string) => number;
+};
+
+const NO_HOOKS: TalentHooks = {
+  lifestealScale: () => 1,
+  onEnemyKilled: () => undefined,
+  spellEcho: () => null,
+  spellDamageMult: () => 1,
+  lightningKnockbackPct: () => 0,
+  critChanceBonusPct: () => 0,
+  critDamageBonusPct: () => 0,
+  onPlayerCrit: () => undefined,
+  onPlayerNonCrit: () => undefined,
+  damageDealtMult: () => 1,
+};
+
+let hooks: TalentHooks = NO_HOOKS;
+
+/** Replace the talent hooks; null clears them (no talents learned). */
+export function setTalentHooks(next: Partial<TalentHooks> | null): void {
+  hooks = next ? { ...NO_HOOKS, ...next } : NO_HOOKS;
+}
+
+/** Lifesteal rate multiplier from talents (1 when none applies). */
+export function talentLifestealScale(hp: number, maxHp: number): number {
+  return hooks.lifestealScale(hp, maxHp);
+}
+
+/** Report an enemy death to the talent runtime. */
+export function noteTalentEnemyKilled(nowMs: number): void {
+  hooks.onEnemyKilled(nowMs);
+}
+
+/** Echo chance and power a learned talent adds to a cast (null = none). */
+export function talentSpellEcho(): TalentSpellEcho | null {
+  return hooks.spellEcho();
+}
+
+/** Spell damage multiplier from talents (stillness). */
+export function talentSpellDamageMult(): number {
+  return hooks.spellDamageMult();
+}
+
+/** Extra lightning knockback percent from talents. */
+export function talentLightningKnockbackPct(): number {
+  return hooks.lightningKnockbackPct();
+}
+
+/** Extra crit chance percent for one hit. */
+export function talentCritChanceBonusPct(targetId: string): number {
+  return hooks.critChanceBonusPct(targetId);
+}
+
+/** Extra crit damage percent for player-dealt hits. */
+export function talentCritDamageBonusPct(): number {
+  return hooks.critDamageBonusPct();
+}
+
+/** Report a player-dealt crit. */
+export function noteTalentCrit(targetId: string, source?: string): void {
+  hooks.onPlayerCrit(targetId, source);
+}
+
+/** Report a player-dealt hit that could crit and did not. */
+export function noteTalentNonCrit(): void {
+  hooks.onPlayerNonCrit();
+}
+
+/** Damage multiplier from talents against one target. */
+export function talentDamageDealtMult(targetId: string): number {
+  return hooks.damageDealtMult(targetId);
+}

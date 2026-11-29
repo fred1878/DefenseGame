@@ -61,9 +61,6 @@ describe("debugEconomy", () => {
     expect(canLearn(cat, save.talents, "a1", debugEconomyPolicy(reg))).toBe(
       true,
     );
-    setDebugInfiniteGold(reg, true);
-    expect(
-      canResetTalents(cat, save.talents, save.gold, debugEconomyPolicy(reg)),
-    ).toBe(true);
+    expect(canResetTalents(save.talents)).toBe(true);
   });
 });

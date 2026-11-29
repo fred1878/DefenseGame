@@ -53,6 +53,7 @@ import {
   canLearn,
   learnTalent,
   pointsAvailable,
+  talentAbilities,
   talentBonus,
 } from "../../talents/talentLogic";
 import type { SaveTalents } from "../../talents/talentTypes";
@@ -136,6 +137,14 @@ type Profile = {
   flipRequests?: boolean;
 };
 
+/** Trees a profile with no `talentBranches` of its own spends in (see
+ * `talentCandidates`): the two physical core trees. Destruction, Bone Choir,
+ * Kairos, Wager and Survivor are opt-in through `talentBranches` (the
+ * spell-caster profile takes Bone Choir), so the generic profiles keep the
+ * builds they are named for. Defender holds the old ranged nodes, so it takes
+ * Marksman's place here. */
+const CORE_TREES = ["blade", "defender"] as const;
+
 const PROFILES: Record<StrategyId, Profile> = {
   "walls-first": { plan: "walls-first", spareToShops: true },
   "gear-first": { plan: "gear-first", spareToShops: true },
@@ -152,13 +161,13 @@ const PROFILES: Record<StrategyId, Profile> = {
     plan: "balanced",
     focus: (p) => p.rangedDps,
     spareToShops: true,
-    talentBranches: ["marksman"],
+    talentBranches: ["defender"],
   },
   "spell-caster": {
     plan: "balanced",
     focus: (p) => p.spellMult,
     spareToShops: true,
-    talentBranches: ["sorcery"],
+    talentBranches: ["bonechoir"],
   },
   tank: {
     plan: "balanced",
@@ -492,6 +501,7 @@ class Run {
       gear,
       this.opts.model,
       talentBonus(this.data.talents, talents),
+      talentAbilities(this.data.talents, talents),
     );
     this.powerCache.set(gear, { talents, power });
     return power;
@@ -545,15 +555,19 @@ class Run {
     const tree = this.data.talents;
     const t = this.save.talents;
     const open = (ids: string[]) => ids.filter((id) => canLearn(tree, t, id));
-    const idsIn = (branchId?: string) =>
-      tree.branches
-        .filter((b) => branchId === undefined || b.id === branchId)
-        .flatMap((b) => b.tiers.flatMap((tier) => tier.nodes.map((n) => n.id)));
+    const idsIn = (treeId?: string) =>
+      tree.trees
+        .filter((t) => treeId === undefined || t.id === treeId)
+        .flatMap((t) => t.nodes.map((n) => n.id));
     for (const branchId of this.profile.talentBranches ?? []) {
       const ids = open(idsIn(branchId));
       if (ids.length) return ids;
     }
-    return open(idsIn());
+    // A profile with no branch of its own spends in the core trees only. The
+    // experimental trees (Kairos, Wager, Survivor) are opt-in through
+    // `talentBranches`, so the generic profiles keep measuring the builds they
+    // are named for instead of chasing whatever the newest tree offers.
+    return open(CORE_TREES.flatMap((id) => idsIn(id)));
   }
 
   /** Spend every talent point, one rank at a time, on the best-scoring node. */

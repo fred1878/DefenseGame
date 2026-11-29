@@ -27,7 +27,7 @@ describe("GameState talents", () => {
     });
   });
 
-  it("awards points for won and lost nights from talents.json", () => {
+  it("awards vigils for won and lost nights from talents.json", () => {
     const save = createNewSave();
     const won = applyNightResult(save, result(true));
     expect(won.talents.earned).toBe(
@@ -37,6 +37,21 @@ describe("GameState talents", () => {
     expect(lost.talents.earned).toBe(
       save.talents.earned + tree.config.pointsPerNightLost,
     );
+  });
+
+  it("refunds every vigil after a lost night", () => {
+    const save = {
+      ...createNewSave(),
+      talents: { ranks: { sharpened_edge: 2 }, earned: 4 },
+    };
+    expect(tree.config.freeResetAfterLoss).toBe(true);
+    const lost = applyNightResult(save, result(false));
+    expect(lost.talents.ranks).toEqual({});
+    expect(lost.talents.earned).toBe(
+      save.talents.earned + tree.config.pointsPerNightLost,
+    );
+    const won = applyNightResult(save, result(true));
+    expect(won.talents.ranks).toEqual({ sharpened_edge: 2 });
   });
 
   it("credits legacy saves without talents from nights already won", () => {
@@ -51,8 +66,8 @@ describe("GameState talents", () => {
 
   it("adds Iron Hide max HP to the player", () => {
     const base = createNewSave();
-    const hide = tree.branches
-      .flatMap((b) => b.tiers.flatMap((t) => t.nodes))
+    const hide = tree.trees
+      .flatMap((t) => t.nodes)
       .find((n) => n.id === "iron_hide")!;
     const hpPerRank = hide.perRank.modifiers
       .filter((m) => m.stat === "maxHp")

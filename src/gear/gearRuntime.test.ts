@@ -20,7 +20,7 @@ import {
   gearSetWallProximity,
   gearSpellCooldownMul,
   gearSpellDamageMult,
-  gearSpellEchoPowerPct,
+  gearSpellEchoRoll,
   gearTick,
   gearUseActiveAbility,
   gearWallbondRangeWu,
@@ -87,7 +87,13 @@ const RALLY_CATALOG: GearCatalog = {
       modifiers: [],
       procs: [],
       mechanics: [
-        { kind: "flurry", perStackPct: 5, maxStacks: 3, durationMs: 4000 },
+        {
+          kind: "flurry",
+          weapon: "melee",
+          perStackPct: 5,
+          maxStacks: 3,
+          durationMs: 4000,
+        },
         { kind: "momentum", perStackPct: 3, maxStacks: 2, durationMs: 2000 },
         { kind: "wallbond", rangeWu: 120, damagePct: 20 },
         { kind: "spellEcho", chancePct: 50, powerPct: 30 },
@@ -188,11 +194,11 @@ describe("gearRuntime", () => {
     applyGearLoadout(RALLY_GEAR, RALLY_CATALOG);
     const swing = playerTuning().meleeWindupMs;
 
-    gearNoteWeaponHit(1000);
+    gearNoteWeaponHit(1000, "melee");
     expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.05, 5);
-    gearNoteWeaponHit(1100);
-    gearNoteWeaponHit(1200);
-    gearNoteWeaponHit(1300); // capped at 3 stacks
+    gearNoteWeaponHit(1100, "melee");
+    gearNoteWeaponHit(1200, "melee");
+    gearNoteWeaponHit(1300, "melee"); // capped at 3 stacks
     expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.15, 5);
 
     gearNoteEnemyKilled(2000);
@@ -202,9 +208,9 @@ describe("gearRuntime", () => {
     gearSetWallProximity(true);
     const rnd = vi.spyOn(Math, "random").mockReturnValue(0.1);
     try {
-      expect(gearSpellEchoPowerPct()).toBe(30);
+      expect(gearSpellEchoRoll()).toEqual({ powerPct: 30, chain: false });
       rnd.mockReturnValue(0.9);
-      expect(gearSpellEchoPowerPct()).toBe(0);
+      expect(gearSpellEchoRoll()).toBeNull();
     } finally {
       rnd.mockRestore();
     }

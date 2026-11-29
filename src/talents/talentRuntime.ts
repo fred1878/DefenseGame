@@ -1,10 +1,11 @@
 import type { SaveGame } from "../core/save/saveTypes";
 import { getGearCatalog } from "../gear/gearCatalog";
-import { applyGearLoadout } from "../gear/gearRuntime";
+import { applyGearLoadout, setTalentStackBuffs } from "../gear/gearRuntime";
 import type { GearCatalog, StatBonus } from "../gear/gearTypes";
 import type { GearStats } from "../gear/itemStats";
 import { getTalentCatalog } from "./talentCatalog";
-import { talentBonus } from "./talentLogic";
+import { setTalentAbilities, talentStackBuffDefs } from "./talentCombat";
+import { talentAbilities, talentBonus } from "./talentLogic";
 import type { TalentCatalog } from "./talentTypes";
 
 /** Learned talents of a save as a gear stat bonus. */
@@ -23,6 +24,16 @@ export function applySaveLoadout(
   gearCatalog: GearCatalog = getGearCatalog(),
   talentCatalog: TalentCatalog = getTalentCatalog(),
 ): GearStats {
+  // Talent behaviours (stacks, parry, low-health lifesteal) live beside the
+  // stat bonus: the runtime reads them per hit.
+  const learned = talentAbilities(
+    talentCatalog,
+    save.talents ?? { ranks: {}, earned: 0 },
+  );
+  setTalentAbilities(learned);
+  // Flurry / momentum are stack buffs: hand them to the gear runtime, which
+  // merges them with the item stacks of the same id.
+  setTalentStackBuffs(talentStackBuffDefs(learned));
   return applyGearLoadout(
     save.gear,
     gearCatalog,

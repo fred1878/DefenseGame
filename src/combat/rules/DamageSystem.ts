@@ -1,4 +1,11 @@
 import { playerTuning } from "../../config/player";
+import {
+  noteTalentCrit,
+  noteTalentNonCrit,
+  talentCritChanceBonusPct,
+  talentCritDamageBonusPct,
+  talentDamageDealtMult,
+} from "./talentHooks";
 
 export const DAMAGE_FLAVORS = [
   "fire",
@@ -73,10 +80,11 @@ function sourceCansCrit(source?: string): boolean {
   return source !== undefined && source !== "thorns";
 }
 
-/** Roll `critChancePct` for one enemy hit. */
+/** Roll crit chance for one enemy hit, including talent bonuses. */
 function rollCrit(target: Damageable, source?: string): boolean {
   if (target.team !== "enemy" || !sourceCansCrit(source)) return false;
-  const chance = playerTuning().critChancePct;
+  const chance =
+    playerTuning().critChancePct + talentCritChanceBonusPct(target.id);
   return chance > 0 && Math.random() * 100 < chance;
 }
 
@@ -108,6 +116,9 @@ export function applyDamage(
   let dealt = damageDealtModifier
     ? damageDealtModifier(target, amount, source)
     : amount;
+  if (target.team === "enemy") {
+    dealt *= talentDamageDealtMult(target.id);
+  }
   if (target.team === "player" && playerHitResolver) {
     const resolved = playerHitResolver(dealt, meleeAttackerId);
     dealt = resolved.damage;
@@ -118,7 +129,15 @@ export function applyDamage(
   }
   if (dealt <= 0) return;
   const crit = rollCrit(target, source);
-  if (crit) dealt *= 1 + playerTuning().critDamagePct / 100;
+  if (crit) {
+    // Read the bonus before reporting the crit, so the crit that spends
+    // Combustion's stacks still gets their damage.
+    dealt *=
+      1 + (playerTuning().critDamagePct + talentCritDamageBonusPct()) / 100;
+    noteTalentCrit(target.id, source);
+  } else if (target.team === "enemy" && sourceCansCrit(source)) {
+    noteTalentNonCrit();
+  }
   target.hp = Math.max(0, target.hp - dealt);
   if (crit) target.onDamaged?.(dealt, flavor, source, true);
   else if (source === undefined) target.onDamaged?.(dealt, flavor);

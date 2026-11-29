@@ -148,11 +148,23 @@ Talent points come in as they do in the game (`public/data/talents.json`).
 In each town phase (and at the start of a run), every strategy spends all
 its points one rank at a time. Each rank goes to the learnable talent that
 raises its gear score the most. melee-dps, tank, sustain and wall-turtle stay
-in Blade first, ranged in Marksman, and spell-caster in Sorcery. Other
-strategies pick from the whole tree. Talent bonuses feed the same power model
-as gear, and `cooldownPct` divides into spell DPS. `--no-talents` turns this
-off. Each run's final ranks are on `RunResult.talents`. See
-[TALENTS.md](./TALENTS.md).
+in Blade first, ranged in Defender (which holds the old Marksman nodes), and
+spell-caster in Bone Choir. A strategy with no branch of its own spends in the
+two core trees (Blade and Defender); the rest are opt-in through a profile's
+`talentBranches`. Talent bonuses
+feed the same power model as gear, and `cooldownPct` divides into spell DPS.
+`--no-talents` turns this off. Each run's final ranks are on
+`RunResult.talents`. See [TALENTS.md](./TALENTS.md).
+
+The model prices the talents a stat or a cycle can express: flat stats, flurry
+(melee cycle only, 60% of its cap), momentum (50%, either weapon), heavy blows
+(expected multiplier), wide arc and Sweeping Strikes (extra bodies per swing),
+Hang On (lifesteal rate) and Ironclad (below). Bombs are priced at their base
+damage; in game a blast now takes the spell damage multiplier, so a spell
+build's flasks read a little stronger here than in the model. **Not priced:** Bloodthirsty's
+HP per kill and Crushing Blow's thrown body — both depend on the shape of a
+fight rather than a per-hit number, so a Blade build reads a little weaker here
+than it is in play.
 
 ### Win models
 
@@ -178,7 +190,9 @@ off. Each run's final ranks are on `RunResult.talents`. See
   - defence = EHP ÷ (wave damage × `threat` × exposure × crowd control),
     exposure = (kill time ÷ fight time)^`exposure`, crowd control = 1 −
     0.3 × slow/stun proc uptime. EHP = max HP ÷ (1 − armour reduction) +
-    potions + lifesteal healing over the kill time.
+    potions + lifesteal healing over the kill time. Flat damage reduction
+    (Ironclad) comes off the wave damage after armour, priced as at least one
+    hit per enemy; more hits can only make it worth more.
   - wall = wall HP ÷ (wall damage × `threat` × exposure).
   - ratio = offence^0 × defence^0.9 × wall^0.1; win = ratio^k / (1 + ratio^k), k = `steepness` (2).
   - The November 2026 fit put the wall coefficient at 0. The sim's default
@@ -303,10 +317,9 @@ build (`src/sim/economy/schoolBuilds.ts`), labelled `strategy/fire` etc.;
   Embers / of Frost / of Thunder). The new roll sits at the same point of
   its tier for the item level as the old one. With no legal unused pick
   (e.g. Sharp on gloves) the old affix stays, so no item has an affix twice.
-- **Talents**: Sorcery first: Arcane Study 3, Kindling 2, Deep Winter
-  (frost) or Overcharge (lightning; fire takes it too, only to reach the
-  next tiers), Focus 3, Meteor Storm 1. Points left keep the save's other
-  talents, shallowest tiers first.
+- **Talents**: Bone Choir first: Grave Touch 2, Ossuary 2, Choir Initiate 1,
+  Cold Hands 2, Dirge, The Choir. Points left keep the save's other talents,
+  shallowest tiers first.
 - **Bar**: the school's bar above (generic: cooldown).
 
 Superseded first full-cast check (spell-caster saves, nights 7–20 ×

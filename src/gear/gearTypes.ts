@@ -54,12 +54,28 @@ export const FLAT_STAT_IDS = [
   "meleeArcPct",
   /** Weapon style: longer ranged weapon range (percent). */
   "rangedRangePct",
+  /** Weapon style: longer melee reach (percent of the weapon's range). */
+  "meleeRangePct",
+  /** Flat damage removed from every hit taken, after armour (points). */
+  "flatDamageReduction",
   /** Shorter cooldown on every spell (percent; stacks with spellCooldownPct). */
   "cooldownPct",
   /** Crit chance percent, added to the player base (direct hits only). */
   "critChancePct",
   /** Extra crit damage percent, added to the player base (50 \u2192 \u00d71.5). */
   "critDamagePct",
+  /** Bomb damage percent (the flask's blast, not spells in general). */
+  "bombDamagePct",
+  /** Bomb throw range percent. */
+  "bombRangePct",
+  /** Bomb blast radius percent. */
+  "bombRadiusPct",
+  /** Bomb knockback percent. */
+  "bombKnockbackPct",
+  /** Blast-spell damage percent; bombs are blast spells too. */
+  "blastDamagePct",
+  /** Damage over time and ticking area damage percent. */
+  "dotDamagePct",
 ] as const;
 export type FlatStatId = (typeof FLAT_STAT_IDS)[number];
 
@@ -186,13 +202,20 @@ export type GearMechanic =
     }
   /** Extra damage while within `rangeWu` of the wall. */
   | { kind: "wallbond"; rangeWu: number; damagePct: number }
-  /** Attack speed per weapon hit, stacking up and decaying. */
+  /**
+   * Attack speed per weapon hit of `weapon`, stacking up and decaying. Melee
+   * and ranged flurry are separate buffs: a swing never feeds a shot's stacks.
+   */
   | {
       kind: "flurry";
+      weapon: WeaponKind;
       perStackPct: number;
       maxStacks: number;
       durationMs: number;
     };
+
+/** Which attack a stack behaviour counts: a melee swing or a ranged shot. */
+export type WeaponKind = "melee" | "ranged";
 
 /** A tap-to-use ability granted while the item is equipped. */
 export type ActiveAbilityDef = {

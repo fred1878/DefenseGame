@@ -8,6 +8,7 @@ import type {
 } from "../../gear/gearTypes";
 import type { SpellId } from "../../content/spells";
 import type { SaveSpellBar } from "../../core/save/saveTypes";
+import { clampTalentRanks, talentsLegal } from "../../talents/talentLogic";
 import type { TalentCatalog, SaveTalents } from "../../talents/talentTypes";
 import { type ElementBar, elementBar } from "./spellBars";
 
@@ -25,9 +26,9 @@ import { type ElementBar, elementBar } from "./spellBars";
  *   weapon proc), rolled at the same point of the new affix's tier for the
  *   item level as the old roll. With no legal unused pick the old affix
  *   stays, so no item carries an affix twice.
- * - Talents: Sorcery first (Arcane Study 3, Kindling 2, the school's tier-3
- *   node, Focus 3, Meteor Storm 1); points left over keep the save's other
- *   talents, dropping the deepest tiers first.
+ * - Talents: Bone Choir first (Grave Touch 2, Ossuary 2, Choir Initiate 1,
+ *   Cold Hands 2, the school's station-3 node, The Choir 1); points left over
+ *   keep the save's other talents, dropping the deepest stations first.
  * - Bar: the school's element bar (spellBars.ELEMENT_BARS).
  */
 export type School = "fire" | "frost" | "lightning";
@@ -39,8 +40,7 @@ type SchoolSpec = {
   /** Spells for of Mastery / of Quickening, used in turn. */
   mastery: SpellId[];
   quickening: SpellId[];
-  /** Sorcery tier-3 pick (pick one). Fire has no fire node there, so it
-   * takes Overcharge only to reach Focus and Meteor Storm. */
+  /** Caster tree's tier-3 pick (pick one). Every school takes Dirge. */
   tier3: string;
 };
 
@@ -51,7 +51,7 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
     suffixes: ["of_mastery", "of_quickening", "of_embers"],
     mastery: ["cone_of_fire", "flamestrike", "combustion", "fire_nova"],
     quickening: ["fire_nova", "flamestrike", "combustion", "arc_bomb"],
-    tier3: "overcharge",
+    tier3: "dirge",
   },
   frost: {
     bar: "frost",
@@ -59,7 +59,7 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
     suffixes: ["of_quickening", "of_mastery", "of_frost"],
     mastery: ["blizzard"],
     quickening: ["cone_of_cold", "deep_freeze", "frost_nova"],
-    tier3: "deep_winter",
+    tier3: "dirge",
   },
   lightning: {
     bar: "lightning",
@@ -67,7 +67,7 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
     suffixes: ["of_mastery", "of_quickening", "of_thunder"],
     mastery: ["chain_lightning", "lightning_bolt"],
     quickening: ["chain_lightning", "lightning_bolt"],
-    tier3: "overcharge",
+    tier3: "dirge",
   },
 };
 
@@ -166,33 +166,7 @@ export function schoolGear(
   };
 }
 
-type Rank = { branch: number; tier: number; id: string };
-
-/** Each tier with ranks has enough points in the branch's earlier tiers. */
-export function talentsLegal(
-  catalog: TalentCatalog,
-  ranks: Record<string, number>,
-): boolean {
-  return catalog.branches.every((branch) => {
-    let below = 0;
-    return branch.tiers.every((tier, i) => {
-      const here = tier.nodes.reduce((n, d) => n + (ranks[d.id] ?? 0), 0);
-      const needs = catalog.config.tierThresholds[i] ?? 0;
-      const taken = tier.nodes.filter((d) => (ranks[d.id] ?? 0) > 0);
-      const ok =
-        here === 0 ||
-        (below >= needs &&
-          (!tier.exclusive || taken.length <= 1) &&
-          taken.every(
-            (d) =>
-              d.requires.length === 0 ||
-              d.requires.some((r) => (ranks[r] ?? 0) > 0),
-          ));
-      below += here;
-      return ok;
-    });
-  });
-}
+type Rank = { tree: number; station: number; id: string };
 
 export function schoolTalents(
   catalog: TalentCatalog,
@@ -200,13 +174,15 @@ export function schoolTalents(
   school: School,
 ): SaveTalents {
   let left = Object.values(talents.ranks).reduce((a, b) => a + b, 0);
-  const sorcery = catalog.branches.find((b) => b.id === "sorcery");
+  // The caster school spends in Bone Choir (spell power, frost, cooldowns).
+  const caster = catalog.trees.find((t) => t.id === "bonechoir");
   const path: [string, number][] = [
-    ["arcane_study", 3],
-    ["kindling", 2],
+    ["grave_touch", 2],
+    ["ossuary", 2],
+    ["choir_initiate", 1],
+    ["cold_hands", 2],
     [SCHOOLS[school].tier3, 1],
-    ["focus", 3],
-    ["meteor_storm", 1],
+    ["the_choir", 1],
   ];
   const ranks: Record<string, number> = {};
   for (const [id, max] of path) {
@@ -214,47 +190,44 @@ export function schoolTalents(
     if (n > 0) ranks[id] = n;
     left -= n;
   }
-  const sorceryIds = new Set(
-    sorcery?.tiers.flatMap((t) => t.nodes.map((n) => n.id)) ?? [],
+  const casterIds = new Set(caster?.nodes.map((n) => n.id) ?? []);
+  const others: Rank[] = catalog.trees.flatMap((tree, t) =>
+    tree.nodes
+      .filter((n) => !casterIds.has(n.id))
+      .flatMap((n) =>
+        Array.from({ length: talents.ranks[n.id] ?? 0 }, () => ({
+          tree: t,
+          station: n.station,
+          id: n.id,
+        })),
+      ),
   );
-  const others: Rank[] = catalog.branches.flatMap((branch, b) =>
-    branch.tiers.flatMap((tier, t) =>
-      tier.nodes
-        .filter((n) => !sorceryIds.has(n.id))
-        .flatMap((n) =>
-          Array.from({ length: talents.ranks[n.id] ?? 0 }, () => ({
-            branch: b,
-            tier: t,
-            id: n.id,
-          })),
-        ),
-    ),
-  );
-  // Shallow tiers first, so trimming drops the deepest ones.
-  others.sort((a, b) => a.tier - b.tier || a.branch - b.branch);
+  // Shallow stations first, so trimming drops the deepest nodes.
+  others.sort((a, b) => a.station - b.station || a.tree - b.tree);
   for (const r of others.slice(0, Math.max(0, left))) {
     ranks[r.id] = (ranks[r.id] ?? 0) + 1;
   }
   return { ...talents, ranks: dropIllegal(catalog, ranks) };
 }
 
-/** Drop ranks from the deepest tier until every tier is reachable. */
+/** Drop ranks from the deepest station until the tree is legal again. */
 function dropIllegal(
   catalog: TalentCatalog,
   ranks: Record<string, number>,
 ): Record<string, number> {
-  const out = { ...ranks };
+  const out = clampTalentRanks(catalog, ranks);
+  const stationOf = new Map(
+    catalog.trees.flatMap((tree) =>
+      tree.nodes.map((n) => [n.id, n.station] as const),
+    ),
+  );
   while (!talentsLegal(catalog, out)) {
-    const deepest = catalog.branches
-      .flatMap((b) =>
-        b.tiers.flatMap((t, i) => t.nodes.map((n) => [n.id, i] as const)),
-      )
-      .filter(([id]) => (out[id] ?? 0) > 0)
-      .sort((a, b) => b[1] - a[1])[0];
+    const deepest = Object.keys(out)
+      .filter((id) => (out[id] ?? 0) > 0 && stationOf.has(id))
+      .sort((a, b) => stationOf.get(b)! - stationOf.get(a)!)[0];
     if (!deepest) break;
-    const [id] = deepest;
-    out[id] = (out[id] ?? 0) - 1;
-    if (out[id] === 0) delete out[id];
+    out[deepest] = (out[deepest] ?? 0) - 1;
+    if (out[deepest] === 0) delete out[deepest];
   }
   return out;
 }
