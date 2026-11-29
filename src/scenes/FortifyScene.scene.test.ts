@@ -307,6 +307,62 @@ describe("FortifyScene (real Phaser)", () => {
     expect(fortify.e2eState().structures).toHaveLength(0);
   });
 
+  it("shows trap and turret cards, follows hover and pans on drag", () => {
+    type P = Phaser.Input.Pointer;
+    type Inner = {
+      cardView(s: unknown): { detail: string };
+      onDown(p: P): void;
+      onMove(p: P): void;
+      onUp(p: P): void;
+      previewTile: { tileX: number; tileY: number } | null;
+      dragging: boolean;
+      worldCam: Phaser.Cameras.Scene2D.Camera;
+    };
+    const inner = fortify as unknown as Inner;
+    const place = (type: "spike_trap" | "arrow_turret", row: number) => {
+      const before = fortify.e2eState().structures.length;
+      const tx = freeTileOnRow(row);
+      fortify.e2eArm(type);
+      fortify.e2eTapTile(tx, row);
+      fortify.e2eArm(null);
+      const list = fortify.e2eState().structures;
+      expect(list, type).toHaveLength(before + 1);
+      return list[list.length - 1]!;
+    };
+    const trap = place("spike_trap", 8);
+    const turret = place("arrow_turret", 9);
+    expect(inner.cardView(trap).detail).toMatch(/Uses \d+\/\d+/);
+    expect(inner.cardView(turret).detail).toMatch(/dmg · \d+ dps/);
+
+    // Hover with an armed type moves the range preview.
+    fortify.e2eArm("arrow_turret");
+    const ptr = fortify.input.activePointer;
+    const at = fortify.e2eTileScreenPoint(2, 7);
+    ptr.x = at.x;
+    ptr.y = at.y;
+    Object.defineProperty(ptr, "isDown", { value: false, configurable: true });
+    inner.onMove(ptr);
+    expect(inner.previewTile).toEqual({ tileX: 2, tileY: 7 });
+    fortify.e2eArm(null);
+
+    // A drag pans instead of tapping; a tap off the field is ignored.
+    const n = fortify.e2eState().structures.length;
+    Object.defineProperty(ptr, "isDown", { value: true, configurable: true });
+    inner.onMove(ptr); // no drag started yet
+    inner.onDown(ptr);
+    const y0 = inner.worldCam.midPoint.y;
+    ptr.y += 120;
+    inner.onMove(ptr);
+    expect(inner.dragging).toBe(true);
+    expect(inner.worldCam.midPoint.y).not.toBe(y0);
+    inner.onUp(ptr);
+    expect(fortify.e2eState().structures).toHaveLength(n);
+    fortify.e2eTapTile(-1, 3);
+    fortify.e2eTapTile(0, 9999);
+    expect(fortify.e2eState().structures).toHaveLength(n);
+    Object.defineProperty(ptr, "isDown", { value: false, configurable: true });
+  });
+
   it("Close returns to an interactive Town", async () => {
     const close = fortify.e2eGetUiTapTargets().close!;
     h().tap(close.x, close.y);
