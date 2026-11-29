@@ -1,10 +1,11 @@
 import type Phaser from "phaser";
 import { defenseGroundTileStep, defenseTileCenter } from "../config/defense";
 import type { NavStructureRect } from "../pathfinding/grid";
-import type {
-  PlacedStructure,
-  StructureTypeId,
-  StructuresConfig,
+import {
+  levelStats,
+  type PlacedStructure,
+  type StructureTypeId,
+  type StructuresConfig,
 } from "./structureTypes";
 
 /** One structure as it exists during a night (no Phaser objects). */
@@ -59,8 +60,7 @@ export function createStructureRuntimes(
 ): StructureRuntime[] {
   return placed.map((p, index) => {
     const def = cfg.types[p.typeId];
-    const stats =
-      def.levels[Math.min(def.levels.length, Math.max(1, p.level)) - 1]!;
+    const stats = levelStats(def, p.level);
     const chargesMax = stats.charges;
     const hpMax = stats.hp;
     const alive = p.ruined !== true && (!def.solid || p.hp > 0);

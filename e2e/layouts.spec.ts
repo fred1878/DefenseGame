@@ -10,6 +10,8 @@ const sandbox = (page: Page) =>
   page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.fortifySandbox());
 
 test.describe("Fortify Sandbox layouts for the debug modes", () => {
+  // Boot, Fortify, Town and a night in one test: slow on a loaded CI runner.
+  test.setTimeout(150_000);
   test("save an L3 ballista layout at Yard 1, start Wave Planner with it, base untouched", async ({
     page,
   }) => {
@@ -85,34 +87,34 @@ test.describe("Fortify Sandbox layouts for the debug modes", () => {
       )
       .toBeNull();
 
-    // Wave Planner: pick the saved layout and start.
+    // Wave Planner starts with the saved layout.
     await waitForTapTargets(page, [CLINIC]);
     await tapGameButton(page, CLINIC);
     await waitForTapTargets(page, [
       "wave-planner-start",
       "wave-planner-layout",
     ]);
-    await tapGameButton(page, "wave-planner-layout"); // Current -> Layout 1
+    // No cycling: the Sandbox already picked the layout it last edited.
     writeProofArtifact(
       "sandbox-wave-planner.png",
       await page.screenshot({ type: "png" }),
     );
     await tapGameButton(page, "wave-planner-start");
+    // An empty plan wins within seconds and returns to Town, so read the
+    // structures while the night is live instead of right after "ready".
+    let states: Array<{ typeId: string; level: number; alive: boolean }> = [];
     await expect
       .poll(
-        () =>
-          page.evaluate(
+        async () => {
+          states = await page.evaluate(
             () =>
-              window.__DEFENSEGAME_E2E__?.scene === "Defense" &&
-              window.__DEFENSEGAME_E2E__?.ready === true,
-          ),
-        { timeout: 30_000 },
+              window.__DEFENSEGAME_E2E__?.api?.defenseStructureStates() ?? [],
+          );
+          return states.length;
+        },
+        { timeout: 30_000, intervals: [100] },
       )
-      .toBe(true);
-    const states = await page.evaluate(
-      () => window.__DEFENSEGAME_E2E__?.api?.defenseStructureStates() ?? [],
-    );
-    expect(states).toHaveLength(1);
+      .toBe(1);
     expect(states[0]).toMatchObject({
       typeId: "ballista",
       level: 3,

@@ -79,6 +79,19 @@ export type DefenseProjectileTickResult = {
   playerInvulnMs: number;
 };
 
+/** Knockback (world px) a player-side projectile deals on hit. */
+export function projectileKnockback(
+  p: PlayerProjectile,
+  wu: (n: number) => number,
+): number {
+  // Turret bolts are structures: no knockback, whatever the hero's build.
+  if (p.sourceStructureId) return 0;
+  // Player ranged auto-attack (no spellId) uses public/data/player.json only.
+  if (!p.spellId) return wu(playerTuning().rangedKnockbackWu);
+  const def = spellById(p.spellId);
+  return wu(spellProjectileDirectKnockback(p.spellId, def));
+}
+
 /** Player spell projectiles + enemy projectiles filter loops. */
 export function tickDefenseProjectiles(
   host: DefenseProjectileTickHost,
@@ -93,12 +106,7 @@ export function tickDefenseProjectiles(
   const spellProjCtx = {
     deltaMs: delta,
     enemies: host.enemyTargets(),
-    knockbackFor: (p: PlayerProjectile) => {
-      // Player ranged auto-attack (no spellId) uses public/data/player.json only.
-      if (!p.spellId) return host.wu(playerTuning().rangedKnockbackWu);
-      const def = spellById(p.spellId);
-      return host.wu(spellProjectileDirectKnockback(p.spellId, def));
-    },
+    knockbackFor: (p: PlayerProjectile) => projectileKnockback(p, host.wu),
     findEnemy: host.findEnemy,
   };
   const projectiles = host.projectiles.filter((p) => {

@@ -57,7 +57,9 @@ describe("FortifyScene (real Phaser)", () => {
     tapTown(h(), town, YARD_ID);
     h().step(2);
     expect(peekSave(town.registry)?.buildings.yard).toBe(1);
-    expect(peekSave(town.registry)?.gold).toBe(170);
+    const yardCost = getDataStore(town.registry).buildings.yard!
+      .costByLevel[0]!;
+    expect(peekSave(town.registry)?.gold).toBe(200 - yardCost);
     tapTown(h(), town, YARD_ID);
     fortify = await waitForScene<FortifyScene>(h(), "TownFortify");
     await h().stepUntil(() => fortify.e2eIsOpen(), { maxFrames: 600 });
@@ -85,9 +87,37 @@ describe("FortifyScene (real Phaser)", () => {
       tileY: 6,
     });
     const cost = getStructuresConfig().types.palisade.levels[0]!.cost;
-    expect(s.gold).toBe(170 - cost);
+    const yardCost = getDataStore(town.registry).buildings.yard!
+      .costByLevel[0]!;
+    expect(s.gold).toBe(200 - yardCost - cost);
     // Persisted through Town's registry save.
     expect(peekSave(town.registry)?.defense.structures).toHaveLength(1);
+  });
+
+  it("marks unbuildable tiles and shows a red ghost with the reason over them", () => {
+    // Palisade still armed from the previous test.
+    expect(fortify.e2eState().armed).toBe("palisade");
+    expect(fortify.e2eState().blockedTiles).toBeGreaterThan(0);
+    const rock = [...rockReservedTiles()].find((k) => {
+      const y = Math.floor(k / 1000);
+      return y >= 2 && y <= 9;
+    })!;
+    fortify.e2eHoverTile(rock % 1000, Math.floor(rock / 1000));
+    expect(fortify.e2eState().ghost).toMatchObject({
+      problem: "rock",
+      label: "Blocked by a rock",
+    });
+    const free = freeTileOnRow(6, [fortify.e2eState().structures[0]!.tileX]);
+    fortify.e2eHoverTile(free, 6);
+    expect(fortify.e2eState().ghost).toMatchObject({
+      tileX: free,
+      tileY: 6,
+      problem: null,
+      label: null,
+    });
+    // A refused tap keeps the ghost on the tile it aimed at (touch has no hover).
+    fortify.e2eTapTile(rock % 1000, Math.floor(rock / 1000));
+    expect(fortify.e2eState().ghost?.problem).toBe("rock");
   });
 
   it("refuses a tile outside the band and keeps gold", () => {
@@ -212,6 +242,17 @@ describe("FortifyScene (real Phaser)", () => {
       tap("rename:cancel");
       expect(layouts().some((l) => l.name.startsWith("Nope"))).toBe(false);
       expect(layouts()).toHaveLength(3);
+
+      // B9: leaving the Sandbox and coming back reopens the picked layout.
+      const third = layouts()[2]!.id;
+      tap(`layouts:row:${third}`);
+      call("edit");
+      expect(fortify.e2eSandbox().layoutId).toBe(third);
+      tap("mode");
+      expect(fortify.e2eSandbox().open).toBe(false);
+      tap("mode");
+      expect(fortify.e2eSandbox().layoutId).toBe(third);
+      tap("layouts");
 
       // Select the first row and edit it: the editor switches to that layout.
       const first = layouts()[0]!.id;
