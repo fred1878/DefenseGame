@@ -6,17 +6,10 @@ import {
   DefenseSpellDirector,
   type DefenseSpellDirectorHost,
 } from "./DefenseSpellDirector";
-import type { SpellDefinition } from "../../content/spells";
 import { setSpellCatalog } from "../../content/spells";
 import { PVFX_ANIM, PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
 import { asScene, fakeScene } from "../../test/fakeScene";
-import bundledSpells from "../../../public/data/spells.json";
-
-const coneOfFire = (): SpellDefinition => {
-  const row = bundledSpells.spells.find((s) => s.id === "cone_of_fire");
-  if (!row) throw new Error("missing cone_of_fire");
-  return row as SpellDefinition;
-};
+import { coneOfFireFixture } from "../../test/spellFixture";
 
 function makeHost(spellCaster: SpellCastController): DefenseSpellDirectorHost {
   const scene = asScene(
@@ -91,12 +84,13 @@ function makeHost(spellCaster: SpellCastController): DefenseSpellDirectorHost {
 
 describe("DefenseSpellDirector channeled cone", () => {
   afterEach(() => {
-    setSpellCatalog(bundledSpells.spells as SpellDefinition[]);
+    setSpellCatalog([]);
     vi.restoreAllMocks();
   });
 
   it("applies three cone ticks with onHit during a full channel", () => {
-    setSpellCatalog(bundledSpells.spells as SpellDefinition[]);
+    const cone = coneOfFireFixture();
+    setSpellCatalog([cone]);
     const spellCaster = new SpellCastController();
     const host = makeHost(spellCaster);
     const director = new DefenseSpellDirector(host);
@@ -114,8 +108,7 @@ describe("DefenseSpellDirector channeled cone", () => {
       strikeSpy.mock.calls.length + coneSpy.mock.calls.length,
     ).toBeGreaterThanOrEqual(3);
     expect(onHitSpy).toHaveBeenCalledTimes(3);
-    const def = coneOfFire();
-    expect(onHitSpy.mock.calls[0]?.[2]).toEqual(def.onHit);
+    expect(onHitSpy.mock.calls[0]?.[2]).toEqual(cone.onHit);
 
     director.updateChanneling(1, { x: 0, y: 0 }, () => false);
     expect(spellCaster.isChanneling()).toBe(false);
