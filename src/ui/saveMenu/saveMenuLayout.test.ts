@@ -13,7 +13,6 @@ describe("saveMenuLayout", () => {
       "startNew",
       "confirm",
       "cancel",
-      "close",
     ]);
   });
 
@@ -24,15 +23,32 @@ describe("saveMenuLayout", () => {
     );
   });
 
-  it("action row shares one y; Close sits below it", () => {
-    const [save, load, del, startNew, confirm, cancel, close] = l.buttons;
-    for (const b of [load, del, startNew, confirm, cancel]) {
-      expect(b?.y).toBe(save?.y);
+  it("keeps every control inside the canvas with a side margin", () => {
+    for (const b of l.buttons) {
+      expect(b.x).toBeGreaterThanOrEqual(16);
+      expect(b.x + b.width).toBeLessThanOrEqual(GAME.width - 16);
+      expect(b.y + b.height).toBeLessThanOrEqual(GAME.height);
     }
-    expect(startNew?.x).toBeCloseTo(GAME.width / 2);
-    expect(close?.y ?? 0).toBeGreaterThan(save?.y ?? 0);
-    expect(load?.x).toBeCloseTo(GAME.width / 2);
-    expect((save?.x ?? 0) + (del?.x ?? 0)).toBeCloseTo(GAME.width);
-    expect((confirm?.x ?? 0) + (cancel?.x ?? 0)).toBeCloseTo(GAME.width);
+    const lastRow = saveMenuRowCenterY(l, 4) + l.rowH / 2;
+    expect(lastRow).toBeLessThan(l.promptY);
+    expect(l.promptY).toBeLessThan(l.hintY);
+    expect(l.hintY).toBeLessThan(l.actionY);
+  });
+
+  it("spreads the slot actions across one row without overlapping", () => {
+    const [save, load, del] = l.buttons;
+    for (const b of [load, del]) expect(b?.y).toBe(save?.y);
+    expect((save?.x ?? 0) + (save?.width ?? 0)).toBeLessThanOrEqual(
+      load?.x ?? 0,
+    );
+    expect((load?.x ?? 0) + (load?.width ?? 0)).toBeLessThanOrEqual(
+      del?.x ?? 0,
+    );
+    // Confirm + Cancel mirror each other around the centre line.
+    const confirm = l.buttons.find((b) => b.id === "confirm");
+    const cancel = l.buttons.find((b) => b.id === "cancel");
+    expect((confirm?.x ?? 0) + (cancel?.x ?? 0) + (cancel?.width ?? 0)).toBe(
+      GAME.width,
+    );
   });
 });

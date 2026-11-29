@@ -1,4 +1,4 @@
-import type { NavStructureRect } from "../pathfinding/grid";
+import { type NavStructureRect, pointRectDistance } from "../pathfinding/grid";
 import type { StructureRuntime } from "./structureRuntime";
 import type { StructureLevelStats } from "./structureTypes";
 
@@ -16,24 +16,11 @@ export type TrapSinks = {
   slow(targetId: string, slowFraction: number, durationMs: number): void;
 };
 
-export function levelStats(
-  r: Pick<StructureRuntime, "level">,
-  levels: readonly StructureLevelStats[],
-): StructureLevelStats | undefined {
-  return levels[Math.min(levels.length, Math.max(1, r.level)) - 1];
-}
-
 /** A trap, tar pit or keg that still has uses left and has not fallen. */
 export function structureArmed(
   r: Pick<StructureRuntime, "alive" | "charges">,
 ): boolean {
   return r.alive && (r.charges === undefined || r.charges > 0);
-}
-
-function pointRectDistance(x: number, y: number, rect: NavStructureRect) {
-  const dx = Math.max(Math.abs(x - rect.x) - rect.w / 2, 0);
-  const dy = Math.max(Math.abs(y - rect.y) - rect.h / 2, 0);
-  return Math.hypot(dx, dy);
 }
 
 /** Enemy is standing on the tile: its centre is within half its body of the footprint. */
@@ -182,7 +169,8 @@ export function pickTurretTarget(
   let bestDist = Number.POSITIVE_INFINITY;
   for (const t of targets) {
     const d = Math.hypot(t.x - r.rect.x, t.y - r.rect.y);
-    if (d - t.radius > geo.rangePx || d < geo.minRangePx) continue;
+    // Body edge for both rings: in range once any part of the body is.
+    if (d - t.radius > geo.rangePx || d + t.radius < geo.minRangePx) continue;
     const toWall = Math.abs(t.y - geo.wallY);
     if (
       toWall < bestWall - 1e-6 ||

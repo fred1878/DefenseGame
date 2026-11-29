@@ -5,6 +5,7 @@ import type { SaveGear } from "../../gear/gearTypes";
 import {
   crowdTargets,
   DEFAULT_POWER_MODEL,
+  gearMechanicPower,
   nightPressure,
   playerPower,
   spellAreaWu2,
@@ -45,6 +46,9 @@ function gearWith(
     nextUid: 100,
   };
 }
+
+/** The control and exposure terms on (the fitted defaults set them to 0). */
+const CC_MODEL = { ...DEFAULT_POWER_MODEL, crowdControl: 0.3, exposure: 0.5 };
 
 const night: NightDifficulty = {
   night: 1,
@@ -190,17 +194,17 @@ describe("power", () => {
     expect(plain.bombKnockbackMult).toBe(1);
     expect(fuseCutter.bombKnockbackMult).toBeCloseTo(1.8, 5);
     const bomb = { healHp: 0, bombDamage: 60, bombCount: 1 };
-    const pushed = nightPressure(plain, night, 100, DEFAULT_POWER_MODEL, {
+    const pushed = nightPressure(plain, night, 100, CC_MODEL, {
       ...bomb,
       bombKnockbackWu: 120,
     });
-    const still = nightPressure(plain, night, 100, DEFAULT_POWER_MODEL, bomb);
+    const still = nightPressure(plain, night, 100, CC_MODEL, bomb);
     // The push costs no damage: the blast's knockback is control, so it shows
     // up as less damage taken.
     expect(pushed.offenceRatio).toBeCloseTo(still.offenceRatio, 6);
     expect(pushed.defenceRatio).toBeGreaterThan(still.defenceRatio);
     // Fuse Cutter's +80% bomb knockback pushes the same bomb further.
-    const cut = nightPressure(fuseCutter, night, 100, DEFAULT_POWER_MODEL, {
+    const cut = nightPressure(fuseCutter, night, 100, CC_MODEL, {
       ...bomb,
       bombKnockbackWu: 120,
     });
@@ -228,9 +232,9 @@ describe("power", () => {
     // is single-target, so it is not crowd control.
     expect(plain.ccUptime).toBe(0);
     expect(blast.ccUptime).toBeGreaterThan(plain.ccUptime);
-    expect(nightPressure(blast, night, 100).defenceRatio).toBeGreaterThan(
-      nightPressure(plain, night, 100).defenceRatio,
-    );
+    expect(
+      nightPressure(blast, night, 100, CC_MODEL).defenceRatio,
+    ).toBeGreaterThan(nightPressure(plain, night, 100, CC_MODEL).defenceRatio);
   });
 
   it("uses the ranged weapon's procs when ranged is stronger", () => {
@@ -298,7 +302,7 @@ describe("power", () => {
       totalWallDamage: 200,
     };
     // Full melee crowd hits and a modest crowd area for the checks below.
-    const m = { ...DEFAULT_POWER_MODEL, weaponCrowd: 1, crowdAreaWu2: 40000 };
+    const m = { ...CC_MODEL, weaponCrowd: 1, crowdAreaWu2: 40000 };
     const r = nightPressure(p, crowd, 100, m);
     expect(r.alive).toBeGreaterThan(1);
     expect(r.weaponTargets).toBeGreaterThan(1);
@@ -695,5 +699,168 @@ describe("power", () => {
     expect(winChance(1, 3)).toBe(0.5);
     expect(winChance(0, 3)).toBe(0);
     expect(winChance(2, 3)).toBeCloseTo(8 / 9);
+  });
+});
+
+describe("gear mechanics", () => {
+  const model = DEFAULT_POWER_MODEL;
+
+  it("prices nothing without uniques", () => {
+    expect(gearMechanicPower([], [], model)).toEqual({
+      thornsFlat: 0,
+      aegisCharges: 0,
+      aegisCooldownMs: 0,
+      damageMult: 1,
+      healPctPerSec: 0,
+      meleeFlurryPct: 0,
+      rangedFlurryPct: 0,
+      attackSpeedPct: 0,
+      echo: null,
+    });
+  });
+
+  it("sums each mechanic and prices actives at their uptime", () => {
+    const g = gearMechanicPower(
+      [
+        { kind: "thorns", flat: 4 },
+        { kind: "thorns", flat: 1 },
+        { kind: "aegis", cooldownMs: 5000 },
+        { kind: "aegis", cooldownMs: 3000, charges: 2 },
+        { kind: "spellEcho", chancePct: 15, powerPct: 50 },
+        { kind: "spellEcho", chancePct: 5, powerPct: 10 },
+        { kind: "execute", belowPct: 25, bonusPct: 35 },
+        { kind: "wallbond", rangeWu: 220, damagePct: 20 },
+        { kind: "momentum", perStackPct: 3, maxStacks: 5, durationMs: 6000 },
+        {
+          kind: "flurry",
+          weapon: "melee",
+          perStackPct: 5,
+          maxStacks: 6,
+          durationMs: 4000,
+        },
+        {
+          kind: "flurry",
+          weapon: "ranged",
+          perStackPct: 2,
+          maxStacks: 5,
+          durationMs: 4000,
+        },
+      ],
+      [
+        {
+          id: "rally",
+          name: "Rally",
+          cooldownMs: 25000,
+          effect: {
+            kind: "rally",
+            healPct: 12,
+            attackSpeedPct: 25,
+            durationMs: 6000,
+          },
+        },
+      ],
+      { ...model, nearWallShare: 0.5 },
+    );
+    expect(g.thornsFlat).toBe(5);
+    expect(g.aegisCharges).toBe(3);
+    expect(g.aegisCooldownMs).toBe(5000);
+    expect(g.echo).toEqual({ chancePct: 20, powerPct: 60 });
+    // Execute: 1 / (0.75 + 0.25 / 1.35); wallbond: 1 + 0.2 × 0.5.
+    expect(g.damageMult).toBeCloseTo((1 / (0.75 + 0.25 / 1.35)) * 1.1, 6);
+    expect(g.meleeFlurryPct).toBeCloseTo(18);
+    expect(g.rangedFlurryPct).toBeCloseTo(6);
+    // Momentum 7.5 (50% of 15) + Rally 25 × 6/25.
+    expect(g.attackSpeedPct).toBeCloseTo(7.5 + 6);
+    expect(g.healPctPerSec).toBeCloseTo(12 / 25);
+  });
+
+  it("skips actives with no cooldown", () => {
+    const g = gearMechanicPower(
+      [],
+      [
+        {
+          id: "rally",
+          name: "Rally",
+          cooldownMs: 0,
+          effect: {
+            kind: "rally",
+            healPct: 12,
+            attackSpeedPct: 25,
+            durationMs: 6000,
+          },
+        },
+      ],
+      model,
+    );
+    expect(g.healPctPerSec).toBe(0);
+    expect(g.attackSpeedPct).toBe(0);
+  });
+
+  const bare = playerPower(data.catalog, createEmptyGear());
+  const busy: NightDifficulty = {
+    ...night,
+    enemyCount: 40,
+    totalHp: 4000,
+    totalDamage: 400,
+    spawnSpanSec: 60,
+  };
+
+  it("feeds unique mechanics into player power and the night", () => {
+    const withUnique = (baseId: string, uniqueId: string, slot: string) =>
+      playerPower(
+        data.catalog,
+        gearWith([{ uid: 1, baseId, uniqueId, rarity: "legendary" }], {
+          [slot]: 1,
+        }),
+      );
+    const thorns = withUnique("chainmail", "ironbark_vest", "chest");
+    expect(thorns.gear.thornsFlat).toBe(4);
+    const aegis = withUnique("spell_focus", "wardstone", "trinket1");
+    expect(aegis.gear.aegisCharges).toBe(1);
+    const rally = withUnique("war_relic", "warbanner", "trinket1");
+    expect(rally.gear.healPctPerSec).toBeGreaterThan(0);
+    expect(rally.attackSpeedPct).toBeGreaterThan(bare.attackSpeedPct);
+    const execute = withUnique("war_axe", "headsman", "meleeWeapon");
+    expect(execute.gear.damageMult).toBeGreaterThan(1);
+    const echo = withUnique("spell_focus", "echo_sigil", "trinket1");
+    expect(echo.spellDps).toBeGreaterThan(
+      playerPower(
+        data.catalog,
+        gearWith([{ uid: 1, baseId: "spell_focus" }], { trinket1: 1 }),
+      ).spellDps,
+    );
+    const flurry = withUnique("chainmail", "fencers_jacket", "chest");
+    expect(flurry.meleeDps).toBeGreaterThan(bare.meleeDps);
+
+    const base = nightPressure(bare, busy, 100);
+    // Thorns: extra damage back, so more effective DPS.
+    const withThorns = { ...bare, gear: { ...bare.gear, thornsFlat: 10 } };
+    expect(nightPressure(withThorns, busy, 100).effectiveDps).toBeGreaterThan(
+      base.effectiveDps,
+    );
+    // Aegis and Rally's heal both raise the defence ratio.
+    const withAegis = {
+      ...bare,
+      gear: { ...bare.gear, aegisCharges: 1, aegisCooldownMs: 5000 },
+    };
+    expect(nightPressure(withAegis, busy, 100).defenceRatio).toBeGreaterThan(
+      base.defenceRatio,
+    );
+    const withHeal = { ...bare, gear: { ...bare.gear, healPctPerSec: 0.5 } };
+    expect(nightPressure(withHeal, busy, 100).defenceRatio).toBeGreaterThan(
+      base.defenceRatio,
+    );
+    const withMult = { ...bare, gear: { ...bare.gear, damageMult: 1.2 } };
+    expect(nightPressure(withMult, busy, 100).effectiveDps).toBeGreaterThan(
+      base.effectiveDps,
+    );
+  });
+
+  it("caps aegis blocks at the hits the night lands", () => {
+    const big = {
+      ...bare,
+      gear: { ...bare.gear, aegisCharges: 1000, aegisCooldownMs: 1 },
+    };
+    expect(nightPressure(big, busy, 100).defenceRatio).toBe(10);
   });
 });

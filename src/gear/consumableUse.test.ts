@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vitest";
-import bundled from "../../public/data/consumables.json";
 import { createNewSave } from "../core/save/GameState";
-import { normalizeConsumables } from "../core/data/normalizeConsumables";
+import { consumablesFixture } from "../test/consumablesFixture";
 import {
   consumableButtonState,
   consumableKindForKey,
   pickBombTarget,
 } from "./consumableUse";
 
-const config = normalizeConsumables(bundled);
+const config = consumablesFixture();
 
 describe("consumableUse", () => {
   it("hides with no charges and dims while cooling down", () => {
@@ -24,7 +23,9 @@ describe("consumableUse", () => {
       enabled: false,
       label: "Bomb ×3",
     });
-    expect(consumableButtonState(save, "bomb", 500, 500).enabled).toBe(true);
+    expect(consumableButtonState(save, "bomb", 500, 500, config).enabled).toBe(
+      true,
+    );
   });
 
   it("targets the focused enemy in range, else the nearest", () => {

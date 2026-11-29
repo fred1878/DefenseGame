@@ -9,7 +9,14 @@ import {
 } from "../../content/spells";
 import { spellCastMs } from "../../content/spellTargeting";
 import { applyGearLoadout, gearSpellDamageMult } from "../../gear/gearRuntime";
-import type { GearCatalog, SaveGear, StatBonus } from "../../gear/gearTypes";
+import type {
+  ActiveAbilityDef,
+  GearCatalog,
+  GearMechanic,
+  SaveGear,
+  StatBonus,
+} from "../../gear/gearTypes";
+import { SPELL_ECHO_CHANCE_CAP } from "../../gear/gearMechanics";
 import {
   emptyAbilities,
   type TalentAbilities,
@@ -94,27 +101,35 @@ export type PowerModel = {
    * repositioning slips more hits. 0 = move speed is not priced.
    */
   moveSpeedAvoidance: number;
+  /**
+   * Share of the fight the player stands within a Wallbond item's range of
+   * the wall (Stonebound Plate: +damage near the wall).
+   */
+  nearWallShare: number;
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
-  castStillShare: 0.1,
-  castMovingShare: 0.5,
-  meleeUptime: 0.65,
-  rangedUptime: 0.3,
+  // Refit 29 Nov 2026 on 1134 fixed-step fights (27 strategies, nights 7–20,
+  // p10/p50/p90; train nights 13–20, held out 7–12): docs/ECONOMY_SIM.md.
+  castStillShare: 0.05,
+  castMovingShare: 0.1,
+  meleeUptime: 0.5,
+  rangedUptime: 0.15,
   weaponCrowd: 0,
   graceSec: 45,
-  threatScale: 0.35,
-  steepness: 2,
-  offenceWeight: 0,
-  defenceWeight: 0.9,
+  threatScale: 1,
+  steepness: 1,
+  offenceWeight: 1.6,
+  defenceWeight: 1,
   wallWeight: 0.1,
-  crowdAreaWu2: 640000,
+  crowdAreaWu2: 320000,
   meleePackAreaWu2: 80000,
-  exposure: 0.5,
+  exposure: 0,
   lifestealUptime: 1,
-  crowdControl: 0.3,
+  crowdControl: 0,
   knockbackSpeedWu: 75,
   moveSpeedAvoidance: 0.5,
+  nearWallShare: 0.5,
 };
 
 /** One damaging spell on the bar, as the game's auto-cast rotation uses it. */
@@ -152,7 +167,8 @@ export type PlayerPower = {
   meleeBest: boolean;
   /** Area of the melee swing (arc × reach²) in world units². */
   meleeAreaWu2: number;
-  /** Expected share of time a hit enemy is slowed or stunned (procs and talents). */
+  /** Expected share of time a hit enemy is slowed, stunned or knocked back
+   *  (procs, the bar's blasts and talents). */
   ccUptime: number;
   /** Average gear multiplier on the default spell bar's damaging spells. */
   spellMult: number;
@@ -189,7 +205,100 @@ export type PlayerPower = {
   lifestealPct: number;
   /** Gear / talent move speed plus the average of a moving-speed ramp. */
   moveSpeedPct: number;
+  /** Unique-item mechanics and actives (see `gearMechanicPower`). */
+  gear: GearMechanicPower;
 };
+
+/**
+ * What the equipped uniques' mechanics and actives add (src/gear/gearMechanics.ts),
+ * in the terms the power model can price. Flurry, momentum, spell echo and
+ * Rally's attack speed are folded into the player's cycle and bar instead.
+ */
+export type GearMechanicPower = {
+  /** Thorns: flat damage back to the attacker per hit taken. */
+  thornsFlat: number;
+  /** Aegis: hits ignored, `charges` per `cooldownMs` (0 charges = none). */
+  aegisCharges: number;
+  aegisCooldownMs: number;
+  /** Execute and Wallbond: expected multiplier on all damage dealt. */
+  damageMult: number;
+  /** Active heals (Rally): share of max HP healed per second, used on cooldown. */
+  healPctPerSec: number;
+};
+
+/**
+ * Price the merged gear mechanics and actives. Execute adds `bonusPct` to the
+ * last `belowPct` of each enemy's health, so a kill takes (1 − b) + b ÷ (1 + k)
+ * of the damage. Wallbond counts for the model's `nearWallShare` of the fight.
+ * Flurry ramps like the talent (60% of its cap); momentum needs kills (50%);
+ * an active is used whenever it is ready, so Rally's attack speed counts for
+ * duration ÷ cooldown of the fight.
+ */
+export function gearMechanicPower(
+  mechanics: readonly GearMechanic[],
+  actives: readonly ActiveAbilityDef[],
+  model: PowerModel,
+): GearMechanicPower & {
+  meleeFlurryPct: number;
+  rangedFlurryPct: number;
+  attackSpeedPct: number;
+  echo: { chancePct: number; powerPct: number } | null;
+} {
+  const out = {
+    thornsFlat: 0,
+    aegisCharges: 0,
+    aegisCooldownMs: 0,
+    damageMult: 1,
+    healPctPerSec: 0,
+    meleeFlurryPct: 0,
+    rangedFlurryPct: 0,
+    attackSpeedPct: 0,
+    echo: null as { chancePct: number; powerPct: number } | null,
+  };
+  for (const m of mechanics) {
+    switch (m.kind) {
+      case "thorns":
+        out.thornsFlat += m.flat;
+        break;
+      case "aegis":
+        out.aegisCharges += m.charges ?? 1;
+        out.aegisCooldownMs = Math.max(out.aegisCooldownMs, m.cooldownMs);
+        break;
+      case "spellEcho":
+        out.echo = {
+          chancePct: (out.echo?.chancePct ?? 0) + m.chancePct,
+          powerPct: (out.echo?.powerPct ?? 0) + m.powerPct,
+        };
+        break;
+      case "execute": {
+        const b = Math.min(1, Math.max(0, m.belowPct / 100));
+        const k = Math.max(0, m.bonusPct / 100);
+        out.damageMult *= 1 / (1 - b + b / (1 + k));
+        break;
+      }
+      case "wallbond":
+        out.damageMult *= 1 + (m.damagePct / 100) * model.nearWallShare;
+        break;
+      case "momentum":
+        out.attackSpeedPct += m.perStackPct * m.maxStacks * 0.5;
+        break;
+      case "flurry": {
+        const pct = m.perStackPct * m.maxStacks * 0.6;
+        if (m.weapon === "melee") out.meleeFlurryPct += pct;
+        else out.rangedFlurryPct += pct;
+        break;
+      }
+    }
+  }
+  for (const a of actives) {
+    const e = a.effect;
+    if (e.kind !== "rally" || a.cooldownMs <= 0) continue;
+    out.attackSpeedPct +=
+      e.attackSpeedPct * Math.min(1, e.durationMs / a.cooldownMs);
+    out.healPctPerSec += e.healPct / (a.cooldownMs / 1000);
+  }
+  return out;
+}
 
 function cycleSec(windupMs: number, activeMs: number, recoveryMs: number) {
   return Math.max(0.05, (windupMs + activeMs + recoveryMs) / 1000);
@@ -425,6 +534,47 @@ function spellBarPower(
 }
 
 /**
+ * Flurry and momentum as attack speed. Flurry ramps: a fight averages three
+ * of its five stacks, so it is priced at 60% of the full bonus, on the melee
+ * cycle only. Momentum needs a kill to start (50%) and applies to either
+ * weapon. Gear flurry / momentum keep their own stacks (one buff per source),
+ * so they add to the talent's; Rally's attack speed counts at its uptime.
+ */
+function stackSpeedPcts(
+  abilities: TalentAbilities,
+  gm: ReturnType<typeof gearMechanicPower>,
+): { flurryPct: number; momentumPct: number } {
+  const flurry = abilities.flurry;
+  const momentum = abilities.momentum;
+  return {
+    flurryPct:
+      (flurry ? flurry.pctPerStack * flurry.maxStacks * 0.6 : 0) +
+      gm.meleeFlurryPct,
+    momentumPct:
+      (momentum ? momentum.pctPerStack * momentum.maxStacks * 0.5 : 0) +
+      gm.attackSpeedPct,
+  };
+}
+
+/**
+ * Spell echo: a share of casts resolves twice at reduced power. Gear and
+ * talent echo add their chances (capped) and powers, as the game's
+ * `gearSpellEchoRoll` does.
+ */
+function spellEchoMult(
+  abilities: TalentAbilities,
+  gear: { chancePct: number; powerPct: number } | null,
+): number {
+  const echo = abilities.spellEcho;
+  const chance = Math.min(
+    SPELL_ECHO_CHANCE_CAP,
+    (echo?.chancePct ?? 0) + (gear?.chancePct ?? 0),
+  );
+  const power = (echo?.powerPct ?? 0) + (gear?.powerPct ?? 0);
+  return 1 + (chance / 100) * (power / 100);
+}
+
+/**
  * Player combat power with `gear` equipped (plus `bonus`, e.g. learned
  * talents), using the game's own stat code.
  */
@@ -438,16 +588,8 @@ export function playerPower(
   slots: readonly SpellId[] = createDefaultSpellBarSlots(),
 ): PlayerPower {
   const stats = applyGearLoadout(gear, catalog, bonus);
-  // Flurry ramps: a fight averages three of its five stacks, so the behaviour
-  // is priced as that share of the full attack-speed bonus. It is a melee
-  // talent, so it only speeds the melee cycle. Momentum needs a kill to start,
-  // so it is priced a little lower and applies to either weapon.
-  const flurry = abilities.flurry;
-  const momentum = abilities.momentum;
-  const flurryPct = flurry ? flurry.pctPerStack * flurry.maxStacks * 0.6 : 0;
-  const momentumPct = momentum
-    ? momentum.pctPerStack * momentum.maxStacks * 0.5
-    : 0;
+  const gm = gearMechanicPower(stats.mechanics, stats.actives, model);
+  const { flurryPct, momentumPct } = stackSpeedPcts(abilities, gm);
   const withStacks = (extraPct: number) => {
     const total = extraPct + momentumPct;
     return total
@@ -460,7 +602,10 @@ export function playerPower(
         }
       : stats;
   };
-  const t = effectivePlayerTuning(basePlayerTuning(), withStacks(0));
+  const t = effectivePlayerTuning(
+    basePlayerTuning(),
+    withStacks(gm.rangedFlurryPct),
+  );
   const tMelee = effectivePlayerTuning(
     basePlayerTuning(),
     withStacks(flurryPct),
@@ -514,10 +659,7 @@ export function playerPower(
     ? spells.reduce((a, s) => a + s.mult, 0) / spells.length
     : 1;
   // Spell echo: a share of casts resolves twice at reduced power.
-  const echo = abilities.spellEcho;
-  const echoMult = echo
-    ? 1 + (echo.chancePct / 100) * (echo.powerPct / 100)
-    : 1;
+  const echoMult = spellEchoMult(abilities, gm.echo);
   // Static Charge ramps spell damage while standing still; the model's still
   // share is the standing time it can count on.
   const stillCharge = abilities.stillness;
@@ -644,6 +786,13 @@ export function playerPower(
     spellPowerPct: stats.flat.spellPowerPct,
     lifestealPct: stats.flat.lifestealPct,
     moveSpeedPct,
+    gear: {
+      thornsFlat: gm.thornsFlat,
+      aegisCharges: gm.aegisCharges,
+      aegisCooldownMs: gm.aegisCooldownMs,
+      damageMult: gm.damageMult,
+      healPctPerSec: gm.healPctPerSec,
+    },
   };
 }
 
@@ -741,6 +890,10 @@ export function nightPressure(
       ? (dodge * night.totalDamage * model.threatScale * power.spellMult) /
         fightSec
       : 0;
+  // Thorns hit back once per hit taken; the model takes `threatScale` of one
+  // hit per enemy over a night, the same count it prices damage with.
+  const hitsTaken = count * model.threatScale;
+  const thornsDps = (power.gear.thornsFlat * hitsTaken) / fightSec;
   const weaponHit =
     power.weaponDps *
     (power.meleeBest ? model.meleeUptime : model.rangedUptime);
@@ -808,8 +961,10 @@ export function nightPressure(
       dps:
         (weaponHit * wt + spells + bonus + bombs) *
           power.critMult *
-          power.damageVsControlMult +
+          power.damageVsControlMult *
+          power.gear.damageMult +
         reflectedDps +
+        thornsDps +
         structures,
     };
   };
@@ -859,7 +1014,13 @@ export function nightPressure(
     ? incomingPerSec * (refuse.wardMs / 1000) +
       (night.totalDamage * model.threatScale) / count
     : 0;
-  const ehp = power.ehp + boost.healHp + sustain + rewindHp + refuseHp;
+  // Rally heals a share of max HP each time it is ready over the fight.
+  const activeHealHp =
+    power.maxHp *
+    (power.gear.healPctPerSec / 100) *
+    Math.min(killSec, fightSec);
+  const ehp =
+    power.ehp + boost.healHp + sustain + rewindHp + refuseHp + activeHealHp;
   const ratio = (have: number, need: number) => (need > 0 ? have / need : 10);
   const offenceRatio = ratio(cur.dps, requiredDps);
   // Flat mitigation (Ironclad) comes off each hit after armour. A night lands at
@@ -868,8 +1029,22 @@ export function nightPressure(
   // Faster movement slips some hits: the same effect as taking less damage
   // (the knob is the share of damage a 100% speed bonus avoids).
   const moveAvoid = 1 + (power.moveSpeedPct / 100) * model.moveSpeedAvoidance;
+  // Aegis ignores `charges` hits per cooldown, up to the hits the night lands.
+  const landed = (hitsTaken * exposure * cc) / moveAvoid;
+  const aegisBlocks =
+    power.gear.aegisCharges > 0 && power.gear.aegisCooldownMs > 0
+      ? Math.min(
+          landed,
+          power.gear.aegisCharges *
+            (1 +
+              (Math.min(killSec, fightSec) * 1000) /
+                power.gear.aegisCooldownMs),
+        )
+      : 0;
+  const aegisShare = landed > 0 ? aegisBlocks / landed : 0;
   const incoming =
-    (night.totalDamage * model.threatScale * exposure * cc) / moveAvoid;
+    ((night.totalDamage * model.threatScale * exposure * cc) / moveAvoid) *
+    (1 - aegisShare);
   const flatSaved = power.flatDamageReduction * count * exposure;
   const defenceRatio = ratio(ehp, Math.max(0, incoming - flatSaved));
   const wallRatio = ratio(

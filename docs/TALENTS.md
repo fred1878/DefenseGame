@@ -34,7 +34,8 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   in its own tree, unless the node sets its own `attunement` (`0` opts out, as
   Ironclad does).
 - **Pacts** are free and derived too. A pact is a pair of trees; its rank 1 / 2
-  / 3 opens at `pactGates` (3 / 6 / 10) vigils in **each** of the two trees.
+  / 3 opens at `pactGates` (4 / 8 / 12) vigils in **each** of the two trees —
+  the same ladder as attunement, so one spend milestone reads everywhere.
   Ranks escalate rather than stack — the current rank's effect is the one that
   applies.
 - **Reset is free, always** — no gold, no cap, no cooldown. It needs a confirm
@@ -243,7 +244,7 @@ drawn and gated as before.
 
 ### Pacts
 
-| Pact | Pair | R1 (3 each) | R2 (6 each) | R3 (10 each) |
+| Pact | Pair | R1 (4 each) | R2 (8 each) | R3 (12 each) |
 |------|------|-------------|-------------|--------------|
 | **Skirmisher** | Blade + Destruction | +4% attack speed | +3% spell power | +6% attack speed, +5% spell power |
 | **Bone Guard** | Blade + Bone Choir | +4 armour | +3% lifesteal, +8 max HP | +6 armour, +5% weapon damage |
@@ -268,14 +269,29 @@ drawn and gated as before.
 | **Hold the Line** | Survivor + Defender | +4 armour | +10 max HP | +6 armour, +1 damage reduction |
 
 All 21 pairs of the seven trees are on the ring; the gates are the same
-3/6/10 ladder, paid in ranks on both trees.
+4/8/12 ladder, paid in ranks on both trees.
 
 ## The screen
 
-One tree per screen: a scrollable tree bar (name, points spent, attunement),
-the vigil strip (`N VIGILS REMAINING · N SPENT · ATTUNED n/3`), the flat board
-with connectors drawn behind the orbs, the pacts nav row (`Pacts · N earned`),
-the node card and `LEARN · 1 VIGIL` / `RESET · FREE`.
+One tree per screen: an icon-only tree bar (each chip is the tree's icon with
+three attunement pips), the vigil strip (`N VIGILS REMAINING · TREE · N SPENT ·
+ATTUNED n/3`), the flat board with connectors drawn behind the orbs, the pacts
+nav row (`Pacts · N earned`), the node card, the attunement box and `LEARN · 1
+VIGIL` / `RESET · FREE`. The selected tree's full name sits in the strip, since
+the chips no longer carry labels.
+
+A node can be read and learned without leaving the board: tap it once to select
+it, tap the same node again within a moment to learn one rank (the second tap
+re-selects first). The card always lists every effect the node has — wrapped,
+not cut — and only adds its flavour description when there is room left.
+
+The attunement box says what the strip's `ATTUNED n/3` means: the bar runs from
+nothing to the last tier's cost (three-quarters of `treeCap`), so it fills only
+when the tree is fully attuned, with a notch at each earlier tier. Each tier
+gets a column — a downward chevron, then `n · m VIGILS` and the tier's bonus.
+The three columns read as one ladder, so every payoff is visible without
+tapping. The node card no longer repeats progress; it names the lock that still
+blocks the selected node.
 
 Node states are the three locks: **row-locked** (silhouette, no ring — the total
 spend is short), **prerequisite-locked** (dull steel ring, dim icon and label),
@@ -285,9 +301,16 @@ parent it needs, with its rank.
 
 The pact screen is a ring: trees on the rim, one chord per pair, the pact's gem
 on one of two inner rings (28 px drawn, 40 px touch) so 21 of them do not pile
-up at the centre; gold once the pact has a rank.
-Tapping a gem opens its card: tag, name, rank, the three gate lines and the
-effect at the current rank.
+up at the centre; gold once the pact has a rank. Each rim tree carries its own
+attunement as a three-segment arc around its dot, plus `N PTS · ATT n/3`, so the
+pact ladder and the attunement ladder can be read in one place.
+Tapping a gem opens its card: tag, name, rank, the three gate lines, the effect
+at the current rank and, below it, what the next rank pays. A gate line says
+`R2 · 8 EACH · 2 + 1 TO GO` (vigils still missing in each tree) until it reads
+`EARNED`.
+
+The night-end summary names the vigil a won night paid (`+1 vigil · spend it in
+Talents`), and the town's Talents button badges any unspent vigils.
 
 ## Placeholders awaiting confirmation
 
@@ -296,10 +319,10 @@ effect at the current rank.
 | `pointsPerNightWon` | 1 | About 13 vigils by night 12 (21 by night 20): one tree nearly full plus a second started |
 | `pointsPerNightLost` | 0 | Losing a night already repeats it, and `freeResetAfterLoss` refunds the vigils |
 | `startingPoints` | 1 | Night 1 has something to learn, so the screen isn't empty |
-| `rowGates` | 0 / 3 / 6 / 10 / 15 | One ladder reused by the rows, the tree cap and the pact gates' lower rungs |
+| `rowGates` | 0 / 3 / 6 / 10 / 15 | The station ladder and the tree cap. Attunement and pacts use the ¼ / ½ / ¾ tiers instead |
 | `treeCap` | 15 | The ladder's top rung; deliberately below what a campaign yields, so every finished build splashes |
 | `capstoneAttunement` | 2 | A capstone needs half a tree behind it, not just the row |
-| `pactGates` | 3 / 6 / 10 | Same numeric language as the rows |
+| `pactGates` | 4 / 8 / 12 | Mirrors the attunement tiers, so one ladder reads everywhere |
 | Effect values, rank counts, descriptions | see the tables | Tuned so a full build adds roughly 15–20% power |
 
 ## Economy sim

@@ -147,6 +147,34 @@ describe("DefenseScene input (real Phaser)", () => {
     h().step(60);
   });
 
+  it("clears an armed ground spell and its reticle once a loss is settled", () => {
+    hold();
+    const pointer = defense.input.activePointer as Phaser.Input.Pointer;
+    defense.onGroundCastArm("meteor", pointer);
+    expect(defense.run.pendingGroundCast).toBe("meteor");
+    const reticle = defense.run.groundReticle;
+    expect(reticle.worldGraphics().visible).toBe(true);
+
+    // A lethal hit latches the loss; its beat keeps the night from ending yet.
+    defense.run.player.damageable.hp = 0;
+    defense.run.player.damageable.alive = false;
+    h().step(1);
+    expect(defense.run.nightEnded).toBe(false);
+
+    // A tap on empty ground can no longer confirm the armed cast, and the
+    // reticle is cleared.
+    const at = screenOf(0, 160);
+    h().tap(at.x, at.y);
+    h().step(1);
+    expect(defense.run.pendingGroundCast).toBeNull();
+    expect(reticle.worldGraphics().visible).toBe(false);
+
+    defense.run.nightEndHold.reset();
+    defense.run.player.damageable.hp = defense.run.player.damageable.maxHp;
+    defense.run.player.damageable.alive = true;
+    h().step(2);
+  });
+
   it("world taps: blocked under a modal, select lock, drag on the stick", () => {
     hold();
     const p = screenOf(120, 0);

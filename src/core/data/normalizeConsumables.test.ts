@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import bundled from "../../../public/data/consumables.json";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import { normalizeConsumables } from "./normalizeConsumables";
 
@@ -30,11 +29,6 @@ const bomb = {
 };
 
 describe("normalizeConsumables", () => {
-  it("accepts the shipped file", () => {
-    const cfg = normalizeConsumables(bundled);
-    expect(Object.keys(cfg.items).length).toBeGreaterThanOrEqual(5);
-  });
-
   it("maps fx names to texture keys and keeps optional effects", () => {
     const cfg = normalizeConsumables({
       items: { b: { ...bomb, bomb: { ...bomb.bomb, stunMs: 100 } }, h: heal },

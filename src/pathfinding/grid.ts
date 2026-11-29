@@ -195,16 +195,43 @@ export function markPeerBlockedCells(
   }
 }
 
-/** `cellBlocked` against the static grid plus this call's peer mask. */
+/**
+ * `cellBlocked` against a static mask (default `grid.blocked`; breach paths
+ * pass `staticBlocked`) plus this call's peer mask.
+ */
 export function cellBlockedByMask(
   grid: NavGrid,
   col: number,
   row: number,
   s: NavScratch,
+  mask: Uint8Array = grid.blocked,
 ): boolean {
   if (col < 0 || row < 0 || col >= grid.cols || row >= grid.rows) return true;
   const idx = row * grid.cols + col;
-  return grid.blocked[idx] === 1 || s.peerBlocked[idx] === s.stamp;
+  return mask[idx] === 1 || s.peerBlocked[idx] === s.stamp;
+}
+
+/** Nearest point of a centre+size rect to (x, y) (the point itself when inside). */
+export function nearestPointOnRect(
+  rect: NavStructureRect,
+  x: number,
+  y: number,
+): { x: number; y: number } {
+  return {
+    x: Math.max(rect.x - rect.w / 2, Math.min(x, rect.x + rect.w / 2)),
+    y: Math.max(rect.y - rect.h / 2, Math.min(y, rect.y + rect.h / 2)),
+  };
+}
+
+/** Distance from a point to a centre+size rect (0 inside it). */
+export function pointRectDistance(
+  x: number,
+  y: number,
+  rect: NavStructureRect,
+): number {
+  const dx = Math.max(Math.abs(x - rect.x) - rect.w / 2, 0);
+  const dy = Math.max(Math.abs(y - rect.y) - rect.h / 2, 0);
+  return Math.hypot(dx, dy);
 }
 
 function cellIndex(grid: NavGrid, col: number, row: number): number {
@@ -267,11 +294,9 @@ function stampBreakIds(
   );
   for (let r = r0; r <= r1; r++) {
     const cy = minY + (r + 0.5) * cellSize;
-    const dy = Math.max(top - cy, 0, cy - bottom);
     for (let c = c0; c <= c1; c++) {
       const cx = minX + (c + 0.5) * cellSize;
-      const dx = Math.max(left - cx, 0, cx - right);
-      const d = Math.hypot(dx, dy);
+      const d = pointRectDistance(cx, cy, rect);
       const idx = r * cols + c;
       if (breakId[idx] === 0 || d < breakDist[idx]!) {
         breakId[idx] = id;

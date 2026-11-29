@@ -17,7 +17,7 @@ export function resetDefenseRun(
   },
 ): void {
   run.nightEnded = false;
-  run.winHold.reset();
+  run.nightEndHold.reset();
   run.spawnPlanComplete = false;
   run.returnToTownBtn = null;
   run.enemies = [];

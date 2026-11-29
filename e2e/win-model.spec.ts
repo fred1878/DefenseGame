@@ -177,6 +177,8 @@ async function bootCampaignNight(
  * need the player still, so under 70% HP the bot stops while a heal on the
  * auto-cast bar is ready, and it never moves during a heal. Drinks a potion
  * (Q) under 45% HP and throws a bomb (E) when 5+ enemies are within 160px.
+ * Uses every ready gear active (Warbanner's Rally: heal + attack speed)
+ * under 70% HP or with 5+ enemies within 160px.
  *
  * Full-cast mode (WIN_MODEL_FULL_CAST=1) finishes every cast: while a windup
  * or channel is running the bot holds still (no step, no retreat, so nothing
@@ -256,8 +258,10 @@ async function startBot(
           api.getPlayerHp() / Math.max(1, api.getSave()?.player.hpMax ?? 100);
         const press = (key: string) =>
           window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+        const crowded = enemies.filter((e) => dist(e) < 160).length >= 5;
         if (hpFrac < 0.45) press("q");
-        if (enemies.filter((e) => dist(e) < 160).length >= 5) press("e");
+        if (crowded) press("e");
+        if (hpFrac < 0.7 || crowded) api.useReadyGearActives();
         if (holdStill(api.getSpellCastState(), hpFrac, dist(nearest))) {
           api.clearStick();
           return;
@@ -397,6 +401,7 @@ test.describe("win model validation @manual", () => {
               casts: {},
               healed: 0,
               bySource: {},
+              taken: { damage: 0, hits: 0, blocked: 0 },
             },
         );
         const frames = await page.evaluate(
@@ -426,6 +431,7 @@ test.describe("win model validation @manual", () => {
           casts: cast.casts,
           healed: Math.round(cast.healed),
           bySource: cast.bySource,
+          taken: cast.taken,
           bar: snap.save.spellBar.slots.filter(Boolean),
           strategy: snap.strategy ?? "balanced",
           bot: fullCast ? "full-cast" : "default",

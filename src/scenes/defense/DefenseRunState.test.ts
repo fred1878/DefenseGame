@@ -65,6 +65,19 @@ describe("DefenseRunState", () => {
     expect(onChange.mock.calls).toEqual([["blizzard"], [null]]);
   });
 
+  it("lets the player act through a held win but never through a loss", () => {
+    const run = new DefenseRunState(scene, services());
+    expect(run.playerCanAct).toBe(true);
+    run.nightEndHold.outcome = { won: true };
+    expect(run.playerCanAct).toBe(true);
+    run.nightEndHold.reset();
+    run.nightEndHold.outcome = { won: false, lossReason: "player" };
+    expect(run.playerCanAct).toBe(false);
+    run.nightEnded = true;
+    run.nightEndHold.reset();
+    expect(run.playerCanAct).toBe(false);
+  });
+
   it("hands out sequential projectile ids from one serial", () => {
     const run = new DefenseRunState(scene, services());
     expect(run.nextPlayerProjectileId()).toBe("p_0");
