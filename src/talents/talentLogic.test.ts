@@ -1,25 +1,33 @@
 import { describe, expect, it } from "vitest";
 import { talentFixture } from "../test/talentFixture";
 import {
+  attunementOf,
+  attunementThreshold,
+  attunementTier,
   awardNightTalentPoints,
-  branchPointsSpent,
   canLearn,
   canResetTalents,
   choiceTakenElsewhere,
   createEmptyTalents,
+  earnedPacts,
   findTalent,
   learnTalent,
   lockReason,
   nightTalentPoints,
+  nodeAttunementGate,
   nodeState,
   normalizeSaveTalents,
+  pactRank,
   pointsAvailable,
   pointsSpent,
+  requirementLabel,
   resetTalents,
+  rowGate,
+  rowUnlocked,
   talentBonus,
   talentEffectAt,
-  tierThreshold,
-  tierUnlocked,
+  talentParents,
+  treePointsSpent,
 } from "./talentLogic";
 import type { SaveTalents } from "./talentTypes";
 
@@ -27,17 +35,19 @@ const cat = talentFixture();
 const loc = (id: string) => findTalent(cat, id)!;
 const learnAll = (t: SaveTalents, ids: string[]) =>
   ids.reduce((acc, id) => learnTalent(cat, acc, id), t);
+const alpha = cat.trees[0]!;
+const beta = cat.trees[1]!;
 
 describe("talentLogic", () => {
-  it("starts with the configured points and nothing learned", () => {
+  it("starts with the configured vigils and nothing learned", () => {
     const t = createEmptyTalents(cat);
     expect(t).toEqual({ ranks: {}, earned: 1 });
     expect(pointsAvailable(t)).toBe(1);
     expect(findTalent(cat, "missing")).toBeNull();
-    expect(tierThreshold(cat, 9)).toBe(0);
+    expect(rowGate(cat, 9)).toBe(0);
   });
 
-  it("learns ranks within points, then locks on max rank", () => {
+  it("learns ranks within vigils, then locks on max rank", () => {
     let t: SaveTalents = { ranks: {}, earned: 3 };
     expect(nodeState(cat, t, loc("a1"))).toBe("available");
     t = learnTalent(cat, t, "a1");
@@ -47,75 +57,132 @@ describe("talentLogic", () => {
     expect(lockReason(cat, t, loc("a1"))).toBe("Maxed");
     expect(learnTalent(cat, t, "a1")).toBe(t);
     expect(pointsSpent(t)).toBe(2);
-    expect(branchPointsSpent(t, cat.branches[0]!)).toBe(2);
+    expect(treePointsSpent(t, alpha)).toBe(2);
     expect(canLearn(cat, t, "nope")).toBe(false);
   });
 
-  it("gates tiers by points spent in the same branch", () => {
-    const t: SaveTalents = { ranks: { a1: 1 }, earned: 9 };
-    expect(tierUnlocked(cat, t, cat.branches[0]!, 1)).toBe(false);
-    expect(lockReason(cat, t, loc("a2x"))).toBe("Needs 2 pts in Alpha");
-    expect(nodeState(cat, t, loc("a2x"))).toBe("locked");
-    // Points in another branch don't count.
-    const other = learnTalent(cat, t, "b1");
-    expect(canLearn(cat, other, "a2x")).toBe(false);
-    expect(canLearn(cat, learnTalent(cat, t, "a1"), "a2x")).toBe(true);
+  it("opens stations from total spend, not from one tree", () => {
+    const oneTree: SaveTalents = { ranks: { a1: 1 }, earned: 9 };
+    expect(rowUnlocked(cat, oneTree, 2)).toBe(false);
+    expect(nodeState(cat, oneTree, loc("a2x"))).toBe("rowLocked");
+    expect(lockReason(cat, oneTree, loc("a2x"))).toBe(
+      "2 vigils to open this station",
+    );
+    // A vigil in another tree opens the row for everyone.
+    const spread: SaveTalents = { ranks: { a1: 1, b1: 1 }, earned: 9 };
+    expect(rowUnlocked(cat, spread, 2)).toBe(true);
+    expect(canLearn(cat, spread, "a2x")).toBe(true);
+    expect(canLearn(cat, spread, "b2")).toBe(true);
   });
 
-  it("pick-one tiers lock the other choice", () => {
-    let t = learnAll({ ranks: {}, earned: 9 }, ["a1", "a1", "a2x"]);
-    expect(t.ranks.a2x).toBe(1);
-    expect(choiceTakenElsewhere(t, loc("a2y"))).toBe(true);
-    expect(choiceTakenElsewhere(t, loc("a1"))).toBe(false);
-    expect(lockReason(cat, t, loc("a2y"))).toBe("Choice taken");
-    expect(learnTalent(cat, t, "a2y")).toBe(t);
-    // Either choice satisfies the next tier's prerequisite.
-    t = learnTalent(cat, t, "a3");
-    expect(t.ranks.a3).toBe(1);
-  });
-
-  it("reports missing prerequisites by name", () => {
-    const t: SaveTalents = { ranks: { a1: 2, b1: 1 }, earned: 9 };
-    const noPrereq = { ...t, ranks: { ...t.ranks } };
-    expect(lockReason(cat, noPrereq, loc("b2"))).toBe("Needs 2 pts in Beta");
-    // a3 needs a2x or a2y even with enough branch points.
-    const fake: SaveTalents = { ranks: { a1: 2, a2x: 0 }, earned: 9 };
-    const branch3 = { ...fake, ranks: { a1: 3 } };
-    expect(lockReason(cat, branch3, loc("a3"))).toBe(
-      "Needs A Two X or A Two Y",
+  it("keeps chains pointing down the same tree", () => {
+    const spread: SaveTalents = { ranks: { a1: 2, b1: 1 }, earned: 9 };
+    const noParent: SaveTalents = { ranks: { a1: 0, b1: 1, b2: 1 }, earned: 9 };
+    expect(canLearn(cat, spread, "a2x")).toBe(true);
+    expect(nodeState(cat, noParent, loc("a2x"))).toBe("prereqLocked");
+    expect(lockReason(cat, noParent, loc("a2x"))).toBe("Needs A One 1/2");
+    expect(requirementLabel(talentParents(cat, loc("a2x").node)[0]!)).toBe(
+      "Needs A One 1/2",
     );
   });
 
-  it("needs a free point to learn", () => {
+  it("locks the other side of a pick-one group", () => {
+    let t = learnAll({ ranks: {}, earned: 9 }, ["a1", "b1", "a2x"]);
+    expect(t.ranks.a2x).toBe(1);
+    expect(choiceTakenElsewhere(t, loc("a2y"))).toBe(true);
+    expect(choiceTakenElsewhere(t, loc("b2"))).toBe(false);
+    expect(lockReason(cat, t, loc("a2y"))).toBe("Pick one");
+    expect(learnTalent(cat, t, "a2y")).toBe(t);
+    t = learnTalent(cat, t, "a1");
+    expect(t.ranks.a1).toBe(2);
+  });
+
+  it("derives attunement from depth in one tree", () => {
+    expect(attunementThreshold(cat, 1)).toBe(1);
+    expect(attunementThreshold(cat, 2)).toBe(2);
+    expect(attunementThreshold(cat, 3)).toBe(3);
+    const t: SaveTalents = { ranks: { a1: 2, b1: 1 }, earned: 9 };
+    expect(attunementTier(cat, t, alpha)).toBe(2);
+    expect(attunementTier(cat, t, beta)).toBe(1);
+    expect(attunementOf(cat, t)).toEqual([
+      { treeId: "a", tier: 2, maxTier: 3 },
+      { treeId: "b", tier: 1, maxTier: 3 },
+    ]);
+  });
+
+  it("gates a capstone on attunement II", () => {
+    const deep: SaveTalents = { ranks: { a1: 2, a2x: 1, b1: 1 }, earned: 9 };
+    expect(nodeState(cat, deep, loc("a3"))).toBe("available");
+    const wide: SaveTalents = { ranks: { a1: 1, b1: 2, b2: 1 }, earned: 9 };
+    expect(nodeState(cat, wide, loc("a3"))).toBe("prereqLocked");
+    expect(lockReason(cat, wide, loc("a3"))).toBe("Attunement 2 needed");
+  });
+
+  it("reads a node's own attunement gate over the capstone rule", () => {
+    const a3 = loc("a3");
+    expect(nodeAttunementGate(cat, a3.node)).toBe(
+      cat.config.capstoneAttunement,
+    );
+    expect(nodeAttunementGate(cat, loc("a1").node)).toBe(0);
+    // A top-station node can opt out (Ironclad): no capstone attunement.
+    const optedOut = { ...a3.node, attunement: 0 };
+    expect(nodeAttunementGate(cat, optedOut)).toBe(0);
+    const wide: SaveTalents = { ranks: { a1: 1, b1: 2, b2: 1 }, earned: 9 };
+    expect(lockReason(cat, wide, a3)).toBe("Attunement 2 needed");
+    expect(lockReason(cat, wide, { tree: a3.tree, node: optedOut })).toBeNull();
+  });
+
+  it("earns pact ranks from spend in both trees, for free", () => {
+    expect(pactRank(cat, { ranks: {}, earned: 9 }, cat.pacts[0]!)).toBe(0);
+    const one = { ranks: { a1: 1, b1: 1 }, earned: 9 };
+    expect(pactRank(cat, one, cat.pacts[0]!)).toBe(1);
+    expect(earnedPacts(cat, one)).toBe(1);
+    const two = { ranks: { a1: 2, b1: 1, a2x: 1, b2: 1 }, earned: 9 };
+    expect(pactRank(cat, two, cat.pacts[0]!)).toBe(2);
+    const three = { ranks: { a1: 2, a2x: 1, b1: 1, b2: 1, a3: 1 }, earned: 9 };
+    expect(pactRank(cat, three, cat.pacts[0]!)).toBe(2);
+  });
+
+  it("needs a free vigil to learn", () => {
     const t: SaveTalents = { ranks: { a1: 1 }, earned: 1 };
     expect(canLearn(cat, t, "a1")).toBe(false);
     expect(nodeState(cat, t, loc("a1"))).toBe("partial");
   });
 
-  it("resets for gold only when something is spent", () => {
-    const t = learnAll({ ranks: {}, earned: 3 }, ["a1"]);
-    expect(canResetTalents(cat, { ranks: {}, earned: 3 }, 999)).toBe(false);
-    expect(canResetTalents(cat, t, 39)).toBe(false);
-    expect(resetTalents(cat, t, 39)).toBeNull();
-    expect(resetTalents(cat, t, 50)).toEqual({
-      talents: { ranks: {}, earned: 3 },
-      gold: 10,
-    });
+  it("resets for free whenever something is spent", () => {
+    expect(canResetTalents({ ranks: {}, earned: 3 })).toBe(false);
+    expect(resetTalents({ ranks: {}, earned: 3 })).toBeNull();
+    const t = learnAll({ ranks: {}, earned: 3 }, ["a1", "b1"]);
+    expect(canResetTalents(t)).toBe(true);
+    expect(resetTalents(t)).toEqual({ ranks: {}, earned: 3 });
   });
 
-  it("awards points per night won / lost", () => {
+  it("awards vigils per night and refunds them after a loss", () => {
     const t = createEmptyTalents(cat);
     expect(nightTalentPoints(cat, true)).toBe(2);
     expect(awardNightTalentPoints(cat, t, true).earned).toBe(3);
-    expect(awardNightTalentPoints(cat, t, false).earned).toBe(2);
+    const spent: SaveTalents = { ranks: { a1: 1 }, earned: 3 };
+    const lost = awardNightTalentPoints(cat, spent, false);
+    expect(lost.earned).toBe(4);
+    expect(lost.ranks).toEqual({});
+    const keepsRanks = {
+      ...cat,
+      config: { ...cat.config, freeResetAfterLoss: false },
+    };
+    const kept = awardNightTalentPoints(keepsRanks, spent, false);
+    expect(kept.ranks).toEqual({ a1: 1 });
     const none = {
       ...cat,
-      config: { ...cat.config, pointsPerNightLost: 0 },
+      config: {
+        ...cat.config,
+        pointsPerNightLost: 0,
+        freeResetAfterLoss: false,
+      },
     };
     expect(awardNightTalentPoints(none, t, false)).toBe(t);
   });
 
-  it("scales effects by rank and sums learned talents", () => {
+  it("scales node effects by rank and adds attunement and pacts", () => {
     expect(talentEffectAt(loc("a1").node, 0)).toEqual({
       modifiers: [],
       procs: [],
@@ -124,14 +191,24 @@ describe("talentLogic", () => {
       kind: "stun",
       chancePct: 20,
     });
-    const t: SaveTalents = { ranks: { a1: 2, a2y: 1, ghost: 4 }, earned: 9 };
+    const t: SaveTalents = { ranks: { a1: 2, b1: 1 }, earned: 9 };
     const bonus = talentBonus(cat, t);
-    expect(bonus.modifiers).toEqual([{ stat: "meleeDamage", value: 6 }]);
-    expect(bonus.procs).toHaveLength(1);
+    // a1 2 ranks → +6 melee; attunement II → +2 armour, +4 max HP;
+    // beta attunement I → +1 ranged damage; pact rank 1 → +4% attack speed.
+    expect(bonus.modifiers).toEqual([
+      { stat: "meleeDamage", value: 6 },
+      { stat: "armour", value: 2 },
+      { stat: "maxHp", value: 4 },
+      { stat: "elementDamagePct", element: "fire", value: 10 },
+      { stat: "spellDamagePct", spell: "meteor", value: 5 },
+      { stat: "rangedDamage", value: 1 },
+      { stat: "attackSpeedPct", value: 4 },
+    ]);
+    expect(bonus.procs).toEqual([]);
   });
 
   describe("normalizeSaveTalents", () => {
-    it("credits legacy saves with points for nights already won", () => {
+    it("credits legacy saves with vigils for nights already won", () => {
       expect(normalizeSaveTalents(undefined, cat, 4)).toEqual({
         ranks: {},
         earned: 9,
@@ -143,27 +220,21 @@ describe("talentLogic", () => {
       const t = normalizeSaveTalents(
         {
           earned: 7.8,
-          ranks: { a1: 9, ghost: 1, a2x: 1, b1: "x", a3: 0 },
+          ranks: { a1: 9, ghost: 1, b1: 1, a2x: 1, a3: 0 },
         },
         cat,
         0,
       );
-      expect(t).toEqual({ earned: 7, ranks: { a1: 2, a2x: 1 } });
+      expect(t).toEqual({ earned: 7, ranks: { a1: 2, b1: 1, a2x: 1 } });
     });
 
     it("refunds the whole tree when saved ranks break the rules", () => {
-      const both = normalizeSaveTalents(
-        { earned: 9, ranks: { a1: 2, a2x: 1, a2y: 1 } },
+      const conflict = normalizeSaveTalents(
+        { earned: 9, ranks: { a1: 1, b1: 1, a2x: 1, a2y: 1 } },
         cat,
         0,
       );
-      expect(both).toEqual({ earned: 9, ranks: {} });
-      const broke = normalizeSaveTalents(
-        { earned: 1, ranks: { a1: 2 } },
-        cat,
-        0,
-      );
-      expect(broke).toEqual({ earned: 1, ranks: {} });
+      expect(conflict).toEqual({ earned: 9, ranks: {} });
       expect(
         normalizeSaveTalents({ earned: Number.NaN, ranks: null }, cat, 1),
       ).toEqual({ earned: 3, ranks: {} });

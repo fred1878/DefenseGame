@@ -78,11 +78,29 @@ const MERGE_RULES: Record<
   },
   flurry: {
     rows: [
-      { kind: "flurry", perStackPct: 3, maxStacks: 4, durationMs: 3000 },
-      { kind: "flurry", perStackPct: 2, maxStacks: 2, durationMs: 5000 },
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 3,
+        maxStacks: 4,
+        durationMs: 3000,
+      },
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 2,
+        maxStacks: 2,
+        durationMs: 5000,
+      },
     ],
     merged: [
-      { kind: "flurry", perStackPct: 5, maxStacks: 6, durationMs: 5000 },
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 5,
+        maxStacks: 6,
+        durationMs: 5000,
+      },
     ],
   },
 };
@@ -113,13 +131,45 @@ describe("mergeMechanics", () => {
     ]);
   });
 
-  it("stacks flurry per-stack attack speed and stacks, longest window", () => {
+  it("adds one weapon's flurry field by field, not the other's", () => {
     const merged = mergeMechanics([
-      { kind: "flurry", perStackPct: 4, maxStacks: 5, durationMs: 4000 },
-      { kind: "flurry", perStackPct: 5, maxStacks: 6, durationMs: 3000 },
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 4,
+        maxStacks: 5,
+        durationMs: 4000,
+      },
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 5,
+        maxStacks: 6,
+        durationMs: 3000,
+      },
+      {
+        kind: "flurry",
+        weapon: "ranged",
+        perStackPct: 2,
+        maxStacks: 2,
+        durationMs: 2000,
+      },
     ]);
     expect(merged).toEqual([
-      { kind: "flurry", perStackPct: 9, maxStacks: 11, durationMs: 4000 },
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 9,
+        maxStacks: 11,
+        durationMs: 4000,
+      },
+      {
+        kind: "flurry",
+        weapon: "ranged",
+        perStackPct: 2,
+        maxStacks: 2,
+        durationMs: 2000,
+      },
     ]);
   });
 
@@ -155,6 +205,7 @@ describe("mergeMechanics", () => {
 describe("GearMechanicsRuntime", () => {
   const flurry: GearMechanic = {
     kind: "flurry",
+    weapon: "melee",
     perStackPct: 5,
     maxStacks: 3,
     durationMs: 1000,
@@ -164,15 +215,24 @@ describe("GearMechanicsRuntime", () => {
     const rt = new GearMechanicsRuntime();
     rt.configure([flurry], null);
     expect(rt.attackSpeedBonus).toBe(0);
-    rt.weaponHit(0);
+    rt.weaponHit(0, "melee");
     expect(rt.attackSpeedBonus).toBe(5);
-    rt.weaponHit(100);
-    rt.weaponHit(200);
+    rt.weaponHit(100, "melee");
+    rt.weaponHit(200, "melee");
     expect(rt.attackSpeedBonus).toBe(15);
-    rt.weaponHit(300);
+    rt.weaponHit(300, "melee");
     expect(rt.attackSpeedBonus).toBe(15);
     expect(rt.tick(1500)).toBe(true);
     expect(rt.attackSpeedBonus).toBe(0);
+  });
+
+  it("keeps melee and ranged flurry on separate stacks", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure([flurry, { ...flurry, weapon: "ranged" }], null);
+    rt.weaponHit(0, "melee");
+    expect(rt.buffStacks("flurryMelee", 0)).toBe(1);
+    expect(rt.buffStacks("flurryRanged", 0)).toBe(0);
+    expect(rt.attackSpeedBonus).toBe(5);
   });
 
   it("gains momentum stacks on kills", () => {
@@ -185,6 +245,29 @@ describe("GearMechanicsRuntime", () => {
     rt.enemyKilled(100);
     expect(rt.attackSpeedBonus).toBe(6);
     expect(rt.tick(6100)).toBe(true);
+    expect(rt.attackSpeedBonus).toBe(0);
+  });
+
+  it("merges talent stack defs into the same buffs as the items", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure([flurry], null, [
+      { id: "flurryMelee", perStackPct: 2, maxStacks: 5, durationMs: 4000 },
+    ]);
+    rt.weaponHit(0, "melee");
+    expect(rt.buffStacks("flurryMelee", 0)).toBe(1);
+    // 5% from the item, 2% from the talent, on one shared stack.
+    expect(rt.attackSpeedBonus).toBe(7);
+  });
+
+  it("banks a talent-only momentum buff on kills", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure([], null, [
+      { id: "momentum", perStackPct: 3, maxStacks: 5, durationMs: 6000 },
+    ]);
+    rt.enemyKilled(0);
+    rt.enemyKilled(100);
+    expect(rt.attackSpeedBonus).toBe(6);
+    expect(rt.tick(6101)).toBe(true);
     expect(rt.attackSpeedBonus).toBe(0);
   });
 
@@ -310,6 +393,9 @@ describe("GearMechanicsRuntime", () => {
     expect(rt.attackSpeedBonus).toBe(25);
     expect(rt.useActive(1000, player)).toBeNull();
     expect(rt.activeCooldownRemaining(1000)).toBe(24000);
+    // Stutter clears the active ability's cooldown too.
+    rt.resetActiveCooldown();
+    expect(rt.activeCooldownRemaining(1000)).toBe(0);
     rt.tick(7000);
     expect(rt.attackSpeedBonus).toBe(0);
   });

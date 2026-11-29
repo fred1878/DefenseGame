@@ -1,88 +1,326 @@
-# Talents (Milestone I)
+# Talents — trees, attunement and pacts
 
-A talent tree opened from the **Talents** button in town (next to Gear). Data:
+A talent screen opened from the **Talents** button in town. Data:
 [`public/data/talents.json`](../public/data/talents.json) (fields in
-[DATA_FIELDS.md](./DATA_FIELDS.md#talentsjson)). Code: `src/talents/` (rules, text,
-runtime), `src/ui/panels/TalentPanel.ts` + `src/ui/talentPanel/` (screen), and
+[DATA_FIELDS.md](./DATA_FIELDS.md#talentsjson)). Code: `src/talents/` (rules,
+text, runtime), `src/ui/panels/TalentPanel.ts` +
+`src/ui/talentPanel/` (the screen and the pact web), and
 `src/core/data/normalizeTalents.ts` (loading and checks).
 
 ## Rules
 
-- **Points.** A new save starts with `startingPoints`. Each campaign night won
-  adds `pointsPerNightWon` and each night lost adds `pointsPerNightLost`.
-  Endless and wave-planner runs give nothing. Saves made before talents existed
-  get `startingPoints + (night − 1) × pointsPerNightWon` on load. The save
-  version does not change.
-- **Ranks.** Each rank costs 1 point, up to the node's `maxRank`. A rank adds
-  the node's `perRank` modifiers and procs again, so values and proc chances
-  scale with the rank.
-- **Tiers.** Tier N opens when that branch has `tierThresholds[N]` points spent
-  in it. Every tier is also gated by `requires`: one of the listed talents must
-  have at least 1 rank. These are the connectors drawn on screen.
-- **Pick one.** A tier with `exclusive: true` (tier III in every branch) lets
-  you learn only one of its nodes. Learning it locks the other.
-- **Reset.** Refunds every point for `resetCostGold`. It needs a second tap to
-  confirm, and it can't be used if nothing has been learned or you don't have
-  enough gold.
-- **Effects.** Talent bonuses go into the gear stat sum
-  (`gearStatsFor(catalog, gear, bonus)` / `applyGearLoadout(gear, catalog, bonus)`),
-  so combat, max HP, the Gear panel totals and the economy sim all include
-  them. Only `spellCooldownPct` still has an `items.json` `statCaps` ceiling
-  (99); every other stat is uncapped. Three new flat stats
-  were added for talents (items can use them too): `meleeArcPct`,
-  `rangedRangePct` and `cooldownPct`. `cooldownPct` is a flat spell cooldown
-  cut, added to the per-spell cooldown reductions under the
-  `spellCooldownPct` cap.
-- **Safety on load.** Saved ranks are replayed tier by tier against the current
-  tree. If any rank no longer fits (removed node, lowered `maxRank`, broken
-  prerequisite or exclusive clash), the whole tree is refunded, so points are
-  never lost.
+- **Vigils.** One vigil buys one rank. A new save starts with `startingPoints`;
+  each campaign night won adds `pointsPerNightWon` and each night lost adds
+  `pointsPerNightLost`. Endless and wave-planner runs give nothing. Saves made
+  before talents existed get `startingPoints + (night − 1) × pointsPerNightWon`
+  on load. The save version does not change.
+- **Rows are global.** Station N opens when the save has spent `rowGates[N]`
+  vigils *anywhere* — not in one tree. Splashing never blocks progress; only
+  which nodes you can buy is limited. The tree cap is the ladder's top rung.
+- **One board per tree.** A tree is a flat list of nodes on five stations; a
+  station can hold one node or five, empty cells stay empty and nothing
+  subdivides the board.
+- **Chains are optional modifiers, never access.** A node may carry
+  `requires: [{ node, minRank }]` pointing at a node in the same tree, on its
+  own station or a lower one (Blood Fury sits beside Bloodletting at II and
+  needs it). Every listed parent must be at its `minRank`; the normaliser
+  rejects a parent on a station below the child and any dependency loop. Both
+  the row gate and the chain must pass.
+- **Pick one of two.** Nodes sharing a `group` on one station are exclusive:
+  learning one locks the other. Stations III and V use this in every tree.
+- **Attunement** is free and derived: at ¼, ½ and ¾ of `treeCap` vigils spent
+  in one tree (with a cap of 15: 4 / 8 / 12) the tree grants its next passive.
+  A station V capstone additionally needs `capstoneAttunement` (attunement II)
+  in its own tree, unless the node sets its own `attunement` (`0` opts out, as
+  Ironclad does).
+- **Pacts** are free and derived too. A pact is a pair of trees; its rank 1 / 2
+  / 3 opens at `pactGates` (3 / 6 / 10) vigils in **each** of the two trees.
+  Ranks escalate rather than stack — the current rank's effect is the one that
+  applies.
+- **Reset is free, always** — no gold, no cap, no cooldown. It needs a confirm
+  tap. With `freeResetAfterLoss` on, a lost night also refunds every vigil, so
+  a build is never punished twice.
+- **Effects.** Talents go into the gear stat sum (`gearStatsFor` /
+  `applyGearLoadout`), so combat, max HP, the Gear panel totals and the economy
+  sim all include them. Spell power and element damage reach bombs because a
+  bomb's blast is resolved as a spell (`gearSpellDamageMult`). Only `spellCooldownPct` still has an `items.json`
+  `statCaps` ceiling (99); every other stat is uncapped. Attunement and pacts
+  use the same `StatBonus` vocabulary as nodes.
+- **Behaviours.** A stat modifier is always on, which cannot express a parry or
+  a stack that expires. Nodes (and, when needed, attunement tiers and pacts) may
+  also carry `abilities`: `wideArcStacks`, `sweepingStrikes`, `riposte`,
+  `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`,
+  `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`,
+  `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`,
+  `empoweredBomb`. `talentAbilities()` collapses them into
+  one runtime profile, `talentCombat` holds the per-fight state, and the melee
+  hit path in the defense scene feeds them. Chances scale with rank; windows,
+  cooldowns and caps do not. Flurry and momentum are stacking buffs, so they are
+  not written twice: `talentStackBuffDefs()` hands their defs to the gear
+  runtime, where `combat/rules/stackBuffs.ts` merges them with the item stacks of
+  the same id (per-stack value, stack cap and window all add) and one
+  melee hit / kill feeds both sources. Blade's flurry is melee only — it merges
+  with melee item flurry and never with ranged flurry, which is a separate buff
+  fed only by shots. See
+  [DATA_FIELDS.md](./DATA_FIELDS.md#talentsjson).
+- **Safety on load.** Saved ranks are dropped when their id is unknown, clamped
+  to `maxRank`, then replayed station by station against the current tree. If
+  any rank no longer fits (removed node, lowered `maxRank`, broken chain or
+  pick-one clash), the whole tree is refunded, so vigils are never lost.
 
-## Current tree
+## Current content
 
-Per rank values. Each branch holds 10 points and the full tree takes 30.
+Seven trees ship: Blade, Destruction, Bone Choir, Kairos, Wager, Survivor and
+Defender. A tree costs only data. Ten to twenty nodes per tree, and a station
+row can hold up to five (Blade's, Bone Choir's and Destruction's station IV
+do).
 
-| Tier (opens at) | Blade | Marksman | Sorcery |
-|-----------------|-------|----------|---------|
-| I (0) | **Sharpened Edge** 3 ranks: +1.5 melee damage | **Steady Aim** 3: +1.5 ranged damage | **Arcane Study** 3: +8% spell power |
-| II (2) | **Heavy Swing** 2: +3% weapon damage | **Long Draw** 2: +10% ranged range, +1 ranged damage | **Kindling** 2: +12% fire damage |
-| III (4), pick one | **Wide Arc** 1: +30% melee arc, +1 melee damage / **Bloodletting** 1: +4% lifesteal | **Quick Nock** 1: +12% attack speed / **Frost Tips** 1: 30% chance to slow 30% for 1.5 s | **Deep Winter** 1: +25% frost damage / **Overcharge** 1: +25% lightning damage |
-| IV (5) | **Iron Hide** 3: +5 armour, +5 max HP | **Deadeye** 3: +3% weapon damage | **Focus** 3: −5% spell cooldowns |
-| V (8) | **Executioner** 1: +10% weapon damage, 12% chance to stun for 0.5 s | **Volley** 1: +10% attack speed, +3 ranged damage | **Meteor Storm** 1: +12% spell power, +25% Meteor damage |
+Every tree is written against the vocabulary the engine has today — stats,
+crit, procs, flat reduction — so every node does what its text says.
+Destruction is new this pass: spell power and element damage that lift the
+spell bar and, because a bomb lands through the spell path, the flasks too.
+Kairos is now the control tree, built almost entirely from slows and stuns.
+Bone Choir, Wager and Survivor keep their stat skeletons while their kits
+(raising the dead, real coin flips with a downside, the tank wage) wait for a
+later pass; Defender holds the ten ranged nodes from the retired Marksman tree
+until its own kit is written. [TALENT_KITS.md](./TALENT_KITS.md) records what
+this pass shipped and the node-by-node plan for those kits, Kairos first.
+
+### Blade — melee, armour, sustain
+
+Two poles (Flurry and Heavy Swing), a third free node at III beside the
+pick-one pair, and a row at IV that carries every choice into a follow-up.
+
+| Station | Nodes |
+|---------|-------|
+| I | **Sharpened Edge** 3: +3 melee damage · **Footwork** 2: +4% move speed, +3% attack speed · **Thick Skin** 1: +4 armour |
+| II | **Heavy Swing** 2: 15% chance for a heavy blow at +70% · **Flurry** 2: +2% attack speed per melee hit, 5 stacks, 4 s *(needs Footwork 2/2)* · **Bloodletting** 2: +2% lifesteal · **Blood Fury** 3: momentum, +3 attack speed per kill, 5 stacks, 6 s *(needs Bloodletting 1/2)* |
+| III | **Wide Arc** 1: +30% swing arc, +5% melee damage per enemy hit · **Riposte** 1: +8 armour, a hit taken opens 0.5 s to answer with a 0.5 s stun · 2 s cooldown — those two are pick-one · **Weapon Mastery** 5: +2% melee range, no pick-one |
+| IV | **Iron Hide** 2: +6 armour, +8 max HP · **Crushing Blow** 1: a heavy blow pushes 100% further and deals its damage to the bodies it throws into *(needs Heavy Swing 2/2)* · **Sweeping Strikes** 3: 15% chance to also strike an enemy in reach *(needs Wide Arc)* · **Counterguard** 1: 0.5 s invulnerable when an answer lands *(needs Riposte)* · **Bloodthirsty** 1: a kill adds 3 current and max HP for that fight *(needs Bloodletting 2/2)* |
+| V | **Executioner** 1: +15% weapon damage, 15% stun 0.5 s · **Undying** 1: +5% lifesteal rising to ×2 at low health, +10 armour — pick one · **Ironclad** 3: +1 damage reduction per rank, applied after armour, no attunement gate (`attunement: 0`) *(needs Iron Hide 2/2)* |
+
+Attunement: I +4 armour · II +10 max HP · III +6% weapon damage.
+
+Blade is the only tree with parry state: a hit you take arms Riposte, and your
+next melee hit inside 0.5 s stuns at 100% and (with Counterguard) makes you
+invulnerable for 0.5 s. The window re-arms at most every 2 s, counted from the
+hit that opened it. Flurry mirrors the item mechanic: each melee hit banks
+attack speed, five stacks at most, four seconds each; Blood Fury is the same
+idea off kills (momentum, six seconds a stack). Bloodthirsty's HP is a run-only
+bonus (a fresh player starts every night); Ironclad's flat reduction comes off
+every hit on the player after armour has taken its share. A Crushing Blow throw
+hurts bodies frame by frame as the thrown enemy actually travels, not once at
+the hit.
+
+### Destruction — blasts, burns and bombs
+
+The damage tree: spell power, elements, crit, blasts and flasks. No weapon
+stats and no control (that is Kairos). A bomb is a blast spell once it lands,
+so blast damage lifts every flask and every explosion, while the bomb stats
+lift only the flasks.
+
+| Station | Nodes |
+|---------|-------|
+| I | **Kindling** 3: +5% DoT and ticking area damage · **Sure Grip** 2: +3% crit chance, +10% bomb range, +10% bomb radius · **Volatile Mix** 2: +10% blast damage |
+| II | **Static Charge** 1: standing still ramps up to +100% spell damage over 2.5 s and up to +150% lightning knockback · **Overcharge** 3: +5% spell power · **Brittle** 2: +8% frost damage · **Short Fuse** 2: −3% spell cooldowns, +30% bomb damage |
+| III | **Ignite** 1: spell crits burn until the target dies · **Combustion** 1: each hit that fails to crit adds +5% crit chance and +10% crit damage, resetting on a crit — those two are pick-one · **Fuse Cutter** 2: +40% bomb damage and knockback *(needs Short Fuse)* |
+| IV | **Powder Keg** 1: crits leave a keg that detonates after 1.5 s for 30 damage *(needs Combustion)* · **Chain Reaction** 2: 8% chance a spell recasts at 100% power *(needs Overcharge 2/2)* · **Shatterpoint** 2: +8% frost damage, +10% damage to rooted, stunned or slowed enemies *(needs Brittle 2/2)* · **Hair Trigger** 2: +5% crit chance, +10% crit damage, −2% spell cooldowns *(needs Sure Grip 2/2)* · **Deep Shatter** 1: +50% crit chance against rooted or stunned enemies *(needs Shatterpoint)* |
+| V | **Detonate** 1: every 15 s the next bomb deals 400% damage *(needs Powder Keg)* · **Cascade** 1: +12% lightning damage, 15% chance a spell echoes at 150% power and echoes may echo — pick one · **Master Artificer** 3: +6% spell power, −4% spell cooldowns, +3% crit chance, +5% crit damage, +10% bomb damage |
+
+Attunement: I +5% spell power · II −3% spell cooldowns · III +10% blast damage.
+
+Destruction replaces Marksman on the bar and in six pacts; the ranged nodes
+moved to Defender, below. Spell power and element damage apply to every spell
+on the bar, and bombs take `gearSpellDamageMult` at the blast so a flask scales
+with spell power and blast damage, then again with the bomb stats. Crit rolls
+catch spells and blasts because every hit that names a source can crit, and
+`DamageSystem` asks the talent runtime for extra chance (Combustion stacks,
+Deep Shatter) and extra damage (Shatterpoint) before it lands. Ignite uses the
+same crit signal to apply a permanent burn; Powder Keg uses it to leave a keg;
+Detonate charges a bomb in `DefenseConsumables` and shows a red aura on the
+player while the next flask is empowered. Static Charge ramps while the stick
+is still, and its lightning knockback multiplies the spell knockback helpers.
+Echo is one roll: gear and talent chances and powers are added, and a chaining
+echo (Cascade) rolls again after every repeat, with no depth limit. Each
+repeat lands 120ms after the previous one, so a chain spreads over time instead
+of stacking in a single frame.
+
+### Bone Choir — frost, spell power, borrowed strength
+
+The caster tree now: spell power and frost at I–II, a cooldown/lifesteal
+pick-one at III, one follow-up at IV for every opener, and three capstones.
+
+| Station | Nodes |
+|---------|-------|
+| I | **Grave Touch** 2: +4% spell power · **Ossuary** 2: +5 armour · **Choir Initiate** 1: +6 max HP |
+| II | **Cold Hands** 2: +8% frost damage · **Marrow Gift** 2: +2% lifesteal · **Bone Armour** 2: +2 damage reduction · **Grave Gift** 1: +4 max HP |
+| III | **Dirge** 1: −5% spell cooldowns · **Requiem** 1: +4% lifesteal — those two are pick-one · **Chorus Master** 2: +4% attack speed |
+| IV | **Necrotic Bloom** 2: +8% frost damage *(needs Cold Hands 2/2)* · **Gravecall** 1: +6 armour *(needs Ossuary 2/2)* · **Bone Wall** 3: +1 damage reduction · **Deathless Vow** 1: +10 max HP *(needs Bone Armour 2/2)* · **Rite of Bones** 2: +5% damage *(needs Grave Touch 2/2)* |
+| V | **The Choir** 1: +10% damage, +8% frost damage · **Deathless** 1: +2 damage reduction, +8 max HP — pick one · **Kindred Bones** 3: +2% lifesteal, +2 armour |
+
+Attunement: I +4% spell power · II +6 max HP · III +5% frost damage.
+
+### Kairos — time, slows and stuns
+
+Control first, and now tempo on top of it. Station I is the slow, the stun and
+the speed ramp; station II turns hits taken and stuns landed into time; station
+III is the cooldown reset, the phase, the trail and the slow multiplier;
+station IV spends that tempo on survival and punishment; station V is the
+Rewind capstone.
+
+| Station | Nodes |
+|---------|-------|
+| I | **Slowglass** 2: 30% chance to slow 20% for 0.8 s · **Long Second** 2: 10% chance to stun 1.2 s · **Sands of Time** 2: +1–10% move speed while moving, max after 4 s (20% at rank 2) · **Sandglass** 2: −4% spell cooldowns *(needs Slowglass 2/2)* |
+| II | **Time Well** 3: 10% chance a stun lasts twice as long · **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP *(needs Sands of Time)* |
+| III | **Stutter** 1: every 12 s every cooldown resets · **Drift** 1: +8% move speed and you pass through enemies — those two are pick-one · **Echo Step** 1: moving leaves a 26 WU trail that slows 25% · **Winds of Change** 3: +3% slow strength and +30% radius on every slowing blast |
+| IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Still Field** 2: +1 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 2/3)* · **Kairos' Due** 2: 10% chance to stun 0.5 s and stun a 35 × 200 WU line behind the target *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* |
+| V | **Rewind** 1: +15 max HP, +2 damage reduction — the first lethal blow of the night returns the last 3 s of health then wards 1 s · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 260 px stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns |
+
+Attunement: I +4% move speed · II −3% spell cooldowns · III 12% chance to slow 20% for 1 s.
+
+Slow and stun procs roll on weapon hits — melee swings and shots alike — so a
+Kairos build controls whatever it is hitting with, and Stopped Clock pulses
+control on its own timer. Sands of Time scales its bonus from 1% up to its rank
+cap over 4 s of continuous movement and resets the moment you stop. Time Well
+rolls on every stun the player applies, Stopped Clock's pulse included; the
+roll happens in the enemy status map, so every source of stun shares it.
+De-sync is checked in the player's damage path before HP is lost, and Stolen
+Frame turns that ignored hit into spell-power-scaled damage plus a stun.
+Stutter clears spell, gear-active and consumable cooldowns outright. Drift turns off the
+player ↔ enemy collider for the night. Echo Step drops a slowing dot every
+250 ms while moving; each lives 1.5 s. Winds of Change multiplies the slow
+percentage in the same status map every slow passes through, and widens every
+blast that carries a slow (blizzard and the Echo Step trail), with one shared
+radius helper so damage, telegraph and FX agree. Second Chance and Rewind share one refused-death charge a
+night: the killing blow is stopped at the HP floor, the ward starts, and
+Rewind then raises health to its sample from 3 s ago (health only, never
+lower). Still Field doubles the flat reduction the gear resolver applies
+while the player stands still. The values are drafts;
+[TALENT_KITS.md](./TALENT_KITS.md) keeps the list.
+
+### Wager — crit, and the house's cut
+
+Every node is crit chance, crit damage or raw damage, so the tree leans on the
+crit rolls the combat layer already makes (`critChancePct`, `critDamagePct`);
+the coin-flip downsides arrive with the kit.
+
+| Station | Nodes |
+|---------|-------|
+| I | **Loaded Dice** 2: +4% crit chance · **Copper Coin** 1: +3% damage · **Beginner's Luck** 2: +6% crit damage |
+| II | **Sharp Edge** 3: +3% crit chance · **Double or Nothing** 2: +10% crit damage · **House Odds** 2: +2% crit chance · **Lucky Coin** 1: +5% crit damage |
+| III | **Snake Eyes** 1: +12% crit damage · **Jackpot** 1: +6% crit chance — those two are pick-one · **Card Sharp** 2: +4% attack speed |
+| IV | **Roulette** 2: +5% crit chance *(needs Loaded Dice 2/2)* · **All In** 1: +15% crit damage *(needs Double or Nothing 2/2)* · **Wildcard** 2: +3% damage *(needs Copper Coin)* · **Oddsmaker** 2: +6% crit damage *(needs House Odds 2/2)* · **Loaded Deck** 2: +3% crit chance *(needs Beginner's Luck 2/2)* |
+| V | **The House Always Wins** 1: +8% crit chance, +10% crit damage · **Fate's Favour** 1: +4% crit chance, +1 damage reduction — pick one · **The Twenty-First** 3: +6% crit damage, +3% damage |
+
+Attunement: I +3% crit chance · II +8% crit damage · III +4% damage.
+
+### Survivor — armour, health, flat reduction
+
+The tank tree. It is the only place besides Blade's Ironclad that pays flat
+damage reduction, and it stacks it: Grit, Shieldwall and the capstones all
+add to the per-hit subtraction that lands after armour.
+
+| Station | Nodes |
+|---------|-------|
+| I | **Thick Hide** 3: +3 armour · **Endure** 2: +8 max HP · **Second Wind** 1: +1 damage reduction |
+| II | **Grit** 3: +1 damage reduction · **Iron Stomach** 2: +1% lifesteal · **Steady** 2: +4% move speed · **Tough** 1: +6 max HP |
+| III | **Last Stand** 1: +6% damage · **Unbowed** 1: +2 damage reduction — those two are pick-one · **Bulwark Stance** 2: +4 armour |
+| IV | **Regrowth** 2: +6 max HP *(needs Endure 2/2)* · **Shieldwall** 2: +1 damage reduction *(needs Second Wind)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Stubborn** 1: +8 armour *(needs Thick Hide 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* |
+| V | **Cheat Death** 1: +8 max HP, +2 damage reduction · **Undying Will** 1: +6 armour, +1 damage reduction — pick one · **Hold the Line** 3: +3 armour, +4 max HP |
+
+Attunement: I +4 armour · II +10 max HP · III +1 damage reduction.
+
+### Defender — the parked ranged nodes
+
+Defender is not written yet, so the ten ranged nodes from the retired Marksman
+tree live here for now: Steady Aim, Keen Eye, Quick Nock, Long Draw, Frost Tips,
+Piercing Shot, Deadeye, Suppressing Fire, Volley and Hunter's Mark, with
+Marksman's attunement. They keep their ids, so a saved build's ranks follow
+them into the new home, and they keep the pick-one at III (Frost Tips /
+Piercing Shot) and at V (Volley / Hunter's Mark). They gate and learn like any
+other node; the tree's own kit replaces them in a later pass. Its six pacts are
+drawn and gated as before.
+
+### Pacts
+
+| Pact | Pair | R1 (3 each) | R2 (6 each) | R3 (10 each) |
+|------|------|-------------|-------------|--------------|
+| **Skirmisher** | Blade + Destruction | +4% attack speed | +3% spell power | +6% attack speed, +5% spell power |
+| **Bone Guard** | Blade + Bone Choir | +4 armour | +3% lifesteal, +8 max HP | +6 armour, +5% weapon damage |
+| **Second Cut** | Blade + Kairos | +5% attack speed | +6% weapon damage | +6% attack speed, −3% spell cooldowns |
+| **Gambler's Edge** | Blade + Wager | +4% crit chance | +10% crit damage | +5% crit chance, +3 melee damage |
+| **Hard to Kill** | Blade + Survivor | +10 max HP | +5 armour | +12 max HP, +3% lifesteal |
+| **Shield Wall** | Blade + Defender | +3 armour | +1 damage reduction | +5 armour, +8 max HP |
+| **Grave Fire** | Destruction + Bone Choir | +3% spell power | +12% fire damage | +5% spell power, +10% fire damage |
+| **Bullet Time** | Destruction + Kairos | +4% spell power | 20% chance to slow 25% for 1.2 s | +8% spell power, −4% spell cooldowns |
+| **Long Odds** | Destruction + Wager | +4% crit chance | +10% crit damage | +5% crit chance, +4% spell power |
+| **Last Ember** | Destruction + Survivor | +8 max HP | +3% spell power, +3 armour | +10 max HP, +6% spell power |
+| **Wall Watch** | Destruction + Defender | +4 armour | +4% spell power, +3 armour | +5% spell power, +4 armour |
+| **Grave Hour** | Bone Choir + Kairos | −4% spell cooldowns | +12% frost damage | −5% spell cooldowns, +6% spell power |
+| **Grave Gamble** | Bone Choir + Wager | +4% crit chance | +6% spell power, +8% crit damage | +5% crit chance, +10% frost damage |
+| **Undying Choir** | Bone Choir + Survivor | +10 max HP | +4% lifesteal | +12 max HP, +5 armour |
+| **Bone Rampart** | Bone Choir + Defender | +4 armour | +1 damage reduction, +5% spell power | +6 armour, +8 max HP |
+| **Fate's Clock** | Kairos + Wager | +4% crit chance | −4% spell cooldowns, +8% crit damage | +6% crit chance, +5% attack speed |
+| **Borrowed Time** | Kairos + Survivor | +10 max HP | +1 damage reduction | +12 max HP, +6% move speed |
+| **Still Wall** | Kairos + Defender | +4 armour | 20% chance to slow 30% for 1.5 s | +6 armour, +1 damage reduction |
+| **All In** | Wager + Survivor | +4% crit chance | +10% crit damage, +8 max HP | +5% crit chance, +1 damage reduction |
+| **House Edge** | Wager + Defender | +3% crit chance | +8% crit damage | +5% crit chance, +5 armour |
+| **Hold the Line** | Survivor + Defender | +4 armour | +10 max HP | +6 armour, +1 damage reduction |
+
+All 21 pairs of the seven trees are on the ring; the gates are the same
+3/6/10 ladder, paid in ranks on both trees.
+
+## The screen
+
+One tree per screen: a scrollable tree bar (name, points spent, attunement),
+the vigil strip (`N VIGILS REMAINING · N SPENT · ATTUNED n/3`), the flat board
+with connectors drawn behind the orbs, the pacts nav row (`Pacts · N earned`),
+the node card and `LEARN · 1 VIGIL` / `RESET · FREE`.
+
+Node states are the three locks: **row-locked** (silhouette, no ring — the total
+spend is short), **prerequisite-locked** (dull steel ring, dim icon and label),
+then **available** (gold-bright ring and glow), **partial** (gold ring, rank
+pill) and **maxed**. Selecting a chained node pulses the card line naming the
+parent it needs, with its rank.
+
+The pact screen is a ring: trees on the rim, one chord per pair, the pact's gem
+on one of two inner rings (28 px drawn, 40 px touch) so 21 of them do not pile
+up at the centre; gold once the pact has a rank.
+Tapping a gem opens its card: tag, name, rank, the three gate lines and the
+effect at the current rank.
 
 ## Placeholders awaiting confirmation
 
-The mockup's numbers were all placeholders. Only its structure, labels and
-style were kept. These values were picked against the economy sim and need
-sign-off:
-
 | Key | Value | Why |
 |-----|-------|-----|
-| `pointsPerNightWon` | 1 | About 13 points by night 12 (21 by night 20): one branch full plus part of a second |
-| `pointsPerNightLost` | 0 | Losing a night already repeats it. Points stay tied to progress |
+| `pointsPerNightWon` | 1 | About 13 vigils by night 12 (21 by night 20): one tree nearly full plus a second started |
+| `pointsPerNightLost` | 0 | Losing a night already repeats it, and `freeResetAfterLoss` refunds the vigils |
 | `startingPoints` | 1 | Night 1 has something to learn, so the screen isn't empty |
-| `resetCostGold` | 50 | Roughly one early night's reward. Cheap enough to experiment with, not free |
-| `tierThresholds` | 0 / 2 / 4 / 5 / 8 | The mockup's 0/3/5/8/10 made tier IV unreachable (tiers I–III only hold 6 points) |
-| All effect values, rank counts and descriptions | see table | Tuned so a full build adds about 15–20% power in the sim (below) |
+| `rowGates` | 0 / 3 / 6 / 10 / 15 | One ladder reused by the rows, the tree cap and the pact gates' lower rungs |
+| `treeCap` | 15 | The ladder's top rung; deliberately below what a campaign yields, so every finished build splashes |
+| `capstoneAttunement` | 2 | A capstone needs half a tree behind it, not just the row |
+| `pactGates` | 3 / 6 / 10 | Same numeric language as the rows |
+| Effect values, rank counts, descriptions | see the tables | Tuned so a full build adds roughly 15–20% power |
 
 ## Economy sim
 
-Each strategy spends its points on whatever raises its own score most, one
-rank at a time, every town phase. Profiles stay in their branch first:
-
-- melee-dps, tank, sustain and wall-turtle: Blade
-- ranged: Marksman
-- spell-caster: Sorcery
-- everyone else: the whole tree
-
-When the profile's branch has nothing left to learn, it falls back to the
-whole tree. Turn talents off with `--no-talents` to compare. See
+Profiles spend one rank at a time on whatever raises their own score most, and
+stay in their tree first: melee/tank/sustain/wall-turtle → Blade, ranged →
+Defender (where the old ranged nodes live), spell-caster → Bone Choir. A
+profile with no branch of its own (balanced, walls-first, potion-hoarder and the
+rest) spends in the two core trees, Blade and Defender; Destruction, Bone
+Choir, Kairos, Wager and Survivor are opt-in through `talentBranches`, so the
+generic profiles keep measuring the builds they are named for. Turn
+talents off with `--no-talents` to compare. The school builds
+(`npm run sim:fights -- --schools …`) rebuild the save as a Bone Choir build and
+trim anything the row ladder no longer allows. See
 [ECONOMY_SIM.md](./ECONOMY_SIM.md).
 
 The sim values damage, attack speed, armour, HP, lifesteal, procs (slow and
-stun as crowd control), spell power and cooldowns. Melee arc and ranged range
-count as zero (real fights showed swings barely multi-hit), so Wide Arc and
-Long Draw's range are underrated there. Spells are valued by replaying the
-auto-cast rotation; frost and lightning spells have cast windups and almost
-never land in real fights, so Deep Winter and Overcharge are worth little in
-the sim and in play (see ECONOMY_SIM.md, "Calibration").
+stun as crowd control), spell power, cooldowns and the behaviour talents above.
+A melee swing's crowd is priced from its arc against a *pack* area
+(`meleePackAreaWu2`, 80 000 wu² — enemies converge on the player), so a wider
+swing banks more wide-arc stacks and sweeps more often; cleave damage itself is
+still damped by `weaponCrowd` (0, fitted to real fights). Ranged range and melee
+arc's extra targets therefore count only where a talent converts them, so Keen
+Eye and Long Draw's range are still underrated here.

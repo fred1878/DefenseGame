@@ -389,7 +389,7 @@ describe("simulate", () => {
     expect(ranged.earned).toBeGreaterThan(1);
     expect(ranged.ranks.steady_aim).toBeGreaterThan(0);
     const caster = picks("spell-caster");
-    expect(caster.ranks.arcane_study).toBeGreaterThan(0);
+    expect(caster.ranks.grave_touch).toBeGreaterThan(0);
     const melee = picks("melee-dps");
     expect(melee.ranks.sharpened_edge).toBeGreaterThan(0);
     const spentAll = (t: typeof ranged) =>

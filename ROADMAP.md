@@ -28,7 +28,8 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 | **Campaign night loot summary** | [#366](https://github.com/fred1878/DefenseGame/pull/366) — End-of-night overlay (result, gold, rarity-coloured drops, auto-sold items, wall HP) via `resolveCampaignNightEnd` / `NightLootSummaryPanel` |
 | **Economy / progression sim** | [#367](https://github.com/fred1878/DefenseGame/pull/367) — `npm run sim:economy` Monte Carlo over real gear/loot/shop code; [docs/ECONOMY_SIM.md](./docs/ECONOMY_SIM.md) and [docs/ITEMS.md](./docs/ITEMS.md) |
 | **Economy rebalance + shop upgrades** | [#371](https://github.com/fred1878/DefenseGame/pull/371) — Sell-back 30%, lost nights pay 15% and drop nothing, night 10 reward 170, cheaper late blacksmith items, stronger potions / bombs; Trader and Blacksmith upgrade 3 levels each in their shop panel (more / better stock, lower prices, masterwork items, paid trader reroll); 8 more sim profiles |
-| **Talents (Milestone I)** | [#374](https://github.com/fred1878/DefenseGame/pull/374) — Talents screen from town: three branches (Blade, Marksman, Sorcery), 5 tiers opened by points spent in the branch, pick-one tier III, ranks with per-rank stat modifiers and procs that stack into gear stats (combat, Gear totals, economy sim), 1 point per night won, reset for 50g; data in `public/data/talents.json` ([docs/TALENTS.md](./docs/TALENTS.md)) |
+| **Talents (Milestone I)** | [#374](https://github.com/fred1878/DefenseGame/pull/374) — Talents screen from town: five stations opened by points spent anywhere, pick-one stations III and V, ranks with per-rank stat modifiers and procs that stack into gear stats (combat, Gear totals, economy sim), 1 point per night won, free reset; data in `public/data/talents.json` ([docs/TALENTS.md](./docs/TALENTS.md)) |
+| **Seven talent trees + 21 pacts** | Blade, Destruction, Bone Choir, Kairos, Wager, Survivor (18 nodes each) and Defender (the ten old Marksman nodes parked there); Sorcery removed; all 21 tree pairs on the pact ring at the 3 / 6 / 10 ladder; seven-chip bar and fitted node labels; Kairos rebuilt around slow/stun control, Destruction around spell and bomb damage ([docs/TALENT_KITS.md](./docs/TALENT_KITS.md)) |
 | **Code structure** | Import-cycle / layer gate (`npm run check:arch`), read-only tuning store (`src/tuning/gameTuning.ts` from `public/data/*.json`, including `gameplay.json` and `damage-numbers.json`), step-by-step save migrations, `scripts/` split into `build/` / `assets/` / `capture/` |
 
 ---
@@ -135,7 +136,8 @@ Deepen the existing day phase so the town itself is the long-term progression su
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| Talent tree / points | L | **Done** — Blade / Marksman / Sorcery, 5 tiers, pick-one tier III, reset for gold ([docs/TALENTS.md](./docs/TALENTS.md)) | Values are placeholders waiting for sign-off (points per night, reset cost, tier thresholds, effects) |
+| Talent tree / points | L | **Done** — seven trees (Blade, Destruction, Bone Choir, Kairos, Wager, Survivor, Defender), five stations, pick-one III/V, 21 pacts, free reset ([docs/TALENTS.md](./docs/TALENTS.md)) | Values are placeholders waiting for sign-off (points per night, station gates, tree cap, effects) |
+| New-tree kits | L | Blade only — the rest are stats and procs so far (Destruction's spell/bomb damage and Kairos's slow/stun control are real) | Bone Choir (risen allies), Kairos (Rewind capstone), Wager (real coin flips with a downside), Survivor (tank wage); node-by-node plan in [docs/TALENT_KITS.md](./docs/TALENT_KITS.md), Kairos first. Defender's own kit replaces the parked ranged nodes |
 | Town perks | M | No | Talents for shops, walls and gold (needs town stats in the bonus sum) |
 | More point sources | S | Nights won only | Quests and adventures (Milestone **K**); show "+1 talent point" on the night summary |
 

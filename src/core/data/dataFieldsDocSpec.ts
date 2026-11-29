@@ -71,11 +71,13 @@ import {
 } from "./normalizeItems";
 import { PLAYER_BOOT_KEYS } from "./normalizePlayer";
 import {
-  TALENTS_BRANCH_BOOT_KEYS,
+  TALENTS_ABILITY_BOOT_KEYS,
   TALENTS_CONFIG_BOOT_KEYS,
   TALENTS_FILE_BOOT_KEYS,
   TALENTS_NODE_BOOT_KEYS,
-  TALENTS_TIER_BOOT_KEYS,
+  TALENTS_PACT_BOOT_KEYS,
+  TALENTS_REQUIREMENT_BOOT_KEYS,
+  TALENTS_TREE_BOOT_KEYS,
 } from "./normalizeTalents";
 import { SPELL_INPUT_BOOT_KEYS } from "./normalizeSpellInput";
 import {
@@ -152,9 +154,11 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
   "talents.json": uniqueSorted([
     ...TALENTS_FILE_BOOT_KEYS,
     ...TALENTS_CONFIG_BOOT_KEYS,
-    ...TALENTS_BRANCH_BOOT_KEYS,
-    ...TALENTS_TIER_BOOT_KEYS,
+    ...TALENTS_TREE_BOOT_KEYS,
     ...TALENTS_NODE_BOOT_KEYS,
+    ...TALENTS_ABILITY_BOOT_KEYS,
+    ...TALENTS_REQUIREMENT_BOOT_KEYS,
+    ...TALENTS_PACT_BOOT_KEYS,
   ]),
   "player.json": [...PLAYER_BOOT_KEYS, "autoAttackMeleeRange"],
   "defense-maps.json": uniqueSorted([

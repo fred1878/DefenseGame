@@ -9,6 +9,7 @@ import {
   type EquipSlot,
   type RarityId,
   type SaveGear,
+  type StatBonus,
 } from "../../gear/gearTypes";
 import { addItem, bagItems, equipItem, removeItem } from "../../gear/inventory";
 import { equipSlotsForType, type ItemDraft } from "../../gear/itemGen";
@@ -61,9 +62,11 @@ import {
   canLearn,
   learnTalent,
   pointsAvailable,
+  talentAbilities,
   talentBonus,
+  type TalentAbilities,
 } from "../../talents/talentLogic";
-import type { SaveTalents } from "../../talents/talentTypes";
+import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
 
 export const STRATEGY_IDS = [
   "walls-first",
@@ -149,6 +152,14 @@ type Profile = {
   fortifyShare?: number;
 };
 
+/** Trees a profile with no `talentBranches` of its own spends in (see
+ * `talentCandidates`): the two physical core trees. Destruction, Bone Choir,
+ * Kairos, Wager and Survivor are opt-in through `talentBranches` (the
+ * spell-caster profile takes Bone Choir), so the generic profiles keep the
+ * builds they are named for. Defender holds the old ranged nodes, so it takes
+ * Marksman's place here. */
+const CORE_TREES = ["blade", "defender"] as const;
+
 const PROFILES: Record<StrategyId, Profile> = {
   "walls-first": { plan: "walls-first", spareToShops: true },
   "gear-first": { plan: "gear-first", spareToShops: true },
@@ -165,13 +176,13 @@ const PROFILES: Record<StrategyId, Profile> = {
     plan: "balanced",
     focus: (p) => p.rangedDps,
     spareToShops: true,
-    talentBranches: ["marksman"],
+    talentBranches: ["defender"],
   },
   "spell-caster": {
     plan: "balanced",
     focus: (p) => p.spellMult,
     spareToShops: true,
-    talentBranches: ["sorcery"],
+    talentBranches: ["bonechoir"],
   },
   tank: {
     plan: "balanced",
@@ -466,6 +477,18 @@ class Run {
     SaveGear,
     Array<{ talents: SaveTalents; night: number; wall: number; value: number }>
   >();
+  /** Memoised talent effects by talent-state identity. Talents are immutable
+   *  (a learn returns a new state), and one night compares hundreds of
+   *  candidate gear sets against the same state, so the tree walk is done once
+   *  per state instead of once per candidate. */
+  private readonly talentCache = new WeakMap<
+    SaveTalents,
+    {
+      catalog: TalentCatalog;
+      bonus: StatBonus;
+      abilities: TalentAbilities;
+    }
+  >();
 
   constructor(
     readonly data: SimData,
@@ -515,10 +538,25 @@ class Run {
       this.data.catalog,
       gear,
       this.opts.model,
-      talentBonus(this.data.talents, talents),
+      this.talentEffects(talents).bonus,
+      this.talentEffects(talents).abilities,
     );
     this.powerCache.set(gear, { talents, power });
     return power;
+  }
+
+  /** Talent stat bonus and named behaviours for one talent state (memoised). */
+  private talentEffects(talents: SaveTalents) {
+    const catalog = this.data.talents;
+    const hit = this.talentCache.get(talents);
+    if (hit && hit.catalog === catalog) return hit;
+    const entry = {
+      catalog,
+      bonus: talentBonus(catalog, talents),
+      abilities: talentAbilities(catalog, talents),
+    };
+    this.talentCache.set(talents, entry);
+    return entry;
   }
 
   /** Gear / wall choice score: power ratio, tilted toward the profile's focus stat. */
@@ -569,15 +607,19 @@ class Run {
     const tree = this.data.talents;
     const t = this.save.talents;
     const open = (ids: string[]) => ids.filter((id) => canLearn(tree, t, id));
-    const idsIn = (branchId?: string) =>
-      tree.branches
-        .filter((b) => branchId === undefined || b.id === branchId)
-        .flatMap((b) => b.tiers.flatMap((tier) => tier.nodes.map((n) => n.id)));
+    const idsIn = (treeId?: string) =>
+      tree.trees
+        .filter((t) => treeId === undefined || t.id === treeId)
+        .flatMap((t) => t.nodes.map((n) => n.id));
     for (const branchId of this.profile.talentBranches ?? []) {
       const ids = open(idsIn(branchId));
       if (ids.length) return ids;
     }
-    return open(idsIn());
+    // A profile with no branch of its own spends in the core trees only. The
+    // experimental trees (Kairos, Wager, Survivor) are opt-in through
+    // `talentBranches`, so the generic profiles keep measuring the builds they
+    // are named for instead of chasing whatever the newest tree offers.
+    return open(CORE_TREES.flatMap((id) => idsIn(id)));
   }
 
   /** Spend every talent point, one rank at a time, on the best-scoring node. */

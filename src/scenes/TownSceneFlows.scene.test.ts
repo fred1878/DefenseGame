@@ -128,7 +128,7 @@ describe("TownScene flows (real Phaser)", () => {
   });
 
   it("Debug header button opens the DebugMenu over Town", async () => {
-    tapText(h(), town, "Debug");
+    tapTown(h(), town, "town-debug");
     const menu = await waitForScene(h(), "DebugMenu");
     tapText(h(), menu, "Close");
     await h().stepUntil(() => !h().game.scene.isActive("DebugMenu"));

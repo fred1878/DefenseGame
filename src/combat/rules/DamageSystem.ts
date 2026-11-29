@@ -1,4 +1,16 @@
 import { playerTuning } from "../../config/player";
+import {
+  noteTalentCrit,
+  noteTalentDeathRefused,
+  noteTalentHitIgnored,
+  noteTalentNonCrit,
+  talentCritChanceBonusPct,
+  talentCritDamageBonusPct,
+  talentDamageDealtMult,
+  talentDodgePlayerHit,
+  talentPlayerWarding,
+  talentRefuseLethal,
+} from "./talentHooks";
 
 export const DAMAGE_FLAVORS = [
   "fire",
@@ -76,10 +88,11 @@ function sourceCansCrit(source?: string): boolean {
   return source !== undefined && source !== "thorns" && source !== "structure";
 }
 
-/** Roll `critChancePct` for one enemy hit. */
+/** Roll crit chance for one enemy hit, including talent bonuses. */
 function rollCrit(target: Damageable, source?: string): boolean {
   if (target.team !== "enemy" || !sourceCansCrit(source)) return false;
-  const chance = playerTuning().critChancePct;
+  const chance =
+    playerTuning().critChancePct + talentCritChanceBonusPct(target.id);
   return chance > 0 && Math.random() * 100 < chance;
 }
 
@@ -100,6 +113,33 @@ export function setPlayerHitResolver(next: PlayerHitResolver | null): void {
  * to retaliate against; only melee swings set it, so thorns never hits ranged
  * attackers or lobbed blasts.
  */
+/**
+ * Player-hit guards: an ignored hit (De-sync), a refused death's ward, and a
+ * lethal hit the talents refuse. True when the hit was already accounted for.
+ */
+function guardPlayerHit(
+  target: Damageable,
+  dealt: number,
+  flavor: DamageFlavor,
+  source: string | undefined,
+  meleeAttackerId: string | undefined,
+): boolean {
+  if (talentDodgePlayerHit()) {
+    // De-sync: the hit never lands. Stolen Frame returns it to its attacker.
+    noteTalentHitIgnored(dealt, meleeAttackerId);
+    return true;
+  }
+  if (talentPlayerWarding()) return true;
+  if (dealt < target.hp) return false;
+  const floor = talentRefuseLethal();
+  if (floor === null) return false;
+  const applied = Math.max(0, target.hp - floor);
+  target.hp = Math.max(floor, target.hp - applied);
+  target.onDamaged?.(applied, flavor, source);
+  noteTalentDeathRefused();
+  return true;
+}
+
 export function applyDamage(
   target: Damageable,
   amount: number,
@@ -111,6 +151,9 @@ export function applyDamage(
   let dealt = damageDealtModifier
     ? damageDealtModifier(target, amount, source)
     : amount;
+  if (target.team === "enemy") {
+    dealt *= talentDamageDealtMult(target.id);
+  }
   if (target.team === "player" && playerHitResolver) {
     const resolved = playerHitResolver(dealt, meleeAttackerId);
     dealt = resolved.damage;
@@ -119,9 +162,23 @@ export function applyDamage(
       return;
     }
   }
+  if (
+    target.team === "player" &&
+    guardPlayerHit(target, dealt, flavor, source, meleeAttackerId)
+  ) {
+    return;
+  }
   if (dealt <= 0) return;
   const crit = rollCrit(target, source);
-  if (crit) dealt *= 1 + playerTuning().critDamagePct / 100;
+  if (crit) {
+    // Read the bonus before reporting the crit, so the crit that spends
+    // Combustion's stacks still gets their damage.
+    dealt *=
+      1 + (playerTuning().critDamagePct + talentCritDamageBonusPct()) / 100;
+    noteTalentCrit(target.id, source);
+  } else if (target.team === "enemy" && sourceCansCrit(source)) {
+    noteTalentNonCrit();
+  }
   target.hp = Math.max(0, target.hp - dealt);
   if (crit) target.onDamaged?.(dealt, flavor, source, true);
   else if (source === undefined) target.onDamaged?.(dealt, flavor);

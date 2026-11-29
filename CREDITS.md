@@ -8,7 +8,7 @@ Only the cut pieces the game uses ship, in `public/assets/ui/itch/`. The packs t
 - **Dark Ages UI by Hypnobius** ([hypnobius.itch.io](https://hypnobius.itch.io/dark-ages-ui)): frames, buttons, plates, slots, bars and fills (files `da-*`; some recoloured). Commercial use allowed; credit optional.
 - **Edinnu UI by rowdy41** ([rowdy41.itch.io](https://rowdy41.itch.io/edinnu-ui)): heart and moon icons (files `ed-*`). Commercial use allowed; credit appreciated; no resale.
 
-- **DefenseGame originals** (files `dg-*`): red enamel close button, coin, compare arrows and info "i", pixel art drawn for this game in the Dark Ages UI palette.
+- **DefenseGame originals** (files `dg-*`): red enamel close button, coin, compare arrows, info "i", enemy and slain counters, and the town menu icons (gear helm, talent tree, fullscreen, debug cog, update), pixel art drawn for this game in the Dark Ages UI palette.
 
 ## Town art (isometric 2:1 packs from itch.io)
 

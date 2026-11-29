@@ -64,6 +64,8 @@ export type DefenseEnemyTickHost = {
   nextProjectileId: (prefix: string) => string;
   maskWorldObject?: (go: Phaser.GameObjects.GameObject) => void;
   endlessInfiniteHp?: boolean;
+  /** An enemy hit the player (riposte window). */
+  onPlayerHit?: () => void;
 };
 
 export type DefenseEnemyTickResult = {
@@ -224,6 +226,7 @@ export function tickDefenseEnemies(
         undefined,
         e.id,
       );
+      host.onPlayerHit?.();
       if (playerDamageable.hp <= 0) {
         playerDamageable.alive = false;
       } else {

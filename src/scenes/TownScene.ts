@@ -10,7 +10,7 @@ import {
   prepareDefenseNight,
   syncPlayerHpMax,
 } from "../core/save/GameState";
-import { persistSave, resetSaveAndReload } from "../core/save/saveRepository";
+import { persistSave } from "../core/save/saveRepository";
 import { showTouchInput } from "../debug/DebugState";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import {
@@ -84,8 +84,6 @@ export class TownScene extends Phaser.Scene {
   private statusText!: Phaser.GameObjects.Text;
   private hud!: TownHud;
   private world!: TownIsoWorld;
-  private resetArmed = false;
-  private resetButton!: ReturnType<typeof createTouchButton>;
   private debugButton!: ReturnType<typeof createTouchButton>;
   private gearButton!: ReturnType<typeof createTouchButton>;
   private talentsButton!: ReturnType<typeof createTouchButton>;
@@ -168,13 +166,11 @@ export class TownScene extends Phaser.Scene {
         this.syncSaveFromRegistry();
         this.overlays.openTalentPanel();
       },
-      onReset: () => this.onResetTap(),
     });
     this.debugButton = buttons.debugButton;
     this.gearButton = buttons.gearButton;
     this.talentsButton = buttons.talentsButton;
     this.fullscreenButton = buttons.fullscreenButton;
-    this.resetButton = buttons.resetButton;
     this.updateButton = buttons.updateButton;
 
     this.touchDebug = new TouchInputDebugDraw(this);
@@ -217,6 +213,7 @@ export class TownScene extends Phaser.Scene {
         : [
             ["town-gear", this.gearButton.container],
             ["town-talents", this.talentsButton.container],
+            ["town-debug", this.debugButton.container],
           ],
     );
   }
@@ -308,7 +305,6 @@ export class TownScene extends Phaser.Scene {
     for (const control of this.buildingControls.values()) {
       control.setInputEnabled(enabled);
     }
-    setContainerInputEnabled(this.resetButton.container, enabled);
     setContainerInputEnabled(this.debugButton.container, enabled);
     setContainerInputEnabled(this.gearButton.container, enabled);
     setContainerInputEnabled(this.talentsButton.container, enabled);
@@ -395,22 +391,6 @@ export class TownScene extends Phaser.Scene {
         this.overlays,
       ),
     });
-  }
-
-  private onResetTap(): void {
-    if (!this.resetArmed) {
-      this.resetArmed = true;
-      this.resetButton.setLabel("Confirm reset");
-      this.time.delayedCall(
-        tuning("gameplay").feel.resetConfirmWindowMs,
-        () => {
-          this.resetArmed = false;
-          this.resetButton.setLabel("Reset save");
-        },
-      );
-      return;
-    }
-    resetSaveAndReload();
   }
 
   private onTownBuildingTap(

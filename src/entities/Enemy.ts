@@ -15,6 +15,7 @@ import {
   type ResolvedEnemyCombat,
 } from "../core/enemyTuning";
 import { gearNoteEnemyKilled } from "../gear/gearRuntime";
+import { noteTalentEnemyKilled } from "../combat/rules/talentHooks";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import { createEnemyCombat, type EnemyCombatState } from "./EnemyCombat";
 import {
@@ -218,6 +219,7 @@ export function reconfigureEnemyInstance(
     }
     recycleEnemyNameplateAfterDeath(enemy.nameplate, scene, () => {});
     gearNoteEnemyKilled(scene.time?.now ?? 0);
+    noteTalentEnemyKilled(scene.time?.now ?? 0);
     onDeath();
   };
 

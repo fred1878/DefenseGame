@@ -43,7 +43,7 @@ Verified against the current codebase (not a wish list):
 | **Town** | Layout from `town_layout.json`; wall upgrades via Witchlight Beacon; **Moon Brazier** opens blacksmith + gear; **night Market Stall** opens trader + gear; daylit beacon opens spell sort panel |
 | **Gear & inventory** | 11 equipment slots, 40-slot bag, compare/sell/equip; night drops from `loot.json`; stats and procs from `items.json` ([#362](https://github.com/fred1878/DefenseGame/pull/362)–[#363](https://github.com/fred1878/DefenseGame/pull/363)) |
 | **Shops & consumables** | Trader (random stock, rerolls each night) and blacksmith catalogue (unlock by night); potions/bombs in combat ([#364](https://github.com/fred1878/DefenseGame/pull/364)) |
-| **Talents** | Three branches (Blade, Marksman, Sorcery) from the town Talents screen; 1 point per night won; data in `talents.json` ([#374](https://github.com/fred1878/DefenseGame/pull/374), [docs/TALENTS.md](./docs/TALENTS.md)) |
+| **Talents** | Seven trees (Blade, Destruction, Bone Choir, Kairos, Wager, Survivor, Defender) from the town Talents screen; 1 vigil per night won; data in `talents.json` ([#374](https://github.com/fred1878/DefenseGame/pull/374), [docs/TALENTS.md](./docs/TALENTS.md)) |
 | **Endless / wave planner** | Haunted Well opens endless training (pick enemies + caps); Plague Clinic opens the wave planner (build a custom night) |
 | **Save menu** | Daylit Market Stall opens five manual slots (save / load / delete). Older slots (and the autosave) are migrated to the current `SAVE_VERSION` through `src/core/save/migrations.ts`; a slot written by a newer build is labelled "Saved by a newer version" and asks for confirmation before overwrite. |
 | **Night loot summary** | Campaign end-of-night overlay: result, gold, rarity-coloured drops, wall HP ([#366](https://github.com/fred1878/DefenseGame/pull/366)) |
@@ -72,9 +72,8 @@ See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 | Building buttons | Upgrade (where wired), open spell bar, or status text |
 | **Market Stall (Daylit)** | Open the save menu (multiple slots) |
 | **Gallows Square** | Start night |
-| **Reset save** | Tap twice — clears save and reloads |
-| **Fullscreen** | Toggle when supported (iOS shows N/A) |
-| **Debug** | Debug menu overlay |
+| **Fullscreen** | Icon left of the gold purse; toggles when supported (dimmed on iOS) |
+| **Debug** | Cog icon, bottom-left: debug menu overlay |
 
 ### Defense
 

@@ -51,10 +51,10 @@ allowed, and how strong affix values are. It also raises the price.
 
 | Unique tier | Uniques | From ilvl | Price |
 |---|---|---|---|
-| Magic | 21 | 1–3 | 70–100g |
-| Rare | 16 | 3–5 | 100–250g |
-| Epic | 15 | 7–9 | 350–420g |
-| Legendary | 17 | 8–17 | 400–620g |
+| Magic | 21 | 1–3 | 65–105g |
+| Rare | 16 | 3–5 | 155–290g |
+| Epic | 15 | 7–9 | 300–500g |
+| Legendary | 17 | 8–17 | 390–620g |
 
 Every row is in `public/data/items.json`; the tiers are deliberately bottom-heavy
 because magic and rare uniques are what most nights actually roll. A unique
@@ -66,10 +66,11 @@ legendary unique, an epic roll an epic one, and so on.
 
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their
-stats, procs and 100–110g prices are unchanged, so they are the cheap end of
-  the rare tier and still roll less often in practice, because rare rolls are
-  a much smaller slice of the drop bands than magic rolls. Quickdraw Charm's own gate of ilvl 2 is below rare's minimum, so
-it still first appears on ilvl 3 rolls. The magic uniques are plain-stat
+stats and procs are unchanged, so they are still magic-sized stat lines and
+sit at the bottom of the rare price band (155g and 225g under the §6 budget
+rule). They also roll less often in practice, because rare rolls are a much
+smaller slice of the drop bands than magic rolls. Quickdraw Charm's own gate of
+ilvl 2 is below rare's minimum, so it still first appears on ilvl 3 rolls. The magic uniques are plain-stat
 items at two tier-1 affixes' worth each, so every slot has a magic unique
 (rings and trinkets use one of their two slots) without adding procs to the
 tier that shows up most.
@@ -191,13 +192,29 @@ untagged damage never crit, and nothing the enemies do to the player crits.
 
 ```
 price = round(basePrice × rarity.priceMul × (1 + itemLevelPriceStepPct/100 × (ilvl − base.minItemLevel)))   (min 1)
-uniques: their fixed price (70–620g, by tier), whatever their item level
+unique price = round5(((rarityBase + points) × goldPerPoint[rarity] + extras) × jitter)   (min 1)
+  round5 = nearest multiple of 5, jitter = fixed 0.93–1.07 per unique
 shop price = round(price × shop.priceMulPct / 100)   (min 1)
 sell value = floor(price × loot.sellBackPct / 100)     (30%)
 ```
 
 `itemLevelPriceStepPct` is 8, so each level above the base's minimum adds 8%
 of the base price.
+
+Uniques ignore that step and price from their **stat budget** instead, so a
+legendary with three weak lines does not cost more than an epic with four
+strong ones. **points** is each modifier's value ÷ the mid-point of the affix
+tier unlocked at the unique's own `itemLevel` (a proc counts as the matching
+`of Embers` / `of Frost` / `of Thunder` tier, and negative modifiers count
+against the item). **rarityBase** is a floor of affix-equivalents that rarity
+always pays for (1 / 2 / 3 / 4) and **goldPerPoint** is 27 / 45 / 69 / 78, for
+magic / rare / epic / legendary. **extras** pays for power no affix describes:
+20g per `meleeArcPct` or `rangedRangePct` line, 60g per `mechanics` entry and
+90g for an `active` ability. Prices round to 5g and take a fixed ±7% per-item
+jitter (seeded from the unique id, so it is stable), which is why equal budgets
+do not share a price. The per-tier means stay where they were before the
+rework (85 / 212 / 390 / 504g), so this redistributes within a tier instead of
+inflating the economy.
 
 ## 7. Shop upgrades
 

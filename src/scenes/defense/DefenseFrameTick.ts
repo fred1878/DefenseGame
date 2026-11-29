@@ -21,7 +21,15 @@ import { syncShadowformRuntime } from "./DefenseSceneLifecycle";
 import { tickDefenseProjectiles } from "./DefenseProjectileTick";
 import { tickDefenseEnemies } from "./DefenseEnemyTick";
 import { tickDefenseSpellWorld } from "./DefenseSpellWorldTick";
+import { tickCrushingBlows } from "./talentWeaponHits";
 import type { EnemyTarget } from "./DefenseEnemyTargets";
+import {
+  crushingBlowKnockbackMul,
+  meleeHitMultiplier,
+  movingSpeedMult,
+  notePlayerHit,
+  noteTalentMovement,
+} from "../../talents/talentCombat";
 
 /** Scene services the per-frame combat ticks read (bound once in `create`). */
 export type DefenseFrameHost = {
@@ -31,7 +39,11 @@ export type DefenseFrameHost = {
   spellDirector: DefenseSpellDirector;
   navGrid: () => NavGrid;
   wu: (atDefault2x: number) => number;
-  onWeaponHit: (enemyId: string, damage: number) => void;
+  onWeaponHit: (
+    enemyId: string,
+    damage: number,
+    source: "melee" | "ranged",
+  ) => void;
   enemyTarget: (e: EnemyInstance) => EnemyTarget;
   enemyTargets: () => EnemyTarget[];
   registerWorldDraw: (go: Phaser.GameObjects.GameObject) => void;
@@ -52,7 +64,11 @@ export function tickDefensePlayer(
   const dir = run.stick.getDirection();
   const px = run.player.sprite.x;
   const py = run.player.sprite.y;
+  // Flurry / momentum stacks decay with time inside the gear runtime, which
+  // re-applies the player's attack speed when the total changes.
   gearTick(h.scene.time.now);
+  // Static Charge ramps while the stick is still; any push resets it.
+  noteTalentMovement(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
   const wallbondWu = gearWallbondRangeWu();
   if (wallbondWu > 0) {
     const wall = wallCombatPoint(px, h.scene.registry);
@@ -60,10 +76,11 @@ export function tickDefensePlayer(
       Math.hypot(px - wall.x, py - wall.y) <= h.wu(wallbondWu),
     );
   }
-  const moveSpeed = shadowformMoveSpeedMultiplier(
-    shadowformActive(run.shadowformEndsAt, h.scene.time.now),
-    tuning("shadowform"),
-  );
+  const moveSpeed =
+    shadowformMoveSpeedMultiplier(
+      shadowformActive(run.shadowformEndsAt, h.scene.time.now),
+      tuning("shadowform"),
+    ) * movingSpeedMult();
 
   if (run.spellCaster.isChanneling()) {
     h.spellDirector.updateChanneling(delta, dir, () =>
@@ -101,7 +118,9 @@ export function tickDefensePlayer(
     run.enemies,
     playerTuning().meleeDamage,
     h.wu(playerTuning().meleeKnockbackWu),
-    (enemy, damage) => h.onWeaponHit(enemy.id, damage),
+    (enemy, damage) => h.onWeaponHit(enemy.id, damage, "melee"),
+    () => meleeHitMultiplier(h.scene.time.now),
+    () => crushingBlowKnockbackMul(),
   );
 
   if (run.player.consumeRangedShot()) {
@@ -128,11 +147,14 @@ export function tickDefenseWorld(
       registry: h.scene.registry,
       player: run.player,
       playerInvulnMs: run.playerInvulnMs,
+      playerInvulnerable: run.winHold.active,
       projectiles: run.projectiles,
       enemyProjectiles: run.enemyProjectiles,
       enemyTargets: () => h.enemyTargets(),
       spellDamageMult: (def) => h.spellDirector.spellDamageMult(def),
-      onWeaponHit: (enemyId, damage) => h.onWeaponHit(enemyId, damage),
+      onWeaponHit: (enemyId, damage) =>
+        h.onWeaponHit(enemyId, damage, "ranged"),
+      onPlayerHit: () => notePlayerHit(h.scene.time.now),
       wu: (n) => h.wu(n),
       findEnemy: (id) => {
         const e = run.targeting.getEnemyById(id);
@@ -180,10 +202,17 @@ export function tickDefenseWorld(
       nextProjectileId: (prefix) => `${prefix}${run.projectileSerial++}`,
       maskWorldObject: (go) => h.registerWorldDraw(go),
       endlessInfiniteHp: run.endlessInfiniteHp,
+      onPlayerHit: () => notePlayerHit(h.scene.time.now),
     },
     delta,
   );
   run.wallHp = enemyTick.wallHp;
   run.playerInvulnMs = enemyTick.playerInvulnMs;
   run.enemyProjectiles = enemyTick.enemyProjectiles;
+  // Bodies thrown by a Crushing Blow hurt what they reach as they fly.
+  tickCrushingBlows({
+    enemies: run.enemies,
+    wu: (n) => h.wu(n),
+    nowMs: h.scene.time.now,
+  });
 }

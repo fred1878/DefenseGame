@@ -17,12 +17,31 @@ import { applySaveLoadout } from "../talents/talentRuntime";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
 import {
   gearActiveCooldownRemaining,
+  gearBombDamageMult,
   gearFlushThorns,
   gearNoteWeaponHit,
+  gearResetActiveCooldown,
+  gearSpellDamageMult,
   gearUseActiveAbility,
   setGearEnemyLookup,
 } from "../gear/gearRuntime";
 import type { ActiveAbilityButton } from "../ui/hud/ActiveAbilityButton";
+import {
+  applyTalentWeaponHit,
+  clearCrushingBlows,
+} from "./defense/talentWeaponHits";
+import {
+  setTalentPlayer,
+  setTalentSceneHooks,
+  slowAoeRadiusMult,
+  talentCombatAbilities,
+} from "../talents/talentCombat";
+import { applyDamage, MELEE_HIT_FLAVOR } from "../combat/rules/DamageSystem";
+import { applySpellBlastAt } from "../combat/rules/SpellEffects";
+import { dotDamageMult } from "../combat/rules/dotDamage";
+import { COMBAT_FX_TEXTURE } from "../content/assets";
+import type { SpellDefinition } from "../content/spells";
+import { DEFENSE_RENDER_DEPTH } from "../config/renderDepth";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
 import { worldUnit } from "../config/worldScale";
 import { DefenseConsumables } from "./defense/DefenseConsumables";
@@ -128,6 +147,18 @@ export class DefenseScene extends Phaser.Scene {
     slain: 0,
     total: 0,
   };
+  /** Next Stopped Clock pulse (0 = not charging yet). */
+  private timeStopReadyAt = 0;
+  /** Next Stutter cooldown reset (0 = not charging yet). */
+  private stutterReadyAt = 0;
+  /** Echo Step trail dots in play. */
+  private readonly slowTrailDots: Array<{
+    x: number;
+    y: number;
+    expiresAt: number;
+    sprite: Phaser.GameObjects.Arc;
+  }> = [];
+  private nextTrailDropAt = 0;
   attackButton!: Phaser.GameObjects.Container;
   autoToggle!: ReturnType<typeof createTouchToggleButton>;
   modeToggle!: ReturnType<typeof createTouchToggleButton>;
@@ -173,6 +204,10 @@ export class DefenseScene extends Phaser.Scene {
     this.game.events.off(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     clearInputModalities(this);
     setGearEnemyLookup(null);
+    setTalentPlayer(null);
+    setTalentSceneHooks(null);
+    clearCrushingBlows();
+    this.clearSlowTrail();
     this.activeAbilityBtn?.destroy();
     this.activeAbilityBtn = null;
     this.input?.off("pointerup", this.onPointerUpBound);
@@ -240,15 +275,34 @@ export class DefenseScene extends Phaser.Scene {
     return worldUnit(atDefault2x, this.registry);
   }
 
-  /** Lifesteal and gear on-hit procs for player auto-attacks. */
-  private onWeaponHit(enemyId: string, damage: number): void {
-    gearNoteWeaponHit(this.time.now);
+  /** Lifesteal, gear procs and talent reactions for player auto-attacks. */
+  private onWeaponHit(
+    enemyId: string,
+    damage: number,
+    source: "melee" | "ranged",
+  ): void {
+    gearNoteWeaponHit(this.time.now, source);
     applyWeaponHitEffects({
       enemyId,
       damage,
       status: this.run.enemySpellStatus,
       player: this.run.player.damageable,
     });
+    applyTalentWeaponHit(
+      {
+        enemies: this.run.enemies,
+        playerX: this.run.player.sprite.x,
+        playerY: this.run.player.sprite.y,
+        playerRangePx: this.wu(playerTuning().meleeStrikeRangeWu),
+        status: this.run.enemySpellStatus,
+        nowMs: this.time.now,
+        wu: (atDefault2x) => this.wu(atDefault2x),
+        grantInvuln: (ms) => {
+          this.run.playerInvulnMs = Math.max(this.run.playerInvulnMs, ms);
+        },
+      },
+      { enemyId, damage, source },
+    );
   }
 
   isEndlessMode(): boolean {
@@ -326,6 +380,24 @@ export class DefenseScene extends Phaser.Scene {
       endless,
     });
     this.run.player = world.player;
+    setTalentPlayer(world.player.damageable);
+    setTalentSceneHooks({
+      controlStatus: (id) => ({
+        rooted: this.run.enemySpellStatus.isRooted(id),
+        stunned: this.run.enemySpellStatus.isStunned(id),
+        slowed: this.run.enemySpellStatus.isSlowed(id),
+      }),
+      spawnKeg: (targetId) => this.spawnPowderKeg(targetId),
+      applyBurn: (targetId, dps) => this.applyIgnite(targetId, dps),
+      reflectHit: (attackerId, amount, stunMs) =>
+        this.reflectTalentHit(attackerId, amount, stunMs),
+      stunLine: (targetId, stunMs, widthWu, lengthWu) =>
+        this.stunTalentLine(targetId, stunMs, widthWu, lengthWu),
+    });
+    // Drift: enemies are scenery to walk through, not bodies to bump into.
+    if (talentCombatAbilities().enemyPhase) {
+      world.playerEnemyCollider.active = false;
+    }
     this.run.playerInvulnMs = world.playerInvulnMs;
     this.run.obstacleBlockers = [...world.obstacleBlockers];
     this.rockBlockers = world.obstacleBlockers;
@@ -334,6 +406,8 @@ export class DefenseScene extends Phaser.Scene {
     // Enemy shells are retired on death and pooled as `filterDeadEnemies`
     // removes them, so a listed enemy is never handed to a new spawn.
     this.run.onEnemyRemoved = (enemy) => {
+      // Ignite can leave a permanent burn behind; do not keep it for a shell.
+      this.run.enemySpellStatus.clear(enemy.id);
       this.waveProgress.slain += 1;
       poolDefenseEnemy(this.enemySpawnerHost(), enemy);
     };
@@ -446,7 +520,8 @@ export class DefenseScene extends Phaser.Scene {
       spellDirector: this.spellDirector,
       navGrid: () => this.navGrid,
       wu: (n) => this.wu(n),
-      onWeaponHit: (enemyId, damage) => this.onWeaponHit(enemyId, damage),
+      onWeaponHit: (enemyId, damage, source) =>
+        this.onWeaponHit(enemyId, damage, source),
       enemyTarget: (e) => defenseEnemyTarget(e, (n) => this.wu(n)),
       enemyTargets: () => this.enemyTargets(),
       registerWorldDraw: (go) => this.registerWorldDraw(go),
@@ -557,6 +632,10 @@ export class DefenseScene extends Phaser.Scene {
     const living = this.run.enemies.length;
     this.run.spellBar.refreshCooldownOverlays();
     this.activeAbilityBtn?.refresh(gearActiveCooldownRemaining(this.time.now));
+    this.consumables?.update(this.time.now);
+    this.updateTalentTimeStop(this.time.now);
+    this.updateTalentStutter(this.time.now);
+    this.updateTalentSlowTrail(this.time.now);
     this.consumables?.refresh();
     if (!this.run.nightEnded) this.refreshHudText(living);
 
@@ -568,6 +647,8 @@ export class DefenseScene extends Phaser.Scene {
       infiniteHp: this.run.endlessInfiniteHp,
       spawnPlanComplete: this.run.spawnPlanComplete,
       livingEnemies: living,
+      winHold: this.run.winHold,
+      deltaMs: delta,
       onEndlessEnd: (reason) => this.endEndlessRun(reason),
       onNightEnd: (won, lossReason) => this.endNight(won, lossReason),
     });
@@ -595,6 +676,257 @@ export class DefenseScene extends Phaser.Scene {
       slain: this.waveProgress.slain,
       spawnTotal: this.waveProgress.total,
     });
+  }
+
+  /** Powder Keg: a crit leaves a keg that blows after its fuse. */
+  private spawnPowderKeg(targetId: string): void {
+    const keg = talentCombatAbilities().powderKeg;
+    if (!keg) return;
+    const target = this.run.enemyTargetCache.find((e) => e.id === targetId);
+    if (!target) return;
+    const x = target.x;
+    const y = target.y;
+    const def: SpellDefinition = {
+      id: "powder_keg",
+      name: "Powder Keg",
+      shortLabel: "Powder Keg",
+      mechanicType: "blast",
+      castableInDefense: false,
+      implementationPhase: 0,
+      cooldownMs: 0,
+      channelMs: 0,
+      baseDamage: keg.damage,
+      blastRadiusWu: keg.radiusWu,
+      blastKnockbackWu: 0,
+      damageFlavor: "fire",
+      onHit: {},
+      iconFile: "",
+    };
+    let sprite: Phaser.GameObjects.Image | null = null;
+    if (this.textures.exists(COMBAT_FX_TEXTURE.spellPowderKeg)) {
+      sprite = this.add
+        .image(x, y, COMBAT_FX_TEXTURE.spellPowderKeg)
+        .setDepth(DEFENSE_RENDER_DEPTH.projectile)
+        .setScale(2);
+      this.registerWorldDraw(sprite);
+      this.tweens.add({
+        targets: sprite,
+        scale: 2.25,
+        duration: 180,
+        yoyo: true,
+        repeat: -1,
+      });
+    }
+    this.time.delayedCall(keg.fuseMs, () => {
+      sprite?.destroy();
+      if (this.run.nightEnded) return;
+      applySpellBlastAt(
+        this,
+        x,
+        y,
+        def,
+        this.enemyTargets(),
+        gearSpellDamageMult(def) * gearBombDamageMult(),
+        this.run.enemySpellStatus,
+      );
+      this.combat.flashNova(x, y, this.wu(keg.radiusWu), {
+        blastTextureKey: COMBAT_FX_TEXTURE.spellFireNova,
+      });
+    });
+  }
+
+  /** Stopped Clock: on a timer, nearby enemies and their shots stop dead. */
+  private updateTalentTimeStop(now: number): void {
+    const stop = talentCombatAbilities().timeStop;
+    if (!stop || this.run.nightEnded) {
+      this.timeStopReadyAt = 0;
+      return;
+    }
+    if (this.timeStopReadyAt <= 0) {
+      this.timeStopReadyAt = now + stop.cooldownMs;
+      return;
+    }
+    if (now < this.timeStopReadyAt) return;
+    this.timeStopReadyAt = now + stop.cooldownMs;
+    const px = this.run.player.sprite.x;
+    const py = this.run.player.sprite.y;
+    const radius = this.wu(stop.radiusWu);
+    for (const target of this.enemyTargets()) {
+      if (!target.damageable.alive) continue;
+      const distance = Phaser.Math.Distance.Between(px, py, target.x, target.y);
+      if (distance > radius + target.radius) continue;
+      this.run.enemySpellStatus.applyStun(target.id, stop.stunMs);
+    }
+    for (const projectile of this.run.enemyProjectiles) {
+      const distance = Phaser.Math.Distance.Between(
+        px,
+        py,
+        projectile.sprite.x,
+        projectile.sprite.y,
+      );
+      if (distance > radius) continue;
+      const body = projectile.sprite.body as Phaser.Physics.Arcade.Body;
+      projectile.frozenVx = body.velocity.x;
+      projectile.frozenVy = body.velocity.y;
+      projectile.frozenUntilMs = now + stop.stunMs;
+      body.setVelocity(0, 0);
+    }
+    this.combat.flashNova(px, py, radius, {
+      blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
+    });
+  }
+
+  /** Stutter: on a timer, every spell cooldown clears with a pulse at the player. */
+  private updateTalentStutter(now: number): void {
+    const pulse = talentCombatAbilities().cooldownReset;
+    if (!pulse || this.run.nightEnded) {
+      this.stutterReadyAt = 0;
+      return;
+    }
+    if (this.stutterReadyAt <= 0) {
+      this.stutterReadyAt = now + pulse.cooldownMs;
+      return;
+    }
+    if (now < this.stutterReadyAt) return;
+    this.stutterReadyAt = now + pulse.cooldownMs;
+    this.run.spellCaster.resetCooldowns();
+    gearResetActiveCooldown();
+    this.consumables?.resetCooldowns();
+    this.combat.flashNova(
+      this.run.player.sprite.x,
+      this.run.player.sprite.y,
+      this.wu(100),
+      {
+        blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
+        startAlpha: 0.95,
+        durationMs: 360,
+        scaleEnd: 1.35,
+      },
+    );
+  }
+
+  /** Echo Step: moving leaves slowing ground behind the player. */
+  private updateTalentSlowTrail(now: number): void {
+    const trail = talentCombatAbilities().slowTrail;
+    if (!trail || this.run.nightEnded) {
+      this.clearSlowTrail();
+      return;
+    }
+    const px = this.run.player.sprite.x;
+    const py = this.run.player.sprite.y;
+    const body = this.run.player.sprite.body as Phaser.Physics.Arcade.Body;
+    const moving = Math.hypot(body.velocity.x, body.velocity.y) > 1;
+    const radius = this.wu(trail.radiusWu) * slowAoeRadiusMult();
+    if (moving && now >= this.nextTrailDropAt) {
+      this.nextTrailDropAt = now + trail.dropMs;
+      const sprite = this.add
+        .circle(px, py, radius, 0x8fd3ff, 0.16)
+        .setStrokeStyle(1, 0xcdeaff, 0.4)
+        .setDepth(DEFENSE_RENDER_DEPTH.projectile);
+      this.registerWorldDraw(sprite);
+      this.slowTrailDots.push({
+        x: px,
+        y: py,
+        expiresAt: now + trail.lifeMs,
+        sprite,
+      });
+    }
+    const targets = this.enemyTargets();
+    for (let i = this.slowTrailDots.length - 1; i >= 0; i--) {
+      const dot = this.slowTrailDots[i]!;
+      if (now >= dot.expiresAt) {
+        dot.sprite.destroy();
+        this.slowTrailDots.splice(i, 1);
+        continue;
+      }
+      for (const target of targets) {
+        if (!target.damageable.alive) continue;
+        const distance = Phaser.Math.Distance.Between(
+          dot.x,
+          dot.y,
+          target.x,
+          target.y,
+        );
+        if (distance > radius + target.radius) continue;
+        this.run.enemySpellStatus.applySlow(
+          target.id,
+          trail.slowPct / 100,
+          250,
+        );
+      }
+    }
+  }
+
+  /** Drop every trail dot (night over, scene shutdown). */
+  private clearSlowTrail(): void {
+    for (const dot of this.slowTrailDots) dot.sprite.destroy();
+    this.slowTrailDots.length = 0;
+    this.nextTrailDropAt = 0;
+  }
+
+  /** Stolen Frame: an ignored hit is thrown back, scaled by spell power. */
+  private reflectTalentHit(
+    attackerId: string,
+    amount: number,
+    stunMs: number,
+  ): void {
+    const target = this.run.enemies.find((e) => e.id === attackerId);
+    if (!target?.damageable.alive) return;
+    applyDamage(
+      target.damageable,
+      amount * gearSpellDamageMult(),
+      MELEE_HIT_FLAVOR,
+      "proc",
+    );
+    if (!target.damageable.alive) return;
+    this.run.enemySpellStatus.applyStun(target.id, stunMs);
+    this.combat.flashNova(target.sprite.x, target.sprite.y, this.wu(30), {
+      blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
+    });
+  }
+
+  /** Kairos' Due: stun the target, then everyone in a line behind it. */
+  private stunTalentLine(
+    targetId: string,
+    stunMs: number,
+    widthWu: number,
+    lengthWu: number,
+  ): void {
+    const target = this.run.enemies.find((e) => e.id === targetId);
+    if (!target) return;
+    this.run.enemySpellStatus.applyStun(target.id, stunMs);
+    const px = this.run.player.sprite.x;
+    const py = this.run.player.sprite.y;
+    const dx = target.sprite.x - px;
+    const dy = target.sprite.y - py;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = dx / len;
+    const ny = dy / len;
+    const halfWidth = this.wu(widthWu) / 2;
+    const reach = this.wu(lengthWu);
+    for (const enemy of this.enemyTargets()) {
+      if (enemy.id === targetId || !enemy.damageable.alive) continue;
+      const ex = enemy.x - target.sprite.x;
+      const ey = enemy.y - target.sprite.y;
+      const along = ex * nx + ey * ny;
+      if (along <= 0 || along > reach) continue;
+      const across = Math.abs(ex * ny - ey * nx);
+      if (across > halfWidth + enemy.radius) continue;
+      this.run.enemySpellStatus.applyStun(enemy.id, stunMs);
+    }
+  }
+
+  /** Ignite: a spell crit burns until the target dies. */
+  private applyIgnite(targetId: string, dps: number): void {
+    const status = this.run.enemySpellStatus;
+    if (!this.run.enemies.some((e) => e.id === targetId)) return;
+    status.applyDot(
+      targetId,
+      dps * dotDamageMult(),
+      Number.MAX_SAFE_INTEGER,
+      "fire",
+      "ignite",
+    );
   }
 
   /** Tap-to-use gear ability (rally: heal + attack speed). */

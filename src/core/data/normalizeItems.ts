@@ -24,6 +24,7 @@ import {
   type RarityId,
   type StatModifier,
   type UniqueDef,
+  type WeaponKind,
 } from "../../gear/gearTypes";
 import {
   ConfigLoadError,
@@ -440,7 +441,19 @@ function normalizeGearMechanic(raw: unknown, path: string): GearMechanic {
         rangeWu: num(row, "rangeWu", path),
         damagePct: num(row, "damagePct", path),
       };
-    default:
+    case "flurry":
+      return {
+        kind,
+        weapon: requireOneOf<WeaponKind>(
+          row.weapon,
+          ["melee", "ranged"],
+          `${path}.weapon`,
+        ),
+        perStackPct: num(row, "perStackPct", path),
+        maxStacks: num(row, "maxStacks", path),
+        durationMs: num(row, "durationMs", path),
+      };
+    case "momentum":
       return {
         kind,
         perStackPct: num(row, "perStackPct", path),

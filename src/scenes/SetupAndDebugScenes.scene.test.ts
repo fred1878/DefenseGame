@@ -255,7 +255,7 @@ describe("Setup scenes + DebugMenu (real Phaser)", () => {
   });
 
   it("DebugMenu from Town: every toggle / segment / info button responds", async () => {
-    tapText(h(), town, "Debug");
+    tapTown(h(), town, "town-debug");
     const menu = await waitForScene(h(), "DebugMenu");
     const footer = [findText(menu, "Close")].filter(
       (t): t is Phaser.GameObjects.Text => t !== null,

@@ -47,6 +47,8 @@ export type DefenseProjectileTickHost = {
   registry: Phaser.Data.DataManager;
   player: Player;
   playerInvulnMs: number;
+  /** The win-screen hold is playing: hits on the player are ignored. */
+  playerInvulnerable?: boolean;
   projectiles: PlayerProjectile[];
   enemyProjectiles: EnemyProjectile[];
   enemyTargets: () => DefenseProjectileEnemyTarget[];
@@ -55,6 +57,8 @@ export type DefenseProjectileTickHost = {
   ) => number;
   /** Player auto-attack shot hit an enemy (lifesteal / on-hit procs). */
   onWeaponHit?: (enemyId: string, damage: number) => void;
+  /** An enemy projectile hit the player (riposte window). */
+  onPlayerHit?: () => void;
   wu: (atDefault2x: number) => number;
   findEnemy: (id: string) => DefenseProjectileEnemyTarget | undefined;
   enemySpellStatus: EnemySpellStatusMap;
@@ -83,6 +87,8 @@ export function tickDefenseProjectiles(
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
   let playerInvulnMs = host.playerInvulnMs;
+  // The last-kill beat: enemy shots still in flight fly through the player.
+  const playerInvulnerable = host.playerInvulnerable === true;
 
   const spellProjCtx = {
     deltaMs: delta,
@@ -151,7 +157,17 @@ export function tickDefenseProjectiles(
   });
 
   const playerHurtboxRadius = host.wu(playerBodyRadiusPx());
+  const now = host.scene.time.now;
   const enemyProjectiles = host.enemyProjectiles.filter((p) => {
+    // Stopped Clock: a frozen shot holds its place, then resumes its flight.
+    if (p.frozenUntilMs !== undefined) {
+      if (p.frozenUntilMs > now) return true;
+      (p.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(
+        p.frozenVx ?? 0,
+        p.frozenVy ?? 0,
+      );
+      delete p.frozenUntilMs;
+    }
     if (p.pvfxFlightFx) {
       syncPvfxProjectileFx(p);
     }
@@ -168,6 +184,7 @@ export function tickDefenseProjectiles(
       host.wu(playerTuning().rangedKnockbackWu) *
         tuning("gameplay").combat.enemyProjectileKnockbackMul,
       playerIncomingDamageMult(),
+      playerInvulnerable,
     );
     if (!alive && p.sourceEnemyId && p.blastRadiusWu !== undefined) {
       const owner = host.findEnemyInstance?.(p.sourceEnemyId);
@@ -185,6 +202,7 @@ export function tickDefenseProjectiles(
       if (
         inBlast &&
         playerInvulnMs <= 0 &&
+        !playerInvulnerable &&
         !host.endlessInfiniteHp &&
         !host.registry.get("e2eGodMode") &&
         host.player.damageable.alive
@@ -197,6 +215,7 @@ export function tickDefenseProjectiles(
           det.damage * scale * playerIncomingDamageMult(),
           det.flavor ?? MELEE_HIT_FLAVOR,
         );
+        host.onPlayerHit?.();
         playerInvulnMs = playerTuning().playerHitInvulnMs;
       }
       const source = p.sourceEnemyId

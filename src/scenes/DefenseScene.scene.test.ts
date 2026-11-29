@@ -104,6 +104,10 @@ describe("DefenseScene (real Phaser, jsdom + canvas)", () => {
 
   it("a melee swing damages an adjacent enemy", () => {
     e2e.killAllEnemies();
+    // Let any auto-attack swing already in flight finish, so it cannot land on the
+    // test enemy before the probe reads its HP.
+    boot.h.step(45);
+    e2e.killAllEnemies();
     boot.h.step(2);
     e2e.spawnEnemy(40, 0);
     boot.h.step(1);

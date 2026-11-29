@@ -12,16 +12,22 @@ import {
   spellBarCenterY,
   spellBarSlotOrigin,
   expectedSpellBarCenterY,
+  TOWN_HEADER_ICON,
+  TOWN_NIGHT_PLATE,
+  TOWN_PURSE,
+  TOWN_TOP_BAR_H,
   townFullscreenButtonPosition,
-  townResetSaveButtonPosition,
+  townPursePosition,
   townUpdateButtonPosition,
   townStatusTextTopY,
+  townStatusTextX,
+  townStatusWrapWidth,
   townTitleY,
 } from "./screenLayout";
 import { hudTextPosition } from "../hud/defenseHudLayout";
 import { DEFENSE_SPELL_BAR } from "../../config/spellBar";
 import { defenseMinimapLayout } from "../hud/defenseMinimap";
-import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import { scaleUiX } from "../../config/uiScale";
 
 function mockScene(
   width = GAME.width,
@@ -71,15 +77,8 @@ describe("screenLayout", () => {
       scene: { key: "Town" },
     } as Parameters<typeof fpsDebugOverlayPosition>[0];
     const townPos = fpsDebugOverlayPosition(town, safe);
-    expect(townPos.y).toBeGreaterThanOrEqual(safe.top + scaleUiX(36));
-    const reset = townResetSaveButtonPosition(
-      town,
-      safe,
-      scaleUiX(118),
-      scaleUiX(36),
-    );
-    const resetBottom = reset.y + scaleUiX(36) / 2;
-    expect(townPos.y).toBeGreaterThan(resetBottom);
+    // Below the whole town top bar (title row, night plate, status).
+    expect(townPos.y).toBeGreaterThan(safe.top + TOWN_TOP_BAR_H);
   });
 
   it("hudTextPosition respects safe insets", () => {
@@ -171,38 +170,35 @@ describe("screenLayout", () => {
     expect(btn.x + btn.width / 2).toBeLessThanOrEqual(GAME.width);
   });
 
-  it("town chrome buttons sit flush to top corners with safe insets only", () => {
-    const fsW = scaleUiX(168);
-    const fsH = scaleUiX(36);
-    const resetW = scaleUiX(118);
-    const fs = townFullscreenButtonPosition(scene, safe, fsW, fsH);
-    const reset = townResetSaveButtonPosition(scene, safe, resetW, fsH);
-    expect(fs.x - fsW / 2).toBeCloseTo(safe.left, 0);
-    expect(fs.y - fsH / 2).toBeCloseTo(safe.top, 0);
-    expect(reset.x + resetW / 2).toBeCloseTo(GAME.width - safe.right, 0);
-    expect(reset.y - fsH / 2).toBeCloseTo(safe.top, 0);
-    expect(townStatusTextTopY()).toBeGreaterThan(townTitleY());
-    // Title row and status sit under the corner buttons, inside the 136 px top bar.
-    expect(townTitleY()).toBeGreaterThan(fs.y + fsH / 2);
-    expect(townStatusTextTopY()).toBeLessThan(136 - 3 * 15);
+  it("fits the town header inside the top bar's framed box (x 23-515, y 20-129)", () => {
+    const box = { left: 23, right: 515, top: 20, bottom: 129 };
+    expect(TOWN_TOP_BAR_H).toBe(164);
+    const purse = townPursePosition();
+    expect(purse.x + TOWN_PURSE.width).toBe(505);
+    expect(purse.y).toBeGreaterThan(box.top);
+    expect(purse.y + TOWN_PURSE.height / 2).toBe(townTitleY());
+    const fs = townFullscreenButtonPosition();
+    expect(fs.y).toBe(townTitleY());
+    expect(fs.x + TOWN_HEADER_ICON / 2).toBeLessThan(purse.x);
+    expect(fs.y - TOWN_HEADER_ICON / 2).toBeGreaterThan(box.top);
+    const p = TOWN_NIGHT_PLATE;
+    expect(p.x).toBeGreaterThan(box.left);
+    expect(p.y).toBeGreaterThan(townTitleY());
+    expect(p.y + p.height).toBeLessThan(box.bottom);
+    expect(townStatusTextX()).toBeGreaterThan(p.x + p.width);
+    expect(townStatusTextX() + townStatusWrapWidth()).toBeLessThan(box.right);
+    // Two status lines (wall, build) of ~17 px end inside the box.
+    expect(townStatusTextTopY() + 2 * 17).toBeLessThan(box.bottom);
   });
 
-  it("stacks the native update button under the fullscreen control", () => {
-    const fsW = scaleUiX(168);
-    const fsH = scaleUiX(36);
-    const updateH = scaleUiX(36);
-    const fs = townFullscreenButtonPosition(scene, safe, fsW, fsH);
-    const update = townUpdateButtonPosition(
-      scene,
-      safe,
-      fsW,
-      updateH,
-      fsW,
-      fsH,
+  it("puts the native update icon left of fullscreen on the title row", () => {
+    const fs = townFullscreenButtonPosition();
+    const update = townUpdateButtonPosition();
+    expect(update.y).toBe(fs.y);
+    expect(update.x + TOWN_HEADER_ICON / 2).toBeLessThan(
+      fs.x - TOWN_HEADER_ICON / 2,
     );
-    expect(update.x).toBeCloseTo(fs.x, 0);
-    expect(update.y).toBeGreaterThan(fs.y + fsH / 2);
-    expect(update.y - updateH / 2).toBeCloseTo(fs.y + fsH / 2 + scaleUiY(8), 0);
+    expect(update.x - TOWN_HEADER_ICON / 2).toBeGreaterThan(townStatusTextX());
   });
 });
 

@@ -235,6 +235,10 @@ export class Player {
     damage: number,
     knockback: number,
     onHit?: (enemy: EnemyInstance, damage: number) => void,
+    /** Per-hit multiplier (heavy blows, wide-arc stacks); 1 when omitted. */
+    damageMul?: () => number,
+    /** Per-hit knockback multiplier (Crushing Blow); 1 when omitted. */
+    knockbackMul?: () => number,
   ): void {
     if (this.strikeMode() !== "melee" || this.attackPhase !== "active") return;
     const arcHalf = Phaser.Math.DegToRad(playerTuning().meleeArcDeg / 2);
@@ -258,9 +262,15 @@ export class Player {
       );
       if (hit) {
         this.hitEnemyIds.add(e.id);
-        applyDamage(e.damageable, damage, MELEE_HIT_FLAVOR, "melee");
-        applyEnemyKnockbackFrom(e, this.sprite.x, this.sprite.y, knockback);
-        onHit?.(e, damage);
+        const dealt = damage * (damageMul?.() ?? 1);
+        applyDamage(e.damageable, dealt, MELEE_HIT_FLAVOR, "melee");
+        applyEnemyKnockbackFrom(
+          e,
+          this.sprite.x,
+          this.sprite.y,
+          knockback * (knockbackMul?.() ?? 1),
+        );
+        onHit?.(e, dealt);
       }
     }
   }

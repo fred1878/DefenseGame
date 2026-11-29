@@ -65,6 +65,10 @@ export type PlayerProjectile = {
   /** Committed lob landing (blast center) while in flight. */
   lobAimX?: number;
   lobAimY?: number;
+  /** Stopped Clock: the shot holds still until this clock (scene-owned). */
+  frozenUntilMs?: number;
+  frozenVx?: number;
+  frozenVy?: number;
 };
 
 export type ProjectileDetonation = {
@@ -427,6 +431,8 @@ export function updateEnemyProjectile(
   },
   knockback: number,
   incomingDamageMult = 1,
+  /** The player cannot be hurt (win-screen hold): shots fly straight past. */
+  invulnerable = false,
 ): boolean {
   if (!projectile.sprite.active) return false;
 
@@ -447,7 +453,7 @@ export function updateEnemyProjectile(
     player.radius + enemyProjectilePlayerHitSlackPx(),
   );
 
-  if (t !== null && player.damageable.alive) {
+  if (t !== null && player.damageable.alive && !invulnerable) {
     if (projectile.spellBehavior === "aoe_on_hit" && projectile.blastRadiusWu) {
       projectile.pendingDetonation = {
         x: projectile.sprite.x,

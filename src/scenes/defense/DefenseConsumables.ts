@@ -1,7 +1,10 @@
 import { UI_FONT_FAMILY } from "../../ui/layout/uiTextStyle";
 import type Phaser from "phaser";
 import { tuning } from "../../tuning/gameTuning";
-import { DEFENSE_UI_DEPTH } from "../../config/renderDepth";
+import {
+  DEFENSE_RENDER_DEPTH,
+  DEFENSE_UI_DEPTH,
+} from "../../config/renderDepth";
 import { PALETTE_CSS } from "../../ui/theme/uiPalette";
 import {
   applyHealAmount,
@@ -21,6 +24,14 @@ import {
   spendConsumable,
 } from "../../gear/consumables";
 import type { BombDef, ConsumableKind } from "../../gear/consumableTypes";
+import {
+  gearBombDamageMult,
+  gearBombKnockbackMult,
+  gearBombRadiusMult,
+  gearBombRangeMult,
+  gearSpellDamageMult,
+} from "../../gear/gearRuntime";
+import { talentCombatAbilities } from "../../talents/talentCombat";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
 
 type EnemyTarget = Parameters<typeof applySpellBlastAt>[4][number];
@@ -54,6 +65,10 @@ export type DefenseConsumablesHost = {
 export class DefenseConsumables {
   private readyAt: Record<ConsumableKind, number> = { heal: 0, bomb: 0 };
   private lastLook = "";
+  /** Detonate: when the next bomb becomes empowered (0 = not charging). */
+  private empoweredReadyAt = 0;
+  /** Red aura shown while Detonate is charged. */
+  private aura: Phaser.GameObjects.Ellipse | null = null;
   private readonly onKey = (ev: KeyboardEvent): void => {
     if (ev.repeat) return;
     const kind = consumableKindForKey(ev.key);
@@ -71,6 +86,54 @@ export class DefenseConsumables {
     if (typeof window !== "undefined") {
       window.removeEventListener("keydown", this.onKey);
     }
+    this.aura?.destroy();
+    this.aura = null;
+  }
+
+  /** Stutter: both consumable cooldowns clear. */
+  resetCooldowns(): void {
+    this.readyAt = { heal: 0, bomb: 0 };
+    this.lastLook = "";
+    this.refresh(true);
+  }
+
+  /** True once the Detonate charge has finished charging. */
+  private detonateReady(now: number): boolean {
+    return this.empoweredReadyAt > 0 && now >= this.empoweredReadyAt;
+  }
+
+  /**
+   * Per-frame Detonate charge and aura. The first learned frame starts the
+   * countdown; spending the charge starts the next one.
+   */
+  update(now: number): void {
+    const ability = talentCombatAbilities().empoweredBomb;
+    if (!ability) {
+      this.empoweredReadyAt = 0;
+      this.aura?.destroy();
+      this.aura = null;
+      return;
+    }
+    if (this.empoweredReadyAt <= 0) {
+      this.empoweredReadyAt = now + ability.cooldownMs;
+    }
+    const ready = this.detonateReady(now) && this.host.canAct();
+    if (!ready) {
+      this.aura?.setVisible(false);
+      return;
+    }
+    const h = this.host;
+    if (!this.aura) {
+      const r = h.wu(30);
+      this.aura = h.scene.add
+        .ellipse(0, 0, r * 2, r * 1.2, 0xff2a2a, 0.18)
+        .setDepth(DEFENSE_RENDER_DEPTH.player - 0.5);
+      h.registerWorldDraw(this.aura);
+    }
+    this.aura
+      .setVisible(true)
+      .setPosition(h.player.sprite.x, h.player.sprite.y)
+      .setAlpha(0.14 + 0.08 * Math.sin(now / 140));
   }
 
   use(kind: ConsumableKind): void {
@@ -91,13 +154,22 @@ export class DefenseConsumables {
       const spell = bombBlastSpellDef(def);
       const bomb = def.bomb;
       if (!spell || !bomb) return;
+      const ability = talentCombatAbilities().empoweredBomb;
+      const empowered = ability !== null && this.detonateReady(now);
+      const empoweredMul = empowered && ability ? ability.multiplier : 1;
+      const radiusWu = bomb.radiusWu * gearBombRadiusMult();
+      const blast = {
+        ...spell,
+        blastRadiusWu: radiusWu,
+        blastKnockbackWu: (bomb.knockbackWu ?? 0) * gearBombKnockbackMult(),
+      };
       const from = { x: h.player.sprite.x, y: h.player.sprite.y };
       const targets = h.enemyTargets();
       const target = pickBombTarget(
         from,
         targets,
         h.focusEnemyId(),
-        h.wu(bomb.rangeWu),
+        h.wu(bomb.rangeWu * gearBombRangeMult()),
       );
       if (!target) {
         this.toast("No enemy in range");
@@ -108,15 +180,19 @@ export class DefenseConsumables {
           h.scene,
           target.x,
           target.y,
-          spell,
+          blast,
           h.enemyTargets(),
-          1,
+          gearSpellDamageMult(blast) * gearBombDamageMult() * empoweredMul,
           h.enemySpellStatus(),
         );
-        h.flashNova(target.x, target.y, h.wu(bomb.radiusWu), {
+        h.flashNova(target.x, target.y, h.wu(radiusWu), {
           blastTextureKey: bomb.blast,
         });
       });
+      if (empowered && ability) {
+        this.empoweredReadyAt = now + ability.cooldownMs;
+        this.aura?.setVisible(false);
+      }
     }
     const spent = spendConsumable(h.save, def.id);
     if (spent) h.save.consumables = spent.consumables;

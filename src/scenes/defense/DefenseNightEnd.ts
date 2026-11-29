@@ -25,6 +25,7 @@ import { rollNightDrops } from "../../gear/loot";
 import { createRng, randomSeed } from "../../core/rng";
 import { NightLootSummaryPanel } from "../../ui/panels/NightLootSummaryPanel";
 import type { CampaignNightLossReason } from "../../systems/nightEndMessaging";
+import type { DefenseWinHold } from "./DefenseWinHold";
 import {
   simulatedNightEndHeadline,
   simulatedNightEndHudLines,
@@ -300,6 +301,10 @@ export type DefenseRunEndCheck = {
   infiniteHp: boolean;
   spawnPlanComplete: boolean;
   livingEnemies: number;
+  /** Delays the win screen so the last kill is visible. */
+  winHold: DefenseWinHold;
+  /** Frame delta in ms, ticks `winHold`. */
+  deltaMs: number;
   onEndlessEnd: (reason: "player") => void;
   onNightEnd: (won: boolean, lossReason?: CampaignNightLossReason) => void;
 };
@@ -322,9 +327,17 @@ export function checkDefenseRunEnd(input: DefenseRunEndCheck): void {
     spawnPlanComplete: input.spawnPlanComplete,
     livingEnemies: input.livingEnemies,
   });
-  if (!nightEnd) return;
-  if (nightEnd.won) input.onNightEnd(true);
-  else input.onNightEnd(false, nightEnd.lossReason);
+  if (!nightEnd) {
+    input.winHold.reset();
+    return;
+  }
+  if (!nightEnd.won) {
+    input.onNightEnd(false, nightEnd.lossReason);
+    return;
+  }
+  // Hold the win screen a beat so the last enemy's death plays out first.
+  if (!input.winHold.advance(input.deltaMs)) return;
+  input.onNightEnd(true);
 }
 
 /** Town menu name without the "(Night)" / "(Daylit)" variant suffix. */

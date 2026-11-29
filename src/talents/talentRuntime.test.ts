@@ -36,8 +36,11 @@ describe("talent runtime", () => {
     };
     const stats = applySaveLoadout(save, getGearCatalog(), tree);
     expect(stats.flat.meleeDamage).toBe(6);
-    expect(stats.flat.maxHp).toBe(5);
-    expect(playerTuning().meleeDamage).toBe(basePlayerTuning().meleeDamage + 6);
+    expect(stats.flat.maxHp).toBe(9);
+    // +6 melee from A One, then Alpha attunement III's +3% weapon damage.
+    expect(playerTuning().meleeDamage).toBeCloseTo(
+      (basePlayerTuning().meleeDamage + 6) * 1.03,
+    );
     // 10% global + 5% meteor-only cooldown.
     expect(gearSpellCooldownMul("meteor")).toBeCloseTo(0.85);
     expect(gearSpellCooldownMul("fire_bolt")).toBeCloseTo(0.9);
@@ -100,7 +103,7 @@ describe("talent runtime", () => {
 
   it("falls back to the bundled tree and can be replaced", () => {
     const shipped = getTalentCatalog();
-    expect(shipped.branches).toHaveLength(3);
+    expect(shipped.trees).toHaveLength(7);
     setTalentCatalog(tree);
     expect(getTalentCatalog()).toBe(tree);
     setTalentCatalog(shipped);

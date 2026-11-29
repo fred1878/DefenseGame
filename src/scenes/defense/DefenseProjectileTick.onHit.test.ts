@@ -14,7 +14,7 @@ function mockHost(
 ): DefenseProjectileTickHost & {
   status: EnemySpellStatusMap;
 } {
-  const scene = { registry: {} } as unknown as Phaser.Scene;
+  const scene = { registry: {}, time: { now: 0 } } as unknown as Phaser.Scene;
   const status = new EnemySpellStatusMap();
   const damageable: Damageable = {
     id: "grunt",

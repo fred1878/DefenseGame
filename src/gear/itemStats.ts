@@ -147,8 +147,30 @@ export function sellValue(price: number, sellBackPct: number): number {
   return Math.max(0, Math.floor((price * sellBackPct) / 100));
 }
 
+/**
+ * Memoised resolves by item identity. An `ItemInstance` is never mutated once
+ * rolled (affix edits build a new one), so a resolved row stays valid for as
+ * long as the catalog object does — the sim resolves the same equipped items
+ * for every candidate purchase.
+ */
+const resolveCache = new WeakMap<
+  ItemInstance,
+  { catalog: GearCatalog; resolved: ResolvedItem | null }
+>();
+
 /** Resolve stats and display name from the catalog; null when the item no longer exists in data. */
 export function resolveItem(
+  catalog: GearCatalog,
+  item: ItemInstance,
+): ResolvedItem | null {
+  const cached = resolveCache.get(item);
+  if (cached && cached.catalog === catalog) return cached.resolved;
+  const resolved = resolveItemUncached(catalog, item);
+  resolveCache.set(item, { catalog, resolved });
+  return resolved;
+}
+
+function resolveItemUncached(
   catalog: GearCatalog,
   item: ItemInstance,
 ): ResolvedItem | null {
@@ -193,13 +215,13 @@ export function resolveItem(
   };
 }
 
+const EMPTY_FLAT = Object.freeze(
+  Object.fromEntries(FLAT_STAT_IDS.map((k) => [k, 0])),
+) as Readonly<Record<FlatStatId, number>>;
+
 export function emptyGearStats(): GearStats {
-  const flat = Object.fromEntries(FLAT_STAT_IDS.map((k) => [k, 0])) as Record<
-    FlatStatId,
-    number
-  >;
   return {
-    flat,
+    flat: { ...EMPTY_FLAT },
     elementDamagePct: {},
     spellDamagePct: {},
     spellCooldownPct: {},
@@ -313,7 +335,9 @@ export function effectivePlayerTuning(
 
   const meleeWindupMs = (melee?.windupMs ?? base.meleeWindupMs) / speed;
   const meleeActiveMs = (melee?.activeMs ?? base.meleeActiveMs) / speed;
-  const meleeStrikeRangeWu = melee?.rangeWu ?? base.meleeStrikeRangeWu;
+  const meleeStrikeRangeWu =
+    (melee?.rangeWu ?? base.meleeStrikeRangeWu) *
+    Math.max(0, 1 + f.meleeRangePct / 100);
   const rangedMaxRangeWu =
     (ranged?.rangeWu ?? base.rangedMaxRangeWu) *
     Math.max(0, 1 + f.rangedRangePct / 100);
@@ -323,7 +347,10 @@ export function effectivePlayerTuning(
     moveSpeedWu:
       base.moveSpeedWu *
       Math.max(base.gearMinMoveSpeedMul, 1 + f.moveSpeedPct / 100),
-    maxHp: Math.max(1, base.maxHp + f.maxHp),
+    maxHp: Math.max(
+      1,
+      Math.round((base.maxHp + f.maxHp) * Math.max(0, 1 + f.maxHpPct / 100)),
+    ),
     meleeWindupMs,
     meleeActiveMs,
     meleeRecoveryMs: (melee?.recoveryMs ?? base.meleeRecoveryMs) / speed,
