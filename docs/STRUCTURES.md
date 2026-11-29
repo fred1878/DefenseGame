@@ -79,7 +79,7 @@ Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCo
 - Every type has up to three tiers in `levels`; `levels[n].cost` is the **increment** to reach tier n+1 from n. `structureUpgradeQuote` / `upgradeStructure` (`structureEconomy.ts`) price and apply it; Fortify's card shows an **Upgrade** button (`L2 · 25g`), or `Yard L2` when the Yard is too low (`tierByYardLevel`).
 - Upgrading keeps the **HP and charge fraction** (a damaged wall stays proportionally damaged: an upgrade is not a free repair) and never lowers either. Selling refunds `refundPct` of **all** gold invested (build + upgrades). Ruins cannot be upgraded (rebuild first).
 - Yard level gates: types (`types[].yardLevel`), tier (`tierByYardLevel`), cap (`maxStructuresByYardLevel` 8 / 14 / 20) and the build band (Yard 3 widens it to rows 1-18). The sandbox ignores all of these.
-- Art: palisade has per-tier sprites; other types reuse their body sprite for every tier until P12.
+- Art: the palisade has per-tier sprites (woodpile, stone fence, castle wall); other types reuse their body sprite for every tier.
 - Tests: `structureEconomy.test.ts` (quote, gating, fractions, refund), `fortifyController.test.ts`, `FortifyScene.scene.test.ts` (real pointer taps through the Yard gate), `e2e/fortify.spec.ts`.
 
 ## Layouts and the Sandbox (P10)
@@ -98,4 +98,11 @@ Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCo
 
 ## Art pipeline
 
-(Filled in by P12.)
+All 14 sprites in `public/assets/structures/` are CC0 [Pixor](https://pixor.art/library/) pieces, recoloured to the field palette (credits in [CREDITS.md](../CREDITS.md)).
+
+- **Sources:** `scripts/assets/structures/original/*.png` (cut from the Pixor 64 px "selout" sheets; 48 px and 72 px for the turrets), `manifest.json` (Pixor slug, recolour mode `material` / `tar` / `fx`, per-sprite tweaks such as `l_gain`), `structure-palette.json` (the 50 field colours) and `LICENSE-pixor-CC0.txt`.
+- **Rebuild:** `python3 scripts/assets/build-structure-art.py` rewrites `public/assets/structures/`; `--check` exits 1 when a shipped PNG no longer matches its original and the manifest (needs numpy and Pillow). Change a look by editing the manifest, not the PNGs.
+- **Recolour:** `material` grades (darker, less saturated, shadows pulled cool) and snaps every pixel to the nearest palette colour in OKLab; `tar` builds a near-black glossy ramp; `fx` (explosion, fire, sparks) only grades lightly and drops Pixor's baked contact-shadow disc. Alpha is binary so the sprites stay hard-edged like the painted field.
+- **Tiers:** palisade L1 woodpile, L2 stone fence (the earlier gate-wood piece was only 34 x 24 px of a 64 px cell and read as a gap), L3 castle wall. Turrets and ballista are 4-facing sheets (S / E / N / W).
+- **Not used:** the Pixor smoke puff (the existing smoke effects cover it) and a witchfire brazier (not built).
+- **Sound:** Fortify plays the shared coin spend / gain sound when gold changes (build, upgrade, sell, repair, Yard).

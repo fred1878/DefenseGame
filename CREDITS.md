@@ -21,7 +21,7 @@ Only the sprites the town draws ship, packed into the atlases in `public/assets/
 
 ## Structure art (Fortify walls, traps and turrets)
 
-Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, gate-wood, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, smoke-puff, spark-burst, fire-small*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
+Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
 
 ## Sound effects
 

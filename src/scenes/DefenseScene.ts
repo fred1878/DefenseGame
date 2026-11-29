@@ -548,6 +548,7 @@ export class DefenseScene extends Phaser.Scene {
       this.run.player.sprite.y,
       this.run.enemies,
       this.time.now,
+      this.run.structures?.minimapMarkers(),
     );
 
     this.run.filterDeadEnemies();

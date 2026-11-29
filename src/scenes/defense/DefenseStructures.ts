@@ -1,3 +1,4 @@
+import type { MinimapStructure } from "../../ui/hud/defenseMinimap";
 import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH, type DefenseObstacleRect } from "../../config";
 import {
@@ -118,6 +119,22 @@ export class DefenseStructures {
     this.attackersNext = this.solids.map(() => 0);
     this.hpBuckets = this.solids.map((r) => hpBucket(r.hp, r.hpMax));
     for (const runtime of this.runtimes) this.create(runtime);
+  }
+
+  /** Standing structures for the minimap (ruins and destroyed ones are skipped). */
+  minimapMarkers(): MinimapStructure[] {
+    const out: MinimapStructure[] = [];
+    for (const r of this.runtimes) {
+      if (!r.alive) continue;
+      const kind =
+        r.typeId === "arrow_turret" || r.typeId === "ballista"
+          ? "turret"
+          : r.solid
+            ? "wall"
+            : "trap";
+      out.push({ x: r.rect.x, y: r.rect.y, w: r.rect.w, h: r.rect.h, kind });
+    }
+    return out;
   }
 
   get(uid: string): StructureRuntime | undefined {

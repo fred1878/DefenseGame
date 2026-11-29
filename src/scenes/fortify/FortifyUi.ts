@@ -352,7 +352,7 @@ export class FortifyUi {
 
   update(view: FortifyUiView): void {
     const sandbox = view.sandbox;
-    this.title.setText(sandbox ? "Sandbox" : "Gravewright's Yard");
+    this.title.setText(sandbox ? "Sandbox" : "Fortify");
     this.goldText.setText(
       sandbox
         ? `${cut(sandbox.name, 16)}  ·  free`
@@ -398,6 +398,8 @@ export class FortifyUi {
       this.doneBtn.setLabel(card.moving ? "Cancel" : "Done");
       if (upgrade) {
         this.upgradeBtn.setLabel(upgradeLabel(upgrade, sandbox !== null));
+        // A tier the Yard level has not unlocked yet reads as greyed out.
+        this.upgradeBtn.container.setAlpha(upgrade.locked ? 0.45 : 1);
       }
       if (card.rebuildCost !== null) {
         this.rebuildBtn.setLabel(`Rebuild · ${card.rebuildCost}g`);

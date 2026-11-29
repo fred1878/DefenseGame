@@ -1,0 +1,150 @@
+[
+  {
+    "id": "palisade_l1",
+    "pixor": "woodpile",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "material",
+    "over": {},
+    "file": "palisade_l1.png"
+  },
+  {
+    "id": "palisade_l2",
+    "pixor": "fence-stone",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "material",
+    "over": {},
+    "file": "palisade_l2.png"
+  },
+  {
+    "id": "palisade_l3",
+    "pixor": "castle-wall",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "material",
+    "over": {},
+    "file": "palisade_l3.png"
+  },
+  {
+    "id": "wall_damaged",
+    "pixor": "ruined-wall",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "material",
+    "over": {},
+    "file": "wall_damaged.png"
+  },
+  {
+    "id": "wall_ruin",
+    "pixor": "rubble-pile",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "material",
+    "over": {},
+    "file": "wall_ruin.png"
+  },
+  {
+    "id": "debris_wood",
+    "pixor": "crate-broken",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "material",
+    "over": {},
+    "file": "debris_wood.png"
+  },
+  {
+    "id": "spike_trap",
+    "pixor": "spike-trap",
+    "cell": 64,
+    "frames": 12,
+    "rows": 1,
+    "mode": "material",
+    "over": {
+      "l_gain": 1.0
+    },
+    "file": "spike_trap.png"
+  },
+  {
+    "id": "tar_pit",
+    "pixor": "puddle",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "tar",
+    "over": {},
+    "file": "tar_pit.png"
+  },
+  {
+    "id": "powder_keg",
+    "pixor": "barrel",
+    "cell": 64,
+    "frames": 1,
+    "rows": 1,
+    "mode": "material",
+    "over": {},
+    "file": "powder_keg.png"
+  },
+  {
+    "id": "arrow_turret",
+    "pixor": "ballista",
+    "cell": 48,
+    "frames": 1,
+    "rows": 4,
+    "mode": "material",
+    "over": {
+      "l_gain": 1.12,
+      "chroma_warm": 0.9
+    },
+    "file": "arrow_turret.png"
+  },
+  {
+    "id": "ballista",
+    "pixor": "ballista",
+    "cell": 72,
+    "frames": 1,
+    "rows": 4,
+    "mode": "material",
+    "over": {
+      "l_gain": 1.12,
+      "chroma_warm": 0.9
+    },
+    "file": "ballista.png"
+  },
+  {
+    "id": "fx_explosion",
+    "pixor": "explosion",
+    "cell": 64,
+    "frames": 10,
+    "rows": 1,
+    "mode": "fx",
+    "over": {},
+    "file": "fx_explosion.png"
+  },
+  {
+    "id": "fx_spark_burst",
+    "pixor": "spark-burst",
+    "cell": 64,
+    "frames": 6,
+    "rows": 1,
+    "mode": "fx",
+    "over": {},
+    "file": "fx_spark_burst.png"
+  },
+  {
+    "id": "fx_fire_small",
+    "pixor": "fire-small",
+    "cell": 64,
+    "frames": 6,
+    "rows": 1,
+    "mode": "fx",
+    "over": {},
+    "file": "fx_fire_small.png"
+  }
+]

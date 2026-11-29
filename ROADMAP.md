@@ -13,6 +13,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 | Work | Notes |
 |------|--------|
+| **Wall defenses (Milestone J)** | Gravewright's Yard + Fortify (daytime build screen), six structures (palisade, spike trap, tar pit, powder keg, arrow turret, ballista; 3 tiers; Yard levels 1-3), per-enemy breach AI (`breachDetourCells` in `enemies.json`), persistent layout with wear and repair, Endless / Wave Planner layouts through an everything-unlocked Sandbox, Pixor CC0 art, `fortifier` sim strategy and `npm run sim:structures` ([docs/STRUCTURES.md](./docs/STRUCTURES.md)) |
 | Crowd-aware sim win model + real-fight harness | `npm run sim:fights` replays sim saves in headless Chromium and fits the model (auto-cast rotation, weapon uptime, crowd, exposure); nights 13–20 retuned and checked in real fights ([ECONOMY_SIM.md](docs/ECONOMY_SIM.md)) |
 | **Phaser 4.2.1** | Custom trimmed vendor chunk; Vite 8 / Vitest 5 |
 | **Strict TypeScript** | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `allowImportingTsExtensions` |
@@ -45,7 +46,7 @@ Spell interactions come next after remaining campaign polish because they sit on
 | **2** | Tag **`v0.1.0`** + optional GitHub Release | S |
 | **3** | Milestone **B** remaining content (more campaign nights past 20, night polish) | M–L |
 | **4** | Milestone **C** remaining (cone art VFX, **spell interactions**; damage numbers — tuning only) | M–L |
-| **5** | Milestone **J** — Wall defenses (Fortify: Gravewright's Yard, structures, **enemy breach AI first**) — moved ahead of G/H/I by decision; see [docs/STRUCTURES.md](./docs/STRUCTURES.md) | XL |
+| **5** | Milestone **J** — Wall defenses (Fortify: Gravewright's Yard, structures, **enemy breach AI first**) — core **done** (see Recently landed); moved ahead of G/H/I by decision; follow-ups below, design in [docs/STRUCTURES.md](./docs/STRUCTURES.md) | XL |
 | **6** | Milestone **G** — Fully upgradeable town | L |
 | **7** | Milestone **H** — Equipment, shops, and traders — core **done** (see Recently landed); follow-ups below | L |
 | **8** | Milestone **I** — Talents — core **done** (see Recently landed); follow-ups below | L |
@@ -146,15 +147,11 @@ The player builds and expands defences in the night area over time, shaping how 
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| Enemy breach AI | L | Enemies only path to the wall; a sealed field strands them | Per-enemy `breachDetourCells`: enemies bash a blocking structure when going around is too long or impossible |
-| Gravewright's Yard + Fortify screen | L | No | Town building and the daytime build screen; the layout persists between nights with wear and repair |
-| Buildable towers, traps, and barricades | L | No | Palisades, spike trap, tar pit, powder keg, arrow turret, ballista (Yard levels 1–3) |
-| Sandbox layouts for Endless / Wave Planner (debug modes) | M | No | Everything-unlocked sandbox with named saved layouts; the run modes use the base layout or a saved one |
-| Expandable maze that shapes pathing | XL | A* to the wall only | Cost-aware A* through breakable structures; "defended ground grows" (wider build band at Yard L3) is the first step, more plots later |
-
-------|--------|----------------|----------------|
-| Buildable towers, traps, and barricades | L | No | Place and upgrade structures in the defense area (archers, spikes, ballistae, blockades) |
-| Expandable maze that shapes pathing | XL | A* to the wall only | Barricades and new build plots change enemy paths; the defended ground grows over the campaign. Pathfinding, placement rules, and debug tools need first-class support |
+| More ground to defend | L | Yard L3 widens the build band to rows 1-18 | More build plots over the campaign; a bigger field |
+| Real-fight checks for structures | M | `sim:economy` models structures (`fortifier`, `sim:structures`); `sim:fights` replays saves without them | Replay saves with `defense.structures` in the real game and fit the structure power terms |
+| Siege rage | S | Stalled enemies bash after `stallBreachMs` only | Optional extra structure damage the longer a seal holds a wave |
+| Per-tier art for traps, turrets and the keg | S | One body sprite per type; palisade has three tiers | Distinct L2 / L3 sprites |
+| Witchfire brazier (a fire tower) | M | Not built | Optional later structure |
 
 ---
 

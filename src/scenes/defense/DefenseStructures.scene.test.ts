@@ -98,4 +98,12 @@ describe("DefenseScene structures (real Phaser)", () => {
   it("a destroyed structure takes no further damage", () => {
     expect(e2e.damageStructure("p4", 500)).toBe(false);
   });
+
+  it("the minimap markers list only standing structures", () => {
+    const marks = defense.run.structures!.minimapMarkers();
+    expect(marks).toHaveLength(7);
+    expect(marks.every((m) => m.kind === "wall" && m.w > 0 && m.h > 0)).toBe(
+      true,
+    );
+  });
 });

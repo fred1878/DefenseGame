@@ -21,6 +21,22 @@ const MINIMAP_DEPTH = 205;
  */
 export const MINIMAP_REDRAW_MS = 100;
 
+/** A structure as the minimap draws it: world rect plus a coarse kind. */
+export type MinimapStructure = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** Solid blockers read as walls, turrets in blue, traps dim. */
+  kind: "wall" | "turret" | "trap";
+};
+
+const STRUCTURE_COLORS: Record<MinimapStructure["kind"], number> = {
+  wall: 0xb89b6a,
+  turret: 0x6aa6d8,
+  trap: 0x6b6258,
+};
+
 export type DefenseMinimapLayout = {
   x: number;
   y: number;
@@ -142,6 +158,7 @@ export class DefenseMinimap {
     playerY: number,
     enemies: readonly EnemyInstance[],
     nowMs: number,
+    structures: readonly MinimapStructure[] = [],
   ): void {
     if (nowMs - this.lastDrawMs < MINIMAP_REDRAW_MS) return;
     this.lastDrawMs = nowMs;
@@ -152,6 +169,23 @@ export class DefenseMinimap {
     }
     this.g.lineStyle(1.5, BORDER_COLOR, 1);
     this.g.strokeRect(layout.x, layout.y, layout.width, layout.height);
+
+    for (const st of structures) {
+      const a = worldToMinimapPoint(
+        st.x - st.w / 2,
+        st.y - st.h / 2,
+        layout,
+        this.registry,
+      );
+      const b = worldToMinimapPoint(
+        st.x + st.w / 2,
+        st.y + st.h / 2,
+        layout,
+        this.registry,
+      );
+      this.g.fillStyle(STRUCTURE_COLORS[st.kind], 1);
+      this.g.fillRect(a.x, a.y, Math.max(2, b.x - a.x), Math.max(2, b.y - a.y));
+    }
 
     const playerDotR = Math.max(2, scaleUiX(2.5));
     const enemyDotR = Math.max(2, scaleUiX(2));

@@ -1,3 +1,4 @@
+import { playCoinDeltaSfx } from "../audio/coinEconomySfx";
 import Phaser from "phaser";
 import {
   defenseFieldPx,
@@ -261,6 +262,7 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private commitReal(save: SaveGame): void {
+    playCoinDeltaSfx(this, this.realSave.gold, save.gold);
     this.realSave = save;
     this.launch.onSaveChanged(save);
   }
