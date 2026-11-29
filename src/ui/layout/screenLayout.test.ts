@@ -93,7 +93,8 @@ describe("screenLayout", () => {
     expect(chrome.btnY).toBeLessThan(GAME.height);
     expect(chrome.hudBand).toBe(hudBandHeight(0));
     expect(chrome.toggleW).toBeGreaterThan(0);
-    expect(chrome.toggleH).toBeGreaterThan(chrome.toggleW);
+    // Wide, short crested plates (mockup `.tgl`).
+    expect(chrome.toggleW).toBeGreaterThan(chrome.toggleH);
   });
 
   it("spellBarCenterY aligns with bottom HUD strip", () => {
