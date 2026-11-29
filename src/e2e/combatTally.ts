@@ -9,24 +9,37 @@ export type CombatTally = Record<string, { damage: number; hits: number }>;
 /**
  * Spell casts started (by spell id), HP the player regained, and damage to
  * enemies by source: a spell id (its DoTs included), "melee" / "ranged"
- * weapon hits, "proc" (gear on-hit DoTs) or "other".
+ * weapon hits, "proc" (gear on-hit DoTs) or "other". `taken`: hits that
+ * landed on the player (damage after mitigation) and hits an aegis blocked.
  */
 export type CastTally = {
   casts: Record<string, number>;
   healed: number;
   bySource: CombatTally;
+  taken: { damage: number; hits: number; blocked: number };
 };
 
 let tally: CombatTally = {};
 let bySource: CombatTally = {};
 let casts: Record<string, number> = {};
 let healed = 0;
+let taken = { damage: 0, hits: 0, blocked: 0 };
 
 export function resetCombatTally(): void {
   tally = {};
   bySource = {};
   casts = {};
   healed = 0;
+  taken = { damage: 0, hits: 0, blocked: 0 };
+}
+
+/** A hit on the player: `amount` HP lost, or blocked (aegis) when `blocked`. */
+export function recordPlayerHit(amount: number, blocked = false): void {
+  if (blocked) taken.blocked += 1;
+  else if (amount > 0) {
+    taken.damage += amount;
+    taken.hits += 1;
+  }
 }
 
 export function recordSpellCast(spellId: string): void {
@@ -39,7 +52,12 @@ export function recordPlayerHealed(amount: number): void {
 
 /** Copy of the cast / heal tally since the last reset. */
 export function castTally(): CastTally {
-  return { casts: { ...casts }, healed, bySource: structuredClone(bySource) };
+  return {
+    casts: { ...casts },
+    healed,
+    bySource: structuredClone(bySource),
+    taken: { ...taken },
+  };
 }
 
 function add(into: CombatTally, key: string, amount: number): void {

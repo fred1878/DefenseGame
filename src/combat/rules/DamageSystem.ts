@@ -85,7 +85,11 @@ export const STRUCTURE_DAMAGE_SOURCE = "structure";
  * crit.
  */
 function sourceCansCrit(source?: string): boolean {
-  return source !== undefined && source !== "thorns" && source !== "structure";
+  return (
+    source !== undefined &&
+    source !== "thorns" &&
+    source !== STRUCTURE_DAMAGE_SOURCE
+  );
 }
 
 /** Roll crit chance for one enemy hit, including talent bonuses. */

@@ -8,8 +8,10 @@ import {
   footprintTiles,
   isTypeUnlocked,
   maxTier,
+  placementMap,
   rockReservedTiles,
   structureCap,
+  terrainPlacementMap,
   tileKey,
   validatePlacement,
   type PlacementRules,
@@ -237,5 +239,67 @@ describe("placement edge cases", () => {
     const texts = all.map(placementErrorText);
     expect(new Set(texts).size).toBe(all.length);
     for (const t of texts) expect(t.length).toBeGreaterThan(3);
+  });
+});
+
+describe("placementMap (Fortify's unbuildable-tile overlay)", () => {
+  const { cols, rows } = defenseFieldTiles();
+
+  it("matches validatePlacement on every tile, so the overlay never disagrees with a tap", () => {
+    const existing = [{ typeId: "palisade" as const, tileX: 0, tileY: 6 }];
+    for (const typeId of ["palisade", "ballista"] as const) {
+      const map = placementMap(cfg(), SANDBOX, existing, typeId);
+      expect(map).toHaveLength(cols * rows);
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          expect(map[y * cols + x]).toBe(
+            validatePlacement(cfg(), SANDBOX, existing, {
+              typeId,
+              tileX: x,
+              tileY: y,
+              level: 1,
+            }),
+          );
+        }
+      }
+    }
+  });
+
+  it("marks rocks, the hero clearing and the band edge in the terrain map", () => {
+    const map = terrainPlacementMap(cfg(), yard(1));
+    const band = buildBand(cfg(), yard(1));
+    const c = cfg();
+    for (const key of rockReservedTiles()) {
+      const x = key % 1000;
+      const y = Math.floor(key / 1000);
+      if (y < band.rowMin || y > band.rowMax || x >= cols) continue;
+      // The hero clearing is checked first where the two overlap.
+      expect(["rock", "heroClearing"]).toContain(map[y * cols + x]);
+    }
+    expect(map[c.heroClearingRowMin * cols + c.heroClearingColMin]).toBe(
+      "heroClearing",
+    );
+    expect(map[0]).toBe("outOfBand");
+    // Yard 3 widens the band: row buildRowMinYard3 opens up.
+    const wide = terrainPlacementMap(c, yard(3));
+    const row = c.buildRowMinYard3;
+    expect(map.slice(row * cols, (row + 1) * cols)).not.toContain(null);
+    expect(wide.slice(row * cols, (row + 1) * cols)).toContain(null);
+  });
+
+  it("a 2x2 ballista is refused where its footprint would cross a rock or the band edge", () => {
+    const map = placementMap(cfg(), SANDBOX, [], "ballista");
+    const band = buildBand(cfg(), SANDBOX);
+    // Anchored on the last band row its lower half falls outside.
+    expect(map[band.rowMax * cols + 0]).toBe("outOfBand");
+    // Anchored one tile left of a rock tile, its right column hits the rock.
+    const rock = [...rockReservedTiles()].find((k) => {
+      const x = k % 1000;
+      const y = Math.floor(k / 1000);
+      return x > 0 && y >= band.rowMin && y < band.rowMax;
+    })!;
+    const rx = rock % 1000;
+    const ry = Math.floor(rock / 1000);
+    expect(map[ry * cols + rx - 1]).not.toBeNull();
   });
 });

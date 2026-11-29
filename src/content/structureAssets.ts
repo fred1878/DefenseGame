@@ -104,20 +104,25 @@ export const STRUCTURE_TEXTURE = {
   debris: "structure_debris_wood",
 } as const;
 
-/** Body texture for a structure type at a level (1..3); null until its art lands. */
+/** Body texture for a structure type at a level (1..3). Every type has art. */
 export function structureBodyTexture(
   typeId: StructureTypeId,
   level: number,
-): string | null {
-  if (typeId === "palisade") {
-    return STRUCTURE_TEXTURE.palisade[Math.min(2, Math.max(0, level - 1))]!;
+): string {
+  switch (typeId) {
+    case "palisade":
+      return STRUCTURE_TEXTURE.palisade[Math.min(2, Math.max(0, level - 1))]!;
+    case "spike_trap":
+      return STRUCTURE_FX.spikeSheet;
+    case "tar_pit":
+      return "structure_tar_pit";
+    case "powder_keg":
+      return "structure_powder_keg";
+    case "arrow_turret":
+      return STRUCTURE_FX.arrowTurretSheet;
+    case "ballista":
+      return STRUCTURE_FX.ballistaSheet;
   }
-  if (typeId === "spike_trap") return STRUCTURE_FX.spikeSheet;
-  if (typeId === "tar_pit") return "structure_tar_pit";
-  if (typeId === "powder_keg") return "structure_powder_keg";
-  if (typeId === "arrow_turret") return STRUCTURE_FX.arrowTurretSheet;
-  if (typeId === "ballista") return STRUCTURE_FX.ballistaSheet;
-  return null;
 }
 
 /**
@@ -143,10 +148,9 @@ export function structureArtKey(s: {
   hp: number;
   hpMax: number;
   ruined: boolean;
-}): string | null {
+}): string {
   if (s.ruined) return STRUCTURE_TEXTURE.ruin;
   const body = structureBodyTexture(s.typeId, s.level);
-  if (body === null) return null;
   if (s.typeId === "palisade" && s.hp < s.hpMax * STRUCTURE_DAMAGED_HP_SHARE) {
     return STRUCTURE_TEXTURE.damaged;
   }

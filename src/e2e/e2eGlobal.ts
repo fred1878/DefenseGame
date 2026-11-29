@@ -85,6 +85,8 @@ export type DefenseGameE2EApi = {
   getAutoAttackEnabled(): boolean;
   /** Turn the HUD auto attack on or off (Defense only). */
   setAutoAttackEnabled(on: boolean): void;
+  /** Use every ready gear active (e.g. Rally); returns the ids used. */
+  useReadyGearActives(): string[];
   getDefenseWallHp(): number;
   setSpawnPlanComplete(complete?: boolean): void;
   e2eBottomChromeTextureKey(): string | null;
@@ -162,6 +164,8 @@ export type DefenseGameE2EApi = {
   > | null;
   fortifyTapTile(tileX: number, tileY: number): void;
   fortifyArm(typeId: string | null): void;
+  /** Hover the mouse over a field tile while placing (moves the ghost). */
+  fortifyHoverTile(tileX: number, tileY: number): void;
   /** Structures of the running night (hp, alive, position). */
   damageDefenseStructure(uid: string, amount: number): boolean;
   defenseStructureStates(): ReturnType<

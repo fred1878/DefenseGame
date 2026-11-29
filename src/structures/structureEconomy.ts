@@ -8,10 +8,13 @@ import {
   structureCap,
   validatePlacement,
 } from "./placement";
-import type {
-  PlacedStructure,
-  StructureTypeId,
-  StructuresConfig,
+import {
+  freshStats,
+  levelStats,
+  nextPrefixedId,
+  type PlacedStructure,
+  type StructureTypeId,
+  type StructuresConfig,
 } from "./structureTypes";
 
 /** `buildings.json` id of Gravewright's Yard. */
@@ -41,7 +44,7 @@ export function structureBuildCost(
   cfg: StructuresConfig,
   typeId: StructureTypeId,
 ): number {
-  return cfg.types[typeId].levels[0]?.cost ?? 0;
+  return levelStats(cfg.types[typeId], 1).cost;
 }
 
 /** Total gold put into a structure (build + upgrades up to its level). */
@@ -52,28 +55,55 @@ export function structureInvestedGold(
   const levels = cfg.types[s.typeId].levels;
   let sum = 0;
   for (let i = 0; i < Math.min(s.level, levels.length); i++) {
-    sum += levels[i]?.cost ?? 0;
+    sum += levels[i]!.cost;
   }
   return sum;
 }
 
-/** Gold returned when a structure is sold (ruins are worth nothing). */
-export function structureSellRefund(
+/**
+ * How intact a structure is, 0..1: its HP share (solids) and its charge share
+ * (traps, kegs), whichever is lower. Ruins are 0.
+ */
+export function structureCondition(
   cfg: StructuresConfig,
-  s: Pick<PlacedStructure, "typeId" | "level" | "ruined">,
+  s: Pick<PlacedStructure, "typeId" | "level" | "hp" | "charges" | "ruined">,
 ): number {
   if (s.ruined === true) return 0;
-  return Math.floor((structureInvestedGold(cfg, s) * cfg.refundPct) / 100);
+  const def = cfg.types[s.typeId];
+  const stats = levelStats(def, s.level);
+  let frac = 1;
+  if (def.solid && stats.hp > 0) frac = Math.min(frac, s.hp / stats.hp);
+  if (stats.charges !== undefined && stats.charges > 0) {
+    frac = Math.min(frac, (s.charges ?? stats.charges) / stats.charges);
+  }
+  return Math.max(0, Math.min(1, frac));
+}
+
+/**
+ * Gold returned when a structure is sold: `refundPct` of what was invested,
+ * scaled by its condition, so a battered wall or a spent trap is worth less
+ * (selling and rebuilding is never a cheap repair). Ruins are worth nothing.
+ */
+export function structureSellRefund(
+  cfg: StructuresConfig,
+  s: Pick<PlacedStructure, "typeId" | "level" | "hp" | "charges" | "ruined">,
+): number {
+  if (s.ruined === true) return 0;
+  return Math.floor(
+    (structureInvestedGold(cfg, s) *
+      cfg.refundPct *
+      structureCondition(cfg, s)) /
+      100 +
+      1e-9,
+  );
 }
 
 /** First unused `s<N>` uid in the layout. */
 export function nextStructureUid(existing: readonly { uid: string }[]): string {
-  let max = 0;
-  for (const s of existing) {
-    const n = /^s(\d+)$/.exec(s.uid);
-    if (n) max = Math.max(max, Number(n[1]));
-  }
-  return `s${max + 1}`;
+  return nextPrefixedId(
+    "s",
+    existing.map((s) => s.uid),
+  );
 }
 
 function fail(save: SaveGame, message: string): StructureEconomyResult {
@@ -87,7 +117,7 @@ function withStructures(
   return { ...save, defense: { ...save.defense, structures } };
 }
 
-/** Build a new level-1 structure on the base layout. */
+/** Build a new level-1 structure (base layout rules unless `rules` says sandbox). */
 export function placeStructure(
   cfg: StructuresConfig,
   save: SaveGame,
@@ -95,20 +125,22 @@ export function placeStructure(
   tileX: number,
   tileY: number,
   policy?: EconomyPolicy,
+  rules: PlacementRules = baseRules(save),
 ): StructureEconomyResult {
-  if (!isFortifyOpen(save)) return fail(save, "Build the Yard first");
-  const error = validatePlacement(
-    cfg,
-    baseRules(save),
-    save.defense.structures,
-    { typeId, tileX, tileY, level: 1 },
-  );
+  if (!rules.sandbox && !isFortifyOpen(save)) {
+    return fail(save, "Build the Yard first");
+  }
+  const error = validatePlacement(cfg, rules, save.defense.structures, {
+    typeId,
+    tileX,
+    tileY,
+    level: 1,
+  });
   if (error) return fail(save, placementErrorText(error));
   const cost = structureBuildCost(cfg, typeId);
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
   }
-  const level = cfg.types[typeId].levels[0];
   const uid = nextStructureUid(save.defense.structures);
   const placed: PlacedStructure = {
     uid,
@@ -116,8 +148,7 @@ export function placeStructure(
     tileX,
     tileY,
     level: 1,
-    hp: level?.hp ?? 0,
-    ...(level?.charges === undefined ? {} : { charges: level.charges }),
+    ...freshStats(cfg.types[typeId], 1),
   };
   const next = withStructures(save, [...save.defense.structures, placed]);
   return {
@@ -128,7 +159,7 @@ export function placeStructure(
   };
 }
 
-/** Sell a structure for `refundPct` of what was invested in it. */
+/** Sell a structure (see `structureSellRefund`). */
 export function sellStructure(
   cfg: StructuresConfig,
   save: SaveGame,
@@ -155,15 +186,16 @@ export function moveStructure(
   uid: string,
   tileX: number,
   tileY: number,
+  rules: PlacementRules = baseRules(save),
 ): StructureEconomyResult {
   const target = save.defense.structures.find((s) => s.uid === uid);
   if (!target) return fail(save, "Nothing there");
   const others = save.defense.structures.filter((s) => s.uid !== uid);
-  const error = validatePlacement(cfg, baseRules(save), others, {
+  const error = validatePlacement(cfg, rules, others, {
     typeId: target.typeId,
     tileX,
     tileY,
-    level: Math.min(target.level, maxTier(cfg, baseRules(save))),
+    level: Math.min(target.level, maxTier(cfg, rules)),
   });
   if (error) return fail(save, placementErrorText(error));
   const moved = save.defense.structures.map((s) =>
@@ -193,15 +225,18 @@ export function structureRebuildCost(
   return Math.ceil((structureInvestedGold(cfg, s) * pct) / 100);
 }
 
-/** Gold to bring one standing structure back to full HP and charges (ruins: 0, see rebuild). */
+/**
+ * Gold to bring one standing structure back to full HP and charges (ruins: 0,
+ * see rebuild). Never more than selling it and buying it back at the same
+ * level would cost (`invested - refund`), so a repair is never the worse deal.
+ */
 export function structureRepairCost(
   cfg: StructuresConfig,
   s: PlacedStructure,
 ): number {
   if (s.ruined === true) return 0;
   const def = cfg.types[s.typeId];
-  const stats = def.levels[Math.min(def.levels.length, s.level) - 1];
-  if (!stats) return 0;
+  const stats = levelStats(def, s.level);
   let gold = 0;
   if (def.solid && stats.hp > 0) {
     gold += Math.max(0, stats.hp - s.hp) * cfg.repairGoldPerHp;
@@ -212,7 +247,9 @@ export function structureRepairCost(
       (missing / stats.charges) *
       ((structureInvestedGold(cfg, s) * cfg.repairChargePct) / 100);
   }
-  return Math.max(0, Math.ceil(gold - 1e-9));
+  const raw = Math.max(0, Math.ceil(gold - 1e-9));
+  const cap = structureInvestedGold(cfg, s) - structureSellRefund(cfg, s);
+  return Math.min(raw, Math.max(0, cap));
 }
 
 /** Total gold of "Repair all" over the whole base layout. */
@@ -234,15 +271,11 @@ export function repairAllStructures(
   if (!hasEnoughGold(save, cost, policy)) {
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
   }
-  const structures = save.defense.structures.map((s) => {
-    if (s.ruined === true) return s;
-    const def = cfg.types[s.typeId];
-    const stats = def.levels[Math.min(def.levels.length, s.level) - 1];
-    if (!stats) return s;
-    const next: PlacedStructure = { ...s, hp: stats.hp };
-    if (stats.charges !== undefined) next.charges = stats.charges;
-    return next;
-  });
+  const structures = save.defense.structures.map((s) =>
+    s.ruined === true
+      ? s
+      : { ...s, ...freshStats(cfg.types[s.typeId], s.level) },
+  );
   return {
     ok: true,
     save: {
@@ -268,10 +301,11 @@ export function rebuildStructure(
     return fail(save, `Need ${cost}g (have ${save.gold}g)`);
   }
   const def = cfg.types[target.typeId];
-  const stats = def.levels[Math.min(def.levels.length, target.level) - 1];
   const { ruined: _ruined, ...rest } = target;
-  const rebuilt: PlacedStructure = { ...rest, hp: stats?.hp ?? 0 };
-  if (stats?.charges !== undefined) rebuilt.charges = stats.charges;
+  const rebuilt: PlacedStructure = {
+    ...rest,
+    ...freshStats(def, target.level),
+  };
   const structures = save.defense.structures.map((s) =>
     s.uid === uid ? rebuilt : s,
   );
@@ -306,6 +340,7 @@ export function structureUpgradeQuote(
   cfg: StructuresConfig,
   save: SaveGame,
   s: Pick<PlacedStructure, "typeId" | "level" | "ruined">,
+  rules: PlacementRules = baseRules(save),
 ): StructureUpgradeQuote | null {
   if (s.ruined === true) return null;
   const levels = cfg.types[s.typeId].levels;
@@ -314,9 +349,7 @@ export function structureUpgradeQuote(
   const toLevel = s.level + 1;
   const need = yardLevelForTier(cfg, toLevel);
   const blocked =
-    toLevel > maxTier(cfg, baseRules(save))
-      ? `Needs Yard L${need ?? "?"}`
-      : null;
+    toLevel > maxTier(cfg, rules) ? `Needs Yard L${need ?? "?"}` : null;
   return { cost: next.cost, toLevel, blocked };
 }
 
@@ -329,30 +362,29 @@ export function upgradeStructure(
   save: SaveGame,
   uid: string,
   policy?: EconomyPolicy,
+  rules: PlacementRules = baseRules(save),
 ): StructureEconomyResult {
   const target = save.defense.structures.find((s) => s.uid === uid);
   if (!target) return fail(save, "Nothing there");
   if (target.ruined === true) return fail(save, "Rebuild it first");
-  const quote = structureUpgradeQuote(cfg, save, target);
+  const quote = structureUpgradeQuote(cfg, save, target, rules);
   if (!quote) return fail(save, "Already at the top tier");
   if (quote.blocked) return fail(save, quote.blocked);
   if (!hasEnoughGold(save, quote.cost, policy)) {
     return fail(save, `Need ${quote.cost}g (have ${save.gold}g)`);
   }
-  const levels = cfg.types[target.typeId].levels;
-  const from = levels[target.level - 1];
-  const to = levels[quote.toLevel - 1];
+  const def = cfg.types[target.typeId];
+  const from = levelStats(def, target.level);
+  const to = levelStats(def, quote.toLevel);
   const upgraded: PlacedStructure = { ...target, level: quote.toLevel };
-  if (from && to) {
-    if (to.hp > 0) {
-      const frac = from.hp > 0 ? Math.min(1, target.hp / from.hp) : 1;
-      upgraded.hp = Math.max(target.hp, Math.round(to.hp * frac));
-    }
-    if (to.charges !== undefined) {
-      const cur = target.charges ?? from.charges ?? to.charges;
-      const frac = from.charges ? Math.min(1, cur / from.charges) : 1;
-      upgraded.charges = Math.max(cur, Math.round(to.charges * frac));
-    }
+  if (to.hp > 0) {
+    const frac = from.hp > 0 ? Math.min(1, target.hp / from.hp) : 1;
+    upgraded.hp = Math.max(target.hp, Math.round(to.hp * frac));
+  }
+  if (to.charges !== undefined) {
+    const cur = target.charges ?? from.charges ?? to.charges;
+    const frac = from.charges ? Math.min(1, cur / from.charges) : 1;
+    upgraded.charges = Math.max(cur, Math.round(to.charges * frac));
   }
   const structures = save.defense.structures.map((s) =>
     s.uid === uid ? upgraded : s,

@@ -32,9 +32,12 @@ export type StructureLevelStats = {
   rangeWu?: number | undefined;
   /** Ballista minimum range (world units). */
   minRangeWu?: number | undefined;
-  /** Enemies a ballista bolt passes through. */
+  /** Enemies one ballista bolt can hit, in total (3 = the first target plus two more). */
   pierce?: number | undefined;
-  /** Tar pit slow strength (percent). */
+  /**
+   * Tar pit slow strength in percent (0..100), the same unit as the gear and
+   * talent `slowPct` fields (`spells.json` `slowPct` is a 0..1 fraction).
+   */
   slowPct?: number | undefined;
   /** Tar pit slow duration (ms, refreshed while inside). */
   slowMs?: number | undefined;
@@ -58,7 +61,7 @@ export type StructureDef = {
   levels: StructureLevelStats[];
   /** Powder keg: hero hit multiplier on detonation. */
   heroDetonateMul?: number | undefined;
-  /** Consumed on use; rebuy costs this percent of the base price. */
+  /** Consumed on use; rebuying it costs this percent of the gold invested in it (build + upgrades). */
   rebuyPct?: number | undefined;
 };
 
@@ -69,10 +72,11 @@ export type BreachConfig = {
   detourScale: number;
   /** HP the per-enemy threshold is defined against (palisade L1). */
   referenceHp: number;
-  fixedCells: number;
-  /** Nav cells a straight crossing of one structure touches. */
-  cellsAcross: number;
-  /** Commit-hysteresis: switch target only when the alternative costs less than this ratio. */
+  /**
+   * Sticky bash target: the structure an enemy is already committed to costs
+   * this share of its price on later replans. One-sided: an enemy walking
+   * around gets no matching bonus for staying on its detour.
+   */
   hysteresis: number;
   /** Sunk-cost multiplier while the enemy is mid-swing on its target. */
   committedDiscount: number;
@@ -107,6 +111,8 @@ export type StructuresConfig = {
   maxSavedLayouts: number;
   layoutNameMaxLen: number;
   sandboxMaxStructures: number;
+  /** Flight speed of arrow-turret and ballista bolts (WU/s); hero gear and talents never change it. */
+  turretBoltSpeedWu: number;
   breach: BreachConfig;
   types: Record<StructureTypeId, StructureDef>;
 };
@@ -123,7 +129,7 @@ export type PlacedStructure = {
   hp: number;
   /** Trap/keg uses left; undefined for structures without charges. */
   charges?: number | undefined;
-  /** Destroyed last night: shown as a ruin, rebuildable for `ruinRebuildPct` of the base cost. */
+  /** Destroyed last night: shown as a ruin, rebuildable for `ruinRebuildPct` (kegs: `rebuyPct`) of the gold invested. */
   ruined?: boolean | undefined;
 };
 
@@ -144,6 +150,40 @@ export type SaveDefense = {
   structures: PlacedStructure[];
   layouts: SavedLayout[];
 };
+
+/**
+ * Stats row for a level, clamped to 1..levels.length (config validation
+ * guarantees exactly three rows). The one level lookup every caller uses.
+ */
+export function levelStats(
+  def: Pick<StructureDef, "levels">,
+  level: number,
+): StructureLevelStats {
+  const i = Math.min(def.levels.length, Math.max(1, Math.floor(level) || 1));
+  return def.levels[i - 1]!;
+}
+
+/** HP and charges of a brand-new (or fully repaired / rebuilt) structure at `level`. */
+export function freshStats(
+  def: Pick<StructureDef, "levels">,
+  level: number,
+): { hp: number; charges?: number } {
+  const stats = levelStats(def, level);
+  return stats.charges === undefined
+    ? { hp: stats.hp }
+    : { hp: stats.hp, charges: stats.charges };
+}
+
+/** First unused `<prefix><N>` id among `items` (structure uids `s<N>`, layout ids `l<N>`). */
+export function nextPrefixedId(prefix: string, ids: Iterable<string>): string {
+  const re = new RegExp(`^${prefix}(\\d+)$`);
+  let max = 0;
+  for (const id of ids) {
+    const n = re.exec(id);
+    if (n) max = Math.max(max, Number(n[1]));
+  }
+  return `${prefix}${max + 1}`;
+}
 
 /** Which layout an Endless / Wave Planner run starts with (debug modes). */
 export type DefenseLayoutRef = { kind: "base" } | { kind: "saved"; id: string };
