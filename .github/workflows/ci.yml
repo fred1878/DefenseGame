@@ -164,7 +164,10 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Economy sim (fixed-seed bands, advisory)
-        run: npm run sim:bands
+        # ubuntu-24.04 has 4 vCPUs: strategies come off one shared queue, so
+        # the sweep splits across all of them instead of taking ~95 s on one
+        # thread (measured 1.8x at --jobs 2 on a 2-core box).
+        run: npm run sim:bands -- --jobs 4
       - name: Upload economy sim report
         if: always()
         uses: actions/upload-artifact@v5
