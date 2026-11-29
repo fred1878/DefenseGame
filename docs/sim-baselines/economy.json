@@ -371,16 +371,16 @@
       "finishedPct": 100,
       "nightsPlayedP50": 21,
       "lossesP50": 1,
-      "totalEarnedP50": 3441,
-      "totalSalesP50": 1167,
-      "totalSpentGearP50": 1461,
+      "totalEarnedP50": 3413,
+      "totalSalesP50": 1212,
+      "totalSpentGearP50": 1737,
       "totalSpentWallP50": 680,
-      "finalGoldP50": 83,
-      "finalAvgItemLevelP50": 13.727272727272727,
-      "finalPowerRatioP50": 2.4348546880319355,
-      "deficitPct": 48.26498422712934,
-      "purchasingPowerP50": 1.676923076923077,
-      "lateLossPct": 67.6470588235294
+      "finalGoldP50": 80,
+      "finalAvgItemLevelP50": 14.222222222222221,
+      "finalPowerRatioP50": 2.8699669769175906,
+      "deficitPct": 49.12280701754386,
+      "purchasingPowerP50": 1.68,
+      "lateLossPct": 64.81481481481481
     }
   }
 }

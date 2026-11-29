@@ -188,8 +188,16 @@ structures.breach.structureDmgMul=2` works there too. Endless and Wave Planner
 are debug modes and are not simulated. `nights.csv` has `spentStructures`,
 `yardLevel`, `structureCount` and `structureKillPct` columns.
 
+Structure prices are the halved ones (`structures.json` costs and the Yard's
+15 / 45 / 90). The sim prices repair with the game's own rules
+(`structureRepairCost` on a worn copy, `structureRebuildCost` for kegs, i.e.
+`rebuyPct` of the gold invested), caps and tiers with `structureCap` /
+`maxTier`, so it cannot drift from Fortify.
+
 The fixed-seed band file (`docs/sim-baselines/economy.json`) includes the
-`fortifier` strategy (recorded with `--runs 60 --seed 1`); other strategies' bands are unchanged by structures.
+`fortifier` strategy (recorded with `--runs 60 --seed 1`, re-recorded after the
+price cut: final power ratio p50 2.43 -> 2.87, gear spend 1461 -> 1737); other
+strategies' bands are unchanged by structures.
 
 ### Talents
 
