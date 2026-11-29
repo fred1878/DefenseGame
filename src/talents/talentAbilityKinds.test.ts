@@ -1,0 +1,328 @@
+import { describe, expect, it } from "vitest";
+import { normalizeTalents } from "../core/data/normalizeTalents";
+import { abilityAtRank, talentAbilities } from "./talentLogic";
+import { abilityLine, formatModifierValue, modifierLine } from "./talentText";
+import type { TalentAbility } from "./talentTypes";
+
+/** One sample of every ability kind (values picked to read clearly). */
+const SAMPLES: TalentAbility[] = [
+  { kind: "wideArcStacks", pctPerStack: 5, maxStacks: 4, ms: 4000 },
+  { kind: "sweepingStrikes", chancePct: 15 },
+  { kind: "riposte", windowMs: 500, cooldownMs: 2000, stunMs: 400 },
+  { kind: "riposteWard", invulnMs: 300 },
+  { kind: "hangOn", maxMultiplier: 1.5 },
+  { kind: "heavyBlow", chancePct: 10, multiplier: 1.5 },
+  { kind: "flurryStacks", pctPerStack: 2, maxStacks: 5, ms: 4000 },
+  { kind: "crushingBlow", knockbackPct: 40 },
+  { kind: "momentumStacks", pctPerStack: 3, maxStacks: 5, ms: 6000 },
+  { kind: "bloodthirst", hpPerKill: 2 },
+  { kind: "spellEcho", chancePct: 10, powerPct: 50, chain: true },
+  {
+    kind: "stillness",
+    rampMs: 3000,
+    maxSpellDamagePct: 20,
+    lightningKnockbackPct: 30,
+  },
+  { kind: "combustion", critChancePct: 2, critDamagePct: 5 },
+  { kind: "spellCritBurn", dps: 4 },
+  { kind: "powderKeg", damage: 30, fuseMs: 1500, radiusWu: 60 },
+  { kind: "damageVsControlPct", pct: 8 },
+  { kind: "critVsControlPct", pct: 6 },
+  { kind: "empoweredBomb", cooldownMs: 8000, multiplier: 2 },
+  { kind: "rewind", windowMs: 3000, wardMs: 1000 },
+  { kind: "refuseDeath", hpFloor: 1, wardMs: 1500 },
+  { kind: "stillField", stillMs: 1000, multiplier: 2 },
+  { kind: "timeStop", cooldownMs: 20000, radiusWu: 120, stunMs: 2000 },
+  { kind: "movingSpeed", rampMs: 2000, minPct: 4, maxPct: 12 },
+  { kind: "cooldownReset", cooldownMs: 30000 },
+  { kind: "enemyPhase" },
+  { kind: "dodgeHit", chancePct: 5 },
+  { kind: "reflectIgnoredHit", stunMs: 500 },
+  { kind: "stunDurationDouble", chancePct: 10, multiplier: 2 },
+  {
+    kind: "slowTrail",
+    dropMs: 250,
+    lifeMs: 2000,
+    radiusWu: 30,
+    slowPct: 25,
+    ms: 1000,
+  },
+  { kind: "slowStrength", pctPerRank: 5, aoeRadiusPct: 10 },
+  { kind: "lineStun", chancePct: 10, stunMs: 600, widthWu: 20, lengthWu: 80 },
+];
+
+/** Catalog with one node per ability (maxRank 2, all in station I). */
+function catalogFor(abilities: TalentAbility[]) {
+  return normalizeTalents({
+    config: {
+      pointsPerNightWon: 1,
+      pointsPerNightLost: 0,
+      startingPoints: 0,
+      rowGates: [0],
+      treeCap: 200,
+      capstoneAttunement: 0,
+      pactGates: [1],
+      freeResetAfterLoss: false,
+    },
+    trees: [
+      {
+        id: "a",
+        name: "Alpha",
+        icon: "sword",
+        attunement: [{}, {}, {}],
+        nodes: abilities.map((ability, i) => ({
+          id: `n${i}`,
+          name: `n${i}`,
+          icon: "sword",
+          station: 1,
+          maxRank: 2,
+          description: "Test.",
+          perRank: { abilities: [ability] },
+        })),
+      },
+    ],
+    pacts: [],
+  });
+}
+
+function learnedAt(abilities: TalentAbility[], rank: number) {
+  const catalog = catalogFor(abilities);
+  const ranks = Object.fromEntries(abilities.map((_, i) => [`n${i}`, rank]));
+  return talentAbilities(catalog, { ranks, earned: 999 });
+}
+
+const byKind = (kind: TalentAbility["kind"]) =>
+  SAMPLES.find((a) => a.kind === kind)!;
+
+describe("abilityAtRank", () => {
+  it("returns the ability unchanged at rank 1", () => {
+    for (const a of SAMPLES) expect(abilityAtRank(a, 1)).toBe(a);
+  });
+
+  it("scales only chances, per-stack and per-rank values", () => {
+    expect(abilityAtRank(byKind("heavyBlow"), 3)).toEqual({
+      kind: "heavyBlow",
+      chancePct: 30,
+      multiplier: 1.5,
+    });
+    expect(abilityAtRank(byKind("damageVsControlPct"), 2)).toEqual({
+      kind: "damageVsControlPct",
+      pct: 16,
+    });
+    expect(abilityAtRank(byKind("critVsControlPct"), 2)).toEqual({
+      kind: "critVsControlPct",
+      pct: 12,
+    });
+    expect(abilityAtRank(byKind("dodgeHit"), 2)).toEqual({
+      kind: "dodgeHit",
+      chancePct: 10,
+    });
+    expect(abilityAtRank(byKind("stunDurationDouble"), 2)).toMatchObject({
+      chancePct: 20,
+      multiplier: 2,
+    });
+    expect(abilityAtRank(byKind("lineStun"), 2)).toMatchObject({
+      chancePct: 20,
+      stunMs: 600,
+      widthWu: 20,
+    });
+    expect(abilityAtRank(byKind("movingSpeed"), 2)).toMatchObject({
+      minPct: 4,
+      maxPct: 24,
+    });
+    expect(abilityAtRank(byKind("slowStrength"), 3)).toMatchObject({
+      pctPerRank: 15,
+      aoeRadiusPct: 10,
+    });
+  });
+
+  it("leaves durations, damage and cooldowns alone", () => {
+    for (const kind of [
+      "powderKeg",
+      "timeStop",
+      "rewind",
+      "combustion",
+      "enemyPhase",
+    ] as const) {
+      expect(abilityAtRank(byKind(kind), 3)).toEqual(byKind(kind));
+    }
+  });
+});
+
+describe("talentAbilities (every kind)", () => {
+  it("turns each learned node ability into its runtime shape", () => {
+    const out = learnedAt(SAMPLES, 1);
+    expect(out).toEqual({
+      wideArc: { pctPerStack: 5, maxStacks: 4, ms: 4000 },
+      sweeping: { chancePct: 15 },
+      riposte: { windowMs: 500, cooldownMs: 2000, stunMs: 400 },
+      riposteWardMs: 300,
+      hangOn: { maxMultiplier: 1.5 },
+      heavyBlow: { chancePct: 10, multiplier: 1.5 },
+      flurry: { pctPerStack: 2, maxStacks: 5, ms: 4000 },
+      crushingBlow: { knockbackPct: 40 },
+      momentum: { pctPerStack: 3, maxStacks: 5, ms: 6000 },
+      bloodthirst: { hpPerKill: 2 },
+      spellEcho: { chancePct: 10, powerPct: 50, chain: true },
+      stillness: {
+        rampMs: 3000,
+        maxSpellDamagePct: 20,
+        lightningKnockbackPct: 30,
+      },
+      combustion: { critChancePct: 2, critDamagePct: 5 },
+      spellCritBurn: { dps: 4 },
+      powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
+      damageVsControlPct: 8,
+      critVsControlPct: 6,
+      empoweredBomb: { cooldownMs: 8000, multiplier: 2 },
+      rewind: { windowMs: 3000, wardMs: 1000 },
+      refuseDeath: { hpFloor: 1, wardMs: 1500 },
+      stillField: { stillMs: 1000, multiplier: 2 },
+      timeStop: { cooldownMs: 20000, radiusWu: 120, stunMs: 2000 },
+      movingSpeed: { rampMs: 2000, minPct: 4, maxPct: 12 },
+      cooldownReset: { cooldownMs: 30000 },
+      enemyPhase: true,
+      dodge: { chancePct: 5 },
+      reflectIgnoredHit: { stunMs: 500 },
+      stunDouble: { chancePct: 10, multiplier: 2 },
+      slowTrail: {
+        dropMs: 250,
+        lifeMs: 2000,
+        radiusWu: 30,
+        slowPct: 25,
+        ms: 1000,
+      },
+      slowStrength: { pct: 5, aoeRadiusPct: 10 },
+      lineStun: { chancePct: 10, stunMs: 600, widthWu: 20, lengthWu: 80 },
+    });
+  });
+
+  it("scales chances by rank 2 and keeps flat values", () => {
+    const out = learnedAt(SAMPLES, 2);
+    expect(out.heavyBlow).toEqual({ chancePct: 20, multiplier: 1.5 });
+    expect(out.dodge).toEqual({ chancePct: 10 });
+    expect(out.movingSpeed).toEqual({ rampMs: 2000, minPct: 4, maxPct: 24 });
+    expect(out.slowStrength).toEqual({ pct: 10, aoeRadiusPct: 10 });
+    expect(out.powderKeg).toEqual({ damage: 30, fuseMs: 1500, radiusWu: 60 });
+  });
+
+  it("clamps the moving speed floor to its ceiling", () => {
+    const out = learnedAt(
+      [{ kind: "movingSpeed", rampMs: 1000, minPct: 20, maxPct: 10 }],
+      1,
+    );
+    expect(out.movingSpeed).toEqual({ rampMs: 1000, minPct: 10, maxPct: 10 });
+  });
+
+  it("stacks repeated abilities from separate nodes", () => {
+    const out = learnedAt(
+      [
+        { kind: "wideArcStacks", pctPerStack: 5, maxStacks: 4, ms: 4000 },
+        { kind: "wideArcStacks", pctPerStack: 3, maxStacks: 6, ms: 2000 },
+        { kind: "flurryStacks", pctPerStack: 2, maxStacks: 5, ms: 4000 },
+        { kind: "flurryStacks", pctPerStack: 1, maxStacks: 3, ms: 5000 },
+        { kind: "momentumStacks", pctPerStack: 3, maxStacks: 5, ms: 6000 },
+        { kind: "momentumStacks", pctPerStack: 2, maxStacks: 8, ms: 1000 },
+        { kind: "sweepingStrikes", chancePct: 60 },
+        { kind: "sweepingStrikes", chancePct: 60 },
+        { kind: "heavyBlow", chancePct: 70, multiplier: 1.5 },
+        { kind: "heavyBlow", chancePct: 70, multiplier: 2 },
+        { kind: "riposte", windowMs: 500, cooldownMs: 2000, stunMs: 400 },
+        { kind: "riposte", windowMs: 900, cooldownMs: 100, stunMs: 900 },
+        { kind: "riposteWard", invulnMs: 300 },
+        { kind: "riposteWard", invulnMs: 200 },
+        { kind: "hangOn", maxMultiplier: 1.5 },
+        { kind: "hangOn", maxMultiplier: 1.2 },
+        { kind: "crushingBlow", knockbackPct: 40 },
+        { kind: "crushingBlow", knockbackPct: 25 },
+        { kind: "bloodthirst", hpPerKill: 2 },
+        { kind: "bloodthirst", hpPerKill: 3 },
+        { kind: "spellEcho", chancePct: 60, powerPct: 50 },
+        { kind: "spellEcho", chancePct: 60, powerPct: 25, chain: true },
+        { kind: "slowStrength", pctPerRank: 5, aoeRadiusPct: 10 },
+        { kind: "slowStrength", pctPerRank: 4, aoeRadiusPct: 30 },
+      ],
+      1,
+    );
+    expect(out.wideArc).toEqual({ pctPerStack: 8, maxStacks: 6, ms: 4000 });
+    expect(out.flurry).toEqual({ pctPerStack: 3, maxStacks: 5, ms: 5000 });
+    expect(out.momentum).toEqual({ pctPerStack: 5, maxStacks: 8, ms: 6000 });
+    expect(out.sweeping).toEqual({ chancePct: 100 });
+    expect(out.heavyBlow).toEqual({ chancePct: 100, multiplier: 2 });
+    // The first riposte wins; later ones don't override it.
+    expect(out.riposte).toEqual({
+      windowMs: 500,
+      cooldownMs: 2000,
+      stunMs: 400,
+    });
+    expect(out.riposteWardMs).toBe(300);
+    expect(out.hangOn).toEqual({ maxMultiplier: 1.5 });
+    expect(out.crushingBlow).toEqual({ knockbackPct: 40 });
+    expect(out.bloodthirst).toEqual({ hpPerKill: 5 });
+    expect(out.spellEcho).toEqual({
+      chancePct: 100,
+      powerPct: 75,
+      chain: true,
+    });
+    expect(out.slowStrength).toEqual({ pct: 9, aoeRadiusPct: 30 });
+  });
+});
+
+describe("abilityLine (every kind)", () => {
+  it("describes every ability kind in one non-empty line", () => {
+    const lines = SAMPLES.map((a) => abilityLine(a));
+    for (const line of lines) {
+      expect(line.length).toBeGreaterThan(0);
+      expect(line).not.toMatch(/undefined|NaN/);
+    }
+    expect(new Set(lines).size).toBe(lines.length);
+  });
+
+  it("reads numbers and seconds the way the panel shows them", () => {
+    expect(abilityLine(byKind("spellEcho"))).toBe(
+      "10% chance a spell repeats at 50% power · echoes can echo",
+    );
+    expect(abilityLine(byKind("powderKeg"))).toBe(
+      "A crit leaves a keg that detonates after 1.5 s for 30 damage",
+    );
+    expect(abilityLine(byKind("movingSpeed"))).toBe(
+      "+4–12% move speed while moving · max after 2 s",
+    );
+    expect(abilityLine(byKind("enemyPhase"))).toBe("You pass through enemies");
+    expect(abilityLine(byKind("empoweredBomb"))).toBe(
+      "Every 8 s the next bomb deals 200% damage",
+    );
+    expect(abilityLine(byKind("lineStun"))).toBe(
+      "10% chance to stun for 0.6 s · also stuns a 20 wide, 80 long line behind",
+    );
+  });
+});
+
+describe("modifier lines for element and spell stats", () => {
+  it("labels element and spell damage, and shows cooldowns as reductions", () => {
+    expect(
+      modifierLine({ stat: "elementDamagePct", element: "fire", value: 10 }),
+    ).toBe("+10% Fire damage");
+    const spellDmg = modifierLine({
+      stat: "spellDamagePct",
+      spell: "fireball",
+      value: 5,
+    } as never);
+    expect(spellDmg).toMatch(/^\+5% .+ damage$/);
+    const spellCd = modifierLine({
+      stat: "spellCooldownPct",
+      spell: "fireball",
+      value: -10,
+    } as never);
+    expect(spellCd).toMatch(/^\+10% .+ cooldown$/);
+  });
+
+  it("prints a bare zero without a sign", () => {
+    expect(
+      formatModifierValue(
+        { stat: "elementDamagePct", element: "fire", value: 0 },
+        0,
+      ),
+    ).toBe("0%");
+  });
+});

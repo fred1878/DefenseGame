@@ -1,99 +1,137 @@
 import type Phaser from "phaser";
-import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import type { SafeInsets } from "../layout/screenLayoutCore";
 
-/** Town HUD layout: title/status block, header buttons, action stack, building grid. */
+/**
+ * Town HUD layout (540-wide logical px): the gothic top bar holds the title row
+ * (title, update / fullscreen icons, gold purse), the night plate and the status
+ * lines, all inside the bar's framed box; the bottom bar holds the town level,
+ * the growth bar and the Debug / Talents / Gear buttons.
+ */
 
-/** Title row in the gothic top bar, under the Fullscreen / Reset buttons. */
-const TOWN_TITLE_Y = 60;
-const TOWN_STATUS_TOP_Y = 76;
+/** Gothic top bar height; its framed box spans y 20–129 at this height. */
+export const TOWN_TOP_BAR_H = 164;
+/** Inner padding from the top bar frame's right edge (x 515) to the purse. */
+const HEADER_RIGHT_X = 505;
+const TOWN_TITLE_Y = 44;
+const TOWN_STATUS_TOP_Y = 79;
 
-/** Town scene title centre Y (`Town — Day`, left of the gold pill). */
+/** Gold purse in the title row (right edge at x 505). */
+export const TOWN_PURSE = { width: 110, height: 32 } as const;
+/** Square iron icon buttons in the title row (fullscreen, native update). */
+export const TOWN_HEADER_ICON = 32;
+const HEADER_ICON_GAP = 8;
+const HEADER_ICON_STEP = TOWN_HEADER_ICON + 6;
+
+/** Night plate under the title (gold-trim plate, x 34, y 70). */
+export const TOWN_NIGHT_PLATE = {
+  x: 34,
+  y: 70,
+  width: 136,
+  height: 46,
+} as const;
+
+/** Bottom-bar menu buttons: gold slot + label plate (Talents, Gear), iron Debug cog. */
+export const TOWN_MENU_BUTTON = {
+  height: 48,
+  slot: 48,
+  gearWidth: 116,
+  talentsWidth: 136,
+  gap: 12,
+  rightInset: 26,
+  bottomInset: 4,
+  debugSize: 40,
+  debugLeftInset: 20,
+} as const;
+
+/** Town scene title centre Y (`Town — Day`, left of the header icons and purse). */
 export function townTitleY(): number {
   return TOWN_TITLE_Y;
 }
 
-/** Top of the status lines (origin 0, 0), just under the title. */
+/** Top of the status lines (origin 0, 0), beside the night plate. */
 export function townStatusTextTopY(): number {
   return TOWN_STATUS_TOP_Y;
 }
 
-export function townFullscreenButtonPosition(
-  _scene: Phaser.Scene,
-  safe: SafeInsets,
-  width: number,
-  height: number,
-): { x: number; y: number } {
+/** Status lines start right of the night plate. */
+export function townStatusTextX(): number {
+  return TOWN_NIGHT_PLATE.x + TOWN_NIGHT_PLATE.width + 14;
+}
+
+/** Status word-wrap width: from the status x to the header's right padding. */
+export function townStatusWrapWidth(): number {
+  return HEADER_RIGHT_X - townStatusTextX();
+}
+
+/** Gold purse top-left (title row, right-aligned to the header padding). */
+export function townPursePosition(): { x: number; y: number } {
   return {
-    x: safe.left + width / 2,
-    y: safe.top + height / 2,
+    x: HEADER_RIGHT_X - TOWN_PURSE.width,
+    y: TOWN_TITLE_Y - TOWN_PURSE.height / 2,
   };
 }
 
-export function townResetSaveButtonPosition(
-  scene: Phaser.Scene,
-  safe: SafeInsets,
-  width: number,
-  height: number,
-): { x: number; y: number } {
+/** Fullscreen icon centre: title row, just left of the gold purse. */
+export function townFullscreenButtonPosition(): { x: number; y: number } {
   return {
-    x: scene.scale.width - safe.right - width / 2,
-    y: safe.top + height / 2,
+    x: townPursePosition().x - HEADER_ICON_GAP - TOWN_HEADER_ICON / 2,
+    y: TOWN_TITLE_Y,
   };
 }
 
-/**
- * Native-only "Check for update" button, stacked under the fullscreen
- * control in the top-left so it does not appear in the web town layout.
- */
-export function townUpdateButtonPosition(
-  scene: Phaser.Scene,
-  safe: SafeInsets,
-  _width: number,
-  height: number,
-  fullscreenWidth: number,
-  fullscreenHeight: number,
-): { x: number; y: number } {
-  const fs = townFullscreenButtonPosition(
-    scene,
-    safe,
-    fullscreenWidth,
-    fullscreenHeight,
+/** Native-only "Check for update" icon centre: left of the fullscreen icon. */
+export function townUpdateButtonPosition(): { x: number; y: number } {
+  const fs = townFullscreenButtonPosition();
+  return { x: fs.x - HEADER_ICON_STEP, y: fs.y };
+}
+
+function menuRowCenterY(scene: Phaser.Scene, safe: SafeInsets): number {
+  return (
+    scene.scale.height -
+    safe.bottom -
+    TOWN_MENU_BUTTON.bottomInset -
+    TOWN_MENU_BUTTON.height / 2
   );
-  const gap = scaleUiY(8);
-  return {
-    x: fs.x,
-    y: fs.y + fullscreenHeight / 2 + gap + height / 2,
-  };
 }
 
-/** Town: bottom-left debug (away from action stack). */
+/** Town: bottom-left Debug cog centre. */
 export function debugButtonPosition(
   scene: Phaser.Scene,
   safe: SafeInsets,
 ): { x: number; y: number } {
-  const margin = scaleUiX(12);
   return {
-    x: margin + safe.left + scaleUiX(44),
-    y: scene.scale.height - margin - safe.bottom - scaleUiY(12),
+    x:
+      safe.left +
+      TOWN_MENU_BUTTON.debugLeftInset +
+      TOWN_MENU_BUTTON.debugSize / 2,
+    y: menuRowCenterY(scene, safe),
   };
 }
-/** Town: bottom-right Gear button (mirrors Debug). */
+
+/** Town: bottom-right Gear button centre (slot + label plate). */
 export function townGearButtonPosition(
   scene: Phaser.Scene,
   safe: SafeInsets,
 ): { x: number; y: number } {
-  const margin = scaleUiX(12);
   return {
-    x: scene.scale.width - margin - safe.right - scaleUiX(44),
-    y: scene.scale.height - margin - safe.bottom - scaleUiY(12),
+    x:
+      scene.scale.width -
+      safe.right -
+      TOWN_MENU_BUTTON.rightInset -
+      TOWN_MENU_BUTTON.gearWidth / 2,
+    y: menuRowCenterY(scene, safe),
   };
 }
-/** Talents button: just left of the Gear button (bottom-right). */
+
+/** Talents button centre: just left of the Gear button. */
 export function townTalentsButtonPosition(
   scene: Phaser.Scene,
   safe: SafeInsets,
 ): { x: number; y: number } {
   const gear = townGearButtonPosition(scene, safe);
-  return { x: gear.x - scaleUiX(88) - scaleUiX(10), y: gear.y };
+  const gearLeft = gear.x - TOWN_MENU_BUTTON.gearWidth / 2;
+  return {
+    x: gearLeft - TOWN_MENU_BUTTON.gap - TOWN_MENU_BUTTON.talentsWidth / 2,
+    y: gear.y,
+  };
 }
