@@ -1,0 +1,220 @@
+// Injected into the page (Playwright addInitScript) by render-audit.mjs.
+// Counts WebGL / Canvas2D calls and Phaser per-frame churn; measure-only.
+(() => {
+  const P = {
+    frame: null,
+    frames: [],
+    recording: false,
+    forceCanvas: window.__PERF_FORCE_CANVAS__ === true,
+    sync: window.__PERF_SYNC__ === true,
+  };
+  window.__PERF__ = P;
+  const zero = () => ({
+    draw: 0, // drawElements/drawArrays(+Instanced)
+    bindTexture: 0,
+    useProgram: 0,
+    bindFramebuffer: 0,
+    texUpload: 0, // texImage2D/texSubImage2D
+    texUploadPx: 0,
+    blendChange: 0,
+    stencil: 0,
+    scissor: 0,
+    bufferData: 0,
+    c2dDrawImage: 0, // on the game canvas
+    c2dOtherDraw: 0, // fill/stroke rect/path on the game canvas
+    offscreenDraw: 0, // any 2D draw on other canvases (text, baking)
+    fillText: 0,
+    textUpdate: 0, // Phaser Text.updateText (canvas re-raster)
+    setText: 0,
+    setTextChanged: 0,
+    gfxClear: 0, // Graphics.clear
+    gfxCmds: 0, // Graphics path commands queued
+    added: 0, // GameObjectFactory calls
+    destroyed: 0,
+  });
+  P.zero = zero;
+  P.frame = zero();
+
+  if (P.forceCanvas) {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+      if (/webgl/i.test(String(type))) return null;
+      return orig.call(this, type, ...rest);
+    };
+  }
+
+  const wrap = (proto, name, fn) => {
+    if (!proto || typeof proto[name] !== "function") return;
+    const orig = proto[name];
+    proto[name] = function (...args) {
+      if (P.frame) fn.call(this, args);
+      return orig.apply(this, args);
+    };
+  };
+  for (const GL of [window.WebGLRenderingContext, window.WebGL2RenderingContext]) {
+    if (!GL) continue;
+    const p = GL.prototype;
+    for (const n of ["drawElements", "drawArrays", "drawElementsInstanced", "drawArraysInstanced"])
+      wrap(p, n, () => P.frame.draw++);
+    wrap(p, "bindTexture", () => P.frame.bindTexture++);
+    wrap(p, "useProgram", () => P.frame.useProgram++);
+    wrap(p, "bindFramebuffer", () => P.frame.bindFramebuffer++);
+    wrap(p, "texImage2D", (a) => {
+      P.frame.texUpload++;
+      const src = a[a.length - 1];
+      if (src && src.width) P.frame.texUploadPx += src.width * src.height;
+      else if (typeof a[3] === "number" && typeof a[4] === "number") P.frame.texUploadPx += a[3] * a[4];
+    });
+    wrap(p, "texSubImage2D", () => P.frame.texUpload++);
+    wrap(p, "blendFunc", () => P.frame.blendChange++);
+    wrap(p, "blendFuncSeparate", () => P.frame.blendChange++);
+    wrap(p, "stencilFunc", () => P.frame.stencil++);
+    wrap(p, "scissor", () => P.frame.scissor++);
+    wrap(p, "bufferData", () => P.frame.bufferData++);
+  }
+  const C2 = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
+  const isGame = (ctx) => ctx.canvas && ctx.canvas.parentElement && ctx.canvas.parentElement.id === "game";
+  wrap(C2, "drawImage", function () {
+    if (isGame(this)) P.frame.c2dDrawImage++;
+    else P.frame.offscreenDraw++;
+  });
+  for (const n of ["fillRect", "strokeRect", "fill", "stroke", "putImageData"])
+    wrap(C2, n, function () {
+      if (isGame(this)) P.frame.c2dOtherDraw++;
+      else P.frame.offscreenDraw++;
+    });
+  for (const n of ["fillText", "strokeText"]) wrap(C2, n, () => P.frame.fillText++);
+
+  /** Called once the game exists: hook Phaser prototypes and the step events. */
+  P.attach = (game) => {
+    if (P.game) return;
+    P.game = game;
+    const scene = game.scene.getScenes(false)[0];
+    const fac = Object.getPrototypeOf(scene.add);
+    for (const n of Object.getOwnPropertyNames(fac)) {
+      if (["constructor", "existing", "boot", "start", "shutdown", "destroy"].includes(n)) continue;
+      if (typeof fac[n] === "function") wrap(fac, n, () => P.frame.added++);
+    }
+    const t = scene.make.text({ add: false, text: "" });
+    const TP = Object.getPrototypeOf(t);
+    wrap(TP, "updateText", () => P.frame.textUpdate++);
+    wrap(TP, "setText", function (a) {
+      P.frame.setText++;
+      const v = Array.isArray(a[0]) ? a[0].join("\n") : String(a[0] ?? "");
+      if (v !== this._text) P.frame.setTextChanged++;
+    });
+    t.destroy();
+    const g = scene.make.graphics({}, false);
+    const GP = Object.getPrototypeOf(g);
+    wrap(GP, "clear", () => P.frame.gfxClear++);
+    for (const n of ["fillRect", "strokeRect", "fillCircle", "strokeCircle", "lineBetween", "fillRoundedRect", "strokeRoundedRect", "fillPoints", "strokePoints", "fillTriangle", "arc", "lineTo"])
+      wrap(GP, n, () => P.frame.gfxCmds++);
+    let proto = GP;
+    while (proto && !Object.prototype.hasOwnProperty.call(proto, "destroy")) proto = Object.getPrototypeOf(proto);
+    g.destroy();
+    if (proto) wrap(proto, "destroy", () => P.frame.destroyed++);
+
+    let t0 = 0, tUpd = 0, tPreR = 0, lastRaf = 0;
+    game.events.on("prestep", (time) => {
+      t0 = performance.now();
+      P.raf = lastRaf ? time - lastRaf : 0;
+      lastRaf = time;
+    });
+    game.events.on("poststep", () => (tUpd = performance.now()));
+    game.events.on("prerender", () => (tPreR = performance.now()));
+    game.events.on("postrender", () => {
+      const cpuEnd = performance.now();
+      // Optional: block on the GPU (1px readback) so software-GL raster cost
+      // shows up in the frame time instead of being deferred to the GPU process.
+      let syncMs = 0;
+      if (P.sync && P.recording) {
+        const gl = game.renderer.gl;
+        if (gl) {
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, P.px ?? (P.px = new Uint8Array(4)));
+          syncMs = performance.now() - cpuEnd;
+        }
+      }
+      const end = cpuEnd;
+      if (P.recording) {
+        const f = P.frame;
+        f.updateMs = tUpd - t0;
+        f.renderMs = end - tPreR;
+        f.stepMs = end - t0;
+        f.rafMs = P.raf;
+        f.gpuSyncMs = syncMs;
+        f.rendererDrawCount = game.renderer.drawCount ?? null;
+        P.frames.push(f);
+      }
+      P.frame = zero();
+    });
+  };
+
+  /** Display-list census across active scenes (recursing containers / layers). */
+  P.census = () => {
+    const game = P.game;
+    const out = { scenes: {}, total: 0, visible: 0, byType: {}, masked: 0, filtered: 0, containers: 0, maxDepth: 0, cameras: 0, nonDefaultBlend: 0 };
+    const walk = (list, depth, sc) => {
+      for (const o of list) {
+        out.total++;
+        sc.total++;
+        const vis = o.visible !== false && o.alpha !== 0 && o.willRender !== false;
+        if (vis) { out.visible++; sc.visible++; }
+        out.byType[o.type] = (out.byType[o.type] ?? 0) + 1;
+        if (o.mask) out.masked++;
+        if (o.filters && (o.filters.internal?.list?.length || o.filters.external?.list?.length)) out.filtered++;
+        if (o.blendMode && o.blendMode !== 0 && o.blendMode !== -1) out.nonDefaultBlend++;
+        out.maxDepth = Math.max(out.maxDepth, depth);
+        const kids = o.list ?? (o.getChildren ? o.getChildren() : null);
+        if (Array.isArray(kids) && (o.type === "Container" || o.type === "Layer")) {
+          out.containers++;
+          walk(kids, depth + 1, sc);
+        }
+      }
+    };
+    // Overdraw estimate: screen pixels covered by each rendered leaf, per camera.
+    const W = game.scale.width, H = game.scale.height;
+    out.coveredPx = 0;
+    out.topCover = [];
+    const cover = (list, cam, parentVisible, s) => {
+      for (const o of list) {
+        if (!parentVisible || o.visible === false || o.alpha === 0) continue;
+        if (o.cameraFilter & cam.id) continue;
+        const kids = o.list;
+        if (Array.isArray(kids) && (o.type === "Container" || o.type === "Layer")) {
+          cover(kids, cam, true, s);
+          continue;
+        }
+        if (typeof o.getBounds !== "function") continue;
+        let b;
+        try { b = o.getBounds(); } catch { continue; }
+        const sfx = o.scrollFactorX ?? 1, sfy = o.scrollFactorY ?? 1;
+        const z = cam.zoom;
+        // Camera zoom pivots on the viewport centre (Phaser 3/4 default origin 0.5).
+        const cx = cam.width / 2, cy = cam.height / 2;
+        const x0 = (b.x - cam.scrollX * sfx - cx) * z + cx + cam.x;
+        const y0 = (b.y - cam.scrollY * sfy - cy) * z + cy + cam.y;
+        const x1 = x0 + b.width * z, y1 = y0 + b.height * z;
+        const vx0 = Math.max(x0, cam.x, 0), vy0 = Math.max(y0, cam.y, 0);
+        const vx1 = Math.min(x1, cam.x + cam.width, W), vy1 = Math.min(y1, cam.y + cam.height, H);
+        const a = Math.max(0, vx1 - vx0) * Math.max(0, vy1 - vy0);
+        if (a <= 0) continue;
+        out.coveredPx += a;
+        out.topCover.push({ scene: s, cam: cam.name || cam.id, type: o.type, key: o.texture?.key ?? o.name ?? "", px: Math.round(a) });
+      }
+    };
+    for (const s of game.scene.getScenes(true)) {
+      const sc = (out.scenes[s.scene.key] = { total: 0, visible: 0, cameras: s.cameras.cameras.length });
+      out.cameras += sc.cameras;
+      walk(s.children.list, 0, sc);
+      for (const cam of s.cameras.cameras) {
+        if (!cam.visible) continue;
+        if (!cam.transparent) out.coveredPx += cam.width * cam.height; // background fill
+        cover(s.children.list, cam, true, s.scene.key);
+      }
+    }
+    out.overdraw = Math.round((out.coveredPx / (W * H)) * 100) / 100;
+    out.topCover.sort((a, b) => b.px - a.px);
+    out.topCover = out.topCover.slice(0, 12);
+    return out;
+  };
+})();
