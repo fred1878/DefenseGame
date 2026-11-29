@@ -4,7 +4,7 @@ import {
   barRatio,
   createDefenseTopHud,
   defenseTopHudLayout,
-  formatSpawnProgress,
+  formatCount,
   splitHudHeader,
 } from "./defenseTopHud";
 
@@ -26,9 +26,9 @@ describe("defenseTopHud", () => {
     expect(barRatio(20, 10)).toBe(1);
     expect(barRatio(-1, 10)).toBe(0);
     expect(barRatio(1, 0)).toBe(0);
-    expect(formatSpawnProgress(3, 9)).toBe("3/9 spawned");
-    expect(formatSpawnProgress(12, 9)).toBe("9/9 spawned");
-    expect(formatSpawnProgress(0, 0)).toBe("");
+    expect(formatCount(3)).toBe("3");
+    expect(formatCount(12.7)).toBe("12");
+    expect(formatCount(-4)).toBe("0");
     expect(splitHudHeader("Night 6", "Campaign")).toEqual({
       title: "Night 6",
       subtitle: "Campaign",
@@ -55,6 +55,7 @@ describe("defenseTopHud", () => {
       playerHpMax: 136,
       heroTag: " ∞",
       spawned: 17,
+      slain: 12,
       spawnTotal: 29,
     });
     const texts = hud.roots
@@ -67,7 +68,8 @@ describe("defenseTopHud", () => {
         "12",
         "74/100",
         "0/136 ∞",
-        "17/29 spawned",
+        "17",
+        "12",
         "ENEMIES",
       ]),
     );
@@ -100,6 +102,7 @@ describe("defenseTopHud", () => {
       playerHpMax: 136,
       heroTag: "",
       spawned: 17,
+      slain: 12,
       spawnTotal: 29,
     };
 
@@ -107,14 +110,18 @@ describe("defenseTopHud", () => {
     const texts = total("setText");
     const sizes = total("setDisplaySize");
     expect(texts).toBeGreaterThan(0);
-    expect(sizes).toBe(3);
+    expect(sizes).toBe(4);
 
     hud.update(state);
     expect(total("setText")).toBe(texts);
     expect(total("setDisplaySize")).toBe(sizes);
 
-    hud.update({ ...state, wallHp: 50 });
+    hud.update({ ...state, slain: 13 });
     expect(total("setText")).toBe(texts + 1);
     expect(total("setDisplaySize")).toBe(sizes + 1);
+
+    hud.update({ ...state, slain: 13, wallHp: 50 });
+    expect(total("setText")).toBe(texts + 2);
+    expect(total("setDisplaySize")).toBe(sizes + 2);
   });
 });

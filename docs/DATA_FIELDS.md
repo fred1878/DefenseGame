@@ -520,11 +520,7 @@ Modifiers and procs:
 
 | Field | Meaning |
 |-------|---------|
-<<<<<<< HEAD
-| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
-=======
-| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
->>>>>>> 3e30671e4821b393e4ad25b4d8930aed51962763
+| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
 | `value` | Amount added; flat for damage, HP and armour, percent for every *Pct stat. |
 | `element` | Damage flavor for elementDamagePct (fire, frost, lightning, water, physical); boosts spells of that flavor. |
 | `spell` | Spell id for spellDamagePct (more damage) or spellCooldownPct (shorter cooldown). |

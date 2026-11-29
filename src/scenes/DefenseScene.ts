@@ -127,7 +127,11 @@ import {
 export class DefenseScene extends Phaser.Scene {
   private hudText!: Phaser.GameObjects.Text;
   private topHud!: DefenseTopHud;
-  private readonly waveProgress: DefenseWaveProgress = { spawned: 0, total: 0 };
+  private readonly waveProgress: DefenseWaveProgress = {
+    spawned: 0,
+    slain: 0,
+    total: 0,
+  };
   attackButton!: Phaser.GameObjects.Container;
   autoToggle!: ReturnType<typeof createTouchToggleButton>;
   modeToggle!: ReturnType<typeof createTouchToggleButton>;
@@ -336,6 +340,7 @@ export class DefenseScene extends Phaser.Scene {
     this.run.onEnemyRemoved = (enemy) => {
       // Ignite can leave a permanent burn behind; do not keep it for a shell.
       this.run.enemySpellStatus.clear(enemy.id);
+      this.waveProgress.slain += 1;
       poolDefenseEnemy(this.enemySpawnerHost(), enemy);
     };
     bindPlayerObstacleCorrection(
@@ -556,6 +561,7 @@ export class DefenseScene extends Phaser.Scene {
       playerHpMax: this.run.player.damageable.maxHp,
       heroTag: this.run.endlessInfiniteHp ? " ∞" : "",
       spawned: this.waveProgress.spawned,
+      slain: this.waveProgress.slain,
       spawnTotal: this.waveProgress.total,
     });
   }
@@ -780,6 +786,7 @@ export class DefenseScene extends Phaser.Scene {
     defId = "grunt",
     hpOverride?: number,
   ): void {
+    this.waveProgress.spawned += 1;
     spawnDefenseEnemyAt(this.enemySpawnerHost(), x, y, def, defId, hpOverride);
   }
 
