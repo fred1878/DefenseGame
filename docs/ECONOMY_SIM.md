@@ -481,6 +481,36 @@ reports those log-odds coefficients and may legitimately drop a ratio to zero
 (the previous fit floored the wall weight at 0.1 by hand; the fit no longer
 does, and if the data wants wall help it moves the coefficient up instead).
 
+### Refit (29 November 2026)
+
+After the talent rework, crits, 69 uniques and the enemy changes, the
+previous defaults no longer matched real fights. 1134 fixed-step fights (all
+27 strategies, nights 7–20, p10/p50/p90 saves, normal bot, auto attack on)
+were won 525 times (46%); the old defaults predicted 90% (log loss 1.551,
+Brier 0.425, worse than always guessing the base rate, 0.690). The knobs
+were refitted on nights 13–20 (648 fights) and scored on nights 7–12 (486):
+
+| | Old defaults | Refit | Base rate |
+|---|---|---|---|
+| Log loss, nights 13–20 (fit) | 1.882 | 0.513 | 0.613 |
+| Log loss, nights 7–12 (held out) | 1.109 | 0.631 | 0.629 |
+| Log loss, all 1134 | 1.551 | 0.564 | 0.690 |
+| Mean predicted vs real, all | 90% vs 46% | 42% vs 46% | – |
+
+What changed: offence now counts directly (offence weight 0 → 1.6, defence
+0.9 → 1, wall 0.1), the curve is flatter (steepness 2 → 1), incoming damage
+is the full one-hit-per-enemy total (threat 0.35 → 1) with no fast-kill
+discount (exposure 0.5 → 0) and no control discount (crowd control 0.3 → 0),
+spells count for much less (still share 0.1 → 0.05, moving share 0.5 → 0.1),
+weapons too (melee uptime 0.65 → 0.5, ranged 0.3 → 0.15), crowd area 640000
+→ 320000. Several knobs sit at the edge of the search grid, and on the
+held-out nights the refit is no better than the base rate, so read
+per-night chances loosely; the order of strategies is what it gets right.
+With crowd control at 0, control talents and knockback (Kairos, Fuse
+Cutter) score nothing in the power model. Fixing crowd control and the spell
+shares at their old values fits the training nights as well (0.514) but the
+held-out nights worse (0.662), so the free refit is the default.
+
 ### Calibration (November 2026)
 
 422 real fights: shipped waves (129, nights 3–20, plus `--behind` saves),

@@ -47,6 +47,9 @@ function gearWith(
   };
 }
 
+/** The control and exposure terms on (the fitted defaults set them to 0). */
+const CC_MODEL = { ...DEFAULT_POWER_MODEL, crowdControl: 0.3, exposure: 0.5 };
+
 const night: NightDifficulty = {
   night: 1,
   rewardGold: 10,
@@ -191,17 +194,17 @@ describe("power", () => {
     expect(plain.bombKnockbackMult).toBe(1);
     expect(fuseCutter.bombKnockbackMult).toBeCloseTo(1.8, 5);
     const bomb = { healHp: 0, bombDamage: 60, bombCount: 1 };
-    const pushed = nightPressure(plain, night, 100, DEFAULT_POWER_MODEL, {
+    const pushed = nightPressure(plain, night, 100, CC_MODEL, {
       ...bomb,
       bombKnockbackWu: 120,
     });
-    const still = nightPressure(plain, night, 100, DEFAULT_POWER_MODEL, bomb);
+    const still = nightPressure(plain, night, 100, CC_MODEL, bomb);
     // The push costs no damage: the blast's knockback is control, so it shows
     // up as less damage taken.
     expect(pushed.offenceRatio).toBeCloseTo(still.offenceRatio, 6);
     expect(pushed.defenceRatio).toBeGreaterThan(still.defenceRatio);
     // Fuse Cutter's +80% bomb knockback pushes the same bomb further.
-    const cut = nightPressure(fuseCutter, night, 100, DEFAULT_POWER_MODEL, {
+    const cut = nightPressure(fuseCutter, night, 100, CC_MODEL, {
       ...bomb,
       bombKnockbackWu: 120,
     });
@@ -229,9 +232,9 @@ describe("power", () => {
     // is single-target, so it is not crowd control.
     expect(plain.ccUptime).toBe(0);
     expect(blast.ccUptime).toBeGreaterThan(plain.ccUptime);
-    expect(nightPressure(blast, night, 100).defenceRatio).toBeGreaterThan(
-      nightPressure(plain, night, 100).defenceRatio,
-    );
+    expect(
+      nightPressure(blast, night, 100, CC_MODEL).defenceRatio,
+    ).toBeGreaterThan(nightPressure(plain, night, 100, CC_MODEL).defenceRatio);
   });
 
   it("uses the ranged weapon's procs when ranged is stronger", () => {
@@ -299,7 +302,7 @@ describe("power", () => {
       totalWallDamage: 200,
     };
     // Full melee crowd hits and a modest crowd area for the checks below.
-    const m = { ...DEFAULT_POWER_MODEL, weaponCrowd: 1, crowdAreaWu2: 40000 };
+    const m = { ...CC_MODEL, weaponCrowd: 1, crowdAreaWu2: 40000 };
     const r = nightPressure(p, crowd, 100, m);
     expect(r.alive).toBeGreaterThan(1);
     expect(r.weaponTargets).toBeGreaterThan(1);
