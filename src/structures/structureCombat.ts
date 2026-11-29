@@ -1,6 +1,6 @@
 import type { NavStructureRect } from "../pathfinding/grid";
 import type { StructureRuntime } from "./structureRuntime";
-import type { StructureLevelStats, StructureTypeId } from "./structureTypes";
+import type { StructureLevelStats } from "./structureTypes";
 
 /** An enemy as the structure rules see it (world px). */
 export type CombatTarget = {
@@ -15,9 +15,6 @@ export type TrapSinks = {
   hurt(targetId: string, amount: number): void;
   slow(targetId: string, slowFraction: number, durationMs: number): void;
 };
-
-/** Converts default-2x world units (stats in `structures.json`) to world px. */
-export type WuConverter = (wu: number) => number;
 
 export function levelStats(
   r: Pick<StructureRuntime, "level">,
@@ -229,16 +226,3 @@ export function tickTurret(
     hits: Math.max(1, stats.pierce ?? 1),
   };
 }
-
-/** Turret types (solid shooters driven by `tickTurret`). */
-export const TURRET_TYPES: readonly StructureTypeId[] = [
-  "arrow_turret",
-  "ballista",
-];
-
-/** Types whose runtime is driven by `tickStructureTraps`. */
-export const TRAP_TYPES: readonly StructureTypeId[] = [
-  "spike_trap",
-  "tar_pit",
-  "powder_keg",
-];

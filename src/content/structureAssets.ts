@@ -76,9 +76,6 @@ export const STRUCTURE_FX = {
   ballistaSheet: "structure_ballista",
 } as const;
 
-/** Turret sheet rows by facing: south, east, north, west. */
-export const TURRET_FACING_ROWS = 4;
-
 /** Sheet row (0 S, 1 E, 2 N, 3 W) of the facing closest to `angleRad` (0 = east, +y = south). */
 export function turretFacingRow(angleRad: number): number {
   const quarter = Math.PI / 2;
