@@ -3,11 +3,17 @@ import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import type { Damageable } from "../../combat/rules/DamageSystem";
 import { uiSmallLabelShadow, uiTextStyle } from "../layout/uiTextStyle";
+import { ensurePlateFont } from "./plateBitmapFont";
+
+/** Canvas Text fallback, or a BitmapText from the baked plate fonts. */
+export type PlateLabel =
+  | Phaser.GameObjects.Text
+  | Phaser.GameObjects.BitmapText;
 
 export type EnemyNameplate = {
   container: Phaser.GameObjects.Container;
-  nameText: Phaser.GameObjects.Text;
-  hpText: Phaser.GameObjects.Text;
+  nameText: PlateLabel;
+  hpText: PlateLabel;
   barGfx: Phaser.GameObjects.Graphics;
   barW: number;
   barH: number;
@@ -24,6 +30,68 @@ function plateOffsetY(spriteDisplaySide: number): number {
 
 /** 1px dark outline for small labels over world art (#381 / mockup). */
 const PLATE_STROKE = "#0b0806";
+const NAME_FONT = "dg-plate-name";
+const HP_FONT = "dg-plate-hp";
+
+type BitmapTextFactory = {
+  bitmapText?: (
+    x: number,
+    y: number,
+    font: string,
+    text?: string,
+    size?: number,
+  ) => Phaser.GameObjects.BitmapText;
+};
+
+/**
+ * Plate labels as BitmapText (one shared glyph atlas per style, no texture
+ * re-upload when HP changes) when the Phaser build has it; else canvas Text.
+ */
+function plateLabels(
+  scene: Phaser.Scene,
+  displayName: string,
+  barY: number,
+  barH: number,
+  nameStyle: Phaser.Types.GameObjects.Text.TextStyle,
+  hpStyle: Phaser.Types.GameObjects.Text.TextStyle,
+): [PlateLabel, PlateLabel] {
+  const factory = scene.add as unknown as BitmapTextFactory;
+  if (typeof factory.bitmapText === "function" && scene.cache?.bitmapFont) {
+    const namePx = parseFloat(String(nameStyle.fontSize));
+    const shadow = uiSmallLabelShadow();
+    const res = ensurePlateFont(scene, NAME_FONT, {
+      fontPx: namePx,
+      color: String(nameStyle.color),
+      stroke: PLATE_STROKE,
+      strokeThickness: 3,
+      shadow: {
+        offsetX: shadow.offsetX ?? 0,
+        offsetY: shadow.offsetY ?? 0,
+        color: String(shadow.color),
+        blur: shadow.blur ?? 0,
+      },
+    });
+    ensurePlateFont(scene, HP_FONT, {
+      fontPx: 12,
+      color: String(hpStyle.color),
+      stroke: PLATE_STROKE,
+      strokeThickness: 3,
+    });
+    const name = factory
+      .bitmapText(0, 0, NAME_FONT, displayName, Math.round(namePx * res) / res)
+      .setOrigin(0.5, 1);
+    const hp = factory
+      .bitmapText(0, barY + barH / 2, HP_FONT, "", Math.round(12 * res) / res)
+      .setOrigin(0.5, 0.5);
+    return [name, hp];
+  }
+  const name = scene.add.text(0, 0, displayName, nameStyle).setOrigin(0.5, 1);
+  // HP digits sit inside the bar, WoW nameplate style.
+  const hp = scene.add
+    .text(0, barY + barH / 2, "", hpStyle)
+    .setOrigin(0.5, 0.5);
+  return [name, hp];
+}
 
 export function createEnemyNameplate(
   scene: Phaser.Scene,
@@ -51,14 +119,15 @@ export function createEnemyNameplate(
     strokeThickness: 3,
   });
 
-  const nameText = scene.add
-    .text(0, 0, displayName, nameStyle)
-    .setOrigin(0.5, 1);
   const barY = gap;
-  // HP digits sit inside the bar, WoW nameplate style.
-  const hpText = scene.add
-    .text(0, barY + barH / 2, "", hpStyle)
-    .setOrigin(0.5, 0.5);
+  const [nameText, hpText] = plateLabels(
+    scene,
+    displayName,
+    barY,
+    barH,
+    nameStyle,
+    hpStyle,
+  );
   const barGfx = scene.add.graphics();
 
   const oy = plateOffsetY(spriteDisplaySide);
