@@ -9,6 +9,7 @@ import {
   type EquipSlot,
   type RarityId,
   type SaveGear,
+  type StatBonus,
 } from "../../gear/gearTypes";
 import { addItem, bagItems, equipItem, removeItem } from "../../gear/inventory";
 import { equipSlotsForType, type ItemDraft } from "../../gear/itemGen";
@@ -55,8 +56,9 @@ import {
   pointsAvailable,
   talentAbilities,
   talentBonus,
+  type TalentAbilities,
 } from "../../talents/talentLogic";
-import type { SaveTalents } from "../../talents/talentTypes";
+import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
 
 export const STRATEGY_IDS = [
   "walls-first",
@@ -451,6 +453,18 @@ class Run {
     SaveGear,
     Array<{ talents: SaveTalents; night: number; wall: number; value: number }>
   >();
+  /** Memoised talent effects by talent-state identity. Talents are immutable
+   *  (a learn returns a new state), and one night compares hundreds of
+   *  candidate gear sets against the same state, so the tree walk is done once
+   *  per state instead of once per candidate. */
+  private readonly talentCache = new WeakMap<
+    SaveTalents,
+    {
+      catalog: TalentCatalog;
+      bonus: StatBonus;
+      abilities: TalentAbilities;
+    }
+  >();
 
   constructor(
     readonly data: SimData,
@@ -500,11 +514,25 @@ class Run {
       this.data.catalog,
       gear,
       this.opts.model,
-      talentBonus(this.data.talents, talents),
-      talentAbilities(this.data.talents, talents),
+      this.talentEffects(talents).bonus,
+      this.talentEffects(talents).abilities,
     );
     this.powerCache.set(gear, { talents, power });
     return power;
+  }
+
+  /** Talent stat bonus and named behaviours for one talent state (memoised). */
+  private talentEffects(talents: SaveTalents) {
+    const catalog = this.data.talents;
+    const hit = this.talentCache.get(talents);
+    if (hit && hit.catalog === catalog) return hit;
+    const entry = {
+      catalog,
+      bonus: talentBonus(catalog, talents),
+      abilities: talentAbilities(catalog, talents),
+    };
+    this.talentCache.set(talents, entry);
+    return entry;
   }
 
   /** Gear / wall choice score: power ratio, tilted toward the profile's focus stat. */
