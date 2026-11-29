@@ -58,6 +58,8 @@ npm run sim:economy -- [options]
   --moving-share P     share of the fight moving (instant spells only; default ${DEFAULT_POWER_MODEL.castMovingShare})
   --crowd-area N       area (wu²) living enemies spread over (default ${DEFAULT_POWER_MODEL.crowdAreaWu2})
   --exposure N         incoming damage × (kill time / fight time)^N (default ${DEFAULT_POWER_MODEL.exposure})
+  --move-avoid P       share of damage a +100% move speed bonus avoids (default ${DEFAULT_POWER_MODEL.moveSpeedAvoidance})
+  --near-wall P        share of the fight within a Wallbond item's range of the wall (default ${DEFAULT_POWER_MODEL.nearWallShare})
   --grace N            seconds after the last spawn to clear a wave (default ${DEFAULT_POWER_MODEL.graceSec})
   --threat N           share of enemy hits that land (default ${DEFAULT_POWER_MODEL.threatScale})
   --steepness N        win-chance curve steepness (default ${DEFAULT_POWER_MODEL.steepness})
@@ -153,6 +155,8 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
       "moving-share": { type: "string" },
       "crowd-area": { type: "string" },
       exposure: { type: "string" },
+      "move-avoid": { type: "string" },
+      "near-wall": { type: "string" },
       grace: { type: "string" },
       threat: { type: "string" },
       steepness: { type: "string" },
@@ -210,6 +214,16 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
         base.crowdAreaWu2,
       ),
       exposure: positive("exposure", values.exposure, base.exposure),
+      moveSpeedAvoidance: positive(
+        "move-avoid",
+        values["move-avoid"],
+        base.moveSpeedAvoidance,
+      ),
+      nearWallShare: positive(
+        "near-wall",
+        values["near-wall"],
+        base.nearWallShare,
+      ),
       graceSec: positive("grace", values.grace, base.graceSec),
       threatScale: positive("threat", values.threat, base.threatScale),
       steepness: positive("steepness", values.steepness, base.steepness),

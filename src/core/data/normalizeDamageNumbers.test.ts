@@ -1,35 +1,70 @@
 import { describe, expect, it } from "vitest";
-import shipped from "../../../public/data/damage-numbers.json";
+import { DAMAGE_NUMBER_KINDS } from "../../config/damageNumbers";
 import { normalizeDamageNumbers } from "./normalizeDamageNumbers";
 
+const motion = {
+  durationMs: 500,
+  fadeStartT: 0.5,
+  driftY: -10,
+  driftX: 0,
+  popScale: 1.2,
+  popMs: 120,
+  critPopScale: 1.5,
+};
+
+/** Inline `damage-numbers.json` covering every style kind (not shipped data). */
+function damageNumbersFixture(): Record<string, unknown> {
+  return {
+    enabled: true,
+    maxActive: 8,
+    aggregateWindowMs: 100,
+    offsetY: 4,
+    anchorHeightFrac: 0.5,
+    styles: Object.fromEntries(
+      DAMAGE_NUMBER_KINDS.map((kind) => [
+        kind,
+        {
+          fill: "#ffffff",
+          stroke: "#000000",
+          strokeThickness: 2,
+          fontSize: 10,
+          critFontSize: 12,
+          motion: { ...motion },
+        },
+      ]),
+    ),
+  };
+}
+
 describe("normalizeDamageNumbers", () => {
-  it("reads the shipped file", () => {
-    const out = normalizeDamageNumbers(shipped);
-    expect(out.maxActive).toBe(32);
+  it("reads a complete fixture", () => {
+    const raw = damageNumbersFixture() as {
+      styles: Record<string, Record<string, unknown>>;
+    };
+    raw.styles.heal = { ...raw.styles.heal, prefix: "+" };
+    const out = normalizeDamageNumbers(raw);
+    expect(out.maxActive).toBe(8);
     expect(out.styles.heal.prefix).toBe("+");
-    expect(out.styles.fire.motion.flickerHz).toBe(14);
-    expect(out.styles.physical.motion.flickerHz).toBeUndefined();
+    expect(out.styles.fire.motion.flickerHz).toBeUndefined();
   });
 
   it("names the missing field", () => {
     expect(() =>
-      normalizeDamageNumbers({ ...shipped, enabled: "yes" }),
+      normalizeDamageNumbers({ ...damageNumbersFixture(), enabled: "yes" }),
     ).toThrow(/damage-numbers\.enabled/);
-    const { poison: _p, ...styles } = shipped.styles;
-    expect(() => normalizeDamageNumbers({ ...shipped, styles })).toThrow(
+    const missingStyle = damageNumbersFixture() as {
+      styles: Record<string, unknown>;
+    };
+    delete missingStyle.styles.poison;
+    expect(() => normalizeDamageNumbers(missingStyle)).toThrow(
       /damage-numbers\.styles\.poison/,
     );
-    expect(() =>
-      normalizeDamageNumbers({
-        ...shipped,
-        styles: {
-          ...shipped.styles,
-          frost: {
-            ...shipped.styles.frost,
-            motion: { ...shipped.styles.frost.motion, popMs: undefined },
-          },
-        },
-      }),
-    ).toThrow(/styles\.frost\.motion\.popMs/);
+    const missingMotion = damageNumbersFixture() as {
+      styles: Record<string, { motion: Record<string, unknown> }>;
+    };
+    delete missingMotion.styles.frost!.motion.popMs;
+    expect(() => normalizeDamageNumbers(missingMotion)).toThrow(
+      /styles\.frost\.motion\.popMs/,
+    );
   });
 });

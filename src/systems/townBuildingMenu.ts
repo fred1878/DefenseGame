@@ -11,15 +11,19 @@ import {
 } from "../core/economyPolicy";
 
 import type { TownPlateInfo } from "../ui/hud/townBuildingPlate";
+import { getStructuresConfig } from "../structures/structuresConfig";
+import { YARD_BUILDING_ID } from "../structures/structureEconomy";
 
 function upgradeEffectLabel(effect: string): string {
   if (effect === "wallHpMax") return "Wall HP";
   if (effect === "shopLevel") return "Shop";
+  if (effect === "fortifyLevel") return "Yard";
   return effect;
 }
 
 /** Short action on a building's name plate (what a tap does). */
 function townBuildingAction(def: TownBuildingDef): string {
+  if (def.opensFortify) return "Fortify";
   if (def.startsNight) return "Start night";
   if (def.opensSpellBar) return "Spells";
   if (def.opensEndlessMode) return "Endless";
@@ -51,6 +55,17 @@ export function townBuildingPlateInfo(
   if (!id || !up) return info;
   const level = save.buildings[id] ?? 0;
   const cost = up.costByLevel[level];
+  if (def.opensFortify && level === 0) {
+    // Empty plot: a locked plate until the unlock night, then "Build".
+    const unlock = getStructuresConfig().yardUnlockNight;
+    const open = save.night >= unlock;
+    return {
+      ...info,
+      action: open ? `Build · ${cost ?? "?"}g` : `Night ${unlock}`,
+      locked: true,
+      upgradeReady: false,
+    };
+  }
   return {
     ...info,
     level,
@@ -71,6 +86,7 @@ export type TownBuildingTapResult =
   | { kind: "openEndlessMode"; message: string }
   | { kind: "openWavePlanner"; message: string }
   | { kind: "openSaveMenu"; message: string }
+  | { kind: "openFortify"; message: string }
   | { kind: "openShop"; shop: "trader" | "blacksmith"; message: string };
 
 /** Tap handler for a town building menu row (upgrade when wired, else status-only). */
@@ -101,6 +117,9 @@ export function handleTownBuildingTap(
       result: { kind: "openShop", shop: def.opensShop, message: "" },
     };
   }
+  if (def.opensFortify) {
+    return tapYard(store, save, def, policy);
+  }
 
   const upgradeId = def.upgradeId;
   if (!upgradeId) {
@@ -123,6 +142,46 @@ export function handleTownBuildingTap(
 
   const attempt = tryApplyBuildingUpgrade(save, up, upgradeId, policy);
   return attempt;
+}
+
+/**
+ * Gravewright's Yard tap: before it is built (level 0) a tap builds level 1 once
+ * the unlock night is reached; afterwards it opens Fortify (more levels are bought there).
+ */
+function tapYard(
+  store: DataStore,
+  save: SaveGame,
+  def: TownBuildingDef,
+  policy?: EconomyPolicy,
+): { save: SaveGame; result: TownBuildingTapResult } {
+  const id = def.upgradeId ?? YARD_BUILDING_ID;
+  const level = save.buildings[id] ?? 0;
+  if (level > 0) {
+    return { save, result: { kind: "openFortify", message: "" } };
+  }
+  const unlock = getStructuresConfig().yardUnlockNight;
+  if (save.night < unlock) {
+    return {
+      save,
+      result: {
+        kind: "blocked",
+        message: `${def.label} — unlocks at night ${unlock}`,
+      },
+    };
+  }
+  const up = store.buildings[id];
+  if (!up) {
+    return {
+      save,
+      result: { kind: "noop", message: `${def.label} — not available yet` },
+    };
+  }
+  const attempt = tryApplyBuildingUpgrade(save, up, id, policy);
+  if (attempt.result.kind !== "upgraded") return attempt;
+  return {
+    save: attempt.save,
+    result: { kind: "upgraded", message: `${def.label} built` },
+  };
 }
 
 /**
@@ -151,6 +210,22 @@ export function upgradeShop(
     },
     result: attempt.result,
   };
+}
+
+/** Buy the next Yard level (bought inside Fortify); unlocks types, caps and tiers. */
+export function upgradeYard(
+  buildings: Readonly<Record<string, BuildingDef>>,
+  save: SaveGame,
+  policy?: EconomyPolicy,
+): { save: SaveGame; result: TownBuildingTapResult } {
+  const up = buildings[YARD_BUILDING_ID];
+  if (!up) {
+    return {
+      save,
+      result: { kind: "blocked", message: "Upgrade unavailable" },
+    };
+  }
+  return tryApplyBuildingUpgrade(save, up, YARD_BUILDING_ID, policy);
 }
 
 function tryApplyBuildingUpgrade(

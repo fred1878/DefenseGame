@@ -9,11 +9,29 @@ import { showFpsCounter } from "./DebugState";
 
 const SMOOTH = 0.12;
 
+/** Exponentially smoothed FPS / frame time, shared by the HUD readout and the debug menu strip. */
+export class FpsSmoother {
+  fps = 0;
+  ms = 0;
+
+  sample(delta: number, loopFps: number): { fps: number; ms: number } {
+    const instantFps = delta > 0 ? 1000 / delta : loopFps;
+    const fps = Number.isFinite(instantFps) ? instantFps : loopFps;
+    this.fps = this.fps === 0 ? fps : this.fps + (fps - this.fps) * SMOOTH;
+    this.ms = this.ms === 0 ? delta : this.ms + (delta - this.ms) * SMOOTH;
+    return { fps: this.fps, ms: this.ms };
+  }
+}
+
+/** One-line strip for the top of the debug menu (mockup `debug-menu.html`). */
+export function formatFpsStrip(fps: number, ms: number): string {
+  return `FPS ${Math.round(fps)} \u00b7 ${ms.toFixed(1)} ms`;
+}
+
 /** Screen-space FPS and frame-time readout (toggle via debug menu). */
 export class FpsDebugOverlay {
   private readonly text: Phaser.GameObjects.Text;
-  private smoothFps = 0;
-  private smoothMs = 0;
+  private readonly smoother = new FpsSmoother();
 
   constructor(
     scene: Phaser.Scene,
@@ -48,21 +66,9 @@ export class FpsDebugOverlay {
       this.text.setVisible(false);
       return;
     }
-    const loopFps = game.loop.actualFps;
-    const instantFps = delta > 0 ? 1000 / delta : loopFps;
-    const fps = Number.isFinite(instantFps) ? instantFps : loopFps;
-    this.smoothFps =
-      this.smoothFps === 0
-        ? fps
-        : this.smoothFps + (fps - this.smoothFps) * SMOOTH;
-    this.smoothMs =
-      this.smoothMs === 0
-        ? delta
-        : this.smoothMs + (delta - this.smoothMs) * SMOOTH;
+    const { fps, ms } = this.smoother.sample(delta, game.loop.actualFps);
     this.text.setVisible(true);
-    this.text.setText(
-      `${this.smoothFps.toFixed(1)} FPS\n${this.smoothMs.toFixed(1)} ms`,
-    );
+    this.text.setText(`${fps.toFixed(1)} FPS\n${ms.toFixed(1)} ms`);
   }
 
   destroy(): void {

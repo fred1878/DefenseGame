@@ -91,9 +91,22 @@ describe("stack buff defs", () => {
         momentum: { pctPerStack: 3, maxStacks: 5, ms: 6000 },
       }),
     ).toEqual([
-      // Blade's flurry is melee only: it feeds the melee flurry buff.
-      { id: "flurryMelee", perStackPct: 2, maxStacks: 5, durationMs: 4000 },
-      { id: "momentum", perStackPct: 3, maxStacks: 5, durationMs: 6000 },
+      // Blade's flurry is melee only, and `@talent` keeps its stacks and timer
+      // separate from every item's flurry.
+      {
+        id: "flurryMelee@talent",
+        perStackPct: 2,
+        maxStacks: 5,
+        durationMs: 4000,
+        trigger: "meleeHit",
+      },
+      {
+        id: "momentum@talent",
+        perStackPct: 3,
+        maxStacks: 5,
+        durationMs: 6000,
+        trigger: "kill",
+      },
     ]);
   });
 });

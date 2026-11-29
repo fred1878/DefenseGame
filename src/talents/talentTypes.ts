@@ -181,7 +181,7 @@ export type TalentTreeDef = {
   attunement: TalentEffect[];
 };
 
-/** A pact is a pair of trees that pays out at 3 / 6 / 10 vigils in each. */
+/** A pact is a pair of trees that pays out at 4 / 8 / 12 vigils in each. */
 export type TalentPactDef = {
   id: string;
   name: string;

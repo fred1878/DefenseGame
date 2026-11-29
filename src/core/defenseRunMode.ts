@@ -1,3 +1,5 @@
+import type { DefenseLayoutRef } from "../structures/structureTypes";
+import { parseLayoutRef } from "../structures/layouts";
 import type { WaveGroup } from "./data/DataStore";
 import {
   clampEndlessConcurrent,
@@ -25,11 +27,21 @@ export type DefenseRunMode =
       selections: EndlessRunSelection[];
       /** When true, player HP does not drop during endless defense. */
       infiniteHp?: boolean;
+      /** Structures the run starts with (debug modes never persist wear); default: the base layout. */
+      layout?: DefenseLayoutRef;
     }
   | {
       kind: "wavePlanner";
       groups: WavePlannerGroupSelection[];
+      layout?: DefenseLayoutRef;
     };
+
+/** `{ layout }` only when it is not the default base layout (keeps the stored shape unchanged for old callers). */
+function layoutField(
+  layout: DefenseLayoutRef | undefined,
+): { layout: DefenseLayoutRef } | Record<string, never> {
+  return layout && layout.kind === "saved" ? { layout } : {};
+}
 
 export const DEFENSE_RUN_MODE_KEY = "defenseRunMode";
 
@@ -119,12 +131,21 @@ export function readDefenseRunMode(
     return {
       kind: "wavePlanner",
       groups: resolveWavePlannerGroups(raw.groups),
+      ...layoutField(parseLayoutRef((raw as { layout?: unknown }).layout)),
     };
   }
   if (isEndlessSelections(raw)) {
+    const layout = layoutField(
+      parseLayoutRef((raw as { layout?: unknown }).layout),
+    );
     return raw.infiniteHp
-      ? { kind: "endless", selections: raw.selections, infiniteHp: true }
-      : { kind: "endless", selections: raw.selections };
+      ? {
+          kind: "endless",
+          selections: raw.selections,
+          infiniteHp: true,
+          ...layout,
+        }
+      : { kind: "endless", selections: raw.selections, ...layout };
   }
   const legacy = raw as LegacyEndlessRunMode | undefined;
   if (legacy?.kind === "endless" && legacy.enemyId) {
@@ -146,20 +167,24 @@ export function setEndlessDefenseRun(
   registry: Phaser.Data.DataManager,
   selections: EndlessRunSelection[],
   infiniteHp = false,
+  layout: DefenseLayoutRef = { kind: "base" },
 ): void {
+  const extra = layoutField(layout);
   const payload: DefenseRunMode = infiniteHp
-    ? { kind: "endless", selections, infiniteHp: true }
-    : { kind: "endless", selections };
+    ? { kind: "endless", selections, infiniteHp: true, ...extra }
+    : { kind: "endless", selections, ...extra };
   registry.set(DEFENSE_RUN_MODE_KEY, payload);
 }
 
 export function setWavePlannerDefenseRun(
   registry: Phaser.Data.DataManager,
   groups: WavePlannerGroupSelection[],
+  layout: DefenseLayoutRef = { kind: "base" },
 ): void {
   registry.set(DEFENSE_RUN_MODE_KEY, {
     kind: "wavePlanner",
     groups: resolveWavePlannerGroups(groups),
+    ...layoutField(layout),
   } satisfies DefenseRunMode);
 }
 

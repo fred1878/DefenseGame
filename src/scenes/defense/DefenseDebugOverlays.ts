@@ -72,6 +72,7 @@ export class DefenseDebugOverlays {
       obstacleBlockers: run.obstacleBlockers,
       enemies: run.enemies,
       enemyPathGoals: run.enemyPathGoals,
+      structureRect: (uid) => run.structures?.get(uid)?.rect,
     });
     run.focusTapFlash = drawDefenseTouchDebug(
       {

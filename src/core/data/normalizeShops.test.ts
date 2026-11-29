@@ -1,17 +1,42 @@
 import { describe, expect, it } from "vitest";
-import shopsRaw from "../../../public/data/shops.json";
 import { normalizeShops } from "./normalizeShops";
 
 type Raw = {
   trader: Record<string, unknown>;
   blacksmith: Record<string, unknown>;
 };
-const clone = () => JSON.parse(JSON.stringify(shopsRaw)) as Raw;
+
+/** Inline `shops.json` covering every required trader and blacksmith field. */
+function shopsFixtureRaw(): Raw {
+  return {
+    trader: {
+      title: "Trader",
+      itemCount: 3,
+      minItemLevelOffset: 0,
+      maxItemLevelOffset: 2,
+      priceMulPct: 125,
+      rarityWeights: { common: 1 },
+      consumables: [{ id: "potion", qty: 1, chancePct: 100 }],
+      levels: [{ itemCount: 4, rerollCost: 10 }],
+      requestCount: 1,
+      requests: { payoutPct: 125, kindWeights: { base: 1 } },
+    },
+    blacksmith: {
+      title: "Blacksmith",
+      priceMulPct: 100,
+      items: [{ baseId: "rusty_sword", unlockNight: 1 }],
+      consumables: [{ id: "potion", unlockNight: 2 }],
+      levels: [{ stockCount: 1, stockRarityWeights: { magic: 1 } }],
+    },
+  };
+}
+
+const clone = () => JSON.parse(JSON.stringify(shopsFixtureRaw())) as Raw;
 
 describe("normalizeShops", () => {
-  it("accepts the shipped file", () => {
-    const cfg = normalizeShops(shopsRaw);
-    expect(cfg.trader.itemCount).toBeGreaterThan(0);
+  it("accepts a complete file", () => {
+    const cfg = normalizeShops(shopsFixtureRaw());
+    expect(cfg.trader.itemCount).toBe(3);
     expect(cfg.blacksmith.items[0]).toHaveProperty("baseId");
     expect(cfg.blacksmith.consumables[0]).toHaveProperty("id");
   });
@@ -33,9 +58,9 @@ describe("normalizeShops", () => {
   });
 
   it("parses trader buy requests", () => {
-    const cfg = normalizeShops(shopsRaw);
-    expect(cfg.trader.requestCount).toBeGreaterThan(0);
-    expect(cfg.trader.requests.payoutPct).toBe(150);
+    const cfg = normalizeShops(shopsFixtureRaw());
+    expect(cfg.trader.requestCount).toBe(1);
+    expect(cfg.trader.requests.payoutPct).toBe(125);
     const a = clone();
     a.trader.requests = { kindWeights: { unique: 2 } };
     const r = normalizeShops(a).trader.requests;
@@ -61,8 +86,8 @@ describe("normalizeShops", () => {
   });
 
   it("parses upgrade levels and fills defaults", () => {
-    const cfg = normalizeShops(shopsRaw);
-    expect(cfg.trader.levels.length).toBeGreaterThan(0);
+    const cfg = normalizeShops(shopsFixtureRaw());
+    expect(cfg.trader.levels).toHaveLength(1);
     expect(cfg.trader.levels[0]).toHaveProperty("rerollCost");
     expect(cfg.blacksmith.levels[0]).toHaveProperty("stockCount");
     // Rarities missing from shop weights never roll.

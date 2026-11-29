@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import {
   barRatio,
+  campaignHudSubtitle,
   createDefenseTopHud,
   defenseTopHudLayout,
   formatCount,
+  formatSpawnProgress,
   splitHudHeader,
 } from "./defenseTopHud";
 
@@ -19,6 +21,24 @@ describe("defenseTopHud", () => {
     expect(L.progressY).toBeGreaterThan(L.barsY + L.barH);
     expect(L.progressY + 14).toBeLessThanOrEqual(L.top + L.height);
     expect(defenseTopHudLayout(540, 0, 10).height).toBe(96);
+  });
+
+  it("fits the taller 159 px band: crest row, bars, then the progress row", () => {
+    const L = defenseTopHudLayout(540, 0, 159);
+    expect(L.row1Y + L.row1H).toBeLessThan(L.barsY);
+    expect(L.barsY + L.barH).toBeLessThan(L.progressY);
+    expect(L.progressY + 14).toBeLessThanOrEqual(159);
+    // Room for the killed count on the left and "17/29 spawned" on the right.
+    expect(L.progX).toBeGreaterThan(L.pad + 100);
+    expect(L.progX + L.progW).toBeLessThan(540 - L.pad - 100);
+    expect(L.debugH).toBe(L.row1H);
+  });
+
+  it("adds the reward to the campaign subtitle and formats spawn progress", () => {
+    expect(campaignHudSubtitle("Campaign", 85)).toBe("Campaign · 85g reward");
+    expect(campaignHudSubtitle("Campaign", 0)).toBe("Campaign");
+    expect(formatSpawnProgress(17, 29)).toBe("17/29");
+    expect(formatSpawnProgress(4.6, 0)).toBe("4");
   });
 
   it("formats ratios, spawn progress and headers", () => {
@@ -68,7 +88,8 @@ describe("defenseTopHud", () => {
         "12",
         "74/100",
         "0/136 ∞",
-        "17",
+        "17/29",
+        "spawned",
         "12",
         "ENEMIES",
       ]),
@@ -116,6 +137,7 @@ describe("defenseTopHud", () => {
     expect(total("setText")).toBe(texts);
     expect(total("setDisplaySize")).toBe(sizes);
 
+    // Slain moves the red fill and the killed count.
     hud.update({ ...state, slain: 13 });
     expect(total("setText")).toBe(texts + 1);
     expect(total("setDisplaySize")).toBe(sizes + 1);
@@ -123,5 +145,70 @@ describe("defenseTopHud", () => {
     hud.update({ ...state, slain: 13, wallHp: 50 });
     expect(total("setText")).toBe(texts + 2);
     expect(total("setDisplaySize")).toBe(sizes + 2);
+
+    hud.update({ ...state, slain: 13, wallHp: 50, spawned: 18 });
+    expect(total("setText")).toBe(texts + 3);
+  });
+
+  it("keeps empty fills hidden when the HUD is shown again", () => {
+    const scene = fakeScene();
+    const hud = createDefenseTopHud(
+      asScene(scene),
+      defenseTopHudLayout(540, 0, 126),
+    );
+    const before = hud.roots.length;
+    hud.update({
+      title: "Night 1",
+      subtitle: "Campaign",
+      livingEnemies: 0,
+      wallHp: 0,
+      wallHpMax: 100,
+      playerHp: 0,
+      playerHpMax: 100,
+      heroTag: "",
+      spawned: 0,
+      slain: 0,
+      spawnTotal: 0,
+    });
+    const hiddenAfterUpdate = hud.roots.filter(
+      (r) => (r as unknown as FakeGameObject).visible === false,
+    );
+    // Wall, hero, spawned and slain fills are all empty.
+    expect(hiddenAfterUpdate).toHaveLength(4);
+    expect(hud.roots).toHaveLength(before);
+
+    hud.setVisible(false);
+    hud.setVisible(true);
+    const hiddenAfterShow = hud.roots.filter(
+      (r) => (r as unknown as FakeGameObject).visible === false,
+    );
+    expect(hiddenAfterShow).toEqual(hiddenAfterUpdate);
+
+    // Updating while hidden must not re-show fills either.
+    hud.setVisible(false);
+    hud.update({
+      title: "Night 1",
+      subtitle: "Campaign",
+      livingEnemies: 1,
+      wallHp: 50,
+      wallHpMax: 100,
+      playerHp: 50,
+      playerHpMax: 100,
+      heroTag: "",
+      spawned: 1,
+      slain: 0,
+      spawnTotal: 4,
+    });
+    expect(
+      hud.roots.every(
+        (r) => (r as unknown as FakeGameObject).visible === false,
+      ),
+    ).toBe(true);
+    hud.setVisible(true);
+    expect(
+      hud.roots.filter(
+        (r) => (r as unknown as FakeGameObject).visible === false,
+      ),
+    ).toHaveLength(1);
   });
 });

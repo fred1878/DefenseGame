@@ -79,6 +79,8 @@ function fakeScene() {
     add: {
       nineslice: () => chain(),
       image: () => chain(),
+      graphics: () => chain(),
+      container: () => chain(),
       rectangle: () => {
         const r = chain();
         rects.push(r);
@@ -121,6 +123,9 @@ describe("TownHeader", () => {
     // Plate x 34, width 136: label + 10 px gap + number centred on x 102.
     const total = 50 + 10 + 10;
     expect(label?.x).toBe(Math.round(34 + (136 - total) / 2));
+    // Body centre under the 15 px crest / 6 px rim, then 4 px lower in the box.
+    expect(label?.y).toBe(70 + 15 + (46 - 21) / 2 + 4);
+    expect(num?.y).toBe(label?.y);
     const gold = texts.find((t) => t.text === "120");
     expect(gold).toBeDefined();
     // Same values: nothing re-set (the number keeps its x).
@@ -156,7 +161,16 @@ describe("TownHeader", () => {
     const onDebug = vi.fn();
     const onGear = vi.fn();
     const onTalents = vi.fn();
-    const b = createTownHeaderButtons(scene, { onDebug, onGear, onTalents });
+    const b = createTownHeaderButtons(scene, {
+      onDebug,
+      onGear,
+      onTalents,
+      vigils: 2,
+    });
+    // Two unspent vigils badge the Talents button.
+    expect(texts.some((t) => t.text === "2")).toBe(true);
+    b.setTalentVigils(0);
+    expect(texts.some((t) => t.text === "2")).toBe(false);
     expect(b.updateButton).toBeDefined();
     state.taps["dg-debug"]?.();
     state.taps["dg-gear"]?.();

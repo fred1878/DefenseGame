@@ -10,15 +10,18 @@ import {
   mergePlayerWithoutLegacyMoveSpeed,
   type LegacySavePlayer,
 } from "../core/save/GameState";
-import { persistSave } from "../core/save/saveRepository";
+import { saveProgress } from "../core/save/autoSave";
 import type { DefenseScene } from "../scenes/DefenseScene";
 import type { TownScene } from "../scenes/TownScene";
 import {
   dismissTownSetupScenes,
   isAnyTownSetupSceneActive,
   TOWN_ENDLESS_SETUP_SCENE_KEY,
+  TOWN_FORTIFY_SCENE_KEY,
   TOWN_WAVE_PLANNER_SETUP_SCENE_KEY,
 } from "../scenes/town/townSetupSceneLifecycle";
+import type { FortifyScene } from "../scenes/FortifyScene";
+import type { StructureTypeId } from "../structures/structureTypes";
 import { activeTownUiHost, activeEndlessSetupScene } from "./townUiHost";
 import { getE2EState, publishE2E, type DefenseGameE2EApi } from "./e2eGlobal";
 import { castTally, combatTally, resetCombatTally } from "./combatTally";
@@ -78,7 +81,7 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
         flags: partial.flags ?? cur.flags,
       });
       setSave(game.registry, next);
-      persistSave(next);
+      saveProgress(next);
     },
     setPlayerMoveSpeedWu(moveSpeedWu: number) {
       applyPlayerTuning({ ...playerTuning(), moveSpeedWu });
@@ -238,6 +241,9 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     setAutoAttackEnabled(on: boolean) {
       activeDefenseE2e(game)?.setAutoAttackEnabled(on);
     },
+    useReadyGearActives() {
+      return activeDefenseE2e(game)?.useReadyGearActives() ?? [];
+    },
     getDefenseWallHp() {
       return activeDefenseE2e(game)?.wallHp() ?? 0;
     },
@@ -348,7 +354,50 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
           host as import("../scenes/WavePlannerSetupScene").WavePlannerSetupScene
         ).e2eTouchDebugRectCount();
       }
+      if (host.scene.key === TOWN_FORTIFY_SCENE_KEY) return 0;
       return (host as TownScene).e2eTownTouchDebugRectCount();
+    },
+    fortifyState() {
+      const scene = game.scene.getScene(
+        TOWN_FORTIFY_SCENE_KEY,
+      ) as FortifyScene | null;
+      return scene?.scene.isActive() && scene.e2eIsOpen()
+        ? scene.e2eState()
+        : null;
+    },
+    fortifyTapTile(tileX: number, tileY: number) {
+      const scene = game.scene.getScene(
+        TOWN_FORTIFY_SCENE_KEY,
+      ) as FortifyScene | null;
+      scene?.e2eTapTile(tileX, tileY);
+    },
+    fortifyArm(typeId: string | null) {
+      const scene = game.scene.getScene(
+        TOWN_FORTIFY_SCENE_KEY,
+      ) as FortifyScene | null;
+      scene?.e2eArm(typeId as StructureTypeId | null);
+    },
+    fortifyHoverTile(tileX: number, tileY: number) {
+      const scene = game.scene.getScene(
+        TOWN_FORTIFY_SCENE_KEY,
+      ) as FortifyScene | null;
+      scene?.e2eHoverTile(tileX, tileY);
+    },
+    fortifySandbox() {
+      const scene = game.scene.getScene(
+        TOWN_FORTIFY_SCENE_KEY,
+      ) as FortifyScene | null;
+      return scene?.scene.isActive() && scene.e2eIsOpen()
+        ? scene.e2eSandbox()
+        : null;
+    },
+    damageDefenseStructure(uid: string, amount: number) {
+      const scene = activeDefense(game);
+      return scene ? e2eOf(scene).damageStructure(uid, amount) : false;
+    },
+    defenseStructureStates() {
+      const scene = activeDefense(game);
+      return scene ? e2eOf(scene).structureStates() : [];
     },
     openSpellSortPanel() {
       const town = game.scene.getScene("Town") as TownScene | null;

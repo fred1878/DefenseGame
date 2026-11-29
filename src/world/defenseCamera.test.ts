@@ -149,24 +149,27 @@ describe("setupDefenseCameraRig", () => {
       remove: ReturnType<typeof vi.fn>;
     };
     rig: ReturnType<typeof setupDefenseCameraRig>;
+    displayList: { add: ReturnType<typeof vi.fn> };
   } {
     const worldCamera = fakeCamera();
     const uiCamera = fakeCamera();
     const worldLayer = {
-      add: vi.fn((child: { parentContainer?: unknown }) => {
-        // Mirrors Phaser: a layer parents the objects it adopts.
-        child.parentContainer = worldLayer;
+      add: vi.fn((child: { displayList?: unknown }) => {
+        // Mirrors Phaser: a Layer marks the objects it adopts via `displayList`.
+        child.displayList = worldLayer;
       }),
       remove: vi.fn(),
     };
+    const displayList = { add: vi.fn() };
     const scene = {
       cameras: { main: worldCamera, add: vi.fn(() => uiCamera) },
       scale: { width: GAME.width, height: GAME.height },
       add: { layer: vi.fn(() => worldLayer) },
       registry: { get: () => undefined },
+      sys: { displayList },
     } as unknown as Phaser.Scene;
     const rig = setupDefenseCameraRig(scene, follow, testPlayArea());
-    return { worldCamera, uiCamera, worldLayer, rig };
+    return { worldCamera, uiCamera, worldLayer, rig, displayList };
   }
 
   it("mounts a full-canvas UI camera and viewports the world camera", () => {
@@ -187,7 +190,7 @@ describe("setupDefenseCameraRig", () => {
   });
 
   it("keeps HUD objects off the world camera and reparents world objects", () => {
-    const { worldCamera, worldLayer, rig } = setup();
+    const { worldCamera, worldLayer, rig, displayList } = setup();
     const hud = {
       parentContainer: null,
     } as unknown as Phaser.GameObjects.GameObject;
@@ -197,10 +200,14 @@ describe("setupDefenseCameraRig", () => {
     expect(worldLayer.remove).not.toHaveBeenCalled();
 
     const worldChild = {
-      parentContainer: worldLayer,
+      parentContainer: null,
+      displayList: worldLayer,
     } as unknown as Phaser.GameObjects.GameObject;
     rig.registerUi(worldChild);
     expect(worldLayer.remove).toHaveBeenCalledWith(worldChild);
+    // Back on the scene display list, or it would never render.
+    expect(displayList.add).toHaveBeenCalledWith(worldChild);
+    expect(displayList.add).not.toHaveBeenCalledWith(hud);
     expect(worldCamera.ignore).toHaveBeenCalledWith(worldChild);
   });
 

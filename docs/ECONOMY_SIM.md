@@ -33,8 +33,9 @@ Output goes to `sim-output/` (gitignored):
 
 A run costs roughly linearly in `runs × strategies × nights`. Power, score and
 talent effects are memoised per gear / talent object, so the same candidate
-loadout is only rated once per night; 60 runs × 18 strategies over 20 nights
-takes about 100 seconds on one thread, and about 65 seconds with `--jobs 2`
+loadout is only rated once per night; 60 runs × 27 strategies over 20 nights
+takes about 290 seconds with `--jobs 4` on the 29 Nov 2026 refit (runs replay
+many more lost nights than before), and roughly three times that on one thread
 (strategies are pulled from one shared queue, so workers stay busy even though
 `ranged` takes twice as long as `saver`). Run a single strategy for a quick
 check, and keep big sweeps off the CI machine.
@@ -50,13 +51,15 @@ check, and keep big sweeps off the CI machine.
 | `--win-model` | power | `power` (power vs difficulty) or `fixed` |
 | `--win-rate P` | 0.85 | Win chance per attempt for `--win-model fixed` |
 | `--jobs N` | 1 | Worker threads pulling strategies from one queue; 1 runs in-thread |
-| `--set file.path=value` | – | Override any data value (repeatable). Files: `items`, `loot`, `shops`, `consumables`, `waves`, `buildings`, `player`, `enemies`, `spells`, `talents`. Object keys and array indexes are path segments (e.g. `waves.10.rewardGold`). Values are parsed as JSON, else string |
+| `--set file.path=value` | – | Override any data value (repeatable). Files: `items`, `loot`, `shops`, `consumables`, `waves`, `buildings`, `player`, `enemies`, `spells`, `talents`, `structures`. Object keys and array indexes are path segments (e.g. `waves.10.rewardGold`). Values are parsed as JSON, else string |
 | `--overrides file.json` | – | `{ "loot": { "sellBackPct": 30 }, ... }` deep-merged (arrays replace) |
 | `--no-sell` | – | Never sell surplus drops |
 | `--no-talents` | – | Never spend talent points (compare against talent builds) |
 | `--model fitted.json` | – | Power model knobs from a fitted model file (`npm run sim:fights -- fit --out`); the flags below override it |
 | `--still-share`, `--moving-share` | 0.1, 0.5 | Share of the fight standing still (whole bar auto-casts) and moving (instant spells only) |
 | `--crowd-area`, `--exposure` | 640000, 0.5 | Crowd area (wu²) for area hits; incoming damage × (kill time ÷ fight time)^exposure |
+| `--move-avoid` | 0.5 | Share of incoming damage a +100% move speed bonus avoids |
+| `--near-wall` | 0.5 | Share of the fight within a Wallbond item's range of the wall |
 | `--grace`, `--threat`, `--steepness` | 45, 0.35, 2 | Power model knobs (below) |
 | `--weights O,D,W` | 0,0.9,0.1 | Offence, defence and wall exponents of the power ratio. Offence still counts through `exposure` (fast kills take less damage) |
 | `--easy`, `--hard` | 2, 1 | Power-ratio thresholds for the "too easy"/"too hard" flags |
@@ -113,6 +116,17 @@ Spending plans:
   (up to 3 times a day, only while it has at least 2× the reroll cost) and
   shops again after each reroll.
 
+Spell builds: every caster profile carries its own bar
+(`src/sim/economy/simulate.ts`) — the starting bar for spell-caster, fire for
+fire-caster and destruction, frost for frost-caster and kairos, lightning for
+lightning-caster. Each of those bars also carries `heal` and `flash_heal`
+and is put in auto-cast order (cooldown spells longest first, one filler
+last; `profileBarSlots`), and the run writes it onto the save's spell bar, so
+the real-fight harness replays the same spells the power model priced (before
+29 Nov 2026 the save kept the starting bar). The power model reads control,
+DoT and area from whichever bar the profile uses, so the same talent is priced
+differently on a fire and a frost build.
+
 Gear-priority profiles (balanced spending, but gear is scored as
 `power ratio × focus stat / focus stat with no gear`, so they chase their stat
 while still caring about overall power):
@@ -120,6 +134,10 @@ while still caring about overall power):
 - **melee-dps** – melee DPS (weapon damage, attack speed).
 - **ranged** – ranged DPS.
 - **spell-caster** – average spell damage multiplier (spell power, element and named-spell boosts).
+- **fire-caster**, **frost-caster**, **lightning-caster** – throw the same Bone
+  Choir kit on three different bars (fire/blast, frost/control, lightning),
+  scored by spell DPS, so the sim prices each spell build rather than one bar
+  for every caster.
 - **tank** – effective HP (armour, HP).
 - **sustain** – lifesteal (`1 + lifesteal% / 10`).
 - **wall-turtle** – walls first, then gear scored by effective HP; keeps spare gold.
@@ -136,14 +154,62 @@ Mixed / deeper agents:
 - **request-flipper** – balanced, then buys shop items that match an
   outstanding trader buy request when the payout beats the price (150% of
   value), and sells them to the request.
+- **kairos** – balanced spending, every talent point in Kairos, with a frost
+  bar (slows, roots, stuns) so the tree's control synergies are live, and
+  bombs carried for their knockback.
+- **blade** – balanced spending, every talent point in Blade (melee).
+- **destruction** – balanced spending, every talent point in Destruction, with
+  a fire / blast / burn bar and bombs carried: Detonate and Fuse Cutter pay
+  only on bombs a build has.
+- **wager** – balanced spending, every talent point in Wager (crit chance and
+  crit damage).
+- **survivor** – balanced spending, gear scored by effective HP, every talent
+  point in Survivor (armour, HP, flat mitigation).
 - **hybrid** – walls to level 5, then best-upgrade-per-gold, then shop levels
   and trader rerolls (a mix of the wall, gear and shop plans).
+
+- **fortifier** – balanced, plus Gravewright's Yard and structures: from night 3
+  it repairs, buys Yard levels (2 from night 6, 3 from night 11) and spends up
+  to 35% of its gold per visit on the structure with the best power gain per
+  gold. See "Structures" below.
 
 walls-first, gear-first, balanced, the gear-priority profiles (except
 wall-turtle), saver, lookahead, adaptive, request-flipper, shop-investor and
 reroller put any gold left after their plan into shop levels, then shop again
 at the new level. All strategies equip strictly better items and (unless
 `--no-sell`) sell the rest of the bag.
+
+### Structures (P11)
+
+Structures are modelled without tiles (`src/sim/economy/structurePower.ts`): a
+base is a list of `{ typeId, level }` and each term is a night average from
+`structures.json`. Turrets: damage per second × `turretUptime` (0.4) × pierce;
+spike traps: min(charges, enemies × `trapHitShare`) × damage; tar pits lift
+turret and trap damage by slow% × `tarSlowGain` (capped `tarMaxGain`); kegs:
+damage × `kegTargets`; palisades (and half of a turret or keg's HP) add
+`palisadeWallShare` of their HP to the wall. Structures never kill more than
+`maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressure`
+through `ConsumableBoost.structureDamage / structureWallHp` (dps = damage ÷
+fight time), so defaults of zero leave every other strategy unchanged.
+
+After each night the fortifier pays `nightRepairGold` (wear on solids, a share
+of trap charges, keg re-buys) before buying. `npm run sim:structures` prints the
+fully-spent power per night and the per-enemy breach table (threshold, hit
+damage, seconds to break a palisade of each tier); `--set
+structures.breach.structureDmgMul=2` works there too. Endless and Wave Planner
+are debug modes and are not simulated. `nights.csv` has `spentStructures`,
+`yardLevel`, `structureCount` and `structureKillPct` columns.
+
+Structure prices are the halved ones (`structures.json` costs and the Yard's
+15 / 45 / 90). The sim prices repair with the game's own rules
+(`structureRepairCost` on a worn copy, `structureRebuildCost` for kegs, i.e.
+`rebuyPct` of the gold invested), caps and tiers with `structureCap` /
+`maxTier`, so it cannot drift from Fortify.
+
+The fixed-seed band file (`docs/sim-baselines/economy.json`) includes the
+`fortifier` strategy (recorded with `--runs 60 --seed 1`, re-recorded after the
+price cut: final power ratio p50 2.43 -> 2.87, gear spend 1461 -> 1737); other
+strategies' bands are unchanged by structures.
 
 ### Talents
 
@@ -162,12 +228,75 @@ feed the same power model as gear, and `cooldownPct` divides into spell DPS.
 The model prices the talents a stat or a cycle can express: flat stats, flurry
 (melee cycle only, 60% of its cap), momentum (50%, either weapon), heavy blows
 (expected multiplier), wide arc and Sweeping Strikes (extra bodies per swing),
-Hang On (lifesteal rate) and Ironclad (below). Bombs are priced at their base
-damage; in game a blast now takes the spell damage multiplier, so a spell
-build's flasks read a little stronger here than in the model. **Not priced:** Bloodthirsty's
-HP per kill and Crushing Blow's thrown body — both depend on the shape of a
-fight rather than a per-hit number, so a Blade build reads a little weaker here
-than it is in play.
+Hang On (lifesteal rate) and Ironclad (below). Kairos is priced through the
+same model: Slowglass and the attunement proc are crowd-control uptime;
+Sandglass, Due Time and Borrowed Hour are the cooldown / attack-speed stats;
+Stutter replays the auto-cast bar with every cooldown cleared each 12 s;
+De-sync multiplies effective HP; Time Well, Stopped Clock, Kairos' Due, Echo
+Step and Winds of Change extend control uptime; Still Field scales the flat
+mitigation; Second Chance and Rewind add a life (and the ward); Stolen Frame
+adds the damage a dodged hit reflects back. Spell-borne control counts too:
+a frost bar's slows, roots and stuns are a source for Winds of Change and
+Time Well, and a blast's knockback is the time its targets spend walking
+back in. Winds widens the blasts that carry control. Move speed is
+priced as avoidance (`--move-avoid`): Sands of Time at 60% of its cap, Drift
+and Footwork as their flat stat. `--strategy kairos` runs a build that spends
+in that tree. **Not priced:** Drift's walk-through, Stolen Frame's stun on the
+attacker, and the gear-active / bomb / potion part of Stutter's reset.
+Destruction is priced through the combat layer's own crit roll: base + gear
+crit chance and damage, Combustion's expected stacks between crits, Deep
+Shatter's chance against controlled targets, Ignite's burn, Powder Keg's
+blast, Static Charge (spell damage at the model's still share), Kindling's
+DoT multiplier, and Detonate (one bomb per 15 s, only on
+bombs the build actually carries). Bomb damage and radius take the gear bomb
+stats, and a bomb blast takes the same spell multiplier as the bar. A thrown
+bomb's knockback is control too: a blast pushes each target `knockbackWu ×
+bomb-knockback gear` wu, and those wu ÷ `knockbackSpeedWu` (75, the
+spawn-weighted enemy walk speed) count as uptime, so Fuse Cutter's +40%
+knockback per rank buys control as well as damage — but, like Detonate, only
+on bombs the build carries. The bomb builds (destruction, kairos) fill their
+bomb stacks before spending on gear and are scored with the bombs they carry,
+so a bomb talent competes for points against gear; other profiles' potions
+are a resource for the night, not a gear stat. Powder Keg and Detonate are area attacks, so
+a crowd makes them worth more. Bloodthirsty's
+HP per kill and Crushing Blow's thrown body depend on the shape of a fight
+rather than a per-hit number, so a Blade build reads a little weaker here than
+it is in play.
+
+Tree coverage today: Blade, Destruction and Kairos are the three priced node by
+node, as above. Bone Choir, Wager, Survivor and Defender ship as stat and proc
+skeletons, and the model prices those through the same stat path as gear —
+Bone Choir's spell power and element damage (through the bar's spell
+multiplier), armour, max HP, lifesteal, flat reduction and cooldown; Wager's
+crit chance and crit damage; Survivor's armour, max HP, flat reduction,
+lifesteal and move speed; Defender's ranged damage, attack speed and damage,
+plus Frost Tips' slow, which is a proc and so counts in crowd-control uptime
+with the gear procs. The one stat the model ignores is ranged reach: Keen Eye
+(12% range and nothing else) is worth nothing to it, and the range halves of
+Long Draw and Hunter's Mark are dropped, while melee reach does feed the
+swing's area. Their behaviour-only kits are still unwritten in the game
+([TALENT_KITS.md](./TALENT_KITS.md)).
+
+### Unique-item mechanics and actives
+
+Uniques with a mechanic or an active (`items.json` `mechanics` / `active`,
+merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
+(`power.ts`):
+
+- **Flurry** (melee or ranged) and **momentum** add attack speed like the
+  talents (60% / 50% of the cap); each item keeps its own stacks in the game,
+  so they add to a talent's.
+- **Spell echo** adds its chance (capped at 99, as the game does) and power to
+  a talent's echo.
+- **Execute** (+`bonusPct` below `belowPct` health): a kill takes
+  (1 − b) + b ÷ (1 + k) of the damage, so all damage × 1 ÷ that.
+- **Wallbond**: +`damagePct` for `--near-wall` of the fight.
+- **Thorns**: `flat` back per hit taken, at the model's hits taken
+  (`threatScale` × enemies); **aegis**: `charges` hits ignored per cooldown,
+  capped at the hits the night lands.
+- **Rally** (Warbanner's active): the fight bot uses it whenever it is ready
+  under 70% HP or with 5+ enemies close, so the model counts its attack speed
+  for duration ÷ cooldown and its heal (`healPct` of max HP) once per cooldown.
 
 ### Win models
 
@@ -176,8 +305,8 @@ than it is in play.
   tell you *where* players fall behind. The model is crowd-aware and its
   knobs are fitted to real headless fights (next section):
   - **Weapon:** single-target DPS (damage ÷ attack cycle + expected DoT
-    procs) × uptime (melee 0.65, ranged 0.30, measured from the damage
-    tally). Melee swings count `weaponCrowd` (0) of the extra enemies in the
+    procs) × uptime (melee 0.5, ranged 0.15 since the 29 November 2026
+    refit; 0.65 / 0.30 were measured from the damage tally before it). Melee swings count `weaponCrowd` (0) of the extra enemies in the
     arc: real fights showed no measurable multi-hit gain, knockback scatters
     packs.
   - **Spells:** the default bar in the bot's auto-cast order (longest
@@ -192,12 +321,13 @@ than it is in play.
   - offence = effective DPS ÷ (wave HP ÷ (spawn span + `grace`)).
   - defence = EHP ÷ (wave damage × `threat` × exposure × crowd control),
     exposure = (kill time ÷ fight time)^`exposure`, crowd control = 1 −
-    0.3 × slow/stun proc uptime. EHP = max HP ÷ (1 − armour reduction) +
+    `crowdControl` (0 since the refit, was 0.3) × (slow/stun/knockback uptime + bomb knockback uptime). EHP = max HP ÷ (1 − armour reduction) +
     potions + lifesteal healing over the kill time. Flat damage reduction
     (Ironclad) comes off the wave damage after armour, priced as at least one
     hit per enemy; more hits can only make it worth more.
   - wall = wall HP ÷ (wall damage × `threat` × exposure).
-  - ratio = offence^0 × defence^0.9 × wall^0.1; win = ratio^k / (1 + ratio^k), k = `steepness` (2).
+  - ratio = offence^1.6 × defence^1 × wall^0.1; win = ratio^k / (1 + ratio^k), k = `steepness` (1). Before the
+    29 November 2026 refit it was offence^0 × defence^0.9 × wall^0.1 with k = 2 (see "Refit").
   - The November 2026 fit put the wall coefficient at 0. The sim's default
     model still carries `wallWeight: 0.1` so wall upgrades keep a value for
     strategies (it costs 0.007 log loss against the real fights); `fit` itself
@@ -219,13 +349,20 @@ auto-attacks with the better weapon mode, auto-casts the whole bar (see
 "Spell bars" below), targets the enemy nearest the north wall, kites in
 ranged mode, backs off under 35% HP, stands still under 70% HP while a heal
 is ready (and never moves during a heal, which needs the player still),
-drinks a potion (Q) under 45% HP and throws a bomb (E) when 5+ enemies are
-within 160 px. A night is won if `save.night`
-advanced. Each fight also records the game's damage tally by flavour
+drinks a potion (Q) under 45% HP, throws a bomb (E) when 5+ enemies are
+within 160 px and uses every ready gear active (Rally) under 70% HP or with
+5+ enemies within 160 px. A night is won if `save.night`
+advanced. `report` and `fit` rate every save with `playerPower` on its gear,
+talent stats and talent abilities — the same call the economy sim makes — so a
+behaviour-only talent (Ignite, Powder Keg, Wide Arc) moves the prediction too;
+the save's bar is the model's default one, not the `--bars` variant.
+Each fight also records the game's damage tally by flavour
 (physical = weapon; elements = spells, procs, bombs), the same damage by
 source (`bySource`: a spell id, its DoTs included; `melee` / `ranged`
 weapon hits; `proc` for gear DoTs; bombs under their own id), the casts
-started per spell, the HP the player regained and the bar it used.
+started per spell, the HP the player regained, the hits that landed on the
+player (`taken`: damage after mitigation, hits, and hits an aegis blocked)
+and the bar it used.
 
 ### Spell bars
 
@@ -311,7 +448,8 @@ build (`src/sim/economy/schoolBuilds.ts`), labelled `strategy/fire` etc.;
 `generic` is the save as it is. A school build keeps the save's items
 (base, rarity, item level, affix count) and its talent points:
 
-- **Gear**: Sturdy, Vital, of Speed, uniques and affixes already in the
+- **Gear**: Sturdy, Vital, of Speed, the crit affixes (Precise, of Ruin; a
+  crit lands on spells too), uniques and affixes already in the
   school's pool (Mastery / Quickening re-keyed to its spells) stay. Every
   other affix on an equipped item becomes the school's first legal pick for its position
   and item type: prefixes the element (Fiery / Icy / Shocking), then
@@ -362,6 +500,36 @@ that sums to 1, and nothing is pinned: the win chance is
 reports those log-odds coefficients and may legitimately drop a ratio to zero
 (the previous fit floored the wall weight at 0.1 by hand; the fit no longer
 does, and if the data wants wall help it moves the coefficient up instead).
+
+### Refit (29 November 2026)
+
+After the talent rework, crits, 69 uniques and the enemy changes, the
+previous defaults no longer matched real fights. 1134 fixed-step fights (all
+27 strategies, nights 7–20, p10/p50/p90 saves, normal bot, auto attack on)
+were won 525 times (46%); the old defaults predicted 90% (log loss 1.551,
+Brier 0.425, worse than always guessing the base rate, 0.690). The knobs
+were refitted on nights 13–20 (648 fights) and scored on nights 7–12 (486):
+
+| | Old defaults | Refit | Base rate |
+|---|---|---|---|
+| Log loss, nights 13–20 (fit) | 1.882 | 0.513 | 0.613 |
+| Log loss, nights 7–12 (held out) | 1.109 | 0.631 | 0.629 |
+| Log loss, all 1134 | 1.551 | 0.564 | 0.690 |
+| Mean predicted vs real, all | 90% vs 46% | 42% vs 46% | – |
+
+What changed: offence now counts directly (offence weight 0 → 1.6, defence
+0.9 → 1, wall 0.1), the curve is flatter (steepness 2 → 1), incoming damage
+is the full one-hit-per-enemy total (threat 0.35 → 1) with no fast-kill
+discount (exposure 0.5 → 0) and no control discount (crowd control 0.3 → 0),
+spells count for much less (still share 0.1 → 0.05, moving share 0.5 → 0.1),
+weapons too (melee uptime 0.65 → 0.5, ranged 0.3 → 0.15), crowd area 640000
+→ 320000. Several knobs sit at the edge of the search grid, and on the
+held-out nights the refit is no better than the base rate, so read
+per-night chances loosely; the order of strategies is what it gets right.
+With crowd control at 0, control talents and knockback (Kairos, Fuse
+Cutter) score nothing in the power model. Fixing crowd control and the spell
+shares at their old values fits the training nights as well (0.514) but the
+held-out nights worse (0.662), so the free refit is the default.
 
 ### Calibration (November 2026)
 

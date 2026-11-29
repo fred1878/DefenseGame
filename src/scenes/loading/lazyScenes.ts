@@ -4,6 +4,7 @@ let defenseScenePromise: Promise<void> | null = null;
 let debugMenuScenePromise: Promise<void> | null = null;
 let endlessSetupScenePromise: Promise<void> | null = null;
 let wavePlannerSetupScenePromise: Promise<void> | null = null;
+let fortifyScenePromise: Promise<void> | null = null;
 
 export async function ensureDefenseScene(game: Phaser.Game): Promise<void> {
   if (game.scene.getScene("Defense")) return;
@@ -57,9 +58,21 @@ export async function ensureWavePlannerSetupScene(
   await wavePlannerSetupScenePromise;
 }
 
+export async function ensureFortifyScene(game: Phaser.Game): Promise<void> {
+  const key = "TownFortify";
+  if (game.scene.getScene(key)) return;
+  if (!fortifyScenePromise) {
+    fortifyScenePromise = import("../FortifyScene").then(({ FortifyScene }) => {
+      game.scene.add(key, FortifyScene, false);
+    });
+  }
+  await fortifyScenePromise;
+}
+
 export function resetLazyScenesForTests(): void {
   defenseScenePromise = null;
   debugMenuScenePromise = null;
   endlessSetupScenePromise = null;
   wavePlannerSetupScenePromise = null;
+  fortifyScenePromise = null;
 }

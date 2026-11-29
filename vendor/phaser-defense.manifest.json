@@ -1,8 +1,8 @@
 {
   "phaserVersion": "4.2.1",
-  "builtAt": "2026-11-25T20:11:53.255Z",
-  "bytes": 6495414,
-  "sha256": "3982db338573c58a4cc5a8fbda68871ae9a577e8a69af0b4e84076a4b25206a3",
+  "builtAt": "2026-11-29T11:42:57.923Z",
+  "bytes": 6568005,
+  "sha256": "fa3ce0f78ab791409df5f37d63b4d26c5587127a691c48ac60bcb9c75ac77a9e",
   "entry": "vendor/phaser-trim/phaser-defense-entry.js",
   "trims": [
     "physics: arcade-only (entry)",

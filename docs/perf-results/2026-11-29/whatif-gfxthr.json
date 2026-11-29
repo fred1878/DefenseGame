@@ -1,0 +1,765 @@
+{
+  "frames": 180,
+  "warmup": 60,
+  "results": [
+    {
+      "id": "town-endless-panel",
+      "mode": "webgl",
+      "inject": "scripts/perf/whatif/hide-graphics.js",
+      "sync": false,
+      "throttle": 4,
+      "renderer": {
+        "canvas": "540x1200",
+        "type": "WEBGL",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "wallMs": 4988,
+      "profileTop": null,
+      "texAddedKeys": {},
+      "sceneAtEnd": "Town",
+      "enemiesAtEnd": 0,
+      "summary": {
+        "frames": 180,
+        "stepMs": {
+          "p50": 3.2,
+          "p95": 6.4
+        },
+        "updateMs": {
+          "p50": 0,
+          "p95": 0.4
+        },
+        "renderMs": {
+          "p50": 3.1,
+          "p95": 6.3
+        },
+        "rafMs": {
+          "p50": 33.3,
+          "p95": 33.4
+        },
+        "gpuSyncMs": {
+          "p50": 0,
+          "p95": 0
+        },
+        "stepMaxMs": 11.4,
+        "totals": {
+          "programLink": 0,
+          "texAdded": 0
+        },
+        "avg": {
+          "draw": 70,
+          "bindTexture": 58,
+          "useProgram": 69,
+          "bindFramebuffer": 5,
+          "texUpload": 0,
+          "texUploadPx": 0,
+          "blendChange": 0,
+          "stencil": 0,
+          "scissor": 0,
+          "bufferData": 0,
+          "c2dDrawImage": 0,
+          "c2dOtherDraw": 0,
+          "offscreenDraw": 0,
+          "fillText": 0,
+          "textUpdate": 0,
+          "setText": 0,
+          "setTextChanged": 0,
+          "gfxClear": 2,
+          "gfxCmds": 0,
+          "added": 0,
+          "destroyed": 0,
+          "programLink": 0,
+          "texAdded": 0,
+          "updateMs": 0.1,
+          "renderMs": 3,
+          "stepMs": 3.1,
+          "rafMs": 27.6,
+          "gpuSyncMs": 0
+        }
+      },
+      "census": {
+        "scenes": {
+          "Town": {
+            "key": "Town",
+            "total": 187,
+            "visible": 46,
+            "cameras": 1
+          },
+          "TownEndlessSetup": {
+            "key": "TownEndlessSetup",
+            "total": 105,
+            "visible": 75,
+            "cameras": 1
+          }
+        },
+        "total": 292,
+        "visible": 121,
+        "byType": {
+          "RenderTexture": 2,
+          "Image": 86,
+          "Graphics": 55,
+          "Container": 26,
+          "NineSlice": 12,
+          "Text": 82,
+          "Rectangle": 29
+        },
+        "masked": 0,
+        "filtered": 1,
+        "containers": 26,
+        "maxDepth": 2,
+        "cameras": 2,
+        "nonDefaultBlend": 6,
+        "coveredPx": 2764499.275940707,
+        "topCover": [
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "RenderTexture",
+            "key": "dc91fc15-9826-4026-99ea-41386e3f2d57",
+            "name": "",
+            "path": "",
+            "depth": 0.05,
+            "alpha": 1,
+            "w": 540,
+            "h": 1200,
+            "px": 648000
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.72",
+            "w": 540,
+            "h": 1200,
+            "px": 648000
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0",
+            "w": 474,
+            "h": 433,
+            "px": 205242
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "town_hud_topbar",
+            "name": "",
+            "path": "",
+            "depth": 150,
+            "alpha": 1,
+            "w": 540,
+            "h": 136,
+            "px": 73440
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "town_hud_bottombar",
+            "name": "",
+            "path": "",
+            "depth": 150,
+            "alpha": 1,
+            "w": 540,
+            "h": 128,
+            "px": 69120
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#1e3a5f@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          }
+        ],
+        "gfxBufferTotal": 585,
+        "gfxTop": [
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 29,
+            "name": "",
+            "len": 0
+          },
+          {
+            "scene": "Town",
+            "depth": 248,
+            "name": "",
+            "len": 0
+          }
+        ],
+        "fullScreenModals": [
+          {
+            "scene": "TownEndlessSetup",
+            "texts": [
+              "Endless training",
+              "Pick one or more foes — set on-screen ca",
+              "☑",
+              "Arrow Rain Archer",
+              "1",
+              "☐",
+              "Bruiser",
+              "1"
+            ]
+          }
+        ],
+        "pipeSwitches": 66,
+        "pipeSwitchTop": [
+          [
+            "TownEndlessSetup/Container/Container: Rectangle->Text",
+            24
+          ],
+          [
+            "TownEndlessSetup/Container/Container: Text->Rectangle",
+            23
+          ],
+          [
+            "Town/Container: Text->Graphics",
+            5
+          ],
+          [
+            "Town/Container: Graphics->Text",
+            5
+          ],
+          [
+            "TownEndlessSetup/Container: Rectangle->Text",
+            2
+          ],
+          [
+            "TownEndlessSetup/Container: Text->Rectangle",
+            2
+          ],
+          [
+            "Town: RenderTexture->Graphics",
+            1
+          ],
+          [
+            "Town: Graphics->NineSlice",
+            1
+          ],
+          [
+            "Town: Text->Rectangle",
+            1
+          ],
+          [
+            "Town: Rectangle->Image",
+            1
+          ]
+        ],
+        "overdraw": 4.27
+      }
+    },
+    {
+      "id": "town-wave-planner",
+      "mode": "webgl",
+      "inject": "scripts/perf/whatif/hide-graphics.js",
+      "sync": false,
+      "throttle": 4,
+      "renderer": {
+        "canvas": "540x1200",
+        "type": "WEBGL",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "wallMs": 5120,
+      "profileTop": null,
+      "texAddedKeys": {},
+      "sceneAtEnd": "Town",
+      "enemiesAtEnd": 0,
+      "summary": {
+        "frames": 181,
+        "stepMs": {
+          "p50": 2.9,
+          "p95": 6.8
+        },
+        "updateMs": {
+          "p50": 0,
+          "p95": 0.1
+        },
+        "renderMs": {
+          "p50": 2.8,
+          "p95": 6.8
+        },
+        "rafMs": {
+          "p50": 33.3,
+          "p95": 49.9
+        },
+        "gpuSyncMs": {
+          "p50": 0,
+          "p95": 0
+        },
+        "stepMaxMs": 12.1,
+        "totals": {
+          "programLink": 0,
+          "texAdded": 0
+        },
+        "avg": {
+          "draw": 46,
+          "bindTexture": 80,
+          "useProgram": 45,
+          "bindFramebuffer": 5,
+          "texUpload": 0,
+          "texUploadPx": 0,
+          "blendChange": 0,
+          "stencil": 0,
+          "scissor": 0,
+          "bufferData": 0,
+          "c2dDrawImage": 0,
+          "c2dOtherDraw": 0,
+          "offscreenDraw": 0,
+          "fillText": 0,
+          "textUpdate": 0,
+          "setText": 0,
+          "setTextChanged": 0,
+          "gfxClear": 2,
+          "gfxCmds": 0,
+          "added": 0,
+          "destroyed": 0,
+          "programLink": 0,
+          "texAdded": 0,
+          "updateMs": 0.1,
+          "renderMs": 3,
+          "stepMs": 3.1,
+          "rafMs": 28.3,
+          "gpuSyncMs": 0
+        }
+      },
+      "census": {
+        "scenes": {
+          "Town": {
+            "key": "Town",
+            "total": 187,
+            "visible": 46,
+            "cameras": 1
+          },
+          "TownWavePlannerSetup": {
+            "key": "TownWavePlannerSetup",
+            "total": 162,
+            "visible": 85,
+            "cameras": 1
+          }
+        },
+        "total": 349,
+        "visible": 131,
+        "byType": {
+          "RenderTexture": 2,
+          "Image": 86,
+          "Graphics": 102,
+          "Container": 26,
+          "NineSlice": 12,
+          "Text": 104,
+          "Rectangle": 17
+        },
+        "masked": 0,
+        "filtered": 1,
+        "containers": 26,
+        "maxDepth": 2,
+        "cameras": 2,
+        "nonDefaultBlend": 6,
+        "coveredPx": 2575948.9496402876,
+        "topCover": [
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "RenderTexture",
+            "key": "dc91fc15-9826-4026-99ea-41386e3f2d57",
+            "name": "",
+            "path": "",
+            "depth": 0.05,
+            "alpha": 1,
+            "w": 540,
+            "h": 1200,
+            "px": 648000
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.72",
+            "w": 540,
+            "h": 1200,
+            "px": 648000
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0",
+            "w": 474,
+            "h": 399,
+            "px": 189126
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "town_hud_topbar",
+            "name": "",
+            "path": "",
+            "depth": 150,
+            "alpha": 1,
+            "w": 540,
+            "h": 136,
+            "px": 73440
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "town_hud_bottombar",
+            "name": "",
+            "path": "",
+            "depth": 150,
+            "alpha": 1,
+            "w": 540,
+            "h": 128,
+            "px": 69120
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Text",
+            "key": "9e8e3ba9-2510-4119-bcdb-7331d8dbe66c",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 451,
+            "h": 57,
+            "px": 25707
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#1e3a5f@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          }
+        ],
+        "gfxBufferTotal": 585,
+        "gfxTop": [
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 29,
+            "name": "",
+            "len": 0
+          },
+          {
+            "scene": "Town",
+            "depth": 248,
+            "name": "",
+            "len": 0
+          }
+        ],
+        "fullScreenModals": [
+          {
+            "scene": "TownWavePlannerSetup",
+            "texts": [
+              "Wave planner",
+              "Rows: count · spawn at (ms) · interval (",
+              "☑",
+              "Arrow Rain Archer",
+              "1",
+              "0",
+              "800",
+              "☐"
+            ]
+          }
+        ],
+        "pipeSwitches": 42,
+        "pipeSwitchTop": [
+          [
+            "TownWavePlannerSetup/Container/Container: Rectangle->Text",
+            12
+          ],
+          [
+            "TownWavePlannerSetup/Container/Container: Text->Rectangle",
+            11
+          ],
+          [
+            "Town/Container: Text->Graphics",
+            5
+          ],
+          [
+            "Town/Container: Graphics->Text",
+            5
+          ],
+          [
+            "TownWavePlannerSetup/Container: Rectangle->Text",
+            2
+          ],
+          [
+            "TownWavePlannerSetup/Container: Text->Rectangle",
+            2
+          ],
+          [
+            "Town: RenderTexture->Graphics",
+            1
+          ],
+          [
+            "Town: Graphics->NineSlice",
+            1
+          ],
+          [
+            "Town: Text->Rectangle",
+            1
+          ],
+          [
+            "Town: Rectangle->Image",
+            1
+          ]
+        ],
+        "overdraw": 3.98
+      }
+    }
+  ]
+}

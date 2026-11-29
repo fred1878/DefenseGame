@@ -21,13 +21,18 @@ export const TALENT_LAYOUT = {
   boardPad: 12,
   stationPitch: 92,
   orbR: 30,
+  /** Left gutter for the station numerals, so no orb can cover them. */
+  stationGutter: 30,
   /** Centre-to-centre spacing of two nodes at the same station. */
   nodeStep: 118,
   /** Pacts nav row under the board. */
   navY: 672,
   navH: 56,
   detailY: 740,
-  detailH: 300,
+  detailH: 202,
+  /** Attunement box under the node card (tree view only). */
+  attuneY: 962,
+  attuneH: 124,
   actionH: 56,
   bottomPad: 24,
   /** Learn / reset buttons, and the status line above them. */
@@ -89,8 +94,8 @@ function columnGrid(catalog: TalentCatalog, width: number): ColumnGrid {
   );
   // One spare column, so even a full row can put a child beside its parent.
   const columns = widest + (widest >= 3 ? 1 : 0);
-  const span = width - 2 * L.pad - 2 * L.orbR;
-  const minX = L.pad + L.orbR;
+  const span = width - 2 * L.pad - 2 * L.orbR - L.stationGutter;
+  const minX = L.pad + L.orbR + L.stationGutter;
   const step = columns > 1 ? span / (columns - 1) : 0;
   return {
     columns,

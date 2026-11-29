@@ -1,6 +1,7 @@
 import type { SaveGame } from "../../core/save/saveTypes";
-import { talentBonus } from "../../talents/talentLogic";
+import { talentAbilities, talentBonus } from "../../talents/talentLogic";
 import {
+  consumableBoost,
   DEFAULT_POWER_MODEL,
   nightPressure,
   playerPower,
@@ -18,14 +19,7 @@ import type { NightDifficulty, SimData } from "./simData";
 
 /** Potions and bombs the save carries (the fight bot uses them all). */
 export function carriedBoost(data: SimData, save: SaveGame): ConsumableBoost {
-  const boost: ConsumableBoost = { healHp: 0, bombDamage: 0 };
-  for (const [id, count] of Object.entries(save.consumables)) {
-    const def = data.consumables.items[id];
-    if (!def || !(count > 0)) continue;
-    if (def.kind === "heal") boost.healHp += (def.healHp ?? 0) * count;
-    else boost.bombDamage += (def.bomb?.damage ?? 0) * count;
-  }
-  return boost;
+  return consumableBoost(data.consumables.items, save.consumables);
 }
 
 /** The night a save starts (clamped to the last defined night). */
@@ -45,6 +39,7 @@ export function savePressure(
     save.gear,
     model,
     talentBonus(data.talents, save.talents),
+    talentAbilities(data.talents, save.talents),
   );
   return nightPressure(
     power,
@@ -193,6 +188,7 @@ export function fightSample(data: SimData, save: SaveGame): FightSample {
       save.gear,
       DEFAULT_POWER_MODEL,
       talentBonus(data.talents, save.talents),
+      talentAbilities(data.talents, save.talents),
     ),
     night: nightFor(data, save.night),
     wallHpMax: save.townWallHpMax,
@@ -239,20 +235,6 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   crowdControl: [0, 0.3, 0.6, 1],
   graceSec: [10, 20, 30, 45],
 };
-
-const WEIGHT_STEP = 0.1;
-
-/** Offence / defence / wall weights on a 0.1 grid that sum to 1. */
-export function weightSimplex(): Array<[number, number, number]> {
-  const out: Array<[number, number, number]> = [];
-  const n = Math.round(1 / WEIGHT_STEP);
-  for (let o = 0; o <= n; o++) {
-    for (let w = 0; o + w <= n; w++) {
-      out.push([o / n, (n - o - w) / n, w / n]);
-    }
-  }
-  return out;
-}
 
 /**
  * Grid each power-ratio exponent is searched over. The three are fitted as

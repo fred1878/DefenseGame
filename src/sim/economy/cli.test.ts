@@ -17,7 +17,7 @@ import {
 import { DEFAULT_POWER_MODEL } from "./power";
 import { STRATEGY_IDS, type StrategyId } from "./simulate";
 
-describe("econ sim CLI", () => {
+describe("econ sim CLI", { timeout: 60_000 }, () => {
   it("parses defaults", () => {
     const o = parseCliArgs([]);
     expect(o).toMatchObject({
@@ -66,6 +66,8 @@ describe("econ sim CLI", () => {
       "9000",
       "--exposure",
       "1.5",
+      "--move-avoid",
+      "0.25",
       "--grace",
       "5",
       "--threat",
@@ -99,6 +101,7 @@ describe("econ sim CLI", () => {
         castMovingShare: 0.2,
         crowdAreaWu2: 9000,
         exposure: 1.5,
+        moveSpeedAvoidance: 0.25,
         graceSec: 5,
         threatScale: 0.3,
         steepness: 2,

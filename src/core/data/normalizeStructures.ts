@@ -1,0 +1,261 @@
+import {
+  STRUCTURE_TYPE_IDS,
+  type BreachConfig,
+  type StructureDef,
+  type StructureLevelStats,
+  type StructuresConfig,
+  type StructureTypeId,
+} from "../../structures/structureTypes";
+import {
+  ConfigLoadError,
+  requireArray,
+  requireBoolean,
+  requireFiniteNumber,
+  requireNonNegative,
+  requirePositive,
+  requireRecord,
+  requireString,
+  requireWholeNumber,
+} from "./configValidation";
+
+/** Boot-required scalar keys at the root of `structures.json` (see `DATA_FIELDS.md`). */
+export const STRUCTURES_ROOT_BOOT_KEYS = [
+  "buildRowMin",
+  "buildRowMax",
+  "buildRowMinYard3",
+  "buildRowMaxYard3",
+  "heroClearingColMin",
+  "heroClearingColMax",
+  "heroClearingRowMin",
+  "heroClearingRowMax",
+  "refundPct",
+  "ruinRebuildPct",
+  "repairGoldPerHp",
+  "repairChargePct",
+  "structureWinWearPct",
+  "yardUnlockNight",
+  "maxStructuresByYardLevel",
+  "tierByYardLevel",
+  "maxSavedLayouts",
+  "layoutNameMaxLen",
+  "sandboxMaxStructures",
+  "turretBoltSpeedWu",
+  "breach",
+  "types",
+] as const;
+
+export const STRUCTURES_BREACH_BOOT_KEYS = [
+  "defaultDetourCells",
+  "detourScale",
+  "hysteresis",
+  "committedDiscount",
+  "maxDetourCells",
+  "structureDmgMul",
+  "stallBreachMs",
+] as const;
+
+export const STRUCTURES_TYPE_BOOT_KEYS = [
+  "label",
+  "w",
+  "h",
+  "solid",
+  "yardLevel",
+  "maxPerLayout",
+  "levels",
+] as const;
+export const STRUCTURES_TYPE_OPTIONAL_KEYS = [
+  "heroDetonateMul",
+  "rebuyPct",
+] as const;
+
+export const STRUCTURES_LEVEL_BOOT_KEYS = ["hp", "cost"] as const;
+export const STRUCTURES_LEVEL_OPTIONAL_KEYS = [
+  "damage",
+  "cooldownMs",
+  "charges",
+  "rangeWu",
+  "minRangeWu",
+  "pierce",
+  "slowPct",
+  "slowMs",
+  "radiusWu",
+  "triggerWu",
+] as const;
+
+function numberTriple(raw: unknown, path: string): number[] {
+  const arr = requireArray(raw, path);
+  if (arr.length !== 3) {
+    throw new ConfigLoadError(`Expected 3 entries at ${path}`);
+  }
+  return arr.map((v, i) => requireWholeNumber(v, `${path}[${i}]`));
+}
+
+/**
+ * `referenceHp` is not in the file: it is the palisade's level-1 HP (the wall
+ * every per-enemy `breachDetourCells` threshold is defined against), so the
+ * two can never drift apart.
+ */
+function normalizeBreach(
+  raw: unknown,
+  path: string,
+  referenceHp: number,
+): BreachConfig {
+  const r = requireRecord(raw, path);
+  type Key = (typeof STRUCTURES_BREACH_BOOT_KEYS)[number];
+  const nn = (k: Key) => requireNonNegative(r[k], `${path}.${k}`);
+  const pos = (k: Key) => requirePositive(r[k], `${path}.${k}`);
+  const num = (k: Key) => requireFiniteNumber(r[k], `${path}.${k}`);
+  const out: BreachConfig = {
+    defaultDetourCells: nn("defaultDetourCells"),
+    detourScale: pos("detourScale"),
+    referenceHp,
+    hysteresis: num("hysteresis"),
+    committedDiscount: num("committedDiscount"),
+    maxDetourCells: pos("maxDetourCells"),
+    structureDmgMul: pos("structureDmgMul"),
+    stallBreachMs: nn("stallBreachMs"),
+  };
+  if (!(out.hysteresis > 0 && out.hysteresis <= 1)) {
+    throw new ConfigLoadError(
+      `Expected number in (0, 1] at ${path}.hysteresis`,
+    );
+  }
+  if (!(out.committedDiscount > 0 && out.committedDiscount <= 1)) {
+    throw new ConfigLoadError(
+      `Expected number in (0, 1] at ${path}.committedDiscount`,
+    );
+  }
+  if (out.defaultDetourCells > out.maxDetourCells) {
+    throw new ConfigLoadError(
+      `${path}.defaultDetourCells must be <= ${path}.maxDetourCells`,
+    );
+  }
+  return out;
+}
+
+function normalizeLevel(
+  raw: unknown,
+  path: string,
+  solid: boolean,
+): StructureLevelStats {
+  const r = requireRecord(raw, path);
+  const hp = requireNonNegative(r.hp, `${path}.hp`);
+  if (solid && !(hp > 0)) {
+    throw new ConfigLoadError(`Solid structure needs hp > 0 at ${path}.hp`);
+  }
+  const level: StructureLevelStats = {
+    hp,
+    cost: requireWholeNumber(r.cost, `${path}.cost`),
+  };
+  for (const key of STRUCTURES_LEVEL_OPTIONAL_KEYS) {
+    if (r[key] !== undefined) {
+      level[key] = requireNonNegative(r[key], `${path}.${key}`);
+    }
+  }
+  if (level.slowPct !== undefined && level.slowPct > 100) {
+    throw new ConfigLoadError(`Expected a percent 0..100 at ${path}.slowPct`);
+  }
+  return level;
+}
+
+function normalizeType(id: string, raw: unknown): StructureDef {
+  const path = `structures.types.${id}`;
+  const r = requireRecord(raw, path);
+  const solid = requireBoolean(r.solid, `${path}.solid`);
+  const levels = requireArray(r.levels, `${path}.levels`).map((l, i) =>
+    normalizeLevel(l, `${path}.levels[${i}]`, solid),
+  );
+  if (levels.length !== 3) {
+    throw new ConfigLoadError(`Expected 3 levels at ${path}.levels`);
+  }
+  const def: StructureDef = {
+    label: requireString(r.label, `${path}.label`),
+    w: requirePositive(r.w, `${path}.w`),
+    h: requirePositive(r.h, `${path}.h`),
+    solid,
+    yardLevel: requirePositive(r.yardLevel, `${path}.yardLevel`),
+    maxPerLayout: requireWholeNumber(r.maxPerLayout, `${path}.maxPerLayout`),
+    levels,
+  };
+  if (!Number.isInteger(def.w) || !Number.isInteger(def.h)) {
+    throw new ConfigLoadError(`Footprint must be whole tiles at ${path}`);
+  }
+  if (r.heroDetonateMul !== undefined) {
+    def.heroDetonateMul = requirePositive(
+      r.heroDetonateMul,
+      `${path}.heroDetonateMul`,
+    );
+  }
+  if (r.rebuyPct !== undefined) {
+    def.rebuyPct = requireNonNegative(r.rebuyPct, `${path}.rebuyPct`);
+  }
+  return def;
+}
+
+/** Validate `structures.json`; throws `ConfigLoadError` with the JSON path. */
+export function normalizeStructures(raw: unknown): StructuresConfig {
+  const r = requireRecord(raw, "structures");
+  const whole = (key: string) =>
+    requireWholeNumber(r[key], `structures.${key}`);
+  const nn = (key: string) => requireNonNegative(r[key], `structures.${key}`);
+  const pos = (key: string) => requirePositive(r[key], `structures.${key}`);
+  const cfg = {
+    buildRowMin: whole("buildRowMin"),
+    buildRowMax: whole("buildRowMax"),
+    buildRowMinYard3: whole("buildRowMinYard3"),
+    buildRowMaxYard3: whole("buildRowMaxYard3"),
+    heroClearingColMin: whole("heroClearingColMin"),
+    heroClearingColMax: whole("heroClearingColMax"),
+    heroClearingRowMin: whole("heroClearingRowMin"),
+    heroClearingRowMax: whole("heroClearingRowMax"),
+    refundPct: nn("refundPct"),
+    ruinRebuildPct: nn("ruinRebuildPct"),
+    repairGoldPerHp: nn("repairGoldPerHp"),
+    repairChargePct: nn("repairChargePct"),
+    structureWinWearPct: nn("structureWinWearPct"),
+    yardUnlockNight: whole("yardUnlockNight"),
+    maxStructuresByYardLevel: numberTriple(
+      r.maxStructuresByYardLevel,
+      "structures.maxStructuresByYardLevel",
+    ),
+    tierByYardLevel: numberTriple(
+      r.tierByYardLevel,
+      "structures.tierByYardLevel",
+    ),
+    maxSavedLayouts: whole("maxSavedLayouts"),
+    layoutNameMaxLen: pos("layoutNameMaxLen"),
+    sandboxMaxStructures: pos("sandboxMaxStructures"),
+    turretBoltSpeedWu: pos("turretBoltSpeedWu"),
+  };
+  if (
+    cfg.buildRowMin > cfg.buildRowMax ||
+    cfg.buildRowMinYard3 > cfg.buildRowMaxYard3
+  ) {
+    throw new ConfigLoadError("structures build row range is inverted");
+  }
+  for (const [i, t] of cfg.tierByYardLevel.entries()) {
+    if (t < 1 || t > 3) {
+      throw new ConfigLoadError(
+        `Expected tier 1..3 at structures.tierByYardLevel[${i}]`,
+      );
+    }
+  }
+  const typesRaw = requireRecord(r.types, "structures.types");
+  const types = {} as Record<StructureTypeId, StructureDef>;
+  for (const id of STRUCTURE_TYPE_IDS) {
+    types[id] = normalizeType(id, typesRaw[id]);
+  }
+  for (const key of Object.keys(typesRaw)) {
+    if (!(STRUCTURE_TYPE_IDS as readonly string[]).includes(key)) {
+      throw new ConfigLoadError(
+        `Unknown structure type "${key}" at structures.types`,
+      );
+    }
+  }
+  const breach = normalizeBreach(
+    r.breach,
+    "structures.breach",
+    types.palisade.levels[0]!.hp,
+  );
+  return { ...cfg, breach, types };
+}
