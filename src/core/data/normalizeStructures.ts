@@ -51,7 +51,7 @@ export const STRUCTURES_BREACH_BOOT_KEYS = [
   "committedDiscount",
   "maxDetourCells",
   "structureDmgMul",
-  "recheckMs",
+  "stallBreachMs",
 ] as const;
 
 export const STRUCTURES_TYPE_BOOT_KEYS = [
@@ -127,7 +127,7 @@ function normalizeBreach(raw: unknown, path: string): BreachConfig {
       num("structureDmgMul"),
       `${path}.structureDmgMul`,
     ),
-    recheckMs: nonNegative(num("recheckMs"), `${path}.recheckMs`),
+    stallBreachMs: nonNegative(num("stallBreachMs"), `${path}.stallBreachMs`),
   };
   if (!(out.hysteresis > 0 && out.hysteresis <= 1)) {
     throw new ConfigLoadError(

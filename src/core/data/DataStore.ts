@@ -72,6 +72,10 @@ export type EnemyDef = {
   textureKey: string;
   displayName: string;
   bodyRadiusWu: number;
+  /** Nav cells of detour accepted before bashing a structure (breach AI); default `structures.json` breach block. */
+  breachDetourCells?: number;
+  /** Multiplier on `combat.wall.damage` against structures; default `structures.json` breach block. */
+  structureDamageMul?: number;
   combat: EnemyCombatPartial;
 };
 

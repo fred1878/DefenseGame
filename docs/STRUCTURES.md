@@ -19,6 +19,21 @@ Status: implemented phase by phase on `feat/daytime-build-mode` (see the commit 
 
 P0 docs and roadmap · P1 data + save + placement · P2 structures in the night world · P3 breach AI A (melee/siege) · P4 breach AI B (ranged, crowds, performance) · P5 Yard + Fortify v1 (palisade) · P6 HP, wear, repair, night end · P7 traps · P8 turrets · P9 upgrades and Yard levels · P10 layouts for Endless / Wave Planner · P11 balance + sim · P12 art pass and polish.
 
+## Breach AI
+
+Solid structures are **soft obstacles** for enemy pathfinding. `findPath` (in `src/pathfinding/astar.ts`) is given a per-enemy-kind `BreachProfile`: each structure cell costs its step plus `extraCost[breakId]`, so A* simply picks the cheaper of walking around and bashing through. Rocks stay hard walls.
+
+- `extraCost = breachCells / cellsAcross`, with `breachCells = fixedCells + T x (hp / referenceHp) x own / (own + attackers)`; `T = (breachDetourCells ?? defaultDetourCells) x detourScale`, capped at `maxDetourCells`. `T` is the detour (nav cells, 16 px) at which an enemy is indifferent for a full-HP reference palisade it attacks alone. Tougher walls cost more, damaged walls less, and a wall already under attack gets cheaper for everyone (crowds converge on one breach).
+- `own` / `attackers` are damage per second against structures; cost arrays are cached per enemy kind and rebuilt only when a structure crosses a 25% HP bucket or an attacker count changes.
+- **Hysteresis:** the structure an enemy is committed to costs `hysteresis` (0.75) of its cost on a replan, `committedDiscount` (0.5) while it is mid-swing, so it does not flip targets.
+- `nav.breach` records the first structure on the chosen path. When the enemy is in reach, `resolveBreachAttack` (`DefenseEnemyBreach.ts`) points its normal wall attack at the nearest point of that structure; the hit calls `DefenseStructures.damage` instead of the town wall. Damage is `combat.wall.damage x (structureDamageMul ?? structureDmgMul)`.
+- **Stall fallback:** an enemy that is heading somewhere but barely moves for `stallBreachMs` next to a structure bashes it anyway (physics got it stuck on a corner).
+- A destroyed solid rebuilds the nav grid; enemies that were bashing it, and everyone else, replan immediately.
+- Retreating enemies never breach (`replanEnemyPath(..., allowBreach = false)`).
+- Nav note: the clearance band plus the coarse 16 px cells make a **one-tile gap** between palisades impassable for A*; enemies treat it as a wall and bash a neighbour. Two tiles is a real hole.
+
+Tuning knobs: `breach.detourScale` (one number for all enemies), each enemy row's `breachDetourCells` / `structureDamageMul` in `enemies.json`. Debug: the "enemy paths" overlay outlines each enemy's breach target.
+
 ## Art pipeline
 
 (Filled in by P12.)

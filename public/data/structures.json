@@ -23,12 +23,12 @@
     "detourScale": 1,
     "referenceHp": 120,
     "fixedCells": 0,
-    "cellsAcross": 5,
+    "cellsAcross": 7,
     "hysteresis": 0.75,
     "committedDiscount": 0.5,
     "maxDetourCells": 200,
     "structureDmgMul": 3,
-    "recheckMs": 1500
+    "stallBreachMs": 1500
   },
   "types": {
     "palisade": {

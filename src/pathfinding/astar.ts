@@ -1,5 +1,5 @@
 import {
-  type BreachProfile,
+  type BreachPathOptions,
   cellBlockedByMask,
   cellToWorldCenter,
   markPeerBlockedCells,
@@ -136,7 +136,7 @@ function relaxNeighbors(
   goalCol: number,
   goalRow: number,
   isBlocked: (col: number, row: number) => boolean,
-  breach?: BreachProfile,
+  breach?: BreachPathOptions,
 ): void {
   const col = current % grid.cols;
   const row = (current - col) / grid.cols;
@@ -156,7 +156,11 @@ function relaxNeighbors(
       const id = grid.breakId[neighbor]!;
       // Only cells that are structure-blocked pay the breach price.
       if (id !== 0 && grid.blocked[neighbor] === 1) {
-        stepCost += breach.extraCost[id] ?? 0;
+        const extra = breach.extraCost[id] ?? 0;
+        stepCost +=
+          id === breach.committedId
+            ? extra * (breach.committedFactor ?? 1)
+            : extra;
       }
     }
     const tentative = gCur + stepCost;
@@ -216,7 +220,7 @@ export function findPath(
   goalY: number,
   peerAgents?: readonly NavPeerAgent[],
   agentClearancePx?: number,
-  breach?: BreachProfile,
+  breach?: BreachPathOptions,
 ): PathFindResult {
   const startCell = worldToCell(grid, startX, startY);
   const goalCell = worldToCell(grid, goalX, goalY);

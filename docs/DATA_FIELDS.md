@@ -93,6 +93,8 @@ Top-level object: **enemy id** → row. Ids are referenced from `waves.json` (`e
 | `behavior` | string | AI module in `src/ai/behaviors/`; one of `meleeChaser`, `bruiser`, `arrowRainArcher`, `javelineer`, `stationaryRanged`, `wallSiege`, `charger`, `lobber`, `rangedHybrid`, `ward` (unknown values fail at load) |
 | `textureKey` | string | Boot texture key (`enemy_<id>` unless art reuse) |
 | `displayName` | string optional | HUD nameplate; defaults from id if omitted |
+| `breachDetourCells` | number ≥ 0, nav cells (16 px), optional | Breach AI threshold: the longest detour this enemy walks to get around a full-HP reference palisade before it bashes through instead. 0 = always bash; large = almost always walk around. Missing uses `structures.json` `breach.defaultDetourCells`. Sappers low, reaver high; tune the whole army at once with `breach.detourScale`. |
+| `structureDamageMul` | number > 0, optional | Multiplies `combat.wall.damage` when this enemy hits a structure instead of the town wall. Missing uses `structures.json` `breach.structureDmgMul`. |
 | `combat` | object | Passed to `resolveEnemyCombat` (see below) |
 
 ### `combat` by behavior
@@ -687,12 +689,12 @@ Breach AI (`breach`): an enemy compares walking around against bashing through a
 | `detourScale` | Multiplies every enemy's detour threshold; one number to make the whole army more or less willing to bash. |
 | `referenceHp` | Structure HP that the per-enemy threshold is defined against (palisade level 1); tougher structures count as more cells of effort. |
 | `fixedCells` | Constant extra cells of effort added to every bash (swing windup, repositioning). |
-| `cellsAcross` | Nav cells a straight crossing of one structure covers; the bash cost is scaled around it. |
+| `cellsAcross` | Nav cells a straight crossing of one structure covers (64 px tile plus the nav clearance band is about 7 cells); the bash cost is spread over this many cells. |
 | `hysteresis` | Ratio in (0, 1]: an enemy only switches between walking and bashing when the new option costs less than this share of the current one, so it does not flip every replan. |
 | `committedDiscount` | Multiplier in (0, 1] on the bash cost while the enemy is already swinging at its target (sunk cost). |
 | `maxDetourCells` | Upper bound on any enemy's detour threshold and on the extra search effort used to find a detour. |
 | `structureDmgMul` | Multiplier applied to an enemy's wall damage when it hits a structure instead of the town wall. |
-| `recheckMs` | Minimum time between breach re-evaluations of a committed target, in ms. |
+| `stallBreachMs` | Time in ms an enemy may stand almost still next to a structure before it bashes it anyway (safety net for physics sticking in a gap). |
 
 Structure type (`types.<id>`):
 

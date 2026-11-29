@@ -21,6 +21,12 @@ import {
 } from "../../structures/structureRuntime";
 import { createDefenseObstacleCollider } from "../../world/defenseObstacleBlocker";
 import type { NavStructureRect } from "../../pathfinding/grid";
+import {
+  createNavBreach,
+  hpBucket,
+  type EnemyBreachInfo,
+  type NavBreachField,
+} from "../../structures/breach";
 
 type StructureEntry = {
   runtime: StructureRuntime;
@@ -36,6 +42,8 @@ export type DefenseStructuresInput = {
   /** The run's live blocker list: footprints are appended and spliced out in place. */
   obstacleBlockers: DefenseObstacleRect[];
   registerWorld: (go: Phaser.GameObjects.GameObject) => void;
+  /** Breach cost-model input per enemy kind (undefined: the kind never breaches). */
+  enemyBreachInfo: (defId: string) => EnemyBreachInfo | undefined;
   /** A solid structure fell: rebuild the nav grid and re-path (set by the scene). */
   onSolidDestroyed: (runtime: StructureRuntime) => void;
 };
@@ -47,11 +55,19 @@ export class DefenseStructures {
   readonly solids: StructureRuntime[];
   private readonly entries = new Map<string, StructureEntry>();
   private readonly input: DefenseStructuresInput;
+  /** Summed dps of enemies bashing each solid (nav order) as of the last `endTick`. */
+  private attackers: number[];
+  private attackersNext: number[];
+  private readonly hpBuckets: number[];
+  private field: NavBreachField | null = null;
 
   constructor(input: DefenseStructuresInput) {
     this.input = input;
     this.runtimes = input.runtimes;
     this.solids = solidStructures(input.runtimes);
+    this.attackers = this.solids.map(() => 0);
+    this.attackersNext = this.solids.map(() => 0);
+    this.hpBuckets = this.solids.map((r) => hpBucket(r.hp, r.hpMax));
     for (const runtime of this.runtimes) this.create(runtime);
   }
 
@@ -70,12 +86,67 @@ export class DefenseStructures {
     return i < 0 ? 0 : i + 1;
   }
 
+  /**
+   * Breach cost source for a freshly built nav grid. Replaces the previous
+   * field, so grids rebuilt after a structure falls never share cached costs.
+   */
+  createBreachField(): NavBreachField | undefined {
+    if (this.solids.length === 0 || !hasStructuresConfig()) return undefined;
+    this.field = createNavBreach({
+      cfg: getStructuresConfig().breach,
+      structures: this.solids,
+      attackersDps: () => this.attackers,
+      infoFor: this.input.enemyBreachInfo,
+    });
+    return this.field;
+  }
+
+  /** Breach info (threshold, hit damage, dps) for an enemy kind. */
+  breachInfo(defId: string): EnemyBreachInfo | undefined {
+    return this.input.enemyBreachInfo(defId);
+  }
+
+  /** Start collecting attacker dps for the coming enemy tick. */
+  beginTick(): void {
+    this.attackersNext.fill(0);
+  }
+
+  /** An enemy is mid-swing on a structure this tick. */
+  noteAttacker(uid: string, dps: number): void {
+    const i = this.solids.findIndex((s) => s.uid === uid);
+    if (i >= 0) this.attackersNext[i]! += dps;
+  }
+
+  /** Publish attacker dps; costs rebuild only when a count really changed. */
+  endTick(): void {
+    let changed = false;
+    for (let i = 0; i < this.attackers.length; i++) {
+      if (
+        Math.round(this.attackers[i]!) !== Math.round(this.attackersNext[i]!)
+      ) {
+        changed = true;
+      }
+    }
+    const prev = this.attackers;
+    this.attackers = this.attackersNext;
+    this.attackersNext = prev;
+    if (changed) this.field?.invalidate();
+  }
+
   /** Damage a structure; true when it was destroyed by this hit. */
   damage(uid: string, amount: number): boolean {
     const entry = this.entries.get(uid);
     if (!entry) return false;
     const { runtime } = entry;
     const destroyed = damageStructureRuntime(runtime, amount);
+    const solidIndex = runtime.solid ? this.solids.indexOf(runtime) : -1;
+    if (solidIndex >= 0) {
+      const bucket = hpBucket(runtime.hp, runtime.hpMax);
+      if (bucket !== this.hpBuckets[solidIndex]) {
+        this.hpBuckets[solidIndex] = bucket;
+        this.field?.invalidate();
+      }
+    }
     if (destroyed) {
       this.onDestroyed(entry);
     } else if (runtime.alive) {
@@ -186,6 +257,7 @@ export type RunStructuresInput = {
   obstacleBlockers: DefenseObstacleRect[];
   registerWorld: (go: Phaser.GameObjects.GameObject) => void;
   onSolidDestroyed: (runtime: StructureRuntime) => void;
+  enemyBreachInfo: (defId: string) => EnemyBreachInfo | undefined;
 };
 
 /** Structures a run starts with: the saved base layout on a campaign night. */

@@ -22,6 +22,7 @@ import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
 import { worldUnit } from "../config/worldScale";
 import { DefenseConsumables } from "./defense/DefenseConsumables";
 import { buildNavGrid, type NavGrid } from "../pathfinding/grid";
+import { createEnemyBreachInfoLookup } from "./defense/DefenseEnemyBreach";
 import { createRunStructures } from "./defense/DefenseStructures";
 import { showTouchInput } from "../debug/DebugState";
 import {
@@ -258,13 +259,27 @@ export class DefenseScene extends Phaser.Scene {
 
   /** Rebuild the nav grid from rocks + the structures still standing. */
   private rebuildNavGrid(): void {
-    this.navGrid = buildNavGrid(
+    const grid = buildNavGrid(
       this.rockBlockers,
       worldUnit(DEFENSE_MAP.cellSize, this.registry),
       worldUnit(maxNavObstacleClearancePx(), this.registry),
       this.registry,
       this.run.structures?.navRects(),
     );
+    const breach = this.run.structures?.createBreachField();
+    if (breach) grid.breach = breach;
+    this.navGrid = grid;
+  }
+
+  /** A solid structure fell: new nav grid, and enemies that were bashing it re-path now. */
+  private onStructureFell(uid: string): void {
+    this.rebuildNavGrid();
+    for (const enemy of this.run.enemies) {
+      const { nav } = enemy;
+      if (nav.breach?.uid === uid) nav.breach = null;
+      // Any path may have crossed the fallen cell, and the gap may beat the old route.
+      nav.replanMs = 0;
+    }
   }
 
   create(): void {
@@ -329,7 +344,8 @@ export class DefenseScene extends Phaser.Scene {
       obstacleGroup: world.obstacleGroup,
       obstacleBlockers: this.run.obstacleBlockers,
       registerWorld: world.registerWorldDraw,
-      onSolidDestroyed: () => this.rebuildNavGrid(),
+      enemyBreachInfo: createEnemyBreachInfoLookup(store),
+      onSolidDestroyed: (fallen) => this.onStructureFell(fallen.uid),
     });
     this.rebuildNavGrid();
     this.registerUiDraw = world.registerUiDraw;

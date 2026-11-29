@@ -6,6 +6,7 @@
     "behavior": "meleeChaser",
     "textureKey": "enemy_grunt",
     "displayName": "Grunt",
+    "breachDetourCells": 30,
     "combat": {
       "wall": {
         "damage": 6,
@@ -46,6 +47,7 @@
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser",
     "displayName": "Bruiser",
+    "breachDetourCells": 20,
     "combat": {
       "wall": {
         "damage": 8,
@@ -86,6 +88,7 @@
     "behavior": "arrowRainArcher",
     "textureKey": "enemy_arrow_rain_archer",
     "displayName": "Arrow Rain Archer",
+    "breachDetourCells": 60,
     "combat": {
       "wall": {
         "damage": 6,
@@ -123,6 +126,7 @@
     "behavior": "meleeChaser",
     "textureKey": "enemy_skirmisher",
     "displayName": "Skirmisher",
+    "breachDetourCells": 40,
     "combat": {
       "wall": {
         "damage": 4,
@@ -163,6 +167,7 @@
     "behavior": "stationaryRanged",
     "textureKey": "enemy_sentry_archer",
     "displayName": "Sentry Archer",
+    "breachDetourCells": 60,
     "combat": {
       "wall": {
         "damage": 5,
@@ -198,6 +203,7 @@
     "behavior": "javelineer",
     "textureKey": "enemy_javelineer",
     "displayName": "Javelineer",
+    "breachDetourCells": 50,
     "combat": {
       "wall": {
         "damage": 6,
@@ -235,6 +241,8 @@
     "behavior": "wallSiege",
     "textureKey": "enemy_slow_siege",
     "displayName": "Slow Siege",
+    "breachDetourCells": 6,
+    "structureDamageMul": 6,
     "combat": {
       "wall": {
         "damage": 12,
@@ -278,6 +286,8 @@
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper",
     "displayName": "Fast Sapper",
+    "breachDetourCells": 4,
+    "structureDamageMul": 6,
     "combat": {
       "wall": {
         "damage": 9,
@@ -321,6 +331,7 @@
     "behavior": "charger",
     "textureKey": "enemy_charger",
     "displayName": "Charger",
+    "breachDetourCells": 14,
     "combat": {
       "wall": {
         "damage": 7,
@@ -371,6 +382,7 @@
     "behavior": "lobber",
     "textureKey": "enemy_lobber",
     "displayName": "Lobber",
+    "breachDetourCells": 55,
     "combat": {
       "wall": {
         "damage": 6,
@@ -409,6 +421,7 @@
     "behavior": "rangedHybrid",
     "textureKey": "enemy_reaver",
     "displayName": "Reaver",
+    "breachDetourCells": 70,
     "combat": {
       "wall": {
         "damage": 5,
@@ -472,6 +485,7 @@
     "behavior": "ward",
     "textureKey": "enemy_ward",
     "displayName": "Ward",
+    "breachDetourCells": 45,
     "combat": {
       "wall": {
         "damage": 5,

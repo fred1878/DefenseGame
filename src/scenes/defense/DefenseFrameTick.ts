@@ -168,6 +168,7 @@ export function tickDefenseWorld(
       scene: h.scene,
       registry: h.scene.registry,
       navGrid: h.navGrid(),
+      structures: run.structures,
       enemies: run.enemies,
       enemyProjectiles: run.enemyProjectiles,
       enemySpellStatus: run.enemySpellStatus,

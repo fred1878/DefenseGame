@@ -51,12 +51,26 @@ export type BreachProfile = {
   extraCost: Float32Array;
 };
 
+/**
+ * A profile plus the structure this enemy is already committed to: its extra
+ * cost is multiplied by `committedFactor` (< 1) so the enemy only switches
+ * target when an alternative is clearly cheaper (hysteresis / sunk cost).
+ */
+export type BreachPathOptions = BreachProfile & {
+  committedId?: number | undefined;
+  committedFactor?: number | undefined;
+};
+
 /** What the scene supplies so `replanEnemyPath` can build a per-enemy breach profile. */
 export type NavBreach = {
   /** `uid` per `breakId - 1`; null once that structure fell. */
   uids: readonly (string | null)[];
   /** Profile for an enemy def id; undefined = no breaching (walls stay walls). */
   profileFor: (defId: string) => BreachProfile | undefined;
+  /** Cost multiplier on the structure an enemy is already committed to (< 1 = sticky). */
+  hysteresis: number;
+  /** Same, while the enemy is mid-swing on it. */
+  committedDiscount: number;
 };
 
 /**

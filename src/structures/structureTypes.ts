@@ -79,8 +79,8 @@ export type BreachConfig = {
   maxDetourCells: number;
   /** Default multiplier on `combat.wall.damage` against structures. */
   structureDmgMul: number;
-  /** Minimum ms between commit re-checks. */
-  recheckMs: number;
+  /** Enemy hardly moving for this long next to a structure bashes it anyway (physics-stuck fallback). */
+  stallBreachMs: number;
 };
 
 export type StructuresConfig = {
