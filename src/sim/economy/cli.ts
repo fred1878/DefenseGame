@@ -8,7 +8,13 @@ import {
   type FlagThresholds,
   type StrategySummary,
 } from "./aggregate";
-import { bandDrift, bandsFrom, type BandsFile } from "./bands";
+import {
+  type BandsFile,
+  type BandsSummary,
+  bandDrift,
+  bandsFrom,
+  fitTolerances,
+} from "./bands";
 import {
   nodeWorkerSpawn,
   runStrategyQueue,
@@ -69,6 +75,8 @@ npm run sim:economy -- [options]
   --jobs N             strategies in N worker threads, one shared queue (default 1)
   --bands FILE         exit 1 when a fixed-seed metric leaves its band (docs/sim-baselines/economy.json)
   --write-bands FILE   write this run's metrics as a band file
+  --band-seeds DIRS    with --write-bands: comma-separated folders of the same run on other seeds
+                       (their summary.json); fits per-strategy tolerances from the spread
   --quiet              skip the console tables
   --help               this text
 `;
@@ -90,6 +98,7 @@ export type CliOptions = {
   jobs: number;
   bands: string | null;
   writeBands: string | null;
+  bandSeeds: string[];
   quiet: boolean;
   help: boolean;
 };
@@ -167,6 +176,7 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
       jobs: { type: "string" },
       bands: { type: "string" },
       "write-bands": { type: "string" },
+      "band-seeds": { type: "string" },
       quiet: { type: "boolean" },
       help: { type: "boolean" },
     },
@@ -237,6 +247,10 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
     jobs: Math.max(1, Math.floor(positive("jobs", values.jobs, 1))),
     bands: values.bands ?? null,
     writeBands: values["write-bands"] ?? null,
+    bandSeeds: (values["band-seeds"] ?? "")
+      .split(",")
+      .map((d) => d.trim())
+      .filter(Boolean),
     quiet: !!values.quiet,
     help: !!values.help,
   };
@@ -377,6 +391,33 @@ function workerSpawn(): SpawnWorker {
  * Report files, with strategies pulled through `opts.jobs` worker threads from
  * one shared queue. `jobs` of 1 runs in this thread, exactly as `runSimulation`.
  */
+/** Add tolerances fitted on reseeded runs (`--band-seeds`) to a band file. */
+export function withFittedTolerances(
+  bands: BandsFile,
+  dirs: readonly string[],
+): BandsFile {
+  if (!dirs.length) return bands;
+  const reseeds = dirs.map((dir) => {
+    const s = JSON.parse(
+      readFileSync(path.join(dir, "summary.json"), "utf8"),
+    ) as { meta: { seed: number; runs: number }; summaries: BandsSummary[] };
+    if (s.meta.runs !== bands.meta.runs) {
+      throw new Error(
+        `${dir}: ${s.meta.runs} runs, the band run has ${bands.meta.runs}`,
+      );
+    }
+    return bandsFrom(s.summaries, { ...bands.meta, seed: s.meta.seed });
+  });
+  return {
+    ...bands,
+    tolerances: fitTolerances(bands, reseeds),
+    tolerancesFrom: {
+      reseeds: reseeds.map((r) => r.meta.seed),
+      method: "largest |reseed - base| per strategy and metric",
+    },
+  };
+}
+
 export async function runSimulationParallel(
   opts: CliOptions,
   now = new Date(),
@@ -424,7 +465,8 @@ export async function main(
     writeFileSync(path.join(opts.outDir, name), body);
   }
   if (opts.writeBands) {
-    writeFileSync(opts.writeBands, `${JSON.stringify(out.bands, null, 2)}\n`);
+    const bands = withFittedTolerances(out.bands, opts.bandSeeds);
+    writeFileSync(opts.writeBands, `${JSON.stringify(bands, null, 2)}\n`);
     log(`Wrote bands ${opts.writeBands}`);
   }
   if (!opts.quiet) log(out.console);

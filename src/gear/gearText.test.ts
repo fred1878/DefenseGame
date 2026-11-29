@@ -3,6 +3,7 @@ import { basePlayerTuning } from "../config/player";
 import { setSpellCatalog } from "../content/spells";
 import { gearFixture } from "../test/gearFixture";
 import {
+  conditionLabel,
   diffGear,
   equipDiff,
   gearSummaryLines,
@@ -359,5 +360,21 @@ describe("nightDropLines", () => {
       "…and 1 more",
       "Bag full — extra loot sold for 7g",
     ]);
+  });
+});
+
+describe("conditionLabel", () => {
+  it("reads every affix condition as item-line text", () => {
+    expect(conditionLabel({ kind: "belowHpPct", pct: 30 })).toBe(
+      "while below 30% HP",
+    );
+    expect(conditionLabel({ kind: "aboveHpPct", pct: 80.555 })).toBe(
+      "while above 80.56% HP",
+    );
+    expect(conditionLabel({ kind: "targetBelowHpPct", pct: 25 })).toBe(
+      "against enemies below 25% HP",
+    );
+    expect(conditionLabel({ kind: "nearWall" })).toBe("while near the wall");
+    expect(conditionLabel({ kind: "awayFromWall" })).toBe("away from the wall");
   });
 });
