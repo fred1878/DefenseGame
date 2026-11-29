@@ -41,6 +41,14 @@ export type FortifyUiHandlers = {
   onRepairAll(): void;
   onRebuild(): void;
   onUpgrade(): void;
+  /** Switch between the base layout and the Sandbox. */
+  onToggleMode(): void;
+  /** Open the saved-layouts manager (Sandbox). */
+  onLayouts(): void;
+  /** Copy the base layout into the sandbox layout (never the other way). */
+  onCopyBase(): void;
+  /** Remove every structure from the sandbox layout. */
+  onClearLayout(): void;
 };
 
 /** What the footer shows for the current selection. */
@@ -66,8 +74,15 @@ export type FortifyUiView = {
   } | null;
   /** Gold "Repair all" costs (0 hides the button). */
   repairCost: number;
+  /** Sandbox session (free placement, all types and tiers), or null for the base layout. */
+  sandbox: { name: string } | null;
   hint: string;
 };
+
+/** Cut text to `n` characters with an ellipsis. */
+function cut(text: string, n: number): string {
+  return text.length > n ? `${text.slice(0, n - 1)}…` : text;
+}
 
 type Btn = { handle: TouchButtonHandle; typeId?: StructureTypeId };
 
@@ -94,6 +109,10 @@ export class FortifyUi {
   private readonly repairBtn: TouchButtonHandle;
   private readonly rebuildBtn: TouchButtonHandle;
   private readonly upgradeBtn: TouchButtonHandle;
+  private readonly modeBtn: TouchButtonHandle;
+  private readonly layoutsBtn: TouchButtonHandle;
+  private readonly copyBaseBtn: TouchButtonHandle;
+  private readonly clearBtn: TouchButtonHandle;
   private paletteBtns: Btn[] = [];
   private readonly layout = fortifyLayout();
 
@@ -175,6 +194,39 @@ export class FortifyUi {
       188,
       36,
       () => handlers.onUpgradeYard(),
+    );
+
+    this.modeBtn = this.button(
+      scaleUiX(246),
+      scaleUiY(30),
+      "Sandbox",
+      70,
+      40,
+      () => handlers.onToggleMode(),
+    );
+    this.layoutsBtn = this.button(
+      scaleUiX(168),
+      scaleUiY(78),
+      "Layouts",
+      80,
+      36,
+      () => handlers.onLayouts(),
+    );
+    this.copyBaseBtn = this.button(
+      scaleUiX(254),
+      scaleUiY(78),
+      "Copy base",
+      80,
+      36,
+      () => handlers.onCopyBase(),
+    );
+    this.clearBtn = this.button(
+      scaleUiX(340),
+      scaleUiY(78),
+      "Clear",
+      80,
+      36,
+      () => handlers.onClearLayout(),
     );
 
     const fy = height - L.footerH;
@@ -288,6 +340,10 @@ export class FortifyUi {
     add("done", this.doneBtn);
     add("rebuild", this.rebuildBtn);
     add("upgrade", this.upgradeBtn);
+    add("mode", this.modeBtn);
+    add("layouts", this.layoutsBtn);
+    add("copy-base", this.copyBaseBtn);
+    add("clear", this.clearBtn);
     add("repair", this.repairBtn);
     for (const b of this.paletteBtns)
       if (b.typeId) add(`palette:${b.typeId}`, b.handle);
@@ -295,15 +351,31 @@ export class FortifyUi {
   }
 
   update(view: FortifyUiView): void {
-    this.title.setText("Gravewright's Yard");
-    this.goldText.setText(`${view.gold}g  ·  Yard L${view.yardLevel}`);
+    const sandbox = view.sandbox;
+    this.title.setText(sandbox ? "Sandbox" : "Gravewright's Yard");
+    this.goldText.setText(
+      sandbox
+        ? `${cut(sandbox.name, 16)}  ·  free`
+        : `${view.gold}g  ·  Yard L${view.yardLevel}`,
+    );
     this.capText.setText(`Structures ${view.used}/${view.cap}`);
-    this.yardBtn.container.setVisible(view.yardUpgradeCost !== null);
-    if (view.yardUpgradeCost !== null) {
+    this.modeBtn.setLabel(sandbox ? "Base" : "Sandbox");
+    this.layoutsBtn.container.setVisible(sandbox !== null);
+    this.copyBaseBtn.container.setVisible(sandbox !== null);
+    this.clearBtn.container.setVisible(sandbox !== null);
+    this.yardBtn.container.setVisible(
+      !sandbox && view.yardUpgradeCost !== null,
+    );
+    if (!sandbox && view.yardUpgradeCost !== null) {
       this.yardBtn.setLabel(`Upgrade Yard · ${view.yardUpgradeCost}g`);
     }
     this.hintText.setText(view.hint);
     this.rebuildPalette(view);
+    this.updateCard(view);
+  }
+
+  private updateCard(view: FortifyUiView): void {
+    const sandbox = view.sandbox;
     const card = view.card;
     this.cardTitle.setVisible(card !== null);
     this.cardDetail.setVisible(card !== null);
@@ -322,16 +394,10 @@ export class FortifyUi {
     if (card) {
       this.cardTitle.setText(card.title);
       this.cardDetail.setText(card.detail);
-      this.sellBtn.setLabel(
-        card.refund > 0 ? `Sell +${card.refund}g` : "Clear",
-      );
+      this.sellBtn.setLabel(sellLabel(card.refund, sandbox !== null));
       this.doneBtn.setLabel(card.moving ? "Cancel" : "Done");
       if (upgrade) {
-        this.upgradeBtn.setLabel(
-          upgrade.locked
-            ? upgrade.locked.replace("Needs ", "")
-            : `L${upgrade.toLevel} · ${upgrade.cost}g`,
-        );
+        this.upgradeBtn.setLabel(upgradeLabel(upgrade, sandbox !== null));
       }
       if (card.rebuildCost !== null) {
         this.rebuildBtn.setLabel(`Rebuild · ${card.rebuildCost}g`);
@@ -365,7 +431,9 @@ export class FortifyUi {
     const w = Math.min(scaleUiX(160), (rowW - gap * (perRow - 1)) / perRow);
     const fy = GAME.height - this.layout.footerH;
     view.palette.forEach((entry, i) => {
-      const label = `${this.cfg.types[entry.typeId].label}\n${entry.cost}g`;
+      const label = view.sandbox
+        ? this.cfg.types[entry.typeId].label
+        : `${this.cfg.types[entry.typeId].label}\n${entry.cost}g`;
       const row = Math.floor(i / perRow);
       const inRow = Math.min(perRow, view.palette.length - row * perRow);
       const total = w * inRow + gap * (inRow - 1);
@@ -399,4 +467,19 @@ export class FortifyUi {
     this.objects.length = 0;
     this.paletteBtns = [];
   }
+}
+
+function sellLabel(refund: number, sandbox: boolean): string {
+  if (refund > 0) return `Sell +${refund}g`;
+  return sandbox ? "Remove" : "Clear";
+}
+
+function upgradeLabel(
+  upgrade: { toLevel: number; cost: number; locked?: string | null },
+  sandbox: boolean,
+): string {
+  if (upgrade.locked) return upgrade.locked.replace("Needs ", "");
+  return sandbox
+    ? `To L${upgrade.toLevel}`
+    : `L${upgrade.toLevel} · ${upgrade.cost}g`;
 }

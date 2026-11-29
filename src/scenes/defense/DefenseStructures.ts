@@ -33,6 +33,7 @@ import type {
   StructureLevelStats,
 } from "../../structures/structureTypes";
 import type { StructureEndState } from "../../structures/structureNightEnd";
+import { resolveRunLayout } from "../../structures/layouts";
 import type { DefenseRunSetup } from "./DefenseRunSetup";
 import {
   createStructureRuntimes,
@@ -566,15 +567,20 @@ export type RunStructuresInput = Omit<
   "runtimes" | "persists"
 > & {
   save: SaveGame;
-  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner">;
+  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner" | "layout">;
 };
 
 /** Structures a run starts with: the saved base layout on a campaign night. */
 export function placedStructuresForRun(
-  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner">,
+  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner" | "layout">,
   save: SaveGame,
 ): readonly PlacedStructure[] {
-  if (setup.endless || setup.wavePlanner) return [];
+  if (setup.endless || setup.wavePlanner) {
+    if (!hasStructuresConfig()) return [];
+    // Debug modes: the chosen layout as a throw-away full-HP copy (never persisted).
+    return resolveRunLayout(getStructuresConfig(), save, setup.layout)
+      .structures;
+  }
   return save.defense.structures;
 }
 

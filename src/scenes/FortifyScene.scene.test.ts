@@ -111,6 +111,34 @@ describe("FortifyScene (real Phaser)", () => {
     expect(fortify.e2eState().gold).toBeGreaterThan(goldBefore);
   });
 
+  it("the Sandbox has everything unlocked and free, and never touches the base", () => {
+    expect(fortify.e2eGetUiTapTargets()["palette:ballista"]).toBeUndefined(); // Yard 1
+    const goldBefore = fortify.e2eState().gold;
+    const mode = fortify.e2eGetUiTapTargets().mode!;
+    h().tap(mode.x, mode.y);
+    expect(fortify.e2eSandbox().open).toBe(true);
+    expect(fortify.e2eGetUiTapTargets()["palette:ballista"]).toBeDefined();
+    fortify.e2eArm("ballista");
+    fortify.e2eTapTile(6, 12);
+    expect(fortify.e2eState().structures).toHaveLength(1);
+    const sb = fortify.e2eSandbox();
+    expect(sb.layouts).toHaveLength(1);
+    expect(sb.layouts[0]?.structures).toEqual([
+      { typeId: "ballista", tileX: 6, tileY: 12, level: 1 },
+    ]);
+    expect(sb.baseStructures).toHaveLength(0);
+    expect(peekSave(town.registry)?.defense.structures).toHaveLength(0);
+    expect(peekSave(town.registry)?.gold).toBe(goldBefore);
+
+    // Back to the base: its (empty) layout, Yard 1 palette again.
+    const back = fortify.e2eGetUiTapTargets().mode!;
+    h().tap(back.x, back.y);
+    expect(fortify.e2eSandbox().open).toBe(false);
+    expect(fortify.e2eState().structures).toHaveLength(0);
+    expect(fortify.e2eGetUiTapTargets()["palette:ballista"]).toBeUndefined();
+    expect(peekSave(town.registry)?.defense.layouts).toHaveLength(1);
+  });
+
   it("upgrades a structure's tier, gated by the Yard level", () => {
     const tx = freeTileOnRow(6);
     fortify.e2eArm("palisade");

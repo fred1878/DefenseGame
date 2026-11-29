@@ -82,6 +82,13 @@ Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCo
 - Art: palisade has per-tier sprites; other types reuse their body sprite for every tier until P12.
 - Tests: `structureEconomy.test.ts` (quote, gating, fractions, refund), `fortifyController.test.ts`, `FortifyScene.scene.test.ts` (real pointer taps through the Yard gate), `e2e/fortify.spec.ts`.
 
+## Layouts and the Sandbox (P10)
+
+- **Sandbox** (Fortify header button, Yard 1+): a FortifyController over a virtual Yard-3 save with a huge purse. Every type and tier is unlocked and free; the real gold, base layout and Yard are never touched. Only the named layouts fold back into the real save (`applySandboxEdit`). `sandboxMaxStructures` must equal the Yard 3 cap (tested).
+- **Saved layouts** (`defense.layouts`, max `maxSavedLayouts`, names up to `layoutNameMaxLen`): the Layouts panel offers Edit / New / Rename (`window.prompt`) / Copy / Delete / Clear all. "Copy base" imports the current base into the open layout; there is **no** copy-to-base.
+- **Picking** (Endless panel, Wave Planner panel): a cycle button chooses `Base layout` or a saved layout. The pick lives in the registry (`defenseLayoutPick`), not the save, and rides on the run mode (`layout`, emitted only for saved layouts). A deleted layout silently falls back to the base.
+- **Debug runs** always start from a full-HP copy (`placedStructuresForRun`) and never write wear back; only a campaign night (`DefenseStructures.persists`) does.
+
 ## Art pipeline
 
 (Filled in by P12.)

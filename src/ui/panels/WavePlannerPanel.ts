@@ -17,6 +17,7 @@ import {
   type NumField,
   type PlannerRow,
 } from "../wavePlanner/WavePlannerPanelBuild";
+import { LayoutPicker } from "./LayoutPicker";
 import { WavePlannerPanelScroll } from "../wavePlanner/WavePlannerPanelScroll";
 
 /**
@@ -30,6 +31,7 @@ export class WavePlannerPanel extends RosterPanelBase {
   private readonly atMs = new Map<string, number>();
   private readonly intervalMs = new Map<string, number>();
   private readonly onStart: (groups: WaveGroup[]) => void;
+  private readonly layoutPicker: LayoutPicker;
   private readonly scroll: WavePlannerPanelScroll;
 
   constructor(
@@ -68,6 +70,7 @@ export class WavePlannerPanel extends RosterPanelBase {
       },
     );
     this.root = ui.root;
+    this.layoutPicker = new LayoutPicker(scene, ui.root, "wave-planner-layout");
     this.modalLease = ui.modalLease;
     this.rows = ui.rows;
     this.maskGraphics = ui.maskGraphics;
@@ -156,6 +159,7 @@ export class WavePlannerPanel extends RosterPanelBase {
     const out: E2eTapTargets = {};
     addButtonTapTarget(out, "wave-planner-start", this.startBtn?.container);
     addButtonTapTarget(out, "wave-planner-close", this.closeBtn?.container);
+    this.layoutPicker?.e2eTapTargets(out);
     return out;
   }
 }

@@ -23,7 +23,21 @@ import { getDataStore } from "../core/registryKeys";
 import type { SaveGame } from "../core/save/saveTypes";
 import { configureSceneInput } from "../input/inputTuning";
 import { upgradeYard } from "../systems/townBuildingMenu";
+import { readLayoutPick, setLayoutPick } from "../core/defenseLayoutPick";
 import { FortifyController } from "../structures/fortifyController";
+import {
+  applySandboxEdit,
+  clearAllLayouts,
+  createLayout,
+  deleteLayout,
+  duplicateLayout,
+  findLayout,
+  layoutFromBase,
+  type LayoutResult,
+  renameLayout,
+  sandboxVirtualSave,
+  setLayoutStructures,
+} from "../structures/layouts";
 import {
   structureBuildCost,
   type StructureUpgradeQuote,
@@ -44,6 +58,7 @@ import {
   fortifyZoom,
   worldToFieldTile,
 } from "./fortify/fortifyGeometry";
+import { FortifyLayoutsPanel } from "./fortify/FortifyLayoutsPanel";
 import {
   FortifyUi,
   fortifyLayout,
@@ -74,6 +89,13 @@ type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
 export class FortifyScene extends Phaser.Scene {
   private launch!: FortifyLaunchData;
   private ctl!: FortifyController;
+  /** The real save (the sandbox edits a virtual copy and only folds layouts back). */
+  private realSave!: SaveGame;
+  private sandboxId: string | null = null;
+  private layoutsPanel: FortifyLayoutsPanel | null = null;
+  private panelSelected: string | null = null;
+  private panelConfirmDelete = false;
+  private panelMessage = "";
   private ui: FortifyUi | null = null;
   private worldCam!: Phaser.Cameras.Scene2D.Camera;
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
@@ -123,12 +145,10 @@ export class FortifyScene extends Phaser.Scene {
   private build(): void {
     const reg = this.registry;
     const cfg = getStructuresConfig();
-    this.ctl = new FortifyController(
-      cfg,
-      this.launch.getSave(),
-      (save) => this.launch.onSaveChanged(save),
-      debugEconomyPolicy(reg),
-    );
+    this.realSave = this.launch.getSave();
+    this.sandboxId = null;
+    this.layoutsPanel = null;
+    this.ctl = this.makeController();
     const layout = fortifyLayout();
     const halfW = defenseHalfWidth(reg);
     const halfH = defenseHalfHeight(reg);
@@ -180,6 +200,10 @@ export class FortifyScene extends Phaser.Scene {
         onRepairAll: () => this.repairAll(),
         onRebuild: () => this.rebuild(),
         onUpgrade: () => this.upgrade(),
+        onToggleMode: () => this.toggleMode(),
+        onLayouts: () => this.openLayouts(),
+        onCopyBase: () => this.copyBase(),
+        onClearLayout: () => this.clearLayout(),
       },
       (go) => this.worldCam.ignore(go),
     );
@@ -214,6 +238,235 @@ export class FortifyScene extends Phaser.Scene {
     this.hint = "Pick a structure below, then tap a tile";
     this.refresh();
     if (isE2EEnabled()) publishE2E({ scene: "Town", ready: true });
+  }
+
+  /** Controller for the current mode: the base layout, or a virtual Yard-3 save of one layout. */
+  private makeController(): FortifyController {
+    const cfg = getStructuresConfig();
+    const id = this.sandboxId;
+    if (id === null) {
+      return new FortifyController(
+        cfg,
+        this.realSave,
+        (save) => this.commitReal(save),
+        debugEconomyPolicy(this.registry),
+      );
+    }
+    return new FortifyController(
+      cfg,
+      sandboxVirtualSave(cfg, this.realSave, id),
+      (virtual) =>
+        this.commitReal(applySandboxEdit(cfg, this.realSave, id, virtual)),
+    );
+  }
+
+  private commitReal(save: SaveGame): void {
+    this.realSave = save;
+    this.launch.onSaveChanged(save);
+  }
+
+  /** Swap the controller (mode or layout changed) and redraw from scratch. */
+  private resetEditor(): void {
+    for (const art of this.art.values()) art.destroy();
+    this.art.clear();
+    this.previewTile = null;
+    this.ctl = this.makeController();
+    this.hint = this.defaultHint();
+    this.refresh();
+  }
+
+  private toggleMode(): void {
+    if (this.sandboxId !== null) {
+      this.sandboxId = null;
+      this.closeLayouts();
+    } else {
+      const cfg = getStructuresConfig();
+      let id = this.realSave.defense.layouts[0]?.id ?? null;
+      const picked = readLayoutPick(this.registry, this.realSave);
+      if (picked.kind === "saved") id = picked.id;
+      if (id === null) {
+        const made = createLayout(cfg, this.realSave, "Layout 1");
+        if (!made.ok) {
+          this.hint = made.message;
+          this.refresh();
+          return;
+        }
+        this.commitReal(made.save);
+        id = made.id;
+      }
+      this.sandboxId = id;
+    }
+    this.resetEditor();
+  }
+
+  private copyBase(): void {
+    const id = this.sandboxId;
+    if (id === null) return;
+    const cfg = getStructuresConfig();
+    const copied = layoutFromBase(cfg, this.realSave);
+    this.commitReal(setLayoutStructures(cfg, this.realSave, id, copied));
+    this.resetEditor();
+    this.hint = `Copied ${copied.length} structures from the base`;
+    this.refresh();
+  }
+
+  private clearLayout(): void {
+    const id = this.sandboxId;
+    if (id === null) return;
+    this.commitReal(
+      setLayoutStructures(getStructuresConfig(), this.realSave, id, []),
+    );
+    this.resetEditor();
+    this.hint = "Layout cleared";
+    this.refresh();
+  }
+
+  // ---- saved-layouts manager ----
+
+  private openLayouts(): void {
+    if (this.layoutsPanel || this.sandboxId === null) return;
+    this.panelSelected = this.sandboxId;
+    this.panelConfirmDelete = false;
+    this.panelMessage = "";
+    this.layoutsPanel = new FortifyLayoutsPanel(
+      this,
+      {
+        onSelect: (id) => {
+          this.panelSelected = id;
+          this.panelConfirmDelete = false;
+          this.refreshLayouts();
+        },
+        onEdit: () => this.layoutsEdit(),
+        onNew: () => this.layoutsNew(),
+        onRename: () => this.layoutsRename(),
+        onDuplicate: () => this.layoutsDuplicate(),
+        onDelete: () => this.layoutsDelete(),
+        onClearAll: () => this.layoutsClearAll(),
+        onClose: () => this.closeLayouts(),
+      },
+      (go) => this.worldCam.ignore(go),
+    );
+    this.refreshLayouts();
+  }
+
+  private closeLayouts(): void {
+    this.layoutsPanel?.destroy();
+    this.layoutsPanel = null;
+  }
+
+  private refreshLayouts(): void {
+    const cfg = getStructuresConfig();
+    this.layoutsPanel?.update({
+      rows: this.realSave.defense.layouts.map((l) => ({
+        id: l.id,
+        name: l.name,
+        count: l.structures.length,
+        dots: l.structures.map((st) => ({
+          tileX: st.tileX,
+          tileY: st.tileY,
+          w: cfg.types[st.typeId].w,
+          h: cfg.types[st.typeId].h,
+        })),
+      })),
+      max: cfg.maxSavedLayouts,
+      activeId: this.sandboxId,
+      selectedId: this.panelSelected,
+      confirmDelete: this.panelConfirmDelete,
+      message: this.panelMessage,
+    });
+  }
+
+  /** Apply a layout-rules result: new save, message, optional new selection. */
+  private applyLayoutResult(r: LayoutResult, select?: boolean): void {
+    this.panelMessage = r.message;
+    this.panelConfirmDelete = false;
+    if (r.ok) {
+      this.commitReal(r.save);
+      if (select) this.panelSelected = r.id;
+    }
+    this.refreshLayouts();
+  }
+
+  private layoutsEdit(): void {
+    const id = this.panelSelected;
+    if (id === null || !findLayout(this.realSave, id)) return;
+    this.sandboxId = id;
+    setLayoutPick(this.registry, { kind: "saved", id });
+    this.closeLayouts();
+    this.resetEditor();
+  }
+
+  private layoutsNew(): void {
+    const made = createLayout(
+      getStructuresConfig(),
+      this.realSave,
+      `Layout ${this.realSave.defense.layouts.length + 1}`,
+    );
+    this.applyLayoutResult(made, true);
+  }
+
+  private layoutsRename(): void {
+    const id = this.panelSelected;
+    const layout = id === null ? undefined : findLayout(this.realSave, id);
+    if (!id || !layout) return;
+    const name = promptLayoutName(layout.name);
+    if (name === null) return;
+    this.applyLayoutResult(
+      renameLayout(getStructuresConfig(), this.realSave, id, name),
+    );
+  }
+
+  private layoutsDuplicate(): void {
+    const id = this.panelSelected;
+    if (id === null) return;
+    this.applyLayoutResult(
+      duplicateLayout(getStructuresConfig(), this.realSave, id),
+      true,
+    );
+  }
+
+  private layoutsDelete(): void {
+    const id = this.panelSelected;
+    if (id === null) return;
+    if (!this.panelConfirmDelete) {
+      this.panelConfirmDelete = true;
+      this.panelMessage = "Press Delete again to confirm";
+      this.refreshLayouts();
+      return;
+    }
+    const r = deleteLayout(this.realSave, id);
+    this.applyLayoutResult(r);
+    if (!r.ok) return;
+    this.panelSelected = this.realSave.defense.layouts[0]?.id ?? null;
+    if (id === this.sandboxId) this.afterActiveLayoutRemoved();
+    this.refreshLayouts();
+  }
+
+  private layoutsClearAll(): void {
+    if (!this.panelConfirmDelete) {
+      this.panelConfirmDelete = true;
+      this.panelMessage = "Press Clear all again to delete every layout";
+      this.refreshLayouts();
+      return;
+    }
+    this.commitReal(clearAllLayouts(this.realSave));
+    this.panelSelected = null;
+    this.panelConfirmDelete = false;
+    this.panelMessage = "All layouts deleted";
+    this.afterActiveLayoutRemoved();
+    this.refreshLayouts();
+  }
+
+  /** The layout open in the editor is gone: open another, or fall back to the base. */
+  private afterActiveLayoutRemoved(): void {
+    const next = this.realSave.defense.layouts[0]?.id ?? null;
+    if (next === null) {
+      this.sandboxId = null;
+      this.closeLayouts();
+    } else if (!findLayout(this.realSave, this.sandboxId ?? "")) {
+      this.sandboxId = next;
+    }
+    this.resetEditor();
   }
 
   private centerCameraY(y: number): void {
@@ -361,9 +614,16 @@ export class FortifyScene extends Phaser.Scene {
         armed: this.ctl.armedType === typeId,
       })),
       card: sel ? this.cardView(sel) : null,
-      repairCost: this.ctl.repairCost(),
+      repairCost: this.sandboxId === null ? this.ctl.repairCost() : 0,
+      sandbox: this.sandboxName(),
       hint: this.hint,
     };
+  }
+
+  private sandboxName(): { name: string } | null {
+    if (this.sandboxId === null) return null;
+    const layout = findLayout(this.realSave, this.sandboxId);
+    return { name: layout?.name ?? "Layout" };
   }
 
   private cardView(sel: PlacedStructure): NonNullable<FortifyUiView["card"]> {
@@ -388,7 +648,7 @@ export class FortifyScene extends Phaser.Scene {
     return {
       title: `${def.label} · L${sel.level}`,
       detail: parts.join("  ·  "),
-      refund: this.ctl.sellRefund(),
+      refund: this.sandboxId === null ? this.ctl.sellRefund() : 0,
       moving: this.ctl.movingUid !== null,
       rebuildCost: this.ctl.rebuildCost(),
       upgrade: upgradeView(this.ctl.upgradeQuote()),
@@ -574,11 +834,41 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   e2eGetUiTapTargets(): Record<string, { x: number; y: number }> {
-    return this.ui?.tapTargets() ?? {};
+    return {
+      ...(this.ui?.tapTargets() ?? {}),
+      ...(this.layoutsPanel?.tapTargets() ?? {}),
+    };
+  }
+
+  /** Sandbox state for tests: which layout is open and the real (not virtual) layouts. */
+  e2eSandbox(): {
+    open: boolean;
+    layoutId: string | null;
+    layouts: SaveGame["defense"]["layouts"];
+    baseStructures: SaveGame["defense"]["structures"];
+    panelOpen: boolean;
+  } {
+    return {
+      open: this.sandboxId !== null,
+      layoutId: this.sandboxId,
+      layouts: this.realSave.defense.layouts,
+      baseStructures: this.realSave.defense.structures,
+      panelOpen: this.layoutsPanel !== null,
+    };
   }
 
   e2eIsOpen(): boolean {
     return this.ui !== null;
+  }
+}
+
+/** Layout names come from the browser prompt (no in-canvas text input); null when cancelled or unavailable. */
+function promptLayoutName(current: string): string | null {
+  try {
+    const answer = globalThis.prompt?.("Layout name", current);
+    return typeof answer === "string" ? answer : null;
+  } catch {
+    return null;
   }
 }
 

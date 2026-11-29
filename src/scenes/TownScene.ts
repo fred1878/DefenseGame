@@ -32,6 +32,7 @@ import type { createTouchButton } from "../ui/touch/touchButton";
 import { isE2EEnabled } from "../e2e/e2eMode";
 import { publishE2E } from "../e2e/e2eGlobal";
 import type { SpellBarSortPanel } from "../ui/panels/SpellBarSortPanel";
+import { readLayoutPick } from "../core/defenseLayoutPick";
 import {
   setEndlessDefenseRun,
   setNightDefenseRun,
@@ -350,12 +351,23 @@ export class TownScene extends Phaser.Scene {
     infiniteHp: boolean,
   ): void {
     this.beginDefenseRun(() =>
-      setEndlessDefenseRun(this.registry, selections, infiniteHp),
+      setEndlessDefenseRun(
+        this.registry,
+        selections,
+        infiniteHp,
+        readLayoutPick(this.registry, this.save),
+      ),
     );
   }
 
   private beginWavePlannerDefense(groups: WaveGroup[]): void {
-    this.beginDefenseRun(() => setWavePlannerDefenseRun(this.registry, groups));
+    this.beginDefenseRun(() =>
+      setWavePlannerDefenseRun(
+        this.registry,
+        groups,
+        readLayoutPick(this.registry, this.save),
+      ),
+    );
   }
 
   /** Prepare + persist the night save, set the run mode, start Defense. */

@@ -5,6 +5,7 @@ import type { DefenseSceneE2eDelegate } from "./DefenseSceneE2ETypes";
 export type E2eStructureState = {
   uid: string;
   typeId: string;
+  level: number;
   hp: number;
   hpMax: number;
   alive: boolean;
@@ -19,6 +20,7 @@ export function defenseSceneE2eStructureStates(
   return (scene.run.structures?.runtimes ?? []).map((s) => ({
     uid: s.uid,
     typeId: s.typeId,
+    level: s.level,
     hp: s.hp,
     hpMax: s.hpMax,
     alive: s.alive,

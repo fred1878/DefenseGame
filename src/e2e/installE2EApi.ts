@@ -374,6 +374,14 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
       ) as FortifyScene | null;
       scene?.e2eArm(typeId as StructureTypeId | null);
     },
+    fortifySandbox() {
+      const scene = game.scene.getScene(
+        TOWN_FORTIFY_SCENE_KEY,
+      ) as FortifyScene | null;
+      return scene?.scene.isActive() && scene.e2eIsOpen()
+        ? scene.e2eSandbox()
+        : null;
+    },
     defenseStructureStates() {
       const scene = activeDefense(game);
       return scene ? e2eOf(scene).structureStates() : [];
