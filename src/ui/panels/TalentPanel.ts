@@ -198,6 +198,8 @@ export class TalentPanel {
       token: INPUT_MODALITY.townTalents,
       dimColor: DG.abyss,
       dimAlpha: 0.97,
+      // drawChrome paints an opaque full-screen gradient.
+      occludesWorld: true,
     });
     this.root = modal.root;
     this.modal = modal;

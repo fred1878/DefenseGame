@@ -9,6 +9,7 @@ import { installHiDpiCanvas } from "./core/render/hiDpiCanvas";
 import { installDefaultUiFont } from "./ui/layout/uiTextStyle";
 import { installPhaser3VertexRounding } from "./core/render/phaser3PixelParity";
 import { installRoundedTextureUnitSelect } from "./core/render/multiTextureSelect";
+import { prewarmBatchShaders } from "./core/render/shaderPrewarm";
 import {
   installGraphicsReplayCache,
   quadBatchRenderNodes,
@@ -91,6 +92,8 @@ async function start(): Promise<void> {
   markBoot("defensegame:phaser-game-start");
   const game = new PhaserRuntime.Game(config);
   markBoot("defensegame:phaser-game-end");
+  // Link batch shader variants while the loading screen is up (WebGL only).
+  game.events.once("ready", () => prewarmBatchShaders(game));
   measureBoot(
     "defensegame:phaser-game-init",
     "defensegame:phaser-game-start",

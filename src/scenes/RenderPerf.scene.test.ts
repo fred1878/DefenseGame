@@ -58,4 +58,26 @@ describe("render perf guards (real Phaser)", () => {
     addText.mockRestore();
     await restartTown();
   });
+
+  it("opaque gear and talents panels skip the town under them, and give it back on close", async () => {
+    const main = town.cameras.main;
+    const lower = () =>
+      town.children.list.filter(
+        (o) => (o as unknown as { depth: number }).depth < 500,
+      );
+    const before = lower().filter((o) => o.willRender(main)).length;
+    expect(before).toBeGreaterThan(10);
+    for (const [open, close] of [
+      ["town-gear", "inv-close"],
+      ["town-talents", "talents-close"],
+    ] as const) {
+      tapTown(h(), town, open);
+      h().step(5);
+      expect(lower().filter((o) => o.willRender(main))).toHaveLength(0);
+      tapTown(h(), town, close);
+      h().step(5);
+      expect(lower().filter((o) => o.willRender(main)).length).toBe(before);
+    }
+    await restartTown();
+  });
 });
