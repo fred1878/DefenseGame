@@ -152,7 +152,8 @@ export type PlayerPower = {
   meleeBest: boolean;
   /** Area of the melee swing (arc × reach²) in world units². */
   meleeAreaWu2: number;
-  /** Expected share of time a hit enemy is slowed or stunned (procs and talents). */
+  /** Expected share of time a hit enemy is slowed, stunned or knocked back
+   *  (procs, the bar's blasts and talents). */
   ccUptime: number;
   /** Average gear multiplier on the default spell bar's damaging spells. */
   spellMult: number;
