@@ -4,13 +4,17 @@ import {
 } from "../../combat/rules/DamageSystem";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import {
+  AFFIX_CONDITION_KINDS,
   AFFIX_POOLS,
   AFFIX_TRIGGERS,
   FLAT_STAT_IDS,
   ITEM_TYPES,
   RARITY_IDS,
+  SUBTYPE_IDS,
+  SUBTYPE_SLOTS,
   type ActiveAbilityDef,
   type AffixDef,
+  type AffixCondition,
   type AffixEffect,
   type AffixMechanic,
   type AffixPool,
@@ -29,6 +33,9 @@ import {
   type RarityDef,
   type RarityId,
   type StatModifier,
+  type SubtypeDef,
+  type SubtypeId,
+  type SubtypeSlot,
   type UniqueDef,
   type WeaponKind,
 } from "../../gear/gearTypes";
@@ -83,6 +90,8 @@ export const ITEMS_UNIQUE_SOURCE_DOC_KEYS = ["uniqueChanceBySource"] as const;
  */
 export const ITEMS_MECHANIC_DOC_KEYS = [
   "kind",
+  "condition",
+  "pct",
   "healPct",
   "flat",
   "cooldownMs",
@@ -109,10 +118,18 @@ export const ITEMS_RARITY_BOOT_KEYS = [
 export const ITEMS_BASE_BOOT_KEYS = [
   "name",
   "type",
+  "subtype",
   "price",
   "modifiers",
   "melee",
   "ranged",
+] as const;
+/** Documented (optional) `items.json` `subtypes` fields. */
+export const ITEMS_SUBTYPE_DOC_KEYS = [
+  "subtypes",
+  "slot",
+  "family",
+  "tags",
 ] as const;
 export const ITEMS_MELEE_BOOT_KEYS = [
   "damage",
@@ -149,6 +166,7 @@ export const ITEMS_AFFIX_BOOT_KEYS = [
   "pool",
   "trigger",
   "mechanic",
+  "requires",
 ] as const;
 /** Documented (optional) `items.json` `generation.pools` keys. */
 export const ITEMS_POOL_DOC_KEYS = [
@@ -299,7 +317,79 @@ function normalizeRanged(raw: unknown, path: string): RangedWeaponProfile {
   return out;
 }
 
-function normalizeBase(id: string, raw: unknown): ItemBase {
+/** Which subtype slot an item type belongs to (null for rings / trinkets). */
+function subtypeSlotFor(type: ItemType): SubtypeSlot | null {
+  if (type === "meleeWeapon") return "meleeWeapon";
+  if (type === "rangedWeapon") return "rangedWeapon";
+  if (type === "ring" || type === "trinket") return null;
+  return "armour";
+}
+
+const SUBTYPE_SLOT_BY_ID: Record<SubtypeId, SubtypeSlot> = {
+  sword: "meleeWeapon",
+  axe: "meleeWeapon",
+  spear: "meleeWeapon",
+  hammer: "meleeWeapon",
+  dagger: "meleeWeapon",
+  greatsword: "meleeWeapon",
+  bow: "rangedWeapon",
+  crossbow: "rangedWeapon",
+  javelin: "rangedWeapon",
+  sling: "rangedWeapon",
+  cloth: "armour",
+  leather: "armour",
+  mail: "armour",
+  plate: "armour",
+};
+
+function defaultSubtype(id: SubtypeId): SubtypeDef {
+  return {
+    id,
+    label: id.charAt(0).toUpperCase() + id.slice(1),
+    slot: SUBTYPE_SLOT_BY_ID[id],
+    family: id,
+    tags: [],
+  };
+}
+
+/**
+ * Every subtype, authored rows overriding the defaults. A base may rely on the
+ * default row, so adding a subtype does not force a `subtypes` block.
+ */
+function normalizeSubtypes(raw: unknown): Record<SubtypeId, SubtypeDef> {
+  const out = Object.fromEntries(
+    SUBTYPE_IDS.map((id) => [id, defaultSubtype(id)]),
+  ) as Record<SubtypeId, SubtypeDef>;
+  if (raw === undefined) return out;
+  const rec = requireRecord(raw, "items.subtypes");
+  for (const [key, value] of Object.entries(rec)) {
+    const id = requireOneOf<SubtypeId>(key, SUBTYPE_IDS, "items.subtypes");
+    const path = `items.subtypes.${key}`;
+    const row = requireRecord(value, path);
+    out[id] = {
+      id,
+      label: requireString(row.label, `${path}.label`),
+      slot:
+        row.slot === undefined
+          ? SUBTYPE_SLOT_BY_ID[id]
+          : requireOneOf<SubtypeSlot>(row.slot, SUBTYPE_SLOTS, `${path}.slot`),
+      family: requireString(row.family, `${path}.family`),
+      tags:
+        row.tags === undefined
+          ? []
+          : requireArray(row.tags, `${path}.tags`).map((t, i) =>
+              requireString(t, `${path}.tags[${i}]`),
+            ),
+    };
+  }
+  return out;
+}
+
+function normalizeBase(
+  id: string,
+  raw: unknown,
+  subtypes: Record<SubtypeId, SubtypeDef>,
+): ItemBase {
   const path = `items.bases.${id}`;
   const row = requireRecord(raw, path);
   const type = requireOneOf<ItemType>(row.type, ITEM_TYPES, `${path}.type`);
@@ -316,7 +406,46 @@ function normalizeBase(id: string, raw: unknown): ItemBase {
   } else if (type === "rangedWeapon") {
     base.ranged = normalizeRanged(row.ranged, `${path}.ranged`);
   }
+  // Weapons may name a subtype or fall back to their animation `style` (which
+  // is the subtype id today, so the data only had to name the armour pieces).
+  const style = base.melee?.style ?? base.ranged?.style;
+  const declared = row.subtype ?? style;
+  const wanted = subtypeSlotFor(type);
+  if (declared === undefined) {
+    if (wanted) {
+      throw new ConfigLoadError(`${path}: a ${type} needs a subtype`);
+    }
+    return base;
+  }
+  const subtype = requireOneOf<SubtypeId>(
+    declared,
+    SUBTYPE_IDS,
+    `${path}.subtype`,
+  );
+  if (!wanted) {
+    throw new ConfigLoadError(
+      `${path}.subtype: a ${type} takes no subtype (jewellery has none)`,
+    );
+  }
+  const slot = subtypes[subtype].slot;
+  if (slot !== wanted) {
+    throw new ConfigLoadError(
+      `${path}.subtype: "${subtype}" is a ${slot}, not a ${wanted}`,
+    );
+  }
+  base.subtype = subtype;
   return base;
+}
+
+/** One condition row: a kind, plus `pct` for the HP conditions. */
+export function normalizeAffixCondition(
+  raw: unknown,
+  path: string,
+): AffixCondition {
+  const row = requireRecord(raw, path);
+  const kind = requireOneOf(row.kind, AFFIX_CONDITION_KINDS, `${path}.kind`);
+  if (kind === "nearWall" || kind === "awayFromWall") return { kind };
+  return { kind, pct: num(row, "pct", path) };
 }
 
 /** `items.json` `affixes.*.effect.mechanic`: which mechanic, and its fixed fields. */
@@ -339,6 +468,7 @@ function normalizeAffixMechanic(
       "momentum",
       "killHeal",
       "killRefund",
+      "conditionDamage",
     ] as const,
     `${path}.kind`,
   );
@@ -355,6 +485,11 @@ function normalizeAffixMechanic(
     case "killHeal":
     case "killRefund":
       return { kind };
+    case "conditionDamage":
+      return {
+        kind,
+        condition: normalizeAffixCondition(row.condition, `${path}.condition`),
+      };
     case "execute":
       return { kind, belowPct: num(row, "belowPct", path) };
     case "wallbond":
@@ -461,6 +596,21 @@ function normalizeAffix(id: string, raw: unknown): AffixDef {
           AFFIX_TRIGGERS,
           `${path}.trigger`,
         );
+  let requires: AffixDef["requires"];
+  if (row.requires !== undefined) {
+    const reqPath = `${path}.requires`;
+    const req = requireRecord(row.requires, reqPath);
+    if (req.subtypes !== undefined) {
+      const list = requireArray(req.subtypes, `${reqPath}.subtypes`).map(
+        (s, i) =>
+          requireOneOf<SubtypeId>(s, SUBTYPE_IDS, `${reqPath}.subtypes[${i}]`),
+      );
+      if (list.length === 0) {
+        throw new ConfigLoadError(`${reqPath}.subtypes must not be empty`);
+      }
+      requires = { subtypes: list };
+    }
+  }
   return {
     id,
     label: requireString(row.label, `${path}.label`),
@@ -475,6 +625,7 @@ function normalizeAffix(id: string, raw: unknown): AffixDef {
     weight: requireFiniteNumber(row.weight, `${path}.weight`),
     pool,
     trigger,
+    ...(requires ? { requires } : {}),
     tiers,
     effect: normalizeAffixEffect(row.effect, `${path}.effect`, trigger),
   };
@@ -491,6 +642,7 @@ export const GEAR_MECHANIC_KINDS = [
   "flurry",
   "killHeal",
   "killRefund",
+  "conditionDamage",
 ] as const;
 
 const num = (row: Record<string, unknown>, key: string, path: string) =>
@@ -569,6 +721,12 @@ function normalizeGearMechanic(raw: unknown, path: string): GearMechanic {
       return { kind, healPct: num(row, "healPct", path) };
     case "killRefund":
       return { kind, ms: num(row, "ms", path) };
+    case "conditionDamage":
+      return {
+        kind,
+        condition: normalizeAffixCondition(row.condition, `${path}.condition`),
+        damagePct: num(row, "damagePct", path),
+      };
   }
 }
 
@@ -770,7 +928,10 @@ export function normalizeItems(raw: unknown): GearCatalog {
   const rarities = Object.fromEntries(
     RARITY_IDS.map((id) => [id, normalizeRarity(id, raritiesRaw[id])]),
   ) as Record<RarityId, RarityDef>;
-  const bases = mapRecord(root.bases, "items.bases", normalizeBase);
+  const subtypes = normalizeSubtypes(root.subtypes);
+  const bases = mapRecord(root.bases, "items.bases", (id, v) =>
+    normalizeBase(id, v, subtypes),
+  );
   const affixes = mapRecord(root.affixes, "items.affixes", normalizeAffix);
   const uniques = mapRecord(root.uniques, "items.uniques", (id, v) =>
     normalizeUnique(id, v, bases),
@@ -804,6 +965,7 @@ export function normalizeItems(raw: unknown): GearCatalog {
       ),
     },
     rarities,
+    subtypes,
     bases,
     affixes,
     uniques,

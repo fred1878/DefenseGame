@@ -45,10 +45,10 @@ describe("itemInfoView", () => {
     const r = resolveItem(catalog, rolled())!;
     const view = itemInfoView(catalog, r, { sellBackPct: 30 });
     expect(view.color).toBe(catalog.rarities.common!.color);
-    expect(view.subtitle).toBe("Common · Helm · ilvl 1 · cap");
+    expect(view.subtitle).toBe("Common · Leather Helm · ilvl 1 · cap");
     expect(field(view, "Identity", "base").value).toBe("Cap (cap)");
     expect(field(view, "Identity", "type").value).toBe("Helm (helm)");
-    expect(field(view, "Identity", "subtype").value).toBe("—");
+    expect(field(view, "Identity", "subtype").value).toBe("Leather (leather)");
     expect(field(view, "Identity", "uid").value).toBe("1");
     expect(field(view, "Rarity data", "min / max affixes").value).toBe("0 / 0");
     expect(field(view, "Rarity data", "unique chance").value).toBe("0%");
