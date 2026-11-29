@@ -1,0 +1,219 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import type { DefenseScene } from "./DefenseScene";
+import {
+  createDefenseSceneE2eHost,
+  type DefenseSceneE2eHost,
+} from "./defense/DefenseSceneE2EHost";
+import { registerDefenseSceneE2eHostFactory } from "./defense/defenseSceneE2eHook";
+import {
+  noteTalentCrit,
+  noteTalentHitIgnored,
+  noteTalentWeaponHitTalent,
+} from "../combat/rules/talentHooks";
+import { emptyAbilities, type TalentAbilities } from "../talents/talentLogic";
+import { setTalentAbilities } from "../talents/talentCombat";
+import {
+  bootToTown,
+  seedMathRandom,
+  type TownBoot,
+} from "../test/scene/townBoot";
+import { startNightFromTown } from "../test/scene/sceneFlow";
+
+/**
+ * Scene-side talent behaviours (Destruction and Kairos): the hooks the talent
+ * runtime calls back into, and the per-frame timers the scene runs.
+ */
+describe("DefenseScene talent behaviours (real Phaser)", () => {
+  let boot: TownBoot;
+  let defense: DefenseScene;
+  let e2e: DefenseSceneE2eHost;
+  const h = () => boot.h;
+
+  const install = (patch: Partial<TalentAbilities>) =>
+    setTalentAbilities({ ...emptyAbilities(), ...patch });
+
+  /** God mode, a wall that holds, no auto swings, and an empty field. */
+  const quietField = () => {
+    defense.registry.set("e2eGodMode", true);
+    const d = defense.run.player.damageable;
+    d.hp = d.maxHp;
+    defense.run.wallHp = 1_000_000;
+    defense.run.spawnPlanComplete = false;
+    defense.run.autoAttackEnabled = false;
+    e2e.killAllEnemies();
+    h().step(2);
+  };
+
+  /** Tanky grunt `dx, dy` from the player; returns its live enemy record. */
+  const spawnTank = (dx: number, dy: number, hp = 100_000) => {
+    const p = defense.run.player.sprite;
+    const before = new Set(defense.run.enemies.map((e) => e.id));
+    defense.spawnEnemyAt(p.x + dx, p.y + dy, undefined, "grunt", hp);
+    const enemy = defense.run.enemies.find((e) => !before.has(e.id));
+    if (!enemy) throw new Error("spawn failed");
+    return enemy;
+  };
+
+  const stunned = (id: string) => defense.run.enemySpellStatus.isStunned(id);
+
+  beforeAll(async () => {
+    registerDefenseSceneE2eHostFactory(createDefenseSceneE2eHost);
+    seedMathRandom(11);
+    boot = await bootToTown();
+    defense = await startNightFromTown(boot.h, boot.town);
+    e2e = defense.e2e as DefenseSceneE2eHost;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setTalentAbilities(emptyAbilities());
+  });
+
+  afterAll(async () => {
+    setTalentAbilities(emptyAbilities());
+    await boot?.teardown();
+    registerDefenseSceneE2eHostFactory(null);
+  });
+
+  it("a crit drops a powder keg that blows after its fuse", () => {
+    quietField();
+    install({ powderKeg: { damage: 500, fuseMs: 150, radiusWu: 80 } });
+    const enemy = spawnTank(60, 0);
+    h().step(1);
+    const hp0 = enemy.damageable.hp;
+    noteTalentCrit(enemy.id, "melee");
+    // An id that isn't on the field leaves no keg.
+    noteTalentCrit("nobody", "melee");
+    h().step(2);
+    expect(enemy.damageable.hp).toBe(hp0);
+    h().step(30);
+    expect(enemy.damageable.hp).toBeLessThan(hp0);
+  });
+
+  it("a keg without the talent does nothing", () => {
+    quietField();
+    const enemy = spawnTank(60, 0);
+    h().step(1);
+    const hp0 = enemy.damageable.hp;
+    // Hooks still installed, but no powder keg learned.
+    install({ powderKeg: null });
+    noteTalentCrit(enemy.id, "melee");
+    h().step(30);
+    expect(enemy.damageable.hp).toBe(hp0);
+  });
+
+  it("a spell crit ignites the target until it dies", () => {
+    quietField();
+    install({ spellCritBurn: { dps: 200 } });
+    const enemy = spawnTank(80, 0);
+    h().step(1);
+    const hp0 = enemy.damageable.hp;
+    noteTalentCrit("nobody", "fireball");
+    noteTalentCrit(enemy.id, "fireball");
+    h().step(60);
+    expect(enemy.damageable.hp).toBeLessThan(hp0);
+  });
+
+  it("an ignored hit is thrown back and stuns the attacker", () => {
+    quietField();
+    install({ reflectIgnoredHit: { stunMs: 2000 } });
+    const enemy = spawnTank(60, 0);
+    h().step(1);
+    const hp0 = enemy.damageable.hp;
+    noteTalentHitIgnored(25, "nobody");
+    noteTalentHitIgnored(25, enemy.id);
+    expect(enemy.damageable.hp).toBeLessThan(hp0);
+    expect(stunned(enemy.id)).toBe(true);
+  });
+
+  it("a reflected hit that kills the attacker doesn't stun a corpse", () => {
+    quietField();
+    install({ reflectIgnoredHit: { stunMs: 2000 } });
+    const enemy = spawnTank(60, 0, 1);
+    h().step(1);
+    noteTalentHitIgnored(10_000, enemy.id);
+    expect(enemy.damageable.alive).toBe(false);
+    expect(stunned(enemy.id)).toBe(false);
+    // A dead attacker can't be hit again.
+    noteTalentHitIgnored(10, enemy.id);
+  });
+
+  it("Kairos' Due stuns the target and the line behind it only", () => {
+    quietField();
+    install({
+      lineStun: { chancePct: 100, stunMs: 3000, widthWu: 40, lengthWu: 200 },
+    });
+    const target = spawnTank(60, 0);
+    const behind = spawnTank(120, 0);
+    const beside = spawnTank(60, 200);
+    const front = spawnTank(-80, 0);
+    h().step(1);
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    noteTalentWeaponHitTalent("nobody");
+    noteTalentWeaponHitTalent(target.id);
+    expect(stunned(target.id)).toBe(true);
+    expect(stunned(behind.id)).toBe(true);
+    expect(stunned(beside.id)).toBe(false);
+    expect(stunned(front.id)).toBe(false);
+  });
+
+  it("Stopped Clock stops nearby enemies on its timer", () => {
+    quietField();
+    const near = spawnTank(50, 0);
+    const far = spawnTank(0, 600);
+    h().step(1);
+    install({ timeStop: { cooldownMs: 100, radiusWu: 120, stunMs: 5000 } });
+    h().step(3);
+    expect(stunned(near.id)).toBe(false);
+    h().step(20);
+    expect(stunned(near.id)).toBe(true);
+    expect(stunned(far.id)).toBe(false);
+  });
+
+  it("Stutter clears every spell cooldown on its timer", () => {
+    quietField();
+    const reset = vi.spyOn(defense.run.spellCaster, "resetCooldowns");
+    install({ cooldownReset: { cooldownMs: 100 } });
+    h().step(3);
+    expect(reset).not.toHaveBeenCalled();
+    h().step(20);
+    expect(reset).toHaveBeenCalled();
+  });
+
+  it("Echo Step leaves slowing ground while the player moves", () => {
+    quietField();
+    install({
+      slowTrail: {
+        dropMs: 50,
+        lifeMs: 200,
+        radiusWu: 60,
+        slowPct: 30,
+        ms: 500,
+      },
+    });
+    const enemy = spawnTank(10, 0);
+    h().step(1);
+    const stick = vi
+      .spyOn(defense.run.stick, "getDirection")
+      .mockReturnValue({ x: 1, y: 0 } as never);
+    let slowed = false;
+    for (let i = 0; i < 20 && !slowed; i++) {
+      h().step(1);
+      slowed = defense.run.enemySpellStatus.isSlowed(enemy.id);
+    }
+    expect(slowed).toBe(true);
+    // Standing still again: the dots expire on their own.
+    stick.mockReturnValue({ x: 0, y: 0 } as never);
+    h().step(30);
+    install({});
+    h().step(2);
+  });
+});
