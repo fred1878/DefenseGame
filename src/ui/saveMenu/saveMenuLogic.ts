@@ -47,6 +47,13 @@ export function canSaveToSelected(state: SaveMenuState): boolean {
   return state.confirm === null && selectedSlot(state) !== undefined;
 }
 
+/** True when the selected slot holds no save at all, so a new one can start there. */
+export function isBlankSlotSelected(state: SaveMenuState): boolean {
+  const slot = selectedSlot(state);
+  if (!slot) return false;
+  return slot.empty && !isNewerVersionSlot(slot);
+}
+
 export function canLoadSelected(state: SaveMenuState): boolean {
   const slot = selectedSlot(state);
   return state.confirm === null && slot !== undefined && !slot.empty;

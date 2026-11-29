@@ -7,6 +7,7 @@ import {
   canLoadSelected,
   canSaveToSelected,
   createSaveMenuState,
+  isBlankSlotSelected,
   reduceSaveMenu,
   saveMenuPrompt,
   selectedSlot,
@@ -43,6 +44,18 @@ describe("saveMenuLogic", () => {
     const result = reduceSaveMenu(state, { type: "requestSave" });
     expect(result.effect).toEqual({ type: "write", index: 0 });
     expect(result.state.confirm).toBeNull();
+  });
+
+  it("flags a blank slot so the menu can offer Start New Save", () => {
+    expect(isBlankSlotSelected(createSaveMenuState(slots))).toBe(true);
+    let state = reduceSaveMenu(createSaveMenuState(slots), {
+      type: "select",
+      index: 1,
+    }).state;
+    expect(isBlankSlotSelected(state)).toBe(false);
+    state = reduceSaveMenu(state, { type: "select", index: 99 }).state;
+    expect(state.selected).toBe(1);
+    expect(isBlankSlotSelected(state)).toBe(false);
   });
 
   it("asks to confirm overwrite of an occupied slot, then writes", () => {
@@ -188,10 +201,15 @@ describe("newer-version slots", () => {
     const state = createSaveMenuState([
       { index: 0, name: "Slot 1", empty: true },
     ]);
+    expect(isBlankSlotSelected(state)).toBe(true);
     expect(reduceSaveMenu(state, { type: "requestSave" }).effect).toEqual({
       type: "write",
       index: 0,
     });
     expect(canDeleteSelected(state)).toBe(false);
+  });
+
+  it("does not treat a newer-version slot as blank", () => {
+    expect(isBlankSlotSelected(createSaveMenuState([newer]))).toBe(false);
   });
 });
