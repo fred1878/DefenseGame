@@ -94,7 +94,10 @@ function menuRowCenterY(scene: Phaser.Scene, safe: SafeInsets): number {
   );
 }
 
-/** Town: bottom-left Debug cog centre. */
+/**
+ * Town: bottom-left Debug cog centre. The cog is 40 px; Talents / Gear are 48 px.
+ * Share the menu row's bottom edge so the three buttons sit on one baseline.
+ */
 export function debugButtonPosition(
   scene: Phaser.Scene,
   safe: SafeInsets,
@@ -104,7 +107,9 @@ export function debugButtonPosition(
       safe.left +
       TOWN_MENU_BUTTON.debugLeftInset +
       TOWN_MENU_BUTTON.debugSize / 2,
-    y: menuRowCenterY(scene, safe),
+    y:
+      menuRowCenterY(scene, safe) +
+      (TOWN_MENU_BUTTON.height - TOWN_MENU_BUTTON.debugSize) / 2,
   };
 }
 

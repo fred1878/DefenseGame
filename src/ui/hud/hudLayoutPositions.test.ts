@@ -7,7 +7,12 @@ import {
   combatDebugButtonPosition,
   spellBarSlotCenter,
 } from "./defenseHudLayout";
-import { debugButtonPosition } from "./townHudLayout";
+import {
+  debugButtonPosition,
+  TOWN_MENU_BUTTON,
+  townGearButtonPosition,
+  townTalentsButtonPosition,
+} from "./townHudLayout";
 
 function mockScene(width = GAME.width, height = GAME.height): Phaser.Scene {
   return { scale: { width, height } } as Phaser.Scene;
@@ -22,6 +27,25 @@ describe("hud layout positions", () => {
     expect(pos.x).toBeGreaterThan(0);
     expect(pos.x).toBeLessThan(GAME.width / 2);
     expect(pos.y).toBeGreaterThan(GAME.height / 2);
+  });
+
+  it("aligns Debug, Talents and Gear on one baseline with even spacing", () => {
+    const debug = debugButtonPosition(scene, safe);
+    const talents = townTalentsButtonPosition(scene, safe);
+    const gear = townGearButtonPosition(scene, safe);
+    const { height, debugSize, gearWidth, talentsWidth, gap } =
+      TOWN_MENU_BUTTON;
+    const debugBottom = debug.y + debugSize / 2;
+    const talentsBottom = talents.y + height / 2;
+    const gearBottom = gear.y + height / 2;
+    expect(debugBottom).toBe(gearBottom);
+    expect(talentsBottom).toBe(gearBottom);
+    expect(talents.y).toBe(gear.y);
+    const talentsRight = talents.x + talentsWidth / 2;
+    const gearLeft = gear.x - gearWidth / 2;
+    expect(gearLeft - talentsRight).toBe(gap);
+    expect(debug.x).toBeLessThan(talents.x);
+    expect(talents.x).toBeLessThan(gear.x);
   });
 
   it("places the combat debug button from chrome", () => {

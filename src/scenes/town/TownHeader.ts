@@ -107,7 +107,8 @@ function createNightPlate(scene: Phaser.Scene): (night: number) => void {
       .setDepth(HUD_DEPTH + 1);
   }
   // Text centre: the plate body sits under the 15 px crest slice, over the 6 px bottom rim.
-  const midY = P.y + 15 + (P.height - 21) / 2;
+  // Nudge 4 px down so the label and number sit optically in the box.
+  const midY = P.y + 15 + (P.height - 21) / 2 + 4;
   const label = scene.add
     .text(0, midY, "Night", hudText(scene, 17, NIGHT_LABEL))
     .setOrigin(0, 0.5)
