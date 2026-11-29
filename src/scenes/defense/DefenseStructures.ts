@@ -146,12 +146,6 @@ export class DefenseStructures {
     return structureNavRects(this.solids);
   }
 
-  /** `breakId` (1-based) of a solid structure, or 0. */
-  breakIdOf(uid: string): number {
-    const i = this.solids.findIndex((s) => s.uid === uid);
-    return i < 0 ? 0 : i + 1;
-  }
-
   /**
    * Breach cost source for a freshly built nav grid. Replaces the previous
    * field, so grids rebuilt after a structure falls never share cached costs.
