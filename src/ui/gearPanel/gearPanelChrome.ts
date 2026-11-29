@@ -35,6 +35,8 @@ export function createOverlayRoot(scene: Phaser.Scene): OverlayRoot {
     token: INPUT_MODALITY.townGear,
     dimColor: 0x0c0a09,
     dimAlpha: 1,
+    // The gradient below is opaque and full-screen.
+    occludesWorld: true,
   });
   const root = modal.root;
   const lease = modal.lease;
