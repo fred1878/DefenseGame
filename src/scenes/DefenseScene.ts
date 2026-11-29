@@ -111,7 +111,11 @@ import {
 export class DefenseScene extends Phaser.Scene {
   private hudText!: Phaser.GameObjects.Text;
   private topHud!: DefenseTopHud;
-  private readonly waveProgress: DefenseWaveProgress = { spawned: 0, total: 0 };
+  private readonly waveProgress: DefenseWaveProgress = {
+    spawned: 0,
+    slain: 0,
+    total: 0,
+  };
   attackButton!: Phaser.GameObjects.Container;
   autoToggle!: ReturnType<typeof createTouchToggleButton>;
   modeToggle!: ReturnType<typeof createTouchToggleButton>;
@@ -285,8 +289,10 @@ export class DefenseScene extends Phaser.Scene {
     this.enemyGroup = world.enemyGroup;
     // Enemy shells are retired on death and pooled as `filterDeadEnemies`
     // removes them, so a listed enemy is never handed to a new spawn.
-    this.run.onEnemyRemoved = (enemy) =>
+    this.run.onEnemyRemoved = (enemy) => {
+      this.waveProgress.slain += 1;
       poolDefenseEnemy(this.enemySpawnerHost(), enemy);
+    };
     bindPlayerObstacleCorrection(
       this,
       () => this.run.player,
@@ -503,6 +509,7 @@ export class DefenseScene extends Phaser.Scene {
       playerHpMax: this.run.player.damageable.maxHp,
       heroTag: this.run.endlessInfiniteHp ? " ∞" : "",
       spawned: this.waveProgress.spawned,
+      slain: this.waveProgress.slain,
       spawnTotal: this.waveProgress.total,
     });
   }
@@ -657,6 +664,7 @@ export class DefenseScene extends Phaser.Scene {
     defId = "grunt",
     hpOverride?: number,
   ): void {
+    this.waveProgress.spawned += 1;
     spawnDefenseEnemyAt(this.enemySpawnerHost(), x, y, def, defId, hpOverride);
   }
 
