@@ -21,7 +21,8 @@ describe("InventoryPanel", () => {
     const h = open();
     const ids = h.ids();
     expect(ids.filter((i) => i.startsWith("inv-slot-"))).toHaveLength(11);
-    expect(ids.filter((i) => i.startsWith("inv-bag-"))).toEqual([]);
+    expect(ids.filter((i) => /^inv-bag-\d+$/.test(i))).toEqual([]);
+    expect(ids.filter((i) => i.startsWith("inv-bag-info-"))).toEqual([]);
     expect(ids).not.toContain("inv-equip");
     expect(ids).not.toContain("inv-sell");
     expect(h.texts().join("\n")).toMatch(/Night 1 · 0\/40 items in bag/);
@@ -67,14 +68,18 @@ describe("InventoryPanel", () => {
     s.consumables = { minor_healing_potion: 2 };
     const h = open(s, []);
     expect(h.ids()).toContain("inv-next");
+    expect(h.ids()).toContain("inv-bag-info-0");
     h.tap("inv-next");
-    expect(h.ids().filter((i) => i.startsWith("inv-bag-"))).toHaveLength(4);
+    expect(h.ids().filter((i) => /^inv-bag-\d+$/.test(i))).toHaveLength(4);
+    expect(h.ids().filter((i) => i.startsWith("inv-bag-info-"))).toHaveLength(
+      4,
+    );
     h.tap("inv-prev");
     h.tap("inv-tab-consumables");
     expect(h.ids()).not.toContain("inv-sell");
     h.tap("inv-bag-0");
     expect(h.texts().join("\n")).toMatch(/Carrying 2\//);
     h.tap("inv-tab-gear");
-    expect(h.ids().filter((i) => i.startsWith("inv-bag-"))).toHaveLength(21);
+    expect(h.ids().filter((i) => /^inv-bag-\d+$/.test(i))).toHaveLength(21);
   });
 });

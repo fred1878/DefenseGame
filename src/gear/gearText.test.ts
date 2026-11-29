@@ -89,7 +89,7 @@ describe("gearText labels", () => {
         dps: 1.25,
         ms: 500,
       }),
-    ).toBe("5% on hit: Frost DoT 1.3/s for 0.5s");
+    ).toBe("5% on hit: Frost DoT 1.25/s for 0.5s");
     expect(
       procLabel({ kind: "slow", chancePct: 10, slowPct: 30, ms: 1000 }),
     ).toBe("10% on hit: Slow 30% for 1s");
@@ -123,7 +123,7 @@ describe("gearText labels", () => {
       "Sword · 20 dmg · 0.4s swing · reach 100 · 90° arc",
     );
     const bow = resolveItem(catalog, inst(2, "bow"))!;
-    expect(weaponLine(bow)).toBe("Bow · 10 dmg · 0.5s shot · range 400");
+    expect(weaponLine(bow)).toBe("Bow · 10 dmg · 0.45s shot · range 400");
     const cap = resolveItem(
       catalog,
       inst(3, "cap", { affixes: [{ id: "of_burning", value: 4 }] }),
@@ -165,7 +165,7 @@ describe("gearText labels", () => {
     const stats = gearStatsFor(catalog, gear);
     const tuning = effectivePlayerTuning(basePlayerTuning(), stats);
     const lines = gearSummaryLines(catalog, stats, tuning);
-    expect(lines[0]).toContain("Armour 10 (−14% dmg)");
+    expect(lines[0]).toContain("Armour 10 (−14.29% dmg)");
     expect(lines[2]).toBe(
       "Spell power +10% · Lifesteal 50% · 1 on-hit effects",
     );

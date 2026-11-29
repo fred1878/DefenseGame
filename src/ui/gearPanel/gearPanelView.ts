@@ -71,8 +71,8 @@ export function itemTypeShort(type: ItemType): string {
   return TYPE_SHORT[type];
 }
 
-const round1 = (v: number) => Math.round(v * 10) / 10;
-const secs = (ms: number) => `${round1(ms / 1000)}s`;
+const round2 = (v: number) => Math.round(v * 100) / 100;
+const secs = (ms: number) => `${round2(ms / 1000)}s`;
 
 /** One coloured piece of a card's stat line. */
 export type StatPart = { text: string; color?: string; bold?: boolean };
@@ -483,7 +483,7 @@ export function consumableTile(def: ConsumableDef, count: number): TileView {
 
 export type StatRow = { label: string; value: string };
 
-const signedPct = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(round1(v))}%`;
+const signedPct = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(round2(v))}%`;
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Total stats with the equipped gear plus any talent bonus (Inventory hero panel). */
@@ -496,12 +496,12 @@ export function totalStatRows(
   const s = gearStatsFor(catalog, gear, bonus);
   const t = effectivePlayerTuning(basePlayerTuning(), s);
   const f = s.flat;
-  const dr = round1(armourReduction(catalog, f.armour) * 100);
+  const dr = round2(armourReduction(catalog, f.armour) * 100);
   const rows: StatRow[] = [
     { label: "Max HP", value: String(Math.round(t.maxHp)) },
     { label: "Armour", value: `${f.armour} · ${dr}% DR` },
-    { label: "Melee damage", value: String(round1(t.meleeDamage)) },
-    { label: "Ranged damage", value: String(round1(t.rangedDamage)) },
+    { label: "Melee damage", value: String(round2(t.meleeDamage)) },
+    { label: "Ranged damage", value: String(round2(t.rangedDamage)) },
     { label: "Attack speed", value: signedPct(f.attackSpeedPct) },
   ];
   const extra: StatRow[] = [];
@@ -516,7 +516,7 @@ export function totalStatRows(
     extra.push({ label: "Spell power", value: signedPct(f.spellPowerPct) });
   }
   if (f.lifestealPct) {
-    extra.push({ label: "Lifesteal", value: `${round1(f.lifestealPct)}%` });
+    extra.push({ label: "Lifesteal", value: `${round2(f.lifestealPct)}%` });
   }
   if (s.procs.length) {
     extra.push({ label: "On-hit effects", value: String(s.procs.length) });

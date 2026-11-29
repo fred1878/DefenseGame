@@ -222,10 +222,23 @@ describe("itemGen", () => {
         rarity: "magic",
         types: ["helm"],
       })!;
-    // 99 is the top 5% of 0..100, so generation stores the maximum.
-    expect(roll(0.99).affixes).toEqual([{ id: "wide", value: 100 }]);
-    // 50 is mid-band and stays as rolled.
-    expect(roll(0.5).affixes).toEqual([{ id: "wide", value: 50 }]);
+    // 99 is the top 5% of 0..100, so generation stores the maximum, but the
+    // roll it came from is kept under the hood.
+    expect(roll(0.99).affixes).toMatchObject([
+      { id: "wide", value: 100, roll: { raw: 99, min: 0, max: 100, tier: 1 } },
+    ]);
+    // 50 is mid-band and stays exactly as rolled.
+    expect(roll(0.5).affixes).toMatchObject([
+      { id: "wide", value: 50, roll: { raw: 50, min: 0, max: 100, tier: 1 } },
+    ]);
+    // A fractional draw keeps its 2 decimal places in gameplay.
+    expect(roll(0.1234).affixes).toMatchObject([
+      {
+        id: "wide",
+        value: 12.34,
+        roll: { raw: 12.34, min: 0, max: 100, tier: 1 },
+      },
+    ]);
   });
 
   it("keeps the rolled rarity when a source makes the unique roll miss", () => {
