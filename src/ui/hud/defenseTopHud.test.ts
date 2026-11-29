@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import {
   barRatio,
+  campaignHudSubtitle,
   createDefenseTopHud,
   defenseTopHudLayout,
   formatCount,
+  formatSpawnProgress,
   splitHudHeader,
 } from "./defenseTopHud";
 
@@ -19,6 +21,24 @@ describe("defenseTopHud", () => {
     expect(L.progressY).toBeGreaterThan(L.barsY + L.barH);
     expect(L.progressY + 14).toBeLessThanOrEqual(L.top + L.height);
     expect(defenseTopHudLayout(540, 0, 10).height).toBe(96);
+  });
+
+  it("fits the taller 159 px band: crest row, bars, then the progress row", () => {
+    const L = defenseTopHudLayout(540, 0, 159);
+    expect(L.row1Y + L.row1H).toBeLessThan(L.barsY);
+    expect(L.barsY + L.barH).toBeLessThan(L.progressY);
+    expect(L.progressY + 14).toBeLessThanOrEqual(159);
+    // Room for "Night progress" on the left and "17/29 spawned" on the right.
+    expect(L.progX).toBeGreaterThan(L.pad + 100);
+    expect(L.progX + L.progW).toBeLessThan(540 - L.pad - 100);
+    expect(L.debugH).toBe(L.row1H);
+  });
+
+  it("adds the reward to the campaign subtitle and formats spawn progress", () => {
+    expect(campaignHudSubtitle("Campaign", 85)).toBe("Campaign · 85g reward");
+    expect(campaignHudSubtitle("Campaign", 0)).toBe("Campaign");
+    expect(formatSpawnProgress(17, 29)).toBe("17/29");
+    expect(formatSpawnProgress(4.6, 0)).toBe("4");
   });
 
   it("formats ratios, spawn progress and headers", () => {
@@ -68,8 +88,9 @@ describe("defenseTopHud", () => {
         "12",
         "74/100",
         "0/136 ∞",
-        "17",
-        "12",
+        "17/29",
+        "spawned",
+        "Night progress",
         "ENEMIES",
       ]),
     );
@@ -116,13 +137,17 @@ describe("defenseTopHud", () => {
     expect(total("setText")).toBe(texts);
     expect(total("setDisplaySize")).toBe(sizes);
 
+    // Slain only moves the red fill; there is no slain counter text.
     hud.update({ ...state, slain: 13 });
-    expect(total("setText")).toBe(texts + 1);
+    expect(total("setText")).toBe(texts);
     expect(total("setDisplaySize")).toBe(sizes + 1);
 
     hud.update({ ...state, slain: 13, wallHp: 50 });
-    expect(total("setText")).toBe(texts + 2);
+    expect(total("setText")).toBe(texts + 1);
     expect(total("setDisplaySize")).toBe(sizes + 2);
+
+    hud.update({ ...state, slain: 13, wallHp: 50, spawned: 18 });
+    expect(total("setText")).toBe(texts + 2);
   });
 
   it("keeps empty fills hidden when the HUD is shown again", () => {

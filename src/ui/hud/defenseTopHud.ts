@@ -27,9 +27,15 @@ export type DefenseTopHudLayout = {
   width: number;
   pad: number;
   row1Y: number;
+  /** Height of the enemies plate and the Debug button on the crest row. */
+  row1H: number;
   barsY: number;
   barH: number;
+  /** Top of the night progress row (track is 14 px tall). */
   progressY: number;
+  /** Night progress track, between the "Night progress" label and "x/y spawned". */
+  progX: number;
+  progW: number;
   enemiesX: number;
   enemiesW: number;
   debugX: number;
@@ -37,6 +43,9 @@ export type DefenseTopHudLayout = {
   debugY: number;
   debugH: number;
 };
+
+/** Room for "Night progress" / "17/29 spawned" on either side of the track. */
+const PROGRESS_LABEL_W = 104;
 
 /** Pure top-bar geometry in logical px (top band = `top .. top + height`). */
 export function defenseTopHudLayout(
@@ -47,31 +56,48 @@ export function defenseTopHudLayout(
   const top = safeTop;
   const height = Math.max(96, bandHeight - safeTop);
   const pad = 12;
-  const debugW = 72;
-  const debugH = 34;
-  const enemiesW = 92;
+  const debugW = 58;
+  const enemiesW = 112;
   const debugX = width - pad - debugW;
   const enemiesX = debugX - 8 - enemiesW;
-  const row1Y = top + 8;
-  const barH = 24;
-  const barsY = top + Math.round(height * 0.44);
-  const progressY = top + height - 22;
+  const row1Y = top + 10;
+  const barH = 28;
+  const progressY = top + height - 24;
+  const barsY = row1Y + Math.round((progressY - row1Y) * 0.58);
+  const row1H = Math.max(36, Math.min(54, barsY - row1Y - 8));
+  const progX = pad + PROGRESS_LABEL_W + 16;
+  const progW = width - pad * 2 - (PROGRESS_LABEL_W + 16) * 2;
   return {
     top,
     height,
     width,
     pad,
     row1Y,
+    row1H,
     barsY,
     barH,
     progressY,
+    progX,
+    progW,
     enemiesX,
     enemiesW,
     debugX,
     debugW,
-    debugY: row1Y + 1,
-    debugH,
+    debugY: row1Y,
+    debugH: row1H,
   };
+}
+
+/** Campaign subtitle with the night's gold reward ("Campaign · 85g reward"). */
+export function campaignHudSubtitle(base: string, rewardGold: number): string {
+  const g = Math.floor(rewardGold);
+  return g > 0 ? `${base} · ${g}g reward` : base;
+}
+
+/** "17/29" with a spawn plan, "17" without one (endless / e2e). */
+export function formatSpawnProgress(spawned: number, total: number): string {
+  const n = formatCount(spawned);
+  return total > 0 ? `${n}/${formatCount(total)}` : n;
 }
 
 /** Clamp a bar ratio into 0..1 (0 for a non-positive max). */
@@ -168,29 +194,32 @@ export function createDefenseTopHud(
 
   // Crest + night title.
   const crestX = L.pad + 24;
-  const crestY = L.row1Y + 22;
-  part("gp-oval", crestX, crestY, 40, 48);
-  part("ed-moon", crestX, crestY, 24, 24);
-  const title = text(L.pad + 52, L.row1Y - 1, 26, GOLD);
-  const subtitle = text(L.pad + 53, L.row1Y + 28, 13, "#cdbf9f");
+  const crestY = L.row1Y + L.row1H / 2;
+  part("gp-oval", crestX, crestY, 42, 52);
+  part("ed-moon", crestX, crestY, 26, 26);
+  const title = text(L.pad + 54, crestY - 28, 28, GOLD);
+  const subtitle = text(L.pad + 55, crestY + 8, 14, "#cdbf9f");
 
-  // Enemies-left plate.
-  frame("dark", L.enemiesX, L.row1Y, L.enemiesW, 40);
+  // Enemies-left plate: enemy icon, count and label.
+  const plateH = L.row1H;
+  frame("dark", L.enemiesX, L.row1Y, L.enemiesW, plateH);
+  part("dg-enemy", L.enemiesX + 22, L.row1Y + plateH / 2, 22, 22);
+  const plateMidX = L.enemiesX + 40 + (L.enemiesW - 40) / 2;
   const enemies = text(
-    L.enemiesX + L.enemiesW / 2,
-    L.row1Y + 4,
-    20,
+    plateMidX,
+    L.row1Y + plateH / 2 - 6,
+    22,
     "#f4ead8",
     0.5,
-    0,
+    0.5,
   );
   const enemiesLbl = text(
-    L.enemiesX + L.enemiesW / 2,
-    L.row1Y + 25,
+    plateMidX,
+    L.row1Y + plateH / 2 + 13,
     12,
     "#cdbf9f",
     0.5,
-    0,
+    0.5,
   );
   enemiesLbl.setText("ENEMIES");
 
@@ -240,18 +269,26 @@ export function createDefenseTopHud(
     "ed-heart",
   );
 
-  // Night progress: [enemy icon] spawned  [skull icon] slain  [bar]. The bar
-  // shows spawned in purple and, over it, enemies slain in red.
-  const countText = (x: number) =>
-    text(x, L.progressY + 7, 14, "#f4ead8", 0, 0.5);
-  part("dg-enemy", L.pad + 12, L.progressY + 7, 14, 14);
-  const spawnedCount = countText(L.pad + 24);
-  part("dg-slain", L.pad + 72, L.progressY + 7, 14, 14);
-  const slainCount = countText(L.pad + 84);
-  const progX = L.pad + 128;
-  const progW = L.width - L.pad * 2 - 128;
+  // Night progress: "Night progress" [gem][track][gem] "17/29 spawned". The
+  // track shows spawned in purple and, over it, enemies slain in red.
+  const rowMidY = L.progressY + 7;
+  text(L.pad, rowMidY, 13, "#cdbf9f", 0, 0.5).setText("Night progress");
+  const progX = L.progX;
+  const progW = L.progW;
   const progFillW = progW - 16;
+  part("da-gem-gold", progX - 9, rowMidY, 10, 10);
+  part("da-gem-gold", progX + progW + 9, rowMidY, 10, 10);
   frame("bar", progX, L.progressY, progW, 14);
+  const spawnedWord = text(L.width - L.pad, rowMidY, 13, "#cdbf9f", 1, 0.5);
+  spawnedWord.setText("spawned");
+  const spawnedCount = text(
+    L.width - L.pad - (spawnedWord.width || 56) - 5,
+    rowMidY,
+    14,
+    "#fdf6e3",
+    1,
+    0.5,
+  );
   const progFill = (
     key: UiPartName,
     fallback: number,
@@ -305,7 +342,6 @@ export function createDefenseTopHud(
     subtitle: "",
     enemies: "",
     spawned: "",
-    slain: "",
   };
 
   const update = (s: DefenseTopHudState) => {
@@ -339,15 +375,10 @@ export function createDefenseTopHud(
     setFill(hero, barRatio(hp, s.playerHpMax));
     setProgFill(spawnedFill, barRatio(s.spawned, s.spawnTotal), "spawned");
     setProgFill(slainFill, barRatio(s.slain, s.spawnTotal), "slain");
-    const spawnedLabel = formatCount(s.spawned);
+    const spawnedLabel = formatSpawnProgress(s.spawned, s.spawnTotal);
     if (spawnedLabel !== shown.spawned) {
       shown.spawned = spawnedLabel;
       spawnedCount.setText(spawnedLabel);
-    }
-    const slainLabel = formatCount(s.slain);
-    if (slainLabel !== shown.slain) {
-      shown.slain = slainLabel;
-      slainCount.setText(slainLabel);
     }
   };
 

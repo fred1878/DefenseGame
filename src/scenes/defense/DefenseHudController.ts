@@ -3,7 +3,8 @@ import { DEFENSE_UI_DEPTH } from "../../config/renderDepth";
 import { PALETTE, PALETTE_CSS } from "../../ui/theme/uiPalette";
 import type { AttackMode } from "../../config";
 import type { SaveGame } from "../../core/save/saveTypes";
-import { scaleUiX } from "../../config/uiScale";
+import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import { uiPartKey } from "../../content/uiParts";
 import { UI_TEXTURE } from "../../content/assets";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import { VirtualStick } from "../../input/VirtualStick";
@@ -48,11 +49,12 @@ import {
   defenseTopHudLayout,
   type DefenseTopHud,
 } from "../../ui/hud/defenseTopHud";
-import { frameTouchButton } from "../../ui/layout/uiFrame";
+import { frameTouchButton, hasUiPart } from "../../ui/layout/uiFrame";
 import { hudBandHeight } from "../../ui/layout/screenLayoutCore";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
 import {
   createDefenseHudActionButtons,
+  DEFENSE_CONSUMABLE_BUTTON,
   defenseActionRowX,
   publishHudDebug,
 } from "./DefenseHudButtons";
@@ -268,7 +270,7 @@ function buildDefenseHudController(
     scene,
     tl.debugX + tl.debugW / 2,
     tl.debugY + tl.debugH / 2,
-    "Debug",
+    "",
     deps.onOpenDebugMenu,
     {
       width: tl.debugW,
@@ -281,15 +283,39 @@ function buildDefenseHudController(
     },
   );
   frameTouchButton(scene, debugBtn.container, "btn", tl.debugW, tl.debugH);
+  // Gear icon over a small "DEBUG" label (mockup `defense-hud.html`).
+  if (hasUiPart(scene, "dg-debug")) {
+    debugBtn.container.add(
+      scene.add.image(0, -8, uiPartKey("dg-debug")).setDisplaySize(24, 24),
+    );
+  }
+  debugBtn.container.add(
+    scene.add
+      .text(
+        0,
+        tl.debugH / 2 - 12,
+        "DEBUG",
+        uiTextStyle(scene, {
+          fontSize: "12px",
+          color: "#cdbf9f",
+          stroke: "#0b0806",
+          strokeThickness: 2,
+        }),
+      )
+      .setOrigin(0.5),
+  );
   registerUi(debugBtn.container);
   uiBlockers.push(debugBtn.container);
-  const dbgPos = combatDebugButtonPosition(scene, safe);
-
   const { potionBtn, bombBtn, leaveEndlessBtn } = createDefenseHudActionButtons(
     {
       scene,
       safe,
-      rowY: dbgPos.y,
+      // Round buttons sit just above the bottom strip, inside the play area.
+      rowY:
+        playArea.y +
+        playArea.height -
+        scaleUiY(8) -
+        DEFENSE_CONSUMABLE_BUTTON.height / 2,
       showLeave: deps.endless || deps.wavePlanner,
       onUsePotion: deps.onUsePotion,
       onUseBomb: deps.onUseBomb,
@@ -306,7 +332,7 @@ function buildDefenseHudController(
     ? new ActiveAbilityButton(
         scene,
         defenseActionRowX(safe, 2),
-        dbgPos.y,
+        combatDebugButtonPosition(scene, safe).y,
         activeAbility.name,
         deps.onUseActive,
       )
