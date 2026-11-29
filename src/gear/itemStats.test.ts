@@ -49,8 +49,6 @@ const BASE: PlayerTuning = {
   playerHitInvulnMs: 0,
   nightSpawnInvulnMs: 1000,
   bodyRadiusWu: 20,
-  gearMinAttackSpeedMul: 0.25,
-  gearMinMoveSpeedMul: 0.5,
 };
 
 describe("resolveItem", () => {
@@ -234,14 +232,14 @@ describe("gear stats", () => {
     expect(s.flat.armour).toBe(10);
     expect(s.flat.maxHp).toBe(5);
     expect(s.flat.spellPowerPct).toBe(20);
-    expect(s.flat.attackSpeedPct).toBe(50); // 70 capped at 50
+    expect(s.flat.attackSpeedPct).toBe(70); // no attack-speed cap ships
     expect(s.elementDamagePct.fire).toBe(3);
     expect(s.spellCooldownPct.meteor).toBe(25);
     expect(s.melee?.damage).toBe(20);
     expect(s.ranged?.projectile).toBe("fx_fire_bolt");
   });
 
-  it("caps per-spell cooldown reduction", () => {
+  it("caps per-spell cooldown reduction at 99 and leaves lifesteal uncapped", () => {
     const flame = resolveItem(
       catalog,
       item({
@@ -251,34 +249,33 @@ describe("gear stats", () => {
         uniqueId: "flamebrand",
       }),
     )!;
-    const band = resolveItem(
-      catalog,
-      item({
-        uid: 6,
-        baseId: "band",
-        affixes: [{ id: "of_quick", value: 25 }],
-      }),
-    )!;
-    const s = sumItemStats(catalog, [flame, band]);
-    expect(s.spellCooldownPct.meteor).toBe(40);
-    expect(s.flat.lifestealPct).toBe(20);
+    const bands = [6, 7, 8].map(
+      (uid) =>
+        resolveItem(
+          catalog,
+          item({
+            uid,
+            baseId: "band",
+            affixes: [{ id: "of_quick", value: 25 }],
+          }),
+        )!,
+    );
+    const s = sumItemStats(catalog, [flame, ...bands]);
+    expect(s.spellCooldownPct.meteor).toBe(99); // 30 + 75 = 105, capped
+    expect(s.flat.lifestealPct).toBe(50); // no lifesteal cap ships
     expect(s.procs).toHaveLength(1);
   });
 
-  it("caps summed crit chance and crit damage", () => {
-    const c = {
-      ...catalog,
-      statCaps: { critChancePct: 10, critDamagePct: 50 },
-    };
-    const s = sumItemStats(c, [], {
+  it("caps summed crit chance at 100 and leaves crit damage uncapped", () => {
+    const s = sumItemStats(catalog, [], {
       modifiers: [
-        { stat: "critChancePct", value: 15 },
+        { stat: "critChancePct", value: 150 },
         { stat: "critDamagePct", value: 90 },
       ],
       procs: [],
     });
-    expect(s.flat.critChancePct).toBe(10);
-    expect(s.flat.critDamagePct).toBe(50);
+    expect(s.flat.critChancePct).toBe(100); // capped
+    expect(s.flat.critDamagePct).toBe(90); // uncapped
   });
 
   it("works without spell cooldown caps", () => {
@@ -296,8 +293,8 @@ describe("gear stats", () => {
 
   it("computes armour reduction with a cap", () => {
     expect(armourReduction(catalog, 0)).toBe(0);
-    expect(armourReduction(catalog, 50)).toBeCloseTo(0.5);
-    expect(armourReduction(catalog, 10_000)).toBeCloseTo(0.6);
+    expect(armourReduction(catalog, 60)).toBeCloseTo(0.5);
+    expect(armourReduction(catalog, 10_000)).toBeCloseTo(0.75);
   });
 });
 
@@ -372,7 +369,7 @@ describe("effectivePlayerTuning", () => {
     expect(t.maxHp).toBe(125);
   });
 
-  it("clamps extreme negative stats and handles zero-length bases", () => {
+  it("applies extreme negative stats unclamped and handles zero-length bases", () => {
     const s = emptyGearStats();
     s.flat.attackSpeedPct = -500;
     s.flat.moveSpeedPct = -500;
@@ -383,11 +380,12 @@ describe("effectivePlayerTuning", () => {
       { ...noFx, meleeWindupMs: 0, meleeFxStartMs: 0 },
       s,
     );
-    expect(t.meleeRecoveryMs).toBeCloseTo(960);
-    expect(t.moveSpeedWu).toBeCloseTo(50);
+    // -500% attack speed → speed multiplier -4, so timings go negative.
+    expect(t.meleeRecoveryMs).toBeCloseTo(-60);
+    expect(t.moveSpeedWu).toBeCloseTo(-400);
     expect(t.meleeDamage).toBe(1);
     expect(t.maxHp).toBe(1);
-    expect(t.meleeFxStartMs).toBe(0);
+    expect(t.meleeFxStartMs).toBeCloseTo(0);
     expect(t.meleeFxDurationMs).toBeUndefined();
   });
 });

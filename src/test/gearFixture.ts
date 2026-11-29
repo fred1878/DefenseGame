@@ -4,9 +4,11 @@ import type { GearCatalog } from "../gear/gearTypes";
 /** Small inline `items.json` used by gear unit tests (not the shipped catalog). */
 export function gearFixtureRaw(): Record<string, unknown> {
   return {
-    armour: { halfReductionAt: 50, maxReductionPct: 60 },
+    // Shipped `armour` curve too (public/data/items.json).
+    armour: { halfReductionAt: 60, maxReductionPct: 75 },
     itemLevelPriceStepPct: 10,
-    statCaps: { attackSpeedPct: 50, spellCooldownPct: 40, lifestealPct: 20 },
+    // Same caps as the shipped `public/data/items.json`, so tests see real behaviour.
+    statCaps: { spellCooldownPct: 99, critChancePct: 100 },
     generation: {
       maxAffixesPerPosition: 2,
       outdatedBaseStartLevels: 4,
