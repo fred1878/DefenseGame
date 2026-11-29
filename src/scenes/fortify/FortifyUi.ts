@@ -1,0 +1,323 @@
+import type Phaser from "phaser";
+import { GAME } from "../../config";
+import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import type {
+  StructureTypeId,
+  StructuresConfig,
+} from "../../structures/structureTypes";
+import { uiTextStyle } from "../../ui/layout/uiTextStyle";
+import { PALETTE, PALETTE_CSS } from "../../ui/theme/uiPalette";
+import {
+  createTouchButton,
+  type TouchButtonHandle,
+} from "../../ui/touch/touchButton";
+
+/** Screen layout of the Fortify scene (canvas px). */
+export type FortifyLayout = {
+  headerH: number;
+  footerH: number;
+  viewportY: number;
+  viewportH: number;
+};
+
+export function fortifyLayout(): FortifyLayout {
+  const headerH = scaleUiY(104);
+  const footerH = scaleUiY(262);
+  return {
+    headerH,
+    footerH,
+    viewportY: headerH,
+    viewportH: GAME.height - headerH - footerH,
+  };
+}
+
+export type FortifyUiHandlers = {
+  onClose(): void;
+  onUpgradeYard(): void;
+  onArm(typeId: StructureTypeId | null): void;
+  onSell(): void;
+  onMove(): void;
+  onDone(): void;
+};
+
+/** What the footer shows for the current selection. */
+export type FortifyUiView = {
+  gold: number;
+  yardLevel: number;
+  yardMax: number;
+  /** Next Yard level price, or null at the max. */
+  yardUpgradeCost: number | null;
+  used: number;
+  cap: number;
+  palette: Array<{ typeId: StructureTypeId; cost: number; armed: boolean }>;
+  /** Selected structure card, or null. */
+  card: {
+    title: string;
+    detail: string;
+    refund: number;
+    moving: boolean;
+  } | null;
+  hint: string;
+};
+
+type Btn = { handle: TouchButtonHandle; typeId?: StructureTypeId };
+
+const FRAME = { fill: PALETTE.zinc800, stroke: PALETTE.zinc500 } as const;
+
+/**
+ * Header (title, gold, Yard level, Close) and footer (palette, selection card,
+ * hint line) of the Fortify scene. Pure view: `update(view)` repaints; every
+ * press goes through the handlers.
+ */
+export class FortifyUi {
+  private readonly objects: Phaser.GameObjects.GameObject[] = [];
+  private readonly title: Phaser.GameObjects.Text;
+  private readonly goldText: Phaser.GameObjects.Text;
+  private readonly capText: Phaser.GameObjects.Text;
+  private readonly hintText: Phaser.GameObjects.Text;
+  private readonly cardTitle: Phaser.GameObjects.Text;
+  private readonly cardDetail: Phaser.GameObjects.Text;
+  private readonly closeBtn: TouchButtonHandle;
+  private readonly yardBtn: TouchButtonHandle;
+  private readonly sellBtn: TouchButtonHandle;
+  private readonly moveBtn: TouchButtonHandle;
+  private readonly doneBtn: TouchButtonHandle;
+  private paletteBtns: Btn[] = [];
+  private readonly layout = fortifyLayout();
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly cfg: StructuresConfig,
+    private readonly handlers: FortifyUiHandlers,
+    /** Called for every object the UI creates (the scene hides them from the world camera). */
+    private readonly registerUi: (go: Phaser.GameObjects.GameObject) => void,
+  ) {
+    const { width, height } = GAME;
+    const L = this.layout;
+    const text = (
+      x: number,
+      y: number,
+      s: string,
+      size: number,
+      color: string,
+      origin: [number, number] = [0, 0],
+    ): Phaser.GameObjects.Text => {
+      const t = scene.add
+        .text(
+          x,
+          y,
+          s,
+          uiTextStyle(scene, { fontSize: `${scaleUiX(size)}px`, color }),
+        )
+        .setOrigin(origin[0], origin[1])
+        .setScrollFactor(0)
+        .setDepth(210);
+      this.track(t);
+      return t;
+    };
+    const panel = (x: number, y: number, w: number, h: number): void => {
+      const r = scene.add
+        .rectangle(x + w / 2, y + h / 2, w, h, FRAME.fill, 1)
+        .setStrokeStyle(2, FRAME.stroke)
+        .setScrollFactor(0)
+        .setDepth(200);
+      this.track(r);
+    };
+    panel(0, 0, width, L.headerH);
+    panel(0, height - L.footerH, width, L.footerH);
+
+    this.title = text(
+      scaleUiX(14),
+      scaleUiY(10),
+      "Fortify",
+      22,
+      PALETTE_CSS.zinc50,
+    );
+    this.goldText = text(
+      scaleUiX(14),
+      scaleUiY(44),
+      "",
+      15,
+      PALETTE_CSS.amber400,
+    );
+    this.capText = text(
+      scaleUiX(14),
+      scaleUiY(70),
+      "",
+      13,
+      PALETTE_CSS.zinc300,
+    );
+
+    this.closeBtn = this.button(
+      width - scaleUiX(62),
+      scaleUiY(30),
+      "Close",
+      88,
+      40,
+      () => handlers.onClose(),
+    );
+    this.yardBtn = this.button(
+      width - scaleUiX(112),
+      scaleUiY(78),
+      "",
+      188,
+      36,
+      () => handlers.onUpgradeYard(),
+    );
+
+    const fy = height - L.footerH;
+    this.hintText = text(
+      width / 2,
+      fy + scaleUiY(10),
+      "",
+      13,
+      PALETTE_CSS.zinc300,
+      [0.5, 0],
+    );
+    this.hintText.setWordWrapWidth(width - scaleUiX(28));
+    this.hintText.setAlign("center");
+
+    this.cardTitle = text(
+      scaleUiX(16),
+      fy + scaleUiY(150),
+      "",
+      16,
+      PALETTE_CSS.amber200,
+    );
+    this.cardDetail = text(
+      scaleUiX(16),
+      fy + scaleUiY(174),
+      "",
+      13,
+      PALETTE_CSS.zinc200,
+    );
+    const by = fy + scaleUiY(226);
+    this.sellBtn = this.button(scaleUiX(96), by, "Sell", 150, 44, () =>
+      handlers.onSell(),
+    );
+    this.moveBtn = this.button(scaleUiX(270), by, "Move", 150, 44, () =>
+      handlers.onMove(),
+    );
+    this.doneBtn = this.button(scaleUiX(444), by, "Done", 150, 44, () =>
+      handlers.onDone(),
+    );
+  }
+
+  private track(go: Phaser.GameObjects.GameObject): void {
+    this.objects.push(go);
+    this.registerUi(go);
+  }
+
+  private button(
+    cx: number,
+    cy: number,
+    label: string,
+    w: number,
+    h: number,
+    onPress: () => void,
+    fill: number = PALETTE.zinc700,
+    stroke: number = PALETTE.zinc400,
+  ): TouchButtonHandle {
+    const handle = createTouchButton(this.scene, cx, cy, label, onPress, {
+      width: scaleUiX(w),
+      height: scaleUiY(h),
+      depth: 220,
+      fontSize: `${scaleUiX(15)}px`,
+      fillColor: fill,
+      strokeColor: stroke,
+      tapPadding: scaleUiX(4),
+      activateOn: "pointerup",
+    });
+    this.track(handle.container);
+    return handle;
+  }
+
+  /** Tap targets for e2e (screen centres). */
+  tapTargets(): Record<string, { x: number; y: number }> {
+    const out: Record<string, { x: number; y: number }> = {};
+    const add = (id: string, h: TouchButtonHandle): void => {
+      if (!h.container.visible) return;
+      out[id] = { x: h.container.x, y: h.container.y };
+    };
+    add("close", this.closeBtn);
+    add("yard", this.yardBtn);
+    add("sell", this.sellBtn);
+    add("move", this.moveBtn);
+    add("done", this.doneBtn);
+    for (const b of this.paletteBtns)
+      if (b.typeId) add(`palette:${b.typeId}`, b.handle);
+    return out;
+  }
+
+  update(view: FortifyUiView): void {
+    this.title.setText("Gravewright's Yard");
+    this.goldText.setText(`${view.gold}g  ·  Yard L${view.yardLevel}`);
+    this.capText.setText(`Structures ${view.used}/${view.cap}`);
+    this.yardBtn.container.setVisible(view.yardUpgradeCost !== null);
+    if (view.yardUpgradeCost !== null) {
+      this.yardBtn.setLabel(`Upgrade Yard · ${view.yardUpgradeCost}g`);
+    }
+    this.hintText.setText(view.hint);
+    this.rebuildPalette(view);
+    const card = view.card;
+    this.cardTitle.setVisible(card !== null);
+    this.cardDetail.setVisible(card !== null);
+    this.sellBtn.container.setVisible(card !== null && !card.moving);
+    this.moveBtn.container.setVisible(card !== null && !card.moving);
+    this.doneBtn.container.setVisible(card !== null);
+    if (card) {
+      this.cardTitle.setText(card.title);
+      this.cardDetail.setText(card.detail);
+      this.sellBtn.setLabel(
+        card.refund > 0 ? `Sell +${card.refund}g` : "Clear",
+      );
+      this.doneBtn.setLabel(card.moving ? "Cancel" : "Done");
+    }
+  }
+
+  private rebuildPalette(view: FortifyUiView): void {
+    for (const b of this.paletteBtns) {
+      const i = this.objects.indexOf(b.handle.container);
+      if (i >= 0) this.objects.splice(i, 1);
+      b.handle.container.destroy();
+    }
+    this.paletteBtns = [];
+    const n = Math.max(1, view.palette.length);
+    const gap = scaleUiX(8);
+    const rowW = GAME.width - scaleUiX(24);
+    const w = Math.min(scaleUiX(150), (rowW - gap * (n - 1)) / n);
+    const fy = GAME.height - this.layout.footerH;
+    const cy = fy + scaleUiY(78);
+    const total = w * n + gap * (n - 1);
+    view.palette.forEach((entry, i) => {
+      const label = `${this.cfg.types[entry.typeId].label}\n${entry.cost}g`;
+      const cx = (GAME.width - total) / 2 + w / 2 + i * (w + gap);
+      const handle = createTouchButton(
+        this.scene,
+        cx,
+        cy,
+        label,
+        () => this.handlers.onArm(entry.armed ? null : entry.typeId),
+        {
+          width: w,
+          height: scaleUiY(72),
+          depth: 220,
+          fontSize: `${scaleUiX(14)}px`,
+          fillColor: entry.armed ? PALETTE.green700 : PALETTE.zinc700,
+          strokeColor: entry.armed ? PALETTE.green400 : PALETTE.zinc400,
+          tapPadding: scaleUiX(4),
+          activateOn: "pointerup",
+        },
+      );
+      this.track(handle.container);
+      this.paletteBtns.push({ handle, typeId: entry.typeId });
+    });
+  }
+
+  destroy(): void {
+    for (const o of this.objects) o.destroy();
+    for (const b of this.paletteBtns) b.handle.container.destroy();
+    this.objects.length = 0;
+    this.paletteBtns = [];
+  }
+}

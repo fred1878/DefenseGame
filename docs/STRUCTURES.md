@@ -38,6 +38,13 @@ Performance (`npm run perf`, headless tick harness, one dev machine): 113 enemie
 
 Tuning knobs: `breach.detourScale` (one number for all enemies), each enemy row's `breachDetourCells` / `structureDamageMul` in `enemies.json`. Debug: the "enemy paths" overlay outlines each enemy's breach target.
 
+## Yard and Fortify (v1)
+
+- **Gravewright's Yard** is a Town building (`town_special_gravewright_yard`, slot at the bottom of the town square). Before night `yardUnlockNight` its plate is locked ("Night N"). From then the first tap builds level 1 (`buildings.json` `yard`, 30 / 90 / 180 g); later taps open **Fortify**. Its art reuses lit-atlas frames until a dedicated lit sprite is packed.
+- **Fortify** is the lazy scene `TownFortify` (`src/scenes/FortifyScene.ts`), launched over paused Town like the other setup scenes. It shows the real night field (9 x 22 tiles of 64 px) scaled to the screen width, drag to pan, tap to act. The pure rules live in `src/structures/fortifyController.ts` (arm a type, tap a free tile to place, tap a structure to select, Sell / Move) and `structureEconomy.ts` (cost, refund at `refundPct`, uid allocation, slots left). Placement is validated by `placement.ts` (build band, rocks, blocked tiles); the Yard "Upgrade" button buys the next Yard level.
+- Every change is written to the save straight away (`defense.structures`) and Town persists it; there is no separate "apply" step.
+- E2E hooks: `api.fortifyState()`, `fortifyArm(type)`, `fortifyTapTile(x, y)`, `defenseStructureStates()`; `e2e/fortify.spec.ts` builds the Yard, places palisades and checks they stand in the night.
+
 ## Art pipeline
 
 (Filled in by P12.)

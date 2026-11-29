@@ -1093,13 +1093,13 @@ Each `motion`:
 
 **TypeScript:** [BuildingDef](../src/core/data/DataStore.ts) — [DataStore.ts](../src/core/data/DataStore.ts).
 
-Town upgrade defs keyed by building id: `wall` (wall HP) and the shop levels `trader` / `blacksmith` (bought in the shop panel; per-level effects are `levels` in `shops.json`).
+Town upgrade defs keyed by building id: `wall` (wall HP), `yard` (Gravewright's Yard, effect `fortifyLevel`: bought in town, its level unlocks Fortify structure types, caps and tiers, see `structures.json`) and the shop levels `trader` / `blacksmith` (bought in the shop panel; per-level effects are `levels` in `shops.json`).
 
 | Field | Meaning |
 |-------|---------|
 | `maxLevel` | Maximum purchasable upgrade level for this town building. |
 | `costByLevel` | Gold cost per upgrade level index in town. |
-| `effect` | Effect id applied on upgrade: wallHpMax via GameState (see `GameState` / town menu), or shopLevel for trader / blacksmith upgrades (`upgradeShop` in townBuildingMenu.ts). |
+| `effect` | Effect id applied on upgrade: wallHpMax via GameState (see `GameState` / town menu), shopLevel for trader / blacksmith upgrades (`upgradeShop` in townBuildingMenu.ts), or fortifyLevel for the Yard (`upgradeYard` in `structureEconomy.ts`). |
 
 ---
 
@@ -1119,6 +1119,7 @@ Town clickable building actions (`TownBuildingDef`). The isometric art for each 
 | `opensSpellBar` | When true, opens the town spell bar sort panel. |
 | `opensEndlessMode` | When true, opens the endless enemy training panel. |
 | `opensWavePlanner` | When true, opens the custom wave planner panel. |
+| `opensFortify` | When true, opens Fortify (the daytime build screen). With an `upgradeId` (the Yard) the first tap builds level 1 once `structures.json` `yardUnlockNight` is reached; until then the plate is locked. |
 | `opensSaveMenu` | When true, opens the manual save-slot menu. |
 | `opensShop` | Opens a shop from `shops.json`: trader (random daily stock) or blacksmith (fixed catalogue). |
 

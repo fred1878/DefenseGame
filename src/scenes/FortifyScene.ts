@@ -1,0 +1,457 @@
+import Phaser from "phaser";
+import {
+  defenseFieldPx,
+  defenseFieldTiles,
+  defenseGroundTileStep,
+  defenseHalfHeight,
+  defenseHalfWidth,
+  defenseObstaclePlacements,
+  defenseObstacleSpriteDisplayPosition,
+  defenseTileCenter,
+} from "../config/defense";
+import { GAME } from "../config";
+import { configureDefenseObstacleArt } from "../world/defenseObstacleSprite";
+import { buildGroundDecorLayer } from "../world/buildGroundDecorLayer";
+import { buildGroundLayer } from "../world/buildGroundLayer";
+import { structureBodyTexture } from "../content/structureAssets";
+import { debugEconomyPolicy } from "../debug/debugEconomy";
+import { getDataStore } from "../core/registryKeys";
+import type { SaveGame } from "../core/save/saveTypes";
+import { configureSceneInput } from "../input/inputTuning";
+import { upgradeYard } from "../systems/townBuildingMenu";
+import { FortifyController } from "../structures/fortifyController";
+import { structureBuildCost, yardLevel } from "../structures/structureEconomy";
+import type { StructureTypeId } from "../structures/structureTypes";
+import { getStructuresConfig } from "../structures/structuresConfig";
+import { reportFatal } from "../ui/panels/FatalErrorPanel";
+import {
+  ensureTownReachableReady,
+  isTownReachableReady,
+} from "./loading/GameAssetLoader";
+import {
+  clampFortifyCenterY,
+  fortifyZoom,
+  worldToFieldTile,
+} from "./fortify/fortifyGeometry";
+import {
+  FortifyUi,
+  fortifyLayout,
+  type FortifyUiView,
+} from "./fortify/FortifyUi";
+import {
+  closeTownSetupScene,
+  TOWN_FORTIFY_SCENE_KEY,
+  type FortifyLaunchData,
+} from "./town/townSetupSceneLifecycle";
+import { publishE2E } from "../e2e/e2eGlobal";
+import { isE2EEnabled } from "../e2e/e2eMode";
+
+/** Pointer travel (screen px) that turns a press into a camera drag instead of a tap. */
+const DRAG_THRESHOLD_PX = 10;
+const BAND_FREE = 0x4ade80;
+const BAND_BLOCKED = 0xef4444;
+const SELECT_COLOR = 0xfbbf24;
+
+type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
+
+/**
+ * Fortify: the daytime build screen. A scrollable view of the real night
+ * field on its 64 px tile grid where the player places, moves and sells
+ * structures (rules in `src/structures/`). Launched over a paused Town.
+ */
+export class FortifyScene extends Phaser.Scene {
+  private launch!: FortifyLaunchData;
+  private ctl!: FortifyController;
+  private ui: FortifyUi | null = null;
+  private worldCam!: Phaser.Cameras.Scene2D.Camera;
+  private uiCam!: Phaser.Cameras.Scene2D.Camera;
+  private worldLayer!: Phaser.GameObjects.Layer;
+  private overlay!: Phaser.GameObjects.Graphics;
+  private readonly art = new Map<string, Art>();
+  private hint = "";
+  private zoom = 1;
+  private dragFrom: { x: number; y: number; scrollY: number } | null = null;
+  private dragging = false;
+
+  constructor() {
+    super({ key: TOWN_FORTIFY_SCENE_KEY });
+  }
+
+  init(data: FortifyLaunchData): void {
+    this.launch = data;
+    this.art.clear();
+    this.ui = null;
+    this.dragFrom = null;
+    this.dragging = false;
+    this.hint = "";
+  }
+
+  create(): void {
+    configureSceneInput(this);
+    const store = getDataStore(this.registry);
+    const open = (): void => this.build();
+    if (isTownReachableReady(this.game, store)) {
+      open();
+      return;
+    }
+    void ensureTownReachableReady(this, store)
+      .then(open)
+      .catch((err) => {
+        reportFatal(this, {
+          title: "Could not load Fortify",
+          message: "Check your connection and try again.",
+          error: err,
+          onRetry: () => this.scene.restart(this.launch),
+          onClose: () => this.close(),
+        });
+      });
+  }
+
+  private build(): void {
+    const reg = this.registry;
+    const cfg = getStructuresConfig();
+    this.ctl = new FortifyController(
+      cfg,
+      this.launch.getSave(),
+      (save) => this.launch.onSaveChanged(save),
+      debugEconomyPolicy(reg),
+    );
+    const layout = fortifyLayout();
+    const halfW = defenseHalfWidth(reg);
+    const halfH = defenseHalfHeight(reg);
+
+    this.worldCam = this.cameras.main;
+    this.worldCam.setViewport(
+      0,
+      layout.viewportY,
+      GAME.width,
+      layout.viewportH,
+    );
+    this.worldCam.setBackgroundColor(0x0c0c0e);
+    this.zoom = fortifyZoom(GAME.width, defenseFieldPx(reg).width);
+    this.worldCam.setZoom(this.zoom);
+    this.uiCam = this.cameras.add(0, 0, GAME.width, GAME.height);
+    this.uiCam.setScroll(0, 0);
+
+    this.worldLayer = this.add.layer();
+    this.uiCam.ignore(this.worldLayer);
+    const ground = buildGroundLayer(this, halfW, halfH);
+    const decor = buildGroundDecorLayer(
+      this,
+      halfW,
+      halfH,
+      this.launch.getSave().night,
+    );
+    this.worldLayer.add([ground, decor]);
+    for (const placement of defenseObstaclePlacements()) {
+      const pos = defenseObstacleSpriteDisplayPosition(placement, reg);
+      const rock = this.add
+        .image(pos.x, pos.y, placement.textureKey)
+        .setDepth(2);
+      configureDefenseObstacleArt(rock, placement.textureKey, reg);
+      this.worldLayer.add(rock);
+    }
+    this.overlay = this.add.graphics().setDepth(20);
+    this.worldLayer.add(this.overlay);
+
+    this.ui = new FortifyUi(
+      this,
+      cfg,
+      {
+        onClose: () => this.close(),
+        onUpgradeYard: () => this.buyYardLevel(),
+        onArm: (typeId) => this.arm(typeId),
+        onSell: () => this.sell(),
+        onMove: () => this.move(),
+        onDone: () => this.done(),
+      },
+      (go) => this.worldCam.ignore(go),
+    );
+
+    const zone = this.add
+      .zone(
+        GAME.width / 2,
+        layout.viewportY + layout.viewportH / 2,
+        GAME.width,
+        layout.viewportH,
+      )
+      .setScrollFactor(0)
+      .setInteractive();
+    this.worldCam.ignore(zone);
+    zone.on("pointerdown", (p: Phaser.Input.Pointer) => this.onDown(p));
+    zone.on("pointermove", (p: Phaser.Input.Pointer) => this.onMove(p));
+    zone.on("pointerup", (p: Phaser.Input.Pointer) => this.onUp(p));
+    zone.on("pointerupoutside", () => {
+      this.dragFrom = null;
+    });
+
+    const focus = defenseTileCenter(
+      Math.floor(defenseFieldTiles().cols / 2),
+      9,
+      reg,
+    );
+    this.centerCameraY(focus.y);
+    this.events.once("shutdown", () => {
+      this.ui?.destroy();
+      this.ui = null;
+    });
+    this.hint = "Pick a structure below, then tap a tile";
+    this.refresh();
+    if (isE2EEnabled()) publishE2E({ scene: "Town", ready: true });
+  }
+
+  private centerCameraY(y: number): void {
+    const halfH = defenseHalfHeight(this.registry);
+    this.worldCam.centerOn(
+      0,
+      clampFortifyCenterY(y, fortifyLayout().viewportH, this.zoom, halfH),
+    );
+  }
+
+  private onDown(p: Phaser.Input.Pointer): void {
+    this.dragFrom = { x: p.x, y: p.y, scrollY: this.worldCam.midPoint.y };
+    this.dragging = false;
+  }
+
+  private onMove(p: Phaser.Input.Pointer): void {
+    const from = this.dragFrom;
+    if (!from || !p.isDown) return;
+    const dy = p.y - from.y;
+    if (!this.dragging && Math.hypot(p.x - from.x, dy) < DRAG_THRESHOLD_PX)
+      return;
+    this.dragging = true;
+    this.centerCameraY(from.scrollY - dy / this.zoom);
+  }
+
+  private onUp(p: Phaser.Input.Pointer): void {
+    const from = this.dragFrom;
+    this.dragFrom = null;
+    if (!from || this.dragging) return;
+    const world = p.positionToCamera(this.worldCam) as Phaser.Math.Vector2;
+    const { tileX, tileY } = worldToFieldTile(world.x, world.y, this.registry);
+    this.tapTile(tileX, tileY);
+  }
+
+  /** A tap on a field tile (pointer or e2e). */
+  private tapTile(tileX: number, tileY: number): void {
+    const cols = defenseFieldTiles().cols;
+    const rows = defenseFieldTiles().rows;
+    if (tileX < 0 || tileY < 0 || tileX >= cols || tileY >= rows) return;
+    const out = this.ctl.tap(tileX, tileY);
+    this.hint = out.message || this.defaultHint();
+    this.refresh();
+  }
+
+  private arm(typeId: StructureTypeId | null): void {
+    this.ctl.armType(typeId);
+    this.hint = typeId
+      ? `Tap a free tile to build · ${structureBuildCost(getStructuresConfig(), typeId)}g`
+      : this.defaultHint();
+    this.refresh();
+  }
+
+  private sell(): void {
+    this.hint = this.ctl.sellSelected().message;
+    this.refresh();
+  }
+
+  private move(): void {
+    if (this.ctl.startMove()) this.hint = "Tap a free tile to move it there";
+    this.refresh();
+  }
+
+  private done(): void {
+    this.ctl.select(null);
+    this.hint = this.defaultHint();
+    this.refresh();
+  }
+
+  private buyYardLevel(): void {
+    const store = getDataStore(this.registry);
+    const { save, result } = upgradeYard(
+      store.buildings,
+      this.ctl.save,
+      debugEconomyPolicy(this.registry),
+    );
+    if (result.kind === "upgraded") this.ctl.replaceSave(save);
+    this.hint = result.message;
+    this.refresh();
+  }
+
+  private close(): void {
+    closeTownSetupScene(this, () => this.launch.onClose());
+  }
+
+  private defaultHint(): string {
+    return "Pick a structure below, then tap a tile";
+  }
+
+  /** Repaint the field overlay, structure art and UI from the controller. */
+  private refresh(): void {
+    this.syncArt();
+    this.drawOverlay();
+    this.ui?.update(this.view());
+  }
+
+  private view(): FortifyUiView {
+    const cfg = getStructuresConfig();
+    const save: SaveGame = this.ctl.save;
+    const store = getDataStore(this.registry);
+    const level = yardLevel(save);
+    const up = store.buildings.yard;
+    const next =
+      up && level < up.maxLevel ? (up.costByLevel[level] ?? null) : null;
+    const sel = this.ctl.selected();
+    const cap = this.ctl.capacity();
+    return {
+      gold: save.gold,
+      yardLevel: level,
+      yardMax: up?.maxLevel ?? level,
+      yardUpgradeCost: next,
+      used: cap.used,
+      cap: cap.cap,
+      palette: this.ctl.paletteTypes().map((typeId) => ({
+        typeId,
+        cost: structureBuildCost(cfg, typeId),
+        armed: this.ctl.armedType === typeId,
+      })),
+      card: sel
+        ? {
+            title: `${cfg.types[sel.typeId].label} · L${sel.level}`,
+            detail: `HP ${Math.round(sel.hp)}/${cfg.types[sel.typeId].levels[sel.level - 1]?.hp ?? sel.hp}`,
+            refund: this.ctl.sellRefund(),
+            moving: this.ctl.movingUid !== null,
+          }
+        : null,
+      hint: this.hint,
+    };
+  }
+
+  private syncArt(): void {
+    const cfg = getStructuresConfig();
+    const reg = this.registry;
+    const step = defenseGroundTileStep(reg);
+    const live = new Set<string>();
+    for (const s of this.ctl.save.defense.structures) {
+      live.add(s.uid);
+      const def = cfg.types[s.typeId];
+      const c0 = defenseTileCenter(s.tileX, s.tileY, reg);
+      const w = def.w * step;
+      const h = def.h * step;
+      const x = c0.x - step / 2 + w / 2;
+      const y = c0.y - step / 2 + h / 2;
+      let art = this.art.get(s.uid);
+      if (!art) {
+        const key = structureBodyTexture(s.typeId, s.level);
+        art =
+          key && this.textures.exists(key)
+            ? this.add.image(x, y, key).setDisplaySize(w, h)
+            : this.add
+                .rectangle(x, y, w, h, 0x6b4f2a)
+                .setStrokeStyle(2, 0x2a1d0e);
+        art.setDepth(10);
+        this.worldLayer.add(art);
+        this.art.set(s.uid, art);
+      }
+      art.setPosition(x, y);
+      art.setAlpha(this.ctl.movingUid === s.uid ? 0.45 : 1);
+    }
+    for (const [uid, art] of this.art) {
+      if (live.has(uid)) continue;
+      art.destroy();
+      this.art.delete(uid);
+    }
+  }
+
+  private drawOverlay(): void {
+    const g = this.overlay;
+    const reg = this.registry;
+    const step = defenseGroundTileStep(reg);
+    const { cols, rows } = defenseFieldTiles();
+    const band = this.ctl.band();
+    g.clear();
+    for (let ty = 0; ty < rows; ty++) {
+      for (let tx = 0; tx < cols; tx++) {
+        const c = defenseTileCenter(tx, ty, reg);
+        const left = c.x - step / 2;
+        const top = c.y - step / 2;
+        const inBand = ty >= band.rowMin && ty <= band.rowMax;
+        if (!inBand) {
+          g.fillStyle(0x000000, 0.5);
+          g.fillRect(left, top, step, step);
+          continue;
+        }
+        const state = this.ctl.tileState(tx, ty);
+        if (state === "free") g.fillStyle(BAND_FREE, 0.1);
+        else if (state === "blocked") g.fillStyle(BAND_BLOCKED, 0.16);
+        else continue;
+        g.fillRect(left, top, step, step);
+      }
+    }
+    g.lineStyle(1, 0xffffff, 0.12);
+    for (let ty = band.rowMin; ty <= band.rowMax + 1; ty++) {
+      const y = defenseTileCenter(0, ty, reg).y - step / 2;
+      g.lineBetween(-defenseHalfWidth(reg), y, defenseHalfWidth(reg), y);
+    }
+    for (let tx = 0; tx <= cols; tx++) {
+      const x = defenseTileCenter(tx, 0, reg).x - step / 2;
+      const top = defenseTileCenter(0, band.rowMin, reg).y - step / 2;
+      const bottom = defenseTileCenter(0, band.rowMax + 1, reg).y - step / 2;
+      g.lineBetween(x, top, x, bottom);
+    }
+    const sel = this.ctl.selected();
+    if (sel) {
+      const cfg = getStructuresConfig();
+      const def = cfg.types[sel.typeId];
+      const c = defenseTileCenter(sel.tileX, sel.tileY, reg);
+      g.lineStyle(3, SELECT_COLOR, 0.95);
+      g.strokeRect(c.x - step / 2, c.y - step / 2, def.w * step, def.h * step);
+    }
+  }
+
+  // ---- e2e hooks (used by tests and the Playwright API) ----
+
+  e2eTapTile(tileX: number, tileY: number): void {
+    this.tapTile(tileX, tileY);
+  }
+
+  /** Canvas point at the centre of a field tile (for real pointer taps). */
+  e2eTileScreenPoint(tileX: number, tileY: number): { x: number; y: number } {
+    const c = defenseTileCenter(tileX, tileY, this.registry);
+    const view = this.worldCam.worldView;
+    return {
+      x: this.worldCam.x + (c.x - view.x) * this.zoom,
+      y: this.worldCam.y + (c.y - view.y) * this.zoom,
+    };
+  }
+
+  e2eArm(typeId: StructureTypeId | null): void {
+    this.arm(typeId);
+  }
+
+  e2eState(): {
+    gold: number;
+    yardLevel: number;
+    structures: SaveGame["defense"]["structures"];
+    armed: StructureTypeId | null;
+    selected: string | null;
+    hint: string;
+  } {
+    return {
+      gold: this.ctl.save.gold,
+      yardLevel: yardLevel(this.ctl.save),
+      structures: this.ctl.save.defense.structures,
+      armed: this.ctl.armedType,
+      selected: this.ctl.selectedUid,
+      hint: this.hint,
+    };
+  }
+
+  e2eGetUiTapTargets(): Record<string, { x: number; y: number }> {
+    return this.ui?.tapTargets() ?? {};
+  }
+
+  e2eIsOpen(): boolean {
+    return this.ui !== null;
+  }
+}

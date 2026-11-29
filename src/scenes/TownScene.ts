@@ -111,6 +111,8 @@ export class TownScene extends Phaser.Scene {
       ),
     onLoadSaveSlot: (save) => this.applyLoadedSave(save),
     onGearChanged: (save) => this.applyGearChange(save),
+    onFortifyChanged: (save) => this.applyFortifyChange(save),
+    onFortifyClosed: () => this.refreshStatus(getDataStore(this.registry)),
   });
   private readonly onInputModalityChanged = (): void =>
     this.syncTownBaseInput();
@@ -316,6 +318,13 @@ export class TownScene extends Phaser.Scene {
   }
 
   /** Gear / talent changes: persist, re-apply gear + talent stats and refresh the header. */
+  /** Fortify spent / refunded gold or changed the layout: persist without re-baking Town. */
+  private applyFortifyChange(save: SaveGame): void {
+    this.save = save;
+    persistSave(this.save);
+    setSave(this.registry, this.save);
+  }
+
   private applyGearChange(save: SaveGame): void {
     this.save = syncPlayerHpMax(save);
     persistSave(this.save);
@@ -398,6 +407,7 @@ export class TownScene extends Phaser.Scene {
     def: (typeof store.townBuildings)[string],
   ): void {
     if (blocksBaseLayerInput(this)) return;
+    this.syncSaveFromRegistry();
     const goldBefore = this.save.gold;
     const { save, result } = handleTownBuildingTap(
       store,
@@ -419,6 +429,11 @@ export class TownScene extends Phaser.Scene {
     }
     if (result.kind === "openWavePlanner") {
       this.overlays.openWavePlannerPanel();
+      return;
+    }
+    if (result.kind === "openFortify") {
+      this.syncSaveFromRegistry();
+      this.overlays.openFortify();
       return;
     }
     if (result.kind === "openSaveMenu") {

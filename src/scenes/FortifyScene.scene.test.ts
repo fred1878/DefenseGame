@@ -1,0 +1,122 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { FortifyScene } from "./FortifyScene";
+import type { TownScene } from "./TownScene";
+import { getDataStore, peekSave } from "../core/registryKeys";
+import { isTownReachableReady } from "./loading/GameAssetLoader";
+import { defenseFieldTiles } from "../config/defense";
+import { rockReservedTiles, tileKey } from "../structures/placement";
+import { getStructuresConfig } from "../structures/structuresConfig";
+import {
+  bootToTown,
+  seedMathRandom,
+  type TownBoot,
+} from "../test/scene/townBoot";
+import { tapTown, waitForScene } from "../test/scene/sceneFlow";
+
+const YARD_ID = "town-building-town_special_gravewright_yard";
+
+function freeTileOnRow(row: number, skip: number[] = []): number {
+  const reserved = rockReservedTiles();
+  for (let x = 0; x < defenseFieldTiles().cols; x++) {
+    if (!skip.includes(x) && !reserved.has(tileKey(x, row))) return x;
+  }
+  throw new Error("no free tile");
+}
+
+describe("FortifyScene (real Phaser)", () => {
+  let boot: TownBoot;
+  let town: TownScene;
+  let fortify: FortifyScene;
+  const h = () => boot.h;
+
+  beforeAll(async () => {
+    seedMathRandom(4);
+    const night = getStructuresConfig().yardUnlockNight;
+    boot = await bootToTown({
+      save: (s) => ({
+        ...s,
+        night,
+        gold: 200,
+        buildings: { ...s.buildings, yard: 0 },
+      }),
+    });
+    town = boot.town;
+    await h().stepUntil(
+      () => isTownReachableReady(h().game, getDataStore(town.registry)),
+      { maxFrames: 3000 },
+    );
+  });
+
+  afterAll(async () => {
+    await boot?.teardown();
+  });
+
+  it("the plot builds the Yard on tap, then opens Fortify", async () => {
+    tapTown(h(), town, YARD_ID);
+    h().step(2);
+    expect(peekSave(town.registry)?.buildings.yard).toBe(1);
+    expect(peekSave(town.registry)?.gold).toBe(170);
+    tapTown(h(), town, YARD_ID);
+    fortify = await waitForScene<FortifyScene>(h(), "TownFortify");
+    await h().stepUntil(() => fortify.e2eIsOpen(), { maxFrames: 600 });
+    expect(fortify.e2eState().yardLevel).toBe(1);
+    expect(town.scene.isPaused()).toBe(true);
+  });
+
+  it("builds a palisade with a real pointer tap and spends gold", () => {
+    const tapTargets = fortify.e2eGetUiTapTargets();
+    expect(Object.keys(tapTargets)).toEqual(
+      expect.arrayContaining(["close", "palette:palisade"]),
+    );
+    const t = tapTargets["palette:palisade"]!;
+    h().tap(t.x, t.y);
+    expect(fortify.e2eState().armed).toBe("palisade");
+
+    const tx = freeTileOnRow(6);
+    const p = fortify.e2eTileScreenPoint(tx, 6);
+    h().tap(p.x, p.y);
+    const s = fortify.e2eState();
+    expect(s.structures).toHaveLength(1);
+    expect(s.structures[0]).toMatchObject({
+      typeId: "palisade",
+      tileX: tx,
+      tileY: 6,
+    });
+    const cost = getStructuresConfig().types.palisade.levels[0]!.cost;
+    expect(s.gold).toBe(170 - cost);
+    // Persisted through Town's registry save.
+    expect(peekSave(town.registry)?.defense.structures).toHaveLength(1);
+  });
+
+  it("refuses a tile outside the band and keeps gold", () => {
+    const before = fortify.e2eState().gold;
+    fortify.e2eTapTile(
+      freeTileOnRow(6, [fortify.e2eState().structures[0]!.tileX]),
+      0,
+    );
+    expect(fortify.e2eState().gold).toBe(before);
+    expect(fortify.e2eState().structures).toHaveLength(1);
+    expect(fortify.e2eState().hint).toMatch(/edge/i);
+  });
+
+  it("selects, moves and sells", () => {
+    const first = fortify.e2eState().structures[0]!;
+    fortify.e2eArm(null);
+    fortify.e2eTapTile(first.tileX, first.tileY);
+    expect(fortify.e2eState().selected).toBe(first.uid);
+    const targets = fortify.e2eGetUiTapTargets();
+    const goldBefore = fortify.e2eState().gold;
+    h().tap(targets.sell!.x, targets.sell!.y);
+    expect(fortify.e2eState().structures).toHaveLength(0);
+    expect(fortify.e2eState().gold).toBeGreaterThan(goldBefore);
+  });
+
+  it("Close returns to an interactive Town", async () => {
+    const close = fortify.e2eGetUiTapTargets().close!;
+    h().tap(close.x, close.y);
+    await h().stepUntil(() => !h().game.scene.isActive("TownFortify"), {
+      maxFrames: 300,
+    });
+    expect(town.scene.isPaused()).toBe(false);
+  });
+});

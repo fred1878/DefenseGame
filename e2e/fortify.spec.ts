@@ -1,0 +1,70 @@
+import { test, expect } from "@playwright/test";
+import { gotoE2E, startDefense } from "./helpers/game";
+import { tapGameButton } from "./helpers/touch";
+import { writeProofArtifact } from "./helpers/artifacts";
+
+const YARD = "town-building-town_special_gravewright_yard";
+
+test.describe("Fortify (Gravewright's Yard)", () => {
+  test("build the Yard, place palisades, they stand in the night", async ({
+    page,
+  }) => {
+    await gotoE2E(page);
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.setSave({
+        night: 3,
+        gold: 400,
+        buildings: { yard: 1 },
+      }),
+    );
+    writeProofArtifact(
+      "fortify-town.png",
+      await page.screenshot({ type: "png" }),
+    );
+
+    await tapGameButton(page, YARD);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => window.__DEFENSEGAME_E2E__?.api?.fortifyState()?.yardLevel,
+          ),
+        { timeout: 20_000 },
+      )
+      .toBe(1);
+
+    await tapGameButton(page, "palette:palisade");
+    for (const tx of [1, 2, 3, 6, 7]) {
+      await page.evaluate(
+        (x) => window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(x, 8),
+        tx,
+      );
+    }
+    const placed = await page.evaluate(
+      () => window.__DEFENSEGAME_E2E__?.api?.fortifyState()?.structures.length,
+    );
+    expect(placed).toBeGreaterThan(0);
+    writeProofArtifact(
+      "fortify-screen.png",
+      await page.screenshot({ type: "png" }),
+    );
+
+    await tapGameButton(page, "close");
+    await expect
+      .poll(() =>
+        page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.fortifyState()),
+      )
+      .toBeNull();
+
+    await startDefense(page);
+    const states = await page.evaluate(
+      () => window.__DEFENSEGAME_E2E__?.api?.defenseStructureStates() ?? [],
+    );
+    expect(states.length).toBe(placed);
+    await page.waitForTimeout(500);
+    writeProofArtifact(
+      "fortify-night.png",
+      await page.screenshot({ type: "png" }),
+    );
+  });
+});

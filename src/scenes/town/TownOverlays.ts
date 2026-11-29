@@ -27,8 +27,10 @@ import { TalentPanel } from "../../ui/panels/TalentPanel";
 import type { ScreenRect } from "../../ui/layout/screenLayout";
 import {
   isEndlessModeSetupActive,
+  isFortifyActive,
   isWavePlannerSetupActive,
   openEndlessModeSetupScene,
+  openFortifyScene,
   openWavePlannerSetupScene,
 } from "./townSetupSceneLifecycle";
 import { getDataStore } from "../../core/registryKeys";
@@ -44,6 +46,10 @@ export type TownOverlaysHost = {
   onLoadSaveSlot(save: SaveGame): void;
   /** Persist gear / gold / talent changes from the Gear and Talents panels. */
   onGearChanged(save: SaveGame): void;
+  /** Persist a Fortify change (layout, gold, Yard level). */
+  onFortifyChanged(save: SaveGame): void;
+  /** Fortify closed: refresh Town from the (possibly changed) save. */
+  onFortifyClosed(): void;
 };
 
 /**
@@ -92,6 +98,15 @@ export class TownOverlays {
     if (isWavePlannerSetupActive(this.scene.game)) return;
     openWavePlannerSetupScene(this.scene, {
       onStart: (groups) => this.host.onStartWavePlanner(groups),
+    });
+  }
+
+  openFortify(): void {
+    if (isFortifyActive(this.scene.game)) return;
+    openFortifyScene(this.scene, {
+      getSave: () => this.host.getSave(),
+      onSaveChanged: (save) => this.host.onFortifyChanged(save),
+      onClose: () => this.host.onFortifyClosed(),
     });
   }
 

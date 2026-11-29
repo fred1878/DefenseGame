@@ -1,0 +1,117 @@
+import { describe, expect, it, vi } from "vitest";
+import { defenseFieldTiles } from "../config/defense";
+import { createNewSave } from "../core/save/GameState";
+import type { SaveGame } from "../core/save/saveTypes";
+import { FortifyController } from "./fortifyController";
+import { rockReservedTiles, tileKey } from "./placement";
+import { getStructuresConfig } from "./structuresConfig";
+
+const cfg = () => getStructuresConfig();
+
+function saveWith(yard: number, gold = 500): SaveGame {
+  const save = createNewSave();
+  return { ...save, gold, buildings: { ...save.buildings, yard } };
+}
+
+function freeTiles(row: number, count: number): number[] {
+  const reserved = rockReservedTiles();
+  const out: number[] = [];
+  for (let x = 0; x < defenseFieldTiles().cols && out.length < count; x++) {
+    if (!reserved.has(tileKey(x, row))) out.push(x);
+  }
+  return out;
+}
+
+describe("FortifyController", () => {
+  it("lists only the types the Yard level unlocks", () => {
+    const l1 = new FortifyController(cfg(), saveWith(1), () => {});
+    const l3 = new FortifyController(cfg(), saveWith(3), () => {});
+    expect(l1.paletteTypes()).toContain("palisade");
+    expect(l1.paletteTypes().length).toBeLessThan(l3.paletteTypes().length);
+  });
+
+  it("arm, place, select, move, sell round trip with a persisted save each step", () => {
+    const onChange = vi.fn();
+    const c = new FortifyController(cfg(), saveWith(1, 100), onChange);
+    const [a, b] = freeTiles(6, 2) as [number, number];
+
+    expect(c.tap(a, 6).kind).toBe("refused"); // nothing armed
+    c.armType("palisade");
+    const placed = c.tap(a, 6);
+    expect(placed.kind).toBe("placed");
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(c.save.defense.structures).toHaveLength(1);
+    expect(c.armedType).toBe("palisade"); // stays armed for rapid building
+
+    expect(c.tap(a, 6).kind).toBe("selected"); // tapping a structure selects it
+    expect(c.armedType).toBeNull();
+    expect(c.selected()?.tileX).toBe(a);
+
+    expect(c.startMove()).toBe(true);
+    expect(c.tap(b, 6).kind).toBe("moved");
+    expect(c.selected()?.tileX).toBe(b);
+    expect(c.movingUid).toBeNull();
+
+    const goldBefore = c.save.gold;
+    const sold = c.sellSelected();
+    expect(sold.kind).toBe("deselected");
+    expect(c.save.gold).toBeGreaterThan(goldBefore);
+    expect(c.save.defense.structures).toHaveLength(0);
+    expect(onChange).toHaveBeenCalledTimes(3);
+  });
+
+  it("a refused tap changes nothing and does not persist", () => {
+    const onChange = vi.fn();
+    const c = new FortifyController(cfg(), saveWith(1, 1), onChange);
+    c.armType("palisade");
+    const [a] = freeTiles(6, 1) as [number];
+    const r = c.tap(a, 6);
+    expect(r.kind).toBe("refused");
+    expect(onChange).not.toHaveBeenCalled();
+    expect(c.placementProblem(a, 0)).toBe("outOfBand");
+  });
+
+  it("moving onto an occupied tile is refused and keeps the move armed", () => {
+    const c = new FortifyController(cfg(), saveWith(1, 500), () => {});
+    const [a, b] = freeTiles(6, 2) as [number, number];
+    c.armType("palisade");
+    c.tap(a, 6);
+    c.tap(b, 6);
+    c.select(c.structureAt(a, 6)!.uid);
+    c.startMove();
+    expect(c.tap(b, 6).kind).toBe("refused");
+    expect(c.movingUid).not.toBeNull();
+  });
+
+  it("classifies tiles for the overlay", () => {
+    const c = new FortifyController(cfg(), saveWith(1), () => {});
+    const [a] = freeTiles(6, 1) as [number];
+    expect(c.tileState(a, 6)).toBe("free");
+    expect(c.tileState(a, 0)).toBe("blocked");
+    const hero = cfg().heroClearingColMin;
+    expect(c.tileState(hero, cfg().heroClearingRowMin)).toBe("blocked");
+    c.armType("palisade");
+    c.tap(a, 6);
+    expect(c.tileState(a, 6)).toBe("occupied");
+  });
+
+  it("reports capacity and the sell refund", () => {
+    const c = new FortifyController(cfg(), saveWith(1), () => {});
+    expect(c.capacity()).toEqual({
+      used: 0,
+      cap: cfg().maxStructuresByYardLevel[0],
+    });
+    const [a] = freeTiles(6, 1) as [number];
+    c.armType("palisade");
+    c.tap(a, 6);
+    expect(c.capacity().used).toBe(1);
+    c.select(c.structureAt(a, 6)!.uid);
+    expect(c.sellRefund()).toBe(
+      Math.floor(
+        ((c.armedCost() || cfg().types.palisade.levels[0]!.cost) *
+          cfg().refundPct) /
+          100,
+      ),
+    );
+  });
+});

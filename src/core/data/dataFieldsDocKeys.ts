@@ -29,6 +29,7 @@ export const TOWN_BUILDINGS_DOC_KEYS = [
   "opensSpellBar",
   "opensEndlessMode",
   "opensWavePlanner",
+  "opensFortify",
   "opensSaveMenu",
   "opensShop",
 ] as const;
