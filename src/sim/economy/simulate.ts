@@ -40,6 +40,7 @@ import {
   upgradeShop,
 } from "../../systems/townBuildingMenu";
 import {
+  consumableBoost,
   DEFAULT_POWER_MODEL,
   nightPressure,
   playerPower,
@@ -59,6 +60,7 @@ import {
   type TalentAbilities,
 } from "../../talents/talentLogic";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
+import type { SpellId } from "../../content/spells";
 
 export const STRATEGY_IDS = [
   "walls-first",
@@ -69,6 +71,12 @@ export const STRATEGY_IDS = [
   "melee-dps",
   "ranged",
   "spell-caster",
+  "fire-caster",
+  "frost-caster",
+  "lightning-caster",
+  "kairos",
+  "blade",
+  "destruction",
   "tank",
   "sustain",
   "wall-turtle",
@@ -94,6 +102,16 @@ export const STRATEGY_LABELS: Record<StrategyId, string> = {
   ranged: "Balanced, but gear picks favour ranged DPS",
   "spell-caster":
     "Balanced, but gear picks favour spell power / element boosts",
+  "fire-caster":
+    "Balanced, fire bar and Bone Choir, gear picks favour spell DPS",
+  "frost-caster":
+    "Balanced, frost bar and Bone Choir, gear picks favour spell DPS",
+  "lightning-caster":
+    "Balanced, lightning bar and Bone Choir, gear picks favour spell DPS",
+  kairos: "Balanced, spending talent points in Kairos (time and control)",
+  blade: "Balanced, spending talent points in Blade (melee)",
+  destruction:
+    "Balanced, spending talent points in Destruction (fire and blasts)",
   tank: "Balanced, but gear picks favour effective HP (armour, HP)",
   sustain: "Balanced, but gear picks favour lifesteal",
   "wall-turtle": "Walls first, then armour/HP gear",
@@ -137,15 +155,49 @@ type Profile = {
   lookahead?: number;
   /** Buy shop items that match a trader buy request when it turns a profit. */
   flipRequests?: boolean;
+  /** Spells this profile puts on the bar (default: the starting bar). */
+  bar?: readonly SpellId[];
 };
 
 /** Trees a profile with no `talentBranches` of its own spends in (see
- * `talentCandidates`): the two physical core trees. Destruction, Bone Choir,
- * Kairos, Wager and Survivor are opt-in through `talentBranches` (the
- * spell-caster profile takes Bone Choir), so the generic profiles keep the
- * builds they are named for. Defender holds the old ranged nodes, so it takes
- * Marksman's place here. */
+ * `talentCandidates`): the two physical core trees. The other trees are opt-in
+ * through `talentBranches` (the spell-caster takes Bone Choir, the kairos
+ * profile takes Kairos), so the generic profiles keep the builds they are
+ * named for. Defender holds the old ranged nodes, so it takes Marksman's place
+ * here. */
 const CORE_TREES = ["blade", "defender"] as const;
+
+/** Fire bar: Destruction's blast and burn spells, with the fire-bolt filler. */
+const DESTRUCTION_BAR: readonly SpellId[] = [
+  "fire_nova",
+  "flamestrike",
+  "combustion",
+  "cone_of_fire",
+  "arc_bomb",
+  "fire_bolt",
+];
+
+/**
+ * Frost bar for Kairos: slows, roots and stuns give Winds of Change and Time
+ * Well a spell source, and blizzard (1.5 s cooldown, 4 s channel) is the
+ * filler so the bar keeps casting.
+ */
+const FROST_BAR: readonly SpellId[] = [
+  "frost_nova",
+  "deep_freeze",
+  "cone_of_cold",
+  "blizzard",
+];
+
+/**
+ * Lightning bar: chain lightning for packs, lightning bolt on cooldown and
+ * fire bolt as the filler (the catalog has no lightning filler).
+ */
+const LIGHTNING_BAR: readonly SpellId[] = [
+  "chain_lightning",
+  "lightning_bolt",
+  "fire_bolt",
+];
 
 const PROFILES: Record<StrategyId, Profile> = {
   "walls-first": { plan: "walls-first", spareToShops: true },
@@ -170,6 +222,49 @@ const PROFILES: Record<StrategyId, Profile> = {
     focus: (p) => p.spellMult,
     spareToShops: true,
     talentBranches: ["bonechoir"],
+  },
+  // The three element casters run the same caster tree on different bars, so
+  // the sim sees each spell build's gear and power rather than one bar for all
+  // spell profiles.
+  "fire-caster": {
+    plan: "balanced",
+    focus: (p) => p.spellDps * p.critMult,
+    spareToShops: true,
+    talentBranches: ["bonechoir"],
+    bar: DESTRUCTION_BAR,
+  },
+  "frost-caster": {
+    plan: "balanced",
+    focus: (p) => p.spellDps * p.critMult,
+    spareToShops: true,
+    talentBranches: ["bonechoir"],
+    bar: FROST_BAR,
+  },
+  "lightning-caster": {
+    plan: "balanced",
+    focus: (p) => p.spellDps * p.critMult,
+    spareToShops: true,
+    talentBranches: ["bonechoir"],
+    bar: LIGHTNING_BAR,
+  },
+  // Kairos is the time/control tree: its frost bar gives the tree's slow and
+  // stun synergies something to act on, and it is scored by power ratio.
+  kairos: {
+    plan: "balanced",
+    spareToShops: true,
+    talentBranches: ["kairos"],
+    bar: FROST_BAR,
+  },
+  blade: {
+    plan: "balanced",
+    spareToShops: true,
+    talentBranches: ["blade"],
+  },
+  destruction: {
+    plan: "balanced",
+    spareToShops: true,
+    talentBranches: ["destruction"],
+    bar: DESTRUCTION_BAR,
   },
   tank: {
     plan: "balanced",
@@ -516,6 +611,7 @@ class Run {
       this.opts.model,
       this.talentEffects(talents).bonus,
       this.talentEffects(talents).abilities,
+      this.profile.bar,
     );
     this.powerCache.set(gear, { talents, power });
     return power;
@@ -995,15 +1091,14 @@ class Run {
 
   /** Use every carried potion and bomb (they are spent). */
   useConsumables(): { boost: ConsumableBoost; used: number } {
-    const boost: ConsumableBoost = { healHp: 0, bombDamage: 0 };
-    let used = 0;
-    for (const [id, count] of Object.entries(this.save.consumables)) {
-      // Only consumables from the loaded config can be bought.
-      const def = this.data.consumables.items[id]!;
-      used += count;
-      if (def.kind === "heal") boost.healHp += def.healHp! * count;
-      else boost.bombDamage += def.bomb!.damage * count;
-    }
+    const used = Object.values(this.save.consumables).reduce(
+      (a, count) => a + count,
+      0,
+    );
+    const boost = consumableBoost(
+      this.data.consumables.items,
+      this.save.consumables,
+    );
     this.save = { ...this.save, consumables: {} };
     return { boost, used };
   }
@@ -1058,7 +1153,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
   );
   opts.onNightStart?.(run.save, pressure);
   let consumablesUsed = 0;
-  let boost: ConsumableBoost = { healHp: 0, bombDamage: 0 };
+  let boost: ConsumableBoost = { healHp: 0, bombDamage: 0, bombCount: 0 };
   if (
     pressure.winChance < opts.consumableUseBelow &&
     Object.keys(run.save.consumables).length > 0

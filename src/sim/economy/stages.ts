@@ -112,6 +112,8 @@ export function resolveNightStages(
   const stageBoost: ConsumableBoost = {
     healHp: boost.healHp / stages.length,
     bombDamage: boost.bombDamage / stages.length,
+    bombCount: (boost.bombCount ?? 0) / stages.length,
+    bombKnockbackWu: (boost.bombKnockbackWu ?? 0) / stages.length,
   };
 
   // Deterministic pass: each stage's margin while the player spends the night's

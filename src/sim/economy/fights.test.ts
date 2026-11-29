@@ -40,10 +40,15 @@ describe("fights", () => {
     expect(boost.bombDamage).toBe(
       data.consumables.items[bomb]!.bomb?.damage ?? 0,
     );
+    expect(boost.bombCount).toBe(1);
+    expect(boost.bombKnockbackWu).toBe(
+      data.consumables.items[bomb]!.bomb?.knockbackWu,
+    );
     expect(carriedBoost(data, { ...save, consumables: { [heal]: 0 } })).toEqual(
       {
         healHp: 0,
         bombDamage: 0,
+        bombCount: 0,
       },
     );
   });
