@@ -44,6 +44,10 @@ export type NightLootSummary = {
   wallFill: number;
   /** "Lost 2 palisades · repair 38g" for the base layout, or null. */
   structureNote: string | null;
+  /** Vigils this night added to the talent purse (0 on a night that pays none). */
+  vigilsEarned: number;
+  /** "+1 vigil · spend it in Talents", or null when no vigil was earned. */
+  vigilNote: string | null;
 };
 
 /** Gold paid for a campaign night (full reward on a win, `loot.lostNightGoldPct` on a loss). */
@@ -110,6 +114,7 @@ export type AssembleNightLootSummaryInput = {
   catalog: GearCatalog;
   lossReason?: CampaignNightLossReason;
   structureNote?: string | null;
+  vigilsEarned?: number;
 };
 
 /** Build the campaign night-end summary from already-applied gold, drops and wall HP. */
@@ -129,6 +134,7 @@ export function assembleNightLootSummary(
   }
   const max = Math.max(0, Math.floor(input.wallHpMax));
   const hp = Math.max(0, Math.floor(input.wallHp));
+  const vigils = Math.max(0, Math.floor(input.vigilsEarned ?? 0));
   const wallRatio = max <= 0 ? 0 : Math.min(1, hp / max);
   return {
     won: input.won,
@@ -156,6 +162,11 @@ export function assembleNightLootSummary(
     wallRatio,
     wallFill: wallHpBarFill(wallRatio),
     structureNote: input.structureNote ?? null,
+    vigilsEarned: vigils,
+    vigilNote:
+      vigils > 0
+        ? `+${vigils} ${vigils === 1 ? "vigil" : "vigils"} · spend ${vigils === 1 ? "it" : "them"} in Talents`
+        : null,
   };
 }
 
@@ -215,6 +226,12 @@ export function resolveCampaignNightEnd(
     loot,
   );
   const next: SaveGame = { ...applied.save, townWallHp: finalWallHp };
+  // A won night pays a vigil; say so on the summary instead of letting the
+  // talent purse grow silently.
+  const vigilsEarned = Math.max(
+    0,
+    next.talents.earned - input.save.talents.earned,
+  );
   return {
     result,
     save: next,
@@ -237,6 +254,7 @@ export function resolveCampaignNightEnd(
       bagFreeSlots,
       catalog: input.catalog,
       structureNote: input.structures?.note ?? null,
+      vigilsEarned,
     }),
   };
 }

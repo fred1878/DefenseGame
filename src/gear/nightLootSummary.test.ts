@@ -127,6 +127,29 @@ describe("assembleNightLootSummary", () => {
     ]);
   });
 
+  it("reports the vigil a won night paid, and none on a night that pays none", () => {
+    const input = {
+      won: true,
+      night: 3,
+      goldEarned: 40,
+      goldTotal: 120,
+      wallHp: 82,
+      wallHpMax: 100,
+      wallDamage: 18,
+      drops: [],
+      soldCount: 0,
+      soldGold: 0,
+      bagFreeSlots: 4,
+      catalog,
+    };
+    const paid = assembleNightLootSummary({ ...input, vigilsEarned: 1 });
+    expect(paid.vigilsEarned).toBe(1);
+    expect(paid.vigilNote).toBe("+1 vigil · spend it in Talents");
+    const none = assembleNightLootSummary(input);
+    expect(none.vigilsEarned).toBe(0);
+    expect(none.vigilNote).toBeNull();
+  });
+
   it("marks overflow drops as sold, skips unknown bases, and handles a lost night", () => {
     const summary = assembleNightLootSummary({
       won: false,
