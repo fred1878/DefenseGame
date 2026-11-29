@@ -2,7 +2,7 @@ import { defenseObstaclePlacements } from "../../config/defense";
 import { PALETTE } from "../../ui/theme/uiPalette";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
-import { recordPlayerHealed } from "../../e2e/combatTally";
+import { recordPlayerHealed, recordPlayerHit } from "../../e2e/combatTally";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import {
   DEFENSE_RENDER_DEPTH,
@@ -83,6 +83,7 @@ export function bootstrapDefenseWorld(
   player.damageable.alive = true;
   const damageNumbers = new DamageNumberFx(scene);
   player.damageable.onDamaged = (amount, flavor) => {
+    if (isE2EEnabled()) recordPlayerHit(amount);
     flashSpriteTint(scene, player.sprite, flavor);
     damageNumbers.floatFromSource(player.damageable.id, player.sprite, amount, {
       flavor,
@@ -91,6 +92,7 @@ export function bootstrapDefenseWorld(
   // Aegis blocks cost no HP, so the damage path never reaches `onDamaged`:
   // show the word where the number would be and play the armour clank.
   player.damageable.onBlocked = () => {
+    if (isE2EEnabled()) recordPlayerHit(0, true);
     playBlockedHitSfx(scene);
     damageNumbers.floatFromSource(player.damageable.id, player.sprite, 1, {
       blocked: true,

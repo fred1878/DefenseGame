@@ -141,6 +141,11 @@ import {
   publishDefenseE2eState,
 } from "./defense/DefenseSceneHosts";
 
+/** After a structure falls, other enemies' replans spread over this many slots... */
+const FALL_REPLAN_STAGGER_SLOTS = 8;
+/** ...this many ms apart (about one frame each). */
+const FALL_REPLAN_STAGGER_STEP_MS = 16;
+
 export class DefenseScene extends Phaser.Scene {
   private hudText!: Phaser.GameObjects.Text;
   private topHud!: DefenseTopHud;
@@ -166,6 +171,8 @@ export class DefenseScene extends Phaser.Scene {
   modeToggle!: PlateToggle;
   private uiBlockers: Phaser.GameObjects.GameObject[] = [];
   private navGrid!: NavGrid;
+  /** Solid structures that fell since the nav grid was last rebuilt. */
+  private fallenStructureUids = new Set<string>();
   /** Rock footprints only; structures enter the nav grid separately. */
   private rockBlockers: DefenseObstacleRect[] = [];
   private debugOverlays!: DefenseDebugOverlays;
@@ -320,7 +327,9 @@ export class DefenseScene extends Phaser.Scene {
     return this.run.wavePlannerMode;
   }
 
+  /** The nav grid, first applying any structure falls since the last read. */
   getNavGrid(): NavGrid {
+    this.flushFallenStructures();
     return this.navGrid;
   }
 
@@ -338,19 +347,38 @@ export class DefenseScene extends Phaser.Scene {
     this.navGrid = grid;
   }
 
-  /** A solid structure fell: new nav grid, and enemies that were bashing it re-path now. */
+  /** A solid structure fell: rebuild and re-path lazily (a keg chain is one rebuild). */
   private onStructureFell(uid: string): void {
+    this.fallenStructureUids.add(uid);
+  }
+
+  /**
+   * Apply the structure falls since the last nav read: one grid rebuild for
+   * all of them. Enemies that were bashing a fallen structure re-path now;
+   * everyone else re-paths over the next few frames (the gap may beat their
+   * route), so a fall never lands every A* run on one frame.
+   */
+  private flushFallenStructures(): void {
+    if (this.fallenStructureUids.size === 0) return;
+    const fallen = this.fallenStructureUids;
+    this.fallenStructureUids = new Set();
     this.rebuildNavGrid();
-    for (const enemy of this.run.enemies) {
+    this.run.enemies.forEach((enemy, i) => {
       const { nav } = enemy;
-      if (nav.breach?.uid === uid) nav.breach = null;
-      // Any path may have crossed the fallen cell, and the gap may beat the old route.
-      nav.replanMs = 0;
-    }
+      if (nav.breach && fallen.has(nav.breach.uid)) {
+        nav.breach = null;
+        nav.replanMs = 0;
+        return;
+      }
+      const stagger =
+        (i % FALL_REPLAN_STAGGER_SLOTS) * FALL_REPLAN_STAGGER_STEP_MS;
+      nav.replanMs = Math.min(nav.replanMs, stagger);
+    });
   }
 
   create(): void {
     configureSceneInput(this);
+    this.fallenStructureUids.clear();
     applyPixelRenderDebugSettings(this.game);
     this.run.save = { ...getSave(this.registry) };
     ensureDefenseSaveSpellBar(this.run.save);
@@ -446,7 +474,9 @@ export class DefenseScene extends Phaser.Scene {
       endless,
       wavePlanner,
       registerUiDraw: world.registerUiDraw,
-      onManualAttack: () => this.combat.manualAttack(),
+      onManualAttack: () => {
+        if (this.run.playerCanAct) this.combat.manualAttack();
+      },
       onSpellCastRequest: (id) => this.onSpellCastRequest(id),
       onSpellAutoCastToggle: (slot) =>
         this.spellDirector.onSpellAutoCastToggle(slot),
@@ -500,7 +530,7 @@ export class DefenseScene extends Phaser.Scene {
       flashNova: (x, y, r, def) => this.combat.flashNova(x, y, r, def),
       registerWorldDraw: (go) => this.registerWorldDraw(go),
       registerUiDraw: world.registerUiDraw,
-      canAct: () => !this.run.nightEnded && this.scene.isActive(),
+      canAct: () => this.run.playerCanAct && this.scene.isActive(),
     });
     this.refreshModeToggle = hud.refreshModeToggle;
 
@@ -526,7 +556,7 @@ export class DefenseScene extends Phaser.Scene {
       run: this.run,
       combat: this.combat,
       spellDirector: this.spellDirector,
-      navGrid: () => this.navGrid,
+      navGrid: () => this.getNavGrid(),
       wu: (n) => this.wu(n),
       onWeaponHit: (enemyId, damage, source) =>
         this.onWeaponHit(enemyId, damage, source),
@@ -547,8 +577,9 @@ export class DefenseScene extends Phaser.Scene {
           );
         }
       },
+      // Structure slows ignore the hero's slow-strength talents.
       slow: (id, fraction, ms) =>
-        this.run.enemySpellStatus.applySlow(id, fraction, ms),
+        this.run.enemySpellStatus.applySlow(id, fraction, ms, { raw: true }),
       wu: (n) => this.wu(n),
       playerProjectiles: () => this.run.projectiles,
       heroSwingHits: (x, y, r) => this.run.player.meleeSwingHitsCircle(x, y, r),
@@ -570,7 +601,7 @@ export class DefenseScene extends Phaser.Scene {
     this.debugOverlays = new DefenseDebugOverlays({
       scene: this,
       run: this.run,
-      navGrid: () => this.navGrid,
+      navGrid: () => this.getNavGrid(),
       wu: (n) => this.wu(n),
       registerWorldDraw: this.registerWorldDraw,
       registerUiDraw: this.registerUiDraw,
@@ -614,6 +645,8 @@ export class DefenseScene extends Phaser.Scene {
       this.run.enemyTargetCache,
       this.run.enemyTargetPool,
     );
+    // A settled end drops an armed ground spell, reticle included.
+    if (!this.run.playerCanAct) this.cancelPendingGroundCast();
     const { px, py } = tickDefensePlayer(this.frameHost, delta);
     tickDefenseWorld(this.frameHost, delta, px, py);
     // Thorns is queued by the hit resolver because that resolver runs inside the
@@ -657,7 +690,7 @@ export class DefenseScene extends Phaser.Scene {
       infiniteHp: this.run.endlessInfiniteHp,
       spawnPlanComplete: this.run.spawnPlanComplete,
       livingEnemies: living,
-      winHold: this.run.winHold,
+      nightEndHold: this.run.nightEndHold,
       deltaMs: delta,
       onEndlessEnd: (reason) => this.endEndlessRun(reason),
       onNightEnd: (won, lossReason) => this.endNight(won, lossReason),
@@ -944,7 +977,7 @@ export class DefenseScene extends Phaser.Scene {
 
   /** Tap-to-use gear ability (rally: heal + attack speed). */
   private useActiveAbility(abilityId: string): void {
-    if (this.run.nightEnded || this.run.player.damageable.hp <= 0) return;
+    if (!this.run.playerCanAct || this.run.player.damageable.hp <= 0) return;
     gearUseActiveAbility(this.time.now, this.run.player.damageable, abilityId);
   }
 
@@ -952,6 +985,7 @@ export class DefenseScene extends Phaser.Scene {
   private runMode: DefenseRunModeStrategy = defenseRunModeStrategy("campaign");
 
   onSpellCastRequest(spellId: string): void {
+    if (!this.run.playerCanAct) return;
     // A short spell-bar tap arms on press; clear that arm before auto-casting.
     if (this.run.pendingGroundCast) this.cancelPendingGroundCast();
     const dir = this.run.stick.getDirection();
@@ -960,6 +994,7 @@ export class DefenseScene extends Phaser.Scene {
 
   /** Press on a ground spell: arm the reticle and track this pointer. Does not cast. */
   onGroundCastArm(spellId: string, pointer: Phaser.Input.Pointer): void {
+    if (!this.run.playerCanAct) return;
     this.spellDirector.armGroundCast(spellId);
     if (this.run.pendingGroundCast !== spellId) return;
     this.groundAimCtl.onPointerDown(pointer);
@@ -990,6 +1025,11 @@ export class DefenseScene extends Phaser.Scene {
   onScreenTap(pointer: Phaser.Input.Pointer): void {
     if (blocksBaseLayerInput(this)) return;
     if (this.run.pendingGroundCast) {
+      // A tap can no longer confirm an armed ground spell once play is over.
+      if (!this.run.playerCanAct) {
+        this.cancelPendingGroundCast();
+        return;
+      }
       const aimGesture = this.groundAimCtl.isAimGesture(pointer);
       this.run.stick.tryConsumeTap(pointer);
       if (!aimGesture && this.run.targeting.isPointerOverUi(pointer)) return;

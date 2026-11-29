@@ -545,7 +545,14 @@ export class DgKit {
       g.lineStyle(2, hexToInt(DG_THEME.accentGold), 1);
       g.strokeEllipse(cx, cy, 44, 54);
     }
-    this.icon(cx, cy, icon, 26, DG_THEME.accentGoldBright);
+    const emblem = this.icon(cx, cy, icon, 26, DG_THEME.accentGoldBright);
+    if (!emblem) {
+      // Icon strip not loaded yet (panel opened before the town fluff): keep the
+      // crest readable instead of leaving an empty ring.
+      g.fillStyle(hexToInt(DG_THEME.accentGoldBright), 1);
+      g.fillTriangle(cx, cy - 9, cx + 9, cy, cx - 9, cy);
+      g.fillTriangle(cx, cy + 9, cx + 9, cy, cx - 9, cy);
+    }
   }
 
   /** Header card: crimson emblem, Pixelify title, subtitle, gold pill, red enamel close (×). */

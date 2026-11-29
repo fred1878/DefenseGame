@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import bundled from "../../public/data/consumables.json";
 import { createNewSave } from "../core/save/GameState";
-import { normalizeConsumables } from "../core/data/normalizeConsumables";
+import { consumablesFixture } from "../test/consumablesFixture";
 import {
   addConsumable,
   bombBlastSpellDef,
@@ -14,11 +13,11 @@ import {
   spendConsumable,
 } from "./consumables";
 
-const config = normalizeConsumables(bundled);
+const config = consumablesFixture();
 
 describe("consumables", () => {
   it("falls back to the bundled file and can be replaced", () => {
-    expect(getConsumablesConfig().items.fire_bomb).toBeDefined();
+    expect(Object.keys(getConsumablesConfig().items).length).toBeGreaterThan(0);
     setConsumablesConfig({ items: {} });
     expect(getConsumablesConfig().items).toEqual({});
     setConsumablesConfig(config);

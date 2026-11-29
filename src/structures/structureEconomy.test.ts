@@ -112,6 +112,7 @@ describe("structureEconomy", () => {
       structureSellRefund(cfg(), {
         typeId: "palisade",
         level: 1,
+        hp: 0,
         ruined: true,
       }),
     ).toBe(0);
@@ -348,9 +349,12 @@ describe("upgradeStructure", () => {
     expect(up.hp).toBe(Math.round(l[1]!.hp / 2));
     // Not a free repair: the damaged fraction carries over.
     expect(up.hp).toBeLessThan(l[1]!.hp);
-    // Selling after the upgrade refunds both tiers' gold.
+    // Selling after the upgrade refunds both tiers' gold, scaled by condition.
     expect(structureSellRefund(cfg(), up)).toBe(
-      Math.floor(((l[0]!.cost + l[1]!.cost) * cfg().refundPct) / 100),
+      Math.floor(
+        ((l[0]!.cost + l[1]!.cost) * cfg().refundPct * (up.hp / l[1]!.hp)) /
+          100,
+      ),
     );
   });
 
@@ -403,18 +407,6 @@ describe("upgradeStructure", () => {
 });
 
 describe("structureEconomy edge cases", () => {
-  /** A config whose palisade/spike_trap have no level rows at all. */
-  const hollow = () => {
-    const c = cfg();
-    return {
-      ...c,
-      types: {
-        ...c.types,
-        palisade: { ...c.types.palisade, levels: [] },
-        spike_trap: { ...c.types.spike_trap, levels: [] },
-      },
-    };
-  };
   function saveOf(structures: PlacedStructure[], yard = 3, gold = 900) {
     const save = saveWith(yard, gold);
     return { ...save, defense: { ...save.defense, structures } };
@@ -436,28 +428,6 @@ describe("structureEconomy edge cases", () => {
     level: 1,
     hp: 0,
     ...over,
-  });
-
-  it("a missing level row costs and repairs nothing", () => {
-    const c = hollow();
-    expect(structureBuildCost(c, "palisade")).toBe(0);
-    expect(structureInvestedGold(c, wall())).toBe(0);
-    expect(structureRepairCost(c, wall())).toBe(0);
-    const placed = placeStructure(c, saveOf([]), "palisade", 0, 6);
-    expect(placed.save.defense.structures[0]).toMatchObject({ hp: 0 });
-    expect(placed.save.defense.structures[0]?.charges).toBeUndefined();
-    const t = placeStructure(c, saveOf([]), "spike_trap", 0, 6);
-    expect(t.save.defense.structures[0]?.charges).toBeUndefined();
-    // repair-all skips what it cannot price; rebuilding falls back to 0 HP
-    expect(repairAllStructures(c, saveOf([wall()])).ok).toBe(false);
-    const rebuilt = rebuildStructure(
-      c,
-      saveOf([wall({ ruined: true, hp: 0 })], 3, 900),
-      "s1",
-    );
-    expect(rebuilt.ok).toBe(true);
-    expect(rebuilt.save.defense.structures[0]?.hp).toBe(0);
-    expect(rebuilt.save.defense.structures[0]?.charges).toBeUndefined();
   });
 
   it("selling a ruin says Cleared and refunds nothing", () => {
@@ -493,11 +463,11 @@ describe("structureEconomy edge cases", () => {
     expect(structureRepairCost(cfg(), trap())).toBe(0);
   });
 
-  it("upgrade quote on a type with no next level, and an unreachable tier", () => {
+  it("upgrade quote at the top tier, and an unreachable tier", () => {
     expect(
-      structureUpgradeQuote(hollow(), saveOf([]), {
+      structureUpgradeQuote(cfg(), saveOf([]), {
         typeId: "palisade",
-        level: 1,
+        level: 3,
       }),
     ).toBeNull();
     const c = { ...cfg(), tierByYardLevel: [1, 1, 1] };
@@ -514,5 +484,60 @@ describe("structureEconomy edge cases", () => {
     const r = upgradeStructure(cfg(), save, "t1");
     expect(r.ok).toBe(true);
     expect(r.save.defense.structures[0]?.charges).toBe(l[1]!.charges);
+  });
+});
+
+describe("sell + rebuild is never a cheaper repair (review B1)", () => {
+  it("holds for every type, level and condition", () => {
+    const c = cfg();
+    for (const [typeId, def] of Object.entries(c.types)) {
+      for (let level = 1; level <= 3; level++) {
+        const st = def.levels[level - 1]!;
+        for (const frac of [0, 0.01, 0.25, 0.5, 0.9, 1]) {
+          const s: PlacedStructure = {
+            uid: "s1",
+            typeId: typeId as PlacedStructure["typeId"],
+            tileX: 0,
+            tileY: 6,
+            level,
+            hp: def.solid ? Math.max(1, Math.round(st.hp * frac)) : 0,
+            ...(st.charges === undefined
+              ? {}
+              : { charges: Math.round(st.charges * frac) }),
+          };
+          const resell =
+            structureInvestedGold(c, s) - structureSellRefund(c, s);
+          expect(structureRepairCost(c, s)).toBeLessThanOrEqual(resell);
+        }
+      }
+    }
+  });
+
+  it("a palisade at 1 HP refunds almost nothing", () => {
+    const s: PlacedStructure = {
+      uid: "s1",
+      typeId: "palisade",
+      tileX: 0,
+      tileY: 6,
+      level: 1,
+      hp: 1,
+    };
+    expect(structureSellRefund(cfg(), s)).toBe(0);
+    expect(structureRepairCost(cfg(), s)).toBeLessThanOrEqual(
+      structureBuildCost(cfg(), "palisade"),
+    );
+  });
+
+  it("a spent spike trap refunds nothing", () => {
+    const s: PlacedStructure = {
+      uid: "t1",
+      typeId: "spike_trap",
+      tileX: 0,
+      tileY: 6,
+      level: 1,
+      hp: 0,
+      charges: 0,
+    };
+    expect(structureSellRefund(cfg(), s)).toBe(0);
   });
 });

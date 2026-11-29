@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setTalentHooks } from "./talentHooks";
 import { applyDamage, type Damageable } from "./DamageSystem";
 import { EnemySpellStatusMap } from "./enemySpellStatus";
 
@@ -104,5 +105,18 @@ describe("applyDotTickToDamageable", () => {
     m.applyDotTickToDamageable("e1", damageable);
     expect(onDamaged).toHaveBeenCalledWith(5, "fire");
     expect(damageable.hp).toBe(95);
+  });
+});
+
+describe("applySlow and the slow-strength talents", () => {
+  afterEach(() => setTalentHooks(null));
+
+  it("scales hero slows but leaves raw (structure) slows alone", () => {
+    setTalentHooks({ slowStrengthMult: () => 1.5 });
+    const m = new EnemySpellStatusMap();
+    m.applySlow("hero", 0.2, 1000);
+    m.applySlow("tar", 0.2, 1000, { raw: true });
+    expect(m.moveSpeedMultiplier("hero")).toBeCloseTo(0.7);
+    expect(m.moveSpeedMultiplier("tar")).toBeCloseTo(0.8);
   });
 });

@@ -39,10 +39,11 @@ export type EnemyNavState = {
   meleePackAnchorX?: number | undefined;
   meleePackAnchorY?: number | undefined;
   /**
-   * Structure the last breach-aware replan says to bash (first one on the
-   * cheapest path). `breakId` is 1-based into the grid's structure list.
+   * Structure this enemy bashes: the first one on the cheapest breach-aware
+   * path, or (`stall: true`) the one it was stuck against for
+   * `breach.stallBreachMs`. `breakId` is 1-based into the grid's structure list.
    */
-  breach: { uid: string; breakId: number } | null;
+  breach: { uid: string; breakId: number; stall?: true } | null;
   /** ms the enemy has hardly moved while heading somewhere (breach stall fallback). */
   stuckMs: number;
   stuckX: number;
@@ -334,6 +335,25 @@ function breachOptionsFor(
   };
 }
 
+/**
+ * Breach target after a replan: the first structure on the new path. A
+ * stall-chosen target (the enemy was physically stuck against it) survives a
+ * path that crosses no structure, until that structure falls; the breach step
+ * drops it once the enemy has moved away.
+ */
+export function nextBreachTarget(
+  prev: EnemyNavState["breach"],
+  grid: NavGrid,
+  firstBreakId: number | undefined,
+): EnemyNavState["breach"] {
+  const uids = grid.breach?.uids;
+  if (firstBreakId !== undefined && uids?.[firstBreakId - 1]) {
+    return { uid: uids[firstBreakId - 1]!, breakId: firstBreakId };
+  }
+  if (prev?.stall && uids?.[prev.breakId - 1] === prev.uid) return prev;
+  return null;
+}
+
 export function replanEnemyPath(
   nav: EnemyNavState,
   grid: NavGrid,
@@ -363,10 +383,7 @@ export function replanEnemyPath(
     agentClearancePx,
     breach,
   );
-  nav.breach =
-    firstBreakId !== undefined && grid.breach?.uids[firstBreakId - 1]
-      ? { uid: grid.breach.uids[firstBreakId - 1]!, breakId: firstBreakId }
-      : null;
+  nav.breach = nextBreachTarget(nav.breach, grid, firstBreakId);
   nav.path = path;
   nav.pathGoalReached = reachedGoal;
   nav.pathIndex = 0;

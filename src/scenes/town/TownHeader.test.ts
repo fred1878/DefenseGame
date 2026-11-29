@@ -79,6 +79,8 @@ function fakeScene() {
     add: {
       nineslice: () => chain(),
       image: () => chain(),
+      graphics: () => chain(),
+      container: () => chain(),
       rectangle: () => {
         const r = chain();
         rects.push(r);
@@ -159,7 +161,16 @@ describe("TownHeader", () => {
     const onDebug = vi.fn();
     const onGear = vi.fn();
     const onTalents = vi.fn();
-    const b = createTownHeaderButtons(scene, { onDebug, onGear, onTalents });
+    const b = createTownHeaderButtons(scene, {
+      onDebug,
+      onGear,
+      onTalents,
+      vigils: 2,
+    });
+    // Two unspent vigils badge the Talents button.
+    expect(texts.some((t) => t.text === "2")).toBe(true);
+    b.setTalentVigils(0);
+    expect(texts.some((t) => t.text === "2")).toBe(false);
     expect(b.updateButton).toBeDefined();
     state.taps["dg-debug"]?.();
     state.taps["dg-gear"]?.();

@@ -2,11 +2,11 @@ import type Phaser from "phaser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { ConfigLoadError } from "../../core/data/configValidation";
-import bundledSpells from "../../../public/data/spells.json";
 import { setSpellCatalog, type SpellDefinition } from "../../content/spells";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import type { Player } from "../../entities/Player";
 import {
+  projectileKnockback,
   tickDefenseProjectiles,
   type DefenseProjectileTickHost,
 } from "./DefenseProjectileTick";
@@ -53,7 +53,7 @@ function tickHost(projectiles: PlayerProjectile[]): DefenseProjectileTickHost {
 
 describe("tickDefenseProjectiles spell knockback", () => {
   afterEach(() => {
-    setSpellCatalog(bundledSpells.spells as SpellDefinition[]);
+    setSpellCatalog([]);
   });
 
   it("throws when a spell projectile has no knockback in catalog", () => {
@@ -75,5 +75,14 @@ describe("tickDefenseProjectiles spell knockback", () => {
         16,
       ),
     ).toThrow(ConfigLoadError);
+  });
+});
+
+describe("projectileKnockback", () => {
+  it("B7: turret bolts never knock back; the hero's arrows do", () => {
+    const { spellId: _unused, ...arrow } = projectileWithSpell("x");
+    const bolt: PlayerProjectile = { ...arrow, sourceStructureId: "t1" };
+    expect(projectileKnockback(arrow, (n) => n)).toBeGreaterThan(0);
+    expect(projectileKnockback(bolt, (n) => n)).toBe(0);
   });
 });

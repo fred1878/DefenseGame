@@ -66,9 +66,9 @@ export function resolveEnemyBreachInfo(
 
 /**
  * Effort, in walking cells, for one enemy to bash one structure:
- * `fixedCells + T x (hp / referenceHp) x own / (own + attackers)`.
- * Tougher walls cost more, damaged walls less, and walls already under attack
- * get cheaper for everyone (enemies converge on one breach).
+ * `T x (hp / referenceHp) x own / (own + attackers)`. Tougher walls cost more,
+ * damaged walls less, and walls already under attack get cheaper for everyone
+ * (enemies converge on one breach). A* charges it once per structure entered.
  */
 export function structureBreachCells(
   info: Pick<EnemyBreachInfo, "threshold" | "dps">,
@@ -78,15 +78,7 @@ export function structureBreachCells(
 ): number {
   const share =
     info.dps > 0 ? info.dps / (info.dps + Math.max(0, attackersDps)) : 1;
-  return (
-    cfg.fixedCells +
-    info.threshold * (Math.max(0, hpRemaining) / cfg.referenceHp) * share
-  );
-}
-
-/** Extra path cost per nav cell crossed (the bash effort spread over `cellsAcross`). */
-export function breachCostPerCell(cells: number, cfg: BreachConfig): number {
-  return cells / cfg.cellsAcross;
+  return info.threshold * (Math.max(0, hpRemaining) / cfg.referenceHp) * share;
 }
 
 /** One solid structure as the cost model sees it. */
@@ -97,8 +89,9 @@ export type BreachStructureState = {
 };
 
 /**
- * Fill `out[breakId]` (breakId = index + 1) with the per-cell extra cost for
- * one enemy kind. Reuses `out` when it has the right length.
+ * Fill `out[breakId]` (breakId = index + 1) with the extra path cost of
+ * entering each structure for one enemy kind. Reuses `out` when it has the
+ * right length.
  */
 export function buildBreachExtraCost(
   info: Pick<EnemyBreachInfo, "threshold" | "dps">,
@@ -115,10 +108,7 @@ export function buildBreachExtraCost(
   for (let i = 0; i < structures.length; i++) {
     const s = structures[i]!;
     extra[i + 1] = s.alive
-      ? breachCostPerCell(
-          structureBreachCells(info, s.hp, attackersDps[i] ?? 0, cfg),
-          cfg,
-        )
+      ? structureBreachCells(info, s.hp, attackersDps[i] ?? 0, cfg)
       : 0;
   }
   return extra;
@@ -126,7 +116,7 @@ export function buildBreachExtraCost(
 
 /**
  * Share of a structure's max HP in 25% steps; the cost cache only rebuilds when
- * a bucket or an attacker count changes, not on every hit.
+ * a bucket or the (rounded) attacker dps on a structure changes, not on every hit.
  */
 export function hpBucket(hp: number, hpMax: number): number {
   if (hpMax <= 0 || hp <= 0) return 0;
@@ -139,14 +129,14 @@ export type BreachFieldHost = {
   structures: readonly (BreachStructureState & { uid: string })[];
   /** Summed dps of enemies currently bashing each structure (nav order). */
   attackersDps: () => readonly number[];
-  /** Enemy kind -> cost-model input (undefined: that kind never breaches). */
-  infoFor: (defId: string) => EnemyBreachInfo | undefined;
+  /** Enemy kind -> cost-model input (every kind can breach). */
+  infoFor: (defId: string) => EnemyBreachInfo;
 };
 
 export type NavBreachField = NavBreach & {
   /**
    * Drop the cached cost arrays. The host calls this when a structure's HP
-   * bucket or an attacker count changed (not on every hit).
+   * bucket or its rounded attacker dps changed (not on every hit).
    */
   invalidate(): void;
 };
@@ -165,16 +155,15 @@ export function createNavBreach(host: BreachFieldHost): NavBreachField {
     profileFor(defId) {
       const hit = cache.get(defId);
       if (hit && hit.version === version) return hit.profile;
-      const info = host.infoFor(defId);
-      if (!info) return undefined;
       const extraCost = buildBreachExtraCost(
-        info,
+        host.infoFor(defId),
         host.structures,
         host.attackersDps(),
         host.cfg,
         hit?.profile.extraCost,
       );
       const profile = hit?.profile ?? { extraCost };
+      profile.extraCost = extraCost;
       cache.set(defId, { version, profile });
       return profile;
     },

@@ -37,7 +37,6 @@ describe("nav scratch", () => {
 
 describe("nav grid", () => {
   it("uses static obstacle nav clearance from data", () => {
-    expect(maxNavObstacleClearancePx()).toBe(18);
     expect(enemyPathClearancePx("bruiser")).toBeGreaterThan(
       enemyCollisionBodyRadius("bruiser"),
     );

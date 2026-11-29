@@ -34,6 +34,7 @@ const E2E_METHODS = [
   "isTouchButtonPressed",
   "autoAttackEnabled",
   "setAutoAttackEnabled",
+  "useReadyGearActives",
   "wallHp",
   "bottomChromeTextureKey",
   "setSpawnPlanComplete",
@@ -84,6 +85,7 @@ function defenseFns(): Record<(typeof E2E_METHODS)[number], Fn> {
   fns.isTouchButtonPressed.mockReturnValue(false);
   fns.autoAttackEnabled.mockReturnValue(true);
   fns.wallHp.mockReturnValue(80);
+  fns.useReadyGearActives.mockReturnValue(["rally"]);
   fns.bottomChromeTextureKey.mockReturnValue("chrome");
   fns.playerBodyRadius.mockReturnValue(14);
   fns.maxPlayerObstacleOverlapPx.mockReturnValue(0);
@@ -330,7 +332,12 @@ describe("buildApi", () => {
     expect(api.getLivingEnemyPositions()).toEqual([]);
     api.resetCombatTally();
     expect(api.getCombatTally()).toEqual({});
-    expect(api.getCastTally()).toEqual({ casts: {}, healed: 0, bySource: {} });
+    expect(api.getCastTally()).toEqual({
+      casts: {},
+      healed: 0,
+      bySource: {},
+      taken: { damage: 0, hits: 0, blocked: 0 },
+    });
     expect(api.getSpellCastState()).toEqual({
       activeSpellId: null,
       phase: null,
@@ -345,6 +352,7 @@ describe("buildApi", () => {
     expect(api.isUiButtonPressed("combat-atk")).toBe(false);
     expect(api.getAutoAttackEnabled()).toBe(false);
     api.setAutoAttackEnabled(false);
+    expect(api.useReadyGearActives()).toEqual([]);
     expect(api.getDefenseWallHp()).toBe(0);
     expect(api.e2eBottomChromeTextureKey()).toBeNull();
     expect(api.getPlayerPosition()).toEqual({ x: 0, y: 0 });
@@ -466,6 +474,7 @@ describe("buildApi", () => {
     expect(game.defenseMethods.setAutoAttackEnabled).toHaveBeenCalledWith(
       false,
     );
+    expect(api.useReadyGearActives()).toEqual(["rally"]);
     expect(api.getDefenseWallHp()).toBe(80);
     expect(api.e2eBottomChromeTextureKey()).toBe("chrome");
     expect(api.getPlayerPosition()).toEqual({ x: 10, y: 20 });

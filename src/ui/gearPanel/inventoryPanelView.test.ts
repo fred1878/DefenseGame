@@ -3,9 +3,9 @@ import { sellValue, resolveItem } from "../../gear/itemStats";
 import {
   inventoryPanelCtx as ctx,
   owned,
+  panelCatalog,
+  panelLoot,
   panelSave,
-  shippedCatalog,
-  shippedLoot,
 } from "../../test/gearPanelFixture";
 import { DG_THEME } from "../theme/dgTheme";
 import { createGearPanelState, type GearPanelState } from "./gearPanelLogic";
@@ -16,17 +16,19 @@ const st = (o: Partial<GearPanelState> = {}): GearPanelState => ({
   ...o,
 });
 
+const legendary = panelCatalog.uniques.emberbrand;
+
 describe("inventoryView", () => {
   it("lays out an empty inventory", () => {
     const v = inventoryView(ctx, panelSave(3, 77), st());
     expect(v).toMatchObject({
       title: "Inventory",
-      subtitle: `Night 3 · 0/${shippedLoot.inventoryCapacity} items in bag`,
+      subtitle: `Night 3 · 0/${panelLoot.inventoryCapacity} items in bag`,
       gold: "77g",
       gearCount: "0",
       consumableCount: "0",
       heroCaption: "Hero · Night 3",
-      bagLabel: `Bag · 0/${shippedLoot.inventoryCapacity}`,
+      bagLabel: `Bag · 0/${panelLoot.inventoryCapacity}`,
       sortLabel: "Slot",
       page: 0,
       pages: 1,
@@ -43,7 +45,7 @@ describe("inventoryView", () => {
       ["sell", false, "Sell"],
     ]);
     expect(v.footnote.text).toBe(
-      `Tap a slot or bag item. Items sell for ${shippedLoot.sellBackPct}% of their value.`,
+      `Tap a slot or bag item. Items sell for ${panelLoot.sellBackPct}% of their value.`,
     );
   });
 
@@ -55,11 +57,11 @@ describe("inventoryView", () => {
     expect(v.tiles.filter((t) => t.key !== null)).toHaveLength(2);
     expect(v.tiles.find((t) => t.key === 5)?.selected).toBe(true);
     expect(v.tiles.find((t) => t.key === 5)?.info?.title).toBe(
-      resolveItem(shippedCatalog, sword)!.name,
+      resolveItem(panelCatalog, sword)!.name,
     );
-    const price = resolveItem(shippedCatalog, sword)!.price;
+    const price = resolveItem(panelCatalog, sword)!.price;
     expect(v.actions[1]!.label).toBe(
-      `Sell · ${sellValue(price, shippedLoot.sellBackPct)}g`,
+      `Sell · ${sellValue(price, panelLoot.sellBackPct)}g`,
     );
     expect(v.actions[0]).toMatchObject({ id: "equip", enabled: true });
     expect(v.detail?.compareTitle).toBe("Compared with equipped");
@@ -72,8 +74,7 @@ describe("inventoryView", () => {
       0,
       [
         owned(2, "steel_sword", {
-          rarity: "legendary",
-          itemLevel: 8,
+          itemLevel: legendary!.itemLevel,
           uniqueId: "emberbrand",
         }),
       ],
@@ -82,17 +83,17 @@ describe("inventoryView", () => {
     const v = inventoryView(ctx, s, st({ selectedUid: 2 }));
     const slot = v.slots.find((x) => x.slot === "meleeWeapon")!;
     expect(slot.selected).toBe(true);
-    expect(slot.tile?.color).toBe("#fb923c");
-    expect(slot.info?.title).toBe("Emberbrand");
+    expect(slot.tile?.color).toBe(
+      panelCatalog.rarities[legendary!.rarity].color,
+    );
+    expect(slot.info?.title).toBe(legendary!.name);
     expect(slot.info?.sections[0]?.fields[2]?.value).toBe(
       "Melee weapon (meleeWeapon)",
     );
     expect(v.actions[0]).toMatchObject({ id: "unequip", enabled: true });
     expect(v.detail?.compareTitle).toBe("If unequipped");
     expect(v.gearCount).toBe("0");
-    expect(v.detail?.info).toEqual([
-      "“Every swing leaves the air smouldering.”",
-    ]);
+    expect(v.detail?.info).toEqual([`“${legendary!.note}”`]);
   });
 
   it("pages a big bag", () => {
