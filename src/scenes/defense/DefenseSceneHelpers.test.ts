@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { formatDefenseHudText } from "./DefenseHudController";
 import { checkDefenseRunEnd } from "./DefenseNightEnd";
-import { DefenseWinHold, WIN_HOLD_MS } from "./DefenseWinHold";
+import { DefenseNightEndHold, NIGHT_END_HOLD_MS } from "./DefenseNightEndHold";
 import { endlessHudHeader } from "./DefenseEndlessSpawn";
 import type { DataStore } from "../../core/data/DataStore";
 
@@ -73,7 +73,7 @@ describe("checkDefenseRunEnd", () => {
     infiniteHp: false,
     spawnPlanComplete: false,
     livingEnemies: 1,
-    winHold: new DefenseWinHold(),
+    nightEndHold: new DefenseNightEndHold(),
     deltaMs: 16,
   });
 
@@ -89,15 +89,15 @@ describe("checkDefenseRunEnd", () => {
     };
     checkDefenseRunEnd(input);
     expect(onNightEnd).not.toHaveBeenCalled();
-    expect(input.winHold.active).toBe(true);
+    expect(input.nightEndHold.active).toBe(true);
     // The first frame already started the hold; stop one frame short.
-    const frames = WIN_HOLD_MS / 16;
+    const frames = NIGHT_END_HOLD_MS / 16;
     for (let i = 1; i < frames - 1; i++) checkDefenseRunEnd(input);
     expect(onNightEnd).not.toHaveBeenCalled();
     checkDefenseRunEnd(input);
     expect(onNightEnd).toHaveBeenCalledWith(true);
     expect(onEndlessEnd).not.toHaveBeenCalled();
-    expect(input.winHold.active).toBe(false);
+    expect(input.nightEndHold.active).toBe(false);
   });
 
   it("drops the hold if the night stops being clear", () => {
@@ -110,9 +110,9 @@ describe("checkDefenseRunEnd", () => {
       onEndlessEnd: vi.fn(),
     };
     checkDefenseRunEnd(input);
-    expect(input.winHold.active).toBe(true);
+    expect(input.nightEndHold.active).toBe(true);
     checkDefenseRunEnd({ ...input, livingEnemies: 1 });
-    expect(input.winHold.active).toBe(false);
+    expect(input.nightEndHold.active).toBe(false);
     expect(onNightEnd).not.toHaveBeenCalled();
   });
 
@@ -126,9 +126,45 @@ describe("checkDefenseRunEnd", () => {
       onNightEnd,
       onEndlessEnd: vi.fn(),
     };
-    const frames = WIN_HOLD_MS / 16;
+    const frames = NIGHT_END_HOLD_MS / 16;
     for (let i = 0; i < frames; i++) checkDefenseRunEnd(input);
     expect(onNightEnd).toHaveBeenCalledWith(true);
+  });
+
+  it("holds the loss screen a beat so the player's death is visible", () => {
+    const onNightEnd = vi.fn();
+    const input = {
+      ...base(),
+      playerHp: 0,
+      onNightEnd,
+      onEndlessEnd: vi.fn(),
+    };
+    checkDefenseRunEnd(input);
+    expect(onNightEnd).not.toHaveBeenCalled();
+    expect(input.nightEndHold.active).toBe(true);
+    const frames = NIGHT_END_HOLD_MS / 16;
+    for (let i = 1; i < frames - 1; i++) checkDefenseRunEnd(input);
+    expect(onNightEnd).not.toHaveBeenCalled();
+    checkDefenseRunEnd(input);
+    expect(onNightEnd).toHaveBeenCalledWith(false, "player");
+    expect(input.nightEndHold.active).toBe(false);
+  });
+
+  it("keeps the loss when the wave clears during the beat", () => {
+    const onNightEnd = vi.fn();
+    const input = {
+      ...base(),
+      playerHp: 0,
+      onNightEnd,
+      onEndlessEnd: vi.fn(),
+    };
+    checkDefenseRunEnd(input);
+    const cleared = { ...input, spawnPlanComplete: true, livingEnemies: 0 };
+    const frames = NIGHT_END_HOLD_MS / 16;
+    for (let i = 1; i < frames - 1; i++) checkDefenseRunEnd(cleared);
+    checkDefenseRunEnd(cleared);
+    expect(onNightEnd).toHaveBeenCalledTimes(1);
+    expect(onNightEnd).toHaveBeenCalledWith(false, "player");
   });
 
   it("does not use wall HP for endless runs", () => {
@@ -155,12 +191,14 @@ describe("checkDefenseRunEnd", () => {
 
   it("passes wall loss reason on campaign night end", () => {
     const onNightEnd = vi.fn();
-    checkDefenseRunEnd({
+    const input = {
       ...base(),
       wallHp: 0,
       onNightEnd,
       onEndlessEnd: vi.fn(),
-    });
+    };
+    const frames = NIGHT_END_HOLD_MS / 16;
+    for (let i = 0; i < frames; i++) checkDefenseRunEnd(input);
     expect(onNightEnd).toHaveBeenCalledWith(false, "wall");
   });
 });
