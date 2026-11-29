@@ -1,72 +1,81 @@
-import { uiPartKey } from "../../content/uiParts";
-import {
-  addUiFrame,
-  frameTouchButton,
-  hasUiPart,
-  setUiFrame,
-  skinRedCloseButton,
-} from "../layout/uiFrame";
-import { playUiSfx } from "../../audio/uiSfx";
 import type Phaser from "phaser";
-import { PALETTE } from "../theme/uiPalette";
-import { debugEconomyPolicy } from "../../debug/debugEconomy";
-import { DG_THEME as SHARED_THEME, themeInt } from "../theme/dgTheme";
+import { playUiSfx } from "../../audio/uiSfx";
 import { GAME } from "../../config";
 import { DAMAGE_NUMBER_FONT_FAMILY } from "../../config/damageNumbers";
-import type { SaveGame } from "../../core/save/saveTypes";
+import { debugEconomyPolicy } from "../../debug/debugEconomy";
 import { INPUT_MODALITY } from "../../input/inputModality";
 import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
+import type { SaveGame } from "../../core/save/saveTypes";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import {
-  branchPointsSpent,
+  attunementLabel,
+  effectLines,
+  lockLine,
+  nextRankLine,
+  nodeEffectLines,
+  nodeTag,
+  pactGateLines,
+  pactRankLabel,
+  pactTag,
+  rankLabel,
+  stationNumeral,
+} from "../../talents/talentText";
+import {
+  attunementOf,
+  attunementTier,
   canLearn,
   canResetTalents,
-  choiceTakenElsewhere,
+  createEmptyTalents,
+  earnedPacts,
   findTalent,
   learnTalent,
-  lockReason,
+  nodeAttunementGate,
   nodeState,
+  pactRank,
   pointsAvailable,
   pointsSpent,
   resetTalents,
+  talentParents,
   talentRank,
-  tierThreshold,
-  type TalentLocation,
+  treePointsSpent,
 } from "../../talents/talentLogic";
-import {
-  nextTierProgress,
-  pointsSubtitle,
-  rankLabel,
-  talentDescription,
-  talentDiffRows,
-  talentProcLines,
-  tierNumeral,
-} from "../../talents/talentText";
 import type {
   SaveTalents,
   TalentCatalog,
   TalentNodeState,
+  TalentPactDef,
+  TalentTreeDef,
 } from "../../talents/talentTypes";
+import { DG_THEME as SHARED_THEME, themeInt } from "../theme/dgTheme";
+import { type UiFrameName, uiPartKey } from "../../content/uiParts";
 import { uiIconFrame, type UiIconName } from "../icons/uiIcons";
+import {
+  addUiFrame,
+  frameTouchButton,
+  hasUiPart,
+  skinRedCloseButton,
+} from "../layout/uiFrame";
 import { ensureTalentIcons, talentIconKey } from "../talentPanel/talentIcons";
 import {
-  layoutTalentTree,
+  layoutPactRing,
+  layoutTalentBoard,
   TALENT_LAYOUT as L,
-  type TalentTreeLayout,
 } from "../talentPanel/talentPanelLayout";
 import { fitText } from "../gearPanel/dgPanelKit";
 import { createTouchButton } from "../touch/touchButton";
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
-import {
-  rerenderTextsWhenFontReady,
-  UI_FONT_FAMILY,
-  uiTextStyle,
-} from "../layout/uiTextStyle";
+import { rerenderTextsWhenFontReady, uiTextStyle } from "../layout/uiTextStyle";
 
 type Button = ReturnType<typeof createTouchButton>;
 
-/** "DG Theme" colours from the Figma file. */
-/** Talent panel palette, taken from the shared DG Theme (Figma variables). */
+type TalentTapRect = {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  onTap: () => void;
+};
+
 const DG = {
   abyss: themeInt("bgAbyss"),
   panel: themeInt("bgPanel"),
@@ -77,7 +86,6 @@ const DG = {
   steel: themeInt("borderSteel"),
   gold: themeInt("accentGold"),
   goldBright: themeInt("accentGoldBright"),
-  crimson: themeInt("accentCrimson"),
   arcane: themeInt("schoolArcane"),
   buy: themeInt("buttonBuy"),
   neutral: themeInt("buttonNeutral"),
@@ -86,83 +94,80 @@ const DG = {
   textMuted: SHARED_THEME.textMuted,
   goldText: SHARED_THEME.accentGold,
   goldBrightText: SHARED_THEME.accentGoldBright,
-  positive: SHARED_THEME.statePositive,
   arcaneText: SHARED_THEME.schoolArcane,
 } as const;
 
-const PIXEL_FONT = UI_FONT_FAMILY;
-const DISABLED_ALPHA = 0.45;
+const PIXEL_FONT = DAMAGE_NUMBER_FONT_FAMILY;
 
-type NodeView = {
-  loc: TalentLocation;
-  x: number;
-  y: number;
-  icon: Phaser.GameObjects.Image | null;
-  rank: Phaser.GameObjects.Text;
-  name: Phaser.GameObjects.Text;
-  note: Phaser.GameObjects.Text;
-  hit: Phaser.GameObjects.Rectangle;
-};
+/** Theme colours are ints; text styles want CSS. */
+function cssColor(c: string | number): string {
+  return typeof c === "number" ? `#${c.toString(16).padStart(6, "0")}` : c;
+}
+const DISABLED_ALPHA = 0.4;
+const REGISTRY_TREE = "talentTreeId";
 
-type BranchView = {
-  icon: Phaser.GameObjects.Image | null;
-  name: Phaser.GameObjects.Text;
-  spent: Phaser.GameObjects.Text;
-};
-
-type DiffView = {
-  label: Phaser.GameObjects.Text;
-  from: Phaser.GameObjects.Text;
-  to: Phaser.GameObjects.Text;
-  delta: Phaser.GameObjects.Text;
-};
-
-const STATE_RING: Record<TalentNodeState, { fill: number; stroke: number }> = {
-  locked: { fill: DG.slot, stroke: DG.iron },
-  available: { fill: DG.raised, stroke: DG.goldBright },
-  partial: { fill: DG.raised, stroke: DG.gold },
-  maxed: { fill: DG.selected, stroke: DG.gold },
+/** Ring per node state: fill, stroke, stroke width, glow. */
+const STATE_RING: Record<
+  TalentNodeState,
+  { fill: number; stroke: number; width: number; glow: boolean }
+> = {
+  rowLocked: { fill: DG.slot, stroke: DG.iron, width: 1, glow: false },
+  prereqLocked: { fill: DG.slot, stroke: DG.steel, width: 2, glow: false },
+  available: { fill: DG.raised, stroke: DG.goldBright, width: 3, glow: true },
+  partial: { fill: DG.raised, stroke: DG.gold, width: 3, glow: false },
+  maxed: { fill: DG.selected, stroke: DG.gold, width: 3, glow: false },
 };
 
 /**
- * Town overlay for the talent tree (Figma "Talent Tree" frame): three branch
- * columns of five tiers, gold connectors along learned paths, a detail panel
- * for the selected talent, and Learn / Reset.
+ * Talent screen: one tree per screen on a flat five-station board, a scrollable
+ * tree bar, the vigil strip, the node card, and the pact web.
+ *
+ * Nothing is bought but ranks: attunement and pacts are derived from the spend,
+ * and reset is always free.
  */
 export class TalentPanel {
   private readonly root: Phaser.GameObjects.Container;
   private readonly modal: ModalPanel;
   private readonly catalog: TalentCatalog;
-  private readonly layout: TalentTreeLayout;
   private readonly chrome: Phaser.GameObjects.Graphics;
-  private readonly tree: Phaser.GameObjects.Graphics;
-  private readonly pointsPill: Phaser.GameObjects.Text;
-  private readonly summary: Phaser.GameObjects.Text;
-  private readonly nodes: NodeView[] = [];
-  private readonly branches: BranchView[] = [];
-  private readonly detailName: Phaser.GameObjects.Text;
-  private readonly detailRank: Phaser.GameObjects.Text;
-  private readonly detailRankBg: Phaser.GameObjects.Graphics;
-  private readonly detailDesc: Phaser.GameObjects.Text;
-  private readonly diffs: DiffView[] = [];
-  private readonly procText: Phaser.GameObjects.Text;
-  private readonly tierLeft: Phaser.GameObjects.Text;
-  private readonly tierRight: Phaser.GameObjects.Text;
+  /** Pixel-art nine-slice frames shared with the gear panels, rebuilt per paint. */
+  private readonly frameLayer: Phaser.GameObjects.Container;
+  /**
+   * Tap zones live on their own top layer: nested inside the drawing layers
+   * they sit under the panel chrome in input order and never get the pointer.
+   */
+  private readonly barLayer: Phaser.GameObjects.Container;
+  private readonly boardLayer: Phaser.GameObjects.Container;
+  private readonly ringLayer: Phaser.GameObjects.Container;
+  private readonly sheetLayer: Phaser.GameObjects.Container;
+  private readonly navLayer: Phaser.GameObjects.Container;
+  private readonly boardBottom: number;
+  private readonly headerPill: Phaser.GameObjects.Text;
+  /** The vigil strip: remaining · spent · the tree's attunement tier. */
+  private readonly stripLeft: Phaser.GameObjects.Text;
+  private readonly stripMid: Phaser.GameObjects.Text;
+  private readonly stripRight: Phaser.GameObjects.Text;
   private readonly statusText: Phaser.GameObjects.Text;
-  private readonly pixelTexts: Phaser.GameObjects.Text[] = [];
   private readonly learnBtn: Button;
   private readonly resetBtn: Button;
   private readonly closeBtn: Button;
-  private readonly onTextureAdded = (): void => this.refreshIcons();
-  /** Pixel-art panel frames (itch UI parts) over the vector chrome. */
-  private readonly frames: Phaser.GameObjects.Container;
-  /** Branch header plates (crested when the branch has points). */
-  private readonly branchFrames: Phaser.GameObjects.Container;
-  private readonly branchPlates: Array<Phaser.GameObjects.NineSlice | null> =
-    [];
-  private selectedId: string;
+  private readonly pixelTexts: Phaser.GameObjects.Text[] = [];
+  private readonly onTextureAdded = (): void => this.scheduleRefresh();
+  /**
+   * Tap rectangles rebuilt with every paint. Taps are hit-tested here against
+   * the pointer instead of by Phaser objects: invisible zones inside the modal
+   * container never receive pointer events, so no node or chip was clickable.
+   */
+  private readonly taps = new Map<string, TalentTapRect>();
+  private view: "tree" | "pacts" = "tree";
+  private selectedTreeId: string;
+  private selectedNodeId: string;
+  private selectedPactId: string;
   private resetArmed = false;
+  private pressedTapId: string | null = null;
+  private pressedPointerId: number | null = null;
   private tornDown = false;
+  private repaintQueued = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -172,59 +177,81 @@ export class TalentPanel {
     catalog: TalentCatalog = getTalentCatalog(),
   ) {
     this.catalog = catalog;
-    this.layout = layoutTalentTree(catalog, GAME.width, GAME.height);
     const modal = openModalPanel(scene, {
       token: INPUT_MODALITY.townTalents,
       dimColor: DG.abyss,
       dimAlpha: 0.97,
     });
-    const root = modal.root;
-    this.root = root;
+    this.root = modal.root;
     this.modal = modal;
+    scene.input.on("pointerdown", this.onPointerDown);
+    scene.input.on("pointerup", this.onPointerUp);
+    scene.input.on("pointercancel", this.onPointerCancel);
     playUiSfx(scene, "panelOpen");
 
     this.chrome = scene.add.graphics();
-    this.tree = scene.add.graphics();
-    this.frames = scene.add.container(0, 0);
-    this.branchFrames = scene.add.container(0, 0);
-    root.add([this.chrome, this.frames, this.tree, this.branchFrames]);
-    this.drawChrome();
+    this.frameLayer = scene.add.container(0, 0);
+    this.barLayer = scene.add.container(0, 0);
+    this.boardLayer = scene.add.container(0, 0);
+    this.ringLayer = scene.add.container(0, 0);
+    this.sheetLayer = scene.add.container(0, 0);
+    this.navLayer = scene.add.container(0, 0);
+    this.root.add([
+      this.chrome,
+      this.frameLayer,
+      this.barLayer,
+      this.boardLayer,
+      this.ringLayer,
+      this.navLayer,
+      this.sheetLayer,
+    ]);
+    this.boardBottom = layoutTalentBoard(
+      catalog,
+      GAME.width,
+      GAME.height,
+    ).boardBottom;
 
-    const W = GAME.width;
-    const headerMid = L.headerY + L.headerH / 2;
-    const emblemX = L.pad + 42;
-    const emblemKey = uiIconFrame(scene, "star", 26);
-    if (emblemKey) {
-      root.add(
-        scene.add
-          .image(emblemX, headerMid, emblemKey.key, emblemKey.frame)
-          .setDisplaySize(26, 26)
-          .setTint(DG.goldBright),
-      );
-    }
-    this.text(L.pad + 84, headerMid - 14, "Talents", 32, DG.text, true)
+    const midY = L.headerY + L.headerH / 2;
+    // Same header card as the gear panels: emblem, Pixelify title, vigil pill,
+    // red enamel close.
+    this.text(L.pad + 56, midY, "Talents", 24, DG.text, true)
       .setOrigin(0, 0.5)
       .setFontStyle("bold");
-    this.text(
-      L.pad + 84,
-      headerMid + 16,
-      pointsSubtitle(catalog.config),
-      13,
-      DG.textMuted,
-    ).setOrigin(0, 0.5);
-    this.pointsPill = this.text(
-      W - L.pad - 16 - 40 - 12 - 48,
-      headerMid,
+    const stripMid = L.stripY + L.stripH / 2;
+    this.stripLeft = this.text(
+      L.pad + 14,
+      stripMid,
       "",
-      16,
+      12,
+      DG.textSecondary,
+    ).setOrigin(0, 0.5);
+    this.stripMid = this.text(
+      GAME.width / 2,
+      stripMid,
+      "",
+      12,
+      DG.textMuted,
+    ).setOrigin(0.5, 0.5);
+    this.stripRight = this.text(
+      GAME.width - L.pad - 14,
+      stripMid,
+      "",
+      12,
+      DG.goldText,
+    ).setOrigin(1, 0.5);
+    this.headerPill = this.text(
+      420,
+      midY,
+      "",
+      13,
       DG.goldBrightText,
       true,
     ).setOrigin(0.5);
     this.closeBtn = createTouchButton(
       scene,
-      W - L.pad - 16 - 20,
-      headerMid,
-      "✕",
+      GAME.width - L.pad - 20,
+      midY,
+      "",
       () => this.destroy(),
       {
         width: 40,
@@ -237,157 +264,12 @@ export class TalentPanel {
         activateOn: "pointerup",
       },
     );
-    root.add(this.closeBtn.container);
+    skinRedCloseButton(scene, this.closeBtn.container, 44);
+    this.root.add(this.closeBtn.container);
 
-    // Points bar: summary + legend.
-    const pbMid = L.pointsY + L.pointsH / 2;
-    this.summary = this.text(
-      L.pad + 24,
-      pbMid,
-      "",
-      12,
-      DG.textSecondary,
-    ).setOrigin(0, 0.5);
-    const legend: Array<[string, number, number]> = [
-      ["Learned", DG.gold, DG.raised],
-      ["Available", DG.goldBright, DG.raised],
-      ["Locked", DG.iron, DG.slot],
-    ];
-    let lx = W - L.pad - 24;
-    // Legend dots above the points-bar frame.
-    const dots = scene.add.graphics();
-    root.add(dots);
-    for (const [label, stroke, fill] of [...legend].reverse()) {
-      const t = this.text(lx, pbMid, label, 12, DG.textSecondary);
-      t.setOrigin(1, 0.5);
-      lx -= Math.ceil(t.width || label.length * 6.5) + 8;
-      dots.fillStyle(fill, 1).fillCircle(lx - 5, pbMid, 5);
-      dots.lineStyle(2, stroke, 1).strokeCircle(lx - 5, pbMid, 5);
-      lx -= 24;
-    }
-
-    // Branch headers.
-    const headY = L.treeY + L.treePad;
-    catalog.branches.forEach((b, i) => {
-      const cx = this.layout.branchCenters[i]!;
-      const branchIcon = uiIconFrame(scene, b.icon as UiIconName, 16);
-      let icon: Phaser.GameObjects.Image | null = null;
-      if (branchIcon) {
-        icon = scene.add
-          .image(0, 0, branchIcon.key, branchIcon.frame)
-          .setDisplaySize(16, 16)
-          .setTint(PALETTE.parchment);
-        root.add(icon);
-      }
-      const view: BranchView = {
-        icon,
-        name: this.text(0, headY + 17, b.name, 16, DG.text, true).setOrigin(
-          0,
-          0.5,
-        ),
-        spent: this.text(cx, headY + 37, "", 12, DG.goldText).setOrigin(0.5),
-      };
-      this.layoutBranchHeader(view, cx, headY, b.name, "");
-      this.branches.push(view);
-    });
-
-    // Tier labels.
-    this.layout.tierRowTops.forEach((top, t) => {
-      const gx = L.pad + L.treePad + L.gutterW / 2;
-      this.text(gx, top + 26, tierNumeral(t), 16, DG.goldText, true)
-        .setOrigin(0.5)
-        .setFontStyle("bold");
-      this.text(
-        gx,
-        top + 44,
-        `${tierThreshold(catalog, t)} pts`,
-        12,
-        DG.textSecondary,
-      ).setOrigin(0.5);
-    });
-
-    // Nodes.
-    for (const slot of this.layout.nodes) {
-      const loc = findTalent(catalog, slot.id)!;
-      const hit = scene.add
-        .rectangle(slot.x, slot.y + 20, 72, 100, PALETTE.black, 0)
-        .setInteractive();
-      hit.on("pointerup", () => this.select(slot.id));
-      root.add(hit);
-      this.nodes.push({
-        loc,
-        x: slot.x,
-        y: slot.y,
-        icon: null,
-        hit,
-        rank: this.text(slot.x, slot.y + L.orbR, "", 12, DG.text, true)
-          .setOrigin(0.5)
-          .setFontStyle("bold"),
-        name: this.text(
-          slot.x,
-          slot.y + L.orbR + 14,
-          loc.node.name,
-          12,
-          DG.text,
-          false,
-          { align: "center", wordWrap: { width: 74 } },
-        ).setOrigin(0.5, 0),
-        note: this.text(
-          slot.x,
-          slot.y + L.orbR + 42,
-          "",
-          12,
-          DG.textSecondary,
-        ).setOrigin(0.5, 0),
-      });
-    }
-
-    // Detail panel.
-    const dx = L.pad + 16;
-    const dy = this.layout.detailY + 14;
-    this.detailName = this.text(dx, dy, "", 24, DG.text, true)
-      .setOrigin(0, 0)
-      .setFontStyle("bold");
-    this.detailRankBg = scene.add.graphics();
-    root.add(this.detailRankBg);
-    this.detailRank = this.text(
-      W - L.pad - 16,
-      dy + 14,
-      "",
-      16,
-      DG.goldBrightText,
-      true,
-    ).setOrigin(1, 0.5);
-    this.detailDesc = this.text(dx, dy + 34, "", 13, DG.textSecondary, false, {
-      wordWrap: { width: W - 2 * L.pad - 32 },
-    });
-    for (let i = 0; i < 2; i++) {
-      const y = dy + 78 + i * 20;
-      this.diffs.push({
-        label: this.text(dx, y, "", 13, DG.textSecondary),
-        from: this.text(W - L.pad - 150, y, "", 13, DG.textMuted).setOrigin(
-          1,
-          0,
-        ),
-        to: this.text(W - L.pad - 80, y, "", 13, DG.positive).setOrigin(1, 0),
-        delta: this.text(W - L.pad - 16, y, "", 12, DG.positive).setOrigin(
-          1,
-          0,
-        ),
-      });
-    }
-    this.procText = this.text(dx, dy + 78, "", 12, DG.textSecondary);
-    this.tierLeft = this.text(dx, dy + 122, "", 12, DG.textSecondary);
-    this.tierRight = this.text(
-      W - L.pad - 16,
-      dy + 122,
-      "",
-      12,
-      DG.arcaneText,
-    ).setOrigin(1, 0);
     this.statusText = this.text(
-      W / 2,
-      this.layout.actionY - L.actionH / 2 - 14,
+      GAME.width / 2,
+      L.actionLabelY,
       "",
       12,
       DG.goldBrightText,
@@ -395,19 +277,18 @@ export class TalentPanel {
       { align: "center" },
     ).setOrigin(0.5);
 
-    // Action bar.
-    const bw = (W - 2 * L.pad - 12) / 2;
+    const bw = (GAME.width - 2 * L.pad - 12) / 2;
     this.learnBtn = createTouchButton(
       scene,
       L.pad + bw / 2,
-      this.layout.actionY,
+      L.actionCenterY,
       "",
       () => this.learn(),
       {
         width: bw,
         height: L.actionH,
         depth: 501,
-        fontSize: "18px",
+        fontSize: "16px",
         fillColor: DG.buy,
         strokeColor: DG.goldBright,
         tapPadding: 4,
@@ -416,31 +297,48 @@ export class TalentPanel {
     );
     this.resetBtn = createTouchButton(
       scene,
-      W - L.pad - bw / 2,
-      this.layout.actionY,
+      GAME.width - L.pad - bw / 2,
+      L.actionCenterY,
       "",
       () => this.reset(),
       {
         width: bw,
         height: L.actionH,
         depth: 501,
-        fontSize: "18px",
+        fontSize: "16px",
         fillColor: DG.neutral,
         strokeColor: DG.steel,
         tapPadding: 4,
         activateOn: "pointerup",
       },
     );
-    root.add([this.learnBtn.container, this.resetBtn.container]);
-    frameTouchButton(scene, this.learnBtn.container, "btnDark", bw, L.actionH);
-    frameTouchButton(scene, this.resetBtn.container, "btnDark", bw, L.actionH);
-    frameTouchButton(scene, this.closeBtn.container, "btn", 44, 40);
-    skinRedCloseButton(scene, this.closeBtn.container);
+    // Frame the actions like the gear panels' buttons (learn = green, reset = neutral).
+    frameTouchButton(scene, this.learnBtn.container, "btnGreen", bw, L.actionH);
+    frameTouchButton(scene, this.resetBtn.container, "btn", bw, L.actionH);
+    this.root.add([this.learnBtn.container, this.resetBtn.container]);
 
-    this.selectedId = this.defaultSelection();
+    const remembered = scene.registry.get(REGISTRY_TREE);
+    // A stub tree has no nodes: open on a tree that has something to read.
+    const filled = catalog.trees.filter((t) => t.nodes.length > 0);
+    const rememberedTree = catalog.trees.find((t) => t.id === remembered);
+    const firstTree =
+      rememberedTree && rememberedTree.nodes.length > 0
+        ? rememberedTree
+        : (filled[0] ?? catalog.trees[0]!);
+    this.selectedTreeId = firstTree.id;
+    this.selectedNodeId =
+      firstTree.nodes.find((n) => n.station === 1)?.id ??
+      firstTree.nodes[0]?.id ??
+      "";
+    this.selectedPactId = catalog.pacts[0]?.id ?? "";
+
     ensureTalentIcons(scene);
     scene.textures.on("addtexture", this.onTextureAdded);
-    this.loadPixelFont();
+    rerenderTextsWhenFontReady(
+      `700 16px "${PIXEL_FONT}"`,
+      () => (this.tornDown ? [] : this.pixelTexts),
+      () => this.refresh(),
+    );
     this.refresh();
   }
 
@@ -449,7 +347,7 @@ export class TalentPanel {
     y: number,
     value: string,
     size: number,
-    color: string,
+    color: string | number,
     pixel = false,
     extra: Phaser.Types.GameObjects.Text.TextStyle = {},
   ): Phaser.GameObjects.Text {
@@ -459,7 +357,7 @@ export class TalentPanel {
       value,
       uiTextStyle(this.scene, {
         fontSize: `${size}px`,
-        color,
+        color: cssColor(color),
         ...(pixel ? { fontFamily: PIXEL_FONT } : {}),
         ...extra,
       }),
@@ -469,142 +367,879 @@ export class TalentPanel {
     return t;
   }
 
-  /** Re-render Pixelify titles once the web font is ready (index.html @font-face). */
-  private loadPixelFont(): void {
-    rerenderTextsWhenFontReady(
-      `700 16px "${DAMAGE_NUMBER_FONT_FAMILY}"`,
-      () => (this.tornDown ? [] : this.pixelTexts),
-      () => this.refresh(),
+  private talents(): SaveTalents {
+    return this.getSave().talents ?? createEmptyTalents(this.catalog);
+  }
+
+  private tree(): TalentTreeDef {
+    return (
+      this.catalog.trees.find((t) => t.id === this.selectedTreeId) ??
+      this.catalog.trees[0]!
     );
+  }
+
+  private scheduleRefresh(): void {
+    if (this.repaintQueued || this.tornDown) return;
+    this.repaintQueued = true;
+    this.scene.time.delayedCall(0, () => {
+      this.repaintQueued = false;
+      if (!this.tornDown) this.refresh();
+    });
+  }
+
+  // ---------------------------------------------------------------- drawing
+
+  private tap(
+    id: string,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    onTap: () => void,
+  ): void {
+    this.taps.set(id, { x, y, w, h, onTap });
+  }
+
+  /** Tap rect under a panel-space point, first registration wins. */
+  private tapAt(x: number, y: number): string | null {
+    for (const [id, tap] of this.taps) {
+      if (
+        x >= tap.x - tap.w / 2 &&
+        x <= tap.x + tap.w / 2 &&
+        y >= tap.y - tap.h / 2 &&
+        y <= tap.y + tap.h / 2
+      ) {
+        return id;
+      }
+    }
+    return null;
+  }
+
+  /** Which target a panel-space point hits, or null for a miss (also used by tests). */
+  tapTargetAt(x: number, y: number): string | null {
+    return this.tapAt(x, y);
+  }
+
+  private readonly onPointerDown = (pointer: Phaser.Input.Pointer): void => {
+    this.pressedTapId = this.tornDown ? null : this.tapAt(pointer.x, pointer.y);
+    this.pressedPointerId = this.pressedTapId === null ? null : pointer.id;
+  };
+
+  private readonly onPointerUp = (pointer: Phaser.Input.Pointer): void => {
+    const pressedTap = this.pressedTapId;
+    const pressedPointer = this.pressedPointerId;
+    this.pressedTapId = null;
+    this.pressedPointerId = null;
+    // A tap is a press and a release on the same target by the same pointer, so
+    // a drag that ends over a node does not select it.
+    if (this.tornDown || pressedTap === null || pressedPointer !== pointer.id)
+      return;
+    if (this.tapAt(pointer.x, pointer.y) !== pressedTap) return;
+    this.taps.get(pressedTap)?.onTap();
+  };
+
+  private readonly onPointerCancel = (): void => {
+    this.pressedTapId = null;
+    this.pressedPointerId = null;
+  };
+
+  /** Nine-slice frame into `layer`; false when the part has not loaded. */
+  private frame(
+    layer: Phaser.GameObjects.Container,
+    name: UiFrameName,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): boolean {
+    const ns = addUiFrame(this.scene, name, x, y, w, h);
+    if (ns) layer.add(ns);
+    return !!ns;
   }
 
   private drawChrome(): void {
     const g = this.chrome;
     const W = GAME.width;
+    g.clear();
+    g.fillGradientStyle(0x1b1511, 0x1b1511, 0x0a0807, 0x0a0807, 1);
+    g.fillRect(0, 0, W, GAME.height);
+    this.clearLayer(this.frameLayer);
+    this.taps.clear();
+    const inner = W - 2 * L.pad;
+    // The shared DG frame art carries the border and fill; the vector box is
+    // only the fallback for a cold texture cache.
     const panel = (
-      x: number,
+      name: UiFrameName,
       y: number,
-      w: number,
       h: number,
-      r: number,
       fill: number,
       stroke: number,
-      sw = 1.5,
+      r = 12,
+      sw = 1,
     ) => {
-      g.fillStyle(fill, 1).fillRoundedRect(x, y, w, h, r);
-      g.lineStyle(sw, stroke, 1).strokeRoundedRect(x, y, w, h, r);
+      if (this.frame(this.frameLayer, name, L.pad, y, inner, h)) return;
+      g.fillStyle(fill, 1).fillRoundedRect(L.pad, y, inner, h, r);
+      g.lineStyle(sw, stroke, 1).strokeRoundedRect(L.pad, y, inner, h, r);
     };
-    const inner = W - 2 * L.pad;
-    const cy = L.headerY + L.headerH / 2;
-    const pillCx0 = W - L.pad - 16 - 40 - 12 - 48;
-    if (hasUiPart(this.scene, "da-frame-ornate")) {
-      // Mockup chrome: gradient backdrop, Dark Ages frames, Gothic oval emblem.
-      g.fillGradientStyle(0x1b1511, 0x1b1511, 0x0f0c0a, 0x0f0c0a, 1);
-      g.fillRect(0, 0, W, GAME.height * 0.45);
-      g.fillGradientStyle(0x0f0c0a, 0x0f0c0a, 0x0a0807, 0x0a0807, 1);
-      g.fillRect(0, GAME.height * 0.45, W, GAME.height * 0.55);
-      const add = (
-        name: Parameters<typeof addUiFrame>[1],
-        x: number,
-        y: number,
-        w: number,
-        h: number,
-      ) => {
-        const ns = addUiFrame(this.scene, name, x, y, w, h);
-        if (ns) this.frames.add(ns);
-      };
-      add("ornate", L.pad, L.headerY, inner, L.headerH);
-      add("dark", pillCx0 - 46, cy - 18, 92, 36);
-      add("bar", L.pad, L.pointsY, inner, L.pointsH);
-      add("dark", L.pad, L.treeY, inner, this.layout.treeBottom - L.treeY);
-      add("dark", L.pad, this.layout.detailY, inner, L.detailH);
-      g.fillStyle(0x2a211a, 1).fillEllipse(L.pad + 42, cy, 34, 42);
-      if (hasUiPart(this.scene, "gp-oval")) {
-        this.frames.add(
-          this.scene.add
-            .image(L.pad + 42, cy, uiPartKey("gp-oval"))
-            .setDisplaySize(50, 61),
-        );
+    panel("ornate", L.headerY, L.headerH, DG.panel, DG.gold, 14, 1.5);
+    panel("plate", L.stripY, L.stripH, DG.slot, DG.iron, 10, 1);
+    panel(
+      "dark",
+      L.boardY - 8,
+      this.boardBottom - L.boardY + 16,
+      0x1b1511,
+      DG.iron,
+      14,
+      1,
+    );
+    panel("btn", L.navY, L.navH, DG.panel, DG.iron, 12, 1);
+    panel("dark", L.detailY, L.detailH, DG.raised, DG.arcane, 12, 2);
+
+    // Header emblem and vigil pill, matching `DgKit.header`.
+    const midY = L.headerY + L.headerH / 2;
+    if (hasUiPart(this.scene, "gp-oval")) {
+      this.frameLayer.add(
+        this.scene.add
+          .image(L.pad + 30, midY, uiPartKey("gp-oval"))
+          .setDisplaySize(40, 48),
+      );
+    }
+    this.layerIcon(
+      this.frameLayer,
+      L.pad + 30,
+      midY,
+      "sparkles",
+      18,
+      DG.goldBright,
+    );
+    const pillW = 100;
+    const pillH = L.headerH - 16;
+    if (
+      !this.frame(this.frameLayer, "dark", 370, L.headerY + 8, pillW, pillH)
+    ) {
+      g.fillStyle(DG.slot, 1).fillRoundedRect(
+        370,
+        L.headerY + 8,
+        pillW,
+        pillH,
+        10,
+      );
+      g.lineStyle(1, DG.gold, 1).strokeRoundedRect(
+        370,
+        L.headerY + 8,
+        pillW,
+        pillH,
+        10,
+      );
+    }
+  }
+
+  private clearLayer(layer: Phaser.GameObjects.Container): void {
+    for (const child of layer.list.slice()) child.destroy();
+    layer.removeAll(false);
+  }
+
+  private add(
+    layer: Phaser.GameObjects.Container,
+    obj: Phaser.GameObjects.GameObject,
+  ): void {
+    layer.add(obj);
+  }
+
+  private layerText(
+    layer: Phaser.GameObjects.Container,
+    x: number,
+    y: number,
+    value: string,
+    size: number,
+    color: string | number,
+    extra: Phaser.Types.GameObjects.Text.TextStyle = {},
+  ): Phaser.GameObjects.Text {
+    const t = this.scene.add.text(
+      x,
+      y,
+      value,
+      uiTextStyle(this.scene, {
+        fontSize: `${size}px`,
+        color: cssColor(color),
+        ...extra,
+      }),
+    );
+    this.add(layer, t);
+    return t;
+  }
+
+  private layerIcon(
+    layer: Phaser.GameObjects.Container,
+    x: number,
+    y: number,
+    icon: string,
+    size: number,
+    tint: number,
+    alpha = 1,
+  ): Phaser.GameObjects.Image | null {
+    const frame = uiIconFrame(this.scene, icon as UiIconName, size);
+    if (!frame) return null;
+    const img = this.scene.add
+      .image(x, y, frame.key, frame.frame)
+      .setDisplaySize(size, size)
+      .setTint(tint)
+      .setAlpha(alpha);
+    this.add(layer, img);
+    return img;
+  }
+
+  // ------------------------------------------------------------- tree views
+
+  private buildBar(talents: SaveTalents): void {
+    this.clearLayer(this.barLayer);
+    const attunement = new Map(
+      attunementOf(this.catalog, talents).map((a) => [a.treeId, a]),
+    );
+    const total = this.catalog.trees.length;
+    const step = Math.min(
+      L.chipW + L.chipGap,
+      (GAME.width - 2 * L.pad) / total,
+    );
+    this.catalog.trees.forEach((tree, i) => {
+      const w = step - L.chipGap;
+      const x = L.pad + i * step;
+      const selected = tree.id === this.selectedTreeId;
+      const spent = treePointsSpent(talents, tree);
+      if (
+        !this.frame(
+          this.barLayer,
+          selected ? "ornate" : "dark",
+          x,
+          L.barY,
+          w,
+          L.barH,
+        )
+      ) {
+        const g = this.scene.add.graphics();
+        g.fillStyle(selected ? DG.selected : DG.slot, 1);
+        g.fillRoundedRect(x, L.barY, w, L.barH, 10);
+        g.lineStyle(selected ? 2 : 1, selected ? DG.goldBright : DG.iron, 1);
+        g.strokeRoundedRect(x, L.barY, w, L.barH, 10);
+        this.add(this.barLayer, g);
       }
+      // Seven chips leave ~65px each: shrink the name and clip it to the chip.
+      const compact = total > 4;
+      const name = this.layerText(
+        this.barLayer,
+        x + 10,
+        L.barY + 8,
+        "",
+        compact ? 11 : 14,
+        selected ? DG.goldBrightText : DG.textSecondary,
+        { fontFamily: PIXEL_FONT },
+      );
+      fitText(name, tree.name, w - 16);
+      const tier = attunement.get(tree.id);
+      this.layerText(
+        this.barLayer,
+        x + 10,
+        L.barY + 26,
+        tree.nodes.length === 0
+          ? "SOON"
+          : compact
+            ? `${spent} · ${tier ? `${tier.tier}/${tier.maxTier}` : "0/3"}`
+            : `${spent} PTS · ${tier ? `${tier.tier}/${tier.maxTier}` : "0/3"}`,
+        compact ? 9 : 10,
+        selected ? DG.goldText : DG.textMuted,
+      );
+      this.tap(
+        `tree-${tree.id}`,
+        x + w / 2,
+        L.barY + L.barH / 2,
+        w,
+        L.barH,
+        () => this.selectTree(tree.id),
+      );
+    });
+  }
+
+  private buildBoard(talents: SaveTalents): void {
+    this.clearLayer(this.boardLayer);
+    this.clearLayer(this.ringLayer);
+    const tree = this.tree();
+    const layout = layoutTalentBoard(this.catalog, GAME.width, GAME.height);
+    const ids = new Set(tree.nodes.map((n) => n.id));
+
+    // Connectors first: everything below draws over them.
+    const links = this.scene.add.graphics();
+    for (const c of layout.connectors) {
+      if (!ids.has(c.childId) || !ids.has(c.parentId)) continue;
+      const lit =
+        talentRank(talents, c.parentId) > 0 &&
+        talentRank(talents, c.childId) > 0;
+      links.lineStyle(lit ? 2.5 : 1.5, lit ? DG.gold : DG.iron, lit ? 1 : 0.7);
+      links.beginPath();
+      links.moveTo(c.points[0]!.x, c.points[0]!.y);
+      for (const p of c.points.slice(1)) links.lineTo(p.x, p.y);
+      links.strokePath();
+    }
+    this.add(this.boardLayer, links);
+
+    // Station numerals down the gutter.
+    layout.stationCentersY.forEach((y, i) => {
+      this.layerText(
+        this.boardLayer,
+        L.pad + 14,
+        y,
+        stationNumeral(i + 1),
+        12,
+        DG.textMuted,
+        { fontFamily: PIXEL_FONT },
+      ).setOrigin(0.5);
+    });
+
+    // A name may use the gap to its nearest neighbour in the same station row:
+    // a five-wide row leaves about one column per name, so a longer name is
+    // cut rather than run into the name beside it.
+    const labelW = new Map<string, number>();
+    for (const station of new Set(tree.nodes.map((n) => n.station))) {
+      const row = tree.nodes
+        .filter((n) => n.station === station)
+        .map((n) => ({
+          id: n.id,
+          x: layout.nodes.find((l) => l.id === n.id)?.x,
+        }))
+        .filter((n): n is { id: string; x: number } => typeof n.x === "number")
+        .sort((a, b) => a.x - b.x);
+      row.forEach((node, i) => {
+        const left = i > 0 ? node.x - row[i - 1]!.x : Number.POSITIVE_INFINITY;
+        const right =
+          i < row.length - 1
+            ? row[i + 1]!.x - node.x
+            : Number.POSITIVE_INFINITY;
+        labelW.set(
+          node.id,
+          Math.max(56, Math.min(left, right, L.nodeStep) - 6),
+        );
+      });
+    }
+
+    for (const node of tree.nodes) {
+      const slot = layout.nodes.find((n) => n.id === node.id);
+      if (!slot) continue;
+      const loc = { tree, node };
+      const state = nodeState(this.catalog, talents, loc);
+      const ring = STATE_RING[state];
+      const selected = node.id === this.selectedNodeId;
+      const g = this.scene.add.graphics();
+      if (ring.glow) {
+        g.fillStyle(DG.goldBright, 0.16).fillCircle(slot.x, slot.y, L.orbR + 7);
+      }
+      g.fillStyle(ring.fill, 1).fillCircle(slot.x, slot.y, L.orbR);
+      g.lineStyle(ring.width, ring.stroke, 1);
+      g.strokeCircle(slot.x, slot.y, L.orbR);
+      if (selected) {
+        g.lineStyle(2, DG.arcane, 1).strokeCircle(slot.x, slot.y, L.orbR + 7);
+      }
+      this.add(this.boardLayer, g);
+
+      const dim =
+        state === "rowLocked" ? 0.3 : state === "prereqLocked" ? 0.4 : 1;
+      const iconKey = talentIconKey(node.icon);
+      if (this.scene.textures.exists(iconKey)) {
+        const img = this.scene.add
+          .image(slot.x, slot.y - 3, iconKey)
+          .setDisplaySize(26, 26)
+          .setAlpha(dim);
+        this.add(this.boardLayer, img);
+      }
+      const rank = talentRank(talents, node.id);
+      const pillW = 32;
+      g.fillStyle(state === "rowLocked" ? DG.slot : DG.abyss, 1);
+      g.fillRoundedRect(slot.x - pillW / 2, slot.y + L.orbR - 9, pillW, 18, 8);
+      g.lineStyle(1, state === "rowLocked" ? DG.iron : DG.gold, 1);
+      g.strokeRoundedRect(
+        slot.x - pillW / 2,
+        slot.y + L.orbR - 9,
+        pillW,
+        18,
+        8,
+      );
+      this.layerText(
+        this.boardLayer,
+        slot.x,
+        slot.y + L.orbR,
+        `${rank}/${node.maxRank}`,
+        11,
+        state === "maxed" ? DG.goldBrightText : DG.text,
+        { fontFamily: PIXEL_FONT, align: "center" },
+      ).setOrigin(0.5);
+      const label = this.layerText(
+        this.boardLayer,
+        slot.x,
+        slot.y + L.orbR + 16,
+        node.name,
+        11,
+        state === "available"
+          ? DG.goldBrightText
+          : state === "rowLocked"
+            ? DG.textMuted
+            : DG.textSecondary,
+        { align: "center", fontFamily: PIXEL_FONT },
+      ).setOrigin(0.5, 0);
+      // One line, cut to a column's width: a full station row can put two long
+      // names side by side, and shorter names keep both readable.
+      fitText(label, node.name, labelW.get(node.id) ?? L.nodeStep);
+      // Keep the name inside the board even on the outermost columns.
+      const half = Math.max((label.width || 0) / 2, 28);
+      label.x = Math.min(
+        Math.max(slot.x, L.pad + half),
+        GAME.width - L.pad - half,
+      );
+
+      this.tap(`node-${node.id}`, slot.x, slot.y + 8, 76, 96, () =>
+        this.selectNode(node.id),
+      );
+    }
+  }
+
+  private buildPacts(talents: SaveTalents): void {
+    this.clearLayer(this.boardLayer);
+    this.clearLayer(this.ringLayer);
+    const ring = layoutPactRing(this.catalog, GAME.width, L.navY);
+    const g = this.scene.add.graphics();
+    this.add(this.ringLayer, g);
+    const byId = new Map(this.catalog.pacts.map((p) => [p.id, p]));
+    for (const chord of ring.chords) {
+      const pact = byId.get(chord.pactId);
+      if (!pact) continue;
+      const rank = pactRank(this.catalog, talents, pact);
+      const bright =
+        treePointsSpent(
+          talents,
+          this.catalog.trees.find((t) => t.id === pact.trees[0])!,
+        ) > 0 ||
+        treePointsSpent(
+          talents,
+          this.catalog.trees.find((t) => t.id === pact.trees[1])!,
+        ) > 0;
+      const stroke = rank > 0 ? DG.gold : bright ? DG.steel : DG.iron;
+      const width = rank > 0 ? 2.5 : bright ? 1.5 : 1;
+      g.lineStyle(width, stroke, rank > 0 ? 1 : bright ? 0.9 : 0.5);
+      g.lineBetween(chord.from.x, chord.from.y, chord.to.x, chord.to.y);
+      // Gem: the pact's tap target.
+      const earned = rank > 0;
+      const selected = pact.id === this.selectedPactId;
+      g.fillStyle(earned ? DG.selected : DG.slot, 1);
+      g.fillCircle(chord.gem.x, chord.gem.y, L.gemR);
+      g.lineStyle(
+        selected ? 3 : 1.5,
+        selected ? DG.arcane : earned ? DG.goldBright : DG.steel,
+        1,
+      );
+      g.strokeCircle(chord.gem.x, chord.gem.y, L.gemR);
+      const icon = this.layerIcon(
+        this.ringLayer,
+        chord.gem.x,
+        chord.gem.y,
+        pact.icon,
+        14,
+        earned ? DG.goldBright : DG.steel,
+        earned ? 1 : 0.65,
+      );
+      void icon;
+      const gemSide = (L.gemR + 8) * 2;
+      this.tap(
+        `pact-${pact.id}`,
+        chord.gem.x,
+        chord.gem.y,
+        gemSide,
+        gemSide,
+        () => this.selectPact(pact.id),
+      );
+    }
+
+    const attunement = new Map(
+      attunementOf(this.catalog, talents).map((a) => [a.treeId, a]),
+    );
+    for (const point of ring.trees) {
+      const tree = this.catalog.trees.find((t) => t.id === point.treeId);
+      if (!tree) continue;
+      const spent = treePointsSpent(talents, tree);
+      const tier = attunement.get(tree.id)?.tier ?? 0;
+      const dd = this.scene.add.graphics();
+      dd.fillStyle(spent > 0 ? DG.selected : DG.slot, 1);
+      dd.fillCircle(point.x, point.y, L.treeDotR);
+      dd.lineStyle(2, spent > 0 ? DG.gold : DG.iron, 1);
+      dd.strokeCircle(point.x, point.y, L.treeDotR);
+      this.add(this.ringLayer, dd);
+      this.layerIcon(
+        this.ringLayer,
+        point.x,
+        point.y,
+        tree.icon,
+        18,
+        spent > 0 ? DG.goldBright : DG.steel,
+        spent > 0 ? 1 : 0.6,
+      );
+      this.layerText(
+        this.ringLayer,
+        point.x,
+        point.y + L.treeDotR + 6,
+        tree.name,
+        11,
+        spent > 0 ? DG.text : DG.textMuted,
+        { align: "center", fontFamily: PIXEL_FONT },
+      ).setOrigin(0.5, 0);
+      this.layerText(
+        this.ringLayer,
+        point.x,
+        point.y + L.treeDotR + 22,
+        `${spent} PTS · ${tier}/3`,
+        9,
+        DG.textMuted,
+        { align: "center" },
+      ).setOrigin(0.5, 0);
+      const dotSide = (L.treeDotR + 6) * 2;
+      this.tap(`dot-${tree.id}`, point.x, point.y, dotSide, dotSide, () => {
+        this.selectedTreeId = tree.id;
+        this.view = "tree";
+        this.selectedNodeId =
+          tree.nodes.find((n) => n.station === 1)?.id ?? tree.nodes[0]!.id;
+        this.refresh();
+      });
+    }
+  }
+
+  // ------------------------------------------------------------ detail card
+
+  /** Empty tree (Defender): a chip exists, but nothing can be learned yet. */
+  private stubSheet(left: number, top: number): void {
+    const tree = this.tree();
+    this.layerText(
+      this.sheetLayer,
+      left,
+      top,
+      tree.name.toUpperCase(),
+      10,
+      DG.gold,
+      {
+        fontFamily: PIXEL_FONT,
+      },
+    );
+    this.layerText(
+      this.sheetLayer,
+      left,
+      top + 18,
+      "In progress",
+      24,
+      DG.text,
+      {
+        fontFamily: PIXEL_FONT,
+      },
+    ).setFontStyle("bold");
+    this.layerText(
+      this.sheetLayer,
+      left,
+      top + 52,
+      "This tree is not written yet.",
+      12,
+      DG.textMuted,
+    );
+  }
+
+  private buildSheet(talents: SaveTalents): void {
+    this.clearLayer(this.sheetLayer);
+    const left = L.pad + 16;
+    const right = GAME.width - L.pad - 16;
+    const top = L.detailY + 14;
+    if (this.view === "pacts") {
+      const pact = this.catalog.pacts.find((p) => p.id === this.selectedPactId);
+      if (!pact) {
+        this.layerText(
+          this.sheetLayer,
+          left,
+          top,
+          "Tap a gem to read its pact.",
+          13,
+          DG.textMuted,
+        );
+        return;
+      }
+      this.pactSheet(pact, talents, left, right, top);
       return;
     }
-    panel(L.pad, L.headerY, inner, L.headerH, 14, DG.panel, DG.gold);
-    g.fillStyle(DG.crimson, 1).fillCircle(L.pad + 42, cy, 26);
-    g.lineStyle(2, DG.gold, 1).strokeCircle(L.pad + 42, cy, 26);
-    // Points pill (header).
-    const pillCx = W - L.pad - 16 - 40 - 12 - 48;
-    const pillCy = L.headerY + L.headerH / 2;
-    panel(pillCx - 46, pillCy - 17, 92, 34, 16, DG.slot, DG.gold, 1);
-    panel(L.pad, L.pointsY, inner, L.pointsH, 10, DG.slot, DG.iron, 1);
-    panel(
-      L.pad,
-      L.treeY,
-      inner,
-      this.layout.treeBottom - L.treeY,
-      14,
-      0x1b1511,
-      DG.gold,
-    );
-    panel(
-      L.pad,
-      this.layout.detailY,
-      inner,
-      L.detailH,
-      14,
-      DG.panel,
-      DG.arcane,
-    );
-  }
-
-  /** Branch header plate: plain Dark Ages button, crested dark plate once points are spent. */
-  private branchPlate(
-    i: number,
-    cx: number,
-    headY: number,
-    spent: boolean,
-  ): Phaser.GameObjects.NineSlice | null {
-    const name = spent ? "btnDark" : "btn";
-    const x = cx - L.cellW / 2;
-    let ns = this.branchPlates[i];
-    if (ns === undefined) {
-      ns = addUiFrame(this.scene, name, x, headY, L.cellW, L.branchHeadH);
-      this.branchPlates[i] = ns;
-      if (ns) this.branchFrames.add(ns);
-      return ns;
+    const loc = findTalent(this.catalog, this.selectedNodeId);
+    if (!loc) {
+      this.stubSheet(left, top);
+      return;
     }
-    if (ns) setUiFrame(ns, name, x, headY, L.cellW, L.branchHeadH);
-    return ns;
-  }
-
-  private defaultSelection(): string {
-    const talents = this.talents();
-    const open = this.nodes.find(
-      (n) => nodeState(this.catalog, talents, n.loc) === "available",
+    const tree = loc.tree;
+    this.layerText(
+      this.sheetLayer,
+      left,
+      top,
+      nodeTag(this.catalog, loc),
+      10,
+      DG.gold,
+      {
+        fontFamily: PIXEL_FONT,
+      },
     );
-    return (open ?? this.nodes[0]!).loc.node.id;
+    this.layerText(
+      this.sheetLayer,
+      right,
+      top,
+      rankLabel(talents, loc),
+      10,
+      DG.textMuted,
+      { align: "right", fontFamily: PIXEL_FONT },
+    ).setOrigin(1, 0);
+    this.layerText(
+      this.sheetLayer,
+      left,
+      top + 18,
+      loc.node.name,
+      24,
+      DG.text,
+      { fontFamily: PIXEL_FONT },
+    ).setFontStyle("bold");
+    let y = top + 52;
+    const lines = nodeEffectLines(loc);
+    for (const line of lines.slice(0, 3)) {
+      this.layerText(this.sheetLayer, left, y, line, 12, DG.text);
+      y += 18;
+    }
+    if (lines.length === 0) {
+      this.layerText(
+        this.sheetLayer,
+        left,
+        y,
+        loc.node.description,
+        12,
+        DG.textSecondary,
+        {
+          wordWrap: { width: right - left },
+        },
+      );
+      y += 18;
+    }
+    const lock = lockLine(this.catalog, talents, loc);
+    if (lock) {
+      this.layerText(this.sheetLayer, left, y + 6, lock, 11, DG.goldText);
+      y += 24;
+    }
+    const nextRank = nextRankLine(this.catalog, talents, tree);
+    if (nextRank) {
+      this.layerText(this.sheetLayer, left, y + 6, nextRank, 11, DG.textMuted);
+      y += 24;
+    }
+    const tier = attunementTier(this.catalog, talents, tree);
+    const attune = attunementLabel(tier);
+    // The node's own gate, which Ironclad sets to 0 to opt out of the capstone
+    // requirement; only a real gate gets the MET / NEEDED suffix.
+    const gate = nodeAttunementGate(this.catalog, loc.node);
+    const capstone = loc.node.station === this.catalog.config.rowGates.length;
+    const met = gate === 0 || tier >= gate;
+    this.layerText(
+      this.sheetLayer,
+      left,
+      y + 6,
+      capstone && gate > 0 ? `${attune} — ${met ? "MET" : "NEEDED"}` : attune,
+      11,
+      met && capstone && gate > 0 ? SHARED_THEME.statePositive : DG.textMuted,
+    );
+    this.layerText(
+      this.sheetLayer,
+      left,
+      y + 28,
+      loc.node.description,
+      11,
+      DG.textSecondary,
+      { wordWrap: { width: right - left } },
+    );
   }
 
-  private talents(): SaveTalents {
-    return this.getSave().talents;
+  private pactSheet(
+    pact: TalentPactDef,
+    talents: SaveTalents,
+    left: number,
+    right: number,
+    top: number,
+  ): void {
+    this.layerText(
+      this.sheetLayer,
+      left,
+      top,
+      pactTag(this.catalog, pact),
+      10,
+      DG.gold,
+      {
+        fontFamily: PIXEL_FONT,
+      },
+    );
+    this.layerText(
+      this.sheetLayer,
+      right,
+      top,
+      pactRankLabel(this.catalog, talents, pact),
+      10,
+      DG.textMuted,
+      { align: "right", fontFamily: PIXEL_FONT },
+    ).setOrigin(1, 0);
+    this.layerText(this.sheetLayer, left, top + 18, pact.name, 24, DG.text, {
+      fontFamily: PIXEL_FONT,
+    }).setFontStyle("bold");
+    const lines = pactGateLines(this.catalog, talents, pact);
+    const rank = pactRank(this.catalog, talents, pact);
+    lines.forEach((line, i) => {
+      this.layerText(
+        this.sheetLayer,
+        left,
+        top + 52 + i * 16,
+        line,
+        10,
+        i < rank ? SHARED_THEME.statePositive : DG.textMuted,
+      );
+    });
+    const effects = rank > 0 ? effectLines(pact.ranks[rank - 1]!) : [];
+    if (effects.length === 0) {
+      this.layerText(
+        this.sheetLayer,
+        left,
+        top + 108,
+        "NO RANK YET",
+        10,
+        DG.textMuted,
+      );
+    }
+    effects.slice(0, 3).forEach((line, i) => {
+      this.layerText(
+        this.sheetLayer,
+        left,
+        top + 108 + i * 16,
+        line,
+        12,
+        DG.text,
+      );
+    });
   }
 
-  private select(id: string): void {
-    this.selectedId = id;
+  private buildNav(talents: SaveTalents): void {
+    this.clearLayer(this.navLayer);
+    const earned = earnedPacts(this.catalog, talents);
+    this.layerIcon(
+      this.navLayer,
+      L.pad + 26,
+      L.navY + L.navH / 2,
+      "link",
+      18,
+      DG.goldBright,
+    );
+    this.layerText(
+      this.navLayer,
+      L.pad + 44,
+      L.navY + L.navH / 2,
+      "Pacts",
+      15,
+      DG.text,
+      { fontFamily: PIXEL_FONT },
+    ).setOrigin(0, 0.5);
+    const badge = this.scene.add.graphics();
+    badge.fillStyle(DG.selected, 1);
+    badge.fillRoundedRect(
+      L.pad + 96,
+      L.navY + L.navH / 2 - 11,
+      earned > 0 ? 84 : 76,
+      22,
+      6,
+    );
+    badge.lineStyle(1, DG.gold, 1);
+    badge.strokeRoundedRect(
+      L.pad + 96,
+      L.navY + L.navH / 2 - 11,
+      earned > 0 ? 84 : 76,
+      22,
+      6,
+    );
+    this.add(this.navLayer, badge);
+    this.layerText(
+      this.navLayer,
+      L.pad + 106,
+      L.navY + L.navH / 2,
+      `${earned} EARNED`,
+      10,
+      DG.goldText,
+    ).setOrigin(0, 0.5);
+    this.layerText(
+      this.navLayer,
+      GAME.width - L.pad - 26,
+      L.navY + L.navH / 2,
+      this.view === "pacts" ? "TREES" : "OPEN",
+      11,
+      DG.textSecondary,
+      { fontFamily: PIXEL_FONT },
+    ).setOrigin(1, 0.5);
+    this.tap(
+      "nav",
+      GAME.width / 2,
+      L.navY + L.navH / 2,
+      GAME.width - 2 * L.pad,
+      L.navH,
+      () => this.toggleView(),
+    );
+  }
+
+  // ------------------------------------------------------------------ state
+
+  private selectTree(id: string): void {
+    this.selectedTreeId = id;
+    this.scene.registry.set(REGISTRY_TREE, id);
+    const tree = this.catalog.trees.find((t) => t.id === id);
+    const first = tree?.nodes.find((n) => n.station === 1) ?? tree?.nodes[0];
+    // A stub tree clears the selection so the card can say it is in progress.
+    this.selectedNodeId = first?.id ?? "";
+    this.view = "tree";
     this.resetArmed = false;
+    this.statusText.setText("");
+    this.refresh();
+  }
+
+  private selectNode(id: string): void {
+    this.selectedNodeId = id;
+    this.resetArmed = false;
+    this.statusText.setText("");
+    const loc = findTalent(this.catalog, id);
+    const talents = this.talents();
+    if (loc && nodeState(this.catalog, talents, loc) === "prereqLocked") {
+      // Pulse the unmet parents: the cheap answer to "where do I go?".
+      const unmet = talentParents(this.catalog, loc.node).find(
+        (p) => talentRank(talents, p.node.id) < p.minRank,
+      );
+      if (unmet) this.statusText.setText(`Needs ${unmet.node.name}`);
+    }
+    this.refresh();
+  }
+
+  private selectPact(id: string): void {
+    this.selectedPactId = id;
+    this.refresh();
+  }
+
+  private toggleView(): void {
+    this.view = this.view === "pacts" ? "tree" : "pacts";
     this.statusText.setText("");
     this.refresh();
   }
 
   private learn(): void {
     const save = this.getSave();
-    const id = this.selectedId;
+    const id = this.selectedNodeId;
     const reg = debugEconomyPolicy(this.scene.registry);
     if (!canLearn(this.catalog, save.talents, id, reg)) {
-      const loc = findTalent(this.catalog, id)!;
+      const loc = findTalent(this.catalog, id);
       this.statusText.setText(
         pointsAvailable(save.talents, reg) < 1
-          ? "No talent points — win a night to earn more"
-          : (lockReason(this.catalog, save.talents, loc) ?? ""),
+          ? "No vigils left — win a night"
+          : loc
+            ? (lockLine(this.catalog, save.talents, loc) ?? "")
+            : "",
       );
       return;
     }
@@ -613,253 +1248,75 @@ export class TalentPanel {
       ...save,
       talents: learnTalent(this.catalog, save.talents, id, reg),
     });
-    const loc = findTalent(this.catalog, id)!;
-    this.statusText.setText(`Learned ${loc.node.name}`);
     this.refresh();
   }
 
   private reset(): void {
     const save = this.getSave();
-    const cost = this.catalog.config.resetCostGold;
-    const reg = debugEconomyPolicy(this.scene.registry);
-    if (!canResetTalents(this.catalog, save.talents, save.gold, reg)) {
-      this.resetArmed = false;
-      this.statusText.setText(
-        pointsSpent(save.talents) === 0
-          ? "Nothing to reset"
-          : `Reset costs ${cost}g`,
-      );
-      this.refresh();
+    if (!canResetTalents(save.talents)) {
+      this.statusText.setText("Nothing to reset");
       return;
     }
     if (!this.resetArmed) {
       this.resetArmed = true;
-      this.statusText.setText(`Tap again to refund every point for ${cost}g`);
+      this.statusText.setText("Tap again to refund every vigil");
       this.refresh();
       return;
     }
-    const r = resetTalents(this.catalog, save.talents, save.gold, reg)!;
+    const next = resetTalents(save.talents);
     this.resetArmed = false;
-    this.onSaveChange({ ...save, talents: r.talents, gold: r.gold });
-    this.statusText.setText("Talents reset — points refunded");
+    if (next) this.onSaveChange({ ...save, talents: next });
+    this.statusText.setText("");
     this.refresh();
   }
 
-  private refreshIcons(): void {
+  private refresh(): void {
     if (this.tornDown) return;
     const talents = this.talents();
-    for (const n of this.nodes) {
-      const key = talentIconKey(n.loc.node.icon);
-      if (!n.icon && this.scene.textures.exists(key)) {
-        n.icon = this.scene.add.image(n.x, n.y - 2, key).setDisplaySize(30, 30);
-        this.root.addAt(n.icon, this.root.getIndex(this.tree) + 1);
-      }
-      n.icon?.setAlpha(
-        nodeState(this.catalog, talents, n.loc) === "locked" ? 0.35 : 1,
-      );
-    }
-  }
-
-  private refresh(): void {
-    const save = this.getSave();
-    const talents = save.talents;
-    const cat = this.catalog;
     const free = pointsAvailable(
       talents,
       debugEconomyPolicy(this.scene.registry),
     );
-    this.pointsPill.setText(`✦ ${free} pts`);
-    this.summary.setText(
-      `${pointsSpent(talents)} spent · ${talents.earned} earned · ${save.gold}g`,
+    const infinite = free > 1_000_000;
+    this.headerPill.setText(`✦ ${infinite ? "∞" : free} LEFT`);
+    // Vigil strip: what is left, what is spent, and this tree's tier.
+    this.stripLeft.setText(
+      `${infinite ? "∞" : free} ${free === 1 ? "VIGIL" : "VIGILS"} REMAINING`,
     );
-
-    // Branch headers + tree graphics.
-    const g = this.tree;
-    g.clear();
-    const headY = L.treeY + L.treePad;
-    cat.branches.forEach((b, i) => {
-      const spent = branchPointsSpent(talents, b);
-      const cx = this.layout.branchCenters[i]!;
-      const plate = this.branchPlate(i, cx, headY, spent > 0);
-      if (!plate) {
-        g.fillStyle(spent ? DG.raised : DG.slot, 1);
-        g.fillRoundedRect(cx - L.cellW / 2, headY, L.cellW, L.branchHeadH, 10);
-        g.lineStyle(1, spent ? DG.gold : DG.iron, 1);
-        g.strokeRoundedRect(
-          cx - L.cellW / 2,
-          headY,
-          L.cellW,
-          L.branchHeadH,
-          10,
-        );
-      }
-      const view = this.branches[i]!;
-      view.name.setColor(spent ? DG.text : DG.textSecondary);
-      const spentLabel = `${spent} pts spent`;
-      view.spent.setColor(spent ? DG.goldText : DG.textMuted);
-      this.layoutBranchHeader(view, cx, headY, b.name, spentLabel);
-    });
-    // Iron first, gold on top, so shared segments read as learned.
-    const learned = (id: string) => talentRank(talents, id) > 0;
-    for (const pass of ["iron", "gold"] as const) {
-      for (const c of this.layout.connectors) {
-        const lit = learned(c.parentId) && learned(c.childId);
-        if ((pass === "gold") !== lit) continue;
-        g.lineStyle(3, lit ? DG.gold : DG.iron, 1);
-        g.beginPath();
-        g.moveTo(c.points[0]!.x, c.points[0]!.y);
-        for (const p of c.points.slice(1)) g.lineTo(p.x, p.y);
-        g.strokePath();
-      }
-    }
-    for (const n of this.nodes) {
-      const state = nodeState(cat, talents, n.loc);
-      const ring = STATE_RING[state];
-      const selected = n.loc.node.id === this.selectedId;
-      if (selected) {
-        g.lineStyle(5, DG.arcane, 1).strokeCircle(n.x, n.y, L.orbR + 6);
-      }
-      if (state === "available") {
-        g.fillStyle(DG.goldBright, 0.18).fillCircle(n.x, n.y, L.orbR + 6);
-      }
-      g.fillStyle(ring.fill, 1).fillCircle(n.x, n.y, L.orbR);
-      g.lineStyle(state === "locked" ? 2 : 3, ring.stroke, 1);
-      g.strokeCircle(n.x, n.y, L.orbR);
-      // Rank pill overlapping the orb's bottom edge.
-      const pillW = 34;
-      g.fillStyle(state === "locked" ? DG.slot : DG.abyss, 1);
-      g.fillRoundedRect(n.x - pillW / 2, n.y + L.orbR - 9, pillW, 18, 8);
-      g.lineStyle(1, state === "locked" ? DG.iron : DG.gold, 1);
-      g.strokeRoundedRect(n.x - pillW / 2, n.y + L.orbR - 9, pillW, 18, 8);
-      const rank = talentRank(talents, n.loc.node.id);
-      n.rank
-        .setText(`${rank}/${n.loc.node.maxRank}`)
-        .setColor(
-          state === "locked"
-            ? DG.textMuted
-            : state === "maxed"
-              ? DG.goldBrightText
-              : DG.text,
-        );
-      n.name.setColor(
-        state === "locked"
-          ? DG.textMuted
-          : state === "available"
-            ? DG.goldBrightText
-            : DG.text,
-      );
-      n.note.setText(
-        choiceTakenElsewhere(talents, n.loc) && rank === 0
-          ? "choice taken"
-          : "",
-      );
-    }
-    this.refreshIcons();
-    this.refreshDetail(save);
-  }
-
-  /** Keep branch title row + “pts spent” inside the column card (icon + label). */
-  private layoutBranchHeader(
-    view: BranchView,
-    cx: number,
-    headY: number,
-    branchName: string,
-    spentLabel: string,
-  ): void {
-    const pad = 6;
-    const iconW = 16;
-    const gap = 4;
-    const left = cx - L.cellW / 2;
-    const nameMaxW = L.cellW - pad * 2 - iconW - gap;
-    const iconX = left + pad + iconW / 2;
-    const nameX = left + pad + iconW + gap;
-    view.icon?.setPosition(iconX, headY + 20);
-    view.name.setPosition(nameX, headY + 17).setOrigin(0, 0.5);
-    fitText(view.name, branchName, nameMaxW);
-    view.spent.setPosition(cx, headY + 37).setOrigin(0.5, 0.5);
-    if (spentLabel) fitText(view.spent, spentLabel, L.cellW - pad * 2);
-  }
-
-  private refreshDetail(save: SaveGame): void {
-    const talents = save.talents;
-    const loc = findTalent(this.catalog, this.selectedId)!;
-    const rank = talentRank(talents, loc.node.id);
-    const rankText = rankLabel(talents, loc);
-    const titleX = L.pad + 16;
-    const rankRight = GAME.width - L.pad - 16;
-    const rankPadH = 12;
-    const rankY = this.layout.detailY + 14;
-    const rankMidY = rankY + 12;
-    this.detailRank.setText(rankText);
-    let rankInnerW = Math.ceil(this.detailRank.width);
-    let rankW = rankInnerW + rankPadH * 2;
-    let rankX = rankRight - rankW;
-    const titleMax = Math.max(72, rankX - titleX - 8);
-    fitText(this.detailName, loc.node.name, titleMax);
-    const rankMax =
-      rankRight - rankPadH - titleX - Math.ceil(this.detailName.width) - 8;
-    fitText(this.detailRank, rankText, Math.max(52, rankMax));
-    rankInnerW = Math.ceil(this.detailRank.width);
-    rankW = rankInnerW + rankPadH * 2;
-    rankX = rankRight - rankW;
-    this.detailRank.setPosition(rankRight - rankPadH, rankMidY);
-    this.detailRankBg.clear();
-    this.detailRankBg
-      .fillStyle(DG.abyss, 1)
-      .fillRoundedRect(rankX, rankY, rankW, 24, 10);
-    this.detailRankBg
-      .lineStyle(1, DG.gold, 1)
-      .strokeRoundedRect(rankX, rankY, rankW, 24, 10);
-    this.detailDesc.setText(talentDescription(loc));
-    const rows = talentDiffRows(loc, rank);
-    this.diffs.forEach((v, i) => {
-      const r = rows[i];
-      v.label.setText(r?.label ?? "");
-      v.from.setText(r ? r.from : "");
-      v.to.setText(r?.to ? `→  ${r.to}` : "");
-      v.delta.setText(r?.delta ?? "");
-    });
-    const procs = talentProcLines(loc, rank);
-    this.procText
-      .setY(this.detailDesc.y + 44 + Math.min(rows.length, 2) * 20)
-      .setText(procs.join("\n"));
-    const progress = nextTierProgress(this.catalog, talents, loc);
-    this.tierLeft.setText(progress.label);
-    this.tierRight.setText(`${progress.have} / ${progress.need}`);
-    const barX = L.pad + 16;
-    const barW = GAME.width - 2 * L.pad - 32;
-    const barY = this.tierLeft.y + 20;
-    const g = this.tree;
-    g.fillStyle(DG.slot, 1).fillRoundedRect(barX, barY, barW, 6, 3);
-    const frac = Math.min(1, progress.have / Math.max(1, progress.need));
-    if (frac > 0) {
-      g.fillStyle(DG.arcane, 1);
-      g.fillRoundedRect(barX, barY, Math.max(6, barW * frac), 6, 3);
-    }
-
-    const learnable = canLearn(
-      this.catalog,
-      talents,
-      loc.node.id,
-      debugEconomyPolicy(this.scene.registry),
+    this.stripMid.setText(`${pointsSpent(talents)} SPENT`);
+    this.stripRight.setText(
+      attunementLabel(attunementTier(this.catalog, talents, this.tree())),
     );
-    this.learnBtn.setLabel(
-      rank >= loc.node.maxRank ? "Maxed" : "↑ Learn · 1 pt",
+    this.drawChrome();
+    this.buildBar(talents);
+    this.buildNav(talents);
+    if (this.view === "pacts") {
+      this.buildPacts(talents);
+    } else {
+      this.buildBoard(talents);
+    }
+    this.buildSheet(talents);
+
+    const loc = findTalent(this.catalog, this.selectedNodeId);
+    const learnable = loc
+      ? canLearn(
+          this.catalog,
+          talents,
+          loc.node.id,
+          debugEconomyPolicy(this.scene.registry),
+        )
+      : false;
+    const maxed = loc
+      ? talentRank(talents, loc.node.id) >= loc.node.maxRank
+      : true;
+    this.learnBtn.setLabel(maxed ? "MAXED" : "LEARN · 1 VIGIL");
+    this.learnBtn.container.setVisible(
+      this.view === "tree" && this.tree().nodes.length > 0,
     );
     this.learnBtn.container.setAlpha(learnable ? 1 : DISABLED_ALPHA);
-    const cost = this.catalog.config.resetCostGold;
-    this.resetBtn.setLabel(
-      this.resetArmed ? `Confirm · ${cost}g` : `⟳ Reset · ${cost}g`,
-    );
+    this.resetBtn.setLabel(this.resetArmed ? "CONFIRM RESET" : "RESET · FREE");
     this.resetBtn.container.setAlpha(
-      canResetTalents(
-        this.catalog,
-        talents,
-        save.gold,
-        debugEconomyPolicy(this.scene.registry),
-      )
-        ? 1
-        : DISABLED_ALPHA,
+      canResetTalents(talents) ? 1 : DISABLED_ALPHA,
     );
   }
 
@@ -867,14 +1324,24 @@ export class TalentPanel {
     if (this.tornDown) return;
     this.tornDown = true;
     playUiSfx(this.scene, "panelClose");
+    this.scene.input.off("pointerdown", this.onPointerDown);
+    this.scene.input.off("pointerup", this.onPointerUp);
+    this.scene.input.off("pointercancel", this.onPointerCancel);
     this.scene.textures.off("addtexture", this.onTextureAdded);
     this.modal.close();
     this.onDismiss?.();
   }
 
-  /** Talent id of the detail panel selection (e2e / tests). */
   selectedTalentId(): string {
-    return this.selectedId;
+    return this.selectedNodeId;
+  }
+
+  selectedTree(): string {
+    return this.selectedTreeId;
+  }
+
+  viewName(): "tree" | "pacts" {
+    return this.view;
   }
 
   e2eTapTargets(): E2eTapTargets {
@@ -886,8 +1353,10 @@ export class TalentPanel {
     add("talents-learn", this.learnBtn);
     add("talents-reset", this.resetBtn);
     add("talents-close", this.closeBtn);
-    for (const n of this.nodes) {
-      out[`talents-node-${n.loc.node.id}`] = { x: n.hit.x, y: n.hit.y };
+    // Board taps are plain rectangles in screen-fixed panel coordinates, which
+    // is also where the pointer lands.
+    for (const [id, tap] of this.taps) {
+      out[`talents-${id}`] = { x: tap.x, y: tap.y };
     }
     return out;
   }

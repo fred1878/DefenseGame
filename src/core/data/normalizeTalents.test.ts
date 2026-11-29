@@ -3,87 +3,162 @@ import shipped from "../../../public/data/talents.json";
 import { talentFixtureRaw } from "../../test/talentFixture";
 import { normalizeTalents } from "./normalizeTalents";
 
-type Raw = ReturnType<typeof talentFixtureRaw>;
-type Branch = { tiers: Array<{ nodes: Array<Record<string, unknown>> }> };
+type Raw = Record<string, unknown> & {
+  config: Record<string, unknown>;
+  trees: Array<
+    Record<string, unknown> & { nodes: Array<Record<string, unknown>> }
+  >;
+  pacts: Array<Record<string, unknown>>;
+};
 
-function mutate(fn: (raw: Raw & { branches: Branch[] }) => void): unknown {
-  const raw = talentFixtureRaw() as Raw & { branches: Branch[] };
+function mutate(fn: (raw: Raw) => void): unknown {
+  const raw = talentFixtureRaw() as unknown as Raw;
   fn(raw);
   return raw;
 }
 
 describe("normalizeTalents", () => {
-  it("loads the shipped tree: 3 branches × 5 tiers, pick-one tier III", () => {
+  it("loads the shipped trees: seven trees, five stations, pick-one at III and V", () => {
     const cat = normalizeTalents(shipped);
-    expect(cat.branches.map((b) => b.name)).toEqual([
+    expect(cat.trees.map((t) => t.name)).toEqual([
       "Blade",
-      "Marksman",
-      "Sorcery",
+      "Destruction",
+      "Bone Choir",
+      "Kairos",
+      "Wager",
+      "Survivor",
+      "Defender",
     ]);
-    for (const b of cat.branches) {
-      expect(b.tiers).toHaveLength(5);
-      expect(b.tiers[2]!.exclusive).toBe(true);
-      expect(b.tiers[2]!.nodes).toHaveLength(2);
+    // Defender holds the ten ranged nodes until its own kit is written.
+    expect(cat.trees.find((t) => t.id === "defender")?.nodes).toHaveLength(10);
+    expect(cat.config.rowGates).toHaveLength(5);
+    for (const tree of cat.trees.filter((t) => t.nodes.length > 0)) {
+      expect(tree.attunement).toHaveLength(3);
+      const stations = new Set(tree.nodes.map((n) => n.station));
+      expect(stations).toEqual(new Set([1, 2, 3, 4, 5]));
+      const pickOne = tree.nodes.filter((n) => n.group === `${tree.id}_3`);
+      expect(pickOne).toHaveLength(2);
+      const capstones = tree.nodes.filter((n) => n.station === 5);
+      // A pick-one pair, plus Blade's solo capstone (Ironclad).
+      expect(capstones.filter((n) => n.group === `${tree.id}_5`)).toHaveLength(
+        2,
+      );
+      expect(capstones.length).toBeGreaterThanOrEqual(2);
+      expect(capstones.length).toBeLessThanOrEqual(3);
     }
-    expect(cat.config.tierThresholds).toHaveLength(5);
+    // One pact for every pair of the seven trees.
+    expect(cat.pacts).toHaveLength(21);
+    for (const pact of cat.pacts) expect(pact.ranks).toHaveLength(3);
+  });
+
+  it("allows a same-station chain but no dependency loop", () => {
+    const same = talentFixtureRaw() as unknown as Raw;
+    same.trees[0]!.nodes.find((n) => n.id === "a2y")!.requires = [
+      { node: "a2x", minRank: 1 },
+    ];
+    expect(() => normalizeTalents(same)).not.toThrow();
+
+    const loop = talentFixtureRaw() as unknown as Raw;
+    loop.trees[0]!.nodes.find((n) => n.id === "a2x")!.requires = [
+      { node: "a2y", minRank: 1 },
+    ];
+    loop.trees[0]!.nodes.find((n) => n.id === "a2y")!.requires = [
+      { node: "a2x", minRank: 1 },
+    ];
+    expect(() => normalizeTalents(loop)).toThrow(/dependency cycle/);
   });
 
   it("defaults optional fields", () => {
     const cat = normalizeTalents(talentFixtureRaw());
-    const b2 = cat.branches[1]!.tiers[1]!.nodes[0]!;
+    const b2 = cat.trees[1]!.nodes.find((n) => n.id === "b2")!;
     expect(b2.requires).toEqual([]);
     expect(b2.perRank).toEqual({ modifiers: [], procs: [] });
-    expect(cat.branches[0]!.tiers[0]!.exclusive).toBe(false);
-    expect(cat.branches[0]!.tiers[1]!.exclusive).toBe(true);
+    expect(b2.group).toBeUndefined();
+    expect(cat.trees[0]!.nodes.find((n) => n.id === "a2x")!.group).toBe("a2");
   });
 
   it.each([
     [
-      "bad maxRank",
-      (r: Raw & { branches: Branch[] }) => {
-        r.branches[0]!.tiers[0]!.nodes[0]!.maxRank = 0;
+      "bad station",
+      (r: Raw) => {
+        r.trees[0]!.nodes[0]!.station = 0;
       },
-      /maxRank/,
+      /station/,
     ],
     [
       "duplicate id",
-      (r: Raw & { branches: Branch[] }) => {
-        r.branches[1]!.tiers[0]!.nodes[0]!.id = "a1";
+      (r: Raw) => {
+        r.trees[1]!.nodes[0]!.id = "a1";
       },
       /Duplicate talent id a1/,
     ],
     [
-      "unknown prerequisite",
-      (r: Raw & { branches: Branch[] }) => {
-        r.branches[0]!.tiers[2]!.nodes[0]!.requires = ["zzz"];
+      "unknown parent",
+      (r: Raw) => {
+        r.trees[0]!.nodes[1]!.requires = [{ node: "zzz", minRank: 1 }];
       },
       /requires unknown zzz/,
     ],
     [
-      "empty tier",
-      (r: Raw & { branches: Branch[] }) => {
-        r.branches[1]!.tiers[1]!.nodes = [];
+      "parent below the child",
+      (r: Raw) => {
+        r.trees[0]!.nodes[0]!.requires = [{ node: "a3", minRank: 1 }];
       },
-      /at least one node/,
+      /below station/,
     ],
     [
-      "more tiers than thresholds",
-      (r: Raw & { branches: Branch[] }) => {
-        (r.config as { tierThresholds: number[] }).tierThresholds = [0];
+      "parent in another tree",
+      (r: Raw) => {
+        r.trees[0]!.nodes[1]!.requires = [{ node: "b1", minRank: 1 }];
       },
-      /tierThresholds lists 1/,
+      /another tree/,
+    ],
+    [
+      "wrong attunement count",
+      (r: Raw) => {
+        (r.trees[0]!.attunement as unknown[]).pop();
+      },
+      /attunement tiers/,
+    ],
+    [
+      "cap below the top rung",
+      (r: Raw) => {
+        r.config.treeCap = 2;
+      },
+      /treeCap/,
+    ],
+    [
+      "station past the ladder",
+      (r: Raw) => {
+        r.trees[0]!.nodes[3]!.station = 9;
+      },
+      /rowGates lists/,
+    ],
+    [
+      "duplicate pact pair",
+      (r: Raw) => {
+        r.pacts.push({ ...(r.pacts[0] as object) });
+      },
+      /pact/i,
+    ],
+    [
+      "pact with too few ranks",
+      (r: Raw) => {
+        r.pacts[0]!.ranks = [];
+      },
+      /pactGates lists 3/,
     ],
     [
       "negative config",
-      (r: Raw & { branches: Branch[] }) => {
-        (r.config as { resetCostGold: number }).resetCostGold = -1;
+      (r: Raw) => {
+        r.config.startingPoints = -1;
       },
-      /config.resetCostGold/,
+      /config.startingPoints/,
     ],
     [
       "bad modifier stat",
-      (r: Raw & { branches: Branch[] }) => {
-        r.branches[0]!.tiers[0]!.nodes[0]!.perRank = {
+      (r: Raw) => {
+        r.trees[0]!.nodes[0]!.perRank = {
           modifiers: [{ stat: "luck", value: 1 }],
         };
       },

@@ -30,6 +30,7 @@ import {
   updateSpellGroundAoeTelegraph,
 } from "../../combat/fx/SpellGroundAoeTelegraph";
 import { spawnGroundZone } from "../../combat/rules/spellGroundZone";
+import { dotDamageMult } from "../../combat/rules/dotDamage";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import { spawnFlamestrikeGroundFlamesLinger } from "../../combat/fx/FlamestrikePvfx";
 import {
@@ -103,7 +104,7 @@ export class DefenseSpellChannelTicks {
 
   private fireCone(def: SpellDefinition, ticksFired: number): void {
     const host = this.host;
-    const mult = this.spellDamageMult(def);
+    const mult = this.spellDamageMult(def) * dotDamageMult();
     const px = host.player.sprite.x;
     const py = host.player.sprite.y;
     const angle = host.player.getFacingAngle();

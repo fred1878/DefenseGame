@@ -1,20 +1,31 @@
-import { type EconomyPolicy, spendGold } from "../core/economyPolicy";
+import type { EconomyPolicy } from "../core/economyPolicy";
 import type { OnHitProc, StatBonus, StatModifier } from "../gear/gearTypes";
 import type {
   SaveTalents,
-  TalentBranchDef,
+  TalentAbility,
+  TalentAttunement,
   TalentCatalog,
+  TalentEffect,
   TalentNodeDef,
   TalentNodeState,
-  TalentTierDef,
+  TalentPactDef,
+  TalentTreeDef,
 } from "./talentTypes";
 
-/** Where a node sits in the tree. */
+export { ATTUNEMENT_TIERS } from "./talentTypes";
+import { ATTUNEMENT_TIERS } from "./talentTypes";
+
+/** Where a node sits. */
 export type TalentLocation = {
-  branch: TalentBranchDef;
-  tierIndex: number;
-  tier: TalentTierDef;
+  tree: TalentTreeDef;
   node: TalentNodeDef;
+};
+
+/** A parent node a child needs, resolved to its definition. */
+export type TalentParent = {
+  /** The parent node itself (its `id` is the required id). */
+  node: TalentNodeDef;
+  minRank: number;
 };
 
 export function createEmptyTalents(catalog: TalentCatalog): SaveTalents {
@@ -25,12 +36,9 @@ export function findTalent(
   catalog: TalentCatalog,
   id: string,
 ): TalentLocation | null {
-  for (const branch of catalog.branches) {
-    for (let tierIndex = 0; tierIndex < branch.tiers.length; tierIndex++) {
-      const tier = branch.tiers[tierIndex]!;
-      const node = tier.nodes.find((n) => n.id === id);
-      if (node) return { branch, tierIndex, tier, node };
-    }
+  for (const tree of catalog.trees) {
+    const node = tree.nodes.find((n) => n.id === id);
+    if (node) return { tree, node };
   }
   return null;
 }
@@ -53,82 +61,158 @@ export function pointsAvailable(
   return Math.max(0, talents.earned - pointsSpent(talents));
 }
 
-export function branchPointsSpent(
+/** Vigils spent inside one tree (its depth). */
+export function treePointsSpent(
   talents: SaveTalents,
-  branch: TalentBranchDef,
+  tree: TalentTreeDef,
 ): number {
   let n = 0;
-  for (const tier of branch.tiers) {
-    for (const node of tier.nodes) n += talentRank(talents, node.id);
-  }
+  for (const node of tree.nodes) n += talentRank(talents, node.id);
   return n;
 }
 
-/** Points in the branch needed to open tier `tierIndex` (0-based). */
-export function tierThreshold(
-  catalog: TalentCatalog,
-  tierIndex: number,
-): number {
-  return catalog.config.tierThresholds[tierIndex] ?? 0;
+/** Total vigils needed to open `station` (1-based). */
+export function rowGate(catalog: TalentCatalog, station: number): number {
+  return catalog.config.rowGates[station - 1] ?? 0;
 }
 
-export function tierUnlocked(
+/** Rows are global: only total spend matters, never where it went. */
+export function rowUnlocked(
   catalog: TalentCatalog,
   talents: SaveTalents,
-  branch: TalentBranchDef,
-  tierIndex: number,
+  station: number,
 ): boolean {
-  return (
-    branchPointsSpent(talents, branch) >= tierThreshold(catalog, tierIndex)
-  );
+  return pointsSpent(talents) >= rowGate(catalog, station);
 }
 
-/** Another node in this pick-one tier already has ranks. */
+/** Vigils in one tree needed for attunement tier `tier` (1-based). */
+export function attunementThreshold(
+  catalog: TalentCatalog,
+  tier: number,
+): number {
+  const cap = Math.max(1, catalog.config.treeCap);
+  return Math.ceil((cap * tier) / (ATTUNEMENT_TIERS + 1));
+}
+
+/** Attunement tier of a tree: 0 to 3. Free — derived from the spend. */
+export function attunementTier(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  tree: TalentTreeDef,
+): number {
+  const spent = treePointsSpent(talents, tree);
+  let tier = 0;
+  for (let t = 1; t <= ATTUNEMENT_TIERS; t++) {
+    if (spent >= attunementThreshold(catalog, t)) tier = t;
+  }
+  return tier;
+}
+
+/** Attunement of every tree, for the tree bar. */
+export function attunementOf(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+): TalentAttunement[] {
+  return catalog.trees.map((tree) => ({
+    treeId: tree.id,
+    tier: attunementTier(catalog, talents, tree),
+    maxTier: ATTUNEMENT_TIERS,
+  }));
+}
+
+/** Another node of this pick-one group already has ranks. */
 export function choiceTakenElsewhere(
   talents: SaveTalents,
   loc: TalentLocation,
 ): boolean {
-  if (!loc.tier.exclusive) return false;
-  return loc.tier.nodes.some(
-    (n) => n.id !== loc.node.id && talentRank(talents, n.id) > 0,
+  const group = loc.node.group;
+  if (!group) return false;
+  return loc.tree.nodes.some(
+    (n) =>
+      n.id !== loc.node.id &&
+      n.group === group &&
+      n.station === loc.node.station &&
+      talentRank(talents, n.id) > 0,
   );
 }
 
-function prerequisitesMet(talents: SaveTalents, node: TalentNodeDef): boolean {
-  if (node.requires.length === 0) return true;
-  return node.requires.some((id) => talentRank(talents, id) > 0);
+/** Parents of a node, resolved (unknown ids are dropped by the normaliser). */
+export function talentParents(
+  catalog: TalentCatalog,
+  node: TalentNodeDef,
+): TalentParent[] {
+  return node.requires.flatMap((req) => {
+    const loc = findTalent(catalog, req.node);
+    return loc ? [{ node: loc.node, minRank: req.minRank }] : [];
+  });
 }
 
-/** Why the next rank cannot be learned (ignoring points), or null when it is open. */
+/** Every parent requirement satisfied. */
+export function requirementsMet(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  node: TalentNodeDef,
+): boolean {
+  return talentParents(catalog, node).every(
+    (p) => talentRank(talents, p.node.id) >= p.minRank,
+  );
+}
+
+/** One parent line for a locked node: "Needs Cleave 2/2". */
+export function requirementLabel(parent: TalentParent): string {
+  return `Needs ${parent.node.name} ${parent.minRank}/${parent.node.maxRank}`;
+}
+
+/**
+ * Attunement tier a node needs: its own `attunement` when set, otherwise the
+ * capstone rule (station V needs `capstoneAttunement`, every other station 0).
+ */
+export function nodeAttunementGate(
+  catalog: TalentCatalog,
+  node: TalentNodeDef,
+): number {
+  if (node.attunement !== undefined) return node.attunement;
+  const topStation = catalog.config.rowGates.length;
+  return node.station === topStation ? catalog.config.capstoneAttunement : 0;
+}
+
+/** Why the next rank cannot be learned (ignoring points), or null when open. */
 export function lockReason(
   catalog: TalentCatalog,
   talents: SaveTalents,
   loc: TalentLocation,
 ): string | null {
-  const { branch, tierIndex, node } = loc;
+  const { node } = loc;
   if (talentRank(talents, node.id) >= node.maxRank) return "Maxed";
-  if (!tierUnlocked(catalog, talents, branch, tierIndex)) {
-    return `Needs ${tierThreshold(catalog, tierIndex)} pts in ${branch.name}`;
+  if (!rowUnlocked(catalog, talents, node.station)) {
+    return `${rowGate(catalog, node.station)} vigils to open this station`;
   }
-  if (choiceTakenElsewhere(talents, loc)) return "Choice taken";
-  if (!prerequisitesMet(talents, node)) {
-    const names = node.requires
-      .map((id) => findTalent(catalog, id)?.node.name ?? id)
-      .join(" or ");
-    return `Needs ${names}`;
+  if (choiceTakenElsewhere(talents, loc)) return "Pick one";
+  const unmet = talentParents(catalog, node).find(
+    (p) => talentRank(talents, p.node.id) < p.minRank,
+  );
+  if (unmet) return requirementLabel(unmet);
+  const gate = nodeAttunementGate(catalog, node);
+  if (gate > 0 && attunementTier(catalog, talents, loc.tree) < gate) {
+    return `Attunement ${gate} needed`;
   }
   return null;
 }
 
+/** Row gate first, then chains, so a dark orb's reason always reads true. */
 export function nodeState(
   catalog: TalentCatalog,
   talents: SaveTalents,
   loc: TalentLocation,
 ): TalentNodeState {
   const rank = talentRank(talents, loc.node.id);
-  if (rank >= loc.node.maxRank) return "maxed";
-  if (rank > 0) return "partial";
-  return lockReason(catalog, talents, loc) === null ? "available" : "locked";
+  if (rank > 0) {
+    return rank >= loc.node.maxRank ? "maxed" : "partial";
+  }
+  if (!rowUnlocked(catalog, talents, loc.node.station)) return "rowLocked";
+  return lockReason(catalog, talents, loc) === null
+    ? "available"
+    : "prereqLocked";
 }
 
 export function canLearn(
@@ -156,32 +240,18 @@ export function learnTalent(
   };
 }
 
-export function canResetTalents(
-  catalog: TalentCatalog,
-  talents: SaveTalents,
-  gold: number,
-  policy?: EconomyPolicy,
-): boolean {
-  if (pointsSpent(talents) === 0) return false;
-  if (policy?.infiniteGold) return true;
-  return gold >= catalog.config.resetCostGold;
+/** Reset is free and always available once something is spent. */
+export function canResetTalents(talents: SaveTalents): boolean {
+  return pointsSpent(talents) > 0;
 }
 
-/** Refund every point for `resetCostGold`; null when not allowed. */
-export function resetTalents(
-  catalog: TalentCatalog,
-  talents: SaveTalents,
-  gold: number,
-  policy?: EconomyPolicy,
-): { talents: SaveTalents; gold: number } | null {
-  if (!canResetTalents(catalog, talents, gold, policy)) return null;
-  return {
-    talents: { ...talents, ranks: {} },
-    gold: spendGold(gold, catalog.config.resetCostGold, policy),
-  };
+/** Refund every vigil; null when nothing is spent. */
+export function resetTalents(talents: SaveTalents): SaveTalents | null {
+  if (!canResetTalents(talents)) return null;
+  return { ...talents, ranks: {} };
 }
 
-/** Points earned for one campaign night. */
+/** Vigils earned for one campaign night. */
 export function nightTalentPoints(
   catalog: TalentCatalog,
   won: boolean,
@@ -190,13 +260,24 @@ export function nightTalentPoints(
   return won ? c.pointsPerNightWon : c.pointsPerNightLost;
 }
 
+/**
+ * Award the night's vigils. A lost night also refunds every vigil when
+ * `config.freeResetAfterLoss` is set, so a build is never punished twice.
+ */
 export function awardNightTalentPoints(
   catalog: TalentCatalog,
   talents: SaveTalents,
   won: boolean,
 ): SaveTalents {
   const n = nightTalentPoints(catalog, won);
-  return n > 0 ? { ...talents, earned: talents.earned + n } : talents;
+  const refund = !won && catalog.config.freeResetAfterLoss;
+  if (n === 0 && !refund) return talents;
+  if (n === 0) return { ...talents, ranks: {} };
+  return {
+    ...talents,
+    earned: talents.earned + n,
+    ...(refund ? { ranks: {} } : {}),
+  };
 }
 
 function scaleModifier(m: StatModifier, rank: number): StatModifier {
@@ -217,64 +298,444 @@ export function talentEffectAt(node: TalentNodeDef, rank: number): StatBonus {
   };
 }
 
-/** Every learned talent as a stat bonus for the gear stat aggregation. */
+function addEffect(
+  modifiers: StatModifier[],
+  procs: OnHitProc[],
+  effect: TalentEffect,
+): void {
+  modifiers.push(...effect.modifiers);
+  procs.push(...effect.procs);
+}
+
+/** Attunement passive gained at `tier` (one tier's own effect, not cumulative). */
+export function attunementEffect(
+  tree: TalentTreeDef,
+  tier: number,
+): TalentEffect {
+  if (tier <= 0) return { modifiers: [], procs: [] };
+  return tree.attunement[tier - 1] ?? { modifiers: [], procs: [] };
+}
+
+/** Every attunement tier reached so far (they add up). */
+function attunementTotal(tree: TalentTreeDef, tier: number): TalentEffect {
+  const out: TalentEffect = { modifiers: [], procs: [] };
+  for (let t = 1; t <= tier; t++) {
+    addEffect(out.modifiers, out.procs, attunementEffect(tree, t));
+  }
+  return out;
+}
+
+/** Ranks of a pact the current spend has earned: 0–3, free and automatic. */
+export function pactRank(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  pact: TalentPactDef,
+): number {
+  const [a, b] = pact.trees;
+  const treeA = catalog.trees.find((t) => t.id === a);
+  const treeB = catalog.trees.find((t) => t.id === b);
+  if (!treeA || !treeB) return 0;
+  const spentA = treePointsSpent(talents, treeA);
+  const spentB = treePointsSpent(talents, treeB);
+  let rank = 0;
+  for (const gate of catalog.config.pactGates) {
+    if (spentA >= gate && spentB >= gate) rank++;
+  }
+  return rank;
+}
+
+/** Pacts with at least one rank — the count the nav row shows. */
+export function earnedPacts(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+): number {
+  return catalog.pacts.filter((p) => pactRank(catalog, talents, p) > 0).length;
+}
+
+/** The effect a pact pays at its current rank (ranks escalate, not stack). */
+export function pactEffect(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  pact: TalentPactDef,
+): TalentEffect {
+  const rank = pactRank(catalog, talents, pact);
+  return rank > 0
+    ? (pact.ranks[rank - 1] ?? { modifiers: [], procs: [] })
+    : { modifiers: [], procs: [] };
+}
+
+/** Aggregated runtime behaviours of every learned talent, attunement and pact. */
+export type TalentAbilities = {
+  wideArc: { pctPerStack: number; maxStacks: number; ms: number } | null;
+  sweeping: { chancePct: number } | null;
+  riposte: { windowMs: number; cooldownMs: number; stunMs: number } | null;
+  riposteWardMs: number;
+  hangOn: { maxMultiplier: number } | null;
+  heavyBlow: { chancePct: number; multiplier: number } | null;
+  flurry: { pctPerStack: number; maxStacks: number; ms: number } | null;
+  crushingBlow: { knockbackPct: number } | null;
+  momentum: { pctPerStack: number; maxStacks: number; ms: number } | null;
+  bloodthirst: { hpPerKill: number } | null;
+  spellEcho: { chancePct: number; powerPct: number; chain: boolean } | null;
+  stillness: {
+    rampMs: number;
+    maxSpellDamagePct: number;
+    lightningKnockbackPct: number;
+  } | null;
+  combustion: { critChancePct: number; critDamagePct: number } | null;
+  spellCritBurn: { dps: number } | null;
+  powderKeg: { damage: number; fuseMs: number; radiusWu: number } | null;
+  damageVsControlPct: number;
+  critVsControlPct: number;
+  empoweredBomb: { cooldownMs: number; multiplier: number } | null;
+};
+
+/** Nothing learned: every behaviour off. */
+export function emptyAbilities(): TalentAbilities {
+  return {
+    wideArc: null,
+    sweeping: null,
+    riposte: null,
+    riposteWardMs: 0,
+    hangOn: null,
+    heavyBlow: null,
+    flurry: null,
+    crushingBlow: null,
+    momentum: null,
+    bloodthirst: null,
+    spellEcho: null,
+    stillness: null,
+    combustion: null,
+    spellCritBurn: null,
+    powderKeg: null,
+    damageVsControlPct: 0,
+    critVsControlPct: 0,
+    empoweredBomb: null,
+  };
+}
+
+/** One node ability at `rank` ranks: chances scale, durations and caps do not. */
+export function abilityAtRank(
+  ability: TalentAbility,
+  rank: number,
+): TalentAbility {
+  if (rank <= 1) return ability;
+  switch (ability.kind) {
+    case "sweepingStrikes":
+    case "heavyBlow":
+    case "spellEcho":
+      return { ...ability, chancePct: ability.chancePct * rank };
+    case "flurryStacks":
+    case "momentumStacks":
+      return { ...ability, pctPerStack: ability.pctPerStack * rank };
+    case "damageVsControlPct":
+    case "critVsControlPct":
+      return { ...ability, pct: ability.pct * rank };
+    default:
+      return ability;
+  }
+}
+
+/** Destruction's stateful behaviours; true when `a` was one of them. */
+function addDestructionAbility(
+  out: TalentAbilities,
+  a: TalentAbility,
+): boolean {
+  switch (a.kind) {
+    case "stillness":
+      out.stillness = {
+        rampMs: a.rampMs,
+        maxSpellDamagePct: a.maxSpellDamagePct,
+        lightningKnockbackPct: a.lightningKnockbackPct,
+      };
+      return true;
+    case "combustion":
+      out.combustion = {
+        critChancePct: a.critChancePct,
+        critDamagePct: a.critDamagePct,
+      };
+      return true;
+    case "spellCritBurn":
+      out.spellCritBurn = { dps: a.dps };
+      return true;
+    case "powderKeg":
+      out.powderKeg = {
+        damage: a.damage,
+        fuseMs: a.fuseMs,
+        radiusWu: a.radiusWu,
+      };
+      return true;
+    case "damageVsControlPct":
+      out.damageVsControlPct = a.pct;
+      return true;
+    case "critVsControlPct":
+      out.critVsControlPct = a.pct;
+      return true;
+    case "empoweredBomb":
+      out.empoweredBomb = {
+        cooldownMs: a.cooldownMs,
+        multiplier: a.multiplier,
+      };
+      return true;
+    default:
+      return false;
+  }
+}
+
+function addAbility(out: TalentAbilities, a: TalentAbility): void {
+  if (addDestructionAbility(out, a)) return;
+  switch (a.kind) {
+    case "wideArcStacks": {
+      const cur = out.wideArc;
+      out.wideArc = cur
+        ? {
+            pctPerStack: cur.pctPerStack + a.pctPerStack,
+            maxStacks: Math.max(cur.maxStacks, a.maxStacks),
+            ms: Math.max(cur.ms, a.ms),
+          }
+        : { pctPerStack: a.pctPerStack, maxStacks: a.maxStacks, ms: a.ms };
+      return;
+    }
+    case "sweepingStrikes":
+      out.sweeping = {
+        chancePct: Math.min(100, (out.sweeping?.chancePct ?? 0) + a.chancePct),
+      };
+      return;
+    case "riposte":
+      if (!out.riposte) {
+        out.riposte = {
+          windowMs: a.windowMs,
+          cooldownMs: a.cooldownMs,
+          stunMs: a.stunMs,
+        };
+      }
+      return;
+    case "riposteWard":
+      out.riposteWardMs = Math.max(out.riposteWardMs, a.invulnMs);
+      return;
+    case "hangOn":
+      out.hangOn = {
+        maxMultiplier: Math.max(
+          out.hangOn?.maxMultiplier ?? 1,
+          a.maxMultiplier,
+        ),
+      };
+      return;
+    case "heavyBlow":
+      out.heavyBlow = {
+        chancePct: Math.min(100, (out.heavyBlow?.chancePct ?? 0) + a.chancePct),
+        multiplier: Math.max(out.heavyBlow?.multiplier ?? 1, a.multiplier),
+      };
+      return;
+    case "flurryStacks": {
+      const cur = out.flurry;
+      out.flurry = cur
+        ? {
+            pctPerStack: cur.pctPerStack + a.pctPerStack,
+            maxStacks: Math.max(cur.maxStacks, a.maxStacks),
+            ms: Math.max(cur.ms, a.ms),
+          }
+        : { pctPerStack: a.pctPerStack, maxStacks: a.maxStacks, ms: a.ms };
+      return;
+    }
+    case "crushingBlow":
+      out.crushingBlow = {
+        knockbackPct: Math.max(
+          out.crushingBlow?.knockbackPct ?? 0,
+          a.knockbackPct,
+        ),
+      };
+      return;
+    case "momentumStacks": {
+      const cur = out.momentum;
+      out.momentum = cur
+        ? {
+            pctPerStack: cur.pctPerStack + a.pctPerStack,
+            maxStacks: Math.max(cur.maxStacks, a.maxStacks),
+            ms: Math.max(cur.ms, a.ms),
+          }
+        : { pctPerStack: a.pctPerStack, maxStacks: a.maxStacks, ms: a.ms };
+      return;
+    }
+    case "bloodthirst":
+      out.bloodthirst = {
+        hpPerKill: (out.bloodthirst?.hpPerKill ?? 0) + a.hpPerKill,
+      };
+      return;
+    case "spellEcho":
+      out.spellEcho = {
+        chancePct: Math.min(100, (out.spellEcho?.chancePct ?? 0) + a.chancePct),
+        powerPct: (out.spellEcho?.powerPct ?? 0) + a.powerPct,
+        chain: (out.spellEcho?.chain ?? false) || a.chain === true,
+      };
+      return;
+  }
+}
+
+function addEffectAbilities(out: TalentAbilities, effect: TalentEffect): void {
+  for (const ability of effect.abilities ?? []) addAbility(out, ability);
+}
+
+/** Named behaviours of the learned talents (nodes, attunement, pacts). */
+export function talentAbilities(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+): TalentAbilities {
+  const out = emptyAbilities();
+  for (const tree of catalog.trees) {
+    for (const node of tree.nodes) {
+      const rank = Math.min(node.maxRank, talentRank(talents, node.id));
+      if (rank <= 0) continue;
+      for (const ability of node.perRank.abilities ?? []) {
+        addAbility(out, abilityAtRank(ability, rank));
+      }
+    }
+    for (let tier = 1; tier <= attunementTier(catalog, talents, tree); tier++) {
+      addEffectAbilities(out, attunementEffect(tree, tier));
+    }
+  }
+  for (const pact of catalog.pacts) {
+    addEffectAbilities(out, pactEffect(catalog, talents, pact));
+  }
+  return out;
+}
+
+/** Learned nodes, attunement and pact ranks as one stat bonus. */
 export function talentBonus(
   catalog: TalentCatalog,
   talents: SaveTalents,
 ): StatBonus {
   const modifiers: StatModifier[] = [];
   const procs: OnHitProc[] = [];
-  for (const branch of catalog.branches) {
-    for (const tier of branch.tiers) {
-      for (const node of tier.nodes) {
-        const rank = Math.min(node.maxRank, talentRank(talents, node.id));
-        const e = talentEffectAt(node, rank);
-        modifiers.push(...e.modifiers);
-        procs.push(...e.procs);
-      }
+  for (const tree of catalog.trees) {
+    for (const node of tree.nodes) {
+      const rank = Math.min(node.maxRank, talentRank(talents, node.id));
+      const e = talentEffectAt(node, rank);
+      modifiers.push(...e.modifiers);
+      procs.push(...e.procs);
     }
+    addEffect(
+      modifiers,
+      procs,
+      attunementTotal(tree, attunementTier(catalog, talents, tree)),
+    );
+  }
+  for (const pact of catalog.pacts) {
+    addEffect(modifiers, procs, pactEffect(catalog, talents, pact));
   }
   return { modifiers, procs };
 }
 
 /**
- * Repair a loaded talent block: drop unknown ids, clamp ranks, and refund the
- * whole tree if the saved ranks no longer fit the rules (data changed).
- * Saves from before talents existed get points for the nights already won.
+ * Repair a loaded talent block: drop unknown ids, clamp ranks, replay the tree
+ * station by station, and refund every vigil when the saved ranks no longer fit
+ * the rules (data changed). Saves from before talents existed get points for the
+ * nights already won.
  */
-export function normalizeSaveTalents(
-  raw: unknown,
+/** Vigils earned: the saved total, or a credit for nights already won. */
+function savedEarned(
+  raw: Partial<SaveTalents> | null,
   catalog: TalentCatalog,
   nightsWon: number,
-): SaveTalents {
-  const r =
-    raw && typeof raw === "object" ? (raw as Partial<SaveTalents>) : null;
-  const fallbackEarned =
+): number {
+  const saved = raw?.earned;
+  if (typeof saved === "number" && Number.isFinite(saved)) {
+    return Math.max(0, Math.floor(saved));
+  }
+  return (
     catalog.config.startingPoints +
-    Math.max(0, nightsWon) * catalog.config.pointsPerNightWon;
-  const earned =
-    r && typeof r.earned === "number" && Number.isFinite(r.earned)
-      ? Math.max(0, Math.floor(r.earned))
-      : fallbackEarned;
-  const rawRanks = r?.ranks && typeof r.ranks === "object" ? r.ranks : {};
+    Math.max(0, nightsWon) * catalog.config.pointsPerNightWon
+  );
+}
+
+/** Ranks with unknown ids dropped and every rank clamped to its `maxRank`. */
+export function clampTalentRanks(
+  catalog: TalentCatalog,
+  ranks: Record<string, number>,
+): Record<string, number> {
   const wanted: Record<string, number> = {};
-  for (const [id, v] of Object.entries(rawRanks)) {
+  for (const [id, v] of Object.entries(ranks)) {
     const loc = findTalent(catalog, id);
     if (!loc || typeof v !== "number" || !Number.isFinite(v)) continue;
     const rank = Math.min(loc.node.maxRank, Math.floor(v));
     if (rank > 0) wanted[id] = rank;
   }
-  // Replay tier by tier so thresholds / prerequisites / pick-one still hold.
+  return wanted;
+}
+
+/** Saved ranks, clamped to maxRank, with unknown ids dropped. */
+function savedRanks(
+  raw: Partial<SaveTalents> | null,
+  catalog: TalentCatalog,
+): Record<string, number> {
+  const ranks = raw?.ranks;
+  if (!ranks || typeof ranks !== "object") return {};
+  return clampTalentRanks(catalog, ranks as Record<string, number>);
+}
+
+/**
+ * Replay the wanted ranks station by station so every gate still holds. A
+ * chain may point at a node on the same station, so one pass over a station's
+ * nodes is not enough: keep going while anything still learns, which also
+ * makes the data file's node order irrelevant.
+ */
+function replayStations(
+  catalog: TalentCatalog,
+  wanted: Record<string, number>,
+  earned: number,
+): SaveTalents {
   let rebuilt: SaveTalents = { ranks: {}, earned };
-  for (const branch of catalog.branches) {
-    for (const tier of branch.tiers) {
-      for (const node of tier.nodes) {
-        for (let i = 0; i < (wanted[node.id] ?? 0); i++) {
-          rebuilt = learnTalent(catalog, rebuilt, node.id);
+  const stations = catalog.config.rowGates.length;
+  for (let station = 1; station <= stations; station++) {
+    for (const tree of catalog.trees) {
+      const pending = tree.nodes
+        .filter((n) => n.station === station && (wanted[n.id] ?? 0) > 0)
+        .map((node) => ({ node, left: wanted[node.id] ?? 0 }));
+      let progressed = pending.length > 0;
+      while (progressed) {
+        progressed = false;
+        for (const item of pending) {
+          while (item.left > 0) {
+            const next = learnTalent(catalog, rebuilt, item.node.id);
+            if (next === rebuilt) break;
+            rebuilt = next;
+            item.left -= 1;
+            progressed = true;
+          }
         }
       }
     }
   }
+  return rebuilt;
+}
+
+/**
+ * Every rank still fits the rules: row gates, chains and pick-one groups. The
+ * replay (not a per-node check) is what makes same-station chains work, so this
+ * is the one legality test the save repair and the economy sim both use.
+ */
+export function talentsLegal(
+  catalog: TalentCatalog,
+  ranks: Record<string, number>,
+): boolean {
+  const wanted = clampTalentRanks(catalog, ranks);
+  const total = Object.values(wanted).reduce((a, b) => a + b, 0);
+  const rebuilt = replayStations(catalog, wanted, total);
+  return Object.entries(wanted).every(
+    ([id, rank]) => talentRank(rebuilt, id) === rank,
+  );
+}
+
+export function normalizeSaveTalents(
+  raw: unknown,
+  catalog: TalentCatalog,
+  nightsWon: number,
+): SaveTalents {
+  const saved =
+    raw && typeof raw === "object" ? (raw as Partial<SaveTalents>) : null;
+  const earned = savedEarned(saved, catalog, nightsWon);
+  const wanted = savedRanks(saved, catalog);
+  const rebuilt = replayStations(catalog, wanted, earned);
   const valid = Object.entries(wanted).every(
     ([id, rank]) => talentRank(rebuilt, id) === rank,
   );

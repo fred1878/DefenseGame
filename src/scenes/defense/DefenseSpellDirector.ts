@@ -1,7 +1,5 @@
-import {
-  gearSpellDamageMult,
-  gearSpellEchoPowerPct,
-} from "../../gear/gearRuntime";
+import { gearSpellDamageMult, gearSpellEchoRoll } from "../../gear/gearRuntime";
+import { dotDamageMult } from "../../combat/rules/dotDamage";
 import type Phaser from "phaser";
 import { recordSpellCast } from "../../e2e/combatTally";
 import { isE2EEnabled } from "../../e2e/e2eMode";
@@ -88,6 +86,9 @@ const ECHOABLE_MECHANICS: ReadonlySet<SpellMechanicType> =
     "instant_targeted",
     "heal",
   ]);
+
+/** Gap between an echoed cast and the cast it repeats, so a chain reads as beats. */
+const SPELL_ECHO_DELAY_MS = 120;
 
 export type DefenseSpellDirectorHost = {
   scene: Phaser.Scene;
@@ -424,14 +425,18 @@ export class DefenseSpellDirector {
   }
 
   startChanneledGroundZone(def: SpellDefinition): void {
-    startDefenseChanneledGroundZone(this.host, def, this.spellDamageMult(def));
+    startDefenseChanneledGroundZone(
+      this.host,
+      def,
+      this.spellDamageMult(def) * dotDamageMult(),
+    );
   }
 
   spawnPostChannelLinger(def: SpellDefinition): void {
     spawnDefensePostChannelLinger(
       this.host,
       def,
-      this.spellDamageMult(def),
+      this.spellDamageMult(def) * dotDamageMult(),
       () => this.clearLingerAoeTelegraph(),
     );
   }
@@ -444,12 +449,23 @@ export class DefenseSpellDirector {
   resolveSpellEffect(def: SpellDefinition): void {
     const mult = this.spellDamageMult(def);
     resolveDefenseSpellEffect(this.host, def, mult);
-    // Spell echo gear: the cast resolves a second time at reduced power.
+    this.scheduleSpellEcho(def, mult);
+  }
+
+  /**
+   * Spell echo: gear and talent chances and powers are added into one roll.
+   * Each repeat lands on its own short timer and a chaining echo (Cascade)
+   * schedules the next one from there, so a long chain never lands in one frame.
+   */
+  private scheduleSpellEcho(def: SpellDefinition, mult: number): void {
     if (!ECHOABLE_MECHANICS.has(def.mechanicType)) return;
-    const echoPct = gearSpellEchoPowerPct();
-    if (echoPct > 0) {
-      resolveDefenseSpellEffect(this.host, def, (mult * echoPct) / 100);
-    }
+    const echo = gearSpellEchoRoll();
+    if (!echo) return;
+    this.host.delayedCall(SPELL_ECHO_DELAY_MS, () => {
+      resolveDefenseSpellEffect(this.host, def, (mult * echo.powerPct) / 100);
+      if (!echo.chain) return;
+      this.scheduleSpellEcho(def, mult);
+    });
   }
 
   /** Motion velocity when moving; otherwise caster facing (blink aim). */
