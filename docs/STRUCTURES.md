@@ -45,6 +45,13 @@ Tuning knobs: `breach.detourScale` (one number for all enemies), each enemy row'
 - Every change is written to the save straight away (`defense.structures`) and Town persists it; there is no separate "apply" step.
 - E2E hooks: `api.fortifyState()`, `fortifyArm(type)`, `fortifyTapTile(x, y)`, `defenseStructureStates()`; `e2e/fortify.spec.ts` builds the Yard, places palisades and checks they stand in the night.
 
+## Wear, ruins and repair
+
+- A **won** night wears every standing solid structure by `structureWinWearPct` of its max HP (never below 1 HP, so wear alone destroys nothing). A **lost** night keeps the end-of-night state with no extra wear. Traps wear through use (charges), not time.
+- Structures destroyed during a night (or consumed, for kegs) become **ruins**: they keep their tile, show the ruin sprite and stop colliding. A ruin is rebuilt in Fortify for `ruinRebuildPct` of the gold invested in it (a keg uses its `rebuyPct`), or sold for nothing to clear the tile.
+- Fortify's **Repair all** restores HP (`repairGoldPerHp` per missing HP) and charges (`repairChargePct` of the invested gold for a full refill, pro rata) of every standing structure for one price. There is deliberately no free full repair: it is a gold sink.
+- Night end: `DefenseStructures.endStates()` feeds `settleStructuresAtNightEnd` (`src/structures/structureNightEnd.ts`) from `runDefenseCampaignNightEnd`; `NightResult.structures` is written back by `applyNightResultDetailed`, and the loot panel shows "Lost 2 palisades · repair 38g". Only a run whose `DefenseStructures.persists` is true writes back (campaign nights); Endless / Wave Planner copies never do.
+
 ## Art pipeline
 
 (Filled in by P12.)

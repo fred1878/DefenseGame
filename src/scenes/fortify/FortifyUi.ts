@@ -38,6 +38,8 @@ export type FortifyUiHandlers = {
   onSell(): void;
   onMove(): void;
   onDone(): void;
+  onRepairAll(): void;
+  onRebuild(): void;
 };
 
 /** What the footer shows for the current selection. */
@@ -56,7 +58,11 @@ export type FortifyUiView = {
     detail: string;
     refund: number;
     moving: boolean;
+    /** Gold to rebuild a selected ruin (null: not a ruin). */
+    rebuildCost: number | null;
   } | null;
+  /** Gold "Repair all" costs (0 hides the button). */
+  repairCost: number;
   hint: string;
 };
 
@@ -82,6 +88,8 @@ export class FortifyUi {
   private readonly sellBtn: TouchButtonHandle;
   private readonly moveBtn: TouchButtonHandle;
   private readonly doneBtn: TouchButtonHandle;
+  private readonly repairBtn: TouchButtonHandle;
+  private readonly rebuildBtn: TouchButtonHandle;
   private paletteBtns: Btn[] = [];
   private readonly layout = fortifyLayout();
 
@@ -201,6 +209,26 @@ export class FortifyUi {
     this.doneBtn = this.button(scaleUiX(444), by, "Done", 150, 44, () =>
       handlers.onDone(),
     );
+    this.rebuildBtn = this.button(
+      scaleUiX(270),
+      by,
+      "Rebuild",
+      150,
+      44,
+      () => handlers.onRebuild(),
+      PALETTE.green700,
+      PALETTE.green400,
+    );
+    this.repairBtn = this.button(
+      width / 2,
+      by,
+      "Repair all",
+      300,
+      44,
+      () => handlers.onRepairAll(),
+      PALETTE.green700,
+      PALETTE.green400,
+    );
   }
 
   private track(go: Phaser.GameObjects.GameObject): void {
@@ -244,6 +272,8 @@ export class FortifyUi {
     add("sell", this.sellBtn);
     add("move", this.moveBtn);
     add("done", this.doneBtn);
+    add("rebuild", this.rebuildBtn);
+    add("repair", this.repairBtn);
     for (const b of this.paletteBtns)
       if (b.typeId) add(`palette:${b.typeId}`, b.handle);
     return out;
@@ -262,9 +292,15 @@ export class FortifyUi {
     const card = view.card;
     this.cardTitle.setVisible(card !== null);
     this.cardDetail.setVisible(card !== null);
+    const ruin = card?.rebuildCost != null;
     this.sellBtn.container.setVisible(card !== null && !card.moving);
-    this.moveBtn.container.setVisible(card !== null && !card.moving);
+    this.moveBtn.container.setVisible(card !== null && !card.moving && !ruin);
+    this.rebuildBtn.container.setVisible(card !== null && ruin);
     this.doneBtn.container.setVisible(card !== null);
+    this.repairBtn.container.setVisible(card === null && view.repairCost > 0);
+    if (view.repairCost > 0) {
+      this.repairBtn.setLabel(`Repair all · ${view.repairCost}g`);
+    }
     if (card) {
       this.cardTitle.setText(card.title);
       this.cardDetail.setText(card.detail);
@@ -272,6 +308,9 @@ export class FortifyUi {
         card.refund > 0 ? `Sell +${card.refund}g` : "Clear",
       );
       this.doneBtn.setLabel(card.moving ? "Cancel" : "Done");
+      if (card.rebuildCost !== null) {
+        this.rebuildBtn.setLabel(`Rebuild · ${card.rebuildCost}g`);
+      }
     }
   }
 

@@ -2,7 +2,10 @@ import type { ItemDraft } from "../../gear/itemGen";
 import type { SpellId } from "../../content/spells";
 import type { SaveGear } from "../../gear/gearTypes";
 import type { SaveShops } from "../../gear/shops";
-import type { SaveDefense } from "../../structures/structureTypes";
+import type {
+  PlacedStructure,
+  SaveDefense,
+} from "../../structures/structureTypes";
 import type { SaveTalents } from "../../talents/talentTypes";
 
 /** v2: gear (items + equipped slots) added; `player.weaponId` removed. */
@@ -48,4 +51,6 @@ export type NightResult = {
   night: number;
   /** Gear rolled at night end; added to the bag by `applyNightResult`. */
   drops?: ItemDraft[];
+  /** Base-layout structures after the night (HP, charges, ruins, wear); campaign nights only. */
+  structures?: PlacedStructure[];
 };

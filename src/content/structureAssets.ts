@@ -40,3 +40,20 @@ export function structureBodyTexture(
 
 /** Palisade-style bodies swap to the cracked sprite below this HP share. */
 export const STRUCTURE_DAMAGED_HP_SHARE = 0.5;
+
+/** Texture for a structure as it looks right now: ruin, cracked, or its normal body. */
+export function structureArtKey(s: {
+  typeId: StructureTypeId;
+  level: number;
+  hp: number;
+  hpMax: number;
+  ruined: boolean;
+}): string | null {
+  if (s.ruined) return STRUCTURE_TEXTURE.ruin;
+  const body = structureBodyTexture(s.typeId, s.level);
+  if (body === null) return null;
+  if (s.typeId === "palisade" && s.hp < s.hpMax * STRUCTURE_DAMAGED_HP_SHARE) {
+    return STRUCTURE_TEXTURE.damaged;
+  }
+  return body;
+}

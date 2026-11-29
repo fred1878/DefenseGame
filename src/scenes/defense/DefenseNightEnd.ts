@@ -32,6 +32,16 @@ import {
   trainingEndHudLines,
 } from "../../systems/nightEndMessaging";
 import { peekDataStore, setSave } from "../../core/registryKeys";
+import {
+  getStructuresConfig,
+  hasStructuresConfig,
+} from "../../structures/structuresConfig";
+import {
+  settleStructuresAtNightEnd,
+  type StructureEndState,
+  structureSummaryText,
+} from "../../structures/structureNightEnd";
+import type { PlacedStructure } from "../../structures/structureTypes";
 import { tuning } from "../../tuning/gameTuning";
 import type { DataStore } from "../../core/data/DataStore";
 import type { GearCatalog } from "../../gear/gearTypes";
@@ -191,7 +201,24 @@ export type DefenseCampaignNightEndInput = {
   wallHpStart: number;
   rewardGold: number;
   save: SaveGame;
+  /** Final state of the base-layout structures; omitted for runs that must not persist them. */
+  structureEnds?: StructureEndState[];
 };
+
+/** Wear and ruins for the base layout (null: nothing to persist). */
+function settleCampaignStructures(
+  input: DefenseCampaignNightEndInput,
+): { settled: PlacedStructure[]; note: string | null } | null {
+  if (!input.structureEnds || !hasStructuresConfig()) return null;
+  const cfg = getStructuresConfig();
+  const { structures, summary } = settleStructuresAtNightEnd(
+    cfg,
+    input.save.defense.structures,
+    input.structureEnds,
+    input.won,
+  );
+  return { settled: structures, note: structureSummaryText(cfg, summary) };
+}
 
 export function runDefenseCampaignNightEnd(
   ctx: DefenseNightEndShared,
@@ -202,6 +229,7 @@ export function runDefenseCampaignNightEnd(
 
   const catalog = getGearCatalog();
   const playerHp = ctx.player.damageable.hp;
+  const structures = settleCampaignStructures(input);
   const resolved = resolveCampaignNightEndSave({
     playerHp,
     won: input.won,
@@ -218,6 +246,7 @@ export function runDefenseCampaignNightEnd(
       createRng(isE2EEnabled() ? 1000 + input.save.night : randomSeed()),
     ),
     catalog,
+    ...(structures ? { structures } : {}),
   });
   const goldBefore = input.save.gold;
   const next = resolved.save;

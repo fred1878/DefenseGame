@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { defenseFieldTiles } from "../config/defense";
 import { createNewSave } from "../core/save/GameState";
 import type { SaveGame } from "../core/save/saveTypes";
+import type { PlacedStructure } from "./structureTypes";
 import { rockReservedTiles, tileKey } from "./placement";
 import {
   baseRules,
@@ -9,7 +10,12 @@ import {
   moveStructure,
   nextStructureUid,
   placeStructure,
+  rebuildStructure,
+  repairAllCost,
+  repairAllStructures,
   sellStructure,
+  structureRebuildCost,
+  structureRepairCost,
   structureBuildCost,
   structureInvestedGold,
   structureSellRefund,
@@ -175,5 +181,99 @@ describe("structureEconomy", () => {
     expect(nextStructureUid([{ uid: "s1" }, { uid: "s7" }, { uid: "x" }])).toBe(
       "s8",
     );
+  });
+
+  describe("repair and rebuild", () => {
+    const palisade = (
+      extra: Partial<PlacedStructure> = {},
+    ): PlacedStructure => ({
+      uid: "s1",
+      typeId: "palisade",
+      tileX: 0,
+      tileY: 6,
+      level: 1,
+      hp: 120,
+      ...extra,
+    });
+    const withLayout = (
+      structures: PlacedStructure[],
+      gold = 500,
+    ): SaveGame => {
+      const s = saveWith(1, gold);
+      return { ...s, defense: { ...s.defense, structures } };
+    };
+
+    it("prices hp repair per missing point and charges by the missing share", () => {
+      expect(structureRepairCost(cfg(), palisade())).toBe(0);
+      expect(structureRepairCost(cfg(), palisade({ hp: 60 }))).toBe(
+        Math.ceil(60 * cfg().repairGoldPerHp),
+      );
+      const spike: PlacedStructure = {
+        uid: "t",
+        typeId: "spike_trap",
+        tileX: 1,
+        tileY: 6,
+        level: 1,
+        hp: 0,
+        charges: 6, // half of 12
+      };
+      const built = structureInvestedGold(cfg(), spike);
+      expect(structureRepairCost(cfg(), spike)).toBe(
+        Math.ceil((built * cfg().repairChargePct) / 100 / 2),
+      );
+    });
+
+    it("ruins are not repaired, they are rebuilt", () => {
+      const ruin = palisade({ hp: 0, ruined: true });
+      expect(structureRepairCost(cfg(), ruin)).toBe(0);
+      expect(structureRebuildCost(cfg(), ruin)).toBe(
+        Math.ceil(
+          (structureInvestedGold(cfg(), ruin) * cfg().ruinRebuildPct) / 100,
+        ),
+      );
+    });
+
+    it("repair all pays once for every standing structure and restores them", () => {
+      const save = withLayout([
+        palisade({ uid: "a", hp: 60 }),
+        palisade({ uid: "b", tileX: 1, hp: 100 }),
+        palisade({ uid: "c", tileX: 2, hp: 0, ruined: true }),
+      ]);
+      const cost = repairAllCost(cfg(), save.defense.structures);
+      expect(cost).toBeGreaterThan(0);
+      const r = repairAllStructures(cfg(), save);
+      expect(r.ok).toBe(true);
+      expect(r.save.gold).toBe(500 - cost);
+      expect(r.save.defense.structures.map((s) => s.hp)).toEqual([120, 120, 0]);
+      expect(r.save.defense.structures[2]?.ruined).toBe(true);
+    });
+
+    it("refuses repair when broke or when nothing is damaged", () => {
+      const broke = withLayout([palisade({ hp: 1 })], 2);
+      const r = repairAllStructures(cfg(), broke);
+      expect(r.ok).toBe(false);
+      expect(r.save).toBe(broke);
+      const fine = withLayout([palisade()]);
+      expect(repairAllStructures(cfg(), fine).ok).toBe(false);
+    });
+
+    it("rebuilds a ruin in place at full hp for the rebuild price", () => {
+      const save = withLayout([palisade({ hp: 0, ruined: true })]);
+      const cost = structureRebuildCost(cfg(), save.defense.structures[0]!);
+      const r = rebuildStructure(cfg(), save, "s1");
+      expect(r.ok).toBe(true);
+      expect(r.save.gold).toBe(500 - cost);
+      const s = r.save.defense.structures[0]!;
+      expect(s.hp).toBe(120);
+      expect(s.ruined).toBeUndefined();
+      expect(rebuildStructure(cfg(), r.save, "s1").ok).toBe(false); // no longer a ruin
+      expect(
+        rebuildStructure(
+          cfg(),
+          withLayout([palisade({ hp: 0, ruined: true })], 1),
+          "s1",
+        ).ok,
+      ).toBe(false);
+    });
   });
 });

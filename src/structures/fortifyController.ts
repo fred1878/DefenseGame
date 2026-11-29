@@ -12,8 +12,12 @@ import {
   baseRules,
   moveStructure,
   placeStructure,
+  rebuildStructure,
+  repairAllCost,
+  repairAllStructures,
   sellStructure,
   structureBuildCost,
+  structureRebuildCost,
   structureSellRefund,
 } from "./structureEconomy";
 import {
@@ -130,6 +134,39 @@ export class FortifyController {
     return s ? structureSellRefund(this.cfg, s) : 0;
   }
 
+  /** Gold "Repair all" costs right now (0: nothing to repair). */
+  repairCost(): number {
+    return repairAllCost(this.cfg, this.save.defense.structures);
+  }
+
+  /** Gold to rebuild the selected ruin, or null when the selection is not a ruin. */
+  rebuildCost(): number | null {
+    const s = this.selected();
+    return s && s.ruined === true ? structureRebuildCost(this.cfg, s) : null;
+  }
+
+  repairAll(): FortifyTapOutcome {
+    const r = repairAllStructures(this.cfg, this.save, this.policy);
+    if (!r.ok) return { kind: "refused", message: r.message };
+    this.commit(r.save);
+    return { kind: "deselected", message: r.message };
+  }
+
+  rebuildSelected(): FortifyTapOutcome {
+    if (!this.selectedUid) {
+      return { kind: "refused", message: "Select a ruin" };
+    }
+    const r = rebuildStructure(
+      this.cfg,
+      this.save,
+      this.selectedUid,
+      this.policy,
+    );
+    if (!r.ok) return { kind: "refused", message: r.message };
+    this.commit(r.save);
+    return { kind: "selected", uid: this.selectedUid, message: r.message };
+  }
+
   capacity(): { used: number; cap: number } {
     return {
       used: this.save.defense.structures.length,
@@ -143,7 +180,7 @@ export class FortifyController {
   }
 
   startMove(): boolean {
-    if (!this.selectedUid) return false;
+    if (!this.selectedUid || this.selected()?.ruined === true) return false;
     this.movingUid = this.selectedUid;
     return true;
   }

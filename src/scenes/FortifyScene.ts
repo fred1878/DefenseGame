@@ -13,7 +13,10 @@ import { GAME } from "../config";
 import { configureDefenseObstacleArt } from "../world/defenseObstacleSprite";
 import { buildGroundDecorLayer } from "../world/buildGroundDecorLayer";
 import { buildGroundLayer } from "../world/buildGroundLayer";
-import { structureBodyTexture } from "../content/structureAssets";
+import {
+  structureArtKey,
+  structureBodyTexture,
+} from "../content/structureAssets";
 import { debugEconomyPolicy } from "../debug/debugEconomy";
 import { getDataStore } from "../core/registryKeys";
 import type { SaveGame } from "../core/save/saveTypes";
@@ -21,7 +24,10 @@ import { configureSceneInput } from "../input/inputTuning";
 import { upgradeYard } from "../systems/townBuildingMenu";
 import { FortifyController } from "../structures/fortifyController";
 import { structureBuildCost, yardLevel } from "../structures/structureEconomy";
-import type { StructureTypeId } from "../structures/structureTypes";
+import type {
+  PlacedStructure,
+  StructureTypeId,
+} from "../structures/structureTypes";
 import { getStructuresConfig } from "../structures/structuresConfig";
 import { reportFatal } from "../ui/panels/FatalErrorPanel";
 import {
@@ -164,6 +170,8 @@ export class FortifyScene extends Phaser.Scene {
         onSell: () => this.sell(),
         onMove: () => this.move(),
         onDone: () => this.done(),
+        onRepairAll: () => this.repairAll(),
+        onRebuild: () => this.rebuild(),
       },
       (go) => this.worldCam.ignore(go),
     );
@@ -260,6 +268,16 @@ export class FortifyScene extends Phaser.Scene {
     this.refresh();
   }
 
+  private repairAll(): void {
+    this.hint = this.ctl.repairAll().message;
+    this.refresh();
+  }
+
+  private rebuild(): void {
+    this.hint = this.ctl.rebuildSelected().message;
+    this.refresh();
+  }
+
   private done(): void {
     this.ctl.select(null);
     this.hint = this.defaultHint();
@@ -315,15 +333,33 @@ export class FortifyScene extends Phaser.Scene {
         cost: structureBuildCost(cfg, typeId),
         armed: this.ctl.armedType === typeId,
       })),
-      card: sel
-        ? {
-            title: `${cfg.types[sel.typeId].label} · L${sel.level}`,
-            detail: `HP ${Math.round(sel.hp)}/${cfg.types[sel.typeId].levels[sel.level - 1]?.hp ?? sel.hp}`,
-            refund: this.ctl.sellRefund(),
-            moving: this.ctl.movingUid !== null,
-          }
-        : null,
+      card: sel ? this.cardView(sel) : null,
+      repairCost: this.ctl.repairCost(),
       hint: this.hint,
+    };
+  }
+
+  private cardView(sel: PlacedStructure): NonNullable<FortifyUiView["card"]> {
+    const cfg = getStructuresConfig();
+    const def = cfg.types[sel.typeId];
+    const stats = def.levels[sel.level - 1];
+    const parts: string[] = [];
+    if (sel.ruined === true) {
+      parts.push("Destroyed");
+    } else {
+      if (def.solid && stats && stats.hp > 0) {
+        parts.push(`HP ${Math.round(sel.hp)}/${stats.hp}`);
+      }
+      if (stats?.charges !== undefined && stats.charges > 0) {
+        parts.push(`Uses ${sel.charges ?? stats.charges}/${stats.charges}`);
+      }
+    }
+    return {
+      title: `${def.label} · L${sel.level}`,
+      detail: parts.join("  ·  "),
+      refund: this.ctl.sellRefund(),
+      moving: this.ctl.movingUid !== null,
+      rebuildCost: this.ctl.rebuildCost(),
     };
   }
 
@@ -354,7 +390,25 @@ export class FortifyScene extends Phaser.Scene {
         this.art.set(s.uid, art);
       }
       art.setPosition(x, y);
-      art.setAlpha(this.ctl.movingUid === s.uid ? 0.45 : 1);
+      const ruined = s.ruined === true;
+      const stats = def.levels[s.level - 1];
+      const key = structureArtKey({
+        typeId: s.typeId,
+        level: s.level,
+        hp: s.hp,
+        hpMax: stats?.hp ?? s.hp,
+        ruined,
+      });
+      if ("setTexture" in art && key && this.textures.exists(key)) {
+        art.setTexture(key);
+      }
+      art.setAlpha(
+        this.ctl.movingUid === s.uid
+          ? 0.45
+          : ruined && !("setTexture" in art)
+            ? 0.35
+            : 1,
+      );
     }
     for (const [uid, art] of this.art) {
       if (live.has(uid)) continue;

@@ -96,7 +96,7 @@ export type StructuresConfig = {
   refundPct: number;
   ruinRebuildPct: number;
   repairGoldPerHp: number;
-  repairGoldPerCharge: number;
+  repairChargePct: number;
   structureWinWearPct: number;
   /** Night the Yard becomes buildable. */
   yardUnlockNight: number;

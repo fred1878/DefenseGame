@@ -222,6 +222,9 @@ export function applyNightResultDetailed(
   };
   next.gold = save.gold + result.goldEarned;
   next.townWallHp = Math.max(0, save.townWallHp - result.wallDamage);
+  if (result.structures) {
+    next.defense = { ...save.defense, structures: result.structures };
+  }
   if (result.won) {
     next.player = {
       ...next.player,

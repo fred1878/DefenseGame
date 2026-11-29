@@ -10,7 +10,7 @@
   "refundPct": 70,
   "ruinRebuildPct": 50,
   "repairGoldPerHp": 0.15,
-  "repairGoldPerCharge": 1,
+  "repairChargePct": 30,
   "structureWinWearPct": 10,
   "yardUnlockNight": 3,
   "maxStructuresByYardLevel": [8, 14, 20],

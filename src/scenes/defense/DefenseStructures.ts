@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH, type DefenseObstacleRect } from "../../config";
 import {
-  STRUCTURE_DAMAGED_HP_SHARE,
   STRUCTURE_TEXTURE,
+  structureArtKey,
   structureBodyTexture,
 } from "../../content/structureAssets";
 import type { SaveGame } from "../../core/save/saveTypes";
@@ -11,6 +11,7 @@ import {
   hasStructuresConfig,
 } from "../../structures/structuresConfig";
 import type { PlacedStructure } from "../../structures/structureTypes";
+import type { StructureEndState } from "../../structures/structureNightEnd";
 import type { DefenseRunSetup } from "./DefenseRunSetup";
 import {
   createStructureRuntimes,
@@ -46,11 +47,18 @@ export type DefenseStructuresInput = {
   enemyBreachInfo: (defId: string) => EnemyBreachInfo | undefined;
   /** A solid structure fell: rebuild the nav grid and re-path (set by the scene). */
   onSolidDestroyed: (runtime: StructureRuntime) => void;
+  /**
+   * True only for the real campaign night: its end state (HP, charges, ruins,
+   * wear) is written back to the save. Debug-mode copies never persist.
+   */
+  persists: boolean;
 };
 
 /** Night-time structures: art, Arcade colliders, HP. Pure rules live in `src/structures/`. */
 export class DefenseStructures {
   readonly runtimes: StructureRuntime[];
+  /** Whether the night-end state goes back to the saved base layout. */
+  readonly persists: boolean;
   /** Solid runtimes in nav order (`breakId - 1`). */
   readonly solids: StructureRuntime[];
   private readonly entries = new Map<string, StructureEntry>();
@@ -64,6 +72,7 @@ export class DefenseStructures {
   constructor(input: DefenseStructuresInput) {
     this.input = input;
     this.runtimes = input.runtimes;
+    this.persists = input.persists;
     this.solids = solidStructures(input.runtimes);
     this.attackers = this.solids.map(() => 0);
     this.attackersNext = this.solids.map(() => 0);
@@ -131,6 +140,16 @@ export class DefenseStructures {
     this.attackers = this.attackersNext;
     this.attackersNext = prev;
     if (changed) this.field?.invalidate();
+  }
+
+  /** Final HP / charges / alive flag of every structure (index order of the saved layout). */
+  endStates(): StructureEndState[] {
+    return this.runtimes.map((r) => ({
+      uid: r.uid,
+      hp: r.hp,
+      charges: r.charges,
+      alive: r.alive,
+    }));
   }
 
   /** Damage a structure; true when it was destroyed by this hit. */
@@ -204,11 +223,14 @@ export class DefenseStructures {
   /** Swap to the cracked sprite once a palisade is below half HP. */
   private refreshArt(entry: StructureEntry): void {
     const { runtime, art } = entry;
-    if (runtime.typeId !== "palisade" || !("setTexture" in art)) return;
-    const worn = runtime.hp < runtime.hpMax * STRUCTURE_DAMAGED_HP_SHARE;
-    const key = worn
-      ? STRUCTURE_TEXTURE.damaged
-      : structureBodyTexture(runtime.typeId, runtime.level);
+    if (!("setTexture" in art)) return;
+    const key = structureArtKey({
+      typeId: runtime.typeId,
+      level: runtime.level,
+      hp: runtime.hp,
+      hpMax: runtime.hpMax,
+      ruined: false,
+    });
     if (key && this.input.scene.textures.exists(key)) art.setTexture(key);
   }
 
@@ -249,15 +271,12 @@ export class DefenseStructures {
   }
 }
 
-export type RunStructuresInput = {
-  scene: Phaser.Scene;
+export type RunStructuresInput = Omit<
+  DefenseStructuresInput,
+  "runtimes" | "persists"
+> & {
   save: SaveGame;
   setup: Pick<DefenseRunSetup, "endless" | "wavePlanner">;
-  obstacleGroup: Phaser.Physics.Arcade.StaticGroup;
-  obstacleBlockers: DefenseObstacleRect[];
-  registerWorld: (go: Phaser.GameObjects.GameObject) => void;
-  onSolidDestroyed: (runtime: StructureRuntime) => void;
-  enemyBreachInfo: (defId: string) => EnemyBreachInfo | undefined;
 };
 
 /** Structures a run starts with: the saved base layout on a campaign night. */
@@ -280,5 +299,9 @@ export function createRunStructures(
     placed,
     input.scene.registry,
   );
-  return new DefenseStructures({ ...input, runtimes });
+  return new DefenseStructures({
+    ...input,
+    runtimes,
+    persists: !input.setup.endless && !input.setup.wavePlanner,
+  });
 }

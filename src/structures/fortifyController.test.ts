@@ -114,4 +114,49 @@ describe("FortifyController", () => {
       ),
     );
   });
+
+  it("repairs all and rebuilds the selected ruin, saving each time", () => {
+    const onChange = vi.fn();
+    const base = saveWith(1, 300);
+    const [a, b] = freeTiles(6, 2) as [number, number];
+    const save: SaveGame = {
+      ...base,
+      defense: {
+        ...base.defense,
+        structures: [
+          {
+            uid: "s1",
+            typeId: "palisade",
+            tileX: a,
+            tileY: 6,
+            level: 1,
+            hp: 50,
+          },
+          {
+            uid: "s2",
+            typeId: "palisade",
+            tileX: b,
+            tileY: 6,
+            level: 1,
+            hp: 0,
+            ruined: true,
+          },
+        ],
+      },
+    };
+    const c = new FortifyController(cfg(), save, onChange);
+    expect(c.repairCost()).toBeGreaterThan(0);
+    expect(c.rebuildCost()).toBeNull(); // nothing selected
+    expect(c.repairAll().kind).toBe("deselected");
+    expect(c.save.defense.structures[0]?.hp).toBe(120);
+    expect(c.repairCost()).toBe(0);
+
+    c.tap(b, 6);
+    expect(c.rebuildCost()).toBeGreaterThan(0);
+    expect(c.startMove()).toBe(false); // a ruin cannot be moved
+    expect(c.rebuildSelected().kind).toBe("selected");
+    expect(c.save.defense.structures[1]?.ruined).toBeUndefined();
+    expect(c.rebuildCost()).toBeNull();
+    expect(onChange).toHaveBeenCalledTimes(2);
+  });
 });

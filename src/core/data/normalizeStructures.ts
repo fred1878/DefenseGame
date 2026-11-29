@@ -29,7 +29,7 @@ export const STRUCTURES_ROOT_BOOT_KEYS = [
   "refundPct",
   "ruinRebuildPct",
   "repairGoldPerHp",
-  "repairGoldPerCharge",
+  "repairChargePct",
   "structureWinWearPct",
   "yardUnlockNight",
   "maxStructuresByYardLevel",
@@ -251,9 +251,9 @@ export function normalizeStructures(raw: unknown): StructuresConfig {
       n("repairGoldPerHp"),
       "structures.repairGoldPerHp",
     ),
-    repairGoldPerCharge: nonNegative(
-      n("repairGoldPerCharge"),
-      "structures.repairGoldPerCharge",
+    repairChargePct: nonNegative(
+      n("repairChargePct"),
+      "structures.repairChargePct",
     ),
     structureWinWearPct: nonNegative(
       n("structureWinWearPct"),

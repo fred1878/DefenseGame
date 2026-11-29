@@ -1,0 +1,135 @@
+import { structureRepairCost } from "./structureEconomy";
+import type {
+  PlacedStructure,
+  StructureTypeId,
+  StructuresConfig,
+} from "./structureTypes";
+
+/** What a night did to the base layout, for the night-end summary. */
+export type StructureNightSummary = {
+  /** Structures destroyed or consumed during this night, by type. */
+  lost: Partial<Record<StructureTypeId, number>>;
+  lostCount: number;
+  /** Standing structures that are below full HP or charges afterwards. */
+  damagedCount: number;
+  /** Gold "Repair all" will cost in Fortify. */
+  repairGold: number;
+};
+
+/** End-of-night state of one structure (a subset of the night runtime). */
+export type StructureEndState = {
+  uid: string;
+  hp: number;
+  charges?: number | undefined;
+  alive: boolean;
+};
+
+/**
+ * The saved layout with the night's final HP, charges and ruins applied.
+ * Structures that were already ruins stay ruins; a structure that stopped
+ * being `alive` during the night becomes one.
+ */
+export function applyEndStates(
+  before: readonly PlacedStructure[],
+  ends: readonly StructureEndState[],
+): PlacedStructure[] {
+  const byUid = new Map(ends.map((e) => [e.uid, e] as const));
+  return before.map((s) => {
+    const end = byUid.get(s.uid);
+    if (!end) return s;
+    if (s.ruined === true) return s;
+    const next: PlacedStructure = { ...s, hp: end.hp };
+    if (end.charges !== undefined) next.charges = end.charges;
+    if (!end.alive) {
+      next.ruined = true;
+      next.hp = 0;
+    }
+    return next;
+  });
+}
+
+/**
+ * Wear on a won night: every standing solid structure loses
+ * `structureWinWearPct` of its max HP, but never drops below 1 HP (wear alone
+ * does not destroy anything). A lost night adds no wear.
+ */
+export function wearForWonNight(
+  cfg: StructuresConfig,
+  structures: readonly PlacedStructure[],
+): PlacedStructure[] {
+  const pct = cfg.structureWinWearPct;
+  if (pct <= 0) return [...structures];
+  return structures.map((s) => {
+    if (s.ruined === true) return s;
+    const def = cfg.types[s.typeId];
+    if (!def.solid) return s;
+    const stats = def.levels[Math.min(def.levels.length, s.level) - 1];
+    if (!stats || stats.hp <= 0 || s.hp <= 0) return s;
+    const wear = Math.ceil((stats.hp * pct) / 100);
+    return { ...s, hp: Math.max(1, s.hp - wear) };
+  });
+}
+
+/** Counts for the summary: compare the layout before the night with the settled one. */
+export function summarizeStructureNight(
+  cfg: StructuresConfig,
+  before: readonly PlacedStructure[],
+  after: readonly PlacedStructure[],
+): StructureNightSummary {
+  const wasRuin = new Set(
+    before.filter((s) => s.ruined === true).map((s) => s.uid),
+  );
+  const lost: Partial<Record<StructureTypeId, number>> = {};
+  let lostCount = 0;
+  let damagedCount = 0;
+  let repairGold = 0;
+  for (const s of after) {
+    if (s.ruined === true) {
+      if (!wasRuin.has(s.uid)) {
+        lost[s.typeId] = (lost[s.typeId] ?? 0) + 1;
+        lostCount++;
+      }
+      continue;
+    }
+    const cost = structureRepairCost(cfg, s);
+    if (cost > 0) {
+      damagedCount++;
+      repairGold += cost;
+    }
+  }
+  return { lost, lostCount, damagedCount, repairGold };
+}
+
+/** Settle a night: end states, then wear when won; plus the summary. */
+export function settleStructuresAtNightEnd(
+  cfg: StructuresConfig,
+  before: readonly PlacedStructure[],
+  ends: readonly StructureEndState[],
+  won: boolean,
+): { structures: PlacedStructure[]; summary: StructureNightSummary } {
+  const ended = applyEndStates(before, ends);
+  const structures = won ? wearForWonNight(cfg, ended) : ended;
+  return {
+    structures,
+    summary: summarizeStructureNight(cfg, before, structures),
+  };
+}
+
+/** "Lost 2 palisades · repair 38g" or null when there is nothing to report. */
+export function structureSummaryText(
+  cfg: StructuresConfig,
+  summary: StructureNightSummary,
+): string | null {
+  const parts: string[] = [];
+  if (summary.lostCount > 0) {
+    const names = (Object.keys(summary.lost) as StructureTypeId[]).map((id) => {
+      const n = summary.lost[id] ?? 0;
+      const label = cfg.types[id].label.toLowerCase();
+      return n === 1 ? `1 ${label}` : `${n} ${label}s`;
+    });
+    parts.push(`Lost ${names.join(", ")}`);
+  }
+  if (summary.repairGold > 0) parts.push(`repair ${summary.repairGold}g`);
+  if (parts.length === 0) return null;
+  return parts.join(" · ");
+}

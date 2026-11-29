@@ -668,10 +668,10 @@ Daytime build mode: the Gravewright's Yard and the Fortify scene let the player 
 | `heroClearingRowMin` | First tile row of the hero's reserved start area. |
 | `heroClearingRowMax` | Last tile row of the hero's reserved start area. |
 | `refundPct` | Percent of everything invested (build + upgrades) refunded when a structure is sold in Fortify. |
-| `ruinRebuildPct` | Percent of the level 1 build price charged to rebuild a structure that was destroyed last night. |
+| `ruinRebuildPct` | Percent of the total gold invested in a structure (all tiers) charged to rebuild it after it was destroyed in a night; a consumed powder keg uses its `rebuyPct` instead. |
 | `repairGoldPerHp` | Gold per missing HP when repairing a damaged solid structure in Fortify (rounded up). |
-| `repairGoldPerCharge` | Gold per missing charge when refilling a trap or tar pit in Fortify (rounded up). |
-| `structureWinWearPct` | Percent of max HP (and charges) every structure loses at the end of a night that was won, simulating wear; 0 turns wear off. |
+| `repairChargePct` | Refilling all charges of a trap, tar pit or keg in Fortify costs this percent of what was invested in the structure; a partial refill pays the missing share (rounded up). |
+| `structureWinWearPct` | Percent of max HP every standing solid structure loses at the end of a night that was won (never below 1 HP, so wear alone does not destroy it); 0 turns wear off. A lost night adds no wear. |
 | `yardUnlockNight` | Campaign night from which the Yard can be built in town (and Fortify is offered). |
 | `maxStructuresByYardLevel` | Array of 3 whole numbers: total structure cap at Yard level 1, 2 and 3. |
 | `tierByYardLevel` | Array of 3 numbers (1-3): highest structure level (tier) available at Yard level 1, 2 and 3. |
@@ -718,7 +718,7 @@ Level row (`levels[i]`):
 | `cost` | Gold: the build price on level 1, the upgrade price on levels 2 and 3. |
 | `damage` | Damage per trap trigger, turret shot or keg blast. |
 | `cooldownMs` | Time between trap triggers on one enemy, or between turret shots, in ms. |
-| `charges` | Uses before a trap, tar pit or keg is spent; refilled in Fortify for `repairGoldPerCharge`. |
+| `charges` | Uses before a trap, tar pit or keg is spent; refilled in Fortify (`repairChargePct`). |
 | `rangeWu` | Turret firing range in world units (WU). |
 | `minRangeWu` | Ballista minimum range in WU; closer enemies are ignored. |
 | `pierce` | Enemies a ballista bolt passes through. |

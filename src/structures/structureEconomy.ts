@@ -182,3 +182,105 @@ export function structureSlotsLeft(
     structureCap(cfg, baseRules(save)) - save.defense.structures.length,
   );
 }
+
+/** Gold to rebuild a ruin: `ruinRebuildPct` of what was invested (a consumed keg: `rebuyPct`). */
+export function structureRebuildCost(
+  cfg: StructuresConfig,
+  s: Pick<PlacedStructure, "typeId" | "level">,
+): number {
+  const def = cfg.types[s.typeId];
+  const pct = def.rebuyPct ?? cfg.ruinRebuildPct;
+  return Math.ceil((structureInvestedGold(cfg, s) * pct) / 100);
+}
+
+/** Gold to bring one standing structure back to full HP and charges (ruins: 0, see rebuild). */
+export function structureRepairCost(
+  cfg: StructuresConfig,
+  s: PlacedStructure,
+): number {
+  if (s.ruined === true) return 0;
+  const def = cfg.types[s.typeId];
+  const stats = def.levels[Math.min(def.levels.length, s.level) - 1];
+  if (!stats) return 0;
+  let gold = 0;
+  if (def.solid && stats.hp > 0) {
+    gold += Math.max(0, stats.hp - s.hp) * cfg.repairGoldPerHp;
+  }
+  if (stats.charges !== undefined && stats.charges > 0) {
+    const missing = Math.max(0, stats.charges - (s.charges ?? stats.charges));
+    gold +=
+      (missing / stats.charges) *
+      ((structureInvestedGold(cfg, s) * cfg.repairChargePct) / 100);
+  }
+  return Math.max(0, Math.ceil(gold - 1e-9));
+}
+
+/** Total gold of "Repair all" over the whole base layout. */
+export function repairAllCost(
+  cfg: StructuresConfig,
+  structures: readonly PlacedStructure[],
+): number {
+  return structures.reduce((sum, s) => sum + structureRepairCost(cfg, s), 0);
+}
+
+/** Pay for and apply full repair of every standing structure. */
+export function repairAllStructures(
+  cfg: StructuresConfig,
+  save: SaveGame,
+  policy?: EconomyPolicy,
+): StructureEconomyResult {
+  const cost = repairAllCost(cfg, save.defense.structures);
+  if (cost <= 0) return fail(save, "Nothing to repair");
+  if (!hasEnoughGold(save, cost, policy)) {
+    return fail(save, `Need ${cost}g (have ${save.gold}g)`);
+  }
+  const structures = save.defense.structures.map((s) => {
+    if (s.ruined === true) return s;
+    const def = cfg.types[s.typeId];
+    const stats = def.levels[Math.min(def.levels.length, s.level) - 1];
+    if (!stats) return s;
+    const next: PlacedStructure = { ...s, hp: stats.hp };
+    if (stats.charges !== undefined) next.charges = stats.charges;
+    return next;
+  });
+  return {
+    ok: true,
+    save: {
+      ...withStructures(save, structures),
+      gold: spendGold(save.gold, cost, policy),
+    },
+    message: `Repaired for ${cost}g`,
+  };
+}
+
+/** Rebuild a ruin in place at full HP and charges. */
+export function rebuildStructure(
+  cfg: StructuresConfig,
+  save: SaveGame,
+  uid: string,
+  policy?: EconomyPolicy,
+): StructureEconomyResult {
+  const target = save.defense.structures.find((s) => s.uid === uid);
+  if (!target) return fail(save, "Nothing there");
+  if (target.ruined !== true) return fail(save, "Not a ruin");
+  const cost = structureRebuildCost(cfg, target);
+  if (!hasEnoughGold(save, cost, policy)) {
+    return fail(save, `Need ${cost}g (have ${save.gold}g)`);
+  }
+  const def = cfg.types[target.typeId];
+  const stats = def.levels[Math.min(def.levels.length, target.level) - 1];
+  const { ruined: _ruined, ...rest } = target;
+  const rebuilt: PlacedStructure = { ...rest, hp: stats?.hp ?? 0 };
+  if (stats?.charges !== undefined) rebuilt.charges = stats.charges;
+  const structures = save.defense.structures.map((s) =>
+    s.uid === uid ? rebuilt : s,
+  );
+  return {
+    ok: true,
+    save: {
+      ...withStructures(save, structures),
+      gold: spendGold(save.gold, cost, policy),
+    },
+    message: `${def.label} rebuilt for ${cost}g`,
+  };
+}
