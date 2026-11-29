@@ -1,0 +1,212 @@
+import type Phaser from "phaser";
+import { DEFENSE_RENDER_DEPTH, type DefenseObstacleRect } from "../../config";
+import {
+  STRUCTURE_DAMAGED_HP_SHARE,
+  STRUCTURE_TEXTURE,
+  structureBodyTexture,
+} from "../../content/structureAssets";
+import type { SaveGame } from "../../core/save/saveTypes";
+import {
+  getStructuresConfig,
+  hasStructuresConfig,
+} from "../../structures/structuresConfig";
+import type { PlacedStructure } from "../../structures/structureTypes";
+import type { DefenseRunSetup } from "./DefenseRunSetup";
+import {
+  createStructureRuntimes,
+  damageStructureRuntime,
+  type StructureRuntime,
+  solidStructures,
+  structureNavRects,
+} from "../../structures/structureRuntime";
+import { createDefenseObstacleCollider } from "../../world/defenseObstacleBlocker";
+import type { NavStructureRect } from "../../pathfinding/grid";
+
+type StructureEntry = {
+  runtime: StructureRuntime;
+  art: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
+  collider: Phaser.GameObjects.Rectangle | null;
+  blocker: DefenseObstacleRect | null;
+};
+
+export type DefenseStructuresInput = {
+  scene: Phaser.Scene;
+  runtimes: StructureRuntime[];
+  obstacleGroup: Phaser.Physics.Arcade.StaticGroup;
+  /** The run's live blocker list: footprints are appended and spliced out in place. */
+  obstacleBlockers: DefenseObstacleRect[];
+  registerWorld: (go: Phaser.GameObjects.GameObject) => void;
+  /** A solid structure fell: rebuild the nav grid and re-path (set by the scene). */
+  onSolidDestroyed: (runtime: StructureRuntime) => void;
+};
+
+/** Night-time structures: art, Arcade colliders, HP. Pure rules live in `src/structures/`. */
+export class DefenseStructures {
+  readonly runtimes: StructureRuntime[];
+  /** Solid runtimes in nav order (`breakId - 1`). */
+  readonly solids: StructureRuntime[];
+  private readonly entries = new Map<string, StructureEntry>();
+  private readonly input: DefenseStructuresInput;
+
+  constructor(input: DefenseStructuresInput) {
+    this.input = input;
+    this.runtimes = input.runtimes;
+    this.solids = solidStructures(input.runtimes);
+    for (const runtime of this.runtimes) this.create(runtime);
+  }
+
+  get(uid: string): StructureRuntime | undefined {
+    return this.entries.get(uid)?.runtime;
+  }
+
+  /** Footprints for the nav grid (`null` for fallen solids keeps `breakId` indices stable). */
+  navRects(): (NavStructureRect | null)[] {
+    return structureNavRects(this.solids);
+  }
+
+  /** `breakId` (1-based) of a solid structure, or 0. */
+  breakIdOf(uid: string): number {
+    const i = this.solids.findIndex((s) => s.uid === uid);
+    return i < 0 ? 0 : i + 1;
+  }
+
+  /** Damage a structure; true when it was destroyed by this hit. */
+  damage(uid: string, amount: number): boolean {
+    const entry = this.entries.get(uid);
+    if (!entry) return false;
+    const { runtime } = entry;
+    const destroyed = damageStructureRuntime(runtime, amount);
+    if (destroyed) {
+      this.onDestroyed(entry);
+    } else if (runtime.alive) {
+      this.refreshArt(entry);
+      this.flash(entry);
+    }
+    return destroyed;
+  }
+
+  private create(runtime: StructureRuntime): void {
+    const { scene } = this.input;
+    const { rect } = runtime;
+    const key = structureBodyTexture(runtime.typeId, runtime.level);
+    const depth = runtime.solid
+      ? DEFENSE_RENDER_DEPTH.structure
+      : DEFENSE_RENDER_DEPTH.structureFloor;
+    let art: StructureEntry["art"];
+    if (key && scene.textures.exists(key)) {
+      art = scene.add.image(rect.x, rect.y, key).setDisplaySize(rect.w, rect.h);
+    } else {
+      // Placeholder until the type's art lands (or in tests without textures).
+      art = scene.add.rectangle(rect.x, rect.y, rect.w, rect.h, 0x6b4f2a);
+      art.setStrokeStyle(2, 0x2a1d0e);
+    }
+    art.setDepth(depth);
+    this.input.registerWorld(art);
+    const entry: StructureEntry = {
+      runtime,
+      art,
+      collider: null,
+      blocker: null,
+    };
+    this.entries.set(runtime.uid, entry);
+
+    if (!runtime.alive) {
+      this.showRuin(entry);
+      return;
+    }
+    if (runtime.solid) {
+      const blocker: DefenseObstacleRect = { ...rect };
+      const collider = createDefenseObstacleCollider(
+        scene,
+        blocker,
+        DEFENSE_RENDER_DEPTH.structure - 1,
+      );
+      this.input.registerWorld(collider);
+      this.input.obstacleGroup.add(collider);
+      this.input.obstacleBlockers.push(blocker);
+      entry.collider = collider;
+      entry.blocker = blocker;
+    }
+    this.refreshArt(entry);
+  }
+
+  /** Swap to the cracked sprite once a palisade is below half HP. */
+  private refreshArt(entry: StructureEntry): void {
+    const { runtime, art } = entry;
+    if (runtime.typeId !== "palisade" || !("setTexture" in art)) return;
+    const worn = runtime.hp < runtime.hpMax * STRUCTURE_DAMAGED_HP_SHARE;
+    const key = worn
+      ? STRUCTURE_TEXTURE.damaged
+      : structureBodyTexture(runtime.typeId, runtime.level);
+    if (key && this.input.scene.textures.exists(key)) art.setTexture(key);
+  }
+
+  private flash(entry: StructureEntry): void {
+    const { art } = entry;
+    if (!("setTint" in art)) return;
+    art.setTint(0xffb0a0);
+    this.input.scene.time.delayedCall(70, () => {
+      if (art.active) art.clearTint();
+    });
+  }
+
+  private showRuin(entry: StructureEntry): void {
+    const { scene } = this.input;
+    const { art } = entry;
+    art.setDepth(DEFENSE_RENDER_DEPTH.structureFloor);
+    if ("setTexture" in art && scene.textures.exists(STRUCTURE_TEXTURE.ruin)) {
+      art.setTexture(STRUCTURE_TEXTURE.ruin);
+      art.clearTint();
+    } else {
+      art.setAlpha(0.35);
+    }
+  }
+
+  private onDestroyed(entry: StructureEntry): void {
+    const { obstacleGroup, obstacleBlockers, onSolidDestroyed } = this.input;
+    if (entry.collider) {
+      obstacleGroup.remove(entry.collider, true, true);
+      entry.collider = null;
+    }
+    if (entry.blocker) {
+      const i = obstacleBlockers.indexOf(entry.blocker);
+      if (i >= 0) obstacleBlockers.splice(i, 1);
+      entry.blocker = null;
+    }
+    this.showRuin(entry);
+    if (entry.runtime.solid) onSolidDestroyed(entry.runtime);
+  }
+}
+
+export type RunStructuresInput = {
+  scene: Phaser.Scene;
+  save: SaveGame;
+  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner">;
+  obstacleGroup: Phaser.Physics.Arcade.StaticGroup;
+  obstacleBlockers: DefenseObstacleRect[];
+  registerWorld: (go: Phaser.GameObjects.GameObject) => void;
+  onSolidDestroyed: (runtime: StructureRuntime) => void;
+};
+
+/** Structures a run starts with: the saved base layout on a campaign night. */
+export function placedStructuresForRun(
+  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner">,
+  save: SaveGame,
+): readonly PlacedStructure[] {
+  if (setup.endless || setup.wavePlanner) return [];
+  return save.defense.structures;
+}
+
+/** Create the run's structures, or null when there are none (or no config). */
+export function createRunStructures(
+  input: RunStructuresInput,
+): DefenseStructures | null {
+  const placed = placedStructuresForRun(input.setup, input.save);
+  if (placed.length === 0 || !hasStructuresConfig()) return null;
+  const runtimes = createStructureRuntimes(
+    getStructuresConfig(),
+    placed,
+    input.scene.registry,
+  );
+  return new DefenseStructures({ ...input, runtimes });
+}

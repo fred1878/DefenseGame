@@ -2,7 +2,11 @@ import { playerTuning } from "../config/player";
 import { maxNavObstacleClearancePx } from "../entities/entityPhysics";
 import Phaser from "phaser";
 import { splitHudHeader, type DefenseTopHud } from "../ui/hud/defenseTopHud";
-import { DEFENSE_MAP, type AttackMode } from "../config";
+import {
+  DEFENSE_MAP,
+  type AttackMode,
+  type DefenseObstacleRect,
+} from "../config";
 import type { EnemyDef } from "../core/data/DataStore";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
@@ -18,6 +22,7 @@ import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
 import { worldUnit } from "../config/worldScale";
 import { DefenseConsumables } from "./defense/DefenseConsumables";
 import { buildNavGrid, type NavGrid } from "../pathfinding/grid";
+import { createRunStructures } from "./defense/DefenseStructures";
 import { showTouchInput } from "../debug/DebugState";
 import {
   DEBUG_MENU_CLOSE,
@@ -121,6 +126,8 @@ export class DefenseScene extends Phaser.Scene {
   modeToggle!: ReturnType<typeof createTouchToggleButton>;
   private uiBlockers: Phaser.GameObjects.GameObject[] = [];
   private navGrid!: NavGrid;
+  /** Rock footprints only; structures enter the nav grid separately. */
+  private rockBlockers: DefenseObstacleRect[] = [];
   private debugOverlays!: DefenseDebugOverlays;
   private targetIndicator!: TargetIndicator;
   debugBtn!: TouchButtonHandle;
@@ -245,6 +252,21 @@ export class DefenseScene extends Phaser.Scene {
     return this.run.wavePlannerMode;
   }
 
+  getNavGrid(): NavGrid {
+    return this.navGrid;
+  }
+
+  /** Rebuild the nav grid from rocks + the structures still standing. */
+  private rebuildNavGrid(): void {
+    this.navGrid = buildNavGrid(
+      this.rockBlockers,
+      worldUnit(DEFENSE_MAP.cellSize, this.registry),
+      worldUnit(maxNavObstacleClearancePx(), this.registry),
+      this.registry,
+      this.run.structures?.navRects(),
+    );
+  }
+
   create(): void {
     configureSceneInput(this);
     applyPixelRenderDebugSettings(this.game);
@@ -284,7 +306,8 @@ export class DefenseScene extends Phaser.Scene {
     });
     this.run.player = world.player;
     this.run.playerInvulnMs = world.playerInvulnMs;
-    this.run.obstacleBlockers = world.obstacleBlockers;
+    this.run.obstacleBlockers = [...world.obstacleBlockers];
+    this.rockBlockers = world.obstacleBlockers;
     this.run.obstacleGroup = world.obstacleGroup;
     this.enemyGroup = world.enemyGroup;
     // Enemy shells are retired on death and pooled as `filterDeadEnemies`
@@ -298,13 +321,17 @@ export class DefenseScene extends Phaser.Scene {
       () => this.run.player,
       () => this.run.obstacleBlockers,
     );
-    this.navGrid = buildNavGrid(
-      this.run.obstacleBlockers,
-      worldUnit(DEFENSE_MAP.cellSize, this.registry),
-      worldUnit(maxNavObstacleClearancePx(), this.registry),
-      this.registry,
-    );
     this.registerWorldDraw = world.registerWorldDraw;
+    this.run.structures = createRunStructures({
+      scene: this,
+      save: this.run.save,
+      setup,
+      obstacleGroup: world.obstacleGroup,
+      obstacleBlockers: this.run.obstacleBlockers,
+      registerWorld: world.registerWorldDraw,
+      onSolidDestroyed: () => this.rebuildNavGrid(),
+    });
+    this.rebuildNavGrid();
     this.registerUiDraw = world.registerUiDraw;
     this.uiCamera = world.cameraRig.uiCamera;
     this.damageNumbers = world.damageNumbers;

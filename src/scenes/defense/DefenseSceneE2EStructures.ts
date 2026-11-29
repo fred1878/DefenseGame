@@ -1,0 +1,36 @@
+import type { DefenseSceneE2eDelegate } from "./DefenseSceneE2ETypes";
+
+/** E2E hooks: Fortify structures during a night. */
+
+export type E2eStructureState = {
+  uid: string;
+  typeId: string;
+  hp: number;
+  hpMax: number;
+  alive: boolean;
+  x: number;
+  y: number;
+};
+
+export function defenseSceneE2eStructureStates(
+  scene: DefenseSceneE2eDelegate,
+): E2eStructureState[] {
+  return (scene.run.structures?.runtimes ?? []).map((s) => ({
+    uid: s.uid,
+    typeId: s.typeId,
+    hp: s.hp,
+    hpMax: s.hpMax,
+    alive: s.alive,
+    x: s.rect.x,
+    y: s.rect.y,
+  }));
+}
+
+/** Damage a structure as if an enemy hit it; true when it fell. */
+export function defenseSceneE2eDamageStructure(
+  scene: DefenseSceneE2eDelegate,
+  uid: string,
+  amount: number,
+): boolean {
+  return scene.run.structures?.damage(uid, amount) ?? false;
+}

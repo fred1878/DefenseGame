@@ -1,4 +1,5 @@
 import {
+  type BreachProfile,
   cellBlockedByMask,
   cellToWorldCenter,
   markPeerBlockedCells,
@@ -17,6 +18,13 @@ export type PathFindResult = {
   path: PathPoint[];
   /** False when A* exhausts without reaching the goal cell (fallback points at nearest walkable to goal). */
   reachedGoal: boolean;
+  /**
+   * Breach-aware paths only: the structure (`breakId`, 1-based) the path
+   * crosses first, and the index of that cell in `path`. Absent when the path
+   * crosses no structure.
+   */
+  firstBreakId?: number;
+  firstBreakIndex?: number;
 };
 
 const NEIGHBORS = [
@@ -128,6 +136,7 @@ function relaxNeighbors(
   goalCol: number,
   goalRow: number,
   isBlocked: (col: number, row: number) => boolean,
+  breach?: BreachProfile,
 ): void {
   const col = current % grid.cols;
   const row = (current - col) / grid.cols;
@@ -142,7 +151,15 @@ function relaxNeighbors(
     }
     const neighbor = nr * grid.cols + nc;
     const gNei = s.gScore[neighbor]!;
-    const tentative = gCur + (diagonal ? DIAGONAL_COST : 1);
+    let stepCost = diagonal ? DIAGONAL_COST : 1;
+    if (breach && grid.breakId) {
+      const id = grid.breakId[neighbor]!;
+      // Only cells that are structure-blocked pay the breach price.
+      if (id !== 0 && grid.blocked[neighbor] === 1) {
+        stepCost += breach.extraCost[id] ?? 0;
+      }
+    }
+    const tentative = gCur + stepCost;
     if (tentative >= gNei) continue;
     touchCell(s, neighbor);
     s.gScore[neighbor] = tentative;
@@ -169,6 +186,28 @@ function buildPath(grid: NavGrid, s: NavScratch, goalIdx: number): PathPoint[] {
   return path;
 }
 
+/** Record the first structure cell (from the start) on the path ending at `goalIdx`. */
+function markFirstBreak(
+  grid: NavGrid,
+  s: NavScratch,
+  goalIdx: number,
+  result: PathFindResult,
+): void {
+  const ids = grid.breakId;
+  if (!ids) return;
+  let step = 0;
+  // Walk goal -> start; the last structure cell seen is the first one on the way.
+  let count = 0;
+  for (let idx = goalIdx; idx !== -1; idx = s.cameFrom[idx]!) count += 1;
+  for (let idx = goalIdx; idx !== -1; idx = s.cameFrom[idx]!) {
+    step += 1;
+    if (ids[idx] !== 0 && grid.blocked[idx] === 1) {
+      result.firstBreakId = ids[idx]!;
+      result.firstBreakIndex = count - step;
+    }
+  }
+}
+
 export function findPath(
   grid: NavGrid,
   startX: number,
@@ -177,6 +216,7 @@ export function findPath(
   goalY: number,
   peerAgents?: readonly NavPeerAgent[],
   agentClearancePx?: number,
+  breach?: BreachProfile,
 ): PathFindResult {
   const startCell = worldToCell(grid, startX, startY);
   const goalCell = worldToCell(grid, goalX, goalY);
@@ -191,8 +231,19 @@ export function findPath(
     agentClearancePx ?? grid.clearancePx,
     s,
   );
-  const isBlocked = (col: number, row: number): boolean =>
-    cellBlockedByMask(grid, col, row, s);
+  // A breach profile lets the path cross structure cells (at a price): only
+  // rocks and peers block. Without one, structures are walls like rocks.
+  const breachMask = breach && grid.staticBlocked ? grid.staticBlocked : null;
+  const isBlocked = breachMask
+    ? (col: number, row: number): boolean =>
+        col < 0 ||
+        row < 0 ||
+        col >= grid.cols ||
+        row >= grid.rows ||
+        breachMask[row * grid.cols + col] === 1 ||
+        s.peerBlocked[row * grid.cols + col] === s.stamp
+    : (col: number, row: number): boolean =>
+        cellBlockedByMask(grid, col, row, s);
 
   const start = nearestWalkableWhere(
     grid,
@@ -218,9 +269,14 @@ export function findPath(
   while (s.heapLength > 0) {
     const current = heapPop(s);
     if (current === goalIdx) {
-      return { path: buildPath(grid, s, current), reachedGoal: true };
+      const result: PathFindResult = {
+        path: buildPath(grid, s, current),
+        reachedGoal: true,
+      };
+      if (breachMask) markFirstBreak(grid, s, current, result);
+      return result;
     }
-    relaxNeighbors(grid, s, current, goal.col, goal.row, isBlocked);
+    relaxNeighbors(grid, s, current, goal.col, goal.row, isBlocked, breach);
   }
 
   const goalWorld = cellToWorldCenter(grid, goal.col, goal.row);

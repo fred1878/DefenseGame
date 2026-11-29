@@ -43,6 +43,10 @@ import {
   SMOKE_FX_ROOT,
   registerSmokeFxAnimations,
 } from "../../content/smokeFxAssets";
+import {
+  STRUCTURE_ASSET_ROOT,
+  STRUCTURE_IMAGE_ASSETS,
+} from "../../content/structureAssets";
 import { queueUiIcons } from "../../ui/icons/uiIcons";
 import { configurePixelArtTextures } from "../../core/render/pixelArtTextures";
 import type { DataStore } from "../../core/data/DataStore";
@@ -79,6 +83,9 @@ export function queueMinimalTownBootAssets(
     loader.image(key, `${UI_PART_ROOT}/${file}`);
   }
   // Pixelify Sans + Departure Mono digits before the Town HUD and name plates rasterise.
+  for (const { key, file } of STRUCTURE_IMAGE_ASSETS) {
+    loader.image(key, `${STRUCTURE_ASSET_ROOT}/${file}`);
+  }
   const assetRev = import.meta.env.VITE_BUILD_ID ?? "";
   const fontQ = assetRev ? `?v=${encodeURIComponent(String(assetRev))}` : "";
   queueDamageNumberFont(loader, `${DAMAGE_NUMBER_FONT_PATH}${fontQ}`);
