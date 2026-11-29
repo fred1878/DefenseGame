@@ -474,7 +474,9 @@ export class DefenseScene extends Phaser.Scene {
       endless,
       wavePlanner,
       registerUiDraw: world.registerUiDraw,
-      onManualAttack: () => this.combat.manualAttack(),
+      onManualAttack: () => {
+        if (this.run.playerCanAct) this.combat.manualAttack();
+      },
       onSpellCastRequest: (id) => this.onSpellCastRequest(id),
       onSpellAutoCastToggle: (slot) =>
         this.spellDirector.onSpellAutoCastToggle(slot),
@@ -528,7 +530,7 @@ export class DefenseScene extends Phaser.Scene {
       flashNova: (x, y, r, def) => this.combat.flashNova(x, y, r, def),
       registerWorldDraw: (go) => this.registerWorldDraw(go),
       registerUiDraw: world.registerUiDraw,
-      canAct: () => !this.run.nightEnded && this.scene.isActive(),
+      canAct: () => this.run.playerCanAct && this.scene.isActive(),
     });
     this.refreshModeToggle = hud.refreshModeToggle;
 
@@ -643,6 +645,8 @@ export class DefenseScene extends Phaser.Scene {
       this.run.enemyTargetCache,
       this.run.enemyTargetPool,
     );
+    // A settled end drops an armed ground spell, reticle included.
+    if (!this.run.playerCanAct) this.cancelPendingGroundCast();
     const { px, py } = tickDefensePlayer(this.frameHost, delta);
     tickDefenseWorld(this.frameHost, delta, px, py);
     // Thorns is queued by the hit resolver because that resolver runs inside the
@@ -686,7 +690,7 @@ export class DefenseScene extends Phaser.Scene {
       infiniteHp: this.run.endlessInfiniteHp,
       spawnPlanComplete: this.run.spawnPlanComplete,
       livingEnemies: living,
-      winHold: this.run.winHold,
+      nightEndHold: this.run.nightEndHold,
       deltaMs: delta,
       onEndlessEnd: (reason) => this.endEndlessRun(reason),
       onNightEnd: (won, lossReason) => this.endNight(won, lossReason),
@@ -973,7 +977,7 @@ export class DefenseScene extends Phaser.Scene {
 
   /** Tap-to-use gear ability (rally: heal + attack speed). */
   private useActiveAbility(abilityId: string): void {
-    if (this.run.nightEnded || this.run.player.damageable.hp <= 0) return;
+    if (!this.run.playerCanAct || this.run.player.damageable.hp <= 0) return;
     gearUseActiveAbility(this.time.now, this.run.player.damageable, abilityId);
   }
 
@@ -981,6 +985,7 @@ export class DefenseScene extends Phaser.Scene {
   private runMode: DefenseRunModeStrategy = defenseRunModeStrategy("campaign");
 
   onSpellCastRequest(spellId: string): void {
+    if (!this.run.playerCanAct) return;
     // A short spell-bar tap arms on press; clear that arm before auto-casting.
     if (this.run.pendingGroundCast) this.cancelPendingGroundCast();
     const dir = this.run.stick.getDirection();
@@ -989,6 +994,7 @@ export class DefenseScene extends Phaser.Scene {
 
   /** Press on a ground spell: arm the reticle and track this pointer. Does not cast. */
   onGroundCastArm(spellId: string, pointer: Phaser.Input.Pointer): void {
+    if (!this.run.playerCanAct) return;
     this.spellDirector.armGroundCast(spellId);
     if (this.run.pendingGroundCast !== spellId) return;
     this.groundAimCtl.onPointerDown(pointer);
@@ -1019,6 +1025,11 @@ export class DefenseScene extends Phaser.Scene {
   onScreenTap(pointer: Phaser.Input.Pointer): void {
     if (blocksBaseLayerInput(this)) return;
     if (this.run.pendingGroundCast) {
+      // A tap can no longer confirm an armed ground spell once play is over.
+      if (!this.run.playerCanAct) {
+        this.cancelPendingGroundCast();
+        return;
+      }
       const aimGesture = this.groundAimCtl.isAimGesture(pointer);
       this.run.stick.tryConsumeTap(pointer);
       if (!aimGesture && this.run.targeting.isPointerOverUi(pointer)) return;
