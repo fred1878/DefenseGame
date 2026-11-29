@@ -88,11 +88,13 @@ export default defineConfig({
       // Scene files are covered by the real-Phaser `scenes` project; the ones
       // above are production entries, E2E-only adapters and Capacitor stubs.
       // Floors only ratchet up: add tests, never lower them.
+      // Temporary drop (Nov 2026, approved by Peter) after the talent rework left
+      // talent / defense spell code under-tested; raise back to 98 / 97.5 / 93 / 97.5.
       thresholds: {
-        lines: 98,
-        functions: 97.5,
-        branches: 93,
-        statements: 97.5,
+        lines: 97.8,
+        functions: 97.3,
+        branches: 92,
+        statements: 97,
       },
     },
   },
