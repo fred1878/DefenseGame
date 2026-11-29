@@ -1,12 +1,15 @@
+import type { EconomyPolicy } from "../core/economyPolicy";
 import type { SaveGame } from "../core/save/saveTypes";
 import { normalizeLayoutName } from "./saveDefense";
-import { validatePlacement } from "./placement";
-import type {
-  DefenseLayoutRef,
-  LayoutStructure,
-  PlacedStructure,
-  SavedLayout,
-  StructuresConfig,
+import { type PlacementRules, validatePlacement } from "./placement";
+import {
+  type DefenseLayoutRef,
+  freshStats,
+  type LayoutStructure,
+  nextPrefixedId,
+  type PlacedStructure,
+  type SavedLayout,
+  type StructuresConfig,
 } from "./structureTypes";
 
 /**
@@ -19,6 +22,15 @@ import type {
 export type LayoutResult =
   | { ok: true; save: SaveGame; id: string; message: string }
   | { ok: false; save: SaveGame; message: string };
+
+/** Rules of the sandbox layout editor: every type and tier, widest band, `sandboxMaxStructures`. */
+export const SANDBOX_RULES: PlacementRules = {
+  yardLevel: 3, // ignored when `sandbox`
+  sandbox: true,
+};
+
+/** Spending policy of the sandbox editor: placing and upgrading are free. */
+export const SANDBOX_POLICY: EconomyPolicy = { infiniteGold: true };
 
 export const BASE_LAYOUT_REF: DefenseLayoutRef = { kind: "base" };
 
@@ -50,12 +62,10 @@ export function findLayout(
 
 /** First unused `l<N>` id. */
 export function nextLayoutId(layouts: readonly { id: string }[]): string {
-  let max = 0;
-  for (const l of layouts) {
-    const n = /^l(\d+)$/.exec(l.id);
-    if (n) max = Math.max(max, Number(n[1]));
-  }
-  return `l${max + 1}`;
+  return nextPrefixedId(
+    "l",
+    layouts.map((l) => l.id),
+  );
 }
 
 /** A name nobody else uses (case-insensitive), appending " 2", " 3"... when needed. */
@@ -94,12 +104,7 @@ export function sanitizeLayoutStructures(
   for (const item of items) {
     const level = Math.min(3, Math.max(1, Math.floor(item.level) || 1));
     const draft = { ...item, level };
-    const problem = validatePlacement(
-      cfg,
-      { yardLevel: 3, sandbox: true },
-      out,
-      draft,
-    );
+    const problem = validatePlacement(cfg, SANDBOX_RULES, out, draft);
     if (problem === null) out.push(draft);
   }
   return out;
@@ -126,20 +131,14 @@ export function fullHpStructures(
   cfg: StructuresConfig,
   items: readonly LayoutStructure[],
 ): PlacedStructure[] {
-  return items.map((item, i) => {
-    const def = cfg.types[item.typeId];
-    const stats = def.levels[Math.min(def.levels.length, item.level) - 1];
-    const placed: PlacedStructure = {
-      uid: `d${i + 1}`,
-      typeId: item.typeId,
-      tileX: item.tileX,
-      tileY: item.tileY,
-      level: item.level,
-      hp: stats?.hp ?? 0,
-    };
-    if (stats?.charges !== undefined) placed.charges = stats.charges;
-    return placed;
-  });
+  return items.map((item, i) => ({
+    uid: `d${i + 1}`,
+    typeId: item.typeId,
+    tileX: item.tileX,
+    tileY: item.tileY,
+    level: item.level,
+    ...freshStats(cfg.types[item.typeId], item.level),
+  }));
 }
 
 export type ResolvedRunLayout = {
@@ -261,17 +260,12 @@ export function setLayoutStructures(
   );
 }
 
-/** Editing session of one layout in Fortify's Sandbox. */
-
-/** Gold a sandbox session pretends to have (placement is free in the sandbox). */
-export const SANDBOX_GOLD = 1_000_000;
-
 /**
- * The save a Fortify controller edits while in the Sandbox: Yard level 3 (so
- * every type, tier, the widest band and the top cap are available), a huge
- * purse (placement is free) and the layout's structures at full HP.
+ * The save a Fortify controller edits while in the Sandbox: the real save
+ * with the layout's structures (full HP) standing in for the base layout.
+ * Only `applySandboxEdit` folds anything back, and only the layout.
  */
-export function sandboxVirtualSave(
+export function sandboxEditSave(
   cfg: StructuresConfig,
   save: SaveGame,
   layoutId: string,
@@ -279,8 +273,6 @@ export function sandboxVirtualSave(
   const layout = findLayout(save, layoutId);
   return {
     ...save,
-    gold: SANDBOX_GOLD,
-    buildings: { ...save.buildings, yard: 3 },
     defense: {
       ...save.defense,
       structures: fullHpStructures(cfg, layout?.structures ?? []).map(

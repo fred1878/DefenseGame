@@ -162,6 +162,8 @@ export type DefenseGameE2EApi = {
   > | null;
   fortifyTapTile(tileX: number, tileY: number): void;
   fortifyArm(typeId: string | null): void;
+  /** Hover the mouse over a field tile while placing (moves the ghost). */
+  fortifyHoverTile(tileX: number, tileY: number): void;
   /** Structures of the running night (hp, alive, position). */
   damageDefenseStructure(uid: string, amount: number): boolean;
   defenseStructureStates(): ReturnType<

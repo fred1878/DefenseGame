@@ -102,11 +102,32 @@ export function isHeroClearingTile(
   );
 }
 
+let reservedCache: {
+  placements: ReturnType<typeof defenseObstaclePlacements>;
+  field: ReturnType<typeof defenseFieldTiles>;
+  tiles: ReadonlySet<number>;
+} | null = null;
+
 /**
  * Tiles reserved by the map's rocks: every tile a rock collider touches once
  * inflated by one nav cell (so the art halo stays clear). Default world scale.
+ * Memoised per loaded map (the map config replaces its arrays on load).
  */
-export function rockReservedTiles(): Set<number> {
+export function rockReservedTiles(): ReadonlySet<number> {
+  const placements = defenseObstaclePlacements();
+  const field = defenseFieldTiles();
+  if (
+    reservedCache?.placements === placements &&
+    reservedCache.field === field
+  ) {
+    return reservedCache.tiles;
+  }
+  const tiles = computeRockReservedTiles();
+  reservedCache = { placements, field, tiles };
+  return tiles;
+}
+
+function computeRockReservedTiles(): Set<number> {
   const reserved = new Set<number>();
   const field = defenseFieldTiles();
   const step = defenseGroundTileStep();
@@ -175,6 +196,48 @@ export function validatePlacement(
   const typeCap = cfg.types[draft.typeId].maxPerLayout;
   if (typeCap > 0 && sameType >= typeCap) return "typeCap";
   return null;
+}
+
+/**
+ * Verdict for `typeId` anchored at every field tile, row-major
+ * (`index = tileY * cols + tileX`): null where `validatePlacement` accepts it,
+ * else the first rule it breaks. Fortify's overlay and hover ghost read this,
+ * so what they show can never disagree with a tap.
+ */
+export function placementMap(
+  cfg: StructuresConfig,
+  rules: PlacementRules,
+  existing: readonly TileOccupant[],
+  typeId: StructureTypeId,
+  reserved: ReadonlySet<number> = rockReservedTiles(),
+): (PlacementError | null)[] {
+  const { cols, rows } = defenseFieldTiles();
+  const out: (PlacementError | null)[] = new Array(cols * rows);
+  for (let tileY = 0; tileY < rows; tileY++) {
+    for (let tileX = 0; tileX < cols; tileX++) {
+      out[tileY * cols + tileX] = validatePlacement(
+        cfg,
+        rules,
+        existing,
+        { typeId, tileX, tileY, level: 1 },
+        reserved,
+      );
+    }
+  }
+  return out;
+}
+
+/**
+ * Tiles the map itself forbids under these rules (band, rocks, hero
+ * clearing), whatever is built: the same check for a 1x1 palisade (always
+ * unlocked) on an empty layout.
+ */
+export function terrainPlacementMap(
+  cfg: StructuresConfig,
+  rules: PlacementRules,
+  reserved: ReadonlySet<number> = rockReservedTiles(),
+): (PlacementError | null)[] {
+  return placementMap(cfg, rules, [], "palisade", reserved);
 }
 
 /** Player-facing text for a placement refusal. */

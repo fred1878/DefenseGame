@@ -113,7 +113,7 @@ Locally mirror CI: `npm run test:e2e:ci` (Chromium only, same filter as Actions)
 | `night-end.spec.ts` | Return button + manual town transition |
 | `endless-mode.spec.ts`, `endless-mode-panel-layout.spec.ts`, `endless-respawn-targeting.spec.ts` | Endless training flow, panel behavior, respawn targeting |
 | `town-touch.spec.ts` | Start night, Haunted Well / endless, drag-off (building debug overlay is `@manual`) |
-| `save-menu.spec.ts` | Daylit Market Stall opens the save menu; close and reopen |
+| `save-menu.spec.ts` | Daylit Market Stall opens the save menu; the run's slot is filled, a blank slot offers Start New Save, close and reopen |
 | `gear.spec.ts` | Inventory screen (town Gear): equip, sell, consumables tab; loot drops |
 | `shops.spec.ts` | Trader and blacksmith shop panels: buy, Buy & Equip, sell tab, upgrade + reroll |
 | `town-spell-panel-tap-toggle.spec.ts` | Town spell pool tap add/remove |

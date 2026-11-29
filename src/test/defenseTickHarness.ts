@@ -229,7 +229,7 @@ export function createDefenseTickHarness(
     cfg: breachCfg,
     structures,
     attackersDps: () => attackers,
-    infoFor: (defId) => infoByDef.get(defId),
+    infoFor: (defId) => infoByDef.get(defId)!,
   });
   if (structures.length > 0) navGrid.breach = field;
   const view: BreachStructuresView | null =
@@ -238,7 +238,7 @@ export function createDefenseTickHarness(
       : {
           solids: structures,
           get: (uid) => structures.find((x) => x.uid === uid),
-          breachInfo: (defId) => infoByDef.get(defId),
+          breachInfo: (defId) => infoByDef.get(defId)!,
           beginTick: () => attackersNext.fill(0),
           noteAttacker: (uid, dps) => {
             const i = structures.findIndex((x) => x.uid === uid);

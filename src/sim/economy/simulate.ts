@@ -1,4 +1,5 @@
 import type { DataStore } from "../../core/data/DataStore";
+import { YARD_BUILDING_ID } from "../../structures/structureEconomy";
 import { createNewSave, prepareDefenseNight } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { TownBuildingDef } from "../../core/data/townBuildingTypes";
@@ -1179,7 +1180,7 @@ class Run {
   fortify(): void {
     const share = this.profile.fortifyShare;
     const cfg = this.data.structures;
-    const yard = this.data.buildings.yard;
+    const yard = this.data.buildings[YARD_BUILDING_ID];
     if (!share || !yard || this.save.night < cfg.yardUnlockNight) return;
     const repair = Math.min(
       this.save.gold,

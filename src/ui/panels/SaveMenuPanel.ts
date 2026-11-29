@@ -9,6 +9,7 @@ import {
   writeSaveSlot,
   deleteSaveSlot,
 } from "../../core/save/saveSlots";
+import { readActiveSaveSlot } from "../../core/save/activeSlot";
 import { INPUT_MODALITY } from "../../input/inputModality";
 import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
 import { createTouchButton } from "../touch/touchButton";
@@ -22,6 +23,7 @@ import {
   canSaveToSelected,
   createSaveMenuState,
   isBlankSlotSelected,
+  isLiveSlot,
   reduceSaveMenu,
   saveMenuPrompt,
   type SaveMenuState,
@@ -39,7 +41,11 @@ type SlotRow = {
   bg: Phaser.GameObjects.Rectangle;
   title: Phaser.GameObjects.Text;
   meta: Phaser.GameObjects.Text;
+  badge: Phaser.GameObjects.Text;
 };
+
+/** Marker shown on the slot the live run autosaves into. */
+const LIVE_SLOT_BADGE = "LIVE · AUTOSAVE";
 
 /**
  * Town overlay: copy the current game into a manual slot, or load / delete one.
@@ -56,7 +62,8 @@ export class SaveMenuPanel {
   private readonly confirmBtn: SaveMenuButton;
   private readonly cancelBtn: SaveMenuButton;
   private readonly closeBtn: SaveMenuButton;
-  private readonly onLoad: (save: SaveGame) => void;
+  private readonly onLoad: (save: SaveGame, slotIndex: number) => void;
+  private readonly onStartNew: (slotIndex: number) => void;
   private readonly onDismiss: (() => void) | undefined;
   private readonly getSave: () => SaveGame;
   private state: SaveMenuState;
@@ -65,13 +72,15 @@ export class SaveMenuPanel {
   constructor(
     scene: Phaser.Scene,
     getSave: () => SaveGame,
-    onLoad: (save: SaveGame) => void,
+    onLoad: (save: SaveGame, slotIndex: number) => void,
+    onStartNew: (slotIndex: number) => void,
     onDismiss?: () => void,
   ) {
     this.getSave = getSave;
     this.onLoad = onLoad;
+    this.onStartNew = onStartNew;
     this.onDismiss = onDismiss;
-    this.state = createSaveMenuState(listSaveSlots());
+    this.state = createSaveMenuState(listSaveSlots(), readActiveSaveSlot());
 
     const modal = openModalPanel(scene, { token: INPUT_MODALITY.townSaves });
     const root = modal.root;
@@ -96,7 +105,7 @@ export class SaveMenuPanel {
         .text(
           GAME.width / 2,
           l.introY,
-          "Copy the current game into a slot, or load one. Progress still autosaves as you play.",
+          "Your run autosaves into the slot you start or load. Save copies it to another slot.",
           uiTextStyle(scene, {
             fontSize: `${l.introFontPx}px`,
             color: PALETTE_CSS.zinc400,
@@ -139,8 +148,25 @@ export class SaveMenuPanel {
           }),
         )
         .setOrigin(0, 0.5);
-      root.add([bg, title, meta]);
-      this.rows.push({ index: slot.index, bg, title, meta });
+      const badge = scene.add
+        .text(
+          l.listLeft + l.rowW - l.rowBadgeInsetX,
+          cy + l.rowBadgeOffsetY,
+          LIVE_SLOT_BADGE,
+          uiTextStyle(scene, {
+            fontSize: `${l.rowBadgeFontPx}px`,
+            color: PALETTE_CSS.zinc950,
+            backgroundColor: PALETTE_CSS.green400,
+            padding: {
+              x: l.rowBadgePadX,
+              y: l.rowBadgePadY,
+            },
+          }),
+        )
+        .setOrigin(1, 0.5)
+        .setVisible(false);
+      root.add([bg, title, meta, badge]);
+      this.rows.push({ index: slot.index, bg, title, meta, badge });
     }
 
     this.promptText = scene.add
@@ -162,7 +188,7 @@ export class SaveMenuPanel {
       save: () => this.dispatch({ type: "requestSave" }),
       load: () => this.dispatch({ type: "requestLoad" }),
       delete: () => this.dispatch({ type: "requestDelete" }),
-      startNew: () => this.dispatch({ type: "requestSave" }),
+      startNew: () => this.dispatch({ type: "requestStartNew" }),
       confirm: () => this.dispatch({ type: "confirm" }),
       cancel: () => this.dispatch({ type: "cancel" }),
       close: () => this.destroy(),
@@ -206,10 +232,15 @@ export class SaveMenuPanel {
     } else if (effect.type === "delete") {
       deleteSaveSlot(effect.index);
       this.state = applyDeleteResult(this.state, effect.index);
+    } else if (effect.type === "startNew" || effect.type === "deleteActive") {
+      // Town writes a fresh save into this slot and restarts on it.
+      this.destroy();
+      this.onStartNew(effect.index);
+      return;
     } else if (effect.type === "load") {
       const save = loadSaveSlot(effect.index);
       if (save) {
-        this.onLoad(save);
+        this.onLoad(save, effect.index);
         this.destroy();
         return;
       }
@@ -224,10 +255,17 @@ export class SaveMenuPanel {
       const slot = this.state.slots[row.index];
       if (!slot) continue;
       const on = this.state.selected === row.index;
+      // The live slot keeps a green edge and badge so the run's home is obvious.
+      const live = isLiveSlot(this.state, row.index);
       row.bg.setFillStyle(on ? PALETTE.deepNavy : PALETTE.zinc700);
-      row.bg.setStrokeStyle(2, on ? PALETTE.blue400 : PALETTE.zinc500);
+      row.bg.setStrokeStyle(
+        2,
+        on ? PALETTE.blue400 : live ? PALETTE.green400 : PALETTE.zinc500,
+      );
       row.title.setText(slot.name);
       row.meta.setText(formatSaveSlotMeta(slot));
+      row.badge.setText(LIVE_SLOT_BADGE);
+      row.badge.setVisible(live);
     }
     this.promptText.setText(saveMenuPrompt(this.state));
     const confirming = this.state.confirm !== null;
@@ -288,5 +326,9 @@ export class SaveMenuPanel {
   e2eSlotMeta(index: number): string {
     const slot = this.state.slots[index];
     return slot ? formatSaveSlotMeta(slot) : "";
+  }
+
+  e2eSlotBadge(index: number): string {
+    return isLiveSlot(this.state, index) ? LIVE_SLOT_BADGE : "";
   }
 }

@@ -34,6 +34,36 @@ export function requireNumberFields(
   return out;
 }
 
+/** A finite number >= 0. */
+export function requireNonNegative(value: unknown, path: string): number {
+  const n = requireFiniteNumber(value, path);
+  if (n < 0) throw new ConfigLoadError(`Expected number >= 0 at ${path}`);
+  return n;
+}
+
+/** A finite number > 0. */
+export function requirePositive(value: unknown, path: string): number {
+  const n = requireFiniteNumber(value, path);
+  if (!(n > 0)) throw new ConfigLoadError(`Expected number > 0 at ${path}`);
+  return n;
+}
+
+/** A whole number >= 0. */
+export function requireWholeNumber(value: unknown, path: string): number {
+  const n = requireFiniteNumber(value, path);
+  if (!Number.isInteger(n) || n < 0) {
+    throw new ConfigLoadError(`Expected whole number >= 0 at ${path}`);
+  }
+  return n;
+}
+
+/** A whole number >= 1. */
+export function requirePositiveInt(value: unknown, path: string): number {
+  const n = requireWholeNumber(value, path);
+  if (n < 1) throw new ConfigLoadError(`Expected whole number >= 1 at ${path}`);
+  return n;
+}
+
 /** Optional numeric field; throws when present but not a finite number. */
 export function optionalFiniteNumber(
   value: unknown,

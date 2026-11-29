@@ -42,6 +42,11 @@ async function closeFortify(page: Page): Promise<void> {
 }
 
 test.describe("UI pass captures", () => {
+  // Manual capture run only: it writes PNGs and asserts nothing CI needs.
+  test.skip(
+    !process.env.E2E_ARTIFACT_DIR,
+    "manual capture: set E2E_ARTIFACT_DIR",
+  );
   test("Fortify, sandbox, layouts, pickers, night", async ({ page }) => {
     test.setTimeout(180_000);
     await gotoE2E(page);

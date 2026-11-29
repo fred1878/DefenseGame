@@ -17,6 +17,7 @@ import {
 import {
   createEnemyNav,
   createPlayerAggroProbe,
+  nextBreachTarget,
   noteEnemyPathProgress,
   pathingPeerAgents,
   pickEnemyTarget,
@@ -261,5 +262,29 @@ describe("wallPathingPlayerClearancePx", () => {
     expect(wallPathingPlayerClearancePx(undefined)).toBe(
       playerPathClearancePx(),
     );
+  });
+});
+
+describe("nextBreachTarget (B3)", () => {
+  const grid = (uids: (string | null)[]) =>
+    ({ breach: { uids } }) as unknown as Parameters<typeof nextBreachTarget>[1];
+
+  it("targets the first structure on the new path", () => {
+    expect(nextBreachTarget(null, grid(["a", "b"]), 2)).toEqual({
+      uid: "b",
+      breakId: 2,
+    });
+  });
+
+  it("keeps a stall target while its structure stands", () => {
+    const stall = { uid: "a", breakId: 1, stall: true as const };
+    expect(nextBreachTarget(stall, grid(["a"]), undefined)).toBe(stall);
+    expect(nextBreachTarget(stall, grid([null]), undefined)).toBeNull();
+  });
+
+  it("drops a path-chosen target once the path no longer crosses it", () => {
+    expect(
+      nextBreachTarget({ uid: "a", breakId: 1 }, grid(["a"]), undefined),
+    ).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setActiveSaveSlot } from "../../core/save/activeSlot";
 import { createNewSave } from "../../core/save/GameState";
 import { deleteSaveSlot, writeSaveSlot } from "../../core/save/saveSlots";
 import { fakePointer, fakeEventData } from "../../test/fakeInput";
@@ -35,11 +36,13 @@ function stubStorage(): void {
 function openPanel(save = createNewSave()) {
   const scene = fakeScene();
   const onLoad = vi.fn();
+  const onStartNew = vi.fn();
   const onDismiss = vi.fn();
   const panel = new SaveMenuPanel(
     asScene(scene),
     () => save,
     onLoad,
+    onStartNew,
     onDismiss,
   );
   const ui = panel as unknown as Internals;
@@ -48,7 +51,7 @@ function openPanel(save = createNewSave()) {
     scene.input.hitTestPointer.mockReturnValueOnce([c]);
     scene.input.emit("pointerup", fakePointer(0, 0, 1));
   };
-  return { panel, ui, onLoad, onDismiss, tapButton };
+  return { panel, ui, onLoad, onStartNew, onDismiss, tapButton };
 }
 
 describe("SaveMenuPanel", () => {
@@ -56,29 +59,26 @@ describe("SaveMenuPanel", () => {
     vi.unstubAllGlobals();
   });
 
-  it("lists five slots, starts a new save in the first, and exposes e2e targets", () => {
+  it("offers Start New Save on a blank slot and starts the run there", () => {
     stubStorage();
     const save = createNewSave();
     save.night = 5;
     save.gold = 33;
-    const { panel, ui, tapButton } = openPanel(save);
+    const { panel, ui, onStartNew, tapButton } = openPanel(save);
     expect(ui.rows).toHaveLength(5);
     expect(panel.e2eSlotMeta(0)).toBe("Empty");
+    // Nothing is autosaving yet, so no slot claims the live badge.
+    expect(panel.e2eSlotBadge(0)).toBe("");
     expect(ui.saveBtn.container.visible).toBe(false);
     expect(ui.loadBtn.container.visible).toBe(false);
     expect(ui.startNewBtn.container.visible).toBe(true);
+    expect(panel.e2eTapTargets()["save-menu-start-new"]).toBeTruthy();
+    expect(panel.e2eTapTargets()["save-menu-save"]).toBeUndefined();
 
     tapButton(ui.startNewBtn.container);
-    expect(panel.e2eSlotMeta(0)).toContain("Night 5 · 33g");
-    expect(ui.state.status).toBe("Saved Slot 1");
-    expect(ui.startNewBtn.container.visible).toBe(false);
-
-    const targets = panel.e2eTapTargets();
-    expect(targets["save-menu-close"]).toBeTruthy();
-    expect(targets["save-menu-save"]).toBeTruthy();
-    expect(targets["save-menu-start-new"]).toBeUndefined();
-    expect(targets["save-menu-slot-0"]).toBeTruthy();
-    expect(targets["save-menu-confirm"]).toBeUndefined();
+    expect(onStartNew).toHaveBeenCalledExactlyOnceWith(0);
+    // Town writes the fresh save; the panel never copies the current game.
+    expect(panel.e2eSlotMeta(0)).toBe("Empty");
   });
 
   it("confirms overwrite, load and delete; close dismisses", () => {
@@ -108,7 +108,21 @@ describe("SaveMenuPanel", () => {
     tapButton(ui.confirmBtn.container);
     expect(onLoad).toHaveBeenCalledOnce();
     expect(onLoad.mock.calls[0]?.[0]).toMatchObject({ night: 2, gold: 10 });
+    expect(onLoad.mock.calls[0]?.[1]).toBe(1);
     expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("restarts the run when deleting the slot it autosaves into", () => {
+    stubStorage();
+    writeSaveSlot(0, Object.assign(createNewSave(), { night: 3, gold: 1 }), 1);
+    setActiveSaveSlot(0);
+    const { panel, ui, onStartNew, tapButton } = openPanel();
+    expect(panel.e2eSlotBadge(0)).toBe("LIVE · AUTOSAVE");
+    expect(panel.e2eSlotBadge(1)).toBe("");
+    tapButton(ui.deleteBtn.container);
+    expect(ui.state.confirm).toBe("deleteActive");
+    tapButton(ui.confirmBtn.container);
+    expect(onStartNew).toHaveBeenCalledExactlyOnceWith(0);
   });
 
   it("deletes an occupied slot after confirm and closes from the close button", () => {
