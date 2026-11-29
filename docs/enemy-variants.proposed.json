@@ -1,0 +1,1004 @@
+{
+  "grunt_t2": {
+    "baseId": "grunt",
+    "tier": 2,
+    "displayName": "Grunt Veteran",
+    "behavior": "meleeChaser",
+    "hp": 72,
+    "speedWu": 82,
+    "damage": 11,
+    "breachDetourCells": 30,
+    "combat": {
+      "wall": {
+        "damage": 7,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "melee": {
+        "triggerRangeWu": 72,
+        "rangeWu": 68,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 78,
+        "windupMs": 140,
+        "activeMs": 150,
+        "recoveryMs": 270,
+        "cooldownMs": 330,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 110,
+    "bodyRadiusWu": 28,
+    "challengeRating": 14
+  },
+  "grunt_t3": {
+    "baseId": "grunt",
+    "tier": 3,
+    "displayName": "Grunt Champion",
+    "behavior": "meleeChaser",
+    "hp": 96,
+    "speedWu": 74,
+    "damage": 14,
+    "breachDetourCells": 30,
+    "combat": {
+      "wall": {
+        "damage": 8,
+        "triggerRangeWu": 52,
+        "hitRangeWu": 44
+      },
+      "melee": {
+        "triggerRangeWu": 84,
+        "rangeWu": 78,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 150,
+        "windupMs": 220,
+        "activeMs": 190,
+        "recoveryMs": 380,
+        "cooldownMs": 430,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 130,
+    "bodyRadiusWu": 30,
+    "challengeRating": 17,
+    "roleBump": 1,
+    "roleNote": "150° arc — hits from either side, no sidestep"
+  },
+  "skirmisher_t2": {
+    "baseId": "skirmisher",
+    "tier": 2,
+    "displayName": "Skirmisher Elite",
+    "behavior": "meleeChaser",
+    "hp": 40,
+    "speedWu": 128,
+    "damage": 8,
+    "breachDetourCells": 40,
+    "combat": {
+      "wall": {
+        "damage": 5,
+        "triggerRangeWu": 38,
+        "hitRangeWu": 30
+      },
+      "melee": {
+        "triggerRangeWu": 62,
+        "rangeWu": 54,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 30,
+        "windupMs": 140,
+        "activeMs": 70,
+        "recoveryMs": 110,
+        "cooldownMs": 150,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 70,
+    "bodyRadiusWu": 21,
+    "challengeRating": 12
+  },
+  "skirmisher_t3": {
+    "baseId": "skirmisher",
+    "tier": 3,
+    "displayName": "Skirmisher Duelist",
+    "behavior": "meleeChaser",
+    "hp": 46,
+    "speedWu": 136,
+    "damage": 9,
+    "breachDetourCells": 40,
+    "combat": {
+      "wall": {
+        "damage": 5,
+        "triggerRangeWu": 40,
+        "hitRangeWu": 32
+      },
+      "melee": {
+        "triggerRangeWu": 64,
+        "rangeWu": 56,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 40,
+        "windupMs": 120,
+        "activeMs": 60,
+        "recoveryMs": 90,
+        "cooldownMs": 120,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 70,
+    "bodyRadiusWu": 21,
+    "challengeRating": 15
+  },
+  "bruiser_t2": {
+    "baseId": "bruiser",
+    "tier": 2,
+    "displayName": "Bruiser Vanguard",
+    "behavior": "bruiser",
+    "hp": 380,
+    "speedWu": 46,
+    "damage": 16,
+    "breachDetourCells": 20,
+    "combat": {
+      "wall": {
+        "damage": 9,
+        "triggerRangeWu": 52,
+        "hitRangeWu": 44
+      },
+      "melee": {
+        "triggerRangeWu": 92,
+        "rangeWu": 86,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 120,
+        "windupMs": 470,
+        "activeMs": 140,
+        "recoveryMs": 580,
+        "cooldownMs": 490,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 200,
+    "bodyRadiusWu": 34,
+    "challengeRating": 33,
+    "roleBump": 1,
+    "roleNote": "120° arc behind a 380 hp body — cannot be walked past"
+  },
+  "bruiser_t3": {
+    "baseId": "bruiser",
+    "tier": 3,
+    "displayName": "Bruiser Colossus",
+    "behavior": "bruiser",
+    "hp": 520,
+    "speedWu": 42,
+    "damage": 20,
+    "breachDetourCells": 18,
+    "combat": {
+      "wall": {
+        "damage": 11,
+        "triggerRangeWu": 56,
+        "hitRangeWu": 48
+      },
+      "melee": {
+        "triggerRangeWu": 98,
+        "rangeWu": 92,
+        "meleeChaseStandoffWu": 5,
+        "arcDeg": 140,
+        "windupMs": 520,
+        "activeMs": 160,
+        "recoveryMs": 640,
+        "cooldownMs": 520,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 240,
+    "bodyRadiusWu": 38,
+    "challengeRating": 42,
+    "roleBump": 2,
+    "roleNote": "140° arc + braced (0 movement through the swing)"
+  },
+  "charger_t2": {
+    "baseId": "charger",
+    "tier": 2,
+    "displayName": "Charger Ravager",
+    "behavior": "charger",
+    "hp": 105,
+    "speedWu": 92,
+    "damage": 14,
+    "breachDetourCells": 14,
+    "combat": {
+      "wall": {
+        "damage": 8,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "melee": {
+        "triggerRangeWu": 80,
+        "rangeWu": 75,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 92,
+        "windupMs": 350,
+        "activeMs": 110,
+        "recoveryMs": 620,
+        "cooldownMs": 460,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "charger": {
+        "chargeDamage": 30,
+        "dashMinRangeWu": 120,
+        "dashTriggerRangeWu": 280,
+        "dashWindupMs": 360,
+        "dashDurationMs": 2000,
+        "dashSpeedMul": 3.4,
+        "dashCooldownMs": 2600,
+        "dashOvershootRangeWu": 100
+      }
+    },
+    "weight": 135,
+    "bodyRadiusWu": 24,
+    "challengeRating": 23
+  },
+  "charger_t3": {
+    "baseId": "charger",
+    "tier": 3,
+    "displayName": "Charger Juggernaut",
+    "behavior": "charger",
+    "hp": 140,
+    "speedWu": 96,
+    "damage": 17,
+    "breachDetourCells": 12,
+    "combat": {
+      "wall": {
+        "damage": 9,
+        "triggerRangeWu": 50,
+        "hitRangeWu": 42
+      },
+      "melee": {
+        "triggerRangeWu": 84,
+        "rangeWu": 78,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 100,
+        "windupMs": 340,
+        "activeMs": 110,
+        "recoveryMs": 600,
+        "cooldownMs": 440,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "charger": {
+        "chargeDamage": 42,
+        "dashMinRangeWu": 90,
+        "dashTriggerRangeWu": 330,
+        "dashWindupMs": 320,
+        "dashDurationMs": 2400,
+        "dashSpeedMul": 3.6,
+        "dashCooldownMs": 2300,
+        "dashOvershootRangeWu": 120
+      }
+    },
+    "weight": 160,
+    "bodyRadiusWu": 26,
+    "challengeRating": 31,
+    "roleBump": 1,
+    "roleNote": "dashes from 90 wu — no gap to punish the windup"
+  },
+  "ward_t2": {
+    "baseId": "ward",
+    "tier": 2,
+    "displayName": "Ward Sentinel",
+    "behavior": "ward",
+    "hp": 120,
+    "speedWu": 50,
+    "damage": 13,
+    "breachDetourCells": 45,
+    "combat": {
+      "wall": {
+        "damage": 6,
+        "triggerRangeWu": 44,
+        "hitRangeWu": 36
+      },
+      "melee": {
+        "triggerRangeWu": 68,
+        "rangeWu": 62,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 70,
+        "windupMs": 390,
+        "activeMs": 110,
+        "recoveryMs": 880,
+        "cooldownMs": 350,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "ward": {
+        "protectRadiusWu": 280,
+        "screenOffsetWu": 84,
+        "playerAggroRadiusWu": 120,
+        "postHoldRadiusWu": 22,
+        "postHoldExitRadiusWu": 34,
+        "postBreakMoveWu": 44,
+        "postGraceMs": 2000,
+        "postFacingSlackDeg": 14
+      }
+    },
+    "weight": 320,
+    "bodyRadiusWu": 22,
+    "challengeRating": 17,
+    "roleBump": 3,
+    "roleNote": "screens ranged allies within 280 wu"
+  },
+  "ward_t3": {
+    "baseId": "ward",
+    "tier": 3,
+    "displayName": "Ward Bastion",
+    "behavior": "ward",
+    "hp": 165,
+    "speedWu": 46,
+    "damage": 15,
+    "breachDetourCells": 45,
+    "combat": {
+      "wall": {
+        "damage": 7,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "melee": {
+        "triggerRangeWu": 72,
+        "rangeWu": 66,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 76,
+        "windupMs": 400,
+        "activeMs": 120,
+        "recoveryMs": 820,
+        "cooldownMs": 340,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "ward": {
+        "protectRadiusWu": 340,
+        "screenOffsetWu": 96,
+        "playerAggroRadiusWu": 130,
+        "postHoldRadiusWu": 24,
+        "postHoldExitRadiusWu": 38,
+        "postBreakMoveWu": 48,
+        "postGraceMs": 2400,
+        "postFacingSlackDeg": 12
+      }
+    },
+    "weight": 380,
+    "bodyRadiusWu": 24,
+    "challengeRating": 22,
+    "roleBump": 4,
+    "roleNote": "covers 340 wu — the whole ranged back line"
+  },
+  "fast_sapper_t2": {
+    "baseId": "fast_sapper",
+    "tier": 2,
+    "displayName": "Sapper Breaker",
+    "behavior": "wallSiege",
+    "hp": 46,
+    "speedWu": 108,
+    "damage": 6,
+    "breachDetourCells": 4,
+    "structureDamageMul": 7,
+    "combat": {
+      "wall": {
+        "damage": 13,
+        "triggerRangeWu": 60,
+        "hitRangeWu": 55
+      },
+      "melee": {
+        "triggerRangeWu": 45,
+        "rangeWu": 38,
+        "meleeChaseStandoffWu": 3,
+        "arcDeg": 58,
+        "windupMs": 240,
+        "activeMs": 85,
+        "recoveryMs": 240,
+        "cooldownMs": 250,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "wallSiege": {
+        "playerAggroRadiusWu": 90
+      }
+    },
+    "weight": 65,
+    "bodyRadiusWu": 18,
+    "challengeRating": 10,
+    "roleBump": 2,
+    "roleNote": "wall 13 (+44%) — the structure is the target"
+  },
+  "fast_sapper_t3": {
+    "baseId": "fast_sapper",
+    "tier": 3,
+    "displayName": "Sapper Demolisher",
+    "behavior": "wallSiege",
+    "hp": 55,
+    "speedWu": 114,
+    "damage": 7,
+    "breachDetourCells": 3,
+    "structureDamageMul": 9,
+    "combat": {
+      "wall": {
+        "damage": 18,
+        "triggerRangeWu": 64,
+        "hitRangeWu": 58
+      },
+      "melee": {
+        "triggerRangeWu": 46,
+        "rangeWu": 40,
+        "meleeChaseStandoffWu": 3,
+        "arcDeg": 60,
+        "windupMs": 230,
+        "activeMs": 85,
+        "recoveryMs": 230,
+        "cooldownMs": 240,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "wallSiege": {
+        "playerAggroRadiusWu": 90
+      }
+    },
+    "weight": 70,
+    "bodyRadiusWu": 19,
+    "challengeRating": 15,
+    "roleBump": 6,
+    "roleNote": "wall 18 / struct ×9 — halves a wall segment on its own"
+  },
+  "slow_siege_t2": {
+    "baseId": "slow_siege",
+    "tier": 2,
+    "displayName": "Siege Ram",
+    "behavior": "wallSiege",
+    "hp": 135,
+    "speedWu": 25,
+    "damage": 14,
+    "breachDetourCells": 5,
+    "structureDamageMul": 7,
+    "combat": {
+      "wall": {
+        "damage": 16,
+        "triggerRangeWu": 60,
+        "hitRangeWu": 50
+      },
+      "melee": {
+        "triggerRangeWu": 62,
+        "rangeWu": 47,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 66,
+        "windupMs": 290,
+        "activeMs": 140,
+        "recoveryMs": 600,
+        "cooldownMs": 470,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0.1
+        }
+      },
+      "wallSiege": {
+        "playerAggroRadiusWu": 90
+      }
+    },
+    "weight": 340,
+    "bodyRadiusWu": 27,
+    "challengeRating": 15,
+    "roleBump": 2,
+    "roleNote": "wall 16 (+33%) behind 135 hp"
+  },
+  "slow_siege_t3": {
+    "baseId": "slow_siege",
+    "tier": 3,
+    "displayName": "Siege Tower",
+    "behavior": "wallSiege",
+    "hp": 205,
+    "speedWu": 22,
+    "damage": 16,
+    "breachDetourCells": 4,
+    "structureDamageMul": 8,
+    "combat": {
+      "wall": {
+        "damage": 22,
+        "triggerRangeWu": 64,
+        "hitRangeWu": 54
+      },
+      "melee": {
+        "triggerRangeWu": 68,
+        "rangeWu": 52,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 80,
+        "windupMs": 300,
+        "activeMs": 150,
+        "recoveryMs": 620,
+        "cooldownMs": 480,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0.1
+        }
+      },
+      "wallSiege": {
+        "playerAggroRadiusWu": 90
+      }
+    },
+    "weight": 400,
+    "bodyRadiusWu": 30,
+    "challengeRating": 21,
+    "roleBump": 4,
+    "roleNote": "wall 22 (+83%) behind 205 hp"
+  },
+  "sentry_archer_t2": {
+    "baseId": "sentry_archer",
+    "tier": 2,
+    "displayName": "Sentry Marksman",
+    "behavior": "stationaryRanged",
+    "hp": 30,
+    "speedWu": 38,
+    "damage": 15,
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 6,
+        "triggerRangeWu": 40,
+        "hitRangeWu": 32
+      },
+      "stationaryRanged": {
+        "damage": 15,
+        "preferredRangeWu": 230,
+        "attackTriggerRangeWu": 310,
+        "kiteBandSlackWu": 22,
+        "windupMs": 500,
+        "activeMs": 70,
+        "recoveryMs": 430,
+        "cooldownMs": 1400,
+        "projectileSpeedWu": 540,
+        "projectileMaxTravelWu": 540,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0.2
+        }
+      }
+    },
+    "weight": 105,
+    "bodyRadiusWu": 20,
+    "challengeRating": 17
+  },
+  "sentry_archer_t3": {
+    "baseId": "sentry_archer",
+    "tier": 3,
+    "displayName": "Sentry Bombardier",
+    "behavior": "stationaryRanged",
+    "hp": 40,
+    "speedWu": 34,
+    "damage": 22,
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 8,
+        "triggerRangeWu": 44,
+        "hitRangeWu": 36
+      },
+      "stationaryRanged": {
+        "damage": 22,
+        "preferredRangeWu": 250,
+        "attackTriggerRangeWu": 330,
+        "kiteBandSlackWu": 24,
+        "windupMs": 700,
+        "activeMs": 80,
+        "recoveryMs": 520,
+        "cooldownMs": 1700,
+        "projectileSpeedWu": 600,
+        "projectileMaxTravelWu": 580,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0.2
+        }
+      }
+    },
+    "weight": 120,
+    "bodyRadiusWu": 22,
+    "challengeRating": 22,
+    "roleBump": 1,
+    "roleNote": "250 wu preferred range — outside every melee threat"
+  },
+  "javelineer_t2": {
+    "baseId": "javelineer",
+    "tier": 2,
+    "displayName": "Javelin Veteran",
+    "behavior": "javelineer",
+    "hp": 32,
+    "speedWu": 96,
+    "damage": 12,
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 7,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "javelineer": {
+        "damage": 12,
+        "minRangeWu": 76,
+        "maxRangeWu": 300,
+        "kiteBandSlackWu": 28,
+        "strafeSpeedMul": 0.88,
+        "orbitFlipMs": 820,
+        "windupMs": 320,
+        "activeMs": 120,
+        "recoveryMs": 380,
+        "cooldownMs": 950,
+        "projectileSpeedWu": 380,
+        "projectileMaxTravelWu": 370,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 80,
+    "bodyRadiusWu": 16,
+    "challengeRating": 26
+  },
+  "javelineer_t3": {
+    "baseId": "javelineer",
+    "tier": 3,
+    "displayName": "Javelin Champion",
+    "behavior": "javelineer",
+    "hp": 38,
+    "speedWu": 100,
+    "damage": 15,
+    "breachDetourCells": 50,
+    "combat": {
+      "wall": {
+        "damage": 8,
+        "triggerRangeWu": 48,
+        "hitRangeWu": 40
+      },
+      "javelineer": {
+        "damage": 15,
+        "minRangeWu": 70,
+        "maxRangeWu": 320,
+        "kiteBandSlackWu": 30,
+        "strafeSpeedMul": 0.9,
+        "orbitFlipMs": 760,
+        "windupMs": 300,
+        "activeMs": 110,
+        "recoveryMs": 340,
+        "cooldownMs": 820,
+        "projectileSpeedWu": 420,
+        "projectileMaxTravelWu": 400,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 85,
+    "bodyRadiusWu": 17,
+    "challengeRating": 34,
+    "roleBump": 1,
+    "roleNote": "320 wu throw, 70 wu minimum — orbits with no safe gap"
+  },
+  "lobber_t2": {
+    "baseId": "lobber",
+    "tier": 2,
+    "displayName": "Lobber Mortar",
+    "behavior": "lobber",
+    "hp": 38,
+    "speedWu": 46,
+    "damage": 9,
+    "breachDetourCells": 55,
+    "combat": {
+      "wall": {
+        "damage": 7,
+        "triggerRangeWu": 42,
+        "hitRangeWu": 34
+      },
+      "lobber": {
+        "damage": 14,
+        "preferredRangeWu": 210,
+        "attackTriggerRangeWu": 235,
+        "kiteBandSlackWu": 22,
+        "windupMs": 1150,
+        "activeMs": 140,
+        "recoveryMs": 600,
+        "cooldownMs": 2300,
+        "projectileSpeedWu": 180,
+        "blastRadiusWu": 105,
+        "blastDamageScale": 0.92,
+        "impactVfxBlastMul": 3,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "attackCreepSpeedMul": 0
+      }
+    },
+    "weight": 120,
+    "bodyRadiusWu": 15,
+    "challengeRating": 18
+  },
+  "lobber_t3": {
+    "baseId": "lobber",
+    "tier": 3,
+    "displayName": "Lobber Siege Mortar",
+    "behavior": "lobber",
+    "hp": 46,
+    "speedWu": 42,
+    "damage": 10,
+    "breachDetourCells": 55,
+    "combat": {
+      "wall": {
+        "damage": 9,
+        "triggerRangeWu": 46,
+        "hitRangeWu": 38
+      },
+      "lobber": {
+        "damage": 19,
+        "preferredRangeWu": 220,
+        "attackTriggerRangeWu": 250,
+        "kiteBandSlackWu": 24,
+        "windupMs": 1200,
+        "activeMs": 150,
+        "recoveryMs": 620,
+        "cooldownMs": 2200,
+        "projectileSpeedWu": 200,
+        "blastRadiusWu": 120,
+        "blastDamageScale": 0.92,
+        "impactVfxBlastMul": 3,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        },
+        "attackCreepSpeedMul": 0
+      }
+    },
+    "weight": 135,
+    "bodyRadiusWu": 17,
+    "challengeRating": 25,
+    "roleBump": 1,
+    "roleNote": "19 damage at 220 wu over the wall band"
+  },
+  "arrow_rain_archer_t2": {
+    "baseId": "arrow_rain_archer",
+    "tier": 2,
+    "displayName": "Arrow Storm Archer",
+    "behavior": "arrowRainArcher",
+    "hp": 48,
+    "speedWu": 46,
+    "damage": 4,
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 7,
+        "triggerRangeWu": 42,
+        "hitRangeWu": 34
+      },
+      "arrowRain": {
+        "damage": 6,
+        "preferredRangeWu": 155,
+        "attackTriggerRangeWu": 210,
+        "kiteBandSlackWu": 24,
+        "windupMs": 900,
+        "activeMs": 1400,
+        "recoveryMs": 520,
+        "cooldownMs": 2000,
+        "zoneRadiusWu": 76,
+        "tickIntervalMs": 280,
+        "tickDamageScale": 0.6,
+        "maxTicks": 5,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 85,
+    "bodyRadiusWu": 25,
+    "challengeRating": 23
+  },
+  "arrow_rain_archer_t3": {
+    "baseId": "arrow_rain_archer",
+    "tier": 3,
+    "displayName": "Arrow Tempest Archer",
+    "behavior": "arrowRainArcher",
+    "hp": 56,
+    "speedWu": 44,
+    "damage": 4,
+    "breachDetourCells": 60,
+    "combat": {
+      "wall": {
+        "damage": 8,
+        "triggerRangeWu": 44,
+        "hitRangeWu": 36
+      },
+      "arrowRain": {
+        "damage": 7,
+        "preferredRangeWu": 160,
+        "attackTriggerRangeWu": 220,
+        "kiteBandSlackWu": 26,
+        "windupMs": 900,
+        "activeMs": 1500,
+        "recoveryMs": 520,
+        "cooldownMs": 1900,
+        "zoneRadiusWu": 84,
+        "tickIntervalMs": 260,
+        "tickDamageScale": 0.65,
+        "maxTicks": 6,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      }
+    },
+    "weight": 90,
+    "bodyRadiusWu": 27,
+    "challengeRating": 32,
+    "roleBump": 1,
+    "roleNote": "84 wu zone at 0.65/tick — the longest area denial in the roster"
+  },
+  "reaver_t2": {
+    "baseId": "reaver",
+    "tier": 2,
+    "displayName": "Reaver Marauder",
+    "behavior": "rangedHybrid",
+    "hp": 88,
+    "speedWu": 110,
+    "damage": 14,
+    "breachDetourCells": 70,
+    "combat": {
+      "wall": {
+        "damage": 6,
+        "triggerRangeWu": 40,
+        "hitRangeWu": 32
+      },
+      "melee": {
+        "triggerRangeWu": 86,
+        "rangeWu": 78,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 74,
+        "windupMs": 95,
+        "activeMs": 95,
+        "recoveryMs": 50,
+        "cooldownMs": 185,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "stationaryRanged": {
+        "damage": 11,
+        "preferredRangeWu": 185,
+        "attackTriggerRangeWu": 225,
+        "kiteBandSlackWu": 22,
+        "windupMs": 190,
+        "activeMs": 70,
+        "recoveryMs": 290,
+        "cooldownMs": 580,
+        "projectileSpeedWu": 380,
+        "projectileMaxTravelWu": 260,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "hybrid": {
+        "closeMeleeRadiusWu": 86,
+        "preferredRangeWu": 185,
+        "maxMeleeSwings": 3,
+        "retreatRangeSlackWu": 18
+      }
+    },
+    "weight": 90,
+    "bodyRadiusWu": 15,
+    "challengeRating": 37
+  },
+  "reaver_t3": {
+    "baseId": "reaver",
+    "tier": 3,
+    "displayName": "Reaver Warlord",
+    "behavior": "rangedHybrid",
+    "hp": 110,
+    "speedWu": 114,
+    "damage": 17,
+    "breachDetourCells": 70,
+    "combat": {
+      "wall": {
+        "damage": 7,
+        "triggerRangeWu": 42,
+        "hitRangeWu": 34
+      },
+      "melee": {
+        "triggerRangeWu": 88,
+        "rangeWu": 80,
+        "meleeChaseStandoffWu": 2,
+        "arcDeg": 78,
+        "windupMs": 85,
+        "activeMs": 90,
+        "recoveryMs": 40,
+        "cooldownMs": 165,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "stationaryRanged": {
+        "damage": 13,
+        "preferredRangeWu": 190,
+        "attackTriggerRangeWu": 230,
+        "kiteBandSlackWu": 22,
+        "windupMs": 180,
+        "activeMs": 70,
+        "recoveryMs": 280,
+        "cooldownMs": 540,
+        "projectileSpeedWu": 400,
+        "projectileMaxTravelWu": 270,
+        "attackMovement": {
+          "windupMul": 0,
+          "activeMul": 0,
+          "recoveryMul": 0
+        }
+      },
+      "hybrid": {
+        "closeMeleeRadiusWu": 88,
+        "preferredRangeWu": 190,
+        "maxMeleeSwings": 4,
+        "retreatRangeSlackWu": 18
+      }
+    },
+    "weight": 100,
+    "bodyRadiusWu": 16,
+    "challengeRating": 50,
+    "roleBump": 1,
+    "roleNote": "four melee swings per kite cycle"
+  }
+}

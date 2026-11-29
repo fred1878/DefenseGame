@@ -68,7 +68,7 @@ function classOf(enemy) {
  * bursts that do not fit a plain `damage / cycle` (charge dashes, zone ticks,
  * hybrid melee/ranged blocks).
  */
-function primaryKit(id, enemy) {
+function primaryKit(enemy) {
   const combat = enemy.combat ?? {};
   const dash = combat.charger;
   const melee = combat.melee;
@@ -76,10 +76,11 @@ function primaryKit(id, enemy) {
     combat.stationaryRanged ?? combat.javelineer ?? combat.lobber ?? undefined;
   const arrowRain = combat.arrowRain;
 
-  if (id === "reaver" && melee) {
+  if (enemy.behavior === "rangedHybrid" && melee && combat.stationaryRanged) {
     // rangedHybrid: `maxMeleeSwings` melee swings, then retreat and shoot.
-    const swing = 3 * swingSec(melee) + swingSec(combat.stationaryRanged);
-    const damage = 3 * enemy.damage + combat.stationaryRanged.damage;
+    const swings = combat.hybrid?.maxMeleeSwings ?? 3;
+    const swing = swings * swingSec(melee) + swingSec(combat.stationaryRanged);
+    const damage = swings * enemy.damage + combat.stationaryRanged.damage;
     return { name: "melee+ranged", swing, dps: damage / swing };
   }
 
@@ -119,7 +120,7 @@ function primaryKit(id, enemy) {
 function measure(enemies) {
   return Object.entries(enemies).map(([id, enemy]) => {
     const combat = enemy.combat ?? {};
-    const kit = primaryKit(id, enemy);
+    const kit = primaryKit(enemy);
     // Wall hits use the melee cadence; ranged kits hit the wall on their own.
     const wallTiming =
       combat.melee ??
@@ -148,9 +149,7 @@ function measure(enemies) {
   });
 }
 
-function normalise(rows) {
-  const grunt = rows.find((row) => row.id === "grunt");
-  if (!grunt) throw new Error("enemies.json has no grunt to normalise against");
+function normalise(rows, grunt) {
   const priced = rows.map((row) => {
     const cost = (10 * row.hp) / grunt.hp;
     const pressure = (10 * row.dps) / grunt.dps;
@@ -321,11 +320,82 @@ const METHOD = [
 ];
 
 const enemies = readJson(ENEMIES_PATH);
-const rows = normalise(measure(enemies));
+const measured = measure(enemies);
+const gruntRow = measured.find((row) => row.id === "grunt");
+if (!gruntRow)
+  throw new Error("enemies.json has no grunt to normalise against");
+const rows = normalise(measured, gruntRow);
 const waves = readJson(WAVES_PATH);
 const eliteHpMul = readJson(GAMEPLAY_PATH).waves.eliteHpMul;
+const variantsAt = process.argv.indexOf("--variants");
 
-if (process.argv.includes("--json")) {
+/** Price a variant proposal file against each base line's tuned premium. */
+function priceVariants(path, write) {
+  const file = readJson(path);
+  const priced = normalise(measure(file), gruntRow);
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const header = [
+    "variant",
+    "base",
+    "tier",
+    "hp",
+    "dmg",
+    "dps",
+    "cost",
+    "press",
+    "challenge",
+    "CR",
+    "note",
+  ];
+  const body = [];
+  const ladder = new Map();
+  for (const row of priced) {
+    const source = file[row.id];
+    const base = byId.get(source.baseId);
+    if (!base)
+      throw new Error(`variant ${row.id} names unknown base ${source.baseId}`);
+    const premium = base.authored / base.challenge;
+    const cr = Math.round(row.challenge * premium + (source.roleBump ?? 0));
+    body.push([
+      row.id,
+      source.baseId,
+      String(source.tier ?? ""),
+      String(row.hp),
+      String(row.perActivation),
+      String(row.dps),
+      String(row.cost),
+      String(row.pressure),
+      String(row.challenge),
+      `**${cr}**`,
+      source.roleNote ?? "",
+    ]);
+    if (!ladder.has(source.baseId))
+      ladder.set(source.baseId, { base: base.authored });
+    ladder.get(source.baseId)[`t${source.tier}`] = cr;
+    if (write) source.challengeRating = cr;
+  }
+  console.log(toMarkdown(header, body).join("\n"));
+  console.log("\n| line | base | T2 | T3 | T2× | T3× |");
+  console.log("|---|---|---|---|---|---|");
+  for (const [id, row] of [...ladder.entries()].sort(
+    (a, b) => a[1].base - b[1].base,
+  )) {
+    console.log(
+      `| ${id} | ${row.base} | ${row.t2 ?? "—"} | ${row.t3 ?? "—"} | ${row.t2 ? round(row.t2 / row.base, 2) : "—"}× | ${row.t3 ? round(row.t3 / row.base, 2) : "—"}× |`,
+    );
+  }
+  if (write) {
+    writeFileSync(path, `${JSON.stringify(file, null, 2)}\n`);
+    console.log(`\nwrote challengeRating into ${path}`);
+  }
+}
+
+if (variantsAt !== -1) {
+  const path = process.argv[variantsAt + 1];
+  if (!path || path.startsWith("--"))
+    throw new Error("--variants needs a path");
+  priceVariants(path, process.argv.includes("--write"));
+} else if (process.argv.includes("--json")) {
   console.log(JSON.stringify({ rows, waves }, null, 2));
 } else if (process.argv.includes("--doc")) {
   const doc = [

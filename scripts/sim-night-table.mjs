@@ -26,16 +26,19 @@ const median = (xs) => {
   return s[Math.floor((s.length - 1) / 2)];
 };
 
-console.log("| night | reached | losses/run | power p10 | p50 | p90 | win % | flag |");
+console.log(
+  "| night | reached | losses/run | power p10 | p50 | p90 | win % | flag |",
+);
 console.log("|---|---|---|---|---|---|---|---|");
 for (const night of [...byNight.keys()].sort((a, b) => a - b)) {
   const rows = byNight.get(night);
   const ratio = rows.map((r) => r.metrics.powerRatio);
-  const flag = rows.filter((r) => r.flag === "too easy").length > rows.length / 2
-    ? "too easy"
-    : rows.filter((r) => r.flag === "too hard").length > rows.length / 2
-      ? "too hard"
-      : "";
+  const flag =
+    rows.filter((r) => r.flag === "too easy").length > rows.length / 2
+      ? "too easy"
+      : rows.filter((r) => r.flag === "too hard").length > rows.length / 2
+        ? "too hard"
+        : "";
   console.log(
     `| ${night} | ${pct(rows.reduce((a, r) => a + r.reachedPct, 0) / rows.length / 100)} ` +
       `| ${num(rows.reduce((a, r) => a + r.lossesPerRun, 0) / rows.length, 1)} ` +
