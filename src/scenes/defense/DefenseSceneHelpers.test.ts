@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { formatDefenseHudText } from "./DefenseHudController";
 import { checkDefenseRunEnd } from "./DefenseNightEnd";
+import { DefenseWinHold, WIN_HOLD_MS } from "./DefenseWinHold";
 import { endlessHudHeader } from "./DefenseEndlessSpawn";
 import type { DataStore } from "../../core/data/DataStore";
 
@@ -64,7 +65,7 @@ describe("formatDefenseHudText", () => {
 });
 
 describe("checkDefenseRunEnd", () => {
-  const base = {
+  const base = () => ({
     endless: false,
     nightEnded: false,
     wallHp: 10,
@@ -72,27 +73,69 @@ describe("checkDefenseRunEnd", () => {
     infiniteHp: false,
     spawnPlanComplete: false,
     livingEnemies: 1,
-  };
+    winHold: new DefenseWinHold(),
+    deltaMs: 16,
+  });
 
-  it("ends a campaign night as won when the plan is done and no enemies live", () => {
+  it("holds the win screen a beat so the last kill is visible", () => {
     const onNightEnd = vi.fn();
     const onEndlessEnd = vi.fn();
-    checkDefenseRunEnd({
-      ...base,
+    const input = {
+      ...base(),
       spawnPlanComplete: true,
       livingEnemies: 0,
       onNightEnd,
       onEndlessEnd,
-    });
+    };
+    checkDefenseRunEnd(input);
+    expect(onNightEnd).not.toHaveBeenCalled();
+    expect(input.winHold.active).toBe(true);
+    // The first frame already started the hold; stop one frame short.
+    const frames = WIN_HOLD_MS / 16;
+    for (let i = 1; i < frames - 1; i++) checkDefenseRunEnd(input);
+    expect(onNightEnd).not.toHaveBeenCalled();
+    checkDefenseRunEnd(input);
     expect(onNightEnd).toHaveBeenCalledWith(true);
     expect(onEndlessEnd).not.toHaveBeenCalled();
+    expect(input.winHold.active).toBe(false);
+  });
+
+  it("drops the hold if the night stops being clear", () => {
+    const onNightEnd = vi.fn();
+    const input = {
+      ...base(),
+      spawnPlanComplete: true,
+      livingEnemies: 0,
+      onNightEnd,
+      onEndlessEnd: vi.fn(),
+    };
+    checkDefenseRunEnd(input);
+    expect(input.winHold.active).toBe(true);
+    checkDefenseRunEnd({ ...input, livingEnemies: 1 });
+    expect(input.winHold.active).toBe(false);
+    expect(onNightEnd).not.toHaveBeenCalled();
+  });
+
+  it("keeps the win when the player dies on the clearing frame", () => {
+    const onNightEnd = vi.fn();
+    const input = {
+      ...base(),
+      playerHp: 0,
+      spawnPlanComplete: true,
+      livingEnemies: 0,
+      onNightEnd,
+      onEndlessEnd: vi.fn(),
+    };
+    const frames = WIN_HOLD_MS / 16;
+    for (let i = 0; i < frames; i++) checkDefenseRunEnd(input);
+    expect(onNightEnd).toHaveBeenCalledWith(true);
   });
 
   it("does not use wall HP for endless runs", () => {
     const onNightEnd = vi.fn();
     const onEndlessEnd = vi.fn();
     checkDefenseRunEnd({
-      ...base,
+      ...base(),
       endless: true,
       wallHp: 0,
       onNightEnd,
@@ -101,7 +144,7 @@ describe("checkDefenseRunEnd", () => {
     expect(onNightEnd).not.toHaveBeenCalled();
     expect(onEndlessEnd).not.toHaveBeenCalled();
     checkDefenseRunEnd({
-      ...base,
+      ...base(),
       endless: true,
       playerHp: 0,
       onNightEnd,
@@ -113,7 +156,7 @@ describe("checkDefenseRunEnd", () => {
   it("passes wall loss reason on campaign night end", () => {
     const onNightEnd = vi.fn();
     checkDefenseRunEnd({
-      ...base,
+      ...base(),
       wallHp: 0,
       onNightEnd,
       onEndlessEnd: vi.fn(),

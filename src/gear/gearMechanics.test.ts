@@ -552,6 +552,8 @@ describe("GearMechanicsRuntime", () => {
     expect(rt.damageDealtMult(low)).toBeCloseTo(1.68);
     expect(rt.damageDealtMult(target("player"))).toBe(1);
     expect(rt.damageDealtMult(low, "thorns")).toBe(1);
+    // Fortify structures never get gear bonuses.
+    expect(rt.damageDealtMult(low, "structure")).toBe(1);
   });
 
   it("rally heals, buffs attack speed, then waits for its cooldown", () => {

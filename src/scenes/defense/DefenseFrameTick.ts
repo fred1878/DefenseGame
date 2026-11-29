@@ -140,12 +140,14 @@ export function tickDefenseWorld(
   py: number,
 ): void {
   const { run } = h;
+  run.structures?.tickEffects(delta);
   const projTick = tickDefenseProjectiles(
     {
       scene: h.scene,
       registry: h.scene.registry,
       player: run.player,
       playerInvulnMs: run.playerInvulnMs,
+      playerInvulnerable: run.winHold.active,
       projectiles: run.projectiles,
       enemyProjectiles: run.enemyProjectiles,
       enemyTargets: () => h.enemyTargets(),
@@ -189,6 +191,7 @@ export function tickDefenseWorld(
       scene: h.scene,
       registry: h.scene.registry,
       navGrid: h.navGrid(),
+      structures: run.structures,
       enemies: run.enemies,
       enemyProjectiles: run.enemyProjectiles,
       enemySpellStatus: run.enemySpellStatus,

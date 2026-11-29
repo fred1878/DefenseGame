@@ -40,6 +40,7 @@ import {
   upgradeShop,
 } from "../../systems/townBuildingMenu";
 import {
+  consumableBoost,
   DEFAULT_POWER_MODEL,
   nightPressure,
   playerPower,
@@ -48,6 +49,14 @@ import {
   type PlayerPower,
   type PowerModel,
 } from "./power";
+import {
+  applyFortifyBuy,
+  fortifyCandidates,
+  nightRepairGold,
+  structureBoost,
+  type FortifyBuy,
+  type FortState,
+} from "./structurePower";
 import { resolveNightStages, type NightOutcome } from "./stages";
 import type { NightDifficulty, SimData } from "./simData";
 import {
@@ -59,6 +68,7 @@ import {
   type TalentAbilities,
 } from "../../talents/talentLogic";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
+import type { SpellId } from "../../content/spells";
 
 export const STRATEGY_IDS = [
   "walls-first",
@@ -69,6 +79,12 @@ export const STRATEGY_IDS = [
   "melee-dps",
   "ranged",
   "spell-caster",
+  "fire-caster",
+  "frost-caster",
+  "lightning-caster",
+  "kairos",
+  "blade",
+  "destruction",
   "tank",
   "sustain",
   "wall-turtle",
@@ -79,6 +95,7 @@ export const STRATEGY_IDS = [
   "adaptive",
   "request-flipper",
   "hybrid",
+  "fortifier",
 ] as const;
 export type StrategyId = (typeof STRATEGY_IDS)[number];
 
@@ -94,6 +111,16 @@ export const STRATEGY_LABELS: Record<StrategyId, string> = {
   ranged: "Balanced, but gear picks favour ranged DPS",
   "spell-caster":
     "Balanced, but gear picks favour spell power / element boosts",
+  "fire-caster":
+    "Balanced, fire bar and Bone Choir, gear picks favour spell DPS",
+  "frost-caster":
+    "Balanced, frost bar and Bone Choir, gear picks favour spell DPS",
+  "lightning-caster":
+    "Balanced, lightning bar and Bone Choir, gear picks favour spell DPS",
+  kairos: "Balanced, spending talent points in Kairos (time and control)",
+  blade: "Balanced, spending talent points in Blade (melee)",
+  destruction:
+    "Balanced, spending talent points in Destruction (fire and blasts)",
   tank: "Balanced, but gear picks favour effective HP (armour, HP)",
   sustain: "Balanced, but gear picks favour lifesteal",
   "wall-turtle": "Walls first, then armour/HP gear",
@@ -108,6 +135,8 @@ export const STRATEGY_LABELS: Record<StrategyId, string> = {
     "Balanced, then buys shop items that fill a trader buy request at a profit",
   hybrid:
     "Walls to level 5, then best-per-gold, then shop levels and trader rerolls",
+  fortifier:
+    "Balanced, plus the Yard and best-per-gold structures (35% of gold from night 3)",
 };
 
 type SpendPlan =
@@ -137,15 +166,51 @@ type Profile = {
   lookahead?: number;
   /** Buy shop items that match a trader buy request when it turns a profit. */
   flipRequests?: boolean;
+  /** Spells this profile puts on the bar (default: the starting bar). */
+  bar?: readonly SpellId[];
+  /** Fortify: the share of gold the policy may spend on structures per town visit. */
+  fortifyShare?: number;
 };
 
 /** Trees a profile with no `talentBranches` of its own spends in (see
- * `talentCandidates`): the two physical core trees. Destruction, Bone Choir,
- * Kairos, Wager and Survivor are opt-in through `talentBranches` (the
- * spell-caster profile takes Bone Choir), so the generic profiles keep the
- * builds they are named for. Defender holds the old ranged nodes, so it takes
- * Marksman's place here. */
+ * `talentCandidates`): the two physical core trees. The other trees are opt-in
+ * through `talentBranches` (the spell-caster takes Bone Choir, the kairos
+ * profile takes Kairos), so the generic profiles keep the builds they are
+ * named for. Defender holds the old ranged nodes, so it takes Marksman's place
+ * here. */
 const CORE_TREES = ["blade", "defender"] as const;
+
+/** Fire bar: Destruction's blast and burn spells, with the fire-bolt filler. */
+const DESTRUCTION_BAR: readonly SpellId[] = [
+  "fire_nova",
+  "flamestrike",
+  "combustion",
+  "cone_of_fire",
+  "arc_bomb",
+  "fire_bolt",
+];
+
+/**
+ * Frost bar for Kairos: slows, roots and stuns give Winds of Change and Time
+ * Well a spell source, and blizzard (1.5 s cooldown, 4 s channel) is the
+ * filler so the bar keeps casting.
+ */
+const FROST_BAR: readonly SpellId[] = [
+  "frost_nova",
+  "deep_freeze",
+  "cone_of_cold",
+  "blizzard",
+];
+
+/**
+ * Lightning bar: chain lightning for packs, lightning bolt on cooldown and
+ * fire bolt as the filler (the catalog has no lightning filler).
+ */
+const LIGHTNING_BAR: readonly SpellId[] = [
+  "chain_lightning",
+  "lightning_bolt",
+  "fire_bolt",
+];
 
 const PROFILES: Record<StrategyId, Profile> = {
   "walls-first": { plan: "walls-first", spareToShops: true },
@@ -170,6 +235,49 @@ const PROFILES: Record<StrategyId, Profile> = {
     focus: (p) => p.spellMult,
     spareToShops: true,
     talentBranches: ["bonechoir"],
+  },
+  // The three element casters run the same caster tree on different bars, so
+  // the sim sees each spell build's gear and power rather than one bar for all
+  // spell profiles.
+  "fire-caster": {
+    plan: "balanced",
+    focus: (p) => p.spellDps * p.critMult,
+    spareToShops: true,
+    talentBranches: ["bonechoir"],
+    bar: DESTRUCTION_BAR,
+  },
+  "frost-caster": {
+    plan: "balanced",
+    focus: (p) => p.spellDps * p.critMult,
+    spareToShops: true,
+    talentBranches: ["bonechoir"],
+    bar: FROST_BAR,
+  },
+  "lightning-caster": {
+    plan: "balanced",
+    focus: (p) => p.spellDps * p.critMult,
+    spareToShops: true,
+    talentBranches: ["bonechoir"],
+    bar: LIGHTNING_BAR,
+  },
+  // Kairos is the time/control tree: its frost bar gives the tree's slow and
+  // stun synergies something to act on, and it is scored by power ratio.
+  kairos: {
+    plan: "balanced",
+    spareToShops: true,
+    talentBranches: ["kairos"],
+    bar: FROST_BAR,
+  },
+  blade: {
+    plan: "balanced",
+    spareToShops: true,
+    talentBranches: ["blade"],
+  },
+  destruction: {
+    plan: "balanced",
+    spareToShops: true,
+    talentBranches: ["destruction"],
+    bar: DESTRUCTION_BAR,
   },
   tank: {
     plan: "balanced",
@@ -205,7 +313,11 @@ const PROFILES: Record<StrategyId, Profile> = {
     flipRequests: true,
   },
   hybrid: { plan: "hybrid", spareToShops: true },
+  fortifier: { plan: "balanced", spareToShops: true, fortifyShare: 0.35 },
 };
+
+/** Night each Yard level is bought at the earliest (level 1 is `yardUnlockNight`). */
+const YARD_LEVEL_NIGHTS = [0, 6, 11];
 
 /** Trader rerolls a reroller makes per town visit at most. */
 const MAX_REROLLS_PER_DAY = 3;
@@ -332,6 +444,12 @@ export type NightRecord = {
   /** Bag items sold by the strategy plus drops auto-sold on a full bag. */
   salesGold: number;
   spentWall: number;
+  /** Gold put into the Yard, structures and their repairs this night. */
+  spentStructures: number;
+  yardLevel: number;
+  structureCount: number;
+  /** Share of the night's enemy HP the structures were modelled to kill (%). */
+  structureKillPct: number;
   spentGear: number;
   spentConsumables: number;
   /** Shop upgrade levels bought this night. */
@@ -439,6 +557,7 @@ class Run {
   private readonly focusBase: number;
   streams: NightStreams = nightStreams(0, 1, 1);
   spent = emptySpend();
+  fort: FortState = { yard: 0, items: [] };
   rerolls = 0;
   salesGold = 0;
   requestGold = 0;
@@ -516,6 +635,7 @@ class Run {
       this.opts.model,
       this.talentEffects(talents).bonus,
       this.talentEffects(talents).abilities,
+      this.profile.bar,
     );
     this.powerCache.set(gear, { talents, power });
     return power;
@@ -982,7 +1102,87 @@ class Run {
     }
   }
 
+  /** Structure power for the coming night (zero until something is built). */
+  fortBoost(): ConsumableBoost {
+    const b = structureBoost(
+      this.data.structures,
+      this.fort.items,
+      this.difficulty(),
+    );
+    return {
+      healHp: 0,
+      bombDamage: 0,
+      structureDamage: b.damage,
+      structureWallHp: b.wallHp,
+    };
+  }
+
+  private fortScore(items: FortState["items"]): number {
+    const b = structureBoost(this.data.structures, items, this.difficulty());
+    return nightPressure(
+      this.power(),
+      this.difficulty(),
+      this.save.townWallHpMax,
+      this.opts.model,
+      {
+        healHp: 0,
+        bombDamage: 0,
+        structureDamage: b.damage,
+        structureWallHp: b.wallHp,
+      },
+    ).powerRatio;
+  }
+
+  private payFort(cost: number): void {
+    this.save = { ...this.save, gold: this.save.gold - cost };
+    this.spent.structures += cost;
+  }
+
+  /**
+   * The fortify policy: repair, buy the next Yard level when its night is
+   * reached, then buy the structure with the best power gain per gold inside
+   * `fortifyShare` of the gold on hand.
+   */
+  fortify(): void {
+    const share = this.profile.fortifyShare;
+    const cfg = this.data.structures;
+    const yard = this.data.buildings.yard;
+    if (!share || !yard || this.save.night < cfg.yardUnlockNight) return;
+    const repair = Math.min(
+      this.save.gold,
+      nightRepairGold(cfg, this.fort.items),
+    );
+    if (repair > 0) this.payFort(repair);
+    const yardNight = [cfg.yardUnlockNight, ...YARD_LEVEL_NIGHTS.slice(1)];
+    const nextYard = yard.costByLevel[this.fort.yard];
+    if (
+      this.fort.yard < yard.maxLevel &&
+      nextYard !== undefined &&
+      this.save.night >= (yardNight[this.fort.yard] ?? Infinity) &&
+      this.save.gold >= nextYard
+    ) {
+      this.payFort(nextYard);
+      this.fort = { ...this.fort, yard: this.fort.yard + 1 };
+    }
+    let budget = Math.floor(this.save.gold * share);
+    for (let guard = 0; guard < 40; guard++) {
+      const base = this.fortScore(this.fort.items);
+      let best: { buy: FortifyBuy; gpg: number } | null = null;
+      for (const buy of fortifyCandidates(cfg, this.fort)) {
+        if (buy.cost > budget) continue;
+        const next = applyFortifyBuy(this.fort, buy);
+        const gpg = (this.fortScore(next.items) - base) / buy.cost;
+        if (gpg > 1e-9 && (!best || gpg > best.gpg)) best = { buy, gpg };
+      }
+      if (!best) return;
+      this.fort = applyFortifyBuy(this.fort, best.buy);
+      this.payFort(best.buy.cost);
+      budget -= best.buy.cost;
+    }
+  }
+
   spend(): void {
+    this.fortify();
     this.runPlan();
     if (this.profile.flipRequests) this.flipRequests();
     if (!this.profile.spareToShops) return;
@@ -995,22 +1195,28 @@ class Run {
 
   /** Use every carried potion and bomb (they are spent). */
   useConsumables(): { boost: ConsumableBoost; used: number } {
-    const boost: ConsumableBoost = { healHp: 0, bombDamage: 0 };
-    let used = 0;
-    for (const [id, count] of Object.entries(this.save.consumables)) {
-      // Only consumables from the loaded config can be bought.
-      const def = this.data.consumables.items[id]!;
-      used += count;
-      if (def.kind === "heal") boost.healHp += def.healHp! * count;
-      else boost.bombDamage += def.bomb!.damage * count;
-    }
+    const used = Object.values(this.save.consumables).reduce(
+      (a, count) => a + count,
+      0,
+    );
+    const boost = consumableBoost(
+      this.data.consumables.items,
+      this.save.consumables,
+    );
     this.save = { ...this.save, consumables: {} };
     return { boost, used };
   }
 }
 
 function emptySpend() {
-  return { wall: 0, gear: 0, consumables: 0, shops: 0, rerolls: 0 };
+  return {
+    wall: 0,
+    gear: 0,
+    consumables: 0,
+    shops: 0,
+    rerolls: 0,
+    structures: 0,
+  };
 }
 
 function rarityOf(drafts: readonly { rarity: RarityId }[]): RarityCounts {
@@ -1031,6 +1237,8 @@ function median(values: number[]): number {
 }
 
 type NightFight = {
+  /** Share of the night's enemy HP the structures were modelled to kill (%). */
+  structureKillPct: number;
   night: number;
   won: boolean;
   pressure: NightPressure;
@@ -1050,22 +1258,24 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
   run.streams = nightStreams(seed, night, attempt);
   const streams = run.streams;
   const power = run.power();
+  const fort = run.fortBoost();
   let pressure = nightPressure(
     power,
     difficulty,
     run.save.townWallHpMax,
     opts.model,
+    fort,
   );
   opts.onNightStart?.(run.save, pressure);
   let consumablesUsed = 0;
-  let boost: ConsumableBoost = { healHp: 0, bombDamage: 0 };
+  let boost: ConsumableBoost = fort;
   if (
     pressure.winChance < opts.consumableUseBelow &&
     Object.keys(run.save.consumables).length > 0
   ) {
     const used = run.useConsumables();
     consumablesUsed = used.used;
-    boost = used.boost;
+    boost = { ...fort, ...used.boost };
     pressure = nightPressure(
       power,
       difficulty,
@@ -1120,6 +1330,10 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
   run.requestGold = 0;
   run.requestsFilled = 0;
   return {
+    structureKillPct:
+      difficulty.totalHp > 0
+        ? (100 * (fort.structureDamage ?? 0)) / difficulty.totalHp
+        : 0,
     night,
     won,
     pressure,
@@ -1234,6 +1448,10 @@ function nightRecord(
     goldEarned: fight.added.result.goldEarned,
     salesGold: run.salesGold,
     spentWall: run.spent.wall,
+    spentStructures: run.spent.structures,
+    yardLevel: run.fort.yard,
+    structureCount: run.fort.items.length,
+    structureKillPct: fight.structureKillPct,
     spentGear: run.spent.gear,
     spentConsumables: run.spent.consumables,
     spentShops: run.spent.shops,

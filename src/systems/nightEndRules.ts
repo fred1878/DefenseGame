@@ -38,9 +38,11 @@ export function evaluateNightEnd(input: {
 }): NightEndEvaluation {
   if (input.nightEnded) return false;
   if (input.wallHp <= 0) return { won: false, lossReason: "wall" };
-  if (input.playerHp <= 0) return { won: false, lossReason: "player" };
+  // A clear wave settles the night: a hit that lands on the same frame as the
+  // last kill must not turn the win into a loss.
   if (input.spawnPlanComplete && input.livingEnemies === 0)
     return { won: true };
+  if (input.playerHp <= 0) return { won: false, lossReason: "player" };
   return false;
 }
 

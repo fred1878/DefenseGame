@@ -53,6 +53,27 @@ describe("simulate", () => {
     );
   });
 
+  it("the fortifier buys the Yard and structures; other strategies never do", () => {
+    const fort = simulateRun(data, opts({ strategy: "fortifier" }), 3);
+    const early = fort.records.filter(
+      (r) => r.night < data.structures.yardUnlockNight - 1,
+    );
+    expect(
+      early.every((r) => r.yardLevel === 0 && r.spentStructures === 0),
+    ).toBe(true);
+    const last = fort.records.at(-1)!;
+    expect(last.yardLevel).toBeGreaterThanOrEqual(1);
+    expect(last.structureCount).toBeGreaterThan(0);
+    expect(fort.records.some((r) => r.structureKillPct > 0)).toBe(true);
+    expect(fort.records.every((r) => r.structureKillPct <= 50 + 1e-9)).toBe(
+      true,
+    );
+    const plain = simulateRun(data, opts({ strategy: "balanced" }), 3);
+    expect(
+      plain.records.every((r) => r.spentStructures === 0 && r.yardLevel === 0),
+    ).toBe(true);
+  });
+
   it("resolves nights in spawn-group stages and records where they broke", () => {
     const runs = simulateMany(data, opts({ maxAttempts: 40 }), 3, 3);
     const recs = runs.flatMap((r) => r.records);
@@ -371,6 +392,19 @@ describe("simulate", () => {
     expect(caster.ranks.grave_touch).toBeGreaterThan(0);
     const melee = picks("melee-dps");
     expect(melee.ranks.sharpened_edge).toBeGreaterThan(0);
+    // The tree profiles spend in their own tree only.
+    for (const [strategy, treeId] of [
+      ["kairos", "kairos"],
+      ["blade", "blade"],
+      ["destruction", "destruction"],
+    ] as const) {
+      const ranks = picks(strategy).ranks;
+      const nodes = new Set(
+        data.talents.trees.find((t) => t.id === treeId)!.nodes.map((n) => n.id),
+      );
+      expect(Object.keys(ranks).length).toBeGreaterThan(0);
+      expect(Object.keys(ranks).every((id) => nodes.has(id))).toBe(true);
+    }
     const spentAll = (t: typeof ranged) =>
       Object.values(t.ranks).reduce((a, b) => a + b, 0);
     expect(spentAll(picks("gear-first"))).toBe(picks("gear-first").earned);

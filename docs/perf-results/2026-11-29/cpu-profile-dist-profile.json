@@ -1,0 +1,1825 @@
+{
+  "frames": 180,
+  "warmup": 60,
+  "results": [
+    {
+      "id": "town-talents-panel",
+      "mode": "webgl",
+      "sync": false,
+      "throttle": 1,
+      "renderer": {
+        "canvas": "540x1200",
+        "type": "WEBGL",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "wallMs": 7690,
+      "profileTop": {
+        "totalMs": 7692,
+        "top": [
+          [
+            "(idle) :0",
+            4590.1
+          ],
+          [
+            "texImage2D :0",
+            402.2
+          ],
+          [
+            "(anon) phaser-BmA2sWO6.js:21810",
+            340
+          ],
+          [
+            "GraphicsWebGLRenderer phaser-BmA2sWO6.js:38108",
+            254.5
+          ],
+          [
+            "save :0",
+            251.3
+          ],
+          [
+            "(program) :0",
+            149
+          ],
+          [
+            "(garbage collector) :0",
+            99.5
+          ],
+          [
+            "syncFont phaser-BmA2sWO6.js:47310",
+            88.6
+          ],
+          [
+            "batch phaser-BmA2sWO6.js:103348",
+            88.2
+          ],
+          [
+            "run phaser-BmA2sWO6.js:104882",
+            85.8
+          ],
+          [
+            "updateText phaser-BmA2sWO6.js:46631",
+            73.3
+          ],
+          [
+            "create phaser-BmA2sWO6.js:21718",
+            71.4
+          ],
+          [
+            "measureText :0",
+            58.4
+          ],
+          [
+            "texParameteri :0",
+            49.8
+          ],
+          [
+            "emit phaser-BmA2sWO6.js:130",
+            39.8
+          ],
+          [
+            "setFrame phaser-BmA2sWO6.js:32957",
+            36.1
+          ],
+          [
+            "setStyle phaser-BmA2sWO6.js:47273",
+            36.1
+          ],
+          [
+            "Text phaser-BmA2sWO6.js:45767",
+            34.8
+          ],
+          [
+            "getContext :0",
+            32.5
+          ],
+          [
+            "run phaser-BmA2sWO6.js:103649",
+            31
+          ],
+          [
+            "fillText :0",
+            30
+          ],
+          [
+            "bufferSubData :0",
+            29.5
+          ],
+          [
+            "run phaser-BmA2sWO6.js:103978",
+            25.7
+          ],
+          [
+            "syncShadow phaser-BmA2sWO6.js:47339",
+            23.2
+          ],
+          [
+            "getImageData :0",
+            23
+          ]
+        ]
+      },
+      "texAddedKeys": {
+        "<uuid>": 11895
+      },
+      "sceneAtEnd": "Town",
+      "enemiesAtEnd": 0,
+      "summary": {
+        "frames": 183,
+        "stepMs": {
+          "p50": 15.3,
+          "p95": 23
+        },
+        "updateMs": {
+          "p50": 11.2,
+          "p95": 17.8
+        },
+        "renderMs": {
+          "p50": 3.9,
+          "p95": 7.2
+        },
+        "rafMs": {
+          "p50": 49.9,
+          "p95": 50.1
+        },
+        "gpuSyncMs": {
+          "p50": 0,
+          "p95": 0
+        },
+        "avg": {
+          "draw": 63,
+          "bindTexture": 247,
+          "useProgram": 63,
+          "bindFramebuffer": 0,
+          "texUpload": 214,
+          "texUploadPx": 62821,
+          "blendChange": 0,
+          "stencil": 0,
+          "scissor": 0,
+          "bufferData": 0,
+          "c2dDrawImage": 0,
+          "c2dOtherDraw": 0,
+          "offscreenDraw": 0,
+          "fillText": 83,
+          "textUpdate": 83,
+          "setText": 106,
+          "setTextChanged": 82,
+          "gfxClear": 3,
+          "gfxCmds": 442,
+          "added": 119,
+          "destroyed": 119,
+          "texAdded": 65,
+          "updateMs": 12.1,
+          "renderMs": 4.4,
+          "stepMs": 16.5,
+          "rafMs": 43.7,
+          "gpuSyncMs": 0
+        }
+      },
+      "census": {
+        "scenes": {
+          "Town": {
+            "total": 333,
+            "visible": 192,
+            "cameras": 1
+          }
+        },
+        "total": 333,
+        "visible": 192,
+        "byType": {
+          "RenderTexture": 2,
+          "Image": 108,
+          "Graphics": 50,
+          "Container": 32,
+          "NineSlice": 27,
+          "Text": 112,
+          "Rectangle": 2
+        },
+        "masked": 0,
+        "filtered": 0,
+        "containers": 32,
+        "maxDepth": 2,
+        "cameras": 1,
+        "nonDefaultBlend": 6,
+        "coveredPx": 2709040.999999999,
+        "topCover": [
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "RenderTexture",
+            "key": "dc91fc15-9826-4026-99ea-41386e3f2d57",
+            "name": "",
+            "path": "",
+            "depth": 0.05,
+            "alpha": 1,
+            "w": 540,
+            "h": 1200,
+            "px": 648000
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#c0a09@0.97",
+            "w": 540,
+            "h": 1200,
+            "px": 648000
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 480,
+            "px": 243840
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 300,
+            "px": 152400
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "town_hud_topbar",
+            "name": "",
+            "path": "",
+            "depth": 150,
+            "alpha": 1,
+            "w": 540,
+            "h": 136,
+            "px": 73440
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "town_hud_bottombar",
+            "name": "",
+            "path": "",
+            "depth": 150,
+            "alpha": 1,
+            "w": 540,
+            "h": 128,
+            "px": 69120
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-ornate",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 56,
+            "px": 28448
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-btn",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 56,
+            "px": 28448
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-btn-green",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 248,
+            "h": 66,
+            "px": 16368
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-plate",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 32,
+            "px": 16256
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-btn",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 248,
+            "h": 56,
+            "px": 13888
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Text",
+            "key": "eba7f9d3-c9fe-480a-b41b-f5f434af86bc",
+            "name": "",
+            "path": "",
+            "depth": 151,
+            "alpha": 1,
+            "w": 207,
+            "h": 53,
+            "px": 10971
+          }
+        ],
+        "overdraw": 4.18
+      }
+    },
+    {
+      "id": "town-endless-panel",
+      "mode": "webgl",
+      "sync": false,
+      "throttle": 1,
+      "renderer": {
+        "canvas": "540x1200",
+        "type": "WEBGL",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "wallMs": 5182,
+      "profileTop": {
+        "totalMs": 5183,
+        "top": [
+          [
+            "(idle) :0",
+            4360.6
+          ],
+          [
+            "GraphicsWebGLRenderer phaser-BmA2sWO6.js:38108",
+            319.5
+          ],
+          [
+            "batch phaser-BmA2sWO6.js:103348",
+            87.8
+          ],
+          [
+            "run phaser-BmA2sWO6.js:104882",
+            57.1
+          ],
+          [
+            "(garbage collector) :0",
+            54.3
+          ],
+          [
+            "(program) :0",
+            51.5
+          ],
+          [
+            "bufferSubData :0",
+            21
+          ],
+          [
+            "earcutLinked phaser-BmA2sWO6.js:52809",
+            18.6
+          ],
+          [
+            "run phaser-BmA2sWO6.js:103978",
+            17.6
+          ],
+          [
+            "clear phaser-BmA2sWO6.js:126354",
+            13
+          ],
+          [
+            "multiply phaser-BmA2sWO6.js:34156",
+            11.1
+          ],
+          [
+            "run phaser-BmA2sWO6.js:103649",
+            10.3
+          ],
+          [
+            "requestAnimationFrame :0",
+            9.7
+          ],
+          [
+            "run phaser-BmA2sWO6.js:104230",
+            8.8
+          ],
+          [
+            "ContainerWebGLRenderer phaser-BmA2sWO6.js:36046",
+            8.6
+          ],
+          [
+            "batch phaser-BmA2sWO6.js:102235",
+            8.1
+          ],
+          [
+            "each phaser-BmA2sWO6.js:126417",
+            7.7
+          ],
+          [
+            "useProgram :0",
+            7.5
+          ],
+          [
+            "run phaser-BmA2sWO6.js:102165",
+            6.2
+          ],
+          [
+            "renderWebGLStep phaser-BmA2sWO6.js:32275",
+            6.1
+          ],
+          [
+            "GetCalcMatrix phaser-BmA2sWO6.js:28658",
+            5.9
+          ],
+          [
+            "setAlpha phaser-BmA2sWO6.js:29195",
+            5.1
+          ],
+          [
+            "RectangleWebGLRenderer phaser-BmA2sWO6.js:44672",
+            4.7
+          ],
+          [
+            "render phaser-BmA2sWO6.js:128615",
+            4.4
+          ],
+          [
+            "bindVertexArrayOES :0",
+            3.9
+          ]
+        ]
+      },
+      "texAddedKeys": {},
+      "sceneAtEnd": "Town",
+      "enemiesAtEnd": 0,
+      "summary": {
+        "frames": 182,
+        "stepMs": {
+          "p50": 2.9,
+          "p95": 6.2
+        },
+        "updateMs": {
+          "p50": 0,
+          "p95": 0.1
+        },
+        "renderMs": {
+          "p50": 2.9,
+          "p95": 6.2
+        },
+        "rafMs": {
+          "p50": 33.3,
+          "p95": 50
+        },
+        "gpuSyncMs": {
+          "p50": 0,
+          "p95": 0
+        },
+        "avg": {
+          "draw": 75,
+          "bindTexture": 55,
+          "useProgram": 73,
+          "bindFramebuffer": 5,
+          "texUpload": 0,
+          "texUploadPx": 0,
+          "blendChange": 0,
+          "stencil": 0,
+          "scissor": 0,
+          "bufferData": 0,
+          "c2dDrawImage": 0,
+          "c2dOtherDraw": 0,
+          "offscreenDraw": 0,
+          "fillText": 0,
+          "textUpdate": 0,
+          "setText": 0,
+          "setTextChanged": 0,
+          "gfxClear": 2,
+          "gfxCmds": 0,
+          "added": 0,
+          "destroyed": 0,
+          "texAdded": 0,
+          "updateMs": 0,
+          "renderMs": 3.6,
+          "stepMs": 3.6,
+          "rafMs": 29.7,
+          "gpuSyncMs": 0
+        }
+      },
+      "census": {
+        "scenes": {
+          "TownEndlessSetup": {
+            "total": 105,
+            "visible": 104,
+            "cameras": 1
+          }
+        },
+        "total": 105,
+        "visible": 104,
+        "byType": {
+          "Graphics": 29,
+          "Text": 44,
+          "Container": 4,
+          "Rectangle": 28
+        },
+        "masked": 0,
+        "filtered": 1,
+        "containers": 4,
+        "maxDepth": 2,
+        "cameras": 1,
+        "nonDefaultBlend": 0,
+        "coveredPx": 1286916.275940707,
+        "topCover": [
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.72",
+            "w": 540,
+            "h": 1200,
+            "px": 648000
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0",
+            "w": 474,
+            "h": 433,
+            "px": 205242
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#1e3a5f@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          },
+          {
+            "scene": "TownEndlessSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 335,
+            "h": 63,
+            "px": 21105
+          }
+        ],
+        "overdraw": 1.99
+      }
+    },
+    {
+      "id": "town-wave-planner",
+      "mode": "webgl",
+      "sync": false,
+      "throttle": 1,
+      "renderer": {
+        "canvas": "540x1200",
+        "type": "WEBGL",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "wallMs": 5295,
+      "profileTop": {
+        "totalMs": 5296,
+        "top": [
+          [
+            "(idle) :0",
+            3873.7
+          ],
+          [
+            "GraphicsWebGLRenderer phaser-BmA2sWO6.js:38108",
+            656.9
+          ],
+          [
+            "batch phaser-BmA2sWO6.js:103348",
+            165.9
+          ],
+          [
+            "run phaser-BmA2sWO6.js:104882",
+            120.1
+          ],
+          [
+            "run phaser-BmA2sWO6.js:103978",
+            48.8
+          ],
+          [
+            "bufferSubData :0",
+            47.9
+          ],
+          [
+            "(garbage collector) :0",
+            47.9
+          ],
+          [
+            "(program) :0",
+            46.5
+          ],
+          [
+            "run phaser-BmA2sWO6.js:103649",
+            38.2
+          ],
+          [
+            "earcutLinked phaser-BmA2sWO6.js:52809",
+            32.1
+          ],
+          [
+            "ContainerWebGLRenderer phaser-BmA2sWO6.js:36046",
+            17.9
+          ],
+          [
+            "drawElements :0",
+            17.3
+          ],
+          [
+            "has phaser-BmA2sWO6.js:126321",
+            11.2
+          ],
+          [
+            "_processUniformRequest phaser-BmA2sWO6.js:114268",
+            10.3
+          ],
+          [
+            "step phaser-BmA2sWO6.js:24031",
+            10.1
+          ],
+          [
+            "renderWebGLStep phaser-BmA2sWO6.js:32275",
+            9.6
+          ],
+          [
+            "useProgram :0",
+            9.3
+          ],
+          [
+            "bindVertexArrayOES :0",
+            9.2
+          ],
+          [
+            "clear :0",
+            8.6
+          ],
+          [
+            "run phaser-BmA2sWO6.js:104107",
+            6
+          ],
+          [
+            "getCurrentProgramSuite phaser-BmA2sWO6.js:98286",
+            5.2
+          ],
+          [
+            "run phaser-BmA2sWO6.js:104230",
+            4.8
+          ],
+          [
+            "MakeGetTexture phaser-BmA2sWO6.js:112568",
+            4.7
+          ],
+          [
+            "get phaser-BmA2sWO6.js:31727",
+            4.5
+          ],
+          [
+            "setAlpha phaser-BmA2sWO6.js:29195",
+            4
+          ]
+        ]
+      },
+      "texAddedKeys": {},
+      "sceneAtEnd": "Town",
+      "enemiesAtEnd": 0,
+      "summary": {
+        "frames": 181,
+        "stepMs": {
+          "p50": 7.2,
+          "p95": 12.5
+        },
+        "updateMs": {
+          "p50": 0,
+          "p95": 0.1
+        },
+        "renderMs": {
+          "p50": 7.1,
+          "p95": 12.5
+        },
+        "rafMs": {
+          "p50": 33.3,
+          "p95": 50
+        },
+        "gpuSyncMs": {
+          "p50": 0,
+          "p95": 0
+        },
+        "avg": {
+          "draw": 122,
+          "bindTexture": 77,
+          "useProgram": 121,
+          "bindFramebuffer": 5,
+          "texUpload": 0,
+          "texUploadPx": 0,
+          "blendChange": 0,
+          "stencil": 0,
+          "scissor": 0,
+          "bufferData": 0,
+          "c2dDrawImage": 0,
+          "c2dOtherDraw": 0,
+          "offscreenDraw": 0,
+          "fillText": 0,
+          "textUpdate": 0,
+          "setText": 0,
+          "setTextChanged": 0,
+          "gfxClear": 2,
+          "gfxCmds": 0,
+          "added": 0,
+          "destroyed": 0,
+          "texAdded": 0,
+          "updateMs": 0,
+          "renderMs": 8.1,
+          "stepMs": 8.2,
+          "rafMs": 30.8,
+          "gpuSyncMs": 0
+        }
+      },
+      "census": {
+        "scenes": {
+          "TownWavePlannerSetup": {
+            "total": 162,
+            "visible": 161,
+            "cameras": 1
+          }
+        },
+        "total": 162,
+        "visible": 161,
+        "byType": {
+          "Graphics": 76,
+          "Text": 66,
+          "Container": 4,
+          "Rectangle": 16
+        },
+        "masked": 0,
+        "filtered": 1,
+        "containers": 4,
+        "maxDepth": 2,
+        "cameras": 1,
+        "nonDefaultBlend": 0,
+        "coveredPx": 1098365.9496402878,
+        "topCover": [
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.72",
+            "w": 540,
+            "h": 1200,
+            "px": 648000
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0",
+            "w": 474,
+            "h": 399,
+            "px": 189126
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Text",
+            "key": "9e8e3ba9-2510-4119-bcdb-7331d8dbe66c",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 451,
+            "h": 57,
+            "px": 25707
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#1e3a5f@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          },
+          {
+            "scene": "TownWavePlannerSetup",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#3f3f46@1",
+            "w": 210,
+            "h": 71,
+            "px": 14910
+          }
+        ],
+        "overdraw": 1.7
+      }
+    },
+    {
+      "id": "defense-idle",
+      "mode": "webgl",
+      "sync": false,
+      "throttle": 1,
+      "renderer": {
+        "canvas": "540x1200",
+        "type": "WEBGL",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "wallMs": 3016,
+      "profileTop": {
+        "totalMs": 3018,
+        "top": [
+          [
+            "(idle) :0",
+            2827
+          ],
+          [
+            "GraphicsWebGLRenderer phaser-BmA2sWO6.js:38108",
+            40.1
+          ],
+          [
+            "(program) :0",
+            21.4
+          ],
+          [
+            "batch phaser-BmA2sWO6.js:103348",
+            14.7
+          ],
+          [
+            "run phaser-BmA2sWO6.js:104882",
+            9.8
+          ],
+          [
+            "bufferSubData :0",
+            8.4
+          ],
+          [
+            "(garbage collector) :0",
+            8.1
+          ],
+          [
+            "ContainerWebGLRenderer phaser-BmA2sWO6.js:36046",
+            7.2
+          ],
+          [
+            "bindTexture :0",
+            4.3
+          ],
+          [
+            "run phaser-BmA2sWO6.js:108346",
+            4.2
+          ],
+          [
+            "activeTexture :0",
+            3.6
+          ],
+          [
+            "run phaser-BmA2sWO6.js:103978",
+            3.2
+          ],
+          [
+            "refreshCooldownOverlays DefenseScene-C0QK3YDU.js:4493",
+            3
+          ],
+          [
+            "drawElements :0",
+            2.7
+          ],
+          [
+            "batch phaser-BmA2sWO6.js:102235",
+            2.5
+          ],
+          [
+            "ImageWebGLRenderer phaser-BmA2sWO6.js:39808",
+            2.3
+          ],
+          [
+            "defenseObstacleBlockerAabb defenseSceneE2eHook-OMzfkY7y.js:466",
+            2.2
+          ],
+          [
+            "earcutLinked phaser-BmA2sWO6.js:52809",
+            2.1
+          ],
+          [
+            "bind phaser-BmA2sWO6.js:114640",
+            2.1
+          ],
+          [
+            "run phaser-BmA2sWO6.js:107069",
+            2.1
+          ],
+          [
+            "run phaser-BmA2sWO6.js:104230",
+            2
+          ],
+          [
+            "renderWebGLStep phaser-BmA2sWO6.js:32275",
+            1.9
+          ],
+          [
+            "bindVertexArrayOES :0",
+            1.6
+          ],
+          [
+            "step phaser-BmA2sWO6.js:24031",
+            1.6
+          ],
+          [
+            "multiply phaser-BmA2sWO6.js:34156",
+            1.5
+          ]
+        ]
+      },
+      "texAddedKeys": {},
+      "sceneAtEnd": "Defense",
+      "enemiesAtEnd": 0,
+      "summary": {
+        "frames": 184,
+        "stepMs": {
+          "p50": 1.4,
+          "p95": 2.5
+        },
+        "updateMs": {
+          "p50": 0.1,
+          "p95": 0.2
+        },
+        "renderMs": {
+          "p50": 1.2,
+          "p95": 2.4
+        },
+        "rafMs": {
+          "p50": 16.7,
+          "p95": 16.7
+        },
+        "gpuSyncMs": {
+          "p50": 0,
+          "p95": 0
+        },
+        "avg": {
+          "draw": 27,
+          "bindTexture": 43,
+          "useProgram": 27,
+          "bindFramebuffer": 0,
+          "texUpload": 0,
+          "texUploadPx": 0,
+          "blendChange": 0,
+          "stencil": 0,
+          "scissor": 2,
+          "bufferData": 0,
+          "c2dDrawImage": 0,
+          "c2dOtherDraw": 0,
+          "offscreenDraw": 0,
+          "fillText": 0,
+          "textUpdate": 0,
+          "setText": 0,
+          "setTextChanged": 0,
+          "gfxClear": 0.2,
+          "gfxCmds": 1.1,
+          "added": 0,
+          "destroyed": 0,
+          "texAdded": 0,
+          "updateMs": 0.1,
+          "renderMs": 1.4,
+          "stepMs": 1.6,
+          "rafMs": 17.7,
+          "gpuSyncMs": 0
+        }
+      },
+      "census": {
+        "scenes": {
+          "Defense": {
+            "total": 379,
+            "visible": 320,
+            "cameras": 2
+          }
+        },
+        "total": 379,
+        "visible": 320,
+        "byType": {
+          "Layer": 1,
+          "Container": 18,
+          "Image": 247,
+          "Rectangle": 29,
+          "Sprite": 1,
+          "Graphics": 19,
+          "Arc": 3,
+          "Text": 43,
+          "NineSlice": 18
+        },
+        "masked": 0,
+        "filtered": 0,
+        "containers": 19,
+        "maxDepth": 3,
+        "cameras": 2,
+        "nonDefaultBlend": 0,
+        "coveredPx": 1565624,
+        "topCover": [
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "",
+            "depth": 40,
+            "alpha": 1,
+            "fill": "#15110f@0.96",
+            "w": 540,
+            "h": 211,
+            "px": 113940
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "",
+            "depth": 41,
+            "alpha": 1,
+            "w": 540,
+            "h": 211,
+            "px": 113940
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "",
+            "depth": 40,
+            "alpha": 1,
+            "fill": "#15110f@0.96",
+            "w": 540,
+            "h": 122,
+            "px": 65880
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-ornate",
+            "name": "",
+            "path": "",
+            "depth": 41,
+            "alpha": 1,
+            "w": 540,
+            "h": 122,
+            "px": 65880
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "",
+            "depth": 204,
+            "alpha": 1,
+            "w": 119,
+            "h": 271,
+            "px": 32249
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          }
+        ],
+        "overdraw": 2.42
+      }
+    },
+    {
+      "id": "defense-busy-spells",
+      "mode": "webgl",
+      "sync": false,
+      "throttle": 1,
+      "renderer": {
+        "canvas": "540x1200",
+        "type": "WEBGL",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "wallMs": 6111,
+      "profileTop": {
+        "totalMs": 6112,
+        "top": [
+          [
+            "(idle) :0",
+            4755.4
+          ],
+          [
+            "GraphicsWebGLRenderer phaser-BmA2sWO6.js:38108",
+            174.6
+          ],
+          [
+            "relaxNeighbors DefenseScene-C0QK3YDU.js:3298",
+            101.5
+          ],
+          [
+            "getProgramParameter :0",
+            82.8
+          ],
+          [
+            "batch phaser-BmA2sWO6.js:103348",
+            68.6
+          ],
+          [
+            "(program) :0",
+            58.5
+          ],
+          [
+            "findPath DefenseScene-C0QK3YDU.js:3333",
+            53.4
+          ],
+          [
+            "run phaser-BmA2sWO6.js:104882",
+            49.5
+          ],
+          [
+            "bufferSubData :0",
+            36.1
+          ],
+          [
+            "ContainerWebGLRenderer phaser-BmA2sWO6.js:36046",
+            25.9
+          ],
+          [
+            "(garbage collector) :0",
+            25.3
+          ],
+          [
+            "renderWebGLStep phaser-BmA2sWO6.js:32275",
+            24.5
+          ],
+          [
+            "toBBox phaser-BmA2sWO6.js:127161",
+            22.1
+          ],
+          [
+            "run phaser-BmA2sWO6.js:103978",
+            17.3
+          ],
+          [
+            "run phaser-BmA2sWO6.js:103649",
+            17.2
+          ],
+          [
+            "earcutLinked phaser-BmA2sWO6.js:52809",
+            15.9
+          ],
+          [
+            "run phaser-BmA2sWO6.js:107069",
+            15.8
+          ],
+          [
+            "bindTexture :0",
+            15.2
+          ],
+          [
+            "tickDefenseEnemies DefenseScene-C0QK3YDU.js:7065",
+            14.4
+          ],
+          [
+            "run phaser-BmA2sWO6.js:108346",
+            14.2
+          ],
+          [
+            "drawElements :0",
+            13.5
+          ],
+          [
+            "LayerWebGLRenderer phaser-BmA2sWO6.js:40793",
+            13.2
+          ],
+          [
+            "texImage2D :0",
+            12.3
+          ],
+          [
+            "search phaser-BmA2sWO6.js:126787",
+            11.4
+          ],
+          [
+            "multiply phaser-BmA2sWO6.js:34156",
+            10.7
+          ]
+        ]
+      },
+      "texAddedKeys": {},
+      "sceneAtEnd": "Defense",
+      "enemiesAtEnd": 60,
+      "summary": {
+        "frames": 185,
+        "stepMs": {
+          "p50": 6.4,
+          "p95": 12
+        },
+        "updateMs": {
+          "p50": 1.9,
+          "p95": 6.7
+        },
+        "renderMs": {
+          "p50": 3.8,
+          "p95": 7.2
+        },
+        "rafMs": {
+          "p50": 33.3,
+          "p95": 66.6
+        },
+        "gpuSyncMs": {
+          "p50": 0,
+          "p95": 0
+        },
+        "avg": {
+          "draw": 174.5,
+          "bindTexture": 229.4,
+          "useProgram": 165.1,
+          "bindFramebuffer": 0,
+          "texUpload": 0.4,
+          "texUploadPx": 366.4,
+          "blendChange": 2.2,
+          "stencil": 0,
+          "scissor": 2,
+          "bufferData": 0,
+          "c2dDrawImage": 0,
+          "c2dOtherDraw": 0,
+          "offscreenDraw": 0,
+          "fillText": 0.8,
+          "textUpdate": 0.4,
+          "setText": 0.4,
+          "setTextChanged": 0.3,
+          "gfxClear": 2.7,
+          "gfxCmds": 51.3,
+          "added": 0.2,
+          "destroyed": 0.2,
+          "texAdded": 0,
+          "updateMs": 2.6,
+          "renderMs": 4.7,
+          "stepMs": 7.3,
+          "rafMs": 34.5,
+          "gpuSyncMs": 0
+        }
+      },
+      "census": {
+        "scenes": {
+          "Defense": {
+            "total": 757,
+            "visible": 661,
+            "cameras": 2
+          }
+        },
+        "total": 757,
+        "visible": 661,
+        "byType": {
+          "Layer": 1,
+          "Container": 80,
+          "Image": 253,
+          "Rectangle": 30,
+          "Graphics": 95,
+          "Sprite": 87,
+          "Text": 182,
+          "Arc": 3,
+          "NineSlice": 26
+        },
+        "masked": 0,
+        "filtered": 0,
+        "containers": 81,
+        "maxDepth": 3,
+        "cameras": 2,
+        "nonDefaultBlend": 0,
+        "coveredPx": 3105390.8194503635,
+        "topCover": [
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#c0a09@0.8",
+            "w": 540,
+            "h": 1200,
+            "px": 648000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-ornate",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 572,
+            "px": 290576
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "",
+            "depth": 40,
+            "alpha": 1,
+            "fill": "#15110f@0.96",
+            "w": 540,
+            "h": 211,
+            "px": 113940
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "",
+            "depth": 41,
+            "alpha": 1,
+            "w": 540,
+            "h": 211,
+            "px": 113940
+          },
+          {
+            "scene": "Defense",
+            "cam": 1,
+            "type": "Sprite",
+            "key": "fx_smoke_vfx_b",
+            "name": "",
+            "path": "/Layer",
+            "depth": 8,
+            "alpha": 0.9,
+            "w": 300,
+            "h": 300,
+            "px": 90000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "",
+            "depth": 40,
+            "alpha": 1,
+            "fill": "#15110f@0.96",
+            "w": 540,
+            "h": 122,
+            "px": 65880
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-ornate",
+            "name": "",
+            "path": "",
+            "depth": 41,
+            "alpha": 1,
+            "w": 540,
+            "h": 122,
+            "px": 65880
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "",
+            "depth": 204,
+            "alpha": 1,
+            "w": 119,
+            "h": 271,
+            "px": 32249
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-btn",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 464,
+            "h": 60,
+            "px": 27840
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 464,
+            "h": 56,
+            "px": 25984
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 464,
+            "h": 56,
+            "px": 25984
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 464,
+            "h": 56,
+            "px": 25984
+          }
+        ],
+        "overdraw": 4.79
+      }
+    }
+  ]
+}

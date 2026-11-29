@@ -63,3 +63,19 @@ export function layoutDebugMenu(
     rowH: DEBUG_MENU_ROW_H * k,
   };
 }
+
+/**
+ * Where a row lands while an open tooltip under the row at `anchorY` pushes the
+ * rows below it down by `push`. Rows that would cross `limitY` (the footer rule)
+ * are hidden until the tooltip closes.
+ */
+export function debugMenuPushedRow(
+  rowY: number,
+  anchorY: number,
+  push: number,
+  rowH: number,
+  limitY: number,
+): { dy: number; visible: boolean } {
+  if (push <= 0 || rowY <= anchorY) return { dy: 0, visible: true };
+  return { dy: push, visible: rowY + push + rowH / 2 <= limitY };
+}

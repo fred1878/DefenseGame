@@ -13,6 +13,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 | Work | Notes |
 |------|--------|
+| **Wall defenses (Milestone J)** | Gravewright's Yard + Fortify (daytime build screen), six structures (palisade, spike trap, tar pit, powder keg, arrow turret, ballista; 3 tiers; Yard levels 1-3), per-enemy breach AI (`breachDetourCells` in `enemies.json`), persistent layout with wear and repair, Endless / Wave Planner layouts through an everything-unlocked Sandbox, Pixor CC0 art, `fortifier` sim strategy and `npm run sim:structures` ([docs/STRUCTURES.md](./docs/STRUCTURES.md)) |
 | Crowd-aware sim win model + real-fight harness | `npm run sim:fights` replays sim saves in headless Chromium and fits the model (auto-cast rotation, weapon uptime, crowd, exposure); nights 13–20 retuned and checked in real fights ([ECONOMY_SIM.md](docs/ECONOMY_SIM.md)) |
 | **Phaser 4.2.1** | Custom trimmed vendor chunk; Vite 8 / Vitest 5 |
 | **Strict TypeScript** | `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `allowImportingTsExtensions` |
@@ -37,7 +38,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 Do work in this sequence unless a PR blocks you. Steps **0**, **1**, and the PWA install are **done**. Tag `v0.1.0` (step 2) can slip if a content milestone is ready first.
 
-Spell interactions come next after remaining campaign polish because they sit on the spells already in the game. Town upgrades deepen the existing day phase and create the economy later systems spend into. Equipment shops need those buildings. Talents are a second progression layer on a character who can already wear gear. The wall-defense maze is a large pathfinding and placement feature, and a gold sink, so it follows the town economy. Daytime adventuring is the largest new loop and is more rewarding once shops, gear, and upgrades exist to spend loot on.
+Spell interactions come next after remaining campaign polish because they sit on the spells already in the game. Town upgrades deepen the existing day phase and create the economy later systems spend into. Equipment shops need those buildings. Talents are a second progression layer on a character who can already wear gear. The wall-defense maze (Milestone J) was **moved ahead of G/H/I**: it is a large pathfinding and placement feature and a gold sink, and its first deliverable is the enemy breach AI, so nothing else blocks it. G/H/I follow-ups continue after it. Daytime adventuring is the largest new loop and is more rewarding once shops, gear, and upgrades exist to spend loot on.
 
 | Step | Work | Effort |
 |------|------|--------|
@@ -46,10 +47,10 @@ Spell interactions come next after remaining campaign polish because they sit on
 | **2** | Tag **`v0.1.0`** + optional GitHub Release | S |
 | **3** | Milestone **B** remaining content (more campaign nights past 20, night polish) | M–L |
 | **4** | Milestone **C** remaining (cone art VFX, **spell interactions**; damage numbers — tuning only) | M–L |
-| **5** | Milestone **G** — Fully upgradeable town | L |
-| **6** | Milestone **H** — Equipment, shops, and traders — core **done** (see Recently landed); follow-ups below | L |
-| **7** | Milestone **I** — Talents — core **done** (see Recently landed); follow-ups below | L |
-| **8** | Milestone **J** — Wall defenses (tower-defense maze) | XL |
+| **5** | Milestone **J** — Wall defenses (Fortify: Gravewright's Yard, structures, **enemy breach AI first**) — core **done** (see Recently landed); moved ahead of G/H/I by decision; follow-ups below, design in [docs/STRUCTURES.md](./docs/STRUCTURES.md) | XL |
+| **6** | Milestone **G** — Fully upgradeable town | L |
+| **7** | Milestone **H** — Equipment, shops, and traders — core **done** (see Recently landed); follow-ups below | L |
+| **8** | Milestone **I** — Talents — core **done** (see Recently landed); follow-ups below | L |
 | **9** | Milestone **K** — Daytime adventuring and quests | XL |
 | **10** | Milestone **D** — UX, audio, meta | L–XL |
 | **11** | Milestone **F** — Capacitor + stores | XL |
@@ -144,12 +145,15 @@ Deepen the existing day phase so the town itself is the long-term progression su
 
 ## Milestone J — Wall defenses (tower-defense maze)
 
-The player builds and expands defences in the night area over time, shaping how enemies path — a maze they grow between nights, not a one-off placement.
+The player builds and expands defences in the night area over time, shaping how enemies path — a maze they grow between nights, not a one-off placement. Design, data and phases: [docs/STRUCTURES.md](./docs/STRUCTURES.md).
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
-| Buildable towers, traps, and barricades | L | No | Place and upgrade structures in the defense area (archers, spikes, ballistae, blockades) |
-| Expandable maze that shapes pathing | XL | A* to the wall only | Barricades and new build plots change enemy paths; the defended ground grows over the campaign. Pathfinding, placement rules, and debug tools need first-class support |
+| More ground to defend | L | Yard L3 widens the build band to rows 1-18 | More build plots over the campaign; a bigger field |
+| Real-fight checks for structures | M | `sim:economy` models structures (`fortifier`, `sim:structures`); `sim:fights` replays saves without them | Replay saves with `defense.structures` in the real game and fit the structure power terms |
+| Siege rage | S | Stalled enemies bash after `stallBreachMs` only | Optional extra structure damage the longer a seal holds a wave |
+| Per-tier art for traps, turrets and the keg | S | One body sprite per type; palisade has three tiers | Distinct L2 / L3 sprites |
+| Witchfire brazier (a fire tower) | M | Not built | Optional later structure |
 
 ---
 

@@ -9,7 +9,11 @@ import { worldUnit } from "../../config/worldScale";
 import type { EnemyInstance } from "../Enemy";
 import type { EnemyAttackTarget } from "../EnemyCombat";
 import { commitEnemyAttack } from "./attackCommit";
-import { advanceCombatPhase, tickCooldownAndFaceTarget } from "./combatPhase";
+import {
+  advanceCombatPhase,
+  tickCooldownAndFaceTarget,
+  rangedMinDistance,
+} from "./combatPhase";
 import type { LobberCombatState, LobSpawnRequest } from "./types";
 
 export function clearLobberAirborneTelegraph(enemy: EnemyInstance): void {
@@ -31,7 +35,10 @@ export function updateLobberCombat(
   const tune = enemy.combatTuning.lobber!;
   const dist = tickCooldownAndFaceTarget(enemy, target, deltaMs);
 
-  const minVolley = tune.preferredRangeWu - tune.kiteBandSlackWu;
+  const minVolley = rangedMinDistance(
+    target,
+    tune.preferredRangeWu - tune.kiteBandSlackWu,
+  );
   const inRange = dist <= tune.attackTriggerRangeWu && dist >= minVolley;
 
   if (c.phase === "idle" && c.cooldownMs <= 0 && inRange) {

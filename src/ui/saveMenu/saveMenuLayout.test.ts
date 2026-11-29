@@ -10,6 +10,7 @@ describe("saveMenuLayout", () => {
       "save",
       "load",
       "delete",
+      "startNew",
       "confirm",
       "cancel",
       "close",
@@ -24,8 +25,11 @@ describe("saveMenuLayout", () => {
   });
 
   it("action row shares one y; Close sits below it", () => {
-    const [save, load, del, confirm, cancel, close] = l.buttons;
-    for (const b of [load, del, confirm, cancel]) expect(b?.y).toBe(save?.y);
+    const [save, load, del, startNew, confirm, cancel, close] = l.buttons;
+    for (const b of [load, del, startNew, confirm, cancel]) {
+      expect(b?.y).toBe(save?.y);
+    }
+    expect(startNew?.x).toBeCloseTo(GAME.width / 2);
     expect(close?.y ?? 0).toBeGreaterThan(save?.y ?? 0);
     expect(load?.x).toBeCloseTo(GAME.width / 2);
     expect((save?.x ?? 0) + (del?.x ?? 0)).toBeCloseTo(GAME.width);
