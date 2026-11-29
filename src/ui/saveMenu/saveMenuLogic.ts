@@ -69,6 +69,11 @@ export function isBlankSlotSelected(state: SaveMenuState): boolean {
   return slot.empty && !isNewerVersionSlot(slot);
 }
 
+/** True when the slot is the one the live run autosaves into. */
+export function isLiveSlot(state: SaveMenuState, index: number): boolean {
+  return state.activeSlot === index;
+}
+
 export function canLoadSelected(state: SaveMenuState): boolean {
   const slot = selectedSlot(state);
   return state.confirm === null && slot !== undefined && !slot.empty;

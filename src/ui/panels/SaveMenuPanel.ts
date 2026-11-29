@@ -23,6 +23,7 @@ import {
   canSaveToSelected,
   createSaveMenuState,
   isBlankSlotSelected,
+  isLiveSlot,
   reduceSaveMenu,
   saveMenuPrompt,
   type SaveMenuState,
@@ -40,7 +41,11 @@ type SlotRow = {
   bg: Phaser.GameObjects.Rectangle;
   title: Phaser.GameObjects.Text;
   meta: Phaser.GameObjects.Text;
+  badge: Phaser.GameObjects.Text;
 };
+
+/** Marker shown on the slot the live run autosaves into. */
+const LIVE_SLOT_BADGE = "LIVE · AUTOSAVE";
 
 /**
  * Town overlay: copy the current game into a manual slot, or load / delete one.
@@ -143,8 +148,25 @@ export class SaveMenuPanel {
           }),
         )
         .setOrigin(0, 0.5);
-      root.add([bg, title, meta]);
-      this.rows.push({ index: slot.index, bg, title, meta });
+      const badge = scene.add
+        .text(
+          l.listLeft + l.rowW - l.rowBadgeInsetX,
+          cy + l.rowBadgeOffsetY,
+          LIVE_SLOT_BADGE,
+          uiTextStyle(scene, {
+            fontSize: `${l.rowBadgeFontPx}px`,
+            color: PALETTE_CSS.zinc950,
+            backgroundColor: PALETTE_CSS.green400,
+            padding: {
+              x: l.rowBadgePadX,
+              y: l.rowBadgePadY,
+            },
+          }),
+        )
+        .setOrigin(1, 0.5)
+        .setVisible(false);
+      root.add([bg, title, meta, badge]);
+      this.rows.push({ index: slot.index, bg, title, meta, badge });
     }
 
     this.promptText = scene.add
@@ -233,10 +255,17 @@ export class SaveMenuPanel {
       const slot = this.state.slots[row.index];
       if (!slot) continue;
       const on = this.state.selected === row.index;
+      // The live slot keeps a green edge and badge so the run's home is obvious.
+      const live = isLiveSlot(this.state, row.index);
       row.bg.setFillStyle(on ? PALETTE.deepNavy : PALETTE.zinc700);
-      row.bg.setStrokeStyle(2, on ? PALETTE.blue400 : PALETTE.zinc500);
+      row.bg.setStrokeStyle(
+        2,
+        on ? PALETTE.blue400 : live ? PALETTE.green400 : PALETTE.zinc500,
+      );
       row.title.setText(slot.name);
       row.meta.setText(formatSaveSlotMeta(slot));
+      row.badge.setText(LIVE_SLOT_BADGE);
+      row.badge.setVisible(live);
     }
     this.promptText.setText(saveMenuPrompt(this.state));
     const confirming = this.state.confirm !== null;
@@ -297,5 +326,9 @@ export class SaveMenuPanel {
   e2eSlotMeta(index: number): string {
     const slot = this.state.slots[index];
     return slot ? formatSaveSlotMeta(slot) : "";
+  }
+
+  e2eSlotBadge(index: number): string {
+    return isLiveSlot(this.state, index) ? LIVE_SLOT_BADGE : "";
   }
 }

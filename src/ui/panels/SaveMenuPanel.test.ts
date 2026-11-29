@@ -67,6 +67,8 @@ describe("SaveMenuPanel", () => {
     const { panel, ui, onStartNew, tapButton } = openPanel(save);
     expect(ui.rows).toHaveLength(5);
     expect(panel.e2eSlotMeta(0)).toBe("Empty");
+    // Nothing is autosaving yet, so no slot claims the live badge.
+    expect(panel.e2eSlotBadge(0)).toBe("");
     expect(ui.saveBtn.container.visible).toBe(false);
     expect(ui.loadBtn.container.visible).toBe(false);
     expect(ui.startNewBtn.container.visible).toBe(true);
@@ -114,7 +116,9 @@ describe("SaveMenuPanel", () => {
     stubStorage();
     writeSaveSlot(0, Object.assign(createNewSave(), { night: 3, gold: 1 }), 1);
     setActiveSaveSlot(0);
-    const { ui, onStartNew, tapButton } = openPanel();
+    const { panel, ui, onStartNew, tapButton } = openPanel();
+    expect(panel.e2eSlotBadge(0)).toBe("LIVE · AUTOSAVE");
+    expect(panel.e2eSlotBadge(1)).toBe("");
     tapButton(ui.deleteBtn.container);
     expect(ui.state.confirm).toBe("deleteActive");
     tapButton(ui.confirmBtn.container);
