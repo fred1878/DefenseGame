@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { defenseFieldTiles } from "../config/defense";
 import {
   buildBand,
+  clampYardLevel,
+  type PlacementError,
+  placementErrorText,
   footprintTiles,
   isTypeUnlocked,
   maxTier,
@@ -207,5 +210,32 @@ describe("placement rules", () => {
       placed.push({ typeId: "palisade", tileX: x, tileY: row });
     }
     expect(placed.length).toBeGreaterThanOrEqual(cols - 2);
+  });
+});
+
+describe("placement edge cases", () => {
+  it("clamps odd Yard levels and sandbox rules ignore them", () => {
+    expect(clampYardLevel(Number.NaN)).toBe(1);
+    expect(clampYardLevel(0)).toBe(1);
+    expect(clampYardLevel(9)).toBe(3);
+    expect(maxTier(cfg(), SANDBOX)).toBe(3);
+    expect(structureCap(cfg(), SANDBOX)).toBe(cfg().sandboxMaxStructures);
+  });
+
+  it("every placement error has its own message", () => {
+    const all: PlacementError[] = [
+      "outOfField",
+      "outOfBand",
+      "heroClearing",
+      "rock",
+      "overlap",
+      "typeCap",
+      "totalCap",
+      "locked",
+      "badLevel",
+    ];
+    const texts = all.map(placementErrorText);
+    expect(new Set(texts).size).toBe(all.length);
+    for (const t of texts) expect(t.length).toBeGreaterThan(3);
   });
 });

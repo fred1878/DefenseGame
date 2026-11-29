@@ -14,7 +14,11 @@ import {
 } from "./structureCombat";
 import { createStructureRuntimes } from "./structureRuntime";
 import { getStructuresConfig } from "./structuresConfig";
-import type { PlacedStructure, StructureTypeId } from "./structureTypes";
+import type {
+  PlacedStructure,
+  StructureLevelStats,
+  StructureTypeId,
+} from "./structureTypes";
 
 const cfg = () => getStructuresConfig();
 
@@ -248,5 +252,49 @@ describe("turrets", () => {
     expect(aim.angle).toBeNull();
     runtime.alive = false;
     expect(tickTurret(runtime, stats, [e], 2000, g, aim)).toBeNull();
+  });
+});
+
+describe("bare level stats fall back to defaults", () => {
+  const bare = { hp: 10, cost: 1 } as StructureLevelStats;
+
+  it("spike trap without damage or cooldown, and without charges", () => {
+    const { runtime } = make("spike_trap");
+    delete runtime.charges;
+    const s = sinks();
+    expect(tickSpikeTrap(runtime, bare, [on(runtime)], 16, s)).toBe(1);
+    expect(s.hurt).toHaveBeenCalledWith("e", 0);
+    expect(runtime.cooldowns.get("e")).toBe(700);
+    expect(runtime.charges).toBeUndefined();
+  });
+
+  it("tar pit without slow or wear settings", () => {
+    const { runtime } = make("tar_pit");
+    const s = sinks();
+    expect(tickTarPit(runtime, bare, [on(runtime)], 600, s)).toBe(1);
+    expect(s.slow).toHaveBeenCalledWith("e", 0, 1500);
+  });
+
+  it("keg blast damage and turret shots default to zero damage", () => {
+    expect(kegBlastDamage(bare, 2, true)).toBe(0);
+    const { runtime } = make("arrow_turret");
+    const e = on(runtime);
+    const aim: { angle: number | null } = { angle: null };
+    const g = { rangePx: 500, minRangePx: 0, wallY: -5000 };
+    const far = { ...e, y: e.y + 100 };
+    const shot = tickTurret(runtime, bare, [far], 16, g, aim);
+    expect(shot).toMatchObject({ damage: 0, hits: 1 });
+    expect(runtime.timerMs).toBe(700);
+  });
+
+  it("an unarmed pit and tied-wall targets", () => {
+    const { runtime } = make("tar_pit");
+    runtime.alive = false;
+    expect(tickTarPit(runtime, bare, [on(runtime)], 16, sinks())).toBe(0);
+    const t = make("arrow_turret").runtime;
+    const a = { id: "a", x: t.rect.x + 40, y: 50, radius: 1 };
+    const b = { id: "b", x: t.rect.x + 10, y: 50, radius: 1 };
+    const geo = { rangePx: 500, minRangePx: 0, wallY: 0 };
+    expect(pickTurretTarget(t, [a, b], geo)?.id).toBe("b");
   });
 });

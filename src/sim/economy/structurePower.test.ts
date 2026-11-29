@@ -11,6 +11,7 @@ import {
   structureBoost,
   type FortState,
 } from "./structurePower";
+import type { StructureLevelStats } from "../../structures/structureTypes";
 import type { NightDifficulty } from "./simData";
 
 const cfg = normalizeStructures(structuresJson);
@@ -136,5 +137,47 @@ describe("fortify policy helpers", () => {
     ]);
     expect(big).toBeGreaterThan(small);
     expect(nightRepairGold(cfg, [])).toBe(0);
+  });
+});
+
+describe("structurePower with bare level stats", () => {
+  const bareLevel = { hp: 10, cost: 5 } as StructureLevelStats;
+  const bare = {
+    ...cfg,
+    maxStructuresByYardLevel: [],
+    tierByYardLevel: [],
+    types: Object.fromEntries(
+      Object.entries(cfg.types).map(([id, def]) => [
+        id,
+        { ...def, rebuyPct: undefined, levels: [bareLevel] },
+      ]),
+    ) as unknown as typeof cfg.types,
+  };
+
+  it("missing damage, cooldown, charges and slow count as zero", () => {
+    const all = structureBoost(
+      bare,
+      [
+        { typeId: "ballista", level: 1 },
+        { typeId: "arrow_turret", level: 1 },
+        { typeId: "spike_trap", level: 1 },
+        { typeId: "tar_pit", level: 1 },
+        { typeId: "powder_keg", level: 1 },
+      ],
+      night,
+    );
+    expect(all.damage).toBe(0);
+    expect(all.wallHp).toBeGreaterThan(0);
+  });
+
+  it("falls back to no cap and tier 1 when the tables are empty", () => {
+    expect(simStructureCap(bare, 2)).toBe(0);
+    expect(simTierCap(bare, 2)).toBe(1);
+  });
+
+  it("repair gold: keg at full price, traps without charges free", () => {
+    const keg = nightRepairGold(bare, [{ typeId: "powder_keg", level: 1 }]);
+    expect(keg).toBe(5);
+    expect(nightRepairGold(bare, [{ typeId: "spike_trap", level: 1 }])).toBe(0);
   });
 });

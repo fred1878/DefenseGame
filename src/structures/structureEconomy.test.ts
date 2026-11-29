@@ -401,3 +401,118 @@ describe("upgradeStructure", () => {
     );
   });
 });
+
+describe("structureEconomy edge cases", () => {
+  /** A config whose palisade/spike_trap have no level rows at all. */
+  const hollow = () => {
+    const c = cfg();
+    return {
+      ...c,
+      types: {
+        ...c.types,
+        palisade: { ...c.types.palisade, levels: [] },
+        spike_trap: { ...c.types.spike_trap, levels: [] },
+      },
+    };
+  };
+  function saveOf(structures: PlacedStructure[], yard = 3, gold = 900) {
+    const save = saveWith(yard, gold);
+    return { ...save, defense: { ...save.defense, structures } };
+  }
+  const wall = (over: Partial<PlacedStructure> = {}): PlacedStructure => ({
+    uid: "s1",
+    typeId: "palisade",
+    tileX: 0,
+    tileY: 6,
+    level: 1,
+    hp: 10,
+    ...over,
+  });
+  const trap = (over: Partial<PlacedStructure> = {}): PlacedStructure => ({
+    uid: "t1",
+    typeId: "spike_trap",
+    tileX: 2,
+    tileY: 6,
+    level: 1,
+    hp: 0,
+    ...over,
+  });
+
+  it("a missing level row costs and repairs nothing", () => {
+    const c = hollow();
+    expect(structureBuildCost(c, "palisade")).toBe(0);
+    expect(structureInvestedGold(c, wall())).toBe(0);
+    expect(structureRepairCost(c, wall())).toBe(0);
+    const placed = placeStructure(c, saveOf([]), "palisade", 0, 6);
+    expect(placed.save.defense.structures[0]).toMatchObject({ hp: 0 });
+    expect(placed.save.defense.structures[0]?.charges).toBeUndefined();
+    const t = placeStructure(c, saveOf([]), "spike_trap", 0, 6);
+    expect(t.save.defense.structures[0]?.charges).toBeUndefined();
+    // repair-all skips what it cannot price; rebuilding falls back to 0 HP
+    expect(repairAllStructures(c, saveOf([wall()])).ok).toBe(false);
+    const rebuilt = rebuildStructure(
+      c,
+      saveOf([wall({ ruined: true, hp: 0 })], 3, 900),
+      "s1",
+    );
+    expect(rebuilt.ok).toBe(true);
+    expect(rebuilt.save.defense.structures[0]?.hp).toBe(0);
+    expect(rebuilt.save.defense.structures[0]?.charges).toBeUndefined();
+  });
+
+  it("selling a ruin says Cleared and refunds nothing", () => {
+    const r = sellStructure(
+      cfg(),
+      saveOf([wall({ ruined: true })], 3, 5),
+      "s1",
+    );
+    expect(r).toMatchObject({ ok: true, message: "Cleared" });
+    expect(r.save.gold).toBe(5);
+  });
+
+  it("unknown uids fail for move and rebuild; standing ones are not ruins", () => {
+    const save = saveOf([wall()]);
+    expect(moveStructure(cfg(), save, "zz", 3, 6).message).toBe(
+      "Nothing there",
+    );
+    expect(rebuildStructure(cfg(), save, "zz").message).toBe("Nothing there");
+    expect(rebuildStructure(cfg(), save, "s1").message).toBe("Not a ruin");
+  });
+
+  it("repair-all re-fills charges and skips ruins", () => {
+    const l1 = cfg().types.spike_trap.levels[0]!;
+    const save = saveOf([
+      trap({ charges: 0 }),
+      wall({ uid: "r", ruined: true }),
+    ]);
+    const r = repairAllStructures(cfg(), save);
+    expect(r.ok).toBe(true);
+    expect(r.save.defense.structures[0]?.charges).toBe(l1.charges);
+    expect(r.save.defense.structures[1]?.ruined).toBe(true);
+    // a trap never hit has all its charges: nothing to pay
+    expect(structureRepairCost(cfg(), trap())).toBe(0);
+  });
+
+  it("upgrade quote on a type with no next level, and an unreachable tier", () => {
+    expect(
+      structureUpgradeQuote(hollow(), saveOf([]), {
+        typeId: "palisade",
+        level: 1,
+      }),
+    ).toBeNull();
+    const c = { ...cfg(), tierByYardLevel: [1, 1, 1] };
+    const q = structureUpgradeQuote(c, saveOf([], 3), {
+      typeId: "palisade",
+      level: 1,
+    });
+    expect(q?.blocked).toBe("Needs Yard L?");
+  });
+
+  it("upgrading a trap that never stored charges grants the new maximum", () => {
+    const l = cfg().types.spike_trap.levels;
+    const save = saveOf([trap({ charges: undefined, hp: 0 })]);
+    const r = upgradeStructure(cfg(), save, "t1");
+    expect(r.ok).toBe(true);
+    expect(r.save.defense.structures[0]?.charges).toBe(l[1]!.charges);
+  });
+});

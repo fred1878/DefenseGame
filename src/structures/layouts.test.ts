@@ -247,3 +247,58 @@ describe("sandbox editing never reaches the base layout", () => {
     expect(setLayoutStructures(cfg(), real, "gone", [])).toBe(real);
   });
 });
+
+describe("layouts edge cases", () => {
+  it("ids only count the l<N> form", () => {
+    expect(nextLayoutId([{ id: "custom" }, { id: "l4" }])).toBe("l5");
+    expect(nextLayoutId([{ id: "custom" }])).toBe("l1");
+  });
+
+  it("uniqueLayoutName gives up after 1000 collisions", () => {
+    const taken = Array.from({ length: 1000 }, (_, i) => ({
+      id: `x${i}`,
+      name: i === 0 ? "Wall" : `Wall ${i + 1}`,
+      structures: [],
+    }));
+    expect(uniqueLayoutName(cfg(), taken, "Wall")).toBe("Wall");
+  });
+
+  it("sanitising clamps odd levels and fullHp handles a missing level row", () => {
+    const x = freeTiles(6, 1)[0]!;
+    const [kept] = sanitizeLayoutStructures(cfg(), [
+      { typeId: "palisade", tileX: x, tileY: 6, level: Number.NaN },
+    ]);
+    expect(kept?.level).toBe(1);
+    const hollow = {
+      ...cfg(),
+      types: {
+        ...cfg().types,
+        palisade: { ...cfg().types.palisade, levels: [] },
+      },
+    };
+    expect(
+      fullHpStructures(hollow, [
+        { typeId: "palisade", tileX: x, tileY: 6, level: 1 },
+      ])[0],
+    ).toMatchObject({ hp: 0 });
+  });
+
+  it("unknown layout ids fail for duplicate / delete and are ignored for edits", () => {
+    const save = baseSave();
+    expect(duplicateLayout(cfg(), save, "nope").ok).toBe(false);
+    expect(deleteLayout(save, "nope").ok).toBe(false);
+    expect(setLayoutStructures(cfg(), save, "nope", [])).toBe(save);
+    const made = createLayout(cfg(), save, "A", []);
+    const other = createLayout(cfg(), made.save, "B", []);
+    const [madeId, otherId] = other.save.defense.layouts.map((l) => l.id) as [
+      string,
+      string,
+    ];
+    const x = freeTiles(6, 1)[0]!;
+    const edited = setLayoutStructures(cfg(), other.save, madeId, [
+      { typeId: "palisade", tileX: x, tileY: 6, level: 1 },
+    ]);
+    expect(findLayout(edited, madeId)?.structures).toHaveLength(1);
+    expect(findLayout(edited, otherId)?.structures).toHaveLength(0);
+  });
+});

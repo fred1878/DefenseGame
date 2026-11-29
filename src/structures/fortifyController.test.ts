@@ -197,3 +197,72 @@ describe("FortifyController", () => {
     expect(c.upgradeQuote()?.blocked).toBe("Needs Yard L3");
   });
 });
+
+describe("FortifyController refusals and idle getters", () => {
+  const ctl = (yard = 3, gold = 900) =>
+    new FortifyController(cfg(), saveWith(yard, gold), () => {});
+
+  it("nothing armed or selected: costs are zero and actions refuse", () => {
+    const c = ctl();
+    expect(c.placementProblem(0, 6)).toBeNull();
+    expect(c.armedCost()).toBe(0);
+    expect(c.sellRefund()).toBe(0);
+    expect(c.rebuildCost()).toBeNull();
+    expect(c.upgradeQuote()).toBeNull();
+    expect(c.repairCost()).toBe(0);
+    expect(c.startMove()).toBe(false);
+    expect(c.upgradeSelected().kind).toBe("refused");
+    expect(c.rebuildSelected().message).toBe("Select a ruin");
+    expect(c.sellSelected().message).toBe("Select a structure");
+    expect(c.repairAll()).toMatchObject({
+      kind: "refused",
+      message: "Nothing to repair",
+    });
+    expect(c.tap(0, 6).message).toBe("Pick a structure below");
+  });
+
+  it("armed: reports price and placement problems; a refused place keeps its message", () => {
+    const poor = ctl(3, 1);
+    poor.armType("ballista");
+    expect(poor.armedCost()).toBeGreaterThan(1);
+    expect(poor.placementProblem(0, 0)).not.toBeNull();
+    const x = freeTiles(6, 1)[0]!;
+    expect(poor.tap(x, 6)).toMatchObject({ kind: "refused" });
+  });
+
+  it("selected ruin: rebuild, refused upgrade and sell for nothing", () => {
+    const x = freeTiles(6, 1)[0]!;
+    const save = saveWith(3, 5);
+    const c = new FortifyController(
+      cfg(),
+      {
+        ...save,
+        defense: {
+          ...save.defense,
+          structures: [
+            {
+              uid: "s1",
+              typeId: "palisade",
+              tileX: x,
+              tileY: 6,
+              level: 1,
+              hp: 0,
+              ruined: true,
+            },
+          ],
+        },
+      },
+      () => {},
+    );
+    c.select("s1");
+    expect(c.rebuildCost()).toBeGreaterThan(0);
+    expect(c.startMove()).toBe(false);
+    expect(c.upgradeSelected().kind).toBe("refused");
+    expect(c.rebuildSelected().kind).toBe("refused"); // 5g is not enough
+    expect(c.sellSelected().message).toBe("Cleared");
+    // tapping empty ground with a selection just deselects
+    c.select(null);
+    c.select("zz");
+    expect(c.tap(x, 6)).toMatchObject({ kind: "deselected" });
+  });
+});

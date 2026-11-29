@@ -77,14 +77,12 @@ function normalizePlaced(
     ...base,
     hp: Math.min(maxHp, Math.max(0, hpRaw)),
   };
-  if (!Number.isFinite(placed.hp)) placed.hp = 0;
   const maxCharges = stats?.charges;
   if (typeof raw.charges === "number" && Number.isFinite(raw.charges)) {
     placed.charges = Math.max(
       0,
       Math.min(maxCharges ?? Number.POSITIVE_INFINITY, Math.floor(raw.charges)),
     );
-    if (!Number.isFinite(placed.charges)) placed.charges = 0;
   } else if (maxCharges !== undefined) {
     placed.charges = maxCharges;
   }

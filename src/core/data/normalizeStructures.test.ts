@@ -73,4 +73,26 @@ describe("normalizeStructures", () => {
     type(a, "spike_trap").solid = true;
     expect(() => normalizeStructures(a)).toThrow(/hp > 0/);
   });
+
+  it("rejects each remaining range and ordering rule", () => {
+    const a = clone();
+    a.breach.committedDiscount = 0;
+    expect(() => normalizeStructures(a)).toThrow(/committedDiscount/);
+    const b = clone();
+    b.breach.defaultDetourCells = 99;
+    b.breach.maxDetourCells = 1;
+    expect(() => normalizeStructures(b)).toThrow(/maxDetourCells/);
+    const c = clone() as Raw & { tierByYardLevel: number[] };
+    c.tierByYardLevel = [1, 2, 4];
+    expect(() => normalizeStructures(c)).toThrow(/tier 1\.\.3/);
+    const d = clone();
+    d.breach.stallBreachMs = -1;
+    expect(() => normalizeStructures(d)).toThrow(/stallBreachMs/);
+    const e = clone();
+    type(e, "palisade").levels[0]!.hp = -5;
+    expect(() => normalizeStructures(e)).toThrow(/hp/);
+    const f = clone();
+    (f as Raw & { buildRowMinYard3: number }).buildRowMinYard3 = 99;
+    expect(() => normalizeStructures(f)).toThrow(/inverted/);
+  });
 });
