@@ -22,6 +22,7 @@ import {
   pointsSpent,
   requirementLabel,
   resetTalents,
+  romanNumeral,
   rowGate,
   rowUnlocked,
   talentBonus,
@@ -97,6 +98,13 @@ describe("talentLogic", () => {
     expect(t.ranks.a1).toBe(2);
   });
 
+  it("writes stations and tiers as roman numerals", () => {
+    expect(romanNumeral(1)).toBe("I");
+    expect(romanNumeral(2)).toBe("II");
+    expect(romanNumeral(5)).toBe("V");
+    expect(romanNumeral(9)).toBe("9");
+  });
+
   it("derives attunement from depth in one tree", () => {
     expect(attunementThreshold(cat, 1)).toBe(1);
     expect(attunementThreshold(cat, 2)).toBe(2);
@@ -115,7 +123,7 @@ describe("talentLogic", () => {
     expect(nodeState(cat, deep, loc("a3"))).toBe("available");
     const wide: SaveTalents = { ranks: { a1: 1, b1: 2, b2: 1 }, earned: 9 };
     expect(nodeState(cat, wide, loc("a3"))).toBe("prereqLocked");
-    expect(lockReason(cat, wide, loc("a3"))).toBe("Attunement 2 needed");
+    expect(lockReason(cat, wide, loc("a3"))).toBe("Attunement II needed");
   });
 
   it("reads a node's own attunement gate over the capstone rule", () => {
@@ -128,7 +136,7 @@ describe("talentLogic", () => {
     const optedOut = { ...a3.node, attunement: 0 };
     expect(nodeAttunementGate(cat, optedOut)).toBe(0);
     const wide: SaveTalents = { ranks: { a1: 1, b1: 2, b2: 1 }, earned: 9 };
-    expect(lockReason(cat, wide, a3)).toBe("Attunement 2 needed");
+    expect(lockReason(cat, wide, a3)).toBe("Attunement II needed");
     expect(lockReason(cat, wide, { tree: a3.tree, node: optedOut })).toBeNull();
   });
 

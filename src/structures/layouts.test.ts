@@ -16,7 +16,9 @@ import {
   parseLayoutRef,
   renameLayout,
   resolveRunLayout,
-  sandboxVirtualSave,
+  SANDBOX_POLICY,
+  SANDBOX_RULES,
+  sandboxEditSave,
   sanitizeLayoutStructures,
   setLayoutStructures,
   uniqueLayoutName,
@@ -208,10 +210,16 @@ describe("sandbox editing never reaches the base layout", () => {
     const made = createLayout(cfg(), real0, "Maze");
     const real = made.save;
     const id = made.ok ? made.id : "";
-    const virtual0 = sandboxVirtualSave(cfg(), real, id);
-    expect(virtual0.buildings.yard).toBe(3);
+    const edit0 = sandboxEditSave(cfg(), real, id);
+    expect(edit0.buildings).toEqual(real.buildings);
     const changes: SaveGame[] = [];
-    const ctl = new FortifyController(cfg(), virtual0, (v) => changes.push(v));
+    const ctl = new FortifyController(
+      cfg(),
+      edit0,
+      (v) => changes.push(v),
+      SANDBOX_POLICY,
+      SANDBOX_RULES,
+    );
     // Everything is available in the sandbox palette.
     expect(ctl.paletteTypes()).toEqual(
       expect.arrayContaining(["ballista", "powder_keg", "tar_pit"]),
@@ -242,9 +250,26 @@ describe("sandbox editing never reaches the base layout", () => {
 
   it("a stale layout id leaves the save alone", () => {
     const real = baseSave();
-    const v = sandboxVirtualSave(cfg(), real, "gone");
+    const v = sandboxEditSave(cfg(), real, "gone");
     expect(applySandboxEdit(cfg(), real, "gone", v)).toBe(real);
     expect(setLayoutStructures(cfg(), real, "gone", [])).toBe(real);
+  });
+});
+
+describe("sandbox cap (review I12)", () => {
+  it("the editor's cap is sandboxMaxStructures, not the Yard-3 cap", () => {
+    const small = { ...cfg(), sandboxMaxStructures: 2 };
+    const real0 = baseSave();
+    const made = createLayout(small, real0, "Tiny");
+    const id = made.ok ? made.id : "";
+    const ctl = new FortifyController(
+      small,
+      sandboxEditSave(small, made.save, id),
+      () => {},
+      SANDBOX_POLICY,
+      SANDBOX_RULES,
+    );
+    expect(ctl.capacity().cap).toBe(2);
   });
 });
 
@@ -263,24 +288,12 @@ describe("layouts edge cases", () => {
     expect(uniqueLayoutName(cfg(), taken, "Wall")).toBe("Wall");
   });
 
-  it("sanitising clamps odd levels and fullHp handles a missing level row", () => {
+  it("sanitising clamps odd levels", () => {
     const x = freeTiles(6, 1)[0]!;
     const [kept] = sanitizeLayoutStructures(cfg(), [
       { typeId: "palisade", tileX: x, tileY: 6, level: Number.NaN },
     ]);
     expect(kept?.level).toBe(1);
-    const hollow = {
-      ...cfg(),
-      types: {
-        ...cfg().types,
-        palisade: { ...cfg().types.palisade, levels: [] },
-      },
-    };
-    expect(
-      fullHpStructures(hollow, [
-        { typeId: "palisade", tileX: x, tileY: 6, level: 1 },
-      ])[0],
-    ).toMatchObject({ hp: 0 });
   });
 
   it("unknown layout ids fail for duplicate / delete and are ignored for edits", () => {

@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { DEFENSE_UI_DEPTH } from "../../config/renderDepth";
 import { PALETTE, PALETTE_CSS } from "../../ui/theme/uiPalette";
-import { persistSave } from "../../core/save/saveRepository";
+import { saveProgress } from "../../core/save/autoSave";
 import { clearDefenseRunMode } from "../../core/defenseRunMode";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { isE2EEnabled } from "../../e2e/e2eMode";
@@ -33,10 +33,7 @@ import {
   trainingEndHudLines,
 } from "../../systems/nightEndMessaging";
 import { peekDataStore, setSave } from "../../core/registryKeys";
-import {
-  getStructuresConfig,
-  hasStructuresConfig,
-} from "../../structures/structuresConfig";
+import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
   settleStructuresAtNightEnd,
   type StructureEndState,
@@ -111,7 +108,7 @@ function persistRunExit(ctx: DefenseNightEndShared): SaveGame {
     ctx.player.damageable.hp,
   );
   ctx.save.player.hp = next.player.hp;
-  persistSave(next);
+  saveProgress(next);
   setSave(ctx.registry, next);
   clearDefenseRunMode(ctx.registry);
   return next;
@@ -210,7 +207,7 @@ export type DefenseCampaignNightEndInput = {
 function settleCampaignStructures(
   input: DefenseCampaignNightEndInput,
 ): { settled: PlacedStructure[]; note: string | null } | null {
-  if (!input.structureEnds || !hasStructuresConfig()) return null;
+  if (!input.structureEnds) return null;
   const cfg = getStructuresConfig();
   const { structures, summary } = settleStructuresAtNightEnd(
     cfg,
@@ -255,7 +252,7 @@ export function runDefenseCampaignNightEnd(
     playCoinDeltaSfx(ctx.scene, goldBefore, next.gold);
   }
   ctx.save.player.hp = survivedPlayerHp(playerHp);
-  persistSave(next);
+  saveProgress(next);
   setSave(ctx.registry, next);
 
   if (e2eAutoReturnToTown(ctx)) return;
@@ -275,7 +272,7 @@ export function runDefenseCampaignNightEnd(
         equip: (uid) => {
           // A swap: the worn item goes back to the bag, so a full bag is fine.
           current = equipNightDrop(catalog, current, uid);
-          persistSave(current);
+          saveProgress(current);
           setSave(ctx.registry, current);
           return current;
         },

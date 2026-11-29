@@ -9,7 +9,7 @@
   "heroClearingRowMax": 11,
   "refundPct": 70,
   "ruinRebuildPct": 50,
-  "repairGoldPerHp": 0.15,
+  "repairGoldPerHp": 0.075,
   "repairChargePct": 30,
   "structureWinWearPct": 10,
   "yardUnlockNight": 3,
@@ -18,12 +18,10 @@
   "maxSavedLayouts": 8,
   "layoutNameMaxLen": 24,
   "sandboxMaxStructures": 20,
+  "turretBoltSpeedWu": 420,
   "breach": {
     "defaultDetourCells": 30,
     "detourScale": 1,
-    "referenceHp": 120,
-    "fixedCells": 0,
-    "cellsAcross": 7,
     "hysteresis": 0.75,
     "committedDiscount": 0.5,
     "maxDetourCells": 200,
@@ -39,9 +37,9 @@
       "yardLevel": 1,
       "maxPerLayout": 0,
       "levels": [
-        { "hp": 120, "cost": 15 },
-        { "hp": 220, "cost": 25 },
-        { "hp": 360, "cost": 40 }
+        { "hp": 120, "cost": 8 },
+        { "hp": 220, "cost": 13 },
+        { "hp": 360, "cost": 20 }
       ]
     },
     "spike_trap": {
@@ -52,9 +50,9 @@
       "yardLevel": 1,
       "maxPerLayout": 0,
       "levels": [
-        { "hp": 0, "cost": 20, "damage": 20, "cooldownMs": 700, "charges": 12 },
-        { "hp": 0, "cost": 30, "damage": 32, "cooldownMs": 700, "charges": 16 },
-        { "hp": 0, "cost": 45, "damage": 48, "cooldownMs": 700, "charges": 20 }
+        { "hp": 0, "cost": 10, "damage": 20, "cooldownMs": 700, "charges": 12 },
+        { "hp": 0, "cost": 15, "damage": 32, "cooldownMs": 700, "charges": 16 },
+        { "hp": 0, "cost": 23, "damage": 48, "cooldownMs": 700, "charges": 20 }
       ]
     },
     "tar_pit": {
@@ -65,9 +63,9 @@
       "yardLevel": 2,
       "maxPerLayout": 0,
       "levels": [
-        { "hp": 0, "cost": 25, "slowPct": 45, "slowMs": 1500, "cooldownMs": 500, "charges": 60 },
-        { "hp": 0, "cost": 35, "slowPct": 55, "slowMs": 1500, "cooldownMs": 500, "charges": 90 },
-        { "hp": 0, "cost": 50, "slowPct": 65, "slowMs": 1500, "cooldownMs": 500, "charges": 120 }
+        { "hp": 0, "cost": 13, "slowPct": 45, "slowMs": 1500, "cooldownMs": 500, "charges": 60 },
+        { "hp": 0, "cost": 18, "slowPct": 55, "slowMs": 1500, "cooldownMs": 500, "charges": 90 },
+        { "hp": 0, "cost": 25, "slowPct": 65, "slowMs": 1500, "cooldownMs": 500, "charges": 120 }
       ]
     },
     "powder_keg": {
@@ -80,9 +78,9 @@
       "heroDetonateMul": 1.5,
       "rebuyPct": 50,
       "levels": [
-        { "hp": 40, "cost": 35, "damage": 90, "radiusWu": 80, "triggerWu": 40, "charges": 1 },
-        { "hp": 60, "cost": 45, "damage": 140, "radiusWu": 80, "triggerWu": 40, "charges": 1 },
-        { "hp": 80, "cost": 65, "damage": 200, "radiusWu": 80, "triggerWu": 40, "charges": 1 }
+        { "hp": 40, "cost": 18, "damage": 90, "radiusWu": 80, "triggerWu": 40, "charges": 1 },
+        { "hp": 60, "cost": 23, "damage": 140, "radiusWu": 80, "triggerWu": 40, "charges": 1 },
+        { "hp": 80, "cost": 33, "damage": 200, "radiusWu": 80, "triggerWu": 40, "charges": 1 }
       ]
     },
     "arrow_turret": {
@@ -93,9 +91,9 @@
       "yardLevel": 1,
       "maxPerLayout": 0,
       "levels": [
-        { "hp": 90, "cost": 45, "damage": 8, "cooldownMs": 700, "rangeWu": 260 },
-        { "hp": 140, "cost": 60, "damage": 11, "cooldownMs": 700, "rangeWu": 260 },
-        { "hp": 200, "cost": 90, "damage": 15, "cooldownMs": 700, "rangeWu": 260 }
+        { "hp": 90, "cost": 23, "damage": 8, "cooldownMs": 700, "rangeWu": 260 },
+        { "hp": 140, "cost": 30, "damage": 11, "cooldownMs": 700, "rangeWu": 260 },
+        { "hp": 200, "cost": 45, "damage": 15, "cooldownMs": 700, "rangeWu": 260 }
       ]
     },
     "ballista": {
@@ -106,9 +104,9 @@
       "yardLevel": 2,
       "maxPerLayout": 0,
       "levels": [
-        { "hp": 160, "cost": 110, "damage": 45, "cooldownMs": 2200, "rangeWu": 420, "minRangeWu": 100, "pierce": 3 },
-        { "hp": 240, "cost": 120, "damage": 65, "cooldownMs": 2200, "rangeWu": 420, "minRangeWu": 100, "pierce": 3 },
-        { "hp": 340, "cost": 160, "damage": 90, "cooldownMs": 2200, "rangeWu": 420, "minRangeWu": 100, "pierce": 3 }
+        { "hp": 160, "cost": 55, "damage": 45, "cooldownMs": 2200, "rangeWu": 420, "minRangeWu": 100, "pierce": 3 },
+        { "hp": 240, "cost": 60, "damage": 65, "cooldownMs": 2200, "rangeWu": 420, "minRangeWu": 100, "pierce": 3 },
+        { "hp": 340, "cost": 80, "damage": 90, "cooldownMs": 2200, "rangeWu": 420, "minRangeWu": 100, "pierce": 3 }
       ]
     }
   }

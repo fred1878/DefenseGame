@@ -5,13 +5,14 @@ import {
   applyFortifyBuy,
   fortifyCandidates,
   nightRepairGold,
-  simInvested,
-  simStructureCap,
-  simTierCap,
   structureBoost,
   type FortState,
 } from "./structurePower";
 import type { StructureLevelStats } from "../../structures/structureTypes";
+import {
+  structureInvestedGold,
+  structureRebuildCost,
+} from "../../structures/structureEconomy";
 import type { NightDifficulty } from "./simData";
 
 const cfg = normalizeStructures(structuresJson);
@@ -101,14 +102,13 @@ describe("fortify policy helpers", () => {
   it("stops building at the cap and gates upgrades by the Yard tier", () => {
     const full: FortState = {
       yard: 1,
-      items: Array.from({ length: simStructureCap(cfg, 1) }, () => ({
+      items: Array.from({ length: cfg.maxStructuresByYardLevel[0]! }, () => ({
         typeId: "arrow_turret" as const,
         level: 1,
       })),
     };
     const c = fortifyCandidates(cfg, full);
     expect(c.every((x) => x.kind === "upgrade")).toBe(true);
-    expect(simTierCap(cfg, 1)).toBe(1);
     expect(c).toHaveLength(0); // tier 2 needs Yard 2
     expect(fortifyCandidates(cfg, { ...full, yard: 2 }).length).toBeGreaterThan(
       0,
@@ -117,15 +117,20 @@ describe("fortify policy helpers", () => {
 
   it("applies builds and upgrades and prices them", () => {
     let s: FortState = { yard: 2, items: [] };
-    s = applyFortifyBuy(s, { kind: "build", typeId: "arrow_turret", cost: 45 });
+    const [l1, l2] = cfg.types.arrow_turret.levels;
+    s = applyFortifyBuy(s, {
+      kind: "build",
+      typeId: "arrow_turret",
+      cost: l1!.cost,
+    });
     s = applyFortifyBuy(s, {
       kind: "upgrade",
       typeId: "arrow_turret",
       index: 0,
-      cost: 60,
+      cost: l2!.cost,
     });
     expect(s.items).toEqual([{ typeId: "arrow_turret", level: 2 }]);
-    expect(simInvested(cfg, s.items[0]!)).toBe(105);
+    expect(structureInvestedGold(cfg, s.items[0]!)).toBe(l1!.cost + l2!.cost);
   });
 
   it("repair gold grows with what is built", () => {
@@ -138,14 +143,19 @@ describe("fortify policy helpers", () => {
     expect(big).toBeGreaterThan(small);
     expect(nightRepairGold(cfg, [])).toBe(0);
   });
+
+  it("prices a keg rebuy with the game's rule for every tier (review I3)", () => {
+    for (const level of [1, 2, 3]) {
+      const keg = { typeId: "powder_keg" as const, level };
+      expect(nightRepairGold(cfg, [keg])).toBe(structureRebuildCost(cfg, keg));
+    }
+  });
 });
 
 describe("structurePower with bare level stats", () => {
   const bareLevel = { hp: 10, cost: 5 } as StructureLevelStats;
   const bare = {
     ...cfg,
-    maxStructuresByYardLevel: [],
-    tierByYardLevel: [],
     types: Object.fromEntries(
       Object.entries(cfg.types).map(([id, def]) => [
         id,
@@ -170,14 +180,9 @@ describe("structurePower with bare level stats", () => {
     expect(all.wallHp).toBeGreaterThan(0);
   });
 
-  it("falls back to no cap and tier 1 when the tables are empty", () => {
-    expect(simStructureCap(bare, 2)).toBe(0);
-    expect(simTierCap(bare, 2)).toBe(1);
-  });
-
-  it("repair gold: keg at full price, traps without charges free", () => {
+  it("repair gold: keg at the ruin price, traps without charges free", () => {
     const keg = nightRepairGold(bare, [{ typeId: "powder_keg", level: 1 }]);
-    expect(keg).toBe(5);
+    expect(keg).toBe(Math.ceil((5 * cfg.ruinRebuildPct) / 100));
     expect(nightRepairGold(bare, [{ typeId: "spike_trap", level: 1 }])).toBe(0);
   });
 });

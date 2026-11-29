@@ -275,7 +275,15 @@ All 21 pairs of the seven trees are on the ring; the gates are the same
 One tree per screen: a scrollable tree bar (name, points spent, attunement),
 the vigil strip (`N VIGILS REMAINING · N SPENT · ATTUNED n/3`), the flat board
 with connectors drawn behind the orbs, the pacts nav row (`Pacts · N earned`),
-the node card and `LEARN · 1 VIGIL` / `RESET · FREE`.
+the node card, the attunement box and `LEARN · 1 VIGIL` / `RESET · FREE`.
+
+The attunement box says what the strip's `ATTUNED n/3` means: the bar runs from
+nothing to the last tier's cost (three-quarters of `treeCap`), so it fills only
+when the tree is fully attuned, with a notch at each earlier tier. Each tier
+gets a column — a downward chevron, then `n · m VIGILS` and the tier's bonus.
+The three columns read as one ladder, so every payoff is visible without
+tapping. The node card no longer repeats progress; it names the lock that still
+blocks the selected node.
 
 Node states are the three locks: **row-locked** (silhouette, no ring — the total
 spend is short), **prerequisite-locked** (dull steel ring, dim icon and label),

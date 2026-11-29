@@ -7,8 +7,10 @@
  */
 const SAVE_STORAGE_KEY = "defensegame_save_v1";
 const SAVE_SLOT_KEY_PREFIX = "defensegame_save_slot_";
+const ACTIVE_SLOT_KEY = "defensegame_active_slot_v1";
 export const E2E_SAVE_STORAGE_KEY = "defensegame-e2e-save";
 const E2E_SAVE_SLOT_KEY_PREFIX = "defensegame-e2e-save-slot-";
+const E2E_ACTIVE_SLOT_KEY = "defensegame-e2e-active-slot";
 
 let isE2EStorage: () => boolean = () => false;
 
@@ -27,4 +29,9 @@ export function saveSlotStorageKey(index: number): string {
     ? E2E_SAVE_SLOT_KEY_PREFIX
     : SAVE_SLOT_KEY_PREFIX;
   return `${prefix}${index}`;
+}
+
+/** localStorage key for the slot the current run autosaves into. */
+export function activeSaveSlotStorageKey(): string {
+  return isE2EStorage() ? E2E_ACTIVE_SLOT_KEY : ACTIVE_SLOT_KEY;
 }

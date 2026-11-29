@@ -42,6 +42,12 @@ export type SaveMenuLayout = {
   rowTitleFontPx: number;
   rowMetaFontPx: number;
   rowMetaLineSpacing: number;
+  /** Right-aligned badge on the slot the live run autosaves into. */
+  rowBadgeInsetX: number;
+  rowBadgeOffsetY: number;
+  rowBadgeFontPx: number;
+  rowBadgePadX: number;
+  rowBadgePadY: number;
   promptY: number;
   promptFontPx: number;
   promptWrapW: number;
@@ -98,6 +104,11 @@ export function saveMenuLayout(): SaveMenuLayout {
     rowTitleFontPx: scaleUiX(18),
     rowMetaFontPx: scaleUiX(13),
     rowMetaLineSpacing: scaleUiY(2),
+    rowBadgeInsetX: scaleUiX(14),
+    rowBadgeOffsetY: -scaleUiY(18),
+    rowBadgeFontPx: scaleUiX(12),
+    rowBadgePadX: scaleUiX(6),
+    rowBadgePadY: scaleUiY(3),
     promptY: GAME.height - scaleUiY(214),
     promptFontPx: scaleUiX(15),
     promptWrapW: GAME.width - scaleUiX(40),

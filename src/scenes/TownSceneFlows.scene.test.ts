@@ -8,6 +8,7 @@ import {
 } from "./defense/DefenseSceneE2EHost";
 import { registerDefenseSceneE2eHostFactory } from "./defense/defenseSceneE2eHook";
 import { getDataStore, getSave } from "../core/registryKeys";
+import { saveProgress } from "../core/save/autoSave";
 import { isTownReachableReady } from "./loading/GameAssetLoader";
 import { setShowTouchInput } from "../debug/DebugState";
 import {
@@ -100,21 +101,34 @@ describe("TownScene flows (real Phaser)", () => {
     await restartTown();
   });
 
-  it("save menu: save to a slot, then load it (Town restarts on that save)", async () => {
+  it("save menu: start a fresh run in a slot, then load the earlier save", async () => {
+    const goldBefore = getSave(town.registry).gold;
+    // The scene harness clears storage after each test, so mirror the run now
+    // (what any progress persist does) before opening the menu.
+    saveProgress(getSave(town.registry));
     tapTown(h(), town, "town-building-town_market_stall_daylit");
     h().step(2);
     const targets = () => town.e2eGetUiTapTargets();
+    // The live run autosaves into Slot 1, so Slot 2 is blank.
     expect(targets()["save-menu-slot-0"]).toBeDefined();
     tapTown(h(), town, "save-menu-slot-0");
+    expect(targets()["save-menu-save"]).toBeDefined();
+    tapTown(h(), town, "save-menu-slot-1");
     tapTown(h(), town, "save-menu-start-new");
-    if (targets()["save-menu-confirm"]) tapTown(h(), town, "save-menu-confirm");
+    h().step(5);
+    town = await waitForScene<TownScene>(h(), "Town");
+    const fresh = getSave(town.registry);
+    expect(fresh.night).toBe(1);
+    expect(fresh.gold).toBe(0);
+
+    tapTown(h(), town, "town-building-town_market_stall_daylit");
     h().step(2);
     tapTown(h(), town, "save-menu-slot-0");
     tapTown(h(), town, "save-menu-load");
-    if (targets()["save-menu-confirm"]) tapTown(h(), town, "save-menu-confirm");
+    tapTown(h(), town, "save-menu-confirm");
     h().step(5);
     town = await waitForScene<TownScene>(h(), "Town");
-    expect(getSave(town.registry).gold).toBeGreaterThan(0);
+    expect(getSave(town.registry).gold).toBe(goldBefore);
   });
 
   it("touch-input debug overlay draws town hit rects", () => {

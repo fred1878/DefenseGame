@@ -7,18 +7,22 @@ export type SaveMenuConfirmKind =
   | "overwrite"
   | "overwriteNewer"
   | "load"
-  | "delete";
+  | "delete"
+  | "deleteActive";
 
 export type SaveMenuState = {
   slots: SaveSlotView[];
   selected: number;
   confirm: SaveMenuConfirmKind | null;
   status: string;
+  /** Slot the live run autosaves into (null before the first autosave). */
+  activeSlot: number | null;
 };
 
 export type SaveMenuCommand =
   | { type: "select"; index: number }
   | { type: "requestSave" }
+  | { type: "requestStartNew" }
   | { type: "requestLoad" }
   | { type: "requestDelete" }
   | { type: "confirm" }
@@ -27,15 +31,26 @@ export type SaveMenuCommand =
 export type SaveMenuEffect =
   | { type: "none" }
   | { type: "write"; index: number }
+  | { type: "startNew"; index: number }
+  | { type: "deleteActive"; index: number }
   | { type: "load"; index: number }
   | { type: "delete"; index: number };
 
-export function createSaveMenuState(slots: SaveSlotView[]): SaveMenuState {
+export type SaveMenuStep = {
+  state: SaveMenuState;
+  effect: SaveMenuEffect;
+};
+
+export function createSaveMenuState(
+  slots: SaveSlotView[],
+  activeSlot: number | null = null,
+): SaveMenuState {
   return {
     slots,
     selected: 0,
     confirm: null,
     status: "",
+    activeSlot,
   };
 }
 
@@ -52,6 +67,11 @@ export function isBlankSlotSelected(state: SaveMenuState): boolean {
   const slot = selectedSlot(state);
   if (!slot) return false;
   return slot.empty && !isNewerVersionSlot(slot);
+}
+
+/** True when the slot is the one the live run autosaves into. */
+export function isLiveSlot(state: SaveMenuState, index: number): boolean {
+  return state.activeSlot === index;
 }
 
 export function canLoadSelected(state: SaveMenuState): boolean {
@@ -80,6 +100,9 @@ export function saveMenuPrompt(state: SaveMenuState): string {
     return `Load ${name}? Current game will be replaced.`;
   }
   if (state.confirm === "delete") return `Delete ${name}?`;
+  if (state.confirm === "deleteActive") {
+    return `Delete ${name}? This run restarts from the beginning.`;
+  }
   return state.status;
 }
 
@@ -87,80 +110,102 @@ function withStatus(state: SaveMenuState, status: string): SaveMenuState {
   return { ...state, confirm: null, status };
 }
 
-export function reduceSaveMenu(
-  state: SaveMenuState,
-  command: SaveMenuCommand,
-): { state: SaveMenuState; effect: SaveMenuEffect } {
-  if (command.type === "select") {
-    const slot = state.slots[command.index];
-    if (!slot) return { state, effect: { type: "none" } };
-    return {
-      state: {
-        ...state,
-        selected: command.index,
-        confirm: null,
-        status: "",
-      },
-      effect: { type: "none" },
-    };
-  }
-  if (command.type === "cancel") {
-    return {
-      state: { ...state, confirm: null, status: "" },
-      effect: { type: "none" },
-    };
-  }
-  if (command.type === "requestSave") {
-    const slot = selectedSlot(state);
-    if (!slot || state.confirm !== null) {
-      return { state, effect: { type: "none" } };
-    }
-    if (isNewerVersionSlot(slot)) {
-      return {
-        state: { ...state, confirm: "overwriteNewer", status: "" },
-        effect: { type: "none" },
-      };
-    }
-    if (slot.empty) {
-      return { state, effect: { type: "write", index: slot.index } };
-    }
-    return {
-      state: { ...state, confirm: "overwrite", status: "" },
-      effect: { type: "none" },
-    };
-  }
-  if (command.type === "requestLoad") {
-    const slot = selectedSlot(state);
-    if (!slot || slot.empty || state.confirm !== null) {
-      return { state, effect: { type: "none" } };
-    }
-    return {
-      state: { ...state, confirm: "load", status: "" },
-      effect: { type: "none" },
-    };
-  }
-  if (command.type === "requestDelete") {
-    const slot = selectedSlot(state);
-    if (!slot || !canDeleteSelected(state)) {
-      return { state, effect: { type: "none" } };
-    }
-    return {
-      state: { ...state, confirm: "delete", status: "" },
-      effect: { type: "none" },
-    };
-  }
-  // confirm
+function unchanged(state: SaveMenuState): SaveMenuStep {
+  return { state, effect: { type: "none" } };
+}
+
+function selectSlot(state: SaveMenuState, index: number): SaveMenuStep {
+  if (!state.slots[index]) return unchanged(state);
+  return {
+    state: { ...state, selected: index, confirm: null, status: "" },
+    effect: { type: "none" },
+  };
+}
+
+function requestStartNew(state: SaveMenuState): SaveMenuStep {
   const slot = selectedSlot(state);
-  if (!slot || state.confirm === null) {
-    return { state, effect: { type: "none" } };
+  if (!slot || !isBlankSlotSelected(state)) return unchanged(state);
+  return { state, effect: { type: "startNew", index: slot.index } };
+}
+
+function requestSave(state: SaveMenuState): SaveMenuStep {
+  const slot = selectedSlot(state);
+  if (!slot || state.confirm !== null) return unchanged(state);
+  if (isNewerVersionSlot(slot)) {
+    return {
+      state: { ...state, confirm: "overwriteNewer", status: "" },
+      effect: { type: "none" },
+    };
   }
+  if (slot.empty) {
+    return { state, effect: { type: "write", index: slot.index } };
+  }
+  return {
+    state: { ...state, confirm: "overwrite", status: "" },
+    effect: { type: "none" },
+  };
+}
+
+function requestLoad(state: SaveMenuState): SaveMenuStep {
+  const slot = selectedSlot(state);
+  if (!slot || slot.empty || state.confirm !== null) return unchanged(state);
+  return {
+    state: { ...state, confirm: "load", status: "" },
+    effect: { type: "none" },
+  };
+}
+
+function requestDelete(state: SaveMenuState): SaveMenuStep {
+  const slot = selectedSlot(state);
+  if (!slot || !canDeleteSelected(state)) return unchanged(state);
+  return {
+    state: {
+      ...state,
+      confirm: slot.index === state.activeSlot ? "deleteActive" : "delete",
+      status: "",
+    },
+    effect: { type: "none" },
+  };
+}
+
+function confirmCommand(state: SaveMenuState): SaveMenuStep {
+  const slot = selectedSlot(state);
+  if (!slot || state.confirm === null) return unchanged(state);
   if (state.confirm === "overwrite" || state.confirm === "overwriteNewer") {
     return { state, effect: { type: "write", index: slot.index } };
   }
   if (state.confirm === "load") {
     return { state, effect: { type: "load", index: slot.index } };
   }
+  if (state.confirm === "deleteActive") {
+    return { state, effect: { type: "deleteActive", index: slot.index } };
+  }
   return { state, effect: { type: "delete", index: slot.index } };
+}
+
+export function reduceSaveMenu(
+  state: SaveMenuState,
+  command: SaveMenuCommand,
+): SaveMenuStep {
+  switch (command.type) {
+    case "select":
+      return selectSlot(state, command.index);
+    case "requestSave":
+      return requestSave(state);
+    case "requestStartNew":
+      return requestStartNew(state);
+    case "requestLoad":
+      return requestLoad(state);
+    case "requestDelete":
+      return requestDelete(state);
+    case "confirm":
+      return confirmCommand(state);
+    case "cancel":
+      return {
+        state: { ...state, confirm: null, status: "" },
+        effect: { type: "none" },
+      };
+  }
 }
 
 export function applyWriteResult(
