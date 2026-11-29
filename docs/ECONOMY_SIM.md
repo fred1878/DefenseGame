@@ -58,6 +58,7 @@ check, and keep big sweeps off the CI machine.
 | `--still-share`, `--moving-share` | 0.1, 0.5 | Share of the fight standing still (whole bar auto-casts) and moving (instant spells only) |
 | `--crowd-area`, `--exposure` | 640000, 0.5 | Crowd area (wu²) for area hits; incoming damage × (kill time ÷ fight time)^exposure |
 | `--move-avoid` | 0.5 | Share of incoming damage a +100% move speed bonus avoids |
+| `--near-wall` | 0.5 | Share of the fight within a Wallbond item's range of the wall |
 | `--grace`, `--threat`, `--steepness` | 45, 0.35, 2 | Power model knobs (below) |
 | `--weights O,D,W` | 0,0.9,0.1 | Offence, defence and wall exponents of the power ratio. Offence still counts through `exposure` (fast kills take less damage) |
 | `--easy`, `--hard` | 2, 1 | Power-ratio thresholds for the "too easy"/"too hard" flags |
@@ -117,9 +118,13 @@ Spending plans:
 Spell builds: every caster profile carries its own bar
 (`src/sim/economy/simulate.ts`) — the starting bar for spell-caster, fire for
 fire-caster and destruction, frost for frost-caster and kairos, lightning for
-lightning-caster. The power model reads control, DoT and area from whichever
-bar the profile uses, so the same talent is priced differently on a fire and a
-frost build.
+lightning-caster. Each of those bars also carries `heal` and `flash_heal`
+and is put in auto-cast order (cooldown spells longest first, one filler
+last; `profileBarSlots`), and the run writes it onto the save's spell bar, so
+the real-fight harness replays the same spells the power model priced (before
+29 Nov 2026 the save kept the starting bar). The power model reads control,
+DoT and area from whichever bar the profile uses, so the same talent is priced
+differently on a fire and a frost build.
 
 Gear-priority profiles (balanced spending, but gear is scored as
 `power ratio × focus stat / focus stat with no gear`, so they chase their stat
@@ -155,6 +160,10 @@ Mixed / deeper agents:
 - **destruction** – balanced spending, every talent point in Destruction, with
   a fire / blast / burn bar and bombs carried: Detonate and Fuse Cutter pay
   only on bombs a build has.
+- **wager** – balanced spending, every talent point in Wager (crit chance and
+  crit damage).
+- **survivor** – balanced spending, gear scored by effective HP, every talent
+  point in Survivor (armour, HP, flat mitigation).
 - **hybrid** – walls to level 5, then best-upgrade-per-gold, then shop levels
   and trader rerolls (a mix of the wall, gear and shop plans).
 
@@ -253,6 +262,27 @@ HP per kill and Crushing Blow's thrown body depend on the shape of a fight
 rather than a per-hit number, so a Blade build reads a little weaker here than
 it is in play.
 
+### Unique-item mechanics and actives
+
+Uniques with a mechanic or an active (`items.json` `mechanics` / `active`,
+merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
+(`power.ts`):
+
+- **Flurry** (melee or ranged) and **momentum** add attack speed like the
+  talents (60% / 50% of the cap); each item keeps its own stacks in the game,
+  so they add to a talent's.
+- **Spell echo** adds its chance (capped at 99, as the game does) and power to
+  a talent's echo.
+- **Execute** (+`bonusPct` below `belowPct` health): a kill takes
+  (1 − b) + b ÷ (1 + k) of the damage, so all damage × 1 ÷ that.
+- **Wallbond**: +`damagePct` for `--near-wall` of the fight.
+- **Thorns**: `flat` back per hit taken, at the model's hits taken
+  (`threatScale` × enemies); **aegis**: `charges` hits ignored per cooldown,
+  capped at the hits the night lands.
+- **Rally** (Warbanner's active): the fight bot uses it whenever it is ready
+  under 70% HP or with 5+ enemies close, so the model counts its attack speed
+  for duration ÷ cooldown and its heal (`healPct` of max HP) once per cooldown.
+
 ### Win models
 
 - **`power` (default).** Win chance follows player power vs night
@@ -303,13 +333,16 @@ auto-attacks with the better weapon mode, auto-casts the whole bar (see
 "Spell bars" below), targets the enemy nearest the north wall, kites in
 ranged mode, backs off under 35% HP, stands still under 70% HP while a heal
 is ready (and never moves during a heal, which needs the player still),
-drinks a potion (Q) under 45% HP and throws a bomb (E) when 5+ enemies are
-within 160 px. A night is won if `save.night`
+drinks a potion (Q) under 45% HP, throws a bomb (E) when 5+ enemies are
+within 160 px and uses every ready gear active (Rally) under 70% HP or with
+5+ enemies within 160 px. A night is won if `save.night`
 advanced. Each fight also records the game's damage tally by flavour
 (physical = weapon; elements = spells, procs, bombs), the same damage by
 source (`bySource`: a spell id, its DoTs included; `melee` / `ranged`
 weapon hits; `proc` for gear DoTs; bombs under their own id), the casts
-started per spell, the HP the player regained and the bar it used.
+started per spell, the HP the player regained, the hits that landed on the
+player (`taken`: damage after mitigation, hits, and hits an aegis blocked)
+and the bar it used.
 
 ### Spell bars
 
@@ -395,7 +428,8 @@ build (`src/sim/economy/schoolBuilds.ts`), labelled `strategy/fire` etc.;
 `generic` is the save as it is. A school build keeps the save's items
 (base, rarity, item level, affix count) and its talent points:
 
-- **Gear**: Sturdy, Vital, of Speed, uniques and affixes already in the
+- **Gear**: Sturdy, Vital, of Speed, the crit affixes (Precise, of Ruin; a
+  crit lands on spells too), uniques and affixes already in the
   school's pool (Mastery / Quickening re-keyed to its spells) stay. Every
   other affix on an equipped item becomes the school's first legal pick for its position
   and item type: prefixes the element (Fiery / Icy / Shocking), then
