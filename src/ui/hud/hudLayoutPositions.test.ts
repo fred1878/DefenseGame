@@ -59,6 +59,8 @@ describe("hud layout positions", () => {
     expect(talents.y - height / 2).toBeGreaterThanOrEqual(growthBarBottom);
     // 4 px after the well's inner vertical trim (x 22).
     expect(debug.x - debugSize / 2).toBe(27);
+    // 4 px before the matching right trim (x 516–517); plate art ends 1 px inside the hit box.
+    expect(gear.x + gearWidth / 2).toBe(GAME.width - 28);
   });
 
   it("places the combat debug button from chrome", () => {

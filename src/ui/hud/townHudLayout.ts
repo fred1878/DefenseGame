@@ -48,7 +48,8 @@ export const TOWN_MENU_BUTTON = {
   gearWidth: 116,
   talentsWidth: 136,
   gap: 12,
-  rightInset: 26,
+  // 4 px before the well's inner vertical trim (x 516–517); visual plate ends 1 px inside the hit box.
+  rightInset: 28,
   // Shared baseline at y 1180: 4 px visual gap above the inner silver rail (y 1182).
   bottomInset: 20,
   debugSize: 40,
