@@ -341,7 +341,7 @@ function breachOptionsFor(
  * path that crosses no structure, until that structure falls; the breach step
  * drops it once the enemy has moved away.
  */
-function nextBreachTarget(
+export function nextBreachTarget(
   prev: EnemyNavState["breach"],
   grid: NavGrid,
   firstBreakId: number | undefined,

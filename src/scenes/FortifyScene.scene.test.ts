@@ -57,7 +57,9 @@ describe("FortifyScene (real Phaser)", () => {
     tapTown(h(), town, YARD_ID);
     h().step(2);
     expect(peekSave(town.registry)?.buildings.yard).toBe(1);
-    expect(peekSave(town.registry)?.gold).toBe(170);
+    const yardCost = getDataStore(town.registry).buildings.yard!
+      .costByLevel[0]!;
+    expect(peekSave(town.registry)?.gold).toBe(200 - yardCost);
     tapTown(h(), town, YARD_ID);
     fortify = await waitForScene<FortifyScene>(h(), "TownFortify");
     await h().stepUntil(() => fortify.e2eIsOpen(), { maxFrames: 600 });
@@ -85,7 +87,9 @@ describe("FortifyScene (real Phaser)", () => {
       tileY: 6,
     });
     const cost = getStructuresConfig().types.palisade.levels[0]!.cost;
-    expect(s.gold).toBe(170 - cost);
+    const yardCost = getDataStore(town.registry).buildings.yard!
+      .costByLevel[0]!;
+    expect(s.gold).toBe(200 - yardCost - cost);
     // Persisted through Town's registry save.
     expect(peekSave(town.registry)?.defense.structures).toHaveLength(1);
   });
@@ -212,6 +216,17 @@ describe("FortifyScene (real Phaser)", () => {
       tap("rename:cancel");
       expect(layouts().some((l) => l.name.startsWith("Nope"))).toBe(false);
       expect(layouts()).toHaveLength(3);
+
+      // B9: leaving the Sandbox and coming back reopens the picked layout.
+      const third = layouts()[2]!.id;
+      tap(`layouts:row:${third}`);
+      call("edit");
+      expect(fortify.e2eSandbox().layoutId).toBe(third);
+      tap("mode");
+      expect(fortify.e2eSandbox().open).toBe(false);
+      tap("mode");
+      expect(fortify.e2eSandbox().layoutId).toBe(third);
+      tap("layouts");
 
       // Select the first row and edit it: the editor switches to that layout.
       const first = layouts()[0]!.id;
