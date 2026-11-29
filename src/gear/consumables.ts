@@ -85,7 +85,8 @@ export function bombBlastSpellDef(def: ConsumableDef): SpellDefinition | null {
   const onHit: NonNullable<SpellDefinition["onHit"]> = {};
   if (b.dotDps !== undefined) onHit.dotDps = b.dotDps;
   if (b.dotMs !== undefined) onHit.dotMs = b.dotMs;
-  if (b.slowPct !== undefined) onHit.slowPct = b.slowPct;
+  // Bomb data authors the slow as a percent; spell on-hit effects take a fraction.
+  if (b.slowPct !== undefined) onHit.slowPct = b.slowPct / 100;
   if (b.slowMs !== undefined) onHit.slowMs = b.slowMs;
   if (b.stunMs !== undefined) onHit.stunMs = b.stunMs;
   return {

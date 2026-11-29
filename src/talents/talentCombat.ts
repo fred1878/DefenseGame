@@ -28,6 +28,16 @@ let nonCritStacks = 0;
 let nowMs = 0;
 /** When the player last moved (0 = not tracked yet). */
 let stillSince = 0;
+/** When the current run of movement started (-1 = standing still). */
+let movingSince = -1;
+/** Refused-death charge spent this night (Second Chance and Rewind share it). */
+let refusalUsed = false;
+/** Ward from a refused death; player hits are ignored until it ends. */
+let wardUntilMs = 0;
+/** Recent HP samples, oldest first (Rewind). */
+const hpHistory: Array<{ at: number; hp: number }> = [];
+/** Rewind samples HP this often; the window itself is the node's. */
+const HP_SAMPLE_MS = 250;
 
 export type TalentControlStatus = {
   rooted: boolean;
@@ -40,6 +50,15 @@ export type TalentSceneHooks = {
   controlStatus: (enemyId: string) => TalentControlStatus;
   spawnKeg: (targetId: string) => void;
   applyBurn: (targetId: string, dps: number) => void;
+  /** Return an ignored hit to its attacker (Stolen Frame). */
+  reflectHit: (attackerId: string, amount: number, stunMs: number) => void;
+  /** Stun a target and every enemy in a line behind it (Kairos' Due). */
+  stunLine: (
+    targetId: string,
+    stunMs: number,
+    widthWu: number,
+    lengthWu: number,
+  ) => void;
 };
 
 let sceneHooks: TalentSceneHooks | null = null;
@@ -61,6 +80,16 @@ export function setTalentAbilities(next: TalentAbilities): void {
     onPlayerCrit: noteCrit,
     onPlayerNonCrit: noteNonCrit,
     damageDealtMult: damageAgainstControlled,
+    refuseLethal,
+    onDeathRefused: deathRefused,
+    playerWarding,
+    flatReductionMult,
+    slowStrengthMult: slowStrength,
+    slowAoeRadiusMult,
+    stunDurationMs: stunAfterRoll,
+    dodgePlayerHit,
+    onPlayerHitIgnored: reflectIgnoredHit,
+    onWeaponHitTalent: lineStunOnHit,
   });
 }
 
@@ -108,6 +137,35 @@ export function setTalentSceneHooks(next: TalentSceneHooks | null): void {
 export function noteTalentMovement(now: number, moving: boolean): void {
   nowMs = now;
   if (moving || stillSince <= 0) stillSince = now;
+  if (moving) {
+    if (movingSince < 0) movingSince = now;
+  } else {
+    movingSince = -1;
+  }
+  sampleHp(now);
+}
+
+/** Keep a few seconds of HP so Rewind has something to restore. */
+function sampleHp(now: number): void {
+  const player = playerRef;
+  if (!player) return;
+  const last = hpHistory[hpHistory.length - 1];
+  if (last && now - last.at < HP_SAMPLE_MS) return;
+  hpHistory.push({ at: now, hp: player.hp });
+  const keepMs = (abilities.rewind?.windowMs ?? 0) + 1000;
+  while (hpHistory.length > 1 && now - hpHistory[0]!.at > keepMs) {
+    hpHistory.shift();
+  }
+}
+
+/** Newest HP sample at or before `at` (the oldest sample when none is that old). */
+function hpAt(at: number): number | null {
+  let found: number | null = null;
+  for (const sample of hpHistory) {
+    if (sample.at > at) break;
+    found = sample.hp;
+  }
+  return found ?? hpHistory[0]?.hp ?? null;
 }
 
 export function resetTalentCombat(): void {
@@ -117,7 +175,11 @@ export function resetTalentCombat(): void {
   riposteCooldownUntil = 0;
   nonCritStacks = 0;
   stillSince = 0;
+  movingSince = -1;
   nowMs = 0;
+  refusalUsed = false;
+  wardUntilMs = 0;
+  hpHistory.length = 0;
 }
 
 function pruneStacks(now: number): void {
@@ -276,6 +338,86 @@ function noteNonCrit(): void {
 function damageAgainstControlled(targetId: string): number {
   const pct = abilities.damageVsControlPct;
   return pct > 0 && isControlled(targetId) ? 1 + pct / 100 : 1;
+}
+
+/** HP floor a lethal hit is refused at, or null when no charge is left. */
+function refuseLethal(): number | null {
+  if (refusalUsed) return null;
+  if (!abilities.rewind && !abilities.refuseDeath) return null;
+  refusalUsed = true;
+  return Math.max(1, abilities.refuseDeath?.hpFloor ?? 1);
+}
+
+/** Payload of a refused death: the ward, then Rewind's health restore. */
+function deathRefused(): void {
+  const wardMs = Math.max(
+    abilities.refuseDeath?.wardMs ?? 0,
+    abilities.rewind?.wardMs ?? 0,
+  );
+  if (wardMs > 0) wardUntilMs = nowMs + wardMs;
+  const rewind = abilities.rewind;
+  const player = playerRef;
+  if (!rewind || !player) return;
+  const snapshot = hpAt(nowMs - rewind.windowMs);
+  if (snapshot === null) return;
+  player.hp = Math.max(player.hp, Math.min(player.maxHp, snapshot));
+}
+
+function playerWarding(): boolean {
+  return wardUntilMs > 0 && nowMs < wardUntilMs;
+}
+
+function flatReductionMult(): number {
+  const field = abilities.stillField;
+  if (!field || stillSince <= 0) return 1;
+  return nowMs - stillSince >= field.stillMs ? field.multiplier : 1;
+}
+
+/** Move speed multiplier from Sands of Time: ramps while the player moves. */
+export function movingSpeedMult(): number {
+  const speed = abilities.movingSpeed;
+  if (!speed || movingSince < 0 || speed.rampMs <= 0) return 1;
+  const ramp = Math.min(1, Math.max(0, (nowMs - movingSince) / speed.rampMs));
+  const pct = speed.minPct + (speed.maxPct - speed.minPct) * ramp;
+  return 1 + pct / 100;
+}
+
+function slowStrength(): number {
+  return abilities.slowStrength ? 1 + abilities.slowStrength.pct / 100 : 1;
+}
+
+/** Radius multiplier for the player's slowing areas (Echo Step, slow spells). */
+export function slowAoeRadiusMult(): number {
+  return abilities.slowStrength
+    ? 1 + abilities.slowStrength.aoeRadiusPct / 100
+    : 1;
+}
+
+/** Time Well: a stun may last twice as long. */
+function stunAfterRoll(ms: number): number {
+  const dbl = abilities.stunDouble;
+  if (!dbl || dbl.chancePct <= 0) return ms;
+  return Math.random() * 100 < dbl.chancePct ? ms * dbl.multiplier : ms;
+}
+
+/** De-sync: a hit taken deals no damage. */
+function dodgePlayerHit(): boolean {
+  const dodge = abilities.dodge;
+  return Boolean(
+    dodge && dodge.chancePct > 0 && Math.random() * 100 < dodge.chancePct,
+  );
+}
+
+function reflectIgnoredHit(amount: number, attackerId?: string): void {
+  const reflect = abilities.reflectIgnoredHit;
+  if (!reflect || !attackerId) return;
+  sceneHooks?.reflectHit(attackerId, amount, reflect.stunMs);
+}
+
+function lineStunOnHit(targetId: string): void {
+  const line = abilities.lineStun;
+  if (!line || Math.random() * 100 >= line.chancePct) return;
+  sceneHooks?.stunLine(targetId, line.stunMs, line.widthWu, line.lengthWu);
 }
 
 /** "Sweeping Strikes" chance for this build (0 = off). */

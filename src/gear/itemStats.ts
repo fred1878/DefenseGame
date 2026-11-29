@@ -325,7 +325,10 @@ export function effectivePlayerTuning(
     moveSpeedWu:
       base.moveSpeedWu *
       Math.max(base.gearMinMoveSpeedMul, 1 + f.moveSpeedPct / 100),
-    maxHp: Math.max(1, base.maxHp + f.maxHp),
+    maxHp: Math.max(
+      1,
+      Math.round((base.maxHp + f.maxHp) * Math.max(0, 1 + f.maxHpPct / 100)),
+    ),
     meleeWindupMs,
     meleeActiveMs,
     meleeRecoveryMs: (melee?.recoveryMs ?? base.meleeRecoveryMs) / speed,

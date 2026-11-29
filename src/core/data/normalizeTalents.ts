@@ -74,6 +74,19 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "radiusWu",
   "pct",
   "multiplier",
+  "windowMs",
+  "wardMs",
+  "hpFloor",
+  "stillMs",
+  "minPct",
+  "maxPct",
+  "dropMs",
+  "lifeMs",
+  "slowPct",
+  "pctPerRank",
+  "aoeRadiusPct",
+  "widthWu",
+  "lengthWu",
 ] as const;
 export const TALENTS_REQUIREMENT_BOOT_KEYS = ["node", "minRank"] as const;
 export const TALENTS_PACT_BOOT_KEYS = [
@@ -241,6 +254,63 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         kind,
         cooldownMs: whole("cooldownMs"),
         multiplier: n("multiplier"),
+      };
+    case "rewind":
+      return { kind, windowMs: whole("windowMs"), wardMs: whole("wardMs") };
+    case "refuseDeath":
+      return { kind, hpFloor: n("hpFloor"), wardMs: whole("wardMs") };
+    case "stillField":
+      return { kind, stillMs: whole("stillMs"), multiplier: n("multiplier") };
+    case "timeStop":
+      return {
+        kind,
+        cooldownMs: whole("cooldownMs"),
+        radiusWu: n("radiusWu"),
+        stunMs: whole("stunMs"),
+      };
+    case "movingSpeed":
+      return {
+        kind,
+        rampMs: whole("rampMs"),
+        minPct: n("minPct"),
+        maxPct: n("maxPct"),
+      };
+    case "cooldownReset":
+      return { kind, cooldownMs: whole("cooldownMs") };
+    case "enemyPhase":
+      return { kind };
+    case "dodgeHit":
+      return { kind, chancePct: n("chancePct") };
+    case "reflectIgnoredHit":
+      return { kind, stunMs: whole("stunMs") };
+    case "stunDurationDouble":
+      return {
+        kind,
+        chancePct: n("chancePct"),
+        multiplier: n("multiplier"),
+      };
+    case "slowTrail":
+      return {
+        kind,
+        dropMs: whole("dropMs"),
+        lifeMs: whole("lifeMs"),
+        radiusWu: n("radiusWu"),
+        slowPct: n("slowPct"),
+        ms: whole("ms"),
+      };
+    case "slowStrength":
+      return {
+        kind,
+        pctPerRank: n("pctPerRank"),
+        aoeRadiusPct: n("aoeRadiusPct"),
+      };
+    case "lineStun":
+      return {
+        kind,
+        chancePct: n("chancePct"),
+        stunMs: whole("stunMs"),
+        widthWu: n("widthWu"),
+        lengthWu: n("lengthWu"),
       };
     default:
       throw new ConfigLoadError(`Unknown talent ability "${kind}" at ${path}`);

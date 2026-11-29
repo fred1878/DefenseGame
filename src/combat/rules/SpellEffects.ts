@@ -49,6 +49,7 @@ import {
   PVFX_TEXTURE,
   spellProjectileTextureKey,
 } from "../../content/combatPvfxAssets";
+import { spellBlastRadiusWu } from "./spellRadius";
 
 export function applyNova(
   scene: Phaser.Scene,
@@ -68,7 +69,7 @@ export function applyNova(
   if (def.blastRadiusWu === undefined) {
     throw new Error(`Spell ${def.id} missing blastRadiusWu`);
   }
-  const radius = worldUnit(def.blastRadiusWu, scene.registry);
+  const radius = worldUnit(spellBlastRadiusWu(def), scene.registry);
   const damage = requireSpellNumber(def, "baseDamage") * damageMult;
   for (const e of enemies) {
     if (!e.damageable.alive) continue;
@@ -152,7 +153,10 @@ export function spawnSpellProjectile(
     if (def.blastRadiusWu === undefined) {
       throw new Error(`Spell ${def.id} missing blastRadiusWu`);
     }
-    projectile.blastRadiusWu = worldUnit(def.blastRadiusWu, scene.registry);
+    projectile.blastRadiusWu = worldUnit(
+      spellBlastRadiusWu(def),
+      scene.registry,
+    );
   }
   if (behavior === "tracking") {
     projectile.trackEnemyId = opts?.trackEnemyId ?? null;
@@ -186,7 +190,7 @@ export function applySpellBlastAt(
   if (def.blastRadiusWu === undefined) {
     throw new Error(`Spell ${def.id} missing blastRadiusWu`);
   }
-  const r = worldUnit(def.blastRadiusWu, scene.registry);
+  const r = worldUnit(spellBlastRadiusWu(def), scene.registry);
   const damage = (def.baseDamage ?? 0) * damageMult;
   const flavor = def.damageFlavor ?? "fire";
   const knockbackPx = worldUnit(spellBlastKnockback(def), scene.registry);
