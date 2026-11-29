@@ -8,6 +8,7 @@ import {
   runSimulation,
   runSimulationParallel,
   USAGE,
+  withFittedTolerances,
 } from "./cli";
 import {
   createStrategyRunner,
@@ -314,5 +315,32 @@ describe("econ sim CLI", { timeout: 60_000 }, () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it("parses --band-seeds and fits tolerances from reseeded summaries", () => {
+    expect(parseCliArgs([]).bandSeeds).toEqual([]);
+    expect(parseCliArgs(["--band-seeds", "a, b,"]).bandSeeds).toEqual([
+      "a",
+      "b",
+    ]);
+    const out = runSimulation({
+      ...parseCliArgs(["--runs", "2", "--strategy", "balanced"]),
+    });
+    expect(withFittedTolerances(out.bands, [])).toBe(out.bands);
+    const dir = mkdtempSync(path.join(tmpdir(), "bandseed-"));
+    const reseed = JSON.parse(out.files["summary.json"]!) as {
+      meta: { seed: number; runs: number };
+      summaries: { losses: { p50: number } }[];
+    };
+    reseed.meta.seed = 7;
+    reseed.summaries[0]!.losses.p50 += 3;
+    writeFileSync(path.join(dir, "summary.json"), JSON.stringify(reseed));
+    const fitted = withFittedTolerances(out.bands, [dir]);
+    expect(fitted.tolerances!.balanced!.lossesP50).toBe(3);
+    expect(fitted.tolerances!.balanced!.finishedPct).toBe(0);
+    expect(fitted.tolerancesFrom!.reseeds).toEqual([7]);
+    reseed.meta.runs = 99;
+    writeFileSync(path.join(dir, "summary.json"), JSON.stringify(reseed));
+    expect(() => withFittedTolerances(out.bands, [dir])).toThrow(/99 runs/);
   });
 });
