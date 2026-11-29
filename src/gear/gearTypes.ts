@@ -30,6 +30,18 @@ export const ITEM_TYPES = [
 ] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 
+/**
+ * Roll pools an affix belongs to. A pool carries its own pick-weight multiplier
+ * and per-item cap per rarity (`items.json` `generation.pools`), so utility
+ * effects stay rarer than plain stats without touching every row's weight.
+ */
+export const AFFIX_POOLS = ["stat", "mechanic"] as const;
+export type AffixPool = (typeof AFFIX_POOLS)[number];
+
+/** What fires an affix's effect: a weapon hit or an enemy kill. */
+export const AFFIX_TRIGGERS = ["hit", "kill"] as const;
+export type AffixTrigger = (typeof AFFIX_TRIGGERS)[number];
+
 export const RARITY_IDS = [
   "common",
   "magic",
@@ -78,6 +90,16 @@ export const FLAT_STAT_IDS = [
   "blastDamagePct",
   /** Damage over time and ticking area damage percent. */
   "dotDamagePct",
+  /** Shorter weapon windup, melee and ranged (percent). */
+  "windupPct",
+  /** Shorter weapon recovery, melee and ranged (percent). */
+  "recoveryPct",
+  /** Stronger weapon knockback, melee and ranged (percent). */
+  "knockbackPct",
+  /** Faster ranged projectiles (percent). */
+  "projectileSpeedPct",
+  /** Armour percent, applied to the summed armour (not capped). */
+  "armourPct",
 ] as const;
 export type FlatStatId = (typeof FLAT_STAT_IDS)[number];
 
@@ -141,6 +163,26 @@ export type ItemBase = {
 
 export type AffixTier = { minItemLevel: number; min: number; max: number };
 
+/**
+ * Mechanics an affix can roll. Only the magnitude is rolled (the affix's tier
+ * value): everything else is authored here, so the info card and the combat
+ * hooks read one row either way. `killHeal` / `killRefund` fill `healPct` /
+ * `ms` and must be authored with `trigger: "kill"`.
+ */
+export type AffixMechanic =
+  | { kind: "thorns" }
+  | { kind: "execute"; belowPct: number }
+  | { kind: "wallbond"; rangeWu: number }
+  | {
+      kind: "flurry";
+      weapon: WeaponKind;
+      maxStacks: number;
+      durationMs: number;
+    }
+  | { kind: "momentum"; maxStacks: number; durationMs: number }
+  | { kind: "killHeal" }
+  | { kind: "killRefund" };
+
 /** Template for what an affix adds; the rolled value fills `value` (or the proc's power). */
 export type AffixEffect =
   | { stat: FlatStatId }
@@ -148,7 +190,8 @@ export type AffixEffect =
   | { stat: "spellDamagePct" | "spellCooldownPct"; spells: string[] }
   | { proc: "dot"; flavor: DamageFlavor; chancePct: number; ms: number }
   | { proc: "slow"; chancePct: number; ms: number }
-  | { proc: "stun"; chancePct: number };
+  | { proc: "stun"; chancePct: number }
+  | { mechanic: AffixMechanic };
 
 export type AffixDef = {
   id: string;
@@ -156,6 +199,10 @@ export type AffixDef = {
   position: "prefix" | "suffix";
   types: ItemType[];
   weight: number;
+  /** Roll pool; defaults to `stat` when omitted. */
+  pool: AffixPool;
+  /** What fires the effect; defaults to `hit` when omitted. */
+  trigger: AffixTrigger;
   tiers: AffixTier[];
   effect: AffixEffect;
 };
@@ -221,7 +268,11 @@ export type GearMechanic =
       maxStacks: number;
       durationMs: number;
       source?: string;
-    };
+    }
+  /** Heal this percent of max HP when an enemy dies (kill trigger). */
+  | { kind: "killHeal"; healPct: number }
+  /** Shave this many ms off every active cooldown when an enemy dies. */
+  | { kind: "killRefund"; ms: number };
 
 /** Which attack a stack behaviour counts: a melee swing or a ranged shot. */
 export type WeaponKind = "melee" | "ranged";
@@ -260,6 +311,14 @@ export type UniqueDef = {
   note: string;
 };
 
+/** `items.json` `generation.pools.<pool>`: how often, and how much, a pool rolls. */
+export type AffixPoolRules = {
+  /** Pick-weight multiplier per rarity (default 1). */
+  weightMulByRarity?: Partial<Record<RarityId, number>>;
+  /** Most affixes of this pool one item of that rarity may carry (default: no cap). */
+  maxPerItemByRarity?: Partial<Record<RarityId, number>>;
+};
+
 export type GearCatalog = {
   armourHalfReductionAt: number;
   armourMaxReductionPct: number;
@@ -288,6 +347,8 @@ export type GearCatalog = {
     outdatedBaseEndLevels: number;
     /** Pick weight at `outdatedBaseStartLevels` stale, tapering to 0 at the end. */
     outdatedBaseStartWeight: number;
+    /** Per-pool roll rules; a pool without a row keeps weight 1 and no cap. */
+    pools: Partial<Record<AffixPool, AffixPoolRules>>;
   };
   rarities: Record<RarityId, RarityDef>;
   bases: Record<string, ItemBase>;

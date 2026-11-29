@@ -137,6 +137,22 @@ The taper is linear between `outdatedBaseStartLevels` (4, weight
 
 - At most 2 prefixes and 2 suffixes, no duplicate affix, chosen by affix
   `weight` among affixes allowed on the slot.
+- **Pools.** Every affix belongs to a roll pool (`stat` by default, or
+  `mechanic`); `generation.pools.<pool>` scales that pool's weight per rarity
+  (`weightMulByRarity`) and caps how many of its affixes one item may carry
+  (`maxPerItemByRarity`). The shipped mechanic pool rolls at ×0.5 on magic,
+  ×1 on rare and ×1.3 on epic, and is capped at one per item, so a mechanic
+  affix competes with stats without ever displacing a whole item's rolls. A
+  pool with no row keeps weight 1 and no cap.
+- **Mechanic affixes.** An affix's effect can be `{ mechanic }` instead of a
+  stat or a proc: the tier value fills that mechanic's magnitude, so thorns,
+  execute, wallbond, flurry and momentum roll on random gear exactly like a
+  stat (and merge with the same rows from uniques, see §9).
+- **Triggers.** `trigger` says what fires an effect: `hit` (default, weapon
+  hits) or `kill`. Kill-triggered affixes currently roll the kill heal
+  ("of Harvest": heal % max HP) and the kill refund ("of Reprisal": ms off
+  every active cooldown); boot rejects a `kill` trigger without a kill mechanic
+  and a kill mechanic without `trigger: "kill"`.
 - **Value:** each affix has tiers with a `minItemLevel`. The item uses the
   **highest tier unlocked at its ilvl** and rolls a value in that tier's range,
   kept to 2 decimal places (6.37, not 6). Most affixes unlock tiers at
@@ -192,11 +208,16 @@ The taper is linear between `outdatedBaseStartLevels` (4, weight
 
 Caps are applied to the summed gear stats before `player.json`'s own base
 (a talent or a base value is never clipped): spell cooldown is capped at 99%
-(`statCaps.spellCooldownPct`, so a spell never drops below a 1% cooldown) and
+(`statCaps.spellCooldownPct`, so a spell never drops below a 1% cooldown),
 crit chance at 100% (`statCaps.critChancePct`; the base + gear total is also
-clamped at 100%, so a crit is never a certainty past that point). Crit damage
+clamped at 100%, so a crit is never a certainty past that point), and the
+weapon-feel reductions at 40% each (`statCaps.windupPct`, `statCaps.recoveryPct`),
+so no stack of rolls can zero out a swing. Crit damage
 has no cap. Attack speed, move speed, lifesteal and every other flat stat are
-uncapped: they add up without a `statCaps` ceiling. Attack timings are divided
+uncapped: they add up without a `statCaps` ceiling. `armourPct` multiplies the
+summed armour before the caps; `windupPct` / `recoveryPct` divide the weapon
+timings after attack speed, and `knockbackPct` / `projectileSpeedPct` scale
+those weapon numbers. Attack timings are divided
 by the raw attack-speed multiplier (`1 + attackSpeedPct/100`) and move speed is
 `moveSpeedWu × (1 + moveSpeedPct/100)`; neither is floored. Armour gives
 `armour / (armour + 60)` damage reduction, capped at 75%.
@@ -292,7 +313,8 @@ balanced run fills about 2 requests for about 500g over the campaign.
 
 ## 9. Gear mechanics and active abilities
 
-Uniques can carry `mechanics` rows next to their stats and procs.
+Uniques can carry `mechanics` rows next to their stats and procs, and a
+mechanic-pool affix (§4) becomes the same kind of row from its rolled value.
 `src/gear/gearMechanics.ts` merges every equipped item's rows with
 `mergeMechanics`, and `gearRuntime.ts` applies them. **Instant effects add up**:
 thorns flat, echo chance (capped at 99%) and echo power, execute window (capped
@@ -327,6 +349,8 @@ per charge.
 | `momentum` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per kill, decaying | **per source**: rows with the same `source` add `perStackPct` / `maxStacks` and keep the longest window; every source (each item, the talent) tracks its own stacks and expiry | enemy `onDeath`, `enemyKilled` feeds every `kill`-triggered buff |
 | `wallbond` | `rangeWu`, `damagePct` | Extra damage while within range of the wall | `damagePct` adds; `rangeWu` is the **widest** | damage-dealt modifier + per-frame proximity |
 | `flurry` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per weapon hit, decaying | **per source and weapon**: one buff per item (and one for the talent), each with its own stacks and expiry | `onWeaponHit`, `weaponHit` feeds every `meleeHit` / `rangedHit` buff |
+| `killHeal` | `healPct` | Heal that percent of max HP when an enemy dies | `healPct` adds | enemy `onDeath` → `gearNoteEnemyKilled`, healed through `setGearPlayerLookup` |
+| `killRefund` | `ms` | Take that many ms off every active ability's cooldown when an enemy dies | `ms` adds | enemy `onDeath` → `enemyKilled` shaves each active's `readyAt` |
 
 The Stacks column is the contract `mergeMechanics` implements and
 `gearMechanics.test.ts` checks in one table (`MERGE_RULES`, keyed by kind so a
@@ -334,6 +358,10 @@ new mechanic will not compile until its rule and this row exist). Stacking
 kinds additionally name the event that feeds them (`StackBuffDef.trigger`), so
 `weaponHit` / `enemyKilled` feed every configured buff rather than one merged
 id.
+
+Kill effects are instant, so they add up like thorns; they fire from the same
+`onDeath` hook that feeds momentum, and a kill heal never overheals (it stops at
+max HP and returns the HP actually restored).
 
 Stacks re-run `effectivePlayerTuning`; attack speed has no `statCaps` ceiling
 any more (§5), so flurry, momentum and Rally add up without a cap
