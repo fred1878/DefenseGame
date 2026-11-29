@@ -34,11 +34,11 @@ describe("compareGear", () => {
       delta: "▲10",
       better: true,
     });
-    // armour / (armour + 50) with the fixture's half-reduction point.
+    // armour / (armour + 60) with the fixture's half-reduction point.
     expect(byLabel["Damage reduction"]).toMatchObject({
       from: "0.0%",
-      to: "16.7%",
-      delta: "▲16.7%",
+      to: "14.3%",
+      delta: "▲14.3%",
     });
     expect(byLabel["Max HP"]?.delta).toBe("▲5");
     expect(compareGear(catalog, g, g)).toEqual([]);

@@ -165,9 +165,9 @@ describe("gearText labels", () => {
     const stats = gearStatsFor(catalog, gear);
     const tuning = effectivePlayerTuning(basePlayerTuning(), stats);
     const lines = gearSummaryLines(catalog, stats, tuning);
-    expect(lines[0]).toContain("Armour 10 (−17% dmg)");
+    expect(lines[0]).toContain("Armour 10 (−14% dmg)");
     expect(lines[2]).toBe(
-      "Spell power +10% · Lifesteal 20% · 1 on-hit effects",
+      "Spell power +10% · Lifesteal 50% · 1 on-hit effects",
     );
     const bare = gearStatsFor(catalog, { items: [], equipped: {}, nextUid: 1 });
     expect(gearSummaryLines(catalog, bare, basePlayerTuning())).toHaveLength(2);
@@ -244,7 +244,7 @@ describe("gearText labels", () => {
     const mechanics: GearMechanic[] = [{ kind: "thorns", flat: 4 }];
     const lines = gearSummaryLines(
       catalog,
-      { ...bare, mechanics, active: rally },
+      { ...bare, mechanics, actives: [rally] },
       basePlayerTuning(),
     );
     expect(lines.at(-1)).toBe("1 gear effects · Rally ready");

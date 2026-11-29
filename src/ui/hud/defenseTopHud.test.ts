@@ -28,7 +28,7 @@ describe("defenseTopHud", () => {
     expect(L.row1Y + L.row1H).toBeLessThan(L.barsY);
     expect(L.barsY + L.barH).toBeLessThan(L.progressY);
     expect(L.progressY + 14).toBeLessThanOrEqual(159);
-    // Room for "Night progress" on the left and "17/29 spawned" on the right.
+    // Room for the killed count on the left and "17/29 spawned" on the right.
     expect(L.progX).toBeGreaterThan(L.pad + 100);
     expect(L.progX + L.progW).toBeLessThan(540 - L.pad - 100);
     expect(L.debugH).toBe(L.row1H);
@@ -90,7 +90,7 @@ describe("defenseTopHud", () => {
         "0/136 ∞",
         "17/29",
         "spawned",
-        "Night progress",
+        "12",
         "ENEMIES",
       ]),
     );
@@ -137,17 +137,17 @@ describe("defenseTopHud", () => {
     expect(total("setText")).toBe(texts);
     expect(total("setDisplaySize")).toBe(sizes);
 
-    // Slain only moves the red fill; there is no slain counter text.
+    // Slain moves the red fill and the killed count.
     hud.update({ ...state, slain: 13 });
-    expect(total("setText")).toBe(texts);
+    expect(total("setText")).toBe(texts + 1);
     expect(total("setDisplaySize")).toBe(sizes + 1);
 
     hud.update({ ...state, slain: 13, wallHp: 50 });
-    expect(total("setText")).toBe(texts + 1);
+    expect(total("setText")).toBe(texts + 2);
     expect(total("setDisplaySize")).toBe(sizes + 2);
 
     hud.update({ ...state, slain: 13, wallHp: 50, spawned: 18 });
-    expect(total("setText")).toBe(texts + 2);
+    expect(total("setText")).toBe(texts + 3);
   });
 
   it("keeps empty fills hidden when the HUD is shown again", () => {

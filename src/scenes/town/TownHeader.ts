@@ -18,6 +18,7 @@ import {
   readSafeInsets,
   TOWN_HEADER_ICON,
   TOWN_MENU_BUTTON,
+  TOWN_BOTTOM_BAR_H,
   TOWN_NIGHT_PLATE,
   TOWN_PURSE,
   TOWN_TOP_BAR_H,
@@ -45,7 +46,6 @@ import {
 } from "./townMenuButtons";
 
 const HUD_DEPTH = 150;
-const BOTTOM_BAR_H = 128;
 const GOLD_TEXT = "#F2C75C";
 const PARCHMENT = "#E8DCC0";
 /** Secondary status lines (wall, build) beside the night plate. */
@@ -107,7 +107,8 @@ function createNightPlate(scene: Phaser.Scene): (night: number) => void {
       .setDepth(HUD_DEPTH + 1);
   }
   // Text centre: the plate body sits under the 15 px crest slice, over the 6 px bottom rim.
-  const midY = P.y + 15 + (P.height - 21) / 2;
+  // Nudge 4 px down so the label and number sit optically in the box.
+  const midY = P.y + 15 + (P.height - 21) / 2 + 4;
   const label = scene.add
     .text(0, midY, "Night", hudText(scene, 17, NIGHT_LABEL))
     .setOrigin(0, 0.5)
@@ -142,8 +143,15 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
   // and every full-screen layer is costly under software-rendered WebGL.
   scene.cameras?.main?.setBackgroundColor(0x0e0d10);
   addHudBar(scene, TOWN_ISO_TEXTURE.topBar, 0, TOWN_TOP_BAR_H, 16, 32);
-  const bottomY = GAME.height - BOTTOM_BAR_H;
-  addHudBar(scene, TOWN_ISO_TEXTURE.bottomBar, bottomY, BOTTOM_BAR_H, 34, 16);
+  const bottomY = GAME.height - TOWN_BOTTOM_BAR_H;
+  addHudBar(
+    scene,
+    TOWN_ISO_TEXTURE.bottomBar,
+    bottomY,
+    TOWN_BOTTOM_BAR_H,
+    34,
+    16,
+  );
 
   const titleY = townTitleY();
   scene.add

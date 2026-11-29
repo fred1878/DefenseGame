@@ -360,7 +360,7 @@ if (true) {
 
 /**
  * DefenseGame custom Phaser entry — arcade physics only, no Tilemaps, trimmed loader/game objects.
- * Built from node_modules/phaser@<version> via scripts/build-phaser-custom.mjs
+ * Built from node_modules/phaser@<version> via scripts/build/build-phaser-custom.mjs
  *
  * @license MIT (Phaser source is MIT; this entry file is project-authored)
  */
@@ -39816,6 +39816,596 @@ module.exports = UpdateList;
 
 /***/ },
 
+/***/ 3217
+(module) {
+
+/**
+ * @author       Richard Davey <rich@phaser.io>
+ * @copyright    2013-2026 Phaser Studio Inc.
+ * @license      {@link https://opensource.org/licenses/MIT|MIT License}
+ */
+
+var tempTextureData = {
+    frame: null,
+    uvSource: null
+};
+
+var tempTransformData = {
+    quad: new Float32Array(8)
+};
+
+/**
+ * Renders one character of the Bitmap Text to WebGL.
+ *
+ * @function BatchChar
+ * @since 3.50.0
+ * @private
+ *
+ * @param {Phaser.Renderer.WebGL.DrawingContext} drawingContext - The current drawing context.
+ * @param {Phaser.Renderer.WebGL.RenderNodes.SubmitterQuad} submitterNode - The Submitter Node which handles rendering the character as a quad.
+ * @param {Phaser.GameObjects.BitmapText} src - The BitmapText Game Object.
+ * @param {Phaser.Types.GameObjects.BitmapText.BitmapTextCharacter} char - The character to render.
+ * @param {Phaser.Types.GameObjects.BitmapText.BitmapFontCharacterData} glyph - The character glyph.
+ * @param {number} offsetX - The x offset.
+ * @param {number} offsetY - The y offset.
+ * @param {Phaser.GameObjects.Components.TransformMatrix} calcMatrix - The transform matrix.
+ * @param {object} tintData - The tint data to pass to the submitter node.
+ */
+var BatchChar = function (drawingContext, submitterNode, src, char, glyph, offsetX, offsetY, calcMatrix, tintData)
+{
+    tempTextureData.frame = src.frame;
+    tempTextureData.uvSource = glyph;
+
+    var x = (char.x - src.displayOriginX) + offsetX;
+    var y = (char.y - src.displayOriginY) + offsetY;
+
+    var xw = x + char.w;
+    var yh = y + char.h;
+
+    var a = calcMatrix.a;
+    var b = calcMatrix.b;
+    var c = calcMatrix.c;
+    var d = calcMatrix.d;
+    var e = calcMatrix.e;
+    var f = calcMatrix.f;
+
+    var tx0 = x * a + y * c + e;
+    var ty0 = x * b + y * d + f;
+
+    var tx1 = x * a + yh * c + e;
+    var ty1 = x * b + yh * d + f;
+
+    var tx2 = xw * a + yh * c + e;
+    var ty2 = xw * b + yh * d + f;
+
+    var tx3 = xw * a + y * c + e;
+    var ty3 = xw * b + y * d + f;
+
+    tempTransformData.quad[0] = tx0;
+    tempTransformData.quad[1] = ty0;
+
+    tempTransformData.quad[2] = tx1;
+    tempTransformData.quad[3] = ty1;
+
+    tempTransformData.quad[4] = tx2;
+    tempTransformData.quad[5] = ty2;
+
+    tempTransformData.quad[6] = tx3;
+    tempTransformData.quad[7] = ty3;
+
+    submitterNode.run(
+        drawingContext,
+        src,
+        undefined,
+        0,
+        tempTextureData,
+        tempTransformData,
+        tintData
+    );
+};
+
+module.exports = BatchChar;
+
+
+/***/ },
+
+/***/ 53048
+(module) {
+
+/**
+ * @author       Richard Davey <rich@phaser.io>
+ * @copyright    2013-2026 Phaser Studio Inc.
+ * @license      {@link https://opensource.org/licenses/MIT|MIT License}
+ */
+
+/**
+ * Calculate the full bounds, in local and world space, of a BitmapText Game Object.
+ *
+ * Returns a BitmapTextSize object that contains global and local variants of the Game Objects x and y coordinates and
+ * its width and height. Also includes an array of the line lengths and all word positions.
+ *
+ * The global position and size take into account the Game Object's position and scale.
+ *
+ * The local position and size just takes into account the font data.
+ *
+ * @function GetBitmapTextSize
+ * @since 3.0.0
+ * @private
+ *
+ * @param {(Phaser.GameObjects.DynamicBitmapText|Phaser.GameObjects.BitmapText)} src - The BitmapText to calculate the bounds values for.
+ * @param {boolean} [round=false] - Whether to round the positions to the nearest integer.
+ * @param {boolean} [updateOrigin=false] - Whether to update the origin of the BitmapText after bounds calculations?
+ * @param {object} [out] - Object to store the results in, to save constant object creation. If not provided an empty object is returned.
+ *
+ * @return {Phaser.Types.GameObjects.BitmapText.BitmapTextSize} The calculated bounds values of the BitmapText.
+ */
+var GetBitmapTextSize = function (src, round, updateOrigin, out)
+{
+    if (updateOrigin === undefined) { updateOrigin = false; }
+
+    if (out === undefined)
+    {
+        out = {
+            local: {
+                x: 0,
+                y: 0,
+                width: 0,
+                height: 0
+            },
+            global: {
+                x: 0,
+                y: 0,
+                width: 0,
+                height: 0
+            },
+            lines: {
+                shortest: 0,
+                longest: 0,
+                lengths: null,
+                height: 0
+            },
+            wrappedText: '',
+            words: [],
+            characters: [],
+            scaleX: 0,
+            scaleY: 0
+        };
+
+        return out;
+    }
+
+    var text = src.text;
+    var textLength = text.length;
+    var maxWidth = src.maxWidth;
+    var wordWrapCharCode = src.wordWrapCharCode;
+
+    var bx = Number.MAX_VALUE;
+    var by = Number.MAX_VALUE;
+    var bw = 0;
+    var bh = 0;
+
+    var chars = src.fontData.chars;
+    var lineHeight = src.fontData.lineHeight;
+    var letterSpacing = src.letterSpacing;
+    var lineSpacing = src.lineSpacing;
+
+    var xAdvance = 0;
+    var yAdvance = 0;
+
+    var charCode = 0;
+
+    var glyph = null;
+
+    var align = src._align;
+
+    var x = 0;
+    var y = 0;
+
+    var scale = (src.fontSize / src.fontData.size);
+    var sx = scale * src.scaleX;
+    var sy = scale * src.scaleY;
+
+    var lastGlyph = null;
+    var lastCharCode = 0;
+    var lineWidths = [];
+    var shortestLine = Number.MAX_VALUE;
+    var longestLine = 0;
+    var currentLine = 0;
+    var currentLineWidth = 0;
+
+    var i;
+    var j;
+    var lines;
+    var words = [];
+    var characters = [];
+    var current = null;
+
+    // Measure the width of the text
+    var measureTextWidth = function (text, fontData)
+    {
+        var width = 0;
+
+        for (var i = 0; i < text.length; i++)
+        {
+            var charCode = text.charCodeAt(i);
+            var glyph = fontData.chars[charCode];
+
+            if (glyph)
+            {
+                width += glyph.xAdvance;
+            }
+        }
+
+        return width * sx;
+    };
+    
+    //  Scan for breach of maxWidth and insert carriage-returns
+    if (maxWidth > 0)
+    {
+        // Split the text into lines
+        lines = text.split('\n');
+        var wrappedLines = [];
+
+        // Loop through each line
+        for (i = 0; i < lines.length; i++)
+        {
+            var line = lines[i];
+            var word = '';
+            var wrappedLine = '';
+            var lineToCheck = '';
+            var lineWithWord = '';
+
+            // Loop through each character in a line
+            for (j = 0; j < line.length; j++)
+            {
+                charCode = line.charCodeAt(j);
+
+                word += line[j];
+
+                // White space or end of line?
+                if (charCode === wordWrapCharCode || j === line.length - 1)
+                {
+                    lineWithWord = lineToCheck + word;
+                    
+                    var textWidth = measureTextWidth(lineWithWord, src.fontData);
+
+                    if (textWidth <= maxWidth)
+                    {
+                        lineToCheck = lineWithWord;
+                    }
+                    else
+                    {
+                        // If the current word is too long to fit on a line, wrap it
+                        // Remove trailing word wrap char to keep text length the same
+                        wrappedLine = wrappedLine.slice(0, -1);
+                        wrappedLine += (wrappedLine ? '\n' : '') + lineToCheck;
+                        lineToCheck = word;
+                    }
+
+                    word = '';
+                }
+            }
+
+            wrappedLine = wrappedLine.slice(0, -1);
+            wrappedLine += (wrappedLine ? '\n' : '') + lineToCheck;
+            wrappedLines.push(wrappedLine);
+        }
+
+        text = wrappedLines.join('\n');
+
+        out.wrappedText = text;
+
+        textLength = text.length;
+    }
+
+    var charIndex = 0;
+
+    for (i = 0; i < textLength; i++)
+    {
+        charCode = text.charCodeAt(i);
+
+        if (charCode === 10)
+        {
+            if (current !== null)
+            {
+                words.push({
+                    word: current.word,
+                    i: current.i,
+                    x: current.x * sx,
+                    y: current.y * sy,
+                    w: current.w * sx,
+                    h: current.h * sy
+                });
+
+                current = null;
+            }
+
+            lastGlyph = null;
+
+            lineWidths[currentLine] = currentLineWidth;
+
+            if (currentLineWidth > longestLine)
+            {
+                longestLine = currentLineWidth;
+            }
+
+            if (currentLineWidth < shortestLine)
+            {
+                shortestLine = currentLineWidth;
+            }
+
+            currentLine++;
+            currentLineWidth = 0;
+
+            xAdvance = 0;
+            yAdvance = (lineHeight + lineSpacing) * currentLine;
+
+            continue;
+        }
+
+        glyph = chars[charCode];
+
+        if (!glyph)
+        {
+            continue;
+        }
+
+        x = xAdvance;
+        y = yAdvance;
+
+        if (lastGlyph !== null)
+        {
+            var kerningOffset = glyph.kerning[lastCharCode];
+
+            x += (kerningOffset !== undefined) ? kerningOffset : 0;
+        }
+
+        if (bx > x)
+        {
+            bx = x;
+        }
+
+        if (by > y)
+        {
+            by = y;
+        }
+
+        var gw = x + glyph.xAdvance;
+        var gh = y + lineHeight;
+
+        if (bw < gw)
+        {
+            bw = gw;
+        }
+
+        if (bh < gh)
+        {
+            bh = gh;
+        }
+
+        var charWidth = glyph.xOffset + glyph.xAdvance + ((kerningOffset !== undefined) ? kerningOffset : 0);
+
+        if (charCode === wordWrapCharCode)
+        {
+            if (current !== null)
+            {
+                words.push({
+                    word: current.word,
+                    i: current.i,
+                    x: current.x * sx,
+                    y: current.y * sy,
+                    w: current.w * sx,
+                    h: current.h * sy
+                });
+
+                current = null;
+            }
+        }
+        else
+        {
+            if (current === null)
+            {
+                //  We're starting a new word, recording the starting index, etc
+                current = { word: '', i: charIndex, x: xAdvance, y: yAdvance, w: 0, h: lineHeight };
+            }
+
+            current.word = current.word.concat(text[i]);
+            current.w += charWidth;
+        }
+
+        characters.push({
+            i: charIndex,
+            idx: i,
+            char: text[i],
+            code: charCode,
+            x: (glyph.xOffset + x) * scale,
+            y: (glyph.yOffset + yAdvance) * scale,
+            w: glyph.width * scale,
+            h: glyph.height * scale,
+            t: yAdvance * scale,
+            r: gw * scale,
+            b: lineHeight * scale,
+            line: currentLine,
+            glyph: glyph
+        });
+
+        xAdvance += glyph.xAdvance + letterSpacing + ((kerningOffset !== undefined) ? kerningOffset : 0);
+        lastGlyph = glyph;
+        lastCharCode = charCode;
+        currentLineWidth = gw * scale;
+        charIndex++;
+    }
+
+    //  Last word
+    if (current !== null)
+    {
+        words.push({
+            word: current.word,
+            i: current.i,
+            x: current.x * sx,
+            y: current.y * sy,
+            w: current.w * sx,
+            h: current.h * sy
+        });
+    }
+
+    lineWidths[currentLine] = currentLineWidth;
+
+    if (currentLineWidth > longestLine)
+    {
+        longestLine = currentLineWidth;
+    }
+
+    if (currentLineWidth < shortestLine)
+    {
+        shortestLine = currentLineWidth;
+    }
+
+    //  Adjust all of the character positions based on alignment
+    if (align > 0)
+    {
+        for (var c = 0; c < characters.length; c++)
+        {
+            var currentChar = characters[c];
+
+            if (align === 1)
+            {
+                var ax1 = ((longestLine - lineWidths[currentChar.line]) / 2);
+
+                currentChar.x += ax1;
+                currentChar.r += ax1;
+            }
+            else if (align === 2)
+            {
+                var ax2 = (longestLine - lineWidths[currentChar.line]);
+
+                currentChar.x += ax2;
+                currentChar.r += ax2;
+            }
+        }
+    }
+
+    var local = out.local;
+    var global = out.global;
+    
+    lines = out.lines;
+
+    local.x = bx * scale;
+    local.y = by * scale;
+    local.width = bw * scale;
+    local.height = bh * scale;
+
+    global.x = (src.x - src._displayOriginX) + (bx * sx);
+    global.y = (src.y - src._displayOriginY) + (by * sy);
+
+    global.width = bw * sx;
+    global.height = bh * sy;
+
+    lines.shortest = shortestLine;
+    lines.longest = longestLine;
+    lines.lengths = lineWidths;
+
+    if (round)
+    {
+        local.x = Math.ceil(local.x);
+        local.y = Math.ceil(local.y);
+        local.width = Math.ceil(local.width);
+        local.height = Math.ceil(local.height);
+
+        global.x = Math.ceil(global.x);
+        global.y = Math.ceil(global.y);
+        global.width = Math.ceil(global.width);
+        global.height = Math.ceil(global.height);
+
+        lines.shortest = Math.ceil(shortestLine);
+        lines.longest = Math.ceil(longestLine);
+    }
+
+    if (updateOrigin)
+    {
+        src._displayOriginX = (src.originX * local.width);
+        src._displayOriginY = (src.originY * local.height);
+
+        global.x = src.x - (src._displayOriginX * src.scaleX);
+        global.y = src.y - (src._displayOriginY * src.scaleY);
+
+        if (round)
+        {
+            global.x = Math.ceil(global.x);
+            global.y = Math.ceil(global.y);
+        }
+    }
+
+    out.words = words;
+    out.characters = characters;
+    out.lines.height = lineHeight;
+    out.scale = scale;
+    out.scaleX = src.scaleX;
+    out.scaleY = src.scaleY;
+
+    return out;
+};
+
+module.exports = GetBitmapTextSize;
+
+
+/***/ },
+
+/***/ 61327
+(module, __unused_webpack_exports, __webpack_require__) {
+
+/**
+ * @author       Richard Davey <rich@phaser.io>
+ * @copyright    2013-2026 Phaser Studio Inc.
+ * @license      {@link https://opensource.org/licenses/MIT|MIT License}
+ */
+
+var ParseXMLBitmapFont = __webpack_require__(21859);
+
+/**
+ * Parse an XML Bitmap Font from an Atlas.
+ *
+ * Adds the parsed Bitmap Font data to the cache with the `fontName` key.
+ *
+ * @function ParseFromAtlas
+ * @since 3.0.0
+ * @private
+ *
+ * @param {Phaser.Scene} scene - The Scene to parse the Bitmap Font for.
+ * @param {string} fontName - The key of the font to add to the Bitmap Font cache.
+ * @param {string} textureKey - The key of the BitmapFont's texture.
+ * @param {string} frameKey - The key of the BitmapFont texture's frame.
+ * @param {string} xmlKey - The key of the XML data of the font to parse.
+ * @param {number} [xSpacing] - The x-axis spacing to add between each letter.
+ * @param {number} [ySpacing] - The y-axis spacing to add to the line height.
+ *
+ * @return {boolean} Whether the parsing was successful or not.
+ */
+var ParseFromAtlas = function (scene, fontName, textureKey, frameKey, xmlKey, xSpacing, ySpacing)
+{
+    var texture = scene.sys.textures.get(textureKey);
+    var frame = texture.get(frameKey);
+    var xml = scene.sys.cache.xml.get(xmlKey);
+
+    if (frame && xml)
+    {
+        var data = ParseXMLBitmapFont(xml, frame, xSpacing, ySpacing, texture);
+
+        scene.sys.cache.bitmapFont.add(fontName, { data: data, texture: textureKey, frame: frameKey, fromAtlas: true });
+
+        return true;
+    }
+    else
+    {
+        return false;
+    }
+};
+
+module.exports = ParseFromAtlas;
+
+
+/***/ },
+
 /***/ 21859
 (module) {
 
@@ -39952,6 +40542,1789 @@ var ParseXMLBitmapFont = function (xml, frame, xSpacing, ySpacing, texture)
 };
 
 module.exports = ParseXMLBitmapFont;
+
+
+/***/ },
+
+/***/ 22186
+(module, __unused_webpack_exports, __webpack_require__) {
+
+/**
+ * @author       Richard Davey <rich@phaser.io>
+ * @copyright    2013-2026 Phaser Studio Inc.
+ * @license      {@link https://opensource.org/licenses/MIT|MIT License}
+ */
+
+var DefaultBitmapTextNodes = __webpack_require__(70972);
+var Class = __webpack_require__(83419);
+var Clamp = __webpack_require__(45319);
+var Components = __webpack_require__(31401);
+var GameObject = __webpack_require__(95643);
+var GetBitmapTextSize = __webpack_require__(53048);
+var ParseFromAtlas = __webpack_require__(61327);
+var ParseXMLBitmapFont = __webpack_require__(21859);
+var Rectangle = __webpack_require__(87841);
+var Render = __webpack_require__(18658);
+var TintModes = __webpack_require__(84322);
+
+/**
+ * @classdesc
+ * BitmapText objects work by taking a texture file and an XML or JSON file that describes the font structure.
+ *
+ * During rendering for each letter of the text is rendered to the display, proportionally spaced out and aligned to
+ * match the font structure.
+ *
+ * BitmapText objects are less flexible than Text objects, in that they have less features such as shadows, fills and the ability
+ * to use Web Fonts, however you trade this flexibility for rendering speed. You can also create visually compelling BitmapTexts by
+ * processing the font texture in an image editor, applying fills and any other effects required.
+ *
+ * To create multi-line text insert \r, \n or \r\n escape codes into the text string.
+ *
+ * To create a BitmapText data files you need a 3rd party app such as:
+ *
+ * BMFont (Windows, free): {@link http://www.angelcode.com/products/bmfont/|http://www.angelcode.com/products/bmfont/}
+ * Glyph Designer (OS X, commercial): {@link http://www.71squared.com/en/glyphdesigner|http://www.71squared.com/en/glyphdesigner}
+ * Snow BMF (Web-based, free): {@link https://snowb.org//|https://snowb.org/}
+ * Littera (Flash-based, free): {@link http://kvazars.com/littera/|http://kvazars.com/littera/}
+ *
+ * For most use cases it is recommended to use XML. If you wish to use JSON, the formatting should be equal to the result of
+ * converting a valid XML file through the popular X2JS library. An online tool for conversion can be found here: {@link http://codebeautify.org/xmltojson|http://codebeautify.org/xmltojson}
+ *
+ * @class BitmapText
+ * @extends Phaser.GameObjects.GameObject
+ * @memberof Phaser.GameObjects
+ * @constructor
+ * @since 3.0.0
+ *
+ * @extends Phaser.GameObjects.Components.Alpha
+ * @extends Phaser.GameObjects.Components.BlendMode
+ * @extends Phaser.GameObjects.Components.Depth
+ * @extends Phaser.GameObjects.Components.GetBounds
+ * @extends Phaser.GameObjects.Components.Lighting
+ * @extends Phaser.GameObjects.Components.Mask
+ * @extends Phaser.GameObjects.Components.Origin
+ * @extends Phaser.GameObjects.Components.RenderNodes
+ * @extends Phaser.GameObjects.Components.ScrollFactor
+ * @extends Phaser.GameObjects.Components.Texture
+ * @extends Phaser.GameObjects.Components.Tint
+ * @extends Phaser.GameObjects.Components.Transform
+ * @extends Phaser.GameObjects.Components.Visible
+ *
+ * @param {Phaser.Scene} scene - The Scene to which this Game Object belongs. It can only belong to one Scene at any given time.
+ * @param {number} x - The x coordinate of this Game Object in world space.
+ * @param {number} y - The y coordinate of this Game Object in world space.
+ * @param {string} font - The key of the font to use from the Bitmap Font cache.
+ * @param {(string|string[])} [text] - The string, or array of strings, to be set as the content of this Bitmap Text.
+ * @param {number} [size] - The font size of this Bitmap Text.
+ * @param {number} [align=0] - The alignment of the text in a multi-line BitmapText object.
+ */
+var BitmapText = new Class({
+
+    Extends: GameObject,
+
+    Mixins: [
+        Components.Alpha,
+        Components.BlendMode,
+        Components.Depth,
+        Components.GetBounds,
+        Components.Lighting,
+        Components.Mask,
+        Components.Origin,
+        Components.RenderNodes,
+        Components.ScrollFactor,
+        Components.Texture,
+        Components.Tint,
+        Components.Transform,
+        Components.Visible,
+        Render
+    ],
+
+    initialize:
+
+    function BitmapText (scene, x, y, font, text, size, align)
+    {
+        if (text === undefined) { text = ''; }
+        if (align === undefined) { align = 0; }
+
+        GameObject.call(this, scene, 'BitmapText');
+
+        /**
+         * The key of the Bitmap Font used by this Bitmap Text.
+         * To change the font after creation please use `setFont`.
+         *
+         * @name Phaser.GameObjects.BitmapText#font
+         * @type {string}
+         * @readonly
+         * @since 3.0.0
+         */
+        this.font = font;
+
+        var entry = this.scene.sys.cache.bitmapFont.get(font);
+
+        if (!entry)
+        {
+            console.warn('Invalid BitmapText key: ' + font);
+        }
+
+        /**
+         * The data of the Bitmap Font used by this Bitmap Text.
+         *
+         * @name Phaser.GameObjects.BitmapText#fontData
+         * @type {Phaser.Types.GameObjects.BitmapText.BitmapFontData}
+         * @readonly
+         * @since 3.0.0
+         */
+        this.fontData = entry.data;
+
+        /**
+         * The text that this Bitmap Text object displays.
+         *
+         * @name Phaser.GameObjects.BitmapText#_text
+         * @type {string}
+         * @private
+         * @since 3.0.0
+         */
+        this._text = '';
+
+        /**
+         * The font size of this Bitmap Text.
+         *
+         * @name Phaser.GameObjects.BitmapText#_fontSize
+         * @type {number}
+         * @private
+         * @since 3.0.0
+         */
+        this._fontSize = size || this.fontData.size;
+
+        /**
+         * Adds / Removes spacing between characters.
+         *
+         * Can be a negative or positive number.
+         *
+         * @name Phaser.GameObjects.BitmapText#_letterSpacing
+         * @type {number}
+         * @private
+         * @since 3.4.0
+         */
+        this._letterSpacing = 0;
+
+        /**
+         * Adds / Removes line spacing in a multiline BitmapText object.
+         *
+         * Can be a negative or positive number.
+         *
+         * @name Phaser.GameObjects.BitmapText#_lineSpacing
+         * @type {number}
+         * @private
+         * @since 3.60.0
+         */
+        this._lineSpacing = 0;
+
+        /**
+         * Controls the alignment of each line of text in this BitmapText object.
+         * Only has any effect when this BitmapText contains multiple lines of text, split with carriage-returns.
+         * Has no effect with single-lines of text.
+         *
+         * See the methods `setLeftAlign`, `setCenterAlign` and `setRightAlign`.
+         *
+         * 0 = Left aligned (default)
+         * 1 = Middle aligned
+         * 2 = Right aligned
+         *
+         * The alignment position is based on the longest line of text.
+         *
+         * @name Phaser.GameObjects.BitmapText#_align
+         * @type {number}
+         * @private
+         * @since 3.11.0
+         */
+        this._align = align;
+
+        /**
+         * An object that describes the size of this Bitmap Text.
+         *
+         * @name Phaser.GameObjects.BitmapText#_bounds
+         * @type {Phaser.Types.GameObjects.BitmapText.BitmapTextSize}
+         * @private
+         * @since 3.0.0
+         */
+        this._bounds = GetBitmapTextSize();
+
+        /**
+         * An internal dirty flag for bounds calculation.
+         *
+         * @name Phaser.GameObjects.BitmapText#_dirty
+         * @type {boolean}
+         * @private
+         * @since 3.11.0
+         */
+        this._dirty = true;
+
+        /**
+         * Internal cache var holding the maxWidth.
+         *
+         * @name Phaser.GameObjects.BitmapText#_maxWidth
+         * @type {number}
+         * @private
+         * @since 3.21.0
+         */
+        this._maxWidth = 0;
+
+        /**
+         * The character code used to detect for word wrapping.
+         * Defaults to 32 (a space character).
+         *
+         * @name Phaser.GameObjects.BitmapText#wordWrapCharCode
+         * @type {number}
+         * @since 3.21.0
+         */
+        this.wordWrapCharCode = 32;
+
+        /**
+         * Internal array holding the character tint color data.
+         *
+         * @name Phaser.GameObjects.BitmapText#charColors
+         * @type {array}
+         * @private
+         * @since 3.50.0
+         */
+        this.charColors = [];
+
+        /**
+         * The horizontal offset of the drop shadow.
+         *
+         * You can set this directly, or use `Phaser.GameObjects.BitmapText#setDropShadow`.
+         *
+         * @name Phaser.GameObjects.BitmapText#dropShadowX
+         * @type {number}
+         * @since 3.50.0
+         */
+        this.dropShadowX = 0;
+
+        /**
+         * The vertical offset of the drop shadow.
+         *
+         * You can set this directly, or use `Phaser.GameObjects.BitmapText#setDropShadow`.
+         *
+         * @name Phaser.GameObjects.BitmapText#dropShadowY
+         * @type {number}
+         * @since 3.50.0
+         */
+        this.dropShadowY = 0;
+
+        /**
+         * The color of the drop shadow.
+         *
+         * You can set this directly, or use `Phaser.GameObjects.BitmapText#setDropShadow`.
+         *
+         * @name Phaser.GameObjects.BitmapText#dropShadowColor
+         * @type {number}
+         * @since 3.50.0
+         */
+        this.dropShadowColor = 0x000000;
+
+        /**
+         * The alpha value of the drop shadow.
+         *
+         * You can set this directly, or use `Phaser.GameObjects.BitmapText#setDropShadow`.
+         *
+         * @name Phaser.GameObjects.BitmapText#dropShadowAlpha
+         * @type {number}
+         * @since 3.50.0
+         */
+        this.dropShadowAlpha = 0.5;
+
+        /**
+         * Indicates whether the font texture is from an atlas or not.
+         *
+         * @name Phaser.GameObjects.BitmapText#fromAtlas
+         * @type {boolean}
+         * @since 3.54.0
+         * @readonly
+         */
+        this.fromAtlas = entry.fromAtlas;
+
+        this.setTexture(entry.texture, entry.frame);
+        this.setPosition(x, y);
+        this.setOrigin(0, 0);
+        this.initRenderNodes(this._defaultRenderNodesMap);
+
+        this.setText(text);
+    },
+
+    /**
+     * The default render nodes to initialize.
+     *
+     * @name Phaser.GameObjects.BitmapText#_defaultRenderNodesMap
+     * @type {Map<string, string>}
+     * @private
+     * @webglOnly
+     * @readonly
+     * @since 4.0.0
+     */
+    _defaultRenderNodesMap: {
+        get: function ()
+        {
+            return DefaultBitmapTextNodes;
+        }
+    },
+
+    /**
+     * Set the lines of text in this BitmapText to be left-aligned.
+     * This only has any effect if this BitmapText contains more than one line of text.
+     *
+     * @method Phaser.GameObjects.BitmapText#setLeftAlign
+     * @since 3.11.0
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setLeftAlign: function ()
+    {
+        this._align = BitmapText.ALIGN_LEFT;
+
+        this._dirty = true;
+
+        return this;
+    },
+
+    /**
+     * Set the lines of text in this BitmapText to be center-aligned.
+     * This only has any effect if this BitmapText contains more than one line of text.
+     *
+     * @method Phaser.GameObjects.BitmapText#setCenterAlign
+     * @since 3.11.0
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setCenterAlign: function ()
+    {
+        this._align = BitmapText.ALIGN_CENTER;
+
+        this._dirty = true;
+
+        return this;
+    },
+
+    /**
+     * Set the lines of text in this BitmapText to be right-aligned.
+     * This only has any effect if this BitmapText contains more than one line of text.
+     *
+     * @method Phaser.GameObjects.BitmapText#setRightAlign
+     * @since 3.11.0
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setRightAlign: function ()
+    {
+        this._align = BitmapText.ALIGN_RIGHT;
+
+        this._dirty = true;
+
+        return this;
+    },
+
+    /**
+     * Set the font size of this Bitmap Text.
+     *
+     * @method Phaser.GameObjects.BitmapText#setFontSize
+     * @since 3.0.0
+     *
+     * @param {number} size - The font size to set.
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setFontSize: function (size)
+    {
+        this._fontSize = size;
+
+        this._dirty = true;
+
+        return this;
+    },
+
+    /**
+     * Sets the letter spacing between each character of this Bitmap Text.
+     * Can be a positive value to increase the space, or negative to reduce it.
+     * Spacing is applied after the kerning values have been set.
+     *
+     * @method Phaser.GameObjects.BitmapText#setLetterSpacing
+     * @since 3.4.0
+     *
+     * @param {number} [spacing=0] - The amount of horizontal space to add between each character.
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setLetterSpacing: function (spacing)
+    {
+        if (spacing === undefined) { spacing = 0; }
+
+        this._letterSpacing = spacing;
+
+        this._dirty = true;
+
+        return this;
+    },
+
+    /**
+     * Sets the line spacing value. This value is added to the font height to
+     * calculate the overall line height.
+     *
+     * Spacing can be a negative or positive number.
+     *
+     * Only has an effect if this BitmapText object contains multiple lines of text.
+     *
+     * @method Phaser.GameObjects.BitmapText#setLineSpacing
+     * @since 3.60.0
+     *
+     * @param {number} [spacing=0] - The amount of space to add between each line in multi-line text.
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setLineSpacing: function (spacing)
+    {
+        if (spacing === undefined) { spacing = 0; }
+
+        this.lineSpacing = spacing;
+
+        return this;
+    },
+
+    /**
+     * Set the textual content of this BitmapText.
+     *
+     * An array of strings will be converted into multi-line text. Use the align methods to change multi-line alignment.
+     *
+     * @method Phaser.GameObjects.BitmapText#setText
+     * @since 3.0.0
+     *
+     * @param {(string|string[])} value - The string, or array of strings, to be set as the content of this BitmapText.
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setText: function (value)
+    {
+        if (!value && value !== 0)
+        {
+            value = '';
+        }
+
+        if (Array.isArray(value))
+        {
+            value = value.join('\n');
+        }
+
+        if (value !== this.text)
+        {
+            this._text = value.toString();
+
+            this._dirty = true;
+
+            this.updateDisplayOrigin();
+        }
+
+        return this;
+    },
+
+    /**
+     * Sets a drop shadow effect on this Bitmap Text.
+     *
+     * This is a WebGL only feature and only works with Static Bitmap Text, not Dynamic.
+     *
+     * You can set the vertical and horizontal offset of the shadow, as well as the color and alpha.
+     *
+     * Once a shadow has been enabled you can modify the `dropShadowX` and `dropShadowY` properties of this
+     * Bitmap Text directly to adjust the position of the shadow in real-time.
+     *
+     * If you wish to clear the shadow, call this method with no parameters specified.
+     *
+     * @method Phaser.GameObjects.BitmapText#setDropShadow
+     * @webglOnly
+     * @since 3.50.0
+     *
+     * @param {number} [x=0] - The horizontal offset of the drop shadow.
+     * @param {number} [y=0] - The vertical offset of the drop shadow.
+     * @param {number} [color=0x000000] - The color of the drop shadow, given as a hex value, i.e. `0x000000` for black.
+     * @param {number} [alpha=0.5] - The alpha of the drop shadow, given as a float between 0 and 1. This is combined with the Bitmap Text alpha as well.
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setDropShadow: function (x, y, color, alpha)
+    {
+        if (x === undefined) { x = 0; }
+        if (y === undefined) { y = 0; }
+        if (color === undefined) { color = 0x000000; }
+        if (alpha === undefined) { alpha = 0.5; }
+
+        this.dropShadowX = x;
+        this.dropShadowY = y;
+        this.dropShadowColor = color;
+        this.dropShadowAlpha = alpha;
+
+        return this;
+    },
+
+    /**
+     * Sets a tint on a range of characters in this Bitmap Text, starting from the `start` parameter index
+     * and running for `length` quantity of characters.
+     *
+     * The `start` parameter can be negative. In this case, it starts at the end of the text and counts
+     * backwards `start` places.
+     *
+     * You can also pass in -1 as the `length` and it will tint all characters from `start`
+     * up until the end of the string.
+
+     * Remember that spaces and punctuation count as characters.
+     *
+     * This is a WebGL only feature and only works with Static Bitmap Text, not Dynamic.
+     *
+     * The tint applies a color to the pixel color values
+     * from the Bitmap Text texture in one of several modes:
+     *
+     * - Phaser.TintModes.MULTIPLY (default)
+     * - Phaser.TintModes.FILL
+     * - Phaser.TintModes.ADD
+     * - Phaser.TintModes.SCREEN
+     * - Phaser.TintModes.OVERLAY
+     * - Phaser.TintModes.HARD_LIGHT
+     *
+     * You can provide either one color value,
+     * in which case the whole character will be tinted in that color. Or you can provide a color
+     * per corner. The colors are blended together across the extent of the character range.
+     *
+     * To modify the tint color once set, call this method again with new color values.
+     *
+     * Using `setWordTint` can override tints set by this function, and vice versa.
+     *
+     * To remove a tint call this method with just the `start`, and optionally, the `length` parameters defined.
+     *
+     * @method Phaser.GameObjects.BitmapText#setCharacterTint
+     * @webglOnly
+     * @since 3.50.0
+     *
+     * @param {number} [start=0] - The starting character to begin the tint at. If negative, it counts back from the end of the text.
+     * @param {number} [length=1] - The number of characters to tint. Remember that spaces count as a character too. Pass -1 to tint all characters from `start` onwards.
+     * @param {number} [tintMode=Phaser.TintModes.MULTIPLY] - The tint mode to use.
+     * @param {number} [topLeft=0xffffff] - The tint being applied to the top-left of the character. If no other values are given this value is applied evenly, tinting the whole character.
+     * @param {number} [topRight] - The tint being applied to the top-right of the character.
+     * @param {number} [bottomLeft] - The tint being applied to the bottom-left of the character.
+     * @param {number} [bottomRight] - The tint being applied to the bottom-right of the character.
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setCharacterTint: function (start, length, tintMode, topLeft, topRight, bottomLeft, bottomRight)
+    {
+        if (start === undefined) { start = 0; }
+        if (length === undefined) { length = 1; }
+        if (tintMode === undefined) { tintMode = TintModes.MULTIPLY; }
+        if (topLeft === undefined) { topLeft = -1; }
+
+        if (topRight === undefined)
+        {
+            topRight = topLeft;
+            bottomLeft = topLeft;
+            bottomRight = topLeft;
+        }
+
+        var len = this.text.length;
+
+        if (length === -1)
+        {
+            length = len;
+        }
+
+        if (start < 0)
+        {
+            start = len + start;
+        }
+
+        start = Clamp(start, 0, len - 1);
+
+        var end = Clamp(start + length, start, len);
+
+        var charColors = this.charColors;
+
+        for (var i = start; i < end; i++)
+        {
+            var color = charColors[i];
+
+            if (topLeft === -1)
+            {
+                charColors[i] = null;
+            }
+            else
+            {
+                var tintEffect = tintMode;
+
+                if (color)
+                {
+                    color.tintEffect = tintEffect;
+                    color.tintTL = topLeft;
+                    color.tintTR = topRight;
+                    color.tintBL = bottomLeft;
+                    color.tintBR = bottomRight;
+                }
+                else
+                {
+                    charColors[i] = {
+                        tintEffect: tintEffect,
+                        tintTL: topLeft,
+                        tintTR: topRight,
+                        tintBL: bottomLeft,
+                        tintBR: bottomRight
+                    };
+                }
+            }
+        }
+
+        return this;
+    },
+
+    /**
+     * Sets a tint on a matching word within this Bitmap Text.
+     *
+     * The `word` parameter can be either a string or a number.
+     *
+     * If a string, it will run a string comparison against the text contents, and if matching,
+     * it will tint the whole word.
+     *
+     * If a number, it will tint that word, based on its index within the words array.
+     *
+     * The `count` parameter controls how many words are replaced. Pass in -1 to replace them all.
+     *
+     * This parameter is ignored if you pass a number as the `word` to be searched for.
+     *
+     * This is a WebGL only feature and only works with Static Bitmap Text, not Dynamic.
+     *
+     * The tint applies a color to the pixel color values
+     * from the Bitmap Text texture in one of several modes:
+     *
+     * - Phaser.TintModes.MULTIPLY (default)
+     * - Phaser.TintModes.FILL
+     * - Phaser.TintModes.ADD
+     * - Phaser.TintModes.SCREEN
+     * - Phaser.TintModes.OVERLAY
+     * - Phaser.TintModes.HARD_LIGHT
+     *
+     * You can provide either one color value,
+     * in which case the whole character will be tinted in that color. Or you can provide a color
+     * per corner. The colors are blended together across the extent of the character range.
+     *
+     * To modify the tint color once set, call this method again with new color values.
+     *
+     * Using `setCharacterTint` can override tints set by this function, and vice versa.
+     *
+     * @method Phaser.GameObjects.BitmapText#setWordTint
+     * @webglOnly
+     * @since 3.50.0
+     *
+     * @param {(string|number)} word - The word to search for. Either a string, or an index of the word in the words array.
+     * @param {number} [count=1] - The number of matching words to tint. Pass -1 to tint all matching words.
+     * @param {number} [tintMode=Phaser.TintModes.MULTIPLY] - The tint mode to use.
+     * @param {number} [topLeft=0xffffff] - The tint being applied to the top-left of the word. If no other values are given this value is applied evenly, tinting the whole word.
+     * @param {number} [topRight] - The tint being applied to the top-right of the word.
+     * @param {number} [bottomLeft] - The tint being applied to the bottom-left of the word.
+     * @param {number} [bottomRight] - The tint being applied to the bottom-right of the word.
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setWordTint: function (word, count, tintMode, topLeft, topRight, bottomLeft, bottomRight)
+    {
+        if (count === undefined) { count = 1; }
+
+        var bounds = this.getTextBounds();
+
+        var words = bounds.words;
+
+        var wordIsNumber = (typeof(word) === 'number');
+
+        var total = 0;
+
+        for (var i = 0; i < words.length; i++)
+        {
+            var lineword = words[i];
+
+            if ((wordIsNumber && i === word) || (!wordIsNumber && lineword.word === word))
+            {
+                this.setCharacterTint(lineword.i, lineword.word.length, tintMode, topLeft, topRight, bottomLeft, bottomRight);
+
+                total++;
+
+                if (total === count)
+                {
+                    return this;
+                }
+            }
+        }
+
+        return this;
+    },
+
+    /**
+     * Calculate the bounds of this Bitmap Text.
+     *
+     * An object is returned that contains the position, width and height of the Bitmap Text in local and global
+     * contexts.
+     *
+     * Local size is based on just the font size and a [0, 0] position.
+     *
+     * Global size takes into account the Game Object's scale, world position and display origin.
+     *
+     * Also in the object is data regarding the length of each line, should this be a multi-line BitmapText.
+     *
+     * @method Phaser.GameObjects.BitmapText#getTextBounds
+     * @since 3.0.0
+     *
+     * @param {boolean} [round=false] - Whether to round the results up to the nearest integer.
+     *
+     * @return {Phaser.Types.GameObjects.BitmapText.BitmapTextSize} An object that describes the size of this Bitmap Text.
+     */
+    getTextBounds: function (round)
+    {
+        //  local = The BitmapText based on fontSize and 0x0 coords
+        //  global = The BitmapText, taking into account scale and world position
+        //  lines = The BitmapText line data
+
+        var bounds = this._bounds;
+
+        if (this._dirty || round || this.scaleX !== bounds.scaleX || this.scaleY !== bounds.scaleY)
+        {
+            GetBitmapTextSize(this, round, true, bounds);
+
+            this._dirty = false;
+        }
+
+        return bounds;
+    },
+
+    /**
+     * Gets the character located at the given x/y coordinate within this Bitmap Text.
+     *
+     * The coordinates you pass in are translated into the local space of the
+     * Bitmap Text, however, it is up to you to first translate the input coordinates to world space.
+     *
+     * If you wish to use this in combination with an input event, be sure
+     * to pass in `Pointer.worldX` and `worldY` so they are in world space.
+     *
+     * In some cases, based on kerning, characters can overlap. When this happens,
+     * the first character in the word is returned.
+     *
+     * Note that this does not work for DynamicBitmapText if you have changed the
+     * character positions during render. It will only scan characters in their un-translated state.
+     *
+     * @method Phaser.GameObjects.BitmapText#getCharacterAt
+     * @since 3.50.0
+     *
+     * @param {number} x - The x position to check.
+     * @param {number} y - The y position to check.
+     * @param {Phaser.Cameras.Scene2D.Camera} [camera] - The Camera which is being tested against. If not given will use the Scene default camera.
+     *
+     * @return {Phaser.Types.GameObjects.BitmapText.BitmapTextCharacter} The character object at the given position, or `null`.
+     */
+    getCharacterAt: function (x, y, camera)
+    {
+        var point = this.getLocalPoint(x, y, null, camera);
+
+        var bounds = this.getTextBounds();
+
+        var chars = bounds.characters;
+
+        var tempRect = new Rectangle();
+
+        for (var i = 0; i < chars.length; i++)
+        {
+            var char = chars[i];
+
+            tempRect.setTo(char.x, char.t, char.r - char.x, char.b);
+
+            if (tempRect.contains(point.x, point.y))
+            {
+                return char;
+            }
+        }
+
+        return null;
+    },
+
+    /**
+     * Updates the Display Origin cached values internally stored on this Game Object.
+     * You don't usually call this directly, but it is exposed for edge-cases where you may.
+     *
+     * @method Phaser.GameObjects.BitmapText#updateDisplayOrigin
+     * @since 3.0.0
+     *
+     * @return {this} This Game Object instance.
+     */
+    updateDisplayOrigin: function ()
+    {
+        this._dirty = true;
+
+        this.getTextBounds(false);
+
+        return this;
+    },
+
+    /**
+     * Changes the font this BitmapText is using to render.
+     *
+     * The new texture is loaded and applied to the BitmapText. The existing text, size and alignment are preserved,
+     * unless overridden via the arguments.
+     *
+     * @method Phaser.GameObjects.BitmapText#setFont
+     * @since 3.11.0
+     *
+     * @param {string} font - The key of the font to use from the Bitmap Font cache.
+     * @param {number} [size] - The font size of this Bitmap Text. If not specified the current size will be used.
+     * @param {number} [align=0] - The alignment of the text in a multi-line BitmapText object. If not specified the current alignment will be used.
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setFont: function (key, size, align)
+    {
+        if (size === undefined) { size = this._fontSize; }
+        if (align === undefined) { align = this._align; }
+
+        var entry = this.scene.sys.cache.bitmapFont.get(key);
+
+        if (entry)
+        {
+            this.font = key;
+            this.fontData = entry.data;
+            this._fontSize = size;
+            this._align = align;
+            this.fromAtlas = entry.fromAtlas === true;
+
+            this.setTexture(entry.texture, entry.frame);
+
+            GetBitmapTextSize(this, false, true, this._bounds);
+        }
+
+        return this;
+    },
+
+    /**
+     * Sets the maximum display width of this BitmapText in pixels.
+     *
+     * If `BitmapText.text` is longer than `maxWidth` then the lines will be automatically wrapped
+     * based on the previous whitespace character found in the line.
+     *
+     * If no whitespace was found then no wrapping will take place and consequently the `maxWidth` value will not be honored.
+     *
+     * Disable maxWidth by setting the value to 0.
+     *
+     * You can set the whitespace character to be searched for by setting the `wordWrapCharCode` parameter or property.
+     *
+     * @method Phaser.GameObjects.BitmapText#setMaxWidth
+     * @since 3.21.0
+     *
+     * @param {number} value - The maximum display width of this BitmapText in pixels. Set to zero to disable.
+     * @param {number} [wordWrapCharCode] - The character code to check for when word wrapping. Defaults to 32 (the space character).
+     *
+     * @return {this} This BitmapText Object.
+     */
+    setMaxWidth: function (value, wordWrapCharCode)
+    {
+        this._maxWidth = value;
+
+        this._dirty = true;
+
+        if (wordWrapCharCode !== undefined)
+        {
+            this.wordWrapCharCode = wordWrapCharCode;
+        }
+
+        return this;
+    },
+
+    /**
+     * Sets the display size of this BitmapText Game Object.
+     *
+     * Calling this will adjust the scale.
+     *
+     * @method Phaser.GameObjects.BitmapText#setDisplaySize
+     * @since 3.61.0
+     *
+     * @param {number} width - The width of this BitmapText Game Object.
+     * @param {number} height - The height of this BitmapText Game Object.
+     *
+     * @return {this} This Game Object instance.
+     */
+    setDisplaySize: function (displayWidth, displayHeight)
+    {
+        this.setScale(1, 1);
+
+        this.getTextBounds(false);
+
+        var scaleX = displayWidth / this.width;
+
+        var scaleY = displayHeight / this.height;
+
+        this.setScale(scaleX, scaleY);
+
+        return this;
+    },
+
+    /**
+     * Controls the alignment of each line of text in this BitmapText object.
+     *
+     * Only has any effect when this BitmapText contains multiple lines of text, split with carriage-returns.
+     * Has no effect with single-lines of text.
+     *
+     * See the methods `setLeftAlign`, `setCenterAlign` and `setRightAlign`.
+     *
+     * 0 = Left aligned (default)
+     * 1 = Middle aligned
+     * 2 = Right aligned
+     *
+     * The alignment position is based on the longest line of text.
+     *
+     * @name Phaser.GameObjects.BitmapText#align
+     * @type {number}
+     * @since 3.11.0
+     */
+    align: {
+
+        set: function (value)
+        {
+            this._align = value;
+            this._dirty = true;
+        },
+
+        get: function ()
+        {
+            return this._align;
+        }
+
+    },
+
+    /**
+     * The text that this Bitmap Text object displays.
+     *
+     * You can also use the method `setText` if you want a chainable way to change the text content.
+     *
+     * @name Phaser.GameObjects.BitmapText#text
+     * @type {string}
+     * @since 3.0.0
+     */
+    text: {
+
+        set: function (value)
+        {
+            this.setText(value);
+        },
+
+        get: function ()
+        {
+            return this._text;
+        }
+
+    },
+
+    /**
+     * The font size of this Bitmap Text.
+     *
+     * You can also use the method `setFontSize` if you want a chainable way to change the font size.
+     *
+     * @name Phaser.GameObjects.BitmapText#fontSize
+     * @type {number}
+     * @since 3.0.0
+     */
+    fontSize: {
+
+        set: function (value)
+        {
+            this._fontSize = value;
+            this._dirty = true;
+        },
+
+        get: function ()
+        {
+            return this._fontSize;
+        }
+
+    },
+
+    /**
+     * Adds / Removes spacing between characters.
+     *
+     * Can be a negative or positive number.
+     *
+     * You can also use the method `setLetterSpacing` if you want a chainable way to change the letter spacing.
+     *
+     * @name Phaser.GameObjects.BitmapText#letterSpacing
+     * @type {number}
+     * @since 3.0.0
+     */
+    letterSpacing: {
+
+        set: function (value)
+        {
+            this._letterSpacing = value;
+            this._dirty = true;
+        },
+
+        get: function ()
+        {
+            return this._letterSpacing;
+        }
+
+    },
+
+    /**
+     * Adds / Removes spacing between lines.
+     *
+     * Can be a negative or positive number.
+     *
+     * You can also use the method `setLineSpacing` if you want a chainable way to change the line spacing.
+     *
+     * @name Phaser.GameObjects.BitmapText#lineSpacing
+     * @type {number}
+     * @since 3.60.0
+     */
+    lineSpacing: {
+
+        set: function (value)
+        {
+            this._lineSpacing = value;
+            this._dirty = true;
+        },
+
+        get: function ()
+        {
+            return this._lineSpacing;
+        }
+
+    },
+
+    /**
+     * The maximum display width of this BitmapText in pixels.
+     *
+     * If BitmapText.text is longer than maxWidth then the lines will be automatically wrapped
+     * based on the last whitespace character found in the line.
+     *
+     * If no whitespace was found then no wrapping will take place and consequently the maxWidth value will not be honored.
+     *
+     * Disable maxWidth by setting the value to 0.
+     *
+     * @name Phaser.GameObjects.BitmapText#maxWidth
+     * @type {number}
+     * @since 3.21.0
+     */
+    maxWidth: {
+
+        set: function (value)
+        {
+            this._maxWidth = value;
+            this._dirty = true;
+        },
+
+        get: function ()
+        {
+            return this._maxWidth;
+        }
+
+    },
+
+    /**
+     * The width of this Bitmap Text.
+     *
+     * This property is read-only.
+     *
+     * @name Phaser.GameObjects.BitmapText#width
+     * @type {number}
+     * @readonly
+     * @since 3.0.0
+     */
+    width: {
+
+        get: function ()
+        {
+            this.getTextBounds(false);
+
+            return this._bounds.global.width;
+        }
+
+    },
+
+    /**
+     * The height of this Bitmap Text.
+     *
+     * This property is read-only.
+     *
+     * @name Phaser.GameObjects.BitmapText#height
+     * @type {number}
+     * @readonly
+     * @since 3.0.0
+     */
+    height: {
+
+        get: function ()
+        {
+            this.getTextBounds(false);
+
+            return this._bounds.global.height;
+        }
+
+    },
+
+    /**
+     * The displayed width of this Bitmap Text.
+     *
+     * This value takes into account the scale factor.
+     *
+     * This property is read-only.
+     *
+     * @name Phaser.GameObjects.BitmapText#displayWidth
+     * @type {number}
+     * @readonly
+     * @since 3.60.0
+     */
+    displayWidth: {
+
+        set: function(value)
+        {
+            this.setScaleX(1);
+
+            this.getTextBounds(false);
+
+            var scale = value / this.width;
+
+            this.setScaleX(scale);
+        },
+
+        get: function ()
+        {
+            return this.width;
+        }
+
+    },
+
+    /**
+     * The displayed height of this Bitmap Text.
+     *
+     * This value takes into account the scale factor.
+     *
+     * This property is read-only.
+     *
+     * @name Phaser.GameObjects.BitmapText#displayHeight
+     * @type {number}
+     * @readonly
+     * @since 3.60.0
+     */
+    displayHeight: {
+
+        set: function(value)
+        {
+            this.setScaleY(1);
+
+            this.getTextBounds(false);
+
+            var scale = value / this.height;
+
+            this.setScaleY(scale);
+        },
+
+        get: function ()
+        {
+            return this.height;
+        }
+
+    },
+
+    /**
+     * Build a JSON representation of this Bitmap Text.
+     *
+     * @method Phaser.GameObjects.BitmapText#toJSON
+     * @since 3.0.0
+     *
+     * @return {Phaser.Types.GameObjects.BitmapText.JSONBitmapText} A JSON representation of this Bitmap Text.
+     */
+    toJSON: function ()
+    {
+        var out = Components.ToJSON(this);
+
+        //  Extra data is added here
+
+        var data = {
+            font: this.font,
+            text: this.text,
+            fontSize: this.fontSize,
+            letterSpacing: this.letterSpacing,
+            lineSpacing: this.lineSpacing,
+            align: this.align
+        };
+
+        out.data = data;
+
+        return out;
+    },
+
+    /**
+     * Internal destroy handler, called as part of the destroy process.
+     *
+     * @method Phaser.GameObjects.BitmapText#preDestroy
+     * @protected
+     * @since 3.50.0
+     */
+    preDestroy: function ()
+    {
+        this.charColors.length = 0;
+        this._bounds = null;
+        this.fontData = null;
+    }
+
+});
+
+/**
+ * Left align the text characters in a multi-line BitmapText object.
+ *
+ * @name Phaser.GameObjects.BitmapText.ALIGN_LEFT
+ * @type {number}
+ * @since 3.11.0
+ */
+BitmapText.ALIGN_LEFT = 0;
+
+/**
+ * Center align the text characters in a multi-line BitmapText object.
+ *
+ * @name Phaser.GameObjects.BitmapText.ALIGN_CENTER
+ * @type {number}
+ * @since 3.11.0
+ */
+BitmapText.ALIGN_CENTER = 1;
+
+/**
+ * Right align the text characters in a multi-line BitmapText object.
+ *
+ * @name Phaser.GameObjects.BitmapText.ALIGN_RIGHT
+ * @type {number}
+ * @since 3.11.0
+ */
+BitmapText.ALIGN_RIGHT = 2;
+
+/**
+ * Parse an XML Bitmap Font from an Atlas.
+ *
+ * Adds the parsed Bitmap Font data to the cache with the `fontName` key.
+ *
+ * @method Phaser.GameObjects.BitmapText.ParseFromAtlas
+ * @since 3.0.0
+ *
+ * @param {Phaser.Scene} scene - The Scene to parse the Bitmap Font for.
+ * @param {string} fontName - The key of the font to add to the Bitmap Font cache.
+ * @param {string} textureKey - The key of the BitmapFont's texture.
+ * @param {string} frameKey - The key of the BitmapFont texture's frame.
+ * @param {string} xmlKey - The key of the XML data of the font to parse.
+ * @param {number} [xSpacing] - The x-axis spacing to add between each letter.
+ * @param {number} [ySpacing] - The y-axis spacing to add to the line height.
+ *
+ * @return {boolean} Whether the parsing was successful or not.
+ */
+BitmapText.ParseFromAtlas = ParseFromAtlas;
+
+/**
+ * Parse an XML font to Bitmap Font data for the Bitmap Font cache.
+ *
+ * @method Phaser.GameObjects.BitmapText.ParseXMLBitmapFont
+ * @since 3.17.0
+ *
+ * @param {XMLDocument} xml - The XML Document to parse the font from.
+ * @param {Phaser.Textures.Frame} frame - The texture frame to take into account when creating the uv data.
+ * @param {number} [xSpacing=0] - The x-axis spacing to add between each letter.
+ * @param {number} [ySpacing=0] - The y-axis spacing to add to the line height.
+ *
+ * @return {Phaser.Types.GameObjects.BitmapText.BitmapFontData} The parsed Bitmap Font data.
+ */
+BitmapText.ParseXMLBitmapFont = ParseXMLBitmapFont;
+
+module.exports = BitmapText;
+
+
+/***/ },
+
+/***/ 37289
+(module, __unused_webpack_exports, __webpack_require__) {
+
+/**
+ * @author       Richard Davey <rich@phaser.io>
+ * @copyright    2013-2026 Phaser Studio Inc.
+ * @license      {@link https://opensource.org/licenses/MIT|MIT License}
+ */
+
+var SetTransform = __webpack_require__(20926);
+
+/**
+ * Renders this Game Object with the Canvas Renderer to the given Camera.
+ * The object will not render if any of its renderFlags are set or it is being actively filtered out by the Camera.
+ * This method should not be called directly. It is a utility function of the Render module.
+ *
+ * @method Phaser.GameObjects.BitmapText#renderCanvas
+ * @since 3.0.0
+ * @private
+ *
+ * @param {Phaser.Renderer.Canvas.CanvasRenderer} renderer - A reference to the current active Canvas renderer.
+ * @param {Phaser.GameObjects.BitmapText} src - The Game Object being rendered in this call.
+ * @param {Phaser.Cameras.Scene2D.Camera} camera - The Camera that is rendering the Game Object.
+ * @param {Phaser.GameObjects.Components.TransformMatrix} parentMatrix - This transform matrix is defined if the game object is nested
+ */
+var BitmapTextCanvasRenderer = function (renderer, src, camera, parentMatrix)
+{
+    var text = src._text;
+    var textLength = text.length;
+
+    var ctx = renderer.currentContext;
+
+    if (textLength === 0 || !SetTransform(renderer, ctx, src, camera, parentMatrix))
+    {
+        return;
+    }
+
+    camera.addToRenderList(src);
+
+    var textureFrame = src.fromAtlas
+        ? src.frame
+        : src.texture.frames['__BASE'];
+
+    var chars = src.fontData.chars;
+    var lineHeight = src.fontData.lineHeight;
+    var letterSpacing = src._letterSpacing;
+    var lineSpacing = src._lineSpacing;
+
+    var xAdvance = 0;
+    var yAdvance = 0;
+
+    var charCode = 0;
+
+    var glyph = null;
+    var glyphX = 0;
+    var glyphY = 0;
+    var glyphW = 0;
+    var glyphH = 0;
+
+    var x = 0;
+    var y = 0;
+
+    var lastGlyph = null;
+    var lastCharCode = 0;
+
+    var image = textureFrame.source.image;
+
+    var textureX = textureFrame.cutX;
+    var textureY = textureFrame.cutY;
+
+    var scale = (src._fontSize / src.fontData.size);
+
+    var align = src._align;
+    var currentLine = 0;
+    var lineOffsetX = 0;
+
+    //  Update the bounds - skipped internally if not dirty
+    var bounds = src.getTextBounds(false);
+
+    //  In case the method above changed it (word wrapping)
+    if (src.maxWidth > 0)
+    {
+        text = bounds.wrappedText;
+        textLength = text.length;
+    }
+
+    var lineData = src._bounds.lines;
+
+    if (align === 1)
+    {
+        lineOffsetX = (lineData.longest - lineData.lengths[0]) / 2;
+    }
+    else if (align === 2)
+    {
+        lineOffsetX = (lineData.longest - lineData.lengths[0]);
+    }
+
+    ctx.translate(-src.displayOriginX, -src.displayOriginY);
+
+    var roundPixels = camera.roundPixels;
+
+    for (var i = 0; i < textLength; i++)
+    {
+        charCode = text.charCodeAt(i);
+
+        if (charCode === 10)
+        {
+            currentLine++;
+
+            if (align === 1)
+            {
+                lineOffsetX = (lineData.longest - lineData.lengths[currentLine]) / 2;
+            }
+            else if (align === 2)
+            {
+                lineOffsetX = (lineData.longest - lineData.lengths[currentLine]);
+            }
+
+            xAdvance = 0;
+            yAdvance += lineHeight + lineSpacing;
+
+            lastGlyph = null;
+
+            continue;
+        }
+
+        glyph = chars[charCode];
+
+        if (!glyph)
+        {
+            continue;
+        }
+
+        glyphX = textureX + glyph.x;
+        glyphY = textureY + glyph.y;
+
+        glyphW = glyph.width;
+        glyphH = glyph.height;
+
+        x = glyph.xOffset + xAdvance;
+        y = glyph.yOffset + yAdvance;
+
+        if (lastGlyph !== null)
+        {
+            var kerningOffset = glyph.kerning[lastCharCode];
+            x += (kerningOffset !== undefined) ? kerningOffset : 0;
+        }
+
+        x *= scale;
+        y *= scale;
+
+        x += lineOffsetX;
+
+        xAdvance += glyph.xAdvance + letterSpacing + ((kerningOffset !== undefined) ? kerningOffset : 0);
+        lastGlyph = glyph;
+        lastCharCode = charCode;
+
+        //  Nothing to render or a space? Then skip to the next glyph
+        if (glyphW === 0 || glyphH === 0 || charCode === 32)
+        {
+            continue;
+        }
+
+        if (roundPixels)
+        {
+            x = Math.round(x);
+            y = Math.round(y);
+        }
+
+        ctx.save();
+
+        ctx.translate(x, y);
+
+        ctx.scale(scale, scale);
+
+        ctx.drawImage(image, glyphX, glyphY, glyphW, glyphH, 0, 0, glyphW, glyphH);
+
+        ctx.restore();
+    }
+
+    ctx.restore();
+};
+
+module.exports = BitmapTextCanvasRenderer;
+
+
+/***/ },
+
+/***/ 57336
+(__unused_webpack_module, __unused_webpack_exports, __webpack_require__) {
+
+/**
+ * @author       Richard Davey <rich@phaser.io>
+ * @copyright    2013-2026 Phaser Studio Inc.
+ * @license      {@link https://opensource.org/licenses/MIT|MIT License}
+ */
+
+var BitmapText = __webpack_require__(22186);
+var BuildGameObject = __webpack_require__(25305);
+var GameObjectCreator = __webpack_require__(44603);
+var GetAdvancedValue = __webpack_require__(23568);
+var GetValue = __webpack_require__(35154);
+
+/**
+ * Creates a new Bitmap Text Game Object and returns it.
+ *
+ * BitmapText objects work by taking a pre-rendered font texture and then stamping out each character
+ * of the text from that texture. This makes rendering very fast compared to using a Canvas-based font,
+ * but it means the font must be created in advance and stored as a texture atlas. Use this method via
+ * `scene.make.bitmapText()` when you need high-performance static text rendering in your game.
+ *
+ * Note: This method will only be available if the Bitmap Text Game Object has been built into Phaser.
+ *
+ * @method Phaser.GameObjects.GameObjectCreator#bitmapText
+ * @since 3.0.0
+ *
+ * @param {Phaser.Types.GameObjects.BitmapText.BitmapTextConfig} config - The configuration object this Game Object will use to create itself.
+ * @param {boolean} [addToScene] - Add this Game Object to the Scene after creating it? If set this argument overrides the `add` property in the config object.
+ * 
+ * @return {Phaser.GameObjects.BitmapText} The Game Object that was created.
+ */
+GameObjectCreator.register('bitmapText', function (config, addToScene)
+{
+    if (config === undefined) { config = {}; }
+
+    var font = GetValue(config, 'font', '');
+    var text = GetAdvancedValue(config, 'text', '');
+    var size = GetAdvancedValue(config, 'size', false);
+    var align = GetValue(config, 'align', 0);
+
+    var bitmapText = new BitmapText(this.scene, 0, 0, font, text, size, align);
+
+    if (addToScene !== undefined)
+    {
+        config.add = addToScene;
+    }
+
+    BuildGameObject(this.scene, bitmapText, config);
+
+    return bitmapText;
+});
+
+//  When registering a factory function 'this' refers to the GameObjectCreator context.
+
+
+/***/ },
+
+/***/ 34914
+(__unused_webpack_module, __unused_webpack_exports, __webpack_require__) {
+
+/**
+ * @author       Richard Davey <rich@phaser.io>
+ * @copyright    2013-2026 Phaser Studio Inc.
+ * @license      {@link https://opensource.org/licenses/MIT|MIT License}
+ */
+
+var BitmapText = __webpack_require__(22186);
+var GameObjectFactory = __webpack_require__(39429);
+
+/**
+ * Creates a new Bitmap Text Game Object and adds it to the Scene.
+ * 
+ * BitmapText objects work by taking a texture file and an XML or JSON file that describes the font structure.
+ * 
+ * During rendering, each letter of the text is rendered to the display, proportionally spaced out and aligned to
+ * match the font structure.
+ * 
+ * BitmapText objects are less flexible than Text objects, in that they have fewer features such as shadows, fills and the ability
+ * to use Web Fonts, however you trade this flexibility for rendering speed. You can also create visually compelling BitmapTexts by
+ * processing the font texture in an image editor, applying fills and any other effects required.
+ *
+ * To create multi-line text insert \r, \n or \r\n escape codes into the text string.
+ *
+ * To create BitmapText data files you need a 3rd party app such as:
+ *
+ * BMFont (Windows, free): http://www.angelcode.com/products/bmfont/
+ * Glyph Designer (OS X, commercial): http://www.71squared.com/en/glyphdesigner
+ * Littera (Web-based, free): http://kvazars.com/littera/
+ *
+ * For most use cases it is recommended to use XML. If you wish to use JSON, the formatting should be equal to the result of
+ * converting a valid XML file through the popular X2JS library. An online tool for conversion can be found here: http://codebeautify.org/xmltojson
+ *
+ * Note: This method will only be available if the Bitmap Text Game Object has been built into Phaser.
+ *
+ * @method Phaser.GameObjects.GameObjectFactory#bitmapText
+ * @since 3.0.0
+ *
+ * @param {number} x - The x position of the Game Object.
+ * @param {number} y - The y position of the Game Object.
+ * @param {string} font - The key of the font to use from the BitmapFont cache.
+ * @param {(string|string[])} [text] - The string, or array of strings, to be set as the content of this Bitmap Text.
+ * @param {number} [size] - The font size to set.
+ * @param {number} [align=0] - The alignment of the text in a multi-line BitmapText object.
+ *
+ * @return {Phaser.GameObjects.BitmapText} The Game Object that was created.
+ */
+GameObjectFactory.register('bitmapText', function (x, y, font, text, size, align)
+{
+    return this.displayList.add(new BitmapText(this.scene, x, y, font, text, size, align));
+});
+
+//  When registering a factory function 'this' refers to the GameObjectFactory context.
+//
+//  There are several properties available to use:
+//
+//  this.scene - a reference to the Scene that owns the GameObjectFactory
+//  this.displayList - a reference to the Display List the Scene owns
+//  this.updateList - a reference to the Update List the Scene owns
+
+
+/***/ },
+
+/***/ 18658
+(module, __unused_webpack_exports, __webpack_require__) {
+
+/**
+ * @author       Richard Davey <rich@phaser.io>
+ * @copyright    2013-2026 Phaser Studio Inc.
+ * @license      {@link https://opensource.org/licenses/MIT|MIT License}
+ */
+
+var NOOP = __webpack_require__(29747);
+var renderWebGL = NOOP;
+var renderCanvas = NOOP;
+
+if (true)
+{
+    renderWebGL = __webpack_require__(33590);
+}
+
+if (true)
+{
+    renderCanvas = __webpack_require__(37289);
+}
+
+module.exports = {
+
+    renderWebGL: renderWebGL,
+    renderCanvas: renderCanvas
+
+};
+
+
+/***/ },
+
+/***/ 33590
+(module, __unused_webpack_exports, __webpack_require__) {
+
+/**
+ * @author       Richard Davey <rich@phaser.io>
+ * @copyright    2013-2026 Phaser Studio Inc.
+ * @license      {@link https://opensource.org/licenses/MIT|MIT License}
+ */
+
+var BatchChar = __webpack_require__(3217);
+var GetCalcMatrix = __webpack_require__(91296);
+var Utils = __webpack_require__(70554);
+
+var tempTintData1 = {
+    tintEffect: 0,
+    tintTopLeft: 0,
+    tintTopRight: 0,
+    tintBottomLeft: 0,
+    tintBottomRight: 0
+};
+
+var tempTintData2 = {
+    tintEffect: 0,
+    tintTopLeft: 0,
+    tintTopRight: 0,
+    tintBottomLeft: 0,
+    tintBottomRight: 0
+};
+
+/**
+ * Renders this Game Object with the WebGL Renderer to the given Camera.
+ * The object will not render if any of its renderFlags are set or it is being actively filtered out by the Camera.
+ * This method should not be called directly. It is a utility function of the Render module.
+ *
+ * @method Phaser.GameObjects.BitmapText#renderWebGL
+ * @since 3.0.0
+ * @private
+ *
+ * @param {Phaser.Renderer.WebGL.WebGLRenderer} renderer - A reference to the current active WebGL renderer.
+ * @param {Phaser.GameObjects.BitmapText} src - The Game Object being rendered in this call.
+ * @param {Phaser.Renderer.WebGL.DrawingContext} drawingContext - The current drawing context.
+ * @param {Phaser.GameObjects.Components.TransformMatrix} parentMatrix - This transform matrix is defined if the game object is nested
+ */
+var BitmapTextWebGLRenderer = function (renderer, src, drawingContext, parentMatrix)
+{
+    var text = src._text;
+    var textLength = text.length;
+
+    if (textLength === 0)
+    {
+        return;
+    }
+
+    var camera = drawingContext.camera;
+    camera.addToRenderList(src);
+
+    var submitterNode = src.customRenderNodes.Submitter || src.defaultRenderNodes.Submitter;
+
+    var calcMatrix = GetCalcMatrix(src, camera, parentMatrix, !drawingContext.useCanvas).calc;
+
+    var charColors = src.charColors;
+
+    var getTint = Utils.getTintAppendFloatAlpha;
+
+    tempTintData1.tintEffect = src.tintMode;
+    tempTintData1.tintTopLeft = getTint(src.tintTopLeft, src._alphaTL);
+    tempTintData1.tintTopRight = getTint(src.tintTopRight, src._alphaTR);
+    tempTintData1.tintBottomLeft = getTint(src.tintBottomLeft, src._alphaBL);
+    tempTintData1.tintBottomRight = getTint(src.tintBottomRight, src._alphaBR);
+
+    //  Update the bounds - skipped internally if not dirty
+    var bounds = src.getTextBounds(false);
+
+    var i;
+    var char;
+    var glyph;
+
+    var characters = bounds.characters;
+
+    var dropShadowX = src.dropShadowX;
+    var dropShadowY = src.dropShadowY;
+
+    var dropShadow = (dropShadowX !== 0 || dropShadowY !== 0);
+
+    if (dropShadow)
+    {
+        var srcShadowColor = src.dropShadowColor;
+        var srcShadowAlpha = src.dropShadowAlpha;
+
+        tempTintData2.tintEffect = 1;
+        tempTintData2.tintTopLeft = getTint(srcShadowColor, srcShadowAlpha * src._alphaTL);
+        tempTintData2.tintTopRight = getTint(srcShadowColor, srcShadowAlpha * src._alphaTR);
+        tempTintData2.tintBottomLeft = getTint(srcShadowColor, srcShadowAlpha * src._alphaBL);
+        tempTintData2.tintBottomRight = getTint(srcShadowColor, srcShadowAlpha * src._alphaBR);
+
+        for (i = 0; i < characters.length; i++)
+        {
+            char = characters[i];
+            glyph = char.glyph;
+
+            if (char.code === 32 || glyph.width === 0 || glyph.height === 0)
+            {
+                continue;
+            }
+
+            BatchChar(drawingContext, submitterNode, src, char, glyph, dropShadowX, dropShadowY, calcMatrix, tempTintData2);
+        }
+    }
+
+    for (i = 0; i < characters.length; i++)
+    {
+        char = characters[i];
+        glyph = char.glyph;
+
+        if (char.code === 32 || glyph.width === 0 || glyph.height === 0)
+        {
+            continue;
+        }
+
+        if (charColors[char.i])
+        {
+            var color = charColors[char.i];
+
+            tempTintData2.tintEffect = color.tintEffect;
+            tempTintData2.tintTopLeft = getTint(color.tintTL, src._alphaTL);
+            tempTintData2.tintTopRight = getTint(color.tintTR, src._alphaTR);
+            tempTintData2.tintBottomLeft = getTint(color.tintBL, src._alphaBL);
+            tempTintData2.tintBottomRight = getTint(color.tintBR, src._alphaBR);
+
+            BatchChar(drawingContext, submitterNode, src, char, glyph, 0, 0, calcMatrix, tempTintData2);
+        }
+        else
+        {
+            BatchChar(drawingContext, submitterNode, src, char, glyph, 0, 0, calcMatrix, tempTintData1);
+        }
+    }
+};
+
+module.exports = BitmapTextWebGLRenderer;
 
 
 /***/ },
@@ -55067,6 +57440,7 @@ var GameObjects = {
   BuildGameObject: __webpack_require__(25305),
   BuildGameObjectAnimation: __webpack_require__(13059),
   GameObject: __webpack_require__(95643),
+  BitmapText: __webpack_require__(22186),
   Container: __webpack_require__(31559),
   Graphics: __webpack_require__(43831),
   Group: __webpack_require__(26479),
@@ -55091,6 +57465,7 @@ var GameObjects = {
   Star: __webpack_require__(55911),
 
   Factories: {
+    StaticBitmapText: __webpack_require__(34914),
     Container: __webpack_require__(24961),
     Graphics: __webpack_require__(1201),
     Group: __webpack_require__(3385),
@@ -55110,6 +57485,7 @@ var GameObjects = {
   },
 
   Creators: {
+    StaticBitmapText: __webpack_require__(57336),
     Container: __webpack_require__(77143),
     Graphics: __webpack_require__(87079),
     Group: __webpack_require__(94975),

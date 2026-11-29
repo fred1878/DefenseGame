@@ -33,7 +33,7 @@ export type DefenseTopHudLayout = {
   barH: number;
   /** Top of the night progress row (track is 14 px tall). */
   progressY: number;
-  /** Night progress track, between the "Night progress" label and "x/y spawned". */
+  /** Night progress track, between the killed count and "x/y spawned". */
   progX: number;
   progW: number;
   enemiesX: number;
@@ -44,7 +44,7 @@ export type DefenseTopHudLayout = {
   debugH: number;
 };
 
-/** Room for "Night progress" / "17/29 spawned" on either side of the track. */
+/** Room for the killed count / "17/29 spawned" on either side of the track. */
 const PROGRESS_LABEL_W = 104;
 
 /** Pure top-bar geometry in logical px (top band = `top .. top + height`). */
@@ -269,10 +269,11 @@ export function createDefenseTopHud(
     "ed-heart",
   );
 
-  // Night progress: "Night progress" [gem][track][gem] "17/29 spawned". The
+  // Night progress: [skull] killed [gem][track][gem] "17/29 spawned". The
   // track shows spawned in purple and, over it, enemies slain in red.
   const rowMidY = L.progressY + 7;
-  text(L.pad, rowMidY, 13, "#cdbf9f", 0, 0.5).setText("Night progress");
+  part("dg-slain", L.pad + 8, rowMidY, 16, 16);
+  const slainCount = text(L.pad + 22, rowMidY, 14, "#f4ead8", 0, 0.5);
   const progX = L.progX;
   const progW = L.progW;
   const progFillW = progW - 16;
@@ -342,6 +343,7 @@ export function createDefenseTopHud(
     subtitle: "",
     enemies: "",
     spawned: "",
+    slain: "",
   };
 
   const update = (s: DefenseTopHudState) => {
@@ -375,6 +377,11 @@ export function createDefenseTopHud(
     setFill(hero, barRatio(hp, s.playerHpMax));
     setProgFill(spawnedFill, barRatio(s.spawned, s.spawnTotal), "spawned");
     setProgFill(slainFill, barRatio(s.slain, s.spawnTotal), "slain");
+    const slainLabel = formatCount(s.slain);
+    if (slainLabel !== shown.slain) {
+      shown.slain = slainLabel;
+      slainCount.setText(slainLabel);
+    }
     const spawnedLabel = formatSpawnProgress(s.spawned, s.spawnTotal);
     if (spawnedLabel !== shown.spawned) {
       shown.spawned = spawnedLabel;
