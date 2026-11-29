@@ -51,7 +51,19 @@ export const FLAT_STAT_LABELS: Record<
   bombKnockbackPct: { label: "Bomb knockback", pct: true },
   blastDamagePct: { label: "Blast damage", pct: true },
   dotDamagePct: { label: "Damage over time", pct: true },
+  windupPct: { label: "Weapon windup", pct: true },
+  recoveryPct: { label: "Weapon recovery", pct: true },
+  knockbackPct: { label: "Knockback", pct: true },
+  projectileSpeedPct: { label: "Projectile speed", pct: true },
+  armourPct: { label: "Armour", pct: true },
 };
+
+/** Stats where a positive roll is a good thing but reads as a smaller number. */
+const REDUCED_STATS: ReadonlySet<FlatStatId> = new Set([
+  "cooldownPct",
+  "windupPct",
+  "recoveryPct",
+]);
 
 const TYPE_LABELS: Record<ItemType, string> = {
   meleeWeapon: "Melee weapon",
@@ -109,11 +121,9 @@ export function modifierLabel(m: StatModifier): string {
   if (m.stat === "spellCooldownPct") {
     return `${signed(-m.value)}% ${spellLabel(m.spell)} cooldown`;
   }
-  if (m.stat === "cooldownPct") {
-    return `${signed(-m.value)}% Spell cooldowns`;
-  }
   const meta = FLAT_STAT_LABELS[m.stat];
-  return `${signed(m.value)}${meta.pct ? "%" : ""} ${meta.label}`;
+  const shown = REDUCED_STATS.has(m.stat) ? -m.value : m.value;
+  return `${signed(shown)}${meta.pct ? "%" : ""} ${meta.label}`;
 }
 
 const seconds = (ms: number) => `${round2(ms / 1000)}s`;
@@ -218,6 +228,34 @@ export function mechanicLabel(m: GearMechanic): string {
       return `Near the wall (${round2(m.rangeWu)} wu): ${signed(m.damagePct)}% damage`;
     case "flurry":
       return `On ${m.weapon} hit: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
+    case "killHeal":
+      return `On kill: heal ${round2(m.healPct)}% HP`;
+    case "killRefund":
+      return `On kill: ${seconds(m.ms)} off active cooldowns`;
+  }
+}
+
+/** Compact mechanic wording for shop cards and stat lines. */
+export function mechanicCardLabel(m: GearMechanic): string {
+  switch (m.kind) {
+    case "thorns":
+      return `${round2(m.flat)} dmg back`;
+    case "aegis":
+      return `Ignore ${m.charges ?? 1} hit${(m.charges ?? 1) === 1 ? "" : "s"}`;
+    case "spellEcho":
+      return `${round2(m.chancePct)}% casts repeat`;
+    case "execute":
+      return `${signed(m.bonusPct)}% below ${round2(m.belowPct)}% HP`;
+    case "momentum":
+      return `${signed(m.perStackPct)}% atk speed on kill`;
+    case "wallbond":
+      return `${signed(m.damagePct)}% near the wall`;
+    case "flurry":
+      return `${signed(m.perStackPct)}% atk speed on ${m.weapon} hit`;
+    case "killHeal":
+      return `${round2(m.healPct)}% HP on kill`;
+    case "killRefund":
+      return `${seconds(m.ms)} off cooldowns on kill`;
   }
 }
 

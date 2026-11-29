@@ -45,6 +45,96 @@ describe("normalizeItems", () => {
     expect(c.uniques.flamebrand!.procs[0]!.kind).toBe("dot");
   });
 
+  it("parses affix pools, triggers and mechanic effects", () => {
+    const c = normalizeItems(
+      withPatch((r) => {
+        r.generation.pools = {
+          mechanic: {
+            weightMulByRarity: { magic: 0.5, epic: 1.3 },
+            maxPerItemByRarity: { rare: 1 },
+          },
+        };
+        r.affixes.thorny = {
+          label: "Thorny",
+          position: "prefix",
+          types: ["helm"],
+          weight: 4,
+          pool: "mechanic",
+          effect: { mechanic: "thorns" },
+          tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+        };
+        r.affixes.of_harvest = {
+          label: "of Harvest",
+          position: "suffix",
+          types: ["helm"],
+          weight: 4,
+          pool: "mechanic",
+          trigger: "kill",
+          effect: { mechanic: "killHeal" },
+          tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+        };
+        r.affixes.executioner = {
+          label: "Executioner",
+          position: "prefix",
+          types: ["helm"],
+          weight: 4,
+          effect: { mechanic: { kind: "execute", belowPct: 30 } },
+          tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+        };
+      }),
+    );
+    // Omitted pool / trigger keep their hit-path defaults.
+    expect(c.affixes.tough!.pool).toBe("stat");
+    expect(c.affixes.tough!.trigger).toBe("hit");
+    expect(c.affixes.thorny!.effect).toEqual({ mechanic: { kind: "thorns" } });
+    expect(c.affixes.of_harvest!.trigger).toBe("kill");
+    expect(c.affixes.of_harvest!.effect).toEqual({
+      mechanic: { kind: "killHeal" },
+    });
+    expect(c.affixes.executioner!.effect).toEqual({
+      mechanic: { kind: "execute", belowPct: 30 },
+    });
+    expect(c.generation.pools.mechanic!.weightMulByRarity).toEqual({
+      magic: 0.5,
+      epic: 1.3,
+    });
+    expect(c.generation.pools.mechanic!.maxPerItemByRarity).toEqual({
+      rare: 1,
+    });
+  });
+
+  it("rejects a trigger that does not match its mechanic", () => {
+    const killHealOnHit = () =>
+      normalizeItems(
+        withPatch((r) => {
+          r.affixes.of_harvest = {
+            label: "of Harvest",
+            position: "suffix",
+            types: ["helm"],
+            weight: 1,
+            effect: { mechanic: "killHeal" },
+            tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+          };
+        }),
+      );
+    const thornsOnKill = () =>
+      normalizeItems(
+        withPatch((r) => {
+          r.affixes.thorny = {
+            label: "Thorny",
+            position: "suffix",
+            types: ["helm"],
+            weight: 1,
+            trigger: "kill",
+            effect: { mechanic: "thorns" },
+            tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+          };
+        }),
+      );
+    expect(killHealOnHit).toThrow(ConfigLoadError);
+    expect(thornsOnKill).toThrow(ConfigLoadError);
+  });
+
   it("defaults a missing unique note to empty and omits an unset tint", () => {
     const c = normalizeItems(
       withPatch((r) => {
