@@ -64,6 +64,18 @@ export const FLAT_STAT_IDS = [
   "critChancePct",
   /** Extra crit damage percent, added to the player base (50 \u2192 \u00d71.5). */
   "critDamagePct",
+  /** Bomb damage percent (the flask's blast, not spells in general). */
+  "bombDamagePct",
+  /** Bomb throw range percent. */
+  "bombRangePct",
+  /** Bomb blast radius percent. */
+  "bombRadiusPct",
+  /** Bomb knockback percent. */
+  "bombKnockbackPct",
+  /** Blast-spell damage percent; bombs are blast spells too. */
+  "blastDamagePct",
+  /** Damage over time and ticking area damage percent. */
+  "dotDamagePct",
 ] as const;
 export type FlatStatId = (typeof FLAT_STAT_IDS)[number];
 

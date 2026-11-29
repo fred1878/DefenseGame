@@ -706,7 +706,7 @@ Each ability entry (`abilities[]`):
 
 | Field | Meaning |
 |-------|---------|
-| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`. Unknown kinds fail the load. |
+| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`. Unknown kinds fail the load. |
 | `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`. Both stack kinds multiply by the rank. |
 | `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: most stacks that can be held at once (integer ≥ 1). |
 | `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: how long each stack lives before it expires. |
@@ -716,10 +716,20 @@ Each ability entry (`abilities[]`):
 | `stunMs` | `riposte`: stun applied by the answer. |
 | `invulnMs` | `riposteWard`: invulnerability granted when a riposte lands. |
 | `maxMultiplier` | `hangOn`: lifesteal multiplier reached near 0 HP (1 = flat, 2 = double). |
-| `multiplier` | `heavyBlow`: damage multiplier of the heavy blow itself. |
 | `knockbackPct` | `crushingBlow`: extra knockback on a heavy blow (100 = twice as far). |
 | `hpPerKill` | `bloodthirst`: current and max HP a kill adds for the rest of that fight. |
-| `powerPct` | `spellEcho`: share of the spell's power the repeat keeps (50 = half). |
+| `powerPct` | `spellEcho`: share of the spell's power the repeat keeps (50 = half). Gear and talent chances and powers are added into one roll. |
+| `chain` | `spellEcho`: `true` lets an echo roll again and echo itself (Cascade). |
+| `rampMs` | `stillness`: how long the caster must stand still to reach the full spell-damage bonus. |
+| `maxSpellDamagePct` | `stillness`: spell damage at the end of the ramp. |
+| `lightningKnockbackPct` | `stillness`: extra lightning knockback at the end of the ramp. |
+| `critDamagePct` | `combustion`: crit damage each hit that fails to crit adds; `critChancePct` is the chance it adds. Both reset on a crit. |
+| `dps` | `spellCritBurn`: burn damage a second, applied on a spell crit and lasting until the target dies. |
+| `damage` | `powderKeg`: blast damage of the keg a crit leaves behind. |
+| `fuseMs` | `powderKeg`: how long the keg waits before it detonates. |
+| `radiusWu` | `powderKeg`: blast radius of the keg. |
+| `pct` | `damageVsControlPct`: extra damage against rooted, stunned or slowed enemies; `critVsControlPct`: extra crit chance against rooted or stunned enemies. Multiplied by the node's rank. |
+| `multiplier` | `heavyBlow`: damage multiplier of the heavy blow itself; `empoweredBomb`: damage multiplier of the charged bomb. |
 
 Each requirement:
 

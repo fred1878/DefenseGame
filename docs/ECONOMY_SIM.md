@@ -148,9 +148,10 @@ Talent points come in as they do in the game (`public/data/talents.json`).
 In each town phase (and at the start of a run), every strategy spends all
 its points one rank at a time. Each rank goes to the learnable talent that
 raises its gear score the most. melee-dps, tank, sustain and wall-turtle stay
-in Blade first, ranged in Marksman, and spell-caster in Bone Choir. A strategy
-with no branch of its own spends in the two core trees (Blade and Marksman);
-the newer trees are opt-in through a profile's `talentBranches`. Talent bonuses
+in Blade first, ranged in Defender (which holds the old Marksman nodes), and
+spell-caster in Bone Choir. A strategy with no branch of its own spends in the
+two core trees (Blade and Defender); the rest are opt-in through a profile's
+`talentBranches`. Talent bonuses
 feed the same power model as gear, and `cooldownPct` divides into spell DPS.
 `--no-talents` turns this off. Each run's final ranks are on
 `RunResult.talents`. See [TALENTS.md](./TALENTS.md).
@@ -158,7 +159,9 @@ feed the same power model as gear, and `cooldownPct` divides into spell DPS.
 The model prices the talents a stat or a cycle can express: flat stats, flurry
 (melee cycle only, 60% of its cap), momentum (50%, either weapon), heavy blows
 (expected multiplier), wide arc and Sweeping Strikes (extra bodies per swing),
-Hang On (lifesteal rate) and Ironclad (below). **Not priced:** Bloodthirsty's
+Hang On (lifesteal rate) and Ironclad (below). Bombs are priced at their base
+damage; in game a blast now takes the spell damage multiplier, so a spell
+build's flasks read a little stronger here than in the model. **Not priced:** Bloodthirsty's
 HP per kill and Crushing Blow's thrown body — both depend on the shape of a
 fight rather than a per-hit number, so a Blade build reads a little weaker here
 than it is in play.

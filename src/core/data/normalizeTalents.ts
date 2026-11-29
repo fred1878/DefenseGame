@@ -63,6 +63,17 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "knockbackPct",
   "hpPerKill",
   "powerPct",
+  "chain",
+  "rampMs",
+  "maxSpellDamagePct",
+  "lightningKnockbackPct",
+  "critDamagePct",
+  "dps",
+  "damage",
+  "fuseMs",
+  "radiusWu",
+  "pct",
+  "multiplier",
 ] as const;
 export const TALENTS_REQUIREMENT_BOOT_KEYS = ["node", "minRank"] as const;
 export const TALENTS_PACT_BOOT_KEYS = [
@@ -193,7 +204,44 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
     case "bloodthirst":
       return { kind, hpPerKill: whole("hpPerKill") };
     case "spellEcho":
-      return { kind, chancePct: n("chancePct"), powerPct: n("powerPct") };
+      return {
+        kind,
+        chancePct: n("chancePct"),
+        powerPct: n("powerPct"),
+        ...(row.chain === true ? { chain: true } : {}),
+      };
+    case "stillness":
+      return {
+        kind,
+        rampMs: whole("rampMs"),
+        maxSpellDamagePct: n("maxSpellDamagePct"),
+        lightningKnockbackPct: n("lightningKnockbackPct"),
+      };
+    case "combustion":
+      return {
+        kind,
+        critChancePct: n("critChancePct"),
+        critDamagePct: n("critDamagePct"),
+      };
+    case "spellCritBurn":
+      return { kind, dps: n("dps") };
+    case "powderKeg":
+      return {
+        kind,
+        damage: n("damage"),
+        fuseMs: whole("fuseMs"),
+        radiusWu: n("radiusWu"),
+      };
+    case "damageVsControlPct":
+      return { kind, pct: n("pct") };
+    case "critVsControlPct":
+      return { kind, pct: n("pct") };
+    case "empoweredBomb":
+      return {
+        kind,
+        cooldownMs: whole("cooldownMs"),
+        multiplier: n("multiplier"),
+      };
     default:
       throw new ConfigLoadError(`Unknown talent ability "${kind}" at ${path}`);
   }

@@ -67,8 +67,35 @@ export type TalentAbility =
     }
   /** A kill adds current and max HP for the rest of the fight. */
   | { kind: "bloodthirst"; hpPerKill: number }
-  /** A cast spell may resolve a second time at `powerPct` of its power. */
-  | { kind: "spellEcho"; chancePct: number; powerPct: number };
+  /**
+   * A cast spell may resolve a second time at `powerPct` of its power. With
+   * `chain`, echoes roll again and may echo themselves.
+   */
+  | {
+      kind: "spellEcho";
+      chancePct: number;
+      powerPct: number;
+      chain?: boolean;
+    }
+  /** Standing still ramps spell damage and lightning knockback. */
+  | {
+      kind: "stillness";
+      rampMs: number;
+      maxSpellDamagePct: number;
+      lightningKnockbackPct: number;
+    }
+  /** Each hit that fails to crit banks crit chance and crit damage. */
+  | { kind: "combustion"; critChancePct: number; critDamagePct: number }
+  /** Spell crits apply a burn that lasts until the target dies. */
+  | { kind: "spellCritBurn"; dps: number }
+  /** A crit leaves a keg that detonates after `fuseMs`. */
+  | { kind: "powderKeg"; damage: number; fuseMs: number; radiusWu: number }
+  /** Extra damage against rooted, stunned or slowed enemies. */
+  | { kind: "damageVsControlPct"; pct: number }
+  /** Extra crit chance against rooted or stunned enemies. */
+  | { kind: "critVsControlPct"; pct: number }
+  /** Every `cooldownMs` the next bomb deals `multiplier` × damage. */
+  | { kind: "empoweredBomb"; cooldownMs: number; multiplier: number };
 
 /** What one rank of a node, one attunement tier or one pact rank adds. */
 export type TalentEffect = {

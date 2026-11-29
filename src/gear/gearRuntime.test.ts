@@ -20,7 +20,7 @@ import {
   gearSetWallProximity,
   gearSpellCooldownMul,
   gearSpellDamageMult,
-  gearSpellEchoPowerPct,
+  gearSpellEchoRoll,
   gearTick,
   gearUseActiveAbility,
   gearWallbondRangeWu,
@@ -208,9 +208,9 @@ describe("gearRuntime", () => {
     gearSetWallProximity(true);
     const rnd = vi.spyOn(Math, "random").mockReturnValue(0.1);
     try {
-      expect(gearSpellEchoPowerPct()).toBe(30);
+      expect(gearSpellEchoRoll()).toEqual({ powerPct: 30, chain: false });
       rnd.mockReturnValue(0.9);
-      expect(gearSpellEchoPowerPct()).toBe(0);
+      expect(gearSpellEchoRoll()).toBeNull();
     } finally {
       rnd.mockRestore();
     }

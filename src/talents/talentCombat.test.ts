@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { talentSpellEcho } from "../combat/rules/talentHooks";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 import {
   crushingBlowKnockbackMul,
@@ -10,7 +11,6 @@ import {
   resetTalentCombat,
   setTalentAbilities,
   setTalentPlayer,
-  spellEchoPowerPct,
   sweepingStrikeChance,
   talentStackBuffDefs,
   wideArcStacks,
@@ -153,11 +153,14 @@ describe("riposte", () => {
 });
 
 describe("spell echo", () => {
-  it("rolls per cast and reports the echo power", () => {
-    expect(spellEchoPowerPct(() => 0)).toBe(0);
-    install({ spellEcho: { chancePct: 20, powerPct: 50 } });
-    expect(spellEchoPowerPct(() => 0.1)).toBe(50);
-    expect(spellEchoPowerPct(() => 0.5)).toBe(0);
+  it("reports the chance and power the gear runtime rolls", () => {
+    expect(talentSpellEcho()).toBeNull();
+    install({ spellEcho: { chancePct: 20, powerPct: 50, chain: false } });
+    expect(talentSpellEcho()).toEqual({
+      chancePct: 20,
+      powerPct: 50,
+      chain: false,
+    });
   });
 });
 

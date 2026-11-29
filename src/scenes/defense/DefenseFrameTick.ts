@@ -27,6 +27,7 @@ import {
   crushingBlowKnockbackMul,
   meleeHitMultiplier,
   notePlayerHit,
+  noteTalentMovement,
 } from "../../talents/talentCombat";
 
 /** Scene services the per-frame combat ticks read (bound once in `create`). */
@@ -65,6 +66,8 @@ export function tickDefensePlayer(
   // Flurry / momentum stacks decay with time inside the gear runtime, which
   // re-applies the player's attack speed when the total changes.
   gearTick(h.scene.time.now);
+  // Static Charge ramps while the stick is still; any push resets it.
+  noteTalentMovement(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
   const wallbondWu = gearWallbondRangeWu();
   if (wallbondWu > 0) {
     const wall = wallCombatPoint(px, h.scene.registry);

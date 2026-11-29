@@ -435,219 +435,430 @@
       ]
     },
     {
-      "id": "marksman",
-      "name": "Marksman",
-      "icon": "bow",
+      "id": "destruction",
+      "name": "Destruction",
+      "icon": "flame",
       "attunement": [
         {
           "modifiers": [
             {
-              "stat": "rangedDamage",
-              "value": 2
-            }
-          ]
-        },
-        {
-          "modifiers": [
-            {
-              "stat": "attackSpeedPct",
-              "value": 4
-            }
-          ]
-        },
-        {
-          "modifiers": [
-            {
-              "stat": "damagePct",
+              "stat": "spellPowerPct",
               "value": 5
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "cooldownPct",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "blastDamagePct",
+              "value": 10
             }
           ]
         }
       ],
       "nodes": [
         {
-          "id": "steady_aim",
-          "name": "Steady Aim",
-          "icon": "target",
+          "id": "kindling",
+          "name": "Kindling",
+          "icon": "flame",
           "station": 1,
           "maxRank": 3,
-          "description": "Ranged shots deal more damage.",
+          "description": "Everything that keeps burning burns hotter.",
           "perRank": {
             "modifiers": [
               {
-                "stat": "rangedDamage",
-                "value": 2
+                "stat": "dotDamagePct",
+                "value": 5
               }
             ]
           }
         },
         {
-          "id": "keen_eye",
-          "name": "Keen Eye",
-          "icon": "eye",
+          "id": "sure_grip",
+          "name": "Sure Grip",
+          "icon": "target",
           "station": 1,
           "maxRank": 2,
-          "description": "Longer ranged reach.",
+          "description": "The throw lands where you meant, and spreads.",
           "perRank": {
             "modifiers": [
               {
-                "stat": "rangedRangePct",
-                "value": 12
-              }
-            ]
-          }
-        },
-        {
-          "id": "quick_nock",
-          "name": "Quick Nock",
-          "icon": "wind",
-          "station": 2,
-          "maxRank": 2,
-          "description": "Attack faster.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "attackSpeedPct",
-                "value": 5
-              }
-            ]
-          }
-        },
-        {
-          "id": "long_draw",
-          "name": "Long Draw",
-          "icon": "bow",
-          "station": 2,
-          "maxRank": 2,
-          "description": "Harder shots from further away.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "rangedDamage",
-                "value": 2
+                "stat": "critChancePct",
+                "value": 3
               },
               {
-                "stat": "rangedRangePct",
-                "value": 6
-              }
-            ]
-          }
-        },
-        {
-          "id": "frost_tips",
-          "name": "Frost Tips",
-          "icon": "snowflake",
-          "station": 3,
-          "group": "marksman_3",
-          "maxRank": 1,
-          "description": "Weapon hits can chill enemies.",
-          "perRank": {
-            "procs": [
+                "stat": "bombRangePct",
+                "value": 10
+              },
               {
-                "kind": "slow",
-                "chancePct": 30,
-                "slowPct": 30,
-                "ms": 1500
+                "stat": "bombRadiusPct",
+                "value": 10
               }
             ]
           }
         },
         {
-          "id": "piercing_shot",
-          "name": "Piercing Shot",
-          "icon": "arrowUp",
-          "station": 3,
-          "group": "marksman_3",
-          "maxRank": 1,
-          "description": "Heavy shots that can set enemies burning.",
+          "id": "volatile_mix",
+          "name": "Volatile Mix",
+          "icon": "droplet",
+          "station": 1,
+          "maxRank": 2,
+          "description": "The flask carries more than it should.",
           "perRank": {
             "modifiers": [
               {
-                "stat": "rangedDamage",
+                "stat": "blastDamagePct",
+                "value": 10
+              }
+            ]
+          }
+        },
+        {
+          "id": "static_charge",
+          "name": "Static Charge",
+          "icon": "zap",
+          "station": 2,
+          "maxRank": 1,
+          "description": "Stand still and the air fills with thunder.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "stillness",
+                "rampMs": 2500,
+                "maxSpellDamagePct": 100,
+                "lightningKnockbackPct": 150
+              }
+            ]
+          }
+        },
+        {
+          "id": "overcharge",
+          "name": "Overcharge",
+          "icon": "sparkles",
+          "station": 2,
+          "maxRank": 3,
+          "description": "More than the spell asked for.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "spellPowerPct",
                 "value": 5
+              }
+            ]
+          }
+        },
+        {
+          "id": "brittle",
+          "name": "Brittle",
+          "icon": "snowflake",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Cold cracks what it touches.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "value": 8,
+                "element": "frost"
+              }
+            ]
+          }
+        },
+        {
+          "id": "short_fuse",
+          "name": "Short Fuse",
+          "icon": "zap",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Less waiting, more powder.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "cooldownPct",
+                "value": 3
+              },
+              {
+                "stat": "bombDamagePct",
+                "value": 30
+              }
+            ]
+          }
+        },
+        {
+          "id": "ignite",
+          "name": "Ignite",
+          "icon": "flame",
+          "station": 3,
+          "maxRank": 1,
+          "description": "A critical spell does not stop burning.",
+          "group": "destruction_3",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "spellCritBurn",
+                "dps": 8
+              }
+            ]
+          }
+        },
+        {
+          "id": "combustion",
+          "name": "Combustion",
+          "icon": "target",
+          "station": 3,
+          "maxRank": 1,
+          "description": "Every near miss winds the next strike tighter.",
+          "group": "destruction_3",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "combustion",
+                "critChancePct": 5,
+                "critDamagePct": 10
+              }
+            ]
+          }
+        },
+        {
+          "id": "fuse_cutter",
+          "name": "Fuse Cutter",
+          "icon": "zap",
+          "station": 3,
+          "maxRank": 2,
+          "description": "Cut it short and pack it tight.",
+          "requires": [
+            {
+              "node": "short_fuse",
+              "minRank": 1
+            }
+          ],
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "bombDamagePct",
+                "value": 40
+              },
+              {
+                "stat": "bombKnockbackPct",
+                "value": 40
+              }
+            ]
+          }
+        },
+        {
+          "id": "powder_keg",
+          "name": "Powder Keg",
+          "icon": "droplet",
+          "station": 4,
+          "maxRank": 1,
+          "description": "A crit leaves something behind.",
+          "requires": [
+            {
+              "node": "combustion",
+              "minRank": 1
+            }
+          ],
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "powderKeg",
+                "damage": 30,
+                "fuseMs": 1500,
+                "radiusWu": 60
+              }
+            ]
+          }
+        },
+        {
+          "id": "chain_reaction",
+          "name": "Chain Reaction",
+          "icon": "sparkles",
+          "station": 4,
+          "maxRank": 2,
+          "description": "One cast asks for the next.",
+          "requires": [
+            {
+              "node": "overcharge",
+              "minRank": 2
+            }
+          ],
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "spellEcho",
+                "chancePct": 8,
+                "powerPct": 100
+              }
+            ]
+          }
+        },
+        {
+          "id": "shatterpoint",
+          "name": "Shatterpoint",
+          "icon": "snowflake",
+          "station": 4,
+          "maxRank": 2,
+          "description": "The cold finds the seam, and everything else finds it too.",
+          "requires": [
+            {
+              "node": "brittle",
+              "minRank": 2
+            }
+          ],
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "value": 8,
+                "element": "frost"
               }
             ],
-            "procs": [
+            "abilities": [
               {
-                "kind": "dot",
-                "flavor": "fire",
+                "kind": "damageVsControlPct",
+                "pct": 10
+              }
+            ]
+          }
+        },
+        {
+          "id": "hair_trigger",
+          "name": "Hair Trigger",
+          "icon": "zap",
+          "station": 4,
+          "maxRank": 2,
+          "description": "First, not second.",
+          "requires": [
+            {
+              "node": "sure_grip",
+              "minRank": 2
+            }
+          ],
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "critChancePct",
+                "value": 5
+              },
+              {
+                "stat": "critDamagePct",
+                "value": 10
+              },
+              {
+                "stat": "cooldownPct",
+                "value": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "deep_shatter",
+          "name": "Deep Shatter",
+          "icon": "snowflake",
+          "station": 4,
+          "maxRank": 1,
+          "description": "Held still is already broken.",
+          "requires": [
+            {
+              "node": "shatterpoint",
+              "minRank": 1
+            }
+          ],
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "critVsControlPct",
+                "pct": 50
+              }
+            ]
+          }
+        },
+        {
+          "id": "detonate",
+          "name": "Detonate",
+          "icon": "flame",
+          "station": 5,
+          "maxRank": 1,
+          "description": "Fifteen seconds of patience, one very large flask.",
+          "group": "destruction_5",
+          "requires": [
+            {
+              "node": "powder_keg",
+              "minRank": 1
+            }
+          ],
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "empoweredBomb",
+                "cooldownMs": 15000,
+                "multiplier": 4
+              }
+            ]
+          }
+        },
+        {
+          "id": "cascade",
+          "name": "Cascade",
+          "icon": "zap",
+          "station": 5,
+          "maxRank": 1,
+          "description": "It does not stop at one, and neither do the ones after.",
+          "group": "destruction_5",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "elementDamagePct",
+                "value": 12,
+                "element": "lightning"
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "spellEcho",
                 "chancePct": 15,
-                "dps": 3,
-                "ms": 2000
+                "powerPct": 150,
+                "chain": true
               }
             ]
           }
         },
         {
-          "id": "deadeye",
-          "name": "Deadeye",
-          "icon": "target",
-          "station": 4,
-          "maxRank": 2,
-          "description": "All weapon damage is increased.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "damagePct",
-                "value": 5
-              }
-            ]
-          }
-        },
-        {
-          "id": "suppressing_fire",
-          "name": "Suppressing Fire",
-          "icon": "wind",
-          "station": 4,
-          "maxRank": 2,
-          "description": "Keep shooting.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "attackSpeedPct",
-                "value": 5
-              }
-            ]
-          }
-        },
-        {
-          "id": "volley",
-          "name": "Volley",
-          "icon": "star",
+          "id": "master_artificer",
+          "name": "Master Artificer",
+          "icon": "sparkles",
           "station": 5,
-          "group": "marksman_5",
-          "maxRank": 1,
-          "description": "A relentless stream of shots.",
+          "maxRank": 3,
+          "description": "The work is never finished.",
           "perRank": {
             "modifiers": [
               {
-                "stat": "attackSpeedPct",
-                "value": 15
-              },
-              {
-                "stat": "rangedDamage",
+                "stat": "spellPowerPct",
                 "value": 6
-              }
-            ]
-          }
-        },
-        {
-          "id": "hunters_mark",
-          "name": "Hunter's Mark",
-          "icon": "eye",
-          "station": 5,
-          "group": "marksman_5",
-          "maxRank": 1,
-          "description": "Everything you see, you can reach and hurt.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "damagePct",
-                "value": 12
               },
               {
-                "stat": "rangedRangePct",
-                "value": 20
+                "stat": "cooldownPct",
+                "value": 4
+              },
+              {
+                "stat": "critChancePct",
+                "value": 3
+              },
+              {
+                "stat": "critDamagePct",
+                "value": 5
+              },
+              {
+                "stat": "bombDamagePct",
+                "value": 10
               }
             ]
           }
@@ -1056,10 +1267,12 @@
           ]
         },
         {
-          "modifiers": [
+          "procs": [
             {
-              "stat": "attackSpeedPct",
-              "value": 4
+              "kind": "slow",
+              "chancePct": 12,
+              "slowPct": 20,
+              "ms": 1000
             }
           ]
         }
@@ -1076,13 +1289,12 @@
             "procs": [
               {
                 "kind": "slow",
-                "chancePct": 15,
+                "chancePct": 18,
                 "slowPct": 20,
                 "ms": 800
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
           "id": "long_second",
@@ -1092,14 +1304,15 @@
           "maxRank": 2,
           "description": "A second stretched is a second earned.",
           "perRank": {
-            "modifiers": [
+            "procs": [
               {
-                "stat": "damagePct",
-                "value": 3
+                "kind": "slow",
+                "chancePct": 10,
+                "slowPct": 15,
+                "ms": 2500
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
           "id": "sand",
@@ -1115,8 +1328,7 @@
                 "value": 4
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
           "id": "time_well",
@@ -1133,8 +1345,7 @@
                 "ms": 600
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
           "id": "de_sync",
@@ -1144,14 +1355,14 @@
           "maxRank": 2,
           "description": "Their rhythm is not yours.",
           "perRank": {
-            "modifiers": [
+            "procs": [
               {
-                "stat": "attackSpeedPct",
-                "value": 4
+                "kind": "stun",
+                "chancePct": 6,
+                "ms": 350
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
           "id": "borrowed_hour",
@@ -1167,8 +1378,7 @@
                 "value": 5
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
           "id": "still_hour",
@@ -1184,14 +1394,14 @@
                 "value": 8
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
           "id": "stutter",
           "name": "Stutter",
           "icon": "zap",
           "station": 3,
+          "group": "kairos_3",
           "maxRank": 1,
           "description": "Their swing never finishes.",
           "perRank": {
@@ -1202,15 +1412,14 @@
                 "ms": 400
               }
             ]
-          },
-          "requires": [],
-          "group": "kairos_3"
+          }
         },
         {
           "id": "drift",
           "name": "Drift",
           "icon": "wind",
           "station": 3,
+          "group": "kairos_3",
           "maxRank": 1,
           "description": "You are already elsewhere.",
           "perRank": {
@@ -1220,9 +1429,7 @@
                 "value": 8
               }
             ]
-          },
-          "requires": [],
-          "group": "kairos_3"
+          }
         },
         {
           "id": "echo_step",
@@ -1230,20 +1437,17 @@
           "icon": "link",
           "station": 3,
           "maxRank": 2,
-          "description": "Two of you arrive.",
+          "description": "Two of you arrive; they meet the first one.",
           "perRank": {
-            "modifiers": [
+            "procs": [
               {
-                "stat": "damagePct",
-                "value": 3
-              },
-              {
-                "stat": "attackSpeedPct",
-                "value": 3
+                "kind": "slow",
+                "chancePct": 20,
+                "slowPct": 25,
+                "ms": 1200
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
           "id": "sandglass",
@@ -1319,10 +1523,11 @@
           "maxRank": 2,
           "description": "The right moment pays its debt.",
           "perRank": {
-            "modifiers": [
+            "procs": [
               {
-                "stat": "spellPowerPct",
-                "value": 5
+                "kind": "stun",
+                "chancePct": 8,
+                "ms": 500
               }
             ]
           },
@@ -1341,10 +1546,12 @@
           "maxRank": 1,
           "description": "One frame, taken back.",
           "perRank": {
-            "modifiers": [
+            "procs": [
               {
-                "stat": "attackSpeedPct",
-                "value": 6
+                "kind": "slow",
+                "chancePct": 25,
+                "slowPct": 30,
+                "ms": 700
               }
             ]
           },
@@ -1360,6 +1567,7 @@
           "name": "Rewind",
           "icon": "refresh",
           "station": 5,
+          "group": "kairos_5",
           "maxRank": 1,
           "description": "The night gives the last three seconds back.",
           "perRank": {
@@ -1373,15 +1581,14 @@
                 "value": 2
               }
             ]
-          },
-          "requires": [],
-          "group": "kairos_5"
+          }
         },
         {
           "id": "stopped_clock",
           "name": "Stopped Clock",
           "icon": "target",
           "station": 5,
+          "group": "kairos_5",
           "maxRank": 1,
           "description": "The whole wave waits.",
           "perRank": {
@@ -1392,9 +1599,7 @@
                 "ms": 700
               }
             ]
-          },
-          "requires": [],
-          "group": "kairos_5"
+          }
         },
         {
           "id": "due_time",
@@ -1408,15 +1613,9 @@
               {
                 "stat": "cooldownPct",
                 "value": 3
-              },
-              {
-                "stat": "damagePct",
-                "value": 3
               }
             ]
-          },
-          "requires": [],
-          "attunement": 0
+          }
         }
       ]
     },
@@ -2194,7 +2393,15 @@
         {
           "modifiers": [
             {
-              "stat": "armour",
+              "stat": "rangedDamage",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "modifiers": [
+            {
+              "stat": "attackSpeedPct",
               "value": 4
             }
           ]
@@ -2202,21 +2409,201 @@
         {
           "modifiers": [
             {
-              "stat": "maxHp",
-              "value": 10
-            }
-          ]
-        },
-        {
-          "modifiers": [
-            {
-              "stat": "flatDamageReduction",
-              "value": 1
+              "stat": "damagePct",
+              "value": 5
             }
           ]
         }
       ],
-      "nodes": []
+      "nodes": [
+        {
+          "id": "steady_aim",
+          "name": "Steady Aim",
+          "icon": "target",
+          "station": 1,
+          "maxRank": 3,
+          "description": "Ranged shots deal more damage.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "rangedDamage",
+                "value": 2
+              }
+            ]
+          }
+        },
+        {
+          "id": "keen_eye",
+          "name": "Keen Eye",
+          "icon": "eye",
+          "station": 1,
+          "maxRank": 2,
+          "description": "Longer ranged reach.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "rangedRangePct",
+                "value": 12
+              }
+            ]
+          }
+        },
+        {
+          "id": "quick_nock",
+          "name": "Quick Nock",
+          "icon": "wind",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Attack faster.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 5
+              }
+            ]
+          }
+        },
+        {
+          "id": "long_draw",
+          "name": "Long Draw",
+          "icon": "bow",
+          "station": 2,
+          "maxRank": 2,
+          "description": "Harder shots from further away.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "rangedDamage",
+                "value": 2
+              },
+              {
+                "stat": "rangedRangePct",
+                "value": 6
+              }
+            ]
+          }
+        },
+        {
+          "id": "frost_tips",
+          "name": "Frost Tips",
+          "icon": "snowflake",
+          "station": 3,
+          "group": "defender_3",
+          "maxRank": 1,
+          "description": "Weapon hits can chill enemies.",
+          "perRank": {
+            "procs": [
+              {
+                "kind": "slow",
+                "chancePct": 30,
+                "slowPct": 30,
+                "ms": 1500
+              }
+            ]
+          }
+        },
+        {
+          "id": "piercing_shot",
+          "name": "Piercing Shot",
+          "icon": "arrowUp",
+          "station": 3,
+          "group": "defender_3",
+          "maxRank": 1,
+          "description": "Heavy shots that can set enemies burning.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "rangedDamage",
+                "value": 5
+              }
+            ],
+            "procs": [
+              {
+                "kind": "dot",
+                "flavor": "fire",
+                "chancePct": 15,
+                "dps": 3,
+                "ms": 2000
+              }
+            ]
+          }
+        },
+        {
+          "id": "deadeye",
+          "name": "Deadeye",
+          "icon": "target",
+          "station": 4,
+          "maxRank": 2,
+          "description": "All weapon damage is increased.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "damagePct",
+                "value": 5
+              }
+            ]
+          }
+        },
+        {
+          "id": "suppressing_fire",
+          "name": "Suppressing Fire",
+          "icon": "wind",
+          "station": 4,
+          "maxRank": 2,
+          "description": "Keep shooting.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 5
+              }
+            ]
+          }
+        },
+        {
+          "id": "volley",
+          "name": "Volley",
+          "icon": "star",
+          "station": 5,
+          "group": "defender_5",
+          "maxRank": 1,
+          "description": "A relentless stream of shots.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "attackSpeedPct",
+                "value": 15
+              },
+              {
+                "stat": "rangedDamage",
+                "value": 6
+              }
+            ]
+          }
+        },
+        {
+          "id": "hunters_mark",
+          "name": "Hunter's Mark",
+          "icon": "eye",
+          "station": 5,
+          "group": "defender_5",
+          "maxRank": 1,
+          "description": "Everything you see, you can reach and hurt.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "damagePct",
+                "value": 12
+              },
+              {
+                "stat": "rangedRangePct",
+                "value": 20
+              }
+            ]
+          }
+        }
+      ]
     }
   ],
   "pacts": [
@@ -2226,7 +2613,7 @@
       "icon": "wind",
       "trees": [
         "blade",
-        "marksman"
+        "destruction"
       ],
       "ranks": [
         {
@@ -2240,20 +2627,20 @@
         {
           "modifiers": [
             {
-              "stat": "damagePct",
-              "value": 4
+              "stat": "spellPowerPct",
+              "value": 3
             }
           ]
         },
         {
           "modifiers": [
             {
-              "stat": "damagePct",
+              "stat": "attackSpeedPct",
               "value": 6
             },
             {
-              "stat": "attackSpeedPct",
-              "value": 8
+              "stat": "spellPowerPct",
+              "value": 5
             }
           ]
         }
@@ -2459,19 +2846,19 @@
       ]
     },
     {
-      "id": "bone_arrows",
-      "name": "Bone Arrows",
-      "icon": "bow",
+      "id": "grave_fire",
+      "name": "Grave Fire",
+      "icon": "flame",
       "trees": [
-        "marksman",
+        "destruction",
         "bonechoir"
       ],
       "ranks": [
         {
           "modifiers": [
             {
-              "stat": "rangedDamage",
-              "value": 2
+              "stat": "spellPowerPct",
+              "value": 3
             }
           ]
         },
@@ -2480,20 +2867,20 @@
             {
               "stat": "elementDamagePct",
               "value": 12,
-              "element": "frost"
+              "element": "fire"
             }
           ]
         },
         {
           "modifiers": [
             {
-              "stat": "rangedDamage",
-              "value": 4
+              "stat": "spellPowerPct",
+              "value": 5
             },
             {
               "stat": "elementDamagePct",
               "value": 10,
-              "element": "frost"
+              "element": "fire"
             }
           ]
         }
@@ -2504,15 +2891,15 @@
       "name": "Bullet Time",
       "icon": "refresh",
       "trees": [
-        "marksman",
+        "destruction",
         "kairos"
       ],
       "ranks": [
         {
           "modifiers": [
             {
-              "stat": "attackSpeedPct",
-              "value": 5
+              "stat": "spellPowerPct",
+              "value": 4
             }
           ]
         },
@@ -2529,12 +2916,12 @@
         {
           "modifiers": [
             {
-              "stat": "attackSpeedPct",
+              "stat": "spellPowerPct",
               "value": 8
             },
             {
-              "stat": "rangedRangePct",
-              "value": 6
+              "stat": "cooldownPct",
+              "value": 4
             }
           ]
         }
@@ -2545,7 +2932,7 @@
       "name": "Long Odds",
       "icon": "star",
       "trees": [
-        "marksman",
+        "destruction",
         "wager"
       ],
       "ranks": [
@@ -2572,19 +2959,19 @@
               "value": 5
             },
             {
-              "stat": "rangedDamage",
-              "value": 3
+              "stat": "spellPowerPct",
+              "value": 4
             }
           ]
         }
       ]
     },
     {
-      "id": "last_quiver",
-      "name": "Last Quiver",
-      "icon": "bow",
+      "id": "last_ember",
+      "name": "Last Ember",
+      "icon": "flame",
       "trees": [
-        "marksman",
+        "destruction",
         "survivor"
       ],
       "ranks": [
@@ -2599,7 +2986,7 @@
         {
           "modifiers": [
             {
-              "stat": "rangedDamage",
+              "stat": "spellPowerPct",
               "value": 3
             },
             {
@@ -2615,8 +3002,8 @@
               "value": 10
             },
             {
-              "stat": "attackSpeedPct",
-              "value": 5
+              "stat": "spellPowerPct",
+              "value": 6
             }
           ]
         }
@@ -2627,22 +3014,26 @@
       "name": "Wall Watch",
       "icon": "eye",
       "trees": [
-        "marksman",
+        "destruction",
         "defender"
       ],
       "ranks": [
         {
           "modifiers": [
             {
-              "stat": "rangedRangePct",
-              "value": 8
+              "stat": "armour",
+              "value": 4
             }
           ]
         },
         {
           "modifiers": [
             {
-              "stat": "rangedDamage",
+              "stat": "spellPowerPct",
+              "value": 4
+            },
+            {
+              "stat": "armour",
               "value": 3
             }
           ]
@@ -2650,7 +3041,7 @@
         {
           "modifiers": [
             {
-              "stat": "rangedDamage",
+              "stat": "spellPowerPct",
               "value": 5
             },
             {

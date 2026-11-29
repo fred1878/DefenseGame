@@ -44,6 +44,12 @@ export const FLAT_STAT_LABELS: Record<
   meleeRangePct: { label: "Melee range", pct: true },
   flatDamageReduction: { label: "Damage reduction", pct: false },
   cooldownPct: { label: "Spell cooldowns", pct: true },
+  bombDamagePct: { label: "Bomb damage", pct: true },
+  bombRangePct: { label: "Bomb range", pct: true },
+  bombRadiusPct: { label: "Bomb radius", pct: true },
+  bombKnockbackPct: { label: "Bomb knockback", pct: true },
+  blastDamagePct: { label: "Blast damage", pct: true },
+  dotDamagePct: { label: "Damage over time", pct: true },
 };
 
 const TYPE_LABELS: Record<ItemType, string> = {

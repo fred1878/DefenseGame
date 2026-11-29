@@ -22,6 +22,27 @@ let riposteArmedUntil = 0;
 let riposteCooldownUntil = 0;
 /** The player a Bloodthirsty kill grants HP to (set by the defense scene). */
 let playerRef: Damageable | null = null;
+/** Combustion stacks: hits that could crit and did not, since the last crit. */
+let nonCritStacks = 0;
+/** Last clock the scene reported, for the stillness ramp. */
+let nowMs = 0;
+/** When the player last moved (0 = not tracked yet). */
+let stillSince = 0;
+
+export type TalentControlStatus = {
+  rooted: boolean;
+  stunned: boolean;
+  slowed: boolean;
+};
+
+/** Scene behaviour the talent runtime cannot reach itself (null before/after a night). */
+export type TalentSceneHooks = {
+  controlStatus: (enemyId: string) => TalentControlStatus;
+  spawnKeg: (targetId: string) => void;
+  applyBurn: (targetId: string, dps: number) => void;
+};
+
+let sceneHooks: TalentSceneHooks | null = null;
 
 /** Install the learned talents' behaviours; clears any live combat state. */
 export function setTalentAbilities(next: TalentAbilities): void {
@@ -32,7 +53,14 @@ export function setTalentAbilities(next: TalentAbilities): void {
   setTalentHooks({
     lifestealScale: lifestealMultiplier,
     onEnemyKilled: noteTalentKill,
-    spellEchoPowerPct,
+    spellEcho: () => abilities.spellEcho,
+    spellDamageMult: stillnessSpellDamageMult,
+    lightningKnockbackPct: stillnessLightningKnockbackPct,
+    critChanceBonusPct: critChanceBonus,
+    critDamageBonusPct: critDamageBonus,
+    onPlayerCrit: noteCrit,
+    onPlayerNonCrit: noteNonCrit,
+    damageDealtMult: damageAgainstControlled,
   });
 }
 
@@ -71,11 +99,25 @@ export function setTalentPlayer(player: Damageable | null): void {
   playerRef = player;
 }
 
+/** Install the scene hooks for one night (null on teardown). */
+export function setTalentSceneHooks(next: TalentSceneHooks | null): void {
+  sceneHooks = next;
+}
+
+/** Scene hook: report whether the player moved this frame. */
+export function noteTalentMovement(now: number, moving: boolean): void {
+  nowMs = now;
+  if (moving || stillSince <= 0) stillSince = now;
+}
+
 export function resetTalentCombat(): void {
   stackTimes = [];
   heavyLanded = false;
   riposteArmedUntil = 0;
   riposteCooldownUntil = 0;
+  nonCritStacks = 0;
+  stillSince = 0;
+  nowMs = 0;
 }
 
 function pruneStacks(now: number): void {
@@ -164,14 +206,76 @@ export function noteTalentKill(_now: number): void {
   player.onHealed?.(thirst.hpPerKill);
 }
 
-/**
- * Echo power for a cast from the learned talents: 0 when the roll fails or no
- * echo talent is learned, otherwise the percent of power the repeat keeps.
- */
-export function spellEchoPowerPct(rng: () => number = Math.random): number {
-  const echo = abilities.spellEcho;
-  if (!echo || echo.chancePct <= 0) return 0;
-  return rng() * 100 < echo.chancePct ? echo.powerPct : 0;
+/** 0..1: how far the stillness ramp has built since the player last moved. */
+function stillnessRamp(): number {
+  const still = abilities.stillness;
+  if (!still || stillSince <= 0 || still.rampMs <= 0) return 0;
+  return Math.min(1, Math.max(0, (nowMs - stillSince) / still.rampMs));
+}
+
+function stillnessSpellDamageMult(): number {
+  const still = abilities.stillness;
+  return still ? 1 + (stillnessRamp() * still.maxSpellDamagePct) / 100 : 1;
+}
+
+function stillnessLightningKnockbackPct(): number {
+  const still = abilities.stillness;
+  return still ? stillnessRamp() * still.lightningKnockbackPct : 0;
+}
+
+function controlOf(enemyId: string): TalentControlStatus | null {
+  return sceneHooks ? sceneHooks.controlStatus(enemyId) : null;
+}
+
+function isControlled(enemyId: string): boolean {
+  const s = controlOf(enemyId);
+  return s !== null && (s.rooted || s.stunned || s.slowed);
+}
+
+function isHardControlled(enemyId: string): boolean {
+  const s = controlOf(enemyId);
+  return s !== null && (s.rooted || s.stunned);
+}
+
+function critChanceBonus(targetId: string): number {
+  const comb = abilities.combustion;
+  let bonus = comb ? nonCritStacks * comb.critChancePct : 0;
+  if (abilities.critVsControlPct > 0 && isHardControlled(targetId)) {
+    bonus += abilities.critVsControlPct;
+  }
+  return bonus;
+}
+
+function critDamageBonus(): number {
+  const comb = abilities.combustion;
+  return comb ? nonCritStacks * comb.critDamagePct : 0;
+}
+
+/** A hit that names a spell id (not a weapon swing, shot or gear proc). */
+function isSpellSource(source?: string): boolean {
+  return (
+    source !== undefined &&
+    source !== "melee" &&
+    source !== "ranged" &&
+    source !== "proc" &&
+    source !== "thorns"
+  );
+}
+
+function noteCrit(targetId: string, source?: string): void {
+  if (abilities.combustion) nonCritStacks = 0;
+  if (abilities.powderKeg) sceneHooks?.spawnKeg(targetId);
+  const burn = abilities.spellCritBurn;
+  if (burn && isSpellSource(source)) sceneHooks?.applyBurn(targetId, burn.dps);
+}
+
+function noteNonCrit(): void {
+  if (abilities.combustion) nonCritStacks += 1;
+}
+
+function damageAgainstControlled(targetId: string): number {
+  const pct = abilities.damageVsControlPct;
+  return pct > 0 && isControlled(targetId) ? 1 + pct / 100 : 1;
 }
 
 /** "Sweeping Strikes" chance for this build (0 = off). */

@@ -8,8 +8,10 @@ import { applySaveLoadout } from "../talents/talentRuntime";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
 import {
   gearActiveCooldownRemaining,
+  gearBombDamageMult,
   gearFlushThorns,
   gearNoteWeaponHit,
+  gearSpellDamageMult,
   gearUseActiveAbility,
   setGearEnemyLookup,
 } from "../gear/gearRuntime";
@@ -18,7 +20,16 @@ import {
   applyTalentWeaponHit,
   clearCrushingBlows,
 } from "./defense/talentWeaponHits";
-import { setTalentPlayer } from "../talents/talentCombat";
+import {
+  setTalentPlayer,
+  setTalentSceneHooks,
+  talentCombatAbilities,
+} from "../talents/talentCombat";
+import { applySpellBlastAt } from "../combat/rules/SpellEffects";
+import { dotDamageMult } from "../combat/rules/dotDamage";
+import { COMBAT_FX_TEXTURE } from "../content/assets";
+import type { SpellDefinition } from "../content/spells";
+import { DEFENSE_RENDER_DEPTH } from "../config/renderDepth";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
 import { worldUnit } from "../config/worldScale";
 import { DefenseConsumables } from "./defense/DefenseConsumables";
@@ -161,6 +172,7 @@ export class DefenseScene extends Phaser.Scene {
     clearInputModalities(this);
     setGearEnemyLookup(null);
     setTalentPlayer(null);
+    setTalentSceneHooks(null);
     clearCrushingBlows();
     this.activeAbilityBtn?.destroy();
     this.activeAbilityBtn = null;
@@ -306,14 +318,26 @@ export class DefenseScene extends Phaser.Scene {
     });
     this.run.player = world.player;
     setTalentPlayer(world.player.damageable);
+    setTalentSceneHooks({
+      controlStatus: (id) => ({
+        rooted: this.run.enemySpellStatus.isRooted(id),
+        stunned: this.run.enemySpellStatus.isStunned(id),
+        slowed: this.run.enemySpellStatus.isSlowed(id),
+      }),
+      spawnKeg: (targetId) => this.spawnPowderKeg(targetId),
+      applyBurn: (targetId, dps) => this.applyIgnite(targetId, dps),
+    });
     this.run.playerInvulnMs = world.playerInvulnMs;
     this.run.obstacleBlockers = world.obstacleBlockers;
     this.run.obstacleGroup = world.obstacleGroup;
     this.enemyGroup = world.enemyGroup;
     // Enemy shells are retired on death and pooled as `filterDeadEnemies`
     // removes them, so a listed enemy is never handed to a new spawn.
-    this.run.onEnemyRemoved = (enemy) =>
+    this.run.onEnemyRemoved = (enemy) => {
+      // Ignite can leave a permanent burn behind; do not keep it for a shell.
+      this.run.enemySpellStatus.clear(enemy.id);
       poolDefenseEnemy(this.enemySpawnerHost(), enemy);
+    };
     bindPlayerObstacleCorrection(
       this,
       () => this.run.player,
@@ -496,6 +520,7 @@ export class DefenseScene extends Phaser.Scene {
     const living = this.run.enemies.length;
     this.run.spellBar.refreshCooldownOverlays();
     this.activeAbilityBtn?.refresh(gearActiveCooldownRemaining(this.time.now));
+    this.consumables?.update(this.time.now);
     this.consumables?.refresh();
     if (!this.run.nightEnded) this.refreshHudText(living);
 
@@ -533,6 +558,76 @@ export class DefenseScene extends Phaser.Scene {
       spawned: this.waveProgress.spawned,
       spawnTotal: this.waveProgress.total,
     });
+  }
+
+  /** Powder Keg: a crit leaves a keg that blows after its fuse. */
+  private spawnPowderKeg(targetId: string): void {
+    const keg = talentCombatAbilities().powderKeg;
+    if (!keg) return;
+    const target = this.run.enemyTargetCache.find((e) => e.id === targetId);
+    if (!target) return;
+    const x = target.x;
+    const y = target.y;
+    const def: SpellDefinition = {
+      id: "powder_keg",
+      name: "Powder Keg",
+      shortLabel: "Powder Keg",
+      mechanicType: "blast",
+      castableInDefense: false,
+      implementationPhase: 0,
+      cooldownMs: 0,
+      channelMs: 0,
+      baseDamage: keg.damage,
+      blastRadiusWu: keg.radiusWu,
+      blastKnockbackWu: 0,
+      damageFlavor: "fire",
+      onHit: {},
+      iconFile: "",
+    };
+    let sprite: Phaser.GameObjects.Image | null = null;
+    if (this.textures.exists(COMBAT_FX_TEXTURE.spellPowderKeg)) {
+      sprite = this.add
+        .image(x, y, COMBAT_FX_TEXTURE.spellPowderKeg)
+        .setDepth(DEFENSE_RENDER_DEPTH.projectile)
+        .setScale(2);
+      this.registerWorldDraw(sprite);
+      this.tweens.add({
+        targets: sprite,
+        scale: 2.25,
+        duration: 180,
+        yoyo: true,
+        repeat: -1,
+      });
+    }
+    this.time.delayedCall(keg.fuseMs, () => {
+      sprite?.destroy();
+      if (this.run.nightEnded) return;
+      applySpellBlastAt(
+        this,
+        x,
+        y,
+        def,
+        this.enemyTargets(),
+        gearSpellDamageMult(def) * gearBombDamageMult(),
+        this.run.enemySpellStatus,
+      );
+      this.combat.flashNova(x, y, this.wu(keg.radiusWu), {
+        blastTextureKey: COMBAT_FX_TEXTURE.spellFireNova,
+      });
+    });
+  }
+
+  /** Ignite: a spell crit burns until the target dies. */
+  private applyIgnite(targetId: string, dps: number): void {
+    const status = this.run.enemySpellStatus;
+    if (!this.run.enemies.some((e) => e.id === targetId)) return;
+    status.applyDot(
+      targetId,
+      dps * dotDamageMult(),
+      Number.MAX_SAFE_INTEGER,
+      "fire",
+      "ignite",
+    );
   }
 
   /** Tap-to-use gear ability (rally: heal + attack speed). */

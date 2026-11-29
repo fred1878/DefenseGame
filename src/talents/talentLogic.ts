@@ -376,7 +376,18 @@ export type TalentAbilities = {
   crushingBlow: { knockbackPct: number } | null;
   momentum: { pctPerStack: number; maxStacks: number; ms: number } | null;
   bloodthirst: { hpPerKill: number } | null;
-  spellEcho: { chancePct: number; powerPct: number } | null;
+  spellEcho: { chancePct: number; powerPct: number; chain: boolean } | null;
+  stillness: {
+    rampMs: number;
+    maxSpellDamagePct: number;
+    lightningKnockbackPct: number;
+  } | null;
+  combustion: { critChancePct: number; critDamagePct: number } | null;
+  spellCritBurn: { dps: number } | null;
+  powderKeg: { damage: number; fuseMs: number; radiusWu: number } | null;
+  damageVsControlPct: number;
+  critVsControlPct: number;
+  empoweredBomb: { cooldownMs: number; multiplier: number } | null;
 };
 
 /** Nothing learned: every behaviour off. */
@@ -393,6 +404,13 @@ export function emptyAbilities(): TalentAbilities {
     momentum: null,
     bloodthirst: null,
     spellEcho: null,
+    stillness: null,
+    combustion: null,
+    spellCritBurn: null,
+    powderKeg: null,
+    damageVsControlPct: 0,
+    critVsControlPct: 0,
+    empoweredBomb: null,
   };
 }
 
@@ -410,12 +428,62 @@ export function abilityAtRank(
     case "flurryStacks":
     case "momentumStacks":
       return { ...ability, pctPerStack: ability.pctPerStack * rank };
+    case "damageVsControlPct":
+    case "critVsControlPct":
+      return { ...ability, pct: ability.pct * rank };
     default:
       return ability;
   }
 }
 
+/** Destruction's stateful behaviours; true when `a` was one of them. */
+function addDestructionAbility(
+  out: TalentAbilities,
+  a: TalentAbility,
+): boolean {
+  switch (a.kind) {
+    case "stillness":
+      out.stillness = {
+        rampMs: a.rampMs,
+        maxSpellDamagePct: a.maxSpellDamagePct,
+        lightningKnockbackPct: a.lightningKnockbackPct,
+      };
+      return true;
+    case "combustion":
+      out.combustion = {
+        critChancePct: a.critChancePct,
+        critDamagePct: a.critDamagePct,
+      };
+      return true;
+    case "spellCritBurn":
+      out.spellCritBurn = { dps: a.dps };
+      return true;
+    case "powderKeg":
+      out.powderKeg = {
+        damage: a.damage,
+        fuseMs: a.fuseMs,
+        radiusWu: a.radiusWu,
+      };
+      return true;
+    case "damageVsControlPct":
+      out.damageVsControlPct = a.pct;
+      return true;
+    case "critVsControlPct":
+      out.critVsControlPct = a.pct;
+      return true;
+    case "empoweredBomb":
+      out.empoweredBomb = {
+        cooldownMs: a.cooldownMs,
+        multiplier: a.multiplier,
+      };
+      return true;
+    default:
+      return false;
+  }
+}
+
 function addAbility(out: TalentAbilities, a: TalentAbility): void {
+  if (addDestructionAbility(out, a)) return;
   switch (a.kind) {
     case "wideArcStacks": {
       const cur = out.wideArc;
@@ -498,6 +566,7 @@ function addAbility(out: TalentAbilities, a: TalentAbility): void {
       out.spellEcho = {
         chancePct: Math.min(100, (out.spellEcho?.chancePct ?? 0) + a.chancePct),
         powerPct: (out.spellEcho?.powerPct ?? 0) + a.powerPct,
+        chain: (out.spellEcho?.chain ?? false) || a.chain === true,
       };
       return;
   }

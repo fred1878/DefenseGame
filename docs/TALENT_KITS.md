@@ -9,28 +9,31 @@ written plan instead of a screenshot. Kairos is the first kit.
 
 | Area | State |
 |------|-------|
-| Trees | Seven in `public/data/talents.json`: Blade 18 nodes, Marksman 10, Bone Choir 18, Kairos 18, Wager 18, Survivor 18, Defender 0. Sorcery is gone |
-| Defender | Empty stub on purpose: `SOON` chip, "In progress" card, no `LEARN`, no node taps. `normalizeTalents` now allows a tree with no nodes for exactly this case |
+| Trees | Seven in `public/data/talents.json`: Blade 18 nodes, Destruction 18, Bone Choir 18, Kairos 18, Wager 18, Survivor 18, Defender 10. Sorcery and Marksman are gone |
+| Defender | Holds the ten ranged nodes from the retired Marksman tree (same ids, pick-one groups renamed `defender_*`) until its own kit is written. The empty-tree stub path stays in the panel and the normalizer for a future tree with no nodes |
+| Destruction | New tree in Marksman's slot: spell power, element damage, crit and cooldowns. Bombs now blast through `gearSpellDamageMult`, so spell power and element damage lift the flasks too — the one behaviour change beyond data this pass |
 | Pacts | All 21 pairs of the seven trees, same 3 / 6 / 10 ladder, drawn on the ring as 21 chords with gems on two staggered inner rings (0.72 / 0.42) so none covers a rim label |
-| Panel | Seven-chip bar with `fitText` (names still truncate to `Marks…` / `Bone Ch…` / `Defend…` at seven wide), node labels fitted to the gap to their nearest neighbour in the same row, `stubSheet()` for Defender |
-| Vocabulary | The four new trees use only what the engine already prices: stat modifiers, slow/stun/crit procs, `flatDamageReduction`. Every node does what its text says today; no node promises a system that does not exist |
-| Sim | `spell-caster` spends in Bone Choir; a profile with no `talentBranches` spends in the core trees (Blade, Marksman), so the generic profiles keep measuring what they are named for |
+| Panel | Seven-chip bar with `fitText` (names still truncate at seven wide), node labels fitted to the gap to their nearest neighbour in the same row, `stubSheet()` kept for a tree that ships with no nodes |
+| Vocabulary | Every tree uses the shared stat/proc vocabulary; Destruction also uses its own abilities (`stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, chaining `spellEcho`), all implemented in `talentCombat`, `gearRuntime`, `DamageSystem` and `DefenseConsumables` |
+| Sim | `ranged` spends in Defender (where its nodes live) and `spell-caster` in Bone Choir; a profile with no `talentBranches` spends in the core trees (Blade, Defender), so the generic profiles keep measuring what they are named for |
 | Docs | `TALENTS.md` rewritten (seven-tree intro, per-tree station tables, 21-row pact table, sim paragraph); `ECONOMY_SIM.md` updated for the Bone Choir caster and the core-tree fallback |
 
-Blade and Marksman are the two trees whose kits already exist
-(`src/talents/talentCombat.ts`): wide-arc stacks, sweeping strikes, riposte and
-its ward, hang on, heavy blow, flurry and momentum stacks, crushing blow,
-bloodthirst, plus `spellEcho` for casts. The four new trees carry no
-`abilities` yet — their nodes are stats and procs only.
+Blade and Destruction have combat kits (`src/talents/talentCombat.ts`).
+Blade: wide-arc stacks, sweeping strikes, riposte and its ward, hang on, heavy
+blow, flurry and momentum stacks, crushing blow, bloodthirst. Destruction:
+stillness ramp, Combustion stacks, Ignite burn, Powder Keg on crit, damage and
+crit against controlled enemies, Detonate's bomb charge, and the echo roll
+shared with gear. Bone Choir, Kairos, Wager, Survivor and Defender are stats
+and procs only for now.
 
-**Ground rule for the kit pass:** a node keeps its id, name, station, rank
-count and chains. The pass adds `abilities` to nodes that already exist (and,
-where a behaviour needs data, a new `TalentAbility` kind in
-`src/talents/talentTypes.ts`), so saved builds stay valid and the tree boards
-do not move. Anything that changes what a node *does* gets its table row in
-`TALENTS.md` updated in the same change.
+**Ground rule for the kit pass:** outside Destruction, a node keeps its id,
+name, station, rank count and chains. Destruction was rebuilt from scratch in
+v3 (new ids, ranks and prerequisites) because nothing was shipped; a save with
+retired Destruction ids has that tree refunded by the normal load-time safety.
+Anything that changes what a node *does* gets its table row in `TALENTS.md`
+updated in the same change.
 
-## Kairos — tempo and the battlefield's clock
+## Kairos — slow, stun and the Rewind capstone
 
 **Approved scope: time control with a Rewind capstone.** That is the whole of
 the approval. Kairos keeps slows and stuns as its vocabulary, its nodes keep
@@ -49,27 +52,27 @@ this pass tunes.
 
 | Node | Station | Today | Kit |
 |------|---------|-------|-----|
-| Slowglass | I | 15% slow 20% / 0.8 s per rank | Keep the proc; Kairos slows sharing duration (not strength) with Bullet Time's is a proposal |
-| Long Second | I | +3% damage | Stat only; the "stretched second" reads through Rewind |
+| Slowglass | I | 18% slow 20% / 0.8 s per rank | Keep the proc; Kairos slows sharing duration (not strength) with Bullet Time's is a proposal |
+| Long Second | I | 10% slow 15% / 2.5 s per rank | Keep the long slow; it is the tree's wide, weak control |
 | Sand | I | +4% move speed | Stat only |
 | Time Well | II | 10% stun 0.6 s per rank | Keep the proc |
-| De-sync | II | +4% attack speed | Stat only |
+| De-sync | II | 6% stun 0.35 s per rank | Keep the short interrupt |
 | Borrowed Hour | II | +5% attack speed | Stat only today; the kit's attack-speed loan is a follow-up, not this pass |
 | Still Hour | II | +8 max HP | Stat only |
 | Stutter | III | 20% stun 0.4 s | Keep the proc |
 | Drift | III | +8% move speed | Stat only; pick-one against Stutter stays control-vs-pace |
-| Echo Step | III | +3% damage, +3% attack speed | Stat only |
+| Echo Step | III | 20% slow 25% / 1.2 s per rank | Keep the proc |
 | Sandglass | IV | −4% cooldowns per rank | Stat only; chains from Slowglass 2 |
 | Second Chance | IV | +12 max HP | **Behaviour (proposed):** refuses the player's first death of the night — the blow is survived instead of landing, plus a short ward. Would reuse the same one-shot guard Survivor's Cheat Death wants; the survival floor and ward length are drafts |
 | Still Field | IV | +1 flat damage reduction per rank | **Behaviour (proposed):** the flat reduction is larger while the player has stood still briefly (standing is already a first-class state in the defense scene, and it also gates the whole spell bar) |
-| Kairos' Due | IV | +5% spell power per rank | Stat only; chains from Long Second 2 |
-| Stolen Frame | IV | +6% attack speed | Stat only |
+| Kairos' Due | IV | 8% stun 0.5 s per rank | Keep the proc; chains from Long Second 2 |
+| Stolen Frame | IV | 25% slow 30% / 0.7 s | Keep the heavy short slow; chains from De-sync 2 |
 | Rewind | V | +15 max HP, +2 flat reduction | **Behaviour (capstone, the approved part):** the night gives the last moment back instead of ending — the player's recent history is restored and the death refused, once per night. Whether that restores health only or health and position is a draft question |
 | Stopped Clock | V | 25% stun 0.7 s | **Behaviour (proposed, capstone):** on a timer the wave stops — nearby enemies are stunned and their projectiles hang with them. Pick-one against Rewind |
-| Due Time | V | −3% cooldowns, +3% damage per rank | Stat only |
+| Due Time | V | −3% cooldowns per rank | Stat only |
 
-Attunement stays as shipped: I +4% move speed, II −3% cooldowns, III +4%
-attack speed.
+Attunement as shipped: I +4% move speed, II −3% cooldowns, III a 12% slow
+20% / 1 s proc.
 
 ### Draft tuning (not approved)
 
@@ -153,8 +156,9 @@ Each already has the stat skeleton in `talents.json`.
   capstones). The kit adds the thing the reduction is paid for: Cheat Death
   becomes the shared refuse-death guard, and Hold the Line converts standing
   ground into damage reduction that decays when the player retreats.
-- **Defender** — still a stub. It takes a tree only when its full kit is
-  written; its six pacts wait for it (both sides need ranks).
+- **Defender** — holds the ten old Marksman nodes for now, so a ranged build
+  has somewhere to spend. Its own kit replaces them; its six pacts are already
+  drawn and gated against the parked nodes.
 
 ## Open questions for the kit pass
 
@@ -166,4 +170,3 @@ Each already has the stat skeleton in `talents.json`.
 | Is Still Field's bonus worth adding when standing still already powers the spell bar? | It stacks two reasons onto one play pattern, which may over-reward standing |
 
 Every value named in these questions is a draft from the table above.
-| Does Still Field reward standing still, when standing is also what the spell bar needs? | It stacks two reasons to stand, which may over-reward one play pattern |
