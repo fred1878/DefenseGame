@@ -366,6 +366,21 @@
       "deficitPct": 57.42496050552923,
       "purchasingPowerP50": 1.7,
       "lateLossPct": 69.6969696969697
+    },
+    "fortifier": {
+      "finishedPct": 100,
+      "nightsPlayedP50": 21,
+      "lossesP50": 1,
+      "totalEarnedP50": 3441,
+      "totalSalesP50": 1167,
+      "totalSpentGearP50": 1461,
+      "totalSpentWallP50": 680,
+      "finalGoldP50": 83,
+      "finalAvgItemLevelP50": 13.727272727272727,
+      "finalPowerRatioP50": 2.4348546880319355,
+      "deficitPct": 48.26498422712934,
+      "purchasingPowerP50": 1.676923076923077,
+      "lateLossPct": 67.6470588235294
     }
   }
 }

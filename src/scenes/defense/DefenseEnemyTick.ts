@@ -35,6 +35,10 @@ import {
 } from "../../combat/rules/enemyKnockback";
 import { updateEnemyNameplate } from "../../ui/hud/enemyNameplate";
 import { SPRITE_DISPLAY } from "../../content/assets";
+import {
+  type BreachStructuresView,
+  resolveBreachAttack,
+} from "./DefenseEnemyBreach";
 
 export type DefenseEnemyTickHost = {
   scene: Phaser.Scene;
@@ -47,6 +51,8 @@ export type DefenseEnemyTickHost = {
     string,
     { targetKind: "wall" | "player"; x: number; y: number }
   >;
+  /** Night structures (breach targets); null when the run has none. */
+  structures?: BreachStructuresView | null | undefined;
   wallHp: number;
   playerInvulnMs: number;
   playerHurtbox: {
@@ -84,6 +90,7 @@ export function tickDefenseEnemies(
   } = host.playerHurtbox;
 
   host.enemyPathGoals.clear();
+  host.structures?.beginTick();
   const liveEnemies = host.enemies.filter((e) => e.damageable.alive);
   // Same aggro radius for every enemy this tick — scale it once, not per enemy.
   const combatAggroPx = worldUnit(
@@ -160,8 +167,17 @@ export function tickDefenseEnemies(
       "defendWall",
       playerAggroProbe,
     );
-    const attackTarget =
-      combatTargetKind === "player"
+    const breachAttack = host.structures
+      ? resolveBreachAttack(host.structures, e, combatTargetKind, px, py, delta)
+      : null;
+    const attackTarget = breachAttack
+      ? {
+          kind: "wall" as const,
+          x: breachAttack.x,
+          y: breachAttack.y,
+          structure: true,
+        }
+      : combatTargetKind === "player"
         ? {
             kind: "player" as const,
             x: px,
@@ -175,6 +191,10 @@ export function tickDefenseEnemies(
           };
 
     const onWallHit = () => {
+      if (breachAttack) {
+        host.structures?.damage(breachAttack.uid, breachAttack.hitDamage);
+        return;
+      }
       const wallDamage = e.combatTuning.wall.damage;
       wallHp = Math.max(0, wallHp - wallDamage);
     };
@@ -219,6 +239,7 @@ export function tickDefenseEnemies(
     enforceEnemyDefenseBounds(e, bodyRadiusPx);
   }
 
+  host.structures?.endTick();
   return { wallHp, playerInvulnMs, enemyProjectiles };
 }
 

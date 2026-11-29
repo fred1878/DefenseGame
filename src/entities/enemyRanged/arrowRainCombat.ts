@@ -9,7 +9,7 @@ import { worldUnit } from "../../config/worldScale";
 import type { EnemyInstance } from "../Enemy";
 import type { EnemyAttackTarget } from "../EnemyCombat";
 import { commitEnemyAttack } from "./attackCommit";
-import { advanceCombatPhase } from "./combatPhase";
+import { advanceCombatPhase, rangedMinDistance } from "./combatPhase";
 import type { ArrowRainCombatState } from "./types";
 
 export function updateArrowRainCombat(
@@ -30,7 +30,10 @@ export function updateArrowRainCombat(
     c.facing = Math.atan2(dy, dx);
   }
 
-  const minVolleyRange = tune.preferredRangeWu - tune.kiteBandSlackWu;
+  const minVolleyRange = rangedMinDistance(
+    target,
+    tune.preferredRangeWu - tune.kiteBandSlackWu,
+  );
   const inRange = dist <= tune.attackTriggerRangeWu && dist >= minVolleyRange;
 
   if (c.phase === "idle" && c.cooldownMs <= 0 && inRange) {

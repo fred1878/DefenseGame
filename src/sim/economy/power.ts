@@ -652,6 +652,10 @@ export type ConsumableBoost = {
   bombCount?: number;
   /** Bomb knockback carried (wu), before the bomb-knockback multiplier. */
   bombKnockbackWu?: number;
+  /** Kill damage fortified structures deal over the night (P11). */
+  structureDamage?: number;
+  /** Extra wall HP from palisades (P11). */
+  structureWallHp?: number;
 };
 
 const NO_BOOST: ConsumableBoost = {
@@ -778,13 +782,15 @@ export function nightPressure(
     const bombArea = Math.PI * (90 * power.bombRadiusMult) ** 2;
     const bombs =
       (bombDamage * crowdTargets(alive, bombArea, model)) / fightSec;
+    const structures = (boost.structureDamage ?? 0) / fightSec;
     return {
       wt,
       dps:
         (weaponHit * wt + spells + bonus + bombs) *
           power.critMult *
           power.damageVsControlMult +
-        reflectedDps,
+        reflectedDps +
+        structures,
     };
   };
   // Fixed point: more enemies alive → area attacks hit more → faster kills
@@ -847,7 +853,7 @@ export function nightPressure(
   const flatSaved = power.flatDamageReduction * count * exposure;
   const defenceRatio = ratio(ehp, Math.max(0, incoming - flatSaved));
   const wallRatio = ratio(
-    wallHpMax,
+    wallHpMax + (boost.structureWallHp ?? 0),
     night.totalWallDamage * model.threatScale * exposure,
   );
   const powerRatio =
