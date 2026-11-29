@@ -17,8 +17,6 @@ const CFG: BreachConfig = {
   defaultDetourCells: 30,
   detourScale: 1,
   referenceHp: 120,
-  fixedCells: 0,
-  cellsAcross: 7,
   hysteresis: 0.75,
   committedDiscount: 0.5,
   maxDetourCells: 200,
@@ -65,7 +63,7 @@ describe("structureBreachCells", () => {
     expect(structureBreachCells(info(10), 0, 0, CFG)).toBe(0);
   });
 
-  it("falls as attackers pile on and adds the fixed cost", () => {
+  it("falls as attackers pile on", () => {
     const own = info(10);
     const alone = structureBreachCells(own, 120, 0, CFG);
     const one = structureBreachCells(own, 120, own.dps, CFG);
@@ -74,9 +72,6 @@ describe("structureBreachCells", () => {
     expect(three).toBeCloseTo(alone / 4);
     expect(one).toBeLessThan(alone);
     expect(three).toBeLessThan(one);
-    expect(structureBreachCells(own, 120, 0, { ...CFG, fixedCells: 3 })).toBe(
-      13,
-    );
   });
 
   it("a crowd makes a wall cheap enough for a high-threshold enemy to join", () => {
@@ -107,12 +102,12 @@ describe("buildBreachExtraCost / createNavBreach", () => {
     { uid: "c", alive: true, hp: 60, hpMax: 120 },
   ];
 
-  it("spreads the effort over cellsAcross and skips fallen structures", () => {
+  it("is the whole bash effort per structure and skips fallen ones", () => {
     const extra = buildBreachExtraCost(info(14), structures, [0, 0, 0], CFG);
     expect(extra[0]).toBe(0);
-    expect(extra[1]).toBeCloseTo(14 / 7);
+    expect(extra[1]).toBeCloseTo(14);
     expect(extra[2]).toBe(0);
-    expect(extra[3]).toBeCloseTo(7 / 7);
+    expect(extra[3]).toBeCloseTo(7);
   });
 
   it("caches per enemy kind until invalidated and reuses its array", () => {
@@ -122,18 +117,18 @@ describe("buildBreachExtraCost / createNavBreach", () => {
       cfg: CFG,
       structures: live,
       attackersDps: () => [0],
-      infoFor: (id) => (id === "none" ? undefined : info(14)),
+      infoFor: () => info(14),
     });
     const first = field.profileFor("grunt")!;
-    expect(first.extraCost[1]).toBeCloseTo(2);
+    expect(first.extraCost[1]).toBeCloseTo(14);
     expect(field.profileFor("grunt")).toBe(first);
-    expect(field.profileFor("none")).toBeUndefined();
     hp = 60;
     live[0]!.hp = hp;
-    expect(field.profileFor("grunt")!.extraCost[1]).toBeCloseTo(2);
+    expect(field.profileFor("grunt")!.extraCost[1]).toBeCloseTo(14);
     field.invalidate();
     const second = field.profileFor("grunt")!;
-    expect(second.extraCost[1]).toBeCloseTo(1);
+    expect(second).toBe(first);
+    expect(second.extraCost[1]).toBeCloseTo(7);
     expect(field.uids).toEqual(["a"]);
     expect(field.hysteresis).toBe(0.75);
     expect(field.committedDiscount).toBe(0.5);
@@ -255,5 +250,37 @@ describe("per-enemy thresholds decide bash vs walk (A* + cost model)", () => {
     );
     expect(committed.firstBreakId).toBe(1);
     expect(free.firstBreakId).toBeGreaterThan(0);
+  });
+});
+
+describe("bash cost is charged once per structure (review B2)", () => {
+  /**
+   * Wall of two rects with a 2-tile gap at columns 4-5, `depth` px deep.
+   * Start and goal sit above column 1: bash straight through, or walk to the
+   * gap. Returns the smallest bash price (cells) at which the enemy walks.
+   */
+  function flipPrice(depth: number): number {
+    const rects: NavStructureRect[] = [
+      { x: -288 + 128, y: 0, w: 256, h: depth },
+      { x: -288 + 6 * 64 + 96, y: 0, w: 192, h: depth },
+    ];
+    const grid = buildNavGrid([], 16, 18, undefined, rects);
+    for (let e = 0; e <= 60; e += 0.5) {
+      const r = findPath(grid, -224, 300, -224, -300, undefined, undefined, {
+        extraCost: new Float32Array([0, e, e]),
+      });
+      if (r.firstBreakId === undefined) return e;
+    }
+    return Number.POSITIVE_INFINITY;
+  }
+
+  it("the walk-vs-bash flip does not depend on how many cells the crossing touches", () => {
+    const thin = flipPrice(64);
+    const deep = flipPrice(192);
+    // The price is in walking cells: about the ~20-cell detour to the gap.
+    // A per-cell charge flipped at ~2.5 (thin) and ~1.5 (deep) instead.
+    expect(thin).toBeGreaterThan(15);
+    expect(thin).toBeLessThan(25);
+    expect(Math.abs(deep - thin)).toBeLessThanOrEqual(3);
   });
 });

@@ -102,11 +102,32 @@ export function isHeroClearingTile(
   );
 }
 
+let reservedCache: {
+  placements: ReturnType<typeof defenseObstaclePlacements>;
+  field: ReturnType<typeof defenseFieldTiles>;
+  tiles: ReadonlySet<number>;
+} | null = null;
+
 /**
  * Tiles reserved by the map's rocks: every tile a rock collider touches once
  * inflated by one nav cell (so the art halo stays clear). Default world scale.
+ * Memoised per loaded map (the map config replaces its arrays on load).
  */
-export function rockReservedTiles(): Set<number> {
+export function rockReservedTiles(): ReadonlySet<number> {
+  const placements = defenseObstaclePlacements();
+  const field = defenseFieldTiles();
+  if (
+    reservedCache?.placements === placements &&
+    reservedCache.field === field
+  ) {
+    return reservedCache.tiles;
+  }
+  const tiles = computeRockReservedTiles();
+  reservedCache = { placements, field, tiles };
+  return tiles;
+}
+
+function computeRockReservedTiles(): Set<number> {
   const reserved = new Set<number>();
   const field = defenseFieldTiles();
   const step = defenseGroundTileStep();

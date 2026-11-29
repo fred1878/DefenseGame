@@ -232,7 +232,7 @@ describe("FortifyController refusals and idle getters", () => {
 
   it("selected ruin: rebuild, refused upgrade and sell for nothing", () => {
     const x = freeTiles(6, 1)[0]!;
-    const save = saveWith(3, 5);
+    const save = saveWith(3, 3);
     const c = new FortifyController(
       cfg(),
       {
@@ -258,7 +258,7 @@ describe("FortifyController refusals and idle getters", () => {
     expect(c.rebuildCost()).toBeGreaterThan(0);
     expect(c.startMove()).toBe(false);
     expect(c.upgradeSelected().kind).toBe("refused");
-    expect(c.rebuildSelected().kind).toBe("refused"); // 5g is not enough
+    expect(c.rebuildSelected().kind).toBe("refused"); // 3g is not enough
     expect(c.sellSelected().message).toBe("Cleared");
     // tapping empty ground with a selection just deselects
     c.select(null);

@@ -94,6 +94,8 @@ export function tickDefenseProjectiles(
     deltaMs: delta,
     enemies: host.enemyTargets(),
     knockbackFor: (p: PlayerProjectile) => {
+      // Turret bolts are structures: no knockback, whatever the hero's build.
+      if (p.sourceStructureId) return 0;
       // Player ranged auto-attack (no spellId) uses public/data/player.json only.
       if (!p.spellId) return host.wu(playerTuning().rangedKnockbackWu);
       const def = spellById(p.spellId);

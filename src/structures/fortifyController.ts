@@ -4,7 +4,7 @@ import {
   buildBand,
   isTypeUnlocked,
   type PlacementError,
-  rockReservedTiles,
+  type PlacementRules,
   structureCap,
   validatePlacement,
 } from "./placement";
@@ -52,20 +52,30 @@ export class FortifyController {
   selectedUid: string | null = null;
   /** Structure being moved: the next tap on a free tile drops it there. */
   movingUid: string | null = null;
-  private reserved: Set<number> | null = null;
 
+  /**
+   * `sandboxRules` set: a sandbox layout editor (every type and tier, the
+   * widest band, `sandboxMaxStructures`); otherwise the base layout under the
+   * save's Yard level.
+   */
   constructor(
     private readonly cfg: StructuresConfig,
     save: SaveGame,
     private readonly onChange: (save: SaveGame) => void,
     private readonly policy?: EconomyPolicy,
+    private readonly sandboxRules?: PlacementRules,
   ) {
     this.save = save;
   }
 
+  /** Placement rules right now (the base follows Yard upgrades). */
+  rules(): PlacementRules {
+    return this.sandboxRules ?? baseRules(this.save);
+  }
+
   /** Types listed in the palette (unlocked by the current Yard level). */
   paletteTypes(): StructureTypeId[] {
-    const rules = baseRules(this.save);
+    const rules = this.rules();
     return STRUCTURE_TYPE_IDS.filter((id) =>
       isTypeUnlocked(this.cfg, id, rules),
     );
@@ -90,28 +100,23 @@ export class FortifyController {
   /** Band, rock and hero-clearing state of a tile, for the overlay. */
   tileState(tileX: number, tileY: number): FortifyTileState {
     if (this.structureAt(tileX, tileY)) return "occupied";
-    this.reserved ??= rockReservedTiles();
-    const rules = baseRules(this.save);
-    const probe = validatePlacement(
-      this.cfg,
-      rules,
-      [],
-      { typeId: "palisade", tileX, tileY, level: 1 },
-      this.reserved,
-    );
+    const probe = validatePlacement(this.cfg, this.rules(), [], {
+      typeId: "palisade",
+      tileX,
+      tileY,
+      level: 1,
+    });
     return probe === null ? "free" : "blocked";
   }
 
   /** Why the armed type cannot go on this tile right now (null: it can). */
   placementProblem(tileX: number, tileY: number): PlacementError | null {
     if (!this.armedType) return null;
-    this.reserved ??= rockReservedTiles();
     return validatePlacement(
       this.cfg,
-      baseRules(this.save),
+      this.rules(),
       this.save.defense.structures,
       { typeId: this.armedType, tileX, tileY, level: 1 },
-      this.reserved,
     );
   }
 
@@ -151,7 +156,9 @@ export class FortifyController {
   /** Next-tier quote for the selected structure (null: none selected, a ruin, or top tier). */
   upgradeQuote(): StructureUpgradeQuote | null {
     const s = this.selected();
-    return s ? structureUpgradeQuote(this.cfg, this.save, s) : null;
+    return s
+      ? structureUpgradeQuote(this.cfg, this.save, s, this.rules())
+      : null;
   }
 
   upgradeSelected(): FortifyTapOutcome {
@@ -163,6 +170,7 @@ export class FortifyController {
       this.save,
       this.selectedUid,
       this.policy,
+      this.rules(),
     );
     if (!r.ok) return { kind: "refused", message: r.message };
     this.commit(r.save);
@@ -194,13 +202,13 @@ export class FortifyController {
   capacity(): { used: number; cap: number } {
     return {
       used: this.save.defense.structures.length,
-      cap: structureCap(this.cfg, baseRules(this.save)),
+      cap: structureCap(this.cfg, this.rules()),
     };
   }
 
   /** Band rows for the overlay. */
   band(): { rowMin: number; rowMax: number } {
-    return buildBand(this.cfg, baseRules(this.save));
+    return buildBand(this.cfg, this.rules());
   }
 
   startMove(): boolean {
@@ -246,6 +254,7 @@ export class FortifyController {
         tileX,
         tileY,
         this.policy,
+        this.rules(),
       );
       if (!r.ok) return { kind: "refused", message: r.message };
       this.commit(r.save);
@@ -260,7 +269,14 @@ export class FortifyController {
 
   private dropMoving(tileX: number, tileY: number): FortifyTapOutcome {
     const uid = this.movingUid!;
-    const r = moveStructure(this.cfg, this.save, uid, tileX, tileY);
+    const r = moveStructure(
+      this.cfg,
+      this.save,
+      uid,
+      tileX,
+      tileY,
+      this.rules(),
+    );
     if (!r.ok) {
       return { kind: "refused", message: r.message };
     }

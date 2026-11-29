@@ -1,7 +1,8 @@
 import { defenseFieldTiles } from "../config/defense";
 import { footprintTiles, tileKey } from "./placement";
-import { getStructuresConfig, hasStructuresConfig } from "./structuresConfig";
+import { getStructuresConfig } from "./structuresConfig";
 import {
+  freshStats,
   isStructureTypeId,
   type LayoutStructure,
   type PlacedStructure,
@@ -34,16 +35,12 @@ function normalizeLayoutStructure(raw: unknown): LayoutStructure | null {
 /** Drop footprints outside the field / overlapping an earlier entry. */
 function dropInvalidFootprints<
   T extends { typeId: LayoutStructure["typeId"]; tileX: number; tileY: number },
->(items: T[], cfg: StructuresConfig | null): T[] {
+>(items: T[], cfg: StructuresConfig): T[] {
   const field = defenseFieldTiles();
   const fieldKnown = field.cols > 0 && field.rows > 0;
   const taken = new Set<number>();
   const out: T[] = [];
   for (const item of items) {
-    if (!cfg) {
-      out.push(item);
-      continue;
-    }
     const tiles = footprintTiles(cfg, item.typeId, item.tileX, item.tileY);
     const inside = tiles.every(
       (t) =>
@@ -59,32 +56,31 @@ function dropInvalidFootprints<
   return out;
 }
 
+function finite(v: unknown): number | null {
+  return typeof v === "number" && Number.isFinite(v) ? v : null;
+}
+
 function normalizePlaced(
   raw: unknown,
-  cfg: StructuresConfig | null,
+  cfg: StructuresConfig,
 ): PlacedStructure | null {
   const base = normalizeLayoutStructure(raw);
   if (!base || !isRecord(raw)) return null;
   const uid =
     typeof raw.uid === "string" && raw.uid.length > 0 ? raw.uid : null;
   if (!uid) return null;
-  const stats = cfg?.types[base.typeId].levels[base.level - 1];
-  const maxHp = stats?.hp ?? Number.POSITIVE_INFINITY;
-  const hpRaw =
-    typeof raw.hp === "number" && Number.isFinite(raw.hp) ? raw.hp : maxHp;
+  const full = freshStats(cfg.types[base.typeId], base.level);
   const placed: PlacedStructure = {
     uid,
     ...base,
-    hp: Math.min(maxHp, Math.max(0, hpRaw)),
+    hp: Math.min(full.hp, Math.max(0, finite(raw.hp) ?? full.hp)),
   };
-  const maxCharges = stats?.charges;
-  if (typeof raw.charges === "number" && Number.isFinite(raw.charges)) {
-    placed.charges = Math.max(
-      0,
-      Math.min(maxCharges ?? Number.POSITIVE_INFINITY, Math.floor(raw.charges)),
-    );
-  } else if (maxCharges !== undefined) {
-    placed.charges = maxCharges;
+  if (full.charges !== undefined) {
+    const charges = finite(raw.charges);
+    placed.charges =
+      charges === null
+        ? full.charges
+        : Math.max(0, Math.min(full.charges, Math.floor(charges)));
   }
   if (raw.ruined === true) placed.ruined = true;
   return placed;
@@ -103,7 +99,7 @@ export function normalizeLayoutName(
 function normalizeLayout(
   raw: unknown,
   index: number,
-  cfg: StructuresConfig | null,
+  cfg: StructuresConfig,
 ): SavedLayout | null {
   if (!isRecord(raw)) return null;
   const id =
@@ -116,12 +112,12 @@ function normalizeLayout(
       .map(normalizeLayoutStructure)
       .filter((s): s is LayoutStructure => s !== null),
     cfg,
-  ).slice(0, cfg?.sandboxMaxStructures ?? list.length);
+  ).slice(0, cfg.sandboxMaxStructures);
   return {
     id,
     name: normalizeLayoutName(
       raw.name,
-      cfg?.layoutNameMaxLen ?? 24,
+      cfg.layoutNameMaxLen,
       `Layout ${index + 1}`,
     ),
     structures,
@@ -129,12 +125,14 @@ function normalizeLayout(
 }
 
 /**
- * Tolerant read of `SaveGame.defense`: old saves (no field), bad entries and
- * unknown types normalise to something safe instead of failing the load.
+ * Tolerant read of `SaveGame.defense`: saves without the field, bad entries
+ * and unknown types normalise to something safe (dropped, clamped or empty)
+ * instead of failing the load. No migration: older layouts are simply
+ * re-validated against today's `structures.json` (boot loads it first).
  */
 export function normalizeSaveDefense(raw: unknown): SaveDefense {
   if (!isRecord(raw)) return createEmptySaveDefense();
-  const cfg = hasStructuresConfig() ? getStructuresConfig() : null;
+  const cfg = getStructuresConfig();
   const seenUids = new Set<string>();
   const placedList = (Array.isArray(raw.structures) ? raw.structures : [])
     .map((s) => normalizePlaced(s, cfg))
@@ -151,7 +149,7 @@ export function normalizeSaveDefense(raw: unknown): SaveDefense {
       seenLayoutIds.add(l.id);
       return true;
     })
-    .slice(0, cfg?.maxSavedLayouts ?? Number.POSITIVE_INFINITY);
+    .slice(0, cfg.maxSavedLayouts);
   return {
     structures: dropInvalidFootprints(placedList, cfg),
     layouts,

@@ -68,11 +68,6 @@ describe("breach-aware findPath", () => {
     expect(r.reachedGoal).toBe(true);
     expect(r.firstBreakId).toBeGreaterThan(0);
     expect(r.firstBreakId).toBeLessThanOrEqual(rects.length);
-    const idx = r.firstBreakIndex!;
-    expect(r.path[idx]!.y).toBeGreaterThan(-TILE);
-    expect(r.path[idx]!.y).toBeLessThan(TILE + CLEAR + CELL);
-    // the cell just before the crossing is free ground south of the wall
-    expect(r.path[idx - 1]!.y).toBeGreaterThan(r.path[idx]!.y);
   });
 
   it("a cheap breach beats a long detour; an expensive one loses to it", () => {

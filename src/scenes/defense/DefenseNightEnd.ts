@@ -33,10 +33,7 @@ import {
   trainingEndHudLines,
 } from "../../systems/nightEndMessaging";
 import { peekDataStore, setSave } from "../../core/registryKeys";
-import {
-  getStructuresConfig,
-  hasStructuresConfig,
-} from "../../structures/structuresConfig";
+import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
   settleStructuresAtNightEnd,
   type StructureEndState,
@@ -210,7 +207,7 @@ export type DefenseCampaignNightEndInput = {
 function settleCampaignStructures(
   input: DefenseCampaignNightEndInput,
 ): { settled: PlacedStructure[]; note: string | null } | null {
-  if (!input.structureEnds || !hasStructuresConfig()) return null;
+  if (!input.structureEnds) return null;
   const cfg = getStructuresConfig();
   const { structures, summary } = settleStructuresAtNightEnd(
     cfg,
