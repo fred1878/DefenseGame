@@ -29,6 +29,7 @@ import {
   gearSpellDamageMult,
   gearUseActiveAbility,
   setGearEnemyLookup,
+  setGearPlayerLookup,
 } from "../gear/gearRuntime";
 import type { ActiveAbilityButton } from "../ui/hud/ActiveAbilityButton";
 import {
@@ -215,6 +216,7 @@ export class DefenseScene extends Phaser.Scene {
     this.game.events.off(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     clearInputModalities(this);
     setGearEnemyLookup(null);
+    setGearPlayerLookup(null);
     setTalentPlayer(null);
     setTalentSceneHooks(null);
     clearCrushingBlows();
@@ -509,6 +511,7 @@ export class DefenseScene extends Phaser.Scene {
     setGearEnemyLookup(
       (id) => this.run.enemies.find((e) => e.id === id)?.damageable,
     );
+    setGearPlayerLookup(() => this.run.player?.damageable);
     this.run.leaveEndlessBtn = hud.leaveEndlessBtn;
     this.minimap = hud.minimap;
     this.minimapLayout = hud.minimapLayout;

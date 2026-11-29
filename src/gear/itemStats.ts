@@ -4,6 +4,7 @@ import {
   FLAT_STAT_IDS,
   type ActiveAbilityDef,
   type AffixDef,
+  type AffixMechanic,
   type FlatStatId,
   type GearCatalog,
   type GearMechanic,
@@ -102,13 +103,47 @@ function perfectAffixCount(catalog: GearCatalog, item: ItemInstance): number {
   return count;
 }
 
-/** What one rolled affix adds (a stat modifier or an on-hit proc). */
+/** One rolled affix mechanic, with the rolled value filling its magnitude. */
+function affixMechanic(m: AffixMechanic, value: number): GearMechanic {
+  switch (m.kind) {
+    case "thorns":
+      return { kind: "thorns", flat: value };
+    case "execute":
+      return { kind: "execute", belowPct: m.belowPct, bonusPct: value };
+    case "wallbond":
+      return { kind: "wallbond", rangeWu: m.rangeWu, damagePct: value };
+    case "flurry":
+      return {
+        kind: "flurry",
+        weapon: m.weapon,
+        perStackPct: value,
+        maxStacks: m.maxStacks,
+        durationMs: m.durationMs,
+      };
+    case "momentum":
+      return {
+        kind: "momentum",
+        perStackPct: value,
+        maxStacks: m.maxStacks,
+        durationMs: m.durationMs,
+      };
+    case "killHeal":
+      return { kind: "killHeal", healPct: value };
+    case "killRefund":
+      return { kind: "killRefund", ms: value };
+  }
+}
+
+/** What one rolled affix adds (a stat modifier, an on-hit proc or a mechanic). */
 export function affixContribution(
   def: AffixDef,
   rolled: RolledAffix,
-): { modifier?: StatModifier; proc?: OnHitProc } {
+): { modifier?: StatModifier; proc?: OnHitProc; mechanic?: GearMechanic } {
   const e = def.effect;
   const value = rolled.value;
+  if ("mechanic" in e) {
+    return { mechanic: affixMechanic(e.mechanic, value) };
+  }
   if ("proc" in e) {
     if (e.proc === "dot") {
       return {
@@ -198,6 +233,7 @@ function resolveItemUncached(
   const baseModifiers = [...base.modifiers, ...(unique?.modifiers ?? [])];
   const modifiers = [...baseModifiers];
   const procs = [...(unique?.procs ?? [])];
+  const mechanics = [...(unique?.mechanics ?? [])];
   let prefix: string | undefined;
   let suffix: string | undefined;
   for (const rolled of item.affixes) {
@@ -206,6 +242,7 @@ function resolveItemUncached(
     const c = affixContribution(def, rolled);
     if (c.modifier) modifiers.push(c.modifier);
     if (c.proc) procs.push(c.proc);
+    if (c.mechanic) mechanics.push(c.mechanic);
     if (def.position === "prefix") prefix ??= def.label;
     else suffix ??= def.label;
   }
@@ -222,7 +259,7 @@ function resolveItemUncached(
     modifiers,
     baseModifierCount: baseModifiers.length,
     procs,
-    mechanics: unique?.mechanics ?? [],
+    mechanics,
     active: unique?.active ?? null,
     perfectAffixRolls,
     price: itemPrice(catalog, base, rarity, item.itemLevel, unique),
@@ -289,6 +326,13 @@ export function sumItemStats(
     for (const m of bonus.modifiers) addModifier(stats, m);
     stats.procs.push(...bonus.procs);
   }
+  // Armour percent is a multiplier on the summed armour, so it lands before the
+  // caps (which are authored against the final number) and every consumer of
+  // `flat.armour` — mitigation, the panel and the diff — sees the same value.
+  const armourPct = stats.flat.armourPct;
+  if (armourPct !== 0) {
+    stats.flat.armour = Math.max(0, stats.flat.armour * (1 + armourPct / 100));
+  }
   for (const id of FLAT_STAT_IDS) {
     const cap = catalog.statCaps[id];
     if (cap !== undefined) stats.flat[id] = Math.min(cap, stats.flat[id]);
@@ -347,10 +391,18 @@ export function effectivePlayerTuning(
   const f = stats.flat;
   const speed = 1 + f.attackSpeedPct / 100;
   const dmgMul = Math.max(0, 1 + f.damagePct / 100);
+  // Weapon-feel stats multiply the weapon profile. The timing divisors keep a
+  // small floor: a floor of 0 would divide by zero and an unclamped one could
+  // turn a swing into a negative duration, so 20x shorter is the hard ceiling.
+  const windupMul = Math.max(0.05, 1 + f.windupPct / 100);
+  const recoveryMul = Math.max(0.05, 1 + f.recoveryPct / 100);
+  const knockbackMul = Math.max(0, 1 + f.knockbackPct / 100);
+  const projectileMul = Math.max(0, 1 + f.projectileSpeedPct / 100);
   const melee = stats.melee;
   const ranged = stats.ranged;
 
-  const meleeWindupMs = (melee?.windupMs ?? base.meleeWindupMs) / speed;
+  const meleeWindupMs =
+    (melee?.windupMs ?? base.meleeWindupMs) / speed / windupMul;
   const meleeActiveMs = (melee?.activeMs ?? base.meleeActiveMs) / speed;
   const meleeStrikeRangeWu =
     (melee?.rangeWu ?? base.meleeStrikeRangeWu) *
@@ -368,7 +420,8 @@ export function effectivePlayerTuning(
     ),
     meleeWindupMs,
     meleeActiveMs,
-    meleeRecoveryMs: (melee?.recoveryMs ?? base.meleeRecoveryMs) / speed,
+    meleeRecoveryMs:
+      (melee?.recoveryMs ?? base.meleeRecoveryMs) / speed / recoveryMul,
     meleeFxStartMs: scaled(
       base.meleeFxStartMs,
       base.meleeWindupMs,
@@ -384,16 +437,19 @@ export function effectivePlayerTuning(
       1,
       ((melee?.damage ?? base.meleeDamage) + f.meleeDamage) * dmgMul,
     ),
-    meleeKnockbackWu: melee?.knockbackWu ?? base.meleeKnockbackWu,
+    meleeKnockbackWu:
+      (melee?.knockbackWu ?? base.meleeKnockbackWu) * knockbackMul,
     // Crit chance is a chance: the total (base + gear) never passes 100%.
     critChancePct: Math.min(
       100,
       Math.max(0, base.critChancePct + f.critChancePct),
     ),
     critDamagePct: Math.max(0, base.critDamagePct + f.critDamagePct),
-    rangedWindupMs: (ranged?.windupMs ?? base.rangedWindupMs) / speed,
+    rangedWindupMs:
+      (ranged?.windupMs ?? base.rangedWindupMs) / speed / windupMul,
     rangedActiveMs: (ranged?.activeMs ?? base.rangedActiveMs) / speed,
-    rangedRecoveryMs: (ranged?.recoveryMs ?? base.rangedRecoveryMs) / speed,
+    rangedRecoveryMs:
+      (ranged?.recoveryMs ?? base.rangedRecoveryMs) / speed / recoveryMul,
     rangedDamage: Math.max(
       1,
       ((ranged?.damage ?? base.rangedDamage) + f.rangedDamage) * dmgMul,
@@ -404,8 +460,10 @@ export function effectivePlayerTuning(
       base.rangedMaxRangeWu,
       rangedMaxRangeWu,
     ),
-    projectileSpeedWu: ranged?.projectileSpeedWu ?? base.projectileSpeedWu,
-    rangedKnockbackWu: ranged?.knockbackWu ?? base.rangedKnockbackWu,
+    projectileSpeedWu:
+      (ranged?.projectileSpeedWu ?? base.projectileSpeedWu) * projectileMul,
+    rangedKnockbackWu:
+      (ranged?.knockbackWu ?? base.rangedKnockbackWu) * knockbackMul,
     autoAttackMeleeRange:
       base.autoAttackMeleeRange - base.meleeStrikeRangeWu + meleeStrikeRangeWu,
   };

@@ -48,6 +48,8 @@ type GearRuntime = {
   now: number;
   /** Scene lookup for thorns retaliation by enemy id. */
   enemyLookup: ((id: string) => Damageable | undefined) | null;
+  /** Scene lookup for the player, so a kill heal has someone to land on. */
+  playerLookup: (() => Damageable | undefined) | null;
 };
 
 function emptyRuntime(): GearRuntime {
@@ -59,6 +61,7 @@ function emptyRuntime(): GearRuntime {
     mechanics: new GearMechanicsRuntime(),
     now: 0,
     enemyLookup: null,
+    playerLookup: null,
   };
 }
 
@@ -170,6 +173,7 @@ export function applyGearLoadout(
     attackSpeedCapPct:
       catalog.statCaps.attackSpeedPct ?? Number.POSITIVE_INFINITY,
     enemyLookup: runtime.enemyLookup,
+    playerLookup: runtime.playerLookup,
   };
   runtime.mechanics.configure(stats.mechanics, stats.actives, talentStackBuffs);
   setDotDamageMult(1 + stats.flat.dotDamagePct / 100);
@@ -190,6 +194,16 @@ export function setGearEnemyLookup(
   runtime.enemyLookup = lookup;
 }
 
+/**
+ * Scene hook: resolve the player for kill heals. Set once per scene next to
+ * `setGearEnemyLookup`; it survives `applyGearLoadout`.
+ */
+export function setGearPlayerLookup(
+  lookup: (() => Damageable | undefined) | null,
+): void {
+  runtime.playerLookup = lookup;
+}
+
 /** Frame tick: advance stack / aegis / ability timers and re-apply attack speed. */
 export function gearTick(now: number): void {
   runtime.now = now;
@@ -202,10 +216,25 @@ export function gearNoteWeaponHit(now: number, weapon: WeaponKind): void {
   if (runtime.mechanics.weaponHit(now, weapon)) applyTuning();
 }
 
-/** An enemy died from player damage: momentum gains a stack. */
-export function gearNoteEnemyKilled(now: number): void {
+/**
+ * An enemy died from player damage: momentum gains a stack, active cooldowns
+ * shorten and kill-heal gear mends the player. Returns the HP healed, so the
+ * caller can float a number if it wants to.
+ */
+export function gearNoteEnemyKilled(now: number): number {
   runtime.now = now;
   if (runtime.mechanics.enemyKilled(now)) applyTuning();
+  const healPct = runtime.mechanics.killHealPct;
+  const player = healPct > 0 ? runtime.playerLookup?.() : undefined;
+  if (!player || player.hp >= player.maxHp) return 0;
+  const healed = Math.min(
+    Math.round((player.maxHp * healPct) / 100),
+    player.maxHp - player.hp,
+  );
+  if (healed <= 0) return 0;
+  player.hp += healed;
+  player.onHealed?.(healed);
+  return healed;
 }
 
 /** Wallbond proximity, set each frame by the defense scene. */

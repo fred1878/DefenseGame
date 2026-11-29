@@ -14,6 +14,7 @@ import {
   activeAbilityLabel,
   displayItemLevel,
   itemTypeLabel,
+  mechanicCardLabel,
   mechanicLabel,
   modifierLabel,
   procCardParts,
@@ -136,6 +137,9 @@ export function itemKeyStatParts(
       entries.push(rolledModifierRun(modifierLabel(c.modifier), color));
     }
     if (c.proc) entries.push(procRun(c.proc, color));
+    if (c.mechanic) {
+      entries.push(rolledModifierRun(mechanicCardLabel(c.mechanic), color));
+    }
   }
   if (entries.length === 0) return [{ text: "No bonuses" }];
   const parts: StatPart[] = [];
@@ -253,7 +257,7 @@ export function itemStatPills(r: ResolvedItem): DetailPill[] {
  * its stats). Shown in the detail panel and next to the stat pills in shops.
  */
 export function itemEffectLines(r: ResolvedItem): DetailLine[] {
-  const lines: DetailLine[] = r.mechanics.map((m) => ({
+  const lines: DetailLine[] = (r.unique?.mechanics ?? []).map((m) => ({
     icon: "star" as const,
     text: mechanicLabel(m),
     iconColor: DG_THEME.textPrimary,
@@ -283,6 +287,14 @@ export function itemRolledLines(
     const valueColor = affixValueColor(catalog, r.item.itemLevel, rolled);
     if (c.modifier) {
       lines.push(rolledLine(modifierLine(c.modifier, def.label), valueColor));
+    }
+    if (c.mechanic) {
+      lines.push({
+        icon: "star",
+        text: mechanicLabel(c.mechanic),
+        iconColor: DG_THEME.textPrimary,
+        tag: def.label,
+      });
     }
     if (c.proc) {
       const parts = procLabelParts(c.proc);

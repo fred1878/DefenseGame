@@ -4,13 +4,19 @@ import {
 } from "../../combat/rules/DamageSystem";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import {
+  AFFIX_POOLS,
+  AFFIX_TRIGGERS,
   FLAT_STAT_IDS,
   ITEM_TYPES,
   RARITY_IDS,
   type ActiveAbilityDef,
   type AffixDef,
   type AffixEffect,
+  type AffixMechanic,
+  type AffixPool,
+  type AffixPoolRules,
   type AffixTier,
+  type AffixTrigger,
   type FlatStatId,
   type GearCatalog,
   type GearMechanic,
@@ -77,6 +83,7 @@ export const ITEMS_UNIQUE_SOURCE_DOC_KEYS = ["uniqueChanceBySource"] as const;
  */
 export const ITEMS_MECHANIC_DOC_KEYS = [
   "kind",
+  "healPct",
   "flat",
   "cooldownMs",
   "charges",
@@ -139,6 +146,15 @@ export const ITEMS_AFFIX_BOOT_KEYS = [
   "max",
   "proc",
   "spells",
+  "pool",
+  "trigger",
+  "mechanic",
+] as const;
+/** Documented (optional) `items.json` `generation.pools` keys. */
+export const ITEMS_POOL_DOC_KEYS = [
+  "pools",
+  "weightMulByRarity",
+  "maxPerItemByRarity",
 ] as const;
 export const ITEMS_UNIQUE_BOOT_KEYS = [
   "rarity",
@@ -303,8 +319,81 @@ function normalizeBase(id: string, raw: unknown): ItemBase {
   return base;
 }
 
-function normalizeAffixEffect(raw: unknown, path: string): AffixEffect {
+/** `items.json` `affixes.*.effect.mechanic`: which mechanic, and its fixed fields. */
+function normalizeAffixMechanic(
+  raw: unknown,
+  path: string,
+  trigger: AffixTrigger,
+): AffixMechanic {
+  // Either a bare kind (`"thorns"`) or a row with its fixed fields
+  // (`{ kind: "execute", belowPct: 30 }`); both end up as the same value.
+  const row =
+    typeof raw === "string" ? { kind: raw } : requireRecord(raw, path);
+  const kind = requireOneOf(
+    row.kind,
+    [
+      "thorns",
+      "execute",
+      "wallbond",
+      "flurry",
+      "momentum",
+      "killHeal",
+      "killRefund",
+    ] as const,
+    `${path}.kind`,
+  );
+  // Kill mechanics are only meaningful on a kill trigger, and hit mechanics on
+  // a hit trigger: the pair is one contract, not two free fields.
+  const wantsKill = kind === "killHeal" || kind === "killRefund";
+  if (wantsKill !== (trigger === "kill")) {
+    throw new ConfigLoadError(
+      `${path}: "${kind}" needs trigger ${wantsKill ? '"kill"' : '"hit"'}`,
+    );
+  }
+  switch (kind) {
+    case "thorns":
+    case "killHeal":
+    case "killRefund":
+      return { kind };
+    case "execute":
+      return { kind, belowPct: num(row, "belowPct", path) };
+    case "wallbond":
+      return { kind, rangeWu: num(row, "rangeWu", path) };
+    case "flurry":
+      return {
+        kind,
+        weapon: requireOneOf<WeaponKind>(
+          row.weapon,
+          ["melee", "ranged"],
+          `${path}.weapon`,
+        ),
+        maxStacks: num(row, "maxStacks", path),
+        durationMs: num(row, "durationMs", path),
+      };
+    case "momentum":
+      return {
+        kind,
+        maxStacks: num(row, "maxStacks", path),
+        durationMs: num(row, "durationMs", path),
+      };
+  }
+}
+
+function normalizeAffixEffect(
+  raw: unknown,
+  path: string,
+  trigger: AffixTrigger,
+): AffixEffect {
   const row = requireRecord(raw, path);
+  if (row.mechanic !== undefined) {
+    return {
+      mechanic: normalizeAffixMechanic(
+        row.mechanic,
+        `${path}.mechanic`,
+        trigger,
+      ),
+    };
+  }
   if (row.proc !== undefined) {
     const proc = requireOneOf(
       row.proc,
@@ -360,6 +449,18 @@ function normalizeAffix(id: string, raw: unknown): AffixDef {
     throw new ConfigLoadError(`${path}.tiers must not be empty`);
   }
   tiers.sort((a, b) => a.minItemLevel - b.minItemLevel);
+  const pool =
+    row.pool === undefined
+      ? "stat"
+      : requireOneOf<AffixPool>(row.pool, AFFIX_POOLS, `${path}.pool`);
+  const trigger =
+    row.trigger === undefined
+      ? "hit"
+      : requireOneOf<AffixTrigger>(
+          row.trigger,
+          AFFIX_TRIGGERS,
+          `${path}.trigger`,
+        );
   return {
     id,
     label: requireString(row.label, `${path}.label`),
@@ -372,8 +473,10 @@ function normalizeAffix(id: string, raw: unknown): AffixDef {
       requireOneOf<ItemType>(t, ITEM_TYPES, `${path}.types[${i}]`),
     ),
     weight: requireFiniteNumber(row.weight, `${path}.weight`),
+    pool,
+    trigger,
     tiers,
-    effect: normalizeAffixEffect(row.effect, `${path}.effect`),
+    effect: normalizeAffixEffect(row.effect, `${path}.effect`, trigger),
   };
 }
 
@@ -386,6 +489,8 @@ export const GEAR_MECHANIC_KINDS = [
   "momentum",
   "wallbond",
   "flurry",
+  "killHeal",
+  "killRefund",
 ] as const;
 
 const num = (row: Record<string, unknown>, key: string, path: string) =>
@@ -460,6 +565,10 @@ function normalizeGearMechanic(raw: unknown, path: string): GearMechanic {
         maxStacks: num(row, "maxStacks", path),
         durationMs: num(row, "durationMs", path),
       };
+    case "killHeal":
+      return { kind, healPct: num(row, "healPct", path) };
+    case "killRefund":
+      return { kind, ms: num(row, "ms", path) };
   }
 }
 
@@ -547,6 +656,72 @@ function normalizeUniqueChance(
   return out;
 }
 
+/** Per-pool roll rules (`items.json` `generation.pools`); omitted pools keep defaults. */
+function normalizeAffixPools(
+  raw: unknown,
+): Partial<Record<AffixPool, AffixPoolRules>> {
+  if (raw === undefined) return {};
+  const path = "items.generation.pools";
+  const row = requireRecord(raw, path);
+  const out: Partial<Record<AffixPool, AffixPoolRules>> = {};
+  for (const [key, value] of Object.entries(row)) {
+    const pool = requireOneOf<AffixPool>(key, AFFIX_POOLS, path);
+    const rulesPath = `${path}.${key}`;
+    const rules = requireRecord(value, rulesPath);
+    const outRules: AffixPoolRules = {};
+    if (rules.weightMulByRarity !== undefined) {
+      const byRarity = requireRecord(
+        rules.weightMulByRarity,
+        `${rulesPath}.weightMulByRarity`,
+      );
+      outRules.weightMulByRarity = {};
+      for (const [id, mul] of Object.entries(byRarity)) {
+        const rarity = requireOneOf<RarityId>(
+          id,
+          RARITY_IDS,
+          `${rulesPath}.weightMulByRarity`,
+        );
+        const n = requireFiniteNumber(
+          mul,
+          `${rulesPath}.weightMulByRarity.${id}`,
+        );
+        if (n < 0) {
+          throw new ConfigLoadError(
+            `${rulesPath}.weightMulByRarity.${id} must be >= 0`,
+          );
+        }
+        outRules.weightMulByRarity[rarity] = n;
+      }
+    }
+    if (rules.maxPerItemByRarity !== undefined) {
+      const byRarity = requireRecord(
+        rules.maxPerItemByRarity,
+        `${rulesPath}.maxPerItemByRarity`,
+      );
+      outRules.maxPerItemByRarity = {};
+      for (const [id, cap] of Object.entries(byRarity)) {
+        const rarity = requireOneOf<RarityId>(
+          id,
+          RARITY_IDS,
+          `${rulesPath}.maxPerItemByRarity`,
+        );
+        const n = requireFiniteNumber(
+          cap,
+          `${rulesPath}.maxPerItemByRarity.${id}`,
+        );
+        if (!Number.isInteger(n) || n < 0) {
+          throw new ConfigLoadError(
+            `${rulesPath}.maxPerItemByRarity.${id} must be a whole number >= 0`,
+          );
+        }
+        outRules.maxPerItemByRarity[rarity] = n;
+      }
+    }
+    out[pool] = outRules;
+  }
+  return out;
+}
+
 /** Optional per-source percent modifiers to the per-rarity unique chances. */
 function normalizeUniqueChanceBySource(
   raw: unknown,
@@ -618,11 +793,16 @@ export function normalizeItems(raw: unknown): GearCatalog {
     uniqueChanceBySource: normalizeUniqueChanceBySource(
       root.uniqueChanceBySource,
     ),
-    generation: requireNumberFields(
-      requireRecord(root.generation, "items.generation"),
-      ITEMS_GENERATION_BOOT_KEYS,
-      "items.generation",
-    ) as GearCatalog["generation"],
+    generation: {
+      ...(requireNumberFields(
+        requireRecord(root.generation, "items.generation"),
+        ITEMS_GENERATION_BOOT_KEYS,
+        "items.generation",
+      ) as Omit<GearCatalog["generation"], "pools">),
+      pools: normalizeAffixPools(
+        requireRecord(root.generation, "items.generation").pools,
+      ),
+    },
     rarities,
     bases,
     affixes,
