@@ -138,8 +138,9 @@ The taper is linear between `outdatedBaseStartLevels` (4, weight
 - At most 2 prefixes and 2 suffixes, no duplicate affix, chosen by affix
   `weight` among affixes allowed on the slot.
 - **Value:** each affix has tiers with a `minItemLevel`. The item uses the
-  **highest tier unlocked at its ilvl** and rolls a whole number in that
-  tier's range. Most affixes unlock tiers at ilvl 1/4/7/10/13/16/19;
+  **highest tier unlocked at its ilvl** and rolls a value in that tier's range,
+  kept to 2 decimal places (6.37, not 6). Most affixes unlock tiers at
+  ilvl 1/4/7/10/13/16/19;
   elemental and on-hit proc affixes at 2/5/8/11/15/19 or similar. So *rarity decides how many affixes, item
   level decides how big they are.*
 - **Roll quality.** Every rolled value is graded by where it sits inside its
@@ -158,7 +159,24 @@ The taper is linear between `outdatedBaseStartLevels` (4, weight
   not fit is trimmed with "…". The detail box spells procs out in full
   ("10% on hit: Burn 4/s for 3s").
 - **Top 5% rounding.** A roll in the top 5% (the perfect band) is rounded up to
-  the tier's maximum, so a perfect roll always reads as its best value.
+  the tier's maximum, so a perfect roll always reads as its best value. Every
+  other roll keeps its drawn value at 2 decimal places.
+- **Saved rolls.** Each rolled affix stores its under-the-hood record on the
+  item (`roll: { raw, min, max, tier }`): the drawn value, the tier range it
+  came from and that tier's `minItemLevel`. Roll quality, the perfect-roll glow
+  and the expanded info card read that record, so a later `items.json`
+  rebalance never recolours or re-ranges a roll that already happened. Items
+  rolled before the record existed fall back to the tier unlocked at their item
+  level.
+- **Expanded info.** Every item card, every bag cell and equipment slot, and
+  the detail box carry an `i` button that opens the full under-the-hood card:
+  uid, base id and name, type and
+  subtype, the live rarity row (colour, affix range, price multiplier, weight,
+  unique chance), derived groups / tags / elements, the base row and weapon
+  profile, one section per affix with its tier range and raw → stored roll
+  (plus percentile band and effect), and the unrounded gameplay value of every
+  stat, proc, mechanic and active. Gear percentages show up to 2 decimal
+  places everywhere (labels, compare rows and totals).
 - **Top-roll glow.** An item whose rolls put at least two affixes in the
   perfect top-5% band gets a halo in its own rarity colour (common grey, magic
   blue, rare yellow, epic purple, legendary orange) around its icon (bag,

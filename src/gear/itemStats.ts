@@ -56,14 +56,28 @@ export type GearStats = {
   ranged: RangedWeaponProfile | null;
 };
 
-/** Value range of one rolled affix at `itemLevel`, or undefined if data is missing. */
-function affixRange(
+/**
+ * Value range of one rolled affix, from the roll saved on the item (so a data
+ * rebalance never recolours a roll that already happened) or, for items rolled
+ * before that was recorded, the tier unlocked at `itemLevel`.
+ */
+export function affixRollRange(
   catalog: GearCatalog,
   itemLevel: number,
   rolled: RolledAffix,
-): { min: number; max: number } | undefined {
+): { min: number; max: number; tier?: number } | undefined {
+  if (rolled.roll) {
+    return {
+      min: rolled.roll.min,
+      max: rolled.roll.max,
+      tier: rolled.roll.tier,
+    };
+  }
   const def = catalog.affixes[rolled.id];
-  return def ? affixTierFor(def, itemLevel) : undefined;
+  const tier = def ? affixTierFor(def, itemLevel) : undefined;
+  return tier
+    ? { min: tier.min, max: tier.max, tier: tier.minItemLevel }
+    : undefined;
 }
 
 /** Band colour of one rolled affix value. */
@@ -72,16 +86,16 @@ export function affixValueColor(
   itemLevel: number,
   rolled: RolledAffix,
 ): string | undefined {
-  const tier = affixRange(catalog, itemLevel, rolled);
-  return tier ? affixRollColor(rolled.value, tier.min, tier.max) : undefined;
+  const range = affixRollRange(catalog, itemLevel, rolled);
+  return range ? affixRollColor(rolled.value, range.min, range.max) : undefined;
 }
 
 /** Rolled affixes of `item` in the perfect top 5% (the glow). */
 function perfectAffixCount(catalog: GearCatalog, item: ItemInstance): number {
   let count = 0;
   for (const rolled of item.affixes) {
-    const tier = affixRange(catalog, item.itemLevel, rolled);
-    if (tier && isPerfectAffixRoll(rolled.value, tier.min, tier.max)) {
+    const range = affixRollRange(catalog, item.itemLevel, rolled);
+    if (range && isPerfectAffixRoll(rolled.value, range.min, range.max)) {
       count += 1;
     }
   }

@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import itemsRaw from "../../../public/data/items.json";
 import { RARITY_IDS } from "../../gear/gearTypes";
+import { gearFixtureRaw } from "../../test/gearFixture";
 
 type UniqueRow = { rarity?: string; baseId?: string; itemLevel?: number };
 
+const itemsRaw = gearFixtureRaw();
 const uniques = itemsRaw.uniques as unknown as Record<string, UniqueRow>;
 const bases = itemsRaw.bases as unknown as Record<
   string,
@@ -11,9 +12,9 @@ const bases = itemsRaw.bases as unknown as Record<
 >;
 
 /**
- * Structural invariants of authored uniques only. No balance numbers
- * (uniques per rarity, prices, stats, gates) are asserted, so tuning
- * `items.json` never has to touch this test.
+ * Structural invariants of authored uniques, checked on the inline items
+ * fixture. No balance numbers (uniques per rarity, prices, stats, gates) are
+ * asserted, so tuning `public/data/items.json` never has to touch this test.
  */
 describe("authored uniques", () => {
   it.each(Object.entries(uniques))(

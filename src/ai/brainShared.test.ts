@@ -108,12 +108,13 @@ describe("pickEnemyTarget", () => {
 
   it("prefers wall when player is far", () => {
     expect(pickEnemyTarget(grid, 400, 0, 0, 0)).toBe("wall");
-    expect(tuning("enemyAi").playerAggroRadiusWu).toBeGreaterThan(300);
+    // The scenario is only valid while the player sits outside aggro range.
+    expect(tuning("enemyAi").playerAggroRadiusWu).toBeLessThan(400);
   });
 
   it("aggros player when close and LOS is clear", () => {
     expect(pickEnemyTarget(grid, 40, 0, 0, 0)).toBe("player");
-    expect(tuning("enemyAi").playerAggroRadiusWu).toBeGreaterThan(30);
+    expect(tuning("enemyAi").playerAggroRadiusWu).toBeGreaterThanOrEqual(40);
   });
 
   it("targets wall when rock blocks LOS even if close", () => {

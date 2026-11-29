@@ -6,26 +6,24 @@ import {
   wallMeleeApproachStandoffWu,
 } from "../../core/enemyTuning";
 import {
+  testArrowRainCombat,
+  testHybridCombat,
+  testJavelineerCombat,
+  testLobberCombat,
   testMeleeCombat,
+  testStationaryRangedCombat,
   testWallCombat,
+  testWallSiegeCombat,
 } from "../../test/fixtures/inlineCombat";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-import type { EnemyDefInput } from "../../core/data/normalizeEnemy";
-import { normalizeEnemyRow } from "../../core/data/normalizeEnemy";
+import type { EnemyDef } from "../../core/data/DataStore";
 import { applyEnemyBodyRadii } from "../../entities/entityPhysics";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import { createRangedHybridCombatState } from "../../entities/EnemyRangedCombat";
 
-const enemiesRaw = JSON.parse(
-  readFileSync(resolve("public/data/enemies.json"), "utf8"),
-) as Record<string, EnemyDefInput>;
-const enemyDefs = Object.fromEntries(
-  Object.entries(enemiesRaw).map(([id, row]) => [
-    id,
-    normalizeEnemyRow(id, row),
-  ]),
-);
+/** Inline enemy rows for the chord tests: only the body radii they read. */
+const enemyDefs = {
+  grunt: { bodyRadiusWu: 28 },
+} as unknown as Record<string, EnemyDef>;
 
 /** Wall-kit combat owned by this file (not the shipped enemy tuning). */
 const wallCombatOwned = resolveEnemyCombat(
@@ -33,6 +31,31 @@ const wallCombatOwned = resolveEnemyCombat(
   { wall: testWallCombat, melee: testMeleeCombat },
   "inline_chaser",
 );
+
+/** Inline kits for every behavior this file exercises (never enemies.json rows). */
+const inlineKits = {
+  wall: testWallCombat,
+  melee: testMeleeCombat,
+  arrowRain: testArrowRainCombat,
+  javelineer: testJavelineerCombat,
+  stationaryRanged: testStationaryRangedCombat,
+  lobber: testLobberCombat,
+  hybrid: testHybridCombat,
+  wallSiege: testWallSiegeCombat,
+};
+
+function enemyWith(
+  partial: Parameters<typeof mockEnemyInstance>[0],
+): ReturnType<typeof mockEnemyInstance> {
+  return mockEnemyInstance({
+    combatTuning: resolveEnemyCombat(
+      partial.behavior,
+      inlineKits,
+      `inline_${partial.behavior}`,
+    ),
+    ...partial,
+  });
+}
 import { createEnemyNav } from "../brainShared";
 import {
   applyChaseVelocity,
@@ -73,7 +96,7 @@ describe("melee pack anchor and unreachable stickiness", () => {
 
 describe("player melee standoff", () => {
   it("holds when center distance is within body contact plus gap", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       defId: "grunt",
     });
@@ -86,7 +109,7 @@ describe("player melee standoff", () => {
   });
 
   it("stops chase intent at standoff but keeps knockback slide", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       defId: "grunt",
       knockbackVx: 24,
@@ -105,7 +128,7 @@ describe("player melee standoff", () => {
   });
 
   it("still closes when outside standoff", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       defId: "grunt",
       speedWu: 80,
@@ -124,7 +147,7 @@ describe("player melee standoff", () => {
   });
 
   it("detects a closer ally body on the hold chord", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       defId: "grunt",
     });
@@ -144,7 +167,7 @@ describe("player melee standoff", () => {
       chord_wide: { ...enemyDefs.grunt!, bodyRadiusWu: 50 },
       chord_narrow: { ...enemyDefs.grunt!, bodyRadiusWu: 1 },
     });
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       defId: "grunt",
     });
@@ -165,7 +188,7 @@ describe("player melee standoff", () => {
   });
 
   it("does not chord-block when the peer is not closer to the player", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       defId: "grunt",
     });
@@ -176,7 +199,7 @@ describe("player melee standoff", () => {
   });
 
   it("blocks when a front ally is between hold and player on a rear approach", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       defId: "grunt",
     });
@@ -191,7 +214,7 @@ describe("player melee standoff", () => {
   });
 
   it("zeros chase on a direct player close when chord is blocked", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       defId: "grunt",
       speedWu: 80,
@@ -212,7 +235,7 @@ describe("player melee standoff", () => {
   });
 
   it("keeps velocity toward a path waypoint when chord is blocked", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       defId: "grunt",
       speedWu: 80,
@@ -235,7 +258,7 @@ describe("player melee standoff", () => {
   });
 
   it("still closes when chord to the hold point is clear", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       defId: "grunt",
       speedWu: 80,
@@ -257,7 +280,7 @@ describe("player melee standoff", () => {
   });
 
   it("does not apply standoff to non-melee collision archetypes", () => {
-    const enemy = mockEnemyInstance({ behavior: "arrowRainArcher" });
+    const enemy = enemyWith({ behavior: "arrowRainArcher" });
     enemy.sprite.x = 0;
     enemy.sprite.y = 0;
     expect(shouldHoldAtPlayerMelee(enemy, "player", 10, 0)).toBe(false);
@@ -266,7 +289,7 @@ describe("player melee standoff", () => {
 
 describe("wall melee hold helpers", () => {
   it("holds when idle on wall cooldown inside trigger range", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       sprite: {
         x: 40,
@@ -282,14 +305,14 @@ describe("wall melee hold helpers", () => {
   });
 
   it("does not hold when still outside wall trigger range", () => {
-    const enemy = mockEnemyInstance({ behavior: "wallSiege" });
+    const enemy = enemyWith({ behavior: "wallSiege" });
     enemy.sprite.y = northWallAttackY() + 200;
     enemy.combat.cooldownMs = 200;
     expect(shouldHoldAtWallMelee(enemy, "wall")).toBe(false);
   });
 
   it("keeps closing while idle in the trigger band but outside hit range", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       combatTuning: wallCombatOwned,
     });
@@ -306,7 +329,7 @@ describe("wall melee hold helpers", () => {
   });
 
   it("places standoff inside default wall hit range", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       combatTuning: wallCombatOwned,
     });
@@ -318,14 +341,32 @@ describe("wall melee hold helpers", () => {
   });
 
   it("does not hold when chasing the player", () => {
-    const enemy = mockEnemyInstance({ behavior: "meleeChaser" });
+    const enemy = enemyWith({ behavior: "meleeChaser" });
     enemy.sprite.y = wallMeleeStandoffY(enemy);
     enemy.combat.cooldownMs = 300;
     expect(shouldHoldAtWallMelee(enemy, "player")).toBe(false);
   });
 
   it("bruiser keeps half chase speed during melee windup", () => {
-    const enemy = mockEnemyInstance({ behavior: "bruiser", speedWu: 100 });
+    const enemy = enemyWith({
+      behavior: "bruiser",
+      speedWu: 100,
+      combatTuning: resolveEnemyCombat(
+        "bruiser",
+        {
+          wall: testWallCombat,
+          melee: {
+            ...testMeleeCombat,
+            attackMovement: {
+              windupMul: 0.5,
+              activeMul: 0.5,
+              recoveryMul: 0.5,
+            },
+          },
+        },
+        "inline_bruiser",
+      ),
+    });
     enemy.combat.phase = "windup";
     enemy.sprite.x = 0;
     enemy.sprite.y = 0;
@@ -336,7 +377,7 @@ describe("wall melee hold helpers", () => {
   });
 
   it("wall transition blends chase intent only, not residual knockback", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       speedWu: 100,
       knockbackVx: 80,
@@ -356,7 +397,7 @@ describe("wall melee hold helpers", () => {
   });
 
   it("meleeChaser holds chase at zero while attacking but keeps knockback slide", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       speedWu: 100,
       knockbackVx: 30,
@@ -369,7 +410,7 @@ describe("wall melee hold helpers", () => {
   });
 
   it("zeros velocity and snaps north of standoff back to approach line", () => {
-    const enemy = mockEnemyInstance({ behavior: "wallSiege" });
+    const enemy = enemyWith({ behavior: "wallSiege" });
     const setVelocity = enemy.sprite.setVelocity as ReturnType<typeof vi.fn>;
     const approachY = wallMeleeStandoffY(enemy);
     enemy.sprite.y = approachY - 8;
@@ -381,7 +422,7 @@ describe("wall melee hold helpers", () => {
 
 describe("movement remaining branches", () => {
   it("throws when melee standoff is requested without a melee table", () => {
-    const enemy = mockEnemyInstance({ behavior: "meleeChaser" });
+    const enemy = enemyWith({ behavior: "meleeChaser" });
     delete (enemy.combatTuning as { melee?: unknown }).melee;
     expect(() => playerMeleeChaseStandoffCenterDist(enemy)).toThrow(
       /combat.melee/,
@@ -389,7 +430,7 @@ describe("movement remaining branches", () => {
   });
 
   it("holds at the current position when stacked on the player", () => {
-    const enemy = mockEnemyInstance({ behavior: "meleeChaser" });
+    const enemy = enemyWith({ behavior: "meleeChaser" });
     enemy.sprite.x = 12;
     enemy.sprite.y = 8;
     expect(playerMeleeChaseHoldPoint(enemy, 12, 8)).toEqual({ x: 12, y: 8 });
@@ -409,7 +450,7 @@ describe("movement remaining branches", () => {
   });
 
   it("holds at the wall while a swing is in progress, without snapping south", () => {
-    const enemy = mockEnemyInstance({ behavior: "meleeChaser" });
+    const enemy = enemyWith({ behavior: "meleeChaser" });
     const approachY = wallMeleeStandoffY(enemy);
     enemy.sprite.y = approachY + 2;
     enemy.combat.phase = "windup";
@@ -419,7 +460,7 @@ describe("movement remaining branches", () => {
   });
 
   it("zeros a degenerate direct velocity", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       speedWu: 80,
     });
@@ -429,7 +470,7 @@ describe("movement remaining branches", () => {
   });
 
   it("applies status speed fallback and blocks a swinging chaser", () => {
-    const enemy = mockEnemyInstance({ behavior: "meleeChaser", speedWu: 100 });
+    const enemy = enemyWith({ behavior: "meleeChaser", speedWu: 100 });
     delete (enemy as { statusSpeedMul?: number }).statusSpeedMul;
     enemy.combat.phase = "idle";
     enemy.sprite.x = 0;
@@ -447,7 +488,7 @@ describe("movement remaining branches", () => {
   });
 
   it("holds chase velocity at the wall when the target is the wall", () => {
-    const enemy = mockEnemyInstance({ behavior: "meleeChaser" });
+    const enemy = enemyWith({ behavior: "meleeChaser" });
     const approachY = wallMeleeStandoffY(enemy);
     enemy.sprite.y = approachY + 2;
     enemy.combat.phase = "idle";
@@ -468,7 +509,7 @@ describe("data-driven attack movement", () => {
   }
 
   it("applies this file's attackMovement: still chasers and a quarter-speed bruiser", () => {
-    const chaser = mockEnemyInstance({
+    const chaser = enemyWith({
       behavior: "meleeChaser",
       speedWu: 100,
       combatTuning: wallCombatOwned,
@@ -487,7 +528,7 @@ describe("data-driven attack movement", () => {
       },
       "inline_bruiser",
     );
-    const bruiser = mockEnemyInstance({
+    const bruiser = enemyWith({
       behavior: "bruiser",
       speedWu: 100,
       combatTuning: bruiserTuning,
@@ -499,7 +540,7 @@ describe("data-driven attack movement", () => {
   });
 
   it("applies per-phase multipliers from the executing melee kit", () => {
-    const enemy = mockEnemyInstance({ behavior: "meleeChaser", speedWu: 100 });
+    const enemy = enemyWith({ behavior: "meleeChaser", speedWu: 100 });
     enemy.combatTuning.melee = {
       ...enemy.combatTuning.melee!,
       attackMovement: { windupMul: 0.2, activeMul: 0.35, recoveryMul: 0.8 },
@@ -526,7 +567,7 @@ describe("data-driven attack movement", () => {
   });
 
   it("uses the hybrid kit for the mode currently executing", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "rangedHybrid",
       defId: "reaver",
       speedWu: 100,
@@ -553,7 +594,7 @@ describe("data-driven attack movement", () => {
   });
 
   it("treats a missing attackMovement block as a full hold while attacking", () => {
-    const enemy = mockEnemyInstance({ behavior: "meleeChaser", speedWu: 100 });
+    const enemy = enemyWith({ behavior: "meleeChaser", speedWu: 100 });
     delete (enemy.combatTuning.melee as { attackMovement?: unknown })
       .attackMovement;
     enemy.combat.phase = "active";
@@ -586,7 +627,7 @@ describe("data-driven attack movement", () => {
       },
     ];
     for (const { behavior, defId, kit } of cases) {
-      const enemy = mockEnemyInstance({ behavior, defId, speedWu: 100 });
+      const enemy = enemyWith({ behavior, defId, speedWu: 100 });
       const block = enemy.combatTuning[kit];
       if (!block || !("attackMovement" in block)) {
         throw new Error(`expected ${kit} attackMovement`);
@@ -604,7 +645,7 @@ describe("data-driven attack movement", () => {
   });
 
   it("allows a caller to override the phase scale", () => {
-    const enemy = mockEnemyInstance({ behavior: "meleeChaser", speedWu: 100 });
+    const enemy = enemyWith({ behavior: "meleeChaser", speedWu: 100 });
     enemy.combat.phase = "windup";
     applyDirectVelocity(enemy, 1, 0, 0.5, { phaseScale: 1 });
     expect(lastVx(enemy)).toBeCloseTo(50, 1);
@@ -613,7 +654,7 @@ describe("data-driven attack movement", () => {
 
 describe("applyDirectVelocity leftover branches", () => {
   it("uses a status speed of 1 when none is set", () => {
-    const enemy = mockEnemyInstance({ behavior: "meleeChaser", speedWu: 100 });
+    const enemy = enemyWith({ behavior: "meleeChaser", speedWu: 100 });
     delete (enemy as { statusSpeedMul?: number }).statusSpeedMul;
     enemy.combat.phase = "idle";
     applyDirectVelocity(enemy, 1, 0, 1);
@@ -626,7 +667,7 @@ describe("applyDirectVelocity leftover branches", () => {
 
 describe("shouldHoldMeleeChaseChordBlocked leftover branches", () => {
   it("treats a zero-length hold chord as a point check", () => {
-    const enemy = mockEnemyInstance({
+    const enemy = enemyWith({
       behavior: "meleeChaser",
       defId: "grunt",
     });

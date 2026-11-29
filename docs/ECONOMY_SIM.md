@@ -19,6 +19,7 @@ npm run sim:economy -- --win-model fixed --win-rate 0.85
 npm run sim:economy -- --set loot.sellBackPct=30 --set waves.10.rewardGold=170
 npm run sim:economy -- --overrides my-tuning.json --out sim-output/tuning-a
 npm run sim:bands                             # fixed seed vs docs/sim-baselines/economy.json
+npm run test:sim                              # the sim's own Vitest suite (advisory, not in verify)
 npm run sim:economy -- --help
 ```
 
@@ -652,6 +653,14 @@ balance or the sim changed, not luck.
 npm run sim:bands                                    # advisory check
 npm run sim:economy -- --runs 60 --seed 1 --quiet --write-bands docs/sim-baselines/economy.json   # without --band-seeds this drops the fitted tolerances (see Tolerances)
 ```
+
+**The sim never gates a change.** Its Vitest suite (`src/sim/**/*.test.ts`,
+`npm run test:sim`, config `vitest.sim.config.ts`) is outside `npm test` and
+`npm run verify`, so a balance move — a new affix, extra affixes per rarity, a
+price tweak — cannot break the build. A red sim suite means the sim noticed
+the balance changed: read the failure, decide whether that is the change you
+meant, and move on. Tests of game behaviour that must not drift belong in the
+normal suite instead.
 
 `npm run sim:bands` exits 1 when a metric leaves its tolerance and prints
 every drift.
