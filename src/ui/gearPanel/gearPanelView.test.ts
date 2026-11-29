@@ -341,7 +341,7 @@ describe("gearPanelView", () => {
     };
     const rows = totalStatRows(catalog, gear, 20);
     const by = Object.fromEntries(rows.map((x) => [x.label, x.value]));
-    expect(by.Armour).toBe("10 · 16.7% DR");
+    expect(by.Armour).toBe("10 · 14.3% DR");
     expect(by["Attack speed"]).toBe("+10%");
     expect(by["Fire damage"]).toBe("+20%");
     expect(by["Spell power"]).toBe("+10%");

@@ -67,10 +67,8 @@ import {
   popInputModality,
 } from "../input/inputModality";
 import { configureSceneInput } from "../input/inputTuning";
-import type {
-  createTouchToggleButton,
-  TouchButtonHandle,
-} from "../ui/touch/touchButton";
+import type { TouchButtonHandle } from "../ui/touch/touchButton";
+import type { PlateToggle } from "../ui/hud/combatPlateToggle";
 import { TargetIndicator } from "../ui/hud/TargetIndicator";
 import { GroundTargetReticle } from "../ui/hud/GroundTargetReticle";
 import { cameraWorldPoint } from "../ui/layout/screenLayout";
@@ -164,8 +162,8 @@ export class DefenseScene extends Phaser.Scene {
   }> = [];
   private nextTrailDropAt = 0;
   attackButton!: Phaser.GameObjects.Container;
-  autoToggle!: ReturnType<typeof createTouchToggleButton>;
-  modeToggle!: ReturnType<typeof createTouchToggleButton>;
+  autoToggle!: PlateToggle;
+  modeToggle!: PlateToggle;
   private uiBlockers: Phaser.GameObjects.GameObject[] = [];
   private navGrid!: NavGrid;
   /** Rock footprints only; structures enter the nav grid separately. */
@@ -175,7 +173,7 @@ export class DefenseScene extends Phaser.Scene {
   debugBtn!: TouchButtonHandle;
   potionBtn?: TouchButtonHandle;
   bombBtn?: TouchButtonHandle;
-  activeAbilityBtn: ActiveAbilityButton | null = null;
+  activeAbilityBtns: ActiveAbilityButton[] = [];
   private onPointerUpBound = (p: Phaser.Input.Pointer) => this.onScreenTap(p);
   private onPointerDownBound = (p: Phaser.Input.Pointer) =>
     this.groundAimCtl.onPointerDown(p);
@@ -214,8 +212,8 @@ export class DefenseScene extends Phaser.Scene {
     setTalentSceneHooks(null);
     clearCrushingBlows();
     this.clearSlowTrail();
-    this.activeAbilityBtn?.destroy();
-    this.activeAbilityBtn = null;
+    for (const btn of this.activeAbilityBtns) btn.destroy();
+    this.activeAbilityBtns = [];
     this.input?.off("pointerup", this.onPointerUpBound);
     this.input?.off("pointerdown", this.onPointerDownBound);
     this.input?.off("pointermove", this.onPointerMoveBound);
@@ -458,7 +456,7 @@ export class DefenseScene extends Phaser.Scene {
       onLeaveEndless: () => this.leaveTrainingRun(),
       onUsePotion: () => this.consumables?.use("heal"),
       onUseBomb: () => this.consumables?.use("bomb"),
-      onUseActive: () => this.useActiveAbility(),
+      onUseActive: (abilityId) => this.useActiveAbility(abilityId),
       getAutoAttackEnabled: () => this.run.autoAttackEnabled,
       setAutoAttackEnabled: (on) => {
         this.run.autoAttackEnabled = on;
@@ -477,7 +475,7 @@ export class DefenseScene extends Phaser.Scene {
     this.debugBtn = hud.debugBtn;
     this.potionBtn = hud.potionBtn;
     this.bombBtn = hud.bombBtn;
-    this.activeAbilityBtn = hud.activeAbilityBtn;
+    this.activeAbilityBtns = hud.activeAbilityBtns;
     setGearEnemyLookup(
       (id) => this.run.enemies.find((e) => e.id === id)?.damageable,
     );
@@ -641,7 +639,9 @@ export class DefenseScene extends Phaser.Scene {
 
     const living = this.run.enemies.length;
     this.run.spellBar.refreshCooldownOverlays();
-    this.activeAbilityBtn?.refresh(gearActiveCooldownRemaining(this.time.now));
+    for (const btn of this.activeAbilityBtns) {
+      btn.refresh(gearActiveCooldownRemaining(this.time.now, btn.abilityId));
+    }
     this.consumables?.update(this.time.now);
     this.updateTalentTimeStop(this.time.now);
     this.updateTalentStutter(this.time.now);
@@ -943,9 +943,9 @@ export class DefenseScene extends Phaser.Scene {
   }
 
   /** Tap-to-use gear ability (rally: heal + attack speed). */
-  private useActiveAbility(): void {
+  private useActiveAbility(abilityId: string): void {
     if (this.run.nightEnded || this.run.player.damageable.hp <= 0) return;
-    gearUseActiveAbility(this.time.now, this.run.player.damageable);
+    gearUseActiveAbility(this.time.now, this.run.player.damageable, abilityId);
   }
 
   private spellDirector!: DefenseSpellDirector;

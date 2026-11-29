@@ -3,6 +3,7 @@ import { createNewSave, prepareDefenseNight } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { TownBuildingDef } from "../../core/data/townBuildingTypes";
 import { consumableCount } from "../../gear/consumables";
+import type { ConsumableKind } from "../../gear/consumableTypes";
 import {
   EQUIP_SLOTS,
   RARITY_IDS,
@@ -168,6 +169,8 @@ type Profile = {
   flipRequests?: boolean;
   /** Spells this profile puts on the bar (default: the starting bar). */
   bar?: readonly SpellId[];
+  /** Fill the bomb stacks before spending the rest on gear (bomb builds). */
+  fillBombs?: boolean;
   /** Fortify: the share of gold the policy may spend on structures per town visit. */
   fortifyShare?: number;
 };
@@ -261,12 +264,14 @@ const PROFILES: Record<StrategyId, Profile> = {
     bar: LIGHTNING_BAR,
   },
   // Kairos is the time/control tree: its frost bar gives the tree's slow and
-  // stun synergies something to act on, and it is scored by power ratio.
+  // stun synergies something to act on, and it is scored by power ratio. It
+  // carries bombs so their knockback (a control source too) is in its score.
   kairos: {
     plan: "balanced",
     spareToShops: true,
     talentBranches: ["kairos"],
     bar: FROST_BAR,
+    fillBombs: true,
   },
   blade: {
     plan: "balanced",
@@ -278,6 +283,8 @@ const PROFILES: Record<StrategyId, Profile> = {
     spareToShops: true,
     talentBranches: ["destruction"],
     bar: DESTRUCTION_BAR,
+    // Detonate and Fuse Cutter pay only on carried bombs.
+    fillBombs: true,
   },
   tank: {
     plan: "balanced",
@@ -570,7 +577,13 @@ class Run {
   >();
   private readonly scoreCache = new WeakMap<
     SaveGear,
-    Array<{ talents: SaveTalents; night: number; wall: number; value: number }>
+    Array<{
+      talents: SaveTalents;
+      night: number;
+      wall: number;
+      consumables: SaveGame["consumables"];
+      value: number;
+    }>
   >();
   /** Memoised talent effects by talent-state identity. Talents are immutable
    *  (a learn returns a new state), and one night compares hundreds of
@@ -663,12 +676,17 @@ class Run {
   ): number {
     const cached = this.scoreCache.get(gear);
     const night = this.save.night;
+    const consumables = this.save.consumables;
     const hit = cached?.find(
-      (e) => e.talents === talents && e.night === night && e.wall === wallHpMax,
+      (e) =>
+        e.talents === talents &&
+        e.night === night &&
+        e.wall === wallHpMax &&
+        e.consumables === consumables,
     );
     if (hit) return hit.value;
     const value = this.computeScore(gear, wallHpMax, talents);
-    const entry = { talents, night, wall: wallHpMax, value };
+    const entry = { talents, night, wall: wallHpMax, consumables, value };
     if (cached) cached.push(entry);
     else this.scoreCache.set(gear, [entry]);
     return value;
@@ -680,12 +698,19 @@ class Run {
     talents: SaveTalents,
   ): number {
     const power = this.power(gear, talents);
+    // A bomb build is scored with the bombs it carries, so Detonate and Fuse
+    // Cutter show their worth on them. Other profiles' potions are a resource
+    // for the night, not a gear stat.
+    const boost = this.profile.fillBombs
+      ? consumableBoost(this.data.consumables.items, this.save.consumables)
+      : undefined;
     const pressureAt = (offset: number) =>
       nightPressure(
         power,
         this.difficultyAt(offset),
         wallHpMax,
         this.opts.model,
+        boost,
       );
     const here = pressureAt(0);
     let ratio = here.powerRatio;
@@ -947,15 +972,22 @@ class Run {
     return wallOk;
   }
 
-  /** Buy potions and bombs (cheapest first) until stacks are full or gold runs out. */
-  fillConsumables(): void {
+  /**
+   * Buy potions and/or bombs (cheapest first) until stacks are full or gold
+   * runs out. `kind` narrows it to one sort, for the builds that carry bombs.
+   */
+  fillConsumables(kind?: ConsumableKind): void {
     for (let guard = 0; guard < 60; guard++) {
       let pick: { shop: ShopId; index: number; price: number } | null = null;
       for (const shop of ["blacksmith", "trader"] as const) {
         shopOffers(this.save, this.shopCtx, shop).forEach((offer, index) => {
           if (offer.kind !== "consumable" || offer.qty === 0) return;
           const def = this.data.consumables.items[offer.id];
-          if (!def || consumableCount(this.save, offer.id) >= def.maxStack) {
+          if (
+            !def ||
+            (kind !== undefined && def.kind !== kind) ||
+            consumableCount(this.save, offer.id) >= def.maxStack
+          ) {
             return;
           }
           const price = offerPrice(this.shopCtx, shop, offer, this.level(shop));
@@ -1071,6 +1103,7 @@ class Run {
         this.buyWallsLoop();
         return;
       case "balanced":
+        if (this.profile.fillBombs) this.fillConsumables("bomb");
         this.balancedLoop();
         return;
       case "potions":

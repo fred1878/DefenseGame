@@ -195,18 +195,24 @@ export type GearMechanic =
   | { kind: "spellEcho"; chancePct: number; powerPct: number }
   /** Extra damage against enemies at or below `belowPct` health. */
   | { kind: "execute"; belowPct: number; bonusPct: number }
-  /** Attack speed per enemy kill, stacking up and decaying. */
+  /**
+   * Attack speed per enemy kill, stacking up and decaying. Every source (an
+   * equipped item, a talent) keeps its own stacks and timer, so `source` is the
+   * identity that separates them; rows without one fold together.
+   */
   | {
       kind: "momentum";
       perStackPct: number;
       maxStacks: number;
       durationMs: number;
+      source?: string;
     }
   /** Extra damage while within `rangeWu` of the wall. */
   | { kind: "wallbond"; rangeWu: number; damagePct: number }
   /**
    * Attack speed per weapon hit of `weapon`, stacking up and decaying. Melee
-   * and ranged flurry are separate buffs: a swing never feeds a shot's stacks.
+   * and ranged flurry are separate buffs (a swing never feeds a shot's stacks),
+   * and so is every source: each item's flurry keeps its own stacks and timer.
    */
   | {
       kind: "flurry";
@@ -214,6 +220,7 @@ export type GearMechanic =
       perStackPct: number;
       maxStacks: number;
       durationMs: number;
+      source?: string;
     };
 
 /** Which attack a stack behaviour counts: a melee swing or a ranged shot. */

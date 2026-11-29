@@ -8,6 +8,9 @@
  * Pure timestamps (`now` in ms), no Phaser and no data file: the runtime owns
  * the clock, the tests pass the one they want.
  */
+/** The combat event that feeds a stack buff. */
+export type StackTrigger = "meleeHit" | "rangedHit" | "kill" | "use";
+
 export type StackBuffDef = {
   /** Stable id; the same id from two sources merges into one buff. */
   id: string;
@@ -17,6 +20,8 @@ export type StackBuffDef = {
   maxStacks: number;
   /** How long each stack lives from the last stack added, in ms. */
   durationMs: number;
+  /** Event that adds a stack; unset buffs are only added by explicit calls. */
+  trigger?: StackTrigger;
 };
 
 /**
@@ -30,17 +35,19 @@ export function mergeStackBuffDefs(
   const out = new Map<string, StackBuffDef>();
   for (const def of defs) {
     const cur = out.get(def.id);
-    out.set(
-      def.id,
-      cur
-        ? {
-            id: def.id,
-            perStackPct: cur.perStackPct + def.perStackPct,
-            maxStacks: cur.maxStacks + def.maxStacks,
-            durationMs: cur.durationMs + def.durationMs,
-          }
-        : { ...def },
-    );
+    if (!cur) {
+      out.set(def.id, { ...def });
+      continue;
+    }
+    const merged: StackBuffDef = {
+      id: def.id,
+      perStackPct: cur.perStackPct + def.perStackPct,
+      maxStacks: cur.maxStacks + def.maxStacks,
+      durationMs: cur.durationMs + def.durationMs,
+    };
+    const trigger = cur.trigger ?? def.trigger;
+    if (trigger) merged.trigger = trigger;
+    out.set(def.id, merged);
   }
   return [...out.values()];
 }
