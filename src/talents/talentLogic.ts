@@ -12,7 +12,6 @@ import type {
   TalentTreeDef,
 } from "./talentTypes";
 
-export { ATTUNEMENT_TIERS } from "./talentTypes";
 import { ATTUNEMENT_TIERS } from "./talentTypes";
 
 /** Where a node sits. */
@@ -145,17 +144,6 @@ export function talentParents(
     const loc = findTalent(catalog, req.node);
     return loc ? [{ node: loc.node, minRank: req.minRank }] : [];
   });
-}
-
-/** Every parent requirement satisfied. */
-export function requirementsMet(
-  catalog: TalentCatalog,
-  talents: SaveTalents,
-  node: TalentNodeDef,
-): boolean {
-  return talentParents(catalog, node).every(
-    (p) => talentRank(talents, p.node.id) >= p.minRank,
-  );
 }
 
 /** One parent line for a locked node: "Needs Cleave 2/2". */
