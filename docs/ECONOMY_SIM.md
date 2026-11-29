@@ -689,12 +689,13 @@ fights, see "Refit"). On the old rules the median allowed drift was, for
 example, ±4.5 losses, ±0.35 power ratio and ±19 late-loss points; the fitted
 medians are ±1 loss, ±0.011 power ratio and ±0.4 points. The talent text
 change just before it (`talents.json`) moved seed 1 enough to be flagged on 4
-numbers (adaptive power and banked gold, saver and no-spend late losses). CI runs it in
+numbers (adaptive power and banked gold, saver and no-spend late losses).
+
+`sim:bands` runs in CI in
 parallel with `verify` as a **non-blocking** job (`continue-on-error`) and
 uploads `sim-output/bands/`; inspect the report and the drift list rather than
 treating it as a gate. Bands are per strategy, so a change that only touches
-one strategy still shows up with its own name. Once the bands have been quiet
-for a while, the job can be made blocking.
+one strategy still shows up with its own name.
 
 ## Tuning workflow
 
