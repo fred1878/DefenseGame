@@ -12,7 +12,7 @@ import {
   mergeMechanics,
 } from "./gearMechanics";
 import { itemDetailLines } from "./gearText";
-import type { GearMechanic } from "./gearTypes";
+import type { ActiveAbilityDef, GearMechanic } from "./gearTypes";
 import { resolveItem } from "./itemStats";
 
 function target(team: "player" | "enemy", hp = 100): Damageable {
@@ -103,7 +103,54 @@ const MERGE_RULES: Record<
       },
     ],
   },
+  killHeal: {
+    rows: [
+      { kind: "killHeal", healPct: 2 },
+      { kind: "killHeal", healPct: 3 },
+    ],
+    merged: [{ kind: "killHeal", healPct: 5 }],
+  },
+  killRefund: {
+    rows: [
+      { kind: "killRefund", ms: 500 },
+      { kind: "killRefund", ms: 250 },
+    ],
+    merged: [{ kind: "killRefund", ms: 750 }],
+  },
 };
+
+describe("kill effects", () => {
+  const rally: ActiveAbilityDef = {
+    id: "rally",
+    name: "Rally",
+    cooldownMs: 5000,
+    effect: { kind: "rally", healPct: 0, attackSpeedPct: 0, durationMs: 1000 },
+  };
+
+  it("shaves kill-refund milliseconds off every active cooldown", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure([{ kind: "killRefund", ms: 1000 }], [rally]);
+    expect(rt.useActive(0, target("player"), "rally")).not.toBeNull();
+    expect(rt.activeCooldownRemaining(0, "rally")).toBe(5000);
+    rt.enemyKilled(1000);
+    expect(rt.activeCooldownRemaining(1000, "rally")).toBe(3000);
+    // A kill never pushes a cooldown past ready.
+    rt.enemyKilled(3900);
+    expect(rt.activeCooldownRemaining(3900, "rally")).toBe(0);
+  });
+
+  it("exposes the summed kill-heal percent", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        { kind: "killHeal", healPct: 2 },
+        { kind: "killHeal", healPct: 3 },
+      ],
+      null,
+    );
+    expect(rt.killHealPct).toBe(5);
+  });
+});
 
 describe("documented merge rule per mechanic kind", () => {
   it.each(Object.entries(MERGE_RULES))(

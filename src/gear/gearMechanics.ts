@@ -171,6 +171,17 @@ export function mergeMechanics(all: readonly GearMechanic[]): GearMechanic[] {
     }
   }
 
+  // Kill effects are instant, so every source adds up like thorns does.
+  const killHeal = byKind(all, "killHeal");
+  if (killHeal.length) {
+    out.push({ kind: "killHeal", healPct: sumOf(killHeal, "healPct") });
+  }
+
+  const killRefund = byKind(all, "killRefund");
+  if (killRefund.length) {
+    out.push({ kind: "killRefund", ms: sumOf(killRefund, "ms") });
+  }
+
   return out;
 }
 
@@ -308,14 +319,29 @@ export class GearMechanicsRuntime {
     return added ? this.updateBonus() : false;
   }
 
-  /** An enemy died: every momentum source gains a stack on its own timer. */
+  /**
+   * An enemy died: every momentum source gains a stack on its own timer, and
+   * kill-triggered refunds shave the active cooldowns. The kill heal is read by
+   * the caller through `killHealPct` (it needs the player to land).
+   */
   enemyKilled(now: number): boolean {
     this.now = now;
     let added = false;
     for (const id of this.stacking.kill) {
       if (this.buffs.add(id, now)) added = true;
     }
+    const refund = this.find("killRefund");
+    if (refund && refund.ms > 0) {
+      for (const state of this.actives) {
+        state.readyAt = Math.max(now, state.readyAt - refund.ms);
+      }
+    }
     return added ? this.updateBonus() : false;
+  }
+
+  /** Percent of max HP a kill heals (0 = no kill-heal gear). */
+  get killHealPct(): number {
+    return this.find("killHeal")?.healPct ?? 0;
   }
 
   /** Live stacks of one buff (tests and the HUD can read it). */

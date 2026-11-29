@@ -78,6 +78,14 @@ function statUnit(m: StatModifier): string {
 
 /** Plain description of an affix template (`stat: armour`, `proc: dot fire`). */
 function effectText(effect: AffixEffect): string {
+  if ("mechanic" in effect) {
+    const m = effect.mechanic;
+    const rest = Object.entries(m)
+      .filter(([k]) => k !== "kind")
+      .map(([k, v]) => `${k}: ${typeof v === "number" ? num(v) : String(v)}`)
+      .join(" · ");
+    return [`mechanic: ${m.kind}`, rest].filter(Boolean).join(" · ");
+  }
   if ("proc" in effect) {
     const parts = [`proc: ${effect.proc}`, `${num(effect.chancePct)}% chance`];
     if (effect.proc === "dot") parts.push(effect.flavor);
@@ -227,6 +235,10 @@ function affixSections(
       {
         label: "position / weight",
         value: def ? `${def.position} · ${num(def.weight)}` : "—",
+      },
+      {
+        label: "pool / trigger",
+        value: def ? `${def.pool} · ${def.trigger}` : "—",
       },
       {
         label: "types",

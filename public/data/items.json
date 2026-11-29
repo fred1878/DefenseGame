@@ -5,11 +5,17 @@
     "maxAffixesPerPosition": 2,
     "outdatedBaseStartLevels": 4,
     "outdatedBaseEndLevels": 8,
-    "outdatedBaseStartWeight": 0.5
+    "outdatedBaseStartWeight": 0.5,
+    "pools": {
+      "mechanic": {
+        "weightMulByRarity": { "magic": 0.5, "rare": 1, "epic": 1.3 },
+        "maxPerItemByRarity": { "magic": 1, "rare": 1, "epic": 1 }
+      }
+    }
   },
   "uniqueChanceByRarity": { "magic": 20, "rare": 30, "epic": 45, "legendary": 100 },
   "uniqueChanceBySource": { "loot": 0, "trader": 30, "blacksmith": -50 },
-  "statCaps": { "spellCooldownPct": 99, "critChancePct": 100 },
+  "statCaps": { "spellCooldownPct": 99, "critChancePct": 100, "windupPct": 40, "recoveryPct": 40 },
   "rarities": {
     "common": { "label": "Common", "color": "#d4d4d8", "minAffixes": 0, "maxAffixes": 0, "priceMul": 1, "minItemLevel": 1, "weight": 60 },
     "magic": { "label": "Magic", "color": "#60a5fa", "minAffixes": 1, "maxAffixes": 2, "priceMul": 1.5, "minItemLevel": 1, "weight": 28 },
@@ -150,7 +156,45 @@
       "tiers": [{ "minItemLevel": 1, "min": 2, "max": 3 }, { "minItemLevel": 4, "min": 3, "max": 5 }, { "minItemLevel": 7, "min": 5, "max": 7 }, { "minItemLevel": 10, "min": 7, "max": 9 }, { "minItemLevel": 13, "min": 9, "max": 11 }, { "minItemLevel": 16, "min": 11, "max": 13 }, { "minItemLevel": 19, "min": 13, "max": 15 }] },
     "of_ruin": { "label": "of Ruin", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon", "helm", "ring", "trinket"], "weight": 5,
       "effect": { "stat": "critDamagePct" },
-      "tiers": [{ "minItemLevel": 1, "min": 10, "max": 18 }, { "minItemLevel": 4, "min": 18, "max": 28 }, { "minItemLevel": 7, "min": 28, "max": 40 }, { "minItemLevel": 10, "min": 40, "max": 52 }, { "minItemLevel": 13, "min": 52, "max": 64 }, { "minItemLevel": 16, "min": 64, "max": 78 }, { "minItemLevel": 19, "min": 78, "max": 92 }] }
+      "tiers": [{ "minItemLevel": 1, "min": 10, "max": 18 }, { "minItemLevel": 4, "min": 18, "max": 28 }, { "minItemLevel": 7, "min": 28, "max": 40 }, { "minItemLevel": 10, "min": 40, "max": 52 }, { "minItemLevel": 13, "min": 52, "max": 64 }, { "minItemLevel": 16, "min": 64, "max": 78 }, { "minItemLevel": 19, "min": 78, "max": 92 }] },
+
+    "plated": { "label": "Plated", "position": "prefix", "types": ["helm", "chest", "hands", "legs", "boots"], "weight": 6,
+      "effect": { "stat": "armourPct" },
+      "tiers": [{ "minItemLevel": 1, "min": 4, "max": 6 }, { "minItemLevel": 4, "min": 6, "max": 9 }, { "minItemLevel": 7, "min": 9, "max": 13 }, { "minItemLevel": 10, "min": 13, "max": 17 }, { "minItemLevel": 13, "min": 17, "max": 21 }, { "minItemLevel": 16, "min": 21, "max": 26 }, { "minItemLevel": 19, "min": 26, "max": 32 }] },
+    "of_alacrity": { "label": "of Alacrity", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon", "hands", "ring"], "weight": 5,
+      "effect": { "stat": "windupPct" },
+      "tiers": [{ "minItemLevel": 1, "min": 2, "max": 3 }, { "minItemLevel": 4, "min": 3, "max": 5 }, { "minItemLevel": 7, "min": 5, "max": 7 }, { "minItemLevel": 10, "min": 7, "max": 9 }, { "minItemLevel": 13, "min": 9, "max": 12 }, { "minItemLevel": 16, "min": 12, "max": 15 }, { "minItemLevel": 19, "min": 15, "max": 18 }] },
+    "of_recovery": { "label": "of Recovery", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon", "hands", "legs", "boots"], "weight": 5,
+      "effect": { "stat": "recoveryPct" },
+      "tiers": [{ "minItemLevel": 1, "min": 3, "max": 5 }, { "minItemLevel": 4, "min": 5, "max": 7 }, { "minItemLevel": 7, "min": 7, "max": 10 }, { "minItemLevel": 10, "min": 10, "max": 13 }, { "minItemLevel": 13, "min": 13, "max": 16 }, { "minItemLevel": 16, "min": 16, "max": 20 }, { "minItemLevel": 19, "min": 20, "max": 24 }] },
+    "of_impact": { "label": "of Impact", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon", "hands"], "weight": 4,
+      "effect": { "stat": "knockbackPct" },
+      "tiers": [{ "minItemLevel": 1, "min": 5, "max": 10 }, { "minItemLevel": 4, "min": 10, "max": 16 }, { "minItemLevel": 8, "min": 16, "max": 23 }, { "minItemLevel": 12, "min": 23, "max": 31 }, { "minItemLevel": 16, "min": 31, "max": 40 }, { "minItemLevel": 19, "min": 40, "max": 50 }] },
+    "of_loosing": { "label": "of Loosing", "position": "suffix", "types": ["rangedWeapon", "ring"], "weight": 4,
+      "effect": { "stat": "projectileSpeedPct" },
+      "tiers": [{ "minItemLevel": 2, "min": 8, "max": 14 }, { "minItemLevel": 6, "min": 14, "max": 22 }, { "minItemLevel": 10, "min": 22, "max": 30 }, { "minItemLevel": 14, "min": 30, "max": 40 }, { "minItemLevel": 18, "min": 40, "max": 50 }] },
+
+    "thorned": { "label": "Thorned", "position": "prefix", "types": ["helm", "chest", "hands", "legs", "boots"], "weight": 4, "pool": "mechanic",
+      "effect": { "mechanic": "thorns" },
+      "tiers": [{ "minItemLevel": 1, "min": 2, "max": 3 }, { "minItemLevel": 4, "min": 3, "max": 5 }, { "minItemLevel": 7, "min": 5, "max": 7 }, { "minItemLevel": 10, "min": 7, "max": 10 }, { "minItemLevel": 13, "min": 10, "max": 13 }, { "minItemLevel": 16, "min": 13, "max": 16 }, { "minItemLevel": 19, "min": 16, "max": 20 }] },
+    "executioner": { "label": "Executioner", "position": "prefix", "types": ["meleeWeapon", "rangedWeapon", "ring", "trinket"], "weight": 4, "pool": "mechanic",
+      "effect": { "mechanic": { "kind": "execute", "belowPct": 30 } },
+      "tiers": [{ "minItemLevel": 1, "min": 8, "max": 12 }, { "minItemLevel": 4, "min": 12, "max": 16 }, { "minItemLevel": 7, "min": 16, "max": 22 }, { "minItemLevel": 10, "min": 22, "max": 28 }, { "minItemLevel": 13, "min": 28, "max": 35 }, { "minItemLevel": 16, "min": 35, "max": 42 }, { "minItemLevel": 19, "min": 42, "max": 50 }] },
+    "wallbound": { "label": "Wallbound", "position": "prefix", "types": ["chest", "legs", "boots", "trinket"], "weight": 3, "pool": "mechanic",
+      "effect": { "mechanic": { "kind": "wallbond", "rangeWu": 220 } },
+      "tiers": [{ "minItemLevel": 2, "min": 5, "max": 8 }, { "minItemLevel": 6, "min": 8, "max": 12 }, { "minItemLevel": 10, "min": 12, "max": 16 }, { "minItemLevel": 14, "min": 16, "max": 21 }, { "minItemLevel": 18, "min": 21, "max": 26 }] },
+    "of_frenzy": { "label": "of Frenzy", "position": "suffix", "types": ["meleeWeapon", "hands"], "weight": 4, "pool": "mechanic",
+      "effect": { "mechanic": { "kind": "flurry", "weapon": "melee", "maxStacks": 4, "durationMs": 4000 } },
+      "tiers": [{ "minItemLevel": 3, "min": 2, "max": 3 }, { "minItemLevel": 7, "min": 3, "max": 4 }, { "minItemLevel": 11, "min": 4, "max": 5 }, { "minItemLevel": 15, "min": 5, "max": 6 }, { "minItemLevel": 19, "min": 6, "max": 7 }] },
+    "of_momentum": { "label": "of Momentum", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon", "ring"], "weight": 4, "pool": "mechanic",
+      "effect": { "mechanic": { "kind": "momentum", "maxStacks": 5, "durationMs": 5000 } },
+      "tiers": [{ "minItemLevel": 3, "min": 2, "max": 3 }, { "minItemLevel": 7, "min": 3, "max": 4 }, { "minItemLevel": 11, "min": 4, "max": 5 }, { "minItemLevel": 15, "min": 5, "max": 6 }, { "minItemLevel": 19, "min": 6, "max": 7 }] },
+    "of_harvest": { "label": "of Harvest", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon", "ring", "trinket"], "weight": 4, "pool": "mechanic", "trigger": "kill",
+      "effect": { "mechanic": "killHeal" },
+      "tiers": [{ "minItemLevel": 2, "min": 1, "max": 2 }, { "minItemLevel": 6, "min": 2, "max": 3 }, { "minItemLevel": 10, "min": 3, "max": 4 }, { "minItemLevel": 14, "min": 4, "max": 5 }, { "minItemLevel": 18, "min": 5, "max": 6 }] },
+    "of_reprisal": { "label": "of Reprisal", "position": "suffix", "types": ["helm", "hands", "ring", "trinket"], "weight": 3, "pool": "mechanic", "trigger": "kill",
+      "effect": { "mechanic": "killRefund" },
+      "tiers": [{ "minItemLevel": 3, "min": 500, "max": 800 }, { "minItemLevel": 7, "min": 800, "max": 1200 }, { "minItemLevel": 11, "min": 1200, "max": 1700 }, { "minItemLevel": 15, "min": 1700, "max": 2300 }, { "minItemLevel": 19, "min": 2300, "max": 3000 }] }
   },
   "uniques": {
     "cinder_blade": { "name": "Cinder Blade", "rarity": "magic", "baseId": "rusty_sword", "itemLevel": 2, "price": 75,
