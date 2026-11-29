@@ -1,3 +1,5 @@
+import type Phaser from "phaser";
+import type { SaveGame } from "../core/save/saveTypes";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { FortifyScene } from "./FortifyScene";
 import type { TownScene } from "./TownScene";
@@ -140,13 +142,34 @@ describe("FortifyScene (real Phaser)", () => {
   });
 
   it("the layouts manager: new, copy, rename, select, edit, delete and clear all", () => {
-    // The manager's buttons are covered end to end by e2e/layouts.spec.ts; here the
-    // scene's handlers run directly (headless taps do not reach the modal's buttons).
-    type Handlers = Record<string, () => void> & {
+    type Inner = {
       panelSelected: string | null;
+      layoutsPanel: {
+        buttons: Record<string, { container: Phaser.GameObjects.Container }>;
+      } | null;
     };
-    const f = fortify as unknown as Handlers;
-    const call = (name: string) => f[name]!.call(fortify);
+    const f = fortify as unknown as Inner;
+    // Press a panel button the way its input binding sees it (pointer down on the
+    // button, then a scene pointer-up over it).
+    const press = (id: string) => {
+      const c = f.layoutsPanel!.buttons[id]!.container;
+      const ptr = fortify.input.activePointer;
+      ptr.x = c.x;
+      ptr.y = c.y;
+      c.emit("pointerdown", ptr, 0, 0, { stopPropagation() {} });
+      fortify.input.emit("pointerup", ptr);
+    };
+    const call = (name: string) =>
+      press(
+        {
+          layoutsNew: "new",
+          layoutsDuplicate: "copy",
+          layoutsRename: "rename",
+          layoutsEdit: "edit",
+          layoutsDelete: "delete",
+          layoutsClearAll: "clear-all",
+        }[name]!,
+      );
     const tap = (name: string) => {
       const t = fortify.e2eGetUiTapTargets()[name];
       expect(t, name).toBeDefined();
@@ -221,6 +244,67 @@ describe("FortifyScene (real Phaser)", () => {
     expect(fortify.e2eState().gold).toBe(
       gold - getStructuresConfig().types.palisade.levels[1]!.cost,
     );
+  });
+
+  it("the footer buttons: Move, Done, Repair, Rebuild and Sell", () => {
+    type Inner = {
+      ctl: { save: SaveGame; replaceSave(s: SaveGame): void };
+      refresh(): void;
+    };
+    const inner = fortify as unknown as Inner;
+    const press = (name: string) => {
+      const t = fortify.e2eGetUiTapTargets()[name];
+      expect(t, name).toBeDefined();
+      h().tap(t!.x, t!.y);
+    };
+    const first = () => fortify.e2eState().structures[0]!;
+    expect(fortify.e2eState().selected).toBe(first().uid);
+
+    // Move: the next free tile tap puts it there.
+    press("move");
+    expect(fortify.e2eState().hint).toMatch(/free tile/);
+    const to = freeTileOnRow(7);
+    fortify.e2eTapTile(to, 7);
+    expect(first().tileX).toBe(to);
+    expect(first().tileY).toBe(7);
+    press("done");
+    expect(fortify.e2eState().selected).toBeNull();
+
+    // Repair all: wear it down, then the header button restores it.
+    const max = getStructuresConfig().types.palisade.levels[1]!.hp;
+    const worn = inner.ctl.save;
+    inner.ctl.replaceSave({
+      ...worn,
+      defense: {
+        ...worn.defense,
+        structures: worn.defense.structures.map((st) => ({ ...st, hp: 10 })),
+      },
+    });
+    inner.refresh();
+    press("repair");
+    expect(first().hp).toBe(max);
+
+    // Rebuild a ruin, then sell it.
+    const ruined = inner.ctl.save;
+    inner.ctl.replaceSave({
+      ...ruined,
+      gold: 500,
+      defense: {
+        ...ruined.defense,
+        structures: ruined.defense.structures.map((st) => ({
+          ...st,
+          hp: 0,
+          ruined: true,
+        })),
+      },
+    });
+    inner.refresh();
+    fortify.e2eTapTile(to, 7);
+    press("rebuild");
+    expect(first().ruined).not.toBe(true);
+    expect(first().hp).toBeGreaterThan(0);
+    press("sell");
+    expect(fortify.e2eState().structures).toHaveLength(0);
   });
 
   it("Close returns to an interactive Town", async () => {
