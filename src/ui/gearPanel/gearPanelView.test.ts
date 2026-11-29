@@ -104,7 +104,7 @@ describe("gearPanelView", () => {
       /^Magic melee weapon · item level 1 · 20 dmg · 0.4s swing · reach 100$/,
     );
     expect(itemSubline(r(owned(1, "bow", { itemLevel: 2 })))).toMatch(
-      /0.5s shot · range 400$/,
+      /0.45s shot · range 400$/,
     );
     expect(itemSubline(r(owned(1, "cap")))).toBe("Common helm · item level 1");
     const lines = itemDetailLines(catalog, blade);
@@ -341,7 +341,7 @@ describe("gearPanelView", () => {
     };
     const rows = totalStatRows(catalog, gear, 20);
     const by = Object.fromEntries(rows.map((x) => [x.label, x.value]));
-    expect(by.Armour).toBe("10 · 14.3% DR");
+    expect(by.Armour).toBe("10 · 14.29% DR");
     expect(by["Attack speed"]).toBe("+10%");
     expect(by["Fire damage"]).toBe("+20%");
     expect(by["Spell power"]).toBe("+10%");

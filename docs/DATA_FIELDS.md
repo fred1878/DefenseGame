@@ -504,7 +504,7 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 | `position` | prefix or suffix; an item gets at most two of each, and its name uses the first of each. |
 | `types` | Array of item types this affix can roll on. |
 | `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat, spells }` or `{ proc, … }`. |
-| `tiers` | Array of `{ minItemLevel, min, max }`; the highest unlocked tier rolls an integer in [min, max]. |
+| `tiers` | Array of `{ minItemLevel, min, max }`; the highest unlocked tier rolls a value in [min, max], kept to 2 decimal places. |
 | `min` | Lowest rolled value of a tier (stat value, or the proc's power: dot dps, slowPct, stun ms). |
 | `max` | Highest rolled value of a tier (inclusive). |
 | `proc` | Effect kind for on-hit affixes: dot, slow or stun (the rolled value fills dps, slowPct or ms). |

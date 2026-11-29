@@ -158,6 +158,16 @@ function rollUniqueFor(
   );
 }
 
+/**
+ * Uniform value in `[min, max]` (inclusive), kept to 2 decimal places so a roll
+ * keeps its precision instead of collapsing to a whole percent.
+ */
+function rollAffixValue(rng: Rng, min: number, max: number): number {
+  const lo = Math.min(min, max);
+  const hi = Math.max(min, max);
+  return Math.round((lo + rng() * (hi - lo)) * 100) / 100;
+}
+
 function rollAffixes(
   catalog: GearCatalog,
   rng: Rng,
@@ -182,13 +192,13 @@ function rollAffixes(
     used.add(affix.id);
     perPosition[affix.position] += 1;
     const tier = affixTierFor(affix, itemLevel)!;
+    const raw = rollAffixValue(rng, tier.min, tier.max);
     const rolled: RolledAffix = {
       id: affix.id,
-      value: roundAffixRoll(
-        randInt(rng, tier.min, tier.max),
-        tier.min,
-        tier.max,
-      ),
+      value: roundAffixRoll(raw, tier.min, tier.max),
+      // Keep the roll under the hood: the info card shows the range it came
+      // from and the drawn value even if `items.json` is rebalanced later.
+      roll: { raw, min: tier.min, max: tier.max, tier: tier.minItemLevel },
     };
     if ("spells" in affix.effect) {
       const spells = affix.effect.spells;
