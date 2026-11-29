@@ -30,7 +30,56 @@ export type BandsFile = {
   meta: BandsMeta;
   /** strategy id → metric name → value. */
   strategies: Record<string, BandEntry>;
+  /**
+   * Fitted allowed drift, strategy id → metric name → absolute drift. When a
+   * metric has one it replaces the `BAND_METRICS` rule (see `fitTolerances`).
+   */
+  tolerances?: Record<string, BandEntry>;
+  /** How `tolerances` was fitted (for the docs and the next refit). */
+  tolerancesFrom?: { reseeds: number[]; method: string };
 };
+
+/** Absolute slack so a value that matches to float precision never drifts. */
+const FLOAT_SLACK = 1e-9;
+
+/** Round `v` up to `digits` significant digits (never below `v`). */
+function ceilSig(v: number, digits = 3): number {
+  if (v <= 0) return 0;
+  const m = 10 ** (digits - 1 - Math.floor(Math.log10(v)));
+  return Math.ceil(v * m - 1e-9) / m;
+}
+
+/**
+ * Per-strategy, per-metric allowed drift from the same sim re-run on other
+ * seeds: the largest |reseed − base| seen. With n reseeds the chance that one
+ * more seed lands further out is about 1 ÷ (n + 1), so 19 reseeds give a
+ * one-sided bound near 95%. A metric no reseed moved gets 0: any move is a
+ * real change, not seed noise.
+ */
+export function fitTolerances(
+  base: BandsFile,
+  reseeds: readonly BandsFile[],
+): Record<string, BandEntry> {
+  const out: Record<string, BandEntry> = {};
+  for (const [strategy, want] of Object.entries(base.strategies)) {
+    const entry: BandEntry = {};
+    for (const [metric, value] of Object.entries(want)) {
+      let worst = 0;
+      for (const r of reseeds) {
+        const got = r.strategies[strategy]?.[metric];
+        if (got === undefined) {
+          throw new Error(
+            `reseed seed ${r.meta.seed} lacks ${strategy}.${metric}`,
+          );
+        }
+        worst = Math.max(worst, Math.abs(got - value));
+      }
+      entry[metric] = ceilSig(worst);
+    }
+    out[strategy] = entry;
+  }
+  return out;
+}
 
 /** Per-metric tolerances; anything unset uses the default. */
 export const BAND_METRICS: Record<string, BandMetric> = {
@@ -128,9 +177,11 @@ export function bandDrift(
         out.push(`${strategy}.${metric}: missing`);
         continue;
       }
+      const fitted = expected.tolerances?.[strategy]?.[metric];
       const band = metrics[metric] ?? DEFAULT_BAND;
-      const allowed = Math.max(band.abs, Math.abs(expectedValue) * band.rel);
-      if (Math.abs(value - expectedValue) > allowed) {
+      const allowed =
+        fitted ?? Math.max(band.abs, Math.abs(expectedValue) * band.rel);
+      if (Math.abs(value - expectedValue) > allowed + FLOAT_SLACK) {
         out.push(
           `${strategy}.${metric}: ${round(value, 2)} (bands ${round(expectedValue, 2)} ±${round(allowed, 2)})`,
         );
