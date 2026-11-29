@@ -7,7 +7,7 @@ import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { SafeInsets, ScreenRect } from "../layout/screenLayout";
 import { addUiFrame } from "../layout/uiFrame";
-import { hudTextPosition } from "./defenseHudLayout";
+import { defenseTopChromeHeight } from "./defenseHudLayout";
 
 const BORDER_COLOR = 0xb08a4a;
 const BACK_FILL = 0x0c0a09;
@@ -55,11 +55,10 @@ export function defenseMinimapLayout(
   const height = Math.round(
     width * (defenseFieldTiles().rows / defenseFieldTiles().cols),
   );
-  const textTop = hudTextPosition(safe);
-  const textBlockH = scaleUiY(78);
+  // Just under the top status bar, whatever its height.
   return {
     x: scene.scale.width - margin - safe.right - width,
-    y: textTop.y + textBlockH + scaleUiY(4),
+    y: defenseTopChromeHeight(safe.top) + scaleUiY(8),
     width,
     height,
   };
