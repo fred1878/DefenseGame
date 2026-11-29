@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
-import buildingsRaw from "../../../public/data/buildings.json";
-import shopsRaw from "../../../public/data/shops.json";
-import { DG_THEME } from "../theme/dgTheme";
 import {
   inventoryPanelCtx,
   owned,
+  panelBuildings,
+  panelCatalog,
+  panelConsumables,
+  panelLoot,
   panelSave,
-  shippedLoot,
+  panelShops,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
+import { DG_THEME } from "../theme/dgTheme";
 import {
   createGearPanelState,
   type GearPanelContext,
@@ -27,6 +29,8 @@ import {
 
 const smith = shopPanelCtx("blacksmith", true);
 const trader = shopPanelCtx("trader", true);
+const smithMax = panelBuildings.blacksmith.maxLevel;
+const traderMax = panelBuildings.trader.maxLevel;
 
 function withInfiniteGold(ctx: GearPanelContext): GearPanelContext {
   const store: Record<string, unknown> = { debugInfiniteGold: true };
@@ -50,13 +54,13 @@ describe("shopPanelView", () => {
   it("builds the header and tab counts from the save", () => {
     const s = panelSave(4, 321, [owned(1, "iron_sword")]);
     expect(shopHeader(smith, s)).toMatchObject({
-      title: shopsRaw.blacksmith.title,
-      subtitle: "Night 4 · Level 0/3",
+      title: panelShops.blacksmith.title,
+      subtitle: `Night 4 · Level 0/${smithMax}`,
       gold: "321g",
       sellCount: "1 in bag",
     });
     expect(shopHeader(trader, s).subtitle).toBe(
-      "Night 4 · Level 0/3 · New stock every night",
+      `Night 4 · Level 0/${traderMax} · New stock every night`,
     );
     expect(shopHeader(shopPanelCtx("blacksmith"), s).subtitle).toMatch(
       /^Night 4 · Level 0\/0$/,
@@ -86,7 +90,9 @@ describe("shopPanelView", () => {
     expect(cards[0]!.selected).toBe(true);
     const dear = cards.find((c) => Number.parseInt(c.price, 10) > 20)!;
     expect(dear.priceColor).toBe(DG_THEME.stateNegative);
-    const pot = cards.find((c) => c.name.includes("Potion"))!;
+    const pot = cards.find(
+      (c) => c.name === panelConsumables.items.minor_healing_potion!.name,
+    )!;
     expect(pot.meta).toMatch(/^Potion · 1 owned$/);
     expect(pot.priceColor).toBe(DG_THEME.accentGoldBright);
     // Trader limited rows show what's left; sold-out / unknown rows grey out.
@@ -129,15 +135,17 @@ describe("shopPanelView", () => {
     const nights = locked.map((c) => Number(c.meta.split(" ").pop()));
     expect([...nights].sort((a, b) => a - b)).toEqual(nights);
     expect(lockedCards(smith, s, buy())).toHaveLength(2);
-    expect(locked.some((c) => c.name.includes("Bomb"))).toBe(true);
     expect(
-      lockedCards(smith, s, buy({ filter: "consumables" }), 50).every((c) =>
-        /Bomb|Potion/.test(c.name),
-      ),
+      locked.some((c) => c.name === panelConsumables.items.fire_bomb!.name),
     ).toBe(true);
+    expect(
+      lockedCards(smith, s, buy({ filter: "consumables" }), 50).map(
+        (c) => c.name,
+      ),
+    ).toEqual([panelConsumables.items.fire_bomb!.name]);
     // Upgrades unlock stock early, so shown nights move forward.
     const up = panelSave(1);
-    up.buildings.blacksmith = 3;
+    up.buildings.blacksmith = panelBuildings.blacksmith.maxLevel;
     const early = lockedCards(smith, up, buy(), 50);
     expect(early.length).toBeLessThan(locked.length);
     expect(lockedCards(smith, s, sell())).toEqual([]);
@@ -158,19 +166,21 @@ describe("shopPanelView", () => {
     expect(shopSections(trader, s, buy(), 2).stock.left).toBe("Today's stock");
     expect(shopSections(trader, s, sell(), 2).stock).toEqual({
       left: "Your bag",
-      right: `2 items · sell for ${shippedLoot.sellBackPct}%`,
+      right: `2 items · sell for ${panelLoot.sellBackPct}%`,
     });
   });
 
   it("details items, consumables and idle shop info", () => {
     const s = panelSave(1, 100, [owned(1, "rusty_sword")], { meleeWeapon: 1 });
     const idle = shopDetail(smith, s, buy());
-    expect(idle.name).toBe(`${shopsRaw.blacksmith.title} · Level 0/3`);
+    expect(idle.name).toBe(
+      `${panelShops.blacksmith.title} · Level 0/${smithMax}`,
+    );
     expect(idle.info[0]).toMatch(/^Now: /);
     expect(idle.info[1]).toMatch(/^Next \(\d+g\): /);
     expect(idle.info[2]).toMatch(/^More stock unlocks at night \d+\.$/);
     const maxed = panelSave(99);
-    maxed.buildings.blacksmith = 3;
+    maxed.buildings.blacksmith = panelBuildings.blacksmith.maxLevel;
     expect(shopDetail(smith, maxed, buy()).info.slice(1)).toEqual([
       "Fully upgraded.",
       "Full catalogue unlocked.",
@@ -198,16 +208,22 @@ describe("shopPanelView", () => {
     const sword = cards.find((c) => c.meta.startsWith("Melee"))!;
     const d = shopDetail(smith, s, buy({ selectedOffer: sword.key }));
     expect(d.compareTitle).toBe("Compared with equipped");
-    expect(d.against).toMatch(/Rusty Sword \(Common\)/);
+    expect(d.against).toBe(
+      `${panelCatalog.bases.rusty_sword!.name} (${panelCatalog.rarities.common.label})`,
+    );
     const gold = d.rows.at(-1)!;
     expect(gold).toMatchObject({ label: "Gold after purchase", from: "100g" });
-    const potKey = cards.find((c) => c.name.includes("Potion"))!.key;
+    const potKey = cards.find(
+      (c) => c.name === panelConsumables.items.minor_healing_potion!.name,
+    )!.key;
     const pd = shopDetail(smith, s, buy({ selectedOffer: potKey }));
     expect(pd.compareTitle).toBe("Purchase");
     expect(pd.rows).toHaveLength(1);
     const sd = shopDetail(smith, s, sell({ selectedUid: 1 }));
     // Equipped items aren't in the bag list, so selling them isn't offered.
-    expect(sd.name).toBe(`${shopsRaw.blacksmith.title} · Level 0/3`);
+    expect(sd.name).toBe(
+      `${panelShops.blacksmith.title} · Level 0/${smithMax}`,
+    );
     const bag = panelSave(1, 0, [owned(2, "iron_sword")]);
     const bd = shopDetail(smith, bag, sell({ selectedUid: 2 }));
     expect(bd.rows.at(-1)).toMatchObject({
@@ -222,7 +238,7 @@ describe("shopPanelView", () => {
     expect(idle).toEqual([
       expect.objectContaining({
         id: "upgrade",
-        label: `Upgrade · ${buildingsRaw.blacksmith.costByLevel[0]}g`,
+        label: `Upgrade · ${panelBuildings.blacksmith.costByLevel[0]}g`,
         enabled: true,
       }),
     ]);
@@ -232,7 +248,7 @@ describe("shopPanelView", () => {
       "upgrade",
       "reroll",
     ]);
-    t.buildings.trader = 3;
+    t.buildings.trader = panelBuildings.trader.maxLevel;
     expect(shopActions(trader, t, buy())[0]).toMatchObject({
       label: "Max level",
       enabled: false,
@@ -253,7 +269,9 @@ describe("shopPanelView", () => {
     expect(
       shopActions(smith, s, buy({ selectedOffer: cards[0]!.key }))[0]!.enabled,
     ).toBe(false);
-    const potKey = cards.find((c) => c.name.includes("Potion"))!.key;
+    const potKey = cards.find(
+      (c) => c.name === panelConsumables.items.minor_healing_potion!.name,
+    )!.key;
     expect(
       shopActions(smith, cheap, buy({ selectedOffer: potKey }))[1]!.enabled,
     ).toBe(false);
@@ -281,7 +299,7 @@ describe("shopPanelView", () => {
 
   it("shows the status or a sell-back hint under the bar", () => {
     expect(shopFootnote(smith, buy()).text).toBe(
-      `Bought gear goes to your bag. Sell back for ${shippedLoot.sellBackPct}%.`,
+      `Bought gear goes to your bag. Sell back for ${panelLoot.sellBackPct}%.`,
     );
     expect(shopFootnote(smith, sell()).text).toMatch(/sell for \d+%/);
     expect(shopFootnote(smith, buy({ status: "Bought X" }))).toEqual({

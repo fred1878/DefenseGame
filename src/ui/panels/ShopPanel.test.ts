@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import buildingsRaw from "../../../public/data/buildings.json";
 import {
   inventoryPanelCtx,
   owned,
+  panelBuildings,
   panelSave,
-  shippedShopCtx,
+  panelShopCtx,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
@@ -54,7 +54,9 @@ describe("ShopPanel", () => {
     expect(t).toMatch(/FORGE STOCK/);
     expect(t).toMatch(/COMING SOON/);
     expect(t).toMatch(/Unlocks night \d+/);
-    expect(t).toContain(`Upgrade · ${buildingsRaw.blacksmith.costByLevel[0]}g`);
+    expect(t).toContain(
+      `Upgrade · ${panelBuildings.blacksmith.costByLevel[0]}g`,
+    );
   });
 
   it("buys, buys & equips, filters, sorts and sells", () => {
@@ -141,7 +143,7 @@ describe("ShopPanel", () => {
     let t = h.texts().join("\n");
     expect(t).toMatch(/TRADER WANTS/i);
     expect(t).toContain(
-      `Requests pay ${shippedShopCtx.shops.trader.requests.payoutPct}%`,
+      `Requests pay ${panelShopCtx.shops.trader.requests.payoutPct}%`,
     );
     expect(h.ids()).not.toContain("shop-chip-all");
     expect(h.ids()).not.toContain("shop-sort");
