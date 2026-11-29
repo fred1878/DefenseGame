@@ -641,7 +641,7 @@ npm run sim:economy -- --overrides docs/sim-presets/pre-shop-upgrades.json --out
 npm run sim:economy -- --out sim-output/after
 ```
 
-## Fixed-seed bands and CI
+## Fixed-seed bands
 
 `docs/sim-baselines/economy.json` stores the headline numbers of a known seed
 (60 runs, seed 1): finish %, nights played, losses, gold earned / sold, spend
@@ -663,7 +663,11 @@ meant, and move on. Tests of game behaviour that must not drift belong in the
 normal suite instead.
 
 `npm run sim:bands` exits 1 when a metric leaves its tolerance and prints
-every drift.
+every drift. **No workflow runs
+it (or any other sim script):** the sim is opt-in and only runs when someone
+explicitly asks for a balance check. Run it locally, then inspect the report
+and the drift list rather than treating it as a gate. Bands are per strategy,
+so a change that only touches one strategy still shows up with its own name.
 
 **Tolerances.** Each strategy's metric carries its own allowed drift in the
 band file's `tolerances`, fitted from seed noise: the same 60-run sim on seeds
@@ -691,12 +695,6 @@ medians are ±1 loss, ±0.022 power ratio and ±0.33 points. 333 of the 351
 tolerances are tighter than the old rules and 18 looser; 52 are 0. The affix
 changes merged the same evening (65541f6, 4b4c294) moved seed 1 past 133 of
 the fitted tolerances; the old rules caught 17 of those moves.
-
-`sim:bands` runs in CI in
-parallel with `verify` as a **non-blocking** job (`continue-on-error`) and
-uploads `sim-output/bands/`; inspect the report and the drift list rather than
-treating it as a gate. Bands are per strategy, so a change that only touches
-one strategy still shows up with its own name.
 
 ## Tuning workflow
 

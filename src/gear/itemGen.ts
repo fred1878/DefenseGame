@@ -4,6 +4,7 @@ import type {
   AffixPool,
   EquipSlot,
   GearCatalog,
+  ItemBase,
   ItemInstance,
   ItemRollSource,
   ItemType,
@@ -172,13 +173,21 @@ function rollAffixValue(rng: Rng, min: number, max: number): number {
 function rollAffixes(
   catalog: GearCatalog,
   rng: Rng,
-  type: ItemType,
+  base: ItemBase,
   itemLevel: number,
   count: number,
   rarity: RarityId,
 ): RolledAffix[] {
+  const type = base.type;
+  // `requires.subtypes` is a second gate on top of `types`: a spear can never
+  // roll a bow-only affix, even though both are weapons.
+  const subtype = base.subtype;
   const pool = Object.values(catalog.affixes).filter(
-    (a) => a.types.includes(type) && affixTierFor(a, itemLevel),
+    (a) =>
+      a.types.includes(type) &&
+      affixTierFor(a, itemLevel) &&
+      (!a.requires?.subtypes ||
+        (subtype !== undefined && a.requires.subtypes.includes(subtype))),
   );
   const out: RolledAffix[] = [];
   const used = new Set<string>();
@@ -259,14 +268,7 @@ export function rollItem(
   });
   if (!base) return null;
   const count = randInt(rng, rarityDef.minAffixes, rarityDef.maxAffixes);
-  const affixes = rollAffixes(
-    catalog,
-    rng,
-    base.type,
-    itemLevel,
-    count,
-    rarity,
-  );
+  const affixes = rollAffixes(catalog, rng, base, itemLevel, count, rarity);
   return {
     baseId: base.id,
     rarity: affixes.length === 0 && count > 0 ? "common" : rarity,

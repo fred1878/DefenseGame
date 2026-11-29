@@ -27,6 +27,8 @@ import { affixTierFor } from "./itemGen";
 export type ResolvedItem = {
   item: ItemInstance;
   base: ItemBase;
+  /** Display label of the base's weapon / armour subtype, if it has one. */
+  subtypeLabel: string | undefined;
   unique: UniqueDef | undefined;
   rarity: RarityDef;
   name: string;
@@ -131,6 +133,12 @@ function affixMechanic(m: AffixMechanic, value: number): GearMechanic {
       return { kind: "killHeal", healPct: value };
     case "killRefund":
       return { kind: "killRefund", ms: value };
+    case "conditionDamage":
+      return {
+        kind: "conditionDamage",
+        condition: m.condition,
+        damagePct: value,
+      };
   }
 }
 
@@ -253,6 +261,9 @@ function resolveItemUncached(
   return {
     item,
     base,
+    subtypeLabel: base.subtype
+      ? (catalog.subtypes[base.subtype]?.label ?? base.subtype)
+      : undefined,
     unique,
     rarity,
     name,

@@ -101,6 +101,7 @@ export function gearFixtureRaw(): Record<string, unknown> {
       cap: {
         name: "Cap",
         type: "helm",
+        subtype: "leather",
         minItemLevel: 1,
         price: 10,
         modifiers: [

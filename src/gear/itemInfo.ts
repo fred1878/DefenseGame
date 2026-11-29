@@ -8,6 +8,7 @@ import type { DamageFlavor } from "../combat/rules/DamageSystem";
 import { affixRollBand, affixRollPercent } from "./affixQuality";
 import {
   activeAbilityLabel,
+  baseTypeLabel,
   displayItemLevel,
   FLAT_STAT_LABELS,
   itemTypeLabel,
@@ -292,7 +293,6 @@ export function itemInfoView(
       : catalog.uniqueChanceByRarity[
           r.item.rarity as Exclude<RarityId, "common">
         ];
-  const weaponStyle = r.base.melee?.style ?? r.base.ranged?.style;
   const sell =
     opts.sellBackPct === undefined
       ? undefined
@@ -311,7 +311,12 @@ export function itemInfoView(
         label: "type",
         value: `${itemTypeLabel(r.base.type)} (${r.base.type})`,
       },
-      { label: "subtype", value: weaponStyle ?? "—" },
+      {
+        label: "subtype",
+        value: r.base.subtype
+          ? `${r.subtypeLabel ?? r.base.subtype} (${r.base.subtype})`
+          : "—",
+      },
       {
         label: "rarity",
         value: `${rarity.label} (${rarity.id})${r.unique ? " · unique wins" : ""}`,
@@ -402,7 +407,7 @@ export function itemInfoView(
   const gameplay = gameplayFields(r);
   return {
     title: r.name,
-    subtitle: `${rarity.label} · ${itemTypeLabel(r.base.type)} · ilvl ${displayItemLevel(r)} · ${r.base.id}`,
+    subtitle: `${rarity.label} · ${baseTypeLabel(r)} · ilvl ${displayItemLevel(r)} · ${r.base.id}`,
     color: rarity.color,
     sections: [
       identity,
