@@ -8,6 +8,8 @@
  *   npm run build:e2e
  *   node scripts/perf/render-audit.mjs [--mode webgl|canvas|both] [--frames 180]
  *        [--only town-idle,defense-combat] [--port 47313] [--out perf-results]
+ *        [--sync]  (1px readback after each frame: software-GL raster wait as gpuSyncMs)
+ *        [--throttle 4]  (DevTools CPU throttling, phone-like CPU)
  *
  * WebGL runs on Chromium's software GL (SwiftShader), like CI. "canvas" forces
  * Phaser's Canvas fallback by refusing WebGL contexts in the page.
@@ -69,6 +71,22 @@ async function startDefense(page, extra) {
   await waitFor(page, () => window.__DEFENSEGAME_E2E__?.scene === "Defense" && window.__DEFENSEGAME_E2E__?.ready === true);
   if (extra) await extra();
 }
+/** Busy nights: keep the wall and hero up so the night never ends mid-recording. */
+async function keepNightAlive(page) {
+  await api(page, () => {
+    const a = window.__DEFENSEGAME_E2E__.api;
+    a.setGodMode(true);
+    a.setManualReturnToTown(true);
+    const d = window.__DEFENSEGAME_GAME__.scene.getScene("Defense");
+    const tick = () => {
+      if (!d.run) return;
+      d.run.wallHp = 1e9;
+      d.run.spawnPlanComplete = false;
+    };
+    tick();
+    d.events.on("preupdate", tick);
+  });
+}
 
 /** Each scenario: optional query, setup (before recording), optional `during` (runs while recording). */
 const SCENARIOS = [
@@ -121,6 +139,7 @@ const SCENARIOS = [
   {
     id: "defense-combat-40",
     setup: async (p) => startDefense(p, async () => {
+      await keepNightAlive(p);
       await api(p, () => {
         const a = window.__DEFENSEGAME_E2E__.api;
         a.setGodMode(true);
@@ -137,6 +156,7 @@ const SCENARIOS = [
   {
     id: "defense-busy-spells",
     setup: async (p) => startDefense(p, async () => {
+      await keepNightAlive(p);
       await api(p, () => {
         const a = window.__DEFENSEGAME_E2E__.api;
         a.setGodMode(true);
@@ -210,6 +230,11 @@ async function runScenario(browser, mode, sc) {
   });
   await page.addInitScript(`window.__PERF_FORCE_CANVAS__ = ${mode === "canvas"}; window.__PERF_SYNC__ = ${!!args.sync};`);
   await page.addInitScript(probe);
+  if (args.throttle) {
+    // Approximate a mid-range phone CPU (DevTools CPU throttling).
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(args.throttle) });
+  }
   await page.addInitScript(() => {
     // Seeded Math.random so spawns / tiles repeat run to run.
     let a = 1234;
@@ -232,12 +257,12 @@ async function runScenario(browser, mode, sc) {
   await during;
   await page.waitForFunction((n) => window.__PERF__.frames.length >= n, FRAMES, { timeout: 180_000, polling: 100 });
   const wallMs = Date.now() - t0;
-  const { frames, census } = await page.evaluate(() => {
+  const { frames, census, sceneAtEnd, enemiesAtEnd } = await page.evaluate(() => {
     window.__PERF__.recording = false;
-    return { frames: window.__PERF__.frames, census: window.__PERF__.census() };
+    return { frames: window.__PERF__.frames, census: window.__PERF__.census(), sceneAtEnd: window.__DEFENSEGAME_E2E__?.scene, enemiesAtEnd: window.__DEFENSEGAME_E2E__?.api?.getEnemyCount?.() ?? null };
   });
   await ctx.close();
-  return { id: sc.id, mode, renderer, wallMs, summary: summarize(frames), census };
+  return { id: sc.id, mode, sync: !!args.sync, throttle: Number(args.throttle ?? 1), renderer, wallMs, sceneAtEnd, enemiesAtEnd, summary: summarize(frames), census };
 }
 
 function startServer() {
@@ -325,7 +350,7 @@ try {
         const r = await runScenario(browser, mode, sc);
         results.push(r);
         const s = r.summary;
-        console.log(`step p50 ${s.stepMs.p50}ms (upd ${s.updateMs.p50} / rnd ${s.renderMs.p50}), raf p50 ${s.rafMs.p50}ms, gpu ${s.gpuSyncMs.p50}ms, draws ${s.avg.draw}, tex binds ${s.avg.bindTexture}, objs ${r.census.total}, overdraw ${r.census.overdraw}x [${((Date.now() - ts) / 1000).toFixed(0)}s]`);
+        console.log(`step p50 ${s.stepMs.p50}ms (upd ${s.updateMs.p50} / rnd ${s.renderMs.p50}), raf p50 ${s.rafMs.p50}ms, gpu ${s.gpuSyncMs.p50}ms, draws ${s.avg.draw}, tex binds ${s.avg.bindTexture}, objs ${r.census.total}, overdraw ${r.census.overdraw}x, scene ${r.sceneAtEnd} enemies ${r.enemiesAtEnd} [${((Date.now() - ts) / 1000).toFixed(0)}s]`);
       } catch (e) {
         console.log(`FAILED: ${e.message.split("\n")[0]}`);
         results.push({ id: sc.id, mode, error: String(e.message).split("\n")[0] });
