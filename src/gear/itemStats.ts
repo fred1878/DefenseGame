@@ -147,8 +147,30 @@ export function sellValue(price: number, sellBackPct: number): number {
   return Math.max(0, Math.floor((price * sellBackPct) / 100));
 }
 
+/**
+ * Memoised resolves by item identity. An `ItemInstance` is never mutated once
+ * rolled (affix edits build a new one), so a resolved row stays valid for as
+ * long as the catalog object does — the sim resolves the same equipped items
+ * for every candidate purchase.
+ */
+const resolveCache = new WeakMap<
+  ItemInstance,
+  { catalog: GearCatalog; resolved: ResolvedItem | null }
+>();
+
 /** Resolve stats and display name from the catalog; null when the item no longer exists in data. */
 export function resolveItem(
+  catalog: GearCatalog,
+  item: ItemInstance,
+): ResolvedItem | null {
+  const cached = resolveCache.get(item);
+  if (cached && cached.catalog === catalog) return cached.resolved;
+  const resolved = resolveItemUncached(catalog, item);
+  resolveCache.set(item, { catalog, resolved });
+  return resolved;
+}
+
+function resolveItemUncached(
   catalog: GearCatalog,
   item: ItemInstance,
 ): ResolvedItem | null {
@@ -193,13 +215,13 @@ export function resolveItem(
   };
 }
 
+const EMPTY_FLAT = Object.freeze(
+  Object.fromEntries(FLAT_STAT_IDS.map((k) => [k, 0])),
+) as Readonly<Record<FlatStatId, number>>;
+
 export function emptyGearStats(): GearStats {
-  const flat = Object.fromEntries(FLAT_STAT_IDS.map((k) => [k, 0])) as Record<
-    FlatStatId,
-    number
-  >;
   return {
-    flat,
+    flat: { ...EMPTY_FLAT },
     elementDamagePct: {},
     spellDamagePct: {},
     spellCooldownPct: {},
