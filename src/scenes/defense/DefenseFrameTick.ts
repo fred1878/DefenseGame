@@ -5,6 +5,12 @@ import {
   shadowformActive,
   shadowformMoveSpeedMultiplier,
 } from "../../combat/rules/shadowform";
+import { wallCombatPoint } from "../../ai/brainShared";
+import {
+  gearSetWallProximity,
+  gearTick,
+  gearWallbondRangeWu,
+} from "../../gear/gearRuntime";
 import { playerBodyRadiusPx } from "../../entities/entityPhysics";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { NavGrid } from "../../pathfinding/grid";
@@ -46,6 +52,14 @@ export function tickDefensePlayer(
   const dir = run.stick.getDirection();
   const px = run.player.sprite.x;
   const py = run.player.sprite.y;
+  gearTick(h.scene.time.now);
+  const wallbondWu = gearWallbondRangeWu();
+  if (wallbondWu > 0) {
+    const wall = wallCombatPoint(px, h.scene.registry);
+    gearSetWallProximity(
+      Math.hypot(px - wall.x, py - wall.y) <= h.wu(wallbondWu),
+    );
+  }
   const moveSpeed = shadowformMoveSpeedMultiplier(
     shadowformActive(run.shadowformEndsAt, h.scene.time.now),
     tuning("shadowform"),

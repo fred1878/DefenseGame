@@ -1,0 +1,277 @@
+import type Phaser from "phaser";
+import { describe, expect, it, vi } from "vitest";
+import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import {
+  DgKit,
+  fitText,
+  layoutRuns,
+  setTextGlow,
+  statLine,
+} from "./dgPanelKit";
+import type { TileView } from "./gearPanelView";
+
+/** Scene whose UI part / icon-strip textures are all loaded. */
+function makeKit(textured = true) {
+  const scene = fakeScene();
+  if (textured) {
+    (scene.textures as unknown as { exists: (key: string) => boolean }).exists =
+      () => true;
+  }
+  const root = fake(
+    (
+      scene.add as unknown as {
+        container: (...args: unknown[]) => unknown;
+      }
+    ).container(0, 0),
+  );
+  const kit = new DgKit(
+    asScene(scene),
+    root as unknown as Phaser.GameObjects.Container,
+  );
+  return { scene, root, kit };
+}
+
+const fake = (go: unknown) => go as unknown as FakeGameObject;
+
+describe("DgKit boxes", () => {
+  it("paints nine-slice frames, swaps art and washes a tint", () => {
+    const { scene, kit } = makeKit();
+    const box = kit.box(16, 20, 100, 40, { fill: "#1a1a1a", frame: "ornate" });
+    const frame = fake(scene.made("nineslice")[0]);
+    const g = fake(box.g);
+
+    // Same art: the frame is only re-laid-out.
+    box.paint({ fill: "#1a1a1a", frame: "ornate" });
+    expect(frame.last("setPosition")).toBeDefined();
+
+    // New art swaps the texture; a partial alpha keeps a tint wash over it.
+    box.paint({ fill: "#2a2a2a", frame: "dark", fillAlpha: 0.4 });
+    expect(frame.last("setTexture")).toBeDefined();
+    expect(g.last("fillRect")).toBeDefined();
+
+    box.move(20, 24, 90, 36);
+    box.paint({ fill: "#333333" });
+    expect(frame.last("setVisible")).toEqual([false]);
+    expect(g.last("fillRoundedRect")).toBeDefined();
+  });
+
+  it("draws the vector box and its stroke without frame art", () => {
+    const { kit } = makeKit(false);
+    const box = kit.box(16, 20, 100, 40, {
+      fill: "#1a1a1a",
+      frame: "ornate",
+      stroke: "#ffffff",
+      strokeWidth: 2,
+    });
+    expect(fake(box.g).last("strokeRoundedRect")).toBeDefined();
+  });
+});
+
+describe("DgKit controls", () => {
+  it("builds a skinned header, tabs and pager", () => {
+    const { kit } = makeKit();
+    const onClose = vi.fn();
+    const header = kit.header("Trader", onClose, "coins");
+    header.title.setText("Trader");
+    fake(header.close.zone).emit("pointerup");
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    const onGear = vi.fn();
+    const onStats = vi.fn();
+    const tabs = kit.tabs([
+      { label: "Gear", icon: "helm", onTap: onGear },
+      { label: "Stats", icon: "star", onTap: onStats },
+    ]);
+    tabs.set(1, ["4", ""]);
+    fake(tabs.taps[0]!.zone).emit("pointerup");
+    fake(tabs.taps[1]!.zone).emit("pointerup");
+    expect(onGear).toHaveBeenCalledTimes(1);
+    expect(onStats).toHaveBeenCalledTimes(1);
+
+    const onPage = vi.fn();
+    const pager = kit.pager(100, 440, 500, onPage);
+    pager.set(0, 1);
+    pager.set(1, 3);
+    fake(pager.prev.zone).emit("pointerup");
+    fake(pager.next.zone).emit("pointerup");
+    expect(onPage.mock.calls).toEqual([[-1], [1]]);
+  });
+
+  it("ignores button taps while disabled or hidden", () => {
+    const onTap = vi.fn();
+    const { kit } = makeKit();
+    const btn = kit.button(100, 200, 120, 44, "Buy", "buy", null, onTap);
+    const zone = fake(btn.tap.zone);
+
+    zone.emit("pointerup");
+    expect(onTap).toHaveBeenCalledTimes(1);
+
+    btn.set({
+      label: "Sold out",
+      style: "sell",
+      icon: "coins",
+      x: 120,
+      w: 100,
+      enabled: false,
+      visible: false,
+    });
+    zone.emit("pointerup");
+    expect(onTap).toHaveBeenCalledTimes(1);
+
+    btn.set({ enabled: true, visible: true, icon: null });
+    zone.emit("pointerup");
+    expect(onTap).toHaveBeenCalledTimes(2);
+  });
+
+  it("draws item tiles with rarity, badge, glow and selection", () => {
+    const onTile = vi.fn();
+    const { kit } = makeKit();
+    const tile = kit.tile(40, 300, 64, onTile);
+    const view: TileView = {
+      icon: "sword",
+      color: "#ff8800",
+      badge: "3",
+      glow: true,
+    };
+
+    tile.show(view, { selected: true });
+    fake(tile.tap!.zone).emit("pointerup");
+    expect(onTile).toHaveBeenCalledTimes(1);
+    expect(fake(tile.badge).last("setText")).toEqual(["3"]);
+
+    tile.show(null, { emptyIcon: "lock", dim: true });
+    tile.setVisible(false);
+    tile.setVisible(true);
+    expect(fake(tile.badge).last("setText")).toEqual([""]);
+  });
+
+  it("falls back to vector art when the panel textures are missing", () => {
+    const onClose = vi.fn();
+    const { kit } = makeKit(false);
+    const header = kit.header("Trader", onClose, "coins");
+    fake(header.close.zone).emit("pointerup");
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(kit.icon(0, 0, "coins", 20)).toBeNull();
+  });
+});
+
+describe("DgKit helpers", () => {
+  it("swaps icon frames, labels sections and toggles text glow", () => {
+    const { scene, kit } = makeKit();
+    kit.whenTitleFontReady(() => undefined);
+    const img = kit.icon(10, 10, "coins", 20);
+    expect(img).not.toBeNull();
+    kit.setIcon(null, "coins", 20);
+    kit.setIcon(img, "star", 20);
+    expect(fake(img).last("setTexture")).toBeDefined();
+
+    const section = kit.section(320);
+    section.left.setText("GEAR");
+
+    const text = fake(scene.made("text")[0]);
+    setTextGlow(text as unknown as Phaser.GameObjects.Text, "#ffffff", true);
+    expect(text.last("setShadow")).toEqual([0, 0, "#ffffff", 10, false, true]);
+    setTextGlow(text as unknown as Phaser.GameObjects.Text, "#ffffff", false);
+    expect(text.last("setShadow")).toEqual([0, 0, "#000000", 0, false, false]);
+  });
+
+  it("lays runs out to the right edge and hides the leftovers", () => {
+    const scene = fakeScene();
+    const addText = (
+      scene.add as unknown as {
+        text: (...args: unknown[]) => unknown;
+      }
+    ).text.bind(scene.add);
+    const runs = [0, 1, 2].map(() => fake(addText(0, 0, "", {})));
+    for (const [i, t] of runs.entries()) t.text = ["20 dmg", " · ", "extra"][i];
+    layoutRuns(
+      runs as unknown as Phaser.GameObjects.Text[],
+      [{ text: "20 dmg" }, { text: " · " }],
+      0,
+      0,
+      200,
+      "#ffffff",
+    );
+    expect(runs[2]!.visible).toBe(false);
+    fitText(runs[0] as unknown as Phaser.GameObjects.Text, "20 dmg", 200);
+    expect(runs[0]!.last("setText")).toEqual(["20 dmg"]);
+  });
+});
+
+/** Text stand-in for the lazy stat line (6 px per character). */
+function statText(str: string) {
+  return {
+    text: str,
+    visible: true,
+    width: str.length * 6,
+    x: 0,
+    y: 0,
+    setPosition(x: number, y: number) {
+      this.x = x;
+      this.y = y;
+      return this;
+    },
+    setColor() {
+      return this;
+    },
+    setFontStyle() {
+      return this;
+    },
+    setVisible(v: boolean) {
+      this.visible = v;
+      return this;
+    },
+    setText(s: string) {
+      this.text = s;
+      this.width = s.length * 6;
+      return this;
+    },
+  };
+}
+
+function statKit() {
+  return {
+    text: (_x: number, _y: number, str: string) => statText(str),
+  } as unknown as DgKit;
+}
+
+describe("statLine", () => {
+  it("creates one run per part, however many a unique needs", () => {
+    const line = statLine(statKit());
+    const parts = Array.from({ length: 13 }, (_, i) => ({ text: `s${i} ` }));
+    line.layout(parts, 0, 0, 10_000, "#ffffff");
+    expect(line.runs).toHaveLength(13);
+    expect(line.runs.every((r) => r.visible)).toBe(true);
+    expect(line.runs.map((r) => r.text)).toEqual(parts.map((p) => p.text));
+  });
+
+  it("marks a line that does not fit with an ellipsis instead of hiding it", () => {
+    const line = statLine(statKit());
+    const parts = [{ text: "aaaa" }, { text: "bbbb" }, { text: "cccc" }];
+    line.layout(parts, 0, 0, 40, "#ffffff");
+    expect(line.runs[0]!.text).toBe("aaaa");
+    expect(line.runs[1]!.text.endsWith("…")).toBe(true);
+    // Everything after the trimmed run is hidden (nothing can fit past it).
+    expect(line.runs[2]!.visible).toBe(false);
+  });
+
+  it("never ends the line on a separator", () => {
+    const line = statLine(statKit());
+    line.layout(
+      [{ text: "aaaa" }, { text: " · " }, { text: "bbbb" }],
+      0,
+      0,
+      30,
+      "#ffffff",
+    );
+    const last = line.runs.filter((r) => r.visible).at(-1)!;
+    expect(last.text).not.toMatch(/^[\s·]+$/);
+  });
+
+  it("hides every run when the line is cleared", () => {
+    const line = statLine(statKit());
+    line.layout([{ text: "aaaa" }], 0, 0, 100, "#ffffff");
+    line.hide();
+    expect(line.runs.every((r) => !r.visible)).toBe(true);
+  });
+});

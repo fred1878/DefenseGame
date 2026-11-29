@@ -191,10 +191,13 @@ export function tickDefenseEnemies(
       !host.endlessInfiniteHp &&
       !host.registry.get("e2eGodMode")
     ) {
+      // The trailing id marks a melee attacker, which is what thorns hits back.
       applyDamage(
         playerDamageable,
         playerHitDamage * playerIncomingDamageMult(),
         MELEE_HIT_FLAVOR,
+        undefined,
+        e.id,
       );
       if (playerDamageable.hp <= 0) {
         playerDamageable.alive = false;

@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { AFFIX_ROLL_COLORS } from "../../gear/affixQuality";
 import type { ConsumableDef } from "../../gear/consumableTypes";
+import type { GearCatalog } from "../../gear/gearTypes";
 import { resolveItem } from "../../gear/itemStats";
 import { gearFixture } from "../../test/gearFixture";
 import { owned, panelSave } from "../../test/gearPanelFixture";
+import { DG_THEME } from "../theme/dgTheme";
 import {
   consumableLines,
   consumableSubline,
@@ -10,10 +13,13 @@ import {
   consumableTypeLabel,
   draftItemCompare,
   itemDetailLines,
-  itemKeyStat,
+  itemEffectLines,
+  itemKeyStatParts,
+  itemStatText,
   itemSubline,
   itemTile,
   ownedItemCompare,
+  splitRollValue,
   totalStatRows,
 } from "./gearPanelView";
 
@@ -41,24 +47,43 @@ const consumables: Record<string, ConsumableDef> = {
 
 describe("gearPanelView", () => {
   it("summarises weapons and gear in one card line", () => {
-    expect(itemKeyStat(r(owned(1, "blade")))).toBe("20 dmg · 0.4s swing");
-    expect(itemKeyStat(r(owned(1, "bow", { itemLevel: 2 })))).toBe(
+    expect(itemStatText(catalog, r(owned(1, "blade")))).toBe("20 dmg");
+    expect(itemStatText(catalog, r(owned(1, "bow", { itemLevel: 2 })))).toBe(
       "10 dmg · 400 range",
     );
-    expect(itemKeyStat(r(owned(1, "cap")))).toBe("+10 Armour · +5 Max HP");
+    expect(itemStatText(catalog, r(owned(1, "cap")))).toBe(
+      "+10 Armour · +5 Max HP",
+    );
+    // Every stat is listed (no two-stat cap), and a weapon's rolls follow its
+    // damage so a well-rolled weapon reads as one next to armour.
+    const rolled = r(
+      owned(5, "blade", {
+        rarity: "magic",
+        affixes: [
+          { id: "of_haste", value: 10 },
+          { id: "of_burning", value: 4 },
+        ],
+      }),
+    );
+    expect(itemStatText(catalog, rolled)).toBe(
+      "20 dmg · +10% Attack speed · Burn 4/s",
+    );
+    // Cards and night-end rows share the compact wording, so the rolled number
+    // stays on the line instead of sitting behind "100% on hit:" prose.
     expect(
-      itemKeyStat(
-        resolveItem(
-          {
-            ...catalog,
-            bases: {
-              ...catalog.bases,
-              bare: { ...catalog.bases.cap!, modifiers: [] },
-            },
-          },
-          owned(1, "bare"),
-        )!,
-      ),
+      itemKeyStatParts(catalog, rolled)
+        .map((p) => p.text)
+        .join(""),
+    ).toBe("20 dmg · +10% Attack speed · Burn 4/s");
+    const bareCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        bare: { ...catalog.bases.cap!, modifiers: [] },
+      },
+    };
+    expect(
+      itemStatText(bareCatalog, resolveItem(bareCatalog, owned(1, "bare"))!),
     ).toBe("No bonuses");
   });
 
@@ -89,7 +114,17 @@ describe("gearPanelView", () => {
       ["snowflake", "of Chill"],
       ["zap", "of Jolt"],
     ]);
-    expect(lines[0]!.color).toBe("#FB923C");
+    expect(lines[0]!.iconColor).toBe("#FB923C");
+    // "Hot" is a single-value tier, so its roll is perfect and legendary.
+    expect(lines[0]!.valueColor).toBe(AFFIX_ROLL_COLORS.legendary);
+    // Proc affixes colour only the rolled number, not chance or duration.
+    const burn = lines.find((l) => l.tag === "of Burning")!;
+    expect(burn.segments).toEqual([
+      { text: "100% on hit: Burn " },
+      { text: "4", value: true },
+      { text: "/s for 1s" },
+    ]);
+    expect(burn.valueColor).toBe(AFFIX_ROLL_COLORS.legendary);
     const ring = r(
       owned(2, "band", {
         affixes: [
@@ -100,7 +135,9 @@ describe("gearPanelView", () => {
     );
     const rl = itemDetailLines(catalog, ring);
     expect(rl.map((l) => l.icon)).toEqual(["sparkles", "sparkles", "shield"]);
-    expect(rl[1]!.color).toBe("#A78BFA");
+    expect(rl[1]!.iconColor).toBe("#A78BFA");
+    // Two top-band affixes on one item: the tile and name glow.
+    expect(itemTile(ring).glow).toBe(true);
     const unique = r(
       owned(3, "blade", {
         rarity: "legendary",
@@ -115,6 +152,37 @@ describe("gearPanelView", () => {
     ]);
     const idol = r(owned(4, "idol", { itemLevel: 4 }));
     expect(itemDetailLines(catalog, idol)[0]!.icon).toBe("flame");
+  });
+
+  it("marks rolled card stats apart from base stats", () => {
+    const ring = r(
+      owned(2, "band", {
+        affixes: [{ id: "of_mastery", value: 15, spell: "fire_bolt" }],
+      }),
+    );
+    const parts = itemKeyStatParts(catalog, ring);
+    expect(parts[0]).toEqual({ text: "+10% Spell power" });
+    expect(parts[1]).toMatchObject({ text: " · ", color: DG_THEME.textMuted });
+    // Rolled number bold + band colour; its label plain.
+    expect(parts[2]).toMatchObject({
+      text: "+15%",
+      bold: true,
+      color: AFFIX_ROLL_COLORS.legendary,
+    });
+    expect(parts[3]).toEqual({ text: " Fire Bolt damage" });
+  });
+
+  it("splits the leading rolled number off a stat line", () => {
+    expect(splitRollValue("+6% Fire damage")).toEqual({
+      value: "+6%",
+      rest: "Fire damage",
+    });
+    expect(splitRollValue("−6% Spell cooldowns")).toEqual({
+      value: "−6%",
+      rest: "Spell cooldowns",
+    });
+    expect(splitRollValue("25% on hit: Stun 2s")).toBeNull();
+    expect(splitRollValue("No bonuses")).toBeNull();
   });
 
   it("compares owned and shop items against what they replace", () => {
@@ -171,6 +239,76 @@ describe("gearPanelView", () => {
       color: "#ffffff",
       badge: "3",
     });
+  });
+
+  it("lists unique procs, an active ability and move speed", () => {
+    const brand = r(
+      owned(3, "blade", {
+        rarity: "legendary",
+        itemLevel: 6,
+        uniqueId: "flamebrand",
+      }),
+    );
+    expect(
+      itemKeyStatParts(catalog, brand)
+        .map((p) => p.text)
+        .join(""),
+    ).toContain("Burn 5/s");
+
+    const rallyCatalog: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        rally_band: {
+          ...catalog.uniques.spark_band!,
+          id: "rally_band",
+          active: {
+            id: "rally",
+            name: "Rally",
+            cooldownMs: 8000,
+            effect: {
+              kind: "rally",
+              healPct: 25,
+              attackSpeedPct: 20,
+              durationMs: 4000,
+            },
+          },
+        },
+      },
+    };
+    const rally = resolveItem(
+      rallyCatalog,
+      owned(4, "band", { rarity: "magic", uniqueId: "rally_band" }),
+    )!;
+    expect(itemEffectLines(rally)).toEqual([
+      {
+        icon: "star",
+        text: expect.stringContaining("Rally (tap)"),
+        iconColor: DG_THEME.schoolArcane,
+        tag: "Active",
+      },
+    ]);
+
+    const bootsCatalog: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        boots: {
+          id: "boots",
+          name: "Boots",
+          type: "boots",
+          minItemLevel: 1,
+          price: 10,
+          modifiers: [{ stat: "moveSpeedPct", value: 10 }],
+        },
+      },
+    };
+    const rows = totalStatRows(
+      bootsCatalog,
+      { items: [owned(1, "boots")], equipped: { boots: 1 }, nextUid: 2 },
+      20,
+    );
+    expect(rows.find((x) => x.label === "Move speed")?.value).toBe("+10%");
   });
 
   it("totals stats with optional extras, capped to the list size", () => {

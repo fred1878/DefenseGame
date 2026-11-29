@@ -49,6 +49,8 @@ export type EnemyCombatPartial = {
     fxDurationMs?: number;
     /** Required in JSON: stop and recycle a playing swipe when the enemy dies. */
     fxRecycleOnDeath?: boolean;
+    /** Required in JSON: keep a playing swipe running when a stun interrupts. */
+    fxSurvivesStun?: boolean;
     /** Art px display width before world display scaling (melee swipe PVFX). */
     vfxDisplayW?: number;
     /** Art px display height before world display scaling. */
@@ -214,6 +216,11 @@ export type EnemyMeleeCombat = {
    * sprite pool the moment the enemy dies; `false` → it finishes after death.
    */
   fxRecycleOnDeath: boolean;
+  /**
+   * Required in JSON. A stun always ends the swing; `true` → a swipe already
+   * playing finishes its animation, `false` → the stun stops it (pool release).
+   */
+  fxSurvivesStun: boolean;
   /** Per-enemy chase stop gap past combined body radii (WU); required for melee player chasers. */
   meleeChaseStandoffWu?: number;
   attackMovement: EnemyAttackMovement;

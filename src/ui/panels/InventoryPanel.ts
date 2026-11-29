@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
+import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { SLOT_LABELS } from "../../gear/gearText";
@@ -288,11 +289,9 @@ export class InventoryPanel {
     this.onDismiss?.();
   }
 
-  e2eTapTargets(): Record<string, { x: number; y: number }> {
-    const out: Record<string, { x: number; y: number }> = {};
-    const add = (id: string, t: Tap | null) => {
-      if (t && t.zone.input?.enabled !== false) out[id] = t.center();
-    };
+  e2eTapTargets(): E2eTapTargets {
+    const out: E2eTapTargets = {};
+    const add = (id: string, t: Tap | null) => addTapTarget(out, id, t);
     add("inv-close", this.closeTap);
     add("inv-tab-gear", this.tabs.taps[0]!);
     add("inv-tab-consumables", this.tabs.taps[1]!);

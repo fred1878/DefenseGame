@@ -15,12 +15,15 @@ export type DamageNumberSource = {
   flavor?: string;
   spellId?: string;
   heal?: boolean;
+  /** A gear block (aegis): shows the word instead of an amount. */
+  blocked?: boolean;
 };
 
 /** Map a combat event onto a presentation kind. */
 export function damageNumberKindFromSource(
   source: DamageNumberSource,
 ): DamageNumberKind {
+  if (source.blocked) return "blocked";
   if (source.heal) return "heal";
   if (source.spellId && LIGHTNING_SPELL_IDS.has(source.spellId)) {
     return "lightning";
@@ -56,6 +59,9 @@ export function formatDamageNumberText(
   kind: DamageNumberKind,
   cfg: Readonly<DamageNumbersConfig> = damageNumbersConfig(),
 ): string {
+  // A blocked hit has no amount to show; the spawn path still carries one so
+  // the same pool / pose / expiry code can present it.
+  if (kind === "blocked") return "BLOCKED";
   const prefix = cfg.styles[kind].prefix ?? "";
   return `${prefix}${displayDamageAmount(amount)}`;
 }

@@ -10,12 +10,12 @@ import { normalizeConsumables } from "../core/data/normalizeConsumables";
 import { normalizeItems } from "../core/data/normalizeItems";
 import { normalizeLoot } from "../core/data/normalizeLoot";
 import { normalizeShops } from "../core/data/normalizeShops";
+import { createRng } from "../core/rng";
 import { createNewSave } from "../core/save/GameState";
 import type { SaveGame } from "../core/save/saveTypes";
 import type { ConsumablesConfig } from "../gear/consumableTypes";
 import type { GearCatalog, ItemInstance } from "../gear/gearTypes";
 import type { LootConfig } from "../gear/loot";
-import { createRng } from "../gear/rng";
 import type { ShopContext, ShopId, ShopsConfig } from "../gear/shops";
 import type { GearPanelContext } from "../ui/gearPanel/gearPanelLogic";
 

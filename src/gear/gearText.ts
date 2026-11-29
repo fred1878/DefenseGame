@@ -12,9 +12,11 @@ import {
   type ResolvedItem,
 } from "./itemStats";
 import type {
+  ActiveAbilityDef,
   EquipSlot,
   FlatStatId,
   GearCatalog,
+  GearMechanic,
   ItemType,
   OnHitProc,
   SaveGear,
@@ -108,15 +110,63 @@ export function modifierLabel(m: StatModifier): string {
 
 const seconds = (ms: number) => `${round1(ms / 1000)}s`;
 
-export function procLabel(p: OnHitProc): string {
+/**
+ * A proc line split around the rolled number, so the number can take its roll
+ * quality colour while the rest of the line stays plain.
+ */
+export function procLabelParts(p: OnHitProc): {
+  before: string;
+  value: string;
+  after: string;
+} {
   if (p.kind === "dot") {
     const verb = p.flavor === "fire" ? "Burn" : `${capitalize(p.flavor)} DoT`;
-    return `${p.chancePct}% on hit: ${verb} ${round1(p.dps)}/s for ${seconds(p.ms)}`;
+    return {
+      before: `${p.chancePct}% on hit: ${verb} `,
+      value: `${round1(p.dps)}`,
+      after: `/s for ${seconds(p.ms)}`,
+    };
   }
   if (p.kind === "slow") {
-    return `${p.chancePct}% on hit: Slow ${round1(p.slowPct)}% for ${seconds(p.ms)}`;
+    return {
+      before: `${p.chancePct}% on hit: Slow `,
+      value: `${round1(p.slowPct)}%`,
+      after: ` for ${seconds(p.ms)}`,
+    };
   }
-  return `${p.chancePct}% on hit: Stun ${seconds(p.ms)}`;
+  return {
+    before: `${p.chancePct}% on hit: Stun `,
+    value: seconds(p.ms),
+    after: "",
+  };
+}
+
+export function procLabel(p: OnHitProc): string {
+  const s = procLabelParts(p);
+  return `${s.before}${s.value}${s.after}`;
+}
+
+/**
+ * Compact proc wording for shop cards, keeping the rolled number near the
+ * front so its roll colour survives the narrow stat line.
+ */
+export function procCardParts(p: OnHitProc): {
+  before: string;
+  value: string;
+  after: string;
+} {
+  if (p.kind === "dot") {
+    const verb = p.flavor === "fire" ? "Burn" : `${capitalize(p.flavor)} DoT`;
+    return { before: `${verb} `, value: `${round1(p.dps)}`, after: "/s" };
+  }
+  if (p.kind === "slow") {
+    return {
+      before: "Slow ",
+      value: `${round1(p.slowPct)}%`,
+      after: ` for ${seconds(p.ms)}`,
+    };
+  }
+  return { before: "Stun ", value: seconds(p.ms), after: "" };
 }
 
 /** Weapon profile summary (damage, timing, reach). */
@@ -138,15 +188,56 @@ export function itemTypeLabel(type: ItemType): string {
   return TYPE_LABELS[type];
 }
 
+/** One gear-mechanic line (thorns, aegis, flurry, …). */
+export function mechanicLabel(m: GearMechanic): string {
+  switch (m.kind) {
+    case "thorns":
+      return `${round1(m.flat)} damage back to melee attackers`;
+    case "aegis": {
+      const charges = m.charges ?? 1;
+      const every = seconds(m.cooldownMs);
+      return charges === 1
+        ? `First hit taken ignored · back after ${every}`
+        : `First ${charges} hits taken ignored · one back every ${every}`;
+    }
+    case "spellEcho":
+      return `${round1(m.chancePct)}% of casts repeat at ${round1(m.powerPct)}% power`;
+    case "execute":
+      return `${signed(m.bonusPct)}% damage below ${round1(m.belowPct)}% enemy HP`;
+    case "momentum":
+      return `On kill: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
+    case "wallbond":
+      return `Near the wall (${Math.round(m.rangeWu)} wu): ${signed(m.damagePct)}% damage`;
+    default:
+      return `On hit: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
+  }
+}
+
+/** One active-ability line (tap-to-use). */
+export function activeAbilityLabel(a: ActiveAbilityDef): string {
+  return `${a.name} (tap): +${round1(a.effect.healPct)}% HP, ${signed(a.effect.attackSpeedPct)}% attack speed for ${seconds(a.effect.durationMs)} · ${seconds(a.cooldownMs)} cooldown`;
+}
+
+/**
+ * Item level to show: uniques keep their authored gate for life, so they show
+ * that instead of the level they happened to roll at (which never changes
+ * their stats or price).
+ */
+export function displayItemLevel(r: ResolvedItem): number {
+  return r.unique?.itemLevel ?? r.item.itemLevel;
+}
+
 /** Header + stat lines for the item detail box. */
 export function itemDetailLines(r: ResolvedItem): string[] {
   const lines = [
-    `${r.rarity.label} ${itemTypeLabel(r.base.type)} · item level ${r.item.itemLevel}`,
+    `${r.rarity.label} ${itemTypeLabel(r.base.type)} · item level ${displayItemLevel(r)}`,
   ];
   const w = weaponLine(r);
   if (w) lines.push(w);
   for (const m of r.modifiers) lines.push(modifierLabel(m));
   for (const p of r.procs) lines.push(procLabel(p));
+  for (const m of r.mechanics) lines.push(mechanicLabel(m));
+  if (r.active) lines.push(activeAbilityLabel(r.active));
   if (r.unique?.note) lines.push(`“${r.unique.note}”`);
   return lines;
 }
@@ -167,6 +258,10 @@ export function gearSummaryLines(
   if (f.spellPowerPct) extras.push(`Spell power ${signed(f.spellPowerPct)}%`);
   if (f.lifestealPct) extras.push(`Lifesteal ${round1(f.lifestealPct)}%`);
   if (stats.procs.length) extras.push(`${stats.procs.length} on-hit effects`);
+  if (stats.mechanics.length) {
+    extras.push(`${stats.mechanics.length} gear effects`);
+  }
+  if (stats.active) extras.push(`${stats.active.name} ready`);
   if (extras.length) lines.push(extras.join(" · "));
   return lines;
 }

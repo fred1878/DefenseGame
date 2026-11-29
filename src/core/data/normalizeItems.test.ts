@@ -55,9 +55,65 @@ describe("normalizeItems", () => {
     expect(c.bases.bow!.ranged?.projectileTint).toBeUndefined();
   });
 
+  it("parses authored aegis charges and leaves them unset by default", () => {
+    const authored = normalizeItems(
+      withPatch((r) => {
+        r.uniques.flamebrand.mechanics = [
+          { kind: "aegis", cooldownMs: 6000, charges: 2 },
+        ];
+      }),
+    );
+    expect(authored.uniques.flamebrand!.mechanics[0]).toEqual({
+      kind: "aegis",
+      cooldownMs: 6000,
+      charges: 2,
+    });
+
+    const bare = normalizeItems(
+      withPatch((r) => {
+        r.uniques.flamebrand.mechanics = [{ kind: "aegis", cooldownMs: 6000 }];
+      }),
+    );
+    expect(bare.uniques.flamebrand!.mechanics[0]).toEqual({
+      kind: "aegis",
+      cooldownMs: 6000,
+      charges: undefined,
+    });
+  });
+
+  it("rejects a non-positive aegis cooldown or charges", () => {
+    for (const mechanics of [
+      [{ kind: "aegis", cooldownMs: 0 }],
+      [{ kind: "aegis", cooldownMs: 5000, charges: 0 }],
+      [{ kind: "aegis", cooldownMs: 5000, charges: 1.5 }],
+    ]) {
+      expect(() =>
+        normalizeItems(
+          withPatch((r) => {
+            r.uniques.flamebrand.mechanics = mechanics;
+          }),
+        ),
+      ).toThrow(ConfigLoadError);
+    }
+  });
+
+  it("parses optional per-source unique chance modifiers", () => {
+    const c = normalizeItems(
+      withPatch((r) => {
+        r.uniqueChanceBySource = { trader: 30, blacksmith: -50 };
+      }),
+    );
+    expect(c.uniqueChanceBySource).toEqual({ trader: 30, blacksmith: -50 });
+    expect(normalizeItems(gearFixtureRaw()).uniqueChanceBySource).toEqual({});
+  });
+
   it.each([
     ["missing root", () => null],
     ["bad cap stat", () => withPatch((r) => (r.statCaps.bogus = 1))],
+    [
+      "bad unique source",
+      () => withPatch((r) => (r.uniqueChanceBySource = { market: 10 })),
+    ],
     ["missing rarity", () => withPatch((r) => delete r.rarities.epic)],
     [
       "max < min affixes",

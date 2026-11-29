@@ -26,7 +26,7 @@ import {
 import { resolveItem } from "./itemStats";
 import { getLootConfig, type LootConfig } from "./loot";
 import type { GearCatalog } from "./gearTypes";
-import { randInt, type Rng } from "./rng";
+import { randInt, type Rng } from "../core/rng";
 
 export const SHOP_IDS = ["trader", "blacksmith"] as const;
 export type ShopId = (typeof SHOP_IDS)[number];
@@ -178,6 +178,7 @@ export function rollTraderStock(
     const item = rollItem(ctx.catalog, rng, {
       itemLevel,
       rarityWeights: t.rarityWeights,
+      source: "trader",
     });
     if (item) out.push({ kind: "item", item, qty: 1 });
   }
@@ -203,6 +204,7 @@ export function rollBlacksmithStock(
     const item = rollItem(ctx.catalog, rng, {
       itemLevel: Math.max(1, night + b.stockItemLevelOffset),
       rarityWeights: b.stockRarityWeights,
+      source: "blacksmith",
     });
     if (item) out.push({ kind: "item", item, qty: 1 });
   }

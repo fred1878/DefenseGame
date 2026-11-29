@@ -7,12 +7,15 @@ import {
   FLAT_STAT_IDS,
   ITEM_TYPES,
   RARITY_IDS,
+  type ActiveAbilityDef,
   type AffixDef,
   type AffixEffect,
   type AffixTier,
   type FlatStatId,
   type GearCatalog,
+  type GearMechanic,
   type ItemBase,
+  type ItemRollSource,
   type ItemType,
   type MeleeWeaponProfile,
   type OnHitProc,
@@ -56,6 +59,33 @@ export const ITEMS_UNIQUE_CHANCE_BOOT_KEYS = [
   "epic",
   "legendary",
 ] as const satisfies readonly Exclude<RarityId, "common">[];
+/** Every `items.json` `uniqueChanceBySource` key (percent modifier per source). */
+export const GEAR_ROLL_SOURCES = [
+  "loot",
+  "trader",
+  "blacksmith",
+] as const satisfies readonly ItemRollSource[];
+/** Documented (optional) `items.json` key: per-source unique chance modifiers. */
+export const ITEMS_UNIQUE_SOURCE_DOC_KEYS = ["uniqueChanceBySource"] as const;
+/**
+ * Fields documented for `uniques.*.mechanics[]` rows in DATA_FIELDS.md. Not boot
+ * keys (the list is optional), but the doc-parity test still wants them listed.
+ */
+export const ITEMS_MECHANIC_DOC_KEYS = [
+  "kind",
+  "flat",
+  "cooldownMs",
+  "charges",
+  "chancePct",
+  "powerPct",
+  "belowPct",
+  "bonusPct",
+  "perStackPct",
+  "maxStacks",
+  "durationMs",
+  "rangeWu",
+  "damagePct",
+] as const;
 export const ITEMS_RARITY_BOOT_KEYS = [
   "label",
   "color",
@@ -370,6 +400,104 @@ function normalizeAffix(id: string, raw: unknown): AffixDef {
   };
 }
 
+/** Every `.kind` `items.json` uniques may use in a `mechanics` row. */
+export const GEAR_MECHANIC_KINDS = [
+  "thorns",
+  "aegis",
+  "spellEcho",
+  "execute",
+  "momentum",
+  "wallbond",
+  "flurry",
+] as const;
+
+const num = (row: Record<string, unknown>, key: string, path: string) =>
+  requireFiniteNumber(row[key], `${path}.${key}`);
+
+/** Optional positive integer (`aegis.charges`); authored 0, fractions or junk throw. */
+function optionalPositiveInt(
+  row: Record<string, unknown>,
+  key: string,
+  path: string,
+): number | undefined {
+  if (row[key] === undefined) return undefined;
+  const n = num(row, key, path);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new ConfigLoadError(`${path}.${key} must be a positive integer`);
+  }
+  return n;
+}
+
+/** One authored unique mechanic (`items.json` `uniques.*.mechanics[]`). */
+function normalizeGearMechanic(raw: unknown, path: string): GearMechanic {
+  const row = requireRecord(raw, path);
+  const kind = requireOneOf(row.kind, GEAR_MECHANIC_KINDS, `${path}.kind`);
+  switch (kind) {
+    case "thorns":
+      return { kind, flat: num(row, "flat", path) };
+    case "aegis": {
+      const cooldownMs = num(row, "cooldownMs", path);
+      if (cooldownMs <= 0) {
+        throw new ConfigLoadError(`${path}.cooldownMs must be > 0`);
+      }
+      // Optional: an item can ignore more than one hit per recharge.
+      const charges = optionalPositiveInt(row, "charges", path);
+      return charges === undefined
+        ? { kind, cooldownMs }
+        : { kind, cooldownMs, charges };
+    }
+    case "spellEcho":
+      return {
+        kind,
+        chancePct: num(row, "chancePct", path),
+        powerPct: num(row, "powerPct", path),
+      };
+    case "execute":
+      return {
+        kind,
+        belowPct: num(row, "belowPct", path),
+        bonusPct: num(row, "bonusPct", path),
+      };
+    case "wallbond":
+      return {
+        kind,
+        rangeWu: num(row, "rangeWu", path),
+        damagePct: num(row, "damagePct", path),
+      };
+    default:
+      return {
+        kind,
+        perStackPct: num(row, "perStackPct", path),
+        maxStacks: num(row, "maxStacks", path),
+        durationMs: num(row, "durationMs", path),
+      };
+  }
+}
+
+/** Active ability granted by a unique (`items.json` `uniques.*.active`). */
+function normalizeActiveAbility(raw: unknown, path: string): ActiveAbilityDef {
+  const row = requireRecord(raw, path);
+  const effect = requireRecord(row.effect, `${path}.effect`);
+  const kind = requireOneOf(effect.kind, ["rally"], `${path}.effect.kind`);
+  return {
+    id: requireString(row.id, `${path}.id`),
+    name: requireString(row.name, `${path}.name`),
+    cooldownMs: requireFiniteNumber(row.cooldownMs, `${path}.cooldownMs`),
+    effect: {
+      kind,
+      healPct: requireFiniteNumber(effect.healPct, `${path}.effect.healPct`),
+      attackSpeedPct: requireFiniteNumber(
+        effect.attackSpeedPct,
+        `${path}.effect.attackSpeedPct`,
+      ),
+      durationMs: requireFiniteNumber(
+        effect.durationMs,
+        `${path}.effect.durationMs`,
+      ),
+    },
+  };
+}
+
 function normalizeUnique(
   id: string,
   raw: unknown,
@@ -400,6 +528,16 @@ function normalizeUnique(
     procs: requireArray(row.procs, `${path}.procs`).map((p, i) =>
       normalizeOnHitProc(p, `${path}.procs[${i}]`),
     ),
+    mechanics:
+      row.mechanics === undefined
+        ? []
+        : requireArray(row.mechanics, `${path}.mechanics`).map((m, i) =>
+            normalizeGearMechanic(m, `${path}.mechanics[${i}]`),
+          ),
+    active:
+      row.active === undefined
+        ? null
+        : normalizeActiveAbility(row.active, `${path}.active`),
     note: typeof row.note === "string" ? row.note : "",
   };
 }
@@ -416,6 +554,25 @@ function normalizeUniqueChance(
       throw new ConfigLoadError(`${path}.${id} must be between 0 and 100`);
     }
     out[id] = pct;
+  }
+  return out;
+}
+
+/** Optional per-source percent modifiers to the per-rarity unique chances. */
+function normalizeUniqueChanceBySource(
+  raw: unknown,
+): GearCatalog["uniqueChanceBySource"] {
+  if (raw === undefined) return {};
+  const path = "items.uniqueChanceBySource";
+  const row = requireRecord(raw, path);
+  const out: GearCatalog["uniqueChanceBySource"] = {};
+  for (const key of Object.keys(row)) {
+    const source = requireOneOf(key, GEAR_ROLL_SOURCES, path);
+    const pct = requireFiniteNumber(row[key], `${path}.${key}`);
+    if (pct < -100) {
+      throw new ConfigLoadError(`${path}.${key} must be at least -100`);
+    }
+    out[source] = pct;
   }
   return out;
 }
@@ -469,6 +626,9 @@ export function normalizeItems(raw: unknown): GearCatalog {
     ),
     statCaps,
     uniqueChanceByRarity: normalizeUniqueChance(root.uniqueChanceByRarity),
+    uniqueChanceBySource: normalizeUniqueChanceBySource(
+      root.uniqueChanceBySource,
+    ),
     generation: requireNumberFields(
       requireRecord(root.generation, "items.generation"),
       ITEMS_GENERATION_BOOT_KEYS,

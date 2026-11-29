@@ -6,6 +6,7 @@ import {
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import { worldUnit } from "../../config/worldScale";
+import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 
@@ -52,18 +53,22 @@ export function playConeOfFireIncinerateFx(
   const rangePx = worldUnit(coneRangeWu, scene.registry);
   const display = Math.max(rangePx, INCINERATE_SOURCE_SIZE);
   for (const aim of coneOfFireFanAngles(facingRad)) {
-    const sprite = scene.add
-      .sprite(originX, originY, PVFX_TEXTURE.incinerate)
-      .setDepth(DEPTH)
-      .setBlendMode(Phaser.BlendModes.ADD)
-      .setAlpha(0.95)
-      .setOrigin(INCINERATE_ORIGIN_X, INCINERATE_ORIGIN_Y)
-      .setRotation(incinerateRotationRad(aim))
-      .setDisplaySize(display, display)
-      .play(PVFX_ANIM.incinerate);
-    registerWorldDraw?.(sprite);
-    sprite.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () =>
-      sprite.destroy(),
+    spawnOneShotSpriteFx(
+      scene,
+      {
+        texture: PVFX_TEXTURE.incinerate,
+        anim: PVFX_ANIM.incinerate,
+        x: originX,
+        y: originY,
+        depth: DEPTH,
+        alpha: 0.95,
+        width: display,
+        height: display,
+        originX: INCINERATE_ORIGIN_X,
+        originY: INCINERATE_ORIGIN_Y,
+        rotationRad: incinerateRotationRad(aim),
+      },
+      registerWorldDraw,
     );
   }
 }

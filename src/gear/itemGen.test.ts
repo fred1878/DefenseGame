@@ -9,8 +9,9 @@ import {
   equipSlotsForType,
   rollItem,
   rollRarity,
+  uniqueChanceFor,
 } from "./itemGen";
-import { createRng } from "./rng";
+import { createRng } from "../core/rng";
 
 const catalog = gearFixture();
 
@@ -44,20 +45,16 @@ describe("itemGen", () => {
     }
   });
 
-  it("gates rarities by item level and available uniques", () => {
+  it("gates rarities by item level and weight", () => {
     const seen = new Set<string>();
     const rng = createRng(7);
     for (let i = 0; i < 300; i++) seen.add(rollRarity(catalog, rng, 1));
     expect([...seen].sort()).toEqual(["common", "magic"]);
+    // A guaranteed-unique rarity keeps its weight even when no unique fits;
+    // the roll then stays a plain item of that rarity (rollItem tests).
     expect(rollRarity(catalog, () => 0.999, 9, { legendary: 1000 })).toBe(
       "legendary",
     );
-    // No unique fits rings, so legendary is excluded even with a big weight.
-    expect(
-      rollRarity(catalog, () => 0.999, 9, { legendary: 1000, epic: 0 }, [
-        "ring",
-      ]),
-    ).not.toBe("legendary");
     expect(
       rollRarity(catalog, () => 0, 1, {
         common: 0,
@@ -108,7 +105,7 @@ describe("itemGen", () => {
     }
   });
 
-  it("rolls uniques for legendary and falls back to epic when none fit", () => {
+  it("rolls legendary uniques and keeps a plain legendary when none fit", () => {
     const rng = createRng(11);
     expect(
       rollItem(catalog, rng, { itemLevel: 8, rarity: "legendary" })?.uniqueId,
@@ -118,7 +115,7 @@ describe("itemGen", () => {
       rarity: "legendary",
       types: ["ring"],
     })!;
-    expect(ring.rarity).toBe("epic");
+    expect(ring.rarity).toBe("legendary");
     expect(ring.baseId).toBe("band");
   });
 
@@ -152,6 +149,29 @@ describe("itemGen", () => {
     });
   });
 
+  it("scales the unique chance by where the roll came from", () => {
+    const c: GearCatalog = {
+      ...catalog,
+      uniqueChanceByRarity: { magic: 20, rare: 30, epic: 45, legendary: 100 },
+      uniqueChanceBySource: { trader: 30, blacksmith: -50 },
+    };
+    expect(uniqueChanceFor(c, "magic")).toBe(20);
+    expect(uniqueChanceFor(c, "magic", "loot")).toBe(20);
+    expect(uniqueChanceFor(c, "magic", "trader")).toBeCloseTo(26);
+    expect(uniqueChanceFor(c, "magic", "blacksmith")).toBe(10);
+    // Multiplicative, not percentage points: the blacksmith halves every tier.
+    expect(uniqueChanceFor(c, "rare", "blacksmith")).toBeCloseTo(15);
+    expect(uniqueChanceFor(c, "epic", "blacksmith")).toBeCloseTo(22.5);
+    expect(uniqueChanceFor(c, "legendary", "blacksmith")).toBe(50);
+    expect(uniqueChanceFor(c, "common", "trader")).toBe(0);
+    // A boosted chance never passes 100%.
+    const hot: GearCatalog = {
+      ...c,
+      uniqueChanceByRarity: { ...c.uniqueChanceByRarity, magic: 90 },
+    };
+    expect(uniqueChanceFor(hot, "magic", "trader")).toBe(100);
+  });
+
   it("honours a per-rarity unique chance and keeps the rolled level", () => {
     const half: GearCatalog = {
       ...catalog,
@@ -177,7 +197,67 @@ describe("itemGen", () => {
     expect(uniques).toBeLessThan(140);
   });
 
-  it("drops a unique-only rarity to the best normal rarity below", () => {
+  it("rounds a generated top-5% roll up to the tier maximum", () => {
+    const wide: GearCatalog = {
+      ...catalog,
+      rarities: {
+        ...catalog.rarities,
+        magic: { ...catalog.rarities.magic!, minAffixes: 1, maxAffixes: 1 },
+      },
+      affixes: {
+        wide: {
+          id: "wide",
+          label: "Wide",
+          position: "prefix",
+          types: ["helm"],
+          weight: 1,
+          effect: { stat: "armour" },
+          tiers: [{ minItemLevel: 1, min: 0, max: 100 }],
+        },
+      },
+    };
+    const roll = (r: number) =>
+      rollItem(wide, () => r, {
+        itemLevel: 1,
+        rarity: "magic",
+        types: ["helm"],
+      })!;
+    // 99 is the top 5% of 0..100, so generation stores the maximum.
+    expect(roll(0.99).affixes).toEqual([{ id: "wide", value: 100 }]);
+    // 50 is mid-band and stays as rolled.
+    expect(roll(0.5).affixes).toEqual([{ id: "wide", value: 50 }]);
+  });
+
+  it("keeps the rolled rarity when a source makes the unique roll miss", () => {
+    // Rare is 100 % unique here and the blacksmith's −50 % halves that to 50:
+    // a hit rolls the rare unique, and a miss stays a plain rare. The rarity
+    // is never traded down to keep it unique-only.
+    const cold: GearCatalog = {
+      ...catalog,
+      uniqueChanceByRarity: { ...catalog.uniqueChanceByRarity, rare: 100 },
+      uniqueChanceBySource: { blacksmith: -50 },
+    };
+    expect(uniqueChanceFor(cold, "rare", "blacksmith")).toBe(50);
+    expect(
+      rollItem(cold, () => 0, {
+        itemLevel: 5,
+        rarity: "rare",
+        types: ["trinket"],
+        source: "blacksmith",
+      })?.uniqueId,
+    ).toBe("warden_idol");
+    const ring = rollItem(cold, () => 0.9, {
+      itemLevel: 5,
+      rarity: "rare",
+      types: ["ring"],
+      source: "blacksmith",
+    })!;
+    expect(ring.uniqueId).toBeUndefined();
+    expect(ring.rarity).toBe("rare");
+    expect(ring.baseId).toBe("band");
+  });
+
+  it("rolls a plain item of a guaranteed-unique rarity when no unique fits", () => {
     const rares: GearCatalog = {
       ...catalog,
       uniqueChanceByRarity: { ...catalog.uniqueChanceByRarity, rare: 100 },
@@ -190,14 +270,14 @@ describe("itemGen", () => {
         types: ["trinket"],
       })?.uniqueId,
     ).toBe("warden_idol");
-    // None fits a ring, so the roll becomes a plain magic ring.
+    // None fits a ring, so the ring stays a plain rare.
     const ring = rollItem(rares, createRng(6), {
       itemLevel: 5,
       rarity: "rare",
       types: ["ring"],
     })!;
     expect(ring.uniqueId).toBeUndefined();
-    expect(ring.rarity).toBe("magic");
+    expect(ring.rarity).toBe("rare");
     expect(ring.baseId).toBe("band");
   });
 
