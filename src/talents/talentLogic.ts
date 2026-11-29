@@ -14,6 +14,13 @@ import type {
 
 import { ATTUNEMENT_TIERS } from "./talentTypes";
 
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
+
+/** "I"–"VIII" for a 1-based station or attunement tier; digits past that. */
+export function romanNumeral(n: number): string {
+  return ROMAN[n - 1] ?? String(n);
+}
+
 /** Where a node sits. */
 export type TalentLocation = {
   tree: TalentTreeDef;
@@ -204,7 +211,7 @@ export function lockReason(
   if (unmet) return requirementLabel(unmet);
   const gate = nodeAttunementGate(catalog, node);
   if (gate > 0 && attunementTier(catalog, talents, loc.tree) < gate) {
-    return `Attunement ${gate} needed`;
+    return `Attunement ${romanNumeral(gate)} needed`;
   }
   return null;
 }

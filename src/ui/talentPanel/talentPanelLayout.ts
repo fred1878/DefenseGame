@@ -27,7 +27,10 @@ export const TALENT_LAYOUT = {
   navY: 672,
   navH: 56,
   detailY: 740,
-  detailH: 300,
+  detailH: 202,
+  /** Attunement box under the node card (tree view only). */
+  attuneY: 962,
+  attuneH: 124,
   actionH: 56,
   bottomPad: 24,
   /** Learn / reset buttons, and the status line above them. */
