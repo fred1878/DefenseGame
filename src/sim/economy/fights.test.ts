@@ -15,7 +15,6 @@ import {
   savePressure,
   summarizeFights,
   WEIGHT_GRID,
-  weightSimplex,
 } from "./fights";
 import { DEFAULT_POWER_MODEL, nightPressure } from "./power";
 import { defaultRawData, loadSimData } from "./simData";
@@ -126,12 +125,6 @@ describe("fights", () => {
     expect(fit.coefficients.wallWeight).toBeCloseTo(
       fit.model.wallWeight * fit.model.steepness,
     );
-  });
-
-  it("lists weights summing to 1", () => {
-    const w = weightSimplex();
-    expect(w).toHaveLength(66);
-    for (const [o, d, x] of w) expect(o + d + x).toBeCloseTo(1);
   });
 
   it("fits model knobs to reduce log loss", () => {

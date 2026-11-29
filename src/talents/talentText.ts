@@ -1,10 +1,9 @@
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
 import {
-  attunementThreshold,
-  attunementTier,
   lockReason,
   pactRank,
+  romanNumeral,
   talentRank,
   treePointsSpent,
   type TalentLocation,
@@ -16,14 +15,7 @@ import {
   type TalentCatalog,
   type TalentEffect,
   type TalentPactDef,
-  type TalentTreeDef,
 } from "./talentTypes";
-
-const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII"];
-
-export function stationNumeral(station: number): string {
-  return ROMAN[station - 1] ?? String(station);
-}
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -171,37 +163,12 @@ export function attunementLabel(
   return `ATTUNED ${tier}/${maxTier}`;
 }
 
-/** Progress to the next attunement tier, or null once the tree is maxed. */
-export function nextRankProgress(
-  catalog: TalentCatalog,
-  talents: SaveTalents,
-  tree: TalentTreeDef,
-): { have: number; need: number; tier: number } | null {
-  const tier = attunementTier(catalog, talents, tree);
-  if (tier >= ATTUNEMENT_TIERS) return null;
-  return {
-    have: treePointsSpent(talents, tree),
-    need: attunementThreshold(catalog, tier + 1),
-    tier: tier + 1,
-  };
-}
-
-/** "NEXT RANK · 7/8"; empty when there is nothing left to reach. */
-export function nextRankLine(
-  catalog: TalentCatalog,
-  talents: SaveTalents,
-  tree: TalentTreeDef,
-): string {
-  const p = nextRankProgress(catalog, talents, tree);
-  return p ? `NEXT RANK · ${p.have}/${p.need}` : "";
-}
-
 /** "STATION V · CAPSTONE" tag above a node's name. */
 export function nodeTag(catalog: TalentCatalog, loc: TalentLocation): string {
   const top = loc.node.station === catalog.config.rowGates.length;
   return top
-    ? `STATION ${stationNumeral(loc.node.station)} · CAPSTONE`
-    : `STATION ${stationNumeral(loc.node.station)}`;
+    ? `STATION ${romanNumeral(loc.node.station)} · CAPSTONE`
+    : `STATION ${romanNumeral(loc.node.station)}`;
 }
 
 /** Trimmed lock copy: the reason only, never a justification. */

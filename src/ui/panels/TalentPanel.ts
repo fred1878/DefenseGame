@@ -11,17 +11,16 @@ import {
   attunementLabel,
   effectLines,
   lockLine,
-  nextRankLine,
   nodeEffectLines,
   nodeTag,
   pactGateLines,
   pactRankLabel,
   pactTag,
   rankLabel,
-  stationNumeral,
 } from "../../talents/talentText";
 import {
   attunementOf,
+  attunementThreshold,
   attunementTier,
   canLearn,
   canResetTalents,
@@ -29,22 +28,23 @@ import {
   earnedPacts,
   findTalent,
   learnTalent,
-  nodeAttunementGate,
   nodeState,
   pactRank,
   pointsAvailable,
   pointsSpent,
   resetTalents,
+  romanNumeral,
   talentParents,
   talentRank,
   treePointsSpent,
 } from "../../talents/talentLogic";
-import type {
-  SaveTalents,
-  TalentCatalog,
-  TalentNodeState,
-  TalentPactDef,
-  TalentTreeDef,
+import {
+  ATTUNEMENT_TIERS,
+  type SaveTalents,
+  type TalentCatalog,
+  type TalentNodeState,
+  type TalentPactDef,
+  type TalentTreeDef,
 } from "../../talents/talentTypes";
 import { DG_THEME as SHARED_THEME, themeInt } from "../theme/dgTheme";
 import { type UiFrameName, uiPartKey } from "../../content/uiParts";
@@ -120,7 +120,8 @@ const STATE_RING: Record<
 
 /**
  * Talent screen: one tree per screen on a flat five-station board, a scrollable
- * tree bar, the vigil strip, the node card, and the pact web.
+ * tree bar, the vigil strip, the node card, the attunement box, and the pact
+ * web.
  *
  * Nothing is bought but ranks: attunement and pacts are derived from the spend,
  * and reset is always free.
@@ -151,6 +152,8 @@ export class TalentPanel {
   private readonly ringLayer: Phaser.GameObjects.Container;
   private readonly sheetLayer: Phaser.GameObjects.Container;
   private readonly navLayer: Phaser.GameObjects.Container;
+  /** The attunement box under the node card: a bar plus one column per tier. */
+  private readonly attuneLayer: Phaser.GameObjects.Container;
   private readonly boardBottom: number;
   private readonly headerPill: Phaser.GameObjects.Text;
   /** The vigil strip: remaining · spent · the tree's attunement tier. */
@@ -215,6 +218,7 @@ export class TalentPanel {
     this.ringLayer = scene.add.container(0, 0);
     this.sheetLayer = scene.add.container(0, 0);
     this.navLayer = scene.add.container(0, 0);
+    this.attuneLayer = scene.add.container(0, 0);
     this.root.add([
       this.chrome,
       this.frameLayer,
@@ -223,6 +227,7 @@ export class TalentPanel {
       this.ringLayer,
       this.navLayer,
       this.sheetLayer,
+      this.attuneLayer,
     ]);
     this.boardBottom = layoutTalentBoard(
       catalog,
@@ -512,7 +517,23 @@ export class TalentPanel {
       1,
     );
     panel("btn", L.navY, L.navH, DG.panel, DG.iron, 12, 1);
-    panel("dark", L.detailY, L.detailH, DG.raised, DG.arcane, 12, 2);
+    // The card runs down to the attunement box when there is one, so neither
+    // view leaves a hole above the actions.
+    const sheetBottom = this.showsAttunement()
+      ? L.detailY + L.detailH
+      : L.attuneY + L.attuneH;
+    panel(
+      "dark",
+      L.detailY,
+      sheetBottom - L.detailY,
+      DG.raised,
+      DG.arcane,
+      12,
+      2,
+    );
+    if (this.showsAttunement()) {
+      panel("btn", L.attuneY, L.attuneH, DG.panel, DG.iron, 12, 1);
+    }
 
     // Header emblem and vigil pill, matching `DgKit.header`.
     const midY = L.headerY + L.headerH / 2;
@@ -706,7 +727,7 @@ export class TalentPanel {
         this.boardLayer,
         L.pad + 14,
         y,
-        stationNumeral(i + 1),
+        romanNumeral(i + 1),
         12,
         DG.textMuted,
         { fontFamily: PIXEL_FONT },
@@ -989,7 +1010,6 @@ export class TalentPanel {
       this.stubSheet(left, top);
       return;
     }
-    const tree = loc.tree;
     this.layerText(
       this.sheetLayer,
       left,
@@ -1044,35 +1064,126 @@ export class TalentPanel {
       this.layerText(this.sheetLayer, left, y + 6, lock, 11, DG.goldText);
       y += 24;
     }
-    const nextRank = nextRankLine(this.catalog, talents, tree);
-    if (nextRank) {
-      this.layerText(this.sheetLayer, left, y + 6, nextRank, 11, DG.textMuted);
-      y += 24;
-    }
-    const tier = attunementTier(this.catalog, talents, tree);
-    const attune = attunementLabel(tier);
-    // The node's own gate, which Ironclad sets to 0 to opt out of the capstone
-    // requirement; only a real gate gets the MET / NEEDED suffix.
-    const gate = nodeAttunementGate(this.catalog, loc.node);
-    const capstone = loc.node.station === this.catalog.config.rowGates.length;
-    const met = gate === 0 || tier >= gate;
+    // Attunement lives in the box below the card, so the card only says what
+    // still blocks this node.
     this.layerText(
       this.sheetLayer,
       left,
       y + 6,
-      capstone && gate > 0 ? `${attune} — ${met ? "MET" : "NEEDED"}` : attune,
-      11,
-      met && capstone && gate > 0 ? SHARED_THEME.statePositive : DG.textMuted,
-    );
-    this.layerText(
-      this.sheetLayer,
-      left,
-      y + 28,
       loc.node.description,
       11,
       DG.textSecondary,
       { wordWrap: { width: right - left } },
     );
+  }
+
+  /** Trees with nodes get the attunement box; pacts and stubs use the whole card. */
+  private showsAttunement(): boolean {
+    return this.view === "tree" && this.tree().nodes.length > 0;
+  }
+
+  /**
+   * The attunement box: the tree's spend as a bar notched at each tier, then
+   * one column per tier — a chevron pointing down at that tier's cost, its
+   * bonus and whether it is gained, so the whole ladder reads at once.
+   */
+  private buildAttunement(talents: SaveTalents): void {
+    this.clearLayer(this.attuneLayer);
+    if (!this.showsAttunement()) return;
+    const tree = this.tree();
+    // The bar runs to the last tier, so a full bar means fully attuned; vigils
+    // past tier III earn nothing more.
+    const fullTier = Math.max(
+      1,
+      attunementThreshold(this.catalog, ATTUNEMENT_TIERS),
+    );
+    const spent = treePointsSpent(talents, tree);
+    const tier = attunementTier(this.catalog, talents, tree);
+    const left = L.pad + 12;
+    // The `btn` frame carries an ornament column inside its right border: keep
+    // right-aligned numbers clear of it instead of reading as clipped.
+    const right = GAME.width - L.pad - 26;
+    const top = L.attuneY;
+
+    this.layerIcon(
+      this.attuneLayer,
+      left + 8,
+      top + 16,
+      "sparkles",
+      14,
+      DG.goldBright,
+    );
+    this.layerText(
+      this.attuneLayer,
+      left + 22,
+      top + 16,
+      "Attunement",
+      13,
+      DG.text,
+      { fontFamily: PIXEL_FONT },
+    ).setOrigin(0, 0.5);
+    this.layerText(
+      this.attuneLayer,
+      right,
+      top + 16,
+      `${Math.min(spent, fullTier)} / ${fullTier} VIGILS`,
+      10,
+      DG.goldText,
+      { align: "right" },
+    ).setOrigin(1, 0.5);
+
+    // The bar spans nothing to tier III; each earlier tier gets a notch.
+    const barY = top + 28;
+    const barH = 8;
+    const barW = right - left;
+    const bar = this.scene.add.graphics();
+    bar.fillStyle(DG.slot, 1).fillRoundedRect(left, barY, barW, barH, 4);
+    const fillW = barW * Math.min(1, spent / fullTier);
+    if (fillW >= barH) {
+      bar.fillStyle(DG.gold, 1).fillRoundedRect(left, barY, fillW, barH, 4);
+    }
+    for (let t = 1; t < ATTUNEMENT_TIERS; t++) {
+      const x = left + barW * (attunementThreshold(this.catalog, t) / fullTier);
+      bar.lineStyle(1, DG.abyss, 1).lineBetween(x, barY, x, barY + barH);
+    }
+    bar.lineStyle(1, DG.iron, 1).strokeRoundedRect(left, barY, barW, barH, 4);
+    this.add(this.attuneLayer, bar);
+
+    const colGap = 14;
+    const colW = (right - left - 2 * colGap) / ATTUNEMENT_TIERS;
+    for (let t = 1; t <= ATTUNEMENT_TIERS; t++) {
+      const earned = tier >= t;
+      const next = tier + 1 === t;
+      const need = attunementThreshold(this.catalog, t);
+      const x = left + (t - 1) * (colW + colGap) + colW / 2;
+      const chevron = this.scene.add.graphics();
+      chevron.fillStyle(earned ? DG.gold : next ? DG.goldBright : DG.steel, 1);
+      chevron.fillTriangle(x - 8, top + 48, x + 8, top + 48, x, top + 57);
+      this.add(this.attuneLayer, chevron);
+      this.layerText(
+        this.attuneLayer,
+        x,
+        top + 63,
+        `${romanNumeral(t)} · ${need} ${need === 1 ? "VIGIL" : "VIGILS"}`,
+        10,
+        earned ? DG.goldText : next ? DG.goldBrightText : DG.textMuted,
+        { align: "center", fontFamily: PIXEL_FONT },
+      ).setOrigin(0.5, 0);
+      const bonus = effectLines(
+        tree.attunement[t - 1] ?? { modifiers: [], procs: [] },
+      ).join(" · ");
+      if (bonus) {
+        this.layerText(
+          this.attuneLayer,
+          x,
+          top + 82,
+          bonus,
+          11,
+          earned ? SHARED_THEME.statePositive : next ? DG.text : DG.textMuted,
+          { align: "center", wordWrap: { width: colW - 6 }, lineSpacing: 2 },
+        ).setOrigin(0.5, 0);
+      }
+    }
   }
 
   private pactSheet(
@@ -1315,6 +1426,7 @@ export class TalentPanel {
       this.buildBoard(talents);
     }
     this.buildSheet(talents);
+    this.buildAttunement(talents);
 
     const loc = findTalent(this.catalog, this.selectedNodeId);
     const learnable = loc
