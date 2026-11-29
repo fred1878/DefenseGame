@@ -34,7 +34,7 @@ Town menu sounds in `public/assets/audio/sfx/ui_*.mp3` (trimmed, mono, levelled)
 
 ## Fonts
 
-- **Pixelify Sans** by The Pixelify Sans Project Authors, SIL Open Font License 1.1 (`public/fonts/pixelify-sans/`).
+- **Pixelify Sans** by The Pixelify Sans Project Authors, SIL Open Font License 1.1 (`public/fonts/pixelify-sans/`; the `liga` feature is emptied so "fi" does not read as "A", see its README).
 - **Departure Mono** by Helena Zhang, SIL Open Font License 1.1 (`public/fonts/departure-mono/`), used for digits.
 
 ## Icons

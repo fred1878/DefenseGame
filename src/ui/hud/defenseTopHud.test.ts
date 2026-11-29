@@ -124,4 +124,66 @@ describe("defenseTopHud", () => {
     expect(total("setText")).toBe(texts + 2);
     expect(total("setDisplaySize")).toBe(sizes + 2);
   });
+
+  it("keeps empty fills hidden when the HUD is shown again", () => {
+    const scene = fakeScene();
+    const hud = createDefenseTopHud(
+      asScene(scene),
+      defenseTopHudLayout(540, 0, 126),
+    );
+    const before = hud.roots.length;
+    hud.update({
+      title: "Night 1",
+      subtitle: "Campaign",
+      livingEnemies: 0,
+      wallHp: 0,
+      wallHpMax: 100,
+      playerHp: 0,
+      playerHpMax: 100,
+      heroTag: "",
+      spawned: 0,
+      slain: 0,
+      spawnTotal: 0,
+    });
+    const hiddenAfterUpdate = hud.roots.filter(
+      (r) => (r as unknown as FakeGameObject).visible === false,
+    );
+    // Wall, hero, spawned and slain fills are all empty.
+    expect(hiddenAfterUpdate).toHaveLength(4);
+    expect(hud.roots).toHaveLength(before);
+
+    hud.setVisible(false);
+    hud.setVisible(true);
+    const hiddenAfterShow = hud.roots.filter(
+      (r) => (r as unknown as FakeGameObject).visible === false,
+    );
+    expect(hiddenAfterShow).toEqual(hiddenAfterUpdate);
+
+    // Updating while hidden must not re-show fills either.
+    hud.setVisible(false);
+    hud.update({
+      title: "Night 1",
+      subtitle: "Campaign",
+      livingEnemies: 1,
+      wallHp: 50,
+      wallHpMax: 100,
+      playerHp: 50,
+      playerHpMax: 100,
+      heroTag: "",
+      spawned: 1,
+      slain: 0,
+      spawnTotal: 4,
+    });
+    expect(
+      hud.roots.every(
+        (r) => (r as unknown as FakeGameObject).visible === false,
+      ),
+    ).toBe(true);
+    hud.setVisible(true);
+    expect(
+      hud.roots.filter(
+        (r) => (r as unknown as FakeGameObject).visible === false,
+      ),
+    ).toHaveLength(1);
+  });
 });

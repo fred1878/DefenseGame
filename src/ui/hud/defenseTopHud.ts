@@ -271,12 +271,18 @@ export function createDefenseTopHud(
   const spawnedFill = progFill("da-fill-purple-hi", 0x7c3aed);
   const slainFill = progFill("da-fill-red-hi", 0xb91c1c);
 
+  /**
+   * An empty fill is hidden rather than resized to 0 px (it keeps its last
+   * width), so showing the HUD again must not blindly re-show the fills.
+   */
+  let hudShown = true;
+
   /** Resizing a fill is the expensive part; skip it when the width is unchanged. */
   const setFill = (b: Bar, ratio: number) => {
     const w = Math.round(b.innerW * ratio);
     if (w === b.lastW) return;
     b.lastW = w;
-    b.fill.setVisible(w > 0);
+    b.fill.setVisible(hudShown && w > 0);
     if (w > 0) b.fill.setDisplaySize(w, b.fill.displayHeight);
   };
 
@@ -290,7 +296,7 @@ export function createDefenseTopHud(
     const w = Math.round(progFillW * ratio);
     if (w === progShown[key]) return;
     progShown[key] = w;
-    fill.setVisible(w > 0);
+    fill.setVisible(hudShown && w > 0);
     if (w > 0) fill.setDisplaySize(w, 6);
   };
   /** Text last written per field (Phaser regenerates a text texture on setText). */
@@ -350,11 +356,17 @@ export function createDefenseTopHud(
     layout: L,
     update,
     setVisible: (visible) => {
+      hudShown = visible;
       for (const r of roots) {
         (r as unknown as Phaser.GameObjects.Components.Visible).setVisible?.(
           visible,
         );
       }
+      if (!visible) return;
+      // A never-updated fill (width -1) keeps its default full-width look.
+      for (const b of [wall, hero]) if (b.lastW === 0) b.fill.setVisible(false);
+      if (progShown.spawned === 0) spawnedFill.setVisible(false);
+      if (progShown.slain === 0) slainFill.setVisible(false);
     },
   };
 }
