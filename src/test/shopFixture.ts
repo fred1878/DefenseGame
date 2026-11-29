@@ -1,7 +1,8 @@
 /**
- * Inline `shops.json` / `consumables.json` / `loot.json` for the gear shop
- * tests. The item catalogue comes from `gearFixture()`; nothing here reads
- * `public/data`, so tuning the shipped shops or items cannot break these tests.
+ * Inline `shops.json` for the gear shop tests. Consumables and loot come from
+ * the shared inline shop config fixture, and the item catalogue comes from
+ * `gearFixture()`; nothing here reads `public/data`, so tuning the shipped
+ * shops or items cannot break these tests.
  */
 import { normalizeConsumables } from "../core/data/normalizeConsumables";
 import { normalizeItems } from "../core/data/normalizeItems";
@@ -10,60 +11,7 @@ import { normalizeShops } from "../core/data/normalizeShops";
 import type { GearCatalog } from "../gear/gearTypes";
 import type { ShopContext } from "../gear/shops";
 import { gearFixtureRaw } from "./gearFixture";
-
-/** Potions and bombs referenced by the shop tests. */
-function shopConsumablesRaw(): Record<string, unknown> {
-  return {
-    items: {
-      healing_potion: {
-        name: "Healing Potion",
-        kind: "heal",
-        price: 30,
-        maxStack: 5,
-        cooldownMs: 1000,
-        healHp: 70,
-      },
-      fire_bomb: {
-        name: "Fire Bomb",
-        kind: "bomb",
-        price: 18,
-        maxStack: 5,
-        cooldownMs: 1500,
-        bomb: {
-          damage: 40,
-          radiusWu: 80,
-          rangeWu: 300,
-          flavor: "fire",
-          knockbackWu: 100,
-          throwMs: 250,
-          projectile: "spellArcBomb",
-          blast: "spellFireNova",
-          dotDps: 3,
-          dotMs: 2000,
-        },
-      },
-      frost_bomb: {
-        name: "Frost Bomb",
-        kind: "bomb",
-        price: 18,
-        maxStack: 5,
-        cooldownMs: 1500,
-        bomb: {
-          damage: 30,
-          radiusWu: 90,
-          rangeWu: 300,
-          flavor: "frost",
-          knockbackWu: 50,
-          throwMs: 250,
-          projectile: "spellIceBolt",
-          blast: "spellBlizzard",
-          slowPct: 40,
-          slowMs: 2000,
-        },
-      },
-    },
-  };
-}
+import { shopConsumablesRaw, shopLootRaw } from "./shopConfigFixture";
 
 /** Trader / blacksmith rules: three upgrade levels each, fixture-only numbers. */
 function shopShopsRaw(): Record<string, unknown> {
@@ -126,15 +74,6 @@ function shopShopsRaw(): Record<string, unknown> {
         },
       ],
     },
-  };
-}
-
-function shopLootRaw(): Record<string, unknown> {
-  return {
-    inventoryCapacity: 12,
-    sellBackPct: 40,
-    lostNightGoldPct: 20,
-    tables: {},
   };
 }
 
