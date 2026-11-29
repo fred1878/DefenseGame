@@ -149,10 +149,12 @@ Mixed / deeper agents:
   outstanding trader buy request when the payout beats the price (150% of
   value), and sells them to the request.
 - **kairos** – balanced spending, every talent point in Kairos, with a frost
-  bar (slows, roots, stuns) so the tree's control synergies are live.
+  bar (slows, roots, stuns) so the tree's control synergies are live, and
+  bombs carried for their knockback.
 - **blade** – balanced spending, every talent point in Blade (melee).
 - **destruction** – balanced spending, every talent point in Destruction, with
-  a fire / blast / burn bar.
+  a fire / blast / burn bar and bombs carried: Detonate and Fuse Cutter pay
+  only on bombs a build has.
 - **hybrid** – walls to level 5, then best-upgrade-per-gold, then shop levels
   and trader rerolls (a mix of the wall, gear and shop plans).
 
@@ -215,9 +217,10 @@ Stutter replays the auto-cast bar with every cooldown cleared each 12 s;
 De-sync multiplies effective HP; Time Well, Stopped Clock, Kairos' Due, Echo
 Step and Winds of Change extend control uptime; Still Field scales the flat
 mitigation; Second Chance and Rewind add a life (and the ward); Stolen Frame
-adds the damage a dodged hit reflects back. Spell-borne control counts too
-(a frost bar's slows, roots and stuns are a source for Winds of Change and
-Time Well), and Winds widens the blasts that carry control. Move speed is
+adds the damage a dodged hit reflects back. Spell-borne control counts too:
+a frost bar's slows, roots and stuns are a source for Winds of Change and
+Time Well, and a blast's knockback is the time its targets spend walking
+back in. Winds widens the blasts that carry control. Move speed is
 priced as avoidance (`--move-avoid`): Sands of Time at 60% of its cap, Drift
 and Footwork as their flat stat. `--strategy kairos` runs a build that spends
 in that tree. **Not priced:** Drift's walk-through, Stolen Frame's stun on the
@@ -233,7 +236,10 @@ bomb's knockback is control too: a blast pushes each target `knockbackWu ×
 bomb-knockback gear` wu, and those wu ÷ `knockbackSpeedWu` (75, the
 spawn-weighted enemy walk speed) count as uptime, so Fuse Cutter's +40%
 knockback per rank buys control as well as damage — but, like Detonate, only
-on bombs the build carries. Powder Keg and Detonate are area attacks, so
+on bombs the build carries. The bomb builds (destruction, kairos) fill their
+bomb stacks before spending on gear and are scored with the bombs they carry,
+so a bomb talent competes for points against gear; other profiles' potions
+are a resource for the night, not a gear stat. Powder Keg and Detonate are area attacks, so
 a crowd makes them worth more. Bloodthirsty's
 HP per kill and Crushing Blow's thrown body depend on the shape of a fight
 rather than a per-hit number, so a Blade build reads a little weaker here than
@@ -262,7 +268,7 @@ it is in play.
   - offence = effective DPS ÷ (wave HP ÷ (spawn span + `grace`)).
   - defence = EHP ÷ (wave damage × `threat` × exposure × crowd control),
     exposure = (kill time ÷ fight time)^`exposure`, crowd control = 1 −
-    0.3 × (slow/stun uptime + bomb knockback uptime). EHP = max HP ÷ (1 − armour reduction) +
+    0.3 × (slow/stun/knockback uptime + bomb knockback uptime). EHP = max HP ÷ (1 − armour reduction) +
     potions + lifesteal healing over the kill time. Flat damage reduction
     (Ironclad) comes off the wave damage after armour, priced as at least one
     hit per enemy; more hits can only make it worth more.

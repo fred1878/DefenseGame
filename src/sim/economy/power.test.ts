@@ -83,7 +83,10 @@ describe("power", () => {
     expect(p.meleeBest).toBe(true);
     // 121° arc × 93 wu reach.
     expect(p.meleeAreaWu2).toBeCloseTo((121 / 360) * Math.PI * 93 ** 2);
-    expect(p.ccUptime).toBe(0);
+    // The starting bar includes an arc bomb, so its blast knockback is the
+    // bare player's only crowd control.
+    expect(p.ccUptime).toBeGreaterThan(0);
+    expect(p.ccUptime).toBeLessThan(0.05);
     expect(p.ehp).toBe(100);
     expect(p.damageReduction).toBe(0);
   });
@@ -202,6 +205,32 @@ describe("power", () => {
       bombKnockbackWu: 120,
     });
     expect(cut.defenceRatio).toBeGreaterThan(pushed.defenceRatio);
+  });
+
+  it("counts a blast spell's knockback as crowd control", () => {
+    const plain = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      emptyAbilities(),
+      ["fire_bolt"],
+    );
+    const blast = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      emptyAbilities(),
+      ["combustion", "fire_bolt"],
+    );
+    // combustion is an instant blast with 110 wu knockback; fire_bolt's push
+    // is single-target, so it is not crowd control.
+    expect(plain.ccUptime).toBe(0);
+    expect(blast.ccUptime).toBeGreaterThan(plain.ccUptime);
+    expect(nightPressure(blast, night, 100).defenceRatio).toBeGreaterThan(
+      nightPressure(plain, night, 100).defenceRatio,
+    );
   });
 
   it("uses the ranged weapon's procs when ranged is stronger", () => {
