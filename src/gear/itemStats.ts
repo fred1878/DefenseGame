@@ -10,6 +10,7 @@ import {
   type GearMechanic,
   type ItemBase,
   type ItemInstance,
+  type ItemTraitDef,
   type MeleeWeaponProfile,
   type OnHitProc,
   type RangedWeaponProfile,
@@ -36,6 +37,10 @@ export type ResolvedItem = {
   modifiers: StatModifier[];
   /** Leading `modifiers` from the base (and unique); the rest are rolled. */
   baseModifierCount: number;
+  /** The rolled base implicit, when the base's subtype has one. */
+  implicit?: StatModifier;
+  /** Trait definitions on this item, in save order. */
+  traits: ItemTraitDef[];
   procs: OnHitProc[];
   /** Gear mechanics this item grants (uniques only). */
   mechanics: GearMechanic[];
@@ -239,22 +244,24 @@ function resolveItemUncached(
   // A unique's authored rarity wins, so old saves follow the data.
   const rarity = catalog.rarities[unique?.rarity ?? item.rarity];
   if (!rarity) return null;
-  const baseModifiers = [...base.modifiers, ...(unique?.modifiers ?? [])];
+  const implicit = implicitModifier(catalog, base, item);
+  const trait = traitRows(catalog, item);
+  const baseModifiers = [
+    ...(implicit ? [implicit] : []),
+    ...base.modifiers,
+    ...(unique?.modifiers ?? []),
+    ...trait.modifiers,
+  ];
   const modifiers = [...baseModifiers];
   const procs = [...(unique?.procs ?? [])];
-  const mechanics = [...(unique?.mechanics ?? [])];
-  let prefix: string | undefined;
-  let suffix: string | undefined;
-  for (const rolled of item.affixes) {
-    const def = catalog.affixes[rolled.id];
-    if (!def) continue;
-    const c = affixContribution(def, rolled);
-    if (c.modifier) modifiers.push(c.modifier);
-    if (c.proc) procs.push(c.proc);
-    if (c.mechanic) mechanics.push(c.mechanic);
-    if (def.position === "prefix") prefix ??= def.label;
-    else suffix ??= def.label;
-  }
+  const mechanics = [...(unique?.mechanics ?? []), ...trait.mechanics];
+  const { prefix, suffix } = applyAffixes(
+    catalog,
+    item,
+    modifiers,
+    procs,
+    mechanics,
+  );
   const name =
     unique?.name ??
     [prefix, base.name, suffix].filter((s) => s !== undefined).join(" ");
@@ -270,11 +277,70 @@ function resolveItemUncached(
     name,
     modifiers,
     baseModifierCount: baseModifiers.length,
+    traits: trait.defs,
+    ...(implicit ? { implicit } : {}),
     procs,
     mechanics,
     active: unique?.active ?? null,
     perfectAffixRolls,
     price: itemPrice(catalog, base, rarity, item.itemLevel, unique),
+  };
+}
+
+/** Fold a rolled affix into the item, returning its prefix / suffix labels. */
+function applyAffixes(
+  catalog: GearCatalog,
+  item: ItemInstance,
+  modifiers: StatModifier[],
+  procs: OnHitProc[],
+  mechanics: GearMechanic[],
+): { prefix: string | undefined; suffix: string | undefined } {
+  let prefix: string | undefined;
+  let suffix: string | undefined;
+  for (const rolled of item.affixes) {
+    const def = catalog.affixes[rolled.id];
+    if (!def) continue;
+    const c = affixContribution(def, rolled);
+    if (c.modifier) modifiers.push(c.modifier);
+    if (c.proc) procs.push(c.proc);
+    if (c.mechanic) mechanics.push(c.mechanic);
+    if (def.position === "prefix") prefix ??= def.label;
+    else suffix ??= def.label;
+  }
+  return { prefix, suffix };
+}
+
+/** The rolled base implicit as a modifier, when the subtype defines one. */
+function implicitModifier(
+  catalog: GearCatalog,
+  base: ItemBase,
+  item: ItemInstance,
+): StatModifier | undefined {
+  if (!base.subtype || item.implicit === undefined) return undefined;
+  const def = catalog.subtypes[base.subtype]?.implicit;
+  return def ? { stat: def.stat, value: item.implicit } : undefined;
+}
+
+/** Resolved traits plus the modifiers and mechanics they contribute. */
+function traitRows(
+  catalog: GearCatalog,
+  item: ItemInstance,
+): {
+  defs: ItemTraitDef[];
+  modifiers: StatModifier[];
+  mechanics: GearMechanic[];
+} {
+  const defs = (item.traits ?? [])
+    .map((id) => catalog.traits[id])
+    .filter((t): t is ItemTraitDef => !!t);
+  return {
+    defs,
+    modifiers: defs.flatMap((t) => t.effects.modifiers ?? []),
+    mechanics: defs.flatMap((t) =>
+      (t.effects.mechanics ?? []).map((m) =>
+        withMechanicSource(m, `trait:${t.id}`),
+      ),
+    ),
   };
 }
 

@@ -31,6 +31,7 @@ import {
   type OnHitProc,
   type RangedWeaponProfile,
   type FamilyDef,
+  type ItemTraitDef,
   type RarityDef,
   type RarityId,
   type SetBonus,
@@ -39,6 +40,7 @@ import {
   type SubtypeDef,
   type SubtypeId,
   type SubtypeSlot,
+  type TraitEffects,
   type UniqueDef,
   type WeaponKind,
 } from "../../gear/gearTypes";
@@ -48,6 +50,7 @@ import {
   requireNumberFields,
   requireRecord,
   requireArray,
+  requireBoolean,
   requireOneOf,
   requireString,
 } from "./configValidation";
@@ -133,6 +136,7 @@ export const ITEMS_SUBTYPE_DOC_KEYS = [
   "slot",
   "family",
   "tags",
+  "implicit",
 ] as const;
 export const ITEMS_MELEE_BOOT_KEYS = [
   "damage",
@@ -172,6 +176,23 @@ export const ITEMS_AFFIX_BOOT_KEYS = [
   "requires",
   "family",
 ] as const;
+/** Documented `items.json` trait fields. */
+export const ITEMS_TRAIT_DOC_KEYS = [
+  "traits",
+  "minRarity",
+  "exclusiveGroup",
+  "stackable",
+  "learnable",
+  "pricePoints",
+  "effects",
+  "affixCountBonus",
+  "affixValueMulPct",
+  "banStats",
+  "requiresSubtypeTags",
+  "onDeath",
+  "traitChanceByRarity",
+] as const;
+
 /** Documented `items.json` family / authored-set fields. */
 export const ITEMS_SET_DOC_KEYS = [
   "families",
@@ -394,9 +415,30 @@ function normalizeSubtypes(raw: unknown): Record<SubtypeId, SubtypeDef> {
           : requireArray(row.tags, `${path}.tags`).map((t, i) =>
               requireString(t, `${path}.tags[${i}]`),
             ),
+      ...(row.implicit === undefined
+        ? {}
+        : { implicit: normalizeImplicit(row.implicit, `${path}.implicit`) }),
     };
   }
   return out;
+}
+
+function normalizeImplicit(
+  raw: unknown,
+  path: string,
+): { stat: FlatStatId; min: number; max: number } {
+  const row = requireRecord(raw, path);
+  const stat = requireOneOf<FlatStatId>(
+    row.stat,
+    FLAT_STAT_IDS,
+    `${path}.stat`,
+  );
+  const min = requireFiniteNumber(row.min, `${path}.min`);
+  const max = requireFiniteNumber(row.max, `${path}.max`);
+  if (max < min) {
+    throw new ConfigLoadError(`${path}.max must be >= min`);
+  }
+  return { stat, min, max };
 }
 
 function normalizeBase(
@@ -854,6 +896,113 @@ function normalizeSetBonuses(raw: unknown, path: string): SetBonus[] {
   return rows;
 }
 
+function normalizeTraitEffects(raw: unknown, path: string): TraitEffects {
+  if (raw === undefined) return {};
+  const row = requireRecord(raw, path);
+  const out: TraitEffects = {};
+  if (row.modifiers !== undefined) {
+    out.modifiers = normalizeModifierList(row.modifiers, `${path}.modifiers`);
+  }
+  if (row.mechanics !== undefined) {
+    out.mechanics = requireArray(row.mechanics, `${path}.mechanics`).map(
+      (m, i) => normalizeGearMechanic(m, `${path}.mechanics[${i}]`),
+    );
+  }
+  if (row.affixCountBonus !== undefined) {
+    const n = requireFiniteNumber(
+      row.affixCountBonus,
+      `${path}.affixCountBonus`,
+    );
+    if (!Number.isInteger(n)) {
+      throw new ConfigLoadError(`${path}.affixCountBonus must be an integer`);
+    }
+    out.affixCountBonus = n;
+  }
+  if (row.affixValueMulPct !== undefined) {
+    out.affixValueMulPct = requireFiniteNumber(
+      row.affixValueMulPct,
+      `${path}.affixValueMulPct`,
+    );
+  }
+  if (row.banStats !== undefined) {
+    out.banStats = requireArray(row.banStats, `${path}.banStats`).map((s, i) =>
+      requireOneOf<FlatStatId>(s, FLAT_STAT_IDS, `${path}.banStats[${i}]`),
+    );
+  }
+  if (row.requiresSubtypeTags !== undefined) {
+    out.requiresSubtypeTags = requireArray(
+      row.requiresSubtypeTags,
+      `${path}.requiresSubtypeTags`,
+    ).map((t, i) => requireString(t, `${path}.requiresSubtypeTags[${i}]`));
+  }
+  if (row.onDeath !== undefined) {
+    out.onDeath = requireOneOf(
+      row.onDeath,
+      ["destroy", "explode"] as const,
+      `${path}.onDeath`,
+    );
+  }
+  return out;
+}
+
+function normalizeTraits(raw: unknown): Record<string, ItemTraitDef> {
+  if (raw === undefined) return {};
+  return mapRecord(raw, "items.traits", (id, value) => {
+    const path = `items.traits.${id}`;
+    const row = requireRecord(value, path);
+    return {
+      id,
+      label: requireString(row.label, `${path}.label`),
+      weight: requireFiniteNumber(row.weight, `${path}.weight`),
+      minRarity:
+        row.minRarity === undefined
+          ? "magic"
+          : requireOneOf<RarityId>(
+              row.minRarity,
+              RARITY_IDS,
+              `${path}.minRarity`,
+            ),
+      ...(row.exclusiveGroup === undefined
+        ? {}
+        : {
+            exclusiveGroup: requireString(
+              row.exclusiveGroup,
+              `${path}.exclusiveGroup`,
+            ),
+          }),
+      stackable:
+        row.stackable === undefined
+          ? true
+          : requireBoolean(row.stackable, `${path}.stackable`),
+      learnable:
+        row.learnable === undefined
+          ? false
+          : requireBoolean(row.learnable, `${path}.learnable`),
+      pricePoints:
+        row.pricePoints === undefined
+          ? 0
+          : requireFiniteNumber(row.pricePoints, `${path}.pricePoints`),
+      effects: normalizeTraitEffects(row.effects, `${path}.effects`),
+    };
+  });
+}
+
+function normalizeTraitChance(raw: unknown): Partial<Record<RarityId, number>> {
+  if (raw === undefined) return {};
+  const path = "items.generation.traitChanceByRarity";
+  const row = requireRecord(raw, path);
+  const out: Partial<Record<RarityId, number>> = {};
+  for (const [key, value] of Object.entries(row)) {
+    const rarity = requireOneOf<RarityId>(key, RARITY_IDS, path);
+    const pct = requireFiniteNumber(value, `${path}.${key}`);
+    if (pct < 0 || pct > 100) {
+      throw new ConfigLoadError(`${path}.${key} must be between 0 and 100`);
+    }
+    out[rarity] = pct;
+  }
+  return out;
+}
+
 function normalizeFamilies(raw: unknown): Record<string, FamilyDef> {
   if (raw === undefined) return {};
   return mapRecord(raw, "items.families", (id, value) => {
@@ -1023,6 +1172,7 @@ export function normalizeItems(raw: unknown): GearCatalog {
   );
   const families = normalizeFamilies(root.families);
   const sets = normalizeSets(root.sets);
+  const traits = normalizeTraits(root.traits);
   // References are validated both ways, so a typo'd family or set is a boot
   // error instead of a bonus that silently never fires.
   for (const a of Object.values(affixes)) {
@@ -1084,15 +1234,19 @@ export function normalizeItems(raw: unknown): GearCatalog {
         requireRecord(root.generation, "items.generation"),
         ITEMS_GENERATION_BOOT_KEYS,
         "items.generation",
-      ) as Omit<GearCatalog["generation"], "pools">),
+      ) as Omit<GearCatalog["generation"], "pools" | "traitChanceByRarity">),
       pools: normalizeAffixPools(
         requireRecord(root.generation, "items.generation").pools,
+      ),
+      traitChanceByRarity: normalizeTraitChance(
+        requireRecord(root.generation, "items.generation").traitChanceByRarity,
       ),
     },
     rarities,
     subtypes,
     families,
     sets,
+    traits,
     bases,
     affixes,
     uniques,

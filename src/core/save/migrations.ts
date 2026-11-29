@@ -22,6 +22,24 @@ export const SAVE_MIGRATIONS: Readonly<
     delete player.weaponId;
     return { ...raw, player };
   },
+  /** v2 → v3: item traits and the learned-trait list added (empty). */
+  2: (raw) => {
+    const gear =
+      typeof raw.gear === "object" && raw.gear !== null
+        ? (raw.gear as Record<string, unknown>)
+        : undefined;
+    const items = Array.isArray(gear?.items)
+      ? (gear.items as Record<string, unknown>[]).map((item) => ({
+          ...item,
+          traits: Array.isArray(item.traits) ? item.traits : [],
+        }))
+      : [];
+    return {
+      ...raw,
+      ...(gear ? { gear: { ...gear, items } } : {}),
+      learnedTraits: Array.isArray(raw.learnedTraits) ? raw.learnedTraits : [],
+    };
+  },
 };
 
 export type SaveMigrationResult =

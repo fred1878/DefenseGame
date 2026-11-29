@@ -352,9 +352,21 @@ export function itemDetailLines(
 ): DetailLine[] {
   const lines: DetailLine[] = r.modifiers
     .slice(0, r.baseModifierCount)
-    .map((m) => modifierLine(m, ""));
+    .map((m, i) =>
+      i === 0 && r.implicit
+        ? { ...modifierLine(m, "Implicit"), iconColor: DG_THEME.accentGold }
+        : modifierLine(m, ""),
+    );
   for (const p of r.unique?.procs ?? []) lines.push(procLine(p, ""));
   lines.push(...itemEffectLines(r));
+  for (const trait of r.traits) {
+    lines.push({
+      icon: "sparkles",
+      text: `Trait: ${trait.label}`,
+      iconColor: DG_THEME.accentGold,
+      tag: "",
+    });
+  }
   lines.push(...itemRolledLines(catalog, r));
   return lines;
 }
