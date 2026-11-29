@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bandDrift, bandsFrom, type BandsFile } from "./bands";
+import { type BandsFile, bandDrift, bandsFrom, fitTolerances } from "./bands";
 
 const summary = (strategy: string, over: Record<string, number> = {}) => ({
   strategy,
@@ -67,5 +67,58 @@ describe("fixed-seed bands", () => {
         d.includes("balanced.finalPowerRatioP50: missing"),
       ),
     ).toBe(true);
+  });
+
+  it("fits each metric's tolerance to the largest reseed drift", () => {
+    const base = bandsFrom([summary("balanced"), summary("tank")], meta);
+    const reseeds = [
+      bandsFrom(
+        [
+          summary("balanced", { lossesP50: 6, finalPowerRatioP50: 1.23456 }),
+          summary("tank"),
+        ],
+        { ...meta, seed: 2 },
+      ),
+      bandsFrom([summary("balanced", { lossesP50: 3 }), summary("tank")], {
+        ...meta,
+        seed: 3,
+      }),
+    ];
+    const tol = fitTolerances(base, reseeds);
+    expect(tol.balanced!.lossesP50).toBe(2);
+    // 0.03456 rounded up to three significant digits.
+    expect(tol.balanced!.finalPowerRatioP50).toBe(0.0346);
+    expect(tol.tank!.lossesP50).toBe(0);
+    expect(() =>
+      fitTolerances(base, [
+        { meta: { ...meta, seed: 4 }, strategies: { balanced: {} } },
+      ]),
+    ).toThrow(/seed 4 lacks balanced/);
+  });
+
+  it("uses fitted tolerances over the per-metric rule", () => {
+    const base: BandsFile = {
+      ...bandsFrom([summary("balanced")], meta),
+      tolerances: { balanced: { lossesP50: 0, finishedPct: 30 } },
+    };
+    // The rule would allow ±1 loss and ±7.5 finished points.
+    const moved = bandsFrom(
+      [summary("balanced", { lossesP50: 5, finishedPct: 75 })],
+      meta,
+    );
+    const drift = bandDrift(moved, base);
+    expect(drift.some((d) => d.includes("lossesP50"))).toBe(true);
+    expect(drift.some((d) => d.includes("finishedPct"))).toBe(false);
+    // Float noise on an exact match is not drift.
+    const same = bandsFrom(
+      [summary("balanced", { finalPowerRatioP50: 1.2 + 1e-12 })],
+      meta,
+    );
+    expect(
+      bandDrift(same, {
+        ...base,
+        tolerances: { balanced: { finalPowerRatioP50: 0 } },
+      }),
+    ).toEqual([]);
   });
 });

@@ -66,6 +66,7 @@ check, and keep big sweeps off the CI machine.
 | `--easy`, `--hard` | 2, 1 | Power-ratio thresholds for the "too easy"/"too hard" flags |
 | `--bands FILE` | – | Compare this run's fixed-seed metrics with a band file and exit 1 on drift |
 | `--write-bands FILE` | – | Write this run's metrics as a band file |
+| `--band-seeds DIRS` | – | With `--write-bands`: comma-separated output folders of the same run on other seeds; fits per-strategy tolerances from their spread |
 | `--out DIR` | sim-output | Output folder |
 | `--quiet` | – | Skip the console tables |
 
@@ -650,7 +651,7 @@ balance or the sim changed, not luck.
 
 ```bash
 npm run sim:bands                                    # advisory check
-npm run sim:economy -- --runs 60 --seed 1 --quiet --write-bands docs/sim-baselines/economy.json
+npm run sim:economy -- --runs 60 --seed 1 --quiet --write-bands docs/sim-baselines/economy.json   # without --band-seeds this drops the fitted tolerances (see Tolerances)
 ```
 
 **The sim never gates a change.** Its Vitest suite (`src/sim/**/*.test.ts`,
@@ -662,11 +663,38 @@ meant, and move on. Tests of game behaviour that must not drift belong in the
 normal suite instead.
 
 `npm run sim:bands` exits 1 when a metric leaves its tolerance and prints
-every drift (the per-metric tolerances are in `bands.ts`). **No workflow runs
+every drift. **No workflow runs
 it (or any other sim script):** the sim is opt-in and only runs when someone
 explicitly asks for a balance check. Run it locally, then inspect the report
 and the drift list rather than treating it as a gate. Bands are per strategy,
 so a change that only touches one strategy still shows up with its own name.
+
+**Tolerances.** Each strategy's metric carries its own allowed drift in the
+band file's `tolerances`, fitted from seed noise: the same 60-run sim on seeds
+2–20 (`tolerancesFrom.reseeds`), and the tolerance is the largest
+|seed k − seed 1| seen, rounded up to three significant digits. With 19
+reseeds, about 1 seed in 20 would land further out, so a drift past the
+tolerance is bigger than reseeding moves that number roughly 95% of the time.
+A metric no reseed moved (for example finish % for a strategy that always
+finishes, or wall spend for most strategies) gets 0, so any move is flagged.
+19 reseeds is a thin sample for a 95% bound: one unusual seed sets a
+strategy's tolerance. The per-metric `abs` / `rel` rules in `bands.ts` apply
+only to a metric with no fitted tolerance. Refit after a deliberate change:
+
+```bash
+for s in $(seq 1 20); do npm run sim:economy -- --runs 60 --seed $s --quiet --jobs 8 --out sim-output/seeds/s$s; done
+npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/bands \
+  --write-bands docs/sim-baselines/economy.json \
+  --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
+```
+
+Last fitted on 29 November 2026 (main at a5e8179, the refit power model from
+the 1134 fixed-step fights, see "Refit"). On the old rules the median allowed
+drift was ±5 losses, ±0.35 power ratio and ±19 late-loss points; the fitted
+medians are ±1 loss, ±0.022 power ratio and ±0.33 points. 333 of the 351
+tolerances are tighter than the old rules and 18 looser; 52 are 0. The affix
+changes merged the same evening (65541f6, 4b4c294) moved seed 1 past 133 of
+the fitted tolerances; the old rules caught 17 of those moves.
 
 ## Tuning workflow
 
