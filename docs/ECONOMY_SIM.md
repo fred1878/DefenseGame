@@ -33,8 +33,9 @@ Output goes to `sim-output/` (gitignored):
 
 A run costs roughly linearly in `runs × strategies × nights`. Power, score and
 talent effects are memoised per gear / talent object, so the same candidate
-loadout is only rated once per night; 60 runs × 25 strategies over 20 nights
-takes about 150 seconds with `--jobs 2`, and about twice that on one thread
+loadout is only rated once per night; 60 runs × 27 strategies over 20 nights
+takes about 290 seconds with `--jobs 4` on the 29 Nov 2026 refit (runs replay
+many more lost nights than before), and roughly three times that on one thread
 (strategies are pulled from one shared queue, so workers stay busy even though
 `ranged` takes twice as long as `saver`). Run a single strategy for a quick
 check, and keep big sweeps off the CI machine.
