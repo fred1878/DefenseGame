@@ -8,6 +8,8 @@ import { setGearCatalog } from "../gear/gearCatalog";
 import { setLootConfig } from "../gear/loot";
 import { setConsumablesConfig } from "../gear/consumables";
 import { setShopsConfig } from "../gear/shops";
+import { setStructuresConfig } from "../structures/structuresConfig";
+import { normalizeStructures } from "../core/data/normalizeStructures";
 import { setTalentCatalog } from "../talents/talentCatalog";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
 import { normalizeItems } from "../core/data/normalizeItems";
@@ -105,6 +107,7 @@ function resetSharedModuleState(): void {
     normalizeConsumables(readPublicJson("consumables.json")),
   );
   setShopsConfig(normalizeShops(readPublicJson("shops.json")));
+  setStructuresConfig(normalizeStructures(readPublicJson("structures.json")));
   setTalentCatalog(normalizeTalents(readPublicJson("talents.json")));
 }
 

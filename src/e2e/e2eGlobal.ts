@@ -152,6 +152,21 @@ export type DefenseGameE2EApi = {
   setShowTouchInput(on: boolean): void;
   getTownBuildingDebugRectCount(): number;
   getTownTouchDebugRectCount(): number;
+  /** Fortify screen state, or null when it is not open. */
+  fortifyState(): ReturnType<
+    import("../scenes/FortifyScene").FortifyScene["e2eState"]
+  > | null;
+  /** Sandbox state (open layout, real layouts, untouched base), or null when Fortify is closed. */
+  fortifySandbox(): ReturnType<
+    import("../scenes/FortifyScene").FortifyScene["e2eSandbox"]
+  > | null;
+  fortifyTapTile(tileX: number, tileY: number): void;
+  fortifyArm(typeId: string | null): void;
+  /** Structures of the running night (hp, alive, position). */
+  damageDefenseStructure(uid: string, amount: number): boolean;
+  defenseStructureStates(): ReturnType<
+    import("../scenes/defense/DefenseSceneE2EHost").DefenseSceneE2eHost["structureStates"]
+  >;
   openSpellSortPanel(): void;
   isSpellSortPanelOpen(): boolean;
   getSpellSortSlotHitRects(): Array<{

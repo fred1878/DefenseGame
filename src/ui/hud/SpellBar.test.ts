@@ -71,6 +71,9 @@ vi.mock("../touch/touchButton", () => ({
 
 const { SpellBar } = await import("./SpellBar");
 
+/** Rectangles each slot creates: auto border, cooldown overlay, 4 aim rings. */
+const RECTS_PER_SLOT = 6;
+
 function fakeScene(existsIcon = false) {
   const rects: FakeObj[] = [];
   const images: FakeObj[] = [];
@@ -181,9 +184,9 @@ describe("SpellBar", () => {
 
   it("shows auto-cast borders for auto slots and refreshes them", () => {
     const { bar, rects } = make([instant.id, cooldownSpell.id], [instant.id]);
-    // Per slot: auto border then cooldown overlay.
+    // Per slot: auto border, cooldown overlay, then four aim-highlight rings.
     const border0 = rects[0]!;
-    const border1 = rects[2]!;
+    const border1 = rects[RECTS_PER_SLOT]!;
     expect(border0.setVisible).toHaveBeenLastCalledWith(true);
     expect(border1.setVisible).toHaveBeenLastCalledWith(false);
     bar.refreshAutoCastBorders(
@@ -305,5 +308,31 @@ describe("SpellBar sparse-slot leftovers", () => {
     };
     delete box.slots[0];
     box.refreshCooldownOverlays();
+  });
+
+  it("lights the aimed slot's gold rings and clears them", () => {
+    const { bar, rects } = make([instant.id, groundTap.id, groundTap.id]);
+    const rings = (slot: number) =>
+      rects.slice(slot * RECTS_PER_SLOT + 2, (slot + 1) * RECTS_PER_SLOT);
+    expect(bar.getAimHighlightObjects()).toHaveLength(
+      DEFENSE_SPELL_BAR.slotCount * 4,
+    );
+    expect(bar.getAimedSlot()).toBe(-1);
+    bar.setAimedSpell(groundTap.id);
+    expect(bar.getAimedSlot()).toBe(1);
+    for (const r of rings(1))
+      expect(r.setVisible).toHaveBeenLastCalledWith(true);
+    // Only the first slot holding the spell lights.
+    for (const r of rings(2))
+      expect(r.setVisible).toHaveBeenLastCalledWith(false);
+    const calls = rings(1)[0]!.setVisible!.mock.calls.length;
+    bar.setAimedSpell(groundTap.id);
+    expect(rings(1)[0]!.setVisible!.mock.calls.length).toBe(calls);
+    bar.setAimedSpell(null);
+    expect(bar.getAimedSlot()).toBe(-1);
+    for (const r of rings(1))
+      expect(r.setVisible).toHaveBeenLastCalledWith(false);
+    bar.destroy();
+    for (const r of rings(1)) expect(r.destroy).toHaveBeenCalled();
   });
 });

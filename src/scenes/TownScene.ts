@@ -32,6 +32,7 @@ import type { createTouchButton } from "../ui/touch/touchButton";
 import { isE2EEnabled } from "../e2e/e2eMode";
 import { publishE2E } from "../e2e/e2eGlobal";
 import type { SpellBarSortPanel } from "../ui/panels/SpellBarSortPanel";
+import { readLayoutPick } from "../core/defenseLayoutPick";
 import {
   setEndlessDefenseRun,
   setNightDefenseRun,
@@ -109,6 +110,8 @@ export class TownScene extends Phaser.Scene {
       ),
     onLoadSaveSlot: (save) => this.applyLoadedSave(save),
     onGearChanged: (save) => this.applyGearChange(save),
+    onFortifyChanged: (save) => this.applyFortifyChange(save),
+    onFortifyClosed: () => this.refreshStatus(getDataStore(this.registry)),
   });
   private readonly onInputModalityChanged = (): void =>
     this.syncTownBaseInput();
@@ -312,6 +315,13 @@ export class TownScene extends Phaser.Scene {
   }
 
   /** Gear / talent changes: persist, re-apply gear + talent stats and refresh the header. */
+  /** Fortify spent / refunded gold or changed the layout: persist without re-baking Town. */
+  private applyFortifyChange(save: SaveGame): void {
+    this.save = save;
+    persistSave(this.save);
+    setSave(this.registry, this.save);
+  }
+
   private applyGearChange(save: SaveGame): void {
     this.save = syncPlayerHpMax(save);
     persistSave(this.save);
@@ -337,12 +347,23 @@ export class TownScene extends Phaser.Scene {
     infiniteHp: boolean,
   ): void {
     this.beginDefenseRun(() =>
-      setEndlessDefenseRun(this.registry, selections, infiniteHp),
+      setEndlessDefenseRun(
+        this.registry,
+        selections,
+        infiniteHp,
+        readLayoutPick(this.registry, this.save),
+      ),
     );
   }
 
   private beginWavePlannerDefense(groups: WaveGroup[]): void {
-    this.beginDefenseRun(() => setWavePlannerDefenseRun(this.registry, groups));
+    this.beginDefenseRun(() =>
+      setWavePlannerDefenseRun(
+        this.registry,
+        groups,
+        readLayoutPick(this.registry, this.save),
+      ),
+    );
   }
 
   /** Prepare + persist the night save, set the run mode, start Defense. */
@@ -378,6 +399,7 @@ export class TownScene extends Phaser.Scene {
     def: (typeof store.townBuildings)[string],
   ): void {
     if (blocksBaseLayerInput(this)) return;
+    this.syncSaveFromRegistry();
     const goldBefore = this.save.gold;
     const { save, result } = handleTownBuildingTap(
       store,
@@ -399,6 +421,11 @@ export class TownScene extends Phaser.Scene {
     }
     if (result.kind === "openWavePlanner") {
       this.overlays.openWavePlannerPanel();
+      return;
+    }
+    if (result.kind === "openFortify") {
+      this.syncSaveFromRegistry();
+      this.overlays.openFortify();
       return;
     }
     if (result.kind === "openSaveMenu") {

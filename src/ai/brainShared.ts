@@ -4,7 +4,11 @@ import { DEFENSE_MAP, northWallApproachY, northWallAttackY } from "../config";
 import { worldUnit } from "../config/worldScale";
 import { findPath, type PathPoint } from "../pathfinding/astar";
 import { hasLineOfSight } from "../pathfinding/los";
-import type { NavGrid, NavPeerAgent } from "../pathfinding/grid";
+import type {
+  BreachPathOptions,
+  NavGrid,
+  NavPeerAgent,
+} from "../pathfinding/grid";
 import type { EnemyInstance } from "../entities/Enemy";
 import {
   enemyPathClearancePx,
@@ -34,6 +38,15 @@ export type EnemyNavState = {
   /** Sticky pack/hold frame while the player cell is unreachable (small knockback ignored). */
   meleePackAnchorX?: number | undefined;
   meleePackAnchorY?: number | undefined;
+  /**
+   * Structure the last breach-aware replan says to bash (first one on the
+   * cheapest path). `breakId` is 1-based into the grid's structure list.
+   */
+  breach: { uid: string; breakId: number } | null;
+  /** ms the enemy has hardly moved while heading somewhere (breach stall fallback). */
+  stuckMs: number;
+  stuckX: number;
+  stuckY: number;
 };
 
 export type EnemyTargetResolution = {
@@ -55,7 +68,36 @@ export function createEnemyNav(): EnemyNavState {
     pathStallMs: 0,
     pathStallBestDist: Infinity,
     pathGoalReached: false,
+    breach: null,
+    stuckMs: 0,
+    stuckX: Number.NaN,
+    stuckY: Number.NaN,
   };
+}
+
+/** Minimum progress per call that still counts as "moving" (world px). */
+const STUCK_MIN_MOVE_PX = 0.35;
+
+/**
+ * Track how long an enemy has barely moved. Call once per tick while it should
+ * be travelling (not while attacking); `reset` clears it.
+ */
+export function noteEnemyStuck(
+  nav: EnemyNavState,
+  ex: number,
+  ey: number,
+  deltaMs: number,
+  moving: boolean,
+): number {
+  const moved = Math.hypot(ex - nav.stuckX, ey - nav.stuckY);
+  nav.stuckX = ex;
+  nav.stuckY = ey;
+  if (!moving || !(moved < STUCK_MIN_MOVE_PX * Math.max(1, deltaMs / 16))) {
+    nav.stuckMs = 0;
+  } else {
+    nav.stuckMs += deltaMs;
+  }
+  return nav.stuckMs;
 }
 
 /** Force an early A* replan when arcade collision keeps the enemy from reaching waypoints. */
@@ -269,6 +311,29 @@ export function pathingPeerAgents(
   ];
 }
 
+/** Breach profile for this enemy on this grid (undefined: structures stay walls). */
+function breachOptionsFor(
+  nav: EnemyNavState,
+  grid: NavGrid,
+  enemy:
+    | (Pick<EnemyInstance, "defId"> & Partial<Pick<EnemyInstance, "combat">>)
+    | undefined,
+): BreachPathOptions | undefined {
+  const field = grid.breach;
+  if (!field || !enemy) return undefined;
+  const profile = field.profileFor(enemy.defId);
+  if (!profile) return undefined;
+  const committed = nav.breach;
+  if (!committed) return profile;
+  // Mid-swing at the structure: stickiest. Otherwise the standard hysteresis.
+  const swinging = enemy.combat !== undefined && enemy.combat.phase !== "idle";
+  return {
+    extraCost: profile.extraCost,
+    committedId: committed.breakId,
+    committedFactor: swinging ? field.committedDiscount : field.hysteresis,
+  };
+}
+
 export function replanEnemyPath(
   nav: EnemyNavState,
   grid: NavGrid,
@@ -278,14 +343,17 @@ export function replanEnemyPath(
   goalY: number,
   waypointRadius: number = DEFENSE_MAP.pathWaypointRadius,
   peerAgents?: readonly NavPeerAgent[],
-  enemy?: Pick<EnemyInstance, "defId" | "behavior" | "sprite">,
+  enemy?: Pick<EnemyInstance, "defId" | "behavior" | "sprite"> &
+    Partial<Pick<EnemyInstance, "combat">>,
+  allowBreach = true,
 ): void {
   const reg = enemy?.sprite.scene.registry;
   const agentClearancePx =
     enemy && reg
       ? worldUnit(enemyPathClearancePx(enemy.defId), reg)
       : grid.clearancePx;
-  const { path, reachedGoal } = findPath(
+  const breach = allowBreach ? breachOptionsFor(nav, grid, enemy) : undefined;
+  const { path, reachedGoal, firstBreakId } = findPath(
     grid,
     ex,
     ey,
@@ -293,7 +361,12 @@ export function replanEnemyPath(
     goalY,
     peerAgents,
     agentClearancePx,
+    breach,
   );
+  nav.breach =
+    firstBreakId !== undefined && grid.breach?.uids[firstBreakId - 1]
+      ? { uid: grid.breach.uids[firstBreakId - 1]!, breakId: firstBreakId }
+      : null;
   nav.path = path;
   nav.pathGoalReached = reachedGoal;
   nav.pathIndex = 0;

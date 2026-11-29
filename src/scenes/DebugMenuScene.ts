@@ -23,8 +23,13 @@ import {
   DEBUG_MENU_CLOSE,
   isDefenseDebugHost,
 } from "../debug/debugMenuLifecycle";
-import { type DebugMenuItem, layoutDebugMenu } from "../debug/debugMenuLayout";
+import {
+  type DebugMenuItem,
+  debugMenuPushedRow,
+  layoutDebugMenu,
+} from "../debug/debugMenuLayout";
 import { DEBUG_TOOLTIPS } from "../debug/debugMenuTooltips";
+import { FpsSmoother, formatFpsStrip } from "../debug/FpsDebugOverlay";
 import type { WorldTextureFilterMode } from "../core/render/pixelArtTextures";
 import { uiPartKey } from "../content/uiParts";
 import { addUiFrame, hasUiPart } from "../ui/layout/uiFrame";
@@ -58,6 +63,7 @@ const C = {
   rule: 0x3d342c,
   segOn: 0x4a3a18,
 };
+const FPS_STRIP_COLOR = "#9BF0A8";
 const W_TOGGLE = 78;
 const H_TOGGLE = 45;
 const INFO_R = 15;
@@ -69,6 +75,22 @@ export class DebugMenuScene extends Phaser.Scene {
   private tooltipFor: string | null = null;
   /** Set for the tap that opened a tooltip, so the backdrop's pointerup keeps it. */
   private keepTooltip = false;
+  /** Objects per row (by row centre y), shifted down while a tooltip is open. */
+  private rowGroups: Array<{
+    y: number;
+    pushed: boolean;
+    objects: Array<{
+      go: Phaser.GameObjects.GameObject &
+        Phaser.GameObjects.Components.Transform &
+        Phaser.GameObjects.Components.Visible;
+      baseY: number;
+      shown: boolean;
+    }>;
+  }> = [];
+  private rowH = 0;
+  private rowLimitY = 0;
+  private fpsStrip: Phaser.GameObjects.Text | null = null;
+  private readonly fpsSmoother = new FpsSmoother();
 
   constructor() {
     super({ key: "DebugMenu" });
@@ -78,6 +100,7 @@ export class DebugMenuScene extends Phaser.Scene {
     configureSceneInput(this);
     this.tooltip = [];
     this.tooltipFor = null;
+    this.rowGroups = [];
     const safe = readSafeInsets();
     const w = this.scale.width;
     const h = this.scale.height;
@@ -102,6 +125,8 @@ export class DebugMenuScene extends Phaser.Scene {
       { kind: "row", id: "talents" },
     ];
     const L = layoutDebugMenu(w, h, safe, items);
+    this.rowH = L.rowH;
+    this.rowLimitY = L.footerY - 40;
 
     this.add
       .rectangle(0, 0, w, h, 0x000000, 0.65)
@@ -135,17 +160,24 @@ export class DebugMenuScene extends Phaser.Scene {
 
     items.forEach((it, i) => {
       if (it.kind !== "section") return;
-      this.label(30, L.y[`section:${i}`]!, it.label, 14, C.gold)
-        .setOrigin(0, 0.5)
-        .setLetterSpacing(2);
+      const sy = L.y[`section:${i}`]!;
+      this.captureRow(sy, () =>
+        this.label(30, sy, it.label, 14, C.gold)
+          .setOrigin(0, 0.5)
+          .setLetterSpacing(2),
+      );
     });
     const rowY = (id: string) => L.y[id]!;
-    // Hairlines between rows.
+    // Hairlines between rows (one per row so they move with an open tooltip).
     for (const it of items) {
       if (it.kind !== "row") continue;
-      rules
-        .fillStyle(C.rule, 0.6)
-        .fillRect(24, rowY(it.id) + L.rowH / 2, w - 48, 1);
+      this.captureRow(rowY(it.id), () =>
+        this.add
+          .rectangle(24, rowY(it.id) + L.rowH / 2, w - 48, 1, C.rule, 0.6)
+          .setOrigin(0)
+          .setScrollFactor(0)
+          .setDepth(DEPTH),
+      );
     }
 
     const right = w - 30;
@@ -154,37 +186,38 @@ export class DebugMenuScene extends Phaser.Scene {
       label: string,
       get: () => boolean,
       set: (on: boolean) => void,
-    ) => {
-      const y = rowY(id);
-      const info = !!DEBUG_TOOLTIPS[id];
-      const tx = (info ? right - 2 * INFO_R - 14 : right) - W_TOGGLE / 2;
-      this.label(30, y, label, 20, C.text).setOrigin(0, 0.5);
-      const state = this.label(
-        tx - W_TOGGLE / 2 - 10,
-        y,
-        "",
-        15,
-        C.off,
-      ).setOrigin(1, 0.5);
-      const sw = this.switchArt(tx, y);
-      const paint = () => {
-        const on = get();
-        state.setText(on ? "ON" : "OFF").setColor(on ? C.on : C.off);
-        sw(on);
-      };
-      paint();
-      this.zone(
-        20,
-        y - L.rowH / 2,
-        (info ? right - 2 * INFO_R - 8 : right + 10) - 20,
-        L.rowH,
-        () => {
-          set(!get());
-          paint();
-        },
-      );
-      if (info) this.infoButton(id, right - INFO_R, y, L.rowH);
-    };
+    ) =>
+      this.captureRow(rowY(id), () => {
+        const y = rowY(id);
+        const info = !!DEBUG_TOOLTIPS[id];
+        const tx = (info ? right - 2 * INFO_R - 14 : right) - W_TOGGLE / 2;
+        this.label(30, y, label, 20, C.text).setOrigin(0, 0.5);
+        const state = this.label(
+          tx - W_TOGGLE / 2 - 10,
+          y,
+          "",
+          15,
+          C.off,
+        ).setOrigin(1, 0.5);
+        const sw = this.switchArt(tx, y);
+        const paint = () => {
+          const on = get();
+          state.setText(on ? "ON" : "OFF").setColor(on ? C.on : C.off);
+          sw(on);
+        };
+        paint();
+        this.zone(
+          20,
+          y - L.rowH / 2,
+          (info ? right - 2 * INFO_R - 8 : right + 10) - 20,
+          L.rowH,
+          () => {
+            set(!get());
+            paint();
+          },
+        );
+        if (info) this.infoButton(id, right - INFO_R, y, L.rowH);
+      });
 
     const segmented = (
       id: string,
@@ -193,52 +226,53 @@ export class DebugMenuScene extends Phaser.Scene {
       get: () => string,
       set: (v: string) => void,
       segW: number,
-    ) => {
-      const y = rowY(id);
-      this.label(30, y, label, 20, C.text).setOrigin(0, 0.5);
-      const totalW = segW * options.length + 12;
-      const x1 = right - 2 * INFO_R - 14;
-      const x0 = x1 - totalW;
-      const box = addUiFrame(this, "btn", x0, y - 17, totalW, 34);
-      box?.setDepth(DEPTH).setScrollFactor(0);
-      const hi = this.add.graphics().setDepth(DEPTH).setScrollFactor(0);
-      const texts = options.map((o, i) =>
-        this.label(
-          x0 + 6 + segW * i + segW / 2,
-          y,
-          o.label,
-          15,
-          C.muted,
-        ).setOrigin(0.5),
-      );
-      const paint = () => {
-        hi.clear();
-        const cur = get();
+    ) =>
+      this.captureRow(rowY(id), () => {
+        const y = rowY(id);
+        this.label(30, y, label, 20, C.text).setOrigin(0, 0.5);
+        const totalW = segW * options.length + 12;
+        const x1 = right - 2 * INFO_R - 14;
+        const x0 = x1 - totalW;
+        const box = addUiFrame(this, "btn", x0, y - 17, totalW, 34);
+        box?.setDepth(DEPTH).setScrollFactor(0);
+        const hi = this.add.graphics().setDepth(DEPTH).setScrollFactor(0);
+        const texts = options.map((o, i) =>
+          this.label(
+            x0 + 6 + segW * i + segW / 2,
+            y,
+            o.label,
+            15,
+            C.muted,
+          ).setOrigin(0.5),
+        );
+        const paint = () => {
+          hi.clear();
+          const cur = get();
+          options.forEach((o, i) => {
+            const sx = x0 + 6 + segW * i;
+            if (i > 0) hi.fillStyle(0x4a4238, 1).fillRect(sx, y - 11, 1, 22);
+            const on = o.value === cur;
+            texts[i]!.setColor(on ? C.gold : C.muted);
+            if (on) {
+              hi.fillStyle(C.segOn, 1).fillRect(sx + 2, y - 12, segW - 4, 24);
+              hi.lineStyle(2, C.goldInt, 1).strokeRect(
+                sx + 3,
+                y - 11,
+                segW - 6,
+                22,
+              );
+            }
+          });
+        };
+        paint();
         options.forEach((o, i) => {
-          const sx = x0 + 6 + segW * i;
-          if (i > 0) hi.fillStyle(0x4a4238, 1).fillRect(sx, y - 11, 1, 22);
-          const on = o.value === cur;
-          texts[i]!.setColor(on ? C.gold : C.muted);
-          if (on) {
-            hi.fillStyle(C.segOn, 1).fillRect(sx + 2, y - 12, segW - 4, 24);
-            hi.lineStyle(2, C.goldInt, 1).strokeRect(
-              sx + 3,
-              y - 11,
-              segW - 6,
-              22,
-            );
-          }
+          this.zone(x0 + 6 + segW * i, y - L.rowH / 2, segW, L.rowH, () => {
+            set(o.value);
+            paint();
+          });
         });
-      };
-      paint();
-      options.forEach((o, i) => {
-        this.zone(x0 + 6 + segW * i, y - L.rowH / 2, segW, L.rowH, () => {
-          set(o.value);
-          paint();
-        });
+        this.infoButton(id, right - INFO_R, y, L.rowH);
       });
-      this.infoButton(id, right - INFO_R, y, L.rowH);
-    };
 
     toggle(
       "hitboxes",
@@ -316,7 +350,9 @@ export class DebugMenuScene extends Phaser.Scene {
       (v) => setDebugWorldPixelScale(this.game, Number(v)),
       40,
     );
-    this.fullscreenRow(rowY("fullscreen"), right, L.rowH);
+    this.captureRow(rowY("fullscreen"), () =>
+      this.fullscreenRow(rowY("fullscreen"), right, L.rowH),
+    );
     toggle(
       "gold",
       "Infinite gold",
@@ -346,6 +382,24 @@ export class DebugMenuScene extends Phaser.Scene {
         this.closeMenu(),
       );
     }
+
+    // FPS / frame-time strip above the sheet while the FPS overlay is on.
+    this.fpsStrip = this.add
+      .text(
+        10,
+        safe.top + 4,
+        "",
+        uiTextStyle(this, {
+          fontSize: "14px",
+          color: FPS_STRIP_COLOR,
+          fontStyle: "bold",
+          stroke: "#0b0806",
+          strokeThickness: 2,
+        }),
+      )
+      .setScrollFactor(0)
+      .setDepth(DEPTH + 7)
+      .setVisible(false);
 
     this.touchDebug = new TouchInputDebugDraw(this);
     this.events.on("shutdown", () => this.touchDebug.destroy());
@@ -511,6 +565,43 @@ export class DebugMenuScene extends Phaser.Scene {
         .on("pointerup", () => this.hideTooltip()),
     );
     this.tooltip = parts;
+    // Push the rows below down so the tooltip never covers them.
+    this.pushRowsBelow(top - this.rowH / 2 - 4, h + 8);
+  }
+
+  /** Tag every object `build` creates as part of the row centred at `y`. */
+  private captureRow<T>(y: number, build: () => T): T {
+    const before = new Set(this.children.list);
+    const out = build();
+    const objects = this.children.list
+      .filter((go) => !before.has(go))
+      .map((go) => {
+        const t =
+          go as DebugMenuScene["rowGroups"][number]["objects"][number]["go"];
+        return { go: t, baseY: t.y, shown: t.visible };
+      });
+    this.rowGroups.push({ y, pushed: false, objects });
+    return out;
+  }
+
+  private pushRowsBelow(anchorY: number, push: number): void {
+    for (const row of this.rowGroups) {
+      const { dy, visible } = debugMenuPushedRow(
+        row.y,
+        anchorY,
+        push,
+        this.rowH,
+        this.rowLimitY,
+      );
+      if (dy === 0 && !row.pushed) continue;
+      for (const o of row.objects) {
+        if (!o.go.active) continue;
+        if (dy > 0 && !row.pushed) o.shown = o.go.visible;
+        o.go.setY(o.baseY + dy);
+        o.go.setVisible(o.shown && (dy === 0 || visible));
+      }
+      row.pushed = dy > 0;
+    }
   }
 
   private hideTooltip(): void {
@@ -518,6 +609,7 @@ export class DebugMenuScene extends Phaser.Scene {
     for (const p of this.tooltip) p.destroy();
     this.tooltip = [];
     this.tooltipFor = null;
+    this.pushRowsBelow(0, 0);
     this.events.emit("debug-tooltip-hidden");
   }
 
@@ -579,7 +671,8 @@ export class DebugMenuScene extends Phaser.Scene {
       .on("pointerup", onTap);
   }
 
-  override update(_time: number, _delta: number): void {
+  override update(_time: number, delta: number): void {
+    this.tickFpsStrip(delta);
     if (!showTouchInput(this.registry)) {
       this.touchDebug.clear();
       return;
@@ -590,6 +683,20 @@ export class DebugMenuScene extends Phaser.Scene {
         skip: [this.touchDebug.uiGraphics(), this.touchDebug.worldGraphics()],
       }),
     });
+  }
+
+  private tickFpsStrip(delta: number): void {
+    const strip = this.fpsStrip;
+    if (!strip) return;
+    if (!showFpsCounter(this.registry)) {
+      strip.setVisible(false);
+      return;
+    }
+    const { fps, ms } = this.fpsSmoother.sample(
+      delta,
+      this.game.loop.actualFps,
+    );
+    strip.setText(formatFpsStrip(fps, ms)).setVisible(true);
   }
 
   private isPointerOverInteractive(pointer: Phaser.Input.Pointer): boolean {

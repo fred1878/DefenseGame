@@ -485,6 +485,7 @@ export class DgKit {
     title: string,
     onClose: () => void,
     emblem: UiIconName,
+    opts: { pill?: boolean } = {},
   ): {
     title: Phaser.GameObjects.Text;
     subtitle: Phaser.GameObjects.Text;
@@ -504,11 +505,16 @@ export class DgKit {
       size: 13,
       color: DG_THEME.textMuted,
     });
-    const gold = this.goldPill();
+    const gold = opts.pill === false ? this.noGold() : this.goldPill();
     this.closeButton(492, 60);
     // Generous hit area for the close button (touch).
     const close = this.tap(464, 28, 60, 64, onClose);
     return { title: titleText, subtitle, gold, close };
+  }
+
+  /** Header without a gold pill: a hidden text keeps the return shape. */
+  private noGold(): Phaser.GameObjects.Text {
+    return this.text(0, 0, "", { size: 1 }).setVisible(false);
   }
 
   /** Current-gold pill in the header (shared by Blacksmith, Trader and Inventory). */

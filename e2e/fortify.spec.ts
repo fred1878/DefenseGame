@@ -1,0 +1,102 @@
+import { test, expect } from "@playwright/test";
+import { gotoE2E, startDefense } from "./helpers/game";
+import { tapGameButton } from "./helpers/touch";
+import { writeProofArtifact } from "./helpers/artifacts";
+
+const YARD = "town-building-town_special_gravewright_yard";
+
+test.describe("Fortify (Gravewright's Yard)", () => {
+  test("build the Yard, place palisades, they stand in the night", async ({
+    page,
+  }) => {
+    await gotoE2E(page);
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.setSave({
+        night: 3,
+        gold: 600,
+        buildings: { yard: 2 },
+      }),
+    );
+    writeProofArtifact(
+      "fortify-town.png",
+      await page.screenshot({ type: "png" }),
+    );
+
+    await tapGameButton(page, YARD);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () => window.__DEFENSEGAME_E2E__?.api?.fortifyState()?.yardLevel,
+          ),
+        { timeout: 20_000 },
+      )
+      .toBe(2);
+
+    await tapGameButton(page, "palette:palisade");
+    for (const tx of [1, 2, 3, 6, 7]) {
+      await page.evaluate(
+        (x) => window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(x, 8),
+        tx,
+      );
+    }
+    for (const [type, tx] of [
+      ["spike_trap", 0],
+      ["tar_pit", 4],
+      ["powder_keg", 8],
+      ["arrow_turret", 2],
+      ["ballista", 6],
+    ] as const) {
+      await tapGameButton(page, `palette:${type}`);
+      await page.evaluate(
+        ({ x, y }) => window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(x, y),
+        { x: tx, y: type === "tar_pit" || type === "ballista" ? 12 : 11 },
+      );
+    }
+    const placed = await page.evaluate(
+      () => window.__DEFENSEGAME_E2E__?.api?.fortifyState()?.structures.length,
+    );
+    expect(placed).toBeGreaterThanOrEqual(9);
+    writeProofArtifact(
+      "fortify-screen.png",
+      await page.screenshot({ type: "png" }),
+    );
+
+    // Select a palisade and buy its next tier (Yard L2 allows tier 2).
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(1, 8),
+    );
+    await tapGameButton(page, "upgrade");
+    const upgraded = await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api
+        ?.fortifyState()
+        ?.structures.find((s) => s.tileX === 1 && s.tileY === 8),
+    );
+    expect(upgraded?.level).toBe(2);
+    writeProofArtifact(
+      "fortify-upgrade.png",
+      await page.screenshot({ type: "png" }),
+    );
+
+    await tapGameButton(page, "close");
+    await expect
+      .poll(() =>
+        page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.fortifyState()),
+      )
+      .toBeNull();
+
+    await startDefense(page);
+    const states = await page.evaluate(
+      () => window.__DEFENSEGAME_E2E__?.api?.defenseStructureStates() ?? [],
+    );
+    expect(states.length).toBe(placed);
+    expect(states.map((s) => s.typeId)).toEqual(
+      expect.arrayContaining(["arrow_turret", "ballista"]),
+    );
+    await page.waitForTimeout(500);
+    writeProofArtifact(
+      "fortify-night.png",
+      await page.screenshot({ type: "png" }),
+    );
+  });
+});

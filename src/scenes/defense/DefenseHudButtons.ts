@@ -1,6 +1,9 @@
 import type Phaser from "phaser";
 import { DEFENSE_UI_DEPTH } from "../../config/renderDepth";
-import { scaleUiX } from "../../config/uiScale";
+import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import { uiPartKey } from "../../content/uiParts";
+import { type UiIconName, uiIconFrame } from "../../ui/icons/uiIcons";
+import { uiTextStyle } from "../../ui/layout/uiTextStyle";
 import { isE2EEnabled } from "../../e2e/e2eMode";
 import { PALETTE } from "../../ui/theme/uiPalette";
 import {
@@ -11,7 +14,7 @@ import {
   createTouchButton,
   type TouchButtonHandle,
 } from "../../ui/touch/touchButton";
-import { frameTouchButton } from "../../ui/layout/uiFrame";
+import { frameTouchButton, hasUiPart } from "../../ui/layout/uiFrame";
 
 type HudDebugWindow = typeof window & {
   __HUD_DEBUG__?: Record<string, unknown>;
@@ -42,10 +45,22 @@ export function defenseActionRowX(safe: SafeInsets, slot = 0): number {
   return safe.left + scaleUiX(8 + 44) + scaleUiX(96) * slot;
 }
 
+/** Round potion / bomb button (gold oval frame) in logical px. */
+export const DEFENSE_CONSUMABLE_BUTTON = {
+  width: scaleUiX(34),
+  height: scaleUiY(43),
+  gap: scaleUiX(16),
+} as const;
+
+/** Count badge text for a consumable label such as "Potion ×3" ("3"). */
+export function consumableBadgeCount(label: string): string {
+  return /(\d+)\s*$/.exec(label)?.[1] ?? "";
+}
+
 export type DefenseHudActionButtonsInput = {
   scene: Phaser.Scene;
   safe: SafeInsets;
-  /** Potion / bomb row y (level with the Debug button position). */
+  /** Centre y of the round potion / bomb buttons. */
   rowY: number;
   /** Endless / wave planner: add the "Return to town" leave button. */
   showLeave: boolean;
@@ -55,7 +70,8 @@ export type DefenseHudActionButtonsInput = {
 };
 
 /**
- * Potion / bomb (bottom-left above the HUD strip, hidden with no charges) and
+ * Round potion / bomb buttons with count badges (bottom-left above the HUD
+ * strip, hidden with no charges) and
  * the endless / wave-planner leave button. `addUi` registers each with the UI
  * camera and the stick blockers, in creation order.
  */
@@ -68,50 +84,86 @@ export function createDefenseHudActionButtons(
   leaveEndlessBtn: TouchButtonHandle | null;
 } {
   const { scene, safe } = input;
+  const { width: bw, height: bh, gap } = DEFENSE_CONSUMABLE_BUTTON;
+  /**
+   * Round icon button with a count badge. `setLabel` takes the usual
+   * "Potion ×3" label and shows just the count in the badge.
+   */
   const consumableBtn = (
     x: number,
-    label: string,
+    icon: UiIconName,
+    iconTint: number,
     onTap: () => void,
-    fill: number,
-    stroke: number,
     testId: string,
-    frameName: "btnRed" | "btnDark",
   ): TouchButtonHandle => {
-    const bw = scaleUiX(88);
-    const bh = scaleUiX(36);
-    const btn = createTouchButton(scene, x, input.rowY, label, onTap, {
+    const oval = hasUiPart(scene, "gp-oval") ? uiPartKey("gp-oval") : null;
+    const btn = createTouchButton(scene, x, input.rowY, "", onTap, {
       width: bw,
       height: bh,
       depth: DEFENSE_UI_DEPTH.hud,
-      fontSize: "18px",
-      fillColor: fill,
-      strokeColor: stroke,
+      fillColor: 0x1c1714,
+      strokeColor: PALETTE.amber400,
       tapPadding: scaleUiX(6),
+      ...(oval ? { frameTextureKey: oval } : {}),
     });
-    frameTouchButton(scene, btn.container, frameName, bw, bh);
+    const iconPx = Math.round(bw * 0.56);
+    const f = uiIconFrame(scene, icon, iconPx);
+    if (f) {
+      btn.container.add(
+        scene.add
+          .image(0, -scaleUiY(2), f.key, f.frame)
+          .setDisplaySize(iconPx, iconPx)
+          .setTint(iconTint),
+      );
+    }
+    const r = scaleUiX(9);
+    const bx = bw / 2 - r * 0.35;
+    const by = bh / 2 - r * 0.55;
+    const badge = scene.add
+      .circle(bx, by, r, 0x0b0806, 1)
+      .setStrokeStyle(2, 0xe8c46a);
+    const count = scene.add
+      .text(
+        bx,
+        by,
+        "",
+        uiTextStyle(scene, {
+          fontSize: "14px",
+          color: "#fdf6e3",
+          stroke: "#0b0806",
+          strokeThickness: 2,
+        }),
+      )
+      .setOrigin(0.5);
+    btn.container.add([badge, count]);
     btn.container.setData("testid", testId);
     btn.container.setVisible(false);
     addUi(btn.container);
-    return btn;
+    let shown = "";
+    return {
+      container: btn.container,
+      setLabel: (label) => {
+        const n = consumableBadgeCount(label);
+        if (n === shown) return;
+        shown = n;
+        count.setText(n);
+      },
+    };
   };
-  const potionX = defenseActionRowX(safe, 0);
+  const potionX = safe.left + scaleUiX(8) + bw / 2;
   const potionBtn = consumableBtn(
     potionX,
-    "Potion",
+    "potion",
+    0xf26b5e,
     input.onUsePotion,
-    PALETTE.red900,
-    PALETTE.red400,
     "defense-potion",
-    "btnRed",
   );
   const bombBtn = consumableBtn(
-    defenseActionRowX(safe, 1),
-    "Bomb",
+    potionX + bw + gap,
+    "bomb",
+    0xe8dcc4,
     input.onUseBomb,
-    0x78350f,
-    PALETTE.amber400,
     "defense-bomb",
-    "btnDark",
   );
 
   let leaveEndlessBtn: TouchButtonHandle | null = null;

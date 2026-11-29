@@ -326,6 +326,18 @@ describe("layoutNightLootSummary", () => {
     expect(L.cardTop + L.cardH).toBeGreaterThan(L.hintY);
   });
 
+  it("adds a structures line under the loot when the layout changed", () => {
+    const plain = layoutNightLootSummary(summaryWon(), { rows: 2 });
+    const noted = layoutNightLootSummary(
+      { ...summaryWon(), structureNote: "Lost 1 palisade · repair 9g" },
+      { rows: 2 },
+    );
+    expect(plain.structuresY).toBeNull();
+    expect(noted.structuresY).not.toBeNull();
+    expect(noted.structuresY ?? 0).toBeGreaterThan(noted.rows.y);
+    expect(noted.button.y).toBeGreaterThan(plain.button.y);
+  });
+
   it("uses the empty-loot box and Tips on a lost night", () => {
     const L = layoutNightLootSummary(summaryLostEmpty(), { rows: 0, tips: 2 });
     expect(L.emptyY).not.toBeNull();

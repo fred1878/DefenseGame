@@ -75,6 +75,9 @@ export type PlayerHitResolver = (
 let damageDealtModifier: DamageDealtModifier | null = null;
 let playerHitResolver: PlayerHitResolver | null = null;
 
+/** Damage source of Fortify structures (traps, turrets, kegs): no crit, no gear modifiers. */
+export const STRUCTURE_DAMAGE_SOURCE = "structure";
+
 /**
  * Everything the player deals to an enemy can crit once it names its source:
  * swings, shots, spells and the ticks or procs they apply. Thorns and untagged
@@ -82,7 +85,7 @@ let playerHitResolver: PlayerHitResolver | null = null;
  * crit.
  */
 function sourceCansCrit(source?: string): boolean {
-  return source !== undefined && source !== "thorns";
+  return source !== undefined && source !== "thorns" && source !== "structure";
 }
 
 /** Roll crit chance for one enemy hit, including talent bonuses. */
