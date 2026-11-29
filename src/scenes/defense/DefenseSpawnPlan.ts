@@ -3,8 +3,15 @@ import type { DataStore, EnemyDef, WaveDef } from "../../core/data/DataStore";
 import { e2eCampaignWavesFromQuery, isE2EEnabled } from "../../e2e/e2eMode";
 import { scheduleWave, waveSpawnTotal } from "../../systems/WaveSpawner";
 
-/** Enemies spawned so far / planned for this night's wave (top HUD counter). */
-export type DefenseWaveProgress = { spawned: number; total: number };
+/**
+ * Night counters for the top HUD: enemies spawned and slain so far, and the
+ * wave's planned total (0 when there is no fixed plan).
+ */
+export type DefenseWaveProgress = {
+  spawned: number;
+  slain: number;
+  total: number;
+};
 
 export type DefenseSpawnPlanInput = {
   scene: Phaser.Scene;
@@ -21,6 +28,10 @@ export type DefenseSpawnPlanInput = {
 /** Start the night's spawning: endless top-up, a scheduled wave, or none. */
 export function startDefenseSpawnPlan(input: DefenseSpawnPlanInput): void {
   const { wave, wavePlanner, progress } = input;
+  // The scene instance is reused across nights, so every run starts from zero.
+  progress.spawned = 0;
+  progress.slain = 0;
+  progress.total = 0;
   if (input.endless) {
     input.setSpawnPlanComplete(true);
     input.ensureEndlessSpawnCap();
@@ -31,17 +42,13 @@ export function startDefenseSpawnPlan(input: DefenseSpawnPlanInput): void {
     // E2E skips campaign waves (tests spawn their own enemies), but a wave
     // planner run is an explicit player-built plan, so it always runs, and
     // `campaignWaves=1` opts a validation run into the real night.
-    progress.spawned = 0;
     progress.total = waveSpawnTotal(input.store, wave);
     scheduleWave(
       input.scene,
       input.store,
       wave,
       {
-        spawnEnemy: (x, y, def, defId) => {
-          progress.spawned += 1;
-          return input.spawnEnemyAt(x, y, def, defId);
-        },
+        spawnEnemy: (x, y, def, defId) => input.spawnEnemyAt(x, y, def, defId),
         markSpawnPlanComplete: () => input.setSpawnPlanComplete(true),
       },
       isE2EEnabled() && !e2eCampaignWavesFromQuery(),
