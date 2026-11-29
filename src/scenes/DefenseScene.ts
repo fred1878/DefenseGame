@@ -712,8 +712,13 @@ export class DefenseScene extends Phaser.Scene {
     this.combat.flashNova(
       this.run.player.sprite.x,
       this.run.player.sprite.y,
-      this.wu(60),
-      { blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave },
+      this.wu(100),
+      {
+        blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
+        startAlpha: 0.95,
+        durationMs: 360,
+        scaleEnd: 1.35,
+      },
     );
   }
 
@@ -732,7 +737,8 @@ export class DefenseScene extends Phaser.Scene {
     if (moving && now >= this.nextTrailDropAt) {
       this.nextTrailDropAt = now + trail.dropMs;
       const sprite = this.add
-        .circle(px, py, radius, 0x8fd3ff, 0.14)
+        .circle(px, py, radius, 0x8fd3ff, 0.16)
+        .setStrokeStyle(1, 0xcdeaff, 0.4)
         .setDepth(DEFENSE_RENDER_DEPTH.projectile);
       this.registerWorldDraw(sprite);
       this.slowTrailDots.push({
