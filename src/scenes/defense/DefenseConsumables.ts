@@ -90,6 +90,13 @@ export class DefenseConsumables {
     this.aura = null;
   }
 
+  /** Stutter: both consumable cooldowns clear. */
+  resetCooldowns(): void {
+    this.readyAt = { heal: 0, bomb: 0 };
+    this.lastLook = "";
+    this.refresh(true);
+  }
+
   /** True once the Detonate charge has finished charging. */
   private detonateReady(now: number): boolean {
     return this.empoweredReadyAt > 0 && now >= this.empoweredReadyAt;

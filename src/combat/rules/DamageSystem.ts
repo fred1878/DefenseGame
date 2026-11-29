@@ -1,10 +1,15 @@
 import { playerTuning } from "../../config/player";
 import {
   noteTalentCrit,
+  noteTalentDeathRefused,
+  noteTalentHitIgnored,
   noteTalentNonCrit,
   talentCritChanceBonusPct,
   talentCritDamageBonusPct,
   talentDamageDealtMult,
+  talentDodgePlayerHit,
+  talentPlayerWarding,
+  talentRefuseLethal,
 } from "./talentHooks";
 
 export const DAMAGE_FLAVORS = [
@@ -105,6 +110,33 @@ export function setPlayerHitResolver(next: PlayerHitResolver | null): void {
  * to retaliate against; only melee swings set it, so thorns never hits ranged
  * attackers or lobbed blasts.
  */
+/**
+ * Player-hit guards: an ignored hit (De-sync), a refused death's ward, and a
+ * lethal hit the talents refuse. True when the hit was already accounted for.
+ */
+function guardPlayerHit(
+  target: Damageable,
+  dealt: number,
+  flavor: DamageFlavor,
+  source: string | undefined,
+  meleeAttackerId: string | undefined,
+): boolean {
+  if (talentDodgePlayerHit()) {
+    // De-sync: the hit never lands. Stolen Frame returns it to its attacker.
+    noteTalentHitIgnored(dealt, meleeAttackerId);
+    return true;
+  }
+  if (talentPlayerWarding()) return true;
+  if (dealt < target.hp) return false;
+  const floor = talentRefuseLethal();
+  if (floor === null) return false;
+  const applied = Math.max(0, target.hp - floor);
+  target.hp = Math.max(floor, target.hp - applied);
+  target.onDamaged?.(applied, flavor, source);
+  noteTalentDeathRefused();
+  return true;
+}
+
 export function applyDamage(
   target: Damageable,
   amount: number,
@@ -126,6 +158,12 @@ export function applyDamage(
       target.onBlocked?.(flavor);
       return;
     }
+  }
+  if (
+    target.team === "player" &&
+    guardPlayerHit(target, dealt, flavor, source, meleeAttackerId)
+  ) {
+    return;
   }
   if (dealt <= 0) return;
   const crit = rollCrit(target, source);

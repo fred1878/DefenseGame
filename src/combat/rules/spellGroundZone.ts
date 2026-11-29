@@ -11,6 +11,7 @@ import { emitGameEvent } from "../../core/gameEvents";
 import type { EnemySpellStatusMap } from "./enemySpellStatus";
 import { applySpellOnHitEffects } from "./spellOnHitEffects";
 import { worldUnit } from "../../config/worldScale";
+import { spellBlastRadiusWu } from "./spellRadius";
 import {
   channeledGroundZoneCompletionRemainder,
   channeledGroundZoneMaxTicks,
@@ -58,7 +59,7 @@ export function spawnGroundZone(
   if (def.blastRadiusWu === undefined) {
     throw new Error(`spawnGroundZone requires blastRadiusWu for ${def.id}`);
   }
-  const r = worldUnit(def.blastRadiusWu, scene.registry);
+  const r = worldUnit(spellBlastRadiusWu(def), scene.registry);
   const lingerDot = opts?.lingerDot ?? false;
   const tickDamage = lingerDot
     ? 0

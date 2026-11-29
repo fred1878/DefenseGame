@@ -6,6 +6,7 @@ import {
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setDotDamageMult } from "../combat/rules/dotDamage";
 import {
+  talentFlatReductionMult,
   talentSpellDamageMult,
   talentSpellEcho,
 } from "../combat/rules/talentHooks";
@@ -125,7 +126,11 @@ function installCombatHooks(): void {
     // Flat mitigation lands after armour: the amount here is already reduced.
     if (hit.blocked) return { damage: 0, blocked: true };
     return {
-      damage: Math.max(0, amount - runtime.stats.flat.flatDamageReduction),
+      damage: Math.max(
+        0,
+        amount -
+          runtime.stats.flat.flatDamageReduction * talentFlatReductionMult(),
+      ),
       blocked: false,
     };
   });
@@ -238,6 +243,11 @@ export function gearActiveAbility(): ActiveAbilityDef | null {
 /** Milliseconds until the active ability is ready again. */
 export function gearActiveCooldownRemaining(now: number): number {
   return runtime.mechanics.activeCooldownRemaining(now);
+}
+
+/** Make the equipped active ability ready now (Stutter). */
+export function gearResetActiveCooldown(): void {
+  runtime.mechanics.resetActiveCooldown();
 }
 
 /** Use the equipped active ability (heals the player, buffs attack speed). */

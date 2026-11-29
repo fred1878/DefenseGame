@@ -95,7 +95,46 @@ export type TalentAbility =
   /** Extra crit chance against rooted or stunned enemies. */
   | { kind: "critVsControlPct"; pct: number }
   /** Every `cooldownMs` the next bomb deals `multiplier` × damage. */
-  | { kind: "empoweredBomb"; cooldownMs: number; multiplier: number };
+  | { kind: "empoweredBomb"; cooldownMs: number; multiplier: number }
+  /** A lethal hit is survived once a night and the last `windowMs` of HP returns. */
+  | { kind: "rewind"; windowMs: number; wardMs: number }
+  /** A lethal hit is survived once a night at `hpFloor`, then a short ward. */
+  | { kind: "refuseDeath"; hpFloor: number; wardMs: number }
+  /** Flat damage reduction is multiplied while the player has stood still. */
+  | { kind: "stillField"; stillMs: number; multiplier: number }
+  /** Every `cooldownMs` nearby enemies and their shots stop for `stunMs`. */
+  | { kind: "timeStop"; cooldownMs: number; radiusWu: number; stunMs: number }
+  /** Move speed ramps to `maxPct` while the player keeps moving. */
+  | { kind: "movingSpeed"; rampMs: number; minPct: number; maxPct: number }
+  /** Every `cooldownMs` every spell cooldown clears. */
+  | { kind: "cooldownReset"; cooldownMs: number }
+  /** The player walks through enemies instead of colliding with them. */
+  | { kind: "enemyPhase" }
+  /** A hit taken may be ignored outright. */
+  | { kind: "dodgeHit"; chancePct: number }
+  /** An ignored hit is returned to its attacker, scaled by spell power. */
+  | { kind: "reflectIgnoredHit"; stunMs: number }
+  /** A stun may last `multiplier` × as long. */
+  | { kind: "stunDurationDouble"; chancePct: number; multiplier: number }
+  /** Moving leaves a trail that slows enemies standing in it. */
+  | {
+      kind: "slowTrail";
+      dropMs: number;
+      lifeMs: number;
+      radiusWu: number;
+      slowPct: number;
+      ms: number;
+    }
+  /** Every slow applied is stronger, and slowing areas are wider. */
+  | { kind: "slowStrength"; pctPerRank: number; aoeRadiusPct: number }
+  /** A hit may stun its target and everyone in a line behind it. */
+  | {
+      kind: "lineStun";
+      chancePct: number;
+      stunMs: number;
+      widthWu: number;
+      lengthWu: number;
+    };
 
 /** What one rank of a node, one attunement tier or one pact rank adds. */
 export type TalentEffect = {

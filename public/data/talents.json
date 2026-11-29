@@ -1289,7 +1289,7 @@
             "procs": [
               {
                 "kind": "slow",
-                "chancePct": 18,
+                "chancePct": 30,
                 "slowPct": 20,
                 "ms": 800
               }
@@ -1306,43 +1306,70 @@
           "perRank": {
             "procs": [
               {
-                "kind": "slow",
+                "kind": "stun",
                 "chancePct": 10,
-                "slowPct": 15,
-                "ms": 2500
+                "ms": 1200
               }
             ]
           }
         },
         {
           "id": "sand",
-          "name": "Sand",
+          "name": "Sands of Time",
           "icon": "wind",
           "station": 1,
           "maxRank": 2,
           "description": "You move while the world dawdles.",
           "perRank": {
-            "modifiers": [
+            "modifiers": [],
+            "procs": [],
+            "abilities": [
               {
-                "stat": "moveSpeedPct",
-                "value": 4
+                "kind": "movingSpeed",
+                "rampMs": 4000,
+                "minPct": 1,
+                "maxPct": 10
               }
             ]
           }
+        },
+        {
+          "id": "sandglass",
+          "name": "Sandglass",
+          "icon": "refresh",
+          "station": 1,
+          "maxRank": 2,
+          "description": "Every grain shortens the wait.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "cooldownPct",
+                "value": 4
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "slowglass",
+              "minRank": 2
+            }
+          ]
         },
         {
           "id": "time_well",
           "name": "Time Well",
           "icon": "target",
           "station": 2,
-          "maxRank": 2,
+          "maxRank": 3,
           "description": "Stand in it and the moment holds.",
           "perRank": {
-            "procs": [
+            "modifiers": [],
+            "procs": [],
+            "abilities": [
               {
-                "kind": "stun",
+                "kind": "stunDurationDouble",
                 "chancePct": 10,
-                "ms": 600
+                "multiplier": 2
               }
             ]
           }
@@ -1352,14 +1379,15 @@
           "name": "De-sync",
           "icon": "wind",
           "station": 2,
-          "maxRank": 2,
+          "maxRank": 3,
           "description": "Their rhythm is not yours.",
           "perRank": {
-            "procs": [
+            "modifiers": [],
+            "procs": [],
+            "abilities": [
               {
-                "kind": "stun",
-                "chancePct": 6,
-                "ms": 350
+                "kind": "dodgeHit",
+                "chancePct": 5
               }
             ]
           }
@@ -1390,11 +1418,18 @@
           "perRank": {
             "modifiers": [
               {
-                "stat": "maxHp",
-                "value": 8
+                "stat": "maxHpPct",
+                "value": 10
               }
-            ]
-          }
+            ],
+            "procs": []
+          },
+          "requires": [
+            {
+              "node": "sand",
+              "minRank": 1
+            }
+          ]
         },
         {
           "id": "stutter",
@@ -1403,13 +1438,14 @@
           "station": 3,
           "group": "kairos_3",
           "maxRank": 1,
-          "description": "Their swing never finishes.",
+          "description": "The clock stutters and every spell comes back.",
           "perRank": {
-            "procs": [
+            "modifiers": [],
+            "procs": [],
+            "abilities": [
               {
-                "kind": "stun",
-                "chancePct": 20,
-                "ms": 400
+                "kind": "cooldownReset",
+                "cooldownMs": 12000
               }
             ]
           }
@@ -1428,6 +1464,12 @@
                 "stat": "moveSpeedPct",
                 "value": 8
               }
+            ],
+            "procs": [],
+            "abilities": [
+              {
+                "kind": "enemyPhase"
+              }
             ]
           }
         },
@@ -1436,40 +1478,41 @@
           "name": "Echo Step",
           "icon": "link",
           "station": 3,
-          "maxRank": 2,
-          "description": "Two of you arrive; they meet the first one.",
+          "maxRank": 1,
+          "description": "You leave your steps behind, and they hold.",
           "perRank": {
-            "procs": [
+            "modifiers": [],
+            "procs": [],
+            "abilities": [
               {
-                "kind": "slow",
-                "chancePct": 20,
+                "kind": "slowTrail",
+                "dropMs": 250,
+                "lifeMs": 1500,
+                "radiusWu": 26,
                 "slowPct": 25,
-                "ms": 1200
+                "ms": 600
               }
             ]
           }
         },
         {
-          "id": "sandglass",
-          "name": "Sandglass",
-          "icon": "refresh",
-          "station": 4,
-          "maxRank": 2,
-          "description": "Every grain shortens the wait.",
+          "id": "winds_of_change",
+          "name": "Winds of Change",
+          "icon": "wind",
+          "station": 3,
+          "maxRank": 3,
+          "description": "Everything that slows now slows a little more.",
           "perRank": {
-            "modifiers": [
+            "modifiers": [],
+            "procs": [],
+            "abilities": [
               {
-                "stat": "cooldownPct",
-                "value": 4
+                "kind": "slowStrength",
+                "pctPerRank": 3,
+                "aoeRadiusPct": 30
               }
             ]
-          },
-          "requires": [
-            {
-              "node": "slowglass",
-              "minRank": 2
-            }
-          ]
+          }
         },
         {
           "id": "second_chance",
@@ -1483,6 +1526,13 @@
               {
                 "stat": "maxHp",
                 "value": 12
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "refuseDeath",
+                "hpFloor": 1,
+                "wardMs": 800
               }
             ]
           },
@@ -1506,6 +1556,13 @@
                 "stat": "flatDamageReduction",
                 "value": 1
               }
+            ],
+            "abilities": [
+              {
+                "kind": "stillField",
+                "stillMs": 600,
+                "multiplier": 2
+              }
             ]
           },
           "requires": [
@@ -1523,11 +1580,15 @@
           "maxRank": 2,
           "description": "The right moment pays its debt.",
           "perRank": {
-            "procs": [
+            "modifiers": [],
+            "procs": [],
+            "abilities": [
               {
-                "kind": "stun",
-                "chancePct": 8,
-                "ms": 500
+                "kind": "lineStun",
+                "chancePct": 10,
+                "stunMs": 500,
+                "widthWu": 35,
+                "lengthWu": 200
               }
             ]
           },
@@ -1546,19 +1607,19 @@
           "maxRank": 1,
           "description": "One frame, taken back.",
           "perRank": {
-            "procs": [
+            "modifiers": [],
+            "procs": [],
+            "abilities": [
               {
-                "kind": "slow",
-                "chancePct": 25,
-                "slowPct": 30,
-                "ms": 700
+                "kind": "reflectIgnoredHit",
+                "stunMs": 2000
               }
             ]
           },
           "requires": [
             {
               "node": "de_sync",
-              "minRank": 2
+              "minRank": 3
             }
           ]
         },
@@ -1580,6 +1641,13 @@
                 "stat": "flatDamageReduction",
                 "value": 2
               }
+            ],
+            "abilities": [
+              {
+                "kind": "rewind",
+                "windowMs": 3000,
+                "wardMs": 1000
+              }
             ]
           }
         },
@@ -1598,6 +1666,14 @@
                 "chancePct": 25,
                 "ms": 700
               }
+            ],
+            "abilities": [
+              {
+                "kind": "timeStop",
+                "cooldownMs": 10000,
+                "radiusWu": 130,
+                "stunMs": 700
+              }
             ]
           }
         },
@@ -1612,9 +1688,10 @@
             "modifiers": [
               {
                 "stat": "cooldownPct",
-                "value": 3
+                "value": 5
               }
-            ]
+            ],
+            "procs": []
           }
         }
       ]

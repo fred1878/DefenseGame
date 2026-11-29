@@ -11,6 +11,7 @@ import {
   gearBombDamageMult,
   gearFlushThorns,
   gearNoteWeaponHit,
+  gearResetActiveCooldown,
   gearSpellDamageMult,
   gearUseActiveAbility,
   setGearEnemyLookup,
@@ -23,8 +24,10 @@ import {
 import {
   setTalentPlayer,
   setTalentSceneHooks,
+  slowAoeRadiusMult,
   talentCombatAbilities,
 } from "../talents/talentCombat";
+import { applyDamage, MELEE_HIT_FLAVOR } from "../combat/rules/DamageSystem";
 import { applySpellBlastAt } from "../combat/rules/SpellEffects";
 import { dotDamageMult } from "../combat/rules/dotDamage";
 import { COMBAT_FX_TEXTURE } from "../content/assets";
@@ -132,6 +135,18 @@ export class DefenseScene extends Phaser.Scene {
     slain: 0,
     total: 0,
   };
+  /** Next Stopped Clock pulse (0 = not charging yet). */
+  private timeStopReadyAt = 0;
+  /** Next Stutter cooldown reset (0 = not charging yet). */
+  private stutterReadyAt = 0;
+  /** Echo Step trail dots in play. */
+  private readonly slowTrailDots: Array<{
+    x: number;
+    y: number;
+    expiresAt: number;
+    sprite: Phaser.GameObjects.Arc;
+  }> = [];
+  private nextTrailDropAt = 0;
   attackButton!: Phaser.GameObjects.Container;
   autoToggle!: ReturnType<typeof createTouchToggleButton>;
   modeToggle!: ReturnType<typeof createTouchToggleButton>;
@@ -178,6 +193,7 @@ export class DefenseScene extends Phaser.Scene {
     setTalentPlayer(null);
     setTalentSceneHooks(null);
     clearCrushingBlows();
+    this.clearSlowTrail();
     this.activeAbilityBtn?.destroy();
     this.activeAbilityBtn = null;
     this.input?.off("pointerup", this.onPointerUpBound);
@@ -330,7 +346,15 @@ export class DefenseScene extends Phaser.Scene {
       }),
       spawnKeg: (targetId) => this.spawnPowderKeg(targetId),
       applyBurn: (targetId, dps) => this.applyIgnite(targetId, dps),
+      reflectHit: (attackerId, amount, stunMs) =>
+        this.reflectTalentHit(attackerId, amount, stunMs),
+      stunLine: (targetId, stunMs, widthWu, lengthWu) =>
+        this.stunTalentLine(targetId, stunMs, widthWu, lengthWu),
     });
+    // Drift: enemies are scenery to walk through, not bodies to bump into.
+    if (talentCombatAbilities().enemyPhase) {
+      world.playerEnemyCollider.active = false;
+    }
     this.run.playerInvulnMs = world.playerInvulnMs;
     this.run.obstacleBlockers = world.obstacleBlockers;
     this.run.obstacleGroup = world.obstacleGroup;
@@ -526,6 +550,9 @@ export class DefenseScene extends Phaser.Scene {
     this.run.spellBar.refreshCooldownOverlays();
     this.activeAbilityBtn?.refresh(gearActiveCooldownRemaining(this.time.now));
     this.consumables?.update(this.time.now);
+    this.updateTalentTimeStop(this.time.now);
+    this.updateTalentStutter(this.time.now);
+    this.updateTalentSlowTrail(this.time.now);
     this.consumables?.refresh();
     if (!this.run.nightEnded) this.refreshHudText(living);
 
@@ -621,6 +648,181 @@ export class DefenseScene extends Phaser.Scene {
         blastTextureKey: COMBAT_FX_TEXTURE.spellFireNova,
       });
     });
+  }
+
+  /** Stopped Clock: on a timer, nearby enemies and their shots stop dead. */
+  private updateTalentTimeStop(now: number): void {
+    const stop = talentCombatAbilities().timeStop;
+    if (!stop || this.run.nightEnded) {
+      this.timeStopReadyAt = 0;
+      return;
+    }
+    if (this.timeStopReadyAt <= 0) {
+      this.timeStopReadyAt = now + stop.cooldownMs;
+      return;
+    }
+    if (now < this.timeStopReadyAt) return;
+    this.timeStopReadyAt = now + stop.cooldownMs;
+    const px = this.run.player.sprite.x;
+    const py = this.run.player.sprite.y;
+    const radius = this.wu(stop.radiusWu);
+    for (const target of this.enemyTargets()) {
+      if (!target.damageable.alive) continue;
+      const distance = Phaser.Math.Distance.Between(px, py, target.x, target.y);
+      if (distance > radius + target.radius) continue;
+      this.run.enemySpellStatus.applyStun(target.id, stop.stunMs);
+    }
+    for (const projectile of this.run.enemyProjectiles) {
+      const distance = Phaser.Math.Distance.Between(
+        px,
+        py,
+        projectile.sprite.x,
+        projectile.sprite.y,
+      );
+      if (distance > radius) continue;
+      const body = projectile.sprite.body as Phaser.Physics.Arcade.Body;
+      projectile.frozenVx = body.velocity.x;
+      projectile.frozenVy = body.velocity.y;
+      projectile.frozenUntilMs = now + stop.stunMs;
+      body.setVelocity(0, 0);
+    }
+    this.combat.flashNova(px, py, radius, {
+      blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
+    });
+  }
+
+  /** Stutter: on a timer, every spell cooldown clears with a pulse at the player. */
+  private updateTalentStutter(now: number): void {
+    const pulse = talentCombatAbilities().cooldownReset;
+    if (!pulse || this.run.nightEnded) {
+      this.stutterReadyAt = 0;
+      return;
+    }
+    if (this.stutterReadyAt <= 0) {
+      this.stutterReadyAt = now + pulse.cooldownMs;
+      return;
+    }
+    if (now < this.stutterReadyAt) return;
+    this.stutterReadyAt = now + pulse.cooldownMs;
+    this.run.spellCaster.resetCooldowns();
+    gearResetActiveCooldown();
+    this.consumables?.resetCooldowns();
+    this.combat.flashNova(
+      this.run.player.sprite.x,
+      this.run.player.sprite.y,
+      this.wu(60),
+      { blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave },
+    );
+  }
+
+  /** Echo Step: moving leaves slowing ground behind the player. */
+  private updateTalentSlowTrail(now: number): void {
+    const trail = talentCombatAbilities().slowTrail;
+    if (!trail || this.run.nightEnded) {
+      this.clearSlowTrail();
+      return;
+    }
+    const px = this.run.player.sprite.x;
+    const py = this.run.player.sprite.y;
+    const body = this.run.player.sprite.body as Phaser.Physics.Arcade.Body;
+    const moving = Math.hypot(body.velocity.x, body.velocity.y) > 1;
+    const radius = this.wu(trail.radiusWu) * slowAoeRadiusMult();
+    if (moving && now >= this.nextTrailDropAt) {
+      this.nextTrailDropAt = now + trail.dropMs;
+      const sprite = this.add
+        .circle(px, py, radius, 0x8fd3ff, 0.14)
+        .setDepth(DEFENSE_RENDER_DEPTH.projectile);
+      this.registerWorldDraw(sprite);
+      this.slowTrailDots.push({
+        x: px,
+        y: py,
+        expiresAt: now + trail.lifeMs,
+        sprite,
+      });
+    }
+    const targets = this.enemyTargets();
+    for (let i = this.slowTrailDots.length - 1; i >= 0; i--) {
+      const dot = this.slowTrailDots[i]!;
+      if (now >= dot.expiresAt) {
+        dot.sprite.destroy();
+        this.slowTrailDots.splice(i, 1);
+        continue;
+      }
+      for (const target of targets) {
+        if (!target.damageable.alive) continue;
+        const distance = Phaser.Math.Distance.Between(
+          dot.x,
+          dot.y,
+          target.x,
+          target.y,
+        );
+        if (distance > radius + target.radius) continue;
+        this.run.enemySpellStatus.applySlow(
+          target.id,
+          trail.slowPct / 100,
+          250,
+        );
+      }
+    }
+  }
+
+  /** Drop every trail dot (night over, scene shutdown). */
+  private clearSlowTrail(): void {
+    for (const dot of this.slowTrailDots) dot.sprite.destroy();
+    this.slowTrailDots.length = 0;
+    this.nextTrailDropAt = 0;
+  }
+
+  /** Stolen Frame: an ignored hit is thrown back, scaled by spell power. */
+  private reflectTalentHit(
+    attackerId: string,
+    amount: number,
+    stunMs: number,
+  ): void {
+    const target = this.run.enemies.find((e) => e.id === attackerId);
+    if (!target?.damageable.alive) return;
+    applyDamage(
+      target.damageable,
+      amount * gearSpellDamageMult(),
+      MELEE_HIT_FLAVOR,
+      "proc",
+    );
+    if (!target.damageable.alive) return;
+    this.run.enemySpellStatus.applyStun(target.id, stunMs);
+    this.combat.flashNova(target.sprite.x, target.sprite.y, this.wu(30), {
+      blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
+    });
+  }
+
+  /** Kairos' Due: stun the target, then everyone in a line behind it. */
+  private stunTalentLine(
+    targetId: string,
+    stunMs: number,
+    widthWu: number,
+    lengthWu: number,
+  ): void {
+    const target = this.run.enemies.find((e) => e.id === targetId);
+    if (!target) return;
+    this.run.enemySpellStatus.applyStun(target.id, stunMs);
+    const px = this.run.player.sprite.x;
+    const py = this.run.player.sprite.y;
+    const dx = target.sprite.x - px;
+    const dy = target.sprite.y - py;
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = dx / len;
+    const ny = dy / len;
+    const halfWidth = this.wu(widthWu) / 2;
+    const reach = this.wu(lengthWu);
+    for (const enemy of this.enemyTargets()) {
+      if (enemy.id === targetId || !enemy.damageable.alive) continue;
+      const ex = enemy.x - target.sprite.x;
+      const ey = enemy.y - target.sprite.y;
+      const along = ex * nx + ey * ny;
+      if (along <= 0 || along > reach) continue;
+      const across = Math.abs(ex * ny - ey * nx);
+      if (across > halfWidth + enemy.radius) continue;
+      this.run.enemySpellStatus.applyStun(enemy.id, stunMs);
+    }
   }
 
   /** Ignite: a spell crit burns until the target dies. */

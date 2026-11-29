@@ -333,6 +333,11 @@ export class GearMechanicsRuntime {
     return Math.max(0, this.activeReadyAt - now);
   }
 
+  /** Clear the active ability's cooldown (Stutter). */
+  resetActiveCooldown(): void {
+    this.activeReadyAt = 0;
+  }
+
   /** Use the equipped active ability, healing `player` and buffing attack speed. */
   useActive(now: number, player: Damageable): RallyResult | null {
     const def = this.active;

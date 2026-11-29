@@ -153,7 +153,17 @@ export function tickDefenseProjectiles(
   });
 
   const playerHurtboxRadius = host.wu(playerBodyRadiusPx());
+  const now = host.scene.time.now;
   const enemyProjectiles = host.enemyProjectiles.filter((p) => {
+    // Stopped Clock: a frozen shot holds its place, then resumes its flight.
+    if (p.frozenUntilMs !== undefined) {
+      if (p.frozenUntilMs > now) return true;
+      (p.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(
+        p.frozenVx ?? 0,
+        p.frozenVy ?? 0,
+      );
+      delete p.frozenUntilMs;
+    }
     if (p.pvfxFlightFx) {
       syncPvfxProjectileFx(p);
     }

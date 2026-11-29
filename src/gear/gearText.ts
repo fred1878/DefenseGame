@@ -35,6 +35,7 @@ export const FLAT_STAT_LABELS: Record<
   critChancePct: { label: "Crit chance", pct: true },
   critDamagePct: { label: "Crit damage", pct: true },
   maxHp: { label: "Max HP", pct: false },
+  maxHpPct: { label: "Max HP", pct: true },
   armour: { label: "Armour", pct: false },
   moveSpeedPct: { label: "Move speed", pct: true },
   spellPowerPct: { label: "Spell power", pct: true },
