@@ -263,6 +263,20 @@ HP per kill and Crushing Blow's thrown body depend on the shape of a fight
 rather than a per-hit number, so a Blade build reads a little weaker here than
 it is in play.
 
+Tree coverage today: Blade, Destruction and Kairos are the three priced node by
+node, as above. Bone Choir, Wager, Survivor and Defender ship as stat and proc
+skeletons, and the model prices those through the same stat path as gear —
+Bone Choir's spell power and element damage (through the bar's spell
+multiplier), armour, max HP, lifesteal, flat reduction and cooldown; Wager's
+crit chance and crit damage; Survivor's armour, max HP, flat reduction,
+lifesteal and move speed; Defender's ranged damage, attack speed and damage,
+plus Frost Tips' slow, which is a proc and so counts in crowd-control uptime
+with the gear procs. The one stat the model ignores is ranged reach: Keen Eye
+(12% range and nothing else) is worth nothing to it, and the range halves of
+Long Draw and Hunter's Mark are dropped, while melee reach does feed the
+swing's area. Their behaviour-only kits are still unwritten in the game
+([TALENT_KITS.md](./TALENT_KITS.md)).
+
 ### Unique-item mechanics and actives
 
 Uniques with a mechanic or an active (`items.json` `mechanics` / `active`,
@@ -291,8 +305,8 @@ merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
   tell you *where* players fall behind. The model is crowd-aware and its
   knobs are fitted to real headless fights (next section):
   - **Weapon:** single-target DPS (damage ÷ attack cycle + expected DoT
-    procs) × uptime (melee 0.65, ranged 0.30, measured from the damage
-    tally). Melee swings count `weaponCrowd` (0) of the extra enemies in the
+    procs) × uptime (melee 0.5, ranged 0.15 since the 29 November 2026
+    refit; 0.65 / 0.30 were measured from the damage tally before it). Melee swings count `weaponCrowd` (0) of the extra enemies in the
     arc: real fights showed no measurable multi-hit gain, knockback scatters
     packs.
   - **Spells:** the default bar in the bot's auto-cast order (longest
@@ -307,12 +321,13 @@ merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
   - offence = effective DPS ÷ (wave HP ÷ (spawn span + `grace`)).
   - defence = EHP ÷ (wave damage × `threat` × exposure × crowd control),
     exposure = (kill time ÷ fight time)^`exposure`, crowd control = 1 −
-    0.3 × (slow/stun/knockback uptime + bomb knockback uptime). EHP = max HP ÷ (1 − armour reduction) +
+    `crowdControl` (0 since the refit, was 0.3) × (slow/stun/knockback uptime + bomb knockback uptime). EHP = max HP ÷ (1 − armour reduction) +
     potions + lifesteal healing over the kill time. Flat damage reduction
     (Ironclad) comes off the wave damage after armour, priced as at least one
     hit per enemy; more hits can only make it worth more.
   - wall = wall HP ÷ (wall damage × `threat` × exposure).
-  - ratio = offence^0 × defence^0.9 × wall^0.1; win = ratio^k / (1 + ratio^k), k = `steepness` (2).
+  - ratio = offence^1.6 × defence^1 × wall^0.1; win = ratio^k / (1 + ratio^k), k = `steepness` (1). Before the
+    29 November 2026 refit it was offence^0 × defence^0.9 × wall^0.1 with k = 2 (see "Refit").
   - The November 2026 fit put the wall coefficient at 0. The sim's default
     model still carries `wallWeight: 0.1` so wall upgrades keep a value for
     strategies (it costs 0.007 log loss against the real fights); `fit` itself
@@ -337,7 +352,11 @@ is ready (and never moves during a heal, which needs the player still),
 drinks a potion (Q) under 45% HP, throws a bomb (E) when 5+ enemies are
 within 160 px and uses every ready gear active (Rally) under 70% HP or with
 5+ enemies within 160 px. A night is won if `save.night`
-advanced. Each fight also records the game's damage tally by flavour
+advanced. `report` and `fit` rate every save with `playerPower` on its gear,
+talent stats and talent abilities — the same call the economy sim makes — so a
+behaviour-only talent (Ignite, Powder Keg, Wide Arc) moves the prediction too;
+the save's bar is the model's default one, not the `--bars` variant.
+Each fight also records the game's damage tally by flavour
 (physical = weapon; elements = spells, procs, bombs), the same damage by
 source (`bySource`: a spell id, its DoTs included; `melee` / `ranged`
 weapon hits; `proc` for gear DoTs; bombs under their own id), the casts
