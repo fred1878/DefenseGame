@@ -627,6 +627,23 @@ decides the night — see `.github/workflows/sim.yml` for measuring it. Re-recor
 the fixed-seed bands (`--write-bands`) once a curve is accepted: a deliberate
 rebalance is supposed to show up as drift.
 
+Measured on the Sim workflow (`mode=economy`, 60 runs per strategy, seed 1,
+4 jobs, 182 s), the model's own win chance, p50 over the 27 strategies:
+
+| night | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| before | 70 | 67 | 67 | 62 | 62 | 61 | 65 | 77 | 56 | 51 | 44 | 48 | 44 | 32 | 31 | 24 |
+| after | 68 | 63 | 61 | 53 | 56 | 53 | 57 | 69 | 50 | 53 | 47 | 57 | 55 | 47 | 47 | 34 |
+
+Mean finish 80.2% → 88.2%, mean losses p50 29.3 → 24.1, median final power
+ratio 0.317 → 0.514, mean nights played 49 → 44. Night 20 used to sit below
+the 1.0 threshold at every tier (power ratio p90 0.67); now its tiers straddle
+it (p10 0.29, p90 1.09), so the top save can win it and the bottom still
+cannot — that is the wealth sensitivity the flat ends were hiding. Nights 8
+and 10 are the low point of the early ramp (53% each) and night 12 is still
+soft (69%). These are model numbers: it over-predicts nights 14–20 by ~10–15
+points, so re-check with `mode=fights` before shipping the curve.
+
 ## Reading the output
 
 - **Economy-only metrics** (most useful with `--win-model fixed`, where the

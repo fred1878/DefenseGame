@@ -126,7 +126,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: sim-output-${{ inputs.mode || 'push' }}
+          name: sim-output-${{ env.MODE }}
           path: |
             sim-output/
           if-no-files-found: ignore
