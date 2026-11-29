@@ -20,9 +20,10 @@ function withPatch(patch: (raw: LooseJson) => void): Record<string, unknown> {
 describe("normalizeItems", () => {
   it("parses rarities, bases, weapon profiles, affixes and uniques", () => {
     const c = normalizeItems(gearFixtureRaw());
-    expect(c.armourHalfReductionAt).toBe(50);
-    expect(c.armourMaxReductionPct).toBe(60);
-    expect(c.statCaps.attackSpeedPct).toBe(50);
+    expect(c.armourHalfReductionAt).toBe(60);
+    expect(c.armourMaxReductionPct).toBe(75);
+    expect(c.statCaps.spellCooldownPct).toBe(99);
+    expect(c.statCaps.critChancePct).toBe(100);
     expect(c.uniqueChanceByRarity.magic).toBe(0);
     expect(c.uniqueChanceByRarity.legendary).toBe(100);
     expect(c.uniques.flamebrand!.rarity).toBe("legendary");

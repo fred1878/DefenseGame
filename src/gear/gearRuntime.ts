@@ -16,6 +16,7 @@ import {
   applyThorns,
   GearMechanicsRuntime,
   type RallyResult,
+  SPELL_ECHO_CHANCE_CAP,
 } from "./gearMechanics";
 import type {
   ActiveAbilityDef,
@@ -76,7 +77,7 @@ let pendingThorns: { enemyId: string; flat: number }[] = [];
 /** Back to "no gear" combat hooks (test setup; runs share module state). */
 export function resetGearRuntime(): void {
   runtime = emptyRuntime();
-  runtime.mechanics.configure([], null, []);
+  runtime.mechanics.configure([], [], []);
   talentStackBuffs = [];
   setDamageDealtModifier(null);
   setPlayerHitResolver(null);
@@ -170,7 +171,7 @@ export function applyGearLoadout(
       catalog.statCaps.attackSpeedPct ?? Number.POSITIVE_INFINITY,
     enemyLookup: runtime.enemyLookup,
   };
-  runtime.mechanics.configure(stats.mechanics, stats.active, talentStackBuffs);
+  runtime.mechanics.configure(stats.mechanics, stats.actives, talentStackBuffs);
   setDotDamageMult(1 + stats.flat.dotDamagePct / 100);
   applyTuning();
   installCombatHooks();
@@ -227,7 +228,10 @@ export function gearSpellEchoRoll(
   const gear = runtime.mechanics.spellEchoStats();
   const talent = talentSpellEcho();
   if (!gear && !talent) return null;
-  const chancePct = (gear?.chancePct ?? 0) + (talent?.chancePct ?? 0);
+  const chancePct = Math.min(
+    SPELL_ECHO_CHANCE_CAP,
+    (gear?.chancePct ?? 0) + (talent?.chancePct ?? 0),
+  );
   if (chancePct <= 0 || rng() * 100 >= chancePct) return null;
   return {
     powerPct: (gear?.powerPct ?? 0) + (talent?.powerPct ?? 0),
@@ -235,28 +239,32 @@ export function gearSpellEchoRoll(
   };
 }
 
-/** Active ability granted by the equipped gear, or null. */
-export function gearActiveAbility(): ActiveAbilityDef | null {
-  return runtime.mechanics.activeAbility;
+/** Active abilities granted by the equipped gear, in equip order. */
+export function gearActiveAbilities(): readonly ActiveAbilityDef[] {
+  return runtime.mechanics.activeAbilities;
 }
 
-/** Milliseconds until the active ability is ready again. */
-export function gearActiveCooldownRemaining(now: number): number {
-  return runtime.mechanics.activeCooldownRemaining(now);
+/** Milliseconds until `abilityId` is ready again (0 = ready or not granted). */
+export function gearActiveCooldownRemaining(
+  now: number,
+  abilityId: string,
+): number {
+  return runtime.mechanics.activeCooldownRemaining(now, abilityId);
 }
 
-/** Make the equipped active ability ready now (Stutter). */
+/** Make every equipped active ability ready now (Stutter). */
 export function gearResetActiveCooldown(): void {
   runtime.mechanics.resetActiveCooldown();
 }
 
-/** Use the equipped active ability (heals the player, buffs attack speed). */
+/** Use one active ability (heals the player, buffs attack speed). */
 export function gearUseActiveAbility(
   now: number,
   player: Damageable,
+  abilityId: string,
 ): RallyResult | null {
   runtime.now = now;
-  const result = runtime.mechanics.useActive(now, player);
+  const result = runtime.mechanics.useActive(now, player, abilityId);
   if (result) applyTuning();
   return result;
 }

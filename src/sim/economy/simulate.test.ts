@@ -382,6 +382,26 @@ describe("simulate", () => {
     loadSimData(defaultRawData());
   });
 
+  it("has the bomb builds carry bombs, and prices them in talent picks", () => {
+    const runs = (strategy: SimOptions["strategy"]) =>
+      simulateMany(data, opts({ strategy }), 1, 3);
+    const spent = (strategy: SimOptions["strategy"]) =>
+      runs(strategy).reduce(
+        (a, r) => a + r.records.reduce((b, x) => b + x.spentConsumables, 0),
+        0,
+      );
+    expect(spent("destruction")).toBeGreaterThan(0);
+    expect(spent("kairos")).toBeGreaterThan(0);
+    // The same balanced plan without bombs buys none of them.
+    expect(spent("blade")).toBe(0);
+    // Fuse Cutter's knockback pays only on carried bombs, and carried bombs
+    // are in the score, so the bomb build ranks it.
+    const fuseCutter = runs("destruction").map(
+      (r) => r.talents!.ranks.fuse_cutter ?? 0,
+    );
+    expect(fuseCutter.some((ranks) => ranks > 0)).toBe(true);
+  }, 30_000);
+
   it("spends talent points along each profile's branch", () => {
     const picks = (strategy: SimOptions["strategy"]) =>
       simulateRun(data, opts({ strategy }), 3).talents!;

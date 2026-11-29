@@ -7,6 +7,7 @@ export type SaveMenuButtonId =
   | "save"
   | "load"
   | "delete"
+  | "startNew"
   | "confirm"
   | "cancel"
   | "close";
@@ -68,12 +69,13 @@ export function saveMenuLayout(): SaveMenuLayout {
     x: number,
     fill: number,
     stroke: number,
+    width = btnW,
   ): SaveMenuButtonSpec => ({
     id,
     label,
     x,
     y: actionY,
-    width: btnW,
+    width,
     height: btnH,
     fontSizePx: fontPx,
     fill,
@@ -104,6 +106,14 @@ export function saveMenuLayout(): SaveMenuLayout {
       action("save", "Save", mid - gapX, PALETTE.green700, PALETTE.green400),
       action("load", "Load", mid, PALETTE.blue700, PALETTE.blue400),
       action("delete", "Delete", mid + gapX, 0x9f1239, PALETTE.rose400),
+      action(
+        "startNew",
+        "Start New Save",
+        mid,
+        PALETTE.green700,
+        PALETTE.green400,
+        scaleUiX(200),
+      ),
       action(
         "confirm",
         "Confirm",

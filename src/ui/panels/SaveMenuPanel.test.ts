@@ -11,6 +11,7 @@ type Internals = {
   saveBtn: { container: FakeGameObject };
   loadBtn: { container: FakeGameObject };
   deleteBtn: { container: FakeGameObject };
+  startNewBtn: { container: FakeGameObject };
   confirmBtn: { container: FakeGameObject };
   cancelBtn: { container: FakeGameObject };
   closeBtn: { container: FakeGameObject };
@@ -55,7 +56,7 @@ describe("SaveMenuPanel", () => {
     vi.unstubAllGlobals();
   });
 
-  it("lists five slots, saves into the first, and exposes e2e targets", () => {
+  it("lists five slots, starts a new save in the first, and exposes e2e targets", () => {
     stubStorage();
     const save = createNewSave();
     save.night = 5;
@@ -63,15 +64,19 @@ describe("SaveMenuPanel", () => {
     const { panel, ui, tapButton } = openPanel(save);
     expect(ui.rows).toHaveLength(5);
     expect(panel.e2eSlotMeta(0)).toBe("Empty");
-    expect(ui.loadBtn.container.alpha).toBe(0.45);
+    expect(ui.saveBtn.container.visible).toBe(false);
+    expect(ui.loadBtn.container.visible).toBe(false);
+    expect(ui.startNewBtn.container.visible).toBe(true);
 
-    tapButton(ui.saveBtn.container);
+    tapButton(ui.startNewBtn.container);
     expect(panel.e2eSlotMeta(0)).toContain("Night 5 · 33g");
     expect(ui.state.status).toBe("Saved Slot 1");
+    expect(ui.startNewBtn.container.visible).toBe(false);
 
     const targets = panel.e2eTapTargets();
     expect(targets["save-menu-close"]).toBeTruthy();
     expect(targets["save-menu-save"]).toBeTruthy();
+    expect(targets["save-menu-start-new"]).toBeUndefined();
     expect(targets["save-menu-slot-0"]).toBeTruthy();
     expect(targets["save-menu-confirm"]).toBeUndefined();
   });

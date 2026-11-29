@@ -56,8 +56,8 @@ describe("talent runtime", () => {
       modifiers: [{ stat: "cooldownPct", value: 90 }],
       procs: [{ kind: "stun", chancePct: 5, ms: 100 }],
     });
-    // gearFixture caps spellCooldownPct at 40.
-    expect(gearSpellCooldownMul("any")).toBeCloseTo(0.6);
+    // gearFixture caps spellCooldownPct at 99, like the shipped items.json.
+    expect(gearSpellCooldownMul("any")).toBeCloseTo(0.1);
     expect(gearWeaponProcs()).toHaveLength(1);
     applyGearLoadout(
       createEmptyGear(),
