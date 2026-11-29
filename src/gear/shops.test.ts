@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
-import consumablesRaw from "../../public/data/consumables.json";
-import itemsRaw from "../../public/data/items.json";
-import lootRaw from "../../public/data/loot.json";
-import shopsRaw from "../../public/data/shops.json";
-import { createNewSave } from "../core/save/GameState";
 import { normalizeConsumables } from "../core/data/normalizeConsumables";
-import { normalizeItems } from "../core/data/normalizeItems";
-import { normalizeLoot } from "../core/data/normalizeLoot";
-import { normalizeShops } from "../core/data/normalizeShops";
-import type { SaveGame } from "../core/save/saveTypes";
 import { createRng } from "../core/rng";
+import { createNewSave } from "../core/save/GameState";
+import type { SaveGame } from "../core/save/saveTypes";
+import { shopFixture } from "../test/shopFixture";
 import {
   blacksmithOffers,
   buyOffer,
@@ -33,13 +27,8 @@ import {
   type ShopContext,
 } from "./shops";
 
-const catalog = normalizeItems(itemsRaw);
-const ctx: ShopContext = {
-  catalog,
-  consumables: normalizeConsumables(consumablesRaw),
-  shops: normalizeShops(shopsRaw),
-  loot: normalizeLoot(lootRaw),
-};
+const ctx: ShopContext = shopFixture();
+const catalog = ctx.catalog;
 
 function richSave(night = 1): SaveGame {
   const s = createNewSave();
@@ -69,15 +58,20 @@ describe("shops", () => {
   });
 
   it("rolls trader stock around the night level, deterministic by seed", () => {
-    const a = rollTraderStock(ctx, 4, createRng(7));
-    const b = rollTraderStock(ctx, 4, createRng(7));
+    const night = 4;
+    const a = rollTraderStock(ctx, night, createRng(7));
+    const b = rollTraderStock(ctx, night, createRng(7));
     expect(a).toEqual(b);
     const items = a.filter((o) => o.kind === "item");
     expect(items).toHaveLength(ctx.shops.trader.itemCount);
     for (const o of items) {
       if (o.kind !== "item") continue;
-      expect(o.item.itemLevel).toBeGreaterThanOrEqual(4);
-      expect(o.item.itemLevel).toBeLessThanOrEqual(6);
+      expect(o.item.itemLevel).toBeGreaterThanOrEqual(
+        night + ctx.shops.trader.minItemLevelOffset,
+      );
+      expect(o.item.itemLevel).toBeLessThanOrEqual(
+        night + ctx.shops.trader.maxItemLevelOffset,
+      );
       expect(o.qty).toBe(1);
     }
     // A 100% chance row always appears (inline row, not a shipped one).
@@ -268,7 +262,7 @@ describe("shops", () => {
       items: [
         {
           uid: 1,
-          baseId: "rusty_sword",
+          baseId: "blade",
           rarity: "common",
           itemLevel: 1,
           affixes: [],
@@ -279,7 +273,7 @@ describe("shops", () => {
     };
     save.shops = {
       ...save.shops,
-      requests: [{ kind: "base", baseId: "rusty_sword" }],
+      requests: [{ kind: "base", baseId: "blade" }],
     };
     const r = fillTraderRequest(save, ctx, 0);
     expect(r.ok).toBe(true);
