@@ -41,8 +41,20 @@ first idea) changes 3,114 px, because the frame rims are partly transparent, so 
 hidden interior was cut. Baking rounded rects into textures (#2's first idea) would
 resample them and change pixels. The replay cache and quad batching were used instead.
 The wave planner's remaining 3 ms is vertex submission for its many rounded rects.
-**#8** (BitmapText nameplates) changes how the text looks. It's on
-`perf/bitmap-nameplates`, unmerged, waiting for sign-off.
+**#8** (BitmapText nameplates, PR #410) changes how the text looks. It was **merged on
+Peter's sign-off for the look** (29 Nov 2026). Enemy name and HP labels now use a glyph
+atlas baked at runtime (`src/ui/hud/plateBitmapFont.ts`) instead of one Text texture each.
+On a busy night with 40 enemies, 17,685 px differ in WebGL and 31,549 px in Canvas (out of
+648,000): the outline and shadow are slightly lighter, and spacing and placement match.
+Measured against main 1522e00, WebGL p50, two alternating runs each:
+
+| Scene | Texture binds | Draws | Step / render ms |
+|---|---|---|---|
+| combat-40 | 173–174 → 91–93 | 17–18 → 17–23 | 3.9–4.2 / 2.1–2.2 → 4.9–5.5 / 2.5–2.8 |
+| busy night | 235 → 113 | 44–46 → 37–41 | 6.0–6.6 / 3.0–3.1 → 6.9–7.4 / 3.4 |
+
+So binds halve, but there is no frame-time gain on SwiftShader. Times are within noise or
+slightly worse, because each glyph is its own quad. It was taken for the look, not for speed.
 
 ## TL;DR — fix order (original audit)
 
@@ -269,7 +281,7 @@ fill when a frame exists is cheaper still but changes the corner pixels → need
 instead of the band fill → check those 4 corners, or bake rect+frame once into one texture.
 **Gain:** −0.28× overdraw and −2 draws every combat frame (small, but it is every frame).
 
-### 8. Nameplate text textures (optional, needs sign-off)
+### 8. Nameplate text textures (merged in #410 after visual sign-off)
 
 * Each enemy has two `Text` objects (`enemyNameplate.ts:54-61`), each its own texture: 120
   textures on a busy night, so binds (223) exceed draws even after #3, and the multi-texture

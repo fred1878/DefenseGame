@@ -16,6 +16,7 @@ var GameObjects = {
   BuildGameObject: require("./BuildGameObject"),
   BuildGameObjectAnimation: require("./BuildGameObjectAnimation"),
   GameObject: require("./GameObject"),
+  BitmapText: require("./bitmaptext/static/BitmapText"),
   Container: require("./container/Container"),
   Graphics: require("./graphics/Graphics"),
   Group: require("./group/Group"),
@@ -40,6 +41,7 @@ var GameObjects = {
   Star: require("./shape/star/Star"),
 
   Factories: {
+    StaticBitmapText: require("./bitmaptext/static/BitmapTextFactory"),
     Container: require("./container/ContainerFactory"),
     Graphics: require("./graphics/GraphicsFactory"),
     Group: require("./group/GroupFactory"),
@@ -59,6 +61,7 @@ var GameObjects = {
   },
 
   Creators: {
+    StaticBitmapText: require("./bitmaptext/static/BitmapTextCreator"),
     Container: require("./container/ContainerCreator"),
     Graphics: require("./graphics/GraphicsCreator"),
     Group: require("./group/GroupCreator"),
