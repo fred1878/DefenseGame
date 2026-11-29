@@ -63,7 +63,8 @@ test.describe("Fortify Sandbox layouts for the debug modes", () => {
       await page.screenshot({ type: "png" }),
     );
 
-    // The manager lists layouts and creates another.
+    // The manager lists layouts and creates another (Done frees the footer).
+    await tapGameButton(page, "done");
     await tapGameButton(page, "layouts");
     await waitForTapTargets(page, ["layouts:new", "layouts:close"]);
     writeProofArtifact(
@@ -75,6 +76,8 @@ test.describe("Fortify Sandbox layouts for the debug modes", () => {
       .poll(async () => (await sandbox(page))?.layouts.length)
       .toBe(2);
     await tapGameButton(page, "layouts:close");
+    // Closing the manager must not also press Clear underneath it.
+    expect((await sandbox(page))?.layouts[0]?.structures).toHaveLength(1);
     await tapGameButton(page, "close");
     await expect
       .poll(() =>

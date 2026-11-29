@@ -97,6 +97,7 @@ export class FortifyScene extends Phaser.Scene {
   private sandboxId: string | null = null;
   private layoutsPanel: FortifyLayoutsPanel | null = null;
   private renamePanel: FortifyRenamePanel | null = null;
+  private inputHeld = false;
   private panelSelected: string | null = null;
   private panelConfirmDelete = false;
   private panelMessage = "";
@@ -195,19 +196,19 @@ export class FortifyScene extends Phaser.Scene {
       this,
       cfg,
       {
-        onClose: () => this.close(),
-        onUpgradeYard: () => this.buyYardLevel(),
-        onArm: (typeId) => this.arm(typeId),
-        onSell: () => this.sell(),
-        onMove: () => this.move(),
-        onDone: () => this.done(),
-        onRepairAll: () => this.repairAll(),
-        onRebuild: () => this.rebuild(),
-        onUpgrade: () => this.upgrade(),
-        onToggleMode: () => this.toggleMode(),
-        onLayouts: () => this.openLayouts(),
-        onCopyBase: () => this.copyBase(),
-        onClearLayout: () => this.clearLayout(),
+        onClose: this.main(() => this.close()),
+        onUpgradeYard: this.main(() => this.buyYardLevel()),
+        onArm: this.main((typeId) => this.arm(typeId)),
+        onSell: this.main(() => this.sell()),
+        onMove: this.main(() => this.move()),
+        onDone: this.main(() => this.done()),
+        onRepairAll: this.main(() => this.repairAll()),
+        onRebuild: this.main(() => this.rebuild()),
+        onUpgrade: this.main(() => this.upgrade()),
+        onToggleMode: this.main(() => this.toggleMode()),
+        onLayouts: this.main(() => this.openLayouts()),
+        onCopyBase: this.main(() => this.copyBase()),
+        onClearLayout: this.main(() => this.clearLayout()),
       },
       (go) => this.hideFromWorld(go),
     );
@@ -339,18 +340,18 @@ export class FortifyScene extends Phaser.Scene {
     this.layoutsPanel = new FortifyLayoutsPanel(
       this,
       {
-        onSelect: (id) => {
+        onSelect: this.modal((id: string) => {
           this.panelSelected = id;
           this.panelConfirmDelete = false;
           this.refreshLayouts();
-        },
-        onEdit: () => this.layoutsEdit(),
-        onNew: () => this.layoutsNew(),
-        onRename: () => this.layoutsRename(),
-        onDuplicate: () => this.layoutsDuplicate(),
-        onDelete: () => this.layoutsDelete(),
-        onClearAll: () => this.layoutsClearAll(),
-        onClose: () => this.closeLayouts(),
+        }),
+        onEdit: this.modal(() => this.layoutsEdit()),
+        onNew: this.modal(() => this.layoutsNew()),
+        onRename: this.modal(() => this.layoutsRename()),
+        onDuplicate: this.modal(() => this.layoutsDuplicate()),
+        onDelete: this.modal(() => this.layoutsDelete()),
+        onClearAll: this.modal(() => this.layoutsClearAll()),
+        onClose: this.modal(() => this.closeLayouts()),
       },
       (go) => this.hideFromWorld(go),
     );
@@ -361,6 +362,39 @@ export class FortifyScene extends Phaser.Scene {
     this.closeRename();
     this.layoutsPanel?.destroy();
     this.layoutsPanel = null;
+    this.holdInput();
+  }
+
+  /**
+   * Phaser delivers one release to every overlapping zone (top-only is off), so
+   * a panel that closes on pointerup must keep the controls beneath it dead
+   * until the event is over.
+   */
+  private holdInput(): void {
+    this.inputHeld = true;
+    this.time.delayedCall(0, () => {
+      this.inputHeld = false;
+    });
+  }
+
+  private main<A extends unknown[]>(fn: (...a: A) => void): (...a: A) => void {
+    return (...a) => {
+      if (!this.mainBlocked()) fn(...a);
+    };
+  }
+
+  /** Layouts-panel controls are dead while the rename panel is up (or just closed). */
+  private modal<A extends unknown[]>(fn: (...a: A) => void): (...a: A) => void {
+    return (...a) => {
+      if (this.renamePanel === null && !this.inputHeld) fn(...a);
+    };
+  }
+
+  /** The Fortify screen itself ignores input while a panel is up (or just closed). */
+  private mainBlocked(): boolean {
+    return (
+      this.layoutsPanel !== null || this.renamePanel !== null || this.inputHeld
+    );
   }
 
   private refreshLayouts(): void {
@@ -436,6 +470,7 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private closeRename(): void {
+    if (this.renamePanel) this.holdInput();
     this.renamePanel?.destroy();
     this.renamePanel = null;
   }
@@ -507,6 +542,7 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private onDown(p: Phaser.Input.Pointer): void {
+    if (this.mainBlocked()) return;
     this.dragFrom = { x: p.x, y: p.y, scrollY: this.worldCam.midPoint.y };
     this.dragging = false;
   }
@@ -534,6 +570,10 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private onUp(p: Phaser.Input.Pointer): void {
+    if (this.mainBlocked()) {
+      this.dragFrom = null;
+      return;
+    }
     const from = this.dragFrom;
     this.dragFrom = null;
     if (!from || this.dragging) return;

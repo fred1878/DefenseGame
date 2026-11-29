@@ -235,6 +235,34 @@ describe("FortifyScene (real Phaser)", () => {
     }
   });
 
+  it("a panel closing on release never presses the control underneath", () => {
+    const tap = (name: string) => {
+      const t = fortify.e2eGetUiTapTargets()[name];
+      expect(t, name).toBeDefined();
+      h().tap(t!.x, t!.y);
+      h().step(2);
+    };
+    tap("mode");
+    fortify.e2eArm("palisade");
+    fortify.e2eTapTile(freeTileOnRow(6), 6);
+    fortify.e2eArm(null);
+    const count = () => fortify.e2eState().structures.length;
+    const before = count();
+    expect(before).toBeGreaterThan(0);
+    tap("layouts");
+    // Closing, and Rename's Cancel, share their spot with Clear / controls below.
+    tap("layouts:close");
+    expect(count()).toBe(before);
+    tap("layouts");
+    tap(`layouts:row:${fortify.e2eSandbox().layouts[0]!.id}`);
+    tap("layouts:rename");
+    tap("rename:cancel");
+    expect(fortify.e2eSandbox().panelOpen).toBe(true);
+    tap("layouts:close");
+    expect(count()).toBe(before);
+    tap("mode");
+  });
+
   it("upgrades a structure's tier, gated by the Yard level", () => {
     const tx = freeTileOnRow(6);
     fortify.e2eArm("palisade");
