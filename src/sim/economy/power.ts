@@ -16,6 +16,7 @@ import type {
   SaveGear,
   StatBonus,
 } from "../../gear/gearTypes";
+import { conditionUptime } from "../../gear/affixConditions";
 import { SPELL_ECHO_CHANCE_CAP } from "../../gear/gearMechanics";
 import {
   emptyAbilities,
@@ -278,6 +279,12 @@ export function gearMechanicPower(
       }
       case "wallbond":
         out.damageMult *= 1 + (m.damagePct / 100) * model.nearWallShare;
+        break;
+      case "conditionDamage":
+        // Priced as magnitude × how often the condition holds: a below-30%
+        // row is worth its 15% uptime, not its face value.
+        out.damageMult *=
+          1 + (m.damagePct / 100) * conditionUptime(m.condition);
         break;
       case "momentum":
         out.attackSpeedPct += m.perStackPct * m.maxStacks * 0.5;

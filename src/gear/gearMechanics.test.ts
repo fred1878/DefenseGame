@@ -117,6 +117,37 @@ const MERGE_RULES: Record<
     ],
     merged: [{ kind: "killRefund", ms: 750 }],
   },
+  conditionDamage: {
+    rows: [
+      {
+        kind: "conditionDamage",
+        condition: { kind: "belowHpPct", pct: 30 },
+        damagePct: 20,
+      },
+      {
+        kind: "conditionDamage",
+        condition: { kind: "belowHpPct", pct: 30 },
+        damagePct: 15,
+      },
+      {
+        kind: "conditionDamage",
+        condition: { kind: "nearWall" },
+        damagePct: 10,
+      },
+    ],
+    merged: [
+      {
+        kind: "conditionDamage",
+        condition: { kind: "belowHpPct", pct: 30 },
+        damagePct: 35,
+      },
+      {
+        kind: "conditionDamage",
+        condition: { kind: "nearWall" },
+        damagePct: 10,
+      },
+    ],
+  },
 };
 
 describe("kill effects", () => {
@@ -149,6 +180,82 @@ describe("kill effects", () => {
       null,
     );
     expect(rt.killHealPct).toBe(5);
+  });
+});
+
+describe("conditional damage", () => {
+  it("applies only while the player-HP condition holds", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "conditionDamage",
+          condition: { kind: "belowHpPct", pct: 30 },
+          damagePct: 50,
+        },
+      ],
+      null,
+    );
+    const enemy = target("enemy");
+    expect(
+      rt.damageDealtMult(enemy, undefined, { playerHpPct: 30 }),
+    ).toBeCloseTo(1.5);
+    expect(rt.damageDealtMult(enemy, undefined, { playerHpPct: 31 })).toBe(1);
+    // No resolvable player: a conditional row is not free damage.
+    expect(rt.damageDealtMult(enemy)).toBe(1);
+  });
+
+  it("reads the struck target's own HP for a target-below condition", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "conditionDamage",
+          condition: { kind: "targetBelowHpPct", pct: 40 },
+          damagePct: 20,
+        },
+      ],
+      null,
+    );
+    const low = target("enemy", 100);
+    low.hp = 30;
+    expect(rt.damageDealtMult(low)).toBeCloseTo(1.2);
+    expect(rt.damageDealtMult(target("enemy", 100))).toBe(1);
+  });
+
+  it("uses the scene's wall proximity for the wall conditions", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "conditionDamage",
+          condition: { kind: "nearWall" },
+          damagePct: 10,
+        },
+      ],
+      null,
+    );
+    const enemy = target("enemy");
+    expect(rt.damageDealtMult(enemy)).toBe(1);
+    rt.setNearWall(true);
+    expect(rt.damageDealtMult(enemy)).toBeCloseTo(1.1);
+  });
+
+  it("never touches damage the player does not deal", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "conditionDamage",
+          condition: { kind: "nearWall" },
+          damagePct: 50,
+        },
+      ],
+      null,
+    );
+    rt.setNearWall(true);
+    expect(rt.damageDealtMult(target("player"))).toBe(1);
+    expect(rt.damageDealtMult(target("enemy"), "thorns")).toBe(1);
   });
 });
 

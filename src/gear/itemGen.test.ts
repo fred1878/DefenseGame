@@ -197,6 +197,59 @@ describe("itemGen", () => {
     expect(uniques).toBeLessThan(140);
   });
 
+  it("keeps a subtype-gated affix off the wrong base", () => {
+    const gated: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        sling: {
+          ...catalog.bases.bow!,
+          id: "sling",
+          name: "Sling",
+          subtype: "sling",
+          minItemLevel: 1,
+        },
+      },
+      rarities: {
+        ...catalog.rarities,
+        magic: { ...catalog.rarities.magic!, minAffixes: 1, maxAffixes: 1 },
+      },
+      affixes: {
+        deadeye: {
+          id: "deadeye",
+          label: "Deadeye",
+          position: "prefix",
+          types: ["rangedWeapon"],
+          requires: { subtypes: ["bow", "crossbow"] },
+          weight: 1000,
+          pool: "stat",
+          trigger: "hit",
+          effect: { stat: "critChancePct" },
+          tiers: [{ minItemLevel: 1, min: 1, max: 1 }],
+        },
+      },
+    };
+    const rng = createRng(11);
+    let bows = 0;
+    let slings = 0;
+    for (let i = 0; i < 40; i++) {
+      const item = rollItem(gated, rng, {
+        itemLevel: 2,
+        rarity: "magic",
+        types: ["rangedWeapon"],
+      })!;
+      if (item.baseId === "bow") {
+        bows += 1;
+        expect(item.affixes.map((a) => a.id)).toEqual(["deadeye"]);
+      } else {
+        slings += 1;
+        expect(item.affixes).toEqual([]);
+      }
+    }
+    expect(bows).toBeGreaterThan(0);
+    expect(slings).toBeGreaterThan(0);
+  });
+
   it("caps a roll pool per item at the rarity's limit", () => {
     const pooled: GearCatalog = {
       ...catalog,

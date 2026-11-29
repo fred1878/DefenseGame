@@ -13,6 +13,7 @@ import {
 } from "./itemStats";
 import type {
   ActiveAbilityDef,
+  AffixCondition,
   EquipSlot,
   FlatStatId,
   GearCatalog,
@@ -206,6 +207,19 @@ export function itemTypeLabel(type: ItemType): string {
   return TYPE_LABELS[type];
 }
 
+/**
+ * What an item reads as: the weapon subtype alone ("Sword"), the subtype plus
+ * the armour slot ("Leather Helm") so armour keeps its body part, and the plain
+ * type for jewellery.
+ */
+export function baseTypeLabel(r: ResolvedItem): string {
+  if (!r.subtypeLabel) return itemTypeLabel(r.base.type);
+  const type = r.base.type;
+  if (type === "meleeWeapon" || type === "rangedWeapon") return r.subtypeLabel;
+  if (type === "ring" || type === "trinket") return itemTypeLabel(type);
+  return `${r.subtypeLabel} ${itemTypeLabel(type)}`;
+}
+
 /** One gear-mechanic line (thorns, aegis, flurry, …). */
 export function mechanicLabel(m: GearMechanic): string {
   switch (m.kind) {
@@ -232,6 +246,24 @@ export function mechanicLabel(m: GearMechanic): string {
       return `On kill: heal ${round2(m.healPct)}% HP`;
     case "killRefund":
       return `On kill: ${seconds(m.ms)} off active cooldowns`;
+    case "conditionDamage":
+      return `${signed(m.damagePct)}% damage ${conditionLabel(m.condition)}`;
+  }
+}
+
+/** How a condition reads on an item line ("while below 30% HP"). */
+export function conditionLabel(c: AffixCondition): string {
+  switch (c.kind) {
+    case "belowHpPct":
+      return `while below ${round2(c.pct)}% HP`;
+    case "aboveHpPct":
+      return `while above ${round2(c.pct)}% HP`;
+    case "targetBelowHpPct":
+      return `against enemies below ${round2(c.pct)}% HP`;
+    case "nearWall":
+      return "while near the wall";
+    case "awayFromWall":
+      return "away from the wall";
   }
 }
 
@@ -256,6 +288,8 @@ export function mechanicCardLabel(m: GearMechanic): string {
       return `${round2(m.healPct)}% HP on kill`;
     case "killRefund":
       return `${seconds(m.ms)} off cooldowns on kill`;
+    case "conditionDamage":
+      return `${signed(m.damagePct)}% damage ${conditionLabel(m.condition)}`;
   }
 }
 
@@ -276,7 +310,7 @@ export function displayItemLevel(r: ResolvedItem): number {
 /** Header + stat lines for the item detail box. */
 export function itemDetailLines(r: ResolvedItem): string[] {
   const lines = [
-    `${r.rarity.label} ${itemTypeLabel(r.base.type)} · item level ${displayItemLevel(r)}`,
+    `${r.rarity.label} ${baseTypeLabel(r)} · item level ${displayItemLevel(r)}`,
   ];
   const w = weaponLine(r);
   if (w) lines.push(w);

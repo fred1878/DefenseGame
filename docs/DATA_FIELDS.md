@@ -417,6 +417,7 @@ Top level:
 | `uniqueChanceByRarity` | Object of percent chance per rarity that a roll becomes an authored unique (below). |
 | `uniqueChanceBySource` | Optional percent modifier per roll source (`loot`, `trader`, `blacksmith`) applied multiplicatively to those per-rarity chances (−50 halves them; a 20 % magic chance becomes 10 %), clamped to 0–100; omitted sources are unchanged. A miss keeps the rarity that was rolled (including a 100 % `uniqueChanceByRarity` tier whose unique does not fit), so the modifier changes how often a rarity is unique, never which rarity the item is. |
 | `generation` | Object of random item roll rules (below). |
+| `subtypes` | Optional object keyed by subtype id (`sword`, `axe`, `spear`, `hammer`, `dagger`, `greatsword`, `bow`, `crossbow`, `javelin`, `sling`, `cloth`, `leather`, `mail`, `plate`): the rules identity of weapon and armour bases, separate from the animation `style`. Missing ids fall back to a default row (id label, inferred slot, own family, no tags). |
 | `rarities` | Object keyed by `common`, `magic`, `rare`, `epic`, `legendary` (all five required). |
 | `bases` | Object keyed by base id: the item types players can own (weapons, armour, rings, trinkets). |
 | `affixes` | Object keyed by affix id: random prefix / suffix pool rolled onto magic, rare and epic items. |
@@ -426,7 +427,9 @@ Top level:
 
 | Field | Kinds | Meaning |
 |-------|-------|---------|
-| `kind` | every row | Which flag the row is: `thorns`, `aegis`, `spellEcho`, `execute`, `momentum`, `wallbond`, `flurry`, `killHeal` or `killRefund`. |
+| `kind` | every row | Which flag the row is: `thorns`, `aegis`, `spellEcho`, `execute`, `momentum`, `wallbond`, `flurry`, `killHeal`, `killRefund` or `conditionDamage`. |
+| `condition` | `conditionDamage` | State the row reads before it pays out: `{ kind: belowHpPct, pct }`, `{ kind: aboveHpPct, pct }`, `{ kind: targetBelowHpPct, pct }`, `{ kind: nearWall }` or `{ kind: awayFromWall }`. Evaluated at the damage choke point with live player HP, the target's HP and the scene's wall proximity. |
+| `pct` | `conditionDamage` | Threshold percent for an HP condition (inclusive: at 30% HP a `belowHpPct` 30 row is active). Not used by the wall conditions. |
 | `flat` | `thorns` | Damage reflected to a melee attacker that hits the player, in HP. |
 | `cooldownMs` | `aegis` | Milliseconds each spent charge takes to regenerate; charges queue, so a shortfall refills one per interval. Must be greater than 0. |
 | `charges` | `aegis` | Optional hits the shield starts with, each on its own recharge timer; positive integer, defaults to 1. |
@@ -440,6 +443,7 @@ Top level:
 | `rangeWu` | `wallbond` | Distance from the wall band that still counts as "near the wall", in WU. |
 | `damagePct` | `wallbond` | Extra damage percent while the player is near the wall. |
 | `healPct` | `killHeal` | Percent of max HP healed to the player when an enemy dies. |
+| `damagePct` | `conditionDamage` | Extra damage percent while the condition holds; rows with the same condition add, different conditions stay separate. |
 | `ms` | `killRefund` | Milliseconds taken off every active-ability cooldown when an enemy dies. |
 
 `generation`:
@@ -480,11 +484,21 @@ Each base (`minItemLevel` and `price` are also used here):
 | Field | Meaning |
 |-------|---------|
 | `name` | Display name of the base item (affix labels wrap around it). |
+| `subtype` | Weapon / armour subtype id (below). Weapons may omit it and inherit their animation `style`; armour must name it; jewellery takes none. A subtype's slot must match the base type, so a `plate` base can never be a weapon. |
 | `type` | Item type: meleeWeapon, rangedWeapon, helm, chest, hands, legs, boots, ring or trinket. |
 | `price` | Gold price of a common copy at its `minItemLevel` (rarity and level scale it). |
 | `modifiers` | Optional array of implicit stat modifiers (see Modifiers below). |
 | `melee` | Required for meleeWeapon: attack profile that replaces player.json melee values. |
 | `ranged` | Required for rangedWeapon: attack profile that replaces player.json ranged values. |
+
+Each subtype (`label` and `tags` are also used here):
+
+| Field | Meaning |
+|-------|---------|
+| `label` | Display name on the item card and detail line ("Rare Spear · item level 7"). |
+| `slot` | Equip group the subtype belongs to: meleeWeapon, rangedWeapon or armour. Validated against each base's `type`. |
+| `family` | Broad family later phases group on (`blade`, `polearm`, `blunt`, `bow`, `thrown`, `light`, `medium`, `heavy`). |
+| `tags` | Playstyle tags (`fast`, `reach`, `heavy`, `cleave`, `crit`, …) that talent and spell requirements can join on. |
 
 Weapon profiles (`melee` and `ranged`; attack speed divides the three timings):
 
@@ -508,6 +522,7 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 |-------|---------|
 | `position` | prefix or suffix; an item gets at most two of each, and its name uses the first of each. |
 | `types` | Array of item types this affix can roll on. |
+| `requires` | Optional extra gate `{ subtypes: [...] }`: the affix only rolls on bases whose subtype is in the list (a spear can never roll a bow affix). Omit for the current behaviour. |
 | `pool` | Optional roll pool: `stat` (default) or `mechanic`. Pools carry the per-rarity weight multipliers and caps in `generation.pools`. |
 | `trigger` | Optional event that fires the effect: `hit` (default, weapon hits) or `kill`. A `kill` trigger must carry a kill mechanic and a `hit` trigger must not (boot rejects the mismatch). |
 | `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat, spells }`, `{ proc, … }` or `{ mechanic }`. |

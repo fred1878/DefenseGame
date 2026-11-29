@@ -4,7 +4,17 @@ import {
   STRUCTURE_DAMAGE_SOURCE,
 } from "../combat/rules/DamageSystem";
 import { StackBuffs, type StackBuffDef } from "../combat/rules/stackBuffs";
-import type { ActiveAbilityDef, GearMechanic, WeaponKind } from "./gearTypes";
+import {
+  conditionKey,
+  matchesCondition,
+  type ConditionContext,
+} from "./affixConditions";
+import type {
+  ActiveAbilityDef,
+  AffixCondition,
+  GearMechanic,
+  WeaponKind,
+} from "./gearTypes";
 
 /** Result of a hit on the player after aegis / thorns are applied. */
 export type PlayerHitOutcome = {
@@ -180,6 +190,30 @@ export function mergeMechanics(all: readonly GearMechanic[]): GearMechanic[] {
   const killRefund = byKind(all, "killRefund");
   if (killRefund.length) {
     out.push({ kind: "killRefund", ms: sumOf(killRefund, "ms") });
+  }
+
+  // Conditional damage folds by condition: identical rows add, different
+  // conditions stay separate so each is tested against its own state.
+  const conditional = byKind(all, "conditionDamage");
+  if (conditional.length) {
+    const groups = new Map<
+      string,
+      { condition: AffixCondition; damagePct: number }
+    >();
+    for (const row of conditional) {
+      const key = conditionKey(row.condition);
+      const group = groups.get(key);
+      if (group) group.damagePct += row.damagePct;
+      else {
+        groups.set(key, {
+          condition: row.condition,
+          damagePct: row.damagePct,
+        });
+      }
+    }
+    for (const row of groups.values()) {
+      out.push({ kind: "conditionDamage", ...row });
+    }
   }
 
   return out;
@@ -409,8 +443,16 @@ export class GearMechanicsRuntime {
         : this.aegisRechargeAt + restored * aegis.cooldownMs;
   }
 
-  /** Damage multiplier for a hit the player deals (`execute`, `wallbond`). */
-  damageDealtMult(target: Damageable, source?: string): number {
+  /**
+   * Damage multiplier for a hit the player deals (`execute`, `wallbond`,
+   * conditional rows). `ctx` carries the live player HP; the target's HP and
+   * the wall proximity come from the hit and this runtime.
+   */
+  damageDealtMult(
+    target: Damageable,
+    source?: string,
+    ctx: ConditionContext = {},
+  ): number {
     if (
       target.team !== "enemy" ||
       source === "thorns" ||
@@ -419,6 +461,18 @@ export class GearMechanicsRuntime {
       return 1;
     }
     let mult = 1;
+    const conditions: ConditionContext = {
+      playerHpPct: ctx.playerHpPct,
+      targetHpPct:
+        target.maxHp > 0 ? (target.hp / target.maxHp) * 100 : ctx.targetHpPct,
+      nearWall: ctx.nearWall ?? this.nearWall,
+    };
+    for (const m of this.mechanics) {
+      if (m.kind !== "conditionDamage") continue;
+      if (matchesCondition(m.condition, conditions)) {
+        mult *= 1 + m.damagePct / 100;
+      }
+    }
     const bond = this.find("wallbond");
     if (this.nearWall && bond) mult *= 1 + bond.damagePct / 100;
     const execute = this.find("execute");

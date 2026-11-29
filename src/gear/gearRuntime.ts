@@ -117,9 +117,18 @@ function applyTuning(): void {
 
 /** Install the damage choke-point hooks (player-dealt / player-taken). */
 function installCombatHooks(): void {
-  setDamageDealtModifier((target, amount, source) =>
-    Math.max(0, amount * runtime.mechanics.damageDealtMult(target, source)),
-  );
+  setDamageDealtModifier((target, amount, source) => {
+    // Conditional rows read the live player HP here, at the one choke point
+    // every hit the player deals already passes through.
+    const player = runtime.playerLookup?.();
+    const playerHpPct =
+      player && player.maxHp > 0 ? (player.hp / player.maxHp) * 100 : undefined;
+    return Math.max(
+      0,
+      amount *
+        runtime.mechanics.damageDealtMult(target, source, { playerHpPct }),
+    );
+  });
   setPlayerHitResolver((amount, meleeAttackerId) => {
     const hit = runtime.mechanics.playerHit(runtime.now);
     // Thorns is melee-only: shots and splash never pass an attacker id. Queue it
