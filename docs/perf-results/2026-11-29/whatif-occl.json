@@ -1,0 +1,710 @@
+{
+  "frames": 180,
+  "warmup": 60,
+  "results": [
+    {
+      "id": "town-gear-panel",
+      "mode": "webgl",
+      "inject": "scripts/perf/whatif/hide-world-under-opaque-modal.js",
+      "sync": true,
+      "throttle": 1,
+      "renderer": {
+        "canvas": "540x1200",
+        "type": "WEBGL",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "wallMs": 3743,
+      "profileTop": null,
+      "texAddedKeys": {},
+      "sceneAtEnd": "Town",
+      "enemiesAtEnd": 0,
+      "summary": {
+        "frames": 183,
+        "stepMs": {
+          "p50": 0.8,
+          "p95": 1.8
+        },
+        "updateMs": {
+          "p50": 0,
+          "p95": 0.1
+        },
+        "renderMs": {
+          "p50": 0.7,
+          "p95": 1.7
+        },
+        "rafMs": {
+          "p50": 16.7,
+          "p95": 33.3
+        },
+        "gpuSyncMs": {
+          "p50": 17.9,
+          "p95": 22.1
+        },
+        "stepMaxMs": 3,
+        "totals": {
+          "programLink": 0,
+          "texAdded": 0
+        },
+        "avg": {
+          "draw": 87,
+          "bindTexture": 53,
+          "useProgram": 86,
+          "bindFramebuffer": 0,
+          "texUpload": 0,
+          "texUploadPx": 0,
+          "blendChange": 0,
+          "stencil": 0,
+          "scissor": 0,
+          "bufferData": 0,
+          "c2dDrawImage": 0,
+          "c2dOtherDraw": 0,
+          "offscreenDraw": 0,
+          "fillText": 0,
+          "textUpdate": 0,
+          "setText": 0,
+          "setTextChanged": 0,
+          "gfxClear": 2,
+          "gfxCmds": 0,
+          "added": 0,
+          "destroyed": 0,
+          "programLink": 0,
+          "texAdded": 0,
+          "updateMs": 0.1,
+          "renderMs": 0.9,
+          "stepMs": 1,
+          "rafMs": 20.4,
+          "gpuSyncMs": 19.2
+        }
+      },
+      "census": {
+        "scenes": {
+          "Town": {
+            "key": "Town",
+            "total": 632,
+            "visible": 287,
+            "cameras": 1
+          }
+        },
+        "total": 632,
+        "visible": 287,
+        "byType": {
+          "RenderTexture": 2,
+          "Image": 141,
+          "Graphics": 182,
+          "Container": 23,
+          "NineSlice": 61,
+          "Text": 181,
+          "Rectangle": 42
+        },
+        "masked": 0,
+        "filtered": 0,
+        "containers": 23,
+        "maxDepth": 1,
+        "cameras": 1,
+        "nonDefaultBlend": 6,
+        "coveredPx": 1458797,
+        "topCover": [
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 384,
+            "px": 195072
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 272,
+            "px": 138176
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-ornate",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 80,
+            "px": 40640
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-btn",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 50,
+            "px": 25400
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-btn-green",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 0.4,
+            "w": 250,
+            "h": 58,
+            "px": 14500
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-btn-red",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 0.4,
+            "w": 250,
+            "h": 58,
+            "px": 14500
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.001",
+            "w": 250,
+            "h": 48,
+            "px": 12000
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.001",
+            "w": 250,
+            "h": 48,
+            "px": 12000
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.001",
+            "w": 248,
+            "h": 42,
+            "px": 10416
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.001",
+            "w": 248,
+            "h": 42,
+            "px": 10416
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Text",
+            "key": "e2c42ee0-afd6-4c33-93a6-1eed95475a92",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 163,
+            "h": 32,
+            "px": 5216
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 110,
+            "h": 44,
+            "px": 4840
+          }
+        ],
+        "gfxBufferTotal": 1064,
+        "gfxTop": [
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 111
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 60
+          }
+        ],
+        "pipeSwitches": 175,
+        "pipeSwitchTop": [
+          [
+            "Town/Container: Graphics->NineSlice",
+            40
+          ],
+          [
+            "Town/Container: Graphics->Image",
+            36
+          ],
+          [
+            "Town/Container: NineSlice->Graphics",
+            35
+          ],
+          [
+            "Town/Container: Image->Rectangle",
+            33
+          ],
+          [
+            "Town/Container: Text->Graphics",
+            14
+          ],
+          [
+            "Town/Container: Rectangle->Text",
+            12
+          ],
+          [
+            "Town/Container: Text->Rectangle",
+            5
+          ]
+        ],
+        "overdraw": 2.25
+      }
+    },
+    {
+      "id": "town-blacksmith-shop",
+      "mode": "webgl",
+      "inject": "scripts/perf/whatif/hide-world-under-opaque-modal.js",
+      "sync": true,
+      "throttle": 1,
+      "renderer": {
+        "canvas": "540x1200",
+        "type": "WEBGL",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "wallMs": 3984,
+      "profileTop": null,
+      "texAddedKeys": {},
+      "sceneAtEnd": "Town",
+      "enemiesAtEnd": 0,
+      "summary": {
+        "frames": 181,
+        "stepMs": {
+          "p50": 1,
+          "p95": 2.1
+        },
+        "updateMs": {
+          "p50": 0,
+          "p95": 0.2
+        },
+        "renderMs": {
+          "p50": 0.9,
+          "p95": 2.1
+        },
+        "rafMs": {
+          "p50": 16.7,
+          "p95": 33.4
+        },
+        "gpuSyncMs": {
+          "p50": 18.5,
+          "p95": 22.6
+        },
+        "stepMaxMs": 5.6,
+        "totals": {
+          "programLink": 0,
+          "texAdded": 0
+        },
+        "avg": {
+          "draw": 71,
+          "bindTexture": 109,
+          "useProgram": 70,
+          "bindFramebuffer": 0,
+          "texUpload": 0,
+          "texUploadPx": 0,
+          "blendChange": 0,
+          "stencil": 0,
+          "scissor": 0,
+          "bufferData": 0,
+          "c2dDrawImage": 0,
+          "c2dOtherDraw": 0,
+          "offscreenDraw": 0,
+          "fillText": 0,
+          "textUpdate": 0,
+          "setText": 0,
+          "setTextChanged": 0,
+          "gfxClear": 2,
+          "gfxCmds": 0,
+          "added": 0,
+          "destroyed": 0,
+          "programLink": 0,
+          "texAdded": 0,
+          "updateMs": 0.1,
+          "renderMs": 1.2,
+          "stepMs": 1.2,
+          "rafMs": 22,
+          "gpuSyncMs": 20.5
+        }
+      },
+      "census": {
+        "scenes": {
+          "Town": {
+            "key": "Town",
+            "total": 583,
+            "visible": 214,
+            "cameras": 1
+          }
+        },
+        "total": 583,
+        "visible": 214,
+        "byType": {
+          "RenderTexture": 2,
+          "Image": 150,
+          "Graphics": 125,
+          "Container": 23,
+          "NineSlice": 60,
+          "Text": 196,
+          "Rectangle": 27
+        },
+        "masked": 0,
+        "filtered": 0,
+        "containers": 23,
+        "maxDepth": 1,
+        "cameras": 1,
+        "nonDefaultBlend": 6,
+        "coveredPx": 1516692,
+        "topCover": [
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 344,
+            "px": 174752
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-ornate",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 80,
+            "px": 40640
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-btn-dark",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 60,
+            "px": 30480
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-btn",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 508,
+            "h": 50,
+            "px": 25400
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.001",
+            "w": 508,
+            "h": 50,
+            "px": 25400
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Text",
+            "key": "2fc7b96c-02df-41ec-94c3-b6e818c24498",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 456,
+            "h": 50,
+            "px": 22800
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 246,
+            "h": 70,
+            "px": 17220
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.001",
+            "w": 246,
+            "h": 70,
+            "px": 17220
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 246,
+            "h": 70,
+            "px": 17220
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.001",
+            "w": 246,
+            "h": 70,
+            "px": 17220
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 246,
+            "h": 70,
+            "px": 17220
+          },
+          {
+            "scene": "Town",
+            "cam": 1,
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "fill": "#0@0.001",
+            "w": 246,
+            "h": 70,
+            "px": 17220
+          }
+        ],
+        "gfxBufferTotal": 1603,
+        "gfxTop": [
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 111
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 60
+          },
+          {
+            "scene": "Town",
+            "depth": 0,
+            "name": "",
+            "len": 52
+          }
+        ],
+        "pipeSwitches": 97,
+        "pipeSwitchTop": [
+          [
+            "Town/Container: Graphics->NineSlice",
+            28
+          ],
+          [
+            "Town/Container: NineSlice->Graphics",
+            20
+          ],
+          [
+            "Town/Container: Text->Rectangle",
+            15
+          ],
+          [
+            "Town/Container: Graphics->Image",
+            11
+          ],
+          [
+            "Town/Container: Graphics->Text",
+            7
+          ],
+          [
+            "Town/Container: Image->Graphics",
+            6
+          ],
+          [
+            "Town/Container: Text->Graphics",
+            5
+          ],
+          [
+            "Town/Container: Rectangle->Text",
+            3
+          ],
+          [
+            "Town/Container: Image->Rectangle",
+            2
+          ]
+        ],
+        "overdraw": 2.34
+      }
+    }
+  ]
+}

@@ -125,6 +125,16 @@ const STATE_RING: Record<
  * Nothing is bought but ranks: attunement and pacts are derived from the spend,
  * and reset is always free.
  */
+/** Texture keys whose arrival changes what the talents panel can draw. */
+const TALENT_PANEL_ART_PREFIXES = ["talent_icon_", "uipart_", "ui_icons_"];
+
+export function isTalentPanelArtKey(key: unknown): boolean {
+  return (
+    typeof key === "string" &&
+    TALENT_PANEL_ART_PREFIXES.some((p) => key.startsWith(p))
+  );
+}
+
 export class TalentPanel {
   private readonly root: Phaser.GameObjects.Container;
   private readonly modal: ModalPanel;
@@ -152,7 +162,14 @@ export class TalentPanel {
   private readonly resetBtn: Button;
   private readonly closeBtn: Button;
   private readonly pixelTexts: Phaser.GameObjects.Text[] = [];
-  private readonly onTextureAdded = (): void => this.scheduleRefresh();
+  /**
+   * Repaint when art the panel draws finishes loading. Every Phaser `Text`
+   * registers its own canvas texture (an `addtexture` event too), and a repaint
+   * builds new texts, so reacting to every key repainted the panel every frame.
+   */
+  private readonly onTextureAdded = (key: string): void => {
+    if (isTalentPanelArtKey(key)) this.scheduleRefresh();
+  };
   /**
    * Tap rectangles rebuilt with every paint. Taps are hit-tested here against
    * the pointer instead of by Phaser objects: invisible zones inside the modal
@@ -181,6 +198,8 @@ export class TalentPanel {
       token: INPUT_MODALITY.townTalents,
       dimColor: DG.abyss,
       dimAlpha: 0.97,
+      // drawChrome paints an opaque full-screen gradient.
+      occludesWorld: true,
     });
     this.root = modal.root;
     this.modal = modal;
