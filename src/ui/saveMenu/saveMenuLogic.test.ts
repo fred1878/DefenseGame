@@ -72,6 +72,14 @@ describe("saveMenuLogic", () => {
     ).toBe("none");
   });
 
+  it("opens with the live autosave slot selected", () => {
+    expect(createSaveMenuState(slots, 1).selected).toBe(1);
+    expect(selectedSlot(createSaveMenuState(slots, 1))).toEqual(filled);
+    // No live slot yet, or one outside the list, falls back to the first slot.
+    expect(createSaveMenuState(slots).selected).toBe(0);
+    expect(createSaveMenuState(slots, 99).selected).toBe(0);
+  });
+
   it("marks only the slot the run autosaves into as live", () => {
     const state = createSaveMenuState(slots, 1);
     expect(isLiveSlot(state, 1)).toBe(true);
