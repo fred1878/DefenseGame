@@ -10,6 +10,7 @@ import {
 } from "../../structures/breach";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import type { StructureRuntime } from "../../structures/structureRuntime";
+import { nearestPointOnRect, pointRectDistance } from "../../pathfinding/grid";
 
 /** What the enemy tick needs from the night's structures (`DefenseStructures` implements it). */
 export type BreachStructuresView = {
@@ -17,7 +18,7 @@ export type BreachStructuresView = {
   get(
     uid: string,
   ): Pick<StructureRuntime, "uid" | "rect" | "alive"> | undefined;
-  breachInfo(defId: string): EnemyBreachInfo | undefined;
+  breachInfo(defId: string): EnemyBreachInfo;
   beginTick(): void;
   noteAttacker(uid: string, dps: number): void;
   endTick(): void;
@@ -37,44 +38,35 @@ export type BreachAttack = {
 /** Reach (x trigger range) within which an enemy engages the structure its path crosses. */
 const ENGAGE_REACH_MUL = 1.5;
 
-/** Distance from a point to a rect, and the nearest point on it. */
-function nearestOnRect(
-  rect: { x: number; y: number; w: number; h: number },
-  px: number,
-  py: number,
-): { x: number; y: number; dist: number } {
-  const x = Math.max(rect.x - rect.w / 2, Math.min(px, rect.x + rect.w / 2));
-  const y = Math.max(rect.y - rect.h / 2, Math.min(py, rect.y + rect.h / 2));
-  return { x, y, dist: Math.hypot(x - px, y - py) };
-}
+/** A stall-chosen target is dropped once the enemy is this many reaches away from it. */
+const STALL_RELEASE_REACH_MUL = 2;
 
 /**
  * The enemy's `breachDetourCells` etc. resolved once per kind for the run.
- * Enemies without a melee/ranged wall kit fall back to a 1 s cycle.
+ * Every enemy kind can breach; enemies without a melee/ranged wall kit fall
+ * back to a 1 s cycle.
  */
 export function createEnemyBreachInfoLookup(
   store: DataStore,
-): (defId: string) => EnemyBreachInfo | undefined {
-  const cache = new Map<string, EnemyBreachInfo | null>();
+): (defId: string) => EnemyBreachInfo {
+  const cache = new Map<string, EnemyBreachInfo>();
   return (defId) => {
     const hit = cache.get(defId);
-    if (hit !== undefined) return hit ?? undefined;
+    if (hit) return hit;
     const def = store.enemies[defId];
-    let info: EnemyBreachInfo | null = null;
-    if (def) {
-      const combat = resolveEnemyCombat(def.behavior, def.combat, defId);
-      info = resolveEnemyBreachInfo(
-        {
-          detourCells: def.breachDetourCells,
-          wallDamage: combat.wall.damage,
-          damageMul: def.structureDamageMul,
-          cycleMs: enemyWallCycleMs(combat),
-        },
-        getStructuresConfig().breach,
-      );
-    }
+    if (!def) throw new Error(`No enemies.json row for "${defId}"`);
+    const combat = resolveEnemyCombat(def.behavior, def.combat, defId);
+    const info = resolveEnemyBreachInfo(
+      {
+        detourCells: def.breachDetourCells,
+        wallDamage: combat.wall.damage,
+        damageMul: def.structureDamageMul,
+        cycleMs: enemyWallCycleMs(combat),
+      },
+      getStructuresConfig().breach,
+    );
     cache.set(defId, info);
-    return info ?? undefined;
+    return info;
   };
 }
 
@@ -109,14 +101,15 @@ export function resolveBreachAttack(
     let best: { uid: string; breakId: number; dist: number } | null = null;
     structures.solids.forEach((s, i) => {
       if (!s.alive) return;
-      const d = nearestOnRect(s.rect, ex, ey).dist;
+      const d = pointRectDistance(ex, ey, s.rect);
       if (d <= reach && (!best || d < best.dist)) {
         best = { uid: s.uid, breakId: i + 1, dist: d };
       }
     });
     if (best) {
       const b: { uid: string; breakId: number } = best;
-      nav.breach = { uid: b.uid, breakId: b.breakId };
+      // Sticky: the next replan keeps it even if its path crosses nothing.
+      nav.breach = { uid: b.uid, breakId: b.breakId, stall: true };
     }
   }
   if (!nav.breach) return null;
@@ -125,19 +118,20 @@ export function resolveBreachAttack(
     nav.breach = null;
     return null;
   }
-  const near = nearestOnRect(runtime.rect, ex, ey);
-  if (near.dist > reach) return null;
-  if (
-    combatTargetKind === "player" &&
-    Math.hypot(px - ex, py - ey) <= near.dist
-  ) {
+  const near = nearestPointOnRect(runtime.rect, ex, ey);
+  const dist = Math.hypot(near.x - ex, near.y - ey);
+  if (dist > reach) {
+    if (nav.breach.stall && dist > reach * STALL_RELEASE_REACH_MUL) {
+      nav.breach = null;
+    }
+    return null;
+  }
+  if (combatTargetKind === "player" && Math.hypot(px - ex, py - ey) <= dist) {
     return null;
   }
   const info = structures.breachInfo(e.defId);
-  const hitDamage =
-    info?.hitDamage ??
-    e.combatTuning.wall.damage * getStructuresConfig().breach.structureDmgMul;
-  if (e.combat.phase !== "idle" && info)
-    structures.noteAttacker(runtime.uid, info.dps);
-  return { uid: runtime.uid, x: near.x, y: near.y, hitDamage };
+  // Counted for the whole attack cycle (cooldown included), so the attacker
+  // dps on a wall stays steady instead of flickering every swing.
+  structures.noteAttacker(runtime.uid, info.dps);
+  return { uid: runtime.uid, x: near.x, y: near.y, hitDamage: info.hitDamage };
 }

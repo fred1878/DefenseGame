@@ -11,10 +11,8 @@ import {
 } from "../core/economyPolicy";
 
 import type { TownPlateInfo } from "../ui/hud/townBuildingPlate";
-import {
-  getStructuresConfig,
-  hasStructuresConfig,
-} from "../structures/structuresConfig";
+import { getStructuresConfig } from "../structures/structuresConfig";
+import { YARD_BUILDING_ID } from "../structures/structureEconomy";
 
 function upgradeEffectLabel(effect: string): string {
   if (effect === "wallHpMax") return "Wall HP";
@@ -59,7 +57,7 @@ export function townBuildingPlateInfo(
   const cost = up.costByLevel[level];
   if (def.opensFortify && level === 0) {
     // Empty plot: a locked plate until the unlock night, then "Build".
-    const unlock = yardUnlockNight();
+    const unlock = getStructuresConfig().yardUnlockNight;
     const open = save.night >= unlock;
     return {
       ...info,
@@ -146,11 +144,6 @@ export function handleTownBuildingTap(
   return attempt;
 }
 
-/** Night from which the Yard can be built (`structures.json`); 1 when the config is absent. */
-function yardUnlockNight(): number {
-  return hasStructuresConfig() ? getStructuresConfig().yardUnlockNight : 1;
-}
-
 /**
  * Gravewright's Yard tap: before it is built (level 0) a tap builds level 1 once
  * the unlock night is reached; afterwards it opens Fortify (more levels are bought there).
@@ -161,12 +154,12 @@ function tapYard(
   def: TownBuildingDef,
   policy?: EconomyPolicy,
 ): { save: SaveGame; result: TownBuildingTapResult } {
-  const id = def.upgradeId ?? "yard";
+  const id = def.upgradeId ?? YARD_BUILDING_ID;
   const level = save.buildings[id] ?? 0;
   if (level > 0) {
     return { save, result: { kind: "openFortify", message: "" } };
   }
-  const unlock = yardUnlockNight();
+  const unlock = getStructuresConfig().yardUnlockNight;
   if (save.night < unlock) {
     return {
       save,
@@ -225,14 +218,14 @@ export function upgradeYard(
   save: SaveGame,
   policy?: EconomyPolicy,
 ): { save: SaveGame; result: TownBuildingTapResult } {
-  const up = buildings.yard;
+  const up = buildings[YARD_BUILDING_ID];
   if (!up) {
     return {
       save,
       result: { kind: "blocked", message: "Upgrade unavailable" },
     };
   }
-  return tryApplyBuildingUpgrade(save, up, "yard", policy);
+  return tryApplyBuildingUpgrade(save, up, YARD_BUILDING_ID, policy);
 }
 
 function tryApplyBuildingUpgrade(

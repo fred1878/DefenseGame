@@ -1,4 +1,8 @@
-import { applyDamage, type Damageable } from "../combat/rules/DamageSystem";
+import {
+  applyDamage,
+  type Damageable,
+  STRUCTURE_DAMAGE_SOURCE,
+} from "../combat/rules/DamageSystem";
 import { StackBuffs, type StackBuffDef } from "../combat/rules/stackBuffs";
 import type { ActiveAbilityDef, GearMechanic, WeaponKind } from "./gearTypes";
 
@@ -384,7 +388,7 @@ export class GearMechanicsRuntime {
     if (
       target.team !== "enemy" ||
       source === "thorns" ||
-      source === "structure"
+      source === STRUCTURE_DAMAGE_SOURCE
     ) {
       return 1;
     }

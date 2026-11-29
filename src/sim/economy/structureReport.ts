@@ -3,6 +3,7 @@ import {
   enemyWallCycleMs,
   resolveEnemyBreachInfo,
 } from "../../structures/breach";
+import { structureInvestedGold } from "../../structures/structureEconomy";
 import type { StructuresConfig } from "../../structures/structureTypes";
 import type { NightDifficulty, SimData, SimRawData } from "./simData";
 import {
@@ -10,7 +11,6 @@ import {
   DEFAULT_STRUCTURE_MODEL,
   fortifyCandidates,
   nightRepairGold,
-  simInvested,
   structureBoost,
   type FortState,
 } from "./structurePower";
@@ -123,7 +123,7 @@ export function powerRows(data: SimData): PowerRow[] {
       night: n.night,
       yard,
       structures: b.items.length,
-      invested: b.items.reduce((a, s) => a + simInvested(cfg, s), 0),
+      invested: b.items.reduce((a, s) => a + structureInvestedGold(cfg, s), 0),
       killDamage: Math.round(boost.damage),
       killSharePct: n.totalHp > 0 ? (100 * boost.damage) / n.totalHp : 0,
       wallHp: Math.round(boost.wallHp),

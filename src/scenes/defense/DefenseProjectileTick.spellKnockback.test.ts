@@ -7,6 +7,7 @@ import { setSpellCatalog, type SpellDefinition } from "../../content/spells";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import type { Player } from "../../entities/Player";
 import {
+  projectileKnockback,
   tickDefenseProjectiles,
   type DefenseProjectileTickHost,
 } from "./DefenseProjectileTick";
@@ -75,5 +76,14 @@ describe("tickDefenseProjectiles spell knockback", () => {
         16,
       ),
     ).toThrow(ConfigLoadError);
+  });
+});
+
+describe("projectileKnockback", () => {
+  it("B7: turret bolts never knock back; the hero's arrows do", () => {
+    const { spellId: _unused, ...arrow } = projectileWithSpell("x");
+    const bolt: PlayerProjectile = { ...arrow, sourceStructureId: "t1" };
+    expect(projectileKnockback(arrow, (n) => n)).toBeGreaterThan(0);
+    expect(projectileKnockback(bolt, (n) => n)).toBe(0);
   });
 });
