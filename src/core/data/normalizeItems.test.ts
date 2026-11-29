@@ -45,6 +45,41 @@ describe("normalizeItems", () => {
     expect(c.uniques.flamebrand!.procs[0]!.kind).toBe("dot");
   });
 
+  it("resolves every base's subtype from the row or its style", () => {
+    const c = normalizeItems(gearFixtureRaw());
+    expect(c.bases.blade!.subtype).toBe("sword");
+    expect(c.bases.bow!.subtype).toBe("bow");
+    expect(c.bases.cap!.subtype).toBe("leather");
+    // Jewellery has no subtype.
+    expect(c.bases.band!.subtype).toBeUndefined();
+    expect(c.subtypes.spear!.label).toBe("Spear");
+    expect(c.subtypes.spear!.family).toBe("spear");
+  });
+
+  it("rejects a missing, unknown or mismatched subtype", () => {
+    const missing = () =>
+      normalizeItems(
+        withPatch((r) => {
+          delete r.bases.cap.subtype;
+        }),
+      );
+    const unknown = () =>
+      normalizeItems(
+        withPatch((r) => {
+          r.bases.cap.subtype = "katana";
+        }),
+      );
+    const mismatched = () =>
+      normalizeItems(
+        withPatch((r) => {
+          r.bases.cap.subtype = "sword";
+        }),
+      );
+    expect(missing).toThrow(ConfigLoadError);
+    expect(unknown).toThrow(ConfigLoadError);
+    expect(mismatched).toThrow(ConfigLoadError);
+  });
+
   it("parses affix pools, triggers and mechanic effects", () => {
     const c = normalizeItems(
       withPatch((r) => {
@@ -101,6 +136,69 @@ describe("normalizeItems", () => {
     expect(c.generation.pools.mechanic!.maxPerItemByRarity).toEqual({
       rare: 1,
     });
+  });
+
+  it("parses a condition on a mechanic row", () => {
+    const c = normalizeItems(
+      withPatch((r) => {
+        r.affixes.desperate = {
+          label: "Desperate",
+          position: "prefix",
+          types: ["helm"],
+          weight: 3,
+          pool: "mechanic",
+          effect: {
+            mechanic: {
+              kind: "conditionDamage",
+              condition: { kind: "belowHpPct", pct: 30 },
+            },
+          },
+          tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+        };
+        r.uniques.warden_idol.mechanics = [
+          {
+            kind: "conditionDamage",
+            condition: { kind: "nearWall" },
+            damagePct: 12,
+          },
+        ];
+      }),
+    );
+    expect(c.affixes.desperate!.effect).toEqual({
+      mechanic: {
+        kind: "conditionDamage",
+        condition: { kind: "belowHpPct", pct: 30 },
+      },
+    });
+    expect(c.uniques.warden_idol!.mechanics).toEqual([
+      {
+        kind: "conditionDamage",
+        condition: { kind: "nearWall" },
+        damagePct: 12,
+      },
+    ]);
+  });
+
+  it("rejects an unknown condition kind", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((r) => {
+          r.affixes.desperate = {
+            label: "Desperate",
+            position: "prefix",
+            types: ["helm"],
+            weight: 3,
+            effect: {
+              mechanic: {
+                kind: "conditionDamage",
+                condition: { kind: "whileTired" },
+              },
+            },
+            tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+          };
+        }),
+      ),
+    ).toThrow(ConfigLoadError);
   });
 
   it("rejects a trigger that does not match its mechanic", () => {

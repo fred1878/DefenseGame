@@ -39,6 +39,18 @@ const inst = (
   ...extra,
 });
 
+describe("subtype text", () => {
+  it("names the base's subtype instead of the generic type", () => {
+    const blade = resolveItem(catalog, inst(1, "blade"))!;
+    expect(itemDetailLines(blade)[0]).toBe("Common Sword · item level 1");
+    const cap = resolveItem(catalog, inst(2, "cap"))!;
+    expect(itemDetailLines(cap)[0]).toBe("Common Leather Helm · item level 1");
+    // Jewellery has no subtype, so it keeps the generic label.
+    const band = resolveItem(catalog, inst(3, "band"))!;
+    expect(itemDetailLines(band)[0]).toBe("Common Ring · item level 1");
+  });
+});
+
 describe("gearText labels", () => {
   it("shows authored aegis charges in the mechanic line", () => {
     expect(mechanicLabel({ kind: "aegis", cooldownMs: 5000 })).toBe(
@@ -130,7 +142,7 @@ describe("gearText labels", () => {
     )!;
     expect(weaponLine(cap)).toBeNull();
     expect(itemDetailLines(cap)).toEqual([
-      "Common Helm · item level 1",
+      "Common Leather Helm · item level 1",
       "+10 Armour",
       "+5 Max HP",
       "100% on hit: Burn 4/s for 1s",
@@ -144,7 +156,7 @@ describe("gearText labels", () => {
       }),
     )!;
     const lines = itemDetailLines(brand);
-    expect(lines[0]).toBe("Legendary Melee weapon · item level 6");
+    expect(lines[0]).toBe("Legendary Sword · item level 6");
     expect(lines.at(-1)).toBe("“Hot.”");
   });
 

@@ -132,6 +132,7 @@ function panelItemsRaw(): Record<string, unknown> {
       leather_cap: {
         name: "Leather Cap",
         type: "helm",
+        subtype: "leather",
         minItemLevel: 1,
         price: 20,
         modifiers: [{ stat: "armour", value: 3 }],
@@ -139,6 +140,7 @@ function panelItemsRaw(): Record<string, unknown> {
       iron_helm: {
         name: "Iron Helm",
         type: "helm",
+        subtype: "mail",
         minItemLevel: 4,
         price: 60,
         modifiers: [

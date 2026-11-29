@@ -31,6 +31,43 @@ export const ITEM_TYPES = [
 export type ItemType = (typeof ITEM_TYPES)[number];
 
 /**
+ * Weapon / armour subtypes: the rules identity of a base, separate from the
+ * `style` that drives its animation. A dagger can animate as a sword and still
+ * be a dagger for affix gating and talent requirements.
+ */
+export const SUBTYPE_IDS = [
+  "sword",
+  "axe",
+  "spear",
+  "hammer",
+  "dagger",
+  "greatsword",
+  "bow",
+  "crossbow",
+  "javelin",
+  "sling",
+  "cloth",
+  "leather",
+  "mail",
+  "plate",
+] as const;
+export type SubtypeId = (typeof SUBTYPE_IDS)[number];
+
+/** Which equip group a subtype belongs to (`items.json` `subtypes`). */
+export const SUBTYPE_SLOTS = ["meleeWeapon", "rangedWeapon", "armour"] as const;
+export type SubtypeSlot = (typeof SUBTYPE_SLOTS)[number];
+
+export type SubtypeDef = {
+  id: SubtypeId;
+  label: string;
+  slot: SubtypeSlot;
+  /** Broad family (`blade`, `polearm`, `bow`, `light`, `heavy`, …). */
+  family: string;
+  /** Playstyle tags later phases join on (`fast`, `reach`, `heavy`, …). */
+  tags: string[];
+};
+
+/**
  * Roll pools an affix belongs to. A pool carries its own pick-weight multiplier
  * and per-item cap per rarity (`items.json` `generation.pools`), so utility
  * effects stay rarer than plain stats without touching every row's weight.
@@ -41,6 +78,27 @@ export type AffixPool = (typeof AFFIX_POOLS)[number];
 /** What fires an affix's effect: a weapon hit or an enemy kill. */
 export const AFFIX_TRIGGERS = ["hit", "kill"] as const;
 export type AffixTrigger = (typeof AFFIX_TRIGGERS)[number];
+
+/**
+ * A state an effect reads before it applies. Evaluated at the damage choke
+ * point with live player HP, the target's HP and the wall distance the scene
+ * already tracks for wallbond, so a conditional row is a real combat rule
+ * rather than a tooltip (see `affixConditions.ts`).
+ */
+export type AffixCondition =
+  | { kind: "belowHpPct"; pct: number }
+  | { kind: "aboveHpPct"; pct: number }
+  | { kind: "targetBelowHpPct"; pct: number }
+  | { kind: "nearWall" }
+  | { kind: "awayFromWall" };
+
+export const AFFIX_CONDITION_KINDS = [
+  "belowHpPct",
+  "aboveHpPct",
+  "targetBelowHpPct",
+  "nearWall",
+  "awayFromWall",
+] as const;
 
 export const RARITY_IDS = [
   "common",
@@ -154,6 +212,8 @@ export type ItemBase = {
   id: string;
   name: string;
   type: ItemType;
+  /** Weapon / armour subtype; absent on rings and trinkets. */
+  subtype?: SubtypeId;
   minItemLevel: number;
   price: number;
   modifiers: StatModifier[];
@@ -181,7 +241,8 @@ export type AffixMechanic =
     }
   | { kind: "momentum"; maxStacks: number; durationMs: number }
   | { kind: "killHeal" }
-  | { kind: "killRefund" };
+  | { kind: "killRefund" }
+  | { kind: "conditionDamage"; condition: AffixCondition };
 
 /** Template for what an affix adds; the rolled value fills `value` (or the proc's power). */
 export type AffixEffect =
@@ -198,6 +259,8 @@ export type AffixDef = {
   label: string;
   position: "prefix" | "suffix";
   types: ItemType[];
+  /** Extra subtype gate: when set, the affix only rolls on these subtypes. */
+  requires?: { subtypes?: SubtypeId[] };
   weight: number;
   /** Roll pool; defaults to `stat` when omitted. */
   pool: AffixPool;
@@ -272,7 +335,13 @@ export type GearMechanic =
   /** Heal this percent of max HP when an enemy dies (kill trigger). */
   | { kind: "killHeal"; healPct: number }
   /** Shave this many ms off every active cooldown when an enemy dies. */
-  | { kind: "killRefund"; ms: number };
+  | { kind: "killRefund"; ms: number }
+  /**
+   * Extra damage while `condition` holds. Rows with the same condition add
+   * their `damagePct`; different conditions stay separate rows so each is
+   * tested on its own (no "any two of them" pooling).
+   */
+  | { kind: "conditionDamage"; condition: AffixCondition; damagePct: number };
 
 /** Which attack a stack behaviour counts: a melee swing or a ranged shot. */
 export type WeaponKind = "melee" | "ranged";
@@ -351,6 +420,8 @@ export type GearCatalog = {
     pools: Partial<Record<AffixPool, AffixPoolRules>>;
   };
   rarities: Record<RarityId, RarityDef>;
+  /** Every subtype, filled with a default row when `items.json` omits one. */
+  subtypes: Record<SubtypeId, SubtypeDef>;
   bases: Record<string, ItemBase>;
   affixes: Record<string, AffixDef>;
   uniques: Record<string, UniqueDef>;
