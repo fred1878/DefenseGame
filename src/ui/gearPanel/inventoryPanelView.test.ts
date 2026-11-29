@@ -3,9 +3,9 @@ import { sellValue, resolveItem } from "../../gear/itemStats";
 import {
   inventoryPanelCtx as ctx,
   owned,
+  panelCatalog,
+  panelLoot,
   panelSave,
-  shippedCatalog,
-  shippedLoot,
 } from "../../test/gearPanelFixture";
 import { DG_THEME } from "../theme/dgTheme";
 import { createGearPanelState, type GearPanelState } from "./gearPanelLogic";
@@ -16,17 +16,19 @@ const st = (o: Partial<GearPanelState> = {}): GearPanelState => ({
   ...o,
 });
 
+const legendary = panelCatalog.uniques.emberbrand;
+
 describe("inventoryView", () => {
   it("lays out an empty inventory", () => {
     const v = inventoryView(ctx, panelSave(3, 77), st());
     expect(v).toMatchObject({
       title: "Inventory",
-      subtitle: `Night 3 · 0/${shippedLoot.inventoryCapacity} items in bag`,
+      subtitle: `Night 3 · 0/${panelLoot.inventoryCapacity} items in bag`,
       gold: "77g",
       gearCount: "0",
       consumableCount: "0",
       heroCaption: "Hero · Night 3",
-      bagLabel: `Bag · 0/${shippedLoot.inventoryCapacity}`,
+      bagLabel: `Bag · 0/${panelLoot.inventoryCapacity}`,
       sortLabel: "Slot",
       page: 0,
       pages: 1,
@@ -34,14 +36,16 @@ describe("inventoryView", () => {
     });
     expect(v.slots).toHaveLength(11);
     expect(v.slots.every((s) => s.tile === null && !s.selected)).toBe(true);
+    expect(v.slots.every((s) => s.info === null)).toBe(true);
     expect(v.tiles).toHaveLength(21);
     expect(v.tiles.every((t) => t.key === null)).toBe(true);
+    expect(v.tiles.every((t) => t.info === null)).toBe(true);
     expect(v.actions.map((a) => [a.id, a.enabled, a.label])).toEqual([
       ["equip", false, "Equip"],
       ["sell", false, "Sell"],
     ]);
     expect(v.footnote.text).toBe(
-      `Tap a slot or bag item. Items sell for ${shippedLoot.sellBackPct}% of their value.`,
+      `Tap a slot or bag item. Items sell for ${panelLoot.sellBackPct}% of their value.`,
     );
   });
 
@@ -52,9 +56,12 @@ describe("inventoryView", () => {
     expect(v.sortLabel).toBe("Value");
     expect(v.tiles.filter((t) => t.key !== null)).toHaveLength(2);
     expect(v.tiles.find((t) => t.key === 5)?.selected).toBe(true);
-    const price = resolveItem(shippedCatalog, sword)!.price;
+    expect(v.tiles.find((t) => t.key === 5)?.info?.title).toBe(
+      resolveItem(panelCatalog, sword)!.name,
+    );
+    const price = resolveItem(panelCatalog, sword)!.price;
     expect(v.actions[1]!.label).toBe(
-      `Sell · ${sellValue(price, shippedLoot.sellBackPct)}g`,
+      `Sell · ${sellValue(price, panelLoot.sellBackPct)}g`,
     );
     expect(v.actions[0]).toMatchObject({ id: "equip", enabled: true });
     expect(v.detail?.compareTitle).toBe("Compared with equipped");
@@ -67,8 +74,7 @@ describe("inventoryView", () => {
       0,
       [
         owned(2, "steel_sword", {
-          rarity: "legendary",
-          itemLevel: 8,
+          itemLevel: legendary!.itemLevel,
           uniqueId: "emberbrand",
         }),
       ],
@@ -77,13 +83,17 @@ describe("inventoryView", () => {
     const v = inventoryView(ctx, s, st({ selectedUid: 2 }));
     const slot = v.slots.find((x) => x.slot === "meleeWeapon")!;
     expect(slot.selected).toBe(true);
-    expect(slot.tile?.color).toBe("#fb923c");
+    expect(slot.tile?.color).toBe(
+      panelCatalog.rarities[legendary!.rarity].color,
+    );
+    expect(slot.info?.title).toBe(legendary!.name);
+    expect(slot.info?.sections[0]?.fields[2]?.value).toBe(
+      "Melee weapon (meleeWeapon)",
+    );
     expect(v.actions[0]).toMatchObject({ id: "unequip", enabled: true });
     expect(v.detail?.compareTitle).toBe("If unequipped");
     expect(v.gearCount).toBe("0");
-    expect(v.detail?.info).toEqual([
-      "“Every swing leaves the air smouldering.”",
-    ]);
+    expect(v.detail?.info).toEqual([`“${legendary!.note}”`]);
   });
 
   it("pages a big bag", () => {
@@ -111,7 +121,7 @@ describe("inventoryView", () => {
       s,
       st({ view: "consumables", selectedConsumable: "minor_healing_potion" }),
     );
-    expect(v.tiles[0]).toMatchObject({ selected: true });
+    expect(v.tiles[0]).toMatchObject({ selected: true, info: null });
     expect(v.tiles[0]!.tile?.badge).toBe("×3");
     expect(v.detail?.name).toMatch(/Potion/);
     expect(v.detail?.rows).toEqual([]);

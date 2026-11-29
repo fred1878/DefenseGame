@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import buildingsRaw from "../../../public/data/buildings.json";
 import { AFFIX_ROLL_COLORS } from "../../gear/affixQuality";
 import { gearFixture } from "../../test/gearFixture";
-import { owned, panelSave } from "../../test/gearPanelFixture";
+import { owned, panelBuildings, panelSave } from "../../test/gearPanelFixture";
 import { bagItems } from "../../gear/inventory";
 import {
   dropVerdict,
@@ -115,7 +114,7 @@ describe("night drop rows", () => {
 describe("nightLossTips", () => {
   const base = {
     catalog,
-    buildings: buildingsRaw,
+    buildings: panelBuildings,
     wallHpPerLevel: 20,
     wallBuildingName: "Witchlight Beacon",
     blacksmithName: "Moon Brazier",
@@ -126,12 +125,12 @@ describe("nightLossTips", () => {
     const tips = nightLossTips({ ...base, save });
     expect(tips[0]?.title).toBe("Raise the wall");
     expect(tips[0]?.body).toContain("+20 wall HP");
-    expect(tips[0]?.body).toContain(`${buildingsRaw.wall.costByLevel[0]}g`);
+    expect(tips[0]?.body).toContain(`${panelBuildings.wall.costByLevel[0]}g`);
     expect(tips).toHaveLength(2);
   });
   it("points at better bag items and affordable shop upgrades", () => {
     const save = saveWith(owned(1, "cap"), owned(2, "cap", vital));
-    save.buildings = { wall: buildingsRaw.wall.maxLevel };
+    save.buildings = { wall: panelBuildings.wall.maxLevel };
     save.gold = 1000;
     const tips = nightLossTips({ ...base, save });
     expect(tips.map((t) => t.title)).toEqual([
@@ -139,7 +138,7 @@ describe("nightLossTips", () => {
       "Upgrade the Blacksmith",
     ]);
     expect(tips[1]?.body).toContain(
-      `${buildingsRaw.blacksmith.costByLevel[0]}g`,
+      `${panelBuildings.blacksmith.costByLevel[0]}g`,
     );
   });
 });
@@ -159,14 +158,14 @@ describe("night drop edge cases", () => {
   it("falls back to visiting the Blacksmith when nothing else applies", () => {
     const save = saveWith(owned(1, "cap"), owned(2, "cap", vital));
     save.buildings = {
-      wall: buildingsRaw.wall.maxLevel,
-      blacksmith: buildingsRaw.blacksmith.maxLevel,
-      trader: buildingsRaw.trader.maxLevel,
+      wall: panelBuildings.wall.maxLevel,
+      blacksmith: panelBuildings.blacksmith.maxLevel,
+      trader: panelBuildings.trader.maxLevel,
     };
     save.gold = 7;
     const tips = nightLossTips({
       catalog,
-      buildings: buildingsRaw,
+      buildings: panelBuildings,
       wallHpPerLevel: 20,
       wallBuildingName: "Beacon",
       blacksmithName: "Moon Brazier",
@@ -184,14 +183,14 @@ describe("night drop edge cases", () => {
     const save = panelSave(1, 0);
     const tips = nightLossTips({
       catalog,
-      buildings: { wall: buildingsRaw.wall },
+      buildings: { wall: panelBuildings.wall },
       wallHpPerLevel: 20,
       wallBuildingName: "Beacon",
       blacksmithName: "Moon Brazier",
       traderName: "Market Stall",
       save,
     });
-    expect(tips[0]?.body).toContain(`${buildingsRaw.wall.costByLevel[0]}g`);
+    expect(tips[0]?.body).toContain(`${panelBuildings.wall.costByLevel[0]}g`);
     expect(tips).toHaveLength(2);
   });
 });

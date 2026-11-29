@@ -92,15 +92,12 @@ export function spellLabel(id: string): string {
   );
 }
 
-const signed = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(round1(v))}`;
-
-function round2(v: number): number {
+/** Rounded to 2 decimal places: the precision gear numbers use. */
+export function round2(v: number): number {
   return Math.round(v * 100) / 100;
 }
 
-function round1(v: number): number {
-  return Math.round(v * 10) / 10;
-}
+const signed = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(round2(v))}`;
 
 export function modifierLabel(m: StatModifier): string {
   if (m.stat === "elementDamagePct") {
@@ -119,7 +116,7 @@ export function modifierLabel(m: StatModifier): string {
   return `${signed(m.value)}${meta.pct ? "%" : ""} ${meta.label}`;
 }
 
-const seconds = (ms: number) => `${round1(ms / 1000)}s`;
+const seconds = (ms: number) => `${round2(ms / 1000)}s`;
 
 /**
  * A proc line split around the rolled number, so the number can take its roll
@@ -134,14 +131,14 @@ export function procLabelParts(p: OnHitProc): {
     const verb = p.flavor === "fire" ? "Burn" : `${capitalize(p.flavor)} DoT`;
     return {
       before: `${p.chancePct}% on hit: ${verb} `,
-      value: `${round1(p.dps)}`,
+      value: `${round2(p.dps)}`,
       after: `/s for ${seconds(p.ms)}`,
     };
   }
   if (p.kind === "slow") {
     return {
       before: `${p.chancePct}% on hit: Slow `,
-      value: `${round1(p.slowPct)}%`,
+      value: `${round2(p.slowPct)}%`,
       after: ` for ${seconds(p.ms)}`,
     };
   }
@@ -168,12 +165,12 @@ export function procCardParts(p: OnHitProc): {
 } {
   if (p.kind === "dot") {
     const verb = p.flavor === "fire" ? "Burn" : `${capitalize(p.flavor)} DoT`;
-    return { before: `${verb} `, value: `${round1(p.dps)}`, after: "/s" };
+    return { before: `${verb} `, value: `${round2(p.dps)}`, after: "/s" };
   }
   if (p.kind === "slow") {
     return {
       before: "Slow ",
-      value: `${round1(p.slowPct)}%`,
+      value: `${round2(p.slowPct)}%`,
       after: ` for ${seconds(p.ms)}`,
     };
   }
@@ -203,7 +200,7 @@ export function itemTypeLabel(type: ItemType): string {
 export function mechanicLabel(m: GearMechanic): string {
   switch (m.kind) {
     case "thorns":
-      return `${round1(m.flat)} damage back to melee attackers`;
+      return `${round2(m.flat)} damage back to melee attackers`;
     case "aegis": {
       const charges = m.charges ?? 1;
       const every = seconds(m.cooldownMs);
@@ -212,13 +209,13 @@ export function mechanicLabel(m: GearMechanic): string {
         : `First ${charges} hits taken ignored · one back every ${every}`;
     }
     case "spellEcho":
-      return `${round1(m.chancePct)}% of casts repeat at ${round1(m.powerPct)}% power`;
+      return `${round2(m.chancePct)}% of casts repeat at ${round2(m.powerPct)}% power`;
     case "execute":
-      return `${signed(m.bonusPct)}% damage below ${round1(m.belowPct)}% enemy HP`;
+      return `${signed(m.bonusPct)}% damage below ${round2(m.belowPct)}% enemy HP`;
     case "momentum":
       return `On kill: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
     case "wallbond":
-      return `Near the wall (${Math.round(m.rangeWu)} wu): ${signed(m.damagePct)}% damage`;
+      return `Near the wall (${round2(m.rangeWu)} wu): ${signed(m.damagePct)}% damage`;
     case "flurry":
       return `On ${m.weapon} hit: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
   }
@@ -226,7 +223,7 @@ export function mechanicLabel(m: GearMechanic): string {
 
 /** One active-ability line (tap-to-use). */
 export function activeAbilityLabel(a: ActiveAbilityDef): string {
-  return `${a.name} (tap): +${round1(a.effect.healPct)}% HP, ${signed(a.effect.attackSpeedPct)}% attack speed for ${seconds(a.effect.durationMs)} · ${seconds(a.cooldownMs)} cooldown`;
+  return `${a.name} (tap): +${round2(a.effect.healPct)}% HP, ${signed(a.effect.attackSpeedPct)}% attack speed for ${seconds(a.effect.durationMs)} · ${seconds(a.cooldownMs)} cooldown`;
 }
 
 /**
@@ -260,19 +257,19 @@ export function gearSummaryLines(
   tuning: PlayerTuning,
 ): string[] {
   const f = stats.flat;
-  const reduction = Math.round(armourReduction(catalog, f.armour) * 100);
+  const reduction = round2(armourReduction(catalog, f.armour) * 100);
   const lines = [
     `HP ${Math.round(tuning.maxHp)} · Armour ${f.armour} (−${reduction}% dmg) · Speed ${signed(f.moveSpeedPct)}%`,
-    `Melee ${round1(tuning.meleeDamage)} · Ranged ${round1(tuning.rangedDamage)} · Atk speed ${signed(f.attackSpeedPct)}%`,
+    `Melee ${round2(tuning.meleeDamage)} · Ranged ${round2(tuning.rangedDamage)} · Atk speed ${signed(f.attackSpeedPct)}%`,
   ];
   const extras: string[] = [];
   if (f.critChancePct || f.critDamagePct) {
     extras.push(
-      `Crit ${round1(tuning.critChancePct)}% · ×${round2(1 + tuning.critDamagePct / 100)} damage`,
+      `Crit ${round2(tuning.critChancePct)}% · ×${round2(1 + tuning.critDamagePct / 100)} damage`,
     );
   }
   if (f.spellPowerPct) extras.push(`Spell power ${signed(f.spellPowerPct)}%`);
-  if (f.lifestealPct) extras.push(`Lifesteal ${round1(f.lifestealPct)}%`);
+  if (f.lifestealPct) extras.push(`Lifesteal ${round2(f.lifestealPct)}%`);
   if (stats.procs.length) extras.push(`${stats.procs.length} on-hit effects`);
   if (stats.mechanics.length) {
     extras.push(`${stats.mechanics.length} gear effects`);

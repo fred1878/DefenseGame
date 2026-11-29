@@ -75,11 +75,16 @@ export function affixRollColor(
   return AFFIX_ROLL_COLORS[affixRollBand(value, min, max)];
 }
 
-/** Top-5% rolls round up to the tier maximum; other rolls stay as rolled. */
+/**
+ * Top-5% rolls round up to the tier maximum; every other roll keeps its own
+ * value at 2 decimal places (a roll never collapses to a whole percent).
+ */
 export function roundAffixRoll(
   value: number,
   min: number,
   max: number,
 ): number {
-  return isPerfectAffixRoll(value, min, max) ? max : value;
+  return isPerfectAffixRoll(value, min, max)
+    ? max
+    : Math.round(value * 100) / 100;
 }

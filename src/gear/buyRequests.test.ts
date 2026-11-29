@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import itemsRaw from "../../public/data/items.json";
 import { createNewSave } from "../core/save/GameState";
-import { normalizeItems } from "../core/data/normalizeItems";
 import type { SaveGame } from "../core/save/saveTypes";
+import { gearFixture } from "../test/gearFixture";
 import {
   describeRequest,
   fillBuyRequest,
@@ -18,7 +17,7 @@ import type { GearCatalog, ItemInstance } from "./gearTypes";
 import { resolveItem } from "./itemStats";
 import { createRng } from "../core/rng";
 
-const catalog = normalizeItems(itemsRaw);
+const catalog = gearFixture();
 const config: BuyRequestsConfig = {
   payoutPct: 150,
   kindWeights: { base: 1, type: 1, unique: 1 },
@@ -69,7 +68,7 @@ describe("buyRequests", () => {
   it("avoids duplicates where the pool allows and skips empty kinds", () => {
     const tiny: GearCatalog = {
       ...catalog,
-      bases: { rusty_sword: catalog.bases.rusty_sword! },
+      bases: { blade: catalog.bases.blade! },
       uniques: {},
     };
     const only = rollBuyRequests(
@@ -80,9 +79,9 @@ describe("buyRequests", () => {
     );
     // One base in the pool: duplicates are kept after the retries run out.
     expect(only).toEqual([
-      { kind: "base", baseId: "rusty_sword" },
-      { kind: "base", baseId: "rusty_sword" },
-      { kind: "base", baseId: "rusty_sword" },
+      { kind: "base", baseId: "blade" },
+      { kind: "base", baseId: "blade" },
+      { kind: "base", baseId: "blade" },
     ]);
     const typed = rollBuyRequests(
       tiny,
@@ -97,7 +96,7 @@ describe("buyRequests", () => {
     expect(typed).toEqual([
       {
         kind: "type",
-        itemType: tiny.bases.rusty_sword!.type,
+        itemType: tiny.bases.blade!.type,
         minRarity: "magic",
       },
     ]);
@@ -113,8 +112,8 @@ describe("buyRequests", () => {
     expect(requestMatches({ kind: "base", baseId: unique.baseId }, u)).toBe(
       true,
     );
-    const ring = resolved(item(2, "copper_ring", "magic"));
-    const type = catalog.bases.copper_ring!.type;
+    const ring = resolved(item(2, "band", "magic"));
+    const type = catalog.bases.band!.type;
     expect(
       requestMatches(
         { kind: "type", itemType: type, minRarity: "magic" },
@@ -128,15 +127,15 @@ describe("buyRequests", () => {
   });
 
   it("pays a percent of item value, at least 1g", () => {
-    const r = resolved(item(1, "rusty_sword"));
+    const r = resolved(item(1, "blade"));
     expect(requestPayout(r, config)).toBe(Math.round(r.price * 1.5));
     expect(requestPayout(r, { ...config, payoutPct: 0 })).toBe(1);
   });
 
   it("describes requests with rarity labels", () => {
     expect(
-      describeRequest(catalog, { kind: "base", baseId: "rusty_sword" }).name,
-    ).toBe(catalog.bases.rusty_sword!.name);
+      describeRequest(catalog, { kind: "base", baseId: "blade" }).name,
+    ).toBe(catalog.bases.blade!.name);
     expect(
       describeRequest(catalog, { kind: "base", baseId: "nope" }).name,
     ).toBe("Unknown item");
@@ -166,12 +165,12 @@ describe("buyRequests", () => {
 
   it("sells the best matching bag item and uses up the request", () => {
     const requests: BuyRequest[] = [
-      { kind: "base", baseId: "rusty_sword" },
-      { kind: "base", baseId: "copper_ring" },
+      { kind: "base", baseId: "blade" },
+      { kind: "base", baseId: "band" },
     ];
-    const cheap = item(1, "rusty_sword");
-    const pricey = item(2, "rusty_sword", "rare");
-    const equipped = item(3, "rusty_sword", "epic");
+    const cheap = item(1, "blade");
+    const pricey = item(2, "blade", "rare");
+    const equipped = item(3, "blade", "epic");
     const save = saveWith([cheap, pricey, equipped], requests);
     save.gear.equipped = { meleeWeapon: 3 };
     expect(
@@ -204,7 +203,7 @@ describe("buyRequests", () => {
     expect(normalizeSaveRequests(undefined)).toBeNull();
     expect(
       normalizeSaveRequests([
-        { kind: "base", baseId: "rusty_sword" },
+        { kind: "base", baseId: "blade" },
         { kind: "base" },
         { kind: "unique", uniqueId: "x" },
         { kind: "unique", uniqueId: 3 },
@@ -216,7 +215,7 @@ describe("buyRequests", () => {
         "x",
       ]),
     ).toEqual([
-      { kind: "base", baseId: "rusty_sword" },
+      { kind: "base", baseId: "blade" },
       { kind: "unique", uniqueId: "x" },
       { kind: "type", itemType: "ring", minRarity: "rare" },
     ]);

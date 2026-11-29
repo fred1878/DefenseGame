@@ -295,8 +295,30 @@ export type GearCatalog = {
   uniques: Record<string, UniqueDef>;
 };
 
+/**
+ * Under-the-hood record of how a rolled affix value was produced, kept on the
+ * item so the expanded info card can show the roll even after a data edit.
+ * `raw` is the value as drawn from the tier, before the perfect-roll rounding.
+ */
+export type AffixRoll = {
+  /** Value drawn from the tier, at 2 decimal places. */
+  raw: number;
+  /** Tier minimum the roll was drawn from. */
+  min: number;
+  /** Tier maximum the roll was drawn from. */
+  max: number;
+  /** `minItemLevel` of the tier the roll came from. */
+  tier: number;
+};
+
 /** One rolled affix stored on an item. `spell` is set for spell-keyed affixes. */
-export type RolledAffix = { id: string; value: number; spell?: string };
+export type RolledAffix = {
+  id: string;
+  value: number;
+  spell?: string;
+  /** Roll provenance; absent on items rolled before it was recorded. */
+  roll?: AffixRoll;
+};
 
 /** Owned item as stored in the save; stats are resolved from the catalog at runtime. */
 export type ItemInstance = {

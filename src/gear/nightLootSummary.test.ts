@@ -1,5 +1,6 @@
 import { tuning } from "../tuning/gameTuning";
 import { describe, expect, it } from "vitest";
+import { getLootConfig } from "./loot";
 import { createNewSave } from "../core/save/GameState";
 import { gearFixture } from "../test/gearFixture";
 import type { ItemDraft } from "./itemGen";
@@ -36,14 +37,16 @@ const loot = (capacity: number): LootConfig => ({
 describe("campaign night gold and wall", () => {
   it("pays the full reward on a win and lostNightGoldPct on a loss", () => {
     expect(campaignNightGoldEarned(true, 40)).toBe(40);
-    // Shipped loot.json: 15% on a loss.
-    expect(campaignNightGoldEarned(false, 40)).toBe(6);
+    const lostPct = getLootConfig().lostNightGoldPct;
+    expect(campaignNightGoldEarned(false, 40)).toBe(
+      Math.floor((40 * lostPct) / 100),
+    );
     expect(campaignNightGoldEarned(false, 41, 25)).toBe(10);
   });
 
   it("applies the win wear penalty and floors at zero", () => {
-    expect(tuning("gameplay").wall.campaignWinWear).toBe(2);
-    expect(campaignNightFinalWallHp(true, 80)).toBe(78);
+    const wear = tuning("gameplay").wall.campaignWinWear;
+    expect(campaignNightFinalWallHp(true, 80)).toBe(Math.max(0, 80 - wear));
     expect(campaignNightFinalWallHp(false, 80)).toBe(80);
     expect(campaignNightFinalWallHp(true, 1)).toBe(0);
     expect(campaignNightFinalWallHp(false, -3)).toBe(0);
@@ -206,6 +209,7 @@ describe("assembleNightLootSummary", () => {
 
 describe("resolveCampaignNightEnd", () => {
   it("applies a win: gold, night advance, wall wear, and bag drops", () => {
+    const wear = tuning("gameplay").wall.campaignWinWear;
     const save = createNewSave();
     save.gold = 20;
     save.night = 3;
@@ -223,17 +227,17 @@ describe("resolveCampaignNightEnd", () => {
     });
     expect(resolved.result.goldEarned).toBe(40);
     expect(resolved.result.night).toBe(3);
-    expect(resolved.result.wallDamage).toBe(22);
+    expect(resolved.result.wallDamage).toBe(20 + wear);
     expect(resolved.save.night).toBe(4);
     expect(resolved.save.gold).toBe(60);
-    expect(resolved.save.townWallHp).toBe(78);
+    expect(resolved.save.townWallHp).toBe(80 - wear);
     expect(resolved.save.shops.trader).toBeNull();
     expect(resolved.save.gear.items).toHaveLength(1);
     expect(resolved.save.gear.items[0]?.baseId).toBe("cap");
     expect(resolved.soldCount).toBe(0);
     expect(resolved.summary.headline).toBe("Night 3 defended!");
     expect(resolved.summary.goldTotalText).toBe("60 gold");
-    expect(resolved.summary.wallText).toBe("78 / 100 HP");
+    expect(resolved.summary.wallText).toBe(`${80 - wear} / 100 HP`);
     expect(resolved.summary.items[0]?.name).toBe("Cap");
     expect(resolved.summary.items[0]?.sold).toBe(false);
   });
