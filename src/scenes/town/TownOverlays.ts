@@ -43,7 +43,9 @@ export type TownOverlaysHost = {
   onStartEndless(selections: EndlessRunSelection[], infiniteHp: boolean): void;
   onStartWavePlanner(groups: WaveGroup[]): void;
   /** Persist the slot and restart Town with the loaded save. */
-  onLoadSaveSlot(save: SaveGame): void;
+  onLoadSaveSlot(save: SaveGame, slotIndex: number): void;
+  /** Write a fresh save into the slot and restart Town on it. */
+  onStartNewSaveSlot(slotIndex: number): void;
   /** Persist gear / gold / talent changes from the Gear and Talents panels. */
   onGearChanged(save: SaveGame): void;
   /** Persist a Fortify change (layout, gold, Yard level). */
@@ -117,9 +119,13 @@ export class TownOverlays {
     this.saveMenuPanel = new SaveMenuPanel(
       this.scene,
       () => this.host.getSave(),
-      (save) => {
+      (save, slotIndex) => {
         this.saveMenuPanel = null;
-        this.host.onLoadSaveSlot(save);
+        this.host.onLoadSaveSlot(save, slotIndex);
+      },
+      (slotIndex) => {
+        this.saveMenuPanel = null;
+        this.host.onStartNewSaveSlot(slotIndex);
       },
       () => {
         this.saveMenuPanel = null;
