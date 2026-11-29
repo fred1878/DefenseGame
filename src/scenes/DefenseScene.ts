@@ -6,7 +6,11 @@ import {
 import { playerTuning } from "../config/player";
 import { maxNavObstacleClearancePx } from "../entities/entityPhysics";
 import Phaser from "phaser";
-import { splitHudHeader, type DefenseTopHud } from "../ui/hud/defenseTopHud";
+import {
+  campaignHudSubtitle,
+  splitHudHeader,
+  type DefenseTopHud,
+} from "../ui/hud/defenseTopHud";
 import {
   DEFENSE_MAP,
   type AttackMode,
@@ -671,7 +675,10 @@ export class DefenseScene extends Phaser.Scene {
     );
     this.topHud.update({
       title,
-      subtitle,
+      subtitle:
+        this.runMode.kind === "campaign"
+          ? campaignHudSubtitle(subtitle, this.run.rewardGold)
+          : subtitle,
       livingEnemies: living,
       wallHp: this.run.wallHp,
       wallHpMax: Math.max(this.run.save.townWallHpMax, this.run.wallHp),
