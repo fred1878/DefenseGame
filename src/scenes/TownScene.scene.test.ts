@@ -4,15 +4,15 @@ import type { TownScene } from "./TownScene";
 import { getSave } from "../core/registryKeys";
 import { TOWN_ISO_ATLAS } from "../content/townIsoAssets";
 import { blocksBaseLayerInput } from "../input/inputModality";
-import { tuning } from "../tuning/gameTuning";
-import { interactiveObjectScreenRect } from "../ui/touch/touchButton";
 import type { HeadlessGame } from "../test/scene/phaserHarness";
 import type { StaticServer } from "../test/scene/staticServer";
 import { bootToTown, type TownBoot } from "../test/scene/townBoot";
 
 /** Private fields read through a structural view (tests only). */
 type TownInternals = {
-  resetButton: { container: Phaser.GameObjects.Container };
+  debugButton: { container: Phaser.GameObjects.Container };
+  gearButton: { container: Phaser.GameObjects.Container };
+  fullscreenButton: { container: Phaser.GameObjects.Container };
   statusText: Phaser.GameObjects.Text;
 };
 
@@ -22,12 +22,6 @@ function textsUnder(obj: Phaser.GameObjects.GameObject): string[] {
     return obj.list.flatMap(textsUnder);
   }
   return [];
-}
-
-function center(obj: Phaser.GameObjects.GameObject): { x: number; y: number } {
-  const r = interactiveObjectScreenRect(obj);
-  if (!r) throw new Error("not interactive");
-  return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
 }
 
 describe("TownScene (real Phaser, jsdom + canvas)", () => {
@@ -48,7 +42,7 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
 
   it("boots Boot -> Town with shipped data and textures over HTTP", () => {
     expect(h.game.scene.isActive("Boot")).toBe(false);
-    expect(internals.statusText.text).toContain("Night 1");
+    expect(internals.statusText.text).toContain("Wall L0");
     expect(server.requests).toContain("/data/town_buildings.json");
     // A real texture decoded by the loader (not Phaser's __MISSING).
     const keys = h.game.textures.getTextureKeys();
@@ -63,17 +57,52 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
     expect(src.height).toBeGreaterThan(0);
   });
 
-  it("reset button arms on a real tap and disarms after the confirm window", () => {
-    const labels = () => textsUnder(internals.resetButton.container);
-    expect(labels()).toContain("Reset save");
-    const { x, y } = center(internals.resetButton.container);
-    h.tap(x, y);
-    expect(labels()).toContain("Confirm reset");
-    const windowMs = tuning("gameplay").feel.resetConfirmWindowMs;
-    h.step(Math.floor(windowMs / (1000 / 60)) - 5);
-    expect(labels()).toContain("Confirm reset");
-    h.step(10);
-    expect(labels()).toContain("Reset save");
+  it("header: night plate, wall / build status, all inside the top bar's framed box", () => {
+    const headerTexts = town.children.list.filter(
+      (o): o is Phaser.GameObjects.Text =>
+        o instanceof Phaser.GameObjects.Text && o.depth > 150 && o.y < 164,
+    );
+    const byText = (t: string) => headerTexts.find((o) => o.text === t);
+    expect(byText("Night")).toBeDefined();
+    expect(byText("1")).toBeDefined();
+    expect(byText("Town — Day")).toBeDefined();
+    expect(internals.statusText.text).toContain("Wall L");
+    expect(internals.statusText.text).not.toMatch(/Night|Gold/);
+    // Framed box of the 164 px bar: x 23-515, y 20-129.
+    for (const t of headerTexts) {
+      if (!t.text) continue;
+      const b = t.getBounds();
+      expect(b.left, t.text).toBeGreaterThanOrEqual(23);
+      expect(b.right, t.text).toBeLessThanOrEqual(515);
+      expect(b.top, t.text).toBeGreaterThanOrEqual(20);
+      expect(b.bottom, t.text).toBeLessThanOrEqual(129);
+    }
+    // "Night" and the number sit centred on the plate (x 34, width 136).
+    const label = byText("Night") as Phaser.GameObjects.Text;
+    const num = byText("1") as Phaser.GameObjects.Text;
+    const mid = (label.getBounds().left + num.getBounds().right) / 2;
+    expect(Math.abs(mid - (34 + 136 / 2))).toBeLessThanOrEqual(2);
+  });
+
+  it("menu buttons: no reset save; icon buttons keep a vector frame on Canvas", () => {
+    const labels = town.children.list.flatMap(textsUnder);
+    expect(labels).not.toContain("Reset save");
+    expect(textsUnder(internals.gearButton.container)).toContain("Gear");
+    for (const b of [
+      internals.debugButton,
+      internals.gearButton,
+      internals.fullscreenButton,
+    ]) {
+      const bg = b.container
+        .list[0] as unknown as Phaser.GameObjects.Components.Alpha;
+      expect(bg.alpha).toBe(1);
+      expect(
+        b.container.list.some((o) => o instanceof Phaser.GameObjects.Image),
+      ).toBe(true);
+    }
+    expect(Object.keys(town.e2eGetUiTapTargets())).toEqual(
+      expect.arrayContaining(["town-gear", "town-talents", "town-debug"]),
+    );
   });
 
   it("tapping the Gear header button opens the gear panel (modal blocks base input)", () => {

@@ -84,14 +84,3 @@ export function persistSave(save: SaveGame): void {
     JSON.stringify({ version: SAVE_VERSION, save }),
   );
 }
-
-/** Wipes save and reloads (mobile-friendly substitute for hard refresh). */
-export function resetSaveAndReload(): void {
-  if (typeof localStorage !== "undefined") {
-    localStorage.removeItem(saveStorageKey());
-  }
-  if (typeof window === "undefined") return;
-  const url = new URL(window.location.href);
-  url.searchParams.set("fresh", String(Date.now()));
-  window.location.replace(url.toString());
-}
