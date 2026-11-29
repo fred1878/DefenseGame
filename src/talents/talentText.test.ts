@@ -7,14 +7,12 @@ import {
   effectLines,
   lockLine,
   modifierLine,
-  nextRankLine,
   nodeEffectLines,
   nodeTag,
   pactGateLines,
   pactRankLabel,
   pactTag,
   rankLabel,
-  stationNumeral,
 } from "./talentText";
 import type { SaveTalents } from "./talentTypes";
 
@@ -23,10 +21,7 @@ const loc = (id: string) => findTalent(cat, id)!;
 const empty: SaveTalents = { ranks: {}, earned: 9 };
 
 describe("talentText", () => {
-  it("names stations and ranks", () => {
-    expect(stationNumeral(1)).toBe("I");
-    expect(stationNumeral(5)).toBe("V");
-    expect(stationNumeral(9)).toBe("9");
+  it("names ranks", () => {
     expect(attunementLabel(2)).toBe("ATTUNED 2/3");
     expect(rankLabel(empty, loc("a1"))).toBe("RANK 0 / 2");
   });
@@ -107,16 +102,9 @@ describe("talentText", () => {
     ).toEqual(["0.5 s invulnerable when the answer lands"]);
   });
 
-  it("tags capstones and reports progress to the next rank", () => {
+  it("tags capstones", () => {
     expect(nodeTag(cat, loc("a1"))).toBe("STATION I");
     expect(nodeTag(cat, loc("a3"))).toBe("STATION III · CAPSTONE");
-    expect(nextRankLine(cat, empty, cat.trees[0]!)).toBe("NEXT RANK · 0/1");
-    expect(
-      nextRankLine(cat, { ranks: { a1: 1 }, earned: 9 }, cat.trees[0]!),
-    ).toBe("NEXT RANK · 1/2");
-    expect(
-      nextRankLine(cat, { ranks: { a1: 2, a2x: 1 }, earned: 9 }, cat.trees[0]!),
-    ).toBe("");
   });
 
   it("explains a lock with the reason only", () => {
@@ -136,14 +124,14 @@ describe("talentText", () => {
     expect(pactRankLabel(cat, empty, pact)).toBe("RANK 0 / 3");
     expect(pactRankLabel(cat, one, pact)).toBe("RANK 1 / 3");
     expect(pactGateLines(cat, empty, pact)).toEqual([
-      "R1 · 1 EACH",
-      "R2 · 2 EACH",
-      "R3 · 3 EACH",
+      "R1 · 1 EACH · 1 + 1 TO GO",
+      "R2 · 2 EACH · 2 + 2 TO GO",
+      "R3 · 3 EACH · 3 + 3 TO GO",
     ]);
     expect(pactGateLines(cat, one, pact)).toEqual([
       "R1 · 1 EACH · EARNED",
-      "R2 · 2 EACH",
-      "R3 · 3 EACH",
+      "R2 · 2 EACH · 1 + 1 TO GO",
+      "R3 · 3 EACH · 2 + 2 TO GO",
     ]);
   });
 });

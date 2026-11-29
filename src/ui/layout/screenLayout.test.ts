@@ -93,7 +93,8 @@ describe("screenLayout", () => {
     expect(chrome.btnY).toBeLessThan(GAME.height);
     expect(chrome.hudBand).toBe(hudBandHeight(0));
     expect(chrome.toggleW).toBeGreaterThan(0);
-    expect(chrome.toggleH).toBeGreaterThan(chrome.toggleW);
+    // Wide, short crested plates (mockup `.tgl`).
+    expect(chrome.toggleW).toBeGreaterThan(chrome.toggleH);
   });
 
   it("spellBarCenterY aligns with bottom HUD strip", () => {
@@ -105,6 +106,27 @@ describe("screenLayout", () => {
     expect(chrome.autoY).toBe(chrome.modeY);
     expect(chrome.autoY).toBeLessThan(chrome.btnY);
     expect(chrome.autoX).toBeLessThan(chrome.modeX);
+  });
+
+  it("keeps the AUTO / MEL pair on screen and clear of the spell slots", () => {
+    const chrome = combatChromeLayout(scene, safe);
+    expect(chrome.modeX + chrome.toggleW / 2).toBeLessThanOrEqual(
+      GAME.width - chrome.margin,
+    );
+    const { firstSlotCenterX } = spellBarSlotOrigin(
+      scene,
+      safe,
+      DEFENSE_SPELL_BAR.slotCount,
+      DEFENSE_SPELL_BAR.slotSizePx,
+      DEFENSE_SPELL_BAR.slotGapPx,
+    );
+    const cols = DEFENSE_SPELL_BAR.columnCount;
+    const lastSlotRight =
+      firstSlotCenterX +
+      (cols - 1) *
+        (DEFENSE_SPELL_BAR.slotSizePx + DEFENSE_SPELL_BAR.slotGapPx) +
+      DEFENSE_SPELL_BAR.slotSizePx / 2;
+    expect(chrome.autoX - chrome.toggleW / 2).toBeGreaterThan(lastSlotRight);
   });
 
   it("spell slots target bottom 15% of portrait canvas", () => {

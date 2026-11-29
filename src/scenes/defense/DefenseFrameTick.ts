@@ -152,6 +152,7 @@ export function tickDefenseWorld(
   py: number,
 ): void {
   const { run } = h;
+  run.structures?.tickEffects(delta);
   const projTick = tickDefenseProjectiles(
     {
       scene: h.scene,
@@ -202,6 +203,7 @@ export function tickDefenseWorld(
       scene: h.scene,
       registry: h.scene.registry,
       navGrid: h.navGrid(),
+      structures: run.structures,
       enemies: run.enemies,
       enemyProjectiles: run.enemyProjectiles,
       enemySpellStatus: run.enemySpellStatus,

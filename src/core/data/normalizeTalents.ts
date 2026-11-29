@@ -13,9 +13,11 @@ import type {
 import {
   ConfigLoadError,
   requireArray,
-  requireFiniteNumber,
   requireRecord,
   requireString,
+  requireNonNegative,
+  requirePositiveInt,
+  requireWholeNumber,
 } from "./configValidation";
 import { normalizeOnHitProc, normalizeStatModifier } from "./normalizeItems";
 
@@ -97,29 +99,6 @@ export const TALENTS_PACT_BOOT_KEYS = [
   "ranks",
 ] as const;
 
-function nonNegative(value: unknown, path: string): number {
-  const n = requireFiniteNumber(value, path);
-  if (n < 0) throw new ConfigLoadError(`Expected ≥ 0 at ${path}`);
-  return n;
-}
-
-function positiveInt(value: unknown, path: string): number {
-  const n = requireFiniteNumber(value, path);
-  if (!Number.isInteger(n) || n < 1) {
-    throw new ConfigLoadError(`Expected integer ≥ 1 at ${path}`);
-  }
-  return n;
-}
-
-/** A whole number, zero allowed (a node's own attunement gate). */
-function nonNegativeInt(value: unknown, path: string): number {
-  const n = nonNegative(value, path);
-  if (!Number.isInteger(n)) {
-    throw new ConfigLoadError(`Expected a whole number at ${path}`);
-  }
-  return n;
-}
-
 function ascending(values: number[], path: string): number[] {
   for (let i = 1; i < values.length; i++) {
     if (values[i]! <= values[i - 1]!) {
@@ -133,7 +112,9 @@ function ascending(values: number[], path: string): number[] {
 function ladder(row: Record<string, unknown>, key: string): number[] {
   const path = `config.${key}`;
   const values = ascending(
-    requireArray(row[key], path).map((v, i) => nonNegative(v, `${path}[${i}]`)),
+    requireArray(row[key], path).map((v, i) =>
+      requireNonNegative(v, `${path}[${i}]`),
+    ),
     path,
   );
   if (values.length === 0) {
@@ -153,21 +134,24 @@ function requireCapAbove(topRung: number | undefined, treeCap: number): void {
 function normalizeConfig(raw: unknown): TalentConfig {
   const row = requireRecord(raw, "config");
   const rowGates = ladder(row, "rowGates");
-  const treeCap = positiveInt(row.treeCap, "config.treeCap");
+  const treeCap = requirePositiveInt(row.treeCap, "config.treeCap");
   requireCapAbove(rowGates.at(-1), treeCap);
   return {
-    pointsPerNightWon: nonNegative(
+    pointsPerNightWon: requireNonNegative(
       row.pointsPerNightWon,
       "config.pointsPerNightWon",
     ),
-    pointsPerNightLost: nonNegative(
+    pointsPerNightLost: requireNonNegative(
       row.pointsPerNightLost,
       "config.pointsPerNightLost",
     ),
-    startingPoints: nonNegative(row.startingPoints, "config.startingPoints"),
+    startingPoints: requireNonNegative(
+      row.startingPoints,
+      "config.startingPoints",
+    ),
     rowGates,
     treeCap,
-    capstoneAttunement: nonNegative(
+    capstoneAttunement: requireNonNegative(
       row.capstoneAttunement,
       "config.capstoneAttunement",
     ),
@@ -179,8 +163,8 @@ function normalizeConfig(raw: unknown): TalentConfig {
 function normalizeAbility(raw: unknown, path: string): TalentAbility {
   const row = requireRecord(raw, path);
   const kind = requireString(row.kind, `${path}.kind`);
-  const n = (key: string) => nonNegative(row[key], `${path}.${key}`);
-  const whole = (key: string) => positiveInt(row[key], `${path}.${key}`);
+  const n = (key: string) => requireNonNegative(row[key], `${path}.${key}`);
+  const whole = (key: string) => requirePositiveInt(row[key], `${path}.${key}`);
   switch (kind) {
     case "wideArcStacks":
       return {
@@ -347,7 +331,7 @@ function normalizeRequirement(raw: unknown, path: string): TalentRequirement {
   const row = requireRecord(raw, path);
   return {
     node: requireString(row.node, `${path}.node`),
-    minRank: positiveInt(row.minRank, `${path}.minRank`),
+    minRank: requirePositiveInt(row.minRank, `${path}.minRank`),
   };
 }
 
@@ -360,15 +344,15 @@ function normalizeNode(raw: unknown, path: string): TalentNodeDef {
   const attunement =
     row.attunement === undefined
       ? undefined
-      : nonNegativeInt(row.attunement, `${path}.attunement`);
+      : requireWholeNumber(row.attunement, `${path}.attunement`);
   return {
     id: requireString(row.id, `${path}.id`),
     name: requireString(row.name, `${path}.name`),
     icon: requireString(row.icon, `${path}.icon`),
-    station: positiveInt(row.station, `${path}.station`),
+    station: requirePositiveInt(row.station, `${path}.station`),
     ...(group ? { group } : {}),
     ...(attunement !== undefined ? { attunement } : {}),
-    maxRank: positiveInt(row.maxRank, `${path}.maxRank`),
+    maxRank: requirePositiveInt(row.maxRank, `${path}.maxRank`),
     requires:
       row.requires === undefined
         ? []

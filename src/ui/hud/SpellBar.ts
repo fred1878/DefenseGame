@@ -38,6 +38,8 @@ type CooldownVisual = {
 };
 
 type SlotChrome = {
+  /** Gold frame + glow while this slot's ground spell is being aimed. */
+  aimFrame: Phaser.GameObjects.GameObject[];
   autoBorder: Phaser.GameObjects.Rectangle;
   autoTag: Phaser.GameObjects.Text;
   button: ReturnType<typeof createTouchButton>;
@@ -61,6 +63,7 @@ export class SpellBar {
     pointer: Phaser.Input.Pointer,
   ) => void;
   private readonly onGroundCastCancel: () => void;
+  private aimedSlot = -1;
 
   constructor(
     scene: Phaser.Scene,
@@ -222,7 +225,8 @@ export class SpellBar {
         .setDepth(depth + 3)
         .setVisible(false);
 
-      this.slotChrome.push({ autoBorder, autoTag, button: btn });
+      const aimFrame = createAimFrame(scene, x, y, depth + 4);
+      this.slotChrome.push({ aimFrame, autoBorder, autoTag, button: btn });
       this.cooldownVisuals.push({
         overlay,
         label: cdLabel,
@@ -235,6 +239,33 @@ export class SpellBar {
 
   getUiContainers(): Phaser.GameObjects.Container[] {
     return this.slotChrome.map((s) => s.button.container);
+  }
+
+  /** Aim highlight objects (draw on the UI camera only). */
+  getAimHighlightObjects(): Phaser.GameObjects.GameObject[] {
+    return this.slotChrome.flatMap((s) => s.aimFrame);
+  }
+
+  /**
+   * Gold frame on the slot whose ground spell is being aimed (mockup
+   * `.spell.armed`); `null` clears it. Only the first slot holding the spell lights.
+   */
+  setAimedSpell(spellId: SpellId | null): void {
+    const next = spellId ? this.slots.indexOf(spellId) : -1;
+    if (next === this.aimedSlot) return;
+    this.aimedSlot = next;
+    for (let i = 0; i < this.slotChrome.length; i++) {
+      for (const go of this.slotChrome[i]!.aimFrame) {
+        (go as unknown as Phaser.GameObjects.Components.Visible).setVisible(
+          i === next,
+        );
+      }
+    }
+  }
+
+  /** Slot index lit by {@link setAimedSpell}, or -1. */
+  getAimedSlot(): number {
+    return this.aimedSlot;
   }
 
   refreshAutoCastBorders(
@@ -354,6 +385,36 @@ export class SpellBar {
     for (const s of this.slotChrome) {
       s.autoBorder.destroy();
       s.autoTag.destroy();
+      for (const go of s.aimFrame) go.destroy();
     }
   }
+}
+
+const AIM_GOLD = 0xf2c75c;
+
+/**
+ * Hidden gold ring + soft glow around a slot (mockup `.spell.armed`: gold,
+ * black, gold rings and a glow). Strokes only, so the spell icon stays visible.
+ */
+function createAimFrame(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  depth: number,
+): Phaser.GameObjects.GameObject[] {
+  const size = DEFENSE_SPELL_BAR.slotSizePx + 6;
+  const ring = (pad: number, width: number, color: number, alpha: number) =>
+    scene.add
+      .rectangle(x, y, size + pad, size + pad)
+      .setStrokeStyle(width, color, alpha)
+      .setFillStyle(PALETTE.black, 0)
+      .setScrollFactor(0)
+      .setDepth(depth)
+      .setVisible(false);
+  return [
+    ring(16, 8, AIM_GOLD, 0.3),
+    ring(8, 3, AIM_GOLD, 1),
+    ring(3, 2, 0x000000, 1),
+    ring(-1, 2, AIM_GOLD, 1),
+  ];
 }

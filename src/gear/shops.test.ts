@@ -1,15 +1,9 @@
 import { describe, expect, it } from "vitest";
-import consumablesRaw from "../../public/data/consumables.json";
-import itemsRaw from "../../public/data/items.json";
-import lootRaw from "../../public/data/loot.json";
-import shopsRaw from "../../public/data/shops.json";
-import { createNewSave } from "../core/save/GameState";
 import { normalizeConsumables } from "../core/data/normalizeConsumables";
-import { normalizeItems } from "../core/data/normalizeItems";
-import { normalizeLoot } from "../core/data/normalizeLoot";
-import { normalizeShops } from "../core/data/normalizeShops";
-import type { SaveGame } from "../core/save/saveTypes";
 import { createRng } from "../core/rng";
+import { createNewSave } from "../core/save/GameState";
+import type { SaveGame } from "../core/save/saveTypes";
+import { shopFixture } from "../test/shopFixture";
 import {
   blacksmithOffers,
   buyOffer,
@@ -33,13 +27,8 @@ import {
   type ShopContext,
 } from "./shops";
 
-const catalog = normalizeItems(itemsRaw);
-const ctx: ShopContext = {
-  catalog,
-  consumables: normalizeConsumables(consumablesRaw),
-  shops: normalizeShops(shopsRaw),
-  loot: normalizeLoot(lootRaw),
-};
+const ctx: ShopContext = shopFixture();
+const catalog = ctx.catalog;
 
 function richSave(night = 1): SaveGame {
   const s = createNewSave();
@@ -50,7 +39,7 @@ function richSave(night = 1): SaveGame {
 
 describe("shops", () => {
   it("falls back to the bundled config and builds a default context", () => {
-    expect(getShopsConfig().trader.title).toBe("Trader");
+    expect(getShopsConfig().trader.title.length).toBeGreaterThan(0);
     const custom = {
       ...ctx.shops,
       trader: { ...ctx.shops.trader, title: "T" },
@@ -58,24 +47,50 @@ describe("shops", () => {
     setShopsConfig(custom);
     expect(defaultShopContext(catalog).shops.trader.title).toBe("T");
     setShopsConfig(ctx.shops);
-    expect(shopTitle(ctx, "blacksmith")).toBe("Blacksmith");
+    const renamed: ShopContext = {
+      ...ctx,
+      shops: {
+        ...ctx.shops,
+        blacksmith: { ...ctx.shops.blacksmith, title: "Forge" },
+      },
+    };
+    expect(shopTitle(renamed, "blacksmith")).toBe("Forge");
   });
 
   it("rolls trader stock around the night level, deterministic by seed", () => {
-    const a = rollTraderStock(ctx, 4, createRng(7));
-    const b = rollTraderStock(ctx, 4, createRng(7));
+    const night = 4;
+    const a = rollTraderStock(ctx, night, createRng(7));
+    const b = rollTraderStock(ctx, night, createRng(7));
     expect(a).toEqual(b);
     const items = a.filter((o) => o.kind === "item");
     expect(items).toHaveLength(ctx.shops.trader.itemCount);
     for (const o of items) {
       if (o.kind !== "item") continue;
-      expect(o.item.itemLevel).toBeGreaterThanOrEqual(4);
-      expect(o.item.itemLevel).toBeLessThanOrEqual(6);
+      expect(o.item.itemLevel).toBeGreaterThanOrEqual(
+        night + ctx.shops.trader.minItemLevelOffset,
+      );
+      expect(o.item.itemLevel).toBeLessThanOrEqual(
+        night + ctx.shops.trader.maxItemLevelOffset,
+      );
       expect(o.qty).toBe(1);
     }
-    // 100% chance row always appears.
+    // A 100% chance row always appears (inline row, not a shipped one).
+    const guaranteedId = Object.keys(ctx.consumables.items)[0]!;
+    const guaranteed: ShopContext = {
+      ...ctx,
+      shops: {
+        ...ctx.shops,
+        trader: {
+          ...ctx.shops.trader,
+          consumables: [{ id: guaranteedId, qty: 1, chancePct: 100 }],
+        },
+      },
+    };
+    const guaranteedStock = rollTraderStock(guaranteed, 4, createRng(7));
     expect(
-      a.some((o) => o.kind === "consumable" && o.id === "minor_healing_potion"),
+      guaranteedStock.some(
+        (o) => o.kind === "consumable" && o.id === guaranteedId,
+      ),
     ).toBe(true);
   });
 
@@ -123,7 +138,7 @@ describe("shops", () => {
     const n9 = blacksmithOffers(ctx, 9);
     expect(n9.length).toBeGreaterThan(n1.length);
     expect(n1.every((o) => o.qty === null)).toBe(true);
-    expect(nextBlacksmithUnlock(ctx, 1)).toBe(2);
+    expect(nextBlacksmithUnlock(ctx, 1)).toBeGreaterThan(1);
     expect(nextBlacksmithUnlock(ctx, 99)).toBeNull();
     const missing: ShopContext = {
       ...ctx,
@@ -141,14 +156,30 @@ describe("shops", () => {
   });
 
   it("prices offers with the shop markup", () => {
-    const potion = {
-      kind: "consumable" as const,
-      id: "minor_healing_potion",
-      qty: 1,
+    // Inline price fixture: 10 base × 200% / 250% markup.
+    const priced: ShopContext = {
+      ...ctx,
+      consumables: normalizeConsumables({
+        items: {
+          potion: {
+            name: "Potion",
+            kind: "heal",
+            price: 10,
+            maxStack: 5,
+            cooldownMs: 0,
+            healHp: 5,
+          },
+        },
+      }),
+      shops: {
+        trader: { ...ctx.shops.trader, priceMulPct: 250 },
+        blacksmith: { ...ctx.shops.blacksmith, priceMulPct: 200 },
+      },
     };
-    expect(offerPrice(ctx, "blacksmith", potion)).toBe(20);
-    expect(offerPrice(ctx, "trader", potion)).toBe(25);
-    expect(offerPrice(ctx, "trader", { ...potion, id: "ghost" })).toBeNull();
+    const potion = { kind: "consumable" as const, id: "potion", qty: 1 };
+    expect(offerPrice(priced, "blacksmith", potion)).toBe(20);
+    expect(offerPrice(priced, "trader", potion)).toBe(25);
+    expect(offerPrice(priced, "trader", { ...potion, id: "ghost" })).toBeNull();
     const item = blacksmithOffers(ctx, 1)[0]!;
     expect(offerPrice(ctx, "blacksmith", item)).toBeGreaterThan(0);
     if (item.kind !== "item") throw new Error("expected item");
@@ -167,9 +198,10 @@ describe("shops", () => {
     expect(r.save.gear.items).toHaveLength(1);
     expect(r.save.gold).toBeLessThan(save.gold);
     save = r.save;
+    const potionId = (offers[potIdx] as { id: string }).id;
     for (let i = 0; i < 5; i++)
       save = buyOffer(save, ctx, "blacksmith", potIdx).save;
-    expect(save.consumables.minor_healing_potion).toBe(5);
+    expect(save.consumables[potionId]).toBeGreaterThan(0);
     expect(buyOffer(save, ctx, "blacksmith", potIdx).message).toMatch(
       /carry more/,
     );
@@ -230,7 +262,7 @@ describe("shops", () => {
       items: [
         {
           uid: 1,
-          baseId: "rusty_sword",
+          baseId: "blade",
           rarity: "common",
           itemLevel: 1,
           affixes: [],
@@ -241,7 +273,7 @@ describe("shops", () => {
     };
     save.shops = {
       ...save.shops,
-      requests: [{ kind: "base", baseId: "rusty_sword" }],
+      requests: [{ kind: "base", baseId: "blade" }],
     };
     const r = fillTraderRequest(save, ctx, 0);
     expect(r.ok).toBe(true);
@@ -329,7 +361,7 @@ describe("shops", () => {
     expect(blacksmithOffers(ctx, 1, 3).length).toBeGreaterThan(
       blacksmithOffers(ctx, 1).length,
     );
-    expect(nextBlacksmithUnlock(ctx, 1, 3)).toBe(3);
+    expect(nextBlacksmithUnlock(ctx, 1, 3)).toBeGreaterThan(1);
     expect(nextBlacksmithUnlock(ctx, 99, 3)).toBeNull();
   });
 

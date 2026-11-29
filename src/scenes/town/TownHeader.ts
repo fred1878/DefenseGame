@@ -18,6 +18,7 @@ import {
   readSafeInsets,
   TOWN_HEADER_ICON,
   TOWN_MENU_BUTTON,
+  TOWN_BOTTOM_BAR_H,
   TOWN_NIGHT_PLATE,
   TOWN_PURSE,
   TOWN_TOP_BAR_H,
@@ -45,7 +46,6 @@ import {
 } from "./townMenuButtons";
 
 const HUD_DEPTH = 150;
-const BOTTOM_BAR_H = 128;
 const GOLD_TEXT = "#F2C75C";
 const PARCHMENT = "#E8DCC0";
 /** Secondary status lines (wall, build) beside the night plate. */
@@ -107,7 +107,8 @@ function createNightPlate(scene: Phaser.Scene): (night: number) => void {
       .setDepth(HUD_DEPTH + 1);
   }
   // Text centre: the plate body sits under the 15 px crest slice, over the 6 px bottom rim.
-  const midY = P.y + 15 + (P.height - 21) / 2;
+  // Nudge 4 px down so the label and number sit optically in the box.
+  const midY = P.y + 15 + (P.height - 21) / 2 + 4;
   const label = scene.add
     .text(0, midY, "Night", hudText(scene, 17, NIGHT_LABEL))
     .setOrigin(0, 0.5)
@@ -142,8 +143,15 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
   // and every full-screen layer is costly under software-rendered WebGL.
   scene.cameras?.main?.setBackgroundColor(0x0e0d10);
   addHudBar(scene, TOWN_ISO_TEXTURE.topBar, 0, TOWN_TOP_BAR_H, 16, 32);
-  const bottomY = GAME.height - BOTTOM_BAR_H;
-  addHudBar(scene, TOWN_ISO_TEXTURE.bottomBar, bottomY, BOTTOM_BAR_H, 34, 16);
+  const bottomY = GAME.height - TOWN_BOTTOM_BAR_H;
+  addHudBar(
+    scene,
+    TOWN_ISO_TEXTURE.bottomBar,
+    bottomY,
+    TOWN_BOTTOM_BAR_H,
+    34,
+    16,
+  );
 
   const titleY = townTitleY();
   scene.add
@@ -250,6 +258,8 @@ export type TownHeaderButtons = {
   talentsButton: TouchButton;
   fullscreenButton: TouchButton;
   updateButton?: TouchButton;
+  /** Show (or hide) the unspent-vigil badge on the Talents button. */
+  setTalentVigils: (n: number) => void;
 };
 
 /** Debug cog, Talents / Gear menu buttons, fullscreen icon (+ native update icon). */
@@ -259,6 +269,8 @@ export function createTownHeaderButtons(
     onDebug: () => void;
     onGear: () => void;
     onTalents: () => void;
+    /** Unspent vigils to badge on the Talents button. */
+    vigils?: number;
   },
 ): TownHeaderButtons {
   const safe = readSafeInsets();
@@ -286,6 +298,41 @@ export function createTownHeaderButtons(
   });
   talentsButton.container.setData("testid", "town-talents");
 
+  // Unspent-vigil badge on the Talents crest, so a night's reward is visible
+  // without opening the screen.
+  const badge = scene.add.graphics();
+  const badgeText = scene.add
+    .text(
+      0,
+      0,
+      "",
+      uiTextStyle(scene, {
+        fontSize: "11px",
+        color: "#1A1410",
+        fontStyle: "bold",
+      }),
+    )
+    .setOrigin(0.5);
+  const badgeNode = scene.add.container(0, 0, [badge, badgeText]);
+  badgeNode.setPosition(
+    TOWN_MENU_BUTTON.talentsWidth / 2 - 8,
+    -TOWN_MENU_BUTTON.height / 2 + 7,
+  );
+  talentsButton.container.add(badgeNode);
+  const setTalentVigils = (n: number): void => {
+    const vigils = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    badgeNode.setVisible(vigils > 0);
+    badge.clear();
+    if (vigils <= 0) {
+      badgeText.setText("");
+      return;
+    }
+    badge.fillStyle(0xf2c75c, 1).fillCircle(0, 0, 9);
+    badge.lineStyle(1.5, 0x1a1410, 1).strokeCircle(0, 0, 9);
+    badgeText.setText(vigils > 9 ? "9+" : String(vigils));
+  };
+  setTalentVigils(handlers.vigils ?? 0);
+
   const fullscreenButton = createTownIconButton(scene, {
     pos: townFullscreenButtonPosition(),
     size: TOWN_HEADER_ICON,
@@ -303,6 +350,7 @@ export function createTownHeaderButtons(
     gearButton,
     talentsButton,
     fullscreenButton,
+    setTalentVigils,
     ...nativeButtons,
   };
 }

@@ -51,7 +51,7 @@ const MERGE_RULES: Record<
       { kind: "spellEcho", chancePct: 60, powerPct: 40 },
       { kind: "spellEcho", chancePct: 60, powerPct: 30 },
     ],
-    merged: [{ kind: "spellEcho", chancePct: 100, powerPct: 70 }],
+    merged: [{ kind: "spellEcho", chancePct: 99, powerPct: 70 }],
   },
   execute: {
     rows: [
@@ -189,16 +189,83 @@ describe("mergeMechanics", () => {
     expect(merged).toEqual([{ kind: "aegis", cooldownMs: 5000, charges: 3 }]);
   });
 
-  it("caps a summed spell-echo chance at 100%", () => {
+  it("caps a summed spell-echo chance at 99%", () => {
     const merged = mergeMechanics([
       { kind: "spellEcho", chancePct: 60, powerPct: 40 },
       { kind: "spellEcho", chancePct: 60, powerPct: 30 },
     ]);
     expect(merged[0]).toEqual({
       kind: "spellEcho",
-      chancePct: 100,
+      chancePct: 99,
       powerPct: 70,
     });
+  });
+
+  it("keeps each source's flurry and momentum as its own row", () => {
+    const merged = mergeMechanics([
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 3,
+        maxStacks: 4,
+        durationMs: 3000,
+        source: "7",
+      },
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 2,
+        maxStacks: 2,
+        durationMs: 5000,
+        source: "9",
+      },
+      {
+        kind: "momentum",
+        perStackPct: 4,
+        maxStacks: 5,
+        durationMs: 4000,
+        source: "7",
+      },
+      {
+        kind: "momentum",
+        perStackPct: 1,
+        maxStacks: 3,
+        durationMs: 2000,
+        source: "9",
+      },
+    ]);
+    expect(merged).toEqual([
+      {
+        kind: "momentum",
+        perStackPct: 4,
+        maxStacks: 5,
+        durationMs: 4000,
+        source: "7",
+      },
+      {
+        kind: "momentum",
+        perStackPct: 1,
+        maxStacks: 3,
+        durationMs: 2000,
+        source: "9",
+      },
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 3,
+        maxStacks: 4,
+        durationMs: 3000,
+        source: "7",
+      },
+      {
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 2,
+        maxStacks: 2,
+        durationMs: 5000,
+        source: "9",
+      },
+    ]);
   });
 });
 
@@ -248,27 +315,143 @@ describe("GearMechanicsRuntime", () => {
     expect(rt.attackSpeedBonus).toBe(0);
   });
 
-  it("merges talent stack defs into the same buffs as the items", () => {
+  it("stacks an item's flurry and a talent's flurry on separate timers", () => {
     const rt = new GearMechanicsRuntime();
     rt.configure([flurry], null, [
-      { id: "flurryMelee", perStackPct: 2, maxStacks: 5, durationMs: 4000 },
+      {
+        id: "flurryMelee@talent",
+        perStackPct: 2,
+        maxStacks: 5,
+        durationMs: 4000,
+        trigger: "meleeHit",
+      },
     ]);
     rt.weaponHit(0, "melee");
-    expect(rt.buffStacks("flurryMelee", 0)).toBe(1);
-    // 5% from the item, 2% from the talent, on one shared stack.
+    rt.weaponHit(100, "melee");
+    expect(rt.buffStacks("flurryMelee", 100)).toBe(2);
+    expect(rt.buffStacks("flurryMelee@talent", 100)).toBe(2);
+    // 2 stacks of 5% from the item, 2 of 2% from the talent.
+    expect(rt.attackSpeedBonus).toBe(14);
+    // The item's 1 s window lapses first; the talent's 4 s stacks stay.
+    expect(rt.tick(1200)).toBe(true);
+    expect(rt.buffStacks("flurryMelee", 1200)).toBe(0);
+    expect(rt.attackSpeedBonus).toBe(4);
+  });
+
+  it("keeps two items' flurry on their own stacks and timers", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        { ...flurry, source: "7" },
+        {
+          ...flurry,
+          perStackPct: 2,
+          maxStacks: 2,
+          durationMs: 5000,
+          source: "9",
+        },
+      ],
+      null,
+    );
+    rt.weaponHit(0, "melee");
+    expect(rt.buffStacks("flurryMelee@7", 0)).toBe(1);
+    expect(rt.buffStacks("flurryMelee@9", 0)).toBe(1);
     expect(rt.attackSpeedBonus).toBe(7);
+    rt.tick(1000);
+    expect(rt.buffStacks("flurryMelee@7", 1000)).toBe(0);
+    expect(rt.buffStacks("flurryMelee@9", 1000)).toBe(1);
+    expect(rt.attackSpeedBonus).toBe(2);
+  });
+
+  it("keeps two momentum sources on their own stacks and timers", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "momentum",
+          perStackPct: 3,
+          maxStacks: 5,
+          durationMs: 2000,
+          source: "7",
+        },
+        {
+          kind: "momentum",
+          perStackPct: 1,
+          maxStacks: 2,
+          durationMs: 6000,
+          source: "9",
+        },
+      ],
+      null,
+    );
+    rt.enemyKilled(0);
+    rt.enemyKilled(1000);
+    expect(rt.attackSpeedBonus).toBe(8);
+    // Only the short source's stacks lapse; the long one keeps its own two.
+    rt.tick(3100);
+    expect(rt.attackSpeedBonus).toBe(2);
   });
 
   it("banks a talent-only momentum buff on kills", () => {
     const rt = new GearMechanicsRuntime();
     rt.configure([], null, [
-      { id: "momentum", perStackPct: 3, maxStacks: 5, durationMs: 6000 },
+      {
+        id: "momentum@talent",
+        perStackPct: 3,
+        maxStacks: 5,
+        durationMs: 6000,
+        trigger: "kill",
+      },
     ]);
     rt.enemyKilled(0);
     rt.enemyKilled(100);
     expect(rt.attackSpeedBonus).toBe(6);
     expect(rt.tick(6101)).toBe(true);
     expect(rt.attackSpeedBonus).toBe(0);
+  });
+
+  it("runs two active abilities on independent cooldowns", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [],
+      [
+        {
+          id: "rally",
+          name: "Rally",
+          cooldownMs: 25000,
+          effect: {
+            kind: "rally",
+            healPct: 12,
+            attackSpeedPct: 25,
+            durationMs: 6000,
+          },
+        },
+        {
+          id: "second_wind",
+          name: "Second Wind",
+          cooldownMs: 10000,
+          effect: {
+            kind: "rally",
+            healPct: 10,
+            attackSpeedPct: 10,
+            durationMs: 2000,
+          },
+        },
+      ],
+    );
+    expect(rt.activeAbilities.map((a) => a.id)).toEqual([
+      "rally",
+      "second_wind",
+    ]);
+    const player = target("player");
+    player.hp = 50;
+    expect(rt.useActive(0, player, "rally")?.healed).toBe(12);
+    expect(rt.useActive(0, player, "second_wind")?.healed).toBe(10);
+    expect(rt.activeCooldownRemaining(0, "rally")).toBe(25000);
+    expect(rt.activeCooldownRemaining(0, "second_wind")).toBe(10000);
+    expect(rt.useActive(0, player, "rally")).toBeNull();
+    expect(rt.useActive(0, player, "second_wind")).toBeNull();
+    expect(rt.attackSpeedBonus).toBe(35);
   });
 
   it("gives the spent charge back after one cooldown", () => {
@@ -369,21 +552,28 @@ describe("GearMechanicsRuntime", () => {
     expect(rt.damageDealtMult(low)).toBeCloseTo(1.68);
     expect(rt.damageDealtMult(target("player"))).toBe(1);
     expect(rt.damageDealtMult(low, "thorns")).toBe(1);
+    // Fortify structures never get gear bonuses.
+    expect(rt.damageDealtMult(low, "structure")).toBe(1);
   });
 
   it("rally heals, buffs attack speed, then waits for its cooldown", () => {
     const rt = new GearMechanicsRuntime();
-    rt.configure([], {
-      id: "rally",
-      name: "Rally",
-      cooldownMs: 25000,
-      effect: {
-        kind: "rally",
-        healPct: 12,
-        attackSpeedPct: 25,
-        durationMs: 6000,
-      },
-    });
+    rt.configure(
+      [],
+      [
+        {
+          id: "rally",
+          name: "Rally",
+          cooldownMs: 25000,
+          effect: {
+            kind: "rally",
+            healPct: 12,
+            attackSpeedPct: 25,
+            durationMs: 6000,
+          },
+        },
+      ],
+    );
     const player = target("player");
     player.hp = 50;
     expect(rt.useActive(0, player)?.healed).toBe(12);

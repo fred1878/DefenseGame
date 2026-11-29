@@ -75,6 +75,10 @@ export function setupDefenseCameraRig(
   const registerUi = (go: Phaser.GameObjects.GameObject): void => {
     if (isInDefenseWorldLayer(go, worldLayer)) {
       worldLayer.remove(go);
+      // Leaving a Layer clears `displayList` without re-adding the object to the
+      // scene, so it would never render (the FPS readout and potion toasts were
+      // invisible this way). Put it back on the scene's own display list.
+      scene.sys.displayList.add(go);
     }
     worldCamera.ignore(go);
   };

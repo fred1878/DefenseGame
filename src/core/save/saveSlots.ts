@@ -160,6 +160,11 @@ export function writeSaveSlot(
   };
 }
 
+/** True when a slot holds a save written by a newer build (kept in storage). */
+export function slotHasNewerVersion(index: number): boolean {
+  return isNewerVersionSlot(slotView(index));
+}
+
 export function deleteSaveSlot(index: number): void {
   if (typeof localStorage === "undefined") return;
   localStorage.removeItem(saveSlotStorageKey(index));

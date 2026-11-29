@@ -3,6 +3,7 @@ import { createDefaultAutoCastSpellIds } from "../../content/spellBarAutoCast";
 import { createDefaultSpellBarSlots } from "../../content/spells";
 import type { DataStore, WaveDef } from "../../core/data/DataStore";
 import type { SaveGame } from "../../core/save/saveTypes";
+import type { DefenseLayoutRef } from "../../structures/structureTypes";
 import {
   type EndlessRunSelection,
   readDefenseRunMode,
@@ -18,6 +19,8 @@ export type DefenseRunSetup = {
   wave: WaveDef | undefined;
   /** Gold paid for winning (0 for endless / wave planner / no wave data). */
   rewardGold: number;
+  /** Structures the run starts with (debug runs use a throw-away full-HP copy). */
+  layout: DefenseLayoutRef;
 };
 
 /** Resolve run mode (campaign night, endless, wave planner) at `DefenseScene.create`. */
@@ -35,6 +38,7 @@ export function resolveDefenseRunSetup(
       endlessInfiniteHp: runMode.infiniteHp === true,
       wave: undefined,
       rewardGold: 0,
+      layout: runMode.layout ?? { kind: "base" },
     };
   }
   if (runMode.kind === "wavePlanner") {
@@ -45,6 +49,7 @@ export function resolveDefenseRunSetup(
       endlessInfiniteHp: false,
       wave: { rewardGold: 0, groups: runMode.groups },
       rewardGold: 0,
+      layout: runMode.layout ?? { kind: "base" },
     };
   }
   const wave = store.getWaveForNight(night);
@@ -55,6 +60,7 @@ export function resolveDefenseRunSetup(
     endlessInfiniteHp: false,
     wave,
     rewardGold: wave?.rewardGold ?? 0,
+    layout: { kind: "base" },
   };
 }
 

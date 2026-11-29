@@ -1,4 +1,8 @@
-import { ConfigLoadError, requireFiniteNumber } from "./configValidation";
+import {
+  ConfigLoadError,
+  optionalFiniteNumber,
+  requireFiniteNumber,
+} from "./configValidation";
 import {
   MELEE_CHASE_STANDOFF_BEHAVIORS,
   resolveEnemyCombat,
@@ -20,7 +24,11 @@ export const ENEMY_ROW_BOOT_KEYS = [
   "combat",
 ] as const;
 
-export const ENEMY_ROW_OPTIONAL_BOOT_KEYS = ["displayName"] as const;
+export const ENEMY_ROW_OPTIONAL_BOOT_KEYS = [
+  "displayName",
+  "breachDetourCells",
+  "structureDamageMul",
+] as const;
 
 export type EnemyDefInput = {
   hp?: number;
@@ -32,6 +40,8 @@ export type EnemyDefInput = {
   behavior: string;
   textureKey: string;
   displayName?: string;
+  breachDetourCells?: number;
+  structureDamageMul?: number;
   combat?: EnemyCombatPartial;
 };
 
@@ -78,7 +88,23 @@ export function normalizeEnemyRow(id: string, raw: EnemyDefInput): EnemyDef {
   if (challengeRating < 0) {
     throw new ConfigLoadError(`Invalid number at ${path}.challengeRating`);
   }
+  const breachDetourCells = optionalFiniteNumber(
+    raw.breachDetourCells,
+    `${path}.breachDetourCells`,
+  );
+  if (breachDetourCells !== undefined && breachDetourCells < 0) {
+    throw new ConfigLoadError(`Invalid number at ${path}.breachDetourCells`);
+  }
+  const structureDamageMul = optionalFiniteNumber(
+    raw.structureDamageMul,
+    `${path}.structureDamageMul`,
+  );
+  if (structureDamageMul !== undefined && !(structureDamageMul > 0)) {
+    throw new ConfigLoadError(`Invalid number at ${path}.structureDamageMul`);
+  }
   return {
+    ...(breachDetourCells === undefined ? {} : { breachDetourCells }),
+    ...(structureDamageMul === undefined ? {} : { structureDamageMul }),
     hp: requireFiniteNumber(raw.hp, `${path}.hp`),
     speedWu: requireFiniteNumber(raw.speedWu, `${path}.speedWu`),
     damage: requireFiniteNumber(raw.damage, `${path}.damage`),

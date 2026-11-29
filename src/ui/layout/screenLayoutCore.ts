@@ -47,9 +47,12 @@ export function readSafeInsets(): SafeInsets {
   return insets;
 }
 
-/** Top HUD band height (text lines + minimap clearance). */
+/**
+ * Top HUD band height: crest / title row, wall + hero bars and the night
+ * progress row (mockup `defense-hud.html`, ~159 px visible on 540×1200).
+ */
 export function hudBandHeight(safeTop = 0): number {
-  return scaleUiY(96) + safeTop;
+  return scaleUiY(122) + safeTop;
 }
 
 /** Align Phaser FIT parent with the visible viewport (mobile URL bar / dynamic island). */

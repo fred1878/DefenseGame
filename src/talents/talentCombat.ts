@@ -10,8 +10,8 @@ import { emptyAbilities, type TalentAbilities } from "./talentLogic";
  *
  * Flurry and momentum are *not* here: they are stacking buffs, so they ride the
  * shared `StackBuffs` runtime that gear mechanics use. `talentStackBuffDefs`
- * hands their defs to `gearRuntime`, where they merge with item stacks of the
- * same id and stack on the same weapon hit / kill.
+ * hands their defs to `gearRuntime`; the ids are source-scoped, so a talent's
+ * flurry keeps its own stacks and timer next to every item's flurry.
  */
 let abilities: TalentAbilities = emptyAbilities();
 /** When each recent melee hit landed, oldest first (wide-arc stacks). */
@@ -99,25 +99,27 @@ export function talentCombatAbilities(): TalentAbilities {
 
 /**
  * Stack buffs the learned talents grant, in the gear-mechanic vocabulary so
- * both sources share one runtime (`StackBuffs` merges the ids). Blade's flurry
- * is melee only, so it merges with melee item flurry and never with a shot's.
+ * both sources share one runtime (`StackBuffs`). Blade's flurry is melee only,
+ * and its `@talent` source keeps it out of every item's melee flurry buff.
  */
 export function talentStackBuffDefs(learned: TalentAbilities): StackBuffDef[] {
   const defs: StackBuffDef[] = [];
   if (learned.flurry) {
     defs.push({
-      id: "flurryMelee",
+      id: "flurryMelee@talent",
       perStackPct: learned.flurry.pctPerStack,
       maxStacks: learned.flurry.maxStacks,
       durationMs: learned.flurry.ms,
+      trigger: "meleeHit",
     });
   }
   if (learned.momentum) {
     defs.push({
-      id: "momentum",
+      id: "momentum@talent",
       perStackPct: learned.momentum.pctPerStack,
       maxStacks: learned.momentum.maxStacks,
       durationMs: learned.momentum.ms,
+      trigger: "kill",
     });
   }
   return defs;

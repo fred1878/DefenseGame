@@ -1,4 +1,5 @@
 import {
+  type BreachPathOptions,
   cellBlockedByMask,
   cellToWorldCenter,
   markPeerBlockedCells,
@@ -17,6 +18,11 @@ export type PathFindResult = {
   path: PathPoint[];
   /** False when A* exhausts without reaching the goal cell (fallback points at nearest walkable to goal). */
   reachedGoal: boolean;
+  /**
+   * Breach-aware paths only: the structure (`breakId`, 1-based) the path
+   * crosses first. Absent when the path crosses no structure.
+   */
+  firstBreakId?: number;
 };
 
 const NEIGHBORS = [
@@ -128,6 +134,7 @@ function relaxNeighbors(
   goalCol: number,
   goalRow: number,
   isBlocked: (col: number, row: number) => boolean,
+  breach?: BreachPathOptions,
 ): void {
   const col = current % grid.cols;
   const row = (current - col) / grid.cols;
@@ -142,7 +149,24 @@ function relaxNeighbors(
     }
     const neighbor = nr * grid.cols + nc;
     const gNei = s.gScore[neighbor]!;
-    const tentative = gCur + (diagonal ? DIAGONAL_COST : 1);
+    let stepCost = diagonal ? DIAGONAL_COST : 1;
+    if (breach && grid.breakId) {
+      const id = grid.breakId[neighbor]!;
+      // The bash price is paid once, on the step that enters a structure's
+      // blocked cells; moving on inside the same structure costs nothing extra.
+      if (
+        id !== 0 &&
+        grid.blocked[neighbor] === 1 &&
+        !(grid.breakId[current] === id && grid.blocked[current] === 1)
+      ) {
+        const extra = breach.extraCost[id] ?? 0;
+        stepCost +=
+          id === breach.committedId
+            ? extra * (breach.committedFactor ?? 1)
+            : extra;
+      }
+    }
+    const tentative = gCur + stepCost;
     if (tentative >= gNei) continue;
     touchCell(s, neighbor);
     s.gScore[neighbor] = tentative;
@@ -169,6 +193,23 @@ function buildPath(grid: NavGrid, s: NavScratch, goalIdx: number): PathPoint[] {
   return path;
 }
 
+/** Record the first structure cell (from the start) on the path ending at `goalIdx`. */
+function markFirstBreak(
+  grid: NavGrid,
+  s: NavScratch,
+  goalIdx: number,
+  result: PathFindResult,
+): void {
+  const ids = grid.breakId;
+  if (!ids) return;
+  // Walk goal -> start; the last structure cell seen is the first one on the way.
+  for (let idx = goalIdx; idx !== -1; idx = s.cameFrom[idx]!) {
+    if (ids[idx] !== 0 && grid.blocked[idx] === 1) {
+      result.firstBreakId = ids[idx]!;
+    }
+  }
+}
+
 export function findPath(
   grid: NavGrid,
   startX: number,
@@ -177,6 +218,7 @@ export function findPath(
   goalY: number,
   peerAgents?: readonly NavPeerAgent[],
   agentClearancePx?: number,
+  breach?: BreachPathOptions,
 ): PathFindResult {
   const startCell = worldToCell(grid, startX, startY);
   const goalCell = worldToCell(grid, goalX, goalY);
@@ -191,8 +233,12 @@ export function findPath(
     agentClearancePx ?? grid.clearancePx,
     s,
   );
+  // A breach profile lets the path cross structure cells (at a price): only
+  // rocks and peers block. Without one, structures are walls like rocks.
+  const breachMask = breach && grid.staticBlocked ? grid.staticBlocked : null;
+  const mask = breachMask ?? grid.blocked;
   const isBlocked = (col: number, row: number): boolean =>
-    cellBlockedByMask(grid, col, row, s);
+    cellBlockedByMask(grid, col, row, s, mask);
 
   const start = nearestWalkableWhere(
     grid,
@@ -218,9 +264,14 @@ export function findPath(
   while (s.heapLength > 0) {
     const current = heapPop(s);
     if (current === goalIdx) {
-      return { path: buildPath(grid, s, current), reachedGoal: true };
+      const result: PathFindResult = {
+        path: buildPath(grid, s, current),
+        reachedGoal: true,
+      };
+      if (breachMask) markFirstBreak(grid, s, current, result);
+      return result;
     }
-    relaxNeighbors(grid, s, current, goal.col, goal.row, isBlocked);
+    relaxNeighbors(grid, s, current, goal.col, goal.row, isBlocked, breach);
   }
 
   const goalWorld = cellToWorldCenter(grid, goal.col, goal.row);

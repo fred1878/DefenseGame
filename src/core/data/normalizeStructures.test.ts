@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import raw from "../../../public/data/structures.json";
+import { STRUCTURE_TYPE_IDS } from "../../structures/structureTypes";
+import { normalizeStructures } from "./normalizeStructures";
+
+type TypeRaw = { solid: boolean; w: number; levels: Array<{ hp: number }> };
+type Raw = {
+  breach: Record<string, unknown>;
+  types: Record<string, TypeRaw>;
+  buildRowMin: number;
+  maxStructuresByYardLevel: number[];
+};
+const clone = () => JSON.parse(JSON.stringify(raw)) as Raw;
+const type = (r: Raw, id: string): TypeRaw => r.types[id] as TypeRaw;
+
+describe("normalizeStructures", () => {
+  it("accepts the shipped file", () => {
+    const cfg = normalizeStructures(raw);
+    for (const id of STRUCTURE_TYPE_IDS) {
+      expect(cfg.types[id].levels).toHaveLength(3);
+    }
+    expect(cfg.types.palisade.solid).toBe(true);
+    expect(cfg.types.spike_trap.solid).toBe(false);
+    expect(cfg.breach.defaultDetourCells).toBeGreaterThan(0);
+  });
+
+  it("level stats rise with tier for every type", () => {
+    const cfg = normalizeStructures(raw);
+    for (const id of STRUCTURE_TYPE_IDS) {
+      const [a, b, c] = cfg.types[id].levels;
+      expect(a!.hp).toBeLessThanOrEqual(b!.hp);
+      expect(b!.hp).toBeLessThanOrEqual(c!.hp);
+      expect((a!.damage ?? 0) <= (c!.damage ?? 0)).toBe(true);
+    }
+  });
+
+  it("rejects missing or bad values with the JSON path", () => {
+    expect(() => normalizeStructures({})).toThrow(/structures\./);
+    const a = clone();
+    delete a.breach.detourScale;
+    expect(() => normalizeStructures(a)).toThrow(/breach\.detourScale/);
+    const b = clone();
+    type(b, "palisade").levels[0]!.hp = 0;
+    expect(() => normalizeStructures(b)).toThrow(/palisade\.levels\[0\]\.hp/);
+    const c = clone();
+    type(c, "palisade").levels.pop();
+    expect(() => normalizeStructures(c)).toThrow(/levels/);
+    const d = clone();
+    delete d.types.ballista;
+    expect(() => normalizeStructures(d)).toThrow(/ballista/);
+    const e = clone();
+    e.types.sawblade = type(e, "palisade");
+    expect(() => normalizeStructures(e)).toThrow(/sawblade/);
+    const f = clone();
+    f.breach.hysteresis = 1.5;
+    expect(() => normalizeStructures(f)).toThrow(/hysteresis/);
+    const i = clone();
+    i.buildRowMin = 20;
+    expect(() => normalizeStructures(i)).toThrow(/inverted/);
+    const g = clone();
+    g.maxStructuresByYardLevel = [1, 2];
+    expect(() => normalizeStructures(g)).toThrow(/maxStructuresByYardLevel/);
+    const h = clone();
+    type(h, "palisade").w = 1.5;
+    expect(() => normalizeStructures(h)).toThrow(/whole tiles/);
+  });
+
+  it("traps may have zero hp, solid types may not", () => {
+    const a = clone();
+    expect(() => normalizeStructures(a)).not.toThrow();
+    type(a, "spike_trap").levels[0]!.hp = 0;
+    expect(() => normalizeStructures(a)).not.toThrow();
+    type(a, "spike_trap").solid = true;
+    expect(() => normalizeStructures(a)).toThrow(/hp > 0/);
+  });
+
+  it("rejects each remaining range and ordering rule", () => {
+    const a = clone();
+    a.breach.committedDiscount = 0;
+    expect(() => normalizeStructures(a)).toThrow(/committedDiscount/);
+    const b = clone();
+    b.breach.defaultDetourCells = 99;
+    b.breach.maxDetourCells = 1;
+    expect(() => normalizeStructures(b)).toThrow(/maxDetourCells/);
+    const c = clone() as Raw & { tierByYardLevel: number[] };
+    c.tierByYardLevel = [1, 2, 4];
+    expect(() => normalizeStructures(c)).toThrow(/tier 1\.\.3/);
+    const d = clone();
+    d.breach.stallBreachMs = -1;
+    expect(() => normalizeStructures(d)).toThrow(/stallBreachMs/);
+    const e = clone();
+    type(e, "palisade").levels[0]!.hp = -5;
+    expect(() => normalizeStructures(e)).toThrow(/hp/);
+    const f = clone();
+    (f as Raw & { buildRowMinYard3: number }).buildRowMinYard3 = 99;
+    expect(() => normalizeStructures(f)).toThrow(/inverted/);
+  });
+});

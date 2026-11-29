@@ -11,6 +11,7 @@ import type { SpellGroundAoeTelegraph } from "../../combat/fx/SpellGroundAoeTele
 import type { SpellGroundZone } from "../../combat/rules/spellGroundZone";
 import type { SpellEnemyTarget } from "../../combat/rules/SpellEffects";
 import type { DefenseObstacleRect } from "../../config/defense";
+import type { DefenseStructures } from "./DefenseStructures";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { FocusTapFlash } from "../../debug/TouchInputDebugDraw";
@@ -89,7 +90,10 @@ export class DefenseRunState
   castBar!: CastBar;
   groundReticle!: GroundTargetReticle;
   obstacleGroup!: Phaser.Physics.Arcade.StaticGroup;
+  /** Rocks + live solid structure footprints (player push-out, debug draw). */
   obstacleBlockers: DefenseObstacleRect[] = [];
+  /** Fortify structures for this run (null when the layout is empty). */
+  structures: DefenseStructures | null = null;
 
   // Combat entities.
   enemies: EnemyInstance[] = [];

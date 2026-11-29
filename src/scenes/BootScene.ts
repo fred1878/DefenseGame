@@ -7,7 +7,8 @@ import {
 import { DataStore } from "../core/data/DataStore";
 import { getDebugFlags } from "../debug/DebugState";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
-import { loadSave, persistSave } from "../core/save/saveRepository";
+import { loadSave } from "../core/save/saveRepository";
+import { saveProgress } from "../core/save/autoSave";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { publishE2E } from "../e2e/e2eGlobal";
 import { isE2EEnabled } from "../e2e/e2eMode";
@@ -61,7 +62,7 @@ export class BootScene extends Phaser.Scene {
     getDebugFlags(this.registry);
     applyPixelRenderDebugSettings(this.game);
     const save = loadSave();
-    persistSave(save);
+    saveProgress(save);
     applySaveLoadout(save);
     setDataStore(this.registry, store);
     setSave(this.registry, save);

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import buildingsRaw from "../../../public/data/buildings.json";
 import { normalizeLoot } from "../../core/data/normalizeLoot";
 import { sellValue } from "../../gear/itemStats";
 import { blacksmithOffers, offerPrice } from "../../gear/shops";
@@ -7,8 +6,9 @@ import { gearFixture } from "../../test/gearFixture";
 import {
   inventoryPanelCtx,
   owned,
+  panelBuildings,
   panelSave,
-  shippedShopCtx,
+  panelShopCtx,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
 import {
@@ -91,14 +91,14 @@ describe("gearPanelLogic lists", () => {
     const save = panelSave(1);
     save.consumables = { minor_healing_potion: 2 };
     const entries = shopEntries(smith, save);
-    expect(entries).toHaveLength(blacksmithOffers(shippedShopCtx, 1).length);
+    expect(entries).toHaveLength(blacksmithOffers(panelShopCtx, 1).length);
     const pot = entries.find(
       (e) => e.kind === "consumable" && e.def.id === "minor_healing_potion",
     );
     expect(pot).toMatchObject({ count: 2, qty: null });
-    const offer = blacksmithOffers(shippedShopCtx, 1)[0]!;
+    const offer = blacksmithOffers(panelShopCtx, 1)[0]!;
     expect(entries[0]!.price).toBe(
-      offerPrice(shippedShopCtx, "blacksmith", offer),
+      offerPrice(panelShopCtx, "blacksmith", offer),
     );
     expect(shopEntries(inventoryPanelCtx, save)).toEqual([]);
     // Rows whose data is gone are skipped.
@@ -275,7 +275,7 @@ describe("gearPanelLogic reducer", () => {
   });
 
   it("upgrades and rerolls through the reducer at data prices", () => {
-    const costs = buildingsRaw.trader.costByLevel;
+    const costs = panelBuildings.trader.costByLevel;
     const s = panelSave(2, 1000);
     const state = createGearPanelState("shop");
     expect(
@@ -298,7 +298,7 @@ describe("gearPanelLogic reducer", () => {
     // Default rng when none is given.
     const noRng: GearPanelContext = {
       ...trader,
-      shop: { id: "trader", ctx: shippedShopCtx, buildings: buildingsRaw },
+      shop: { id: "trader", ctx: panelShopCtx, buildings: panelBuildings },
     };
     const d = reduceGearPanel(noRng, s, state, { type: "upgradeShop" });
     expect(

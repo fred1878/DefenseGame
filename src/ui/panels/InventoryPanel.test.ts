@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   inventoryPanelCtx,
   owned,
+  panelLoot,
   panelSave,
 } from "../../test/gearPanelFixture";
 import { openPanel } from "../../test/panelHarness";
@@ -24,7 +25,9 @@ describe("InventoryPanel", () => {
     expect(ids.filter((i) => i.startsWith("inv-bag-"))).toEqual([]);
     expect(ids).not.toContain("inv-equip");
     expect(ids).not.toContain("inv-sell");
-    expect(h.texts().join("\n")).toMatch(/Night 1 · 0\/40 items in bag/);
+    expect(h.texts().join("\n")).toContain(
+      `Night 1 · 0/${panelLoot.inventoryCapacity} items in bag`,
+    );
   });
 
   it("selects, equips, unequips and sells", () => {

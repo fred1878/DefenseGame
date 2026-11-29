@@ -24,6 +24,53 @@ export type NavGrid = {
   solidBlocked: Uint8Array;
   /** Inflate static obstacles + peer-agent exclusion radius (world px). */
   clearancePx: number;
+  /**
+   * Only present when the grid was built with structures: inflated *rock*
+   * cells without the structure cells. `blocked` still includes structures, so
+   * callers that pass no breach profile see a structure as a wall.
+   */
+  staticBlocked?: Uint8Array;
+  /**
+   * Structure covering each inflated cell as index + 1 into the `structures`
+   * list the grid was built from (0 = none). Nearest structure wins an overlap.
+   */
+  breakId?: Uint16Array;
+  /** Breach cost source for the scene (set after the build; see `NavBreach`). */
+  breach?: NavBreach;
+};
+
+/** A solid structure footprint (world px, centre + size) the nav grid can breach. */
+export type NavStructureRect = { x: number; y: number; w: number; h: number };
+
+/**
+ * Per-profile extra step cost, indexed by `breakId` (index 0 unused). An
+ * enemy path may cross structure cells at `1 + extraCost[breakId]` per step
+ * instead of treating them as walls.
+ */
+export type BreachProfile = {
+  extraCost: Float32Array;
+};
+
+/**
+ * A profile plus the structure this enemy is already committed to: its extra
+ * cost is multiplied by `committedFactor` (< 1) so the enemy only switches
+ * target when an alternative is clearly cheaper (hysteresis / sunk cost).
+ */
+export type BreachPathOptions = BreachProfile & {
+  committedId?: number | undefined;
+  committedFactor?: number | undefined;
+};
+
+/** What the scene supplies so `replanEnemyPath` can build a per-enemy breach profile. */
+export type NavBreach = {
+  /** `uid` per `breakId - 1`; null once that structure fell. */
+  uids: readonly (string | null)[];
+  /** Profile for an enemy def id; undefined = no breaching (walls stay walls). */
+  profileFor: (defId: string) => BreachProfile | undefined;
+  /** Cost multiplier on the structure an enemy is already committed to (< 1 = sticky). */
+  hysteresis: number;
+  /** Same, while the enemy is mid-swing on it. */
+  committedDiscount: number;
 };
 
 /**
@@ -148,16 +195,43 @@ export function markPeerBlockedCells(
   }
 }
 
-/** `cellBlocked` against the static grid plus this call's peer mask. */
+/**
+ * `cellBlocked` against a static mask (default `grid.blocked`; breach paths
+ * pass `staticBlocked`) plus this call's peer mask.
+ */
 export function cellBlockedByMask(
   grid: NavGrid,
   col: number,
   row: number,
   s: NavScratch,
+  mask: Uint8Array = grid.blocked,
 ): boolean {
   if (col < 0 || row < 0 || col >= grid.cols || row >= grid.rows) return true;
   const idx = row * grid.cols + col;
-  return grid.blocked[idx] === 1 || s.peerBlocked[idx] === s.stamp;
+  return mask[idx] === 1 || s.peerBlocked[idx] === s.stamp;
+}
+
+/** Nearest point of a centre+size rect to (x, y) (the point itself when inside). */
+export function nearestPointOnRect(
+  rect: NavStructureRect,
+  x: number,
+  y: number,
+): { x: number; y: number } {
+  return {
+    x: Math.max(rect.x - rect.w / 2, Math.min(x, rect.x + rect.w / 2)),
+    y: Math.max(rect.y - rect.h / 2, Math.min(y, rect.y + rect.h / 2)),
+  };
+}
+
+/** Distance from a point to a centre+size rect (0 inside it). */
+export function pointRectDistance(
+  x: number,
+  y: number,
+  rect: NavStructureRect,
+): number {
+  const dx = Math.max(Math.abs(x - rect.x) - rect.w / 2, 0);
+  const dy = Math.max(Math.abs(y - rect.y) - rect.h / 2, 0);
+  return Math.hypot(dx, dy);
 }
 
 function cellIndex(grid: NavGrid, col: number, row: number): number {
@@ -166,7 +240,7 @@ function cellIndex(grid: NavGrid, col: number, row: number): number {
 
 function inflateObstaclesInto(
   target: Uint8Array,
-  obstacles: readonly DefenseObstacleRect[],
+  obstacles: readonly NavStructureRect[],
   clearancePx: number,
   cols: number,
   rows: number,
@@ -191,11 +265,59 @@ function inflateObstaclesInto(
   }
 }
 
+/** Mark `breakId` on cells the inflated structure covers; the nearest structure wins. */
+function stampBreakIds(
+  breakId: Uint16Array,
+  breakDist: Float32Array,
+  id: number,
+  rect: NavStructureRect,
+  clearancePx: number,
+  cols: number,
+  rows: number,
+  minX: number,
+  minY: number,
+  cellSize: number,
+): void {
+  const left = rect.x - rect.w / 2;
+  const right = rect.x + rect.w / 2;
+  const top = rect.y - rect.h / 2;
+  const bottom = rect.y + rect.h / 2;
+  const c0 = Math.max(0, Math.floor((left - clearancePx - minX) / cellSize));
+  const c1 = Math.min(
+    cols - 1,
+    Math.floor((right + clearancePx - minX) / cellSize),
+  );
+  const r0 = Math.max(0, Math.floor((top - clearancePx - minY) / cellSize));
+  const r1 = Math.min(
+    rows - 1,
+    Math.floor((bottom + clearancePx - minY) / cellSize),
+  );
+  for (let r = r0; r <= r1; r++) {
+    const cy = minY + (r + 0.5) * cellSize;
+    for (let c = c0; c <= c1; c++) {
+      const cx = minX + (c + 0.5) * cellSize;
+      const d = pointRectDistance(cx, cy, rect);
+      const idx = r * cols + c;
+      if (breakId[idx] === 0 || d < breakDist[idx]!) {
+        breakId[idx] = id;
+        breakDist[idx] = d;
+      }
+    }
+  }
+}
+
+/**
+ * Build the nav grid. `structures` (optional) are solid, destructible
+ * footprints: they block like rocks (`blocked`, `solidBlocked`) but are also
+ * remembered per cell (`breakId`) so a breach-aware path can cross them. A
+ * `null` entry keeps the index of a structure that already fell.
+ */
 export function buildNavGrid(
   obstacles: readonly DefenseObstacleRect[],
   cellSize = 40,
   clearancePx = 0,
   registry?: Phaser.Data.DataManager,
+  structures?: readonly (NavStructureRect | null)[],
 ): NavGrid {
   const halfW = defenseHalfWidth(registry);
   const halfH = defenseHalfHeight(registry);
@@ -227,7 +349,7 @@ export function buildNavGrid(
     cellSize,
   );
 
-  return {
+  const grid: NavGrid = {
     cellSize,
     cols,
     rows,
@@ -237,6 +359,48 @@ export function buildNavGrid(
     solidBlocked,
     clearancePx,
   };
+  if (!structures) return grid;
+
+  grid.staticBlocked = blocked.slice();
+  const breakId = new Uint16Array(cols * rows);
+  const breakDist = new Float32Array(cols * rows);
+  structures.forEach((rect, i) => {
+    if (!rect) return;
+    inflateObstaclesInto(
+      blocked,
+      [rect],
+      clearancePx,
+      cols,
+      rows,
+      minX,
+      minY,
+      cellSize,
+    );
+    inflateObstaclesInto(
+      solidBlocked,
+      [rect],
+      0,
+      cols,
+      rows,
+      minX,
+      minY,
+      cellSize,
+    );
+    stampBreakIds(
+      breakId,
+      breakDist,
+      i + 1,
+      rect,
+      clearancePx,
+      cols,
+      rows,
+      minX,
+      minY,
+      cellSize,
+    );
+  });
+  grid.breakId = breakId;
+  return grid;
 }
 
 export function worldToCell(

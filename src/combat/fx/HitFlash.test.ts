@@ -1,6 +1,4 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { describe, expect, it, vi, beforeAll } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import Phaser from "phaser";
 import { applyHitFlashConfig } from "../../config/hitFlash";
 import { normalizeHitFlash } from "../../core/data/normalizeHitFlash";
@@ -11,6 +9,50 @@ import {
   hitFlashTintFor,
   reapplySpriteHitFlashIfActive,
 } from "./HitFlash";
+
+/** Inline `hit-flash.json` for these tests (not the shipped file). */
+function hitFlashFixtureRaw(): Record<string, unknown> {
+  return {
+    durationMs: 200,
+    flavors: {
+      physical: {
+        tint: 0xffffff,
+        mode: "fill",
+        peakAlpha: 1,
+        colorFade: false,
+        alphaFade: true,
+      },
+      fire: {
+        tint: 0xff3302,
+        mode: "multiply",
+        peakAlpha: 1,
+        colorFade: true,
+        alphaFade: true,
+      },
+      frost: {
+        tint: 0x99bef7,
+        mode: "multiply",
+        peakAlpha: 1,
+        colorFade: true,
+        alphaFade: true,
+      },
+      water: {
+        tint: 0x6eb3d0,
+        mode: "multiply",
+        peakAlpha: 1,
+        colorFade: true,
+        alphaFade: true,
+      },
+      lightning: {
+        tint: 0xffc266,
+        mode: "fill",
+        peakAlpha: 1,
+        colorFade: false,
+        alphaFade: true,
+      },
+    },
+  };
+}
 
 function mockFlashScene(): Phaser.Scene {
   return {
@@ -35,35 +77,28 @@ function mockFlashSprite() {
 }
 
 beforeAll(() => {
-  const raw = JSON.parse(
-    readFileSync(
-      path.join(process.cwd(), "public/data/hit-flash.json"),
-      "utf8",
-    ),
-  );
-  applyHitFlashConfig(normalizeHitFlash(raw));
+  applyHitFlashConfig(normalizeHitFlash(hitFlashFixtureRaw()));
 });
 
 describe("HitFlash", () => {
-  it("maps damage flavors to distinct tints from JSON", () => {
-    expect(hitFlashTintFor("fire")).toBe(16724738);
-    expect(hitFlashTintFor("physical")).toBe(16777215);
-    expect(hitFlashTintFor("frost")).toBe(10075895);
-    expect(hitFlashTintFor("water")).toBe(7254992);
-    expect(hitFlashTintFor("lightning")).toBe(16761446);
+  it("maps damage flavors to distinct fixture tints", () => {
+    expect(hitFlashTintFor("fire")).toBe(0xff3302);
+    expect(hitFlashTintFor("physical")).toBe(0xffffff);
+    expect(hitFlashTintFor("frost")).toBe(0x99bef7);
+    expect(hitFlashTintFor("water")).toBe(0x6eb3d0);
+    expect(hitFlashTintFor("lightning")).toBe(0xffc266);
     expect(hitFlashTintFor("water")).toBeLessThan(hitFlashTintFor("frost"));
   });
 
   it("linearly eases multiply tints toward white as strength drops", () => {
-    expect(hitFlashTintAtStrength("fire", 1)).toBe(16724738);
-    expect(hitFlashTintAtStrength("fire", 0)).toBe(16777215);
-    expect(hitFlashTintAtStrength("frost", 0.5)).toBe(13426683);
-    expect(hitFlashTintAtStrength("water", 1)).toBe(7254992);
+    expect(hitFlashTintAtStrength("fire", 1)).toBe(0xff3302);
+    expect(hitFlashTintAtStrength("fire", 0)).toBe(0xffffff);
+    expect(hitFlashTintAtStrength("frost", 0.5)).toBe(0xccdffb);
+    expect(hitFlashTintAtStrength("water", 1)).toBe(0x6eb3d0);
   });
 
-  it("uses authored flash duration from JSON", () => {
-    expect(hitFlashDurationMs()).toBeGreaterThanOrEqual(180);
-    expect(hitFlashDurationMs()).toBeLessThanOrEqual(220);
+  it("uses the authored flash duration from the fixture", () => {
+    expect(hitFlashDurationMs()).toBe(200);
   });
 
   it("applies tint fill and alpha fade for physical at peak strength", () => {
@@ -74,7 +109,7 @@ describe("HitFlash", () => {
       sprite as unknown as Phaser.GameObjects.Sprite,
       "physical",
     );
-    expect(sprite.setTint).toHaveBeenCalledWith(16777215);
+    expect(sprite.setTint).toHaveBeenCalledWith(0xffffff);
     expect(sprite.setTintMode).toHaveBeenCalledWith(Phaser.TintModes.FILL);
     expect(sprite.setTintMode).not.toHaveBeenCalledWith(
       Phaser.TintModes.MULTIPLY,
@@ -90,7 +125,7 @@ describe("HitFlash", () => {
       sprite as unknown as Phaser.GameObjects.Sprite,
       "water",
     );
-    expect(sprite.setTint).toHaveBeenCalledWith(7254992);
+    expect(sprite.setTint).toHaveBeenCalledWith(0x6eb3d0);
     expect(sprite.setTintMode).toHaveBeenCalledWith(Phaser.TintModes.MULTIPLY);
     expect(sprite.setTintMode).not.toHaveBeenCalledWith(Phaser.TintModes.FILL);
     expect(sprite.setAlpha).toHaveBeenCalledWith(1);
@@ -169,14 +204,8 @@ describe("HitFlash tween callbacks", () => {
 
 describe("HitFlash leftover flavor flags", () => {
   it("skips alpha and color fades when those flags are off", () => {
-    const raw = JSON.parse(
-      readFileSync(
-        path.join(process.cwd(), "public/data/hit-flash.json"),
-        "utf8",
-      ),
-    );
-    const cfg = normalizeHitFlash(raw);
-    const previous = normalizeHitFlash(raw);
+    const cfg = normalizeHitFlash(hitFlashFixtureRaw());
+    const previous = normalizeHitFlash(hitFlashFixtureRaw());
     cfg.flavors.fire = {
       ...cfg.flavors.fire!,
       tint: 0xff0000,
