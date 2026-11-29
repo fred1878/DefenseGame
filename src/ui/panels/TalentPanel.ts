@@ -264,14 +264,11 @@ export class TalentPanel {
       12,
       DG.goldText,
     ).setOrigin(1, 0.5);
-    this.headerPill = this.text(
-      420,
-      midY,
-      "",
-      13,
-      DG.goldBrightText,
-      true,
-    ).setOrigin(0.5);
+    // No pixel override: the pill is a count (`8 LEFT`), and Pixelify's 2, 5
+    // and 8 read alike. Letters still fall through to Pixelify from the stack.
+    this.headerPill = this.text(420, midY, "", 13, DG.goldBrightText).setOrigin(
+      0.5,
+    );
     this.closeBtn = createTouchButton(
       scene,
       GAME.width - L.pad - 20,
