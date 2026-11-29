@@ -397,9 +397,7 @@ describe("simulate", { timeout: 60_000 }, () => {
         opts({ strategy, winModel: "fixed", winRate: 1 }),
         1,
         30,
-      ).map(
-        (r) => r.records.at(-1)!.powerAfter,
-      );
+      ).map((r) => r.records.at(-1)!.powerAfter);
     const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
     const tank = end("tank");
     const caster = end("spell-caster");
