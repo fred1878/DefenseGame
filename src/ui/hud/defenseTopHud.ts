@@ -15,6 +15,8 @@ export type DefenseTopHudState = {
   /** "∞" / "(i-frames)" style tags appended to the hero value. */
   heroTag: string;
   spawned: number;
+  /** Enemies killed so far this night; fills the progress bar red. */
+  slain: number;
   /** 0 when the run has no fixed spawn plan (endless / e2e). */
   spawnTotal: number;
 };
@@ -78,9 +80,9 @@ export function barRatio(value: number, max: number): number {
   return Math.max(0, Math.min(1, value / max));
 }
 
-export function formatSpawnProgress(spawned: number, total: number): string {
-  if (total <= 0) return "";
-  return `${Math.min(spawned, total)}/${total} spawned`;
+/** A progress-bar counter ("17"): never negative, whole numbers only. */
+export function formatCount(n: number): string {
+  return String(Math.max(0, Math.floor(n)));
 }
 
 const OUTLINE = "#0b0806";
@@ -238,32 +240,36 @@ export function createDefenseTopHud(
     "ed-heart",
   );
 
-  // Night progress.
-  const progLbl = text(L.pad + 4, L.progressY + 7, 12, "#cdbf9f", 0, 0.5);
-  progLbl.setText("Night progress");
-  const progX = L.pad + 118;
-  const progW = L.width - L.pad * 2 - 118 - 116;
+  // Night progress: [enemy icon] spawned  [skull icon] slain  [bar]. The bar
+  // shows spawned in purple and, over it, enemies slain in red.
+  const countText = (x: number) =>
+    text(x, L.progressY + 7, 14, "#f4ead8", 0, 0.5);
+  part("dg-enemy", L.pad + 12, L.progressY + 7, 14, 14);
+  const spawnedCount = countText(L.pad + 24);
+  part("dg-slain", L.pad + 72, L.progressY + 7, 14, 14);
+  const slainCount = countText(L.pad + 84);
+  const progX = L.pad + 128;
+  const progW = L.width - L.pad * 2 - 128;
+  const progFillW = progW - 16;
   frame("bar", progX, L.progressY, progW, 14);
-  const progFill = hasUiPart(scene, "da-fill-purple-hi")
-    ? keep(
-        scene.add
-          .image(progX + 8, L.progressY + 4, uiPartKey("da-fill-purple-hi"))
-          .setOrigin(0, 0)
-          .setDisplaySize(progW - 16, 6),
-      )
-    : keep(
-        scene.add
-          .rectangle(progX + 8, L.progressY + 4, progW - 16, 6, 0x7c3aed)
-          .setOrigin(0, 0),
-      );
-  const progText = text(
-    L.width - L.pad - 4,
-    L.progressY + 7,
-    12,
-    "#cdbf9f",
-    1,
-    0.5,
-  );
+  const progFill = (
+    key: UiPartName,
+    fallback: number,
+  ): Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle =>
+    hasUiPart(scene, key)
+      ? keep(
+          scene.add
+            .image(progX + 8, L.progressY + 4, uiPartKey(key))
+            .setOrigin(0, 0)
+            .setDisplaySize(progFillW, 6),
+        )
+      : keep(
+          scene.add
+            .rectangle(progX + 8, L.progressY + 4, progFillW, 6, fallback)
+            .setOrigin(0, 0),
+        );
+  const spawnedFill = progFill("da-fill-purple-hi", 0x7c3aed);
+  const slainFill = progFill("da-fill-red-hi", 0xb91c1c);
 
   /** Resizing a fill is the expensive part; skip it when the width is unchanged. */
   const setFill = (b: Bar, ratio: number) => {
@@ -274,9 +280,27 @@ export function createDefenseTopHud(
     if (w > 0) b.fill.setDisplaySize(w, b.fill.displayHeight);
   };
 
-  let progWShown = -1;
+  const progShown = { spawned: -1, slain: -1 };
+  /** Resize a progress fill only when its pixel width changed. */
+  const setProgFill = (
+    fill: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle,
+    ratio: number,
+    key: "spawned" | "slain",
+  ) => {
+    const w = Math.round(progFillW * ratio);
+    if (w === progShown[key]) return;
+    progShown[key] = w;
+    fill.setVisible(w > 0);
+    if (w > 0) fill.setDisplaySize(w, 6);
+  };
   /** Text last written per field (Phaser regenerates a text texture on setText). */
-  const shown = { title: "", subtitle: "", enemies: "", progress: "" };
+  const shown = {
+    title: "",
+    subtitle: "",
+    enemies: "",
+    spawned: "",
+    slain: "",
+  };
 
   const update = (s: DefenseTopHudState) => {
     if (s.title !== shown.title) {
@@ -307,17 +331,17 @@ export function createDefenseTopHud(
       hero.value.setText(heroLabel);
     }
     setFill(hero, barRatio(hp, s.playerHpMax));
-    const prog = barRatio(s.spawned, s.spawnTotal);
-    const pw = Math.round((progW - 16) * prog);
-    if (pw !== progWShown) {
-      progWShown = pw;
-      progFill.setVisible(pw > 0);
-      if (pw > 0) progFill.setDisplaySize(pw, 6);
+    setProgFill(spawnedFill, barRatio(s.spawned, s.spawnTotal), "spawned");
+    setProgFill(slainFill, barRatio(s.slain, s.spawnTotal), "slain");
+    const spawnedLabel = formatCount(s.spawned);
+    if (spawnedLabel !== shown.spawned) {
+      shown.spawned = spawnedLabel;
+      spawnedCount.setText(spawnedLabel);
     }
-    const progLabel = formatSpawnProgress(s.spawned, s.spawnTotal);
-    if (progLabel !== shown.progress) {
-      shown.progress = progLabel;
-      progText.setText(progLabel);
+    const slainLabel = formatCount(s.slain);
+    if (slainLabel !== shown.slain) {
+      shown.slain = slainLabel;
+      slainCount.setText(slainLabel);
     }
   };
 
