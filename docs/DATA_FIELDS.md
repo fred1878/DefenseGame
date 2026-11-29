@@ -1001,7 +1001,6 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 | `consumableToastFadeMs` | ms | Fade-out duration of that message. |
 | `consumableToastRisePx` | px | How far that message rises while fading. |
 | `townStatusMs` | ms | How long a town status message shows before the normal status returns. |
-| `resetConfirmWindowMs` | ms | Time to tap "Confirm reset" before the reset button disarms. |
 
 ---
 

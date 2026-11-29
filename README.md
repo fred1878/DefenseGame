@@ -72,9 +72,8 @@ See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 | Building buttons | Upgrade (where wired), open spell bar, or status text |
 | **Market Stall (Daylit)** | Open the save menu (multiple slots) |
 | **Gallows Square** | Start night |
-| **Reset save** | Tap twice — clears save and reloads |
-| **Fullscreen** | Toggle when supported (iOS shows N/A) |
-| **Debug** | Debug menu overlay |
+| **Fullscreen** | Icon left of the gold purse; toggles when supported (dimmed on iOS) |
+| **Debug** | Cog icon, bottom-left: debug menu overlay |
 
 ### Defense
 

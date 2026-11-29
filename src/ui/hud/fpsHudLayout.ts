@@ -1,9 +1,10 @@
 import type Phaser from "phaser";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { defenseMinimapLayout } from "./defenseMinimap";
+import { TOWN_TOP_BAR_H } from "./townHudLayout";
 import type { SafeInsets } from "../layout/screenLayoutCore";
 
-/** Screen position for the FPS overlay — below minimap (Defense) or header row (Town). */
+/** Screen position for the FPS overlay — below minimap (Defense) or the top bar (Town). */
 export function fpsDebugOverlayPosition(
   scene: Phaser.Scene,
   safe: SafeInsets,
@@ -19,9 +20,9 @@ export function fpsDebugOverlayPosition(
     };
   }
 
-  const headerBtnH = scaleUiX(36);
+  // Town (and other non-defense scenes): under the town's gothic top bar.
   return {
     x: rightX,
-    y: safe.top + headerBtnH + scaleUiY(8),
+    y: safe.top + TOWN_TOP_BAR_H + scaleUiY(8),
   };
 }
