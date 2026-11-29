@@ -17,7 +17,7 @@ import {
 import { DEFAULT_POWER_MODEL } from "./power";
 import { STRATEGY_IDS, type StrategyId } from "./simulate";
 
-describe("econ sim CLI", () => {
+describe("econ sim CLI", { timeout: 60_000 }, () => {
   it("parses defaults", () => {
     const o = parseCliArgs([]);
     expect(o).toMatchObject({

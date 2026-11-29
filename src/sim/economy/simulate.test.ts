@@ -21,7 +21,9 @@ const opts = (over: Partial<SimOptions> = {}): SimOptions => ({
   ...over,
 });
 
-describe("simulate", () => {
+// Full campaigns: with the fitted model (29 Nov 2026) a run replays lost nights
+// far more often (late nights win about a quarter of the time in real fights).
+describe("simulate", { timeout: 60_000 }, () => {
   it("derives independent random streams from the seed", () => {
     expect(streamSeed(1, "win", 3, 1)).toBe(streamSeed(1, "win", 3, 1));
     expect(streamSeed(1, "win", 3, 1)).not.toBe(streamSeed(1, "shops", 3, 1));
