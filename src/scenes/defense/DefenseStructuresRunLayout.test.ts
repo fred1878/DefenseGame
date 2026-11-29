@@ -3,7 +3,7 @@ import { createNewSave } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { createLayout } from "../../structures/layouts";
 import { getStructuresConfig } from "../../structures/structuresConfig";
-import { placedStructuresForRun } from "./DefenseStructures";
+import { placedStructuresForRun, structuresPersist } from "./DefenseStructures";
 
 function save(): SaveGame {
   const s = createNewSave();
@@ -19,6 +19,20 @@ function save(): SaveGame {
 }
 
 const night = { endless: false, wavePlanner: false } as const;
+
+describe("structuresPersist", () => {
+  it("only a campaign night writes structure wear back; debug modes never do", () => {
+    expect(structuresPersist({ endless: false, wavePlanner: false })).toBe(
+      true,
+    );
+    expect(structuresPersist({ endless: true, wavePlanner: false })).toBe(
+      false,
+    );
+    expect(structuresPersist({ endless: false, wavePlanner: true })).toBe(
+      false,
+    );
+  });
+});
 
 describe("placedStructuresForRun", () => {
   it("a campaign night uses the saved base layout itself (wear and all)", () => {

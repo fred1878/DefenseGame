@@ -139,6 +139,67 @@ describe("FortifyScene (real Phaser)", () => {
     expect(peekSave(town.registry)?.defense.layouts).toHaveLength(1);
   });
 
+  it("the layouts manager: new, copy, rename, select, edit, delete and clear all", () => {
+    // The manager's buttons are covered end to end by e2e/layouts.spec.ts; here the
+    // scene's handlers run directly (headless taps do not reach the modal's buttons).
+    type Handlers = Record<string, () => void> & {
+      panelSelected: string | null;
+    };
+    const f = fortify as unknown as Handlers;
+    const call = (name: string) => f[name]!.call(fortify);
+    const tap = (name: string) => {
+      const t = fortify.e2eGetUiTapTargets()[name];
+      expect(t, name).toBeDefined();
+      h().tap(t!.x, t!.y);
+      h().step(2);
+    };
+    const layouts = () => fortify.e2eSandbox().layouts;
+    const prompts: Array<string | null> = ["Maze", null];
+    const realPrompt = globalThis.prompt;
+    globalThis.prompt = () => prompts.shift() ?? null;
+    try {
+      tap("mode");
+      expect(fortify.e2eSandbox().open).toBe(true);
+      tap("copy-base"); // the open layout takes the (empty) base
+      tap("clear");
+      expect(layouts()[0]?.structures).toHaveLength(0);
+
+      tap("layouts");
+      expect(fortify.e2eSandbox().panelOpen).toBe(true);
+      expect(fortify.e2eGetUiTapTargets()["layouts:row:l1"]).toBeDefined();
+      call("layoutsNew");
+      expect(layouts()).toHaveLength(2);
+      call("layoutsDuplicate");
+      expect(layouts()).toHaveLength(3);
+      call("layoutsRename");
+      expect(layouts().some((l) => l.name === "Maze")).toBe(true);
+      call("layoutsRename"); // a cancelled prompt keeps the name
+      expect(layouts()).toHaveLength(3);
+
+      // Select the first row and edit it: the editor switches to that layout.
+      const first = layouts()[0]!.id;
+      f.panelSelected = first;
+      call("layoutsEdit");
+      expect(fortify.e2eSandbox().layoutId).toBe(first);
+      expect(fortify.e2eSandbox().panelOpen).toBe(false);
+
+      // Delete and Clear all need a second press.
+      tap("layouts");
+      call("layoutsDelete");
+      expect(layouts()).toHaveLength(3);
+      call("layoutsDelete");
+      expect(layouts()).toHaveLength(2);
+      call("layoutsClearAll");
+      expect(layouts()).toHaveLength(2);
+      call("layoutsClearAll");
+      expect(layouts()).toHaveLength(0);
+      expect(fortify.e2eSandbox().open).toBe(false);
+      expect(peekSave(town.registry)?.defense.structures).toHaveLength(0);
+    } finally {
+      globalThis.prompt = realPrompt;
+    }
+  });
+
   it("upgrades a structure's tier, gated by the Yard level", () => {
     const tx = freeTileOnRow(6);
     fortify.e2eArm("palisade");

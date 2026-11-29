@@ -601,6 +601,13 @@ export function placedStructuresForRun(
   return save.defense.structures;
 }
 
+/** Only the real campaign night writes structure state back to the save. */
+export function structuresPersist(
+  setup: Pick<DefenseRunSetup, "endless" | "wavePlanner">,
+): boolean {
+  return !setup.endless && !setup.wavePlanner;
+}
+
 /** Create the run's structures, or null when there are none (or no config). */
 export function createRunStructures(
   input: RunStructuresInput,
@@ -615,6 +622,6 @@ export function createRunStructures(
   return new DefenseStructures({
     ...input,
     runtimes,
-    persists: !input.setup.endless && !input.setup.wavePlanner,
+    persists: structuresPersist(input.setup),
   });
 }
