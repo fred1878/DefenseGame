@@ -8,7 +8,7 @@
  * on the same frame with the same state, and their screenshots can be diffed.
  *
  *   node scripts/perf/visual-parity.mjs --dist <built E2E dir> --out <png dir>
- *        [--mode webgl|canvas|both] [--only a,b] [--port 47318]
+ *        [--mode webgl|canvas|both] [--only a,b] [--port 47318] [--dpr 2.625]
  *   node scripts/perf/visual-parity.mjs --compare <dirA> <dirB>
  */
 import { spawn } from "node:child_process";
@@ -344,7 +344,7 @@ function startServer(dist) {
 async function shoot(browser, mode, sc) {
   const ctx = await browser.newContext({
     viewport: { width: GAME_W, height: GAME_H },
-    deviceScaleFactor: 1,
+    deviceScaleFactor: Number(args.dpr ?? 1),
   });
   const page = await ctx.newPage();
   await page.addInitScript(INIT, { forceCanvas: mode === "canvas" });
