@@ -11,6 +11,8 @@
   "meleeActivationSlackWu": 6,
   "meleeArcDeg": 121,
   "meleeDamage": 15,
+  "critChancePct": 10,
+  "critDamagePct": 50,
   "rangedWindupMs": 100,
   "rangedActiveMs": 50,
   "rangedRecoveryMs": 380,
@@ -24,7 +26,5 @@
   "playerHitInvulnMs": 0,
   "nightSpawnInvulnMs": 1000,
   "endlessPanelDefaultConcurrent": 1,
-  "bodyRadiusWu": 21,
-  "gearMinAttackSpeedMul": 0.25,
-  "gearMinMoveSpeedMul": 0.5
+  "bodyRadiusWu": 21
 }

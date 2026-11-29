@@ -4,7 +4,11 @@ import { tuning } from "../../tuning/gameTuning";
 import type Phaser from "phaser";
 import { applyDamage, MELEE_HIT_FLAVOR } from "../../combat/rules/DamageSystem";
 import { updateEnemyBrain } from "../../ai/EnemyBrain";
-import { pickEnemyTarget, wallCombatPoint } from "../../ai/brainShared";
+import {
+  createPlayerAggroProbe,
+  pickEnemyTarget,
+  wallCombatPoint,
+} from "../../ai/brainShared";
 import {
   playerAggroRadiusWu,
   playerIncomingDamageMult,
@@ -31,6 +35,10 @@ import {
 } from "../../combat/rules/enemyKnockback";
 import { updateEnemyNameplate } from "../../ui/hud/enemyNameplate";
 import { SPRITE_DISPLAY } from "../../content/assets";
+import {
+  type BreachStructuresView,
+  resolveBreachAttack,
+} from "./DefenseEnemyBreach";
 
 export type DefenseEnemyTickHost = {
   scene: Phaser.Scene;
@@ -43,6 +51,8 @@ export type DefenseEnemyTickHost = {
     string,
     { targetKind: "wall" | "player"; x: number; y: number }
   >;
+  /** Night structures (breach targets); null when the run has none. */
+  structures?: BreachStructuresView | null | undefined;
   wallHp: number;
   playerInvulnMs: number;
   playerHurtbox: {
@@ -54,6 +64,8 @@ export type DefenseEnemyTickHost = {
   nextProjectileId: (prefix: string) => string;
   maskWorldObject?: (go: Phaser.GameObjects.GameObject) => void;
   endlessInfiniteHp?: boolean;
+  /** An enemy hit the player (riposte window). */
+  onPlayerHit?: () => void;
 };
 
 export type DefenseEnemyTickResult = {
@@ -78,7 +90,16 @@ export function tickDefenseEnemies(
   } = host.playerHurtbox;
 
   host.enemyPathGoals.clear();
+  host.structures?.beginTick();
   const liveEnemies = host.enemies.filter((e) => e.damageable.alive);
+  // Same aggro radius for every enemy this tick — scale it once, not per enemy.
+  const combatAggroPx = worldUnit(
+    playerAggroRadiusWu(tuning("enemyAi").playerAggroRadiusWu),
+    host.registry,
+  );
+  // One LOS cache for the tick: the brain resolves the movement target and the
+  // combat pick below resolves the attack target from the same positions.
+  const playerAggroProbe = createPlayerAggroProbe();
   // One peer row per live enemy per frame (not per enemy pair). Positions are
   // refreshed before each enemy's brain update so earlier bound clamps this
   // frame are still seen, exactly as when the rows were rebuilt per enemy.
@@ -121,16 +142,11 @@ export function tickDefenseEnemies(
       peerAgents.push(agent);
       peerAllies.push(ally);
     }
-    const brain = updateEnemyBrain(
-      e,
-      e.nav,
-      host.navGrid,
-      px,
-      py,
-      delta,
+    const brain = updateEnemyBrain(e, e.nav, host.navGrid, px, py, delta, {
       peerAgents,
       peerAllies,
-    );
+      playerAggroProbe,
+    });
     host.enemyPathGoals.set(e.id, {
       targetKind: brain.targetKind,
       x: brain.targetX,
@@ -141,10 +157,6 @@ export function tickDefenseEnemies(
       setEnemyChaseVelocity(e, 0, 0);
     }
 
-    const combatAggroPx = worldUnit(
-      playerAggroRadiusWu(tuning("enemyAi").playerAggroRadiusWu),
-      host.registry,
-    );
     const combatTargetKind = pickEnemyTarget(
       host.navGrid,
       e.sprite.x,
@@ -152,9 +164,20 @@ export function tickDefenseEnemies(
       px,
       py,
       combatAggroPx,
+      "defendWall",
+      playerAggroProbe,
     );
-    const attackTarget =
-      combatTargetKind === "player"
+    const breachAttack = host.structures
+      ? resolveBreachAttack(host.structures, e, combatTargetKind, px, py, delta)
+      : null;
+    const attackTarget = breachAttack
+      ? {
+          kind: "wall" as const,
+          x: breachAttack.x,
+          y: breachAttack.y,
+          structure: true,
+        }
+      : combatTargetKind === "player"
         ? {
             kind: "player" as const,
             x: px,
@@ -168,6 +191,10 @@ export function tickDefenseEnemies(
           };
 
     const onWallHit = () => {
+      if (breachAttack) {
+        host.structures?.damage(breachAttack.uid, breachAttack.hitDamage);
+        return;
+      }
       const wallDamage = e.combatTuning.wall.damage;
       wallHp = Math.max(0, wallHp - wallDamage);
     };
@@ -199,6 +226,7 @@ export function tickDefenseEnemies(
         undefined,
         e.id,
       );
+      host.onPlayerHit?.();
       if (playerDamageable.hp <= 0) {
         playerDamageable.alive = false;
       } else {
@@ -211,6 +239,7 @@ export function tickDefenseEnemies(
     enforceEnemyDefenseBounds(e, bodyRadiusPx);
   }
 
+  host.structures?.endTick();
   return { wallHp, playerInvulnMs, enemyProjectiles };
 }
 

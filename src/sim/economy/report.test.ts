@@ -75,7 +75,7 @@ describe("report", () => {
     expect(lines[0]).toMatch(/^strategy,seed,finished/);
     expect(lines).toHaveLength(1 + runs.length + 1);
     expect(lines.at(-1)).toBe(
-      "no-spend,9,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
+      "no-spend,9,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0",
     );
   });
 

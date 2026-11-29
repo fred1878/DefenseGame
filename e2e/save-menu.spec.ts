@@ -34,4 +34,8 @@ test("save menu: open from the daylit stall, close, and reopen", async ({
   const ids = await tapTargetIds(page);
   expect(ids).toContain("save-menu-slot-4");
   expect(ids).not.toContain("save-menu-confirm");
+
+  // Slot 1 mirrors the autosaved run; a blank slot offers Start New Save.
+  await tapTarget(page, "save-menu-slot-1");
+  await waitForTapTargets(page, ["save-menu-start-new"]);
 });

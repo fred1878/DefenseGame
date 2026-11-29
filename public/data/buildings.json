@@ -13,5 +13,10 @@
     "maxLevel": 3,
     "costByLevel": [80, 140, 220],
     "effect": "shopLevel"
+  },
+  "yard": {
+    "maxLevel": 3,
+    "costByLevel": [15, 45, 90],
+    "effect": "fortifyLevel"
   }
 }

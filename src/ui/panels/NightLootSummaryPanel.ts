@@ -77,10 +77,13 @@ export type NightSummaryLayout = {
   flavorY: number;
   dividerY: number;
   stats: { y: number; h: number; w: number; gap: number };
+  /** "+1 vigil" line between the stat plates and the spoils, when earned. */
+  vigilY: number | null;
   spoilsY: number;
   rows: { y: number; h: number; gap: number; count: number };
   emptyY: number | null;
   soldY: number | null;
+  structuresY: number | null;
   tips: { headerY: number; y: number; h: number; gap: number } | null;
   button: { y: number; w: number; h: number };
   hintY: number;
@@ -117,6 +120,11 @@ export function layoutNightLootSummary(
   const stats = { y, h: 74, w: (innerW - 16) / 3, gap: 8 };
   y += stats.h + 12;
   y += 4;
+  let vigilY: number | null = null;
+  if (summary.vigilNote) {
+    vigilY = y;
+    y += 26;
+  }
   const spoilsY = y;
   y += 22;
   const rows = { y, h: NIGHT_ROW_H, gap: ROW_GAP, count: rowCount };
@@ -130,6 +138,11 @@ export function layoutNightLootSummary(
   let soldY: number | null = null;
   if (summary.soldNote) {
     soldY = y;
+    y += 26;
+  }
+  let structuresY: number | null = null;
+  if (summary.structureNote) {
+    structuresY = y;
     y += 26;
   }
   let tips: NightSummaryLayout["tips"] = null;
@@ -157,10 +170,12 @@ export function layoutNightLootSummary(
     flavorY: off(flavorY),
     dividerY: off(dividerY),
     stats: { ...stats, y: off(stats.y) },
+    vigilY: vigilY === null ? null : off(vigilY),
     spoilsY: off(spoilsY),
     rows: { ...rows, y: off(rows.y) },
     emptyY: emptyY === null ? null : off(emptyY),
     soldY: soldY === null ? null : off(soldY),
+    structuresY: structuresY === null ? null : off(structuresY),
     tips: tips ? { ...tips, headerY: off(tips.headerY), y: off(tips.y) } : null,
     button: { ...button, y: off(button.y) },
     hintY: off(hintY),
@@ -337,6 +352,22 @@ export class NightLootSummaryPanel {
     statPlate(kit, sx(2), L.stats, "WALL");
     wallValue(kit, sx(2), L.stats, summary);
 
+    if (L.vigilY !== null && summary.vigilNote) {
+      kit.icon(
+        L.innerL + 10,
+        L.vigilY + 10,
+        "sparkles",
+        16,
+        DG_THEME.accentGoldBright,
+      );
+      kit.text(L.innerL + 24, L.vigilY + 10, summary.vigilNote, {
+        size: 12,
+        color: DG_THEME.accentGoldBright,
+        originY: 0.5,
+        wrap: L.innerW - 24,
+      });
+    }
+
     sectionLabel(kit, L.innerL, L.spoilsY, "SPOILS OF THE NIGHT");
     const count = dropRows ? dropRows.length : fallbackRows.length;
     kit.text(
@@ -390,6 +421,22 @@ export class NightLootSummaryPanel {
     if (L.soldY !== null && summary.soldNote) {
       kit.icon(L.innerL + 10, L.soldY + 10, "coins", 16, DG_THEME.accentGold);
       kit.text(L.innerL + 24, L.soldY + 10, summary.soldNote, {
+        size: 12,
+        color: "#FCD34D",
+        originY: 0.5,
+        wrap: L.innerW - 24,
+      });
+    }
+
+    if (L.structuresY !== null && summary.structureNote) {
+      kit.icon(
+        L.innerL + 10,
+        L.structuresY + 10,
+        "shield",
+        16,
+        DG_THEME.accentGold,
+      );
+      kit.text(L.innerL + 24, L.structuresY + 10, summary.structureNote, {
         size: 12,
         color: "#FCD34D",
         originY: 0.5,

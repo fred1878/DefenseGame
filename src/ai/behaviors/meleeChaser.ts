@@ -44,6 +44,7 @@ export const meleeChaserBehavior: EnemyBehavior = (ctx) => {
     worldUnit(playerAggroRadiusWu(tuning("enemyAi").playerAggroRadiusWu), reg),
     ctx.objective ?? "defendWall",
     reg,
+    ctx.playerAggroProbe,
   );
   const desired = resolved.targetKind;
   nav.replanMs = Math.max(0, nav.replanMs - deltaMs);

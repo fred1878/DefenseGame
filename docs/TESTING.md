@@ -113,7 +113,7 @@ Locally mirror CI: `npm run test:e2e:ci` (Chromium only, same filter as Actions)
 | `night-end.spec.ts` | Return button + manual town transition |
 | `endless-mode.spec.ts`, `endless-mode-panel-layout.spec.ts`, `endless-respawn-targeting.spec.ts` | Endless training flow, panel behavior, respawn targeting |
 | `town-touch.spec.ts` | Start night, Haunted Well / endless, drag-off (building debug overlay is `@manual`) |
-| `save-menu.spec.ts` | Daylit Market Stall opens the save menu; close and reopen |
+| `save-menu.spec.ts` | Daylit Market Stall opens the save menu; the run's slot is filled, a blank slot offers Start New Save, close and reopen |
 | `gear.spec.ts` | Inventory screen (town Gear): equip, sell, consumables tab; loot drops |
 | `shops.spec.ts` | Trader and blacksmith shop panels: buy, Buy & Equip, sell tab, upgrade + reroll |
 | `town-spell-panel-tap-toggle.spec.ts` | Town spell pool tap add/remove |
@@ -292,8 +292,27 @@ Baseline on the agent box (2026-11-27, Node 24; noisy, medians of 5 × 120 frame
 |---|---:|---:|---:|
 | Before QW3 (per-pair peer rows) | 0.50 ms | 14.4 ms | 17.2 ms |
 | After QW3 (per-frame peer rows) | 0.30 ms | 14.6 ms | 12.0 ms |
+| After A* hot-path rewrite (heap + peer mask, 2026-11-28) | 0.22 ms | 2.0 ms | 2.5 ms |
+| After aggro-probe + per-frame target list (2026-11-28) | 0.20 ms | 1.7 ms | 2.2 ms |
 
-At 60+ enemies the cost is dominated by A* replans with peer agents (`pathfinding/astar.ts`), not allocation.
+At 60+ enemies the cost is dominated by A* replans with peer agents (`pathfinding/astar.ts`), not allocation. The rewrite keeps `findPath` results identical (heap order is stable by insertion for equal `f`, and the peer-exclusion mask reproduces `cellBlocked`'s peer test cell for cell): a single path in a crowd of 120 peers went from ~45 ms to ~2 ms. Re-record the table when changing pathfinding, peers or the nav grid.
+
+### Defense UI frame
+
+Same opt-in `npm run perf`, real Phaser scene graph under the headless renderer, median of 5 × 120 frames on the agent box (2026-11-28, Node 24):
+
+| Path | ms/frame |
+|---|---:|
+| Nameplate sync, 120 enemies, HP unchanged (ratio guard) | 0.02 ms |
+| Nameplate sync, 120 enemies, HP changing every frame | 3.2 ms |
+| Damage numbers, 20 live floaters, pose only | 0.01 ms |
+| Damage numbers, 20 floaters re-texting every frame | 2.5 ms |
+| Damage numbers, gate off (`?dmgNum=0`) | ~0 ms |
+| Debug overlays, every flag off (shipping default) | ~0.0004 ms |
+
+The split is the point: the per-frame cost here is text re-rasterisation, not transforms. Nameplate sync with static HP is 0.02 ms because the ratio guard skips `hpText.setText` and the Graphics rebuild; on a frame where every enemy's HP moves it is 3.2 ms — what the night paid every frame before the guard. Damage numbers behave the same way: `update()` re-poses live floaters for ~0.007 ms, while re-texting 20 of them costs ~2.5 ms. These run HEADLESS, so the render pass (GPU upload, batching) is not in the numbers.
+
+The last row of the table above is the enemy tick only. One shared `PlayerAggroProbe` per tick means the player-aggro line-of-sight ray runs once per enemy instead of twice (the brain's movement target and the combat target resolve from the same positions; a wall-melee snap moves the enemy, which invalidates the probe), cutting LOS calls per frame by ~40–45% at every crowd size. Enemy combat targets are likewise refreshed into a pooled list once per `DefenseScene.update` instead of being rebuilt at each `enemyTargets()` call; that cost sits outside the harness above.
 
 ## Complexity gate
 

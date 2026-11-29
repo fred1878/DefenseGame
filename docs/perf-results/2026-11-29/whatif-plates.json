@@ -1,0 +1,722 @@
+{
+  "frames": 180,
+  "warmup": 60,
+  "results": [
+    {
+      "id": "defense-combat-40",
+      "mode": "webgl",
+      "inject": "scripts/perf/whatif/no-plate-bars.js",
+      "sync": false,
+      "throttle": 1,
+      "renderer": {
+        "canvas": "540x1200",
+        "type": "WEBGL",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "wallMs": 4764,
+      "profileTop": null,
+      "texAddedKeys": {},
+      "sceneAtEnd": "Defense",
+      "enemiesAtEnd": 40,
+      "summary": {
+        "frames": 182,
+        "stepMs": {
+          "p50": 3.4,
+          "p95": 6.9
+        },
+        "updateMs": {
+          "p50": 1.2,
+          "p95": 3.4
+        },
+        "renderMs": {
+          "p50": 2,
+          "p95": 4.6
+        },
+        "rafMs": {
+          "p50": 16.7,
+          "p95": 50
+        },
+        "gpuSyncMs": {
+          "p50": 0,
+          "p95": 0
+        },
+        "stepMaxMs": 33.4,
+        "totals": {
+          "programLink": 1,
+          "texAdded": 0
+        },
+        "avg": {
+          "draw": 40.2,
+          "bindTexture": 165,
+          "useProgram": 29.4,
+          "bindFramebuffer": 0,
+          "texUpload": 0.5,
+          "texUploadPx": 805.5,
+          "blendChange": 1.1,
+          "stencil": 0,
+          "scissor": 2,
+          "bufferData": 0,
+          "c2dDrawImage": 0,
+          "c2dOtherDraw": 0,
+          "offscreenDraw": 0,
+          "fillText": 1,
+          "textUpdate": 0.5,
+          "setText": 0.5,
+          "setTextChanged": 0.5,
+          "gfxClear": 2.1,
+          "gfxCmds": 32.2,
+          "added": 0.2,
+          "destroyed": 0.2,
+          "programLink": 0,
+          "texAdded": 0,
+          "updateMs": 1.5,
+          "renderMs": 2.5,
+          "stepMs": 4,
+          "rafMs": 26,
+          "gpuSyncMs": 0
+        }
+      },
+      "census": {
+        "scenes": {
+          "Defense": {
+            "key": "Defense",
+            "total": 606,
+            "visible": 489,
+            "cameras": 2
+          }
+        },
+        "total": 606,
+        "visible": 489,
+        "byType": {
+          "Layer": 1,
+          "Container": 58,
+          "Image": 248,
+          "Rectangle": 29,
+          "Graphics": 62,
+          "Sprite": 64,
+          "Text": 123,
+          "Arc": 3,
+          "NineSlice": 18
+        },
+        "masked": 0,
+        "filtered": 0,
+        "containers": 59,
+        "maxDepth": 3,
+        "cameras": 2,
+        "nonDefaultBlend": 1,
+        "coveredPx": 1933893.4530336407,
+        "topCover": [
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "",
+            "depth": 40,
+            "alpha": 1,
+            "fill": "#15110f@0.96",
+            "w": 540,
+            "h": 211,
+            "px": 113940
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "",
+            "depth": 41,
+            "alpha": 1,
+            "w": 540,
+            "h": 211,
+            "px": 113940
+          },
+          {
+            "scene": "Defense",
+            "cam": 1,
+            "type": "Sprite",
+            "key": "fx_smoke_vfx_b",
+            "name": "",
+            "path": "/Layer",
+            "depth": 8,
+            "alpha": 0.9,
+            "w": 300,
+            "h": 300,
+            "px": 90000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "",
+            "depth": 40,
+            "alpha": 1,
+            "fill": "#15110f@0.96",
+            "w": 540,
+            "h": 122,
+            "px": 65880
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-ornate",
+            "name": "",
+            "path": "",
+            "depth": 41,
+            "alpha": 1,
+            "w": 540,
+            "h": 122,
+            "px": 65880
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "",
+            "depth": 204,
+            "alpha": 1,
+            "w": 119,
+            "h": 271,
+            "px": 32249
+          },
+          {
+            "scene": "Defense",
+            "cam": 1,
+            "type": "Image",
+            "key": "fx_spell_shockwave",
+            "name": "",
+            "path": "/Layer",
+            "depth": 12,
+            "alpha": 0.61,
+            "w": 175,
+            "h": 175,
+            "px": 30726
+          },
+          {
+            "scene": "Defense",
+            "cam": 1,
+            "type": "Sprite",
+            "key": "fx_melee_grunt",
+            "name": "",
+            "path": "/Layer",
+            "depth": 8,
+            "alpha": 0.92,
+            "w": 112,
+            "h": 112,
+            "px": 19111
+          },
+          {
+            "scene": "Defense",
+            "cam": 1,
+            "type": "Image",
+            "key": "obstacle_tall_rock",
+            "name": "",
+            "path": "/Layer",
+            "depth": 6,
+            "alpha": 1,
+            "w": 132,
+            "h": 150,
+            "px": 10143
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          }
+        ],
+        "gfxBufferTotal": 1917,
+        "gfxTop": [
+          {
+            "scene": "Defense",
+            "depth": 205,
+            "name": "",
+            "len": 452
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          }
+        ],
+        "pipeSwitches": 24,
+        "pipeSwitchTop": [
+          [
+            "Defense/Container: Graphics->NineSlice",
+            9
+          ],
+          [
+            "Defense/Container: Image->Graphics",
+            7
+          ],
+          [
+            "Defense/Container: NineSlice->Graphics",
+            2
+          ],
+          [
+            "Defense/Layer: Image->Rectangle",
+            1
+          ],
+          [
+            "Defense/Layer: Graphics->Sprite",
+            1
+          ],
+          [
+            "Defense/Layer: Text->Graphics",
+            1
+          ],
+          [
+            "Defense: Graphics->NineSlice",
+            1
+          ],
+          [
+            "Defense: NineSlice->Graphics",
+            1
+          ],
+          [
+            "Defense/Container: Graphics->Image",
+            1
+          ]
+        ],
+        "overdraw": 2.98
+      }
+    },
+    {
+      "id": "defense-busy-spells",
+      "mode": "webgl",
+      "inject": "scripts/perf/whatif/no-plate-bars.js",
+      "sync": false,
+      "throttle": 1,
+      "renderer": {
+        "canvas": "540x1200",
+        "type": "WEBGL",
+        "gl": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+      },
+      "wallMs": 4980,
+      "profileTop": null,
+      "texAddedKeys": {},
+      "sceneAtEnd": "Defense",
+      "enemiesAtEnd": 60,
+      "summary": {
+        "frames": 182,
+        "stepMs": {
+          "p50": 4.5,
+          "p95": 8.9
+        },
+        "updateMs": {
+          "p50": 1.8,
+          "p95": 5.1
+        },
+        "renderMs": {
+          "p50": 2.3,
+          "p95": 5.4
+        },
+        "rafMs": {
+          "p50": 16.7,
+          "p95": 50
+        },
+        "gpuSyncMs": {
+          "p50": 0,
+          "p95": 0
+        },
+        "stepMaxMs": 13.6,
+        "totals": {
+          "programLink": 0,
+          "texAdded": 0
+        },
+        "avg": {
+          "draw": 58.9,
+          "bindTexture": 223.8,
+          "useProgram": 33.7,
+          "bindFramebuffer": 0,
+          "texUpload": 1.4,
+          "texUploadPx": 1600.6,
+          "blendChange": 2.5,
+          "stencil": 0,
+          "scissor": 2,
+          "bufferData": 0,
+          "c2dDrawImage": 0,
+          "c2dOtherDraw": 0,
+          "offscreenDraw": 0,
+          "fillText": 2.8,
+          "textUpdate": 1.4,
+          "setText": 1.4,
+          "setTextChanged": 1.3,
+          "gfxClear": 3.4,
+          "gfxCmds": 62.5,
+          "added": 0.2,
+          "destroyed": 0.2,
+          "programLink": 0,
+          "texAdded": 0,
+          "updateMs": 2.3,
+          "renderMs": 2.9,
+          "stepMs": 5.2,
+          "rafMs": 27.4,
+          "gpuSyncMs": 0
+        }
+      },
+      "census": {
+        "scenes": {
+          "Defense": {
+            "key": "Defense",
+            "total": 713,
+            "visible": 583,
+            "cameras": 2
+          }
+        },
+        "total": 713,
+        "visible": 583,
+        "byType": {
+          "Layer": 1,
+          "Container": 78,
+          "Image": 248,
+          "Rectangle": 29,
+          "Graphics": 82,
+          "Sprite": 91,
+          "Text": 163,
+          "Arc": 3,
+          "NineSlice": 18
+        },
+        "masked": 0,
+        "filtered": 0,
+        "containers": 79,
+        "maxDepth": 3,
+        "cameras": 2,
+        "nonDefaultBlend": 4,
+        "coveredPx": 2089346.3672608086,
+        "topCover": [
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "",
+            "depth": 40,
+            "alpha": 1,
+            "fill": "#15110f@0.96",
+            "w": 540,
+            "h": 211,
+            "px": 113940
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "",
+            "depth": 41,
+            "alpha": 1,
+            "w": 540,
+            "h": 211,
+            "px": 113940
+          },
+          {
+            "scene": "Defense",
+            "cam": 1,
+            "type": "Sprite",
+            "key": "fx_smoke_vfx_b",
+            "name": "",
+            "path": "/Layer",
+            "depth": 8,
+            "alpha": 0.9,
+            "w": 300,
+            "h": 300,
+            "px": 90000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "Rectangle",
+            "key": "",
+            "name": "",
+            "path": "",
+            "depth": 40,
+            "alpha": 1,
+            "fill": "#15110f@0.96",
+            "w": 540,
+            "h": 122,
+            "px": 65880
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-ornate",
+            "name": "",
+            "path": "",
+            "depth": 41,
+            "alpha": 1,
+            "w": 540,
+            "h": 122,
+            "px": 65880
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-frame-dark",
+            "name": "",
+            "path": "",
+            "depth": 204,
+            "alpha": 1,
+            "w": 119,
+            "h": 271,
+            "px": 32249
+          },
+          {
+            "scene": "Defense",
+            "cam": 1,
+            "type": "Image",
+            "key": "fx_spell_shockwave",
+            "name": "",
+            "path": "/Layer",
+            "depth": 12,
+            "alpha": 0.47,
+            "w": 154,
+            "h": 154,
+            "px": 23589
+          },
+          {
+            "scene": "Defense",
+            "cam": 1,
+            "type": "Image",
+            "key": "obstacle_tall_rock",
+            "name": "",
+            "path": "/Layer",
+            "depth": 6,
+            "alpha": 1,
+            "w": 132,
+            "h": 150,
+            "px": 14679
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          },
+          {
+            "scene": "Defense",
+            "cam": "defenseUi",
+            "type": "NineSlice",
+            "key": "uipart_da-slot",
+            "name": "",
+            "path": "/Container",
+            "depth": 0,
+            "alpha": 1,
+            "w": 100,
+            "h": 100,
+            "px": 10000
+          }
+        ],
+        "gfxBufferTotal": 2145,
+        "gfxTop": [
+          {
+            "scene": "Defense",
+            "depth": 205,
+            "name": "",
+            "len": 652
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          },
+          {
+            "scene": "Defense",
+            "depth": 0,
+            "name": "",
+            "len": 117
+          }
+        ],
+        "pipeSwitches": 26,
+        "pipeSwitchTop": [
+          [
+            "Defense/Container: Graphics->NineSlice",
+            9
+          ],
+          [
+            "Defense/Container: Image->Graphics",
+            7
+          ],
+          [
+            "Defense/Container: NineSlice->Graphics",
+            2
+          ],
+          [
+            "Defense/Layer: Image->Rectangle",
+            1
+          ],
+          [
+            "Defense/Layer: Graphics->Sprite",
+            1
+          ],
+          [
+            "Defense/Layer: Text->Graphics",
+            1
+          ],
+          [
+            "Defense: Graphics->NineSlice",
+            1
+          ],
+          [
+            "Defense: Text->Rectangle",
+            1
+          ],
+          [
+            "Defense: Rectangle->Text",
+            1
+          ],
+          [
+            "Defense: NineSlice->Graphics",
+            1
+          ]
+        ],
+        "overdraw": 3.22
+      }
+    }
+  ]
+}

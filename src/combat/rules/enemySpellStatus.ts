@@ -4,6 +4,7 @@ import {
   type Damageable,
   type DamageFlavor,
 } from "./DamageSystem";
+import { talentSlowStrengthMult, talentStunDurationMs } from "./talentHooks";
 
 export type EnemySpellStatus = {
   rootRemainingMs: number;
@@ -51,12 +52,25 @@ export class EnemySpellStatusMap {
 
   applyStun(enemyId: string, durationMs: number): void {
     const s = this.ensure(enemyId);
-    s.stunRemainingMs = Math.max(durationMs, s.stunRemainingMs);
+    const ms = talentStunDurationMs(durationMs);
+    s.stunRemainingMs = Math.max(ms, s.stunRemainingMs);
   }
 
-  applySlow(enemyId: string, slowPct: number, durationMs: number): void {
+  /**
+   * `slowPct` is a fraction of movement removed (0.2 = 20% slower). Hero
+   * slows are scaled by the slow-strength talents; `raw` (structures such as
+   * the tar pit) skips that, since structures never scale with hero stats.
+   */
+  applySlow(
+    enemyId: string,
+    slowPct: number,
+    durationMs: number,
+    opts?: { raw?: boolean },
+  ): void {
     const s = this.ensure(enemyId);
-    s.slowPct = Math.max(slowPct, s.slowPct);
+    const mult = opts?.raw ? 1 : talentSlowStrengthMult();
+    const pct = Math.min(1, slowPct * mult);
+    s.slowPct = Math.max(pct, s.slowPct);
     s.slowRemainingMs = Math.max(durationMs, s.slowRemainingMs);
   }
 
@@ -80,6 +94,16 @@ export class EnemySpellStatusMap {
 
   isStunned(enemyId: string): boolean {
     return (this.byEnemyId.get(enemyId)?.stunRemainingMs ?? 0) > 0;
+  }
+
+  /** Drop every status for an enemy that left play (pooled or dead). */
+  clear(enemyId: string): void {
+    this.byEnemyId.delete(enemyId);
+  }
+
+  isSlowed(enemyId: string): boolean {
+    const s = this.byEnemyId.get(enemyId);
+    return s !== undefined && s.slowRemainingMs > 0 && s.slowPct > 0;
   }
 
   moveSpeedMultiplier(enemyId: string): number {

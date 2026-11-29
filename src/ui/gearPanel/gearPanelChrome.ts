@@ -4,7 +4,10 @@
  */
 import type Phaser from "phaser";
 import { GAME } from "../../config";
-import { INPUT_MODALITY } from "../../input/inputModality";
+import {
+  INPUT_MODALITY,
+  type InputModalityToken,
+} from "../../input/inputModality";
 import {
   openModalPanel,
   type ModalInputLease,
@@ -29,12 +32,20 @@ export type OverlayRoot = {
   lease: ModalInputLease;
 };
 
-/** Full-screen container (depth 500) over a dark backdrop, holding the modal lease. */
-export function createOverlayRoot(scene: Phaser.Scene): OverlayRoot {
+/**
+ * Full-screen container (depth 500) over the warm near-black mockup backdrop,
+ * holding the modal lease for `token` (the Town gear panel by default).
+ */
+export function createOverlayRoot(
+  scene: Phaser.Scene,
+  token: InputModalityToken = INPUT_MODALITY.townGear,
+): OverlayRoot {
   const modal = openModalPanel(scene, {
-    token: INPUT_MODALITY.townGear,
+    token,
     dimColor: 0x0c0a09,
     dimAlpha: 1,
+    // The gradient below is opaque and full-screen.
+    occludesWorld: true,
   });
   const root = modal.root;
   const lease = modal.lease;

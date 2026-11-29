@@ -6,6 +6,7 @@ import {
   defaultSimOptions,
   emptyRarityCounts,
   nightStreams,
+  profileBarSlots,
   simulateMany,
   simulateRun,
   STRATEGY_IDS,
@@ -20,7 +21,9 @@ const opts = (over: Partial<SimOptions> = {}): SimOptions => ({
   ...over,
 });
 
-describe("simulate", () => {
+// Full campaigns: with the fitted model (29 Nov 2026) a run replays lost nights
+// far more often (late nights win about a quarter of the time in real fights).
+describe("simulate", { timeout: 60_000 }, () => {
   it("derives independent random streams from the seed", () => {
     expect(streamSeed(1, "win", 3, 1)).toBe(streamSeed(1, "win", 3, 1));
     expect(streamSeed(1, "win", 3, 1)).not.toBe(streamSeed(1, "shops", 3, 1));
@@ -51,6 +54,27 @@ describe("simulate", () => {
     expect(a.records.map((r) => [r.night, r.attempt, r.won])).toEqual(
       b.records.map((r) => [r.night, r.attempt, r.won]),
     );
+  });
+
+  it("the fortifier buys the Yard and structures; other strategies never do", () => {
+    const fort = simulateRun(data, opts({ strategy: "fortifier" }), 3);
+    const early = fort.records.filter(
+      (r) => r.night < data.structures.yardUnlockNight - 1,
+    );
+    expect(
+      early.every((r) => r.yardLevel === 0 && r.spentStructures === 0),
+    ).toBe(true);
+    const last = fort.records.at(-1)!;
+    expect(last.yardLevel).toBeGreaterThanOrEqual(1);
+    expect(last.structureCount).toBeGreaterThan(0);
+    expect(fort.records.some((r) => r.structureKillPct > 0)).toBe(true);
+    expect(fort.records.every((r) => r.structureKillPct <= 50 + 1e-9)).toBe(
+      true,
+    );
+    const plain = simulateRun(data, opts({ strategy: "balanced" }), 3);
+    expect(
+      plain.records.every((r) => r.spentStructures === 0 && r.yardLevel === 0),
+    ).toBe(true);
   });
 
   it("resolves nights in spawn-group stages and records where they broke", () => {
@@ -148,6 +172,51 @@ describe("simulate", () => {
     expect(seen.map((s) => s.chance)).toEqual(
       r.records.map((x) => x.pressure.winChance),
     );
+  });
+
+  it("writes each caster profile's bar, heals included, onto the save", () => {
+    expect(profileBarSlots(undefined)).toBeUndefined();
+    // Heals join the bar; one filler stays last.
+    expect(
+      profileBarSlots(["chain_lightning", "lightning_bolt", "fire_bolt"]),
+    ).toEqual([
+      "heal",
+      "chain_lightning",
+      "flash_heal",
+      "lightning_bolt",
+      "fire_bolt",
+    ]);
+    // Too many spells: the shortest cooldowns go, the filler stays.
+    expect(
+      profileBarSlots(
+        ["fire_nova", "flamestrike", "combustion", "cone_of_fire", "fire_bolt"],
+        4,
+      ),
+    ).toEqual(["fire_nova", "heal", "flamestrike", "fire_bolt"]);
+    const bars: Record<string, string[]> = {};
+    for (const strategy of ["frost-caster", "balanced"] as const) {
+      simulateRun(
+        data,
+        opts({
+          strategy,
+          nights: 1,
+          onNightStart: (save) => {
+            bars[strategy] = save.spellBar.slots.filter(Boolean);
+            expect(save.spellBar.slots).toHaveLength(8);
+          },
+        }),
+        1,
+      );
+    }
+    expect(bars["frost-caster"]).toEqual([
+      "heal",
+      "frost_nova",
+      "deep_freeze",
+      "cone_of_cold",
+      "flash_heal",
+      "blizzard",
+    ]);
+    expect(bars.balanced).not.toEqual(bars["frost-caster"]);
   });
 
   it("uses a fixed win rate when asked", () => {
@@ -319,11 +388,16 @@ describe("simulate", () => {
   it("tilts gear picks toward each profile's focus stat", () => {
     // 30 seeds: one lucky legendary chest inside a short sample can put the
     // caster ahead on EHP by drop luck alone, so average over enough runs that
-    // the profile tilt decides the comparison instead of one jackpot.
+    // the profile tilt decides the comparison instead of one jackpot. Every
+    // night is won (fixed model) so each run is 20 nights: the tilt is about
+    // gear picks, and lost-night replays only made the test slow.
     const end = (strategy: SimOptions["strategy"]) =>
-      simulateMany(data, opts({ strategy }), 1, 30).map(
-        (r) => r.records.at(-1)!.powerAfter,
-      );
+      simulateMany(
+        data,
+        opts({ strategy, winModel: "fixed", winRate: 1 }),
+        1,
+        30,
+      ).map((r) => r.records.at(-1)!.powerAfter);
     const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
     const tank = end("tank");
     const caster = end("spell-caster");
@@ -361,6 +435,26 @@ describe("simulate", () => {
     loadSimData(defaultRawData());
   });
 
+  it("has the bomb builds carry bombs, and prices them in talent picks", () => {
+    const runs = (strategy: SimOptions["strategy"]) =>
+      simulateMany(data, opts({ strategy }), 1, 3);
+    const spent = (strategy: SimOptions["strategy"]) =>
+      runs(strategy).reduce(
+        (a, r) => a + r.records.reduce((b, x) => b + x.spentConsumables, 0),
+        0,
+      );
+    expect(spent("destruction")).toBeGreaterThan(0);
+    expect(spent("kairos")).toBeGreaterThan(0);
+    // The same balanced plan without bombs buys none of them.
+    expect(spent("blade")).toBe(0);
+    // Fuse Cutter's knockback pays only on carried bombs, and carried bombs
+    // are in the score, so the bomb build ranks it.
+    const fuseCutter = runs("destruction").map(
+      (r) => r.talents!.ranks.fuse_cutter ?? 0,
+    );
+    expect(fuseCutter.some((ranks) => ranks > 0)).toBe(true);
+  }, 30_000);
+
   it("spends talent points along each profile's branch", () => {
     const picks = (strategy: SimOptions["strategy"]) =>
       simulateRun(data, opts({ strategy }), 3).talents!;
@@ -368,9 +462,24 @@ describe("simulate", () => {
     expect(ranged.earned).toBeGreaterThan(1);
     expect(ranged.ranks.steady_aim).toBeGreaterThan(0);
     const caster = picks("spell-caster");
-    expect(caster.ranks.arcane_study).toBeGreaterThan(0);
+    expect(caster.ranks.grave_touch).toBeGreaterThan(0);
     const melee = picks("melee-dps");
     expect(melee.ranks.sharpened_edge).toBeGreaterThan(0);
+    // The tree profiles spend in their own tree only.
+    for (const [strategy, treeId] of [
+      ["kairos", "kairos"],
+      ["blade", "blade"],
+      ["destruction", "destruction"],
+      ["wager", "wager"],
+      ["survivor", "survivor"],
+    ] as const) {
+      const ranks = picks(strategy).ranks;
+      const nodes = new Set(
+        data.talents.trees.find((t) => t.id === treeId)!.nodes.map((n) => n.id),
+      );
+      expect(Object.keys(ranks).length).toBeGreaterThan(0);
+      expect(Object.keys(ranks).every((id) => nodes.has(id))).toBe(true);
+    }
     const spentAll = (t: typeof ranged) =>
       Object.values(t.ranks).reduce((a, b) => a + b, 0);
     expect(spentAll(picks("gear-first"))).toBe(picks("gear-first").earned);

@@ -17,6 +17,11 @@ import {
   interactiveObjectScreenRect,
   isTouchButtonVisuallyPressed,
 } from "../../ui/touch/touchButton";
+import {
+  gearActiveAbilities,
+  gearActiveCooldownRemaining,
+  gearUseActiveAbility,
+} from "../../gear/gearRuntime";
 import type { DefenseSceneE2eDelegate } from "./DefenseSceneE2ETypes";
 
 /** E2E hooks: readiness, input, combat, enemies, night/endless state, tap targets. */
@@ -352,6 +357,24 @@ export function defenseSceneE2eSetAutoAttackEnabled(
   on: boolean,
 ): void {
   scene.run.autoAttackEnabled = on;
+}
+
+/**
+ * Use every equipped gear active that is ready (headless bots; the same call
+ * as tapping its HUD button). Returns the ids used.
+ */
+export function defenseSceneE2eUseReadyGearActives(
+  scene: DefenseSceneE2eDelegate,
+): string[] {
+  const player = scene.run.player?.damageable;
+  if (scene.run.nightEnded || !player || player.hp <= 0) return [];
+  const now = scene.time.now;
+  const used: string[] = [];
+  for (const active of gearActiveAbilities()) {
+    if (gearActiveCooldownRemaining(now, active.id) > 0) continue;
+    if (gearUseActiveAbility(now, player, active.id)) used.push(active.id);
+  }
+  return used;
 }
 
 export function defenseSceneE2eIsTouchButtonPressed(

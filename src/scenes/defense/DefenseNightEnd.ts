@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { DEFENSE_UI_DEPTH } from "../../config/renderDepth";
 import { PALETTE, PALETTE_CSS } from "../../ui/theme/uiPalette";
-import { persistSave } from "../../core/save/saveRepository";
+import { saveProgress } from "../../core/save/autoSave";
 import { clearDefenseRunMode } from "../../core/defenseRunMode";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { isE2EEnabled } from "../../e2e/e2eMode";
@@ -25,6 +25,7 @@ import { rollNightDrops } from "../../gear/loot";
 import { createRng, randomSeed } from "../../core/rng";
 import { NightLootSummaryPanel } from "../../ui/panels/NightLootSummaryPanel";
 import type { CampaignNightLossReason } from "../../systems/nightEndMessaging";
+import type { DefenseWinHold } from "./DefenseWinHold";
 import {
   simulatedNightEndHeadline,
   simulatedNightEndHudLines,
@@ -32,6 +33,13 @@ import {
   trainingEndHudLines,
 } from "../../systems/nightEndMessaging";
 import { peekDataStore, setSave } from "../../core/registryKeys";
+import { getStructuresConfig } from "../../structures/structuresConfig";
+import {
+  settleStructuresAtNightEnd,
+  type StructureEndState,
+  structureSummaryText,
+} from "../../structures/structureNightEnd";
+import type { PlacedStructure } from "../../structures/structureTypes";
 import { tuning } from "../../tuning/gameTuning";
 import type { DataStore } from "../../core/data/DataStore";
 import type { GearCatalog } from "../../gear/gearTypes";
@@ -100,7 +108,7 @@ function persistRunExit(ctx: DefenseNightEndShared): SaveGame {
     ctx.player.damageable.hp,
   );
   ctx.save.player.hp = next.player.hp;
-  persistSave(next);
+  saveProgress(next);
   setSave(ctx.registry, next);
   clearDefenseRunMode(ctx.registry);
   return next;
@@ -191,7 +199,24 @@ export type DefenseCampaignNightEndInput = {
   wallHpStart: number;
   rewardGold: number;
   save: SaveGame;
+  /** Final state of the base-layout structures; omitted for runs that must not persist them. */
+  structureEnds?: StructureEndState[];
 };
+
+/** Wear and ruins for the base layout (null: nothing to persist). */
+function settleCampaignStructures(
+  input: DefenseCampaignNightEndInput,
+): { settled: PlacedStructure[]; note: string | null } | null {
+  if (!input.structureEnds) return null;
+  const cfg = getStructuresConfig();
+  const { structures, summary } = settleStructuresAtNightEnd(
+    cfg,
+    input.save.defense.structures,
+    input.structureEnds,
+    input.won,
+  );
+  return { settled: structures, note: structureSummaryText(cfg, summary) };
+}
 
 export function runDefenseCampaignNightEnd(
   ctx: DefenseNightEndShared,
@@ -202,6 +227,7 @@ export function runDefenseCampaignNightEnd(
 
   const catalog = getGearCatalog();
   const playerHp = ctx.player.damageable.hp;
+  const structures = settleCampaignStructures(input);
   const resolved = resolveCampaignNightEndSave({
     playerHp,
     won: input.won,
@@ -218,6 +244,7 @@ export function runDefenseCampaignNightEnd(
       createRng(isE2EEnabled() ? 1000 + input.save.night : randomSeed()),
     ),
     catalog,
+    ...(structures ? { structures } : {}),
   });
   const goldBefore = input.save.gold;
   const next = resolved.save;
@@ -225,7 +252,7 @@ export function runDefenseCampaignNightEnd(
     playCoinDeltaSfx(ctx.scene, goldBefore, next.gold);
   }
   ctx.save.player.hp = survivedPlayerHp(playerHp);
-  persistSave(next);
+  saveProgress(next);
   setSave(ctx.registry, next);
 
   if (e2eAutoReturnToTown(ctx)) return;
@@ -245,7 +272,7 @@ export function runDefenseCampaignNightEnd(
         equip: (uid) => {
           // A swap: the worn item goes back to the bag, so a full bag is fine.
           current = equipNightDrop(catalog, current, uid);
-          persistSave(current);
+          saveProgress(current);
           setSave(ctx.registry, current);
           return current;
         },
@@ -271,6 +298,10 @@ export type DefenseRunEndCheck = {
   infiniteHp: boolean;
   spawnPlanComplete: boolean;
   livingEnemies: number;
+  /** Delays the win screen so the last kill is visible. */
+  winHold: DefenseWinHold;
+  /** Frame delta in ms, ticks `winHold`. */
+  deltaMs: number;
   onEndlessEnd: (reason: "player") => void;
   onNightEnd: (won: boolean, lossReason?: CampaignNightLossReason) => void;
 };
@@ -293,9 +324,17 @@ export function checkDefenseRunEnd(input: DefenseRunEndCheck): void {
     spawnPlanComplete: input.spawnPlanComplete,
     livingEnemies: input.livingEnemies,
   });
-  if (!nightEnd) return;
-  if (nightEnd.won) input.onNightEnd(true);
-  else input.onNightEnd(false, nightEnd.lossReason);
+  if (!nightEnd) {
+    input.winHold.reset();
+    return;
+  }
+  if (!nightEnd.won) {
+    input.onNightEnd(false, nightEnd.lossReason);
+    return;
+  }
+  // Hold the win screen a beat so the last enemy's death plays out first.
+  if (!input.winHold.advance(input.deltaMs)) return;
+  input.onNightEnd(true);
 }
 
 /** Town menu name without the "(Night)" / "(Daylit)" variant suffix. */

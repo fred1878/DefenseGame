@@ -33,6 +33,10 @@ export const NIGHT_METRICS = {
   goldEarned: (r: NightRecord) => r.goldEarned,
   salesGold: (r: NightRecord) => r.salesGold,
   spentWall: (r: NightRecord) => r.spentWall,
+  spentStructures: (r: NightRecord) => r.spentStructures,
+  yardLevel: (r: NightRecord) => r.yardLevel,
+  structureCount: (r: NightRecord) => r.structureCount,
+  structureKillPct: (r: NightRecord) => r.structureKillPct,
   spentGear: (r: NightRecord) => r.spentGear,
   spentConsumables: (r: NightRecord) => r.spentConsumables,
   spentShops: (r: NightRecord) => r.spentShops,
@@ -112,6 +116,7 @@ export type StrategySummary = {
   totalEarned: Percentiles;
   totalSales: Percentiles;
   totalSpentWall: Percentiles;
+  totalSpentStructures: Percentiles;
   totalSpentGear: Percentiles;
   totalSpentConsumables: Percentiles;
   totalSpentShops: Percentiles;
@@ -288,6 +293,7 @@ export function aggregateRuns(
     totalEarned: per(total((r) => r.goldEarned)),
     totalSales: per(total((r) => r.salesGold)),
     totalSpentWall: per(total((r) => r.spentWall)),
+    totalSpentStructures: per(total((r) => r.spentStructures)),
     totalSpentGear: per(total((r) => r.spentGear)),
     totalSpentConsumables: per(total((r) => r.spentConsumables)),
     totalSpentShops: per(total((r) => r.spentShops)),

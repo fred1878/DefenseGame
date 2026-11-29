@@ -16,6 +16,8 @@ import {
 } from "../pathfinding/grid";
 import {
   createEnemyNav,
+  createPlayerAggroProbe,
+  nextBreachTarget,
   noteEnemyPathProgress,
   pathingPeerAgents,
   pickEnemyTarget,
@@ -25,6 +27,63 @@ import {
   wallPathingPlayerClearancePx,
   wallTargetPoint,
 } from "./brainShared";
+
+describe("player aggro probe", () => {
+  const grid = buildNavGrid(
+    defenseObstacles(),
+    16,
+    maxNavObstacleClearancePx(),
+  );
+  const radius = tuning("enemyAi").playerAggroRadiusWu;
+
+  it("caches the LOS raycast for both target resolutions in a tick", () => {
+    const probe = createPlayerAggroProbe();
+    const nav = createEnemyNav();
+    const resolved = resolveEnemyTarget(
+      nav,
+      grid,
+      40,
+      0,
+      0,
+      0,
+      16,
+      radius,
+      "defendWall",
+      undefined,
+      probe,
+    );
+    expect(resolved.targetKind).toBe("player");
+    expect(probe.ex).toBe(40);
+
+    expect(
+      pickEnemyTarget(grid, 40, 0, 0, 0, radius, "defendWall", probe),
+    ).toBe("player");
+    expect(probe.ex).toBe(40);
+  });
+
+  it("recomputes after the probed positions move", () => {
+    const probe = createPlayerAggroProbe();
+    const nav = createEnemyNav();
+    resolveEnemyTarget(
+      nav,
+      grid,
+      40,
+      0,
+      0,
+      0,
+      16,
+      radius,
+      "defendWall",
+      undefined,
+      probe,
+    );
+
+    expect(
+      pickEnemyTarget(grid, 60, 0, 0, 0, radius, "defendWall", probe),
+    ).toBe("player");
+    expect(probe.ex).toBe(60);
+  });
+});
 
 describe("pickEnemyTarget", () => {
   const grid = buildNavGrid(
@@ -204,5 +263,29 @@ describe("wallPathingPlayerClearancePx", () => {
     expect(wallPathingPlayerClearancePx(undefined)).toBe(
       playerPathClearancePx(),
     );
+  });
+});
+
+describe("nextBreachTarget (B3)", () => {
+  const grid = (uids: (string | null)[]) =>
+    ({ breach: { uids } }) as unknown as Parameters<typeof nextBreachTarget>[1];
+
+  it("targets the first structure on the new path", () => {
+    expect(nextBreachTarget(null, grid(["a", "b"]), 2)).toEqual({
+      uid: "b",
+      breakId: 2,
+    });
+  });
+
+  it("keeps a stall target while its structure stands", () => {
+    const stall = { uid: "a", breakId: 1, stall: true as const };
+    expect(nextBreachTarget(stall, grid(["a"]), undefined)).toBe(stall);
+    expect(nextBreachTarget(stall, grid([null]), undefined)).toBeNull();
+  });
+
+  it("drops a path-chosen target once the path no longer crosses it", () => {
+    expect(
+      nextBreachTarget({ uid: "a", breakId: 1 }, grid(["a"]), undefined),
+    ).toBeNull();
   });
 });

@@ -1,5 +1,10 @@
-import { applyDamage, type Damageable } from "../combat/rules/DamageSystem";
-import type { ActiveAbilityDef, GearMechanic } from "./gearTypes";
+import {
+  applyDamage,
+  type Damageable,
+  STRUCTURE_DAMAGE_SOURCE,
+} from "../combat/rules/DamageSystem";
+import { StackBuffs, type StackBuffDef } from "../combat/rules/stackBuffs";
+import type { ActiveAbilityDef, GearMechanic, WeaponKind } from "./gearTypes";
 
 /** Result of a hit on the player after aegis / thorns are applied. */
 export type PlayerHitOutcome = {
@@ -17,16 +22,59 @@ export type RallyResult = {
 
 const NEVER = Number.NEGATIVE_INFINITY;
 
-type BuffId = "flurry" | "momentum" | "rally";
+const WEAPONS: readonly WeaponKind[] = ["melee", "ranged"];
 
-type TimedBuff = {
-  id: BuffId;
-  perStackPct: number;
-  maxStacks: number;
-  durationMs: number;
-  stacks: number;
-  expiresAt: number;
-};
+/**
+ * Cap on the summed spell-echo chance. One point below 100 so a stack of echo
+ * gear can never make the repeat a certainty.
+ */
+export const SPELL_ECHO_CHANCE_CAP = 99;
+
+/**
+ * The buff one weapon's flurry feeds (a swing and a shot never share stacks).
+ * Each source keeps its own stacks and timer, so the source is part of the id.
+ */
+function flurryBuffId(weapon: WeaponKind, source?: string): string {
+  const base = weapon === "melee" ? "flurryMelee" : "flurryRanged";
+  return source ? `${base}@${source}` : base;
+}
+
+/** One momentum buff per source, so two kills' worth of gear never share a timer. */
+function momentumBuffId(source?: string): string {
+  return source ? `momentum@${source}` : "momentum";
+}
+
+/** One rally buff per ability, so two actives buff independently. */
+function rallyBuffId(abilityId: string): string {
+  return `rally@${abilityId}`;
+}
+
+/**
+ * Tag a mechanic with the item instance that grants it. Only the stacking kinds
+ * (`flurry`, `momentum`) use the tag: it keeps their stacks and timers apart.
+ */
+export function withMechanicSource(
+  mechanic: GearMechanic,
+  source: string,
+): GearMechanic {
+  return mechanic.kind === "flurry" || mechanic.kind === "momentum"
+    ? { ...mechanic, source }
+    : mechanic;
+}
+
+/** Group stacking rows by their source (rows with none fold together). */
+function bySource<T extends { source?: string }>(
+  rows: readonly T[],
+): Map<string, T[]> {
+  const out = new Map<string, T[]>();
+  for (const row of rows) {
+    const key = row.source ?? "";
+    const group = out.get(key);
+    if (group) group.push(row);
+    else out.set(key, [row]);
+  }
+  return out;
+}
 
 function byKind<K extends GearMechanic["kind"]>(
   all: readonly GearMechanic[],
@@ -44,14 +92,16 @@ const sumOf = <T>(rows: readonly T[], key: keyof T): number =>
   rows.reduce((n, r) => n + Number(r[key]), 0);
 
 /**
- * Fold the mechanics of every equipped item into one list. Values stack: two
- * items with the same mechanic add their numbers together (thorns, echo
- * chance and power, execute window and bonus, wallbond damage, flurry /
- * momentum per-stack and stacks, aegis charges). Timers and the wallbond radius
- * keep their largest value, since a longer window or a wider "near the wall"
- * zone is not a magnitude; the aegis cooldown is the exception and takes the
- * shortest, because every charge of the stack shares that one timer. Echo
- * chance and execute window stop at 100%.
+ * Fold the mechanics of every equipped item into one list. Instant effects add
+ * their numbers together (thorns, echo chance and power, execute window and
+ * bonus, wallbond damage, one aegis charge per item). Flurry and momentum are
+ * stacking buffs, so they merge only within one source: each equipped item
+ * keeps its own row, stacks and timer, and melee and ranged flurry stay
+ * separate on top of that. Timers and the wallbond radius keep their largest
+ * value, since a longer window or a wider "near the wall" zone is not a
+ * magnitude; the aegis cooldown is the exception and takes the shortest,
+ * because every charge of the stack shares that one timer. Echo chance stops at
+ * `SPELL_ECHO_CHANCE_CAP` and the execute window at 100%.
  */
 export function mergeMechanics(all: readonly GearMechanic[]): GearMechanic[] {
   const out: GearMechanic[] = [];
@@ -74,7 +124,7 @@ export function mergeMechanics(all: readonly GearMechanic[]): GearMechanic[] {
   if (echo.length) {
     out.push({
       kind: "spellEcho",
-      chancePct: Math.min(100, sumOf(echo, "chancePct")),
+      chancePct: Math.min(SPELL_ECHO_CHANCE_CAP, sumOf(echo, "chancePct")),
       powerPct: sumOf(echo, "powerPct"),
     });
   }
@@ -97,15 +147,28 @@ export function mergeMechanics(all: readonly GearMechanic[]): GearMechanic[] {
     });
   }
 
-  for (const kind of ["momentum", "flurry"] as const) {
-    const rows = byKind(all, kind);
-    if (rows.length === 0) continue;
+  for (const [source, rows] of bySource(byKind(all, "momentum"))) {
     out.push({
-      kind,
+      kind: "momentum",
       perStackPct: sumOf(rows, "perStackPct"),
       maxStacks: sumOf(rows, "maxStacks"),
       durationMs: maxOf(rows, "durationMs"),
+      ...(source ? { source } : {}),
     });
+  }
+
+  for (const weapon of WEAPONS) {
+    const rows = byKind(all, "flurry").filter((m) => m.weapon === weapon);
+    for (const [source, group] of bySource(rows)) {
+      out.push({
+        kind: "flurry",
+        weapon,
+        perStackPct: sumOf(group, "perStackPct"),
+        maxStacks: sumOf(group, "maxStacks"),
+        durationMs: maxOf(group, "durationMs"),
+        ...(source ? { source } : {}),
+      });
+    }
   }
 
   return out;
@@ -127,10 +190,17 @@ export function applyThorns(
  */
 export class GearMechanicsRuntime {
   private mechanics: readonly GearMechanic[] = [];
-  private buffDefs: TimedBuff[] = [];
-  private buffs: TimedBuff[] = [];
-  private active: ActiveAbilityDef | null = null;
-  private activeReadyAt = 0;
+  /** Flurry / momentum / rally stacks, fed by items and talents alike. */
+  private buffs = new StackBuffs();
+  /** Every active ability the gear grants, each with its own cooldown. */
+  private actives: { def: ActiveAbilityDef; readyAt: number }[] = [];
+  /** Buff ids fed by each combat event (talents' defs included). */
+  private stacking: {
+    meleeHit: string[];
+    rangedHit: string[];
+    kill: string[];
+  } = { meleeHit: [], rangedHit: [], kill: [] };
+  private now = 0;
   /** Aegis charges available right now. */
   private aegisCharges = 0;
   /** When the charge currently regenerating lands; `NEVER` when full. */
@@ -138,28 +208,58 @@ export class GearMechanicsRuntime {
   private nearWall = false;
   private attackSpeedBonusPct = 0;
 
-  /** Replace the equipped mechanics and reset every timer (run start). */
+  /**
+   * Replace the equipped mechanics and reset every timer (run start).
+   * `extraBuffs` are the same stack behaviours coming from elsewhere (talents);
+   * they carry their own ids, so a talent flurry and an item flurry keep
+   * separate stacks and timers instead of pooling into one buff.
+   */
   configure(
     mechanics: readonly GearMechanic[],
-    active: ActiveAbilityDef | null,
+    actives: readonly ActiveAbilityDef[] | null,
+    extraBuffs: readonly StackBuffDef[] = [],
   ): void {
     this.mechanics = mergeMechanics(mechanics);
-    this.buffDefs = [];
-    for (const kind of ["flurry", "momentum"] as const) {
-      const m = this.find(kind);
-      if (!m) continue;
-      this.buffDefs.push({
-        id: kind,
+    const defs: StackBuffDef[] = [...extraBuffs];
+    for (const m of this.mechanics) {
+      if (m.kind !== "flurry" && m.kind !== "momentum") continue;
+      defs.push({
+        id:
+          m.kind === "flurry"
+            ? flurryBuffId(m.weapon, m.source)
+            : momentumBuffId(m.source),
         perStackPct: m.perStackPct,
         maxStacks: m.maxStacks,
         durationMs: m.durationMs,
-        stacks: 0,
-        expiresAt: 0,
+        trigger:
+          m.kind === "momentum"
+            ? "kill"
+            : m.weapon === "melee"
+              ? "meleeHit"
+              : "rangedHit",
       });
     }
-    this.buffs = [];
-    this.active = active;
-    this.activeReadyAt = 0;
+    // Every configured buff says which event feeds it, so a talent's flurry or
+    // momentum gains stacks next to the items' own instead of replacing them.
+    this.stacking = { meleeHit: [], rangedHit: [], kill: [] };
+    for (const def of defs) {
+      if (def.trigger === undefined || def.trigger === "use") continue;
+      this.stacking[def.trigger].push(def.id);
+    }
+    this.actives = [];
+    for (const def of actives ?? []) {
+      if (this.actives.some((a) => a.def.id === def.id)) continue;
+      this.actives.push({ def, readyAt: 0 });
+      defs.push({
+        id: rallyBuffId(def.id),
+        perStackPct: def.effect.attackSpeedPct,
+        maxStacks: 1,
+        durationMs: def.effect.durationMs,
+        trigger: "use",
+      });
+    }
+    this.buffs.configure(defs);
+    this.now = 0;
     // A run starts with the whole shield up: the first `charges` hits are free.
     this.aegisCharges = this.find("aegis")?.charges ?? 0;
     this.aegisRechargeAt = NEVER;
@@ -187,46 +287,44 @@ export class GearMechanicsRuntime {
 
   /** Advance buff timers. Returns true when the attack-speed total changed. */
   tick(now: number): boolean {
+    this.now = now;
+    this.buffs.expire(now);
     this.refreshAegis(now);
-    this.prune(now);
     return this.updateBonus();
   }
 
-  /** A weapon (melee or ranged) hit: add a flurry stack. */
-  weaponHit(now: number): boolean {
-    return this.addStack("flurry", now);
-  }
-
-  /** An enemy died from player damage: add a momentum stack. */
-  enemyKilled(now: number): boolean {
-    return this.addStack("momentum", now);
-  }
-
-  private addStack(id: BuffId, now: number): boolean {
-    const def = this.buffDefs.find((b) => b.id === id);
-    if (!def) return false;
-    this.prune(now);
-    const live = this.buffs.find((b) => b.id === id);
-    if (live) {
-      live.stacks = Math.min(live.maxStacks, live.stacks + 1);
-      live.expiresAt = now + live.durationMs;
-    } else {
-      this.buffs.push({
-        ...def,
-        stacks: 1,
-        expiresAt: now + def.durationMs,
-      });
+  /**
+   * A weapon hit landed: add a stack for that weapon's flurry, once per source
+   * (every item and talent granting it keeps its own stack count and timer).
+   */
+  weaponHit(now: number, weapon: WeaponKind): boolean {
+    this.now = now;
+    const ids =
+      weapon === "melee" ? this.stacking.meleeHit : this.stacking.rangedHit;
+    let added = false;
+    for (const id of ids) {
+      if (this.buffs.add(id, now)) added = true;
     }
-    return this.updateBonus();
+    return added ? this.updateBonus() : false;
   }
 
-  private prune(now: number): void {
-    if (this.buffs.length === 0) return;
-    this.buffs = this.buffs.filter((b) => now < b.expiresAt);
+  /** An enemy died: every momentum source gains a stack on its own timer. */
+  enemyKilled(now: number): boolean {
+    this.now = now;
+    let added = false;
+    for (const id of this.stacking.kill) {
+      if (this.buffs.add(id, now)) added = true;
+    }
+    return added ? this.updateBonus() : false;
+  }
+
+  /** Live stacks of one buff (tests and the HUD can read it). */
+  buffStacks(id: string, now: number): number {
+    return this.buffs.stacks(id, now);
   }
 
   private updateBonus(): boolean {
-    const next = this.buffs.reduce((n, b) => n + b.stacks * b.perStackPct, 0);
+    const next = this.buffs.totalPct(this.now);
     if (next === this.attackSpeedBonusPct) return false;
     this.attackSpeedBonusPct = next;
     return true;
@@ -287,7 +385,13 @@ export class GearMechanicsRuntime {
 
   /** Damage multiplier for a hit the player deals (`execute`, `wallbond`). */
   damageDealtMult(target: Damageable, source?: string): number {
-    if (target.team !== "enemy" || source === "thorns") return 1;
+    if (
+      target.team !== "enemy" ||
+      source === "thorns" ||
+      source === STRUCTURE_DAMAGE_SOURCE
+    ) {
+      return 1;
+    }
     let mult = 1;
     const bond = this.find("wallbond");
     if (this.nearWall && bond) mult *= 1 + bond.damagePct / 100;
@@ -306,26 +410,49 @@ export class GearMechanicsRuntime {
     this.nearWall = near;
   }
 
-  /** Power percent for a spell echo this cast, or 0 for no echo. */
-  spellEchoPowerPct(rng: () => number): number {
+  /** Merged spell-echo chance and power from gear (null when none). */
+  spellEchoStats(): { chancePct: number; powerPct: number } | null {
     const echo = this.find("spellEcho");
-    if (!echo || echo.chancePct <= 0) return 0;
-    return rng() * 100 < echo.chancePct ? echo.powerPct : 0;
+    return echo ? { chancePct: echo.chancePct, powerPct: echo.powerPct } : null;
   }
 
-  get activeAbility(): ActiveAbilityDef | null {
-    return this.active;
+  /** Every active ability the gear grants, in equip order (deduplicated). */
+  get activeAbilities(): readonly ActiveAbilityDef[] {
+    return this.actives.map((a) => a.def);
   }
 
-  activeCooldownRemaining(now: number): number {
-    return Math.max(0, this.activeReadyAt - now);
+  /** Milliseconds until `abilityId` (the first active by default) is ready. */
+  activeCooldownRemaining(now: number, abilityId?: string): number {
+    const state = this.findActive(abilityId);
+    return state ? Math.max(0, state.readyAt - now) : 0;
   }
 
-  /** Use the equipped active ability, healing `player` and buffing attack speed. */
-  useActive(now: number, player: Damageable): RallyResult | null {
-    const def = this.active;
-    if (!def || now < this.activeReadyAt) return null;
-    this.activeReadyAt = now + def.cooldownMs;
+  /** Make every active ability ready now (Stutter). */
+  resetActiveCooldown(): void {
+    for (const state of this.actives) state.readyAt = 0;
+  }
+
+  private findActive(
+    abilityId?: string,
+  ): { def: ActiveAbilityDef; readyAt: number } | undefined {
+    return abilityId === undefined
+      ? this.actives[0]
+      : this.actives.find((a) => a.def.id === abilityId);
+  }
+
+  /**
+   * Use one active ability (`abilityId`, or the first), healing `player` and
+   * buffing attack speed. Each ability has its own cooldown.
+   */
+  useActive(
+    now: number,
+    player: Damageable,
+    abilityId?: string,
+  ): RallyResult | null {
+    const state = this.findActive(abilityId);
+    if (!state || now < state.readyAt) return null;
+    const def = state.def;
+    state.readyAt = now + def.cooldownMs;
     const e = def.effect;
     const healed = Math.max(
       0,
@@ -338,15 +465,8 @@ export class GearMechanicsRuntime {
       player.hp += healed;
       player.onHealed?.(healed);
     }
-    this.buffs = this.buffs.filter((b) => b.id !== "rally");
-    this.buffs.push({
-      id: "rally",
-      perStackPct: e.attackSpeedPct,
-      maxStacks: 1,
-      durationMs: e.durationMs,
-      stacks: 1,
-      expiresAt: now + e.durationMs,
-    });
+    this.now = now;
+    this.buffs.add(rallyBuffId(def.id), now);
     this.updateBonus();
     return {
       healed,

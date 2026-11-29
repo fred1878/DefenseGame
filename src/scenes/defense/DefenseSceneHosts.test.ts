@@ -118,9 +118,22 @@ describe("defenseEnemySpawnerHost", () => {
     t.host.maskWorldObject?.(go);
     expect(t.registerWorldDraw).toHaveBeenCalledWith(go);
     t.host.notifyDamaged?.(enemy, 7, "fire", "spell");
-    expect(t.damageNumbers.floatFromSource).toHaveBeenCalledWith("e1", {}, 7, {
-      flavor: "fire",
-    });
+    expect(t.damageNumbers.floatFromSource).toHaveBeenCalledWith(
+      "e1",
+      {},
+      7,
+      { flavor: "fire" },
+      undefined,
+    );
+    // A crit is flagged on the number so it renders in the crit style.
+    t.host.notifyDamaged?.(enemy, 11, "fire", "spell", true);
+    expect(t.damageNumbers.floatFromSource).toHaveBeenLastCalledWith(
+      "e1",
+      {},
+      11,
+      { flavor: "fire" },
+      true,
+    );
   });
 
   it("records the combat tally only in E2E mode", () => {

@@ -19,6 +19,10 @@ export type PlayerTuning = {
   meleeActivationSlackWu: number;
   meleeArcDeg: number;
   meleeDamage: number;
+  /** Percent chance a direct player hit (melee, ranged, spell) crits. */
+  critChancePct: number;
+  /** Extra damage a crit deals, in percent (50 → ×1.5). */
+  critDamagePct: number;
   rangedWindupMs: number;
   rangedActiveMs: number;
   rangedRecoveryMs: number;
@@ -35,10 +39,6 @@ export type PlayerTuning = {
   nightSpawnInvulnMs: number;
   /** Arcade physics circle radius (authored world units). */
   bodyRadiusWu: number;
-  /** Floor on the gear attack-speed multiplier (stops negative attack speed stalling attacks). */
-  gearMinAttackSpeedMul: number;
-  /** Floor on the gear move-speed multiplier. */
-  gearMinMoveSpeedMul: number;
 };
 
 let activePlayerTuning: PlayerTuning | null = null;

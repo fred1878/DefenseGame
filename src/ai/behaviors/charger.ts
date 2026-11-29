@@ -82,6 +82,7 @@ export const chargerBehavior: EnemyBehavior = (ctx) => {
     worldUnit(playerAggroRadiusWu(tuning("enemyAi").playerAggroRadiusWu), reg),
     ctx.objective ?? "defendWall",
     reg,
+    ctx.playerAggroProbe,
   );
   const goal = { x: resolved.goalX, y: resolved.goalY };
   nav.replanMs = Math.max(0, nav.replanMs - deltaMs);

@@ -8,7 +8,7 @@ Only the cut pieces the game uses ship, in `public/assets/ui/itch/`. The packs t
 - **Dark Ages UI by Hypnobius** ([hypnobius.itch.io](https://hypnobius.itch.io/dark-ages-ui)): frames, buttons, plates, slots, bars and fills (files `da-*`; some recoloured). Commercial use allowed; credit optional.
 - **Edinnu UI by rowdy41** ([rowdy41.itch.io](https://rowdy41.itch.io/edinnu-ui)): heart and moon icons (files `ed-*`). Commercial use allowed; credit appreciated; no resale.
 
-- **DefenseGame originals** (files `dg-*`): red enamel close button, coin, compare arrows and info "i", pixel art drawn for this game in the Dark Ages UI palette.
+- **DefenseGame originals** (files `dg-*`): red enamel close button, coin, compare arrows, info "i", enemy and slain counters, and the town menu icons (gear helm, talent tree, fullscreen, debug cog, update), pixel art drawn for this game in the Dark Ages UI palette.
 
 ## Town art (isometric 2:1 packs from itch.io)
 
@@ -18,6 +18,10 @@ Only the sprites the town draws ship, packed into the atlases in `public/assets/
 - **Pixel Worlds by SdavGha** ([sdavgha.itch.io](https://sdavgha.itch.io)): *97 Buildings & Ruins*, *112 Market & Town Props*, *221 Village & Forest Props* and *202 Dungeon, Castle & Mine Props*: town buildings, houses, ruins, walls, lamps and market clutter. **This art is AI-generated** (Krea 2 Turbo, then cut, gridded and pixelised by SdavGha; tagged AI-generated on itch), so copyright protection of the base images is uncertain. Free for commercial games, edits allowed, no attribution required; do not resell or redistribute the files (even edited), do not use them to train AI/ML models, do not claim they are hand-made.
 - **Dark Fantasy Isometric Castle – Free Sampler by Kyndrael** ([kyndrael.itch.io](https://kyndrael.itch.io/dark-fantasy-isometric-castle-free-sampler)): a few castle pieces (AI-assisted art, directed and edited by Kyndrael). Commercial use and modification allowed inside games; no resale, redistribution or sublicensing (raw or modified); no NFTs; no AI training, fine-tuning or datasets. "Art by Kyndrael".
 - Town name plates and HUD pills use **Dark Ages UI** parts (`da-plate-gold`, `da-plate-grey`, `da-plate-crest-top`, `da-gem-grey`; see above).
+
+## Structure art (Fortify walls, traps and turrets)
+
+Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small, smoke-puff*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
 
 ## Sound effects
 
@@ -30,7 +34,7 @@ Town menu sounds in `public/assets/audio/sfx/ui_*.mp3` (trimmed, mono, levelled)
 
 ## Fonts
 
-- **Pixelify Sans** by The Pixelify Sans Project Authors, SIL Open Font License 1.1 (`public/fonts/pixelify-sans/`).
+- **Pixelify Sans** by The Pixelify Sans Project Authors, SIL Open Font License 1.1 (`public/fonts/pixelify-sans/`; the `liga` feature is emptied so "fi" does not read as "A", see its README).
 - **Departure Mono** by Helena Zhang, SIL Open Font License 1.1 (`public/fonts/departure-mono/`), used for digits.
 
 ## Icons

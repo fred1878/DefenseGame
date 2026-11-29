@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import {
   aggregateRuns,
@@ -8,6 +9,11 @@ import {
   type StrategySummary,
 } from "./aggregate";
 import { bandDrift, bandsFrom, type BandsFile } from "./bands";
+import {
+  nodeWorkerSpawn,
+  runStrategyQueue,
+  type SpawnWorker,
+} from "./parallel";
 import { DEFAULT_POWER_MODEL, type PowerModel } from "./power";
 import {
   consoleSummary,
@@ -21,12 +27,14 @@ import {
   applySetOverride,
   defaultRawData,
   loadSimData,
+  type SimData,
 } from "./simData";
 import {
   defaultSimOptions,
   simulateMany,
   STRATEGY_IDS,
   type RunResult,
+  type SimOptions,
   type StrategyId,
   type WinModel,
 } from "./simulate";
@@ -50,12 +58,15 @@ npm run sim:economy -- [options]
   --moving-share P     share of the fight moving (instant spells only; default ${DEFAULT_POWER_MODEL.castMovingShare})
   --crowd-area N       area (wu²) living enemies spread over (default ${DEFAULT_POWER_MODEL.crowdAreaWu2})
   --exposure N         incoming damage × (kill time / fight time)^N (default ${DEFAULT_POWER_MODEL.exposure})
+  --move-avoid P       share of damage a +100% move speed bonus avoids (default ${DEFAULT_POWER_MODEL.moveSpeedAvoidance})
+  --near-wall P        share of the fight within a Wallbond item's range of the wall (default ${DEFAULT_POWER_MODEL.nearWallShare})
   --grace N            seconds after the last spawn to clear a wave (default ${DEFAULT_POWER_MODEL.graceSec})
   --threat N           share of enemy hits that land (default ${DEFAULT_POWER_MODEL.threatScale})
   --steepness N        win-chance curve steepness (default ${DEFAULT_POWER_MODEL.steepness})
   --weights O,D,W      offence,defence,wall exponents (default ${DEFAULT_POWER_MODEL.offenceWeight},${DEFAULT_POWER_MODEL.defenceWeight},${DEFAULT_POWER_MODEL.wallWeight}; pre-validation model: 0.5,0.25,0.25 with --steepness 3)
   --easy N / --hard N  power-ratio flags (default 2 / 1)
   --out DIR            output folder (default sim-output)
+  --jobs N             strategies in N worker threads, one shared queue (default 1)
   --bands FILE         exit 1 when a fixed-seed metric leaves its band (docs/sim-baselines/economy.json)
   --write-bands FILE   write this run's metrics as a band file
   --quiet              skip the console tables
@@ -76,6 +87,7 @@ export type CliOptions = {
   model: PowerModel;
   flags: FlagThresholds;
   outDir: string;
+  jobs: number;
   bands: string | null;
   writeBands: string | null;
   quiet: boolean;
@@ -143,6 +155,8 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
       "moving-share": { type: "string" },
       "crowd-area": { type: "string" },
       exposure: { type: "string" },
+      "move-avoid": { type: "string" },
+      "near-wall": { type: "string" },
       grace: { type: "string" },
       threat: { type: "string" },
       steepness: { type: "string" },
@@ -150,6 +164,7 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
       easy: { type: "string" },
       hard: { type: "string" },
       out: { type: "string" },
+      jobs: { type: "string" },
       bands: { type: "string" },
       "write-bands": { type: "string" },
       quiet: { type: "boolean" },
@@ -199,6 +214,16 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
         base.crowdAreaWu2,
       ),
       exposure: positive("exposure", values.exposure, base.exposure),
+      moveSpeedAvoidance: positive(
+        "move-avoid",
+        values["move-avoid"],
+        base.moveSpeedAvoidance,
+      ),
+      nearWallShare: positive(
+        "near-wall",
+        values["near-wall"],
+        base.nearWallShare,
+      ),
       graceSec: positive("grace", values.grace, base.graceSec),
       threatScale: positive("threat", values.threat, base.threatScale),
       steepness: positive("steepness", values.steepness, base.steepness),
@@ -209,6 +234,7 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
       hard: positive("hard", values.hard, 1),
     },
     outDir: values.out ?? "sim-output",
+    jobs: Math.max(1, Math.floor(positive("jobs", values.jobs, 1))),
     bands: values.bands ?? null,
     writeBands: values["write-bands"] ?? null,
     quiet: !!values.quiet,
@@ -226,42 +252,63 @@ export type SimOutput = {
   files: Record<string, string>;
 };
 
-/** Run every requested strategy and build all report files (no disk I/O). */
-export function runSimulation(opts: CliOptions, now = new Date()): SimOutput {
+/** Sim data plus the options every strategy of this run shares. */
+type PreparedSim = {
+  data: SimData;
+  options: Omit<SimOptions, "strategy">;
+  nights: number;
+};
+
+function parsedOverrides(opts: CliOptions): unknown {
+  if (!opts.overridesFile) return null;
+  return JSON.parse(readFileSync(opts.overridesFile, "utf8"));
+}
+
+/** Load `public/data` once with the run's overrides and sets applied. */
+function prepareSim(opts: CliOptions): PreparedSim {
   const raw = defaultRawData();
-  if (opts.overridesFile) {
-    applyOverridesObject(
-      raw,
-      JSON.parse(readFileSync(opts.overridesFile, "utf8")),
-    );
-  }
+  const overrides = parsedOverrides(opts);
+  if (overrides) applyOverridesObject(raw, overrides);
   for (const expr of opts.sets) applySetOverride(raw, expr);
   const data = loadSimData(raw);
-  const base = defaultSimOptions(data);
   const nights = Math.min(
     opts.nights ?? data.nights.length,
     data.nights.length,
   );
-  const runsByStrategy = new Map<StrategyId, RunResult[]>();
+  const base = defaultSimOptions(data);
+  const { strategy: _strategy, ...shared } = base;
+  return {
+    data,
+    nights,
+    options: {
+      ...shared,
+      winModel: opts.winModel,
+      winRate: opts.winRate,
+      nights,
+      maxAttempts: nights * 4,
+      sellSurplus: opts.sellSurplus,
+      talents: opts.talents,
+      model: opts.model,
+    },
+  };
+}
+
+/** Build every report file from the runs of `opts.strategies`, in that order. */
+function buildOutput(
+  opts: CliOptions,
+  prepared: PreparedSim,
+  runsByStrategy: Map<StrategyId, RunResult[]>,
+  now: Date,
+): SimOutput {
+  const { data, nights } = prepared;
   const summaries: StrategySummary[] = [];
+  // Re-key by requested order: a worker queue hands results back in completion
+  // order, and the reports must not depend on which strategy finished first.
+  const ordered = new Map<StrategyId, RunResult[]>();
   for (const strategy of opts.strategies) {
-    const runs = simulateMany(
-      data,
-      {
-        ...base,
-        strategy,
-        winModel: opts.winModel,
-        winRate: opts.winRate,
-        nights,
-        maxAttempts: nights * 4,
-        sellSurplus: opts.sellSurplus,
-        talents: opts.talents,
-        model: opts.model,
-      },
-      opts.seed,
-      opts.runs,
-    );
-    runsByStrategy.set(strategy, runs);
+    const runs = runsByStrategy.get(strategy);
+    if (!runs) throw new Error(`no runs for strategy "${strategy}"`);
+    ordered.set(strategy, runs);
     summaries.push(aggregateRuns(strategy, runs, data, opts.flags));
   }
   const prices = blacksmithPriceTable(data);
@@ -280,7 +327,7 @@ export function runSimulation(opts: CliOptions, now = new Date()): SimOutput {
   };
   return {
     summaries,
-    runsByStrategy,
+    runsByStrategy: ordered,
     meta,
     bands: bandsFrom(summaries, {
       seed: opts.seed,
@@ -293,17 +340,72 @@ export function runSimulation(opts: CliOptions, now = new Date()): SimOutput {
     files: {
       "report.html": htmlReport(summaries, prices, meta),
       "nights.csv": nightsCsv(summaries),
-      "runs.csv": runsCsv(runsByStrategy),
+      "runs.csv": runsCsv(ordered),
       "summary.json": `${JSON.stringify({ meta, prices, summaries }, null, 2)}\n`,
     },
   };
 }
 
+/** Run every requested strategy in this thread and build all report files. */
+export function runSimulation(opts: CliOptions, now = new Date()): SimOutput {
+  const prepared = prepareSim(opts);
+  const runsByStrategy = new Map<StrategyId, RunResult[]>();
+  for (const strategy of opts.strategies) {
+    runsByStrategy.set(
+      strategy,
+      simulateMany(
+        prepared.data,
+        { ...prepared.options, strategy },
+        opts.seed,
+        opts.runs,
+      ),
+    );
+  }
+  return buildOutput(opts, prepared, runsByStrategy, now);
+}
+
+/** The worker entry next to the launcher, resolved from this file. */
+function workerSpawn(): SpawnWorker {
+  const url = new URL("../../../scripts/econ-sim-worker.mjs", import.meta.url);
+  return nodeWorkerSpawn({
+    url,
+    root: path.resolve(fileURLToPath(url), "..", ".."),
+  });
+}
+
+/**
+ * Report files, with strategies pulled through `opts.jobs` worker threads from
+ * one shared queue. `jobs` of 1 runs in this thread, exactly as `runSimulation`.
+ */
+export async function runSimulationParallel(
+  opts: CliOptions,
+  now = new Date(),
+  spawn?: SpawnWorker,
+): Promise<SimOutput> {
+  if (opts.jobs <= 1 || opts.strategies.length <= 1) {
+    return runSimulation(opts, now);
+  }
+  const prepared = prepareSim(opts);
+  const runsByStrategy = await runStrategyQueue(
+    opts.strategies,
+    opts.jobs,
+    spawn ?? workerSpawn(),
+    {
+      overrides: parsedOverrides(opts),
+      sets: opts.sets,
+      runs: opts.runs,
+      seed: opts.seed,
+      options: prepared.options,
+    },
+  );
+  return buildOutput(opts, prepared, runsByStrategy, now);
+}
+
 /** CLI entry: `scripts/econ-sim.mjs` calls this with `process.argv.slice(2)`. */
-export function main(
+export async function main(
   argv: readonly string[],
   log: (line: string) => void = (l) => process.stdout.write(`${l}\n`),
-): number {
+): Promise<number> {
   let opts: CliOptions;
   try {
     opts = parseCliArgs(argv);
@@ -316,7 +418,7 @@ export function main(
     return 0;
   }
   const started = Date.now();
-  const out = runSimulation(opts);
+  const out = await runSimulationParallel(opts);
   mkdirSync(opts.outDir, { recursive: true });
   for (const [name, body] of Object.entries(out.files)) {
     writeFileSync(path.join(opts.outDir, name), body);

@@ -15,6 +15,14 @@ import {
   SHOPS_TRADER_BOOT_KEYS,
 } from "./normalizeShops";
 import {
+  STRUCTURES_BREACH_BOOT_KEYS,
+  STRUCTURES_LEVEL_BOOT_KEYS,
+  STRUCTURES_LEVEL_OPTIONAL_KEYS,
+  STRUCTURES_ROOT_BOOT_KEYS,
+  STRUCTURES_TYPE_BOOT_KEYS,
+  STRUCTURES_TYPE_OPTIONAL_KEYS,
+} from "./normalizeStructures";
+import {
   DEFENSE_MAP_BOOT_KEYS,
   DEFENSE_MAP_FIELD_BOOT_KEYS,
   DEFENSE_MAP_OBSTACLE_BOOT_KEYS,
@@ -63,11 +71,13 @@ import {
 } from "./normalizeItems";
 import { PLAYER_BOOT_KEYS } from "./normalizePlayer";
 import {
-  TALENTS_BRANCH_BOOT_KEYS,
+  TALENTS_ABILITY_BOOT_KEYS,
   TALENTS_CONFIG_BOOT_KEYS,
   TALENTS_FILE_BOOT_KEYS,
   TALENTS_NODE_BOOT_KEYS,
-  TALENTS_TIER_BOOT_KEYS,
+  TALENTS_PACT_BOOT_KEYS,
+  TALENTS_REQUIREMENT_BOOT_KEYS,
+  TALENTS_TREE_BOOT_KEYS,
 } from "./normalizeTalents";
 import { SPELL_INPUT_BOOT_KEYS } from "./normalizeSpellInput";
 import {
@@ -133,12 +143,22 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
     ...SHOPS_TRADER_BOOT_KEYS,
     ...SHOPS_BLACKSMITH_BOOT_KEYS,
   ]),
+  "structures.json": uniqueSorted([
+    ...STRUCTURES_ROOT_BOOT_KEYS,
+    ...STRUCTURES_BREACH_BOOT_KEYS,
+    ...STRUCTURES_TYPE_BOOT_KEYS,
+    ...STRUCTURES_TYPE_OPTIONAL_KEYS,
+    ...STRUCTURES_LEVEL_BOOT_KEYS,
+    ...STRUCTURES_LEVEL_OPTIONAL_KEYS,
+  ]),
   "talents.json": uniqueSorted([
     ...TALENTS_FILE_BOOT_KEYS,
     ...TALENTS_CONFIG_BOOT_KEYS,
-    ...TALENTS_BRANCH_BOOT_KEYS,
-    ...TALENTS_TIER_BOOT_KEYS,
+    ...TALENTS_TREE_BOOT_KEYS,
     ...TALENTS_NODE_BOOT_KEYS,
+    ...TALENTS_ABILITY_BOOT_KEYS,
+    ...TALENTS_REQUIREMENT_BOOT_KEYS,
+    ...TALENTS_PACT_BOOT_KEYS,
   ]),
   "player.json": [...PLAYER_BOOT_KEYS, "autoAttackMeleeRange"],
   "defense-maps.json": uniqueSorted([

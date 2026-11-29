@@ -1,56 +1,165 @@
 import { describe, expect, it } from "vitest";
+import shipped from "../../../public/data/talents.json";
+import { normalizeTalents } from "../../core/data/normalizeTalents";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import { talentFixture } from "../../test/talentFixture";
 import {
-  branchCenterX,
-  layoutTalentTree,
-  nodeOffsets,
+  layoutPactRing,
+  layoutTalentBoard,
   TALENT_LAYOUT,
 } from "./talentPanelLayout";
 
-describe("talent tree layout", () => {
-  it("fits the shipped tree inside the 540×1200 frame", () => {
-    const lay = layoutTalentTree(getTalentCatalog(), 540, 1200);
-    expect(lay.nodes).toHaveLength(18);
-    expect(lay.branchCenters.map(Math.round)).toEqual([137, 287, 437]);
-    expect(lay.detailY + TALENT_LAYOUT.detailH).toBeLessThan(
-      lay.actionY - TALENT_LAYOUT.actionH / 2,
+describe("talent board layout", () => {
+  it("fits five stations of the shipped trees inside 540×1200", () => {
+    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    expect(lay.stations).toBe(5);
+    expect(lay.nodes).toHaveLength(
+      getTalentCatalog().trees.reduce((n, t) => n + t.nodes.length, 0),
     );
     for (const n of lay.nodes) {
-      expect(n.x - TALENT_LAYOUT.orbR).toBeGreaterThan(TALENT_LAYOUT.pad);
-      expect(n.x + TALENT_LAYOUT.orbR).toBeLessThan(540 - TALENT_LAYOUT.pad);
-      expect(n.y).toBeLessThan(lay.treeBottom);
+      expect(n.x - TALENT_LAYOUT.orbR).toBeGreaterThanOrEqual(
+        TALENT_LAYOUT.pad,
+      );
+      expect(n.x + TALENT_LAYOUT.orbR).toBeLessThanOrEqual(
+        540 - TALENT_LAYOUT.pad,
+      );
+      expect(n.y).toBeGreaterThan(TALENT_LAYOUT.boardY);
+      expect(n.y).toBeLessThan(lay.boardBottom);
+    }
+    expect(lay.boardBottom).toBeLessThan(TALENT_LAYOUT.navY);
+  });
+
+  it("hangs each chain under the node that gates it", () => {
+    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const at = (id: string) => lay.nodes.find((n) => n.id === id)!;
+    const chains: Array<[string, string]> = [
+      ["necrotic_bloom", "cold_hands"],
+      ["gravecall", "ossuary"],
+      ["deathless_vow", "bone_armour"],
+      ["rite_of_bones", "grave_touch"],
+      ["sandglass", "slowglass"],
+      ["still_hour", "sand"],
+      ["still_field", "time_well"],
+      ["stolen_frame", "de_sync"],
+      ["kairos_due", "long_second"],
+      ["roulette", "loaded_dice"],
+      ["all_in", "double_or_nothing"],
+      ["regrowth", "endure"],
+      ["iron_grit", "iron_stomach"],
+      ["crushing_blow", "heavy_swing"],
+      ["sweeping_strikes", "wide_arc"],
+      ["counterguard", "riposte"],
+      ["ironclad", "iron_hide"],
+    ];
+    for (const [child, parent] of chains) {
+      // One column normally; a full station row can push a chain one further.
+      expect(Math.abs(at(child).x - at(parent).x)).toBeLessThanOrEqual(
+        TALENT_LAYOUT.nodeStep * 2,
+      );
     }
   });
 
-  it("spaces pick-one nodes so orbs keep a clear gap", () => {
-    const [a, b] = nodeOffsets(2);
-    expect(b! - a!).toBe(TALENT_LAYOUT.pairSpacing);
-    expect(b! - a! - 2 * TALENT_LAYOUT.orbR).toBeGreaterThanOrEqual(20);
-    expect(nodeOffsets(1)).toEqual([0]);
-    expect(nodeOffsets(4)[1]! - nodeOffsets(4)[0]!).toBeCloseTo(
-      (TALENT_LAYOUT.cellW - 2 * TALENT_LAYOUT.orbR) / 3,
-    );
-    expect(branchCenterX(0, 540)).toBeCloseTo(137);
+  it("keeps one tree's station orbs clear of each other", () => {
+    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const blade = getTalentCatalog().trees.find((t) => t.id === "blade")!;
+    const ids = new Set(blade.nodes.map((n) => n.id));
+    for (const station of new Set(blade.nodes.map((n) => n.station))) {
+      const row = lay.nodes
+        .filter((n) => n.station === station && ids.has(n.id))
+        .map((n) => n.x)
+        .sort((a, b) => a - b);
+      for (let i = 1; i < row.length; i++) {
+        expect(row[i]! - row[i - 1]!).toBeGreaterThanOrEqual(
+          TALENT_LAYOUT.orbR * 2,
+        );
+      }
+    }
   });
 
-  it("connects prerequisites (or the whole previous tier) with elbows", () => {
-    const lay = layoutTalentTree(talentFixture(), 540, 1200);
+  it("centres every tree as a block on the board", () => {
+    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    // The station gutter sits left of the orbs, so it is not part of the block.
+    const edge = TALENT_LAYOUT.pad + TALENT_LAYOUT.orbR;
+    for (const tree of getTalentCatalog().trees.filter(
+      (t) => t.nodes.length > 0,
+    )) {
+      const ids = new Set(tree.nodes.map((n) => n.id));
+      const xs = lay.nodes.filter((n) => ids.has(n.id)).map((n) => n.x);
+      const left = Math.min(...xs) - edge - TALENT_LAYOUT.stationGutter;
+      const right = 540 - edge - Math.max(...xs);
+      expect(Math.abs(left - right)).toBeLessThanOrEqual(1.5);
+    }
+  });
+
+  it("draws chains downward from parent to child", () => {
+    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
     const pairs = lay.connectors.map((c) => `${c.parentId}>${c.childId}`);
-    expect(pairs).toEqual(["a1>a2x", "a1>a2y", "a2x>a3", "a2y>a3", "b1>b2"]);
-    const c = lay.connectors[0]!;
-    expect(c.points).toHaveLength(4);
-    expect(c.points[1]!.y).toBe(c.points[2]!.y);
-    expect(c.points[3]!.y).toBeGreaterThan(c.points[0]!.y);
+    expect(pairs).toContain("cold_hands>necrotic_bloom");
+    expect(pairs).toContain("sand>still_hour");
+    expect(pairs).toContain("slowglass>sandglass");
+    expect(pairs).toContain("loaded_dice>roulette");
+    expect(pairs).toContain("heavy_swing>crushing_blow");
+    // A same-station chain (Blood Fury beside Bloodletting) draws sideways.
+    expect(pairs).toContain("bloodletting>blood_fury");
+    const byId = new Map(lay.nodes.map((n) => [n.id, n]));
+    for (const c of lay.connectors) {
+      const parent = byId.get(c.parentId)!;
+      const child = byId.get(c.childId)!;
+      expect(parent.y).toBeLessThanOrEqual(child.y);
+      if (parent.y === child.y) {
+        expect(c.points).toHaveLength(2);
+        expect(c.points[0]!.y).toBe(parent.y);
+        expect(c.points.at(-1)!.y).toBe(child.y);
+        continue;
+      }
+      expect(c.points[0]!.y).toBe(parent.y + TALENT_LAYOUT.orbR);
+      expect(c.points.at(-1)!.y).toBe(child.y - TALENT_LAYOUT.orbR);
+    }
   });
 
-  it("skips prerequisites outside the previous tier", () => {
-    const cat = talentFixture();
-    cat.branches[0]!.tiers[2]!.nodes[0]!.requires = ["a1"];
-    const lay = layoutTalentTree(cat, 540, 1200);
-    expect(lay.connectors.some((c) => c.childId === "a3")).toBe(false);
-    const empty = layoutTalentTree({ ...cat, branches: [] }, 540, 1200);
-    expect(empty.nodes).toEqual([]);
-    expect(empty.tierRowTops).toEqual([]);
+  it("handles a tree with no chains and an empty catalog", () => {
+    const fixture = talentFixture();
+    const lay = layoutTalentBoard(fixture, 540, 1200);
+    expect(lay.connectors.map((c) => `${c.parentId}>${c.childId}`)).toEqual([
+      "a1>a2x",
+      "a1>a2y",
+    ]);
+    const empty = { ...fixture, trees: [], pacts: [] };
+    expect(layoutTalentBoard(empty, 540, 1200).nodes).toEqual([]);
+  });
+});
+
+describe("pact ring layout", () => {
+  it("puts every tree on the rim and one reachable gem per pact", () => {
+    const cat = normalizeTalents(shipped);
+    const ring = layoutPactRing(cat, 540, TALENT_LAYOUT.navY);
+    expect(ring.trees).toHaveLength(cat.trees.length);
+    expect(ring.chords).toHaveLength(cat.pacts.length);
+    expect(new Set(ring.chords.map((c) => c.pactId)).size).toBe(
+      cat.pacts.length,
+    );
+    // Gems sit on two inner rings, so none of them overlap a touch target.
+    const gems = ring.chords.map((c) => c.gem);
+    for (const gem of gems) {
+      expect(gem.x).toBeGreaterThan(TALENT_LAYOUT.pad);
+      expect(gem.x).toBeLessThan(540 - TALENT_LAYOUT.pad);
+      expect(gem.y).toBeGreaterThan(TALENT_LAYOUT.boardY);
+      expect(gem.y).toBeLessThan(TALENT_LAYOUT.navY);
+    }
+    for (let i = 0; i < gems.length; i++) {
+      for (let j = i + 1; j < gems.length; j++) {
+        const gap = Math.hypot(
+          gems[i]!.x - gems[j]!.x,
+          gems[i]!.y - gems[j]!.y,
+        );
+        expect(gap).toBeGreaterThan(TALENT_LAYOUT.gemR * 2);
+      }
+    }
+    for (const tree of ring.trees) {
+      expect(tree.x).toBeGreaterThan(TALENT_LAYOUT.pad);
+      expect(tree.x).toBeLessThan(540 - TALENT_LAYOUT.pad);
+      expect(tree.y).toBeGreaterThan(TALENT_LAYOUT.boardY);
+      expect(tree.y).toBeLessThan(TALENT_LAYOUT.navY);
+    }
   });
 });

@@ -10,7 +10,7 @@ import { getGearCatalog, setGearCatalog } from "./gearCatalog";
 import { applyWeaponHitEffects } from "./gearProcs";
 import {
   applyGearLoadout,
-  gearActiveAbility,
+  gearActiveAbilities,
   gearActiveCooldownRemaining,
   gearDamageTakenMult,
   gearFlushThorns,
@@ -20,7 +20,7 @@ import {
   gearSetWallProximity,
   gearSpellCooldownMul,
   gearSpellDamageMult,
-  gearSpellEchoPowerPct,
+  gearSpellEchoRoll,
   gearTick,
   gearUseActiveAbility,
   gearWallbondRangeWu,
@@ -87,7 +87,13 @@ const RALLY_CATALOG: GearCatalog = {
       modifiers: [],
       procs: [],
       mechanics: [
-        { kind: "flurry", perStackPct: 5, maxStacks: 3, durationMs: 4000 },
+        {
+          kind: "flurry",
+          weapon: "melee",
+          perStackPct: 5,
+          maxStacks: 3,
+          durationMs: 4000,
+        },
         { kind: "momentum", perStackPct: 3, maxStacks: 2, durationMs: 2000 },
         { kind: "wallbond", rangeWu: 120, damagePct: 20 },
         { kind: "spellEcho", chancePct: 50, powerPct: 30 },
@@ -105,8 +111,51 @@ const RALLY_CATALOG: GearCatalog = {
       },
       note: "Test only.",
     },
+    ember_band: {
+      id: "ember_band",
+      name: "Ember Band",
+      rarity: "legendary",
+      baseId: "band",
+      itemLevel: 6,
+      price: 300,
+      modifiers: [],
+      procs: [],
+      mechanics: [],
+      active: {
+        id: "second_wind",
+        name: "Second Wind",
+        cooldownMs: 12000,
+        effect: {
+          kind: "rally",
+          healPct: 10,
+          attackSpeedPct: 10,
+          durationMs: 2000,
+        },
+      },
+      note: "Test only.",
+    },
   },
 };
+
+const PAIR_GEAR = gearOf(
+  [
+    {
+      baseId: "blade",
+      rarity: "legendary",
+      itemLevel: 6,
+      uniqueId: "warden_rally",
+      affixes: [],
+    },
+    {
+      baseId: "band",
+      rarity: "legendary",
+      itemLevel: 6,
+      uniqueId: "ember_band",
+      affixes: [],
+    },
+  ],
+  ["meleeWeapon", "ring1"],
+);
 
 const RALLY_GEAR = gearOf(
   [
@@ -143,8 +192,8 @@ describe("gearRuntime", () => {
     expect(playerTuning().meleeDamage).toBe(20);
     expect(playerTuning().rangedMaxRangeWu).toBe(400);
     expect(playerTuning().maxHp).toBe(basePlayerTuning().maxHp + 5);
-    expect(gearDamageTakenMult()).toBeCloseTo(1 - 10 / 60);
-    expect(playerIncomingDamageMult()).toBeCloseTo(1 - 10 / 60);
+    expect(gearDamageTakenMult()).toBeCloseTo(1 - 10 / 70);
+    expect(playerIncomingDamageMult()).toBeCloseTo(1 - 10 / 70);
     expect(gearSpellDamageMult()).toBeCloseTo(1.1);
     expect(
       gearSpellDamageMult({ id: "fire_bolt", damageFlavor: "fire" }),
@@ -161,38 +210,54 @@ describe("gearRuntime", () => {
   });
 
   it("carries fractional lifesteal between hits", () => {
-    applyGearLoadout(LOADOUT, catalog); // lifesteal capped at 20%
-    expect(takeLifestealHeal(3)).toBe(0); // 0.6
-    expect(takeLifestealHeal(3)).toBe(1); // 1.2 → 1, carry 0.2
+    applyGearLoadout(LOADOUT, catalog); // 50% lifesteal, uncapped in shipped data
+    expect(takeLifestealHeal(3)).toBe(1); // 1.5 → 1, carry 0.5
+    expect(takeLifestealHeal(3)).toBe(2); // 0.5 + 1.5
     expect(takeLifestealHeal(0)).toBe(0);
-    expect(takeLifestealHeal(4)).toBe(1); // 0.2 + 0.8
+    expect(takeLifestealHeal(1)).toBe(0); // 0.5 → 0, carry 0.5
+    expect(takeLifestealHeal(1)).toBe(1); // 0.5 + 0.5
   });
 
   it("uses the gear active ability and its cooldown", () => {
     applyGearLoadout(RALLY_GEAR, RALLY_CATALOG);
-    expect(gearActiveAbility()?.name).toBe("Rally");
-    expect(gearActiveCooldownRemaining(1000)).toBe(0);
+    expect(gearActiveAbilities().map((a) => a.id)).toEqual(["rally"]);
+    expect(gearActiveCooldownRemaining(1000, "rally")).toBe(0);
 
     const player = damageable(50);
-    expect(gearUseActiveAbility(1000, player)).toEqual({
+    expect(gearUseActiveAbility(1000, player, "rally")).toEqual({
       healed: 25,
       attackSpeedPct: 20,
       durationMs: 3000,
     });
     expect(player.hp).toBe(75);
-    expect(gearActiveCooldownRemaining(2000)).toBe(7000);
-    expect(gearUseActiveAbility(2000, player)).toBeNull();
+    expect(gearActiveCooldownRemaining(2000, "rally")).toBe(7000);
+    expect(gearUseActiveAbility(2000, player, "rally")).toBeNull();
+  });
+
+  it("keeps both actives when two uniques grant one", () => {
+    applyGearLoadout(PAIR_GEAR, RALLY_CATALOG);
+    expect(gearActiveAbilities().map((a) => a.id)).toEqual([
+      "rally",
+      "second_wind",
+    ]);
+    const player = damageable(50);
+    expect(gearUseActiveAbility(1000, player, "rally")?.healed).toBe(25);
+    // The second ability is still ready and untouched by the first one's use.
+    expect(gearActiveCooldownRemaining(1000, "second_wind")).toBe(0);
+    expect(gearUseActiveAbility(1000, player, "second_wind")?.healed).toBe(10);
+    expect(gearActiveCooldownRemaining(1000, "rally")).toBe(8000);
+    expect(gearActiveCooldownRemaining(1000, "second_wind")).toBe(12000);
   });
 
   it("stacks flurry and momentum and drops them on expiry", () => {
     applyGearLoadout(RALLY_GEAR, RALLY_CATALOG);
     const swing = playerTuning().meleeWindupMs;
 
-    gearNoteWeaponHit(1000);
+    gearNoteWeaponHit(1000, "melee");
     expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.05, 5);
-    gearNoteWeaponHit(1100);
-    gearNoteWeaponHit(1200);
-    gearNoteWeaponHit(1300); // capped at 3 stacks
+    gearNoteWeaponHit(1100, "melee");
+    gearNoteWeaponHit(1200, "melee");
+    gearNoteWeaponHit(1300, "melee"); // capped at 3 stacks
     expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.15, 5);
 
     gearNoteEnemyKilled(2000);
@@ -202,9 +267,9 @@ describe("gearRuntime", () => {
     gearSetWallProximity(true);
     const rnd = vi.spyOn(Math, "random").mockReturnValue(0.1);
     try {
-      expect(gearSpellEchoPowerPct()).toBe(30);
+      expect(gearSpellEchoRoll()).toEqual({ powerPct: 30, chain: false });
       rnd.mockReturnValue(0.9);
-      expect(gearSpellEchoPowerPct()).toBe(0);
+      expect(gearSpellEchoRoll()).toBeNull();
     } finally {
       rnd.mockRestore();
     }
@@ -322,9 +387,9 @@ describe("applyWeaponHitEffects", () => {
       player,
       rng: () => 0.99,
     });
-    expect(player.hp).toBe(52);
+    expect(player.hp).toBe(55); // 50% of 10, uncapped
     expect(dot).toHaveBeenCalledWith("e1", 4, 1000, "fire", "proc");
-    expect(slow).toHaveBeenCalledWith("e1", 30, 900);
+    expect(slow).toHaveBeenCalledWith("e1", 0.3, 900);
     // Flamebrand dot is 50%: a 0.99 roll misses it.
     expect(dot).toHaveBeenCalledTimes(1);
     expect(stun).not.toHaveBeenCalled();

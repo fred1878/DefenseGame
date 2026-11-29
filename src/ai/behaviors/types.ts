@@ -5,6 +5,7 @@ import type {
   EnemyNavState,
   EnemyObjectiveMode,
   EnemyTargetKind,
+  PlayerAggroProbe,
 } from "../brainShared";
 
 export type BehaviorMoveResult = {
@@ -31,6 +32,8 @@ export type EnemyBehaviorContext = {
   peerAgents?: readonly NavPeerAgent[] | undefined;
   peerAllies?: readonly EnemyPeerAlly[] | undefined;
   objective?: EnemyObjectiveMode;
+  /** This tick's cached player-aggro LOS probe (shared with the enemy tick). */
+  playerAggroProbe?: PlayerAggroProbe | undefined;
 };
 
 export type EnemyBehavior = (ctx: EnemyBehaviorContext) => BehaviorMoveResult;

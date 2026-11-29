@@ -63,6 +63,21 @@ describe("ActiveAbilityButton", () => {
     expect(view.cooldownLabel.last("setText")).toEqual(["1"]);
   });
 
+  it("skips the dim and label while the look is unchanged", () => {
+    const view = makeButton();
+    view.button.refresh(3000);
+    const alphas = view.container.callsTo("setAlpha").length;
+    const labels = view.cooldownLabel.callsTo("setText").length;
+    expect(labels).toBe(1);
+
+    view.button.refresh(2600);
+    expect(view.container.callsTo("setAlpha")).toHaveLength(alphas);
+    expect(view.cooldownLabel.callsTo("setText")).toHaveLength(labels);
+
+    view.button.refresh(1500);
+    expect(view.cooldownLabel.callsTo("setText")).toHaveLength(labels + 1);
+  });
+
   it("clears the cooldown overlay when hidden", () => {
     const view = makeButton();
     view.button.setVisible(true);

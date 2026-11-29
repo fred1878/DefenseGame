@@ -12,6 +12,10 @@ import {
   normalizeAutoCastSpellIds,
 } from "../../content/spellBarAutoCast";
 import { createDefaultSpellBarSlots } from "../../content/spells";
+import {
+  createEmptySaveDefense,
+  normalizeSaveDefense,
+} from "../../structures/saveDefense";
 import type { NightResult, SaveGame, SaveSpellBar } from "./saveTypes";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import {
@@ -41,6 +45,7 @@ export function createNewSave(): SaveGame {
       slots: createDefaultSpellBarSlots(),
       autoCastSpellIds: createDefaultAutoCastSpellIds(),
     },
+    defense: createEmptySaveDefense(),
     flags: [],
   };
 }
@@ -122,6 +127,7 @@ function migrateSave(
       (save.night ?? 1) - 1,
     ),
     buildings: { ...base.buildings, ...save.buildings },
+    defense: normalizeSaveDefense(save.defense),
     spellBar,
   });
 }
@@ -142,11 +148,17 @@ function normalizeSaveConsumables(raw: unknown): Record<string, number> {
  * current HP (like the wall upgrade); a lower cap clamps it.
  */
 export function syncPlayerHpMax(save: SaveGame): SaveGame {
+  const flat = gearStatsFor(
+    getGearCatalog(),
+    save.gear,
+    saveTalentBonus(save),
+  ).flat;
   const hpMax = Math.max(
     1,
-    basePlayerTuning().maxHp +
-      gearStatsFor(getGearCatalog(), save.gear, saveTalentBonus(save)).flat
-        .maxHp,
+    Math.round(
+      (basePlayerTuning().maxHp + flat.maxHp) *
+        Math.max(0, 1 + flat.maxHpPct / 100),
+    ),
   );
   const prevMax = save.player.hpMax;
   if (hpMax === prevMax) return save;
@@ -216,6 +228,9 @@ export function applyNightResultDetailed(
   };
   next.gold = save.gold + result.goldEarned;
   next.townWallHp = Math.max(0, save.townWallHp - result.wallDamage);
+  if (result.structures) {
+    next.defense = { ...save.defense, structures: result.structures };
+  }
   if (result.won) {
     next.player = {
       ...next.player,

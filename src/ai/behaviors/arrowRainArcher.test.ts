@@ -37,12 +37,7 @@ function mockArcher(x: number, y: number) {
 }
 
 describe("arrowRainArcherBehavior", () => {
-  const openGrid = {
-    blocked: () => false,
-    width: 1,
-    height: 1,
-    cellSize: 40,
-  } as unknown as import("../../pathfinding/grid").NavGrid;
+  const openGrid = buildNavGrid([], DEFENSE_MAP.cellSize);
 
   it("backs away when player is inside arrow rain preferred range", () => {
     const grid = buildNavGrid(

@@ -1,0 +1,352 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { applyDamage, type Damageable } from "../combat/rules/DamageSystem";
+import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
+import {
+  noteTalentDeathRefused,
+  noteTalentWeaponHitTalent,
+  talentFlatReductionMult,
+  talentPlayerWarding,
+  talentRefuseLethal,
+  talentSlowAoeRadiusMult,
+  talentSlowStrengthMult,
+  talentSpellEcho,
+  talentStunDurationMs,
+} from "../combat/rules/talentHooks";
+import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import {
+  crushingBlowKnockbackMul,
+  lifestealMultiplier,
+  meleeHitMultiplier,
+  movingSpeedMult,
+  noteMeleeHit,
+  notePlayerHit,
+  noteTalentKill,
+  noteTalentMovement,
+  resetTalentCombat,
+  setTalentAbilities,
+  setTalentPlayer,
+  setTalentSceneHooks,
+  sweepingStrikeChance,
+  talentStackBuffDefs,
+  wideArcStacks,
+} from "./talentCombat";
+
+function install(patch: Partial<TalentAbilities>): void {
+  setTalentAbilities({ ...emptyAbilities(), ...patch });
+}
+
+const always = () => 0.99;
+const never = () => 1;
+
+beforeEach(() => {
+  resetTalentCombat();
+  setTalentAbilities(emptyAbilities());
+  setTalentSceneHooks(null);
+});
+
+describe("wide arc stacks", () => {
+  const wideArc = { pctPerStack: 5, maxStacks: 4, ms: 4000 };
+
+  it("adds nothing without the talent", () => {
+    noteMeleeHit(0);
+    expect(wideArcStacks(100)).toBe(0);
+    expect(meleeHitMultiplier(100, never)).toBe(1);
+  });
+
+  it("banks one stack per hit, capped, and expires by time", () => {
+    install({ wideArc });
+    noteMeleeHit(0);
+    noteMeleeHit(100);
+    expect(wideArcStacks(200)).toBe(2);
+    expect(meleeHitMultiplier(200, never)).toBeCloseTo(1.1);
+    for (let t = 300; t <= 900; t += 100) noteMeleeHit(t);
+    expect(wideArcStacks(950)).toBe(4);
+    expect(meleeHitMultiplier(950, never)).toBeCloseTo(1.2);
+    // All four are still alive at 3.5 s (oldest hit 3.2 s ago), gone by 5 s.
+    expect(wideArcStacks(3500)).toBe(4);
+    expect(wideArcStacks(5000)).toBe(0);
+  });
+});
+
+describe("heavy blows", () => {
+  it("multiplies the hit when the roll lands", () => {
+    install({ heavyBlow: { chancePct: 100, multiplier: 1.7 } });
+    expect(meleeHitMultiplier(0, always)).toBeCloseTo(1.7);
+  });
+
+  it("leaves the hit alone when the roll misses", () => {
+    install({ heavyBlow: { chancePct: 30, multiplier: 1.7 } });
+    expect(meleeHitMultiplier(0, () => 0.5)).toBe(1);
+    expect(meleeHitMultiplier(0, () => 0.1)).toBeCloseTo(1.7);
+  });
+});
+
+describe("stack buff defs", () => {
+  it("hands flurry and momentum to the shared stack runtime", () => {
+    expect(talentStackBuffDefs(emptyAbilities())).toEqual([]);
+    expect(
+      talentStackBuffDefs({
+        ...emptyAbilities(),
+        flurry: { pctPerStack: 2, maxStacks: 5, ms: 4000 },
+        momentum: { pctPerStack: 3, maxStacks: 5, ms: 6000 },
+      }),
+    ).toEqual([
+      // Blade's flurry is melee only, and `@talent` keeps its stacks and timer
+      // separate from every item's flurry.
+      {
+        id: "flurryMelee@talent",
+        perStackPct: 2,
+        maxStacks: 5,
+        durationMs: 4000,
+        trigger: "meleeHit",
+      },
+      {
+        id: "momentum@talent",
+        perStackPct: 3,
+        maxStacks: 5,
+        durationMs: 6000,
+        trigger: "kill",
+      },
+    ]);
+  });
+});
+
+describe("crushing blow", () => {
+  const heavyBlow = { chancePct: 100, multiplier: 1.7 };
+
+  it("doubles the push of a heavy blow, and of nothing else", () => {
+    install({ heavyBlow });
+    meleeHitMultiplier(0, always);
+    // Heavy blow learned, Crushing Blow not: the push is unchanged.
+    expect(crushingBlowKnockbackMul()).toBe(1);
+    install({ heavyBlow, crushingBlow: { knockbackPct: 100 } });
+    meleeHitMultiplier(0, always);
+    expect(crushingBlowKnockbackMul()).toBeCloseTo(2);
+    meleeHitMultiplier(0, never);
+    expect(crushingBlowKnockbackMul()).toBe(1);
+  });
+});
+
+describe("bloodthirst", () => {
+  const player = () => ({
+    id: "player",
+    hp: 60,
+    maxHp: 100,
+    alive: true,
+    team: "player" as const,
+  });
+
+  it("adds current and max HP on a kill, and caps the heal", () => {
+    const p = player();
+    setTalentPlayer(p);
+    noteTalentKill(0);
+    expect(p.maxHp).toBe(100);
+    install({ bloodthirst: { hpPerKill: 3 } });
+    noteTalentKill(0);
+    expect(p.maxHp).toBe(103);
+    expect(p.hp).toBe(63);
+    p.hp = p.maxHp;
+    noteTalentKill(0);
+    expect(p.maxHp).toBe(106);
+    expect(p.hp).toBe(106);
+    setTalentPlayer(null);
+  });
+});
+
+describe("riposte", () => {
+  const riposte = { windowMs: 500, cooldownMs: 2000, stunMs: 500 };
+
+  it("answers a hit taken with one stun inside the window", () => {
+    install({ riposte, riposteWardMs: 500 });
+    notePlayerHit(0);
+    expect(noteMeleeHit(200)).toEqual({ riposteStunMs: 500, wardMs: 500 });
+    // The window is spent until the cooldown opens a new one.
+    expect(noteMeleeHit(300)).toEqual({ riposteStunMs: 0, wardMs: 0 });
+  });
+
+  it("ignores hits landed after the window closes", () => {
+    install({ riposte });
+    notePlayerHit(0);
+    expect(noteMeleeHit(600).riposteStunMs).toBe(0);
+  });
+
+  it("cannot be re-armed until the cooldown from the hit runs out", () => {
+    install({ riposte });
+    notePlayerHit(0);
+    noteMeleeHit(100);
+    notePlayerHit(1500);
+    expect(noteMeleeHit(1600).riposteStunMs).toBe(0);
+    notePlayerHit(2100);
+    expect(noteMeleeHit(2200).riposteStunMs).toBe(500);
+  });
+});
+
+describe("spell echo", () => {
+  it("reports the chance and power the gear runtime rolls", () => {
+    expect(talentSpellEcho()).toBeNull();
+    install({ spellEcho: { chancePct: 20, powerPct: 50, chain: false } });
+    expect(talentSpellEcho()).toEqual({
+      chancePct: 20,
+      powerPct: 50,
+      chain: false,
+    });
+  });
+});
+
+describe("sweeping strikes", () => {
+  it("reports the chance the build has", () => {
+    expect(sweepingStrikeChance()).toBe(0);
+    install({ sweeping: { chancePct: 45 } });
+    expect(sweepingStrikeChance()).toBe(45);
+  });
+});
+
+describe("hang on", () => {
+  it("scales lifesteal with missing health up to the cap", () => {
+    expect(lifestealMultiplier(1, 100)).toBe(1);
+    install({ hangOn: { maxMultiplier: 2 } });
+    expect(lifestealMultiplier(100, 100)).toBe(1);
+    expect(lifestealMultiplier(50, 100)).toBeCloseTo(1.5);
+    expect(lifestealMultiplier(1, 100)).toBeCloseTo(1.99);
+  });
+
+  it("stays flat with a broken max HP", () => {
+    install({ hangOn: { maxMultiplier: 2 } });
+    expect(lifestealMultiplier(0, 0)).toBe(1);
+  });
+});
+
+function makePlayer(hp: number, maxHp: number): Damageable {
+  return { id: "player", hp, maxHp, alive: true, team: "player" };
+}
+
+describe("refused death", () => {
+  it("refuses one lethal hit and restores the sampled health", () => {
+    const player = makePlayer(40, 100);
+    setTalentPlayer(player);
+    install({ rewind: { windowMs: 3000, wardMs: 1000 } });
+    noteTalentMovement(1000, false);
+    player.hp = 25;
+    noteTalentMovement(2000, false);
+    player.hp = 5;
+    noteTalentMovement(4000, false);
+
+    expect(talentRefuseLethal()).toBe(1);
+    expect(talentRefuseLethal()).toBeNull();
+    noteTalentDeathRefused();
+
+    expect(player.hp).toBe(40);
+    expect(talentPlayerWarding()).toBe(true);
+    noteTalentMovement(5001, false);
+    expect(talentPlayerWarding()).toBe(false);
+  });
+});
+
+describe("still field", () => {
+  it("doubles flat reduction once the player has stood still long enough", () => {
+    install({ stillField: { stillMs: 600, multiplier: 2 } });
+    noteTalentMovement(1000, true);
+    noteTalentMovement(1500, false);
+    expect(talentFlatReductionMult()).toBe(1);
+    noteTalentMovement(1700, false);
+    expect(talentFlatReductionMult()).toBe(2);
+  });
+});
+
+describe("runtime reset", () => {
+  it("clears banked stacks when the talents change", () => {
+    install({ wideArc: { pctPerStack: 5, maxStacks: 4, ms: 4000 } });
+    noteMeleeHit(0);
+    expect(wideArcStacks(0)).toBe(1);
+    setTalentAbilities({
+      ...emptyAbilities(),
+      wideArc: { pctPerStack: 5, maxStacks: 4, ms: 4000 },
+    });
+    expect(wideArcStacks(0)).toBe(0);
+  });
+});
+
+function installSceneHooks(
+  patch: {
+    reflectHit?: (id: string, amount: number, stunMs: number) => void;
+    stunLine?: (
+      id: string,
+      stunMs: number,
+      widthWu: number,
+      lengthWu: number,
+    ) => void;
+  } = {},
+): void {
+  setTalentSceneHooks({
+    controlStatus: () => ({ rooted: false, stunned: false, slowed: false }),
+    spawnKeg: () => undefined,
+    applyBurn: () => undefined,
+    reflectHit: patch.reflectHit ?? (() => undefined),
+    stunLine: patch.stunLine ?? (() => undefined),
+  });
+}
+
+describe("sands of time", () => {
+  it("ramps while moving, caps at the rank value, resets when stopped", () => {
+    install({ movingSpeed: { rampMs: 4000, minPct: 1, maxPct: 20 } });
+    noteTalentMovement(1000, true);
+    expect(movingSpeedMult()).toBeCloseTo(1.01);
+    noteTalentMovement(3000, true);
+    expect(movingSpeedMult()).toBeCloseTo(1.105, 3);
+    noteTalentMovement(5000, true);
+    expect(movingSpeedMult()).toBeCloseTo(1.2);
+    noteTalentMovement(5100, false);
+    expect(movingSpeedMult()).toBe(1);
+  });
+});
+
+describe("de-sync and stolen frame", () => {
+  it("ignores the hit and reflects it back at the attacker", () => {
+    install({ dodge: { chancePct: 100 }, reflectIgnoredHit: { stunMs: 2000 } });
+    const reflected: Array<[string, number, number]> = [];
+    installSceneHooks({
+      reflectHit: (id, amount, stunMs) => reflected.push([id, amount, stunMs]),
+    });
+    const player = makePlayer(50, 50);
+    applyDamage(player, 12, "physical", undefined, "e1");
+    expect(player.hp).toBe(50);
+    expect(reflected).toEqual([["e1", 12, 2000]]);
+  });
+
+  it("takes the hit normally without the talent", () => {
+    const player = makePlayer(50, 50);
+    applyDamage(player, 12, "physical", undefined, "e1");
+    expect(player.hp).toBe(38);
+  });
+});
+
+describe("time well and winds of change", () => {
+  it("doubles any stun when the roll succeeds", () => {
+    install({ stunDouble: { chancePct: 100, multiplier: 2 } });
+    expect(talentStunDurationMs(500)).toBe(1000);
+  });
+
+  it("strengthens slow and widens slowing areas", () => {
+    install({ slowStrength: { pct: 9, aoeRadiusPct: 30 } });
+    expect(talentSlowStrengthMult()).toBeCloseTo(1.09);
+    expect(talentSlowAoeRadiusMult()).toBeCloseTo(1.3);
+    const status = new EnemySpellStatusMap();
+    status.applySlow("e1", 0.2, 500);
+    expect(status.moveSpeedMultiplier("e1")).toBeCloseTo(1 - 0.218);
+  });
+});
+
+describe("kairos' due", () => {
+  it("stuns the target and the line behind it through the scene", () => {
+    install({
+      lineStun: { chancePct: 100, stunMs: 500, widthWu: 35, lengthWu: 200 },
+    });
+    const calls: Array<[string, number, number, number]> = [];
+    installSceneHooks({
+      stunLine: (id, stunMs, widthWu, lengthWu) =>
+        calls.push([id, stunMs, widthWu, lengthWu]),
+    });
+    noteTalentWeaponHitTalent("e1");
+    expect(calls).toEqual([["e1", 500, 35, 200]]);
+  });
+});

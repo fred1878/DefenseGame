@@ -4,7 +4,11 @@ import { DEFENSE_MAP, northWallApproachY, northWallAttackY } from "../config";
 import { worldUnit } from "../config/worldScale";
 import { findPath, type PathPoint } from "../pathfinding/astar";
 import { hasLineOfSight } from "../pathfinding/los";
-import type { NavGrid, NavPeerAgent } from "../pathfinding/grid";
+import type {
+  BreachPathOptions,
+  NavGrid,
+  NavPeerAgent,
+} from "../pathfinding/grid";
 import type { EnemyInstance } from "../entities/Enemy";
 import {
   enemyPathClearancePx,
@@ -34,6 +38,16 @@ export type EnemyNavState = {
   /** Sticky pack/hold frame while the player cell is unreachable (small knockback ignored). */
   meleePackAnchorX?: number | undefined;
   meleePackAnchorY?: number | undefined;
+  /**
+   * Structure this enemy bashes: the first one on the cheapest breach-aware
+   * path, or (`stall: true`) the one it was stuck against for
+   * `breach.stallBreachMs`. `breakId` is 1-based into the grid's structure list.
+   */
+  breach: { uid: string; breakId: number; stall?: true } | null;
+  /** ms the enemy has hardly moved while heading somewhere (breach stall fallback). */
+  stuckMs: number;
+  stuckX: number;
+  stuckY: number;
 };
 
 export type EnemyTargetResolution = {
@@ -55,7 +69,36 @@ export function createEnemyNav(): EnemyNavState {
     pathStallMs: 0,
     pathStallBestDist: Infinity,
     pathGoalReached: false,
+    breach: null,
+    stuckMs: 0,
+    stuckX: Number.NaN,
+    stuckY: Number.NaN,
   };
+}
+
+/** Minimum progress per call that still counts as "moving" (world px). */
+const STUCK_MIN_MOVE_PX = 0.35;
+
+/**
+ * Track how long an enemy has barely moved. Call once per tick while it should
+ * be travelling (not while attacking); `reset` clears it.
+ */
+export function noteEnemyStuck(
+  nav: EnemyNavState,
+  ex: number,
+  ey: number,
+  deltaMs: number,
+  moving: boolean,
+): number {
+  const moved = Math.hypot(ex - nav.stuckX, ey - nav.stuckY);
+  nav.stuckX = ex;
+  nav.stuckY = ey;
+  if (!moving || !(moved < STUCK_MIN_MOVE_PX * Math.max(1, deltaMs / 16))) {
+    nav.stuckMs = 0;
+  } else {
+    nav.stuckMs += deltaMs;
+  }
+  return nav.stuckMs;
 }
 
 /** Force an early A* replan when arcade collision keeps the enemy from reaching waypoints. */
@@ -93,6 +136,31 @@ export function noteEnemyPathProgress(
   }
 }
 
+/**
+ * Per-tick cache for the player-aggro grid raycast. The enemy tick and the
+ * enemy's own behaviour resolve a target from the same positions in one frame,
+ * so the LOS ray should run once. Any position change (a wall-melee snap moves
+ * the enemy) invalidates it, keeping both resolutions exact.
+ */
+export type PlayerAggroProbe = {
+  los: boolean;
+  ex: number;
+  ey: number;
+  px: number;
+  py: number;
+};
+
+export function createPlayerAggroProbe(): PlayerAggroProbe {
+  // NaN never equals a position, so the first resolution always casts.
+  return {
+    los: false,
+    ex: Number.NaN,
+    ey: Number.NaN,
+    px: Number.NaN,
+    py: Number.NaN,
+  };
+}
+
 /** Instantaneous aggro check (LOS + radius); does not apply chase memory. */
 export function pickEnemyTarget(
   grid: NavGrid,
@@ -102,14 +170,38 @@ export function pickEnemyTarget(
   py: number,
   aggroRadius: number = tuning("enemyAi").playerAggroRadiusWu,
   objective: EnemyObjectiveMode = "defendWall",
+  probe?: PlayerAggroProbe,
 ): EnemyTargetKind {
   if (objective === "huntPlayer") {
     return "player";
   }
-  if (hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius)) {
+  if (hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius, probe)) {
     return "player";
   }
   return "wall";
+}
+
+function probeLineOfSight(
+  probe: PlayerAggroProbe,
+  grid: NavGrid,
+  ex: number,
+  ey: number,
+  px: number,
+  py: number,
+): boolean {
+  if (
+    probe.ex !== ex ||
+    probe.ey !== ey ||
+    probe.px !== px ||
+    probe.py !== py
+  ) {
+    probe.los = hasLineOfSight(grid, ex, ey, px, py);
+    probe.ex = ex;
+    probe.ey = ey;
+    probe.px = px;
+    probe.py = py;
+  }
+  return probe.los;
 }
 
 function hasLivePlayerAggro(
@@ -119,9 +211,13 @@ function hasLivePlayerAggro(
   px: number,
   py: number,
   aggroRadius: number = tuning("enemyAi").playerAggroRadiusWu,
+  probe?: PlayerAggroProbe,
 ): boolean {
   const dist = Math.hypot(px - ex, py - ey);
-  return dist <= aggroRadius && hasLineOfSight(grid, ex, ey, px, py);
+  if (dist > aggroRadius) return false;
+  return probe
+    ? probeLineOfSight(probe, grid, ex, ey, px, py)
+    : hasLineOfSight(grid, ex, ey, px, py);
 }
 
 /** Target resolution with chase memory and wall-abandon transition flags on nav. */
@@ -136,6 +232,7 @@ export function resolveEnemyTarget(
   aggroRadius: number = tuning("enemyAi").playerAggroRadiusWu,
   objective: EnemyObjectiveMode = "defendWall",
   registry?: Phaser.Data.DataManager,
+  probe?: PlayerAggroProbe,
 ): EnemyTargetResolution {
   if (objective === "huntPlayer") {
     nav.lastKnownPlayerX = px;
@@ -145,7 +242,7 @@ export function resolveEnemyTarget(
     nav.wallTransitionMs = 0;
     return { targetKind: "player", goalX: px, goalY: py };
   }
-  if (hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius)) {
+  if (hasLivePlayerAggro(grid, ex, ey, px, py, aggroRadius, probe)) {
     nav.lastKnownPlayerX = px;
     nav.lastKnownPlayerY = py;
     nav.chaseMemoryMs = tuning("enemyAi").playerChaseMemoryMs;
@@ -215,6 +312,48 @@ export function pathingPeerAgents(
   ];
 }
 
+/** Breach profile for this enemy on this grid (undefined: structures stay walls). */
+function breachOptionsFor(
+  nav: EnemyNavState,
+  grid: NavGrid,
+  enemy:
+    | (Pick<EnemyInstance, "defId"> & Partial<Pick<EnemyInstance, "combat">>)
+    | undefined,
+): BreachPathOptions | undefined {
+  const field = grid.breach;
+  if (!field || !enemy) return undefined;
+  const profile = field.profileFor(enemy.defId);
+  if (!profile) return undefined;
+  const committed = nav.breach;
+  if (!committed) return profile;
+  // Mid-swing at the structure: stickiest. Otherwise the standard hysteresis.
+  const swinging = enemy.combat !== undefined && enemy.combat.phase !== "idle";
+  return {
+    extraCost: profile.extraCost,
+    committedId: committed.breakId,
+    committedFactor: swinging ? field.committedDiscount : field.hysteresis,
+  };
+}
+
+/**
+ * Breach target after a replan: the first structure on the new path. A
+ * stall-chosen target (the enemy was physically stuck against it) survives a
+ * path that crosses no structure, until that structure falls; the breach step
+ * drops it once the enemy has moved away.
+ */
+export function nextBreachTarget(
+  prev: EnemyNavState["breach"],
+  grid: NavGrid,
+  firstBreakId: number | undefined,
+): EnemyNavState["breach"] {
+  const uids = grid.breach?.uids;
+  if (firstBreakId !== undefined && uids?.[firstBreakId - 1]) {
+    return { uid: uids[firstBreakId - 1]!, breakId: firstBreakId };
+  }
+  if (prev?.stall && uids?.[prev.breakId - 1] === prev.uid) return prev;
+  return null;
+}
+
 export function replanEnemyPath(
   nav: EnemyNavState,
   grid: NavGrid,
@@ -224,14 +363,17 @@ export function replanEnemyPath(
   goalY: number,
   waypointRadius: number = DEFENSE_MAP.pathWaypointRadius,
   peerAgents?: readonly NavPeerAgent[],
-  enemy?: Pick<EnemyInstance, "defId" | "behavior" | "sprite">,
+  enemy?: Pick<EnemyInstance, "defId" | "behavior" | "sprite"> &
+    Partial<Pick<EnemyInstance, "combat">>,
+  allowBreach = true,
 ): void {
   const reg = enemy?.sprite.scene.registry;
   const agentClearancePx =
     enemy && reg
       ? worldUnit(enemyPathClearancePx(enemy.defId), reg)
       : grid.clearancePx;
-  const { path, reachedGoal } = findPath(
+  const breach = allowBreach ? breachOptionsFor(nav, grid, enemy) : undefined;
+  const { path, reachedGoal, firstBreakId } = findPath(
     grid,
     ex,
     ey,
@@ -239,7 +381,9 @@ export function replanEnemyPath(
     goalY,
     peerAgents,
     agentClearancePx,
+    breach,
   );
+  nav.breach = nextBreachTarget(nav.breach, grid, firstBreakId);
   nav.path = path;
   nav.pathGoalReached = reachedGoal;
   nav.pathIndex = 0;

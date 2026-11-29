@@ -35,6 +35,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 | `loot.json` | yes (`normalizeLoot`) |
 | `consumables.json` | yes (`normalizeConsumables`) |
 | `shops.json` | yes (`normalizeShops`) |
+| `structures.json` | yes (`normalizeStructures`) |
 | `talents.json` | yes (`normalizeTalents`) |
 | `player.json` | yes (`normalizePlayerConfig`) |
 | `spell_input.json` | yes (`normalizeSpellInput`) |
@@ -58,6 +59,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 | `items.json` | — | [GearCatalog](../src/gear/gearTypes.ts) | [normalizeItems.ts](../src/core/data/normalizeItems.ts), [itemGen.ts](../src/gear/itemGen.ts), [itemStats.ts](../src/gear/itemStats.ts) |
 | `consumables.json` | — | [ConsumablesConfig](../src/gear/consumables.ts) | [normalizeConsumables.ts](../src/core/data/normalizeConsumables.ts), [consumables.ts](../src/gear/consumables.ts) |
 | `shops.json` | — | [ShopsConfig](../src/gear/shops.ts) | [normalizeShops.ts](../src/core/data/normalizeShops.ts), [shops.ts](../src/gear/shops.ts) |
+| `structures.json` | — | [StructuresConfig](../src/structures/structureTypes.ts) | [normalizeStructures.ts](../src/core/data/normalizeStructures.ts), [structuresConfig.ts](../src/structures/structuresConfig.ts) |
 | `loot.json` | — | [LootConfig](../src/gear/loot.ts) | [normalizeLoot.ts](../src/core/data/normalizeLoot.ts), [loot.ts](../src/gear/loot.ts) |
 | `player.json` | [PlayerConfigInput](../src/core/data/normalizePlayer.ts) | [PlayerConfig](../src/core/data/normalizePlayer.ts), [PlayerTuning](../src/config/player.ts) | [normalizePlayer.ts](../src/core/data/normalizePlayer.ts), [player.ts](../src/config/player.ts) |
 | `spell_input.json` | [SpellInputConfigInput](../src/core/data/normalizeSpellInput.ts) | [SpellInputTuning](../src/config/spellInput.ts) | [normalizeSpellInput.ts](../src/core/data/normalizeSpellInput.ts), [spellInput.ts](../src/config/spellInput.ts) |
@@ -91,6 +93,8 @@ Top-level object: **enemy id** → row. Ids are referenced from `waves.json` (`e
 | `behavior` | string | AI module in `src/ai/behaviors/`; one of `meleeChaser`, `bruiser`, `arrowRainArcher`, `javelineer`, `stationaryRanged`, `wallSiege`, `charger`, `lobber`, `rangedHybrid`, `ward` (unknown values fail at load) |
 | `textureKey` | string | Boot texture key (`enemy_<id>` unless art reuse) |
 | `displayName` | string optional | HUD nameplate; defaults from id if omitted |
+| `breachDetourCells` | number ≥ 0, nav cells (16 px), optional | Breach AI threshold: the longest detour this enemy walks to get around a full-HP reference palisade before it bashes through instead. 0 = always bash; large = almost always walk around. Missing uses `structures.json` `breach.defaultDetourCells`. Sappers low, reaver high; tune the whole army at once with `breach.detourScale`. |
+| `structureDamageMul` | number > 0, optional | Multiplies `combat.wall.damage` when this enemy hits a structure instead of the town wall. Missing uses `structures.json` `breach.structureDmgMul`. |
 | `combat` | object | Passed to `resolveEnemyCombat` (see below) |
 
 ### `combat` by behavior
@@ -409,7 +413,7 @@ Top level:
 | `halfReductionAt` | Armour value that gives 50% reduction; reduction = armour / (armour + halfReductionAt). |
 | `maxReductionPct` | Hard cap on armour damage reduction, in percent (0–100). |
 | `itemLevelPriceStepPct` | Price grows by this percent per item level above the base's `minItemLevel`. |
-| `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). Omitted stats are uncapped; only `spellCooldownPct` has a cap today (99). |
+| `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). Omitted stats are uncapped; capped today: `spellCooldownPct` (99) and `critChancePct` (100). Caps clip the gear sum only — the player's own base from `player.json` is added on top, and total crit chance is clamped at 100% in code. Crit damage has no cap. |
 | `uniqueChanceByRarity` | Object of percent chance per rarity that a roll becomes an authored unique (below). |
 | `uniqueChanceBySource` | Optional percent modifier per roll source (`loot`, `trader`, `blacksmith`) applied multiplicatively to those per-rarity chances (−50 halves them; a 20 % magic chance becomes 10 %), clamped to 0–100; omitted sources are unchanged. A miss keeps the rarity that was rolled (including a 100 % `uniqueChanceByRarity` tier whose unique does not fit), so the modifier changes how often a rarity is unique, never which rarity the item is. |
 | `generation` | Object of random item roll rules (below). |
@@ -520,7 +524,7 @@ Modifiers and procs:
 
 | Field | Meaning |
 |-------|---------|
-| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
+| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
 | `value` | Amount added; flat for damage, HP and armour, percent for every *Pct stat. |
 | `element` | Damage flavor for elementDamagePct (fire, frost, lightning, water, physical); boosts spells of that flavor. |
 | `spell` | Spell id for spellDamagePct (more damage) or spellCooldownPct (shorter cooldown). |
@@ -647,59 +651,190 @@ Blacksmith (`consumables` rows here are `{ id, unlockNight }` and always in stoc
 
 ---
 
+## structures.json
+
+**TypeScript:** [StructuresConfig](../src/structures/structureTypes.ts) — [normalizeStructures.ts](../src/core/data/normalizeStructures.ts), [structuresConfig.ts](../src/structures/structuresConfig.ts), [placement.ts](../src/structures/placement.ts). Design notes: [STRUCTURES.md](./STRUCTURES.md).
+
+Daytime build mode: the Gravewright's Yard and the Fortify scene let the player place palisades, traps and turrets on the night field. The field is 64 px tiles; "row" and "col" below are tile indices from the top-left corner. The structure type ids are `palisade`, `spike_trap`, `tar_pit`, `powder_keg`, `arrow_turret` and `ballista`; each one needs an entry under `types`.
+
+| Field | Meaning |
+|-------|---------|
+| `buildRowMin` | First tile row structures may occupy (Yard level 1-2); keeps the spawn edge and the hero's back edge clear. |
+| `buildRowMax` | Last tile row structures may occupy (Yard level 1-2). |
+| `buildRowMinYard3` | First buildable tile row at Yard level 3 (a wider band). The sandbox uses this band too. |
+| `buildRowMaxYard3` | Last buildable tile row at Yard level 3. |
+| `heroClearingColMin` | First tile column of the hero's reserved start area, where nothing can be placed. |
+| `heroClearingColMax` | Last tile column of the hero's reserved start area. |
+| `heroClearingRowMin` | First tile row of the hero's reserved start area. |
+| `heroClearingRowMax` | Last tile row of the hero's reserved start area. |
+| `refundPct` | Percent of everything invested (build + upgrades) refunded when a structure is sold in Fortify, scaled by its condition (HP share for solids, charge share for traps and kegs, the lower of the two). A battered wall or a spent trap refunds little; a ruin refunds nothing. |
+| `ruinRebuildPct` | Percent of the total gold invested in a structure (all tiers) charged to rebuild it after it was destroyed in a night; a consumed powder keg uses its `rebuyPct` instead. |
+| `repairGoldPerHp` | Gold per missing HP when repairing a damaged solid structure in Fortify (rounded up). A structure's repair never costs more than selling it and buying it back at the same level (`invested - refund`), so selling and rebuilding is never the cheaper repair. |
+| `repairChargePct` | Refilling all charges of a trap, tar pit or keg in Fortify costs this percent of what was invested in the structure; a partial refill pays the missing share (rounded up). |
+| `structureWinWearPct` | Percent of max HP every standing solid structure loses at the end of a night that was won (never below 1 HP, so wear alone does not destroy it); 0 turns wear off. A lost night adds no wear. |
+| `yardUnlockNight` | Campaign night from which the Yard can be built in town (and Fortify is offered). |
+| `maxStructuresByYardLevel` | Array of 3 whole numbers: total structure cap at Yard level 1, 2 and 3. |
+| `tierByYardLevel` | Array of 3 numbers (1-3): highest structure level (tier) available at Yard level 1, 2 and 3. |
+| `maxSavedLayouts` | Sandbox layouts the player can save (Endless / Wave Planner debug modes). |
+| `layoutNameMaxLen` | Longest saved layout name, in characters. |
+| `sandboxMaxStructures` | Structure cap in the sandbox layout editor (every type and tier is unlocked there). |
+| `turretBoltSpeedWu` | Flight speed of arrow turret and ballista bolts, in world units per second. Structure bolts never knock enemies back. |
+| `breach` | Enemy breach AI settings (below). |
+| `types` | Structure type id to its definition (below). |
+
+Breach AI (`breach`): an enemy compares walking around against bashing through a solid structure. Each enemy's own `breachDetourCells` in `enemies.json` is its threshold; these values shape the cost model.
+
+| Field | Meaning |
+|-------|---------|
+| `defaultDetourCells` | Nav cells (16 px) of extra walking an enemy without its own `breachDetourCells` accepts before it bashes instead. |
+| `detourScale` | Multiplies every enemy's detour threshold; one number to make the whole army more or less willing to bash. |
+| `hysteresis` | Ratio in (0, 1]: sticky bash target. The structure an enemy is already committed to bashing costs this share of its price on later replans, so it does not flip between walls every replan. One-sided: an enemy that is walking around gets no matching bonus for keeping its detour. |
+| `committedDiscount` | Multiplier in (0, 1] on the bash cost while the enemy is already swinging at its target (sunk cost). |
+| `maxDetourCells` | Upper bound on any enemy's detour threshold. |
+| `structureDmgMul` | Multiplier applied to an enemy's wall damage when it hits a structure instead of the town wall. |
+| `stallBreachMs` | Time in ms an enemy may stand almost still next to a structure before it bashes it anyway (safety net for physics sticking in a gap). |
+
+Structure type (`types.<id>`):
+
+| Field | Meaning |
+|-------|---------|
+| `label` | Name shown in Fortify and the sandbox editor. |
+| `w` | Footprint width in 64 px tiles (whole number). |
+| `h` | Footprint height in 64 px tiles (whole number). |
+| `solid` | true: blocks movement and enemies can bash it (palisades, turrets, kegs); false: enemies walk over it (traps, tar). |
+| `yardLevel` | Yard level that unlocks the type (the sandbox unlocks all). |
+| `maxPerLayout` | Per-type cap on one layout; 0 means only the total cap applies. |
+| `heroDetonateMul` | Powder keg only: damage multiplier when the hero's attack sets it off. |
+| `rebuyPct` | Consumed structures only (powder keg): percent of the total gold invested in it (build + upgrades, like `ruinRebuildPct`) to put it back after it explodes. |
+| `levels` | Array of 3 level rows (tier 1, 2, 3), see below. |
+
+Level row (`levels[i]`):
+
+| Field | Meaning |
+|-------|---------|
+| `hp` | Durability; must be above 0 for solid types and is 0 for traps and tar pits (they wear through `charges`). |
+| `cost` | Gold: the build price on level 1, the upgrade price on levels 2 and 3. |
+| `damage` | Damage per trap trigger, turret shot or keg blast. |
+| `cooldownMs` | Time between trap triggers on one enemy, between turret shots, or (tar pit) between charges spent while an enemy stands in it, in ms. |
+| `charges` | Uses before a trap, tar pit or keg is spent; refilled in Fortify (`repairChargePct`). |
+| `rangeWu` | Turret firing range in world units (WU). |
+| `minRangeWu` | Ballista minimum range in WU; closer enemies are ignored. |
+| `pierce` | Enemies one ballista bolt can hit in total (3 = the first target and two more). |
+| `slowPct` | Tar pit move-speed reduction in percent (0-100), the same unit as the gear and talent `slowPct` fields (`spells.json` `slowPct` is a 0-1 fraction). Structure slows ignore the hero's slow-strength talents. |
+| `slowMs` | Tar pit slow duration in ms, refreshed while the enemy stands in it. |
+| `radiusWu` | Powder keg blast radius in WU. |
+| `triggerWu` | Distance in WU at which an enemy walking past sets a powder keg off. |
+
+---
+
 ## talents.json
 
 **TypeScript:** [TalentCatalog](../src/talents/talentTypes.ts) — [normalizeTalents.ts](../src/core/data/normalizeTalents.ts), [talentLogic.ts](../src/talents/talentLogic.ts), [talentRuntime.ts](../src/talents/talentRuntime.ts). Design notes: [TALENTS.md](./TALENTS.md).
 
-Talent tree: branches of tiers of nodes. Each learned rank adds the node's `perRank` stat modifiers and procs (same format as items.json Modifiers) into the gear stat sum, so combat, the Gear panel totals and the economy sim all see them. Saves store only `{ ranks: { id: rank }, earned }`; ranks that no longer fit the tree after an edit are refunded on load.
-
-**Placeholders awaiting confirmation:** `pointsPerNightWon`, `pointsPerNightLost`, `startingPoints`, `resetCostGold` and `tierThresholds` were picked for balance, not signed off (see TALENTS.md).
+One flat board per **tree**, five **stations** deep, with no sub-structure: nodes sit wherever the tree needs them and a station row can hold one node or four. Three currencies come from the same spend: rows open on total vigils spent, attunement opens on vigils spent in one tree, and pact ranks open on vigils spent in each tree of a pair. Nodes, attunement and pacts all feed the same gear stat sum, so combat, the Gear panel totals and the economy sim see them. Saves store only `{ ranks: { id: rank }, earned }`; ranks that no longer fit the tree after an edit are refunded on load.
 
 Top level:
 
 | Field | Meaning |
 |-------|---------|
-| `config` | Object with talent point income, reset cost and tier thresholds (below). |
-| `branches` | Array of branch objects shown as columns, left to right. |
+| `config` | Object with vigil income, the row ladder and the attunement / pact gates (below). |
+| `trees` | Array of trees; each is one screen, one axis, with its own flat node board. |
+| `pacts` | Array of tree pairs that pay out at 4 / 8 / 12 vigils in each of the two trees. |
 
 `config`:
 
 | Field | Meaning |
 |-------|---------|
-| `pointsPerNightWon` | Talent points earned for each campaign night won (integer ≥ 0). |
-| `pointsPerNightLost` | Talent points earned for each campaign night lost (integer ≥ 0). |
-| `startingPoints` | Talent points a new save starts with (old saves get this plus nights won × pointsPerNightWon). |
-| `resetCostGold` | Gold charged to refund every spent point (Reset button). |
-| `tierThresholds` | Array, one per tier: points spent in the same branch needed to open that tier (tier I first). |
+| `pointsPerNightWon` | Vigils earned for each campaign night won (integer ≥ 0). |
+| `pointsPerNightLost` | Vigils earned for each campaign night lost (integer ≥ 0). |
+| `startingPoints` | Vigils a new save starts with (old saves get this plus nights won × pointsPerNightWon). |
+| `rowGates` | Ascending array of total vigils spent needed to open each station, station I first (0 / 3 / 6 / 10 / 15). Rows are global: spend anywhere counts. |
+| `treeCap` | The ladder's top rung (the last `rowGates` value); attunement thresholds are ¼, ½ and ¾ of it. Not a cap on what one tree can hold. |
+| `capstoneAttunement` | Attunement tier a station V capstone needs in its own tree (2 = attunement II). |
+| `pactGates` | Ascending array of vigils needed in *each* tree of a pair for pact ranks 1, 2 and 3. |
+| `freeResetAfterLoss` | Boolean: a lost night also refunds every vigil. Reset is free either way. |
 
-Each branch (`id`, `name`, `icon` are also used by nodes):
-
-| Field | Meaning |
-|-------|---------|
-| `id` | Unique string id (branch id or talent id stored in saves). |
-| `name` | Display name of the branch column or talent node. |
-| `icon` | Line icon name: sword, hammer, wind, droplet, shield, star, bow, target, snowflake, arrowUp, sparkles, flame, zap, refresh. |
-| `tiers` | Array of tier objects, tier I first (at most one per tierThresholds entry). |
-
-Each tier:
+Each tree:
 
 | Field | Meaning |
 |-------|---------|
-| `exclusive` | Optional boolean; true makes the tier pick-one (learning a node locks the others). |
-| `nodes` | Array of talent nodes drawn side by side in the tier row. |
+| `id` | Unique tree id, used by the tree bar, the pact web and save ranks. |
+| `name` | Display name of the tree. |
+| `icon` | Line icon name: sword, hammer, wind, droplet, shield, star, bow, target, eye, snowflake, arrowUp, sparkles, flame, zap, refresh, link. |
+| `nodes` | Flat array of talent nodes; station numbers order the board, nothing else groups them. |
+| `attunement` | Exactly three free passives, gained at ¼, ½ and ¾ of `treeCap` vigils spent in this tree. Same effect shape as a node's `perRank`. |
 
 Each node:
 
 | Field | Meaning |
 |-------|---------|
-| `maxRank` | Highest rank (integer ≥ 1); each rank costs one point. |
-| `requires` | Optional array of talent ids; any one at rank ≥ 1 unlocks this node (draws the connectors). |
-| `description` | Short sentence shown in the detail panel. |
+| `station` | Station I–V, 1-based; must match an entry in `config.rowGates`, and a pick-one group must not span two stations. |
+| `attunement` | Optional attunement tier this node needs in its tree (whole number ≥ 0). Omitted = the capstone rule: a station V node needs `capstoneAttunement`, every other station 0. `0` opts a station V node out (Ironclad). |
+| `maxRank` | Highest rank (integer ≥ 1); each rank costs one vigil. |
+| `requires` | Optional array of parent objects; every parent must be learned at its `minRank`. Parents live in the same tree, on the child's station or a lower one; a dependency loop is rejected at load. |
+| `description` | Short sentence shown under the node's name on the card. |
 | `perRank` | Object with what one rank adds; values multiply by the rank (proc chance multiplies too). |
-| `modifiers` | Optional array of stat modifiers inside perRank (items.json Modifiers format). |
-| `procs` | Optional array of on-hit procs inside perRank (items.json Modifiers format). |
+| `modifiers` | Optional array of stat modifiers inside `perRank` (items.json Modifiers format). |
+| `procs` | Optional array of on-hit procs inside `perRank` (items.json Modifiers format). |
+| `abilities` | Optional array of runtime behaviours inside `perRank` (below). A modifier is always-on; an ability needs combat state (stacks, parry windows, conditional damage). Chances multiply by the rank; durations and caps do not. |
 
----
+Each ability entry (`abilities[]`):
+
+| Field | Meaning |
+|-------|---------|
+| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`. Unknown kinds fail the load. |
+| `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`. Both stack kinds multiply by the rank. |
+| `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: most stacks that can be held at once (integer ≥ 1). |
+| `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: how long each stack lives before it expires; `slowTrail`: how long the slow from a trail dot lasts. |
+| `chancePct` | `sweepingStrikes` / `heavyBlow`: percent chance per melee hit; `spellEcho`: percent chance per cast; `dodgeHit`: percent chance a hit taken deals no damage; `stunDurationDouble`: percent chance a stun doubles; `lineStun`: percent chance a weapon hit stuns in a line. Multiplied by the node's rank. |
+| `windowMs` | `riposte`: how long after being hit the answer may land; `rewind`: how far back the restored health is sampled. |
+| `cooldownMs` | `riposte`: time before another hit can open a new window (from the hit taken); `timeStop`: time between stop pulses; `cooldownReset`: time between full spell-cooldown resets. |
+| `stunMs` | `riposte`: stun applied by the answer; `timeStop`: how long nearby enemies and their shots stop; `reflectIgnoredHit`: stun on the attacker a reflected hit punishes; `lineStun`: stun on the target and the line behind it. |
+| `invulnMs` | `riposteWard`: invulnerability granted when a riposte lands. |
+| `maxMultiplier` | `hangOn`: lifesteal multiplier reached near 0 HP (1 = flat, 2 = double). |
+| `knockbackPct` | `crushingBlow`: extra knockback on a heavy blow (100 = twice as far). |
+| `hpPerKill` | `bloodthirst`: current and max HP a kill adds for the rest of that fight. |
+| `powerPct` | `spellEcho`: share of the spell's power the repeat keeps (50 = half). Gear and talent chances and powers are added into one roll. |
+| `chain` | `spellEcho`: `true` lets an echo roll again and echo itself (Cascade). |
+| `rampMs` | `stillness`: how long the caster must stand still to reach the full spell-damage bonus. |
+| `maxSpellDamagePct` | `stillness`: spell damage at the end of the ramp. |
+| `lightningKnockbackPct` | `stillness`: extra lightning knockback at the end of the ramp. |
+| `critDamagePct` | `combustion`: crit damage each hit that fails to crit adds; `critChancePct` is the chance it adds. Both reset on a crit. |
+| `dps` | `spellCritBurn`: burn damage a second, applied on a spell crit and lasting until the target dies. |
+| `damage` | `powderKeg`: blast damage of the keg a crit leaves behind. |
+| `fuseMs` | `powderKeg`: how long the keg waits before it detonates. |
+| `radiusWu` | `powderKeg`: blast radius of the keg; `timeStop`: reach of the stop pulse; `slowTrail`: radius of one trail dot. |
+| `pct` | `damageVsControlPct`: extra damage against rooted, stunned or slowed enemies; `critVsControlPct`: extra crit chance against rooted or stunned enemies. Multiplied by the node's rank. |
+| `multiplier` | `heavyBlow`: damage multiplier of the heavy blow itself; `empoweredBomb`: damage multiplier of the charged bomb; `stillField`: multiplier on the flat damage reduction while the player stands still; `stunDurationDouble`: how much longer the doubled stun lasts. |
+| `wardMs` | `refuseDeath` / `rewind`: how long player hits are ignored after the refused blow. |
+| `hpFloor` | `refuseDeath`: HP left after the refused blow (at least 1). |
+| `stillMs` | `stillField`: how long the player must stand still before the multiplier applies. |
+| `minPct` | `movingSpeed`: move speed bonus at the start of the ramp, before time spent moving. |
+| `maxPct` | `movingSpeed`: move speed bonus at the end of `rampMs`; multiplied by the node's rank. |
+| `dropMs` | `slowTrail`: how often a moving player leaves another trail dot. |
+| `lifeMs` | `slowTrail`: how long each dot stays on the ground. |
+| `slowPct` | `slowTrail`: movement slow applied to enemies standing in a dot, before slow strength. |
+| `pctPerRank` | `slowStrength`: extra slow percent per rank; every slow the player applies is multiplied by 1 + this / 100. |
+| `aoeRadiusPct` | `slowStrength`: extra radius on the player's slowing areas (30 = 30% wider). |
+| `widthWu` | `lineStun`: full width of the line behind the stunned target. |
+| `lengthWu` | `lineStun`: how far behind the stunned target the line reaches. |
+
+Each requirement:
+
+| Field | Meaning |
+|-------|---------|
+| `node` | Id of the parent node, in the same tree, on the child's station or a lower one. |
+| `minRank` | Rank the parent must have reached (integer ≥ 1). |
+
+Each pact (a pair of trees):
+
+| Field | Meaning |
+|-------|---------|
+| `id` | Unique pact id; a tree pair may appear only once. |
+| `name` | Display name shown on the pact card. |
+| `icon` | Line icon name drawn on the pact's gem. |
+| `trees` | Array of exactly two tree ids; rank gates need the spend in both. |
+| `ranks` | Array with one effect per `config.pactGates` entry, in order. Ranks escalate rather than stack: the current rank's effect is the one that applies. |
 
 ## player.json
 
@@ -712,8 +847,6 @@ Player combat tuning (`normalizePlayerConfig` → `applyPlayerTuning`).
 | `moveSpeedWu` | px/s | Player locomotion speed in px/s during Defense. |
 | `maxHp` | number | Player maximum hit points at night start. |
 | `bodyRadiusWu` | px | Arcade physics circle radius in world px. |
-| `gearMinAttackSpeedMul` | dimensionless | Floor on the attack-speed multiplier from gear (`1 + attackSpeedPct/100`). |
-| `gearMinMoveSpeedMul` | dimensionless | Floor on the move-speed multiplier from gear (`1 + moveSpeedPct/100`). |
 | `meleeWindupMs` | ms | Boot-required `meleeWindupMs`; see normalize* and combat code for usage. |
 | `meleeActiveMs` | ms | Boot-required `meleeActiveMs`; see normalize* and combat code for usage. |
 | `meleeFxStartMs` | ms | Required. Delay from player melee **windup start** until swipe VFX. `0` = first windup frame. |
@@ -724,6 +857,8 @@ Player combat tuning (`normalizePlayerConfig` → `applyPlayerTuning`).
 | `meleeActivationSlackWu` | WU | WU subtracted when deriving autoAttackMeleeRange. |
 | `meleeArcDeg` | deg | Player melee arc width in degrees. |
 | `meleeDamage` | number | Player melee hit damage per connect. |
+| `critChancePct` | percent | Chance a player-dealt hit crits (melee, ranged, spells, their procs and DoT ticks); 0 disables crits and the total is clamped at 100. |
+| `critDamagePct` | percent | Extra damage a crit deals, in percent (50 → ×1.5). Thorns and untagged damage never crit. |
 | `meleeKnockbackWu` | knockback strength | Knockback impulse strength for player melee. |
 | `rangedWindupMs` | ms | Boot-required `rangedWindupMs`; see normalize* and combat code for usage. |
 | `rangedActiveMs` | ms | Boot-required `rangedActiveMs`; see normalize* and combat code for usage. |
@@ -956,7 +1091,6 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 | `consumableToastFadeMs` | ms | Fade-out duration of that message. |
 | `consumableToastRisePx` | px | How far that message rises while fading. |
 | `townStatusMs` | ms | How long a town status message shows before the normal status returns. |
-| `resetConfirmWindowMs` | ms | Time to tap "Confirm reset" before the reset button disarms. |
 
 ---
 
@@ -1009,13 +1143,13 @@ Each `motion`:
 
 **TypeScript:** [BuildingDef](../src/core/data/DataStore.ts) — [DataStore.ts](../src/core/data/DataStore.ts).
 
-Town upgrade defs keyed by building id: `wall` (wall HP) and the shop levels `trader` / `blacksmith` (bought in the shop panel; per-level effects are `levels` in `shops.json`).
+Town upgrade defs keyed by building id: `wall` (wall HP), `yard` (Gravewright's Yard, effect `fortifyLevel`: level 1 is bought on its plot in town, levels 2 and 3 from the Fortify screen; its level unlocks Fortify structure types, caps and tiers, see `structures.json`) and the shop levels `trader` / `blacksmith` (bought in the shop panel; per-level effects are `levels` in `shops.json`).
 
 | Field | Meaning |
 |-------|---------|
 | `maxLevel` | Maximum purchasable upgrade level for this town building. |
 | `costByLevel` | Gold cost per upgrade level index in town. |
-| `effect` | Effect id applied on upgrade: wallHpMax via GameState (see `GameState` / town menu), or shopLevel for trader / blacksmith upgrades (`upgradeShop` in townBuildingMenu.ts). |
+| `effect` | Effect id applied on upgrade: wallHpMax via GameState (see `GameState` / town menu), shopLevel for trader / blacksmith upgrades (`upgradeShop` in townBuildingMenu.ts), or fortifyLevel for the Yard (`upgradeYard` in `townBuildingMenu.ts`). |
 
 ---
 
@@ -1035,6 +1169,7 @@ Town clickable building actions (`TownBuildingDef`). The isometric art for each 
 | `opensSpellBar` | When true, opens the town spell bar sort panel. |
 | `opensEndlessMode` | When true, opens the endless enemy training panel. |
 | `opensWavePlanner` | When true, opens the custom wave planner panel. |
+| `opensFortify` | When true, opens Fortify (the daytime build screen). With an `upgradeId` (the Yard) the first tap builds level 1 once `structures.json` `yardUnlockNight` is reached; until then the plate is locked. |
 | `opensSaveMenu` | When true, opens the manual save-slot menu. |
 | `opensShop` | Opens a shop from `shops.json`: trader (random daily stock) or blacksmith (fixed catalogue). |
 

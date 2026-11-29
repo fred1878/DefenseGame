@@ -6,6 +6,7 @@ import {
   campaignNightEndHeadline,
   campaignNightProgressNote,
 } from "../systems/nightEndMessaging";
+import type { PlacedStructure } from "../structures/structureTypes";
 import { applyNightResultDetailed } from "../core/save/GameState";
 import { bagItems } from "./inventory";
 import type { ItemDraft } from "./itemGen";
@@ -41,6 +42,12 @@ export type NightLootSummary = {
   wallText: string;
   wallRatio: number;
   wallFill: number;
+  /** "Lost 2 palisades · repair 38g" for the base layout, or null. */
+  structureNote: string | null;
+  /** Vigils this night added to the talent purse (0 on a night that pays none). */
+  vigilsEarned: number;
+  /** "+1 vigil · spend it in Talents", or null when no vigil was earned. */
+  vigilNote: string | null;
 };
 
 /** Gold paid for a campaign night (full reward on a win, `loot.lostNightGoldPct` on a loss). */
@@ -106,6 +113,8 @@ export type AssembleNightLootSummaryInput = {
   bagFreeSlots: number;
   catalog: GearCatalog;
   lossReason?: CampaignNightLossReason;
+  structureNote?: string | null;
+  vigilsEarned?: number;
 };
 
 /** Build the campaign night-end summary from already-applied gold, drops and wall HP. */
@@ -125,6 +134,7 @@ export function assembleNightLootSummary(
   }
   const max = Math.max(0, Math.floor(input.wallHpMax));
   const hp = Math.max(0, Math.floor(input.wallHp));
+  const vigils = Math.max(0, Math.floor(input.vigilsEarned ?? 0));
   const wallRatio = max <= 0 ? 0 : Math.min(1, hp / max);
   return {
     won: input.won,
@@ -151,6 +161,12 @@ export function assembleNightLootSummary(
     wallText: `${hp} / ${max} HP`,
     wallRatio,
     wallFill: wallHpBarFill(wallRatio),
+    structureNote: input.structureNote ?? null,
+    vigilsEarned: vigils,
+    vigilNote:
+      vigils > 0
+        ? `+${vigils} ${vigils === 1 ? "vigil" : "vigils"} · spend ${vigils === 1 ? "it" : "them"} in Talents`
+        : null,
   };
 }
 
@@ -172,6 +188,8 @@ export type ResolveCampaignNightEndInput = {
   drops: readonly ItemDraft[];
   catalog: GearCatalog;
   loot?: LootConfig;
+  /** The base layout after the night (already settled) and its summary line. */
+  structures?: { settled: PlacedStructure[]; note: string | null };
 };
 
 /**
@@ -195,6 +213,7 @@ export function resolveCampaignNightEnd(
     wallDamage,
     night: input.save.night,
     drops: [...input.drops],
+    ...(input.structures ? { structures: input.structures.settled } : {}),
   };
   const bagFreeSlots = Math.max(
     0,
@@ -207,6 +226,12 @@ export function resolveCampaignNightEnd(
     loot,
   );
   const next: SaveGame = { ...applied.save, townWallHp: finalWallHp };
+  // A won night pays a vigil; say so on the summary instead of letting the
+  // talent purse grow silently.
+  const vigilsEarned = Math.max(
+    0,
+    next.talents.earned - input.save.talents.earned,
+  );
   return {
     result,
     save: next,
@@ -228,6 +253,8 @@ export function resolveCampaignNightEnd(
       soldGold: applied.soldGold,
       bagFreeSlots,
       catalog: input.catalog,
+      structureNote: input.structures?.note ?? null,
+      vigilsEarned,
     }),
   };
 }

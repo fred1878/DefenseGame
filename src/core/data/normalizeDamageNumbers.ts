@@ -10,8 +10,8 @@ import {
   requireFiniteNumber,
   requireNumberFields,
   requireRecord,
+  requireString,
 } from "./configValidation";
-import { requireString } from "./normalizeItems";
 
 /** Boot-required top-level keys of `public/data/damage-numbers.json`. */
 export const DAMAGE_NUMBERS_BOOT_KEYS = [
