@@ -47,7 +47,7 @@ export type DefenseProjectileTickHost = {
   registry: Phaser.Data.DataManager;
   player: Player;
   playerInvulnMs: number;
-  /** The win-screen hold is playing: hits on the player are ignored. */
+  /** The night-end beat is holding a win: hits on the player are ignored. */
   playerInvulnerable?: boolean;
   projectiles: PlayerProjectile[];
   enemyProjectiles: EnemyProjectile[];

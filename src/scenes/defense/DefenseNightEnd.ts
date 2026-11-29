@@ -25,7 +25,7 @@ import { rollNightDrops } from "../../gear/loot";
 import { createRng, randomSeed } from "../../core/rng";
 import { NightLootSummaryPanel } from "../../ui/panels/NightLootSummaryPanel";
 import type { CampaignNightLossReason } from "../../systems/nightEndMessaging";
-import type { DefenseWinHold } from "./DefenseWinHold";
+import type { DefenseNightEndHold } from "./DefenseNightEndHold";
 import {
   simulatedNightEndHeadline,
   simulatedNightEndHudLines,
@@ -272,9 +272,9 @@ export type DefenseRunEndCheck = {
   infiniteHp: boolean;
   spawnPlanComplete: boolean;
   livingEnemies: number;
-  /** Delays the win screen so the last kill is visible. */
-  winHold: DefenseWinHold;
-  /** Frame delta in ms, ticks `winHold`. */
+  /** Holds the end screen a beat so the deciding moment is visible. */
+  nightEndHold: DefenseNightEndHold;
+  /** Frame delta in ms, ticks `nightEndHold`. */
   deltaMs: number;
   onEndlessEnd: (reason: "player") => void;
   onNightEnd: (won: boolean, lossReason?: CampaignNightLossReason) => void;
@@ -291,24 +291,29 @@ export function checkDefenseRunEnd(input: DefenseRunEndCheck): void {
     if (endlessEnd) input.onEndlessEnd(endlessEnd.reason);
     return;
   }
-  const nightEnd = evaluateNightEnd({
-    nightEnded: input.nightEnded,
-    wallHp: input.wallHp,
-    playerHp: input.playerHp,
-    spawnPlanComplete: input.spawnPlanComplete,
-    livingEnemies: input.livingEnemies,
-  });
+  // A loss is final: once the player dies before the wave clears, enemies that
+  // die during the beat must not turn it into a win. A held win is re-checked
+  // instead, so a straggler appearing during the beat drops it.
+  const held = input.nightEndHold.outcome;
+  const nightEnd =
+    held && !held.won
+      ? held
+      : evaluateNightEnd({
+          nightEnded: input.nightEnded,
+          wallHp: input.wallHp,
+          playerHp: input.playerHp,
+          spawnPlanComplete: input.spawnPlanComplete,
+          livingEnemies: input.livingEnemies,
+        });
   if (!nightEnd) {
-    input.winHold.reset();
+    input.nightEndHold.reset();
     return;
   }
-  if (!nightEnd.won) {
-    input.onNightEnd(false, nightEnd.lossReason);
-    return;
-  }
-  // Hold the win screen a beat so the last enemy's death plays out first.
-  if (!input.winHold.advance(input.deltaMs)) return;
-  input.onNightEnd(true);
+  // Hold the end screen a beat so the deciding moment plays out first.
+  if (!input.nightEndHold.advance(nightEnd, input.deltaMs)) return;
+  input.nightEndHold.reset();
+  if (nightEnd.won) input.onNightEnd(true);
+  else input.onNightEnd(false, nightEnd.lossReason);
 }
 
 /** Town menu name without the "(Night)" / "(Daylit)" variant suffix. */
