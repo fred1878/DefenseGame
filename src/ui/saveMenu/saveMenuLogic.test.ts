@@ -58,7 +58,20 @@ describe("saveMenuLogic", () => {
     expect(isBlankSlotSelected(state)).toBe(false);
   });
 
-  it("asks to confirm overwrite of an occupied slot, then writes", () => {
+  it("starts a fresh save in a blank slot", () => {
+    const state = createSaveMenuState(slots);
+    expect(reduceSaveMenu(state, { type: "requestStartNew" }).effect).toEqual({
+      type: "startNew",
+      index: 0,
+    });
+    let occupied = createSaveMenuState(slots);
+    occupied = reduceSaveMenu(occupied, { type: "select", index: 1 }).state;
+    expect(
+      reduceSaveMenu(occupied, { type: "requestStartNew" }).effect.type,
+    ).toBe("none");
+  });
+
+  it("asks before overwrite of an occupied slot, then writes", () => {
     let state = createSaveMenuState(slots);
     state = reduceSaveMenu(state, { type: "select", index: 1 }).state;
     expect(canLoadSelected(state)).toBe(true);
@@ -106,6 +119,28 @@ describe("saveMenuLogic", () => {
     const next = reduceSaveMenu(state, { type: "select", index: 0 });
     expect(next.state.selected).toBe(0);
     expect(next.state.confirm).toBeNull();
+  });
+
+  it("warns that deleting the active slot restarts the run", () => {
+    let state = createSaveMenuState(slots, 1);
+    state = reduceSaveMenu(state, { type: "select", index: 1 }).state;
+    const asked = reduceSaveMenu(state, { type: "requestDelete" });
+    expect(asked.state.confirm).toBe("deleteActive");
+    expect(saveMenuPrompt(asked.state)).toBe(
+      "Delete Slot 2? This run restarts from the beginning.",
+    );
+    expect(reduceSaveMenu(asked.state, { type: "confirm" }).effect).toEqual({
+      type: "deleteActive",
+      index: 1,
+    });
+
+    const other = reduceSaveMenu(createSaveMenuState(slots, 0), {
+      type: "select",
+      index: 1,
+    }).state;
+    expect(reduceSaveMenu(other, { type: "requestDelete" }).state.confirm).toBe(
+      "delete",
+    );
   });
 
   it("applies write and delete results to the listed slots", () => {
