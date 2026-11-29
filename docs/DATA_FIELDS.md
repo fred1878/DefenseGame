@@ -35,6 +35,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 | `loot.json` | yes (`normalizeLoot`) |
 | `consumables.json` | yes (`normalizeConsumables`) |
 | `shops.json` | yes (`normalizeShops`) |
+| `structures.json` | yes (`normalizeStructures`) |
 | `talents.json` | yes (`normalizeTalents`) |
 | `player.json` | yes (`normalizePlayerConfig`) |
 | `spell_input.json` | yes (`normalizeSpellInput`) |
@@ -58,6 +59,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 | `items.json` | — | [GearCatalog](../src/gear/gearTypes.ts) | [normalizeItems.ts](../src/core/data/normalizeItems.ts), [itemGen.ts](../src/gear/itemGen.ts), [itemStats.ts](../src/gear/itemStats.ts) |
 | `consumables.json` | — | [ConsumablesConfig](../src/gear/consumables.ts) | [normalizeConsumables.ts](../src/core/data/normalizeConsumables.ts), [consumables.ts](../src/gear/consumables.ts) |
 | `shops.json` | — | [ShopsConfig](../src/gear/shops.ts) | [normalizeShops.ts](../src/core/data/normalizeShops.ts), [shops.ts](../src/gear/shops.ts) |
+| `structures.json` | — | [StructuresConfig](../src/structures/structureTypes.ts) | [normalizeStructures.ts](../src/core/data/normalizeStructures.ts), [structuresConfig.ts](../src/structures/structuresConfig.ts) |
 | `loot.json` | — | [LootConfig](../src/gear/loot.ts) | [normalizeLoot.ts](../src/core/data/normalizeLoot.ts), [loot.ts](../src/gear/loot.ts) |
 | `player.json` | [PlayerConfigInput](../src/core/data/normalizePlayer.ts) | [PlayerConfig](../src/core/data/normalizePlayer.ts), [PlayerTuning](../src/config/player.ts) | [normalizePlayer.ts](../src/core/data/normalizePlayer.ts), [player.ts](../src/config/player.ts) |
 | `spell_input.json` | [SpellInputConfigInput](../src/core/data/normalizeSpellInput.ts) | [SpellInputTuning](../src/config/spellInput.ts) | [normalizeSpellInput.ts](../src/core/data/normalizeSpellInput.ts), [spellInput.ts](../src/config/spellInput.ts) |
@@ -91,6 +93,8 @@ Top-level object: **enemy id** → row. Ids are referenced from `waves.json` (`e
 | `behavior` | string | AI module in `src/ai/behaviors/`; one of `meleeChaser`, `bruiser`, `arrowRainArcher`, `javelineer`, `stationaryRanged`, `wallSiege`, `charger`, `lobber`, `rangedHybrid`, `ward` (unknown values fail at load) |
 | `textureKey` | string | Boot texture key (`enemy_<id>` unless art reuse) |
 | `displayName` | string optional | HUD nameplate; defaults from id if omitted |
+| `breachDetourCells` | number ≥ 0, nav cells (16 px), optional | Breach AI threshold: the longest detour this enemy walks to get around a full-HP reference palisade before it bashes through instead. 0 = always bash; large = almost always walk around. Missing uses `structures.json` `breach.defaultDetourCells`. Sappers low, reaver high; tune the whole army at once with `breach.detourScale`. |
+| `structureDamageMul` | number > 0, optional | Multiplies `combat.wall.damage` when this enemy hits a structure instead of the town wall. Missing uses `structures.json` `breach.structureDmgMul`. |
 | `combat` | object | Passed to `resolveEnemyCombat` (see below) |
 
 ### `combat` by behavior
@@ -647,6 +651,84 @@ Blacksmith (`consumables` rows here are `{ id, unlockNight }` and always in stoc
 
 ---
 
+## structures.json
+
+**TypeScript:** [StructuresConfig](../src/structures/structureTypes.ts) — [normalizeStructures.ts](../src/core/data/normalizeStructures.ts), [structuresConfig.ts](../src/structures/structuresConfig.ts), [placement.ts](../src/structures/placement.ts). Design notes: [STRUCTURES.md](./STRUCTURES.md).
+
+Daytime build mode: the Gravewright's Yard and the Fortify scene let the player place palisades, traps and turrets on the night field. The field is 64 px tiles; "row" and "col" below are tile indices from the top-left corner. The structure type ids are `palisade`, `spike_trap`, `tar_pit`, `powder_keg`, `arrow_turret` and `ballista`; each one needs an entry under `types`.
+
+| Field | Meaning |
+|-------|---------|
+| `buildRowMin` | First tile row structures may occupy (Yard level 1-2); keeps the spawn edge and the hero's back edge clear. |
+| `buildRowMax` | Last tile row structures may occupy (Yard level 1-2). |
+| `buildRowMinYard3` | First buildable tile row at Yard level 3 (a wider band). The sandbox uses this band too. |
+| `buildRowMaxYard3` | Last buildable tile row at Yard level 3. |
+| `heroClearingColMin` | First tile column of the hero's reserved start area, where nothing can be placed. |
+| `heroClearingColMax` | Last tile column of the hero's reserved start area. |
+| `heroClearingRowMin` | First tile row of the hero's reserved start area. |
+| `heroClearingRowMax` | Last tile row of the hero's reserved start area. |
+| `refundPct` | Percent of everything invested (build + upgrades) refunded when a structure is sold in Fortify. |
+| `ruinRebuildPct` | Percent of the total gold invested in a structure (all tiers) charged to rebuild it after it was destroyed in a night; a consumed powder keg uses its `rebuyPct` instead. |
+| `repairGoldPerHp` | Gold per missing HP when repairing a damaged solid structure in Fortify (rounded up). |
+| `repairChargePct` | Refilling all charges of a trap, tar pit or keg in Fortify costs this percent of what was invested in the structure; a partial refill pays the missing share (rounded up). |
+| `structureWinWearPct` | Percent of max HP every standing solid structure loses at the end of a night that was won (never below 1 HP, so wear alone does not destroy it); 0 turns wear off. A lost night adds no wear. |
+| `yardUnlockNight` | Campaign night from which the Yard can be built in town (and Fortify is offered). |
+| `maxStructuresByYardLevel` | Array of 3 whole numbers: total structure cap at Yard level 1, 2 and 3. |
+| `tierByYardLevel` | Array of 3 numbers (1-3): highest structure level (tier) available at Yard level 1, 2 and 3. |
+| `maxSavedLayouts` | Sandbox layouts the player can save (Endless / Wave Planner debug modes). |
+| `layoutNameMaxLen` | Longest saved layout name, in characters. |
+| `sandboxMaxStructures` | Structure cap in the sandbox layout editor (every type and tier is unlocked there). |
+| `breach` | Enemy breach AI settings (below). |
+| `types` | Structure type id to its definition (below). |
+
+Breach AI (`breach`): an enemy compares walking around against bashing through a solid structure. Each enemy's own `breachDetourCells` in `enemies.json` is its threshold; these values shape the cost model.
+
+| Field | Meaning |
+|-------|---------|
+| `defaultDetourCells` | Nav cells (16 px) of extra walking an enemy without its own `breachDetourCells` accepts before it bashes instead. |
+| `detourScale` | Multiplies every enemy's detour threshold; one number to make the whole army more or less willing to bash. |
+| `referenceHp` | Structure HP that the per-enemy threshold is defined against (palisade level 1); tougher structures count as more cells of effort. |
+| `fixedCells` | Constant extra cells of effort added to every bash (swing windup, repositioning). |
+| `cellsAcross` | Nav cells a straight crossing of one structure covers (64 px tile plus the nav clearance band is about 7 cells); the bash cost is spread over this many cells. |
+| `hysteresis` | Ratio in (0, 1]: an enemy only switches between walking and bashing when the new option costs less than this share of the current one, so it does not flip every replan. |
+| `committedDiscount` | Multiplier in (0, 1] on the bash cost while the enemy is already swinging at its target (sunk cost). |
+| `maxDetourCells` | Upper bound on any enemy's detour threshold and on the extra search effort used to find a detour. |
+| `structureDmgMul` | Multiplier applied to an enemy's wall damage when it hits a structure instead of the town wall. |
+| `stallBreachMs` | Time in ms an enemy may stand almost still next to a structure before it bashes it anyway (safety net for physics sticking in a gap). |
+
+Structure type (`types.<id>`):
+
+| Field | Meaning |
+|-------|---------|
+| `label` | Name shown in Fortify and the sandbox editor. |
+| `w` | Footprint width in 64 px tiles (whole number). |
+| `h` | Footprint height in 64 px tiles (whole number). |
+| `solid` | true: blocks movement and enemies can bash it (palisades, turrets, kegs); false: enemies walk over it (traps, tar). |
+| `yardLevel` | Yard level that unlocks the type (the sandbox unlocks all). |
+| `maxPerLayout` | Per-type cap on one layout; 0 means only the total cap applies. |
+| `heroDetonateMul` | Powder keg only: damage multiplier when the hero's attack sets it off. |
+| `rebuyPct` | Consumed structures only (powder keg): percent of the build price to put it back after it explodes. |
+| `levels` | Array of 3 level rows (tier 1, 2, 3), see below. |
+
+Level row (`levels[i]`):
+
+| Field | Meaning |
+|-------|---------|
+| `hp` | Durability; must be above 0 for solid types and is 0 for traps and tar pits (they wear through `charges`). |
+| `cost` | Gold: the build price on level 1, the upgrade price on levels 2 and 3. |
+| `damage` | Damage per trap trigger, turret shot or keg blast. |
+| `cooldownMs` | Time between trap triggers on one enemy, between turret shots, or (tar pit) between charges spent while an enemy stands in it, in ms. |
+| `charges` | Uses before a trap, tar pit or keg is spent; refilled in Fortify (`repairChargePct`). |
+| `rangeWu` | Turret firing range in world units (WU). |
+| `minRangeWu` | Ballista minimum range in WU; closer enemies are ignored. |
+| `pierce` | Enemies a ballista bolt passes through. |
+| `slowPct` | Tar pit move-speed reduction in percent. |
+| `slowMs` | Tar pit slow duration in ms, refreshed while the enemy stands in it. |
+| `radiusWu` | Powder keg blast radius in WU. |
+| `triggerWu` | Distance in WU at which an enemy walking past sets a powder keg off. |
+
+---
+
 ## talents.json
 
 **TypeScript:** [TalentCatalog](../src/talents/talentTypes.ts) — [normalizeTalents.ts](../src/core/data/normalizeTalents.ts), [talentLogic.ts](../src/talents/talentLogic.ts), [talentRuntime.ts](../src/talents/talentRuntime.ts). Design notes: [TALENTS.md](./TALENTS.md).
@@ -1065,13 +1147,13 @@ Each `motion`:
 
 **TypeScript:** [BuildingDef](../src/core/data/DataStore.ts) — [DataStore.ts](../src/core/data/DataStore.ts).
 
-Town upgrade defs keyed by building id: `wall` (wall HP) and the shop levels `trader` / `blacksmith` (bought in the shop panel; per-level effects are `levels` in `shops.json`).
+Town upgrade defs keyed by building id: `wall` (wall HP), `yard` (Gravewright's Yard, effect `fortifyLevel`: bought in town, its level unlocks Fortify structure types, caps and tiers, see `structures.json`) and the shop levels `trader` / `blacksmith` (bought in the shop panel; per-level effects are `levels` in `shops.json`).
 
 | Field | Meaning |
 |-------|---------|
 | `maxLevel` | Maximum purchasable upgrade level for this town building. |
 | `costByLevel` | Gold cost per upgrade level index in town. |
-| `effect` | Effect id applied on upgrade: wallHpMax via GameState (see `GameState` / town menu), or shopLevel for trader / blacksmith upgrades (`upgradeShop` in townBuildingMenu.ts). |
+| `effect` | Effect id applied on upgrade: wallHpMax via GameState (see `GameState` / town menu), shopLevel for trader / blacksmith upgrades (`upgradeShop` in townBuildingMenu.ts), or fortifyLevel for the Yard (`upgradeYard` in `structureEconomy.ts`). |
 
 ---
 
@@ -1091,6 +1173,7 @@ Town clickable building actions (`TownBuildingDef`). The isometric art for each 
 | `opensSpellBar` | When true, opens the town spell bar sort panel. |
 | `opensEndlessMode` | When true, opens the endless enemy training panel. |
 | `opensWavePlanner` | When true, opens the custom wave planner panel. |
+| `opensFortify` | When true, opens Fortify (the daytime build screen). With an `upgradeId` (the Yard) the first tap builds level 1 once `structures.json` `yardUnlockNight` is reached; until then the plate is locked. |
 | `opensSaveMenu` | When true, opens the manual save-slot menu. |
 | `opensShop` | Opens a shop from `shops.json`: trader (random daily stock) or blacksmith (fixed catalogue). |
 

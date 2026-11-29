@@ -1,8 +1,18 @@
+import {
+  applyDamage,
+  MELEE_HIT_FLAVOR,
+  STRUCTURE_DAMAGE_SOURCE,
+} from "../combat/rules/DamageSystem";
 import { playerTuning } from "../config/player";
 import { maxNavObstacleClearancePx } from "../entities/entityPhysics";
 import Phaser from "phaser";
 import { splitHudHeader, type DefenseTopHud } from "../ui/hud/defenseTopHud";
-import { DEFENSE_MAP, type AttackMode } from "../config";
+import {
+  DEFENSE_MAP,
+  type AttackMode,
+  type DefenseObstacleRect,
+  northWallAttackY,
+} from "../config";
 import type { EnemyDef } from "../core/data/DataStore";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
@@ -27,7 +37,6 @@ import {
   slowAoeRadiusMult,
   talentCombatAbilities,
 } from "../talents/talentCombat";
-import { applyDamage, MELEE_HIT_FLAVOR } from "../combat/rules/DamageSystem";
 import { applySpellBlastAt } from "../combat/rules/SpellEffects";
 import { dotDamageMult } from "../combat/rules/dotDamage";
 import { COMBAT_FX_TEXTURE } from "../content/assets";
@@ -37,6 +46,9 @@ import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
 import { worldUnit } from "../config/worldScale";
 import { DefenseConsumables } from "./defense/DefenseConsumables";
 import { buildNavGrid, type NavGrid } from "../pathfinding/grid";
+import { createEnemyBreachInfoLookup } from "./defense/DefenseEnemyBreach";
+import { createRunStructures } from "./defense/DefenseStructures";
+import { fireTurretShot } from "./defense/DefenseTurretShots";
 import { showTouchInput } from "../debug/DebugState";
 import {
   DEBUG_MENU_CLOSE,
@@ -152,6 +164,8 @@ export class DefenseScene extends Phaser.Scene {
   modeToggle!: ReturnType<typeof createTouchToggleButton>;
   private uiBlockers: Phaser.GameObjects.GameObject[] = [];
   private navGrid!: NavGrid;
+  /** Rock footprints only; structures enter the nav grid separately. */
+  private rockBlockers: DefenseObstacleRect[] = [];
   private debugOverlays!: DefenseDebugOverlays;
   private targetIndicator!: TargetIndicator;
   debugBtn!: TouchButtonHandle;
@@ -299,6 +313,35 @@ export class DefenseScene extends Phaser.Scene {
     return this.run.wavePlannerMode;
   }
 
+  getNavGrid(): NavGrid {
+    return this.navGrid;
+  }
+
+  /** Rebuild the nav grid from rocks + the structures still standing. */
+  private rebuildNavGrid(): void {
+    const grid = buildNavGrid(
+      this.rockBlockers,
+      worldUnit(DEFENSE_MAP.cellSize, this.registry),
+      worldUnit(maxNavObstacleClearancePx(), this.registry),
+      this.registry,
+      this.run.structures?.navRects(),
+    );
+    const breach = this.run.structures?.createBreachField();
+    if (breach) grid.breach = breach;
+    this.navGrid = grid;
+  }
+
+  /** A solid structure fell: new nav grid, and enemies that were bashing it re-path now. */
+  private onStructureFell(uid: string): void {
+    this.rebuildNavGrid();
+    for (const enemy of this.run.enemies) {
+      const { nav } = enemy;
+      if (nav.breach?.uid === uid) nav.breach = null;
+      // Any path may have crossed the fallen cell, and the gap may beat the old route.
+      nav.replanMs = 0;
+    }
+  }
+
   create(): void {
     configureSceneInput(this);
     applyPixelRenderDebugSettings(this.game);
@@ -356,7 +399,8 @@ export class DefenseScene extends Phaser.Scene {
       world.playerEnemyCollider.active = false;
     }
     this.run.playerInvulnMs = world.playerInvulnMs;
-    this.run.obstacleBlockers = world.obstacleBlockers;
+    this.run.obstacleBlockers = [...world.obstacleBlockers];
+    this.rockBlockers = world.obstacleBlockers;
     this.run.obstacleGroup = world.obstacleGroup;
     this.enemyGroup = world.enemyGroup;
     // Enemy shells are retired on death and pooled as `filterDeadEnemies`
@@ -372,13 +416,18 @@ export class DefenseScene extends Phaser.Scene {
       () => this.run.player,
       () => this.run.obstacleBlockers,
     );
-    this.navGrid = buildNavGrid(
-      this.run.obstacleBlockers,
-      worldUnit(DEFENSE_MAP.cellSize, this.registry),
-      worldUnit(maxNavObstacleClearancePx(), this.registry),
-      this.registry,
-    );
     this.registerWorldDraw = world.registerWorldDraw;
+    this.run.structures = createRunStructures({
+      scene: this,
+      save: this.run.save,
+      setup,
+      obstacleGroup: world.obstacleGroup,
+      obstacleBlockers: this.run.obstacleBlockers,
+      registerWorld: world.registerWorldDraw,
+      enemyBreachInfo: createEnemyBreachInfoLookup(store),
+      onSolidDestroyed: (fallen) => this.onStructureFell(fallen.uid),
+    });
+    this.rebuildNavGrid();
     this.registerUiDraw = world.registerUiDraw;
     this.uiCamera = world.cameraRig.uiCamera;
     this.damageNumbers = world.damageNumbers;
@@ -477,6 +526,39 @@ export class DefenseScene extends Phaser.Scene {
       enemyTargets: () => this.enemyTargets(),
       registerWorldDraw: (go) => this.registerWorldDraw(go),
     };
+    this.run.structures?.attachCombat({
+      targets: () => this.run.enemyTargetCache,
+      hurt: (id, amount, flavor) => {
+        const target = this.run.enemyTargetCache.find((t) => t.id === id);
+        if (target?.damageable.alive) {
+          applyDamage(
+            target.damageable,
+            amount,
+            flavor,
+            STRUCTURE_DAMAGE_SOURCE,
+          );
+        }
+      },
+      slow: (id, fraction, ms) =>
+        this.run.enemySpellStatus.applySlow(id, fraction, ms),
+      wu: (n) => this.wu(n),
+      playerProjectiles: () => this.run.projectiles,
+      heroSwingHits: (x, y, r) => this.run.player.meleeSwingHitsCircle(x, y, r),
+      wallY: () => northWallAttackY(this.registry),
+      fireTurretShot: (uid, shot, rangePx) =>
+        fireTurretShot(
+          {
+            scene: this,
+            projectiles: () => this.run.projectiles,
+            wu: (n) => this.wu(n),
+            registerWorldDraw: (go) => this.registerWorldDraw(go),
+            nextId: this.run.nextPlayerProjectileId,
+          },
+          uid,
+          shot,
+          rangePx,
+        ),
+    });
     this.debugOverlays = new DefenseDebugOverlays({
       scene: this,
       run: this.run,
@@ -541,6 +623,7 @@ export class DefenseScene extends Phaser.Scene {
       this.run.player.sprite.y,
       this.run.enemies,
       this.time.now,
+      this.run.structures?.minimapMarkers(),
     );
 
     this.run.filterDeadEnemies();

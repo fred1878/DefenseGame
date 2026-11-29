@@ -1,0 +1,414 @@
+import type Phaser from "phaser";
+import type { SaveGame } from "../core/save/saveTypes";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { FortifyScene } from "./FortifyScene";
+import type { TownScene } from "./TownScene";
+import { getDataStore, peekSave } from "../core/registryKeys";
+import { isTownReachableReady } from "./loading/GameAssetLoader";
+import { defenseFieldTiles } from "../config/defense";
+import { rockReservedTiles, tileKey } from "../structures/placement";
+import { getStructuresConfig } from "../structures/structuresConfig";
+import {
+  bootToTown,
+  seedMathRandom,
+  type TownBoot,
+} from "../test/scene/townBoot";
+import { tapTown, waitForScene } from "../test/scene/sceneFlow";
+
+const YARD_ID = "town-building-town_special_gravewright_yard";
+
+function freeTileOnRow(row: number, skip: number[] = []): number {
+  const reserved = rockReservedTiles();
+  for (let x = 0; x < defenseFieldTiles().cols; x++) {
+    if (!skip.includes(x) && !reserved.has(tileKey(x, row))) return x;
+  }
+  throw new Error("no free tile");
+}
+
+describe("FortifyScene (real Phaser)", () => {
+  let boot: TownBoot;
+  let town: TownScene;
+  let fortify: FortifyScene;
+  const h = () => boot.h;
+
+  beforeAll(async () => {
+    seedMathRandom(4);
+    const night = getStructuresConfig().yardUnlockNight;
+    boot = await bootToTown({
+      save: (s) => ({
+        ...s,
+        night,
+        gold: 200,
+        buildings: { ...s.buildings, yard: 0 },
+      }),
+    });
+    town = boot.town;
+    await h().stepUntil(
+      () => isTownReachableReady(h().game, getDataStore(town.registry)),
+      { maxFrames: 3000 },
+    );
+  });
+
+  afterAll(async () => {
+    await boot?.teardown();
+  });
+
+  it("the plot builds the Yard on tap, then opens Fortify", async () => {
+    tapTown(h(), town, YARD_ID);
+    h().step(2);
+    expect(peekSave(town.registry)?.buildings.yard).toBe(1);
+    expect(peekSave(town.registry)?.gold).toBe(170);
+    tapTown(h(), town, YARD_ID);
+    fortify = await waitForScene<FortifyScene>(h(), "TownFortify");
+    await h().stepUntil(() => fortify.e2eIsOpen(), { maxFrames: 600 });
+    expect(fortify.e2eState().yardLevel).toBe(1);
+    expect(town.scene.isPaused()).toBe(true);
+  });
+
+  it("builds a palisade with a real pointer tap and spends gold", () => {
+    const tapTargets = fortify.e2eGetUiTapTargets();
+    expect(Object.keys(tapTargets)).toEqual(
+      expect.arrayContaining(["close", "palette:palisade"]),
+    );
+    const t = tapTargets["palette:palisade"]!;
+    h().tap(t.x, t.y);
+    expect(fortify.e2eState().armed).toBe("palisade");
+
+    const tx = freeTileOnRow(6);
+    const p = fortify.e2eTileScreenPoint(tx, 6);
+    h().tap(p.x, p.y);
+    const s = fortify.e2eState();
+    expect(s.structures).toHaveLength(1);
+    expect(s.structures[0]).toMatchObject({
+      typeId: "palisade",
+      tileX: tx,
+      tileY: 6,
+    });
+    const cost = getStructuresConfig().types.palisade.levels[0]!.cost;
+    expect(s.gold).toBe(170 - cost);
+    // Persisted through Town's registry save.
+    expect(peekSave(town.registry)?.defense.structures).toHaveLength(1);
+  });
+
+  it("refuses a tile outside the band and keeps gold", () => {
+    const before = fortify.e2eState().gold;
+    fortify.e2eTapTile(
+      freeTileOnRow(6, [fortify.e2eState().structures[0]!.tileX]),
+      0,
+    );
+    expect(fortify.e2eState().gold).toBe(before);
+    expect(fortify.e2eState().structures).toHaveLength(1);
+    expect(fortify.e2eState().hint).toMatch(/edge/i);
+  });
+
+  it("selects, moves and sells", () => {
+    const first = fortify.e2eState().structures[0]!;
+    fortify.e2eArm(null);
+    fortify.e2eTapTile(first.tileX, first.tileY);
+    expect(fortify.e2eState().selected).toBe(first.uid);
+    const targets = fortify.e2eGetUiTapTargets();
+    const goldBefore = fortify.e2eState().gold;
+    h().tap(targets.sell!.x, targets.sell!.y);
+    expect(fortify.e2eState().structures).toHaveLength(0);
+    expect(fortify.e2eState().gold).toBeGreaterThan(goldBefore);
+  });
+
+  it("the Sandbox has everything unlocked and free, and never touches the base", () => {
+    expect(fortify.e2eGetUiTapTargets()["palette:ballista"]).toBeUndefined(); // Yard 1
+    const goldBefore = fortify.e2eState().gold;
+    const mode = fortify.e2eGetUiTapTargets().mode!;
+    h().tap(mode.x, mode.y);
+    expect(fortify.e2eSandbox().open).toBe(true);
+    expect(fortify.e2eGetUiTapTargets()["palette:ballista"]).toBeDefined();
+    fortify.e2eArm("ballista");
+    fortify.e2eTapTile(6, 12);
+    expect(fortify.e2eState().structures).toHaveLength(1);
+    const sb = fortify.e2eSandbox();
+    expect(sb.layouts).toHaveLength(1);
+    expect(sb.layouts[0]?.structures).toEqual([
+      { typeId: "ballista", tileX: 6, tileY: 12, level: 1 },
+    ]);
+    expect(sb.baseStructures).toHaveLength(0);
+    expect(peekSave(town.registry)?.defense.structures).toHaveLength(0);
+    expect(peekSave(town.registry)?.gold).toBe(goldBefore);
+
+    // Back to the base: its (empty) layout, Yard 1 palette again.
+    const back = fortify.e2eGetUiTapTargets().mode!;
+    h().tap(back.x, back.y);
+    expect(fortify.e2eSandbox().open).toBe(false);
+    expect(fortify.e2eState().structures).toHaveLength(0);
+    expect(fortify.e2eGetUiTapTargets()["palette:ballista"]).toBeUndefined();
+    expect(peekSave(town.registry)?.defense.layouts).toHaveLength(1);
+  });
+
+  it("the layouts manager: new, copy, rename, select, edit, delete and clear all", () => {
+    const tap = (name: string) => {
+      const t = fortify.e2eGetUiTapTargets()[name];
+      expect(t, name).toBeDefined();
+      h().tap(t!.x, t!.y);
+      h().step(2);
+    };
+    const layouts = () => fortify.e2eSandbox().layouts;
+    const call = (name: string) => tap(`layouts:${name}`);
+    const typeName = (name: string) => {
+      tap("rename:clear");
+      for (const ch of name) tap(`rename:key:${ch.toLowerCase()}`);
+    };
+    {
+      tap("mode");
+      expect(fortify.e2eSandbox().open).toBe(true);
+      tap("copy-base"); // the open layout takes the (empty) base
+      tap("clear");
+      expect(layouts()[0]?.structures).toHaveLength(0);
+
+      tap("layouts");
+      expect(fortify.e2eSandbox().panelOpen).toBe(true);
+      expect(fortify.e2eGetUiTapTargets()["layouts:row:l1"]).toBeDefined();
+      call("new");
+      expect(layouts()).toHaveLength(2);
+      call("copy");
+      expect(layouts()).toHaveLength(3);
+      // Rename types into the in-game keyboard.
+      tap(`layouts:row:${layouts()[2]!.id}`);
+      call("rename");
+      expect(Object.keys(fortify.e2eGetUiTapTargets())).toContain("rename:ok");
+      typeName("Maze");
+      tap("rename:ok");
+      expect(layouts().some((l) => l.name === "Maze")).toBe(true);
+      // Hardware keys type, delete, save and cancel too.
+      tap(`layouts:row:${layouts()[2]!.id}`);
+      call("rename");
+      const keys = fortify.input.keyboard!;
+      const press = (key: string) => keys.emit("keydown", { key });
+      tap("rename:clear");
+      press("a");
+      press("b");
+      press("Backspace");
+      press("Shift");
+      press("Enter");
+      expect(layouts().some((l) => l.name === "a")).toBe(true);
+      call("rename");
+      press("Escape");
+      tap(`layouts:row:${layouts()[2]!.id}`);
+      call("rename");
+      tap("rename:clear");
+      for (let i = 0; i < 40; i++) press("z"); // clamped to the name limit
+      press("Enter");
+      expect(Math.max(...layouts().map((l) => l.name.length))).toBe(
+        getStructuresConfig().layoutNameMaxLen,
+      );
+      tap(`layouts:row:${layouts()[2]!.id}`);
+      call("rename");
+      tap("rename:clear");
+      for (const ch of "Maze") press(ch);
+      press("Enter");
+      expect(layouts().some((l) => l.name === "Maze")).toBe(true);
+      // Cancel keeps the name.
+      call("rename");
+      typeName("Nope");
+      tap("rename:back");
+      tap("rename:space");
+      tap("rename:shift");
+      tap("rename:cancel");
+      expect(layouts().some((l) => l.name.startsWith("Nope"))).toBe(false);
+      expect(layouts()).toHaveLength(3);
+
+      // Select the first row and edit it: the editor switches to that layout.
+      const first = layouts()[0]!.id;
+      tap(`layouts:row:${first}`);
+      call("edit");
+      expect(fortify.e2eSandbox().layoutId).toBe(first);
+      expect(fortify.e2eSandbox().panelOpen).toBe(false);
+
+      // Delete and Clear all need a second press.
+      tap("layouts");
+      call("delete");
+      expect(layouts()).toHaveLength(3);
+      call("delete");
+      expect(layouts()).toHaveLength(2);
+      call("clear-all");
+      expect(layouts()).toHaveLength(2);
+      call("clear-all");
+      expect(layouts()).toHaveLength(0);
+      expect(fortify.e2eSandbox().open).toBe(false);
+      expect(peekSave(town.registry)?.defense.structures).toHaveLength(0);
+    }
+  });
+
+  it("a panel closing on release never presses the control underneath", () => {
+    const tap = (name: string) => {
+      const t = fortify.e2eGetUiTapTargets()[name];
+      expect(t, name).toBeDefined();
+      h().tap(t!.x, t!.y);
+      h().step(2);
+    };
+    tap("mode");
+    fortify.e2eArm("palisade");
+    fortify.e2eTapTile(freeTileOnRow(6), 6);
+    fortify.e2eArm(null);
+    const count = () => fortify.e2eState().structures.length;
+    const before = count();
+    expect(before).toBeGreaterThan(0);
+    tap("layouts");
+    // Closing, and Rename's Cancel, share their spot with Clear / controls below.
+    tap("layouts:close");
+    expect(count()).toBe(before);
+    tap("layouts");
+    tap(`layouts:row:${fortify.e2eSandbox().layouts[0]!.id}`);
+    tap("layouts:rename");
+    tap("rename:cancel");
+    expect(fortify.e2eSandbox().panelOpen).toBe(true);
+    tap("layouts:close");
+    expect(count()).toBe(before);
+    tap("mode");
+  });
+
+  it("upgrades a structure's tier, gated by the Yard level", () => {
+    const tx = freeTileOnRow(6);
+    fortify.e2eArm("palisade");
+    fortify.e2eTapTile(tx, 6);
+    fortify.e2eArm(null);
+    fortify.e2eTapTile(tx, 6);
+    let targets = fortify.e2eGetUiTapTargets();
+    expect(targets.upgrade).toBeDefined();
+    h().tap(targets.upgrade!.x, targets.upgrade!.y);
+    expect(fortify.e2eState().hint).toMatch(/Yard L2/);
+    expect(fortify.e2eState().structures[0]?.level).toBe(1);
+
+    h().tap(targets.yard!.x, targets.yard!.y);
+    expect(fortify.e2eState().yardLevel).toBe(2);
+    targets = fortify.e2eGetUiTapTargets();
+    const gold = fortify.e2eState().gold;
+    h().tap(targets.upgrade!.x, targets.upgrade!.y);
+    expect(fortify.e2eState().structures[0]?.level).toBe(2);
+    expect(fortify.e2eState().gold).toBe(
+      gold - getStructuresConfig().types.palisade.levels[1]!.cost,
+    );
+  });
+
+  it("the footer buttons: Move, Done, Repair, Rebuild and Sell", () => {
+    type Inner = {
+      ctl: { save: SaveGame; replaceSave(s: SaveGame): void };
+      refresh(): void;
+    };
+    const inner = fortify as unknown as Inner;
+    const press = (name: string) => {
+      const t = fortify.e2eGetUiTapTargets()[name];
+      expect(t, name).toBeDefined();
+      h().tap(t!.x, t!.y);
+    };
+    const first = () => fortify.e2eState().structures[0]!;
+    expect(fortify.e2eState().selected).toBe(first().uid);
+
+    // Move: the next free tile tap puts it there.
+    press("move");
+    expect(fortify.e2eState().hint).toMatch(/free tile/);
+    const to = freeTileOnRow(7);
+    fortify.e2eTapTile(to, 7);
+    expect(first().tileX).toBe(to);
+    expect(first().tileY).toBe(7);
+    press("done");
+    expect(fortify.e2eState().selected).toBeNull();
+
+    // Repair all: wear it down, then the header button restores it.
+    const max = getStructuresConfig().types.palisade.levels[1]!.hp;
+    const worn = inner.ctl.save;
+    inner.ctl.replaceSave({
+      ...worn,
+      defense: {
+        ...worn.defense,
+        structures: worn.defense.structures.map((st) => ({ ...st, hp: 10 })),
+      },
+    });
+    inner.refresh();
+    press("repair");
+    expect(first().hp).toBe(max);
+
+    // Rebuild a ruin, then sell it.
+    const ruined = inner.ctl.save;
+    inner.ctl.replaceSave({
+      ...ruined,
+      gold: 500,
+      defense: {
+        ...ruined.defense,
+        structures: ruined.defense.structures.map((st) => ({
+          ...st,
+          hp: 0,
+          ruined: true,
+        })),
+      },
+    });
+    inner.refresh();
+    fortify.e2eTapTile(to, 7);
+    press("rebuild");
+    expect(first().ruined).not.toBe(true);
+    expect(first().hp).toBeGreaterThan(0);
+    press("sell");
+    expect(fortify.e2eState().structures).toHaveLength(0);
+  });
+
+  it("shows trap and turret cards, follows hover and pans on drag", () => {
+    type P = Phaser.Input.Pointer;
+    type Inner = {
+      cardView(s: unknown): { detail: string };
+      onDown(p: P): void;
+      onMove(p: P): void;
+      onUp(p: P): void;
+      previewTile: { tileX: number; tileY: number } | null;
+      dragging: boolean;
+      worldCam: Phaser.Cameras.Scene2D.Camera;
+    };
+    const inner = fortify as unknown as Inner;
+    const place = (type: "spike_trap" | "arrow_turret", row: number) => {
+      const before = fortify.e2eState().structures.length;
+      const tx = freeTileOnRow(row);
+      fortify.e2eArm(type);
+      fortify.e2eTapTile(tx, row);
+      fortify.e2eArm(null);
+      const list = fortify.e2eState().structures;
+      expect(list, type).toHaveLength(before + 1);
+      return list[list.length - 1]!;
+    };
+    const trap = place("spike_trap", 8);
+    const turret = place("arrow_turret", 9);
+    expect(inner.cardView(trap).detail).toMatch(/Uses \d+\/\d+/);
+    expect(inner.cardView(turret).detail).toMatch(/dmg · \d+ dps/);
+
+    // Hover with an armed type moves the range preview.
+    fortify.e2eArm("arrow_turret");
+    const ptr = fortify.input.activePointer;
+    const at = fortify.e2eTileScreenPoint(2, 7);
+    ptr.x = at.x;
+    ptr.y = at.y;
+    Object.defineProperty(ptr, "isDown", { value: false, configurable: true });
+    inner.onMove(ptr);
+    expect(inner.previewTile).toEqual({ tileX: 2, tileY: 7 });
+    fortify.e2eArm(null);
+
+    // A drag pans instead of tapping; a tap off the field is ignored.
+    const n = fortify.e2eState().structures.length;
+    Object.defineProperty(ptr, "isDown", { value: true, configurable: true });
+    inner.onMove(ptr); // no drag started yet
+    inner.onDown(ptr);
+    const y0 = inner.worldCam.midPoint.y;
+    ptr.y += 120;
+    inner.onMove(ptr);
+    expect(inner.dragging).toBe(true);
+    expect(inner.worldCam.midPoint.y).not.toBe(y0);
+    inner.onUp(ptr);
+    expect(fortify.e2eState().structures).toHaveLength(n);
+    fortify.e2eTapTile(-1, 3);
+    fortify.e2eTapTile(0, 9999);
+    expect(fortify.e2eState().structures).toHaveLength(n);
+    Object.defineProperty(ptr, "isDown", { value: false, configurable: true });
+  });
+
+  it("Close returns to an interactive Town", async () => {
+    const close = fortify.e2eGetUiTapTargets().close!;
+    h().tap(close.x, close.y);
+    await h().stepUntil(() => !h().game.scene.isActive("TownFortify"), {
+      maxFrames: 300,
+    });
+    expect(town.scene.isPaused()).toBe(false);
+  });
+});

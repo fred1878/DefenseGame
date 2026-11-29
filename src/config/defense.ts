@@ -178,7 +178,8 @@ export type DefenseObstacleRect = {
   y: number;
   w: number;
   h: number;
-  textureKey: ObstacleTextureKey;
+  /** Rock art key; absent on structure footprints (they have their own art). */
+  textureKey?: ObstacleTextureKey | undefined;
 };
 
 export type DefenseObstaclePlacement = {

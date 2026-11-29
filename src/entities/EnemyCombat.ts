@@ -91,6 +91,11 @@ export type EnemyAttackTarget =
       kind: "wall";
       x: number;
       y: number;
+      /**
+       * Set when the "wall" is a player structure the enemy is breaching: ranged
+       * kits then fire from point-blank (no minimum volley distance).
+       */
+      structure?: boolean | undefined;
     };
 
 export function updateEnemyCombat(

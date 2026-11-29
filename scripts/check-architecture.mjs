@@ -38,6 +38,7 @@ const DOMAIN = [
   "entities",
   "gear",
   "pathfinding",
+  "structures",
   "systems",
   "talents",
 ];
@@ -54,7 +55,7 @@ const LAYER_RULES = [
   },
   {
     name: "rules-not-ui",
-    from: ["gear", "talents", "systems", "pathfinding", "ai"],
+    from: ["gear", "talents", "systems", "pathfinding", "ai", "structures"],
     forbid: ["ui", "scenes", "input"],
   },
   {
