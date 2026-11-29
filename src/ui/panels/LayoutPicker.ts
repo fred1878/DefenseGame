@@ -17,39 +17,61 @@ import {
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 
 /**
- * "Layout: Current / <name>" button on the Endless and Wave Planner panels
- * (debug modes). Tap cycles through the base layout and the saved sandbox
- * layouts; hidden until the Yard exists. Layouts are edited in Fortify's Sandbox.
+ * "Layout: Current / <name>" button plus "Edit" on the Endless and Wave
+ * Planner panels (debug modes). Tapping the label cycles through the base
+ * layout and the saved sandbox layouts; Edit opens that layout in Fortify's
+ * Sandbox. Hidden until the Yard exists. Same zinc buttons as the rest of
+ * these panels, in a row above the title.
  */
 export class LayoutPicker {
   private readonly button: TouchButtonHandle | null;
+  private readonly editButton: TouchButtonHandle | null;
 
   constructor(
     private readonly scene: Phaser.Scene,
     root: Phaser.GameObjects.Container,
     private readonly e2eId: string,
+    onEdit?: () => void,
   ) {
     const save = peekSave(scene.registry);
     if (!save || yardLevel(save) < 1) {
       this.button = null;
+      this.editButton = null;
       return;
     }
+    const h = scaleUiY(32);
+    const gap = scaleUiX(8);
+    const pickW = scaleUiX(210);
+    const editW = scaleUiX(64);
+    const left = (GAME.width - (pickW + gap + editW)) / 2;
+    const y = scaleUiY(24);
+    const style = {
+      height: h,
+      depth: 510,
+      fontSize: `${scaleUiX(13)}px`,
+      fillColor: PALETTE.zinc700,
+      strokeColor: PALETTE.zinc400,
+    };
     this.button = createTouchButton(
       scene,
-      GAME.width / 2,
-      scaleUiY(30),
+      left + pickW / 2,
+      y,
       layoutPickLabel(save, readLayoutPick(scene.registry, save)),
       () => this.cycle(),
-      {
-        width: scaleUiX(220),
-        height: scaleUiY(34),
-        depth: 510,
-        fontSize: `${scaleUiX(13)}px`,
-        fillColor: PALETTE.zinc700,
-        strokeColor: PALETTE.zinc400,
-      },
+      { ...style, width: pickW },
     );
     root.add(this.button.container);
+    this.editButton = onEdit
+      ? createTouchButton(
+          scene,
+          left + pickW + gap + editW / 2,
+          y,
+          "Edit",
+          onEdit,
+          { ...style, width: editW },
+        )
+      : null;
+    if (this.editButton) root.add(this.editButton.container);
   }
 
   private cycle(): void {
@@ -65,6 +87,7 @@ export class LayoutPicker {
 
   e2eTapTargets(out: E2eTapTargets): void {
     addButtonTapTarget(out, this.e2eId, this.button?.container);
+    addButtonTapTarget(out, `${this.e2eId}-edit`, this.editButton?.container);
   }
 
   /** Whether the picker is shown (the Yard exists). */

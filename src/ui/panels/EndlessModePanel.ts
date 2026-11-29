@@ -61,6 +61,7 @@ export class EndlessModePanel extends RosterPanelBase {
     store: DataStore,
     onStart: (selections: EndlessRunSelection[], infiniteHp: boolean) => void,
     onDismiss?: () => void,
+    onEditLayout?: () => void,
   ) {
     super(store, onDismiss);
     this.onStart = onStart;
@@ -93,7 +94,12 @@ export class EndlessModePanel extends RosterPanelBase {
       onClosePressed: () => this.destroy(),
     });
     this.root = ui.root;
-    this.layoutPicker = new LayoutPicker(scene, ui.root, "endless-layout");
+    this.layoutPicker = new LayoutPicker(
+      scene,
+      ui.root,
+      "endless-layout",
+      onEditLayout,
+    );
     this.modalLease = ui.modalLease;
     this.rows = ui.rows;
     this.layout = ui.layout;

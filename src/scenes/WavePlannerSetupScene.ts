@@ -32,6 +32,11 @@ export class WavePlannerSetupScene extends TownRosterSetupScene<
               this.startRun(() => launch.onStart(groups));
             },
             () => this.dismissPanel(),
+            () => {
+              const launch = this.launchData;
+              this.dismissPanel();
+              launch.onEditLayout?.();
+            },
           ),
       );
 

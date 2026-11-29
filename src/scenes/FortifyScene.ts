@@ -60,6 +60,7 @@ import {
   worldToFieldTile,
 } from "./fortify/fortifyGeometry";
 import { FortifyLayoutsPanel } from "./fortify/FortifyLayoutsPanel";
+import { FortifyRenamePanel } from "./fortify/FortifyRenamePanel";
 import {
   FortifyUi,
   fortifyLayout,
@@ -94,6 +95,7 @@ export class FortifyScene extends Phaser.Scene {
   private realSave!: SaveGame;
   private sandboxId: string | null = null;
   private layoutsPanel: FortifyLayoutsPanel | null = null;
+  private renamePanel: FortifyRenamePanel | null = null;
   private panelSelected: string | null = null;
   private panelConfirmDelete = false;
   private panelMessage = "";
@@ -206,7 +208,7 @@ export class FortifyScene extends Phaser.Scene {
         onCopyBase: () => this.copyBase(),
         onClearLayout: () => this.clearLayout(),
       },
-      (go) => this.worldCam.ignore(go),
+      (go) => this.hideFromWorld(go),
     );
 
     const zone = this.add
@@ -233,11 +235,14 @@ export class FortifyScene extends Phaser.Scene {
     );
     this.centerCameraY(focus.y);
     this.events.once("shutdown", () => {
+      this.closeRename();
       this.ui?.destroy();
       this.ui = null;
     });
     this.hint = "Pick a structure below, then tap a tile";
     this.refresh();
+    // Opened by a setup panel's Edit button: straight into the Sandbox.
+    if (this.launch.startInSandbox) this.toggleMode();
     if (isE2EEnabled()) publishE2E({ scene: "Town", ready: true });
   }
 
@@ -346,12 +351,13 @@ export class FortifyScene extends Phaser.Scene {
         onClearAll: () => this.layoutsClearAll(),
         onClose: () => this.closeLayouts(),
       },
-      (go) => this.worldCam.ignore(go),
+      (go) => this.hideFromWorld(go),
     );
     this.refreshLayouts();
   }
 
   private closeLayouts(): void {
+    this.closeRename();
     this.layoutsPanel?.destroy();
     this.layoutsPanel = null;
   }
@@ -411,11 +417,26 @@ export class FortifyScene extends Phaser.Scene {
     const id = this.panelSelected;
     const layout = id === null ? undefined : findLayout(this.realSave, id);
     if (!id || !layout) return;
-    const name = promptLayoutName(layout.name);
-    if (name === null) return;
-    this.applyLayoutResult(
-      renameLayout(getStructuresConfig(), this.realSave, id, name),
+    if (this.renamePanel) return;
+    const cfg = getStructuresConfig();
+    this.renamePanel = new FortifyRenamePanel(
+      this,
+      layout.name,
+      cfg.layoutNameMaxLen,
+      {
+        onSubmit: (name) => {
+          this.closeRename();
+          this.applyLayoutResult(renameLayout(cfg, this.realSave, id, name));
+        },
+        onCancel: () => this.closeRename(),
+      },
+      (go) => this.hideFromWorld(go),
     );
+  }
+
+  private closeRename(): void {
+    this.renamePanel?.destroy();
+    this.renamePanel = null;
   }
 
   private layoutsDuplicate(): void {
@@ -469,6 +490,11 @@ export class FortifyScene extends Phaser.Scene {
       this.sandboxId = next;
     }
     this.resetEditor();
+  }
+
+  /** UI objects (containers included) are drawn by the UI camera only. */
+  private hideFromWorld(go: Phaser.GameObjects.GameObject): void {
+    go.cameraFilter |= this.worldCam.id;
   }
 
   private centerCameraY(y: number): void {
@@ -651,6 +677,10 @@ export class FortifyScene extends Phaser.Scene {
       title: `${def.label} · L${sel.level}`,
       detail: parts.join("  ·  "),
       refund: this.sandboxId === null ? this.ctl.sellRefund() : 0,
+      hpRatio:
+        sel.ruined !== true && def.solid && stats && stats.hp > 0
+          ? Math.max(0, Math.min(1, sel.hp / stats.hp))
+          : null,
       moving: this.ctl.movingUid !== null,
       rebuildCost: this.ctl.rebuildCost(),
       upgrade: upgradeView(this.ctl.upgradeQuote()),
@@ -836,10 +866,10 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   e2eGetUiTapTargets(): Record<string, { x: number; y: number }> {
-    return {
-      ...(this.ui?.tapTargets() ?? {}),
-      ...(this.layoutsPanel?.tapTargets() ?? {}),
-    };
+    // A modal overlay swallows taps, so only its own controls are reachable.
+    if (this.renamePanel) return this.renamePanel.tapTargets();
+    if (this.layoutsPanel) return this.layoutsPanel.tapTargets();
+    return this.ui?.tapTargets() ?? {};
   }
 
   /** Sandbox state for tests: which layout is open and the real (not virtual) layouts. */
@@ -861,16 +891,6 @@ export class FortifyScene extends Phaser.Scene {
 
   e2eIsOpen(): boolean {
     return this.ui !== null;
-  }
-}
-
-/** Layout names come from the browser prompt (no in-canvas text input); null when cancelled or unavailable. */
-function promptLayoutName(current: string): string | null {
-  try {
-    const answer = globalThis.prompt?.("Layout name", current);
-    return typeof answer === "string" ? answer : null;
-  } catch {
-    return null;
   }
 }
 

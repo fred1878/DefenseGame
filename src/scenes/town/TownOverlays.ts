@@ -98,12 +98,14 @@ export class TownOverlays {
     if (isWavePlannerSetupActive(this.scene.game)) return;
     openWavePlannerSetupScene(this.scene, {
       onStart: (groups) => this.host.onStartWavePlanner(groups),
+      onEditLayout: () => this.openFortify(true),
     });
   }
 
-  openFortify(): void {
+  openFortify(startInSandbox = false): void {
     if (isFortifyActive(this.scene.game)) return;
     openFortifyScene(this.scene, {
+      startInSandbox,
       getSave: () => this.host.getSave(),
       onSaveChanged: (save) => this.host.onFortifyChanged(save),
       onClose: () => this.host.onFortifyClosed(),
@@ -177,6 +179,7 @@ export class TownOverlays {
     openEndlessModeSetupScene(this.scene, {
       onStart: (selections, infiniteHp) =>
         this.host.onStartEndless(selections, infiniteHp),
+      onEditLayout: () => this.openFortify(true),
     });
   }
 

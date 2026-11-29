@@ -14,10 +14,14 @@ export const TOWN_FORTIFY_SCENE_KEY = "TownFortify";
 
 export type EndlessModeSetupLaunchData = {
   onStart: (selections: EndlessRunSelection[], infiniteHp: boolean) => void;
+  /** The layout picker's Edit button: open the Fortify Sandbox. */
+  onEditLayout?: () => void;
 };
 
 export type WavePlannerSetupLaunchData = {
   onStart: (groups: WaveGroup[]) => void;
+  /** The layout picker's Edit button: open the Fortify Sandbox. */
+  onEditLayout?: () => void;
 };
 
 /** Freeze Town chrome so its interactives stay out of the input stack. */
@@ -43,6 +47,8 @@ export type FortifyLaunchData = {
   onSaveChanged: (save: SaveGame) => void;
   /** Fortify closed and Town is interactive again. */
   onClose: () => void;
+  /** Open straight into the Sandbox (from a setup panel's Edit layout button). */
+  startInSandbox?: boolean;
 };
 
 function launchSetupScene(

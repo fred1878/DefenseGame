@@ -39,6 +39,7 @@ export class WavePlannerPanel extends RosterPanelBase {
     store: DataStore,
     onStart: (groups: WaveGroup[]) => void,
     onDismiss?: () => void,
+    onEditLayout?: () => void,
   ) {
     super(store, onDismiss);
     this.onStart = onStart;
@@ -70,7 +71,12 @@ export class WavePlannerPanel extends RosterPanelBase {
       },
     );
     this.root = ui.root;
-    this.layoutPicker = new LayoutPicker(scene, ui.root, "wave-planner-layout");
+    this.layoutPicker = new LayoutPicker(
+      scene,
+      ui.root,
+      "wave-planner-layout",
+      onEditLayout,
+    );
     this.modalLease = ui.modalLease;
     this.rows = ui.rows;
     this.maskGraphics = ui.maskGraphics;

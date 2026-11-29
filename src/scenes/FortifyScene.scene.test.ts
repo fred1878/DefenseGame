@@ -142,34 +142,6 @@ describe("FortifyScene (real Phaser)", () => {
   });
 
   it("the layouts manager: new, copy, rename, select, edit, delete and clear all", () => {
-    type Inner = {
-      panelSelected: string | null;
-      layoutsPanel: {
-        buttons: Record<string, { container: Phaser.GameObjects.Container }>;
-      } | null;
-    };
-    const f = fortify as unknown as Inner;
-    // Press a panel button the way its input binding sees it (pointer down on the
-    // button, then a scene pointer-up over it).
-    const press = (id: string) => {
-      const c = f.layoutsPanel!.buttons[id]!.container;
-      const ptr = fortify.input.activePointer;
-      ptr.x = c.x;
-      ptr.y = c.y;
-      c.emit("pointerdown", ptr, 0, 0, { stopPropagation() {} });
-      fortify.input.emit("pointerup", ptr);
-    };
-    const call = (name: string) =>
-      press(
-        {
-          layoutsNew: "new",
-          layoutsDuplicate: "copy",
-          layoutsRename: "rename",
-          layoutsEdit: "edit",
-          layoutsDelete: "delete",
-          layoutsClearAll: "clear-all",
-        }[name]!,
-      );
     const tap = (name: string) => {
       const t = fortify.e2eGetUiTapTargets()[name];
       expect(t, name).toBeDefined();
@@ -177,10 +149,12 @@ describe("FortifyScene (real Phaser)", () => {
       h().step(2);
     };
     const layouts = () => fortify.e2eSandbox().layouts;
-    const prompts: Array<string | null> = ["Maze", null];
-    const realPrompt = globalThis.prompt;
-    globalThis.prompt = () => prompts.shift() ?? null;
-    try {
+    const call = (name: string) => tap(`layouts:${name}`);
+    const typeName = (name: string) => {
+      tap("rename:clear");
+      for (const ch of name) tap(`rename:key:${ch.toLowerCase()}`);
+    };
+    {
       tap("mode");
       expect(fortify.e2eSandbox().open).toBe(true);
       tap("copy-base"); // the open layout takes the (empty) base
@@ -190,36 +164,46 @@ describe("FortifyScene (real Phaser)", () => {
       tap("layouts");
       expect(fortify.e2eSandbox().panelOpen).toBe(true);
       expect(fortify.e2eGetUiTapTargets()["layouts:row:l1"]).toBeDefined();
-      call("layoutsNew");
+      call("new");
       expect(layouts()).toHaveLength(2);
-      call("layoutsDuplicate");
+      call("copy");
       expect(layouts()).toHaveLength(3);
-      call("layoutsRename");
+      // Rename types into the in-game keyboard.
+      tap(`layouts:row:${layouts()[2]!.id}`);
+      call("rename");
+      expect(Object.keys(fortify.e2eGetUiTapTargets())).toContain("rename:ok");
+      typeName("Maze");
+      tap("rename:ok");
       expect(layouts().some((l) => l.name === "Maze")).toBe(true);
-      call("layoutsRename"); // a cancelled prompt keeps the name
+      // Cancel keeps the name.
+      call("rename");
+      typeName("Nope");
+      tap("rename:back");
+      tap("rename:space");
+      tap("rename:shift");
+      tap("rename:cancel");
+      expect(layouts().some((l) => l.name.startsWith("Nope"))).toBe(false);
       expect(layouts()).toHaveLength(3);
 
       // Select the first row and edit it: the editor switches to that layout.
       const first = layouts()[0]!.id;
-      f.panelSelected = first;
-      call("layoutsEdit");
+      tap(`layouts:row:${first}`);
+      call("edit");
       expect(fortify.e2eSandbox().layoutId).toBe(first);
       expect(fortify.e2eSandbox().panelOpen).toBe(false);
 
       // Delete and Clear all need a second press.
       tap("layouts");
-      call("layoutsDelete");
+      call("delete");
       expect(layouts()).toHaveLength(3);
-      call("layoutsDelete");
+      call("delete");
       expect(layouts()).toHaveLength(2);
-      call("layoutsClearAll");
+      call("clear-all");
       expect(layouts()).toHaveLength(2);
-      call("layoutsClearAll");
+      call("clear-all");
       expect(layouts()).toHaveLength(0);
       expect(fortify.e2eSandbox().open).toBe(false);
       expect(peekSave(town.registry)?.defense.structures).toHaveLength(0);
-    } finally {
-      globalThis.prompt = realPrompt;
     }
   });
 

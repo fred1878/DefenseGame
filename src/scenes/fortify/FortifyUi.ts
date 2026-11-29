@@ -1,16 +1,13 @@
 import type Phaser from "phaser";
 import { GAME } from "../../config";
-import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import { structureBodyTexture } from "../../content/structureAssets";
 import type {
   StructureTypeId,
   StructuresConfig,
 } from "../../structures/structureTypes";
-import { uiTextStyle } from "../../ui/layout/uiTextStyle";
-import { PALETTE, PALETTE_CSS } from "../../ui/theme/uiPalette";
-import {
-  createTouchButton,
-  type TouchButtonHandle,
-} from "../../ui/touch/touchButton";
+import { DgKit, type Button, type Tap } from "../../ui/gearPanel/dgPanelKit";
+import { BAR_AMBER, drawDarkAgesBar } from "../../ui/hud/darkAgesBar";
+import { DG_THEME, hexToInt } from "../../ui/theme/dgTheme";
 
 /** Screen layout of the Fortify scene (canvas px). */
 export type FortifyLayout = {
@@ -20,9 +17,10 @@ export type FortifyLayout = {
   viewportH: number;
 };
 
+/** Header card + Base/Sandbox tabs on top, the build sheet below the field (540 x 1200 canvas px). */
 export function fortifyLayout(): FortifyLayout {
-  const headerH = scaleUiY(104);
-  const footerH = scaleUiY(300);
+  const headerH = 170;
+  const footerH = 348;
   return {
     headerH,
     footerH,
@@ -66,6 +64,8 @@ export type FortifyUiView = {
     title: string;
     detail: string;
     refund: number;
+    /** HP share of a solid structure (0..1), or null for traps. */
+    hpRatio: number | null;
     moving: boolean;
     /** Gold to rebuild a selected ruin (null: not a ruin). */
     rebuildCost: number | null;
@@ -84,390 +84,448 @@ function cut(text: string, n: number): string {
   return text.length > n ? `${text.slice(0, n - 1)}…` : text;
 }
 
-type Btn = { handle: TouchButtonHandle; typeId?: StructureTypeId };
+const PAD = 16;
+const PALETTE_COLS = 3;
+const CARD_W = 164;
+const CARD_H = 58;
+const CARD_GAP = 8;
 
-const FRAME = { fill: PALETTE.zinc800, stroke: PALETTE.zinc500 } as const;
+type PaletteCard = { typeId: StructureTypeId; tap: Tap };
 
 /**
- * Header (title, gold, Yard level, Close) and footer (palette, selection card,
- * hint line) of the Fortify scene. Pure view: `update(view)` repaints; every
- * press goes through the handlers.
+ * Header (Fortify title, gold, Base/Sandbox tabs) and the build sheet
+ * (palette cards, selection card, action row) of the Fortify scene, drawn with
+ * the same DG kit as the Blacksmith and Inventory panels. Pure view:
+ * `update(view)` repaints; every press goes through the handlers.
  */
 export class FortifyUi {
-  private readonly objects: Phaser.GameObjects.GameObject[] = [];
-  private readonly title: Phaser.GameObjects.Text;
-  private readonly goldText: Phaser.GameObjects.Text;
-  private readonly capText: Phaser.GameObjects.Text;
+  private readonly root: Phaser.GameObjects.Container;
+  private readonly kit: DgKit;
+  private readonly layout = fortifyLayout();
+  private readonly head: ReturnType<DgKit["header"]>;
+  private readonly tabs: ReturnType<DgKit["tabs"]>;
+  private readonly capLabel: ReturnType<DgKit["section"]>;
   private readonly hintText: Phaser.GameObjects.Text;
+  private readonly yardBtn: Button;
+  private readonly paletteLayer: Phaser.GameObjects.Container;
+  private paletteKit: DgKit;
+  private paletteCards: PaletteCard[] = [];
+  private readonly cardBox: ReturnType<DgKit["box"]>;
   private readonly cardTitle: Phaser.GameObjects.Text;
   private readonly cardDetail: Phaser.GameObjects.Text;
-  private readonly closeBtn: TouchButtonHandle;
-  private readonly yardBtn: TouchButtonHandle;
-  private readonly sellBtn: TouchButtonHandle;
-  private readonly moveBtn: TouchButtonHandle;
-  private readonly doneBtn: TouchButtonHandle;
-  private readonly repairBtn: TouchButtonHandle;
-  private readonly rebuildBtn: TouchButtonHandle;
-  private readonly upgradeBtn: TouchButtonHandle;
-  private readonly modeBtn: TouchButtonHandle;
-  private readonly layoutsBtn: TouchButtonHandle;
-  private readonly copyBaseBtn: TouchButtonHandle;
-  private readonly clearBtn: TouchButtonHandle;
-  private paletteBtns: Btn[] = [];
-  private readonly layout = fortifyLayout();
+  private readonly cardBar: Phaser.GameObjects.Graphics;
+  private readonly sellBtn: Button;
+  private readonly moveBtn: Button;
+  private readonly upgradeBtn: Button;
+  private readonly doneBtn: Button;
+  private readonly rebuildBtn: Button;
+  private readonly repairBtn: Button;
+  private readonly layoutsBtn: Button;
+  private readonly copyBaseBtn: Button;
+  private readonly clearBtn: Button;
+  private sandbox = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly cfg: StructuresConfig,
     private readonly handlers: FortifyUiHandlers,
-    /** Called for every object the UI creates (the scene hides them from the world camera). */
-    private readonly registerUi: (go: Phaser.GameObjects.GameObject) => void,
+    /** Called for the UI root (the scene hides it from the world camera). */
+    registerUi: (go: Phaser.GameObjects.GameObject) => void,
   ) {
-    const { width, height } = GAME;
+    const { height } = GAME;
+    this.root = scene.add.container(0, 0).setDepth(200).setScrollFactor(0);
+    registerUi(this.root);
+    this.kit = new DgKit(scene, this.root);
+    const kit = this.kit;
     const L = this.layout;
-    const text = (
-      x: number,
-      y: number,
-      s: string,
-      size: number,
-      color: string,
-      origin: [number, number] = [0, 0],
-    ): Phaser.GameObjects.Text => {
-      const t = scene.add
-        .text(
-          x,
-          y,
-          s,
-          uiTextStyle(scene, { fontSize: `${scaleUiX(size)}px`, color }),
-        )
-        .setOrigin(origin[0], origin[1])
-        .setScrollFactor(0)
-        .setDepth(210);
-      this.track(t);
-      return t;
-    };
-    const panel = (x: number, y: number, w: number, h: number): void => {
-      const r = scene.add
-        .rectangle(x + w / 2, y + h / 2, w, h, FRAME.fill, 1)
-        .setStrokeStyle(2, FRAME.stroke)
-        .setScrollFactor(0)
-        .setDepth(200);
-      this.track(r);
-    };
-    panel(0, 0, width, L.headerH);
-    panel(0, height - L.footerH, width, L.footerH);
+    const fy = height - L.footerH;
+    // Opaque bands behind the header and the build sheet (the paused Town shows through otherwise).
+    for (const [y, h] of [
+      [0, L.headerH],
+      [fy, L.footerH],
+    ] as const) {
+      this.root.add(
+        scene.add
+          .rectangle(GAME.width / 2, y + h / 2, GAME.width, h, 0x0c0a09, 1)
+          .setInteractive(),
+      );
+    }
 
-    this.title = text(
-      scaleUiX(14),
-      scaleUiY(10),
-      "Fortify",
-      22,
-      PALETTE_CSS.zinc50,
-    );
-    this.goldText = text(
-      scaleUiX(14),
-      scaleUiY(44),
-      "",
-      15,
-      PALETTE_CSS.amber400,
-    );
-    this.capText = text(
-      scaleUiX(14),
-      scaleUiY(70),
-      "",
-      13,
-      PALETTE_CSS.zinc300,
-    );
+    this.head = kit.header("Fortify", () => handlers.onClose(), "hammer");
+    this.tabs = kit.tabs([
+      { label: "Base", icon: "shield", onTap: () => this.pickMode(false) },
+      { label: "Sandbox", icon: "sparkles", onTap: () => this.pickMode(true) },
+    ]);
 
-    this.closeBtn = this.button(
-      width - scaleUiX(62),
-      scaleUiY(30),
-      "Close",
-      88,
-      40,
-      () => handlers.onClose(),
-    );
-    this.yardBtn = this.button(
-      width - scaleUiX(112),
-      scaleUiY(78),
-      "",
+    kit.box(8, fy, GAME.width - 16, L.footerH - 8, {
+      fill: DG_THEME.bgPanel,
+      stroke: DG_THEME.borderIron,
+      strokeWidth: 1.5,
+      radius: 14,
+      frame: "dark",
+    });
+    this.capLabel = kit.section(fy + 28);
+    this.capLabel.right.setVisible(false);
+    this.yardBtn = kit.button(
+      GAME.width - PAD - 188,
+      fy + 12,
       188,
       36,
-      () => handlers.onUpgradeYard(),
-    );
-
-    this.modeBtn = this.button(
-      scaleUiX(246),
-      scaleUiY(30),
-      "Sandbox",
-      70,
-      40,
-      () => handlers.onToggleMode(),
-    );
-    this.layoutsBtn = this.button(
-      scaleUiX(168),
-      scaleUiY(78),
-      "Layouts",
-      80,
-      36,
-      () => handlers.onLayouts(),
-    );
-    this.copyBaseBtn = this.button(
-      scaleUiX(254),
-      scaleUiY(78),
-      "Copy base",
-      80,
-      36,
-      () => handlers.onCopyBase(),
-    );
-    this.clearBtn = this.button(
-      scaleUiX(340),
-      scaleUiY(78),
-      "Clear",
-      80,
-      36,
-      () => handlers.onClearLayout(),
-    );
-
-    const fy = height - L.footerH;
-    this.hintText = text(
-      width / 2,
-      fy + scaleUiY(10),
       "",
-      13,
-      PALETTE_CSS.zinc300,
-      [0.5, 0],
+      "buy",
+      "arrowUp",
+      () => handlers.onUpgradeYard(),
+      { size: 14 },
     );
-    this.hintText.setWordWrapWidth(width - scaleUiX(28));
+    this.hintText = kit.text(GAME.width / 2, fy + 66, "", {
+      size: 13,
+      color: DG_THEME.textSecondary,
+      originX: 0.5,
+      originY: 0.5,
+      wrap: GAME.width - 2 * PAD - 16,
+    });
     this.hintText.setAlign("center");
 
-    this.cardTitle = text(
-      scaleUiX(16),
-      fy + scaleUiY(176),
-      "",
-      16,
-      PALETTE_CSS.amber200,
-    );
-    this.cardDetail = text(
-      scaleUiX(16),
-      fy + scaleUiY(200),
-      "",
-      13,
-      PALETTE_CSS.zinc200,
-    );
-    const by = fy + scaleUiY(262);
-    this.sellBtn = this.button(scaleUiX(96), by, "Sell", 88, 44, () =>
-      handlers.onSell(),
-    );
-    this.moveBtn = this.button(scaleUiX(270), by, "Move", 88, 44, () =>
-      handlers.onMove(),
-    );
-    this.doneBtn = this.button(scaleUiX(444), by, "Done", 88, 44, () =>
-      handlers.onDone(),
-    );
-    this.upgradeBtn = this.button(
-      scaleUiX(270),
-      by,
-      "Upgrade",
-      88,
-      44,
-      () => handlers.onUpgrade(),
-      PALETTE.green700,
-      PALETTE.green400,
-    );
-    this.rebuildBtn = this.button(
-      scaleUiX(270),
-      by,
-      "Rebuild",
-      150,
-      44,
-      () => handlers.onRebuild(),
-      PALETTE.green700,
-      PALETTE.green400,
-    );
-    this.repairBtn = this.button(
-      width / 2,
-      by,
-      "Repair all",
-      300,
-      44,
-      () => handlers.onRepairAll(),
-      PALETTE.green700,
-      PALETTE.green400,
-    );
-  }
+    this.paletteLayer = scene.add.container(0, 0);
+    this.root.add(this.paletteLayer);
+    this.paletteKit = new DgKit(scene, this.paletteLayer);
 
-  private track(go: Phaser.GameObjects.GameObject): void {
-    this.objects.push(go);
-    this.registerUi(go);
-  }
-
-  private button(
-    cx: number,
-    cy: number,
-    label: string,
-    w: number,
-    h: number,
-    onPress: () => void,
-    fill: number = PALETTE.zinc700,
-    stroke: number = PALETTE.zinc400,
-  ): TouchButtonHandle {
-    const handle = createTouchButton(this.scene, cx, cy, label, onPress, {
-      width: scaleUiX(w),
-      height: scaleUiY(h),
-      depth: 220,
-      fontSize: `${scaleUiX(15)}px`,
-      fillColor: fill,
-      strokeColor: stroke,
-      tapPadding: scaleUiX(4),
-      activateOn: "pointerup",
+    const cy = fy + 216;
+    this.cardBox = kit.box(PAD, cy, GAME.width - 2 * PAD, 58, {
+      fill: DG_THEME.bgRaised,
+      stroke: DG_THEME.borderIron,
+      radius: 10,
+      frame: "dark",
     });
-    this.track(handle.container);
-    return handle;
+    this.cardTitle = kit.text(PAD + 18, cy + 11, "", {
+      size: 18,
+      title: true,
+      color: DG_THEME.accentGoldBright,
+    });
+    this.cardDetail = kit.text(PAD + 18, cy + 37, "", {
+      size: 13,
+      color: DG_THEME.textSecondary,
+    });
+    this.cardBar = scene.add.graphics();
+    this.root.add(this.cardBar);
+
+    const by = fy + 284;
+    const w4 = 118;
+    const gap = 8;
+    const at = (i: number, n = 4): number =>
+      PAD + i * ((GAME.width - 2 * PAD - gap * (n - 1)) / n + gap);
+    this.sellBtn = kit.button(
+      at(0),
+      by,
+      w4,
+      44,
+      "Sell",
+      "sell",
+      null,
+      () => handlers.onSell(),
+      { size: 15 },
+    );
+    this.moveBtn = kit.button(
+      at(1),
+      by,
+      w4,
+      44,
+      "Move",
+      "neutral",
+      null,
+      () => handlers.onMove(),
+      { size: 15 },
+    );
+    this.upgradeBtn = kit.button(
+      at(2),
+      by,
+      w4,
+      44,
+      "Upgrade",
+      "equip",
+      "arrowUp",
+      () => handlers.onUpgrade(),
+      { size: 15 },
+    );
+    this.doneBtn = kit.button(
+      at(3),
+      by,
+      w4,
+      44,
+      "Done",
+      "neutral",
+      null,
+      () => handlers.onDone(),
+      { size: 15 },
+    );
+    this.rebuildBtn = kit.button(
+      at(1),
+      by,
+      w4,
+      44,
+      "Rebuild",
+      "equip",
+      "hammer",
+      () => handlers.onRebuild(),
+      { size: 15 },
+    );
+    this.repairBtn = kit.button(
+      PAD,
+      by,
+      GAME.width - 2 * PAD,
+      44,
+      "Repair all",
+      "equip",
+      "hammer",
+      () => handlers.onRepairAll(),
+      { size: 16 },
+    );
+    const w3 = (GAME.width - 2 * PAD - 2 * gap) / 3;
+    this.layoutsBtn = kit.button(
+      at(0, 3),
+      by,
+      w3,
+      44,
+      "Layouts",
+      "neutral",
+      "sort",
+      () => handlers.onLayouts(),
+      { size: 14 },
+    );
+    this.copyBaseBtn = kit.button(
+      at(1, 3),
+      by,
+      w3,
+      44,
+      "Copy base",
+      "neutral",
+      "refresh",
+      () => handlers.onCopyBase(),
+      { size: 14 },
+    );
+    this.clearBtn = kit.button(
+      at(2, 3),
+      by,
+      w3,
+      44,
+      "Clear",
+      "sell",
+      "close",
+      () => handlers.onClearLayout(),
+      { size: 14 },
+    );
+    kit.whenTitleFontReady(() => undefined);
+  }
+
+  private pickMode(sandbox: boolean): void {
+    if (sandbox !== this.sandbox) this.handlers.onToggleMode();
   }
 
   /** Tap targets for e2e (screen centres). */
   tapTargets(): Record<string, { x: number; y: number }> {
     const out: Record<string, { x: number; y: number }> = {};
-    const add = (id: string, h: TouchButtonHandle): void => {
-      if (!h.container.visible) return;
-      out[id] = { x: h.container.x, y: h.container.y };
+    const add = (id: string, b: Button): void => {
+      if (!b.visible) return;
+      out[id] = b.tap.center();
     };
-    add("close", this.closeBtn);
+    out.close = this.head.close.center();
     add("yard", this.yardBtn);
     add("sell", this.sellBtn);
     add("move", this.moveBtn);
     add("done", this.doneBtn);
     add("rebuild", this.rebuildBtn);
     add("upgrade", this.upgradeBtn);
-    add("mode", this.modeBtn);
     add("layouts", this.layoutsBtn);
     add("copy-base", this.copyBaseBtn);
     add("clear", this.clearBtn);
     add("repair", this.repairBtn);
-    for (const b of this.paletteBtns)
-      if (b.typeId) add(`palette:${b.typeId}`, b.handle);
+    // The tab that is not showing toggles the mode.
+    out.mode = this.tabs.taps[this.sandbox ? 0 : 1]!.center();
+    for (const c of this.paletteCards) {
+      out[`palette:${c.typeId}`] = c.tap.center();
+    }
     return out;
   }
 
   update(view: FortifyUiView): void {
     const sandbox = view.sandbox;
-    this.title.setText(sandbox ? "Sandbox" : "Fortify");
-    this.goldText.setText(
+    this.sandbox = sandbox !== null;
+    this.head.title.setText(sandbox ? "Sandbox" : "Fortify");
+    this.head.subtitle.setText(
       sandbox
-        ? `${cut(sandbox.name, 16)}  ·  free`
-        : `${view.gold}g  ·  Yard L${view.yardLevel}`,
+        ? `${cut(sandbox.name, 22)} · everything free`
+        : `Yard L${view.yardLevel} · ${view.used}/${view.cap} structures`,
     );
-    this.capText.setText(`Structures ${view.used}/${view.cap}`);
-    this.modeBtn.setLabel(sandbox ? "Base" : "Sandbox");
-    this.layoutsBtn.container.setVisible(sandbox !== null);
-    this.copyBaseBtn.container.setVisible(sandbox !== null);
-    this.clearBtn.container.setVisible(sandbox !== null);
-    this.yardBtn.container.setVisible(
-      !sandbox && view.yardUpgradeCost !== null,
+    this.head.gold.setText(sandbox ? "free" : `${view.gold}g`);
+    this.tabs.set(this.sandbox ? 1 : 0, ["", ""]);
+    this.capLabel.left.setText(
+      sandbox ? "LAYOUT EDITOR" : `BUILD · ${view.used}/${view.cap}`,
     );
-    if (!sandbox && view.yardUpgradeCost !== null) {
-      this.yardBtn.setLabel(`Upgrade Yard · ${view.yardUpgradeCost}g`);
-    }
+    const yardOffer = !sandbox && view.yardUpgradeCost !== null;
+    this.yardBtn.set({
+      visible: yardOffer,
+      label: yardOffer
+        ? `Yard L${view.yardLevel + 1} · ${view.yardUpgradeCost}g`
+        : "",
+    });
     this.hintText.setText(view.hint);
     this.rebuildPalette(view);
     this.updateCard(view);
+    this.updateBottomRow(view);
+  }
+
+  private updateBottomRow(view: FortifyUiView): void {
+    const idle = view.card === null;
+    this.repairBtn.set({
+      visible: idle && !view.sandbox && view.repairCost > 0,
+      label: `Repair all · ${view.repairCost}g`,
+    });
+    for (const b of [this.layoutsBtn, this.copyBaseBtn, this.clearBtn]) {
+      b.set({ visible: idle && view.sandbox !== null });
+    }
   }
 
   private updateCard(view: FortifyUiView): void {
     const sandbox = view.sandbox;
     const card = view.card;
-    this.cardTitle.setVisible(card !== null);
-    this.cardDetail.setVisible(card !== null);
     const ruin = card?.rebuildCost != null;
     const upgrade = card && !card.moving && !ruin ? card.upgrade : null;
-    this.layoutCardButtons(upgrade !== null);
-    this.upgradeBtn.container.setVisible(upgrade !== null);
-    this.sellBtn.container.setVisible(card !== null && !card.moving);
-    this.moveBtn.container.setVisible(card !== null && !card.moving && !ruin);
-    this.rebuildBtn.container.setVisible(card !== null && ruin);
-    this.doneBtn.container.setVisible(card !== null);
-    this.repairBtn.container.setVisible(card === null && view.repairCost > 0);
-    if (view.repairCost > 0) {
-      this.repairBtn.setLabel(`Repair all · ${view.repairCost}g`);
+    this.cardBox.g.setVisible(card !== null);
+    this.cardTitle.setVisible(card !== null);
+    this.cardDetail.setVisible(card !== null);
+    this.cardBar.clear().setVisible(card !== null);
+    this.sellBtn.set({ visible: card !== null && !card.moving });
+    this.moveBtn.set({ visible: card !== null && !card.moving && !ruin });
+    this.rebuildBtn.set({ visible: card !== null && ruin });
+    this.doneBtn.set({ visible: card !== null });
+    this.upgradeBtn.set({ visible: upgrade !== null });
+    this.layoutCardButtons(ruin, upgrade !== null);
+    if (!card) return;
+    this.cardTitle.setText(card.title);
+    this.cardDetail.setText(card.detail);
+    if (card.hpRatio !== null) {
+      drawDarkAgesBar(
+        this.cardBar,
+        GAME.width - PAD - 18 - 120,
+        GAME.height - this.layout.footerH + 216 + 24,
+        120,
+        10,
+        card.hpRatio,
+        BAR_AMBER,
+      );
     }
-    if (card) {
-      this.cardTitle.setText(card.title);
-      this.cardDetail.setText(card.detail);
-      this.sellBtn.setLabel(sellLabel(card.refund, sandbox !== null));
-      this.doneBtn.setLabel(card.moving ? "Cancel" : "Done");
-      if (upgrade) {
-        this.upgradeBtn.setLabel(upgradeLabel(upgrade, sandbox !== null));
-        // A tier the Yard level has not unlocked yet reads as greyed out.
-        this.upgradeBtn.container.setAlpha(upgrade.locked ? 0.45 : 1);
+    this.sellBtn.set({ label: sellLabel(card.refund, sandbox !== null) });
+    this.doneBtn.set({ label: card.moving ? "Cancel" : "Done" });
+    if (upgrade) {
+      this.upgradeBtn.set({
+        label: upgradeLabel(upgrade, sandbox !== null),
+        icon: upgrade.locked ? "lock" : "arrowUp",
+      });
+      // A tier the Yard level has not unlocked yet reads as greyed out (a tap still explains why).
+      const dim = upgrade.locked ? 0.5 : 1;
+      for (const go of [
+        this.upgradeBtn.box.g,
+        this.upgradeBtn.label,
+        this.upgradeBtn.icon,
+      ]) {
+        go?.setAlpha(dim);
       }
-      if (card.rebuildCost !== null) {
-        this.rebuildBtn.setLabel(`Rebuild · ${card.rebuildCost}g`);
-      }
+    }
+    if (card.rebuildCost !== null) {
+      this.rebuildBtn.set({ label: `Rebuild · ${card.rebuildCost}g` });
     }
   }
 
-  /** Sell / Move / (Upgrade) / Done share one row; four buttons need a tighter fit. */
-  private layoutCardButtons(withUpgrade: boolean): void {
-    const xs = withUpgrade ? [56, 151, 245, 340] : [65, 195, 325];
-    const order = withUpgrade
-      ? [this.sellBtn, this.moveBtn, this.upgradeBtn, this.doneBtn]
-      : [this.sellBtn, this.moveBtn, this.doneBtn];
-    order.forEach((b, i) => {
-      b.container.x = scaleUiX(xs[i]!);
+  /** The visible card buttons share one row, left to right, equally wide. */
+  private layoutCardButtons(ruin: boolean, withUpgrade: boolean): void {
+    const row: Button[] = [this.sellBtn];
+    row.push(ruin ? this.rebuildBtn : this.moveBtn);
+    if (withUpgrade) row.push(this.upgradeBtn);
+    row.push(this.doneBtn);
+    const shown = row.filter((b) => b.visible);
+    const gap = 8;
+    const w = (GAME.width - 2 * PAD - gap * (shown.length - 1)) / shown.length;
+    shown.forEach((b, i) => {
+      b.set({ x: PAD + i * (w + gap), w });
     });
-    // A ruin shows Sell / Rebuild / Done: Rebuild takes the middle slot.
-    this.rebuildBtn.container.x = scaleUiX(195);
   }
 
   private rebuildPalette(view: FortifyUiView): void {
-    for (const b of this.paletteBtns) {
-      const i = this.objects.indexOf(b.handle.container);
-      if (i >= 0) this.objects.splice(i, 1);
-      b.handle.container.destroy();
-    }
-    this.paletteBtns = [];
-    const perRow = 3;
-    const gap = scaleUiX(8);
-    const rowW = GAME.width - scaleUiX(24);
-    const w = Math.min(scaleUiX(160), (rowW - gap * (perRow - 1)) / perRow);
+    this.paletteLayer.removeAll(true);
+    this.paletteCards = [];
+    const kit = this.paletteKit;
     const fy = GAME.height - this.layout.footerH;
     view.palette.forEach((entry, i) => {
-      const label = view.sandbox
-        ? this.cfg.types[entry.typeId].label
-        : `${this.cfg.types[entry.typeId].label}\n${entry.cost}g`;
-      const row = Math.floor(i / perRow);
-      const inRow = Math.min(perRow, view.palette.length - row * perRow);
-      const total = w * inRow + gap * (inRow - 1);
-      const cx = (GAME.width - total) / 2 + w / 2 + (i % perRow) * (w + gap);
-      const cy = fy + scaleUiY(62 + row * 62);
-      const handle = createTouchButton(
-        this.scene,
-        cx,
-        cy,
-        label,
-        () => this.handlers.onArm(entry.armed ? null : entry.typeId),
-        {
-          width: w,
-          height: scaleUiY(54),
-          depth: 220,
-          fontSize: `${scaleUiX(14)}px`,
-          fillColor: entry.armed ? PALETTE.green700 : PALETTE.zinc700,
-          strokeColor: entry.armed ? PALETTE.green400 : PALETTE.zinc400,
-          tapPadding: scaleUiX(4),
-          activateOn: "pointerup",
-        },
+      const row = Math.floor(i / PALETTE_COLS);
+      const inRow = Math.min(
+        PALETTE_COLS,
+        view.palette.length - row * PALETTE_COLS,
       );
-      this.track(handle.container);
-      this.paletteBtns.push({ handle, typeId: entry.typeId });
+      const total = CARD_W * inRow + CARD_GAP * (inRow - 1);
+      const x =
+        (GAME.width - total) / 2 + (i % PALETTE_COLS) * (CARD_W + CARD_GAP);
+      const y = fy + 88 + row * (CARD_H + CARD_GAP);
+      const def = this.cfg.types[entry.typeId];
+      const afford = view.sandbox !== null || view.gold >= entry.cost;
+      kit.box(x, y, CARD_W, CARD_H, {
+        fill: entry.armed ? DG_THEME.bgSelected : DG_THEME.bgRaised,
+        stroke: entry.armed ? DG_THEME.accentGoldBright : DG_THEME.borderIron,
+        strokeWidth: 2,
+        radius: 10,
+        frame: "dark",
+      });
+      this.cardArt(kit, entry.typeId, x + 30, y + CARD_H / 2);
+      kit.text(x + 58, y + 12, def.label, { size: 14, bold: true });
+      if (view.sandbox) {
+        kit.text(x + 58, y + 34, "free", {
+          size: 13,
+          color: DG_THEME.textSecondary,
+        });
+      } else {
+        kit.icon(
+          x + 66,
+          y + 42,
+          "coins",
+          16,
+          afford ? DG_THEME.accentGold : DG_THEME.stateNegative,
+        );
+        kit.text(x + 80, y + 42, `${entry.cost}g`, {
+          size: 14,
+          bold: true,
+          color: afford ? DG_THEME.accentGoldBright : DG_THEME.stateNegative,
+          originY: 0.5,
+        });
+      }
+      if (entry.armed) {
+        const ring = this.scene.add.graphics();
+        ring.lineStyle(2, hexToInt(DG_THEME.accentGoldBright), 1);
+        ring.strokeRoundedRect(x - 2, y - 2, CARD_W + 4, CARD_H + 4, 12);
+        this.paletteLayer.add(ring);
+      }
+      const tap = kit.tap(x, y, CARD_W, CARD_H, () =>
+        this.handlers.onArm(entry.armed ? null : entry.typeId),
+      );
+      this.paletteCards.push({ typeId: entry.typeId, tap });
     });
   }
 
+  /** The structure's own sprite (first frame), scaled to fit the card. */
+  private cardArt(
+    kit: DgKit,
+    typeId: StructureTypeId,
+    cx: number,
+    cy: number,
+  ): void {
+    const key = structureBodyTexture(typeId, 1);
+    if (!key || !this.scene.textures.exists(key)) return;
+    const img = this.scene.add.image(cx, cy, key, 0);
+    const side = Math.max(img.width, img.height);
+    img.setScale(44 / side);
+    kit.root.add(img);
+  }
+
   destroy(): void {
-    for (const o of this.objects) o.destroy();
-    for (const b of this.paletteBtns) b.handle.container.destroy();
-    this.objects.length = 0;
-    this.paletteBtns = [];
+    this.root.destroy();
   }
 }
 
