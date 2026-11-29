@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { CAST_BAR, DEFENSE_RENDER_DEPTH } from "../../config";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { CastBar } from "./CastBar";
-import { createCombatHudChrome } from "./combatHudChrome";
+import {
+  bandFillBoxes,
+  createCombatHudChrome,
+  FRAME_FILL_RIM,
+} from "./combatHudChrome";
 import { GroundTargetReticle } from "./GroundTargetReticle";
 import {
   defensePlayAreaLayout,
@@ -169,6 +173,71 @@ describe("createCombatHudChrome", () => {
         (r) => (r as unknown as FakeGameObject).visible === false,
       ),
     ).toBe(true);
+  });
+});
+
+describe("createCombatHudChrome with frames", () => {
+  it("fills only a rim under each opaque frame, then the border, then the frames on top", () => {
+    const scene = fakeScene({
+      textures: ["uipart_da-frame-ornate", "uipart_da-frame-dark"],
+    });
+    const safe = { top: 0, right: 0, bottom: 0, left: 0 };
+    const chrome = createCombatHudChrome(asScene(scene), safe, 40);
+    const roots = chrome.roots as unknown as FakeGameObject[];
+    expect(roots.map((r) => r.kind)).toEqual([
+      ...Array(8).fill("rectangle"),
+      "graphics",
+      "nineslice",
+      "nineslice",
+    ]);
+    const topH = defenseTopChromeHeight(0);
+    const m = FRAME_FILL_RIM;
+    expect(roots[0]!.args).toEqual([270, m / 2, 540, m, 0x15110f, 0.96]);
+    expect(roots[2]!.args).toEqual([
+      m / 2,
+      topH / 2,
+      m,
+      topH - 2 * m,
+      0x15110f,
+      0.96,
+    ]);
+    expect(roots.slice(0, 8).every((r) => r.last("setDepth")?.[0] === 40)).toBe(
+      true,
+    );
+    chrome.setVisible(false);
+    expect(roots.every((r) => r.visible === false)).toBe(true);
+  });
+});
+
+describe("bandFillBoxes", () => {
+  const box = { x: 0, y: 100, w: 540, h: 60 };
+  it("keeps the whole box without a frame or when the box is too thin for a hole", () => {
+    expect(bandFillBoxes(box, false)).toEqual([box]);
+    const thin = { x: 0, y: 0, w: 540, h: 2 * FRAME_FILL_RIM };
+    expect(bandFillBoxes(thin, true)).toEqual([thin]);
+    const narrow = { x: 0, y: 0, w: 2 * FRAME_FILL_RIM, h: 60 };
+    expect(bandFillBoxes(narrow, true)).toEqual([narrow]);
+  });
+
+  it("tiles exactly the rim: no overlap, no gap, nothing in the hole", () => {
+    const m = FRAME_FILL_RIM;
+    const parts = bandFillBoxes(box, true);
+    const area = parts.reduce((a, p) => a + p.w * p.h, 0);
+    expect(area).toBe(box.w * box.h - (box.w - 2 * m) * (box.h - 2 * m));
+    const covers = (x: number, y: number) =>
+      parts.filter(
+        (p) => x >= p.x && x < p.x + p.w && y >= p.y && y < p.y + p.h,
+      ).length;
+    for (let y = box.y; y < box.y + box.h; y++) {
+      for (let x = box.x; x < box.x + box.w; x += 7) {
+        const rim =
+          x < box.x + m ||
+          x >= box.x + box.w - m ||
+          y < box.y + m ||
+          y >= box.y + box.h - m;
+        expect(covers(x + 0.5, y + 0.5)).toBe(rim ? 1 : 0);
+      }
+    }
   });
 });
 

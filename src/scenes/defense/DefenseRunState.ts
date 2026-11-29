@@ -11,6 +11,7 @@ import type { SpellGroundAoeTelegraph } from "../../combat/fx/SpellGroundAoeTele
 import type { SpellGroundZone } from "../../combat/rules/spellGroundZone";
 import type { SpellEnemyTarget } from "../../combat/rules/SpellEffects";
 import type { DefenseObstacleRect } from "../../config/defense";
+import type { DefenseStructures } from "./DefenseStructures";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { FocusTapFlash } from "../../debug/TouchInputDebugDraw";
@@ -28,6 +29,7 @@ import type { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
 import type { SafeInsets } from "../../ui/layout/screenLayout";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
 import type { DefenseTargeting } from "./DefenseTargeting";
+import { DefenseWinHold } from "./DefenseWinHold";
 import type { DefensePlayerCombatHost } from "./DefensePlayerCombat";
 import type { DefenseGroundAimHost } from "./DefenseGroundAim";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
@@ -88,7 +90,10 @@ export class DefenseRunState
   castBar!: CastBar;
   groundReticle!: GroundTargetReticle;
   obstacleGroup!: Phaser.Physics.Arcade.StaticGroup;
+  /** Rocks + live solid structure footprints (player push-out, debug draw). */
   obstacleBlockers: DefenseObstacleRect[] = [];
+  /** Fortify structures for this run (null when the layout is empty). */
+  structures: DefenseStructures | null = null;
 
   // Combat entities.
   enemies: EnemyInstance[] = [];
@@ -110,6 +115,8 @@ export class DefenseRunState
   rewardGold = 0;
   spawnPlanComplete = false;
   nightEnded = false;
+  /** Last-kill beat before the win screen (see `DefenseWinHold`). */
+  readonly winHold = new DefenseWinHold();
   endlessSelections: EndlessRunSelection[] | null = null;
   endlessInfiniteHp = false;
   wavePlannerMode = false;

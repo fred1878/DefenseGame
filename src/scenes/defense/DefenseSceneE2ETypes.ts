@@ -3,6 +3,7 @@ import type { AttackMode } from "../../config";
 import type { EnemyDef } from "../../core/data/DataStore";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
 import type { defenseMinimapLayout } from "../../ui/hud/defenseMinimap";
+import type { NavGrid } from "../../pathfinding/grid";
 import type { DefenseRunState } from "./DefenseRunState";
 
 export type DefenseObstacleBumpCardinal = "north" | "south" | "east" | "west";
@@ -42,4 +43,5 @@ export type DefenseSceneE2eDelegate = Phaser.Scene & {
   endNight(won: boolean): void;
   endEndlessRun(reason: "quit" | "player" | "wall"): void;
   isEndlessMode(): boolean;
+  getNavGrid(): NavGrid;
 };

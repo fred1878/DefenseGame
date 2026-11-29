@@ -213,6 +213,23 @@ export class Player {
     }
   }
 
+  /** True while an active melee swing reaches a circle (structures the hero may hit). */
+  meleeSwingHitsCircle(x: number, y: number, radius: number): boolean {
+    if (this.strikeMode() !== "melee" || this.attackPhase !== "active") {
+      return false;
+    }
+    return arcHitboxHitsTarget(
+      this.sprite.x,
+      this.sprite.y,
+      this.meleeSwingFacingRad,
+      worldUnit(playerTuning().meleeStrikeRangeWu, this.sprite.scene.registry),
+      Phaser.Math.DegToRad(playerTuning().meleeArcDeg / 2),
+      x,
+      y,
+      radius,
+    );
+  }
+
   damageEnemiesInArc(
     enemies: EnemyInstance[],
     damage: number,

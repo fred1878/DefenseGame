@@ -59,3 +59,11 @@ export function boltToCommittedAim(
     damage,
   };
 }
+
+/** Closest distance a ranged kit may start an attack from (0 against a breached structure). */
+export function rangedMinDistance(
+  target: EnemyAttackTarget,
+  minWu: number,
+): number {
+  return target.kind === "wall" && target.structure ? 0 : minWu;
+}

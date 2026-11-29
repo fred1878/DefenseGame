@@ -114,6 +114,8 @@ export function resolveNightStages(
     bombDamage: boost.bombDamage / stages.length,
     bombCount: (boost.bombCount ?? 0) / stages.length,
     bombKnockbackWu: (boost.bombKnockbackWu ?? 0) / stages.length,
+    structureDamage: (boost.structureDamage ?? 0) / stages.length,
+    structureWallHp: boost.structureWallHp ?? 0,
   };
 
   // Deterministic pass: each stage's margin while the player spends the night's

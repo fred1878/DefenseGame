@@ -7,7 +7,9 @@ import {
   handleTownBuildingTap,
   townBuildingPlateInfo,
   upgradeShop,
+  upgradeYard,
 } from "./townBuildingMenu";
+import { getStructuresConfig } from "../structures/structuresConfig";
 
 describe("townBuildingMenu", () => {
   const store = new DataStore();
@@ -419,6 +421,83 @@ describe("shop upgrades", () => {
     expect(upgradeShop(buildings, save, "blacksmith").result).toEqual({
       kind: "blocked",
       message: "Upgrade unavailable",
+    });
+  });
+
+  describe("Gravewright's Yard", () => {
+    const yardDef: TownBuildingDef = {
+      label: "Gravewright's Yard",
+      width: 64,
+      height: 64,
+      opensFortify: true,
+      upgradeId: "yard",
+    };
+    const yardStore = new DataStore();
+    yardStore.buildings = {
+      yard: { maxLevel: 3, costByLevel: [30, 90, 180], effect: "fortifyLevel" },
+    };
+    const unlock = getStructuresConfig().yardUnlockNight;
+    const at = (night: number, gold: number, yard = 0) => ({
+      ...createNewSave(),
+      night,
+      gold,
+      buildings: { yard },
+    });
+
+    it("is a locked plate before the unlock night and blocks the tap", () => {
+      const save = at(unlock - 1, 500);
+      const plate = townBuildingPlateInfo(yardStore, save, yardDef);
+      expect(plate.locked).toBe(true);
+      const { result } = handleTownBuildingTap(yardStore, save, yardDef);
+      expect(result.kind).toBe("blocked");
+    });
+
+    it("builds level 1 for the listed price once unlocked", () => {
+      const save = at(unlock, 100);
+      expect(townBuildingPlateInfo(yardStore, save, yardDef).action).toBe(
+        "Build · 30g",
+      );
+      const { save: next, result } = handleTownBuildingTap(
+        yardStore,
+        save,
+        yardDef,
+      );
+      expect(result.kind).toBe("upgraded");
+      expect(next.gold).toBe(70);
+      expect(next.buildings.yard).toBe(1);
+    });
+
+    it("cannot be built without the gold", () => {
+      const { save: next, result } = handleTownBuildingTap(
+        yardStore,
+        at(unlock, 10),
+        yardDef,
+      );
+      expect(result.kind).toBe("blocked");
+      expect(next.buildings.yard).toBe(0);
+    });
+
+    it("opens Fortify once built and shows level pips", () => {
+      const save = at(unlock, 0, 1);
+      const plate = townBuildingPlateInfo(yardStore, save, yardDef);
+      expect(plate.action).toBe("Fortify");
+      expect(plate.locked).toBeUndefined();
+      expect(plate.level).toBe(1);
+      expect(plate.maxLevel).toBe(3);
+      const { result } = handleTownBuildingTap(yardStore, save, yardDef);
+      expect(result.kind).toBe("openFortify");
+    });
+
+    it("upgradeYard buys the next level and stops at the max", () => {
+      let save = at(unlock, 1000, 1);
+      const a = upgradeYard(yardStore.buildings, save);
+      expect(a.result.kind).toBe("upgraded");
+      expect(a.save.buildings.yard).toBe(2);
+      expect(a.save.gold).toBe(1000 - 90);
+      save = { ...a.save, buildings: { yard: 3 } };
+      expect(upgradeYard(yardStore.buildings, save).result.kind).toBe(
+        "blocked",
+      );
     });
   });
 });
