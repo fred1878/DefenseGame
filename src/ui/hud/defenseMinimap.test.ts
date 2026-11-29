@@ -85,6 +85,26 @@ describe("DefenseMinimap", () => {
     });
   });
 
+  it("draws standing structures as coloured rects", () => {
+    const g = mockGfx();
+    const scene = {
+      registry: { get: () => undefined },
+      add: { graphics: () => g },
+      scale: { width: GAME.width, height: GAME.height },
+    } as unknown as Phaser.Scene;
+    const map = new DefenseMinimap(scene);
+    const layout: DefenseMinimapLayout = { x: 0, y: 0, width: 80, height: 120 };
+    map.draw(layout, 0, 0, [], 0, [
+      { x: 0, y: 0, w: 64, h: 64, kind: "wall" },
+      { x: 64, y: 64, w: 64, h: 64, kind: "turret" },
+      { x: -64, y: 64, w: 64, h: 64, kind: "trap" },
+    ]);
+    // backing panel + three structures
+    expect(g.fillRect).toHaveBeenCalledTimes(4);
+    const colours = g.fillStyle.mock.calls.map((c) => c[0]);
+    expect(new Set(colours).size).toBeGreaterThanOrEqual(4);
+  });
+
   it("draws the player and living enemies, then hides and destroys", () => {
     const g = mockGfx();
     const registered: unknown[] = [];

@@ -19,6 +19,7 @@ import {
   type EndlessListLayout,
   type EnemyRow,
 } from "../endlessMode/EndlessModePanelBuild";
+import { LayoutPicker } from "./LayoutPicker";
 import { EndlessModePanelScroll } from "../endlessMode/EndlessModePanelScroll";
 import {
   endlessPanelE2eScrollState,
@@ -37,6 +38,7 @@ import {
  */
 export class EndlessModePanel extends RosterPanelBase {
   private readonly rows: EnemyRow[];
+  private readonly layoutPicker: LayoutPicker;
   private readonly layout: EndlessListLayout;
   private readonly caps = new Map<string, number>();
   private readonly onStart: (
@@ -59,6 +61,7 @@ export class EndlessModePanel extends RosterPanelBase {
     store: DataStore,
     onStart: (selections: EndlessRunSelection[], infiniteHp: boolean) => void,
     onDismiss?: () => void,
+    onEditLayout?: () => void,
   ) {
     super(store, onDismiss);
     this.onStart = onStart;
@@ -91,6 +94,12 @@ export class EndlessModePanel extends RosterPanelBase {
       onClosePressed: () => this.destroy(),
     });
     this.root = ui.root;
+    this.layoutPicker = new LayoutPicker(
+      scene,
+      ui.root,
+      "endless-layout",
+      onEditLayout,
+    );
     this.modalLease = ui.modalLease;
     this.rows = ui.rows;
     this.layout = ui.layout;
@@ -211,7 +220,7 @@ export class EndlessModePanel extends RosterPanelBase {
   }
 
   e2eTapTargets(): Record<string, { x: number; y: number }> {
-    return endlessPanelE2eTapTargets({
+    const out = endlessPanelE2eTapTargets({
       rows: this.rows,
       scroll: this.scroll,
       startBtn: this.startBtn,
@@ -219,6 +228,8 @@ export class EndlessModePanel extends RosterPanelBase {
       infiniteHpRowY: this.infiniteHpRowY,
       challengeRatingY: this.challengeRatingY,
     });
+    this.layoutPicker.e2eTapTargets(out);
+    return out;
   }
 
   e2eFooterLayout(): {

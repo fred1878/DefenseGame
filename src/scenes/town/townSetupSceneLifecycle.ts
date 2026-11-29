@@ -1,20 +1,27 @@
 import type Phaser from "phaser";
 import {
   ensureEndlessModeSetupScene,
+  ensureFortifyScene,
   ensureWavePlannerSetupScene,
 } from "../loading/lazyScenes";
+import type { SaveGame } from "../../core/save/saveTypes";
 import type { WaveGroup } from "../../core/data/DataStore";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 
 export const TOWN_ENDLESS_SETUP_SCENE_KEY = "TownEndlessSetup";
 export const TOWN_WAVE_PLANNER_SETUP_SCENE_KEY = "TownWavePlannerSetup";
+export const TOWN_FORTIFY_SCENE_KEY = "TownFortify";
 
 export type EndlessModeSetupLaunchData = {
   onStart: (selections: EndlessRunSelection[], infiniteHp: boolean) => void;
+  /** The layout picker's Edit button: open the Fortify Sandbox. */
+  onEditLayout?: () => void;
 };
 
 export type WavePlannerSetupLaunchData = {
   onStart: (groups: WaveGroup[]) => void;
+  /** The layout picker's Edit button: open the Fortify Sandbox. */
+  onEditLayout?: () => void;
 };
 
 /** Freeze Town chrome so its interactives stay out of the input stack. */
@@ -32,6 +39,17 @@ export function resumeTownFromSetup(town: Phaser.Scene): void {
     town.scene.resume(key);
   }
 }
+
+export type FortifyLaunchData = {
+  /** Current save (read once when Fortify opens). */
+  getSave: () => SaveGame;
+  /** Fortify changed the save (gold, layout, Yard level): persist it. */
+  onSaveChanged: (save: SaveGame) => void;
+  /** Fortify closed and Town is interactive again. */
+  onClose: () => void;
+  /** Open straight into the Sandbox (from a setup panel's Edit layout button). */
+  startInSandbox?: boolean;
+};
 
 function launchSetupScene(
   host: Phaser.Scene,
@@ -65,6 +83,19 @@ export function openWavePlannerSetupScene(
   );
 }
 
+export function openFortifyScene(
+  host: Phaser.Scene,
+  data: FortifyLaunchData,
+): void {
+  void ensureFortifyScene(host.game).then(() =>
+    launchSetupScene(host, TOWN_FORTIFY_SCENE_KEY, data),
+  );
+}
+
+export function isFortifyActive(game: Phaser.Game): boolean {
+  return game.scene.getScene(TOWN_FORTIFY_SCENE_KEY)?.scene.isActive() === true;
+}
+
 export function isEndlessModeSetupActive(game: Phaser.Game): boolean {
   return (
     game.scene.getScene(TOWN_ENDLESS_SETUP_SCENE_KEY)?.scene.isActive() === true
@@ -79,7 +110,11 @@ export function isWavePlannerSetupActive(game: Phaser.Game): boolean {
 }
 
 export function isAnyTownSetupSceneActive(game: Phaser.Game): boolean {
-  return isEndlessModeSetupActive(game) || isWavePlannerSetupActive(game);
+  return (
+    isEndlessModeSetupActive(game) ||
+    isWavePlannerSetupActive(game) ||
+    isFortifyActive(game)
+  );
 }
 
 /** Stop setup overlays before campaign defense or when abandoning roster UI. */
@@ -87,6 +122,7 @@ export function dismissTownSetupScenes(game: Phaser.Game): void {
   for (const key of [
     TOWN_ENDLESS_SETUP_SCENE_KEY,
     TOWN_WAVE_PLANNER_SETUP_SCENE_KEY,
+    TOWN_FORTIFY_SCENE_KEY,
   ]) {
     const scene = game.scene.getScene(key);
     if (scene?.scene.isActive()) {

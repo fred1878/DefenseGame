@@ -41,7 +41,7 @@ describe("isometric town stage data", () => {
   });
 
   it("every building has three tiers packed in the lit atlas", () => {
-    expect(Object.keys(TOWN_ISO_BUILDING_TIERS)).toHaveLength(8);
+    expect(Object.keys(TOWN_ISO_BUILDING_TIERS)).toHaveLength(9);
     for (const [id, tiers] of Object.entries(TOWN_ISO_BUILDING_TIERS)) {
       expect(tiers, id).toHaveLength(3);
       for (const t of tiers) {

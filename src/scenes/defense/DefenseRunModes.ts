@@ -50,6 +50,9 @@ function campaignEndNight(
     wallHpStart: run.wallHpStart,
     rewardGold: run.rewardGold,
     save: run.save,
+    ...(run.structures?.persists
+      ? { structureEnds: run.structures.endStates() }
+      : {}),
   });
 }
 

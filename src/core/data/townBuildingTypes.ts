@@ -14,6 +14,11 @@ export type TownBuildingDef = {
   opensEndlessMode?: boolean;
   /** When true, tap opens custom wave planner (e.g. Plague Clinic). */
   opensWavePlanner?: boolean;
+  /**
+   * When true, tap opens Fortify (the daytime build screen). With `upgradeId` the
+   * first tap builds level 1 of that building (the Yard) once its unlock night is reached.
+   */
+  opensFortify?: boolean;
   /** When true, tap opens the manual save-slot menu (e.g. daylit Market Stall). */
   opensSaveMenu?: boolean;
   /** Opens a `shops.json` shop: `trader` (night Market Stall) or `blacksmith` (Moon Brazier). */

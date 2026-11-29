@@ -19,6 +19,10 @@ Only the sprites the town draws ship, packed into the atlases in `public/assets/
 - **Dark Fantasy Isometric Castle – Free Sampler by Kyndrael** ([kyndrael.itch.io](https://kyndrael.itch.io/dark-fantasy-isometric-castle-free-sampler)): a few castle pieces (AI-assisted art, directed and edited by Kyndrael). Commercial use and modification allowed inside games; no resale, redistribution or sublicensing (raw or modified); no NFTs; no AI training, fine-tuning or datasets. "Art by Kyndrael".
 - Town name plates and HUD pills use **Dark Ages UI** parts (`da-plate-gold`, `da-plate-grey`, `da-plate-crest-top`, `da-gem-grey`; see above).
 
+## Structure art (Fortify walls, traps and turrets)
+
+Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small, smoke-puff*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
+
 ## Sound effects
 
 Town menu sounds in `public/assets/audio/sfx/ui_*.mp3` (trimmed, mono, levelled). All are CC0 1.0 (public domain); credit is optional and given with thanks.
