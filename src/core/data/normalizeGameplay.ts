@@ -49,7 +49,6 @@ export const GAMEPLAY_SECTION_KEYS = {
     "consumableToastFadeMs",
     "consumableToastRisePx",
     "townStatusMs",
-    "resetConfirmWindowMs",
   ],
 } as const;
 
