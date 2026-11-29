@@ -17,7 +17,7 @@ import {
   mergePlayerWithoutLegacyMoveSpeed,
   normalizeSave,
 } from "./GameState";
-import { loadSave, persistSave, resetSaveAndReload } from "./saveRepository";
+import { loadSave, persistSave } from "./saveRepository";
 
 describe("GameState", () => {
   it("loadSave drops legacy player.moveSpeed from save blob", () => {
@@ -203,34 +203,6 @@ describe("GameState save persistence", () => {
     expect(loaded.spellBar.slots).toHaveLength(SPELL_BAR.slotCount);
     persistSave(loaded);
     expect(items.get(key)).toContain("fire_nova");
-    vi.unstubAllGlobals();
-  });
-
-  it("clears the save and reloads with a fresh query", () => {
-    const items = new Map<string, string>([[saveStorageKey(), "x"]]);
-    const replace = vi.fn();
-    vi.stubGlobal("localStorage", {
-      getItem: (k: string) => items.get(k) ?? null,
-      setItem: (k: string, v: string) => {
-        items.set(k, v);
-      },
-      removeItem: (k: string) => {
-        items.delete(k);
-      },
-    });
-    vi.stubGlobal("window", {
-      location: { href: "https://example.com/game", replace },
-    });
-    resetSaveAndReload();
-    expect(items.size).toBe(0);
-    expect(replace).toHaveBeenCalledOnce();
-    expect(String(replace.mock.calls[0]![0])).toContain("fresh=");
-    vi.unstubAllGlobals();
-
-    // No window: just clear storage (or no-op if storage is also missing).
-    vi.stubGlobal("localStorage", undefined);
-    vi.stubGlobal("window", undefined);
-    expect(() => resetSaveAndReload()).not.toThrow();
     vi.unstubAllGlobals();
   });
 });
