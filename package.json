@@ -19,6 +19,7 @@
     "knip": "knip",
     "check:arch": "node scripts/check-architecture.mjs",
     "test": "vitest run",
+    "test:sim": "vitest run --config vitest.sim.config.ts",
     "perf": "PERF=1 vitest run src/scenes/defense/DefenseEnemyTick.perf.test.ts src/scenes/defense/DefenseUiFrame.perf.scene.test.ts",
     "verify": "npm run typecheck && npm run lint && npm run check:arch && npm run test",
     "test:coverage": "vitest run --coverage",
