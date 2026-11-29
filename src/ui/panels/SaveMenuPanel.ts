@@ -21,6 +21,7 @@ import {
   canLoadSelected,
   canSaveToSelected,
   createSaveMenuState,
+  isBlankSlotSelected,
   reduceSaveMenu,
   saveMenuPrompt,
   type SaveMenuState,
@@ -51,6 +52,7 @@ export class SaveMenuPanel {
   private readonly saveBtn: SaveMenuButton;
   private readonly loadBtn: SaveMenuButton;
   private readonly deleteBtn: SaveMenuButton;
+  private readonly startNewBtn: SaveMenuButton;
   private readonly confirmBtn: SaveMenuButton;
   private readonly cancelBtn: SaveMenuButton;
   private readonly closeBtn: SaveMenuButton;
@@ -160,6 +162,7 @@ export class SaveMenuPanel {
       save: () => this.dispatch({ type: "requestSave" }),
       load: () => this.dispatch({ type: "requestLoad" }),
       delete: () => this.dispatch({ type: "requestDelete" }),
+      startNew: () => this.dispatch({ type: "requestSave" }),
       confirm: () => this.dispatch({ type: "confirm" }),
       cancel: () => this.dispatch({ type: "cancel" }),
       close: () => this.destroy(),
@@ -178,6 +181,7 @@ export class SaveMenuPanel {
     this.saveBtn = btns.save;
     this.loadBtn = btns.load;
     this.deleteBtn = btns.delete;
+    this.startNewBtn = btns.startNew;
     this.confirmBtn = btns.confirm;
     this.cancelBtn = btns.cancel;
     this.closeBtn = btns.close;
@@ -185,6 +189,7 @@ export class SaveMenuPanel {
       this.saveBtn.container,
       this.loadBtn.container,
       this.deleteBtn.container,
+      this.startNewBtn.container,
       this.confirmBtn.container,
       this.cancelBtn.container,
       this.closeBtn.container,
@@ -226,12 +231,16 @@ export class SaveMenuPanel {
     }
     this.promptText.setText(saveMenuPrompt(this.state));
     const confirming = this.state.confirm !== null;
-    this.setButtonVisible(this.saveBtn, !confirming);
-    this.setButtonVisible(this.loadBtn, !confirming);
-    this.setButtonVisible(this.deleteBtn, !confirming);
+    // A blank slot has nothing to save over or load: offer to start a new save there.
+    const blank = isBlankSlotSelected(this.state);
+    const showSlotActions = !confirming && !blank;
+    this.setButtonVisible(this.saveBtn, showSlotActions);
+    this.setButtonVisible(this.loadBtn, showSlotActions);
+    this.setButtonVisible(this.deleteBtn, showSlotActions);
+    this.setButtonVisible(this.startNewBtn, !confirming && blank);
     this.setButtonVisible(this.confirmBtn, confirming);
     this.setButtonVisible(this.cancelBtn, confirming);
-    if (!confirming) {
+    if (showSlotActions) {
       this.setButtonEnabled(this.saveBtn, canSaveToSelected(this.state));
       this.setButtonEnabled(this.loadBtn, canLoadSelected(this.state));
       this.setButtonEnabled(this.deleteBtn, canDeleteSelected(this.state));
@@ -266,6 +275,7 @@ export class SaveMenuPanel {
     add("save-menu-save", this.saveBtn);
     add("save-menu-load", this.loadBtn);
     add("save-menu-delete", this.deleteBtn);
+    add("save-menu-start-new", this.startNewBtn);
     add("save-menu-confirm", this.confirmBtn);
     add("save-menu-cancel", this.cancelBtn);
     add("save-menu-close", this.closeBtn);

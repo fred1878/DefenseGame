@@ -21,7 +21,7 @@ test("save menu: open from the daylit stall, close, and reopen", async ({
   await gotoE2E(page);
   await waitForTapTargets(page, [STALL]);
   await tapTarget(page, STALL);
-  await waitForTapTargets(page, ["save-menu-close", "save-menu-save"]);
+  await waitForTapTargets(page, ["save-menu-close", "save-menu-start-new"]);
 
   await tapTarget(page, "save-menu-close");
   await expect.poll(() => tapTargetIds(page)).not.toContain("save-menu-close");
