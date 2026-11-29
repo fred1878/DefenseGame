@@ -14,7 +14,6 @@ const api = <T>(page: Page, body: string, arg?: unknown) =>
   page.evaluate(
     ({ b, a }) => {
       const e2e = window.__DEFENSEGAME_E2E__?.api;
-      // biome-ignore lint/security/noGlobalEval: test-only dynamic access
       return new Function("api", "arg", `return (${b})`)(e2e, a) as T;
     },
     { b: body, a: arg },
@@ -115,15 +114,25 @@ test.describe("UI pass captures", () => {
     await tapGameButton(page, "layouts:new");
     await tapGameButton(page, "layouts:new");
     await shot(page, "12-layouts-manager-three");
-    await tapGameButton(page, "layouts:rename").catch(() => undefined);
-    await shot(page, "13-layouts-rename");
-    await page.keyboard.press("Escape");
-    await tapGameButton(page, "layouts:close").catch(() => undefined);
+    const firstId = await api<string>(
+      page,
+      "api.fortifySandbox()?.layouts[0]?.id",
+    );
+    await tapGameButton(page, `layouts:row:${firstId}`);
+    await tapGameButton(page, "layouts:rename");
+    await waitForTapTargets(page, ["rename:ok", "rename:key:m"]);
+    await shot(page, "13-rename-input-empty-keyboard");
+    await tapGameButton(page, "rename:clear");
+    for (const ch of "maze") await tapGameButton(page, `rename:key:${ch}`);
+    await shot(page, "13b-rename-input-typed");
+    await tapGameButton(page, "rename:ok");
+    await shot(page, "13c-layouts-manager-renamed");
+    await tapGameButton(page, "layouts:close");
     await shot(page, "14-sandbox-after-layouts");
     await tapGameButton(page, "mode");
     await closeFortify(page);
 
-    // Setup panels with the layout picker.
+    // Setup panels: the picker row plus Edit.
     await waitForTapTargets(page, [CLINIC]);
     await tapGameButton(page, CLINIC);
     await waitForTapTargets(page, [
@@ -132,8 +141,17 @@ test.describe("UI pass captures", () => {
     ]);
     await tapGameButton(page, "wave-planner-layout");
     await shot(page, "15-wave-planner-layout-picker");
-    await tapGameButton(page, "wave-planner-close");
-    await page.waitForTimeout(300);
+    await tapGameButton(page, "wave-planner-layout-edit");
+    await expect
+      .poll(
+        () => api<boolean | undefined>(page, "api.fortifySandbox()?.open"),
+        {
+          timeout: 20_000,
+        },
+      )
+      .toBe(true);
+    await shot(page, "15b-edit-layout-opens-sandbox");
+    await closeFortify(page);
     await api(page, "api.openEndlessPanel()");
     await waitForTapTargets(page, ["endless-start", "endless-layout"]);
     await shot(page, "16-endless-layout-picker");
@@ -146,9 +164,27 @@ test.describe("UI pass captures", () => {
     await shot(page, "17-night-structures");
     await api(
       page,
-      `(() => { for (const s of api.defenseStructureStates()) api.damageDefenseStructure(s.uid, 40); })()`,
+      `(() => { for (const s of api.defenseStructureStates()) api.damageDefenseStructure(s.uid, 12); })()`,
     ).catch(() => undefined);
     await page.waitForTimeout(300);
     await shot(page, "18-night-structures-damaged-hp-bars");
+  });
+
+  test("Yard 1: locked upgrade and the Town plate", async ({ page }) => {
+    test.setTimeout(120_000);
+    await gotoE2E(page);
+    await api(page, "api.setSave(arg)", {
+      night: 3,
+      gold: 300,
+      buildings: { yard: 1 },
+    });
+    await shot(page, "19-town-yard-built");
+    await openFortify(page, 1);
+    await api(page, "api.fortifyArm(arg)", "palisade");
+    await api(page, "api.fortifyTapTile(arg[0], arg[1])", [3, 6]);
+    await api(page, "api.fortifyArm(arg)", null);
+    await api(page, "api.fortifyTapTile(arg[0], arg[1])", [3, 6]);
+    await tapGameButton(page, "upgrade");
+    await shot(page, "20-fortify-yard1-upgrade-locked");
   });
 });

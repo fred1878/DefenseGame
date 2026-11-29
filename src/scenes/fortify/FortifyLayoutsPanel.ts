@@ -71,7 +71,7 @@ export class FortifyLayoutsPanel {
     registerUi(this.root);
     // Swallows taps so the field below never sees them.
     const block = scene.add
-      .rectangle(width / 2, height / 2, width, height, 0x0c0a09, 0.9)
+      .rectangle(width / 2, height / 2, width, height, 0x0c0a09, 1)
       .setInteractive();
     this.root.add(block);
     this.kit = new DgKit(scene, this.root);
