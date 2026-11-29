@@ -2,7 +2,7 @@
  * Pixel-art UI pieces cut from free itch.io packs (`public/assets/ui/itch/`, credits in
  * CREDITS.md): `da-*` Dark Ages UI (Hypnobius), `gp-*` Gothic Pixel UI (AbyssOwl,
  * credit required), `ed-*` Edinnu UI (rowdy41). Only the cut pieces used ship. `dg-*` are
- * DefenseGame originals (red close button, coin, compare arrows, info "i").
+ * DefenseGame originals (red close button, coin, compare arrows, info "i", enemy and slain counters).
  */
 export const UI_PART_ROOT = "assets/ui/itch";
 
@@ -40,6 +40,8 @@ export const UI_PART_FILES = [
   "dg-v-mixed",
   "dg-v-new",
   "dg-info-i",
+  "dg-enemy",
+  "dg-slain",
 ] as const;
 
 export type UiPartName = (typeof UI_PART_FILES)[number];
