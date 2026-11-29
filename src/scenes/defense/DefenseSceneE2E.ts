@@ -11,3 +11,4 @@ export type {
 export * from "./DefenseSceneE2ECombat";
 export * from "./DefenseSceneE2EObstacles";
 export * from "./DefenseSceneE2EHud";
+export * from "./DefenseSceneE2EStructures";

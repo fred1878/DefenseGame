@@ -242,3 +242,34 @@ describe("setNightDefenseRun", () => {
     expect(readDefenseRunMode(registry)).toEqual({ kind: "night" });
   });
 });
+
+describe("layout ref", () => {
+  it("round-trips a saved layout through the run mode, and omits the base default", () => {
+    const store = new Map<string, unknown>();
+    const registry = {
+      get: (k: string) => store.get(k),
+      set: (k: string, v: unknown) => store.set(k, v),
+    } as unknown as Phaser.Data.DataManager;
+    const sel = [{ enemyId: "grunt", concurrentCap: 3 }];
+    setEndlessDefenseRun(registry, sel, false, { kind: "saved", id: "l2" });
+    expect(readDefenseRunMode(registry)).toMatchObject({
+      kind: "endless",
+      layout: { kind: "saved", id: "l2" },
+    });
+    setEndlessDefenseRun(registry, sel);
+    expect(readDefenseRunMode(registry)).not.toHaveProperty("layout");
+    const groups = [{ enemyId: "grunt", count: 1, atMs: 0, intervalMs: 0 }];
+    setWavePlannerDefenseRun(registry, groups, { kind: "saved", id: "l9" });
+    expect(readDefenseRunMode(registry)).toMatchObject({
+      kind: "wavePlanner",
+      layout: { kind: "saved", id: "l9" },
+    });
+    // A mangled ref reads as the default.
+    store.set("defenseRunMode", {
+      kind: "endless",
+      selections: sel,
+      layout: { kind: "saved" },
+    });
+    expect(readDefenseRunMode(registry)).not.toHaveProperty("layout");
+  });
+});

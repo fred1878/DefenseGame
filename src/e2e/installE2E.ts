@@ -51,6 +51,11 @@ export function attachE2EGame(game: Phaser.Game): void {
   if (!isE2EEnabled()) return;
 
   subscribeE2EGameEvents();
+  // Perf tooling (`scripts/perf/render-audit.mjs`) reads renderer stats and
+  // display lists from the live game; E2E builds only.
+  (
+    window as Window & { __DEFENSEGAME_GAME__?: Phaser.Game }
+  ).__DEFENSEGAME_GAME__ = game;
   registerDefenseSceneE2eHostFactory(createDefenseSceneE2eHost);
   const api = buildApi(game);
   publishE2E({ api });

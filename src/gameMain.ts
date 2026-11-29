@@ -8,6 +8,13 @@ import { clampRenderResolution } from "./core/render/displayScale";
 import { installHiDpiCanvas } from "./core/render/hiDpiCanvas";
 import { installDefaultUiFont } from "./ui/layout/uiTextStyle";
 import { installPhaser3VertexRounding } from "./core/render/phaser3PixelParity";
+import { installRoundedTextureUnitSelect } from "./core/render/multiTextureSelect";
+import { prewarmBatchShaders } from "./core/render/shaderPrewarm";
+import {
+  installGraphicsReplayCache,
+  quadBatchRenderNodes,
+  useQuadSubmitterForShapes,
+} from "./core/render/graphicsQuadBatch";
 import {
   DEFAULT_WORLD_PIXEL_SCALE,
   WORLD_PIXEL_SCALE_REGISTRY_KEY,
@@ -35,6 +42,10 @@ async function start(): Promise<void> {
   const e2e = e2eInstaller ? await e2eInstaller : null;
   markBoot("defensegame:phaser-import-end");
   installPhaser3VertexRounding(PhaserRuntime);
+  installRoundedTextureUnitSelect(PhaserRuntime);
+  installGraphicsReplayCache(PhaserRuntime);
+  // WebGL: shapes join the image/text quad batch (fewer batch breaks).
+  useQuadSubmitterForShapes(PhaserRuntime);
   measureBoot(
     "defensegame:phaser-import",
     "defensegame:phaser-import-start",
@@ -69,6 +80,7 @@ async function start(): Promise<void> {
       // store and image quads snap to whole backing pixels.
       antialias: false,
       preserveDrawingBuffer: e2eBuild,
+      renderNodes: quadBatchRenderNodes() as never,
     },
     input: {
       activePointers: 2,
@@ -80,6 +92,8 @@ async function start(): Promise<void> {
   markBoot("defensegame:phaser-game-start");
   const game = new PhaserRuntime.Game(config);
   markBoot("defensegame:phaser-game-end");
+  // Link batch shader variants while the loading screen is up (WebGL only).
+  game.events.once("ready", () => prewarmBatchShaders(game));
   measureBoot(
     "defensegame:phaser-game-init",
     "defensegame:phaser-game-start",

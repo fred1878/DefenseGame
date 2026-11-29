@@ -41,6 +41,13 @@ export type ModalPanelOptions = {
   /** Full-screen dim colour and alpha (default black at 0.72). */
   dimColor?: number;
   dimAlpha?: number;
+  /**
+   * The panel (with its dim) paints an opaque full-screen backdrop, so nothing
+   * under it can show: skip rendering the scene's lower-depth objects while it
+   * is open (restored when the root is destroyed). The dim stays: on Canvas a
+   * gradient fill is not guaranteed opaque, the dim is.
+   */
+  occludesWorld?: boolean;
 };
 
 export type ModalPanel = {
@@ -75,6 +82,10 @@ export function openModalPanel(
   );
   bindModalDimBackdrop(dim);
   root.add(dim);
+  if (opts.occludesWorld) {
+    const restore = occludeBelow(scene, root);
+    root.once("destroy", restore);
+  }
   let closed = false;
   return {
     root,
@@ -86,5 +97,39 @@ export function openModalPanel(
       lease.release();
       if (root.active) root.destroy();
     },
+  };
+}
+
+type Occludable = {
+  depth: number;
+  cameraFilter: number;
+  active?: boolean;
+};
+
+/**
+ * Hide every top-level object of `scene` below `cover`'s depth from all of the
+ * scene's cameras (via `cameraFilter`, which game code does not otherwise use
+ * in these scenes, so `visible` stays untouched). Returns the undo.
+ */
+export function occludeBelow(
+  scene: Phaser.Scene,
+  cover: { depth: number },
+): () => void {
+  let mask = 0;
+  for (const cam of scene.cameras?.cameras ?? []) mask |= cam.id;
+  const hidden: [Occludable, number][] = [];
+  const list = (scene.children?.list ?? []) as unknown as Occludable[];
+  for (const o of list) {
+    if (o === (cover as unknown) || o.depth >= cover.depth) continue;
+    const added = mask & ~o.cameraFilter;
+    if (!added) continue;
+    o.cameraFilter |= added;
+    hidden.push([o, added]);
+  }
+  let undone = false;
+  return () => {
+    if (undone) return;
+    undone = true;
+    for (const [o, added] of hidden) o.cameraFilter &= ~added;
   };
 }

@@ -81,6 +81,7 @@ export type NightSummaryLayout = {
   rows: { y: number; h: number; gap: number; count: number };
   emptyY: number | null;
   soldY: number | null;
+  structuresY: number | null;
   tips: { headerY: number; y: number; h: number; gap: number } | null;
   button: { y: number; w: number; h: number };
   hintY: number;
@@ -132,6 +133,11 @@ export function layoutNightLootSummary(
     soldY = y;
     y += 26;
   }
+  let structuresY: number | null = null;
+  if (summary.structureNote) {
+    structuresY = y;
+    y += 26;
+  }
   let tips: NightSummaryLayout["tips"] = null;
   if (tipCount > 0) {
     tips = { headerY: y + 4, y: y + 26, h: TIP_H, gap: ROW_GAP };
@@ -161,6 +167,7 @@ export function layoutNightLootSummary(
     rows: { ...rows, y: off(rows.y) },
     emptyY: emptyY === null ? null : off(emptyY),
     soldY: soldY === null ? null : off(soldY),
+    structuresY: structuresY === null ? null : off(structuresY),
     tips: tips ? { ...tips, headerY: off(tips.headerY), y: off(tips.y) } : null,
     button: { ...button, y: off(button.y) },
     hintY: off(hintY),
@@ -390,6 +397,22 @@ export class NightLootSummaryPanel {
     if (L.soldY !== null && summary.soldNote) {
       kit.icon(L.innerL + 10, L.soldY + 10, "coins", 16, DG_THEME.accentGold);
       kit.text(L.innerL + 24, L.soldY + 10, summary.soldNote, {
+        size: 12,
+        color: "#FCD34D",
+        originY: 0.5,
+        wrap: L.innerW - 24,
+      });
+    }
+
+    if (L.structuresY !== null && summary.structureNote) {
+      kit.icon(
+        L.innerL + 10,
+        L.structuresY + 10,
+        "shield",
+        16,
+        DG_THEME.accentGold,
+      );
+      kit.text(L.innerL + 24, L.structuresY + 10, summary.structureNote, {
         size: 12,
         color: "#FCD34D",
         originY: 0.5,

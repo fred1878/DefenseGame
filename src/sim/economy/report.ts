@@ -79,6 +79,7 @@ export function consoleSummary(
         "earned",
         "sales",
         "wall",
+        "yard+struct",
         "gear",
         "potions",
         "shops",
@@ -107,6 +108,7 @@ export function consoleSummary(
         fmt(s.totalEarned.p50),
         fmt(s.totalSales.p50),
         fmt(s.totalSpentWall.p50),
+        fmt(s.totalSpentStructures.p50),
         fmt(s.totalSpentGear.p50),
         fmt(s.totalSpentConsumables.p50),
         fmt(s.totalSpentShops.p50),
@@ -165,6 +167,7 @@ export function consoleSummary(
             fmt(m.goldBanked.p50),
             fmt(
               m.spentWall.p50 +
+                m.spentStructures.p50 +
                 m.spentGear.p50 +
                 m.spentConsumables.p50 +
                 m.spentShops.p50 +
@@ -264,6 +267,7 @@ export function runsCsv(
     "goldEarned",
     "salesGold",
     "spentWall",
+    "spentStructures",
     "spentGear",
     "spentConsumables",
     "spentShops",
@@ -295,6 +299,7 @@ export function runsCsv(
           total((r) => r.goldEarned),
           total((r) => r.salesGold),
           total((r) => r.spentWall),
+          total((r) => r.spentStructures),
           total((r) => r.spentGear),
           total((r) => r.spentConsumables),
           total((r) => r.spentShops),
@@ -583,6 +588,7 @@ export function htmlReport(
       "earned",
       "sales",
       "wall",
+      "yard + structures",
       "gear",
       "potions",
       "shop upgrades",
@@ -613,6 +619,7 @@ export function htmlReport(
       fmt(s.totalEarned.p50),
       fmt(s.totalSales.p50),
       fmt(s.totalSpentWall.p50),
+      fmt(s.totalSpentStructures.p50),
       fmt(s.totalSpentGear.p50),
       fmt(s.totalSpentConsumables.p50),
       fmt(s.totalSpentShops.p50),

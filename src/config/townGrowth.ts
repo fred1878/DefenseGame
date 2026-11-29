@@ -24,6 +24,7 @@ export const TOWN_GROWTH_PLACEHOLDER = {
     wall: [0, 3, 6],
     trader: [0, 2, 3],
     blacksmith: [0, 2, 3],
+    yard: [0, 2, 3],
   },
 } as const;
 

@@ -6,7 +6,7 @@ import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { talentFixture } from "../../test/talentFixture";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import type { TalentCatalog } from "../../talents/talentTypes";
-import { TalentPanel } from "./TalentPanel";
+import { isTalentPanelArtKey, TalentPanel } from "./TalentPanel";
 import { talentIconKey } from "../talentPanel/talentIcons";
 
 type Internals = {
@@ -33,11 +33,11 @@ function openPanel(
     ...init,
   };
   const scene = fakeScene({ textures: opts.textures ?? [] });
-  const listeners = new Map<string, () => void>();
+  const listeners = new Map<string, (key?: string) => void>();
   const added: string[] = [];
   Object.assign(scene.textures, {
     addBase64: (key: string) => added.push(key),
-    on: (ev: string, fn: () => void) => listeners.set(ev, fn),
+    on: (ev: string, fn: (key?: string) => void) => listeners.set(ev, fn),
     off: (ev: string) => listeners.delete(ev),
   });
   if (opts.fonts !== undefined)
@@ -218,8 +218,21 @@ describe("TalentPanel", () => {
     const p = openPanel({}, { textures: [] });
     expect(p.added).toContain(talentIconKey("sword"));
     expect(talentIconKey("nope")).toBe("talent_icon_star");
-    p.listeners.get("addtexture")?.();
-    expect(p.scene.time.delayedCall).toHaveBeenCalled();
+    // Text objects register their own canvas textures: those must not repaint.
+    p.listeners.get("addtexture")?.("2f0c7a1e-5b0d-4c3e-9a51-0e1f2a3b4c5d");
+    expect(p.scene.time.delayedCall).not.toHaveBeenCalled();
+    p.listeners.get("addtexture")?.(talentIconKey("sword"));
+    expect(p.scene.time.delayedCall).toHaveBeenCalledOnce();
+  });
+
+  it("only icon, UI-part and UI-icon textures count as panel art", () => {
+    expect(isTalentPanelArtKey("talent_icon_star")).toBe(true);
+    expect(isTalentPanelArtKey("uipart_da-btn")).toBe(true);
+    expect(isTalentPanelArtKey("ui_icons_24")).toBe(true);
+    expect(isTalentPanelArtKey("9e8e3ba9-2510-4119-bcdb-7331d8dbe66c")).toBe(
+      false,
+    );
+    expect(isTalentPanelArtKey(undefined)).toBe(false);
   });
 
   it("re-renders Pixelify titles after the font loads; close dismisses", async () => {
