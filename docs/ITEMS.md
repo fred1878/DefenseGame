@@ -148,12 +148,12 @@ this pass.
 | Rarity | Affixes | Price × |
 |---|---|---|
 | Common | 0 | 1 |
-| Magic | 1–2 | 1.5 |
-| Rare | 2–3 | 2.2 |
-| Epic | 3–4 | 3.2 |
+| Magic | 1–3 | 1.5 |
+| Rare | 2–4 | 2.2 |
+| Epic | 3–5 | 3.2 |
 | Unique (any of the four tiers) | fixed authored stats | fixed authored price |
 
-- At most 2 prefixes and 2 suffixes, no duplicate affix, chosen by affix
+- At most 3 prefixes and 3 suffixes, no duplicate affix, chosen by affix
   `weight` among affixes allowed on the slot.
 - **Pools.** Every affix belongs to a roll pool (`stat` by default, or
   `mechanic`); `generation.pools.<pool>` scales that pool's weight per rarity

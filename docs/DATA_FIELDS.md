@@ -474,7 +474,7 @@ Each rarity:
 | `label` | Display name of the rarity in item tooltips and lists. |
 | `color` | `#rrggbb` text colour used for item names of this rarity. |
 | `minAffixes` | Fewest random affixes an item of this rarity rolls (integer). |
-| `maxAffixes` | Most random affixes an item of this rarity rolls (integer, ≥ minAffixes; max 2 prefixes + 2 suffixes). |
+| `maxAffixes` | Most random affixes an item of this rarity rolls (integer, ≥ minAffixes; max 3 prefixes + 3 suffixes). |
 | `priceMul` | Price multiplier over the base price for generated items of this rarity. |
 | `minItemLevel` | Lowest item level at which this rarity can roll (drops, trader). |
 | `weight` | Default relative roll weight; shops and drops can override per source. |
