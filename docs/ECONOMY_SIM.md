@@ -31,11 +31,13 @@ Output goes to `sim-output/` (gitignored):
 | `runs.csv` | One row per run (totals, losses, final power) |
 | `summary.json` | Everything above, machine-readable |
 
-A run costs roughly linearly in `runs × strategies × nights`. Power and score
-are memoised per gear / talent object, so the same candidate loadout is only
-rated once per night; 60 runs × 18 strategies over 20 nights takes about 90
-seconds. Run a single strategy for a quick check, and keep big sweeps off the
-CI machine.
+A run costs roughly linearly in `runs × strategies × nights`. Power, score and
+talent effects are memoised per gear / talent object, so the same candidate
+loadout is only rated once per night; 60 runs × 18 strategies over 20 nights
+takes about 100 seconds on one thread, and about 65 seconds with `--jobs 2`
+(strategies are pulled from one shared queue, so workers stay busy even though
+`ranged` takes twice as long as `saver`). Run a single strategy for a quick
+check, and keep big sweeps off the CI machine.
 
 ## Options
 
@@ -47,6 +49,7 @@ CI machine.
 | `--nights N` | waves.json length | Campaign length |
 | `--win-model` | power | `power` (power vs difficulty) or `fixed` |
 | `--win-rate P` | 0.85 | Win chance per attempt for `--win-model fixed` |
+| `--jobs N` | 1 | Worker threads pulling strategies from one queue; 1 runs in-thread |
 | `--set file.path=value` | – | Override any data value (repeatable). Files: `items`, `loot`, `shops`, `consumables`, `waves`, `buildings`, `player`, `enemies`, `spells`, `talents`. Object keys and array indexes are path segments (e.g. `waves.10.rewardGold`). Values are parsed as JSON, else string |
 | `--overrides file.json` | – | `{ "loot": { "sellBackPct": 30 }, ... }` deep-merged (arrays replace) |
 | `--no-sell` | – | Never sell surplus drops |
