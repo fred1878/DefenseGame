@@ -112,7 +112,7 @@ export function tickDefenseProjectiles(
         destroyIceBoltProjectileFx(p);
       }
     }
-    if (result.hitEnemyId && !p.spellId) {
+    if (result.hitEnemyId && !p.spellId && !p.sourceStructureId) {
       host.onWeaponHit?.(result.hitEnemyId, p.damage);
     }
     if (result.hitEnemyId && p.spellId) {

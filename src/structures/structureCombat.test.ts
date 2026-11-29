@@ -4,10 +4,12 @@ import {
   type CombatTarget,
   kegBlastDamage,
   kegTriggered,
+  pickTurretTarget,
   standsOn,
   structureArmed,
   tickSpikeTrap,
   tickTarPit,
+  tickTurret,
   type TrapSinks,
 } from "./structureCombat";
 import { createStructureRuntimes } from "./structureRuntime";
@@ -173,5 +175,78 @@ describe("standsOn", () => {
         runtime.rect,
       ),
     ).toBe(false);
+  });
+});
+
+describe("turrets", () => {
+  // The wall is far to the north (-y); enemies come from the south.
+  const geo = { rangePx: 200, minRangePx: 0, wallY: -5000 };
+  const at = (x: number, y: number, id: string): CombatTarget => ({
+    id,
+    x,
+    y,
+    radius: 10,
+  });
+
+  it("targets the enemy closest to the wall, then the nearest", () => {
+    const { runtime } = make("arrow_turret");
+    const { x, y } = runtime.rect;
+    const far = at(x, y + 150, "far");
+    const ahead = at(x + 20, y + 40, "ahead");
+    const behind = at(x - 20, y + 60, "behind");
+    expect(pickTurretTarget(runtime, [far, behind, ahead], geo)?.id).toBe(
+      "ahead",
+    );
+    const twin = at(x + 60, y + 40, "twin");
+    expect(pickTurretTarget(runtime, [twin, ahead], geo)?.id).toBe("ahead");
+  });
+
+  it("ignores enemies out of range and inside the minimum range", () => {
+    const { runtime } = make("ballista");
+    const { x, y } = runtime.rect;
+    const ring = { rangePx: 300, minRangePx: 100, wallY: -5000 };
+    expect(
+      pickTurretTarget(runtime, [at(x, y + 50, "close")], ring),
+    ).toBeNull();
+    expect(pickTurretTarget(runtime, [at(x, y + 400, "far")], ring)).toBeNull();
+    expect(pickTurretTarget(runtime, [at(x, y + 200, "ok")], ring)?.id).toBe(
+      "ok",
+    );
+    // A big body reaching into range counts.
+    expect(
+      pickTurretTarget(
+        runtime,
+        [{ ...at(x, y + 310, "big"), radius: 20 }],
+        ring,
+      )?.id,
+    ).toBe("big");
+  });
+
+  it("fires on cooldown, aims at the target and carries pierce", () => {
+    const { runtime, stats } = make("ballista");
+    const { x, y } = runtime.rect;
+    const e = at(x + 200, y, "e");
+    const aim: { angle: number | null } = { angle: null };
+    const g = { rangePx: 400, minRangePx: 100, wallY: -5000 };
+    const shot = tickTurret(runtime, stats, [e], 16, g, aim);
+    expect(shot).toMatchObject({ damage: stats.damage, hits: stats.pierce });
+    expect(shot?.angle).toBeCloseTo(0);
+    expect(aim.angle).toBeCloseTo(0);
+    // Reloading: still aims, does not fire for cooldownMs.
+    expect(tickTurret(runtime, stats, [e], 1000, g, aim)).toBeNull();
+    expect(aim.angle).toBeCloseTo(0);
+    expect(tickTurret(runtime, stats, [e], 1300, g, aim)).not.toBeNull();
+  });
+
+  it("an arrow turret fires single-hit shots and stops when destroyed or idle", () => {
+    const { runtime, stats } = make("arrow_turret");
+    const e = at(runtime.rect.x, runtime.rect.y + 100, "e");
+    const aim: { angle: number | null } = { angle: null };
+    const g = { rangePx: 260, minRangePx: 0, wallY: -5000 };
+    expect(tickTurret(runtime, stats, [e], 16, g, aim)?.hits).toBe(1);
+    expect(tickTurret(runtime, stats, [], 2000, g, aim)).toBeNull();
+    expect(aim.angle).toBeNull();
+    runtime.alive = false;
+    expect(tickTurret(runtime, stats, [e], 2000, g, aim)).toBeNull();
   });
 });

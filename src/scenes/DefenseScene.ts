@@ -10,6 +10,7 @@ import {
   DEFENSE_MAP,
   type AttackMode,
   type DefenseObstacleRect,
+  northWallAttackY,
 } from "../config";
 import type { EnemyDef } from "../core/data/DataStore";
 import { applySaveLoadout } from "../talents/talentRuntime";
@@ -28,6 +29,7 @@ import { DefenseConsumables } from "./defense/DefenseConsumables";
 import { buildNavGrid, type NavGrid } from "../pathfinding/grid";
 import { createEnemyBreachInfoLookup } from "./defense/DefenseEnemyBreach";
 import { createRunStructures } from "./defense/DefenseStructures";
+import { fireTurretShot } from "./defense/DefenseTurretShots";
 import { showTouchInput } from "../debug/DebugState";
 import {
   DEBUG_MENU_CLOSE,
@@ -467,6 +469,20 @@ export class DefenseScene extends Phaser.Scene {
       wu: (n) => this.wu(n),
       playerProjectiles: () => this.run.projectiles,
       heroSwingHits: (x, y, r) => this.run.player.meleeSwingHitsCircle(x, y, r),
+      wallY: () => northWallAttackY(this.registry),
+      fireTurretShot: (uid, shot, rangePx) =>
+        fireTurretShot(
+          {
+            scene: this,
+            projectiles: () => this.run.projectiles,
+            wu: (n) => this.wu(n),
+            registerWorldDraw: (go) => this.registerWorldDraw(go),
+            nextId: this.run.nextPlayerProjectileId,
+          },
+          uid,
+          shot,
+          rangePx,
+        ),
     });
     this.debugOverlays = new DefenseDebugOverlays({
       scene: this,

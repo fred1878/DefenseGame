@@ -10,6 +10,7 @@ import {
   defenseTileCenter,
 } from "../config/defense";
 import { GAME } from "../config";
+import { worldUnit } from "../config/worldScale";
 import { configureDefenseObstacleArt } from "../world/defenseObstacleSprite";
 import { buildGroundDecorLayer } from "../world/buildGroundDecorLayer";
 import { buildGroundLayer } from "../world/buildGroundLayer";
@@ -57,6 +58,7 @@ const DRAG_THRESHOLD_PX = 10;
 const BAND_FREE = 0x4ade80;
 const BAND_BLOCKED = 0xef4444;
 const SELECT_COLOR = 0xfbbf24;
+const RANGE_COLOR = 0x7dd3fc;
 
 type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
 
@@ -76,6 +78,7 @@ export class FortifyScene extends Phaser.Scene {
   private readonly art = new Map<string, Art>();
   private hint = "";
   private zoom = 1;
+  private previewTile: { tileX: number; tileY: number } | null = null;
   private dragFrom: { x: number; y: number; scrollY: number } | null = null;
   private dragging = false;
 
@@ -223,6 +226,18 @@ export class FortifyScene extends Phaser.Scene {
 
   private onMove(p: Phaser.Input.Pointer): void {
     const from = this.dragFrom;
+    if (!p.isDown && this.ctl.armedType) {
+      // Mouse hover: the range preview follows the pointer for an armed turret.
+      const world = p.positionToCamera(this.worldCam) as Phaser.Math.Vector2;
+      const t = worldToFieldTile(world.x, world.y, this.registry);
+      if (
+        t.tileX !== this.previewTile?.tileX ||
+        t.tileY !== this.previewTile?.tileY
+      ) {
+        this.previewTile = t;
+        this.drawOverlay();
+      }
+    }
     if (!from || !p.isDown) return;
     const dy = p.y - from.y;
     if (!this.dragging && Math.hypot(p.x - from.x, dy) < DRAG_THRESHOLD_PX)
@@ -245,6 +260,7 @@ export class FortifyScene extends Phaser.Scene {
     const cols = defenseFieldTiles().cols;
     const rows = defenseFieldTiles().rows;
     if (tileX < 0 || tileY < 0 || tileX >= cols || tileY >= rows) return;
+    this.previewTile = { tileX, tileY };
     const out = this.ctl.tap(tileX, tileY);
     this.hint = out.message || this.defaultHint();
     this.refresh();
@@ -252,6 +268,7 @@ export class FortifyScene extends Phaser.Scene {
 
   private arm(typeId: StructureTypeId | null): void {
     this.ctl.armType(typeId);
+    this.previewTile = null;
     this.hint = typeId
       ? `Tap a free tile to build · ${structureBuildCost(getStructuresConfig(), typeId)}g`
       : this.defaultHint();
@@ -353,6 +370,10 @@ export class FortifyScene extends Phaser.Scene {
       if (stats?.charges !== undefined && stats.charges > 0) {
         parts.push(`Uses ${sel.charges ?? stats.charges}/${stats.charges}`);
       }
+      if (stats?.rangeWu !== undefined && stats.damage !== undefined) {
+        const dps = stats.damage / ((stats.cooldownMs ?? 700) / 1000);
+        parts.push(`${stats.damage} dmg · ${dps.toFixed(0)} dps`);
+      }
     }
     return {
       title: `${def.label} · L${sel.level}`,
@@ -399,7 +420,12 @@ export class FortifyScene extends Phaser.Scene {
         hpMax: stats?.hp ?? s.hp,
         ruined,
       });
-      if ("setTexture" in art && key && this.textures.exists(key)) {
+      if (
+        "setTexture" in art &&
+        key &&
+        art.texture.key !== key &&
+        this.textures.exists(key)
+      ) {
         art.setTexture(key);
       }
       art.setAlpha(
@@ -460,6 +486,41 @@ export class FortifyScene extends Phaser.Scene {
       const c = defenseTileCenter(sel.tileX, sel.tileY, reg);
       g.lineStyle(3, SELECT_COLOR, 0.95);
       g.strokeRect(c.x - step / 2, c.y - step / 2, def.w * step, def.h * step);
+    }
+    this.drawRangePreview(g, step);
+  }
+
+  /** Turret reach: the selected turret, or the armed type at the last tile the pointer touched. */
+  private drawRangePreview(g: Phaser.GameObjects.Graphics, step: number): void {
+    const cfg = getStructuresConfig();
+    const reg = this.registry;
+    const sel = this.ctl.selected();
+    let typeId: StructureTypeId | null = null;
+    let level = 1;
+    let tile: { tileX: number; tileY: number } | null = null;
+    if (sel && sel.ruined !== true) {
+      typeId = sel.typeId;
+      level = sel.level;
+      tile = { tileX: sel.tileX, tileY: sel.tileY };
+    } else if (this.ctl.armedType) {
+      typeId = this.ctl.armedType;
+      tile = this.previewTile;
+    }
+    if (!typeId || !tile) return;
+    const def = cfg.types[typeId];
+    const stats = def.levels[Math.min(def.levels.length, level) - 1];
+    if (!stats?.rangeWu) return;
+    const c0 = defenseTileCenter(tile.tileX, tile.tileY, reg);
+    const x = c0.x - step / 2 + (def.w * step) / 2;
+    const y = c0.y - step / 2 + (def.h * step) / 2;
+    const range = worldUnit(stats.rangeWu, reg);
+    g.fillStyle(RANGE_COLOR, 0.08);
+    g.fillCircle(x, y, range);
+    g.lineStyle(2, RANGE_COLOR, 0.7);
+    g.strokeCircle(x, y, range);
+    if (stats.minRangeWu) {
+      g.lineStyle(2, RANGE_COLOR, 0.45);
+      g.strokeCircle(x, y, worldUnit(stats.minRangeWu, reg));
     }
   }
 

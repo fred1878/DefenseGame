@@ -26,6 +26,19 @@ export const STRUCTURE_SHEET_ASSETS = [
     frameWidth: 64,
     frameHeight: 64,
   },
+  // Turrets: four facings stacked vertically, rows S / E / N / W.
+  {
+    key: "structure_arrow_turret",
+    file: "arrow_turret.png",
+    frameWidth: 48,
+    frameHeight: 48,
+  },
+  {
+    key: "structure_ballista",
+    file: "ballista.png",
+    frameWidth: 72,
+    frameHeight: 72,
+  },
   {
     key: "structure_fx_explosion",
     file: "fx_explosion.png",
@@ -52,7 +65,20 @@ export const STRUCTURE_FX = {
   explosion: "structure_fx_explosion",
   fire: "structure_fx_fire_small",
   sparks: "structure_fx_spark_burst",
+  arrowTurretSheet: "structure_arrow_turret",
+  ballistaSheet: "structure_ballista",
 } as const;
+
+/** Turret sheet rows by facing: south, east, north, west. */
+export const TURRET_FACING_ROWS = 4;
+
+/** Sheet row (0 S, 1 E, 2 N, 3 W) of the facing closest to `angleRad` (0 = east, +y = south). */
+export function turretFacingRow(angleRad: number): number {
+  const quarter = Math.PI / 2;
+  const a = ((angleRad % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+  const q = Math.round(a / quarter) % 4; // 0 E, 1 S, 2 W, 3 N
+  return [1, 0, 3, 2][q]!;
+}
 
 /** Frames in each effect sheet. */
 export const STRUCTURE_FX_FRAMES = {
@@ -84,6 +110,8 @@ export function structureBodyTexture(
   if (typeId === "spike_trap") return STRUCTURE_FX.spikeSheet;
   if (typeId === "tar_pit") return "structure_tar_pit";
   if (typeId === "powder_keg") return "structure_powder_keg";
+  if (typeId === "arrow_turret") return STRUCTURE_FX.arrowTurretSheet;
+  if (typeId === "ballista") return STRUCTURE_FX.ballistaSheet;
   return null;
 }
 

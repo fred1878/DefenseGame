@@ -154,6 +154,88 @@ export function kegBlastDamage(
   return (stats.damage ?? 0) * (byHero ? heroMul : 1);
 }
 
+/** One shot a turret wants to fire (the scene turns it into a projectile). */
+export type TurretShot = {
+  fromX: number;
+  fromY: number;
+  angle: number;
+  damage: number;
+  /** Targets the bolt may hit before it is spent (ballista: `pierce`; arrows: 1). */
+  hits: number;
+};
+
+export type TurretGeometry = {
+  rangePx: number;
+  minRangePx: number;
+  /** World y of the settlement wall: enemies nearest to it are the most urgent. */
+  wallY: number;
+};
+
+/**
+ * Turret target: among enemies in the ring `[minRange, range]`, the one closest
+ * to the wall (most advanced), ties broken by distance to the turret.
+ */
+export function pickTurretTarget(
+  r: Pick<StructureRuntime, "rect">,
+  targets: readonly CombatTarget[],
+  geo: TurretGeometry,
+): CombatTarget | null {
+  let best: CombatTarget | null = null;
+  let bestWall = Number.POSITIVE_INFINITY;
+  let bestDist = Number.POSITIVE_INFINITY;
+  for (const t of targets) {
+    const d = Math.hypot(t.x - r.rect.x, t.y - r.rect.y);
+    if (d - t.radius > geo.rangePx || d < geo.minRangePx) continue;
+    const toWall = Math.abs(t.y - geo.wallY);
+    if (
+      toWall < bestWall - 1e-6 ||
+      (Math.abs(toWall - bestWall) <= 1e-6 && d < bestDist)
+    ) {
+      best = t;
+      bestWall = toWall;
+      bestDist = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * Turret cadence: `timerMs` counts the reload down; when it is ready and a
+ * target is in the ring it fires and reloads for `cooldownMs`. Returns the
+ * shot (and always the aim angle through `aim`) so the scene can draw it.
+ */
+export function tickTurret(
+  r: StructureRuntime,
+  stats: StructureLevelStats,
+  targets: readonly CombatTarget[],
+  dtMs: number,
+  geo: TurretGeometry,
+  aim: { angle: number | null },
+): TurretShot | null {
+  r.timerMs = Math.max(0, r.timerMs - dtMs);
+  aim.angle = null;
+  if (!r.alive) return null;
+  const target = pickTurretTarget(r, targets, geo);
+  if (!target) return null;
+  const angle = Math.atan2(target.y - r.rect.y, target.x - r.rect.x);
+  aim.angle = angle;
+  if (r.timerMs > 0) return null;
+  r.timerMs = stats.cooldownMs ?? 700;
+  return {
+    fromX: r.rect.x,
+    fromY: r.rect.y,
+    angle,
+    damage: stats.damage ?? 0,
+    hits: Math.max(1, stats.pierce ?? 1),
+  };
+}
+
+/** Turret types (solid shooters driven by `tickTurret`). */
+export const TURRET_TYPES: readonly StructureTypeId[] = [
+  "arrow_turret",
+  "ballista",
+];
+
 /** Types whose runtime is driven by `tickStructureTraps`. */
 export const TRAP_TYPES: readonly StructureTypeId[] = [
   "spike_trap",

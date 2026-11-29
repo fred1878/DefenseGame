@@ -62,6 +62,18 @@ Traps are driven by `DefenseStructures.tickEffects` (start of `tickDefenseWorld`
 - Traps never block pathing and enemies do not avoid them. Hit/trigger FX come from the shared FX sheets (`fx_explosion`, `fx_fire_small`, `fx_spark_burst`).
 - Tests: `structureCombat.test.ts`, `DamageSystem.structure.test.ts`, `DefenseStructuresTraps.scene.test.ts`, `DefenseStructuresKegHero.scene.test.ts`, `e2e/fortify.spec.ts`.
 
+## Turrets (P8)
+
+Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCombat.ts`; the bolt itself is a normal player-side projectile (`src/scenes/defense/DefenseTurretShots.ts`) carrying `sourceStructureId`, so it reuses flight, hit flash, knockback and the projectile pool.
+
+- **Arrow turret** (1x1, solid, Yard 1): one single-target bolt every `cooldownMs` within `rangeWu`.
+- **Ballista** (2x2, solid, Yard 2): slow heavy bolt that pierces `pierce` enemies (`pierceRemaining = pierce - 1` on the projectile), with a `minRangeWu` dead zone.
+- **Target priority:** among enemies in the ring `[minRange, range]` the one **closest to the settlement wall** (smallest distance to `northWallAttackY`), ties broken by distance to the turret. Turrets lead nothing: bolts are fast (the hero's `projectileSpeedWu`).
+- Damage source `"structure"` (no crit, no gear mods) and no `onWeaponHit` (no lifesteal/procs). Turret bolts never set off kegs (`sourceStructureId` is skipped by the hero-detonation check).
+- Turrets are solid structures: enemies can breach them like palisades, and they wear like walls (HP, ruins, repair). Turret facing uses the 4-row sheet (S/E/N/W, `turretFacingRow`).
+- Fortify draws a **range preview** (filled circle + inner ring for the ballista dead zone) around the selected turret, and around the armed type at the last tile the pointer touched; the card shows damage and dps.
+- Tests: `structureCombat.test.ts` (targeting, ring, cadence, pierce), `structureAssets.test.ts`, `DefenseStructuresTurrets.scene.test.ts` (real Phaser: bolt hits, out of range, pierce + min range, destroyed turret stops), `e2e/fortify.spec.ts`.
+
 ## Art pipeline
 
 (Filled in by P12.)

@@ -5,6 +5,7 @@ import {
   STRUCTURE_FX_FRAMES,
   STRUCTURE_TEXTURE,
   structureArtKey,
+  turretFacingRow,
   structureBodyTexture,
 } from "../../content/structureAssets";
 import type { DamageFlavor } from "../../combat/rules/DamageSystem";
@@ -18,14 +19,19 @@ import {
   structureArmed,
   tickSpikeTrap,
   tickTarPit,
+  tickTurret,
   type TrapSinks,
+  type TurretShot,
 } from "../../structures/structureCombat";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   getStructuresConfig,
   hasStructuresConfig,
 } from "../../structures/structuresConfig";
-import type { PlacedStructure } from "../../structures/structureTypes";
+import type {
+  PlacedStructure,
+  StructureLevelStats,
+} from "../../structures/structureTypes";
 import type { StructureEndState } from "../../structures/structureNightEnd";
 import type { DefenseRunSetup } from "./DefenseRunSetup";
 import {
@@ -54,6 +60,10 @@ export type StructureCombatHost = {
   playerProjectiles: () => readonly PlayerProjectile[];
   /** An active hero melee swing reaches this circle. */
   heroSwingHits: (x: number, y: number, radius: number) => boolean;
+  /** World y of the settlement wall (turret priority). */
+  wallY: () => number;
+  /** Launch a turret bolt (the scene owns projectile creation and pooling). */
+  fireTurretShot: (uid: string, shot: TurretShot, rangePx: number) => void;
 };
 
 type StructureEntry = {
@@ -191,27 +201,80 @@ export class DefenseStructures {
       const stats = levelStats(r, cfg.types[r.typeId].levels);
       if (!stats) continue;
       if (r.typeId === "spike_trap") {
-        if (tickSpikeTrap(r, stats, targets, dtMs, sinks) > 0) {
-          entry.animMs = 1;
-          this.spawnSparks(r);
-        }
-        this.animateSpikes(entry, dtMs);
-        this.refreshSpent(entry);
+        this.tickSpike(entry, stats, targets, dtMs, sinks);
       } else if (r.typeId === "tar_pit") {
         tickTarPit(r, stats, targets, dtMs, sinks);
         this.refreshSpent(entry);
+      } else if (r.typeId === "arrow_turret" || r.typeId === "ballista") {
+        this.tickShooter(entry, stats, targets, dtMs, host);
       } else if (r.typeId === "powder_keg" && structureArmed(r)) {
-        const def = cfg.types.powder_keg;
-        const byHero = this.heroTouchesKeg(entry, host);
-        if (
-          byHero ||
-          kegTriggered(r, host.wu(stats.triggerWu ?? 40), targets)
-        ) {
-          this.blast(r, byHero ? (def.heroDetonateMul ?? 1) : 1);
-          this.destroyEntry(entry);
-        }
+        this.tickKeg(entry, stats, targets, host);
       }
     }
+  }
+
+  private tickSpike(
+    entry: StructureEntry,
+    stats: StructureLevelStats,
+    targets: readonly CombatTarget[],
+    dtMs: number,
+    sinks: TrapSinks,
+  ): void {
+    if (tickSpikeTrap(entry.runtime, stats, targets, dtMs, sinks) > 0) {
+      entry.animMs = 1;
+      this.spawnSparks(entry.runtime);
+    }
+    this.animateSpikes(entry, dtMs);
+    this.refreshSpent(entry);
+  }
+
+  private tickShooter(
+    entry: StructureEntry,
+    stats: StructureLevelStats,
+    targets: readonly CombatTarget[],
+    dtMs: number,
+    host: StructureCombatHost,
+  ): void {
+    const r = entry.runtime;
+    const rangePx = host.wu(stats.rangeWu ?? 260);
+    const aim: { angle: number | null } = { angle: null };
+    const shot = tickTurret(
+      r,
+      stats,
+      targets,
+      dtMs,
+      {
+        rangePx,
+        minRangePx: host.wu(stats.minRangeWu ?? 0),
+        wallY: host.wallY(),
+      },
+      aim,
+    );
+    if (aim.angle !== null) this.faceTurret(entry, aim.angle);
+    if (shot) host.fireTurretShot(r.uid, shot, rangePx);
+  }
+
+  private tickKeg(
+    entry: StructureEntry,
+    stats: StructureLevelStats,
+    targets: readonly CombatTarget[],
+    host: StructureCombatHost,
+  ): void {
+    const r = entry.runtime;
+    const byHero = this.heroTouchesKeg(entry, host);
+    if (!byHero && !kegTriggered(r, host.wu(stats.triggerWu ?? 40), targets)) {
+      return;
+    }
+    const mul = getStructuresConfig().types.powder_keg.heroDetonateMul ?? 1;
+    this.blast(r, byHero ? mul : 1);
+    this.destroyEntry(entry);
+  }
+
+  /** Turn the turret art to the nearest of its four facings. */
+  private faceTurret(entry: StructureEntry, angleRad: number): void {
+    if (!entry.runtime.alive || !("setFrame" in entry.art)) return;
+    const row = turretFacingRow(angleRad);
+    if (String(entry.art.frame.name) !== String(row)) entry.art.setFrame(row);
   }
 
   private heroTouchesKeg(
@@ -220,7 +283,7 @@ export class DefenseStructures {
   ): boolean {
     const { rect } = entry.runtime;
     for (const p of host.playerProjectiles()) {
-      if (p.sourceEnemyId) continue;
+      if (p.sourceEnemyId || p.sourceStructureId) continue;
       if (
         Math.abs(p.sprite.x - rect.x) <= rect.w / 2 &&
         Math.abs(p.sprite.y - rect.y) <= rect.h / 2
@@ -450,7 +513,13 @@ export class DefenseStructures {
       hpMax: runtime.hpMax,
       ruined: false,
     });
-    if (key && this.input.scene.textures.exists(key)) art.setTexture(key);
+    if (
+      key &&
+      art.texture.key !== key &&
+      this.input.scene.textures.exists(key)
+    ) {
+      art.setTexture(key);
+    }
   }
 
   private flash(entry: StructureEntry): void {
