@@ -245,6 +245,20 @@ HP per kill and Crushing Blow's thrown body depend on the shape of a fight
 rather than a per-hit number, so a Blade build reads a little weaker here than
 it is in play.
 
+Tree coverage today: Blade, Destruction and Kairos are the three priced node by
+node, as above. Bone Choir, Wager, Survivor and Defender ship as stat and proc
+skeletons, and the model prices those through the same stat path as gear —
+Bone Choir's spell power and element damage (through the bar's spell
+multiplier), armour, max HP, lifesteal, flat reduction and cooldown; Wager's
+crit chance and crit damage; Survivor's armour, max HP, flat reduction,
+lifesteal and move speed; Defender's ranged damage, attack speed and damage,
+plus Frost Tips' slow, which is a proc and so counts in crowd-control uptime
+with the gear procs. The one stat the model ignores is ranged reach: Keen Eye
+(12% range and nothing else) is worth nothing to it, and the range halves of
+Long Draw and Hunter's Mark are dropped, while melee reach does feed the
+swing's area. Their behaviour-only kits are still unwritten in the game
+([TALENT_KITS.md](./TALENT_KITS.md)).
+
 ### Win models
 
 - **`power` (default).** Win chance follows player power vs night
@@ -297,7 +311,11 @@ ranged mode, backs off under 35% HP, stands still under 70% HP while a heal
 is ready (and never moves during a heal, which needs the player still),
 drinks a potion (Q) under 45% HP and throws a bomb (E) when 5+ enemies are
 within 160 px. A night is won if `save.night`
-advanced. Each fight also records the game's damage tally by flavour
+advanced. `report` and `fit` rate every save with `playerPower` on its gear,
+talent stats and talent abilities — the same call the economy sim makes — so a
+behaviour-only talent (Ignite, Powder Keg, Wide Arc) moves the prediction too;
+the save's bar is the model's default one, not the `--bars` variant.
+Each fight also records the game's damage tally by flavour
 (physical = weapon; elements = spells, procs, bombs), the same damage by
 source (`bySource`: a spell id, its DoTs included; `melee` / `ranged`
 weapon hits; `proc` for gear DoTs; bombs under their own id), the casts
