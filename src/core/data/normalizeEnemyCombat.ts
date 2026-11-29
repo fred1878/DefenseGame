@@ -49,7 +49,10 @@ export const ENEMY_COMBAT_MELEE_KEYS = [
   "vfxOffsetWu",
 ] as const;
 export const ENEMY_COMBAT_MELEE_OPTIONAL_KEYS = ["fxDurationMs"] as const;
-export const ENEMY_COMBAT_MELEE_BOOL_KEYS = ["fxRecycleOnDeath"] as const;
+export const ENEMY_COMBAT_MELEE_BOOL_KEYS = [
+  "fxRecycleOnDeath",
+  "fxSurvivesStun",
+] as const;
 export const ENEMY_COMBAT_MELEE_CHASE_STANDOFF_KEY =
   "meleeChaseStandoffWu" as const;
 export const ENEMY_COMBAT_ARROW_RAIN_KEYS = [
@@ -250,6 +253,10 @@ export function requireEnemyMeleeCombat(
     fxRecycleOnDeath: requireBoolean(
       block.fxRecycleOnDeath,
       `${path}.fxRecycleOnDeath`,
+    ),
+    fxSurvivesStun: requireBoolean(
+      block.fxSurvivesStun,
+      `${path}.fxSurvivesStun`,
     ),
     vfxDisplayW: base.vfxDisplayW!,
     vfxDisplayH: base.vfxDisplayH!,

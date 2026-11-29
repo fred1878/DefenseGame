@@ -9,7 +9,7 @@ import { normalizeItems } from "../core/data/normalizeItems";
 import { normalizeLoot } from "../core/data/normalizeLoot";
 import { normalizeShops } from "../core/data/normalizeShops";
 import type { SaveGame } from "../core/save/saveTypes";
-import { createRng } from "./rng";
+import { createRng } from "../core/rng";
 import {
   blacksmithOffers,
   buyOffer,

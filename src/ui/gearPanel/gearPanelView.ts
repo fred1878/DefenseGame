@@ -10,7 +10,16 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { consumableCount, consumableEffectLine } from "../../gear/consumables";
 import type { ConsumableDef } from "../../gear/consumableTypes";
 import { compareGear, type CompareRow } from "../../gear/gearCompare";
-import { itemTypeLabel, modifierLabel, procLabel } from "../../gear/gearText";
+import {
+  activeAbilityLabel,
+  displayItemLevel,
+  itemTypeLabel,
+  mechanicLabel,
+  modifierLabel,
+  procCardParts,
+  procLabel,
+  procLabelParts,
+} from "../../gear/gearText";
 import {
   addItem,
   equipItem,
@@ -20,6 +29,7 @@ import {
 } from "../../gear/inventory";
 import {
   affixContribution,
+  affixValueColor,
   armourReduction,
   effectivePlayerTuning,
   gearStatsFor,
@@ -64,29 +74,101 @@ export function itemTypeShort(type: ItemType): string {
 const round1 = (v: number) => Math.round(v * 10) / 10;
 const secs = (ms: number) => `${round1(ms / 1000)}s`;
 
-/** Headline stat for a card: weapon damage + timing, else the first stats. */
-export function itemKeyStat(r: ResolvedItem): string {
+/** One coloured piece of a card's stat line. */
+export type StatPart = { text: string; color?: string; bold?: boolean };
+
+/** Dim separator between two card stats. */
+const STAT_SEP: StatPart = { text: " · ", color: DG_THEME.textMuted };
+
+/** One stat on a card: the runs that spell it out (["+4", " Armour"]). */
+type StatEntry = StatPart[];
+
+/** Rolled modifier runs: the leading number coloured, its label plain. */
+function rolledModifierRun(text: string, color: string | undefined): StatEntry {
+  const split = splitRollValue(text);
+  if (!split) return [{ text, bold: true, ...(color ? { color } : {}) }];
+  return [
+    { text: split.value, bold: true, ...(color ? { color } : {}) },
+    { text: ` ${split.rest}` },
+  ];
+}
+
+/** Rolled proc runs: only the rolled number takes the roll colour. */
+function procRun(p: OnHitProc, color: string | undefined): StatEntry {
+  const s = procCardParts(p);
+  return [
+    ...(s.before ? [{ text: s.before }] : []),
+    { text: s.value, bold: !!color, ...(color ? { color } : {}) },
+    ...(s.after ? [{ text: s.after }] : []),
+  ];
+}
+
+/**
+ * Card stat line: every stat the item has, each split into coloured runs. A
+ * weapon leads with its damage (its swing timing is in the subline), then its
+ * stats and rolled affixes, so a well-rolled weapon reads as one next to
+ * armour. Base and unique stats stay plain while rolled affixes are bold and
+ * take their roll quality colour, so the two read differently at a glance.
+ * Procs use the compact wording ("Burn 4/s") on every card and night-drop row
+ * so the rolled number stays visible; the detail box spells them out in full.
+ */
+export function itemKeyStatParts(
+  catalog: GearCatalog,
+  r: ResolvedItem,
+): StatPart[] {
+  const entries: StatEntry[] = [];
   const m = r.base.melee;
-  if (m) {
-    return `${m.damage} dmg · ${secs(m.windupMs + m.activeMs + m.recoveryMs)} swing`;
-  }
   const g = r.base.ranged;
-  if (g) return `${g.damage} dmg · ${g.rangeWu} range`;
-  const parts = [
-    ...r.modifiers.map(modifierLabel),
-    ...r.procs.map(procLabel),
-  ].slice(0, 2);
-  return parts.length ? parts.join(" · ") : "No bonuses";
+  if (m) entries.push([{ text: `${m.damage} dmg` }]);
+  else if (g) entries.push([{ text: `${g.damage} dmg · ${g.rangeWu} range` }]);
+  for (const mod of r.modifiers.slice(0, r.baseModifierCount)) {
+    entries.push([{ text: modifierLabel(mod) }]);
+  }
+  for (const p of r.unique?.procs ?? []) {
+    entries.push(procRun(p, undefined));
+  }
+  for (const rolled of r.item.affixes) {
+    const def = catalog.affixes[rolled.id];
+    if (!def) continue;
+    const c = affixContribution(def, rolled);
+    const color = affixValueColor(catalog, r.item.itemLevel, rolled);
+    if (c.modifier) {
+      entries.push(rolledModifierRun(modifierLabel(c.modifier), color));
+    }
+    if (c.proc) entries.push(procRun(c.proc, color));
+  }
+  if (entries.length === 0) return [{ text: "No bonuses" }];
+  const parts: StatPart[] = [];
+  entries.forEach((entry, i) => {
+    if (i) parts.push({ ...STAT_SEP });
+    parts.push(...entry);
+  });
+  return parts;
+}
+
+/** Card stat line as plain text (no roll colours, compact proc wording). */
+export function itemStatText(catalog: GearCatalog, r: ResolvedItem): string {
+  return itemKeyStatParts(catalog, r)
+    .map((p) => p.text)
+    .join("");
 }
 
 export function consumableTypeLabel(def: ConsumableDef): string {
   return def.kind === "heal" ? "Potion" : "Bomb";
 }
 
+/** A piece of a detail line; `value` pieces take the roll quality colour. */
+export type DetailSegment = { text: string; value?: boolean };
+
 export type DetailLine = {
   icon: UiIconName;
   text: string;
-  color: string;
+  /** Icon tint: element colour for elemental stats and procs, else body text. */
+  iconColor: string;
+  /** Line split so its rolled number can take the band colour. */
+  segments?: DetailSegment[];
+  /** Band colour of the rolled number (random affixes only). */
+  valueColor?: string;
   /** Affix name ("Fiery", "of Haste") or "" for base stats. */
   tag: string;
 };
@@ -103,7 +185,7 @@ const FLAVOR_ICON: Record<string, UiIconName> = {
   water: "droplet",
   physical: "target",
 };
-const FLAVOR_COLOR: Record<string, string> = {
+const FLAVOR_TINT: Record<string, string> = {
   fire: DG_THEME.schoolFire,
   frost: DG_THEME.schoolFrost,
   lightning: DG_THEME.rarityRare,
@@ -128,7 +210,7 @@ function modifierLine(m: StatModifier, tag: string): DetailLine {
     return {
       icon: FLAVOR_ICON[m.element] ?? "star",
       text: modifierLabel(m),
-      color: FLAVOR_COLOR[m.element] ?? DG_THEME.textPrimary,
+      iconColor: FLAVOR_TINT[m.element] ?? DG_THEME.textPrimary,
       tag,
     };
   }
@@ -136,7 +218,7 @@ function modifierLine(m: StatModifier, tag: string): DetailLine {
   return {
     icon: STAT_ICON[m.stat] ?? "star",
     text: modifierLabel(m),
-    color: spell ? DG_THEME.schoolArcane : DG_THEME.textPrimary,
+    iconColor: spell ? DG_THEME.schoolArcane : DG_THEME.textPrimary,
     tag,
   };
 }
@@ -148,20 +230,86 @@ function procLine(p: OnHitProc, tag: string): DetailLine {
       : p.kind === "slow"
         ? "snowflake"
         : "zap";
-  const color =
+  // Icon keeps the element colour: fire orange, frost blue, thunder yellow.
+  const iconColor =
     p.kind === "dot"
-      ? (FLAVOR_COLOR[p.flavor] ?? DG_THEME.textPrimary)
-      : DG_THEME.textPrimary;
-  return { icon, text: procLabel(p), color, tag };
+      ? (FLAVOR_TINT[p.flavor] ?? DG_THEME.textPrimary)
+      : p.kind === "slow"
+        ? FLAVOR_TINT.frost!
+        : FLAVOR_TINT.lightning!;
+  return { icon, text: procLabel(p), iconColor, tag };
 }
 
 /** Base stat chips for shop-style detail (armour, HP, etc.). */
 export function itemStatPills(r: ResolvedItem): DetailPill[] {
-  const base = r.base.modifiers.length + (r.unique?.modifiers.length ?? 0);
-  return r.modifiers.slice(0, base).map((m) => {
+  return r.modifiers.slice(0, r.baseModifierCount).map((m) => {
     const line = modifierLine(m, "");
     return { icon: line.icon, text: line.text };
   });
+}
+
+/**
+ * Gear-mechanic and active-ability lines for an item (its unique effects, not
+ * its stats). Shown in the detail panel and next to the stat pills in shops.
+ */
+export function itemEffectLines(r: ResolvedItem): DetailLine[] {
+  const lines: DetailLine[] = r.mechanics.map((m) => ({
+    icon: "star" as const,
+    text: mechanicLabel(m),
+    iconColor: DG_THEME.textPrimary,
+    tag: "Unique",
+  }));
+  if (r.active) {
+    lines.push({
+      icon: "star",
+      text: activeAbilityLabel(r.active),
+      iconColor: DG_THEME.schoolArcane,
+      tag: "Active",
+    });
+  }
+  return lines;
+}
+
+/** Stat and proc lines from an item's affixes, with their roll-quality colours. */
+export function itemRolledLines(
+  catalog: GearCatalog,
+  r: ResolvedItem,
+): DetailLine[] {
+  const lines: DetailLine[] = [];
+  for (const rolled of r.item.affixes) {
+    const def = catalog.affixes[rolled.id];
+    if (!def) continue;
+    const c = affixContribution(def, rolled);
+    const valueColor = affixValueColor(catalog, r.item.itemLevel, rolled);
+    if (c.modifier) {
+      lines.push(rolledLine(modifierLine(c.modifier, def.label), valueColor));
+    }
+    if (c.proc) {
+      const parts = procLabelParts(c.proc);
+      const segments: DetailSegment[] = [
+        ...(parts.before ? [{ text: parts.before }] : []),
+        { text: parts.value, value: true },
+        ...(parts.after ? [{ text: parts.after }] : []),
+      ];
+      const line = procLine(c.proc, def.label);
+      lines.push(valueColor ? { ...line, segments, valueColor } : line);
+    }
+  }
+  return lines;
+}
+
+/** Split a modifier line so its leading rolled number takes the band colour. */
+function rolledLine(
+  line: DetailLine,
+  valueColor: string | undefined,
+): DetailLine {
+  const split = splitRollValue(line.text);
+  if (!valueColor || !split) return line;
+  return {
+    ...line,
+    valueColor,
+    segments: [{ text: split.value, value: true }, { text: ` ${split.rest}` }],
+  };
 }
 
 /** Stat / affix / proc lines for an item, tagged with the affix that gave them. */
@@ -169,24 +317,29 @@ export function itemDetailLines(
   catalog: GearCatalog,
   r: ResolvedItem,
 ): DetailLine[] {
-  const base = r.base.modifiers.length + (r.unique?.modifiers.length ?? 0);
   const lines: DetailLine[] = r.modifiers
-    .slice(0, base)
+    .slice(0, r.baseModifierCount)
     .map((m) => modifierLine(m, ""));
   for (const p of r.unique?.procs ?? []) lines.push(procLine(p, ""));
-  for (const rolled of r.item.affixes) {
-    const def = catalog.affixes[rolled.id];
-    if (!def) continue;
-    const c = affixContribution(def, rolled);
-    if (c.modifier) lines.push(modifierLine(c.modifier, def.label));
-    if (c.proc) lines.push(procLine(c.proc, def.label));
-  }
+  lines.push(...itemEffectLines(r));
+  lines.push(...itemRolledLines(catalog, r));
   return lines;
+}
+
+/**
+ * Split the leading rolled number off a stat line:
+ * "+6% Fire damage" → { value: "+6%", rest: "Fire damage" }.
+ */
+export function splitRollValue(
+  text: string,
+): { value: string; rest: string } | null {
+  const m = /^([+\u2212]\d+(?:\.\d+)?%?) (.*)$/.exec(text);
+  return m ? { value: m[1]!, rest: m[2]! } : null;
 }
 
 /** "Rare melee weapon · ilvl 5 · 21 dmg · 0.49s swing · 86 range" style subline. */
 export function itemSubline(r: ResolvedItem): string {
-  const head = `${r.rarity.label} ${itemTypeLabel(r.base.type).toLowerCase()} · item level ${r.item.itemLevel}`;
+  const head = `${r.rarity.label} ${itemTypeLabel(r.base.type).toLowerCase()} · item level ${displayItemLevel(r)}`;
   const m = r.base.melee;
   if (m) {
     return `${head} · ${m.damage} dmg · ${secs(m.windupMs + m.activeMs + m.recoveryMs)} swing · reach ${m.rangeWu}`;
@@ -273,19 +426,19 @@ export function consumableLines(
     {
       icon,
       text: consumableEffectLine(def),
-      color: DG_THEME.textPrimary,
+      iconColor: DG_THEME.textPrimary,
       tag: "",
     },
     {
       icon,
       text: `Carrying ${consumableCount(save, def.id)}/${def.maxStack}`,
-      color: DG_THEME.textSecondary,
+      iconColor: DG_THEME.textSecondary,
       tag: "",
     },
     {
       icon: "wind",
       text: `${secs(def.cooldownMs)} cooldown`,
-      color: DG_THEME.textSecondary,
+      iconColor: DG_THEME.textSecondary,
       tag: "",
     },
   ];
@@ -302,13 +455,21 @@ export type TileView = {
   icon: UiIconName;
   color: string;
   badge: string;
+  /** Glow: the item rolled at least two top-5% affixes. */
+  glow?: boolean;
 };
+
+/** True when two or more rolled affixes are in the perfect top-5% band. */
+export function perfectAffixGlow(r: ResolvedItem): boolean {
+  return r.perfectAffixRolls >= 2;
+}
 
 export function itemTile(r: ResolvedItem): TileView {
   return {
     icon: iconForItemType(r.base.type),
     color: r.rarity.color,
-    badge: String(r.item.itemLevel),
+    badge: String(displayItemLevel(r)),
+    ...(perfectAffixGlow(r) ? { glow: true } : {}),
   };
 }
 

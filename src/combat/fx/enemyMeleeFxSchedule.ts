@@ -3,7 +3,11 @@ import { RANGED_ONLY_MELEE_ACTIVATION_BEHAVIORS } from "../../core/enemyTuning";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { EnemyCombatState } from "../../entities/EnemyCombat";
 import { showEnemyMeleeSwipe } from "./MeleeSwipeFx";
-import { releaseMeleeFxSprite } from "./meleeFxPool";
+import {
+  claimMeleeFxSprite,
+  meleeFxSpriteOwnedByOther,
+  releaseMeleeFxSprite,
+} from "./meleeFxPool";
 
 /** Cancel a pending swing FX timer (interrupt, new windup, pool release). */
 export function cancelEnemyMeleeFxTimer(combat: EnemyCombatState): void {
@@ -13,16 +17,21 @@ export function cancelEnemyMeleeFxTimer(combat: EnemyCombatState): void {
 }
 
 /**
- * Death cleanup, only when `combat.melee.fxRecycleOnDeath` is authored true:
- * drop a pending timer and pull every swipe sprite still playing back into the
- * scene pool. Swings that start again normally leave the previous sprite to
- * finish on its own.
+ * Stop this enemy's pending and playing swipes back into the scene pool (death
+ * cleanup gated by `fxRecycleOnDeath`, stun interrupt). Swings that start again
+ * normally leave the previous sprite to finish on its own.
+ *
+ * A released sprite can be acquired by another enemy while the old owner still
+ * lists it, so only the current owner may recycle it — otherwise an unrelated
+ * death would freeze a live swipe mid-swing.
  */
-export function destroyEnemyMeleeFx(combat: EnemyCombatState): void {
+export function stopEnemyMeleeFx(combat: EnemyCombatState): void {
   cancelEnemyMeleeFxTimer(combat);
   for (const sprite of combat.slashFxSprites) {
-    if (sprite.scene) releaseMeleeFxSprite(sprite.scene, sprite);
-    else sprite.destroy();
+    if (!sprite.scene) sprite.destroy();
+    else if (!meleeFxSpriteOwnedByOther(sprite, combat)) {
+      releaseMeleeFxSprite(sprite.scene, sprite);
+    }
   }
   combat.slashFxSprites.clear();
 }
@@ -79,6 +88,7 @@ export function scheduleEnemyMeleeFx(enemy: EnemyInstance): void {
       },
     );
     if (sprite) {
+      claimMeleeFxSprite(sprite, c);
       for (const live of c.slashFxSprites) {
         if (!live.active) c.slashFxSprites.delete(live);
       }

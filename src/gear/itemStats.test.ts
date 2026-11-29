@@ -52,6 +52,33 @@ const BASE: PlayerTuning = {
 };
 
 describe("resolveItem", () => {
+  it("counts top-5% affix rolls for the glow", () => {
+    const perfect = (value: number, id: string) => ({ id, value });
+    const two = resolveItem(
+      catalog,
+      item({
+        uid: 7,
+        baseId: "cap",
+        rarity: "magic",
+        affixes: [perfect(4, "vital"), perfect(3, "hot")],
+      }),
+    )!;
+    expect(two.perfectAffixRolls).toBe(2);
+    const one = resolveItem(
+      catalog,
+      item({
+        uid: 8,
+        baseId: "cap",
+        rarity: "magic",
+        affixes: [perfect(4, "vital"), perfect(1, "tough")],
+      }),
+    )!;
+    expect(one.perfectAffixRolls).toBe(1);
+    expect(
+      resolveItem(catalog, item({ uid: 9, baseId: "cap" }))!.perfectAffixRolls,
+    ).toBe(0);
+  });
+
   it("names magic items from their first prefix and suffix", () => {
     const r = resolveItem(
       catalog,
