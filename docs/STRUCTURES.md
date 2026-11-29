@@ -17,7 +17,7 @@ Status: implemented phase by phase on `feat/daytime-build-mode` (see the commit 
 
 ## Phases (one commit each)
 
-P0 docs and roadmap · P1 data + save + placement · P2 structures in the night world · P3 breach AI A (melee/siege) · P4 breach AI B (ranged, crowds, performance) · P5 Yard + Fortify v1 (palisade) · P6 HP, wear, repair, night end · P7 traps · P8 turrets · P9 upgrades and Yard levels · P10 layouts for Endless / Wave Planner · P11 balance + sim · P12 art pass and polish.
+P0 docs and roadmap · P1 data + save + placement · P2 structures in the night world · P3 breach AI A (melee/siege) · P4 breach AI B (ranged, crowds, performance) · P5 Yard + Fortify v1 (palisade) · P6 HP, wear, repair, night end · P7 traps · P8 turrets · P9 upgrades and Yard levels · P10 layouts for Endless / Wave Planner · P11 balance + sim · P12 art pass and polish (all phases done).
 
 ## Breach AI
 
