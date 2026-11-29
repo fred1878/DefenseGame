@@ -112,6 +112,7 @@ describe("simData", () => {
       enemyCount: 0,
       totalHp: 0,
       rewardGold: 5,
+      eliteHpShare: 0,
     });
     expect(nights[1]).toEqual({
       night: 2,
@@ -121,6 +122,8 @@ describe("simData", () => {
       totalDamage: 8,
       totalWallDamage: 12,
       spawnSpanSec: 5,
+      // 100 of 130 HP (4 enemies, mean 32.5) sits in the hpMul ×2 boss.
+      eliteHpShare: 100 / 130,
       // One stage per spawn group, in spawn order (the two at 5 s keep file order).
       stages: [
         {
@@ -130,6 +133,7 @@ describe("simData", () => {
           totalWallDamage: 6,
           startSec: 0,
           spanSec: 1,
+          eliteHpShare: 0,
         },
         {
           enemyCount: 1,
@@ -138,6 +142,7 @@ describe("simData", () => {
           totalWallDamage: 0,
           startSec: 5,
           spanSec: 0,
+          eliteHpShare: 1,
         },
         {
           enemyCount: 1,
@@ -146,6 +151,7 @@ describe("simData", () => {
           totalWallDamage: 6,
           startSec: 5,
           spanSec: 0,
+          eliteHpShare: 0,
         },
       ],
     });

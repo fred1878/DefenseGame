@@ -880,6 +880,12 @@ export function nightPressure(
   const fightSec = night.spawnSpanSec + model.graceSec;
   const requiredDps = night.totalHp / fightSec;
   const count = Math.max(1, night.enemyCount);
+  // Area attacks hit the extra bodies `crowdTargets` credits them, but only
+  // for the part of the night that is a crowd. HP sitting in a few elites
+  // (`eliteHpShare`, measured from the wave data) is a duel: there is no
+  // second body to sweep, so the crowd bonus shrinks (or disappears).
+  const crowdScale = 1 - Math.min(1, Math.max(0, night.eliteHpShare ?? 0));
+  const crowdAlive = (alive: number) => 1 + (alive - 1) * crowdScale;
   // Stolen Frame throws an ignored hit back at its attacker, scaled by spell
   // power. One hit taken per enemy is the floor, like flat mitigation below.
   const dodge = power.abilities.dodge
@@ -903,7 +909,7 @@ export function nightPressure(
       ? Math.max(
           0,
           crowdTargets(
-            alive,
+            crowdAlive(alive),
             power.meleeAreaWu2,
             model,
             model.meleePackAreaWu2,
@@ -933,11 +939,13 @@ export function nightPressure(
       : 1;
     let spells = 0;
     for (const s of power.spells) {
-      spells += spellDpsFor(s, model) * crowdTargets(alive, s.areaWu2, model);
+      spells +=
+        spellDpsFor(s, model) *
+        crowdTargets(crowdAlive(alive), s.areaWu2, model);
     }
     let bonus = 0;
     for (const b of power.bonusDps) {
-      bonus += b.dps * crowdTargets(alive, b.areaWu2, model);
+      bonus += b.dps * crowdTargets(crowdAlive(alive), b.areaWu2, model);
     }
     // Bombs take spell and bomb gear; Detonate makes one every cooldown worth
     // `multiplier` times its damage, so only the extra share is counted.
@@ -954,7 +962,8 @@ export function nightPressure(
     const bombDamage = (boost.bombDamage + detonateExtra) * bombMult;
     const bombArea = Math.PI * (90 * power.bombRadiusMult) ** 2;
     const bombs =
-      (bombDamage * crowdTargets(alive, bombArea, model)) / fightSec;
+      (bombDamage * crowdTargets(crowdAlive(alive), bombArea, model)) /
+      fightSec;
     const structures = (boost.structureDamage ?? 0) / fightSec;
     return {
       wt,

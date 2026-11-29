@@ -317,7 +317,13 @@ merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
     `crowd-area` enemies.
   - **Bombs** use the same crowd rule over a 90 wu radius; potions add EHP.
   - **Crowd:** enemies alive at once = count × kill time ÷ (spawn span +
-    kill time), solved as a fixed point with the area hits above.
+    kill time), solved as a fixed point with the area hits above. Area attacks
+    only sweep the part of the night that is a crowd: `eliteHpShare` (the share
+    of HP in enemies at least twice the night's mean enemy HP, measured from
+    `waves.json` × `enemies.json` — the mini-boss rows) scales the extra
+    bodies, so a night that is really one big duel gives no crowd bonus. That
+    is the model's only view of night *composition*; it varies 0.26–0.51 across
+    nights 7–20.
   - offence = effective DPS ÷ (wave HP ÷ (spawn span + `grace`)).
   - defence = EHP ÷ (wave damage × `threat` × exposure × crowd control),
     exposure = (kill time ÷ fight time)^`exposure`, crowd control = 1 −
@@ -493,7 +499,10 @@ and 12/31 with the old one (which spammed the instant `water_bolt`, castable
 while moving).
 
 `fit` does coordinate descent on the model knobs by log loss over nights ≥
-`--min-night` (13); earlier nights are held out and only scored. The three
+`--min-night` (13); earlier nights are held out and only scored. Its result
+carries `atBound`: the knobs it left on the edge of their search grid, whose
+best value may lie outside the range searched — read those as "at least this"
+rather than as estimates (several landed there in the 29 Nov 2026 refit). The three
 ratio exponents are fitted as **independent coefficients**, not as a simplex
 that sums to 1, and nothing is pinned: the win chance is
 `sigmoid(steepness × (o·ln offence + d·ln defence + w·ln wall))`, so `fit`
@@ -580,10 +589,11 @@ What the tally showed:
 
 ### Retune of nights 13–20
 
-Nights 13–20 keep their groups; `hpMul` ramps ×1.5 → ×2.8 and `damageMul`
-×1.3 → ×2.0 on top of the previous values (nights 1–12 unchanged). Real
-fights on the final waves, nights 13–20 (one fight per save, so most cells
-are 2–3 fights):
+Nights 13–20 keep their groups; `hpMul` ramps ×1.42 → ×3.78 and `damageMul`
+×1.69 → ×4.2 on top of the previous values (nights 1–12 unchanged; the ramps
+now carry the 29 Nov 2026 evening factor from the section below, so the chaff
+rows read ×1.59 → ×2.95). Real fights on the final waves, nights 13–20 (one
+fight per save, so most cells are 2–3 fights):
 
 | Build | Won |
 |---|---|
@@ -596,6 +606,26 @@ are 2–3 fights):
 
 Pooled with the two earlier runs of the same waves, median spenders won
 40/53 (75%) of nights 13–20. Night 20: p50 spenders 3/3, p90 2/3, p10 0/3.
+
+### Difficulty curve (29 November 2026, evening)
+
+Real fights put nights 7–13 at 62–75% won and nights 14–20 at 19–31%, with no
+further trend: both ends are saturated, so the night number decided the fight
+and the save barely did (p10 37%, p50 41%, p90 62% — a 3× power ratio bought
+4 points between the bottom two tiers). `waves.json` `hpMul` / `damageMul` were
+scaled by one per-night factor, applied to both stats so each night keeps its
+shape:
+
+| nights | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| factor | 1.03 | 1.05 | 1.07 | 1.08 | 1.09 | 1.10 | 1.11 | 1.12 | 1.12 | 0.94 | 0.89 | 0.85 | 0.82 | 0.80 | 0.79 | 0.78 |
+
+Nights 1–4 are untouched, rewards are unchanged, and the 13→14 step drops
+from +32% HP to +11% (night 20 is 22% lighter). The intent is to move both
+ends off their saturation point and into the part of the win curve where gear
+decides the night — see `.github/workflows/sim.yml` for measuring it. Re-record
+the fixed-seed bands (`--write-bands`) once a curve is accepted: a deliberate
+rebalance is supposed to show up as drift.
 
 ## Reading the output
 
@@ -643,9 +673,9 @@ npm run sim:economy -- --out sim-output/after
 
 `docs/sim-baselines/economy.json` stores the headline numbers of a known seed
 (60 runs, seed 1): finish %, nights played, losses, gold earned / sold, spend
-on gear and walls, banked gold, item level, power, deficit %, purchasing power
-and late-loss %. Because the sim is seeded, a move outside a band means the
-balance or the sim changed, not luck.
+on gear and walls, banked gold, item level, power, deficit %, purchasing power,
+late-loss % and the nights flagged too easy / too hard. Because the sim is
+seeded, a move outside a band means the balance or the sim changed, not luck.
 
 ```bash
 npm run sim:bands                                    # advisory check
@@ -659,6 +689,29 @@ uploads `sim-output/bands/`; inspect the report and the drift list rather than
 treating it as a gate. Bands are per strategy, so a change that only touches
 one strategy still shows up with its own name. Once the bands have been quiet
 for a while, the job can be made blocking.
+
+Tolerances are sized from the 29 November 2026 refit data, not picked by hand:
+adding runs to the same seed moves a strategy's median by up to 4 nights and
+~20% of its final power ratio, so a band tighter than that fires on reshuffles
+instead of on balance. **Pooled** checks sit on top of the per-strategy ones:
+the mean over every strategy (and the median power ratio) at a much tighter
+tolerance, because twenty-seven medians average out. That is what catches a
+shift that moves everyone a little — a 2-night global slowdown spreads to
+~0.5 night on the mean while every per-strategy band still passes. Pooled
+numbers are recorded in the same file; a band file without them is compared
+per strategy only.
+
+Two limits to keep in mind when reading a drift list:
+
+- **Censored strategies.** `nightsPlayed` and `losses` stop at the attempt cap
+  (`nights × 4` = 80). In the refit five strategies (frost-caster,
+  lightning-caster, kairos, survivor, wager) sit at the cap, so a change that
+  makes them worse cannot move those numbers; only the finished % and the
+  power ratio show it.
+- **Neutral refactors still drift once.** The sim is process-independent but
+  not change-independent: a refactor that reorders a roll or a tie-break
+  reshuffles choices and moves medians by the amounts above. Check the report
+  before calling it a balance regression.
 
 ## Tuning workflow
 

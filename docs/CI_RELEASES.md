@@ -31,6 +31,7 @@ Tagged releases (`v*.*.*`) also deploy the same way and add an optional zip on t
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
 | `ci.yml` | Push/PR to `main` | `verify` always, plus an advisory `sim` job (fixed-seed economy-sim bands, `continue-on-error`), then conditional `e2e` (e2e needs verify; path filter on PR; on `main` only after conflict-resolution merge) |
+| `sim.yml` | `workflow_dispatch` | On-demand simulation: fixed-seed `bands`, a `economy` campaign sweep (runs / seed / nights / strategies / overrides), or the `fights` real-fight harness (builds `dist` with e2e hooks and Playwright). Uploads `sim-output-<mode>` for 14 days. |
 
 **CI dependency caching:** `setup-node` caches **npm** (`~/.npm`) in both jobs. The **e2e** job also caches Playwright **browser binaries** under `~/.cache/ms-playwright`, keyed by runner OS plus `package-lock.json` (so the resolved `@playwright/test` version). `npx playwright install --with-deps chromium` still runs each time; on a cache hit it skips re-downloading browsers.
 | `pages.yml` | Push to `main` | Publish playable site |

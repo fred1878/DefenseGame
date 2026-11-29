@@ -1,0 +1,127 @@
+name: Sim
+
+# Manual, on-demand simulation runs. The economy sim is a balance tool, not a
+# correctness gate: `ci.yml` keeps the advisory fixed-seed band check, and this
+# workflow is where you run a sweep (a candidate `waves.json`, an overrides
+# file, or the real-fight harness) without tying up a machine for ten minutes.
+#
+#   bands    fixed-seed bands vs docs/sim-baselines/economy.json (the CI check)
+#   economy  a campaign sweep: per-night and per-strategy tables
+#   fights   the real-fight harness (builds dist with e2e hooks, Playwright):
+#            predicted vs real by night and strategy, plus the damage tally
+#
+# Results are uploaded as the `sim-output` artifact either way.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: What to run
+        type: choice
+        options: [bands, economy, fights]
+        default: bands
+      runs:
+        description: Campaigns per strategy (economy)
+        type: string
+        default: "60"
+      seed:
+        description: First seed (run i uses seed+i)
+        type: string
+        default: "1"
+      nights:
+        description: "Night count (economy) or comma list (fights); blank = all / default grid"
+        type: string
+        default: ""
+      strategies:
+        description: "all or one strategy id"
+        type: string
+        default: "all"
+      overrides:
+        description: Path to a JSON overrides file (economy); blank = shipped data
+        type: string
+        default: ""
+      jobs:
+        description: Worker threads
+        type: string
+        default: "4"
+
+permissions:
+  contents: read
+
+concurrency:
+  # One sweep at a time per mode: these are long, and a third queued run only
+  # burns runner minutes.
+  group: sim-${{ inputs.mode }}
+  cancel-in-progress: false
+
+jobs:
+  sim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      # --- economy: fixed-seed bands, the same check ci.yml runs -------------
+      - name: Economy sim (fixed-seed bands)
+        if: inputs.mode == 'bands'
+        run: npm run sim:bands -- --jobs ${{ inputs.jobs }}
+
+      # --- economy: campaign sweep ------------------------------------------
+      - name: Economy sim (campaign)
+        if: inputs.mode == 'economy'
+        env:
+          RUNS: ${{ inputs.runs }}
+          SEED: ${{ inputs.seed }}
+          NIGHTS: ${{ inputs.nights }}
+          STRATEGY: ${{ inputs.strategies }}
+          OVERRIDES: ${{ inputs.overrides }}
+          JOBS: ${{ inputs.jobs }}
+        run: |
+          args=(--runs "$RUNS" --seed "$SEED" --strategy "$STRATEGY" --jobs "$JOBS" --out sim-output/sim)
+          if [ -n "$NIGHTS" ]; then args+=(--nights "$NIGHTS"); fi
+          if [ -n "$OVERRIDES" ]; then args+=(--overrides "$OVERRIDES"); fi
+          npm run sim:economy -- "${args[@]}"
+
+      - name: Per-night curve
+        if: inputs.mode == 'economy'
+        run: node scripts/sim-night-table.mjs sim-output/sim/summary.json
+
+      # --- fights: the real-fight harness ----------------------------------
+      - name: Build with e2e hooks
+        if: inputs.mode == 'fights'
+        run: npm run build:e2e
+        env:
+          VITE_BUILD_ID: sim-fights
+
+      - name: Install Playwright Chromium
+        if: inputs.mode == 'fights'
+        run: npx playwright install --with-deps chromium
+
+      - name: Real fights (bot plays the sim's saves)
+        if: inputs.mode == 'fights'
+        env:
+          NIGHTS: ${{ inputs.nights }}
+          STRATEGY: ${{ inputs.strategies }}
+        run: |
+          nights="${NIGHTS:-7,9,11,13,14,16,18,20}"
+          npm run sim:fights -- run --nights "$nights" --strategies "$STRATEGY" --out sim-output/fights
+
+      - name: Predicted vs real, and the damage tally
+        if: inputs.mode == 'fights'
+        run: |
+          npm run sim:fights -- report sim-output/fights || true
+          npm run sim:fights -- tally sim-output/fights || true
+
+      - name: Upload sim output
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: sim-output-${{ inputs.mode }}
+          path: |
+            sim-output/
+          if-no-files-found: ignore
+          retention-days: 14
