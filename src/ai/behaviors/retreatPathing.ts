@@ -262,6 +262,7 @@ export function applyRetreatPathing(opts: ApplyRetreatPathingOpts): void {
         waypointRadius,
         peerAgents,
         enemy,
+        false,
       );
     } else {
       nav.path = [];

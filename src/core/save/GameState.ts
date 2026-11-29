@@ -12,6 +12,10 @@ import {
   normalizeAutoCastSpellIds,
 } from "../../content/spellBarAutoCast";
 import { createDefaultSpellBarSlots } from "../../content/spells";
+import {
+  createEmptySaveDefense,
+  normalizeSaveDefense,
+} from "../../structures/saveDefense";
 import type { NightResult, SaveGame, SaveSpellBar } from "./saveTypes";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import {
@@ -41,6 +45,7 @@ export function createNewSave(): SaveGame {
       slots: createDefaultSpellBarSlots(),
       autoCastSpellIds: createDefaultAutoCastSpellIds(),
     },
+    defense: createEmptySaveDefense(),
     flags: [],
   };
 }
@@ -122,6 +127,7 @@ function migrateSave(
       (save.night ?? 1) - 1,
     ),
     buildings: { ...base.buildings, ...save.buildings },
+    defense: normalizeSaveDefense(save.defense),
     spellBar,
   });
 }
@@ -222,6 +228,9 @@ export function applyNightResultDetailed(
   };
   next.gold = save.gold + result.goldEarned;
   next.townWallHp = Math.max(0, save.townWallHp - result.wallDamage);
+  if (result.structures) {
+    next.defense = { ...save.defense, structures: result.structures };
+  }
   if (result.won) {
     next.player = {
       ...next.player,

@@ -300,7 +300,13 @@ export class GearMechanicsRuntime {
 
   /** Damage multiplier for a hit the player deals (`execute`, `wallbond`). */
   damageDealtMult(target: Damageable, source?: string): number {
-    if (target.team !== "enemy" || source === "thorns") return 1;
+    if (
+      target.team !== "enemy" ||
+      source === "thorns" ||
+      source === "structure"
+    ) {
+      return 1;
+    }
     let mult = 1;
     const bond = this.find("wallbond");
     if (this.nearWall && bond) mult *= 1 + bond.damagePct / 100;

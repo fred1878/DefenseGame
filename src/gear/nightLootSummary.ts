@@ -6,6 +6,7 @@ import {
   campaignNightEndHeadline,
   campaignNightProgressNote,
 } from "../systems/nightEndMessaging";
+import type { PlacedStructure } from "../structures/structureTypes";
 import { applyNightResultDetailed } from "../core/save/GameState";
 import { bagItems } from "./inventory";
 import type { ItemDraft } from "./itemGen";
@@ -41,6 +42,8 @@ export type NightLootSummary = {
   wallText: string;
   wallRatio: number;
   wallFill: number;
+  /** "Lost 2 palisades · repair 38g" for the base layout, or null. */
+  structureNote: string | null;
 };
 
 /** Gold paid for a campaign night (full reward on a win, `loot.lostNightGoldPct` on a loss). */
@@ -106,6 +109,7 @@ export type AssembleNightLootSummaryInput = {
   bagFreeSlots: number;
   catalog: GearCatalog;
   lossReason?: CampaignNightLossReason;
+  structureNote?: string | null;
 };
 
 /** Build the campaign night-end summary from already-applied gold, drops and wall HP. */
@@ -151,6 +155,7 @@ export function assembleNightLootSummary(
     wallText: `${hp} / ${max} HP`,
     wallRatio,
     wallFill: wallHpBarFill(wallRatio),
+    structureNote: input.structureNote ?? null,
   };
 }
 
@@ -172,6 +177,8 @@ export type ResolveCampaignNightEndInput = {
   drops: readonly ItemDraft[];
   catalog: GearCatalog;
   loot?: LootConfig;
+  /** The base layout after the night (already settled) and its summary line. */
+  structures?: { settled: PlacedStructure[]; note: string | null };
 };
 
 /**
@@ -195,6 +202,7 @@ export function resolveCampaignNightEnd(
     wallDamage,
     night: input.save.night,
     drops: [...input.drops],
+    ...(input.structures ? { structures: input.structures.settled } : {}),
   };
   const bagFreeSlots = Math.max(
     0,
@@ -228,6 +236,7 @@ export function resolveCampaignNightEnd(
       soldGold: applied.soldGold,
       bagFreeSlots,
       catalog: input.catalog,
+      structureNote: input.structures?.note ?? null,
     }),
   };
 }
