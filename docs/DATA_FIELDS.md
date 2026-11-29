@@ -847,8 +847,6 @@ Player combat tuning (`normalizePlayerConfig` → `applyPlayerTuning`).
 | `moveSpeedWu` | px/s | Player locomotion speed in px/s during Defense. |
 | `maxHp` | number | Player maximum hit points at night start. |
 | `bodyRadiusWu` | px | Arcade physics circle radius in world px. |
-| `gearMinAttackSpeedMul` | dimensionless | Floor on the attack-speed multiplier from gear (`1 + attackSpeedPct/100`). |
-| `gearMinMoveSpeedMul` | dimensionless | Floor on the move-speed multiplier from gear (`1 + moveSpeedPct/100`). |
 | `meleeWindupMs` | ms | Boot-required `meleeWindupMs`; see normalize* and combat code for usage. |
 | `meleeActiveMs` | ms | Boot-required `meleeActiveMs`; see normalize* and combat code for usage. |
 | `meleeFxStartMs` | ms | Required. Delay from player melee **windup start** until swipe VFX. `0` = first windup frame. |

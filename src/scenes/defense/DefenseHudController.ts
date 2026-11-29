@@ -13,7 +13,7 @@ import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { CastBar } from "../../ui/hud/CastBar";
 import { SpellBar } from "../../ui/hud/SpellBar";
 import { ActiveAbilityButton } from "../../ui/hud/ActiveAbilityButton";
-import { gearActiveAbility } from "../../gear/gearRuntime";
+import { gearActiveAbilities } from "../../gear/gearRuntime";
 import {
   createCombatHudChrome,
   type CombatHudChrome,
@@ -81,8 +81,8 @@ export type DefenseHudControllerDeps = {
   onLeaveEndless: () => void;
   onUsePotion: () => void;
   onUseBomb: () => void;
-  /** Gear-granted active ability tapped (no-op when gear grants none). */
-  onUseActive: () => void;
+  /** Gear-granted active ability tapped (one button per ability). */
+  onUseActive: (abilityId: string) => void;
   getAutoAttackEnabled: () => boolean;
   setAutoAttackEnabled: (on: boolean) => void;
 };
@@ -102,7 +102,7 @@ export type DefenseHudBuild = {
   potionBtn: TouchButtonHandle;
   bombBtn: TouchButtonHandle;
   /** Present only while the equipped gear grants an active ability. */
-  activeAbilityBtn: ActiveAbilityButton | null;
+  activeAbilityBtns: ActiveAbilityButton[];
   leaveEndlessBtn: TouchButtonHandle | null;
   minimap: DefenseMinimap;
   minimapLayout: ReturnType<typeof defenseMinimapLayout>;
@@ -333,21 +333,25 @@ function buildDefenseHudController(
     },
   );
 
-  const activeAbility = gearActiveAbility();
-  const activeAbilityBtn = activeAbility
-    ? new ActiveAbilityButton(
-        scene,
-        defenseActionRowX(safe, 2),
-        combatDebugButtonPosition(scene, safe).y,
-        activeAbility.name,
-        deps.onUseActive,
-      )
-    : null;
-  if (activeAbilityBtn) {
-    activeAbilityBtn.setVisible(true);
-    registerUi(activeAbilityBtn.container);
-    uiBlockers.push(activeAbilityBtn.container);
-  }
+  // One button per gear ability: two actives get two independent buttons.
+  const activeAbilities = gearActiveAbilities();
+  const activeAbilityBtns = activeAbilities.map((ability, i) => {
+    const btn = new ActiveAbilityButton(
+      scene,
+      defenseActionRowX(safe, 2 + i),
+      combatDebugButtonPosition(scene, safe).y,
+      ability.name,
+      () => deps.onUseActive(ability.id),
+      activeAbilities.length === 1
+        ? "defense-active-ability"
+        : `defense-active-ability-${ability.id}`,
+    );
+    btn.abilityId = ability.id;
+    btn.setVisible(true);
+    registerUi(btn.container);
+    uiBlockers.push(btn.container);
+    return btn;
+  });
 
   const minimap = new DefenseMinimap(scene, registerUi);
   const minimapLayout = defenseMinimapLayout(scene, safe);
@@ -392,7 +396,7 @@ function buildDefenseHudController(
     hudText.setVisible(visible);
     topHud.setVisible(visible);
     debugBtn.container.setVisible(visible);
-    activeAbilityBtn?.setVisible(visible);
+    for (const btn of activeAbilityBtns) btn.setVisible(visible);
     if (!visible) {
       potionBtn.container.setVisible(false);
       bombBtn.container.setVisible(false);
@@ -426,7 +430,7 @@ function buildDefenseHudController(
     debugBtn,
     potionBtn,
     bombBtn,
-    activeAbilityBtn,
+    activeAbilityBtns,
     leaveEndlessBtn,
     minimap,
     minimapLayout,

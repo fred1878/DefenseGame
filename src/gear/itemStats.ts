@@ -20,7 +20,7 @@ import {
   type UniqueDef,
 } from "./gearTypes";
 import { affixRollColor, isPerfectAffixRoll } from "./affixQuality";
-import { mergeMechanics } from "./gearMechanics";
+import { mergeMechanics, withMechanicSource } from "./gearMechanics";
 import { affixTierFor } from "./itemGen";
 
 export type ResolvedItem = {
@@ -50,8 +50,8 @@ export type GearStats = {
   procs: OnHitProc[];
   /** Equipped mechanics, merged (see `mergeMechanics`). */
   mechanics: GearMechanic[];
-  /** Active ability from gear, or null. */
-  active: ActiveAbilityDef | null;
+  /** Every distinct active ability the gear grants (deduplicated by id). */
+  actives: ActiveAbilityDef[];
   melee: MeleeWeaponProfile | null;
   ranged: RangedWeaponProfile | null;
 };
@@ -227,7 +227,7 @@ export function emptyGearStats(): GearStats {
     spellCooldownPct: {},
     procs: [],
     mechanics: [],
-    active: null,
+    actives: [],
     melee: null,
     ranged: null,
   };
@@ -259,8 +259,14 @@ export function sumItemStats(
   for (const r of items) {
     for (const m of r.modifiers) addModifier(stats, m);
     stats.procs.push(...r.procs);
-    rawMechanics.push(...r.mechanics);
-    stats.active ??= r.active;
+    // Tag each row with its item, so two items' flurry / momentum never pool.
+    for (const m of r.mechanics) {
+      rawMechanics.push(withMechanicSource(m, String(r.item.uid)));
+    }
+    const active = r.active;
+    if (active && !stats.actives.some((a) => a.id === active.id)) {
+      stats.actives.push(active);
+    }
     if (r.base.melee) stats.melee = r.base.melee;
     if (r.base.ranged) stats.ranged = r.base.ranged;
   }
@@ -325,10 +331,7 @@ export function effectivePlayerTuning(
   stats: GearStats,
 ): PlayerTuning {
   const f = stats.flat;
-  const speed = Math.max(
-    base.gearMinAttackSpeedMul,
-    1 + f.attackSpeedPct / 100,
-  );
+  const speed = 1 + f.attackSpeedPct / 100;
   const dmgMul = Math.max(0, 1 + f.damagePct / 100);
   const melee = stats.melee;
   const ranged = stats.ranged;
@@ -344,9 +347,7 @@ export function effectivePlayerTuning(
 
   const out: PlayerTuning = {
     ...base,
-    moveSpeedWu:
-      base.moveSpeedWu *
-      Math.max(base.gearMinMoveSpeedMul, 1 + f.moveSpeedPct / 100),
+    moveSpeedWu: base.moveSpeedWu * (1 + f.moveSpeedPct / 100),
     maxHp: Math.max(
       1,
       Math.round((base.maxHp + f.maxHp) * Math.max(0, 1 + f.maxHpPct / 100)),

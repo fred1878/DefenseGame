@@ -152,7 +152,8 @@ export type PlayerPower = {
   meleeBest: boolean;
   /** Area of the melee swing (arc × reach²) in world units². */
   meleeAreaWu2: number;
-  /** Expected share of time a hit enemy is slowed or stunned (procs and talents). */
+  /** Expected share of time a hit enemy is slowed, stunned or knocked back
+   *  (procs, the bar's blasts and talents). */
   ccUptime: number;
   /** Average gear multiplier on the default spell bar's damaging spells. */
   spellMult: number;
@@ -236,7 +237,7 @@ function expectedProcs(stats: GearStats, hitsPerSec: number) {
  */
 function crowdControlUptime(
   abilities: TalentAbilities,
-  control: { slow: number; stun: number },
+  control: { slow: number; stun: number; knockback: number },
   hitsPerSec: number,
   model: PowerModel,
 ): number {
@@ -271,7 +272,9 @@ function crowdControlUptime(
     slow +=
       model.castMovingShare * continuous * (trail.slowPct / 100) * slowStrength;
   }
-  return Math.min(1, slow + stun);
+  // Knockback is neither a slow nor a stun: the talents that strengthen those
+  // do not touch it, so it is added last.
+  return Math.min(1, slow + stun + control.knockback);
 }
 
 const sector = (arcDeg: number, rangeWu: number) =>
@@ -361,10 +364,22 @@ export function autoCastRates(
 }
 
 /**
- * Damaging spells on one bar, plus the slow / stun uptime that bar's spells
- * apply. Uptime is weighted by the same still / moving cast shares as DPS, so
- * a frost bar's slows, roots and stuns are a control source for the talents
- * that strengthen or extend them.
+ * Control uptime one cast adds by pushing a blast's targets back: each target
+ * spends `knockbackWu / knockbackSpeedWu` seconds walking in again. A single
+ * target's push is not crowd control, so only area spells count.
+ */
+function blastKnockbackUptime(def: SpellDefinition, model: PowerModel) {
+  const push = def.knockbackWu ?? 0;
+  if (push <= 0 || spellAreaWu2(def) <= 0) return 0;
+  return push / model.knockbackSpeedWu;
+}
+
+/**
+ * Damaging spells on one bar, plus the slow / stun / knockback uptime that
+ * bar's spells apply. Uptime is weighted by the same still / moving cast
+ * shares as DPS, so a frost bar's slows, roots and stuns are a control source
+ * for the talents that strengthen or extend them, and a blast's knockback
+ * counts as the time its targets spend walking back in.
  */
 function spellBarPower(
   bar: readonly SpellId[],
@@ -373,10 +388,11 @@ function spellBarPower(
   model: PowerModel,
   controlRadiusMult: number,
   dotMult: number,
-): { spells: SpellPower[]; slow: number; stun: number } {
+): { spells: SpellPower[]; slow: number; stun: number; knockback: number } {
   const spells: SpellPower[] = [];
   let slow = 0;
   let stun = 0;
+  let knockback = 0;
   for (const id of bar) {
     const def = spellById(id);
     if (!def) continue;
@@ -392,6 +408,7 @@ function spellBarPower(
         (slowPct <= 1 ? slowPct : slowPct / 100);
       stun += rate * (((hit.stunMs ?? 0) + (hit.rootMs ?? 0)) / 1000);
     }
+    knockback += rate * blastKnockbackUptime(def, model);
     // Kindling raises only the burn part of a cast.
     const dot = ((hit?.dotDps ?? 0) * (hit?.dotMs ?? 0)) / 1000;
     const dmg = spellCastDamage(def) + dot * (dotMult - 1);
@@ -405,7 +422,7 @@ function spellBarPower(
       mult: gearSpellDamageMult(def),
     });
   }
-  return { spells, slow, stun };
+  return { spells, slow, stun, knockback };
 }
 
 /**
@@ -527,7 +544,11 @@ export function playerPower(
     (stillField ? 1 + (stillField.multiplier - 1) * model.castStillShare : 1);
   const ccUptime = crowdControlUptime(
     abilities,
-    { slow: procs.slow + barPower.slow, stun: procs.stun + barPower.stun },
+    {
+      slow: procs.slow + barPower.slow,
+      stun: procs.stun + barPower.stun,
+      knockback: barPower.knockback,
+    },
     hitsPerSec,
     model,
   );
