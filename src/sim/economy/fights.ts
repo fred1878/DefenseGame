@@ -1,6 +1,7 @@
 import type { SaveGame } from "../../core/save/saveTypes";
 import { talentBonus } from "../../talents/talentLogic";
 import {
+  consumableBoost,
   DEFAULT_POWER_MODEL,
   nightPressure,
   playerPower,
@@ -18,14 +19,7 @@ import type { NightDifficulty, SimData } from "./simData";
 
 /** Potions and bombs the save carries (the fight bot uses them all). */
 export function carriedBoost(data: SimData, save: SaveGame): ConsumableBoost {
-  const boost: ConsumableBoost = { healHp: 0, bombDamage: 0 };
-  for (const [id, count] of Object.entries(save.consumables)) {
-    const def = data.consumables.items[id];
-    if (!def || !(count > 0)) continue;
-    if (def.kind === "heal") boost.healHp += (def.healHp ?? 0) * count;
-    else boost.bombDamage += (def.bomb?.damage ?? 0) * count;
-  }
-  return boost;
+  return consumableBoost(data.consumables.items, save.consumables);
 }
 
 /** The night a save starts (clamped to the last defined night). */
