@@ -34,4 +34,32 @@ describe("structureReport", () => {
       "Breach decision per enemy",
     );
   });
+
+  it("an enemy that cannot hit walls never breaks one; no grunt means no summary line", () => {
+    const enemies = raw.enemies as Record<
+      string,
+      { combat?: { wall?: unknown } }
+    >;
+    const base = structuredClone(enemies.grunt!);
+    (base.combat!.wall as { damage: number }).damage = 0;
+    const odd = { ...raw, enemies: { harmless: base } } as typeof raw;
+    const [row] = breachRows(odd, data.structures);
+    expect(row?.dps).toBe(0);
+    expect(row?.breakSec).toEqual([
+      Number.POSITIVE_INFINITY,
+      Number.POSITIVE_INFINITY,
+      Number.POSITIVE_INFINITY,
+    ]);
+    const text = structureReportText(data, odd);
+    expect(text).toContain("inf");
+    expect(text).not.toContain("Three grunts");
+  });
+
+  it("nights with no HP report a zero kill share", () => {
+    const empty = {
+      ...data,
+      nights: data.nights.map((n) => ({ ...n, totalHp: 0 })),
+    };
+    expect(powerRows(empty).every((r) => r.killSharePct === 0)).toBe(true);
+  });
 });

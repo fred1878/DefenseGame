@@ -8,7 +8,10 @@ import {
   type DefenseSceneE2eHost,
 } from "./defense/DefenseSceneE2EHost";
 import { registerDefenseSceneE2eHostFactory } from "./defense/defenseSceneE2eHook";
-import { getDataStore } from "../core/registryKeys";
+import { getDataStore, peekSave, setSave } from "../core/registryKeys";
+import { readLayoutPick } from "../core/defenseLayoutPick";
+import { createLayout } from "../structures/layouts";
+import { getStructuresConfig } from "../structures/structuresConfig";
 import { isTownReachableReady } from "./loading/GameAssetLoader";
 import { setShowTouchInput, showHitboxes } from "../debug/DebugState";
 import { interactiveObjectScreenRect } from "../ui/touch/touchButton";
@@ -177,6 +180,40 @@ describe("Setup scenes + DebugMenu (real Phaser)", () => {
     h().tap(close.x, close.y);
     h().step(3);
     expect(h().game.scene.isActive(PLANNER)).toBe(false);
+  });
+
+  it("the layout picker on the wave planner cycles Current -> saved layouts -> Current", async () => {
+    const save = peekSave(town.registry)!;
+    const cfg = getStructuresConfig();
+    const made = createLayout(
+      cfg,
+      { ...save, buildings: { ...save.buildings, yard: 1 } },
+      "Maze",
+      [],
+    );
+    setSave(town.registry, made.save);
+    tapTown(h(), town, "town-building-town_special_plague_clinic");
+    const setup = await waitForScene<WavePlannerSetupScene>(h(), PLANNER);
+    const tapPicker = () => {
+      const t = setup.e2eGetUiTapTargets()["wave-planner-layout"];
+      if (!t) throw new Error("no layout picker");
+      h().tap(t.x, t.y);
+      h().step(1);
+    };
+    tapPicker();
+    expect(readLayoutPick(town.registry, peekSave(town.registry))).toEqual({
+      kind: "saved",
+      id: made.save.defense.layouts[0]?.id,
+    });
+    tapPicker();
+    expect(readLayoutPick(town.registry, peekSave(town.registry))).toEqual({
+      kind: "base",
+    });
+    const close = setup.e2eGetUiTapTargets()["wave-planner-close"];
+    if (!close) throw new Error("no wave-planner-close");
+    h().tap(close.x, close.y);
+    h().step(3);
+    setSave(town.registry, save);
   });
 
   it("DebugMenu from Town: every toggle / segment / info button responds", async () => {
