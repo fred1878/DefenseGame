@@ -640,7 +640,7 @@ npm run sim:economy -- --overrides docs/sim-presets/pre-shop-upgrades.json --out
 npm run sim:economy -- --out sim-output/after
 ```
 
-## Fixed-seed bands and CI
+## Fixed-seed bands
 
 `docs/sim-baselines/economy.json` stores the headline numbers of a known seed
 (60 runs, seed 1): finish %, nights played, losses, gold earned / sold, spend
@@ -662,12 +662,11 @@ meant, and move on. Tests of game behaviour that must not drift belong in the
 normal suite instead.
 
 `npm run sim:bands` exits 1 when a metric leaves its tolerance and prints
-every drift (the per-metric tolerances are in `bands.ts`). CI runs it in
-parallel with `verify` as a **non-blocking** job (`continue-on-error`) and
-uploads `sim-output/bands/`; inspect the report and the drift list rather than
-treating it as a gate. Bands are per strategy, so a change that only touches
-one strategy still shows up with its own name. Once the bands have been quiet
-for a while, the job can be made blocking.
+every drift (the per-metric tolerances are in `bands.ts`). **No workflow runs
+it (or any other sim script):** the sim is opt-in and only runs when someone
+explicitly asks for a balance check. Run it locally, then inspect the report
+and the drift list rather than treating it as a gate. Bands are per strategy,
+so a change that only touches one strategy still shows up with its own name.
 
 ## Tuning workflow
 
