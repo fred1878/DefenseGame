@@ -80,6 +80,38 @@ describe("normalizeItems", () => {
     expect(mismatched).toThrow(ConfigLoadError);
   });
 
+  it("parses affix families and rejects a dangling one", () => {
+    const withFamily = withPatch((r) => {
+      r.families = {
+        frost: {
+          label: "Frostbound",
+          bonuses: [{ pieces: 2, modifiers: [{ stat: "armour", value: 5 }] }],
+        },
+      };
+      (r.affixes as Record<string, Record<string, unknown>>).tough!.family =
+        "frost";
+    });
+    const c = normalizeItems(withFamily);
+    expect(c.families.frost!.label).toBe("Frostbound");
+    expect(c.families.frost!.bonuses[0]!.pieces).toBe(2);
+    expect(c.affixes.tough!.family).toBe("frost");
+
+    const dangling = withPatch((r) => {
+      (r.affixes as Record<string, Record<string, unknown>>).tough!.family =
+        "ghost";
+    });
+    expect(() => normalizeItems(dangling)).toThrow(ConfigLoadError);
+  });
+
+  it("validates authored set membership both ways", () => {
+    const dangling = withPatch((r) => {
+      r.sets = {
+        north: { name: "Wall of the North", members: ["ghost"], bonuses: [] },
+      };
+    });
+    expect(() => normalizeItems(dangling)).toThrow(ConfigLoadError);
+  });
+
   it("parses affix pools, triggers and mechanic effects", () => {
     const c = normalizeItems(
       withPatch((r) => {

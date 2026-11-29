@@ -222,6 +222,30 @@ this pass.
 - Crit affixes: "Precise" (+% crit chance) and "of Ruin" (+% crit damage). They
   raise the same stats `player.json` carries and cap with them (see §5).
 
+### Families and authored sets
+
+Two threshold systems, both derived from the equipped gear every time stats are
+summed — nothing about a set is stored in the save.
+
+- **Families (pseudo-sets).** An affix may carry `family`. Each equipped affix
+  with that family counts one piece (two frost affixes on one item count two),
+  and `items.json` `families.<id>.bonuses` lists what `pieces` 2 and 3 grant.
+  Shipped: `frost` (Frostbound — +8% frost damage at 2, a hit ignored every 6s
+  at 3) and `embers` (Emberwake — +8% fire damage at 2, attackers take 5 damage
+  at 3).
+- **Authored sets.** A unique may carry `setId`; `items.json` `sets.<id>` names
+  the members and the bonuses. Pieces count once per equipped item, because each
+  member is a specific unique. Shipped: `wall_of_the_north` (Stonebound Plate,
+  Bulwark Plate, Heart of the Wall — +6 armour at 2, wallbond reaching 100wu
+  further at 3). Boot validates both directions, so a member that does not carry
+  the `setId` (or an affix naming a family with no row) fails to load.
+- **Application.** Threshold modifiers are added before `statCaps`, so a set can
+  never bypass a cap, and its mechanics merge with the same `mergeMechanics`
+  path as item rows. Stacking rows are sourced `set:<id>`, so a set stacks once
+  rather than once per piece.
+- **Text.** The item detail lists `Frostbound 2/3 · next: …` for active families
+  and sets, the focused item's own first.
+
 ## 5. Stat caps
 
 Caps are applied to the summed gear stats before `player.json`'s own base

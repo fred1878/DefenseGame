@@ -211,9 +211,39 @@ export function createCard(
   return card;
 }
 
-const DETAIL_LINES = 6;
+const DETAIL_LINES = 10;
 const DETAIL_ROWS = 8;
 const DETAIL_PILLS = 6;
+/** Row pitch for the detail lines: roomy by default, tighter when a roll is wide. */
+const LINE_PITCH = 22;
+const LINE_MIN_PITCH = 16;
+/** Room kept under the lines for the compare title and its first rows. */
+const COMPARE_RESERVE = 46;
+
+export type DetailLineFit = {
+  /** Vertical step between lines, in px. */
+  pitch: number;
+  /** How many lines are drawn; below the request only for absurd roll counts. */
+  shown: number;
+};
+
+/**
+ * How many of an item's text lines fit above the compare block. A five-affix
+ * epic (or a plate base plus five affixes) is eight lines, which needs the
+ * tighter pitch; the compare rows give up their room first, never the item.
+ */
+export function fitDetailLines(count: number, area: number): DetailLineFit {
+  const cap = Math.min(count, DETAIL_LINES);
+  if (cap <= 0) return { pitch: LINE_PITCH, shown: 0 };
+  // Six lines read better at the roomy pitch; anything wider earns its space.
+  const reserve = cap <= 6 ? COMPARE_RESERVE : 0;
+  const usable = Math.max(0, area - reserve);
+  const pitch = Math.max(
+    LINE_MIN_PITCH,
+    Math.min(LINE_PITCH, Math.floor(usable / cap)),
+  );
+  return { pitch, shown: Math.min(cap, Math.floor(usable / pitch)) };
+}
 
 export type DetailBox = {
   show(d: DetailView | null, hint: string): void;
@@ -424,7 +454,9 @@ export function createDetailBox(
       } else {
         y = top + 74;
       }
-      d.lines.slice(0, DETAIL_LINES).forEach((line, i) => {
+      // The item's own lines win the space; the compare block takes what is left.
+      const lineFit = fitDetailLines(d.lines.length, limit - y);
+      d.lines.slice(0, lineFit.shown).forEach((line, i) => {
         if (y + 10 > limit) return;
         const l = lines[i]!;
         l.icon?.setPosition(32, y).setVisible(true);
@@ -452,14 +484,20 @@ export function createDetailBox(
           if (t.text !== seg.text) break;
         }
         l.tag.setPosition(508, y).setText(line.tag).setVisible(!!line.tag);
-        y += 22;
+        y += lineFit.pitch;
       });
-      if (d.info.length) {
+      // A roll too wide for the box says so instead of dropping lines silently.
+      const hidden = d.lines.length - lineFit.shown;
+      const notes =
+        hidden > 0
+          ? [...d.info, `+${hidden} more in the expanded card`]
+          : d.info;
+      if (notes.length) {
         info
           .setPosition(32, y - 6)
-          .setText(d.info.join("\n"))
+          .setText(notes.join("\n"))
           .setVisible(true);
-        y += (info.height || d.info.length * 20) + 4;
+        y += (info.height || notes.length * 20) + 4;
       }
       if (!d.compareTitle || y + 40 > limit) return;
       y += 4;

@@ -30,8 +30,11 @@ import {
   type MeleeWeaponProfile,
   type OnHitProc,
   type RangedWeaponProfile,
+  type FamilyDef,
   type RarityDef,
   type RarityId,
+  type SetBonus,
+  type SetDef,
   type StatModifier,
   type SubtypeDef,
   type SubtypeId,
@@ -167,6 +170,17 @@ export const ITEMS_AFFIX_BOOT_KEYS = [
   "trigger",
   "mechanic",
   "requires",
+  "family",
+] as const;
+/** Documented `items.json` family / authored-set fields. */
+export const ITEMS_SET_DOC_KEYS = [
+  "families",
+  "sets",
+  "bonuses",
+  "pieces",
+  "members",
+  "family",
+  "setId",
 ] as const;
 /** Documented (optional) `items.json` `generation.pools` keys. */
 export const ITEMS_POOL_DOC_KEYS = [
@@ -626,6 +640,9 @@ function normalizeAffix(id: string, raw: unknown): AffixDef {
     pool,
     trigger,
     ...(requires ? { requires } : {}),
+    ...(row.family === undefined
+      ? {}
+      : { family: requireString(row.family, `${path}.family`) }),
     tiers,
     effect: normalizeAffixEffect(row.effect, `${path}.effect`, trigger),
   };
@@ -794,8 +811,76 @@ function normalizeUnique(
       row.active === undefined
         ? null
         : normalizeActiveAbility(row.active, `${path}.active`),
+    ...(row.setId === undefined
+      ? {}
+      : { setId: requireString(row.setId, `${path}.setId`) }),
     note: typeof row.note === "string" ? row.note : "",
   };
+}
+
+/** Threshold bonuses shared by families and authored sets. */
+function normalizeSetBonuses(raw: unknown, path: string): SetBonus[] {
+  if (raw === undefined) return [];
+  const rows = requireArray(raw, path).map((entry, i) => {
+    const rowPath = `${path}[${i}]`;
+    const row = requireRecord(entry, rowPath);
+    const pieces = requireFiniteNumber(row.pieces, `${rowPath}.pieces`);
+    if (pieces < 1 || !Number.isInteger(pieces)) {
+      throw new ConfigLoadError(`${rowPath}.pieces must be a positive integer`);
+    }
+    return {
+      pieces,
+      ...(row.label === undefined
+        ? {}
+        : { label: requireString(row.label, `${rowPath}.label`) }),
+      ...(row.modifiers === undefined
+        ? {}
+        : {
+            modifiers: normalizeModifierList(
+              row.modifiers,
+              `${rowPath}.modifiers`,
+            ),
+          }),
+      ...(row.mechanics === undefined
+        ? {}
+        : {
+            mechanics: requireArray(row.mechanics, `${rowPath}.mechanics`).map(
+              (m, j) => normalizeGearMechanic(m, `${rowPath}.mechanics[${j}]`),
+            ),
+          }),
+    } satisfies SetBonus;
+  });
+  rows.sort((a, b) => a.pieces - b.pieces);
+  return rows;
+}
+
+function normalizeFamilies(raw: unknown): Record<string, FamilyDef> {
+  if (raw === undefined) return {};
+  return mapRecord(raw, "items.families", (id, value) => {
+    const path = `items.families.${id}`;
+    const row = requireRecord(value, path);
+    return {
+      id,
+      label: requireString(row.label, `${path}.label`),
+      bonuses: normalizeSetBonuses(row.bonuses, `${path}.bonuses`),
+    };
+  });
+}
+
+function normalizeSets(raw: unknown): Record<string, SetDef> {
+  if (raw === undefined) return {};
+  return mapRecord(raw, "items.sets", (id, value) => {
+    const path = `items.sets.${id}`;
+    const row = requireRecord(value, path);
+    return {
+      id,
+      name: requireString(row.name, `${path}.name`),
+      members: requireArray(row.members, `${path}.members`).map((m, i) =>
+        requireString(m, `${path}.members[${i}]`),
+      ),
+      bonuses: normalizeSetBonuses(row.bonuses, `${path}.bonuses`),
+    };
+  });
 }
 
 function normalizeUniqueChance(
@@ -936,6 +1021,46 @@ export function normalizeItems(raw: unknown): GearCatalog {
   const uniques = mapRecord(root.uniques, "items.uniques", (id, v) =>
     normalizeUnique(id, v, bases),
   );
+  const families = normalizeFamilies(root.families);
+  const sets = normalizeSets(root.sets);
+  // References are validated both ways, so a typo'd family or set is a boot
+  // error instead of a bonus that silently never fires.
+  for (const a of Object.values(affixes)) {
+    if (a.family !== undefined && !families[a.family]) {
+      throw new ConfigLoadError(
+        `items.affixes.${a.id}.family: unknown family "${a.family}"`,
+      );
+    }
+  }
+  for (const u of Object.values(uniques)) {
+    if (u.setId === undefined) continue;
+    const set = sets[u.setId];
+    if (!set) {
+      throw new ConfigLoadError(
+        `items.uniques.${u.id}.setId: unknown set "${u.setId}"`,
+      );
+    }
+    if (!set.members.includes(u.id)) {
+      throw new ConfigLoadError(
+        `items.uniques.${u.id}.setId: "${u.setId}" does not list this unique`,
+      );
+    }
+  }
+  for (const set of Object.values(sets)) {
+    for (const member of set.members) {
+      const unique = uniques[member];
+      if (!unique) {
+        throw new ConfigLoadError(
+          `items.sets.${set.id}.members: unknown unique "${member}"`,
+        );
+      }
+      if (unique.setId !== set.id) {
+        throw new ConfigLoadError(
+          `items.sets.${set.id}.members: "${member}" does not carry setId "${set.id}"`,
+        );
+      }
+    }
+  }
   return {
     armourHalfReductionAt: requireFiniteNumber(
       armour.halfReductionAt,
@@ -966,6 +1091,8 @@ export function normalizeItems(raw: unknown): GearCatalog {
     },
     rarities,
     subtypes,
+    families,
+    sets,
     bases,
     affixes,
     uniques,
