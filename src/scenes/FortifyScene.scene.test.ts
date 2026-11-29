@@ -94,6 +94,32 @@ describe("FortifyScene (real Phaser)", () => {
     expect(peekSave(town.registry)?.defense.structures).toHaveLength(1);
   });
 
+  it("marks unbuildable tiles and shows a red ghost with the reason over them", () => {
+    // Palisade still armed from the previous test.
+    expect(fortify.e2eState().armed).toBe("palisade");
+    expect(fortify.e2eState().blockedTiles).toBeGreaterThan(0);
+    const rock = [...rockReservedTiles()].find((k) => {
+      const y = Math.floor(k / 1000);
+      return y >= 2 && y <= 9;
+    })!;
+    fortify.e2eHoverTile(rock % 1000, Math.floor(rock / 1000));
+    expect(fortify.e2eState().ghost).toMatchObject({
+      problem: "rock",
+      label: "Blocked by a rock",
+    });
+    const free = freeTileOnRow(6, [fortify.e2eState().structures[0]!.tileX]);
+    fortify.e2eHoverTile(free, 6);
+    expect(fortify.e2eState().ghost).toMatchObject({
+      tileX: free,
+      tileY: 6,
+      problem: null,
+      label: null,
+    });
+    // A refused tap keeps the ghost on the tile it aimed at (touch has no hover).
+    fortify.e2eTapTile(rock % 1000, Math.floor(rock / 1000));
+    expect(fortify.e2eState().ghost?.problem).toBe("rock");
+  });
+
   it("refuses a tile outside the band and keeps gold", () => {
     const before = fortify.e2eState().gold;
     fortify.e2eTapTile(

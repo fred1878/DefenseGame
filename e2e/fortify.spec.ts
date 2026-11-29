@@ -34,6 +34,22 @@ test.describe("Fortify (Gravewright's Yard)", () => {
       .toBe(2);
 
     await tapGameButton(page, "palette:palisade");
+    // Unbuildable ground is marked, and the ghost explains a blocked tile
+    // (the rock at tile 4,8 reserves 3-5 x 7-9).
+    const fortify = () =>
+      page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.fortifyState());
+    expect((await fortify())?.blockedTiles).toBeGreaterThan(0);
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.fortifyHoverTile(5, 7),
+    );
+    expect((await fortify())?.ghost).toMatchObject({
+      problem: "rock",
+      label: "Blocked by a rock",
+    });
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.fortifyHoverTile(1, 6),
+    );
+    expect((await fortify())?.ghost).toMatchObject({ problem: null });
     for (const tx of [1, 2, 3, 6, 7]) {
       await page.evaluate(
         (x) => window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(x, 8),

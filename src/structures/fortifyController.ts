@@ -5,7 +5,9 @@ import {
   isTypeUnlocked,
   type PlacementError,
   type PlacementRules,
+  placementMap,
   structureCap,
+  terrainPlacementMap,
   validatePlacement,
 } from "./placement";
 import {
@@ -109,15 +111,58 @@ export class FortifyController {
     return probe === null ? "free" : "blocked";
   }
 
-  /** Why the armed type cannot go on this tile right now (null: it can). */
+  /** Tiles the map forbids (band, rocks, hero clearing), row-major. */
+  terrainMap(): (PlacementError | null)[] {
+    return terrainPlacementMap(this.cfg, this.rules());
+  }
+
+  /**
+   * What a tap would place right now: the armed type on the whole layout, or
+   * the structure being moved against everything else. Null when neither.
+   */
+  private placing(): {
+    typeId: StructureTypeId;
+    existing: readonly PlacedStructure[];
+  } | null {
+    const all = this.save.defense.structures;
+    if (this.movingUid) {
+      const moving = all.find((s) => s.uid === this.movingUid);
+      if (moving) {
+        return {
+          typeId: moving.typeId,
+          existing: all.filter((s) => s.uid !== this.movingUid),
+        };
+      }
+    }
+    return this.armedType ? { typeId: this.armedType, existing: all } : null;
+  }
+
+  /** Verdict per anchor tile for what is being placed (null: nothing armed or moving). */
+  placementMap(): (PlacementError | null)[] | null {
+    const p = this.placing();
+    return p
+      ? placementMap(this.cfg, this.rules(), p.existing, p.typeId)
+      : null;
+  }
+
+  /** Why the armed (or moving) type cannot go on this tile right now (null: it can). */
   placementProblem(tileX: number, tileY: number): PlacementError | null {
-    if (!this.armedType) return null;
-    return validatePlacement(
-      this.cfg,
-      this.rules(),
-      this.save.defense.structures,
-      { typeId: this.armedType, tileX, tileY, level: 1 },
-    );
+    const p = this.placing();
+    if (!p) return null;
+    return validatePlacement(this.cfg, this.rules(), p.existing, {
+      typeId: p.typeId,
+      tileX,
+      tileY,
+      level: 1,
+    });
+  }
+
+  /** Footprint size of what is being placed (for the hover ghost). */
+  placingSize(): { w: number; h: number } | null {
+    const p = this.placing();
+    if (!p) return null;
+    const def = this.cfg.types[p.typeId];
+    return { w: def.w, h: def.h };
   }
 
   armType(typeId: StructureTypeId | null): void {

@@ -265,4 +265,23 @@ describe("FortifyController refusals and idle getters", () => {
     c.select("zz");
     expect(c.tap(x, 6)).toMatchObject({ kind: "deselected" });
   });
+
+  it("placementMap follows the armed type, and a moving structure ignores its own tiles", () => {
+    const c = new FortifyController(cfg(), saveWith(1, 100), () => {});
+    const cols = defenseFieldTiles().cols;
+    expect(c.placementMap()).toBeNull();
+    const [a, b] = freeTiles(6, 2) as [number, number];
+    c.armType("palisade");
+    c.tap(a, 6);
+    const map = c.placementMap()!;
+    expect(map[6 * cols + a]).toBe("overlap");
+    expect(map[6 * cols + b]).toBeNull();
+    expect(c.terrainMap()[6 * cols + a]).toBeNull();
+    c.armType(null);
+    c.tap(a, 6);
+    expect(c.startMove()).toBe(true);
+    expect(c.placementMap()![6 * cols + a]).toBeNull(); // its own tile is free to it
+    expect(c.placementProblem(b, 6)).toBeNull();
+    expect(c.placingSize()).toEqual({ w: 1, h: 1 });
+  });
 });

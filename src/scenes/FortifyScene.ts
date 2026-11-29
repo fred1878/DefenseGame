@@ -56,6 +56,12 @@ import {
   type StructureTypeId,
 } from "../structures/structureTypes";
 import { getStructuresConfig } from "../structures/structuresConfig";
+import {
+  type PlacementError,
+  placementErrorText,
+} from "../structures/placement";
+import { DgKit } from "../ui/gearPanel/dgPanelKit";
+import { DG_THEME } from "../ui/theme/dgTheme";
 import { reportFatal } from "../ui/panels/FatalErrorPanel";
 import {
   ensureTownReachableReady,
@@ -67,6 +73,12 @@ import {
   worldToFieldTile,
 } from "./fortify/fortifyGeometry";
 import { FortifyLayoutsPanel } from "./fortify/FortifyLayoutsPanel";
+import {
+  type OverlayTile,
+  overlayTiles,
+  paintOverlayTile,
+  strokeBlockedRegions,
+} from "./fortify/fortifyOverlay";
 import { FortifyRenamePanel } from "./fortify/FortifyRenamePanel";
 import {
   FortifyUi,
@@ -118,6 +130,14 @@ export class FortifyScene extends Phaser.Scene {
   private hint = "";
   private zoom = 1;
   private previewTile: { tileX: number; tileY: number } | null = null;
+  /**
+   * Tile the placement ghost sits on: the hovered tile (mouse), or the tile
+   * of a refused tap (touch), so the reason shows where the player aimed.
+   */
+  private ghostTile: { tileX: number; tileY: number } | null = null;
+  private ghostLabel: Phaser.GameObjects.Text | null = null;
+  /** Overlay kinds from the last draw (e2e). */
+  private lastOverlay: OverlayTile[] = [];
   private dragFrom: { x: number; y: number; scrollY: number } | null = null;
   private dragging = false;
 
@@ -202,6 +222,19 @@ export class FortifyScene extends Phaser.Scene {
     }
     this.overlay = this.add.graphics().setDepth(20);
     this.worldLayer.add(this.overlay);
+    const labelRoot = this.add.container(0, 0).setDepth(21);
+    this.worldLayer.add(labelRoot);
+    this.ghostLabel = new DgKit(this, labelRoot)
+      .text(0, 0, "", {
+        size: Math.round(15 / this.zoom),
+        bold: true,
+        color: DG_THEME.textPrimary,
+        originX: 0.5,
+        originY: 1,
+      })
+      .setBackgroundColor("#1a0d0dE6")
+      .setPadding(8, 4, 8, 4)
+      .setVisible(false);
     // Runs after the pressed objects' own pointerdown, before any release.
     this.input.on("pointerdown", () => {
       this.downLayer = this.activeLayer();
@@ -296,6 +329,7 @@ export class FortifyScene extends Phaser.Scene {
     for (const art of this.art.values()) art.destroy();
     this.art.clear();
     this.previewTile = null;
+    this.ghostTile = null;
     this.ctl = this.makeController();
     this.hint = this.defaultHint();
     this.refresh();
@@ -572,17 +606,10 @@ export class FortifyScene extends Phaser.Scene {
 
   private onMove(p: Phaser.Input.Pointer): void {
     const from = this.dragFrom;
-    if (!p.isDown && this.ctl.armedType) {
-      // Mouse hover: the range preview follows the pointer for an armed turret.
+    if (!p.isDown && (this.ctl.armedType || this.ctl.movingUid)) {
+      // Mouse hover: the ghost (and a turret's range) follow the pointer.
       const world = p.positionToCamera(this.worldCam) as Phaser.Math.Vector2;
-      const t = worldToFieldTile(world.x, world.y, this.registry);
-      if (
-        t.tileX !== this.previewTile?.tileX ||
-        t.tileY !== this.previewTile?.tileY
-      ) {
-        this.previewTile = t;
-        this.drawOverlay();
-      }
+      this.hoverTile(worldToFieldTile(world.x, world.y, this.registry));
     }
     if (!from || !p.isDown) return;
     const dy = p.y - from.y;
@@ -612,13 +639,29 @@ export class FortifyScene extends Phaser.Scene {
     if (tileX < 0 || tileY < 0 || tileX >= cols || tileY >= rows) return;
     this.previewTile = { tileX, tileY };
     const out = this.ctl.tap(tileX, tileY);
+    // A refused placement keeps a red ghost and its reason on the tile.
+    this.ghostTile = out.kind === "refused" ? { tileX, tileY } : null;
     this.hint = out.message || this.defaultHint();
     this.refresh();
+  }
+
+  /** Pointer hover while placing: move the ghost (and range preview) to this tile. */
+  private hoverTile(t: { tileX: number; tileY: number }): void {
+    if (
+      t.tileX === this.ghostTile?.tileX &&
+      t.tileY === this.ghostTile?.tileY
+    ) {
+      return;
+    }
+    this.previewTile = t;
+    this.ghostTile = t;
+    this.drawOverlay();
   }
 
   private arm(typeId: StructureTypeId | null): void {
     this.ctl.armType(typeId);
     this.previewTile = null;
+    this.ghostTile = null;
     this.hint = typeId
       ? `Tap a free tile to build · ${structureBuildCost(getStructuresConfig(), typeId)}g`
       : this.defaultHint();
@@ -713,6 +756,11 @@ export class FortifyScene extends Phaser.Scene {
     };
   }
 
+  /** Mouse hover over a field tile while placing (e2e). */
+  e2eHoverTile(tileX: number, tileY: number): void {
+    this.hoverTile({ tileX, tileY });
+  }
+
   private sandboxName(): { name: string } | null {
     if (this.sandboxId === null) return null;
     const layout = findLayout(this.realSave, this.sandboxId);
@@ -795,25 +843,30 @@ export class FortifyScene extends Phaser.Scene {
     const step = defenseGroundTileStep(reg);
     const { cols, rows } = defenseFieldTiles();
     const band = this.ctl.band();
+    const placing = this.ctl.placementMap();
+    const tiles = overlayTiles(
+      this.ctl.terrainMap(),
+      placing,
+      (i) => this.ctl.structureAt(i % cols, Math.floor(i / cols)) !== undefined,
+    );
+    this.lastOverlay = tiles;
+    const corner = (tx: number, ty: number) => {
+      const c = defenseTileCenter(tx, ty, reg);
+      return { left: c.x - step / 2, top: c.y - step / 2 };
+    };
     g.clear();
     for (let ty = 0; ty < rows; ty++) {
       for (let tx = 0; tx < cols; tx++) {
-        const c = defenseTileCenter(tx, ty, reg);
-        const left = c.x - step / 2;
-        const top = c.y - step / 2;
-        const inBand = ty >= band.rowMin && ty <= band.rowMax;
-        if (!inBand) {
-          g.fillStyle(0x000000, 0.5);
-          g.fillRect(left, top, step, step);
-          continue;
-        }
-        const state = this.ctl.tileState(tx, ty);
-        if (state === "free") g.fillStyle(BAND_FREE, 0.1);
-        else if (state === "blocked") g.fillStyle(BAND_BLOCKED, 0.16);
-        else continue;
-        g.fillRect(left, top, step, step);
+        const { left, top } = corner(tx, ty);
+        paintOverlayTile(g, tiles[ty * cols + tx]!, left, top, step, {
+          free: BAND_FREE,
+          blocked: BAND_BLOCKED,
+          armed: placing !== null,
+        });
       }
     }
+    // One outline per forbidden region (rock halo, hero clearing).
+    strokeBlockedRegions(g, tiles, cols, BAND_BLOCKED, corner, step);
     g.lineStyle(1, 0xffffff, 0.12);
     for (let ty = band.rowMin; ty <= band.rowMax + 1; ty++) {
       const y = defenseTileCenter(0, ty, reg).y - step / 2;
@@ -838,6 +891,52 @@ export class FortifyScene extends Phaser.Scene {
       g.strokeRect(r.x - r.w / 2, r.y - r.h / 2, r.w, r.h);
     }
     this.drawRangePreview(g);
+    this.drawGhost(g);
+  }
+
+  /** What a tap on the ghost tile would do: null when it would build there. */
+  private ghostVerdict(): PlacementError | null {
+    const t = this.ghostTile;
+    return t ? this.ctl.placementProblem(t.tileX, t.tileY) : null;
+  }
+
+  /**
+   * The armed (or moving) footprint at the ghost tile: green when a tap would
+   * build there, red with the refusal reason above it otherwise.
+   */
+  private drawGhost(g: Phaser.GameObjects.Graphics): void {
+    const label = this.ghostLabel;
+    const size = this.ctl.placingSize();
+    const t = this.ghostTile;
+    const { cols, rows } = defenseFieldTiles();
+    const inField =
+      t && t.tileX >= 0 && t.tileY >= 0 && t.tileX < cols && t.tileY < rows;
+    if (!size || !t || !inField) {
+      label?.setVisible(false);
+      return;
+    }
+    const reg = this.registry;
+    const step = defenseGroundTileStep(reg);
+    const c = defenseTileCenter(t.tileX, t.tileY, reg);
+    const left = c.x - step / 2;
+    const top = c.y - step / 2;
+    const w = step * size.w;
+    const h = step * size.h;
+    const problem = this.ghostVerdict();
+    const color = problem ? BAND_BLOCKED : BAND_FREE;
+    g.fillStyle(color, problem ? 0.4 : 0.3);
+    g.fillRect(left, top, w, h);
+    g.lineStyle(3, color, 0.95);
+    g.strokeRect(left, top, w, h);
+    if (!label) return;
+    if (!problem) {
+      label.setVisible(false);
+      return;
+    }
+    label
+      .setText(placementErrorText(problem))
+      .setPosition(left + w / 2, top - 4)
+      .setVisible(true);
   }
 
   /** Turret reach: the selected turret, or the armed type at the last tile the pointer touched. */
@@ -904,6 +1003,15 @@ export class FortifyScene extends Phaser.Scene {
     armed: StructureTypeId | null;
     selected: string | null;
     hint: string;
+    /** Tiles drawn as unbuildable map ground (rocks, hero clearing). */
+    blockedTiles: number;
+    /** The placement ghost: where it is, and the refusal it shows (null: valid). */
+    ghost: {
+      tileX: number;
+      tileY: number;
+      problem: PlacementError | null;
+      label: string | null;
+    } | null;
   } {
     return {
       gold: this.ctl.save.gold,
@@ -912,6 +1020,15 @@ export class FortifyScene extends Phaser.Scene {
       armed: this.ctl.armedType,
       selected: this.ctl.selectedUid,
       hint: this.hint,
+      blockedTiles: this.lastOverlay.filter((k) => k === "blocked").length,
+      ghost:
+        this.ghostTile && this.ctl.placingSize()
+          ? {
+              ...this.ghostTile,
+              problem: this.ghostVerdict(),
+              label: this.ghostLabel?.visible ? this.ghostLabel.text : null,
+            }
+          : null,
     };
   }
 
