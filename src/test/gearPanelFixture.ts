@@ -18,6 +18,7 @@ import type { GearCatalog, ItemInstance } from "../gear/gearTypes";
 import type { LootConfig } from "../gear/loot";
 import type { ShopContext, ShopId, ShopsConfig } from "../gear/shops";
 import type { GearPanelContext } from "../ui/gearPanel/gearPanelLogic";
+import { shopConsumablesRaw, shopLootRaw } from "./shopConfigFixture";
 
 /** Small `items.json` with one base per panel-relevant type. */
 function panelItemsRaw(): Record<string, unknown> {
@@ -179,82 +180,11 @@ function panelItemsRaw(): Record<string, unknown> {
 
 export const panelCatalog: GearCatalog = normalizeItems(panelItemsRaw());
 
-/** Potions and bombs referenced by the shop / panel fixtures. */
-function panelConsumablesRaw(): Record<string, unknown> {
-  return {
-    items: {
-      minor_healing_potion: {
-        name: "Minor Healing Potion",
-        kind: "heal",
-        price: 15,
-        maxStack: 5,
-        cooldownMs: 1000,
-        healHp: 30,
-      },
-      fire_bomb: {
-        name: "Fire Bomb",
-        kind: "bomb",
-        price: 18,
-        maxStack: 5,
-        cooldownMs: 1500,
-        bomb: {
-          damage: 40,
-          radiusWu: 80,
-          rangeWu: 300,
-          flavor: "fire",
-          knockbackWu: 100,
-          throwMs: 250,
-          projectile: "spellArcBomb",
-          blast: "spellFireNova",
-          dotDps: 3,
-          dotMs: 2000,
-        },
-      },
-      frost_bomb: {
-        name: "Frost Bomb",
-        kind: "bomb",
-        price: 18,
-        maxStack: 5,
-        cooldownMs: 1500,
-        bomb: {
-          damage: 30,
-          radiusWu: 90,
-          rangeWu: 300,
-          flavor: "frost",
-          knockbackWu: 50,
-          throwMs: 250,
-          projectile: "spellIceBolt",
-          blast: "spellBlizzard",
-          slowPct: 40,
-          slowMs: 2000,
-        },
-      },
-      healing_potion: {
-        name: "Healing Potion",
-        kind: "heal",
-        price: 30,
-        maxStack: 5,
-        cooldownMs: 1000,
-        healHp: 70,
-      },
-    },
-  };
-}
-
 export const panelConsumables: ConsumablesConfig = normalizeConsumables(
-  panelConsumablesRaw(),
+  shopConsumablesRaw(),
 );
 
-function panelLootRaw(): Record<string, unknown> {
-  return {
-    inventoryCapacity: 12,
-    sellBackPct: 40,
-    lostNightGoldPct: 20,
-    tables: {},
-  };
-}
-
-export const panelLoot: LootConfig = normalizeLoot(panelLootRaw());
+export const panelLoot: LootConfig = normalizeLoot(shopLootRaw());
 
 /** Trader / blacksmith rules: three upgrade levels each, fixture-only numbers. */
 function panelShopsRaw(): Record<string, unknown> {
