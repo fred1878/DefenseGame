@@ -1,5 +1,6 @@
 import {
   applyDamage,
+  MELEE_HIT_FLAVOR,
   STRUCTURE_DAMAGE_SOURCE,
 } from "../combat/rules/DamageSystem";
 import { playerTuning } from "../config/player";
@@ -36,7 +37,6 @@ import {
   slowAoeRadiusMult,
   talentCombatAbilities,
 } from "../talents/talentCombat";
-import { applyDamage, MELEE_HIT_FLAVOR } from "../combat/rules/DamageSystem";
 import { applySpellBlastAt } from "../combat/rules/SpellEffects";
 import { dotDamageMult } from "../combat/rules/dotDamage";
 import { COMBAT_FX_TEXTURE } from "../content/assets";
