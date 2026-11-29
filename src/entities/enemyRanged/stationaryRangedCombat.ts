@@ -5,6 +5,7 @@ import {
   advanceCombatPhase,
   boltToCommittedAim,
   tickCooldownAndFaceTarget,
+  rangedMinDistance,
 } from "./combatPhase";
 import type { JavelinSpawnRequest, StationaryRangedCombatState } from "./types";
 
@@ -19,7 +20,10 @@ export function updateStationaryRangedCombat(
   const tune = enemy.combatTuning.stationaryRanged!;
   const dist = tickCooldownAndFaceTarget(enemy, target, deltaMs);
 
-  const minVolley = Math.max(0, tune.preferredRangeWu - tune.kiteBandSlackWu);
+  const minVolley = rangedMinDistance(
+    target,
+    Math.max(0, tune.preferredRangeWu - tune.kiteBandSlackWu),
+  );
   const inRange = dist <= tune.attackTriggerRangeWu && dist >= minVolley;
 
   if (c.phase === "idle" && c.cooldownMs <= 0 && inRange) {

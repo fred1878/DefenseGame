@@ -215,6 +215,63 @@ describe("resolveCampaignNightEnd", () => {
     expect(resolved.summary.items[0]?.sold).toBe(false);
   });
 
+  it("writes the settled base layout back and carries its summary line", () => {
+    const save = createNewSave();
+    save.defense = {
+      layouts: [],
+      structures: [
+        { uid: "a", typeId: "palisade", tileX: 1, tileY: 6, level: 1, hp: 120 },
+      ],
+    };
+    const settled = [
+      {
+        uid: "a",
+        typeId: "palisade" as const,
+        tileX: 1,
+        tileY: 6,
+        level: 1,
+        hp: 60,
+      },
+    ];
+    const resolved = resolveCampaignNightEnd({
+      won: true,
+      wallHp: 80,
+      wallHpStart: 100,
+      rewardGold: 40,
+      save,
+      drops: [],
+      catalog,
+      loot: loot(8),
+      structures: { settled, note: "repair 9g" },
+    });
+    expect(resolved.result.structures).toEqual(settled);
+    expect(resolved.save.defense.structures).toEqual(settled);
+    expect(resolved.save.defense.layouts).toEqual([]);
+    expect(resolved.summary.structureNote).toBe("repair 9g");
+  });
+
+  it("leaves the layout alone when no structures are passed (endless / planner copies)", () => {
+    const save = createNewSave();
+    save.defense = {
+      layouts: [],
+      structures: [
+        { uid: "a", typeId: "palisade", tileX: 1, tileY: 6, level: 1, hp: 77 },
+      ],
+    };
+    const resolved = resolveCampaignNightEnd({
+      won: true,
+      wallHp: 80,
+      wallHpStart: 100,
+      rewardGold: 0,
+      save,
+      drops: [],
+      catalog,
+      loot: loot(8),
+    });
+    expect(resolved.save.defense.structures[0]?.hp).toBe(77);
+    expect(resolved.summary.structureNote).toBeNull();
+  });
+
   it("uses wall-loss copy when lossReason is wall", () => {
     const save = createNewSave();
     const resolved = resolveCampaignNightEnd({

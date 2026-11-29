@@ -7,6 +7,7 @@ import playerJson from "../../../public/data/player.json";
 import shopsJson from "../../../public/data/shops.json";
 import spellsJson from "../../../public/data/spells.json";
 import talentsJson from "../../../public/data/talents.json";
+import structuresJson from "../../../public/data/structures.json";
 import wavesJson from "../../../public/data/waves.json";
 import { applyPlayerTuning } from "../../config/player";
 import { applyGameplay } from "../../config/gameplay";
@@ -21,6 +22,9 @@ import { normalizePlayerConfig } from "../../core/data/normalizePlayer";
 import { normalizeShops } from "../../core/data/normalizeShops";
 import { normalizeSpellCatalog } from "../../core/data/normalizeSpells";
 import { normalizeTalents } from "../../core/data/normalizeTalents";
+import { normalizeStructures } from "../../core/data/normalizeStructures";
+import { setStructuresConfig } from "../../structures/structuresConfig";
+import type { StructuresConfig } from "../../structures/structureTypes";
 import { setTalentCatalog } from "../../talents/talentCatalog";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { setConsumablesConfig } from "../../gear/consumables";
@@ -42,6 +46,7 @@ export const SIM_FILE_IDS = [
   "enemies",
   "spells",
   "talents",
+  "structures",
 ] as const;
 export type SimFileId = (typeof SIM_FILE_IDS)[number];
 export type SimRawData = Record<SimFileId, unknown>;
@@ -59,6 +64,7 @@ export function defaultRawData(): SimRawData {
     enemies: enemiesJson,
     spells: spellsJson,
     talents: talentsJson,
+    structures: structuresJson,
   });
 }
 
@@ -240,6 +246,7 @@ export type SimData = {
   nights: NightDifficulty[];
   spells: SpellDefinition[];
   talents: TalentCatalog;
+  structures: StructuresConfig;
 };
 
 /**
@@ -259,6 +266,8 @@ export function loadSimData(raw: SimRawData): SimData {
   const spells = normalizeSpellCatalog(
     raw.spells as Parameters<typeof normalizeSpellCatalog>[0],
   );
+  const structures = normalizeStructures(raw.structures);
+  setStructuresConfig(structures);
   if (!isRecord(raw.buildings))
     throw new Error("buildings.json must be an object");
   const buildings = raw.buildings as Record<string, BuildingDef>;
@@ -279,5 +288,6 @@ export function loadSimData(raw: SimRawData): SimData {
     nights: waveDifficulties(raw.waves, raw.enemies),
     spells,
     talents,
+    structures,
   };
 }

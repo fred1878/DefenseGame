@@ -5,6 +5,7 @@ import {
   advanceCombatPhase,
   boltToCommittedAim,
   tickCooldownAndFaceTarget,
+  rangedMinDistance,
 } from "./combatPhase";
 import type { JavelineerCombatState, JavelinSpawnRequest } from "./types";
 
@@ -25,7 +26,7 @@ export function updateJavelineerCombat(
     dist <= tune.maxRangeWu;
   const wallInBand =
     target.kind === "wall" &&
-    dist >= tune.minRangeWu &&
+    dist >= rangedMinDistance(target, tune.minRangeWu) &&
     dist <= tune.maxRangeWu;
 
   if (c.phase === "idle" && c.cooldownMs <= 0 && (inBand || wallInBand)) {

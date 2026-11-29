@@ -128,6 +128,13 @@ export const TOWN_ISO_BUILDING_TIERS: Readonly<
     { key: "obelisk", dx: 0, dy: 0, footprint: [1, 1] },
     { key: "obelisk", dx: 0, dy: 0, footprint: [1, 1] },
   ],
+  // Placeholder tiers reuse lit-atlas frames; a dedicated yard sprite needs a
+  // lit atlas repack (see docs/STRUCTURES.md, Art).
+  town_special_gravewright_yard: [
+    { key: "wagon", dx: 0, dy: 0, footprint: [3, 2] },
+    { key: "weapon_stall", dx: 0, dy: 0, footprint: [2, 2] },
+    { key: "general_store", dx: 0, dy: 0, footprint: [4, 5] },
+  ],
   town_special_plague_clinic: [
     { key: "tent", dx: 0, dy: 0, footprint: [2, 3] },
     { key: "witch_hut", dx: 0, dy: 0, footprint: [4, 4] },

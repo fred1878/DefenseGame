@@ -4,7 +4,10 @@ import { DEFENSE_RENDER_DEPTH } from "../config";
 import { COMBAT_FX_TEXTURE, SPRITE_DISPLAY } from "../content/assets";
 import { worldDisplayPx } from "../config/worldScale";
 import type { Damageable, DamageFlavor } from "../combat/rules/DamageSystem";
-import { applyDamage } from "../combat/rules/DamageSystem";
+import {
+  applyDamage,
+  STRUCTURE_DAMAGE_SOURCE,
+} from "../combat/rules/DamageSystem";
 import { segmentFirstCircleHitT } from "../combat/rules/Hitbox";
 import { applyKnockbackFrom } from "../combat/rules/Knockback";
 import {
@@ -53,6 +56,8 @@ export type PlayerProjectile = {
   pendingDetonation?: ProjectileDetonation;
   /** Owning enemy when spawned from `DefenseEnemyTick`. */
   sourceEnemyId?: string;
+  /** Owning Fortify turret (uid): damage source "structure", no on-hit procs. */
+  sourceStructureId?: string;
   /** Ice Effect 01 travel overlay for `ice_bolt`. */
   iceBoltFx?: IceBoltProjectileFxState | undefined;
   /** PVFX Foundry seamless flight loop overlay. */
@@ -217,7 +222,9 @@ export function updateProjectile(
         firstTarget.damageable,
         projectile.damage,
         projectile.damageFlavor,
-        projectile.spellId ?? "ranged",
+        projectile.sourceStructureId
+          ? STRUCTURE_DAMAGE_SOURCE
+          : (projectile.spellId ?? "ranged"),
       );
       if (behavior !== "aoe_on_hit") {
         // Push away from where the projectile struck, not from where it ended

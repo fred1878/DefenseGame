@@ -58,6 +58,8 @@ import { setConsumablesConfig } from "../../gear/consumables";
 import { setShopsConfig } from "../../gear/shops";
 import { normalizeConsumables } from "./normalizeConsumables";
 import { normalizeShops } from "./normalizeShops";
+import { normalizeStructures } from "./normalizeStructures";
+import { setStructuresConfig } from "../../structures/structuresConfig";
 import type { GearCatalog } from "../../gear/gearTypes";
 
 export type EnemyDef = {
@@ -70,6 +72,10 @@ export type EnemyDef = {
   textureKey: string;
   displayName: string;
   bodyRadiusWu: number;
+  /** Nav cells of detour accepted before bashing a structure (breach AI); default `structures.json` breach block. */
+  breachDetourCells?: number;
+  /** Multiplier on `combat.wall.damage` against structures; default `structures.json` breach block. */
+  structureDamageMul?: number;
   combat: EnemyCombatPartial;
 };
 
@@ -132,6 +138,7 @@ export class DataStore {
       consumablesFile,
       shopsFile,
       gameplayFile,
+      structuresFile,
     ] = await Promise.all([
       fetchJson<Record<string, BuildingDef>>(`${prefix}data/buildings.json`),
       fetchJson<Record<string, TownBuildingDef>>(
@@ -144,6 +151,7 @@ export class DataStore {
       fetchJson<unknown>(`${prefix}data/consumables.json`),
       fetchJson<unknown>(`${prefix}data/shops.json`),
       fetchJson<unknown>(`${prefix}data/gameplay.json`),
+      fetchJson<unknown>(`${prefix}data/structures.json`),
     ]);
     applyGameplay(normalizeGameplay(gameplayFile));
     this.buildings = buildings;
@@ -158,6 +166,7 @@ export class DataStore {
     setLootConfig(this.loot);
     setConsumablesConfig(normalizeConsumables(consumablesFile));
     setShopsConfig(normalizeShops(shopsFile));
+    setStructuresConfig(normalizeStructures(structuresFile));
     this.talents = normalizeTalents(await talentsFile);
     setTalentCatalog(this.talents);
   }

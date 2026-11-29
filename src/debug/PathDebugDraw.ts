@@ -8,6 +8,8 @@ import type { NavGrid } from "../pathfinding/grid";
 const PATH_COLOR = PALETTE.sky400;
 const WALL_TARGET = PALETTE.orange500;
 const PLAYER_TARGET = 0x22c55e;
+/** The structure an enemy has decided to bash. */
+const BREACH_TARGET = 0xef4444;
 const BLOCKED_CELL_FILL = 0x334155;
 const BLOCKED_CELL_LINE = 0x64748b;
 const OBSTACLE_RECT_LINE = PALETTE.sky400;
@@ -59,7 +61,23 @@ export class PathDebugDraw {
     targetKind: EnemyTargetKind,
     targetX: number,
     targetY: number,
+    breachRect?: { x: number; y: number; w: number; h: number } | undefined,
   ): void {
+    if (breachRect) {
+      this.g.lineStyle(2, BREACH_TARGET, 0.9);
+      this.g.strokeRect(
+        breachRect.x - breachRect.w / 2,
+        breachRect.y - breachRect.h / 2,
+        breachRect.w,
+        breachRect.h,
+      );
+      this.g.lineBetween(
+        enemy.sprite.x,
+        enemy.sprite.y,
+        breachRect.x,
+        breachRect.y,
+      );
+    }
     const path = enemy.nav.path;
     if (path.length > 0) {
       this.g.lineStyle(2, PATH_COLOR, 0.75);
