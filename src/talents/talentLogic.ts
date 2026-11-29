@@ -94,18 +94,40 @@ export function attunementThreshold(
   return Math.ceil((cap * tier) / (ATTUNEMENT_TIERS + 1));
 }
 
+/** Vigils per tree id in one pass over the trees (pacts and attunement read it). */
+function spendByTree(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const tree of catalog.trees) {
+    let n = 0;
+    for (const node of tree.nodes) n += talentRank(talents, node.id);
+    out.set(tree.id, n);
+  }
+  return out;
+}
+
+function attunementTierWith(
+  catalog: TalentCatalog,
+  spend: Map<string, number>,
+  tree: TalentTreeDef,
+): number {
+  const spent = spend.get(tree.id) ?? 0;
+  let tier = 0;
+  for (let t = 1; t <= ATTUNEMENT_TIERS; t++) {
+    if (spent >= attunementThreshold(catalog, t)) tier = t;
+  }
+  return tier;
+}
+
 /** Attunement tier of a tree: 0 to 3. Free — derived from the spend. */
 export function attunementTier(
   catalog: TalentCatalog,
   talents: SaveTalents,
   tree: TalentTreeDef,
 ): number {
-  const spent = treePointsSpent(talents, tree);
-  let tier = 0;
-  for (let t = 1; t <= ATTUNEMENT_TIERS; t++) {
-    if (spent >= attunementThreshold(catalog, t)) tier = t;
-  }
-  return tier;
+  return attunementTierWith(catalog, spendByTree(catalog, talents), tree);
 }
 
 /** Attunement of every tree, for the tree bar. */
@@ -325,23 +347,28 @@ function attunementTotal(tree: TalentTreeDef, tier: number): TalentEffect {
   return out;
 }
 
+function pactRankWith(
+  catalog: TalentCatalog,
+  spend: Map<string, number>,
+  pact: TalentPactDef,
+): number {
+  const spentA = spend.get(pact.trees[0]);
+  const spentB = spend.get(pact.trees[1]);
+  if (spentA === undefined || spentB === undefined) return 0;
+  let rank = 0;
+  for (const gate of catalog.config.pactGates) {
+    if (spentA >= gate && spentB >= gate) rank++;
+  }
+  return rank;
+}
+
 /** Ranks of a pact the current spend has earned: 0–3, free and automatic. */
 export function pactRank(
   catalog: TalentCatalog,
   talents: SaveTalents,
   pact: TalentPactDef,
 ): number {
-  const [a, b] = pact.trees;
-  const treeA = catalog.trees.find((t) => t.id === a);
-  const treeB = catalog.trees.find((t) => t.id === b);
-  if (!treeA || !treeB) return 0;
-  const spentA = treePointsSpent(talents, treeA);
-  const spentB = treePointsSpent(talents, treeB);
-  let rank = 0;
-  for (const gate of catalog.config.pactGates) {
-    if (spentA >= gate && spentB >= gate) rank++;
-  }
-  return rank;
+  return pactRankWith(catalog, spendByTree(catalog, talents), pact);
 }
 
 /** Pacts with at least one rank — the count the nav row shows. */
@@ -358,7 +385,15 @@ export function pactEffect(
   talents: SaveTalents,
   pact: TalentPactDef,
 ): TalentEffect {
-  const rank = pactRank(catalog, talents, pact);
+  return pactEffectWith(catalog, spendByTree(catalog, talents), pact);
+}
+
+function pactEffectWith(
+  catalog: TalentCatalog,
+  spend: Map<string, number>,
+  pact: TalentPactDef,
+): TalentEffect {
+  const rank = pactRankWith(catalog, spend, pact);
   return rank > 0
     ? (pact.ranks[rank - 1] ?? { modifiers: [], procs: [] })
     : { modifiers: [], procs: [] };
@@ -582,6 +617,7 @@ export function talentAbilities(
   talents: SaveTalents,
 ): TalentAbilities {
   const out = emptyAbilities();
+  const spend = spendByTree(catalog, talents);
   for (const tree of catalog.trees) {
     for (const node of tree.nodes) {
       const rank = Math.min(node.maxRank, talentRank(talents, node.id));
@@ -590,12 +626,16 @@ export function talentAbilities(
         addAbility(out, abilityAtRank(ability, rank));
       }
     }
-    for (let tier = 1; tier <= attunementTier(catalog, talents, tree); tier++) {
+    for (
+      let tier = 1;
+      tier <= attunementTierWith(catalog, spend, tree);
+      tier++
+    ) {
       addEffectAbilities(out, attunementEffect(tree, tier));
     }
   }
   for (const pact of catalog.pacts) {
-    addEffectAbilities(out, pactEffect(catalog, talents, pact));
+    addEffectAbilities(out, pactEffectWith(catalog, spend, pact));
   }
   return out;
 }
@@ -607,21 +647,24 @@ export function talentBonus(
 ): StatBonus {
   const modifiers: StatModifier[] = [];
   const procs: OnHitProc[] = [];
+  const spend = spendByTree(catalog, talents);
   for (const tree of catalog.trees) {
     for (const node of tree.nodes) {
       const rank = Math.min(node.maxRank, talentRank(talents, node.id));
-      const e = talentEffectAt(node, rank);
-      modifiers.push(...e.modifiers);
-      procs.push(...e.procs);
+      if (rank <= 0) continue;
+      for (const m of node.perRank.modifiers) {
+        modifiers.push(scaleModifier(m, rank));
+      }
+      for (const p of node.perRank.procs) procs.push(scaleProc(p, rank));
     }
     addEffect(
       modifiers,
       procs,
-      attunementTotal(tree, attunementTier(catalog, talents, tree)),
+      attunementTotal(tree, attunementTierWith(catalog, spend, tree)),
     );
   }
   for (const pact of catalog.pacts) {
-    addEffect(modifiers, procs, pactEffect(catalog, talents, pact));
+    addEffect(modifiers, procs, pactEffectWith(catalog, spend, pact));
   }
   return { modifiers, procs };
 }
