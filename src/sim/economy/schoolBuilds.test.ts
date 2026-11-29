@@ -82,6 +82,10 @@ const GEAR: SaveGear = {
   nextUid: 8,
 };
 
+const GEAR_RING = Object.entries(data.catalog.bases).find(
+  ([, b]) => b.type === "ring",
+)![0];
+
 const affixes = (g: SaveGear, uid: number) =>
   g.items.find((i) => i.uid === uid)!.affixes;
 
@@ -121,6 +125,31 @@ describe("school builds", () => {
       value: 54,
       spell: "cone_of_fire",
     });
+  });
+
+  it("keeps the crit affixes, which land on spells too", () => {
+    const ring: SaveGear = {
+      items: [
+        {
+          uid: 1,
+          baseId: GEAR_RING,
+          rarity: "rare",
+          itemLevel: 12,
+          affixes: [
+            { id: "precise", value: 6 },
+            { id: "of_ruin", value: 30 },
+          ],
+        },
+      ],
+      equipped: { ring1: 1 },
+      nextUid: 2,
+    };
+    for (const school of ["fire", "frost", "lightning"] as const) {
+      expect(affixes(schoolGear(data.catalog, ring, school), 1)).toEqual([
+        { id: "precise", value: 6 },
+        { id: "of_ruin", value: 30 },
+      ]);
+    }
   });
 
   it("puts talent points into the caster tree for the school, legally", () => {

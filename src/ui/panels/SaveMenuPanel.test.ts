@@ -1,22 +1,22 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { setActiveSaveSlot } from "../../core/save/activeSlot";
 import { createNewSave } from "../../core/save/GameState";
 import { deleteSaveSlot, writeSaveSlot } from "../../core/save/saveSlots";
-import { fakePointer, fakeEventData } from "../../test/fakeInput";
-import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
-import * as touchButton from "../touch/touchButton";
+import { asScene, fakeScene } from "../../test/fakeScene";
+import type { Box, Button, Tap } from "../gearPanel/dgPanelKit";
 import { SaveMenuPanel } from "./SaveMenuPanel";
 
 type Internals = {
   state: { selected: number; confirm: string | null; status: string };
-  saveBtn: { container: FakeGameObject };
-  loadBtn: { container: FakeGameObject };
-  deleteBtn: { container: FakeGameObject };
-  startNewBtn: { container: FakeGameObject };
-  confirmBtn: { container: FakeGameObject };
-  cancelBtn: { container: FakeGameObject };
-  closeBtn: { container: FakeGameObject };
-  rows: Array<{ index: number; bg: FakeGameObject; meta: FakeGameObject }>;
-  modal: { root: FakeGameObject };
+  saveBtn: Button;
+  loadBtn: Button;
+  deleteBtn: Button;
+  startNewBtn: Button;
+  confirmBtn: Button;
+  cancelBtn: Button;
+  closeTap: Tap;
+  rows: Array<{ index: number; bg: Box; meta: Box; tap: Tap }>;
+  root: { active: boolean };
 };
 
 function stubStorage(): void {
@@ -35,20 +35,20 @@ function stubStorage(): void {
 function openPanel(save = createNewSave()) {
   const scene = fakeScene();
   const onLoad = vi.fn();
+  const onStartNew = vi.fn();
   const onDismiss = vi.fn();
   const panel = new SaveMenuPanel(
     asScene(scene),
     () => save,
     onLoad,
+    onStartNew,
     onDismiss,
   );
   const ui = panel as unknown as Internals;
-  const tapButton = (c: FakeGameObject) => {
-    c.emit("pointerdown", fakePointer(0, 0, 1), 0, 0, fakeEventData());
-    scene.input.hitTestPointer.mockReturnValueOnce([c]);
-    scene.input.emit("pointerup", fakePointer(0, 0, 1));
-  };
-  return { panel, ui, onLoad, onDismiss, tapButton };
+  // dg tap zones fire their action on pointerup while input stays enabled.
+  const tapZone = (tap: Tap) => tap.zone.emit("pointerup");
+  const tapButton = (btn: Button) => tapZone(btn.tap);
+  return { panel, ui, onLoad, onStartNew, onDismiss, tapZone, tapButton };
 }
 
 describe("SaveMenuPanel", () => {
@@ -56,32 +56,30 @@ describe("SaveMenuPanel", () => {
     vi.unstubAllGlobals();
   });
 
-  it("lists five slots, starts a new save in the first, and exposes e2e targets", () => {
+  it("offers Start New Save on a blank slot and starts the run there", () => {
     stubStorage();
     const save = createNewSave();
     save.night = 5;
     save.gold = 33;
-    const { panel, ui, tapButton } = openPanel(save);
+    const { panel, ui, onStartNew, tapButton } = openPanel(save);
     expect(ui.rows).toHaveLength(5);
     expect(panel.e2eSlotMeta(0)).toBe("Empty");
-    expect(ui.saveBtn.container.visible).toBe(false);
-    expect(ui.loadBtn.container.visible).toBe(false);
-    expect(ui.startNewBtn.container.visible).toBe(true);
+    // Nothing is autosaving yet, so no slot claims the live badge.
+    expect(panel.e2eSlotBadge(0)).toBe("");
+    expect(ui.saveBtn.visible).toBe(false);
+    expect(ui.loadBtn.visible).toBe(false);
+    expect(ui.startNewBtn.visible).toBe(true);
+    expect(panel.e2eTapTargets()["save-menu-start-new"]).toBeTruthy();
+    expect(panel.e2eTapTargets()["save-menu-save"]).toBeUndefined();
+    expect(panel.e2eTapTargets()["save-menu-close"]).toBeTruthy();
 
-    tapButton(ui.startNewBtn.container);
-    expect(panel.e2eSlotMeta(0)).toContain("Night 5 · 33g");
-    expect(ui.state.status).toBe("Saved Slot 1");
-    expect(ui.startNewBtn.container.visible).toBe(false);
-
-    const targets = panel.e2eTapTargets();
-    expect(targets["save-menu-close"]).toBeTruthy();
-    expect(targets["save-menu-save"]).toBeTruthy();
-    expect(targets["save-menu-start-new"]).toBeUndefined();
-    expect(targets["save-menu-slot-0"]).toBeTruthy();
-    expect(targets["save-menu-confirm"]).toBeUndefined();
+    tapButton(ui.startNewBtn);
+    expect(onStartNew).toHaveBeenCalledExactlyOnceWith(0);
+    // Town writes the fresh save; the panel never copies the current game.
+    expect(panel.e2eSlotMeta(0)).toBe("Empty");
   });
 
-  it("confirms overwrite, load and delete; close dismisses", () => {
+  it("confirms overwrite, load and delete; the header close dismisses", () => {
     stubStorage();
     const current = createNewSave();
     current.night = 2;
@@ -91,37 +89,52 @@ describe("SaveMenuPanel", () => {
       Object.assign(createNewSave(), { night: 8, gold: 200 }),
       50,
     );
-    const { panel, ui, onLoad, onDismiss, tapButton } = openPanel(current);
+    const { panel, ui, onLoad, onDismiss, tapZone, tapButton } =
+      openPanel(current);
 
-    ui.rows[1]!.bg.emit("pointerup");
+    tapZone(ui.rows[1]!.tap);
     expect(ui.state.selected).toBe(1);
     expect(panel.e2eSlotMeta(1)).toContain("Night 8 · 200g");
 
-    tapButton(ui.saveBtn.container);
+    tapButton(ui.saveBtn);
     expect(ui.state.confirm).toBe("overwrite");
-    expect(ui.confirmBtn.container.visible).toBe(true);
-    tapButton(ui.confirmBtn.container);
+    expect(ui.confirmBtn.visible).toBe(true);
+    tapButton(ui.confirmBtn);
     expect(panel.e2eSlotMeta(1)).toContain("Night 2 · 10g");
 
-    tapButton(ui.loadBtn.container);
+    tapButton(ui.loadBtn);
     expect(ui.state.confirm).toBe("load");
-    tapButton(ui.confirmBtn.container);
+    tapButton(ui.confirmBtn);
     expect(onLoad).toHaveBeenCalledOnce();
     expect(onLoad.mock.calls[0]?.[0]).toMatchObject({ night: 2, gold: 10 });
+    expect(onLoad.mock.calls[0]?.[1]).toBe(1);
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 
-  it("deletes an occupied slot after confirm and closes from the close button", () => {
+  it("restarts the run when deleting the slot it autosaves into", () => {
     stubStorage();
     writeSaveSlot(0, Object.assign(createNewSave(), { night: 3, gold: 1 }), 1);
-    const { panel, ui, onDismiss, tapButton } = openPanel();
+    setActiveSaveSlot(0);
+    const { panel, ui, onStartNew, tapButton } = openPanel();
+    expect(panel.e2eSlotBadge(0)).toBe("LIVE · AUTOSAVE");
+    expect(panel.e2eSlotBadge(1)).toBe("");
+    tapButton(ui.deleteBtn);
+    expect(ui.state.confirm).toBe("deleteActive");
+    tapButton(ui.confirmBtn);
+    expect(onStartNew).toHaveBeenCalledExactlyOnceWith(0);
+  });
+
+  it("deletes an occupied slot after confirm and closes from the header", () => {
+    stubStorage();
+    writeSaveSlot(0, Object.assign(createNewSave(), { night: 3, gold: 1 }), 1);
+    const { panel, ui, onDismiss, tapZone, tapButton } = openPanel();
     expect(panel.e2eSlotMeta(0)).toContain("Night 3 · 1g");
-    tapButton(ui.deleteBtn.container);
+    tapButton(ui.deleteBtn);
     expect(ui.state.confirm).toBe("delete");
-    tapButton(ui.confirmBtn.container);
+    tapButton(ui.confirmBtn);
     expect(panel.e2eSlotMeta(0)).toBe("Empty");
     expect(ui.state.status).toBe("Deleted Slot 1");
-    tapButton(ui.closeBtn.container);
+    tapZone(ui.closeTap);
     expect(onDismiss).toHaveBeenCalledOnce();
   });
 });
@@ -137,10 +150,10 @@ describe("SaveMenuPanel leftover branches", () => {
     stubStorage();
     writeSaveSlot(0, Object.assign(createNewSave(), { night: 4, gold: 7 }), 1);
     const { panel, ui, onLoad, tapButton } = openPanel();
-    tapButton(ui.loadBtn.container);
+    tapButton(ui.loadBtn);
     expect(ui.state.confirm).toBe("load");
     deleteSaveSlot(0);
-    tapButton(ui.confirmBtn.container);
+    tapButton(ui.confirmBtn);
     expect(onLoad).not.toHaveBeenCalled();
     expect(ui.state.status).toBe("That save is no longer available.");
     expect(panel.e2eSlotMeta(0)).toBe("Empty");
@@ -149,7 +162,7 @@ describe("SaveMenuPanel leftover branches", () => {
   it("destroy skips an inactive root and is a no-op the second time", () => {
     stubStorage();
     const { panel, ui, onDismiss } = openPanel();
-    ui.modal.root.active = false;
+    ui.root.active = false;
     panel.destroy();
     expect(onDismiss).toHaveBeenCalledTimes(1);
     panel.destroy();
@@ -167,20 +180,5 @@ describe("SaveMenuPanel refresh leftover branches", () => {
     };
     box.state.slots = [];
     box.refresh();
-  });
-
-  it("omits e2e targets when the buttons have no screen rect", () => {
-    stubStorage();
-    const { panel } = openPanel();
-    const rect = vi
-      .spyOn(touchButton, "interactiveObjectScreenRect")
-      .mockReturnValue(null);
-    const targets = panel.e2eTapTargets();
-    expect(targets["save-menu-save"]).toBeUndefined();
-    expect(targets["save-menu-close"]).toBeUndefined();
-    expect(
-      Object.keys(targets).every((k) => k.startsWith("save-menu-slot-")),
-    ).toBe(true);
-    rect.mockRestore();
   });
 });

@@ -2,12 +2,12 @@ import type Phaser from "phaser";
 import { attachPvfxProjectileFx } from "../../combat/fx/SpellPvfxProjectileFx";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import { PVFX_TEXTURE } from "../../content/combatPvfxAssets";
-import { playerTuning } from "../../config/player";
 import {
   type PlayerProjectile,
   spawnPlayerProjectile,
 } from "../../entities/Projectile";
 import type { TurretShot } from "../../structures/structureCombat";
+import { getStructuresConfig } from "../../structures/structuresConfig";
 
 export type TurretShotHost = {
   scene: Phaser.Scene;
@@ -21,7 +21,8 @@ export type TurretShotHost = {
 /**
  * Launch a turret bolt as a player-side projectile: it reuses the shared flight
  * and hit code, but carries `sourceStructureId` so damage uses the "structure"
- * source (no crit, no gear modifiers) and skips on-hit procs.
+ * source (no crit, no gear modifiers), skips on-hit procs, flies at the
+ * structures' own `turretBoltSpeedWu` and never knocks back.
  */
 export function fireTurretShot(
   host: TurretShotHost,
@@ -37,7 +38,7 @@ export function fireTurretShot(
     shot.fromX,
     shot.fromY,
     shot.angle,
-    host.wu(playerTuning().projectileSpeedWu),
+    host.wu(getStructuresConfig().turretBoltSpeedWu),
     shot.damage,
     rangePx * 1.15,
     host.nextId(),

@@ -162,7 +162,8 @@ export function drawAttunementBox(
       `${romanNumeral(t.tier)} · ${t.need} ${t.need === 1 ? "VIGIL" : "VIGILS"}`,
       10,
       t.earned ? DG.goldText : t.next ? DG.goldBrightText : DG.textMuted,
-      { align: "center", fontFamily: PIXEL_FONT },
+      // The UI stack puts digits in DG Digits: legible at this size.
+      { align: "center" },
     ).setOrigin(0.5, 0);
     if (t.bonus) {
       addText(
