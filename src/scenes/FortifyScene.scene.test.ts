@@ -5,6 +5,7 @@ import type { FortifyScene } from "./FortifyScene";
 import type { TownScene } from "./TownScene";
 import { getDataStore, peekSave } from "../core/registryKeys";
 import { isTownReachableReady } from "./loading/GameAssetLoader";
+import { fortifyCardView } from "./fortify/fortifySceneView";
 import { defenseFieldTiles } from "../config/defense";
 import { rockReservedTiles, tileKey } from "../structures/placement";
 import { getStructuresConfig } from "../structures/structuresConfig";
@@ -391,7 +392,7 @@ describe("FortifyScene (real Phaser)", () => {
   it("shows trap and turret cards, follows hover and pans on drag", () => {
     type P = Phaser.Input.Pointer;
     type Inner = {
-      cardView(s: unknown): { detail: string };
+      ctl: Parameters<typeof fortifyCardView>[0];
       onDown(p: P): void;
       onMove(p: P): void;
       onUp(p: P): void;
@@ -412,8 +413,12 @@ describe("FortifyScene (real Phaser)", () => {
     };
     const trap = place("spike_trap", 8);
     const turret = place("arrow_turret", 9);
-    expect(inner.cardView(trap).detail).toMatch(/Uses \d+\/\d+/);
-    expect(inner.cardView(turret).detail).toMatch(/dmg · \d+ dps/);
+    expect(fortifyCardView(inner.ctl, trap, false).detail).toMatch(
+      /Uses \d+\/\d+/,
+    );
+    expect(fortifyCardView(inner.ctl, turret, false).detail).toMatch(
+      /dmg · \d+ dps/,
+    );
 
     // Hover with an armed type moves the range preview.
     fortify.e2eArm("arrow_turret");

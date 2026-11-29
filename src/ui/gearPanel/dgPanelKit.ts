@@ -361,27 +361,14 @@ export class DgKit {
       visible: true,
       set: (o) => {
         if (o.style) box.paint(paintBox(o.style));
-        if (o.x !== undefined || o.w !== undefined) {
-          box.move(o.x ?? box.x, box.y, o.w ?? box.w, box.h);
-          btn.tap.move(box.x, box.y, box.w, box.h);
-        }
+        moveButton(box, btn, o);
         if (o.label !== undefined) text.setText(o.label);
         if (o.icon !== undefined) curIcon = o.icon;
         if (curIcon) this.setIcon(iconImg, curIcon, 20);
         if (o.enabled !== undefined) btn.enabled = o.enabled;
         if (o.visible !== undefined) btn.visible = o.visible;
-        // Icon sits left of the label; together they are centred.
-        const lw = text.width || 0;
-        const iw = curIcon && iconImg ? 28 : 0;
-        const cx = box.x + box.w / 2;
-        text.setPosition(cx + iw / 2, box.y + box.h / 2);
-        iconImg?.setPosition(cx - lw / 2 - iw / 2 + 4, box.y + box.h / 2);
-        const alpha = btn.enabled ? 1 : 0.4;
-        for (const go of [box.g, text, iconImg]) {
-          go?.setVisible(btn.visible).setAlpha(alpha);
-        }
-        iconImg?.setVisible(btn.visible && !!curIcon);
-        btn.tap.setEnabled(btn.visible && btn.enabled);
+        layoutButtonContent(box, text, iconImg, curIcon);
+        paintButtonVisibility(box, text, iconImg, btn, !!curIcon);
       },
     };
     btn.set({});
@@ -851,6 +838,44 @@ export function layoutRuns(
     if (/^[\s·]+$/.test(t.text)) t.setVisible(false);
     break;
   }
+}
+
+type ButtonSetOpts = Parameters<Button["set"]>[0];
+
+/** Move the button box (and its tap zone) when `set` changes x / w. */
+function moveButton(box: Box, btn: Button, o: ButtonSetOpts): void {
+  if (o.x === undefined && o.w === undefined) return;
+  box.move(o.x ?? box.x, box.y, o.w ?? box.w, box.h);
+  btn.tap.move(box.x, box.y, box.w, box.h);
+}
+
+/** Icon sits left of the label; together they are centred. */
+function layoutButtonContent(
+  box: Box,
+  text: Phaser.GameObjects.Text,
+  iconImg: Phaser.GameObjects.Image | null,
+  icon: UiIconName | null,
+): void {
+  const labelW = text.width || 0;
+  const iconW = icon && iconImg ? 28 : 0;
+  const cx = box.x + box.w / 2;
+  text.setPosition(cx + iconW / 2, box.y + box.h / 2);
+  iconImg?.setPosition(cx - labelW / 2 - iconW / 2 + 4, box.y + box.h / 2);
+}
+
+/** Visibility / pressability pass for the box, label and icon. */
+function paintButtonVisibility(
+  box: Box,
+  text: Phaser.GameObjects.Text,
+  iconImg: Phaser.GameObjects.Image | null,
+  btn: Button,
+  hasIcon: boolean,
+): void {
+  const alpha = btn.enabled ? 1 : 0.4;
+  box.g.setVisible(btn.visible).setAlpha(alpha);
+  text.setVisible(btn.visible).setAlpha(alpha);
+  iconImg?.setVisible(btn.visible && hasIcon).setAlpha(alpha);
+  btn.tap.setEnabled(btn.visible && btn.enabled);
 }
 
 /** Trim `str` with "…" until the text fits `maxW` (no-op when width is unknown). */
