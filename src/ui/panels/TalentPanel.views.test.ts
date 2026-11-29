@@ -6,6 +6,7 @@ import { fakeEventData, fakePointer } from "../../test/fakeInput";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { talentFixture } from "../../test/talentFixture";
 import { getTalentCatalog } from "../../talents/talentCatalog";
+import { attunementThreshold } from "../../talents/talentLogic";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { TalentPanel } from "./TalentPanel";
 
@@ -189,7 +190,11 @@ describe("TalentPanel views", () => {
       (n) => n.station === catalog.config.rowGates.length,
     )!;
     p.ui.selectNode(capstone.id);
-    expect(p.texts().some((t) => /ATTUNED/.test(t))).toBe(true);
+    // The attunement box explains every tier instead of the card's old line.
+    expect(p.texts()).toContain("Attunement");
+    expect(p.texts()).toContain(
+      `III · ${attunementThreshold(catalog, 3)} VIGILS`,
+    );
     p.ui.toggleView();
     expect(p.panel.viewName()).toBe("pacts");
     for (const pact of catalog.pacts) {
@@ -199,19 +204,37 @@ describe("TalentPanel views", () => {
     expect(p.texts().some((t) => t.startsWith("RANK "))).toBe(true);
   });
 
-  it("a capstone with an unmet attunement gate says NEEDED", () => {
-    const catalog = getTalentCatalog();
-    const blade = catalog.trees.find((t) => t.id === "blade")!;
-    const capstone = blade.nodes.find(
-      (n) =>
-        n.station === catalog.config.rowGates.length &&
-        (n.attunement ?? catalog.config.capstoneAttunement) > 0,
-    )!;
+  it("a capstone with an unmet attunement gate names the tier it needs", () => {
+    // Cap 8 puts the tiers at 2 / 4 / 6; two ranks open station III and reach
+    // attunement I only, so the capstone asks for attunement II.
+    const catalog = structuredClone(talentFixture());
+    catalog.config.treeCap = 8;
+    catalog.config.rowGates = [0, 2, 2];
     const p = openPanel(
-      { talents: { ranks: {}, earned: 0 } },
-      { catalog, registry: { talentTreeId: "blade" } },
+      { talents: { ranks: { a1: 2 }, earned: 4 } },
+      { catalog, registry: { talentTreeId: "a" } },
     );
-    p.ui.selectNode(capstone.id);
-    expect(p.texts().some((t) => t.endsWith("— NEEDED"))).toBe(true);
+    p.ui.selectNode("a3");
+    expect(p.texts()).toContain("Attunement II needed");
+  });
+
+  it("the attunement box lists every tier's cost and its bonus", () => {
+    const p = openPanel({ talents: { ranks: {}, earned: 4 } });
+    // Fixture Alpha caps at 4: tiers land at 1, 2 and 3 vigils, and the bar
+    // ends at the last tier rather than the tree cap.
+    expect(p.texts()).toContain("0 / 3 VIGILS");
+    expect(p.texts()).toEqual(
+      expect.arrayContaining([
+        "I · 1 VIGIL",
+        "II · 2 VIGILS",
+        "III · 3 VIGILS",
+      ]),
+    );
+    // Each tier's bonus sits under its chevron, so nothing needs opening.
+    expect(p.texts()).toEqual(
+      expect.arrayContaining(["+2 Armour", "+4 Max HP", "+3% Weapon damage"]),
+    );
+    expect(p.texts()).not.toContain("1 TO GO");
+    expect(p.panel.e2eTapTargets()["talents-attune-1"]).toBeUndefined();
   });
 });
