@@ -67,10 +67,8 @@ import {
   popInputModality,
 } from "../input/inputModality";
 import { configureSceneInput } from "../input/inputTuning";
-import type {
-  createTouchToggleButton,
-  TouchButtonHandle,
-} from "../ui/touch/touchButton";
+import type { TouchButtonHandle } from "../ui/touch/touchButton";
+import type { PlateToggle } from "../ui/hud/combatPlateToggle";
 import { TargetIndicator } from "../ui/hud/TargetIndicator";
 import { GroundTargetReticle } from "../ui/hud/GroundTargetReticle";
 import { cameraWorldPoint } from "../ui/layout/screenLayout";
@@ -164,8 +162,8 @@ export class DefenseScene extends Phaser.Scene {
   }> = [];
   private nextTrailDropAt = 0;
   attackButton!: Phaser.GameObjects.Container;
-  autoToggle!: ReturnType<typeof createTouchToggleButton>;
-  modeToggle!: ReturnType<typeof createTouchToggleButton>;
+  autoToggle!: PlateToggle;
+  modeToggle!: PlateToggle;
   private uiBlockers: Phaser.GameObjects.GameObject[] = [];
   private navGrid!: NavGrid;
   /** Rock footprints only; structures enter the nav grid separately. */
