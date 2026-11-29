@@ -96,7 +96,7 @@ describe("openModalPanel", () => {
 describe("occludesWorld", () => {
   const token = { id: "test-modal" } as never;
 
-  it("hides lower-depth scene objects and the dim until the root is destroyed", () => {
+  it("hides lower-depth scene objects until the root is destroyed", () => {
     const { scene, root } = fakeScene();
     const world = { depth: 0, cameraFilter: 0 };
     const preFiltered = { depth: 10, cameraFilter: 4 };
@@ -106,7 +106,7 @@ describe("occludesWorld", () => {
       token,
       occludesWorld: true,
     });
-    expect((modal.dim as unknown as { visible: boolean }).visible).toBe(false);
+    expect((modal.dim as unknown as { visible: boolean }).visible).toBe(true);
     expect(world.cameraFilter).toBe(5);
     expect(preFiltered.cameraFilter).toBe(5);
     expect(above.cameraFilter).toBe(0);

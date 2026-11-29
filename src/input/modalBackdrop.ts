@@ -42,9 +42,10 @@ export type ModalPanelOptions = {
   dimColor?: number;
   dimAlpha?: number;
   /**
-   * The panel paints an opaque full-screen backdrop of its own, so nothing
-   * under it can show: skip rendering the scene's lower-depth objects and the
-   * dim while it is open (restored when the root is destroyed).
+   * The panel (with its dim) paints an opaque full-screen backdrop, so nothing
+   * under it can show: skip rendering the scene's lower-depth objects while it
+   * is open (restored when the root is destroyed). The dim stays: on Canvas a
+   * gradient fill is not guaranteed opaque, the dim is.
    */
   occludesWorld?: boolean;
 };
@@ -82,7 +83,6 @@ export function openModalPanel(
   bindModalDimBackdrop(dim);
   root.add(dim);
   if (opts.occludesWorld) {
-    dim.setVisible(false);
     const restore = occludeBelow(scene, root);
     root.once("destroy", restore);
   }
