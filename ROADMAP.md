@@ -36,7 +36,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 Do work in this sequence unless a PR blocks you. Steps **0**, **1**, and the PWA install are **done**. Tag `v0.1.0` (step 2) can slip if a content milestone is ready first.
 
-Spell interactions come next after remaining campaign polish because they sit on the spells already in the game. Town upgrades deepen the existing day phase and create the economy later systems spend into. Equipment shops need those buildings. Talents are a second progression layer on a character who can already wear gear. The wall-defense maze is a large pathfinding and placement feature, and a gold sink, so it follows the town economy. Daytime adventuring is the largest new loop and is more rewarding once shops, gear, and upgrades exist to spend loot on.
+Spell interactions come next after remaining campaign polish because they sit on the spells already in the game. Town upgrades deepen the existing day phase and create the economy later systems spend into. Equipment shops need those buildings. Talents are a second progression layer on a character who can already wear gear. The wall-defense maze (Milestone J) was **moved ahead of G/H/I**: it is a large pathfinding and placement feature and a gold sink, and its first deliverable is the enemy breach AI, so nothing else blocks it. G/H/I follow-ups continue after it. Daytime adventuring is the largest new loop and is more rewarding once shops, gear, and upgrades exist to spend loot on.
 
 | Step | Work | Effort |
 |------|------|--------|
@@ -45,10 +45,10 @@ Spell interactions come next after remaining campaign polish because they sit on
 | **2** | Tag **`v0.1.0`** + optional GitHub Release | S |
 | **3** | Milestone **B** remaining content (more campaign nights past 20, night polish) | M–L |
 | **4** | Milestone **C** remaining (cone art VFX, **spell interactions**; damage numbers — tuning only) | M–L |
-| **5** | Milestone **G** — Fully upgradeable town | L |
-| **6** | Milestone **H** — Equipment, shops, and traders — core **done** (see Recently landed); follow-ups below | L |
-| **7** | Milestone **I** — Talents — core **done** (see Recently landed); follow-ups below | L |
-| **8** | Milestone **J** — Wall defenses (tower-defense maze) | XL |
+| **5** | Milestone **J** — Wall defenses (Fortify: Gravewright's Yard, structures, **enemy breach AI first**) — moved ahead of G/H/I by decision; see [docs/STRUCTURES.md](./docs/STRUCTURES.md) | XL |
+| **6** | Milestone **G** — Fully upgradeable town | L |
+| **7** | Milestone **H** — Equipment, shops, and traders — core **done** (see Recently landed); follow-ups below | L |
+| **8** | Milestone **I** — Talents — core **done** (see Recently landed); follow-ups below | L |
 | **9** | Milestone **K** — Daytime adventuring and quests | XL |
 | **10** | Milestone **D** — UX, audio, meta | L–XL |
 | **11** | Milestone **F** — Capacitor + stores | XL |
@@ -142,10 +142,17 @@ Deepen the existing day phase so the town itself is the long-term progression su
 
 ## Milestone J — Wall defenses (tower-defense maze)
 
-The player builds and expands defences in the night area over time, shaping how enemies path — a maze they grow between nights, not a one-off placement.
+The player builds and expands defences in the night area over time, shaping how enemies path — a maze they grow between nights, not a one-off placement. Design, data and phases: [docs/STRUCTURES.md](./docs/STRUCTURES.md).
 
 | Item | Effort | Baseline today | Remaining work |
 |------|--------|----------------|----------------|
+| Enemy breach AI | L | Enemies only path to the wall; a sealed field strands them | Per-enemy `breachDetourCells`: enemies bash a blocking structure when going around is too long or impossible |
+| Gravewright's Yard + Fortify screen | L | No | Town building and the daytime build screen; the layout persists between nights with wear and repair |
+| Buildable towers, traps, and barricades | L | No | Palisades, spike trap, tar pit, powder keg, arrow turret, ballista (Yard levels 1–3) |
+| Sandbox layouts for Endless / Wave Planner (debug modes) | M | No | Everything-unlocked sandbox with named saved layouts; the run modes use the base layout or a saved one |
+| Expandable maze that shapes pathing | XL | A* to the wall only | Cost-aware A* through breakable structures; "defended ground grows" (wider build band at Yard L3) is the first step, more plots later |
+
+------|--------|----------------|----------------|
 | Buildable towers, traps, and barricades | L | No | Place and upgrade structures in the defense area (archers, spikes, ballistae, blockades) |
 | Expandable maze that shapes pathing | XL | A* to the wall only | Barricades and new build plots change enemy paths; the defended ground grows over the campaign. Pathfinding, placement rules, and debug tools need first-class support |
 
