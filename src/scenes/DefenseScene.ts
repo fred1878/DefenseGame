@@ -183,6 +183,7 @@ export class DefenseScene extends Phaser.Scene {
   };
   private consumables: DefenseConsumables | null = null;
   private hudSetChromeVisible: ((visible: boolean) => void) | null = null;
+  private hudSetGroundAim: ((spellId: string | null) => void) | null = null;
   private readonly onInputModalityChanged = (): void =>
     syncDefenseBaseInput(this, {
       attackButton: this.attackButton,
@@ -198,6 +199,7 @@ export class DefenseScene extends Phaser.Scene {
     resumeFromDebugMenu(this);
   };
   private onDefenseShutdown = (): void => {
+    this.hudSetGroundAim = null;
     this.consumables?.destroy();
     this.consumables = null;
     this.events.off(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
@@ -252,7 +254,10 @@ export class DefenseScene extends Phaser.Scene {
     delayedCall: (ms, fn) => this.time.delayedCall(ms, fn),
     registerWorldDraw: (go) => this.registerWorldDraw(go),
     beginSpellCast: (spellId) => this.beginSpellCast(spellId),
-    onPendingGroundCastChanged: (v) => syncDefenseGroundAimModality(this, v),
+    onPendingGroundCastChanged: (v) => {
+      syncDefenseGroundAimModality(this, v);
+      this.hudSetGroundAim?.(v);
+    },
   });
   private readonly combat = new DefensePlayerCombat(this.run);
   private readonly groundAimCtl = new DefenseGroundAim(this.run);
@@ -478,6 +483,7 @@ export class DefenseScene extends Phaser.Scene {
     this.run.stick = hud.stick;
     this.uiBlockers = hud.uiBlockers;
     this.hudSetChromeVisible = hud.setHudChromeVisible;
+    this.hudSetGroundAim = hud.setGroundAim;
     this.consumables?.destroy();
     this.consumables = new DefenseConsumables({
       scene: this,
