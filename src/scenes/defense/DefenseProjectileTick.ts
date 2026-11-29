@@ -47,6 +47,8 @@ export type DefenseProjectileTickHost = {
   registry: Phaser.Data.DataManager;
   player: Player;
   playerInvulnMs: number;
+  /** The win-screen hold is playing: hits on the player are ignored. */
+  playerInvulnerable?: boolean;
   projectiles: PlayerProjectile[];
   enemyProjectiles: EnemyProjectile[];
   enemyTargets: () => DefenseProjectileEnemyTarget[];
@@ -85,6 +87,8 @@ export function tickDefenseProjectiles(
   const px = host.player.sprite.x;
   const py = host.player.sprite.y;
   let playerInvulnMs = host.playerInvulnMs;
+  // The last-kill beat: enemy shots still in flight fly through the player.
+  const playerInvulnerable = host.playerInvulnerable === true;
 
   const spellProjCtx = {
     deltaMs: delta,
@@ -180,6 +184,7 @@ export function tickDefenseProjectiles(
       host.wu(playerTuning().rangedKnockbackWu) *
         tuning("gameplay").combat.enemyProjectileKnockbackMul,
       playerIncomingDamageMult(),
+      playerInvulnerable,
     );
     if (!alive && p.sourceEnemyId && p.blastRadiusWu !== undefined) {
       const owner = host.findEnemyInstance?.(p.sourceEnemyId);
@@ -197,6 +202,7 @@ export function tickDefenseProjectiles(
       if (
         inBlast &&
         playerInvulnMs <= 0 &&
+        !playerInvulnerable &&
         !host.endlessInfiniteHp &&
         !host.registry.get("e2eGodMode") &&
         host.player.damageable.alive

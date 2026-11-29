@@ -146,6 +146,7 @@ export function tickDefenseWorld(
       registry: h.scene.registry,
       player: run.player,
       playerInvulnMs: run.playerInvulnMs,
+      playerInvulnerable: run.winHold.active,
       projectiles: run.projectiles,
       enemyProjectiles: run.enemyProjectiles,
       enemyTargets: () => h.enemyTargets(),

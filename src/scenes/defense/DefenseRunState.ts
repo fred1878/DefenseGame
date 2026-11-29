@@ -28,6 +28,7 @@ import type { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
 import type { SafeInsets } from "../../ui/layout/screenLayout";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
 import type { DefenseTargeting } from "./DefenseTargeting";
+import { DefenseWinHold } from "./DefenseWinHold";
 import type { DefensePlayerCombatHost } from "./DefensePlayerCombat";
 import type { DefenseGroundAimHost } from "./DefenseGroundAim";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
@@ -110,6 +111,8 @@ export class DefenseRunState
   rewardGold = 0;
   spawnPlanComplete = false;
   nightEnded = false;
+  /** Last-kill beat before the win screen (see `DefenseWinHold`). */
+  readonly winHold = new DefenseWinHold();
   endlessSelections: EndlessRunSelection[] | null = null;
   endlessInfiniteHp = false;
   wavePlannerMode = false;
