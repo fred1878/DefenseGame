@@ -131,15 +131,17 @@ describe("occludeBelow", () => {
     const cover = { depth: 5 };
     expect(() => occludeBelow({} as never, cover)()).not.toThrow();
     const o = { depth: 1, cameraFilter: 0 };
+    const alreadyHidden = { depth: 1, cameraFilter: 2 };
     const undo = occludeBelow(
       {
         cameras: { cameras: [{ id: 2 }] },
-        children: { list: [o, cover] },
+        children: { list: [o, alreadyHidden, cover] },
       } as never,
       cover,
     );
     expect(o.cameraFilter).toBe(2);
     undo();
+    expect(alreadyHidden.cameraFilter).toBe(2);
     o.cameraFilter = 8;
     undo();
     expect(o.cameraFilter).toBe(8);
