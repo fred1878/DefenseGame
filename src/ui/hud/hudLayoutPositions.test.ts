@@ -53,10 +53,12 @@ describe("hud layout positions", () => {
     // and below the town-level growth bar (bottomY + 40 + 16 + 12).
     const wellBottom = townBottomWellBottom(GAME.height);
     expect(wellBottom).toBe(GAME.height - 18);
+    expect(gearBottom).toBe(1180);
     expect(gearBottom).toBeLessThanOrEqual(wellBottom);
-    expect(wellBottom - gearBottom).toBeGreaterThanOrEqual(4);
     const growthBarBottom = GAME.height - TOWN_BOTTOM_BAR_H + 40 + 16 + 12;
     expect(talents.y - height / 2).toBeGreaterThanOrEqual(growthBarBottom);
+    // 4 px after the well's inner vertical trim (x 22).
+    expect(debug.x - debugSize / 2).toBe(27);
   });
 
   it("places the combat debug button from chrome", () => {

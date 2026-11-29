@@ -49,10 +49,11 @@ export const TOWN_MENU_BUTTON = {
   talentsWidth: 136,
   gap: 12,
   rightInset: 26,
-  // 16 px cap + 8 px padding above the well's inner silver rail (y 1182).
-  bottomInset: 24,
+  // Shared baseline at y 1180: 4 px visual gap above the inner silver rail (y 1182).
+  bottomInset: 20,
   debugSize: 40,
-  debugLeftInset: 20,
+  // 4 px after the well's inner vertical trim (x 21–22).
+  debugLeftInset: 27,
 } as const;
 
 /** Town scene title centre Y (`Town — Day`, left of the header icons and purse). */
