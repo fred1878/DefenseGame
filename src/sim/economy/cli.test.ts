@@ -2,9 +2,20 @@ import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { main, parseCliArgs, runSimulation, USAGE } from "./cli";
+import {
+  main,
+  parseCliArgs,
+  runSimulation,
+  runSimulationParallel,
+  USAGE,
+} from "./cli";
+import {
+  createStrategyRunner,
+  type SpawnWorker,
+  type WorkerMessage,
+} from "./parallel";
 import { DEFAULT_POWER_MODEL } from "./power";
-import { STRATEGY_IDS } from "./simulate";
+import { STRATEGY_IDS, type StrategyId } from "./simulate";
 
 describe("econ sim CLI", () => {
   it("parses defaults", () => {
@@ -168,10 +179,10 @@ describe("econ sim CLI", () => {
     );
   });
 
-  it("writes reports to the output folder", () => {
+  it("writes reports to the output folder", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "econ-"));
     const lines: string[] = [];
-    const code = main(
+    const code = await main(
       ["--runs", "2", "--strategy", "no-spend", "--out", dir],
       (l) => lines.push(l),
     );
@@ -186,18 +197,18 @@ describe("econ sim CLI", () => {
     expect(lines.at(-1)).toMatch(/Wrote /);
     expect(readFileSync(path.join(dir, "report.html"), "utf8")).toMatch(/<svg/);
     const quiet: string[] = [];
-    main(
+    await main(
       ["--runs", "1", "--strategy", "no-spend", "--out", dir, "--quiet"],
       (l) => quiet.push(l),
     );
     expect(quiet).toHaveLength(1);
   });
 
-  it("checks fixed-seed bands and writes them", () => {
+  it("checks fixed-seed bands and writes them", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "econ-bands-"));
     const file = path.join(dir, "bands.json");
     const lines: string[] = [];
-    const run = (extra: string[]) =>
+    const run = async (extra: string[]) =>
       main(
         [
           "--runs",
@@ -211,15 +222,15 @@ describe("econ sim CLI", () => {
         ],
         (l) => lines.push(l),
       );
-    expect(run(["--write-bands", file])).toBe(0);
+    expect(await run(["--write-bands", file])).toBe(0);
     expect(readFileSync(file, "utf8")).toMatch(/"strategies"/);
-    expect(run(["--bands", file])).toBe(0);
+    expect(await run(["--bands", file])).toBe(0);
     expect(lines.join("\n")).toMatch(/within its bands/);
     const bands = JSON.parse(readFileSync(file, "utf8"));
     bands.strategies["no-spend"].finalPowerRatioP50 = 999;
     const broken = path.join(dir, "broken.json");
     writeFileSync(broken, JSON.stringify(bands));
-    expect(run(["--bands", broken])).toBe(1);
+    expect(await run(["--bands", broken])).toBe(1);
     expect(lines.join("\n")).toMatch(/outside its bands/);
     const parsed = parseCliArgs([
       "--bands",
@@ -231,18 +242,71 @@ describe("econ sim CLI", () => {
     expect(parsed.writeBands).toBe("b.json");
   });
 
-  it("prints usage for --help and bad options", () => {
+  it("prints usage for --help and bad options", async () => {
     const lines: string[] = [];
-    expect(main(["--help"], (l) => lines.push(l))).toBe(0);
+    expect(await main(["--help"], (l) => lines.push(l))).toBe(0);
     expect(lines[0]).toBe(USAGE);
-    expect(main(["--strategy", "nope"], (l) => lines.push(l))).toBe(2);
+    expect(await main(["--strategy", "nope"], (l) => lines.push(l))).toBe(2);
     expect(lines[1]).toMatch(/Unknown --strategy/);
   });
 
-  it("logs to stdout by default", () => {
+  it("defaults to one job", () => {
+    expect(parseCliArgs([]).jobs).toBe(1);
+    expect(parseCliArgs(["--jobs", "4"]).jobs).toBe(4);
+    expect(() => parseCliArgs(["--jobs", "x"])).toThrow(/non-negative/);
+  });
+
+  it("matches the inline run when strategies go through the queue", async () => {
+    // A fake worker: it uses the same data path a worker thread does
+    // (createStrategyRunner), in-process, so the queue and the
+    // aggregation are checked without spawning threads.
+    const spawn: SpawnWorker = (config) => {
+      const run = createStrategyRunner(config);
+      const inbox: WorkerMessage[] = [];
+      const waiters: Array<(message: WorkerMessage) => void> = [];
+      return {
+        post: (command) => {
+          if (command.type !== "task") return;
+          const message: WorkerMessage = {
+            type: "result",
+            strategy: command.strategy,
+            runs: run(command.strategy),
+          };
+          // Answer the first strategy late, so answers arrive in a different
+          // order than the requests: the reports must not care.
+          const late = command.strategy === "balanced" ? 30 : 0;
+          setTimeout(() => {
+            const waiter = waiters.shift();
+            if (waiter) waiter(message);
+            else inbox.push(message);
+          }, late);
+        },
+        next: async () => {
+          const queued = inbox.shift();
+          if (queued) return queued;
+          return new Promise<WorkerMessage>((resolve) => waiters.push(resolve));
+        },
+        close: async () => {},
+      };
+    };
+    const opts = {
+      ...parseCliArgs(["--runs", "2"]),
+      strategies: ["balanced", "no-spend", "saver"] as StrategyId[],
+      jobs: 2,
+    };
+    const pooled = await runSimulationParallel(opts, new Date(0), spawn);
+    const inline = runSimulation({ ...opts, jobs: 1 }, new Date(0));
+    expect(pooled.summaries.map((s) => s.strategy)).toEqual(opts.strategies);
+    expect(pooled.files["summary.json"]).toBe(inline.files["summary.json"]);
+    expect(pooled.files["runs.csv"]).toBe(inline.files["runs.csv"]);
+    expect(pooled.files["nights.csv"]).toBe(inline.files["nights.csv"]);
+    expect(pooled.bands).toEqual(inline.bands);
+  });
+
+  it("logs to stdout by default", async () => {
     const spy = vi.spyOn(process.stdout, "write").mockReturnValue(true);
     try {
-      expect(main(["--help"])).toBe(0);
+      expect(await main(["--help"])).toBe(0);
       expect(spy).toHaveBeenCalledWith(`${USAGE}\n`);
     } finally {
       spy.mockRestore();
