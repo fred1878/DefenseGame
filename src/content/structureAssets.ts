@@ -14,7 +14,53 @@ export const STRUCTURE_IMAGE_ASSETS = [
   { key: "structure_wall_damaged", file: "wall_damaged.png" },
   { key: "structure_wall_ruin", file: "wall_ruin.png" },
   { key: "structure_debris_wood", file: "debris_wood.png" },
+  { key: "structure_tar_pit", file: "tar_pit.png" },
+  { key: "structure_powder_keg", file: "powder_keg.png" },
 ] as const;
+
+/** Animated sheets (frames side by side, `frameWidth` px each). */
+export const STRUCTURE_SHEET_ASSETS = [
+  {
+    key: "structure_spike_trap",
+    file: "spike_trap.png",
+    frameWidth: 64,
+    frameHeight: 64,
+  },
+  {
+    key: "structure_fx_explosion",
+    file: "fx_explosion.png",
+    frameWidth: 64,
+    frameHeight: 64,
+  },
+  {
+    key: "structure_fx_fire_small",
+    file: "fx_fire_small.png",
+    frameWidth: 64,
+    frameHeight: 64,
+  },
+  {
+    key: "structure_fx_spark_burst",
+    file: "fx_spark_burst.png",
+    frameWidth: 64,
+    frameHeight: 64,
+  },
+] as const;
+
+/** Texture keys of the trap / blast effects. */
+export const STRUCTURE_FX = {
+  spikeSheet: "structure_spike_trap",
+  explosion: "structure_fx_explosion",
+  fire: "structure_fx_fire_small",
+  sparks: "structure_fx_spark_burst",
+} as const;
+
+/** Frames in each effect sheet. */
+export const STRUCTURE_FX_FRAMES = {
+  spike: 12,
+  explosion: 10,
+  fire: 6,
+  sparks: 6,
+} as const;
 
 export const STRUCTURE_TEXTURE = {
   palisade: [
@@ -35,6 +81,9 @@ export function structureBodyTexture(
   if (typeId === "palisade") {
     return STRUCTURE_TEXTURE.palisade[Math.min(2, Math.max(0, level - 1))]!;
   }
+  if (typeId === "spike_trap") return STRUCTURE_FX.spikeSheet;
+  if (typeId === "tar_pit") return "structure_tar_pit";
+  if (typeId === "powder_keg") return "structure_powder_keg";
   return null;
 }
 

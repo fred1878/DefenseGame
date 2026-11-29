@@ -1,3 +1,7 @@
+import {
+  applyDamage,
+  STRUCTURE_DAMAGE_SOURCE,
+} from "../combat/rules/DamageSystem";
 import { playerTuning } from "../config/player";
 import { maxNavObstacleClearancePx } from "../entities/entityPhysics";
 import Phaser from "phaser";
@@ -445,6 +449,25 @@ export class DefenseScene extends Phaser.Scene {
       enemyTargets: () => this.enemyTargets(),
       registerWorldDraw: (go) => this.registerWorldDraw(go),
     };
+    this.run.structures?.attachCombat({
+      targets: () => this.run.enemyTargetCache,
+      hurt: (id, amount, flavor) => {
+        const target = this.run.enemyTargetCache.find((t) => t.id === id);
+        if (target?.damageable.alive) {
+          applyDamage(
+            target.damageable,
+            amount,
+            flavor,
+            STRUCTURE_DAMAGE_SOURCE,
+          );
+        }
+      },
+      slow: (id, fraction, ms) =>
+        this.run.enemySpellStatus.applySlow(id, fraction, ms),
+      wu: (n) => this.wu(n),
+      playerProjectiles: () => this.run.projectiles,
+      heroSwingHits: (x, y, r) => this.run.player.meleeSwingHitsCircle(x, y, r),
+    });
     this.debugOverlays = new DefenseDebugOverlays({
       scene: this,
       run: this.run,

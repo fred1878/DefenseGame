@@ -46,6 +46,7 @@ import {
 import {
   STRUCTURE_ASSET_ROOT,
   STRUCTURE_IMAGE_ASSETS,
+  STRUCTURE_SHEET_ASSETS,
 } from "../../content/structureAssets";
 import { queueUiIcons } from "../../ui/icons/uiIcons";
 import { configurePixelArtTextures } from "../../core/render/pixelArtTextures";
@@ -85,6 +86,12 @@ export function queueMinimalTownBootAssets(
   // Pixelify Sans + Departure Mono digits before the Town HUD and name plates rasterise.
   for (const { key, file } of STRUCTURE_IMAGE_ASSETS) {
     loader.image(key, `${STRUCTURE_ASSET_ROOT}/${file}`);
+  }
+  for (const sheet of STRUCTURE_SHEET_ASSETS) {
+    loader.spritesheet(sheet.key, `${STRUCTURE_ASSET_ROOT}/${sheet.file}`, {
+      frameWidth: sheet.frameWidth,
+      frameHeight: sheet.frameHeight,
+    });
   }
   const assetRev = import.meta.env.VITE_BUILD_ID ?? "";
   const fontQ = assetRev ? `?v=${encodeURIComponent(String(assetRev))}` : "";

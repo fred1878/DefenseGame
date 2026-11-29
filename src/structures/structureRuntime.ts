@@ -26,6 +26,10 @@ export type StructureRuntime = {
   chargesMax?: number | undefined;
   /** False once destroyed (or loaded as a ruin): no collider, no art body, no effects. */
   alive: boolean;
+  /** Per-enemy trigger cooldowns left (ms), keyed by enemy id (spike traps, turrets). */
+  cooldowns: Map<string, number>;
+  /** Accumulated ms for the structure's own timer (tar pit wear, turret reload). */
+  timerMs: number;
 };
 
 /** World rect of a footprint whose top-left tile is (tileX, tileY). */
@@ -74,6 +78,8 @@ export function createStructureRuntimes(
       charges: chargesMax === undefined ? undefined : (p.charges ?? chargesMax),
       chargesMax,
       alive,
+      cooldowns: new Map(),
+      timerMs: 0,
     };
   });
 }

@@ -13,8 +13,8 @@ test.describe("Fortify (Gravewright's Yard)", () => {
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.setSave({
         night: 3,
-        gold: 400,
-        buildings: { yard: 1 },
+        gold: 600,
+        buildings: { yard: 2 },
       }),
     );
     writeProofArtifact(
@@ -31,7 +31,7 @@ test.describe("Fortify (Gravewright's Yard)", () => {
           ),
         { timeout: 20_000 },
       )
-      .toBe(1);
+      .toBe(2);
 
     await tapGameButton(page, "palette:palisade");
     for (const tx of [1, 2, 3, 6, 7]) {
@@ -40,10 +40,21 @@ test.describe("Fortify (Gravewright's Yard)", () => {
         tx,
       );
     }
+    for (const [type, tx] of [
+      ["spike_trap", 0],
+      ["tar_pit", 4],
+      ["powder_keg", 8],
+    ] as const) {
+      await tapGameButton(page, `palette:${type}`);
+      await page.evaluate(
+        ({ x, y }) => window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(x, y),
+        { x: tx, y: type === "tar_pit" ? 12 : 11 },
+      );
+    }
     const placed = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.fortifyState()?.structures.length,
     );
-    expect(placed).toBeGreaterThan(0);
+    expect(placed).toBeGreaterThanOrEqual(7);
     writeProofArtifact(
       "fortify-screen.png",
       await page.screenshot({ type: "png" }),

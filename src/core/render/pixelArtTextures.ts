@@ -21,7 +21,10 @@ import { ICE_FX_ASSETS } from "../../content/iceFxAssets";
 import { PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
 import { MELEE_FX_ASSETS } from "../../content/meleeFxAssets";
 import { SMOKE_FX_ASSETS } from "../../content/smokeFxAssets";
-import { STRUCTURE_IMAGE_ASSETS } from "../../content/structureAssets";
+import {
+  STRUCTURE_IMAGE_ASSETS,
+  STRUCTURE_SHEET_ASSETS,
+} from "../../content/structureAssets";
 export type WorldTextureFilterMode = "nearest" | "linear" | "hybrid";
 
 export const DEBUG_WORLD_TEXTURE_FILTER_KEY = "debugWorldTextureFilter";
@@ -78,6 +81,7 @@ export function allPixelArtTextureKeys(): readonly string[] {
     ...MELEE_FX_ASSETS.map((a) => a.key),
     ...SMOKE_FX_ASSETS.map((a) => a.key),
     ...STRUCTURE_IMAGE_ASSETS.map((a) => a.key),
+    ...STRUCTURE_SHEET_ASSETS.map((a) => a.key),
   ];
 }
 

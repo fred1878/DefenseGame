@@ -1,10 +1,25 @@
 import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH, type DefenseObstacleRect } from "../../config";
 import {
+  STRUCTURE_FX,
+  STRUCTURE_FX_FRAMES,
   STRUCTURE_TEXTURE,
   structureArtKey,
   structureBodyTexture,
 } from "../../content/structureAssets";
+import type { DamageFlavor } from "../../combat/rules/DamageSystem";
+import type { PlayerProjectile } from "../../entities/Projectile";
+import {
+  blastVictims,
+  type CombatTarget,
+  kegBlastDamage,
+  kegTriggered,
+  levelStats,
+  structureArmed,
+  tickSpikeTrap,
+  tickTarPit,
+  type TrapSinks,
+} from "../../structures/structureCombat";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   getStructuresConfig,
@@ -29,7 +44,20 @@ import {
   type NavBreachField,
 } from "../../structures/breach";
 
+/** What traps and kegs need from the running night (wired by the scene). */
+export type StructureCombatHost = {
+  targets: () => readonly CombatTarget[];
+  hurt: (targetId: string, amount: number, flavor: DamageFlavor) => void;
+  slow: (targetId: string, slowFraction: number, durationMs: number) => void;
+  wu: (atDefault2x: number) => number;
+  /** Live player projectiles (a hero shot into a keg sets it off). */
+  playerProjectiles: () => readonly PlayerProjectile[];
+  /** An active hero melee swing reaches this circle. */
+  heroSwingHits: (x: number, y: number, radius: number) => boolean;
+};
+
 type StructureEntry = {
+  animMs: number;
   runtime: StructureRuntime;
   art: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
   collider: Phaser.GameObjects.Rectangle | null;
@@ -68,6 +96,7 @@ export class DefenseStructures {
   private attackersNext: number[];
   private readonly hpBuckets: number[];
   private field: NavBreachField | null = null;
+  private combat: StructureCombatHost | null = null;
 
   constructor(input: DefenseStructuresInput) {
     this.input = input;
@@ -142,6 +171,195 @@ export class DefenseStructures {
     if (changed) this.field?.invalidate();
   }
 
+  /** Give traps and kegs access to enemies, damage and the hero's shots. */
+  attachCombat(host: StructureCombatHost): void {
+    this.combat = host;
+  }
+
+  /** Per-frame trap, tar pit and keg logic (no-op until combat is attached). */
+  tickEffects(dtMs: number): void {
+    const host = this.combat;
+    if (!host) return;
+    const cfg = getStructuresConfig();
+    const targets = host.targets();
+    const sinks: TrapSinks = {
+      hurt: (id, amount) => host.hurt(id, amount, "physical"),
+      slow: (id, pct, ms) => host.slow(id, pct, ms),
+    };
+    for (const entry of this.entries.values()) {
+      const r = entry.runtime;
+      const stats = levelStats(r, cfg.types[r.typeId].levels);
+      if (!stats) continue;
+      if (r.typeId === "spike_trap") {
+        if (tickSpikeTrap(r, stats, targets, dtMs, sinks) > 0) {
+          entry.animMs = 1;
+          this.spawnSparks(r);
+        }
+        this.animateSpikes(entry, dtMs);
+        this.refreshSpent(entry);
+      } else if (r.typeId === "tar_pit") {
+        tickTarPit(r, stats, targets, dtMs, sinks);
+        this.refreshSpent(entry);
+      } else if (r.typeId === "powder_keg" && structureArmed(r)) {
+        const def = cfg.types.powder_keg;
+        const byHero = this.heroTouchesKeg(entry, host);
+        if (
+          byHero ||
+          kegTriggered(r, host.wu(stats.triggerWu ?? 40), targets)
+        ) {
+          this.blast(r, byHero ? (def.heroDetonateMul ?? 1) : 1);
+          this.destroyEntry(entry);
+        }
+      }
+    }
+  }
+
+  private heroTouchesKeg(
+    entry: StructureEntry,
+    host: StructureCombatHost,
+  ): boolean {
+    const { rect } = entry.runtime;
+    for (const p of host.playerProjectiles()) {
+      if (p.sourceEnemyId) continue;
+      if (
+        Math.abs(p.sprite.x - rect.x) <= rect.w / 2 &&
+        Math.abs(p.sprite.y - rect.y) <= rect.h / 2
+      ) {
+        p.traveled = p.maxTravel; // the shot is spent on the keg
+        return true;
+      }
+    }
+    return host.heroSwingHits(rect.x, rect.y, rect.w / 2);
+  }
+
+  /** Keg explosion: area damage, chain reaction, art. Does not remove the keg. */
+  private blast(r: StructureRuntime, mul: number): void {
+    const host = this.combat;
+    if (!host || (r.charges ?? 0) <= 0) return;
+    r.charges = 0;
+    const cfg = getStructuresConfig();
+    const stats = levelStats(r, cfg.types.powder_keg.levels);
+    if (!stats) return;
+    const radius = host.wu(stats.radiusWu ?? 80);
+    const damage = kegBlastDamage(stats, mul, mul > 1);
+    for (const id of blastVictims(r.rect.x, r.rect.y, radius, host.targets())) {
+      host.hurt(id, damage, "fire");
+    }
+    this.spawnExplosion(r.rect.x, r.rect.y, radius);
+    for (const other of this.runtimes) {
+      if (other === r || other.typeId !== "powder_keg") continue;
+      if (!structureArmed(other)) continue;
+      if (
+        Math.hypot(other.rect.x - r.rect.x, other.rect.y - r.rect.y) > radius
+      ) {
+        continue;
+      }
+      const entry = this.entries.get(other.uid);
+      if (!entry) continue;
+      this.blast(other, 1);
+      this.destroyEntry(entry);
+    }
+  }
+
+  /** Remove a structure outright (consumed keg): same path as being broken. */
+  private destroyEntry(entry: StructureEntry): void {
+    const { runtime } = entry;
+    if (!runtime.alive && !entry.collider) return;
+    runtime.hp = 0;
+    runtime.alive = false;
+    const i = this.solids.indexOf(runtime);
+    if (i >= 0) {
+      this.hpBuckets[i] = hpBucket(0, runtime.hpMax);
+      this.field?.invalidate();
+    }
+    this.onDestroyed(entry);
+  }
+
+  private animateSpikes(entry: StructureEntry, dtMs: number): void {
+    if (entry.animMs <= 0 || !("setFrame" in entry.art)) return;
+    entry.animMs += dtMs;
+    const total = 420;
+    if (entry.animMs >= total) {
+      entry.animMs = 0;
+      entry.art.setFrame(0);
+      return;
+    }
+    const frame = Math.min(
+      STRUCTURE_FX_FRAMES.spike - 1,
+      Math.floor((entry.animMs / total) * STRUCTURE_FX_FRAMES.spike),
+    );
+    entry.art.setFrame(frame);
+  }
+
+  /** Dim traps and pits that ran out of charges. */
+  private refreshSpent(entry: StructureEntry): void {
+    const spent =
+      entry.runtime.charges !== undefined && entry.runtime.charges <= 0;
+    entry.art.setAlpha(spent ? 0.4 : 1);
+  }
+
+  private spawnSparks(r: StructureRuntime): void {
+    this.playFx(
+      STRUCTURE_FX.sparks,
+      STRUCTURE_FX_FRAMES.sparks,
+      r.rect.x,
+      r.rect.y,
+      r.rect.w,
+      360,
+    );
+  }
+
+  private spawnExplosion(x: number, y: number, radiusPx: number): void {
+    this.playFx(
+      STRUCTURE_FX.explosion,
+      STRUCTURE_FX_FRAMES.explosion,
+      x,
+      y,
+      radiusPx * 2.2,
+      600,
+    );
+    this.playFx(
+      STRUCTURE_FX.fire,
+      STRUCTURE_FX_FRAMES.fire,
+      x,
+      y,
+      radiusPx * 0.9,
+      700,
+    );
+  }
+
+  /** One-shot sheet animation at a world position, removed when it ends. */
+  private playFx(
+    key: string,
+    frames: number,
+    x: number,
+    y: number,
+    sizePx: number,
+    durationMs: number,
+  ): void {
+    const { scene } = this.input;
+    if (!scene.textures.exists(key)) return;
+    const animKey = `${key}_once`;
+    if (!scene.anims.exists(animKey)) {
+      scene.anims.create({
+        key: animKey,
+        frames: scene.anims.generateFrameNumbers(key, {
+          start: 0,
+          end: frames - 1,
+        }),
+        frameRate: Math.round((frames * 1000) / durationMs),
+        repeat: 0,
+      });
+    }
+    const sprite = scene.add
+      .sprite(x, y, key)
+      .setDisplaySize(sizePx, sizePx)
+      .setDepth(DEFENSE_RENDER_DEPTH.structure + 1);
+    this.input.registerWorld(sprite);
+    sprite.play(animKey);
+    sprite.once("animationcomplete", () => sprite.destroy());
+  }
+
   /** Final HP / charges / alive flag of every structure (index order of the saved layout). */
   endStates(): StructureEndState[] {
     return this.runtimes.map((r) => ({
@@ -193,6 +411,7 @@ export class DefenseStructures {
     art.setDepth(depth);
     this.input.registerWorld(art);
     const entry: StructureEntry = {
+      animMs: 0,
       runtime,
       art,
       collider: null,
@@ -267,6 +486,8 @@ export class DefenseStructures {
       entry.blocker = null;
     }
     this.showRuin(entry);
+    // A keg broken by enemies still goes off (a no-op once already spent).
+    if (entry.runtime.typeId === "powder_keg") this.blast(entry.runtime, 1);
     if (entry.runtime.solid) onSolidDestroyed(entry.runtime);
   }
 }

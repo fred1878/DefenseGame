@@ -22,7 +22,7 @@ export type FortifyLayout = {
 
 export function fortifyLayout(): FortifyLayout {
   const headerH = scaleUiY(104);
-  const footerH = scaleUiY(262);
+  const footerH = scaleUiY(300);
   return {
     headerH,
     footerH,
@@ -187,19 +187,19 @@ export class FortifyUi {
 
     this.cardTitle = text(
       scaleUiX(16),
-      fy + scaleUiY(150),
+      fy + scaleUiY(176),
       "",
       16,
       PALETTE_CSS.amber200,
     );
     this.cardDetail = text(
       scaleUiX(16),
-      fy + scaleUiY(174),
+      fy + scaleUiY(200),
       "",
       13,
       PALETTE_CSS.zinc200,
     );
-    const by = fy + scaleUiY(226);
+    const by = fy + scaleUiY(262);
     this.sellBtn = this.button(scaleUiX(96), by, "Sell", 150, 44, () =>
       handlers.onSell(),
     );
@@ -321,16 +321,18 @@ export class FortifyUi {
       b.handle.container.destroy();
     }
     this.paletteBtns = [];
-    const n = Math.max(1, view.palette.length);
+    const perRow = 3;
     const gap = scaleUiX(8);
     const rowW = GAME.width - scaleUiX(24);
-    const w = Math.min(scaleUiX(150), (rowW - gap * (n - 1)) / n);
+    const w = Math.min(scaleUiX(160), (rowW - gap * (perRow - 1)) / perRow);
     const fy = GAME.height - this.layout.footerH;
-    const cy = fy + scaleUiY(78);
-    const total = w * n + gap * (n - 1);
     view.palette.forEach((entry, i) => {
       const label = `${this.cfg.types[entry.typeId].label}\n${entry.cost}g`;
-      const cx = (GAME.width - total) / 2 + w / 2 + i * (w + gap);
+      const row = Math.floor(i / perRow);
+      const inRow = Math.min(perRow, view.palette.length - row * perRow);
+      const total = w * inRow + gap * (inRow - 1);
+      const cx = (GAME.width - total) / 2 + w / 2 + (i % perRow) * (w + gap);
+      const cy = fy + scaleUiY(62 + row * 62);
       const handle = createTouchButton(
         this.scene,
         cx,
@@ -339,7 +341,7 @@ export class FortifyUi {
         () => this.handlers.onArm(entry.armed ? null : entry.typeId),
         {
           width: w,
-          height: scaleUiY(72),
+          height: scaleUiY(54),
           depth: 220,
           fontSize: `${scaleUiX(14)}px`,
           fillColor: entry.armed ? PALETTE.green700 : PALETTE.zinc700,

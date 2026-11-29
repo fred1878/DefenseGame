@@ -717,7 +717,7 @@ Level row (`levels[i]`):
 | `hp` | Durability; must be above 0 for solid types and is 0 for traps and tar pits (they wear through `charges`). |
 | `cost` | Gold: the build price on level 1, the upgrade price on levels 2 and 3. |
 | `damage` | Damage per trap trigger, turret shot or keg blast. |
-| `cooldownMs` | Time between trap triggers on one enemy, or between turret shots, in ms. |
+| `cooldownMs` | Time between trap triggers on one enemy, between turret shots, or (tar pit) between charges spent while an enemy stands in it, in ms. |
 | `charges` | Uses before a trap, tar pit or keg is spent; refilled in Fortify (`repairChargePct`). |
 | `rangeWu` | Turret firing range in world units (WU). |
 | `minRangeWu` | Ballista minimum range in WU; closer enemies are ignored. |

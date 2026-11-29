@@ -121,6 +121,7 @@ export function tickDefenseWorld(
   py: number,
 ): void {
   const { run } = h;
+  run.structures?.tickEffects(delta);
   const projTick = tickDefenseProjectiles(
     {
       scene: h.scene,

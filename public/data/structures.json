@@ -65,9 +65,9 @@
       "yardLevel": 2,
       "maxPerLayout": 0,
       "levels": [
-        { "hp": 0, "cost": 25, "slowPct": 45, "slowMs": 1500, "charges": 60 },
-        { "hp": 0, "cost": 35, "slowPct": 55, "slowMs": 1500, "charges": 90 },
-        { "hp": 0, "cost": 50, "slowPct": 65, "slowMs": 1500, "charges": 120 }
+        { "hp": 0, "cost": 25, "slowPct": 45, "slowMs": 1500, "cooldownMs": 500, "charges": 60 },
+        { "hp": 0, "cost": 35, "slowPct": 55, "slowMs": 1500, "cooldownMs": 500, "charges": 90 },
+        { "hp": 0, "cost": 50, "slowPct": 65, "slowMs": 1500, "cooldownMs": 500, "charges": 120 }
       ]
     },
     "powder_keg": {

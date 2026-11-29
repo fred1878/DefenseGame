@@ -8,6 +8,7 @@ export type E2eStructureState = {
   hp: number;
   hpMax: number;
   alive: boolean;
+  charges: number | null;
   x: number;
   y: number;
 };
@@ -21,6 +22,7 @@ export function defenseSceneE2eStructureStates(
     hp: s.hp,
     hpMax: s.hpMax,
     alive: s.alive,
+    charges: s.charges ?? null,
     x: s.rect.x,
     y: s.rect.y,
   }));
