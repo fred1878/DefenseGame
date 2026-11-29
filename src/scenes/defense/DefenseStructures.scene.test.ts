@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type Phaser from "phaser";
 import type { DefenseScene } from "../DefenseScene";
 import { createDefenseSceneE2eHost } from "./DefenseSceneE2EHost";
@@ -81,10 +81,15 @@ describe("DefenseScene structures (real Phaser)", () => {
     expect(e2e.structureStates().find((s) => s.uid === "p4")?.hp).toBe(60);
     expect(defense.getNavGrid()).toBe(before);
 
+    const scene = defense as unknown as { rebuildNavGrid(): void };
+    const rebuild = vi.spyOn(scene, "rebuildNavGrid");
     expect(e2e.damageStructure("p4", 60)).toBe(true);
     expect(e2e.damageStructure("p5", 500)).toBe(true);
+    expect(rebuild).not.toHaveBeenCalled(); // B10: deferred to the next nav read
     boot.h.step(2);
     const after = defense.getNavGrid();
+    expect(rebuild).toHaveBeenCalledTimes(1); // one rebuild for both falls
+    rebuild.mockRestore();
     expect(after).not.toBe(before);
     // A two-tile hole is wide enough for the nav clearance band.
     expect(after.blocked[cell.row * after.cols + cell.col]).toBe(0);
@@ -96,13 +101,25 @@ describe("DefenseScene structures (real Phaser)", () => {
     expect(after.blocked[oc.row * after.cols + oc.col]).toBe(1);
   });
 
+  it("B6: a hit flash that ends after the structure fell leaves the ruin untinted", () => {
+    type Entries = Map<string, { art: Phaser.GameObjects.Image }>;
+    const entries = (defense.run.structures as unknown as { entries: Entries })
+      .entries;
+    const art = entries.get("p6")!.art;
+    expect(e2e.damageStructure("p6", 10)).toBe(false);
+    expect(e2e.damageStructure("p6", 500)).toBe(true);
+    boot.h.step(10); // past the 70 ms flash
+    expect(art.isTinted).toBe(false);
+    expect(art.active).toBe(true);
+  });
+
   it("a destroyed structure takes no further damage", () => {
     expect(e2e.damageStructure("p4", 500)).toBe(false);
   });
 
   it("the minimap markers list only standing structures", () => {
     const marks = defense.run.structures!.minimapMarkers();
-    expect(marks).toHaveLength(7);
+    expect(marks).toHaveLength(6);
     expect(marks.every((m) => m.kind === "wall" && m.w > 0 && m.h > 0)).toBe(
       true,
     );
@@ -118,16 +135,5 @@ describe("DefenseScene structures (real Phaser)", () => {
     expect(bar?.visible).toBe(true);
     expect(e2e.damageStructure("p0", 500)).toBe(true);
     expect(entries.get("p0")?.bar?.visible).toBe(false);
-  });
-
-  it("tints an upgraded turret by tier and leaves plain art alone", () => {
-    type Tintable = { applyTierTint(art: object, r: object): void };
-    const structures = defense.run.structures as unknown as Tintable;
-    const tints: number[] = [];
-    const art = { setTint: (t: number) => tints.push(t) };
-    structures.applyTierTint(art, { typeId: "arrow_turret", level: 3 });
-    structures.applyTierTint(art, { typeId: "arrow_turret", level: 1 });
-    structures.applyTierTint({}, { typeId: "arrow_turret", level: 2 });
-    expect(tints).toHaveLength(1);
   });
 });

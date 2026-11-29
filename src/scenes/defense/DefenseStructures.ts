@@ -5,12 +5,13 @@ import { DEFENSE_RENDER_DEPTH, type DefenseObstacleRect } from "../../config";
 import {
   STRUCTURE_FX,
   STRUCTURE_FX_FRAMES,
-  STRUCTURE_TEXTURE,
-  structureArtKey,
   turretFacingRow,
-  structureBodyTexture,
-  structureTierTint,
 } from "../../content/structureAssets";
+import {
+  applyStructureLook,
+  createStructureArt,
+  type StructureArt,
+} from "../../world/structureArt";
 import type { DamageFlavor } from "../../combat/rules/DamageSystem";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import {
@@ -18,7 +19,6 @@ import {
   type CombatTarget,
   kegBlastDamage,
   kegTriggered,
-  levelStats,
   structureArmed,
   tickSpikeTrap,
   tickTarPit,
@@ -27,13 +27,11 @@ import {
   type TurretShot,
 } from "../../structures/structureCombat";
 import type { SaveGame } from "../../core/save/saveTypes";
+import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
-  getStructuresConfig,
-  hasStructuresConfig,
-} from "../../structures/structuresConfig";
-import type {
-  PlacedStructure,
-  StructureLevelStats,
+  levelStats,
+  type PlacedStructure,
+  type StructureLevelStats,
 } from "../../structures/structureTypes";
 import type { StructureEndState } from "../../structures/structureNightEnd";
 import { resolveRunLayout } from "../../structures/layouts";
@@ -73,7 +71,7 @@ export type StructureCombatHost = {
 type StructureEntry = {
   animMs: number;
   runtime: StructureRuntime;
-  art: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
+  art: StructureArt;
   collider: Phaser.GameObjects.Rectangle | null;
   blocker: DefenseObstacleRect | null;
   /** HP bar of a solid structure (shown once it is damaged). */
@@ -87,8 +85,8 @@ export type DefenseStructuresInput = {
   /** The run's live blocker list: footprints are appended and spliced out in place. */
   obstacleBlockers: DefenseObstacleRect[];
   registerWorld: (go: Phaser.GameObjects.GameObject) => void;
-  /** Breach cost-model input per enemy kind (undefined: the kind never breaches). */
-  enemyBreachInfo: (defId: string) => EnemyBreachInfo | undefined;
+  /** Breach cost-model input per enemy kind. */
+  enemyBreachInfo: (defId: string) => EnemyBreachInfo;
   /** A solid structure fell: rebuild the nav grid and re-path (set by the scene). */
   onSolidDestroyed: (runtime: StructureRuntime) => void;
   /**
@@ -111,6 +109,8 @@ export class DefenseStructures {
   private attackers: number[];
   private attackersNext: number[];
   private readonly hpBuckets: number[];
+  /** uid -> index into `solids` (nav order). */
+  private readonly solidIndex: Map<string, number>;
   private field: NavBreachField | null = null;
   private combat: StructureCombatHost | null = null;
 
@@ -122,6 +122,7 @@ export class DefenseStructures {
     this.attackers = this.solids.map(() => 0);
     this.attackersNext = this.solids.map(() => 0);
     this.hpBuckets = this.solids.map((r) => hpBucket(r.hp, r.hpMax));
+    this.solidIndex = new Map(this.solids.map((r, i) => [r.uid, i]));
     for (const runtime of this.runtimes) this.create(runtime);
   }
 
@@ -155,7 +156,7 @@ export class DefenseStructures {
    * field, so grids rebuilt after a structure falls never share cached costs.
    */
   createBreachField(): NavBreachField | undefined {
-    if (this.solids.length === 0 || !hasStructuresConfig()) return undefined;
+    if (this.solids.length === 0) return undefined;
     this.field = createNavBreach({
       cfg: getStructuresConfig().breach,
       structures: this.solids,
@@ -166,7 +167,7 @@ export class DefenseStructures {
   }
 
   /** Breach info (threshold, hit damage, dps) for an enemy kind. */
-  breachInfo(defId: string): EnemyBreachInfo | undefined {
+  breachInfo(defId: string): EnemyBreachInfo {
     return this.input.enemyBreachInfo(defId);
   }
 
@@ -175,13 +176,13 @@ export class DefenseStructures {
     this.attackersNext.fill(0);
   }
 
-  /** An enemy is mid-swing on a structure this tick. */
+  /** An enemy is bashing a structure this tick (any phase of its attack cycle). */
   noteAttacker(uid: string, dps: number): void {
-    const i = this.solids.findIndex((s) => s.uid === uid);
-    if (i >= 0) this.attackersNext[i]! += dps;
+    const i = this.solidIndex.get(uid);
+    if (i !== undefined) this.attackersNext[i]! += dps;
   }
 
-  /** Publish attacker dps; costs rebuild only when a count really changed. */
+  /** Publish attacker dps; costs rebuild only when a structure's rounded attacker dps changed. */
   endTick(): void {
     let changed = false;
     for (let i = 0; i < this.attackers.length; i++) {
@@ -214,8 +215,7 @@ export class DefenseStructures {
     };
     for (const entry of this.entries.values()) {
       const r = entry.runtime;
-      const stats = levelStats(r, cfg.types[r.typeId].levels);
-      if (!stats) continue;
+      const stats = levelStats(cfg.types[r.typeId], r.level);
       if (r.typeId === "spike_trap") {
         this.tickSpike(entry, stats, targets, dtMs, sinks);
       } else if (r.typeId === "tar_pit") {
@@ -317,8 +317,7 @@ export class DefenseStructures {
     if (!host || (r.charges ?? 0) <= 0) return;
     r.charges = 0;
     const cfg = getStructuresConfig();
-    const stats = levelStats(r, cfg.types.powder_keg.levels);
-    if (!stats) return;
+    const stats = levelStats(cfg.types.powder_keg, r.level);
     const radius = host.wu(stats.radiusWu ?? 80);
     const damage = kegBlastDamage(stats, mul, mul > 1);
     for (const id of blastVictims(r.rect.x, r.rect.y, radius, host.targets())) {
@@ -346,8 +345,8 @@ export class DefenseStructures {
     if (!runtime.alive && !entry.collider) return;
     runtime.hp = 0;
     runtime.alive = false;
-    const i = this.solids.indexOf(runtime);
-    if (i >= 0) {
+    const i = this.solidIndex.get(runtime.uid);
+    if (i !== undefined) {
       this.hpBuckets[i] = hpBucket(0, runtime.hpMax);
       this.field?.invalidate();
     }
@@ -467,8 +466,8 @@ export class DefenseStructures {
     if (!entry) return false;
     const { runtime } = entry;
     const destroyed = damageStructureRuntime(runtime, amount);
-    const solidIndex = runtime.solid ? this.solids.indexOf(runtime) : -1;
-    if (solidIndex >= 0) {
+    const solidIndex = this.solidIndex.get(runtime.uid);
+    if (solidIndex !== undefined) {
       const bucket = hpBucket(runtime.hp, runtime.hpMax);
       if (bucket !== this.hpBuckets[solidIndex]) {
         this.hpBuckets[solidIndex] = bucket;
@@ -488,20 +487,15 @@ export class DefenseStructures {
   private create(runtime: StructureRuntime): void {
     const { scene } = this.input;
     const { rect } = runtime;
-    const key = structureBodyTexture(runtime.typeId, runtime.level);
     const depth = runtime.solid
       ? DEFENSE_RENDER_DEPTH.structure
       : DEFENSE_RENDER_DEPTH.structureFloor;
-    let art: StructureEntry["art"];
-    if (key && scene.textures.exists(key)) {
-      art = scene.add.image(rect.x, rect.y, key).setDisplaySize(rect.w, rect.h);
-    } else {
-      // Placeholder until the type's art lands (or in tests without textures).
-      art = scene.add.rectangle(rect.x, rect.y, rect.w, rect.h, 0x6b4f2a);
-      art.setStrokeStyle(2, 0x2a1d0e);
-    }
-    art.setDepth(depth);
-    this.applyTierTint(art, runtime);
+    const art = createStructureArt(
+      scene,
+      rect,
+      runtime.typeId,
+      runtime.level,
+    ).setDepth(depth);
     this.input.registerWorld(art);
     const entry: StructureEntry = {
       animMs: 0,
@@ -564,32 +558,16 @@ export class DefenseStructures {
     entry.bar.setVisible(true);
   }
 
-  private applyTierTint(
-    art: StructureEntry["art"],
-    runtime: StructureRuntime,
-  ): void {
-    const tint = structureTierTint(runtime.typeId, runtime.level);
-    if (tint !== null && "setTint" in art) art.setTint(tint);
-  }
-
-  /** Swap to the cracked sprite once a palisade is below half HP. */
+  /** Texture (cracked palisade below half HP, ruin) and tier tint for the current state. */
   private refreshArt(entry: StructureEntry): void {
-    const { runtime, art } = entry;
-    if (!("setTexture" in art)) return;
-    const key = structureArtKey({
+    const { runtime } = entry;
+    applyStructureLook(this.input.scene, entry.art, {
       typeId: runtime.typeId,
       level: runtime.level,
       hp: runtime.hp,
       hpMax: runtime.hpMax,
-      ruined: false,
+      ruined: !runtime.alive,
     });
-    if (
-      key &&
-      art.texture.key !== key &&
-      this.input.scene.textures.exists(key)
-    ) {
-      art.setTexture(key);
-    }
   }
 
   private flash(entry: StructureEntry): void {
@@ -597,23 +575,16 @@ export class DefenseStructures {
     if (!("setTint" in art)) return;
     art.setTint(0xffb0a0);
     this.input.scene.time.delayedCall(70, () => {
-      if (!art.active) return;
-      art.clearTint();
-      this.applyTierTint(art, entry.runtime);
+      // Destroyed meanwhile: the art is the ruin now and keeps no tint.
+      if (!art.active || !entry.runtime.alive) return;
+      this.refreshArt(entry);
     });
   }
 
   private showRuin(entry: StructureEntry): void {
     entry.bar?.setVisible(false);
-    const { scene } = this.input;
-    const { art } = entry;
-    art.setDepth(DEFENSE_RENDER_DEPTH.structureFloor);
-    if ("setTexture" in art && scene.textures.exists(STRUCTURE_TEXTURE.ruin)) {
-      art.setTexture(STRUCTURE_TEXTURE.ruin);
-      art.clearTint();
-    } else {
-      art.setAlpha(0.35);
-    }
+    entry.art.setDepth(DEFENSE_RENDER_DEPTH.structureFloor);
+    this.refreshArt(entry);
   }
 
   private onDestroyed(entry: StructureEntry): void {
@@ -649,7 +620,6 @@ export function placedStructuresForRun(
   save: SaveGame,
 ): readonly PlacedStructure[] {
   if (setup.endless || setup.wavePlanner) {
-    if (!hasStructuresConfig()) return [];
     // Debug modes: the chosen layout as a throw-away full-HP copy (never persisted).
     return resolveRunLayout(getStructuresConfig(), save, setup.layout)
       .structures;
@@ -664,12 +634,12 @@ export function structuresPersist(
   return !setup.endless && !setup.wavePlanner;
 }
 
-/** Create the run's structures, or null when there are none (or no config). */
+/** Create the run's structures, or null when there are none. */
 export function createRunStructures(
   input: RunStructuresInput,
 ): DefenseStructures | null {
   const placed = placedStructuresForRun(input.setup, input.save);
-  if (placed.length === 0 || !hasStructuresConfig()) return null;
+  if (placed.length === 0) return null;
   const runtimes = createStructureRuntimes(
     getStructuresConfig(),
     placed,

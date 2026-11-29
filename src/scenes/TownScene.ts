@@ -6,11 +6,13 @@ import { createDefaultAutoCastSpellIds } from "../content/spellBarAutoCast";
 import type { SaveGame } from "../core/save/saveTypes";
 import type { DataStore } from "../core/data/DataStore";
 import {
+  createNewSave,
   normalizeSave,
   prepareDefenseNight,
   syncPlayerHpMax,
 } from "../core/save/GameState";
-import { persistSave } from "../core/save/saveRepository";
+import { saveProgress } from "../core/save/autoSave";
+import { setActiveSaveSlot } from "../core/save/activeSlot";
 import { showTouchInput } from "../debug/DebugState";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { pointsAvailable } from "../talents/talentLogic";
@@ -100,7 +102,7 @@ export class TownScene extends Phaser.Scene {
     getSave: () => this.save,
     onSpellBarSorted: (result) => {
       this.save.spellBar = result;
-      persistSave(this.save);
+      saveProgress(this.save);
       setSave(this.registry, this.save);
     },
     onStartEndless: (selections, infiniteHp) =>
@@ -111,7 +113,8 @@ export class TownScene extends Phaser.Scene {
       this.overlays.transitionToDefense(() =>
         this.beginWavePlannerDefense(groups),
       ),
-    onLoadSaveSlot: (save) => this.applyLoadedSave(save),
+    onLoadSaveSlot: (save, slotIndex) => this.applyLoadedSave(save, slotIndex),
+    onStartNewSaveSlot: (slotIndex) => this.startNewSave(slotIndex),
     onGearChanged: (save) => this.applyGearChange(save),
     onFortifyChanged: (save) => this.applyFortifyChange(save),
     onFortifyClosed: () => this.refreshStatus(getDataStore(this.registry)),
@@ -326,13 +329,13 @@ export class TownScene extends Phaser.Scene {
   /** Fortify spent / refunded gold or changed the layout: persist without re-baking Town. */
   private applyFortifyChange(save: SaveGame): void {
     this.save = save;
-    persistSave(this.save);
+    saveProgress(this.save);
     setSave(this.registry, this.save);
   }
 
   private applyGearChange(save: SaveGame): void {
     this.save = syncPlayerHpMax(save);
-    persistSave(this.save);
+    saveProgress(this.save);
     setSave(this.registry, this.save);
     applySaveLoadout(this.save);
     this.refreshStatus(getDataStore(this.registry));
@@ -341,11 +344,21 @@ export class TownScene extends Phaser.Scene {
     );
   }
 
-  /** Write the slot into the live autosave and restart Town on that state. */
-  private applyLoadedSave(save: SaveGame): void {
+  /** Make the slot the live run (autosaves now go there) and restart Town. */
+  private applyLoadedSave(save: SaveGame, slotIndex: number): void {
     const next = normalizeSave(save);
-    persistSave(next);
+    setActiveSaveSlot(slotIndex);
+    saveProgress(next);
     setSave(this.registry, next);
+    this.time.delayedCall(0, () => this.scene.restart());
+  }
+
+  /** Start over in a slot: fresh save, autosaves from there, Town restarts. */
+  private startNewSave(slotIndex: number): void {
+    const fresh = createNewSave();
+    setActiveSaveSlot(slotIndex);
+    saveProgress(fresh);
+    setSave(this.registry, fresh);
     this.time.delayedCall(0, () => this.scene.restart());
   }
 
@@ -381,7 +394,7 @@ export class TownScene extends Phaser.Scene {
   private beginDefenseRun(setRunMode: () => void): void {
     dismissTownSetupScenes(this.game);
     this.save = prepareDefenseNight(this.save);
-    persistSave(this.save);
+    saveProgress(this.save);
     setSave(this.registry, this.save);
     setRunMode();
     this.scene.start("Defense");
@@ -452,7 +465,7 @@ export class TownScene extends Phaser.Scene {
       this.save = save;
       playCoinDeltaSfx(this, goldBefore, save.gold);
       playUiSfx(this, "upgrade");
-      persistSave(this.save);
+      saveProgress(this.save);
       setSave(this.registry, this.save);
       this.refreshStatus(store);
     }

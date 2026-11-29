@@ -165,7 +165,7 @@ export class WavePlannerPanel extends RosterPanelBase {
     const out: E2eTapTargets = {};
     addButtonTapTarget(out, "wave-planner-start", this.startBtn?.container);
     addButtonTapTarget(out, "wave-planner-close", this.closeBtn?.container);
-    this.layoutPicker?.e2eTapTargets(out);
+    this.layoutPicker.e2eTapTargets(out);
     return out;
   }
 }

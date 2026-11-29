@@ -11,7 +11,7 @@ import {
   type SpellMechanicType,
 } from "../../content/spells";
 import type { SaveGame } from "../../core/save/saveTypes";
-import { persistSave } from "../../core/save/saveRepository";
+import { saveProgress } from "../../core/save/autoSave";
 import { pickAutoCastSpell } from "../../combat/rules/spellAutoCast";
 import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
 import {
@@ -186,7 +186,7 @@ export class DefenseSpellDirector {
       this.host.save.spellBar.slots,
       this.host.save.spellBar.autoCastSpellIds,
     );
-    persistSave(this.host.save);
+    saveProgress(this.host.save);
   }
 
   tryAutoCastSpells(stickX: number, stickY: number): void {

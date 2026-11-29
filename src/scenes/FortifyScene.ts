@@ -17,9 +17,11 @@ import { configureDefenseObstacleArt } from "../world/defenseObstacleSprite";
 import { buildGroundDecorLayer } from "../world/buildGroundDecorLayer";
 import { buildGroundLayer } from "../world/buildGroundLayer";
 import {
-  structureArtKey,
-  structureBodyTexture,
-} from "../content/structureAssets";
+  applyStructureLook,
+  createStructureArt,
+  type StructureArt,
+} from "../world/structureArt";
+import { structureWorldRect } from "../structures/structureRuntime";
 import { debugEconomyPolicy } from "../debug/debugEconomy";
 import { getDataStore } from "../core/registryKeys";
 import type { SaveGame } from "../core/save/saveTypes";
@@ -37,19 +39,29 @@ import {
   layoutFromBase,
   type LayoutResult,
   renameLayout,
-  sandboxVirtualSave,
+  SANDBOX_POLICY,
+  SANDBOX_RULES,
+  sandboxEditSave,
   setLayoutStructures,
 } from "../structures/layouts";
 import {
   structureBuildCost,
   type StructureUpgradeQuote,
+  YARD_BUILDING_ID,
   yardLevel,
 } from "../structures/structureEconomy";
-import type {
-  PlacedStructure,
-  StructureTypeId,
+import {
+  levelStats,
+  type PlacedStructure,
+  type StructureTypeId,
 } from "../structures/structureTypes";
 import { getStructuresConfig } from "../structures/structuresConfig";
+import {
+  type PlacementError,
+  placementErrorText,
+} from "../structures/placement";
+import { DgKit } from "../ui/gearPanel/dgPanelKit";
+import { DG_THEME } from "../ui/theme/dgTheme";
 import { reportFatal } from "../ui/panels/FatalErrorPanel";
 import {
   ensureTownReachableReady,
@@ -61,6 +73,12 @@ import {
   worldToFieldTile,
 } from "./fortify/fortifyGeometry";
 import { FortifyLayoutsPanel } from "./fortify/FortifyLayoutsPanel";
+import {
+  type OverlayTile,
+  overlayTiles,
+  paintOverlayTile,
+  strokeBlockedRegions,
+} from "./fortify/fortifyOverlay";
 import { FortifyRenamePanel } from "./fortify/FortifyRenamePanel";
 import {
   FortifyUi,
@@ -75,14 +93,15 @@ import {
 import { publishE2E } from "../e2e/e2eGlobal";
 import { isE2EEnabled } from "../e2e/e2eMode";
 
+/** Which UI owns input: the Fortify screen, the layouts manager, or the rename box on top of it. */
+type InputLayer = "main" | "layouts" | "rename";
+
 /** Pointer travel (screen px) that turns a press into a camera drag instead of a tap. */
 const DRAG_THRESHOLD_PX = 10;
 const BAND_FREE = themeInt("statePositive");
 const BAND_BLOCKED = themeInt("stateNegative");
 const SELECT_COLOR = themeInt("accentGoldBright");
 const RANGE_COLOR = themeInt("schoolFrost");
-
-type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
 
 /**
  * Fortify: the daytime build screen. A scrollable view of the real night
@@ -97,7 +116,8 @@ export class FortifyScene extends Phaser.Scene {
   private sandboxId: string | null = null;
   private layoutsPanel: FortifyLayoutsPanel | null = null;
   private renamePanel: FortifyRenamePanel | null = null;
-  private inputHeld = false;
+  /** Input layer that was on top when the current press began. */
+  private downLayer: InputLayer = "main";
   private panelSelected: string | null = null;
   private panelConfirmDelete = false;
   private panelMessage = "";
@@ -106,10 +126,18 @@ export class FortifyScene extends Phaser.Scene {
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
   private worldLayer!: Phaser.GameObjects.Layer;
   private overlay!: Phaser.GameObjects.Graphics;
-  private readonly art = new Map<string, Art>();
+  private readonly art = new Map<string, StructureArt>();
   private hint = "";
   private zoom = 1;
   private previewTile: { tileX: number; tileY: number } | null = null;
+  /**
+   * Tile the placement ghost sits on: the hovered tile (mouse), or the tile
+   * of a refused tap (touch), so the reason shows where the player aimed.
+   */
+  private ghostTile: { tileX: number; tileY: number } | null = null;
+  private ghostLabel: Phaser.GameObjects.Text | null = null;
+  /** Overlay kinds from the last draw (e2e). */
+  private lastOverlay: OverlayTile[] = [];
   private dragFrom: { x: number; y: number; scrollY: number } | null = null;
   private dragging = false;
 
@@ -124,6 +152,9 @@ export class FortifyScene extends Phaser.Scene {
     this.dragFrom = null;
     this.dragging = false;
     this.hint = "";
+    this.downLayer = "main";
+    this.layoutsPanel = null;
+    this.renamePanel = null;
   }
 
   create(): void {
@@ -191,24 +222,39 @@ export class FortifyScene extends Phaser.Scene {
     }
     this.overlay = this.add.graphics().setDepth(20);
     this.worldLayer.add(this.overlay);
+    const labelRoot = this.add.container(0, 0).setDepth(21);
+    this.worldLayer.add(labelRoot);
+    this.ghostLabel = new DgKit(this, labelRoot)
+      .text(0, 0, "", {
+        size: Math.round(16 / this.zoom),
+        bold: true,
+        color: DG_THEME.textPrimary,
+        originX: 0.5,
+        originY: 1,
+      })
+      .setVisible(false);
+    // Runs after the pressed objects' own pointerdown, before any release.
+    this.input.on("pointerdown", () => {
+      this.downLayer = this.activeLayer();
+    });
 
     this.ui = new FortifyUi(
       this,
       cfg,
       {
-        onClose: this.main(() => this.close()),
-        onUpgradeYard: this.main(() => this.buyYardLevel()),
-        onArm: this.main((typeId) => this.arm(typeId)),
-        onSell: this.main(() => this.sell()),
-        onMove: this.main(() => this.move()),
-        onDone: this.main(() => this.done()),
-        onRepairAll: this.main(() => this.repairAll()),
-        onRebuild: this.main(() => this.rebuild()),
-        onUpgrade: this.main(() => this.upgrade()),
-        onToggleMode: this.main(() => this.toggleMode()),
-        onLayouts: this.main(() => this.openLayouts()),
-        onCopyBase: this.main(() => this.copyBase()),
-        onClearLayout: this.main(() => this.clearLayout()),
+        onClose: this.guard("main", () => this.close()),
+        onUpgradeYard: this.guard("main", () => this.buyYardLevel()),
+        onArm: this.guard("main", (typeId) => this.arm(typeId)),
+        onSell: this.guard("main", () => this.sell()),
+        onMove: this.guard("main", () => this.move()),
+        onDone: this.guard("main", () => this.done()),
+        onRepairAll: this.guard("main", () => this.repairAll()),
+        onRebuild: this.guard("main", () => this.rebuild()),
+        onUpgrade: this.guard("main", () => this.upgrade()),
+        onToggleMode: this.guard("main", () => this.toggleMode()),
+        onLayouts: this.guard("main", () => this.openLayouts()),
+        onCopyBase: this.guard("main", () => this.copyBase()),
+        onClearLayout: this.guard("main", () => this.clearLayout()),
       },
       (go) => this.hideFromWorld(go),
     );
@@ -248,7 +294,7 @@ export class FortifyScene extends Phaser.Scene {
     if (isE2EEnabled()) publishE2E({ scene: "Town", ready: true });
   }
 
-  /** Controller for the current mode: the base layout, or a virtual Yard-3 save of one layout. */
+  /** Controller for the current mode: the base layout, or one saved layout under the sandbox rules. */
   private makeController(): FortifyController {
     const cfg = getStructuresConfig();
     const id = this.sandboxId;
@@ -262,9 +308,11 @@ export class FortifyScene extends Phaser.Scene {
     }
     return new FortifyController(
       cfg,
-      sandboxVirtualSave(cfg, this.realSave, id),
-      (virtual) =>
-        this.commitReal(applySandboxEdit(cfg, this.realSave, id, virtual)),
+      sandboxEditSave(cfg, this.realSave, id),
+      (edited) =>
+        this.commitReal(applySandboxEdit(cfg, this.realSave, id, edited)),
+      SANDBOX_POLICY,
+      SANDBOX_RULES,
     );
   }
 
@@ -279,6 +327,7 @@ export class FortifyScene extends Phaser.Scene {
     for (const art of this.art.values()) art.destroy();
     this.art.clear();
     this.previewTile = null;
+    this.ghostTile = null;
     this.ctl = this.makeController();
     this.hint = this.defaultHint();
     this.refresh();
@@ -288,24 +337,44 @@ export class FortifyScene extends Phaser.Scene {
     if (this.sandboxId !== null) {
       this.sandboxId = null;
       this.closeLayouts();
-    } else {
-      const cfg = getStructuresConfig();
-      let id = this.realSave.defense.layouts[0]?.id ?? null;
-      const picked = readLayoutPick(this.registry, this.realSave);
-      if (picked.kind === "saved") id = picked.id;
-      if (id === null) {
-        const made = createLayout(cfg, this.realSave, "Layout 1");
-        if (!made.ok) {
-          this.hint = made.message;
-          this.refresh();
-          return;
-        }
-        this.commitReal(made.save);
-        id = made.id;
-      }
-      this.sandboxId = id;
+      this.resetEditor();
+      return;
     }
+    const id = this.sandboxLayoutToOpen();
+    if (id === null) {
+      this.refresh();
+      return;
+    }
+    this.sandboxId = id;
+    // The debug run uses whatever the sandbox edits (same as the manager's Edit).
+    setLayoutPick(this.registry, { kind: "saved", id });
     this.resetEditor();
+  }
+
+  /**
+   * Layout the Sandbox opens: the picked saved layout; with "Current" picked,
+   * a fresh copy of the base when a setup panel's Edit opened Fortify (so the
+   * run uses what was just edited), otherwise the first saved layout. Creates
+   * one when needed; null (with a hint) when the layout limit blocks that.
+   */
+  private sandboxLayoutToOpen(): string | null {
+    const picked = readLayoutPick(this.registry, this.realSave);
+    if (picked.kind === "saved") return picked.id;
+    const first = this.realSave.defense.layouts[0]?.id ?? null;
+    if (first !== null && !this.launch.startInSandbox) return first;
+    const cfg = getStructuresConfig();
+    const made = createLayout(
+      cfg,
+      this.realSave,
+      "Current copy",
+      layoutFromBase(cfg, this.realSave),
+    );
+    if (made.ok) {
+      this.commitReal(made.save);
+      return made.id;
+    }
+    this.hint = made.message;
+    return first;
   }
 
   private copyBase(): void {
@@ -340,18 +409,18 @@ export class FortifyScene extends Phaser.Scene {
     this.layoutsPanel = new FortifyLayoutsPanel(
       this,
       {
-        onSelect: this.modal((id: string) => {
+        onSelect: this.guard("layouts", (id: string) => {
           this.panelSelected = id;
           this.panelConfirmDelete = false;
           this.refreshLayouts();
         }),
-        onEdit: this.modal(() => this.layoutsEdit()),
-        onNew: this.modal(() => this.layoutsNew()),
-        onRename: this.modal(() => this.layoutsRename()),
-        onDuplicate: this.modal(() => this.layoutsDuplicate()),
-        onDelete: this.modal(() => this.layoutsDelete()),
-        onClearAll: this.modal(() => this.layoutsClearAll()),
-        onClose: this.modal(() => this.closeLayouts()),
+        onEdit: this.guard("layouts", () => this.layoutsEdit()),
+        onNew: this.guard("layouts", () => this.layoutsNew()),
+        onRename: this.guard("layouts", () => this.layoutsRename()),
+        onDuplicate: this.guard("layouts", () => this.layoutsDuplicate()),
+        onDelete: this.guard("layouts", () => this.layoutsDelete()),
+        onClearAll: this.guard("layouts", () => this.layoutsClearAll()),
+        onClose: this.guard("layouts", () => this.closeLayouts()),
       },
       (go) => this.hideFromWorld(go),
     );
@@ -362,39 +431,26 @@ export class FortifyScene extends Phaser.Scene {
     this.closeRename();
     this.layoutsPanel?.destroy();
     this.layoutsPanel = null;
-    this.holdInput();
+  }
+
+  private activeLayer(): InputLayer {
+    if (this.renamePanel) return "rename";
+    return this.layoutsPanel ? "layouts" : "main";
   }
 
   /**
-   * Phaser delivers one release to every overlapping zone (top-only is off), so
-   * a panel that closes on pointerup must keep the controls beneath it dead
-   * until the event is over.
+   * A control of `layer` acts only when its layer is on top now and was on top
+   * when the press began. Top-only input is off game-wide, so one release
+   * reaches every overlapping control: this keeps a panel that closes on
+   * release from also pressing whatever lies beneath it.
    */
-  private holdInput(): void {
-    this.inputHeld = true;
-    this.time.delayedCall(0, () => {
-      this.inputHeld = false;
-    });
-  }
-
-  private main<A extends unknown[]>(fn: (...a: A) => void): (...a: A) => void {
+  private guard<A extends unknown[]>(
+    layer: InputLayer,
+    fn: (...a: A) => void,
+  ): (...a: A) => void {
     return (...a) => {
-      if (!this.mainBlocked()) fn(...a);
+      if (this.downLayer === layer && this.activeLayer() === layer) fn(...a);
     };
-  }
-
-  /** Layouts-panel controls are dead while the rename panel is up (or just closed). */
-  private modal<A extends unknown[]>(fn: (...a: A) => void): (...a: A) => void {
-    return (...a) => {
-      if (this.renamePanel === null && !this.inputHeld) fn(...a);
-    };
-  }
-
-  /** The Fortify screen itself ignores input while a panel is up (or just closed). */
-  private mainBlocked(): boolean {
-    return (
-      this.layoutsPanel !== null || this.renamePanel !== null || this.inputHeld
-    );
   }
 
   private refreshLayouts(): void {
@@ -470,7 +526,6 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private closeRename(): void {
-    if (this.renamePanel) this.holdInput();
     this.renamePanel?.destroy();
     this.renamePanel = null;
   }
@@ -542,24 +597,17 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private onDown(p: Phaser.Input.Pointer): void {
-    if (this.mainBlocked()) return;
+    if (this.activeLayer() !== "main") return;
     this.dragFrom = { x: p.x, y: p.y, scrollY: this.worldCam.midPoint.y };
     this.dragging = false;
   }
 
   private onMove(p: Phaser.Input.Pointer): void {
     const from = this.dragFrom;
-    if (!p.isDown && this.ctl.armedType) {
-      // Mouse hover: the range preview follows the pointer for an armed turret.
+    if (!p.isDown && (this.ctl.armedType || this.ctl.movingUid)) {
+      // Mouse hover: the ghost (and a turret's range) follow the pointer.
       const world = p.positionToCamera(this.worldCam) as Phaser.Math.Vector2;
-      const t = worldToFieldTile(world.x, world.y, this.registry);
-      if (
-        t.tileX !== this.previewTile?.tileX ||
-        t.tileY !== this.previewTile?.tileY
-      ) {
-        this.previewTile = t;
-        this.drawOverlay();
-      }
+      this.hoverTile(worldToFieldTile(world.x, world.y, this.registry));
     }
     if (!from || !p.isDown) return;
     const dy = p.y - from.y;
@@ -570,7 +618,7 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private onUp(p: Phaser.Input.Pointer): void {
-    if (this.mainBlocked()) {
+    if (this.downLayer !== "main" || this.activeLayer() !== "main") {
       this.dragFrom = null;
       return;
     }
@@ -589,13 +637,29 @@ export class FortifyScene extends Phaser.Scene {
     if (tileX < 0 || tileY < 0 || tileX >= cols || tileY >= rows) return;
     this.previewTile = { tileX, tileY };
     const out = this.ctl.tap(tileX, tileY);
+    // A refused placement keeps a red ghost and its reason on the tile.
+    this.ghostTile = out.kind === "refused" ? { tileX, tileY } : null;
     this.hint = out.message || this.defaultHint();
     this.refresh();
+  }
+
+  /** Pointer hover while placing: move the ghost (and range preview) to this tile. */
+  private hoverTile(t: { tileX: number; tileY: number }): void {
+    if (
+      t.tileX === this.ghostTile?.tileX &&
+      t.tileY === this.ghostTile?.tileY
+    ) {
+      return;
+    }
+    this.previewTile = t;
+    this.ghostTile = t;
+    this.drawOverlay();
   }
 
   private arm(typeId: StructureTypeId | null): void {
     this.ctl.armType(typeId);
     this.previewTile = null;
+    this.ghostTile = null;
     this.hint = typeId
       ? `Tap a free tile to build · ${structureBuildCost(getStructuresConfig(), typeId)}g`
       : this.defaultHint();
@@ -634,6 +698,7 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private buyYardLevel(): void {
+    if (this.sandboxId !== null) return;
     const store = getDataStore(this.registry);
     const { save, result } = upgradeYard(
       store.buildings,
@@ -665,7 +730,7 @@ export class FortifyScene extends Phaser.Scene {
     const save: SaveGame = this.ctl.save;
     const store = getDataStore(this.registry);
     const level = yardLevel(save);
-    const up = store.buildings.yard;
+    const up = store.buildings[YARD_BUILDING_ID];
     const next =
       up && level < up.maxLevel ? (up.costByLevel[level] ?? null) : null;
     const sel = this.ctl.selected();
@@ -689,6 +754,11 @@ export class FortifyScene extends Phaser.Scene {
     };
   }
 
+  /** Mouse hover over a field tile while placing (e2e). */
+  e2eHoverTile(tileX: number, tileY: number): void {
+    this.hoverTile({ tileX, tileY });
+  }
+
   private sandboxName(): { name: string } | null {
     if (this.sandboxId === null) return null;
     const layout = findLayout(this.realSave, this.sandboxId);
@@ -698,20 +768,21 @@ export class FortifyScene extends Phaser.Scene {
   private cardView(sel: PlacedStructure): NonNullable<FortifyUiView["card"]> {
     const cfg = getStructuresConfig();
     const def = cfg.types[sel.typeId];
-    const stats = def.levels[sel.level - 1];
+    const stats = levelStats(def, sel.level);
     const parts: string[] = [];
     if (sel.ruined === true) {
       parts.push("Destroyed");
     } else {
-      if (def.solid && stats && stats.hp > 0) {
+      if (def.solid && stats.hp > 0) {
         parts.push(`HP ${Math.round(sel.hp)}/${stats.hp}`);
       }
-      if (stats?.charges !== undefined && stats.charges > 0) {
+      if (stats.charges !== undefined && stats.charges > 0) {
         parts.push(`Uses ${sel.charges ?? stats.charges}/${stats.charges}`);
       }
-      if (stats?.rangeWu !== undefined && stats.damage !== undefined) {
+      if (stats.rangeWu !== undefined && stats.damage !== undefined) {
         const dps = stats.damage / ((stats.cooldownMs ?? 700) / 1000);
-        parts.push(`${stats.damage} dmg · ${dps.toFixed(0)} dps`);
+        const pierce = (stats.pierce ?? 1) > 1 ? ` · hits ${stats.pierce}` : "";
+        parts.push(`${stats.damage} dmg · ${dps.toFixed(0)} dps${pierce}`);
       }
     }
     return {
@@ -719,7 +790,7 @@ export class FortifyScene extends Phaser.Scene {
       detail: parts.join("  ·  "),
       refund: this.sandboxId === null ? this.ctl.sellRefund() : 0,
       hpRatio:
-        sel.ruined !== true && def.solid && stats && stats.hp > 0
+        sel.ruined !== true && def.solid && stats.hp > 0
           ? Math.max(0, Math.min(1, sel.hp / stats.hp))
           : null,
       moving: this.ctl.movingUid !== null,
@@ -730,55 +801,32 @@ export class FortifyScene extends Phaser.Scene {
 
   private syncArt(): void {
     const cfg = getStructuresConfig();
-    const reg = this.registry;
-    const step = defenseGroundTileStep(reg);
     const live = new Set<string>();
     for (const s of this.ctl.save.defense.structures) {
       live.add(s.uid);
-      const def = cfg.types[s.typeId];
-      const c0 = defenseTileCenter(s.tileX, s.tileY, reg);
-      const w = def.w * step;
-      const h = def.h * step;
-      const x = c0.x - step / 2 + w / 2;
-      const y = c0.y - step / 2 + h / 2;
+      const rect = structureWorldRect(
+        cfg,
+        s.typeId,
+        s.tileX,
+        s.tileY,
+        this.registry,
+      );
       let art = this.art.get(s.uid);
       if (!art) {
-        const key = structureBodyTexture(s.typeId, s.level);
-        art =
-          key && this.textures.exists(key)
-            ? this.add.image(x, y, key).setDisplaySize(w, h)
-            : this.add
-                .rectangle(x, y, w, h, 0x6b4f2a)
-                .setStrokeStyle(2, 0x2a1d0e);
-        art.setDepth(10);
+        art = createStructureArt(this, rect, s.typeId, s.level).setDepth(10);
         this.worldLayer.add(art);
         this.art.set(s.uid, art);
       }
-      art.setPosition(x, y);
+      art.setPosition(rect.x, rect.y);
       const ruined = s.ruined === true;
-      const stats = def.levels[s.level - 1];
-      const key = structureArtKey({
+      art.setAlpha(this.ctl.movingUid === s.uid ? 0.45 : 1);
+      applyStructureLook(this, art, {
         typeId: s.typeId,
         level: s.level,
         hp: s.hp,
-        hpMax: stats?.hp ?? s.hp,
+        hpMax: levelStats(cfg.types[s.typeId], s.level).hp,
         ruined,
       });
-      if (
-        "setTexture" in art &&
-        key &&
-        art.texture.key !== key &&
-        this.textures.exists(key)
-      ) {
-        art.setTexture(key);
-      }
-      art.setAlpha(
-        this.ctl.movingUid === s.uid
-          ? 0.45
-          : ruined && !("setTexture" in art)
-            ? 0.35
-            : 1,
-      );
     }
     for (const [uid, art] of this.art) {
       if (live.has(uid)) continue;
@@ -793,25 +841,30 @@ export class FortifyScene extends Phaser.Scene {
     const step = defenseGroundTileStep(reg);
     const { cols, rows } = defenseFieldTiles();
     const band = this.ctl.band();
+    const placing = this.ctl.placementMap();
+    const tiles = overlayTiles(
+      this.ctl.terrainMap(),
+      placing,
+      (i) => this.ctl.structureAt(i % cols, Math.floor(i / cols)) !== undefined,
+    );
+    this.lastOverlay = tiles;
+    const corner = (tx: number, ty: number) => {
+      const c = defenseTileCenter(tx, ty, reg);
+      return { left: c.x - step / 2, top: c.y - step / 2 };
+    };
     g.clear();
     for (let ty = 0; ty < rows; ty++) {
       for (let tx = 0; tx < cols; tx++) {
-        const c = defenseTileCenter(tx, ty, reg);
-        const left = c.x - step / 2;
-        const top = c.y - step / 2;
-        const inBand = ty >= band.rowMin && ty <= band.rowMax;
-        if (!inBand) {
-          g.fillStyle(0x000000, 0.5);
-          g.fillRect(left, top, step, step);
-          continue;
-        }
-        const state = this.ctl.tileState(tx, ty);
-        if (state === "free") g.fillStyle(BAND_FREE, 0.1);
-        else if (state === "blocked") g.fillStyle(BAND_BLOCKED, 0.16);
-        else continue;
-        g.fillRect(left, top, step, step);
+        const { left, top } = corner(tx, ty);
+        paintOverlayTile(g, tiles[ty * cols + tx]!, left, top, step, {
+          free: BAND_FREE,
+          blocked: BAND_BLOCKED,
+          armed: placing !== null,
+        });
       }
     }
+    // One outline per forbidden region (rock halo, hero clearing).
+    strokeBlockedRegions(g, tiles, cols, BAND_BLOCKED, corner, step);
     g.lineStyle(1, 0xffffff, 0.12);
     for (let ty = band.rowMin; ty <= band.rowMax + 1; ty++) {
       const y = defenseTileCenter(0, ty, reg).y - step / 2;
@@ -825,17 +878,80 @@ export class FortifyScene extends Phaser.Scene {
     }
     const sel = this.ctl.selected();
     if (sel) {
-      const cfg = getStructuresConfig();
-      const def = cfg.types[sel.typeId];
-      const c = defenseTileCenter(sel.tileX, sel.tileY, reg);
+      const r = structureWorldRect(
+        getStructuresConfig(),
+        sel.typeId,
+        sel.tileX,
+        sel.tileY,
+        reg,
+      );
       g.lineStyle(3, SELECT_COLOR, 0.95);
-      g.strokeRect(c.x - step / 2, c.y - step / 2, def.w * step, def.h * step);
+      g.strokeRect(r.x - r.w / 2, r.y - r.h / 2, r.w, r.h);
     }
-    this.drawRangePreview(g, step);
+    this.drawRangePreview(g);
+    this.drawGhost(g);
+  }
+
+  /** What a tap on the ghost tile would do: null when it would build there. */
+  private ghostVerdict(): PlacementError | null {
+    const t = this.ghostTile;
+    return t ? this.ctl.placementProblem(t.tileX, t.tileY) : null;
+  }
+
+  /**
+   * The armed (or moving) footprint at the ghost tile: green when a tap would
+   * build there, red with the refusal reason above it otherwise.
+   */
+  private drawGhost(g: Phaser.GameObjects.Graphics): void {
+    const label = this.ghostLabel;
+    const size = this.ctl.placingSize();
+    const t = this.ghostTile;
+    const { cols, rows } = defenseFieldTiles();
+    const inField =
+      t && t.tileX >= 0 && t.tileY >= 0 && t.tileX < cols && t.tileY < rows;
+    if (!size || !t || !inField) {
+      label?.setVisible(false);
+      return;
+    }
+    const reg = this.registry;
+    const step = defenseGroundTileStep(reg);
+    const c = defenseTileCenter(t.tileX, t.tileY, reg);
+    const left = c.x - step / 2;
+    const top = c.y - step / 2;
+    const w = step * size.w;
+    const h = step * size.h;
+    const problem = this.ghostVerdict();
+    const color = problem ? BAND_BLOCKED : BAND_FREE;
+    g.fillStyle(color, problem ? 0.4 : 0.3);
+    g.fillRect(left, top, w, h);
+    g.lineStyle(3, color, 0.95);
+    g.strokeRect(left, top, w, h);
+    if (!label) return;
+    if (!problem) {
+      label.setVisible(false);
+      return;
+    }
+    label
+      .setText(placementErrorText(problem))
+      .setPosition(left + w / 2, top - 10)
+      .setVisible(true);
+    // Dark plate behind the reason (drawn here: Text backgrounds misfit the pixel font).
+    const b = label.getBounds();
+    const padX = 10 / this.zoom;
+    const padY = 5 / this.zoom;
+    g.fillStyle(0x140a0a, 0.9);
+    g.fillRect(b.x - padX, b.y - padY, b.width + 2 * padX, b.height + 2 * padY);
+    g.lineStyle(2, BAND_BLOCKED, 0.95);
+    g.strokeRect(
+      b.x - padX,
+      b.y - padY,
+      b.width + 2 * padX,
+      b.height + 2 * padY,
+    );
   }
 
   /** Turret reach: the selected turret, or the armed type at the last tile the pointer touched. */
-  private drawRangePreview(g: Phaser.GameObjects.Graphics, step: number): void {
+  private drawRangePreview(g: Phaser.GameObjects.Graphics): void {
     const cfg = getStructuresConfig();
     const reg = this.registry;
     const sel = this.ctl.selected();
@@ -851,12 +967,15 @@ export class FortifyScene extends Phaser.Scene {
       tile = this.previewTile;
     }
     if (!typeId || !tile) return;
-    const def = cfg.types[typeId];
-    const stats = def.levels[Math.min(def.levels.length, level) - 1];
-    if (!stats?.rangeWu) return;
-    const c0 = defenseTileCenter(tile.tileX, tile.tileY, reg);
-    const x = c0.x - step / 2 + (def.w * step) / 2;
-    const y = c0.y - step / 2 + (def.h * step) / 2;
+    const stats = levelStats(cfg.types[typeId], level);
+    if (!stats.rangeWu) return;
+    const { x, y } = structureWorldRect(
+      cfg,
+      typeId,
+      tile.tileX,
+      tile.tileY,
+      reg,
+    );
     const range = worldUnit(stats.rangeWu, reg);
     g.fillStyle(RANGE_COLOR, 0.08);
     g.fillCircle(x, y, range);
@@ -895,6 +1014,15 @@ export class FortifyScene extends Phaser.Scene {
     armed: StructureTypeId | null;
     selected: string | null;
     hint: string;
+    /** Tiles drawn as unbuildable map ground (rocks, hero clearing). */
+    blockedTiles: number;
+    /** The placement ghost: where it is, and the refusal it shows (null: valid). */
+    ghost: {
+      tileX: number;
+      tileY: number;
+      problem: PlacementError | null;
+      label: string | null;
+    } | null;
   } {
     return {
       gold: this.ctl.save.gold,
@@ -903,6 +1031,15 @@ export class FortifyScene extends Phaser.Scene {
       armed: this.ctl.armedType,
       selected: this.ctl.selectedUid,
       hint: this.hint,
+      blockedTiles: this.lastOverlay.filter((k) => k === "blocked").length,
+      ghost:
+        this.ghostTile && this.ctl.placingSize()
+          ? {
+              ...this.ghostTile,
+              problem: this.ghostVerdict(),
+              label: this.ghostLabel?.visible ? this.ghostLabel.text : null,
+            }
+          : null,
     };
   }
 

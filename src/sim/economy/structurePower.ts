@@ -1,8 +1,13 @@
-import type {
-  StructureDef,
-  StructureLevelStats,
-  StructuresConfig,
-  StructureTypeId,
+import { maxTier, structureCap } from "../../structures/placement";
+import {
+  structureRebuildCost,
+  structureRepairCost,
+} from "../../structures/structureEconomy";
+import {
+  levelStats,
+  type StructureDef,
+  type StructuresConfig,
+  type StructureTypeId,
 } from "../../structures/structureTypes";
 import type { NightDifficulty } from "./simData";
 
@@ -68,10 +73,6 @@ export type StructureBoost = {
 
 export const NO_STRUCTURE_BOOST: StructureBoost = { damage: 0, wallHp: 0 };
 
-function stats(def: StructureDef, level: number): StructureLevelStats {
-  return def.levels[Math.min(def.levels.length, Math.max(1, level)) - 1]!;
-}
-
 /** Night-average structure power for the structures and the night they face. */
 export function structureBoost(
   cfg: StructuresConfig,
@@ -88,7 +89,7 @@ export function structureBoost(
   let tar = 0;
   for (const s of items) {
     const def = cfg.types[s.typeId];
-    const st = stats(def, s.level);
+    const st = levelStats(def, s.level);
     switch (s.typeId) {
       case "palisade":
         wallHp += st.hp * model.palisadeWallShare;
@@ -126,19 +127,6 @@ export function structureBoost(
   return { damage: Math.min(raw, cap), wallHp };
 }
 
-/** Structure cap for a Yard level (1..3). */
-export function simStructureCap(cfg: StructuresConfig, yard: number): number {
-  const i =
-    Math.min(cfg.maxStructuresByYardLevel.length, Math.max(1, yard)) - 1;
-  return cfg.maxStructuresByYardLevel[i] ?? 0;
-}
-
-/** Highest tier a Yard level unlocks. */
-export function simTierCap(cfg: StructuresConfig, yard: number): number {
-  const i = Math.min(cfg.tierByYardLevel.length, Math.max(1, yard)) - 1;
-  return cfg.tierByYardLevel[i] ?? 1;
-}
-
 export type FortifyBuy = {
   kind: "build" | "upgrade";
   typeId: StructureTypeId;
@@ -155,8 +143,10 @@ export function fortifyCandidates(
 ): FortifyBuy[] {
   if (state.yard < 1) return [];
   const out: FortifyBuy[] = [];
-  const full = state.items.length >= simStructureCap(cfg, state.yard);
-  const tier = simTierCap(cfg, state.yard);
+  // The game's own caps (src/structures/placement.ts), so the sim cannot drift.
+  const rules = { yardLevel: state.yard, sandbox: false };
+  const full = state.items.length >= structureCap(cfg, rules);
+  const tier = maxTier(cfg, rules);
   if (!full) {
     for (const [id, def] of Object.entries(cfg.types) as [
       StructureTypeId,
@@ -166,7 +156,7 @@ export function fortifyCandidates(
       const have = state.items.filter((s) => s.typeId === id).length;
       const cap = id === "palisade" ? model.maxPalisades : def.maxPerLayout;
       if (cap > 0 && have >= cap) continue;
-      out.push({ kind: "build", typeId: id, cost: def.levels[0]!.cost });
+      out.push({ kind: "build", typeId: id, cost: levelStats(def, 1).cost });
     }
   }
   state.items.forEach((s, index) => {
@@ -176,7 +166,7 @@ export function fortifyCandidates(
       kind: "upgrade",
       typeId: s.typeId,
       index,
-      cost: def.levels[s.level]!.cost,
+      cost: levelStats(def, s.level + 1).cost,
     });
   });
   return out;
@@ -198,20 +188,12 @@ export function applyFortifyBuy(state: FortState, buy: FortifyBuy): FortState {
   };
 }
 
-/** Gold put into one structure (build + upgrades up to its level). */
-export function simInvested(cfg: StructuresConfig, s: SimStructure): number {
-  const levels = cfg.types[s.typeId].levels;
-  let sum = 0;
-  for (let i = 0; i < Math.min(s.level, levels.length); i++) {
-    sum += levels[i]!.cost;
-  }
-  return sum;
-}
-
 /**
- * Gold the repair desk takes after a night: solid structures lose
- * `structureWinWearPct` of their HP (priced per HP); traps spend
- * `trapChargeUse` of their charges (priced as a share of what they cost).
+ * Gold the repair desk takes after a night, priced by the game's own rules
+ * (`structureEconomy.ts`): solid structures come back worn by
+ * `structureWinWearPct` of their HP, traps with `trapChargeUse` of their
+ * charges spent, and a keg is consumed and rebought (`rebuyPct` of the gold
+ * invested in it).
  */
 export function nightRepairGold(
   cfg: StructuresConfig,
@@ -221,15 +203,28 @@ export function nightRepairGold(
   let gold = 0;
   for (const s of items) {
     const def = cfg.types[s.typeId];
-    const st = stats(def, s.level);
-    if (def.solid && s.typeId !== "powder_keg") {
-      gold += st.hp * (cfg.structureWinWearPct / 100) * cfg.repairGoldPerHp;
-    } else if (s.typeId === "powder_keg") {
-      gold += (def.levels[0]!.cost * (def.rebuyPct ?? 100)) / 100;
-    } else if ((st.charges ?? 0) > 0) {
-      gold +=
-        simInvested(cfg, s) * (cfg.repairChargePct / 100) * model.trapChargeUse;
+    const st = levelStats(def, s.level);
+    if (s.typeId === "powder_keg") {
+      gold += structureRebuildCost(cfg, s);
+      continue;
     }
+    const worn = {
+      uid: "sim",
+      typeId: s.typeId,
+      tileX: 0,
+      tileY: 0,
+      level: s.level,
+      hp: def.solid
+        ? Math.max(
+            1,
+            st.hp - Math.ceil((st.hp * cfg.structureWinWearPct) / 100),
+          )
+        : 0,
+      ...(st.charges === undefined
+        ? {}
+        : { charges: Math.round(st.charges * (1 - model.trapChargeUse)) }),
+    };
+    gold += structureRepairCost(cfg, worn);
   }
-  return Math.round(gold);
+  return gold;
 }

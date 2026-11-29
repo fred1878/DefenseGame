@@ -32,6 +32,7 @@ import {
   pointsSpent,
   resetTalents,
   romanNumeral,
+  rowUnlocked,
   talentParents,
   talentRank,
   treePointsSpent,
@@ -697,7 +698,30 @@ export class TalentPanel {
     const layout = layoutTalentBoard(this.catalog, GAME.width, GAME.height);
     const ids = new Set(tree.nodes.map((n) => n.id));
 
-    // Connectors first: everything below draws over them.
+    // Every open station shares one lit band across the board. Its lower edge
+    // drops a station each time the save clears the next row gate, so the
+    // board reads as a ladder before any numeral is counted. Station 1 is free.
+    const openStations = layout.stationCentersY.map((_, i) =>
+      rowUnlocked(this.catalog, talents, i + 1),
+    );
+    const lastOpen = Math.max(0, openStations.lastIndexOf(true));
+    const bandX = L.pad + 6;
+    const bandW = GAME.width - 2 * bandX;
+    const bandTop = layout.stationCentersY[0]! - L.orbR - 14;
+    const bandBottom = layout.stationCentersY[lastOpen]! + L.orbR + 14;
+    const bandH = bandBottom - bandTop;
+    const band = this.scene.add.graphics();
+    band
+      .fillStyle(DG.goldBright, 0.055)
+      .fillRoundedRect(bandX, bandTop, bandW, bandH, 12)
+      .lineStyle(1, DG.gold, 0.22)
+      .strokeRoundedRect(bandX, bandTop, bandW, bandH, 12)
+      // The leading edge: the station the next vigils open.
+      .fillStyle(DG.gold, 0.45)
+      .fillRect(bandX + 10, bandBottom - 3, bandW - 20, 2);
+    this.add(this.boardLayer, band);
+
+    // Connectors next: everything below draws over them.
     const links = this.scene.add.graphics();
     for (const c of layout.connectors) {
       if (!ids.has(c.childId) || !ids.has(c.parentId)) continue;
@@ -712,15 +736,26 @@ export class TalentPanel {
     }
     this.add(this.boardLayer, links);
 
-    // Station numerals down the gutter.
+    // Station numerals down the gutter; an open station gets a lit badge.
     layout.stationCentersY.forEach((y, i) => {
+      const open = openStations[i]!;
+      if (open) {
+        // 26×22 badge, centred in the gutter on the numeral.
+        const badge = this.scene.add.graphics();
+        badge
+          .fillStyle(DG.selected, 1)
+          .fillRoundedRect(L.pad + 2, y - 11, 26, 22, 7)
+          .lineStyle(1, DG.gold, 1)
+          .strokeRoundedRect(L.pad + 2, y - 11, 26, 22, 7);
+        this.add(this.boardLayer, badge);
+      }
       this.layerText(
         this.boardLayer,
-        L.pad + 14,
+        L.pad + L.stationGutter / 2,
         y,
         romanNumeral(i + 1),
         12,
-        DG.textMuted,
+        open ? DG.goldBrightText : DG.textMuted,
         { fontFamily: PIXEL_FONT },
       ).setOrigin(0.5);
     });
@@ -799,7 +834,9 @@ export class TalentPanel {
         `${rank}/${node.maxRank}`,
         11,
         state === "maxed" ? DG.goldBrightText : DG.text,
-        { fontFamily: PIXEL_FONT, align: "center" },
+        // The UI stack puts digits in DG Digits: Pixelify's 2, 5 and 8 read
+        // alike at pill size, and this pill is how many points a node holds.
+        { align: "center" },
       ).setOrigin(0.5);
       const label = this.layerText(
         this.boardLayer,
@@ -931,7 +968,7 @@ export class TalentPanel {
       rankLabel(talents, loc),
       10,
       DG.textMuted,
-      { align: "right", fontFamily: PIXEL_FONT },
+      { align: "right" },
     ).setOrigin(1, 0);
     this.layerText(
       this.sheetLayer,
@@ -1031,7 +1068,7 @@ export class TalentPanel {
       pactRankLabel(this.catalog, talents, pact),
       10,
       DG.textMuted,
-      { align: "right", fontFamily: PIXEL_FONT },
+      { align: "right" },
     ).setOrigin(1, 0);
     this.layerText(this.sheetLayer, left, top + 18, pact.name, 24, DG.text, {
       fontFamily: PIXEL_FONT,

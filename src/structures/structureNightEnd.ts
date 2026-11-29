@@ -1,8 +1,9 @@
 import { structureRepairCost } from "./structureEconomy";
-import type {
-  PlacedStructure,
-  StructureTypeId,
-  StructuresConfig,
+import {
+  levelStats,
+  type PlacedStructure,
+  type StructureTypeId,
+  type StructuresConfig,
 } from "./structureTypes";
 
 /** What a night did to the base layout, for the night-end summary. */
@@ -63,8 +64,8 @@ export function wearForWonNight(
     if (s.ruined === true) return s;
     const def = cfg.types[s.typeId];
     if (!def.solid) return s;
-    const stats = def.levels[Math.min(def.levels.length, s.level) - 1];
-    if (!stats || stats.hp <= 0 || s.hp <= 0) return s;
+    const stats = levelStats(def, s.level);
+    if (stats.hp <= 0 || s.hp <= 0) return s;
     const wear = Math.ceil((stats.hp * pct) / 100);
     return { ...s, hp: Math.max(1, s.hp - wear) };
   });
