@@ -77,11 +77,14 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
       expect(b.top, t.text).toBeGreaterThanOrEqual(20);
       expect(b.bottom, t.text).toBeLessThanOrEqual(129);
     }
-    // "Night" and the number sit centred on the plate (x 34, width 136).
+    // "Night" and the number sit centred on the plate (x 34, width 136), 4 px
+    // below the plate body's geometric centre.
     const label = byText("Night") as Phaser.GameObjects.Text;
     const num = byText("1") as Phaser.GameObjects.Text;
     const mid = (label.getBounds().left + num.getBounds().right) / 2;
     expect(Math.abs(mid - (34 + 136 / 2))).toBeLessThanOrEqual(2);
+    expect(label.y).toBe(70 + 15 + (46 - 21) / 2 + 4);
+    expect(num.y).toBe(label.y);
   });
 
   it("menu buttons: no reset save; icon buttons keep a vector frame on Canvas", () => {
