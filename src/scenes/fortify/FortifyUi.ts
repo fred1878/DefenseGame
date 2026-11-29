@@ -40,6 +40,7 @@ export type FortifyUiHandlers = {
   onDone(): void;
   onRepairAll(): void;
   onRebuild(): void;
+  onUpgrade(): void;
 };
 
 /** What the footer shows for the current selection. */
@@ -60,6 +61,8 @@ export type FortifyUiView = {
     moving: boolean;
     /** Gold to rebuild a selected ruin (null: not a ruin). */
     rebuildCost: number | null;
+    /** Next tier (null: top tier or a ruin); `locked` says why it cannot be bought yet. */
+    upgrade: { cost: number; toLevel: number; locked: string | null } | null;
   } | null;
   /** Gold "Repair all" costs (0 hides the button). */
   repairCost: number;
@@ -90,6 +93,7 @@ export class FortifyUi {
   private readonly doneBtn: TouchButtonHandle;
   private readonly repairBtn: TouchButtonHandle;
   private readonly rebuildBtn: TouchButtonHandle;
+  private readonly upgradeBtn: TouchButtonHandle;
   private paletteBtns: Btn[] = [];
   private readonly layout = fortifyLayout();
 
@@ -200,14 +204,24 @@ export class FortifyUi {
       PALETTE_CSS.zinc200,
     );
     const by = fy + scaleUiY(262);
-    this.sellBtn = this.button(scaleUiX(96), by, "Sell", 150, 44, () =>
+    this.sellBtn = this.button(scaleUiX(96), by, "Sell", 88, 44, () =>
       handlers.onSell(),
     );
-    this.moveBtn = this.button(scaleUiX(270), by, "Move", 150, 44, () =>
+    this.moveBtn = this.button(scaleUiX(270), by, "Move", 88, 44, () =>
       handlers.onMove(),
     );
-    this.doneBtn = this.button(scaleUiX(444), by, "Done", 150, 44, () =>
+    this.doneBtn = this.button(scaleUiX(444), by, "Done", 88, 44, () =>
       handlers.onDone(),
+    );
+    this.upgradeBtn = this.button(
+      scaleUiX(270),
+      by,
+      "Upgrade",
+      88,
+      44,
+      () => handlers.onUpgrade(),
+      PALETTE.green700,
+      PALETTE.green400,
     );
     this.rebuildBtn = this.button(
       scaleUiX(270),
@@ -273,6 +287,7 @@ export class FortifyUi {
     add("move", this.moveBtn);
     add("done", this.doneBtn);
     add("rebuild", this.rebuildBtn);
+    add("upgrade", this.upgradeBtn);
     add("repair", this.repairBtn);
     for (const b of this.paletteBtns)
       if (b.typeId) add(`palette:${b.typeId}`, b.handle);
@@ -293,6 +308,9 @@ export class FortifyUi {
     this.cardTitle.setVisible(card !== null);
     this.cardDetail.setVisible(card !== null);
     const ruin = card?.rebuildCost != null;
+    const upgrade = card && !card.moving && !ruin ? card.upgrade : null;
+    this.layoutCardButtons(upgrade !== null);
+    this.upgradeBtn.container.setVisible(upgrade !== null);
     this.sellBtn.container.setVisible(card !== null && !card.moving);
     this.moveBtn.container.setVisible(card !== null && !card.moving && !ruin);
     this.rebuildBtn.container.setVisible(card !== null && ruin);
@@ -308,10 +326,30 @@ export class FortifyUi {
         card.refund > 0 ? `Sell +${card.refund}g` : "Clear",
       );
       this.doneBtn.setLabel(card.moving ? "Cancel" : "Done");
+      if (upgrade) {
+        this.upgradeBtn.setLabel(
+          upgrade.locked
+            ? upgrade.locked.replace("Needs ", "")
+            : `L${upgrade.toLevel} · ${upgrade.cost}g`,
+        );
+      }
       if (card.rebuildCost !== null) {
         this.rebuildBtn.setLabel(`Rebuild · ${card.rebuildCost}g`);
       }
     }
+  }
+
+  /** Sell / Move / (Upgrade) / Done share one row; four buttons need a tighter fit. */
+  private layoutCardButtons(withUpgrade: boolean): void {
+    const xs = withUpgrade ? [56, 151, 245, 340] : [65, 195, 325];
+    const order = withUpgrade
+      ? [this.sellBtn, this.moveBtn, this.upgradeBtn, this.doneBtn]
+      : [this.sellBtn, this.moveBtn, this.doneBtn];
+    order.forEach((b, i) => {
+      b.container.x = scaleUiX(xs[i]!);
+    });
+    // A ruin shows Sell / Rebuild / Done: Rebuild takes the middle slot.
+    this.rebuildBtn.container.x = scaleUiX(195);
   }
 
   private rebuildPalette(view: FortifyUiView): void {

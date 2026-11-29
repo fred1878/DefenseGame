@@ -74,6 +74,14 @@ Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCo
 - Fortify draws a **range preview** (filled circle + inner ring for the ballista dead zone) around the selected turret, and around the armed type at the last tile the pointer touched; the card shows damage and dps.
 - Tests: `structureCombat.test.ts` (targeting, ring, cadence, pierce), `structureAssets.test.ts`, `DefenseStructuresTurrets.scene.test.ts` (real Phaser: bolt hits, out of range, pierce + min range, destroyed turret stops), `e2e/fortify.spec.ts`.
 
+## Upgrades and Yard levels (P9)
+
+- Every type has up to three tiers in `levels`; `levels[n].cost` is the **increment** to reach tier n+1 from n. `structureUpgradeQuote` / `upgradeStructure` (`structureEconomy.ts`) price and apply it; Fortify's card shows an **Upgrade** button (`L2 · 25g`), or `Yard L2` when the Yard is too low (`tierByYardLevel`).
+- Upgrading keeps the **HP and charge fraction** (a damaged wall stays proportionally damaged: an upgrade is not a free repair) and never lowers either. Selling refunds `refundPct` of **all** gold invested (build + upgrades). Ruins cannot be upgraded (rebuild first).
+- Yard level gates: types (`types[].yardLevel`), tier (`tierByYardLevel`), cap (`maxStructuresByYardLevel` 8 / 14 / 20) and the build band (Yard 3 widens it to rows 1-18). The sandbox ignores all of these.
+- Art: palisade has per-tier sprites; other types reuse their body sprite for every tier until P12.
+- Tests: `structureEconomy.test.ts` (quote, gating, fractions, refund), `fortifyController.test.ts`, `FortifyScene.scene.test.ts` (real pointer taps through the Yard gate), `e2e/fortify.spec.ts`.
+
 ## Art pipeline
 
 (Filled in by P12.)

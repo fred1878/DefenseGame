@@ -62,6 +62,22 @@ test.describe("Fortify (Gravewright's Yard)", () => {
       await page.screenshot({ type: "png" }),
     );
 
+    // Select a palisade and buy its next tier (Yard L2 allows tier 2).
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.fortifyTapTile(1, 8),
+    );
+    await tapGameButton(page, "upgrade");
+    const upgraded = await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api
+        ?.fortifyState()
+        ?.structures.find((s) => s.tileX === 1 && s.tileY === 8),
+    );
+    expect(upgraded?.level).toBe(2);
+    writeProofArtifact(
+      "fortify-upgrade.png",
+      await page.screenshot({ type: "png" }),
+    );
+
     await tapGameButton(page, "close");
     await expect
       .poll(() =>

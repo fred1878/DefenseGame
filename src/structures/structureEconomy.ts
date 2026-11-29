@@ -284,3 +284,85 @@ export function rebuildStructure(
     message: `${def.label} rebuilt for ${cost}g`,
   };
 }
+
+/** Yard level that first allows structures of tier `tier`, or null when none does. */
+export function yardLevelForTier(
+  cfg: StructuresConfig,
+  tier: number,
+): number | null {
+  const i = cfg.tierByYardLevel.findIndex((t) => t >= tier);
+  return i < 0 ? null : i + 1;
+}
+
+/** What upgrading a structure to its next tier would take (null: nothing to upgrade). */
+export type StructureUpgradeQuote = {
+  cost: number;
+  toLevel: number;
+  /** Why it cannot be bought right now (Yard too low); null when allowed. */
+  blocked: string | null;
+};
+
+export function structureUpgradeQuote(
+  cfg: StructuresConfig,
+  save: SaveGame,
+  s: Pick<PlacedStructure, "typeId" | "level" | "ruined">,
+): StructureUpgradeQuote | null {
+  if (s.ruined === true) return null;
+  const levels = cfg.types[s.typeId].levels;
+  const next = levels[s.level];
+  if (!next) return null;
+  const toLevel = s.level + 1;
+  const need = yardLevelForTier(cfg, toLevel);
+  const blocked =
+    toLevel > maxTier(cfg, baseRules(save))
+      ? `Needs Yard L${need ?? "?"}`
+      : null;
+  return { cost: next.cost, toLevel, blocked };
+}
+
+/**
+ * Buy the next tier of a standing structure. HP and charges keep their
+ * fraction (an upgrade is not a free repair); both only ever go up.
+ */
+export function upgradeStructure(
+  cfg: StructuresConfig,
+  save: SaveGame,
+  uid: string,
+  policy?: EconomyPolicy,
+): StructureEconomyResult {
+  const target = save.defense.structures.find((s) => s.uid === uid);
+  if (!target) return fail(save, "Nothing there");
+  if (target.ruined === true) return fail(save, "Rebuild it first");
+  const quote = structureUpgradeQuote(cfg, save, target);
+  if (!quote) return fail(save, "Already at the top tier");
+  if (quote.blocked) return fail(save, quote.blocked);
+  if (!hasEnoughGold(save, quote.cost, policy)) {
+    return fail(save, `Need ${quote.cost}g (have ${save.gold}g)`);
+  }
+  const levels = cfg.types[target.typeId].levels;
+  const from = levels[target.level - 1];
+  const to = levels[quote.toLevel - 1];
+  const upgraded: PlacedStructure = { ...target, level: quote.toLevel };
+  if (from && to) {
+    if (to.hp > 0) {
+      const frac = from.hp > 0 ? Math.min(1, target.hp / from.hp) : 1;
+      upgraded.hp = Math.max(target.hp, Math.round(to.hp * frac));
+    }
+    if (to.charges !== undefined) {
+      const cur = target.charges ?? from.charges ?? to.charges;
+      const frac = from.charges ? Math.min(1, cur / from.charges) : 1;
+      upgraded.charges = Math.max(cur, Math.round(to.charges * frac));
+    }
+  }
+  const structures = save.defense.structures.map((s) =>
+    s.uid === uid ? upgraded : s,
+  );
+  return {
+    ok: true,
+    save: {
+      ...withStructures(save, structures),
+      gold: spendGold(save.gold, quote.cost, policy),
+    },
+    message: `${cfg.types[target.typeId].label} upgraded to L${quote.toLevel}`,
+  };
+}

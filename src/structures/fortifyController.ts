@@ -19,6 +19,9 @@ import {
   structureBuildCost,
   structureRebuildCost,
   structureSellRefund,
+  type StructureUpgradeQuote,
+  structureUpgradeQuote,
+  upgradeStructure,
 } from "./structureEconomy";
 import {
   type PlacedStructure,
@@ -143,6 +146,27 @@ export class FortifyController {
   rebuildCost(): number | null {
     const s = this.selected();
     return s && s.ruined === true ? structureRebuildCost(this.cfg, s) : null;
+  }
+
+  /** Next-tier quote for the selected structure (null: none selected, a ruin, or top tier). */
+  upgradeQuote(): StructureUpgradeQuote | null {
+    const s = this.selected();
+    return s ? structureUpgradeQuote(this.cfg, this.save, s) : null;
+  }
+
+  upgradeSelected(): FortifyTapOutcome {
+    if (!this.selectedUid) {
+      return { kind: "refused", message: "Select a structure" };
+    }
+    const r = upgradeStructure(
+      this.cfg,
+      this.save,
+      this.selectedUid,
+      this.policy,
+    );
+    if (!r.ok) return { kind: "refused", message: r.message };
+    this.commit(r.save);
+    return { kind: "selected", uid: this.selectedUid, message: r.message };
   }
 
   repairAll(): FortifyTapOutcome {

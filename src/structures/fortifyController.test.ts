@@ -159,4 +159,41 @@ describe("FortifyController", () => {
     expect(c.rebuildCost()).toBeNull();
     expect(onChange).toHaveBeenCalledTimes(2);
   });
+
+  it("upgrades the selected structure only when the Yard allows the tier", () => {
+    const onChange = vi.fn();
+    const base = saveWith(1, 300);
+    const x = freeTiles(6, 1)[0]!;
+    const save: SaveGame = {
+      ...base,
+      defense: {
+        ...base.defense,
+        structures: [
+          {
+            uid: "s1",
+            typeId: "palisade",
+            tileX: x,
+            tileY: 6,
+            level: 1,
+            hp: 120,
+          },
+        ],
+      },
+    };
+    const c = new FortifyController(cfg(), save, onChange);
+    expect(c.upgradeQuote()).toBeNull(); // nothing selected
+    expect(c.upgradeSelected().kind).toBe("refused");
+    c.tap(x, 6);
+    expect(c.upgradeQuote()?.blocked).toBe("Needs Yard L2");
+    expect(c.upgradeSelected()).toMatchObject({
+      kind: "refused",
+      message: "Needs Yard L2",
+    });
+    expect(onChange).not.toHaveBeenCalled();
+    c.replaceSave({ ...c.save, buildings: { ...c.save.buildings, yard: 2 } });
+    expect(c.upgradeQuote()?.blocked).toBeNull();
+    expect(c.upgradeSelected().kind).toBe("selected");
+    expect(c.save.defense.structures[0]?.level).toBe(2);
+    expect(c.upgradeQuote()?.blocked).toBe("Needs Yard L3");
+  });
 });

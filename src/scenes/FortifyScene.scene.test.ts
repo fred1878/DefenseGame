@@ -111,6 +111,29 @@ describe("FortifyScene (real Phaser)", () => {
     expect(fortify.e2eState().gold).toBeGreaterThan(goldBefore);
   });
 
+  it("upgrades a structure's tier, gated by the Yard level", () => {
+    const tx = freeTileOnRow(6);
+    fortify.e2eArm("palisade");
+    fortify.e2eTapTile(tx, 6);
+    fortify.e2eArm(null);
+    fortify.e2eTapTile(tx, 6);
+    let targets = fortify.e2eGetUiTapTargets();
+    expect(targets.upgrade).toBeDefined();
+    h().tap(targets.upgrade!.x, targets.upgrade!.y);
+    expect(fortify.e2eState().hint).toMatch(/Yard L2/);
+    expect(fortify.e2eState().structures[0]?.level).toBe(1);
+
+    h().tap(targets.yard!.x, targets.yard!.y);
+    expect(fortify.e2eState().yardLevel).toBe(2);
+    targets = fortify.e2eGetUiTapTargets();
+    const gold = fortify.e2eState().gold;
+    h().tap(targets.upgrade!.x, targets.upgrade!.y);
+    expect(fortify.e2eState().structures[0]?.level).toBe(2);
+    expect(fortify.e2eState().gold).toBe(
+      gold - getStructuresConfig().types.palisade.levels[1]!.cost,
+    );
+  });
+
   it("Close returns to an interactive Town", async () => {
     const close = fortify.e2eGetUiTapTargets().close!;
     h().tap(close.x, close.y);

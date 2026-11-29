@@ -24,7 +24,11 @@ import type { SaveGame } from "../core/save/saveTypes";
 import { configureSceneInput } from "../input/inputTuning";
 import { upgradeYard } from "../systems/townBuildingMenu";
 import { FortifyController } from "../structures/fortifyController";
-import { structureBuildCost, yardLevel } from "../structures/structureEconomy";
+import {
+  structureBuildCost,
+  type StructureUpgradeQuote,
+  yardLevel,
+} from "../structures/structureEconomy";
 import type {
   PlacedStructure,
   StructureTypeId,
@@ -175,6 +179,7 @@ export class FortifyScene extends Phaser.Scene {
         onDone: () => this.done(),
         onRepairAll: () => this.repairAll(),
         onRebuild: () => this.rebuild(),
+        onUpgrade: () => this.upgrade(),
       },
       (go) => this.worldCam.ignore(go),
     );
@@ -290,6 +295,11 @@ export class FortifyScene extends Phaser.Scene {
     this.refresh();
   }
 
+  private upgrade(): void {
+    this.hint = this.ctl.upgradeSelected().message;
+    this.refresh();
+  }
+
   private rebuild(): void {
     this.hint = this.ctl.rebuildSelected().message;
     this.refresh();
@@ -381,6 +391,7 @@ export class FortifyScene extends Phaser.Scene {
       refund: this.ctl.sellRefund(),
       moving: this.ctl.movingUid !== null,
       rebuildCost: this.ctl.rebuildCost(),
+      upgrade: upgradeView(this.ctl.upgradeQuote()),
     };
   }
 
@@ -569,4 +580,10 @@ export class FortifyScene extends Phaser.Scene {
   e2eIsOpen(): boolean {
     return this.ui !== null;
   }
+}
+
+function upgradeView(
+  q: StructureUpgradeQuote | null,
+): NonNullable<FortifyUiView["card"]>["upgrade"] {
+  return q ? { cost: q.cost, toLevel: q.toLevel, locked: q.blocked } : null;
 }

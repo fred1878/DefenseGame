@@ -20,7 +20,10 @@ import {
   structureInvestedGold,
   structureSellRefund,
   structureSlotsLeft,
+  structureUpgradeQuote,
+  upgradeStructure,
   yardLevel,
+  yardLevelForTier,
 } from "./structureEconomy";
 import { getStructuresConfig } from "./structuresConfig";
 
@@ -275,5 +278,126 @@ describe("structureEconomy", () => {
         ).ok,
       ).toBe(false);
     });
+  });
+});
+
+describe("upgradeStructure", () => {
+  function withPalisade(
+    yard: number,
+    gold: number,
+    over: Partial<PlacedStructure> = {},
+  ) {
+    const l1 = cfg().types.palisade.levels[0]!;
+    const save = saveWith(yard, gold);
+    return {
+      ...save,
+      defense: {
+        ...save.defense,
+        structures: [
+          {
+            uid: "s1",
+            typeId: "palisade",
+            tileX: 0,
+            tileY: 6,
+            level: 1,
+            hp: l1.hp,
+            ...over,
+          },
+        ] satisfies PlacedStructure[],
+      },
+    } as SaveGame;
+  }
+
+  it("maps tiers to the Yard level that unlocks them", () => {
+    expect(yardLevelForTier(cfg(), 1)).toBe(1);
+    expect(yardLevelForTier(cfg(), 2)).toBe(2);
+    expect(yardLevelForTier(cfg(), 3)).toBe(3);
+    expect(yardLevelForTier(cfg(), 4)).toBeNull();
+  });
+
+  it("quotes the next tier and gates it by the Yard level", () => {
+    const s = { typeId: "palisade", level: 1, ruined: false } as const;
+    const q1 = structureUpgradeQuote(cfg(), withPalisade(1, 500), s)!;
+    expect(q1).toMatchObject({
+      toLevel: 2,
+      cost: cfg().types.palisade.levels[1]!.cost,
+    });
+    expect(q1.blocked).toBe("Needs Yard L2");
+    expect(
+      structureUpgradeQuote(cfg(), withPalisade(2, 500), s)!.blocked,
+    ).toBeNull();
+    expect(
+      structureUpgradeQuote(cfg(), withPalisade(3, 500), { ...s, level: 3 }),
+    ).toBeNull();
+    expect(
+      structureUpgradeQuote(cfg(), withPalisade(3, 500), {
+        ...s,
+        ruined: true,
+      }),
+    ).toBeNull();
+  });
+
+  it("charges the tier price and keeps the hp fraction", () => {
+    const l = cfg().types.palisade.levels;
+    const save = withPalisade(2, 200, { hp: l[0]!.hp / 2 });
+    const r = upgradeStructure(cfg(), save, "s1");
+    expect(r.ok).toBe(true);
+    expect(r.save.gold).toBe(200 - l[1]!.cost);
+    const up = r.save.defense.structures[0]!;
+    expect(up.level).toBe(2);
+    expect(up.hp).toBe(Math.round(l[1]!.hp / 2));
+    // Not a free repair: the damaged fraction carries over.
+    expect(up.hp).toBeLessThan(l[1]!.hp);
+    // Selling after the upgrade refunds both tiers' gold.
+    expect(structureSellRefund(cfg(), up)).toBe(
+      Math.floor(((l[0]!.cost + l[1]!.cost) * cfg().refundPct) / 100),
+    );
+  });
+
+  it("keeps the charge fraction of a trap", () => {
+    const l = cfg().types.spike_trap.levels;
+    const save = saveWith(2, 200);
+    const withTrap: SaveGame = {
+      ...save,
+      defense: {
+        ...save.defense,
+        structures: [
+          {
+            uid: "s1",
+            typeId: "spike_trap",
+            tileX: 0,
+            tileY: 6,
+            level: 1,
+            hp: 0,
+            charges: l[0]!.charges! / 2,
+          },
+        ],
+      },
+    };
+    const r = upgradeStructure(cfg(), withTrap, "s1");
+    expect(r.ok).toBe(true);
+    expect(r.save.defense.structures[0]!.charges).toBe(
+      Math.round(l[1]!.charges! / 2),
+    );
+  });
+
+  it("refuses: Yard too low, no gold, ruin, top tier, unknown uid", () => {
+    expect(upgradeStructure(cfg(), withPalisade(1, 500), "s1")).toMatchObject({
+      ok: false,
+      message: "Needs Yard L2",
+    });
+    expect(upgradeStructure(cfg(), withPalisade(2, 1), "s1").message).toMatch(
+      /Need/,
+    );
+    expect(
+      upgradeStructure(cfg(), withPalisade(2, 500, { ruined: true }), "s1")
+        .message,
+    ).toMatch(/Rebuild/);
+    expect(
+      upgradeStructure(cfg(), withPalisade(3, 500, { level: 3 }), "s1").message,
+    ).toMatch(/top tier/);
+    expect(upgradeStructure(cfg(), withPalisade(3, 500), "nope").ok).toBe(
+      false,
+    );
   });
 });
