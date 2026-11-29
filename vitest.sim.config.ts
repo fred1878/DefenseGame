@@ -8,8 +8,8 @@ import { defineConfig } from "vitest/config";
  * rarity) must never be a build failure. A red run here means "the sim thinks
  * the balance moved", which is a thing to read, not a thing to satisfy.
  *
- * Run with `npm run test:sim`. CI runs it in the advisory `sim` job
- * (`continue-on-error`). See docs/ECONOMY_SIM.md.
+ * Run with `npm run test:sim`, only when a sim run is explicitly requested:
+ * no workflow runs it. See docs/ECONOMY_SIM.md.
  */
 const PHASER_STUB = path.resolve(import.meta.dirname, "src/test/phaserStub.ts");
 
