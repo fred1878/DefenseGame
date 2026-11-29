@@ -1,0 +1,202 @@
+import {
+  DEFENSE_MAP,
+  defenseFieldTiles,
+  defenseGroundTileStep,
+  defenseObstaclePlacements,
+  defenseObstacleColliderFromPlacement,
+} from "../config/defense";
+import type { StructureTypeId, StructuresConfig } from "./structureTypes";
+
+/** Anything occupying field tiles (saved structure, layout entry or draft). */
+export type TileOccupant = {
+  typeId: StructureTypeId;
+  tileX: number;
+  tileY: number;
+};
+
+export type PlacementError =
+  | "outOfField"
+  | "outOfBand"
+  | "heroClearing"
+  | "rock"
+  | "overlap"
+  | "typeCap"
+  | "totalCap"
+  | "locked"
+  | "badLevel";
+
+/** Rules the placement check runs under (the Fortify scene vs the sandbox). */
+export type PlacementRules = {
+  /** Yard level (1..3); ignored when `sandbox`. */
+  yardLevel: number;
+  /** Debug sandbox: every type + tier unlocked, widest band, sandbox cap. */
+  sandbox: boolean;
+};
+
+export function tileKey(tileX: number, tileY: number): number {
+  return tileY * 1000 + tileX;
+}
+
+export function clampYardLevel(level: number): number {
+  return Math.min(3, Math.max(1, Math.floor(level) || 1));
+}
+
+export function structureCap(
+  cfg: StructuresConfig,
+  rules: PlacementRules,
+): number {
+  if (rules.sandbox) return cfg.sandboxMaxStructures;
+  return cfg.maxStructuresByYardLevel[clampYardLevel(rules.yardLevel) - 1] ?? 0;
+}
+
+export function maxTier(cfg: StructuresConfig, rules: PlacementRules): number {
+  if (rules.sandbox) return 3;
+  return cfg.tierByYardLevel[clampYardLevel(rules.yardLevel) - 1] ?? 1;
+}
+
+export function isTypeUnlocked(
+  cfg: StructuresConfig,
+  typeId: StructureTypeId,
+  rules: PlacementRules,
+): boolean {
+  return rules.sandbox || cfg.types[typeId].yardLevel <= rules.yardLevel;
+}
+
+/** Inclusive tile-row band structures may occupy. */
+export function buildBand(
+  cfg: StructuresConfig,
+  rules: PlacementRules,
+): { rowMin: number; rowMax: number } {
+  const wide = rules.sandbox || clampYardLevel(rules.yardLevel) >= 3;
+  return wide
+    ? { rowMin: cfg.buildRowMinYard3, rowMax: cfg.buildRowMaxYard3 }
+    : { rowMin: cfg.buildRowMin, rowMax: cfg.buildRowMax };
+}
+
+export function footprintTiles(
+  cfg: StructuresConfig,
+  typeId: StructureTypeId,
+  tileX: number,
+  tileY: number,
+): Array<{ tileX: number; tileY: number }> {
+  const def = cfg.types[typeId];
+  const out: Array<{ tileX: number; tileY: number }> = [];
+  for (let dy = 0; dy < def.h; dy++) {
+    for (let dx = 0; dx < def.w; dx++) {
+      out.push({ tileX: tileX + dx, tileY: tileY + dy });
+    }
+  }
+  return out;
+}
+
+export function isHeroClearingTile(
+  cfg: StructuresConfig,
+  tileX: number,
+  tileY: number,
+): boolean {
+  return (
+    tileX >= cfg.heroClearingColMin &&
+    tileX <= cfg.heroClearingColMax &&
+    tileY >= cfg.heroClearingRowMin &&
+    tileY <= cfg.heroClearingRowMax
+  );
+}
+
+/**
+ * Tiles reserved by the map's rocks: every tile a rock collider touches once
+ * inflated by one nav cell (so the art halo stays clear). Default world scale.
+ */
+export function rockReservedTiles(): Set<number> {
+  const reserved = new Set<number>();
+  const field = defenseFieldTiles();
+  const step = defenseGroundTileStep();
+  const halo = DEFENSE_MAP.cellSize;
+  for (const placement of defenseObstaclePlacements()) {
+    reserved.add(tileKey(placement.tileX, placement.tileY));
+    const rect = defenseObstacleColliderFromPlacement(placement);
+    // Tile (tx, ty) spans [tx*step, (tx+1)*step) from the field's top-left corner.
+    const left = rect.x - rect.w / 2 - halo + (field.cols * step) / 2;
+    const right = rect.x + rect.w / 2 + halo + (field.cols * step) / 2;
+    const top = rect.y - rect.h / 2 - halo + (field.rows * step) / 2;
+    const bottom = rect.y + rect.h / 2 + halo + (field.rows * step) / 2;
+    const tx0 = Math.floor(left / step);
+    const tx1 = Math.ceil(right / step) - 1;
+    const ty0 = Math.floor(top / step);
+    const ty1 = Math.ceil(bottom / step) - 1;
+    for (let ty = ty0; ty <= ty1; ty++) {
+      for (let tx = tx0; tx <= tx1; tx++) reserved.add(tileKey(tx, ty));
+    }
+  }
+  return reserved;
+}
+
+function tileProblem(
+  cfg: StructuresConfig,
+  band: { rowMin: number; rowMax: number },
+  reserved: ReadonlySet<number>,
+  t: { tileX: number; tileY: number },
+): PlacementError | null {
+  const field = defenseFieldTiles();
+  if (t.tileX < 0 || t.tileY < 0) return "outOfField";
+  if (t.tileX >= field.cols || t.tileY >= field.rows) return "outOfField";
+  if (t.tileY < band.rowMin || t.tileY > band.rowMax) return "outOfBand";
+  if (isHeroClearingTile(cfg, t.tileX, t.tileY)) return "heroClearing";
+  if (reserved.has(tileKey(t.tileX, t.tileY))) return "rock";
+  return null;
+}
+
+/** First rule a placement breaks, or null when it is legal. No lane rule: a sealed field is allowed. */
+export function validatePlacement(
+  cfg: StructuresConfig,
+  rules: PlacementRules,
+  existing: readonly TileOccupant[],
+  draft: TileOccupant & { level?: number },
+  reserved: ReadonlySet<number> = rockReservedTiles(),
+): PlacementError | null {
+  if (!isTypeUnlocked(cfg, draft.typeId, rules)) return "locked";
+  const level = draft.level ?? 1;
+  if (level < 1 || level > maxTier(cfg, rules)) return "badLevel";
+  const band = buildBand(cfg, rules);
+  const tiles = footprintTiles(cfg, draft.typeId, draft.tileX, draft.tileY);
+  for (const t of tiles) {
+    const problem = tileProblem(cfg, band, reserved, t);
+    if (problem) return problem;
+  }
+  const taken = new Set<number>();
+  let sameType = 0;
+  for (const s of existing) {
+    if (s.typeId === draft.typeId) sameType += 1;
+    for (const t of footprintTiles(cfg, s.typeId, s.tileX, s.tileY)) {
+      taken.add(tileKey(t.tileX, t.tileY));
+    }
+  }
+  if (tiles.some((t) => taken.has(tileKey(t.tileX, t.tileY)))) return "overlap";
+  if (existing.length >= structureCap(cfg, rules)) return "totalCap";
+  const typeCap = cfg.types[draft.typeId].maxPerLayout;
+  if (typeCap > 0 && sameType >= typeCap) return "typeCap";
+  return null;
+}
+
+/** Player-facing text for a placement refusal. */
+export function placementErrorText(error: PlacementError): string {
+  switch (error) {
+    case "outOfField":
+      return "Outside the field";
+    case "outOfBand":
+      return "Too close to the edge";
+    case "heroClearing":
+      return "Keep the hero's spot clear";
+    case "rock":
+      return "Blocked by a rock";
+    case "overlap":
+      return "Something is already there";
+    case "typeCap":
+      return "Limit reached for this type";
+    case "totalCap":
+      return "Yard is full - upgrade the Yard";
+    case "locked":
+      return "Needs a higher Yard level";
+    case "badLevel":
+      return "Tier not unlocked";
+  }
+}

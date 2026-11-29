@@ -35,6 +35,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 | `loot.json` | yes (`normalizeLoot`) |
 | `consumables.json` | yes (`normalizeConsumables`) |
 | `shops.json` | yes (`normalizeShops`) |
+| `structures.json` | yes (`normalizeStructures`) |
 | `talents.json` | yes (`normalizeTalents`) |
 | `player.json` | yes (`normalizePlayerConfig`) |
 | `spell_input.json` | yes (`normalizeSpellInput`) |
@@ -58,6 +59,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 | `items.json` | — | [GearCatalog](../src/gear/gearTypes.ts) | [normalizeItems.ts](../src/core/data/normalizeItems.ts), [itemGen.ts](../src/gear/itemGen.ts), [itemStats.ts](../src/gear/itemStats.ts) |
 | `consumables.json` | — | [ConsumablesConfig](../src/gear/consumables.ts) | [normalizeConsumables.ts](../src/core/data/normalizeConsumables.ts), [consumables.ts](../src/gear/consumables.ts) |
 | `shops.json` | — | [ShopsConfig](../src/gear/shops.ts) | [normalizeShops.ts](../src/core/data/normalizeShops.ts), [shops.ts](../src/gear/shops.ts) |
+| `structures.json` | — | [StructuresConfig](../src/structures/structureTypes.ts) | [normalizeStructures.ts](../src/core/data/normalizeStructures.ts), [structuresConfig.ts](../src/structures/structuresConfig.ts) |
 | `loot.json` | — | [LootConfig](../src/gear/loot.ts) | [normalizeLoot.ts](../src/core/data/normalizeLoot.ts), [loot.ts](../src/gear/loot.ts) |
 | `player.json` | [PlayerConfigInput](../src/core/data/normalizePlayer.ts) | [PlayerConfig](../src/core/data/normalizePlayer.ts), [PlayerTuning](../src/config/player.ts) | [normalizePlayer.ts](../src/core/data/normalizePlayer.ts), [player.ts](../src/config/player.ts) |
 | `spell_input.json` | [SpellInputConfigInput](../src/core/data/normalizeSpellInput.ts) | [SpellInputTuning](../src/config/spellInput.ts) | [normalizeSpellInput.ts](../src/core/data/normalizeSpellInput.ts), [spellInput.ts](../src/config/spellInput.ts) |
@@ -644,6 +646,84 @@ Blacksmith (`consumables` rows here are `{ id, unlockNight }` and always in stoc
 | `stockItemLevelOffset` | Offset added to the current night for masterwork item levels. |
 | `stockRarityWeights` | Rarity id → relative weight for masterwork items (rarity `minItemLevel` still applies; missing rarities never roll). |
 | `unlockNightsEarly` | Catalogue rows (`items`, `consumables`) unlock this many nights before their `unlockNight`. |
+
+---
+
+## structures.json
+
+**TypeScript:** [StructuresConfig](../src/structures/structureTypes.ts) — [normalizeStructures.ts](../src/core/data/normalizeStructures.ts), [structuresConfig.ts](../src/structures/structuresConfig.ts), [placement.ts](../src/structures/placement.ts). Design notes: [STRUCTURES.md](./STRUCTURES.md).
+
+Daytime build mode: the Gravewright's Yard and the Fortify scene let the player place palisades, traps and turrets on the night field. The field is 64 px tiles; "row" and "col" below are tile indices from the top-left corner. The structure type ids are `palisade`, `spike_trap`, `tar_pit`, `powder_keg`, `arrow_turret` and `ballista`; each one needs an entry under `types`.
+
+| Field | Meaning |
+|-------|---------|
+| `buildRowMin` | First tile row structures may occupy (Yard level 1-2); keeps the spawn edge and the hero's back edge clear. |
+| `buildRowMax` | Last tile row structures may occupy (Yard level 1-2). |
+| `buildRowMinYard3` | First buildable tile row at Yard level 3 (a wider band). The sandbox uses this band too. |
+| `buildRowMaxYard3` | Last buildable tile row at Yard level 3. |
+| `heroClearingColMin` | First tile column of the hero's reserved start area, where nothing can be placed. |
+| `heroClearingColMax` | Last tile column of the hero's reserved start area. |
+| `heroClearingRowMin` | First tile row of the hero's reserved start area. |
+| `heroClearingRowMax` | Last tile row of the hero's reserved start area. |
+| `refundPct` | Percent of everything invested (build + upgrades) refunded when a structure is sold in Fortify. |
+| `ruinRebuildPct` | Percent of the level 1 build price charged to rebuild a structure that was destroyed last night. |
+| `repairGoldPerHp` | Gold per missing HP when repairing a damaged solid structure in Fortify (rounded up). |
+| `repairGoldPerCharge` | Gold per missing charge when refilling a trap or tar pit in Fortify (rounded up). |
+| `structureWinWearPct` | Percent of max HP (and charges) every structure loses at the end of a night that was won, simulating wear; 0 turns wear off. |
+| `yardUnlockNight` | Campaign night from which the Yard can be built in town (and Fortify is offered). |
+| `maxStructuresByYardLevel` | Array of 3 whole numbers: total structure cap at Yard level 1, 2 and 3. |
+| `tierByYardLevel` | Array of 3 numbers (1-3): highest structure level (tier) available at Yard level 1, 2 and 3. |
+| `maxSavedLayouts` | Sandbox layouts the player can save (Endless / Wave Planner debug modes). |
+| `layoutNameMaxLen` | Longest saved layout name, in characters. |
+| `sandboxMaxStructures` | Structure cap in the sandbox layout editor (every type and tier is unlocked there). |
+| `breach` | Enemy breach AI settings (below). |
+| `types` | Structure type id to its definition (below). |
+
+Breach AI (`breach`): an enemy compares walking around against bashing through a solid structure. Each enemy's own `breachDetourCells` in `enemies.json` is its threshold; these values shape the cost model.
+
+| Field | Meaning |
+|-------|---------|
+| `defaultDetourCells` | Nav cells (16 px) of extra walking an enemy without its own `breachDetourCells` accepts before it bashes instead. |
+| `detourScale` | Multiplies every enemy's detour threshold; one number to make the whole army more or less willing to bash. |
+| `referenceHp` | Structure HP that the per-enemy threshold is defined against (palisade level 1); tougher structures count as more cells of effort. |
+| `fixedCells` | Constant extra cells of effort added to every bash (swing windup, repositioning). |
+| `cellsAcross` | Nav cells a straight crossing of one structure covers; the bash cost is scaled around it. |
+| `hysteresis` | Ratio in (0, 1]: an enemy only switches between walking and bashing when the new option costs less than this share of the current one, so it does not flip every replan. |
+| `committedDiscount` | Multiplier in (0, 1] on the bash cost while the enemy is already swinging at its target (sunk cost). |
+| `maxDetourCells` | Upper bound on any enemy's detour threshold and on the extra search effort used to find a detour. |
+| `structureDmgMul` | Multiplier applied to an enemy's wall damage when it hits a structure instead of the town wall. |
+| `recheckMs` | Minimum time between breach re-evaluations of a committed target, in ms. |
+
+Structure type (`types.<id>`):
+
+| Field | Meaning |
+|-------|---------|
+| `label` | Name shown in Fortify and the sandbox editor. |
+| `w` | Footprint width in 64 px tiles (whole number). |
+| `h` | Footprint height in 64 px tiles (whole number). |
+| `solid` | true: blocks movement and enemies can bash it (palisades, turrets, kegs); false: enemies walk over it (traps, tar). |
+| `yardLevel` | Yard level that unlocks the type (the sandbox unlocks all). |
+| `maxPerLayout` | Per-type cap on one layout; 0 means only the total cap applies. |
+| `heroDetonateMul` | Powder keg only: damage multiplier when the hero's attack sets it off. |
+| `rebuyPct` | Consumed structures only (powder keg): percent of the build price to put it back after it explodes. |
+| `levels` | Array of 3 level rows (tier 1, 2, 3), see below. |
+
+Level row (`levels[i]`):
+
+| Field | Meaning |
+|-------|---------|
+| `hp` | Durability; must be above 0 for solid types and is 0 for traps and tar pits (they wear through `charges`). |
+| `cost` | Gold: the build price on level 1, the upgrade price on levels 2 and 3. |
+| `damage` | Damage per trap trigger, turret shot or keg blast. |
+| `cooldownMs` | Time between trap triggers on one enemy, or between turret shots, in ms. |
+| `charges` | Uses before a trap, tar pit or keg is spent; refilled in Fortify for `repairGoldPerCharge`. |
+| `rangeWu` | Turret firing range in world units (WU). |
+| `minRangeWu` | Ballista minimum range in WU; closer enemies are ignored. |
+| `pierce` | Enemies a ballista bolt passes through. |
+| `slowPct` | Tar pit move-speed reduction in percent. |
+| `slowMs` | Tar pit slow duration in ms, refreshed while the enemy stands in it. |
+| `radiusWu` | Powder keg blast radius in WU. |
+| `triggerWu` | Distance in WU at which an enemy walking past sets a powder keg off. |
 
 ---
 

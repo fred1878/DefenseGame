@@ -53,6 +53,7 @@ export const SHIPPED_DATA_JSON_FILES = [
   "loot.json",
   "consumables.json",
   "shops.json",
+  "structures.json",
   "talents.json",
   "player.json",
   "spell_input.json",

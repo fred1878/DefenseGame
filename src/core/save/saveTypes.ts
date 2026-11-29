@@ -2,6 +2,7 @@ import type { ItemDraft } from "../../gear/itemGen";
 import type { SpellId } from "../../content/spells";
 import type { SaveGear } from "../../gear/gearTypes";
 import type { SaveShops } from "../../gear/shops";
+import type { SaveDefense } from "../../structures/structureTypes";
 import type { SaveTalents } from "../../talents/talentTypes";
 
 /** v2: gear (items + equipped slots) added; `player.weaponId` removed. */
@@ -35,6 +36,8 @@ export type SaveGame = {
   /** Learned talent ranks and points earned (`talents.json`). */
   talents: SaveTalents;
   spellBar: SaveSpellBar;
+  /** Fortify layout: placed structures and sandbox layouts (see docs/STRUCTURES.md). */
+  defense: SaveDefense;
   flags: string[];
 };
 
