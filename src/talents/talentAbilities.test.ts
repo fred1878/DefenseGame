@@ -100,6 +100,19 @@ describe("talentAbilities", () => {
       damageVsControlPct: 0,
       critVsControlPct: 0,
       empoweredBomb: null,
+      rewind: null,
+      refuseDeath: null,
+      stillField: null,
+      timeStop: null,
+      movingSpeed: null,
+      cooldownReset: null,
+      enemyPhase: false,
+      dodge: null,
+      reflectIgnoredHit: null,
+      stunDouble: null,
+      slowTrail: null,
+      slowStrength: null,
+      lineStun: null,
     });
   });
 

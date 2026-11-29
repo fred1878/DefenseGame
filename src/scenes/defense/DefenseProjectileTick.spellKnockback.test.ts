@@ -34,7 +34,7 @@ function projectileWithSpell(spellId: string): PlayerProjectile {
 }
 
 function tickHost(projectiles: PlayerProjectile[]): DefenseProjectileTickHost {
-  const scene = { registry: {} } as unknown as Phaser.Scene;
+  const scene = { registry: {}, time: { now: 0 } } as unknown as Phaser.Scene;
   return {
     scene,
     registry: scene.registry,

@@ -13,6 +13,7 @@ import {
 import type { SaveGame } from "../../core/save/saveTypes";
 import { persistSave } from "../../core/save/saveRepository";
 import { pickAutoCastSpell } from "../../combat/rules/spellAutoCast";
+import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
 import {
   isStickMoving,
   type SpellInputQueue,
@@ -227,7 +228,10 @@ export class DefenseSpellDirector {
     this.host.groundReticle.showAt(
       aim.x,
       aim.y,
-      GroundTargetReticle.radiusForSpell(this.host.scene, def.blastRadiusWu!),
+      GroundTargetReticle.radiusForSpell(
+        this.host.scene,
+        spellBlastRadiusWu(def),
+      ),
       GroundTargetReticle.styleForSpellId(spellId),
     );
   }
@@ -252,7 +256,10 @@ export class DefenseSpellDirector {
       this.host.groundReticle.showAt(
         aim.x,
         aim.y,
-        GroundTargetReticle.radiusForSpell(this.host.scene, def.blastRadiusWu!),
+        GroundTargetReticle.radiusForSpell(
+          this.host.scene,
+          spellBlastRadiusWu(def),
+        ),
         GroundTargetReticle.styleForSpellId(spellId),
       );
       return;

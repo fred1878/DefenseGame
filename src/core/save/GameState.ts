@@ -142,11 +142,17 @@ function normalizeSaveConsumables(raw: unknown): Record<string, number> {
  * current HP (like the wall upgrade); a lower cap clamps it.
  */
 export function syncPlayerHpMax(save: SaveGame): SaveGame {
+  const flat = gearStatsFor(
+    getGearCatalog(),
+    save.gear,
+    saveTalentBonus(save),
+  ).flat;
   const hpMax = Math.max(
     1,
-    basePlayerTuning().maxHp +
-      gearStatsFor(getGearCatalog(), save.gear, saveTalentBonus(save)).flat
-        .maxHp,
+    Math.round(
+      (basePlayerTuning().maxHp + flat.maxHp) *
+        Math.max(0, 1 + flat.maxHpPct / 100),
+    ),
   );
   const prevMax = save.player.hpMax;
   if (hpMax === prevMax) return save;

@@ -26,6 +26,7 @@ import type { EnemyTarget } from "./DefenseEnemyTargets";
 import {
   crushingBlowKnockbackMul,
   meleeHitMultiplier,
+  movingSpeedMult,
   notePlayerHit,
   noteTalentMovement,
 } from "../../talents/talentCombat";
@@ -75,10 +76,11 @@ export function tickDefensePlayer(
       Math.hypot(px - wall.x, py - wall.y) <= h.wu(wallbondWu),
     );
   }
-  const moveSpeed = shadowformMoveSpeedMultiplier(
-    shadowformActive(run.shadowformEndsAt, h.scene.time.now),
-    tuning("shadowform"),
-  );
+  const moveSpeed =
+    shadowformMoveSpeedMultiplier(
+      shadowformActive(run.shadowformEndsAt, h.scene.time.now),
+      tuning("shadowform"),
+    ) * movingSpeedMult();
 
   if (run.spellCaster.isChanneling()) {
     h.spellDirector.updateChanneling(delta, dir, () =>

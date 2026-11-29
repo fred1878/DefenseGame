@@ -391,6 +391,9 @@ describe("GearMechanicsRuntime", () => {
     expect(rt.attackSpeedBonus).toBe(25);
     expect(rt.useActive(1000, player)).toBeNull();
     expect(rt.activeCooldownRemaining(1000)).toBe(24000);
+    // Stutter clears the active ability's cooldown too.
+    rt.resetActiveCooldown();
+    expect(rt.activeCooldownRemaining(1000)).toBe(0);
     rt.tick(7000);
     expect(rt.attackSpeedBonus).toBe(0);
   });

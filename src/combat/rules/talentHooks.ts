@@ -34,6 +34,26 @@ export type TalentHooks = {
   onPlayerNonCrit: () => void;
   /** Extra damage multiplier against one target (Shatterpoint). */
   damageDealtMult: (targetId: string) => number;
+  /** HP floor to survive a lethal player hit at, or null to let it kill. */
+  refuseLethal: () => number | null;
+  /** A lethal player hit was refused; run the ability payload (Rewind). */
+  onDeathRefused: () => void;
+  /** Player hits are ignored while a refused death's ward is up. */
+  playerWarding: () => boolean;
+  /** Multiplier on the player's flat damage reduction (Still Field). */
+  flatReductionMult: () => number;
+  /** Multiplier on every slow the player applies (Winds of Change). */
+  slowStrengthMult: () => number;
+  /** Multiplier on the radius of the player's slowing blasts. */
+  slowAoeRadiusMult: () => number;
+  /** Stun duration after a possible doubling roll (Time Well). */
+  stunDurationMs: (ms: number) => number;
+  /** Whether a hit taken deals no damage (De-sync). */
+  dodgePlayerHit: () => boolean;
+  /** A hit was ignored; return it to its attacker (Stolen Frame). */
+  onPlayerHitIgnored: (amount: number, attackerId?: string) => void;
+  /** A weapon hit landed; roll talent hit reactions (Kairos' Due). */
+  onWeaponHitTalent: (targetId: string) => void;
 };
 
 const NO_HOOKS: TalentHooks = {
@@ -47,6 +67,16 @@ const NO_HOOKS: TalentHooks = {
   onPlayerCrit: () => undefined,
   onPlayerNonCrit: () => undefined,
   damageDealtMult: () => 1,
+  refuseLethal: () => null,
+  onDeathRefused: () => undefined,
+  playerWarding: () => false,
+  flatReductionMult: () => 1,
+  slowStrengthMult: () => 1,
+  slowAoeRadiusMult: () => 1,
+  stunDurationMs: (ms) => ms,
+  dodgePlayerHit: () => false,
+  onPlayerHitIgnored: () => undefined,
+  onWeaponHitTalent: () => undefined,
 };
 
 let hooks: TalentHooks = NO_HOOKS;
@@ -104,4 +134,57 @@ export function noteTalentNonCrit(): void {
 /** Damage multiplier from talents against one target. */
 export function talentDamageDealtMult(targetId: string): number {
   return hooks.damageDealtMult(targetId);
+}
+
+/** HP floor a lethal player hit is refused at, or null to let it kill. */
+export function talentRefuseLethal(): number | null {
+  return hooks.refuseLethal();
+}
+
+/** A lethal player hit was refused; run the ability payload. */
+export function noteTalentDeathRefused(): void {
+  hooks.onDeathRefused();
+}
+
+/** Player hits are ignored while a refused death's ward is up. */
+export function talentPlayerWarding(): boolean {
+  return hooks.playerWarding();
+}
+
+/** Multiplier on the player's flat damage reduction. */
+export function talentFlatReductionMult(): number {
+  return hooks.flatReductionMult();
+}
+
+/** Multiplier on every slow the player applies. */
+export function talentSlowStrengthMult(): number {
+  return hooks.slowStrengthMult();
+}
+
+/** Multiplier on the radius of the player's slowing blasts. */
+export function talentSlowAoeRadiusMult(): number {
+  return hooks.slowAoeRadiusMult();
+}
+
+/** Stun duration after the doubling roll. */
+export function talentStunDurationMs(ms: number): number {
+  return hooks.stunDurationMs(ms);
+}
+
+/** Whether a hit taken is ignored. */
+export function talentDodgePlayerHit(): boolean {
+  return hooks.dodgePlayerHit();
+}
+
+/** Report a hit the player ignored, for the reflection talent. */
+export function noteTalentHitIgnored(
+  amount: number,
+  attackerId?: string,
+): void {
+  hooks.onPlayerHitIgnored(amount, attackerId);
+}
+
+/** Report a weapon hit for talent on-hit reactions. */
+export function noteTalentWeaponHitTalent(targetId: string): void {
+  hooks.onWeaponHitTalent(targetId);
 }

@@ -7,6 +7,7 @@ import {
   swingSpellDamageFlavor,
   type Damageable,
 } from "./DamageSystem";
+import { setTalentHooks } from "./talentHooks";
 
 function makeTarget(hp = 30): Damageable {
   return {
@@ -17,6 +18,42 @@ function makeTarget(hp = 30): Damageable {
     team: "enemy",
   };
 }
+
+describe("refused death", () => {
+  afterEach(() => setTalentHooks(null));
+
+  it("leaves the player at the floor and runs the payload", () => {
+    const onDeathRefused = vi.fn();
+    setTalentHooks({
+      refuseLethal: () => 1,
+      onDeathRefused,
+    });
+    const player: Damageable = {
+      id: "player",
+      hp: 10,
+      maxHp: 30,
+      alive: true,
+      team: "player",
+    };
+    applyDamage(player, 50, "physical");
+    expect(player.hp).toBe(1);
+    expect(player.alive).toBe(true);
+    expect(onDeathRefused).toHaveBeenCalledOnce();
+  });
+
+  it("ignores hits while the ward is up", () => {
+    setTalentHooks({ playerWarding: () => true });
+    const player: Damageable = {
+      id: "player",
+      hp: 10,
+      maxHp: 30,
+      alive: true,
+      team: "player",
+    };
+    applyDamage(player, 50, "physical");
+    expect(player.hp).toBe(10);
+  });
+});
 
 describe("applyDamage", () => {
   it("reduces hp and calls onDamaged with flavor", () => {

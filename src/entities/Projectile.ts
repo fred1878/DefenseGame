@@ -60,6 +60,10 @@ export type PlayerProjectile = {
   /** Committed lob landing (blast center) while in flight. */
   lobAimX?: number;
   lobAimY?: number;
+  /** Stopped Clock: the shot holds still until this clock (scene-owned). */
+  frozenUntilMs?: number;
+  frozenVx?: number;
+  frozenVy?: number;
 };
 
 export type ProjectileDetonation = {

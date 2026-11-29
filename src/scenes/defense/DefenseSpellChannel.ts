@@ -22,6 +22,7 @@ import {
 } from "../../combat/rules/channeledHealChannel";
 import { spellChannelTickMs } from "../../content/spellTargeting";
 import { spellById } from "../../content/spells";
+import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
 import {
   registerSpellGroundAoeTelegraphWorld,
   spellGroundAoePalette,
@@ -299,7 +300,7 @@ export function startDefenseChanneledGroundZone(
     );
     host.channelAreaStarted = true;
     if (def.mechanicType === "channeled_area") {
-      host.flashNova(center.x, center.y, host.wu(def.blastRadiusWu!), {
+      host.flashNova(center.x, center.y, host.wu(spellBlastRadiusWu(def)), {
         blastTextureKey: COMBAT_FX_TEXTURE.spellFireNova,
       });
       if (spellPlaysFireWhooshOnChanneledAreaStart(def)) {
@@ -321,7 +322,7 @@ export function spawnDefensePostChannelLinger(
     x: host.player.sprite.x,
     y: host.player.sprite.y,
   };
-  const radiusPx = host.wu(def.blastRadiusWu!);
+  const radiusPx = host.wu(spellBlastRadiusWu(def));
   const zone = spawnGroundZone(
     host.scene,
     def,
