@@ -1,0 +1,421 @@
+/**
+ * Detail + compare box of the Blacksmith / Trader and Inventory overlays:
+ * tile, name, subline, stat lines, pills, info text and the compare rows.
+ * Kept apart from `gearPanelChrome` so neither module grows past its job.
+ */
+import type Phaser from "phaser";
+import { DG_ICON_TINT, DG_THEME, hexToInt } from "../theme/dgTheme";
+import {
+  type DgKit,
+  fitText,
+  setTextGlow,
+  type Box,
+  type Tap,
+} from "./dgPanelKit";
+import type { ItemInfoView } from "../../gear/itemInfo";
+import type { DetailView } from "./shopPanelView";
+
+const DETAIL_LINES = 6;
+const DETAIL_ROWS = 8;
+const DETAIL_PILLS = 6;
+
+/** Right edge of the detail card's content column. */
+const DETAIL_RIGHT = 508;
+
+export type DetailBox = {
+  show(d: DetailView | null, hint: string): void;
+  /** Expanded-info button for the shown item; null when the panel has none. */
+  readonly infoTap: Tap | null;
+};
+
+type PillSlot = {
+  bg: Box;
+  icon: Phaser.GameObjects.Image | null;
+  text: Phaser.GameObjects.Text;
+};
+
+type DetailLineSlot = {
+  icon: Phaser.GameObjects.Image | null;
+  /** Line runs: prefix, rolled value (band colour), suffix. */
+  runs: Phaser.GameObjects.Text[];
+  tag: Phaser.GameObjects.Text;
+};
+
+type CompareRowSlot = {
+  label: Phaser.GameObjects.Text;
+  from: Phaser.GameObjects.Text;
+  to: Phaser.GameObjects.Text;
+  delta: Phaser.GameObjects.Text;
+};
+
+/**
+ * Detail + compare box (`top`..`bottom`): tile, name, subline, stat lines,
+ * then "COMPARED WITH EQUIPPED" rows; flows top-down and drops what doesn't fit.
+ */
+export function createDetailBox(
+  kit: DgKit,
+  top: number,
+  bottom: number,
+  onInfo: ((view: ItemInfoView) => void) | null = null,
+): DetailBox {
+  const panel = kit.box(16, top, DETAIL_RIGHT, bottom - top, {
+    fill: DG_THEME.bgPanel,
+    stroke: DG_THEME.accentGold,
+    strokeWidth: 1.5,
+    radius: 14,
+    frame: "dark",
+  });
+  const tile = kit.tile(32, top + 16, 60, null);
+  const name = kit.text(106, top + 15, "", { size: 24, title: true });
+  const subline = kit.text(106, top + 46, "", {
+    size: 12,
+    color: DG_THEME.textSecondary,
+  });
+  const lines: DetailLineSlot[] = Array.from({ length: DETAIL_LINES }, () => ({
+    icon: kit.icon(42, 0, "star", 16),
+    runs: Array.from({ length: 3 }, () =>
+      kit.text(52, 0, "", { size: 14, originY: 0.5 }),
+    ),
+    tag: kit.text(DETAIL_RIGHT, 0, "", {
+      size: 12,
+      color: DG_THEME.textSecondary,
+      originX: 1,
+      originY: 0.5,
+    }),
+  }));
+  const pillSlots: PillSlot[] = Array.from({ length: DETAIL_PILLS }, () => ({
+    bg: kit.box(0, 0, 80, 24, {
+      fill: DG_THEME.bgRaised,
+      stroke: DG_THEME.borderIron,
+      strokeWidth: 1,
+      radius: 10,
+      frame: "plate",
+    }),
+    icon: kit.icon(0, 0, "star", 14),
+    text: kit.text(0, 0, "", { size: 12, bold: true, originY: 0.5 }),
+  }));
+  const info = kit.text(32, 0, "", {
+    size: 13,
+    color: DG_THEME.textSecondary,
+    wrap: 476,
+    lineSpacing: 4,
+  });
+  const divider = kit.box(32, 0, 476, 1, {
+    fill: DG_THEME.borderIron,
+    radius: 0,
+  });
+  // Expanded-info button in the top-right corner of the detail card.
+  const infoBox = kit.box(DETAIL_RIGHT - 34, top + 14, 22, 22, {
+    fill: DG_THEME.bgSlot,
+    stroke: DG_THEME.borderSteel,
+    strokeWidth: 1,
+    radius: 11,
+  });
+  const infoGlyph = kit.text(DETAIL_RIGHT - 23, top + 25, "i", {
+    size: 12,
+    title: true,
+    bold: true,
+    color: DG_THEME.accentGold,
+    originX: 0.5,
+    originY: 0.5,
+  });
+  infoBox.g.setVisible(false);
+  infoGlyph.setVisible(false);
+  let currentInfo: ItemInfoView | null = null;
+  const infoTap = onInfo
+    ? kit.tap(DETAIL_RIGHT - 36, top + 12, 26, 26, (event) => {
+        event?.stopPropagation?.();
+        if (currentInfo) onInfo(currentInfo);
+      })
+    : null;
+  infoTap?.setEnabled(false);
+  const cmpTitle = kit
+    .text(32, 0, "", {
+      size: 12,
+      bold: true,
+      color: DG_THEME.accentGold,
+      originY: 0.5,
+    })
+    .setLetterSpacing(1.5);
+  const against = kit.text(DETAIL_RIGHT, 0, "", {
+    size: 12,
+    originX: 1,
+    originY: 0.5,
+  });
+  const rows: CompareRowSlot[] = Array.from({ length: DETAIL_ROWS }, () => ({
+    label: kit.text(32, 0, "", {
+      size: 14,
+      color: DG_THEME.textSecondary,
+      originY: 0.5,
+    }),
+    from: kit.text(370, 0, "", {
+      size: 14,
+      color: DG_THEME.textMuted,
+      originX: 1,
+      originY: 0.5,
+    }),
+    to: kit.text(438, 0, "", {
+      size: 14,
+      bold: true,
+      originX: 1,
+      originY: 0.5,
+    }),
+    delta: kit.text(DETAIL_RIGHT, 0, "", {
+      size: 13,
+      bold: true,
+      originX: 1,
+      originY: 0.5,
+    }),
+  }));
+
+  return {
+    infoTap,
+    show: (d, hint) => {
+      hideDetailContent(
+        pillSlots,
+        lines,
+        rows,
+        divider,
+        cmpTitle,
+        against,
+        info,
+      );
+      currentInfo = d?.infoView ?? null;
+      const showInfo = !!currentInfo && !!onInfo;
+      infoBox.g.setVisible(showInfo);
+      infoGlyph.setVisible(showInfo);
+      infoTap?.setEnabled(showInfo);
+      tile.setVisible(!!d?.tile);
+      if (d?.tile) tile.show(d.tile);
+      const textX = d?.tile ? 106 : 32;
+      name.setPosition(textX, top + 16);
+      subline.setPosition(textX, top + 46);
+      if (!d) {
+        name.setText("");
+        fitText(subline, hint, 476);
+        return;
+      }
+      panel.paint({
+        fill: DG_THEME.bgPanel,
+        stroke: d.borderColor ?? DG_THEME.accentGold,
+        strokeWidth: 1.5,
+        radius: 14,
+        frame: "dark",
+      });
+      name.setColor(d.nameColor);
+      setTextGlow(name, d.nameColor, !!d.glow);
+      const nameRight = DETAIL_RIGHT - textX - (showInfo ? 46 : 16);
+      fitText(name, d.name, nameRight);
+      fitText(subline, d.subline, nameRight);
+      const limit = bottom - 14;
+      const contentTop = top + (d.tile ? 68 : 52);
+      let y = d.pills?.length
+        ? layoutPills(kit, pillSlots, d.pills, textX, contentTop, limit)
+        : d.tile
+          ? top + 90
+          : top + 74;
+      y = layoutStatLines(kit, lines, d.lines, y, limit);
+      y = layoutInfoBlock(info, d.info, y);
+      if (!d.compareTitle || y + 40 > limit) return;
+      layoutCompareRows({
+        rows,
+        detail: d,
+        divider,
+        cmpTitle,
+        against,
+        y: y + 4,
+        limit,
+      });
+    },
+  };
+}
+
+/** Hide every optional part before the next `show` (the card is reused). */
+function hideDetailContent(
+  pillSlots: readonly PillSlot[],
+  lines: readonly DetailLineSlot[],
+  rows: readonly CompareRowSlot[],
+  divider: Box,
+  cmpTitle: Phaser.GameObjects.Text,
+  against: Phaser.GameObjects.Text,
+  info: Phaser.GameObjects.Text,
+): void {
+  for (const p of pillSlots) {
+    p.bg.g.setVisible(false);
+    p.icon?.setVisible(false);
+    p.text.setVisible(false);
+  }
+  for (const l of lines) {
+    l.icon?.setVisible(false);
+    for (const t of l.runs) t.setVisible(false);
+    l.tag.setVisible(false);
+  }
+  for (const r of rows) {
+    for (const t of [r.label, r.from, r.to, r.delta]) t.setVisible(false);
+  }
+  divider.g.setVisible(false);
+  cmpTitle.setVisible(false);
+  against.setVisible(false);
+  info.setVisible(false);
+}
+
+/** Pills wrap at the card's right edge; returns the y after the pill block. */
+function layoutPills(
+  kit: DgKit,
+  slots: readonly PillSlot[],
+  pills: NonNullable<DetailView["pills"]>,
+  textX: number,
+  startY: number,
+  limit: number,
+): number {
+  let px = textX;
+  let pillRowY = startY;
+  for (let i = 0; i < Math.min(pills.length, DETAIL_PILLS); i++) {
+    const pill = pills[i]!;
+    const slot = slots[i]!;
+    const labelW = Math.min(132, Math.max(64, pill.text.length * 7 + 36));
+    if (px + labelW > DETAIL_RIGHT && px > textX) {
+      px = textX;
+      pillRowY += 28;
+    }
+    if (pillRowY + 14 > limit) break;
+    slot.bg.move(px, pillRowY - 12, labelW, 24);
+    slot.bg.g.setVisible(true);
+    slot.icon?.setPosition(px + 14, pillRowY).setVisible(true);
+    kit.setIcon(slot.icon, pill.icon, 14);
+    slot.icon?.setTint(hexToInt(DG_ICON_TINT));
+    slot.text
+      .setPosition(px + 26, pillRowY)
+      .setText(pill.text)
+      .setColor(DG_THEME.textPrimary)
+      .setVisible(true);
+    fitText(slot.text, pill.text, labelW - 30);
+    px += labelW + 8;
+  }
+  return pillRowY + 22;
+}
+
+/** Stat lines top-down, dropping any line that would cross `limit`. */
+function layoutStatLines(
+  kit: DgKit,
+  slots: readonly DetailLineSlot[],
+  lines: DetailView["lines"],
+  startY: number,
+  limit: number,
+): number {
+  let y = startY;
+  lines.slice(0, DETAIL_LINES).forEach((line, i) => {
+    if (y + 10 > limit) return;
+    const slot = slots[i]!;
+    slot.icon?.setPosition(32, y).setVisible(true);
+    kit.setIcon(slot.icon, line.icon, 16);
+    slot.icon?.setTint(hexToInt(line.iconColor));
+    const right = 52 + (line.tag ? 290 : 380);
+    layoutStatRuns(line, slot, right, y);
+    slot.tag
+      .setPosition(DETAIL_RIGHT, y)
+      .setText(line.tag)
+      .setVisible(!!line.tag);
+    y += 22;
+  });
+  return y;
+}
+
+/** Runs grow left to right until the line is full; a trimmed run ends it. */
+function layoutStatRuns(
+  line: DetailView["lines"][number],
+  slot: DetailLineSlot,
+  right: number,
+  y: number,
+): void {
+  const style = line.tag ? "bold" : "normal";
+  const runs = line.segments ?? [{ text: line.text }];
+  let px = 52;
+  for (let ri = 0; ri < runs.length && ri < slot.runs.length; ri++) {
+    const seg = runs[ri]!;
+    const t = slot.runs[ri]!;
+    if (px >= right) break;
+    t.setPosition(px, y)
+      .setColor(
+        seg.value
+          ? (line.valueColor ?? DG_THEME.textPrimary)
+          : DG_THEME.textPrimary,
+      )
+      .setFontStyle(style)
+      .setVisible(true);
+    fitText(t, seg.text, right - px);
+    px += t.width || 0;
+    // A trimmed run ends in "…", so nothing after it can fit either.
+    if (t.text !== seg.text) break;
+  }
+}
+
+/** Wrapped info paragraph; returns the y after it. */
+function layoutInfoBlock(
+  info: Phaser.GameObjects.Text,
+  lines: readonly string[],
+  y: number,
+): number {
+  if (lines.length === 0) return y;
+  info
+    .setPosition(32, y - 6)
+    .setText(lines.join("\n"))
+    .setVisible(true);
+  return y + (info.height || lines.length * 20) + 4;
+}
+
+/** Divider, "compared with" title and the fitted compare rows. */
+function layoutCompareRows(input: {
+  rows: readonly CompareRowSlot[];
+  detail: DetailView;
+  divider: Box;
+  cmpTitle: Phaser.GameObjects.Text;
+  against: Phaser.GameObjects.Text;
+  y: number;
+  limit: number;
+}): void {
+  const { rows, detail, divider, cmpTitle, against } = input;
+  let y = input.y;
+  divider.move(32, y, 476, 1);
+  divider.g.setVisible(true);
+  y += 16;
+  cmpTitle
+    .setPosition(32, y)
+    .setText(detail.compareTitle!.toUpperCase())
+    .setVisible(true);
+  against.setPosition(DETAIL_RIGHT, y).setColor(detail.againstColor);
+  against.setVisible(true);
+  fitText(against, detail.against, 260);
+  y += 22;
+  if (detail.rows.length === 0) {
+    rows[0]!.label.setPosition(32, y).setText("No stat change");
+    rows[0]!.label.setVisible(true);
+    return;
+  }
+  // Keep the last row (gold after) when the list is trimmed.
+  const fit = Math.max(
+    1,
+    Math.min(DETAIL_ROWS, Math.floor((input.limit - y + 12) / 20)),
+  );
+  const shown =
+    detail.rows.length > fit
+      ? [...detail.rows.slice(0, fit - 1), detail.rows[detail.rows.length - 1]!]
+      : detail.rows;
+  shown.forEach((row, i) => {
+    const slot = rows[i]!;
+    const color = row.better ? DG_THEME.statePositive : DG_THEME.stateNegative;
+    slot.label.setPosition(32, y).setText(row.label).setVisible(true);
+    slot.from.setPosition(372, y).setText(`${row.from} →`).setVisible(true);
+    slot.to
+      .setPosition(440, y)
+      .setText(row.to)
+      .setColor(color)
+      .setVisible(true);
+    slot.delta
+      .setPosition(DETAIL_RIGHT, y)
+      .setText(row.delta)
+      .setColor(color)
+      .setVisible(true);
+    y += 22;
+  });
+}

@@ -1,33 +1,18 @@
-import { themeInt } from "../ui/theme/dgTheme";
-import { playCoinDeltaSfx } from "../audio/coinEconomySfx";
 import Phaser from "phaser";
+import { playCoinDeltaSfx } from "../audio/coinEconomySfx";
+import { GAME } from "../config";
 import {
-  defenseFieldPx,
   defenseFieldTiles,
-  defenseGroundTileStep,
   defenseHalfHeight,
-  defenseHalfWidth,
-  defenseObstaclePlacements,
-  defenseObstacleSpriteDisplayPosition,
   defenseTileCenter,
 } from "../config/defense";
-import { GAME } from "../config";
-import { worldUnit } from "../config/worldScale";
-import { configureDefenseObstacleArt } from "../world/defenseObstacleSprite";
-import { buildGroundDecorLayer } from "../world/buildGroundDecorLayer";
-import { buildGroundLayer } from "../world/buildGroundLayer";
-import {
-  applyStructureLook,
-  createStructureArt,
-  type StructureArt,
-} from "../world/structureArt";
-import { structureWorldRect } from "../structures/structureRuntime";
-import { debugEconomyPolicy } from "../debug/debugEconomy";
+import { readLayoutPick, setLayoutPick } from "../core/defenseLayoutPick";
 import { getDataStore } from "../core/registryKeys";
 import type { SaveGame } from "../core/save/saveTypes";
+import { debugEconomyPolicy } from "../debug/debugEconomy";
+import { publishE2E } from "../e2e/e2eGlobal";
+import { isE2EEnabled } from "../e2e/e2eMode";
 import { configureSceneInput } from "../input/inputTuning";
-import { upgradeYard } from "../systems/townBuildingMenu";
-import { readLayoutPick, setLayoutPick } from "../core/defenseLayoutPick";
 import { FortifyController } from "../structures/fortifyController";
 import {
   applySandboxEdit,
@@ -44,64 +29,48 @@ import {
   sandboxEditSave,
   setLayoutStructures,
 } from "../structures/layouts";
-import {
-  structureBuildCost,
-  type StructureUpgradeQuote,
-  YARD_BUILDING_ID,
-  yardLevel,
-} from "../structures/structureEconomy";
-import {
-  levelStats,
-  type PlacedStructure,
-  type StructureTypeId,
-} from "../structures/structureTypes";
+import type { PlacementError } from "../structures/placement";
+import { structureBuildCost, yardLevel } from "../structures/structureEconomy";
 import { getStructuresConfig } from "../structures/structuresConfig";
-import {
-  type PlacementError,
-  placementErrorText,
-} from "../structures/placement";
-import { DgKit } from "../ui/gearPanel/dgPanelKit";
-import { DG_THEME } from "../ui/theme/dgTheme";
+import type { StructureTypeId } from "../structures/structureTypes";
+import { upgradeYard } from "../systems/townBuildingMenu";
+import type { StructureArt } from "../world/structureArt";
 import { reportFatal } from "../ui/panels/FatalErrorPanel";
 import {
-  ensureTownReachableReady,
-  isTownReachableReady,
-} from "./loading/GameAssetLoader";
+  paintFieldOverlay,
+  paintGhost,
+  paintRangePreview,
+} from "./fortify/fortifyFieldPaint";
 import {
   clampFortifyCenterY,
-  fortifyZoom,
   worldToFieldTile,
 } from "./fortify/fortifyGeometry";
 import { FortifyLayoutsPanel } from "./fortify/FortifyLayoutsPanel";
-import {
-  type OverlayTile,
-  overlayTiles,
-  paintOverlayTile,
-  strokeBlockedRegions,
-} from "./fortify/fortifyOverlay";
+import type { OverlayTile } from "./fortify/fortifyOverlay";
 import { FortifyRenamePanel } from "./fortify/FortifyRenamePanel";
+import { fortifyUiView } from "./fortify/fortifySceneView";
+import { syncStructureArt } from "./fortify/fortifyStructureArt";
 import {
   FortifyUi,
   fortifyLayout,
   type FortifyUiView,
 } from "./fortify/FortifyUi";
+import { buildFortifyWorld } from "./fortify/fortifyWorldSetup";
 import {
   closeTownSetupScene,
   TOWN_FORTIFY_SCENE_KEY,
   type FortifyLaunchData,
 } from "./town/townSetupSceneLifecycle";
-import { publishE2E } from "../e2e/e2eGlobal";
-import { isE2EEnabled } from "../e2e/e2eMode";
+import {
+  ensureTownReachableReady,
+  isTownReachableReady,
+} from "./loading/GameAssetLoader";
 
 /** Which UI owns input: the Fortify screen, the layouts manager, or the rename box on top of it. */
 type InputLayer = "main" | "layouts" | "rename";
 
 /** Pointer travel (screen px) that turns a press into a camera drag instead of a tap. */
 const DRAG_THRESHOLD_PX = 10;
-const BAND_FREE = themeInt("statePositive");
-const BAND_BLOCKED = themeInt("stateNegative");
-const SELECT_COLOR = themeInt("accentGoldBright");
-const RANGE_COLOR = themeInt("schoolFrost");
 
 /**
  * Fortify: the daytime build screen. A scrollable view of the real night
@@ -123,7 +92,6 @@ export class FortifyScene extends Phaser.Scene {
   private panelMessage = "";
   private ui: FortifyUi | null = null;
   private worldCam!: Phaser.Cameras.Scene2D.Camera;
-  private uiCam!: Phaser.Cameras.Scene2D.Camera;
   private worldLayer!: Phaser.GameObjects.Layer;
   private overlay!: Phaser.GameObjects.Graphics;
   private readonly art = new Map<string, StructureArt>();
@@ -186,53 +154,13 @@ export class FortifyScene extends Phaser.Scene {
     this.layoutsPanel = null;
     this.ctl = this.makeController();
     const layout = fortifyLayout();
-    const halfW = defenseHalfWidth(reg);
-    const halfH = defenseHalfHeight(reg);
+    const world = buildFortifyWorld(this, layout, this.realSave);
+    this.worldCam = world.worldCam;
+    this.worldLayer = world.worldLayer;
+    this.overlay = world.overlay;
+    this.ghostLabel = world.ghostLabel;
+    this.zoom = world.zoom;
 
-    this.worldCam = this.cameras.main;
-    this.worldCam.setViewport(
-      0,
-      layout.viewportY,
-      GAME.width,
-      layout.viewportH,
-    );
-    this.worldCam.setBackgroundColor(0x0c0c0e);
-    this.zoom = fortifyZoom(GAME.width, defenseFieldPx(reg).width);
-    this.worldCam.setZoom(this.zoom);
-    this.uiCam = this.cameras.add(0, 0, GAME.width, GAME.height);
-    this.uiCam.setScroll(0, 0);
-
-    this.worldLayer = this.add.layer();
-    this.uiCam.ignore(this.worldLayer);
-    const ground = buildGroundLayer(this, halfW, halfH);
-    const decor = buildGroundDecorLayer(
-      this,
-      halfW,
-      halfH,
-      this.launch.getSave().night,
-    );
-    this.worldLayer.add([ground, decor]);
-    for (const placement of defenseObstaclePlacements()) {
-      const pos = defenseObstacleSpriteDisplayPosition(placement, reg);
-      const rock = this.add
-        .image(pos.x, pos.y, placement.textureKey)
-        .setDepth(2);
-      configureDefenseObstacleArt(rock, placement.textureKey, reg);
-      this.worldLayer.add(rock);
-    }
-    this.overlay = this.add.graphics().setDepth(20);
-    this.worldLayer.add(this.overlay);
-    const labelRoot = this.add.container(0, 0).setDepth(21);
-    this.worldLayer.add(labelRoot);
-    this.ghostLabel = new DgKit(this, labelRoot)
-      .text(0, 0, "", {
-        size: Math.round(16 / this.zoom),
-        bold: true,
-        color: DG_THEME.textPrimary,
-        originX: 0.5,
-        originY: 1,
-      })
-      .setVisible(false);
     // Runs after the pressed objects' own pointerdown, before any release.
     this.input.on("pointerdown", () => {
       this.downLayer = this.activeLayer();
@@ -726,32 +654,12 @@ export class FortifyScene extends Phaser.Scene {
   }
 
   private view(): FortifyUiView {
-    const cfg = getStructuresConfig();
-    const save: SaveGame = this.ctl.save;
-    const store = getDataStore(this.registry);
-    const level = yardLevel(save);
-    const up = store.buildings[YARD_BUILDING_ID];
-    const next =
-      up && level < up.maxLevel ? (up.costByLevel[level] ?? null) : null;
-    const sel = this.ctl.selected();
-    const cap = this.ctl.capacity();
-    return {
-      gold: save.gold,
-      yardLevel: level,
-      yardMax: up?.maxLevel ?? level,
-      yardUpgradeCost: next,
-      used: cap.used,
-      cap: cap.cap,
-      palette: this.ctl.paletteTypes().map((typeId) => ({
-        typeId,
-        cost: structureBuildCost(cfg, typeId),
-        armed: this.ctl.armedType === typeId,
-      })),
-      card: sel ? this.cardView(sel) : null,
-      repairCost: this.sandboxId === null ? this.ctl.repairCost() : 0,
+    return fortifyUiView({
+      ctl: this.ctl,
+      registry: this.registry,
       sandbox: this.sandboxName(),
       hint: this.hint,
-    };
+    });
   }
 
   /** Mouse hover over a field tile while placing (e2e). */
@@ -765,131 +673,27 @@ export class FortifyScene extends Phaser.Scene {
     return { name: layout?.name ?? "Layout" };
   }
 
-  private cardView(sel: PlacedStructure): NonNullable<FortifyUiView["card"]> {
-    const cfg = getStructuresConfig();
-    const def = cfg.types[sel.typeId];
-    const stats = levelStats(def, sel.level);
-    const parts: string[] = [];
-    if (sel.ruined === true) {
-      parts.push("Destroyed");
-    } else {
-      if (def.solid && stats.hp > 0) {
-        parts.push(`HP ${Math.round(sel.hp)}/${stats.hp}`);
-      }
-      if (stats.charges !== undefined && stats.charges > 0) {
-        parts.push(`Uses ${sel.charges ?? stats.charges}/${stats.charges}`);
-      }
-      if (stats.rangeWu !== undefined && stats.damage !== undefined) {
-        const dps = stats.damage / ((stats.cooldownMs ?? 700) / 1000);
-        const pierce = (stats.pierce ?? 1) > 1 ? ` · hits ${stats.pierce}` : "";
-        parts.push(`${stats.damage} dmg · ${dps.toFixed(0)} dps${pierce}`);
-      }
-    }
-    return {
-      title: `${def.label} · L${sel.level}`,
-      detail: parts.join("  ·  "),
-      refund: this.sandboxId === null ? this.ctl.sellRefund() : 0,
-      hpRatio:
-        sel.ruined !== true && def.solid && stats.hp > 0
-          ? Math.max(0, Math.min(1, sel.hp / stats.hp))
-          : null,
-      moving: this.ctl.movingUid !== null,
-      rebuildCost: this.ctl.rebuildCost(),
-      upgrade: upgradeView(this.ctl.upgradeQuote()),
-    };
-  }
-
   private syncArt(): void {
-    const cfg = getStructuresConfig();
-    const live = new Set<string>();
-    for (const s of this.ctl.save.defense.structures) {
-      live.add(s.uid);
-      const rect = structureWorldRect(
-        cfg,
-        s.typeId,
-        s.tileX,
-        s.tileY,
-        this.registry,
-      );
-      let art = this.art.get(s.uid);
-      if (!art) {
-        art = createStructureArt(this, rect, s.typeId, s.level).setDepth(10);
-        this.worldLayer.add(art);
-        this.art.set(s.uid, art);
-      }
-      art.setPosition(rect.x, rect.y);
-      const ruined = s.ruined === true;
-      art.setAlpha(this.ctl.movingUid === s.uid ? 0.45 : 1);
-      applyStructureLook(this, art, {
-        typeId: s.typeId,
-        level: s.level,
-        hp: s.hp,
-        hpMax: levelStats(cfg.types[s.typeId], s.level).hp,
-        ruined,
-      });
-    }
-    for (const [uid, art] of this.art) {
-      if (live.has(uid)) continue;
-      art.destroy();
-      this.art.delete(uid);
-    }
+    syncStructureArt(this, this.worldLayer, this.art, {
+      cfg: getStructuresConfig(),
+      registry: this.registry,
+      structures: this.ctl.save.defense.structures,
+      movingUid: this.ctl.movingUid,
+    });
   }
 
   private drawOverlay(): void {
-    const g = this.overlay;
-    const reg = this.registry;
-    const step = defenseGroundTileStep(reg);
-    const { cols, rows } = defenseFieldTiles();
-    const band = this.ctl.band();
-    const placing = this.ctl.placementMap();
-    const tiles = overlayTiles(
-      this.ctl.terrainMap(),
-      placing,
-      (i) => this.ctl.structureAt(i % cols, Math.floor(i / cols)) !== undefined,
-    );
-    this.lastOverlay = tiles;
-    const corner = (tx: number, ty: number) => {
-      const c = defenseTileCenter(tx, ty, reg);
-      return { left: c.x - step / 2, top: c.y - step / 2 };
-    };
-    g.clear();
-    for (let ty = 0; ty < rows; ty++) {
-      for (let tx = 0; tx < cols; tx++) {
-        const { left, top } = corner(tx, ty);
-        paintOverlayTile(g, tiles[ty * cols + tx]!, left, top, step, {
-          free: BAND_FREE,
-          blocked: BAND_BLOCKED,
-          armed: placing !== null,
-        });
-      }
-    }
-    // One outline per forbidden region (rock halo, hero clearing).
-    strokeBlockedRegions(g, tiles, cols, BAND_BLOCKED, corner, step);
-    g.lineStyle(1, 0xffffff, 0.12);
-    for (let ty = band.rowMin; ty <= band.rowMax + 1; ty++) {
-      const y = defenseTileCenter(0, ty, reg).y - step / 2;
-      g.lineBetween(-defenseHalfWidth(reg), y, defenseHalfWidth(reg), y);
-    }
-    for (let tx = 0; tx <= cols; tx++) {
-      const x = defenseTileCenter(tx, 0, reg).x - step / 2;
-      const top = defenseTileCenter(0, band.rowMin, reg).y - step / 2;
-      const bottom = defenseTileCenter(0, band.rowMax + 1, reg).y - step / 2;
-      g.lineBetween(x, top, x, bottom);
-    }
-    const sel = this.ctl.selected();
-    if (sel) {
-      const r = structureWorldRect(
-        getStructuresConfig(),
-        sel.typeId,
-        sel.tileX,
-        sel.tileY,
-        reg,
-      );
-      g.lineStyle(3, SELECT_COLOR, 0.95);
-      g.strokeRect(r.x - r.w / 2, r.y - r.h / 2, r.w, r.h);
-    }
-    this.drawRangePreview(g);
-    this.drawGhost(g);
+    this.lastOverlay = paintFieldOverlay(this.overlay, {
+      registry: this.registry,
+      terrain: this.ctl.terrainMap(),
+      placing: this.ctl.placementMap(),
+      band: this.ctl.band(),
+      occupied: (tileX, tileY) =>
+        this.ctl.structureAt(tileX, tileY) !== undefined,
+      selected: this.ctl.selected() ?? null,
+    });
+    this.drawRangePreview(this.overlay);
+    this.drawGhost(this.overlay);
   }
 
   /** What a tap on the ghost tile would do: null when it would build there. */
@@ -903,88 +707,33 @@ export class FortifyScene extends Phaser.Scene {
    * build there, red with the refusal reason above it otherwise.
    */
   private drawGhost(g: Phaser.GameObjects.Graphics): void {
-    const label = this.ghostLabel;
-    const size = this.ctl.placingSize();
-    const t = this.ghostTile;
-    const { cols, rows } = defenseFieldTiles();
-    const inField =
-      t && t.tileX >= 0 && t.tileY >= 0 && t.tileX < cols && t.tileY < rows;
-    if (!size || !t || !inField) {
-      label?.setVisible(false);
-      return;
-    }
-    const reg = this.registry;
-    const step = defenseGroundTileStep(reg);
-    const c = defenseTileCenter(t.tileX, t.tileY, reg);
-    const left = c.x - step / 2;
-    const top = c.y - step / 2;
-    const w = step * size.w;
-    const h = step * size.h;
-    const problem = this.ghostVerdict();
-    const color = problem ? BAND_BLOCKED : BAND_FREE;
-    g.fillStyle(color, problem ? 0.4 : 0.3);
-    g.fillRect(left, top, w, h);
-    g.lineStyle(3, color, 0.95);
-    g.strokeRect(left, top, w, h);
-    if (!label) return;
-    if (!problem) {
-      label.setVisible(false);
-      return;
-    }
-    label
-      .setText(placementErrorText(problem))
-      .setPosition(left + w / 2, top - 10)
-      .setVisible(true);
-    // Dark plate behind the reason (drawn here: Text backgrounds misfit the pixel font).
-    const b = label.getBounds();
-    const padX = 10 / this.zoom;
-    const padY = 5 / this.zoom;
-    g.fillStyle(0x140a0a, 0.9);
-    g.fillRect(b.x - padX, b.y - padY, b.width + 2 * padX, b.height + 2 * padY);
-    g.lineStyle(2, BAND_BLOCKED, 0.95);
-    g.strokeRect(
-      b.x - padX,
-      b.y - padY,
-      b.width + 2 * padX,
-      b.height + 2 * padY,
-    );
+    paintGhost(g, this.ghostLabel, {
+      registry: this.registry,
+      tile: this.ghostTile,
+      size: this.ctl.placingSize(),
+      problem: this.ghostVerdict(),
+      zoom: this.zoom,
+    });
   }
 
   /** Turret reach: the selected turret, or the armed type at the last tile the pointer touched. */
   private drawRangePreview(g: Phaser.GameObjects.Graphics): void {
-    const cfg = getStructuresConfig();
-    const reg = this.registry;
     const sel = this.ctl.selected();
-    let typeId: StructureTypeId | null = null;
-    let level = 1;
-    let tile: { tileX: number; tileY: number } | null = null;
     if (sel && sel.ruined !== true) {
-      typeId = sel.typeId;
-      level = sel.level;
-      tile = { tileX: sel.tileX, tileY: sel.tileY };
-    } else if (this.ctl.armedType) {
-      typeId = this.ctl.armedType;
-      tile = this.previewTile;
+      paintRangePreview(g, {
+        registry: this.registry,
+        typeId: sel.typeId,
+        level: sel.level,
+        tile: { tileX: sel.tileX, tileY: sel.tileY },
+      });
+      return;
     }
-    if (!typeId || !tile) return;
-    const stats = levelStats(cfg.types[typeId], level);
-    if (!stats.rangeWu) return;
-    const { x, y } = structureWorldRect(
-      cfg,
-      typeId,
-      tile.tileX,
-      tile.tileY,
-      reg,
-    );
-    const range = worldUnit(stats.rangeWu, reg);
-    g.fillStyle(RANGE_COLOR, 0.08);
-    g.fillCircle(x, y, range);
-    g.lineStyle(2, RANGE_COLOR, 0.7);
-    g.strokeCircle(x, y, range);
-    if (stats.minRangeWu) {
-      g.lineStyle(2, RANGE_COLOR, 0.45);
-      g.strokeCircle(x, y, worldUnit(stats.minRangeWu, reg));
-    }
+    paintRangePreview(g, {
+      registry: this.registry,
+      typeId: this.ctl.armedType,
+      level: 1,
+      tile: this.previewTile,
+    });
   }
 
   // ---- e2e hooks (used by tests and the Playwright API) ----
@@ -1070,10 +819,4 @@ export class FortifyScene extends Phaser.Scene {
   e2eIsOpen(): boolean {
     return this.ui !== null;
   }
-}
-
-function upgradeView(
-  q: StructureUpgradeQuote | null,
-): NonNullable<FortifyUiView["card"]>["upgrade"] {
-  return q ? { cost: q.cost, toLevel: q.toLevel, locked: q.blocked } : null;
 }
