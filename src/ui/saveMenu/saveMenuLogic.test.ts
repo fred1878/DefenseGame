@@ -8,6 +8,7 @@ import {
   canSaveToSelected,
   createSaveMenuState,
   isBlankSlotSelected,
+  isLiveSlot,
   reduceSaveMenu,
   saveMenuPrompt,
   selectedSlot,
@@ -69,6 +70,13 @@ describe("saveMenuLogic", () => {
     expect(
       reduceSaveMenu(occupied, { type: "requestStartNew" }).effect.type,
     ).toBe("none");
+  });
+
+  it("marks only the slot the run autosaves into as live", () => {
+    const state = createSaveMenuState(slots, 1);
+    expect(isLiveSlot(state, 1)).toBe(true);
+    expect(isLiveSlot(state, 0)).toBe(false);
+    expect(isLiveSlot(createSaveMenuState(slots), 0)).toBe(false);
   });
 
   it("asks before overwrite of an occupied slot, then writes", () => {
