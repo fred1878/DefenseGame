@@ -10,6 +10,17 @@ import type { SafeInsets } from "../layout/screenLayoutCore";
 
 /** Gothic top bar height; its framed box spans y 20–129 at this height. */
 export const TOWN_TOP_BAR_H = 164;
+/**
+ * Gothic bottom bar height (flush to the screen bottom). The art is a 222 px
+ * nineslice drawn at this height (34 px top cap, 16 px bottom cap). The inner
+ * silver rail of the button well sits 18 px above the screen bottom (y 1182
+ * on a 1200 px canvas).
+ */
+export const TOWN_BOTTOM_BAR_H = 148;
+/** Nineslice bottom cap of the town bottom bar (see addHudBar). */
+export const TOWN_BOTTOM_BAR_CAP = 16;
+/** Inner silver rail of the button well, above the bottom cap. */
+export const TOWN_BOTTOM_WELL_RAIL = 2;
 /** Inner padding from the top bar frame's right edge (x 515) to the purse. */
 const HEADER_RIGHT_X = 505;
 const TOWN_TITLE_Y = 44;
@@ -37,10 +48,13 @@ export const TOWN_MENU_BUTTON = {
   gearWidth: 116,
   talentsWidth: 136,
   gap: 12,
-  rightInset: 26,
-  bottomInset: 4,
+  // 4 px before the well's inner vertical trim (x 516–517); visual plate ends 1 px inside the hit box.
+  rightInset: 28,
+  // Shared baseline at y 1180: 4 px visual gap above the inner silver rail (y 1182).
+  bottomInset: 20,
   debugSize: 40,
-  debugLeftInset: 20,
+  // 4 px after the well's inner vertical trim (x 21–22).
+  debugLeftInset: 27,
 } as const;
 
 /** Town scene title centre Y (`Town — Day`, left of the header icons and purse). */
@@ -85,6 +99,11 @@ export function townUpdateButtonPosition(): { x: number; y: number } {
   return { x: fs.x - HEADER_ICON_STEP, y: fs.y };
 }
 
+/** Inner bottom of the bottom-bar button well (silver rail, above the cap). */
+export function townBottomWellBottom(sceneHeight: number): number {
+  return sceneHeight - TOWN_BOTTOM_BAR_CAP - TOWN_BOTTOM_WELL_RAIL;
+}
+
 function menuRowCenterY(scene: Phaser.Scene, safe: SafeInsets): number {
   return (
     scene.scale.height -
@@ -94,7 +113,10 @@ function menuRowCenterY(scene: Phaser.Scene, safe: SafeInsets): number {
   );
 }
 
-/** Town: bottom-left Debug cog centre. */
+/**
+ * Town: bottom-left Debug cog centre. The cog is 40 px; Talents / Gear are 48 px.
+ * Share the menu row's bottom edge so the three buttons sit on one baseline.
+ */
 export function debugButtonPosition(
   scene: Phaser.Scene,
   safe: SafeInsets,
@@ -104,7 +126,9 @@ export function debugButtonPosition(
       safe.left +
       TOWN_MENU_BUTTON.debugLeftInset +
       TOWN_MENU_BUTTON.debugSize / 2,
-    y: menuRowCenterY(scene, safe),
+    y:
+      menuRowCenterY(scene, safe) +
+      (TOWN_MENU_BUTTON.height - TOWN_MENU_BUTTON.debugSize) / 2,
   };
 }
 
