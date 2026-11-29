@@ -82,6 +82,16 @@ export class EnemySpellStatusMap {
     return (this.byEnemyId.get(enemyId)?.stunRemainingMs ?? 0) > 0;
   }
 
+  /** Drop every status for an enemy that left play (pooled or dead). */
+  clear(enemyId: string): void {
+    this.byEnemyId.delete(enemyId);
+  }
+
+  isSlowed(enemyId: string): boolean {
+    const s = this.byEnemyId.get(enemyId);
+    return s !== undefined && s.slowRemainingMs > 0 && s.slowPct > 0;
+  }
+
   moveSpeedMultiplier(enemyId: string): number {
     const s = this.byEnemyId.get(enemyId);
     if (!s || s.slowRemainingMs <= 0) return 1;

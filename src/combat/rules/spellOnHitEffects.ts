@@ -1,6 +1,7 @@
 import type { DamageFlavor } from "./DamageSystem";
 import type { EnemySpellStatusMap } from "./enemySpellStatus";
 import type { SpellOnHitEffects } from "../../content/spells";
+import { dotDamageMult } from "./dotDamage";
 
 export function applySpellOnHitEffects(
   status: EnemySpellStatusMap,
@@ -20,6 +21,12 @@ export function applySpellOnHitEffects(
     status.applySlow(enemyId, onHit.slowPct, onHit.slowMs);
   }
   if (onHit.dotDps && onHit.dotDps > 0 && onHit.dotMs && onHit.dotMs > 0) {
-    status.applyDot(enemyId, onHit.dotDps, onHit.dotMs, dotFlavor, source);
+    status.applyDot(
+      enemyId,
+      onHit.dotDps * dotDamageMult(),
+      onHit.dotMs,
+      dotFlavor,
+      source,
+    );
   }
 }

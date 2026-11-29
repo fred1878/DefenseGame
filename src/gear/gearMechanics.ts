@@ -319,11 +319,10 @@ export class GearMechanicsRuntime {
     this.nearWall = near;
   }
 
-  /** Power percent for a spell echo this cast, or 0 for no echo. */
-  spellEchoPowerPct(rng: () => number): number {
+  /** Merged spell-echo chance and power from gear (null when none). */
+  spellEchoStats(): { chancePct: number; powerPct: number } | null {
     const echo = this.find("spellEcho");
-    if (!echo || echo.chancePct <= 0) return 0;
-    return rng() * 100 < echo.chancePct ? echo.powerPct : 0;
+    return echo ? { chancePct: echo.chancePct, powerPct: echo.powerPct } : null;
   }
 
   get activeAbility(): ActiveAbilityDef | null {

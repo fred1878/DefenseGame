@@ -138,11 +138,12 @@ type Profile = {
 };
 
 /** Trees a profile with no `talentBranches` of its own spends in (see
- * `talentCandidates`): the two physical core trees. Bone Choir, Kairos, Wager
- * and Survivor are opt-in through `talentBranches` (the spell-caster profile
- * takes Bone Choir), so the generic profiles keep the builds they are named
- * for. */
-const CORE_TREES = ["blade", "marksman"] as const;
+ * `talentCandidates`): the two physical core trees. Destruction, Bone Choir,
+ * Kairos, Wager and Survivor are opt-in through `talentBranches` (the
+ * spell-caster profile takes Bone Choir), so the generic profiles keep the
+ * builds they are named for. Defender holds the old ranged nodes, so it takes
+ * Marksman's place here. */
+const CORE_TREES = ["blade", "defender"] as const;
 
 const PROFILES: Record<StrategyId, Profile> = {
   "walls-first": { plan: "walls-first", spareToShops: true },
@@ -160,7 +161,7 @@ const PROFILES: Record<StrategyId, Profile> = {
     plan: "balanced",
     focus: (p) => p.rangedDps,
     spareToShops: true,
-    talentBranches: ["marksman"],
+    talentBranches: ["defender"],
   },
   "spell-caster": {
     plan: "balanced",

@@ -4,6 +4,11 @@ import {
   setPlayerHitResolver,
 } from "../combat/rules/DamageSystem";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
+import { setDotDamageMult } from "../combat/rules/dotDamage";
+import {
+  talentSpellDamageMult,
+  talentSpellEcho,
+} from "../combat/rules/talentHooks";
 import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
 import { getGearCatalog } from "./gearCatalog";
 import {
@@ -161,6 +166,7 @@ export function applyGearLoadout(
     enemyLookup: runtime.enemyLookup,
   };
   runtime.mechanics.configure(stats.mechanics, stats.active, talentStackBuffs);
+  setDotDamageMult(1 + stats.flat.dotDamagePct / 100);
   applyTuning();
   installCombatHooks();
   lifestealCarry = 0;
@@ -206,9 +212,22 @@ export function gearWallbondRangeWu(): number {
   return runtime.mechanics.wallbondRangeWu;
 }
 
-/** Spell echo power percent for this cast (0 = no echo), rolled per cast. */
-export function gearSpellEchoPowerPct(): number {
-  return runtime.mechanics.spellEchoPowerPct(Math.random);
+/**
+ * One echo roll for a cast, adding gear and talent chances and powers.
+ * `chain` lets the repeat roll again (Cascade).
+ */
+export function gearSpellEchoRoll(
+  rng: () => number = Math.random,
+): { powerPct: number; chain: boolean } | null {
+  const gear = runtime.mechanics.spellEchoStats();
+  const talent = talentSpellEcho();
+  if (!gear && !talent) return null;
+  const chancePct = (gear?.chancePct ?? 0) + (talent?.chancePct ?? 0);
+  if (chancePct <= 0 || rng() * 100 >= chancePct) return null;
+  return {
+    powerPct: (gear?.powerPct ?? 0) + (talent?.powerPct ?? 0),
+    chain: talent?.chain === true,
+  };
 }
 
 /** Active ability granted by the equipped gear, or null. */
@@ -237,10 +256,11 @@ export function gearDamageTakenMult(): number {
   return runtime.damageTakenMult;
 }
 
-/** Spell power × element bonus × named-spell bonus for one spell. */
+/** Spell power × element × named-spell × blast bonus, plus talent ramp. */
 export function gearSpellDamageMult(def?: {
   id: string;
   damageFlavor?: DamageFlavor | undefined;
+  mechanicType?: string | undefined;
 }): number {
   const s = runtime.stats;
   let mult = 1 + s.flat.spellPowerPct / 100;
@@ -248,7 +268,36 @@ export function gearSpellDamageMult(def?: {
     mult *= 1 + (s.elementDamagePct[def.damageFlavor] ?? 0) / 100;
   }
   if (def) mult *= 1 + (s.spellDamagePct[def.id] ?? 0) / 100;
+  if (def?.mechanicType === "blast") {
+    mult *= 1 + s.flat.blastDamagePct / 100;
+  }
+  mult *= talentSpellDamageMult();
   return Math.max(0, mult);
+}
+
+/** Multiplier from one flat percent stat (1 = no bonus). */
+function flatPctMult(pct: number): number {
+  return Math.max(0, 1 + pct / 100);
+}
+
+/** Bomb damage multiplier from gear (flasks only). */
+export function gearBombDamageMult(): number {
+  return flatPctMult(runtime.stats.flat.bombDamagePct);
+}
+
+/** Bomb throw-range multiplier from gear. */
+export function gearBombRangeMult(): number {
+  return flatPctMult(runtime.stats.flat.bombRangePct);
+}
+
+/** Bomb blast-radius multiplier from gear. */
+export function gearBombRadiusMult(): number {
+  return flatPctMult(runtime.stats.flat.bombRadiusPct);
+}
+
+/** Bomb knockback multiplier from gear. */
+export function gearBombKnockbackMult(): number {
+  return flatPctMult(runtime.stats.flat.bombKnockbackPct);
 }
 
 /** Cooldown multiplier for a spell (0.8 = 20% shorter); named + global, capped. */

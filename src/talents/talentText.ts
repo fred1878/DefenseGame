@@ -101,7 +101,21 @@ export function abilityLine(ability: TalentAbility): string {
     case "bloodthirst":
       return `A kill adds ${ability.hpPerKill} current and max HP for the fight`;
     case "spellEcho":
-      return `${round1(ability.chancePct)}% chance a spell repeats at ${round1(ability.powerPct)}% power`;
+      return `${round1(ability.chancePct)}% chance a spell repeats at ${round1(ability.powerPct)}% power${ability.chain ? " · echoes can echo" : ""}`;
+    case "stillness":
+      return `Standing still builds up to +${round1(ability.maxSpellDamagePct)}% spell damage over ${seconds(ability.rampMs)} and up to +${round1(ability.lightningKnockbackPct)}% lightning knockback`;
+    case "combustion":
+      return `Each hit that fails to crit adds +${round1(ability.critChancePct)}% crit chance and +${round1(ability.critDamagePct)}% crit damage · resets on a crit`;
+    case "spellCritBurn":
+      return `Spell crits burn for ${round1(ability.dps)} damage a second until the target dies`;
+    case "powderKeg":
+      return `A crit leaves a keg that detonates after ${seconds(ability.fuseMs)} for ${round1(ability.damage)} damage`;
+    case "damageVsControlPct":
+      return `+${round1(ability.pct)}% damage to rooted, stunned or slowed enemies`;
+    case "critVsControlPct":
+      return `+${round1(ability.pct)}% crit chance against rooted or stunned enemies`;
+    case "empoweredBomb":
+      return `Every ${seconds(ability.cooldownMs)} the next bomb deals ${round1(ability.multiplier * 100)}% damage`;
   }
 }
 

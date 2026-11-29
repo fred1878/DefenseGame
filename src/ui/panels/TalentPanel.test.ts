@@ -172,17 +172,32 @@ describe("TalentPanel", () => {
     expect(p.panel.selectedTalentId()).toBe("a2x");
   });
 
-  it("shows seven chips and leaves the Defender stub unlearnable", () => {
+  it("shows seven chips and opens the Defender tree's parked nodes", () => {
     const p = openPanel({}, { catalog: getTalentCatalog() });
     const chips = Object.keys(p.panel.e2eTapTargets()).filter((k) =>
       k.startsWith("talents-tree-"),
     );
     expect(chips).toHaveLength(7);
-    const stub = p.panel.e2eTapTargets()["talents-tree-defender"]!;
-    p.scene.input.emit("pointerdown", fakePointer(stub.x, stub.y, 1));
-    p.scene.input.emit("pointerup", fakePointer(stub.x, stub.y, 1));
+    const defender = p.panel.e2eTapTargets()["talents-tree-defender"]!;
+    p.scene.input.emit("pointerdown", fakePointer(defender.x, defender.y, 1));
+    p.scene.input.emit("pointerup", fakePointer(defender.x, defender.y, 1));
     expect(p.panel.selectedTree()).toBe("defender");
-    // No nodes to select or learn until the tree is written.
+    // The ten ranged nodes parked there until Defender's own kit is written.
+    expect(
+      Object.keys(p.panel.e2eTapTargets()).filter((k) =>
+        k.startsWith("talents-node-"),
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("keeps an empty tree on its in-progress card", () => {
+    const catalog = structuredClone(getTalentCatalog());
+    catalog.trees.find((t) => t.id === "defender")!.nodes = [];
+    const p = openPanel({}, { catalog });
+    const chip = p.panel.e2eTapTargets()["talents-tree-defender"]!;
+    p.scene.input.emit("pointerdown", fakePointer(chip.x, chip.y, 1));
+    p.scene.input.emit("pointerup", fakePointer(chip.x, chip.y, 1));
+    expect(p.panel.selectedTree()).toBe("defender");
     expect(
       Object.keys(p.panel.e2eTapTargets()).filter((k) =>
         k.startsWith("talents-node-"),

@@ -392,7 +392,7 @@ describe("DataStore.loadTownBoot", () => {
     expect(store.townBuildings).toBeTruthy();
     expect(store.talents.trees.map((t) => t.id)).toEqual([
       "blade",
-      "marksman",
+      "destruction",
       "bonechoir",
       "kairos",
       "wager",

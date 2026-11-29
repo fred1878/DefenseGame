@@ -22,15 +22,15 @@ describe("normalizeTalents", () => {
     const cat = normalizeTalents(shipped);
     expect(cat.trees.map((t) => t.name)).toEqual([
       "Blade",
-      "Marksman",
+      "Destruction",
       "Bone Choir",
       "Kairos",
       "Wager",
       "Survivor",
       "Defender",
     ]);
-    // Defender is a stub: it ships a chip but no nodes to learn.
-    expect(cat.trees.find((t) => t.id === "defender")?.nodes).toHaveLength(0);
+    // Defender holds the ten ranged nodes until its own kit is written.
+    expect(cat.trees.find((t) => t.id === "defender")?.nodes).toHaveLength(10);
     expect(cat.config.rowGates).toHaveLength(5);
     for (const tree of cat.trees.filter((t) => t.nodes.length > 0)) {
       expect(tree.attunement).toHaveLength(3);

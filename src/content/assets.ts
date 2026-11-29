@@ -136,6 +136,12 @@ export const SPELL_FX_ASSETS = [
     file: "blizzard-mrpg-32.png",
     root: "assets/spells/fx",
   },
+  {
+    // Powder Keg (Destruction IV). CC0 barrel by Pixnote (pixnote.net/pixels).
+    key: "fx_spell_powder_keg",
+    file: "powder-keg-pixnote-16.png",
+    root: "assets/spells/fx",
+  },
 ] as const;
 
 export const COMBAT_FX_TEXTURE = {
@@ -149,6 +155,7 @@ export const COMBAT_FX_TEXTURE = {
   spellFireNova: "fx_spell_fire_nova",
   spellShockwave: "fx_spell_shockwave",
   spellBlizzard: "fx_spell_blizzard",
+  spellPowderKeg: "fx_spell_powder_keg",
   playerMelee: "fx_player_melee",
   gruntMelee: "fx_grunt_melee",
 } as const;

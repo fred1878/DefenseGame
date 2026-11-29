@@ -93,6 +93,13 @@ describe("talentAbilities", () => {
       momentum: null,
       bloodthirst: null,
       spellEcho: null,
+      stillness: null,
+      combustion: null,
+      spellCritBurn: null,
+      powderKeg: null,
+      damageVsControlPct: 0,
+      critVsControlPct: 0,
+      empoweredBomb: null,
     });
   });
 
@@ -183,6 +190,7 @@ describe("talentAbilities", () => {
     expect(talentAbilities(catalog, talents).spellEcho).toEqual({
       chancePct: 20,
       powerPct: 50,
+      chain: false,
     });
   });
 
