@@ -9,7 +9,7 @@ import {
 describe("per-enemy breach thresholds with a far gap (real Phaser)", () => {
   let b: BreachNight;
   beforeAll(async () => {
-    b = await bootBreachNight([8]);
+    b = await bootBreachNight([7, 8]);
   });
   afterAll(() => endBreachNight(b));
 

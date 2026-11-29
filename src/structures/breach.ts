@@ -14,15 +14,16 @@ const DEFAULT_CYCLE_MS = 1000;
 
 /**
  * One attack cycle against a wall: windup + active + recovery + cooldown of the
- * kit that actually hits walls (the melee block, else the ranged kit).
+ * kit that actually hits walls (the ranged kit when there is one, else melee).
  */
 export function enemyWallCycleMs(combat: ResolvedEnemyCombat): number {
+  // Ranged kits first: a hybrid (reaver) carries a melee block too but shoots walls.
   const kit =
-    combat.melee ??
     combat.javelineer ??
     combat.stationaryRanged ??
     combat.arrowRain ??
-    combat.lobber;
+    combat.lobber ??
+    combat.melee;
   if (!kit) return DEFAULT_CYCLE_MS;
   const total = kit.windupMs + kit.activeMs + kit.recoveryMs + kit.cooldownMs;
   return total > 0 ? total : DEFAULT_CYCLE_MS;

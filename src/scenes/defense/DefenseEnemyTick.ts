@@ -35,8 +35,10 @@ import {
 } from "../../combat/rules/enemyKnockback";
 import { updateEnemyNameplate } from "../../ui/hud/enemyNameplate";
 import { SPRITE_DISPLAY } from "../../content/assets";
-import { resolveBreachAttack } from "./DefenseEnemyBreach";
-import type { DefenseStructures } from "./DefenseStructures";
+import {
+  type BreachStructuresView,
+  resolveBreachAttack,
+} from "./DefenseEnemyBreach";
 
 export type DefenseEnemyTickHost = {
   scene: Phaser.Scene;
@@ -50,7 +52,7 @@ export type DefenseEnemyTickHost = {
     { targetKind: "wall" | "player"; x: number; y: number }
   >;
   /** Night structures (breach targets); null when the run has none. */
-  structures?: DefenseStructures | null | undefined;
+  structures?: BreachStructuresView | null | undefined;
   wallHp: number;
   playerInvulnMs: number;
   playerHurtbox: {
@@ -167,7 +169,12 @@ export function tickDefenseEnemies(
       ? resolveBreachAttack(host.structures, e, combatTargetKind, px, py, delta)
       : null;
     const attackTarget = breachAttack
-      ? { kind: "wall" as const, x: breachAttack.x, y: breachAttack.y }
+      ? {
+          kind: "wall" as const,
+          x: breachAttack.x,
+          y: breachAttack.y,
+          structure: true,
+        }
       : combatTargetKind === "player"
         ? {
             kind: "player" as const,

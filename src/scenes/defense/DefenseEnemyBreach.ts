@@ -9,7 +9,20 @@ import {
   type EnemyBreachInfo,
 } from "../../structures/breach";
 import { getStructuresConfig } from "../../structures/structuresConfig";
-import type { DefenseStructures } from "./DefenseStructures";
+import type { StructureRuntime } from "../../structures/structureRuntime";
+
+/** What the enemy tick needs from the night's structures (`DefenseStructures` implements it). */
+export type BreachStructuresView = {
+  readonly solids: readonly Pick<StructureRuntime, "uid" | "rect" | "alive">[];
+  get(
+    uid: string,
+  ): Pick<StructureRuntime, "uid" | "rect" | "alive"> | undefined;
+  breachInfo(defId: string): EnemyBreachInfo | undefined;
+  beginTick(): void;
+  noteAttacker(uid: string, dps: number): void;
+  endTick(): void;
+  damage(uid: string, amount: number): boolean;
+};
 
 /** Where and how hard an enemy hits the structure it is bashing this tick. */
 export type BreachAttack = {
@@ -71,7 +84,7 @@ export function createEnemyBreachInfoLookup(
  * instead of the wall / player. Returns null for the normal target.
  */
 export function resolveBreachAttack(
-  structures: DefenseStructures,
+  structures: BreachStructuresView,
   e: EnemyInstance,
   combatTargetKind: EnemyTargetKind,
   px: number,

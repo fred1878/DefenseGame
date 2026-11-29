@@ -32,6 +32,10 @@ Solid structures are **soft obstacles** for enemy pathfinding. `findPath` (in `s
 - Retreating enemies never breach (`replanEnemyPath(..., allowBreach = false)`).
 - Nav note: the clearance band plus the coarse 16 px cells make a **one-tile gap** between palisades impassable for A*; enemies treat it as a wall and bash a neighbour. Two tiles is a real hole.
 
+Ranged kits (sentry/arrow-rain archers, javelineer, lobber, reaver) bash from point-blank: the attack target carries `structure: true`, which lifts their minimum-volley distance (`rangedMinDistance`). Their dps against structures uses the ranged kit's attack cycle (`enemyWallCycleMs`).
+
+Performance (`npm run perf`, headless tick harness, one dev machine): 113 enemies cost ~2.3 ms/frame on an open field and ~1.8 ms/frame against a sealed field of 20 structures, so no per-profile flow field or staggering was needed.
+
 Tuning knobs: `breach.detourScale` (one number for all enemies), each enemy row's `breachDetourCells` / `structureDamageMul` in `enemies.json`. Debug: the "enemy paths" overlay outlines each enemy's breach target.
 
 ## Art pipeline
