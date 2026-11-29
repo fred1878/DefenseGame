@@ -116,6 +116,47 @@
   for (const n of ["fillText", "strokeText"])
     wrap(C2, n, () => P.frame.fillText++);
 
+  /** Why batches end: batch-handler switches ("A->B"), option changes, flushes. */
+  const installFlushProbe = (game) => {
+    // Why batches end: batch-handler switches ("A->B") and flushes per handler.
+    P.flushPairs = {};
+    const nodes = game.renderer?.renderNodes;
+    if (nodes) {
+      const count = (k) => {
+        if (P.recording) P.flushPairs[k] = (P.flushPairs[k] ?? 0) + 1;
+      };
+      const origSet = nodes.setCurrentBatchNode.bind(nodes);
+      nodes.setCurrentBatchNode = (node, ctx) => {
+        const cur = nodes.currentBatchNode;
+        if (cur && node && cur !== node)
+          count(`switch ${cur.name}->${node.name}`);
+        return origSet(node, ctx);
+      };
+      for (const name of [
+        "BatchHandlerQuad",
+        "BatchHandlerTriFlat",
+        "BatchHandlerStrip",
+        "BatchHandlerPointLight",
+      ]) {
+        const n = nodes.getNode(name);
+        if (!n?.run) continue;
+        if (n.updateRenderOptions) {
+          const uro = n.updateRenderOptions.bind(n);
+          n.updateRenderOptions = (...a) => {
+            const r = uro(...a);
+            if (n._renderOptionsChanged) count(`options ${name}`);
+            return r;
+          };
+        }
+        const run = n.run.bind(n);
+        n.run = (...a) => {
+          if (n.instanceCount > 0 || n.vertexCount > 0) count(`run ${name}`);
+          return run(...a);
+        };
+      }
+    }
+  };
+
   /** Called once the game exists: hook Phaser prototypes and the step events. */
   P.attach = (game) => {
     if (P.game) return;
@@ -168,6 +209,8 @@
       proto = Object.getPrototypeOf(proto);
     g.destroy();
     if (proto) wrap(proto, "destroy", () => P.frame.destroyed++);
+
+    installFlushProbe(game);
 
     P.texAddedKeys = {};
     game.textures.on("addtexture", (key) => {

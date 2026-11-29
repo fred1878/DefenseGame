@@ -567,19 +567,26 @@ async function runScenario(browser, mode, sc) {
     const { profile } = await cdp.send("Profiler.stop");
     profileTop = topSelfTime(profile);
   }
-  const { frames, census, texAddedKeys, linked, sceneAtEnd, enemiesAtEnd } =
-    await page.evaluate(() => {
-      window.__PERF__.recording = false;
-      return {
-        frames: window.__PERF__.frames,
-        census: window.__PERF__.census(),
-        texAddedKeys: window.__PERF__.texAddedKeys,
-        linked: window.__PERF__.linked ?? [],
-        sceneAtEnd: window.__DEFENSEGAME_E2E__?.scene,
-        enemiesAtEnd:
-          window.__DEFENSEGAME_E2E__?.api?.getEnemyCount?.() ?? null,
-      };
-    });
+  const {
+    frames,
+    census,
+    texAddedKeys,
+    linked,
+    flushPairs,
+    sceneAtEnd,
+    enemiesAtEnd,
+  } = await page.evaluate(() => {
+    window.__PERF__.recording = false;
+    return {
+      frames: window.__PERF__.frames,
+      census: window.__PERF__.census(),
+      texAddedKeys: window.__PERF__.texAddedKeys,
+      linked: window.__PERF__.linked ?? [],
+      flushPairs: window.__PERF__.flushPairs ?? {},
+      sceneAtEnd: window.__DEFENSEGAME_E2E__?.scene,
+      enemiesAtEnd: window.__DEFENSEGAME_E2E__?.api?.getEnemyCount?.() ?? null,
+    };
+  });
   await ctx.close();
   return {
     id: sc.id,
@@ -592,6 +599,11 @@ async function runScenario(browser, mode, sc) {
     profileTop,
     texAddedKeys,
     linked,
+    flushPairs: Object.fromEntries(
+      Object.entries(flushPairs)
+        .sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => [k, Math.round((v / frames.length) * 10) / 10]),
+    ),
     sceneAtEnd,
     enemiesAtEnd,
     summary: summarize(frames),

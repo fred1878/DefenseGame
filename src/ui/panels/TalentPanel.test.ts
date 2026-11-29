@@ -33,11 +33,11 @@ function openPanel(
     ...init,
   };
   const scene = fakeScene({ textures: opts.textures ?? [] });
-  const listeners = new Map<string, () => void>();
+  const listeners = new Map<string, (key?: string) => void>();
   const added: string[] = [];
   Object.assign(scene.textures, {
     addBase64: (key: string) => added.push(key),
-    on: (ev: string, fn: () => void) => listeners.set(ev, fn),
+    on: (ev: string, fn: (key?: string) => void) => listeners.set(ev, fn),
     off: (ev: string) => listeners.delete(ev),
   });
   if (opts.fonts !== undefined)
