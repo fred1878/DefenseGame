@@ -42,6 +42,15 @@ export function layoutUiFrame(
   ns.setPosition(x, y - ext);
 }
 
+/** True when `addUiFrame(scene, name, …)` will return a frame (texture loaded, WebGL). */
+export function canAddUiFrame(scene: Phaser.Scene, name: UiFrameName): boolean {
+  return (
+    hasUiPart(scene, UI_FRAMES[name].part) &&
+    !!scene.add?.nineslice &&
+    canDrawNineSlice(scene)
+  );
+}
+
 /**
  * Nine-slice frame object (origin top-left), or null without the texture or on the Canvas
  * renderer (callers then draw their vector fallback instead of an invisible frame).
@@ -54,9 +63,8 @@ export function addUiFrame(
   w: number,
   h: number,
 ): Phaser.GameObjects.NineSlice | null {
+  if (!canAddUiFrame(scene, name)) return null;
   const f = UI_FRAMES[name];
-  if (!hasUiPart(scene, f.part) || !scene.add?.nineslice) return null;
-  if (!canDrawNineSlice(scene)) return null;
   const ns = scene.add
     .nineslice(
       x,
