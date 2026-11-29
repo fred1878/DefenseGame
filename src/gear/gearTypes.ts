@@ -65,6 +65,12 @@ export type SubtypeDef = {
   family: string;
   /** Playstyle tags later phases join on (`fast`, `reach`, `heavy`, …). */
   tags: string[];
+  /**
+   * Rolled base implicit: every random item of this subtype carries one value
+   * in `min`..`max` of `stat`, shown above the affixes and never removable.
+   * Authored uniques and blacksmith base stock carry none.
+   */
+  implicit?: { stat: FlatStatId; min: number; max: number };
 };
 
 /**
@@ -301,6 +307,42 @@ export type SetDef = {
   bonuses: SetBonus[];
 };
 
+/**
+ * A trait is a rolled *rule* modifier, not a number: effects that change how
+ * the item behaves. Generation-only effects (`affixCountBonus`, `banStats`, …)
+ * apply when the item is rolled; the rest apply while it is equipped.
+ */
+export type TraitEffects = {
+  modifiers?: StatModifier[];
+  mechanics?: GearMechanic[];
+  /** Extra affixes this trait asks for, still capped per position. */
+  affixCountBonus?: number;
+  /** Percent multiplier on every rolled affix value (100 = unchanged). */
+  affixValueMulPct?: number;
+  /** Stats this trait forbids on the item it rolls on. */
+  banStats?: FlatStatId[];
+  /** Only rolls on bases whose subtype carries one of these tags. */
+  requiresSubtypeTags?: string[];
+  /** What happens to the item when the player dies (`destroy` / `explode`). */
+  onDeath?: "destroy" | "explode";
+};
+
+export type ItemTraitDef = {
+  id: string;
+  label: string;
+  weight: number;
+  minRarity: RarityId;
+  /** Traits in the same group cannot share one item; absent = stackable. */
+  exclusiveGroup?: string;
+  /** Explicit, so the data says whether a second copy may be added. */
+  stackable: boolean;
+  /** Can the Traitwright teach and imprint it? */
+  learnable: boolean;
+  /** Points the price formula charges for it. */
+  pricePoints: number;
+  effects: TraitEffects;
+};
+
 export type RarityDef = {
   id: RarityId;
   label: string;
@@ -451,6 +493,8 @@ export type GearCatalog = {
     outdatedBaseStartWeight: number;
     /** Per-pool roll rules; a pool without a row keeps weight 1 and no cap. */
     pools: Partial<Record<AffixPool, AffixPoolRules>>;
+    /** Percent chance a rolled item of that rarity carries a trait. */
+    traitChanceByRarity: Partial<Record<RarityId, number>>;
   };
   rarities: Record<RarityId, RarityDef>;
   /** Every subtype, filled with a default row when `items.json` omits one. */
@@ -459,6 +503,8 @@ export type GearCatalog = {
   families: Record<string, FamilyDef>;
   /** Authored sets of uniques and their threshold bonuses. */
   sets: Record<string, SetDef>;
+  /** Rolled trait definitions (`items.json` `traits`). */
+  traits: Record<string, ItemTraitDef>;
   bases: Record<string, ItemBase>;
   affixes: Record<string, AffixDef>;
   uniques: Record<string, UniqueDef>;
@@ -497,6 +543,10 @@ export type ItemInstance = {
   itemLevel: number;
   uniqueId?: string;
   affixes: RolledAffix[];
+  /** Rolled base implicit magnitude; its stat comes from the base's subtype. */
+  implicit?: number;
+  /** Rolled / imprinted trait ids (`items.json` `traits`). */
+  traits?: string[];
 };
 
 /** Extra stat sources stacked on top of equipped gear (talents). */

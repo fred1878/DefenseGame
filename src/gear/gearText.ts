@@ -314,10 +314,14 @@ export function itemDetailLines(r: ResolvedItem): string[] {
   ];
   const w = weaponLine(r);
   if (w) lines.push(w);
-  for (const m of r.modifiers) lines.push(modifierLabel(m));
+  if (r.implicit) lines.push(`Implicit: ${modifierLabel(r.implicit)}`);
+  for (const m of r.implicit ? r.modifiers.slice(1) : r.modifiers) {
+    lines.push(modifierLabel(m));
+  }
   for (const p of r.procs) lines.push(procLabel(p));
   for (const m of r.mechanics) lines.push(mechanicLabel(m));
   if (r.active) lines.push(activeAbilityLabel(r.active));
+  for (const t of r.traits) lines.push(`Trait: ${t.label}`);
   if (r.unique?.note) lines.push(`“${r.unique.note}”`);
   return lines;
 }

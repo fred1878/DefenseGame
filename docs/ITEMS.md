@@ -222,6 +222,29 @@ this pass.
 - Crit affixes: "Precise" (+% crit chance) and "of Ruin" (+% crit damage). They
   raise the same stats `player.json` carries and cap with them (see §5).
 
+### Implicits
+
+A subtype may carry an `implicit` (`{ stat, min, max }`). Every randomly rolled
+item of that subtype then gets one value in that range, shown first as
+`Implicit: +2 armour` and never removable. It is not an affix: it does not count
+toward the rarity's affix count or the prefix/suffix caps, and it is stored as
+its own `implicit` number on the item, so a save without one simply has no
+implicit. Authored uniques and blacksmith base stock carry none. The range lives
+in `subtypes`, so a weapon class can be retuned in one edit.
+
+### Traits
+
+A trait is a rolled *rule*, not a number (`items.json` `traits`, rolled once per
+item at `generation.traitChanceByRarity`). Traits stack unless they name an
+`exclusiveGroup`; `stackable` says whether a second copy may be added. Some
+effects only matter at generation — `affixCountBonus` asks for more affixes
+(still capped per position), `banStats` removes those affix rows from the pool,
+`affixValueMulPct` scales every rolled value — and the rest (`modifiers`,
+`mechanics`) apply while equipped, sourced `trait:<id>`. Shipped: Ancient, Bound,
+Keen, Swift, Wallforged, Nimble, Hollow, Overgrown, Hungry, Cursed, Twin, Runed
+and Fragile. `learnable` marks the ones the Traitwright may teach and imprint;
+`learnedTraits` lives on the save (v3).
+
 ### Families and authored sets
 
 Two threshold systems, both derived from the equipped gear every time stats are

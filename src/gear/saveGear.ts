@@ -42,6 +42,9 @@ export function normalizeSaveGear(
     items.push({
       ...it,
       affixes: it.affixes.filter((a) => !!catalog.affixes[a.id]),
+      ...(Array.isArray(it.traits)
+        ? { traits: it.traits.filter((t) => !!catalog.traits[t]) }
+        : {}),
     });
   }
   const equipped: SaveGear["equipped"] = {};
