@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type Phaser from "phaser";
 import type { TownScene } from "./TownScene";
 import type { EndlessModeSetupScene } from "./EndlessModeSetupScene";
+import type { FortifyScene } from "./FortifyScene";
 import type { WavePlannerSetupScene } from "./WavePlannerSetupScene";
 import {
   createDefenseSceneE2eHost,
@@ -213,6 +214,43 @@ describe("Setup scenes + DebugMenu (real Phaser)", () => {
     if (!close) throw new Error("no wave-planner-close");
     h().tap(close.x, close.y);
     h().step(3);
+    setSave(town.registry, save);
+  });
+
+  it("the Edit button on the endless and wave planner panels opens the Fortify Sandbox", async () => {
+    const save = peekSave(town.registry)!;
+    setSave(town.registry, {
+      ...save,
+      buildings: { ...save.buildings, yard: 1 },
+    });
+    const edit = async (
+      open: () => void,
+      key: string,
+      id: string,
+    ): Promise<void> => {
+      open();
+      const setup = await waitForScene<EndlessModeSetupScene>(h(), key);
+      await h().stepUntil(() => setup.e2eIsOpen(), { maxFrames: 600 });
+      const t = setup.e2eGetUiTapTargets()[id];
+      if (!t) throw new Error(`no ${id}`);
+      h().tap(t.x, t.y);
+      const fortify = await waitForScene<FortifyScene>(h(), "TownFortify");
+      await h().stepUntil(() => fortify.e2eIsOpen(), { maxFrames: 600 });
+      expect(h().game.scene.isActive(key)).toBe(false);
+      expect(fortify.e2eSandbox().open).toBe(true);
+      const close = fortify.e2eGetUiTapTargets().close!;
+      h().tap(close.x, close.y);
+      await h().stepUntil(() => !h().game.scene.isActive("TownFortify"), {
+        maxFrames: 300,
+      });
+    };
+    await edit(
+      () => town.e2eOpenEndlessPanel(),
+      ENDLESS,
+      "endless-layout-edit",
+    );
+    tapTown(h(), town, "town-building-town_special_plague_clinic");
+    await edit(() => undefined, PLANNER, "wave-planner-layout-edit");
     setSave(town.registry, save);
   });
 

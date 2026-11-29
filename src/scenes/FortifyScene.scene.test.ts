@@ -175,6 +175,34 @@ describe("FortifyScene (real Phaser)", () => {
       typeName("Maze");
       tap("rename:ok");
       expect(layouts().some((l) => l.name === "Maze")).toBe(true);
+      // Hardware keys type, delete, save and cancel too.
+      tap(`layouts:row:${layouts()[2]!.id}`);
+      call("rename");
+      const keys = fortify.input.keyboard!;
+      const press = (key: string) => keys.emit("keydown", { key });
+      tap("rename:clear");
+      press("a");
+      press("b");
+      press("Backspace");
+      press("Shift");
+      press("Enter");
+      expect(layouts().some((l) => l.name === "a")).toBe(true);
+      call("rename");
+      press("Escape");
+      tap(`layouts:row:${layouts()[2]!.id}`);
+      call("rename");
+      tap("rename:clear");
+      for (let i = 0; i < 40; i++) press("z"); // clamped to the name limit
+      press("Enter");
+      expect(Math.max(...layouts().map((l) => l.name.length))).toBe(
+        getStructuresConfig().layoutNameMaxLen,
+      );
+      tap(`layouts:row:${layouts()[2]!.id}`);
+      call("rename");
+      tap("rename:clear");
+      for (const ch of "Maze") press(ch);
+      press("Enter");
+      expect(layouts().some((l) => l.name === "Maze")).toBe(true);
       // Cancel keeps the name.
       call("rename");
       typeName("Nope");
