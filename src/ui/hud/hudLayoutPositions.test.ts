@@ -9,7 +9,9 @@ import {
 } from "./defenseHudLayout";
 import {
   debugButtonPosition,
+  TOWN_BOTTOM_BAR_H,
   TOWN_MENU_BUTTON,
+  townBottomWellBottom,
   townGearButtonPosition,
   townTalentsButtonPosition,
 } from "./townHudLayout";
@@ -46,6 +48,15 @@ describe("hud layout positions", () => {
     expect(gearLeft - talentsRight).toBe(gap);
     expect(debug.x).toBeLessThan(talents.x);
     expect(talents.x).toBeLessThan(gear.x);
+
+    // Sit inside the bottom bar's framed well, above the inner silver rail,
+    // and below the town-level growth bar (bottomY + 40 + 16 + 12).
+    const wellBottom = townBottomWellBottom(GAME.height);
+    expect(wellBottom).toBe(GAME.height - 18);
+    expect(gearBottom).toBeLessThanOrEqual(wellBottom);
+    expect(wellBottom - gearBottom).toBeGreaterThanOrEqual(4);
+    const growthBarBottom = GAME.height - TOWN_BOTTOM_BAR_H + 40 + 16 + 12;
+    expect(talents.y - height / 2).toBeGreaterThanOrEqual(growthBarBottom);
   });
 
   it("places the combat debug button from chrome", () => {

@@ -18,6 +18,7 @@ import {
   readSafeInsets,
   TOWN_HEADER_ICON,
   TOWN_MENU_BUTTON,
+  TOWN_BOTTOM_BAR_H,
   TOWN_NIGHT_PLATE,
   TOWN_PURSE,
   TOWN_TOP_BAR_H,
@@ -45,7 +46,6 @@ import {
 } from "./townMenuButtons";
 
 const HUD_DEPTH = 150;
-const BOTTOM_BAR_H = 128;
 const GOLD_TEXT = "#F2C75C";
 const PARCHMENT = "#E8DCC0";
 /** Secondary status lines (wall, build) beside the night plate. */
@@ -143,8 +143,15 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
   // and every full-screen layer is costly under software-rendered WebGL.
   scene.cameras?.main?.setBackgroundColor(0x0e0d10);
   addHudBar(scene, TOWN_ISO_TEXTURE.topBar, 0, TOWN_TOP_BAR_H, 16, 32);
-  const bottomY = GAME.height - BOTTOM_BAR_H;
-  addHudBar(scene, TOWN_ISO_TEXTURE.bottomBar, bottomY, BOTTOM_BAR_H, 34, 16);
+  const bottomY = GAME.height - TOWN_BOTTOM_BAR_H;
+  addHudBar(
+    scene,
+    TOWN_ISO_TEXTURE.bottomBar,
+    bottomY,
+    TOWN_BOTTOM_BAR_H,
+    34,
+    16,
+  );
 
   const titleY = townTitleY();
   scene.add

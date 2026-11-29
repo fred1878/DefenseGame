@@ -10,6 +10,17 @@ import type { SafeInsets } from "../layout/screenLayoutCore";
 
 /** Gothic top bar height; its framed box spans y 20–129 at this height. */
 export const TOWN_TOP_BAR_H = 164;
+/**
+ * Gothic bottom bar height (flush to the screen bottom). The art is a 222 px
+ * nineslice drawn at this height (34 px top cap, 16 px bottom cap). The inner
+ * silver rail of the button well sits 18 px above the screen bottom (y 1182
+ * on a 1200 px canvas).
+ */
+export const TOWN_BOTTOM_BAR_H = 148;
+/** Nineslice bottom cap of the town bottom bar (see addHudBar). */
+export const TOWN_BOTTOM_BAR_CAP = 16;
+/** Inner silver rail of the button well, above the bottom cap. */
+export const TOWN_BOTTOM_WELL_RAIL = 2;
 /** Inner padding from the top bar frame's right edge (x 515) to the purse. */
 const HEADER_RIGHT_X = 505;
 const TOWN_TITLE_Y = 44;
@@ -38,7 +49,8 @@ export const TOWN_MENU_BUTTON = {
   talentsWidth: 136,
   gap: 12,
   rightInset: 26,
-  bottomInset: 4,
+  // 16 px cap + 8 px padding above the well's inner silver rail (y 1182).
+  bottomInset: 24,
   debugSize: 40,
   debugLeftInset: 20,
 } as const;
@@ -83,6 +95,11 @@ export function townFullscreenButtonPosition(): { x: number; y: number } {
 export function townUpdateButtonPosition(): { x: number; y: number } {
   const fs = townFullscreenButtonPosition();
   return { x: fs.x - HEADER_ICON_STEP, y: fs.y };
+}
+
+/** Inner bottom of the bottom-bar button well (silver rail, above the cap). */
+export function townBottomWellBottom(sceneHeight: number): number {
+  return sceneHeight - TOWN_BOTTOM_BAR_CAP - TOWN_BOTTOM_WELL_RAIL;
 }
 
 function menuRowCenterY(scene: Phaser.Scene, safe: SafeInsets): number {
