@@ -16,6 +16,8 @@ const HEIGHT_PX = 36;
  */
 export class ActiveAbilityButton {
   readonly container: Phaser.GameObjects.Container;
+  /** Id of the gear ability this button uses (`ActiveAbilityDef.id`). */
+  abilityId = "";
   private readonly overlay: Phaser.GameObjects.Rectangle;
   private readonly cooldownLabel: Phaser.GameObjects.Text;
   /** Last rendered cooldown state; an unchanged frame writes nothing. */

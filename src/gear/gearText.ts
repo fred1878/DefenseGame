@@ -277,7 +277,9 @@ export function gearSummaryLines(
   if (stats.mechanics.length) {
     extras.push(`${stats.mechanics.length} gear effects`);
   }
-  if (stats.active) extras.push(`${stats.active.name} ready`);
+  if (stats.actives.length) {
+    extras.push(`${stats.actives.map((a) => a.name).join(" / ")} ready`);
+  }
   if (extras.length) lines.push(extras.join(" · "));
   return lines;
 }
