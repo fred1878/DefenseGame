@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setSpellCatalog } from "../../content/spells";
+import { setSpellCatalog, type SpellId } from "../../content/spells";
 import { createEmptyGear } from "../../gear/saveGear";
 import type { SaveGear } from "../../gear/gearTypes";
 import {
@@ -14,7 +14,10 @@ import {
   winChance,
 } from "./power";
 import { autoCastOrder } from "./spellBars";
-import { emptyAbilities } from "../../talents/talentLogic";
+import {
+  emptyAbilities,
+  type TalentAbilities,
+} from "../../talents/talentLogic";
 import { defaultRawData, loadSimData, type NightDifficulty } from "./simData";
 
 const data = loadSimData(defaultRawData());
@@ -173,6 +176,34 @@ describe("power", () => {
     expect(lots.ccUptime).toBe(1);
   });
 
+  it("prices bomb knockback as crowd control (Fuse Cutter)", () => {
+    const plain = playerPower(data.catalog, createEmptyGear());
+    const fuseCutter = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      { modifiers: [{ stat: "bombKnockbackPct", value: 80 }], procs: [] },
+    );
+    expect(plain.bombKnockbackMult).toBe(1);
+    expect(fuseCutter.bombKnockbackMult).toBeCloseTo(1.8, 5);
+    const bomb = { healHp: 0, bombDamage: 60, bombCount: 1 };
+    const pushed = nightPressure(plain, night, 100, DEFAULT_POWER_MODEL, {
+      ...bomb,
+      bombKnockbackWu: 120,
+    });
+    const still = nightPressure(plain, night, 100, DEFAULT_POWER_MODEL, bomb);
+    // The push costs no damage: the blast's knockback is control, so it shows
+    // up as less damage taken.
+    expect(pushed.offenceRatio).toBeCloseTo(still.offenceRatio, 6);
+    expect(pushed.defenceRatio).toBeGreaterThan(still.defenceRatio);
+    // Fuse Cutter's +80% bomb knockback pushes the same bomb further.
+    const cut = nightPressure(fuseCutter, night, 100, DEFAULT_POWER_MODEL, {
+      ...bomb,
+      bombKnockbackWu: 120,
+    });
+    expect(cut.defenceRatio).toBeGreaterThan(pushed.defenceRatio);
+  });
+
   it("uses the ranged weapon's procs when ranged is stronger", () => {
     const gear = gearWith(
       [
@@ -321,6 +352,236 @@ describe("power", () => {
     );
   });
 
+  it("prices Kairos resets, control, dodge and death cheats", () => {
+    const base = playerPower(data.catalog, createEmptyGear());
+    const kairos = {
+      ...emptyAbilities(),
+      slowStrength: { pct: 9, aoeRadiusPct: 30 },
+      stunDouble: { chancePct: 30, multiplier: 2 },
+      timeStop: { cooldownMs: 10_000, radiusWu: 130, stunMs: 700 },
+      cooldownReset: { cooldownMs: 12_000 },
+      dodge: { chancePct: 15 },
+      slowTrail: {
+        dropMs: 250,
+        lifeMs: 1500,
+        radiusWu: 26,
+        slowPct: 25,
+        ms: 600,
+      },
+      lineStun: { chancePct: 20, stunMs: 500, widthWu: 35, lengthWu: 200 },
+    };
+    const withAbilities = (abilities: TalentAbilities) =>
+      playerPower(
+        data.catalog,
+        createEmptyGear(),
+        DEFAULT_POWER_MODEL,
+        undefined,
+        abilities,
+      );
+    const p = withAbilities(kairos);
+    // Stutter replays the bar with every cooldown cleared on the pulse.
+    expect(p.spellDps).toBeGreaterThan(base.spellDps);
+    // De-sync turns 15% of hits into no damage.
+    expect(p.ehp).toBeCloseTo(base.ehp / 0.85, 5);
+    // Stopped Clock, Kairos' Due and Echo Step hold enemies the procs do not.
+    expect(p.ccUptime).toBeGreaterThan(0);
+    expect(p.ccUptime).toBeGreaterThan(
+      withAbilities({
+        ...emptyAbilities(),
+        slowStrength: kairos.slowStrength,
+      }).ccUptime,
+    );
+    const plainNight = nightPressure(base, night, 100);
+    const kairosNight = nightPressure(p, night, 100);
+    expect(kairosNight.offenceRatio).toBeGreaterThan(plainNight.offenceRatio);
+    expect(kairosNight.defenceRatio).toBeGreaterThan(plainNight.defenceRatio);
+    // Second Chance / Rewind survive a killing blow.
+    const rewind = withAbilities({
+      ...kairos,
+      rewind: { windowMs: 3000, wardMs: 1000 },
+    });
+    expect(nightPressure(rewind, night, 100).defenceRatio).toBeGreaterThan(
+      kairosNight.defenceRatio,
+    );
+    // Stolen Frame throws ignored hits back at their attackers.
+    const reflect = withAbilities({
+      ...kairos,
+      reflectIgnoredHit: { stunMs: 2000 },
+    });
+    expect(nightPressure(reflect, night, 100).offenceRatio).toBeGreaterThan(
+      kairosNight.offenceRatio,
+    );
+  });
+
+  it("prices spells as a control source and move speed as avoidance", () => {
+    const frostBar = [
+      "frost_nova",
+      "deep_freeze",
+      "cone_of_cold",
+      "blizzard",
+    ] as const satisfies readonly SpellId[];
+    const plain = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      emptyAbilities(),
+      frostBar,
+    );
+    // The frost bar slows, roots and stuns: spell control is a source.
+    expect(plain.ccUptime).toBeGreaterThan(0);
+    const winds = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      { ...emptyAbilities(), slowStrength: { pct: 9, aoeRadiusPct: 30 } },
+      frostBar,
+    );
+    expect(winds.ccUptime).toBeGreaterThan(plain.ccUptime);
+    // Winds also widens the control blasts, so they catch more of a crowd.
+    const crowd: NightDifficulty = {
+      ...night,
+      enemyCount: 30,
+      totalHp: 3000,
+      totalDamage: 300,
+      totalWallDamage: 150,
+    };
+    expect(nightPressure(winds, crowd, 100).effectiveDps).toBeGreaterThan(
+      nightPressure(plain, crowd, 100).effectiveDps,
+    );
+    // Sands of Time is priced at 60% of its moving-speed cap.
+    const fast = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      {
+        ...emptyAbilities(),
+        movingSpeed: { rampMs: 4000, minPct: 1, maxPct: 20 },
+      },
+      frostBar,
+    );
+    expect(fast.moveSpeedPct).toBeCloseTo(12);
+    expect(nightPressure(fast, night, 100).defenceRatio).toBeGreaterThan(
+      nightPressure(plain, night, 100).defenceRatio,
+    );
+  });
+
+  it("prices Destruction's crit, burn, keg, bomb and stillness talents", () => {
+    const base = playerPower(data.catalog, createEmptyGear());
+    const withCrit = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      {
+        modifiers: [
+          { stat: "critChancePct", value: 25 },
+          { stat: "critDamagePct", value: 50 },
+        ],
+        procs: [],
+      },
+    );
+    expect(withCrit.critChancePct).toBeGreaterThan(base.critChancePct);
+    expect(withCrit.critMult).toBeGreaterThan(base.critMult);
+    expect(nightPressure(withCrit, night, 100).effectiveDps).toBeGreaterThan(
+      nightPressure(base, night, 100).effectiveDps,
+    );
+    const withAbilities = (abilities: TalentAbilities) =>
+      playerPower(
+        data.catalog,
+        createEmptyGear(),
+        DEFAULT_POWER_MODEL,
+        undefined,
+        abilities,
+      );
+    // Combustion stacks between crits: more chance and more damage.
+    const combustion = withAbilities({
+      ...emptyAbilities(),
+      combustion: { critChancePct: 5, critDamagePct: 10 },
+    });
+    expect(combustion.critChancePct).toBeGreaterThan(base.critChancePct);
+    expect(combustion.critDamagePct).toBeGreaterThan(base.critDamagePct);
+    // Ignite and Powder Keg leave damage behind a crit.
+    const ignite = withAbilities({
+      ...emptyAbilities(),
+      spellCritBurn: { dps: 8 },
+    });
+    expect(ignite.bonusDps.length).toBe(1);
+    const keg = withAbilities({
+      ...emptyAbilities(),
+      powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
+    });
+    expect(keg.bonusDps[0]!.dps).toBeGreaterThan(0);
+    expect(keg.bonusDps[0]!.areaWu2).toBeGreaterThan(0);
+    // Kindling raises the burn part of every spell; Static Charge the whole
+    // spell while the player stands still.
+    const dot = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      { modifiers: [{ stat: "dotDamagePct", value: 50 }], procs: [] },
+    );
+    expect(dot.spellDps).toBeGreaterThan(base.spellDps);
+    const stillness = withAbilities({
+      ...emptyAbilities(),
+      stillness: {
+        rampMs: 2500,
+        maxSpellDamagePct: 100,
+        lightningKnockbackPct: 150,
+      },
+    });
+    expect(stillness.spellDps).toBeGreaterThan(base.spellDps);
+    // Shatterpoint / Deep Shatter need a control source; the frost bar has one.
+    const frostBar = [
+      "frost_nova",
+      "deep_freeze",
+      "cone_of_cold",
+      "blizzard",
+    ] as const satisfies readonly SpellId[];
+    const shatter = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      {
+        ...emptyAbilities(),
+        damageVsControlPct: 10,
+        critVsControlPct: 50,
+      },
+      frostBar,
+    );
+    const frostPlain = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      emptyAbilities(),
+      frostBar,
+    );
+    expect(shatter.damageVsControlMult).toBeGreaterThan(1);
+    expect(shatter.critChancePct).toBeGreaterThan(frostPlain.critChancePct);
+    // Detonate pays only on carried bombs, and multiplies one of them.
+    const detonate = {
+      ...emptyAbilities(),
+      empoweredBomb: { cooldownMs: 15_000, multiplier: 4 },
+    };
+    const bombUser = withAbilities(detonate);
+    const plainNight = nightPressure(bombUser, night, 100);
+    const oneBomb = nightPressure(bombUser, night, 100, DEFAULT_POWER_MODEL, {
+      healHp: 0,
+      bombDamage: 60,
+      bombCount: 1,
+    });
+    const noBombs = nightPressure(bombUser, night, 100, DEFAULT_POWER_MODEL, {
+      healHp: 0,
+      bombDamage: 0,
+      bombCount: 0,
+    });
+    expect(oneBomb.offenceRatio).toBeGreaterThan(noBombs.offenceRatio);
+    expect(noBombs.offenceRatio).toBeCloseTo(plainNight.offenceRatio, 5);
+  });
+
   it("measures spell areas and max cast rates from spells.json", () => {
     const def = (id: string) => data.spells.find((s) => s.id === id)!;
     expect(spellAreaWu2(def("fire_bolt"))).toBe(0);
@@ -386,6 +647,16 @@ describe("power", () => {
     // Cooldown reduction casts more often; an empty bar casts nothing.
     const fast = autoCastRates(["lightning_bolt", "fire_bolt"], 50, false);
     expect(fast.get("lightning_bolt")!).toBeGreaterThan(
+      still.get("lightning_bolt")!,
+    );
+    // Stutter clears every cooldown on the pulse, so long spells cast more.
+    const stutter = autoCastRates(
+      ["lightning_bolt", "fire_bolt"],
+      0,
+      false,
+      12_000,
+    );
+    expect(stutter.get("lightning_bolt")!).toBeGreaterThan(
       still.get("lightning_bolt")!,
     );
     expect(autoCastRates([], 0, false).size).toBe(0);
