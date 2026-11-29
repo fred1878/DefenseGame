@@ -82,6 +82,10 @@ async function keepNightAlive(page) {
       if (!d.run) return;
       d.run.wallHp = 1e9;
       d.run.spawnPlanComplete = false;
+      // The E2E god-mode flag is not read by combat; keep the hero up directly
+      // so the defeat modal never covers the recording.
+      const dmg = d.run.player?.damageable;
+      if (dmg) dmg.hp = dmg.maxHp;
     };
     tick();
     d.events.on("preupdate", tick);
@@ -251,22 +255,50 @@ async function runScenario(browser, mode, sc) {
   await sc.setup(page);
   // Warm up, then record.
   await page.evaluate((n) => new Promise((res) => { let k = 0; const g = window.__DEFENSEGAME_GAME__; const on = () => { if (++k >= n) { g.events.off("postrender", on); res(); } }; g.events.on("postrender", on); }), WARMUP);
-  await page.evaluate(() => { window.__PERF__.frames = []; window.__PERF__.recording = true; });
+  await page.evaluate(() => { window.__PERF__.frames = []; window.__PERF__.texAddedKeys = {}; window.__PERF__.recording = true; });
+  let cdp = null;
+  if (args.profile) {
+    cdp = await ctx.newCDPSession(page);
+    await cdp.send("Profiler.enable");
+    await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
+    await cdp.send("Profiler.start");
+  }
   const t0 = Date.now();
   const during = sc.during ? sc.during(page) : Promise.resolve();
   await during;
   await page.waitForFunction((n) => window.__PERF__.frames.length >= n, FRAMES, { timeout: 180_000, polling: 100 });
   const wallMs = Date.now() - t0;
-  const { frames, census, sceneAtEnd, enemiesAtEnd } = await page.evaluate(() => {
+  let profileTop = null;
+  if (cdp) {
+    const { profile } = await cdp.send("Profiler.stop");
+    profileTop = topSelfTime(profile);
+  }
+  const { frames, census, texAddedKeys, sceneAtEnd, enemiesAtEnd } = await page.evaluate(() => {
     window.__PERF__.recording = false;
-    return { frames: window.__PERF__.frames, census: window.__PERF__.census(), sceneAtEnd: window.__DEFENSEGAME_E2E__?.scene, enemiesAtEnd: window.__DEFENSEGAME_E2E__?.api?.getEnemyCount?.() ?? null };
+    return { frames: window.__PERF__.frames, census: window.__PERF__.census(), texAddedKeys: window.__PERF__.texAddedKeys, sceneAtEnd: window.__DEFENSEGAME_E2E__?.scene, enemiesAtEnd: window.__DEFENSEGAME_E2E__?.api?.getEnemyCount?.() ?? null };
   });
   await ctx.close();
-  return { id: sc.id, mode, sync: !!args.sync, throttle: Number(args.throttle ?? 1), renderer, wallMs, sceneAtEnd, enemiesAtEnd, summary: summarize(frames), census };
+  return { id: sc.id, mode, sync: !!args.sync, throttle: Number(args.throttle ?? 1), renderer, wallMs, profileTop, texAddedKeys, sceneAtEnd, enemiesAtEnd, summary: summarize(frames), census };
+}
+
+/** Self time per function (ms) from a CDP CPU profile, top 25 with source position. */
+function topSelfTime(profile) {
+  const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+  const self = new Map();
+  const dts = profile.timeDeltas;
+  for (let i = 0; i < profile.samples.length; i++) {
+    const n = byId.get(profile.samples[i]);
+    const dt = (dts[i + 1] ?? 0) / 1000;
+    const cf = n.callFrame;
+    const key = `${cf.functionName || "(anon)"} ${cf.url.split("/").pop()}:${cf.lineNumber + 1}`;
+    self.set(key, (self.get(key) ?? 0) + dt);
+  }
+  const total = [...self.values()].reduce((a, b) => a + b, 0);
+  return { totalMs: Math.round(total), top: [...self.entries()].sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => [k, Math.round(v * 10) / 10]) };
 }
 
 function startServer() {
-  const child = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort", "--host", "127.0.0.1"], {
+  const child = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort", "--host", "127.0.0.1", ...(args.dist ? ["--outDir", args.dist] : [])], {
     cwd: root, env: { ...process.env, VITE_BASE: "/" }, stdio: ["ignore", "pipe", "pipe"], detached: true,
   });
   return new Promise((resolve, reject) => {

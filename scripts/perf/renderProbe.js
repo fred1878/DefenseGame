@@ -31,6 +31,8 @@
     gfxCmds: 0, // Graphics path commands queued
     added: 0, // GameObjectFactory calls
     destroyed: 0,
+    programLink: 0, // shader programs linked (runtime shader compiles)
+    texAdded: 0, // TextureManager "addtexture" events (keyed textures created)
   });
   P.zero = zero;
   P.frame = zero();
@@ -71,6 +73,7 @@
     wrap(p, "stencilFunc", () => P.frame.stencil++);
     wrap(p, "scissor", () => P.frame.scissor++);
     wrap(p, "bufferData", () => P.frame.bufferData++);
+    wrap(p, "linkProgram", () => P.frame.programLink++);
   }
   const C2 = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype;
   const isGame = (ctx) => ctx.canvas && ctx.canvas.parentElement && ctx.canvas.parentElement.id === "game";
@@ -113,6 +116,13 @@
     while (proto && !Object.prototype.hasOwnProperty.call(proto, "destroy")) proto = Object.getPrototypeOf(proto);
     g.destroy();
     if (proto) wrap(proto, "destroy", () => P.frame.destroyed++);
+
+    P.texAddedKeys = {};
+    game.textures.on("addtexture", (key) => {
+      P.frame.texAdded++;
+      const k = String(key).replace(/[0-9a-f-]{36}/g, "<uuid>").replace(/\d+/g, "#");
+      P.texAddedKeys[k] = (P.texAddedKeys[k] ?? 0) + 1;
+    });
 
     let t0 = 0, tUpd = 0, tPreR = 0, lastRaf = 0;
     game.events.on("prestep", (time) => {
@@ -161,6 +171,10 @@
         if (vis) { out.visible++; sc.visible++; }
         out.byType[o.type] = (out.byType[o.type] ?? 0) + 1;
         if (o.mask) out.masked++;
+        if (o.type === "Graphics" && vis && o.commandBuffer) {
+          out.gfxBufferTotal = (out.gfxBufferTotal ?? 0) + o.commandBuffer.length;
+          (out.gfxTop ??= []).push({ scene: sc.key, depth: o.depth, name: o.name || "", len: o.commandBuffer.length });
+        }
         if (o.filters && (o.filters.internal?.list?.length || o.filters.external?.list?.length)) out.filtered++;
         if (o.blendMode && o.blendMode !== 0 && o.blendMode !== -1) out.nonDefaultBlend++;
         out.maxDepth = Math.max(out.maxDepth, depth);
@@ -175,13 +189,13 @@
     const W = game.scale.width, H = game.scale.height;
     out.coveredPx = 0;
     out.topCover = [];
-    const cover = (list, cam, parentVisible, s) => {
+    const cover = (list, cam, parentVisible, s, path = "", parent = null) => {
       for (const o of list) {
         if (!parentVisible || o.visible === false || o.alpha === 0) continue;
         if (o.cameraFilter & cam.id) continue;
         const kids = o.list;
         if (Array.isArray(kids) && (o.type === "Container" || o.type === "Layer")) {
-          cover(kids, cam, true, s);
+          cover(kids, cam, true, s, path + "/" + (o.name || o.type), o);
           continue;
         }
         if (typeof o.getBounds !== "function") continue;
@@ -199,11 +213,25 @@
         const a = Math.max(0, vx1 - vx0) * Math.max(0, vy1 - vy0);
         if (a <= 0) continue;
         out.coveredPx += a;
-        out.topCover.push({ scene: s, cam: cam.name || cam.id, type: o.type, key: o.texture?.key ?? o.name ?? "", px: Math.round(a) });
+        // Shapes with neither fill nor stroke draw nothing; keep them out of the estimate.
+        if (o.type === "Rectangle" && !o.isFilled && !o.isStroked) { out.coveredPx -= a; continue; }
+        if (a >= 0.9 * cam.width * cam.height && parent) {
+          // Name the modal behind a full-screen backdrop by the text it shows.
+          const texts = [];
+          const grab = (l) => { for (const c of l) { if (c.type === "Text" && c.visible !== false && c.text) texts.push(c.text.slice(0, 40)); if (Array.isArray(c.list)) grab(c.list); } };
+          grab(parent.list);
+          (out.fullScreenModals ??= []).push({ scene: s, texts: texts.slice(0, 8) });
+        }
+        out.topCover.push({
+          scene: s, cam: cam.name || cam.id, type: o.type, key: o.texture?.key ?? "", name: o.name || "",
+          path, depth: o.depth, alpha: Math.round((o.alpha ?? 1) * 100) / 100,
+          fill: o.type === "Rectangle" ? `${o.isFilled ? "#" + (o.fillColor ?? 0).toString(16) + "@" + o.fillAlpha : "none"}` : undefined,
+          w: Math.round(o.displayWidth ?? 0), h: Math.round(o.displayHeight ?? 0), px: Math.round(a),
+        });
       }
     };
     for (const s of game.scene.getScenes(true)) {
-      const sc = (out.scenes[s.scene.key] = { total: 0, visible: 0, cameras: s.cameras.cameras.length });
+      const sc = (out.scenes[s.scene.key] = { key: s.scene.key, total: 0, visible: 0, cameras: s.cameras.cameras.length });
       out.cameras += sc.cameras;
       walk(s.children.list, 0, sc);
       for (const cam of s.cameras.cameras) {
@@ -212,9 +240,34 @@
         cover(s.children.list, cam, true, s.scene.key);
       }
     }
+    // Render-order pipeline runs: each switch between quad-batched objects and
+    // vector shapes (Graphics / Shape) ends a WebGL batch and swaps program.
+    const SHAPES = new Set(["Graphics", "Rectangle", "Arc", "Ellipse", "Polygon", "Triangle", "Line", "Star", "IsoBox", "Grid", "Curve"]);
+    out.pipeSwitches = 0;
+    const pairs = {};
+    for (const s of game.scene.getScenes(true)) {
+      let prev = null;
+      const seq = (list, path) => {
+        for (const o of list) {
+          if (o.visible === false || o.alpha === 0) continue;
+          if ((o.type === "Container" || o.type === "Layer") && Array.isArray(o.list)) { seq(o.list, path + "/" + (o.name || o.type)); continue; }
+          const cls = SHAPES.has(o.type) ? "shape" : o.type === "Text" ? "text" : "quad";
+          const pipe = cls === "shape" ? "shape" : "quad";
+          if (prev && prev.pipe !== pipe) {
+            out.pipeSwitches++;
+            const k = `${s.scene.key}${path}: ${prev.type}->${o.type}`;
+            pairs[k] = (pairs[k] ?? 0) + 1;
+          }
+          prev = { pipe, type: o.type };
+        }
+      };
+      seq(s.children.list, "");
+    }
+    out.pipeSwitchTop = Object.entries(pairs).sort((a, b) => b[1] - a[1]).slice(0, 10);
     out.overdraw = Math.round((out.coveredPx / (W * H)) * 100) / 100;
     out.topCover.sort((a, b) => b.px - a.px);
     out.topCover = out.topCover.slice(0, 12);
+    out.gfxTop = (out.gfxTop ?? []).sort((a, b) => b.len - a.len).slice(0, 8);
     return out;
   };
 })();
