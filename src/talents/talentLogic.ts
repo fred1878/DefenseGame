@@ -368,14 +368,6 @@ export function earnedPacts(
 }
 
 /** The effect a pact pays at its current rank (ranks escalate, not stack). */
-export function pactEffect(
-  catalog: TalentCatalog,
-  talents: SaveTalents,
-  pact: TalentPactDef,
-): TalentEffect {
-  return pactEffectWith(catalog, spendByTree(catalog, talents), pact);
-}
-
 function pactEffectWith(
   catalog: TalentCatalog,
   spend: Map<string, number>,
