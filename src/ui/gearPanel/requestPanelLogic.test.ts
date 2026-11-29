@@ -1,22 +1,19 @@
 import { describe, expect, it } from "vitest";
-import consumablesRaw from "../../../public/data/consumables.json";
-import itemsRaw from "../../../public/data/items.json";
-import lootRaw from "../../../public/data/loot.json";
-import shopsRaw from "../../../public/data/shops.json";
 import { createNewSave } from "../../core/save/GameState";
-import { normalizeConsumables } from "../../core/data/normalizeConsumables";
-import { normalizeItems } from "../../core/data/normalizeItems";
-import { normalizeLoot } from "../../core/data/normalizeLoot";
-import { normalizeShops } from "../../core/data/normalizeShops";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { BuyRequest } from "../../gear/buyRequests";
 import type { ItemInstance } from "../../gear/gearTypes";
-import type { ShopContext } from "../../gear/shops";
+import {
+  inventoryPanelCtx as plain,
+  panelCatalog as catalog,
+  panelLoot,
+  panelShopCtx,
+  shopPanelCtx,
+} from "../../test/gearPanelFixture";
 import {
   createGearPanelState,
   listEntries,
   reduceGearPanel,
-  type GearPanelContext,
   type GearPanelState,
 } from "./gearPanelLogic";
 import {
@@ -27,27 +24,10 @@ import {
 } from "./requestPanelLogic";
 import { shopFootnote } from "./shopPanelView";
 
-const catalog = normalizeItems(itemsRaw);
-const loot = normalizeLoot(lootRaw);
-const shopCtx: ShopContext = {
-  catalog,
-  consumables: normalizeConsumables(consumablesRaw),
-  shops: normalizeShops(shopsRaw),
-  loot,
-};
-const trader: GearPanelContext = {
-  catalog,
-  loot,
-  shop: { id: "trader", ctx: shopCtx },
-};
-const smith: GearPanelContext = {
-  catalog,
-  loot,
-  shop: { id: "blacksmith", ctx: shopCtx },
-};
-const plain: GearPanelContext = { catalog, loot };
-const payoutPct = shopCtx.shops.trader.requests.payoutPct;
-const sellBackPct = loot.sellBackPct;
+const trader = shopPanelCtx("trader");
+const smith = shopPanelCtx("blacksmith");
+const payoutPct = panelShopCtx.shops.trader.requests.payoutPct;
+const sellBackPct = panelLoot.sellBackPct;
 
 const sword = (uid: number, rarity: ItemInstance["rarity"] = "common") => ({
   uid,
@@ -82,11 +62,11 @@ describe("requestPanelLogic", () => {
     expect(cards).toHaveLength(3);
     expect(cards[0]).toMatchObject({
       key: 0,
-      name: "Rusty Sword",
+      name: catalog.bases.rusty_sword!.name,
       meta: `Any rarity · pays ${payoutPct}%`,
       selected: true,
     });
-    expect(cards[0]!.stat).toMatch(/^Your .*Rusty Sword$/);
+    expect(cards[0]!.stat).toBe(`Your ${catalog.bases.rusty_sword!.name}`);
     expect(cards[0]!.price).toMatch(/^\d+g$/);
     expect(cards[1]).toMatchObject({
       meta: `Any match · pays ${payoutPct}%`,
@@ -120,7 +100,7 @@ describe("requestPanelLogic", () => {
       new RegExp(`pays ${payoutPct}% of an item's value`),
     );
     const d = requestDetail(trader, save(), wants(0));
-    expect(d.name).toBe("Rusty Sword");
+    expect(d.name).toBe(catalog.bases.rusty_sword!.name);
     expect(d.subline).toBe(
       `Any rarity · pays ${payoutPct}% of the item's value`,
     );
