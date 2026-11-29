@@ -106,7 +106,7 @@ describe("TownScene flows (real Phaser)", () => {
     const targets = () => town.e2eGetUiTapTargets();
     expect(targets()["save-menu-slot-0"]).toBeDefined();
     tapTown(h(), town, "save-menu-slot-0");
-    tapTown(h(), town, "save-menu-save");
+    tapTown(h(), town, "save-menu-start-new");
     if (targets()["save-menu-confirm"]) tapTown(h(), town, "save-menu-confirm");
     h().step(2);
     tapTown(h(), town, "save-menu-slot-0");
