@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import type { Damageable } from "../../combat/rules/DamageSystem";
+import { drawDarkAgesBar } from "./darkAgesBar";
 import { uiSmallLabelShadow, uiTextStyle } from "../layout/uiTextStyle";
 import { ensurePlateFont } from "./plateBitmapFont";
 
@@ -149,29 +150,9 @@ export function createEnemyNameplate(
   };
 }
 
-/** Dark Ages-style bar: dark trough, red fill with a lit top row, gold rim and end caps. */
 function drawHpBar(plate: EnemyNameplate, ratio: number): void {
   const { barGfx, barW, barH, barY } = plate;
-  barGfx.clear();
-  const x0 = Math.round(-barW / 2);
-  const y0 = barY;
-  barGfx.fillStyle(0x1c0d0b, 0.95);
-  barGfx.fillRect(x0, y0, barW, barH);
-  const fillW = Math.round(Math.max(0, Math.min(1, ratio)) * (barW - 4));
-  if (fillW > 0) {
-    barGfx.fillStyle(0x9f1d1d, 1);
-    barGfx.fillRect(x0 + 2, y0 + 2, fillW, barH - 4);
-    barGfx.fillStyle(0xe0483e, 1);
-    barGfx.fillRect(x0 + 2, y0 + 2, fillW, 2);
-  }
-  barGfx.lineStyle(1, 0x0b0806, 1);
-  barGfx.strokeRect(x0 - 1.5, y0 - 1.5, barW + 3, barH + 3);
-  barGfx.lineStyle(1, 0xb08a4a, 1);
-  barGfx.strokeRect(x0 + 0.5, y0 + 0.5, barW - 1, barH - 1);
-  // Gold end caps (diamond-ish studs) like the Dark Ages bar frame.
-  barGfx.lineStyle(2, 0xd8b45c, 1);
-  barGfx.strokeRect(x0 - 3, y0 + barH / 2 - 2, 3, 4);
-  barGfx.strokeRect(x0 + barW, y0 + barH / 2 - 2, 3, 4);
+  drawDarkAgesBar(barGfx, Math.round(-barW / 2), barY, barW, barH, ratio);
 }
 
 export function updateEnemyNameplate(

@@ -63,7 +63,7 @@ describe("DefenseScene (real Phaser, jsdom + canvas)", () => {
 
   beforeAll(async () => {
     registerDefenseSceneE2eHostFactory(createDefenseSceneE2eHost);
-    seedMathRandom(1);
+    seedMathRandom(2);
     boot = await bootToTown();
     defense = await startNight(boot);
     e2e = defense.e2e as DefenseSceneE2eHost;

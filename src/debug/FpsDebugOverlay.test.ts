@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { FpsDebugOverlay } from "./FpsDebugOverlay";
+import {
+  FpsDebugOverlay,
+  FpsSmoother,
+  formatFpsStrip,
+} from "./FpsDebugOverlay";
 import { setShowFpsCounter } from "./DebugState";
 
 function fakeRegistry(
@@ -134,5 +138,21 @@ describe("FpsDebugOverlay leftover branches", () => {
     overlay.tick(reg, 1e-308, { loop: { actualFps: 48 } } as Phaser.Game);
     expect(setVisible).toHaveBeenCalledWith(true);
     expect(String(setText.mock.calls.at(-1)?.[0])).toContain("48.0 FPS");
+  });
+});
+
+describe("FpsSmoother / formatFpsStrip", () => {
+  it("seeds from the first sample, then smooths", () => {
+    const s = new FpsSmoother();
+    expect(s.sample(20, 60)).toEqual({ fps: 50, ms: 20 });
+    const next = s.sample(10, 60);
+    expect(next.fps).toBeGreaterThan(50);
+    expect(next.fps).toBeLessThan(100);
+    expect(next.ms).toBeLessThan(20);
+    expect(new FpsSmoother().sample(0, 58).fps).toBe(58);
+  });
+
+  it("formats the debug-menu strip like the mockup", () => {
+    expect(formatFpsStrip(59.7, 16.64)).toBe("FPS 60 \u00b7 16.6 ms");
   });
 });

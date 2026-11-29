@@ -389,7 +389,14 @@ export type NightPressure = {
 };
 
 /** Extra power from consumables spent on a night. */
-export type ConsumableBoost = { healHp: number; bombDamage: number };
+export type ConsumableBoost = {
+  healHp: number;
+  bombDamage: number;
+  /** Kill damage fortified structures deal over the night (P11). */
+  structureDamage?: number;
+  /** Extra wall HP from palisades (P11). */
+  structureWallHp?: number;
+};
 
 const NO_BOOST: ConsumableBoost = { healHp: 0, bombDamage: 0 };
 
@@ -462,9 +469,10 @@ export function nightPressure(
     }
     const bombs =
       (boost.bombDamage * crowdTargets(alive, BOMB_AREA_WU2, model)) / fightSec;
+    const structures = (boost.structureDamage ?? 0) / fightSec;
     return {
       wt,
-      dps: weaponHit * wt + spells + bombs,
+      dps: weaponHit * wt + spells + bombs + structures,
     };
   };
   // Fixed point: more enemies alive → area attacks hit more → faster kills
@@ -501,7 +509,7 @@ export function nightPressure(
   const flatSaved = power.flatDamageReduction * count * exposure;
   const defenceRatio = ratio(ehp, Math.max(0, incoming - flatSaved));
   const wallRatio = ratio(
-    wallHpMax,
+    wallHpMax + (boost.structureWallHp ?? 0),
     night.totalWallDamage * model.threatScale * exposure,
   );
   const powerRatio =

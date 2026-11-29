@@ -35,6 +35,30 @@ describe("normalizeEnemyRow", () => {
     ).toBe("Grunt");
   });
 
+  it("reads the optional breach fields and rejects bad values", () => {
+    const plain = normalizeEnemyRow("grunt", baseRow());
+    expect(plain.breachDetourCells).toBeUndefined();
+    expect(plain.structureDamageMul).toBeUndefined();
+    const tuned = normalizeEnemyRow(
+      "fast_sapper",
+      baseRow({ breachDetourCells: 4, structureDamageMul: 6 }),
+    );
+    expect(tuned.breachDetourCells).toBe(4);
+    expect(tuned.structureDamageMul).toBe(6);
+    expect(
+      normalizeEnemyRow("g", baseRow({ breachDetourCells: 0 }))
+        .breachDetourCells,
+    ).toBe(0);
+    for (const bad of [-1, Number.NaN]) {
+      expect(() =>
+        normalizeEnemyRow("g", baseRow({ breachDetourCells: bad })),
+      ).toThrow(ConfigLoadError);
+    }
+    expect(() =>
+      normalizeEnemyRow("g", baseRow({ structureDamageMul: 0 })),
+    ).toThrow(/structureDamageMul/);
+  });
+
   it("rejects an unknown behavior instead of falling back to meleeChaser", () => {
     expect(() =>
       normalizeEnemyRow("x", baseRow({ behavior: "melee" })),
