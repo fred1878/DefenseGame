@@ -57,6 +57,12 @@ export const STRUCTURE_SHEET_ASSETS = [
     frameWidth: 64,
     frameHeight: 64,
   },
+  {
+    key: "structure_fx_smoke_puff",
+    file: "fx_smoke_puff.png",
+    frameWidth: 64,
+    frameHeight: 64,
+  },
 ] as const;
 
 /** Texture keys of the trap / blast effects. */
@@ -65,6 +71,7 @@ export const STRUCTURE_FX = {
   explosion: "structure_fx_explosion",
   fire: "structure_fx_fire_small",
   sparks: "structure_fx_spark_burst",
+  smoke: "structure_fx_smoke_puff",
   arrowTurretSheet: "structure_arrow_turret",
   ballistaSheet: "structure_ballista",
 } as const;
@@ -86,6 +93,7 @@ export const STRUCTURE_FX_FRAMES = {
   explosion: 10,
   fire: 6,
   sparks: 6,
+  smoke: 12,
 } as const;
 
 export const STRUCTURE_TEXTURE = {
@@ -113,6 +121,19 @@ export function structureBodyTexture(
   if (typeId === "arrow_turret") return STRUCTURE_FX.arrowTurretSheet;
   if (typeId === "ballista") return STRUCTURE_FX.ballistaSheet;
   return null;
+}
+
+/**
+ * Recolour for upgraded tiers of the types that share one sprite across levels
+ * (traps, turrets, keg): multiplicative tint, cool steel at L2 and warm gold
+ * at L3. Palisades have real per-tier art, so they return null.
+ */
+export function structureTierTint(
+  typeId: StructureTypeId,
+  level: number,
+): number | null {
+  if (typeId === "palisade" || level < 2) return null;
+  return level === 2 ? 0xb4c8ff : 0xffd27a;
 }
 
 /** Palisade-style bodies swap to the cracked sprite below this HP share. */

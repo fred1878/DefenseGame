@@ -59,7 +59,7 @@ Traps are driven by `DefenseStructures.tickEffects` (start of `tickDefenseWorld`
 - **Spike trap** (non-solid, Yard 1): hits every enemy standing on the tile for `damage` every `cooldownMs`; each firing spends one charge. At 0 charges it becomes inert until repaired (Fortify "Repair all" refills charges for `repairChargePct` of the gold invested).
 - **Tar pit** (non-solid, Yard 2): applies `slowPct` for `slowMs` (via `EnemySpellStatusMap.applySlow`) to every enemy on the tile; spends one charge per `cooldownMs` while the tile is occupied (not per enemy).
 - **Powder keg** (solid, Yard 2, `maxPerLayout` 4): a one-shot full tile. Explodes when an enemy comes within `triggerWu`, or when enemies break it, for `damage` in `radiusWu`; chains to nearby kegs. The hero detonates it with a melee swing or projectile for `heroDetonateMul` x damage. A used keg leaves a ruin that re-buys for `rebuyPct` of its cost.
-- Traps never block pathing and enemies do not avoid them. Hit/trigger FX come from the shared FX sheets (`fx_explosion`, `fx_fire_small`, `fx_spark_burst`).
+- Traps never block pathing and enemies do not avoid them. Hit/trigger FX come from the shared FX sheets (`fx_explosion`, `fx_fire_small`, `fx_spark_burst`); a destroyed wall, turret or trap puffs `fx_smoke_puff`. Upgraded traps, turrets and the keg share their L1 sprite and get a tier tint at runtime (`structureTierTint`: steel at L2, gold at L3).
 - Tests: `structureCombat.test.ts`, `DamageSystem.structure.test.ts`, `DefenseStructuresTraps.scene.test.ts`, `DefenseStructuresKegHero.scene.test.ts`, `e2e/fortify.spec.ts`.
 
 ## Turrets (P8)

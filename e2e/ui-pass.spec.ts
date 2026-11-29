@@ -28,9 +28,12 @@ async function shot(page: Page, name: string): Promise<void> {
 async function openFortify(page: Page, level: number): Promise<void> {
   await tapGameButton(page, YARD);
   await expect
-    .poll(() => api<number | undefined>(page, "api.fortifyState()?.yardLevel"), {
-      timeout: 20_000,
-    })
+    .poll(
+      () => api<number | undefined>(page, "api.fortifyState()?.yardLevel"),
+      {
+        timeout: 20_000,
+      },
+    )
     .toBe(level);
 }
 
@@ -43,11 +46,11 @@ test.describe("UI pass captures", () => {
   test("Fortify, sandbox, layouts, pickers, night", async ({ page }) => {
     test.setTimeout(180_000);
     await gotoE2E(page);
-    await api(
-      page,
-      "api.setSave(arg)",
-      { night: 12, gold: 900, buildings: { yard: 3 } },
-    );
+    await api(page, "api.setSave(arg)", {
+      night: 12,
+      gold: 900,
+      buildings: { yard: 3 },
+    });
     await shot(page, "01-town-yard");
 
     // Build a base: walls, traps, a keg, both turrets.
@@ -123,7 +126,10 @@ test.describe("UI pass captures", () => {
     // Setup panels with the layout picker.
     await waitForTapTargets(page, [CLINIC]);
     await tapGameButton(page, CLINIC);
-    await waitForTapTargets(page, ["wave-planner-start", "wave-planner-layout"]);
+    await waitForTapTargets(page, [
+      "wave-planner-start",
+      "wave-planner-layout",
+    ]);
     await tapGameButton(page, "wave-planner-layout");
     await shot(page, "15-wave-planner-layout-picker");
     await tapGameButton(page, "wave-planner-close");

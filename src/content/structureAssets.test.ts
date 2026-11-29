@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { structureBodyTexture, turretFacingRow } from "./structureAssets";
+import {
+  structureBodyTexture,
+  structureTierTint,
+  turretFacingRow,
+} from "./structureAssets";
 
 describe("turretFacingRow", () => {
   it("maps the four compass facings to sheet rows S/E/N/W", () => {
@@ -29,5 +33,17 @@ describe("structureBodyTexture", () => {
     ] as const) {
       expect(structureBodyTexture(t, 1)).toBeTruthy();
     }
+  });
+});
+
+describe("structureTierTint", () => {
+  it("recolours upgraded traps, turrets and the keg, never palisades or L1", () => {
+    expect(structureTierTint("arrow_turret", 1)).toBeNull();
+    expect(structureTierTint("palisade", 3)).toBeNull();
+    const l2 = structureTierTint("ballista", 2);
+    const l3 = structureTierTint("powder_keg", 3);
+    expect(l2).not.toBeNull();
+    expect(l3).not.toBeNull();
+    expect(l2).not.toBe(l3);
   });
 });

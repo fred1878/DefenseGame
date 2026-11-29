@@ -1,4 +1,5 @@
 import { defenseFieldTiles } from "../../config/defense";
+import { themeInt } from "../theme/dgTheme";
 import { PALETTE } from "../theme/uiPalette";
 import type Phaser from "phaser";
 import { defenseHalfHeight, defenseHalfWidth } from "../../config";
@@ -32,9 +33,9 @@ export type MinimapStructure = {
 };
 
 const STRUCTURE_COLORS: Record<MinimapStructure["kind"], number> = {
-  wall: 0xb89b6a,
-  turret: 0x6aa6d8,
-  trap: 0x6b6258,
+  wall: themeInt("accentGold"),
+  turret: themeInt("rarityMagic"),
+  trap: themeInt("textMuted"),
 };
 
 export type DefenseMinimapLayout = {

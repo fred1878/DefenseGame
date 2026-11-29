@@ -146,5 +146,15 @@
     "mode": "fx",
     "over": {},
     "file": "fx_fire_small.png"
+  },
+  {
+    "id": "fx_smoke_puff",
+    "pixor": "smoke-puff",
+    "cell": 64,
+    "frames": 12,
+    "rows": 1,
+    "mode": "fx",
+    "over": {},
+    "file": "fx_smoke_puff.png"
   }
 ]

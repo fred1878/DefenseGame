@@ -119,4 +119,15 @@ describe("DefenseScene structures (real Phaser)", () => {
     expect(e2e.damageStructure("p0", 500)).toBe(true);
     expect(entries.get("p0")?.bar?.visible).toBe(false);
   });
+
+  it("tints an upgraded turret by tier and leaves plain art alone", () => {
+    type Tintable = { applyTierTint(art: object, r: object): void };
+    const structures = defense.run.structures as unknown as Tintable;
+    const tints: number[] = [];
+    const art = { setTint: (t: number) => tints.push(t) };
+    structures.applyTierTint(art, { typeId: "arrow_turret", level: 3 });
+    structures.applyTierTint(art, { typeId: "arrow_turret", level: 1 });
+    structures.applyTierTint({}, { typeId: "arrow_turret", level: 2 });
+    expect(tints).toHaveLength(1);
+  });
 });

@@ -1,3 +1,4 @@
+import { themeInt } from "../ui/theme/dgTheme";
 import { playCoinDeltaSfx } from "../audio/coinEconomySfx";
 import Phaser from "phaser";
 import {
@@ -76,10 +77,10 @@ import { isE2EEnabled } from "../e2e/e2eMode";
 
 /** Pointer travel (screen px) that turns a press into a camera drag instead of a tap. */
 const DRAG_THRESHOLD_PX = 10;
-const BAND_FREE = 0x4ade80;
-const BAND_BLOCKED = 0xef4444;
-const SELECT_COLOR = 0xfbbf24;
-const RANGE_COLOR = 0x7dd3fc;
+const BAND_FREE = themeInt("statePositive");
+const BAND_BLOCKED = themeInt("stateNegative");
+const SELECT_COLOR = themeInt("accentGoldBright");
+const RANGE_COLOR = themeInt("schoolFrost");
 
 type Art = Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
 

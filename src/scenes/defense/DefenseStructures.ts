@@ -9,6 +9,7 @@ import {
   structureArtKey,
   turretFacingRow,
   structureBodyTexture,
+  structureTierTint,
 } from "../../content/structureAssets";
 import type { DamageFlavor } from "../../combat/rules/DamageSystem";
 import type { PlayerProjectile } from "../../entities/Projectile";
@@ -387,6 +388,18 @@ export class DefenseStructures {
     );
   }
 
+  /** Dust and smoke where a wall, turret or trap gives way. */
+  private spawnSmoke(r: StructureRuntime): void {
+    this.playFx(
+      STRUCTURE_FX.smoke,
+      STRUCTURE_FX_FRAMES.smoke,
+      r.rect.x,
+      r.rect.y - r.rect.h * 0.1,
+      Math.max(r.rect.w, r.rect.h) * 1.4,
+      900,
+    );
+  }
+
   private spawnExplosion(x: number, y: number, radiusPx: number): void {
     this.playFx(
       STRUCTURE_FX.explosion,
@@ -488,6 +501,7 @@ export class DefenseStructures {
       art.setStrokeStyle(2, 0x2a1d0e);
     }
     art.setDepth(depth);
+    this.applyTierTint(art, runtime);
     this.input.registerWorld(art);
     const entry: StructureEntry = {
       animMs: 0,
@@ -550,6 +564,14 @@ export class DefenseStructures {
     entry.bar.setVisible(true);
   }
 
+  private applyTierTint(
+    art: StructureEntry["art"],
+    runtime: StructureRuntime,
+  ): void {
+    const tint = structureTierTint(runtime.typeId, runtime.level);
+    if (tint !== null && "setTint" in art) art.setTint(tint);
+  }
+
   /** Swap to the cracked sprite once a palisade is below half HP. */
   private refreshArt(entry: StructureEntry): void {
     const { runtime, art } = entry;
@@ -575,7 +597,9 @@ export class DefenseStructures {
     if (!("setTint" in art)) return;
     art.setTint(0xffb0a0);
     this.input.scene.time.delayedCall(70, () => {
-      if (art.active) art.clearTint();
+      if (!art.active) return;
+      art.clearTint();
+      this.applyTierTint(art, entry.runtime);
     });
   }
 
@@ -606,6 +630,7 @@ export class DefenseStructures {
     this.showRuin(entry);
     // A keg broken by enemies still goes off (a no-op once already spent).
     if (entry.runtime.typeId === "powder_keg") this.blast(entry.runtime, 1);
+    else this.spawnSmoke(entry.runtime);
     if (entry.runtime.solid) onSolidDestroyed(entry.runtime);
   }
 }
