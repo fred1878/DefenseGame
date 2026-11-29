@@ -173,4 +173,29 @@ describe("itemInfoView", () => {
     expect(row.value).toContain("perStackPct: 4.5");
     expect(row.value).not.toContain("kind:");
   });
+
+  it("describes a mechanic affix template with its fields", () => {
+    const cat = gearFixture();
+    cat.affixes.walled = {
+      label: "Walled",
+      position: "suffix",
+      types: ["helm"],
+      weight: 1,
+      effect: {
+        mechanic: {
+          kind: "conditionDamage",
+          condition: { kind: "nearWall" },
+        },
+      },
+      tiers: [{ minItemLevel: 1, min: 5, max: 5 }],
+    } as (typeof cat.affixes)[string];
+    const r = resolveItem(
+      cat,
+      inst(2, "cap", { affixes: [{ id: "walled", value: 5 }] }),
+    )!;
+    const effect = itemInfoView(cat, r)
+      .sections.flatMap((s) => s.fields)
+      .find((f) => f.label === "effect" && f.value.includes("mechanic"));
+    expect(effect?.value).toMatch(/^mechanic: conditionDamage · condition: /);
+  });
 });
