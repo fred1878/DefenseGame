@@ -1,6 +1,22 @@
 {
   "armour": { "halfReductionAt": 60, "maxReductionPct": 75 },
   "itemLevelPriceStepPct": 8,
+  "families": {
+    "frost": { "label": "Frostbound", "bonuses": [
+      { "pieces": 2, "label": "+8% frost damage", "modifiers": [{ "stat": "elementDamagePct", "element": "frost", "value": 8 }] },
+      { "pieces": 3, "label": "a hit is ignored every 6s", "mechanics": [{ "kind": "aegis", "cooldownMs": 6000, "charges": 1 }] }
+    ] },
+    "embers": { "label": "Emberwake", "bonuses": [
+      { "pieces": 2, "label": "+8% fire damage", "modifiers": [{ "stat": "elementDamagePct", "element": "fire", "value": 8 }] },
+      { "pieces": 3, "label": "attackers take 5 damage", "mechanics": [{ "kind": "thorns", "flat": 5 }] }
+    ] }
+  },
+  "sets": {
+    "wall_of_the_north": { "name": "Wall of the North", "members": ["stonebound_plate", "heart_of_the_wall", "bulwark_plate"], "bonuses": [
+      { "pieces": 2, "label": "+6 armour", "modifiers": [{ "stat": "armour", "value": 6 }] },
+      { "pieces": 3, "label": "wallbond reaches 100wu further", "mechanics": [{ "kind": "wallbond", "rangeWu": 100, "damagePct": 10 }] }
+    ] }
+  },
   "subtypes": {
     "sword": { "label": "Sword", "slot": "meleeWeapon", "family": "blade", "tags": ["fast", "crit"] },
     "axe": { "label": "Axe", "slot": "meleeWeapon", "family": "blade", "tags": ["heavy", "cleave"] },
@@ -135,10 +151,10 @@
     "arcane": { "label": "Arcane", "position": "prefix", "types": ["helm", "chest", "ring", "trinket"], "weight": 7,
       "effect": { "stat": "spellPowerPct" },
       "tiers": [{ "minItemLevel": 1, "min": 3, "max": 6 }, { "minItemLevel": 4, "min": 6, "max": 10 }, { "minItemLevel": 7, "min": 10, "max": 15 }, { "minItemLevel": 10, "min": 15, "max": 20 }, { "minItemLevel": 13, "min": 20, "max": 26 }, { "minItemLevel": 16, "min": 26, "max": 33 }, { "minItemLevel": 19, "min": 33, "max": 40 }] },
-    "fiery": { "label": "Fiery", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5,
+    "fiery": { "label": "Fiery", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "family": "embers",
       "effect": { "stat": "elementDamagePct", "element": "fire" },
       "tiers": [{ "minItemLevel": 2, "min": 5, "max": 10 }, { "minItemLevel": 5, "min": 10, "max": 16 }, { "minItemLevel": 8, "min": 16, "max": 24 }, { "minItemLevel": 11, "min": 24, "max": 32 }, { "minItemLevel": 15, "min": 32, "max": 42 }, { "minItemLevel": 19, "min": 42, "max": 52 }] },
-    "icy": { "label": "Icy", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5,
+    "icy": { "label": "Icy", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5, "family": "frost",
       "effect": { "stat": "elementDamagePct", "element": "frost" },
       "tiers": [{ "minItemLevel": 2, "min": 5, "max": 10 }, { "minItemLevel": 5, "min": 10, "max": 16 }, { "minItemLevel": 8, "min": 16, "max": 24 }, { "minItemLevel": 11, "min": 24, "max": 32 }, { "minItemLevel": 15, "min": 32, "max": 42 }, { "minItemLevel": 19, "min": 42, "max": 52 }] },
     "shocking": { "label": "Shocking", "position": "prefix", "types": ["helm", "ring", "trinket", "meleeWeapon", "rangedWeapon"], "weight": 5,
@@ -156,10 +172,10 @@
     "of_leeching": { "label": "of Leeching", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon", "ring", "trinket"], "weight": 4,
       "effect": { "stat": "lifestealPct" },
       "tiers": [{ "minItemLevel": 2, "min": 1, "max": 2 }, { "minItemLevel": 5, "min": 2, "max": 4 }, { "minItemLevel": 8, "min": 4, "max": 6 }, { "minItemLevel": 12, "min": 6, "max": 8 }, { "minItemLevel": 17, "min": 8, "max": 10 }] },
-    "of_embers": { "label": "of Embers", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon", "hands"], "weight": 5,
+    "of_embers": { "label": "of Embers", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon", "hands"], "weight": 5, "family": "embers",
       "effect": { "proc": "dot", "flavor": "fire", "chancePct": 25, "ms": 2500 },
       "tiers": [{ "minItemLevel": 2, "min": 3, "max": 5 }, { "minItemLevel": 5, "min": 5, "max": 8 }, { "minItemLevel": 8, "min": 8, "max": 12 }, { "minItemLevel": 12, "min": 12, "max": 17 }, { "minItemLevel": 16, "min": 17, "max": 23 }, { "minItemLevel": 19, "min": 23, "max": 30 }] },
-    "of_frost": { "label": "of Frost", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon"], "weight": 4,
+    "of_frost": { "label": "of Frost", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon"], "weight": 4, "family": "frost",
       "effect": { "proc": "slow", "chancePct": 30, "ms": 1500 },
       "tiers": [{ "minItemLevel": 2, "min": 15, "max": 25 }, { "minItemLevel": 5, "min": 25, "max": 35 }, { "minItemLevel": 8, "min": 35, "max": 45 }, { "minItemLevel": 12, "min": 45, "max": 55 }] },
     "of_thunder": { "label": "of Thunder", "position": "suffix", "types": ["meleeWeapon", "rangedWeapon"], "weight": 3,
@@ -443,7 +459,7 @@
       "procs": [],
       "mechanics": [{ "kind": "spellEcho", "chancePct": 15, "powerPct": 50 }],
       "note": "Say it again, the stone whispers." },
-    "stonebound_plate": { "name": "Stonebound Plate", "rarity": "epic", "baseId": "plate_cuirass", "itemLevel": 9, "price": 380,
+    "stonebound_plate": { "name": "Stonebound Plate", "rarity": "epic", "baseId": "plate_cuirass", "itemLevel": 9, "price": 380, "setId": "wall_of_the_north",
       "modifiers": [{ "stat": "armour", "value": 10 }, { "stat": "maxHp", "value": 15 }],
       "procs": [],
       "mechanics": [{ "kind": "wallbond", "rangeWu": 220, "damagePct": 20 }],
@@ -482,7 +498,7 @@
       "modifiers": [{ "stat": "critChancePct", "value": 12 }, { "stat": "critDamagePct", "value": 60 }, { "stat": "attackSpeedPct", "value": 6 }],
       "procs": [],
       "note": "The mark never hears the ring." },
-    "bulwark_plate": { "name": "Bulwark Plate", "rarity": "legendary", "baseId": "plate_cuirass", "itemLevel": 10, "price": 480,
+    "bulwark_plate": { "name": "Bulwark Plate", "rarity": "legendary", "baseId": "plate_cuirass", "itemLevel": 10, "price": 480, "setId": "wall_of_the_north",
       "modifiers": [{ "stat": "armour", "value": 20 }, { "stat": "maxHp", "value": 30 }],
       "procs": [],
       "note": "The wall walks with you." },
@@ -494,7 +510,7 @@
       "modifiers": [{ "stat": "meleeDamage", "value": 14 }, { "stat": "damagePct", "value": 12 }, { "stat": "lifestealPct", "value": 5 }],
       "procs": [{ "kind": "dot", "flavor": "fire", "chancePct": 30, "dps": 16, "ms": 3000 }],
       "note": "The ground remembers where it fell." },
-    "heart_of_the_wall": { "name": "Heart of the Wall", "rarity": "legendary", "baseId": "mithril_cuirass", "itemLevel": 17, "price": 550,
+    "heart_of_the_wall": { "name": "Heart of the Wall", "rarity": "legendary", "baseId": "mithril_cuirass", "itemLevel": 17, "price": 550, "setId": "wall_of_the_north",
       "modifiers": [{ "stat": "armour", "value": 28 }, { "stat": "maxHp", "value": 60 }, { "stat": "lifestealPct", "value": 4 }],
       "procs": [],
       "note": "Stone does not tire, and neither will you." },

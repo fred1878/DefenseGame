@@ -266,8 +266,39 @@ export type AffixDef = {
   pool: AffixPool;
   /** What fires the effect; defaults to `hit` when omitted. */
   trigger: AffixTrigger;
+  /** Pseudo-set the affix belongs to; the family row holds its bonuses. */
+  family?: string;
   tiers: AffixTier[];
   effect: AffixEffect;
+};
+
+/**
+ * A bonus a family (pseudo-set) or an authored set unlocks once that many
+ * pieces are equipped. Modifiers land before the stat caps; mechanics merge
+ * like any other gear mechanic, sourced by the family / set id.
+ */
+export type SetBonus = {
+  pieces: number;
+  label?: string;
+  modifiers?: StatModifier[];
+  mechanics?: GearMechanic[];
+};
+
+/** Pseudo-set: affixes that share a `family`, counted across equipped items. */
+export type FamilyDef = {
+  id: string;
+  label: string;
+  /** Threshold bonuses, sorted by `pieces`. */
+  bonuses: SetBonus[];
+};
+
+/** Authored set: uniques that carry the same `setId`. */
+export type SetDef = {
+  id: string;
+  name: string;
+  /** Unique ids in the set; each of them carries `setId` back. */
+  members: string[];
+  bonuses: SetBonus[];
 };
 
 export type RarityDef = {
@@ -376,6 +407,8 @@ export type UniqueDef = {
   mechanics: GearMechanic[];
   /** Tap-to-use ability granted while equipped, or null. */
   active: ActiveAbilityDef | null;
+  /** Authored set this unique belongs to, if any. */
+  setId?: string;
   /** Short flavour line shown in the item detail. */
   note: string;
 };
@@ -422,6 +455,10 @@ export type GearCatalog = {
   rarities: Record<RarityId, RarityDef>;
   /** Every subtype, filled with a default row when `items.json` omits one. */
   subtypes: Record<SubtypeId, SubtypeDef>;
+  /** Affix families (pseudo-sets) and their threshold bonuses. */
+  families: Record<string, FamilyDef>;
+  /** Authored sets of uniques and their threshold bonuses. */
+  sets: Record<string, SetDef>;
   bases: Record<string, ItemBase>;
   affixes: Record<string, AffixDef>;
   uniques: Record<string, UniqueDef>;

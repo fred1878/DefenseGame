@@ -33,6 +33,7 @@ import {
   affixValueColor,
   armourReduction,
   effectivePlayerTuning,
+  equippedItems,
   gearStatsFor,
   resolveItem,
   type ResolvedItem,
@@ -52,6 +53,7 @@ import {
   type UiIconName,
 } from "../icons/uiIcons";
 import { DG_THEME } from "../theme/dgTheme";
+import { setProgressLines } from "../../gear/setBonuses";
 
 /** Name colour for potions / bombs (no rarity). */
 export const CONSUMABLE_COLOR = PALETTE_CSS.amber200;
@@ -325,6 +327,25 @@ function rolledLine(
 }
 
 /** Stat / affix / proc lines for an item, tagged with the affix that gave them. */
+/**
+ * Family / authored-set progress for the detail box: `Frostbound 2/3`, the
+ * focused item's own first. Derived from the equipped gear, never stored.
+ */
+export function setProgressDetailLines(
+  catalog: GearCatalog,
+  gear: SaveGear,
+  focus: ResolvedItem,
+): DetailLine[] {
+  return setProgressLines(catalog, equippedItems(catalog, gear), focus).map(
+    (text) => ({
+      icon: "star" as const,
+      text,
+      iconColor: DG_THEME.accentGold,
+      tag: "",
+    }),
+  );
+}
+
 export function itemDetailLines(
   catalog: GearCatalog,
   r: ResolvedItem,

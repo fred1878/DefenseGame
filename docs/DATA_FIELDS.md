@@ -417,6 +417,8 @@ Top level:
 | `uniqueChanceByRarity` | Object of percent chance per rarity that a roll becomes an authored unique (below). |
 | `uniqueChanceBySource` | Optional percent modifier per roll source (`loot`, `trader`, `blacksmith`) applied multiplicatively to those per-rarity chances (−50 halves them; a 20 % magic chance becomes 10 %), clamped to 0–100; omitted sources are unchanged. A miss keeps the rarity that was rolled (including a 100 % `uniqueChanceByRarity` tier whose unique does not fit), so the modifier changes how often a rarity is unique, never which rarity the item is. |
 | `generation` | Object of random item roll rules (below). |
+| `families` | Optional object keyed by family id: pseudo-sets counted across equipped affix `family` tags. Each row is `{ label, bonuses }` with the threshold rows below; a family referenced by an affix must exist here or boot throws. |
+| `sets` | Optional object keyed by set id: authored sets of uniques. Each row is `{ name, members, bonuses }`; `members` must be uniques that carry the same `setId` back, checked both ways at boot. |
 | `subtypes` | Optional object keyed by subtype id (`sword`, `axe`, `spear`, `hammer`, `dagger`, `greatsword`, `bow`, `crossbow`, `javelin`, `sling`, `cloth`, `leather`, `mail`, `plate`): the rules identity of weapon and armour bases, separate from the animation `style`. Missing ids fall back to a default row (id label, inferred slot, own family, no tags). |
 | `rarities` | Object keyed by `common`, `magic`, `rare`, `epic`, `legendary` (all five required). |
 | `bases` | Object keyed by base id: the item types players can own (weapons, armour, rings, trinkets). |
@@ -500,6 +502,15 @@ Each subtype (`label` and `tags` are also used here):
 | `family` | Broad family later phases group on (`blade`, `polearm`, `blunt`, `bow`, `thrown`, `light`, `medium`, `heavy`). |
 | `tags` | Playstyle tags (`fast`, `reach`, `heavy`, `cleave`, `crit`, …) that talent and spell requirements can join on. |
 
+Family and set threshold rows (`bonuses`, shared by both blocks):
+
+| Field | Meaning |
+|-------|---------|
+| `pieces` | Pieces needed to unlock this row (positive integer). Rows are sorted by it, so the first unmet one is the next unlock. |
+| `bonuses` | Array of threshold rows; each may grant `modifiers`, `mechanics` or both. |
+| `members` | Authored sets only: the unique ids in the set (each carries `setId`). |
+| `label` | Short text for what the threshold grants ("+8% frost damage"), shown in the item detail. |
+
 Weapon profiles (`melee` and `ranged`; attack speed divides the three timings):
 
 | Field | Meaning |
@@ -524,6 +535,7 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 | `types` | Array of item types this affix can roll on. |
 | `requires` | Optional extra gate `{ subtypes: [...] }`: the affix only rolls on bases whose subtype is in the list (a spear can never roll a bow affix). Omit for the current behaviour. |
 | `pool` | Optional roll pool: `stat` (default) or `mechanic`. Pools carry the per-rarity weight multipliers and caps in `generation.pools`. |
+| `family` | Optional family id (pseudo-set). Pieces are counted across equipped items whenever stats are summed, so nothing is stored in the save. |
 | `trigger` | Optional event that fires the effect: `hit` (default, weapon hits) or `kill`. A `kill` trigger must carry a kill mechanic and a `hit` trigger must not (boot rejects the mismatch). |
 | `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat, spells }`, `{ proc, … }` or `{ mechanic }`. |
 | `mechanic` | Mechanic-keyed affixes: a kind string (`thorns`, `killHeal`, `killRefund`) or a row `{ kind, … }` for `execute` (`belowPct`), `wallbond` (`rangeWu`), `flurry` (`weapon`, `maxStacks`, `durationMs`) and `momentum` (`maxStacks`, `durationMs`). The rolled value fills the magnitude: `flat`, `bonusPct`, `damagePct`, `perStackPct`, `healPct` or `ms`. |
@@ -541,6 +553,7 @@ Each unique (`name`, `price`, `modifiers` are also used here):
 | `baseId` | Base item this unique is built on (sets its type and weapon profile). |
 | `itemLevel` | Lowest roll level the unique appears at; the item keeps the rolled level (never below this). |
 | `procs` | Array of on-hit procs (see Modifiers below); empty array for none. |
+| `setId` | Optional authored set id. The unique counts as one piece of that set while equipped; the set's `members` must list it. |
 | `note` | Short flavour line shown in the item detail. |
 
 Modifiers and procs:

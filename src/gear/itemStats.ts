@@ -22,6 +22,7 @@ import {
 } from "./gearTypes";
 import { affixRollColor, isPerfectAffixRoll } from "./affixQuality";
 import { mergeMechanics, withMechanicSource } from "./gearMechanics";
+import { setTotals } from "./setBonuses";
 import { affixTierFor } from "./itemGen";
 
 export type ResolvedItem = {
@@ -332,6 +333,11 @@ export function sumItemStats(
     if (r.base.melee) stats.melee = r.base.melee;
     if (r.base.ranged) stats.ranged = r.base.ranged;
   }
+  // Families and authored sets read the equipped pieces, so their bonuses land
+  // before the caps and their mechanics merge like an item's own.
+  const setT = setTotals(catalog, items);
+  for (const m of setT.modifiers) addModifier(stats, m);
+  for (const m of setT.mechanics) rawMechanics.push(m);
   stats.mechanics = mergeMechanics(rawMechanics);
   if (bonus) {
     for (const m of bonus.modifiers) addModifier(stats, m);
