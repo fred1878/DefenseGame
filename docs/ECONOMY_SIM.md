@@ -171,10 +171,8 @@ structures.breach.structureDmgMul=2` works there too. Endless and Wave Planner
 are debug modes and are not simulated. `nights.csv` has `spentStructures`,
 `yardLevel`, `structureCount` and `structureKillPct` columns.
 
-The fixed-seed band file (`docs/sim-baselines/economy.json`) was already stale
-on `main` before this work (same drift on `origin/main`), and has no
-`fortifier` entry, so `sim:bands` reports drift and "new strategy" lines; it is
-advisory.
+The fixed-seed band file (`docs/sim-baselines/economy.json`) includes the
+`fortifier` strategy (recorded with `--runs 60 --seed 1`); other strategies' bands are unchanged by structures.
 
 ### Talents
 
