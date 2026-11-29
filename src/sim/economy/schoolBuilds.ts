@@ -18,7 +18,8 @@ import { type ElementBar, elementBar } from "./spellBars";
  * the save's items (base, rarity, item level, affix count) and its total
  * talent points, so builds stay comparable with the save they come from:
  *
- * - Gear: defensive affixes (Sturdy, Vital, of Speed), affixes already in
+ * - Gear: defensive affixes (Sturdy, Vital, of Speed), crit affixes
+ *   (Precise, of Ruin), affixes already in
  *   the school's pool (re-keyed to its spells) and uniques stay. Every
  *   other affix becomes the school's first legal pick for its
  *   position (prefix: element damage, then Arcane spell power; suffix:
@@ -71,7 +72,17 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
   },
 };
 
-export const KEPT_AFFIXES = ["sturdy", "vital", "of_speed"];
+/**
+ * Affixes a school build keeps as rolled: defence and speed, and the crit
+ * affixes (Precise, of Ruin), since a crit lands on spells as well as weapons.
+ */
+export const KEPT_AFFIXES = [
+  "sturdy",
+  "vital",
+  "of_speed",
+  "precise",
+  "of_ruin",
+];
 
 /**
  * Highest tier open at this item level. Compares `minItemLevel` rather than
