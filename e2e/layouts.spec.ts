@@ -85,14 +85,14 @@ test.describe("Fortify Sandbox layouts for the debug modes", () => {
       )
       .toBeNull();
 
-    // Wave Planner: pick the saved layout and start.
+    // Wave Planner starts with the saved layout.
     await waitForTapTargets(page, [CLINIC]);
     await tapGameButton(page, CLINIC);
     await waitForTapTargets(page, [
       "wave-planner-start",
       "wave-planner-layout",
     ]);
-    await tapGameButton(page, "wave-planner-layout"); // Current -> Layout 1
+    // No cycling: the Sandbox already picked the layout it last edited.
     writeProofArtifact(
       "sandbox-wave-planner.png",
       await page.screenshot({ type: "png" }),
