@@ -4,7 +4,47 @@ Fresh audit on `perf/render-audit` (from `origin/main` 38c38da, then merged with
 none of the files cited below changed in that merge). Measured 29 Nov 2026. **Nothing in
 the game was changed**: this branch only adds measurement tooling and this report.
 
-## TL;DR — fix order
+## Results after the fixes (`perf/fixes`, PR #404)
+
+Measured 29 Nov 2026 with the same tool (`render-audit.mjs`, 180 frames, SwiftShader WebGL
+and Canvas, 540×1200). Each build was measured one after another, with nothing else of
+ours running. Other agents shared the 8-core box (load 7–40), so treat ms as ±30 %. Draw
+calls, overdraw and shader links are exact. Builds: **main** = c1a9384, **#1** = 98f6d18,
+**#2/3/6** = 2180e9b, **#4/5** = a1f5518, **#7** = 0baf040. Raw JSON is in
+`/workspace/perf-parity/audit/r3-*` on the audit box.
+
+**Visual parity:** every build was screenshotted with `scripts/perf/visual-parity.mjs`
+(11 screens) against main. WebGL and Canvas at DPR 1, and WebGL at DPR 2 and 2.625:
+**all pixel-identical**, including the HP bars. This was rechecked after merging main
+(#405–#409, taller top bar).
+
+| # | Fix | Before → after (WebGL p50 unless noted) |
+|---|-----|------------------------------------------|
+| 1 | Talents panel repaints only when its art loads (it used to repaint on every Text texture) | step **14.6 → 3.4 ms** (update 10.7 → 0); Canvas 8.4 → 0.8 ms; final build 2.0 ms, 4× throttle **50.2 → 5.4 ms** |
+| 2/3/6 | Graphics and Shapes go to the quad batch as degenerate quads (same vertices, white texel × tint); unchanged Graphics replay last frame's triangles | draws: gear **90 → 7**, blacksmith 74 → 9, wave planner **112 → 13**, endless 65 → 11, spell sort 72 → 7, save 24 → 4, defense idle 27 → 5, campaign night 33.6 → 6, combat-40 **118 → 24**, busy night **173 → 32–46**, night won 42 → 6. Tri↔quad handler switches on a busy night: **≈147 → 1** per frame. Render: wave planner 6.6 → 3.1 ms (throttled 23.5 → 6–13), endless 2.6 → 1.5 ms (throttled 9.1 → 4–6) |
+| 4 | Gear, shop and talent panels skip the town under their opaque backdrop (cameraFilter, restored on close; the dim stays) | overdraw: gear **4.58 → 3.25×**, blacksmith 4.67 → 3.34×, talents 4.23 → 2.90×; Canvas 3.70 → 2.40×, 3.92 → 2.62×, 3.39 → 2.09×. SwiftShader sync wait didn't change measurably (gear 27 → 29 ms, within noise) |
+| 5 | Batch shader variants are linked during loading, one per frame | shader links during play: main 1 per combat-40 run (worst frame **91.8 ms**). After: **0 in all 13 scenes**, in normal and throttled runs. Worst combat-40 frame 16.3 ms |
+| 7 | Combat bands fill only a 4 px rim under their opaque frames (frame art is opaque past its outer 2 source px); the border stays | defense overdraw **−0.26×** (idle 2.42 → 2.16×, campaign 2.45 → 2.19×, night won 3.90 → 3.64×, combat-40 2.81 → 2.55×). The two batch breaks were already gone with #2 |
+
+Not changed: combat CPU step time is dominated by update (AI, A*) and stays within noise
+(combat-40 3.8 vs 4.6 ms, busy 5.4 vs 6.6 ms, with load swings between runs). Texture
+binds rise slightly (busy 219 → 234), because each multi-texture draw binds more units.
+
+**Phaser bug found and fixed on the way (latent on main):** the quad fragment shader picks a
+texture unit with `outTexDatum == float(i)` on an interpolated varying. On SwiftShader that
+compare misses for units > 0, so big batches with many textures drop pixels. This was
+reproduced on main with a 26-texture test. `src/core/render/multiTextureSelect.ts` rounds
+to the nearest unit instead. Correct pixels don't change.
+
+**Left as is:** dropping the vector border and rect under the HUD frames entirely (#7's
+first idea) changes 3,114 px, because the frame rims are partly transparent, so only the
+hidden interior was cut. Baking rounded rects into textures (#2's first idea) would
+resample them and change pixels. The replay cache and quad batching were used instead.
+The wave planner's remaining 3 ms is vertex submission for its many rounded rects.
+**#8** (BitmapText nameplates) changes how the text looks. It's on
+`perf/bitmap-nameplates`, unmerged, waiting for sign-off.
+
+## TL;DR — fix order (original audit)
 
 | # | Finding | Measured now (WebGL, p50) | What-if / estimate after fix | Risk |
 |---|---------|---------------------------|------------------------------|------|
