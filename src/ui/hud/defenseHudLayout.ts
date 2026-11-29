@@ -111,13 +111,18 @@ export type CombatChromeLayout = {
   rightCluster: ScreenRect;
 };
 
-/** Gothic `action-mode-rect` / AUTO slabs — source art is 64×64; display ~50% wider on X. */
-export const COMBAT_MODE_TOGGLE_HEIGHT_DESIGN_PX = 64;
+/**
+ * AUTO / MODE crested plates (mockup `defense-hud.html` `.tgl`): wide, short
+ * slabs over ATK; the crest is drawn above this height.
+ */
+export const COMBAT_MODE_TOGGLE_HEIGHT_DESIGN_PX = 30;
+/** Former tall-slab height; keeps the action row (gear ability) where it was. */
+const LEGACY_TOGGLE_HEIGHT_DESIGN_PX = 64;
 /**
  * 40 design px: AUTO + MEL fit side by side inside the right margin on 540-wide
  * while leaving the 4×2 spell grid its full packed width.
  */
-const DEFENSE_COMBAT_TOGGLE_WIDTH_DESIGN_PX = 40;
+const DEFENSE_COMBAT_TOGGLE_WIDTH_DESIGN_PX = 42;
 
 export const BOTTOM_HUD_STRIP_H = scaleUiY(118);
 
@@ -277,7 +282,7 @@ export function combatChromeLayout(
   const toggleW = scaleUiX(DEFENSE_COMBAT_TOGGLE_WIDTH_DESIGN_PX);
   const toggleH = scaleUiY(COMBAT_MODE_TOGGLE_HEIGHT_DESIGN_PX);
   const vGap = scaleUiY(4);
-  const hGap = scaleUiX(4);
+  const hGap = scaleUiX(2);
   const atkX =
     scene.scale.width - sideMargin - safe.right - atkRadius - clusterPullLeft;
   const stripInset = scaleUiY(6);
@@ -305,7 +310,13 @@ export function combatChromeLayout(
   const w = scene.scale.width;
   const clusterW = w - combatClusterLeft + safe.right;
   const clusterH = bottomStrip.stripH + scaleUiY(8);
-  const debugY = modeY - toggleH / 2 - vGap - scaleUiY(18);
+  const debugY =
+    btnY -
+    atkRadius -
+    vGap -
+    scaleUiY(LEGACY_TOGGLE_HEIGHT_DESIGN_PX) -
+    vGap -
+    scaleUiY(18);
   const debugX = atkX;
 
   return {

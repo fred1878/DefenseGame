@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { DEFENSE_UI_DEPTH } from "../../config/renderDepth";
-import { PALETTE, PALETTE_CSS } from "../../ui/theme/uiPalette";
+import { PALETTE_CSS } from "../../ui/theme/uiPalette";
 import type { AttackMode } from "../../config";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
@@ -40,10 +40,15 @@ import {
 import {
   createTouchButton,
   createTouchCircleButton,
-  createTouchToggleButton,
 } from "../../ui/touch/touchButton";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
 import { uiTextStyle } from "../../ui/layout/uiTextStyle";
+import {
+  attackModeValue,
+  createCombatPlateToggle,
+  PLATE_TOGGLE_COLORS,
+  type PlateToggle,
+} from "../../ui/hud/combatPlateToggle";
 import {
   createDefenseTopHud,
   defenseTopHudLayout,
@@ -86,8 +91,8 @@ export type DefenseHudBuild = {
   safe: SafeInsets;
   hudChrome: CombatHudChrome;
   attackButton: Phaser.GameObjects.Container;
-  modeToggle: ReturnType<typeof createTouchToggleButton>;
-  autoToggle: ReturnType<typeof createTouchToggleButton>;
+  modeToggle: PlateToggle;
+  autoToggle: PlateToggle;
   spellCaster: SpellCastController;
   castBar: CastBar;
   spellBar: SpellBar;
@@ -161,46 +166,47 @@ function buildDefenseHudController(
   let refreshModeToggle!: (mode: AttackMode) => void;
   let refreshAutoToggle!: () => void;
 
-  const modeToggle = createTouchToggleButton(
+  const modeToggle = createCombatPlateToggle(
     scene,
     chrome.modeX,
     chrome.modeY,
-    "MEL",
     chrome.toggleW,
     chrome.toggleH,
     () => {
       const mode = deps.player.cycleAttackMode();
       refreshModeToggle(mode);
     },
-    210,
     {
-      frameTextureKey: UI_TEXTURE.modeRect,
-      onBgTint: 0xe8d4a8,
-      offBgTint: PALETTE.white,
-      onTextColor: PALETTE_CSS.amber200,
-      offTextColor: PALETTE_CSS.parchmentDim,
+      caption: "MODE",
+      onFrame: "btnDark",
+      offFrame: "btnDark",
+      onValueColor: PLATE_TOGGLE_COLORS.gold,
+      offValueColor: PLATE_TOGGLE_COLORS.gold,
+      glowWhenOn: false,
+      depth: 210,
     },
   );
   registerUi(modeToggle.container);
 
-  const autoToggle = createTouchToggleButton(
+  const autoToggle = createCombatPlateToggle(
     scene,
     chrome.autoX,
     chrome.autoY,
-    "AUTO\nOFF",
     chrome.toggleW,
     chrome.toggleH,
     () => {
       deps.setAutoAttackEnabled(!deps.getAutoAttackEnabled());
       refreshAutoToggle();
     },
-    210,
     {
-      frameTextureKey: UI_TEXTURE.autoRect,
-      onBgTint: 0xa8d8a0,
-      offBgTint: PALETTE.white,
-      onTextColor: "#bef264",
-      offTextColor: "#a8a29e",
+      caption: "AUTO",
+      onFrame: "btnGreen",
+      // Mockup `.tgl` (off) uses the plain stone `da-btn` plate, no crest.
+      offFrame: "btn",
+      onValueColor: PLATE_TOGGLE_COLORS.on,
+      offValueColor: PLATE_TOGGLE_COLORS.value,
+      glowWhenOn: true,
+      depth: 210,
     },
   );
   registerUi(autoToggle.container);
@@ -372,16 +378,14 @@ function buildDefenseHudController(
   });
 
   refreshModeToggle = (mode: AttackMode) => {
-    const label =
-      mode === "melee" ? "MEL" : mode === "ranged" ? "RNG" : "A.COM";
-    modeToggle.setLabel(label);
+    modeToggle.setLabel(attackModeValue(mode));
     modeToggle.setOn(mode === "ranged" || mode === "auto");
   };
 
   refreshAutoToggle = () => {
     const on = deps.getAutoAttackEnabled();
     autoToggle.setOn(on);
-    autoToggle.setLabel(on ? "AUTO\nON" : "AUTO\nOFF");
+    autoToggle.setLabel(on ? "ON" : "OFF");
   };
 
   const setHudChromeVisible = (visible: boolean) => {
