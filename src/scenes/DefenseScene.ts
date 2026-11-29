@@ -564,6 +564,8 @@ export class DefenseScene extends Phaser.Scene {
       infiniteHp: this.run.endlessInfiniteHp,
       spawnPlanComplete: this.run.spawnPlanComplete,
       livingEnemies: living,
+      winHold: this.run.winHold,
+      deltaMs: delta,
       onEndlessEnd: (reason) => this.endEndlessRun(reason),
       onNightEnd: (won, lossReason) => this.endNight(won, lossReason),
     });

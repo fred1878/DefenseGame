@@ -43,6 +43,19 @@ describe("evaluateNightEnd", () => {
     });
   });
 
+  it("clearing the wave wins even when a hit lands the same frame", () => {
+    expect(
+      evaluateNightEnd({ ...base, playerHp: 0, livingEnemies: 0 }),
+    ).toEqual({ won: true });
+  });
+
+  it("still loses on a wall break as the wave clears", () => {
+    expect(evaluateNightEnd({ ...base, wallHp: 0, livingEnemies: 0 })).toEqual({
+      won: false,
+      lossReason: "wall",
+    });
+  });
+
   it("no end while enemies remain", () => {
     expect(evaluateNightEnd(base)).toBe(false);
   });
