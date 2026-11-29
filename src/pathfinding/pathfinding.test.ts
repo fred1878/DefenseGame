@@ -11,11 +11,29 @@ import {
   cellBlocked,
   cellSolidBlocked,
   cellToWorldCenter,
+  navScratch,
   nearestWalkable,
+  resetNavScratch,
   worldToCell,
 } from "./grid";
 import { findPath } from "./astar";
 import { hasLineOfSight } from "./los";
+
+describe("nav scratch", () => {
+  it("restarts the call stamp when the 32-bit counter wraps", () => {
+    const grid = buildNavGrid([], DEFENSE_MAP.cellSize);
+    const s = navScratch(grid);
+    s.stamp = 0xffffffff;
+    s.peerBlocked[0] = 7;
+    s.nodeStamp[0] = 7;
+
+    resetNavScratch(s);
+
+    expect(s.stamp).toBe(1);
+    expect(s.peerBlocked[0]).toBe(0);
+    expect(s.nodeStamp[0]).toBe(0);
+  });
+});
 
 describe("nav grid", () => {
   it("uses static obstacle nav clearance from data", () => {
@@ -157,6 +175,60 @@ describe("A*", () => {
     const result = findPath(grid, 5, 5, 25, 25);
     expect(result.reachedGoal).toBe(false);
     expect(result.path.length).toBe(1);
+  });
+
+  it("returns to the goal after relocating a cell blocked by the crowd", () => {
+    const grid = buildNavGrid(
+      [],
+      DEFENSE_MAP.cellSize,
+      maxNavObstacleClearancePx(),
+    );
+    const start = cellToWorldCenter(grid, 2, 10);
+    const goal = cellToWorldCenter(grid, 18, 10);
+    const mid = cellToWorldCenter(grid, 10, 10);
+    // A wall of peers across the direct corridor: the path has to go around it.
+    const peers = Array.from({ length: 9 }, (_, i) => ({
+      x: mid.x,
+      y: mid.y + (i - 4) * 24,
+      clearancePx: 20,
+    }));
+    const result = findPath(grid, start.x, start.y, goal.x, goal.y, peers, 20);
+    expect(result.reachedGoal).toBe(true);
+    expect(result.path.length).toBeGreaterThan(1);
+    expect(
+      result.path.some((p) => Math.hypot(p.x - mid.x, p.y - mid.y) < 8),
+    ).toBe(false);
+  });
+
+  it("ignores peers when the agent clearance is zero", () => {
+    const grid = buildNavGrid(
+      [],
+      DEFENSE_MAP.cellSize,
+      maxNavObstacleClearancePx(),
+    );
+    const mid = cellToWorldCenter(grid, 10, 10);
+    const peers = [{ x: mid.x, y: mid.y, clearancePx: 40 }];
+    const withoutPeers = findPath(grid, mid.x - 80, mid.y, mid.x + 80, mid.y);
+    const zeroClearance = findPath(
+      grid,
+      mid.x - 80,
+      mid.y,
+      mid.x + 80,
+      mid.y,
+      peers,
+      0,
+    );
+    expect(zeroClearance.path).toEqual(withoutPeers.path);
+    const zeroRadiusPeer = findPath(
+      grid,
+      mid.x - 80,
+      mid.y,
+      mid.x + 80,
+      mid.y,
+      [{ x: mid.x, y: mid.y, clearancePx: 0 }],
+      20,
+    );
+    expect(zeroRadiusPeer.path).toEqual(withoutPeers.path);
   });
 
   it("finds a route around spread obstacles to the north wall", () => {

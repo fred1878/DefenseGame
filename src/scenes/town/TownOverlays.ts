@@ -27,8 +27,10 @@ import { TalentPanel } from "../../ui/panels/TalentPanel";
 import type { ScreenRect } from "../../ui/layout/screenLayout";
 import {
   isEndlessModeSetupActive,
+  isFortifyActive,
   isWavePlannerSetupActive,
   openEndlessModeSetupScene,
+  openFortifyScene,
   openWavePlannerSetupScene,
 } from "./townSetupSceneLifecycle";
 import { getDataStore } from "../../core/registryKeys";
@@ -41,9 +43,15 @@ export type TownOverlaysHost = {
   onStartEndless(selections: EndlessRunSelection[], infiniteHp: boolean): void;
   onStartWavePlanner(groups: WaveGroup[]): void;
   /** Persist the slot and restart Town with the loaded save. */
-  onLoadSaveSlot(save: SaveGame): void;
+  onLoadSaveSlot(save: SaveGame, slotIndex: number): void;
+  /** Write a fresh save into the slot and restart Town on it. */
+  onStartNewSaveSlot(slotIndex: number): void;
   /** Persist gear / gold / talent changes from the Gear and Talents panels. */
   onGearChanged(save: SaveGame): void;
+  /** Persist a Fortify change (layout, gold, Yard level). */
+  onFortifyChanged(save: SaveGame): void;
+  /** Fortify closed: refresh Town from the (possibly changed) save. */
+  onFortifyClosed(): void;
 };
 
 /**
@@ -92,6 +100,17 @@ export class TownOverlays {
     if (isWavePlannerSetupActive(this.scene.game)) return;
     openWavePlannerSetupScene(this.scene, {
       onStart: (groups) => this.host.onStartWavePlanner(groups),
+      onEditLayout: () => this.openFortify(true),
+    });
+  }
+
+  openFortify(startInSandbox = false): void {
+    if (isFortifyActive(this.scene.game)) return;
+    openFortifyScene(this.scene, {
+      startInSandbox,
+      getSave: () => this.host.getSave(),
+      onSaveChanged: (save) => this.host.onFortifyChanged(save),
+      onClose: () => this.host.onFortifyClosed(),
     });
   }
 
@@ -100,9 +119,13 @@ export class TownOverlays {
     this.saveMenuPanel = new SaveMenuPanel(
       this.scene,
       () => this.host.getSave(),
-      (save) => {
+      (save, slotIndex) => {
         this.saveMenuPanel = null;
-        this.host.onLoadSaveSlot(save);
+        this.host.onLoadSaveSlot(save, slotIndex);
+      },
+      (slotIndex) => {
+        this.saveMenuPanel = null;
+        this.host.onStartNewSaveSlot(slotIndex);
       },
       () => {
         this.saveMenuPanel = null;
@@ -162,6 +185,7 @@ export class TownOverlays {
     openEndlessModeSetupScene(this.scene, {
       onStart: (selections, infiniteHp) =>
         this.host.onStartEndless(selections, infiniteHp),
+      onEditLayout: () => this.openFortify(true),
     });
   }
 

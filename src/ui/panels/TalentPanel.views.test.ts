@@ -1,0 +1,287 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createNewSave } from "../../core/save/GameState";
+import type { SaveGame } from "../../core/save/saveTypes";
+import { DEBUG_INFINITE_TALENT_POINTS_KEY } from "../../debug/debugEconomy";
+import { fakeEventData, fakePointer } from "../../test/fakeInput";
+import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import { talentFixture } from "../../test/talentFixture";
+import { getTalentCatalog } from "../../talents/talentCatalog";
+import { effectLines } from "../../talents/talentText";
+import { attunementThreshold } from "../../talents/talentLogic";
+import type { TalentCatalog } from "../../talents/talentTypes";
+import { TalentPanel } from "./TalentPanel";
+
+type Internals = {
+  learnBtn: { container: FakeGameObject };
+  statusText: FakeGameObject;
+  selectNode(id: string): void;
+  toggleView(): void;
+};
+
+function textOf(t: FakeGameObject): string {
+  return String(t.last("setText")?.[0] ?? t.args[2] ?? "");
+}
+
+function openPanel(
+  init: Partial<SaveGame> = {},
+  opts: {
+    catalog?: TalentCatalog;
+    registry?: Record<string, unknown>;
+  } = {},
+) {
+  let save: SaveGame = {
+    ...createNewSave(),
+    talents: { ranks: {}, earned: 4 },
+    gold: 100,
+    ...init,
+  };
+  const scene = fakeScene({ textures: [] });
+  Object.assign(scene.textures, {
+    addBase64: () => undefined,
+    on: () => undefined,
+    off: () => undefined,
+  });
+  for (const [k, v] of Object.entries(opts.registry ?? {})) {
+    scene.registry.set(k, v);
+  }
+  const onChange = vi.fn((next: SaveGame) => {
+    save = next;
+  });
+  const panel = new TalentPanel(
+    asScene(scene),
+    () => save,
+    onChange,
+    vi.fn(),
+    opts.catalog ?? talentFixture(),
+  );
+  const ui = panel as unknown as Internals;
+  /** Press and release on one of the panel's own tap targets. */
+  const tapTarget = (key: string) => {
+    const t = panel.e2eTapTargets()[key];
+    if (!t) throw new Error(`no tap target ${key}`);
+    scene.input.emit("pointerdown", fakePointer(t.x, t.y, 1));
+    scene.input.emit("pointerup", fakePointer(t.x, t.y, 1));
+  };
+  /** Tap a button container (pointer down on it, release over it). */
+  const tapButton = (c: FakeGameObject) => {
+    c.emit("pointerdown", fakePointer(0, 0, 1), 0, 0, fakeEventData());
+    scene.input.hitTestPointer.mockReturnValueOnce([c]);
+    scene.input.emit("pointerup", fakePointer(0, 0, 1));
+  };
+  /** Every text still on screen. */
+  const texts = () =>
+    scene
+      .made("text")
+      .filter((t) => !t.destroyed)
+      .map(textOf);
+  return {
+    panel,
+    ui,
+    scene,
+    tapTarget,
+    tapButton,
+    texts,
+    onChange,
+    save: () => save,
+  };
+}
+
+describe("TalentPanel views", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("reopens on the tree it was last left on", () => {
+    const p = openPanel({}, { registry: { talentTreeId: "b" } });
+    expect(p.panel.selectedTree()).toBe("b");
+    expect(p.panel.selectedTalentId()).toBe("b1");
+  });
+
+  it("skips a remembered tree that has no nodes yet", () => {
+    const catalog = structuredClone(talentFixture());
+    catalog.trees.find((t) => t.id === "b")!.nodes = [];
+    const p = openPanel({}, { catalog, registry: { talentTreeId: "b" } });
+    expect(p.panel.selectedTree()).toBe("a");
+  });
+
+  it("opens on the first node when no node sits in station I", () => {
+    const catalog = structuredClone(talentFixture());
+    const a = catalog.trees.find((t) => t.id === "a")!;
+    a.nodes = a.nodes.filter((n) => n.station !== 1);
+    const p = openPanel({}, { catalog });
+    expect(p.panel.selectedTalentId()).toBe(a.nodes[0]!.id);
+  });
+
+  it("says no vigils are left when learning with none to spend", () => {
+    const p = openPanel({ talents: { ranks: { a1: 1 }, earned: 1 } });
+    p.ui.selectNode("b1");
+    p.tapButton(p.ui.learnBtn.container);
+    expect(textOf(p.ui.statusText)).toBe("No vigils left — win a night");
+    expect(p.onChange).not.toHaveBeenCalled();
+  });
+
+  it("shows unlimited vigils under the debug cheat", () => {
+    const p = openPanel(
+      { talents: { ranks: {}, earned: 0 } },
+      { registry: { [DEBUG_INFINITE_TALENT_POINTS_KEY]: true } },
+    );
+    expect(p.texts()).toContain("✦ ∞ LEFT");
+    expect(p.texts()).toContain("∞ VIGILS REMAINING");
+    p.tapButton(p.ui.learnBtn.container);
+    expect(p.save().talents.ranks.a1).toBe(1);
+  });
+
+  it("selecting a chained node names the parent it still needs", () => {
+    const p = openPanel({ talents: { ranks: { b1: 1, b2: 1 }, earned: 4 } });
+    p.ui.selectNode("a2x");
+    expect(textOf(p.ui.statusText)).toBe("Needs A One");
+  });
+
+  it("a node with no effect lines shows its description once", () => {
+    const p = openPanel({ talents: { ranks: {}, earned: 4 } });
+    p.tapTarget("talents-tree-b");
+    p.ui.selectNode("b2");
+    expect(p.texts().filter((t) => t === "No chain listed.")).toHaveLength(1);
+  });
+
+  it("prints every effect line of a five-bonus capstone", () => {
+    const catalog = getTalentCatalog();
+    const node = catalog.trees
+      .find((t) => t.id === "destruction")!
+      .nodes.find((n) => n.id === "master_artificer")!;
+    const p = openPanel(
+      { talents: { ranks: {}, earned: 40 } },
+      { catalog, registry: { talentTreeId: "destruction" } },
+    );
+    p.ui.selectNode(node.id);
+    for (const line of effectLines(node.perRank)) {
+      expect(p.texts()).toContain(line);
+    }
+  });
+
+  it("draws icon-only tree chips and names the tree in the strip", () => {
+    const p = openPanel();
+    expect(p.texts()).not.toContain("Alpha");
+    expect(p.texts()).toContain("ALPHA · 0 SPENT");
+  });
+
+  it("learns a rank when the same node is tapped twice", () => {
+    const p = openPanel({ talents: { ranks: {}, earned: 4 } });
+    const node = p.panel.e2eTapTargets()["talents-node-a1"]!;
+    const tapOnce = () => {
+      p.scene.input.emit("pointerdown", fakePointer(node.x, node.y, 3));
+      p.scene.input.emit("pointerup", fakePointer(node.x, node.y, 3));
+    };
+    tapOnce();
+    expect(p.save().talents.ranks.a1).toBeUndefined();
+    tapOnce();
+    expect(p.save().talents.ranks.a1).toBe(1);
+    expect(p.onChange).toHaveBeenCalledOnce();
+  });
+
+  it("a pact card shows the next rank and how far each tree is", () => {
+    const p = openPanel({ talents: { ranks: { a1: 1, b1: 1 }, earned: 4 } });
+    p.ui.toggleView();
+    p.tapTarget("talents-pact-p1");
+    expect(p.texts()).toContain("R2 · 2 EACH · 1 + 1 TO GO");
+    expect(p.texts()).toContain("RANK 2 PAYS");
+    for (const line of effectLines(talentFixture().pacts[0]!.ranks[1]!)) {
+      expect(p.texts()).toContain(line);
+    }
+  });
+
+  it("the pact web: tap a gem, read its rank, and jump to a tree", () => {
+    const p = openPanel({
+      talents: { ranks: { a1: 1, b1: 1 }, earned: 4 },
+    });
+    p.tapTarget("talents-nav");
+    expect(p.panel.viewName()).toBe("pacts");
+    expect(p.texts()).toContain("TREES");
+    p.tapTarget("talents-pact-p1");
+    expect(p.texts()).toContain("RANK 1 / 3");
+    expect(p.texts()).toContain("1 EARNED");
+    // A tree dot on the ring opens that tree.
+    p.tapTarget("talents-dot-b");
+    expect(p.panel.viewName()).toBe("tree");
+    expect(p.panel.selectedTree()).toBe("b");
+    expect(p.panel.selectedTalentId()).toBe("b1");
+  });
+
+  it("an unearned pact reads NO RANK YET", () => {
+    const p = openPanel({ talents: { ranks: { a1: 1 }, earned: 4 } });
+    p.ui.toggleView();
+    expect(p.texts()).toContain("NO RANK YET");
+    expect(p.texts()).toContain("0 EARNED");
+  });
+
+  it("the pact web without any pacts asks for a gem", () => {
+    const catalog = structuredClone(talentFixture());
+    catalog.pacts = [];
+    const p = openPanel({}, { catalog });
+    p.ui.toggleView();
+    expect(p.texts()).toContain("Tap a gem to read its pact.");
+  });
+
+  it("draws the shipped trees deep into a build", () => {
+    const catalog = getTalentCatalog();
+    const blade = catalog.trees.find((t) => t.id === "blade")!;
+    // Every Blade node maxed (the capstones too) plus a little Destruction.
+    const ranks: Record<string, number> = {};
+    for (const n of blade.nodes) ranks[n.id] = n.maxRank;
+    ranks.kindling = 3;
+    const p = openPanel(
+      { talents: { ranks, earned: 200 } },
+      { catalog, registry: { talentTreeId: "blade" } },
+    );
+    const capstone = blade.nodes.find(
+      (n) => n.station === catalog.config.rowGates.length,
+    )!;
+    p.ui.selectNode(capstone.id);
+    // The attunement box explains every tier instead of the card's old line.
+    expect(p.texts()).toContain("Attunement");
+    expect(p.texts()).toContain(
+      `III · ${attunementThreshold(catalog, 3)} VIGILS`,
+    );
+    p.ui.toggleView();
+    expect(p.panel.viewName()).toBe("pacts");
+    for (const pact of catalog.pacts) {
+      const key = `talents-pact-${pact.id}`;
+      if (p.panel.e2eTapTargets()[key]) p.tapTarget(key);
+    }
+    expect(p.texts().some((t) => t.startsWith("RANK "))).toBe(true);
+  });
+
+  it("a capstone with an unmet attunement gate names the tier it needs", () => {
+    // Cap 8 puts the tiers at 2 / 4 / 6; two ranks open station III and reach
+    // attunement I only, so the capstone asks for attunement II.
+    const catalog = structuredClone(talentFixture());
+    catalog.config.treeCap = 8;
+    catalog.config.rowGates = [0, 2, 2];
+    const p = openPanel(
+      { talents: { ranks: { a1: 2 }, earned: 4 } },
+      { catalog, registry: { talentTreeId: "a" } },
+    );
+    p.ui.selectNode("a3");
+    expect(p.texts()).toContain("Attunement II needed");
+  });
+
+  it("the attunement box lists every tier's cost and its bonus", () => {
+    const p = openPanel({ talents: { ranks: {}, earned: 4 } });
+    // Fixture Alpha caps at 4: tiers land at 1, 2 and 3 vigils, and the bar
+    // ends at the last tier rather than the tree cap.
+    expect(p.texts()).toContain("0 / 3 VIGILS");
+    expect(p.texts()).toEqual(
+      expect.arrayContaining([
+        "I · 1 VIGIL",
+        "II · 2 VIGILS",
+        "III · 3 VIGILS",
+      ]),
+    );
+    // Each tier's bonus sits under its chevron, so nothing needs opening.
+    expect(p.texts()).toEqual(
+      expect.arrayContaining(["+2 Armour", "+4 Max HP", "+3% Weapon damage"]),
+    );
+    expect(p.texts()).not.toContain("1 TO GO");
+    expect(p.panel.e2eTapTargets()["talents-attune-1"]).toBeUndefined();
+  });
+});

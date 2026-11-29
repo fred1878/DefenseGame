@@ -70,7 +70,7 @@ describe("consumables", () => {
     expect(fire.baseDamage).toBe(60);
     expect(fire.onHit).toEqual({ dotDps: 5, dotMs: 3000 });
     const frost = bombBlastSpellDef(items.frost_bomb!)!;
-    expect(frost.onHit).toEqual({ slowPct: 45, slowMs: 2500 });
+    expect(frost.onHit).toEqual({ slowPct: 0.45, slowMs: 2500 });
     expect(bombBlastSpellDef(items.thunder_bomb!)!.onHit).toEqual({
       stunMs: 800,
     });

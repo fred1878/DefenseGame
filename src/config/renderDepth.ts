@@ -6,6 +6,7 @@
  * | -10 | ground |
  * | -9 | ground decor |
  * | 1–2 | obstacle colliders (invisible gameplay blockers) |
+ * | 2 | floor structures (traps, tar pits) |
  * | 3 | obstacleBlock + floor AoE telegraphs (arrow rain, spell windup) |
  * | 4 | player sprite + spell ground windup |
  * | 5 | enemy sprites |
@@ -21,6 +22,10 @@ export const DEFENSE_RENDER_DEPTH = {
   /** Cosmetic obstacle art — above player/enemy sprites, below projectiles. */
   obstacleRock: 6,
   obstacleBlock: 3,
+  /** Solid structures (palisades, turrets): same layer as rocks. */
+  structure: 6,
+  /** Floor structures (traps, tar): under entities. */
+  structureFloor: 2,
   floorTelegraph: 3,
   spellGroundTelegraph: 4,
   player: 4,

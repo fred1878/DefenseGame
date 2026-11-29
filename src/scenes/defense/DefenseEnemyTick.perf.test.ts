@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createDefenseTickHarness } from "../../test/defenseTickHarness";
+import {
+  createDefenseTickHarness,
+  sealedStructureRects,
+} from "../../test/defenseTickHarness";
 
 /**
  * Enemy-loop cost per simulated frame. Opt-in: `npm run perf` (PERF=1).
@@ -8,8 +11,12 @@ import { createDefenseTickHarness } from "../../test/defenseTickHarness";
  */
 const enabled = process.env.PERF === "1";
 
-function msPerFrame(count: number, frames: number): number {
-  const harness = createDefenseTickHarness(count, 3);
+function msPerFrame(count: number, frames: number, structures = 0): number {
+  const harness = createDefenseTickHarness(
+    count,
+    3,
+    structures > 0 ? sealedStructureRects(structures) : undefined,
+  );
   // Warm up so enemies have spread out, picked targets and JIT has settled.
   for (let i = 0; i < 120; i++) harness.step(16);
   const samples: number[] = [];
@@ -32,5 +39,14 @@ describe.skipIf(!enabled)("tickDefenseEnemies perf", () => {
       `\nenemy-tick perf (ms/frame): ${JSON.stringify(rows)}\n`,
     );
     for (const r of rows) expect(r.msPerFrame).toBeGreaterThan(0);
+  }, 300_000);
+
+  it("reports the cost of breach pathing with a sealed field (113 enemies, 20 structures)", () => {
+    const plain = Number(msPerFrame(113, 120).toFixed(4));
+    const sealed = Number(msPerFrame(113, 120, 20).toFixed(4));
+    process.stdout.write(
+      `\nbreach perf (ms/frame, 113 enemies): ${JSON.stringify({ plain, sealed20: sealed })}\n`,
+    );
+    expect(sealed).toBeGreaterThan(0);
   }, 300_000);
 });

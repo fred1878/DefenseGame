@@ -15,7 +15,15 @@ import {
   createRangedHybridCombatState,
   createStationaryRangedCombatState,
 } from "../entities/enemyRanged/types";
-import { buildNavGrid } from "../pathfinding/grid";
+import { buildNavGrid, type NavStructureRect } from "../pathfinding/grid";
+import {
+  createNavBreach,
+  enemyWallCycleMs,
+  resolveEnemyBreachInfo,
+  type EnemyBreachInfo,
+} from "../structures/breach";
+import { getStructuresConfig } from "../structures/structuresConfig";
+import type { BreachStructuresView } from "../scenes/defense/DefenseEnemyBreach";
 import { tickDefenseEnemies } from "../scenes/defense/DefenseEnemyTick";
 import { asScene, fakeScene } from "./fakeScene";
 import { mockEnemyInstance } from "./testEnemyInstance";
@@ -79,8 +87,33 @@ function movableSprite(
   return sprite;
 }
 
+/** Rows of 64 px footprints across the field at y = 0, 64, ... (`count` rects in total). */
+export function sealedStructureRects(count: number): NavStructureRect[] {
+  const rects: NavStructureRect[] = [];
+  const perRow = 9;
+  for (let i = 0; i < count; i++) {
+    rects.push({
+      x: -288 + 32 + (i % perRow) * 64,
+      y: Math.floor(i / perRow) * 64,
+      w: 64,
+      h: 64,
+    });
+  }
+  return rects;
+}
+
+export type HarnessStructure = {
+  uid: string;
+  rect: NavStructureRect;
+  alive: boolean;
+  hp: number;
+  hpMax: number;
+};
+
 export type DefenseTickHarness = {
   enemies: EnemyInstance[];
+  /** Headless structures when the harness was built with `structureRects`. */
+  structures: HarnessStructure[];
   step: (deltaMs: number) => void;
   digest: () => string;
   state: {
@@ -100,6 +133,7 @@ export type DefenseTickHarness = {
 export function createDefenseTickHarness(
   enemyCount: number,
   seed = 1,
+  structureRects?: readonly NavStructureRect[],
 ): DefenseTickHarness {
   const random = createRng(seed);
   const scene = fakeScene();
@@ -111,6 +145,8 @@ export function createDefenseTickHarness(
     [],
     DEFENSE_MAP.cellSize,
     maxNavObstacleClearancePx(),
+    undefined,
+    structureRects,
   );
   const enemies: EnemyInstance[] = [];
   for (let i = 0; i < enemyCount; i++) {
@@ -156,6 +192,73 @@ export function createDefenseTickHarness(
     enemyProjectiles: [] as EnemyProjectile[],
     player,
   };
+  const structures: HarnessStructure[] = (structureRects ?? []).map(
+    (rect, i) => ({
+      uid: `s${i}`,
+      rect,
+      alive: true,
+      hp: getStructuresConfig().breach.referenceHp,
+      hpMax: getStructuresConfig().breach.referenceHp,
+    }),
+  );
+  const breachCfg = getStructuresConfig().breach;
+  const infoByDef = new Map<string, EnemyBreachInfo>();
+  const rawEnemies = JSON.parse(
+    readFileSync(path.join(process.cwd(), "public/data/enemies.json"), "utf8"),
+  ) as Record<
+    string,
+    { breachDetourCells?: number; structureDamageMul?: number }
+  >;
+  for (const e of enemies) {
+    infoByDef.set(
+      e.defId,
+      resolveEnemyBreachInfo(
+        {
+          detourCells: rawEnemies[e.defId]?.breachDetourCells,
+          wallDamage: e.combatTuning.wall.damage,
+          damageMul: rawEnemies[e.defId]?.structureDamageMul,
+          cycleMs: enemyWallCycleMs(e.combatTuning),
+        },
+        breachCfg,
+      ),
+    );
+  }
+  let attackers = structures.map(() => 0);
+  let attackersNext = structures.map(() => 0);
+  const field = createNavBreach({
+    cfg: breachCfg,
+    structures,
+    attackersDps: () => attackers,
+    infoFor: (defId) => infoByDef.get(defId)!,
+  });
+  if (structures.length > 0) navGrid.breach = field;
+  const view: BreachStructuresView | null =
+    structures.length === 0
+      ? null
+      : {
+          solids: structures,
+          get: (uid) => structures.find((x) => x.uid === uid),
+          breachInfo: (defId) => infoByDef.get(defId)!,
+          beginTick: () => attackersNext.fill(0),
+          noteAttacker: (uid, dps) => {
+            const i = structures.findIndex((x) => x.uid === uid);
+            if (i >= 0) attackersNext[i]! += dps;
+          },
+          endTick: () => {
+            const prev = attackers;
+            attackers = attackersNext;
+            attackersNext = prev;
+            field.invalidate();
+          },
+          damage: (uid, amount) => {
+            const st = structures.find((x) => x.uid === uid);
+            if (!st?.alive) return false;
+            st.hp = Math.max(0, st.hp - amount);
+            if (st.hp <= 0) st.alive = false;
+            field.invalidate();
+            return !st.alive;
+          },
+        };
   const status = new EnemySpellStatusMap();
   const enemyPathGoals = new Map();
   let serial = 0;
@@ -166,6 +269,7 @@ export function createDefenseTickHarness(
         scene: asScene(scene),
         registry: asScene(scene).registry,
         navGrid,
+        structures: view,
         enemies,
         enemyProjectiles: state.enemyProjectiles,
         enemySpellStatus: status,
@@ -204,7 +308,7 @@ export function createDefenseTickHarness(
     );
     return createHash("sha1").update(rows.join("\n")).digest("hex");
   };
-  return { enemies, step, digest, state };
+  return { enemies, structures, step, digest, state };
 }
 
 /** Hash of the shipped JSON the harness depends on (golden snapshots are keyed by it). */

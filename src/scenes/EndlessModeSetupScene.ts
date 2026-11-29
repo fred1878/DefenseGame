@@ -38,6 +38,11 @@ export class EndlessModeSetupScene extends TownRosterSetupScene<
               this.startRun(() => launch.onStart(selections, infiniteHp));
             },
             () => this.dismissPanel(),
+            () => {
+              const launch = this.launchData;
+              this.dismissPanel();
+              launch.onEditLayout?.();
+            },
           ),
       );
     };

@@ -75,6 +75,11 @@ export class SpellCastController {
     return this.cooldownRemainingMs.get(spellId) ?? 0;
   }
 
+  /** Stutter: every spell is ready again. */
+  resetCooldowns(): void {
+    this.cooldownRemainingMs.clear();
+  }
+
   tickCooldowns(deltaMs: number): void {
     for (const [id, ms] of this.cooldownRemainingMs) {
       const next = Math.max(0, ms - deltaMs);

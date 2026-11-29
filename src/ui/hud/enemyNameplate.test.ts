@@ -30,6 +30,8 @@ function mockPlate(): EnemyNameplate {
     barH: 4,
     barY: 3,
     dying: false,
+    lastRatio: -1,
+    lastHpLabel: "",
   };
 }
 
@@ -103,6 +105,53 @@ describe("updateEnemyNameplate leftover branches", () => {
     updateEnemyNameplate(plate, 3, 4, 32, damageable);
     expect(plate.hpText.setText).toHaveBeenCalledWith("0/10");
     expect(plate.barGfx.fillRect).toHaveBeenCalledTimes(1);
+  });
+
+  it("repaints only when the HP ratio or label changes", () => {
+    const plate = mockPlate();
+    const at = (hp: number) => ({
+      id: "e1",
+      hp,
+      maxHp: 10,
+      alive: true,
+      team: "enemy" as const,
+    });
+
+    updateEnemyNameplate(plate, 1, 2, 32, at(5));
+    expect(plate.hpText.setText).toHaveBeenCalledTimes(1);
+    const painted = vi.mocked(plate.barGfx.fillRect).mock.calls.length;
+    expect(painted).toBeGreaterThan(1);
+
+    // Same HP next frame: the plate still tracks the sprite, no repaint.
+    updateEnemyNameplate(plate, 3, 4, 32, at(5));
+    expect(plate.container.setPosition).toHaveBeenLastCalledWith(
+      3,
+      expect.any(Number),
+    );
+    expect(plate.hpText.setText).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(plate.barGfx.clear)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(plate.barGfx.fillRect).mock.calls.length).toBe(painted);
+
+    updateEnemyNameplate(plate, 3, 4, 32, at(4));
+    expect(plate.hpText.setText).toHaveBeenLastCalledWith("4/10");
+    expect(vi.mocked(plate.barGfx.clear)).toHaveBeenCalledTimes(2);
+  });
+
+  it("repaints after a pooled respawn with the same HP", () => {
+    const plate = mockPlate();
+    const at = (hp: number) => ({
+      id: "e1",
+      hp,
+      maxHp: 10,
+      alive: true,
+      team: "enemy" as const,
+    });
+
+    updateEnemyNameplate(plate, 1, 2, 32, at(10));
+    const before = vi.mocked(plate.barGfx.clear).mock.calls.length;
+    prepareEnemyNameplateForRespawn(plate, mockScene());
+    updateEnemyNameplate(plate, 1, 2, 32, at(10));
+    expect(vi.mocked(plate.barGfx.clear).mock.calls.length).toBe(before + 1);
   });
 
   it("recycles nothing when the plate is missing or already dying", () => {

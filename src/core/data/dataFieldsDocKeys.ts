@@ -29,6 +29,7 @@ export const TOWN_BUILDINGS_DOC_KEYS = [
   "opensSpellBar",
   "opensEndlessMode",
   "opensWavePlanner",
+  "opensFortify",
   "opensSaveMenu",
   "opensShop",
 ] as const;
@@ -53,6 +54,7 @@ export const SHIPPED_DATA_JSON_FILES = [
   "loot.json",
   "consumables.json",
   "shops.json",
+  "structures.json",
   "talents.json",
   "player.json",
   "spell_input.json",

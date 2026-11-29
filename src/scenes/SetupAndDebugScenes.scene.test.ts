@@ -2,13 +2,17 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type Phaser from "phaser";
 import type { TownScene } from "./TownScene";
 import type { EndlessModeSetupScene } from "./EndlessModeSetupScene";
+import type { FortifyScene } from "./FortifyScene";
 import type { WavePlannerSetupScene } from "./WavePlannerSetupScene";
 import {
   createDefenseSceneE2eHost,
   type DefenseSceneE2eHost,
 } from "./defense/DefenseSceneE2EHost";
 import { registerDefenseSceneE2eHostFactory } from "./defense/defenseSceneE2eHook";
-import { getDataStore } from "../core/registryKeys";
+import { getDataStore, peekSave, setSave } from "../core/registryKeys";
+import { readLayoutPick } from "../core/defenseLayoutPick";
+import { createLayout } from "../structures/layouts";
+import { getStructuresConfig } from "../structures/structuresConfig";
 import { isTownReachableReady } from "./loading/GameAssetLoader";
 import { setShowTouchInput, showHitboxes } from "../debug/DebugState";
 import { interactiveObjectScreenRect } from "../ui/touch/touchButton";
@@ -179,8 +183,79 @@ describe("Setup scenes + DebugMenu (real Phaser)", () => {
     expect(h().game.scene.isActive(PLANNER)).toBe(false);
   });
 
+  it("the layout picker on the wave planner cycles Current -> saved layouts -> Current", async () => {
+    const save = peekSave(town.registry)!;
+    const cfg = getStructuresConfig();
+    const made = createLayout(
+      cfg,
+      { ...save, buildings: { ...save.buildings, yard: 1 } },
+      "Maze",
+      [],
+    );
+    setSave(town.registry, made.save);
+    tapTown(h(), town, "town-building-town_special_plague_clinic");
+    const setup = await waitForScene<WavePlannerSetupScene>(h(), PLANNER);
+    const tapPicker = () => {
+      const t = setup.e2eGetUiTapTargets()["wave-planner-layout"];
+      if (!t) throw new Error("no layout picker");
+      h().tap(t.x, t.y);
+      h().step(1);
+    };
+    tapPicker();
+    expect(readLayoutPick(town.registry, peekSave(town.registry))).toEqual({
+      kind: "saved",
+      id: made.save.defense.layouts[0]?.id,
+    });
+    tapPicker();
+    expect(readLayoutPick(town.registry, peekSave(town.registry))).toEqual({
+      kind: "base",
+    });
+    const close = setup.e2eGetUiTapTargets()["wave-planner-close"];
+    if (!close) throw new Error("no wave-planner-close");
+    h().tap(close.x, close.y);
+    h().step(3);
+    setSave(town.registry, save);
+  });
+
+  it("the Edit button on the endless and wave planner panels opens the Fortify Sandbox", async () => {
+    const save = peekSave(town.registry)!;
+    setSave(town.registry, {
+      ...save,
+      buildings: { ...save.buildings, yard: 1 },
+    });
+    const edit = async (
+      open: () => void,
+      key: string,
+      id: string,
+    ): Promise<void> => {
+      open();
+      const setup = await waitForScene<EndlessModeSetupScene>(h(), key);
+      await h().stepUntil(() => setup.e2eIsOpen(), { maxFrames: 600 });
+      const t = setup.e2eGetUiTapTargets()[id];
+      if (!t) throw new Error(`no ${id}`);
+      h().tap(t.x, t.y);
+      const fortify = await waitForScene<FortifyScene>(h(), "TownFortify");
+      await h().stepUntil(() => fortify.e2eIsOpen(), { maxFrames: 600 });
+      expect(h().game.scene.isActive(key)).toBe(false);
+      expect(fortify.e2eSandbox().open).toBe(true);
+      const close = fortify.e2eGetUiTapTargets().close!;
+      h().tap(close.x, close.y);
+      await h().stepUntil(() => !h().game.scene.isActive("TownFortify"), {
+        maxFrames: 300,
+      });
+    };
+    await edit(
+      () => town.e2eOpenEndlessPanel(),
+      ENDLESS,
+      "endless-layout-edit",
+    );
+    tapTown(h(), town, "town-building-town_special_plague_clinic");
+    await edit(() => undefined, PLANNER, "wave-planner-layout-edit");
+    setSave(town.registry, save);
+  });
+
   it("DebugMenu from Town: every toggle / segment / info button responds", async () => {
-    tapText(h(), town, "Debug");
+    tapTown(h(), town, "town-debug");
     const menu = await waitForScene(h(), "DebugMenu");
     const footer = [findText(menu, "Close")].filter(
       (t): t is Phaser.GameObjects.Text => t !== null,

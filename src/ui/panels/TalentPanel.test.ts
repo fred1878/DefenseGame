@@ -4,7 +4,9 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { talentFixture } from "../../test/talentFixture";
-import { TalentPanel } from "./TalentPanel";
+import { getTalentCatalog } from "../../talents/talentCatalog";
+import type { TalentCatalog } from "../../talents/talentTypes";
+import { isTalentPanelArtKey, TalentPanel } from "./TalentPanel";
 import { talentIconKey } from "../talentPanel/talentIcons";
 
 type Internals = {
@@ -12,15 +14,8 @@ type Internals = {
   resetBtn: { container: FakeGameObject };
   closeBtn: { container: FakeGameObject };
   statusText: FakeGameObject;
-  pointsPill: FakeGameObject;
-  detailName: FakeGameObject;
-  nodes: Array<{
-    loc: { node: { id: string } };
-    icon: FakeGameObject | null;
-    hit: FakeGameObject;
-    note: FakeGameObject;
-    rank: FakeGameObject;
-  }>;
+  selectNode(id: string): void;
+  toggleView(): void;
 };
 
 function textOf(t: FakeGameObject): string {
@@ -29,7 +24,7 @@ function textOf(t: FakeGameObject): string {
 
 function openPanel(
   init: Partial<SaveGame> = {},
-  opts: { textures?: string[]; fonts?: unknown } = {},
+  opts: { textures?: string[]; fonts?: unknown; catalog?: TalentCatalog } = {},
 ) {
   let save: SaveGame = {
     ...createNewSave(),
@@ -38,11 +33,11 @@ function openPanel(
     ...init,
   };
   const scene = fakeScene({ textures: opts.textures ?? [] });
-  const listeners = new Map<string, () => void>();
+  const listeners = new Map<string, (key?: string) => void>();
   const added: string[] = [];
   Object.assign(scene.textures, {
     addBase64: (key: string) => added.push(key),
-    on: (ev: string, fn: () => void) => listeners.set(ev, fn),
+    on: (ev: string, fn: (key?: string) => void) => listeners.set(ev, fn),
     off: (ev: string) => listeners.delete(ev),
   });
   if (opts.fonts !== undefined)
@@ -56,7 +51,7 @@ function openPanel(
     () => save,
     onChange,
     onDismiss,
-    talentFixture(),
+    opts.catalog ?? talentFixture(),
   );
   const ui = panel as unknown as Internals;
   const tap = (c: FakeGameObject) => {
@@ -64,13 +59,11 @@ function openPanel(
     scene.input.hitTestPointer.mockReturnValueOnce([c]);
     scene.input.emit("pointerup", fakePointer(0, 0, 1));
   };
-  const node = (id: string) => ui.nodes.find((n) => n.loc.node.id === id)!;
   return {
     panel,
     ui,
     scene,
     tap,
-    node,
     onChange,
     onDismiss,
     listeners,
@@ -84,39 +77,46 @@ describe("TalentPanel", () => {
     vi.unstubAllGlobals();
   });
 
-  it("selects the first available talent and learns ranks", () => {
+  it("opens on a tree and its first station-I node", () => {
     const p = openPanel();
+    expect(p.panel.selectedTree()).toBe("a");
     expect(p.panel.selectedTalentId()).toBe("a1");
-    expect(textOf(p.ui.pointsPill)).toBe("✦ 4 pts");
+    expect(p.panel.viewName()).toBe("tree");
+    expect(p.panel.e2eTapTargets()["talents-node-a1"]).toBeTruthy();
+    // Tree chips are tappable too, so a capture can switch trees.
+    expect(p.panel.e2eTapTargets()["talents-tree-a"]).toBeTruthy();
+    expect(p.panel.e2eTapTargets()["talents-tree-b"]).toBeTruthy();
+  });
+
+  it("learns ranks with the learn button and stops at max rank", () => {
+    const p = openPanel();
     p.tap(p.ui.learnBtn.container);
+    expect(p.save().talents.ranks.a1).toBe(1);
     p.tap(p.ui.learnBtn.container);
     expect(p.save().talents.ranks.a1).toBe(2);
-    expect(textOf(p.ui.statusText)).toBe("Learned A One");
-    expect(textOf(p.node("a1").rank)).toBe("2/2");
-    // Maxed: learn explains why.
+    // Maxed: the button stops being usable.
     p.tap(p.ui.learnBtn.container);
-    expect(textOf(p.ui.statusText)).toBe("Maxed");
-    expect(p.ui.learnBtn.container.alpha).toBe(0.45);
-    // Pick one of tier II, the other shows "choice taken".
-    p.node("a2y").hit.emit("pointerup");
-    expect(p.panel.selectedTalentId()).toBe("a2y");
-    p.tap(p.ui.learnBtn.container);
-    expect(textOf(p.node("a2x").note)).toBe("choice taken");
-    expect(p.panel.e2eTapTargets()["talents-node-a3"]).toBeTruthy();
+    expect(p.save().talents.ranks.a1).toBe(2);
+    expect(p.ui.learnBtn.container.alpha).toBeCloseTo(0.4);
   });
 
-  it("explains missing points and locked tiers", () => {
-    const p = openPanel({ talents: { ranks: {}, earned: 0 } });
+  it("refuses a row-locked node and says why, without charging vigils", () => {
+    const p = openPanel({ talents: { ranks: {}, earned: 1 } });
+    p.ui.selectNode("a2x");
+    expect(p.panel.selectedTalentId()).toBe("a2x");
     p.tap(p.ui.learnBtn.container);
-    expect(textOf(p.ui.statusText)).toMatch(/No talent points/);
-    const q = openPanel({ talents: { ranks: {}, earned: 3 } });
-    q.node("a3").hit.emit("pointerup");
-    q.tap(q.ui.learnBtn.container);
-    expect(textOf(q.ui.statusText)).toBe("Needs 3 pts in Alpha");
-    expect(q.onChange).not.toHaveBeenCalled();
+    expect(textOf(p.ui.statusText)).toBe("2 vigils to open this station");
+    expect(p.onChange).not.toHaveBeenCalled();
   });
 
-  it("resets after a confirm tap and charges gold", () => {
+  it("says what a chained node needs, by name and rank", () => {
+    const p = openPanel({ talents: { ranks: { b1: 1, b2: 1 }, earned: 4 } });
+    p.ui.selectNode("a2x");
+    p.tap(p.ui.learnBtn.container);
+    expect(textOf(p.ui.statusText)).toBe("Needs A One 1/2");
+  });
+
+  it("resets for free after a confirm tap and never touches gold", () => {
     const p = openPanel({ talents: { ranks: { a1: 1 }, earned: 4 } });
     expect(p.panel.e2eTapTargets()["talents-reset"]).toBeTruthy();
     p.tap(p.ui.resetBtn.container);
@@ -124,30 +124,115 @@ describe("TalentPanel", () => {
     expect(p.onChange).not.toHaveBeenCalled();
     p.tap(p.ui.resetBtn.container);
     expect(p.save().talents.ranks).toEqual({});
-    expect(p.save().gold).toBe(60);
-    expect(textOf(p.ui.statusText)).toMatch(/reset/);
-    // Nothing left to reset.
+    expect(p.save().gold).toBe(100);
     p.tap(p.ui.resetBtn.container);
     expect(textOf(p.ui.statusText)).toBe("Nothing to reset");
   });
 
-  it("refuses reset without enough gold", () => {
-    const p = openPanel({ gold: 5, talents: { ranks: { a1: 1 }, earned: 4 } });
+  it("disables reset when nothing is spent", () => {
+    const p = openPanel({ talents: { ranks: {}, earned: 4 } });
     expect(p.panel.e2eTapTargets()["talents-reset"]).toBeUndefined();
-    p.tap(p.ui.resetBtn.container);
-    expect(textOf(p.ui.statusText)).toBe("Reset costs 40g");
+  });
+
+  it("resolves a point to the node, chip, nav row and pact gem under it", () => {
+    const p = openPanel();
+    const targets = p.panel.e2eTapTargets();
+    const node = targets["talents-node-a1"]!;
+    const chip = targets["talents-tree-b"]!;
+    const nav = targets["talents-nav"]!;
+    expect(p.panel.tapTargetAt(node.x, node.y)).toBe("node-a1");
+    expect(p.panel.tapTargetAt(chip.x, chip.y)).toBe("tree-b");
+    expect(p.panel.tapTargetAt(nav.x, nav.y)).toBe("nav");
+    p.ui.toggleView();
+    const gem = p.panel.e2eTapTargets()["talents-pact-p1"]!;
+    expect(p.panel.tapTargetAt(gem.x, gem.y)).toBe("pact-p1");
+    // 60px above a node centre is outside its 76x96 rect: a miss.
+    expect(p.panel.tapTargetAt(node.x, node.y - 60)).toBeNull();
+  });
+
+  it("only taps when the press and the release land on the same target", () => {
+    const p = openPanel();
+    const node = p.panel.e2eTapTargets()["talents-node-a2x"]!;
+    // A drag that starts outside the panel and lifts over the node does nothing.
+    p.scene.input.emit("pointerdown", fakePointer(4, 4, 7));
+    p.scene.input.emit("pointerup", fakePointer(node.x, node.y, 7));
+    expect(p.panel.selectedTalentId()).toBe("a1");
+    // Neither does a drag from one target that ends on another.
+    const chip = p.panel.e2eTapTargets()["talents-tree-b"]!;
+    p.scene.input.emit("pointerdown", fakePointer(chip.x, chip.y, 7));
+    p.scene.input.emit("pointerup", fakePointer(node.x, node.y, 7));
+    expect(p.panel.selectedTalentId()).toBe("a1");
+    expect(p.panel.selectedTree()).toBe("a");
+    // A press and release on the node itself selects it, for that pointer only.
+    p.scene.input.emit("pointerdown", fakePointer(node.x, node.y, 7));
+    p.scene.input.emit("pointerup", fakePointer(node.x, node.y, 8));
+    expect(p.panel.selectedTalentId()).toBe("a1");
+    p.scene.input.emit("pointerdown", fakePointer(node.x, node.y, 7));
+    p.scene.input.emit("pointerup", fakePointer(node.x, node.y, 7));
+    expect(p.panel.selectedTalentId()).toBe("a2x");
+  });
+
+  it("shows seven chips and opens the Defender tree's parked nodes", () => {
+    const p = openPanel({}, { catalog: getTalentCatalog() });
+    const chips = Object.keys(p.panel.e2eTapTargets()).filter((k) =>
+      k.startsWith("talents-tree-"),
+    );
+    expect(chips).toHaveLength(7);
+    const defender = p.panel.e2eTapTargets()["talents-tree-defender"]!;
+    p.scene.input.emit("pointerdown", fakePointer(defender.x, defender.y, 1));
+    p.scene.input.emit("pointerup", fakePointer(defender.x, defender.y, 1));
+    expect(p.panel.selectedTree()).toBe("defender");
+    // The ten ranged nodes parked there until Defender's own kit is written.
+    expect(
+      Object.keys(p.panel.e2eTapTargets()).filter((k) =>
+        k.startsWith("talents-node-"),
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("keeps an empty tree on its in-progress card", () => {
+    const catalog = structuredClone(getTalentCatalog());
+    catalog.trees.find((t) => t.id === "defender")!.nodes = [];
+    const p = openPanel({}, { catalog });
+    const chip = p.panel.e2eTapTargets()["talents-tree-defender"]!;
+    p.scene.input.emit("pointerdown", fakePointer(chip.x, chip.y, 1));
+    p.scene.input.emit("pointerup", fakePointer(chip.x, chip.y, 1));
+    expect(p.panel.selectedTree()).toBe("defender");
+    expect(
+      Object.keys(p.panel.e2eTapTargets()).filter((k) =>
+        k.startsWith("talents-node-"),
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("switches to the pact web and back", () => {
+    const p = openPanel({ talents: { ranks: { a1: 1, b1: 1 }, earned: 4 } });
+    p.ui.toggleView();
+    expect(p.panel.viewName()).toBe("pacts");
+    expect(p.panel.e2eTapTargets()["talents-pact-p1"]).toBeTruthy();
+    p.ui.toggleView();
+    expect(p.panel.viewName()).toBe("tree");
   });
 
   it("adds icons once their textures load", () => {
     const p = openPanel({}, { textures: [] });
     expect(p.added).toContain(talentIconKey("sword"));
     expect(talentIconKey("nope")).toBe("talent_icon_star");
-    expect(p.node("a1").icon).toBeNull();
-    (p.scene.textures as { exists: (k: string) => boolean }).exists = () =>
-      true;
-    p.listeners.get("addtexture")?.();
-    expect(p.node("a1").icon).not.toBeNull();
-    expect(p.node("a3").icon?.alpha).toBe(0.35);
+    // Text objects register their own canvas textures: those must not repaint.
+    p.listeners.get("addtexture")?.("2f0c7a1e-5b0d-4c3e-9a51-0e1f2a3b4c5d");
+    expect(p.scene.time.delayedCall).not.toHaveBeenCalled();
+    p.listeners.get("addtexture")?.(talentIconKey("sword"));
+    expect(p.scene.time.delayedCall).toHaveBeenCalledOnce();
+  });
+
+  it("only icon, UI-part and UI-icon textures count as panel art", () => {
+    expect(isTalentPanelArtKey("talent_icon_star")).toBe(true);
+    expect(isTalentPanelArtKey("uipart_da-btn")).toBe(true);
+    expect(isTalentPanelArtKey("ui_icons_24")).toBe(true);
+    expect(isTalentPanelArtKey("9e8e3ba9-2510-4119-bcdb-7331d8dbe66c")).toBe(
+      false,
+    );
+    expect(isTalentPanelArtKey(undefined)).toBe(false);
   });
 
   it("re-renders Pixelify titles after the font loads; close dismisses", async () => {

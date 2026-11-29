@@ -32,14 +32,25 @@ export const FLAT_STAT_LABELS: Record<
   rangedDamage: { label: "Ranged damage", pct: false },
   damagePct: { label: "Weapon damage", pct: true },
   attackSpeedPct: { label: "Attack speed", pct: true },
+  critChancePct: { label: "Crit chance", pct: true },
+  critDamagePct: { label: "Crit damage", pct: true },
   maxHp: { label: "Max HP", pct: false },
+  maxHpPct: { label: "Max HP", pct: true },
   armour: { label: "Armour", pct: false },
   moveSpeedPct: { label: "Move speed", pct: true },
   spellPowerPct: { label: "Spell power", pct: true },
   lifestealPct: { label: "Lifesteal", pct: true },
   meleeArcPct: { label: "Melee arc", pct: true },
   rangedRangePct: { label: "Ranged range", pct: true },
+  meleeRangePct: { label: "Melee range", pct: true },
+  flatDamageReduction: { label: "Damage reduction", pct: false },
   cooldownPct: { label: "Spell cooldowns", pct: true },
+  bombDamagePct: { label: "Bomb damage", pct: true },
+  bombRangePct: { label: "Bomb range", pct: true },
+  bombRadiusPct: { label: "Bomb radius", pct: true },
+  bombKnockbackPct: { label: "Bomb knockback", pct: true },
+  blastDamagePct: { label: "Blast damage", pct: true },
+  dotDamagePct: { label: "Damage over time", pct: true },
 };
 
 const TYPE_LABELS: Record<ItemType, string> = {
@@ -208,8 +219,8 @@ export function mechanicLabel(m: GearMechanic): string {
       return `On kill: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
     case "wallbond":
       return `Near the wall (${Math.round(m.rangeWu)} wu): ${signed(m.damagePct)}% damage`;
-    default:
-      return `On hit: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
+    case "flurry":
+      return `On ${m.weapon} hit: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
   }
 }
 
@@ -255,13 +266,20 @@ export function gearSummaryLines(
     `Melee ${round1(tuning.meleeDamage)} · Ranged ${round1(tuning.rangedDamage)} · Atk speed ${signed(f.attackSpeedPct)}%`,
   ];
   const extras: string[] = [];
+  if (f.critChancePct || f.critDamagePct) {
+    extras.push(
+      `Crit ${round1(tuning.critChancePct)}% · ×${round2(1 + tuning.critDamagePct / 100)} damage`,
+    );
+  }
   if (f.spellPowerPct) extras.push(`Spell power ${signed(f.spellPowerPct)}%`);
   if (f.lifestealPct) extras.push(`Lifesteal ${round1(f.lifestealPct)}%`);
   if (stats.procs.length) extras.push(`${stats.procs.length} on-hit effects`);
   if (stats.mechanics.length) {
     extras.push(`${stats.mechanics.length} gear effects`);
   }
-  if (stats.active) extras.push(`${stats.active.name} ready`);
+  if (stats.actives.length) {
+    extras.push(`${stats.actives.map((a) => a.name).join(" / ")} ready`);
+  }
   if (extras.length) lines.push(extras.join(" · "));
   return lines;
 }
@@ -306,6 +324,8 @@ const MEASURES: Measure[] = [
   { label: "Max HP", value: (_s, t) => t.maxHp },
   { label: "Armour", value: (s) => s.flat.armour },
   { label: "Attack speed", value: (s) => s.flat.attackSpeedPct, pct: true },
+  { label: "Crit chance", value: (_s, t) => t.critChancePct, pct: true },
+  { label: "Crit damage", value: (_s, t) => t.critDamagePct, pct: true },
   { label: "Move speed", value: (s) => s.flat.moveSpeedPct, pct: true },
   { label: "Spell power", value: (s) => s.flat.spellPowerPct, pct: true },
   { label: "Lifesteal", value: (s) => s.flat.lifestealPct, pct: true },

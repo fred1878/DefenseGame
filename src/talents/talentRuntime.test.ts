@@ -36,8 +36,11 @@ describe("talent runtime", () => {
     };
     const stats = applySaveLoadout(save, getGearCatalog(), tree);
     expect(stats.flat.meleeDamage).toBe(6);
-    expect(stats.flat.maxHp).toBe(5);
-    expect(playerTuning().meleeDamage).toBe(basePlayerTuning().meleeDamage + 6);
+    expect(stats.flat.maxHp).toBe(9);
+    // +6 melee from A One, then Alpha attunement III's +3% weapon damage.
+    expect(playerTuning().meleeDamage).toBeCloseTo(
+      (basePlayerTuning().meleeDamage + 6) * 1.03,
+    );
     // 10% global + 5% meteor-only cooldown.
     expect(gearSpellCooldownMul("meteor")).toBeCloseTo(0.85);
     expect(gearSpellCooldownMul("fire_bolt")).toBeCloseTo(0.9);
@@ -53,8 +56,8 @@ describe("talent runtime", () => {
       modifiers: [{ stat: "cooldownPct", value: 90 }],
       procs: [{ kind: "stun", chancePct: 5, ms: 100 }],
     });
-    // gearFixture caps spellCooldownPct at 40.
-    expect(gearSpellCooldownMul("any")).toBeCloseTo(0.6);
+    // gearFixture caps spellCooldownPct at 99, like the shipped items.json.
+    expect(gearSpellCooldownMul("any")).toBeCloseTo(0.1);
     expect(gearWeaponProcs()).toHaveLength(1);
     applyGearLoadout(
       createEmptyGear(),
@@ -100,7 +103,7 @@ describe("talent runtime", () => {
 
   it("falls back to the bundled tree and can be replaced", () => {
     const shipped = getTalentCatalog();
-    expect(shipped.branches).toHaveLength(3);
+    expect(shipped.trees).toHaveLength(7);
     setTalentCatalog(tree);
     expect(getTalentCatalog()).toBe(tree);
     setTalentCatalog(shipped);

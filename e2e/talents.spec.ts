@@ -15,7 +15,7 @@ function savedTalents(page: Page) {
   });
 }
 
-test("talents: learn a rank from town, reset it for gold and close", async ({
+test("talents: learn a rank from town, reset it (free) and close", async ({
   page,
 }) => {
   // Many panel taps at software-GL frame rates (~6 fps on CI runners) overrun 90s.
@@ -44,12 +44,12 @@ test("talents: learn a rank from town, reset it for gold and close", async ({
 
   // Reset is disabled (and has no tap target) until a point is spent.
   await waitForTapTargets(page, ["talents-reset"]);
-  // Reset needs a confirm tap, then refunds every point for the gold cost.
+  // Reset needs a confirm tap, then refunds every point (resets are free).
   await tapGameButton(page, "talents-reset");
   expect((await savedTalents(page)).ranks).toEqual({ sharpened_edge: 2 });
   await tapGameButton(page, "talents-reset");
   await expect.poll(async () => (await savedTalents(page)).ranks).toEqual({});
-  expect((await savedTalents(page)).gold).toBeLessThan(500);
+  expect((await savedTalents(page)).gold).toBe(500);
 
   await tapGameButton(page, "talents-close");
   await expect.poll(() => tapTargetIds(page)).not.toContain("talents-close");

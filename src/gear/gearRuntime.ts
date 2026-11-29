@@ -3,12 +3,20 @@ import {
   setDamageDealtModifier,
   setPlayerHitResolver,
 } from "../combat/rules/DamageSystem";
+import type { StackBuffDef } from "../combat/rules/stackBuffs";
+import { setDotDamageMult } from "../combat/rules/dotDamage";
+import {
+  talentFlatReductionMult,
+  talentSpellDamageMult,
+  talentSpellEcho,
+} from "../combat/rules/talentHooks";
 import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
 import { getGearCatalog } from "./gearCatalog";
 import {
   applyThorns,
   GearMechanicsRuntime,
   type RallyResult,
+  SPELL_ECHO_CHANCE_CAP,
 } from "./gearMechanics";
 import type {
   ActiveAbilityDef,
@@ -16,6 +24,7 @@ import type {
   OnHitProc,
   SaveGear,
   StatBonus,
+  WeaponKind,
 } from "./gearTypes";
 import {
   armourReduction,
@@ -68,11 +77,24 @@ let pendingThorns: { enemyId: string; flat: number }[] = [];
 /** Back to "no gear" combat hooks (test setup; runs share module state). */
 export function resetGearRuntime(): void {
   runtime = emptyRuntime();
-  runtime.mechanics.configure([], null);
+  runtime.mechanics.configure([], [], []);
+  talentStackBuffs = [];
   setDamageDealtModifier(null);
   setPlayerHitResolver(null);
   lifestealCarry = 0;
   pendingThorns = [];
+}
+
+/**
+ * Stack behaviours learned from talents (melee flurry, momentum). The talent runtime
+ * sets them, so gear never imports talents; they merge with the item stacks of
+ * the same id inside one `StackBuffs` runtime.
+ */
+let talentStackBuffs: readonly StackBuffDef[] = [];
+
+/** Replace the talent-provided stack buffs (call before `applyGearLoadout`). */
+export function setTalentStackBuffs(defs: readonly StackBuffDef[]): void {
+  talentStackBuffs = defs;
 }
 
 /** Recompute player tuning from the equipped stats plus live stacks. */
@@ -102,7 +124,16 @@ function installCombatHooks(): void {
     if (hit.thorns > 0 && meleeAttackerId) {
       pendingThorns.push({ enemyId: meleeAttackerId, flat: hit.thorns });
     }
-    return { damage: hit.blocked ? 0 : amount, blocked: hit.blocked };
+    // Flat mitigation lands after armour: the amount here is already reduced.
+    if (hit.blocked) return { damage: 0, blocked: true };
+    return {
+      damage: Math.max(
+        0,
+        amount -
+          runtime.stats.flat.flatDamageReduction * talentFlatReductionMult(),
+      ),
+      blocked: false,
+    };
   });
 }
 
@@ -140,7 +171,8 @@ export function applyGearLoadout(
       catalog.statCaps.attackSpeedPct ?? Number.POSITIVE_INFINITY,
     enemyLookup: runtime.enemyLookup,
   };
-  runtime.mechanics.configure(stats.mechanics, stats.active);
+  runtime.mechanics.configure(stats.mechanics, stats.actives, talentStackBuffs);
+  setDotDamageMult(1 + stats.flat.dotDamagePct / 100);
   applyTuning();
   installCombatHooks();
   lifestealCarry = 0;
@@ -164,10 +196,10 @@ export function gearTick(now: number): void {
   if (runtime.mechanics.tick(now)) applyTuning();
 }
 
-/** A weapon hit landed: flurry gains a stack. */
-export function gearNoteWeaponHit(now: number): void {
+/** A weapon hit landed: that weapon's flurry gains a stack. */
+export function gearNoteWeaponHit(now: number, weapon: WeaponKind): void {
   runtime.now = now;
-  if (runtime.mechanics.weaponHit(now)) applyTuning();
+  if (runtime.mechanics.weaponHit(now, weapon)) applyTuning();
 }
 
 /** An enemy died from player damage: momentum gains a stack. */
@@ -186,28 +218,53 @@ export function gearWallbondRangeWu(): number {
   return runtime.mechanics.wallbondRangeWu;
 }
 
-/** Spell echo power percent for this cast (0 = no echo), rolled per cast. */
-export function gearSpellEchoPowerPct(): number {
-  return runtime.mechanics.spellEchoPowerPct(Math.random);
+/**
+ * One echo roll for a cast, adding gear and talent chances and powers.
+ * `chain` lets the repeat roll again (Cascade).
+ */
+export function gearSpellEchoRoll(
+  rng: () => number = Math.random,
+): { powerPct: number; chain: boolean } | null {
+  const gear = runtime.mechanics.spellEchoStats();
+  const talent = talentSpellEcho();
+  if (!gear && !talent) return null;
+  const chancePct = Math.min(
+    SPELL_ECHO_CHANCE_CAP,
+    (gear?.chancePct ?? 0) + (talent?.chancePct ?? 0),
+  );
+  if (chancePct <= 0 || rng() * 100 >= chancePct) return null;
+  return {
+    powerPct: (gear?.powerPct ?? 0) + (talent?.powerPct ?? 0),
+    chain: talent?.chain === true,
+  };
 }
 
-/** Active ability granted by the equipped gear, or null. */
-export function gearActiveAbility(): ActiveAbilityDef | null {
-  return runtime.mechanics.activeAbility;
+/** Active abilities granted by the equipped gear, in equip order. */
+export function gearActiveAbilities(): readonly ActiveAbilityDef[] {
+  return runtime.mechanics.activeAbilities;
 }
 
-/** Milliseconds until the active ability is ready again. */
-export function gearActiveCooldownRemaining(now: number): number {
-  return runtime.mechanics.activeCooldownRemaining(now);
+/** Milliseconds until `abilityId` is ready again (0 = ready or not granted). */
+export function gearActiveCooldownRemaining(
+  now: number,
+  abilityId: string,
+): number {
+  return runtime.mechanics.activeCooldownRemaining(now, abilityId);
 }
 
-/** Use the equipped active ability (heals the player, buffs attack speed). */
+/** Make every equipped active ability ready now (Stutter). */
+export function gearResetActiveCooldown(): void {
+  runtime.mechanics.resetActiveCooldown();
+}
+
+/** Use one active ability (heals the player, buffs attack speed). */
 export function gearUseActiveAbility(
   now: number,
   player: Damageable,
+  abilityId: string,
 ): RallyResult | null {
   runtime.now = now;
-  const result = runtime.mechanics.useActive(now, player);
+  const result = runtime.mechanics.useActive(now, player, abilityId);
   if (result) applyTuning();
   return result;
 }
@@ -217,10 +274,11 @@ export function gearDamageTakenMult(): number {
   return runtime.damageTakenMult;
 }
 
-/** Spell power × element bonus × named-spell bonus for one spell. */
+/** Spell power × element × named-spell × blast bonus, plus talent ramp. */
 export function gearSpellDamageMult(def?: {
   id: string;
   damageFlavor?: DamageFlavor | undefined;
+  mechanicType?: string | undefined;
 }): number {
   const s = runtime.stats;
   let mult = 1 + s.flat.spellPowerPct / 100;
@@ -228,7 +286,36 @@ export function gearSpellDamageMult(def?: {
     mult *= 1 + (s.elementDamagePct[def.damageFlavor] ?? 0) / 100;
   }
   if (def) mult *= 1 + (s.spellDamagePct[def.id] ?? 0) / 100;
+  if (def?.mechanicType === "blast") {
+    mult *= 1 + s.flat.blastDamagePct / 100;
+  }
+  mult *= talentSpellDamageMult();
   return Math.max(0, mult);
+}
+
+/** Multiplier from one flat percent stat (1 = no bonus). */
+function flatPctMult(pct: number): number {
+  return Math.max(0, 1 + pct / 100);
+}
+
+/** Bomb damage multiplier from gear (flasks only). */
+export function gearBombDamageMult(): number {
+  return flatPctMult(runtime.stats.flat.bombDamagePct);
+}
+
+/** Bomb throw-range multiplier from gear. */
+export function gearBombRangeMult(): number {
+  return flatPctMult(runtime.stats.flat.bombRangePct);
+}
+
+/** Bomb blast-radius multiplier from gear. */
+export function gearBombRadiusMult(): number {
+  return flatPctMult(runtime.stats.flat.bombRadiusPct);
+}
+
+/** Bomb knockback multiplier from gear. */
+export function gearBombKnockbackMult(): number {
+  return flatPctMult(runtime.stats.flat.bombKnockbackPct);
 }
 
 /** Cooldown multiplier for a spell (0.8 = 20% shorter); named + global, capped. */
@@ -254,11 +341,14 @@ export function gearRangedProjectile(): {
   return r ? { textureKey: r.projectile, tint: r.projectileTint } : null;
 }
 
-/** Whole HP to heal from a weapon hit of `damage`, keeping the fraction for later hits. */
-export function takeLifestealHeal(damage: number): number {
+/**
+ * Whole HP to heal from a weapon hit of `damage`, keeping the fraction for
+ * later hits. `scale` multiplies the lifesteal rate (low-health talents).
+ */
+export function takeLifestealHeal(damage: number, scale = 1): number {
   const pct = runtime.stats.flat.lifestealPct;
   if (pct <= 0 || damage <= 0) return 0;
-  lifestealCarry += (damage * pct) / 100;
+  lifestealCarry += (damage * pct * scale) / 100;
   const whole = Math.floor(lifestealCarry);
   lifestealCarry -= whole;
   return whole;

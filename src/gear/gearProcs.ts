@@ -1,6 +1,11 @@
 import type { Damageable } from "../combat/rules/DamageSystem";
 import { applyHealAmount } from "../combat/rules/SpellEffects";
 import type { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
+import { dotDamageMult } from "../combat/rules/dotDamage";
+import {
+  noteTalentWeaponHitTalent,
+  talentLifestealScale,
+} from "../combat/rules/talentHooks";
 import { gearWeaponProcs, takeLifestealHeal } from "./gearRuntime";
 import type { Rng } from "../core/rng";
 
@@ -13,22 +18,28 @@ export function applyWeaponHitEffects(opts: {
   rng?: Rng;
 }): void {
   const rng = opts.rng ?? Math.random;
-  const heal = takeLifestealHeal(opts.damage);
+  const heal = takeLifestealHeal(
+    opts.damage,
+    talentLifestealScale(opts.player.hp, opts.player.maxHp),
+  );
   if (heal > 0) applyHealAmount(opts.player, heal);
   for (const proc of gearWeaponProcs()) {
     if (rng() * 100 >= proc.chancePct) continue;
     if (proc.kind === "dot") {
       opts.status.applyDot(
         opts.enemyId,
-        proc.dps,
+        proc.dps * dotDamageMult(),
         proc.ms,
         proc.flavor,
         "proc",
       );
     } else if (proc.kind === "slow") {
-      opts.status.applySlow(opts.enemyId, proc.slowPct, proc.ms);
+      // Procs author the slow as a percent; the status map stores a fraction.
+      opts.status.applySlow(opts.enemyId, proc.slowPct / 100, proc.ms);
     } else {
       opts.status.applyStun(opts.enemyId, proc.ms);
     }
   }
+  // Talent reactions that need the hit's target (Kairos' Due line stun).
+  noteTalentWeaponHitTalent(opts.enemyId);
 }

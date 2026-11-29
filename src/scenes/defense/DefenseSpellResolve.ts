@@ -19,6 +19,7 @@ import {
 import { showFireNovaRingFx } from "../../combat/fx/FireNovaRingFx";
 import { playFlamestrikeFirePillarBurst } from "../../combat/fx/FlamestrikePvfx";
 import { resolveBlinkLanding } from "../../combat/rules/spellMechanics";
+import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
 import { showFlashHealPulseFx } from "../../combat/fx/SpellFlashHealFx";
 import { playIceWallSegmentEndFx } from "../../combat/fx/IceWallEndFx";
 import {
@@ -74,7 +75,7 @@ function resolveBlast({ host, def, mult, px, py, targets }: SpellResolveFrame) {
     mult,
     host.enemySpellStatus,
   );
-  const blastRadiusPx = host.wu(def.blastRadiusWu!);
+  const blastRadiusPx = host.wu(spellBlastRadiusWu(def));
   if (def.id === "fire_nova") {
     showFireNovaRingFx(host.scene, bx, by, blastRadiusPx, host.maskWorldObject);
   } else if (def.id === "meteor") {

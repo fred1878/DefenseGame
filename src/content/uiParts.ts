@@ -2,7 +2,8 @@
  * Pixel-art UI pieces cut from free itch.io packs (`public/assets/ui/itch/`, credits in
  * CREDITS.md): `da-*` Dark Ages UI (Hypnobius), `gp-*` Gothic Pixel UI (AbyssOwl,
  * credit required), `ed-*` Edinnu UI (rowdy41). Only the cut pieces used ship. `dg-*` are
- * DefenseGame originals (red close button, coin, compare arrows, info "i").
+ * DefenseGame originals (red close button, coin, compare arrows, info "i", enemy and slain counters,
+ * town menu icons: gear helm, talent tree, fullscreen, debug cog, update).
  */
 export const UI_PART_ROOT = "assets/ui/itch";
 
@@ -40,6 +41,13 @@ export const UI_PART_FILES = [
   "dg-v-mixed",
   "dg-v-new",
   "dg-info-i",
+  "dg-enemy",
+  "dg-slain",
+  "dg-gear",
+  "dg-talents",
+  "dg-fullscreen",
+  "dg-debug",
+  "dg-update",
 ] as const;
 
 export type UiPartName = (typeof UI_PART_FILES)[number];
@@ -141,6 +149,24 @@ export const UI_FRAMES = {
     scale: 2,
   },
   slot: { part: "da-slot", left: 5, right: 5, top: 5, bottom: 5, scale: 1.5 },
+  /** Town header night plate (gold-trim navy plate, crest inside the box). */
+  nightPlate: {
+    part: "da-plate-gold",
+    left: 6,
+    right: 6,
+    top: 10,
+    bottom: 4,
+    scale: 1.5,
+  },
+  /** Town menu label plate (Gear / Talents), tucked under the gold slot. */
+  labelPlate: {
+    part: "da-plate",
+    left: 4,
+    right: 4,
+    top: 4,
+    bottom: 4,
+    scale: 2,
+  },
   slotGold: {
     part: "da-slot-gold",
     left: 7,

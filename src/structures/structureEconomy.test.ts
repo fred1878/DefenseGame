@@ -1,0 +1,543 @@
+import { describe, expect, it } from "vitest";
+import { defenseFieldTiles } from "../config/defense";
+import { createNewSave } from "../core/save/GameState";
+import type { SaveGame } from "../core/save/saveTypes";
+import type { PlacedStructure } from "./structureTypes";
+import { rockReservedTiles, tileKey } from "./placement";
+import {
+  baseRules,
+  isFortifyOpen,
+  moveStructure,
+  nextStructureUid,
+  placeStructure,
+  rebuildStructure,
+  repairAllCost,
+  repairAllStructures,
+  sellStructure,
+  structureRebuildCost,
+  structureRepairCost,
+  structureBuildCost,
+  structureInvestedGold,
+  structureSellRefund,
+  structureSlotsLeft,
+  structureUpgradeQuote,
+  upgradeStructure,
+  yardLevel,
+  yardLevelForTier,
+} from "./structureEconomy";
+import { getStructuresConfig } from "./structuresConfig";
+
+const cfg = () => getStructuresConfig();
+
+function saveWith(yard: number, gold = 500): SaveGame {
+  const save = createNewSave();
+  return { ...save, gold, buildings: { ...save.buildings, yard } };
+}
+
+/** Free build-band tiles on a row (rocks excluded). */
+function freeTiles(row: number, count: number): number[] {
+  const reserved = rockReservedTiles();
+  const out: number[] = [];
+  for (let x = 0; x < defenseFieldTiles().cols && out.length < count; x++) {
+    if (!reserved.has(tileKey(x, row))) out.push(x);
+  }
+  return out;
+}
+
+describe("structureEconomy", () => {
+  it("needs the Yard before anything can be built", () => {
+    const save = saveWith(0);
+    expect(yardLevel(save)).toBe(0);
+    expect(isFortifyOpen(save)).toBe(false);
+    const r = placeStructure(cfg(), save, "palisade", 0, 6);
+    expect(r.ok).toBe(false);
+    expect(r.save).toBe(save);
+  });
+
+  it("builds a palisade for its price and records full hp", () => {
+    const save = saveWith(1, 100);
+    const x = freeTiles(6, 1)[0]!;
+    const r = placeStructure(cfg(), save, "palisade", x, 6);
+    expect(r.ok).toBe(true);
+    const cost = structureBuildCost(cfg(), "palisade");
+    expect(r.save.gold).toBe(100 - cost);
+    const placed = r.save.defense.structures[0]!;
+    expect(placed).toMatchObject({
+      typeId: "palisade",
+      tileX: x,
+      tileY: 6,
+      level: 1,
+      hp: cfg().types.palisade.levels[0]!.hp,
+    });
+    expect(placed.uid).toBe("s1");
+    // The input save is never mutated.
+    expect(save.defense.structures).toHaveLength(0);
+    expect(save.gold).toBe(100);
+  });
+
+  it("refuses without enough gold, off the band and on top of another structure", () => {
+    const x = freeTiles(6, 1)[0]!;
+    const broke = placeStructure(cfg(), saveWith(1, 1), "palisade", x, 6);
+    expect(broke.ok).toBe(false);
+    expect(broke.message).toMatch(/Need/);
+    const off = placeStructure(cfg(), saveWith(1), "palisade", x, 0);
+    expect(off.ok).toBe(false);
+    const first = placeStructure(cfg(), saveWith(1), "palisade", x, 6);
+    const again = placeStructure(cfg(), first.save, "palisade", x, 6);
+    expect(again.ok).toBe(false);
+    expect(again.save.gold).toBe(first.save.gold);
+  });
+
+  it("the infinite-gold debug policy places for free and keeps the balance", () => {
+    const x = freeTiles(6, 1)[0]!;
+    const r = placeStructure(cfg(), saveWith(1, 0), "palisade", x, 6, {
+      infiniteGold: true,
+    });
+    expect(r.ok).toBe(true);
+    expect(r.save.gold).toBe(0);
+  });
+
+  it("sell refunds refundPct of the invested gold; ruins refund nothing", () => {
+    const x = freeTiles(6, 1)[0]!;
+    const built = placeStructure(cfg(), saveWith(1, 100), "palisade", x, 6);
+    const uid = built.save.defense.structures[0]!.uid;
+    const sold = sellStructure(cfg(), built.save, uid);
+    expect(sold.ok).toBe(true);
+    const cost = structureBuildCost(cfg(), "palisade");
+    expect(sold.save.gold).toBe(
+      built.save.gold + Math.floor((cost * cfg().refundPct) / 100),
+    );
+    expect(sold.save.defense.structures).toHaveLength(0);
+    expect(
+      structureSellRefund(cfg(), {
+        typeId: "palisade",
+        level: 1,
+        hp: 0,
+        ruined: true,
+      }),
+    ).toBe(0);
+    expect(sellStructure(cfg(), built.save, "nope").ok).toBe(false);
+  });
+
+  it("invested gold adds the upgrade increments", () => {
+    const l = cfg().types.palisade.levels;
+    expect(structureInvestedGold(cfg(), { typeId: "palisade", level: 1 })).toBe(
+      l[0]!.cost,
+    );
+    expect(structureInvestedGold(cfg(), { typeId: "palisade", level: 3 })).toBe(
+      l[0]!.cost + l[1]!.cost + l[2]!.cost,
+    );
+  });
+
+  it("moving is free, keeps hp, and re-validates the target", () => {
+    const [a, b, c] = freeTiles(6, 3) as [number, number, number];
+    let save = placeStructure(cfg(), saveWith(1), "palisade", a, 6).save;
+    save = placeStructure(cfg(), save, "palisade", b, 6).save;
+    const first = save.defense.structures[0]!;
+    const damaged: SaveGame = {
+      ...save,
+      defense: {
+        ...save.defense,
+        structures: save.defense.structures.map((s) =>
+          s.uid === first.uid ? { ...s, hp: 40 } : s,
+        ),
+      },
+    };
+    const onto = moveStructure(cfg(), damaged, first.uid, b, 6);
+    expect(onto.ok).toBe(false);
+    const moved = moveStructure(cfg(), damaged, first.uid, c, 6);
+    expect(moved.ok).toBe(true);
+    expect(moved.save.gold).toBe(damaged.gold);
+    expect(
+      moved.save.defense.structures.find((s) => s.uid === first.uid),
+    ).toMatchObject({ tileX: c, tileY: 6, hp: 40 });
+    // Moving onto its own tile is legal (a no-op).
+    expect(moveStructure(cfg(), damaged, first.uid, a, 6).ok).toBe(true);
+  });
+
+  it("caps the layout by Yard level", () => {
+    let save = saveWith(1, 10_000);
+    const cap = cfg().maxStructuresByYardLevel[0]!;
+    const reserved = rockReservedTiles();
+    let placed = 0;
+    for (let y = 2; y <= 17 && placed < cap + 2; y++) {
+      for (let x = 0; x < defenseFieldTiles().cols && placed < cap + 2; x++) {
+        if (reserved.has(tileKey(x, y))) continue;
+        const r = placeStructure(cfg(), save, "palisade", x, y);
+        if (r.ok) {
+          save = r.save;
+          placed += 1;
+        }
+      }
+    }
+    expect(save.defense.structures).toHaveLength(cap);
+    expect(structureSlotsLeft(cfg(), save)).toBe(0);
+    const higher = structureSlotsLeft(cfg(), {
+      ...save,
+      buildings: { ...save.buildings, yard: 2 },
+    });
+    expect(higher).toBe(cfg().maxStructuresByYardLevel[1]! - cap);
+    expect(baseRules(save).sandbox).toBe(false);
+  });
+
+  it("allocates unique uids even after deletions", () => {
+    expect(nextStructureUid([])).toBe("s1");
+    expect(nextStructureUid([{ uid: "s1" }, { uid: "s7" }, { uid: "x" }])).toBe(
+      "s8",
+    );
+  });
+
+  describe("repair and rebuild", () => {
+    const palisade = (
+      extra: Partial<PlacedStructure> = {},
+    ): PlacedStructure => ({
+      uid: "s1",
+      typeId: "palisade",
+      tileX: 0,
+      tileY: 6,
+      level: 1,
+      hp: 120,
+      ...extra,
+    });
+    const withLayout = (
+      structures: PlacedStructure[],
+      gold = 500,
+    ): SaveGame => {
+      const s = saveWith(1, gold);
+      return { ...s, defense: { ...s.defense, structures } };
+    };
+
+    it("prices hp repair per missing point and charges by the missing share", () => {
+      expect(structureRepairCost(cfg(), palisade())).toBe(0);
+      expect(structureRepairCost(cfg(), palisade({ hp: 60 }))).toBe(
+        Math.ceil(60 * cfg().repairGoldPerHp),
+      );
+      const spike: PlacedStructure = {
+        uid: "t",
+        typeId: "spike_trap",
+        tileX: 1,
+        tileY: 6,
+        level: 1,
+        hp: 0,
+        charges: 6, // half of 12
+      };
+      const built = structureInvestedGold(cfg(), spike);
+      expect(structureRepairCost(cfg(), spike)).toBe(
+        Math.ceil((built * cfg().repairChargePct) / 100 / 2),
+      );
+    });
+
+    it("ruins are not repaired, they are rebuilt", () => {
+      const ruin = palisade({ hp: 0, ruined: true });
+      expect(structureRepairCost(cfg(), ruin)).toBe(0);
+      expect(structureRebuildCost(cfg(), ruin)).toBe(
+        Math.ceil(
+          (structureInvestedGold(cfg(), ruin) * cfg().ruinRebuildPct) / 100,
+        ),
+      );
+    });
+
+    it("repair all pays once for every standing structure and restores them", () => {
+      const save = withLayout([
+        palisade({ uid: "a", hp: 60 }),
+        palisade({ uid: "b", tileX: 1, hp: 100 }),
+        palisade({ uid: "c", tileX: 2, hp: 0, ruined: true }),
+      ]);
+      const cost = repairAllCost(cfg(), save.defense.structures);
+      expect(cost).toBeGreaterThan(0);
+      const r = repairAllStructures(cfg(), save);
+      expect(r.ok).toBe(true);
+      expect(r.save.gold).toBe(500 - cost);
+      expect(r.save.defense.structures.map((s) => s.hp)).toEqual([120, 120, 0]);
+      expect(r.save.defense.structures[2]?.ruined).toBe(true);
+    });
+
+    it("refuses repair when broke or when nothing is damaged", () => {
+      const broke = withLayout([palisade({ hp: 1 })], 2);
+      const r = repairAllStructures(cfg(), broke);
+      expect(r.ok).toBe(false);
+      expect(r.save).toBe(broke);
+      const fine = withLayout([palisade()]);
+      expect(repairAllStructures(cfg(), fine).ok).toBe(false);
+    });
+
+    it("rebuilds a ruin in place at full hp for the rebuild price", () => {
+      const save = withLayout([palisade({ hp: 0, ruined: true })]);
+      const cost = structureRebuildCost(cfg(), save.defense.structures[0]!);
+      const r = rebuildStructure(cfg(), save, "s1");
+      expect(r.ok).toBe(true);
+      expect(r.save.gold).toBe(500 - cost);
+      const s = r.save.defense.structures[0]!;
+      expect(s.hp).toBe(120);
+      expect(s.ruined).toBeUndefined();
+      expect(rebuildStructure(cfg(), r.save, "s1").ok).toBe(false); // no longer a ruin
+      expect(
+        rebuildStructure(
+          cfg(),
+          withLayout([palisade({ hp: 0, ruined: true })], 1),
+          "s1",
+        ).ok,
+      ).toBe(false);
+    });
+  });
+});
+
+describe("upgradeStructure", () => {
+  function withPalisade(
+    yard: number,
+    gold: number,
+    over: Partial<PlacedStructure> = {},
+  ) {
+    const l1 = cfg().types.palisade.levels[0]!;
+    const save = saveWith(yard, gold);
+    return {
+      ...save,
+      defense: {
+        ...save.defense,
+        structures: [
+          {
+            uid: "s1",
+            typeId: "palisade",
+            tileX: 0,
+            tileY: 6,
+            level: 1,
+            hp: l1.hp,
+            ...over,
+          },
+        ] satisfies PlacedStructure[],
+      },
+    } as SaveGame;
+  }
+
+  it("maps tiers to the Yard level that unlocks them", () => {
+    expect(yardLevelForTier(cfg(), 1)).toBe(1);
+    expect(yardLevelForTier(cfg(), 2)).toBe(2);
+    expect(yardLevelForTier(cfg(), 3)).toBe(3);
+    expect(yardLevelForTier(cfg(), 4)).toBeNull();
+  });
+
+  it("quotes the next tier and gates it by the Yard level", () => {
+    const s = { typeId: "palisade", level: 1, ruined: false } as const;
+    const q1 = structureUpgradeQuote(cfg(), withPalisade(1, 500), s)!;
+    expect(q1).toMatchObject({
+      toLevel: 2,
+      cost: cfg().types.palisade.levels[1]!.cost,
+    });
+    expect(q1.blocked).toBe("Needs Yard L2");
+    expect(
+      structureUpgradeQuote(cfg(), withPalisade(2, 500), s)!.blocked,
+    ).toBeNull();
+    expect(
+      structureUpgradeQuote(cfg(), withPalisade(3, 500), { ...s, level: 3 }),
+    ).toBeNull();
+    expect(
+      structureUpgradeQuote(cfg(), withPalisade(3, 500), {
+        ...s,
+        ruined: true,
+      }),
+    ).toBeNull();
+  });
+
+  it("charges the tier price and keeps the hp fraction", () => {
+    const l = cfg().types.palisade.levels;
+    const save = withPalisade(2, 200, { hp: l[0]!.hp / 2 });
+    const r = upgradeStructure(cfg(), save, "s1");
+    expect(r.ok).toBe(true);
+    expect(r.save.gold).toBe(200 - l[1]!.cost);
+    const up = r.save.defense.structures[0]!;
+    expect(up.level).toBe(2);
+    expect(up.hp).toBe(Math.round(l[1]!.hp / 2));
+    // Not a free repair: the damaged fraction carries over.
+    expect(up.hp).toBeLessThan(l[1]!.hp);
+    // Selling after the upgrade refunds both tiers' gold, scaled by condition.
+    expect(structureSellRefund(cfg(), up)).toBe(
+      Math.floor(
+        ((l[0]!.cost + l[1]!.cost) * cfg().refundPct * (up.hp / l[1]!.hp)) /
+          100,
+      ),
+    );
+  });
+
+  it("keeps the charge fraction of a trap", () => {
+    const l = cfg().types.spike_trap.levels;
+    const save = saveWith(2, 200);
+    const withTrap: SaveGame = {
+      ...save,
+      defense: {
+        ...save.defense,
+        structures: [
+          {
+            uid: "s1",
+            typeId: "spike_trap",
+            tileX: 0,
+            tileY: 6,
+            level: 1,
+            hp: 0,
+            charges: l[0]!.charges! / 2,
+          },
+        ],
+      },
+    };
+    const r = upgradeStructure(cfg(), withTrap, "s1");
+    expect(r.ok).toBe(true);
+    expect(r.save.defense.structures[0]!.charges).toBe(
+      Math.round(l[1]!.charges! / 2),
+    );
+  });
+
+  it("refuses: Yard too low, no gold, ruin, top tier, unknown uid", () => {
+    expect(upgradeStructure(cfg(), withPalisade(1, 500), "s1")).toMatchObject({
+      ok: false,
+      message: "Needs Yard L2",
+    });
+    expect(upgradeStructure(cfg(), withPalisade(2, 1), "s1").message).toMatch(
+      /Need/,
+    );
+    expect(
+      upgradeStructure(cfg(), withPalisade(2, 500, { ruined: true }), "s1")
+        .message,
+    ).toMatch(/Rebuild/);
+    expect(
+      upgradeStructure(cfg(), withPalisade(3, 500, { level: 3 }), "s1").message,
+    ).toMatch(/top tier/);
+    expect(upgradeStructure(cfg(), withPalisade(3, 500), "nope").ok).toBe(
+      false,
+    );
+  });
+});
+
+describe("structureEconomy edge cases", () => {
+  function saveOf(structures: PlacedStructure[], yard = 3, gold = 900) {
+    const save = saveWith(yard, gold);
+    return { ...save, defense: { ...save.defense, structures } };
+  }
+  const wall = (over: Partial<PlacedStructure> = {}): PlacedStructure => ({
+    uid: "s1",
+    typeId: "palisade",
+    tileX: 0,
+    tileY: 6,
+    level: 1,
+    hp: 10,
+    ...over,
+  });
+  const trap = (over: Partial<PlacedStructure> = {}): PlacedStructure => ({
+    uid: "t1",
+    typeId: "spike_trap",
+    tileX: 2,
+    tileY: 6,
+    level: 1,
+    hp: 0,
+    ...over,
+  });
+
+  it("selling a ruin says Cleared and refunds nothing", () => {
+    const r = sellStructure(
+      cfg(),
+      saveOf([wall({ ruined: true })], 3, 5),
+      "s1",
+    );
+    expect(r).toMatchObject({ ok: true, message: "Cleared" });
+    expect(r.save.gold).toBe(5);
+  });
+
+  it("unknown uids fail for move and rebuild; standing ones are not ruins", () => {
+    const save = saveOf([wall()]);
+    expect(moveStructure(cfg(), save, "zz", 3, 6).message).toBe(
+      "Nothing there",
+    );
+    expect(rebuildStructure(cfg(), save, "zz").message).toBe("Nothing there");
+    expect(rebuildStructure(cfg(), save, "s1").message).toBe("Not a ruin");
+  });
+
+  it("repair-all re-fills charges and skips ruins", () => {
+    const l1 = cfg().types.spike_trap.levels[0]!;
+    const save = saveOf([
+      trap({ charges: 0 }),
+      wall({ uid: "r", ruined: true }),
+    ]);
+    const r = repairAllStructures(cfg(), save);
+    expect(r.ok).toBe(true);
+    expect(r.save.defense.structures[0]?.charges).toBe(l1.charges);
+    expect(r.save.defense.structures[1]?.ruined).toBe(true);
+    // a trap never hit has all its charges: nothing to pay
+    expect(structureRepairCost(cfg(), trap())).toBe(0);
+  });
+
+  it("upgrade quote at the top tier, and an unreachable tier", () => {
+    expect(
+      structureUpgradeQuote(cfg(), saveOf([]), {
+        typeId: "palisade",
+        level: 3,
+      }),
+    ).toBeNull();
+    const c = { ...cfg(), tierByYardLevel: [1, 1, 1] };
+    const q = structureUpgradeQuote(c, saveOf([], 3), {
+      typeId: "palisade",
+      level: 1,
+    });
+    expect(q?.blocked).toBe("Needs Yard L?");
+  });
+
+  it("upgrading a trap that never stored charges grants the new maximum", () => {
+    const l = cfg().types.spike_trap.levels;
+    const save = saveOf([trap({ charges: undefined, hp: 0 })]);
+    const r = upgradeStructure(cfg(), save, "t1");
+    expect(r.ok).toBe(true);
+    expect(r.save.defense.structures[0]?.charges).toBe(l[1]!.charges);
+  });
+});
+
+describe("sell + rebuild is never a cheaper repair (review B1)", () => {
+  it("holds for every type, level and condition", () => {
+    const c = cfg();
+    for (const [typeId, def] of Object.entries(c.types)) {
+      for (let level = 1; level <= 3; level++) {
+        const st = def.levels[level - 1]!;
+        for (const frac of [0, 0.01, 0.25, 0.5, 0.9, 1]) {
+          const s: PlacedStructure = {
+            uid: "s1",
+            typeId: typeId as PlacedStructure["typeId"],
+            tileX: 0,
+            tileY: 6,
+            level,
+            hp: def.solid ? Math.max(1, Math.round(st.hp * frac)) : 0,
+            ...(st.charges === undefined
+              ? {}
+              : { charges: Math.round(st.charges * frac) }),
+          };
+          const resell =
+            structureInvestedGold(c, s) - structureSellRefund(c, s);
+          expect(structureRepairCost(c, s)).toBeLessThanOrEqual(resell);
+        }
+      }
+    }
+  });
+
+  it("a palisade at 1 HP refunds almost nothing", () => {
+    const s: PlacedStructure = {
+      uid: "s1",
+      typeId: "palisade",
+      tileX: 0,
+      tileY: 6,
+      level: 1,
+      hp: 1,
+    };
+    expect(structureSellRefund(cfg(), s)).toBe(0);
+    expect(structureRepairCost(cfg(), s)).toBeLessThanOrEqual(
+      structureBuildCost(cfg(), "palisade"),
+    );
+  });
+
+  it("a spent spike trap refunds nothing", () => {
+    const s: PlacedStructure = {
+      uid: "t1",
+      typeId: "spike_trap",
+      tileX: 0,
+      tileY: 6,
+      level: 1,
+      hp: 0,
+      charges: 0,
+    };
+    expect(structureSellRefund(cfg(), s)).toBe(0);
+  });
+});

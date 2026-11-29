@@ -130,6 +130,29 @@ describe("assembleNightLootSummary", () => {
     ]);
   });
 
+  it("reports the vigil a won night paid, and none on a night that pays none", () => {
+    const input = {
+      won: true,
+      night: 3,
+      goldEarned: 40,
+      goldTotal: 120,
+      wallHp: 82,
+      wallHpMax: 100,
+      wallDamage: 18,
+      drops: [],
+      soldCount: 0,
+      soldGold: 0,
+      bagFreeSlots: 4,
+      catalog,
+    };
+    const paid = assembleNightLootSummary({ ...input, vigilsEarned: 1 });
+    expect(paid.vigilsEarned).toBe(1);
+    expect(paid.vigilNote).toBe("+1 vigil · spend it in Talents");
+    const none = assembleNightLootSummary(input);
+    expect(none.vigilsEarned).toBe(0);
+    expect(none.vigilNote).toBeNull();
+  });
+
   it("marks overflow drops as sold, skips unknown bases, and handles a lost night", () => {
     const summary = assembleNightLootSummary({
       won: false,
@@ -217,6 +240,63 @@ describe("resolveCampaignNightEnd", () => {
     expect(resolved.summary.wallText).toBe(`${80 - wear} / 100 HP`);
     expect(resolved.summary.items[0]?.name).toBe("Cap");
     expect(resolved.summary.items[0]?.sold).toBe(false);
+  });
+
+  it("writes the settled base layout back and carries its summary line", () => {
+    const save = createNewSave();
+    save.defense = {
+      layouts: [],
+      structures: [
+        { uid: "a", typeId: "palisade", tileX: 1, tileY: 6, level: 1, hp: 120 },
+      ],
+    };
+    const settled = [
+      {
+        uid: "a",
+        typeId: "palisade" as const,
+        tileX: 1,
+        tileY: 6,
+        level: 1,
+        hp: 60,
+      },
+    ];
+    const resolved = resolveCampaignNightEnd({
+      won: true,
+      wallHp: 80,
+      wallHpStart: 100,
+      rewardGold: 40,
+      save,
+      drops: [],
+      catalog,
+      loot: loot(8),
+      structures: { settled, note: "repair 9g" },
+    });
+    expect(resolved.result.structures).toEqual(settled);
+    expect(resolved.save.defense.structures).toEqual(settled);
+    expect(resolved.save.defense.layouts).toEqual([]);
+    expect(resolved.summary.structureNote).toBe("repair 9g");
+  });
+
+  it("leaves the layout alone when no structures are passed (endless / planner copies)", () => {
+    const save = createNewSave();
+    save.defense = {
+      layouts: [],
+      structures: [
+        { uid: "a", typeId: "palisade", tileX: 1, tileY: 6, level: 1, hp: 77 },
+      ],
+    };
+    const resolved = resolveCampaignNightEnd({
+      won: true,
+      wallHp: 80,
+      wallHpStart: 100,
+      rewardGold: 0,
+      save,
+      drops: [],
+      catalog,
+      loot: loot(8),
+    });
+    expect(resolved.save.defense.structures[0]?.hp).toBe(77);
+    expect(resolved.summary.structureNote).toBeNull();
   });
 
   it("uses wall-loss copy when lossReason is wall", () => {

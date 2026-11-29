@@ -16,8 +16,13 @@ const HEIGHT_PX = 36;
  */
 export class ActiveAbilityButton {
   readonly container: Phaser.GameObjects.Container;
+  /** Id of the gear ability this button uses (`ActiveAbilityDef.id`). */
+  abilityId = "";
   private readonly overlay: Phaser.GameObjects.Rectangle;
   private readonly cooldownLabel: Phaser.GameObjects.Text;
+  /** Last rendered cooldown state; an unchanged frame writes nothing. */
+  private lastOnCooldown: boolean | null = null;
+  private lastLabel = "";
 
   constructor(
     scene: Phaser.Scene,
@@ -67,16 +72,24 @@ export class ActiveAbilityButton {
   /** Dim the button and show the seconds left while the ability recharges. */
   refresh(cooldownRemainingMs: number): void {
     const onCooldown = cooldownRemainingMs > 0;
-    this.container.setAlpha(onCooldown ? 0.45 : 1);
-    this.overlay.setVisible(onCooldown);
-    this.cooldownLabel.setVisible(onCooldown);
-    if (onCooldown) {
-      this.cooldownLabel.setText(String(Math.ceil(cooldownRemainingMs / 1000)));
+    if (onCooldown !== this.lastOnCooldown) {
+      this.lastOnCooldown = onCooldown;
+      this.container.setAlpha(onCooldown ? 0.45 : 1);
+      this.overlay.setVisible(onCooldown);
+      this.cooldownLabel.setVisible(onCooldown);
+    }
+    if (!onCooldown) return;
+    const label = String(Math.ceil(cooldownRemainingMs / 1000));
+    if (label !== this.lastLabel) {
+      this.lastLabel = label;
+      this.cooldownLabel.setText(label);
     }
   }
 
   setVisible(visible: boolean): void {
     this.container.setVisible(visible);
+    // Visibility toggles bypass `refresh`, so the cache starts over.
+    this.lastOnCooldown = null;
     if (!visible) {
       this.overlay.setVisible(false);
       this.cooldownLabel.setVisible(false);

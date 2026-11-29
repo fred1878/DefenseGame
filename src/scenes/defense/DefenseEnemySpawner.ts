@@ -31,6 +31,7 @@ export type DefenseEnemySpawnerHost = {
     amount: number,
     flavor: DamageFlavor,
     source?: string,
+    crit?: boolean,
   ) => void;
 };
 
@@ -168,9 +169,9 @@ export function spawnDefenseEnemyAt(
     enemy = spawnEnemy(host.scene, id, x, y, spawnDef, defId, onDeath, onTap);
   }
 
-  enemy.damageable.onDamaged = (amount, flavor, source) => {
+  enemy.damageable.onDamaged = (amount, flavor, source, crit) => {
     flashSpriteTint(host.scene, enemy.sprite, flavor);
-    host.notifyDamaged?.(enemy, amount, flavor, source);
+    host.notifyDamaged?.(enemy, amount, flavor, source, crit);
   };
   host.enemyGroup.add(enemy.sprite);
   host.maskWorldObject?.(enemy.sprite);

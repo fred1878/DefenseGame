@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { testStationaryRangedCombat } from "../../test/fixtures/inlineCombat";
 import { createEnemyCombat } from "../../entities/EnemyCombat";
 import { createEnemyNav } from "../brainShared";
+import { DEFENSE_MAP } from "../../config";
+import { buildNavGrid } from "../../pathfinding/grid";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import { stationaryRangedBehavior } from "./stationaryRanged";
 
@@ -27,12 +29,7 @@ function mockSentry(x: number, y: number, combat = createEnemyCombat()) {
 }
 
 describe("stationaryRangedBehavior", () => {
-  const openGrid = {
-    blocked: () => false,
-    width: 1,
-    height: 1,
-    cellSize: 40,
-  } as unknown as import("../../pathfinding/grid").NavGrid;
+  const openGrid = buildNavGrid([], DEFENSE_MAP.cellSize);
 
   it("holds still when player is in the preferred band", () => {
     const enemy = mockSentry(0, 0);

@@ -85,6 +85,12 @@ export type DefenseEnemyPathsInput = {
     string,
     { targetKind: "wall" | "player"; x: number; y: number }
   >;
+  /** Footprint of a structure by uid (breach targets are outlined). */
+  structureRect?:
+    | ((
+        uid: string,
+      ) => { x: number; y: number; w: number; h: number } | undefined)
+    | undefined;
 };
 
 export function drawDefenseEnemyPaths(input: DefenseEnemyPathsInput): void {
@@ -99,7 +105,14 @@ export function drawDefenseEnemyPaths(input: DefenseEnemyPathsInput): void {
     if (!e.damageable.alive) continue;
     const goal = input.enemyPathGoals.get(e.id);
     if (!goal) continue;
-    pathDebug.drawEnemy(e, goal.targetKind, goal.x, goal.y);
+    const breachUid = e.nav.breach?.uid;
+    pathDebug.drawEnemy(
+      e,
+      goal.targetKind,
+      goal.x,
+      goal.y,
+      breachUid ? input.structureRect?.(breachUid) : undefined,
+    );
   }
 }
 

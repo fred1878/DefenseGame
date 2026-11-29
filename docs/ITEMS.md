@@ -51,10 +51,10 @@ allowed, and how strong affix values are. It also raises the price.
 
 | Unique tier | Uniques | From ilvl | Price |
 |---|---|---|---|
-| Magic | 20 | 1–3 | 70–100g |
-| Rare | 15 | 3–5 | 100–250g |
-| Epic | 14 | 7–9 | 350–420g |
-| Legendary | 15 | 8–17 | 400–620g |
+| Magic | 21 | 1–3 | 65–105g |
+| Rare | 16 | 3–5 | 155–290g |
+| Epic | 15 | 7–9 | 300–500g |
+| Legendary | 17 | 8–17 | 390–620g |
 
 Every row is in `public/data/items.json`; the tiers are deliberately bottom-heavy
 because magic and rare uniques are what most nights actually roll. A unique
@@ -66,10 +66,11 @@ legendary unique, an epic roll an epic one, and so on.
 
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their
-stats, procs and 100–110g prices are unchanged, so they are the cheap end of
-  the rare tier and still roll less often in practice, because rare rolls are
-  a much smaller slice of the drop bands than magic rolls. Quickdraw Charm's own gate of ilvl 2 is below rare's minimum, so
-it still first appears on ilvl 3 rolls. The magic uniques are plain-stat
+stats and procs are unchanged, so they are still magic-sized stat lines and
+sit at the bottom of the rare price band (155g and 225g under the §6 budget
+rule). They also roll less often in practice, because rare rolls are a much
+smaller slice of the drop bands than magic rolls. Quickdraw Charm's own gate of
+ilvl 2 is below rare's minimum, so it still first appears on ilvl 3 rolls. The magic uniques are plain-stat
 items at two tier-1 affixes' worth each, so every slot has a magic unique
 (rings and trinkets use one of their two slots) without adding procs to the
 tier that shows up most.
@@ -85,6 +86,12 @@ stat and proc hooks in `itemStats.ts` / `gearProcs.ts`):
 - **Named-spell damage.** Meteorheart's `spellDamagePct` for `meteor` only.
 - **Weapon shape.** Widowmaker widens the swing arc (`meleeArcPct`); Longsight
   lengthens ranged reach (`rangedRangePct`).
+- **Crit stats.** `critChancePct` / `critDamagePct` are plain modifiers on
+  uniques too: Raptor's Hood, Hawkseye Visor, Duelist's Rapier, Crow's Bane
+  and Assassin's Seal are built around them, and Glass Cannon, Long Watch,
+  Widowmaker, Stormfingers and Headsman carry a crit row alongside their old
+  stats. They add to the player's `player.json` base and cap through
+  `statCaps` like any other flat stat (§5).
 - **Gear mechanics** (see §9): thorns, aegis, spell echo, execute, momentum,
   wallbond and flurry are authored in a unique's `mechanics` list, and the
   Warbanner legendary grants the game's first tap-to-use active ability.
@@ -160,27 +167,54 @@ The taper is linear between `outdatedBaseStartLevels` (4, weight
 - If a magic+ item can't roll any affix it is downgraded to common.
 - Spell affixes (e.g. "+% damage to a spell") pick a random spell from
   their list.
+- Crit affixes: "Precise" (+% crit chance) and "of Ruin" (+% crit damage). They
+  raise the same stats `player.json` carries and cap with them (see §5).
 
 ## 5. Stat caps
 
-Only spell cooldown is capped, at 99% (`statCaps.spellCooldownPct`, so a spell
-never drops below a 1% cooldown). Attack speed, move speed, lifesteal and every
-other flat stat are uncapped: they add up without a `statCaps` ceiling. Attack
-timings are divided by the attack-speed multiplier (multiplier floor 0.25) and
-move speed keeps `gearMinMoveSpeedMul` as its floor. Armour gives
+Caps are applied to the summed gear stats before `player.json`'s own base
+(a talent or a base value is never clipped): spell cooldown is capped at 99%
+(`statCaps.spellCooldownPct`, so a spell never drops below a 1% cooldown) and
+crit chance at 100% (`statCaps.critChancePct`; the base + gear total is also
+clamped at 100%, so a crit is never a certainty past that point). Crit damage
+has no cap. Attack speed, move speed, lifesteal and every other flat stat are
+uncapped: they add up without a `statCaps` ceiling. Attack timings are divided
+by the raw attack-speed multiplier (`1 + attackSpeedPct/100`) and move speed is
+`moveSpeedWu × (1 + moveSpeedPct/100)`; neither is floored. Armour gives
 `armour / (armour + 60)` damage reduction, capped at 75%.
+
+Crit chance and crit damage add to the player's authored base (`player.json`
+10% / +50% today). Everything the player deals to an enemy rolls, including
+on-hit procs and damage-over-time ticks (each tick rolls on its own); thorns and
+untagged damage never crit, and nothing the enemies do to the player crits.
 
 ## 6. Price
 
 ```
 price = round(basePrice × rarity.priceMul × (1 + itemLevelPriceStepPct/100 × (ilvl − base.minItemLevel)))   (min 1)
-uniques: their fixed price (70–620g, by tier), whatever their item level
+unique price = round5(((rarityBase + points) × goldPerPoint[rarity] + extras) × jitter)   (min 1)
+  round5 = nearest multiple of 5, jitter = fixed 0.93–1.07 per unique
 shop price = round(price × shop.priceMulPct / 100)   (min 1)
 sell value = floor(price × loot.sellBackPct / 100)     (30%)
 ```
 
 `itemLevelPriceStepPct` is 8, so each level above the base's minimum adds 8%
 of the base price.
+
+Uniques ignore that step and price from their **stat budget** instead, so a
+legendary with three weak lines does not cost more than an epic with four
+strong ones. **points** is each modifier's value ÷ the mid-point of the affix
+tier unlocked at the unique's own `itemLevel` (a proc counts as the matching
+`of Embers` / `of Frost` / `of Thunder` tier, and negative modifiers count
+against the item). **rarityBase** is a floor of affix-equivalents that rarity
+always pays for (1 / 2 / 3 / 4) and **goldPerPoint** is 27 / 45 / 69 / 78, for
+magic / rare / epic / legendary. **extras** pays for power no affix describes:
+20g per `meleeArcPct` or `rangedRangePct` line, 60g per `mechanics` entry and
+90g for an `active` ability. Prices round to 5g and take a fixed ±7% per-item
+jitter (seeded from the unique id, so it is stable), which is why equal budgets
+do not share a price. The per-tier means stay where they were before the
+rework (85 / 212 / 390 / 504g), so this redistributes within a tier instead of
+inflating the economy.
 
 ## 7. Shop upgrades
 
@@ -242,14 +276,20 @@ balanced run fills about 2 requests for about 500g over the campaign.
 
 Uniques can carry `mechanics` rows next to their stats and procs.
 `src/gear/gearMechanics.ts` merges every equipped item's rows with
-`mergeMechanics`, and `gearRuntime.ts` applies them. **Stacked copies add up**:
-thorns flat, echo chance (capped 100%) and echo power, execute window (capped
-100%) and bonus, wallbond damage, and flurry / momentum per-stack plus max
-stacks all sum. Only timers and the wallbond radius keep their largest value
-(a longer window or a wider "near the wall" zone is not a magnitude). Aegis
-authored `charges` (default 1) sum across pieces, and the whole stack shares the
-**shortest** authored `cooldownMs`, so a slow piece never lengthens a fast one's
-recharge.
+`mergeMechanics`, and `gearRuntime.ts` applies them. **Instant effects add up**:
+thorns flat, echo chance (capped at 99%) and echo power, execute window (capped
+at 100%) and bonus, and wallbond damage all sum; timers and the wallbond radius
+keep their largest value (a longer window or a wider "near the wall" zone is not
+a magnitude). Aegis authored `charges` (default 1) sum across pieces, and the
+whole stack shares the **shortest** authored `cooldownMs`, so a slow piece never
+lengthens a fast one's recharge.
+
+**Flurry and momentum do not pool.** They are timed buffs, so each source (one
+per equipped item, plus the talent's own `@talent` def) keeps its own stacks,
+its own per-stack value and its own expiry: two items' flurry each add a stack
+on the same swing but lapse on their own timers, and a talent's flurry runs next
+to them instead of lengthening or merging into one buff. `mergeMechanics` tags
+gear rows with the item uid and folds only rows that share a source.
 
 **Aegis cycle.** With `charges: 3` and `cooldownMs: 5000` the shield starts at
 three charges. Spend one at t=0 and a charge returns at t=5000 even if you are
@@ -264,15 +304,18 @@ per charge.
 |---|---|---|---|---|
 | `thorns` | `flat` | Flat damage back to a **melee** attacker on every hit taken, including one an aegis charge blocked (the hit still happened); shots and lobbed blasts never trigger it | `flat` adds | hit-on-player resolver queues it (`gearFlushThorns` lands it right after the enemy loop, so a thorns kill never frees a pooled enemy mid-iteration) |
 | `aegis` | `cooldownMs`, `charges` (optional, default 1, integer ≥ 1) | A run starts with `charges` hits ignored. Each spent charge starts regenerating **immediately** and comes back `cooldownMs` later; if the shield is still short, the next recharge begins the instant the previous one lands. Being hit or blocking never resets that timer. A blocked hit shows `BLOCKED` where the damage number would be and plays the armour clank | `charges` add (unset counts as 1); `cooldownMs` is the **shortest** authored value, since every charge shares that timer | hit-on-player resolver, `blocked` outcome → `onBlocked` |
-| `spellEcho` | `chancePct`, `powerPct` | A cast spell resolves a second time at `powerPct` | `chancePct` adds (capped at 100), `powerPct` adds | `DefenseSpellDirector.resolveSpellEffect` (no blinks, walls, buffs or channels) |
+| `spellEcho` | `chancePct`, `powerPct` | A cast spell resolves a second time at `powerPct` | `chancePct` adds (capped at 99, and the talent's chance is clamped into the same roll), `powerPct` adds | `DefenseSpellDirector.resolveSpellEffect` (no blinks, walls, buffs or channels) |
 | `execute` | `belowPct`, `bonusPct` | Extra damage to enemies at or below `belowPct` health | `belowPct` adds (capped at 100), `bonusPct` adds | damage-dealt modifier |
-| `momentum` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per kill, decaying | `perStackPct` and `maxStacks` add; `durationMs` is the **longest** | enemy `onDeath` |
+| `momentum` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per kill, decaying | **per source**: rows with the same `source` add `perStackPct` / `maxStacks` and keep the longest window; every source (each item, the talent) tracks its own stacks and expiry | enemy `onDeath`, `enemyKilled` feeds every `kill`-triggered buff |
 | `wallbond` | `rangeWu`, `damagePct` | Extra damage while within range of the wall | `damagePct` adds; `rangeWu` is the **widest** | damage-dealt modifier + per-frame proximity |
-| `flurry` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per weapon hit, decaying | `perStackPct` and `maxStacks` add; `durationMs` is the **longest** | `onWeaponHit` |
+| `flurry` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per weapon hit, decaying | **per source and weapon**: one buff per item (and one for the talent), each with its own stacks and expiry | `onWeaponHit`, `weaponHit` feeds every `meleeHit` / `rangedHit` buff |
 
 The Stacks column is the contract `mergeMechanics` implements and
 `gearMechanics.test.ts` checks in one table (`MERGE_RULES`, keyed by kind so a
-new mechanic will not compile until its rule and this row exist).
+new mechanic will not compile until its rule and this row exist). Stacking
+kinds additionally name the event that feeds them (`StackBuffDef.trigger`), so
+`weaponHit` / `enemyKilled` feed every configured buff rather than one merged
+id.
 
 Stacks re-run `effectivePlayerTuning`; attack speed has no `statCaps` ceiling
 any more (§5), so flurry, momentum and Rally add up without a cap
@@ -282,8 +325,11 @@ in `combat/rules/DamageSystem.ts` (`setDamageDealtModifier`,
 
 **Active abilities.** A unique may also carry `active`: `id`, `name`,
 `cooldownMs` and an `effect`. The only kind today is `rally` (`healPct` of max
-HP plus `attackSpeedPct` for `durationMs`). The defense HUD builds a tap button
-in the potion / bomb row (`ui/hud/ActiveAbilityButton.ts`) only when the
-equipped gear grants one; it dims and counts whole seconds while recharging.
-New ability kinds plug into `GearMechanicsRuntime.useActive` and reuse the same
-button, cooldown and tuning refresh.
+HP plus `attackSpeedPct` for `durationMs`). **Every equipped ability is kept:**
+two actives grant two buttons side by side in the potion / bomb row
+(`ui/hud/ActiveAbilityButton.ts`), each with its own cooldown and its own
+attack-speed buff; duplicates of the same `id` count once. Each button dims and
+counts whole seconds while recharging, and Stutter (`gearResetActiveCooldown`)
+clears all of them. New ability kinds plug into
+`GearMechanicsRuntime.useActive` and reuse the same button, cooldown and tuning
+refresh.

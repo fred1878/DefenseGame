@@ -10,12 +10,7 @@ import { wallMeleeStandoffY } from "./movement";
 import { shouldMeleeLosShortcutToPlayer } from "./movement";
 
 describe("meleeChaserBehavior", () => {
-  const openGrid = {
-    blocked: () => false,
-    width: 1,
-    height: 1,
-    cellSize: 40,
-  } as unknown as import("../../pathfinding/grid").NavGrid;
+  const openGrid = buildNavGrid([], DEFENSE_MAP.cellSize);
 
   it("allows LOS cut-in only after the path is exhausted", () => {
     const enemy = mockEnemyInstance({

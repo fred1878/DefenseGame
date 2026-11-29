@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { PALETTE, PALETTE_CSS } from "../../ui/theme/uiPalette";
+import { PALETTE_CSS } from "../../ui/theme/uiPalette";
 import { isNativeApp } from "../../appUpdate/isNativeApp";
 import {
   formatUpdateStatus,
@@ -9,23 +9,29 @@ import { getEmbeddedBuildId, townBuildIdLine } from "../../buildId";
 import { GAME } from "../../config";
 import type { DataStore } from "../../core/data/DataStore";
 import type { SaveGame } from "../../core/save/saveTypes";
-import { scaleUiX } from "../../config/uiScale";
 import {
+  fullscreenAvailable,
   toggleFullscreen,
-  fullscreenButtonLabel,
 } from "../../ui/layout/fullscreen";
 import {
   debugButtonPosition,
-  townGearButtonPosition,
   readSafeInsets,
+  TOWN_HEADER_ICON,
+  TOWN_MENU_BUTTON,
+  TOWN_BOTTOM_BAR_H,
+  TOWN_NIGHT_PLATE,
+  TOWN_PURSE,
+  TOWN_TOP_BAR_H,
   townFullscreenButtonPosition,
-  townResetSaveButtonPosition,
-  townUpdateButtonPosition,
+  townGearButtonPosition,
+  townPursePosition,
   townStatusTextTopY,
+  townStatusTextX,
+  townStatusWrapWidth,
   townTalentsButtonPosition,
   townTitleY,
+  townUpdateButtonPosition,
 } from "../../ui/layout/screenLayout";
-import { createTouchButton } from "../../ui/touch/touchButton";
 import { uiTextStyle } from "../../ui/layout/uiTextStyle";
 import { addUiFrame } from "../../ui/layout/uiFrame";
 import { rerenderTextsWhenFontReady } from "../../ui/layout/uiTextStyle";
@@ -33,14 +39,23 @@ import { TOWN_STAGE_NAMES } from "../../config/townGrowth";
 import { TOWN_ISO_TEXTURE } from "../../content/townIsoAssets";
 import { uiPartKey } from "../../content/uiParts";
 import type { TownGrowthView } from "../../world/townIso/townGrowth";
-
-type TouchButton = ReturnType<typeof createTouchButton>;
+import {
+  createTownIconButton,
+  createTownMenuButton,
+  type TouchButton,
+} from "./townMenuButtons";
 
 const HUD_DEPTH = 150;
-const TOP_BAR_H = 136;
-const BOTTOM_BAR_H = 128;
 const GOLD_TEXT = "#F2C75C";
 const PARCHMENT = "#E8DCC0";
+/** Secondary status lines (wall, build) beside the night plate. */
+const STATUS_DIM = "#B9AD95";
+const NIGHT_LABEL = "#CFE0F7";
+const NIGHT_NUMBER = "#F4F9FF";
+/** Canvas-renderer fallback for the night plate (nine-slice frames are WebGL only). */
+const NIGHT_PLATE_FILL = 0x141c2c;
+const NIGHT_PLATE_STROKE = 0xc8963e;
+const NIGHT_GAP = 10;
 
 function hudText(
   scene: Phaser.Scene,
@@ -73,66 +88,111 @@ function addHudBar(
 }
 
 export type TownHud = {
-  /** Status lines under the title (also shows transient tap messages). */
+  /** Wall / build lines beside the night plate (also shows transient tap messages). */
   statusText: Phaser.GameObjects.Text;
-  /** Gold pill + town level / growth bar. Town level is a placeholder (config/townGrowth.ts). */
+  /** Night plate, gold purse, town level / growth bar. Town level is a placeholder (config/townGrowth.ts). */
   update: (save: SaveGame, growth: TownGrowthView) => void;
 };
 
-/** Gothic top bar (title, status, gold) and bottom bar (town level + growth). */
+/** Gold-trim night plate under the title: "Night" + the night number, centred. */
+function createNightPlate(scene: Phaser.Scene): (night: number) => void {
+  const P = TOWN_NIGHT_PLATE;
+  const frame = addUiFrame(scene, "nightPlate", P.x, P.y, P.width, P.height);
+  if (frame) frame.setDepth(HUD_DEPTH + 1);
+  else {
+    scene.add
+      .rectangle(P.x, P.y + 6, P.width, P.height - 6, NIGHT_PLATE_FILL)
+      .setOrigin(0)
+      .setStrokeStyle(2, NIGHT_PLATE_STROKE)
+      .setDepth(HUD_DEPTH + 1);
+  }
+  // Text centre: the plate body sits under the 15 px crest slice, over the 6 px bottom rim.
+  // Nudge 4 px down so the label and number sit optically in the box.
+  const midY = P.y + 15 + (P.height - 21) / 2 + 4;
+  const label = scene.add
+    .text(0, midY, "Night", hudText(scene, 17, NIGHT_LABEL))
+    .setOrigin(0, 0.5)
+    .setDepth(HUD_DEPTH + 2);
+  const num = scene.add
+    .text(0, midY, "", hudText(scene, 24, NIGHT_NUMBER))
+    .setOrigin(0, 0.5)
+    .setDepth(HUD_DEPTH + 2);
+  const layout = (): void => {
+    const total = label.width + NIGHT_GAP + num.width;
+    const left = Math.round(P.x + (P.width - total) / 2);
+    label.setX(left);
+    num.setX(left + label.width + NIGHT_GAP);
+  };
+  let shown: number | null = null;
+  rerenderTextsWhenFontReady(
+    '700 17px "Pixelify Sans"',
+    () => [label, num],
+    layout,
+  );
+  return (night: number) => {
+    if (night === shown) return;
+    shown = night;
+    num.setText(String(night));
+    layout();
+  };
+}
+
+/** Gothic top bar (title, night plate, status, gold) and bottom bar (town level + growth). */
 export function createTownHeader(scene: Phaser.Scene): TownHud {
   // Camera clear instead of a full-screen rectangle: the baked town world covers the screen,
   // and every full-screen layer is costly under software-rendered WebGL.
   scene.cameras?.main?.setBackgroundColor(0x0e0d10);
-  addHudBar(scene, TOWN_ISO_TEXTURE.topBar, 0, TOP_BAR_H, 16, 32);
-  const bottomY = GAME.height - BOTTOM_BAR_H;
-  addHudBar(scene, TOWN_ISO_TEXTURE.bottomBar, bottomY, BOTTOM_BAR_H, 34, 16);
+  addHudBar(scene, TOWN_ISO_TEXTURE.topBar, 0, TOWN_TOP_BAR_H, 16, 32);
+  const bottomY = GAME.height - TOWN_BOTTOM_BAR_H;
+  addHudBar(
+    scene,
+    TOWN_ISO_TEXTURE.bottomBar,
+    bottomY,
+    TOWN_BOTTOM_BAR_H,
+    34,
+    16,
+  );
 
   const titleY = townTitleY();
   scene.add
-    .image(32, titleY, uiPartKey("ed-moon"))
-    .setDisplaySize(24, 24)
+    .image(46, titleY, uiPartKey("ed-moon"))
+    .setDisplaySize(20, 20)
     .setDepth(HUD_DEPTH + 1);
   const title = scene.add
-    .text(52, titleY, "Town — Day", hudText(scene, 24, GOLD_TEXT))
+    .text(62, titleY, "Town — Day", hudText(scene, 24, GOLD_TEXT))
     .setOrigin(0, 0.5)
     .setDepth(HUD_DEPTH + 1);
 
+  const setNight = createNightPlate(scene);
+
   const statusText = scene.add
     .text(
-      52,
+      townStatusTextX(),
       townStatusTextTopY(),
       "",
       uiTextStyle(scene, {
         fontSize: "13px",
-        color: PARCHMENT,
+        color: STATUS_DIM,
         stroke: "#0b0908",
         strokeThickness: 3,
         lineSpacing: 1,
-        wordWrap: { width: GAME.width - 52 - 140 },
+        wordWrap: { width: townStatusWrapWidth() },
       }),
     )
     .setOrigin(0, 0)
     .setDepth(HUD_DEPTH + 1);
 
-  const goldW = 124;
-  const goldH = 34;
-  const goldX = GAME.width - 14 - goldW;
-  const goldPill = addUiFrame(
-    scene,
-    "plate",
-    goldX,
-    titleY - goldH / 2,
-    goldW,
-    goldH,
-  );
+  const purse = townPursePosition();
+  const goldW = TOWN_PURSE.width;
+  const goldH = TOWN_PURSE.height;
+  const goldPill = addUiFrame(scene, "plate", purse.x, purse.y, goldW, goldH);
   goldPill?.setDepth(HUD_DEPTH + 1);
   scene.add
-    .image(goldX + 18, titleY, uiPartKey("da-gem-gold"))
+    .image(purse.x + 16, titleY, uiPartKey("da-gem-gold"))
     .setDisplaySize(16, 15)
     .setDepth(HUD_DEPTH + 2);
   const goldText = scene.add
-    .text(goldX + goldW - 12, titleY, "0", hudText(scene, 20, "#FBBF24"))
+    .text(purse.x + goldW - 12, titleY, "0", hudText(scene, 20, "#FBBF24"))
     .setOrigin(1, 0.5)
     .setDepth(HUD_DEPTH + 2);
 
@@ -160,8 +220,17 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
     .setDepth(HUD_DEPTH + 2);
   void track;
 
+  let shownGold: number | null = null;
+  let shownGrowth = "";
   const update = (save: SaveGame, growth: TownGrowthView): void => {
-    goldText.setText(String(save.gold));
+    setNight(save.night);
+    if (save.gold !== shownGold) {
+      shownGold = save.gold;
+      goldText.setText(String(save.gold));
+    }
+    const growthKey = `${growth.townLevel}|${growth.stage}|${growth.nextStageTownLevel}|${growth.progress}`;
+    if (growthKey === shownGrowth) return;
+    shownGrowth = growthKey;
     lvText.setText(`Town Lv ${growth.townLevel}`);
     const stageName = TOWN_STAGE_NAMES[growth.stage];
     hintText.setText(
@@ -188,144 +257,124 @@ export type TownHeaderButtons = {
   gearButton: TouchButton;
   talentsButton: TouchButton;
   fullscreenButton: TouchButton;
-  resetButton: TouchButton;
   updateButton?: TouchButton;
+  /** Show (or hide) the unspent-vigil badge on the Talents button. */
+  setTalentVigils: (n: number) => void;
 };
 
-/** Debug, gear, talents, fullscreen and reset-save buttons (created in that order). */
-type TownHeaderButtonStyle = Partial<
-  Parameters<typeof createTouchButton>[5]
-> & {
-  fillColor: number;
-  strokeColor: number;
-};
-
-/** Header button with the shared size (88×36), depth and font; `style` overrides. */
-function townHeaderButton(
-  scene: Phaser.Scene,
-  pos: { x: number; y: number },
-  label: string,
-  onTap: () => void,
-  style: TownHeaderButtonStyle,
-): TouchButton {
-  return createTouchButton(scene, pos.x, pos.y, label, onTap, {
-    width: scaleUiX(88),
-    height: scaleUiX(36),
-    depth: 200,
-    fontSize: `${scaleUiX(14)}px`,
-    ...style,
-  });
-}
-
+/** Debug cog, Talents / Gear menu buttons, fullscreen icon (+ native update icon). */
 export function createTownHeaderButtons(
   scene: Phaser.Scene,
   handlers: {
     onDebug: () => void;
     onGear: () => void;
     onTalents: () => void;
-    onReset: () => void;
+    /** Unspent vigils to badge on the Talents button. */
+    vigils?: number;
   },
 ): TownHeaderButtons {
   const safe = readSafeInsets();
-  const debugButton = townHeaderButton(
-    scene,
-    debugButtonPosition(scene, safe),
-    "Debug",
-    () => handlers.onDebug(),
-    { fillColor: PALETTE.zinc700, strokeColor: PALETTE.zinc400 },
-  );
-  const gearButton = townHeaderButton(
-    scene,
-    townGearButtonPosition(scene, safe),
-    "Gear",
-    () => handlers.onGear(),
-    { fillColor: 0x713f12, strokeColor: PALETTE.amber400 },
-  );
+  const debugButton = createTownIconButton(scene, {
+    pos: debugButtonPosition(scene, safe),
+    size: TOWN_MENU_BUTTON.debugSize,
+    icon: "dg-debug",
+    onTap: () => handlers.onDebug(),
+    dim: true,
+  });
+  const gearButton = createTownMenuButton(scene, {
+    pos: townGearButtonPosition(scene, safe),
+    width: TOWN_MENU_BUTTON.gearWidth,
+    label: "Gear",
+    icon: "dg-gear",
+    onTap: () => handlers.onGear(),
+  });
   gearButton.container.setData("testid", "town-gear");
-  const talentsButton = townHeaderButton(
-    scene,
-    townTalentsButtonPosition(scene, safe),
-    "Talents",
-    () => handlers.onTalents(),
-    { fillColor: 0x3a322b, strokeColor: 0xd4a64a },
-  );
+  const talentsButton = createTownMenuButton(scene, {
+    pos: townTalentsButtonPosition(scene, safe),
+    width: TOWN_MENU_BUTTON.talentsWidth,
+    label: "Talents",
+    icon: "dg-talents",
+    onTap: () => handlers.onTalents(),
+  });
   talentsButton.container.setData("testid", "town-talents");
 
-  const fsWidth = scaleUiX(168);
-  const fsHeight = scaleUiX(36);
-  const fullscreenButton = townHeaderButton(
-    scene,
-    townFullscreenButtonPosition(scene, safe, fsWidth, fsHeight),
-    fullscreenButtonLabel(scene.scale),
-    () => toggleFullscreen(scene.scale),
-    {
-      width: fsWidth,
-      height: fsHeight,
-      fontSize: `${scaleUiX(13)}px`,
-      fillColor: PALETTE.deepNavy,
-      strokeColor: PALETTE.blue400,
-      activateOn: "pointerup",
-    },
+  // Unspent-vigil badge on the Talents crest, so a night's reward is visible
+  // without opening the screen.
+  const badge = scene.add.graphics();
+  const badgeText = scene.add
+    .text(
+      0,
+      0,
+      "",
+      uiTextStyle(scene, {
+        fontSize: "11px",
+        color: "#1A1410",
+        fontStyle: "bold",
+      }),
+    )
+    .setOrigin(0.5);
+  const badgeNode = scene.add.container(0, 0, [badge, badgeText]);
+  badgeNode.setPosition(
+    TOWN_MENU_BUTTON.talentsWidth / 2 - 8,
+    -TOWN_MENU_BUTTON.height / 2 + 7,
   );
+  talentsButton.container.add(badgeNode);
+  const setTalentVigils = (n: number): void => {
+    const vigils = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    badgeNode.setVisible(vigils > 0);
+    badge.clear();
+    if (vigils <= 0) {
+      badgeText.setText("");
+      return;
+    }
+    badge.fillStyle(0xf2c75c, 1).fillCircle(0, 0, 9);
+    badge.lineStyle(1.5, 0x1a1410, 1).strokeCircle(0, 0, 9);
+    badgeText.setText(vigils > 9 ? "9+" : String(vigils));
+  };
+  setTalentVigils(handlers.vigils ?? 0);
 
-  const resetWidth = scaleUiX(118);
-  const resetHeight = scaleUiX(36);
-  const resetButton = townHeaderButton(
-    scene,
-    townResetSaveButtonPosition(scene, safe, resetWidth, resetHeight),
-    "Reset save",
-    () => handlers.onReset(),
-    {
-      width: resetWidth,
-      height: resetHeight,
-      fillColor: PALETTE.red900,
-      strokeColor: PALETTE.red400,
-    },
-  );
+  const fullscreenButton = createTownIconButton(scene, {
+    pos: townFullscreenButtonPosition(),
+    size: TOWN_HEADER_ICON,
+    icon: "dg-fullscreen",
+    onTap: () => toggleFullscreen(scene.scale),
+    activateOn: "pointerup",
+    // iOS Safari has no Fullscreen API for the canvas: the icon stays, dimmed.
+    dim: !fullscreenAvailable(scene.scale),
+  });
 
-  const nativeButtons = isNativeApp()
-    ? createTownUpdateButton(scene, safe, fsWidth, fsHeight)
-    : {};
+  const nativeButtons = isNativeApp() ? createTownUpdateButton(scene) : {};
 
   return {
     debugButton,
     gearButton,
     talentsButton,
     fullscreenButton,
-    resetButton,
+    setTalentVigils,
     ...nativeButtons,
   };
 }
 
-function createTownUpdateButton(
-  scene: Phaser.Scene,
-  safe: ReturnType<typeof readSafeInsets>,
-  fsWidth: number,
-  fsHeight: number,
-): { updateButton: TouchButton } {
-  const width = fsWidth;
-  const height = scaleUiX(36);
-  const pos = townUpdateButtonPosition(
-    scene,
-    safe,
-    width,
-    height,
-    fsWidth,
-    fsHeight,
-  );
+/** Native-only update icon left of fullscreen; its status text sits under the top bar. */
+function createTownUpdateButton(scene: Phaser.Scene): {
+  updateButton: TouchButton;
+} {
+  const pos = townUpdateButtonPosition();
   const statusText = scene.add
     .text(
-      pos.x,
-      pos.y + height / 2 + scaleUiX(4),
+      townPursePosition().x + TOWN_PURSE.width,
+      TOWN_TOP_BAR_H + 4,
       "",
       uiTextStyle(scene, {
-        fontSize: `${scaleUiX(12)}px`,
+        fontSize: "12px",
         color: PALETTE_CSS.blue300,
-        align: "center",
-        wordWrap: { width: width + scaleUiX(16) },
+        align: "right",
+        stroke: "#0b0908",
+        strokeThickness: 3,
+        wordWrap: { width: 240 },
       }),
     )
-    .setOrigin(0.5, 0)
+    .setOrigin(1, 0)
     .setDepth(200);
 
   let inFlight = false;
@@ -333,12 +382,11 @@ function createTownUpdateButton(
     statusText.setText(formatUpdateStatus(status));
   };
 
-  const updateButton = createTouchButton(
-    scene,
-    pos.x,
-    pos.y,
-    "Check for update",
-    () => {
+  const updateButton = createTownIconButton(scene, {
+    pos,
+    size: TOWN_HEADER_ICON,
+    icon: "dg-update",
+    onTap: () => {
       if (inFlight) return;
       inFlight = true;
       void import("../../appUpdate/runCheckForUpdate")
@@ -352,20 +400,12 @@ function createTownUpdateButton(
           inFlight = false;
         });
     },
-    {
-      width,
-      height,
-      depth: 200,
-      fontSize: `${scaleUiX(12)}px`,
-      fillColor: PALETTE.deepNavy,
-      strokeColor: PALETTE.blue400,
-    },
-  );
+  });
 
   return { updateButton };
 }
 
-/** Status block text: night/gold, wall, build id lines. */
+/** Status block text: wall and build id lines (night is on its plate, gold in the purse). */
 export function formatTownStatus(save: SaveGame, store: DataStore): string {
   const wall = save.buildings.wall ?? 0;
   const wallDef = store.buildings.wall;
@@ -377,7 +417,6 @@ export function formatTownStatus(save: SaveGame, store: DataStore): string {
       ? new URL(window.location.href).searchParams.get("b")
       : null;
   return [
-    `Night ${save.night} · Gold ${save.gold}`,
     `Wall L${wall} (HP ${save.townWallHp}/${save.townWallHpMax})${wallCost !== undefined ? ` — next ${wallCost}g` : ""}`,
     townBuildIdLine(embedded, urlB),
   ].join("\n");

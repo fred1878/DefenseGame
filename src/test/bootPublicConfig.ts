@@ -8,6 +8,8 @@ import { setGearCatalog } from "../gear/gearCatalog";
 import { setLootConfig } from "../gear/loot";
 import { setConsumablesConfig } from "../gear/consumables";
 import { setShopsConfig } from "../gear/shops";
+import { setStructuresConfig } from "../structures/structuresConfig";
+import { normalizeStructures } from "../core/data/normalizeStructures";
 import { setTalentCatalog } from "../talents/talentCatalog";
 import { setE2EStorageIsolation } from "../core/save/storageKeys";
 import { normalizeItems } from "../core/data/normalizeItems";
@@ -70,7 +72,9 @@ export function bootPublicConfigFixtures(): void {
   applyEnemyAi(normalizeEnemyAi(readPublicJson("enemy-ai.json")));
   const { endlessPanelDefaultConcurrent: _ui, ...tuning } =
     normalizePlayerConfig(readPublicJson("player.json"));
-  applyPlayerTuning(tuning);
+  // Crit rolls are random; suites that assert exact damage opt back in by
+  // applying tuning with a crit chance (see the DamageSystem crit tests).
+  applyPlayerTuning({ ...tuning, critChancePct: 0 });
   applyHitFlashConfig(normalizeHitFlash(readPublicJson("hit-flash.json")));
   const spells = normalizeSpellCatalog(
     readPublicJson<{ spells: SpellDefinition[] }>("spells.json"),
@@ -103,6 +107,7 @@ function resetSharedModuleState(): void {
     normalizeConsumables(readPublicJson("consumables.json")),
   );
   setShopsConfig(normalizeShops(readPublicJson("shops.json")));
+  setStructuresConfig(normalizeStructures(readPublicJson("structures.json")));
   setTalentCatalog(normalizeTalents(readPublicJson("talents.json")));
 }
 

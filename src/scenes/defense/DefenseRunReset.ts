@@ -17,9 +17,13 @@ export function resetDefenseRun(
   },
 ): void {
   run.nightEnded = false;
+  run.winHold.reset();
   run.spawnPlanComplete = false;
   run.returnToTownBtn = null;
   run.enemies = [];
+  run.structures = null;
+  run.enemyTargetCache.length = 0;
+  run.enemyTargetPool.length = 0;
   run.projectiles = [];
   run.enemyProjectiles = [];
   run.projectileSerial = 0;

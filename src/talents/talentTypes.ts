@@ -1,57 +1,225 @@
 import type { OnHitProc, StatModifier } from "../gear/gearTypes";
 
-/** Talent points and gold rules (`talents.json` → `config`). */
+/** Attunement tiers per tree: quarter, half and three quarters of the cap. */
+export const ATTUNEMENT_TIERS = 3;
+
+/** Talent rules (`talents.json` → `config`). */
 export type TalentConfig = {
   pointsPerNightWon: number;
   pointsPerNightLost: number;
-  /** Points a new save starts with. */
+  /** Vigils a new save starts with. */
   startingPoints: number;
-  resetCostGold: number;
-  /** Points spent in the same branch needed to open each tier (index 0 = tier I). */
-  tierThresholds: number[];
+  /** Total vigils spent needed to open each station (index 0 = station I). */
+  rowGates: number[];
+  /** Most vigils one tree can hold — the ladder's top rung. */
+  treeCap: number;
+  /** Attunement tier a station V capstone needs (2 = attunement II). */
+  capstoneAttunement: number;
+  /** Vigils needed in *each* tree of a pair for pact ranks 1, 2 and 3. */
+  pactGates: number[];
+  /** A lost night refunds every vigil. */
+  freeResetAfterLoss: boolean;
 };
 
-/** What one rank of a talent adds (ranks stack linearly). */
+/**
+ * Named behaviours the combat runtime implements from data. A stat modifier
+ * covers anything that is always on; these cover timing, state and reactions
+ * (stacks, parries, conditional damage) that a flat stat cannot express.
+ */
+export type TalentAbility =
+  /** Each enemy hit by a melee swing adds a stack of melee damage for `ms`. */
+  | {
+      kind: "wideArcStacks";
+      pctPerStack: number;
+      maxStacks: number;
+      ms: number;
+    }
+  /** A melee hit may also strike a second enemy in reach for the same damage. */
+  | { kind: "sweepingStrikes"; chancePct: number }
+  /** Taking a hit opens a short window; the next melee hit stuns. */
+  | {
+      kind: "riposte";
+      windowMs: number;
+      cooldownMs: number;
+      stunMs: number;
+    }
+  /** Invulnerability granted when a riposte lands. */
+  | { kind: "riposteWard"; invulnMs: number }
+  /** Lifesteal scales up as health falls, reaching `maxMultiplier` near 0 HP. */
+  | { kind: "hangOn"; maxMultiplier: number }
+  /** A melee hit may land as a heavy blow for `multiplier` × damage. */
+  | { kind: "heavyBlow"; chancePct: number; multiplier: number }
+  /** Each melee hit adds attack speed for `ms`, up to `maxStacks`. */
+  | {
+      kind: "flurryStacks";
+      pctPerStack: number;
+      maxStacks: number;
+      ms: number;
+    }
+  /** A heavy blow knocks back `knockbackPct` further and hurts who it hits. */
+  | { kind: "crushingBlow"; knockbackPct: number }
+  /** Each kill adds attack speed for `ms`, up to `maxStacks`. */
+  | {
+      kind: "momentumStacks";
+      pctPerStack: number;
+      maxStacks: number;
+      ms: number;
+    }
+  /** A kill adds current and max HP for the rest of the fight. */
+  | { kind: "bloodthirst"; hpPerKill: number }
+  /**
+   * A cast spell may resolve a second time at `powerPct` of its power. With
+   * `chain`, echoes roll again and may echo themselves.
+   */
+  | {
+      kind: "spellEcho";
+      chancePct: number;
+      powerPct: number;
+      chain?: boolean;
+    }
+  /** Standing still ramps spell damage and lightning knockback. */
+  | {
+      kind: "stillness";
+      rampMs: number;
+      maxSpellDamagePct: number;
+      lightningKnockbackPct: number;
+    }
+  /** Each hit that fails to crit banks crit chance and crit damage. */
+  | { kind: "combustion"; critChancePct: number; critDamagePct: number }
+  /** Spell crits apply a burn that lasts until the target dies. */
+  | { kind: "spellCritBurn"; dps: number }
+  /** A crit leaves a keg that detonates after `fuseMs`. */
+  | { kind: "powderKeg"; damage: number; fuseMs: number; radiusWu: number }
+  /** Extra damage against rooted, stunned or slowed enemies. */
+  | { kind: "damageVsControlPct"; pct: number }
+  /** Extra crit chance against rooted or stunned enemies. */
+  | { kind: "critVsControlPct"; pct: number }
+  /** Every `cooldownMs` the next bomb deals `multiplier` × damage. */
+  | { kind: "empoweredBomb"; cooldownMs: number; multiplier: number }
+  /** A lethal hit is survived once a night and the last `windowMs` of HP returns. */
+  | { kind: "rewind"; windowMs: number; wardMs: number }
+  /** A lethal hit is survived once a night at `hpFloor`, then a short ward. */
+  | { kind: "refuseDeath"; hpFloor: number; wardMs: number }
+  /** Flat damage reduction is multiplied while the player has stood still. */
+  | { kind: "stillField"; stillMs: number; multiplier: number }
+  /** Every `cooldownMs` nearby enemies and their shots stop for `stunMs`. */
+  | { kind: "timeStop"; cooldownMs: number; radiusWu: number; stunMs: number }
+  /** Move speed ramps to `maxPct` while the player keeps moving. */
+  | { kind: "movingSpeed"; rampMs: number; minPct: number; maxPct: number }
+  /** Every `cooldownMs` every spell cooldown clears. */
+  | { kind: "cooldownReset"; cooldownMs: number }
+  /** The player walks through enemies instead of colliding with them. */
+  | { kind: "enemyPhase" }
+  /** A hit taken may be ignored outright. */
+  | { kind: "dodgeHit"; chancePct: number }
+  /** An ignored hit is returned to its attacker, scaled by spell power. */
+  | { kind: "reflectIgnoredHit"; stunMs: number }
+  /** A stun may last `multiplier` × as long. */
+  | { kind: "stunDurationDouble"; chancePct: number; multiplier: number }
+  /** Moving leaves a trail that slows enemies standing in it. */
+  | {
+      kind: "slowTrail";
+      dropMs: number;
+      lifeMs: number;
+      radiusWu: number;
+      slowPct: number;
+      ms: number;
+    }
+  /** Every slow applied is stronger, and slowing areas are wider. */
+  | { kind: "slowStrength"; pctPerRank: number; aoeRadiusPct: number }
+  /** A hit may stun its target and everyone in a line behind it. */
+  | {
+      kind: "lineStun";
+      chancePct: number;
+      stunMs: number;
+      widthWu: number;
+      lengthWu: number;
+    };
+
+/** What one rank of a node, one attunement tier or one pact rank adds. */
 export type TalentEffect = {
   modifiers: StatModifier[];
   procs: OnHitProc[];
+  /** Optional: behaviours that need runtime state (see `TalentAbility`). */
+  abilities?: TalentAbility[];
+};
+
+/** A parent node and the rank of it the child needs. */
+export type TalentRequirement = {
+  node: string;
+  minRank: number;
 };
 
 export type TalentNodeDef = {
   id: string;
   name: string;
   icon: string;
+  /** Station I–V, 1-based. */
+  station: number;
+  /** Nodes sharing a group at the same station are pick-one. */
+  group?: string;
+  /**
+   * Attunement tier this node needs in its tree. Omitted = the capstone rule
+   * (a station V node needs `capstoneAttunement`, everything else 0), so a
+   * node can opt out with `attunement: 0` or ask for more.
+   */
+  attunement?: number;
   maxRank: number;
-  /** Any one of these at rank ≥ 1 unlocks the node (empty = no prerequisite). */
-  requires: string[];
+  /** Every listed parent (same tree, its station or lower) must be learned. */
+  requires: TalentRequirement[];
   description: string;
   perRank: TalentEffect;
 };
 
-export type TalentTierDef = {
-  /** Pick one: learning a node locks the others in this tier. */
-  exclusive: boolean;
-  nodes: TalentNodeDef[];
-};
-
-export type TalentBranchDef = {
+/** One tree = one screen. Nodes sit on a flat board with no sub-structure. */
+export type TalentTreeDef = {
   id: string;
   name: string;
   icon: string;
-  tiers: TalentTierDef[];
+  nodes: TalentNodeDef[];
+  /** Free passives at attunement I, II and III (¼, ½, ¾ of the cap). */
+  attunement: TalentEffect[];
+};
+
+/** A pact is a pair of trees that pays out at 4 / 8 / 12 vigils in each. */
+export type TalentPactDef = {
+  id: string;
+  name: string;
+  icon: string;
+  /** The two trees, lower index first. */
+  trees: [string, string];
+  /** One effect per rank, in order. */
+  ranks: TalentEffect[];
 };
 
 export type TalentCatalog = {
   config: TalentConfig;
-  branches: TalentBranchDef[];
+  trees: TalentTreeDef[];
+  pacts: TalentPactDef[];
 };
 
 /** Talent progress stored in the save. */
 export type SaveTalents = {
   /** Talent id → learned rank (only ranks ≥ 1 are stored). */
   ranks: Record<string, number>;
-  /** Total points earned so far (spent = sum of ranks). */
+  /** Total vigils earned so far (spent = sum of ranks). */
   earned: number;
 };
 
-export type TalentNodeState = "locked" | "available" | "partial" | "maxed";
+/**
+ * `rowLocked`: not enough vigils spent anywhere.
+ * `prereqLocked`: the station is open but a parent chain or pick-one is not.
+ */
+export type TalentNodeState =
+  | "rowLocked"
+  | "prereqLocked"
+  | "available"
+  | "partial"
+  | "maxed";
+
+/** Attunement of one tree: tier 0–3 out of three. */
+export type TalentAttunement = {
+  treeId: string;
+  tier: number;
+  maxTier: number;
+};
