@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type Phaser from "phaser";
 import type { DefenseScene } from "../DefenseScene";
 import { createDefenseSceneE2eHost } from "./DefenseSceneE2EHost";
 import type { DefenseSceneE2eHost } from "./DefenseSceneE2EHost";
@@ -105,5 +106,17 @@ describe("DefenseScene structures (real Phaser)", () => {
     expect(marks.every((m) => m.kind === "wall" && m.w > 0 && m.h > 0)).toBe(
       true,
     );
+  });
+
+  it("a damaged wall shows an HP bar that hides when it falls", () => {
+    type Entries = Map<string, { bar: Phaser.GameObjects.Graphics | null }>;
+    const entries = (defense.run.structures as unknown as { entries: Entries })
+      .entries;
+    expect(entries.get("p0")?.bar).toBeNull(); // untouched: no bar yet
+    expect(e2e.damageStructure("p0", 30)).toBe(false);
+    const bar = entries.get("p0")?.bar;
+    expect(bar?.visible).toBe(true);
+    expect(e2e.damageStructure("p0", 500)).toBe(true);
+    expect(entries.get("p0")?.bar?.visible).toBe(false);
   });
 });

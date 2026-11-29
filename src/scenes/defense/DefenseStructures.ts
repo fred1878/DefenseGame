@@ -1,4 +1,5 @@
 import type { MinimapStructure } from "../../ui/hud/defenseMinimap";
+import { BAR_AMBER, drawDarkAgesBar } from "../../ui/hud/darkAgesBar";
 import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH, type DefenseObstacleRect } from "../../config";
 import {
@@ -74,6 +75,8 @@ type StructureEntry = {
   art: Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle;
   collider: Phaser.GameObjects.Rectangle | null;
   blocker: DefenseObstacleRect | null;
+  /** HP bar of a solid structure (shown once it is damaged). */
+  bar: Phaser.GameObjects.Graphics | null;
 };
 
 export type DefenseStructuresInput = {
@@ -464,6 +467,7 @@ export class DefenseStructures {
     } else if (runtime.alive) {
       this.refreshArt(entry);
       this.flash(entry);
+      this.drawBar(entry);
     }
     return destroyed;
   }
@@ -491,6 +495,7 @@ export class DefenseStructures {
       art,
       collider: null,
       blocker: null,
+      bar: null,
     };
     this.entries.set(runtime.uid, entry);
 
@@ -512,6 +517,37 @@ export class DefenseStructures {
       entry.blocker = blocker;
     }
     this.refreshArt(entry);
+    this.drawBar(entry);
+  }
+
+  /** HP bar above a damaged solid structure; hidden at full HP and once it falls. */
+  private drawBar(entry: StructureEntry): void {
+    const { runtime } = entry;
+    if (!runtime.solid || !runtime.alive || runtime.hp >= runtime.hpMax) {
+      entry.bar?.setVisible(false);
+      return;
+    }
+    const { scene } = this.input;
+    if (!entry.bar) {
+      entry.bar = scene.add
+        .graphics()
+        .setDepth(DEFENSE_RENDER_DEPTH.structure + 1);
+      this.input.registerWorld(entry.bar);
+    }
+    const w = Math.round(runtime.rect.w * 0.8);
+    const h = 8;
+    const x0 = Math.round(runtime.rect.x - w / 2);
+    const y0 = Math.round(runtime.rect.y - runtime.rect.h / 2 - h - 3);
+    drawDarkAgesBar(
+      entry.bar,
+      x0,
+      y0,
+      w,
+      h,
+      runtime.hp / runtime.hpMax,
+      BAR_AMBER,
+    );
+    entry.bar.setVisible(true);
   }
 
   /** Swap to the cracked sprite once a palisade is below half HP. */
@@ -544,6 +580,7 @@ export class DefenseStructures {
   }
 
   private showRuin(entry: StructureEntry): void {
+    entry.bar?.setVisible(false);
     const { scene } = this.input;
     const { art } = entry;
     art.setDepth(DEFENSE_RENDER_DEPTH.structureFloor);

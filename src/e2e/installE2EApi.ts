@@ -382,6 +382,10 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
         ? scene.e2eSandbox()
         : null;
     },
+    damageDefenseStructure(uid: string, amount: number) {
+      const scene = activeDefense(game);
+      return scene ? e2eOf(scene).damageStructure(uid, amount) : false;
+    },
     defenseStructureStates() {
       const scene = activeDefense(game);
       return scene ? e2eOf(scene).structureStates() : [];

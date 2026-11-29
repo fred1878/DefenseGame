@@ -163,6 +163,7 @@ export type DefenseGameE2EApi = {
   fortifyTapTile(tileX: number, tileY: number): void;
   fortifyArm(typeId: string | null): void;
   /** Structures of the running night (hp, alive, position). */
+  damageDefenseStructure(uid: string, amount: number): boolean;
   defenseStructureStates(): ReturnType<
     import("../scenes/defense/DefenseSceneE2EHost").DefenseSceneE2eHost["structureStates"]
   >;
