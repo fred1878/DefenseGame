@@ -47,7 +47,7 @@ CI machine.
 | `--nights N` | waves.json length | Campaign length |
 | `--win-model` | power | `power` (power vs difficulty) or `fixed` |
 | `--win-rate P` | 0.85 | Win chance per attempt for `--win-model fixed` |
-| `--set file.path=value` | – | Override any data value (repeatable). Files: `items`, `loot`, `shops`, `consumables`, `waves`, `buildings`, `player`, `enemies`, `spells`, `talents`. Object keys and array indexes are path segments (e.g. `waves.10.rewardGold`). Values are parsed as JSON, else string |
+| `--set file.path=value` | – | Override any data value (repeatable). Files: `items`, `loot`, `shops`, `consumables`, `waves`, `buildings`, `player`, `enemies`, `spells`, `talents`, `structures`. Object keys and array indexes are path segments (e.g. `waves.10.rewardGold`). Values are parsed as JSON, else string |
 | `--overrides file.json` | – | `{ "loot": { "sellBackPct": 30 }, ... }` deep-merged (arrays replace) |
 | `--no-sell` | – | Never sell surplus drops |
 | `--no-talents` | – | Never spend talent points (compare against talent builds) |
@@ -136,11 +136,42 @@ Mixed / deeper agents:
 - **hybrid** – walls to level 5, then best-upgrade-per-gold, then shop levels
   and trader rerolls (a mix of the wall, gear and shop plans).
 
+- **fortifier** – balanced, plus Gravewright's Yard and structures: from night 3
+  it repairs, buys Yard levels (2 from night 6, 3 from night 11) and spends up
+  to 35% of its gold per visit on the structure with the best power gain per
+  gold. See "Structures" below.
+
 walls-first, gear-first, balanced, the gear-priority profiles (except
 wall-turtle), saver, lookahead, adaptive, request-flipper, shop-investor and
 reroller put any gold left after their plan into shop levels, then shop again
 at the new level. All strategies equip strictly better items and (unless
 `--no-sell`) sell the rest of the bag.
+
+### Structures (P11)
+
+Structures are modelled without tiles (`src/sim/economy/structurePower.ts`): a
+base is a list of `{ typeId, level }` and each term is a night average from
+`structures.json`. Turrets: damage per second × `turretUptime` (0.4) × pierce;
+spike traps: min(charges, enemies × `trapHitShare`) × damage; tar pits lift
+turret and trap damage by slow% × `tarSlowGain` (capped `tarMaxGain`); kegs:
+damage × `kegTargets`; palisades (and half of a turret or keg's HP) add
+`palisadeWallShare` of their HP to the wall. Structures never kill more than
+`maxKillShare` (50%) of a night's enemy HP. The result enters `nightPressure`
+through `ConsumableBoost.structureDamage / structureWallHp` (dps = damage ÷
+fight time), so defaults of zero leave every other strategy unchanged.
+
+After each night the fortifier pays `nightRepairGold` (wear on solids, a share
+of trap charges, keg re-buys) before buying. `npm run sim:structures` prints the
+fully-spent power per night and the per-enemy breach table (threshold, hit
+damage, seconds to break a palisade of each tier); `--set
+structures.breach.structureDmgMul=2` works there too. Endless and Wave Planner
+are debug modes and are not simulated. `nights.csv` has `spentStructures`,
+`yardLevel`, `structureCount` and `structureKillPct` columns.
+
+The fixed-seed band file (`docs/sim-baselines/economy.json`) was already stale
+on `main` before this work (same drift on `origin/main`), and has no
+`fortifier` entry, so `sim:bands` reports drift and "new strategy" lines; it is
+advisory.
 
 ### Talents
 

@@ -27,7 +27,7 @@
     "hysteresis": 0.75,
     "committedDiscount": 0.5,
     "maxDetourCells": 200,
-    "structureDmgMul": 3,
+    "structureDmgMul": 2,
     "stallBreachMs": 1500
   },
   "types": {

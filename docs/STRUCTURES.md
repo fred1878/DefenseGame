@@ -89,6 +89,13 @@ Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCo
 - **Picking** (Endless panel, Wave Planner panel): a cycle button chooses `Base layout` or a saved layout. The pick lives in the registry (`defenseLayoutPick`), not the save, and rides on the run mode (`layout`, emitted only for saved layouts). A deleted layout silently falls back to the base.
 - **Debug runs** always start from a full-HP copy (`placedStructuresForRun`) and never write wear back; only a campaign night (`DefenseStructures.persists`) does.
 
+## Balance and sim (P11)
+
+- **Economy sim:** the `fortifier` strategy and `npm run sim:structures` (see [ECONOMY_SIM.md](./ECONOMY_SIM.md#structures-p11)). 200 runs, seed 1: structures take about a third of the gold, kill about 33% of enemy HP in nights 9-17 (p50; up to the 50% model cap for rich runs around nights 9-12, about 19% by night 20) and win chances land within a few points of the plain `balanced` strategy (slightly lower in nights 8-13, equal after night 16). So they are a gold sink that substitutes for gear and wall spend, not free power.
+- **Breach time:** `breach.structureDmgMul` was lowered from 3 to 2 so three grunts hold on a palisade 3.2 / 5.9 / 9.6 s at L1 / L2 / L3 (the plan wanted a lone row to hold a standard wave about 8-12 s, which L3 meets). Sappers and siege keep `structureDamageMul` 6, so they are 3x a grunt on structures and stay the wall breakers (1.9 s and 2.6 s alone against an L1 palisade).
+- **Per-enemy thresholds** kept as shipped (`breachDetourCells`): sapper 4, siege 6, charger 14, bruiser 20, grunt 30, skirmisher 40, ward 45, javelineer 50, lobber 55, archers 60, reaver 70. Tune all of them with `breach.detourScale`.
+- **Not done:** `sim:fights` real-fight replays with `defense.structures` saves, and a "siege rage" knob. See the implementation review.
+
 ## Art pipeline
 
 (Filled in by P12.)

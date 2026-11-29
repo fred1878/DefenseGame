@@ -14,8 +14,8 @@ describe("per-enemy breach thresholds with a far gap (real Phaser)", () => {
   afterAll(() => endBreachNight(b));
 
   it("a sapper bashes the wall while a reaver walks to the gap", () => {
-    const sapper = spawnSouthOf(b.defense, 1, "fast_sapper");
-    const reaver = spawnSouthOf(b.defense, 2, "reaver");
+    const sapper = spawnSouthOf(b.defense, 0, "fast_sapper");
+    const reaver = spawnSouthOf(b.defense, 3, "reaver");
     const reaverStartX = reaver.sprite.x;
     let sapperBreached = false;
     let reaverBreached = false;
