@@ -113,8 +113,11 @@ export type CombatChromeLayout = {
 
 /** Gothic `action-mode-rect` / AUTO slabs — source art is 64×64; display ~50% wider on X. */
 export const COMBAT_MODE_TOGGLE_HEIGHT_DESIGN_PX = 64;
-/** Narrower combat column so 4×2 spell grid fits beside vertical AUTO/MEL/ATK on 540-wide. */
-const DEFENSE_COMBAT_TOGGLE_WIDTH_DESIGN_PX = 48;
+/**
+ * 40 design px: AUTO + MEL fit side by side inside the right margin on 540-wide
+ * while leaving the 4×2 spell grid its full packed width.
+ */
+const DEFENSE_COMBAT_TOGGLE_WIDTH_DESIGN_PX = 40;
 
 export const BOTTOM_HUD_STRIP_H = scaleUiY(118);
 
@@ -281,8 +284,12 @@ export function combatChromeLayout(
   const btnY = bottomStrip.stripBottom - stripInset - atkRadius;
   let modeY = btnY - atkRadius - vGap - toggleH / 2;
   const pairSpan = toggleW + hGap;
-  const autoX = atkX - pairSpan / 2;
-  const modeX = atkX + pairSpan / 2;
+  // Centre the pair over ATK, but never let MEL run past the right margin.
+  const modeX = Math.min(
+    atkX + pairSpan / 2,
+    scene.scale.width - sideMargin - safe.right - toggleW / 2,
+  );
+  const autoX = modeX - pairSpan;
   const autoY = modeY;
   const autoOffsetY = 0;
   const modeOffsetX = pairSpan;

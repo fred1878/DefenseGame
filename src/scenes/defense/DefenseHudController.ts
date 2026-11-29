@@ -23,6 +23,7 @@ import {
   defenseMinimapScreenRect,
 } from "../../ui/hud/defenseMinimap";
 import { defensePlayAreaLayout } from "../../ui/layout/screenLayout";
+import { createAimEdgeTint } from "../../ui/hud/aimEdgeTint";
 import {
   buildCombatStickUiMask,
   bottomHudStripLayout,
@@ -103,6 +104,8 @@ export type DefenseHudBuild = {
   refreshModeToggle: (mode: AttackMode) => void;
   refreshAutoToggle: () => void;
   setHudChromeVisible: (visible: boolean) => void;
+  /** Ground-aim feedback: gold aimed slot + red play-area edge (`null` clears). */
+  setGroundAim: (spellId: string | null) => void;
 };
 
 /** Combat HUD chrome, toggles, spell bar, stick mask; action buttons in `DefenseHudButtons`. */
@@ -371,6 +374,14 @@ function buildDefenseHudController(
   refreshModeToggle(deps.player.mode);
   refreshAutoToggle();
 
+  for (const go of spellBar.getAimHighlightObjects()) registerUi(go);
+  const aimTint = createAimEdgeTint(scene, playArea, DEFENSE_UI_DEPTH.hud - 1);
+  if (aimTint.image) registerUi(aimTint.image);
+  const setGroundAim = (spellId: string | null) => {
+    spellBar.setAimedSpell(spellId);
+    aimTint.setVisible(spellId !== null);
+  };
+
   return {
     safe,
     hudChrome,
@@ -394,6 +405,7 @@ function buildDefenseHudController(
     refreshModeToggle,
     refreshAutoToggle,
     setHudChromeVisible,
+    setGroundAim,
   };
 }
 
