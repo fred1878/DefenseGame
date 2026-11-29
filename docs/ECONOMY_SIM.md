@@ -684,12 +684,13 @@ npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/band
   --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
 ```
 
-Last fitted on 29 November 2026 on the refit power model (the 1134 fixed-step
-fights, see "Refit"). On the old rules the median allowed drift was, for
-example, ±4.5 losses, ±0.35 power ratio and ±19 late-loss points; the fitted
-medians are ±1 loss, ±0.011 power ratio and ±0.4 points. The talent text
-change just before it (`talents.json`) moved seed 1 enough to be flagged on 4
-numbers (adaptive power and banked gold, saver and no-spend late losses).
+Last fitted on 29 November 2026 (main at a5e8179, the refit power model from
+the 1134 fixed-step fights, see "Refit"). On the old rules the median allowed
+drift was ±5 losses, ±0.35 power ratio and ±19 late-loss points; the fitted
+medians are ±1 loss, ±0.022 power ratio and ±0.33 points. 333 of the 351
+tolerances are tighter than the old rules and 18 looser; 52 are 0. The affix
+changes merged the same evening (65541f6, 4b4c294) moved seed 1 past 133 of
+the fitted tolerances; the old rules caught 17 of those moves.
 
 `sim:bands` runs in CI in
 parallel with `verify` as a **non-blocking** job (`continue-on-error`) and
