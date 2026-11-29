@@ -226,14 +226,12 @@ export class FortifyScene extends Phaser.Scene {
     this.worldLayer.add(labelRoot);
     this.ghostLabel = new DgKit(this, labelRoot)
       .text(0, 0, "", {
-        size: Math.round(15 / this.zoom),
+        size: Math.round(16 / this.zoom),
         bold: true,
         color: DG_THEME.textPrimary,
         originX: 0.5,
         originY: 1,
       })
-      .setBackgroundColor("#1a0d0dE6")
-      .setPadding(8, 4, 8, 4)
       .setVisible(false);
     // Runs after the pressed objects' own pointerdown, before any release.
     this.input.on("pointerdown", () => {
@@ -935,8 +933,21 @@ export class FortifyScene extends Phaser.Scene {
     }
     label
       .setText(placementErrorText(problem))
-      .setPosition(left + w / 2, top - 4)
+      .setPosition(left + w / 2, top - 10)
       .setVisible(true);
+    // Dark plate behind the reason (drawn here: Text backgrounds misfit the pixel font).
+    const b = label.getBounds();
+    const padX = 10 / this.zoom;
+    const padY = 5 / this.zoom;
+    g.fillStyle(0x140a0a, 0.9);
+    g.fillRect(b.x - padX, b.y - padY, b.width + 2 * padX, b.height + 2 * padY);
+    g.lineStyle(2, BAND_BLOCKED, 0.95);
+    g.strokeRect(
+      b.x - padX,
+      b.y - padY,
+      b.width + 2 * padX,
+      b.height + 2 * padY,
+    );
   }
 
   /** Turret reach: the selected turret, or the armed type at the last tile the pointer touched. */
