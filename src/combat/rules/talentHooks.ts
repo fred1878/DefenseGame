@@ -28,14 +28,29 @@ export type TalentHooks = {
   critChanceBonusPct: (targetId: string) => number;
   /** Extra crit damage for player-dealt hits (percent). */
   critDamageBonusPct: () => number;
-  /** A player-dealt hit crit. */
-  onPlayerCrit: (targetId: string, source?: string) => void;
+  /** A player-dealt hit crit, with the chance and damage that roll used. */
+  onPlayerCrit: (
+    targetId: string,
+    source: string | undefined,
+    critChancePct: number,
+    critDamagePct: number,
+  ) => void;
   /** A player-dealt hit could have crit and did not. */
   onPlayerNonCrit: () => void;
+  /** Chance a failed crit roll is taken again (percent, Loaded Dice). */
+  critRerollPct: () => number;
+  /** Extra weapon damage from crit chance (Sharp Edge). */
+  weaponFlatDamage: (critChancePct: number) => number;
+  /** A hit taken is rolled against crit: Fate's Favour halves it on a crit. */
+  incomingHitDamage: (amount: number, critChancePct: number) => number;
+  /** An enemy crit rolls the player's crit chance; a crit takes no damage. */
+  negatePlayerHit: (critChancePct: number, incomingCrit: boolean) => boolean;
+  /** Extra damage of a double crit (percent, Oddsmaker; 0 = none). */
+  doubleCritBonusPct: () => number;
   /** Extra damage multiplier against one target (Shatterpoint). */
   damageDealtMult: (targetId: string) => number;
   /** HP floor to survive a lethal player hit at, or null to let it kill. */
-  refuseLethal: () => number | null;
+  refuseLethal: (critChancePct: number) => number | null;
   /** A lethal player hit was refused; run the ability payload (Rewind). */
   onDeathRefused: () => void;
   /** Player hits are ignored while a refused death's ward is up. */
@@ -66,6 +81,11 @@ const NO_HOOKS: TalentHooks = {
   critDamageBonusPct: () => 0,
   onPlayerCrit: () => undefined,
   onPlayerNonCrit: () => undefined,
+  critRerollPct: () => 0,
+  weaponFlatDamage: () => 0,
+  incomingHitDamage: (amount) => amount,
+  negatePlayerHit: () => false,
+  doubleCritBonusPct: () => 0,
   damageDealtMult: () => 1,
   refuseLethal: () => null,
   onDeathRefused: () => undefined,
@@ -121,14 +141,50 @@ export function talentCritDamageBonusPct(): number {
   return hooks.critDamageBonusPct();
 }
 
-/** Report a player-dealt crit. */
-export function noteTalentCrit(targetId: string, source?: string): void {
-  hooks.onPlayerCrit(targetId, source);
+/** Report a player-dealt crit and the chance/damage its roll used. */
+export function noteTalentCrit(
+  targetId: string,
+  source?: string,
+  critChancePct = 0,
+  critDamagePct = 0,
+): void {
+  hooks.onPlayerCrit(targetId, source, critChancePct, critDamagePct);
 }
 
 /** Report a player-dealt hit that could crit and did not. */
 export function noteTalentNonCrit(): void {
   hooks.onPlayerNonCrit();
+}
+
+/** Chance a failed crit roll is taken again (percent). */
+export function talentCritRerollPct(): number {
+  return hooks.critRerollPct();
+}
+
+/** Extra weapon damage from the player's crit chance (Sharp Edge). */
+export function talentWeaponFlatDamage(critChancePct: number): number {
+  return hooks.weaponFlatDamage(critChancePct);
+}
+
+/** Damage a hit taken deals after Fate's Favour's crit roll. */
+export function talentIncomingHitDamage(
+  amount: number,
+  critChancePct: number,
+): number {
+  return hooks.incomingHitDamage(amount, critChancePct);
+}
+
+/** Whether an enemy crit is parried by the player's crit chance (Snake Eyes). */
+export function talentNegatePlayerHit(
+  critChancePct: number,
+  incomingCrit: boolean,
+): boolean {
+  return hooks.negatePlayerHit(critChancePct, incomingCrit);
+}
+
+/** Extra damage of a double crit (percent; 0 = no double-crit roll). */
+export function talentDoubleCritBonusPct(): number {
+  return hooks.doubleCritBonusPct();
 }
 
 /** Damage multiplier from talents against one target. */
@@ -137,8 +193,8 @@ export function talentDamageDealtMult(targetId: string): number {
 }
 
 /** HP floor a lethal player hit is refused at, or null to let it kill. */
-export function talentRefuseLethal(): number | null {
-  return hooks.refuseLethal();
+export function talentRefuseLethal(critChancePct = 0): number | null {
+  return hooks.refuseLethal(critChancePct);
 }
 
 /** A lethal player hit was refused; run the ability payload. */

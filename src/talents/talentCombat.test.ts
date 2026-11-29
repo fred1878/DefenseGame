@@ -275,6 +275,7 @@ function installSceneHooks(
       widthWu: number,
       lengthWu: number,
     ) => void;
+    coinFlip?: (heads: boolean, jackpotGold: number) => void;
   } = {},
 ): void {
   setTalentSceneHooks({
@@ -283,6 +284,7 @@ function installSceneHooks(
     applyBurn: () => undefined,
     reflectHit: patch.reflectHit ?? (() => undefined),
     stunLine: patch.stunLine ?? (() => undefined),
+    coinFlip: patch.coinFlip ?? (() => undefined),
   });
 }
 

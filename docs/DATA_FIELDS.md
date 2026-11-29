@@ -143,6 +143,8 @@ North wall objective attacks (`EnemyCombat` wall FSM).
 
 Player-facing arc swipe (`meleeChaser`, `bruiser`, `wallSiege`, `charger`, `ward`, `rangedHybrid`).
 
+Every kit that can deal damage to the player — `melee`, `arrowRain`, `javelineer`, `stationaryRanged`, `charger` and `lobber` — requires both `critChancePct` and `critDamagePct`. `critChancePct` outside 0–100, or a negative `critDamagePct`, fails the load.
+
 | Field | Unit | Meaning |
 |-------|------|---------|
 | `triggerRangeWu` | px | Distance in px to begin attack windup toward target or wall. |
@@ -160,6 +162,8 @@ Player-facing arc swipe (`meleeChaser`, `bruiser`, `wallSiege`, `charger`, `ward
 | `vfxDisplayH` | px | Art px melee swipe PVFX height before world display scaling. |
 | `vfxOffsetWu` | WU | Spawn offset along attack facing from attacker center (positions swipe along thrust). |
 | `meleeChaseStandoffWu` | WU | Extra WU gap when chase stops short of player body contact. |
+| `critChancePct` | percent 0–100 | Required. Chance each landed swipe (row `damage`) crits the player. `0` = never crits. |
+| `critDamagePct` | percent | Required. Extra damage a swipe crit adds (`50` = ×1.5). Required even at `0` chance. |
 
 #### `combat.arrowRain` (`arrowRainArcher`)
 
@@ -179,6 +183,8 @@ Telegraphed ground zone ticks.
 | `tickIntervalMs` | ms | Ms between AoE damage ticks. |
 | `tickDamageScale` | dimensionless | Per-tick damage multiplier (dimensionless). |
 | `maxTicks` | count | Maximum tick applications per zone. |
+| `critChancePct` | percent 0–100 | Required. Chance a zone tick crits the player (`0` = never). |
+| `critDamagePct` | percent | Required. Extra damage a tick crit adds (`50` = ×1.5). |
 
 #### `combat.javelineer` (`javelineer`)
 
@@ -196,6 +202,8 @@ Telegraphed ground zone ticks.
 | `cooldownMs` | ms | Ms before this attack can be used again. |
 | `projectileSpeedWu` | px/s | Projectile speed in px/s. |
 | `projectileMaxTravelWu` | px | Maximum projectile travel in px. |
+| `critChancePct` | percent 0–100 | Required. Chance a thrown javelin crits the player (`0` = never). |
+| `critDamagePct` | percent | Required. Extra damage a javelin crit adds (`50` = ×1.5). |
 
 #### `combat.stationaryRanged` (`stationaryRanged`, `rangedHybrid`)
 
@@ -211,6 +219,8 @@ Telegraphed ground zone ticks.
 | `cooldownMs` | ms | Ms before this attack can be used again. |
 | `projectileSpeedWu` | px/s | Projectile speed in px/s. |
 | `projectileMaxTravelWu` | px | Maximum projectile travel in px. |
+| `critChancePct` | percent 0–100 | Required. Chance a thrown javelin crits the player (`0` = never). |
+| `critDamagePct` | percent | Required. Extra damage a javelin crit adds (`50` = ×1.5). |
 
 #### `combat.wallSiege` (`wallSiege`)
 
@@ -223,6 +233,8 @@ Telegraphed ground zone ticks.
 | Field | Unit | Meaning |
 |-------|------|---------|
 | `chargeDamage` | number | Damage dealt when charger dash connects. |
+| `critChancePct` | percent 0–100 | Required. Chance a dash hit crits the player (`0` = never). |
+| `critDamagePct` | percent | Required. Extra damage a dash crit adds (`50` = ×1.5). |
 | `dashMinRangeWu` | WU | Minimum WU spacing required to start dash. |
 | `dashTriggerRangeWu` | px | Px distance to enter dash windup. |
 | `dashWindupMs` | ms | Dash windup duration in ms. |
@@ -248,6 +260,8 @@ Telegraphed ground zone ticks.
 | `blastDamageScale` | dimensionless | Dimensionless lob blast damage scale. |
 | `impactVfxBlastMul` | dimensionless | Smoke B impact sprite size as `blastRadiusWu × mul` in world pixels (matches blast read). |
 | `attackCreepSpeedMul` | dimensionless | Mid-attack in-range creep toward the target. `0` stays still (shipped default). `0.35` is the previously unreachable creep speed. Not stacked with `attackMovement`. Lobbers do not retreat or chase mid-throw; if knocked out of attack range they hold still until the attack ends. |
+| `critChancePct` | percent 0–100 | Required. Chance a lob blast crits the player, rolled per blast (`0` = never). |
+| `critDamagePct` | percent | Required. Extra damage a blast crit adds (`50` = ×1.5). |
 
 #### `combat.ward` (`ward`)
 
@@ -782,7 +796,7 @@ Each ability entry (`abilities[]`):
 
 | Field | Meaning |
 |-------|---------|
-| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`. Unknown kinds fail the load. |
+| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`. Unknown kinds fail the load. |
 | `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`. Both stack kinds multiply by the rank. |
 | `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: most stacks that can be held at once (integer ≥ 1). |
 | `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: how long each stack lives before it expires; `slowTrail`: how long the slow from a trail dot lasts. |
@@ -805,8 +819,15 @@ Each ability entry (`abilities[]`):
 | `fuseMs` | `powderKeg`: how long the keg waits before it detonates. |
 | `radiusWu` | `powderKeg`: blast radius of the keg; `timeStop`: reach of the stop pulse; `slowTrail`: radius of one trail dot. |
 | `pct` | `damageVsControlPct`: extra damage against rooted, stunned or slowed enemies; `critVsControlPct`: extra crit chance against rooted or stunned enemies. Multiplied by the node's rank. |
-| `multiplier` | `heavyBlow`: damage multiplier of the heavy blow itself; `empoweredBomb`: damage multiplier of the charged bomb; `stillField`: multiplier on the flat damage reduction while the player stands still; `stunDurationDouble`: how much longer the doubled stun lasts. |
-| `wardMs` | `refuseDeath` / `rewind`: how long player hits are ignored after the refused blow. |
+| `multiplier` | `heavyBlow`: damage multiplier of the heavy blow itself; `empoweredBomb`: damage multiplier of the charged bomb; `stillField`: multiplier on the flat damage reduction while the player stands still; `stunDurationDouble`: how much longer the doubled stun lasts; `coinDouble`: how many times over the coin's payout and cut are on one rank (2 = ×2 per rank). |
+| `wardMs` | `refuseDeath` / `rewind` / `fateRoll`: how long player hits are ignored after the refused blow. |
+| `chancePct` (coin) | `coinBias`: extra heads chance the node adds to the coin. |
+| `every` | `luckySeven`: which crit in the cycle pays the bonus (7 = every seventh). |
+| `pctByRank` | `luckySeven`: crit-damage bonus per rank, in order (e.g. `[50, 100, 777]`). |
+| `perCritPct` | `critWeaponDamage`: crit chance needed for one step of the weapon-damage bonus (10 = +`damage` per 10% crit chance). |
+| `gold` | `coinGold`: gold a won coin flip banks; the night pays it only on a win, and a loss pays none of it. |
+| `attackSpeedPct` | `coinHeadsHaste`: attack speed while the coin is heads (multiplied by the node's rank). |
+| `moveSpeedPct` | `coinHeadsHaste`: move speed while the coin is heads (multiplied by the node's rank). |
 | `hpFloor` | `refuseDeath`: HP left after the refused blow (at least 1). |
 | `stillMs` | `stillField`: how long the player must stand still before the multiplier applies. |
 | `minPct` | `movingSpeed`: move speed bonus at the start of the ramp, before time spent moving. |

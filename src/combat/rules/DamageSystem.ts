@@ -1,4 +1,5 @@
 import { playerTuning } from "../../config/player";
+import type { EnemyCritStats } from "../../core/enemyTuning";
 import {
   noteTalentCrit,
   noteTalentDeathRefused,
@@ -6,10 +7,15 @@ import {
   noteTalentNonCrit,
   talentCritChanceBonusPct,
   talentCritDamageBonusPct,
+  talentCritRerollPct,
   talentDamageDealtMult,
   talentDodgePlayerHit,
+  talentDoubleCritBonusPct,
+  talentIncomingHitDamage,
+  talentNegatePlayerHit,
   talentPlayerWarding,
   talentRefuseLethal,
+  talentWeaponFlatDamage,
 } from "./talentHooks";
 
 export const DAMAGE_FLAVORS = [
@@ -78,6 +84,11 @@ let playerHitResolver: PlayerHitResolver | null = null;
 /** Damage source of Fortify structures (traps, turrets, kegs): no crit, no gear modifiers. */
 export const STRUCTURE_DAMAGE_SOURCE = "structure";
 
+/** A hit the player's weapon (not a spell or proc) dealt. */
+function isWeaponSource(source?: string): boolean {
+  return source === "melee" || source === "ranged";
+}
+
 /**
  * Everything the player deals to an enemy can crit once it names its source:
  * swings, shots, spells and the ticks or procs they apply. Thorns and untagged
@@ -92,12 +103,50 @@ function sourceCansCrit(source?: string): boolean {
   );
 }
 
-/** Roll crit chance for one enemy hit, including talent bonuses. */
-function rollCrit(target: Damageable, source?: string): boolean {
-  if (target.team !== "enemy" || !sourceCansCrit(source)) return false;
-  const chance =
+/** Roll the attacking kit's crit chance on a hit against the player. */
+function rollEnemyCrit(
+  target: Damageable,
+  attackerCrit?: EnemyCritStats,
+): boolean {
+  if (target.team !== "player") return false;
+  if (!attackerCrit || attackerCrit.critChancePct <= 0) return false;
+  return Math.random() * 100 < attackerCrit.critChancePct;
+}
+
+/** A landed enemy crit scales the hit by that kit's `critDamagePct`. */
+function enemyCritDamage(
+  dealt: number,
+  crit: EnemyCritStats | undefined,
+): number {
+  return crit ? dealt * (1 + crit.critDamagePct / 100) : dealt;
+}
+
+/** One crit roll: whether it landed, whether both rolls landed, and the chance. */
+type CritRoll = { crit: boolean; double: boolean; chancePct: number };
+
+const NO_CRIT: CritRoll = { crit: false, double: false, chancePct: 0 };
+
+/**
+ * Roll crit chance for one enemy hit, including talent bonuses. The chance is
+ * read once, so Oddsmaker's two rolls (and Loaded Dice's retake) are all at the
+ * same chance. Oddsmaker rolls twice every time and pays extra when both land;
+ * without it, a failed roll may still be taken again (Loaded Dice, House Odds).
+ */
+function rollCrit(target: Damageable, source?: string): CritRoll {
+  if (target.team !== "enemy" || !sourceCansCrit(source)) return NO_CRIT;
+  const chancePct =
     playerTuning().critChancePct + talentCritChanceBonusPct(target.id);
-  return chance > 0 && Math.random() * 100 < chance;
+  if (chancePct <= 0) return NO_CRIT;
+  const rollAtChance = () => Math.random() * 100 < chancePct;
+  const doubleRoll = talentDoubleCritBonusPct() > 0;
+  const first = rollAtChance();
+  const second = doubleRoll ? rollAtChance() : false;
+  if (first || second) {
+    return { crit: true, double: first && second, chancePct };
+  }
+  const reroll = talentCritRerollPct();
+  const crit = reroll > 0 && Math.random() * 100 < reroll && rollAtChance();
+  return { crit, double: false, chancePct };
 }
 
 /** Install / clear the player-dealt damage modifier (gear runtime sets it). */
@@ -127,6 +176,8 @@ function guardPlayerHit(
   flavor: DamageFlavor,
   source: string | undefined,
   meleeAttackerId: string | undefined,
+  critChancePct: number,
+  incomingCrit: boolean,
 ): boolean {
   if (talentDodgePlayerHit()) {
     // De-sync: the hit never lands. Stolen Frame returns it to its attacker.
@@ -134,8 +185,10 @@ function guardPlayerHit(
     return true;
   }
   if (talentPlayerWarding()) return true;
+  // Snake Eyes: an enemy crit is rolled against the player's own crit chance.
+  if (talentNegatePlayerHit(critChancePct, incomingCrit)) return true;
   if (dealt < target.hp) return false;
-  const floor = talentRefuseLethal();
+  const floor = talentRefuseLethal(critChancePct);
   if (floor === null) return false;
   const applied = Math.max(0, target.hp - floor);
   target.hp = Math.max(floor, target.hp - applied);
@@ -144,19 +197,41 @@ function guardPlayerHit(
   return true;
 }
 
+/**
+ * Player-dealt damage after talent multipliers (the Wager coin rides here).
+ * The coin's tails cut never turns a hit that would land into nothing: a hit
+ * the cut would zero deals 1 instead.
+ */
+function talentScaledDamage(target: Damageable, dealt: number): number {
+  if (target.team !== "enemy") return dealt;
+  const scaled = dealt * talentDamageDealtMult(target.id);
+  return dealt > 0 && scaled < 1 ? 1 : scaled;
+}
+
 export function applyDamage(
   target: Damageable,
   amount: number,
   flavor: DamageFlavor,
   source?: string,
   meleeAttackerId?: string,
+  /** The attacking kit's crit stats; player-dealt hits never crit. */
+  attackerCrit?: EnemyCritStats,
 ): void {
   if (!target.alive || amount <= 0) return;
   let dealt = damageDealtModifier
     ? damageDealtModifier(target, amount, source)
     : amount;
-  if (target.team === "enemy") {
-    dealt *= talentDamageDealtMult(target.id);
+  const enemyCrit = rollEnemyCrit(target, attackerCrit);
+  if (target.team === "enemy" && isWeaponSource(source)) {
+    // Sharp Edge: flat weapon damage bought by the player's crit chance.
+    dealt += talentWeaponFlatDamage(playerTuning().critChancePct);
+  }
+  dealt = talentScaledDamage(target, dealt);
+  if (target.team === "player") {
+    // Fate's Favour: a crit on the defence halves the hit taken.
+    dealt = talentIncomingHitDamage(dealt, playerTuning().critChancePct);
+    // An enemy crit hits harder by its kit's crit damage.
+    if (enemyCrit) dealt = enemyCritDamage(dealt, attackerCrit);
   }
   if (target.team === "player" && playerHitResolver) {
     const resolved = playerHitResolver(dealt, meleeAttackerId);
@@ -168,27 +243,52 @@ export function applyDamage(
   }
   if (
     target.team === "player" &&
-    guardPlayerHit(target, dealt, flavor, source, meleeAttackerId)
+    guardPlayerHit(
+      target,
+      dealt,
+      flavor,
+      source,
+      meleeAttackerId,
+      playerTuning().critChancePct,
+      enemyCrit,
+    )
   ) {
     return;
   }
   if (dealt <= 0) return;
-  const crit = rollCrit(target, source);
-  if (crit) {
+  const roll = rollCrit(target, source);
+  if (roll.crit) {
     // Read the bonus before reporting the crit, so the crit that spends
     // Combustion's stacks still gets their damage.
-    dealt *=
-      1 + (playerTuning().critDamagePct + talentCritDamageBonusPct()) / 100;
-    noteTalentCrit(target.id, source);
+    const critDamagePct =
+      playerTuning().critDamagePct + talentCritDamageBonusPct();
+    dealt *= 1 + critDamagePct / 100;
+    // Oddsmaker: a double crit adds a share of the crit's own damage.
+    if (roll.double) dealt *= 1 + talentDoubleCritBonusPct() / 100;
+    noteTalentCrit(target.id, source, roll.chancePct, critDamagePct);
   } else if (target.team === "enemy" && sourceCansCrit(source)) {
     noteTalentNonCrit();
   }
   target.hp = Math.max(0, target.hp - dealt);
-  if (crit) target.onDamaged?.(dealt, flavor, source, true);
+  if (roll.crit) target.onDamaged?.(dealt, flavor, source, true);
   else if (source === undefined) target.onDamaged?.(dealt, flavor);
   else target.onDamaged?.(dealt, flavor, source);
   if (target.hp <= 0) {
     target.alive = false;
     target.onDeath?.();
   }
+}
+
+/**
+ * A hit on the player from an enemy kit: the kit's crit stats ride along and
+ * there is no melee attacker to retaliate against, so the two positional slots
+ * between stay empty here instead of at every projectile call site.
+ */
+export function applyKitDamage(
+  target: Damageable,
+  amount: number,
+  flavor: DamageFlavor,
+  crit: EnemyCritStats | undefined,
+): void {
+  applyDamage(target, amount, flavor, undefined, undefined, crit);
 }

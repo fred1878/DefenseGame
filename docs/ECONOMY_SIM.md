@@ -33,8 +33,9 @@ Output goes to `sim-output/` (gitignored):
 
 A run costs roughly linearly in `runs × strategies × nights`. Power, score and
 talent effects are memoised per gear / talent object, so the same candidate
-loadout is only rated once per night; 60 runs × 25 strategies over 20 nights
-takes about 150 seconds with `--jobs 2`, and about twice that on one thread
+loadout is only rated once per night; 60 runs × 26 strategies over 20 nights
+takes about 85–150 seconds with `--jobs 2` depending on the machine, and about
+twice that on one thread
 (strategies are pulled from one shared queue, so workers stay busy even though
 `ranged` takes twice as long as `saver`). Run a single strategy for a quick
 check, and keep big sweeps off the CI machine.
@@ -155,6 +156,8 @@ Mixed / deeper agents:
 - **destruction** – balanced spending, every talent point in Destruction, with
   a fire / blast / burn bar and bombs carried: Detonate and Fuse Cutter pay
   only on bombs a build has.
+- **wager** – balanced spending, every talent point in Wager: crit chance and
+  damage, the rerolled crits and the coin.
 - **hybrid** – walls to level 5, then best-upgrade-per-gold, then shop levels
   and trader rerolls (a mix of the wall, gear and shop plans).
 
@@ -253,19 +256,39 @@ HP per kill and Crushing Blow's thrown body depend on the shape of a fight
 rather than a per-hit number, so a Blade build reads a little weaker here than
 it is in play.
 
-Tree coverage today: Blade, Destruction and Kairos are the three priced node by
-node, as above. Bone Choir, Wager, Survivor and Defender ship as stat and proc
+Wager is priced the same way: crit chance and damage are the combat layer's own
+crit roll, so the model's `critMult` already pays for them; Loaded Dice and
+House Odds repeat a failed roll, which raises the expected crit rate
+(`c + (1 − c) × reroll × c`); Oddsmaker rolls twice, so the rate becomes
+`1 − (1 − c)²`, with its double-crit bonus folded into crit damage; and The
+Twenty-First turns one hit in every 21 into a certain crit (the same
+expected-rate floor at 1/21, tightening with rank). All In is priced at a
+quarter of its cap (the average of the ramp below half health), Sharp Edge adds
+its flat weapon damage per 10% crit over the swing cycle, and Lucky 7 is not
+priced separately. The coin is priced in `nightPressure` from the talent
+runtime's own payout and cut (`coinHeadsPct` / `coinTailsPct`): a crit is a
+flip, but the refresh gate allows at most two a second, one window is up at a
+time, and the window's damage is the heads share times its payout (plus The
+House Always Wins' attack speed) blended with the tails share times its cut,
+weighted by the share of the fight a window is up. Its payout is
+`crit chance × crit damage ÷ 50` and the cut is half that, both doubled by
+Double or Nothing — so the coin reads as damage and cost from the build's own
+crit. `--strategy wager` spends in that tree.
+
+Tree coverage today: Blade, Destruction, Kairos and Wager are the four priced
+node by node, as above. Bone Choir, Survivor and Defender ship as stat and proc
 skeletons, and the model prices those through the same stat path as gear —
 Bone Choir's spell power and element damage (through the bar's spell
-multiplier), armour, max HP, lifesteal, flat reduction and cooldown; Wager's
-crit chance and crit damage; Survivor's armour, max HP, flat reduction,
-lifesteal and move speed; Defender's ranged damage, attack speed and damage,
-plus Frost Tips' slow, which is a proc and so counts in crowd-control uptime
-with the gear procs. The one stat the model ignores is ranged reach: Keen Eye
-(12% range and nothing else) is worth nothing to it, and the range halves of
-Long Draw and Hunter's Mark are dropped, while melee reach does feed the
-swing's area. Their behaviour-only kits are still unwritten in the game
-([TALENT_KITS.md](./TALENT_KITS.md)).
+multiplier), armour, max HP, lifesteal, flat reduction and cooldown; Survivor's
+armour, max HP, flat reduction, lifesteal and move speed; Defender's ranged
+damage, attack speed and damage, plus Frost Tips' slow, which is a proc and so
+counts in crowd-control uptime with the gear procs. The one stat the model
+ignores is ranged reach: Keen Eye (12% range and nothing else) is worth nothing
+to it, and the range halves of Long Draw and Hunter's Mark are dropped, while
+melee reach does feed the swing's area. Bone Choir's and Survivor's
+behaviour-only kits are still unwritten in the game
+([TALENT_KITS.md](./TALENT_KITS.md)); Wager's coin is priced, but as expected
+uptime, so a swingy build reads a little better here than it plays.
 
 ### Win models
 

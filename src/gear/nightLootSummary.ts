@@ -173,6 +173,8 @@ export type ResolveCampaignNightEndInput = {
   wallHp: number;
   wallHpStart: number;
   rewardGold: number;
+  /** Gold banked by won coin flips (Jackpot); paid only on a won night. */
+  jackpotGold?: number;
   save: SaveGame;
   drops: readonly ItemDraft[];
   catalog: GearCatalog;
@@ -191,11 +193,17 @@ export function resolveCampaignNightEnd(
   const loot = input.loot ?? getLootConfig();
   const finalWallHp = campaignNightFinalWallHp(input.won, input.wallHp);
   const wallDamage = input.wallHpStart - finalWallHp;
-  const goldEarned = campaignNightGoldEarned(
-    input.won,
-    input.rewardGold,
-    loot.lostNightGoldPct,
-  );
+  // Jackpot gold is its own pot: never cut by a loss (it pays nothing at all
+  // then), and never part of the night's reward percentage.
+  const jackpotGold = input.won
+    ? Math.max(0, Math.floor(input.jackpotGold ?? 0))
+    : 0;
+  const goldEarned =
+    campaignNightGoldEarned(
+      input.won,
+      input.rewardGold,
+      loot.lostNightGoldPct,
+    ) + jackpotGold;
   const result: NightResult = {
     won: input.won,
     goldEarned,

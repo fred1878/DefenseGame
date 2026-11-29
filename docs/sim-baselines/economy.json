@@ -217,6 +217,21 @@
       "purchasingPowerP50": 1.52,
       "lateLossPct": 74.2489270386266
     },
+    "wager": {
+      "finishedPct": 100,
+      "nightsPlayedP50": 22,
+      "lossesP50": 2,
+      "totalEarnedP50": 3483,
+      "totalSalesP50": 1492,
+      "totalSpentGearP50": 3100,
+      "totalSpentWallP50": 1400,
+      "finalGoldP50": 105,
+      "finalAvgItemLevelP50": 14.7,
+      "finalPowerRatioP50": 1.339643846922605,
+      "deficitPct": 61.048689138576776,
+      "purchasingPowerP50": 1.68,
+      "lateLossPct": 83.70370370370371
+    },
     "tank": {
       "finishedPct": 100,
       "nightsPlayedP50": 21,

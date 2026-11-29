@@ -17,6 +17,23 @@ import {
   requireEnemyWardCombat,
 } from "./data/normalizeEnemyCombat";
 
+/**
+ * Crit stats a kit's player damage rolls, authored per kit in `enemies.json`.
+ * Both are required wherever the kit defines attack damage (0 = never crits).
+ */
+export type EnemyCritStats = {
+  /** Percent chance one of this kit's hits on the player crits. */
+  critChancePct: number;
+  /** Extra damage a crit adds, in percent (50 = ×1.5). */
+  critDamagePct: number;
+};
+
+/** A kit or slot that never crits (every authored kit defaults to this at 0). */
+export const NO_CRIT_STATS: EnemyCritStats = {
+  critChancePct: 0,
+  critDamagePct: 0,
+};
+
 /** Movement speed multipliers during an attack kit's combat phases. `0` holds still. */
 export type EnemyAttackMovement = {
   windupMul: number;
@@ -34,6 +51,10 @@ export type EnemyCombatPartial = {
   };
   /** Melee arc vs player (`meleeChaser` and javelineer too-close fallback). */
   melee?: {
+    /** Required in JSON: chance this swipe crits (+ its damage below). */
+    critChancePct?: number;
+    /** Required in JSON: extra damage this swipe's crit adds, in percent. */
+    critDamagePct?: number;
     triggerRangeWu?: number;
     rangeWu?: number;
     /** Extra gap (WU) when chase stops before player body contact — per enemy only, no global default. */
@@ -67,6 +88,10 @@ export type EnemyCombatPartial = {
   /** Floor AoE (`arrowRainArcher` behavior). */
   arrowRain?: {
     damage?: number;
+    /** Required in JSON: chance a rain tick crits (+ its damage below). */
+    critChancePct?: number;
+    /** Required in JSON: extra damage a rain tick's crit adds, in percent. */
+    critDamagePct?: number;
     preferredRangeWu?: number;
     attackTriggerRangeWu?: number;
     kiteBandSlackWu?: number;
@@ -88,6 +113,10 @@ export type EnemyCombatPartial = {
   /** Kite + javelin toss (`javelineer` behavior). */
   javelineer?: {
     damage?: number;
+    /** Required in JSON: chance a toss crits (+ its damage below). */
+    critChancePct?: number;
+    /** Required in JSON: extra damage a toss's crit adds, in percent. */
+    critDamagePct?: number;
     minRangeWu?: number;
     maxRangeWu?: number;
     kiteBandSlackWu?: number;
@@ -109,6 +138,10 @@ export type EnemyCombatPartial = {
   /** Hold position + straight bolt (`stationaryRanged` behavior). */
   stationaryRanged?: {
     damage?: number;
+    /** Required in JSON: chance a bolt crits (+ its damage below). */
+    critChancePct?: number;
+    /** Required in JSON: extra damage a bolt's crit adds, in percent. */
+    critDamagePct?: number;
     preferredRangeWu?: number;
     attackTriggerRangeWu?: number;
     kiteBandSlackWu?: number;
@@ -132,6 +165,10 @@ export type EnemyCombatPartial = {
   /** Burst dash toward player (`charger` behavior). */
   charger?: {
     chargeDamage?: number;
+    /** Required in JSON: chance a dash hit crits (+ `chargeDamage`). */
+    critChancePct?: number;
+    /** Required in JSON: extra damage a dash crit adds, in percent. */
+    critDamagePct?: number;
     dashMinRangeWu?: number;
     dashTriggerRangeWu?: number;
     dashWindupMs?: number;
@@ -143,6 +180,10 @@ export type EnemyCombatPartial = {
   /** Arcing ground blast (`lobber` behavior). */
   lobber?: {
     damage?: number;
+    /** Required in JSON: chance a lob blast crits (rolled per blast). */
+    critChancePct?: number;
+    /** Required in JSON: extra damage a blast crit adds, in percent. */
+    critDamagePct?: number;
     preferredRangeWu?: number;
     attackTriggerRangeWu?: number;
     kiteBandSlackWu?: number;
@@ -190,7 +231,7 @@ export type EnemyWallCombat = {
   hitRangeWu: number;
 };
 
-export type EnemyMeleeCombat = {
+export type EnemyMeleeCombat = EnemyCritStats & {
   triggerRangeWu: number;
   rangeWu: number;
   arcDeg: number;
@@ -248,7 +289,7 @@ export function enemyBehaviorRequiresMeleeBlock(behavior: string): boolean {
   return !RANGED_ONLY_MELEE_ACTIVATION_BEHAVIORS.has(behavior);
 }
 
-export type EnemyArrowRainCombat = {
+export type EnemyArrowRainCombat = EnemyCritStats & {
   damage: number;
   preferredRangeWu: number;
   attackTriggerRangeWu: number;
@@ -264,7 +305,7 @@ export type EnemyArrowRainCombat = {
   attackMovement: EnemyAttackMovement;
 };
 
-export type EnemyJavelineerCombat = {
+export type EnemyJavelineerCombat = EnemyCritStats & {
   damage: number;
   minRangeWu: number;
   maxRangeWu: number;
@@ -280,7 +321,7 @@ export type EnemyJavelineerCombat = {
   attackMovement: EnemyAttackMovement;
 };
 
-export type EnemyStationaryRangedCombat = {
+export type EnemyStationaryRangedCombat = EnemyCritStats & {
   damage: number;
   preferredRangeWu: number;
   attackTriggerRangeWu: number;
@@ -298,7 +339,7 @@ export type EnemyWallSiegeCombat = {
   playerAggroRadiusWu: number;
 };
 
-export type EnemyChargerCombat = {
+export type EnemyChargerCombat = EnemyCritStats & {
   chargeDamage: number;
   dashMinRangeWu: number;
   dashTriggerRangeWu: number;
@@ -309,7 +350,7 @@ export type EnemyChargerCombat = {
   dashOvershootRangeWu: number;
 };
 
-export type EnemyLobberCombat = {
+export type EnemyLobberCombat = EnemyCritStats & {
   damage: number;
   preferredRangeWu: number;
   attackTriggerRangeWu: number;
