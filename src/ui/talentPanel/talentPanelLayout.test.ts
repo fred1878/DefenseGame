@@ -38,7 +38,9 @@ describe("talent board layout", () => {
       ["deathless_vow", "bone_armour"],
       ["rite_of_bones", "grave_touch"],
       ["sandglass", "slowglass"],
+      ["still_hour", "sand"],
       ["still_field", "time_well"],
+      ["stolen_frame", "de_sync"],
       ["kairos_due", "long_second"],
       ["roulette", "loaded_dice"],
       ["all_in", "double_or_nothing"],
@@ -92,6 +94,7 @@ describe("talent board layout", () => {
     const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
     const pairs = lay.connectors.map((c) => `${c.parentId}>${c.childId}`);
     expect(pairs).toContain("cold_hands>necrotic_bloom");
+    expect(pairs).toContain("sand>still_hour");
     expect(pairs).toContain("slowglass>sandglass");
     expect(pairs).toContain("loaded_dice>roulette");
     expect(pairs).toContain("heavy_swing>crushing_blow");

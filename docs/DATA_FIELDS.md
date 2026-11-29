@@ -702,14 +702,14 @@ Each ability entry (`abilities[]`):
 
 | Field | Meaning |
 |-------|---------|
-| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`. Unknown kinds fail the load. |
+| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`. Unknown kinds fail the load. |
 | `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`. Both stack kinds multiply by the rank. |
 | `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: most stacks that can be held at once (integer ≥ 1). |
-| `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: how long each stack lives before it expires. |
-| `chancePct` | `sweepingStrikes` / `heavyBlow`: percent chance per melee hit; `spellEcho`: percent chance per cast. Multiplied by the node's rank. |
-| `windowMs` | `riposte`: how long after being hit the answer may land. |
-| `cooldownMs` | `riposte`: time before another hit can open a new window (from the hit taken). |
-| `stunMs` | `riposte`: stun applied by the answer. |
+| `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: how long each stack lives before it expires; `slowTrail`: how long the slow from a trail dot lasts. |
+| `chancePct` | `sweepingStrikes` / `heavyBlow`: percent chance per melee hit; `spellEcho`: percent chance per cast; `dodgeHit`: percent chance a hit taken deals no damage; `stunDurationDouble`: percent chance a stun doubles; `lineStun`: percent chance a weapon hit stuns in a line. Multiplied by the node's rank. |
+| `windowMs` | `riposte`: how long after being hit the answer may land; `rewind`: how far back the restored health is sampled. |
+| `cooldownMs` | `riposte`: time before another hit can open a new window (from the hit taken); `timeStop`: time between stop pulses; `cooldownReset`: time between full spell-cooldown resets. |
+| `stunMs` | `riposte`: stun applied by the answer; `timeStop`: how long nearby enemies and their shots stop; `reflectIgnoredHit`: stun on the attacker a reflected hit punishes; `lineStun`: stun on the target and the line behind it. |
 | `invulnMs` | `riposteWard`: invulnerability granted when a riposte lands. |
 | `maxMultiplier` | `hangOn`: lifesteal multiplier reached near 0 HP (1 = flat, 2 = double). |
 | `knockbackPct` | `crushingBlow`: extra knockback on a heavy blow (100 = twice as far). |
@@ -723,9 +723,21 @@ Each ability entry (`abilities[]`):
 | `dps` | `spellCritBurn`: burn damage a second, applied on a spell crit and lasting until the target dies. |
 | `damage` | `powderKeg`: blast damage of the keg a crit leaves behind. |
 | `fuseMs` | `powderKeg`: how long the keg waits before it detonates. |
-| `radiusWu` | `powderKeg`: blast radius of the keg. |
+| `radiusWu` | `powderKeg`: blast radius of the keg; `timeStop`: reach of the stop pulse; `slowTrail`: radius of one trail dot. |
 | `pct` | `damageVsControlPct`: extra damage against rooted, stunned or slowed enemies; `critVsControlPct`: extra crit chance against rooted or stunned enemies. Multiplied by the node's rank. |
-| `multiplier` | `heavyBlow`: damage multiplier of the heavy blow itself; `empoweredBomb`: damage multiplier of the charged bomb. |
+| `multiplier` | `heavyBlow`: damage multiplier of the heavy blow itself; `empoweredBomb`: damage multiplier of the charged bomb; `stillField`: multiplier on the flat damage reduction while the player stands still; `stunDurationDouble`: how much longer the doubled stun lasts. |
+| `wardMs` | `refuseDeath` / `rewind`: how long player hits are ignored after the refused blow. |
+| `hpFloor` | `refuseDeath`: HP left after the refused blow (at least 1). |
+| `stillMs` | `stillField`: how long the player must stand still before the multiplier applies. |
+| `minPct` | `movingSpeed`: move speed bonus at the start of the ramp, before time spent moving. |
+| `maxPct` | `movingSpeed`: move speed bonus at the end of `rampMs`; multiplied by the node's rank. |
+| `dropMs` | `slowTrail`: how often a moving player leaves another trail dot. |
+| `lifeMs` | `slowTrail`: how long each dot stays on the ground. |
+| `slowPct` | `slowTrail`: movement slow applied to enemies standing in a dot, before slow strength. |
+| `pctPerRank` | `slowStrength`: extra slow percent per rank; every slow the player applies is multiplied by 1 + this / 100. |
+| `aoeRadiusPct` | `slowStrength`: extra radius on the player's slowing areas (30 = 30% wider). |
+| `widthWu` | `lineStun`: full width of the line behind the stunned target. |
+| `lengthWu` | `lineStun`: how far behind the stunned target the line reaches. |
 
 Each requirement:
 
@@ -1001,7 +1013,6 @@ Global rules with no per-row home, loaded with the town data at Boot (`applyGame
 | `consumableToastFadeMs` | ms | Fade-out duration of that message. |
 | `consumableToastRisePx` | px | How far that message rises while fading. |
 | `townStatusMs` | ms | How long a town status message shows before the normal status returns. |
-| `resetConfirmWindowMs` | ms | Time to tap "Confirm reset" before the reset button disarms. |
 
 ---
 

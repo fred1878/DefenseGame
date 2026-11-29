@@ -13,6 +13,15 @@ describe("SpellCastController", () => {
     expect(c.isChanneling()).toBe(true);
   });
 
+  it("clears every spell cooldown on reset (Stutter)", () => {
+    const c = new SpellCastController();
+    // A channel arms its cooldown when the channel begins.
+    expect(c.tryBeginCast("heal", "manual", 0, 0)).toBe("channel");
+    expect(c.getCooldownRemaining("heal")).toBeGreaterThan(0);
+    c.resetCooldowns();
+    expect(c.getCooldownRemaining("heal")).toBe(0);
+  });
+
   it("does not interrupt channel when stick is released from cast-start deflection", () => {
     const c = new SpellCastController();
     expect(c.tryBeginCast("heal", "manual", 0.6, 0)).toBe("channel");

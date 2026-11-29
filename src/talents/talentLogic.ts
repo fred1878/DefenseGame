@@ -12,7 +12,6 @@ import type {
   TalentTreeDef,
 } from "./talentTypes";
 
-export { ATTUNEMENT_TIERS } from "./talentTypes";
 import { ATTUNEMENT_TIERS } from "./talentTypes";
 
 /** Where a node sits. */
@@ -167,17 +166,6 @@ export function talentParents(
     const loc = findTalent(catalog, req.node);
     return loc ? [{ node: loc.node, minRank: req.minRank }] : [];
   });
-}
-
-/** Every parent requirement satisfied. */
-export function requirementsMet(
-  catalog: TalentCatalog,
-  talents: SaveTalents,
-  node: TalentNodeDef,
-): boolean {
-  return talentParents(catalog, node).every(
-    (p) => talentRank(talents, p.node.id) >= p.minRank,
-  );
 }
 
 /** One parent line for a locked node: "Needs Cleave 2/2". */
@@ -380,14 +368,6 @@ export function earnedPacts(
 }
 
 /** The effect a pact pays at its current rank (ranks escalate, not stack). */
-export function pactEffect(
-  catalog: TalentCatalog,
-  talents: SaveTalents,
-  pact: TalentPactDef,
-): TalentEffect {
-  return pactEffectWith(catalog, spendByTree(catalog, talents), pact);
-}
-
 function pactEffectWith(
   catalog: TalentCatalog,
   spend: Map<string, number>,
@@ -423,6 +403,30 @@ export type TalentAbilities = {
   damageVsControlPct: number;
   critVsControlPct: number;
   empoweredBomb: { cooldownMs: number; multiplier: number } | null;
+  rewind: { windowMs: number; wardMs: number } | null;
+  refuseDeath: { hpFloor: number; wardMs: number } | null;
+  stillField: { stillMs: number; multiplier: number } | null;
+  timeStop: { cooldownMs: number; radiusWu: number; stunMs: number } | null;
+  movingSpeed: { rampMs: number; minPct: number; maxPct: number } | null;
+  cooldownReset: { cooldownMs: number } | null;
+  enemyPhase: boolean;
+  dodge: { chancePct: number } | null;
+  reflectIgnoredHit: { stunMs: number } | null;
+  stunDouble: { chancePct: number; multiplier: number } | null;
+  slowTrail: {
+    dropMs: number;
+    lifeMs: number;
+    radiusWu: number;
+    slowPct: number;
+    ms: number;
+  } | null;
+  slowStrength: { pct: number; aoeRadiusPct: number } | null;
+  lineStun: {
+    chancePct: number;
+    stunMs: number;
+    widthWu: number;
+    lengthWu: number;
+  } | null;
 };
 
 /** Nothing learned: every behaviour off. */
@@ -446,6 +450,19 @@ export function emptyAbilities(): TalentAbilities {
     damageVsControlPct: 0,
     critVsControlPct: 0,
     empoweredBomb: null,
+    rewind: null,
+    refuseDeath: null,
+    stillField: null,
+    timeStop: null,
+    movingSpeed: null,
+    cooldownReset: null,
+    enemyPhase: false,
+    dodge: null,
+    reflectIgnoredHit: null,
+    stunDouble: null,
+    slowTrail: null,
+    slowStrength: null,
+    lineStun: null,
   };
 }
 
@@ -466,16 +483,21 @@ export function abilityAtRank(
     case "damageVsControlPct":
     case "critVsControlPct":
       return { ...ability, pct: ability.pct * rank };
+    case "dodgeHit":
+    case "stunDurationDouble":
+    case "lineStun":
+      return { ...ability, chancePct: ability.chancePct * rank };
+    case "movingSpeed":
+      return { ...ability, maxPct: ability.maxPct * rank };
+    case "slowStrength":
+      return { ...ability, pctPerRank: ability.pctPerRank * rank };
     default:
       return ability;
   }
 }
 
-/** Destruction's stateful behaviours; true when `a` was one of them. */
-function addDestructionAbility(
-  out: TalentAbilities,
-  a: TalentAbility,
-): boolean {
+/** Tree behaviours with combat state; true when `a` was one of them. */
+function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
   switch (a.kind) {
     case "stillness":
       out.stillness = {
@@ -512,13 +534,79 @@ function addDestructionAbility(
         multiplier: a.multiplier,
       };
       return true;
+    case "rewind":
+      out.rewind = { windowMs: a.windowMs, wardMs: a.wardMs };
+      return true;
+    case "refuseDeath":
+      out.refuseDeath = { hpFloor: a.hpFloor, wardMs: a.wardMs };
+      return true;
+    case "stillField":
+      out.stillField = { stillMs: a.stillMs, multiplier: a.multiplier };
+      return true;
+    case "timeStop":
+      out.timeStop = {
+        cooldownMs: a.cooldownMs,
+        radiusWu: a.radiusWu,
+        stunMs: a.stunMs,
+      };
+      return true;
+    case "movingSpeed":
+      out.movingSpeed = {
+        rampMs: a.rampMs,
+        minPct: Math.min(a.minPct, a.maxPct),
+        maxPct: a.maxPct,
+      };
+      return true;
+    case "cooldownReset":
+      out.cooldownReset = { cooldownMs: a.cooldownMs };
+      return true;
+    case "enemyPhase":
+      out.enemyPhase = true;
+      return true;
+    case "dodgeHit":
+      out.dodge = { chancePct: a.chancePct };
+      return true;
+    case "reflectIgnoredHit":
+      out.reflectIgnoredHit = { stunMs: a.stunMs };
+      return true;
+    case "stunDurationDouble":
+      out.stunDouble = {
+        chancePct: a.chancePct,
+        multiplier: a.multiplier,
+      };
+      return true;
+    case "slowTrail":
+      out.slowTrail = {
+        dropMs: a.dropMs,
+        lifeMs: a.lifeMs,
+        radiusWu: a.radiusWu,
+        slowPct: a.slowPct,
+        ms: a.ms,
+      };
+      return true;
+    case "slowStrength": {
+      const cur = out.slowStrength;
+      out.slowStrength = {
+        pct: (cur?.pct ?? 0) + a.pctPerRank,
+        aoeRadiusPct: Math.max(cur?.aoeRadiusPct ?? 0, a.aoeRadiusPct),
+      };
+      return true;
+    }
+    case "lineStun":
+      out.lineStun = {
+        chancePct: a.chancePct,
+        stunMs: a.stunMs,
+        widthWu: a.widthWu,
+        lengthWu: a.lengthWu,
+      };
+      return true;
     default:
       return false;
   }
 }
 
 function addAbility(out: TalentAbilities, a: TalentAbility): void {
-  if (addDestructionAbility(out, a)) return;
+  if (addStatefulAbility(out, a)) return;
   switch (a.kind) {
     case "wideArcStacks": {
       const cur = out.wideArc;

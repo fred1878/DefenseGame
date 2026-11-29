@@ -116,6 +116,32 @@ export function abilityLine(ability: TalentAbility): string {
       return `+${round1(ability.pct)}% crit chance against rooted or stunned enemies`;
     case "empoweredBomb":
       return `Every ${seconds(ability.cooldownMs)} the next bomb deals ${round1(ability.multiplier * 100)}% damage`;
+    case "rewind":
+      return `A lethal blow is refused once a night: the last ${seconds(ability.windowMs)} of health comes back, then ${seconds(ability.wardMs)} of ward`;
+    case "refuseDeath":
+      return `The first lethal blow of the night leaves you at ${round1(ability.hpFloor)} HP with ${seconds(ability.wardMs)} of ward`;
+    case "stillField":
+      return `Standing still for ${seconds(ability.stillMs)} multiplies your flat damage reduction by ${round1(ability.multiplier)}`;
+    case "timeStop":
+      return `Every ${seconds(ability.cooldownMs)} nearby enemies and their shots stop for ${seconds(ability.stunMs)}`;
+    case "movingSpeed":
+      return `+${round1(ability.minPct)}–${round1(ability.maxPct)}% move speed while moving · max after ${seconds(ability.rampMs)}`;
+    case "cooldownReset":
+      return `Every ${seconds(ability.cooldownMs)} every spell cooldown resets`;
+    case "enemyPhase":
+      return "You pass through enemies";
+    case "dodgeHit":
+      return `${round1(ability.chancePct)}% chance a hit deals no damage`;
+    case "reflectIgnoredHit":
+      return `A hit ignored this way is thrown back at its attacker, scaled by spell power, with ${seconds(ability.stunMs)} stun`;
+    case "stunDurationDouble":
+      return `${round1(ability.chancePct)}% chance a stun lasts ×${round1(ability.multiplier)} as long`;
+    case "slowTrail":
+      return `Moving leaves a trail that slows enemies ${round1(ability.slowPct)}% for ${seconds(ability.ms)}`;
+    case "slowStrength":
+      return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% slowing area radius`;
+    case "lineStun":
+      return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
   }
 }
 

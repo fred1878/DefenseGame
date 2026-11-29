@@ -46,6 +46,8 @@ export type DefenseWorldBootstrapResult = {
   obstacleBlockers: DefenseObstacleRect[];
   obstacleGroup: Phaser.Physics.Arcade.StaticGroup;
   enemyGroup: Phaser.Physics.Arcade.Group;
+  /** Player ↔ enemy bodies; Drift turns it off for the night. */
+  playerEnemyCollider: Phaser.Physics.Arcade.Collider;
   cameraRig: DefenseCameraRig;
   registerWorldDraw: (go: Phaser.GameObjects.GameObject) => void;
   registerUiDraw: (go: Phaser.GameObjects.GameObject) => void;
@@ -151,7 +153,10 @@ export function bootstrapDefenseWorld(
   const playerInvulnMs = playerTuning().nightSpawnInvulnMs;
   scene.physics.add.collider(player.sprite, obstacleGroup);
   const enemyGroup = scene.physics.add.group();
-  scene.physics.add.collider(player.sprite, enemyGroup);
+  const playerEnemyCollider = scene.physics.add.collider(
+    player.sprite,
+    enemyGroup,
+  );
   scene.physics.add.collider(enemyGroup, enemyGroup);
   scene.physics.add.collider(enemyGroup, obstacleGroup);
 
@@ -163,6 +168,7 @@ export function bootstrapDefenseWorld(
     obstacleBlockers,
     obstacleGroup,
     enemyGroup,
+    playerEnemyCollider,
     cameraRig,
     registerWorldDraw: registerWorld,
     registerUiDraw: registerUi,

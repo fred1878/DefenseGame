@@ -13,6 +13,7 @@ import {
   updateSpellGroundAoeTelegraph,
 } from "../../combat/fx/SpellGroundAoeTelegraph";
 import { spellCastMs } from "../../content/spellTargeting";
+import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
 import { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 
@@ -52,7 +53,7 @@ export function syncDefenseGroundCastTelegraphs(
   if (!spellNeedsGroundAoeTelegraph(def)) return;
   const center =
     host.spellChannelArea ?? host.groundAim ?? defaultGroundTarget(def);
-  const radiusWu = host.wu(def.blastRadiusWu!);
+  const radiusWu = host.wu(spellBlastRadiusWu(def));
   const reticleStyle = GroundTargetReticle.styleForSpellId(def.id);
   if (phase === "windup") {
     host.groundReticle.showAt(center.x, center.y, radiusWu, reticleStyle);
@@ -131,7 +132,7 @@ export function pulseDefenseImpactAoeTelegraph(
   x: number,
   y: number,
 ): void {
-  const radiusWu = host.wu(def.blastRadiusWu!);
+  const radiusWu = host.wu(spellBlastRadiusWu(def));
   const impact = spawnSpellGroundAoeTelegraph(
     host.scene,
     x,

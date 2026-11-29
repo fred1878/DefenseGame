@@ -162,25 +162,41 @@ Attunement: I +4% spell power · II +6 max HP · III +5% frost damage.
 
 ### Kairos — time, slows and stuns
 
-Control first. Every station either slows, stuns or buys the tempo to do it
-again; the only non-control nodes are the survival line (Still Hour, Second
-Chance, Still Field) and the cooldown ladders.
+Control first, and now tempo on top of it. Station I is the slow, the stun and
+the speed ramp; station II turns hits taken and stuns landed into time; station
+III is the cooldown reset, the phase, the trail and the slow multiplier;
+station IV spends that tempo on survival and punishment; station V is the
+Rewind capstone.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Slowglass** 2: 18% chance to slow 20% for 0.8 s · **Long Second** 2: 10% chance to slow 15% for 2.5 s · **Sand** 2: +4% move speed |
-| II | **Time Well** 2: 10% chance to stun 0.6 s · **De-sync** 2: 6% chance to stun 0.35 s · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +8 max HP |
-| III | **Stutter** 1: 20% chance to stun 0.4 s · **Drift** 1: +8% move speed — those two are pick-one · **Echo Step** 2: 20% chance to slow 25% for 1.2 s |
-| IV | **Sandglass** 2: −4% spell cooldowns *(needs Slowglass 2/2)* · **Second Chance** 1: +12 max HP *(needs Still Hour)* · **Still Field** 2: +1 damage reduction *(needs Time Well 2/2)* · **Kairos' Due** 2: 8% chance to stun 0.5 s *(needs Long Second 2/2)* · **Stolen Frame** 1: 25% chance to slow 30% for 0.7 s *(needs De-sync 2/2)* |
-| V | **Rewind** 1: +15 max HP, +2 damage reduction · **Stopped Clock** 1: 25% chance to stun 0.7 s — pick one · **Due Time** 3: −3% spell cooldowns |
+| I | **Slowglass** 2: 30% chance to slow 20% for 0.8 s · **Long Second** 2: 10% chance to stun 1.2 s · **Sands of Time** 2: +1–10% move speed while moving, max after 4 s (20% at rank 2) · **Sandglass** 2: −4% spell cooldowns *(needs Slowglass 2/2)* |
+| II | **Time Well** 3: 10% chance a stun lasts twice as long · **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP *(needs Sands of Time)* |
+| III | **Stutter** 1: every 12 s every cooldown resets · **Drift** 1: +8% move speed and you pass through enemies — those two are pick-one · **Echo Step** 1: moving leaves a 26 WU trail that slows 25% · **Winds of Change** 3: +3% slow strength and +30% radius on every slowing blast |
+| IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Still Field** 2: +1 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 2/3)* · **Kairos' Due** 2: 10% chance to stun 0.5 s and stun a 35 × 200 WU line behind the target *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* |
+| V | **Rewind** 1: +15 max HP, +2 damage reduction — the first lethal blow of the night returns the last 3 s of health then wards 1 s · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 260 px stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns |
 
 Attunement: I +4% move speed · II −3% spell cooldowns · III 12% chance to slow 20% for 1 s.
 
 Slow and stun procs roll on weapon hits — melee swings and shots alike — so a
-Kairos build controls whatever it is hitting with. The tree's Rewind behaviour
-is still the deferred capstone (see [TALENT_KITS.md](./TALENT_KITS.md)); until
-then Rewind is its defensive stat line, and the tree's identity is the two
-slow procs at I, three stun procs at II, III and IV, and Stopped Clock.
+Kairos build controls whatever it is hitting with, and Stopped Clock pulses
+control on its own timer. Sands of Time scales its bonus from 1% up to its rank
+cap over 4 s of continuous movement and resets the moment you stop. Time Well
+rolls on every stun the player applies, Stopped Clock's pulse included; the
+roll happens in the enemy status map, so every source of stun shares it.
+De-sync is checked in the player's damage path before HP is lost, and Stolen
+Frame turns that ignored hit into spell-power-scaled damage plus a stun.
+Stutter clears spell, gear-active and consumable cooldowns outright. Drift turns off the
+player ↔ enemy collider for the night. Echo Step drops a slowing dot every
+250 ms while moving; each lives 1.5 s. Winds of Change multiplies the slow
+percentage in the same status map every slow passes through, and widens every
+blast that carries a slow (blizzard and the Echo Step trail), with one shared
+radius helper so damage, telegraph and FX agree. Second Chance and Rewind share one refused-death charge a
+night: the killing blow is stopped at the HP floor, the ward starts, and
+Rewind then raises health to its sample from 3 s ago (health only, never
+lower). Still Field doubles the flat reduction the gear resolver applies
+while the player stands still. The values are drafts;
+[TALENT_KITS.md](./TALENT_KITS.md) keeps the list.
 
 ### Wager — crit, and the house's cut
 

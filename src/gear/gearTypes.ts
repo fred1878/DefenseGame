@@ -46,6 +46,8 @@ export const FLAT_STAT_IDS = [
   "damagePct",
   "attackSpeedPct",
   "maxHp",
+  /** Max HP percent, applied after flat max HP. */
+  "maxHpPct",
   "armour",
   "moveSpeedPct",
   "spellPowerPct",
