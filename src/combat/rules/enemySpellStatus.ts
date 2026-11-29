@@ -56,10 +56,20 @@ export class EnemySpellStatusMap {
     s.stunRemainingMs = Math.max(ms, s.stunRemainingMs);
   }
 
-  /** `slowPct` is a fraction of movement removed (0.2 = 20% slower). */
-  applySlow(enemyId: string, slowPct: number, durationMs: number): void {
+  /**
+   * `slowPct` is a fraction of movement removed (0.2 = 20% slower). Hero
+   * slows are scaled by the slow-strength talents; `raw` (structures such as
+   * the tar pit) skips that, since structures never scale with hero stats.
+   */
+  applySlow(
+    enemyId: string,
+    slowPct: number,
+    durationMs: number,
+    opts?: { raw?: boolean },
+  ): void {
     const s = this.ensure(enemyId);
-    const pct = Math.min(1, slowPct * talentSlowStrengthMult());
+    const mult = opts?.raw ? 1 : talentSlowStrengthMult();
+    const pct = Math.min(1, slowPct * mult);
     s.slowPct = Math.max(pct, s.slowPct);
     s.slowRemainingMs = Math.max(durationMs, s.slowRemainingMs);
   }

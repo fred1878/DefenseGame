@@ -6,6 +6,7 @@ import {
   defaultSimOptions,
   emptyRarityCounts,
   nightStreams,
+  profileBarSlots,
   simulateMany,
   simulateRun,
   STRATEGY_IDS,
@@ -20,7 +21,9 @@ const opts = (over: Partial<SimOptions> = {}): SimOptions => ({
   ...over,
 });
 
-describe("simulate", () => {
+// Full campaigns: with the fitted model (29 Nov 2026) a run replays lost nights
+// far more often (late nights win about a quarter of the time in real fights).
+describe("simulate", { timeout: 60_000 }, () => {
   it("derives independent random streams from the seed", () => {
     expect(streamSeed(1, "win", 3, 1)).toBe(streamSeed(1, "win", 3, 1));
     expect(streamSeed(1, "win", 3, 1)).not.toBe(streamSeed(1, "shops", 3, 1));
@@ -169,6 +172,51 @@ describe("simulate", () => {
     expect(seen.map((s) => s.chance)).toEqual(
       r.records.map((x) => x.pressure.winChance),
     );
+  });
+
+  it("writes each caster profile's bar, heals included, onto the save", () => {
+    expect(profileBarSlots(undefined)).toBeUndefined();
+    // Heals join the bar; one filler stays last.
+    expect(
+      profileBarSlots(["chain_lightning", "lightning_bolt", "fire_bolt"]),
+    ).toEqual([
+      "heal",
+      "chain_lightning",
+      "flash_heal",
+      "lightning_bolt",
+      "fire_bolt",
+    ]);
+    // Too many spells: the shortest cooldowns go, the filler stays.
+    expect(
+      profileBarSlots(
+        ["fire_nova", "flamestrike", "combustion", "cone_of_fire", "fire_bolt"],
+        4,
+      ),
+    ).toEqual(["fire_nova", "heal", "flamestrike", "fire_bolt"]);
+    const bars: Record<string, string[]> = {};
+    for (const strategy of ["frost-caster", "balanced"] as const) {
+      simulateRun(
+        data,
+        opts({
+          strategy,
+          nights: 1,
+          onNightStart: (save) => {
+            bars[strategy] = save.spellBar.slots.filter(Boolean);
+            expect(save.spellBar.slots).toHaveLength(8);
+          },
+        }),
+        1,
+      );
+    }
+    expect(bars["frost-caster"]).toEqual([
+      "heal",
+      "frost_nova",
+      "deep_freeze",
+      "cone_of_cold",
+      "flash_heal",
+      "blizzard",
+    ]);
+    expect(bars.balanced).not.toEqual(bars["frost-caster"]);
   });
 
   it("uses a fixed win rate when asked", () => {
@@ -340,11 +388,16 @@ describe("simulate", () => {
   it("tilts gear picks toward each profile's focus stat", () => {
     // 30 seeds: one lucky legendary chest inside a short sample can put the
     // caster ahead on EHP by drop luck alone, so average over enough runs that
-    // the profile tilt decides the comparison instead of one jackpot.
+    // the profile tilt decides the comparison instead of one jackpot. Every
+    // night is won (fixed model) so each run is 20 nights: the tilt is about
+    // gear picks, and lost-night replays only made the test slow.
     const end = (strategy: SimOptions["strategy"]) =>
-      simulateMany(data, opts({ strategy }), 1, 30).map(
-        (r) => r.records.at(-1)!.powerAfter,
-      );
+      simulateMany(
+        data,
+        opts({ strategy, winModel: "fixed", winRate: 1 }),
+        1,
+        30,
+      ).map((r) => r.records.at(-1)!.powerAfter);
     const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
     const tank = end("tank");
     const caster = end("spell-caster");
@@ -417,6 +470,8 @@ describe("simulate", () => {
       ["kairos", "kairos"],
       ["blade", "blade"],
       ["destruction", "destruction"],
+      ["wager", "wager"],
+      ["survivor", "survivor"],
     ] as const) {
       const ranks = picks(strategy).ranks;
       const nodes = new Set(

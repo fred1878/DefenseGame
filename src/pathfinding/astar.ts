@@ -20,11 +20,9 @@ export type PathFindResult = {
   reachedGoal: boolean;
   /**
    * Breach-aware paths only: the structure (`breakId`, 1-based) the path
-   * crosses first, and the index of that cell in `path`. Absent when the path
-   * crosses no structure.
+   * crosses first. Absent when the path crosses no structure.
    */
   firstBreakId?: number;
-  firstBreakIndex?: number;
 };
 
 const NEIGHBORS = [
@@ -154,8 +152,13 @@ function relaxNeighbors(
     let stepCost = diagonal ? DIAGONAL_COST : 1;
     if (breach && grid.breakId) {
       const id = grid.breakId[neighbor]!;
-      // Only cells that are structure-blocked pay the breach price.
-      if (id !== 0 && grid.blocked[neighbor] === 1) {
+      // The bash price is paid once, on the step that enters a structure's
+      // blocked cells; moving on inside the same structure costs nothing extra.
+      if (
+        id !== 0 &&
+        grid.blocked[neighbor] === 1 &&
+        !(grid.breakId[current] === id && grid.blocked[current] === 1)
+      ) {
         const extra = breach.extraCost[id] ?? 0;
         stepCost +=
           id === breach.committedId
@@ -199,15 +202,10 @@ function markFirstBreak(
 ): void {
   const ids = grid.breakId;
   if (!ids) return;
-  let step = 0;
   // Walk goal -> start; the last structure cell seen is the first one on the way.
-  let count = 0;
-  for (let idx = goalIdx; idx !== -1; idx = s.cameFrom[idx]!) count += 1;
   for (let idx = goalIdx; idx !== -1; idx = s.cameFrom[idx]!) {
-    step += 1;
     if (ids[idx] !== 0 && grid.blocked[idx] === 1) {
       result.firstBreakId = ids[idx]!;
-      result.firstBreakIndex = count - step;
     }
   }
 }
@@ -238,16 +236,9 @@ export function findPath(
   // A breach profile lets the path cross structure cells (at a price): only
   // rocks and peers block. Without one, structures are walls like rocks.
   const breachMask = breach && grid.staticBlocked ? grid.staticBlocked : null;
-  const isBlocked = breachMask
-    ? (col: number, row: number): boolean =>
-        col < 0 ||
-        row < 0 ||
-        col >= grid.cols ||
-        row >= grid.rows ||
-        breachMask[row * grid.cols + col] === 1 ||
-        s.peerBlocked[row * grid.cols + col] === s.stamp
-    : (col: number, row: number): boolean =>
-        cellBlockedByMask(grid, col, row, s);
+  const mask = breachMask ?? grid.blocked;
+  const isBlocked = (col: number, row: number): boolean =>
+    cellBlockedByMask(grid, col, row, s, mask);
 
   const start = nearestWalkableWhere(
     grid,

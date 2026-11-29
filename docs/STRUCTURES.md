@@ -11,7 +11,8 @@ Status: implemented phase by phase on `feat/daytime-build-mode` (see the commit 
 - Per-enemy willingness to bash walls: `breachDetourCells` on every `enemies.json` row, global fallback `structures.json -> breach.defaultDetourCells`.
 - Endless and Wave Planner are **debug modes**: they use the base layout (default) or a saved sandbox layout as a throw-away full-HP copy and never persist wear.
 - Sandbox layouts have **everything unlocked** (all types and tiers) and there is **no copy-to-base**. Sandbox opens from Fortify, so the Yard must be level 1+.
-- Yard costs 30 / 90 / 180 gold; unlocks at night 3.
+- Yard costs 15 / 45 / 90 gold; unlocks at night 3.
+- Building is cheap: every structure build, upgrade and repair price was halved after the PR #405 review (Yard 30 / 90 / 180 became 15 / 45 / 90). Halved prices round **.5 up** to whole gold (palisade 15 / 25 / 40 became 8 / 13 / 20); see "Prices" below.
 - Art: Pixor library (CC0) recoloured to the field palette; see "Art pipeline".
 - Milestone J moved ahead of G/H/I in `ROADMAP.md`.
 
@@ -21,14 +22,14 @@ P0 docs and roadmap · P1 data + save + placement · P2 structures in the night 
 
 ## Breach AI
 
-Solid structures are **soft obstacles** for enemy pathfinding. `findPath` (in `src/pathfinding/astar.ts`) is given a per-enemy-kind `BreachProfile`: each structure cell costs its step plus `extraCost[breakId]`, so A* simply picks the cheaper of walking around and bashing through. Rocks stay hard walls.
+Solid structures are **soft obstacles** for enemy pathfinding. `findPath` (in `src/pathfinding/astar.ts`) is given a per-enemy-kind `BreachProfile`: entering a structure costs its step plus `extraCost[breakId]` **once** (moving between cells of the same structure costs only the step), so A* simply picks the cheaper of walking around and bashing through, whatever the wall's depth. Rocks stay hard walls.
 
-- `extraCost = breachCells / cellsAcross`, with `breachCells = fixedCells + T x (hp / referenceHp) x own / (own + attackers)`; `T = (breachDetourCells ?? defaultDetourCells) x detourScale`, capped at `maxDetourCells`. `T` is the detour (nav cells, 16 px) at which an enemy is indifferent for a full-HP reference palisade it attacks alone. Tougher walls cost more, damaged walls less, and a wall already under attack gets cheaper for everyone (crowds converge on one breach).
-- `own` / `attackers` are damage per second against structures; cost arrays are cached per enemy kind and rebuilt only when a structure crosses a 25% HP bucket or an attacker count changes.
-- **Hysteresis:** the structure an enemy is committed to costs `hysteresis` (0.75) of its cost on a replan, `committedDiscount` (0.5) while it is mid-swing, so it does not flip targets.
+- `extraCost = T x (hp / referenceHp) x own / (own + attackers)`; `T = (breachDetourCells ?? defaultDetourCells) x detourScale`, then capped at `maxDetourCells` (the cap applies to the scaled value). `referenceHp` is the L1 palisade's HP (derived, not configured). `T` is the detour (nav cells, 16 px) at which an enemy is indifferent for a full-HP L1 palisade it attacks alone. Tougher walls cost more, damaged walls less, and a wall already under attack gets cheaper for everyone (crowds converge on one breach).
+- `own` / `attackers` are damage per second against structures (`attackers` sums the dps of every enemy in reach of that structure, swinging or not); cost arrays are cached per enemy kind and rebuilt only when a structure crosses a 25% HP bucket or the rounded attacker dps on a structure changes.
+- **Hysteresis:** the structure an enemy is committed to costs `hysteresis` (0.75) of its cost on a replan, `committedDiscount` (0.5) while it is mid-swing. This is a one-sided sticky discount (alternatives are never penalised), so it does not flip targets.
 - `nav.breach` records the first structure on the chosen path. When the enemy is in reach, `resolveBreachAttack` (`DefenseEnemyBreach.ts`) points its normal wall attack at the nearest point of that structure; the hit calls `DefenseStructures.damage` instead of the town wall. Damage is `combat.wall.damage x (structureDamageMul ?? structureDmgMul)`.
-- **Stall fallback:** an enemy that is heading somewhere but barely moves for `stallBreachMs` next to a structure bashes it anyway (physics got it stuck on a corner).
-- A destroyed solid rebuilds the nav grid; enemies that were bashing it, and everyone else, replan immediately.
+- **Stall fallback:** an enemy that is heading somewhere but barely moves for `stallBreachMs` next to a structure bashes it anyway (physics got it stuck on a corner). That target survives replans until the structure falls or the enemy moves more than twice its reach away.
+- A destroyed solid marks the nav grid dirty; it is rebuilt once at the next nav read (a keg chain is one rebuild). Enemies that were bashing it replan immediately; everyone else replans over the next 8 frames (16 ms apart) so the A* runs do not all land on one frame.
 - Retreating enemies never breach (`replanEnemyPath(..., allowBreach = false)`).
 - Nav note: the clearance band plus the coarse 16 px cells make a **one-tile gap** between palisades impassable for A*; enemies treat it as a wall and bash a neighbour. Two tiles is a real hole.
 
@@ -40,8 +41,9 @@ Tuning knobs: `breach.detourScale` (one number for all enemies), each enemy row'
 
 ## Yard and Fortify (v1)
 
-- **Gravewright's Yard** is a Town building (`town_special_gravewright_yard`, slot at the bottom of the town square). Before night `yardUnlockNight` its plate is locked ("Night N"). From then the first tap builds level 1 (`buildings.json` `yard`, 30 / 90 / 180 g); later taps open **Fortify**. Its art reuses lit-atlas frames until a dedicated lit sprite is packed.
-- **Fortify** is the lazy scene `TownFortify` (`src/scenes/FortifyScene.ts`), launched over paused Town like the other setup scenes. It shows the real night field (9 x 22 tiles of 64 px) scaled to the screen width, drag to pan, tap to act. The pure rules live in `src/structures/fortifyController.ts` (arm a type, tap a free tile to place, tap a structure to select, Sell / Move) and `structureEconomy.ts` (cost, refund at `refundPct`, uid allocation, slots left). Placement is validated by `placement.ts` (build band, rocks, blocked tiles); the Yard "Upgrade" button buys the next Yard level.
+- **Gravewright's Yard** is a Town building (`town_special_gravewright_yard`, slot at the bottom of the town square). Before night `yardUnlockNight` its plate is locked ("Night N"). From then the first tap builds level 1 (`buildings.json` `yard`, 15 / 45 / 90 g); later taps open **Fortify**. Its art reuses lit-atlas frames until a dedicated lit sprite is packed.
+- **Fortify** is the lazy scene `TownFortify` (`src/scenes/FortifyScene.ts`), launched over paused Town like the other setup scenes. It shows the real night field (9 x 22 tiles of 64 px) scaled to the screen width, drag to pan, tap to act. The pure rules live in `src/structures/fortifyController.ts` (arm a type, tap a free tile to place, tap a structure to select, Sell / Move) and `structureEconomy.ts` (cost, refund at `refundPct`, uid allocation, slots left). Placement is validated by `placement.ts` (build band, rocks, blocked tiles); the Yard "Upgrade" button buys the next Yard level (`buildings.json` `yard.upgradeId`).
+- **Unbuildable tiles** are always marked: ground the map forbids (a rock and its one-cell halo, the hero's start clearing) is hatched red with one outline per region; rows outside the build band are dimmed. While a type is armed (or a structure is being moved), tiles where that footprint cannot anchor (overlap, a 2x2 crossing a rock or the band edge, a cap) get a plain red tint. A ghost of the footprint follows the mouse (and stays on a refused tap's tile on touch): green when a tap would build, red with the refusal reason above it otherwise. All of it comes from `placementMap` / `terrainPlacementMap` (`placement.ts`), which run `validatePlacement` per tile, so the overlay can never disagree with a tap.
 - Every change is written to the save straight away (`defense.structures`) and Town persists it; there is no separate "apply" step.
 - E2E hooks: `api.fortifyState()`, `fortifyArm(type)`, `fortifyTapTile(x, y)`, `defenseStructureStates()`; `e2e/fortify.spec.ts` builds the Yard, places palisades and checks they stand in the night.
 
@@ -57,18 +59,18 @@ Tuning knobs: `breach.detourScale` (one number for all enemies), each enemy row'
 Traps are driven by `DefenseStructures.tickEffects` (start of `tickDefenseWorld`) with the pure rules in `src/structures/structureCombat.ts`. All trap damage uses damage source `"structure"`: no crits, no gear mods, no lifesteal.
 
 - **Spike trap** (non-solid, Yard 1): hits every enemy standing on the tile for `damage` every `cooldownMs`; each firing spends one charge. At 0 charges it becomes inert until repaired (Fortify "Repair all" refills charges for `repairChargePct` of the gold invested).
-- **Tar pit** (non-solid, Yard 2): applies `slowPct` for `slowMs` (via `EnemySpellStatusMap.applySlow`) to every enemy on the tile; spends one charge per `cooldownMs` while the tile is occupied (not per enemy).
-- **Powder keg** (solid, Yard 2, `maxPerLayout` 4): a one-shot full tile. Explodes when an enemy comes within `triggerWu`, or when enemies break it, for `damage` in `radiusWu`; chains to nearby kegs. The hero detonates it with a melee swing or projectile for `heroDetonateMul` x damage. A used keg leaves a ruin that re-buys for `rebuyPct` of its cost.
+- **Tar pit** (non-solid, Yard 2): applies `slowPct` (a percent, 45 = 45% slower; hero slow talents do not scale it) for `slowMs` (via `EnemySpellStatusMap.applySlow`) to every enemy on the tile; spends one charge per `cooldownMs` while the tile is occupied (not per enemy).
+- **Powder keg** (solid, Yard 2, `maxPerLayout` 4): a one-shot full tile. Explodes when an enemy comes within `triggerWu`, or when enemies break it, for `damage` in `radiusWu`; chains to nearby kegs. The hero detonates it with a melee swing or projectile for `heroDetonateMul` x damage. A used keg leaves a ruin that re-buys for `rebuyPct` of the gold invested in it (all tiers).
 - Traps never block pathing and enemies do not avoid them. Hit/trigger FX come from the shared FX sheets (`fx_explosion`, `fx_fire_small`, `fx_spark_burst`); a destroyed wall, turret or trap puffs `fx_smoke_puff`. Upgraded traps, turrets and the keg share their L1 sprite and get a tier tint at runtime (`structureTierTint`: steel at L2, gold at L3).
 - Tests: `structureCombat.test.ts`, `DamageSystem.structure.test.ts`, `DefenseStructuresTraps.scene.test.ts`, `DefenseStructuresKegHero.scene.test.ts`, `e2e/fortify.spec.ts`.
 
 ## Turrets (P8)
 
-Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCombat.ts`; the bolt itself is a normal player-side projectile (`src/scenes/defense/DefenseTurretShots.ts`) carrying `sourceStructureId`, so it reuses flight, hit flash, knockback and the projectile pool.
+Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCombat.ts`; the bolt itself is a normal player-side projectile (`src/scenes/defense/DefenseTurretShots.ts`) carrying `sourceStructureId`, so it reuses flight, hit flash and the projectile pool. Turret bolts never knock enemies back.
 
 - **Arrow turret** (1x1, solid, Yard 1): one single-target bolt every `cooldownMs` within `rangeWu`.
-- **Ballista** (2x2, solid, Yard 2): slow heavy bolt that pierces `pierce` enemies (`pierceRemaining = pierce - 1` on the projectile), with a `minRangeWu` dead zone.
-- **Target priority:** among enemies in the ring `[minRange, range]` the one **closest to the settlement wall** (smallest distance to `northWallAttackY`), ties broken by distance to the turret. Turrets lead nothing: bolts are fast (the hero's `projectileSpeedWu`).
+- **Ballista** (2x2, solid, Yard 2): heavy bolt that hits up to `pierce` enemies in total (`pierceRemaining = pierce - 1` on the projectile), with a `minRangeWu` dead zone measured to the enemy's body edge.
+- **Target priority:** among enemies in the ring `[minRange, range]` the one **closest to the settlement wall** (smallest distance to `northWallAttackY`), ties broken by distance to the turret. Turrets lead nothing: bolts are fast (`structures.json` `turretBoltSpeedWu`, independent of hero gear).
 - Damage source `"structure"` (no crit, no gear mods) and no `onWeaponHit` (no lifesteal/procs). Turret bolts never set off kegs (`sourceStructureId` is skipped by the hero-detonation check).
 - Turrets are solid structures: enemies can breach them like palisades, and they wear like walls (HP, ruins, repair). Turret facing uses the 4-row sheet (S/E/N/W, `turretFacingRow`).
 - Fortify draws a **range preview** (filled circle + inner ring for the ballista dead zone) around the selected turret, and around the armed type at the last tile the pointer touched; the card shows damage and dps.
@@ -76,22 +78,38 @@ Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCo
 
 ## Upgrades and Yard levels (P9)
 
-- Every type has up to three tiers in `levels`; `levels[n].cost` is the **increment** to reach tier n+1 from n. `structureUpgradeQuote` / `upgradeStructure` (`structureEconomy.ts`) price and apply it; Fortify's card shows an **Upgrade** button (`L2 · 25g`), or `Yard L2` when the Yard is too low (`tierByYardLevel`).
-- Upgrading keeps the **HP and charge fraction** (a damaged wall stays proportionally damaged: an upgrade is not a free repair) and never lowers either. Selling refunds `refundPct` of **all** gold invested (build + upgrades). Ruins cannot be upgraded (rebuild first).
+- Every type has up to three tiers in `levels`; `levels[n].cost` is the **increment** to reach tier n+1 from n. `structureUpgradeQuote` / `upgradeStructure` (`structureEconomy.ts`) price and apply it; Fortify's card shows an **Upgrade** button (`L2 · 13g`), or `Yard L2` when the Yard is too low (`tierByYardLevel`).
+- Upgrading keeps the **HP and charge fraction** (a damaged wall stays proportionally damaged: an upgrade is not a free repair) and never lowers either. Selling refunds `refundPct` of **all** gold invested (build + upgrades), scaled by condition (the lower of HP share and charge share); repair never costs more than selling and rebuying (`invested - refund`). Ruins cannot be upgraded (rebuild first).
 - Yard level gates: types (`types[].yardLevel`), tier (`tierByYardLevel`), cap (`maxStructuresByYardLevel` 8 / 14 / 20) and the build band (Yard 3 widens it to rows 1-18). The sandbox ignores all of these.
 - Art: the palisade has per-tier sprites (woodpile, stone fence, castle wall); other types reuse their body sprite for every tier.
 - Tests: `structureEconomy.test.ts` (quote, gating, fractions, refund), `fortifyController.test.ts`, `FortifyScene.scene.test.ts` (real pointer taps through the Yard gate), `e2e/fortify.spec.ts`.
 
 ## Layouts and the Sandbox (P10)
 
-- **Sandbox** (Fortify header button, Yard 1+): a FortifyController over a virtual Yard-3 save with a huge purse. Every type and tier is unlocked and free; the real gold, base layout and Yard are never touched. Only the named layouts fold back into the real save (`applySandboxEdit`). `sandboxMaxStructures` must equal the Yard 3 cap (tested).
+- **Sandbox** (Fortify header button, Yard 1+): a FortifyController over the real save with the open layout swapped in, sandbox placement rules (Yard-3 band, every type and tier, `sandboxMaxStructures` cap) and an infinite-gold policy. Every type and tier is unlocked and free; the real gold, base layout and Yard are never touched. Only the named layouts fold back into the real save (`applySandboxEdit`). `sandboxMaxStructures` must equal the Yard 3 cap (tested).
 - **Saved layouts** (`defense.layouts`, max `maxSavedLayouts`, names up to `layoutNameMaxLen`): the Layouts panel offers Edit / New / Rename (`window.prompt`) / Copy / Delete / Clear all. "Copy base" imports the current base into the open layout; there is **no** copy-to-base.
 - **Picking** (Endless panel, Wave Planner panel): a cycle button chooses `Base layout` or a saved layout. The pick lives in the registry (`defenseLayoutPick`), not the save, and rides on the run mode (`layout`, emitted only for saved layouts). A deleted layout silently falls back to the base.
 - **Debug runs** always start from a full-HP copy (`placedStructuresForRun`) and never write wear back; only a campaign night (`DefenseStructures.persists`) does.
 
+## Prices
+
+All build, upgrade and repair prices were halved after the PR #405 review; halves round **.5 up** to whole gold. `levels[n].cost` is the increment to reach that tier.
+
+| Structure | L1 build | L2 upgrade | L3 upgrade | Total to L3 (was) |
+|---|---|---|---|---|
+| Palisade | 8 | 13 | 20 | 41 (80) |
+| Spike trap | 10 | 15 | 23 | 48 (95) |
+| Tar pit | 13 | 18 | 25 | 56 (110) |
+| Powder keg | 18 | 23 | 33 | 74 (145) |
+| Arrow turret | 23 | 30 | 45 | 98 (195) |
+| Ballista | 55 | 60 | 80 | 195 (390) |
+| Gravewright's Yard (L1 / L2 / L3) | 15 | 45 | 90 | 150 (300) |
+
+`repairGoldPerHp` is 0.075 (was 0.15); `ruinRebuildPct`, `repairChargePct`, `rebuyPct` and `refundPct` are percents of the (now halved) gold invested, so they halve with it.
+
 ## Balance and sim (P11)
 
-- **Economy sim:** the `fortifier` strategy and `npm run sim:structures` (see [ECONOMY_SIM.md](./ECONOMY_SIM.md#structures-p11)). 200 runs, seed 1: structures take about a third of the gold, kill about 33% of enemy HP in nights 9-17 (p50; up to the 50% model cap for rich runs around nights 9-12, about 19% by night 20) and win chances land within a few points of the plain `balanced` strategy (slightly lower in nights 8-13, equal after night 16). So they are a gold sink that substitutes for gear and wall spend, not free power.
+- **Economy sim:** the `fortifier` strategy and `npm run sim:structures` (see [ECONOMY_SIM.md](./ECONOMY_SIM.md#structures-p11)). After the 50% price cut (60 runs, seed 1, `npm run sim:bands`): a fully spent base costs 78 / 404 / 1044 gold at Yard 1 / 2 / 3 (was 155 / 790 / 2060) and repairs 15 / 36 / 110 gold a night (was 23 / 63 / 196). The fortifier fills the 20-structure cap by night 13 (was 17), structures kill about 41-50% of enemy HP in nights 7-11 (p50, at the 50% model cap; was 16-25%) and 23-34% in nights 13-20, and the gold saved goes into gear (final power ratio p50 2.87, was 2.43). Late losses fall a little below `balanced` (night 19: 0.10 vs 0.18 losses per run). Structures are now a strong buy, not just a gold sink; watch `maxKillShare` and the Yard-2 tier if they start to dominate.
 - **Breach time:** `breach.structureDmgMul` was lowered from 3 to 2 so three grunts hold on a palisade 3.2 / 5.9 / 9.6 s at L1 / L2 / L3 (the plan wanted a lone row to hold a standard wave about 8-12 s, which L3 meets). Sappers and siege keep `structureDamageMul` 6, so they are 3x a grunt on structures and stay the wall breakers (1.9 s and 2.6 s alone against an L1 palisade).
 - **Per-enemy thresholds** kept as shipped (`breachDetourCells`): sapper 4, siege 6, charger 14, bruiser 20, grunt 30, skirmisher 40, ward 45, javelineer 50, lobber 55, archers 60, reaver 70. Tune all of them with `breach.detourScale`.
 - **Not done:** `sim:fights` real-fight replays with `defense.structures` saves, and a "siege rage" knob. See the implementation review.

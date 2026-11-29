@@ -1,4 +1,5 @@
 import type { DataStore } from "../../core/data/DataStore";
+import { YARD_BUILDING_ID } from "../../structures/structureEconomy";
 import { createNewSave, prepareDefenseNight } from "../../core/save/GameState";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { TownBuildingDef } from "../../core/data/townBuildingTypes";
@@ -70,6 +71,8 @@ import {
 } from "../../talents/talentLogic";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
 import type { SpellId } from "../../content/spells";
+import { SPELL_BAR } from "../../config";
+import { autoCastOrder } from "./spellBars";
 
 export const STRATEGY_IDS = [
   "walls-first",
@@ -86,6 +89,8 @@ export const STRATEGY_IDS = [
   "kairos",
   "blade",
   "destruction",
+  "wager",
+  "survivor",
   "tank",
   "sustain",
   "wall-turtle",
@@ -122,6 +127,9 @@ export const STRATEGY_LABELS: Record<StrategyId, string> = {
   blade: "Balanced, spending talent points in Blade (melee)",
   destruction:
     "Balanced, spending talent points in Destruction (fire and blasts)",
+  wager: "Balanced, spending talent points in Wager (crit chance and damage)",
+  survivor:
+    "Balanced, spending talent points in Survivor; gear picks favour effective HP",
   tank: "Balanced, but gear picks favour effective HP (armour, HP)",
   sustain: "Balanced, but gear picks favour lifesteal",
   "wall-turtle": "Walls first, then armour/HP gear",
@@ -215,6 +223,27 @@ const LIGHTNING_BAR: readonly SpellId[] = [
   "fire_bolt",
 ];
 
+/** Heals every caster bar carries: the fight bot stops to cast them when hurt. */
+const BAR_HEALS: readonly SpellId[] = ["heal", "flash_heal"];
+
+/**
+ * A profile's bar as the save holds it: its spells plus the heals, in
+ * auto-cast order (cooldown spells longest first, one filler last), cut to
+ * the bar's slot count. Undefined keeps the starting bar.
+ */
+export function profileBarSlots(
+  bar: readonly SpellId[] | undefined,
+  slotCount: number = SPELL_BAR.slotCount,
+): SpellId[] | undefined {
+  if (!bar) return undefined;
+  const ordered = autoCastOrder([...bar, ...BAR_HEALS]);
+  // Keep the filler last if the bar is too long: drop the shortest cooldowns.
+  const filler = ordered.at(-1)!;
+  const main = ordered.slice(0, -1);
+  const fits = [...main.slice(0, slotCount - 1), filler];
+  return autoCastOrder(fits);
+}
+
 const PROFILES: Record<StrategyId, Profile> = {
   "walls-first": { plan: "walls-first", spareToShops: true },
   "gear-first": { plan: "gear-first", spareToShops: true },
@@ -285,6 +314,19 @@ const PROFILES: Record<StrategyId, Profile> = {
     bar: DESTRUCTION_BAR,
     // Detonate and Fuse Cutter pay only on carried bombs.
     fillBombs: true,
+  },
+  // Wager is all crit chance / crit damage: scored by power ratio like blade.
+  wager: {
+    plan: "balanced",
+    spareToShops: true,
+    talentBranches: ["wager"],
+  },
+  // Survivor is armour, HP and flat mitigation: a tank that spends there.
+  survivor: {
+    plan: "balanced",
+    focus: (p) => p.ehp,
+    spareToShops: true,
+    talentBranches: ["survivor"],
   },
   tank: {
     plan: "balanced",
@@ -561,6 +603,8 @@ class Run {
   readonly shopCtx: ShopContext;
   private readonly store: DataStore;
   readonly profile: Profile;
+  /** The profile's bar with heals, as written to the save (undefined = default). */
+  readonly bar: SpellId[] | undefined;
   private readonly focusBase: number;
   streams: NightStreams = nightStreams(0, 1, 1);
   spent = emptySpend();
@@ -611,6 +655,21 @@ class Run {
     };
     this.store = { buildings: data.buildings } as unknown as DataStore;
     this.profile = PROFILES[opts.strategy];
+    // The save carries the profile's bar, so the real-fight harness replays
+    // the same spells the power model priced.
+    this.bar = profileBarSlots(this.profile.bar);
+    if (this.bar) {
+      const slots = [
+        ...this.bar,
+        ...Array<SpellId>(
+          Math.max(0, SPELL_BAR.slotCount - this.bar.length),
+        ).fill(""),
+      ];
+      this.save = {
+        ...this.save,
+        spellBar: { slots, autoCastSpellIds: [...this.bar] },
+      };
+    }
     const empty: SaveGear = { items: [], equipped: {}, nextUid: 1 };
     const emptyPower = this.power(empty);
     const emptyPressure = nightPressure(
@@ -648,7 +707,7 @@ class Run {
       this.opts.model,
       this.talentEffects(talents).bonus,
       this.talentEffects(talents).abilities,
-      this.profile.bar,
+      this.bar,
     );
     this.powerCache.set(gear, { talents, power });
     return power;
@@ -1179,7 +1238,7 @@ class Run {
   fortify(): void {
     const share = this.profile.fortifyShare;
     const cfg = this.data.structures;
-    const yard = this.data.buildings.yard;
+    const yard = this.data.buildings[YARD_BUILDING_ID];
     if (!share || !yard || this.save.night < cfg.yardUnlockNight) return;
     const repair = Math.min(
       this.save.gold,
