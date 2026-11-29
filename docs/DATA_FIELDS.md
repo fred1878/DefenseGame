@@ -741,7 +741,7 @@ Top level:
 |-------|---------|
 | `config` | Object with vigil income, the row ladder and the attunement / pact gates (below). |
 | `trees` | Array of trees; each is one screen, one axis, with its own flat node board. |
-| `pacts` | Array of tree pairs that pay out at 3 / 6 / 10 vigils in each of the two trees. |
+| `pacts` | Array of tree pairs that pay out at 4 / 8 / 12 vigils in each of the two trees. |
 
 `config`:
 
