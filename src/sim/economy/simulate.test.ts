@@ -6,6 +6,7 @@ import {
   defaultSimOptions,
   emptyRarityCounts,
   nightStreams,
+  profileBarSlots,
   simulateMany,
   simulateRun,
   STRATEGY_IDS,
@@ -169,6 +170,51 @@ describe("simulate", () => {
     expect(seen.map((s) => s.chance)).toEqual(
       r.records.map((x) => x.pressure.winChance),
     );
+  });
+
+  it("writes each caster profile's bar, heals included, onto the save", () => {
+    expect(profileBarSlots(undefined)).toBeUndefined();
+    // Heals join the bar; one filler stays last.
+    expect(
+      profileBarSlots(["chain_lightning", "lightning_bolt", "fire_bolt"]),
+    ).toEqual([
+      "heal",
+      "chain_lightning",
+      "flash_heal",
+      "lightning_bolt",
+      "fire_bolt",
+    ]);
+    // Too many spells: the shortest cooldowns go, the filler stays.
+    expect(
+      profileBarSlots(
+        ["fire_nova", "flamestrike", "combustion", "cone_of_fire", "fire_bolt"],
+        4,
+      ),
+    ).toEqual(["fire_nova", "heal", "flamestrike", "fire_bolt"]);
+    const bars: Record<string, string[]> = {};
+    for (const strategy of ["frost-caster", "balanced"] as const) {
+      simulateRun(
+        data,
+        opts({
+          strategy,
+          nights: 1,
+          onNightStart: (save) => {
+            bars[strategy] = save.spellBar.slots.filter(Boolean);
+            expect(save.spellBar.slots).toHaveLength(8);
+          },
+        }),
+        1,
+      );
+    }
+    expect(bars["frost-caster"]).toEqual([
+      "heal",
+      "frost_nova",
+      "deep_freeze",
+      "cone_of_cold",
+      "flash_heal",
+      "blizzard",
+    ]);
+    expect(bars.balanced).not.toEqual(bars["frost-caster"]);
   });
 
   it("uses a fixed win rate when asked", () => {
@@ -417,6 +463,8 @@ describe("simulate", () => {
       ["kairos", "kairos"],
       ["blade", "blade"],
       ["destruction", "destruction"],
+      ["wager", "wager"],
+      ["survivor", "survivor"],
     ] as const) {
       const ranks = picks(strategy).ranks;
       const nodes = new Set(

@@ -4,6 +4,7 @@ import {
   combatTally,
   recordCombatDamage,
   recordPlayerHealed,
+  recordPlayerHit,
   recordSpellCast,
   resetCombatTally,
 } from "./combatTally";
@@ -39,11 +40,17 @@ describe("combatTally", () => {
       casts: { heal: 2, fire_bolt: 1 },
       healed: 12,
       bySource: {},
+      taken: { damage: 0, hits: 0, blocked: 0 },
     });
     t.casts.heal = 0;
     expect(castTally().casts.heal).toBe(2);
     resetCombatTally();
-    expect(castTally()).toEqual({ casts: {}, healed: 0, bySource: {} });
+    expect(castTally()).toEqual({
+      casts: {},
+      healed: 0,
+      bySource: {},
+      taken: { damage: 0, hits: 0, blocked: 0 },
+    });
   });
 
   it("sums damage by source, other by default", () => {
@@ -58,5 +65,18 @@ describe("combatTally", () => {
     });
     resetCombatTally();
     expect(castTally().bySource).toEqual({});
+  });
+
+  it("counts hits on the player and aegis blocks", () => {
+    recordPlayerHit(7);
+    recordPlayerHit(3);
+    recordPlayerHit(0);
+    recordPlayerHit(0, true);
+    const t = castTally();
+    expect(t.taken).toEqual({ damage: 10, hits: 2, blocked: 1 });
+    t.taken.hits = 0;
+    expect(castTally().taken.hits).toBe(2);
+    resetCombatTally();
+    expect(castTally().taken).toEqual({ damage: 0, hits: 0, blocked: 0 });
   });
 });
