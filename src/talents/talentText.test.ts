@@ -124,14 +124,14 @@ describe("talentText", () => {
     expect(pactRankLabel(cat, empty, pact)).toBe("RANK 0 / 3");
     expect(pactRankLabel(cat, one, pact)).toBe("RANK 1 / 3");
     expect(pactGateLines(cat, empty, pact)).toEqual([
-      "R1 · 1 EACH",
-      "R2 · 2 EACH",
-      "R3 · 3 EACH",
+      "R1 · 1 EACH · 1 + 1 TO GO",
+      "R2 · 2 EACH · 2 + 2 TO GO",
+      "R3 · 3 EACH · 3 + 3 TO GO",
     ]);
     expect(pactGateLines(cat, one, pact)).toEqual([
       "R1 · 1 EACH · EARNED",
-      "R2 · 2 EACH",
-      "R3 · 3 EACH",
+      "R2 · 2 EACH · 1 + 1 TO GO",
+      "R3 · 3 EACH · 2 + 2 TO GO",
     ]);
   });
 });

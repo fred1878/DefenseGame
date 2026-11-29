@@ -1,7 +1,6 @@
 import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
 import { GAME } from "../../config";
-import { DAMAGE_NUMBER_FONT_FAMILY } from "../../config/damageNumbers";
 import { debugEconomyPolicy } from "../../debug/debugEconomy";
 import { INPUT_MODALITY } from "../../input/inputModality";
 import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
@@ -20,7 +19,6 @@ import {
 } from "../../talents/talentText";
 import {
   attunementOf,
-  attunementThreshold,
   attunementTier,
   canLearn,
   canResetTalents,
@@ -38,17 +36,15 @@ import {
   talentRank,
   treePointsSpent,
 } from "../../talents/talentLogic";
-import {
-  ATTUNEMENT_TIERS,
-  type SaveTalents,
-  type TalentCatalog,
-  type TalentNodeState,
-  type TalentPactDef,
-  type TalentTreeDef,
+import type {
+  SaveTalents,
+  TalentCatalog,
+  TalentNodeState,
+  TalentPactDef,
+  TalentTreeDef,
 } from "../../talents/talentTypes";
-import { DG_THEME as SHARED_THEME, themeInt } from "../theme/dgTheme";
 import { type UiFrameName, uiPartKey } from "../../content/uiParts";
-import { uiIconFrame, type UiIconName } from "../icons/uiIcons";
+
 import {
   addUiFrame,
   frameTouchButton,
@@ -61,10 +57,17 @@ import {
   layoutTalentBoard,
   TALENT_LAYOUT as L,
 } from "../talentPanel/talentPanelLayout";
+import {
+  attunementBoxView,
+  drawAttunementBox,
+} from "../talentPanel/attunementBox";
+import { drawPactRing, pactRingView } from "../talentPanel/pactRing";
+import { addIcon, addText } from "../talentPanel/talentPanelDraw";
+import { DG, PIXEL_FONT } from "../talentPanel/talentPanelTheme";
 import { fitText } from "../gearPanel/dgPanelKit";
 import { createTouchButton } from "../touch/touchButton";
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
-import { rerenderTextsWhenFontReady, uiTextStyle } from "../layout/uiTextStyle";
+import { rerenderTextsWhenFontReady } from "../layout/uiTextStyle";
 
 type Button = ReturnType<typeof createTouchButton>;
 
@@ -76,35 +79,13 @@ type TalentTapRect = {
   onTap: () => void;
 };
 
-const DG = {
-  abyss: themeInt("bgAbyss"),
-  panel: themeInt("bgPanel"),
-  raised: themeInt("bgRaised"),
-  slot: themeInt("bgSlot"),
-  selected: themeInt("bgSelected"),
-  iron: themeInt("borderIron"),
-  steel: themeInt("borderSteel"),
-  gold: themeInt("accentGold"),
-  goldBright: themeInt("accentGoldBright"),
-  arcane: themeInt("schoolArcane"),
-  buy: themeInt("buttonBuy"),
-  neutral: themeInt("buttonNeutral"),
-  text: SHARED_THEME.textPrimary,
-  textSecondary: SHARED_THEME.textSecondary,
-  textMuted: SHARED_THEME.textMuted,
-  goldText: SHARED_THEME.accentGold,
-  goldBrightText: SHARED_THEME.accentGoldBright,
-  arcaneText: SHARED_THEME.schoolArcane,
-} as const;
-
-const PIXEL_FONT = DAMAGE_NUMBER_FONT_FAMILY;
-
-/** Theme colours are ints; text styles want CSS. */
-function cssColor(c: string | number): string {
-  return typeof c === "number" ? `#${c.toString(16).padStart(6, "0")}` : c;
-}
 const DISABLED_ALPHA = 0.4;
 const REGISTRY_TREE = "talentTreeId";
+
+/** A tree opens on its station-1 node, or its first node when it has no gate. */
+function firstNodeId(tree: TalentTreeDef): string {
+  return tree.nodes.find((n) => n.station === 1)?.id ?? tree.nodes[0]?.id ?? "";
+}
 
 /** Ring per node state: fill, stroke, stroke width, glow. */
 const STATE_RING: Record<
@@ -186,6 +167,9 @@ export class TalentPanel {
   private resetArmed = false;
   private pressedTapId: string | null = null;
   private pressedPointerId: number | null = null;
+  /** Last node tap, for "tap, then tap again to learn". */
+  private lastNodeTapId: string | null = null;
+  private lastNodeTapAt = 0;
   private tornDown = false;
   private repaintQueued = false;
 
@@ -350,10 +334,7 @@ export class TalentPanel {
         ? rememberedTree
         : (filled[0] ?? catalog.trees[0]!);
     this.selectedTreeId = firstTree.id;
-    this.selectedNodeId =
-      firstTree.nodes.find((n) => n.station === 1)?.id ??
-      firstTree.nodes[0]?.id ??
-      "";
+    this.selectedNodeId = firstNodeId(firstTree);
     this.selectedPactId = catalog.pacts[0]?.id ?? "";
 
     ensureTalentIcons(scene);
@@ -375,19 +356,11 @@ export class TalentPanel {
     pixel = false,
     extra: Phaser.Types.GameObjects.Text.TextStyle = {},
   ): Phaser.GameObjects.Text {
-    const t = this.scene.add.text(
-      x,
-      y,
-      value,
-      uiTextStyle(this.scene, {
-        fontSize: `${size}px`,
-        color: cssColor(color),
-        ...(pixel ? { fontFamily: PIXEL_FONT } : {}),
-        ...extra,
-      }),
-    );
+    const t = addText(this.scene, this.root, x, y, value, size, color, {
+      ...(pixel ? { fontFamily: PIXEL_FONT } : {}),
+      ...extra,
+    });
     if (pixel) this.pixelTexts.push(t);
-    this.root.add(t);
     return t;
   }
 
@@ -459,12 +432,32 @@ export class TalentPanel {
     if (this.tornDown || pressedTap === null || pressedPointer !== pointer.id)
       return;
     if (this.tapAt(pointer.x, pointer.y) !== pressedTap) return;
+    // Tap a node to read it, tap the same node again to learn a rank. The
+    // second tap re-selects first so it always spends on the node under the
+    // finger, even if the first tap only arrived in this frame.
+    const nodeTap = pressedTap.startsWith("node-");
+    const now = Date.now();
+    if (
+      nodeTap &&
+      this.lastNodeTapId === pressedTap &&
+      now - this.lastNodeTapAt <= 600
+    ) {
+      this.lastNodeTapId = null;
+      this.lastNodeTapAt = 0;
+      this.taps.get(pressedTap)?.onTap();
+      this.learn();
+      return;
+    }
+    this.lastNodeTapId = nodeTap ? pressedTap : null;
+    this.lastNodeTapAt = nodeTap ? now : 0;
     this.taps.get(pressedTap)?.onTap();
   };
 
   private readonly onPointerCancel = (): void => {
     this.pressedTapId = null;
     this.pressedPointerId = null;
+    this.lastNodeTapId = null;
+    this.lastNodeTapAt = 0;
   };
 
   /** Nine-slice frame into `layer`; false when the part has not loaded. */
@@ -595,18 +588,7 @@ export class TalentPanel {
     color: string | number,
     extra: Phaser.Types.GameObjects.Text.TextStyle = {},
   ): Phaser.GameObjects.Text {
-    const t = this.scene.add.text(
-      x,
-      y,
-      value,
-      uiTextStyle(this.scene, {
-        fontSize: `${size}px`,
-        color: cssColor(color),
-        ...extra,
-      }),
-    );
-    this.add(layer, t);
-    return t;
+    return addText(this.scene, layer, x, y, value, size, color, extra);
   }
 
   private layerIcon(
@@ -618,15 +600,7 @@ export class TalentPanel {
     tint: number,
     alpha = 1,
   ): Phaser.GameObjects.Image | null {
-    const frame = uiIconFrame(this.scene, icon as UiIconName, size);
-    if (!frame) return null;
-    const img = this.scene.add
-      .image(x, y, frame.key, frame.frame)
-      .setDisplaySize(size, size)
-      .setTint(tint)
-      .setAlpha(alpha);
-    this.add(layer, img);
-    return img;
+    return addIcon(this.scene, layer, x, y, icon, size, tint, alpha);
   }
 
   // ------------------------------------------------------------- tree views
@@ -663,31 +637,48 @@ export class TalentPanel {
         g.strokeRoundedRect(x, L.barY, w, L.barH, 10);
         this.add(this.barLayer, g);
       }
-      // Seven chips leave ~65px each: shrink the name and clip it to the chip.
-      const compact = total > 4;
-      const name = this.layerText(
-        this.barLayer,
-        x + 10,
-        L.barY + 8,
-        "",
-        compact ? 11 : 14,
-        selected ? DG.goldBrightText : DG.textSecondary,
-        { fontFamily: PIXEL_FONT },
-      );
-      fitText(name, tree.name, w - 16);
-      const tier = attunement.get(tree.id);
-      this.layerText(
-        this.barLayer,
-        x + 10,
-        L.barY + 26,
-        tree.nodes.length === 0
-          ? "SOON"
-          : compact
-            ? `${spent} · ${tier ? `${tier.tier}/${tier.maxTier}` : "0/3"}`
-            : `${spent} PTS · ${tier ? `${tier.tier}/${tier.maxTier}` : "0/3"}`,
-        compact ? 9 : 10,
-        selected ? DG.goldText : DG.textMuted,
-      );
+      // Seven chips leave ~65px each: the tree icon carries the identity and
+      // three pips below it show its attunement; the selected tree's full name
+      // sits in the vigil strip.
+      const empty = tree.nodes.length === 0;
+      const iconKey = talentIconKey(tree.icon);
+      if (this.scene.textures.exists(iconKey)) {
+        this.add(
+          this.barLayer,
+          this.scene.add
+            .image(x + w / 2, L.barY + (empty ? 15 : 19), iconKey)
+            .setDisplaySize(empty ? 18 : 24, empty ? 18 : 24)
+            .setTint(selected ? DG.goldBright : spent > 0 ? DG.gold : DG.steel)
+            .setAlpha(empty ? 0.45 : 1),
+        );
+      }
+      const tierView = attunement.get(tree.id);
+      const earned = tierView?.tier ?? 0;
+      const pipY = L.barY + L.barH - 11;
+      if (empty) {
+        this.layerText(
+          this.barLayer,
+          x + w / 2,
+          pipY - 2,
+          "SOON",
+          8,
+          DG.textMuted,
+          { fontFamily: PIXEL_FONT },
+        ).setOrigin(0.5);
+      } else {
+        const pipW = 10;
+        const pipGap = 4;
+        const pipWAll = 3 * pipW + 2 * pipGap;
+        const pips = this.scene.add.graphics();
+        for (let t = 1; t <= 3; t++) {
+          const px = x + w / 2 - pipWAll / 2 + (t - 1) * (pipW + pipGap);
+          pips.fillStyle(earned >= t ? DG.gold : DG.slot, 1);
+          pips.fillRoundedRect(px, pipY, pipW, 3, 1.5);
+          pips.lineStyle(1, earned + 1 === t ? DG.goldBright : DG.iron, 0.9);
+          pips.strokeRoundedRect(px, pipY, pipW, 3, 1.5);
+        }
+        this.add(this.barLayer, pips);
+      }
       this.tap(
         `tree-${tree.id}`,
         x + w / 2,
@@ -842,109 +833,21 @@ export class TalentPanel {
   private buildPacts(talents: SaveTalents): void {
     this.clearLayer(this.boardLayer);
     this.clearLayer(this.ringLayer);
-    const ring = layoutPactRing(this.catalog, GAME.width, L.navY);
-    const g = this.scene.add.graphics();
-    this.add(this.ringLayer, g);
-    const byId = new Map(this.catalog.pacts.map((p) => [p.id, p]));
-    for (const chord of ring.chords) {
-      const pact = byId.get(chord.pactId);
-      if (!pact) continue;
-      const rank = pactRank(this.catalog, talents, pact);
-      const bright =
-        treePointsSpent(
-          talents,
-          this.catalog.trees.find((t) => t.id === pact.trees[0])!,
-        ) > 0 ||
-        treePointsSpent(
-          talents,
-          this.catalog.trees.find((t) => t.id === pact.trees[1])!,
-        ) > 0;
-      const stroke = rank > 0 ? DG.gold : bright ? DG.steel : DG.iron;
-      const width = rank > 0 ? 2.5 : bright ? 1.5 : 1;
-      g.lineStyle(width, stroke, rank > 0 ? 1 : bright ? 0.9 : 0.5);
-      g.lineBetween(chord.from.x, chord.from.y, chord.to.x, chord.to.y);
-      // Gem: the pact's tap target.
-      const earned = rank > 0;
-      const selected = pact.id === this.selectedPactId;
-      g.fillStyle(earned ? DG.selected : DG.slot, 1);
-      g.fillCircle(chord.gem.x, chord.gem.y, L.gemR);
-      g.lineStyle(
-        selected ? 3 : 1.5,
-        selected ? DG.arcane : earned ? DG.goldBright : DG.steel,
-        1,
-      );
-      g.strokeCircle(chord.gem.x, chord.gem.y, L.gemR);
-      const icon = this.layerIcon(
-        this.ringLayer,
-        chord.gem.x,
-        chord.gem.y,
-        pact.icon,
-        14,
-        earned ? DG.goldBright : DG.steel,
-        earned ? 1 : 0.65,
-      );
-      void icon;
-      const gemSide = (L.gemR + 8) * 2;
-      this.tap(
-        `pact-${pact.id}`,
-        chord.gem.x,
-        chord.gem.y,
-        gemSide,
-        gemSide,
-        () => this.selectPact(pact.id),
-      );
-    }
-
-    const attunement = new Map(
-      attunementOf(this.catalog, talents).map((a) => [a.treeId, a]),
+    drawPactRing(
+      this.scene,
+      this.ringLayer,
+      pactRingView(
+        this.catalog,
+        talents,
+        layoutPactRing(this.catalog, GAME.width, L.navY),
+        this.selectedPactId,
+      ),
+      {
+        tap: (id, x, y, w, h, onTap) => this.tap(id, x, y, w, h, onTap),
+        onPact: (id) => this.selectPact(id),
+        onTree: (id) => this.openTree(id),
+      },
     );
-    for (const point of ring.trees) {
-      const tree = this.catalog.trees.find((t) => t.id === point.treeId);
-      if (!tree) continue;
-      const spent = treePointsSpent(talents, tree);
-      const tier = attunement.get(tree.id)?.tier ?? 0;
-      const dd = this.scene.add.graphics();
-      dd.fillStyle(spent > 0 ? DG.selected : DG.slot, 1);
-      dd.fillCircle(point.x, point.y, L.treeDotR);
-      dd.lineStyle(2, spent > 0 ? DG.gold : DG.iron, 1);
-      dd.strokeCircle(point.x, point.y, L.treeDotR);
-      this.add(this.ringLayer, dd);
-      this.layerIcon(
-        this.ringLayer,
-        point.x,
-        point.y,
-        tree.icon,
-        18,
-        spent > 0 ? DG.goldBright : DG.steel,
-        spent > 0 ? 1 : 0.6,
-      );
-      this.layerText(
-        this.ringLayer,
-        point.x,
-        point.y + L.treeDotR + 6,
-        tree.name,
-        11,
-        spent > 0 ? DG.text : DG.textMuted,
-        { align: "center", fontFamily: PIXEL_FONT },
-      ).setOrigin(0.5, 0);
-      this.layerText(
-        this.ringLayer,
-        point.x,
-        point.y + L.treeDotR + 22,
-        `${spent} PTS · ${tier}/3`,
-        9,
-        DG.textMuted,
-        { align: "center" },
-      ).setOrigin(0.5, 0);
-      const dotSide = (L.treeDotR + 6) * 2;
-      this.tap(`dot-${tree.id}`, point.x, point.y, dotSide, dotSide, () => {
-        this.selectedTreeId = tree.id;
-        this.view = "tree";
-        this.selectedNodeId =
-          tree.nodes.find((n) => n.station === 1)?.id ?? tree.nodes[0]!.id;
-        this.refresh();
-      });
-    }
   }
 
   // ------------------------------------------------------------ detail card
@@ -1041,10 +944,8 @@ export class TalentPanel {
     ).setFontStyle("bold");
     let y = top + 52;
     const lines = nodeEffectLines(loc);
-    for (const line of lines.slice(0, 3)) {
-      this.layerText(this.sheetLayer, left, y, line, 12, DG.text);
-      y += 18;
-    }
+    // Every effect line, wrapped rather than trimmed: a five-line capstone used
+    // to lose two of its bonuses to a hard three-line cut.
     if (lines.length === 0) {
       this.layerText(
         this.sheetLayer,
@@ -1053,28 +954,36 @@ export class TalentPanel {
         loc.node.description,
         12,
         DG.textSecondary,
-        {
-          wordWrap: { width: right - left },
-        },
+        { wordWrap: { width: right - left } },
       );
-      y += 18;
+      y += 22;
+    } else {
+      for (const line of lines) {
+        const t = this.layerText(this.sheetLayer, left, y, line, 12, DG.text, {
+          wordWrap: { width: right - left },
+          lineSpacing: 1,
+        });
+        y += Math.max(14, t.height || 14) + 4;
+      }
     }
     const lock = lockLine(this.catalog, talents, loc);
     if (lock) {
       this.layerText(this.sheetLayer, left, y + 6, lock, 11, DG.goldText);
-      y += 24;
+      y += 30;
     }
-    // Attunement lives in the box below the card, so the card only says what
-    // still blocks this node.
-    this.layerText(
-      this.sheetLayer,
-      left,
-      y + 6,
-      loc.node.description,
-      11,
-      DG.textSecondary,
-      { wordWrap: { width: right - left } },
-    );
+    // Description is flavour: it stays only when the card has room left, so a
+    // node's real effects always win the space.
+    if (lines.length > 0 && y + 12 < L.detailY + L.detailH - 10) {
+      this.layerText(
+        this.sheetLayer,
+        left,
+        y + 6,
+        loc.node.description,
+        11,
+        DG.textSecondary,
+        { wordWrap: { width: right - left } },
+      );
+    }
   }
 
   /** Trees with nodes get the attunement box; pacts and stubs use the whole card. */
@@ -1090,100 +999,11 @@ export class TalentPanel {
   private buildAttunement(talents: SaveTalents): void {
     this.clearLayer(this.attuneLayer);
     if (!this.showsAttunement()) return;
-    const tree = this.tree();
-    // The bar runs to the last tier, so a full bar means fully attuned; vigils
-    // past tier III earn nothing more.
-    const fullTier = Math.max(
-      1,
-      attunementThreshold(this.catalog, ATTUNEMENT_TIERS),
+    drawAttunementBox(
+      this.scene,
+      this.attuneLayer,
+      attunementBoxView(this.catalog, talents, this.tree()),
     );
-    const spent = treePointsSpent(talents, tree);
-    const tier = attunementTier(this.catalog, talents, tree);
-    const left = L.pad + 12;
-    // The `btn` frame carries an ornament column inside its right border: keep
-    // right-aligned numbers clear of it instead of reading as clipped.
-    const right = GAME.width - L.pad - 26;
-    const top = L.attuneY;
-
-    this.layerIcon(
-      this.attuneLayer,
-      left + 8,
-      top + 16,
-      "sparkles",
-      14,
-      DG.goldBright,
-    );
-    this.layerText(
-      this.attuneLayer,
-      left + 22,
-      top + 16,
-      "Attunement",
-      13,
-      DG.text,
-      { fontFamily: PIXEL_FONT },
-    ).setOrigin(0, 0.5);
-    this.layerText(
-      this.attuneLayer,
-      right,
-      top + 16,
-      `${Math.min(spent, fullTier)} / ${fullTier} VIGILS`,
-      10,
-      DG.goldText,
-      { align: "right" },
-    ).setOrigin(1, 0.5);
-
-    // The bar spans nothing to tier III; each earlier tier gets a notch.
-    const barY = top + 28;
-    const barH = 8;
-    const barW = right - left;
-    const bar = this.scene.add.graphics();
-    bar.fillStyle(DG.slot, 1).fillRoundedRect(left, barY, barW, barH, 4);
-    const fillW = barW * Math.min(1, spent / fullTier);
-    if (fillW >= barH) {
-      bar.fillStyle(DG.gold, 1).fillRoundedRect(left, barY, fillW, barH, 4);
-    }
-    for (let t = 1; t < ATTUNEMENT_TIERS; t++) {
-      const x = left + barW * (attunementThreshold(this.catalog, t) / fullTier);
-      bar.lineStyle(1, DG.abyss, 1).lineBetween(x, barY, x, barY + barH);
-    }
-    bar.lineStyle(1, DG.iron, 1).strokeRoundedRect(left, barY, barW, barH, 4);
-    this.add(this.attuneLayer, bar);
-
-    const colGap = 14;
-    const colW = (right - left - 2 * colGap) / ATTUNEMENT_TIERS;
-    for (let t = 1; t <= ATTUNEMENT_TIERS; t++) {
-      const earned = tier >= t;
-      const next = tier + 1 === t;
-      const need = attunementThreshold(this.catalog, t);
-      const x = left + (t - 1) * (colW + colGap) + colW / 2;
-      const chevron = this.scene.add.graphics();
-      chevron.fillStyle(earned ? DG.gold : next ? DG.goldBright : DG.steel, 1);
-      chevron.fillTriangle(x - 8, top + 48, x + 8, top + 48, x, top + 57);
-      this.add(this.attuneLayer, chevron);
-      this.layerText(
-        this.attuneLayer,
-        x,
-        top + 63,
-        `${romanNumeral(t)} · ${need} ${need === 1 ? "VIGIL" : "VIGILS"}`,
-        10,
-        earned ? DG.goldText : next ? DG.goldBrightText : DG.textMuted,
-        { align: "center", fontFamily: PIXEL_FONT },
-      ).setOrigin(0.5, 0);
-      const bonus = effectLines(
-        tree.attunement[t - 1] ?? { modifiers: [], procs: [] },
-      ).join(" · ");
-      if (bonus) {
-        this.layerText(
-          this.attuneLayer,
-          x,
-          top + 82,
-          bonus,
-          11,
-          earned ? SHARED_THEME.statePositive : next ? DG.text : DG.textMuted,
-          { align: "center", wordWrap: { width: colW - 6 }, lineSpacing: 2 },
-        ).setOrigin(0.5, 0);
-      }
-    }
   }
 
   private pactSheet(
@@ -1225,7 +1045,7 @@ export class TalentPanel {
         top + 52 + i * 16,
         line,
         10,
-        i < rank ? SHARED_THEME.statePositive : DG.textMuted,
+        line.endsWith("EARNED") ? DG.positive : DG.textMuted,
       );
     });
     const effects = rank > 0 ? effectLines(pact.ranks[rank - 1]!) : [];
@@ -1249,6 +1069,32 @@ export class TalentPanel {
         DG.text,
       );
     });
+    // What the next rank pays, so a gate is a target rather than a threshold.
+    const next = rank + 1;
+    const nextEffect = pact.ranks[next - 1];
+    if (nextEffect) {
+      this.layerText(
+        this.sheetLayer,
+        left,
+        top + 160,
+        `RANK ${next} PAYS`,
+        10,
+        DG.gold,
+        { fontFamily: PIXEL_FONT },
+      );
+      effectLines(nextEffect)
+        .slice(0, 3)
+        .forEach((line, i) => {
+          this.layerText(
+            this.sheetLayer,
+            left,
+            top + 176 + i * 16,
+            line,
+            12,
+            DG.textSecondary,
+          );
+        });
+    }
   }
 
   private buildNav(talents: SaveTalents): void {
@@ -1318,13 +1164,22 @@ export class TalentPanel {
 
   // ------------------------------------------------------------------ state
 
+  /** Rim tree on the pact ring: close the ring and open that tree's board. */
+  private openTree(id: string): void {
+    const tree = this.catalog.trees.find((t) => t.id === id);
+    if (!tree) return;
+    this.selectedTreeId = id;
+    this.view = "tree";
+    this.selectedNodeId = firstNodeId(tree);
+    this.refresh();
+  }
+
   private selectTree(id: string): void {
     this.selectedTreeId = id;
     this.scene.registry.set(REGISTRY_TREE, id);
     const tree = this.catalog.trees.find((t) => t.id === id);
-    const first = tree?.nodes.find((n) => n.station === 1) ?? tree?.nodes[0];
     // A stub tree clears the selection so the card can say it is in progress.
-    this.selectedNodeId = first?.id ?? "";
+    this.selectedNodeId = tree ? firstNodeId(tree) : "";
     this.view = "tree";
     this.resetArmed = false;
     this.statusText.setText("");
@@ -1413,7 +1268,10 @@ export class TalentPanel {
     this.stripLeft.setText(
       `${infinite ? "∞" : free} ${free === 1 ? "VIGIL" : "VIGILS"} REMAINING`,
     );
-    this.stripMid.setText(`${pointsSpent(talents)} SPENT`);
+    // The icon-only bar no longer prints names, so the strip names the tree.
+    this.stripMid.setText(
+      `${this.tree().name.toUpperCase()} · ${pointsSpent(talents)} SPENT`,
+    );
     this.stripRight.setText(
       attunementLabel(attunementTier(this.catalog, talents, this.tree())),
     );
