@@ -27,11 +27,14 @@ Counts below are per-night totals (grunt groups summed). Nights **1–2** are a 
 | 19 | 320 | 100 enemies, 33,091 HP; HP ×3.27, damage ×3.8; elite bruisers ×3, chargers ×3, wards ×2, siege ×3 |
 | 20 | 360 | Finale: 113 enemies, 50,618 HP in a 19 s spawn window; HP ×3.78, damage ×4.2; 6 elite bruisers (3 at ×9.8 HP), chargers ×3, wards ×2, siege ×4 |
 
-**Not measured yet.** The nights 5–12 tier-2 waves are an authoring change only: their priced
-challenge and mix are held against the old factored waves (see
-[ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) for the curve), but no real headless fight has been
-played on them, so nothing here says they are as winnable as the ×1.03–×1.12 versions they
-replaced. `npm run sim:fights` on nights 5–12 is the outstanding check.
+**Measured 30 November 2026.** The tier-2 waves were replayed in the real game (648 fixed-step
+fights: 27 strategies, p10/p50/p90 saves, seed 1) and the win rate per night is 75 / 90 / 63 /
+59 / 69 / 68 / 70 / 79% for nights 5–12. Holding the priced challenge constant did **not** hold
+difficulty: the factored waves won 93 / 93 / 94 / 94 / 83 / 78% on nights 7–12, so the tier-2
+bodies are some 25 points harder at nights 7–10 — a tier-2 body carries 1.36× the HP but 1.75×
+the damage, which the challenge price charges as the same budget. The power model reads the new
+nights closely (predicted 64%, real 72%); numbers and residuals in
+[sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md).
 
 **Group multipliers.** A group can set `hpMul` (enemy HP; at `gameplay.json`
 `waves.eliteHpMul` or more — currently ×2 — the enemy is an **elite** and its
