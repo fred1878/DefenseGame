@@ -11,6 +11,7 @@ import {
   setTextGlow,
   type Box,
   type Tap,
+  type Tile,
 } from "./dgPanelKit";
 import type { ItemInfoView } from "../../gear/itemInfo";
 import type { DetailView } from "./shopPanelView";
@@ -46,6 +47,24 @@ type CompareRowSlot = {
   from: Phaser.GameObjects.Text;
   to: Phaser.GameObjects.Text;
   delta: Phaser.GameObjects.Text;
+};
+
+/** Every object of the card, so `show` only has to pick what to paint. */
+type DetailParts = {
+  kit: DgKit;
+  top: number;
+  bottom: number;
+  panel: Box;
+  tile: Tile;
+  name: Phaser.GameObjects.Text;
+  subline: Phaser.GameObjects.Text;
+  pillSlots: readonly PillSlot[];
+  lines: readonly DetailLineSlot[];
+  rows: readonly CompareRowSlot[];
+  divider: Box;
+  cmpTitle: Phaser.GameObjects.Text;
+  against: Phaser.GameObjects.Text;
+  info: Phaser.GameObjects.Text;
 };
 
 /**
@@ -168,66 +187,98 @@ export function createDetailBox(
     }),
   }));
 
+  const card: DetailParts = {
+    kit,
+    top,
+    bottom,
+    panel,
+    tile,
+    name,
+    subline,
+    pillSlots,
+    lines,
+    rows,
+    divider,
+    cmpTitle,
+    against,
+    info,
+  };
+
   return {
     infoTap,
     show: (d, hint) => {
-      hideDetailContent(
-        pillSlots,
-        lines,
-        rows,
-        divider,
-        cmpTitle,
-        against,
-        info,
-      );
       currentInfo = d?.infoView ?? null;
       const showInfo = !!currentInfo && !!onInfo;
       infoBox.g.setVisible(showInfo);
       infoGlyph.setVisible(showInfo);
       infoTap?.setEnabled(showInfo);
-      tile.setVisible(!!d?.tile);
-      if (d?.tile) tile.show(d.tile);
-      const textX = d?.tile ? 106 : 32;
-      name.setPosition(textX, top + 16);
-      subline.setPosition(textX, top + 46);
-      if (!d) {
-        name.setText("");
-        fitText(subline, hint, 476);
-        return;
-      }
-      panel.paint({
-        fill: DG_THEME.bgPanel,
-        stroke: d.borderColor ?? DG_THEME.accentGold,
-        strokeWidth: 1.5,
-        radius: 14,
-        frame: "dark",
-      });
-      name.setColor(d.nameColor);
-      setTextGlow(name, d.nameColor, !!d.glow);
-      const nameRight = DETAIL_RIGHT - textX - (showInfo ? 46 : 16);
-      fitText(name, d.name, nameRight);
-      fitText(subline, d.subline, nameRight);
-      const limit = bottom - 14;
-      const contentTop = top + (d.tile ? 68 : 52);
-      let y = d.pills?.length
-        ? layoutPills(kit, pillSlots, d.pills, textX, contentTop, limit)
-        : d.tile
-          ? top + 90
-          : top + 74;
-      y = layoutStatLines(kit, lines, d.lines, y, limit);
-      y = layoutInfoBlock(info, d.info, y);
-      if (!d.compareTitle || y + 40 > limit) return;
-      layoutCompareRows({
-        rows,
-        detail: d,
-        divider,
-        cmpTitle,
-        against,
-        y: y + 4,
-        limit,
-      });
+      resetCard(card, d, hint);
+      if (d) paintCard(card, d, showInfo);
     },
   };
+}
+
+/** Hide the previous item, place the title, or show the empty hint. */
+function resetCard(
+  card: DetailParts,
+  d: DetailView | null,
+  hint: string,
+): void {
+  const { tile, name, subline, top } = card;
+  hideDetailContent(
+    card.pillSlots,
+    card.lines,
+    card.rows,
+    card.divider,
+    card.cmpTitle,
+    card.against,
+    card.info,
+  );
+  tile.setVisible(!!d?.tile);
+  if (d?.tile) tile.show(d.tile);
+  const textX = d?.tile ? 106 : 32;
+  name.setPosition(textX, top + 16);
+  subline.setPosition(textX, top + 46);
+  if (d) return;
+  name.setText("");
+  fitText(subline, hint, 476);
+}
+
+/** Paint one item: panel tint, name, then pills, lines, info and compare rows. */
+function paintCard(card: DetailParts, d: DetailView, showInfo: boolean): void {
+  const { kit, top, panel, name, subline, info } = card;
+  const textX = d.tile ? 106 : 32;
+  panel.paint({
+    fill: DG_THEME.bgPanel,
+    stroke: d.borderColor ?? DG_THEME.accentGold,
+    strokeWidth: 1.5,
+    radius: 14,
+    frame: "dark",
+  });
+  name.setColor(d.nameColor);
+  setTextGlow(name, d.nameColor, !!d.glow);
+  const nameRight = DETAIL_RIGHT - textX - (showInfo ? 46 : 16);
+  fitText(name, d.name, nameRight);
+  fitText(subline, d.subline, nameRight);
+  const limit = card.bottom - 14;
+  const contentTop = top + (d.tile ? 68 : 52);
+  let y = d.pills?.length
+    ? layoutPills(kit, card.pillSlots, d.pills, textX, contentTop, limit)
+    : d.tile
+      ? top + 90
+      : top + 74;
+  y = layoutStatLines(kit, card.lines, d.lines, y, limit);
+  y = layoutInfoBlock(info, d.info, y);
+  if (!d.compareTitle || y + 40 > limit) return;
+  layoutCompareRows({
+    rows: card.rows,
+    detail: d,
+    divider: card.divider,
+    cmpTitle: card.cmpTitle,
+    against: card.against,
+    y: y + 4,
+    limit,
+  });
 }
 
 /** Hide every optional part before the next `show` (the card is reused). */

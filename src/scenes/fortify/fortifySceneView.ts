@@ -12,6 +12,8 @@ import { getStructuresConfig } from "../../structures/structuresConfig";
 import {
   levelStats,
   type PlacedStructure,
+  type StructureDef,
+  type StructureLevelStats,
 } from "../../structures/structureTypes";
 import type { FortifyUiView } from "./FortifyUi";
 
@@ -63,34 +65,47 @@ export function fortifyCardView(
   const cfg = getStructuresConfig();
   const def = cfg.types[sel.typeId];
   const stats = levelStats(def, sel.level);
-  const parts: string[] = [];
-  if (sel.ruined === true) {
-    parts.push("Destroyed");
-  } else {
-    if (def.solid && stats.hp > 0) {
-      parts.push(`HP ${Math.round(sel.hp)}/${stats.hp}`);
-    }
-    if (stats.charges !== undefined && stats.charges > 0) {
-      parts.push(`Uses ${sel.charges ?? stats.charges}/${stats.charges}`);
-    }
-    if (stats.rangeWu !== undefined && stats.damage !== undefined) {
-      const dps = stats.damage / ((stats.cooldownMs ?? 700) / 1000);
-      const pierce = (stats.pierce ?? 1) > 1 ? ` · hits ${stats.pierce}` : "";
-      parts.push(`${stats.damage} dmg · ${dps.toFixed(0)} dps${pierce}`);
-    }
-  }
   return {
     title: `${def.label} · L${sel.level}`,
-    detail: parts.join("  ·  "),
+    detail: cardDetail(sel, def, stats),
     refund: sandbox ? 0 : ctl.sellRefund(),
-    hpRatio:
-      sel.ruined !== true && def.solid && stats.hp > 0
-        ? Math.max(0, Math.min(1, sel.hp / stats.hp))
-        : null,
+    hpRatio: sel.ruined === true ? null : hpBarRatio(sel, def, stats),
     moving: ctl.movingUid !== null,
     rebuildCost: ctl.rebuildCost(),
     upgrade: upgradeView(ctl.upgradeQuote()),
   };
+}
+
+/** Health fill of the card, or null when the type has no HP. */
+function hpBarRatio(
+  sel: PlacedStructure,
+  def: StructureDef,
+  stats: StructureLevelStats,
+): number | null {
+  if (!def.solid || stats.hp <= 0) return null;
+  return Math.max(0, Math.min(1, sel.hp / stats.hp));
+}
+
+/** Stat summary under the name: HP, uses, damage. */
+function cardDetail(
+  sel: PlacedStructure,
+  def: StructureDef,
+  stats: StructureLevelStats,
+): string {
+  if (sel.ruined === true) return "Destroyed";
+  const parts: string[] = [];
+  if (hpBarRatio(sel, def, stats) !== null) {
+    parts.push(`HP ${Math.round(sel.hp)}/${stats.hp}`);
+  }
+  if (stats.charges !== undefined && stats.charges > 0) {
+    parts.push(`Uses ${sel.charges ?? stats.charges}/${stats.charges}`);
+  }
+  if (stats.rangeWu !== undefined && stats.damage !== undefined) {
+    const dps = stats.damage / ((stats.cooldownMs ?? 700) / 1000);
+    const pierce = (stats.pierce ?? 1) > 1 ? ` · hits ${stats.pierce}` : "";
+    parts.push(`${stats.damage} dmg · ${dps.toFixed(0)} dps${pierce}`);
+  }
+  return parts.join("  ·  ");
 }
 
 function upgradeView(

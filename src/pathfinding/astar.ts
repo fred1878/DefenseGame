@@ -127,45 +127,32 @@ function touchCell(s: NavScratch, idx: number): void {
   s.touchedCount += 1;
 }
 
+/** Per-search state shared by every node expansion (built once per call). */
+type ExpandContext = {
+  grid: NavGrid;
+  s: NavScratch;
+  goal: { col: number; row: number };
+  breach?: BreachPathOptions | undefined;
+};
+
 function relaxNeighbors(
-  grid: NavGrid,
-  s: NavScratch,
+  ctx: ExpandContext,
   current: number,
-  goalCol: number,
-  goalRow: number,
   isBlocked: (col: number, row: number) => boolean,
-  breach?: BreachPathOptions,
 ): void {
-  const col = current % grid.cols;
-  const row = (current - col) / grid.cols;
-  const ctx = {
-    grid,
-    s,
-    current,
-    gCur: s.gScore[current]!,
-    goalCol,
-    goalRow,
-    breach,
-  };
+  const col = current % ctx.grid.cols;
+  const row = (current - col) / ctx.grid.cols;
   for (const [dc, dr] of NEIGHBORS) {
     const nc = col + dc;
     const nr = row + dr;
     if (isBlocked(nc, nr)) continue;
     const diagonal = dc !== 0 && dr !== 0;
-    if (diagonal && cutsCorner(col, row, dc, dr, isBlocked)) continue;
-    relaxNeighbor(ctx, nc, nr, diagonal);
+    // Diagonal steps may not squeeze past the corner of a blocked cell.
+    if (diagonal && (isBlocked(col + dc, row) || isBlocked(col, row + dr))) {
+      continue;
+    }
+    relaxNeighbor(ctx, current, nc, nr, diagonal);
   }
-}
-
-/** Diagonal steps may not squeeze past the corner of a blocked cell. */
-function cutsCorner(
-  col: number,
-  row: number,
-  dc: number,
-  dr: number,
-  isBlocked: (col: number, row: number) => boolean,
-): boolean {
-  return isBlocked(col + dc, row) || isBlocked(col, row + dr);
 }
 
 /** Step cost, plus the one-off bash price for entering a structure. */
@@ -190,24 +177,18 @@ function stepCost(
 
 /** Write one relaxed neighbour back into the scratch scores and heap. */
 function relaxNeighbor(
-  ctx: {
-    grid: NavGrid;
-    s: NavScratch;
-    current: number;
-    gCur: number;
-    goalCol: number;
-    goalRow: number;
-    breach?: BreachPathOptions | undefined;
-  },
+  ctx: ExpandContext,
+  current: number,
   nc: number,
   nr: number,
   diagonal: boolean,
 ): void {
-  const { grid, s, current } = ctx;
+  const { grid, s, goal } = ctx;
   const neighbor = nr * grid.cols + nc;
   const gNei = s.gScore[neighbor]!;
   const tentative =
-    ctx.gCur + stepCost(grid, current, neighbor, diagonal, ctx.breach);
+    s.gScore[current]! +
+    stepCost(grid, current, neighbor, diagonal, ctx.breach);
   if (tentative >= gNei) return;
   touchCell(s, neighbor);
   s.gScore[neighbor] = tentative;
@@ -215,7 +196,7 @@ function relaxNeighbor(
   // would expand the same cell forever without making progress.
   if (!(s.gScore[neighbor]! < gNei)) return;
   s.cameFrom[neighbor] = current;
-  s.fScore[neighbor] = tentative + heuristic(nc, nr, ctx.goalCol, ctx.goalRow);
+  s.fScore[neighbor] = tentative + heuristic(nc, nr, goal.col, goal.row);
   heapPush(s, neighbor);
 }
 
@@ -333,6 +314,7 @@ function searchTo(
   isBlocked: (col: number, row: number) => boolean,
   breach?: BreachPathOptions,
 ): PathFindResult | null {
+  const expand: ExpandContext = { grid, s, goal, breach };
   while (s.heapLength > 0) {
     const current = heapPop(s);
     if (current === goalIdx) {
@@ -343,7 +325,7 @@ function searchTo(
       if (markBreaks) markFirstBreak(grid, s, current, result);
       return result;
     }
-    relaxNeighbors(grid, s, current, goal.col, goal.row, isBlocked, breach);
+    relaxNeighbors(expand, current, isBlocked);
   }
   return null;
 }
