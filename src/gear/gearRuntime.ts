@@ -100,12 +100,27 @@ export function setTalentStackBuffs(defs: readonly StackBuffDef[]): void {
   talentStackBuffs = defs;
 }
 
+/**
+ * Attack speed (percent) from talents that are not stack buffs — the Wager
+ * coin's heads window. The defense scene sets it each frame; 0 clears it.
+ */
+let talentAttackSpeedPct = 0;
+
+/** Set the non-stacking talent attack speed and re-apply the player's timing. */
+export function gearSetTalentAttackSpeedPct(pct: number): void {
+  if (pct === talentAttackSpeedPct) return;
+  talentAttackSpeedPct = pct;
+  applyTuning();
+}
+
 /** Recompute player tuning from the equipped stats plus live stacks. */
 function applyTuning(): void {
   const stats = runtime.stats;
   const attackSpeedPct = Math.min(
     runtime.attackSpeedCapPct,
-    stats.flat.attackSpeedPct + runtime.mechanics.attackSpeedBonus,
+    stats.flat.attackSpeedPct +
+      runtime.mechanics.attackSpeedBonus +
+      talentAttackSpeedPct,
   );
   applyEffectivePlayerTuning(
     effectivePlayerTuning(basePlayerTuning(), {
@@ -185,6 +200,7 @@ export function applyGearLoadout(
     playerLookup: runtime.playerLookup,
   };
   runtime.mechanics.configure(stats.mechanics, stats.actives, talentStackBuffs);
+  talentAttackSpeedPct = 0;
   setDotDamageMult(1 + stats.flat.dotDamagePct / 100);
   applyTuning();
   installCombatHooks();

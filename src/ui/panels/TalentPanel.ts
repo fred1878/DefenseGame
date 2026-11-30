@@ -977,7 +977,7 @@ export class TalentPanel {
       { fontFamily: PIXEL_FONT },
     ).setFontStyle("bold");
     let y = top + 52;
-    const lines = nodeEffectLines(loc);
+    const lines = nodeEffectLines(loc, talentRank(talents, loc.node.id));
     // Every effect line, wrapped rather than trimmed: a five-line capstone used
     // to lose two of its bonuses to a hard three-line cut.
     if (lines.length === 0) {

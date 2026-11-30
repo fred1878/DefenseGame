@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createRng } from "../../core/rng";
 import {
   createDefenseTickHarness,
   sealedStructureRects,
@@ -6,9 +7,16 @@ import {
 
 describe("tickDefenseEnemies with structures (headless)", () => {
   function run(frames: number) {
-    const h = createDefenseTickHarness(40, 7, sealedStructureRects(18));
-    for (let i = 0; i < frames; i++) h.step(16);
-    return h;
+    // Enemy kits roll their crit chance on Math.random, like the game does, so
+    // seed it for the run: the same seed has to replay the same fight.
+    const random = vi.spyOn(Math, "random").mockImplementation(createRng(7));
+    try {
+      const h = createDefenseTickHarness(40, 7, sealedStructureRects(18));
+      for (let i = 0; i < frames; i++) h.step(16);
+      return h;
+    } finally {
+      random.mockRestore();
+    }
   }
 
   it("enemies bash a sealed field without throwing and wear the structures down", () => {

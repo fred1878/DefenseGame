@@ -15,7 +15,7 @@
 | `npm run build:e2e` | Production bundle with `VITE_E2E=true` (test hooks enabled) |
 | `npm run test:e2e` | Playwright browser suites (`e2e/`) |
 
-**The economy sim is not a gate, and it is opt-in.** `src/sim/**` tests describe the balance (win rates, what each strategy buys, how much gold a night is worth), so they live in `vitest.sim.config.ts` and run with `npm run test:sim`. A failed sim run means "the sim says the balance moved" — a warning to read, not a build to fix. `npm run verify` never runs it, and **no CI workflow runs it either**: run `test:sim` or any `sim:*` script only when the user explicitly asks for a sim run. Keep game-behaviour assertions that must never drift in the normal suite; keep anything that depends on the tuned numbers in the sim suite.
+**The economy sim is not a gate, and it is opt-in.** `src/sim/**` tests describe the balance (win rates, what each strategy buys, how much gold a night is worth), so they live in `vitest.sim.config.ts` and run with `npm run test:sim`. A failed sim run means "the sim says the balance moved" — a warning to read, not a build to fix. `npm run verify` never runs it, and **no CI workflow runs it automatically** — the only runner is the hand-dispatched `sim.yml` (Actions → *Economy sim* → *Run workflow*), which exists because a full sweep can exhaust an agent container: run `test:sim` or any `sim:*` script only when the user explicitly asks for a sim run. Keep game-behaviour assertions that must never drift in the normal suite; keep anything that depends on the tuned numbers in the sim suite.
 
 The **`e2e`** job **needs `verify`** (they run sequentially, not in parallel). Each job still has its own `npm ci`. When e2e is skipped, the e2e job is a single skip step (still green).
 

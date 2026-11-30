@@ -100,10 +100,11 @@ export default defineConfig({
       // above are production entries, E2E-only adapters and Capacitor stubs.
       // Floors only ratchet up: add tests, never lower them.
       // Temporary drop (Nov 2026, approved by Peter) after the talent rework left
-      // talent / defense spell code under-tested; raise back to 98 / 97.5 / 93 / 97.5.
+      // talent / defense spell code under-tested; functions are back at 97.5, and
+      // the rest still ratchet toward 98 / 93 / 97.5.
       thresholds: {
         lines: 97.8,
-        functions: 97.3,
+        functions: 97.5,
         branches: 92,
         statements: 97,
       },

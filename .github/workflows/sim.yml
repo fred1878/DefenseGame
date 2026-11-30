@@ -1,0 +1,111 @@
+name: Economy sim
+
+# On demand only: Actions -> Economy sim -> Run workflow. The sim is a balance
+# tool, not a gate, so nothing schedules it and it never runs on push. Dispatch
+# it when a change needs fresh numbers or a band refit (see docs/ECONOMY_SIM.md).
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Campaigns per strategy (the band file uses 60)
+        default: "60"
+      seed:
+        description: Base seed (the band file uses 1)
+        default: "1"
+      strategy:
+        description: Strategy id, or all
+        default: "all"
+      jobs:
+        description: Worker threads (a single strategy still runs in-thread)
+        default: "4"
+      reseeds:
+        description: Extra seeds to fit band tolerances from, e.g. 2-20 or 2,3,4 (blank skips the fit)
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  sim:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Economy sim
+        env:
+          RUNS: ${{ inputs.runs }}
+          SEED: ${{ inputs.seed }}
+          STRATEGY: ${{ inputs.strategy }}
+          JOBS: ${{ inputs.jobs }}
+          RESEEDS: ${{ inputs.reseeds }}
+        run: |
+          set -euo pipefail
+
+          # Extra seeds (2-20 or 2,3,4) become folders of the same run, which
+          # --band-seeds then uses to fit per-strategy tolerances.
+          dirs=""
+          if [ -n "$RESEEDS" ]; then
+            seeds=$(echo "$RESEEDS" | tr ',' '\n' | while read -r part; do
+              [ -z "$part" ] && continue
+              case "$part" in
+                *-*) seq "${part%%-*}" "${part##*-}" ;;
+                *) echo "$part" ;;
+              esac
+            done)
+            for s in $seeds; do
+              node scripts/econ-sim.mjs --runs "$RUNS" --seed "$s" --strategy "$STRATEGY" --jobs "$JOBS" --quiet --out "sim-output/seed-$s"
+              dirs="${dirs:+$dirs,}sim-output/seed-$s"
+            done
+          fi
+
+          band_args=()
+          if [ -n "$dirs" ]; then
+            band_args=(--write-bands sim-output/bands.json --band-seeds "$dirs")
+          fi
+
+          node scripts/econ-sim.mjs \
+            --runs "$RUNS" --seed "$SEED" --strategy "$STRATEGY" --jobs "$JOBS" \
+            --quiet --out sim-output/sim "${band_args[@]}"
+
+      - name: Print headline numbers
+        run: |
+          set -euo pipefail
+          node -e '
+            const fs = require("node:fs");
+            const s = JSON.parse(fs.readFileSync("sim-output/sim/summary.json", "utf8"));
+            console.log(JSON.stringify({ meta: s.meta, summaries: s.summaries.map((x) => ({
+              strategy: x.strategy,
+              finishedPct: x.finishedPct,
+              nightsPlayedP50: x.nightsPlayed.p50,
+              lossesP50: x.losses.p50,
+              totalEarnedP50: x.totalEarned.p50,
+              totalSalesP50: x.totalSales.p50,
+              totalSpentGearP50: x.totalSpentGear.p50,
+              totalSpentWallP50: x.totalSpentWall.p50,
+              finalGoldP50: x.finalGold.p50,
+              finalAvgItemLevelP50: x.finalAvgItemLevel.p50,
+              finalPowerRatioP50: x.finalPowerRatio.p50,
+              deficitPct: x.deficitPct,
+              purchasingPowerP50: x.purchasingPower.p50,
+              lateLossPct: x.lateLossPct,
+            })) }, null, 2));
+          '
+          if [ -f sim-output/bands.json ]; then
+            echo "----- fitted bands -----"
+            cat sim-output/bands.json
+          fi
+
+      - name: Upload economy sim report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: economy-sim
+          path: sim-output/
+          if-no-files-found: ignore
+          retention-days: 14

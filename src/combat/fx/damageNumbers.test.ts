@@ -353,6 +353,7 @@ describe("damage-numbers.json config", () => {
       true,
     );
     expect(DAMAGE_NUMBER_FONT_PATH).toContain("pixelify-sans");
+    expect(damageNumbersConfig().critFill).toMatch(/^#/);
     expect(damageNumbersConfig().styles.heal.prefix).toBe("+");
   });
 

@@ -20,6 +20,7 @@ function damageNumbersFixture(): Record<string, unknown> {
     aggregateWindowMs: 100,
     offsetY: 4,
     anchorHeightFrac: 0.5,
+    critFill: "#ff7a00",
     styles: Object.fromEntries(
       DAMAGE_NUMBER_KINDS.map((kind) => [
         kind,

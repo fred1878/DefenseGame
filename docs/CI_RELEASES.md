@@ -36,10 +36,11 @@ Tagged releases (`v*.*.*`) also deploy the same way and add an optional zip on t
 | `pages.yml` | Push to `main` | Publish playable site |
 | `release.yml` | Push tag `v*.*.*` | Pages deploy + GitHub Release notes + optional zip |
 | `android-release.yml` | Push tag `v*` or **workflow_dispatch** | Build, sign, and attach the Android APK to the GitHub Release |
+| `sim.yml` | **workflow_dispatch** | Run the economy sim on a runner (runs, seed, strategy, jobs, optional band-tolerance reseeds) and upload `sim-output/` as the `economy-sim` artifact |
 
-CI uploads Actions artifacts: **`vitest-coverage`** (from `verify`), **`dist-e2e`** (when e2e will run, retained 1 day), and **`playwright-report`** (on e2e failure, retained 7 days). Hosting is **Pages**.
+CI uploads Actions artifacts: **`vitest-coverage`** (from `verify`), **`economy-sim`** (only from a hand-dispatched `sim.yml` run, retained 14 days), **`dist-e2e`** (when e2e will run, retained 1 day), and **`playwright-report`** (on e2e failure, retained 7 days). Hosting is **Pages**.
 
-**The economy sim is not in CI.** No workflow runs `test:sim`, `sim:economy`, `sim:bands` or `sim:fights`; run them only when a sim run is explicitly requested (see [ECONOMY_SIM.md](./ECONOMY_SIM.md)).
+**The economy sim is not a CI gate.** Nothing runs it on push or on a schedule, and `npm run verify` never touches it. When a sim run is explicitly requested, either run it locally or dispatch **`sim.yml`** (Actions → *Economy sim* → *Run workflow*) and download the `economy-sim` artifact — the workflow exists because a full sweep can exhaust an agent container (see [ECONOMY_SIM.md](./ECONOMY_SIM.md)).
 
 ---
 
