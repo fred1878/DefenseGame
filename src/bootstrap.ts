@@ -1,4 +1,5 @@
 import { markBoot, measureBoot } from "./core/bootPerf";
+import { cleanupLegacyPwa } from "./cleanupLegacyPwa";
 import { ensureFreshBuild } from "./ensureFreshBuild";
 
 /**
@@ -24,6 +25,9 @@ function checkFreshBuild(): void {
 
 async function boot(): Promise<void> {
   markBoot("defensegame:bootstrap-start");
+  // Before anything else: a player still running the deleted PWA's worker
+  // reloads onto this build instead of its stale precache.
+  await cleanupLegacyPwa();
   checkFreshBuild();
   void import("phaser");
 

@@ -259,10 +259,32 @@ export class DataStore {
   }
 }
 
+/** A dropped request, a 429 or an edge 5xx gets two more tries before Boot gives up. */
+const JSON_FETCH_ATTEMPTS = 3;
+const JSON_FETCH_RETRY_MS = 250;
+
+/** 4xx other than 429 means the file is really missing or blocked, so stop. */
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 async function fetchJson<T>(url: string): Promise<T> {
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`Failed to load ${url}: ${res.status}`);
+  let failure: Error | null = null;
+  for (let attempt = 1; attempt <= JSON_FETCH_ATTEMPTS; attempt += 1) {
+    if (attempt > 1) await wait(JSON_FETCH_RETRY_MS * (attempt - 1));
+    try {
+      const res = await fetch(url);
+      if (res.ok) return (await res.json()) as T;
+      failure = new Error(`Failed to load ${url}: ${res.status}`);
+      if (!isRetryableStatus(res.status)) break;
+    } catch (err) {
+      // Network drop, CORS or a truncated body: worth one more try.
+      failure = err instanceof Error ? err : new Error(`Failed to load ${url}`);
+    }
   }
-  return res.json() as Promise<T>;
+  throw failure ?? new Error(`Failed to load ${url}`);
 }

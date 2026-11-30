@@ -408,4 +408,23 @@ describe("DataStore wave lookup and prefetch", () => {
     expect(store.defenseDataReady).toBe(false);
     vi.unstubAllGlobals();
   });
+
+  it("retries a request that fails transiently instead of failing the boot", async () => {
+    const store = new DataStore();
+    let failedOnce = false;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (!failedOnce) {
+          failedOnce = true;
+          return new Response("busy", { status: 503 });
+        }
+        const url = String(input);
+        const name = url.slice(url.lastIndexOf("/") + 1);
+        return new Response(readFileSync(path.join(dataDir, name), "utf8"));
+      }),
+    );
+    await expect(store.loadTownBoot("/")).resolves.toBeUndefined();
+    vi.unstubAllGlobals();
+  });
 });
