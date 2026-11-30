@@ -181,6 +181,11 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/sim-baselines/economy.json
           git commit -m "Refresh economy sim bands (${RUNS:-60} runs, seed ${SEED:-1})"
+          # Main can move while the sim runs (another branch landing, another
+          # workflow). Replay the bot's commit on top instead of failing the
+          # push and losing the result the run just paid for.
+          git fetch --quiet origin "${GITHUB_REF_NAME}"
+          git rebase --quiet "origin/${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Commit the run's results
@@ -200,6 +205,11 @@ jobs:
             exit 0
           fi
           git commit -m "Record economy sim results (${{ inputs.strategy }}, ${{ inputs.runs }} runs, seed ${{ inputs.seed }})"
+          # Main can move while the sim runs (another branch landing, another
+          # workflow). Replay the bot's commit on top instead of failing the
+          # push and losing the result the run just paid for.
+          git fetch --quiet origin "${GITHUB_REF_NAME}"
+          git rebase --quiet "origin/${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Upload economy sim report
@@ -296,6 +306,11 @@ jobs:
             exit 0
           fi
           git commit -m "Record ${KNOB} isolation sweep (all strategies, nights 7-20)"
+          # Main can move while the sim runs (another branch landing, another
+          # workflow). Replay the bot's commit on top instead of failing the
+          # push and losing the result the run just paid for.
+          git fetch --quiet origin "${GITHUB_REF_NAME}"
+          git rebase --quiet "origin/${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       # Report only: the shipped model on these nights, no new fit. The summary
@@ -327,6 +342,11 @@ jobs:
             exit 0
           fi
           git commit -m "Record the real-fight report (nights ${NIGHTS})"
+          # Main can move while the sim runs (another branch landing, another
+          # workflow). Replay the bot's commit on top instead of failing the
+          # push and losing the result the run just paid for.
+          git fetch --quiet origin "${GITHUB_REF_NAME}"
+          git rebase --quiet "origin/${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Refit the model
@@ -364,6 +384,11 @@ jobs:
             exit 0
           fi
           git commit -m "Refit the power model on the current fights"
+          # Main can move while the sim runs (another branch landing, another
+          # workflow). Replay the bot's commit on top instead of failing the
+          # push and losing the result the run just paid for.
+          git fetch --quiet origin "${GITHUB_REF_NAME}"
+          git rebase --quiet "origin/${GITHUB_REF_NAME}"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Upload the fight run
