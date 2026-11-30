@@ -13,7 +13,6 @@ import { compareGear, type CompareRow } from "../../gear/gearCompare";
 import {
   activeAbilityLabel,
   displayItemLevel,
-  FLAT_STAT_LABELS,
   itemTypeLabel,
   mechanicCardLabel,
   mechanicLabel,
@@ -21,6 +20,7 @@ import {
   procCardParts,
   procLabel,
   procLabelParts,
+  traitEffectSummary,
 } from "../../gear/gearText";
 import {
   addItem,
@@ -266,20 +266,9 @@ export function itemStatPills(r: ResolvedItem): DetailPill[] {
 
 /** A trait with no plain stats (generation rules or a mechanic), as one line. */
 function traitEffectLine(trait: ItemTraitDef): DetailLine {
-  const e = trait.effects;
-  const parts: string[] = [];
-  if (e.affixCountBonus) parts.push(`+${e.affixCountBonus} affix`);
-  if (e.affixValueMulPct) parts.push(`affix values +${e.affixValueMulPct}%`);
-  if (e.banStats?.length) {
-    parts.push(
-      `no ${e.banStats.map((stat) => FLAT_STAT_LABELS[stat].label.toLowerCase()).join(" / ")}`,
-    );
-  }
-  if (e.onDeath === "destroy") parts.push("destroyed on death");
-  for (const m of e.mechanics ?? []) parts.push(mechanicLabel(m));
   return {
     icon: "sparkles",
-    text: parts.join(" · ") || trait.label,
+    text: traitEffectSummary(trait) || trait.label,
     iconColor: DG_THEME.accentGold,
     tag: trait.label,
   };

@@ -26,6 +26,8 @@ export const TOWN_ISO_TEXTURE = {
   smoke: "town_iso_smoke",
   topBar: "town_hud_topbar",
   bottomBar: "town_hud_bottombar",
+  /** Lit sprite for the Traitwright's Hall, outside the atlas (see townIsoStageData). */
+  hallSprite: "town_traitwright_hall",
 } as const;
 
 export const TOWN_ISO_IMAGE_ASSETS = [
@@ -46,6 +48,26 @@ export const TOWN_ISO_IMAGE_ASSETS = [
     key: TOWN_ISO_TEXTURE.bottomBar,
     path: "assets/ui/gothic/panels/town-bottombar-540.png",
   },
+  {
+    key: TOWN_ISO_TEXTURE.hallSprite,
+    path: `${TOWN_ISO_ROOT}/traitwright-hall.png`,
+  },
+] as const;
+
+/** Panel art texture keys. */
+export const TOWN_PANEL_TEXTURE = {
+  traitwrightWorkshop: "traitwright_workshop",
+} as const;
+
+/**
+ * Full-colour art for the town's own panels, loaded with the town (the Traitwright
+ * opens from it). Kept out of `TOWN_ISO_*` because it is UI, not town scenery.
+ */
+export const TOWN_PANEL_IMAGE_ASSETS = [
+  {
+    key: TOWN_PANEL_TEXTURE.traitwrightWorkshop,
+    path: "assets/ui/traitwright/traitwright-workshop.jpg",
+  },
 ] as const;
 
 /** Textures sampled LINEAR: the town is drawn at 0.6x, so NEAREST would shimmer. */
@@ -56,4 +78,6 @@ export const TOWN_ISO_LINEAR_TEXTURE_KEYS = [
   TOWN_ISO_TEXTURE.vignette,
   TOWN_ISO_TEXTURE.light,
   TOWN_ISO_TEXTURE.smoke,
+  TOWN_ISO_TEXTURE.hallSprite,
+  TOWN_PANEL_TEXTURE.traitwrightWorkshop,
 ] as const;

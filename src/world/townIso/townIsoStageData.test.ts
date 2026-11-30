@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { TOWN_ISO_IMAGE_ASSETS } from "../../content/townIsoAssets";
 import {
   TOWN_ISO_BUILDING_TIERS,
   TOWN_ISO_SPRITES,
@@ -40,12 +41,15 @@ describe("isometric town stage data", () => {
     }
   });
 
-  it("every building has three tiers packed in the lit atlas", () => {
+  it("every building has three tiers with art and pivot data", () => {
+    const textures = new Set<string>(TOWN_ISO_IMAGE_ASSETS.map((a) => a.key));
     expect(Object.keys(TOWN_ISO_BUILDING_TIERS)).toHaveLength(10);
     for (const [id, tiers] of Object.entries(TOWN_ISO_BUILDING_TIERS)) {
       expect(tiers, id).toHaveLength(3);
       for (const t of tiers) {
-        expect(lit.has(t.key), t.key).toBe(true);
+        // A bespoke sprite is its own texture; everything else is an atlas frame.
+        if (t.standalone) expect(textures.has(t.key), t.key).toBe(true);
+        else expect(lit.has(t.key), t.key).toBe(true);
         expect(TOWN_ISO_SPRITES[t.key], t.key).toBeDefined();
       }
     }
