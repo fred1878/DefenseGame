@@ -4,9 +4,9 @@
     "tier": 2,
     "displayName": "Grunt Veteran",
     "behavior": "meleeChaser",
-    "hp": 72,
-    "speedWu": 82,
-    "damage": 11,
+    "hp": 75,
+    "speedWu": 86,
+    "damage": 14,
     "breachDetourCells": 30,
     "combat": {
       "wall": {
@@ -32,7 +32,8 @@
     },
     "weight": 110,
     "bodyRadiusWu": 28,
-    "challengeRating": 14
+    "challengeRating": 16,
+    "roleNote": "86 wu, 75 hp / 14 dmg — CR 16 entirely from stats"
   },
   "grunt_t3": {
     "baseId": "grunt",
@@ -41,7 +42,7 @@
     "behavior": "meleeChaser",
     "hp": 96,
     "speedWu": 74,
-    "damage": 14,
+    "damage": 20,
     "breachDetourCells": 30,
     "combat": {
       "wall": {
@@ -67,9 +68,8 @@
     },
     "weight": 130,
     "bodyRadiusWu": 30,
-    "challengeRating": 17,
-    "roleBump": 1,
-    "roleNote": "150° arc — hits from either side, no sidestep"
+    "challengeRating": 19,
+    "roleNote": "150° arc hits from either side (arc not priced); 20 dmg, CR from stats"
   },
   "skirmisher_t2": {
     "baseId": "skirmisher",
@@ -87,8 +87,8 @@
         "hitRangeWu": 30
       },
       "melee": {
-        "triggerRangeWu": 62,
-        "rangeWu": 54,
+        "triggerRangeWu": 74,
+        "rangeWu": 66,
         "meleeChaseStandoffWu": 2,
         "arcDeg": 30,
         "windupMs": 140,
@@ -104,7 +104,9 @@
     },
     "weight": 70,
     "bodyRadiusWu": 21,
-    "challengeRating": 12
+    "challengeRating": 13,
+    "roleBump": 1,
+    "roleNote": "66 wu reach, 74 wu trigger — lands the first poke (reach unpriced)"
   },
   "skirmisher_t3": {
     "baseId": "skirmisher",
@@ -122,8 +124,8 @@
         "hitRangeWu": 32
       },
       "melee": {
-        "triggerRangeWu": 64,
-        "rangeWu": 56,
+        "triggerRangeWu": 86,
+        "rangeWu": 78,
         "meleeChaseStandoffWu": 2,
         "arcDeg": 40,
         "windupMs": 120,
@@ -139,7 +141,9 @@
     },
     "weight": 70,
     "bodyRadiusWu": 21,
-    "challengeRating": 15
+    "challengeRating": 17,
+    "roleBump": 2,
+    "roleNote": "78 wu reach, 86 wu trigger — outranges a grunt's swing"
   },
   "bruiser_t2": {
     "baseId": "bruiser",
@@ -157,26 +161,25 @@
         "hitRangeWu": 44
       },
       "melee": {
-        "triggerRangeWu": 92,
-        "rangeWu": 86,
+        "triggerRangeWu": 104,
+        "rangeWu": 96,
         "meleeChaseStandoffWu": 5,
-        "arcDeg": 120,
+        "arcDeg": 100,
         "windupMs": 470,
         "activeMs": 140,
         "recoveryMs": 580,
         "cooldownMs": 490,
         "attackMovement": {
-          "windupMul": 0,
-          "activeMul": 0,
-          "recoveryMul": 0
+          "windupMul": 0.5,
+          "activeMul": 0.5,
+          "recoveryMul": 0.5
         }
       }
     },
-    "weight": 200,
+    "weight": 220,
     "bodyRadiusWu": 34,
-    "challengeRating": 33,
-    "roleBump": 1,
-    "roleNote": "120° arc behind a 380 hp body — cannot be walked past"
+    "challengeRating": 32,
+    "roleNote": "96 wu reach, 220 knockback mass — cannot be shoved off the lane"
   },
   "bruiser_t3": {
     "baseId": "bruiser",
@@ -194,10 +197,10 @@
         "hitRangeWu": 48
       },
       "melee": {
-        "triggerRangeWu": 98,
-        "rangeWu": 92,
+        "triggerRangeWu": 114,
+        "rangeWu": 106,
         "meleeChaseStandoffWu": 5,
-        "arcDeg": 140,
+        "arcDeg": 100,
         "windupMs": 520,
         "activeMs": 160,
         "recoveryMs": 640,
@@ -209,11 +212,11 @@
         }
       }
     },
-    "weight": 240,
+    "weight": 260,
     "bodyRadiusWu": 38,
-    "challengeRating": 42,
-    "roleBump": 2,
-    "roleNote": "140° arc + braced (0 movement through the swing)"
+    "challengeRating": 40,
+    "roleBump": 0,
+    "roleNote": "106 wu reach, braced swing (0 creep), 260 mass — kiting it is a losing race"
   },
   "charger_t2": {
     "baseId": "charger",
@@ -235,10 +238,10 @@
         "rangeWu": 75,
         "meleeChaseStandoffWu": 2,
         "arcDeg": 92,
-        "windupMs": 350,
-        "activeMs": 110,
-        "recoveryMs": 620,
-        "cooldownMs": 460,
+        "windupMs": 300,
+        "activeMs": 100,
+        "recoveryMs": 520,
+        "cooldownMs": 380,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,
@@ -258,7 +261,8 @@
     },
     "weight": 135,
     "bodyRadiusWu": 24,
-    "challengeRating": 23
+    "challengeRating": 24,
+    "roleNote": "1.30 s swing cycle — the dash lands between faster swipes"
   },
   "charger_t3": {
     "baseId": "charger",
@@ -280,10 +284,10 @@
         "rangeWu": 78,
         "meleeChaseStandoffWu": 2,
         "arcDeg": 100,
-        "windupMs": 340,
-        "activeMs": 110,
-        "recoveryMs": 600,
-        "cooldownMs": 440,
+        "windupMs": 280,
+        "activeMs": 100,
+        "recoveryMs": 480,
+        "cooldownMs": 340,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,
@@ -304,17 +308,16 @@
     "weight": 160,
     "bodyRadiusWu": 26,
     "challengeRating": 31,
-    "roleBump": 1,
-    "roleNote": "dashes from 90 wu — no gap to punish the windup"
+    "roleNote": "1.20 s swing cycle beside a 42 dmg dash"
   },
   "ward_t2": {
     "baseId": "ward",
     "tier": 2,
     "displayName": "Ward Sentinel",
     "behavior": "ward",
-    "hp": 120,
+    "hp": 140,
     "speedWu": 50,
-    "damage": 13,
+    "damage": 16,
     "breachDetourCells": 45,
     "combat": {
       "wall": {
@@ -338,7 +341,7 @@
         }
       },
       "ward": {
-        "protectRadiusWu": 280,
+        "protectRadiusWu": 250,
         "screenOffsetWu": 84,
         "playerAggroRadiusWu": 120,
         "postHoldRadiusWu": 22,
@@ -351,17 +354,16 @@
     "weight": 320,
     "bodyRadiusWu": 22,
     "challengeRating": 17,
-    "roleBump": 3,
-    "roleNote": "screens ranged allies within 280 wu"
+    "roleNote": "140 hp / 16 dmg — the screen is a bonus, CR is all stats"
   },
   "ward_t3": {
     "baseId": "ward",
     "tier": 3,
     "displayName": "Ward Bastion",
     "behavior": "ward",
-    "hp": 165,
+    "hp": 195,
     "speedWu": 46,
-    "damage": 15,
+    "damage": 18,
     "breachDetourCells": 45,
     "combat": {
       "wall": {
@@ -374,10 +376,10 @@
         "rangeWu": 66,
         "meleeChaseStandoffWu": 2,
         "arcDeg": 76,
-        "windupMs": 400,
+        "windupMs": 380,
         "activeMs": 120,
-        "recoveryMs": 820,
-        "cooldownMs": 340,
+        "recoveryMs": 780,
+        "cooldownMs": 320,
         "attackMovement": {
           "windupMul": 0,
           "activeMul": 0,
@@ -385,7 +387,7 @@
         }
       },
       "ward": {
-        "protectRadiusWu": 340,
+        "protectRadiusWu": 270,
         "screenOffsetWu": 96,
         "playerAggroRadiusWu": 130,
         "postHoldRadiusWu": 24,
@@ -398,8 +400,8 @@
     "weight": 380,
     "bodyRadiusWu": 24,
     "challengeRating": 22,
-    "roleBump": 4,
-    "roleNote": "covers 340 wu — the whole ranged back line"
+    "roleBump": 0,
+    "roleNote": "195 hp / 18 dmg on a 1.6 s cycle — screen not priced"
   },
   "fast_sapper_t2": {
     "baseId": "fast_sapper",
@@ -663,10 +665,10 @@
         "kiteBandSlackWu": 28,
         "strafeSpeedMul": 0.88,
         "orbitFlipMs": 820,
-        "windupMs": 320,
-        "activeMs": 120,
-        "recoveryMs": 380,
-        "cooldownMs": 950,
+        "windupMs": 300,
+        "activeMs": 110,
+        "recoveryMs": 320,
+        "cooldownMs": 780,
         "projectileSpeedWu": 380,
         "projectileMaxTravelWu": 370,
         "attackMovement": {
@@ -678,7 +680,8 @@
     },
     "weight": 80,
     "bodyRadiusWu": 16,
-    "challengeRating": 26
+    "challengeRating": 28,
+    "roleNote": "1.51 s throw cycle (base 1.98 s)"
   },
   "javelineer_t3": {
     "baseId": "javelineer",
@@ -702,10 +705,10 @@
         "kiteBandSlackWu": 30,
         "strafeSpeedMul": 0.9,
         "orbitFlipMs": 760,
-        "windupMs": 300,
-        "activeMs": 110,
-        "recoveryMs": 340,
-        "cooldownMs": 820,
+        "windupMs": 280,
+        "activeMs": 100,
+        "recoveryMs": 280,
+        "cooldownMs": 640,
         "projectileSpeedWu": 420,
         "projectileMaxTravelWu": 400,
         "attackMovement": {
@@ -717,9 +720,9 @@
     },
     "weight": 85,
     "bodyRadiusWu": 17,
-    "challengeRating": 34,
+    "challengeRating": 38,
     "roleBump": 1,
-    "roleNote": "320 wu throw, 70 wu minimum — orbits with no safe gap"
+    "roleNote": "320 wu throw on a 1.30 s cycle — orbits with no safe gap"
   },
   "lobber_t2": {
     "baseId": "lobber",
@@ -828,7 +831,7 @@
         "recoveryMs": 520,
         "cooldownMs": 2000,
         "zoneRadiusWu": 76,
-        "tickIntervalMs": 280,
+        "tickIntervalMs": 260,
         "tickDamageScale": 0.6,
         "maxTicks": 5,
         "attackMovement": {
@@ -840,7 +843,8 @@
     },
     "weight": 85,
     "bodyRadiusWu": 25,
-    "challengeRating": 23
+    "challengeRating": 23,
+    "roleNote": "5 ticks at 260 ms inside a 1.4 s window — every tick lands"
   },
   "arrow_rain_archer_t3": {
     "baseId": "arrow_rain_archer",
@@ -867,7 +871,7 @@
         "recoveryMs": 520,
         "cooldownMs": 1900,
         "zoneRadiusWu": 84,
-        "tickIntervalMs": 260,
+        "tickIntervalMs": 240,
         "tickDamageScale": 0.65,
         "maxTicks": 6,
         "attackMovement": {
@@ -881,7 +885,7 @@
     "bodyRadiusWu": 27,
     "challengeRating": 32,
     "roleBump": 1,
-    "roleNote": "84 wu zone at 0.65/tick — the longest area denial in the roster"
+    "roleNote": "6 ticks at 240 ms, 84 wu zone — longest area denial in the roster"
   },
   "reaver_t2": {
     "baseId": "reaver",
@@ -889,7 +893,7 @@
     "displayName": "Reaver Marauder",
     "behavior": "rangedHybrid",
     "hp": 88,
-    "speedWu": 110,
+    "speedWu": 124,
     "damage": 14,
     "breachDetourCells": 70,
     "combat": {
@@ -939,7 +943,8 @@
     },
     "weight": 90,
     "bodyRadiusWu": 15,
-    "challengeRating": 37
+    "challengeRating": 37,
+    "roleNote": "124 wu — outruns everything it cannot outrange"
   },
   "reaver_t3": {
     "baseId": "reaver",
@@ -947,7 +952,7 @@
     "displayName": "Reaver Warlord",
     "behavior": "rangedHybrid",
     "hp": 110,
-    "speedWu": 114,
+    "speedWu": 138,
     "damage": 17,
     "breachDetourCells": 70,
     "combat": {
@@ -999,6 +1004,6 @@
     "bodyRadiusWu": 16,
     "challengeRating": 50,
     "roleBump": 1,
-    "roleNote": "four melee swings per kite cycle"
+    "roleNote": "138 wu, four melee swings per kite cycle"
   }
 }
