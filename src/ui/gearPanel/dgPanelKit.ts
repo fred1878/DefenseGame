@@ -902,6 +902,14 @@ export function fitTextShrinking(
   if ((t.width || 0) > maxW) fitText(t, str, maxW);
 }
 
+/**
+ * Gold pill value: shrinks so a big purse ("99999g") stays inside the pill
+ * instead of spilling over its right edge and the close button.
+ */
+export function fitGoldText(t: Phaser.GameObjects.Text, str: string): void {
+  fitTextShrinking(t, str, 62, 12);
+}
+
 /** Trim `str` with "…" until the text fits `maxW` (no-op when width is unknown). */
 export function fitText(
   t: Phaser.GameObjects.Text,
