@@ -58,6 +58,18 @@ describe("isometric town stage data", () => {
     }
   });
 
+  it("every sprite entry is used by a building tier or a stage scenery row", () => {
+    const used = new Set<string>();
+    for (const tiers of Object.values(TOWN_ISO_BUILDING_TIERS)) {
+      for (const tier of tiers) used.add(tier.key);
+    }
+    for (const stage of TOWN_ISO_STAGES) {
+      for (const [key] of stage.scenery) used.add(key);
+    }
+    const unused = Object.keys(TOWN_ISO_SPRITES).filter((k) => !used.has(k));
+    expect(unused).toEqual([]);
+  });
+
   it("every building has three tiers packed in the lit atlas at its sprite size", () => {
     expect(Object.keys(TOWN_ISO_BUILDING_TIERS)).toHaveLength(10);
     for (const [id, tiers] of Object.entries(TOWN_ISO_BUILDING_TIERS)) {
