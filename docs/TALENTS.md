@@ -325,7 +325,8 @@ not cut — and only adds its flavour description when there is room left.
 
 The attunement box says what the strip's `ATTUNED n/3` means: the bar runs from
 nothing to the last tier's cost (three-quarters of `treeCap`), so it fills only
-when the tree is fully attuned, with a notch at each earlier tier. Each tier
+when the tree is fully attuned, with a steel tick standing proud of the bar at
+each earlier tier boundary (visible while that tier is still empty). Each tier
 gets a column — a downward chevron, then `n · m VIGILS` and the tier's bonus.
 The three columns read as one ladder, so every payoff is visible without
 tapping. The node card no longer repeats progress; it names the lock that still
