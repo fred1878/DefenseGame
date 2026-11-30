@@ -58,8 +58,17 @@ export function randomSeed(): number {
 let gameplayStream: Rng | null = null;
 let appliedSeed = 0;
 
-/** Start drawing gameplay rolls from `seed`. */
-export function seedGameplay(seed: number): void {
+/**
+ * Start drawing gameplay rolls from `seed`, or clear the seed with `null` so
+ * rolls fall back to `Math.random` again (the e2e fixed-step driver restores it
+ * on stop, like it restores `Math.random` itself).
+ */
+export function seedGameplay(seed: number | null): void {
+  if (seed === null) {
+    appliedSeed = 0;
+    gameplayStream = null;
+    return;
+  }
   appliedSeed = seed >>> 0;
   gameplayStream = createRng(appliedSeed);
 }

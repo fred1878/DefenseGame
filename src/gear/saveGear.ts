@@ -43,7 +43,9 @@ export function normalizeSaveGear(
       ...it,
       affixes: it.affixes.filter((a) => !!catalog.affixes[a.id]),
       ...(Array.isArray(it.traits)
-        ? { traits: it.traits.filter((t) => !!catalog.traits[t]) }
+        ? {
+            traits: [...new Set(it.traits.filter((t) => !!catalog.traits[t]))],
+          }
         : {}),
     });
   }

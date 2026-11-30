@@ -20,6 +20,7 @@ import {
   procCardParts,
   procLabel,
   procLabelParts,
+  traitEffectSummary,
 } from "../../gear/gearText";
 import {
   addItem,
@@ -247,14 +248,9 @@ function procLine(p: OnHitProc, tag: string): DetailLine {
   return { icon, text: procLabel(p), iconColor, tag };
 }
 
-/** Stat modifiers traits add at the end of the base block. */
-function traitModifierCount(r: ResolvedItem): number {
-  return r.traits.reduce((n, t) => n + (t.effects.modifiers?.length ?? 0), 0);
-}
-
 /** Base-modifier index where the trait modifiers start (they come last). */
 export function traitModifierStart(r: ResolvedItem): number {
-  return r.baseModifierCount - traitModifierCount(r);
+  return r.baseModifierCount - r.traitModifierCount;
 }
 
 /** Base stat chips for shop-style detail (armour, HP, etc.). */
@@ -270,16 +266,9 @@ export function itemStatPills(r: ResolvedItem): DetailPill[] {
 
 /** A trait with no plain stats (generation rules or a mechanic), as one line. */
 function traitEffectLine(trait: ItemTraitDef): DetailLine {
-  const e = trait.effects;
-  const parts: string[] = [];
-  if (e.affixCountBonus) parts.push(`+${e.affixCountBonus} affix`);
-  if (e.affixValueMulPct) parts.push(`affix values +${e.affixValueMulPct}%`);
-  if (e.banStats?.length) parts.push(`no ${e.banStats.join(" / ")}`);
-  if (e.onDeath === "destroy") parts.push("destroyed on death");
-  for (const m of e.mechanics ?? []) parts.push(mechanicLabel(m));
   return {
     icon: "sparkles",
-    text: parts.join(" · ") || trait.label,
+    text: traitEffectSummary(trait) || trait.label,
     iconColor: DG_THEME.accentGold,
     tag: trait.label,
   };

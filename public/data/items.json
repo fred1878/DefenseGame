@@ -2,9 +2,21 @@
   "armour": { "halfReductionAt": 60, "maxReductionPct": 75 },
   "itemLevelPriceStepPct": 8,
   "traits": {
-    "ancient": { "label": "Ancient", "weight": 6, "minRarity": "magic", "stackable": true, "learnable": true, "pricePoints": 18,
+      "ancient": {
+    "label": "Ancient",
+    "weight": 6,
+    "minRarity": "magic",
+    "stackable": true,
+    "learnable": false,
+    "pricePoints": 18,
       "effects": { "affixValueMulPct": 25 } },
-    "bound": { "label": "Bound", "weight": 4, "minRarity": "magic", "stackable": true, "learnable": true, "pricePoints": 15,
+      "bound": {
+    "label": "Bound",
+    "weight": 4,
+    "minRarity": "magic",
+    "stackable": true,
+    "learnable": false,
+    "pricePoints": 15,
       "effects": { "affixValueMulPct": 30 } },
     "keen": { "label": "Keen", "weight": 6, "minRarity": "magic", "stackable": true, "learnable": true, "pricePoints": 12,
       "effects": { "modifiers": [{ "stat": "critChancePct", "value": 4 }] } },
