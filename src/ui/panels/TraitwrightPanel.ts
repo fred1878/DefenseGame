@@ -27,6 +27,7 @@ import { playPanelSfx } from "../gearPanel/panelSfx";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import {
   createTraitwrightState,
+  TRAITWRIGHT_CHIP_COLS,
   TRAITWRIGHT_CHIPS,
   TRAITWRIGHT_COLS,
   TRAITWRIGHT_TILES,
@@ -41,7 +42,6 @@ const CHIP_W = 96;
 const CHIP_H = 32;
 const CHIP_TOP = 430;
 const CHIP_PITCH = 44;
-const CHIPS_PER_ROW = 5;
 const SORT_X = 320;
 const SORT_Y = 156;
 const SORT_W = 108;
@@ -159,8 +159,8 @@ export class TraitwrightPanel {
       }),
     );
     for (let i = 0; i < TRAITWRIGHT_CHIPS; i++) {
-      const x = 16 + (i % CHIPS_PER_ROW) * (CHIP_W + 7);
-      const y = CHIP_TOP + Math.floor(i / CHIPS_PER_ROW) * CHIP_PITCH;
+      const x = 16 + (i % TRAITWRIGHT_CHIP_COLS) * (CHIP_W + 7);
+      const y = CHIP_TOP + Math.floor(i / TRAITWRIGHT_CHIP_COLS) * CHIP_PITCH;
       const chip: ChipCell = {
         id: null,
         box: kit.box(x, y, CHIP_W, CHIP_H, {
