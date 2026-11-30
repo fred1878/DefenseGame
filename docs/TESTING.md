@@ -320,7 +320,7 @@ The last row of the table above is the enemy tick only. One shared `PlayerAggroP
 ## Complexity gate
 
 Biome's `noExcessiveCognitiveComplexity` runs as an error with a cap of
-**25** per function. Nine legacy files (listed in the `overrides` block of
-`biome.json`) are held at a looser cap equal to the worst of them (50,
-`spellGroundZone.ts`); remove a file from that list once its functions are under
-25. Never add new files to it.
+**25** per function. Eight legacy files (listed in the `overrides` block of
+`biome.json`) are held at a looser cap equal to the worst of them (49,
+`src/sim/economy/aggregate.ts`); remove a file from that list once its functions
+are under 25. Never add new files to it.
