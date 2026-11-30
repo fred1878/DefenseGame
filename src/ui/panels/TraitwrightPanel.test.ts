@@ -105,6 +105,35 @@ describe("TraitwrightPanel", () => {
     expect(h.ids()).toContain("tw-salvage");
   });
 
+  it("sorts the bag and pages a long known-trait list", () => {
+    const many = Object.fromEntries(
+      Array.from({ length: 12 }, (_, i) => [
+        `t${i}`,
+        trait(`t${i}`, { label: `A${String(i).padStart(2, "0")}` }),
+      ]),
+    );
+    const h = openPanel(
+      {
+        ...panelSave(1, 5000, [plain(1), plain(2)]),
+        learnedTraits: Object.keys(many),
+      },
+      (scene, get, change, dismiss) =>
+        new TraitwrightPanel(scene, get, change, dismiss, {
+          ...catalog,
+          traits: many,
+        }),
+    );
+    expect(h.ids()).toEqual(
+      expect.arrayContaining(["tw-sort", "tw-traits-next"]),
+    );
+    h.tap("tw-sort");
+    expect(h.texts().join("\n")).toMatch(/Bag order/);
+    h.tap("tw-traits-next");
+    expect(h.ids()).toEqual(
+      expect.arrayContaining(["tw-trait-t10", "tw-trait-t11"]),
+    );
+  });
+
   it("closes once and dismisses", () => {
     const h = open();
     h.tap("tw-close");

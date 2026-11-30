@@ -528,8 +528,8 @@ Trait rows (`traits.<id>`):
 | `minRarity` | Lowest rarity that can roll it (defaults to `magic`). |
 | `exclusiveGroup` | Optional group: a second trait in the same group can never share an item. Absent = stackable. |
 | `stackable` | Whether a second copy of the same trait may be added (data says it explicitly). |
-| `learnable` | Whether the Traitwright can teach and imprint it. |
-| `pricePoints` | Points the price formula charges, so a trait is paid for rather than free power. |
+| `learnable` | Whether the Traitwright can teach and imprint it. Requires at least one `effects.modifiers` or `effects.mechanics` entry: a generation-only trait marked learnable fails to load, because imprinting it would change nothing. |
+| `pricePoints` | Imprint price weight: `pricePoints × (4 + item level)`, rounded to the nearest 5 gold. Ignored when the trait is not learnable. |
 | `effects` | Object of the effects below. |
 | `affixCountBonus` | (Inside `effects`.) Extra affixes this trait asks for; the per-position cap still applies. |
 | `affixValueMulPct` | (Inside `effects`.) Percent multiplier on every affix value rolled with this trait (25 = +25%). |

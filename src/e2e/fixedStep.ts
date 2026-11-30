@@ -76,11 +76,12 @@ export function stepGame(game: FixedStepGame, frames: number): number {
   return state.time;
 }
 
-/** Restore Math.random and the animation-frame loop. */
+/** Restore Math.random, the run seed and the animation-frame loop. */
 export function stopFixedStep(game: FixedStepGame): void {
   if (!state) return;
   if (nativeRandom) Math.random = nativeRandom;
   nativeRandom = null;
+  seedGameplay(null);
   state = null;
   game.loop.wake(true);
 }

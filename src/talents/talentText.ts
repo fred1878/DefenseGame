@@ -1,8 +1,8 @@
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
 import {
-  abilityAtRank,
   lockReason,
+  nodeEffectAt,
   pactRank,
   romanNumeral,
   talentRank,
@@ -173,22 +173,12 @@ export function effectLines(effect: TalentEffect): string[] {
 }
 
 /**
- * One rank of a node as the card shows it. Lucky 7 authors its bonus per rank,
- * so that one ability is resolved at the saved rank; every other node shows
- * its per-rank (rank 1) values.
+ * A node's effects as the card shows them, resolved at the saved rank the same
+ * way the runtime reads it, so raising a rank changes the numbers on the card.
+ * Rank 0 (not learned yet) reads as one rank.
  */
 export function nodeEffectLines(loc: TalentLocation, rank = 0): string[] {
-  const effects = loc.node.perRank;
-  const lines = effects.modifiers.map((m) => modifierLine(m));
-  for (const p of effects.procs) lines.push(procLabel(p));
-  for (const a of effects.abilities ?? []) {
-    lines.push(
-      abilityLine(
-        a.kind === "luckySeven" && rank > 0 ? abilityAtRank(a, rank) : a,
-      ),
-    );
-  }
-  return lines;
+  return effectLines(nodeEffectAt(loc.node, rank));
 }
 
 /** "RANK 2 / 3". */

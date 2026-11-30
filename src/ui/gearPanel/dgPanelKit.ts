@@ -563,9 +563,11 @@ export class DgKit {
     });
     this.drawEmblem(58, 60, emblem);
     const titleText = this.text(96, 28, title, { size: 32, title: true });
+    // Secondary rather than muted: the line sits on the dark header card and
+    // was reading as barely-there at 13px.
     const subtitle = this.text(97, 72, "", {
       size: 13,
-      color: DG_THEME.textMuted,
+      color: DG_THEME.textSecondary,
     });
     const gold = opts.pill === false ? this.noGold() : this.goldPill();
     this.closeButton(492, 60);
@@ -876,6 +878,36 @@ function paintButtonVisibility(
   text.setVisible(btn.visible).setAlpha(alpha);
   iconImg?.setVisible(btn.visible && hasIcon).setAlpha(alpha);
   btn.tap.setEnabled(btn.visible && btn.enabled);
+}
+
+/**
+ * Set `str` and, when it is too wide, shrink the font a pixel at a time down to
+ * `minPx` so the whole line still reads (long header subtitles). Falls back to
+ * `fitText`'s ellipsis only if it cannot fit even at `minPx`.
+ */
+export function fitTextShrinking(
+  t: Phaser.GameObjects.Text,
+  str: string,
+  maxW: number,
+  minPx = 10,
+): void {
+  const startPx = Number.parseFloat(String(t.style.fontSize)) || 13;
+  let px = startPx;
+  t.setFontSize(px);
+  t.setText(str);
+  while (px > minPx && (t.width || 0) > maxW) {
+    px -= 1;
+    t.setFontSize(px);
+  }
+  if ((t.width || 0) > maxW) fitText(t, str, maxW);
+}
+
+/**
+ * Gold pill value: shrinks so a big purse ("99999g") stays inside the pill
+ * instead of spilling over its right edge and the close button.
+ */
+export function fitGoldText(t: Phaser.GameObjects.Text, str: string): void {
+  fitTextShrinking(t, str, 62, 12);
 }
 
 /** Trim `str` with "…" until the text fits `maxW` (no-op when width is unknown). */
