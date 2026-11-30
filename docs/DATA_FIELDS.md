@@ -997,7 +997,7 @@ Top-level keys: **night number** (string) → wave def.
 | Field | Meaning |
 |-------|---------|
 | `rewardGold` | Gold granted to save when the wave night is cleared. |
-| `groups` | Spawn groups scheduled relative to night start time. |
+| `groups` | Spawn groups scheduled relative to night start time, listed in ascending `atMs` for readability (`scheduleWave` arms one timer per body, so order is not load-bearing). |
 
 Each group:
 
