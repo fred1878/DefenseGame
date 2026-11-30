@@ -39,7 +39,7 @@
     "baseId": "grunt",
     "tier": 3,
     "displayName": "Grunt Champion",
-    "behavior": "meleeChaser",
+    "behavior": "charger",
     "hp": 96,
     "speedWu": 74,
     "damage": 20,
@@ -64,12 +64,22 @@
           "activeMul": 0,
           "recoveryMul": 0
         }
+      },
+      "charger": {
+        "chargeDamage": 30,
+        "dashMinRangeWu": 140,
+        "dashTriggerRangeWu": 300,
+        "dashWindupMs": 380,
+        "dashDurationMs": 1400,
+        "dashSpeedMul": 3,
+        "dashCooldownMs": 1800,
+        "dashOvershootRangeWu": 100
       }
     },
     "weight": 130,
     "bodyRadiusWu": 30,
     "challengeRating": 19,
-    "roleNote": "150° arc hits from either side (arc not priced); 20 dmg, CR from stats"
+    "roleNote": "150° arc (unpriced) + 30 dmg charge on a 3.6 s cycle"
   },
   "skirmisher_t2": {
     "baseId": "skirmisher",
@@ -440,9 +450,9 @@
     },
     "weight": 65,
     "bodyRadiusWu": 18,
-    "challengeRating": 10,
-    "roleBump": 2,
-    "roleNote": "wall 13 (+44%) — the structure is the target"
+    "challengeRating": 9,
+    "roleBump": 1,
+    "roleNote": "wall 13 (+44%) — 1 CR of wall bonus, rest is stats"
   },
   "fast_sapper_t3": {
     "baseId": "fast_sapper",
@@ -481,9 +491,9 @@
     },
     "weight": 70,
     "bodyRadiusWu": 19,
-    "challengeRating": 15,
-    "roleBump": 6,
-    "roleNote": "wall 18 / struct ×9 — halves a wall segment on its own"
+    "challengeRating": 12,
+    "roleBump": 3,
+    "roleNote": "wall 18 / struct ×9 — 3 CR of wall bonus"
   },
   "slow_siege_t2": {
     "baseId": "slow_siege",
@@ -522,9 +532,9 @@
     },
     "weight": 340,
     "bodyRadiusWu": 27,
-    "challengeRating": 15,
-    "roleBump": 2,
-    "roleNote": "wall 16 (+33%) behind 135 hp"
+    "challengeRating": 14,
+    "roleBump": 1,
+    "roleNote": "wall 16 (+33%) — 1 CR of wall bonus, rest is stats"
   },
   "slow_siege_t3": {
     "baseId": "slow_siege",
@@ -563,9 +573,9 @@
     },
     "weight": 400,
     "bodyRadiusWu": 30,
-    "challengeRating": 21,
-    "roleBump": 4,
-    "roleNote": "wall 22 (+83%) behind 205 hp"
+    "challengeRating": 19,
+    "roleBump": 2,
+    "roleNote": "wall 22 (+83%) — 2 CR of wall bonus"
   },
   "sentry_archer_t2": {
     "baseId": "sentry_archer",
