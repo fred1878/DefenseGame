@@ -98,7 +98,11 @@ jobs:
 
       - name: Per-night curve
         if: env.MODE == 'economy'
-        run: node scripts/sim-night-table.mjs sim-output/sim/summary.json
+        run: |
+          node scripts/sim-night-table.mjs sim-output/sim/summary.json | tee curve.txt
+          # Also lands in the check-run summary, where it is readable without
+          # paging through the full strategy tables in the job log.
+          { echo '```'; cat curve.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       # --- real-fight harness ----------------------------------------------
       - name: Build with e2e hooks

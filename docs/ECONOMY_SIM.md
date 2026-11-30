@@ -644,6 +644,34 @@ and 10 are the low point of the early ramp (53% each) and night 12 is still
 soft (69%). These are model numbers: it over-predicts nights 14–20 by ~10–15
 points, so re-check with `mode=fights` before shipping the curve.
 
+### Composition re-author (30 November 2026, early hours)
+
+Nights 13–20 no longer carry `hpMul` / `damageMul` at all. The same priced
+budget is reached with tiered bodies folded into `enemies.json`
+(`grunt_t2` … `reaver_t3`), spawned on the old times and intervals:
+
+- **Quality ladder.** Tier 2 for the light line through night 15, the heavy
+  bodies tier up first at 16, and every group is tier 3 from 17. The 9000 ms+
+  spawns that used to be "elite" (a large `hpMul`) are tier-3 from 13 — that
+  is what those slots were for.
+- **Quantity.** Every group keeps its share of the night's priced challenge,
+  so the mix (ranged %, siege %) and the `/gold` curve stay put; the count
+  absorbs whatever the tier swap leaves, and the interval shrinks with it so
+  the group's spawn window is held rather than stretched.
+
+| night | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|
+| bodies | 77 | 83 | 98 | 110 | 114 | 147 | 174 | 223 |
+| challenge | 1157 | 1284 | 1545 | 1852 | 2180 | 2868 | 3410 | 4539 |
+| /gold | 5.38 | 5.58 | 6.30 | 7.12 | 7.79 | 9.56 | 10.66 | 12.61 |
+
+The factored version priced 1157 / 1279 / 1524 / 1867 / 2170 / 2833 / 3403 /
+4566 at 63 / 69 / 74 / 83 / 85 / 97 / 100 / 113 bodies. Counts rise because a
+tier-3 body is worth ~1.9× its base while the old ramps paid ~1.7–3.1×: the
+budget is held, but each unit is weaker than a scaled one and there are more
+of them, which the price does not see. Treat the late nights as suspect until
+`mode=fights` says otherwise.
+
 ## Reading the output
 
 - **Economy-only metrics** (most useful with `--win-model fixed`, where the
