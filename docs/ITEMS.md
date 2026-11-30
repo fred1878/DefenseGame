@@ -246,7 +246,9 @@ effects only matter at generation — `affixCountBonus` asks for more affixes
 `mechanics`) apply while equipped, sourced `trait:<id>`. Shipped: Ancient, Bound,
 Keen, Swift, Wallforged, Nimble, Hollow, Overgrown, Hungry, Cursed, Twin, Runed
 and Fragile. `learnable` marks the ones the Traitwright may teach and imprint;
-`learnedTraits` lives on the save (v3).
+only a trait with a runtime effect (`modifiers` or `mechanics`) can be learnable,
+so Ancient and Bound — which only shape the roll — are not. `learnedTraits` lives
+on the save (v3).
 
 ### The Traitwright
 
@@ -255,15 +257,16 @@ place traits move between items. Both actions keep the item authoritative: a
 learned trait lives in `save.learnedTraits`, an imprinted one is appended to the
 item's `traits` and resolves through the normal trait path.
 
-- **Salvage** destroys a bag item and teaches the first `learnable` trait it
-  carries that the player does not know yet. Equipped gear is never listed, so a
-  mis-tap cannot disarm the hero.
+- **Salvage** destroys a bag item and teaches its first learnable trait with a
+  runtime effect that the player does not know yet. Equipped gear is never
+  listed (and is refused by the rules too), so a mis-tap cannot disarm the hero.
 - **Imprint** copies a learned trait onto the selected bag item for
   `pricePoints × (4 + itemLevel)` gold, rounded to the nearest 5. It is refused
-  when the trait is unlearned, the item already carries it, the item has no free
-  slot (common 0 / magic 1 / rare 2 / epic 3), its rarity is below the trait's
-  `minRarity`, an `exclusiveGroup` clash exists, or the gold is short — the
-  panel's footnote says which.
+  when the trait is unlearned, is roll-time only (no runtime effect), the item
+  already carries it, the item has no free slot (common 0 / magic 1 / rare 2 /
+  epic 3), its rarity is below the trait's `minRarity`, an `exclusiveGroup` clash
+  exists, the item is equipped, or the gold is short — the panel's footnote says
+  which.
 - Rules are `src/gear/traitSmith.ts` (pure), the view
   `ui/gearPanel/traitwrightPanelView.ts`, the panel `ui/panels/TraitwrightPanel.ts`.
   Salvaging and imprinting change gold, the bag and `learnedTraits` only, so the

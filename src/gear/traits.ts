@@ -22,7 +22,8 @@ export function traitChance(catalog: GearCatalog, rarity: RarityId): number {
   return catalog.generation.traitChanceByRarity[rarity] ?? 0;
 }
 
-function rarityRank(rarity: RarityId): number {
+/** Rarity order for the `minRarity` gates (common 0 … epic 4). */
+export function rarityRank(rarity: RarityId): number {
   return RARITY_IDS.indexOf(rarity);
 }
 

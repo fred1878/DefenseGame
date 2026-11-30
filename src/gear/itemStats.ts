@@ -35,8 +35,14 @@ export type ResolvedItem = {
   rarity: RarityDef;
   name: string;
   modifiers: StatModifier[];
-  /** Leading `modifiers` from the base (and unique); the rest are rolled. */
+  /** Leading `modifiers` from the base (implicit, base, unique, traits); the rest are rolled. */
   baseModifierCount: number;
+  /**
+   * How many of `baseModifierCount` come from trait effects. Trait modifiers
+   * are the last rows of the base block, so `baseModifierCount -
+   * traitModifierCount` is where they start.
+   */
+  traitModifierCount: number;
   /** The rolled base implicit, when the base's subtype has one. */
   implicit?: StatModifier;
   /** Trait definitions on this item, in save order. */
@@ -277,6 +283,7 @@ function resolveItemUncached(
     name,
     modifiers,
     baseModifierCount: baseModifiers.length,
+    traitModifierCount: trait.modifiers.length,
     traits: trait.defs,
     ...(implicit ? { implicit } : {}),
     procs,

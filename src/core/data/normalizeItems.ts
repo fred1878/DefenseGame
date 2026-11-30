@@ -950,7 +950,7 @@ function normalizeTraits(raw: unknown): Record<string, ItemTraitDef> {
   return mapRecord(raw, "items.traits", (id, value) => {
     const path = `items.traits.${id}`;
     const row = requireRecord(value, path);
-    return {
+    const trait: ItemTraitDef = {
       id,
       label: requireString(row.label, `${path}.label`),
       weight: requireFiniteNumber(row.weight, `${path}.weight`),
@@ -984,6 +984,18 @@ function normalizeTraits(raw: unknown): Record<string, ItemTraitDef> {
           : requireFiniteNumber(row.pricePoints, `${path}.pricePoints`),
       effects: normalizeTraitEffects(row.effects, `${path}.effects`),
     };
+    // The Traitwright can only teach what does something after the roll, so a
+    // generation-only trait marked learnable is an authoring bug, not a no-op
+    // imprint that silently eats gold.
+    const runtime =
+      (trait.effects.modifiers?.length ?? 0) +
+      (trait.effects.mechanics?.length ?? 0);
+    if (trait.learnable && runtime === 0) {
+      throw new ConfigLoadError(
+        `${path}.learnable needs effects.modifiers or effects.mechanics`,
+      );
+    }
+    return trait;
   });
 }
 
