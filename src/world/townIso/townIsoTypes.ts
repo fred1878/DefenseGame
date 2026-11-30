@@ -53,14 +53,7 @@ export type TownIsoStageData = {
 
 /** One art tier of a tappable building. */
 export type TownIsoBuildingTier = {
-  /** Frame in the lit atlas, or the texture key when `standalone` is set. */
   key: string;
-  /**
-   * `key` names its own image texture instead of a lit-atlas frame. For a building
-   * with bespoke art that has no atlas frame; the pivot still comes from
-   * `TOWN_ISO_SPRITES[key]`.
-   */
-  standalone?: boolean;
   /** Offset of the sprite pivot from the layout slot foot (world px). */
   dx: number;
   dy: number;

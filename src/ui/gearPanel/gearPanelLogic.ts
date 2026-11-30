@@ -1,3 +1,4 @@
+import { gameplayRandom } from "../../core/rng";
 import { consumableCount, getConsumablesConfig } from "../../gear/consumables";
 import { debugEconomyPolicy } from "../../debug/debugEconomy";
 import type { ConsumableDef } from "../../gear/consumableTypes";
@@ -589,7 +590,11 @@ function reduceGearPanelShop(
       );
       const next =
         r.result.kind === "upgraded"
-          ? ensureShopStock(r.save, ctx.shop.ctx, ctx.shop.rng ?? Math.random)
+          ? ensureShopStock(
+              r.save,
+              ctx.shop.ctx,
+              ctx.shop.rng ?? gameplayRandom,
+            )
           : r.save;
       return {
         save: next,
@@ -605,7 +610,7 @@ function reduceGearPanelShop(
       const r = rerollTrader(
         save,
         ctx.shop.ctx,
-        ctx.shop.rng ?? Math.random,
+        ctx.shop.rng ?? gameplayRandom,
         ctx.registry && debugEconomyPolicy(ctx.registry),
       );
       return {

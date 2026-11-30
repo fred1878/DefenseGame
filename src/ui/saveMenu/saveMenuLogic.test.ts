@@ -159,6 +159,33 @@ describe("saveMenuLogic", () => {
     );
   });
 
+  it("does not list a slot as saved when the write failed", () => {
+    const state = createSaveMenuState(slots);
+    const attempted: SaveSlotView = {
+      index: 0,
+      name: "Slot 1",
+      empty: false,
+      night: 7,
+      gold: 50,
+      savedAt: 9,
+    };
+    const next = applyWriteResult(
+      state,
+      attempted,
+      false,
+      "Progress not saved: storage is full.",
+    );
+    expect(next.slots[0]).toEqual(state.slots[0]);
+    expect(next.status).toBe("Progress not saved: storage is full.");
+  });
+
+  it("falls back to a generic failure line without a reason", () => {
+    const state = createSaveMenuState(slots);
+    const next = applyWriteResult(state, slots[0]!, false);
+    expect(next.status).toBe("Could not save.");
+    expect(next.slots[0]).toEqual(state.slots[0]);
+  });
+
   it("applies write and delete results to the listed slots", () => {
     let state = createSaveMenuState(slots);
     const written: SaveSlotView = {
@@ -169,7 +196,7 @@ describe("saveMenuLogic", () => {
       gold: 50,
       savedAt: 9,
     };
-    state = applyWriteResult(state, written);
+    state = applyWriteResult(state, written, true);
     expect(state.slots[0]).toEqual(written);
     expect(state.status).toBe("Saved Slot 1");
     state = applyDeleteResult(state, 0);

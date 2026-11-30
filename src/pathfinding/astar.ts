@@ -11,6 +11,11 @@ import {
   resetNavScratch,
   worldToCell,
 } from "./grid";
+import {
+  notePathExhausted,
+  notePathExpansion,
+  notePathFind,
+} from "./pathStats";
 
 export type PathPoint = { x: number; y: number };
 
@@ -241,6 +246,7 @@ export function findPath(
   agentClearancePx?: number,
   breach?: BreachPathOptions,
 ): PathFindResult {
+  notePathFind();
   const startCell = worldToCell(grid, startX, startY);
   const goalCell = worldToCell(grid, goalX, goalY);
   if (!startCell || !goalCell) {
@@ -317,6 +323,7 @@ function searchTo(
   const expand: ExpandContext = { grid, s, goal, breach };
   while (s.heapLength > 0) {
     const current = heapPop(s);
+    notePathExpansion();
     if (current === goalIdx) {
       const result: PathFindResult = {
         path: buildPath(grid, s, current),
@@ -327,5 +334,6 @@ function searchTo(
     }
     relaxNeighbors(expand, current, isBlocked);
   }
+  notePathExhausted();
   return null;
 }

@@ -26,8 +26,6 @@ export const TOWN_ISO_TEXTURE = {
   smoke: "town_iso_smoke",
   topBar: "town_hud_topbar",
   bottomBar: "town_hud_bottombar",
-  /** Lit sprite for the Traitwright's Hall, outside the atlas (see townIsoStageData). */
-  hallSprite: "town_traitwright_hall",
 } as const;
 
 export const TOWN_ISO_IMAGE_ASSETS = [
@@ -47,10 +45,6 @@ export const TOWN_ISO_IMAGE_ASSETS = [
   {
     key: TOWN_ISO_TEXTURE.bottomBar,
     path: "assets/ui/gothic/panels/town-bottombar-540.png",
-  },
-  {
-    key: TOWN_ISO_TEXTURE.hallSprite,
-    path: `${TOWN_ISO_ROOT}/traitwright-hall.png`,
   },
 ] as const;
 
@@ -78,6 +72,5 @@ export const TOWN_ISO_LINEAR_TEXTURE_KEYS = [
   TOWN_ISO_TEXTURE.vignette,
   TOWN_ISO_TEXTURE.light,
   TOWN_ISO_TEXTURE.smoke,
-  TOWN_ISO_TEXTURE.hallSprite,
   TOWN_PANEL_TEXTURE.traitwrightWorkshop,
 ] as const;
