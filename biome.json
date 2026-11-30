@@ -46,14 +46,10 @@
   "overrides": [
     {
       "includes": [
-        "e2e/win-model.spec.ts",
         "src/debug/TouchInputDebugDraw.ts",
         "src/entities/EnemyCombat.ts",
-        "src/entities/Projectile.ts",
         "src/entities/enemyRanged/arrowRainCombat.ts",
-        "src/pathfinding/astar.ts",
-        "src/scenes/defense/DefenseDebugDraw.ts",
-        "src/sim/economy/aggregate.ts"
+        "src/pathfinding/astar.ts"
       ],
       "linter": {
         "rules": {
@@ -61,7 +57,7 @@
             "noExcessiveCognitiveComplexity": {
               "level": "error",
               "options": {
-                "maxAllowedComplexity": 49
+                "maxAllowedComplexity": 39
               }
             }
           }

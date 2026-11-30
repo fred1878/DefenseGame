@@ -228,62 +228,284 @@ async function startBot(
           nearestDist < reach
         );
       };
-      w.__winModelBotTick = () => {
-        const api = window.__DEFENSEGAME_E2E__?.api;
-        if (!api || window.__DEFENSEGAME_E2E__?.scene !== "Defense") return;
+      type Api = NonNullable<
+        NonNullable<typeof window.__DEFENSEGAME_E2E__>["api"]
+      >;
+      const steer = (api: Api, dx: number, dy: number) => {
+        const d = Math.hypot(dx, dy);
+        if (d < 1) api.clearStick();
+        else void api.setStick(dx / d, dy / d);
+      };
+      const distTo = (
+        a: { x: number; y: number },
+        b: { x: number; y: number },
+      ) => Math.hypot(a.x - b.x, a.y - b.y);
+      // Bot targets the enemy nearest the north wall, and the closest one.
+      const pickTargets = (
+        enemies: Array<{ x: number; y: number }>,
+        me: { x: number; y: number },
+      ) => {
+        let target = enemies[0]!;
+        let nearest = enemies[0]!;
+        for (const e of enemies) {
+          if (e.y < target.y) target = e;
+          if (distTo(e, me) < distTo(nearest, me)) nearest = e;
+        }
+        return { target, nearest };
+      };
+      // Where to walk this tick (null = stand still).
+      const stepTo = (
+        me: { x: number; y: number },
+        target: { x: number; y: number },
+        nearest: { x: number; y: number },
+        hpFrac: number,
+      ): { dx: number; dy: number } | null => {
+        const nearestDist = distTo(nearest, me);
+        if (hpFrac < 0.35 && nearestDist < 160) {
+          return { dx: me.x - nearest.x, dy: me.y - nearest.y - 60 };
+        }
+        if (attackMode === "melee") {
+          if (distTo(target, me) < 40) return null;
+          return { dx: target.x - me.x, dy: target.y - me.y };
+        }
+        if (nearestDist < 120) {
+          return { dx: me.x - nearest.x, dy: me.y - nearest.y - 40 };
+        }
+        if (distTo(target, me) > 200) {
+          return { dx: target.x - me.x, dy: target.y - me.y };
+        }
+        return null;
+      };
+      const syncSettings = (api: Api) => {
         if (api.getAttackMode() !== attackMode) api.setAttackMode(attackMode);
         if (api.getAutoAttackEnabled() !== autoAttack)
           api.setAutoAttackEnabled(autoAttack);
-        const steer = (dx: number, dy: number) => {
-          const d = Math.hypot(dx, dy);
-          if (d < 1) api.clearStick();
-          else void api.setStick(dx / d, dy / d);
-        };
-        const enemies = api.getLivingEnemyPositions();
-        const me = api.getPlayerPosition();
-        if (!enemies.length) {
-          if (Math.hypot(me.x, me.y) < 30) api.clearStick();
-          else steer(-me.x, -me.y);
-          return;
-        }
-        let target = enemies[0]!;
-        let nearest = enemies[0]!;
-        const dist = (e: { x: number; y: number }) =>
-          Math.hypot(e.x - me.x, e.y - me.y);
-        for (const e of enemies) {
-          if (e.y < target.y) target = e;
-          if (dist(e) < dist(nearest)) nearest = e;
-        }
-        const hpFrac =
-          api.getPlayerHp() / Math.max(1, api.getSave()?.player.hpMax ?? 100);
+      };
+      const driftHome = (api: Api, me: { x: number; y: number }) => {
+        if (Math.hypot(me.x, me.y) < 30) api.clearStick();
+        else steer(api, -me.x, -me.y);
+      };
+      // Potion / bomb / gear actives, then one step or a hold.
+      const actAndStep = (
+        api: Api,
+        me: { x: number; y: number },
+        enemies: Array<{ x: number; y: number }>,
+        target: { x: number; y: number },
+        nearest: { x: number; y: number },
+        hpFrac: number,
+      ) => {
         const press = (key: string) =>
           window.dispatchEvent(new KeyboardEvent("keydown", { key }));
-        const crowded = enemies.filter((e) => dist(e) < 160).length >= 5;
+        const crowded = enemies.filter((e) => distTo(e, me) < 160).length >= 5;
         if (hpFrac < 0.45) press("q");
         if (crowded) press("e");
         if (hpFrac < 0.7 || crowded) api.useReadyGearActives();
-        if (holdStill(api.getSpellCastState(), hpFrac, dist(nearest))) {
-          api.clearStick();
-          return;
-        }
-        if (hpFrac < 0.35 && dist(nearest) < 160) {
-          steer(me.x - nearest.x, me.y - nearest.y - 60);
-          return;
-        }
-        if (attackMode === "melee") {
-          if (dist(target) < 40) api.clearStick();
-          else steer(target.x - me.x, target.y - me.y);
-          return;
-        }
-        if (dist(nearest) < 120) steer(me.x - nearest.x, me.y - nearest.y - 40);
-        else if (dist(target) > 200) steer(target.x - me.x, target.y - me.y);
+        const hold = holdStill(
+          api.getSpellCastState(),
+          hpFrac,
+          distTo(nearest, me),
+        );
+        const step = hold ? null : stepTo(me, target, nearest, hpFrac);
+        if (step) steer(api, step.dx, step.dy);
         else api.clearStick();
+      };
+      w.__winModelBotTick = () => {
+        const api = window.__DEFENSEGAME_E2E__?.api;
+        if (!api || window.__DEFENSEGAME_E2E__?.scene !== "Defense") return;
+        syncSettings(api);
+        const me = api.getPlayerPosition();
+        const enemies = api.getLivingEnemyPositions();
+        if (!enemies.length) return driftHome(api, me);
+        const { target, nearest } = pickTargets(enemies, me);
+        const hpFrac =
+          api.getPlayerHp() / Math.max(1, api.getSave()?.player.hpMax ?? 100);
+        actAndStep(api, me, enemies, target, nearest, hpFrac);
       };
       if (realtime)
         w.__winModelBot = window.setInterval(w.__winModelBotTick, 150);
     },
     { attackMode: mode, fullCast, autoAttack, realtime },
   );
+}
+
+/** What one fight left behind, whichever loop drove it. */
+type NightOutcome = {
+  last: { wall: number; hp: number; enemies: number };
+  trace: number[][];
+  gameSeconds: number;
+  timedOut: boolean;
+  endHp: { wall: number; hp: number } | null;
+};
+
+/**
+ * Fixed steps: bot every 150 ms of game time, a trace sample every game second,
+ * run until Town is back.
+ */
+async function runFixedStepNight(page: Page): Promise<NightOutcome> {
+  const out = await page.evaluate(
+    async ({ botEvery, traceEvery, stepMs, maxGameMs }) => {
+      // The e2e state object is replaced on updates: re-read it.
+      const scene = () => window.__DEFENSEGAME_E2E__?.scene;
+      const api = window.__DEFENSEGAME_E2E__?.api;
+      const w = window as unknown as { __winModelBotTick?: () => void };
+      const trace: number[][] = [];
+      let last = { wall: 0, hp: 0, enemies: 0 };
+      let steps = 0;
+      let timedOut = false;
+      let end = { wall: 0, hp: 0 };
+      if (!api) return { trace, last, end, gameMs: 0, timedOut };
+      const sample = () => {
+        last = {
+          wall: api.getDefenseWallHp(),
+          hp: api.getPlayerHp(),
+          enemies: api.getEnemyCount(),
+        };
+        trace.push([last.enemies, last.wall, last.hp]);
+      };
+      while (scene() !== "Town") {
+        if (steps * stepMs > maxGameMs) {
+          timedOut = true;
+          break;
+        }
+        if (steps % traceEvery === 0) sample();
+        if (steps % botEvery === 0 && scene() === "Defense") {
+          w.__winModelBotTick?.();
+        }
+        api.stepGame(1);
+        steps += 1;
+        // HP right before the night ends (shows wall vs player loss).
+        if (scene() === "Defense") {
+          end = { wall: api.getDefenseWallHp(), hp: api.getPlayerHp() };
+        }
+        // Let promises and events run now and then.
+        if (steps % (botEvery * 4) === 0) {
+          await new Promise((r) => setTimeout(r, 0));
+        }
+      }
+      return { trace, last, end, gameMs: steps * stepMs, timedOut };
+    },
+    {
+      botEvery: BOT_EVERY_STEPS,
+      traceEvery: TRACE_EVERY_STEPS,
+      stepMs: STEP_MS,
+      maxGameMs: MAX_GAME_MS,
+    },
+  );
+  return {
+    last: out.last,
+    trace: out.trace,
+    gameSeconds: out.gameMs / 1000,
+    timedOut: out.timedOut,
+    endHp: out.end,
+  };
+}
+
+/** Old real-time loop: rendered frames per second, sampled once a second. */
+async function runRealtimeNight(page: Page): Promise<NightOutcome> {
+  await page.evaluate(() => {
+    const w = window as unknown as { __winModelFrames?: number };
+    w.__winModelFrames = 0;
+    const tick = () => {
+      w.__winModelFrames = (w.__winModelFrames ?? 0) + 1;
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+  const last = { wall: 0, hp: 0, enemies: 0 };
+  const trace: number[][] = [];
+  const deadline = Date.now() + 7 * 60_000;
+  for (;;) {
+    const st = await page.evaluate(() => {
+      const g = window.__DEFENSEGAME_E2E__;
+      const api = g?.api;
+      return {
+        scene: g?.scene,
+        wall: api?.getDefenseWallHp() ?? 0,
+        hp: api?.getPlayerHp() ?? 0,
+        enemies: api?.getEnemyCount() ?? 0,
+      };
+    });
+    if (st.scene === "Town") break;
+    last.wall = st.wall;
+    last.hp = st.hp;
+    last.enemies = st.enemies;
+    trace.push([st.enemies, st.wall, st.hp]);
+    expect(Date.now()).toBeLessThan(deadline);
+    await page.waitForTimeout(1000);
+  }
+  return { last, trace, gameSeconds: 0, timedOut: false, endHp: null };
+}
+
+/** Post-fight save, combat tally, spell tally and rendered frames. */
+async function readFightTallies(page: Page) {
+  const after = await page.evaluate(
+    () => window.__DEFENSEGAME_E2E__?.api?.getSave() ?? null,
+  );
+  const tally = await page.evaluate(
+    () => window.__DEFENSEGAME_E2E__?.api?.getCombatTally() ?? {},
+  );
+  const cast = await page.evaluate(
+    () =>
+      window.__DEFENSEGAME_E2E__?.api?.getCastTally() ?? {
+        casts: {},
+        healed: 0,
+        bySource: {},
+        taken: { damage: 0, hits: 0, blocked: 0 },
+      },
+  );
+  const frames = await page.evaluate(
+    () =>
+      (window as unknown as { __winModelFrames?: number }).__winModelFrames ??
+      0,
+  );
+  return { after, tally, cast, frames };
+}
+
+/** One fight: boot, run the night, read the tallies, build the result row. */
+async function runFight(page: Page, snap: Snapshot, rep: number) {
+  const start = Date.now();
+  const seed = fixedStep ? fightSeed(snap, rep) : null;
+  await bootCampaignNight(page, snap.save, seed);
+  await startBot(page, snap.mode, !fixedStep);
+  const outcome = fixedStep
+    ? await runFixedStepNight(page)
+    : await runRealtimeNight(page);
+  const { after, tally, cast, frames } = await readFightTallies(page);
+  const seconds = (Date.now() - start) / 1000;
+  const won = (after?.night ?? 0) > snap.night;
+  return {
+    id: snap.id,
+    night: snap.night,
+    tier: snap.tier,
+    mode: snap.mode,
+    rep,
+    won,
+    lastWallHp: outcome.last.wall,
+    lastPlayerHp: outcome.last.hp,
+    lastEnemies: outcome.last.enemies,
+    // Fixed steps: the night was still running after MAX_GAME_MS (e.g.
+    // an enemy the bot cannot reach); counted as not won.
+    timedOut: outcome.timedOut,
+    // Fixed steps: wall / player HP on the night's last frame.
+    endWallHp: outcome.endHp ? Math.round(outcome.endHp.wall) : null,
+    endPlayerHp: outcome.endHp ? Math.round(outcome.endHp.hp) : null,
+    tally,
+    casts: cast.casts,
+    healed: Math.round(cast.healed),
+    bySource: cast.bySource,
+    taken: cast.taken,
+    bar: snap.save.spellBar.slots.filter(Boolean),
+    strategy: snap.strategy ?? "balanced",
+    bot: fullCast ? "full-cast" : "default",
+    autoAttack,
+    seconds: Math.round(seconds),
+    stepping: fixedStep ? "fixed" : "realtime",
+    seed,
+    gameSeconds: fixedStep ? Math.round(outcome.gameSeconds * 10) / 10 : null,
+    fps: fixedStep ? null : Math.round(frames / Math.max(1, seconds)),
+    load1: Math.round((os.loadavg()[0] ?? 0) * 10) / 10,
+    trace: outcome.trace,
+  };
 }
 
 test.describe("win model validation @manual", () => {
@@ -293,157 +515,7 @@ test.describe("win model validation @manual", () => {
   for (const snap of snapshots) {
     for (let rep = 1; rep <= repeats; rep++) {
       test(`${snap.id} #${rep}`, async ({ page }) => {
-        test.setTimeout((fixedStep ? 20 : 8) * 60_000);
-        const start = Date.now();
-        const seed = fixedStep ? fightSeed(snap, rep) : null;
-        await bootCampaignNight(page, snap.save, seed);
-        await startBot(page, snap.mode, !fixedStep);
-        let last = { wall: 0, hp: 0, enemies: 0 };
-        let trace: number[][] = [];
-        let gameSeconds = 0;
-        let timedOut = false;
-        let endHp: { wall: number; hp: number } | null = null;
-        if (fixedStep) {
-          // Drive the night in fixed steps until Town is back: bot every 150
-          // ms of game time, a trace sample every game second.
-          const out = await page.evaluate(
-            async ({ botEvery, traceEvery, stepMs, maxGameMs }) => {
-              // The e2e state object is replaced on updates: re-read it.
-              const scene = () => window.__DEFENSEGAME_E2E__?.scene;
-              const api = window.__DEFENSEGAME_E2E__?.api;
-              const w = window as unknown as { __winModelBotTick?: () => void };
-              const trace: number[][] = [];
-              let last = { wall: 0, hp: 0, enemies: 0 };
-              let steps = 0;
-              let timedOut = false;
-              let end = { wall: 0, hp: 0 };
-              while (api && scene() !== "Town") {
-                if (steps * stepMs > maxGameMs) {
-                  timedOut = true;
-                  break;
-                }
-                if (steps % traceEvery === 0) {
-                  last = {
-                    wall: api.getDefenseWallHp(),
-                    hp: api.getPlayerHp(),
-                    enemies: api.getEnemyCount(),
-                  };
-                  trace.push([last.enemies, last.wall, last.hp]);
-                }
-                if (steps % botEvery === 0 && scene() === "Defense") {
-                  w.__winModelBotTick?.();
-                }
-                api.stepGame(1);
-                steps++;
-                // HP right before the night ends (shows wall vs player loss).
-                if (scene() === "Defense") {
-                  end = { wall: api.getDefenseWallHp(), hp: api.getPlayerHp() };
-                }
-                // Let promises and events run now and then.
-                if (steps % (botEvery * 4) === 0) {
-                  await new Promise((r) => setTimeout(r, 0));
-                }
-              }
-              return { trace, last, end, gameMs: steps * stepMs, timedOut };
-            },
-            {
-              botEvery: BOT_EVERY_STEPS,
-              traceEvery: TRACE_EVERY_STEPS,
-              stepMs: STEP_MS,
-              maxGameMs: MAX_GAME_MS,
-            },
-          );
-          timedOut = out.timedOut;
-          trace = out.trace;
-          last = out.last;
-          gameSeconds = out.gameMs / 1000;
-          endHp = out.end;
-        } else {
-          // Rendered frames, to spot fights slowed by a busy machine.
-          await page.evaluate(() => {
-            const w = window as unknown as { __winModelFrames?: number };
-            w.__winModelFrames = 0;
-            const tick = () => {
-              w.__winModelFrames = (w.__winModelFrames ?? 0) + 1;
-              requestAnimationFrame(tick);
-            };
-            requestAnimationFrame(tick);
-          });
-          // Sample once a second until the night ends and Town is back.
-          const deadline = Date.now() + 7 * 60_000;
-          for (;;) {
-            const st = await page.evaluate(() => {
-              const g = window.__DEFENSEGAME_E2E__;
-              const api = g?.api;
-              return {
-                scene: g?.scene,
-                wall: api?.getDefenseWallHp() ?? 0,
-                hp: api?.getPlayerHp() ?? 0,
-                enemies: api?.getEnemyCount() ?? 0,
-              };
-            });
-            if (st.scene === "Town") break;
-            last = { wall: st.wall, hp: st.hp, enemies: st.enemies };
-            trace.push([st.enemies, st.wall, st.hp]);
-            expect(Date.now()).toBeLessThan(deadline);
-            await page.waitForTimeout(1000);
-          }
-        }
-        const after = await page.evaluate(
-          () => window.__DEFENSEGAME_E2E__?.api?.getSave() ?? null,
-        );
-        const tally = await page.evaluate(
-          () => window.__DEFENSEGAME_E2E__?.api?.getCombatTally() ?? {},
-        );
-        const cast = await page.evaluate(
-          () =>
-            window.__DEFENSEGAME_E2E__?.api?.getCastTally() ?? {
-              casts: {},
-              healed: 0,
-              bySource: {},
-              taken: { damage: 0, hits: 0, blocked: 0 },
-            },
-        );
-        const frames = await page.evaluate(
-          () =>
-            (window as unknown as { __winModelFrames?: number })
-              .__winModelFrames ?? 0,
-        );
-        const seconds = (Date.now() - start) / 1000;
-        const won = (after?.night ?? 0) > snap.night;
-        const row = {
-          id: snap.id,
-          night: snap.night,
-          tier: snap.tier,
-          mode: snap.mode,
-          rep,
-          won,
-          lastWallHp: last.wall,
-          lastPlayerHp: last.hp,
-          lastEnemies: last.enemies,
-          // Fixed steps: the night was still running after MAX_GAME_MS (e.g.
-          // an enemy the bot cannot reach); counted as not won.
-          timedOut,
-          // Fixed steps: wall / player HP on the night's last frame.
-          endWallHp: endHp ? Math.round(endHp.wall) : null,
-          endPlayerHp: endHp ? Math.round(endHp.hp) : null,
-          tally,
-          casts: cast.casts,
-          healed: Math.round(cast.healed),
-          bySource: cast.bySource,
-          taken: cast.taken,
-          bar: snap.save.spellBar.slots.filter(Boolean),
-          strategy: snap.strategy ?? "balanced",
-          bot: fullCast ? "full-cast" : "default",
-          autoAttack,
-          seconds: Math.round(seconds),
-          stepping: fixedStep ? "fixed" : "realtime",
-          seed,
-          gameSeconds: fixedStep ? Math.round(gameSeconds * 10) / 10 : null,
-          fps: fixedStep ? null : Math.round(frames / Math.max(1, seconds)),
-          load1: Math.round((os.loadavg()[0] ?? 0) * 10) / 10,
-          trace,
-        };
+        const row = await runFight(page, snap, rep);
         fs.appendFileSync(resultsFile, `${JSON.stringify(row)}\n`);
       });
     }
