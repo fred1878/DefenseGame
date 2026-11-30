@@ -44,3 +44,38 @@ if (manifest.sha256 && manifest.sha256 !== actual) {
 fs.mkdirSync(path.dirname(dest), { recursive: true });
 fs.copyFileSync(src, dest);
 console.log(`Installed ${path.relative(repoRoot, dest)}`);
+
+// Lean installs (`npm run setup`) do not fetch the ~125 MB phaser npm package;
+// node_modules/phaser holds only the vendored UMD. Without a package.json
+// there, any later `npm install` (even `npm install --no-save typescript`)
+// sees phaser as missing and downloads the full package. Write a stub with
+// the locked name + version so npm treats it as installed. A real phaser
+// install (npm ci --include=dev) already has a package.json and is left alone.
+const phaserPkgPath = path.join(repoRoot, "node_modules/phaser/package.json");
+if (!fs.existsSync(phaserPkgPath)) {
+  const lock = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, "package-lock.json"), "utf8"),
+  );
+  const version = lock.packages?.["node_modules/phaser"]?.version;
+  if (!version) {
+    console.error("No locked phaser version in package-lock.json");
+    process.exit(1);
+  }
+  fs.writeFileSync(
+    phaserPkgPath,
+    `${JSON.stringify(
+      {
+        name: "phaser",
+        version,
+        description:
+          "DefenseGame lean stub: vendored dist/phaser-defensegame.js only (no src, no types). Run a full install for the real package.",
+        main: "dist/phaser-defensegame.js",
+        license: "MIT",
+        defensegameLeanStub: true,
+      },
+      null,
+      2,
+    )}\n`,
+  );
+  console.log(`Wrote lean phaser@${version} stub package.json`);
+}
