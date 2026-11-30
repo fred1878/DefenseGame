@@ -58,6 +58,42 @@ describe("isometric town stage data", () => {
     }
   });
 
+  it("keeps every sprite pivot on its frame and faithful to the sprite spec", () => {
+    const spec = (
+      JSON.parse(
+        readFileSync(
+          new URL("../../../scripts/town-iso/sprites.json", import.meta.url),
+          "utf8",
+        ),
+      ) as {
+        sprites: Record<
+          string,
+          { ax: number; ay: number; w: number; h: number }
+        >;
+      }
+    ).sprites;
+    const problems: string[] = [];
+    for (const [key, [ax, ay, w, h]] of Object.entries(TOWN_ISO_SPRITES)) {
+      const s = spec[key];
+      if (!s) {
+        problems.push(`${key}: missing from scripts/town-iso/sprites.json`);
+        continue;
+      }
+      if (ax < 0 || ax > w) {
+        problems.push(`${key}: pivot x ${ax} outside frame width ${w}`);
+      }
+      // `ay` is measured on the uncropped source, and the crop trims rows below
+      // the foot, so it may sit below the frame; a typo still shows up as drift
+      // from the spec the packer builds the frame with.
+      if (s.ax !== ax || s.ay !== ay || s.w !== w || s.h !== h) {
+        problems.push(
+          `${key}: pivot/frame ${ax},${ay} ${w}x${h} differs from spec ${s.ax},${s.ay} ${s.w}x${s.h}`,
+        );
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
   it("every sprite entry is used by a building tier or a stage scenery row", () => {
     const used = new Set<string>();
     for (const tiers of Object.values(TOWN_ISO_BUILDING_TIERS)) {
