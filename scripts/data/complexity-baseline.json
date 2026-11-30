@@ -102,10 +102,6 @@
       "count": 1,
       "max": 23
     },
-    "src/sim/economy/simData.ts": {
-      "count": 1,
-      "max": 22
-    },
     "src/sim/economy/simulate.ts": {
       "count": 1,
       "max": 21
