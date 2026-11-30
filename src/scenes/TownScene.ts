@@ -82,7 +82,6 @@ import { collectTownTouchDebugUiRects } from "./town/TownTouchDebug";
 import { isPointerOverInteractive } from "../input/pointerOverInteractive";
 import { getDataStore, getSave, setSave } from "../core/registryKeys";
 import { createSaveFailureNotice } from "../ui/panels/SaveFailureNotice";
-import { registerServiceWorkerOnce } from "../pwa/registerServiceWorker";
 
 export class TownScene extends Phaser.Scene {
   private save!: SaveGame;
@@ -306,11 +305,6 @@ export class TownScene extends Phaser.Scene {
           error: err,
           onRetry: () => this.startTownPrefetch(store),
         });
-      })
-      .finally(() => {
-        // The worker precaches the whole game on install. Start it once the
-        // prefetch has settled so that download never competes with the boot.
-        void registerServiceWorkerOnce();
       });
   }
 

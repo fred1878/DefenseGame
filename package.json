@@ -9,9 +9,9 @@
   "scripts": {
     "dev": "vite",
     "build:phaser": "node scripts/build/build-phaser-custom.mjs",
-    "postinstall": "node scripts/build/install-phaser-defense.mjs",
+    "postinstall": "node scripts/build/install-phaser-defense.mjs && node scripts/prune-native-optional.mjs",
     "build": "tsc -b && npm run build:app",
-    "build:app": "node scripts/build/install-phaser-defense.mjs && vite build && node scripts/build/assert-phaser-chunk-size.mjs && node scripts/build/assert-pwa-precache.mjs && node scripts/build/write-version.mjs",
+    "build:app": "node scripts/build/install-phaser-defense.mjs && vite build && node scripts/build/assert-phaser-chunk-size.mjs && node scripts/build/write-version.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "biome check --error-on-warnings",
@@ -34,19 +34,16 @@
     "test:e2e": "playwright test",
     "test:e2e:ci": "CI=1 playwright test --project=chromium",
     "test:e2e:ui": "playwright test --ui",
-    "build:android": "node scripts/build/install-phaser-defense.mjs && vite build --mode android && node scripts/build/assert-phaser-chunk-size.mjs && node scripts/build/write-version.mjs",
-    "cap:sync": "cap sync android",
-    "android:sync": "npm run build:android && cap sync android",
-    "build:atlas-pack": "python3 scripts/build/pack-town-atlas.py --write"
+    "build:atlas-pack": "python3 scripts/build/pack-town-atlas.py --write",
+    "preinstall": "node scripts/preinstall-guard.mjs",
+    "setup": "node scripts/install-lean.mjs",
+    "perf:install": "node scripts/install-lean.mjs"
   },
   "dependencies": {
-    "@capacitor/android": "^8.6.0",
-    "@capacitor/core": "^8.6.0",
     "phaser": "^4.2.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.9",
-    "@capacitor/cli": "^8.6.0",
     "@napi-rs/canvas": "^1.2.1",
     "@playwright/test": "^1.49.1",
     "@types/node": "^24.19.2",
@@ -55,7 +52,6 @@
     "knip": "6.48.0",
     "typescript": "^5.6.3",
     "vite": "^8.3.8",
-    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2",
     "webpack": "^5.99.9"
   }

@@ -1,5 +1,9 @@
 # Testing — DefenseGame
 
+## Low-resource / agent setup
+
+Do **not** run `npm ci` (or a full `npm install`) in an agent or low-resource session. Use `npm run setup`, then `npm run test` or `npm run perf`. `npm run verify`, coverage, and Playwright need a full install (`DEFENSEGAME_FULL_INSTALL=1 npm install`). GitHub Actions jobs may still run `npm ci`; that is CI-only.
+
 ## Layers
 
 | Command | What it runs |
@@ -239,7 +243,7 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 - Rendering uses Phaser's **Canvas** renderer, not WebGL: WebGL-only paths are
   not exercised and pixels will not match the game exactly.
 - Coverage: every scene file is counted (see "Coverage notes"); only
-  production entries, E2E-only adapters and Capacitor stubs are excluded.
+  production entries, E2E-only adapters are excluded.
 - Cameras: frames are update-only (`headlessStep`), but the harness runs each
   camera's `preRender()` so follow / scroll match a rendered frame and
   `worldPointToScreen` taps land where expected.
@@ -263,7 +267,7 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 | functions | 97.5% | ~98.1% |
 | branches | 93% | ~93.6% |
 
-**Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), E2E-only defense adapters (`DefenseSceneE2E*`), and Capacitor update stubs. `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them. `TownSceneE2E`, `TownTouchDebug` and `DefenseTargeting` are covered (host-fake tests). Everything under `src/scenes/defense/*` (except E2E adapters) and `src/world/**` **is** included — test with `fakeScene` / pure helpers, or a `*.scene.test.ts` with real Phaser (see above). Playwright still covers full scene integration. Do not lower thresholds without team agreement (old baselines were 75 / 69).
+**Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), E2E-only defense adapters (`DefenseSceneE2E*`). `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them. `TownSceneE2E`, `TownTouchDebug` and `DefenseTargeting` are covered (host-fake tests). Everything under `src/scenes/defense/*` (except E2E adapters) and `src/world/**` **is** included — test with `fakeScene` / pure helpers, or a `*.scene.test.ts` with real Phaser (see above). Playwright still covers full scene integration. Do not lower thresholds without team agreement (old baselines were 75 / 69).
 
 ## Visual checks (screenshot baselines)
 

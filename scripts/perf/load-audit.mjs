@@ -2,17 +2,16 @@
 /**
  * Load-time audit (measure-only). Serves a built `dist/` (production or E2E)
  * through a static server that shapes bandwidth **for every client of the
- * origin**, including the service worker, and drives headless Chromium.
+ * origin**, and drives headless Chromium.
  *
- *   npm run build                    # production dist (SW enabled)
+ *   npm run build:app                # production dist
  *   node scripts/perf/load-audit.mjs --scenario cold --profile fast3g
  *
  *   VITE_E2E=true VITE_BUILD_ID=e2e-local VITE_BASE=/ npx vite build --outDir dist-e2e
  *   node scripts/perf/load-audit.mjs --scenario night --dist dist-e2e
  *
  * Scenarios
- *   cold   Navigation → `defensegame:town-handoff`, with and without service
- *          worker registration, on a shaped link. Reports the boot mark
+ *   cold   Navigation → `defensegame:town-handoff` on a shaped link. Reports the boot mark
  *          breakdown, bytes the origin served, and a repeat (warm) visit.
  *   night  Town → Defense first frame in an E2E build: wall time, long tasks
  *          and (with --cpuprofile) a per-function CPU profile of the handoff.
@@ -51,7 +50,7 @@ const RUNS = Number(args.runs ?? 3);
 const CPU = Number(args.cpu ?? 4);
 const PROFILE = args.profile ?? "fast3g";
 const SW_MODES =
-  args.sw === "on" ? [true] : args.sw === "off" ? [false] : [true, false];
+  args.sw === "on" ? [true] : args.sw === "both" ? [true, false] : [false];
 const OUT = path.resolve(
   root,
   args.out ?? `docs/perf-results/${new Date().toISOString().slice(0, 10)}-load`,

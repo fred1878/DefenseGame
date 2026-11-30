@@ -1,0 +1,8 @@
+---
+description: Low-resource install — never npm ci
+alwaysApply: true
+---
+
+- Do not run `npm ci` or a full `npm install` in this session. A full tree is ~691 MB and often exhausts low-resource VMs (no swap). Playwright browsers are another ~700 MB under `~/.cache` — do not install them unless you are running e2e.
+- Get a usable web-game and perf workspace with `npm run setup` (alias: `npm run perf:install`). That is the default for agent and low-resource sessions. Then use `npm run dev`, `npm run test`, `npm run perf`, or `npm run build:app`.
+- `npm run verify`, Biome, `tsc`, knip, Playwright, coverage, and `npm run build:phaser` need a full install: `DEFENSEGAME_FULL_INSTALL=1 npm install`. Only do that on a machine with enough RAM and disk. GitHub Actions CI may still use `npm ci`.

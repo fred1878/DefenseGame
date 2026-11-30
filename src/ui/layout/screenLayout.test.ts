@@ -18,7 +18,6 @@ import {
   TOWN_TOP_BAR_H,
   townFullscreenButtonPosition,
   townPursePosition,
-  townUpdateButtonPosition,
   townStatusTextTopY,
   townStatusTextX,
   townStatusWrapWidth,
@@ -213,15 +212,6 @@ describe("screenLayout", () => {
     expect(townStatusTextTopY() + 2 * 17).toBeLessThan(box.bottom);
   });
 
-  it("puts the native update icon left of fullscreen on the title row", () => {
-    const fs = townFullscreenButtonPosition();
-    const update = townUpdateButtonPosition();
-    expect(update.y).toBe(fs.y);
-    expect(update.x + TOWN_HEADER_ICON / 2).toBeLessThan(
-      fs.x - TOWN_HEADER_ICON / 2,
-    );
-    expect(update.x - TOWN_HEADER_ICON / 2).toBeGreaterThan(townStatusTextX());
-  });
 });
 
 describe("bindViewportToScale", () => {

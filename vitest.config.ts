@@ -93,11 +93,9 @@ export default defineConfig({
         "src/scenes/defense/DefenseSceneE2ECombat.ts",
         "src/scenes/defense/DefenseSceneE2EHud.ts",
         "src/scenes/defense/DefenseSceneE2EObstacles.ts",
-        "src/appUpdate/apkInstallerPlugin.ts",
-        "src/appUpdate/runCheckForUpdate.ts",
       ],
       // Scene files are covered by the real-Phaser `scenes` project; the ones
-      // above are production entries, E2E-only adapters and Capacitor stubs.
+      // above are production entries and E2E-only adapters.
       // Floors only ratchet up: add tests, never lower them.
       // Temporary drop (Nov 2026, approved by Peter) after the talent rework left
       // talent / defense spell code under-tested; functions are back at 97.5, and

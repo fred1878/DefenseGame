@@ -1,5 +1,7 @@
 # Load-time audit
 
+> **Note (Nov 2026):** the installable PWA and service worker have been removed. Figures and commands below that mention the worker, precache globs, or `assert-pwa-precache.mjs` are historical.
+
 Measure-only audit of **cold start**, the **first-visit service worker** and the
 **boot main thread**, plus the Town → Defense handoff. 30 Nov 2026, from
 `main` @ 53e052df. The audit itself changed no game code: it added measurement
@@ -363,8 +365,8 @@ which is why the handoff is cheap.
 ## Reproduce
 
 ```bash
-npm ci
-VITE_BASE=/ npm run build                      # production dist (SW + gzip-shaped server)
+npm run setup
+VITE_BASE=/ npm run build:app                      # production dist (SW + gzip-shaped server)
 node scripts/perf/load-audit.mjs --scenario cold --profile fast3g --runs 3 --sw both
 node scripts/perf/load-audit.mjs --scenario boot --profile 4g --cpu 4 --cpuprofile 1
 node scripts/perf/load-audit.mjs --scenario night --dist dist-e2e --cpu 4 --runs 3
