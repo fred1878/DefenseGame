@@ -24,10 +24,13 @@ npm run sim:economy -- --help
 ```
 
 On a GitHub runner (an agent container can run out of resources on big sweeps):
-**Actions → Economy sim → Run workflow**, or dispatch `sim.yml` with
-`workflow_dispatch`. It takes `runs`, `seed`, `strategy`, `jobs` and optional
-`reseeds` (e.g. `2-20`, which refits the band tolerances for the selected
-strategies), and uploads `sim-output/` as the `economy-sim` artifact.
+**Actions → Simulation sweeps → Run workflow** with `mode: economy`, or
+dispatch `sim.yml` with `workflow_dispatch`. It takes `runs`, `seed`,
+`strategy`, `jobs` and optional `reseeds` (e.g. `2-20`, which refits the band
+tolerances for the selected strategies), and uploads `sim-output/` as the
+`economy-sim` artifact. `mode: fight-model` replays the saves in the real game
+and either sweeps one power-model knob (`task: sweep`) or refits the whole
+model on those fights (`task: refit`); see "The `crowdControl` 0".
 
 Output goes to `sim-output/` (gitignored):
 
@@ -186,6 +189,47 @@ wall-turtle), saver, lookahead, adaptive, request-flipper, shop-investor and
 reroller put any gold left after their plan into shop levels, then shop again
 at the new level. All strategies equip strictly better items and (unless
 `--no-sell`) sell the rest of the bag.
+
+### Kairos sweep
+
+`--strategy kairos-sweep` plays the Kairos variants side by side, each changing
+one axis of the `kairos` profile, to answer whether any Kairos build clears the
+campaign: spend plans (walls-first, gear-first, shop levels, hybrid, trader
+rerolls, rare-only, structures, never-buy), gear focus (effective HP, spell
+DPS, melee DPS, lifesteal, adaptive, lookahead), spell bars (fire, lightning,
+frost with an ice-bolt filler, mixed frost/fire, the starting bar, no bombs),
+talent order (Kairos then Bone Choir or Blade, or those trees first) and the
+best order combined with each spend plan. They
+are opt-in and not part of `all`, so the band roster stays at the strategies it
+was fitted for. Run `npm run sim:economy -- --strategy kairos-sweep --runs 60`,
+or dispatch `sim.yml` with `strategy: kairos-sweep` and `commit_results_to` set
+(e.g. `docs/sim-baselines/kairos-sweep.json`) to commit the headline numbers
+and the per-night curve with the run.
+
+### Tree-order sweep
+
+`--strategy order-sweep` checks whether "a second tree first, Kairos with what
+is left" is specific to Kairos or just what a third tree's points do. Blade
+first and Bone Choir first each run followed by every other tree (Kairos, Bone
+Choir, Destruction, Wager, Survivor, Defender for Blade; Kairos, Blade,
+Destruction, Wager, Survivor, Defender for Bone Choir), with the second tree's
+kit: a frost bar and bombs for Kairos, a frost bar for Bone Choir, the fire /
+blast bar and bombs for Destruction, no bar otherwise. Each pair runs once on
+balanced spending and once on shop levels first, the spend plan the Kairos
+sweep found best.
+
+The pairs run with `talentTreeCap`: each tree is filled to the catalog's
+`treeCap` (15) and only then does the next tree get a point. Without it the
+greedy allocator keeps picking the first tree while it has open nodes, so with
+~21 points in a campaign the second tree never gets a point at all and every
+"X then Y" variant is just X (the first Kairos sweep's `kairos-after-blade`
+rows are exactly that: plain Blade plus Kairos' frost bar and bombs, with no
+Kairos points spent). With the cap a campaign is 15 points in the first tree
+and ~6 in the second, which is what "go into the tree second" asks about. Like
+the Kairos sweep it is opt-in and not part of `all`. Run
+`npm run sim:economy -- --strategy order-sweep --runs 60`, or dispatch
+`sim.yml` with `strategy: order-sweep` and `commit_results_to`
+(e.g. `docs/sim-baselines/order-sweep.json`).
 
 ### Structures (P11)
 
@@ -355,7 +399,10 @@ merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
   - offence = effective DPS ÷ (wave HP ÷ (spawn span + `grace`)).
   - defence = EHP ÷ (wave damage × `threat` × exposure × crowd control),
     exposure = (kill time ÷ fight time)^`exposure`, crowd control = 1 −
-    `crowdControl` (0 since the refit, was 0.3) × (slow/stun/knockback uptime + bomb knockback uptime). EHP = max HP ÷ (1 − armour reduction) +
+    `crowdControl` × (slow/stun/knockback uptime + bomb knockback uptime).
+    `crowdControl` is 0 since the refit (was 0.3) and is **unidentified** — the
+    fit left it on the bottom of its grid, which is not a measurement of what
+    control is worth (see "The `crowdControl` 0"). EHP = max HP ÷ (1 − armour reduction) +
     potions + lifesteal healing over the kill time. Flat damage reduction
     (Ironclad) comes off the wave damage after armour, priced as at least one
     hit per enemy; more hits can only make it worth more.
@@ -432,6 +479,7 @@ npm run sim:fights -- --nights 13,16,20 --overrides candidate-waves.json --out s
 npm run sim:fights -- report sim-output/fights/cand [--model fitted.json]   # predicted vs real
 npm run sim:fights -- tally sim-output/fights/*                             # damage tally vs model DPS
 npm run sim:fights -- fit sim-output/fights/* --fix steepness=2 --out fitted.json
+npm run sim:fights -- sweep sim-output/fights/* --knob crowdControl --values 0,0.1,0.3,1
 ```
 
 Two replay options change the bot, not the game: `--full-cast` makes it
@@ -530,7 +578,10 @@ while moving).
 `--min-night` (13); earlier nights are held out and only scored. Its result
 carries `atBound`: the knobs it left on the edge of their search grid, whose
 best value may lie outside the range searched — read those as "at least this"
-rather than as estimates (several landed there in the 29 Nov 2026 refit). The three
+rather than as estimates (several landed there in the 29 Nov 2026 refit).
+A knob left on the *minimum* can also be a tie with the starting value rather
+than an estimate at all, so where a coefficient matters, `sweep` checks it
+alone (see "The `crowdControl` 0"). The three
 ratio exponents are fitted as **independent coefficients**, not as a simplex
 that sums to 1, and nothing is pinned: the win chance is
 `sigmoid(steepness × (o·ln offence + d·ln defence + w·ln wall))`, so `fit`
@@ -563,10 +614,69 @@ weapons too (melee uptime 0.65 → 0.5, ranged 0.3 → 0.15), crowd area 640000
 → 320000. Several knobs sit at the edge of the search grid, and on the
 held-out nights the refit is no better than the base rate, so read
 per-night chances loosely; the order of strategies is what it gets right.
-With crowd control at 0, control talents and knockback (Kairos, Fuse
-Cutter) score nothing in the power model. Fixing crowd control and the spell
-shares at their old values fits the training nights as well (0.514) but the
-held-out nights worse (0.662), so the free refit is the default.
+The refit left `crowdControl` at 0, so control talents and knockback (Kairos,
+Fuse Cutter) currently score nothing in the power model. That is an
+**unidentified** coefficient, not a finding that control is worthless: the fit
+started at 0 and only had a tie to break, and the isolation sweep over the
+same 1,134 fights does not separate 0 from ~0.3 either (see "The
+`crowdControl` 0" below).
+Fixing crowd control and the spell shares at their old values fits the
+training nights as well (0.514) but the held-out nights worse (0.662); the
+spell shares carry most of that change.
+
+### The `crowdControl` 0
+
+The refit left `crowdControl` at the bottom of its search grid, and that is a
+boundary, not a measurement of how much control is worth. `fit` tries
+`[0, 0.3, 0.6, 1]` starting from the previous model, whose `crowdControl` was
+also 0, so staying there needs only a tie: in the refit's own search the
+training log loss was 0.513 at 0 and 0.514 at 0.3, well inside sampling noise
+on 648 fights. `atBound` flags it, but for a non-negative multiplier "at least
+0" says nothing.
+
+The held-out comparison usually quoted for the 0 (0.662) is not an isolation
+test: it pinned crowd control **and** the old spell shares together, and the
+spell shares dominate. On a frost build the old shares (0.1 still / 0.5 moving)
+raise the offence ratio about 1.65× over the refit's (0.05 / 0.10) — about
++0.8 log odds — against about +0.2 for `crowdControl` 0.3 on the same build.
+
+The coefficient is also hard to identify structurally. Under the refit's cast
+shares a fire or lightning bar sits at 1–3% control uptime, a frost bar at
+20–38% and a full Kairos kit near 50%, so uptime is close to a build dummy
+(only the frost strategies carry much of it). It is priced only against damage
+to the **player** — the wall term has no control factor, though control keeps
+enemies off the wall in the game — and the covariate pools slow, root, stun and
+knockback, which do different things.
+
+The isolation sweep (`docs/sim-baselines/crowd-control-sweep.json`, 1,134
+fights: 648 on nights 13–20, 486 on 7–12) pins every other knob at the refit
+and moves only control:
+
+| `crowdControl` | 0 | 0.1 | 0.3 | 0.5 | 1 |
+|---|---|---|---|---|---|
+| Log loss, nights 13–20 | 1.002 | 0.994 | 0.990 | 1.017 | 1.062 |
+| Log loss, nights 7–12 | 0.608 | 0.608 | 0.608 | 0.610 | 0.621 |
+| Mean predicted, nights 13–20 | 61% | 61% | 62% | 63% | 64% |
+
+Sweeping it alone lowers the training log loss by 0.011 at 0.3 and raises it
+0.060 at 1; held out, 0 through 0.3 is flat to three decimals. That is a tie,
+not a resolution: the whole range is a few percent of the log loss, the curve
+has no peak, and the covariate is near zero for most builds (pricing control
+in full moves the mean predicted chance three points). So `crowdControl` stays
+**unidentified** — the sample cannot separate 0 from about 0.3, and it is not
+evidence that control is worth nothing.
+
+The same run also shows the pinned model is poorly calibrated on today's
+fights (61% predicted where 22% won on nights 13–20, 60% where 78% won on
+7–12; the power model's inputs moved after the 29 Nov refit), so read the
+sweep as a shape check, not as absolute win chances. Re-run it with
+`npm run sim:fights -- sweep DIR [DIR...]` or Actions → **Simulation sweeps**,
+mode `fight-model`; that step writes the JSON and its `.md` table.
+
+The refit rides the same replay: the same run with `task: refit` fits every
+knob on nights 13–20 (`crowdControl` pinned at 0, since the sweep cannot
+identify it), scores the refitted model on the same fights and commits both to
+`docs/sim-baselines/power-model-refit.json` and `.md`.
 
 ### Calibration (November 2026)
 

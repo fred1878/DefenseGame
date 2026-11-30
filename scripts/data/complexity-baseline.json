@@ -22,10 +22,6 @@
       "count": 1,
       "max": 21
     },
-    "scripts/sim-fights.mjs": {
-      "count": 1,
-      "max": 21
-    },
     "src/ai/behaviors/meleeChaser.ts": {
       "count": 1,
       "max": 20

@@ -16,7 +16,12 @@ import {
   type WorkerMessage,
 } from "./parallel";
 import { DEFAULT_POWER_MODEL } from "./power";
-import { STRATEGY_IDS, type StrategyId } from "./simulate";
+import {
+  KAIROS_SWEEP_IDS,
+  ORDER_SWEEP_IDS,
+  STRATEGY_IDS,
+  type StrategyId,
+} from "./simulate";
 
 describe("econ sim CLI", { timeout: 60_000 }, () => {
   it("parses defaults", () => {
@@ -35,6 +40,24 @@ describe("econ sim CLI", { timeout: 60_000 }, () => {
       help: false,
     });
     expect(o.strategies).toEqual([...STRATEGY_IDS]);
+  });
+
+  it("expands --strategy kairos-sweep to the Kairos variants", () => {
+    expect(parseCliArgs(["--strategy", "kairos-sweep"]).strategies).toEqual([
+      ...KAIROS_SWEEP_IDS,
+    ]);
+    expect(parseCliArgs(["--strategy", "kairos-ehp"]).strategies).toEqual([
+      "kairos-ehp",
+    ]);
+  });
+
+  it("expands --strategy order-sweep to the tree-order variants", () => {
+    expect(parseCliArgs(["--strategy", "order-sweep"]).strategies).toEqual([
+      ...ORDER_SWEEP_IDS,
+    ]);
+    expect(parseCliArgs(["--strategy", "order-bone-wager"]).strategies).toEqual(
+      ["order-bone-wager"],
+    );
   });
 
   it("parses every option", () => {

@@ -215,7 +215,7 @@ export function modelLogLoss(
   );
 }
 
-type NumericKnob = Exclude<
+export type NumericKnob = Exclude<
   keyof PowerModel,
   "offenceWeight" | "defenceWeight" | "wallWeight"
 >;
@@ -359,4 +359,60 @@ export function fitPowerModel(
     coefficients: logitCoefficients(model),
     atBound: knobsAtBound(model, grid),
   };
+}
+
+/** One value of a single-knob sweep, with every other knob held at `model`. */
+export type KnobSweepRow = {
+  value: number;
+  fights: number;
+  /** Mean log loss at this value (lower is better). */
+  logLoss: number;
+  /** Log loss minus the first value's (positive = worse). */
+  deltaLogLoss: number;
+  /** Mean predicted win chance. */
+  predicted: number;
+  /** Observed win rate. */
+  real: number;
+};
+
+/**
+ * Log loss of one knob's candidate values while every other knob stays where
+ * the model put it. A coefficient read from the full coordinate-descent fit
+ * can sit on the edge of its grid because the search started there, not
+ * because the sample prefers it (`atBound` cannot tell those apart), so the
+ * isolation check sweeps the knob alone, on the same fights, and the caller
+ * reads the curve rather than the single fitted point.
+ */
+export function sweepKnob(
+  samples: readonly FitSample[],
+  model: PowerModel,
+  knob: NumericKnob,
+  values: readonly number[],
+): KnobSweepRow[] {
+  const out: KnobSweepRow[] = [];
+  let baseline: number | null = null;
+  for (const value of values) {
+    const m = { ...model, [knob]: value };
+    const rows: FightOutcome[] = samples.map((s) => ({
+      night: s.night.night,
+      strategy: "",
+      tier: "",
+      won: s.won,
+      predicted: nightPressure(s.power, s.night, s.wallHpMax, m, s.boost)
+        .winChance,
+    }));
+    const loss = logLoss(rows);
+    baseline ??= loss;
+    out.push({
+      value,
+      fights: rows.length,
+      logLoss: loss,
+      deltaLogLoss: loss - baseline,
+      predicted: rows.length
+        ? rows.reduce((a, r) => a + r.predicted, 0) / rows.length
+        : 0,
+      real: rows.length ? rows.filter((r) => r.won).length / rows.length : 0,
+    });
+  }
+  return out;
 }

@@ -7,7 +7,7 @@ import {
   type WorkerHandle,
   type WorkerMessage,
 } from "./parallel";
-import type { RunResult, StrategyId } from "./simulate";
+import type { AnyStrategyId, RunResult } from "./simulate";
 
 const config: StrategyTaskConfig = {
   overrides: null,
@@ -19,7 +19,7 @@ const config: StrategyTaskConfig = {
 
 /** A worker that answers after `delay` ms; `fail` makes it error instead. */
 function fakeWorker(
-  behave: (strategy: StrategyId) => Promise<WorkerMessage>,
+  behave: (strategy: AnyStrategyId) => Promise<WorkerMessage>,
 ): WorkerHandle {
   const inbox: WorkerMessage[] = [];
   const waiters: Array<(message: WorkerMessage) => void> = [];
@@ -43,21 +43,21 @@ function fakeWorker(
 
 const answer =
   (delay = 0) =>
-  async (strategy: StrategyId): Promise<WorkerMessage> => {
+  async (strategy: AnyStrategyId): Promise<WorkerMessage> => {
     if (delay) await new Promise((r) => setTimeout(r, delay));
     return { type: "result", strategy, runs: [] as RunResult[] };
   };
 
 describe("strategy queue", () => {
   it("runs every strategy exactly once", async () => {
-    const strategies: StrategyId[] = [
+    const strategies: AnyStrategyId[] = [
       "balanced",
       "saver",
       "tank",
       "ranged",
       "hybrid",
     ];
-    const started: StrategyId[] = [];
+    const started: AnyStrategyId[] = [];
     const spawn: SpawnWorker = () =>
       fakeWorker(async (strategy) => {
         started.push(strategy);
@@ -71,7 +71,7 @@ describe("strategy queue", () => {
   it("hands a finished worker the next strategy instead of a static half", async () => {
     // One slow strategy would pin a static split to its half; with one shared
     // queue the fast worker takes everything else and finishes long before.
-    const strategies: StrategyId[] = ["ranged", "saver", "tank", "hybrid"];
+    const strategies: AnyStrategyId[] = ["ranged", "saver", "tank", "hybrid"];
     const counts: number[] = [0, 0];
     let spawned = 0;
     const spawn: SpawnWorker = () => {

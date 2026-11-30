@@ -14,9 +14,12 @@ import {
   nightFor,
   savePressure,
   summarizeFights,
+  sweepKnob,
   WEIGHT_GRID,
 } from "./fights";
-import { DEFAULT_POWER_MODEL, nightPressure } from "./power";
+import { createEmptyGear } from "../../gear/saveGear";
+import { emptyAbilities } from "../../talents/talentLogic";
+import { DEFAULT_POWER_MODEL, nightPressure, playerPower } from "./power";
 import { defaultRawData, loadSimData } from "./simData";
 
 const data = loadSimData(defaultRawData());
@@ -92,6 +95,49 @@ describe("fights", () => {
     expect(c.wallWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.wallWeight);
     // The fit can drop a ratio entirely (no 0.1 floor on the wall).
     expect(WEIGHT_GRID).toContain(0);
+  });
+
+  it("sweeps one knob with every other knob pinned", () => {
+    const save = createNewSave();
+    const base = fightSample(data, save);
+    // A frost bar has real control uptime, so the crowd-control term moves
+    // the prediction (the starting bar has none).
+    const power = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      emptyAbilities(),
+      ["frost_nova", "deep_freeze", "cone_of_cold", "blizzard"],
+    );
+    const truth = { ...DEFAULT_POWER_MODEL, crowdControl: 0 };
+    const samples: FitSample[] = [1, 5, 10, 15, 20].map((night) => {
+      const def = nightFor(data, night);
+      return {
+        ...base,
+        power,
+        night: def,
+        won: nightPressure(power, def, base.wallHpMax, truth).winChance > 0.5,
+      };
+    });
+    const rows = sweepKnob(
+      samples,
+      DEFAULT_POWER_MODEL,
+      "crowdControl",
+      [0, 0.3, 1],
+    );
+    expect(rows.map((r) => r.value)).toEqual([0, 0.3, 1]);
+    expect(rows[0]!.fights).toBe(5);
+    // The first value is the baseline the deltas are measured from.
+    expect(rows[0]!.deltaLogLoss).toBe(0);
+    expect(rows[0]!.real).toBeCloseTo(
+      samples.filter((s) => s.won).length / samples.length,
+    );
+    // Pricing control can only raise a build's defence ratio.
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i]!.predicted).toBeGreaterThan(rows[i - 1]!.predicted);
+      expect(rows[i]!.fights).toBe(rows[0]!.fights);
+    }
   });
 
   it("fits the three ratios independently", () => {

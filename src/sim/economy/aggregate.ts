@@ -7,7 +7,7 @@ import {
   type NightRecord,
   type RarityCounts,
   type RunResult,
-  type StrategyId,
+  type AnyStrategyId,
 } from "./simulate";
 
 export type Percentiles = { p10: number; p50: number; p90: number };
@@ -108,7 +108,7 @@ export type NightAggregate = {
 };
 
 export type StrategySummary = {
-  strategy: StrategyId;
+  strategy: AnyStrategyId;
   runs: number;
   finishedPct: number;
   nightsPlayed: Percentiles;
@@ -172,7 +172,7 @@ function addCounts(into: RarityCounts, from: RarityCounts, scale = 1): void {
 
 /** Collapse many runs of one strategy into percentiles per night and per run. */
 export function aggregateRuns(
-  strategy: StrategyId,
+  strategy: AnyStrategyId,
   runs: readonly RunResult[],
   data: SimData,
   flags: FlagThresholds = DEFAULT_FLAGS,

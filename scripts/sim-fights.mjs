@@ -10,6 +10,8 @@
 //   npm run sim:fights -- report DIR [DIR...]   predicted vs real (current model)
 //   npm run sim:fights -- fit DIR [DIR...]      refit the model knobs
 //       [--min-night 13] [--model start.json] [--fix knob=v,...] [--out fitted.json]
+//   npm run sim:fights -- sweep DIR [DIR...]    one knob's log-loss curve, others pinned
+//       [--knob crowdControl] [--values 0,0.1,...] [--min-night 13] [--model x.json] [--out sweep.json]
 //   npm run sim:fights -- tally DIR [DIR...]    damage tally vs the model's DPS
 //   (report, fit and tally also take --model fitted.json)
 //
@@ -71,7 +73,7 @@ const { module: lib } = await runnerImport(entry, {
 const { simulate: sim, simData, power, fights, spellBars, schoolBuilds } = lib;
 
 const argv = process.argv.slice(2);
-const command = ["run", "report", "fit", "tally"].includes(argv[0])
+const command = ["run", "report", "fit", "sweep", "tally"].includes(argv[0])
   ? argv.shift()
   : "run";
 const flags = new Map();
@@ -321,12 +323,18 @@ function outcomes(dirs, model) {
   return rows;
 }
 
-function runFights() {
-  const nights = list("--nights", "3,5,7,9,10,12,14,16,18,20").map(Number);
-  const strategies = list(
+/** `--strategies all` is the 27-strategy roster the fit used, not the sweeps. */
+function requestedStrategies() {
+  const requested = list(
     "--strategies",
     "balanced,spell-caster,ranged,no-spend",
   );
+  return requested.includes("all") ? [...sim.STRATEGY_IDS] : requested;
+}
+
+function runFights() {
+  const nights = list("--nights", "3,5,7,9,10,12,14,16,18,20").map(Number);
+  const strategies = requestedStrategies();
   const tiers = list("--tiers", "p10,p50,p90");
   const runs = Number(flag("--runs", "150"));
   const repeats = Number(flag("--repeats", "1"));
@@ -413,6 +421,16 @@ function runFights() {
   } else {
     fs.rmSync(results, { force: true });
   }
+  playFights({ out, toPlay, results, dataDir, repeats });
+}
+
+/**
+ * Play the pending snapshots and report. A failed Playwright run, or one that
+ * recorded no fight, is fatal: the old warning let an Actions run skip the
+ * @manual spec (playwright.config.ts filters those under CI) and commit a
+ * 0-fight sweep as if it were evidence.
+ */
+function playFights({ out, toPlay, results, dataDir, repeats }) {
   const p = spawnSync(
     "npx",
     [
@@ -427,6 +445,9 @@ function runFights() {
       stdio: "inherit",
       env: {
         ...process.env,
+        // The win-model spec is @manual and CI filters those out; the
+        // harness is the one caller that wants it on a CI machine.
+        CI: "",
         E2E_WORKERS: flag("--workers", "8"),
         WIN_MODEL_FULL_CAST: flags.has("--full-cast") ? "1" : "",
         WIN_MODEL_AUTO_ATTACK: flags.has("--no-auto-attack") ? "0" : "1",
@@ -439,8 +460,14 @@ function runFights() {
       },
     },
   );
-  if (p.status !== 0)
-    console.warn(`playwright exited ${p.status}; reporting what finished`);
+  const played = fs.existsSync(results)
+    ? fs.readFileSync(results, "utf8").split("\n").filter(Boolean).length
+    : 0;
+  if (p.status !== 0 || played === 0) {
+    console.warn(`playwright exited ${p.status}; ${played} fight(s) recorded`);
+    report([out]);
+    process.exit(p.status || 1);
+  }
   report([out]);
 }
 
@@ -491,6 +518,84 @@ function runFit(dirs) {
   const out = flag("--out", "");
   if (out) fs.writeFileSync(out, text);
   console.log(text);
+}
+
+/**
+ * One knob's curve with every other knob pinned at `--model` (default: the
+ * shipped refit). Training nights are `>= --min-night`, earlier nights are
+ * held out, the same split `fit` uses. Writes the curve as JSON to `--out`
+ * and prints a Markdown table, so a boundary value from `fit` can be checked
+ * on its own instead of inferred from a joint search.
+ */
+/** `sweep` flags: the knob, its values and the train / held-out split. */
+function sweepSettings() {
+  const knob = flag("--knob", "crowdControl");
+  if (!(knob in power.DEFAULT_POWER_MODEL))
+    throw new Error(`unknown knob "${knob}"`);
+  const values = list(
+    "--values",
+    "0,0.05,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1",
+  ).map(Number);
+  if (!values.length || values.some((v) => !Number.isFinite(v)))
+    throw new Error("--values needs a comma-separated list of numbers");
+  return { knob, values, minNight: Number(flag("--min-night", "13")) };
+}
+
+/** One knob's sweep rows as a Markdown table. */
+function sweepTable(knob, rows) {
+  const pct = (x) => `${Math.round(100 * x)}%`;
+  return [
+    `| ${knob} | Log loss | Change | Predicted | Real | Fights |`,
+    "|---|---|---|---|---|---|",
+    ...rows.map(
+      (r) =>
+        `| ${r.value} | ${r.logLoss.toFixed(3)} | ${r.deltaLogLoss >= 0 ? "+" : ""}${r.deltaLogLoss.toFixed(3)} | ${pct(r.predicted)} | ${pct(r.real)} | ${r.fights} |`,
+    ),
+  ];
+}
+
+/** The whole sweep as Markdown: train first, then the held-out nights. */
+function sweepMarkdown(result) {
+  return [
+    `# ${result.knob} isolation sweep`,
+    "",
+    `Every other knob pinned at the refit. Training: nights >= ${result.minNight} (${result.trainFights} fights); held out: earlier nights (${result.heldOutFights} fights). Change is against the first value.`,
+    "",
+    `## Train (nights >= ${result.minNight})`,
+    "",
+    ...sweepTable(result.knob, result.train),
+    "",
+    "## Held out (earlier nights)",
+    "",
+    ...sweepTable(result.knob, result.heldOut),
+    "",
+  ].join("\n");
+}
+
+function sweepKnob(dirs) {
+  const { knob, values, minNight } = sweepSettings();
+  const model = modelFlag();
+  const rows = outcomes(dirs, model);
+  const sample = (r) => ({ ...r.sample, won: r.won });
+  const train = rows.filter((r) => r.night >= minNight).map(sample);
+  const held = rows.filter((r) => r.night < minNight).map(sample);
+  if (!train.length || !held.length)
+    throw new Error(
+      `no fights on both sides of night ${minNight}; run the fights first`,
+    );
+  const result = {
+    knob,
+    minNight,
+    model,
+    values,
+    trainFights: train.length,
+    heldOutFights: held.length,
+    train: fights.sweepKnob(train, model, knob, values),
+    heldOut: fights.sweepKnob(held, model, knob, values),
+  };
+  console.log(sweepMarkdown(result));
+  const out = flag("--out", "");
+  if (out) fs.writeFileSync(out, `${JSON.stringify(result, null, 1)}\n`);
 }
 
 /**
@@ -552,4 +657,5 @@ function tally(dirs) {
 if (command === "run") runFights();
 else if (command === "tally") tally(positional);
 else if (command === "report") report(positional);
+else if (command === "sweep") sweepKnob(positional);
 else runFit(positional);

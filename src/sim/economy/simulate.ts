@@ -67,6 +67,7 @@ import {
   pointsAvailable,
   talentAbilities,
   talentBonus,
+  talentRank,
   type TalentAbilities,
 } from "../../talents/talentLogic";
 import type { SaveTalents, TalentCatalog } from "../../talents/talentTypes";
@@ -105,7 +106,87 @@ export const STRATEGY_IDS = [
 ] as const;
 export type StrategyId = (typeof STRATEGY_IDS)[number];
 
-export const STRATEGY_LABELS: Record<StrategyId, string> = {
+/**
+ * Kairos sweep: one profile per axis of the build — spend plan, gear focus,
+ * spell bar and talent order — around the `kairos` profile below. Opt-in
+ * through `--strategy kairos-sweep`; the variants are not in `STRATEGY_IDS`,
+ * so `all` and the band roster keep the strategies they were fitted for.
+ */
+export const KAIROS_SWEEP_IDS = [
+  "kairos-walls",
+  "kairos-gear",
+  "kairos-investor",
+  "kairos-hybrid",
+  "kairos-reroll",
+  "kairos-saver",
+  "kairos-fort",
+  "kairos-frugal",
+  "kairos-ehp",
+  "kairos-spell",
+  "kairos-melee",
+  "kairos-sustain",
+  "kairos-adaptive",
+  "kairos-lookahead",
+  "kairos-fire",
+  "kairos-lightning",
+  "kairos-frostbolt",
+  "kairos-mixed",
+  "kairos-nobar",
+  "kairos-nobomb",
+  "kairos-spill-bone",
+  "kairos-spill-blade",
+  "kairos-after-bone",
+  "kairos-after-blade",
+  "kairos-blade-gear",
+  "kairos-blade-investor",
+  "kairos-blade-fort",
+  "kairos-blade-walls",
+  "kairos-blade-hybrid",
+  "kairos-blade-lookahead",
+  "kairos-blade-fire",
+  "kairos-blade-nobomb",
+  "kairos-bone-gear",
+  "kairos-bone-investor",
+] as const;
+export type KairosSweepId = (typeof KAIROS_SWEEP_IDS)[number];
+
+/**
+ * Tree-order sweep: Blade first and Bone Choir first, each followed by every
+ * other tree, so the Kairos result ("a second tree first, Kairos with what is
+ * left") can be checked against the same order with a different second tree.
+ * Opt-in through `--strategy order-sweep`, like the Kairos sweep.
+ */
+export const ORDER_SWEEP_IDS = [
+  "order-blade-kairos",
+  "order-blade-bone",
+  "order-blade-destruction",
+  "order-blade-wager",
+  "order-blade-survivor",
+  "order-blade-defender",
+  "order-bone-kairos",
+  "order-bone-blade",
+  "order-bone-destruction",
+  "order-bone-wager",
+  "order-bone-survivor",
+  "order-bone-defender",
+  "order-blade-kairos-investor",
+  "order-blade-bone-investor",
+  "order-blade-destruction-investor",
+  "order-blade-wager-investor",
+  "order-blade-survivor-investor",
+  "order-blade-defender-investor",
+  "order-bone-kairos-investor",
+  "order-bone-blade-investor",
+  "order-bone-destruction-investor",
+  "order-bone-wager-investor",
+  "order-bone-survivor-investor",
+  "order-bone-defender-investor",
+] as const;
+export type OrderSweepId = (typeof ORDER_SWEEP_IDS)[number];
+/** A strategy a run can play: a roster strategy, or an opt-in sweep variant. */
+export type AnyStrategyId = StrategyId | KairosSweepId | OrderSweepId;
+
+export const STRATEGY_LABELS: Record<AnyStrategyId, string> = {
   "walls-first": "Walls first, then gear; spare gold into shop upgrades",
   "gear-first": "Gear first, then walls; spare gold into shop upgrades",
   balanced:
@@ -146,6 +227,66 @@ export const STRATEGY_LABELS: Record<StrategyId, string> = {
     "Walls to level 5, then best-per-gold, then shop levels and trader rerolls",
   fortifier:
     "Balanced, plus the Yard and best-per-gold structures (35% of gold from night 3)",
+  "kairos-walls": "Kairos: walls first, then gear, frost bar, bombs",
+  "kairos-gear": "Kairos: gear first, then walls, frost bar, bombs",
+  "kairos-investor": "Kairos: shop levels first, then balanced",
+  "kairos-hybrid": "Kairos: walls to 5, best per gold, shops and rerolls",
+  "kairos-reroll": "Kairos: trader rerolls (≤3/day) on top of balanced",
+  "kairos-saver": "Kairos: rare-or-better gear only, hoards for quality",
+  "kairos-fort": "Kairos: balanced plus Yard and structures (35% of gold)",
+  "kairos-frugal": "Kairos: never buys (drops only), talents still learned",
+  "kairos-ehp": "Kairos: gear scored by effective HP",
+  "kairos-spell": "Kairos: gear scored by spell DPS",
+  "kairos-melee": "Kairos: gear scored by melee DPS",
+  "kairos-sustain": "Kairos: gear scored by lifesteal",
+  "kairos-adaptive": "Kairos: gear chases whichever ratio is behind",
+  "kairos-lookahead": "Kairos: scores upgrades on this night and the next",
+  "kairos-fire": "Kairos: fire/blast bar instead of frost",
+  "kairos-lightning": "Kairos: lightning bar instead of frost",
+  "kairos-frostbolt": "Kairos: frost bar with an ice-bolt filler (no blizzard)",
+  "kairos-mixed": "Kairos: frost control plus fire novas on one bar",
+  "kairos-nobar": "Kairos: starting spell bar (no frost bar)",
+  "kairos-nobomb": "Kairos: frost bar, no bombs carried",
+  "kairos-spill-bone": "Kairos first, then Bone Choir",
+  "kairos-spill-blade": "Kairos first, then Blade",
+  "kairos-after-bone": "Bone Choir first, then Kairos",
+  "kairos-after-blade": "Blade first, then Kairos",
+  "kairos-blade-gear": "Blade then Kairos, gear first",
+  "kairos-blade-investor": "Blade then Kairos, shop levels first",
+  "kairos-blade-fort": "Blade then Kairos, plus structures",
+  "kairos-blade-walls": "Blade then Kairos, walls first",
+  "kairos-blade-hybrid": "Blade then Kairos, hybrid spending",
+  "kairos-blade-lookahead": "Blade then Kairos, looks one night ahead",
+  "kairos-blade-fire": "Blade then Kairos on the fire bar",
+  "kairos-blade-nobomb": "Blade then Kairos, no bombs carried",
+  "kairos-bone-gear": "Bone Choir then Kairos, gear first",
+  "kairos-bone-investor": "Bone Choir then Kairos, shop levels first",
+  "order-blade-kairos": "Blade then Kairos (frost bar, bombs)",
+  "order-bone-kairos": "Bone Choir then Kairos (frost bar, bombs)",
+  "order-blade-bone": "Blade then Bone Choir (frost bar)",
+  "order-blade-destruction": "Blade then Destruction (fire bar, bombs)",
+  "order-blade-wager": "Blade then Wager",
+  "order-blade-survivor": "Blade then Survivor",
+  "order-blade-defender": "Blade then Defender",
+  "order-bone-blade": "Bone Choir then Blade (frost bar)",
+  "order-bone-destruction": "Bone Choir then Destruction (fire bar, bombs)",
+  "order-bone-wager": "Bone Choir then Wager (frost bar)",
+  "order-bone-survivor": "Bone Choir then Survivor (frost bar)",
+  "order-bone-defender": "Bone Choir then Defender (frost bar)",
+  "order-blade-kairos-investor": "Blade then Kairos, shop levels first",
+  "order-bone-kairos-investor": "Bone Choir then Kairos, shop levels first",
+  "order-blade-bone-investor": "Blade then Bone Choir, shop levels first",
+  "order-blade-destruction-investor":
+    "Blade then Destruction, shop levels first",
+  "order-blade-wager-investor": "Blade then Wager, shop levels first",
+  "order-blade-survivor-investor": "Blade then Survivor, shop levels first",
+  "order-blade-defender-investor": "Blade then Defender, shop levels first",
+  "order-bone-blade-investor": "Bone Choir then Blade, shop levels first",
+  "order-bone-destruction-investor":
+    "Bone Choir then Destruction, shop levels first",
+  "order-bone-wager-investor": "Bone Choir then Wager, shop levels first",
+  "order-bone-survivor-investor": "Bone Choir then Survivor, shop levels first",
+  "order-bone-defender-investor": "Bone Choir then Defender, shop levels first",
 };
 
 type SpendPlan =
@@ -169,6 +310,12 @@ type Profile = {
    * first branch with one); unset = best-scoring node anywhere in the tree.
    */
   talentBranches?: string[];
+  /**
+   * Cap each listed tree at the catalog's `treeCap` before the next branch
+   * gets a point, and stop when they are all full. Without it a first tree
+   * with open nodes absorbs every point, so the branch order never matters.
+   */
+  talentTreeCap?: boolean;
   /** Only buy gear at or above this rarity (a saver hoards for quality). */
   minRarity?: RarityId;
   /** Weigh the next N nights' difficulty as well as the coming one. */
@@ -213,6 +360,34 @@ const FROST_BAR: readonly SpellId[] = [
   "blizzard",
 ];
 
+/** Fire bar for the Kairos sweep: the area blasts, with the fire-bolt filler. */
+const FIRE_BAR: readonly SpellId[] = [
+  "cone_of_fire",
+  "flamestrike",
+  "combustion",
+  "arc_bomb",
+  "fire_nova",
+  "fire_bolt",
+];
+
+/** Frost control with an ice-bolt filler: single-target chip instead of blizzard. */
+const FROST_BOLT_BAR: readonly SpellId[] = [
+  "frost_nova",
+  "deep_freeze",
+  "cone_of_cold",
+  "ice_bolt",
+];
+
+/** Mixed bar: frost control beside the fire novas and fire-bolt filler. */
+const MIXED_BAR: readonly SpellId[] = [
+  "fire_nova",
+  "frost_nova",
+  "deep_freeze",
+  "cone_of_cold",
+  "flamestrike",
+  "fire_bolt",
+];
+
 /**
  * Lightning bar: chain lightning for packs, lightning bolt on cooldown and
  * fire bolt as the filler (the catalog has no lightning filler).
@@ -244,7 +419,7 @@ export function profileBarSlots(
   return autoCastOrder(fits);
 }
 
-const PROFILES: Record<StrategyId, Profile> = {
+const BASE_PROFILES: Record<StrategyId, Profile> = {
   "walls-first": { plan: "walls-first", spareToShops: true },
   "gear-first": { plan: "gear-first", spareToShops: true },
   balanced: { plan: "balanced", spareToShops: true },
@@ -366,6 +541,229 @@ const PROFILES: Record<StrategyId, Profile> = {
   fortifier: { plan: "balanced", spareToShops: true, fortifyShare: 0.35 },
 };
 
+/** The kairos profile every sweep variant starts from and deviates from in one field. */
+const KAIROS_BASE: Profile = {
+  plan: "balanced",
+  spareToShops: true,
+  talentBranches: ["kairos"],
+  bar: FROST_BAR,
+  fillBombs: true,
+};
+
+/** Blade first, then Kairos with what is left (the sweep's best order). */
+const KAIROS_BLADE: Profile = {
+  ...KAIROS_BASE,
+  talentBranches: ["blade", "kairos"],
+};
+
+/** Bone Choir first, then Kairos. */
+const KAIROS_BONE: Profile = {
+  ...KAIROS_BASE,
+  talentBranches: ["bonechoir", "kairos"],
+};
+
+/**
+ * Kairos sweep variants: each changes one axis of the kairos build so a single
+ * run says whether the problem is the spend plan, the gear picks, the bar or
+ * the talent order (see `--strategy kairos-sweep`).
+ */
+const SWEEP_PROFILES: Record<KairosSweepId, Profile> = {
+  // Spend plan.
+  "kairos-walls": { ...KAIROS_BASE, plan: "walls-first" },
+  "kairos-gear": { ...KAIROS_BASE, plan: "gear-first" },
+  "kairos-investor": { ...KAIROS_BASE, plan: "investor" },
+  "kairos-hybrid": { ...KAIROS_BASE, plan: "hybrid" },
+  "kairos-reroll": { ...KAIROS_BASE, plan: "reroller" },
+  "kairos-saver": { ...KAIROS_BASE, minRarity: "rare" },
+  "kairos-fort": { ...KAIROS_BASE, fortifyShare: 0.35 },
+  "kairos-frugal": { ...KAIROS_BASE, plan: "none", spareToShops: false },
+  // Gear focus: what the picker chases while the plan stays balanced.
+  "kairos-ehp": { ...KAIROS_BASE, focus: (p) => p.ehp },
+  "kairos-spell": { ...KAIROS_BASE, focus: (p) => p.spellDps * p.critMult },
+  "kairos-melee": { ...KAIROS_BASE, focus: (p) => p.meleeDps },
+  "kairos-sustain": { ...KAIROS_BASE, focus: (p) => 1 + p.lifestealPct / 10 },
+  "kairos-adaptive": {
+    ...KAIROS_BASE,
+    focus: (p, pressure) =>
+      pressure.defenceRatio < pressure.offenceRatio ? p.ehp : p.offenceDps,
+  },
+  "kairos-lookahead": { ...KAIROS_BASE, lookahead: 1 },
+  // Spell bar: the same tree on other elements, and the frost spells with a
+  // different filler.
+  "kairos-fire": { ...KAIROS_BASE, bar: FIRE_BAR },
+  "kairos-lightning": { ...KAIROS_BASE, bar: LIGHTNING_BAR },
+  "kairos-frostbolt": { ...KAIROS_BASE, bar: FROST_BOLT_BAR },
+  "kairos-mixed": { ...KAIROS_BASE, bar: MIXED_BAR },
+  "kairos-nobar": {
+    plan: "balanced",
+    spareToShops: true,
+    talentBranches: ["kairos"],
+    fillBombs: true,
+  },
+  "kairos-nobomb": { ...KAIROS_BASE, fillBombs: false },
+  // Talent order: Kairos first then spilling elsewhere, or the other tree
+  // first and Kairos with whatever is left.
+  "kairos-spill-bone": {
+    ...KAIROS_BASE,
+    talentBranches: ["kairos", "bonechoir"],
+  },
+  "kairos-spill-blade": {
+    ...KAIROS_BASE,
+    talentBranches: ["kairos", "blade"],
+  },
+  "kairos-after-bone": {
+    ...KAIROS_BASE,
+    talentBranches: ["bonechoir", "kairos"],
+  },
+  "kairos-after-blade": {
+    ...KAIROS_BASE,
+    talentBranches: ["blade", "kairos"],
+  },
+  // Second round: the two levers that worked (another tree first, and a spend
+  // plan that turns gold into power) combined, to find the ceiling.
+  "kairos-blade-gear": { ...KAIROS_BLADE, plan: "gear-first" },
+  "kairos-blade-investor": { ...KAIROS_BLADE, plan: "investor" },
+  "kairos-blade-fort": { ...KAIROS_BLADE, fortifyShare: 0.35 },
+  "kairos-blade-walls": { ...KAIROS_BLADE, plan: "walls-first" },
+  "kairos-blade-hybrid": { ...KAIROS_BLADE, plan: "hybrid" },
+  "kairos-blade-lookahead": { ...KAIROS_BLADE, lookahead: 1 },
+  "kairos-blade-fire": { ...KAIROS_BLADE, bar: FIRE_BAR },
+  "kairos-blade-nobomb": { ...KAIROS_BLADE, fillBombs: false },
+  "kairos-bone-gear": { ...KAIROS_BONE, plan: "gear-first" },
+  "kairos-bone-investor": { ...KAIROS_BONE, plan: "investor" },
+};
+
+/** Blade first: weapon-only tree, so no bar of its own. */
+const ORDER_BLADE: Profile = {
+  plan: "balanced",
+  spareToShops: true,
+  talentBranches: ["blade"],
+};
+
+/** Bone Choir first: a frost bar so the tree's spell power has something to price. */
+const ORDER_BONE: Profile = {
+  plan: "balanced",
+  spareToShops: true,
+  talentBranches: ["bonechoir"],
+  bar: FROST_BAR,
+};
+
+/** A base build with `branches` spent in order (first tree first). */
+const orderVariant = (
+  base: Profile,
+  branches: string[],
+  extra: Partial<Profile> = {},
+): Profile => ({
+  ...base,
+  ...extra,
+  talentTreeCap: true,
+  talentBranches: branches,
+});
+
+/**
+ * Tree-order variants: Blade first and Bone Choir first, each followed by every
+ * other tree, with the second tree's kit (frost bar for Bone Choir, the fire /
+ * blast bar and bombs for Destruction). Each pair runs on balanced spending and
+ * again on shop levels first, the spend plan the Kairos sweep found best.
+ */
+const ORDER_PROFILES: Record<OrderSweepId, Profile> = {
+  "order-blade-kairos": orderVariant(ORDER_BLADE, ["blade", "kairos"], {
+    bar: FROST_BAR,
+    fillBombs: true,
+  }),
+  "order-bone-kairos": orderVariant(ORDER_BONE, ["bonechoir", "kairos"], {
+    fillBombs: true,
+  }),
+  "order-blade-bone": orderVariant(ORDER_BLADE, ["blade", "bonechoir"], {
+    bar: FROST_BAR,
+  }),
+  "order-blade-destruction": orderVariant(
+    ORDER_BLADE,
+    ["blade", "destruction"],
+    { bar: DESTRUCTION_BAR, fillBombs: true },
+  ),
+  "order-blade-wager": orderVariant(ORDER_BLADE, ["blade", "wager"]),
+  "order-blade-survivor": orderVariant(ORDER_BLADE, ["blade", "survivor"]),
+  "order-blade-defender": orderVariant(ORDER_BLADE, ["blade", "defender"]),
+  "order-bone-blade": orderVariant(ORDER_BONE, ["bonechoir", "blade"]),
+  "order-bone-destruction": orderVariant(
+    ORDER_BONE,
+    ["bonechoir", "destruction"],
+    { bar: DESTRUCTION_BAR, fillBombs: true },
+  ),
+  "order-bone-wager": orderVariant(ORDER_BONE, ["bonechoir", "wager"]),
+  "order-bone-survivor": orderVariant(ORDER_BONE, ["bonechoir", "survivor"]),
+  "order-bone-defender": orderVariant(ORDER_BONE, ["bonechoir", "defender"]),
+  "order-blade-kairos-investor": orderVariant(
+    ORDER_BLADE,
+    ["blade", "kairos"],
+    { plan: "investor", bar: FROST_BAR, fillBombs: true },
+  ),
+  "order-bone-kairos-investor": orderVariant(
+    ORDER_BONE,
+    ["bonechoir", "kairos"],
+    { plan: "investor", fillBombs: true },
+  ),
+  "order-blade-bone-investor": orderVariant(
+    ORDER_BLADE,
+    ["blade", "bonechoir"],
+    { plan: "investor", bar: FROST_BAR },
+  ),
+  "order-blade-destruction-investor": orderVariant(
+    ORDER_BLADE,
+    ["blade", "destruction"],
+    { plan: "investor", bar: DESTRUCTION_BAR, fillBombs: true },
+  ),
+  "order-blade-wager-investor": orderVariant(ORDER_BLADE, ["blade", "wager"], {
+    plan: "investor",
+  }),
+  "order-blade-survivor-investor": orderVariant(
+    ORDER_BLADE,
+    ["blade", "survivor"],
+    { plan: "investor" },
+  ),
+  "order-blade-defender-investor": orderVariant(
+    ORDER_BLADE,
+    ["blade", "defender"],
+    { plan: "investor" },
+  ),
+  "order-bone-blade-investor": orderVariant(
+    ORDER_BONE,
+    ["bonechoir", "blade"],
+    {
+      plan: "investor",
+    },
+  ),
+  "order-bone-destruction-investor": orderVariant(
+    ORDER_BONE,
+    ["bonechoir", "destruction"],
+    { plan: "investor", bar: DESTRUCTION_BAR, fillBombs: true },
+  ),
+  "order-bone-wager-investor": orderVariant(
+    ORDER_BONE,
+    ["bonechoir", "wager"],
+    {
+      plan: "investor",
+    },
+  ),
+  "order-bone-survivor-investor": orderVariant(
+    ORDER_BONE,
+    ["bonechoir", "survivor"],
+    { plan: "investor" },
+  ),
+  "order-bone-defender-investor": orderVariant(
+    ORDER_BONE,
+    ["bonechoir", "defender"],
+    { plan: "investor" },
+  ),
+};
+
+const PROFILES: Record<AnyStrategyId, Profile> = {
+  ...BASE_PROFILES,
+  ...SWEEP_PROFILES,
+  ...ORDER_PROFILES,
+};
+
 /** Night each Yard level is bought at the earliest (level 1 is `yardUnlockNight`). */
 const YARD_LEVEL_NIGHTS = [0, 6, 11];
 
@@ -441,7 +839,7 @@ export function nightStreams(
 export type WinModel = "power" | "fixed";
 
 export type SimOptions = {
-  strategy: StrategyId;
+  strategy: AnyStrategyId;
   winModel: WinModel;
   /** Win chance per night for `fixed`. */
   winRate: number;
@@ -792,10 +1190,21 @@ class Run {
       tree.trees
         .filter((t) => treeId === undefined || t.id === treeId)
         .flatMap((t) => t.nodes.map((n) => n.id));
+    const spentIn = (treeId: string) =>
+      tree.trees
+        .filter((tr) => tr.id === treeId)
+        .flatMap((tr) => tr.nodes)
+        .reduce((n, node) => n + talentRank(t, node.id), 0);
+    const cap = this.profile.talentTreeCap ? tree.config.treeCap : null;
     for (const branchId of this.profile.talentBranches ?? []) {
       const ids = open(idsIn(branchId));
-      if (ids.length) return ids;
+      if (!ids.length) continue;
+      if (cap !== null && spentIn(branchId) >= cap) continue;
+      return ids;
     }
+    // A tree-capped profile stops when every named tree is full; the core-tree
+    // fallback below is only for profiles that never named a branch.
+    if (cap !== null) return [];
     // A profile with no branch of its own spends in the core trees only. The
     // experimental trees (Kairos, Wager, Survivor) are opt-in through
     // `talentBranches`, so the generic profiles keep measuring the builds they
