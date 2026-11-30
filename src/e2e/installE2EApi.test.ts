@@ -300,6 +300,18 @@ describe("buildApi", () => {
     vi.useRealTimers();
   });
 
+  it("no-ops the fortify and structure hooks when those scenes are down", () => {
+    const game = makeGame({ defenseActive: false, townActive: false });
+    const api = buildApi(game as never);
+    expect(api.fortifyState()).toBeNull();
+    api.fortifyTapTile(1, 2);
+    api.fortifyArm(null);
+    api.fortifyHoverTile(1, 2);
+    expect(api.fortifySandbox()).toBeNull();
+    expect(api.damageDefenseStructure("1", 5)).toBe(false);
+    expect(api.defenseStructureStates()).toEqual([]);
+  });
+
   it("uses idle / empty fallbacks when Defense is inactive", async () => {
     const game = makeGame({ defenseActive: false, townActive: false });
     const api = buildApi(game as never);

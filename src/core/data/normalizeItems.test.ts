@@ -18,6 +18,24 @@ function withPatch(patch: (raw: LooseJson) => void): Record<string, unknown> {
 }
 
 describe("normalizeItems", () => {
+  it("keeps the subtype tags an authored trait requires", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.traits = {
+          sharpened: {
+            label: "Sharpened",
+            weight: 1,
+            effects: { requiresSubtypeTags: ["weapon", "blade"] },
+          },
+        };
+      }),
+    );
+    expect(c.traits.sharpened!.effects.requiresSubtypeTags).toEqual([
+      "weapon",
+      "blade",
+    ]);
+  });
+
   it("parses rarities, bases, weapon profiles, affixes and uniques", () => {
     const c = normalizeItems(gearFixtureRaw());
     expect(c.armourHalfReductionAt).toBe(60);
@@ -43,6 +61,226 @@ describe("normalizeItems", () => {
     });
     expect(c.affixes.of_jolt!.effect).toEqual({ proc: "stun", chancePct: 100 });
     expect(c.uniques.flamebrand!.procs[0]!.kind).toBe("dot");
+  });
+
+  it("resolves every base's subtype from the row or its style", () => {
+    const c = normalizeItems(gearFixtureRaw());
+    expect(c.bases.blade!.subtype).toBe("sword");
+    expect(c.bases.bow!.subtype).toBe("bow");
+    expect(c.bases.cap!.subtype).toBe("leather");
+    // Jewellery has no subtype.
+    expect(c.bases.band!.subtype).toBeUndefined();
+    expect(c.subtypes.spear!.label).toBe("Spear");
+    expect(c.subtypes.spear!.family).toBe("spear");
+  });
+
+  it("rejects a missing, unknown or mismatched subtype", () => {
+    const missing = () =>
+      normalizeItems(
+        withPatch((r) => {
+          delete r.bases.cap.subtype;
+        }),
+      );
+    const unknown = () =>
+      normalizeItems(
+        withPatch((r) => {
+          r.bases.cap.subtype = "katana";
+        }),
+      );
+    const mismatched = () =>
+      normalizeItems(
+        withPatch((r) => {
+          r.bases.cap.subtype = "sword";
+        }),
+      );
+    expect(missing).toThrow(ConfigLoadError);
+    expect(unknown).toThrow(ConfigLoadError);
+    expect(mismatched).toThrow(ConfigLoadError);
+  });
+
+  it("parses affix families and rejects a dangling one", () => {
+    const withFamily = withPatch((r) => {
+      r.families = {
+        frost: {
+          label: "Frostbound",
+          bonuses: [{ pieces: 2, modifiers: [{ stat: "armour", value: 5 }] }],
+        },
+      };
+      (r.affixes as Record<string, Record<string, unknown>>).tough!.family =
+        "frost";
+    });
+    const c = normalizeItems(withFamily);
+    expect(c.families.frost!.label).toBe("Frostbound");
+    expect(c.families.frost!.bonuses[0]!.pieces).toBe(2);
+    expect(c.affixes.tough!.family).toBe("frost");
+
+    const dangling = withPatch((r) => {
+      (r.affixes as Record<string, Record<string, unknown>>).tough!.family =
+        "ghost";
+    });
+    expect(() => normalizeItems(dangling)).toThrow(ConfigLoadError);
+  });
+
+  it("validates authored set membership both ways", () => {
+    const dangling = withPatch((r) => {
+      r.sets = {
+        north: { name: "Wall of the North", members: ["ghost"], bonuses: [] },
+      };
+    });
+    expect(() => normalizeItems(dangling)).toThrow(ConfigLoadError);
+  });
+
+  it("parses affix pools, triggers and mechanic effects", () => {
+    const c = normalizeItems(
+      withPatch((r) => {
+        r.generation.pools = {
+          mechanic: {
+            weightMulByRarity: { magic: 0.5, epic: 1.3 },
+            maxPerItemByRarity: { rare: 1 },
+          },
+        };
+        r.affixes.thorny = {
+          label: "Thorny",
+          position: "prefix",
+          types: ["helm"],
+          weight: 4,
+          pool: "mechanic",
+          effect: { mechanic: "thorns" },
+          tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+        };
+        r.affixes.of_harvest = {
+          label: "of Harvest",
+          position: "suffix",
+          types: ["helm"],
+          weight: 4,
+          pool: "mechanic",
+          trigger: "kill",
+          effect: { mechanic: "killHeal" },
+          tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+        };
+        r.affixes.executioner = {
+          label: "Executioner",
+          position: "prefix",
+          types: ["helm"],
+          weight: 4,
+          effect: { mechanic: { kind: "execute", belowPct: 30 } },
+          tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+        };
+      }),
+    );
+    // Omitted pool / trigger keep their hit-path defaults.
+    expect(c.affixes.tough!.pool).toBe("stat");
+    expect(c.affixes.tough!.trigger).toBe("hit");
+    expect(c.affixes.thorny!.effect).toEqual({ mechanic: { kind: "thorns" } });
+    expect(c.affixes.of_harvest!.trigger).toBe("kill");
+    expect(c.affixes.of_harvest!.effect).toEqual({
+      mechanic: { kind: "killHeal" },
+    });
+    expect(c.affixes.executioner!.effect).toEqual({
+      mechanic: { kind: "execute", belowPct: 30 },
+    });
+    expect(c.generation.pools.mechanic!.weightMulByRarity).toEqual({
+      magic: 0.5,
+      epic: 1.3,
+    });
+    expect(c.generation.pools.mechanic!.maxPerItemByRarity).toEqual({
+      rare: 1,
+    });
+  });
+
+  it("parses a condition on a mechanic row", () => {
+    const c = normalizeItems(
+      withPatch((r) => {
+        r.affixes.desperate = {
+          label: "Desperate",
+          position: "prefix",
+          types: ["helm"],
+          weight: 3,
+          pool: "mechanic",
+          effect: {
+            mechanic: {
+              kind: "conditionDamage",
+              condition: { kind: "belowHpPct", pct: 30 },
+            },
+          },
+          tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+        };
+        r.uniques.warden_idol.mechanics = [
+          {
+            kind: "conditionDamage",
+            condition: { kind: "nearWall" },
+            damagePct: 12,
+          },
+        ];
+      }),
+    );
+    expect(c.affixes.desperate!.effect).toEqual({
+      mechanic: {
+        kind: "conditionDamage",
+        condition: { kind: "belowHpPct", pct: 30 },
+      },
+    });
+    expect(c.uniques.warden_idol!.mechanics).toEqual([
+      {
+        kind: "conditionDamage",
+        condition: { kind: "nearWall" },
+        damagePct: 12,
+      },
+    ]);
+  });
+
+  it("rejects an unknown condition kind", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((r) => {
+          r.affixes.desperate = {
+            label: "Desperate",
+            position: "prefix",
+            types: ["helm"],
+            weight: 3,
+            effect: {
+              mechanic: {
+                kind: "conditionDamage",
+                condition: { kind: "whileTired" },
+              },
+            },
+            tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+          };
+        }),
+      ),
+    ).toThrow(ConfigLoadError);
+  });
+
+  it("rejects a trigger that does not match its mechanic", () => {
+    const killHealOnHit = () =>
+      normalizeItems(
+        withPatch((r) => {
+          r.affixes.of_harvest = {
+            label: "of Harvest",
+            position: "suffix",
+            types: ["helm"],
+            weight: 1,
+            effect: { mechanic: "killHeal" },
+            tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+          };
+        }),
+      );
+    const thornsOnKill = () =>
+      normalizeItems(
+        withPatch((r) => {
+          r.affixes.thorny = {
+            label: "Thorny",
+            position: "suffix",
+            types: ["helm"],
+            weight: 1,
+            trigger: "kill",
+            effect: { mechanic: "thorns" },
+            tiers: [{ minItemLevel: 1, min: 1, max: 2 }],
+          };
+        }),
+      );
+    expect(killHealOnHit).toThrow(ConfigLoadError);
+    expect(thornsOnKill).toThrow(ConfigLoadError);
   });
 
   it("defaults a missing unique note to empty and omits an unset tint", () => {

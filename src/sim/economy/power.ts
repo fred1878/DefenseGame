@@ -16,11 +16,17 @@ import type {
   SaveGear,
   StatBonus,
 } from "../../gear/gearTypes";
+import { conditionUptime } from "../../gear/affixConditions";
 import { SPELL_ECHO_CHANCE_CAP } from "../../gear/gearMechanics";
 import {
   emptyAbilities,
   type TalentAbilities,
 } from "../../talents/talentLogic";
+import {
+  COIN_REFRESH_MS,
+  coinHeadsPct,
+  coinTailsPct,
+} from "../../talents/talentCombat";
 import {
   armourReduction,
   effectivePlayerTuning,
@@ -182,6 +188,8 @@ export type PlayerPower = {
   critDamagePct: number;
   /** Expected damage multiplier from crits (1 = no crits). */
   critMult: number;
+  /** Crit events per second: weapon hits plus damaging casts on the bar. */
+  critEventsPerSec: number;
   /** Gear bomb damage / blast-radius multipliers (1 = none). */
   bombDamageMult: number;
   bombRadiusMult: number;
@@ -278,6 +286,12 @@ export function gearMechanicPower(
       }
       case "wallbond":
         out.damageMult *= 1 + (m.damagePct / 100) * model.nearWallShare;
+        break;
+      case "conditionDamage":
+        // Priced as magnitude × how often the condition holds: a below-30%
+        // row is worth its 15% uptime, not its face value.
+        out.damageMult *=
+          1 + (m.damagePct / 100) * conditionUptime(m.condition);
         break;
       case "momentum":
         out.attackSpeedPct += m.perStackPct * m.maxStacks * 0.5;
@@ -383,6 +397,27 @@ function crowdControlUptime(
   // Knockback is neither a slow nor a stun: the talents that strengthen those
   // do not touch it, so it is added last.
   return Math.min(1, slow + stun + control.knockback);
+}
+
+/**
+ * Expected crit chance after Loaded Dice repeats a failed roll and The
+ * Twenty-First guarantees one crit in every `hits` hits. Both raise the rate,
+ * never the damage of the crits themselves.
+ */
+function critChanceWithLuck(
+  chancePct: number,
+  reroll: { chancePct: number } | null,
+  sure: { hits: number } | null,
+): number {
+  const rerollShare = Math.min(1, Math.max(0, reroll?.chancePct ?? 0) / 100);
+  const afterReroll =
+    chancePct + (1 - chancePct / 100) * rerollShare * chancePct;
+  const hits = sure && sure.hits > 0 ? sure.hits : 0;
+  const afterSure =
+    hits > 0
+      ? afterReroll + (1 - afterReroll / 100) * (100 / hits)
+      : afterReroll;
+  return Math.min(100, afterSure);
 }
 
 const sector = (arcDeg: number, rangeWu: number) =>
@@ -534,6 +569,52 @@ function spellBarPower(
 }
 
 /**
+ * Expected crit chance and crit damage for a build, plus Sharp Edge's flat
+ * weapon DPS. Combustion banks one stack per hit that did not crit (expected
+ * (1 − c) / c); Oddsmaker rolls twice, so chance becomes 1 − (1 − c)² and its
+ * double-crit bonus is priced as extra crit damage. All In is priced at a
+ * quarter of its cap, the average of the ramp below half health.
+ */
+function critProfile(
+  abilities: TalentAbilities,
+  baseChancePct: number,
+  baseDamagePct: number,
+  ccUptime: number,
+  weaponCycleSec: number,
+): { chancePct: number; damagePct: number; weaponFlatDps: number } {
+  const critBase = Math.min(100, Math.max(0, baseChancePct));
+  const combustion = abilities.combustion;
+  const stacks = combustion
+    ? combustionStacks(critBase, combustion.critChancePct)
+    : 0;
+  const rolled = critChanceWithLuck(
+    critBase +
+      stacks * (combustion?.critChancePct ?? 0) +
+      abilities.critVsControlPct * ccUptime,
+    abilities.critReroll,
+    abilities.sureCrit,
+  );
+  const doubleCrit = abilities.doubleCrit;
+  const chancePct = doubleCrit ? 100 * (1 - (1 - rolled / 100) ** 2) : rolled;
+  const damagePct = Math.max(
+    0,
+    baseDamagePct +
+      stacks * (combustion?.critDamagePct ?? 0) +
+      (abilities.critDamageAtLowHp?.maxPct ?? 0) * 0.25 +
+      (doubleCrit?.bonusPct ?? 0) * (chancePct / 100),
+  );
+  const sharp = abilities.critWeaponDamage;
+  const flat = sharp
+    ? Math.floor(chancePct / Math.max(1, sharp.perCritPct)) * sharp.damage
+    : 0;
+  return {
+    chancePct,
+    damagePct,
+    weaponFlatDps: weaponCycleSec > 0 ? flat / weaponCycleSec : 0,
+  };
+}
+
+/**
  * Flurry and momentum as attack speed. Flurry ramps: a fight averages three
  * of its five stacks, so it is priced at 60% of the full bonus, on the melee
  * cycle only. Momentum needs a kill to start (50%) and applies to either
@@ -629,7 +710,7 @@ export function playerPower(
   const meleeBest = meleeDps >= rangedDps;
   const hitsPerSec = 1 / (meleeBest ? meleeCycle : rangedCycle);
   const procs = expectedProcs(stats, hitsPerSec);
-  const weaponDps = Math.max(meleeDps, rangedDps) + procs.dps;
+  let weaponDps = Math.max(meleeDps, rangedDps) + procs.dps;
   // Global cooldown reduction casts the bar proportionally more often.
   const cdCap = catalog.statCaps.spellCooldownPct ?? 100;
   const cdPct = Math.min(cdCap, Math.max(0, stats.flat.cooldownPct));
@@ -693,24 +774,16 @@ export function playerPower(
     hitsPerSec,
     model,
   );
-  // Crits: base + gear chance/damage, Combustion's stacks (one per hit that
-  // did not crit before the next crit) and Deep Shatter's chance against
-  // controlled targets. Expected stacks are (1 − c) / c.
-  const critBase = Math.min(100, Math.max(0, t.critChancePct));
-  const combustion = abilities.combustion;
-  const stacks = combustion
-    ? combustionStacks(critBase, combustion.critChancePct)
-    : 0;
-  const critChancePct = Math.min(
-    100,
-    critBase +
-      stacks * (combustion?.critChancePct ?? 0) +
-      abilities.critVsControlPct * ccUptime,
+  const crit = critProfile(
+    abilities,
+    t.critChancePct,
+    t.critDamagePct,
+    ccUptime,
+    meleeBest ? meleeCycle : rangedCycle,
   );
-  const critDamagePct = Math.max(
-    0,
-    t.critDamagePct + stacks * (combustion?.critDamagePct ?? 0),
-  );
+  const critChancePct = crit.chancePct;
+  const critDamagePct = crit.damagePct;
+  weaponDps += crit.weaponFlatDps;
   const critMult = 1 + (critChancePct / 100) * (critDamagePct / 100);
   const bombDamageMult = 1 + Math.max(0, stats.flat.bombDamagePct) / 100;
   const bombRadiusMult = 1 + Math.max(0, stats.flat.bombRadiusPct) / 100;
@@ -771,6 +844,7 @@ export function playerPower(
     critChancePct,
     critDamagePct,
     critMult,
+    critEventsPerSec,
     bombDamageMult,
     bombRadiusMult,
     bombKnockbackMult,
@@ -869,6 +943,43 @@ export function crowdTargets(
   return 1 + (alive - 1) * Math.min(1, areaWu2 / Math.max(1, spreadAreaWu2));
 }
 
+/** Most coin flips a second the refresh gate allows. */
+const COIN_FLIPS_PER_SEC = 1000 / COIN_REFRESH_MS;
+
+/**
+ * Expected damage multiplier from the Wager coin over one night. Every crit
+ * flips it, at most once per refresh gate; heads pays damage for `payoutMs`
+ * and tails cuts it for `penaltyMs`. Only one window is up at a time, so the
+ * window's expected multiplier is the heads share times its payout plus the
+ * tails share times its cut, blended with the share of the night no window is
+ * up. The heads payout and tails cut come from the talent runtime's own coin
+ * maths, so the sim and the fight price the same gamble.
+ */
+function coinMult(power: PlayerPower): number {
+  const coin = power.abilities.coin;
+  if (!coin) return 1;
+  const headsShare =
+    Math.min(100, coin.winChancePct + power.abilities.coinBiasPct) / 100;
+  const flipsPerSec = Math.min(
+    COIN_FLIPS_PER_SEC,
+    power.critEventsPerSec * (power.critChancePct / 100),
+  );
+  if (flipsPerSec <= 0) return 1;
+  const windowSec =
+    (headsShare * coin.payoutMs + (1 - headsShare) * coin.penaltyMs) / 1000;
+  const uptime = Math.min(1, flipsPerSec * windowSec);
+  const doubleMult = power.abilities.coinDoubleMult;
+  const payout =
+    coinHeadsPct(power.critChancePct, power.critDamagePct, doubleMult) / 100;
+  const cut =
+    coinTailsPct(power.critChancePct, power.critDamagePct, doubleMult) / 100;
+  // The House Always Wins hastes the swings that land while heads is up.
+  const hastePct = power.abilities.coinHeadsHaste?.attackSpeedPct ?? 0;
+  const headsMult = (1 + payout) * (1 + hastePct / 100);
+  const up = headsShare * headsMult + (1 - headsShare) * Math.max(0, 1 - cut);
+  return 1 + uptime * (up - 1);
+}
+
 /** Compare player power and wall HP to a night's enemy totals. */
 export function nightPressure(
   power: PlayerPower,
@@ -879,6 +990,8 @@ export function nightPressure(
 ): NightPressure {
   const fightSec = night.spawnSpanSec + model.graceSec;
   const requiredDps = night.totalHp / fightSec;
+  // The Wager coin pays or cuts a share of the night's damage.
+  const coin = coinMult(power);
   const count = Math.max(1, night.enemyCount);
   // Stolen Frame throws an ignored hit back at its attacker, scaled by spell
   // power. One hit taken per enemy is the floor, like flat mitigation below.
@@ -961,6 +1074,7 @@ export function nightPressure(
       dps:
         (weaponHit * wt + spells + bonus + bombs) *
           power.critMult *
+          coin *
           power.damageVsControlMult *
           power.gear.damageMult +
         reflectedDps +

@@ -113,6 +113,19 @@ describe("talentAbilities", () => {
       slowTrail: null,
       slowStrength: null,
       lineStun: null,
+      critReroll: null,
+      coin: null,
+      coinBiasPct: 0,
+      coinDoubleMult: 1,
+      coinGold: 0,
+      coinHeadsHaste: null,
+      sureCrit: null,
+      critWeaponDamage: null,
+      snakeEyes: false,
+      luckySeven: null,
+      critDamageAtLowHp: null,
+      doubleCrit: null,
+      fateRoll: null,
     });
   });
 

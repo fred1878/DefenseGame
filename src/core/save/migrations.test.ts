@@ -60,6 +60,27 @@ describe("save migrations", () => {
 
   it("handles a v1 save without a player block", () => {
     const r = migrateRawSave(1, { night: 2, gold: 3 });
-    expect(r.ok && r.save).toEqual({ night: 2, gold: 3 });
+    expect(r.ok && r.save).toEqual({ night: 2, gold: 3, learnedTraits: [] });
+  });
+
+  it("v2 → v3 adds item trait arrays and the learned-trait list", () => {
+    const r = migrateRawSave(2, saveV2.save);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.migratedFrom).toBe(2);
+    expect(r.save.learnedTraits).toEqual([]);
+    // The shipped v2 fixture has no gear, so check the item mapping directly.
+    const withItem = migrateRawSave(2, {
+      gear: {
+        items: [
+          { uid: 1, baseId: "x", itemLevel: 1, rarity: "magic", affixes: [] },
+        ],
+      },
+    });
+    expect(withItem.ok).toBe(true);
+    if (!withItem.ok) return;
+    const items = (withItem.save.gear as { items: { traits?: unknown }[] })
+      .items;
+    expect(items[0]!.traits).toEqual([]);
   });
 });

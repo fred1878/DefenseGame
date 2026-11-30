@@ -13,6 +13,7 @@ import {
 } from "./itemStats";
 import type {
   ActiveAbilityDef,
+  AffixCondition,
   EquipSlot,
   FlatStatId,
   GearCatalog,
@@ -51,7 +52,19 @@ export const FLAT_STAT_LABELS: Record<
   bombKnockbackPct: { label: "Bomb knockback", pct: true },
   blastDamagePct: { label: "Blast damage", pct: true },
   dotDamagePct: { label: "Damage over time", pct: true },
+  windupPct: { label: "Weapon windup", pct: true },
+  recoveryPct: { label: "Weapon recovery", pct: true },
+  knockbackPct: { label: "Knockback", pct: true },
+  projectileSpeedPct: { label: "Projectile speed", pct: true },
+  armourPct: { label: "Armour", pct: true },
 };
+
+/** Stats where a positive roll is a good thing but reads as a smaller number. */
+const REDUCED_STATS: ReadonlySet<FlatStatId> = new Set([
+  "cooldownPct",
+  "windupPct",
+  "recoveryPct",
+]);
 
 const TYPE_LABELS: Record<ItemType, string> = {
   meleeWeapon: "Melee weapon",
@@ -109,11 +122,9 @@ export function modifierLabel(m: StatModifier): string {
   if (m.stat === "spellCooldownPct") {
     return `${signed(-m.value)}% ${spellLabel(m.spell)} cooldown`;
   }
-  if (m.stat === "cooldownPct") {
-    return `${signed(-m.value)}% Spell cooldowns`;
-  }
   const meta = FLAT_STAT_LABELS[m.stat];
-  return `${signed(m.value)}${meta.pct ? "%" : ""} ${meta.label}`;
+  const shown = REDUCED_STATS.has(m.stat) ? -m.value : m.value;
+  return `${signed(shown)}${meta.pct ? "%" : ""} ${meta.label}`;
 }
 
 const seconds = (ms: number) => `${round2(ms / 1000)}s`;
@@ -196,6 +207,19 @@ export function itemTypeLabel(type: ItemType): string {
   return TYPE_LABELS[type];
 }
 
+/**
+ * What an item reads as: the weapon subtype alone ("Sword"), the subtype plus
+ * the armour slot ("Leather Helm") so armour keeps its body part, and the plain
+ * type for jewellery.
+ */
+export function baseTypeLabel(r: ResolvedItem): string {
+  if (!r.subtypeLabel) return itemTypeLabel(r.base.type);
+  const type = r.base.type;
+  if (type === "meleeWeapon" || type === "rangedWeapon") return r.subtypeLabel;
+  if (type === "ring" || type === "trinket") return itemTypeLabel(type);
+  return `${r.subtypeLabel} ${itemTypeLabel(type)}`;
+}
+
 /** One gear-mechanic line (thorns, aegis, flurry, …). */
 export function mechanicLabel(m: GearMechanic): string {
   switch (m.kind) {
@@ -218,6 +242,54 @@ export function mechanicLabel(m: GearMechanic): string {
       return `Near the wall (${round2(m.rangeWu)} wu): ${signed(m.damagePct)}% damage`;
     case "flurry":
       return `On ${m.weapon} hit: ${signed(m.perStackPct)}% attack speed, ${m.maxStacks} stacks, ${seconds(m.durationMs)}`;
+    case "killHeal":
+      return `On kill: heal ${round2(m.healPct)}% HP`;
+    case "killRefund":
+      return `On kill: ${seconds(m.ms)} off active cooldowns`;
+    case "conditionDamage":
+      return `${signed(m.damagePct)}% damage ${conditionLabel(m.condition)}`;
+  }
+}
+
+/** How a condition reads on an item line ("while below 30% HP"). */
+export function conditionLabel(c: AffixCondition): string {
+  switch (c.kind) {
+    case "belowHpPct":
+      return `while below ${round2(c.pct)}% HP`;
+    case "aboveHpPct":
+      return `while above ${round2(c.pct)}% HP`;
+    case "targetBelowHpPct":
+      return `against enemies below ${round2(c.pct)}% HP`;
+    case "nearWall":
+      return "while near the wall";
+    case "awayFromWall":
+      return "away from the wall";
+  }
+}
+
+/** Compact mechanic wording for shop cards and stat lines. */
+export function mechanicCardLabel(m: GearMechanic): string {
+  switch (m.kind) {
+    case "thorns":
+      return `${round2(m.flat)} dmg back`;
+    case "aegis":
+      return `Ignore ${m.charges ?? 1} hit${(m.charges ?? 1) === 1 ? "" : "s"}`;
+    case "spellEcho":
+      return `${round2(m.chancePct)}% casts repeat`;
+    case "execute":
+      return `${signed(m.bonusPct)}% below ${round2(m.belowPct)}% HP`;
+    case "momentum":
+      return `${signed(m.perStackPct)}% atk speed on kill`;
+    case "wallbond":
+      return `${signed(m.damagePct)}% near the wall`;
+    case "flurry":
+      return `${signed(m.perStackPct)}% atk speed on ${m.weapon} hit`;
+    case "killHeal":
+      return `${round2(m.healPct)}% HP on kill`;
+    case "killRefund":
+      return `${seconds(m.ms)} off cooldowns on kill`;
+    case "conditionDamage":
+      return `${signed(m.damagePct)}% damage ${conditionLabel(m.condition)}`;
   }
 }
 
@@ -238,14 +310,18 @@ export function displayItemLevel(r: ResolvedItem): number {
 /** Header + stat lines for the item detail box. */
 export function itemDetailLines(r: ResolvedItem): string[] {
   const lines = [
-    `${r.rarity.label} ${itemTypeLabel(r.base.type)} · item level ${displayItemLevel(r)}`,
+    `${r.rarity.label} ${baseTypeLabel(r)} · item level ${displayItemLevel(r)}`,
   ];
   const w = weaponLine(r);
   if (w) lines.push(w);
-  for (const m of r.modifiers) lines.push(modifierLabel(m));
+  if (r.implicit) lines.push(`Implicit: ${modifierLabel(r.implicit)}`);
+  for (const m of r.implicit ? r.modifiers.slice(1) : r.modifiers) {
+    lines.push(modifierLabel(m));
+  }
   for (const p of r.procs) lines.push(procLabel(p));
   for (const m of r.mechanics) lines.push(mechanicLabel(m));
   if (r.active) lines.push(activeAbilityLabel(r.active));
+  for (const t of r.traits) lines.push(`Trait: ${t.label}`);
   if (r.unique?.note) lines.push(`“${r.unique.note}”`);
   return lines;
 }

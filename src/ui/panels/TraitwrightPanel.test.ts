@@ -1,0 +1,115 @@
+import { describe, expect, it } from "vitest";
+import type { GearCatalog, ItemTraitDef } from "../../gear/gearTypes";
+import { owned, panelCatalog, panelSave } from "../../test/gearPanelFixture";
+import { openPanel } from "../../test/panelHarness";
+import { TRAITWRIGHT_TILES } from "../gearPanel/traitwrightPanelView";
+import { TraitwrightPanel } from "./TraitwrightPanel";
+
+const trait = (
+  id: string,
+  extra: Partial<ItemTraitDef> = {},
+): ItemTraitDef => ({
+  id,
+  label: id,
+  weight: 10,
+  minRarity: "magic",
+  stackable: true,
+  learnable: true,
+  pricePoints: 5,
+  effects: {},
+  ...extra,
+});
+
+const catalog: GearCatalog = {
+  ...panelCatalog,
+  traits: {
+    keen: trait("keen", {
+      label: "Keen",
+      pricePoints: 12,
+      effects: { modifiers: [{ stat: "critChancePct", value: 4 }] },
+    }),
+    runed: trait("runed", { label: "Runed", minRarity: "rare" }),
+    hollow: trait("hollow", {
+      label: "Hollow",
+      minRarity: "rare",
+      learnable: false,
+    }),
+  },
+};
+
+const withTrait = (uid: number) =>
+  owned(uid, "iron_sword", {
+    rarity: "rare",
+    itemLevel: 5,
+    traits: ["keen"],
+  });
+const plain = (uid: number) =>
+  owned(uid, "iron_sword", { rarity: "rare", itemLevel: 5 });
+
+function open(save = panelSave(1, 5000, [withTrait(1)])) {
+  return openPanel(
+    save,
+    (scene, get, change, dismiss) =>
+      new TraitwrightPanel(scene, get, change, dismiss, catalog),
+  );
+}
+
+describe("TraitwrightPanel", () => {
+  it("opens on the bag and shows the selected item's detail", () => {
+    const h = open();
+    expect(h.ids()).toEqual(expect.arrayContaining(["tw-close", "tw-item-0"]));
+    expect(h.texts().join("\n")).toMatch(/Pick a bag item/);
+
+    h.tap("tw-item-0");
+    expect(h.texts().join("\n")).toMatch(/Salvage/);
+  });
+
+  it("learns a trait by salvaging the item that carries it", () => {
+    const h = open();
+    h.tap("tw-item-0");
+    h.tap("tw-salvage");
+    expect(h.onChange).toHaveBeenCalledTimes(1);
+    expect(h.save().learnedTraits).toContain("keen");
+    expect(h.save().gear.items).toHaveLength(0);
+  });
+
+  it("imprints a learned trait onto another bag item for gold", () => {
+    const save = {
+      ...panelSave(1, 5000, [withTrait(1), plain(2)]),
+      learnedTraits: ["keen"],
+    };
+    const h = open(save);
+    h.tap("tw-item-1");
+    h.tap("tw-trait-keen");
+    expect(h.ids()).toContain("tw-imprint");
+    h.tap("tw-imprint");
+    expect(h.onChange).toHaveBeenCalled();
+    expect(h.save().gear.items.find((i) => i.uid === 2)?.traits).toContain(
+      "keen",
+    );
+    expect(h.save().gold).toBeLessThan(5000);
+  });
+
+  it("pages a long bag and clamps at both ends", () => {
+    const items = Array.from({ length: TRAITWRIGHT_TILES + 3 }, (_, i) =>
+      i < TRAITWRIGHT_TILES ? plain(i + 1) : withTrait(i + 1),
+    );
+    const h = open(panelSave(1, 5000, items));
+    expect(h.ids()).toContain("tw-next");
+    h.tap("tw-next");
+    expect(h.ids()).toContain("tw-prev");
+    h.tap("tw-prev");
+    h.tap("tw-next");
+    // The second page holds trait carriers, so salvage is offered there.
+    h.tap("tw-item-0");
+    expect(h.ids()).toContain("tw-salvage");
+  });
+
+  it("closes once and dismisses", () => {
+    const h = open();
+    h.tap("tw-close");
+    expect(h.onDismiss).toHaveBeenCalledTimes(1);
+    h.panel.destroy();
+    expect(h.onDismiss).toHaveBeenCalledTimes(1);
+  });
+});

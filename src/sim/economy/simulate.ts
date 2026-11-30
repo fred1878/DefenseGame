@@ -127,7 +127,7 @@ export const STRATEGY_LABELS: Record<StrategyId, string> = {
   blade: "Balanced, spending talent points in Blade (melee)",
   destruction:
     "Balanced, spending talent points in Destruction (fire and blasts)",
-  wager: "Balanced, spending talent points in Wager (crit chance and damage)",
+  wager: "Balanced, spending talent points in Wager (crits and the coin)",
   survivor:
     "Balanced, spending talent points in Survivor; gear picks favour effective HP",
   tank: "Balanced, but gear picks favour effective HP (armour, HP)",
@@ -315,7 +315,8 @@ const PROFILES: Record<StrategyId, Profile> = {
     // Detonate and Fuse Cutter pay only on carried bombs.
     fillBombs: true,
   },
-  // Wager is all crit chance / crit damage: scored by power ratio like blade.
+  // Wager is the crit tree: the coin flips on crits, so a crit-heavy build is
+  // what the tree is scored on.
   wager: {
     plan: "balanced",
     spareToShops: true,

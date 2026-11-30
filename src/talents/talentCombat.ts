@@ -1,6 +1,7 @@
 import type { Damageable } from "../combat/rules/DamageSystem";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setTalentHooks } from "../combat/rules/talentHooks";
+import { playerTuning } from "../config/player";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 
 /**
@@ -34,10 +35,27 @@ let movingSince = -1;
 let refusalUsed = false;
 /** Ward from a refused death; player hits are ignored until it ends. */
 let wardUntilMs = 0;
+/**
+ * Wager coin: the side that is up and when its window ends. One window only —
+ * the side that lands next replaces the other instead of stacking with it.
+ */
+let coinHeadsUp = false;
+let coinWindowUntil = 0;
+/** When the window may be replaced again (a crit inside the gap is no flip). */
+let coinRefreshAt = 0;
+/** Crit chance and crit damage of the crit that opened the window. */
+let coinCritChancePct = 0;
+let coinCritDamagePct = 0;
+/** Player hits whose crit was rolled (The Twenty-First counts them). */
+let critHits = 0;
+/** Player crits this night (Lucky 7 counts them). */
+let critCount = 0;
 /** Recent HP samples, oldest first (Rewind). */
 const hpHistory: Array<{ at: number; hp: number }> = [];
 /** Rewind samples HP this often; the window itself is the node's. */
 const HP_SAMPLE_MS = 250;
+/** The coin is re-flipped at most this often, so a crit burst is not a flip burst. */
+export const COIN_REFRESH_MS = 500;
 
 export type TalentControlStatus = {
   rooted: boolean;
@@ -59,6 +77,12 @@ export type TalentSceneHooks = {
     widthWu: number,
     lengthWu: number,
   ) => void;
+  /**
+   * The wager coin landed: heads pays, tails takes its cut (Wager).
+   * `jackpotGold` is the gold the flip banks for a won night (Jackpot, 0 on
+   * tails).
+   */
+  coinFlip: (heads: boolean, jackpotGold: number) => void;
 };
 
 let sceneHooks: TalentSceneHooks | null = null;
@@ -79,6 +103,11 @@ export function setTalentAbilities(next: TalentAbilities): void {
     critDamageBonusPct: critDamageBonus,
     onPlayerCrit: noteCrit,
     onPlayerNonCrit: noteNonCrit,
+    critRerollPct,
+    weaponFlatDamage,
+    incomingHitDamage,
+    negatePlayerHit,
+    doubleCritBonusPct,
     damageDealtMult: damageAgainstControlled,
     refuseLethal,
     onDeathRefused: deathRefused,
@@ -181,6 +210,13 @@ export function resetTalentCombat(): void {
   nowMs = 0;
   refusalUsed = false;
   wardUntilMs = 0;
+  coinHeadsUp = false;
+  coinWindowUntil = 0;
+  coinRefreshAt = 0;
+  coinCritChancePct = 0;
+  coinCritDamagePct = 0;
+  critHits = 0;
+  critCount = 0;
   hpHistory.length = 0;
 }
 
@@ -301,18 +337,76 @@ function isHardControlled(enemyId: string): boolean {
   return s !== null && (s.rooted || s.stunned);
 }
 
-function critChanceBonus(targetId: string): number {
+/** Combat crit chance from talent state alone (Combustion stacks). */
+function stackedCritChancePct(): number {
   const comb = abilities.combustion;
-  let bonus = comb ? nonCritStacks * comb.critChancePct : 0;
+  return comb ? nonCritStacks * comb.critChancePct : 0;
+}
+
+/** Combat crit damage from talent state alone (Combustion, All In). */
+function stackedCritDamagePct(): number {
+  const comb = abilities.combustion;
+  let bonus = comb ? nonCritStacks * comb.critDamagePct : 0;
+  // All In: nothing at half health, the full cap on the last hit point.
+  const allIn = abilities.critDamageAtLowHp;
+  const player = playerRef;
+  if (allIn && player && player.maxHp > 0) {
+    const missing = Math.min(1, Math.max(0, 1 - player.hp / player.maxHp));
+    bonus += allIn.maxPct * Math.min(1, Math.max(0, (missing - 0.5) / 0.5));
+  }
+  return bonus;
+}
+
+function critChanceBonus(targetId: string): number {
+  let bonus = stackedCritChancePct();
   if (abilities.critVsControlPct > 0 && isHardControlled(targetId)) {
     bonus += abilities.critVsControlPct;
+  }
+  // The Twenty-First: one hit in every `hits` is certain to crit.
+  const sure = abilities.sureCrit;
+  if (sure && sure.hits > 0) {
+    critHits += 1;
+    if (critHits % sure.hits === 0) bonus += 100;
   }
   return bonus;
 }
 
 function critDamageBonus(): number {
-  const comb = abilities.combustion;
-  return comb ? nonCritStacks * comb.critDamagePct : 0;
+  let bonus = stackedCritDamagePct();
+  // Lucky 7: the bonus is read before the crit is counted, so test the next.
+  const seven = abilities.luckySeven;
+  if (seven && (critCount + 1) % seven.every === 0) bonus += seven.pct;
+  return bonus;
+}
+
+/** Sharp Edge: flat weapon damage from the player's crit chance. */
+function weaponFlatDamage(critChancePct: number): number {
+  const sharp = abilities.critWeaponDamage;
+  if (!sharp || sharp.perCritPct <= 0) return 0;
+  return (
+    Math.floor(Math.max(0, critChancePct) / sharp.perCritPct) * sharp.damage
+  );
+}
+
+/** Fate's Favour: a crit on the defence halves the hit taken. */
+function incomingHitDamage(amount: number, critChancePct: number): number {
+  const fate = abilities.fateRoll;
+  if (!fate || Math.random() * 100 >= critChancePct) return amount;
+  return amount / 2;
+}
+
+/** Snake Eyes: an enemy crit rolls your crit chance; a crit takes no damage. */
+function negatePlayerHit(
+  critChancePct: number,
+  incomingCrit: boolean,
+): boolean {
+  if (!abilities.snakeEyes || !incomingCrit) return false;
+  return Math.random() * 100 < critChancePct;
+}
+
+/** Oddsmaker: the extra damage of a double crit (0 = no double-crit node). */
+function doubleCritBonusPct(): number {
+  return abilities.doubleCrit?.bonusPct ?? 0;
 }
 
 /** A hit that names a spell id (not a weapon swing, shot or gear proc). */
@@ -326,11 +420,18 @@ function isSpellSource(source?: string): boolean {
   );
 }
 
-function noteCrit(targetId: string, source?: string): void {
+function noteCrit(
+  targetId: string,
+  source?: string,
+  critChancePct = 0,
+  critDamagePct = 0,
+): void {
   if (abilities.combustion) nonCritStacks = 0;
   if (abilities.powderKeg) sceneHooks?.spawnKeg(targetId);
   const burn = abilities.spellCritBurn;
   if (burn && isSpellSource(source)) sceneHooks?.applyBurn(targetId, burn.dps);
+  critCount += 1;
+  flipWagerCoin(critChancePct, critDamagePct);
 }
 
 function noteNonCrit(): void {
@@ -339,12 +440,22 @@ function noteNonCrit(): void {
 
 function damageAgainstControlled(targetId: string): number {
   const pct = abilities.damageVsControlPct;
-  return pct > 0 && isControlled(targetId) ? 1 + pct / 100 : 1;
+  const control = pct > 0 && isControlled(targetId) ? 1 + pct / 100 : 1;
+  return control * coinDamageMult();
 }
 
-/** HP floor a lethal hit is refused at, or null when no charge is left. */
-function refuseLethal(): number | null {
+/**
+ * HP floor a lethal hit is refused at, or null when no charge is left.
+ * Fate's Favour has to roll a crit first; the unconditional refusals
+ * (Second Chance, Rewind) do not.
+ */
+function refuseLethal(critChancePct: number): number | null {
   if (refusalUsed) return null;
+  const fate = abilities.fateRoll;
+  if (fate && Math.random() * 100 < critChancePct) {
+    refusalUsed = true;
+    return 1;
+  }
   if (!abilities.rewind && !abilities.refuseDeath) return null;
   refusalUsed = true;
   return Math.max(1, abilities.refuseDeath?.hpFloor ?? 1);
@@ -355,6 +466,7 @@ function deathRefused(): void {
   const wardMs = Math.max(
     abilities.refuseDeath?.wardMs ?? 0,
     abilities.rewind?.wardMs ?? 0,
+    abilities.fateRoll?.wardMs ?? 0,
   );
   if (wardMs > 0) wardUntilMs = nowMs + wardMs;
   const rewind = abilities.rewind;
@@ -420,6 +532,128 @@ function lineStunOnHit(targetId: string): void {
   const line = abilities.lineStun;
   if (!line || Math.random() * 100 >= line.chancePct) return;
   sceneHooks?.stunLine(targetId, line.stunMs, line.widthWu, line.lengthWu);
+}
+
+/** Loaded Dice: the share of failed crit rolls that are taken again. */
+function critRerollPct(): number {
+  return abilities.critReroll?.chancePct ?? 0;
+}
+
+/**
+ * The heads bonus of one coin window: the build's own crit, crit chance × crit
+ * damage ÷ 50 (base 10% / +50% pays 10%), doubled by Double or Nothing. The cut
+ * on a lost flip is half of it, so the upside outweighs the downside.
+ */
+export function coinHeadsPct(
+  critChancePct: number,
+  critDamagePct: number,
+  doubleMult = 1,
+): number {
+  return (
+    ((Math.max(0, Math.min(100, critChancePct)) * Math.max(0, critDamagePct)) /
+      50) *
+    Math.max(0, doubleMult)
+  );
+}
+
+/** The cut a lost flip takes: half the heads bonus. */
+export function coinTailsPct(
+  critChancePct: number,
+  critDamagePct: number,
+  doubleMult = 1,
+): number {
+  return coinHeadsPct(critChancePct, critDamagePct, doubleMult) / 2;
+}
+
+/**
+ * Crit chance and crit damage the coin is priced on right now: the crit that
+ * opened the window with its own bonuses (Lucky 7, The Twenty-First), or the
+ * player's current stats when those have moved since (All In at low health,
+ * Combustion stacks, a gear swap) — whichever is higher. The window is read
+ * live, so a change re-prices it without waiting for another flip.
+ */
+function coinBasis(): { chancePct: number; damagePct: number } {
+  return {
+    chancePct: Math.max(
+      playerTuning().critChancePct + stackedCritChancePct(),
+      coinCritChancePct,
+    ),
+    damagePct: Math.max(
+      playerTuning().critDamagePct + stackedCritDamagePct(),
+      coinCritDamagePct,
+    ),
+  };
+}
+
+/** The coin's heads bonus as the window stands now. */
+function coinPayoutPct(): number {
+  const basis = coinBasis();
+  return coinHeadsPct(
+    basis.chancePct,
+    basis.damagePct,
+    abilities.coinDoubleMult,
+  );
+}
+
+/** The coin's cut as the window stands now: half the heads bonus. */
+function coinCutPct(): number {
+  const basis = coinBasis();
+  return coinTailsPct(
+    basis.chancePct,
+    basis.damagePct,
+    abilities.coinDoubleMult,
+  );
+}
+
+/** Damage multiplier of the coin window running right now (1 = none). */
+function coinDamageMult(): number {
+  if (!abilities.coin || nowMs >= coinWindowUntil) return 1;
+  return coinHeadsUp
+    ? 1 + coinPayoutPct() / 100
+    : Math.max(0, 1 - coinCutPct() / 100);
+}
+
+const NO_HASTE = { attackSpeedPct: 0, moveSpeedPct: 0 };
+
+/**
+ * The House Always Wins: attack and move speed while the coin is heads. Read
+ * per frame by the defense scene; zeros when the coin is tails, lapsed or not
+ * learned.
+ */
+export function coinHeadsBuffPct(): {
+  attackSpeedPct: number;
+  moveSpeedPct: number;
+} {
+  const haste = abilities.coinHeadsHaste;
+  if (!haste || !abilities.coin || !coinHeadsUp) return NO_HASTE;
+  return nowMs < coinWindowUntil ? haste : NO_HASTE;
+}
+
+/** The payout (heads) or cut (tails) of the coin as it stands now. */
+export function wagerCoinPct(heads: boolean): number {
+  return heads ? coinPayoutPct() : coinCutPct();
+}
+
+/**
+ * Flip the wager coin on a crit: heads pays for `payoutMs`, tails cuts for
+ * `penaltyMs`. Only one window is up at a time — the side that lands replaces
+ * the other — and it can only be replaced once every `COIN_REFRESH_MS`, so a
+ * crit burst is one gamble, not one per hit. The crit's own numbers price the
+ * window; Jackpot banks gold on a win.
+ */
+function flipWagerCoin(critChancePct: number, critDamagePct: number): void {
+  const coin = abilities.coin;
+  if (!coin || nowMs < coinRefreshAt) return;
+  coinCritChancePct = critChancePct;
+  coinCritDamagePct = critDamagePct;
+  coinRefreshAt = nowMs + COIN_REFRESH_MS;
+  const headsChancePct = Math.min(
+    100,
+    coin.winChancePct + abilities.coinBiasPct,
+  );
+  coinHeadsUp = Math.random() * 100 < headsChancePct;
+  coinWindowUntil = nowMs + (coinHeadsUp ? coin.payoutMs : coin.penaltyMs);
+  sceneHooks?.coinFlip(coinHeadsUp, coinHeadsUp ? abilities.coinGold : 0);
 }
 
 /** "Sweeping Strikes" chance for this build (0 = off). */

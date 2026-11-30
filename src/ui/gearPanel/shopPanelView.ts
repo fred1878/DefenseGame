@@ -43,11 +43,14 @@ import {
   draftItemCompare,
   type DetailPill,
   itemDetailLines,
+  setProgressDetailLines,
   itemEffectLines,
+  implicitDetailLine,
   itemKeyStatParts,
   itemStatText,
   itemRolledLines,
   itemStatPills,
+  traitDetailLines,
   itemSubline,
   itemTile,
   itemTypeShort,
@@ -476,12 +479,22 @@ export function shopDetail(
     sellBackPct: ctx.loot.sellBackPct,
   });
   if (selling) {
-    d.lines = itemDetailLines(ctx.catalog, r);
+    d.lines = [
+      ...itemDetailLines(ctx.catalog, r),
+      ...setProgressDetailLines(ctx.catalog, save.gear, r),
+    ];
   } else {
     d.pills = itemStatPills(r);
-    // Buying: base stats stay as pills, then rolled affixes (roll colours) and
-    // gear-mechanic uniques list their effects.
-    d.lines = [...itemRolledLines(ctx.catalog, r), ...itemEffectLines(r)];
+    const implicit = implicitDetailLine(r);
+    // Buying: the implicit and any trait read as their own lines like in the
+    // bag, base stats stay as pills, then rolled affixes and uniques.
+    d.lines = [
+      ...(implicit ? [implicit] : []),
+      ...traitDetailLines(r),
+      ...itemRolledLines(ctx.catalog, r),
+      ...itemEffectLines(r),
+      ...setProgressDetailLines(ctx.catalog, save.gear, r),
+    ];
   }
   const cmp = selling
     ? ownedItemCompare(ctx.catalog, save.gear, entry.key)

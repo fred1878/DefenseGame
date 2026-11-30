@@ -8,6 +8,7 @@ import type { DamageFlavor } from "../combat/rules/DamageSystem";
 import { affixRollBand, affixRollPercent } from "./affixQuality";
 import {
   activeAbilityLabel,
+  baseTypeLabel,
   displayItemLevel,
   FLAT_STAT_LABELS,
   itemTypeLabel,
@@ -78,6 +79,14 @@ function statUnit(m: StatModifier): string {
 
 /** Plain description of an affix template (`stat: armour`, `proc: dot fire`). */
 function effectText(effect: AffixEffect): string {
+  if ("mechanic" in effect) {
+    const m = effect.mechanic;
+    const rest = Object.entries(m)
+      .filter(([k]) => k !== "kind")
+      .map(([k, v]) => `${k}: ${typeof v === "number" ? num(v) : String(v)}`)
+      .join(" · ");
+    return [`mechanic: ${m.kind}`, rest].filter(Boolean).join(" · ");
+  }
   if ("proc" in effect) {
     const parts = [`proc: ${effect.proc}`, `${num(effect.chancePct)}% chance`];
     if (effect.proc === "dot") parts.push(effect.flavor);
@@ -121,6 +130,8 @@ function tagList(catalog: GearCatalog, r: ResolvedItem): string[] {
   if (r.base.ranged) tags.add("ranged");
   if (weapon?.style) tags.add(weapon.style);
   if (r.unique) tags.add("unique");
+  if (r.implicit) tags.add("implicit");
+  for (const trait of r.item.traits ?? []) tags.add(`trait:${trait}`);
   for (const m of r.mechanics) tags.add(`mechanic:${m.kind}`);
   if (r.active) tags.add(`active:${r.active.id}`);
   for (const p of r.procs) tags.add(`proc:${p.kind}`);
@@ -229,6 +240,10 @@ function affixSections(
         value: def ? `${def.position} · ${num(def.weight)}` : "—",
       },
       {
+        label: "pool / trigger",
+        value: def ? `${def.pool} · ${def.trigger}` : "—",
+      },
+      {
         label: "types",
         value: def ? list(def.types.map(itemTypeLabel)) : "—",
       },
@@ -280,7 +295,6 @@ export function itemInfoView(
       : catalog.uniqueChanceByRarity[
           r.item.rarity as Exclude<RarityId, "common">
         ];
-  const weaponStyle = r.base.melee?.style ?? r.base.ranged?.style;
   const sell =
     opts.sellBackPct === undefined
       ? undefined
@@ -299,7 +313,12 @@ export function itemInfoView(
         label: "type",
         value: `${itemTypeLabel(r.base.type)} (${r.base.type})`,
       },
-      { label: "subtype", value: weaponStyle ?? "—" },
+      {
+        label: "subtype",
+        value: r.base.subtype
+          ? `${r.subtypeLabel ?? r.base.subtype} (${r.base.subtype})`
+          : "—",
+      },
       {
         label: "rarity",
         value: `${rarity.label} (${rarity.id})${r.unique ? " · unique wins" : ""}`,
@@ -387,16 +406,42 @@ export function itemInfoView(
     ],
   };
 
+  const implicitDef = r.base.subtype
+    ? catalog.subtypes[r.base.subtype]?.implicit
+    : undefined;
+  const implicitSection: ItemInfoSection[] =
+    r.implicit && implicitDef
+      ? [
+          {
+            title: "Implicit",
+            fields: [
+              { label: "stat", value: implicitDef.stat },
+              {
+                label: "rolled",
+                value: `${num(r.implicit.value)}${FLAT_STAT_LABELS[implicitDef.stat].pct ? "%" : ""}`,
+              },
+              {
+                label: "range",
+                value: `${num(implicitDef.min)}–${num(implicitDef.max)}`,
+              },
+              { label: "text", value: modifierLabel(r.implicit) },
+              { label: "counts as affix", value: "no" },
+            ],
+          },
+        ]
+      : [];
+
   const gameplay = gameplayFields(r);
   return {
     title: r.name,
-    subtitle: `${rarity.label} · ${itemTypeLabel(r.base.type)} · ilvl ${displayItemLevel(r)} · ${r.base.id}`,
+    subtitle: `${rarity.label} · ${baseTypeLabel(r)} · ilvl ${displayItemLevel(r)} · ${r.base.id}`,
     color: rarity.color,
     sections: [
       identity,
       rarityData,
       groups,
       baseData,
+      ...implicitSection,
       ...affixSections(catalog, r),
       // A plain item has no stats at all: drop the heading rather than print
       // an empty section.

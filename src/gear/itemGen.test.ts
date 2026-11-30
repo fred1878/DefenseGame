@@ -197,6 +197,156 @@ describe("itemGen", () => {
     expect(uniques).toBeLessThan(140);
   });
 
+  it("keeps a subtype-gated affix off the wrong base", () => {
+    const gated: GearCatalog = {
+      ...catalog,
+      bases: {
+        ...catalog.bases,
+        sling: {
+          ...catalog.bases.bow!,
+          id: "sling",
+          name: "Sling",
+          subtype: "sling",
+          minItemLevel: 1,
+        },
+      },
+      rarities: {
+        ...catalog.rarities,
+        magic: { ...catalog.rarities.magic!, minAffixes: 1, maxAffixes: 1 },
+      },
+      affixes: {
+        deadeye: {
+          id: "deadeye",
+          label: "Deadeye",
+          position: "prefix",
+          types: ["rangedWeapon"],
+          requires: { subtypes: ["bow", "crossbow"] },
+          weight: 1000,
+          pool: "stat",
+          trigger: "hit",
+          effect: { stat: "critChancePct" },
+          tiers: [{ minItemLevel: 1, min: 1, max: 1 }],
+        },
+      },
+    };
+    const rng = createRng(11);
+    let bows = 0;
+    let slings = 0;
+    for (let i = 0; i < 40; i++) {
+      const item = rollItem(gated, rng, {
+        itemLevel: 2,
+        rarity: "magic",
+        types: ["rangedWeapon"],
+      })!;
+      if (item.baseId === "bow") {
+        bows += 1;
+        expect(item.affixes.map((a) => a.id)).toEqual(["deadeye"]);
+      } else {
+        slings += 1;
+        expect(item.affixes).toEqual([]);
+      }
+    }
+    expect(bows).toBeGreaterThan(0);
+    expect(slings).toBeGreaterThan(0);
+  });
+
+  it("caps a roll pool per item at the rarity's limit", () => {
+    const pooled: GearCatalog = {
+      ...catalog,
+      generation: {
+        ...catalog.generation,
+        pools: { mechanic: { maxPerItemByRarity: { magic: 1 } } },
+      },
+      rarities: {
+        ...catalog.rarities,
+        magic: { ...catalog.rarities.magic!, minAffixes: 2, maxAffixes: 3 },
+      },
+      affixes: {
+        thorny: {
+          id: "thorny",
+          label: "Thorny",
+          position: "prefix",
+          types: ["helm"],
+          weight: 100,
+          pool: "mechanic",
+          trigger: "hit",
+          effect: { mechanic: { kind: "thorns" } },
+          tiers: [{ minItemLevel: 1, min: 2, max: 2 }],
+        },
+        of_frenzy: {
+          id: "of_frenzy",
+          label: "of Frenzy",
+          position: "suffix",
+          types: ["helm"],
+          weight: 100,
+          pool: "mechanic",
+          trigger: "hit",
+          effect: {
+            mechanic: {
+              kind: "flurry",
+              weapon: "melee",
+              maxStacks: 2,
+              durationMs: 1000,
+            },
+          },
+          tiers: [{ minItemLevel: 1, min: 1, max: 1 }],
+        },
+      },
+    };
+    const rng = createRng(7);
+    let mechanicsSeen = 0;
+    for (let i = 0; i < 100; i++) {
+      const item = rollItem(pooled, rng, {
+        itemLevel: 1,
+        rarity: "magic",
+        types: ["helm"],
+      })!;
+      const fromPool = item.affixes.filter(
+        (a) => a.id === "thorny" || a.id === "of_frenzy",
+      ).length;
+      expect(fromPool).toBeLessThanOrEqual(1);
+      mechanicsSeen += fromPool;
+    }
+    // The cap does not quietly empty the pool.
+    expect(mechanicsSeen).toBeGreaterThan(0);
+  });
+
+  it("keeps a pool out at a rarity whose weight multiplier is 0", () => {
+    const noMechanics: GearCatalog = {
+      ...catalog,
+      generation: {
+        ...catalog.generation,
+        pools: { mechanic: { weightMulByRarity: { magic: 0 } } },
+      },
+      rarities: {
+        ...catalog.rarities,
+        magic: { ...catalog.rarities.magic!, minAffixes: 1, maxAffixes: 1 },
+      },
+      affixes: {
+        thorny: {
+          id: "thorny",
+          label: "Thorny",
+          position: "prefix",
+          types: ["helm"],
+          weight: 1000,
+          pool: "mechanic",
+          trigger: "hit",
+          effect: { mechanic: { kind: "thorns" } },
+          tiers: [{ minItemLevel: 1, min: 2, max: 2 }],
+        },
+      },
+    };
+    const rng = createRng(3);
+    for (let i = 0; i < 50; i++) {
+      const item = rollItem(noMechanics, rng, {
+        itemLevel: 1,
+        rarity: "magic",
+        types: ["helm"],
+      })!;
+      expect(item.affixes).toEqual([]);
+    }
+  });
+
   it("rounds a generated top-5% roll up to the tier maximum", () => {
     const wide: GearCatalog = {
       ...catalog,
@@ -211,6 +361,8 @@ describe("itemGen", () => {
           position: "prefix",
           types: ["helm"],
           weight: 1,
+          pool: "stat",
+          trigger: "hit",
           effect: { stat: "armour" },
           tiers: [{ minItemLevel: 1, min: 0, max: 100 }],
         },

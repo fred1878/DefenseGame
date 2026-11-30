@@ -2,7 +2,10 @@ import { tuning } from "../../tuning/gameTuning";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import type { Damageable } from "../../combat/rules/DamageSystem";
-import { applyDamage, MELEE_HIT_FLAVOR } from "../../combat/rules/DamageSystem";
+import {
+  applyKitDamage,
+  MELEE_HIT_FLAVOR,
+} from "../../combat/rules/DamageSystem";
 import { applySpellBlastAt } from "../../combat/rules/SpellEffects";
 import { applySpellOnHitEffects } from "../../combat/rules/spellOnHitEffects";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
@@ -296,10 +299,11 @@ function resolveEnemyDetonation(
   if (inBlast && playerDamageApplies(host, ctx)) {
     const scale =
       (p as EnemyProjectile & { lobDamageScale?: number }).lobDamageScale ?? 1;
-    applyDamage(
+    applyKitDamage(
       host.player.damageable,
       det.damage * scale * playerIncomingDamageMult(),
       det.flavor ?? MELEE_HIT_FLAVOR,
+      det.attackerCrit,
     );
     host.onPlayerHit?.();
     playerInvulnMs = playerTuning().playerHitInvulnMs;

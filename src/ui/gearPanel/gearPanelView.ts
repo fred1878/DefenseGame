@@ -14,6 +14,7 @@ import {
   activeAbilityLabel,
   displayItemLevel,
   itemTypeLabel,
+  mechanicCardLabel,
   mechanicLabel,
   modifierLabel,
   procCardParts,
@@ -32,6 +33,7 @@ import {
   affixValueColor,
   armourReduction,
   effectivePlayerTuning,
+  equippedItems,
   gearStatsFor,
   resolveItem,
   type ResolvedItem,
@@ -39,6 +41,7 @@ import {
 import type {
   EquipSlot,
   GearCatalog,
+  ItemTraitDef,
   ItemType,
   OnHitProc,
   SaveGear,
@@ -51,6 +54,7 @@ import {
   type UiIconName,
 } from "../icons/uiIcons";
 import { DG_THEME } from "../theme/dgTheme";
+import { setProgressLines } from "../../gear/setBonuses";
 
 /** Name colour for potions / bombs (no rarity). */
 export const CONSUMABLE_COLOR = PALETTE_CSS.amber200;
@@ -136,6 +140,9 @@ export function itemKeyStatParts(
       entries.push(rolledModifierRun(modifierLabel(c.modifier), color));
     }
     if (c.proc) entries.push(procRun(c.proc, color));
+    if (c.mechanic) {
+      entries.push(rolledModifierRun(mechanicCardLabel(c.mechanic), color));
+    }
   }
   if (entries.length === 0) return [{ text: "No bonuses" }];
   const parts: StatPart[] = [];
@@ -240,12 +247,55 @@ function procLine(p: OnHitProc, tag: string): DetailLine {
   return { icon, text: procLabel(p), iconColor, tag };
 }
 
+/** Stat modifiers traits add at the end of the base block. */
+function traitModifierCount(r: ResolvedItem): number {
+  return r.traits.reduce((n, t) => n + (t.effects.modifiers?.length ?? 0), 0);
+}
+
+/** Base-modifier index where the trait modifiers start (they come last). */
+export function traitModifierStart(r: ResolvedItem): number {
+  return r.baseModifierCount - traitModifierCount(r);
+}
+
 /** Base stat chips for shop-style detail (armour, HP, etc.). */
 export function itemStatPills(r: ResolvedItem): DetailPill[] {
-  return r.modifiers.slice(0, r.baseModifierCount).map((m) => {
+  // The implicit is its own tagged line in every panel and a trait's stats
+  // carry the trait's name, so neither is a chip.
+  const from = r.implicit ? 1 : 0;
+  return r.modifiers.slice(from, traitModifierStart(r)).map((m) => {
     const line = modifierLine(m, "");
     return { icon: line.icon, text: line.text };
   });
+}
+
+/** A trait with no plain stats (generation rules or a mechanic), as one line. */
+function traitEffectLine(trait: ItemTraitDef): DetailLine {
+  const e = trait.effects;
+  const parts: string[] = [];
+  if (e.affixCountBonus) parts.push(`+${e.affixCountBonus} affix`);
+  if (e.affixValueMulPct) parts.push(`affix values +${e.affixValueMulPct}%`);
+  if (e.banStats?.length) parts.push(`no ${e.banStats.join(" / ")}`);
+  if (e.onDeath === "destroy") parts.push("destroyed on death");
+  for (const m of e.mechanics ?? []) parts.push(mechanicLabel(m));
+  return {
+    icon: "sparkles",
+    text: parts.join(" · ") || trait.label,
+    iconColor: DG_THEME.accentGold,
+    tag: trait.label,
+  };
+}
+
+/**
+ * The rolled base implicit as its own line, tagged `Implicit` and tinted gold.
+ * Bag, shop and inventory all read it through here so it never drifts between
+ * panels (and the info card lists the same stat under its own heading).
+ */
+export function implicitDetailLine(r: ResolvedItem): DetailLine | null {
+  if (!r.implicit) return null;
+  return {
+    ...modifierLine(r.implicit, "Implicit"),
+    iconColor: DG_THEME.accentGold,
+  };
 }
 
 /**
@@ -253,7 +303,7 @@ export function itemStatPills(r: ResolvedItem): DetailPill[] {
  * its stats). Shown in the detail panel and next to the stat pills in shops.
  */
 export function itemEffectLines(r: ResolvedItem): DetailLine[] {
-  const lines: DetailLine[] = r.mechanics.map((m) => ({
+  const lines: DetailLine[] = (r.unique?.mechanics ?? []).map((m) => ({
     icon: "star" as const,
     text: mechanicLabel(m),
     iconColor: DG_THEME.textPrimary,
@@ -284,6 +334,14 @@ export function itemRolledLines(
     if (c.modifier) {
       lines.push(rolledLine(modifierLine(c.modifier, def.label), valueColor));
     }
+    if (c.mechanic) {
+      lines.push({
+        icon: "star",
+        text: mechanicLabel(c.mechanic),
+        iconColor: DG_THEME.textPrimary,
+        tag: def.label,
+      });
+    }
     if (c.proc) {
       const parts = procLabelParts(c.proc);
       const segments: DetailSegment[] = [
@@ -313,16 +371,65 @@ function rolledLine(
 }
 
 /** Stat / affix / proc lines for an item, tagged with the affix that gave them. */
+/**
+ * Family / authored-set progress for the detail box: `Frostbound 2/3`, the
+ * focused item's own first. Derived from the equipped gear, never stored.
+ */
+export function setProgressDetailLines(
+  catalog: GearCatalog,
+  gear: SaveGear,
+  focus: ResolvedItem,
+): DetailLine[] {
+  return setProgressLines(catalog, equippedItems(catalog, gear), focus).map(
+    (text) => ({
+      icon: "star" as const,
+      text,
+      iconColor: DG_THEME.accentGold,
+      tag: "",
+    }),
+  );
+}
+
 export function itemDetailLines(
   catalog: GearCatalog,
   r: ResolvedItem,
 ): DetailLine[] {
   const lines: DetailLine[] = r.modifiers
-    .slice(0, r.baseModifierCount)
+    .slice(r.implicit ? 1 : 0, traitModifierStart(r))
     .map((m) => modifierLine(m, ""));
+  const implicit = implicitDetailLine(r);
+  if (implicit) lines.unshift(implicit);
   for (const p of r.unique?.procs ?? []) lines.push(procLine(p, ""));
   lines.push(...itemEffectLines(r));
+  lines.push(...traitDetailLines(r));
   lines.push(...itemRolledLines(catalog, r));
+  return lines;
+}
+
+/**
+ * One row per trait effect: its stat rows tagged with the trait's name, or a
+ * single effect row for a generation / mechanic trait. Used by every panel, so
+ * a trait reads once instead of once as a stat and once as a label.
+ */
+export function traitDetailLines(r: ResolvedItem): DetailLine[] {
+  const lines: DetailLine[] = [];
+  let next = traitModifierStart(r);
+  for (const trait of r.traits) {
+    const count = trait.effects.modifiers?.length ?? 0;
+    if (count === 0) {
+      lines.push(traitEffectLine(trait));
+      continue;
+    }
+    for (let i = 0; i < count; i++) {
+      const m = r.modifiers[next++];
+      if (m) {
+        lines.push({
+          ...modifierLine(m, trait.label),
+          iconColor: DG_THEME.accentGold,
+        });
+      }
+    }
+  }
   return lines;
 }
 
