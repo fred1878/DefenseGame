@@ -93,6 +93,14 @@ describe("GameState", () => {
     expect(save.spellBar.slots).toHaveLength(SPELL_BAR.slotCount);
   });
 
+  it("drops learned traits that are not strings", () => {
+    const save = normalizeSave({
+      ...createNewSave(),
+      learnedTraits: ["sharp", 3, null] as never,
+    });
+    expect(save.learnedTraits).toEqual(["sharp"]);
+  });
+
   it("applies a won night", () => {
     const save = createNewSave();
     const result = {
