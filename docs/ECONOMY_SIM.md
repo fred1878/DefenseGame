@@ -23,6 +23,12 @@ npm run test:sim                              # the sim's own Vitest suite (advi
 npm run sim:economy -- --help
 ```
 
+On a GitHub runner (an agent container can run out of resources on big sweeps):
+**Actions → Economy sim → Run workflow**, or dispatch `sim.yml` with
+`workflow_dispatch`. It takes `runs`, `seed`, `strategy`, `jobs` and optional
+`reseeds` (e.g. `2-20`, which refits the band tolerances for the selected
+strategies), and uploads `sim-output/` as the `economy-sim` artifact.
+
 Output goes to `sim-output/` (gitignored):
 
 | File | Contents |
@@ -39,7 +45,7 @@ takes about 290 seconds with `--jobs 4` on the 29 Nov 2026 refit (runs replay
 many more lost nights than before), and roughly three times that on one thread
 (strategies are pulled from one shared queue, so workers stay busy even though
 `ranged` takes twice as long as `saver`). Run a single strategy for a quick
-check, and keep big sweeps off the CI machine.
+check, and send big sweeps to `sim.yml` rather than an agent container.
 
 ## Options
 
