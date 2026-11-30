@@ -8,7 +8,10 @@ name: Perf boot A/B
 # The same job also proves rendering is unchanged: the committed visual-screens
 # baselines, plus a pixel-exact layout parity diff (old rects vs new rects).
 #
-# Hand-dispatched: it takes ~10 minutes and is not a merge gate.
+# Hand-dispatched: it takes ~10 minutes and is not a merge gate. The push trigger
+# exists because workflow_dispatch only accepts a workflow that already exists on
+# the default branch; it fires when this file itself changes, so the branch that
+# adds or edits it can measure immediately.
 on:
   workflow_dispatch:
     inputs:
@@ -28,6 +31,9 @@ on:
         description: CPU throttling rate
         default: "4"
         required: false
+  push:
+    paths:
+      - ".github/workflows/perf-boot-ab.yml"
 
 permissions:
   contents: read
@@ -37,10 +43,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      BASELINE_REF: ${{ inputs.baseline_ref }}
-      RUNS: ${{ inputs.runs }}
-      PROFILE: ${{ inputs.profile }}
-      CPU: ${{ inputs.cpu }}
+      # A push event has no inputs, so keep the dispatch defaults here too.
+      BASELINE_REF: ${{ inputs.baseline_ref || '53e052df' }}
+      RUNS: ${{ inputs.runs || '10' }}
+      PROFILE: ${{ inputs.profile || '4g' }}
+      CPU: ${{ inputs.cpu || '4' }}
       RESULTS: docs/perf-results/${{ github.run_id }}-boot-ab
 
     steps:
