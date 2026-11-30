@@ -3,9 +3,11 @@ name: Simulation sweeps
 # On demand only: Actions -> Simulation sweeps -> Run workflow. The sim is a
 # balance tool, not a gate, so nothing schedules it. `mode: economy` runs the
 # campaign sim (fresh numbers or a band refit); `mode: fight-model` replays the
-# saved nights in the real game and then either sweeps one power-model knob
-# with every other knob pinned (`task: sweep`) or refits every knob on the same
-# fights (`task: refit`). See docs/ECONOMY_SIM.md, "The crowdControl 0".
+# saved nights in the real game (`nights`) and then either sweeps one
+# power-model knob with every other knob pinned (`task: sweep`), refits every
+# knob on the same fights (`task: refit`) or only scores the shipped model
+# against them, predicted vs real with residuals (`task: report`). See
+# docs/ECONOMY_SIM.md, "The crowdControl 0".
 on:
   workflow_dispatch:
     inputs:
@@ -36,11 +38,12 @@ on:
         type: boolean
         default: false
       task:
-        description: Fight mode - sweep one knob, or refit the whole model on the played fights
+        description: Fight mode - sweep one knob, refit the whole model, or only score the shipped model
         type: choice
         options:
           - sweep
           - refit
+          - report
         default: sweep
       knob:
         description: Fight mode - power-model knob to sweep (every other knob stays at the refit)
@@ -48,8 +51,11 @@ on:
       values:
         description: Fight mode - comma-separated values to try
         default: "0,0.05,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1"
+      nights:
+        description: Fight mode - comma-separated nights to replay
+        default: "7,8,9,10,11,12,13,14,15,16,17,18,19,20"
       commit_results_to:
-        description: Repo path for the headline numbers / sweep JSON (blank skips the commit)
+        description: Repo path for the headline numbers / sweep JSON (blank uses the default path)
         default: ""
 
 permissions:
@@ -240,13 +246,16 @@ jobs:
         run: npm run build:e2e
 
       - name: Play the real fights
-        # The refit's sample: all 27 strategies, nights 7-20, p10/p50/p90
-        # starting saves, 150 campaigns per strategy, fixed-step fights.
+        # The refit's sample: all 27 strategies, p10/p50/p90 starting saves,
+        # 150 campaigns per strategy, fixed-step fights. `nights` defaults to
+        # the whole campaign span the refit scores on.
+        env:
+          NIGHTS: ${{ inputs.nights }}
         run: |
           set -euo pipefail
           mkdir -p sim-output/fights
           npm run sim:fights -- run \
-            --nights 7,8,9,10,11,12,13,14,15,16,17,18,19,20 \
+            --nights "${NIGHTS}" \
             --strategies all \
             --runs 150 \
             --workers 8 \
@@ -254,7 +263,7 @@ jobs:
             --out sim-output/fights/sweep | tee sim-output/fights/run.log
 
       - name: Sweep the knob
-        if: inputs.task != 'refit'
+        if: inputs.task == 'sweep'
         env:
           KNOB: ${{ inputs.knob }}
           VALUES: ${{ inputs.values }}
@@ -269,7 +278,7 @@ jobs:
           { echo '```'; cat sim-output/sweep/result.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit the sweep
-        if: inputs.task != 'refit'
+        if: inputs.task == 'sweep'
         env:
           OUT: ${{ inputs.commit_results_to }}
           KNOB: ${{ inputs.knob }}
@@ -287,6 +296,37 @@ jobs:
             exit 0
           fi
           git commit -m "Record ${KNOB} isolation sweep (all strategies, nights 7-20)"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      # Report only: the shipped model on these nights, no new fit. The summary
+      # carries predicted / real / residual per night, strategy and cell.
+      - name: Report predicted vs real
+        if: inputs.task == 'report'
+        run: |
+          set -euo pipefail
+          mkdir -p sim-output/report
+          node scripts/sim-fights.mjs report sim-output/fights/sweep \
+            | tee sim-output/report/summary.md
+          { echo '```'; cat sim-output/report/summary.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the report
+        if: inputs.task == 'report'
+        env:
+          OUT: ${{ inputs.commit_results_to }}
+          NIGHTS: ${{ inputs.nights }}
+        run: |
+          set -euo pipefail
+          out="${OUT:-docs/sim-baselines/fight-report.md}"
+          mkdir -p "$(dirname "$out")"
+          cp sim-output/report/summary.md "$out"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$out"
+          if git diff --cached --quiet; then
+            echo "Results unchanged."
+            exit 0
+          fi
+          git commit -m "Record the real-fight report (nights ${NIGHTS})"
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Refit the model
