@@ -14,6 +14,7 @@ import {
   activeAbilityLabel,
   displayItemLevel,
   itemTypeLabel,
+  mechanicCardLabel,
   mechanicLabel,
   modifierLabel,
   procCardParts,
@@ -32,6 +33,7 @@ import {
   affixValueColor,
   armourReduction,
   effectivePlayerTuning,
+  equippedItems,
   gearStatsFor,
   resolveItem,
   type ResolvedItem,
@@ -51,6 +53,7 @@ import {
   type UiIconName,
 } from "../icons/uiIcons";
 import { DG_THEME } from "../theme/dgTheme";
+import { setProgressLines } from "../../gear/setBonuses";
 
 /** Name colour for potions / bombs (no rarity). */
 export const CONSUMABLE_COLOR = PALETTE_CSS.amber200;
@@ -71,8 +74,8 @@ export function itemTypeShort(type: ItemType): string {
   return TYPE_SHORT[type];
 }
 
-const round1 = (v: number) => Math.round(v * 10) / 10;
-const secs = (ms: number) => `${round1(ms / 1000)}s`;
+const round2 = (v: number) => Math.round(v * 100) / 100;
+const secs = (ms: number) => `${round2(ms / 1000)}s`;
 
 /** One coloured piece of a card's stat line. */
 export type StatPart = { text: string; color?: string; bold?: boolean };
@@ -136,6 +139,9 @@ export function itemKeyStatParts(
       entries.push(rolledModifierRun(modifierLabel(c.modifier), color));
     }
     if (c.proc) entries.push(procRun(c.proc, color));
+    if (c.mechanic) {
+      entries.push(rolledModifierRun(mechanicCardLabel(c.mechanic), color));
+    }
   }
   if (entries.length === 0) return [{ text: "No bonuses" }];
   const parts: StatPart[] = [];
@@ -253,7 +259,7 @@ export function itemStatPills(r: ResolvedItem): DetailPill[] {
  * its stats). Shown in the detail panel and next to the stat pills in shops.
  */
 export function itemEffectLines(r: ResolvedItem): DetailLine[] {
-  const lines: DetailLine[] = r.mechanics.map((m) => ({
+  const lines: DetailLine[] = (r.unique?.mechanics ?? []).map((m) => ({
     icon: "star" as const,
     text: mechanicLabel(m),
     iconColor: DG_THEME.textPrimary,
@@ -284,6 +290,14 @@ export function itemRolledLines(
     if (c.modifier) {
       lines.push(rolledLine(modifierLine(c.modifier, def.label), valueColor));
     }
+    if (c.mechanic) {
+      lines.push({
+        icon: "star",
+        text: mechanicLabel(c.mechanic),
+        iconColor: DG_THEME.textPrimary,
+        tag: def.label,
+      });
+    }
     if (c.proc) {
       const parts = procLabelParts(c.proc);
       const segments: DetailSegment[] = [
@@ -313,6 +327,25 @@ function rolledLine(
 }
 
 /** Stat / affix / proc lines for an item, tagged with the affix that gave them. */
+/**
+ * Family / authored-set progress for the detail box: `Frostbound 2/3`, the
+ * focused item's own first. Derived from the equipped gear, never stored.
+ */
+export function setProgressDetailLines(
+  catalog: GearCatalog,
+  gear: SaveGear,
+  focus: ResolvedItem,
+): DetailLine[] {
+  return setProgressLines(catalog, equippedItems(catalog, gear), focus).map(
+    (text) => ({
+      icon: "star" as const,
+      text,
+      iconColor: DG_THEME.accentGold,
+      tag: "",
+    }),
+  );
+}
+
 export function itemDetailLines(
   catalog: GearCatalog,
   r: ResolvedItem,
@@ -483,7 +516,7 @@ export function consumableTile(def: ConsumableDef, count: number): TileView {
 
 export type StatRow = { label: string; value: string };
 
-const signedPct = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(round1(v))}%`;
+const signedPct = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(round2(v))}%`;
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Total stats with the equipped gear plus any talent bonus (Inventory hero panel). */
@@ -496,12 +529,12 @@ export function totalStatRows(
   const s = gearStatsFor(catalog, gear, bonus);
   const t = effectivePlayerTuning(basePlayerTuning(), s);
   const f = s.flat;
-  const dr = round1(armourReduction(catalog, f.armour) * 100);
+  const dr = round2(armourReduction(catalog, f.armour) * 100);
   const rows: StatRow[] = [
     { label: "Max HP", value: String(Math.round(t.maxHp)) },
     { label: "Armour", value: `${f.armour} · ${dr}% DR` },
-    { label: "Melee damage", value: String(round1(t.meleeDamage)) },
-    { label: "Ranged damage", value: String(round1(t.rangedDamage)) },
+    { label: "Melee damage", value: String(round2(t.meleeDamage)) },
+    { label: "Ranged damage", value: String(round2(t.rangedDamage)) },
     { label: "Attack speed", value: signedPct(f.attackSpeedPct) },
   ];
   const extra: StatRow[] = [];
@@ -516,7 +549,7 @@ export function totalStatRows(
     extra.push({ label: "Spell power", value: signedPct(f.spellPowerPct) });
   }
   if (f.lifestealPct) {
-    extra.push({ label: "Lifesteal", value: `${round1(f.lifestealPct)}%` });
+    extra.push({ label: "Lifesteal", value: `${round2(f.lifestealPct)}%` });
   }
   if (s.procs.length) {
     extra.push({ label: "On-hit effects", value: String(s.procs.length) });

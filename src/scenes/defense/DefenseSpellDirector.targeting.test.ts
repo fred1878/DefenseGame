@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import type Phaser from "phaser";
 import { applySpellInputTuning } from "../../config/spellInput";
 import { normalizeSpellInput } from "../../core/data/normalizeSpellInput";
-import shippedSpellInput from "../../../public/data/spell_input.json";
+import { setSpellCatalog } from "../../content/spells";
+import { groundSpellFixture } from "../../test/spellFixture";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
 import type { SpellDefinition } from "../../content/spells";
@@ -14,10 +15,16 @@ import { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
 
 applySpellInputTuning(
   normalizeSpellInput({
-    ...shippedSpellInput,
+    castInterruptStickAngleDeg: 35,
+    stickMovingMagnitudeEps: 0.12,
+    groundAimFacingRangeFrac: 0.55,
+    groundAimEnemyRadiusFrac: 0.25,
+    instantTargetFallbackPx: 40,
+    enemyTapRadiusWu: 26,
     groundTapAutoCastSpellIds: ["blizzard"],
   }),
 );
+setSpellCatalog(groundSpellFixture());
 
 const deepFreezeDef: SpellDefinition = {
   id: "deep_freeze",

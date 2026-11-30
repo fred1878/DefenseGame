@@ -1,20 +1,26 @@
 import type Phaser from "phaser";
-import { PALETTE, PALETTE_CSS } from "../theme/uiPalette";
+import { playUiSfx } from "../../audio/uiSfx";
 import { GAME } from "../../config";
+import { readActiveSaveSlot } from "../../core/save/activeSlot";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
+  deleteSaveSlot,
   formatSaveSlotMeta,
   listSaveSlots,
   loadSaveSlot,
+  type SaveSlotView,
   writeSaveSlot,
-  deleteSaveSlot,
 } from "../../core/save/saveSlots";
-import { readActiveSaveSlot } from "../../core/save/activeSlot";
 import { INPUT_MODALITY } from "../../input/inputModality";
-import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
-import { createTouchButton } from "../touch/touchButton";
-import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
-import { uiTextStyle } from "../layout/uiTextStyle";
+import type { ModalInputLease } from "../../input/modalBackdrop";
+import { createOverlayRoot } from "../gearPanel/gearPanelChrome";
+import {
+  fitText,
+  type Box,
+  type Button,
+  type DgKit,
+  type Tap,
+} from "../gearPanel/dgPanelKit";
 import {
   applyDeleteResult,
   applyWriteResult,
@@ -29,39 +35,56 @@ import {
   type SaveMenuState,
 } from "../saveMenu/saveMenuLogic";
 import {
-  type SaveMenuButtonId,
   saveMenuLayout,
   saveMenuRowCenterY,
+  type SaveMenuButtonId,
 } from "../saveMenu/saveMenuLayout";
-
-type SaveMenuButton = ReturnType<typeof createTouchButton>;
+import { DG_THEME } from "../theme/dgTheme";
+import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 
 type SlotRow = {
   index: number;
-  bg: Phaser.GameObjects.Rectangle;
+  bg: Box;
+  plate: Box;
+  number: Phaser.GameObjects.Text;
   title: Phaser.GameObjects.Text;
   meta: Phaser.GameObjects.Text;
+  badgeBox: Box;
   badge: Phaser.GameObjects.Text;
+  tap: Tap;
 };
 
 /** Marker shown on the slot the live run autosaves into. */
 const LIVE_SLOT_BADGE = "LIVE · AUTOSAVE";
+
+const ROW_STYLE = {
+  fill: DG_THEME.bgRaised,
+  stroke: DG_THEME.borderIron,
+  strokeWidth: 1,
+  radius: 12,
+  frame: "dark" as const,
+};
 
 /**
  * Town overlay: copy the current game into a manual slot, or load / delete one.
  * Incompatible slot versions are purged when the list is read.
  */
 export class SaveMenuPanel {
-  private readonly modal: ModalPanel;
+  private readonly kit: DgKit;
+  private readonly lease: ModalInputLease;
+  private readonly root: Phaser.GameObjects.Container;
+  private readonly subtitle: Phaser.GameObjects.Text;
+  private readonly closeTap: Tap;
+  private readonly slotsLabel: ReturnType<DgKit["section"]>;
   private readonly rows: SlotRow[] = [];
   private readonly promptText: Phaser.GameObjects.Text;
-  private readonly saveBtn: SaveMenuButton;
-  private readonly loadBtn: SaveMenuButton;
-  private readonly deleteBtn: SaveMenuButton;
-  private readonly startNewBtn: SaveMenuButton;
-  private readonly confirmBtn: SaveMenuButton;
-  private readonly cancelBtn: SaveMenuButton;
-  private readonly closeBtn: SaveMenuButton;
+  private readonly saveBtn: Button;
+  private readonly loadBtn: Button;
+  private readonly deleteBtn: Button;
+  private readonly startNewBtn: Button;
+  private readonly confirmBtn: Button;
+  private readonly cancelBtn: Button;
+  private readonly buttons: Array<{ id: SaveMenuButtonId; btn: Button }> = [];
   private readonly onLoad: (save: SaveGame, slotIndex: number) => void;
   private readonly onStartNew: (slotIndex: number) => void;
   private readonly onDismiss: (() => void) | undefined;
@@ -82,107 +105,128 @@ export class SaveMenuPanel {
     this.onDismiss = onDismiss;
     this.state = createSaveMenuState(listSaveSlots(), readActiveSaveSlot());
 
-    const modal = openModalPanel(scene, { token: INPUT_MODALITY.townSaves });
-    const root = modal.root;
-    this.modal = modal;
+    const o = createOverlayRoot(scene, INPUT_MODALITY.townSaves);
+    playUiSfx(scene, "panelOpen");
+    this.kit = o.kit;
+    this.lease = o.lease;
+    this.root = o.root;
+    const kit = this.kit;
+
+    const head = kit.header("Saves", () => this.destroy(), "gem", {
+      pill: false,
+    });
+    this.subtitle = head.subtitle;
+    this.closeTap = head.close;
 
     const l = saveMenuLayout();
-    root.add(
-      scene.add
-        .text(
-          GAME.width / 2,
-          l.titleY,
-          "Saves",
-          uiTextStyle(scene, {
-            fontSize: `${l.titleFontPx}px`,
-            color: PALETTE_CSS.zinc100,
-          }),
-        )
-        .setOrigin(0.5),
-    );
-    root.add(
-      scene.add
-        .text(
-          GAME.width / 2,
-          l.introY,
-          "Your run autosaves into the slot you start or load. Save copies it to another slot.",
-          uiTextStyle(scene, {
-            fontSize: `${l.introFontPx}px`,
-            color: PALETTE_CSS.zinc400,
-            align: "center",
-            wordWrap: { width: l.introWrapW },
-          }),
-        )
-        .setOrigin(0.5, 0),
-    );
+    this.slotsLabel = kit.section(l.sectionY);
+    this.slotsLabel.left.setText("SAVE SLOTS");
 
     for (const slot of this.state.slots) {
       const cy = saveMenuRowCenterY(l, slot.index);
-      const bg = scene.add
-        .rectangle(GAME.width / 2, cy, l.rowW, l.rowH, PALETTE.zinc700, 1)
-        .setStrokeStyle(2, PALETTE.zinc500)
-        .setInteractive();
-      bg.on("pointerup", () =>
-        this.dispatch({ type: "select", index: slot.index }),
+      const x = l.listLeft;
+      const bg = kit.box(x, cy - l.rowH / 2, l.rowW, l.rowH, ROW_STYLE);
+      const plate = kit.box(
+        x + l.rowPlateInsetX,
+        cy - l.rowPlateSize / 2,
+        l.rowPlateSize,
+        l.rowPlateSize,
+        {
+          fill: DG_THEME.bgSlot,
+          stroke: DG_THEME.borderIron,
+          strokeWidth: 1,
+          radius: 8,
+          frame: "slot",
+        },
       );
-      const title = scene.add
+      const number = kit.text(
+        x + l.rowPlateInsetX + l.rowPlateSize / 2,
+        cy,
+        String(slot.index + 1),
+        {
+          size: l.rowPlateFontPx,
+          title: true,
+          color: DG_THEME.accentGold,
+          originX: 0.5,
+          originY: 0.5,
+        },
+      );
+      const textX = x + l.rowTextInsetX;
+      const title = kit.text(textX, cy + l.rowTitleOffsetY, slot.name, {
+        size: l.rowTitleFontPx,
+        title: true,
+        originY: 0.5,
+      });
+      const meta = kit.text(textX, cy + l.rowMetaOffsetY, "", {
+        size: l.rowMetaFontPx,
+        color: DG_THEME.textSecondary,
+        originY: 0.5,
+        lineSpacing: l.rowMetaLineSpacing,
+      });
+      const badgeX = x + l.rowW - l.rowBadgeInsetX - l.rowBadgeW;
+      const badgeBox = kit.box(
+        badgeX,
+        cy + l.rowBadgeOffsetY - l.rowBadgeH / 2,
+        l.rowBadgeW,
+        l.rowBadgeH,
+        {
+          fill: DG_THEME.statePositive,
+          radius: l.rowBadgeH / 2,
+        },
+      );
+      const badge = kit
         .text(
-          l.listLeft + l.rowTextInsetX,
-          cy + l.rowTitleOffsetY,
-          slot.name,
-          uiTextStyle(scene, {
-            fontSize: `${l.rowTitleFontPx}px`,
-            color: PALETTE_CSS.zinc50,
-          }),
-        )
-        .setOrigin(0, 0.5);
-      const meta = scene.add
-        .text(
-          l.listLeft + l.rowTextInsetX,
-          cy + l.rowMetaOffsetY,
-          formatSaveSlotMeta(slot),
-          uiTextStyle(scene, {
-            fontSize: `${l.rowMetaFontPx}px`,
-            color: PALETTE_CSS.zinc400,
-            lineSpacing: l.rowMetaLineSpacing,
-          }),
-        )
-        .setOrigin(0, 0.5);
-      const badge = scene.add
-        .text(
-          l.listLeft + l.rowW - l.rowBadgeInsetX,
+          badgeX + l.rowBadgeW / 2,
           cy + l.rowBadgeOffsetY,
           LIVE_SLOT_BADGE,
-          uiTextStyle(scene, {
-            fontSize: `${l.rowBadgeFontPx}px`,
-            color: PALETTE_CSS.zinc950,
-            backgroundColor: PALETTE_CSS.green400,
-            padding: {
-              x: l.rowBadgePadX,
-              y: l.rowBadgePadY,
-            },
-          }),
+          {
+            size: l.rowBadgeFontPx,
+            bold: true,
+            color: DG_THEME.bgAbyss,
+            originX: 0.5,
+            originY: 0.5,
+          },
         )
-        .setOrigin(1, 0.5)
-        .setVisible(false);
-      root.add([bg, title, meta, badge]);
-      this.rows.push({ index: slot.index, bg, title, meta, badge });
+        .setLetterSpacing(1);
+      const tap = kit.tap(x, cy - l.rowH / 2, l.rowW, l.rowH, () =>
+        this.dispatch({ type: "select", index: slot.index }),
+      );
+      this.rows.push({
+        index: slot.index,
+        bg,
+        plate,
+        number,
+        title,
+        meta,
+        badgeBox,
+        badge,
+        tap,
+      });
     }
 
-    this.promptText = scene.add
+    this.promptText = kit
+      .text(GAME.width / 2, l.promptY, "", {
+        size: l.promptFontPx,
+        color: DG_THEME.accentGoldBright,
+        originX: 0.5,
+        originY: 0.5,
+        wrap: l.promptWrapW,
+      })
+      .setAlign("center");
+    kit
       .text(
         GAME.width / 2,
-        l.promptY,
-        "",
-        uiTextStyle(scene, {
-          fontSize: `${l.promptFontPx}px`,
-          color: PALETTE_CSS.amber400,
-          align: "center",
-          wordWrap: { width: l.promptWrapW },
-        }),
+        l.hintY,
+        "Save copies this run to another slot. Load replaces it.",
+        {
+          size: l.hintFontPx,
+          color: DG_THEME.textMuted,
+          originX: 0.5,
+          originY: 0.5,
+          wrap: l.promptWrapW,
+        },
       )
-      .setOrigin(0.5);
-    root.add(this.promptText);
+      .setAlign("center");
 
     const onTap: Record<SaveMenuButtonId, () => void> = {
       save: () => this.dispatch({ type: "requestSave" }),
@@ -191,18 +235,21 @@ export class SaveMenuPanel {
       startNew: () => this.dispatch({ type: "requestStartNew" }),
       confirm: () => this.dispatch({ type: "confirm" }),
       cancel: () => this.dispatch({ type: "cancel" }),
-      close: () => this.destroy(),
     };
-    const btns = {} as Record<SaveMenuButtonId, SaveMenuButton>;
+    const btns = {} as Record<SaveMenuButtonId, Button>;
     for (const b of l.buttons) {
-      btns[b.id] = createTouchButton(scene, b.x, b.y, b.label, onTap[b.id], {
-        width: b.width,
-        height: b.height,
-        depth: l.buttonDepth,
-        fontSize: `${b.fontSizePx}px`,
-        fillColor: b.fill,
-        strokeColor: b.stroke,
-      });
+      btns[b.id] = kit.button(
+        b.x,
+        b.y,
+        b.width,
+        b.height,
+        b.label,
+        b.style,
+        null,
+        onTap[b.id],
+        { size: b.fontSizePx },
+      );
+      this.buttons.push({ id: b.id, btn: btns[b.id] });
     }
     this.saveBtn = btns.save;
     this.loadBtn = btns.load;
@@ -210,17 +257,10 @@ export class SaveMenuPanel {
     this.startNewBtn = btns.startNew;
     this.confirmBtn = btns.confirm;
     this.cancelBtn = btns.cancel;
-    this.closeBtn = btns.close;
-    root.add([
-      this.saveBtn.container,
-      this.loadBtn.container,
-      this.deleteBtn.container,
-      this.startNewBtn.container,
-      this.confirmBtn.container,
-      this.cancelBtn.container,
-      this.closeBtn.container,
-    ]);
     this.refresh();
+    kit.whenTitleFontReady(() => {
+      if (!this.tornDown) this.refresh();
+    });
   }
 
   private dispatch(command: Parameters<typeof reduceSaveMenu>[1]): void {
@@ -244,7 +284,7 @@ export class SaveMenuPanel {
         this.destroy();
         return;
       }
-      this.state = createSaveMenuState(listSaveSlots());
+      this.state = createSaveMenuState(listSaveSlots(), readActiveSaveSlot());
       this.state.status = "That save is no longer available.";
     }
     this.refresh();
@@ -254,71 +294,115 @@ export class SaveMenuPanel {
     for (const row of this.rows) {
       const slot = this.state.slots[row.index];
       if (!slot) continue;
-      const on = this.state.selected === row.index;
-      // The live slot keeps a green edge and badge so the run's home is obvious.
-      const live = isLiveSlot(this.state, row.index);
-      row.bg.setFillStyle(on ? PALETTE.deepNavy : PALETTE.zinc700);
-      row.bg.setStrokeStyle(
-        2,
-        on ? PALETTE.blue400 : live ? PALETTE.green400 : PALETTE.zinc500,
+      this.paintRow(
+        row,
+        slot,
+        this.state.selected === row.index,
+        isLiveSlot(this.state, row.index),
       );
-      row.title.setText(slot.name);
-      row.meta.setText(formatSaveSlotMeta(slot));
-      row.badge.setText(LIVE_SLOT_BADGE);
-      row.badge.setVisible(live);
     }
-    this.promptText.setText(saveMenuPrompt(this.state));
+    const used = this.state.slots.filter((s) => !s.empty).length;
+    this.slotsLabel.right.setText(`${used} / ${this.state.slots.length} used`);
+    fitText(
+      this.subtitle,
+      "Your run autosaves into the slot you start or load.",
+      404,
+    );
+    this.refreshActions();
+  }
+
+  private paintRow(
+    row: SlotRow,
+    slot: SaveSlotView,
+    selected: boolean,
+    live: boolean,
+  ): void {
+    // The live slot keeps a green edge and badge so the run's home is obvious.
+    row.bg.paint(
+      selected
+        ? {
+            fill: DG_THEME.bgSelected,
+            stroke: DG_THEME.accentGoldBright,
+            strokeWidth: 2,
+            radius: 12,
+            frame: "ornate",
+          }
+        : {
+            ...ROW_STYLE,
+            stroke: live ? DG_THEME.statePositive : DG_THEME.borderIron,
+            strokeWidth: live ? 2 : 1,
+          },
+    );
+    row.plate.paint({
+      fill: DG_THEME.bgSlot,
+      stroke: selected
+        ? DG_THEME.accentGoldBright
+        : live
+          ? DG_THEME.statePositive
+          : DG_THEME.borderIron,
+      strokeWidth: 1,
+      radius: 8,
+      frame: "slot",
+    });
+    row.number.setColor(
+      selected || live ? DG_THEME.accentGoldBright : DG_THEME.accentGold,
+    );
+    row.title
+      .setText(slot.name)
+      .setColor(
+        slot.empty && !live ? DG_THEME.textSecondary : DG_THEME.textPrimary,
+      );
+    row.meta
+      .setText(formatSaveSlotMeta(slot))
+      .setColor(slot.empty ? DG_THEME.textMuted : DG_THEME.textSecondary);
+    row.badgeBox.g.setVisible(live);
+    row.badge.setVisible(live);
+  }
+
+  private refreshActions(): void {
     const confirming = this.state.confirm !== null;
+    this.promptText
+      .setText(saveMenuPrompt(this.state))
+      .setColor(
+        confirming ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
+      );
     // A blank slot has nothing to save over or load: offer to start a new save there.
     const blank = isBlankSlotSelected(this.state);
     const showSlotActions = !confirming && !blank;
-    this.setButtonVisible(this.saveBtn, showSlotActions);
-    this.setButtonVisible(this.loadBtn, showSlotActions);
-    this.setButtonVisible(this.deleteBtn, showSlotActions);
-    this.setButtonVisible(this.startNewBtn, !confirming && blank);
-    this.setButtonVisible(this.confirmBtn, confirming);
-    this.setButtonVisible(this.cancelBtn, confirming);
-    if (showSlotActions) {
-      this.setButtonEnabled(this.saveBtn, canSaveToSelected(this.state));
-      this.setButtonEnabled(this.loadBtn, canLoadSelected(this.state));
-      this.setButtonEnabled(this.deleteBtn, canDeleteSelected(this.state));
-    }
+    this.show(this.saveBtn, showSlotActions, canSaveToSelected(this.state));
+    this.show(this.loadBtn, showSlotActions, canLoadSelected(this.state));
+    this.show(this.deleteBtn, showSlotActions, canDeleteSelected(this.state));
+    this.show(this.startNewBtn, !confirming && blank);
+    this.show(this.confirmBtn, confirming);
+    this.show(this.cancelBtn, confirming);
   }
 
-  private setButtonVisible(btn: SaveMenuButton, visible: boolean): void {
-    btn.container.setVisible(visible);
-    if (visible) btn.container.setInteractive();
-    else btn.container.disableInteractive();
-  }
-
-  private setButtonEnabled(btn: SaveMenuButton, enabled: boolean): void {
-    btn.container.setAlpha(enabled ? 1 : 0.45);
-    if (enabled) btn.container.setInteractive();
-    else btn.container.disableInteractive();
+  private show(btn: Button, visible: boolean, enabled = true): void {
+    btn.set({ visible, enabled: visible && enabled });
   }
 
   destroy(): void {
     if (this.tornDown) return;
     this.tornDown = true;
-    this.modal.close();
+    playUiSfx(this.kit.scene, "panelClose");
+    this.lease.release();
+    if (this.root.active) this.root.destroy();
     this.onDismiss?.();
   }
 
   e2eTapTargets(): E2eTapTargets {
     const out: E2eTapTargets = {};
-    const add = (id: string, btn: SaveMenuButton): void => {
-      if (!btn.container.visible) return;
-      addButtonTapTarget(out, id, btn.container);
-    };
-    add("save-menu-save", this.saveBtn);
-    add("save-menu-load", this.loadBtn);
-    add("save-menu-delete", this.deleteBtn);
-    add("save-menu-start-new", this.startNewBtn);
-    add("save-menu-confirm", this.confirmBtn);
-    add("save-menu-cancel", this.cancelBtn);
-    add("save-menu-close", this.closeBtn);
+    addTapTarget(out, "save-menu-close", this.closeTap, {
+      requireVisible: true,
+    });
+    for (const { id, btn } of this.buttons) {
+      const name = id === "startNew" ? "start-new" : id;
+      addTapTarget(out, `save-menu-${name}`, btn.tap, {
+        requireVisible: true,
+      });
+    }
     for (const row of this.rows) {
-      out[`save-menu-slot-${row.index}`] = { x: row.bg.x, y: row.bg.y };
+      out[`save-menu-slot-${row.index}`] = row.tap.center();
     }
     return out;
   }

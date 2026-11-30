@@ -1,8 +1,10 @@
 import { roundAffixRoll } from "./affixQuality";
 import type {
   AffixDef,
+  AffixPool,
   EquipSlot,
   GearCatalog,
+  ItemBase,
   ItemInstance,
   ItemRollSource,
   ItemType,
@@ -158,37 +160,64 @@ function rollUniqueFor(
   );
 }
 
+/**
+ * Uniform value in `[min, max]` (inclusive), kept to 2 decimal places so a roll
+ * keeps its precision instead of collapsing to a whole percent.
+ */
+function rollAffixValue(rng: Rng, min: number, max: number): number {
+  const lo = Math.min(min, max);
+  const hi = Math.max(min, max);
+  return Math.round((lo + rng() * (hi - lo)) * 100) / 100;
+}
+
 function rollAffixes(
   catalog: GearCatalog,
   rng: Rng,
-  type: ItemType,
+  base: ItemBase,
   itemLevel: number,
   count: number,
+  rarity: RarityId,
 ): RolledAffix[] {
+  const type = base.type;
+  // `requires.subtypes` is a second gate on top of `types`: a spear can never
+  // roll a bow-only affix, even though both are weapons.
+  const subtype = base.subtype;
   const pool = Object.values(catalog.affixes).filter(
-    (a) => a.types.includes(type) && affixTierFor(a, itemLevel),
+    (a) =>
+      a.types.includes(type) &&
+      affixTierFor(a, itemLevel) &&
+      (!a.requires?.subtypes ||
+        (subtype !== undefined && a.requires.subtypes.includes(subtype))),
   );
   const out: RolledAffix[] = [];
   const used = new Set<string>();
   const perPosition = { prefix: 0, suffix: 0 };
+  const perPool: Record<AffixPool, number> = { stat: 0, mechanic: 0 };
+  const poolRules = (a: AffixDef) => catalog.generation.pools[a.pool];
+  const weightFor = (a: AffixDef): number => {
+    if (used.has(a.id)) return 0;
+    if (perPosition[a.position] >= catalog.generation.maxAffixesPerPosition) {
+      return 0;
+    }
+    const rules = poolRules(a);
+    const cap = rules?.maxPerItemByRarity?.[rarity];
+    if (cap !== undefined && perPool[a.pool] >= cap) return 0;
+    return a.weight * (rules?.weightMulByRarity?.[rarity] ?? 1);
+  };
   for (let i = 0; i < count; i++) {
-    const affix = pickWeighted(rng, pool, (a) =>
-      used.has(a.id) ||
-      perPosition[a.position] >= catalog.generation.maxAffixesPerPosition
-        ? 0
-        : a.weight,
-    );
+    const affix = pickWeighted(rng, pool, weightFor);
     if (!affix) break;
     used.add(affix.id);
     perPosition[affix.position] += 1;
+    perPool[affix.pool] += 1;
     const tier = affixTierFor(affix, itemLevel)!;
+    const raw = rollAffixValue(rng, tier.min, tier.max);
     const rolled: RolledAffix = {
       id: affix.id,
-      value: roundAffixRoll(
-        randInt(rng, tier.min, tier.max),
-        tier.min,
-        tier.max,
-      ),
+      value: roundAffixRoll(raw, tier.min, tier.max),
+      // Keep the roll under the hood: the info card shows the range it came
+      // from and the drawn value even if `items.json` is rebalanced later.
+      roll: { raw, min: tier.min, max: tier.max, tier: tier.minItemLevel },
     };
     if ("spells" in affix.effect) {
       const spells = affix.effect.spells;
@@ -239,7 +268,7 @@ export function rollItem(
   });
   if (!base) return null;
   const count = randInt(rng, rarityDef.minAffixes, rarityDef.maxAffixes);
-  const affixes = rollAffixes(catalog, rng, base.type, itemLevel, count);
+  const affixes = rollAffixes(catalog, rng, base, itemLevel, count, rarity);
   return {
     baseId: base.id,
     rarity: affixes.length === 0 && count > 0 ? "common" : rarity,

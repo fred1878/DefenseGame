@@ -63,9 +63,21 @@ export function tickDefensePlayer(
   const { run } = h;
   run.spellCaster.tickCooldowns(delta);
   syncShadowformRuntime(run.player, run.shadowformEndsAt, h.scene.time.now);
-  const dir = run.stick.getDirection();
   const px = run.player.sprite.x;
   const py = run.player.sprite.y;
+  // A settled end stops the player: on a loss the death reads instead of the
+  // hero still running and swinging through it.
+  if (!run.playerCanAct) {
+    if (run.spellCaster.isChanneling()) {
+      run.spellCaster.cancelChannel();
+      h.spellDirector.clearSpellChannelState();
+      h.spellDirector.clearGroundCastTelegraphs();
+    }
+    run.castBar.setVisible(false);
+    run.player.sprite.setVelocity(0, 0);
+    return { px, py };
+  }
+  const dir = run.stick.getDirection();
   // Flurry / momentum stacks decay with time inside the gear runtime, which
   // re-applies the player's attack speed when the total changes.
   gearTick(h.scene.time.now);
@@ -154,7 +166,7 @@ export function tickDefenseWorld(
       registry: h.scene.registry,
       player: run.player,
       playerInvulnMs: run.playerInvulnMs,
-      playerInvulnerable: run.winHold.active,
+      playerInvulnerable: run.nightEndHold.outcome?.won === true,
       projectiles: run.projectiles,
       enemyProjectiles: run.enemyProjectiles,
       enemyTargets: () => h.enemyTargets(),

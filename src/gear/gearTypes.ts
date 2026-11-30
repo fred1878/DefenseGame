@@ -30,6 +30,76 @@ export const ITEM_TYPES = [
 ] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 
+/**
+ * Weapon / armour subtypes: the rules identity of a base, separate from the
+ * `style` that drives its animation. A dagger can animate as a sword and still
+ * be a dagger for affix gating and talent requirements.
+ */
+export const SUBTYPE_IDS = [
+  "sword",
+  "axe",
+  "spear",
+  "hammer",
+  "dagger",
+  "greatsword",
+  "bow",
+  "crossbow",
+  "javelin",
+  "sling",
+  "cloth",
+  "leather",
+  "mail",
+  "plate",
+] as const;
+export type SubtypeId = (typeof SUBTYPE_IDS)[number];
+
+/** Which equip group a subtype belongs to (`items.json` `subtypes`). */
+export const SUBTYPE_SLOTS = ["meleeWeapon", "rangedWeapon", "armour"] as const;
+export type SubtypeSlot = (typeof SUBTYPE_SLOTS)[number];
+
+export type SubtypeDef = {
+  id: SubtypeId;
+  label: string;
+  slot: SubtypeSlot;
+  /** Broad family (`blade`, `polearm`, `bow`, `light`, `heavy`, …). */
+  family: string;
+  /** Playstyle tags later phases join on (`fast`, `reach`, `heavy`, …). */
+  tags: string[];
+};
+
+/**
+ * Roll pools an affix belongs to. A pool carries its own pick-weight multiplier
+ * and per-item cap per rarity (`items.json` `generation.pools`), so utility
+ * effects stay rarer than plain stats without touching every row's weight.
+ */
+export const AFFIX_POOLS = ["stat", "mechanic"] as const;
+export type AffixPool = (typeof AFFIX_POOLS)[number];
+
+/** What fires an affix's effect: a weapon hit or an enemy kill. */
+export const AFFIX_TRIGGERS = ["hit", "kill"] as const;
+export type AffixTrigger = (typeof AFFIX_TRIGGERS)[number];
+
+/**
+ * A state an effect reads before it applies. Evaluated at the damage choke
+ * point with live player HP, the target's HP and the wall distance the scene
+ * already tracks for wallbond, so a conditional row is a real combat rule
+ * rather than a tooltip (see `affixConditions.ts`).
+ */
+export type AffixCondition =
+  | { kind: "belowHpPct"; pct: number }
+  | { kind: "aboveHpPct"; pct: number }
+  | { kind: "targetBelowHpPct"; pct: number }
+  | { kind: "nearWall" }
+  | { kind: "awayFromWall" };
+
+export const AFFIX_CONDITION_KINDS = [
+  "belowHpPct",
+  "aboveHpPct",
+  "targetBelowHpPct",
+  "nearWall",
+  "awayFromWall",
+] as const;
+
 export const RARITY_IDS = [
   "common",
   "magic",
@@ -78,6 +148,16 @@ export const FLAT_STAT_IDS = [
   "blastDamagePct",
   /** Damage over time and ticking area damage percent. */
   "dotDamagePct",
+  /** Shorter weapon windup, melee and ranged (percent). */
+  "windupPct",
+  /** Shorter weapon recovery, melee and ranged (percent). */
+  "recoveryPct",
+  /** Stronger weapon knockback, melee and ranged (percent). */
+  "knockbackPct",
+  /** Faster ranged projectiles (percent). */
+  "projectileSpeedPct",
+  /** Armour percent, applied to the summed armour (not capped). */
+  "armourPct",
 ] as const;
 export type FlatStatId = (typeof FLAT_STAT_IDS)[number];
 
@@ -132,6 +212,8 @@ export type ItemBase = {
   id: string;
   name: string;
   type: ItemType;
+  /** Weapon / armour subtype; absent on rings and trinkets. */
+  subtype?: SubtypeId;
   minItemLevel: number;
   price: number;
   modifiers: StatModifier[];
@@ -141,6 +223,27 @@ export type ItemBase = {
 
 export type AffixTier = { minItemLevel: number; min: number; max: number };
 
+/**
+ * Mechanics an affix can roll. Only the magnitude is rolled (the affix's tier
+ * value): everything else is authored here, so the info card and the combat
+ * hooks read one row either way. `killHeal` / `killRefund` fill `healPct` /
+ * `ms` and must be authored with `trigger: "kill"`.
+ */
+export type AffixMechanic =
+  | { kind: "thorns" }
+  | { kind: "execute"; belowPct: number }
+  | { kind: "wallbond"; rangeWu: number }
+  | {
+      kind: "flurry";
+      weapon: WeaponKind;
+      maxStacks: number;
+      durationMs: number;
+    }
+  | { kind: "momentum"; maxStacks: number; durationMs: number }
+  | { kind: "killHeal" }
+  | { kind: "killRefund" }
+  | { kind: "conditionDamage"; condition: AffixCondition };
+
 /** Template for what an affix adds; the rolled value fills `value` (or the proc's power). */
 export type AffixEffect =
   | { stat: FlatStatId }
@@ -148,16 +251,54 @@ export type AffixEffect =
   | { stat: "spellDamagePct" | "spellCooldownPct"; spells: string[] }
   | { proc: "dot"; flavor: DamageFlavor; chancePct: number; ms: number }
   | { proc: "slow"; chancePct: number; ms: number }
-  | { proc: "stun"; chancePct: number };
+  | { proc: "stun"; chancePct: number }
+  | { mechanic: AffixMechanic };
 
 export type AffixDef = {
   id: string;
   label: string;
   position: "prefix" | "suffix";
   types: ItemType[];
+  /** Extra subtype gate: when set, the affix only rolls on these subtypes. */
+  requires?: { subtypes?: SubtypeId[] };
   weight: number;
+  /** Roll pool; defaults to `stat` when omitted. */
+  pool: AffixPool;
+  /** What fires the effect; defaults to `hit` when omitted. */
+  trigger: AffixTrigger;
+  /** Pseudo-set the affix belongs to; the family row holds its bonuses. */
+  family?: string;
   tiers: AffixTier[];
   effect: AffixEffect;
+};
+
+/**
+ * A bonus a family (pseudo-set) or an authored set unlocks once that many
+ * pieces are equipped. Modifiers land before the stat caps; mechanics merge
+ * like any other gear mechanic, sourced by the family / set id.
+ */
+export type SetBonus = {
+  pieces: number;
+  label?: string;
+  modifiers?: StatModifier[];
+  mechanics?: GearMechanic[];
+};
+
+/** Pseudo-set: affixes that share a `family`, counted across equipped items. */
+export type FamilyDef = {
+  id: string;
+  label: string;
+  /** Threshold bonuses, sorted by `pieces`. */
+  bonuses: SetBonus[];
+};
+
+/** Authored set: uniques that carry the same `setId`. */
+export type SetDef = {
+  id: string;
+  name: string;
+  /** Unique ids in the set; each of them carries `setId` back. */
+  members: string[];
+  bonuses: SetBonus[];
 };
 
 export type RarityDef = {
@@ -221,7 +362,17 @@ export type GearMechanic =
       maxStacks: number;
       durationMs: number;
       source?: string;
-    };
+    }
+  /** Heal this percent of max HP when an enemy dies (kill trigger). */
+  | { kind: "killHeal"; healPct: number }
+  /** Shave this many ms off every active cooldown when an enemy dies. */
+  | { kind: "killRefund"; ms: number }
+  /**
+   * Extra damage while `condition` holds. Rows with the same condition add
+   * their `damagePct`; different conditions stay separate rows so each is
+   * tested on its own (no "any two of them" pooling).
+   */
+  | { kind: "conditionDamage"; condition: AffixCondition; damagePct: number };
 
 /** Which attack a stack behaviour counts: a melee swing or a ranged shot. */
 export type WeaponKind = "melee" | "ranged";
@@ -256,8 +407,18 @@ export type UniqueDef = {
   mechanics: GearMechanic[];
   /** Tap-to-use ability granted while equipped, or null. */
   active: ActiveAbilityDef | null;
+  /** Authored set this unique belongs to, if any. */
+  setId?: string;
   /** Short flavour line shown in the item detail. */
   note: string;
+};
+
+/** `items.json` `generation.pools.<pool>`: how often, and how much, a pool rolls. */
+export type AffixPoolRules = {
+  /** Pick-weight multiplier per rarity (default 1). */
+  weightMulByRarity?: Partial<Record<RarityId, number>>;
+  /** Most affixes of this pool one item of that rarity may carry (default: no cap). */
+  maxPerItemByRarity?: Partial<Record<RarityId, number>>;
 };
 
 export type GearCatalog = {
@@ -288,15 +449,45 @@ export type GearCatalog = {
     outdatedBaseEndLevels: number;
     /** Pick weight at `outdatedBaseStartLevels` stale, tapering to 0 at the end. */
     outdatedBaseStartWeight: number;
+    /** Per-pool roll rules; a pool without a row keeps weight 1 and no cap. */
+    pools: Partial<Record<AffixPool, AffixPoolRules>>;
   };
   rarities: Record<RarityId, RarityDef>;
+  /** Every subtype, filled with a default row when `items.json` omits one. */
+  subtypes: Record<SubtypeId, SubtypeDef>;
+  /** Affix families (pseudo-sets) and their threshold bonuses. */
+  families: Record<string, FamilyDef>;
+  /** Authored sets of uniques and their threshold bonuses. */
+  sets: Record<string, SetDef>;
   bases: Record<string, ItemBase>;
   affixes: Record<string, AffixDef>;
   uniques: Record<string, UniqueDef>;
 };
 
+/**
+ * Under-the-hood record of how a rolled affix value was produced, kept on the
+ * item so the expanded info card can show the roll even after a data edit.
+ * `raw` is the value as drawn from the tier, before the perfect-roll rounding.
+ */
+export type AffixRoll = {
+  /** Value drawn from the tier, at 2 decimal places. */
+  raw: number;
+  /** Tier minimum the roll was drawn from. */
+  min: number;
+  /** Tier maximum the roll was drawn from. */
+  max: number;
+  /** `minItemLevel` of the tier the roll came from. */
+  tier: number;
+};
+
 /** One rolled affix stored on an item. `spell` is set for spell-keyed affixes. */
-export type RolledAffix = { id: string; value: number; spell?: string };
+export type RolledAffix = {
+  id: string;
+  value: number;
+  spell?: string;
+  /** Roll provenance; absent on items rolled before it was recorded. */
+  roll?: AffixRoll;
+};
 
 /** Owned item as stored in the save; stats are resolved from the catalog at runtime. */
 export type ItemInstance = {

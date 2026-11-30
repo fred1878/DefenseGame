@@ -19,6 +19,7 @@ npm run sim:economy -- --win-model fixed --win-rate 0.85
 npm run sim:economy -- --set loot.sellBackPct=30 --set waves.10.rewardGold=170
 npm run sim:economy -- --overrides my-tuning.json --out sim-output/tuning-a
 npm run sim:bands                             # fixed seed vs docs/sim-baselines/economy.json
+npm run test:sim                              # the sim's own Vitest suite (advisory, not in verify)
 npm run sim:economy -- --help
 ```
 
@@ -33,9 +34,9 @@ Output goes to `sim-output/` (gitignored):
 
 A run costs roughly linearly in `runs × strategies × nights`. Power, score and
 talent effects are memoised per gear / talent object, so the same candidate
-loadout is only rated once per night; 60 runs × 26 strategies over 20 nights
-takes about 85–150 seconds with `--jobs 2` depending on the machine, and about
-twice that on one thread
+loadout is only rated once per night; 60 runs × 27 strategies over 20 nights
+takes about 290 seconds with `--jobs 4` on the 29 Nov 2026 refit (runs replay
+many more lost nights than before), and roughly three times that on one thread
 (strategies are pulled from one shared queue, so workers stay busy even though
 `ranged` takes twice as long as `saver`). Run a single strategy for a quick
 check, and keep big sweeps off the CI machine.
@@ -59,11 +60,13 @@ check, and keep big sweeps off the CI machine.
 | `--still-share`, `--moving-share` | 0.1, 0.5 | Share of the fight standing still (whole bar auto-casts) and moving (instant spells only) |
 | `--crowd-area`, `--exposure` | 640000, 0.5 | Crowd area (wu²) for area hits; incoming damage × (kill time ÷ fight time)^exposure |
 | `--move-avoid` | 0.5 | Share of incoming damage a +100% move speed bonus avoids |
+| `--near-wall` | 0.5 | Share of the fight within a Wallbond item's range of the wall |
 | `--grace`, `--threat`, `--steepness` | 45, 0.35, 2 | Power model knobs (below) |
 | `--weights O,D,W` | 0,0.9,0.1 | Offence, defence and wall exponents of the power ratio. Offence still counts through `exposure` (fast kills take less damage) |
 | `--easy`, `--hard` | 2, 1 | Power-ratio thresholds for the "too easy"/"too hard" flags |
 | `--bands FILE` | – | Compare this run's fixed-seed metrics with a band file and exit 1 on drift |
 | `--write-bands FILE` | – | Write this run's metrics as a band file |
+| `--band-seeds DIRS` | – | With `--write-bands`: comma-separated output folders of the same run on other seeds; fits per-strategy tolerances from their spread |
 | `--out DIR` | sim-output | Output folder |
 | `--quiet` | – | Skip the console tables |
 
@@ -118,9 +121,13 @@ Spending plans:
 Spell builds: every caster profile carries its own bar
 (`src/sim/economy/simulate.ts`) — the starting bar for spell-caster, fire for
 fire-caster and destruction, frost for frost-caster and kairos, lightning for
-lightning-caster. The power model reads control, DoT and area from whichever
-bar the profile uses, so the same talent is priced differently on a fire and a
-frost build.
+lightning-caster. Each of those bars also carries `heal` and `flash_heal`
+and is put in auto-cast order (cooldown spells longest first, one filler
+last; `profileBarSlots`), and the run writes it onto the save's spell bar, so
+the real-fight harness replays the same spells the power model priced (before
+29 Nov 2026 the save kept the starting bar). The power model reads control,
+DoT and area from whichever bar the profile uses, so the same talent is priced
+differently on a fire and a frost build.
 
 Gear-priority profiles (balanced spending, but gear is scored as
 `power ratio × focus stat / focus stat with no gear`, so they chase their stat
@@ -158,6 +165,8 @@ Mixed / deeper agents:
   only on bombs a build has.
 - **wager** – balanced spending, every talent point in Wager: crit chance and
   damage, the rerolled crits and the coin.
+- **survivor** – balanced spending, gear scored by effective HP, every talent
+  point in Survivor (armour, HP, flat mitigation).
 - **hybrid** – walls to level 5, then best-upgrade-per-gold, then shop levels
   and trader rerolls (a mix of the wall, gear and shop plans).
 
@@ -290,6 +299,27 @@ behaviour-only kits are still unwritten in the game
 ([TALENT_KITS.md](./TALENT_KITS.md)); Wager's coin is priced, but as expected
 uptime, so a swingy build reads a little better here than it plays.
 
+### Unique-item mechanics and actives
+
+Uniques with a mechanic or an active (`items.json` `mechanics` / `active`,
+merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
+(`power.ts`):
+
+- **Flurry** (melee or ranged) and **momentum** add attack speed like the
+  talents (60% / 50% of the cap); each item keeps its own stacks in the game,
+  so they add to a talent's.
+- **Spell echo** adds its chance (capped at 99, as the game does) and power to
+  a talent's echo.
+- **Execute** (+`bonusPct` below `belowPct` health): a kill takes
+  (1 − b) + b ÷ (1 + k) of the damage, so all damage × 1 ÷ that.
+- **Wallbond**: +`damagePct` for `--near-wall` of the fight.
+- **Thorns**: `flat` back per hit taken, at the model's hits taken
+  (`threatScale` × enemies); **aegis**: `charges` hits ignored per cooldown,
+  capped at the hits the night lands.
+- **Rally** (Warbanner's active): the fight bot uses it whenever it is ready
+  under 70% HP or with 5+ enemies close, so the model counts its attack speed
+  for duration ÷ cooldown and its heal (`healPct` of max HP) once per cooldown.
+
 ### Win models
 
 - **`power` (default).** Win chance follows player power vs night
@@ -297,8 +327,8 @@ uptime, so a swingy build reads a little better here than it plays.
   tell you *where* players fall behind. The model is crowd-aware and its
   knobs are fitted to real headless fights (next section):
   - **Weapon:** single-target DPS (damage ÷ attack cycle + expected DoT
-    procs) × uptime (melee 0.65, ranged 0.30, measured from the damage
-    tally). Melee swings count `weaponCrowd` (0) of the extra enemies in the
+    procs) × uptime (melee 0.5, ranged 0.15 since the 29 November 2026
+    refit; 0.65 / 0.30 were measured from the damage tally before it). Melee swings count `weaponCrowd` (0) of the extra enemies in the
     arc: real fights showed no measurable multi-hit gain, knockback scatters
     packs.
   - **Spells:** the default bar in the bot's auto-cast order (longest
@@ -313,12 +343,13 @@ uptime, so a swingy build reads a little better here than it plays.
   - offence = effective DPS ÷ (wave HP ÷ (spawn span + `grace`)).
   - defence = EHP ÷ (wave damage × `threat` × exposure × crowd control),
     exposure = (kill time ÷ fight time)^`exposure`, crowd control = 1 −
-    0.3 × (slow/stun/knockback uptime + bomb knockback uptime). EHP = max HP ÷ (1 − armour reduction) +
+    `crowdControl` (0 since the refit, was 0.3) × (slow/stun/knockback uptime + bomb knockback uptime). EHP = max HP ÷ (1 − armour reduction) +
     potions + lifesteal healing over the kill time. Flat damage reduction
     (Ironclad) comes off the wave damage after armour, priced as at least one
     hit per enemy; more hits can only make it worth more.
   - wall = wall HP ÷ (wall damage × `threat` × exposure).
-  - ratio = offence^0 × defence^0.9 × wall^0.1; win = ratio^k / (1 + ratio^k), k = `steepness` (2).
+  - ratio = offence^1.6 × defence^1 × wall^0.1; win = ratio^k / (1 + ratio^k), k = `steepness` (1). Before the
+    29 November 2026 refit it was offence^0 × defence^0.9 × wall^0.1 with k = 2 (see "Refit").
   - The November 2026 fit put the wall coefficient at 0. The sim's default
     model still carries `wallWeight: 0.1` so wall upgrades keep a value for
     strategies (it costs 0.007 log loss against the real fights); `fit` itself
@@ -340,8 +371,9 @@ auto-attacks with the better weapon mode, auto-casts the whole bar (see
 "Spell bars" below), targets the enemy nearest the north wall, kites in
 ranged mode, backs off under 35% HP, stands still under 70% HP while a heal
 is ready (and never moves during a heal, which needs the player still),
-drinks a potion (Q) under 45% HP and throws a bomb (E) when 5+ enemies are
-within 160 px. A night is won if `save.night`
+drinks a potion (Q) under 45% HP, throws a bomb (E) when 5+ enemies are
+within 160 px and uses every ready gear active (Rally) under 70% HP or with
+5+ enemies within 160 px. A night is won if `save.night`
 advanced. `report` and `fit` rate every save with `playerPower` on its gear,
 talent stats and talent abilities — the same call the economy sim makes — so a
 behaviour-only talent (Ignite, Powder Keg, Wide Arc) moves the prediction too;
@@ -350,7 +382,9 @@ Each fight also records the game's damage tally by flavour
 (physical = weapon; elements = spells, procs, bombs), the same damage by
 source (`bySource`: a spell id, its DoTs included; `melee` / `ranged`
 weapon hits; `proc` for gear DoTs; bombs under their own id), the casts
-started per spell, the HP the player regained and the bar it used.
+started per spell, the HP the player regained, the hits that landed on the
+player (`taken`: damage after mitigation, hits, and hits an aegis blocked)
+and the bar it used.
 
 ### Spell bars
 
@@ -436,7 +470,8 @@ build (`src/sim/economy/schoolBuilds.ts`), labelled `strategy/fire` etc.;
 `generic` is the save as it is. A school build keeps the save's items
 (base, rarity, item level, affix count) and its talent points:
 
-- **Gear**: Sturdy, Vital, of Speed, uniques and affixes already in the
+- **Gear**: Sturdy, Vital, of Speed, the crit affixes (Precise, of Ruin; a
+  crit lands on spells too), uniques and affixes already in the
   school's pool (Mastery / Quickening re-keyed to its spells) stay. Every
   other affix on an equipped item becomes the school's first legal pick for its position
   and item type: prefixes the element (Fiery / Icy / Shocking), then
@@ -487,6 +522,36 @@ that sums to 1, and nothing is pinned: the win chance is
 reports those log-odds coefficients and may legitimately drop a ratio to zero
 (the previous fit floored the wall weight at 0.1 by hand; the fit no longer
 does, and if the data wants wall help it moves the coefficient up instead).
+
+### Refit (29 November 2026)
+
+After the talent rework, crits, 69 uniques and the enemy changes, the
+previous defaults no longer matched real fights. 1134 fixed-step fights (all
+27 strategies, nights 7–20, p10/p50/p90 saves, normal bot, auto attack on)
+were won 525 times (46%); the old defaults predicted 90% (log loss 1.551,
+Brier 0.425, worse than always guessing the base rate, 0.690). The knobs
+were refitted on nights 13–20 (648 fights) and scored on nights 7–12 (486):
+
+| | Old defaults | Refit | Base rate |
+|---|---|---|---|
+| Log loss, nights 13–20 (fit) | 1.882 | 0.513 | 0.613 |
+| Log loss, nights 7–12 (held out) | 1.109 | 0.631 | 0.629 |
+| Log loss, all 1134 | 1.551 | 0.564 | 0.690 |
+| Mean predicted vs real, all | 90% vs 46% | 42% vs 46% | – |
+
+What changed: offence now counts directly (offence weight 0 → 1.6, defence
+0.9 → 1, wall 0.1), the curve is flatter (steepness 2 → 1), incoming damage
+is the full one-hit-per-enemy total (threat 0.35 → 1) with no fast-kill
+discount (exposure 0.5 → 0) and no control discount (crowd control 0.3 → 0),
+spells count for much less (still share 0.1 → 0.05, moving share 0.5 → 0.1),
+weapons too (melee uptime 0.65 → 0.5, ranged 0.3 → 0.15), crowd area 640000
+→ 320000. Several knobs sit at the edge of the search grid, and on the
+held-out nights the refit is no better than the base rate, so read
+per-night chances loosely; the order of strategies is what it gets right.
+With crowd control at 0, control talents and knockback (Kairos, Fuse
+Cutter) score nothing in the power model. Fixing crowd control and the spell
+shares at their old values fits the training nights as well (0.514) but the
+held-out nights worse (0.662), so the free refit is the default.
 
 ### Calibration (November 2026)
 
@@ -596,7 +661,7 @@ npm run sim:economy -- --overrides docs/sim-presets/pre-shop-upgrades.json --out
 npm run sim:economy -- --out sim-output/after
 ```
 
-## Fixed-seed bands and CI
+## Fixed-seed bands
 
 `docs/sim-baselines/economy.json` stores the headline numbers of a known seed
 (60 runs, seed 1): finish %, nights played, losses, gold earned / sold, spend
@@ -606,16 +671,50 @@ balance or the sim changed, not luck.
 
 ```bash
 npm run sim:bands                                    # advisory check
-npm run sim:economy -- --runs 60 --seed 1 --quiet --write-bands docs/sim-baselines/economy.json
+npm run sim:economy -- --runs 60 --seed 1 --quiet --write-bands docs/sim-baselines/economy.json   # without --band-seeds this drops the fitted tolerances (see Tolerances)
 ```
 
+**The sim never gates a change.** Its Vitest suite (`src/sim/**/*.test.ts`,
+`npm run test:sim`, config `vitest.sim.config.ts`) is outside `npm test` and
+`npm run verify`, so a balance move — a new affix, extra affixes per rarity, a
+price tweak — cannot break the build. A red sim suite means the sim noticed
+the balance changed: read the failure, decide whether that is the change you
+meant, and move on. Tests of game behaviour that must not drift belong in the
+normal suite instead.
+
 `npm run sim:bands` exits 1 when a metric leaves its tolerance and prints
-every drift (the per-metric tolerances are in `bands.ts`). CI runs it in
-parallel with `verify` as a **non-blocking** job (`continue-on-error`) and
-uploads `sim-output/bands/`; inspect the report and the drift list rather than
-treating it as a gate. Bands are per strategy, so a change that only touches
-one strategy still shows up with its own name. Once the bands have been quiet
-for a while, the job can be made blocking.
+every drift. **No workflow runs
+it (or any other sim script):** the sim is opt-in and only runs when someone
+explicitly asks for a balance check. Run it locally, then inspect the report
+and the drift list rather than treating it as a gate. Bands are per strategy,
+so a change that only touches one strategy still shows up with its own name.
+
+**Tolerances.** Each strategy's metric carries its own allowed drift in the
+band file's `tolerances`, fitted from seed noise: the same 60-run sim on seeds
+2–20 (`tolerancesFrom.reseeds`), and the tolerance is the largest
+|seed k − seed 1| seen, rounded up to three significant digits. With 19
+reseeds, about 1 seed in 20 would land further out, so a drift past the
+tolerance is bigger than reseeding moves that number roughly 95% of the time.
+A metric no reseed moved (for example finish % for a strategy that always
+finishes, or wall spend for most strategies) gets 0, so any move is flagged.
+19 reseeds is a thin sample for a 95% bound: one unusual seed sets a
+strategy's tolerance. The per-metric `abs` / `rel` rules in `bands.ts` apply
+only to a metric with no fitted tolerance. Refit after a deliberate change:
+
+```bash
+for s in $(seq 1 20); do npm run sim:economy -- --runs 60 --seed $s --quiet --jobs 8 --out sim-output/seeds/s$s; done
+npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/bands \
+  --write-bands docs/sim-baselines/economy.json \
+  --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
+```
+
+Last fitted on 29 November 2026 (main at a5e8179, the refit power model from
+the 1134 fixed-step fights, see "Refit"). On the old rules the median allowed
+drift was ±5 losses, ±0.35 power ratio and ±19 late-loss points; the fitted
+medians are ±1 loss, ±0.022 power ratio and ±0.33 points. 333 of the 351
+tolerances are tighter than the old rules and 18 looser; 52 are 0. The affix
+changes merged the same evening (65541f6, 4b4c294) moved seed 1 past 133 of
+the fitted tolerances; the old rules caught 17 of those moves.
 
 ## Tuning workflow
 

@@ -1,0 +1,181 @@
+import type Phaser from "phaser";
+import { GAME } from "../../config";
+import {
+  attunementThreshold,
+  attunementTier,
+  romanNumeral,
+  treePointsSpent,
+} from "../../talents/talentLogic";
+import { effectLines } from "../../talents/talentText";
+import {
+  ATTUNEMENT_TIERS,
+  type SaveTalents,
+  type TalentCatalog,
+  type TalentTreeDef,
+} from "../../talents/talentTypes";
+import { addIcon, addText } from "./talentPanelDraw";
+import { TALENT_LAYOUT as L } from "./talentPanelLayout";
+import { DG, PIXEL_FONT } from "./talentPanelTheme";
+
+/** One tier column: its chevron, cost and payoff. */
+export type AttunementTierView = {
+  tier: number;
+  x: number;
+  /** Vigils in the tree needed for this tier. */
+  need: number;
+  earned: boolean;
+  /** The next tier the tree is working towards. */
+  next: boolean;
+  bonus: string;
+};
+
+/**
+ * Everything the attunement box draws, computed without a scene: the header
+ * label, the bar (which ends at the last tier, not the tree cap) and one column
+ * per tier. Pure so the geometry can be tested.
+ */
+export type AttunementBoxView = {
+  left: number;
+  right: number;
+  top: number;
+  /** "3 / 12 VIGILS"; clamped at the last tier. */
+  label: string;
+  fullTier: number;
+  tier: number;
+  /** Width of one tier column (bonus text wraps inside it). */
+  colW: number;
+  bar: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    fillW: number;
+    /** x of each notch between tiers (tiers 1..n-1). */
+    notches: number[];
+  };
+  tiers: AttunementTierView[];
+};
+
+/** Vigils a full bar spans: the last tier's cost, never the tree cap. */
+function attunementFullTier(catalog: TalentCatalog): number {
+  return Math.max(1, attunementThreshold(catalog, ATTUNEMENT_TIERS));
+}
+
+export function attunementBoxView(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  tree: TalentTreeDef,
+  width = GAME.width,
+): AttunementBoxView {
+  const fullTier = attunementFullTier(catalog);
+  const spent = treePointsSpent(talents, tree);
+  const tier = attunementTier(catalog, talents, tree);
+  const left = L.pad + 12;
+  // The `btn` frame carries an ornament column inside its right border: keep
+  // right-aligned numbers clear of it instead of reading as clipped.
+  const right = width - L.pad - 26;
+  const barY = L.attuneY + 28;
+  const barH = 8;
+  const barW = right - left;
+  const colGap = 14;
+  const colW = (barW - (ATTUNEMENT_TIERS - 1) * colGap) / ATTUNEMENT_TIERS;
+
+  const tiers = Array.from({ length: ATTUNEMENT_TIERS }, (_, i) => {
+    const t = i + 1;
+    const need = attunementThreshold(catalog, t);
+    const bonus = effectLines(
+      tree.attunement[t - 1] ?? { modifiers: [], procs: [] },
+    ).join(" · ");
+    return {
+      tier: t,
+      x: left + i * (colW + colGap) + colW / 2,
+      need,
+      earned: tier >= t,
+      next: tier + 1 === t,
+      bonus,
+    };
+  });
+
+  return {
+    left,
+    right,
+    top: L.attuneY,
+    label: `${Math.min(spent, fullTier)} / ${fullTier} VIGILS`,
+    fullTier,
+    tier,
+    colW,
+    bar: {
+      x: left,
+      y: barY,
+      w: barW,
+      h: barH,
+      fillW: barW * Math.min(1, spent / fullTier),
+      notches: tiers.slice(0, -1).map((t) => left + barW * (t.need / fullTier)),
+    },
+    tiers,
+  };
+}
+
+/**
+ * Draw the box: a titled bar notched at each earlier tier, then one column per
+ * tier with a downward chevron, its cost and its bonus. Earned tiers are gold,
+ * the next one gold-bright, locked ones muted steel.
+ */
+export function drawAttunementBox(
+  scene: Phaser.Scene,
+  layer: Phaser.GameObjects.Container,
+  view: AttunementBoxView,
+): void {
+  const { left, right, top, bar } = view;
+  addIcon(scene, layer, left + 8, top + 16, "sparkles", 14, DG.goldBright);
+  addText(scene, layer, left + 22, top + 16, "Attunement", 13, DG.text, {
+    fontFamily: PIXEL_FONT,
+  }).setOrigin(0, 0.5);
+  addText(scene, layer, right, top + 16, view.label, 10, DG.goldText, {
+    align: "right",
+  }).setOrigin(1, 0.5);
+
+  const g = scene.add.graphics();
+  g.fillStyle(DG.slot, 1).fillRoundedRect(bar.x, bar.y, bar.w, bar.h, 4);
+  if (bar.fillW >= bar.h) {
+    g.fillStyle(DG.gold, 1).fillRoundedRect(bar.x, bar.y, bar.fillW, bar.h, 4);
+  }
+  for (const x of bar.notches) {
+    g.lineStyle(1, DG.abyss, 1).lineBetween(x, bar.y, x, bar.y + bar.h);
+  }
+  g.lineStyle(1, DG.iron, 1).strokeRoundedRect(bar.x, bar.y, bar.w, bar.h, 4);
+  layer.add(g);
+
+  for (const t of view.tiers) {
+    const chevron = scene.add.graphics();
+    chevron.fillStyle(
+      t.earned ? DG.gold : t.next ? DG.goldBright : DG.steel,
+      1,
+    );
+    chevron.fillTriangle(t.x - 8, top + 48, t.x + 8, top + 48, t.x, top + 57);
+    layer.add(chevron);
+    addText(
+      scene,
+      layer,
+      t.x,
+      top + 63,
+      `${romanNumeral(t.tier)} · ${t.need} ${t.need === 1 ? "VIGIL" : "VIGILS"}`,
+      10,
+      t.earned ? DG.goldText : t.next ? DG.goldBrightText : DG.textMuted,
+      // The UI stack puts digits in DG Digits: legible at this size.
+      { align: "center" },
+    ).setOrigin(0.5, 0);
+    if (t.bonus) {
+      addText(
+        scene,
+        layer,
+        t.x,
+        top + 82,
+        t.bonus,
+        11,
+        t.earned ? DG.positive : t.next ? DG.text : DG.textMuted,
+        { align: "center", wordWrap: { width: view.colW - 6 }, lineSpacing: 2 },
+      ).setOrigin(0.5, 0);
+    }
+  }
+}

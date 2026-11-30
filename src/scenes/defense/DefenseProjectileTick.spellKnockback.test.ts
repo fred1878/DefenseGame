@@ -2,7 +2,6 @@ import type Phaser from "phaser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { ConfigLoadError } from "../../core/data/configValidation";
-import bundledSpells from "../../../public/data/spells.json";
 import { setSpellCatalog, type SpellDefinition } from "../../content/spells";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import type { Player } from "../../entities/Player";
@@ -54,7 +53,7 @@ function tickHost(projectiles: PlayerProjectile[]): DefenseProjectileTickHost {
 
 describe("tickDefenseProjectiles spell knockback", () => {
   afterEach(() => {
-    setSpellCatalog(bundledSpells.spells as SpellDefinition[]);
+    setSpellCatalog([]);
   });
 
   it("throws when a spell projectile has no knockback in catalog", () => {

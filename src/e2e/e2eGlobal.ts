@@ -85,6 +85,8 @@ export type DefenseGameE2EApi = {
   getAutoAttackEnabled(): boolean;
   /** Turn the HUD auto attack on or off (Defense only). */
   setAutoAttackEnabled(on: boolean): void;
+  /** Use every ready gear active (e.g. Rally); returns the ids used. */
+  useReadyGearActives(): string[];
   getDefenseWallHp(): number;
   setSpawnPlanComplete(complete?: boolean): void;
   e2eBottomChromeTextureKey(): string | null;

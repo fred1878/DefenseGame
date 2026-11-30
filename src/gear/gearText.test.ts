@@ -3,6 +3,7 @@ import { basePlayerTuning } from "../config/player";
 import { setSpellCatalog } from "../content/spells";
 import { gearFixture } from "../test/gearFixture";
 import {
+  conditionLabel,
   diffGear,
   equipDiff,
   gearSummaryLines,
@@ -37,6 +38,18 @@ const inst = (
   itemLevel: 1,
   affixes: [],
   ...extra,
+});
+
+describe("subtype text", () => {
+  it("names the base's subtype instead of the generic type", () => {
+    const blade = resolveItem(catalog, inst(1, "blade"))!;
+    expect(itemDetailLines(blade)[0]).toBe("Common Sword · item level 1");
+    const cap = resolveItem(catalog, inst(2, "cap"))!;
+    expect(itemDetailLines(cap)[0]).toBe("Common Leather Helm · item level 1");
+    // Jewellery has no subtype, so it keeps the generic label.
+    const band = resolveItem(catalog, inst(3, "band"))!;
+    expect(itemDetailLines(band)[0]).toBe("Common Ring · item level 1");
+  });
 });
 
 describe("gearText labels", () => {
@@ -89,7 +102,7 @@ describe("gearText labels", () => {
         dps: 1.25,
         ms: 500,
       }),
-    ).toBe("5% on hit: Frost DoT 1.3/s for 0.5s");
+    ).toBe("5% on hit: Frost DoT 1.25/s for 0.5s");
     expect(
       procLabel({ kind: "slow", chancePct: 10, slowPct: 30, ms: 1000 }),
     ).toBe("10% on hit: Slow 30% for 1s");
@@ -123,14 +136,14 @@ describe("gearText labels", () => {
       "Sword · 20 dmg · 0.4s swing · reach 100 · 90° arc",
     );
     const bow = resolveItem(catalog, inst(2, "bow"))!;
-    expect(weaponLine(bow)).toBe("Bow · 10 dmg · 0.5s shot · range 400");
+    expect(weaponLine(bow)).toBe("Bow · 10 dmg · 0.45s shot · range 400");
     const cap = resolveItem(
       catalog,
       inst(3, "cap", { affixes: [{ id: "of_burning", value: 4 }] }),
     )!;
     expect(weaponLine(cap)).toBeNull();
     expect(itemDetailLines(cap)).toEqual([
-      "Common Helm · item level 1",
+      "Common Leather Helm · item level 1",
       "+10 Armour",
       "+5 Max HP",
       "100% on hit: Burn 4/s for 1s",
@@ -144,7 +157,7 @@ describe("gearText labels", () => {
       }),
     )!;
     const lines = itemDetailLines(brand);
-    expect(lines[0]).toBe("Legendary Melee weapon · item level 6");
+    expect(lines[0]).toBe("Legendary Sword · item level 6");
     expect(lines.at(-1)).toBe("“Hot.”");
   });
 
@@ -165,7 +178,7 @@ describe("gearText labels", () => {
     const stats = gearStatsFor(catalog, gear);
     const tuning = effectivePlayerTuning(basePlayerTuning(), stats);
     const lines = gearSummaryLines(catalog, stats, tuning);
-    expect(lines[0]).toContain("Armour 10 (−14% dmg)");
+    expect(lines[0]).toContain("Armour 10 (−14.29% dmg)");
     expect(lines[2]).toBe(
       "Spell power +10% · Lifesteal 50% · 1 on-hit effects",
     );
@@ -347,5 +360,21 @@ describe("nightDropLines", () => {
       "…and 1 more",
       "Bag full — extra loot sold for 7g",
     ]);
+  });
+});
+
+describe("conditionLabel", () => {
+  it("reads every affix condition as item-line text", () => {
+    expect(conditionLabel({ kind: "belowHpPct", pct: 30 })).toBe(
+      "while below 30% HP",
+    );
+    expect(conditionLabel({ kind: "aboveHpPct", pct: 80.555 })).toBe(
+      "while above 80.56% HP",
+    );
+    expect(conditionLabel({ kind: "targetBelowHpPct", pct: 25 })).toBe(
+      "against enemies below 25% HP",
+    );
+    expect(conditionLabel({ kind: "nearWall" })).toBe("while near the wall");
+    expect(conditionLabel({ kind: "awayFromWall" })).toBe("away from the wall");
   });
 });

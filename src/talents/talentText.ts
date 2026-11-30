@@ -239,7 +239,7 @@ export function pactRankLabel(
   return `RANK ${pactRank(catalog, talents, pact)} / ${pact.ranks.length}`;
 }
 
-/** One gate line per rank: "R1 · 3 EACH · EARNED". */
+/** One gate line per rank: "R1 · 4 EACH · EARNED" or "R2 · 8 EACH · 3 + 1 TO GO". */
 export function pactGateLines(
   catalog: TalentCatalog,
   talents: SaveTalents,
@@ -250,10 +250,13 @@ export function pactGateLines(
   const treeB = catalog.trees.find((t) => t.id === b);
   const spentA = treeA ? treePointsSpent(talents, treeA) : 0;
   const spentB = treeB ? treePointsSpent(talents, treeB) : 0;
-  const rank = pactRank(catalog, talents, pact);
   return catalog.config.pactGates.map((gate, i) => {
-    const earned = spentA >= gate && spentB >= gate;
-    const suffix = earned ? " · EARNED" : "";
-    return `R${i + 1} · ${gate} EACH${suffix}${i < rank ? "" : ""}`;
+    if (spentA >= gate && spentB >= gate) {
+      return `R${i + 1} · ${gate} EACH · EARNED`;
+    }
+    // Vigils still missing in each tree, so a near pact reads as a target.
+    const needA = Math.max(0, gate - spentA);
+    const needB = Math.max(0, gate - spentB);
+    return `R${i + 1} · ${gate} EACH · ${needA} + ${needB} TO GO`;
   });
 }

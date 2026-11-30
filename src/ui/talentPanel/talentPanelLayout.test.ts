@@ -79,13 +79,14 @@ describe("talent board layout", () => {
 
   it("centres every tree as a block on the board", () => {
     const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    // The station gutter sits left of the orbs, so it is not part of the block.
     const edge = TALENT_LAYOUT.pad + TALENT_LAYOUT.orbR;
     for (const tree of getTalentCatalog().trees.filter(
       (t) => t.nodes.length > 0,
     )) {
       const ids = new Set(tree.nodes.map((n) => n.id));
       const xs = lay.nodes.filter((n) => ids.has(n.id)).map((n) => n.x);
-      const left = Math.min(...xs) - edge;
+      const left = Math.min(...xs) - edge - TALENT_LAYOUT.stationGutter;
       const right = 540 - edge - Math.max(...xs);
       expect(Math.abs(left - right)).toBeLessThanOrEqual(1.5);
     }
