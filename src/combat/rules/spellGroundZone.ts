@@ -109,72 +109,85 @@ export function tickSpellGroundZones(
   return zones.filter((z) => {
     z.tickAccumMs += deltaMs;
     const inZone = enemiesInDisk(z.x, z.y, z.radiusWu, enemies);
-    if (z.burstDamage && !z.didBurst) {
-      z.didBurst = true;
-      emitGameEvent("spellHitArea", {
-        kind: "disk",
-        x: z.x,
-        y: z.y,
-        radius: z.radiusWu,
-      });
-      for (const e of inZone) {
-        const full = enemies.find((x) => x.id === e.id);
-        if (!full?.damageable.alive) continue;
-        applyDamage(full.damageable, z.burstDamage, z.damageFlavor, z.spellId);
-        if (z.onHit)
-          applySpellOnHitEffects(
-            status,
-            full.id,
-            z.onHit,
-            z.damageFlavor,
-            z.spellId,
-          );
-      }
-    }
+    burstGroundZone(z, inZone, enemies, status);
     while (z.tickAccumMs >= z.tickEveryMs) {
       z.tickAccumMs -= z.tickEveryMs;
-      let tickDmg =
-        z.lingerDotDps && z.lingerDotDps > 0
-          ? z.lingerDotDps * damageMult * (z.tickEveryMs / 1000)
-          : z.tickDamage;
-      if (
-        !z.lingerDotDps &&
-        z.channelMaxTicks !== undefined &&
-        z.channelDamageRemainder !== undefined &&
-        z.channelDamageRemainder > 0
-      ) {
-        const nextTick = (z.channelTicksDone ?? 0) + 1;
-        if (nextTick >= z.channelMaxTicks) {
-          tickDmg += z.channelDamageRemainder;
-        }
-      }
-      if (!z.lingerDotDps) {
-        z.channelTicksDone = (z.channelTicksDone ?? 0) + 1;
-      }
+      const tickDmg = groundZoneTickDamage(z, damageMult);
       if (tickDmg <= 0) continue;
-      emitGameEvent("spellHitArea", {
-        kind: "disk",
-        x: z.x,
-        y: z.y,
-        radius: z.radiusWu,
-      });
-      for (const e of inZone) {
-        const full = enemies.find((x) => x.id === e.id);
-        if (!full?.damageable.alive) continue;
-        applyDamage(full.damageable, tickDmg, z.damageFlavor, z.spellId);
-        if (z.onHit && !z.lingerDotDps) {
-          applySpellOnHitEffects(
-            status,
-            full.id,
-            z.onHit,
-            z.damageFlavor,
-            z.spellId,
-          );
-        }
-      }
+      emitGroundZoneHit(z);
+      damageGroundZoneEnemies(
+        z,
+        tickDmg,
+        inZone,
+        enemies,
+        status,
+        !z.lingerDotDps,
+      );
     }
     const alive = now < z.expiresAt;
     if (!alive) z.destroyLingerFx?.();
     return alive;
+  });
+}
+
+/** Opening hit of a burst zone, dealt once on the first tick it is alive. */
+function burstGroundZone(
+  z: SpellGroundZone,
+  inZone: EnemyHitTarget[],
+  enemies: Array<EnemyHitTarget & { damageable: Damageable; id: string }>,
+  status: EnemySpellStatusMap,
+): void {
+  if (!z.burstDamage || z.didBurst) return;
+  z.didBurst = true;
+  emitGroundZoneHit(z);
+  damageGroundZoneEnemies(z, z.burstDamage, inZone, enemies, status, true);
+}
+
+/** One tick's damage: linger DPS or the channel split, plus its remainder. */
+function groundZoneTickDamage(z: SpellGroundZone, damageMult: number): number {
+  let tickDmg =
+    z.lingerDotDps && z.lingerDotDps > 0
+      ? z.lingerDotDps * damageMult * (z.tickEveryMs / 1000)
+      : z.tickDamage;
+  if (
+    !z.lingerDotDps &&
+    z.channelMaxTicks !== undefined &&
+    z.channelDamageRemainder !== undefined &&
+    z.channelDamageRemainder > 0 &&
+    (z.channelTicksDone ?? 0) + 1 >= z.channelMaxTicks
+  ) {
+    tickDmg += z.channelDamageRemainder;
+  }
+  if (!z.lingerDotDps) {
+    z.channelTicksDone = (z.channelTicksDone ?? 0) + 1;
+  }
+  return tickDmg;
+}
+
+/** Damage every living enemy in the disk, applying on-hit effects when asked. */
+function damageGroundZoneEnemies(
+  z: SpellGroundZone,
+  damage: number,
+  inZone: EnemyHitTarget[],
+  enemies: Array<EnemyHitTarget & { damageable: Damageable; id: string }>,
+  status: EnemySpellStatusMap,
+  applyOnHit: boolean,
+): void {
+  for (const e of inZone) {
+    const full = enemies.find((x) => x.id === e.id);
+    if (!full?.damageable.alive) continue;
+    applyDamage(full.damageable, damage, z.damageFlavor, z.spellId);
+    if (!applyOnHit || !z.onHit) continue;
+    applySpellOnHitEffects(status, full.id, z.onHit, z.damageFlavor, z.spellId);
+  }
+}
+
+/** Telegraph pulse drawn where the zone lands damage. */
+function emitGroundZoneHit(z: SpellGroundZone): void {
+  emitGameEvent("spellHitArea", {
+    kind: "disk",
+    x: z.x,
+    y: z.y,
+    radius: z.radiusWu,
   });
 }
