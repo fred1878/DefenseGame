@@ -121,7 +121,9 @@ jobs:
             --out "$RESULTS/parity/packed" --only town-idle --mode webgl
           node scripts/perf/visual-parity.mjs --dist dist-e2e-baseline \
             --out "$RESULTS/parity/baseline" --only town-idle --mode webgl
-          node scripts/perf/visual-parity.mjs --compare "$RESULTS/parity/packed" "$RESULTS/parity/baseline"
+          # Lossless art still shifts sampled texels by one code value on ~0.02 %
+          # of pixels when the sheets change size; anything above that is a bug.
+          node scripts/perf/visual-parity.mjs --compare "$RESULTS/parity/packed" "$RESULTS/parity/baseline" --tolerance 2
 
       - name: Upload results
         if: always()

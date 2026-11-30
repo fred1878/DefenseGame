@@ -1,0 +1,47 @@
+{
+  "dir": "/home/runner/work/DefenseGame/DefenseGame/docs/perf-results/46380432376-boot-ab",
+  "variants": [
+    "baseline",
+    "packed"
+  ],
+  "summary": {
+    "packed": {
+      "_processTexture ms": {
+        "baselineMedian": 1113.1,
+        "variantMedian": 974.5,
+        "medianDelta": -143.7,
+        "deltaPct": -12.4,
+        "better": 10,
+        "worse": 0,
+        "p": 0.002
+      },
+      "handoff ms": {
+        "baselineMedian": 3606.4,
+        "variantMedian": 3486,
+        "medianDelta": -100,
+        "deltaPct": -3.3,
+        "better": 9,
+        "worse": 1,
+        "p": 0.0215
+      },
+      "long tasks ms": {
+        "baselineMedian": 2030.5,
+        "variantMedian": 1913.5,
+        "medianDelta": -140,
+        "deltaPct": -5.8,
+        "better": 8,
+        "worse": 2,
+        "p": 0.1094
+      },
+      "boot-assets ms": {
+        "baselineMedian": 1583.3,
+        "variantMedian": 1499.8,
+        "medianDelta": -86.1,
+        "deltaPct": -5.3,
+        "better": 10,
+        "worse": 0,
+        "p": 0.002
+      }
+    }
+  }
+}

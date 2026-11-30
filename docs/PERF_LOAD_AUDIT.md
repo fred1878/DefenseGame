@@ -104,32 +104,41 @@ Payload to Town after the fixes, Fast 3G, 4× CPU:
 
    **Measured on a GitHub runner** (`Perf boot A/B`, 10 interleaved pairs, 4G, 4×
    CPU): the same shipped frames in the pre-repack geometry against these sheets,
-   both WebP q90, so only the layout differs. Each run is CPU-profiled, and the
-   variants alternate run by run so drift hits both equally.
+   both WebP q90, so only the layout differs. Every run is CPU-profiled and the
+   variants alternate run by run, so drift hits both equally; the sign test is
+   exact and paired.
 
-   | Metric | Old layout | Repacked | Δ | Pairs | Sign-test p |
-   |---|---:|---:|---:|---:|---:|
-   | `_processTexture` | 1,608 ms | **1,403 ms** | −206 ms (−12.8 %) | 10/0 | 0.002 |
-   | boot long tasks | 3,070 ms | **2,889 ms** | −187 ms (−5.9 %) | 10/0 | 0.002 |
-   | Town handoff | 4,598 ms | 4,439 ms | −159 ms (−3.5 %) | 8/2 | 0.11 |
-   | images served | 780 KB | 788 KB | +8 KB (+1 %) | | |
+   | Run | Metric | Old layout | Repacked | Δ | Pairs | p |
+   |---|---|---:|---:|---:|---:|---:|
+   | 46378486427 | `_processTexture` | 1,608 ms | **1,403 ms** | −206 ms (−12.8 %) | 10/0 | 0.002 |
+   | 46378486427 | boot long tasks | 3,070 ms | **2,889 ms** | −187 ms (−5.9 %) | 10/0 | 0.002 |
+   | 46378486427 | Town handoff | 4,598 ms | 4,439 ms | −159 ms (−3.5 %) | 8/2 | 0.11 |
+   | 46380432376 | `_processTexture` | 1,113 ms | **975 ms** | −144 ms (−12.4 %) | 10/0 | 0.002 |
+   | 46380432376 | boot long tasks | 2,031 ms | **1,914 ms** | −140 ms (−5.8 %) | 8/2 | 0.11 |
+   | 46380432376 | Town handoff | 3,606 ms | **3,486 ms** | −100 ms (−3.3 %) | 9/1 | 0.02 |
+   | both | images served | 780 KB | 788 KB | +8 KB (+1 %) | | |
 
-   So the pixels do come off the main thread: the texture phase loses a fifth of a
-   second and the boot's long-task total follows it, both 10/10 pairs — the same
-   direction and size the 4G baseline predicted, and measurable here only because
-   the runner's spread is a few milliseconds (p25–p75 of 1,400–1,406 ms). The
-   handoff moves the same way but is not separable from noise at this sample size.
-   The narrower lit sheet compresses slightly worse, so the boot downloads 8 KB
-   (+0.4 %) more.
+   The pixels do come off the main thread, and two runs on different runners land
+   on the same place: `_processTexture` drops **12–13 %** (10/10 pairs each time,
+   p = 0.002) and the boot's long-task total ~6 %. The Town handoff moves 3.3–3.5 %
+   in the same direction and is significant in one of the two runs. Absolute levels
+   differ between runners (1.1 s vs 1.6 s of texture work), so read the
+   percentages. The runner's own spread is a few milliseconds (p25–p75 of
+   1,400–1,406 ms), which is why the effect is visible at all with 10 pairs. The
+   narrower lit sheet compresses slightly worse, so the boot downloads 8 KB
+   (+0.4 %) more. Raw summary: `docs/perf-results/2026-11-30-load/after-boot-ab/`;
+   the workflow keeps every run's profile as an artifact.
 
    **Rendering is unchanged.** Two independent checks, both in the same workflow:
    the committed `e2e/visual-screens.spec.ts` baselines pass on the repacked build,
-   and — with both builds' sheets encoded losslessly — the old rects and the new
-   rects render **pixel-identical** (0 differing pixels of 540×1200). The same
-   comparison on the shipped q90 sheets differs in 78,571 px by at most 16/255 and
-   0.14 mean per channel: WebP is not translation-invariant, so a lossy pair
-   measures the encoder, not the layout — which is why the parity check uses
-   lossless sheets.
+   and — with both builds' sheets encoded losslessly, so both decode to the same
+   frame bytes — the old rects and the new rects render to within one code value:
+   **112 of 648,000 px (0.017 %) differ, every one by exactly 1/255**, spread over
+   the whole map. That is WebGL sampling rounding across a different texture size,
+   not a misplaced frame. The same comparison on the shipped q90 sheets differs in
+   78,571 px by at most 16/255 and 0.14 mean per channel, because WebP is not
+   translation-invariant — which is why the parity check uses lossless sheets, and
+   why it tolerates a per-channel delta of 2 and fails above that.
 
 **Boot main thread — what is left.** The remaining cost is real sprite pixels:
 2.59 Mpix of art inside those sheets, plus 55 textures for the 40 UI parts and 15
