@@ -864,6 +864,73 @@ ratio 0.74) while 20 holds 37%: shave 19 or add to 20 before reading the top
 of the curve. `mode=fights` is still the arbiter for the late nights, and
 `docs/sim-baselines/economy.json` is stale until the bands are re-recorded.
 
+### Composition re-author, nights 5–12 (30 November 2026)
+
+Nights 5–12 carried the last campaign `hpMul` / `damageMul`: one per-night
+factor on both stats (×1.03 at night 5 rising to ×1.12 at 12). They now field
+the tier-2 body of every line instead — `grunt` → `grunt_t2` is ×1.36 HP and
+×1.75 damage — spawned on the same schedule:
+
+- **Groups.** Every group keeps its slot, `atMs`, role and `intervalMs` shape.
+  A one-body group cannot be re-tiered without moving its budget by ≥10% (a
+  tier-2 body is worth 1.2–1.6× the base at the same count), so the single
+  bodies — the night-5 javelineer, siege and reaver, night 7's charger, lobber
+  and ward, and so on — keep the base row. That is the only place a base body
+  survives in the campaign.
+- **Counts.** `count` absorbs the swap at the group's old priced challenge, so
+  a night fields ~24% fewer, individually heavier bodies (5: 34 → 26 bodies,
+  12: 54 → 43).
+- **Windows.** `intervalMs` shrinks with the count to hold the group's spawn
+  span; `atMs` is untouched, so the night's shape is unchanged.
+- **Budget.** Rounding to whole bodies leaves the night off its old total, so
+  one body is nudged on the chaff line. Every night lands within 1.1% of its
+  old priced challenge and within 0.04 of its old challenge/gold.
+
+| night | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|
+| challenge, factored | 332 | 293 | 300 | 388 | 441 | 554 | 596 | 609 |
+| challenge, tiered | 330 | 291 | 303 | 387 | 441 | 550 | 600 | 610 |
+| bodies, factored | 34 | 29 | 29 | 35 | 41 | 51 | 54 | 54 |
+| bodies, tiered | 26 | 21 | 22 | 26 | 31 | 38 | 42 | 43 |
+| /gold, factored | 4.75 | 3.45 | 3.00 | 3.37 | 3.39 | 3.26 | 3.41 | 3.04 |
+| /gold, tiered | 4.71 | 3.43 | 3.03 | 3.37 | 3.39 | 3.24 | 3.43 | 3.05 |
+
+Ranged share moves ≤1.3 points (8–13% on every night) and siege share ≤1
+point. Raw HP falls 1–10% (night 8: 2,854 → 2,823; night 5: 1,731 → 1,554)
+because the priced challenge trades HP against damage: the budget is what is
+held, not the HP line. Nights 1–4 never had a multiplier and read the same.
+This is an authoring change, not a measured one — the next `mode=fights` run
+is the arbiter, and `docs/sim-baselines/economy.json` is stale until the bands
+are re-recorded.
+
+### Composition in the power model
+
+Two nights with the same HP and damage totals are not the same fight when one
+is all melee chaff and the other shoots over the wall. `waveDifficulties` now
+records a `NightComposition` per night — today just `rangedDamageShare`, the
+share of the night's player damage spawned by bodies with a ranged kit or the
+`rangedHybrid` behaviour — and `nightPressure` prices it. Only the share the
+model prices is recorded: a field nothing charges for would be a claim the win
+chance never sees.
+
+```
+threat = totalDamage × (1 + rangedThreat × rangedDamageShare)
+```
+
+`NightPressure.threatDamage` is that number, and it is what the defence ratio
+divides by, so composition reaches the win chance. `rangedThreat` is signed
+and searched by `fit` (−1 … 2): positive means reach makes a night harder than
+its bare total (ranged bodies cannot be body-blocked), negative means the
+ranged line is cheaper to answer than the melee it replaces. The default is
+0 — unidentified, not measured: no scored fight has run with the knob off
+zero. It sits in the interior of its grid, so a fitted 0 means "the sample
+cannot see it" rather than "the search started at the floor".
+
+`sim:fights report` (and so the refit Markdown) now prints a **residual**
+column next to predicted and real, per night, per strategy and per cell, plus
+the overall bias and the mean absolute residual: the sign of the miss is what
+says whether the model is mis-levelled or mis-shaped.
+
 ## Reading the output
 
 - **Economy-only metrics** (most useful with `--win-model fixed`, where the

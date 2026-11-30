@@ -153,6 +153,19 @@ export type NightStage = {
   eliteHpShare?: number;
 };
 
+/**
+ * What a night's threat is made of, for the part the model prices. Two nights
+ * with the same HP and damage totals play differently when one is all melee
+ * chaff and the other shoots over the wall, so `nightPressure` charges the
+ * ranged share at `rangedThreat` (see `power.ts`). Only the share the model
+ * prices is recorded: an unpriced field here would be a claim the win chance
+ * never sees.
+ */
+export type NightComposition = {
+  /** Share (0..1) of the night's player damage dealt by bodies that attack at range. */
+  rangedDamageShare: number;
+};
+
 /** One campaign night's reward and enemy totals (from `waves.json` × `enemies.json`). */
 export type NightDifficulty = {
   night: number;
@@ -172,14 +185,43 @@ export type NightDifficulty = {
    * nights are not a crowd to sweep, so area attacks are worth less there.
    */
   eliteHpShare?: number;
+  /** Mix of the bodies behind those totals (ranged / siege shares). */
+  composition?: NightComposition;
   /** Spawn groups in spawn order (`missing` = treat the whole night as one stage). */
   stages?: NightStage[];
 };
 
+/** Attack kits that resolve at range (the game's own ranged timing blocks). */
+const RANGED_KITS = [
+  "stationaryRanged",
+  "javelineer",
+  "lobber",
+  "arrowRain",
+] as const;
+
 type RawEnemy = {
   hp?: unknown;
   damage?: unknown;
-  combat?: { wall?: { damage?: unknown } };
+  behavior?: unknown;
+  combat?: {
+    wall?: { damage?: unknown };
+    stationaryRanged?: unknown;
+    javelineer?: unknown;
+    lobber?: unknown;
+    arrowRain?: unknown;
+  };
+};
+
+/** A body that attacks at range: it shoots over the wall instead of walking to it. */
+function isRangedBody(enemy: RawEnemy): boolean {
+  if (enemy.behavior === "rangedHybrid") return true;
+  const combat = enemy.combat ?? {};
+  return RANGED_KITS.some((kit) => combat[kit] !== undefined);
+}
+
+/** Running sum behind `NightComposition.rangedDamageShare`. */
+type CompositionTotals = {
+  rangedDamage: number;
 };
 type RawGroup = {
   atMs?: unknown;
@@ -212,6 +254,7 @@ function addGroups(
   groups: readonly RawGroup[],
   enemiesRaw: Record<string, unknown>,
   key: string,
+  composition: CompositionTotals,
 ): PendingStage[] {
   const pending: PendingStage[] = [];
   for (const g of groups) {
@@ -229,6 +272,7 @@ function addGroups(
     d.totalHp += hp;
     d.totalDamage += damage;
     d.totalWallDamage += wallDamage;
+    if (isRangedBody(enemy)) composition.rangedDamage += damage;
     const lastMs = num(g.atMs) + Math.max(0, count - 1) * num(g.intervalMs);
     d.spawnSpanSec = Math.max(d.spawnSpanSec, lastMs / 1000);
     if (count > 0) {
@@ -288,8 +332,15 @@ export function waveDifficulties(
       spawnSpanSec: 0,
       stages: [],
     };
-    const pending = addGroups(d, groups, enemiesRaw, key);
+    const composition: CompositionTotals = { rangedDamage: 0 };
+    const pending = addGroups(d, groups, enemiesRaw, key, composition);
     addStages(d, pending);
+    d.composition = {
+      rangedDamageShare:
+        d.totalDamage > 0
+          ? Math.min(1, composition.rangedDamage / d.totalDamage)
+          : 0,
+    };
     out.push(d);
   }
   return out.sort((a, b) => a.night - b.night);

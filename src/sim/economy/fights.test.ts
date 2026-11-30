@@ -83,8 +83,18 @@ describe("fights", () => {
     expect(s.byNight.map((c) => c.night)).toEqual([1, 2]);
     expect(s.byStrategy.map((c) => c.strategy)).toEqual(["a", "b"]);
     expect(s.byNightStrategy).toHaveLength(3);
+    // Residuals are predicted minus real, so they read as a signed bias.
+    expect(s.overall.real).toBeCloseTo(2 / 3);
+    expect(s.overall.residual).toBeCloseTo((0.9 + 0.2 + 0) / 3 - 2 / 3);
+    expect(s.byNight[0]!.real).toBeCloseTo(0.5);
+    expect(s.byNight[0]!.residual).toBeCloseTo(0.55 - 0.5);
+    expect(s.byNight[1]!.residual).toBeCloseTo(-1);
     const md = fightSummaryMarkdown(s);
-    expect(md).toContain("| 1 | a | 1 | 90% | 100% |");
+    // 90% predicted where the fight was won: the model was 10 points shy.
+    expect(md).toContain("| 1 | a | 1 | 90% | 100% | -10 pts |");
+    expect(md).toContain("| Night | Fights | Predicted | Real | Residual |");
+    expect(md).toContain("| Strategy | Fights | Predicted | Real | Residual |");
+    expect(md).toContain("Residuals (predicted minus real):");
     expect(fightSummaryMarkdown(summarizeFights([]))).toContain("real –");
   });
 

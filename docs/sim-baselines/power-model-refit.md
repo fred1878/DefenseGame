@@ -47,6 +47,36 @@ Fights: 1134. Predicted 45%, real 59%. Log loss 0.601, Brier 0.208.
 | wall-turtle | 42 | 48% | 64% |
 | walls-first | 42 | 51% | 64% |
 
+## Residuals
+
+Predicted minus real, in win-chance points (positive = the model was too kind). Read off the
+tables above; `npm run sim:fights -- report` prints this column directly now, so the next refit
+writes it instead of deriving it.
+
+| Night | Predicted | Real | Residual |
+|---|---|---|---|
+| 7 | 59% | 93% | -34 pts |
+| 8 | 53% | 93% | -40 pts |
+| 9 | 54% | 94% | -40 pts |
+| 10 | 52% | 94% | -42 pts |
+| 11 | 54% | 83% | -29 pts |
+| 12 | 60% | 78% | -18 pts |
+| 7–12 | 55% | 89% | -34 pts |
+| 13 | 47% | 57% | -10 pts |
+| 14 | 48% | 67% | -19 pts |
+| 15 | 42% | 26% | +16 pts |
+| 16 | 40% | 35% | +5 pts |
+| 17 | 37% | 25% | +12 pts |
+| 18 | 31% | 25% | +6 pts |
+| 19 | 30% | 30% | 0 pts |
+| 20 | 26% | 31% | -5 pts |
+| 13–20 | 38% | 37% | +1 pts |
+
+Overall -14 pts; mean absolute 20 pts per night and 14 pts per strategy. The bias changes sign at
+night 15: the model is too pessimistic on 7–14 (it cannot see how far ahead the player's gear is
+there) and too kind on 15–18 (a step the sigmoid cannot bend around). A residual that changes sign
+inside one sample is a shape problem, not a level problem — the level is already centred.
+
 | Night | Strategy | Fights | Predicted | Real |
 |---|---|---|---|---|
 | 7 | adaptive | 3 | 59% | 100% |

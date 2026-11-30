@@ -112,6 +112,15 @@ export type PowerModel = {
    * the wall (Stonebound Plate: +damage near the wall).
    */
   nearWallShare: number;
+  /**
+   * Premium on the share of a night's player damage that comes from ranged
+   * bodies (`NightComposition.rangedDamageShare`). Melee bodies have to walk
+   * to the wall and can be body-blocked or kited; ranged ones shoot over it,
+   * so at 1 a night that is half ranged damage hits 1.5× as hard as its bare
+   * total says, and at −0.5 ranged damage is discounted (the bowler is cheap
+   * to answer). Signed on purpose: the fit decides which way the mix runs.
+   */
+  rangedThreat: number;
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
@@ -138,6 +147,11 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   knockbackSpeedWu: 75,
   moveSpeedAvoidance: 0.5,
   nearWallShare: 0.5,
+  // Composition is visible to `nightPressure` (the night carries its ranged /
+  // siege shares) but the 30 Nov 2026 refit never scored a fight with this
+  // knob off zero, so 0 is unidentified, not a measurement. `fit` searches
+  // 0 from the interior of its grid now that the sign matters.
+  rangedThreat: 0,
 };
 
 /** One damaging spell on the bar, as the game's auto-cast rotation uses it. */
@@ -886,6 +900,8 @@ export type NightPressure = {
   wallRatio: number;
   /** offence^wo × defence^wd × wall^ww (model weights; 1 = even fight). */
   powerRatio: number;
+  /** Player-facing damage the night actually lands, composition priced in. */
+  threatDamage: number;
   winChance: number;
 };
 
@@ -992,6 +1008,15 @@ export function nightPressure(
 ): NightPressure {
   const fightSec = night.spawnSpanSec + model.graceSec;
   const requiredDps = night.totalHp / fightSec;
+  // Two nights with the same damage total are not the same fight: a melee
+  // body has to close and can be blocked, a ranged one shoots over the wall.
+  // The night carries its own mix, so the model prices the composition it is
+  // actually facing instead of reading a bare total.
+  const rangedShare = night.composition?.rangedDamageShare ?? 0;
+  const threatDamage = Math.max(
+    0,
+    night.totalDamage * (1 + model.rangedThreat * rangedShare),
+  );
   // The Wager coin pays or cuts a share of the night's damage.
   const coin = coinMult(power);
   const count = Math.max(1, night.enemyCount);
@@ -1008,8 +1033,7 @@ export function nightPressure(
     : 0;
   const reflectedDps =
     power.abilities.reflectIgnoredHit && dodge > 0
-      ? (dodge * night.totalDamage * model.threatScale * power.spellMult) /
-        fightSec
+      ? (dodge * threatDamage * model.threatScale * power.spellMult) / fightSec
       : 0;
   // Thorns hit back once per hit taken; the model takes `threatScale` of one
   // hit per enemy over a night, the same count it prices damage with.
@@ -1134,10 +1158,10 @@ export function nightPressure(
   // ward absorbs. Both are priced in HP on top of ordinary effective HP.
   const rewindHp = power.abilities.rewind ? power.maxHp : 0;
   const refuse = power.abilities.refuseDeath;
-  const incomingPerSec = (night.totalDamage * model.threatScale) / fightSec;
+  const incomingPerSec = (threatDamage * model.threatScale) / fightSec;
   const refuseHp = refuse
     ? incomingPerSec * (refuse.wardMs / 1000) +
-      (night.totalDamage * model.threatScale) / count
+      (threatDamage * model.threatScale) / count
     : 0;
   // Rally heals a share of max HP each time it is ready over the fight.
   const activeHealHp =
@@ -1168,7 +1192,7 @@ export function nightPressure(
       : 0;
   const aegisShare = landed > 0 ? aegisBlocks / landed : 0;
   const incoming =
-    ((night.totalDamage * model.threatScale * exposure * cc) / moveAvoid) *
+    ((threatDamage * model.threatScale * exposure * cc) / moveAvoid) *
     (1 - aegisShare);
   const flatSaved = power.flatDamageReduction * count * exposure;
   const defenceRatio = ratio(ehp, Math.max(0, incoming - flatSaved));
@@ -1189,6 +1213,7 @@ export function nightPressure(
     defenceRatio,
     wallRatio,
     powerRatio,
+    threatDamage,
     winChance: winChance(powerRatio, model.steepness),
   };
 }

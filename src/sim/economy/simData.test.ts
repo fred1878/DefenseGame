@@ -164,6 +164,8 @@ describe("simData", () => {
       spawnSpanSec: 5,
       // 100 of 130 HP (4 enemies, mean 32.5) sits in the hpMul ×2 boss.
       eliteHpShare: 100 / 130,
+      // Nothing in this fixture attacks at range.
+      composition: { rangedDamageShare: 0 },
       // One stage per spawn group, in spawn order (the two at 5 s keep file order).
       stages: [
         {
@@ -199,5 +201,42 @@ describe("simData", () => {
       waveDifficulties({ "1": { groups: [{ enemyId: "z" }] } }, {}),
     ).toThrow(/unknown enemy/);
     expect(() => waveDifficulties(null, {})).toThrow(/must be objects/);
+  });
+
+  it("measures the ranged share of a night's damage", () => {
+    const [night] = waveDifficulties(
+      {
+        "1": {
+          rewardGold: 1,
+          groups: [
+            { atMs: 0, enemyId: "melee", count: 3, intervalMs: 100 },
+            { atMs: 0, enemyId: "archer", count: 1, intervalMs: 0 },
+            { atMs: 0, enemyId: "siege", count: 1, intervalMs: 0 },
+          ],
+        },
+      },
+      {
+        melee: {
+          hp: 10,
+          damage: 2,
+          behavior: "meleeChaser",
+          combat: { wall: { damage: 3 } },
+        },
+        archer: {
+          hp: 20,
+          damage: 6,
+          behavior: "stationaryRanged",
+          combat: { wall: { damage: 1 }, stationaryRanged: { damage: 6 } },
+        },
+        siege: {
+          hp: 30,
+          damage: 4,
+          behavior: "wallSiege",
+          combat: { wall: { damage: 9 } },
+        },
+      },
+    );
+    // Damage 3×2 + 6 + 4 = 16, of which the archer's 6 arrives at range.
+    expect(night!.composition).toEqual({ rangedDamageShare: 6 / 16 });
   });
 });

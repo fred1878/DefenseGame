@@ -97,7 +97,8 @@ Median authored÷measured across ranged bodies: ×3.5.
 ## Night curve
 
 Total challenge of the authored wave beside the reward it pays. A group's price is scaled by
-its own optional `hpMul`/`damageMul`; nights that field tiered bodies need neither.
+its own optional `hpMul`/`damageMul`; no campaign night sets either — the ramp lives in the
+tier rows (`grunt_t2`, `grunt_t3`), so each night's curve is the sum of the bodies it spawns.
 `/gold` is the tuning target when re-authoring composition.
 
 | night | bodies | challenge | /gold | ranged % | siege % | top contributor | reward |
@@ -106,14 +107,14 @@ its own optional `hpMul`/`damageMul`; nights that field tiered bodies need neith
 | 2 | 7 | 70 | 2.18 | 0% | 0% | grunt 57% | 32 |
 | 3 | 17 | 150 | 3.75 | 11% | 0% | skirmisher 40% | 40 |
 | 4 | 19 | 189 | 3.43 | 7% | 7% | skirmisher 42% | 55 |
-| 5 | 34 | 332 | 4.75 | 12% | 9% | grunt 37% | 70 |
-| 6 | 29 | 293 | 3.45 | 9% | 13% | grunt 57% | 85 |
-| 7 | 29 | 300 | 3 | 11% | 10% | grunt 54% | 100 |
-| 8 | 35 | 388 | 3.37 | 9% | 12% | grunt 50% | 115 |
-| 9 | 41 | 441 | 3.39 | 10% | 12% | grunt 52% | 130 |
-| 10 | 51 | 554 | 3.26 | 9% | 10% | grunt 56% | 170 |
-| 11 | 54 | 596 | 3.41 | 10% | 13% | grunt 48% | 175 |
-| 12 | 54 | 609 | 3.04 | 11% | 13% | grunt 39% | 200 |
+| 5 | 26 | 330 | 4.71 | 12% | 9% | grunt_t2 39% | 70 |
+| 6 | 21 | 291 | 3.43 | 8% | 13% | grunt_t2 55% | 85 |
+| 7 | 22 | 303 | 3.03 | 10% | 10% | grunt_t2 53% | 100 |
+| 8 | 26 | 387 | 3.37 | 8% | 13% | grunt_t2 46% | 115 |
+| 9 | 31 | 441 | 3.39 | 10% | 13% | grunt_t2 47% | 130 |
+| 10 | 38 | 550 | 3.24 | 9% | 11% | grunt_t2 53% | 170 |
+| 11 | 42 | 600 | 3.43 | 11% | 14% | grunt_t2 43% | 175 |
+| 12 | 43 | 610 | 3.05 | 13% | 14% | grunt_t2 37% | 200 |
 | 13 | 77 | 1157 | 5.38 | 11% | 10% | grunt_t2 33% | 215 |
 | 14 | 83 | 1284 | 5.58 | 13% | 9% | grunt_t2 33% | 230 |
 | 15 | 98 | 1545 | 6.3 | 12% | 11% | grunt_t2 29% | 245 |

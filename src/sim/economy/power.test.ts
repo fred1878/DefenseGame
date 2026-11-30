@@ -352,6 +352,34 @@ describe("power", () => {
     expect(duel.weaponTargets).toBe(1);
   });
 
+  it("prices a night's composition, not only its totals", () => {
+    const p = playerPower(data.catalog, createEmptyGear());
+    const meleeNight: NightDifficulty = {
+      ...night,
+      composition: { rangedDamageShare: 0 },
+    };
+    const rangedNight: NightDifficulty = {
+      ...night,
+      composition: { rangedDamageShare: 0.6 },
+    };
+    // The night carries its mix even when the model does not price it.
+    expect(nightPressure(p, rangedNight, 100).threatDamage).toBe(
+      nightPressure(p, meleeNight, 100).threatDamage,
+    );
+    const reach = { ...DEFAULT_POWER_MODEL, rangedThreat: 1 };
+    const plain = nightPressure(p, meleeNight, 100, reach);
+    const priced = nightPressure(p, rangedNight, 100, reach);
+    // 60% of the damage arrives over the wall: 1.6× the bare total.
+    expect(priced.threatDamage).toBeCloseTo(night.totalDamage * 1.6);
+    expect(priced.defenceRatio).toBeLessThan(plain.defenceRatio);
+    // The knob is signed, so the fit can say range is the cheaper answer.
+    const cheaper = nightPressure(p, rangedNight, 100, {
+      ...DEFAULT_POWER_MODEL,
+      rangedThreat: -0.5,
+    });
+    expect(cheaper.threatDamage).toBeCloseTo(night.totalDamage * 0.7);
+  });
+
   it("prices wide-arc and sweeping talents from the swing a pack allows", () => {
     const crowd: NightDifficulty = {
       ...night,

@@ -64,6 +64,10 @@ export type FightCell = {
   wins: number;
   /** Mean predicted win chance. */
   predicted: number;
+  /** Observed win rate. */
+  real: number;
+  /** Predicted − real, in win-chance units (positive = the model was too kind). */
+  residual: number;
 };
 
 const EPS = 1e-3;
@@ -89,8 +93,17 @@ export function brierScore(rows: readonly FightOutcome[]): number {
 
 function cell(rows: readonly FightOutcome[]): FightCell {
   const wins = rows.filter((r) => r.won).length;
-  const predicted = rows.reduce((a, r) => a + r.predicted, 0) / rows.length;
-  return { fights: rows.length, wins, predicted };
+  const predicted = rows.length
+    ? rows.reduce((a, r) => a + r.predicted, 0) / rows.length
+    : 0;
+  const real = rows.length ? wins / rows.length : 0;
+  return {
+    fights: rows.length,
+    wins,
+    predicted,
+    real,
+    residual: predicted - real,
+  };
 }
 
 function groupBy<K extends string | number>(
@@ -128,7 +141,9 @@ export function summarizeFights(rows: readonly FightOutcome[]): FightSummary {
     fights: rows.length,
     logLoss: logLoss(rows),
     brier: brierScore(rows),
-    overall: rows.length ? cell(rows) : { fights: 0, wins: 0, predicted: 0 },
+    overall: rows.length
+      ? cell(rows)
+      : { fights: 0, wins: 0, predicted: 0, real: 0, residual: 0 },
     byNight: nights.map(([night, list]) => ({ night, ...cell(list) })),
     byStrategy: strategies.map(([strategy, list]) => ({
       strategy,
@@ -143,32 +158,42 @@ export function summarizeFights(rows: readonly FightOutcome[]): FightSummary {
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+/** A residual in win-chance points, signed (positive = the model was too kind). */
+const pts = (x: number) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)} pts`;
 
-/** Markdown tables for a summary (predicted / real per night and strategy). */
+/** Mean absolute residual of a group of cells, for the report's summary line. */
+function meanAbsResidual(cells: readonly FightCell[]): number {
+  if (!cells.length) return 0;
+  return cells.reduce((a, c) => a + Math.abs(c.residual), 0) / cells.length;
+}
+
+/** Markdown tables for a summary (predicted / real / residual per night and strategy). */
 export function fightSummaryMarkdown(s: FightSummary): string {
   const lines = [
-    `Fights: ${s.fights}. Predicted ${pct(s.overall.predicted)}, real ${s.overall.fights ? pct(s.overall.wins / s.overall.fights) : "–"}. Log loss ${s.logLoss.toFixed(3)}, Brier ${s.brier.toFixed(3)}.`,
+    `Fights: ${s.fights}. Predicted ${pct(s.overall.predicted)}, real ${s.overall.fights ? pct(s.overall.real) : "–"}. Log loss ${s.logLoss.toFixed(3)}, Brier ${s.brier.toFixed(3)}.`,
     "",
-    "| Night | Fights | Predicted | Real |",
-    "|---|---|---|---|",
+    "| Night | Fights | Predicted | Real | Residual |",
+    "|---|---|---|---|---|",
     ...s.byNight.map(
       (c) =>
-        `| ${c.night} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.wins / c.fights)} |`,
+        `| ${c.night} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.real)} | ${pts(c.residual)} |`,
     ),
     "",
-    "| Strategy | Fights | Predicted | Real |",
-    "|---|---|---|---|",
+    "| Strategy | Fights | Predicted | Real | Residual |",
+    "|---|---|---|---|---|",
     ...s.byStrategy.map(
       (c) =>
-        `| ${c.strategy} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.wins / c.fights)} |`,
+        `| ${c.strategy} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.real)} | ${pts(c.residual)} |`,
     ),
     "",
-    "| Night | Strategy | Fights | Predicted | Real |",
-    "|---|---|---|---|---|",
+    "| Night | Strategy | Fights | Predicted | Real | Residual |",
+    "|---|---|---|---|---|---|",
     ...s.byNightStrategy.map(
       (c) =>
-        `| ${c.night} | ${c.strategy} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.wins / c.fights)} |`,
+        `| ${c.night} | ${c.strategy} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.real)} | ${pts(c.residual)} |`,
     ),
+    "",
+    `Residuals (predicted minus real): ${pts(s.overall.residual)} overall, mean absolute ${pts(meanAbsResidual(s.byNight))} per night and ${pts(meanAbsResidual(s.byStrategy))} per strategy.`,
   ];
   return `${lines.join("\n")}\n`;
 }
@@ -220,7 +245,12 @@ export type NumericKnob = Exclude<
   "offenceWeight" | "defenceWeight" | "wallWeight"
 >;
 
-/** Values tried per knob by `fitPowerModel` (weights are searched as a simplex). */
+/**
+ * Values tried per knob by `fitPowerModel` (weights are searched as a
+ * simplex). `rangedThreat` is signed: the fit can decide that a night's
+ * ranged share makes it harder (reach shoots over the wall) or easier
+ * (ranged bodies are cheaper to answer than the line they replace).
+ */
 export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   steepness: [1, 1.5, 2, 3, 4, 5, 6, 8],
   crowdAreaWu2: [5000, 10000, 20000, 40000, 80000, 160000, 320000, 640000],
@@ -234,6 +264,7 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   lifestealUptime: [0, 0.25, 0.5, 1],
   crowdControl: [0, 0.3, 0.6, 1],
   graceSec: [10, 20, 30, 45],
+  rangedThreat: [-1, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1, 1.5, 2],
 };
 
 /**
