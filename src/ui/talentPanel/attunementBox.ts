@@ -144,9 +144,15 @@ export function drawAttunementBox(
     g.fillStyle(DG.gold, 1).fillRoundedRect(bar.x, bar.y, bar.fillW, bar.h, 4);
   }
   for (const x of bar.notches) {
-    // Ticks stand proud of the bar and read against both the empty slot and
-    // the gold fill, so every tier boundary is visible before it is earned.
-    g.lineStyle(1, DG.steel, 1).lineBetween(x, bar.y - 2, x, bar.y + bar.h + 2);
+    // Ticks stand proud of the bar; a dark edge under a pale core keeps the
+    // boundary bright against both the empty slot and the gold fill.
+    g.lineStyle(3, DG.abyss, 1).lineBetween(x, bar.y - 2, x, bar.y + bar.h + 2);
+    g.lineStyle(1, DG.textBright, 1).lineBetween(
+      x,
+      bar.y - 2,
+      x,
+      bar.y + bar.h + 2,
+    );
   }
   g.lineStyle(1, DG.iron, 1).strokeRoundedRect(bar.x, bar.y, bar.w, bar.h, 4);
   layer.add(g);
