@@ -2,9 +2,14 @@
 """Build the isometric town atlases under public/assets/town/iso/ from the free art packs.
 
 Usage: python3 scripts/build-town-iso-assets.py <packs-dir>
+       python3 scripts/build-town-iso-assets.py --add
   <packs-dir> holds the downloaded packs (sdavgha-*, kyndrael-castle-sampler, antahonist-terrain).
   They are NOT committed: the licences forbid redistributing them as standalone packs. Only the
   sprites the town uses are written, graded and packed into atlases. See CREDITS.md.
+
+  --add needs no packs: it re-packs the committed lit atlas with the sprites whose `src` lives in
+  this repo (`project/...`, i.e. our own Traitwright's Hall), applying the same lit grade. Use it
+  after changing that art; a full run folds it in as well.
 
 Inputs: scripts/town-iso/sprites.json (sprite list, crops, fog ellipses per stage).
 Outputs (public/assets/town/iso/):
@@ -21,9 +26,11 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'public/assets/town/iso')
 SPEC = json.load(open(os.path.join(ROOT, 'scripts/town-iso/sprites.json')))
-PACKS = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('TOWN_ISO_PACKS', '')
-if not PACKS or not os.path.isdir(PACKS):
-    sys.exit('usage: build-town-iso-assets.py <packs-dir>')
+ARGS = sys.argv[1:]
+ADD = '--add' in ARGS
+PACKS = next((a for a in ARGS if a != '--add'), '') or os.environ.get('TOWN_ISO_PACKS', '')
+if not ADD and (not PACKS or not os.path.isdir(PACKS)):
+    sys.exit('usage: build-town-iso-assets.py <packs-dir> | --add')
 
 W, H = 1080, 2400            # mockup world
 CROP = (90, 220, 990, 2220)  # visible 900x2000 window (0.6x on a 540x1200 screen)
@@ -41,9 +48,16 @@ def grade(im, sat, val, tint=(0, 0, 0), amt=0.0):
     return Image.fromarray(a.astype(np.uint8))
 
 
+def sprite_source(s):
+    """`project/...` paths are committed here; everything else is a downloaded pack."""
+    if s['src'].startswith('project/'):
+        return os.path.join(ROOT, s['src'][len('project/'):])
+    return os.path.join(PACKS, s['src'])
+
+
 def load_sprite(key):
     s = SPEC['sprites'][key]
-    im = Image.open(os.path.join(PACKS, s['src'])).convert('RGBA')
+    im = Image.open(sprite_source(s)).convert('RGBA')
     if s['stripShadow']:  # Kyndrael bakes a translucent cast shadow; SdavGha has none
         a = np.array(im)
         m = (a[..., 3] > 0) & (a[..., 3] < 255)
@@ -95,6 +109,37 @@ def write_atlas(name, images, max_w=2048, max_h=2048):
     json.dump({'textures': textures, 'meta': {'app': 'scripts/build-town-iso-assets.py'}},
               open(os.path.join(OUT, f'{name}.json'), 'w'), separators=(',', ':'))
     return [t['image'] for t in textures]
+
+
+def read_atlas(name):
+    """Every frame of an already-built atlas, keyed by frame name."""
+    data = json.load(open(os.path.join(OUT, f'{name}.json')))
+    images = {}
+    for tex in data['textures']:
+        sheet = Image.open(os.path.join(OUT, tex['image'])).convert('RGBA')
+        for f in tex['frames']:
+            r = f['frame']
+            images[f['filename']] = sheet.crop((r['x'], r['y'], r['x'] + r['w'], r['y'] + r['h']))
+    return images
+
+
+def add_lit_sprites():
+    """Re-pack the committed lit atlas with our own sprites, graded like the rest.
+
+    The free packs are not committed, so a full rebuild is not always possible here;
+    this mode needs only the atlas and the `project/` art, and leaves every existing
+    frame's pixels untouched while giving the new ones the lit grade.
+    """
+    images = read_atlas('town-iso-lit')
+    keys = [k for k in SPEC['lit'] if SPEC['sprites'][k]['src'].startswith('project/')]
+    if not keys:
+        sys.exit('no project/ sprites listed in scripts/town-iso/sprites.json lit')
+    for k in keys:
+        images[k] = grade(load_sprite(k), 1.0, 1.12)
+    written = write_atlas('town-iso-lit', images)
+    for f in written:
+        p = os.path.join(OUT, f)
+        print(f'{f}: {Image.open(p).size} {os.path.getsize(p) // 1024} KiB, {len(images)} frames')
 
 
 def main():
@@ -163,4 +208,4 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    add_lit_sprites() if ADD else main()
