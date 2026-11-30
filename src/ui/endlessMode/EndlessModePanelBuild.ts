@@ -1,5 +1,6 @@
 import Phaser from "phaser";
-import { PALETTE, PALETTE_CSS } from "../theme/uiPalette";
+import { PALETTE } from "../theme/uiPalette";
+import { DG_THEME, DG_TITLE_FONT, hexToInt } from "../theme/dgTheme";
 import { GAME } from "../../config";
 import type { DataStore } from "../../core/data/DataStore";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
@@ -8,7 +9,18 @@ import {
   openModalPanel,
   type ModalInputLease,
 } from "../../input/modalBackdrop";
-import { addRosterListChrome } from "../panels/rosterPanelShared";
+import {
+  addRosterListChrome,
+  addRosterPanelCard,
+  addRosterStepperArt,
+} from "../panels/rosterPanelShared";
+import {
+  addRosterRowParts,
+  createGroupChevron,
+  enemyLines,
+  layoutRosterGroupRows,
+  type RosterGroupRow,
+} from "../panels/rosterGroupRows";
 import { enemyTierBaseId } from "../../systems/endlessEnemyRoster";
 import {
   createTouchButton,
@@ -19,14 +31,25 @@ import {
   createUiRoundedRect,
   type UiRoundedRect,
 } from "../layout/uiRoundedRect";
+import { frameTouchButton } from "../layout/uiFrame";
 
-/** Max roster rows visible before scrolling. */
+/** Rows visible when the list fills its band but the roster is shorter. */
 export const MAX_VISIBLE_ROWS = 6;
 /** Lenient top edge for the invisible list hit layer (matches HUD tap padding). */
 export const LIST_VIEWPORT_TOP_HIT_SLOP_PX = 4;
 
-export type EnemyRow = {
-  enemyId: string;
+/** Shrink a long roster name a pixel at a time so it stays inside its plate. */
+function fitRowName(t: Phaser.GameObjects.Text, maxW: number): void {
+  const basePx = (t.getData("basePx") as number | undefined) ?? 15;
+  t.setFontSize(basePx);
+  let px = basePx;
+  while (px > 10 && (t.width || 0) > maxW) {
+    px -= 1;
+    t.setFontSize(px);
+  }
+}
+
+export type EnemyRow = RosterGroupRow & {
   label: string;
   bg: Phaser.GameObjects.Rectangle;
   text: Phaser.GameObjects.Text;
@@ -34,8 +57,11 @@ export type EnemyRow = {
   capBg: Phaser.GameObjects.Rectangle;
   capMinus: UiRoundedRect;
   capPlus: UiRoundedRect;
+  capMinusArt: Phaser.GameObjects.Image | null;
+  capPlusArt: Phaser.GameObjects.Image | null;
+  capMinusGlyph: Phaser.GameObjects.Text;
+  capPlusGlyph: Phaser.GameObjects.Text;
   capValue: Phaser.GameObjects.Text;
-  capLocalY: number;
 };
 
 /** Roster list geometry shared by the panel, scroll/drag and e2e helpers. */
@@ -52,6 +78,8 @@ export type EndlessListLayout = {
   /** Screen x where the concurrent-cap column begins (taps right of this do not toggle selection). */
   capColLeft: number;
   maxScroll: number;
+  /** Whole rows that fit the viewport (before any line is expanded). */
+  maxVisibleRows?: number;
 };
 
 type HitTest = (
@@ -75,6 +103,8 @@ export type EndlessModePanelBuildHandlers = {
   onRowPointerDown: (pointer: Phaser.Input.Pointer, enemyId: string) => void;
   onCapPointerDown: (pointer: Phaser.Input.Pointer) => void;
   onViewportPointerDown: (pointer: Phaser.Input.Pointer) => void;
+  /** Called after a line expands/collapses so the panel can re-clamp scrolling. */
+  onGroupLayoutChanged(): void;
   onToggleInfiniteHp: () => void;
   onStartPressed: () => void;
   onClosePressed: () => void;
@@ -100,6 +130,285 @@ export type EndlessModePanelUi = {
   closeBtn: ReturnType<typeof createTouchButton>;
 };
 
+/** Column / gutter geometry shared by every endless row. */
+type EndlessRowGeo = {
+  listLeft: number;
+  rowW: number;
+  rowH: number;
+  nameColW: number;
+  capColW: number;
+  rowStride: number;
+  chevronX: number;
+  checkX: number;
+  nameX: number;
+  tierIndent: number;
+  capCx: number;
+  capMinusX: number;
+  capPlusX: number;
+  capBtnW: number;
+  capBtnH: number;
+};
+
+type EndlessRowSpec = {
+  enemyId: string;
+  label: string;
+  baseId: string;
+  isGroupHeader: boolean;
+  variantIds: readonly string[];
+  tier: boolean;
+  cy: number;
+  capDefault: number;
+  onBumpCap: (delta: number) => void;
+  onToggleGroup: () => void;
+};
+
+function buildEndlessRow(
+  scene: Phaser.Scene,
+  geo: EndlessRowGeo,
+  spec: EndlessRowSpec,
+): { row: EnemyRow; objects: Phaser.GameObjects.GameObject[] } {
+  const cy = spec.cy;
+  const nameCx = geo.listLeft + geo.nameColW / 2;
+  const bg = scene.add
+    .rectangle(nameCx, cy, geo.nameColW, geo.rowH, hexToInt(DG_THEME.bgSlot), 1)
+    .setStrokeStyle(2, hexToInt(DG_THEME.borderIron));
+  const canExpand = spec.isGroupHeader && spec.variantIds.length > 0;
+  const chevron = canExpand
+    ? createGroupChevron(
+        scene,
+        geo.chevronX,
+        cy,
+        16,
+        { w: scaleUiX(32), h: scaleUiY(40) },
+        spec.onToggleGroup,
+      )
+    : null;
+  const check = scene.add
+    .text(
+      geo.checkX,
+      cy,
+      "☐",
+      uiTextStyle(scene, {
+        fontSize: `${scaleUiX(18)}px`,
+        color: DG_THEME.textMuted,
+      }),
+    )
+    .setOrigin(0.5);
+  const namePx = scaleUiX(spec.tier ? 14 : 15);
+  const indent = spec.tier ? geo.tierIndent : 0;
+  const text = scene.add
+    .text(
+      geo.nameX + indent,
+      cy,
+      spec.label,
+      uiTextStyle(scene, {
+        fontSize: `${namePx}px`,
+        color: spec.tier ? DG_THEME.textSecondary : DG_THEME.textPrimary,
+      }),
+    )
+    .setOrigin(0, 0.5);
+  text.setData("basePx", namePx);
+  fitRowName(
+    text,
+    geo.nameColW - (geo.nameX - geo.listLeft) - indent - scaleUiX(8),
+  );
+
+  const capBg = scene.add
+    .rectangle(
+      geo.capCx,
+      cy,
+      geo.capColW,
+      geo.rowH,
+      hexToInt(DG_THEME.bgRaised),
+      1,
+    )
+    .setStrokeStyle(2, hexToInt(DG_THEME.borderIron));
+
+  const capMinus = createUiRoundedRect(
+    scene,
+    geo.capBtnW,
+    geo.capBtnH,
+    PALETTE.zinc700,
+    PALETTE.zinc500,
+  );
+  capMinus.setPosition(geo.capMinusX, cy);
+  const capPlus = createUiRoundedRect(
+    scene,
+    geo.capBtnW,
+    geo.capBtnH,
+    PALETTE.zinc700,
+    PALETTE.zinc500,
+  );
+  capPlus.setPosition(geo.capPlusX, cy);
+  // Painted stepper art; the vector button + glyph stay as the fallback.
+  const capMinusArt = addRosterStepperArt(
+    scene,
+    geo.capMinusX,
+    cy,
+    "less",
+    geo.capBtnW,
+    geo.capBtnH,
+  );
+  const capPlusArt = addRosterStepperArt(
+    scene,
+    geo.capPlusX,
+    cy,
+    "more",
+    geo.capBtnW,
+    geo.capBtnH,
+  );
+  const capMinusGlyph = scene.add
+    .text(
+      geo.capMinusX,
+      cy,
+      "−",
+      uiTextStyle(scene, {
+        fontSize: `${scaleUiX(16)}px`,
+        color: DG_THEME.textPrimary,
+      }),
+    )
+    .setOrigin(0.5)
+    .setVisible(!capMinusArt);
+  const capPlusGlyph = scene.add
+    .text(
+      geo.capPlusX,
+      cy,
+      "+",
+      uiTextStyle(scene, {
+        fontSize: `${scaleUiX(16)}px`,
+        color: DG_THEME.textPrimary,
+      }),
+    )
+    .setOrigin(0.5)
+    .setVisible(!capPlusArt);
+  if (capMinusArt) capMinus.setVisible(false);
+  if (capPlusArt) capPlus.setVisible(false);
+  const capValue = scene.add
+    .text(
+      geo.capCx,
+      cy,
+      `${spec.capDefault}`,
+      uiTextStyle(scene, {
+        fontSize: `${scaleUiX(15)}px`,
+        color: DG_THEME.textPrimary,
+      }),
+    )
+    .setOrigin(0.5);
+
+  const onCapMinus = (pointer: Phaser.Input.Pointer) => {
+    pointer.event.stopPropagation();
+    spec.onBumpCap(-1);
+  };
+  const onCapPlus = (pointer: Phaser.Input.Pointer) => {
+    pointer.event.stopPropagation();
+    spec.onBumpCap(1);
+  };
+  const capArtHit = new Phaser.Geom.Rectangle(
+    -geo.capBtnW / 2,
+    -geo.capBtnH / 2,
+    geo.capBtnW,
+    geo.capBtnH,
+  );
+  capMinusArt
+    ?.setInteractive(capArtHit, Phaser.Geom.Rectangle.Contains)
+    .on("pointerup", onCapMinus);
+  capPlusArt
+    ?.setInteractive(capArtHit, Phaser.Geom.Rectangle.Contains)
+    .on("pointerup", onCapPlus);
+
+  const row: EnemyRow = {
+    enemyId: spec.enemyId,
+    baseId: spec.baseId,
+    isGroupHeader: spec.isGroupHeader,
+    variantIds: [...spec.variantIds],
+    rowH: geo.rowH,
+    rowStride: geo.rowStride,
+    centerY: cy,
+    slot: -1,
+    visible: true,
+    parts: [],
+    chevron,
+    label: spec.label,
+    bg,
+    text,
+    check,
+    capBg,
+    capMinus,
+    capPlus,
+    capMinusArt,
+    capPlusArt,
+    capMinusGlyph,
+    capPlusGlyph,
+    capValue,
+  };
+  // The cap controls still need the row for their masked hit tests; the caller
+  // wires those once it has the finished row.
+  capMinus.on("pointerup", onCapMinus);
+  capPlus.on("pointerup", onCapPlus);
+  const raw: (Phaser.GameObjects.GameObject | null)[] = [
+    bg,
+    chevron,
+    check,
+    text,
+    capBg,
+    capMinus,
+    capMinusGlyph,
+    capMinusArt,
+    capValue,
+    capPlus,
+    capPlusGlyph,
+    capPlusArt,
+  ];
+  const objects = raw.filter(
+    (o): o is Phaser.GameObjects.GameObject => o !== null,
+  );
+  return { row, objects };
+}
+
+/** Masked hit tests so taps only land on rows inside the clipped viewport. */
+function wireEndlessRowHitTests(
+  h: EndlessModePanelBuildHandlers,
+  row: EnemyRow,
+  geo: EndlessRowGeo,
+): void {
+  row.bg.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+    pointer.event.stopPropagation();
+    h.onRowPointerDown(pointer, row.enemyId);
+  });
+  row.capBg.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
+    pointer.event.stopPropagation();
+    h.onCapPointerDown(pointer);
+  });
+  row.bg.setInteractive(
+    new Phaser.Geom.Rectangle(
+      -geo.nameColW / 2,
+      -geo.rowH / 2,
+      geo.nameColW,
+      geo.rowH,
+    ),
+    h.rowNameHitTest(row),
+  );
+  row.capBg.setInteractive(
+    new Phaser.Geom.Rectangle(
+      -geo.capColW / 2,
+      -geo.rowH / 2,
+      geo.capColW,
+      geo.rowH,
+    ),
+    h.rowCapHitTest(row),
+  );
+  const capBtnHit = new Phaser.Geom.Rectangle(
+    -geo.capBtnW / 2,
+    -geo.capBtnH / 2,
+    geo.capBtnW,
+    geo.capBtnH,
+  );
+  row.capMinus.setInteractive(capBtnHit, h.rowCapHitTest(row));
+  row.capPlus.setInteractive(capBtnHit, h.rowCapHitTest(row));
+  row.capMinusArt?.setInteractive(capBtnHit, h.rowCapHitTest(row));
+  row.capPlusArt?.setInteractive(capBtnHit, h.rowCapHitTest(row));
+}
+
 /**
  * Build the endless modal: dim + modal lease, title, roster rows with cap steppers,
  * scroll track, Infinite HP toggle, challenge rating and Start / Close buttons.
@@ -116,42 +425,33 @@ export function buildEndlessModePanelUi(
   const root = modal.root;
   const modalLease = modal.lease;
 
+  // Gothic header card, matching the Trader / Inventory panels.
+  addRosterPanelCard(scene, root, scaleUiY(46), scaleUiY(60));
   const title = scene.add
     .text(
       GAME.width / 2,
-      scaleUiY(64),
+      scaleUiY(76),
       "Endless training",
       uiTextStyle(scene, {
-        fontSize: `${scaleUiX(24)}px`,
-        color: PALETTE_CSS.zinc100,
+        fontFamily: DG_TITLE_FONT,
+        fontStyle: "bold",
+        fontSize: `${scaleUiX(26)}px`,
+        color: DG_THEME.accentGoldBright,
       }),
     )
     .setOrigin(0.5);
   root.add(title);
-
-  const hint = scene.add
-    .text(
-      GAME.width / 2,
-      scaleUiY(98),
-      "Pick one or more foes — set on-screen caps — train until you fall or leave. No gold, no night advance.",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(13)}px`,
-        color: PALETTE_CSS.zinc400,
-        align: "center",
-        wordWrap: { width: GAME.width - scaleUiX(36) },
-      }),
-    )
-    .setOrigin(0.5, 0);
-  root.add(hint);
 
   const rowW = GAME.width - scaleUiX(48);
   const capColW = scaleUiX(96);
   const nameColW = rowW - capColW - scaleUiX(4);
   const listLeft = (GAME.width - rowW) / 2;
   const capColLeft = listLeft + nameColW + scaleUiX(4);
+  const capCx = capColLeft + capColW / 2;
   const rowH = scaleUiY(44);
   const gap = scaleUiY(8);
   const rowStride = rowH + gap;
+  const lines = enemyLines(enemyIds);
 
   const infiniteRowH = scaleUiY(44);
   const crLineHalf = scaleUiY(11);
@@ -169,11 +469,23 @@ export function buildEndlessModePanelUi(
     scaleUiY(56) +
     closeBtnH +
     scaleUiY(28);
-  const listTop = scaleUiY(148);
+  const listTop = scaleUiY(122);
   const listBottom = GAME.height - footerBlockH;
   const listBudget = Math.max(scaleUiY(120), listBottom - listTop);
-  const cappedByRows = MAX_VISIBLE_ROWS * rowStride - gap;
-  const listViewportH = Math.min(listBudget, cappedByRows);
+  const collapsedContentH = Math.max(rowH, lines.length * rowStride - gap);
+  // Fill the card with whole rows (the old fixed six-row cap left a large empty
+  // band above the footer); the list only scrolls when the lines overflow.
+  const rowsFit = Math.max(1, Math.floor(listBudget / rowStride));
+  const listViewportH = Math.min(rowsFit * rowStride, collapsedContentH);
+
+  // Gothic card behind the roster, its footer and the challenge rating.
+  const cardTop = listTop - scaleUiY(26);
+  addRosterPanelCard(
+    scene,
+    root,
+    cardTop,
+    GAME.height - scaleUiY(18) - cardTop,
+  );
 
   const listHitTopSlop = scaleUiY(LIST_VIEWPORT_TOP_HIT_SLOP_PX);
   const listViewport = scene.add.rectangle(
@@ -208,141 +520,112 @@ export function buildEndlessModePanelUi(
   const listContent = scene.add.container(0, listTop);
   root.add(listContent);
 
-  const rows: EnemyRow[] = [];
-  let localY = 0;
-  for (const enemyId of enemyIds) {
-    const def = store.enemies[enemyId];
-    const label = def?.displayName ?? enemyId;
-    // Tier rows sit under their base body, so indent them out of the line name.
-    const tier = enemyTierBaseId(enemyId) !== undefined;
-    const cy = localY + rowH / 2;
-    const nameCx = listLeft + nameColW / 2;
-    const capCx = listLeft + nameColW + scaleUiX(4) + capColW / 2;
-
-    const bg = scene.add
-      .rectangle(nameCx, cy, nameColW, rowH, PALETTE.zinc700, 1)
-      .setStrokeStyle(2, PALETTE.zinc500);
-    const check = scene.add
-      .text(
-        listLeft + scaleUiX(14),
-        cy,
-        "☐",
-        uiTextStyle(scene, {
-          fontSize: `${scaleUiX(18)}px`,
-          color: PALETTE_CSS.zinc400,
-        }),
-      )
-      .setOrigin(0.5);
-    const text = scene.add
-      .text(
-        nameCx + scaleUiX(8) + (tier ? scaleUiX(14) : 0),
-        cy,
-        label,
-        uiTextStyle(scene, {
-          fontSize: `${scaleUiX(tier ? 14 : 15)}px`,
-          color: tier ? PALETTE_CSS.zinc300 : PALETTE_CSS.zinc50,
-        }),
-      )
-      .setOrigin(0.5);
-
-    const capBg = scene.add
-      .rectangle(capCx, cy, capColW, rowH, PALETTE.zinc800, 1)
-      .setStrokeStyle(2, PALETTE.zinc600);
-
-    const capBtnW = scaleUiX(28);
-    const capBtnH = scaleUiY(30);
-    const minusX = capCx - scaleUiX(24);
-    const plusX = capCx + scaleUiX(24);
-    const capMinus = createUiRoundedRect(
-      scene,
-      capBtnW,
-      capBtnH,
-      PALETTE.zinc700,
-      PALETTE.zinc500,
-    );
-    capMinus.setPosition(minusX, cy);
-    const capPlus = createUiRoundedRect(
-      scene,
-      capBtnW,
-      capBtnH,
-      PALETTE.zinc700,
-      PALETTE.zinc500,
-    );
-    capPlus.setPosition(plusX, cy);
-    /** UI seed from `player.json` only — defense spawns use `buildSelections()` caps. */
-    const capDefault = store.player.endlessPanelDefaultConcurrent;
-    caps.set(enemyId, capDefault);
-    const capValue = scene.add
+  // "CAP" column label above the concurrent-cap steppers.
+  root.add(
+    scene.add
       .text(
         capCx,
-        cy,
-        `${capDefault}`,
+        listTop - scaleUiY(8),
+        "CAP",
         uiTextStyle(scene, {
-          fontSize: `${scaleUiX(15)}px`,
-          color: PALETTE_CSS.zinc200,
+          fontSize: `${scaleUiX(11)}px`,
+          color: DG_THEME.accentGold,
         }),
       )
-      .setOrigin(0.5);
+      .setOrigin(0.5)
+      .setLetterSpacing(1),
+  );
 
-    capMinus.on("pointerup", (pointer: Phaser.Input.Pointer) => {
-      pointer.event.stopPropagation();
-      h.onBumpCap(enemyId, -1);
-    });
-    capPlus.on("pointerup", (pointer: Phaser.Input.Pointer) => {
-      pointer.event.stopPropagation();
-      h.onBumpCap(enemyId, 1);
-    });
+  const geo: EndlessRowGeo = {
+    listLeft,
+    rowW,
+    rowH,
+    nameColW,
+    capColW,
+    rowStride,
+    chevronX: listLeft + scaleUiX(14),
+    checkX: listLeft + scaleUiX(42),
+    nameX: listLeft + scaleUiX(62),
+    tierIndent: scaleUiX(14),
+    capCx,
+    capMinusX: capCx - scaleUiX(24),
+    capPlusX: capCx + scaleUiX(24),
+    capBtnW: scaleUiX(28),
+    capBtnH: scaleUiY(30),
+  };
 
-    bg.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      pointer.event.stopPropagation();
-      h.onRowPointerDown(pointer, enemyId);
+  const rows: EnemyRow[] = [];
+  const expanded = new Set<string>();
+  /** UI seed from `player.json` only — defense spawns use `buildSelections()` caps. */
+  const capDefault = store.player.endlessPanelDefaultConcurrent;
+  for (const line of lines) {
+    line.ids.forEach((enemyId, index) => {
+      const def = store.enemies[enemyId];
+      const label =
+        index === 0
+          ? (store.enemies[line.baseId]?.displayName ??
+            def?.displayName ??
+            enemyId)
+          : (def?.displayName ?? enemyId);
+      caps.set(enemyId, capDefault);
+      const tier = enemyTierBaseId(enemyId) !== undefined;
+      const { row, objects } = buildEndlessRow(scene, geo, {
+        enemyId,
+        label,
+        baseId: line.baseId,
+        isGroupHeader: index === 0,
+        variantIds: line.ids.slice(1),
+        tier,
+        cy: 0,
+        capDefault,
+        onBumpCap: (delta) => h.onBumpCap(enemyId, delta),
+        onToggleGroup: () => toggleGroup(line.baseId),
+      });
+      wireEndlessRowHitTests(h, row, geo);
+      rows.push(row);
+      addRosterRowParts(listContent, row, row.centerY, objects);
     });
-    capBg.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
-      pointer.event.stopPropagation();
-      h.onCapPointerDown(pointer);
-    });
-
-    const row: EnemyRow = {
-      enemyId,
-      label,
-      bg,
-      text,
-      check,
-      capBg,
-      capMinus,
-      capPlus,
-      capValue,
-      capLocalY: localY,
-    };
-    bg.setInteractive(
-      new Phaser.Geom.Rectangle(-nameColW / 2, -rowH / 2, nameColW, rowH),
-      h.rowNameHitTest(row),
-    );
-    capBg.setInteractive(
-      new Phaser.Geom.Rectangle(-capColW / 2, -rowH / 2, capColW, rowH),
-      h.rowCapHitTest(row),
-    );
-    const capBtnHit = new Phaser.Geom.Rectangle(
-      -capBtnW / 2,
-      -capBtnH / 2,
-      capBtnW,
-      capBtnH,
-    );
-    capMinus.setInteractive(capBtnHit, h.rowCapHitTest(row));
-    capPlus.setInteractive(capBtnHit, h.rowCapHitTest(row));
-    rows.push(row);
-    listContent.add([bg, check, text, capBg, capMinus, capValue, capPlus]);
-    localY += rowStride;
   }
 
-  const contentHeight = Math.max(localY - gap, rowH);
-  const maxScroll = Math.max(0, contentHeight - listViewportH);
+  let contentHeight = Math.max(
+    rowH,
+    layoutRosterGroupRows(rows, expanded, gap),
+  );
+  const layout: EndlessListLayout = {
+    listTop,
+    listViewportH,
+    contentHeight,
+    rowH,
+    rowStride,
+    rowW,
+    nameColW,
+    capColW,
+    listLeft,
+    capColLeft,
+    maxScroll: Math.max(0, contentHeight - listViewportH),
+    maxVisibleRows: Math.min(rowsFit, lines.length),
+  };
+
+  function toggleGroup(baseId: string): void {
+    const header = rows.find(
+      (row) => row.isGroupHeader && row.baseId === baseId,
+    );
+    if (!header || header.variantIds.length === 0) return;
+    const open = !expanded.has(baseId);
+    if (open) expanded.add(baseId);
+    else expanded.delete(baseId);
+    header.chevron?.setText(open ? "▾" : "▸");
+    contentHeight = Math.max(rowH, layoutRosterGroupRows(rows, expanded, gap));
+    layout.contentHeight = contentHeight;
+    layout.maxScroll = Math.max(0, contentHeight - listViewportH);
+    h.onGroupLayoutChanged();
+  }
 
   const { scrollTrack, scrollThumb, maskGraphics } = addRosterListChrome(
     scene,
     root,
     listContent,
-    { listLeft, listTop, rowW, listViewportH, maxScroll },
+    { listLeft, listTop, rowW, listViewportH, maxScroll: layout.maxScroll },
   );
 
   listViewport.on("pointerdown", (pointer: Phaser.Input.Pointer) => {
@@ -378,7 +661,7 @@ export function buildEndlessModePanelUi(
       "☐",
       uiTextStyle(scene, {
         fontSize: `${scaleUiX(18)}px`,
-        color: PALETTE_CSS.zinc400,
+        color: DG_THEME.textMuted,
       }),
     )
     .setOrigin(0.5)
@@ -390,7 +673,7 @@ export function buildEndlessModePanelUi(
       "Infinite HP",
       uiTextStyle(scene, {
         fontSize: `${scaleUiX(15)}px`,
-        color: PALETTE_CSS.zinc50,
+        color: DG_THEME.textPrimary,
       }),
     )
     .setOrigin(0, 0.5)
@@ -406,7 +689,7 @@ export function buildEndlessModePanelUi(
       "Challenge rating: 0",
       uiTextStyle(scene, {
         fontSize: `${scaleUiX(14)}px`,
-        color: PALETTE_CSS.amber400,
+        color: DG_THEME.accentGoldBright,
       }),
     )
     .setOrigin(0.5)
@@ -425,9 +708,16 @@ export function buildEndlessModePanelUi(
       height: startBtnH,
       depth: footerDepth + 2,
       fontSize: `${scaleUiX(16)}px`,
-      fillColor: PALETTE.blue700,
-      strokeColor: PALETTE.blue300,
+      fillColor: PALETTE.green700,
+      strokeColor: PALETTE.green400,
     },
+  );
+  frameTouchButton(
+    scene,
+    startBtn.container,
+    "btnGreen",
+    scaleUiX(200),
+    startBtnH,
   );
   const closeBtn = createTouchButton(
     scene,
@@ -444,6 +734,13 @@ export function buildEndlessModePanelUi(
       strokeColor: PALETTE.zinc400,
     },
   );
+  frameTouchButton(
+    scene,
+    closeBtn.container,
+    "btnDark",
+    scaleUiX(120),
+    closeBtnH,
+  );
   root.add([startBtn.container, closeBtn.container]);
   root.bringToTop(challengeRatingText);
 
@@ -453,19 +750,7 @@ export function buildEndlessModePanelUi(
     listViewport,
     listContent,
     rows,
-    layout: {
-      listTop,
-      listViewportH,
-      contentHeight,
-      rowH,
-      rowStride,
-      rowW,
-      nameColW,
-      capColW,
-      listLeft,
-      capColLeft,
-      maxScroll,
-    },
+    layout,
     scrollTrack,
     scrollThumb,
     maskGraphics,

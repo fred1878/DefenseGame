@@ -22,6 +22,8 @@ const ids = [
   "ward",
   "zealot",
 ];
+/** Enough rows to overflow the filled viewport (which shows more than six). */
+const manyIds = [...ids, "raider", "oracle", "sentinel", "reaver"];
 const pointer = (id = 1, y = 0) => ({
   ...fakePointer(0, y, id),
   event: fakeEventData(),
@@ -88,7 +90,8 @@ describe("EndlessModePanel", () => {
     expect(ui.challengeRatingText.last("setText")).toEqual([
       "Challenge rating: 6",
     ]);
-    expect(row("bruiser").bg.last("setFillStyle")).toEqual([0x1e3a5f]);
+    // Selected rows use the panels' gold-trimmed theme fill (`bgSelected`).
+    expect(row("bruiser").bg.last("setFillStyle")).toEqual([0x2e2416]);
     tapRow("archer");
     tapRow("bruiser");
     expect(panel.e2eSelectedEnemyIds()).toEqual([]);
@@ -100,7 +103,7 @@ describe("EndlessModePanel", () => {
   });
 
   it("a drag on a row scrolls instead of toggling", () => {
-    const { panel, scene, row } = open();
+    const { panel, scene, row } = open(manyIds);
     row("charger").bg.emit("pointerdown", pointer(1, 300));
     scene.input.emit("pointermove", pointer(1, 200));
     scene.input.emit("pointerup", pointer(1, 200));
@@ -173,10 +176,11 @@ describe("EndlessModePanel", () => {
     );
   });
 
-  it("8 rows overflow 6 visible: list scrolls and clamps at the end", () => {
-    const { panel } = open();
+  it("rows overflow the filled viewport: list scrolls and clamps at the end", () => {
+    const { panel } = open(manyIds);
     const state = panel.e2eEnemyListScrollState();
-    expect(state.maxVisibleRows).toBe(6);
+    expect(state.maxVisibleRows).toBeGreaterThanOrEqual(6);
+    expect(state.maxScroll).toBeGreaterThan(0);
     expect(state.scrollbarVisible).toBe(true);
     panel.e2eScrollEnemyList(10_000);
     expect(panel.e2eEnemyListScrollState().scrollY).toBe(state.maxScroll);

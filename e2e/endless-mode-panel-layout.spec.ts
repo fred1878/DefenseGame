@@ -118,7 +118,9 @@ test.describe("endless mode panel layout", () => {
       scrollState.state!.maxVisibleRows,
     );
     expect(scrollState.state).toBeTruthy();
-    expect(scrollState.state!.maxVisibleRows).toBe(6);
+    // The list fills the card, so at least six rows are on screen; collapsed
+    // enemy lines keep the roster scrollable at this size.
+    expect(scrollState.state!.maxVisibleRows).toBeGreaterThanOrEqual(6);
     if (scrollState.state!.maxScroll > 0) {
       expect(scrollState.state!.scrollbarVisible).toBe(true);
     }

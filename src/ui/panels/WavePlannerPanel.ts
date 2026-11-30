@@ -60,6 +60,10 @@ export class WavePlannerPanel extends RosterPanelBase {
       {
         onBumpField: (enemyId, field, delta) =>
           this.bumpField(enemyId, field, delta),
+        onGroupLayoutChanged: () => {
+          scroll.applyScroll(scroll.scrollY);
+          this.refreshSelection();
+        },
         wireListViewport: (listViewport) =>
           scroll.wireListViewportDrag(listViewport),
         onStartPressed: () => {
@@ -160,6 +164,10 @@ export class WavePlannerPanel extends RosterPanelBase {
       for (const key of ["count", "atMs", "intervalMs"] as const) {
         row.minus[key].setAlpha(alpha);
         row.plus[key].setAlpha(alpha);
+        row.minusArt[key]?.setAlpha(alpha);
+        row.plusArt[key]?.setAlpha(alpha);
+        row.minusGlyph[key].setAlpha(alpha);
+        row.plusGlyph[key].setAlpha(alpha);
         row.values[key].setAlpha(alpha);
       }
     }

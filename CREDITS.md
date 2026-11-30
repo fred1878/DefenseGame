@@ -7,6 +7,7 @@ Only the cut pieces the game uses ship, in `public/assets/ui/itch/`. The packs t
 - **Gothic Pixel UI by AbyssOwl** ([abyssowl.itch.io](https://abyssowl.itch.io/gothic-pixel-ui)): the ornate oval ring, toggle switch (files `gp-*`). Commercial use allowed; attribution required; no resale; not for AI training.
 - **Dark Ages UI by Hypnobius** ([hypnobius.itch.io](https://hypnobius.itch.io/dark-ages-ui)): frames, buttons, plates, slots, bars and fills (files `da-*`; some recoloured). Commercial use allowed; credit optional.
 - **Edinnu UI by rowdy41** ([rowdy41.itch.io](https://rowdy41.itch.io/edinnu-ui)): heart and moon icons (files `ed-*`). Commercial use allowed; credit appreciated; no resale.
+- **Tiny RPG - Mana Soul GUI by Gabriel "tiopalada" Lima** ([tiopalada.itch.io](https://tiopalada.itch.io/tiny-rpg-mana-soul-gui)): the less / more stepper buttons in the Endless and Wave planner rosters (files `tr-step-*`), recoloured to the Dark Ages palette. CC0 1.0 (public domain).
 
 - **DefenseGame originals** (files `dg-*`): red enamel close button, coin, compare arrows, info "i", enemy and slain counters, and the town menu icons (gear helm, talent tree, fullscreen, debug cog, update), pixel art drawn for this game in the Dark Ages UI palette.
 

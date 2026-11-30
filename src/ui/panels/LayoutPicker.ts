@@ -15,6 +15,7 @@ import {
   type TouchButtonHandle,
 } from "../touch/touchButton";
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
+import { frameTouchButton } from "../layout/uiFrame";
 
 /**
  * "Layout: Current / <name>" button plus "Edit" on the Endless and Wave
@@ -60,6 +61,7 @@ export class LayoutPicker {
       () => this.cycle(),
       { ...style, width: pickW },
     );
+    frameTouchButton(scene, this.button.container, "btnDark", pickW, h);
     root.add(this.button.container);
     this.editButton = onEdit
       ? createTouchButton(
@@ -71,7 +73,10 @@ export class LayoutPicker {
           { ...style, width: editW },
         )
       : null;
-    if (this.editButton) root.add(this.editButton.container);
+    if (this.editButton) {
+      frameTouchButton(scene, this.editButton.container, "btnDark", editW, h);
+      root.add(this.editButton.container);
+    }
   }
 
   private cycle(): void {

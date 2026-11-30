@@ -128,7 +128,8 @@ export class EndlessModePanelScroll extends RosterListScroll<
       if (!pt) return false;
       const { layout, listContent, rows } = this.view;
       if (pt.x >= layout.capColLeft) return false;
-      const rowIndex = rows.indexOf(row);
+      if (row.visible === false) return false;
+      const rowIndex = row.slot ?? rows.indexOf(row);
       if (rowIndex < 0) return false;
       const bandTop = rowIndex * layout.rowStride;
       const bandBottom = bandTop + layout.rowH;
@@ -169,19 +170,21 @@ export class EndlessModePanelScroll extends RosterListScroll<
       listContentY: listContent.y,
       rowStride: layout.rowStride,
       rowH: layout.rowH,
-      enemyIds: rows.map((r) => r.enemyId),
+      enemyIds: rows.filter((r) => r.visible !== false).map((r) => r.enemyId),
       topHitSlopPx: scaleUiY(LIST_VIEWPORT_TOP_HIT_SLOP_PX),
     });
   }
 
   /** Screen center of a row's name cell, or null when scrolled out of the viewport. */
   rowScreenCenter(row: EnemyRow): { x: number; y: number } | null {
+    if (row.visible === false) return null;
     const { layout, listContent } = this.view;
     const cy = listContent.y + row.bg.y;
     const half = layout.rowH / 2;
+    // Fully visible only: a row clipped by the viewport has no reliable tap point.
     if (
-      cy + half < layout.listTop ||
-      cy - half > layout.listTop + layout.listViewportH
+      cy - half < layout.listTop ||
+      cy + half > layout.listTop + layout.listViewportH
     ) {
       return null;
     }
@@ -192,12 +195,13 @@ export class EndlessModePanelScroll extends RosterListScroll<
     row: EnemyRow,
     which: "minus" | "plus",
   ): { x: number; y: number } | null {
+    if (row.visible === false) return null;
     const { layout, listContent } = this.view;
     const cy = listContent.y + row.capBg.y;
     const half = layout.rowH / 2;
     if (
-      cy + half < layout.listTop ||
-      cy - half > layout.listTop + layout.listViewportH
+      cy - half < layout.listTop ||
+      cy + half > layout.listTop + layout.listViewportH
     ) {
       return null;
     }

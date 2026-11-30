@@ -4,10 +4,61 @@
  * button enabled state.
  */
 import type Phaser from "phaser";
-import { PALETTE, PALETTE_CSS } from "../theme/uiPalette";
+import { PALETTE } from "../theme/uiPalette";
+import { DG_THEME, hexToInt, themeInt } from "../theme/dgTheme";
 import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import { type UiPartName, uiPartKey } from "../../content/uiParts";
+import { addUiFrame, hasUiPart } from "../layout/uiFrame";
 import type { createTouchButton } from "../touch/touchButton";
+
+/** Content card shared by the roster overlays (matches the gear/shop panels' band). */
+export const ROSTER_CARD_X = 16;
+export const ROSTER_CARD_W = 508;
+const ROSTER_CARD_RADIUS = 14;
+
+/**
+ * Dark gothic card (fill + ornate pixel frame) behind a roster panel section:
+ * the header band and the list/footer band, so these overlays read as menus from
+ * the same kit as the Trader and Inventory panels.
+ */
+export function addRosterPanelCard(
+  scene: Phaser.Scene,
+  root: Phaser.GameObjects.Container,
+  y: number,
+  h: number,
+): void {
+  const g = scene.add.graphics({ x: 0, y: 0 });
+  g.fillStyle(hexToInt(DG_THEME.bgPanel), 1);
+  g.fillRoundedRect(ROSTER_CARD_X, y, ROSTER_CARD_W, h, ROSTER_CARD_RADIUS);
+  root.add(g);
+  const frame = addUiFrame(scene, "ornate", ROSTER_CARD_X, y, ROSTER_CARD_W, h);
+  if (frame) root.add(frame);
+}
+
+/** Stepper art: the `tr-*` less / more buttons (24×24, recoloured Dark Ages palette). */
+export type StepperGlyph = "less" | "more";
+const STEPPER_PART: Record<StepperGlyph, UiPartName> = {
+  less: "tr-step-less",
+  more: "tr-step-more",
+};
+
+/**
+ * Fantasy stepper button image, or null before the art has loaded (the caller
+ * then keeps its vector button and glyph text as the fallback).
+ */
+export function addRosterStepperArt(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  glyph: StepperGlyph,
+  w: number,
+  h: number,
+): Phaser.GameObjects.Image | null {
+  const part = STEPPER_PART[glyph];
+  if (!hasUiPart(scene, part)) return null;
+  return scene.add.image(x, y, uiPartKey(part)).setDisplaySize(w, h);
+}
 
 export type RosterListChrome = {
   scrollTrack: Phaser.GameObjects.Rectangle;
@@ -32,7 +83,11 @@ export function addRosterListChrome(
 ): RosterListChrome {
   const { listLeft, listTop, rowW, listViewportH, maxScroll } = area;
   const trackW = scaleUiX(6);
-  const trackX = (GAME.width + rowW) / 2 + scaleUiX(4) + trackW / 2;
+  // Keep the track inside the panel card (narrower rosters would push it past the frame).
+  const trackX = Math.min(
+    (GAME.width + rowW) / 2 + scaleUiX(4) + trackW / 2,
+    ROSTER_CARD_X + ROSTER_CARD_W - scaleUiX(10),
+  );
   const scrollTrack = scene.add
     .rectangle(
       trackX,
@@ -99,10 +154,13 @@ export function paintRosterRowSelection(
   row: { bg: Phaser.GameObjects.Rectangle; check: Phaser.GameObjects.Text },
   on: boolean,
 ): void {
-  row.bg.setFillStyle(on ? PALETTE.deepNavy : PALETTE.zinc700);
-  row.bg.setStrokeStyle(2, on ? PALETTE.blue400 : PALETTE.zinc500);
+  row.bg.setFillStyle(on ? themeInt("bgSelected") : themeInt("bgSlot"));
+  row.bg.setStrokeStyle(
+    2,
+    on ? themeInt("accentGold") : themeInt("borderIron"),
+  );
   row.check.setText(on ? "☑" : "☐");
-  row.check.setColor(on ? PALETTE_CSS.blue300 : PALETTE_CSS.zinc400);
+  row.check.setColor(on ? DG_THEME.accentGoldBright : DG_THEME.textMuted);
 }
 
 /** Dim and disable the Start button when nothing is selected. */
