@@ -11,7 +11,7 @@ import {
   GearMechanicsRuntime,
   mergeMechanics,
 } from "./gearMechanics";
-import { itemDetailLines } from "./gearText";
+import { displayItemLevel } from "./gearText";
 import type { ActiveAbilityDef, GearMechanic } from "./gearTypes";
 import { resolveItem } from "./itemStats";
 
@@ -769,6 +769,6 @@ describe("unique item level", () => {
       affixes: [],
     });
     expect(resolved).not.toBeNull();
-    expect(itemDetailLines(resolved!)[0]).toContain("item level 6");
+    expect(displayItemLevel(resolved!)).toBe(6);
   });
 });

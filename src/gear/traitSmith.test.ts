@@ -7,8 +7,9 @@ import {
   imprintCost,
   imprintTrait,
   itemTraits,
-  salvageLessons,
+  salvageLesson,
   salvageTrait,
+  traitHasRuntimeEffect,
   traitSlots,
 } from "./traitSmith";
 
@@ -34,17 +35,26 @@ const catalog: GearCatalog = {
       pricePoints: 12,
       effects: { modifiers: [{ stat: "critChancePct", value: 4 }] },
     }),
-    nimble: trait("nimble", { exclusiveGroup: "defence" }),
-    hollow: trait("hollow", {
-      minRarity: "rare",
+    nimble: trait("nimble", {
       exclusiveGroup: "defence",
-      learnable: false,
+      effects: { modifiers: [{ stat: "moveSpeedPct", value: 8 }] },
     }),
     overgrown: trait("overgrown", {
       minRarity: "rare",
       exclusiveGroup: "defence",
+      effects: { mechanics: [{ kind: "thorns", flat: 2 }] },
     }),
-    ancient: trait("ancient", { minRarity: "epic", pricePoints: 18 }),
+    hollow: trait("hollow", {
+      minRarity: "rare",
+      exclusiveGroup: "defence",
+      learnable: false,
+      effects: { affixCountBonus: 2 },
+    }),
+    ancient: trait("ancient", {
+      learnable: false,
+      pricePoints: 18,
+      effects: { affixValueMulPct: 25 },
+    }),
   },
 };
 
@@ -60,12 +70,13 @@ const item = (
   ...extra,
 });
 
-describe("Traitwright slots and pricing", () => {
+describe("Traitwright slots, pricing and the runtime gate", () => {
   it("gives up to three imprinted traits by rarity and none on common gear", () => {
     expect(traitSlots("common")).toBe(0);
     expect(traitSlots("magic")).toBe(1);
     expect(traitSlots("rare")).toBe(2);
     expect(traitSlots("epic")).toBe(3);
+    expect(traitSlots("legendary")).toBe(0);
   });
 
   it("charges pricePoints scaled by item level, rounded to 5 gold", () => {
@@ -73,15 +84,31 @@ describe("Traitwright slots and pricing", () => {
     expect(imprintCost(catalog.traits.keen!, 10)).toBe(170);
     expect(imprintCost(catalog.traits.ancient!, 30)).toBe(610);
   });
+
+  it("knows which traits do something after the roll", () => {
+    expect(traitHasRuntimeEffect(catalog.traits.keen!)).toBe(true);
+    expect(traitHasRuntimeEffect(catalog.traits.ancient!)).toBe(false);
+    expect(traitHasRuntimeEffect(catalog.traits.hollow!)).toBe(false);
+  });
 });
 
 describe("salvage", () => {
-  it("teaches every learnable trait the item carries that is still unknown", () => {
+  it("teaches a learnable trait that still does something", () => {
     const held = item(1, { traits: ["keen", "hollow"] });
-    expect(salvageLessons(catalog, held, []).map((t) => t.id)).toEqual([
-      "keen",
-    ]);
-    expect(salvageLessons(catalog, held, ["keen"])).toEqual([]);
+    expect(salvageLesson(catalog, held, [])?.id).toBe("keen");
+    expect(salvageLesson(catalog, held, ["keen"])).toBeUndefined();
+  });
+
+  it("never teaches a roll-time-only trait, even if it is marked learnable", () => {
+    const rollTime = {
+      ...catalog,
+      traits: {
+        bound: trait("bound", { effects: { affixValueMulPct: 30 } }),
+      },
+    };
+    expect(
+      salvageLesson(rollTime, item(1, { traits: ["bound"] }), []),
+    ).toBeUndefined();
   });
 
   it("teaches the trait and destroys the bag item", () => {
@@ -97,41 +124,46 @@ describe("salvage", () => {
       meleeWeapon: 1,
     });
     expect(salvageTrait(catalog, save, 1)).toBeNull();
-    const plain = panelSave(1, 100, [item(2)]);
-    expect(salvageTrait(catalog, plain, 2)).toBeNull();
+    expect(salvageTrait(catalog, panelSave(1, 100, [item(2)]), 2)).toBeNull();
   });
 });
 
 describe("imprint", () => {
-  it("refuses traits the player has not learned", () => {
-    const check = checkImprint(catalog, panelSave(1, 999), item(1), "keen");
-    expect(check.ok).toBe(false);
-    expect(!check.ok && check.reason).toBe("not-learned");
+  const learned = (gold: number, ...ids: string[]) => ({
+    ...panelSave(1, gold),
+    learnedTraits: ids,
+  });
+  const reason = (
+    save: ReturnType<typeof learned>,
+    it: ItemInstance,
+    id: string,
+  ) => {
+    const c = checkImprint(catalog, save, it, id);
+    return c.ok ? "ok" : c.reason;
+  };
+
+  it("prices a learned trait for the selected item", () => {
+    const check = checkImprint(catalog, learned(999, "keen"), item(1), "keen");
+    expect(check).toEqual({ ok: true, cost: 170 });
   });
 
-  it("passes and prices the imprint once the trait is learned", () => {
-    const save = { ...panelSave(1, 999), learnedTraits: ["keen"] };
-    const check = checkImprint(catalog, save, item(1), "keen");
-    expect(check).toEqual({
-      ok: true,
-      trait: catalog.traits.keen,
-      cost: 170,
-    });
+  it("refuses a trait the player has not learned", () => {
+    expect(reason(learned(999), item(1), "keen")).toBe("not-learned");
   });
 
-  it("explains each refusal", () => {
-    const learned = (gold: number, ...ids: string[]) => ({
-      ...panelSave(1, gold),
-      learnedTraits: ids,
-    });
-    const reason = (
-      save: ReturnType<typeof learned>,
-      it: ItemInstance,
-      id: string,
-    ) => {
-      const c = checkImprint(catalog, save, it, id);
-      return c.ok ? "ok" : c.reason;
+  it("refuses a roll-time-only trait instead of taking gold for nothing", () => {
+    expect(reason(learned(999, "ancient"), item(1), "ancient")).toBe(
+      "roll-time",
+    );
+    const rooted = {
+      ...catalog,
+      traits: { bound: trait("bound", { effects: { affixValueMulPct: 30 } }) },
     };
+    const check = checkImprint(rooted, learned(999, "bound"), item(1), "bound");
+    expect(check.ok ? "ok" : check.reason).toBe("roll-time");
+  });
+
+  it("explains the other refusals", () => {
     expect(reason(learned(999, "keen"), item(1), "nope")).toBe("unknown-trait");
     expect(reason(learned(10, "keen"), item(1), "keen")).toBe("gold");
     expect(
@@ -144,7 +176,13 @@ describe("imprint", () => {
         "nimble",
       ),
     ).toBe("no-slots");
-    expect(reason(learned(999, "ancient"), item(1), "ancient")).toBe("rarity");
+    expect(
+      reason(
+        learned(999, "overgrown"),
+        item(1, { rarity: "magic" }),
+        "overgrown",
+      ),
+    ).toBe("rarity");
     expect(
       reason(
         learned(999, "nimble", "overgrown"),
@@ -152,17 +190,12 @@ describe("imprint", () => {
         "overgrown",
       ),
     ).toBe("conflict");
-    expect(reason(learned(999, "hollow"), item(1), "hollow")).toBe(
-      "not-learned",
-    );
   });
 
   it("takes the gold, stores the trait and resolves its bonus", () => {
-    const save = {
-      ...panelSave(1, 999, [item(1)]),
-      learnedTraits: ["keen"],
-    };
-    const next = imprintTrait(catalog, save, 1, "keen")!;
+    const save = learned(999, "keen");
+    const withItem = { ...save, gear: { ...save.gear, items: [item(1)] } };
+    const next = imprintTrait(catalog, withItem, 1, "keen")!;
     expect(next.gold).toBe(999 - 170);
     expect(itemTraits(catalog, next.gear.items[0]!).map((t) => t.id)).toEqual([
       "keen",
@@ -174,11 +207,17 @@ describe("imprint", () => {
         (m) => m.stat === "critChancePct" && m.value === 4,
       ),
     ).toBe(true);
+    expect(resolved.traitModifierCount).toBe(1);
   });
 
-  it("does nothing when the check refuses", () => {
-    expect(
-      imprintTrait(catalog, panelSave(1, 999), item(1).uid, "keen"),
-    ).toBeNull();
+  it("does nothing when the check refuses or the item is equipped", () => {
+    const save = learned(999);
+    const withItem = { ...save, gear: { ...save.gear, items: [item(1)] } };
+    expect(imprintTrait(catalog, withItem, 1, "keen")).toBeNull();
+    const equipped = {
+      ...learned(999, "keen"),
+      gear: { ...save.gear, items: [item(1)], equipped: { meleeWeapon: 1 } },
+    };
+    expect(imprintTrait(catalog, equipped, 1, "keen")).toBeNull();
   });
 });

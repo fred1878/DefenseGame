@@ -336,9 +336,12 @@ export type ItemTraitDef = {
   exclusiveGroup?: string;
   /** Explicit, so the data says whether a second copy may be added. */
   stackable: boolean;
-  /** Can the Traitwright teach and imprint it? */
+  /**
+   * Can the Traitwright teach and imprint it? Requires a runtime effect
+   * (`modifiers` or `mechanics`): a roll-time-only trait cannot be imprinted.
+   */
   learnable: boolean;
-  /** Points the price formula charges for it. */
+  /** Imprint price weight: `pricePoints × (4 + item level)`, rounded to 5. */
   pricePoints: number;
   effects: TraitEffects;
 };

@@ -7,13 +7,17 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { bagItems } from "../../gear/inventory";
 import { resolveItem } from "../../gear/itemStats";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
-import type { GearCatalog, ItemTraitDef } from "../../gear/gearTypes";
+import type {
+  GearCatalog,
+  ItemInstance,
+  ItemTraitDef,
+} from "../../gear/gearTypes";
 import {
   checkImprint,
-  type ImprintRefusal,
   itemTraits,
-  salvageLessons,
+  salvageLesson,
   traitSlots,
+  type ImprintRefusal,
 } from "../../gear/traitSmith";
 import type { UiIconName } from "../icons/uiIcons";
 import { DG_THEME } from "../theme/dgTheme";
@@ -30,26 +34,40 @@ import {
 } from "./shopPanelView";
 
 /** Bag tiles on one page (7 × 3). */
-export const TRAITWRIGHT_TILES = 21;
-/** Known-trait chips drawn on one page (5 × 2). */
-export const TRAITWRIGHT_CHIPS = 10;
+export const TRAITWRIGHT_COLS = 7;
+export const TRAITWRIGHT_ROWS = 3;
+export const TRAITWRIGHT_TILES = TRAITWRIGHT_COLS * TRAITWRIGHT_ROWS;
+/** Known-trait chips on one page (5 × 2). */
+export const TRAITWRIGHT_CHIP_COLS = 5;
+export const TRAITWRIGHT_CHIPS = TRAITWRIGHT_CHIP_COLS * 2;
+
+export type TraitwrightSort = "level" | "slot";
 
 export type TraitwrightState = {
   page: number;
+  traitPage: number;
+  sort: TraitwrightSort;
   selectedUid: number | null;
   selectedTrait: string | null;
+  /** Result of the last action, shown instead of the hint until the next one. */
+  note: string | null;
 };
 
 export function createTraitwrightState(): TraitwrightState {
-  return { page: 0, selectedUid: null, selectedTrait: null };
+  return {
+    page: 0,
+    traitPage: 0,
+    sort: "level",
+    selectedUid: null,
+    selectedTrait: null,
+    note: null,
+  };
 }
 
 export type TraitwrightChipView = {
   id: string;
   label: string;
   selected: boolean;
-  /** Imprint price for the selected item (or its level-1 price when none). */
-  cost: number;
   /** The imprint would pass for the selected item right now. */
   ready: boolean;
 };
@@ -73,12 +91,13 @@ export type TraitwrightView = {
   subtitle: string;
   gold: string;
   bagLabel: string;
-  bagRight: string;
+  sortLabel: string;
   page: number;
   pages: number;
   tiles: TraitwrightTile[];
   traitsLabel: string;
-  traitsRight: string;
+  traitPage: number;
+  traitPages: number;
   chips: TraitwrightChipView[];
   detail: DetailView;
   actions: TraitwrightAction[];
@@ -91,10 +110,12 @@ export function imprintRefusalText(
   reason: ImprintRefusal,
   trait?: ItemTraitDef,
 ): string {
-  const label = trait?.label ?? "that trait";
+  const label = trait?.label ?? "That trait";
   switch (reason) {
     case "not-learned":
       return `Learn ${label} first — salvage an item that carries it.`;
+    case "roll-time":
+      return `${label} only shapes how an item rolls; it has no effect to imprint.`;
     case "no-slots":
       return "No free trait slot on this item.";
     case "rarity":
@@ -105,17 +126,19 @@ export function imprintRefusalText(
       return `${label} conflicts with a trait this item already carries.`;
     case "gold":
       return "Not enough gold.";
+    case "equipped":
+      return "Equip something else first — the Traitwright works on bag items.";
     case "unknown-trait":
       return "That trait is not in the item data.";
   }
 }
 
-/** Bag order for the Traitwright: highest level first, then uid. */
-function bagOrder(save: SaveGame): number[] {
-  return bagItems(save.gear)
-    .slice()
-    .sort((a, b) => b.itemLevel - a.itemLevel || a.uid - b.uid)
-    .map((i) => i.uid);
+/** Bag tiles in display order: highest level first, or bag order. */
+function bagOrder(save: SaveGame, sort: TraitwrightSort): ItemInstance[] {
+  const items = bagItems(save.gear);
+  return sort === "level"
+    ? items.slice().sort((a, b) => b.itemLevel - a.itemLevel || a.uid - b.uid)
+    : items.slice().sort((a, b) => a.uid - b.uid);
 }
 
 export function traitwrightView(
@@ -123,23 +146,22 @@ export function traitwrightView(
   save: SaveGame,
   state: TraitwrightState,
 ): TraitwrightView {
-  const uids = bagOrder(save);
-  const pages = Math.max(1, Math.ceil(uids.length / TRAITWRIGHT_TILES));
+  const bag = bagOrder(save, state.sort);
+  const pages = Math.max(1, Math.ceil(bag.length / TRAITWRIGHT_TILES));
   const page = Math.min(state.page, pages - 1);
   const selected = save.gear.items.find((i) => i.uid === state.selectedUid);
   const resolved = selected ? resolveItem(catalog, selected) : null;
 
-  const tiles: TraitwrightTile[] = uids
+  const tiles: TraitwrightTile[] = bag
     .slice(page * TRAITWRIGHT_TILES, (page + 1) * TRAITWRIGHT_TILES)
-    .flatMap((uid) => {
-      const item = save.gear.items.find((i) => i.uid === uid)!;
+    .flatMap((item) => {
       const r = resolveItem(catalog, item);
       if (!r) return [];
       return [
         {
-          uid,
+          uid: item.uid,
           tile: itemTile(r),
-          selected: uid === state.selectedUid,
+          selected: item.uid === state.selectedUid,
           info: itemInfoView(catalog, r),
         },
       ];
@@ -149,24 +171,24 @@ export function traitwrightView(
     .map((id) => catalog.traits[id])
     .filter((t): t is ItemTraitDef => !!t && t.learnable)
     .sort((a, b) => a.label.localeCompare(b.label));
+  const traitPages = Math.max(1, Math.ceil(known.length / TRAITWRIGHT_CHIPS));
+  const traitPage = Math.min(state.traitPage, traitPages - 1);
   const selectedTrait = state.selectedTrait
     ? (catalog.traits[state.selectedTrait] ?? null)
     : null;
-  const chips = known.slice(0, TRAITWRIGHT_CHIPS).map((trait) => {
-    const check = selected
-      ? checkImprint(catalog, save, selected, trait.id)
-      : null;
-    return {
+  const chips = known
+    .slice(traitPage * TRAITWRIGHT_CHIPS, (traitPage + 1) * TRAITWRIGHT_CHIPS)
+    .map((trait) => ({
       id: trait.id,
       label: trait.label,
       selected: trait.id === selectedTrait?.id,
-      cost: check?.cost ?? trait.pricePoints * 5,
-      ready: !!check?.ok,
-    };
-  });
+      ready: selected
+        ? checkImprint(catalog, save, selected, trait.id).ok
+        : false,
+    }));
 
   const lesson = selected
-    ? salvageLessons(catalog, selected, save.learnedTraits)[0]
+    ? salvageLesson(catalog, selected, save.learnedTraits)
     : undefined;
   const imprint =
     selected && selectedTrait
@@ -185,45 +207,28 @@ export function traitwrightView(
 
   const slots = selected ? traitSlots(selected.rarity) : 0;
   const carried = selected ? itemTraits(catalog, selected).length : 0;
-  const footnote = (() => {
-    if (!selected) {
-      return {
-        text: "Pick a bag item, then a known trait to imprint it.",
-        color: DG_THEME.textSecondary,
-      };
-    }
+  const hint = (() => {
+    if (!selected) return "Pick a bag item, then a known trait to imprint it.";
     if (imprint && !imprint.ok && selectedTrait) {
-      return {
-        text: imprintRefusalText(catalog, imprint.reason, selectedTrait),
-        color: DG_THEME.accentGoldBright,
-      };
+      return imprintRefusalText(catalog, imprint.reason, selectedTrait);
     }
     if (lesson) {
-      return {
-        text: `Salvaging destroys the item and teaches ${lesson.label} for good.`,
-        color: DG_THEME.textSecondary,
-      };
+      return `Salvaging destroys the item and teaches ${lesson.label} for good.`;
     }
-    return {
-      text: `Traits ${carried}/${slots} on this item. Salvage an item to learn its trait.`,
-      color: DG_THEME.textSecondary,
-    };
+    return `Traits ${carried}/${slots} on this item. Salvage an item to learn its trait.`;
   })();
 
   return {
-    subtitle: `${known.length} traits known · ${save.gear.items.length} items owned`,
+    subtitle: `${known.length} traits known · ${bag.length} in bag`,
     gold: `${save.gold}g`,
     bagLabel: "Bag",
-    bagRight:
-      uids.length === 0 ? "No items to work on" : `${uids.length} items`,
+    sortLabel: state.sort === "level" ? "Level" : "Bag order",
     page,
     pages,
     tiles,
     traitsLabel: "Known traits",
-    traitsRight:
-      known.length > TRAITWRIGHT_CHIPS
-        ? `showing ${TRAITWRIGHT_CHIPS} of ${known.length}`
-        : "",
+    traitPage,
+    traitPages,
     chips,
     detail,
     actions: [
@@ -236,17 +241,19 @@ export function traitwrightView(
       },
       {
         id: "imprint",
-        label:
-          selectedTrait && imprint?.ok
+        label: !selectedTrait
+          ? "Imprint"
+          : imprint?.ok
             ? `Imprint ${selectedTrait.label} · ${imprint.cost}g`
-            : selectedTrait
-              ? `Imprint ${selectedTrait.label}`
-              : "Imprint",
+            : `Imprint ${selectedTrait.label}`,
         style: "equip",
         icon: "sparkles",
         enabled: !!imprint?.ok,
       },
     ],
-    footnote,
+    footnote: {
+      text: state.note ?? hint,
+      color: state.note ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
+    },
   };
 }
