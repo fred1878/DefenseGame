@@ -47,7 +47,6 @@
     {
       "includes": [
         "src/debug/TouchInputDebugDraw.ts",
-        "src/entities/EnemyCombat.ts",
         "src/entities/enemyRanged/arrowRainCombat.ts",
         "src/pathfinding/astar.ts"
       ],
@@ -57,7 +56,7 @@
             "noExcessiveCognitiveComplexity": {
               "level": "error",
               "options": {
-                "maxAllowedComplexity": 39
+                "maxAllowedComplexity": 35
               }
             }
           }
