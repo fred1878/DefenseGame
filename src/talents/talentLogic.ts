@@ -434,6 +434,36 @@ export type TalentAbilities = {
     widthWu: number;
     lengthWu: number;
   } | null;
+  /** Chance a failed crit roll is taken again (Loaded Dice). */
+  critReroll: { chancePct: number } | null;
+  /** The wager coin's own windows (Copper Coin); null = no coin. */
+  coin: {
+    winChancePct: number;
+    payoutMs: number;
+    penaltyMs: number;
+  } | null;
+  /** Extra heads chance the tree's nodes add to the coin (percent). */
+  coinBiasPct: number;
+  /** Multiplier on the coin's payout and cut (Double or Nothing). */
+  coinDoubleMult: number;
+  /** Gold a heads flip pays (Jackpot). */
+  coinGold: number;
+  /** Attack and move speed while the coin is heads (The House Always Wins). */
+  coinHeadsHaste: { attackSpeedPct: number; moveSpeedPct: number } | null;
+  /** A guaranteed crit every `hits` hits (The Twenty-First). */
+  sureCrit: { hits: number } | null;
+  /** Weapon damage from crit chance (Sharp Edge). */
+  critWeaponDamage: { damage: number; perCritPct: number } | null;
+  /** An enemy crit taken may be parried by rolling your crit chance (Snake Eyes). */
+  snakeEyes: boolean;
+  /** Extra crit damage on every `every`-th crit (Lucky 7). */
+  luckySeven: { every: number; pct: number } | null;
+  /** Crit damage that rises as health falls (All In). */
+  critDamageAtLowHp: { maxPct: number } | null;
+  /** Crit is rolled twice, and a double crit hits harder (Oddsmaker). */
+  doubleCrit: { bonusPct: number } | null;
+  /** Every hit taken rolls crit, halving it; a lethal roll survives (Fate's Favour). */
+  fateRoll: { wardMs: number } | null;
 };
 
 /** Nothing learned: every behaviour off. */
@@ -470,6 +500,19 @@ export function emptyAbilities(): TalentAbilities {
     slowTrail: null,
     slowStrength: null,
     lineStun: null,
+    critReroll: null,
+    coin: null,
+    coinBiasPct: 0,
+    coinDoubleMult: 1,
+    coinGold: 0,
+    coinHeadsHaste: null,
+    sureCrit: null,
+    critWeaponDamage: null,
+    snakeEyes: false,
+    luckySeven: null,
+    critDamageAtLowHp: null,
+    doubleCrit: null,
+    fateRoll: null,
   };
 }
 
@@ -493,7 +536,34 @@ export function abilityAtRank(
     case "dodgeHit":
     case "stunDurationDouble":
     case "lineStun":
+    case "critReroll":
+    case "coinBias":
       return { ...ability, chancePct: ability.chancePct * rank };
+    case "coinDouble":
+      // Each rank doubles the coin again (×2, then ×4).
+      return { ...ability, multiplier: ability.multiplier ** rank };
+    case "coinGold":
+      return { ...ability, gold: ability.gold * rank };
+    case "coinHeadsHaste":
+      return {
+        ...ability,
+        attackSpeedPct: ability.attackSpeedPct * rank,
+        moveSpeedPct: ability.moveSpeedPct * rank,
+      };
+    case "critWeaponDamage":
+      return { ...ability, damage: ability.damage * rank };
+    case "doubleCrit":
+      return { ...ability, bonusPct: ability.bonusPct * rank };
+    case "luckySeven": {
+      const pct =
+        ability.pctByRank[Math.min(rank, ability.pctByRank.length) - 1] ??
+        ability.pctByRank.at(-1) ??
+        0;
+      return { ...ability, pctByRank: [pct] };
+    }
+    // Each rank of The Twenty-First counts five hits sooner.
+    case "sureCrit":
+      return { ...ability, hits: Math.max(2, ability.hits - (rank - 1) * 5) };
     case "movingSpeed":
       return { ...ability, maxPct: ability.maxPct * rank };
     case "slowStrength":
@@ -606,6 +676,68 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
         widthWu: a.widthWu,
         lengthWu: a.lengthWu,
       };
+      return true;
+    case "critReroll":
+      out.critReroll = {
+        chancePct: Math.min(
+          100,
+          (out.critReroll?.chancePct ?? 0) + a.chancePct,
+        ),
+      };
+      return true;
+    case "coinFlip":
+      // The first coin starts the wager; the other coin nodes adjust it after.
+      out.coin ??= {
+        winChancePct: a.winChancePct,
+        payoutMs: a.payoutMs,
+        penaltyMs: a.penaltyMs,
+      };
+      return true;
+    case "coinBias":
+      out.coinBiasPct += a.chancePct;
+      return true;
+    case "coinDouble":
+      out.coinDoubleMult *= a.multiplier;
+      return true;
+    case "coinGold":
+      out.coinGold += a.gold;
+      return true;
+    case "coinHeadsHaste": {
+      const cur = out.coinHeadsHaste;
+      out.coinHeadsHaste = {
+        attackSpeedPct: (cur?.attackSpeedPct ?? 0) + a.attackSpeedPct,
+        moveSpeedPct: (cur?.moveSpeedPct ?? 0) + a.moveSpeedPct,
+      };
+      return true;
+    }
+    case "sureCrit":
+      out.sureCrit = {
+        hits: Math.min(out.sureCrit?.hits ?? Number.POSITIVE_INFINITY, a.hits),
+      };
+      return true;
+    case "critWeaponDamage":
+      out.critWeaponDamage = {
+        damage: a.damage,
+        perCritPct: Math.max(1, a.perCritPct),
+      };
+      return true;
+    case "snakeEyes":
+      out.snakeEyes = true;
+      return true;
+    case "luckySeven":
+      out.luckySeven = {
+        every: Math.max(1, a.every),
+        pct: a.pctByRank[0] ?? 0,
+      };
+      return true;
+    case "critDamageAtLowHp":
+      out.critDamageAtLowHp = { maxPct: a.maxPct };
+      return true;
+    case "doubleCrit":
+      out.doubleCrit = { bonusPct: a.bonusPct };
+      return true;
+    case "fateRoll":
+      out.fateRoll = { wardMs: a.wardMs };
       return true;
     default:
       return false;

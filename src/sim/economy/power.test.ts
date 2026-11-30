@@ -469,6 +469,48 @@ describe("power", () => {
     );
   });
 
+  it("prices Wager's crit luck and the coin's payout and cut", () => {
+    const base = playerPower(data.catalog, createEmptyGear());
+    const withAbilities = (abilities: TalentAbilities) =>
+      playerPower(
+        data.catalog,
+        createEmptyGear(),
+        DEFAULT_POWER_MODEL,
+        undefined,
+        abilities,
+      );
+    const wager = withAbilities({
+      ...emptyAbilities(),
+      critReroll: { chancePct: 80 },
+      sureCrit: { hits: 11 },
+      coin: {
+        winChancePct: 50,
+        payoutMs: 2500,
+        penaltyMs: 2500,
+      },
+      coinBiasPct: 25,
+    });
+    // A reroll and a sure crit both raise the expected crit rate, so the
+    // crit multiplier pays for them.
+    expect(wager.critChancePct).toBeGreaterThan(base.critChancePct);
+    expect(wager.critMult).toBeGreaterThan(base.critMult);
+    const plainNight = nightPressure(base, night, 100);
+    const wagerNight = nightPressure(wager, night, 100);
+    expect(wagerNight.effectiveDps).toBeGreaterThan(plainNight.effectiveDps);
+    // A coin that only ever comes up tails is a cost, not a bonus.
+    const cutOnly = withAbilities({
+      ...emptyAbilities(),
+      coin: {
+        winChancePct: 0,
+        payoutMs: 2500,
+        penaltyMs: 2500,
+      },
+    });
+    expect(nightPressure(cutOnly, night, 100).effectiveDps).toBeLessThan(
+      plainNight.effectiveDps,
+    );
+  });
+
   it("prices spells as a control source and move speed as avoidance", () => {
     const frostBar = [
       "frost_nova",

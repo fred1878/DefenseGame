@@ -2,6 +2,7 @@
 import type { SaveGame } from "../../core/save/saveTypes";
 import { consumableCount } from "../../gear/consumables";
 import { SLOT_LABELS } from "../../gear/gearText";
+import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
 import { EQUIP_SLOTS, type EquipSlot } from "../../gear/gearTypes";
 import {
   bagItems,
@@ -28,6 +29,7 @@ import {
   consumableSubline,
   consumableTile,
   itemDetailLines,
+  setProgressDetailLines,
   itemSubline,
   itemTile,
   ownedItemCompare,
@@ -45,6 +47,8 @@ export type SlotView = {
   tile: TileView | null;
   emptyIcon: UiIconName;
   selected: boolean;
+  /** Expanded info card for the equipped item, or null for an empty slot. */
+  info: ItemInfoView | null;
 };
 
 export type BagTileView = {
@@ -52,6 +56,8 @@ export type BagTileView = {
   key: number | null;
   tile: TileView | null;
   selected: boolean;
+  /** Expanded info card for the item in this cell (consumables have none). */
+  info: ItemInfoView | null;
 };
 
 export type InventoryView = {
@@ -95,6 +101,9 @@ function slotViews(
       tile: r ? itemTile(r) : null,
       emptyIcon: iconForSlot(slot),
       selected: uid !== undefined && uid === state.selectedUid,
+      info: r
+        ? itemInfoView(ctx.catalog, r, { sellBackPct: ctx.loot.sellBackPct })
+        : null,
     };
   });
 }
@@ -113,7 +122,10 @@ function itemDetail(
     nameColor: r.rarity.color,
     glow: perfectAffixGlow(r),
     subline: itemSubline(r),
-    lines: itemDetailLines(ctx.catalog, r),
+    lines: [
+      ...itemDetailLines(ctx.catalog, r),
+      ...setProgressDetailLines(ctx.catalog, save.gear, r),
+    ],
     pills: [],
     borderColor: r.rarity.color,
     compareTitle: cmp.title,
@@ -121,6 +133,9 @@ function itemDetail(
     againstColor: cmp.againstColor,
     rows: cmp.rows,
     info: r.unique?.note ? [`“${r.unique.note}”`] : [],
+    infoView: itemInfoView(ctx.catalog, r, {
+      sellBackPct: ctx.loot.sellBackPct,
+    }),
   };
 }
 
@@ -145,6 +160,7 @@ function consumableDetail(
     againstColor: DG_THEME.textSecondary,
     rows: [],
     info: [],
+    infoView: null,
   };
 }
 
@@ -205,18 +221,22 @@ export function inventoryView(
     { length: BAG_TILES_PER_PAGE },
     (_, i) => {
       const e = shown[i];
-      if (!e) return { key: null, tile: null, selected: false };
+      if (!e) return { key: null, tile: null, selected: false, info: null };
       if (e.kind === "consumable") {
         return {
           key: e.key,
           tile: consumableTile(e.def, e.count),
           selected: e.def.id === state.selectedConsumable,
+          info: null,
         };
       }
       return {
         key: e.key,
         tile: itemTile(e.item),
         selected: e.key === state.selectedUid,
+        info: itemInfoView(ctx.catalog, e.item, {
+          sellBackPct: ctx.loot.sellBackPct,
+        }),
       };
     },
   );

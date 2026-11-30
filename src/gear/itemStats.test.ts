@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerTuning } from "../config/player";
 import { gearFixture } from "../test/gearFixture";
-import type { ItemInstance, SaveGear } from "./gearTypes";
+import type { GearCatalog, ItemInstance, SaveGear } from "./gearTypes";
 import {
   armourReduction,
   effectivePlayerTuning,
@@ -298,6 +298,79 @@ describe("gear stats", () => {
   });
 });
 
+describe("mechanic affixes", () => {
+  const withMechanics: GearCatalog = {
+    ...catalog,
+    affixes: {
+      ...catalog.affixes,
+      thorny: {
+        id: "thorny",
+        label: "Thorny",
+        position: "prefix",
+        types: ["helm"],
+        weight: 1,
+        pool: "mechanic",
+        trigger: "hit",
+        effect: { mechanic: { kind: "thorns" } },
+        tiers: [{ minItemLevel: 1, min: 6, max: 6 }],
+      },
+      of_harvest: {
+        id: "of_harvest",
+        label: "of Harvest",
+        position: "suffix",
+        types: ["helm"],
+        weight: 1,
+        pool: "mechanic",
+        trigger: "kill",
+        effect: { mechanic: { kind: "killHeal" } },
+        tiers: [{ minItemLevel: 1, min: 4, max: 4 }],
+      },
+    },
+  };
+
+  it("turns a rolled mechanic affix into a gear mechanic on the item", () => {
+    const r = resolveItem(
+      withMechanics,
+      item({
+        uid: 11,
+        baseId: "cap",
+        rarity: "magic",
+        affixes: [{ id: "thorny", value: 6 }],
+      }),
+    )!;
+    expect(r.mechanics).toEqual([{ kind: "thorns", flat: 6 }]);
+    expect(r.name).toBe("Thorny Cap");
+  });
+
+  it("rolls a kill-triggered affix into a kill mechanic", () => {
+    const r = resolveItem(
+      withMechanics,
+      item({
+        uid: 12,
+        baseId: "cap",
+        rarity: "magic",
+        affixes: [{ id: "of_harvest", value: 4 }],
+      }),
+    )!;
+    expect(r.mechanics).toEqual([{ kind: "killHeal", healPct: 4 }]);
+  });
+});
+
+describe("sumItemStats", () => {
+  it("scales the summed armour by armourPct", () => {
+    const stats = sumItemStats(
+      catalog,
+      [resolveItem(catalog, item({ uid: 21, baseId: "cap" }))!],
+      {
+        modifiers: [{ stat: "armourPct", value: 50 }],
+        procs: [],
+      },
+    );
+    // The fixture cap has 10 armour, so +50% armour lands at 15.
+    expect(stats.flat.armour).toBeCloseTo(15);
+  });
+});
+
 describe("effectivePlayerTuning", () => {
   it("returns the base values with no gear", () => {
     expect(effectivePlayerTuning(BASE, emptyGearStats())).toEqual(BASE);
@@ -319,6 +392,43 @@ describe("effectivePlayerTuning", () => {
     const t = effectivePlayerTuning(BASE, s);
     expect(t.critChancePct).toBe(BASE.critChancePct + 12);
     expect(t.critDamagePct).toBe(BASE.critDamagePct + 40);
+  });
+
+  it("divides weapon timings by windup / recovery and scales knockback and shots", () => {
+    const s = emptyGearStats();
+    s.melee = {
+      style: "sword",
+      damage: 20,
+      windupMs: 150,
+      activeMs: 100,
+      recoveryMs: 300,
+      rangeWu: 100,
+      arcDeg: 90,
+      knockbackWu: 200,
+    };
+    s.ranged = {
+      style: "bow",
+      damage: 10,
+      windupMs: 100,
+      activeMs: 50,
+      recoveryMs: 300,
+      rangeWu: 400,
+      projectileSpeedWu: 600,
+      knockbackWu: 80,
+      projectile: "fx_stone_throw",
+    };
+    s.flat.windupPct = 25;
+    s.flat.recoveryPct = 50;
+    s.flat.knockbackPct = 50;
+    s.flat.projectileSpeedPct = 25;
+    const t = effectivePlayerTuning(BASE, s);
+    expect(t.meleeWindupMs).toBeCloseTo(120);
+    expect(t.meleeRecoveryMs).toBeCloseTo(200);
+    expect(t.meleeKnockbackWu).toBeCloseTo(300);
+    expect(t.rangedWindupMs).toBeCloseTo(80);
+    expect(t.rangedRecoveryMs).toBeCloseTo(200);
+    expect(t.rangedKnockbackWu).toBeCloseTo(120);
+    expect(t.projectileSpeedWu).toBeCloseTo(750);
   });
 
   it("uses weapon profiles, attack speed and flat stats", () => {

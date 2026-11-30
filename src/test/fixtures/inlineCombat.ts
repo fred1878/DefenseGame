@@ -3,7 +3,9 @@ import type {
   EnemyAttackMovement,
   EnemyChargerCombat,
   EnemyCombatPartial,
+  EnemyHybridCombat,
   EnemyJavelineerCombat,
+  EnemyLobberCombat,
   EnemyStationaryRangedCombat,
   EnemyWallCombat,
   EnemyWallSiegeCombat,
@@ -24,6 +26,8 @@ export const testWallCombat: EnemyWallCombat = {
 };
 
 export const testMeleeCombat: NonNullable<EnemyCombatPartial["melee"]> = {
+  critChancePct: 0,
+  critDamagePct: 0,
   triggerRangeWu: 72,
   rangeWu: 68,
   meleeChaseStandoffWu: 3,
@@ -43,6 +47,8 @@ export const testMeleeCombat: NonNullable<EnemyCombatPartial["melee"]> = {
 };
 
 export const testChargerCombat: EnemyChargerCombat = {
+  critChancePct: 0,
+  critDamagePct: 0,
   chargeDamage: 30,
   dashMinRangeWu: 40,
   dashTriggerRangeWu: 120,
@@ -58,6 +64,8 @@ export const testWallSiegeCombat: EnemyWallSiegeCombat = {
 };
 
 export const testStationaryRangedCombat: EnemyStationaryRangedCombat = {
+  critChancePct: 0,
+  critDamagePct: 0,
   damage: 10,
   preferredRangeWu: 210,
   attackTriggerRangeWu: 290,
@@ -72,6 +80,8 @@ export const testStationaryRangedCombat: EnemyStationaryRangedCombat = {
 };
 
 export const testArrowRainCombat: EnemyArrowRainCombat = {
+  critChancePct: 0,
+  critDamagePct: 0,
   damage: 10,
   preferredRangeWu: 120,
   attackTriggerRangeWu: 150,
@@ -88,6 +98,8 @@ export const testArrowRainCombat: EnemyArrowRainCombat = {
 };
 
 export const testJavelineerCombat: EnemyJavelineerCombat = {
+  critChancePct: 0,
+  critDamagePct: 0,
   damage: 10,
   minRangeWu: 80,
   maxRangeWu: 289,
@@ -101,4 +113,30 @@ export const testJavelineerCombat: EnemyJavelineerCombat = {
   projectileSpeedWu: 320,
   projectileMaxTravelWu: 220,
   attackMovement: stillAttackMovement,
+};
+
+export const testLobberCombat: EnemyLobberCombat = {
+  critChancePct: 0,
+  critDamagePct: 0,
+  damage: 10,
+  preferredRangeWu: 200,
+  attackTriggerRangeWu: 260,
+  kiteBandSlackWu: 20,
+  windupMs: 400,
+  activeMs: 100,
+  recoveryMs: 300,
+  cooldownMs: 1200,
+  projectileSpeedWu: 260,
+  blastRadiusWu: 50,
+  blastDamageScale: 0.6,
+  impactVfxBlastMul: 1,
+  attackCreepSpeedMul: 0.5,
+  attackMovement: stillAttackMovement,
+};
+
+export const testHybridCombat: EnemyHybridCombat = {
+  closeMeleeRadiusWu: 90,
+  preferredRangeWu: 220,
+  maxMeleeSwings: 2,
+  retreatRangeSlackWu: 40,
 };

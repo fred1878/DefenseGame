@@ -29,6 +29,7 @@ import {
   gearSpellDamageMult,
   gearUseActiveAbility,
   setGearEnemyLookup,
+  setGearPlayerLookup,
 } from "../gear/gearRuntime";
 import type { ActiveAbilityButton } from "../ui/hud/ActiveAbilityButton";
 import {
@@ -40,6 +41,7 @@ import {
   setTalentSceneHooks,
   slowAoeRadiusMult,
   talentCombatAbilities,
+  wagerCoinPct,
 } from "../talents/talentCombat";
 import { applySpellBlastAt } from "../combat/rules/SpellEffects";
 import { dotDamageMult } from "../combat/rules/dotDamage";
@@ -166,6 +168,8 @@ export class DefenseScene extends Phaser.Scene {
     sprite: Phaser.GameObjects.Arc;
   }> = [];
   private nextTrailDropAt = 0;
+  /** One reused Wager coin cue; a crit does not spawn a text object. */
+  private coinCue: Phaser.GameObjects.Text | null = null;
   attackButton!: Phaser.GameObjects.Container;
   autoToggle!: PlateToggle;
   modeToggle!: PlateToggle;
@@ -215,10 +219,12 @@ export class DefenseScene extends Phaser.Scene {
     this.game.events.off(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     clearInputModalities(this);
     setGearEnemyLookup(null);
+    setGearPlayerLookup(null);
     setTalentPlayer(null);
     setTalentSceneHooks(null);
     clearCrushingBlows();
     this.clearSlowTrail();
+    this.coinCue = null;
     for (const btn of this.activeAbilityBtns) btn.destroy();
     this.activeAbilityBtns = [];
     this.input?.off("pointerup", this.onPointerUpBound);
@@ -407,6 +413,7 @@ export class DefenseScene extends Phaser.Scene {
           : "campaign",
     );
     this.run.rewardGold = setup.rewardGold;
+    this.run.jackpotGold = 0;
 
     const world = bootstrapDefenseWorld({
       scene: this,
@@ -428,6 +435,11 @@ export class DefenseScene extends Phaser.Scene {
         this.reflectTalentHit(attackerId, amount, stunMs),
       stunLine: (targetId, stunMs, widthWu, lengthWu) =>
         this.stunTalentLine(targetId, stunMs, widthWu, lengthWu),
+      coinFlip: (heads, jackpotGold) => {
+        // Jackpot: a won flip banks gold, paid only if the night is won.
+        if (jackpotGold > 0) this.run.jackpotGold += jackpotGold;
+        this.showCoinFlip(heads, jackpotGold);
+      },
     });
     // Drift: enemies are scenery to walk through, not bodies to bump into.
     if (talentCombatAbilities().enemyPhase) {
@@ -509,6 +521,7 @@ export class DefenseScene extends Phaser.Scene {
     setGearEnemyLookup(
       (id) => this.run.enemies.find((e) => e.id === id)?.damageable,
     );
+    setGearPlayerLookup(() => this.run.player?.damageable);
     this.run.leaveEndlessBtn = hud.leaveEndlessBtn;
     this.minimap = hud.minimap;
     this.minimapLayout = hud.minimapLayout;
@@ -778,6 +791,47 @@ export class DefenseScene extends Phaser.Scene {
       this.combat.flashNova(x, y, this.wu(keg.radiusWu), {
         blastTextureKey: COMBAT_FX_TEXTURE.spellFireNova,
       });
+    });
+  }
+
+  /**
+   * Wager: the coin's heads window or cut, shown over the player. One label is
+   * kept and re-floated on every flip, so a crit build pays no text churn.
+   */
+  private showCoinFlip(heads: boolean, jackpotGold = 0): void {
+    if (this.run.nightEnded || !talentCombatAbilities().coin) return;
+    let label = this.coinCue;
+    if (!label?.active) {
+      label = this.add
+        .text(0, 0, "", {
+          fontFamily: "monospace",
+          fontSize: `${Math.round(this.wu(9))}px`,
+          color: "#8ef2b0",
+          stroke: "#000000",
+          strokeThickness: 3,
+        })
+        .setOrigin(0.5, 0.5)
+        .setDepth(DEFENSE_RENDER_DEPTH.projectile);
+      this.registerWorldDraw(label);
+      this.coinCue = label;
+    }
+    const pct = Math.round(wagerCoinPct(heads));
+    const jackpot = jackpotGold > 0 ? ` · +${jackpotGold}g` : "";
+    this.tweens.killTweensOf(label);
+    label
+      .setText(heads ? `HEADS +${pct}%${jackpot}` : `TAILS −${pct}%`)
+      .setColor(heads ? "#8ef2b0" : "#ff9d8a")
+      .setPosition(
+        this.run.player.sprite.x,
+        this.run.player.sprite.y - this.wu(40),
+      )
+      .setAlpha(1);
+    this.tweens.add({
+      targets: label,
+      y: label.y - this.wu(24),
+      alpha: 0,
+      duration: 900,
+      ease: "Quad.easeOut",
     });
   }
 

@@ -6,6 +6,7 @@ import {
   DefenseSpellDirector,
   type DefenseSpellDirectorHost,
 } from "../../scenes/defense/DefenseSpellDirector";
+import { getGearCatalog } from "../../gear/gearCatalog";
 import { SAVE_VERSION, type SaveGame } from "./saveTypes";
 import { saveStorageKey } from "./storageKeys";
 import {
@@ -91,6 +92,15 @@ describe("GameState", () => {
     expect(save.player.hp).toBe(save.player.hpMax);
     expect(save.player).not.toHaveProperty("moveSpeed");
     expect(save.spellBar.slots).toHaveLength(SPELL_BAR.slotCount);
+  });
+
+  it("keeps known learned traits once, dropping junk and unknown ids", () => {
+    const known = Object.keys(getGearCatalog().traits)[0]!;
+    const save = normalizeSave({
+      ...createNewSave(),
+      learnedTraits: [known, 3, null, known, "not_a_trait"] as never,
+    });
+    expect(save.learnedTraits).toEqual([known]);
   });
 
   it("applies a won night", () => {

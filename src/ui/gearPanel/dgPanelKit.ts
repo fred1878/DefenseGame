@@ -69,6 +69,9 @@ export type Tap = {
   move(x: number, y: number, w: number, h: number): void;
 };
 
+/** Pointer-event data handed to a tap handler (`stopPropagation` when present). */
+export type TapEvent = { stopPropagation?: () => void };
+
 export type Button = {
   box: Box;
   label: Phaser.GameObjects.Text;
@@ -94,9 +97,17 @@ export type Tile = {
   badgeBox: Box;
   badge: Phaser.GameObjects.Text;
   tap: Tap | null;
+  /** `i` badge corner tap (bag cells / equipment slots); null when unused. */
+  infoTap: Tap | null;
   show(
     view: TileView | null,
-    opts?: { selected?: boolean; emptyIcon?: UiIconName | null; dim?: boolean },
+    opts?: {
+      selected?: boolean;
+      emptyIcon?: UiIconName | null;
+      dim?: boolean;
+      /** Show the `i` badge; only drawn while the tile holds something. */
+      info?: boolean;
+    },
   ): void;
   setVisible(on: boolean): void;
 };
@@ -273,13 +284,23 @@ export class DgKit {
   }
 
   /** Invisible hit rectangle (top-left x/y) calling `onTap` on pointerup. */
-  tap(x: number, y: number, w: number, h: number, onTap: () => void): Tap {
+  tap(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    onTap: (event?: TapEvent) => void,
+  ): Tap {
     const zone = this.scene.add
       .rectangle(x + w / 2, y + h / 2, w, h, PALETTE.black, 0.001)
       .setInteractive();
-    zone.on("pointerup", () => {
-      if (zone.input?.enabled !== false) onTap();
-    });
+    zone.on(
+      "pointerup",
+      (_p: unknown, _x: unknown, _y: unknown, event?: TapEvent) => {
+        if (zone.input?.enabled === false) return;
+        onTap(event);
+      },
+    );
     this.root.add(zone);
     return {
       zone,
@@ -340,35 +361,31 @@ export class DgKit {
       visible: true,
       set: (o) => {
         if (o.style) box.paint(paintBox(o.style));
-        if (o.x !== undefined || o.w !== undefined) {
-          box.move(o.x ?? box.x, box.y, o.w ?? box.w, box.h);
-          btn.tap.move(box.x, box.y, box.w, box.h);
-        }
+        moveButton(box, btn, o);
         if (o.label !== undefined) text.setText(o.label);
         if (o.icon !== undefined) curIcon = o.icon;
         if (curIcon) this.setIcon(iconImg, curIcon, 20);
         if (o.enabled !== undefined) btn.enabled = o.enabled;
         if (o.visible !== undefined) btn.visible = o.visible;
-        // Icon sits left of the label; together they are centred.
-        const lw = text.width || 0;
-        const iw = curIcon && iconImg ? 28 : 0;
-        const cx = box.x + box.w / 2;
-        text.setPosition(cx + iw / 2, box.y + box.h / 2);
-        iconImg?.setPosition(cx - lw / 2 - iw / 2 + 4, box.y + box.h / 2);
-        const alpha = btn.enabled ? 1 : 0.4;
-        for (const go of [box.g, text, iconImg]) {
-          go?.setVisible(btn.visible).setAlpha(alpha);
-        }
-        iconImg?.setVisible(btn.visible && !!curIcon);
-        btn.tap.setEnabled(btn.visible && btn.enabled);
+        layoutButtonContent(box, text, iconImg, curIcon);
+        paintButtonVisibility(box, text, iconImg, btn, !!curIcon);
       },
     };
     btn.set({});
     return btn;
   }
 
-  /** Item tile: rarity border, centred icon, item-level badge, white double ring when selected. */
-  tile(x: number, y: number, size: number, onTap: (() => void) | null): Tile {
+  /**
+   * Item tile: rarity border, centred icon, item-level badge, white double ring
+   * when selected, and an optional `i` badge in the corner (`onInfo`).
+   */
+  tile(
+    x: number,
+    y: number,
+    size: number,
+    onTap: (() => void) | null,
+    opts: { onInfo?: (() => void) | null } = {},
+  ): Tile {
     const ring = this.scene.add.graphics({ x: 0, y: 0 });
     this.root.add(ring);
     const box = this.box(x, y, size, size, {
@@ -396,9 +413,43 @@ export class DgKit {
       originX: 0.5,
       originY: 0.5,
     });
+    // The info badge overlaps the tile's own tap area and input takes the first
+    // hit zone on the list, so its zone is created before the tile's.
+    const infoD = Math.max(17, Math.round(size * 0.3));
+    const infoX = x + size - infoD - 3;
+    const infoY = y + 3;
+    const onInfo = opts.onInfo ?? null;
+    const infoTap = onInfo
+      ? this.tap(infoX - 2, infoY - 2, infoD + 4, infoD + 4, (event) => {
+          // Sits inside the tile's own tap: only one of them should act.
+          event?.stopPropagation?.();
+          onInfo();
+        })
+      : null;
     const tap = onTap ? this.tap(x, y, size, size, onTap) : null;
+    const infoBox = this.box(infoX, infoY, infoD, infoD, {
+      fill: DG_THEME.bgPanel,
+      stroke: DG_THEME.accentGold,
+      strokeWidth: 1.5,
+      radius: infoD / 2,
+    });
+    // UI font (not the pixel title font): a small title glyph turns to mush.
+    const infoGlyph = this.text(infoX + infoD / 2, infoY + infoD / 2, "i", {
+      size: Math.max(11, Math.round(infoD * 0.62)),
+      bold: true,
+      color: DG_THEME.accentGoldBright,
+      originX: 0.5,
+      originY: 0.5,
+    });
     let visible = true;
     let hasBadge = false;
+    let infoOn = false;
+    const paintInfo = () => {
+      const on = visible && infoOn;
+      infoBox.g.setVisible(on);
+      infoGlyph.setVisible(on);
+      infoTap?.setEnabled(on);
+    };
     const tile: Tile = {
       box,
       ring,
@@ -406,6 +457,7 @@ export class DgKit {
       badgeBox,
       badge,
       tap,
+      infoTap,
       show: (view, opts = {}) => {
         const empty = view === null;
         box.paint({
@@ -430,6 +482,8 @@ export class DgKit {
           rarity.lineStyle(2, glow, 0.45);
           rarity.strokeRoundedRect(x - 1, y - 1, size + 2, size + 2, 9);
         }
+        infoOn = !empty && !!opts.info;
+        paintInfo();
         const iconName = view?.icon ?? opts.emptyIcon ?? "sparkles";
         this.setIcon(icon, iconName, iconPx);
         icon?.setAlpha(empty ? 0.16 : opts.dim ? 0.3 : 1);
@@ -454,6 +508,7 @@ export class DgKit {
         badgeBox.g.setVisible(on && hasBadge);
         badge.setVisible(on && hasBadge);
         tap?.setEnabled(on);
+        paintInfo();
       },
     };
     tile.show(null);
@@ -508,9 +563,11 @@ export class DgKit {
     });
     this.drawEmblem(58, 60, emblem);
     const titleText = this.text(96, 28, title, { size: 32, title: true });
+    // Secondary rather than muted: the line sits on the dark header card and
+    // was reading as barely-there at 13px.
     const subtitle = this.text(97, 72, "", {
       size: 13,
-      color: DG_THEME.textMuted,
+      color: DG_THEME.textSecondary,
     });
     const gold = opts.pill === false ? this.noGold() : this.goldPill();
     this.closeButton(492, 60);
@@ -783,6 +840,44 @@ export function layoutRuns(
     if (/^[\s·]+$/.test(t.text)) t.setVisible(false);
     break;
   }
+}
+
+type ButtonSetOpts = Parameters<Button["set"]>[0];
+
+/** Move the button box (and its tap zone) when `set` changes x / w. */
+function moveButton(box: Box, btn: Button, o: ButtonSetOpts): void {
+  if (o.x === undefined && o.w === undefined) return;
+  box.move(o.x ?? box.x, box.y, o.w ?? box.w, box.h);
+  btn.tap.move(box.x, box.y, box.w, box.h);
+}
+
+/** Icon sits left of the label; together they are centred. */
+function layoutButtonContent(
+  box: Box,
+  text: Phaser.GameObjects.Text,
+  iconImg: Phaser.GameObjects.Image | null,
+  icon: UiIconName | null,
+): void {
+  const labelW = text.width || 0;
+  const iconW = icon && iconImg ? 28 : 0;
+  const cx = box.x + box.w / 2;
+  text.setPosition(cx + iconW / 2, box.y + box.h / 2);
+  iconImg?.setPosition(cx - labelW / 2 - iconW / 2 + 4, box.y + box.h / 2);
+}
+
+/** Visibility / pressability pass for the box, label and icon. */
+function paintButtonVisibility(
+  box: Box,
+  text: Phaser.GameObjects.Text,
+  iconImg: Phaser.GameObjects.Image | null,
+  btn: Button,
+  hasIcon: boolean,
+): void {
+  const alpha = btn.enabled ? 1 : 0.4;
+  box.g.setVisible(btn.visible).setAlpha(alpha);
+  text.setVisible(btn.visible).setAlpha(alpha);
+  iconImg?.setVisible(btn.visible && hasIcon).setAlpha(alpha);
+  btn.tap.setEnabled(btn.visible && btn.enabled);
 }
 
 /** Trim `str` with "…" until the text fits `maxW` (no-op when width is unknown). */

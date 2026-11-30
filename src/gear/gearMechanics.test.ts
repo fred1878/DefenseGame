@@ -11,8 +11,8 @@ import {
   GearMechanicsRuntime,
   mergeMechanics,
 } from "./gearMechanics";
-import { itemDetailLines } from "./gearText";
-import type { GearMechanic } from "./gearTypes";
+import { displayItemLevel } from "./gearText";
+import type { ActiveAbilityDef, GearMechanic } from "./gearTypes";
 import { resolveItem } from "./itemStats";
 
 function target(team: "player" | "enemy", hp = 100): Damageable {
@@ -103,7 +103,161 @@ const MERGE_RULES: Record<
       },
     ],
   },
+  killHeal: {
+    rows: [
+      { kind: "killHeal", healPct: 2 },
+      { kind: "killHeal", healPct: 3 },
+    ],
+    merged: [{ kind: "killHeal", healPct: 5 }],
+  },
+  killRefund: {
+    rows: [
+      { kind: "killRefund", ms: 500 },
+      { kind: "killRefund", ms: 250 },
+    ],
+    merged: [{ kind: "killRefund", ms: 750 }],
+  },
+  conditionDamage: {
+    rows: [
+      {
+        kind: "conditionDamage",
+        condition: { kind: "belowHpPct", pct: 30 },
+        damagePct: 20,
+      },
+      {
+        kind: "conditionDamage",
+        condition: { kind: "belowHpPct", pct: 30 },
+        damagePct: 15,
+      },
+      {
+        kind: "conditionDamage",
+        condition: { kind: "nearWall" },
+        damagePct: 10,
+      },
+    ],
+    merged: [
+      {
+        kind: "conditionDamage",
+        condition: { kind: "belowHpPct", pct: 30 },
+        damagePct: 35,
+      },
+      {
+        kind: "conditionDamage",
+        condition: { kind: "nearWall" },
+        damagePct: 10,
+      },
+    ],
+  },
 };
+
+describe("kill effects", () => {
+  const rally: ActiveAbilityDef = {
+    id: "rally",
+    name: "Rally",
+    cooldownMs: 5000,
+    effect: { kind: "rally", healPct: 0, attackSpeedPct: 0, durationMs: 1000 },
+  };
+
+  it("shaves kill-refund milliseconds off every active cooldown", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure([{ kind: "killRefund", ms: 1000 }], [rally]);
+    expect(rt.useActive(0, target("player"), "rally")).not.toBeNull();
+    expect(rt.activeCooldownRemaining(0, "rally")).toBe(5000);
+    rt.enemyKilled(1000);
+    expect(rt.activeCooldownRemaining(1000, "rally")).toBe(3000);
+    // A kill never pushes a cooldown past ready.
+    rt.enemyKilled(3900);
+    expect(rt.activeCooldownRemaining(3900, "rally")).toBe(0);
+  });
+
+  it("exposes the summed kill-heal percent", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        { kind: "killHeal", healPct: 2 },
+        { kind: "killHeal", healPct: 3 },
+      ],
+      null,
+    );
+    expect(rt.killHealPct).toBe(5);
+  });
+});
+
+describe("conditional damage", () => {
+  it("applies only while the player-HP condition holds", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "conditionDamage",
+          condition: { kind: "belowHpPct", pct: 30 },
+          damagePct: 50,
+        },
+      ],
+      null,
+    );
+    const enemy = target("enemy");
+    expect(
+      rt.damageDealtMult(enemy, undefined, { playerHpPct: 30 }),
+    ).toBeCloseTo(1.5);
+    expect(rt.damageDealtMult(enemy, undefined, { playerHpPct: 31 })).toBe(1);
+    // No resolvable player: a conditional row is not free damage.
+    expect(rt.damageDealtMult(enemy)).toBe(1);
+  });
+
+  it("reads the struck target's own HP for a target-below condition", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "conditionDamage",
+          condition: { kind: "targetBelowHpPct", pct: 40 },
+          damagePct: 20,
+        },
+      ],
+      null,
+    );
+    const low = target("enemy", 100);
+    low.hp = 30;
+    expect(rt.damageDealtMult(low)).toBeCloseTo(1.2);
+    expect(rt.damageDealtMult(target("enemy", 100))).toBe(1);
+  });
+
+  it("uses the scene's wall proximity for the wall conditions", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "conditionDamage",
+          condition: { kind: "nearWall" },
+          damagePct: 10,
+        },
+      ],
+      null,
+    );
+    const enemy = target("enemy");
+    expect(rt.damageDealtMult(enemy)).toBe(1);
+    rt.setNearWall(true);
+    expect(rt.damageDealtMult(enemy)).toBeCloseTo(1.1);
+  });
+
+  it("never touches damage the player does not deal", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "conditionDamage",
+          condition: { kind: "nearWall" },
+          damagePct: 50,
+        },
+      ],
+      null,
+    );
+    rt.setNearWall(true);
+    expect(rt.damageDealtMult(target("player"))).toBe(1);
+    expect(rt.damageDealtMult(target("enemy"), "thorns")).toBe(1);
+  });
+});
 
 describe("documented merge rule per mechanic kind", () => {
   it.each(Object.entries(MERGE_RULES))(
@@ -615,6 +769,6 @@ describe("unique item level", () => {
       affixes: [],
     });
     expect(resolved).not.toBeNull();
-    expect(itemDetailLines(resolved!)[0]).toContain("item level 6");
+    expect(displayItemLevel(resolved!)).toBe(6);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  registerServiceWorker,
   registerServiceWorkerWith,
   serviceWorkerScriptUrl,
   shouldRegisterServiceWorker,
@@ -67,6 +68,10 @@ describe("registerServiceWorkerWith", () => {
 
     expect(register).toHaveBeenCalledWith("/DefenseGame/sw.js");
     expect(update).toHaveBeenCalledOnce();
+  });
+
+  it("does not register in a non-production test build", async () => {
+    await expect(registerServiceWorker()).resolves.toBe("skipped");
   });
 
   it("skips when registration fails so the game can still boot", async () => {

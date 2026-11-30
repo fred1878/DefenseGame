@@ -47,6 +47,12 @@
     "height": 64,
     "opensSpellBar": true
   },
+  "town_special_traitwright_hall": {
+    "label": "Traitwright's Hall",
+    "width": 64,
+    "height": 64,
+    "opensTraitwright": true
+  },
   "town_special_gravewright_yard": {
     "label": "Gravewright's Yard",
     "width": 64,

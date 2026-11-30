@@ -125,21 +125,56 @@ weight tapers:
 The taper is linear between `outdatedBaseStartLevels` (4, weight
 `outdatedBaseStartWeight` 0.5) and `outdatedBaseEndLevels` (8, weight 0).
 
+### Subtypes
+
+Every weapon and armour base names a **subtype** — its rules identity, separate
+from the `style` that drives its animation (a dagger animates as a sword and is
+still a dagger). The fourteen subtypes live in `items.json` `subtypes` with a
+label, an equip slot and playstyle tags; weapons may omit the field and inherit
+their `style`, armour must name one, and jewellery has none. The slot is
+validated against the base type, so a `plate` base can never be a weapon.
+
+Subtypes are the join key the later phases need: an affix can carry
+`requires.subtypes` and then only rolls on those bases (Reach on spears,
+Cleaving on axes and greatswords, Deadeye on bows and crossbows), and the item
+card prints the subtype instead of the generic type ("Rare Spear · item level
+7"). Two new bases ship with the pass, a fast dagger and a heavy greatsword,
+both animating as `sword` while carrying their own subtype. Two-handed weapons
+(`hands: 2`) are still an open decision (§8.2 of the plan) and are not part of
+this pass.
+
 ## 4. Affixes
 
 | Rarity | Affixes | Price × |
 |---|---|---|
 | Common | 0 | 1 |
-| Magic | 1–2 | 1.5 |
-| Rare | 2–3 | 2.2 |
-| Epic | 3–4 | 3.2 |
+| Magic | 1–3 | 1.5 |
+| Rare | 2–4 | 2.2 |
+| Epic | 3–5 | 3.2 |
 | Unique (any of the four tiers) | fixed authored stats | fixed authored price |
 
-- At most 2 prefixes and 2 suffixes, no duplicate affix, chosen by affix
+- At most 3 prefixes and 3 suffixes, no duplicate affix, chosen by affix
   `weight` among affixes allowed on the slot.
+- **Pools.** Every affix belongs to a roll pool (`stat` by default, or
+  `mechanic`); `generation.pools.<pool>` scales that pool's weight per rarity
+  (`weightMulByRarity`) and caps how many of its affixes one item may carry
+  (`maxPerItemByRarity`). The shipped mechanic pool rolls at ×0.5 on magic,
+  ×1 on rare and ×1.3 on epic, and is capped at one per item, so a mechanic
+  affix competes with stats without ever displacing a whole item's rolls. A
+  pool with no row keeps weight 1 and no cap.
+- **Mechanic affixes.** An affix's effect can be `{ mechanic }` instead of a
+  stat or a proc: the tier value fills that mechanic's magnitude, so thorns,
+  execute, wallbond, flurry and momentum roll on random gear exactly like a
+  stat (and merge with the same rows from uniques, see §9).
+- **Triggers.** `trigger` says what fires an effect: `hit` (default, weapon
+  hits) or `kill`. Kill-triggered affixes currently roll the kill heal
+  ("of Harvest": heal % max HP) and the kill refund ("of Reprisal": ms off
+  every active cooldown); boot rejects a `kill` trigger without a kill mechanic
+  and a kill mechanic without `trigger: "kill"`.
 - **Value:** each affix has tiers with a `minItemLevel`. The item uses the
-  **highest tier unlocked at its ilvl** and rolls a whole number in that
-  tier's range. Most affixes unlock tiers at ilvl 1/4/7/10/13/16/19;
+  **highest tier unlocked at its ilvl** and rolls a value in that tier's range,
+  kept to 2 decimal places (6.37, not 6). Most affixes unlock tiers at
+  ilvl 1/4/7/10/13/16/19;
   elemental and on-hit proc affixes at 2/5/8/11/15/19 or similar. So *rarity decides how many affixes, item
   level decides how big they are.*
 - **Roll quality.** Every rolled value is graded by where it sits inside its
@@ -158,7 +193,24 @@ The taper is linear between `outdatedBaseStartLevels` (4, weight
   not fit is trimmed with "…". The detail box spells procs out in full
   ("10% on hit: Burn 4/s for 3s").
 - **Top 5% rounding.** A roll in the top 5% (the perfect band) is rounded up to
-  the tier's maximum, so a perfect roll always reads as its best value.
+  the tier's maximum, so a perfect roll always reads as its best value. Every
+  other roll keeps its drawn value at 2 decimal places.
+- **Saved rolls.** Each rolled affix stores its under-the-hood record on the
+  item (`roll: { raw, min, max, tier }`): the drawn value, the tier range it
+  came from and that tier's `minItemLevel`. Roll quality, the perfect-roll glow
+  and the expanded info card read that record, so a later `items.json`
+  rebalance never recolours or re-ranges a roll that already happened. Items
+  rolled before the record existed fall back to the tier unlocked at their item
+  level.
+- **Expanded info.** Every item card, every bag cell and equipment slot, and
+  the detail box carry an `i` button that opens the full under-the-hood card:
+  uid, base id and name, type and
+  subtype, the live rarity row (colour, affix range, price multiplier, weight,
+  unique chance), derived groups / tags / elements, the base row and weapon
+  profile, one section per affix with its tier range and raw → stored roll
+  (plus percentile band and effect), and the unrounded gameplay value of every
+  stat, proc, mechanic and active. Gear percentages show up to 2 decimal
+  places everywhere (labels, compare rows and totals).
 - **Top-roll glow.** An item whose rolls put at least two affixes in the
   perfect top-5% band gets a halo in its own rarity colour (common grey, magic
   blue, rare yellow, epic purple, legendary orange) around its icon (bag,
@@ -170,15 +222,94 @@ The taper is linear between `outdatedBaseStartLevels` (4, weight
 - Crit affixes: "Precise" (+% crit chance) and "of Ruin" (+% crit damage). They
   raise the same stats `player.json` carries and cap with them (see §5).
 
+### Implicits
+
+A subtype may carry an `implicit` (`{ stat, min, max }`). Every randomly rolled
+item of that subtype then gets one value in that range, never removable, and
+it reads the same everywhere: the first line of the detail box in the shop, the
+bag and the inventory, tagged `Implicit` in gold, and an `Implicit` heading of
+its own in the item info card (stat, roll, range). One helper,
+`implicitDetailLine`, builds that line for all three panels. It is not an affix: it does not count
+toward the rarity's affix count or the prefix/suffix caps, and it is stored as
+its own `implicit` number on the item, so a save without one simply has no
+implicit. Authored uniques and blacksmith base stock carry none. The range lives
+in `subtypes`, so a weapon class can be retuned in one edit.
+
+### Traits
+
+A trait is a rolled *rule*, not a number (`items.json` `traits`, rolled once per
+item at `generation.traitChanceByRarity`). Traits stack unless they name an
+`exclusiveGroup`; `stackable` says whether a second copy may be added. Some
+effects only matter at generation — `affixCountBonus` asks for more affixes
+(still capped per position), `banStats` removes those affix rows from the pool,
+`affixValueMulPct` scales every rolled value — and the rest (`modifiers`,
+`mechanics`) apply while equipped, sourced `trait:<id>`. Shipped: Ancient, Bound,
+Keen, Swift, Wallforged, Nimble, Hollow, Overgrown, Hungry, Cursed, Twin, Runed
+and Fragile. `learnable` marks the ones the Traitwright may teach and imprint;
+only a trait with a runtime effect (`modifiers` or `mechanics`) can be learnable,
+so Ancient and Bound — which only shape the roll — are not. `learnedTraits` lives
+on the save (v3).
+
+### The Traitwright
+
+The Traitwright's Hall (`town_buildings.json` `opensTraitwright`) is the only
+place traits move between items. Both actions keep the item authoritative: a
+learned trait lives in `save.learnedTraits`, an imprinted one is appended to the
+item's `traits` and resolves through the normal trait path.
+
+- **Salvage** destroys a bag item and teaches its first learnable trait with a
+  runtime effect that the player does not know yet. Equipped gear is never
+  listed (and is refused by the rules too), so a mis-tap cannot disarm the hero.
+- **Imprint** copies a learned trait onto the selected bag item for
+  `pricePoints × (4 + itemLevel)` gold, rounded to the nearest 5. It is refused
+  when the trait is unlearned, is roll-time only (no runtime effect), the item
+  already carries it, the item has no free slot (common 0 / magic 1 / rare 2 /
+  epic 3), its rarity is below the trait's `minRarity`, an `exclusiveGroup` clash
+  exists, the item is equipped, or the gold is short — the panel's footnote says
+  which.
+- Rules are `src/gear/traitSmith.ts` (pure), the view
+  `ui/gearPanel/traitwrightPanelView.ts`, the panel `ui/panels/TraitwrightPanel.ts`.
+  Salvaging and imprinting change gold, the bag and `learnedTraits` only, so the
+  save shape does not change.
+
+### Families and authored sets
+
+Two threshold systems, both derived from the equipped gear every time stats are
+summed — nothing about a set is stored in the save.
+
+- **Families (pseudo-sets).** An affix may carry `family`. Each equipped affix
+  with that family counts one piece (two frost affixes on one item count two),
+  and `items.json` `families.<id>.bonuses` lists what `pieces` 2 and 3 grant.
+  Shipped: `frost` (Frostbound — +8% frost damage at 2, a hit ignored every 6s
+  at 3) and `embers` (Emberwake — +8% fire damage at 2, attackers take 5 damage
+  at 3).
+- **Authored sets.** A unique may carry `setId`; `items.json` `sets.<id>` names
+  the members and the bonuses. Pieces count once per equipped item, because each
+  member is a specific unique. Shipped: `wall_of_the_north` (Stonebound Plate,
+  Bulwark Plate, Heart of the Wall — +6 armour at 2, wallbond reaching 100wu
+  further at 3). Boot validates both directions, so a member that does not carry
+  the `setId` (or an affix naming a family with no row) fails to load.
+- **Application.** Threshold modifiers are added before `statCaps`, so a set can
+  never bypass a cap, and its mechanics merge with the same `mergeMechanics`
+  path as item rows. Stacking rows are sourced `set:<id>`, so a set stacks once
+  rather than once per piece.
+- **Text.** The item detail lists `Frostbound 2/3 · next: …` for active families
+  and sets, the focused item's own first.
+
 ## 5. Stat caps
 
 Caps are applied to the summed gear stats before `player.json`'s own base
 (a talent or a base value is never clipped): spell cooldown is capped at 99%
-(`statCaps.spellCooldownPct`, so a spell never drops below a 1% cooldown) and
+(`statCaps.spellCooldownPct`, so a spell never drops below a 1% cooldown),
 crit chance at 100% (`statCaps.critChancePct`; the base + gear total is also
-clamped at 100%, so a crit is never a certainty past that point). Crit damage
+clamped at 100%, so a crit is never a certainty past that point), and the
+weapon-feel reductions at 40% each (`statCaps.windupPct`, `statCaps.recoveryPct`),
+so no stack of rolls can zero out a swing. Crit damage
 has no cap. Attack speed, move speed, lifesteal and every other flat stat are
-uncapped: they add up without a `statCaps` ceiling. Attack timings are divided
+uncapped: they add up without a `statCaps` ceiling. `armourPct` multiplies the
+summed armour before the caps; `windupPct` / `recoveryPct` divide the weapon
+timings after attack speed, and `knockbackPct` / `projectileSpeedPct` scale
+those weapon numbers. Attack timings are divided
 by the raw attack-speed multiplier (`1 + attackSpeedPct/100`) and move speed is
 `moveSpeedWu × (1 + moveSpeedPct/100)`; neither is floored. Armour gives
 `armour / (armour + 60)` damage reduction, capped at 75%.
@@ -274,7 +405,8 @@ balanced run fills about 2 requests for about 500g over the campaign.
 
 ## 9. Gear mechanics and active abilities
 
-Uniques can carry `mechanics` rows next to their stats and procs.
+Uniques can carry `mechanics` rows next to their stats and procs, and a
+mechanic-pool affix (§4) becomes the same kind of row from its rolled value.
 `src/gear/gearMechanics.ts` merges every equipped item's rows with
 `mergeMechanics`, and `gearRuntime.ts` applies them. **Instant effects add up**:
 thorns flat, echo chance (capped at 99%) and echo power, execute window (capped
@@ -309,6 +441,9 @@ per charge.
 | `momentum` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per kill, decaying | **per source**: rows with the same `source` add `perStackPct` / `maxStacks` and keep the longest window; every source (each item, the talent) tracks its own stacks and expiry | enemy `onDeath`, `enemyKilled` feeds every `kill`-triggered buff |
 | `wallbond` | `rangeWu`, `damagePct` | Extra damage while within range of the wall | `damagePct` adds; `rangeWu` is the **widest** | damage-dealt modifier + per-frame proximity |
 | `flurry` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per weapon hit, decaying | **per source and weapon**: one buff per item (and one for the talent), each with its own stacks and expiry | `onWeaponHit`, `weaponHit` feeds every `meleeHit` / `rangedHit` buff |
+| `killHeal` | `healPct` | Heal that percent of max HP when an enemy dies | `healPct` adds | enemy `onDeath` → `gearNoteEnemyKilled`, healed through `setGearPlayerLookup` |
+| `killRefund` | `ms` | Take that many ms off every active ability's cooldown when an enemy dies | `ms` adds | enemy `onDeath` → `enemyKilled` shaves each active's `readyAt` |
+| `conditionDamage` | `condition`, `damagePct` | Extra damage while a state holds: player below/above an HP percent, target below an HP percent, near the wall, or away from it | `damagePct` adds per identical condition; different conditions stay separate rows | damage-dealt modifier, evaluated with live player HP, the target's HP and the wallband flag (`affixConditions.matchesCondition`; the sim prices it as `damagePct × uptime`) |
 
 The Stacks column is the contract `mergeMechanics` implements and
 `gearMechanics.test.ts` checks in one table (`MERGE_RULES`, keyed by kind so a
@@ -316,6 +451,19 @@ new mechanic will not compile until its rule and this row exist). Stacking
 kinds additionally name the event that feeds them (`StackBuffDef.trigger`), so
 `weaponHit` / `enemyKilled` feed every configured buff rather than one merged
 id.
+
+Kill effects are instant, so they add up like thorns; they fire from the same
+`onDeath` hook that feeds momentum, and a kill heal never overheals (it stops at
+max HP and returns the HP actually restored).
+
+**Conditions** (`belowHpPct`, `aboveHpPct`, `targetBelowHpPct`, `nearWall`,
+`awayFromWall`) are read where the row is consumed: `damageDealtMult` gets the
+player's HP from the scene lookup, the target's HP from the hit and the wallband
+flag the defense frame already sets for wallbond. An unknown state never
+matches, so a missing player cannot turn a conditional row into free damage;
+identical conditions fold (`damagePct` adds) and different ones stay separate.
+The sim prices each condition at `DEFAULT_CONDITION_UPTIME` (`affixConditions.ts`),
+so a 30%-HP row is worth its 15% uptime rather than its face value.
 
 Stacks re-run `effectivePlayerTuning`; attack speed has no `statCaps` ceiling
 any more (§5), so flurry, momentum and Rally add up without a cap

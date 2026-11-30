@@ -14,13 +14,13 @@ import type { StrategyId } from "./simulate";
  * to ~4 nights and ~20% of the final power ratio just by adding runs, so a
  * band tighter than that fires on reshuffles rather than on balance. A metric
  * this coarse also misses a global shift that moves every strategy a little,
- * which the pooled cross-strategy checks below catch instead.
+ * which the pooled cross-strategy checks catch instead.
  */
 export type BandMetric = {
-  /** Allowed relative drift as a fraction of the expected value. */
-  rel: number;
   /** Allowed absolute drift (points, gold, nights, …). */
   abs: number;
+  /** Allowed relative drift as a fraction of the expected value. */
+  rel: number;
 };
 
 export type BandEntry = Record<string, number>;
@@ -37,30 +37,78 @@ export type BandsFile = {
   meta: BandsMeta;
   /** strategy id → metric name → value. */
   strategies: Record<string, BandEntry>;
+  /**
+   * Fitted allowed drift, strategy id → metric name → absolute drift. When a
+   * metric has one it replaces the `BAND_METRICS` rule (see `fitTolerances`).
+   */
+  tolerances?: Record<string, BandEntry>;
+  /** How `tolerances` was fitted (for the docs and the next refit). */
+  tolerancesFrom?: { reseeds: number[]; method: string };
   /** Cross-strategy aggregates; absent files from before 29 Nov 2026. */
   pooled?: Record<string, number>;
 };
 
+/** Absolute slack so a value that matches to float precision never drifts. */
+const FLOAT_SLACK = 1e-9;
+
+/** Round `v` up to `digits` significant digits (never below `v`). */
+function ceilSig(v: number, digits = 3): number {
+  if (v <= 0) return 0;
+  const m = 10 ** (digits - 1 - Math.floor(Math.log10(v)));
+  return Math.ceil(v * m - 1e-9) / m;
+}
+
 /**
- * Per-metric tolerances; anything unset uses the default. The allowed drift
- * is `max(abs, |expected| × rel)`. Wall spend is quantised by wall levels and
- * nights / losses by whole nights, so those keep a small absolute floor;
- * hoarded gold and sales are the noisiest, so those lean on `rel`.
+ * Per-strategy, per-metric allowed drift from the same sim re-run on other
+ * seeds: the largest |reseed − base| seen. With n reseeds the chance that one
+ * more seed lands further out is about 1 ÷ (n + 1), so 19 reseeds give a
+ * one-sided bound near 95%. A metric no reseed moved gets 0: any move is a
+ * real change, not seed noise.
+ */
+export function fitTolerances(
+  base: BandsFile,
+  reseeds: readonly BandsFile[],
+): Record<string, BandEntry> {
+  const out: Record<string, BandEntry> = {};
+  for (const [strategy, want] of Object.entries(base.strategies)) {
+    const entry: BandEntry = {};
+    for (const [metric, value] of Object.entries(want)) {
+      let worst = 0;
+      for (const r of reseeds) {
+        const got = r.strategies[strategy]?.[metric];
+        if (got === undefined) {
+          throw new Error(
+            `reseed seed ${r.meta.seed} lacks ${strategy}.${metric}`,
+          );
+        }
+        worst = Math.max(worst, Math.abs(got - value));
+      }
+      entry[metric] = ceilSig(worst);
+    }
+    out[strategy] = entry;
+  }
+  return out;
+}
+
+/**
+ * Per-metric fallback tolerances; anything unset uses the default. The
+ * allowed drift is `max(abs, |expected| × rel)`. A fitted per-strategy
+ * tolerance (`tolerances`, see `fitTolerances`) wins over these.
  */
 export const BAND_METRICS: Record<string, BandMetric> = {
-  finishedPct: { abs: 3.4, rel: 0.1 },
-  nightsPlayedP50: { abs: 3, rel: 0.08 },
-  lossesP50: { abs: 3, rel: 0.12 },
-  totalEarnedP50: { abs: 120, rel: 0.05 },
-  totalSalesP50: { abs: 120, rel: 0.12 },
-  totalSpentGearP50: { abs: 250, rel: 0.12 },
-  totalSpentWallP50: { abs: 90, rel: 0.08 },
-  finalGoldP50: { abs: 80, rel: 0.3 },
-  finalAvgItemLevelP50: { abs: 0.7, rel: 0.05 },
-  finalPowerRatioP50: { abs: 0.04, rel: 0.1 },
-  deficitPct: { abs: 4, rel: 0.08 },
-  purchasingPowerP50: { abs: 0.2, rel: 0.15 },
-  lateLossPct: { abs: 4, rel: 0.05 },
+  finishedPct: { abs: 4, rel: 0.15 },
+  nightsPlayedP50: { abs: 0.6, rel: 0.05 },
+  lossesP50: { abs: 0.6, rel: 0.25 },
+  totalEarnedP50: { abs: 40, rel: 0.1 },
+  totalSalesP50: { abs: 40, rel: 0.2 },
+  totalSpentGearP50: { abs: 40, rel: 0.2 },
+  totalSpentWallP50: { abs: 30, rel: 0.2 },
+  finalGoldP50: { abs: 40, rel: 0.25 },
+  finalAvgItemLevelP50: { abs: 1, rel: 0.1 },
+  finalPowerRatioP50: { abs: 0.35, rel: 0.15 },
+  deficitPct: { abs: 4, rel: 0.15 },
+  purchasingPowerP50: { abs: 0.25, rel: 0.2 },
+  lateLossPct: { abs: 6, rel: 0.2 },
   /** Nights flagged too easy (ratio ≥ --easy) / too hard (ratio < --hard). */
   easyNights: { abs: 2, rel: 0.3 },
   hardNights: { abs: 2, rel: 0.2 },
@@ -182,7 +230,7 @@ function driftLine(
 ): string | null {
   if (value === undefined) return `${label}: missing`;
   const allowed = allowance(band ?? DEFAULT_BAND, expected);
-  if (Math.abs(value - expected) <= allowed) return null;
+  if (Math.abs(value - expected) <= allowed + FLOAT_SLACK) return null;
   return `${label}: ${round(value, 2)} (bands ${round(expected, 2)} ±${round(allowed, 2)})`;
 }
 
@@ -200,13 +248,19 @@ function strategyDrift(
       continue;
     }
     for (const [metric, expectedValue] of Object.entries(want)) {
-      const line = driftLine(
-        `${strategy}.${metric}`,
-        got[metric],
-        expectedValue,
-        metrics[metric],
-      );
-      if (line) out.push(line);
+      const value = got[metric];
+      if (value === undefined) {
+        out.push(`${strategy}.${metric}: missing`);
+        continue;
+      }
+      const fitted = expected.tolerances?.[strategy]?.[metric];
+      const allowed =
+        fitted ?? allowance(metrics[metric] ?? DEFAULT_BAND, expectedValue);
+      if (Math.abs(value - expectedValue) > allowed + FLOAT_SLACK) {
+        out.push(
+          `${strategy}.${metric}: ${round(value, 2)} (bands ${round(expectedValue, 2)} ±${round(allowed, 2)})`,
+        );
+      }
     }
   }
   for (const strategy of Object.keys(actual.strategies)) {

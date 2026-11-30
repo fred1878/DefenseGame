@@ -14,6 +14,8 @@
         "hitRangeWu": 40
       },
       "melee": {
+        "critChancePct": 10,
+        "critDamagePct": 50,
         "triggerRangeWu": 72,
         "rangeWu": 68,
         "meleeChaseStandoffWu": 5,
@@ -74,7 +76,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 10,
+        "critDamagePct": 50
       }
     },
     "weight": 110,
@@ -115,7 +119,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 10,
+        "critDamagePct": 50
       },
       "charger": {
         "chargeDamage": 30,
@@ -125,7 +131,9 @@
         "dashDurationMs": 1400,
         "dashSpeedMul": 3,
         "dashCooldownMs": 1800,
-        "dashOvershootRangeWu": 100
+        "dashOvershootRangeWu": 100,
+        "critChancePct": 0,
+        "critDamagePct": 0
       }
     },
     "weight": 130,
@@ -147,6 +155,8 @@
         "hitRangeWu": 44
       },
       "melee": {
+        "critChancePct": 20,
+        "critDamagePct": 50,
         "triggerRangeWu": 90,
         "rangeWu": 84,
         "meleeChaseStandoffWu": 5,
@@ -207,7 +217,9 @@
           "windupMul": 0.5,
           "activeMul": 0.5,
           "recoveryMul": 0.5
-        }
+        },
+        "critChancePct": 20,
+        "critDamagePct": 50
       }
     },
     "weight": 220,
@@ -248,7 +260,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 20,
+        "critDamagePct": 50
       }
     },
     "weight": 260,
@@ -270,6 +284,8 @@
         "hitRangeWu": 34
       },
       "arrowRain": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
         "damage": 4,
         "preferredRangeWu": 150,
         "attackTriggerRangeWu": 200,
@@ -324,7 +340,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       }
     },
     "weight": 85,
@@ -362,7 +380,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       }
     },
     "weight": 90,
@@ -384,6 +404,8 @@
         "hitRangeWu": 30
       },
       "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
         "triggerRangeWu": 60,
         "rangeWu": 53,
         "meleeChaseStandoffWu": 2,
@@ -444,7 +466,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       }
     },
     "weight": 70,
@@ -485,7 +509,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       }
     },
     "weight": 70,
@@ -507,6 +533,8 @@
         "hitRangeWu": 32
       },
       "stationaryRanged": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
         "damage": 10,
         "preferredRangeWu": 210,
         "attackTriggerRangeWu": 290,
@@ -557,7 +585,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0.2
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       }
     },
     "weight": 105,
@@ -593,7 +623,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0.2
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       }
     },
     "weight": 120,
@@ -615,6 +647,8 @@
         "hitRangeWu": 38
       },
       "javelineer": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
         "damage": 9,
         "minRangeWu": 80,
         "maxRangeWu": 289,
@@ -669,7 +703,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       }
     },
     "weight": 80,
@@ -707,7 +743,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       }
     },
     "weight": 85,
@@ -730,6 +768,8 @@
         "hitRangeWu": 48
       },
       "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
         "triggerRangeWu": 60,
         "rangeWu": 46,
         "meleeChaseStandoffWu": 2,
@@ -794,7 +834,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0.1
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       },
       "wallSiege": {
         "playerAggroRadiusWu": 90
@@ -839,7 +881,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0.1
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       },
       "wallSiege": {
         "playerAggroRadiusWu": 90
@@ -865,6 +909,8 @@
         "hitRangeWu": 55
       },
       "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
         "triggerRangeWu": 45,
         "rangeWu": 38,
         "meleeChaseStandoffWu": 3,
@@ -929,7 +975,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       },
       "wallSiege": {
         "playerAggroRadiusWu": 90
@@ -974,7 +1022,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       },
       "wallSiege": {
         "playerAggroRadiusWu": 90
@@ -999,6 +1049,8 @@
         "hitRangeWu": 38
       },
       "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
         "triggerRangeWu": 80,
         "rangeWu": 75,
         "meleeChaseStandoffWu": 2,
@@ -1021,6 +1073,8 @@
         }
       },
       "charger": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
         "chargeDamage": 22,
         "dashMinRangeWu": 120,
         "dashTriggerRangeWu": 260,
@@ -1069,7 +1123,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       },
       "charger": {
         "chargeDamage": 30,
@@ -1079,7 +1135,9 @@
         "dashDurationMs": 2000,
         "dashSpeedMul": 3.4,
         "dashCooldownMs": 2600,
-        "dashOvershootRangeWu": 100
+        "dashOvershootRangeWu": 100,
+        "critChancePct": 0,
+        "critDamagePct": 0
       }
     },
     "weight": 135,
@@ -1120,7 +1178,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       },
       "charger": {
         "chargeDamage": 42,
@@ -1130,7 +1190,9 @@
         "dashDurationMs": 2400,
         "dashSpeedMul": 3.6,
         "dashCooldownMs": 2300,
-        "dashOvershootRangeWu": 120
+        "dashOvershootRangeWu": 120,
+        "critChancePct": 0,
+        "critDamagePct": 0
       }
     },
     "weight": 160,
@@ -1152,6 +1214,8 @@
         "hitRangeWu": 34
       },
       "lobber": {
+        "critChancePct": 40,
+        "critDamagePct": 50,
         "damage": 10,
         "preferredRangeWu": 200,
         "attackTriggerRangeWu": 222,
@@ -1208,7 +1272,9 @@
           "activeMul": 0,
           "recoveryMul": 0
         },
-        "attackCreepSpeedMul": 0
+        "attackCreepSpeedMul": 0,
+        "critChancePct": 40,
+        "critDamagePct": 50
       }
     },
     "weight": 120,
@@ -1247,7 +1313,9 @@
           "activeMul": 0,
           "recoveryMul": 0
         },
-        "attackCreepSpeedMul": 0
+        "attackCreepSpeedMul": 0,
+        "critChancePct": 40,
+        "critDamagePct": 50
       }
     },
     "weight": 135,
@@ -1269,6 +1337,8 @@
         "hitRangeWu": 32
       },
       "melee": {
+        "critChancePct": 25,
+        "critDamagePct": 50,
         "triggerRangeWu": 84,
         "rangeWu": 76,
         "meleeChaseStandoffWu": 2,
@@ -1291,6 +1361,8 @@
         }
       },
       "stationaryRanged": {
+        "critChancePct": 25,
+        "critDamagePct": 50,
         "damage": 10,
         "preferredRangeWu": 180,
         "attackTriggerRangeWu": 220,
@@ -1352,7 +1424,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 25,
+        "critDamagePct": 50
       },
       "stationaryRanged": {
         "damage": 11,
@@ -1369,7 +1443,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 25,
+        "critDamagePct": 50
       },
       "hybrid": {
         "closeMeleeRadiusWu": 86,
@@ -1416,7 +1492,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 25,
+        "critDamagePct": 50
       },
       "stationaryRanged": {
         "damage": 13,
@@ -1433,7 +1511,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 25,
+        "critDamagePct": 50
       },
       "hybrid": {
         "closeMeleeRadiusWu": 88,
@@ -1461,6 +1541,8 @@
         "hitRangeWu": 34
       },
       "melee": {
+        "critChancePct": 0,
+        "critDamagePct": 0,
         "triggerRangeWu": 65,
         "rangeWu": 60,
         "meleeChaseStandoffWu": 2,
@@ -1531,7 +1613,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       },
       "ward": {
         "protectRadiusWu": 250,
@@ -1582,7 +1666,9 @@
           "windupMul": 0,
           "activeMul": 0,
           "recoveryMul": 0
-        }
+        },
+        "critChancePct": 0,
+        "critDamagePct": 0
       },
       "ward": {
         "protectRadiusWu": 270,

@@ -36,8 +36,10 @@ describe("inventoryView", () => {
     });
     expect(v.slots).toHaveLength(11);
     expect(v.slots.every((s) => s.tile === null && !s.selected)).toBe(true);
+    expect(v.slots.every((s) => s.info === null)).toBe(true);
     expect(v.tiles).toHaveLength(21);
     expect(v.tiles.every((t) => t.key === null)).toBe(true);
+    expect(v.tiles.every((t) => t.info === null)).toBe(true);
     expect(v.actions.map((a) => [a.id, a.enabled, a.label])).toEqual([
       ["equip", false, "Equip"],
       ["sell", false, "Sell"],
@@ -54,6 +56,9 @@ describe("inventoryView", () => {
     expect(v.sortLabel).toBe("Value");
     expect(v.tiles.filter((t) => t.key !== null)).toHaveLength(2);
     expect(v.tiles.find((t) => t.key === 5)?.selected).toBe(true);
+    expect(v.tiles.find((t) => t.key === 5)?.info?.title).toBe(
+      resolveItem(panelCatalog, sword)!.name,
+    );
     const price = resolveItem(panelCatalog, sword)!.price;
     expect(v.actions[1]!.label).toBe(
       `Sell · ${sellValue(price, panelLoot.sellBackPct)}g`,
@@ -80,6 +85,10 @@ describe("inventoryView", () => {
     expect(slot.selected).toBe(true);
     expect(slot.tile?.color).toBe(
       panelCatalog.rarities[legendary!.rarity].color,
+    );
+    expect(slot.info?.title).toBe(legendary!.name);
+    expect(slot.info?.sections[0]?.fields[2]?.value).toBe(
+      "Melee weapon (meleeWeapon)",
     );
     expect(v.actions[0]).toMatchObject({ id: "unequip", enabled: true });
     expect(v.detail?.compareTitle).toBe("If unequipped");
@@ -112,7 +121,7 @@ describe("inventoryView", () => {
       s,
       st({ view: "consumables", selectedConsumable: "minor_healing_potion" }),
     );
-    expect(v.tiles[0]).toMatchObject({ selected: true });
+    expect(v.tiles[0]).toMatchObject({ selected: true, info: null });
     expect(v.tiles[0]!.tile?.badge).toBe("×3");
     expect(v.detail?.name).toMatch(/Potion/);
     expect(v.detail?.rows).toEqual([]);

@@ -135,6 +135,13 @@ export const TOWN_ISO_BUILDING_TIERS: Readonly<
     { key: "weapon_stall", dx: 0, dy: 0, footprint: [2, 2] },
     { key: "general_store", dx: 0, dy: 0, footprint: [4, 5] },
   ],
+  // Placeholder tiers: a dedicated hall sprite needs a lit atlas repack, so the
+  // Traitwright borrows the notice board / book stall / general store frames.
+  town_special_traitwright_hall: [
+    { key: "notice_board", dx: 0, dy: 0, footprint: [1, 1] },
+    { key: "book_stall", dx: 0, dy: 0, footprint: [2, 2] },
+    { key: "general_store", dx: 0, dy: 0, footprint: [4, 5] },
+  ],
   town_special_plague_clinic: [
     { key: "tent", dx: 0, dy: 0, footprint: [2, 3] },
     { key: "witch_hut", dx: 0, dy: 0, footprint: [4, 4] },

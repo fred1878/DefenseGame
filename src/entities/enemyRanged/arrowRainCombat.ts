@@ -36,37 +36,13 @@ export function updateArrowRainCombat(
   );
   const inRange = dist <= tune.attackTriggerRangeWu && dist >= minVolleyRange;
 
-  if (c.phase === "idle" && c.cooldownMs <= 0 && inRange) {
-    c.phase = "windup";
-    c.phaseMs = 0;
-    c.hitThisSwing = false;
-    extra.tickAccumulatorMs = 0;
-    extra.ticksDealt = 0;
-    if (target.kind === "player" || target.kind === "wall") {
-      const jittered = jitterTelegraphCenter(target.x, target.y);
-      extra.zoneX = jittered.x;
-      extra.zoneY = jittered.y;
-      commitEnemyAttack(
-        c,
-        enemy.sprite.x,
-        enemy.sprite.y,
-        target,
-        extra.zoneX,
-        extra.zoneY,
-      );
-      destroyArrowRainTelegraph(extra.telegraph);
-      const zonePx = worldUnit(tune.zoneRadiusWu, enemy.sprite.scene.registry);
-      extra.telegraph = spawnArrowRainTelegraph(
-        enemy.sprite.scene,
-        extra.zoneX,
-        extra.zoneY,
-        tune.windupMs,
-        zonePx,
-      );
-    }
-  }
-
+  // Same registry scale for the whole frame: one lookup feeds the volley, the
+  // telegraph updates and the damage ticks.
   const zonePx = worldUnit(tune.zoneRadiusWu, enemy.sprite.scene.registry);
+
+  if (c.phase === "idle" && c.cooldownMs <= 0 && inRange) {
+    beginVolley(enemy, c, target, extra, tune, zonePx);
+  }
 
   if (c.phase === "windup" && extra.telegraph) {
     updateArrowRainTelegraph(extra.telegraph, deltaMs, false, zonePx);
@@ -93,26 +69,9 @@ export function updateArrowRainCombat(
       target.kind === "player" &&
       target.damageable.alive
     ) {
-      extra.tickAccumulatorMs += deltaMs;
-      while (
-        extra.tickAccumulatorMs >= tune.tickIntervalMs &&
-        extra.ticksDealt < tune.maxTicks
-      ) {
-        extra.tickAccumulatorMs -= tune.tickIntervalMs;
-        extra.ticksDealt += 1;
-        const inZone =
-          Phaser.Math.Distance.Between(
-            target.x,
-            target.y,
-            extra.zoneX,
-            extra.zoneY,
-          ) <=
-          zonePx + target.radius;
-        if (inZone) {
-          hitPlayer = true;
-          damage += tune.damage * tune.tickDamageScale;
-        }
-      }
+      const tick = tickZoneDamage(target, extra, tune, zonePx, deltaMs);
+      hitPlayer = tick.hitPlayer;
+      damage = tick.damage;
     } else if (c.attackTargetKind === "wall" && !c.hitThisSwing) {
       c.hitThisSwing = true;
       onWallHit?.();
@@ -124,5 +83,74 @@ export function updateArrowRainCombat(
     extra.telegraph = undefined;
   }
 
+  return { hitPlayer, damage };
+}
+
+/** Start the volley: reset the zone, lock the aim, spawn the telegraph. */
+function beginVolley(
+  enemy: EnemyInstance,
+  c: EnemyInstance["combat"],
+  target: EnemyAttackTarget,
+  extra: ArrowRainCombatState,
+  tune: NonNullable<EnemyInstance["combatTuning"]["arrowRain"]>,
+  zonePx: number,
+): void {
+  c.phase = "windup";
+  c.phaseMs = 0;
+  c.hitThisSwing = false;
+  extra.tickAccumulatorMs = 0;
+  extra.ticksDealt = 0;
+  if (target.kind !== "player" && target.kind !== "wall") return;
+  const jittered = jitterTelegraphCenter(target.x, target.y);
+  extra.zoneX = jittered.x;
+  extra.zoneY = jittered.y;
+  commitEnemyAttack(
+    c,
+    enemy.sprite.x,
+    enemy.sprite.y,
+    target,
+    extra.zoneX,
+    extra.zoneY,
+  );
+  destroyArrowRainTelegraph(extra.telegraph);
+  extra.telegraph = spawnArrowRainTelegraph(
+    enemy.sprite.scene,
+    extra.zoneX,
+    extra.zoneY,
+    tune.windupMs,
+    zonePx,
+  );
+}
+
+/** Damage ticks for one active frame; counts only ticks inside the zone. */
+function tickZoneDamage(
+  target: { x: number; y: number; radius: number },
+  extra: ArrowRainCombatState,
+  tune: NonNullable<EnemyInstance["combatTuning"]["arrowRain"]>,
+  zonePx: number,
+  deltaMs: number,
+): { hitPlayer: boolean; damage: number } {
+  extra.tickAccumulatorMs += deltaMs;
+  let hitPlayer = false;
+  let damage = 0;
+  while (
+    extra.tickAccumulatorMs >= tune.tickIntervalMs &&
+    extra.ticksDealt < tune.maxTicks
+  ) {
+    extra.tickAccumulatorMs -= tune.tickIntervalMs;
+    extra.ticksDealt += 1;
+    const inZone =
+      Phaser.Math.Distance.Between(
+        target.x,
+        target.y,
+        extra.zoneX,
+        extra.zoneY,
+      ) <=
+      zonePx + target.radius;
+    if (inZone) {
+      hitPlayer = true;
+      damage += tune.damage * tune.tickDamageScale;
+    }
+  }
   return { hitPlayer, damage };
 }

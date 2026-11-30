@@ -3,11 +3,14 @@ import { basePlayerTuning } from "../config/player";
 import { setSpellCatalog } from "../content/spells";
 import { gearFixture } from "../test/gearFixture";
 import {
+  activeAbilityLabel,
+  conditionLabel,
   diffGear,
+  displayItemLevel,
   equipDiff,
   gearSummaryLines,
-  itemDetailLines,
   itemTypeLabel,
+  mechanicCardLabel,
   mechanicLabel,
   modifierLabel,
   nightDropLines,
@@ -19,6 +22,7 @@ import {
 import { effectivePlayerTuning, gearStatsFor, resolveItem } from "./itemStats";
 import type {
   ActiveAbilityDef,
+  AffixCondition,
   GearMechanic,
   ItemInstance,
   SaveGear,
@@ -89,7 +93,7 @@ describe("gearText labels", () => {
         dps: 1.25,
         ms: 500,
       }),
-    ).toBe("5% on hit: Frost DoT 1.3/s for 0.5s");
+    ).toBe("5% on hit: Frost DoT 1.25/s for 0.5s");
     expect(
       procLabel({ kind: "slow", chancePct: 10, slowPct: 30, ms: 1000 }),
     ).toBe("10% on hit: Slow 30% for 1s");
@@ -117,35 +121,29 @@ describe("gearText labels", () => {
     expect(itemTypeLabel("hands")).toBe("Gloves");
   });
 
-  it("describes weapons, armour and uniques", () => {
+  it("describes weapons and uniques", () => {
     const blade = resolveItem(catalog, inst(1, "blade"))!;
     expect(weaponLine(blade)).toBe(
       "Sword · 20 dmg · 0.4s swing · reach 100 · 90° arc",
     );
     const bow = resolveItem(catalog, inst(2, "bow"))!;
-    expect(weaponLine(bow)).toBe("Bow · 10 dmg · 0.5s shot · range 400");
+    expect(weaponLine(bow)).toBe("Bow · 10 dmg · 0.45s shot · range 400");
     const cap = resolveItem(
       catalog,
       inst(3, "cap", { affixes: [{ id: "of_burning", value: 4 }] }),
     )!;
     expect(weaponLine(cap)).toBeNull();
-    expect(itemDetailLines(cap)).toEqual([
-      "Common Helm · item level 1",
-      "+10 Armour",
-      "+5 Max HP",
-      "100% on hit: Burn 4/s for 1s",
-    ]);
+    // A unique keeps its authored gate rather than the level it rolled at.
     const brand = resolveItem(
       catalog,
       inst(4, "blade", {
         rarity: "legendary",
         uniqueId: "flamebrand",
-        itemLevel: 6,
+        itemLevel: 11,
       }),
     )!;
-    const lines = itemDetailLines(brand);
-    expect(lines[0]).toBe("Legendary Melee weapon · item level 6");
-    expect(lines.at(-1)).toBe("“Hot.”");
+    expect(displayItemLevel(brand)).toBe(6);
+    expect(brand.unique?.note).toBe("Hot.");
   });
 
   it("summarises gear totals", () => {
@@ -165,7 +163,7 @@ describe("gearText labels", () => {
     const stats = gearStatsFor(catalog, gear);
     const tuning = effectivePlayerTuning(basePlayerTuning(), stats);
     const lines = gearSummaryLines(catalog, stats, tuning);
-    expect(lines[0]).toContain("Armour 10 (−14% dmg)");
+    expect(lines[0]).toContain("Armour 10 (−14.29% dmg)");
     expect(lines[2]).toBe(
       "Spell power +10% · Lifesteal 50% · 1 on-hit effects",
     );
@@ -226,6 +224,88 @@ describe("gearText labels", () => {
         durationMs: 3000,
       }),
     ).toBe("On melee hit: +4% attack speed, 5 stacks, 3s");
+  });
+
+  it("reads conditional mechanics in both long and card wording", () => {
+    const conditions: [AffixCondition, string][] = [
+      [{ kind: "belowHpPct", pct: 30 }, "while below 30% HP"],
+      [{ kind: "aboveHpPct", pct: 70 }, "while above 70% HP"],
+      [{ kind: "targetBelowHpPct", pct: 25 }, "against enemies below 25% HP"],
+      [{ kind: "nearWall" }, "while near the wall"],
+      [{ kind: "awayFromWall" }, "away from the wall"],
+    ];
+    for (const [condition, text] of conditions) {
+      const mechanic: GearMechanic = {
+        kind: "conditionDamage",
+        damagePct: 12,
+        condition,
+      };
+      expect(mechanicLabel(mechanic)).toBe(`+12% damage ${text}`);
+      expect(mechanicCardLabel(mechanic)).toBe(`+12% damage ${text}`);
+    }
+
+    expect(mechanicLabel({ kind: "killHeal", healPct: 8 })).toBe(
+      "On kill: heal 8% HP",
+    );
+    expect(mechanicLabel({ kind: "killRefund", ms: 1500 })).toBe(
+      "On kill: 1.5s off active cooldowns",
+    );
+    expect(mechanicCardLabel({ kind: "thorns", flat: 6 })).toBe("6 dmg back");
+    expect(mechanicCardLabel({ kind: "aegis", cooldownMs: 8000 })).toBe(
+      "Ignore 1 hit",
+    );
+    expect(
+      mechanicCardLabel({ kind: "aegis", cooldownMs: 8000, charges: 3 }),
+    ).toBe("Ignore 3 hits");
+    expect(
+      mechanicCardLabel({ kind: "spellEcho", chancePct: 25, powerPct: 50 }),
+    ).toBe("25% casts repeat");
+    expect(
+      mechanicCardLabel({ kind: "execute", belowPct: 30, bonusPct: 20 }),
+    ).toBe("+20% below 30% HP");
+    expect(
+      mechanicCardLabel({
+        kind: "momentum",
+        perStackPct: 5,
+        maxStacks: 3,
+        durationMs: 4000,
+      }),
+    ).toBe("+5% atk speed on kill");
+    expect(
+      mechanicCardLabel({ kind: "wallbond", rangeWu: 120, damagePct: 10 }),
+    ).toBe("+10% near the wall");
+    expect(
+      mechanicCardLabel({
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 4,
+        maxStacks: 5,
+        durationMs: 3000,
+      }),
+    ).toBe("+4% atk speed on melee hit");
+    expect(mechanicCardLabel({ kind: "killHeal", healPct: 8 })).toBe(
+      "8% HP on kill",
+    );
+    expect(mechanicCardLabel({ kind: "killRefund", ms: 1500 })).toBe(
+      "1.5s off cooldowns on kill",
+    );
+  });
+
+  it("writes the active ability line", () => {
+    const rally: ActiveAbilityDef = {
+      id: "rally",
+      name: "Rally",
+      cooldownMs: 8000,
+      effect: {
+        kind: "rally",
+        healPct: 25,
+        attackSpeedPct: 20,
+        durationMs: 4000,
+      },
+    };
+    expect(activeAbilityLabel(rally)).toBe(
+      "Rally (tap): +25% HP, +20% attack speed for 4s · 8s cooldown",
+    );
   });
 
   it("lists gear effects and a ready active ability in the summary", () => {
@@ -347,5 +427,21 @@ describe("nightDropLines", () => {
       "…and 1 more",
       "Bag full — extra loot sold for 7g",
     ]);
+  });
+});
+
+describe("conditionLabel", () => {
+  it("reads every affix condition as item-line text", () => {
+    expect(conditionLabel({ kind: "belowHpPct", pct: 30 })).toBe(
+      "while below 30% HP",
+    );
+    expect(conditionLabel({ kind: "aboveHpPct", pct: 80.555 })).toBe(
+      "while above 80.56% HP",
+    );
+    expect(conditionLabel({ kind: "targetBelowHpPct", pct: 25 })).toBe(
+      "against enemies below 25% HP",
+    );
+    expect(conditionLabel({ kind: "nearWall" })).toBe("while near the wall");
+    expect(conditionLabel({ kind: "awayFromWall" })).toBe("away from the wall");
   });
 });

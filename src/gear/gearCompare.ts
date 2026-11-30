@@ -42,19 +42,19 @@ const MEASURES: Measure[] = [
   {
     label: "Damage reduction",
     value: ({ catalog, s }) => armourReduction(catalog, s.flat.armour) * 100,
-    digits: 1,
+    digits: 2,
     suffix: "%",
   },
   {
     label: "Melee DPS",
     value: ({ t }) => perSecond(t.meleeDamage, swingS(t)),
-    digits: 1,
+    digits: 2,
   },
   { label: "Melee hit", value: ({ t }) => t.meleeDamage },
   {
     label: "Ranged DPS",
     value: ({ t }) => perSecond(t.rangedDamage, shotS(t)),
-    digits: 1,
+    digits: 2,
   },
   { label: "Ranged hit", value: ({ t }) => t.rangedDamage },
   { label: "Melee reach", value: ({ t }) => t.meleeStrikeRangeWu },
@@ -62,18 +62,25 @@ const MEASURES: Measure[] = [
   {
     label: "Attack speed",
     value: ({ s }) => s.flat.attackSpeedPct,
+    digits: 2,
     suffix: "%",
   },
-  { label: "Move speed", value: ({ s }) => s.flat.moveSpeedPct, suffix: "%" },
+  {
+    label: "Move speed",
+    value: ({ s }) => s.flat.moveSpeedPct,
+    digits: 2,
+    suffix: "%",
+  },
   {
     label: "Spell power",
     value: ({ s }) => s.flat.spellPowerPct,
+    digits: 2,
     suffix: "%",
   },
   {
     label: "Lifesteal",
     value: ({ s }) => s.flat.lifestealPct,
-    digits: 1,
+    digits: 2,
     suffix: "%",
   },
   { label: "On-hit effects", value: ({ s }) => s.procs.length },
@@ -81,10 +88,11 @@ const MEASURES: Measure[] = [
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** Rounded number with trailing zeros dropped (6.37, 6, 0.25). */
 function fmt(v: number, digits = 0, suffix = ""): string {
   const f = 10 ** digits;
   const r = Math.round(v * f) / f;
-  return `${digits ? r.toFixed(digits) : String(r)}${suffix}`;
+  return `${Object.is(r, -0) ? 0 : r}${suffix}`;
 }
 
 function row(
@@ -119,7 +127,7 @@ function keyedRows(
   return keys
     .sort()
     .map((k) =>
-      row(label(k), before[k] ?? 0, after[k] ?? 0, 0, "%", lowerIsBetter),
+      row(label(k), before[k] ?? 0, after[k] ?? 0, 2, "%", lowerIsBetter),
     )
     .filter((r): r is CompareRow => r !== null);
 }

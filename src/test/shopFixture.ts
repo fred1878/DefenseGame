@@ -14,7 +14,7 @@ import { gearFixtureRaw } from "./gearFixture";
 import { shopConsumablesRaw, shopLootRaw } from "./shopConfigFixture";
 
 /** Trader / blacksmith rules: three upgrade levels each, fixture-only numbers. */
-function shopShopsRaw(): Record<string, unknown> {
+export function shopShopsRaw(): Record<string, unknown> {
   return {
     trader: {
       title: "Test Trader",

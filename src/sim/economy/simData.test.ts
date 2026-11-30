@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getGearCatalog } from "../../gear/gearCatalog";
 import { getLootConfig } from "../../gear/loot";
+import { gearFixtureRaw } from "../../test/gearFixture";
+import { shopShopsRaw } from "../../test/shopFixture";
 import {
   applyOverridesObject,
   applySetOverride,
@@ -9,26 +11,64 @@ import {
   loadSimData,
   parseOverrideValue,
   waveDifficulties,
+  type SimRawData,
 } from "./simData";
 
+const FIXTURE_LOOT = {
+  inventoryCapacity: 12,
+  sellBackPct: 40,
+  lostNightGoldPct: 20,
+  tables: {
+    nightWon: {
+      minRolls: 1,
+      maxRolls: 4,
+      rollWeights: [4, 3, 2, 1],
+      minItemLevelOffset: 0,
+      maxItemLevelOffset: 1,
+      rarityByLevel: [{ fromLevel: 1, weights: { common: 1 } }],
+    },
+  },
+};
+
+const FIXTURE_WAVES = {
+  "1": { rewardGold: 10, groups: [] },
+  "2": { rewardGold: 20, groups: [] },
+};
+
+const FIXTURE_BUILDINGS = {
+  wall: { maxLevel: 3, costByLevel: [10, 20, 30], effect: "wallHpMax" },
+};
+
+/** Raw files for the loader tests; asserted values are all fixture-owned. */
+function fixtureRaw(): SimRawData {
+  const raw = defaultRawData();
+  raw.items = gearFixtureRaw();
+  raw.loot = structuredClone(FIXTURE_LOOT);
+  raw.shops = shopShopsRaw();
+  raw.waves = structuredClone(FIXTURE_WAVES);
+  raw.enemies = {};
+  raw.buildings = structuredClone(FIXTURE_BUILDINGS);
+  return raw;
+}
+
 describe("simData", () => {
-  it("loads the shipped data and installs it as the active config", () => {
-    const data = loadSimData(defaultRawData());
-    expect(data.nights.length).toBeGreaterThanOrEqual(10);
-    expect(data.nights[0]!.night).toBe(1);
-    expect(data.nights[0]!.rewardGold).toBeGreaterThan(0);
+  it("loads the fixture data and installs it as the active config", () => {
+    const data = loadSimData(fixtureRaw());
+    expect(data.nights.map((n) => n.night)).toEqual([1, 2]);
+    expect(data.nights[0]!.rewardGold).toBe(FIXTURE_WAVES["1"].rewardGold);
     expect(getGearCatalog()).toBe(data.catalog);
     expect(getLootConfig()).toBe(data.loot);
-    expect(data.buildings.wall?.maxLevel).toBeGreaterThan(0);
+    expect(data.buildings.wall?.maxLevel).toBe(FIXTURE_BUILDINGS.wall.maxLevel);
   });
 
   it("returns independent copies of the raw files", () => {
-    const a = defaultRawData();
-    applySetOverride(a, "loot.inventoryCapacity=3");
+    const capacity = (fixtureRaw().loot as { inventoryCapacity: number })
+      .inventoryCapacity;
+    const a = fixtureRaw();
+    applySetOverride(a, `loot.inventoryCapacity=${capacity + 1}`);
     expect(
-      (defaultRawData().loot as { inventoryCapacity: number })
-        .inventoryCapacity,
-    ).not.toBe(3);
+      (fixtureRaw().loot as { inventoryCapacity: number }).inventoryCapacity,
+    ).toBe(capacity);
   });
 
   it("parses override values as JSON when possible", () => {
@@ -39,7 +79,7 @@ describe("simData", () => {
   });
 
   it("applies --set paths including array indices", () => {
-    const raw = defaultRawData();
+    const raw = fixtureRaw();
     applySetOverride(raw, "loot.tables.nightWon.maxRolls=4");
     applySetOverride(raw, "loot.tables.nightWon.rollWeights=[4,3,2,1]");
     applySetOverride(raw, "shops.trader.consumables.0.qty = 9");
@@ -70,7 +110,7 @@ describe("simData", () => {
       d: [2],
       e: 1,
     });
-    const raw = defaultRawData();
+    const raw = fixtureRaw();
     applyOverridesObject(raw, { loot: { sellBackPct: 25 } });
     expect(loadSimData(raw).loot.sellBackPct).toBe(25);
     expect(() => applyOverridesObject(raw, [])).toThrow(/JSON object/);

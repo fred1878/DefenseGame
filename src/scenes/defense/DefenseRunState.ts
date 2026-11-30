@@ -113,6 +113,8 @@ export class DefenseRunState
 
   // Run mode / outcome.
   rewardGold = 0;
+  /** Jackpot gold banked by won coin flips; paid only if the night is won. */
+  jackpotGold = 0;
   spawnPlanComplete = false;
   nightEnded = false;
   /** Beat before the end screen, so the deciding moment is visible. */

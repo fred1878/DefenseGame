@@ -12,7 +12,7 @@ import {
   openModalPanel,
   type ModalInputLease,
 } from "../../input/modalBackdrop";
-import { DG_ICON_TINT, DG_THEME, hexToInt } from "../theme/dgTheme";
+import { DG_THEME } from "../theme/dgTheme";
 import {
   DgKit,
   fitText,
@@ -24,7 +24,9 @@ import {
   type Tap,
   type Tile,
 } from "./dgPanelKit";
-import type { ActionView, DetailView, ShopCardView } from "./shopPanelView";
+import type { ActionView, ShopCardView } from "./shopPanelView";
+
+export { createDetailBox, type DetailBox } from "./gearPanelDetail";
 
 export type OverlayRoot = {
   root: Phaser.GameObjects.Container;
@@ -70,6 +72,8 @@ export type Card = {
   statLine: StatLine;
   lock: Phaser.GameObjects.Image | null;
   tap: Tap | null;
+  /** Opens the expanded info card; null when the card has no item info. */
+  infoTap: Tap | null;
   key: number | null;
   show(view: ShopCardView | null): void;
 };
@@ -82,6 +86,7 @@ export function createCard(
   x: number,
   y: number,
   onTap: ((card: Card) => void) | null,
+  onInfo: ((view: ShopCardView) => void) | null = null,
 ): Card {
   const box = kit.box(x, y, CARD_W, CARD_H, {
     fill: DG_THEME.bgRaised,
@@ -111,6 +116,25 @@ export function createCard(
   });
   /** Stat line: runs grow to fit the item, so no stat is dropped by a pool. */
   const stats = statLine(kit);
+  // Expanded-info button: bottom-right corner, above the card's own tap target.
+  const infoBox = kit.box(x + CARD_W - 26, y + CARD_H - 26, 18, 18, {
+    fill: DG_THEME.bgSlot,
+    stroke: DG_THEME.borderSteel,
+    strokeWidth: 1,
+    radius: 9,
+  });
+  const infoGlyph = kit.text(x + CARD_W - 17, y + CARD_H - 16, "i", {
+    size: 11,
+    title: true,
+    bold: true,
+    color: DG_THEME.accentGold,
+    originX: 0.5,
+    originY: 0.5,
+  });
+  infoBox.g.setVisible(false);
+  infoGlyph.setVisible(false);
+  let current: ShopCardView | null = null;
+  let infoTap: Tap | null = null;
   const card: Card = {
     box,
     tile,
@@ -121,15 +145,21 @@ export function createCard(
     statLine: stats,
     lock,
     tap: null,
+    infoTap: null,
     key: null,
     show: (v) => {
       const on = v !== null;
+      current = v;
       card.key = v?.key ?? null;
       for (const go of [box.g, name, price, coin, meta]) go?.setVisible(on);
       stats.hide();
       tile.setVisible(on);
       lock?.setVisible(on && !!v?.locked);
       card.tap?.setEnabled(on && !v?.locked);
+      const showInfo = on && !!v?.info && !!onInfo;
+      infoBox.g.setVisible(showInfo);
+      infoGlyph.setVisible(showInfo);
+      infoTap?.setEnabled(showInfo);
       if (!v) return;
       box.paint(
         v.selected
@@ -164,279 +194,22 @@ export function createCard(
         v.statParts ?? [{ text: v.stat }],
         x + 72,
         y + 48,
-        x + CARD_W - 10,
+        x + CARD_W - (showInfo ? 32 : 10),
         DG_THEME.textSecondary,
       );
     },
   };
+  if (onInfo) {
+    infoTap = kit.tap(x + CARD_W - 28, y + CARD_H - 28, 22, 22, (event) => {
+      // Sits inside the card's own tap: only one of them should act.
+      event?.stopPropagation?.();
+      if (current?.info) onInfo(current);
+    });
+    card.infoTap = infoTap;
+  }
   if (onTap) card.tap = kit.tap(x, y, CARD_W, CARD_H, () => onTap(card));
   card.show(null);
   return card;
-}
-
-const DETAIL_LINES = 6;
-const DETAIL_ROWS = 8;
-const DETAIL_PILLS = 6;
-
-export type DetailBox = {
-  show(d: DetailView | null, hint: string): void;
-};
-
-/**
- * Detail + compare box (`top`..`bottom`): tile, name, subline, stat lines,
- * then "COMPARED WITH EQUIPPED" rows; flows top-down and drops what doesn't fit.
- */
-export function createDetailBox(
-  kit: DgKit,
-  top: number,
-  bottom: number,
-): DetailBox {
-  const panel = kit.box(16, top, 508, bottom - top, {
-    fill: DG_THEME.bgPanel,
-    stroke: DG_THEME.accentGold,
-    strokeWidth: 1.5,
-    radius: 14,
-    frame: "dark",
-  });
-  const tile = kit.tile(32, top + 16, 60, null);
-  const name = kit.text(106, top + 15, "", { size: 24, title: true });
-  const subline = kit.text(106, top + 46, "", {
-    size: 12,
-    color: DG_THEME.textSecondary,
-  });
-  const lines = Array.from({ length: DETAIL_LINES }, () => ({
-    icon: kit.icon(42, 0, "star", 16),
-    /** Line runs: prefix, rolled value (band colour), suffix. */
-    runs: Array.from({ length: 3 }, () =>
-      kit.text(52, 0, "", { size: 14, originY: 0.5 }),
-    ),
-    tag: kit.text(508, 0, "", {
-      size: 12,
-      color: DG_THEME.textSecondary,
-      originX: 1,
-      originY: 0.5,
-    }),
-  }));
-  const pillSlots = Array.from({ length: DETAIL_PILLS }, () => ({
-    bg: kit.box(0, 0, 80, 24, {
-      fill: DG_THEME.bgRaised,
-      stroke: DG_THEME.borderIron,
-      strokeWidth: 1,
-      radius: 10,
-      frame: "plate",
-    }),
-    icon: kit.icon(0, 0, "star", 14),
-    text: kit.text(0, 0, "", { size: 12, bold: true, originY: 0.5 }),
-  }));
-  const info = kit.text(32, 0, "", {
-    size: 13,
-    color: DG_THEME.textSecondary,
-    wrap: 476,
-    lineSpacing: 4,
-  });
-  const divider = kit.box(32, 0, 476, 1, {
-    fill: DG_THEME.borderIron,
-    radius: 0,
-  });
-  const cmpTitle = kit
-    .text(32, 0, "", {
-      size: 12,
-      bold: true,
-      color: DG_THEME.accentGold,
-      originY: 0.5,
-    })
-    .setLetterSpacing(1.5);
-  const against = kit.text(508, 0, "", {
-    size: 12,
-    originX: 1,
-    originY: 0.5,
-  });
-  const rows = Array.from({ length: DETAIL_ROWS }, () => ({
-    label: kit.text(32, 0, "", {
-      size: 14,
-      color: DG_THEME.textSecondary,
-      originY: 0.5,
-    }),
-    from: kit.text(370, 0, "", {
-      size: 14,
-      color: DG_THEME.textMuted,
-      originX: 1,
-      originY: 0.5,
-    }),
-    to: kit.text(438, 0, "", {
-      size: 14,
-      bold: true,
-      originX: 1,
-      originY: 0.5,
-    }),
-    delta: kit.text(508, 0, "", {
-      size: 13,
-      bold: true,
-      originX: 1,
-      originY: 0.5,
-    }),
-  }));
-  const hideAll = () => {
-    for (const p of pillSlots) {
-      p.bg.g.setVisible(false);
-      p.icon?.setVisible(false);
-      p.text.setVisible(false);
-    }
-    for (const l of lines) {
-      l.icon?.setVisible(false);
-      for (const t of l.runs) t.setVisible(false);
-      l.tag.setVisible(false);
-    }
-    for (const r of rows) {
-      for (const t of [r.label, r.from, r.to, r.delta]) t.setVisible(false);
-    }
-    divider.g.setVisible(false);
-    cmpTitle.setVisible(false);
-    against.setVisible(false);
-    info.setVisible(false);
-  };
-  return {
-    show: (d, hint) => {
-      hideAll();
-      tile.setVisible(!!d?.tile);
-      if (d?.tile) tile.show(d.tile);
-      const textX = d?.tile ? 106 : 32;
-      name.setPosition(textX, top + 16);
-      subline.setPosition(textX, top + 46);
-      if (!d) {
-        name.setText("");
-        fitText(subline, hint, 476);
-        return;
-      }
-      panel.paint({
-        fill: DG_THEME.bgPanel,
-        stroke: d.borderColor ?? DG_THEME.accentGold,
-        strokeWidth: 1.5,
-        radius: 14,
-        frame: "dark",
-      });
-      name.setColor(d.nameColor);
-      setTextGlow(name, d.nameColor, !!d.glow);
-      fitText(name, d.name, 508 - textX - 16);
-      fitText(subline, d.subline, 508 - textX - 16);
-      let y = top + (d.tile ? 68 : 52);
-      const limit = bottom - 14;
-      const pills = d.pills ?? [];
-      if (pills.length) {
-        let px = textX;
-        let pillRowY = y;
-        for (let i = 0; i < Math.min(pills.length, DETAIL_PILLS); i++) {
-          const pill = pills[i]!;
-          const slot = pillSlots[i]!;
-          const labelW = Math.min(132, Math.max(64, pill.text.length * 7 + 36));
-          if (px + labelW > 508 && px > textX) {
-            px = textX;
-            pillRowY += 28;
-          }
-          if (pillRowY + 14 > limit) break;
-          slot.bg.move(px, pillRowY - 12, labelW, 24);
-          slot.bg.g.setVisible(true);
-          slot.icon?.setPosition(px + 14, pillRowY).setVisible(true);
-          kit.setIcon(slot.icon, pill.icon, 14);
-          slot.icon?.setTint(hexToInt(DG_ICON_TINT));
-          slot.text
-            .setPosition(px + 26, pillRowY)
-            .setText(pill.text)
-            .setColor(DG_THEME.textPrimary)
-            .setVisible(true);
-          fitText(slot.text, pill.text, labelW - 30);
-          px += labelW + 8;
-        }
-        y = pillRowY + 22;
-      } else if (d.tile) {
-        y = top + 90;
-      } else {
-        y = top + 74;
-      }
-      d.lines.slice(0, DETAIL_LINES).forEach((line, i) => {
-        if (y + 10 > limit) return;
-        const l = lines[i]!;
-        l.icon?.setPosition(32, y).setVisible(true);
-        kit.setIcon(l.icon, line.icon, 16);
-        l.icon?.setTint(hexToInt(line.iconColor));
-        const right = 52 + (line.tag ? 290 : 380);
-        const style = line.tag ? "bold" : "normal";
-        const runs = line.segments ?? [{ text: line.text }];
-        let px = 52;
-        for (let ri = 0; ri < runs.length && ri < l.runs.length; ri++) {
-          const seg = runs[ri]!;
-          const t = l.runs[ri]!;
-          if (px >= right) break;
-          t.setPosition(px, y)
-            .setColor(
-              seg.value
-                ? (line.valueColor ?? DG_THEME.textPrimary)
-                : DG_THEME.textPrimary,
-            )
-            .setFontStyle(style)
-            .setVisible(true);
-          fitText(t, seg.text, right - px);
-          px += t.width || 0;
-          // A trimmed run ends in "…", so nothing after it can fit either.
-          if (t.text !== seg.text) break;
-        }
-        l.tag.setPosition(508, y).setText(line.tag).setVisible(!!line.tag);
-        y += 22;
-      });
-      if (d.info.length) {
-        info
-          .setPosition(32, y - 6)
-          .setText(d.info.join("\n"))
-          .setVisible(true);
-        y += (info.height || d.info.length * 20) + 4;
-      }
-      if (!d.compareTitle || y + 40 > limit) return;
-      y += 4;
-      divider.move(32, y, 476, 1);
-      divider.g.setVisible(true);
-      y += 16;
-      cmpTitle
-        .setPosition(32, y)
-        .setText(d.compareTitle.toUpperCase())
-        .setVisible(true);
-      against.setPosition(508, y).setColor(d.againstColor).setVisible(true);
-      fitText(against, d.against, 260);
-      y += 22;
-      if (d.rows.length === 0) {
-        const r = rows[0]!;
-        r.label.setPosition(32, y).setText("No stat change").setVisible(true);
-        return;
-      }
-      // Keep the last row (gold after) when the list is trimmed.
-      const fit = Math.max(
-        1,
-        Math.min(DETAIL_ROWS, Math.floor((limit - y + 12) / 20)),
-      );
-      const shown =
-        d.rows.length > fit
-          ? [...d.rows.slice(0, fit - 1), d.rows[d.rows.length - 1]!]
-          : d.rows;
-      shown.forEach((row, i) => {
-        const r = rows[i]!;
-        const color = row.better
-          ? DG_THEME.statePositive
-          : DG_THEME.stateNegative;
-        r.label.setPosition(32, y).setText(row.label).setVisible(true);
-        r.from.setPosition(372, y).setText(`${row.from} →`).setVisible(true);
-        r.to
-          .setPosition(440, y)
-          .setText(row.to)
-          .setColor(color)
-          .setVisible(true);
-        r.delta
-          .setPosition(508, y)
-          .setText(row.delta)
-          .setColor(color)
-          .setVisible(true);
-        y += 22;
-      });
-    },
-  };
 }
 
 export type ActionBar = {

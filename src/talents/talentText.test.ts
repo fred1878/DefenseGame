@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { talentFixture } from "../test/talentFixture";
-import { findTalent } from "./talentLogic";
+import { findTalent, type TalentLocation } from "./talentLogic";
 import {
   abilityLine,
   attunementLabel,
@@ -35,6 +35,25 @@ describe("talentText", () => {
       "−6% Spell cooldowns",
     );
     expect(nodeEffectLines(loc("b2"))).toEqual([]);
+  });
+
+  it("shows Lucky 7's bonus at the saved rank", () => {
+    const lucky: TalentLocation = {
+      ...loc("a1"),
+      node: {
+        ...loc("a1").node,
+        perRank: {
+          modifiers: [],
+          procs: [],
+          abilities: [
+            { kind: "luckySeven", every: 7, pctByRank: [50, 100, 777] },
+          ],
+        },
+      },
+    };
+    expect(nodeEffectLines(lucky)[0]).toContain("+50%");
+    expect(nodeEffectLines(lucky, 2)[0]).toContain("+100%");
+    expect(nodeEffectLines(lucky, 3)[0]).toContain("+777%");
   });
 
   it("describes runtime behaviours", () => {

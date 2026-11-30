@@ -6,8 +6,10 @@ import { worldDisplayPx } from "../config/worldScale";
 import type { Damageable, DamageFlavor } from "../combat/rules/DamageSystem";
 import {
   applyDamage,
+  applyKitDamage,
   STRUCTURE_DAMAGE_SOURCE,
 } from "../combat/rules/DamageSystem";
+import type { EnemyCritStats } from "../core/enemyTuning";
 import { segmentFirstCircleHitT } from "../combat/rules/Hitbox";
 import { applyKnockbackFrom } from "../combat/rules/Knockback";
 import {
@@ -56,6 +58,8 @@ export type PlayerProjectile = {
   pendingDetonation?: ProjectileDetonation;
   /** Owning enemy when spawned from `DefenseEnemyTick`. */
   sourceEnemyId?: string;
+  /** Crit stats of the enemy kit that fired it; player shots leave it unset. */
+  attackerCrit?: EnemyCritStats;
   /** Owning Fortify turret (uid): damage source "structure", no on-hit procs. */
   sourceStructureId?: string;
   /** Ice Effect 01 travel overlay for `ice_bolt`. */
@@ -77,6 +81,8 @@ export type ProjectileDetonation = {
   radiusWu: number;
   damage: number;
   flavor: DamageFlavor;
+  /** Carried from the shot so the blast can crit like a direct hit. */
+  attackerCrit?: EnemyCritStats;
 };
 
 /** MobileRPG atlas projectile slices only (never `fx_fire_bolt`). */
@@ -194,74 +200,15 @@ export function updateProjectile(
 
   aimProjectileSprite(projectile.sprite, projectile.sprite.texture.key);
 
-  let firstT: number | null = null;
-  let firstTarget: (typeof enemies)[number] | undefined;
-
-  const skipIds = projectile.damagedEnemyIds;
-  for (const e of enemies) {
-    if (!e.damageable.alive) continue;
-    if (skipIds?.has(e.id)) continue;
-    const hitR =
-      e.radius + tuning("gameplay").combat.playerProjectileHitSlackPx;
-    const t = segmentFirstCircleHitT(x0, y0, x1, y1, e.x, e.y, hitR);
-    if (t === null) continue;
-    if (firstT === null || t < firstT) {
-      firstT = t;
-      firstTarget = e;
-    }
-  }
-
-  if (firstTarget && firstT !== null) {
+  const seg = { x0, y0, x1, y1 };
+  const hit = findFirstHit(enemies, seg, projectile.damagedEnemyIds);
+  if (hit) {
+    const hitEnemyId = hitProjectileTarget(projectile, hit, seg, knockback);
     const behavior = projectile.spellBehavior ?? "default";
-    const damaged = projectile.damagedEnemyIds ?? new Set<string>();
-    let hitEnemyId: string | undefined;
-    if (!damaged.has(firstTarget.id)) {
-      damaged.add(firstTarget.id);
-      hitEnemyId = firstTarget.id;
-      applyDamage(
-        firstTarget.damageable,
-        projectile.damage,
-        projectile.damageFlavor,
-        projectile.sourceStructureId
-          ? STRUCTURE_DAMAGE_SOURCE
-          : (projectile.spellId ?? "ranged"),
-      );
-      if (behavior !== "aoe_on_hit") {
-        // Push away from where the projectile struck, not from where it ended
-        // the step (a fast shot can overshoot the target within one frame).
-        applyEnemyKnockbackFrom(
-          firstTarget.enemy,
-          x0 + (x1 - x0) * firstT,
-          y0 + (y1 - y0) * firstT,
-          knockback,
-        );
-      }
-    }
-    projectile.damagedEnemyIds = damaged;
     if (behavior === "pierce") {
-      if (projectile.pierceRemaining !== undefined) {
-        if (projectile.pierceRemaining <= 0) {
-          despawnProjectileSprite(projectile.sprite);
-          return { alive: false, hitEnemyId };
-        }
-        projectile.pierceRemaining -= 1;
-      }
-      projectile.prevX = x1;
-      projectile.prevY = y1;
-      return { alive: true, hitEnemyId };
+      return pierceProjectile(projectile, hitEnemyId, x1, y1);
     }
-    if (behavior === "aoe_on_hit" && projectile.blastRadiusWu) {
-      const detonation: ProjectileDetonation = {
-        x: projectile.sprite.x,
-        y: projectile.sprite.y,
-        radiusWu: projectile.blastRadiusWu,
-        damage: projectile.damage,
-        flavor: projectile.damageFlavor,
-      };
-      projectile.pendingDetonation = detonation;
-      despawnProjectileSprite(projectile.sprite);
-      return { alive: false, hitEnemyId };
-    }
+    if (behavior === "aoe_on_hit") detonateProjectile(projectile);
     despawnProjectileSprite(projectile.sprite);
     return { alive: false, hitEnemyId };
   }
@@ -273,21 +220,118 @@ export function updateProjectile(
   projectile.prevY = y1;
 
   if (projectile.traveled >= projectile.maxTravel) {
-    if (projectile.spellBehavior === "aoe_on_hit" && projectile.blastRadiusWu) {
-      const detonation: ProjectileDetonation = {
-        x: projectile.sprite.x,
-        y: projectile.sprite.y,
-        radiusWu: projectile.blastRadiusWu,
-        damage: projectile.damage,
-        flavor: projectile.damageFlavor,
-      };
-      projectile.pendingDetonation = detonation;
+    if (projectile.spellBehavior === "aoe_on_hit") {
+      detonateProjectile(projectile);
     }
     despawnProjectileSprite(projectile.sprite);
     return { alive: false };
   }
 
   return { alive: true };
+}
+
+type ProjectileTarget = {
+  id: string;
+  x: number;
+  y: number;
+  radius: number;
+  damageable: Damageable;
+  sprite: Phaser.Physics.Arcade.Sprite;
+  enemy: EnemyKnockbackCarrier;
+};
+
+type ProjectileSegment = { x0: number; y0: number; x1: number; y1: number };
+
+/** First enemy the step's segment touches, with its normalised hit time. */
+function findFirstHit(
+  enemies: ProjectileTarget[],
+  seg: ProjectileSegment,
+  skipIds: Set<string> | undefined,
+): { target: ProjectileTarget; t: number } | null {
+  const slack = tuning("gameplay").combat.playerProjectileHitSlackPx;
+  let best: { target: ProjectileTarget; t: number } | null = null;
+  for (const e of enemies) {
+    if (!e.damageable.alive || skipIds?.has(e.id)) continue;
+    const t = segmentFirstCircleHitT(
+      seg.x0,
+      seg.y0,
+      seg.x1,
+      seg.y1,
+      e.x,
+      e.y,
+      e.radius + slack,
+    );
+    if (t === null) continue;
+    if (!best || t < best.t) best = { target: e, t };
+  }
+  return best;
+}
+
+/** Damage the hit enemy once per projectile; returns the id it hit. */
+function hitProjectileTarget(
+  projectile: PlayerProjectile,
+  hit: { target: ProjectileTarget; t: number },
+  seg: ProjectileSegment,
+  knockback: number,
+): string | undefined {
+  const behavior = projectile.spellBehavior ?? "default";
+  const damaged = projectile.damagedEnemyIds ?? new Set<string>();
+  let hitEnemyId: string | undefined;
+  if (!damaged.has(hit.target.id)) {
+    damaged.add(hit.target.id);
+    hitEnemyId = hit.target.id;
+    applyDamage(
+      hit.target.damageable,
+      projectile.damage,
+      projectile.damageFlavor,
+      projectile.sourceStructureId
+        ? STRUCTURE_DAMAGE_SOURCE
+        : (projectile.spellId ?? "ranged"),
+    );
+    if (behavior !== "aoe_on_hit") {
+      // Push away from where the projectile struck, not from where it ended
+      // the step (a fast shot can overshoot the target within one frame).
+      applyEnemyKnockbackFrom(
+        hit.target.enemy,
+        seg.x0 + (seg.x1 - seg.x0) * hit.t,
+        seg.y0 + (seg.y1 - seg.y0) * hit.t,
+        knockback,
+      );
+    }
+  }
+  projectile.damagedEnemyIds = damaged;
+  return hitEnemyId;
+}
+
+/** Pierce flies on with one fewer target (or lands when its pierces run out). */
+function pierceProjectile(
+  projectile: PlayerProjectile,
+  hitEnemyId: string | undefined,
+  x1: number,
+  y1: number,
+): ProjectileHitUpdate {
+  if (projectile.pierceRemaining !== undefined) {
+    if (projectile.pierceRemaining <= 0) {
+      despawnProjectileSprite(projectile.sprite);
+      return { alive: false, hitEnemyId };
+    }
+    projectile.pierceRemaining -= 1;
+  }
+  projectile.prevX = x1;
+  projectile.prevY = y1;
+  return { alive: true, hitEnemyId };
+}
+
+/** Queue the ground blast a lob / arc bomb leaves where it stops. */
+function detonateProjectile(projectile: PlayerProjectile): void {
+  if (!projectile.blastRadiusWu) return;
+  projectile.pendingDetonation = {
+    x: projectile.sprite.x,
+    y: projectile.sprite.y,
+    radiusWu: projectile.blastRadiusWu,
+    damage: projectile.damage,
+    flavor: projectile.damageFlavor,
+  };
 }
 
 export type SpellProjectileUpdateContext = {
@@ -419,6 +463,23 @@ function enemyProjectilePlayerHitSlackPx(): number {
   return tuning("gameplay").combat.enemyProjectileHitSlackPx;
 }
 
+/** The blast an enemy shot leaves where it lands; its kit's crit rides along. */
+function enemyBlastDetonation(
+  projectile: EnemyProjectile,
+  radiusWu: number,
+): ProjectileDetonation {
+  return {
+    x: projectile.sprite.x,
+    y: projectile.sprite.y,
+    radiusWu,
+    damage: projectile.damage,
+    flavor: projectile.damageFlavor,
+    ...(projectile.attackerCrit
+      ? { attackerCrit: projectile.attackerCrit }
+      : {}),
+  };
+}
+
 export function updateEnemyProjectile(
   projectile: EnemyProjectile,
   deltaMs: number,
@@ -455,18 +516,16 @@ export function updateEnemyProjectile(
 
   if (t !== null && player.damageable.alive && !invulnerable) {
     if (projectile.spellBehavior === "aoe_on_hit" && projectile.blastRadiusWu) {
-      projectile.pendingDetonation = {
-        x: projectile.sprite.x,
-        y: projectile.sprite.y,
-        radiusWu: projectile.blastRadiusWu,
-        damage: projectile.damage,
-        flavor: projectile.damageFlavor,
-      };
+      projectile.pendingDetonation = enemyBlastDetonation(
+        projectile,
+        projectile.blastRadiusWu,
+      );
     } else {
-      applyDamage(
+      applyKitDamage(
         player.damageable,
         projectile.damage * incomingDamageMult,
         projectile.damageFlavor,
+        projectile.attackerCrit,
       );
       // Push away from the impact point on this step's path (see enemy hits).
       applyKnockbackFrom(
@@ -488,13 +547,10 @@ export function updateEnemyProjectile(
 
   if (projectile.traveled >= projectile.maxTravel) {
     if (projectile.spellBehavior === "aoe_on_hit" && projectile.blastRadiusWu) {
-      projectile.pendingDetonation = {
-        x: projectile.sprite.x,
-        y: projectile.sprite.y,
-        radiusWu: projectile.blastRadiusWu,
-        damage: projectile.damage,
-        flavor: projectile.damageFlavor,
-      };
+      projectile.pendingDetonation = enemyBlastDetonation(
+        projectile,
+        projectile.blastRadiusWu,
+      );
     }
     despawnProjectileSprite(projectile.sprite);
     return false;

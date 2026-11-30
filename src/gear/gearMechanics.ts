@@ -4,7 +4,17 @@ import {
   STRUCTURE_DAMAGE_SOURCE,
 } from "../combat/rules/DamageSystem";
 import { StackBuffs, type StackBuffDef } from "../combat/rules/stackBuffs";
-import type { ActiveAbilityDef, GearMechanic, WeaponKind } from "./gearTypes";
+import {
+  conditionKey,
+  matchesCondition,
+  type ConditionContext,
+} from "./affixConditions";
+import type {
+  ActiveAbilityDef,
+  AffixCondition,
+  GearMechanic,
+  WeaponKind,
+} from "./gearTypes";
 
 /** Result of a hit on the player after aegis / thorns are applied. */
 export type PlayerHitOutcome = {
@@ -171,6 +181,41 @@ export function mergeMechanics(all: readonly GearMechanic[]): GearMechanic[] {
     }
   }
 
+  // Kill effects are instant, so every source adds up like thorns does.
+  const killHeal = byKind(all, "killHeal");
+  if (killHeal.length) {
+    out.push({ kind: "killHeal", healPct: sumOf(killHeal, "healPct") });
+  }
+
+  const killRefund = byKind(all, "killRefund");
+  if (killRefund.length) {
+    out.push({ kind: "killRefund", ms: sumOf(killRefund, "ms") });
+  }
+
+  // Conditional damage folds by condition: identical rows add, different
+  // conditions stay separate so each is tested against its own state.
+  const conditional = byKind(all, "conditionDamage");
+  if (conditional.length) {
+    const groups = new Map<
+      string,
+      { condition: AffixCondition; damagePct: number }
+    >();
+    for (const row of conditional) {
+      const key = conditionKey(row.condition);
+      const group = groups.get(key);
+      if (group) group.damagePct += row.damagePct;
+      else {
+        groups.set(key, {
+          condition: row.condition,
+          damagePct: row.damagePct,
+        });
+      }
+    }
+    for (const row of groups.values()) {
+      out.push({ kind: "conditionDamage", ...row });
+    }
+  }
+
   return out;
 }
 
@@ -308,14 +353,29 @@ export class GearMechanicsRuntime {
     return added ? this.updateBonus() : false;
   }
 
-  /** An enemy died: every momentum source gains a stack on its own timer. */
+  /**
+   * An enemy died: every momentum source gains a stack on its own timer, and
+   * kill-triggered refunds shave the active cooldowns. The kill heal is read by
+   * the caller through `killHealPct` (it needs the player to land).
+   */
   enemyKilled(now: number): boolean {
     this.now = now;
     let added = false;
     for (const id of this.stacking.kill) {
       if (this.buffs.add(id, now)) added = true;
     }
+    const refund = this.find("killRefund");
+    if (refund && refund.ms > 0) {
+      for (const state of this.actives) {
+        state.readyAt = Math.max(now, state.readyAt - refund.ms);
+      }
+    }
     return added ? this.updateBonus() : false;
+  }
+
+  /** Percent of max HP a kill heals (0 = no kill-heal gear). */
+  get killHealPct(): number {
+    return this.find("killHeal")?.healPct ?? 0;
   }
 
   /** Live stacks of one buff (tests and the HUD can read it). */
@@ -383,8 +443,16 @@ export class GearMechanicsRuntime {
         : this.aegisRechargeAt + restored * aegis.cooldownMs;
   }
 
-  /** Damage multiplier for a hit the player deals (`execute`, `wallbond`). */
-  damageDealtMult(target: Damageable, source?: string): number {
+  /**
+   * Damage multiplier for a hit the player deals (`execute`, `wallbond`,
+   * conditional rows). `ctx` carries the live player HP; the target's HP and
+   * the wall proximity come from the hit and this runtime.
+   */
+  damageDealtMult(
+    target: Damageable,
+    source?: string,
+    ctx: ConditionContext = {},
+  ): number {
     if (
       target.team !== "enemy" ||
       source === "thorns" ||
@@ -393,6 +461,18 @@ export class GearMechanicsRuntime {
       return 1;
     }
     let mult = 1;
+    const conditions: ConditionContext = {
+      playerHpPct: ctx.playerHpPct,
+      targetHpPct:
+        target.maxHp > 0 ? (target.hp / target.maxHp) * 100 : ctx.targetHpPct,
+      nearWall: ctx.nearWall ?? this.nearWall,
+    };
+    for (const m of this.mechanics) {
+      if (m.kind !== "conditionDamage") continue;
+      if (matchesCondition(m.condition, conditions)) {
+        mult *= 1 + m.damagePct / 100;
+      }
+    }
     const bond = this.find("wallbond");
     if (this.nearWall && bond) mult *= 1 + bond.damagePct / 100;
     const execute = this.find("execute");

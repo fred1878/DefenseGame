@@ -16,6 +16,8 @@ const GAME_H = 1200;
  * under the world layer the top band drops to about 0.02.
  */
 const MIN_CONTENT = 0.1;
+/** Timers and bars move a little between captures, so allow small drift. */
+const MAX_MEAN_DIFF = 12;
 
 async function waitFrames(page: Page, frames: number): Promise<void> {
   await page.evaluate(
@@ -92,9 +94,9 @@ async function compareBands(
       const counts = new Map<number, number>();
       for (let i = 0; i < n; i += 4) {
         const key =
-          ((db.data[i] ?? 0) >> 4) * 256 +
-          ((db.data[i + 1] ?? 0) >> 4) * 16 +
-          ((db.data[i + 2] ?? 0) >> 4);
+          (db.data[i]! >> 4) * 256 +
+          (db.data[i + 1]! >> 4) * 16 +
+          (db.data[i + 2]! >> 4);
         counts.set(key, (counts.get(key) ?? 0) + 1);
       }
       let bgKey = 0;
@@ -105,25 +107,25 @@ async function compareBands(
           bgCount = c;
         }
       }
-      const bg = [
+      const [bgR, bgG, bgB] = [
         (Math.floor(bgKey / 256) << 4) + 8,
         ((Math.floor(bgKey / 16) % 16) << 4) + 8,
         ((bgKey % 16) << 4) + 8,
-      ];
+      ] as const;
       let diff = 0;
       let content = 0;
       for (let i = 0; i < n; i += 4) {
-        const r = db.data[i] ?? 0;
-        const g = db.data[i + 1] ?? 0;
-        const bl = db.data[i + 2] ?? 0;
+        const r = db.data[i]!;
+        const g = db.data[i + 1]!;
+        const bl = db.data[i + 2]!;
         diff +=
-          Math.abs((da.data[i] ?? 0) - r) +
-          Math.abs((da.data[i + 1] ?? 0) - g) +
-          Math.abs((da.data[i + 2] ?? 0) - bl);
+          Math.abs(da.data[i]! - r) +
+          Math.abs(da.data[i + 1]! - g) +
+          Math.abs(da.data[i + 2]! - bl);
         const far = Math.max(
-          Math.abs(r - (bg[0] ?? 0)),
-          Math.abs(g - (bg[1] ?? 0)),
-          Math.abs(bl - (bg[2] ?? 0)),
+          Math.abs(r - bgR),
+          Math.abs(g - bgG),
+          Math.abs(bl - bgB),
         );
         if (far > 40) content++;
       }
@@ -134,61 +136,72 @@ async function compareBands(
   );
 }
 
+/** True when both bands show more than their background colour. */
+async function bandsHoldContent(
+  page: Page,
+  bands: BandPixels,
+): Promise<boolean> {
+  const top = await compareBands(page, bands.top, bands.top);
+  const bottom = await compareBands(page, bands.bottom, bands.bottom);
+  return (
+    top.contentFraction > MIN_CONTENT && bottom.contentFraction > MIN_CONTENT
+  );
+}
+
+/** Capture once both bands show HUD content; retries as the HUD renders. */
+async function captureFullHud(page: Page): Promise<BandPixels> {
+  let captured: BandPixels | null = null;
+  await expect
+    .poll(
+      async () => {
+        await waitFrames(page, 5);
+        captured = await captureHudBands(page);
+        return bandsHoldContent(page, captured);
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+  if (!captured) throw new Error("first-entry HUD capture missing");
+  return captured;
+}
+
+/** Second entry must still hold content and match the first capture. */
+async function expectHudLikeFirst(
+  page: Page,
+  first: BandPixels,
+): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        await waitFrames(page, 5);
+        const second = await captureHudBands(page);
+        const top = await compareBands(page, first.top, second.top);
+        const bottom = await compareBands(page, first.bottom, second.bottom);
+        return (
+          top.meanDiff < MAX_MEAN_DIFF &&
+          bottom.meanDiff < MAX_MEAN_DIFF &&
+          (await bandsHoldContent(page, second))
+        );
+      },
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+}
+
+function isTown(page: Page): Promise<boolean> {
+  return page.evaluate(() => window.__DEFENSEGAME_E2E__?.scene === "Town");
+}
+
 test.describe("defense HUD re-entry", () => {
   test("HUD bands look the same after a town round-trip", async ({ page }) => {
     await gotoE2E(page);
     await startDefense(page);
-    let first: BandPixels | null = null;
-    await expect
-      .poll(
-        async () => {
-          await waitFrames(page, 5);
-          const bands = await captureHudBands(page);
-          const top = await compareBands(page, bands.top, bands.top);
-          const bottom = await compareBands(page, bands.bottom, bands.bottom);
-          first = bands;
-          return (
-            top.contentFraction > MIN_CONTENT &&
-            bottom.contentFraction > MIN_CONTENT
-          );
-        },
-        { timeout: 15_000 },
-      )
-      .toBe(true);
-    if (!first) throw new Error("first-entry HUD capture missing");
-    const firstBands: BandPixels = first;
+    const first = await captureFullHud(page);
 
     await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.returnToTown());
-    await expect
-      .poll(
-        async () =>
-          page.evaluate(() => window.__DEFENSEGAME_E2E__?.scene === "Town"),
-        { timeout: 15_000 },
-      )
-      .toBe(true);
+    await expect.poll(() => isTown(page), { timeout: 15_000 }).toBe(true);
     await startDefense(page);
 
-    // Timers and bars move a little between captures, so allow small drift.
-    await expect
-      .poll(
-        async () => {
-          await waitFrames(page, 5);
-          const second = await captureHudBands(page);
-          const top = await compareBands(page, firstBands.top, second.top);
-          const bottom = await compareBands(
-            page,
-            firstBands.bottom,
-            second.bottom,
-          );
-          return (
-            top.meanDiff < 12 &&
-            bottom.meanDiff < 12 &&
-            top.contentFraction > MIN_CONTENT &&
-            bottom.contentFraction > MIN_CONTENT
-          );
-        },
-        { timeout: 15_000 },
-      )
-      .toBe(true);
+    await expectHudLikeFirst(page, first);
   });
 });

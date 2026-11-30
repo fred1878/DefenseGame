@@ -1,6 +1,7 @@
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
 import {
+  abilityAtRank,
   lockReason,
   pactRank,
   romanNumeral,
@@ -134,6 +135,32 @@ export function abilityLine(ability: TalentAbility): string {
       return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% slowing area radius`;
     case "lineStun":
       return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
+    case "critReroll":
+      return `+${round1(ability.chancePct)}% chance a failed crit roll is taken again`;
+    case "coinFlip":
+      return `${round1(ability.winChancePct)}% heads: the coin pays crit chance × crit damage ÷ 50 for ${seconds(ability.payoutMs)}, and half that on a loss`;
+    case "coinBias":
+      return `The coin lands heads ${round1(ability.chancePct)}% more often`;
+    case "coinDouble":
+      return `The coin's payout and cut are ×${round1(ability.multiplier)}`;
+    case "coinGold":
+      return `A won flip banks ${ability.gold} gold, paid only if the night is won`;
+    case "coinHeadsHaste":
+      return `While the coin is heads: +${round1(ability.attackSpeedPct)}% attack speed, +${round1(ability.moveSpeedPct)}% move speed`;
+    case "sureCrit":
+      return `One hit in every ${ability.hits} is a guaranteed crit`;
+    case "critWeaponDamage":
+      return `+${round1(ability.damage)} weapon damage for every ${round1(ability.perCritPct)}% crit chance`;
+    case "snakeEyes":
+      return `An enemy crit rolls your crit chance · a success takes no damage`;
+    case "luckySeven":
+      return `Every ${ability.every}th crit deals +${round1(ability.pctByRank[0] ?? 0)}% crit damage`;
+    case "critDamageAtLowHp":
+      return `Up to +${round1(ability.maxPct)}% crit damage as health falls from 50% to 0`;
+    case "doubleCrit":
+      return `Roll crit twice: a double crit deals +${round1(ability.bonusPct)}% of the crit's damage`;
+    case "fateRoll":
+      return `Every hit taken rolls your crit chance · a crit halves it, and a lethal crit leaves you at 1 HP with ${seconds(ability.wardMs)} of ward`;
   }
 }
 
@@ -145,9 +172,23 @@ export function effectLines(effect: TalentEffect): string[] {
   return lines;
 }
 
-/** One rank of a node as the card shows it. */
-export function nodeEffectLines(loc: TalentLocation): string[] {
-  return effectLines(loc.node.perRank);
+/**
+ * One rank of a node as the card shows it. Lucky 7 authors its bonus per rank,
+ * so that one ability is resolved at the saved rank; every other node shows
+ * its per-rank (rank 1) values.
+ */
+export function nodeEffectLines(loc: TalentLocation, rank = 0): string[] {
+  const effects = loc.node.perRank;
+  const lines = effects.modifiers.map((m) => modifierLine(m));
+  for (const p of effects.procs) lines.push(procLabel(p));
+  for (const a of effects.abilities ?? []) {
+    lines.push(
+      abilityLine(
+        a.kind === "luckySeven" && rank > 0 ? abilityAtRank(a, rank) : a,
+      ),
+    );
+  }
+  return lines;
 }
 
 /** "RANK 2 / 3". */

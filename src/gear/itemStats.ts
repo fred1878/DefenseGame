@@ -4,11 +4,13 @@ import {
   FLAT_STAT_IDS,
   type ActiveAbilityDef,
   type AffixDef,
+  type AffixMechanic,
   type FlatStatId,
   type GearCatalog,
   type GearMechanic,
   type ItemBase,
   type ItemInstance,
+  type ItemTraitDef,
   type MeleeWeaponProfile,
   type OnHitProc,
   type RangedWeaponProfile,
@@ -21,17 +23,30 @@ import {
 } from "./gearTypes";
 import { affixRollColor, isPerfectAffixRoll } from "./affixQuality";
 import { mergeMechanics, withMechanicSource } from "./gearMechanics";
+import { setTotals } from "./setBonuses";
 import { affixTierFor } from "./itemGen";
 
 export type ResolvedItem = {
   item: ItemInstance;
   base: ItemBase;
+  /** Display label of the base's weapon / armour subtype, if it has one. */
+  subtypeLabel: string | undefined;
   unique: UniqueDef | undefined;
   rarity: RarityDef;
   name: string;
   modifiers: StatModifier[];
-  /** Leading `modifiers` from the base (and unique); the rest are rolled. */
+  /** Leading `modifiers` from the base (implicit, base, unique, traits); the rest are rolled. */
   baseModifierCount: number;
+  /**
+   * How many of `baseModifierCount` come from trait effects. Trait modifiers
+   * are the last rows of the base block, so `baseModifierCount -
+   * traitModifierCount` is where they start.
+   */
+  traitModifierCount: number;
+  /** The rolled base implicit, when the base's subtype has one. */
+  implicit?: StatModifier;
+  /** Trait definitions on this item, in save order. */
+  traits: ItemTraitDef[];
   procs: OnHitProc[];
   /** Gear mechanics this item grants (uniques only). */
   mechanics: GearMechanic[];
@@ -56,14 +71,28 @@ export type GearStats = {
   ranged: RangedWeaponProfile | null;
 };
 
-/** Value range of one rolled affix at `itemLevel`, or undefined if data is missing. */
-function affixRange(
+/**
+ * Value range of one rolled affix, from the roll saved on the item (so a data
+ * rebalance never recolours a roll that already happened) or, for items rolled
+ * before that was recorded, the tier unlocked at `itemLevel`.
+ */
+export function affixRollRange(
   catalog: GearCatalog,
   itemLevel: number,
   rolled: RolledAffix,
-): { min: number; max: number } | undefined {
+): { min: number; max: number; tier?: number } | undefined {
+  if (rolled.roll) {
+    return {
+      min: rolled.roll.min,
+      max: rolled.roll.max,
+      tier: rolled.roll.tier,
+    };
+  }
   const def = catalog.affixes[rolled.id];
-  return def ? affixTierFor(def, itemLevel) : undefined;
+  const tier = def ? affixTierFor(def, itemLevel) : undefined;
+  return tier
+    ? { min: tier.min, max: tier.max, tier: tier.minItemLevel }
+    : undefined;
 }
 
 /** Band colour of one rolled affix value. */
@@ -72,29 +101,69 @@ export function affixValueColor(
   itemLevel: number,
   rolled: RolledAffix,
 ): string | undefined {
-  const tier = affixRange(catalog, itemLevel, rolled);
-  return tier ? affixRollColor(rolled.value, tier.min, tier.max) : undefined;
+  const range = affixRollRange(catalog, itemLevel, rolled);
+  return range ? affixRollColor(rolled.value, range.min, range.max) : undefined;
 }
 
 /** Rolled affixes of `item` in the perfect top 5% (the glow). */
 function perfectAffixCount(catalog: GearCatalog, item: ItemInstance): number {
   let count = 0;
   for (const rolled of item.affixes) {
-    const tier = affixRange(catalog, item.itemLevel, rolled);
-    if (tier && isPerfectAffixRoll(rolled.value, tier.min, tier.max)) {
+    const range = affixRollRange(catalog, item.itemLevel, rolled);
+    if (range && isPerfectAffixRoll(rolled.value, range.min, range.max)) {
       count += 1;
     }
   }
   return count;
 }
 
-/** What one rolled affix adds (a stat modifier or an on-hit proc). */
+/** One rolled affix mechanic, with the rolled value filling its magnitude. */
+function affixMechanic(m: AffixMechanic, value: number): GearMechanic {
+  switch (m.kind) {
+    case "thorns":
+      return { kind: "thorns", flat: value };
+    case "execute":
+      return { kind: "execute", belowPct: m.belowPct, bonusPct: value };
+    case "wallbond":
+      return { kind: "wallbond", rangeWu: m.rangeWu, damagePct: value };
+    case "flurry":
+      return {
+        kind: "flurry",
+        weapon: m.weapon,
+        perStackPct: value,
+        maxStacks: m.maxStacks,
+        durationMs: m.durationMs,
+      };
+    case "momentum":
+      return {
+        kind: "momentum",
+        perStackPct: value,
+        maxStacks: m.maxStacks,
+        durationMs: m.durationMs,
+      };
+    case "killHeal":
+      return { kind: "killHeal", healPct: value };
+    case "killRefund":
+      return { kind: "killRefund", ms: value };
+    case "conditionDamage":
+      return {
+        kind: "conditionDamage",
+        condition: m.condition,
+        damagePct: value,
+      };
+  }
+}
+
+/** What one rolled affix adds (a stat modifier, an on-hit proc or a mechanic). */
 export function affixContribution(
   def: AffixDef,
   rolled: RolledAffix,
-): { modifier?: StatModifier; proc?: OnHitProc } {
+): { modifier?: StatModifier; proc?: OnHitProc; mechanic?: GearMechanic } {
   const e = def.effect;
   const value = rolled.value;
+  if ("mechanic" in e) {
+    return { mechanic: affixMechanic(e.mechanic, value) };
+  }
   if ("proc" in e) {
     if (e.proc === "dot") {
       return {
@@ -181,9 +250,58 @@ function resolveItemUncached(
   // A unique's authored rarity wins, so old saves follow the data.
   const rarity = catalog.rarities[unique?.rarity ?? item.rarity];
   if (!rarity) return null;
-  const baseModifiers = [...base.modifiers, ...(unique?.modifiers ?? [])];
+  const implicit = implicitModifier(catalog, base, item);
+  const trait = traitRows(catalog, item);
+  const baseModifiers = [
+    ...(implicit ? [implicit] : []),
+    ...base.modifiers,
+    ...(unique?.modifiers ?? []),
+    ...trait.modifiers,
+  ];
   const modifiers = [...baseModifiers];
   const procs = [...(unique?.procs ?? [])];
+  const mechanics = [...(unique?.mechanics ?? []), ...trait.mechanics];
+  const { prefix, suffix } = applyAffixes(
+    catalog,
+    item,
+    modifiers,
+    procs,
+    mechanics,
+  );
+  const name =
+    unique?.name ??
+    [prefix, base.name, suffix].filter((s) => s !== undefined).join(" ");
+  const perfectAffixRolls = perfectAffixCount(catalog, item);
+  return {
+    item,
+    base,
+    subtypeLabel: base.subtype
+      ? (catalog.subtypes[base.subtype]?.label ?? base.subtype)
+      : undefined,
+    unique,
+    rarity,
+    name,
+    modifiers,
+    baseModifierCount: baseModifiers.length,
+    traitModifierCount: trait.modifiers.length,
+    traits: trait.defs,
+    ...(implicit ? { implicit } : {}),
+    procs,
+    mechanics,
+    active: unique?.active ?? null,
+    perfectAffixRolls,
+    price: itemPrice(catalog, base, rarity, item.itemLevel, unique),
+  };
+}
+
+/** Fold a rolled affix into the item, returning its prefix / suffix labels. */
+function applyAffixes(
+  catalog: GearCatalog,
+  item: ItemInstance,
+  modifiers: StatModifier[],
+  procs: OnHitProc[],
+  mechanics: GearMechanic[],
+): { prefix: string | undefined; suffix: string | undefined } {
   let prefix: string | undefined;
   let suffix: string | undefined;
   for (const rolled of item.affixes) {
@@ -192,26 +310,44 @@ function resolveItemUncached(
     const c = affixContribution(def, rolled);
     if (c.modifier) modifiers.push(c.modifier);
     if (c.proc) procs.push(c.proc);
+    if (c.mechanic) mechanics.push(c.mechanic);
     if (def.position === "prefix") prefix ??= def.label;
     else suffix ??= def.label;
   }
-  const name =
-    unique?.name ??
-    [prefix, base.name, suffix].filter((s) => s !== undefined).join(" ");
-  const perfectAffixRolls = perfectAffixCount(catalog, item);
+  return { prefix, suffix };
+}
+
+/** The rolled base implicit as a modifier, when the subtype defines one. */
+function implicitModifier(
+  catalog: GearCatalog,
+  base: ItemBase,
+  item: ItemInstance,
+): StatModifier | undefined {
+  if (!base.subtype || item.implicit === undefined) return undefined;
+  const def = catalog.subtypes[base.subtype]?.implicit;
+  return def ? { stat: def.stat, value: item.implicit } : undefined;
+}
+
+/** Resolved traits plus the modifiers and mechanics they contribute. */
+function traitRows(
+  catalog: GearCatalog,
+  item: ItemInstance,
+): {
+  defs: ItemTraitDef[];
+  modifiers: StatModifier[];
+  mechanics: GearMechanic[];
+} {
+  const defs = (item.traits ?? [])
+    .map((id) => catalog.traits[id])
+    .filter((t): t is ItemTraitDef => !!t);
   return {
-    item,
-    base,
-    unique,
-    rarity,
-    name,
-    modifiers,
-    baseModifierCount: baseModifiers.length,
-    procs,
-    mechanics: unique?.mechanics ?? [],
-    active: unique?.active ?? null,
-    perfectAffixRolls,
-    price: itemPrice(catalog, base, rarity, item.itemLevel, unique),
+    defs,
+    modifiers: defs.flatMap((t) => t.effects.modifiers ?? []),
+    mechanics: defs.flatMap((t) =>
+      (t.effects.mechanics ?? []).map((m) =>
+        withMechanicSource(m, `trait:${t.id}`),
+      ),
+    ),
   };
 }
 
@@ -270,10 +406,22 @@ export function sumItemStats(
     if (r.base.melee) stats.melee = r.base.melee;
     if (r.base.ranged) stats.ranged = r.base.ranged;
   }
+  // Families and authored sets read the equipped pieces, so their bonuses land
+  // before the caps and their mechanics merge like an item's own.
+  const setT = setTotals(catalog, items);
+  for (const m of setT.modifiers) addModifier(stats, m);
+  for (const m of setT.mechanics) rawMechanics.push(m);
   stats.mechanics = mergeMechanics(rawMechanics);
   if (bonus) {
     for (const m of bonus.modifiers) addModifier(stats, m);
     stats.procs.push(...bonus.procs);
+  }
+  // Armour percent is a multiplier on the summed armour, so it lands before the
+  // caps (which are authored against the final number) and every consumer of
+  // `flat.armour` — mitigation, the panel and the diff — sees the same value.
+  const armourPct = stats.flat.armourPct;
+  if (armourPct !== 0) {
+    stats.flat.armour = Math.max(0, stats.flat.armour * (1 + armourPct / 100));
   }
   for (const id of FLAT_STAT_IDS) {
     const cap = catalog.statCaps[id];
@@ -333,10 +481,18 @@ export function effectivePlayerTuning(
   const f = stats.flat;
   const speed = 1 + f.attackSpeedPct / 100;
   const dmgMul = Math.max(0, 1 + f.damagePct / 100);
+  // Weapon-feel stats multiply the weapon profile. The timing divisors keep a
+  // small floor: a floor of 0 would divide by zero and an unclamped one could
+  // turn a swing into a negative duration, so 20x shorter is the hard ceiling.
+  const windupMul = Math.max(0.05, 1 + f.windupPct / 100);
+  const recoveryMul = Math.max(0.05, 1 + f.recoveryPct / 100);
+  const knockbackMul = Math.max(0, 1 + f.knockbackPct / 100);
+  const projectileMul = Math.max(0, 1 + f.projectileSpeedPct / 100);
   const melee = stats.melee;
   const ranged = stats.ranged;
 
-  const meleeWindupMs = (melee?.windupMs ?? base.meleeWindupMs) / speed;
+  const meleeWindupMs =
+    (melee?.windupMs ?? base.meleeWindupMs) / speed / windupMul;
   const meleeActiveMs = (melee?.activeMs ?? base.meleeActiveMs) / speed;
   const meleeStrikeRangeWu =
     (melee?.rangeWu ?? base.meleeStrikeRangeWu) *
@@ -354,7 +510,8 @@ export function effectivePlayerTuning(
     ),
     meleeWindupMs,
     meleeActiveMs,
-    meleeRecoveryMs: (melee?.recoveryMs ?? base.meleeRecoveryMs) / speed,
+    meleeRecoveryMs:
+      (melee?.recoveryMs ?? base.meleeRecoveryMs) / speed / recoveryMul,
     meleeFxStartMs: scaled(
       base.meleeFxStartMs,
       base.meleeWindupMs,
@@ -370,16 +527,19 @@ export function effectivePlayerTuning(
       1,
       ((melee?.damage ?? base.meleeDamage) + f.meleeDamage) * dmgMul,
     ),
-    meleeKnockbackWu: melee?.knockbackWu ?? base.meleeKnockbackWu,
+    meleeKnockbackWu:
+      (melee?.knockbackWu ?? base.meleeKnockbackWu) * knockbackMul,
     // Crit chance is a chance: the total (base + gear) never passes 100%.
     critChancePct: Math.min(
       100,
       Math.max(0, base.critChancePct + f.critChancePct),
     ),
     critDamagePct: Math.max(0, base.critDamagePct + f.critDamagePct),
-    rangedWindupMs: (ranged?.windupMs ?? base.rangedWindupMs) / speed,
+    rangedWindupMs:
+      (ranged?.windupMs ?? base.rangedWindupMs) / speed / windupMul,
     rangedActiveMs: (ranged?.activeMs ?? base.rangedActiveMs) / speed,
-    rangedRecoveryMs: (ranged?.recoveryMs ?? base.rangedRecoveryMs) / speed,
+    rangedRecoveryMs:
+      (ranged?.recoveryMs ?? base.rangedRecoveryMs) / speed / recoveryMul,
     rangedDamage: Math.max(
       1,
       ((ranged?.damage ?? base.rangedDamage) + f.rangedDamage) * dmgMul,
@@ -390,8 +550,10 @@ export function effectivePlayerTuning(
       base.rangedMaxRangeWu,
       rangedMaxRangeWu,
     ),
-    projectileSpeedWu: ranged?.projectileSpeedWu ?? base.projectileSpeedWu,
-    rangedKnockbackWu: ranged?.knockbackWu ?? base.rangedKnockbackWu,
+    projectileSpeedWu:
+      (ranged?.projectileSpeedWu ?? base.projectileSpeedWu) * projectileMul,
+    rangedKnockbackWu:
+      (ranged?.knockbackWu ?? base.rangedKnockbackWu) * knockbackMul,
     autoAttackMeleeRange:
       base.autoAttackMeleeRange - base.meleeStrikeRangeWu + meleeStrikeRangeWu,
   };

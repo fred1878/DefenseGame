@@ -110,12 +110,9 @@ export function updateEnemyCombat(
   const dx = target.x - enemy.sprite.x;
   const dy = target.y - enemy.sprite.y;
   const dist = Math.hypot(dx, dy);
-  if (
-    c.phase === "idle" &&
-    !(enemy.behavior === "ward" && enemy.behaviorExtra.wardPostHolding)
-  ) {
-    c.facing = Math.atan2(dy, dx);
-  }
+  const wardHolding =
+    enemy.behavior === "ward" && enemy.behaviorExtra.wardPostHolding;
+  if (c.phase === "idle" && !wardHolding) c.facing = Math.atan2(dy, dx);
 
   const { wall, melee } = enemy.combatTuning;
   if (!melee) {
@@ -127,30 +124,67 @@ export function updateEnemyCombat(
   const triggerRangeWu =
     target.kind === "wall" ? wall.triggerRangeWu : melee.triggerRangeWu;
   const triggerRangePx = worldUnit(triggerRangeWu, reg);
-  const inRange = dist <= triggerRangePx;
+  const hitRangePx = worldUnit(wall.hitRangeWu, reg);
 
-  if (c.phase === "idle" && c.cooldownMs <= 0 && inRange) {
-    c.phase = "windup";
-    c.phaseMs = 0;
-    c.hitThisSwing = false;
-    cancelEnemyMeleeFxTimer(c);
-    c.slashFxShown = false;
-    scheduleEnemyMeleeFx(enemy);
-    // Wall targets already use wallCombatPoint (enemy x, wall attack-plane y).
-    commitEnemyAttack(
-      c,
-      enemy.sprite.x,
-      enemy.sprite.y,
-      target,
-      target.x,
-      target.y,
-    );
+  if (c.phase === "idle" && c.cooldownMs <= 0 && dist <= triggerRangePx) {
+    beginSwing(enemy, c, target);
   }
 
   if (c.phase === "idle") return false;
 
-  c.phaseMs += deltaMs;
+  advanceSwing(c, melee, deltaMs);
 
+  if (c.phase === "active" && !c.hitThisSwing) {
+    if (strikeActive(enemy, c, target, melee, reg)) return true;
+    if (target.kind === "wall" && dist <= hitRangePx) {
+      c.hitThisSwing = true;
+      onWallHit?.();
+    }
+  }
+
+  const ranges = { dist, triggerRangePx, hitRangePx };
+  if (holdPosition(c, target, ranges)) {
+    setEnemyChaseVelocity(enemy, 0, 0);
+  }
+
+  return false;
+}
+
+/** Start the windup: reset the swing, schedule the swipe FX, lock the aim. */
+function beginSwing(
+  enemy: EnemyInstance,
+  c: EnemyCombatState,
+  target: EnemyAttackTarget,
+): void {
+  c.phase = "windup";
+  c.phaseMs = 0;
+  c.hitThisSwing = false;
+  cancelEnemyMeleeFxTimer(c);
+  c.slashFxShown = false;
+  scheduleEnemyMeleeFx(enemy);
+  // Wall targets already use wallCombatPoint (enemy x, wall attack-plane y).
+  commitEnemyAttack(
+    c,
+    enemy.sprite.x,
+    enemy.sprite.y,
+    target,
+    target.x,
+    target.y,
+  );
+}
+
+/** Run the windup → active → recovery → idle clock. */
+function advanceSwing(
+  c: EnemyCombatState,
+  melee: {
+    windupMs: number;
+    activeMs: number;
+    recoveryMs: number;
+    cooldownMs: number;
+  },
+  deltaMs: number,
+): void {
+  c.phaseMs += deltaMs;
   if (c.phase === "windup" && c.phaseMs >= melee.windupMs) {
     c.phase = "active";
     c.phaseMs = 0;
@@ -163,50 +197,45 @@ export function updateEnemyCombat(
     c.cooldownMs = melee.cooldownMs;
     clearEnemyAttackCommit(c);
   }
+}
 
-  if (c.phase === "active" && !c.hitThisSwing) {
-    const strikeKind = c.attackTargetKind ?? target.kind;
-    if (
-      strikeKind === "player" &&
-      target.kind === "player" &&
-      target.damageable.alive
-    ) {
-      const arcHalf = Phaser.Math.DegToRad(melee.arcDeg / 2);
-      const px = enemyAttackCommitted(c) ? c.commitAimX : target.x;
-      const py = enemyAttackCommitted(c) ? c.commitAimY : target.y;
-      const hit = arcHitboxHitsTarget(
-        enemy.sprite.x,
-        enemy.sprite.y,
-        c.facing,
-        worldUnit(melee.rangeWu, reg),
-        arcHalf,
-        px,
-        py,
-        target.radius,
-      );
-      if (hit) {
-        c.hitThisSwing = true;
-        return true;
-      }
-    } else if (
-      target.kind === "wall" &&
-      dist <= worldUnit(wall.hitRangeWu, reg)
-    ) {
-      c.hitThisSwing = true;
-      onWallHit?.();
-    }
-  }
+/** Melee arc test while the swing is active; true when it connects. */
+function strikeActive(
+  enemy: EnemyInstance,
+  c: EnemyCombatState,
+  target: EnemyAttackTarget,
+  melee: { arcDeg: number; rangeWu: number },
+  reg: Phaser.Data.DataManager,
+): boolean {
+  const strikeKind = c.attackTargetKind ?? target.kind;
+  if (strikeKind !== "player" || target.kind !== "player") return false;
+  if (!target.damageable.alive) return false;
+  const committed = enemyAttackCommitted(c);
+  const hit = arcHitboxHitsTarget(
+    enemy.sprite.x,
+    enemy.sprite.y,
+    c.facing,
+    worldUnit(melee.rangeWu, reg),
+    Phaser.Math.DegToRad(melee.arcDeg / 2),
+    committed ? c.commitAimX : target.x,
+    committed ? c.commitAimY : target.y,
+    target.radius,
+  );
+  if (!hit) return false;
+  c.hitThisSwing = true;
+  return true;
+}
 
-  const hitRangePx = worldUnit(wall.hitRangeWu, reg);
-  const inWallTrigger = target.kind === "wall" && dist <= triggerRangePx;
-  const inWallHit = target.kind === "wall" && dist <= hitRangePx;
-  const holdPosition =
-    inWallTrigger && (enemyIsAttacking(c) || (c.phase === "idle" && inWallHit));
-  if (holdPosition) {
-    setEnemyChaseVelocity(enemy, 0, 0);
-  }
-
-  return false;
+/** Wall breach: stop chasing once in trigger range (hit range when idle). */
+function holdPosition(
+  c: EnemyCombatState,
+  target: EnemyAttackTarget,
+  ranges: { dist: number; triggerRangePx: number; hitRangePx: number },
+): boolean {
+  if (target.kind !== "wall") return false;
+  if (ranges.dist > ranges.triggerRangePx) return false;
+  const inHit = c.phase === "idle" && ranges.dist <= ranges.hitRangePx;
+  return enemyIsAttacking(c) || inHit;
 }
 
 export function enemyIsAttacking(combat: EnemyCombatState): boolean {
