@@ -25,10 +25,12 @@ import type {
   AffixEffect,
   GearCatalog,
   GearMechanic,
+  ItemTraitDef,
   ItemType,
   RarityId,
   StatModifier,
 } from "./gearTypes";
+import { traitHasRuntimeEffect } from "./traitSmith";
 
 export type ItemInfoField = { label: string; value: string };
 export type ItemInfoSection = { title: string; fields: ItemInfoField[] };
@@ -145,11 +147,72 @@ function tagList(catalog: GearCatalog, r: ResolvedItem): string[] {
 }
 
 /** Base + unique + rolled stat modifiers, each with its raw gameplay number. */
+/** Where one resolved modifier came from, for its `(source)` suffix. */
+function modifierSource(r: ResolvedItem, index: number): string {
+  if (index >= r.baseModifierCount) return "rolled";
+  if (index === 0 && r.implicit) return "implicit";
+  const traitStart = r.baseModifierCount - r.traitModifierCount;
+  if (index < traitStart) return r.unique ? "base+unique" : "base";
+  let offset = index - traitStart;
+  for (const trait of r.traits) {
+    const count = trait.effects.modifiers?.length ?? 0;
+    if (offset < count) return `trait:${trait.id}`;
+    offset -= count;
+  }
+  return "trait";
+}
+
+/** Plain-language summary of a trait's effects, for its info-card section. */
+function traitEffectsText(trait: ItemTraitDef): string {
+  const e = trait.effects;
+  const parts = [
+    ...(e.modifiers ?? []).map(modifierLabel),
+    ...(e.mechanics ?? []).map(mechanicLabel),
+    ...(e.affixCountBonus ? [`+${e.affixCountBonus} affix`] : []),
+    ...(e.affixValueMulPct ? [`affix values +${e.affixValueMulPct}%`] : []),
+    ...(e.banStats?.length
+      ? [
+          `no ${e.banStats.map((stat) => FLAT_STAT_LABELS[stat].label.toLowerCase()).join(" / ")}`,
+        ]
+      : []),
+    ...(e.onDeath ? [e.onDeath] : []),
+  ];
+  return parts.length ? parts.join(" · ") : "—";
+}
+
+/** One section per trait: why it rolled, what it does, and whether it is imprintable. */
+function traitSections(r: ResolvedItem): ItemInfoSection[] {
+  return r.traits.map((trait) => ({
+    title: `Trait · ${trait.label}`,
+    fields: [
+      { label: "id", value: trait.id },
+      {
+        label: "min rarity / weight",
+        value: `${trait.minRarity} · ${num(trait.weight)}`,
+      },
+      {
+        label: "stackable / group",
+        value: `${trait.stackable ? "yes" : "no"} · ${trait.exclusiveGroup ?? "—"}`,
+      },
+      {
+        label: "learnable / points",
+        value: `${trait.learnable ? "yes" : "no"} · ${num(trait.pricePoints)}`,
+      },
+      {
+        label: "runtime",
+        value: traitHasRuntimeEffect(trait)
+          ? "yes"
+          : "no (roll-time only, not imprintable)",
+      },
+      { label: "effects", value: traitEffectsText(trait) },
+    ],
+  }));
+}
+
 function gameplayFields(r: ResolvedItem): ItemInfoField[] {
   const fields: ItemInfoField[] = [];
   r.modifiers.forEach((m, i) => {
-    const source =
-      i < r.baseModifierCount ? (r.unique ? "base+unique" : "base") : "rolled";
+    const source = modifierSource(r, i);
     fields.push({
       label: statKey(m),
       value: `${num(m.value)}${statUnit(m)} (${source}) · ${modifierLabel(m)}`,
@@ -442,6 +505,7 @@ export function itemInfoView(
       groups,
       baseData,
       ...implicitSection,
+      ...traitSections(r),
       ...affixSections(catalog, r),
       // A plain item has no stats at all: drop the heading rather than print
       // an empty section.
