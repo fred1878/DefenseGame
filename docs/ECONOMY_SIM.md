@@ -655,7 +655,7 @@ decides the night — see `.github/workflows/sim.yml` for measuring it. Re-recor
 the fixed-seed bands (`--write-bands`) once a curve is accepted: a deliberate
 rebalance is supposed to show up as drift.
 
-Measured on the Sim workflow (`mode=economy`, 60 runs per strategy, seed 1,
+Measured on the Economy sim workflow (60 runs per strategy, seed 1,
 4 jobs, 182 s), the model's own win chance, p50 over the 27 strategies:
 
 | night | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
@@ -699,7 +699,7 @@ tier-3 body is worth ~1.9× its base while the old ramps paid ~1.7–3.1×: the
 budget is held, but each unit is weaker than a scaled one and there are more
 of them.
 
-Measured on the Sim workflow (`mode=economy`, 60 runs per strategy, seed 1,
+Measured on the Economy sim workflow (60 runs per strategy, seed 1,
 4 jobs, 122 s), the model's win chance per night, factored waves → tiered
 composition:
 
