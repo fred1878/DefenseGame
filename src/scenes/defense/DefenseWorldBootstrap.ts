@@ -87,6 +87,7 @@ export function bootstrapDefenseWorld(
     flashSpriteTint(scene, player.sprite, flavor);
     damageNumbers.floatFromSource(player.damageable.id, player.sprite, amount, {
       flavor,
+      incoming: true,
     });
   };
   // Aegis blocks cost no HP, so the damage path never reaches `onDamaged`:

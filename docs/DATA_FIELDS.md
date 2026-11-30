@@ -1187,6 +1187,7 @@ Floating combat numbers in Defense (`applyDamageNumbers` → `damageNumbersConfi
 | `offsetY` | px | Extra vertical offset (design px) for the number spawn point. |
 | `anchorHeightFrac` | dimensionless | Numbers spawn this fraction of the sprite height above its centre. |
 | `critFill` | string | CSS text colour for player crits, overriding the hit's kind `fill`. |
+| `incomingFill` | string | CSS text colour for damage the player takes; those numbers also get a `-` prefix. |
 | `styles` | object | One style per kind: physical, fire, frost, lightning, water, poison, heal, blocked (all required). |
 
 Each `styles.<kind>`:

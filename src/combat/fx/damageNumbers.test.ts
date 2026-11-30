@@ -80,6 +80,14 @@ describe("formatDamageNumberText", () => {
     expect(styleForKind("heal").prefix).toBe("+");
   });
 
+  it("marks damage the player takes with a minus sign", () => {
+    expect(formatDamageNumberText(7, "physical", undefined, true)).toBe("-7");
+    expect(formatDamageNumberText(3.4, "fire", undefined, true)).toBe("-3");
+    expect(formatDamageNumberText(1, "blocked", undefined, true)).toBe(
+      "BLOCKED",
+    );
+  });
+
   it("never displays zero for a positive fractional tick", () => {
     expect(displayDamageAmount(0.2)).toBe(1);
     expect(displayDamageAmount(0)).toBe(0);
@@ -227,6 +235,32 @@ describe("spawnOrAggregateDamageNumber", () => {
     expect(crit.state.active).toHaveLength(2);
   });
 
+  it("keeps player damage out of the enemy bucket for the same target", () => {
+    let state = createDamageNumberState();
+    state = spawnOrAggregateDamageNumber(
+      state,
+      { targetId: "p1", x: 0, y: 0, amount: 4, kind: "physical" },
+      0,
+      cfg,
+    ).state;
+    const incoming = spawnOrAggregateDamageNumber(
+      state,
+      {
+        targetId: "p1",
+        x: 0,
+        y: 0,
+        amount: 5,
+        kind: "physical",
+        incoming: true,
+      },
+      10,
+      cfg,
+    );
+    expect(incoming.action).toBe("spawn");
+    expect(incoming.state.active).toHaveLength(2);
+    expect(incoming.state.active[1]?.incoming).toBe(true);
+  });
+
   it("evicts the oldest floaters when the cap is exceeded", () => {
     let state = createDamageNumberState();
     const ids: number[] = [];
@@ -354,6 +388,7 @@ describe("damage-numbers.json config", () => {
     );
     expect(DAMAGE_NUMBER_FONT_PATH).toContain("pixelify-sans");
     expect(damageNumbersConfig().critFill).toMatch(/^#/);
+    expect(damageNumbersConfig().incomingFill).toBe("#ff3b30");
     expect(damageNumbersConfig().styles.heal.prefix).toBe("+");
   });
 
