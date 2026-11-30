@@ -43,7 +43,6 @@ import {
   type DropRowView,
 } from "./nightLootSummaryDraw";
 export {
-  NIGHT_ROW_H,
   layoutNightLootSummary,
   type NightSummaryLayout,
 } from "./nightLootSummaryLayout";

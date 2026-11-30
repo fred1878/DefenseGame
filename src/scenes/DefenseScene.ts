@@ -100,6 +100,7 @@ import {
 import type { CampaignNightLossReason } from "../systems/nightEndMessaging";
 import { DefenseTargeting } from "./defense/DefenseTargeting";
 import { createDefenseHudController } from "./defense/DefenseHudController";
+import { createSaveFailureNotice } from "../ui/panels/SaveFailureNotice";
 import {
   bindPlayerObstacleCorrection,
   bootstrapDefenseWorld,
@@ -642,6 +643,9 @@ export class DefenseScene extends Phaser.Scene {
       spawnEnemyAt: (x, y, def, defId) => this.spawnEnemyAt(x, y, def, defId),
       ensureEndlessSpawnCap: () => this.ensureEndlessSpawnCap(),
     });
+
+    const saveNotice = createSaveFailureNotice(this);
+    this.events.once("shutdown", () => saveNotice.destroy());
 
     if (isE2EEnabled()) publishDefenseE2eState(this.e2e, false);
 

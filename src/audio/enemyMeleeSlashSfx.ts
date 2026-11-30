@@ -1,3 +1,4 @@
+import { gameplayRandom } from "../core/rng";
 import type Phaser from "phaser";
 import { sfxVolumes } from "../config/audio";
 import { playSfx } from "./playSfx";
@@ -10,7 +11,7 @@ export const ENEMY_MELEE_SLASH_SFX_KEYS = [
 export type EnemyMeleeSlashSfxKey = (typeof ENEMY_MELEE_SLASH_SFX_KEYS)[number];
 
 export function pickEnemyMeleeSlashSfxKey(
-  rng: () => number = Math.random,
+  rng: () => number = gameplayRandom,
 ): EnemyMeleeSlashSfxKey {
   const index = Math.min(
     Math.floor(rng() * ENEMY_MELEE_SLASH_SFX_KEYS.length),

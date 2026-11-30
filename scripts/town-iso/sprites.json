@@ -713,6 +713,15 @@
       "h": 86,
       "stripShadow": false
     },
+    "traitwright_hall": {
+      "src": "project/scripts/town-iso/originals/traitwright-hall.png",
+      "crop": [0, 0, 240, 323],
+      "ax": 120,
+      "ay": 314,
+      "w": 240,
+      "h": 323,
+      "stripShadow": false
+    },
     "vampire_tower": {
       "src": "sdavgha-buildings/Haunted/vampire_tower_1x.png",
       "crop": [0, 0, 225, 569],
@@ -827,6 +836,7 @@
     "ruined_chapel",
     "stage",
     "tent",
+    "traitwright_hall",
     "vampire_tower",
     "wagon",
     "watchtower",

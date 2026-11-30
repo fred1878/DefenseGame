@@ -1,3 +1,4 @@
+import { gameplayRandom } from "../../core/rng";
 import { playerTuning } from "../../config/player";
 import type { EnemyCritStats } from "../../core/enemyTuning";
 import {
@@ -110,7 +111,7 @@ function rollEnemyCrit(
 ): boolean {
   if (target.team !== "player") return false;
   if (!attackerCrit || attackerCrit.critChancePct <= 0) return false;
-  return Math.random() * 100 < attackerCrit.critChancePct;
+  return gameplayRandom() * 100 < attackerCrit.critChancePct;
 }
 
 /** A landed enemy crit scales the hit by that kit's `critDamagePct`. */
@@ -137,7 +138,7 @@ function rollCrit(target: Damageable, source?: string): CritRoll {
   const chancePct =
     playerTuning().critChancePct + talentCritChanceBonusPct(target.id);
   if (chancePct <= 0) return NO_CRIT;
-  const rollAtChance = () => Math.random() * 100 < chancePct;
+  const rollAtChance = () => gameplayRandom() * 100 < chancePct;
   const doubleRoll = talentDoubleCritBonusPct() > 0;
   const first = rollAtChance();
   const second = doubleRoll ? rollAtChance() : false;
@@ -145,7 +146,7 @@ function rollCrit(target: Damageable, source?: string): CritRoll {
     return { crit: true, double: first && second, chancePct };
   }
   const reroll = talentCritRerollPct();
-  const crit = reroll > 0 && Math.random() * 100 < reroll && rollAtChance();
+  const crit = reroll > 0 && gameplayRandom() * 100 < reroll && rollAtChance();
   return { crit, double: false, chancePct };
 }
 
