@@ -563,9 +563,11 @@ export class DgKit {
     });
     this.drawEmblem(58, 60, emblem);
     const titleText = this.text(96, 28, title, { size: 32, title: true });
+    // Secondary rather than muted: the line sits on the dark header card and
+    // was reading as barely-there at 13px.
     const subtitle = this.text(97, 72, "", {
       size: 13,
-      color: DG_THEME.textMuted,
+      color: DG_THEME.textSecondary,
     });
     const gold = opts.pill === false ? this.noGold() : this.goldPill();
     this.closeButton(492, 60);
