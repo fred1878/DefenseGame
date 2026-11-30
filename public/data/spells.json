@@ -151,7 +151,7 @@
       "projectileFile": "arc-bomb-mrpg-16.png",
       "damageFlavor": "fire",
       "castMs": 750,
-      "knockbackWu": 150
+      "knockbackWu": 150,
       "blastKnockbackWu": 200,
       "projectileMaxTravelWu": 250
     },
@@ -202,15 +202,15 @@
       "mechanicType": "cone",
       "castableInDefense": true,
       "implementationPhase": 3,
-      "cooldownMs": 5000
+      "cooldownMs": 5000,
       "channelMs": 0,
       "baseDamage": 20,
       "iconFile": "cone_of_cold.png",
       "damageFlavor": "frost",
-      "coneRangeWu": 190
+      "coneRangeWu": 190,
       "coneArcDeg": 90,
       "onHit": {
-        "slowPct": 0.9
+        "slowPct": 0.9,
         "slowMs": 6000
       },
       "knockbackWu": 15
@@ -271,7 +271,7 @@
       "blastFile": "blizzard-mrpg-32.png",
       "iconFile": "blizzard.png",
       "damageFlavor": "frost",
-      "castMs": 150
+      "castMs": 150,
       "channelTickMs": 250,
       "targetMode": "ground",
       "groundTargetMaxRangeWu": 270,
@@ -290,7 +290,7 @@
       "cooldownMs": 20000,
       "channelMs": 0,
       "baseDamage": 90,
-      "blastRadiusWu": 100
+      "blastRadiusWu": 100,
       "blastTextureKey": "fx_spell_shockwave",
       "blastFile": "shockwave-mrpg-64.png",
       "iconFile": "meteor.png",
@@ -314,7 +314,7 @@
       "cooldownMs": 7000,
       "channelMs": 0,
       "baseDamage": 0,
-      "blastRadiusWu": 110
+      "blastRadiusWu": 110,
       "blastTextureKey": "fx_spell_shockwave",
       "blastFile": "shockwave-mrpg-64.png",
       "iconFile": "frost_nova.png",
