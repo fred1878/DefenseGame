@@ -1,4 +1,11 @@
 import { test, expect } from "@playwright/test";
+import {
+  bottomEndlessRow,
+  endlessLineVariants,
+  firstUnselectedEndlessRow,
+  visibleEndlessFolds,
+  visibleEndlessRows,
+} from "./helpers/endless";
 import { gotoE2E } from "./helpers/game";
 import { type CanvasBox, dragCanvas, tapCanvas } from "./helpers/touch";
 
@@ -98,23 +105,16 @@ test.describe("endless mode panel layout", () => {
 
     const scrollState = await page.evaluate(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
-      const state = api?.getEndlessEnemyListScrollState();
-      const enemyKeys = Object.keys(api?.getUiTapTargets() ?? {}).filter((k) =>
-        k.startsWith("endless-enemy-"),
-      );
-      const roster = api?.getEndlessRosterEnemyIds() ?? [];
-      const lastEnemyId = roster.at(-1) ?? null;
       return {
-        state,
-        lastEnemyId,
-        enemyCount: enemyKeys.length,
-        rosterLen: roster.length,
+        state: api?.getEndlessEnemyListScrollState(),
+        rosterLen: (api?.getEndlessRosterEnemyIds() ?? []).length,
       };
     });
+    const visibleBefore = await visibleEndlessRows(page);
 
     expect(scrollState.rosterLen).toBeGreaterThan(0);
-    expect(scrollState.enemyCount).toBeGreaterThan(0);
-    expect(scrollState.enemyCount).toBeLessThanOrEqual(
+    expect(visibleBefore.length).toBeGreaterThan(0);
+    expect(visibleBefore.length).toBeLessThanOrEqual(
       scrollState.state!.maxVisibleRows,
     );
     expect(scrollState.state).toBeTruthy();
@@ -131,31 +131,17 @@ test.describe("endless mode panel layout", () => {
         api?.scrollEndlessEnemyList(max + 50);
       });
 
-      // Only a line's base row is shown until it is expanded, so the row that
-      // max scroll must bring into view is the bottom-most visible one, not the
-      // roster's last id (which can be a hidden variant).
-      const lastInView = await page.evaluate(() => {
-        const targets =
-          window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
-        const bottom = Object.keys(targets)
-          .filter((k) => k.startsWith("endless-enemy-"))
-          .map((k) => ({
-            id: k.slice("endless-enemy-".length),
-            y: targets[k]!.y,
-          }))
-          .sort((a, b) => b.y - a.y)[0];
-        const enemyId = bottom?.id ?? "";
-        return {
-          row: targets[`endless-enemy-${enemyId}`] ?? null,
-          minus: targets[`endless-cap-minus-${enemyId}`] ?? null,
-          plus: targets[`endless-cap-plus-${enemyId}`] ?? null,
-        };
-      });
-
-      expect(lastInView.row).toBeTruthy();
-      expect(lastInView.minus).toBeTruthy();
-      expect(lastInView.plus).toBeTruthy();
-      for (const pt of [lastInView.row, lastInView.minus, lastInView.plus]) {
+      // Only a line's base row is shown until it is expanded, so the row max
+      // scroll has to bring into view is the bottom-most visible one.
+      const lastInView = await bottomEndlessRow(page);
+      expect(lastInView).toBeTruthy();
+      expect(lastInView!.minus).toBeTruthy();
+      expect(lastInView!.plus).toBeTruthy();
+      for (const pt of [
+        lastInView!.point,
+        lastInView!.minus!,
+        lastInView!.plus!,
+      ]) {
         expect(pt!.y).toBeGreaterThanOrEqual(
           scrollState.state.listTop + VIEWPORT_MARGIN,
         );
@@ -175,18 +161,14 @@ test.describe("endless mode panel layout", () => {
       api?.scrollEndlessEnemyList(-max - 50);
     });
 
-    const firstEnemy = await page.evaluate(() => {
-      const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
-      const key = Object.keys(targets)
-        .filter((k) => k.startsWith("endless-enemy-"))
-        .sort()[0];
-      return key ? targets[key] : null;
-    });
+    const firstEnemy = (await visibleEndlessRows(page))[0];
     expect(firstEnemy).toBeTruthy();
-    expect(firstEnemy!.y).toBeGreaterThanOrEqual(
+    expect(firstEnemy!.point.y).toBeGreaterThanOrEqual(
       scrollState.state!.listTop + VIEWPORT_MARGIN,
     );
-    expect(firstEnemy!.y).toBeLessThanOrEqual(GAME_HEIGHT - VIEWPORT_MARGIN);
+    expect(firstEnemy!.point.y).toBeLessThanOrEqual(
+      GAME_HEIGHT - VIEWPORT_MARGIN,
+    );
   });
 
   test("roster drag scroll shifts list offset", async ({ page }) => {
@@ -199,13 +181,7 @@ test.describe("endless mode panel layout", () => {
     // page round trip waits on a (software-rendered) frame on CI, so keep them few.
     type DragPlan =
       | { scrollable: false }
-      | {
-          scrollable: true;
-          x: number;
-          y: number;
-          scrollBefore: number;
-          canvasBox: CanvasBox;
-        };
+      | { scrollable: true; scrollBefore: number; canvasBox: CanvasBox };
     let plan: DragPlan | null = null;
     await expect
       .poll(
@@ -216,18 +192,11 @@ test.describe("endless mode panel layout", () => {
             const state = api.getEndlessEnemyListScrollState();
             if (!state) return null;
             if (state.maxScroll <= 0) return { scrollable: false };
-            const targets = api.getUiTapTargets() ?? {};
-            const firstKey = Object.keys(targets)
-              .filter((k) => k.startsWith("endless-enemy-"))
-              .sort()[0];
-            const row = firstKey ? targets[firstKey] : null;
             const canvas = document.querySelector("#game canvas");
-            if (!row || !canvas) return null;
+            if (!canvas) return null;
             const rect = canvas.getBoundingClientRect();
             return {
               scrollable: true,
-              x: row.x,
-              y: row.y,
               scrollBefore: state.scrollY,
               canvasBox: {
                 x: rect.x,
@@ -245,13 +214,19 @@ test.describe("endless mode panel layout", () => {
     const drag = plan as DragPlan | null;
     test.skip(!drag?.scrollable, "Roster fits without scrolling");
     if (!drag?.scrollable) return;
+    const startRow = (await visibleEndlessRows(page))[0];
+    if (!startRow) throw new Error("No visible roster row to drag");
 
     // Drag distance (90px) is far above the 10px tap threshold, so two
     // moves are enough; each one is a renderer round trip.
-    await dragCanvas(page, drag.x, drag.y, drag.x, drag.y - 90, {
-      steps: 2,
-      canvasBox: drag.canvasBox,
-    });
+    await dragCanvas(
+      page,
+      startRow.point.x,
+      startRow.point.y,
+      startRow.point.x,
+      startRow.point.y - 90,
+      { steps: 2, canvasBox: drag.canvasBox },
+    );
 
     await expect
       .poll(
@@ -327,26 +302,134 @@ test.describe("endless mode panel layout", () => {
       )
       .toBe(true);
 
-    const target = await page.evaluate(() => {
-      const api = window.__DEFENSEGAME_E2E__?.api;
-      const selected = new Set(api?.getEndlessSelectedEnemyIds() ?? []);
-      const targets = api?.getUiTapTargets() ?? {};
-      // Collapsed variants have no tap target, so tap a visible, unselected row.
-      const enemyId = Object.keys(targets)
-        .filter((k) => k.startsWith("endless-enemy-"))
-        .map((k) => k.slice("endless-enemy-".length))
-        .find((id) => !selected.has(id));
-      const pt = enemyId ? targets[`endless-enemy-${enemyId}`] : undefined;
-      return { enemyId, pt };
-    });
-    expect(target.pt).toBeTruthy();
+    const target = await firstUnselectedEndlessRow(page);
+    expect(target).toBeTruthy();
 
-    await tapCanvas(page, target.pt!.x, target.pt!.y);
+    await tapCanvas(page, target!.point.x, target!.point.y);
 
     const selected = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.getEndlessSelectedEnemyIds() ?? [],
     );
-    expect(selected).toContain(target.enemyId);
+    expect(selected).toContain(target!.enemyId);
+  });
+
+  test("chevron expands a roster line, scrolls its variants, then collapses", async ({
+    page,
+  }) => {
+    await gotoE2E(page);
+    await page.evaluate(() =>
+      window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
+    );
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() =>
+            Boolean(window.__DEFENSEGAME_E2E__?.api?.isEndlessPanelOpen()),
+          ),
+        { timeout: 15_000 },
+      )
+      .toBe(true);
+
+    const fold = (await visibleEndlessFolds(page))[0];
+    expect(fold, "no collapsible roster line on screen").toBeTruthy();
+    const baseId = fold!.baseId;
+    const variants = await endlessLineVariants(page, baseId);
+    expect(variants.length).toBeGreaterThan(0);
+    const variantId = variants[0]!;
+
+    const before = await page.evaluate(
+      () =>
+        window.__DEFENSEGAME_E2E__?.api?.getEndlessEnemyListScrollState() ??
+        null,
+    );
+    expect(before).toBeTruthy();
+    expect(
+      (await visibleEndlessRows(page)).map((row) => row.enemyId),
+    ).not.toContain(variantId);
+
+    await tapCanvas(page, fold!.point.x, fold!.point.y);
+
+    // A collapsed line only draws its base row, so the chevron has to add the
+    // variant rows to the list and grow its scrollable content.
+    await expect
+      .poll(
+        async () => {
+          const rows = await visibleEndlessRows(page);
+          return rows.some((row) => row.enemyId === variantId);
+        },
+        { timeout: 5_000 },
+      )
+      .toBe(true);
+    const expandedHeight = await page.evaluate(
+      () =>
+        window.__DEFENSEGAME_E2E__?.api?.getEndlessEnemyListScrollState()
+          ?.contentHeight ?? 0,
+    );
+    expect(expandedHeight).toBeGreaterThan(before!.contentHeight);
+
+    const variantY = (await visibleEndlessRows(page)).find(
+      (row) => row.enemyId === variantId,
+    )!.point.y;
+    const scrollBefore = before!.scrollY;
+    await page.evaluate((scrollY) => {
+      window.__DEFENSEGAME_E2E__?.api?.scrollEndlessEnemyList(scrollY + 40);
+    }, scrollBefore);
+
+    // The variants are part of the list: scrolling moves them with it.
+    await expect
+      .poll(
+        async () => {
+          const row = (await visibleEndlessRows(page)).find(
+            (r) => r.enemyId === variantId,
+          );
+          const scrollY = await page.evaluate(
+            () =>
+              window.__DEFENSEGAME_E2E__?.api?.getEndlessEnemyListScrollState()
+                ?.scrollY ?? 0,
+          );
+          return (
+            scrollY > scrollBefore && row != null && row.point.y < variantY - 10
+          );
+        },
+        { timeout: 5_000 },
+      )
+      .toBe(true);
+
+    await page.evaluate(() => {
+      const api = window.__DEFENSEGAME_E2E__?.api;
+      const state = api?.getEndlessEnemyListScrollState();
+      api?.scrollEndlessEnemyList(-(state?.scrollY ?? 0) - 50);
+    });
+    const foldAgain = (await visibleEndlessFolds(page)).find(
+      (target) => target.baseId === baseId,
+    );
+    expect(foldAgain).toBeTruthy();
+    await tapCanvas(page, foldAgain!.point.x, foldAgain!.point.y);
+
+    await expect
+      .poll(
+        async () => {
+          const rows = await visibleEndlessRows(page);
+          const state = await page.evaluate(
+            () =>
+              window.__DEFENSEGAME_E2E__?.api?.getEndlessEnemyListScrollState() ??
+              null,
+          );
+          return {
+            hidesVariant: !rows.some((row) => row.enemyId === variantId),
+            contentHeight: state?.contentHeight ?? 0,
+          };
+        },
+        { timeout: 5_000 },
+      )
+      .toEqual({ hidesVariant: true, contentHeight: before!.contentHeight });
+
+    // The base row keeps its chevron, so the line can be expanded again.
+    expect(
+      (await visibleEndlessFolds(page)).some(
+        (target) => target.baseId === baseId,
+      ),
+    ).toBe(true);
   });
 
   test("cap plus/minus adjusts count without toggling selection", async ({

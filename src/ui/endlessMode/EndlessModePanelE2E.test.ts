@@ -63,6 +63,22 @@ describe("endlessPanelE2eTapTargets leftover branches", () => {
     expect(out["endless-close"]).toBeUndefined();
   });
 
+  it("adds a fold target at the chevron of a line header", () => {
+    const header = {
+      enemyId: "grunt_t2",
+      baseId: "grunt",
+      isGroupHeader: true,
+      chevron: { x: 74 },
+    } as unknown as EnemyRow;
+    const out = endlessPanelE2eTapTargets({
+      ...base,
+      rows: [header],
+      scroll: scrollStub({ center: { x: 120, y: 240 } }),
+    });
+    expect(out["endless-fold-grunt"]).toEqual({ x: 74, y: 240 });
+    expect(out["endless-fold-grunt_t2"]).toBeUndefined();
+  });
+
   it("omits start and close when the buttons have no screen rect", () => {
     const rect = vi
       .spyOn(touchButton, "interactiveObjectScreenRect")

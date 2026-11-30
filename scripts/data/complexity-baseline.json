@@ -2,10 +2,6 @@
   "budget": 20,
   "note": "Functions at or above `budget`, per file. Only shrinks: refresh with `node scripts/check-complexity.mjs --update-baseline` after a refactor.",
   "files": {
-    "e2e/endless-mode-panel-layout.spec.ts": {
-      "count": 1,
-      "max": 22
-    },
     "e2e/golden-path.spec.ts": {
       "count": 1,
       "max": 22
