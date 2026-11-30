@@ -6,16 +6,35 @@ import {
   TOWN_ISO_STAGES,
 } from "./townIsoStageData";
 
-type Atlas = { textures: { frames: { filename: string }[] }[] };
+type Atlas = {
+  textures: {
+    frames: { filename: string; frame: { w: number; h: number } }[];
+  }[];
+};
 
-function atlasFrames(file: string): Set<string> {
+type Frame = { w: number; h: number };
+
+function atlasFrames(file: string): Map<string, Frame> {
   const json = JSON.parse(
     readFileSync(
       new URL(`../../../public/assets/town/iso/${file}`, import.meta.url),
       "utf8",
     ),
   ) as Atlas;
-  return new Set(json.textures.flatMap((t) => t.frames.map((f) => f.filename)));
+  return new Map(
+    json.textures.flatMap((t) =>
+      t.frames.map((f) => [f.filename, f.frame] as const),
+    ),
+  );
+}
+
+/** The frame exists in the atlas, at the size TOWN_ISO_SPRITES claims. */
+function expectPacked(atlas: Map<string, Frame>, key: string) {
+  const frame = atlas.get(key);
+  expect(frame, key).toBeDefined();
+  const sprite = TOWN_ISO_SPRITES[key];
+  expect(sprite, key).toBeDefined();
+  expect([frame?.w, frame?.h], key).toEqual([sprite?.[2], sprite?.[3]]);
 }
 
 describe("isometric town stage data", () => {
@@ -31,22 +50,20 @@ describe("isometric town stage data", () => {
     );
   });
 
-  it("every scenery sprite is packed in the dim atlas with pivot data", () => {
+  it("every scenery sprite is packed in the dim atlas at its sprite size", () => {
     for (const stage of TOWN_ISO_STAGES) {
       for (const [key] of stage.scenery) {
-        expect(dim.has(key), key).toBe(true);
-        expect(TOWN_ISO_SPRITES[key], key).toBeDefined();
+        expectPacked(dim, key);
       }
     }
   });
 
-  it("every building has three tiers packed in the lit atlas", () => {
+  it("every building has three tiers packed in the lit atlas at its sprite size", () => {
     expect(Object.keys(TOWN_ISO_BUILDING_TIERS)).toHaveLength(10);
     for (const [id, tiers] of Object.entries(TOWN_ISO_BUILDING_TIERS)) {
       expect(tiers, id).toHaveLength(3);
       for (const t of tiers) {
-        expect(lit.has(t.key), t.key).toBe(true);
-        expect(TOWN_ISO_SPRITES[t.key], t.key).toBeDefined();
+        expectPacked(lit, t.key);
       }
     }
   });

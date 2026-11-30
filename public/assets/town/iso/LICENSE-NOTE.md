@@ -19,3 +19,6 @@ Traitwright's Hall) or when the packs are not available: it needs only the commi
 re-packs the sheet, so every frame's `x`/`y` in `town-iso-lit.json` can move; the frames' own pixels
 are preserved and only the new sprites are graded. Entries in `townIsoStageData.ts` refer to a
 frame by name, so a re-pack needs no code change.
+
+CI runs `python3 scripts/build-town-iso-assets.py --check`, which fails when the committed lit atlas
+is not what `--add` would write.

@@ -40,7 +40,7 @@ python3 -m venv .venv
 The versions are pinned because grading and packing are pixel operations: a different Pillow
 resample or PNG encoder rewrites the committed atlas bytes and makes art diffs noisy.
 
-## Two ways to build
+## Three ways to build
 
 **Full rebuild** — regenerates every atlas and overlay from the packs:
 
@@ -68,6 +68,18 @@ already in `town-iso-lit`. Consequences worth knowing:
   reloaded); only the new sprites are graded.
 - It is **idempotent**: running it twice leaves the PNG and JSON byte-identical.
 - It cannot invent frames that only exist in the packs — for those, use a full rebuild.
+
+**`--check`** — no packs needed; exits 1 when the committed lit atlas is not what `--add` would write:
+
+```bash
+.venv/bin/python scripts/build-town-iso-assets.py --check
+```
+
+It rebuilds `town-iso-lit.{json,png}` in a temp dir and compares bytes with the committed pair,
+reporting how many frames moved / are missing / are extra on a mismatch. The `verify` CI job runs it,
+so editing `sprites.json`, `project/` art or the lit grade without re-packing fails the build. Only the
+lit atlas is guarded: the dim atlas, ground, fog and overlays can only be rebuilt from the
+uncommitted packs, so a fresh clone cannot check them.
 
 Art is added to the repo as a `project/scripts/town-iso/originals/<name>.png` source and listed in
 `sprites.json` with its crop and pivot; the texture itself is never committed separately.
@@ -117,7 +129,9 @@ committed, so a frame's pixel size is its in-game size.
 3. Run the packer (`--add` for `project/` art, a full rebuild otherwise).
 4. Add the pivot to `TOWN_ISO_SPRITES` and the frame name to the building's tiers.
 5. `npm run verify` — `townIsoStageData.test.ts` checks every tier and scenery key has a frame in the
-   committed atlas JSON and pivot data in `TOWN_ISO_SPRITES`.
+   committed atlas JSON at the size `TOWN_ISO_SPRITES` claims, plus pivot data. CI's `--check` step
+   catches a committed lit atlas that no longer matches the spec. Don't run the packer against the
+   atlases without committing its output: CI compares them byte for byte.
 
 Do not hand-edit the atlas PNG or JSON: the next run overwrites it, and nothing can tell how it was
 produced.

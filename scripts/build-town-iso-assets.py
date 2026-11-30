@@ -3,6 +3,7 @@
 
 Usage: python3 scripts/build-town-iso-assets.py <packs-dir>
        python3 scripts/build-town-iso-assets.py --add
+       python3 scripts/build-town-iso-assets.py --check
   <packs-dir> holds the downloaded packs (sdavgha-*, kyndrael-castle-sampler, antahonist-terrain).
   They are NOT committed: the licences forbid redistributing them as standalone packs. Only the
   sprites the town uses are written, graded and packed into atlases. See CREDITS.md.
@@ -10,6 +11,9 @@ Usage: python3 scripts/build-town-iso-assets.py <packs-dir>
   --add needs no packs: it re-packs the committed lit atlas with the sprites whose `src` lives in
   this repo (`project/...`, i.e. our own Traitwright's Hall), applying the same lit grade. Use it
   after changing that art; a full run folds it in as well.
+
+  --check needs no packs either: it rebuilds the lit atlas in a temp dir and exits non-zero when
+  the committed town-iso-lit.{json,png} would change. CI runs it; `--add` fixes the diff.
 
 Deps: `pip install -r scripts/requirements.txt` (Pillow + numpy, pinned). Pipeline and conventions:
   docs/TOWN_ART.md.
@@ -22,7 +26,7 @@ Outputs (public/assets/town/iso/):
   town-iso-fog-{1,2,3}.png   fog outside the town footprint (alpha), drawn over the ground
   town-iso-vignette.png      screen vignette, town-iso-light.png (additive light), town-iso-smoke.png
 """
-import json, os, sys
+import json, os, shutil, sys, tempfile
 import numpy as np
 from PIL import Image
 
@@ -31,9 +35,13 @@ OUT = os.path.join(ROOT, 'public/assets/town/iso')
 SPEC = json.load(open(os.path.join(ROOT, 'scripts/town-iso/sprites.json')))
 ARGS = sys.argv[1:]
 ADD = '--add' in ARGS
-PACKS = next((a for a in ARGS if a != '--add'), '') or os.environ.get('TOWN_ISO_PACKS', '')
-if not ADD and (not PACKS or not os.path.isdir(PACKS)):
-    sys.exit('usage: build-town-iso-assets.py <packs-dir> | --add')
+CHECK = '--check' in ARGS
+PACKS = next((a for a in ARGS if a not in ('--add', '--check')), '') or os.environ.get('TOWN_ISO_PACKS', '')
+USAGE = 'usage: build-town-iso-assets.py <packs-dir> | --add | --check'
+if ADD and CHECK:
+    sys.exit(USAGE)
+if not (ADD or CHECK) and (not PACKS or not os.path.isdir(PACKS)):
+    sys.exit(USAGE)
 
 W, H = 1080, 2400            # mockup world
 CROP = (90, 220, 990, 2220)  # visible 900x2000 window (0.6x on a 540x1200 screen)
@@ -93,7 +101,7 @@ def pack(images, max_w=2048, max_h=2048):
     return out
 
 
-def write_atlas(name, images, max_w=2048, max_h=2048):
+def write_atlas(name, images, max_w=2048, max_h=2048, out=OUT):
     textures = []
     pages = pack(images, max_w, max_h)
     for i, (pw, ph, p) in enumerate(pages):
@@ -106,23 +114,34 @@ def write_atlas(name, images, max_w=2048, max_h=2048):
                            'frame': {'x': x, 'y': y, 'w': im.width, 'h': im.height},
                            'spriteSourceSize': {'x': 0, 'y': 0, 'w': im.width, 'h': im.height},
                            'sourceSize': {'w': im.width, 'h': im.height}})
-        sheet.save(os.path.join(OUT, img_name), optimize=True)
+        sheet.save(os.path.join(out, img_name), optimize=True)
         textures.append({'image': img_name, 'format': 'RGBA8888', 'size': {'w': pw, 'h': ph},
                          'scale': 1, 'frames': frames})
     json.dump({'textures': textures, 'meta': {'app': 'scripts/build-town-iso-assets.py'}},
-              open(os.path.join(OUT, f'{name}.json'), 'w'), separators=(',', ':'))
+              open(os.path.join(out, f'{name}.json'), 'w'), separators=(',', ':'))
     return [t['image'] for t in textures]
 
 
-def read_atlas(name):
+def read_atlas(name, out=OUT):
     """Every frame of an already-built atlas, keyed by frame name."""
-    data = json.load(open(os.path.join(OUT, f'{name}.json')))
+    data = json.load(open(os.path.join(out, f'{name}.json')))
     images = {}
     for tex in data['textures']:
-        sheet = Image.open(os.path.join(OUT, tex['image'])).convert('RGBA')
+        sheet = Image.open(os.path.join(out, tex['image'])).convert('RGBA')
         for f in tex['frames']:
             r = f['frame']
             images[f['filename']] = sheet.crop((r['x'], r['y'], r['x'] + r['w'], r['y'] + r['h']))
+    return images
+
+
+def lit_images():
+    """The committed lit frames plus our own `project/` sprites, graded lit."""
+    images = read_atlas('town-iso-lit')
+    keys = [k for k in SPEC['lit'] if SPEC['sprites'][k]['src'].startswith('project/')]
+    if not keys:
+        sys.exit('no project/ sprites listed in scripts/town-iso/sprites.json lit')
+    for k in keys:
+        images[k] = grade(load_sprite(k), 1.0, 1.12)
     return images
 
 
@@ -133,16 +152,49 @@ def add_lit_sprites():
     this mode needs only the atlas and the `project/` art, and leaves every existing
     frame's pixels untouched while giving the new ones the lit grade.
     """
-    images = read_atlas('town-iso-lit')
-    keys = [k for k in SPEC['lit'] if SPEC['sprites'][k]['src'].startswith('project/')]
-    if not keys:
-        sys.exit('no project/ sprites listed in scripts/town-iso/sprites.json lit')
-    for k in keys:
-        images[k] = grade(load_sprite(k), 1.0, 1.12)
+    images = lit_images()
     written = write_atlas('town-iso-lit', images)
     for f in written:
         p = os.path.join(OUT, f)
         print(f'{f}: {Image.open(p).size} {os.path.getsize(p) // 1024} KiB, {len(images)} frames')
+
+
+def _read(path, name):
+    p = os.path.join(path, name)
+    return open(p, 'rb').read() if os.path.exists(p) else b''
+
+
+def _frames(path):
+    """frame name -> frame rect, for the reporting in check_atlas()."""
+    p = os.path.join(path, 'town-iso-lit.json')
+    if not os.path.exists(p):
+        return {}
+    data = json.load(open(p))
+    return {f['filename']: f['frame'] for tex in data['textures'] for f in tex['frames']}
+
+
+def check_atlas():
+    """Exit 1 when the committed lit atlas is not what a fresh `--add` build writes.
+
+    CI runs this on every push: with the packs absent, the lit atlas is the only one the
+    pipeline can rebuild here, so it is the only one whose committed bytes can be guarded.
+    """
+    tmp = tempfile.mkdtemp(prefix='town-iso-check-')
+    try:
+        write_atlas('town-iso-lit', lit_images(), out=tmp)
+        stale = [f for f in ('town-iso-lit.json', 'town-iso-lit.png') if _read(tmp, f) != _read(OUT, f)]
+        if not stale:
+            print(f'town-iso-lit: up to date ({len(read_atlas("town-iso-lit"))} frames)')
+            return
+        have, fresh = _frames(OUT), _frames(tmp)
+        moved = sum(1 for k in fresh.keys() & have.keys() if fresh[k] != have[k])
+        print(f'town-iso-lit is stale: {", ".join(stale)} differ from a fresh build', file=sys.stderr)
+        print(f'  frames: {len(have)} committed, {len(fresh)} rebuilt; {moved} moved, '
+              f'{len(fresh.keys() - have.keys())} missing, {len(have.keys() - fresh.keys())} extra',
+              file=sys.stderr)
+        sys.exit('run scripts/build-town-iso-assets.py --add and commit the result')
+    finally:
+        shutil.rmtree(tmp)
 
 
 def main():
@@ -211,4 +263,9 @@ def main():
 
 
 if __name__ == '__main__':
-    add_lit_sprites() if ADD else main()
+    if CHECK:
+        check_atlas()
+    elif ADD:
+        add_lit_sprites()
+    else:
+        main()
