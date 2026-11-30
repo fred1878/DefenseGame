@@ -92,7 +92,6 @@ export class TownScene extends Phaser.Scene {
   private gearButton!: ReturnType<typeof createTouchButton>;
   private talentsButton!: ReturnType<typeof createTouchButton>;
   private fullscreenButton!: ReturnType<typeof createTouchButton>;
-  private updateButton: ReturnType<typeof createTouchButton> | undefined;
   /** Repaints the Talents button's unspent-vigil badge. */
   private setTalentVigils: ((n: number) => void) | null = null;
   private buildingControls = new Map<string, TownBuildingControl>();
@@ -182,7 +181,6 @@ export class TownScene extends Phaser.Scene {
     this.gearButton = buttons.gearButton;
     this.talentsButton = buttons.talentsButton;
     this.fullscreenButton = buttons.fullscreenButton;
-    this.updateButton = buttons.updateButton;
     this.setTalentVigils = buttons.setTalentVigils;
 
     this.touchDebug = new TouchInputDebugDraw(this);
@@ -326,9 +324,6 @@ export class TownScene extends Phaser.Scene {
     setContainerInputEnabled(this.gearButton.container, enabled);
     setContainerInputEnabled(this.talentsButton.container, enabled);
     setContainerInputEnabled(this.fullscreenButton.container, enabled);
-    if (this.updateButton) {
-      setContainerInputEnabled(this.updateButton.container, enabled);
-    }
   }
 
   /** Gear / talent changes: persist, re-apply gear + talent stats and refresh the header. */
