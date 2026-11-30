@@ -94,7 +94,12 @@ jobs:
           args=(--runs "$RUNS" --seed "$SEED" --strategy "$STRATEGY" --jobs "$JOBS" --out sim-output/sim)
           if [ -n "$NIGHTS" ]; then args+=(--nights "$NIGHTS"); fi
           if [ -n "$OVERRIDES" ]; then args+=(--overrides "$OVERRIDES"); fi
-          npm run sim:economy -- "${args[@]}"
+          # The 27 strategy tables are long enough to push the per-night curve
+          # past the end of any log reader. Keep them in the artifact and print
+          # the curve on its own below.
+          mkdir -p sim-output/sim
+          npm run sim:economy -- "${args[@]}" > sim-output/sim/console.txt
+          tail -n 3 sim-output/sim/console.txt
 
       - name: Per-night curve
         if: env.MODE == 'economy'
