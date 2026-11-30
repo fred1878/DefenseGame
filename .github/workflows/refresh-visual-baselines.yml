@@ -1,0 +1,72 @@
+name: Refresh visual baselines
+
+# Temporary helper: agent containers cannot launch Chromium, and the committed
+# baselines must come from the same runner image CI uses (ubuntu-24.04,
+# software WebGL). Regenerates e2e/visual-screens.spec.ts-snapshots and commits
+# it back so the diff can be reviewed locally.
+
+on:
+  push:
+    branches: [freebuff/4a1618f6c17594ec9d457dc5-v2]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Playwright Chromium (browser only)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install chromium
+
+      - name: Install Playwright Chromium (with OS deps)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - run: npm run build:e2e
+
+      - name: Regenerate baselines
+        run: npx playwright test e2e/visual-screens.spec.ts --project=chromium --update-snapshots
+
+      - name: Commit refreshed baselines
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add e2e/visual-screens.spec.ts-snapshots
+          if git diff --cached --quiet; then
+            echo "No baseline changes."
+            exit 0
+          fi
+          git commit -m "Refresh Playwright visual baselines"
+          git push
+
+      - name: Upload refreshed baselines
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: visual-baselines
+          path: e2e/visual-screens.spec.ts-snapshots/
+          retention-days: 3
