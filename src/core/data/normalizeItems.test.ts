@@ -18,6 +18,24 @@ function withPatch(patch: (raw: LooseJson) => void): Record<string, unknown> {
 }
 
 describe("normalizeItems", () => {
+  it("keeps the subtype tags an authored trait requires", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.traits = {
+          sharpened: {
+            label: "Sharpened",
+            weight: 1,
+            effects: { requiresSubtypeTags: ["weapon", "blade"] },
+          },
+        };
+      }),
+    );
+    expect(c.traits.sharpened!.effects.requiresSubtypeTags).toEqual([
+      "weapon",
+      "blade",
+    ]);
+  });
+
   it("parses rarities, bases, weapon profiles, affixes and uniques", () => {
     const c = normalizeItems(gearFixtureRaw());
     expect(c.armourHalfReductionAt).toBe(60);
