@@ -407,14 +407,18 @@ merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
     (Ironclad) comes off the wave damage after armour, priced as at least one
     hit per enemy; more hits can only make it worth more.
   - wall = wall HP ÷ (wall damage × `threat` × exposure).
-  - ratio = offence^1.6 × defence^1 × wall^0.1; win = ratio^k / (1 + ratio^k), k = `steepness` (1). Before the
-    29 November 2026 refit it was offence^0 × defence^0.9 × wall^0.1 with k = 2 (see "Refit").
-  - The November 2026 fit put the wall coefficient at 0. The sim's default
-    model still carries `wallWeight: 0.1` so wall upgrades keep a value for
-    strategies (it costs 0.007 log loss against the real fights); `fit` itself
-    no longer floors it, so a refit reports the raw coefficient (see
-    "Checking the model against real fights"). Compare *relative* numbers more
-    than absolute win rates.
+  - ratio = offence^1.3 × defence^0 × wall^0.4; win = ratio^k / (1 + ratio^k), k = `steepness` (1). Before the
+    30 November 2026 refit it was offence^1.6 × defence^1 × wall^0.1, and
+    before the 29 November one offence^0 × defence^0.9 × wall^0.1 with k = 2
+    (see "Refit").
+  - The 30 November 2026 refit moved the wall coefficient up to 0.4 and dropped
+    defence to 0: the model prices wall HP and no longer prices player
+    survivability (armour, EHP, lifesteal and potions stop moving the win
+    chance). Both are raw fit readings — `defenceWeight` sits on the bottom of
+    its grid, so read the 0 as unidentified, the same caveat as `crowdControl`
+    below, not as "armour is worthless". `fit` does not floor a coefficient and
+    the model no longer carries a hand-set wall weight. Compare *relative*
+    numbers more than absolute win rates.
 - **`fixed`.** Every attempt wins with `--win-rate`. Use it to isolate pure
   economy (gold flow, affordability) from the difficulty model.
 
@@ -624,6 +628,38 @@ Fixing crowd control and the spell shares at their old values fits the
 training nights as well (0.514) but the held-out nights worse (0.662); the
 spell shares carry most of that change.
 
+### Refit (30 November 2026)
+
+After that refit the content moved again (tiered enemies, rebuilt waves), so
+the power model was refitted on a fresh replay of the same sample through the
+sim workflow (`task: refit`, every knob free except `crowdControl`, pinned at
+0; `docs/sim-baselines/power-model-refit.json`). Real wins on this replay:
+37% on nights 13–20, 89% on 7–12, 59% overall.
+
+| | 29 Nov model | 30 Nov refit | Base rate |
+|---|---|---|---|
+| Log loss, nights 13–20 (fit) | 0.935 | 0.579 | 0.659 |
+| Log loss, nights 7–12 (held out) | 0.557 | 0.629 | 0.343 |
+| Log loss, all 1,134 | 0.773 | 0.601 | 0.676 |
+| Mean predicted vs real, all 1,134 | – | 45% vs 59% | – |
+
+What changed: offence 1.6 → 1.3, defence 1 → 0, wall 0.1 → 0.4, spell still
+share 0.05 → 0.1, moving share 0.1 → 0.25, crowd area 320000 → 640000; the
+other knobs stood still. The refit halves the error on the nights it was
+fitted on (0.935 → 0.579, now better than the 0.659 base rate) and on the
+whole 1,134 (0.773 → 0.601, better than 0.676), but it is worse than the model
+it replaced on the held-out early nights (0.557 → 0.629) and still far worse
+than the 0.343 base rate there, because nights 7–12 are won about 89% of the
+time and the model smooths them. Nine knobs ended on the edge of their grids,
+`defenceWeight` and `crowdControl` among them. So this is a calibration fix
+for the late nights, not a settled model: the early nights are still
+under-predicted and the defence coefficient is unidentified.
+
+The `atBound` list also names `steepness`, `crowdAreaWu2`, `rangedUptime`,
+`weaponCrowd`, `exposure`, `threatScale`, `lifestealUptime` and `graceSec`.
+Each of those was already on its bound before the search, so the refit only
+confirms the sample does not pull it away; it is not evidence for the value.
+
 ### The `crowdControl` 0
 
 The refit left `crowdControl` at the bottom of its search grid, and that is a
@@ -666,10 +702,12 @@ in full moves the mean predicted chance three points). So `crowdControl` stays
 **unidentified** — the sample cannot separate 0 from about 0.3, and it is not
 evidence that control is worth nothing.
 
-The same run also shows the pinned model is poorly calibrated on today's
+The same run also shows the pinned model is poorly calibrated on those
 fights (61% predicted where 22% won on nights 13–20, 60% where 78% won on
-7–12; the power model's inputs moved after the 29 Nov refit), so read the
-sweep as a shape check, not as absolute win chances. Re-run it with
+7–12; the power model's inputs had moved after the 29 Nov refit), so read the
+sweep as a shape check, not as absolute win chances. The content moved again
+before the 30 Nov refit above, so neither run's win rates carry over to the
+other. Re-run it with
 `npm run sim:fights -- sweep DIR [DIR...]` or Actions → **Simulation sweeps**,
 mode `fight-model`; that step writes the JSON and its `.md` table.
 

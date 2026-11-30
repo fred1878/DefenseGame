@@ -115,20 +115,22 @@ export type PowerModel = {
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
-  // Refit 29 Nov 2026 on 1134 fixed-step fights (27 strategies, nights 7–20,
-  // p10/p50/p90; train nights 13–20, held out 7–12): docs/ECONOMY_SIM.md.
-  castStillShare: 0.05,
-  castMovingShare: 0.1,
+  // Refit 30 Nov 2026 on 1134 fixed-step fights (27 strategies, nights 7–20,
+  // p10/p50/p90; train nights 13–20, held out 7–12): docs/ECONOMY_SIM.md,
+  // docs/sim-baselines/power-model-refit.json. `defenceWeight` landed on the
+  // bottom of its grid, so read its 0 as unidentified, not as a measurement.
+  castStillShare: 0.1,
+  castMovingShare: 0.25,
   meleeUptime: 0.5,
   rangedUptime: 0.15,
   weaponCrowd: 0,
   graceSec: 45,
   threatScale: 1,
   steepness: 1,
-  offenceWeight: 1.6,
-  defenceWeight: 1,
-  wallWeight: 0.1,
-  crowdAreaWu2: 320000,
+  offenceWeight: 1.3,
+  defenceWeight: 0,
+  wallWeight: 0.4,
+  crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
   exposure: 0,
   lifestealUptime: 1,
