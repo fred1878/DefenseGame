@@ -79,7 +79,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --include=dev
 
       - name: Economy sim
         env:
@@ -233,7 +233,7 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --include=dev
 
       - name: Cache Playwright browsers
         uses: actions/cache@v5

@@ -1,8 +1,33 @@
 ---
-description: Low-resource install — never npm ci
+description: "INSTALL: run `npm run setup -- --with-tsc-biome` and nothing else. Never npm ci / npm install."
 alwaysApply: true
 ---
 
-- Do not run `npm ci` or a full `npm install` in this session. A full tree is ~691 MB and often exhausts low-resource VMs (no swap). Playwright browsers are another ~700 MB under `~/.cache` — do not install them unless you are running e2e.
-- Get a usable web-game and perf workspace with `npm run setup` (alias: `npm run perf:install`). That is the default for agent and low-resource sessions. Then use `npm run dev`, `npm run test`, `npm run perf`, or `npm run build:app`.
-- `npm run verify`, Biome, `tsc`, knip, Playwright, coverage, and `npm run build:phaser` need a full install: `DEFENSEGAME_FULL_INSTALL=1 npm install`. Only do that on a machine with enough RAM and disk. GitHub Actions CI may still use `npm ci`.
+# Install: run exactly this, once
+
+```bash
+npm run setup -- --with-tsc-biome
+```
+
+(Same thing: `npm run setup:tsc-biome`.) It installs Vite, Vitest, jsdom, TypeScript and Biome at the locked versions (~230 MB) plus the vendored Phaser bundle. It is safe to re-run.
+
+## Never run
+
+- `npm ci`
+- `npm install`
+- `npm install --no-save typescript @biomejs/biome` (with or without versions), or any other `npm install` after setup
+
+TypeScript (locked 5.9.3) and Biome (2.6.9) are already installed by the command above. `CI=true` does not make any of these safe.
+
+## Then you can run
+
+```bash
+npm run dev          # Vite web game
+npm test             # Vitest
+npm run perf         # perf tests
+npm run build:app    # Vite bundle (no tsc)
+npx tsc -b --noEmit  # missing Phaser typings on the lean tree are expected
+npx biome check --error-on-warnings <files>
+```
+
+Playwright, knip, coverage and `build:phaser` need the full toolchain (~700 MB). Agents and small VMs do not install it. On a big machine only: `DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`. GitHub Actions runs `npm ci --include=dev`.

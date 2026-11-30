@@ -24,3 +24,4 @@ scene-snapshots/
 dist-profile/
 
 .package.json.lean-backup
+.defensegame-lean-install

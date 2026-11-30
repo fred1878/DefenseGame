@@ -37,22 +37,23 @@
     "build:atlas-pack": "python3 scripts/build/pack-town-atlas.py --write",
     "preinstall": "node scripts/preinstall-guard.mjs",
     "setup": "node scripts/install-lean.mjs",
+    "setup:tsc-biome": "node scripts/install-lean.mjs --with-tsc-biome",
     "perf:install": "node scripts/install-lean.mjs"
   },
   "dependencies": {
-    "phaser": "^4.2.1"
-  },
-  "devDependencies": {
     "@biomejs/biome": "2.6.9",
     "@napi-rs/canvas": "^1.2.1",
-    "@playwright/test": "^1.49.1",
     "@types/node": "^24.19.2",
-    "@vitest/coverage-v8": "^5.1.2",
     "jsdom": "^31.0.1",
-    "knip": "6.48.0",
+    "phaser": "^4.2.1",
     "typescript": "^5.6.3",
     "vite": "^8.3.8",
-    "vitest": "^5.1.2",
+    "vitest": "^5.1.2"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "knip": "6.48.0",
     "webpack": "^5.99.9"
   }
 }

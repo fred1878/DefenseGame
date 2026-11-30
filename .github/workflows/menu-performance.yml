@@ -81,7 +81,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --include=dev
 
       - name: Playwright Chromium
         run: npx playwright install --with-deps chromium
@@ -103,7 +103,7 @@ jobs:
           if cmp -s package-lock.json "$GITHUB_WORKSPACE/package-lock.json"; then
             ln -s "$GITHUB_WORKSPACE/node_modules" node_modules
           else
-            npm ci
+            npm ci --include=dev
           fi
           npm run build:e2e
           mv dist "$GITHUB_WORKSPACE/dist-base"
