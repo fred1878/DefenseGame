@@ -1,0 +1,253 @@
+# Town menu open time: diagnosis and benchmark
+
+Why the Endless, Wave Planner, Trader and Blacksmith menus are slow to open from
+Town, what to try, and how to measure it. Measured 30 Nov 2026 on `origin/main`
+ab84edad. **No game code changed**: this branch adds the benchmark
+(`scripts/perf/menu-audit.mjs`, `scripts/perf/menuProbe.js`), the
+`menu-performance.yml` workflow and this note.
+
+`docs/PERF_AUDIT.md` covered per-frame rendering once a panel is up. This covers
+the one-off cost of *opening* it, which that audit did not measure.
+
+## Numbers (box, headless Chromium, SwiftShader WebGL, 540×1200)
+
+`npm run perf:menus -- --runs 5 --cpu 4 --dpr 1 --early`. Medians. "early" =
+tapped as soon as Town was interactive; "cold" = first open after the Town
+prefetch settled; "warm" = second open.
+
+| menu | tap→frame cold | warm | early | new Text objects / open | GPU texture uploads / open |
+|---|---|---|---|---|---|
+| Endless | 269 ms (≈600 ms without a prior early open) | 205 ms | **1621 ms** | 135 | 593 |
+| Wave Planner | 305 ms (≈660 ms first ever) | 293 ms | 635 ms | **333** | **1275** |
+| Trader | **557 ms** | 263 ms | – | 244 | 994 |
+| Blacksmith | 283 ms | 223 ms | – | 213 | 803 |
+
+At `--dpr 3` (phone pixel ratio; text canvases render at DPR, capped at 3) the
+same opens take 1.0–2.4 s (3 runs: Endless 2.2 s cold / 1.05 s warm, Wave
+Planner 2.4 / 1.2 s, Trader 1.4 / 1.1 s, Blacksmith 1.06 / 1.0 s). SwiftShader
+exaggerates the GPU side, so treat absolute ms as relative, but the counters
+(Text objects, uploads) are exact and machine-independent.
+
+Every open is one synchronous task inside the tap handler: nothing is drawn
+until the whole panel is built.
+
+## Causes, ranked
+
+### 1. Hundreds of canvas `Text` objects built synchronously on every open (all four)
+
+CPU profiles (`--cpuprofile`, unminified build) of each cold open at 4× throttle:
+
+| menu | panel build | of which Phaser `Text` construction |
+|---|---|---|
+| Trader | `new ShopPanel` 375 ms of a 426 ms tap handler | 194 ms (+ `refresh` 144 ms, mostly `setText` / `fitText`) |
+| Blacksmith | 275 ms | 176 ms |
+| Endless | `buildEndlessModePanelUi` 313 ms | 281 ms (`buildEndlessRow` 276 ms) |
+| Wave Planner | `buildWavePlannerPanelUi` 512 ms | 365 ms (`buildPlannerRow` 483 ms, `stepperGlyph` 167 ms, `fitRowName` 97 ms) |
+
+Each Phaser 4 `Text` is its own canvas and its own WebGL texture.
+`new Text` measures the font (`TextStyle.setStyle` → `MeasureText`), rasterises
+and uploads (`Text.updateText` → `renderer.canvasToTexture` → `texImage2D`,
+`node_modules/phaser/src/gameobjects/text/Text.js` `updateText`). Every later
+`setText`, `setColor`, `setShadow`, `setFontStyle` or `setFontSize` does a full
+re-raster and **synchronous** re-upload (`TextStyle.update`, `setFontStyle`,
+`setFontSize` call `update(true)`, which also re-measures). At DPR 3 each
+upload is 9× the pixels.
+
+Per menu:
+
+* **Shops** (`src/ui/panels/ShopPanel.ts` constructor L102–234) build the whole
+  overlay every time and destroy it on close (`destroy` L373–381), so warm opens
+  cost the same as cold ones:
+  * 12 + 2 cards up front (L185–216) whatever the stock size, each with 6 Text
+    objects (`createCard`, `src/ui/gearPanel/gearPanelChrome.ts` L84–) plus a
+    tile badge and `i` glyph (`DgKit.tile`, `dgPanelKit.ts` L410, L437).
+  * **The detail box is built eagerly though nothing is selected on open**:
+    `createDetailBox` (`src/ui/gearPanel/gearPanelDetail.ts` L104–) makes
+    `DETAIL_LINES` 10 × (3 runs + tag) + 6 pills + 8 compare rows × 4 ≈ 85 Text
+    objects (65 ms of the trader open).
+  * `refresh()` (L266–371) then `card.show`s every card: `price.setText` +
+    `setColor`, `name.setColor` + `setTextGlow` (`setShadow`), `fitText` on name
+    and meta (`dgPanelKit.ts` L914–925 trims one character at a time, one
+    re-raster per character), and the stat line creates its runs lazily
+    (`statLine`, L789–798: 213 uploads in the trader open) then calls
+    `setColor` + `setFontStyle` (re-measure) + `fitText` per run
+    (`layoutRuns`, L810–843). The header subtitle uses `fitTextShrinking`
+    (L888–903: one `setFontSize` re-measure + re-raster per pixel step).
+  * The same full `refresh()` runs again on every tap inside the panel
+    (`dispatch`, L250–264), so tab / select / buy also lag.
+* **Wave Planner** (`src/ui/wavePlanner/WavePlannerPanelBuild.ts`) builds a row
+  for **every enemy and every tier variant, including collapsed groups that are
+  not visible** (loop L533–566). Each row has 11 Text objects: check, name, and
+  per stepper (×3) a value plus `−` / `+` glyphs (`buildStepperField`
+  L118–191). The glyphs are **created even when the painted stepper art exists
+  and they are immediately hidden** (L152–157). `fitRowName` / `fitPlannerValue`
+  (L219–238) shrink a pixel at a time with `setFontSize`.
+* **Endless** (`src/ui/endlessMode/EndlessModePanelBuild.ts`) is the same
+  pattern, 5 Text per row (`buildEndlessRow` L165–): check, name, value and the
+  hidden `−` / `+` fallback glyphs (L260–283), for every row including
+  collapsed tiers (loop L561–).
+
+**Measured lever:** a 6-line local experiment that skips the hidden fallback
+glyphs when the art is present (not committed) took Wave Planner from 333 → 135
+Text objects and 1275 → 681 uploads, warm open **316 → 243 ms** (−23 %), cold
+664 → 554 ms; Endless 135 → 69 Text, warm 250 → 230 ms. The CI gate below
+flags main as a regression against that experiment, so it does catch this
+class of change.
+
+### 2. Endless / Wave Planner wait for the whole Town prefetch (very slow early)
+
+`EndlessModeSetupScene.openSetup` (`src/scenes/EndlessModeSetupScene.ts`
+L50–76) and `WavePlannerSetupScene.openSetup` (L43–57) block on
+`ensureTownReachableReady` (`src/scenes/loading/GameAssetLoader.ts` L286–309):
+every Defense sprite, FX sheet, all SFX, the defense JSON, **and** the Defense
+and DebugMenu scene chunks. The setup panels need none of that to *draw*; only
+starting the run does. Tapped right after Town appears, Endless took **1.6 s**
+on localhost (skeleton shown meanwhile); on a phone network it is the whole
+prefetch.
+
+### 3. Lazy scene chunk + scene boot on first open (Endless / Wave Planner)
+
+`openEndlessModeSetupScene` / `openWavePlannerSetupScene`
+(`src/scenes/town/townSetupSceneLifecycle.ts` L68–84) first `import()` the
+scene (`src/scenes/loading/lazyScenes.ts` L31–61), then launch a new Phaser
+scene (`TownRosterSetupScene.create`, L35–51: input config, touch debug and
+FPS overlays). First open ≈ 600–660 ms vs ≈ 200–300 ms warm at 4×.
+
+### 4. Trader's first open of the day also persists the save and refreshes Town
+
+`TownOverlays.openGearPanel` (`src/scenes/town/TownOverlays.ts` L139–170)
+calls `ensureShopStock` and, when it restocks, `host.onGearChanged` →
+`TownScene.applyGearChange` (`src/scenes/TownScene.ts` L348–357):
+`saveProgress` (whole-save JSON to localStorage), `applySaveLoadout`, and
+`refreshStatus` → `refreshBuildingOverlays` (L515–527), which updates every
+building plate and may re-bake the Town render texture, all under an opaque
+panel and before the panel is built (48 ms at 4×). Every buy / sell in a shop
+goes through the same path. Trader cold is ≈2× Blacksmith cold (557 vs 283 ms).
+
+### 5. Smaller: view-model work over every entry
+
+`shopCards` (`src/ui/gearPanel/shopPanelView.ts` L211–231) builds full card
+views including `itemInfoView` for every entry on every page, then slices one
+page; `shopEntries` is recomputed by `shopHeader`, `filterChips`,
+`lockedCards`, `shopCards` and `shopSections` on each refresh. Small today
+(single-digit ms), grows with stock / bag size.
+
+Also seen: the roster list is masked with a filter mask
+(`src/ui/panels/rosterPanelShared.ts` L114–118), so every row, hidden ones
+included, renders into a framebuffer each frame; a per-frame cost, not open
+time.
+
+## Fixes to try (in order)
+
+1. **Don't build what isn't shown** (small, no visual change).
+   * Roster rows: only create the `−` / `+` glyph Text when the stepper art is
+     missing (or create lazily if art fails); build variant rows when their
+     group is first expanded.
+   * Shop: build the detail box on first selection; build only
+     `min(perPage, entries)` cards; create the item-info overlay on first use.
+
+   ```ts
+   // WavePlannerPanelBuild.buildStepperField
+   const minusGlyph = minusArt ? null : stepperGlyph(scene, minusX, btnY, "−");
+   // EndlessModePanel/WavePlannerPanel: row.minusGlyph?.setAlpha(alpha)
+   ```
+2. **Keep shop panels alive between opens**: hide on close, `refresh()` on
+   open. Warm opens then cost one refresh, not a rebuild.
+3. **Stop re-rasterising unchanged text**: skip `setText` / `setColor` /
+   `setFontStyle` / `setShadow` when the value is the same (one guarded helper
+   used by `card.show` and `layoutRuns`); replace `fitText`'s per-character
+   loop with a binary search over `context.measureText` on a shared canvas,
+   then one `setText`; same for `fitTextShrinking` / `fitRowName` (measure,
+   then one `setFontSize`).
+
+   ```ts
+   function setTextIfChanged(t: Phaser.GameObjects.Text, s: string) {
+     if (t.text !== s) t.setText(s);
+   }
+   function fitWidth(ctx: CanvasRenderingContext2D, font: string, s: string, maxW: number) {
+     ctx.font = font;
+     if (ctx.measureText(s).width <= maxW) return s;
+     let lo = 0, hi = s.length;
+     while (lo < hi) { const m = (lo + hi + 1) >> 1;
+       if (ctx.measureText(`${s.slice(0, m).trimEnd()}…`).width <= maxW) lo = m; else hi = m - 1; }
+     return `${s.slice(0, lo).trimEnd()}…`;
+   }
+   ```
+4. **Open roster panels without the full prefetch**: gate the panel on
+   Town-fluff (UI icons) only and gate the *Start* button on
+   `ensureTownReachableReady` (spinner on Start if not ready). Also warm the two
+   setup-scene chunks during Town idle (call `ensureEndlessModeSetupScene` /
+   `ensureWavePlannerSetupScene` from `startTownPrefetch`).
+5. **Defer save + Town refresh**: in `openGearPanel` persist the restock
+   without `refreshStatus` (nothing visible changes), and in
+   `applyGearChange` while a shop is open, `saveProgress` + mark Town dirty,
+   refreshing plates once on close.
+6. **Bigger: BitmapText for panel numbers and labels.** The nameplates already
+   do this (`src/ui/hud/plateBitmapFont.ts`, PERF_AUDIT #8): one glyph atlas,
+   no per-object canvas or upload. Prices, counts, stepper values and stat runs
+   are the best candidates. Changes pixels, so it needs visual sign-off.
+7. **Split work across frames** if a menu is still >100 ms: draw the frame,
+   header and first page, then fill the rest on the next frames (or show the
+   panel chrome immediately with cards appearing over 2–3 frames).
+
+## Benchmark plan
+
+**Tool:** `scripts/perf/menu-audit.mjs` (in-page probe
+`scripts/perf/menuProbe.js`). Serves an E2E build, boots Town in a fresh
+browser context per run with a fixed save (night 3, 5000 gold), taps each
+building on the canvas through the real input path, and records per open:
+
+* **tap→frame** (primary): `pointerdown.timeStamp` → the first
+  `requestAnimationFrame` after the menu reports its tap targets, i.e. the
+  menu frame is on screen and interactive.
+* **longest task / long-task total** (Chromium longtask API, full Chromium
+  only) and **worst frame** (rAF gap) from the tap to 500 ms after.
+* **Work counters** (deterministic): new `Text` objects, all new game objects,
+  `texImage2D`/`texSubImage2D` calls, `measureText`, 2D `getContext`.
+* Optional `--cpuprofile` per cold open (open in DevTools → Performance).
+
+**Protocol**
+
+1. Build both sides: `npm run build:e2e` (move `dist` aside for the baseline).
+2. `node scripts/perf/menu-audit.mjs --dist dist --baseline-dist dist-base
+   --runs 7 --cpu 4` runs builds interleaved (A B B A …) so machine drift hits
+   both; use 5–7 runs locally, 5 in CI. Add `--dpr 3` for a phone-like text
+   cost and `--early` to include the before-prefetch Endless / Wave Planner
+   case.
+3. Compare medians of tap→frame for cold and warm per menu, plus the counters.
+   A fix should move its counter (e.g. Text objects) by a predictable amount;
+   if ms moves without the counter, suspect noise.
+4. Before merging a fix, also check on a real phone: Chrome remote DevTools →
+   Performance, tap the building, read the task length.
+
+**Targets** (4× throttle, DPR 1, this harness): every menu warm open
+**< 100 ms**, cold **< 200 ms**, no task > 100 ms; Endless / Wave Planner early
+open **< 300 ms** (panel up, Start may wait); Text objects per open: shop
+< 80, roster < 60.
+
+**Regression gate (CI):** fail when tap→frame median grows > 30 % and
+> 75 ms, or new-Text / texture-upload medians grow > 10 % and ≥ 10, versus the
+PR base. Thresholds are flags on the script (`--time-regress`,
+`--time-floor-ms`, `--work-regress`).
+
+## CI
+
+`.github/workflows/menu-performance.yml` runs on PRs to `main` that touch
+`src/ui`, `src/scenes`, `src/gear`, `src/content`, `src/core`, `src/input`,
+`src/systems`, `public/data`, the build or the harness, and on manual dispatch
+(inputs: `baseline_ref`, `runs`, `cpu`, `dpr`, `gate`). It builds the PR head
+and base as E2E builds, runs the interleaved A/B, writes the table to the job
+summary and uploads `perf-menu-results/` (JSON, markdown) for 14 days. No
+secrets needed. Roughly 6–10 minutes per run.
+
+## Caveats
+
+* CI and this box render WebGL with SwiftShader (CPU), which inflates GPU-side
+  time (texture uploads, frame render); ms are comparable within a run, not to
+  a phone. The counters are exact.
+* Trader stock is rolled with a random seed on first open, so trader counters
+  wobble by a few objects run to run (242–249 Text); the 10 % / 10-object
+  floor absorbs it. Pinning the shop seed in the E2E API would make it exact.
+* The fixed save is early game (night 3). More unlocked enemies mean more
+  roster rows, and a fuller stock / bag means more cards, so late-game saves
+  are slower than these numbers.
