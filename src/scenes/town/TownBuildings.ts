@@ -118,9 +118,7 @@ export function spawnTownBuildingControls(
     const buildingId = slot.buildingId;
     const first = opts.viewFor(buildingId, def);
     const container = scene.add.container(0, 0);
-    const sprite = first.tier.standalone
-      ? scene.add.image(0, 0, first.tier.key)
-      : scene.add.image(0, 0, TOWN_ISO_ATLAS.lit, first.tier.key);
+    const sprite = scene.add.image(0, 0, TOWN_ISO_ATLAS.lit, first.tier.key);
     container.add(sprite);
     const shadow = scene.add
       .image(0, 0, TOWN_ISO_TEXTURE.light)
@@ -148,9 +146,10 @@ export function spawnTownBuildingControls(
       container
         .setPosition(foot.x, foot.y)
         .setDepth(isoDepthForWorldY(foot.worldY));
-      if (t.standalone) sprite.setTexture(t.key);
-      else sprite.setTexture(TOWN_ISO_ATLAS.lit, t.key);
-      sprite.setOrigin(ax / w, ay / h).setScale(scale);
+      sprite
+        .setTexture(TOWN_ISO_ATLAS.lit, t.key)
+        .setOrigin(ax / w, ay / h)
+        .setScale(scale);
       const [fa, fb] = t.footprint;
       // Footprint diamond: foot = bottom corner; centre sits (fb - fa) * 16, (fa + fb) * 8 away.
       shadow
