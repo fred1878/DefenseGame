@@ -94,9 +94,7 @@ describe("cleanupLegacyPwa", () => {
   });
 
   it("leaves the page alone when no worker of ours is registered", async () => {
-    const { reload } = stubPage([
-      registration("https://example.test/Other/"),
-    ]);
+    const { reload } = stubPage([registration("https://example.test/Other/")]);
 
     await cleanupLegacyPwa();
 
