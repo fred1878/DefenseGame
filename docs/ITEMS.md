@@ -222,6 +222,53 @@ this pass.
 - Crit affixes: "Precise" (+% crit chance) and "of Ruin" (+% crit damage). They
   raise the same stats `player.json` carries and cap with them (see §5).
 
+### Implicits
+
+A subtype may carry an `implicit` (`{ stat, min, max }`). Every randomly rolled
+item of that subtype then gets one value in that range, never removable, and
+it reads the same everywhere: the first line of the detail box in the shop, the
+bag and the inventory, tagged `Implicit` in gold, and an `Implicit` heading of
+its own in the item info card (stat, roll, range). One helper,
+`implicitDetailLine`, builds that line for all three panels. It is not an affix: it does not count
+toward the rarity's affix count or the prefix/suffix caps, and it is stored as
+its own `implicit` number on the item, so a save without one simply has no
+implicit. Authored uniques and blacksmith base stock carry none. The range lives
+in `subtypes`, so a weapon class can be retuned in one edit.
+
+### Traits
+
+A trait is a rolled *rule*, not a number (`items.json` `traits`, rolled once per
+item at `generation.traitChanceByRarity`). Traits stack unless they name an
+`exclusiveGroup`; `stackable` says whether a second copy may be added. Some
+effects only matter at generation — `affixCountBonus` asks for more affixes
+(still capped per position), `banStats` removes those affix rows from the pool,
+`affixValueMulPct` scales every rolled value — and the rest (`modifiers`,
+`mechanics`) apply while equipped, sourced `trait:<id>`. Shipped: Ancient, Bound,
+Keen, Swift, Wallforged, Nimble, Hollow, Overgrown, Hungry, Cursed, Twin, Runed
+and Fragile. `learnable` marks the ones the Traitwright may teach and imprint;
+`learnedTraits` lives on the save (v3).
+
+### The Traitwright
+
+The Traitwright's Hall (`town_buildings.json` `opensTraitwright`) is the only
+place traits move between items. Both actions keep the item authoritative: a
+learned trait lives in `save.learnedTraits`, an imprinted one is appended to the
+item's `traits` and resolves through the normal trait path.
+
+- **Salvage** destroys a bag item and teaches the first `learnable` trait it
+  carries that the player does not know yet. Equipped gear is never listed, so a
+  mis-tap cannot disarm the hero.
+- **Imprint** copies a learned trait onto the selected bag item for
+  `pricePoints × (4 + itemLevel)` gold, rounded to the nearest 5. It is refused
+  when the trait is unlearned, the item already carries it, the item has no free
+  slot (common 0 / magic 1 / rare 2 / epic 3), its rarity is below the trait's
+  `minRarity`, an `exclusiveGroup` clash exists, or the gold is short — the
+  panel's footnote says which.
+- Rules are `src/gear/traitSmith.ts` (pure), the view
+  `ui/gearPanel/traitwrightPanelView.ts`, the panel `ui/panels/TraitwrightPanel.ts`.
+  Salvaging and imprinting change gold, the bag and `learnedTraits` only, so the
+  save shape does not change.
+
 ### Families and authored sets
 
 Two threshold systems, both derived from the equipped gear every time stats are

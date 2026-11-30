@@ -9,7 +9,7 @@ import type {
 import type { SaveTalents } from "../../talents/talentTypes";
 
 /** v2: gear (items + equipped slots) added; `player.weaponId` removed. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type SaveSpellBar = {
   /** One spell id per slot; empty string = unassigned (8 slots, 4×2 grid) */
@@ -38,6 +38,8 @@ export type SaveGame = {
   shops: SaveShops;
   /** Learned talent ranks and points earned (`talents.json`). */
   talents: SaveTalents;
+  /** Trait ids learned at the Traitwright, imprintable onto items. */
+  learnedTraits: string[];
   spellBar: SaveSpellBar;
   /** Fortify layout: placed structures and sandbox layouts (see docs/STRUCTURES.md). */
   defense: SaveDefense;
