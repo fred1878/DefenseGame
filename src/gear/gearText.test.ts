@@ -3,12 +3,14 @@ import { basePlayerTuning } from "../config/player";
 import { setSpellCatalog } from "../content/spells";
 import { gearFixture } from "../test/gearFixture";
 import {
+  activeAbilityLabel,
   conditionLabel,
   diffGear,
   equipDiff,
   gearSummaryLines,
   itemDetailLines,
   itemTypeLabel,
+  mechanicCardLabel,
   mechanicLabel,
   modifierLabel,
   nightDropLines,
@@ -20,6 +22,7 @@ import {
 import { effectivePlayerTuning, gearStatsFor, resolveItem } from "./itemStats";
 import type {
   ActiveAbilityDef,
+  AffixCondition,
   GearMechanic,
   ItemInstance,
   SaveGear,
@@ -239,6 +242,88 @@ describe("gearText labels", () => {
         durationMs: 3000,
       }),
     ).toBe("On melee hit: +4% attack speed, 5 stacks, 3s");
+  });
+
+  it("reads conditional mechanics in both long and card wording", () => {
+    const conditions: [AffixCondition, string][] = [
+      [{ kind: "belowHpPct", pct: 30 }, "while below 30% HP"],
+      [{ kind: "aboveHpPct", pct: 70 }, "while above 70% HP"],
+      [{ kind: "targetBelowHpPct", pct: 25 }, "against enemies below 25% HP"],
+      [{ kind: "nearWall" }, "while near the wall"],
+      [{ kind: "awayFromWall" }, "away from the wall"],
+    ];
+    for (const [condition, text] of conditions) {
+      const mechanic: GearMechanic = {
+        kind: "conditionDamage",
+        damagePct: 12,
+        condition,
+      };
+      expect(mechanicLabel(mechanic)).toBe(`+12% damage ${text}`);
+      expect(mechanicCardLabel(mechanic)).toBe(`+12% damage ${text}`);
+    }
+
+    expect(mechanicLabel({ kind: "killHeal", healPct: 8 })).toBe(
+      "On kill: heal 8% HP",
+    );
+    expect(mechanicLabel({ kind: "killRefund", ms: 1500 })).toBe(
+      "On kill: 1.5s off active cooldowns",
+    );
+    expect(mechanicCardLabel({ kind: "thorns", flat: 6 })).toBe("6 dmg back");
+    expect(mechanicCardLabel({ kind: "aegis", cooldownMs: 8000 })).toBe(
+      "Ignore 1 hit",
+    );
+    expect(
+      mechanicCardLabel({ kind: "aegis", cooldownMs: 8000, charges: 3 }),
+    ).toBe("Ignore 3 hits");
+    expect(
+      mechanicCardLabel({ kind: "spellEcho", chancePct: 25, powerPct: 50 }),
+    ).toBe("25% casts repeat");
+    expect(
+      mechanicCardLabel({ kind: "execute", belowPct: 30, bonusPct: 20 }),
+    ).toBe("+20% below 30% HP");
+    expect(
+      mechanicCardLabel({
+        kind: "momentum",
+        perStackPct: 5,
+        maxStacks: 3,
+        durationMs: 4000,
+      }),
+    ).toBe("+5% atk speed on kill");
+    expect(
+      mechanicCardLabel({ kind: "wallbond", rangeWu: 120, damagePct: 10 }),
+    ).toBe("+10% near the wall");
+    expect(
+      mechanicCardLabel({
+        kind: "flurry",
+        weapon: "melee",
+        perStackPct: 4,
+        maxStacks: 5,
+        durationMs: 3000,
+      }),
+    ).toBe("+4% atk speed on melee hit");
+    expect(mechanicCardLabel({ kind: "killHeal", healPct: 8 })).toBe(
+      "8% HP on kill",
+    );
+    expect(mechanicCardLabel({ kind: "killRefund", ms: 1500 })).toBe(
+      "1.5s off cooldowns on kill",
+    );
+  });
+
+  it("writes the active ability line", () => {
+    const rally: ActiveAbilityDef = {
+      id: "rally",
+      name: "Rally",
+      cooldownMs: 8000,
+      effect: {
+        kind: "rally",
+        healPct: 25,
+        attackSpeedPct: 20,
+        durationMs: 4000,
+      },
+    };
+    expect(activeAbilityLabel(rally)).toBe(
+      "Rally (tap): +25% HP, +20% attack speed for 4s · 8s cooldown",
+    );
   });
 
   it("lists gear effects and a ready active ability in the summary", () => {

@@ -112,6 +112,131 @@ describe("itemInfoView", () => {
     );
   });
 
+  it("describes mechanic affixes and their gameplay line", () => {
+    const barbed = {
+      ...catalog.affixes.tough!,
+      id: "barbed",
+      label: "Barbed",
+      effect: { mechanic: { kind: "thorns" as const, flat: 6 } },
+      tiers: [{ minItemLevel: 1, min: 6, max: 6 }],
+    };
+    const withBarbed = {
+      ...catalog,
+      affixes: { ...catalog.affixes, barbed },
+    };
+    const r = resolveItem(
+      withBarbed,
+      inst(1, "cap", { affixes: [{ id: "barbed", value: 6 }] }),
+    )!;
+    const view = itemInfoView(withBarbed, r);
+    expect(field(view, "Roll #1 · Barbed", "effect").value).toBe(
+      "mechanic: thorns · flat: 6",
+    );
+    expect(byTitle(view, "Gameplay numbers").fields).toContainEqual({
+      label: "mechanic:thorns",
+      value: "flat: 6 · 6 damage back to melee attackers",
+    });
+    expect(field(view, "Groups, tags & elements", "tags").value).toContain(
+      "mechanic:thorns",
+    );
+  });
+
+  it("reads ranged profiles, element affixes and every proc kind", () => {
+    const bow = resolveItem(
+      catalog,
+      inst(2, "bow", {
+        rarity: "rare",
+        itemLevel: 2,
+        affixes: [
+          { id: "hot", value: 3 },
+          { id: "of_mastery", value: 15 },
+          { id: "of_chill", value: 30 },
+          { id: "of_jolt", value: 300 },
+        ],
+      }),
+    )!;
+    const view = itemInfoView(catalog, bow);
+    expect(field(view, "Base data", "projectileTint").value).toBe("0x112233");
+    expect(field(view, "Base data", "ranged.rangeWu").value).toBe("400");
+    expect(field(view, "Groups, tags & elements", "tags").value).toContain(
+      "ranged",
+    );
+    expect(field(view, "Groups, tags & elements", "elements").value).toBe(
+      "fire, frost",
+    );
+    expect(field(view, "Roll #1 · Hot", "effect").value).toBe(
+      "stat: elementDamagePct:fire",
+    );
+    expect(
+      view.sections
+        .find((s) => s.title.includes("of Mastery"))!
+        .fields.find((f) => f.label === "effect")!.value,
+    ).toBe("stat: spellDamagePct · fire_bolt");
+    const gameplay = byTitle(view, "Gameplay numbers").fields;
+    expect(gameplay.find((f) => f.label === "proc:slow")?.value).toContain(
+      "% slow",
+    );
+    expect(gameplay.find((f) => f.label === "proc:stun")?.value).toContain(
+      "ms stun",
+    );
+  });
+
+  it("shows uniques, their procs and an active ability", () => {
+    const brand = resolveItem(
+      catalog,
+      inst(3, "blade", {
+        rarity: "legendary",
+        itemLevel: 6,
+        uniqueId: "flamebrand",
+      }),
+    )!;
+    const brandView = itemInfoView(catalog, brand);
+    expect(field(brandView, "Identity", "unique").value).toBe(
+      "Flamebrand (flamebrand)",
+    );
+    expect(field(brandView, "Identity", "note").value).toBe("Hot.");
+    expect(
+      byTitle(brandView, "Gameplay numbers").fields.find(
+        (f) => f.label === "proc:dot:fire",
+      )?.value,
+    ).toBe("50% · 5 dps · 2000 ms · 50% on hit: Burn 5/s for 2s");
+
+    const rallyCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        rally_band: {
+          ...catalog.uniques.spark_band!,
+          id: "rally_band",
+          active: {
+            id: "rally",
+            name: "Rally",
+            cooldownMs: 8000,
+            effect: {
+              kind: "rally" as const,
+              healPct: 25,
+              attackSpeedPct: 20,
+              durationMs: 4000,
+            },
+          },
+        },
+      },
+    };
+    const rally = resolveItem(
+      rallyCatalog,
+      inst(4, "band", { rarity: "magic", uniqueId: "rally_band" }),
+    )!;
+    const rallyView = itemInfoView(rallyCatalog, rally);
+    expect(field(rallyView, "Groups, tags & elements", "tags").value).toContain(
+      "active:rally",
+    );
+    expect(
+      byTitle(rallyView, "Gameplay numbers").fields.find(
+        (f) => f.label === "active:rally",
+      )?.value,
+    ).toContain("Rally (tap)");
+  });
+
   it("keeps a saved roll when the live tier changes, and falls back without one", () => {
     const edited = {
       ...catalog,
