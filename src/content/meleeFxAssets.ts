@@ -145,6 +145,9 @@ const ENEMY_MELEE_FX_CLIP: Partial<Record<string, keyof typeof MELEE_FX_ANIM>> =
     reaver: "reaver",
   };
 
+/** `grunt_t2` / `reaver_t3` — tier variants reuse their base line's sheet. */
+const TIER_VARIANT_ID = /_t[0-9]+$/;
+
 export type MeleeFxClipId = keyof typeof MELEE_FX_ANIM;
 
 export type EnemyMeleeFxSpec = {
@@ -158,7 +161,10 @@ export type EnemyMeleeFxSpec = {
 export function enemyMeleeFxClipId(
   enemyDefId: string,
 ): MeleeFxClipId | undefined {
-  return ENEMY_MELEE_FX_CLIP[enemyDefId];
+  const direct = ENEMY_MELEE_FX_CLIP[enemyDefId];
+  if (direct) return direct;
+  const base = enemyDefId.replace(TIER_VARIANT_ID, "");
+  return base === enemyDefId ? undefined : ENEMY_MELEE_FX_CLIP[base];
 }
 
 export function enemyMeleeFxSpec(

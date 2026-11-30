@@ -47,6 +47,7 @@ on:
   # default branch, so a feature branch cannot be dispatched. Pushing the
   # workflow file on a non-main branch runs the economy sweep once instead.
   # Remove this trigger once the workflow is on `main`.
+  # 30 Nov 2026: re-run after the tiered-composition re-author of nights 13-20.
   push:
     branches: ["freebuff/**"]
     paths: [".github/workflows/sim.yml"]
