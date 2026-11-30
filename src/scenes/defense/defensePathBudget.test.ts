@@ -39,7 +39,12 @@ function measure(enemyCount: number) {
   };
 }
 
-describe("defense pathfinding budget", () => {
+/**
+ * Two 60-enemy measurements under coverage take ~5-6 s each on a 4-vCPU CI
+ * runner, so give the counters room: the assertions below are on stats, not on
+ * how long the tick takes.
+ */
+describe("defense pathfinding budget", { timeout: 60_000 }, () => {
   it("keeps replans and expansions per frame bounded at 60 enemies", () => {
     const m = measure(60);
     expect(
