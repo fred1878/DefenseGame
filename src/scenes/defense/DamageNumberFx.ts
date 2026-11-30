@@ -163,7 +163,7 @@ export class DamageNumberFx {
     text.setStyle({
       fontFamily: damageNumbersConfig().fontFamily,
       fontSize: `${scaleUiX(size)}px`,
-      color: style.fill,
+      color: isCrit ? damageNumbersConfig().critFill : style.fill,
       stroke: style.stroke,
       strokeThickness: Math.max(2, scaleUiX(style.strokeThickness)),
       resolution: uiTextResolution(this.scene),

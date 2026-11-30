@@ -9,7 +9,8 @@ import { defineConfig } from "vitest/config";
  * the balance moved", which is a thing to read, not a thing to satisfy.
  *
  * Run with `npm run test:sim`, only when a sim run is explicitly requested:
- * no workflow runs it. See docs/ECONOMY_SIM.md.
+ * nothing schedules it (only the hand-dispatched `sim.yml`). See
+ * docs/ECONOMY_SIM.md.
  */
 const PHASER_STUB = path.resolve(import.meta.dirname, "src/test/phaserStub.ts");
 

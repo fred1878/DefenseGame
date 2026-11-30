@@ -20,6 +20,7 @@ function ctx(): DefenseRunModeContext {
     wallHp: 30,
     wallHpStart: 50,
     rewardGold: 70,
+    jackpotGold: 3,
     endlessSelections: [{ enemyId: "grunt" }],
   } as unknown as DefenseRunState;
   const store = {
@@ -54,6 +55,7 @@ describe("defenseRunModeStrategy", () => {
         wallHp: 30,
         wallHpStart: 50,
         rewardGold: 70,
+        jackpotGold: 3,
         save: c.run.save,
       },
     );

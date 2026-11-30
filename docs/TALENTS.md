@@ -81,9 +81,10 @@ crit, procs, flat reduction — so every node does what its text says.
 Destruction is new this pass: spell power and element damage that lift the
 spell bar and, because a bomb lands through the spell path, the flasks too.
 Kairos is now the control tree, built almost entirely from slows and stuns.
-Bone Choir, Wager and Survivor keep their stat skeletons while their kits
-(raising the dead, real coin flips with a downside, the tank wage) wait for a
-later pass; Defender holds the ten ranged nodes from the retired Marksman tree
+Wager's kit is real now: Copper Coin flips on every crit and the payout scales
+with the build's crit chance and crit damage. Bone Choir and Survivor keep their stat
+skeletons while their kits (raising the dead, the tank wage) wait for a later
+pass; Defender holds the ten ranged nodes from the retired Marksman tree
 until its own kit is written. [TALENT_KITS.md](./TALENT_KITS.md) records what
 this pass shipped and the node-by-node plan for those kits, Kairos first.
 
@@ -201,19 +202,56 @@ while the player stands still. The values are drafts;
 
 ### Wager — crit, and the house's cut
 
-Every node is crit chance, crit damage or raw damage, so the tree leans on the
-crit rolls the combat layer already makes (`critChancePct`, `critDamagePct`);
-the coin-flip downsides arrive with the kit.
+Every node is crit chance, crit damage or raw damage, and the tree adds a
+coin: Copper Coin starts it, and a crit flips it. Heads pays extra damage for
+2.5 s and tails takes a cut for 2.5 s. Only one side is up at a time — the side
+that lands replaces the other — and the window can be replaced at most once
+every 0.5 s, so a crit burst is one gamble rather than one flip per hit. The
+payout is not a node value: it is `crit chance × crit damage ÷ 50`, read live
+from the stats the window landed with (the flipping crit, its own bonuses and
+all, or the player's current stats, whichever are higher), so the tree's own
+crit chance and crit damage feed the coin and a stat that has moved since the
+flip re-prices the open window. The cut is half the payout, so the upside is
+twice the downside, and a cut never turns a hit that would land into nothing
+(it deals at least 1). At base crit (10% / +50%) that is +10% / −5%; a full
+Wager build pays about +170% / −85%.
+
+The rest of the tree moves the coin: Lucky Coin and The House Always Wins buy
+heads, Double or Nothing doubles the whole modifier, and Jackpot pays gold per
+win. The roll is the normal crit roll, so the tree leans on `critChancePct` /
+`critDamagePct`; Loaded Dice and House Odds retake a failed crit, Loaded Deck is
+a flat stack of both crit stats, and The Twenty-First pays a certain crit once
+every 21 hits (each rank counts five hits sooner). Oddsmaker rolls every crit
+twice and pays a bonus when both land.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Loaded Dice** 2: +4% crit chance · **Copper Coin** 1: +3% damage · **Beginner's Luck** 2: +6% crit damage |
-| II | **Sharp Edge** 3: +3% crit chance · **Double or Nothing** 2: +10% crit damage · **House Odds** 2: +2% crit chance · **Lucky Coin** 1: +5% crit damage |
-| III | **Snake Eyes** 1: +12% crit damage · **Jackpot** 1: +6% crit chance — those two are pick-one · **Card Sharp** 2: +4% attack speed |
-| IV | **Roulette** 2: +5% crit chance *(needs Loaded Dice 2/2)* · **All In** 1: +15% crit damage *(needs Double or Nothing 2/2)* · **Wildcard** 2: +3% damage *(needs Copper Coin)* · **Oddsmaker** 2: +6% crit damage *(needs House Odds 2/2)* · **Loaded Deck** 2: +3% crit chance *(needs Beginner's Luck 2/2)* |
-| V | **The House Always Wins** 1: +8% crit chance, +10% crit damage · **Fate's Favour** 1: +4% crit chance, +1 damage reduction — pick one · **The Twenty-First** 3: +6% crit damage, +3% damage |
+| I | **Loaded Dice** 2: +4% crit chance · 40% chance/rank a failed crit roll is taken again · **Copper Coin** 1: +3% damage · the coin (50% heads, 2.5 s each way) · **Beginner's Luck** 2: +6% crit damage |
+| II | **Double or Nothing** 2: +10% crit damage · the coin's payout and cut are ×2 per rank · **House Odds** 2: +2% crit chance · +30% chance/rank a failed crit roll is taken again (70%/100% with Loaded Dice) *(needs Loaded Dice)* · **Lucky Coin** 1: +5% crit damage · the coin is 60/40 *(needs Copper Coin)* · **Roulette** 2: +5% crit chance |
+| III | **Snake Eyes** 1: +12% crit damage · an enemy crit rolls your crit chance and a success takes no damage · **Jackpot** 1: +6% crit chance · every won flip banks 1 gold, paid only if the night is won — those two are pick-one · **Card Sharp** 2: +4% attack speed, +4% move speed · **Lucky 7** 3: every 7th crit deals +50 / +100 / +777% crit damage (the card shows the saved rank's value) |
+| IV | **Sharp Edge** 3: +1 weapon damage per rank for every 10% crit chance · **All In** 1: up to +100% crit damage as health falls from 50% to 0 *(needs Double or Nothing 2/2)* · **Wildcard** 2: +3% damage *(needs Copper Coin)* · **Oddsmaker** 2: +6% crit damage · crit is rolled twice, and a double crit adds 30% per rank of the crit's damage *(needs House Odds 2/2)* · **Loaded Deck** 5: +3% crit chance, +3% crit damage |
+| V | **The House Always Wins** 1: the coin is 75/25 (85/15 with Lucky Coin) and heads is +10% attack speed, +10% move speed · **Fate's Favour** 1: +4% crit chance, +1 damage reduction · every hit taken rolls your crit chance: a crit halves it, and a lethal crit is refused for 1 HP and 1 s of ward — pick one · **The Twenty-First** 3: +6% crit damage, +3% damage · a certain crit every 21 / 16 / 11 hits |
 
 Attunement: I +3% crit chance · II +8% crit damage · III +4% damage.
+
+The coin is state in `talentCombat`: one window, which side is up and when it
+ends. The side that lands replaces the other rather than stacking with it, and
+the payout is read from the player's current crit chance and crit damage (the
+crit that opened the window or the live stats, whichever are higher), so a
+change since the flip re-prices it. Double or Nothing multiplies both sides,
+Lucky Coin and The House Always Wins add heads, The House Always Wins also hastes
+attack and move speed while the coin is heads, and Jackpot banks its gold in its
+own pot: a won night pays it, a lost night pays none of it (it is not part of
+the reward, so the loss cut never touches it). Every coin node except Copper
+Coin does nothing until it is learned (Lucky Coin also needs Copper Coin). `DamageSystem` asks the talent
+hooks for the reroll chance after a failed crit roll and for the second roll
+Oddsmaker makes, and The Twenty-First turns the counter of rolled hits into
++100% crit chance on the hit that is due. Fate's Favour shares the one
+refused-death charge a night with Kairos' Second Chance and Rewind, and its
+lethal refusal only fires when the crit roll lands. The scene keeps one
+`HEADS +n%` / `TAILS −n%` label and re-floats it on each flip, so a build can
+see what the coin is doing without a text per crit. The values are drafts;
+[TALENT_KITS.md](./TALENT_KITS.md) keeps the list.
 
 ### Survivor — armour, health, flat reduction
 
@@ -287,7 +325,8 @@ not cut — and only adds its flavour description when there is room left.
 
 The attunement box says what the strip's `ATTUNED n/3` means: the bar runs from
 nothing to the last tier's cost (three-quarters of `treeCap`), so it fills only
-when the tree is fully attuned, with a notch at each earlier tier. Each tier
+when the tree is fully attuned, with a steel tick standing proud of the bar at
+each earlier tier boundary (visible while that tier is still empty). Each tier
 gets a column — a downward chevron, then `n · m VIGILS` and the tier's bonus.
 The three columns read as one ladder, so every payoff is visible without
 tapping. The node card no longer repeats progress; it names the lock that still

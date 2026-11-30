@@ -7,6 +7,7 @@ import {
 } from "../../combat/rules/shadowform";
 import { wallCombatPoint } from "../../ai/brainShared";
 import {
+  gearSetTalentAttackSpeedPct,
   gearSetWallProximity,
   gearTick,
   gearWallbondRangeWu,
@@ -24,6 +25,7 @@ import { tickDefenseSpellWorld } from "./DefenseSpellWorldTick";
 import { tickCrushingBlows } from "./talentWeaponHits";
 import type { EnemyTarget } from "./DefenseEnemyTargets";
 import {
+  coinHeadsBuffPct,
   crushingBlowKnockbackMul,
   meleeHitMultiplier,
   movingSpeedMult,
@@ -81,6 +83,9 @@ export function tickDefensePlayer(
   gearTick(h.scene.time.now);
   // Static Charge ramps while the stick is still; any push resets it.
   noteTalentMovement(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
+  // The House Always Wins: the coin's heads window hastes attack and movement.
+  const coinHaste = coinHeadsBuffPct();
+  gearSetTalentAttackSpeedPct(coinHaste.attackSpeedPct);
   const wallbondWu = gearWallbondRangeWu();
   if (wallbondWu > 0) {
     const wall = wallCombatPoint(px, h.scene.registry);
@@ -92,7 +97,9 @@ export function tickDefensePlayer(
     shadowformMoveSpeedMultiplier(
       shadowformActive(run.shadowformEndsAt, h.scene.time.now),
       tuning("shadowform"),
-    ) * movingSpeedMult();
+    ) *
+    movingSpeedMult() *
+    (1 + coinHaste.moveSpeedPct / 100);
 
   if (run.spellCaster.isChanneling()) {
     h.spellDirector.updateChanneling(delta, dir, () =>
