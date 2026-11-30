@@ -5,7 +5,12 @@ import type {
   StructureTypeId,
   StructuresConfig,
 } from "../../structures/structureTypes";
-import { DgKit, type Button, type Tap } from "../../ui/gearPanel/dgPanelKit";
+import {
+  DgKit,
+  fitGoldText,
+  type Button,
+  type Tap,
+} from "../../ui/gearPanel/dgPanelKit";
 import { BAR_AMBER, drawDarkAgesBar } from "../../ui/hud/darkAgesBar";
 import { DG_THEME, hexToInt } from "../../ui/theme/dgTheme";
 
@@ -356,7 +361,7 @@ export class FortifyUi {
         ? `${cut(sandbox.name, 22)} · everything free`
         : `Yard L${view.yardLevel} · ${view.used}/${view.cap} structures`,
     );
-    this.head.gold.setText(sandbox ? "free" : `${view.gold}g`);
+    fitGoldText(this.head.gold, sandbox ? "free" : `${view.gold}g`);
     this.tabs.set(this.sandbox ? 1 : 0, ["", ""]);
     this.capLabel.left.setText(
       sandbox ? "LAYOUT EDITOR" : `BUILD · ${view.used}/${view.cap}`,
