@@ -880,6 +880,28 @@ function paintButtonVisibility(
   btn.tap.setEnabled(btn.visible && btn.enabled);
 }
 
+/**
+ * Set `str` and, when it is too wide, shrink the font a pixel at a time down to
+ * `minPx` so the whole line still reads (long header subtitles). Falls back to
+ * `fitText`'s ellipsis only if it cannot fit even at `minPx`.
+ */
+export function fitTextShrinking(
+  t: Phaser.GameObjects.Text,
+  str: string,
+  maxW: number,
+  minPx = 10,
+): void {
+  const startPx = Number.parseFloat(String(t.style.fontSize)) || 13;
+  let px = startPx;
+  t.setFontSize(px);
+  t.setText(str);
+  while (px > minPx && (t.width || 0) > maxW) {
+    px -= 1;
+    t.setFontSize(px);
+  }
+  if ((t.width || 0) > maxW) fitText(t, str, maxW);
+}
+
 /** Trim `str` with "…" until the text fits `maxW` (no-op when width is unknown). */
 export function fitText(
   t: Phaser.GameObjects.Text,
