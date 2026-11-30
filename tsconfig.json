@@ -28,7 +28,6 @@
     "vite.config.ts",
     "vitest.config.ts",
     "vitest.sim.config.ts",
-    "playwright.config.ts",
-    "capacitor.config.ts"
+    "playwright.config.ts"
   ]
 }

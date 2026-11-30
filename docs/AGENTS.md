@@ -2,7 +2,7 @@
 
 Code-only top-down real-time action RPG: **town by day**, **defend the settlement by night**. No game editor. Work is TypeScript + JSON.
 
-**Stack:** Phaser 4 · Vite · TypeScript · Vitest · Playwright. Installable PWA on the Pages build; **Android APK** on GitHub Releases (Capacitor; iOS / stores not yet). Playable build: https://fred1878.github.io/DefenseGame/
+**Stack:** Phaser 4 · Vite · TypeScript · Vitest · Playwright. Playable build: https://fred1878.github.io/DefenseGame/
 
 ## Product loop
 
@@ -12,8 +12,19 @@ BootScene (load `public/data/*.json` + assets, restore save) → TownScene (upgr
 
 ## Commands
 
+**Install (agent / low-resource sessions):** do **not** run `npm ci` or a full `npm install`. Use the lean setup (Vite, Vitest, jsdom, one `@napi-rs/canvas` binary, and the committed 6.3 MB Phaser bundle — not the 125 MB `phaser` npm package, Biome, Playwright, webpack, knip, or coverage):
+
 ```bash
-npm install
+npm run setup            # lean web + perf workspace (also: npm run perf:install)
+npm run dev              # Vite, http://127.0.0.1:5173
+npm run test             # Vitest (unit + scene tests)
+npm run perf             # enemy-tick + defense UI frame timings
+npm run build:app        # Vite production bundle (no tsc)
+```
+
+`npm run verify`, Biome, `tsc`, Playwright, knip, coverage, and `npm run build:phaser` need a full toolchain on a machine that can take it: `DEFENSEGAME_FULL_INSTALL=1 npm install`. GitHub Actions CI may still use `npm ci`.
+
+```bash
 npm run dev              # Vite, http://127.0.0.1:5173
 npm run verify           # typecheck + lint + check:arch + vitest (default agent check)
 npm run typecheck        # tsc: src, e2e, configs
@@ -66,7 +77,7 @@ src/
   e2e/            # installE2E hooks (VITE_E2E=true or ?e2e=1)
 public/data/      # Runtime JSON (Boot fetches via DataStore.loadAll; sim/tests also import the same files)
 public/assets/    # Sprites/audio (do not edit binaries in Cursor)
-scripts/          # build/ (Phaser bundle, install, size + PWA asserts, version), assets/ (icons, MobileRPG sync, PWA icons), capture/ (local screenshot / video proofs), check-architecture, econ-sim, sim-fights, data/
+scripts/          # build/ (Phaser bundle, install, size asserts, version), assets/ (icons, MobileRPG sync), capture/ (local screenshot / video proofs), check-architecture, econ-sim, sim-fights, install-lean, data/
 vendor/           # Trimmed Phaser bundle; its sha256 in phaser-defense.manifest.json is checked on install
 docs/             # AGENTS, DATA_FIELDS, ITEMS, TALENTS, ECONOMY_SIM, TESTING, CI_RELEASES, WAVES, TOWN_ART, ROADMAP
 ```

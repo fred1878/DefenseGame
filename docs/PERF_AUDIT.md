@@ -111,7 +111,7 @@ headless run can look slow for reasons a phone GPU would not share. Three passes
 
 Profiles: `--profile` records a CDP CPU profile while recording; for readable names use an
 unminified build (`VITE_E2E=true VITE_BASE=/ npx vite build --mode profile --minify false
---outDir dist-profile`; the PWA step errors on the 5.7 MB chunk but the app is written).
+--outDir dist-profile`; the Phaser chunk-size assert may error on a 5.7 MB chunk but the app is written).
 
 Scenarios: town-idle, town-drag-pan, gear, talents, blacksmith shop, save menu, endless
 panel, wave planner, spell sort, debug menu, defense-idle, campaign night, combat-40 (40

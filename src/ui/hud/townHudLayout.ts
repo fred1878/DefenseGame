@@ -3,7 +3,7 @@ import type { SafeInsets } from "../layout/screenLayoutCore";
 
 /**
  * Town HUD layout (540-wide logical px): the gothic top bar holds the title row
- * (title, update / fullscreen icons, gold purse), the night plate and the status
+ * (title, fullscreen icon, gold purse), the night plate and the status
  * lines, all inside the bar's framed box; the bottom bar holds the town level,
  * the growth bar and the Debug / Talents / Gear buttons.
  */
@@ -28,10 +28,9 @@ const TOWN_STATUS_TOP_Y = 79;
 
 /** Gold purse in the title row (right edge at x 505). */
 export const TOWN_PURSE = { width: 110, height: 32 } as const;
-/** Square iron icon buttons in the title row (fullscreen, native update). */
+/** Square iron icon button in the title row (fullscreen). */
 export const TOWN_HEADER_ICON = 32;
 const HEADER_ICON_GAP = 8;
-const HEADER_ICON_STEP = TOWN_HEADER_ICON + 6;
 
 /** Night plate under the title (gold-trim plate, x 34, y 70). */
 export const TOWN_NIGHT_PLATE = {
@@ -91,12 +90,6 @@ export function townFullscreenButtonPosition(): { x: number; y: number } {
     x: townPursePosition().x - HEADER_ICON_GAP - TOWN_HEADER_ICON / 2,
     y: TOWN_TITLE_Y,
   };
-}
-
-/** Native-only "Check for update" icon centre: left of the fullscreen icon. */
-export function townUpdateButtonPosition(): { x: number; y: number } {
-  const fs = townFullscreenButtonPosition();
-  return { x: fs.x - HEADER_ICON_STEP, y: fs.y };
 }
 
 /** Inner bottom of the bottom-bar button well (silver rail, above the cap). */

@@ -1,5 +1,9 @@
 # Testing — DefenseGame
 
+## Low-resource / agent setup
+
+Do **not** run `npm ci` (or a full `npm install`) in an agent or low-resource session. Use `npm run setup`, then `npm run test` or `npm run perf`. `npm run verify`, coverage, and Playwright need a full install (`DEFENSEGAME_FULL_INSTALL=1 npm install`). GitHub Actions jobs may still run `npm ci`; that is CI-only.
+
 ## Layers
 
 | Command | What it runs |
@@ -194,7 +198,7 @@ CI runs **Chromium only** (`npm run test:e2e -- --project=chromium --shard=n/3` 
 1. `gotoE2E(page)` — waits for Town + `ready`.
 2. Prefer `api` over raw canvas coordinates.
 3. Wait on `__DEFENSEGAME_E2E__` fields, not fixed `sleep`.
-4. Assert behavior, layout, or asset hooks — not full-page pixels (the only exception is `visual-screens.spec.ts`, below).
+4. Assert behavior, layout, or asset hooks — not full-page pixels.
 
 ## Local workflow
 
@@ -239,7 +243,7 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 - Rendering uses Phaser's **Canvas** renderer, not WebGL: WebGL-only paths are
   not exercised and pixels will not match the game exactly.
 - Coverage: every scene file is counted (see "Coverage notes"); only
-  production entries, E2E-only adapters and Capacitor stubs are excluded.
+  production entries, E2E-only adapters are excluded.
 - Cameras: frames are update-only (`headlessStep`), but the harness runs each
   camera's `preRender()` so follow / scroll match a rendered frame and
   `worldPointToScreen` taps land where expected.
@@ -263,32 +267,7 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 | functions | 97.5% | ~98.1% |
 | branches | 93% | ~93.6% |
 
-**Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), E2E-only defense adapters (`DefenseSceneE2E*`), and Capacitor update stubs. `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them. `TownSceneE2E`, `TownTouchDebug` and `DefenseTargeting` are covered (host-fake tests). Everything under `src/scenes/defense/*` (except E2E adapters) and `src/world/**` **is** included — test with `fakeScene` / pure helpers, or a `*.scene.test.ts` with real Phaser (see above). Playwright still covers full scene integration. Do not lower thresholds without team agreement (old baselines were 75 / 69).
-
-## Visual checks (screenshot baselines)
-
-`e2e/visual-screens.spec.ts` compares screens against PNG baselines in `e2e/visual-screens.spec.ts-snapshots/` (Chromium project only):
-
-| Screenshot | State |
-|---|---|
-| `town` | Town after boot, fresh save |
-| `endless-panel-scrolled` | Endless panel with the roster scrolled 130 px (rows cut off at both list edges, so a missing clip mask shows) |
-| `wave-planner` | Wave planner opened from the Plague Clinic |
-| `defense-night-won` | Defense after the night is won (no enemies, HUD + return button) |
-| `defense-night-lost` | Defense after the player dies (summary panel) |
-| `blacksmith` | Blacksmith shop (Moon Brazier), night 2, 140g, first card selected with compare |
-| `inventory` | Inventory (town Gear), night 4, two equipped items, bag item selected |
-
-Determinism (`e2e/helpers/visual.ts`): `Math.random` is a fixed-seed PRNG, Phaser's `requestAnimationFrame` loop is frozen before capture (e2e builds use `preserveDrawingBuffer`), and CSS animations are disabled. Fonts are pinned for this spec only: its browser gets `FONTCONFIG_FILE=e2e/fonts/fonts.conf`, which maps every family (the UI stack starts with `system-ui`) to the bundled DejaVu Sans, so text renders identically on any Linux machine. The e2e build id must be `e2e-local` (used by `npm run build:e2e` and CI) because the Town header prints it. Tolerance: per-pixel `threshold` 0.2 and at most 0.2% differing pixels; a roster-mask regression changes ~14%.
-
-Baselines were generated on CI's runner (ubuntu-24.04, software WebGL). If a change is intentional, regenerate and review the diff:
-
-```bash
-npm run build:e2e
-npx playwright test e2e/visual-screens.spec.ts --project=chromium --update-snapshots
-```
-
-If your local renderer differs from CI, take the `actual` PNGs from the failed CI run's `playwright-report` artifact instead.
+**Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), E2E-only defense adapters (`DefenseSceneE2E*`). `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them. `TownSceneE2E`, `TownTouchDebug` and `DefenseTargeting` are covered (host-fake tests). Everything under `src/scenes/defense/*` (except E2E adapters) and `src/world/**` **is** included — test with `fakeScene` / pure helpers, or a `*.scene.test.ts` with real Phaser (see above). Playwright still covers full scene integration. Do not lower thresholds without team agreement (old baselines were 75 / 69).
 
 ## Defense enemy-loop safety net
 

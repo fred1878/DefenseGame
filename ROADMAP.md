@@ -4,7 +4,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 **Legend:** **Effort** — S (small), M (medium), L (large), XL (very large). **Baseline** — playable hook exists today; follow-up is polish or scope completion.
 
-**Playable web build:** https://fred1878.github.io/DefenseGame/ (installable PWA — Add to Home Screen / Install app; works offline after the first load)  
+**Playable web build:** https://fred1878.github.io/DefenseGame/  
 **Package version:** `0.1.0` (`package.json`) — tag `v0.1.0` not cut yet.
 
 ---
@@ -20,7 +20,6 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 | **Nights 13–20, buy requests** | Campaign nights through 20 (`hpMul` / `damageMul` / elite groups), item tables to ilvl ~19, worse night drops, cheaper shop upgrades and rerolls, 8 wall levels, trader buy requests (Wants tab, 150% payout), win model re-weighted from real-combat runs (`e2e/win-model.spec.ts`) — see `docs/ECONOMY_SIM.md`, `docs/ITEMS.md`, `docs/WAVES.md` |
 | **Test coverage** | Floors live in `vitest.config.ts` and only ever go up (see [TESTING.md](docs/TESTING.md)); real-Phaser scene tests run under jsdom + `@napi-rs/canvas` |
 | **Combat targeting fixes** | [#340](https://github.com/fred1878/DefenseGame/pull/340) — chain-lightning first hop, nearest-enemy fallback skips dead enemies, projectile knockback at the impact point |
-| **Installable PWA** | Web app manifest + service worker on GitHub Pages; precaches JS chunks (including Phaser and lazy scenes), data, images and audio. A new deploy activates on the next load |
 | **Damage numbers** | Pixelify Sans popups styled by damage type, pooled and combined per target |
 | **Equipment (Milestone H)** | [#362](https://github.com/fred1878/DefenseGame/pull/362) — 11 slots (melee, ranged, helm, chest, hands, legs, boots, 2 rings, 2 trinkets); `public/data/items.json` with item levels, 5 rarities, random affixes and authored uniques; armour (diminishing), attack speed, spell power, damage, HP, move speed, lifesteal / burn / chain procs, element and named-spell boosts; weapons change attack style |
 | **Inventory and drops (Milestone H)** | [#363](https://github.com/fred1878/DefenseGame/pull/363) — Gear panel (equip, unequip, compare, sort, sell for half price); end-of-night drops scaled by night from `public/data/loot.json`, with a `rollLoot` hook for adventure drops |
@@ -36,7 +35,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 ## Execution order (agent / team)
 
-Do work in this sequence unless a PR blocks you. Steps **0**, **1**, and the PWA install are **done**. Tag `v0.1.0` (step 2) can slip if a content milestone is ready first.
+Do work in this sequence unless a PR blocks you. Steps **0** and **1** are **done**. Tag `v0.1.0` (step 2) can slip if a content milestone is ready first.
 
 Spell interactions come next after remaining campaign polish because they sit on the spells already in the game. Town upgrades deepen the existing day phase and create the economy later systems spend into. Equipment shops need those buildings. Talents are a second progression layer on a character who can already wear gear. The wall-defense maze (Milestone J) was **moved ahead of G/H/I**: it is a large pathfinding and placement feature and a gold sink, and its first deliverable is the enemy breach AI, so nothing else blocks it. G/H/I follow-ups continue after it. Daytime adventuring is the largest new loop and is more rewarding once shops, gear, and upgrades exist to spend loot on.
 
@@ -53,7 +52,6 @@ Spell interactions come next after remaining campaign polish because they sit on
 | **8** | Milestone **I** — Talents — core **done** (see Recently landed); follow-ups below | L |
 | **9** | Milestone **K** — Daytime adventuring and quests | XL |
 | **10** | Milestone **D** — UX, audio, meta | L–XL |
-| **11** | Milestone **F** — Capacitor + stores | XL |
 
 The 2026 DefenseScene / touch-button / enemy-ranged file splits are done; history is in [docs/archive/REFACTOR_PLAN.md](./docs/archive/REFACTOR_PLAN.md).
 
@@ -67,7 +65,6 @@ The 2026 DefenseScene / touch-button / enemy-ranged file splits are done; histor
 | Portrait 540×1200 + touch input | M | Yes | Keyboard hints; accessibility |
 | `localStorage` saves | S | Yes | Migrations and `fixtures/save-vN.json` are in place; add a fixture and a step in `core/save/migrations.ts` whenever `SAVE_VERSION` is bumped |
 | CI + Pages deploy | S | Yes | Keep green under later feature PRs |
-| **Installable PWA** | M | **Yes** | Manifest + service worker; offline after first load; updates on next load. Further polish only (install prompt UX) |
 | Tag `v0.1.0` | S | No | Cut tag when ready for a named web release |
 | README / agent docs | S | PR #108 | Keep synced as features land |
 
@@ -197,16 +194,6 @@ Leave town during the day, then bring the proceeds back for the night's defense.
 
 ---
 
-## Milestone F — Mobile & stores
-
-| Item | Effort | Baseline today | Remaining work |
-|------|--------|----------------|----------------|
-| **Installable PWA (web)** | M | **Yes** | Add to Home Screen / Install app from the Pages URL; offline after the first load |
-| Capacitor device smoke | M | **Android APK** on Releases; in-town update check | iOS smoke; Play Store / App Store packaging (Milestone F XL) |
-| Store APK/IPA | XL | No | Signing, CI per `CI_RELEASES.md` |
-
----
-
 ## Proposed additions (backlog)
 
 Candidates not yet in a milestone table above. Pull into execution order when a step owner is free.
@@ -217,9 +204,7 @@ Candidates not yet in a milestone table above. Pull into execution order when a 
 | **Gear on player sprite** | M | Equipped items visible in Defense (at least weapon silhouette) |
 | **Spell cooldown / error UX** | S | Clear feedback when cast fails (OOM, channel interrupted, no target) |
 | **Lose-night UX** | S | **Done** — wall/player campaign copy, progress notes, training/sim HUD lines |
-| **PWA install prompt polish** | S | Gentle “install app” hint after first successful night on mobile browsers |
 | **Expand Vitest into scenes** | L | Real-Phaser scene tests exist (`src/**/*.scene.test.ts`, jsdom + `@napi-rs/canvas`); add more coverage of the scene orchestrators |
-| **iOS Capacitor smoke** | M | Parity with Android stub; no store submit yet |
 | **Dependabot + secret scanning** | S | Repo settings — keep `package-lock.json` patchable without manual audit |
 | **Accessibility pass** | M | Touch targets audit, contrast on HUD text, reduced motion for screen shake |
 | **Spell bar mobile drag** | S | Town spell sort panel edge cases at screen borders (called out in Milestone C) |

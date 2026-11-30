@@ -14,7 +14,8 @@
   ],
   "ignoreBinaries": [
     "ffmpeg",
-    "ffprobe"
+    "ffprobe",
+    "ldd"
   ],
   "ignoreExportsUsedInFile": true
 }
