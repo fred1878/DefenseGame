@@ -116,6 +116,8 @@ export const testJavelineerCombat: EnemyJavelineerCombat = {
 };
 
 export const testLobberCombat: EnemyLobberCombat = {
+  critChancePct: 0,
+  critDamagePct: 0,
   damage: 10,
   preferredRangeWu: 200,
   attackTriggerRangeWu: 260,
