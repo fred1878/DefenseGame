@@ -23,10 +23,13 @@ import {
   type ItemInfoOverlay,
 } from "../gearPanel/itemInfoOverlay";
 import type { ItemInfoView } from "../../gear/itemInfo";
+import { playPanelSfx } from "../gearPanel/panelSfx";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import {
   createTraitwrightState,
+  TRAITWRIGHT_CHIP_COLS,
   TRAITWRIGHT_CHIPS,
+  TRAITWRIGHT_COLS,
   TRAITWRIGHT_TILES,
   traitwrightView,
   type TraitwrightView,
@@ -39,7 +42,10 @@ const CHIP_W = 96;
 const CHIP_H = 32;
 const CHIP_TOP = 430;
 const CHIP_PITCH = 44;
-const CHIPS_PER_ROW = 5;
+const SORT_X = 320;
+const SORT_Y = 156;
+const SORT_W = 108;
+const SORT_H = 32;
 const DETAIL_TOP = 512;
 const DETAIL_BOTTOM = 900;
 const ACTION_Y = 920;
@@ -60,7 +66,7 @@ type TileCell = {
 /**
  * Traitwright's Hall: salvage an item that carries a trait to learn it, then
  * imprint that trait onto another bag item for gold. Equipment is never
- * listed — salvage only ever destroys something in the bag.
+ * listed — both actions only ever touch the bag.
  */
 export class TraitwrightPanel {
   private readonly root: Phaser.GameObjects.Container;
@@ -71,8 +77,11 @@ export class TraitwrightPanel {
   private readonly closeTap: Tap;
   private readonly bagLabel: ReturnType<DgKit["section"]>;
   private readonly pager: ReturnType<DgKit["pager"]>;
+  private readonly sortText: Phaser.GameObjects.Text;
+  private readonly sortTap: Tap;
   private readonly tiles: TileCell[] = [];
   private readonly chipLabel: ReturnType<DgKit["section"]>;
+  private readonly chipPager: ReturnType<DgKit["pager"]>;
   private readonly chips: ChipCell[] = [];
   private readonly detail: DetailBox;
   private readonly salvage: Button;
@@ -103,11 +112,33 @@ export class TraitwrightPanel {
 
     this.bagLabel = kit.section(172);
     this.pager = kit.pager(456, 512, 172, (delta) =>
-      this.setState({ page: Math.max(0, this.state.page + delta) }),
+      this.setState({
+        page: Math.max(0, this.state.page + delta),
+        note: null,
+      }),
     );
+    kit.box(SORT_X, SORT_Y, SORT_W, SORT_H, {
+      fill: DG_THEME.buttonNeutral,
+      stroke: DG_THEME.borderSteel,
+      radius: 8,
+      frame: "btn",
+    });
+    kit.icon(SORT_X + 18, SORT_Y + SORT_H / 2, "sort", 16);
+    this.sortText = kit.text(SORT_X + 30, SORT_Y + SORT_H / 2, "", {
+      size: 13,
+      originY: 0.5,
+    });
+    this.sortTap = kit.tap(SORT_X - 4, SORT_Y - 4, SORT_W + 8, SORT_H + 8, () =>
+      this.setState({
+        sort: this.state.sort === "level" ? "slot" : "level",
+        page: 0,
+        note: null,
+      }),
+    );
+
     for (let i = 0; i < TRAITWRIGHT_TILES; i++) {
-      const x = 16 + (i % 7) * TILE_PITCH;
-      const y = GRID_TOP + Math.floor(i / 7) * TILE_PITCH;
+      const x = 16 + (i % TRAITWRIGHT_COLS) * TILE_PITCH;
+      const y = GRID_TOP + Math.floor(i / TRAITWRIGHT_COLS) * TILE_PITCH;
       const cell: TileCell = {
         uid: null,
         info: null,
@@ -121,9 +152,15 @@ export class TraitwrightPanel {
     }
 
     this.chipLabel = kit.section(400);
+    this.chipPager = kit.pager(470, 514, 400, (delta) =>
+      this.setState({
+        traitPage: Math.max(0, this.state.traitPage + delta),
+        note: null,
+      }),
+    );
     for (let i = 0; i < TRAITWRIGHT_CHIPS; i++) {
-      const x = 16 + (i % CHIPS_PER_ROW) * (CHIP_W + 7);
-      const y = CHIP_TOP + Math.floor(i / CHIPS_PER_ROW) * CHIP_PITCH;
+      const x = 16 + (i % TRAITWRIGHT_CHIP_COLS) * (CHIP_W + 7);
+      const y = CHIP_TOP + Math.floor(i / TRAITWRIGHT_CHIP_COLS) * CHIP_PITCH;
       const chip: ChipCell = {
         id: null,
         box: kit.box(x, y, CHIP_W, CHIP_H, {
@@ -182,13 +219,14 @@ export class TraitwrightPanel {
   private selectItem(uid: number | null): void {
     if (uid === null) return;
     this.itemInfo.close();
-    this.setState({ selectedUid: uid });
+    this.setState({ selectedUid: uid, note: null });
   }
 
   private selectTrait(id: string): void {
     this.itemInfo.close();
     this.setState({
       selectedTrait: this.state.selectedTrait === id ? null : id,
+      note: null,
     });
   }
 
@@ -196,19 +234,31 @@ export class TraitwrightPanel {
     const uid = this.state.selectedUid;
     if (uid === null) return;
     const out = salvageTrait(this.catalog, this.getSave(), uid);
+    playPanelSfx(this.kit.scene, out ? "sell" : "error");
     if (!out) return;
     this.onSaveChange(out.save);
-    this.state = { ...this.state, selectedUid: null };
+    this.state = {
+      ...this.state,
+      selectedUid: null,
+      note: `Learned ${out.learned.label}.`,
+    };
     this.refresh();
   }
 
   private onImprint(): void {
     const uid = this.state.selectedUid;
-    const trait = this.state.selectedTrait;
-    if (uid === null || !trait) return;
-    const next = imprintTrait(this.catalog, this.getSave(), uid, trait);
+    const traitId = this.state.selectedTrait;
+    if (uid === null || !traitId) return;
+    const before = this.getSave().gold;
+    const next = imprintTrait(this.catalog, this.getSave(), uid, traitId);
+    playPanelSfx(this.kit.scene, next ? "coinSpend" : "error");
     if (!next) return;
+    const trait = this.catalog.traits[traitId];
     this.onSaveChange(next);
+    this.state = {
+      ...this.state,
+      note: `Imprinted ${trait?.label ?? traitId} for ${before - next.gold}g.`,
+    };
     this.refresh();
   }
 
@@ -217,18 +267,21 @@ export class TraitwrightPanel {
     this.subtitle.setText(v.subtitle);
     this.goldText.setText(v.gold);
     this.bagLabel.left.setText(v.bagLabel.toUpperCase());
-    this.bagLabel.right.setText(v.bagRight).setPosition(424, 172);
     this.pager.set(v.page, v.pages);
+    this.sortText.setText(v.sortLabel);
 
     this.tiles.forEach((cell, i) => {
       const t = v.tiles[i];
       cell.uid = t?.uid ?? null;
       cell.info = t?.info ?? null;
-      cell.tile.show(t?.tile ?? null, { selected: t?.selected ?? false });
+      cell.tile.show(t?.tile ?? null, {
+        selected: t?.selected ?? false,
+        info: !!t?.info,
+      });
     });
 
     this.chipLabel.left.setText(v.traitsLabel.toUpperCase());
-    this.chipLabel.right.setText(v.traitsRight);
+    this.chipPager.set(v.traitPage, v.traitPages);
     this.chips.forEach((chip, i) => {
       const c = v.chips[i];
       chip.id = c?.id ?? null;
@@ -296,6 +349,9 @@ export class TraitwrightPanel {
     addTapTarget(out, "tw-close", this.closeTap);
     addTapTarget(out, "tw-prev", this.pager.prev);
     addTapTarget(out, "tw-next", this.pager.next);
+    addTapTarget(out, "tw-sort", this.sortTap);
+    addTapTarget(out, "tw-traits-prev", this.chipPager.prev);
+    addTapTarget(out, "tw-traits-next", this.chipPager.next);
     this.tiles.forEach((cell, i) => {
       if (cell.uid === null) return;
       addTapTarget(out, `tw-item-${i}`, cell.tile.tap);

@@ -188,6 +188,28 @@ describe("normalizeItems", () => {
     });
   });
 
+  it("only lets a trait the Traitwright can imprint be learnable", () => {
+    const traits = (effects: unknown, learnable = true) =>
+      withPatch((r) => {
+        r.traits = {
+          probe: { label: "Probe", weight: 5, learnable, effects },
+        };
+      });
+    // Roll-time-only effects change nothing once the item exists.
+    expect(() =>
+      normalizeItems(traits({ affixValueMulPct: 20, affixCountBonus: 1 })),
+    ).toThrow(/learnable needs effects\.modifiers or effects\.mechanics/);
+    // A runtime effect is imprintable, so it may be learnable.
+    const ok = normalizeItems(
+      traits({ modifiers: [{ stat: "moveSpeedPct", value: 4 }] }),
+    );
+    expect(ok.traits.probe!.learnable).toBe(true);
+    // Neither flag nor effect is required otherwise: the guard is about the
+    // combination, not about generation-only traits existing.
+    const rollOnly = normalizeItems(traits({ affixValueMulPct: 20 }, false));
+    expect(rollOnly.traits.probe!.learnable).toBe(false);
+  });
+
   it("parses a condition on a mechanic row", () => {
     const c = normalizeItems(
       withPatch((r) => {

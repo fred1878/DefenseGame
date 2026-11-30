@@ -128,12 +128,25 @@ function migrateSave(
       (save.night ?? 1) - 1,
     ),
     buildings: { ...base.buildings, ...save.buildings },
-    learnedTraits: Array.isArray(save.learnedTraits)
-      ? save.learnedTraits.filter((t) => typeof t === "string")
-      : [],
+    learnedTraits: normalizeLearnedTraits(save.learnedTraits),
     defense: normalizeSaveDefense(save.defense),
     spellBar,
   });
+}
+
+/**
+ * Learned trait ids: known traits only, deduped. `saveGear` does the same for
+ * the trait ids stored on items, so a removed or renamed trait cannot linger in
+ * either place and show up as a chip nobody can act on.
+ */
+function normalizeLearnedTraits(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const traits = getGearCatalog().traits;
+  const out = new Set<string>();
+  for (const id of raw) {
+    if (typeof id === "string" && traits[id]) out.add(id);
+  }
+  return [...out];
 }
 
 function normalizeSaveConsumables(raw: unknown): Record<string, number> {

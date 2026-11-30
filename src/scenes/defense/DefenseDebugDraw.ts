@@ -135,41 +135,17 @@ export function drawDefenseCombatDebug(input: DefenseCombatDebugInput): void {
   const showRanges = showCombatRanges(input.registry);
   const showBoxes = showHitboxes(input.registry);
 
-  if (!showRanges) rangeDebug.clear();
-  if (!showBoxes) {
-    hitboxDebug.clear();
-    hitboxDebug.clearSpellHits();
-  }
+  clearInactiveDebug(rangeDebug, hitboxDebug, showRanges, showBoxes);
   if (!showRanges && !showBoxes) return;
 
   const pBody = player.sprite.body as Phaser.Physics.Arcade.Body;
   const px = pBody.center.x;
   const py = pBody.center.y;
-  const playerR = pBody.halfWidth;
 
-  if (showRanges) {
-    rangeDebug.clear();
-    rangeDebug.drawMeleeActivationRange(
-      px,
-      py,
-      wu(playerTuning().autoAttackMeleeRange),
-    );
-    rangeDebug.drawMeleeMaxRange(px, py, wu(playerTuning().meleeStrikeRangeWu));
-  }
+  if (showRanges) drawPlayerRanges(rangeDebug, px, py, wu);
 
   if (showBoxes) {
-    hitboxDebug.clear();
-    hitboxDebug.drawCircle(px, py, playerR);
-    if (player.strikeMode() === "melee" && player.attackPhaseNow === "active") {
-      const arcHalf = Phaser.Math.DegToRad(playerTuning().meleeArcDeg / 2);
-      hitboxDebug.drawMeleeArc(
-        px,
-        py,
-        player.meleeHitboxFacingRad(),
-        wu(playerTuning().meleeStrikeRangeWu),
-        arcHalf,
-      );
-    }
+    drawPlayerHitboxes(hitboxDebug, player, px, py, pBody.halfWidth, wu);
   }
 
   for (const e of input.enemies) {
@@ -179,40 +155,125 @@ export function drawDefenseCombatDebug(input: DefenseCombatDebugInput): void {
   }
 
   const projBodyR = projectileArcadeRadiusPx(input.registry);
+  drawEnemyProjectileDebug(
+    hitboxDebug,
+    input.enemyProjectiles,
+    projBodyR,
+    wu,
+    showBoxes,
+  );
+  drawPlayerProjectileDebug(
+    hitboxDebug,
+    input.projectiles,
+    input.obstacleBlockers,
+    projBodyR,
+    input.delta,
+    showBoxes,
+  );
+}
 
-  for (const p of input.enemyProjectiles) {
+/** Clear the overlays that are currently switched off. */
+function clearInactiveDebug(
+  rangeDebug: CombatRangeDebugDraw,
+  hitboxDebug: HitboxDebugDraw,
+  showRanges: boolean,
+  showBoxes: boolean,
+): void {
+  if (!showRanges) rangeDebug.clear();
+  if (showBoxes) return;
+  hitboxDebug.clear();
+  hitboxDebug.clearSpellHits();
+}
+
+/** Player melee activation / max range rings. */
+function drawPlayerRanges(
+  rangeDebug: CombatRangeDebugDraw,
+  px: number,
+  py: number,
+  wu: (atDefault2x: number) => number,
+): void {
+  rangeDebug.clear();
+  rangeDebug.drawMeleeActivationRange(
+    px,
+    py,
+    wu(playerTuning().autoAttackMeleeRange),
+  );
+  rangeDebug.drawMeleeMaxRange(px, py, wu(playerTuning().meleeStrikeRangeWu));
+}
+
+/** Player body circle plus the melee arc while a strike is active. */
+function drawPlayerHitboxes(
+  hitboxDebug: HitboxDebugDraw,
+  player: Player,
+  px: number,
+  py: number,
+  bodyR: number,
+  wu: (atDefault2x: number) => number,
+): void {
+  hitboxDebug.clear();
+  hitboxDebug.drawCircle(px, py, bodyR);
+  if (player.strikeMode() !== "melee" || player.attackPhaseNow !== "active") {
+    return;
+  }
+  const arcHalf = Phaser.Math.DegToRad(playerTuning().meleeArcDeg / 2);
+  hitboxDebug.drawMeleeArc(
+    px,
+    py,
+    player.meleeHitboxFacingRad(),
+    wu(playerTuning().meleeStrikeRangeWu),
+    arcHalf,
+  );
+}
+
+/** Incoming shells: body circle and the world-unit blast they will leave. */
+function drawEnemyProjectileDebug(
+  hitboxDebug: HitboxDebugDraw,
+  projectiles: EnemyProjectile[],
+  projBodyR: number,
+  wu: (atDefault2x: number) => number,
+  showBoxes: boolean,
+): void {
+  if (!showBoxes) return;
+  for (const p of projectiles) {
     if (!p.sprite.active) continue;
-    if (showBoxes) {
-      hitboxDebug.drawProjectileBody(p.sprite.x, p.sprite.y, projBodyR);
-      if (p.spellBehavior === "aoe_on_hit" && p.blastRadiusWu !== undefined) {
-        // Enemy projectile blast radius is in world units.
-        hitboxDebug.drawProjectileBlastRadius(
-          p.lobAimX ?? p.sprite.x,
-          p.lobAimY ?? p.sprite.y,
-          wu(p.blastRadiusWu),
-        );
-      }
+    hitboxDebug.drawProjectileBody(p.sprite.x, p.sprite.y, projBodyR);
+    if (p.spellBehavior === "aoe_on_hit" && p.blastRadiusWu !== undefined) {
+      // Enemy projectile blast radius is in world units.
+      hitboxDebug.drawProjectileBlastRadius(
+        p.lobAimX ?? p.sprite.x,
+        p.lobAimY ?? p.sprite.y,
+        wu(p.blastRadiusWu),
+      );
     }
   }
+}
 
-  if (showBoxes) {
-    for (const p of input.projectiles) {
-      if (!p.sprite.active) continue;
-      hitboxDebug.drawProjectileBody(p.sprite.x, p.sprite.y, projBodyR);
-      if (p.blastRadiusWu !== undefined) {
-        // Spell projectiles store the blast radius pre-scaled to px at spawn.
-        hitboxDebug.drawProjectileBlastRadius(
-          p.pendingDetonation?.x ?? p.sprite.x,
-          p.pendingDetonation?.y ?? p.sprite.y,
-          p.blastRadiusWu,
-        );
-      }
+/** Player shots, obstacle blockers and the fading spell hit areas. */
+function drawPlayerProjectileDebug(
+  hitboxDebug: HitboxDebugDraw,
+  projectiles: PlayerProjectile[],
+  obstacleBlockers: DefenseObstacleRect[],
+  projBodyR: number,
+  delta: number,
+  showBoxes: boolean,
+): void {
+  if (!showBoxes) return;
+  for (const p of projectiles) {
+    if (!p.sprite.active) continue;
+    hitboxDebug.drawProjectileBody(p.sprite.x, p.sprite.y, projBodyR);
+    if (p.blastRadiusWu !== undefined) {
+      // Spell projectiles store the blast radius pre-scaled to px at spawn.
+      hitboxDebug.drawProjectileBlastRadius(
+        p.pendingDetonation?.x ?? p.sprite.x,
+        p.pendingDetonation?.y ?? p.sprite.y,
+        p.blastRadiusWu,
+      );
     }
-    for (const obs of input.obstacleBlockers) {
-      hitboxDebug.drawObstacleRect(obs.x, obs.y, obs.w, obs.h);
-    }
-    hitboxDebug.drawSpellHitAreas(input.delta);
   }
+  for (const obs of obstacleBlockers) {
+    hitboxDebug.drawObstacleRect(obs.x, obs.y, obs.w, obs.h);
+  }
+  hitboxDebug.drawSpellHitAreas(delta);
 }
 
 function drawEnemyCombatRanges(

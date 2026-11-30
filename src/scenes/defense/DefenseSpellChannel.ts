@@ -189,6 +189,12 @@ export function resumeDefenseMovementFromStick(
   }
 }
 
+type ChannelUpdate = ReturnType<
+  DefenseSpellDirectorHost["spellCaster"]["updateChannel"]
+>;
+type ActiveChannel = Extract<ChannelUpdate, { type: "windup" | "channeling" }>;
+type CompletedChannel = Extract<ChannelUpdate, { type: "completed" }>;
+
 /** One frame of an active windup / channel: ticks, cast bar, telegraphs, completion. */
 export function updateDefenseSpellChanneling(
   host: DefenseSpellDirectorHost,
@@ -197,76 +203,105 @@ export function updateDefenseSpellChanneling(
   dir: { x: number; y: number },
   shouldLockMeleeAimFacing: () => boolean,
 ): void {
-  const px = host.player.sprite.x;
-  const py = host.player.sprite.y;
   if (!host.spellCaster.isChanneling()) return;
   host.player.sprite.setVelocity(0, 0);
-  const ticks = director.channelTicks;
-  const activeSpellId = host.spellCaster.getActiveSpellId();
-  const activeDef = activeSpellId ? spellById(activeSpellId) : undefined;
-  if (
-    activeDef?.mechanicType === "channeled_cone" &&
-    host.spellCaster.getCastPhase() === "channeling"
-  ) {
-    ticks.tickConeDuringChannel(activeDef, delta);
-  }
-  if (
-    activeDef &&
-    isChanneledHealSpell(activeDef) &&
-    host.spellCaster.getCastPhase() === "channeling"
-  ) {
-    ticks.tickHealDuringChannel(activeDef, delta);
-  }
+  tickChanneledDamage(host, director, delta);
   const channel = host.spellCaster.updateChannel(delta, dir.x, dir.y);
   if (channel.type === "windup" || channel.type === "channeling") {
-    host.castBar.setVisible(true);
-    host.castBar.setPhase(channel.type);
-    host.castBar.setWorldPosition(px, py);
-    host.castBar.setProgress(channel.progress);
-    const chDef = spellById(channel.spellId);
-    if (chDef) {
-      director.syncGroundCastTelegraphs(
-        chDef,
-        channel.type,
-        channel.progress,
-        delta,
-      );
-      syncDefenseHealChannelFx(host, chDef, channel.type, px, py);
-      syncDefenseIceCastWindupFx(host, chDef, channel.type, px, py);
-    }
-    if (channel.type === "channeling" && chDef && !host.channelAreaStarted) {
-      if (chDef.mechanicType !== "channeled_cone") {
-        director.startChanneledGroundZone(chDef);
-      }
-    }
+    showChannelProgress(host, director, channel, delta);
   } else if (channel.type === "interrupted") {
-    host.castBar.setVisible(false);
-    director.clearGroundCastTelegraphs();
-    director.clearSpellChannelState();
-    director.resumeMovementFromStick(dir, shouldLockMeleeAimFacing);
+    endChannel(host, director, dir, shouldLockMeleeAimFacing);
   } else if (channel.type === "completed") {
-    host.castBar.setVisible(false);
-    if (channel.def.mechanicType === "channeled_cone") {
-      ticks.flushCone(channel.def);
-    }
-    if (isChanneledHealSpell(channel.def)) {
-      ticks.flushHeal(channel.def);
-    }
-    const impactCenter = host.spellChannelArea;
-    director.resolveSpellEffect(channel.def);
-    director.spawnPostChannelLinger(channel.def);
-    if (impactCenter && spellNeedsGroundAoeTelegraph(channel.def)) {
-      director.pulseImpactAoeTelegraph(
-        channel.def,
-        impactCenter.x,
-        impactCenter.y,
-      );
-    }
-    director.clearGroundCastTelegraphs();
-    director.clearSpellChannelState();
-    if (channel.inputMode === "manual" && isStickMoving(dir.x, dir.y)) {
-      director.resumeMovementFromStick(dir, shouldLockMeleeAimFacing);
-    }
+    completeChannel(host, director, channel, dir, shouldLockMeleeAimFacing);
+  }
+}
+
+/** Cone / heal ticks that land while the cast is in its channeling phase. */
+function tickChanneledDamage(
+  host: DefenseSpellDirectorHost,
+  director: DefenseSpellChannelDirector,
+  delta: number,
+): void {
+  const activeSpellId = host.spellCaster.getActiveSpellId();
+  const activeDef = activeSpellId ? spellById(activeSpellId) : undefined;
+  if (!activeDef || host.spellCaster.getCastPhase() !== "channeling") return;
+  if (activeDef.mechanicType === "channeled_cone") {
+    director.channelTicks.tickConeDuringChannel(activeDef, delta);
+  }
+  if (isChanneledHealSpell(activeDef)) {
+    director.channelTicks.tickHealDuringChannel(activeDef, delta);
+  }
+}
+
+/** Cast bar, ground telegraphs and the channel-area zone while the cast runs. */
+function showChannelProgress(
+  host: DefenseSpellDirectorHost,
+  director: DefenseSpellChannelDirector,
+  channel: ActiveChannel,
+  delta: number,
+): void {
+  const px = host.player.sprite.x;
+  const py = host.player.sprite.y;
+  host.castBar.setVisible(true);
+  host.castBar.setPhase(channel.type);
+  host.castBar.setWorldPosition(px, py);
+  host.castBar.setProgress(channel.progress);
+  const def = spellById(channel.spellId);
+  if (!def) return;
+  director.syncGroundCastTelegraphs(def, channel.type, channel.progress, delta);
+  syncDefenseHealChannelFx(host, def, channel.type, px, py);
+  syncDefenseIceCastWindupFx(host, def, channel.type, px, py);
+  if (
+    channel.type === "channeling" &&
+    !host.channelAreaStarted &&
+    def.mechanicType !== "channeled_cone"
+  ) {
+    director.startChanneledGroundZone(def);
+  }
+}
+
+/** Cast interrupted (stick move / damage): drop telegraphs and free the input. */
+function endChannel(
+  host: DefenseSpellDirectorHost,
+  director: DefenseSpellChannelDirector,
+  dir: { x: number; y: number },
+  shouldLockMeleeAimFacing: () => boolean,
+): void {
+  host.castBar.setVisible(false);
+  director.clearGroundCastTelegraphs();
+  director.clearSpellChannelState();
+  director.resumeMovementFromStick(dir, shouldLockMeleeAimFacing);
+}
+
+/** Cast completed: flush the remaining ticks, resolve the spell, spawn linger. */
+function completeChannel(
+  host: DefenseSpellDirectorHost,
+  director: DefenseSpellChannelDirector,
+  channel: CompletedChannel,
+  dir: { x: number; y: number },
+  shouldLockMeleeAimFacing: () => boolean,
+): void {
+  host.castBar.setVisible(false);
+  if (channel.def.mechanicType === "channeled_cone") {
+    director.channelTicks.flushCone(channel.def);
+  }
+  if (isChanneledHealSpell(channel.def)) {
+    director.channelTicks.flushHeal(channel.def);
+  }
+  const impactCenter = host.spellChannelArea;
+  director.resolveSpellEffect(channel.def);
+  director.spawnPostChannelLinger(channel.def);
+  if (impactCenter && spellNeedsGroundAoeTelegraph(channel.def)) {
+    director.pulseImpactAoeTelegraph(
+      channel.def,
+      impactCenter.x,
+      impactCenter.y,
+    );
+  }
+  director.clearGroundCastTelegraphs();
+  director.clearSpellChannelState();
+  if (channel.inputMode === "manual" && isStickMoving(dir.x, dir.y)) {
+    director.resumeMovementFromStick(dir, shouldLockMeleeAimFacing);
   }
 }
 

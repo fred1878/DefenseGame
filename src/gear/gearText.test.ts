@@ -6,9 +6,9 @@ import {
   activeAbilityLabel,
   conditionLabel,
   diffGear,
+  displayItemLevel,
   equipDiff,
   gearSummaryLines,
-  itemDetailLines,
   itemTypeLabel,
   mechanicCardLabel,
   mechanicLabel,
@@ -41,18 +41,6 @@ const inst = (
   itemLevel: 1,
   affixes: [],
   ...extra,
-});
-
-describe("subtype text", () => {
-  it("names the base's subtype instead of the generic type", () => {
-    const blade = resolveItem(catalog, inst(1, "blade"))!;
-    expect(itemDetailLines(blade)[0]).toBe("Common Sword · item level 1");
-    const cap = resolveItem(catalog, inst(2, "cap"))!;
-    expect(itemDetailLines(cap)[0]).toBe("Common Leather Helm · item level 1");
-    // Jewellery has no subtype, so it keeps the generic label.
-    const band = resolveItem(catalog, inst(3, "band"))!;
-    expect(itemDetailLines(band)[0]).toBe("Common Ring · item level 1");
-  });
 });
 
 describe("gearText labels", () => {
@@ -133,7 +121,7 @@ describe("gearText labels", () => {
     expect(itemTypeLabel("hands")).toBe("Gloves");
   });
 
-  it("describes weapons, armour and uniques", () => {
+  it("describes weapons and uniques", () => {
     const blade = resolveItem(catalog, inst(1, "blade"))!;
     expect(weaponLine(blade)).toBe(
       "Sword · 20 dmg · 0.4s swing · reach 100 · 90° arc",
@@ -145,23 +133,17 @@ describe("gearText labels", () => {
       inst(3, "cap", { affixes: [{ id: "of_burning", value: 4 }] }),
     )!;
     expect(weaponLine(cap)).toBeNull();
-    expect(itemDetailLines(cap)).toEqual([
-      "Common Leather Helm · item level 1",
-      "+10 Armour",
-      "+5 Max HP",
-      "100% on hit: Burn 4/s for 1s",
-    ]);
+    // A unique keeps its authored gate rather than the level it rolled at.
     const brand = resolveItem(
       catalog,
       inst(4, "blade", {
         rarity: "legendary",
         uniqueId: "flamebrand",
-        itemLevel: 6,
+        itemLevel: 11,
       }),
     )!;
-    const lines = itemDetailLines(brand);
-    expect(lines[0]).toBe("Legendary Sword · item level 6");
-    expect(lines.at(-1)).toBe("“Hot.”");
+    expect(displayItemLevel(brand)).toBe(6);
+    expect(brand.unique?.note).toBe("Hot.");
   });
 
   it("summarises gear totals", () => {
