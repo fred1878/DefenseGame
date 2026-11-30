@@ -2,6 +2,7 @@ import { SAVE_VERSION, type SaveGame } from "./saveTypes";
 import { saveSlotStorageKey } from "./storageKeys";
 import { normalizeSave } from "./GameState";
 import { keepUnreadableSave, parseStoredSave } from "./saveRepository";
+import { readStored, removeStored, writeStoredJson } from "./storageWrite";
 
 export const SAVE_SLOT_COUNT = 5;
 
@@ -111,14 +112,13 @@ function readSlotSave(
   | { ok: true; save: SaveGame; savedAt: number | null }
   | { ok: false; newerVersion: boolean }
   | null {
-  if (typeof localStorage === "undefined") return null;
   const key = saveSlotStorageKey(index);
-  const raw = localStorage.getItem(key);
+  const raw = readStored(key);
   if (!raw) return null;
   const read = parseStoredSave(raw);
   if (read.ok) return read;
   const keep = keepUnreadableSave(read.reason);
-  if (!keep) localStorage.removeItem(key);
+  if (!keep) removeStored(key);
   return { ok: false, newerVersion: keep };
 }
 
@@ -134,29 +134,37 @@ export function loadSaveSlot(index: number): SaveGame | null {
   return read?.ok ? read.save : null;
 }
 
+/**
+ * Result of a slot write: the slot as it would look, plus whether the browser
+ * actually stored it. Callers must not show `slot` as saved when `written` is
+ * false (the write failed, e.g. storage is full).
+ */
+export type SaveSlotWrite = {
+  slot: OccupiedSaveSlotView;
+  written: boolean;
+};
+
 export function writeSaveSlot(
   index: number,
   save: SaveGame,
   now = Date.now(),
-): OccupiedSaveSlotView {
+): SaveSlotWrite {
   const snapshot = normalizeSave(structuredClone(save));
-  if (typeof localStorage !== "undefined") {
-    localStorage.setItem(
-      saveSlotStorageKey(index),
-      JSON.stringify({
-        version: SAVE_VERSION,
-        savedAt: now,
-        save: snapshot,
-      }),
-    );
-  }
-  return {
-    index,
-    name: saveSlotName(index),
-    empty: false,
-    night: snapshot.night,
-    gold: snapshot.gold,
+  const written = writeStoredJson(saveSlotStorageKey(index), {
+    version: SAVE_VERSION,
     savedAt: now,
+    save: snapshot,
+  });
+  return {
+    written,
+    slot: {
+      index,
+      name: saveSlotName(index),
+      empty: false,
+      night: snapshot.night,
+      gold: snapshot.gold,
+      savedAt: now,
+    },
   };
 }
 
@@ -166,8 +174,7 @@ export function slotHasNewerVersion(index: number): boolean {
 }
 
 export function deleteSaveSlot(index: number): void {
-  if (typeof localStorage === "undefined") return;
-  localStorage.removeItem(saveSlotStorageKey(index));
+  removeStored(saveSlotStorageKey(index));
 }
 
 /**

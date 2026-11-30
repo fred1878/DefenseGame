@@ -48,3 +48,28 @@ export function pickWeighted<T>(
 export function randomSeed(): number {
   return Math.floor(Math.random() * 0x7fffffff);
 }
+
+/**
+ * Gameplay rolls (crits, procs, jitter, sound variation) draw from this stream
+ * once a run seed is applied at boot, so `?seed=` replays a reported run.
+ * Before a seed is applied — and in unit tests — it falls through to
+ * `Math.random`, which keeps `vi.spyOn(Math, "random")` working for both.
+ */
+let gameplayStream: Rng | null = null;
+let appliedSeed = 0;
+
+/** Start drawing gameplay rolls from `seed`. */
+export function seedGameplay(seed: number): void {
+  appliedSeed = seed >>> 0;
+  gameplayStream = createRng(appliedSeed);
+}
+
+/** The seed this session's gameplay rolls come from (0 before seeding). */
+export function gameplaySeed(): number {
+  return appliedSeed;
+}
+
+/** One gameplay roll in [0, 1). */
+export function gameplayRandom(): number {
+  return gameplayStream ? gameplayStream() : Math.random();
+}

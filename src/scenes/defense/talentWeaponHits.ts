@@ -1,3 +1,4 @@
+import { gameplayRandom } from "../../core/rng";
 import { MELEE_HIT_FLAVOR, applyDamage } from "../../combat/rules/DamageSystem";
 import { decayEnemyKnockback } from "../../combat/rules/enemyKnockback";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
@@ -81,7 +82,7 @@ export function applyTalentWeaponHit(
   hit: TalentWeaponHit,
 ): void {
   if (hit.source !== "melee") return;
-  const rng = host.rng ?? Math.random;
+  const rng = host.rng ?? gameplayRandom;
   if (rng() * 100 < sweepingStrikeChance()) {
     const other = nearestOtherEnemy(host, hit.enemyId);
     if (other) {

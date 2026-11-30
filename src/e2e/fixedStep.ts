@@ -6,7 +6,7 @@
  * rate, and Math.random is seeded so a replay can repeat a fight. Frames are
  * stepped headless (update only, no rendering) unless asked to render.
  */
-import { createRng } from "../core/rng";
+import { createRng, seedGameplay } from "../core/rng";
 
 export type FixedStepGame = {
   loop: {
@@ -54,6 +54,8 @@ export function startFixedStep(
   nativeRandom = Math.random;
   const random = seededRandom(seed);
   Math.random = random;
+  // Gameplay rolls use their own seeded stream; replay them from the same seed.
+  seedGameplay(seed);
   state = { time: game.loop.time, stepMs, renderEvery, frames: 0, random };
 }
 
