@@ -42,26 +42,5 @@
         }
       }
     }
-  },
-  "overrides": [
-    {
-      "includes": [
-        "src/debug/TouchInputDebugDraw.ts",
-        "src/entities/enemyRanged/arrowRainCombat.ts",
-        "src/pathfinding/astar.ts"
-      ],
-      "linter": {
-        "rules": {
-          "complexity": {
-            "noExcessiveCognitiveComplexity": {
-              "level": "error",
-              "options": {
-                "maxAllowedComplexity": 35
-              }
-            }
-          }
-        }
-      }
-    }
-  ]
+  }
 }
