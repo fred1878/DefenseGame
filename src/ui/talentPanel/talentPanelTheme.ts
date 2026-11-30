@@ -21,6 +21,8 @@ export const DG = {
   goldText: DG_THEME.accentGold,
   goldBrightText: DG_THEME.accentGoldBright,
   positive: DG_THEME.statePositive,
+  /** Parchment primary as a Phaser int (marks, ticks). */
+  textBright: themeInt("textPrimary"),
 } as const;
 
 export const PIXEL_FONT = DAMAGE_NUMBER_FONT_FAMILY;
