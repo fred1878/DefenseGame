@@ -490,6 +490,13 @@ async function bootRun(browser, server, { label, doProfile, link }) {
   const page = await context.newPage();
   await page.addInitScript(INIT);
   await page.addInitScript(DISABLE_SW);
+  // A boot that never reaches Town otherwise looks like a 5-minute hang; keep
+  // the page's own errors so the failure says what actually broke.
+  const pageErrors = [];
+  page.on("pageerror", (e) => pageErrors.push(String(e.message)));
+  page.on("console", (m) => {
+    if (m.type() === "error") pageErrors.push(`console: ${m.text()}`);
+  });
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
   await page.goto(`${ORIGIN}/`, { waitUntil: "commit" });
@@ -498,11 +505,18 @@ async function bootRun(browser, server, { label, doProfile, link }) {
     await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
     await cdp.send("Profiler.start");
   }
-  await page.waitForFunction(
-    () => performance.getEntriesByName("defensegame:town-handoff").length > 0,
-    null,
-    { timeout: 300_000, polling: 50 },
-  );
+  try {
+    await page.waitForFunction(
+      () => performance.getEntriesByName("defensegame:town-handoff").length > 0,
+      null,
+      { timeout: 300_000, polling: 50 },
+    );
+  } catch {
+    const errors = pageErrors.slice(-5);
+    throw new Error(
+      `${label}: no town handoff at ${page.url()} (${errors.length ? errors.join(" | ") : "no page errors"})`,
+    );
+  }
   let profile = null;
   let textureMs = null;
   if (doProfile) {
@@ -856,9 +870,30 @@ function printNightRows(rows) {
     .join("");
 }
 
+/**
+ * A production build defaults to the Pages base `/DefenseGame/`, which the
+ * harness (serving DIST at the origin root) cannot resolve: every asset 404s and
+ * the run hangs until the handoff timeout. Fail in a second instead.
+ */
+function assertRootBase(distDir) {
+  const html = fs.readFileSync(path.join(distDir, "index.html"), "utf8");
+  const absolute = [...html.matchAll(/(?:src|href)="([^"]+)"/g)]
+    .map((m) => m[1])
+    .filter((u) => u.startsWith("/") && !u.startsWith("//"));
+  const missing = absolute.find(
+    (u) => !servableFile(distDir, path.resolve(distDir, `.${requestPath(u)}`)),
+  );
+  if (missing)
+    throw new Error(
+      `${distDir}/index.html references ${missing}, which is not in the build — build with VITE_BASE=/ ` +
+        `(a production build defaults to /DefenseGame/, and this harness serves the origin root)`,
+    );
+}
+
 async function main() {
   if (!fs.existsSync(path.join(DIST, "index.html")))
     throw new Error(`${DIST} has no index.html — build first`);
+  assertRootBase(DIST);
   fs.mkdirSync(OUT, { recursive: true });
   const server = createStaticServer(DIST);
   await server.listen();

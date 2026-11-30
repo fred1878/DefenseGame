@@ -72,7 +72,9 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Build production dist (repacked atlases)
-        run: npm run build
+        # VITE_BASE=/ : the harness serves dist at the origin root, and a plain
+        # production build is rooted at the Pages path /DefenseGame/.
+        run: VITE_BASE=/ npm run build
 
       - name: Control dist (pre-repack layout, shipped pixels)
         run: |
@@ -86,9 +88,10 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 "$RUNS"); do
-            node scripts/perf/load-audit.mjs --scenario boot --profile "$PROFILE" --cpu "$CPU" \
+            echo "=== pair $i/$RUNS ==="
+            timeout 180 node scripts/perf/load-audit.mjs --scenario boot --profile "$PROFILE" --cpu "$CPU" \
               --runs 1 --cpuprofile all --dist dist-baseline --label "baseline-$i" --out "$RESULTS"
-            node scripts/perf/load-audit.mjs --scenario boot --profile "$PROFILE" --cpu "$CPU" \
+            timeout 180 node scripts/perf/load-audit.mjs --scenario boot --profile "$PROFILE" --cpu "$CPU" \
               --runs 1 --cpuprofile all --dist dist --label "packed-$i" --out "$RESULTS"
           done
           node scripts/perf/compare-boot-ab.mjs "$RESULTS" baseline packed | tee "$RESULTS/boot-ab.md"

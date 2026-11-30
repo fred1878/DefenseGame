@@ -26,7 +26,7 @@ everything reachable from Town is prefetched. Two images are 60 % of that:
 | 2. Get `ensureFreshBuild()` off the critical path | latency | 1 RTT before the app chunk on every load: **0.35 s** Fast 3G, **1.44 s** Slow 3G (on the repeat visit the overlap turned out to buy no wall clock — that load is CPU-bound) |
 | 3. Stop precaching 5.5 MB during the first visit | bytes/CPU | SW registration costs **+5 % / +0.9 s** (4× CPU) and **+7.6 % / +1.3 s** (1× CPU) to Town on Fast 3G, and pulls ~240 KB of extra requests |
 | 4. Ship Pixelify Sans as woff2, `font-display: swap` | bytes | 78 KB TTF in the Town boot; woff2 is typically ~40 % of that |
-| 5. Fewer/smaller textures at boot | CPU | `_processTexture` is **0.9 s** of a 5.5 s boot at 4× CPU for **98 images** — it scales with image pixels, not download bytes. 33 % of the town atlas area was transparent padding; repacking it removes **0.88 Mpix** of upload |
+| 5. Fewer/smaller textures at boot | CPU | `_processTexture` is **0.9 s** of a 5.5 s boot at 4× CPU for **98 images** — it scales with image pixels, not download bytes. 33 % of the town atlas area was transparent padding; repacking it removes **1.08 Mpix** of upload (**4.21 → 3.13 Mpix**) |
 
 ## Fixes applied
 
@@ -55,7 +55,7 @@ Payload to Town after the fixes, Fast 3G, 4× CPU:
 
 1. **WebP atlases (q90) + repack.** `scripts/build/pack-town-atlas.py`
    (`npm run build:atlas-pack`) repacks the two sheets tighter *and* encodes them
-   as WebP q90 (2,131 → 475 KB); `scripts/build-town-iso-assets.py` writes those
+   as WebP q90 (2,131 → 436 KB); `scripts/build-town-iso-assets.py` writes those
    two as WebP q90 from now on and keeps the ground atlas as PNG (it gets
    *bigger* compressed). Frames and hit areas are untouched: only the rects and
    the image name in each JSON change. `webp`
@@ -84,21 +84,26 @@ Payload to Town after the fixes, Fast 3G, 4× CPU:
 
    | Atlas | Before | After | Frames |
    |---|---:|---:|---:|
-   | town-iso-dim | 2042×1230 (2.51 Mpix) | 2045×1063 (2.17) | 76 (87 % dense) |
-   | town-iso-lit | 2002×700 (1.40 Mpix) | 2038×571 (1.16) | 19 (61 % dense) |
+   | town-iso-dim | 2042×1230 (2.51 Mpix) | 2045×1004 (2.05) | 76 (92 % dense) |
+   | town-iso-lit | 2002×700 (1.40 Mpix) | 709×1103 (0.78) | 19 (91 % dense) |
    | town-iso-ground | 1020×288 | untouched | 114 (81 % dense, no gain) |
-   | **total** | **4.21 Mpix** | **3.33 Mpix (−21 %)** | |
+   | **total** | **4.21 Mpix** | **3.13 Mpix (−26 %)** | |
 
-   That is ~2.3 MB less RGBA to decode and upload per boot. The download barely
-   moves (477 → 475 KB) because the padding was transparent and already compressed
+   That is ~4.3 MB less RGBA to decode and upload per boot. The download barely
+   moves (476 → 436 KB) because the padding was transparent and already compressed
    to nothing — this one is purely main-thread and VRAM.
 
-   Measured honestly: on this box the difference sits **below the run-to-run
-   noise** (`_processTexture`) swings 1.05–1.45 s between identical 4G/4× CPU
-   boots), so it is reported as pixels removed, not as a wall-clock win.
+   The lit atlas needed a second pass. Its height is pinned by one 569 px tower, so
+   the first repack — which kept the sheet 2048 px wide — still left a half-empty
+   band (61 % dense). The packer now sweeps the sheet width and packs each one with
+   MaxRects (best-short-side-fit) as well as the skyline packer, keeping the
+   smallest area: the lit sheet trades width for height (709×1103) and reaches
+   91 % density for **−33 % area**, and the dim sheet is squeezed from 87 % to
+   92 % for another −6 %. Frames are still copied, never resampled or rotated;
+   only the rects and the image size change.
 
 **Boot main thread — what is left.** The remaining cost is real sprite pixels:
-2.83 Mpix of art inside those sheets, plus 55 textures for the 40 UI parts and 15
+2.59 Mpix of art inside those sheets, plus 55 textures for the 40 UI parts and 15
 structure images (0.29 Mpix, so it is per-texture overhead, not bytes). Cutting it
 further needs the art packs (the atlases' sources are not in the repo, so the
 sheets cannot be regenerated) or merging those 55 small textures into one sheet —
@@ -321,13 +326,16 @@ which is why the handoff is cheap.
 
 ```bash
 npm ci
-npm run build                                  # production dist (SW + gzip-shaped server)
+VITE_BASE=/ npm run build                      # production dist (SW + gzip-shaped server)
 node scripts/perf/load-audit.mjs --scenario cold --profile fast3g --runs 3 --sw both
 node scripts/perf/load-audit.mjs --scenario boot --profile 4g --cpu 4 --cpuprofile 1
 node scripts/perf/load-audit.mjs --scenario night --dist dist-e2e --cpu 4 --runs 3
 
 # repack + encode the town atlases (needs no art packs)
 npm run build:atlas-pack
+
+# boot A/B + visual parity on CI (interleaved 10-pair run, ~10 min)
+# Actions → "Perf boot A/B" → Run workflow
 ```
 
 Playwright's Chromium must be installed (`npx playwright install chromium`); on a
