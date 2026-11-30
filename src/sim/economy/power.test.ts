@@ -329,6 +329,29 @@ describe("power", () => {
     expect(crowdTargets(11, 1e9, DEFAULT_POWER_MODEL)).toBe(11);
   });
 
+  it("prices HP sitting in elites as a duel, not a crowd", () => {
+    const p = playerPower(data.catalog, createEmptyGear());
+    const crowd: NightDifficulty = {
+      ...night,
+      enemyCount: 40,
+      totalHp: 4000,
+      totalDamage: 400,
+      totalWallDamage: 200,
+    };
+    const m = { ...DEFAULT_POWER_MODEL, weaponCrowd: 1, crowdAreaWu2: 40000 };
+    const chaff = nightPressure(p, { ...crowd, eliteHpShare: 0 }, 100, m);
+    // Half the night's HP is in one big body: no extra bodies per swing.
+    const elites = nightPressure(p, { ...crowd, eliteHpShare: 0.5 }, 100, m);
+    expect(elites.weaponTargets).toBeLessThan(chaff.weaponTargets);
+    expect(elites.effectiveDps).toBeLessThan(chaff.effectiveDps);
+    // Only the crowd is repriced, so the damage the night deals is unchanged.
+    expect(elites.defenceRatio).toBe(chaff.defenceRatio);
+    expect(elites.powerRatio).toBeLessThan(chaff.powerRatio);
+    // All elite: exactly single target, whatever the crowd knobs say.
+    const duel = nightPressure(p, { ...crowd, eliteHpShare: 1 }, 100, m);
+    expect(duel.weaponTargets).toBe(1);
+  });
+
   it("prices wide-arc and sweeping talents from the swing a pack allows", () => {
     const crowd: NightDifficulty = {
       ...night,

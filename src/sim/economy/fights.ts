@@ -278,7 +278,35 @@ export type FitResult = {
   startLogLoss: number;
   /** Fitted log-odds contribution of each ratio (see `logitCoefficients`). */
   coefficients: Record<WeightKnob, number>;
+  /**
+   * Knobs the search left on the edge of their grid, as `name=value`. Their
+   * best value may lie outside the range searched, so read them as "at least
+   * this" rather than as estimates (the 29 Nov 2026 refit ended several here).
+   */
+  atBound: string[];
 };
+
+/** Knobs left on the minimum or maximum of their search grid. */
+function knobsAtBound(
+  model: PowerModel,
+  grid: Partial<Record<NumericKnob, number[]>>,
+): string[] {
+  const out: string[] = [];
+  for (const [knob, values] of Object.entries(grid) as Array<
+    [NumericKnob, number[]]
+  >) {
+    const value = model[knob];
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    if (value === lo || value === hi) out.push(`${knob}=${value}`);
+  }
+  for (const knob of WEIGHT_KNOBS) {
+    if (model[knob] === 0 || model[knob] === Math.max(...WEIGHT_GRID)) {
+      out.push(`${knob}=${model[knob]}`);
+    }
+  }
+  return out;
+}
 
 /**
  * Coordinate descent on the model's knobs (each over its `grid` values,
@@ -329,5 +357,6 @@ export function fitPowerModel(
     logLoss: best,
     startLogLoss,
     coefficients: logitCoefficients(model),
+    atBound: knobsAtBound(model, grid),
   };
 }

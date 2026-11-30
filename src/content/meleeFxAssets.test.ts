@@ -47,6 +47,13 @@ describe("enemyMeleeFxSpec", () => {
     );
     expect(enemyMeleeFxSpec("sentry_archer")).toBeUndefined();
   });
+
+  it("tier variants reuse their base line's sheet", () => {
+    expect(enemyMeleeFxSpec("grunt_t3")?.animKey).toBe(MELEE_FX_ANIM.grunt);
+    expect(enemyMeleeFxSpec("reaver_t2")?.textureKey).toBe("fx_melee_reaver");
+    expect(enemyMeleeFxSpec("sentry_archer_t2")).toBeUndefined();
+    expect(enemyMeleeFxSpec("grunt_veteran")).toBeUndefined();
+  });
 });
 
 describe("enemyMeleeFxTransform", () => {

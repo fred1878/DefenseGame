@@ -1,8 +1,8 @@
 name: Economy sim
 
 # On demand only: Actions -> Economy sim -> Run workflow. The sim is a balance
-# tool, not a gate, so nothing schedules it and it never runs on push. Dispatch
-# it when a change needs fresh numbers or a band refit (see docs/ECONOMY_SIM.md).
+# tool, not a gate, so nothing schedules it. Dispatch it when a change needs
+# fresh numbers or a band refit (see docs/ECONOMY_SIM.md).
 on:
   workflow_dispatch:
     inputs:
@@ -21,14 +21,25 @@ on:
       reseeds:
         description: Extra seeds to fit band tolerances from, e.g. 2-20 or 2,3,4 (blank skips the fit)
         default: ""
+      write_baseline:
+        description: Rewrite and commit docs/sim-baselines/economy.json from this run
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  # Read for the checkout; write only so the baseline step can commit it.
+  contents: write
+
+concurrency:
+  # A reseed fit is 20 sequential campaigns; a second queued run only burns
+  # runner minutes.
+  group: economy-sim
+  cancel-in-progress: false
 
 jobs:
   sim:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -44,13 +55,14 @@ jobs:
           STRATEGY: ${{ inputs.strategy }}
           JOBS: ${{ inputs.jobs }}
           RESEEDS: ${{ inputs.reseeds }}
+          WRITE_BASELINE: ${{ inputs.write_baseline }}
         run: |
           set -euo pipefail
 
           # Extra seeds (2-20 or 2,3,4) become folders of the same run, which
           # --band-seeds then uses to fit per-strategy tolerances.
           dirs=""
-          if [ -n "$RESEEDS" ]; then
+          if [ -n "${RESEEDS:-}" ]; then
             seeds=$(echo "$RESEEDS" | tr ',' '\n' | while read -r part; do
               [ -z "$part" ] && continue
               case "$part" in
@@ -64,14 +76,37 @@ jobs:
             done
           fi
 
+          # A baseline rewrite targets the committed file; otherwise a fitted
+          # band file lands in the artifact for a human to copy in.
           band_args=()
+          if [ "${WRITE_BASELINE:-}" = "true" ]; then
+            band_args=(--write-bands docs/sim-baselines/economy.json)
+          elif [ -n "$dirs" ]; then
+            band_args=(--write-bands sim-output/bands.json)
+          fi
           if [ -n "$dirs" ]; then
-            band_args=(--write-bands sim-output/bands.json --band-seeds "$dirs")
+            band_args+=(--band-seeds "$dirs")
           fi
 
-          node scripts/econ-sim.mjs \
+          # The strategy tables are long enough to push the per-night curve
+          # past the end of any log reader; keep them in the artifact.
+          mkdir -p sim-output/sim
+          if ! node scripts/econ-sim.mjs \
             --runs "$RUNS" --seed "$SEED" --strategy "$STRATEGY" --jobs "$JOBS" \
-            --quiet --out sim-output/sim "${band_args[@]}"
+            --quiet --out sim-output/sim "${band_args[@]}" > sim-output/sim/console.txt; then
+            tail -n 40 sim-output/sim/console.txt
+            exit 1
+          fi
+          tail -n 1 sim-output/sim/console.txt
+
+      - name: Per-night curve
+        run: |
+          set -euo pipefail
+          node scripts/sim-night-table.mjs sim-output/sim/summary.json > sim-output/sim/curve.md
+          cat sim-output/sim/curve.md
+          # Also lands in the run summary, where the curve is readable without
+          # paging through the strategy tables.
+          { echo '```'; cat sim-output/sim/curve.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Print headline numbers
         run: |
@@ -100,6 +135,20 @@ jobs:
             echo "----- fitted bands -----"
             cat sim-output/bands.json
           fi
+
+      - name: Commit the refreshed baseline
+        if: inputs.write_baseline
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- docs/sim-baselines/economy.json; then
+            echo "Bands unchanged for this data."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/sim-baselines/economy.json
+          git commit -m "Refresh economy sim bands (${RUNS:-60} runs, seed ${SEED:-1})"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Upload economy sim report
         if: always()

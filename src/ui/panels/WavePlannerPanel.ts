@@ -14,6 +14,7 @@ import { RosterPanelBase, type RosterChallengeRow } from "./rosterPanelBase";
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 import {
   buildWavePlannerPanelUi,
+  fitPlannerValue,
   type NumField,
   type PlannerRow,
 } from "../wavePlanner/WavePlannerPanelBuild";
@@ -132,8 +133,11 @@ export class WavePlannerPanel extends RosterPanelBase {
     const row = this.rows.find((r) => r.enemyId === enemyId);
     if (row) {
       row.values.count.setText(`${this.counts.get(enemyId)}`);
+      fitPlannerValue(row.values.count);
       row.values.atMs.setText(`${this.atMs.get(enemyId)}`);
+      fitPlannerValue(row.values.atMs);
       row.values.intervalMs.setText(`${this.intervalMs.get(enemyId)}`);
+      fitPlannerValue(row.values.intervalMs);
     }
     this.refreshChallengeRating();
   }

@@ -9,6 +9,7 @@ import {
   type ModalInputLease,
 } from "../../input/modalBackdrop";
 import { addRosterListChrome } from "../panels/rosterPanelShared";
+import { enemyTierBaseId } from "../../systems/endlessEnemyRoster";
 import {
   createTouchButton,
   hitAreaLocalPointToScreen,
@@ -212,6 +213,8 @@ export function buildEndlessModePanelUi(
   for (const enemyId of enemyIds) {
     const def = store.enemies[enemyId];
     const label = def?.displayName ?? enemyId;
+    // Tier rows sit under their base body, so indent them out of the line name.
+    const tier = enemyTierBaseId(enemyId) !== undefined;
     const cy = localY + rowH / 2;
     const nameCx = listLeft + nameColW / 2;
     const capCx = listLeft + nameColW + scaleUiX(4) + capColW / 2;
@@ -232,12 +235,12 @@ export function buildEndlessModePanelUi(
       .setOrigin(0.5);
     const text = scene.add
       .text(
-        nameCx + scaleUiX(8),
+        nameCx + scaleUiX(8) + (tier ? scaleUiX(14) : 0),
         cy,
         label,
         uiTextStyle(scene, {
-          fontSize: `${scaleUiX(15)}px`,
-          color: PALETTE_CSS.zinc50,
+          fontSize: `${scaleUiX(tier ? 14 : 15)}px`,
+          color: tier ? PALETTE_CSS.zinc300 : PALETTE_CSS.zinc50,
         }),
       )
       .setOrigin(0.5);

@@ -36,7 +36,7 @@ Tagged releases (`v*.*.*`) also deploy the same way and add an optional zip on t
 | `pages.yml` | Push to `main` | Publish playable site |
 | `release.yml` | Push tag `v*.*.*` | Pages deploy + GitHub Release notes + optional zip |
 | `android-release.yml` | Push tag `v*` or **workflow_dispatch** | Build, sign, and attach the Android APK to the GitHub Release |
-| `sim.yml` | **workflow_dispatch** | Run the economy sim on a runner (runs, seed, strategy, jobs, optional band-tolerance reseeds) and upload `sim-output/` as the `economy-sim` artifact |
+| `sim.yml` | **workflow_dispatch** | Run the economy sim on a runner (runs, seed, strategy, jobs, optional band-tolerance reseeds) and upload `sim-output/` as the `economy-sim` artifact. With **write_baseline** ticked it also rewrites and commits `docs/sim-baselines/economy.json` |
 
 CI uploads Actions artifacts: **`vitest-coverage`** (from `verify`), **`economy-sim`** (only from a hand-dispatched `sim.yml` run, retained 14 days), **`dist-e2e`** (when e2e will run, retained 1 day), and **`playwright-report`** (on e2e failure, retained 7 days). Hosting is **Pages**.
 

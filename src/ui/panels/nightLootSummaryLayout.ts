@@ -1,7 +1,7 @@
 import { GAME } from "../../config";
 import type { NightLootSummary } from "../../gear/nightLootSummary";
 
-export const NIGHT_ROW_H = 64;
+const NIGHT_ROW_H = 64;
 /**
  * Where a row's text column ends, leaving clear air before the verdict icon and
  * its label so a trimmed stat roll never reads as part of "NEW"/"BETTER".

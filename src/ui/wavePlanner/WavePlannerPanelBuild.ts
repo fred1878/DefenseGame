@@ -14,6 +14,7 @@ import {
   WAVE_PLANNER_DEFAULT_INTERVAL_MS,
 } from "../../core/wavePlannerTiming";
 import { addRosterListChrome } from "../panels/rosterPanelShared";
+import { enemyTierBaseId } from "../../systems/endlessEnemyRoster";
 import { createTouchButton } from "../touch/touchButton";
 import { uiTextStyle } from "../layout/uiTextStyle";
 import { createUiRoundedRect } from "../layout/uiRoundedRect";
@@ -63,6 +64,21 @@ export type WavePlannerPanelUi = {
   startBtn: ReturnType<typeof createTouchButton>;
   closeBtn: ReturnType<typeof createTouchButton>;
 };
+
+/**
+ * Keep a stepper value inside the gap between its two buttons by shrinking it
+ * (5-digit times such as 99900 are wider than the column at 12px).
+ */
+export function fitPlannerValue(t: Phaser.GameObjects.Text): void {
+  const basePx = (t.getData("basePx") as number | undefined) ?? 12;
+  const maxW = (t.getData("maxW") as number | undefined) ?? Infinity;
+  t.setFontSize(basePx);
+  let px = basePx;
+  while (px > 9 && (t.width || 0) > maxW) {
+    px -= 1;
+    t.setFontSize(px);
+  }
+}
 
 /**
  * Builds the wave planner overlay (dim + modal lease, title, hint, roster rows
@@ -119,7 +135,9 @@ export function buildWavePlannerPanelUi(
   );
 
   const rowW = GAME.width - scaleUiX(48);
-  const nameColW = scaleUiX(152);
+  // "Arrow Rain Archer" is the longest roster name at 13px; the numeric thirds
+  // take the rest so each value has room between its steppers.
+  const nameColW = scaleUiX(139);
   const listLeft = (GAME.width - rowW) / 2;
   const numericColLeft = listLeft + nameColW;
   const rowH = scaleUiY(50);
@@ -153,6 +171,11 @@ export function buildWavePlannerPanelUi(
   const colCenters = [0, 1, 2].map(
     (i) => numericColLeft + numColW * i + numColW / 2,
   );
+  // Steppers hug their column's edges, so the value between them never runs
+  // under a button ("1600" used to overlap both).
+  const btnW = scaleUiX(16);
+  const btnMargin = scaleUiX(2);
+  const valueMaxW = numColW - (btnW + btnMargin) * 2 - scaleUiX(4);
 
   let localY = 0;
   const seedCount = Math.max(
@@ -162,6 +185,8 @@ export function buildWavePlannerPanelUi(
   for (const enemyId of enemyIds) {
     const def = store.enemies[enemyId];
     const label = def?.displayName ?? enemyId;
+    // Tier rows sit under their base body, so indent them out of the line name.
+    const tier = enemyTierBaseId(enemyId) !== undefined;
     const cy = localY + rowH / 2;
     const nameCx = listLeft + nameColW / 2;
 
@@ -181,12 +206,12 @@ export function buildWavePlannerPanelUi(
       .setOrigin(0.5);
     const text = scene.add
       .text(
-        nameCx + scaleUiX(6),
+        nameCx + scaleUiX(6) + (tier ? scaleUiX(12) : 0),
         cy,
         label,
         uiTextStyle(scene, {
-          fontSize: `${scaleUiX(13)}px`,
-          color: PALETTE_CSS.zinc50,
+          fontSize: `${scaleUiX(tier ? 12 : 13)}px`,
+          color: tier ? PALETTE_CSS.zinc300 : PALETTE_CSS.zinc50,
         }),
       )
       .setOrigin(0.5);
@@ -218,8 +243,9 @@ export function buildWavePlannerPanelUi(
     ];
     for (const { key, centerIndex } of fields) {
       const cx = colCenters[centerIndex]!;
-      const btnW = scaleUiX(22);
-      const btnH = scaleUiY(26);
+      const colLeft = numericColLeft + numColW * centerIndex;
+      const colRight = colLeft + numColW;
+      const btnH = scaleUiY(22);
       const m = createUiRoundedRect(
         scene,
         btnW,
@@ -227,7 +253,7 @@ export function buildWavePlannerPanelUi(
         PALETTE.zinc700,
         PALETTE.zinc500,
       );
-      m.setPosition(cx - scaleUiX(22), cy).setInteractive(
+      m.setPosition(colLeft + btnMargin + btnW / 2, cy).setInteractive(
         new Phaser.Geom.Rectangle(-btnW / 2, -btnH / 2, btnW, btnH),
         Phaser.Geom.Rectangle.Contains,
       );
@@ -238,7 +264,7 @@ export function buildWavePlannerPanelUi(
         PALETTE.zinc700,
         PALETTE.zinc500,
       );
-      p.setPosition(cx + scaleUiX(22), cy).setInteractive(
+      p.setPosition(colRight - btnMargin - btnW / 2, cy).setInteractive(
         new Phaser.Geom.Rectangle(-btnW / 2, -btnH / 2, btnW, btnH),
         Phaser.Geom.Rectangle.Contains,
       );
@@ -258,7 +284,7 @@ export function buildWavePlannerPanelUi(
           : key === "atMs"
             ? String(atMs.get(enemyId))
             : String(intervalMs.get(enemyId));
-      values[key] = scene.add
+      const valueText = scene.add
         .text(
           cx,
           cy,
@@ -269,6 +295,10 @@ export function buildWavePlannerPanelUi(
           }),
         )
         .setOrigin(0.5);
+      valueText.setData("basePx", scaleUiX(12));
+      valueText.setData("maxW", valueMaxW);
+      fitPlannerValue(valueText);
+      values[key] = valueText;
     }
 
     const row: PlannerRow = {
