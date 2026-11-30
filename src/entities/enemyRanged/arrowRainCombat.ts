@@ -36,11 +36,13 @@ export function updateArrowRainCombat(
   );
   const inRange = dist <= tune.attackTriggerRangeWu && dist >= minVolleyRange;
 
-  if (c.phase === "idle" && c.cooldownMs <= 0 && inRange) {
-    beginVolley(enemy, c, target, extra, tune);
-  }
-
+  // Same registry scale for the whole frame: one lookup feeds the volley, the
+  // telegraph updates and the damage ticks.
   const zonePx = worldUnit(tune.zoneRadiusWu, enemy.sprite.scene.registry);
+
+  if (c.phase === "idle" && c.cooldownMs <= 0 && inRange) {
+    beginVolley(enemy, c, target, extra, tune, zonePx);
+  }
 
   if (c.phase === "windup" && extra.telegraph) {
     updateArrowRainTelegraph(extra.telegraph, deltaMs, false, zonePx);
@@ -91,6 +93,7 @@ function beginVolley(
   target: EnemyAttackTarget,
   extra: ArrowRainCombatState,
   tune: NonNullable<EnemyInstance["combatTuning"]["arrowRain"]>,
+  zonePx: number,
 ): void {
   c.phase = "windup";
   c.phaseMs = 0;
@@ -110,7 +113,6 @@ function beginVolley(
     extra.zoneY,
   );
   destroyArrowRainTelegraph(extra.telegraph);
-  const zonePx = worldUnit(tune.zoneRadiusWu, enemy.sprite.scene.registry);
   extra.telegraph = spawnArrowRainTelegraph(
     enemy.sprite.scene,
     extra.zoneX,

@@ -1,11 +1,15 @@
 import type Phaser from "phaser";
 import { PALETTE } from "../ui/theme/uiPalette";
-import type { ScreenRect } from "../input/VirtualStick";
-import type { VirtualStick } from "../input/VirtualStick";
+import type { ScreenRect, VirtualStick } from "../input/VirtualStick";
 import { interactiveObjectScreenRect } from "../ui/touch/touchButton";
 
 const SCREEN_DEPTH = 248;
 const WORLD_DEPTH = 29;
+/** Focus-tap flash lifetime; the ring fades out over it. */
+const FLASH_MS = 900;
+
+type StickLayout = NonNullable<ReturnType<VirtualStick["getDebugLayout"]>>;
+type StickState = NonNullable<ReturnType<VirtualStick["getDebugState"]>>;
 
 export type FocusTapFlash = {
   screenX: number;
@@ -60,8 +64,7 @@ export class TouchInputDebugDraw {
   }
 
   draw(options: TouchInputDebugFrameOptions): void {
-    this.screen.clear();
-    this.world.clear();
+    this.clear();
 
     const zones =
       options.excludeZones ??
@@ -100,19 +103,13 @@ export class TouchInputDebugDraw {
     if (state.active) this.drawStickActive(layout, state);
   }
 
-  private drawStickPending(
-    layout: NonNullable<ReturnType<VirtualStick["getDebugLayout"]>>,
-    state: NonNullable<ReturnType<VirtualStick["getDebugState"]>>,
-  ): void {
+  private drawStickPending(layout: StickLayout, state: StickState): void {
     this.screen.lineStyle(1, PALETTE.blue300, 0.65);
     this.screen.strokeCircle(state.downX, state.downY, layout.dragThreshold);
-    this.drawCrosshair(state.downX, state.downY, PALETTE.blue400, "pending");
+    this.drawCrosshair(state.downX, state.downY, PALETTE.blue400);
   }
 
-  private drawStickActive(
-    layout: NonNullable<ReturnType<VirtualStick["getDebugLayout"]>>,
-    state: NonNullable<ReturnType<VirtualStick["getDebugState"]>>,
-  ): void {
+  private drawStickActive(layout: StickLayout, state: StickState): void {
     this.screen.fillStyle(0x2a2d38, 0.35);
     this.screen.fillCircle(state.originX, state.originY, layout.radius);
     this.screen.lineStyle(2, PALETTE.softSky, 0.9);
@@ -134,7 +131,7 @@ export class TouchInputDebugDraw {
       if (!pointer.isDown) continue;
       const blocked = this.pointerBlocked(options, pointer);
       const color = blocked ? PALETTE.rose400 : PALETTE.green400;
-      this.drawCrosshair(pointer.x, pointer.y, color, `p${pointer.id}`);
+      this.drawCrosshair(pointer.x, pointer.y, color);
       if (blocked) this.drawBlockedPointer(pointer, color);
       this.drawPointerHits(pointer);
     }
@@ -170,22 +167,22 @@ export class TouchInputDebugDraw {
 
   /** Recent focus-tap flash: screen ring plus the world pick radius. */
   private drawFlash(flash: FocusTapFlash | null): void {
-    if (!flash || flash.ageMs >= 900) return;
-    const t = 1 - flash.ageMs / 900;
+    if (!flash || flash.ageMs >= FLASH_MS) return;
+    const t = 1 - flash.ageMs / FLASH_MS;
     const alpha = 0.25 + t * 0.55;
     const color = flash.picked ? PALETTE.green400 : PALETTE.yellow400;
     this.screen.lineStyle(2, color, alpha);
     this.screen.strokeCircle(flash.screenX, flash.screenY, 14 + t * 6);
     this.drawCrosshair(flash.screenX, flash.screenY, color);
-    this.drawWorldPickFlash(flash, alpha);
+    this.drawWorldPickFlash(flash, color, alpha);
   }
 
-  private drawWorldPickFlash(flash: FocusTapFlash, alpha: number): void {
-    this.world.lineStyle(
-      2,
-      flash.picked ? PALETTE.green400 : PALETTE.yellow400,
-      alpha * 0.85,
-    );
+  private drawWorldPickFlash(
+    flash: FocusTapFlash,
+    color: number,
+    alpha: number,
+  ): void {
+    this.world.lineStyle(2, color, alpha * 0.85);
     this.world.strokeCircle(flash.worldX, flash.worldY, flash.pickRadiusWorld);
     this.world.lineStyle(1, flash.picked ? 0x86efac : 0xfde047, alpha * 0.6);
     this.world.lineBetween(
@@ -196,21 +193,14 @@ export class TouchInputDebugDraw {
     );
   }
 
-  private drawCrosshair(
-    x: number,
-    y: number,
-    color: number,
-    _tag?: string,
-  ): void {
+  private drawCrosshair(x: number, y: number, color: number): void {
     const r = 10;
     this.screen.lineStyle(2, color, 0.95);
     this.screen.lineBetween(x - r, y, x + r, y);
     this.screen.lineBetween(x, y - r, x, y + r);
   }
 
-  private boundsForHit(
-    obj: Phaser.GameObjects.GameObject,
-  ): { x: number; y: number; width: number; height: number } | null {
+  private boundsForHit(obj: Phaser.GameObjects.GameObject): ScreenRect | null {
     const fromInput = interactiveObjectScreenRect(obj);
     if (fromInput && fromInput.width > 0 && fromInput.height > 0) {
       return fromInput;
