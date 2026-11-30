@@ -14,6 +14,7 @@ import {
   WAVE_PLANNER_DEFAULT_INTERVAL_MS,
 } from "../../core/wavePlannerTiming";
 import { addRosterListChrome } from "../panels/rosterPanelShared";
+import { enemyTierBaseId } from "../../systems/endlessEnemyRoster";
 import { createTouchButton } from "../touch/touchButton";
 import { uiTextStyle } from "../layout/uiTextStyle";
 import { createUiRoundedRect } from "../layout/uiRoundedRect";
@@ -184,6 +185,8 @@ export function buildWavePlannerPanelUi(
   for (const enemyId of enemyIds) {
     const def = store.enemies[enemyId];
     const label = def?.displayName ?? enemyId;
+    // Tier rows sit under their base body, so indent them out of the line name.
+    const tier = enemyTierBaseId(enemyId) !== undefined;
     const cy = localY + rowH / 2;
     const nameCx = listLeft + nameColW / 2;
 
@@ -203,12 +206,12 @@ export function buildWavePlannerPanelUi(
       .setOrigin(0.5);
     const text = scene.add
       .text(
-        nameCx + scaleUiX(6),
+        nameCx + scaleUiX(6) + (tier ? scaleUiX(12) : 0),
         cy,
         label,
         uiTextStyle(scene, {
-          fontSize: `${scaleUiX(13)}px`,
-          color: PALETTE_CSS.zinc50,
+          fontSize: `${scaleUiX(tier ? 12 : 13)}px`,
+          color: tier ? PALETTE_CSS.zinc300 : PALETTE_CSS.zinc50,
         }),
       )
       .setOrigin(0.5);

@@ -71,6 +71,10 @@ export function nightStages(night: NightDifficulty): NightStage[] {
       totalWallDamage: night.totalWallDamage,
       startSec: 0,
       spanSec: night.spawnSpanSec,
+      // Exact-optional types: only carry the key when the night has one.
+      ...(night.eliteHpShare !== undefined
+        ? { eliteHpShare: night.eliteHpShare }
+        : {}),
     },
   ];
 }
@@ -88,6 +92,11 @@ export function stageDifficulty(
     totalDamage: stage.totalDamage,
     totalWallDamage: stage.totalWallDamage,
     spawnSpanSec: stage.spanSec,
+    ...(stage.eliteHpShare !== undefined
+      ? { eliteHpShare: stage.eliteHpShare }
+      : night.eliteHpShare !== undefined
+        ? { eliteHpShare: night.eliteHpShare }
+        : {}),
   };
 }
 
