@@ -161,10 +161,7 @@ export type EnemyMeleeFxSpec = {
 export function enemyMeleeFxClipId(
   enemyDefId: string,
 ): MeleeFxClipId | undefined {
-  const direct = ENEMY_MELEE_FX_CLIP[enemyDefId];
-  if (direct) return direct;
-  const base = enemyDefId.replace(TIER_VARIANT_ID, "");
-  return base === enemyDefId ? undefined : ENEMY_MELEE_FX_CLIP[base];
+  return ENEMY_MELEE_FX_CLIP[enemyDefId.replace(TIER_VARIANT_ID, "")];
 }
 
 export function enemyMeleeFxSpec(

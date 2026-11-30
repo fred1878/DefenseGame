@@ -91,7 +91,7 @@ Top-level object: **enemy id** → row. Ids are referenced from `waves.json` (`e
 | `weight` | number (dimensionless) | Knockback resistance (`100` = full authored knockback) |
 | `challengeRating` | number (≥ 0) | Endless / wave UI threat tier (not combat math) |
 | `behavior` | string | AI module in `src/ai/behaviors/`; one of `meleeChaser`, `bruiser`, `arrowRainArcher`, `javelineer`, `stationaryRanged`, `wallSiege`, `charger`, `lobber`, `rangedHybrid`, `ward` (unknown values fail at load) |
-| `textureKey` | string | Boot texture key (`enemy_<id>` unless art reuse) |
+| `textureKey` | string | Boot texture key (`enemy_<id>`; tier rows reuse their base line's key) |
 | `displayName` | string optional | HUD nameplate; defaults from id if omitted |
 | `breachDetourCells` | number ≥ 0, nav cells (16 px), optional | Breach AI threshold: the longest detour this enemy walks to get around a full-HP reference palisade before it bashes through instead. 0 = always bash; large = almost always walk around. Missing uses `structures.json` `breach.defaultDetourCells`. Sappers low, reaver high; tune the whole army at once with `breach.detourScale`. |
 | `structureDamageMul` | number > 0, optional | Multiplies `combat.wall.damage` when this enemy hits a structure instead of the town wall. Missing uses `structures.json` `breach.structureDmgMul`. |
@@ -1007,8 +1007,8 @@ Each group:
 | `enemyId` | Key referencing a row in enemies.json. |
 | `count` | Number of enemies to spawn in this group. |
 | `intervalMs` | Ms between consecutive spawns within the group. |
-| `hpMul` | Optional HP multiplier for every enemy in the group (default 1). At `gameplay.json` `waves.eliteHpMul` or more the enemies spawn as "Elite" (nameplate prefix). Used for late-night elites. |
-| `damageMul` | Optional damage multiplier for every enemy in the group (default 1): scales the enemy's hit (`damage`), wall hit and ranged / charge damage (`combat` keys named `damage` or ending in `Damage`). Used for late-night tough groups and elites. |
+| `hpMul` | Optional HP multiplier for every enemy in the group (default 1). At `gameplay.json` `waves.eliteHpMul` or more the enemies spawn as "Elite" (nameplate prefix). Prefer a tier row (`grunt_t2`) over a multiplier when the group is meant to be a stronger kind of body. |
+| `damageMul` | Optional damage multiplier for every enemy in the group (default 1): scales the enemy's hit (`damage`), wall hit and ranged / charge damage (`combat` keys named `damage` or ending in `Damage`). |
 
 `DataStore.getWaveForNight` uses the exact night key, else the highest defined night ≤ requested, else night `1`. Nights 1–20 are authored; 20 is the current content limit, not a campaign end, so nights 21+ reuse the night-20 wave until more rows exist.
 

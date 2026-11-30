@@ -47,7 +47,6 @@ on:
   # default branch, so a feature branch cannot be dispatched. Pushing the
   # workflow file on a non-main branch runs the economy sweep once instead.
   # Remove this trigger once the workflow is on `main`.
-  # 30 Nov 2026: re-run after the tiered-composition re-author of nights 13-20.
   push:
     branches: ["freebuff/**"]
     paths: [".github/workflows/sim.yml"]
@@ -98,16 +97,20 @@ jobs:
           # past the end of any log reader. Keep them in the artifact and print
           # the curve on its own below.
           mkdir -p sim-output/sim
-          npm run sim:economy -- "${args[@]}" > sim-output/sim/console.txt
-          tail -n 3 sim-output/sim/console.txt
+          if ! npm run sim:economy -- "${args[@]}" > sim-output/sim/console.txt; then
+            tail -n 40 sim-output/sim/console.txt
+            exit 1
+          fi
+          tail -n 1 sim-output/sim/console.txt
 
       - name: Per-night curve
         if: env.MODE == 'economy'
         run: |
-          node scripts/sim-night-table.mjs sim-output/sim/summary.json | tee curve.txt
-          # Also lands in the check-run summary, where it is readable without
-          # paging through the full strategy tables in the job log.
-          { echo '```'; cat curve.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          node scripts/sim-night-table.mjs sim-output/sim/summary.json > sim-output/sim/curve.md
+          cat sim-output/sim/curve.md
+          # Also lands in the run summary, where the curve is readable without
+          # paging through the strategy tables.
+          { echo '```'; cat sim-output/sim/curve.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       # --- real-fight harness ----------------------------------------------
       - name: Build with e2e hooks
