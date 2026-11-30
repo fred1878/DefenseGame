@@ -10,7 +10,8 @@ licence terms.
 - **Do not** extract these files and redistribute them as a standalone asset pack (raw or edited).
 - **Do not** use these files to train or fine-tune AI/ML models or build datasets.
 
-Rebuild with `python3 scripts/build-town-iso-assets.py <dir-with-the-original-packs>`.
+Rebuild with `python3 scripts/build-town-iso-assets.py <dir-with-the-original-packs>` (deps:
+`pip install -r scripts/requirements.txt`; full pipeline in `docs/TOWN_ART.md`).
 
 Use `python3 scripts/build-town-iso-assets.py --add` instead of a full rebuild when the change is
 art that lives in this repo (`project/` sources in `scripts/town-iso/sprites.json`, currently the

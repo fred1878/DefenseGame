@@ -67,7 +67,7 @@ public/data/      # Runtime JSON (Boot fetches via DataStore.loadAll; sim/tests 
 public/assets/    # Sprites/audio (do not edit binaries in Cursor)
 scripts/          # build/ (Phaser bundle, install, size + PWA asserts, version), assets/ (icons, MobileRPG sync, PWA icons), capture/ (local screenshot / video proofs), check-architecture, econ-sim, sim-fights, data/
 vendor/           # Trimmed Phaser bundle; its sha256 in phaser-defense.manifest.json is checked on install
-docs/             # AGENTS, DATA_FIELDS, ITEMS, TALENTS, ECONOMY_SIM, TESTING, CI_RELEASES, WAVES, ROADMAP
+docs/             # AGENTS, DATA_FIELDS, ITEMS, TALENTS, ECONOMY_SIM, TESTING, CI_RELEASES, WAVES, TOWN_ART, ROADMAP
 ```
 
 Prefer a new JSON row + a small behavior module over growing scene files.
@@ -97,4 +97,4 @@ Save shapes: `src/core/save/saveTypes.ts` (`SaveGame`, `NightResult`, `SAVE_VERS
 
 ## Related docs
 
-[DATA_FIELDS.md](./DATA_FIELDS.md) · [STRUCTURES.md](./STRUCTURES.md) · [ITEMS.md](./ITEMS.md) · [TALENTS.md](./TALENTS.md) · [TALENT_KITS.md](./TALENT_KITS.md) · [ECONOMY_SIM.md](./ECONOMY_SIM.md) · [TESTING.md](./TESTING.md) · [CI_RELEASES.md](./CI_RELEASES.md) · [WAVES.md](./WAVES.md) · [MANUAL_UI_CAPTURE.md](./MANUAL_UI_CAPTURE.md) · [ROADMAP.md](../ROADMAP.md)
+[DATA_FIELDS.md](./DATA_FIELDS.md) · [STRUCTURES.md](./STRUCTURES.md) · [ITEMS.md](./ITEMS.md) · [TALENTS.md](./TALENTS.md) · [TALENT_KITS.md](./TALENT_KITS.md) · [ECONOMY_SIM.md](./ECONOMY_SIM.md) · [TESTING.md](./TESTING.md) · [CI_RELEASES.md](./CI_RELEASES.md) · [WAVES.md](./WAVES.md) · [TOWN_ART.md](./TOWN_ART.md) (isometric town atlases) · [MANUAL_UI_CAPTURE.md](./MANUAL_UI_CAPTURE.md) · [ROADMAP.md](../ROADMAP.md)

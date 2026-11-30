@@ -9,6 +9,8 @@ test-results/
 .env
 .env.*
 !.env.example
+# Python (the town atlas packer: scripts/requirements.txt)
+.venv/
 __pycache__/
 *.pyc
 *.keystore

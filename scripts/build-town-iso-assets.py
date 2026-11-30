@@ -11,6 +11,9 @@ Usage: python3 scripts/build-town-iso-assets.py <packs-dir>
   this repo (`project/...`, i.e. our own Traitwright's Hall), applying the same lit grade. Use it
   after changing that art; a full run folds it in as well.
 
+Deps: `pip install -r scripts/requirements.txt` (Pillow + numpy, pinned). Pipeline and conventions:
+  docs/TOWN_ART.md.
+
 Inputs: scripts/town-iso/sprites.json (sprite list, crops, fog ellipses per stage).
 Outputs (public/assets/town/iso/):
   town-iso-lit.{json,png}    tappable buildings: full colour, ~12% brighter
