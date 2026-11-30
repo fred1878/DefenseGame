@@ -22,6 +22,7 @@
     "test": "vitest run",
     "test:sim": "vitest run --config vitest.sim.config.ts",
     "perf": "PERF=1 vitest run src/scenes/defense/DefenseEnemyTick.perf.test.ts src/scenes/defense/DefenseUiFrame.perf.scene.test.ts",
+    "perf:menus": "node scripts/perf/menu-audit.mjs",
     "verify": "npm run typecheck && npm run lint && npm run check:arch && npm run check:complexity && npm run test",
     "test:coverage": "vitest run --coverage",
     "sim:economy": "node scripts/econ-sim.mjs",
