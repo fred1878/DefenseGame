@@ -12,17 +12,17 @@ BootScene (load `public/data/*.json` + assets, restore save) → TownScene (upgr
 
 ## Commands
 
-**Install (agent / low-resource sessions):** do **not** run `npm ci` or a full `npm install`. Use the lean setup (Vite, Vitest, jsdom, one `@napi-rs/canvas` binary, and the committed 6.3 MB Phaser bundle — not the 125 MB `phaser` npm package, Biome, Playwright, webpack, knip, or coverage):
+**Install: run exactly this, once** (agents and low-resource VMs):
 
 ```bash
-npm run setup            # lean web + perf workspace (also: npm run perf:install)
-npm run dev              # Vite, http://127.0.0.1:5173
-npm run test             # Vitest (unit + scene tests)
-npm run perf             # enemy-tick + defense UI frame timings
-npm run build:app        # Vite production bundle (no tsc)
+npm run setup -- --with-tsc-biome
 ```
 
-`npm run verify`, Biome, `tsc`, Playwright, knip, coverage, and `npm run build:phaser` need a full toolchain on a machine that can take it: `DEFENSEGAME_FULL_INSTALL=1 npm install`. GitHub Actions CI may still use `npm ci`.
+**Never run** `npm ci`, `npm install`, or `npm install --no-save typescript @biomejs/biome` (or any `npm install` after setup). The command above already installs TypeScript (locked 5.9.3) and Biome (2.6.9). `CI=true` does not make those safe.
+
+Then: `npm run dev`, `npm test`, `npm run perf`, `npm run build:app`, `npx tsc -b --noEmit` (missing Phaser typings on the lean tree are expected), `npx biome check --error-on-warnings <files>`. Details: [.cursor/rules/install.mdc](../.cursor/rules/install.mdc).
+
+Full toolchain (Playwright, knip, coverage, `build:phaser`; ~700 MB, big machines only): `DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`. GitHub Actions runs `npm ci --include=dev`. `.npmrc` sets `omit=dev`, so a stray `npm install` skips the heavy devDependencies, and `node_modules/phaser` on the lean tree is a stub around the vendored bundle.
 
 ```bash
 npm run dev              # Vite, http://127.0.0.1:5173

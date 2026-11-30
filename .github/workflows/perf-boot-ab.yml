@@ -54,7 +54,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - run: npm ci
+      - run: npm ci --include=dev
 
       # Pillow is only needed to build the control sheets, not to build the game.
       - name: Python deps for the control atlases

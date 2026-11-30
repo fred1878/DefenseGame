@@ -89,17 +89,15 @@ Keyboard is not a first-class control path; the game targets touch.
 
 **Requirements:** Node **≥ 24** (see `.nvmrc` / `package.json` `engines`).
 
-Agent / low-resource sessions: do **not** run `npm ci` or a full `npm install` (that tree is ~691 MB and often runs out of memory). Use the lean setup, then `dev` / `test` / `perf` / `build:app`:
+**Install (agents and low-resource VMs): run exactly this, once:**
 
 ```bash
-npm run setup        # lean web + perf workspace (Vite, Vitest, jsdom, canvas, vendored Phaser)
-npm run dev          # Vite dev server
-npm run test         # Vitest
-npm run perf         # enemy-tick + defense UI frame timings
-npm run build:app    # Vite production bundle (no tsc)
+npm run setup -- --with-tsc-biome
 ```
 
-A full toolchain (typecheck, Biome, Playwright, knip, coverage, `build:phaser`) needs `DEFENSEGAME_FULL_INSTALL=1 npm install` on a machine that can take it. GitHub Actions CI may still use `npm ci`.
+**Never run** `npm ci`, `npm install`, or `npm install --no-save typescript @biomejs/biome` (or any `npm install` after setup). The command above already installs Vite, Vitest, jsdom, TypeScript (locked 5.9.3), Biome (2.6.9) and the vendored Phaser bundle (~230 MB). Then `npm run dev`, `npm test`, `npm run perf`, `npm run build:app`, `npx tsc -b --noEmit` (missing Phaser typings on the lean tree are expected). `npm run setup` without the flag is a smaller tree without tsc/Biome.
+
+Full toolchain (Playwright, knip, coverage, `build:phaser`; ~700 MB, big machines only): `DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`. GitHub Actions runs `npm ci --include=dev`.
 
 ```bash
 npm run dev          # Vite dev server
