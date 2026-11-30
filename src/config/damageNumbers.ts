@@ -72,6 +72,8 @@ export type DamageNumbersConfig = {
   anchorHeightFrac: number;
   /** Fill for player crits, overriding the hit's kind colour. */
   critFill: string;
+  /** Fill for damage the player takes, overriding the hit's kind colour. */
+  incomingFill: string;
   styles: Record<DamageNumberKind, DamageNumberStyle>;
 };
 

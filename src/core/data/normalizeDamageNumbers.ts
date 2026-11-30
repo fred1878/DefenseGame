@@ -21,6 +21,7 @@ export const DAMAGE_NUMBERS_BOOT_KEYS = [
   "offsetY",
   "anchorHeightFrac",
   "critFill",
+  "incomingFill",
   "styles",
 ] as const;
 
@@ -111,6 +112,10 @@ export function normalizeDamageNumbers(raw: unknown): DamageNumbersTuning {
       "damage-numbers.anchorHeightFrac",
     ),
     critFill: requireString(root.critFill, "damage-numbers.critFill"),
+    incomingFill: requireString(
+      root.incomingFill,
+      "damage-numbers.incomingFill",
+    ),
     styles: Object.fromEntries(
       DAMAGE_NUMBER_KINDS.map((kind) => [
         kind,
