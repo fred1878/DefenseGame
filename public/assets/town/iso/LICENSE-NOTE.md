@@ -10,6 +10,11 @@ licence terms.
 - **Do not** extract these files and redistribute them as a standalone asset pack (raw or edited).
 - **Do not** use these files to train or fine-tune AI/ML models or build datasets.
 
-Rebuild with `python3 scripts/build-town-iso-assets.py <dir-with-the-original-packs>`. Without the
-packs, `python3 scripts/build-town-iso-assets.py --add` re-packs the lit atlas from the art that
-lives in this repo (the hall) using the same grading.
+Rebuild with `python3 scripts/build-town-iso-assets.py <dir-with-the-original-packs>`.
+
+Use `python3 scripts/build-town-iso-assets.py --add` instead of a full rebuild when the change is
+art that lives in this repo (`project/` sources in `scripts/town-iso/sprites.json`, currently the
+Traitwright's Hall) or when the packs are not available: it needs only the committed atlas. It
+re-packs the sheet, so every frame's `x`/`y` in `town-iso-lit.json` can move; the frames' own pixels
+are preserved and only the new sprites are graded. Entries in `townIsoStageData.ts` refer to a
+frame by name, so a re-pack needs no code change.
