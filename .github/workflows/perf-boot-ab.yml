@@ -103,13 +103,21 @@ jobs:
         run: npx playwright test e2e/visual-screens.spec.ts --project=chromium
 
       - name: Layout parity (old rects vs new rects, same pixels)
+        # Both sides lossless: q90 is not translation-invariant, so a lossy pair
+        # differs by encoder noise (78.5k px, max 16/255) even when every frame is
+        # right. Lossless makes any difference a real geometry bug.
         run: |
           set -euo pipefail
-          rm -rf dist-e2e-baseline
+          rm -rf dist-e2e-packed dist-e2e-baseline
+          cp -r dist dist-e2e-packed
           cp -r dist dist-e2e-baseline
           .venv-perf/bin/python scripts/perf/atlas-layout-control.py \
-            --baseline "$BASELINE_REF" --out dist-e2e-baseline/assets/town/iso
-          node scripts/perf/visual-parity.mjs --dist dist \
+            --lossless-shipped --dir dist-e2e-packed/assets/town/iso
+          .venv-perf/bin/python scripts/perf/atlas-layout-control.py \
+            --baseline "$BASELINE_REF" --codec lossless \
+            --dir dist-e2e-packed/assets/town/iso \
+            --out dist-e2e-baseline/assets/town/iso
+          node scripts/perf/visual-parity.mjs --dist dist-e2e-packed \
             --out "$RESULTS/parity/packed" --only town-idle --mode webgl
           node scripts/perf/visual-parity.mjs --dist dist-e2e-baseline \
             --out "$RESULTS/parity/baseline" --only town-idle --mode webgl

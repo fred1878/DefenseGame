@@ -7,9 +7,8 @@ tooling (`scripts/perf/load-audit.mjs`), the raw results in
 `docs/perf-results/2026-11-30-load/`, and this report. The
 fixes were then applied on the same branch and re-measured — see
 [Fixes applied](#fixes-applied). The re-measurement was done on this branch's
-`dist/` with the same harness; the Playwright screenshot suite was not re-run
-after the fix (the WebP parity evidence below is a direct pixel diff of the two
-builds), so run `e2e/visual-screens.spec.ts` in CI before shipping.
+`dist/` with the same harness, and `e2e/visual-screens.spec.ts` has since passed
+against its committed baselines on the repacked build in CI.
 
 The rendering audit ([PERF_AUDIT.md](./PERF_AUDIT.md)) already covers steady-state
 frame cost. This one is about the seconds before the first Town frame.
@@ -26,7 +25,7 @@ everything reachable from Town is prefetched. Two images are 60 % of that:
 | 2. Get `ensureFreshBuild()` off the critical path | latency | 1 RTT before the app chunk on every load: **0.35 s** Fast 3G, **1.44 s** Slow 3G (on the repeat visit the overlap turned out to buy no wall clock — that load is CPU-bound) |
 | 3. Stop precaching 5.5 MB during the first visit | bytes/CPU | SW registration costs **+5 % / +0.9 s** (4× CPU) and **+7.6 % / +1.3 s** (1× CPU) to Town on Fast 3G, and pulls ~240 KB of extra requests |
 | 4. Ship Pixelify Sans as woff2, `font-display: swap` | bytes | 78 KB TTF in the Town boot; woff2 is typically ~40 % of that |
-| 5. Fewer/smaller textures at boot | CPU | `_processTexture` is **0.9 s** of a 5.5 s boot at 4× CPU for **98 images** — it scales with image pixels, not download bytes. 33 % of the town atlas area was transparent padding; repacking it removes **1.08 Mpix** of upload (**4.21 → 3.13 Mpix**) |
+| 5. Fewer/smaller textures at boot | CPU | `_processTexture` is **0.9 s** of a 5.5 s boot at 4× CPU for **98 images** — it scales with image pixels, not download bytes. 33 % of the town atlas area was transparent padding; repacking removes **1.08 Mpix** of upload (**4.21 → 3.13 Mpix**): `_processTexture` **1.61 → 1.40 s** and boot long tasks **−187 ms** (10/10 paired CI runs, p = 0.002) |
 
 ## Fixes applied
 
@@ -89,9 +88,10 @@ Payload to Town after the fixes, Fast 3G, 4× CPU:
    | town-iso-ground | 1020×288 | untouched | 114 (81 % dense, no gain) |
    | **total** | **4.21 Mpix** | **3.13 Mpix (−26 %)** | |
 
-   That is ~4.3 MB less RGBA to decode and upload per boot. The download barely
-   moves (476 → 436 KB) because the padding was transparent and already compressed
-   to nothing — this one is purely main-thread and VRAM.
+   That is ~4.3 MB less RGBA to decode and upload per boot. The download is a wash
+   (436 KB against 428 KB for the old layout) because the padding was transparent
+   and already compressed to nothing — this one is paid for in main-thread and
+   VRAM, not bytes.
 
    The lit atlas needed a second pass. Its height is pinned by one 569 px tower, so
    the first repack — which kept the sheet 2048 px wide — still left a half-empty
@@ -101,6 +101,35 @@ Payload to Town after the fixes, Fast 3G, 4× CPU:
    91 % density for **−33 % area**, and the dim sheet is squeezed from 87 % to
    92 % for another −6 %. Frames are still copied, never resampled or rotated;
    only the rects and the image size change.
+
+   **Measured on a GitHub runner** (`Perf boot A/B`, 10 interleaved pairs, 4G, 4×
+   CPU): the same shipped frames in the pre-repack geometry against these sheets,
+   both WebP q90, so only the layout differs. Each run is CPU-profiled, and the
+   variants alternate run by run so drift hits both equally.
+
+   | Metric | Old layout | Repacked | Δ | Pairs | Sign-test p |
+   |---|---:|---:|---:|---:|---:|
+   | `_processTexture` | 1,608 ms | **1,403 ms** | −206 ms (−12.8 %) | 10/0 | 0.002 |
+   | boot long tasks | 3,070 ms | **2,889 ms** | −187 ms (−5.9 %) | 10/0 | 0.002 |
+   | Town handoff | 4,598 ms | 4,439 ms | −159 ms (−3.5 %) | 8/2 | 0.11 |
+   | images served | 780 KB | 788 KB | +8 KB (+1 %) | | |
+
+   So the pixels do come off the main thread: the texture phase loses a fifth of a
+   second and the boot's long-task total follows it, both 10/10 pairs — the same
+   direction and size the 4G baseline predicted, and measurable here only because
+   the runner's spread is a few milliseconds (p25–p75 of 1,400–1,406 ms). The
+   handoff moves the same way but is not separable from noise at this sample size.
+   The narrower lit sheet compresses slightly worse, so the boot downloads 8 KB
+   (+0.4 %) more.
+
+   **Rendering is unchanged.** Two independent checks, both in the same workflow:
+   the committed `e2e/visual-screens.spec.ts` baselines pass on the repacked build,
+   and — with both builds' sheets encoded losslessly — the old rects and the new
+   rects render **pixel-identical** (0 differing pixels of 540×1200). The same
+   comparison on the shipped q90 sheets differs in 78,571 px by at most 16/255 and
+   0.14 mean per channel: WebP is not translation-invariant, so a lossy pair
+   measures the encoder, not the layout — which is why the parity check uses
+   lossless sheets.
 
 **Boot main thread — what is left.** The remaining cost is real sprite pixels:
 2.59 Mpix of art inside those sheets, plus 55 textures for the 40 UI parts and 15
