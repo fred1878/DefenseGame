@@ -19,7 +19,10 @@ export type EndlessPanelTapTargetInput = {
   challengeRatingY: number;
 };
 
-/** Screen tap points keyed by e2e test id (`endless-enemy-*`, `endless-cap-*`, `endless-start`, …). */
+/**
+ * Screen tap points keyed by e2e test id (`endless-enemy-*`, `endless-fold-*`,
+ * `endless-cap-*`, `endless-start`, …).
+ */
 export function endlessPanelE2eTapTargets(
   input: EndlessPanelTapTargetInput,
 ): E2eTapTargets {
@@ -28,6 +31,9 @@ export function endlessPanelE2eTapTargets(
     const center = input.scroll.rowScreenCenter(row);
     if (!center) continue;
     out[`endless-enemy-${row.enemyId}`] = center;
+    if (row.chevron) {
+      out[`endless-fold-${row.baseId}`] = { x: row.chevron.x, y: center.y };
+    }
     const minus = input.scroll.capControlCenter(row, "minus");
     const plus = input.scroll.capControlCenter(row, "plus");
     if (minus) out[`endless-cap-minus-${row.enemyId}`] = minus;
