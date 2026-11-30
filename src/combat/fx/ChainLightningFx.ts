@@ -1,3 +1,4 @@
+import { gameplayRandom } from "../../core/rng";
 import Phaser from "phaser";
 import { tuning } from "../../tuning/gameTuning";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
@@ -37,7 +38,7 @@ export function jitterLightningPolyline(
   y2: number,
   segments: number,
   amplitude: number,
-  rand: () => number = Math.random,
+  rand: () => number = gameplayRandom,
 ): ChainLightningPoint[] {
   const pts: ChainLightningPoint[] = [{ x: x1, y: y1 }];
   const dx = x2 - x1;

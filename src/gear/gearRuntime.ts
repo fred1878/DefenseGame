@@ -1,3 +1,4 @@
+import { gameplayRandom } from "../core/rng";
 import type { DamageFlavor, Damageable } from "../combat/rules/DamageSystem";
 import {
   setDamageDealtModifier,
@@ -277,7 +278,7 @@ export function gearWallbondRangeWu(): number {
  * `chain` lets the repeat roll again (Cascade).
  */
 export function gearSpellEchoRoll(
-  rng: () => number = Math.random,
+  rng: () => number = gameplayRandom,
 ): { powerPct: number; chain: boolean } | null {
   const gear = runtime.mechanics.spellEchoStats();
   const talent = talentSpellEcho();

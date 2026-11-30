@@ -1,3 +1,4 @@
+import { gameplayRandom } from "../core/rng";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import { applyHealAmount } from "../combat/rules/SpellEffects";
 import type { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
@@ -17,7 +18,7 @@ export function applyWeaponHitEffects(opts: {
   player: Damageable;
   rng?: Rng;
 }): void {
-  const rng = opts.rng ?? Math.random;
+  const rng = opts.rng ?? gameplayRandom;
   const heal = takeLifestealHeal(
     opts.damage,
     talentLifestealScale(opts.player.hp, opts.player.maxHp),

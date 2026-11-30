@@ -8,6 +8,7 @@
 | `npm run lint` | `biome check`: lint + formatting; warnings fail too (`--error-on-warnings`) |
 | `npm run knip` | Unused files / exports / deps (config: `knip.json`). **CI only** — the `verify` job runs it; don't run it in agent sessions and it is not part of `npm run verify`. |
 | `npm run check:arch` | Runtime import cycles + folder layer rules in `src/` (`scripts/check-architecture.mjs`). Fails on new debt and on fixed debt still listed in `scripts/data/architecture-baseline.json`; refresh with `node scripts/check-architecture.mjs --update-baseline` after removing debt. The baseline has been **empty** since refactor phase P1 and `--update-baseline` can only remove entries, so any new cycle or layer violation fails the gate. |
+| `npm run check:complexity` | Complexity ratchet: functions at or above **20** per file may only go down (`scripts/check-complexity.mjs`, baseline `scripts/data/complexity-baseline.json`). Part of `verify` and CI |
 | `npm run format` | Biome formatter; run it when `lint` reports formatting |
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
 | `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
@@ -72,6 +73,15 @@ Save in e2e mode uses `localStorage` key **`defensegame-e2e-save`** (cleared in 
 DOM mirror for Playwright: hidden `[data-testid="start-night"]` button (e2e only).
 
 E2e runs use `game.loop.timeScale = 2` to shorten combat timings.
+
+### Run seed (`?seed=<number>`)
+
+Every gameplay roll (crits, procs, FX jitter, sound variation) draws from one
+seeded stream (`gameplayRandom()` in `src/core/rng.ts`), seeded at boot from
+`SaveGame.runSeed`. `?seed=1234` plays with that seed and writes it into the
+save, so a bug report that quotes the debug menu's **Run seed** can be replayed
+exactly. E2E's fixed-step driver re-seeds the same stream, so a replay and a
+`?seed=` session agree.
 
 ### Manual return path (`?manualReturn=1`)
 
@@ -300,6 +310,15 @@ Baseline on the agent box (2026-11-27, Node 24; noisy, medians of 5 × 120 frame
 
 At 60+ enemies the cost is dominated by A* replans with peer agents (`pathfinding/astar.ts`), not allocation. The rewrite keeps `findPath` results identical (heap order is stable by insertion for equal `f`, and the peer-exclusion mask reproduces `cellBlocked`'s peer test cell for cell): a single path in a crowd of 120 peers went from ~45 ms to ~2 ms. Re-record the table when changing pathfinding, peers or the nav grid.
 
+CI never times anything (wall-clock on a shared runner is noise). Instead
+`src/scenes/defense/defensePathBudget.test.ts` runs in the normal suite and
+asserts the **deterministic** counters in `src/pathfinding/pathStats.ts` —
+`findPath` calls, heap expansions and exhausted searches per frame at 60
+enemies, plus expansions per search. They are identical on every runner and
+only move when the algorithm's work changes, so a regression back to the
+pre-rewrite crowd path (~20× more expansions) fails the build. The ceilings sit
+at roughly 4× the recorded values to leave room for tuning in `public/data`.
+
 ### Defense UI frame
 
 Same opt-in `npm run perf`, real Phaser scene graph under the headless renderer, median of 5 × 120 frames on the agent box (2026-11-28, Node 24):
@@ -322,3 +341,20 @@ The last row of the table above is the enemy tick only. One shared `PlayerAggroP
 Biome's `noExcessiveCognitiveComplexity` runs as an error with a cap of
 **25** per function, with no exceptions: every function in the repo is under
 it. If one grows past 25, split it rather than adding a `biome.json` override.
+
+Under that hard cap sits a ratchet (`npm run check:complexity`, also in
+`verify` and CI). Every function at or above **20** is recorded per file in
+`scripts/data/complexity-baseline.json`; a file's count and its highest
+complexity may only go **down**. Growing either fails with the file and the
+numbers; shrinking either also fails, so the improvement is locked in instead
+of eroding:
+
+```bash
+npm run check:complexity                 # compare with the baseline
+node scripts/check-complexity.mjs --update-baseline   # after a refactor
+```
+
+The check runs Biome once over `src`, `e2e` and `scripts` (about 2 s) with a
+temporary config that reports everything at or above 20. It has no per-file
+exceptions: split a function, or record the deliberate new one in the baseline
+so the review sees it.

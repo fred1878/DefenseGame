@@ -30,6 +30,7 @@ export function createNewSave(): SaveGame {
   return {
     night: 1,
     gold: 0,
+    runSeed: newRunSeed(),
     buildings: { wall: 0 },
     townWallHp: wallMax,
     townWallHpMax: wallMax,
@@ -119,6 +120,7 @@ function migrateSave(
     ...base,
     ...save,
     player: mergePlayerWithoutLegacyMoveSpeed(base.player, save.player),
+    runSeed: normalizeRunSeed(save.runSeed),
     gear: normalizeSaveGear(save.gear, getGearCatalog()),
     consumables: normalizeSaveConsumables(save.consumables),
     shops: normalizeSaveShops(save.shops),
@@ -134,6 +136,21 @@ function migrateSave(
     defense: normalizeSaveDefense(save.defense),
     spellBar,
   });
+}
+
+/**
+ * A fresh run seed. Deliberately not drawn from `Math.random`: creating or
+ * normalising a save must not advance the shared stream (the scene harnesses
+ * count on a save write consuming nothing).
+ */
+function newRunSeed(): number {
+  return Date.now() >>> 0;
+}
+
+/** A save from before run seeds (or a bad value) gets a seed of its own. */
+function normalizeRunSeed(raw: unknown): number {
+  if (typeof raw !== "number" || !Number.isFinite(raw)) return newRunSeed();
+  return Math.abs(Math.floor(raw)) >>> 0;
 }
 
 function normalizeSaveConsumables(raw: unknown): Record<string, number> {

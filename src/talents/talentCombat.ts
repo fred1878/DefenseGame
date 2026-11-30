@@ -1,3 +1,4 @@
+import { gameplayRandom } from "../core/rng";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setTalentHooks } from "../combat/rules/talentHooks";
@@ -241,7 +242,7 @@ export function wideArcStacks(now: number): number {
  */
 export function meleeHitMultiplier(
   now: number,
-  rng: () => number = Math.random,
+  rng: () => number = gameplayRandom,
 ): number {
   const wide = abilities.wideArc;
   let mult =
@@ -391,7 +392,7 @@ function weaponFlatDamage(critChancePct: number): number {
 /** Fate's Favour: a crit on the defence halves the hit taken. */
 function incomingHitDamage(amount: number, critChancePct: number): number {
   const fate = abilities.fateRoll;
-  if (!fate || Math.random() * 100 >= critChancePct) return amount;
+  if (!fate || gameplayRandom() * 100 >= critChancePct) return amount;
   return amount / 2;
 }
 
@@ -401,7 +402,7 @@ function negatePlayerHit(
   incomingCrit: boolean,
 ): boolean {
   if (!abilities.snakeEyes || !incomingCrit) return false;
-  return Math.random() * 100 < critChancePct;
+  return gameplayRandom() * 100 < critChancePct;
 }
 
 /** Oddsmaker: the extra damage of a double crit (0 = no double-crit node). */
@@ -452,7 +453,7 @@ function damageAgainstControlled(targetId: string): number {
 function refuseLethal(critChancePct: number): number | null {
   if (refusalUsed) return null;
   const fate = abilities.fateRoll;
-  if (fate && Math.random() * 100 < critChancePct) {
+  if (fate && gameplayRandom() * 100 < critChancePct) {
     refusalUsed = true;
     return 1;
   }
@@ -511,14 +512,14 @@ export function slowAoeRadiusMult(): number {
 function stunAfterRoll(ms: number): number {
   const dbl = abilities.stunDouble;
   if (!dbl || dbl.chancePct <= 0) return ms;
-  return Math.random() * 100 < dbl.chancePct ? ms * dbl.multiplier : ms;
+  return gameplayRandom() * 100 < dbl.chancePct ? ms * dbl.multiplier : ms;
 }
 
 /** De-sync: a hit taken deals no damage. */
 function dodgePlayerHit(): boolean {
   const dodge = abilities.dodge;
   return Boolean(
-    dodge && dodge.chancePct > 0 && Math.random() * 100 < dodge.chancePct,
+    dodge && dodge.chancePct > 0 && gameplayRandom() * 100 < dodge.chancePct,
   );
 }
 
@@ -530,7 +531,7 @@ function reflectIgnoredHit(amount: number, attackerId?: string): void {
 
 function lineStunOnHit(targetId: string): void {
   const line = abilities.lineStun;
-  if (!line || Math.random() * 100 >= line.chancePct) return;
+  if (!line || gameplayRandom() * 100 >= line.chancePct) return;
   sceneHooks?.stunLine(targetId, line.stunMs, line.widthWu, line.lengthWu);
 }
 
@@ -651,7 +652,7 @@ function flipWagerCoin(critChancePct: number, critDamagePct: number): void {
     100,
     coin.winChancePct + abilities.coinBiasPct,
   );
-  coinHeadsUp = Math.random() * 100 < headsChancePct;
+  coinHeadsUp = gameplayRandom() * 100 < headsChancePct;
   coinWindowUntil = nowMs + (coinHeadsUp ? coin.payoutMs : coin.penaltyMs);
   sceneHooks?.coinFlip(coinHeadsUp, coinHeadsUp ? abilities.coinGold : 0);
 }

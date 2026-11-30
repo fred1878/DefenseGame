@@ -210,10 +210,18 @@ export function reduceSaveMenu(
   }
 }
 
+/**
+ * Record a slot write. A failed write leaves the listed slot exactly as it was
+ * (an empty slot stays empty, an older timestamp is not replaced) and says so,
+ * so the menu never claims "Saved" for a write the browser refused.
+ */
 export function applyWriteResult(
   state: SaveMenuState,
   slot: SaveSlotView,
+  written: boolean,
+  failureMessage = "Could not save.",
 ): SaveMenuState {
+  if (!written) return withStatus(state, failureMessage);
   const slots = state.slots.map((s) => (s.index === slot.index ? slot : s));
   return withStatus(
     { ...state, slots, selected: slot.index },
