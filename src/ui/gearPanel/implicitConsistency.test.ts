@@ -16,6 +16,7 @@ import {
   itemDetailLines,
   itemStatPills,
 } from "./gearPanelView";
+import { traitEffectSummary } from "../../gear/gearText";
 import { inventoryView } from "./inventoryPanelView";
 import { shopCards, shopDetail } from "./shopPanelView";
 
@@ -31,9 +32,23 @@ const keenTrait = {
   effects: { modifiers: [{ stat: "critChancePct" as const, value: 4 }] },
 };
 
+const hollowTrait = {
+  id: "hollow",
+  label: "Hollow",
+  weight: 5,
+  minRarity: "rare" as const,
+  stackable: true,
+  learnable: false,
+  pricePoints: 0,
+  effects: {
+    affixCountBonus: 1,
+    banStats: ["moveSpeedPct" as const],
+  },
+};
+
 const catalog: GearCatalog = {
   ...panelCatalog,
-  traits: { keen: keenTrait },
+  traits: { keen: keenTrait, hollow: hollowTrait },
   bases: {
     ...panelCatalog.bases,
     iron_sword: { ...panelCatalog.bases.iron_sword!, subtype: "plate" },
@@ -126,6 +141,19 @@ describe("the implicit reads the same in every panel", () => {
     expect(itemStatPills(rolled).some((p) => p.text.includes("Crit"))).toBe(
       false,
     );
+  });
+
+  it("words a trait's effects once, for both the detail line and the card", () => {
+    const item = resolveItem(catalog, withImplicit({ traits: ["hollow"] }))!;
+    const line = itemDetailLines(catalog, item).find(
+      (l) => l.tag === "Hollow",
+    )!;
+    expect(line.text).toBe(traitEffectSummary(catalog.traits.hollow!));
+    expect(line.text).toBe("+1 affix · no move speed");
+    const effects = itemInfoView(catalog, item)
+      .sections.find((s) => s.title === "Trait · Hollow")!
+      .fields.find((f) => f.label === "effects")!;
+    expect(effects.value).toBe(line.text);
   });
 
   it("keeps the bag detail line in the same place", () => {

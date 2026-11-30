@@ -18,6 +18,7 @@ import type {
   FlatStatId,
   GearCatalog,
   GearMechanic,
+  ItemTraitDef,
   ItemType,
   OnHitProc,
   SaveGear,
@@ -249,6 +250,28 @@ export function mechanicLabel(m: GearMechanic): string {
     case "conditionDamage":
       return `${signed(m.damagePct)}% damage ${conditionLabel(m.condition)}`;
   }
+}
+
+/**
+ * A trait's effects as one ·-separated line: its stat modifiers, mechanics and
+ * the generation rules that only show in the data. Shared by the item detail
+ * rows and the info card, so the two can never word a trait differently.
+ * Returns "" for a trait with no effects; the caller picks its fallback.
+ */
+export function traitEffectSummary(trait: ItemTraitDef): string {
+  const e = trait.effects;
+  return [
+    ...(e.modifiers ?? []).map(modifierLabel),
+    ...(e.mechanics ?? []).map(mechanicLabel),
+    ...(e.affixCountBonus ? [`+${e.affixCountBonus} affix`] : []),
+    ...(e.affixValueMulPct ? [`affix values +${e.affixValueMulPct}%`] : []),
+    ...(e.banStats?.length
+      ? [
+          `no ${e.banStats.map((stat) => FLAT_STAT_LABELS[stat].label.toLowerCase()).join(" / ")}`,
+        ]
+      : []),
+    ...(e.onDeath ? [e.onDeath] : []),
+  ].join(" · ");
 }
 
 /** How a condition reads on an item line ("while below 30% HP"). */
