@@ -29,6 +29,7 @@ function townBuildingAction(def: TownBuildingDef): string {
   if (def.opensEndlessMode) return "Endless";
   if (def.opensWavePlanner) return "Wave plan";
   if (def.opensSaveMenu) return "Save";
+  if (def.opensTraitwright) return "Traitwright";
   if (def.opensShop === "trader") return "Trader";
   if (def.opensShop === "blacksmith") return "Blacksmith";
   if (def.upgradeId === "wall") return "Wall";
@@ -86,6 +87,7 @@ export type TownBuildingTapResult =
   | { kind: "openEndlessMode"; message: string }
   | { kind: "openWavePlanner"; message: string }
   | { kind: "openSaveMenu"; message: string }
+  | { kind: "openTraitwright"; message: string }
   | { kind: "openFortify"; message: string }
   | { kind: "openShop"; shop: "trader" | "blacksmith"; message: string };
 
@@ -110,6 +112,9 @@ export function handleTownBuildingTap(
   }
   if (def.opensSaveMenu) {
     return { save, result: { kind: "openSaveMenu", message: "" } };
+  }
+  if (def.opensTraitwright) {
+    return { save, result: { kind: "openTraitwright", message: "" } };
   }
   if (def.opensShop) {
     return {

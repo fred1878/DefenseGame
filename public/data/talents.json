@@ -1740,6 +1740,12 @@
                 "stat": "critChancePct",
                 "value": 4
               }
+            ],
+            "abilities": [
+              {
+                "kind": "critReroll",
+                "chancePct": 40
+              }
             ]
           },
           "requires": []
@@ -1756,6 +1762,14 @@
               {
                 "stat": "damagePct",
                 "value": 3
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "coinFlip",
+                "winChancePct": 50,
+                "payoutMs": 2500,
+                "penaltyMs": 2500
               }
             ]
           },
@@ -1782,14 +1796,15 @@
           "id": "sharp_edge",
           "name": "Sharp Edge",
           "icon": "sword",
-          "station": 2,
+          "station": 4,
           "maxRank": 3,
-          "description": "Fortune favours the sharp.",
+          "description": "Every ten percent of crit chance sharpens the blade.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "critChancePct",
-                "value": 3
+                "kind": "critWeaponDamage",
+                "damage": 1,
+                "perCritPct": 10
               }
             ]
           },
@@ -1808,6 +1823,12 @@
                 "stat": "critDamagePct",
                 "value": 10
               }
+            ],
+            "abilities": [
+              {
+                "kind": "coinDouble",
+                "multiplier": 2
+              }
             ]
           },
           "requires": []
@@ -1825,9 +1846,20 @@
                 "stat": "critChancePct",
                 "value": 2
               }
+            ],
+            "abilities": [
+              {
+                "kind": "critReroll",
+                "chancePct": 30
+              }
             ]
           },
-          "requires": []
+          "requires": [
+            {
+              "node": "loaded_dice",
+              "minRank": 1
+            }
+          ]
         },
         {
           "id": "lucky_coin",
@@ -1842,9 +1874,20 @@
                 "stat": "critDamagePct",
                 "value": 5
               }
+            ],
+            "abilities": [
+              {
+                "kind": "coinBias",
+                "chancePct": 10
+              }
             ]
           },
-          "requires": []
+          "requires": [
+            {
+              "node": "copper_coin",
+              "minRank": 1
+            }
+          ]
         },
         {
           "id": "snake_eyes",
@@ -1859,6 +1902,11 @@
                 "stat": "critDamagePct",
                 "value": 12
               }
+            ],
+            "abilities": [
+              {
+                "kind": "snakeEyes"
+              }
             ]
           },
           "requires": [],
@@ -1870,12 +1918,18 @@
           "icon": "star",
           "station": 3,
           "maxRank": 1,
-          "description": "Sometimes it pays five times.",
+          "description": "Every win pays a coin.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "critChancePct",
                 "value": 6
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "coinGold",
+                "gold": 1
               }
             ]
           },
@@ -1883,16 +1937,42 @@
           "group": "wager_3"
         },
         {
+          "id": "lucky_seven",
+          "name": "Lucky 7",
+          "icon": "star",
+          "station": 3,
+          "maxRank": 3,
+          "description": "Count the crits. The seventh pays.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "luckySeven",
+                "every": 7,
+                "pctByRank": [
+                  50,
+                  100,
+                  777
+                ]
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
           "id": "card_sharp",
           "name": "Card Sharp",
           "icon": "wind",
           "station": 3,
           "maxRank": 2,
-          "description": "Fast hands, faster odds.",
+          "description": "Fast hands, faster feet.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "attackSpeedPct",
+                "value": 4
+              },
+              {
+                "stat": "moveSpeedPct",
                 "value": 4
               }
             ]
@@ -1903,9 +1983,9 @@
           "id": "roulette",
           "name": "Roulette",
           "icon": "target",
-          "station": 4,
+          "station": 2,
           "maxRank": 2,
-          "description": "Every kill spins the wheel.",
+          "description": "Every hit spins the wheel.",
           "perRank": {
             "modifiers": [
               {
@@ -1914,12 +1994,7 @@
               }
             ]
           },
-          "requires": [
-            {
-              "node": "loaded_dice",
-              "minRank": 2
-            }
-          ]
+          "requires": []
         },
         {
           "id": "all_in",
@@ -1927,12 +2002,12 @@
           "icon": "flame",
           "station": 4,
           "maxRank": 1,
-          "description": "Everything on one throw.",
+          "description": "Everything on one throw, and the last throw pays most.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "critDamagePct",
-                "value": 15
+                "kind": "critDamageAtLowHp",
+                "maxPct": 100
               }
             ]
           },
@@ -1978,6 +2053,12 @@
                 "stat": "critDamagePct",
                 "value": 6
               }
+            ],
+            "abilities": [
+              {
+                "kind": "doubleCrit",
+                "bonusPct": 30
+              }
             ]
           },
           "requires": [
@@ -1992,22 +2073,21 @@
           "name": "Loaded Deck",
           "icon": "star",
           "station": 4,
-          "maxRank": 2,
+          "maxRank": 5,
           "description": "Every card a winner.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "critChancePct",
                 "value": 3
+              },
+              {
+                "stat": "critDamagePct",
+                "value": 3
               }
             ]
           },
-          "requires": [
-            {
-              "node": "beginners_luck",
-              "minRank": 2
-            }
-          ]
+          "requires": []
         },
         {
           "id": "house_always_wins",
@@ -2015,16 +2095,17 @@
           "icon": "star",
           "station": 5,
           "maxRank": 1,
-          "description": "One hit in twenty-one is certain.",
+          "description": "The coin comes up heads three times in four, and heads hastes you.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "critChancePct",
-                "value": 8
+                "kind": "coinBias",
+                "chancePct": 25
               },
               {
-                "stat": "critDamagePct",
-                "value": 10
+                "kind": "coinHeadsHaste",
+                "attackSpeedPct": 10,
+                "moveSpeedPct": 10
               }
             ]
           },
@@ -2037,7 +2118,7 @@
           "icon": "shield",
           "station": 5,
           "maxRank": 1,
-          "description": "Death is a reroll.",
+          "description": "Fate rolls for you too.",
           "perRank": {
             "modifiers": [
               {
@@ -2047,6 +2128,12 @@
               {
                 "stat": "flatDamageReduction",
                 "value": 1
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "fateRoll",
+                "wardMs": 1000
               }
             ]
           },
@@ -2069,6 +2156,12 @@
               {
                 "stat": "damagePct",
                 "value": 3
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "sureCrit",
+                "hits": 21
               }
             ]
           },

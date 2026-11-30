@@ -124,6 +124,18 @@ describe("SaveMenuPanel", () => {
     expect(onStartNew).toHaveBeenCalledExactlyOnceWith(0);
   });
 
+  it("opens on the live autosave slot", () => {
+    stubStorage();
+    writeSaveSlot(1, Object.assign(createNewSave(), { night: 4, gold: 12 }), 1);
+    setActiveSaveSlot(1);
+    const { panel, ui } = openPanel();
+    expect(ui.state.selected).toBe(1);
+    expect(panel.e2eSlotBadge(1)).toBe("LIVE · AUTOSAVE");
+    expect(ui.saveBtn.visible).toBe(true);
+    expect(ui.loadBtn.visible).toBe(true);
+    expect(ui.startNewBtn.visible).toBe(false);
+  });
+
   it("deletes an occupied slot after confirm and closes from the header", () => {
     stubStorage();
     writeSaveSlot(0, Object.assign(createNewSave(), { night: 3, gold: 1 }), 1);

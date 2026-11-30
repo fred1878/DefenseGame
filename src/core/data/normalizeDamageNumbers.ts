@@ -20,6 +20,7 @@ export const DAMAGE_NUMBERS_BOOT_KEYS = [
   "aggregateWindowMs",
   "offsetY",
   "anchorHeightFrac",
+  "critFill",
   "styles",
 ] as const;
 
@@ -109,6 +110,7 @@ export function normalizeDamageNumbers(raw: unknown): DamageNumbersTuning {
       root.anchorHeightFrac,
       "damage-numbers.anchorHeightFrac",
     ),
+    critFill: requireString(root.critFill, "damage-numbers.critFill"),
     styles: Object.fromEntries(
       DAMAGE_NUMBER_KINDS.map((kind) => [
         kind,

@@ -70,6 +70,8 @@ export type DamageNumbersConfig = {
   offsetY: number;
   /** Numbers start this fraction of the sprite height above its centre. */
   anchorHeightFrac: number;
+  /** Fill for player crits, overriding the hit's kind colour. */
+  critFill: string;
   styles: Record<DamageNumberKind, DamageNumberStyle>;
 };
 

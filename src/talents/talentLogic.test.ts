@@ -28,6 +28,7 @@ import {
   talentBonus,
   talentEffectAt,
   talentParents,
+  talentsLegal,
   treePointsSpent,
 } from "./talentLogic";
 import type { SaveTalents } from "./talentTypes";
@@ -213,6 +214,16 @@ describe("talentLogic", () => {
       { stat: "attackSpeedPct", value: 4 },
     ]);
     expect(bonus.procs).toEqual([]);
+  });
+
+  it("replays a rank map to decide legality and scales modifiers", () => {
+    expect(talentsLegal(cat, {})).toBe(true);
+    // a2y needs a1 first, so the replay drops it and the map stops matching.
+    expect(talentsLegal(cat, { a2y: 1 })).toBe(false);
+    expect(talentEffectAt(loc("a1").node, 2).modifiers[0]).toEqual({
+      stat: "meleeDamage",
+      value: 6,
+    });
   });
 
   describe("normalizeSaveTalents", () => {

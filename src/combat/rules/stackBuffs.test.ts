@@ -50,6 +50,8 @@ describe("StackBuffs", () => {
     expect(buffs.add("rally", 0)).toBe(false);
     buffs.add("flurry", 0);
     expect(buffs.totalPct(0)).toBe(7);
+    expect(buffs.def("flurry")?.id).toBe("flurry");
+    expect(buffs.def("rally")).toBeUndefined();
   });
 
   it("reports what lapses, once", () => {

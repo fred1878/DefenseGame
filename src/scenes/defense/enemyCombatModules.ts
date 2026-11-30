@@ -8,6 +8,7 @@ import {
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import type { EnemyBehaviorId } from "../../core/enemyBehaviorIds";
+import { NO_CRIT_STATS, type EnemyCritStats } from "../../core/enemyTuning";
 import type { EnemyInstance } from "../../entities/Enemy";
 import { updateEnemyCombat } from "../../entities/EnemyCombat";
 import {
@@ -42,18 +43,42 @@ export type EnemyCombatTickContext = {
   addProjectile: (proj: EnemyProjectile) => void;
 };
 
-/** One behaviour's combat step; returns the damage dealt to the player this frame. */
-export type EnemyCombatTick = (ctx: EnemyCombatTickContext) => number;
+/**
+ * Player damage from one behaviour step this frame, with the crit stats of the
+ * kit that dealt it (row `damage` uses the melee kit).
+ */
+export type EnemyPlayerHit = { damage: number } & EnemyCritStats;
+
+const NO_HIT: EnemyPlayerHit = { damage: 0, ...NO_CRIT_STATS };
+
+/** One behaviour's combat step. */
+export type EnemyCombatTick = (ctx: EnemyCombatTickContext) => EnemyPlayerHit;
+
+/** A hit from one kit, or no hit at 0 damage (the kit's crit stats ride along). */
+function kitHit(
+  damage: number,
+  crit: EnemyCritStats | undefined,
+): EnemyPlayerHit {
+  if (damage <= 0) return NO_HIT;
+  return {
+    damage,
+    critChancePct: crit?.critChancePct ?? 0,
+    critDamagePct: crit?.critDamagePct ?? 0,
+  };
+}
 
 /** Default melee swipe (row `damage`) for behaviours without a ranged kit. */
 const meleeCombat: EnemyCombatTick = (ctx) =>
-  updateEnemyCombat(ctx.enemy, ctx.target, ctx.delta, ctx.onWallHit)
-    ? ctx.enemy.damage
-    : 0;
+  kitHit(
+    updateEnemyCombat(ctx.enemy, ctx.target, ctx.delta, ctx.onWallHit)
+      ? ctx.enemy.damage
+      : 0,
+    ctx.enemy.combatTuning.melee,
+  );
 
 const bruiserCombat: EnemyCombatTick = (ctx) => {
   const { enemy: e, target } = ctx;
-  if (!updateEnemyCombat(e, target, ctx.delta, ctx.onWallHit)) return 0;
+  if (!updateEnemyCombat(e, target, ctx.delta, ctx.onWallHit)) return NO_HIT;
   if (target.kind === "player") {
     playBruiserMeleeCritHitOnPlayerFx(
       ctx.scene,
@@ -62,7 +87,7 @@ const bruiserCombat: EnemyCombatTick = (ctx) => {
       ctx.maskWorldObject,
     );
   }
-  return e.damage;
+  return kitHit(e.damage, e.combatTuning.melee);
 };
 
 const arrowRainCombat: EnemyCombatTick = (ctx) => {
@@ -75,7 +100,7 @@ const arrowRainCombat: EnemyCombatTick = (ctx) => {
     ctx.delta,
     ctx.onWallHit,
   );
-  return rain.hitPlayer ? rain.damage : 0;
+  return kitHit(rain.hitPlayer ? rain.damage : 0, e.combatTuning.arrowRain);
 };
 
 const javelineerCombat: EnemyCombatTick = (ctx) => {
@@ -104,10 +129,11 @@ const javelineerCombat: EnemyCombatTick = (ctx) => {
       id,
     );
     javProj.sourceEnemyId = e.id;
+    javProj.attackerCrit = javTune;
     ctx.maskWorldObject?.(javProj.sprite);
     ctx.addProjectile(javProj);
   }
-  return jav.meleeHit ? e.damage : 0;
+  return kitHit(jav.meleeHit ? e.damage : 0, e.combatTuning.melee);
 };
 
 const stationaryRangedCombat: EnemyCombatTick = (ctx) => {
@@ -150,10 +176,11 @@ const stationaryRangedCombat: EnemyCombatTick = (ctx) => {
       );
     }
     boltProj.sourceEnemyId = e.id;
+    boltProj.attackerCrit = tune;
     ctx.maskWorldObject?.(boltProj.sprite);
     ctx.addProjectile(boltProj);
   }
-  return 0;
+  return NO_HIT;
 };
 
 const rangedHybridCombat: EnemyCombatTick = (ctx) => {
@@ -182,10 +209,11 @@ const rangedHybridCombat: EnemyCombatTick = (ctx) => {
       id,
     );
     hybridProj.sourceEnemyId = e.id;
+    hybridProj.attackerCrit = tune;
     ctx.maskWorldObject?.(hybridProj.sprite);
     ctx.addProjectile(hybridProj);
   }
-  return hybrid.meleeHit ? e.damage : 0;
+  return kitHit(hybrid.meleeHit ? e.damage : 0, e.combatTuning.melee);
 };
 
 const chargerCombat: EnemyCombatTick = (ctx) => {
@@ -203,14 +231,14 @@ const chargerCombat: EnemyCombatTick = (ctx) => {
       bodyR + ctx.playerRadius;
     if (touch) {
       extra.chargeHitThisDash = true;
-      return chargerTune.chargeDamage;
+      return kitHit(chargerTune.chargeDamage, chargerTune);
     }
-    return 0;
+    return NO_HIT;
   }
   if (extra.chargeActiveMs <= 0 && extra.chargeWindupMs <= 0) {
     return meleeCombat(ctx);
   }
-  return 0;
+  return NO_HIT;
 };
 
 const lobberCombat: EnemyCombatTick = (ctx) => {
@@ -241,10 +269,11 @@ const lobberCombat: EnemyCombatTick = (ctx) => {
     (proj as EnemyProjectile & { lobDamageScale?: number }).lobDamageScale =
       req.blastDamageScale;
     proj.sourceEnemyId = e.id;
+    proj.attackerCrit = tune;
     ctx.maskWorldObject?.(proj.sprite);
     ctx.addProjectile(proj);
   }
-  return 0;
+  return NO_HIT;
 };
 
 /**

@@ -49,6 +49,7 @@ function campaignEndNight(
     wallHp: run.wallHp,
     wallHpStart: run.wallHpStart,
     rewardGold: run.rewardGold,
+    jackpotGold: run.jackpotGold,
     save: run.save,
     ...(run.structures?.persists
       ? { structureEnds: run.structures.endStates() }

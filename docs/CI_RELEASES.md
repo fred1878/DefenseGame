@@ -30,14 +30,17 @@ Tagged releases (`v*.*.*`) also deploy the same way and add an optional zip on t
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `ci.yml` | Push/PR to `main` | `verify` always, plus an advisory `sim` job (the economy-sim Vitest suite and fixed-seed bands, `continue-on-error`: it reports balance drift, it never gates), then conditional `e2e` (e2e needs verify; path filter on PR; on `main` only after conflict-resolution merge) |
+| `ci.yml` | Push/PR to `main` | `verify` always, then conditional `e2e` (e2e needs verify; path filter on PR; on `main` only after conflict-resolution merge) |
 
 **CI dependency caching:** `setup-node` caches **npm** (`~/.npm`) in both jobs. The **e2e** job also caches Playwright **browser binaries** under `~/.cache/ms-playwright`, keyed by runner OS plus `package-lock.json` (so the resolved `@playwright/test` version). `npx playwright install --with-deps chromium` still runs each time; on a cache hit it skips re-downloading browsers.
 | `pages.yml` | Push to `main` | Publish playable site |
 | `release.yml` | Push tag `v*.*.*` | Pages deploy + GitHub Release notes + optional zip |
 | `android-release.yml` | Push tag `v*` or **workflow_dispatch** | Build, sign, and attach the Android APK to the GitHub Release |
+| `sim.yml` | **workflow_dispatch** | Run the economy sim on a runner (runs, seed, strategy, jobs, optional band-tolerance reseeds) and upload `sim-output/` as the `economy-sim` artifact |
 
-CI uploads Actions artifacts: **`vitest-coverage`** (from `verify`), **`economy-sim`** (the advisory sim report, retained 14 days), **`dist-e2e`** (when e2e will run, retained 1 day), and **`playwright-report`** (on e2e failure, retained 7 days). Hosting is **Pages**.
+CI uploads Actions artifacts: **`vitest-coverage`** (from `verify`), **`economy-sim`** (only from a hand-dispatched `sim.yml` run, retained 14 days), **`dist-e2e`** (when e2e will run, retained 1 day), and **`playwright-report`** (on e2e failure, retained 7 days). Hosting is **Pages**.
+
+**The economy sim is not a CI gate.** Nothing runs it on push or on a schedule, and `npm run verify` never touches it. When a sim run is explicitly requested, either run it locally or dispatch **`sim.yml`** (Actions → *Economy sim* → *Run workflow*) and download the `economy-sim` artifact — the workflow exists because a full sweep can exhaust an agent container (see [ECONOMY_SIM.md](./ECONOMY_SIM.md)).
 
 ---
 

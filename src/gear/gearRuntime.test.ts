@@ -17,6 +17,7 @@ import {
   gearNoteEnemyKilled,
   gearNoteWeaponHit,
   gearRangedProjectile,
+  gearSetTalentAttackSpeedPct,
   gearSetWallProximity,
   gearSpellCooldownMul,
   gearSpellDamageMult,
@@ -26,6 +27,7 @@ import {
   gearWallbondRangeWu,
   gearWeaponProcs,
   setGearEnemyLookup,
+  setGearPlayerLookup,
   takeLifestealHeal,
 } from "./gearRuntime";
 import type { GearCatalog, ItemInstance, SaveGear } from "./gearTypes";
@@ -278,6 +280,19 @@ describe("gearRuntime", () => {
     expect(playerTuning().meleeWindupMs).toBeCloseTo(swing, 5);
   });
 
+  it("adds non-stacking talent attack speed on top of the stacks", () => {
+    applyGearLoadout(RALLY_GEAR, RALLY_CATALOG);
+    const swing = playerTuning().meleeWindupMs;
+
+    gearSetTalentAttackSpeedPct(10); // the Wager coin's heads window
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.1, 5);
+    gearNoteWeaponHit(1000, "melee");
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.15, 5);
+
+    gearSetTalentAttackSpeedPct(0); // heads lapsed
+    expect(playerTuning().meleeWindupMs).toBeCloseTo(swing / 1.05, 5);
+  });
+
   it("queues thorns so the hit back lands after the enemy loop", () => {
     const raw = gearFixtureRaw();
     (raw.uniques as Record<string, unknown>).spike_cap = {
@@ -343,6 +358,60 @@ describe("gearRuntime", () => {
     } finally {
       setGearCatalog(prev);
     }
+  });
+});
+
+describe("kill heal", () => {
+  const KILL_CATALOG: GearCatalog = {
+    ...catalog,
+    uniques: {
+      ...catalog.uniques,
+      harvest_band: {
+        id: "harvest_band",
+        name: "Harvest Band",
+        rarity: "legendary",
+        baseId: "band",
+        itemLevel: 1,
+        price: 100,
+        modifiers: [],
+        procs: [],
+        mechanics: [{ kind: "killHeal", healPct: 10 }],
+        active: null,
+        note: "Test only.",
+      },
+    },
+  };
+  const KILL_GEAR = gearOf(
+    [
+      {
+        baseId: "band",
+        rarity: "legendary",
+        itemLevel: 1,
+        uniqueId: "harvest_band",
+        affixes: [],
+      },
+    ],
+    ["ring1"],
+  );
+
+  it("heals the player on a kill, never past max HP", () => {
+    applyGearLoadout(KILL_GEAR, KILL_CATALOG);
+    const player = damageable(50);
+    setGearPlayerLookup(() => player);
+    try {
+      expect(gearNoteEnemyKilled(1000)).toBe(10);
+      expect(player.hp).toBe(60);
+      player.hp = 95;
+      expect(gearNoteEnemyKilled(2000)).toBe(5);
+      expect(gearNoteEnemyKilled(3000)).toBe(0);
+    } finally {
+      setGearPlayerLookup(null);
+    }
+  });
+
+  it("has nothing to heal without a player lookup", () => {
+    applyGearLoadout(KILL_GEAR, KILL_CATALOG);
+    expect(gearNoteEnemyKilled(1000)).toBe(0);
   });
 });
 

@@ -198,7 +198,7 @@ export function tickDefenseEnemies(
       const wallDamage = e.combatTuning.wall.damage;
       wallHp = Math.max(0, wallHp - wallDamage);
     };
-    const playerHitDamage = enemyCombatTick(e.behavior)({
+    const playerHit = enemyCombatTick(e.behavior)({
       scene: host.scene,
       enemy: e,
       target: attackTarget,
@@ -213,7 +213,7 @@ export function tickDefenseEnemies(
     });
 
     if (
-      playerHitDamage > 0 &&
+      playerHit.damage > 0 &&
       playerInvulnMs <= 0 &&
       !host.endlessInfiniteHp &&
       !host.registry.get("e2eGodMode")
@@ -221,10 +221,11 @@ export function tickDefenseEnemies(
       // The trailing id marks a melee attacker, which is what thorns hits back.
       applyDamage(
         playerDamageable,
-        playerHitDamage * playerIncomingDamageMult(),
+        playerHit.damage * playerIncomingDamageMult(),
         MELEE_HIT_FLAVOR,
         undefined,
         e.id,
+        playerHit,
       );
       host.onPlayerHit?.();
       if (playerDamageable.hp <= 0) {

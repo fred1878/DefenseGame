@@ -23,6 +23,12 @@ npm run test:sim                              # the sim's own Vitest suite (advi
 npm run sim:economy -- --help
 ```
 
+On a GitHub runner (an agent container can run out of resources on big sweeps):
+**Actions → Economy sim → Run workflow**, or dispatch `sim.yml` with
+`workflow_dispatch`. It takes `runs`, `seed`, `strategy`, `jobs` and optional
+`reseeds` (e.g. `2-20`, which refits the band tolerances for the selected
+strategies), and uploads `sim-output/` as the `economy-sim` artifact.
+
 Output goes to `sim-output/` (gitignored):
 
 | File | Contents |
@@ -39,7 +45,7 @@ takes about 290 seconds with `--jobs 4` on the 29 Nov 2026 refit (runs replay
 many more lost nights than before), and roughly three times that on one thread
 (strategies are pulled from one shared queue, so workers stay busy even though
 `ranged` takes twice as long as `saver`). Run a single strategy for a quick
-check, and keep big sweeps off the CI machine.
+check, and send big sweeps to `sim.yml` rather than an agent container.
 
 ## Options
 
@@ -66,6 +72,7 @@ check, and keep big sweeps off the CI machine.
 | `--easy`, `--hard` | 2, 1 | Power-ratio thresholds for the "too easy"/"too hard" flags |
 | `--bands FILE` | – | Compare this run's fixed-seed metrics with a band file and exit 1 on drift |
 | `--write-bands FILE` | – | Write this run's metrics as a band file |
+| `--band-seeds DIRS` | – | With `--write-bands`: comma-separated output folders of the same run on other seeds; fits per-strategy tolerances from their spread |
 | `--out DIR` | sim-output | Output folder |
 | `--quiet` | – | Skip the console tables |
 
@@ -162,8 +169,8 @@ Mixed / deeper agents:
 - **destruction** – balanced spending, every talent point in Destruction, with
   a fire / blast / burn bar and bombs carried: Detonate and Fuse Cutter pay
   only on bombs a build has.
-- **wager** – balanced spending, every talent point in Wager (crit chance and
-  crit damage).
+- **wager** – balanced spending, every talent point in Wager: crit chance and
+  damage, the rerolled crits and the coin.
 - **survivor** – balanced spending, gear scored by effective HP, every talent
   point in Survivor (armour, HP, flat mitigation).
 - **hybrid** – walls to level 5, then best-upgrade-per-gold, then shop levels
@@ -264,19 +271,39 @@ HP per kill and Crushing Blow's thrown body depend on the shape of a fight
 rather than a per-hit number, so a Blade build reads a little weaker here than
 it is in play.
 
-Tree coverage today: Blade, Destruction and Kairos are the three priced node by
-node, as above. Bone Choir, Wager, Survivor and Defender ship as stat and proc
+Wager is priced the same way: crit chance and damage are the combat layer's own
+crit roll, so the model's `critMult` already pays for them; Loaded Dice and
+House Odds repeat a failed roll, which raises the expected crit rate
+(`c + (1 − c) × reroll × c`); Oddsmaker rolls twice, so the rate becomes
+`1 − (1 − c)²`, with its double-crit bonus folded into crit damage; and The
+Twenty-First turns one hit in every 21 into a certain crit (the same
+expected-rate floor at 1/21, tightening with rank). All In is priced at a
+quarter of its cap (the average of the ramp below half health), Sharp Edge adds
+its flat weapon damage per 10% crit over the swing cycle, and Lucky 7 is not
+priced separately. The coin is priced in `nightPressure` from the talent
+runtime's own payout and cut (`coinHeadsPct` / `coinTailsPct`): a crit is a
+flip, but the refresh gate allows at most two a second, one window is up at a
+time, and the window's damage is the heads share times its payout (plus The
+House Always Wins' attack speed) blended with the tails share times its cut,
+weighted by the share of the fight a window is up. Its payout is
+`crit chance × crit damage ÷ 50` and the cut is half that, both doubled by
+Double or Nothing — so the coin reads as damage and cost from the build's own
+crit. `--strategy wager` spends in that tree.
+
+Tree coverage today: Blade, Destruction, Kairos and Wager are the four priced
+node by node, as above. Bone Choir, Survivor and Defender ship as stat and proc
 skeletons, and the model prices those through the same stat path as gear —
 Bone Choir's spell power and element damage (through the bar's spell
-multiplier), armour, max HP, lifesteal, flat reduction and cooldown; Wager's
-crit chance and crit damage; Survivor's armour, max HP, flat reduction,
-lifesteal and move speed; Defender's ranged damage, attack speed and damage,
-plus Frost Tips' slow, which is a proc and so counts in crowd-control uptime
-with the gear procs. The one stat the model ignores is ranged reach: Keen Eye
-(12% range and nothing else) is worth nothing to it, and the range halves of
-Long Draw and Hunter's Mark are dropped, while melee reach does feed the
-swing's area. Their behaviour-only kits are still unwritten in the game
-([TALENT_KITS.md](./TALENT_KITS.md)).
+multiplier), armour, max HP, lifesteal, flat reduction and cooldown; Survivor's
+armour, max HP, flat reduction, lifesteal and move speed; Defender's ranged
+damage, attack speed and damage, plus Frost Tips' slow, which is a proc and so
+counts in crowd-control uptime with the gear procs. The one stat the model
+ignores is ranged reach: Keen Eye (12% range and nothing else) is worth nothing
+to it, and the range halves of Long Draw and Hunter's Mark are dropped, while
+melee reach does feed the swing's area. Bone Choir's and Survivor's
+behaviour-only kits are still unwritten in the game
+([TALENT_KITS.md](./TALENT_KITS.md)); Wager's coin is priced, but as expected
+uptime, so a swingy build reads a little better here than it plays.
 
 ### Unique-item mechanics and actives
 
@@ -640,7 +667,7 @@ npm run sim:economy -- --overrides docs/sim-presets/pre-shop-upgrades.json --out
 npm run sim:economy -- --out sim-output/after
 ```
 
-## Fixed-seed bands and CI
+## Fixed-seed bands
 
 `docs/sim-baselines/economy.json` stores the headline numbers of a known seed
 (60 runs, seed 1): finish %, nights played, losses, gold earned / sold, spend
@@ -650,7 +677,7 @@ balance or the sim changed, not luck.
 
 ```bash
 npm run sim:bands                                    # advisory check
-npm run sim:economy -- --runs 60 --seed 1 --quiet --write-bands docs/sim-baselines/economy.json
+npm run sim:economy -- --runs 60 --seed 1 --quiet --write-bands docs/sim-baselines/economy.json   # without --band-seeds this drops the fitted tolerances (see Tolerances)
 ```
 
 **The sim never gates a change.** Its Vitest suite (`src/sim/**/*.test.ts`,
@@ -662,12 +689,38 @@ meant, and move on. Tests of game behaviour that must not drift belong in the
 normal suite instead.
 
 `npm run sim:bands` exits 1 when a metric leaves its tolerance and prints
-every drift (the per-metric tolerances are in `bands.ts`). CI runs it in
-parallel with `verify` as a **non-blocking** job (`continue-on-error`) and
-uploads `sim-output/bands/`; inspect the report and the drift list rather than
-treating it as a gate. Bands are per strategy, so a change that only touches
-one strategy still shows up with its own name. Once the bands have been quiet
-for a while, the job can be made blocking.
+every drift. **No workflow runs
+it (or any other sim script):** the sim is opt-in and only runs when someone
+explicitly asks for a balance check. Run it locally, then inspect the report
+and the drift list rather than treating it as a gate. Bands are per strategy,
+so a change that only touches one strategy still shows up with its own name.
+
+**Tolerances.** Each strategy's metric carries its own allowed drift in the
+band file's `tolerances`, fitted from seed noise: the same 60-run sim on seeds
+2–20 (`tolerancesFrom.reseeds`), and the tolerance is the largest
+|seed k − seed 1| seen, rounded up to three significant digits. With 19
+reseeds, about 1 seed in 20 would land further out, so a drift past the
+tolerance is bigger than reseeding moves that number roughly 95% of the time.
+A metric no reseed moved (for example finish % for a strategy that always
+finishes, or wall spend for most strategies) gets 0, so any move is flagged.
+19 reseeds is a thin sample for a 95% bound: one unusual seed sets a
+strategy's tolerance. The per-metric `abs` / `rel` rules in `bands.ts` apply
+only to a metric with no fitted tolerance. Refit after a deliberate change:
+
+```bash
+for s in $(seq 1 20); do npm run sim:economy -- --runs 60 --seed $s --quiet --jobs 8 --out sim-output/seeds/s$s; done
+npm run sim:economy -- --runs 60 --seed 1 --quiet --jobs 8 --out sim-output/bands \
+  --write-bands docs/sim-baselines/economy.json \
+  --band-seeds $(seq -s, -f sim-output/seeds/s%g 2 20)
+```
+
+Last fitted on 29 November 2026 (main at a5e8179, the refit power model from
+the 1134 fixed-step fights, see "Refit"). On the old rules the median allowed
+drift was ±5 losses, ±0.35 power ratio and ±19 late-loss points; the fitted
+medians are ±1 loss, ±0.022 power ratio and ±0.33 points. 333 of the 351
+tolerances are tighter than the old rules and 18 looser; 52 are 0. The affix
+changes merged the same evening (65541f6, 4b4c294) moved seed 1 past 133 of
+the fitted tolerances; the old rules caught 17 of those moves.
 
 ## Tuning workflow
 

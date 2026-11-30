@@ -46,6 +46,7 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
     reflectHit: (id, amount, stunMs) =>
       calls.reflect.push([id, amount, stunMs]),
     stunLine: (id, stunMs, w, l) => calls.line.push([id, stunMs, w, l]),
+    coinFlip: () => undefined,
   };
   setTalentSceneHooks(h);
   return calls;

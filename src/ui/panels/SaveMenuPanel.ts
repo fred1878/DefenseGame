@@ -284,7 +284,7 @@ export class SaveMenuPanel {
         this.destroy();
         return;
       }
-      this.state = createSaveMenuState(listSaveSlots());
+      this.state = createSaveMenuState(listSaveSlots(), readActiveSaveSlot());
       this.state.status = "That save is no longer available.";
     }
     this.refresh();

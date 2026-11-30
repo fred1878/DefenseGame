@@ -47,7 +47,9 @@ export function createSaveMenuState(
 ): SaveMenuState {
   return {
     slots,
-    selected: 0,
+    // Open on the live run's own slot (the autosave), so it is the one selected.
+    selected:
+      activeSlot !== null && slots[activeSlot] !== undefined ? activeSlot : 0,
     confirm: null,
     status: "",
     activeSlot,

@@ -16,9 +16,14 @@ import {
 import type { ItemInfoView } from "../../gear/itemInfo";
 import type { DetailView } from "./shopPanelView";
 
-const DETAIL_LINES = 6;
+const DETAIL_LINES = 10;
 const DETAIL_ROWS = 8;
 const DETAIL_PILLS = 6;
+/** Row pitch for the detail lines: roomy by default, tighter when a roll is wide. */
+const LINE_PITCH = 22;
+const LINE_MIN_PITCH = 16;
+/** Room kept under the lines for the compare title and its first rows. */
+const COMPARE_RESERVE = 46;
 
 /** Right edge of the detail card's content column. */
 const DETAIL_RIGHT = 508;
@@ -28,6 +33,31 @@ export type DetailBox = {
   /** Expanded-info button for the shown item; null when the panel has none. */
   readonly infoTap: Tap | null;
 };
+
+export type DetailLineFit = {
+  /** Vertical step between lines, in px. */
+  pitch: number;
+  /** How many lines are drawn; below the request only for absurd roll counts. */
+  shown: number;
+};
+
+/**
+ * How many of an item's text lines fit above the compare block. A five-affix
+ * epic (or a plate base plus five affixes) is eight lines, which needs the
+ * tighter pitch; the compare rows give up their room first, never the item.
+ */
+export function fitDetailLines(count: number, area: number): DetailLineFit {
+  const cap = Math.min(count, DETAIL_LINES);
+  if (cap <= 0) return { pitch: LINE_PITCH, shown: 0 };
+  // Six lines read better at the roomy pitch; anything wider earns its space.
+  const reserve = cap <= 6 ? COMPARE_RESERVE : 0;
+  const usable = Math.max(0, area - reserve);
+  const pitch = Math.max(
+    LINE_MIN_PITCH,
+    Math.min(LINE_PITCH, Math.floor(usable / cap)),
+  );
+  return { pitch, shown: Math.min(cap, Math.floor(usable / pitch)) };
+}
 
 type PillSlot = {
   bg: Box;
@@ -267,8 +297,14 @@ function paintCard(card: DetailParts, d: DetailView, showInfo: boolean): void {
     : d.tile
       ? top + 90
       : top + 74;
-  y = layoutStatLines(kit, card.lines, d.lines, y, limit);
-  y = layoutInfoBlock(info, d.info, y);
+  // The item's own lines win the space; the compare block takes what is left.
+  const lineFit = fitDetailLines(d.lines.length, limit - y);
+  y = layoutStatLines(kit, card.lines, d.lines, y, lineFit);
+  // A roll too wide for the box says so instead of dropping lines silently.
+  const hidden = d.lines.length - lineFit.shown;
+  const notes =
+    hidden > 0 ? [...d.info, `+${hidden} more in the expanded card`] : d.info;
+  y = layoutInfoBlock(info, notes, y);
   if (!d.compareTitle || y + 40 > limit) return;
   layoutCompareRows({
     rows: card.rows,
@@ -346,17 +382,16 @@ function layoutPills(
   return pillRowY + 22;
 }
 
-/** Stat lines top-down, dropping any line that would cross `limit`. */
+/** Stat lines top-down at the pitch the fit allows. */
 function layoutStatLines(
   kit: DgKit,
   slots: readonly DetailLineSlot[],
   lines: DetailView["lines"],
   startY: number,
-  limit: number,
+  fit: DetailLineFit,
 ): number {
   let y = startY;
-  lines.slice(0, DETAIL_LINES).forEach((line, i) => {
-    if (y + 10 > limit) return;
+  lines.slice(0, fit.shown).forEach((line, i) => {
     const slot = slots[i]!;
     slot.icon?.setPosition(32, y).setVisible(true);
     kit.setIcon(slot.icon, line.icon, 16);
@@ -367,7 +402,7 @@ function layoutStatLines(
       .setPosition(DETAIL_RIGHT, y)
       .setText(line.tag)
       .setVisible(!!line.tag);
-    y += 22;
+    y += fit.pitch;
   });
   return y;
 }

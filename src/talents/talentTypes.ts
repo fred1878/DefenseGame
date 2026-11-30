@@ -134,7 +134,46 @@ export type TalentAbility =
       stunMs: number;
       widthWu: number;
       lengthWu: number;
-    };
+    }
+  /** A failed crit roll is taken again `chancePct`% of the time. */
+  | { kind: "critReroll"; chancePct: number }
+  /**
+   * The wager coin: each crit flips it. Heads pays damage for `payoutMs`;
+   * tails costs half that for `penaltyMs`. Both scale with the crit chance and
+   * crit damage of the hit that flipped it.
+   */
+  | {
+      kind: "coinFlip";
+      winChancePct: number;
+      payoutMs: number;
+      penaltyMs: number;
+    }
+  /** The coin lands heads `chancePct` more often. */
+  | { kind: "coinBias"; chancePct: number }
+  /** Doubles the coin's payout and cut (once per rank). */
+  | { kind: "coinDouble"; multiplier: number }
+  /** A heads flip pays `gold` gold. */
+  | { kind: "coinGold"; gold: number }
+  /** While the coin is heads, gain attack and move speed. */
+  | {
+      kind: "coinHeadsHaste";
+      attackSpeedPct: number;
+      moveSpeedPct: number;
+    }
+  /** Every `hits`-th player hit is a guaranteed crit. */
+  | { kind: "sureCrit"; hits: number }
+  /** Weapon hits add `damage` per rank for every `perCritPct` crit chance. */
+  | { kind: "critWeaponDamage"; damage: number; perCritPct: number }
+  /** A hit taken may be parried outright by rolling your crit chance. */
+  | { kind: "snakeEyes" }
+  /** Every `every`-th crit adds `pctByRank[rank - 1]`% crit damage. */
+  | { kind: "luckySeven"; every: number; pctByRank: number[] }
+  /** Crit damage rises to `maxPct` as health falls from 50% to 0. */
+  | { kind: "critDamageAtLowHp"; maxPct: number }
+  /** Every hit rolls crit twice; a double crit adds `bonusPct`% damage. */
+  | { kind: "doubleCrit"; bonusPct: number }
+  /** Every hit taken rolls crit: half damage, and a lethal one is survived. */
+  | { kind: "fateRoll"; wardMs: number };
 
 /** What one rank of a node, one attunement tier or one pact rank adds. */
 export type TalentEffect = {

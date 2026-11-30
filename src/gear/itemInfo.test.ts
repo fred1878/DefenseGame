@@ -45,10 +45,10 @@ describe("itemInfoView", () => {
     const r = resolveItem(catalog, rolled())!;
     const view = itemInfoView(catalog, r, { sellBackPct: 30 });
     expect(view.color).toBe(catalog.rarities.common!.color);
-    expect(view.subtitle).toBe("Common · Helm · ilvl 1 · cap");
+    expect(view.subtitle).toBe("Common · Leather Helm · ilvl 1 · cap");
     expect(field(view, "Identity", "base").value).toBe("Cap (cap)");
     expect(field(view, "Identity", "type").value).toBe("Helm (helm)");
-    expect(field(view, "Identity", "subtype").value).toBe("—");
+    expect(field(view, "Identity", "subtype").value).toBe("Leather (leather)");
     expect(field(view, "Identity", "uid").value).toBe("1");
     expect(field(view, "Rarity data", "min / max affixes").value).toBe("0 / 0");
     expect(field(view, "Rarity data", "unique chance").value).toBe("0%");
@@ -112,6 +112,131 @@ describe("itemInfoView", () => {
     );
   });
 
+  it("describes mechanic affixes and their gameplay line", () => {
+    const barbed = {
+      ...catalog.affixes.tough!,
+      id: "barbed",
+      label: "Barbed",
+      effect: { mechanic: { kind: "thorns" as const, flat: 6 } },
+      tiers: [{ minItemLevel: 1, min: 6, max: 6 }],
+    };
+    const withBarbed = {
+      ...catalog,
+      affixes: { ...catalog.affixes, barbed },
+    };
+    const r = resolveItem(
+      withBarbed,
+      inst(1, "cap", { affixes: [{ id: "barbed", value: 6 }] }),
+    )!;
+    const view = itemInfoView(withBarbed, r);
+    expect(field(view, "Roll #1 · Barbed", "effect").value).toBe(
+      "mechanic: thorns · flat: 6",
+    );
+    expect(byTitle(view, "Gameplay numbers").fields).toContainEqual({
+      label: "mechanic:thorns",
+      value: "flat: 6 · 6 damage back to melee attackers",
+    });
+    expect(field(view, "Groups, tags & elements", "tags").value).toContain(
+      "mechanic:thorns",
+    );
+  });
+
+  it("reads ranged profiles, element affixes and every proc kind", () => {
+    const bow = resolveItem(
+      catalog,
+      inst(2, "bow", {
+        rarity: "rare",
+        itemLevel: 2,
+        affixes: [
+          { id: "hot", value: 3 },
+          { id: "of_mastery", value: 15 },
+          { id: "of_chill", value: 30 },
+          { id: "of_jolt", value: 300 },
+        ],
+      }),
+    )!;
+    const view = itemInfoView(catalog, bow);
+    expect(field(view, "Base data", "projectileTint").value).toBe("0x112233");
+    expect(field(view, "Base data", "ranged.rangeWu").value).toBe("400");
+    expect(field(view, "Groups, tags & elements", "tags").value).toContain(
+      "ranged",
+    );
+    expect(field(view, "Groups, tags & elements", "elements").value).toBe(
+      "fire, frost",
+    );
+    expect(field(view, "Roll #1 · Hot", "effect").value).toBe(
+      "stat: elementDamagePct:fire",
+    );
+    expect(
+      view.sections
+        .find((s) => s.title.includes("of Mastery"))!
+        .fields.find((f) => f.label === "effect")!.value,
+    ).toBe("stat: spellDamagePct · fire_bolt");
+    const gameplay = byTitle(view, "Gameplay numbers").fields;
+    expect(gameplay.find((f) => f.label === "proc:slow")?.value).toContain(
+      "% slow",
+    );
+    expect(gameplay.find((f) => f.label === "proc:stun")?.value).toContain(
+      "ms stun",
+    );
+  });
+
+  it("shows uniques, their procs and an active ability", () => {
+    const brand = resolveItem(
+      catalog,
+      inst(3, "blade", {
+        rarity: "legendary",
+        itemLevel: 6,
+        uniqueId: "flamebrand",
+      }),
+    )!;
+    const brandView = itemInfoView(catalog, brand);
+    expect(field(brandView, "Identity", "unique").value).toBe(
+      "Flamebrand (flamebrand)",
+    );
+    expect(field(brandView, "Identity", "note").value).toBe("Hot.");
+    expect(
+      byTitle(brandView, "Gameplay numbers").fields.find(
+        (f) => f.label === "proc:dot:fire",
+      )?.value,
+    ).toBe("50% · 5 dps · 2000 ms · 50% on hit: Burn 5/s for 2s");
+
+    const rallyCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        rally_band: {
+          ...catalog.uniques.spark_band!,
+          id: "rally_band",
+          active: {
+            id: "rally",
+            name: "Rally",
+            cooldownMs: 8000,
+            effect: {
+              kind: "rally" as const,
+              healPct: 25,
+              attackSpeedPct: 20,
+              durationMs: 4000,
+            },
+          },
+        },
+      },
+    };
+    const rally = resolveItem(
+      rallyCatalog,
+      inst(4, "band", { rarity: "magic", uniqueId: "rally_band" }),
+    )!;
+    const rallyView = itemInfoView(rallyCatalog, rally);
+    expect(field(rallyView, "Groups, tags & elements", "tags").value).toContain(
+      "active:rally",
+    );
+    expect(
+      byTitle(rallyView, "Gameplay numbers").fields.find(
+        (f) => f.label === "active:rally",
+      )?.value,
+    ).toContain("Rally (tap)");
+  });
+
   it("keeps a saved roll when the live tier changes, and falls back without one", () => {
     const edited = {
       ...catalog,
@@ -150,5 +275,52 @@ describe("itemInfoView", () => {
         "rolled (raw → stored)",
       ).value,
     ).toBe("1 (no saved roll)");
+  });
+
+  it("lists each unique mechanic with its numbers", () => {
+    const r = resolveItem(catalog, rolled())!;
+    const view = itemInfoView(catalog, {
+      ...r,
+      mechanics: [
+        {
+          kind: "flurry",
+          weapon: "melee",
+          perStackPct: 4.5,
+          maxStacks: 5,
+          durationMs: 4000,
+        },
+      ],
+    });
+    const row = view.sections
+      .flatMap((s) => s.fields)
+      .find((f) => f.label === "mechanic:flurry")!;
+    expect(row.value).toContain("weapon: melee");
+    expect(row.value).toContain("perStackPct: 4.5");
+    expect(row.value).not.toContain("kind:");
+  });
+
+  it("describes a mechanic affix template with its fields", () => {
+    const cat = gearFixture();
+    cat.affixes.walled = {
+      label: "Walled",
+      position: "suffix",
+      types: ["helm"],
+      weight: 1,
+      effect: {
+        mechanic: {
+          kind: "conditionDamage",
+          condition: { kind: "nearWall" },
+        },
+      },
+      tiers: [{ minItemLevel: 1, min: 5, max: 5 }],
+    } as (typeof cat.affixes)[string];
+    const r = resolveItem(
+      cat,
+      inst(2, "cap", { affixes: [{ id: "walled", value: 5 }] }),
+    )!;
+    const effect = itemInfoView(cat, r)
+      .sections.flatMap((s) => s.fields)
+      .find((f) => f.label === "effect" && f.value.includes("mechanic"));
+    expect(effect?.value).toMatch(/^mechanic: conditionDamage · condition: /);
   });
 });

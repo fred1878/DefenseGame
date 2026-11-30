@@ -1,8 +1,10 @@
 import { roundAffixRoll } from "./affixQuality";
 import type {
   AffixDef,
+  AffixPool,
   EquipSlot,
   GearCatalog,
+  ItemBase,
   ItemInstance,
   ItemRollSource,
   ItemType,
@@ -11,6 +13,7 @@ import type {
 } from "./gearTypes";
 import { RARITY_IDS } from "./gearTypes";
 import { pickWeighted, randInt, type Rng } from "../core/rng";
+import { rollTrait, traitGenerationEffects } from "./traits";
 
 /** An item before it is added to an inventory (no uid yet). */
 export type ItemDraft = Omit<ItemInstance, "uid">;
@@ -171,31 +174,55 @@ function rollAffixValue(rng: Rng, min: number, max: number): number {
 function rollAffixes(
   catalog: GearCatalog,
   rng: Rng,
-  type: ItemType,
+  base: ItemBase,
   itemLevel: number,
   count: number,
+  rarity: RarityId,
+  bans: ReadonlySet<string> = new Set(),
+  valueMul = 1,
 ): RolledAffix[] {
+  const type = base.type;
+  // `requires.subtypes` is a second gate on top of `types`: a spear can never
+  // roll a bow-only affix, even though both are weapons. A trait's `banStats`
+  // removes its stat's rows from the pool the same way.
+  const subtype = base.subtype;
+  const banned = (a: AffixDef) => "stat" in a.effect && bans.has(a.effect.stat);
   const pool = Object.values(catalog.affixes).filter(
-    (a) => a.types.includes(type) && affixTierFor(a, itemLevel),
+    (a) =>
+      a.types.includes(type) &&
+      affixTierFor(a, itemLevel) &&
+      !banned(a) &&
+      (!a.requires?.subtypes ||
+        (subtype !== undefined && a.requires.subtypes.includes(subtype))),
   );
   const out: RolledAffix[] = [];
   const used = new Set<string>();
   const perPosition = { prefix: 0, suffix: 0 };
+  const perPool: Record<AffixPool, number> = { stat: 0, mechanic: 0 };
+  const poolRules = (a: AffixDef) => catalog.generation.pools[a.pool];
+  const weightFor = (a: AffixDef): number => {
+    if (used.has(a.id)) return 0;
+    if (perPosition[a.position] >= catalog.generation.maxAffixesPerPosition) {
+      return 0;
+    }
+    const rules = poolRules(a);
+    const cap = rules?.maxPerItemByRarity?.[rarity];
+    if (cap !== undefined && perPool[a.pool] >= cap) return 0;
+    return a.weight * (rules?.weightMulByRarity?.[rarity] ?? 1);
+  };
   for (let i = 0; i < count; i++) {
-    const affix = pickWeighted(rng, pool, (a) =>
-      used.has(a.id) ||
-      perPosition[a.position] >= catalog.generation.maxAffixesPerPosition
-        ? 0
-        : a.weight,
-    );
+    const affix = pickWeighted(rng, pool, weightFor);
     if (!affix) break;
     used.add(affix.id);
     perPosition[affix.position] += 1;
+    perPool[affix.pool] += 1;
     const tier = affixTierFor(affix, itemLevel)!;
     const raw = rollAffixValue(rng, tier.min, tier.max);
     const rolled: RolledAffix = {
       id: affix.id,
-      value: roundAffixRoll(raw, tier.min, tier.max),
+      value:
+        Math.round(roundAffixRoll(raw, tier.min, tier.max) * valueMul * 100) /
+        100,
       // Keep the roll under the hood: the info card shows the range it came
       // from and the drawn value even if `items.json` is rebalanced later.
       roll: { raw, min: tier.min, max: tier.max, tier: tier.minItemLevel },
@@ -248,12 +275,51 @@ export function rollItem(
     return basePickWeight(catalog.generation, itemLevel - b.minItemLevel);
   });
   if (!base) return null;
-  const count = randInt(rng, rarityDef.minAffixes, rarityDef.maxAffixes);
-  const affixes = rollAffixes(catalog, rng, base.type, itemLevel, count);
+  // The trait is rolled before the affixes, because its generation effects
+  // (extra affixes, banned stats, value multiplier) shape that roll.
+  const trait = rollTrait(catalog, rng, rarity, base);
+  const traits = trait ? [trait.id] : [];
+  const effects = traitGenerationEffects(trait ? [trait] : []);
+  // A trait's bonus affixes are on top of the rarity roll; the per-position cap
+  // in `rollAffixes` is still what bounds them.
+  const count = Math.max(
+    0,
+    randInt(rng, rarityDef.minAffixes, rarityDef.maxAffixes) +
+      effects.affixCountBonus,
+  );
+  const affixes = rollAffixes(
+    catalog,
+    rng,
+    base,
+    itemLevel,
+    count,
+    rarity,
+    effects.banStats,
+    effects.affixValueMul,
+  );
+  const implicit = rollImplicit(catalog, rng, base);
   return {
     baseId: base.id,
     rarity: affixes.length === 0 && count > 0 ? "common" : rarity,
     itemLevel,
     affixes,
+    ...(implicit === undefined ? {} : { implicit }),
+    ...(traits.length ? { traits } : {}),
   };
+}
+
+/**
+ * Rolled base implicit for a base's subtype, or undefined when that subtype has
+ * none. It is not an affix: it never counts toward the rarity's affix count.
+ */
+function rollImplicit(
+  catalog: GearCatalog,
+  rng: Rng,
+  base: ItemBase,
+): number | undefined {
+  const def = base.subtype
+    ? catalog.subtypes[base.subtype]?.implicit
+    : undefined;
+  if (!def) return undefined;
+  return randInt(rng, def.min, def.max);
 }
