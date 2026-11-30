@@ -9,11 +9,12 @@ Usage: python3 scripts/build-town-iso-assets.py <packs-dir>
   sprites the town uses are written, graded and packed into atlases. See CREDITS.md.
 
   --add needs no packs: it re-packs the committed lit atlas with the sprites whose `src` lives in
-  this repo (`project/...`, i.e. our own Traitwright's Hall), applying the same lit grade. Use it
-  after changing that art; a full run folds it in as well.
+  this repo (`project/...`, i.e. our own Traitwright's Hall), applying the same lit grade, then
+  runs scripts/build/pack-town-atlas.py so the shipped sheets stay packed and WebP. Use it after
+  changing that art; a full run folds it in as well.
 
-  --check needs no packs either: it rebuilds the lit atlas in a temp dir and exits non-zero when
-  the committed town-iso-lit.{json,png} would change. CI runs it; `--add` fixes the diff.
+  --check needs no packs either: it compares the committed lit frames with a fresh build and exits
+  non-zero when they differ. CI runs it; `--add` fixes the diff.
 
 Deps: `pip install -r scripts/requirements.txt` (Pillow + numpy, pinned). Pipeline and conventions:
   docs/TOWN_ART.md.
@@ -26,7 +27,7 @@ Outputs (public/assets/town/iso/):
   town-iso-fog-{1,2,3}.png   fog outside the town footprint (alpha), drawn over the ground
   town-iso-vignette.png      screen vignette, town-iso-light.png (additive light), town-iso-smoke.png
 """
-import json, os, shutil, sys, tempfile
+import json, os, subprocess, sys
 import numpy as np
 from PIL import Image
 
@@ -145,6 +146,19 @@ def lit_images():
     return images
 
 
+def pack_shipping_atlases():
+    """Re-pack the sheets the build ships (minimised area, WebP q90).
+
+    pack-town-atlas.py copies frame pixels without resampling and rewrites the frame
+    rects, so running it after a build keeps the committed sheets the ones we ship.
+    """
+    subprocess.run(
+        [sys.executable, os.path.join(ROOT, 'scripts/build/pack-town-atlas.py'),
+         '--dir', OUT, '--write'],
+        check=True,
+    )
+
+
 def add_lit_sprites():
     """Re-pack the committed lit atlas with our own sprites, graded like the rest.
 
@@ -157,44 +171,43 @@ def add_lit_sprites():
     for f in written:
         p = os.path.join(OUT, f)
         print(f'{f}: {Image.open(p).size} {os.path.getsize(p) // 1024} KiB, {len(images)} frames')
+    pack_shipping_atlases()
 
 
-def _read(path, name):
-    p = os.path.join(path, name)
-    return open(p, 'rb').read() if os.path.exists(p) else b''
+# The shipped sheets are WebP q90 (pack-town-atlas.py), which is lossy: our own
+# Traitwright's Hall frame moves by up to ~160 on sharp edges while averaging 3.7.
+# So frames are compared on average drift, not the worst pixel; a re-graded or
+# re-cropped frame is far above this, codec noise is not.
+CHECK_MEAN_TOLERANCE = 6.0
 
 
-def _frames(path):
-    """frame name -> frame rect, for the reporting in check_atlas()."""
-    p = os.path.join(path, 'town-iso-lit.json')
-    if not os.path.exists(p):
-        return {}
-    data = json.load(open(p))
-    return {f['filename']: f['frame'] for tex in data['textures'] for f in tex['frames']}
+def frame_diff(a, b):
+    """Mean absolute channel difference between two frames (255 when they differ in size)."""
+    if a.size != b.size:
+        return 255.0
+    x, y = np.asarray(a, np.int16), np.asarray(b, np.int16)
+    return float(np.abs(x - y).mean())
 
 
 def check_atlas():
-    """Exit 1 when the committed lit atlas is not what a fresh `--add` build writes.
+    """Exit 1 when the committed lit frames are not what a fresh `--add` build writes.
 
     CI runs this on every push: with the packs absent, the lit atlas is the only one the
-    pipeline can rebuild here, so it is the only one whose committed bytes can be guarded.
+    pipeline can rebuild here, so it is the only one whose committed pixels can be guarded.
+    Frames are compared, not sheets: the shipped atlas is re-packed and WebP-encoded, so
+    rects and bytes differ from a fresh PNG build by design.
     """
-    tmp = tempfile.mkdtemp(prefix='town-iso-check-')
-    try:
-        write_atlas('town-iso-lit', lit_images(), out=tmp)
-        stale = [f for f in ('town-iso-lit.json', 'town-iso-lit.png') if _read(tmp, f) != _read(OUT, f)]
-        if not stale:
-            print(f'town-iso-lit: up to date ({len(read_atlas("town-iso-lit"))} frames)')
-            return
-        have, fresh = _frames(OUT), _frames(tmp)
-        moved = sum(1 for k in fresh.keys() & have.keys() if fresh[k] != have[k])
-        print(f'town-iso-lit is stale: {", ".join(stale)} differ from a fresh build', file=sys.stderr)
-        print(f'  frames: {len(have)} committed, {len(fresh)} rebuilt; {moved} moved, '
-              f'{len(fresh.keys() - have.keys())} missing, {len(have.keys() - fresh.keys())} extra',
-              file=sys.stderr)
-        sys.exit('run scripts/build-town-iso-assets.py --add and commit the result')
-    finally:
-        shutil.rmtree(tmp)
+    have, fresh = read_atlas('town-iso-lit'), lit_images()
+    changed = sorted(k for k in fresh.keys() & have.keys()
+                     if frame_diff(fresh[k], have[k]) > CHECK_MEAN_TOLERANCE)
+    missing, extra = sorted(fresh.keys() - have.keys()), sorted(have.keys() - fresh.keys())
+    if not (changed or missing or extra):
+        print(f'town-iso-lit: up to date ({len(have)} frames)')
+        return
+    print('town-iso-lit is stale: frames differ from a fresh build', file=sys.stderr)
+    print(f'  frames: {len(have)} committed, {len(fresh)} rebuilt; {len(changed)} changed, '
+          f'{len(missing)} missing, {len(extra)} extra', file=sys.stderr)
+    sys.exit('run scripts/build-town-iso-assets.py --add and commit the result')
 
 
 def main():

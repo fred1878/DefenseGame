@@ -1,0 +1,117 @@
+name: Perf boot A/B
+
+# Does the town-atlas repack actually shorten the boot main thread? Measures the
+# same shipped frames in the pre-repack geometry (scripts/perf/atlas-layout-control.py)
+# against the repacked sheets, both WebP q90 so only the layout differs, and
+# interleaves the runs so drift hits both variants equally.
+#
+# The same job also proves rendering is unchanged: the committed visual-screens
+# baselines, plus a pixel-exact layout parity diff (old rects vs new rects).
+#
+# Hand-dispatched: it takes ~10 minutes and is not a merge gate.
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Paired repetitions per variant
+        default: "10"
+        required: false
+      baseline_ref:
+        description: Commit holding the pre-repack atlas JSON
+        default: "53e052df"
+        required: false
+      profile:
+        description: Link profile for the boot scenario (4g / fast3g / slow3g)
+        default: "4g"
+        required: false
+      cpu:
+        description: CPU throttling rate
+        default: "4"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      BASELINE_REF: ${{ inputs.baseline_ref }}
+      RUNS: ${{ inputs.runs }}
+      PROFILE: ${{ inputs.profile }}
+      CPU: ${{ inputs.cpu }}
+      RESULTS: docs/perf-results/${{ github.run_id }}-boot-ab
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Pillow is only needed to build the control sheets, not to build the game.
+      - name: Python deps for the control atlases
+        run: |
+          python3 -m venv .venv-perf
+          .venv-perf/bin/pip install --quiet pillow
+
+      - name: Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build production dist (repacked atlases)
+        run: npm run build
+
+      - name: Control dist (pre-repack layout, shipped pixels)
+        run: |
+          set -euo pipefail
+          rm -rf dist-baseline
+          cp -r dist dist-baseline
+          .venv-perf/bin/python scripts/perf/atlas-layout-control.py \
+            --baseline "$BASELINE_REF" --out dist-baseline/assets/town/iso
+
+      - name: Boot A/B (interleaved pairs, every run profiled)
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 "$RUNS"); do
+            node scripts/perf/load-audit.mjs --scenario boot --profile "$PROFILE" --cpu "$CPU" \
+              --runs 1 --cpuprofile all --dist dist-baseline --label "baseline-$i" --out "$RESULTS"
+            node scripts/perf/load-audit.mjs --scenario boot --profile "$PROFILE" --cpu "$CPU" \
+              --runs 1 --cpuprofile all --dist dist --label "packed-$i" --out "$RESULTS"
+          done
+          node scripts/perf/compare-boot-ab.mjs "$RESULTS" baseline packed | tee "$RESULTS/boot-ab.md"
+
+      - name: E2E build
+        run: npm run build:e2e
+
+      - name: Visual screens against committed baselines
+        run: npx playwright test e2e/visual-screens.spec.ts --project=chromium
+
+      - name: Layout parity (old rects vs new rects, same pixels)
+        run: |
+          set -euo pipefail
+          rm -rf dist-e2e-baseline
+          cp -r dist dist-e2e-baseline
+          .venv-perf/bin/python scripts/perf/atlas-layout-control.py \
+            --baseline "$BASELINE_REF" --out dist-e2e-baseline/assets/town/iso
+          node scripts/perf/visual-parity.mjs --dist dist \
+            --out "$RESULTS/parity/packed" --only town-idle --mode webgl
+          node scripts/perf/visual-parity.mjs --dist dist-e2e-baseline \
+            --out "$RESULTS/parity/baseline" --only town-idle --mode webgl
+          node scripts/perf/visual-parity.mjs --compare "$RESULTS/parity/packed" "$RESULTS/parity/baseline"
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: perf-boot-ab
+          path: |
+            docs/perf-results/*-boot-ab/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14

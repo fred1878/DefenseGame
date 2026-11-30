@@ -52,6 +52,8 @@ const dataJson = urls.filter((url) =>
   /(^|\/)data\/[^/?]+\.json(?:$|\?)/.test(url),
 );
 const pngs = names.filter((name) => name.endsWith(".png"));
+// Town atlases ship as WebP (docs/PERF_LOAD_AUDIT.md); offline play needs them.
+const webps = names.filter((name) => name.endsWith(".webp"));
 const mp3s = names.filter((name) => name.endsWith(".mp3"));
 const versionJson = urls.filter((url) => url.includes("version.json"));
 
@@ -67,6 +69,7 @@ if (otherJs.length < 1) {
 }
 if (dataJson.length < 1) problems.push("missing public/data/*.json");
 if (pngs.length < 1) problems.push("missing PNG assets");
+if (webps.length < 1) problems.push("missing WebP assets (town atlases)");
 if (mp3s.length < 1) problems.push("missing MP3 assets");
 if (versionJson.length > 0) {
   problems.push(
@@ -85,7 +88,7 @@ if (/clientsClaim\s*\(/.test(source) || /clientsClaim:\s*!0/.test(source)) {
 }
 
 console.log(
-  `PWA precache: ${urls.length} urls, phaser=${phaserChunks[0] ?? "none"}, otherJs=${otherJs.length}, dataJson=${dataJson.length}, png=${pngs.length}, mp3=${mp3s.length}`,
+  `PWA precache: ${urls.length} urls, phaser=${phaserChunks[0] ?? "none"}, otherJs=${otherJs.length}, dataJson=${dataJson.length}, png=${pngs.length}, webp=${webps.length}, mp3=${mp3s.length}`,
 );
 
 if (problems.length > 0) {

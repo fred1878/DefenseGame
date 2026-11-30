@@ -1,7 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   registerServiceWorker,
+  registerServiceWorkerOnce,
   registerServiceWorkerWith,
+  resetServiceWorkerRegistrationForTests,
   serviceWorkerScriptUrl,
   shouldRegisterServiceWorker,
 } from "./registerServiceWorker";
@@ -31,6 +33,26 @@ describe("serviceWorkerScriptUrl", () => {
 
   it("adds a trailing slash when the base omits one", () => {
     expect(serviceWorkerScriptUrl("/DefenseGame")).toBe("/DefenseGame/sw.js");
+  });
+});
+
+describe("registerServiceWorkerOnce", () => {
+  afterEach(() => {
+    resetServiceWorkerRegistrationForTests();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("registers at most once per page load", async () => {
+    vi.stubEnv("PROD", true);
+    vi.stubEnv("VITE_E2E", "false");
+    const update = vi.fn().mockResolvedValue(undefined);
+    const register = vi.fn().mockResolvedValue({ update });
+    vi.stubGlobal("navigator", { serviceWorker: { register } });
+
+    await expect(registerServiceWorkerOnce()).resolves.toBe("registered");
+    await expect(registerServiceWorkerOnce()).resolves.toBe("skipped");
+    expect(register).toHaveBeenCalledOnce();
   });
 });
 

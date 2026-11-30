@@ -1,0 +1,336 @@
+# Load-time audit
+
+Measure-only audit of **cold start**, the **first-visit service worker** and the
+**boot main thread**, plus the Town → Defense handoff. 30 Nov 2026, from
+`main` @ 53e052df. The audit itself changed no game code: it added measurement
+tooling (`scripts/perf/load-audit.mjs`), the raw results in
+`docs/perf-results/2026-11-30-load/`, and this report. The
+fixes were then applied on the same branch and re-measured — see
+[Fixes applied](#fixes-applied). The re-measurement was done on this branch's
+`dist/` with the same harness; the Playwright screenshot suite was not re-run
+after the fix (the WebP parity evidence below is a direct pixel diff of the two
+builds), so run `e2e/visual-screens.spec.ts` in CI before shipping.
+
+The rendering audit ([PERF_AUDIT.md](./PERF_AUDIT.md)) already covers steady-state
+frame cost. This one is about the seconds before the first Town frame.
+
+## TL;DR
+
+A cold start downloads **3.6 MB before Town is interactive** and 4.4 MB before
+everything reachable from Town is prefetched. Two images are 60 % of that:
+`town-iso-dim.png` (1.5 MB) and `town-iso-lit.png` (0.7 MB).
+
+| Fix | Lever | Measured |
+|---|---|---|
+| 1. Re-encode the two town atlases to WebP (q90) | bytes | **−1.65 MB** of the boot; Town ready 18.3 → **10.1 s** on Fast 3G, 65.0 → **31.6 s** on Slow 3G, 5.5 → **4.1 s** on 4G. Pixels: 0.11 % of the 540×1200 screen with a visible delta |
+| 2. Get `ensureFreshBuild()` off the critical path | latency | 1 RTT before the app chunk on every load: **0.35 s** Fast 3G, **1.44 s** Slow 3G (on the repeat visit the overlap turned out to buy no wall clock — that load is CPU-bound) |
+| 3. Stop precaching 5.5 MB during the first visit | bytes/CPU | SW registration costs **+5 % / +0.9 s** (4× CPU) and **+7.6 % / +1.3 s** (1× CPU) to Town on Fast 3G, and pulls ~240 KB of extra requests |
+| 4. Ship Pixelify Sans as woff2, `font-display: swap` | bytes | 78 KB TTF in the Town boot; woff2 is typically ~40 % of that |
+| 5. Fewer/smaller textures at boot | CPU | `_processTexture` is **0.9 s** of a 5.5 s boot at 4× CPU for **98 images** — it scales with image pixels, not download bytes. 33 % of the town atlas area was transparent padding; repacking it removes **0.88 Mpix** of upload |
+
+## Fixes applied
+
+All five levers are now in the tree, and the numbers below were re-run with the
+same harness, build and profiles (medians of 2–3 runs; raw JSON in
+`docs/perf-results/2026-11-30-load/after/`).
+
+| Link, 4× CPU | Before | After | Δ |
+|---|---:|---:|---:|
+| 4G | 5.49 s | **4.91 s** | −11 % |
+| Fast 3G | 18.27 s | **10.35 s** | −43 % |
+| Slow 3G | 65.00 s | **30.83 s** | −53 % |
+| Fast 3G, 1× CPU, SW on | 18.58 s | **8.47 s** | −54 % |
+| Fast 3G, 1× CPU, SW off | 17.27 s | **8.48 s** | −51 % |
+| Payload to Town (Fast 3G) | 3.57 MB / 148 req | **1.81 MB / 147 req** | −49 % |
+
+Payload to Town after the fixes, Fast 3G, 4× CPU:
+
+| Kind | Before | After |
+|---|---:|---:|
+| images | 2,530 KB | **836 KB** |
+| JS (gzip) | 902 KB | 876 KB |
+| fonts | 102 KB | **44 KB** |
+| JSON (gzip) | 34 KB | 33 KB |
+| **total** | **3.57 MB** | **1.81 MB** |
+
+1. **WebP atlases (q90) + repack.** `scripts/build/pack-town-atlas.py`
+   (`npm run build:atlas-pack`) repacks the two sheets tighter *and* encodes them
+   as WebP q90 (2,131 → 475 KB); `scripts/build-town-iso-assets.py` writes those
+   two as WebP q90 from now on and keeps the ground atlas as PNG (it gets
+   *bigger* compressed). Frames and hit areas are untouched: only the rects and
+   the image name in each JSON change. `webp`
+   is in the precache globs and `assert-pwa-precache.mjs` now fails without the
+   WebP atlases, so offline play still ships them (286 entries / 3,814 KiB).
+2. **Version check off the critical path.** `bootstrap.ts` starts
+   `ensureFreshBuild()` beside `import("./gameMain")` instead of awaiting it
+   first. A stale build still reloads — while the loading splash is up. The
+   `defensegame:ensure-fresh-build*` marks are unchanged, so the measure still
+   reports; it is just no longer in front of the app chunk.
+3. **Service worker after the Town prefetch.** `registerServiceWorkerOnce()`
+   (guarded once per page load) is called from the `.finally()` of
+   `startTownPrefetch` in `TownScene`. On a first visit the install no longer
+   competes with the boot: the A/B is now **8.35 s / 8.48 s** (SW on / off, 1× CPU
+   Fast 3G) with identical 1,684 KB, and the SW cache held 2–3 entries at the
+   repeat visit, i.e. the install starts after the prefetch settles.
+4. **Font.** Pixelify Sans TTF (79,160 B) → woff2 (22,932 B, same glyph set, no
+   subsetting) with `font-display: swap` on both faces in `index.html`.
+5. **Atlas padding repacked.** The boot uploads every atlas pixel
+   (`_processTexture`), and the generator's shelf packer left a tall shelf around
+   the tallest building: 51 % of `town-iso-lit` and 75 % of `town-iso-dim` was
+   occupied, i.e. **1.38 of 4.21 Mpix was empty sheet**. `scripts/build/pack-town-atlas.py`
+   (`npm run build:atlas-pack`) walks the frames the JSON describes, repacks them
+   with a skyline packer and rewrites the rects — no source art needed, pixels
+   copied and byte-verified per frame, only the encoding is re-done.
+
+   | Atlas | Before | After | Frames |
+   |---|---:|---:|---:|
+   | town-iso-dim | 2042×1230 (2.51 Mpix) | 2045×1063 (2.17) | 76 (87 % dense) |
+   | town-iso-lit | 2002×700 (1.40 Mpix) | 2038×571 (1.16) | 19 (61 % dense) |
+   | town-iso-ground | 1020×288 | untouched | 114 (81 % dense, no gain) |
+   | **total** | **4.21 Mpix** | **3.33 Mpix (−21 %)** | |
+
+   That is ~2.3 MB less RGBA to decode and upload per boot. The download barely
+   moves (477 → 475 KB) because the padding was transparent and already compressed
+   to nothing — this one is purely main-thread and VRAM.
+
+   Measured honestly: on this box the difference sits **below the run-to-run
+   noise** (`_processTexture`) swings 1.05–1.45 s between identical 4G/4× CPU
+   boots), so it is reported as pixels removed, not as a wall-clock win.
+
+**Boot main thread — what is left.** The remaining cost is real sprite pixels:
+2.83 Mpix of art inside those sheets, plus 55 textures for the 40 UI parts and 15
+structure images (0.29 Mpix, so it is per-texture overhead, not bytes). Cutting it
+further needs the art packs (the atlases' sources are not in the repo, so the
+sheets cannot be regenerated) or merging those 55 small textures into one sheet —
+which means aliasing Phaser texture keys, and is not worth doing blind.
+
+**What the fixes cost.** WebP decoding is not free: `_processTexture` rose from
+0.90 s to 1.65 s at 4× CPU (≈+0.19 s at 1×). A controlled check — the new dist
+re-encoded back to the same pixels as PNG (2.87 MB of atlas) — profiles at 1.05 s
+of `_processTexture` and **6.62 s** to Town on 4G, so the decode costs ~0.6 s at
+4× CPU and the bytes are worth ~1.7 s on 4G and ~8 s on Fast 3G. Boot long tasks
+at 4× CPU went 2.41 → 2.99 s while the boot got 1.7 s shorter. The warm repeat
+visit, where the link is not the constraint, is the one place the decode shows:
+1.25–1.28 → 1.34–1.44 s (SW off). The version-check change is invisible there for
+the same reason — that visit makes 2 requests and is CPU-bound, so overlapping the
+check saves no wall clock.
+
+**Deliberately not changed.** The 20 JSON files / 25 requests (33 KB gzip) stay
+split: the bytes are irrelevant and merging them would rewrite every tuning file
+and its loader for a cost this audit measures as negligible next to the images.
+
+## Method
+
+* `scripts/perf/load-audit.mjs` — Playwright driver. It serves a built `dist/`
+  through a static server that **shapes bandwidth for the whole origin** (shared
+  token bucket + RTT per request), so the service worker's precache install is
+  shaped too. CDP Network emulation only covers the page's own requests and would
+  have hidden that. Text is gzipped the way GitHub Pages serves it.
+* Scenarios: `cold` (navigation → `defensegame:town-handoff`, with/without service
+  worker, repeat visit), `boot` (same, plus a CDP CPU profile of the whole boot),
+  `night` (Town → Defense first frame in an E2E build, with phase marks).
+* Link profiles: **4G** 10 Mbps / 60 ms, **Fast 3G** 1.6 Mbps / 150 ms,
+  **Slow 3G** 400 kbps / 400 ms. CPU via `Emulation.setCPUThrottlingRate` 4× unless
+  noted. Chromium headless (SwiftShader), 540×1200, DPR 1.
+* `handoff` = the `defensegame:town-handoff` mark in `BootScene`, i.e. the moment
+  the game hands control to Town. `boot-assets` / `boot-data` / `ensure-fresh-build`
+  / `gamemain-import` are   the existing `bootPerf` measures.
+* Raw JSON: `docs/perf-results/2026-11-30-load/`. Reproduce: `npm run build`, then
+  `node scripts/perf/load-audit.mjs --scenario cold --profile fast3g`.
+
+Caveats. The harness is HTTP/1.1 (Chromium caps 6 connections per host); GitHub
+Pages is HTTP/2, so per-request latency here is pessimistic — but all variants
+share it, so the before/after deltas hold. One 8-core box, other work alongside;
+compare numbers within this report only. The server models gzip + `max-age=600`,
+which is what Pages sends.
+
+## Baseline: what a cold start costs
+
+Production build, service worker off, 4× CPU, medians of 2–3 runs.
+
+| Link | Town ready | boot-assets | boot-data | fresh check | gameMain import | served to Town |
+|---|---:|---:|---:|---:|---:|---:|
+| 4G | **5.49 s** | 3.02 s | 0.65 s | 0.07 s | 0.62 s | 3.58 MB / 149 req |
+| Fast 3G | **18.27 s** | 13.95 s | 2.00 s | 0.35 s | 2.17 s | 3.57 MB / 148 req |
+| Slow 3G | **65.00 s** | 53.31 s | 7.14 s | 1.44 s | 8.20 s | 3.40 MB / 122 req |
+
+Payload at the Town handoff (Fast 3G):
+
+| Kind | Requests | Transfer |
+|---|---:|---:|
+| images | 98 | 2,530 KB |
+| JS (gzip) | 21 | 902 KB |
+| fonts | 2 | 102 KB |
+| JSON (gzip) | 25 | 34 KB |
+| **total** | **148** | **3.57 MB** |
+
+The prefetch that starts with Town adds ~0.85 MB (defense sprites, FX, SFX), so
+the full "everything reachable from Town" set is **4.4 MB**. Both are dominated
+by images; the ten JSON tuning files are 34 KB compressed, so they are not a
+payload problem.
+
+Reading the columns: on Fast 3G and Slow 3G the boot is **bandwidth-bound** —
+65 s of Slow 3G is 3.4 MB at 50 KB/s. The `boot-data` number is not parse cost; it
+is 10 small fetches queueing behind the JS and images on the same link. On 4G the
+split is ~3 s network and ~2.4 s of main-thread long tasks (4× CPU).
+
+## Deep dive 1 — the payload: two atlases are 60 % of it
+
+Largest transfers before Town (Fast 3G, start = ms from navigation):
+
+| KB | start | duration | file |
+|---:|---:|---:|---|
+| **1,467** | 5,166 | 11,417 | `assets/town/iso/town-iso-dim.png` (2042×1230 atlas) |
+| **666** | 5,166 | 7,273 | `assets/town/iso/town-iso-lit.png` (2002×700 atlas) |
+| 259 | 414 | 2,252 | `assets/phaser-*.js` (gzip) |
+| 78 | 3,120 | 1,462 | `fonts/pixelify-sans/PixelifySans-Variable.ttf` |
+| 76 | 779 | 1,172 | `assets/gameMain-*.js` |
+| 67 / 58 / 25 | 3,104 | ~1.3 s | `town-iso-fog-1/2/3.png` |
+| 32 | 5,166 | 1,128 | `town-iso-ground.png` |
+
+The two buildings atlases are **2,132 KB of 2,530 KB of boot images (84 %)** and
+**60 % of everything downloaded before Town**. They are only requested at t≈5.2 s,
+after their atlas JSONs and the earlier loader queue, and then hold the link for
+the last 11.4 s of the Fast 3G boot.
+
+**What-if: WebP q90** (measured with a throwaway converter over a *copy* of
+`dist/` that repointed their atlas JSON; it is now the shipped
+`npm run build:atlas-pack`):
+
+| | PNG | WebP q90 | Δ |
+|---|---:|---:|---:|
+| town-iso-dim | 1,466 KB | 319 KB | −78 % |
+| town-iso-lit | 665 KB | 157 KB | −76 % |
+| **boot total to Town** | 3.57 MB | **1.84 MB** | −48 % |
+
+| Link (4× CPU) | PNG build | WebP build | Δ |
+|---|---:|---:|---:|
+| 4G | 5.49 s | **4.06 s** | −26 % |
+| Fast 3G | 18.27 s | **10.09 s** | −45 % |
+| Slow 3G | 65.00 s | **31.62 s** | −51 % |
+
+Visual parity: Town screenshots of both builds (same save, fresh profile) differ
+in 89,869 of 648,000 px at all, but only **699 px (0.11 %) by more than 24/1020**
+of summed RGBA, mean delta 0.62, max 70 — i.e. sub-visible encoder noise on the
+tinted scenery, not a structural change. Screens:
+`docs/perf-results/2026-11-30-load/screens/town-png.png` vs `town-webp90.png`.
+
+Notes before shipping this: these atlases are pixel art that is **tinted at
+runtime** (`scripts/build-town-iso-assets.py` grades them), so check edges on a
+phone and run `e2e/visual-screens.spec.ts`. **Lossless WebP** is the conservative
+variant: 1,058 KB for dim + 524 KB for lit = **−550 KB (−26 %)** with no pixel
+change. Phaser's `multiatlas` needs the atlas JSON's `textures[].image` to point at
+the new file, which is all the what-if tool changes. Small atlases are not worth
+converting — `town-iso-ground.png` gets *bigger* at q90 (32 → 45 KB).
+
+## Deep dive 2 — first visit vs the service worker
+
+The build precaches **286 entries / 5,523 KiB** on install (`npm run build` output),
+i.e. the whole game, while the page is loading its own copy. A/B on the same link,
+`navigator.serviceWorker.register` stubbed out for the "off" runs:
+
+| Fast 3G | SW off | SW on | Δ |
+|---|---:|---:|---:|
+| Town ready, 4× CPU | 18.92 s | 19.84 s | +0.92 s (+4.9 %) |
+| boot-assets, 4× CPU | 14.02 s | 14.66 s | +0.64 s |
+| Town ready, 1× CPU | **17.27 s** | **18.58 s** | +1.31 s (+7.6 %) |
+| boot-assets, 1× CPU | 13.62 s | 14.47 s | +0.85 s |
+| Requests to Town | 137 | 185 | +48 |
+| Bytes to Town | 3.40 MB | 3.65 MB | +240 KB |
+| Repeat visit (warm) | **1.28 s** | **1.25 s** | ≈0 |
+
+So on a first visit the worker is not free: it competes for the same link and adds
+~5 % (throttled CPU) to ~8 % (real CPU) to the time-to-Town, plus ~48 duplicate
+requests. On 4G (1 run each) it was 5.48 → 5.81 s.
+
+The repeat visit is the interesting half: with the SW active and the cache warm,
+Town still takes **1.25 s at 1× CPU** and 3.44 s at 4× CPU — *the same* as the
+plain HTTP-cache path. After the first load the bottleneck is no longer the
+network, it is module evaluation + Phaser init + texture upload, so working on
+cache strategy buys nothing there; only CPU work and fewer/smaller textures do.
+
+`registerServiceWorker()` also calls `registration.update()` immediately after
+registering (`src/pwa/registerServiceWorker.ts`), which is another network round
+trip fired during the busiest part of the boot.
+
+## Deep dive 3 — the main thread while booting
+
+CDP CPU profile of the whole boot, 4G, 4× CPU, 5.49 s to handoff (self time):
+
+| ms | frame |
+|---:|---|
+| 1,936 | `(program)` (V8 internals / un-attributed) |
+| 1,139 | `(idle)` (waiting on the shaped link) |
+| **900** | **`_processTexture`** (`phaser-*.js`, texture creation/upload) |
+| 137 | `n` (texture source handling) |
+| 116 | anonymous (phaser module init) |
+| 86 | `_completeProgram` (batch shader link) |
+| 54 | `createObjectURL` |
+| 27 | GC |
+| 23 | `createAudioContext` |
+
+Long tasks at 4× CPU: **2.41 s** total during a 5.49 s boot; at 1× CPU the whole
+boot's long-task total was 0.92 s (Fast 3G run). Texture processing is the single
+largest real CPU cost and it scales with **image pixels and count** (98 images
+before Town), not with download bytes: WebP shrinks the transfer but every atlas
+still becomes the same texture upload, so expect only the decode side of that
+0.9 s to move. If boot CPU matters, the lever is fewer/smaller sheets (trim atlas
+padding, split the scenery atlas per growth stage) or a staged upload — not
+compression.
+
+Everything else on the boot path is small by comparison: `gamemain-import`
+0.62 s at 4× CPU (≈0.15 s at 1×) for the 232 KB + 189 KB app chunks, Phaser game
+construction ~70 ms, `_completeProgram` is the existing shader prewarm doing its job.
+
+**Town → Defense handoff is not a bottleneck** (the number that motivated this
+deep dive): with the Town prefetch finished, tapping start-night reaches the
+Defense first frame in **371 ms wall / 267 ms page time at 4× CPU (≈90 ms at 1×)**,
+with no long tasks in the window; the top profile entries are `texImage2D` 45 ms
+and GC 35 ms. The prefetch does the expensive part while the player is in Town,
+which is why the handoff is cheap.
+
+## Other things found (not deep-dived)
+
+* **`ensureFreshBuild()` is on the critical path.** `bootstrap.ts` awaits
+  `version.json?cb=…` with `cache: "no-store"` *before* importing the app chunk, so
+  every load pays one network RTT first: 68–125 ms on 4G, **347–430 ms on Fast 3G,
+  1.44 s on Slow 3G**. On the warm repeat visit (1.25 s Fast 3G) that is ~28 % of
+  the wait. Nothing requires the check to finish before the game chunk is fetched;
+  it only needs to win before `gameMain` renders.
+* **Pixelify Sans TTF is 78 KB** in the Town boot (Departure Mono digits 22 KB),
+  102 KB of fonts total, and `index.html` uses `font-display: block` for both. A
+  woff2 subset and `swap` cut both the bytes and the invisible-text window.
+* **20 JSON files / 25 requests** for 34 KB gzipped. Bytes are irrelevant; the
+  requests are not free on 400 ms RTT, and the ten town files gate the handoff
+  (`boot-data`).
+* **Phaser is fetched once.** The `import("phaser")` in `bootstrap.ts` and the one
+  in `gameMain.ts` share the module (and the chunk is `modulepreload`ed by
+  `vite-plugin-phaser-preload.ts`); measured one 259 KB request. No double load.
+
+## Measured and fine
+
+* Town → Defense handoff (above).
+* JSON payload and normalization: 34 KB gzipped for all tuning data; `boot-data`
+  time is queueing, not parse or `normalize*` CPU.
+* Phaser vendor chunk: 265 KB gzip, one request, preloaded; the 5 % regression
+  guard in `assert-phaser-chunk-size.mjs` holds.
+* Repeat visits: the HTTP cache already covers everything the SW does (1.25–1.28 s
+  either way).
+
+## Reproduce
+
+```bash
+npm ci
+npm run build                                  # production dist (SW + gzip-shaped server)
+node scripts/perf/load-audit.mjs --scenario cold --profile fast3g --runs 3 --sw both
+node scripts/perf/load-audit.mjs --scenario boot --profile 4g --cpu 4 --cpuprofile 1
+node scripts/perf/load-audit.mjs --scenario night --dist dist-e2e --cpu 4 --runs 3
+
+# repack + encode the town atlases (needs no art packs)
+npm run build:atlas-pack
+```
+
+Playwright's Chromium must be installed (`npx playwright install chromium`); on a
+bare container `--with-deps` needs root, and the headless shell needs the usual
+X11/NSS/glib libraries. The E2E build for the `night` scenario is
+`VITE_E2E=true VITE_BUILD_ID=e2e-local VITE_BASE=/ npx vite build --outDir dist-e2e`.

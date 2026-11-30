@@ -19,6 +19,7 @@ describe("PWA precache policy", () => {
       "js",
       "json",
       "png",
+      "webp",
       "mp3",
       "html",
       "webmanifest",

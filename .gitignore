@@ -11,6 +11,7 @@ test-results/
 !.env.example
 # Python (the town atlas packer: scripts/requirements.txt)
 .venv/
+.venv-perf/
 __pycache__/
 *.pyc
 *.keystore

@@ -62,3 +62,23 @@ export async function registerServiceWorker(): Promise<
     serviceWorker,
   });
 }
+
+let registrationStarted = false;
+
+/**
+ * Register at most once per page load. Called after the Town prefetch settles:
+ * the install downloads the whole game, and starting it during the boot made
+ * the first visit ~5–8 % slower (docs/PERF_LOAD_AUDIT.md).
+ */
+export async function registerServiceWorkerOnce(): Promise<
+  "registered" | "skipped"
+> {
+  if (registrationStarted) return "skipped";
+  registrationStarted = true;
+  return registerServiceWorker();
+}
+
+/** Test hook: forget that registration already started. */
+export function resetServiceWorkerRegistrationForTests(): void {
+  registrationStarted = false;
+}

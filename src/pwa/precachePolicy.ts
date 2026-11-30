@@ -7,10 +7,11 @@ export const PWA_BACKGROUND_COLOR = "#0f1014";
 /**
  * Built-file globs for the service-worker precache.
  * Covers hashed JS chunks (including the custom Phaser vendor chunk and
- * lazy-loaded scene chunks), CSS, HTML, icons, JSON data, audio, and fonts.
+ * lazy-loaded scene chunks), CSS, HTML, icons, JSON data, audio, fonts and the
+ * WebP town atlases (offline play needs them).
  */
 export const PWA_PRECACHE_GLOB_PATTERNS = [
-  "**/*.{js,css,html,ico,png,svg,webmanifest,json,mp3,woff,woff2,ttf}",
+  "**/*.{js,css,html,ico,png,webp,svg,webmanifest,json,mp3,woff,woff2,ttf}",
 ];
 
 /**

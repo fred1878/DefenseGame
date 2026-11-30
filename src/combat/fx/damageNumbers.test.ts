@@ -399,7 +399,7 @@ describe("damage-numbers.json config", () => {
       {
         key: DAMAGE_NUMBER_FONT_FAMILY,
         url: DAMAGE_NUMBER_FONT_PATH,
-        format: "truetype",
+        format: "woff2",
         descriptors: { weight: "400 700", style: "normal" },
       },
     ]);

@@ -23,7 +23,7 @@ export const DAMAGE_NUMBER_FONT_FAMILY = "Pixelify Sans";
 
 /** Public path (appended to Vite `BASE_URL`). Variable font, used at weight 700. */
 export const DAMAGE_NUMBER_FONT_PATH =
-  "fonts/pixelify-sans/PixelifySans-Variable.ttf";
+  "fonts/pixelify-sans/PixelifySans-Variable.woff2";
 
 export type DamageNumberMotion = {
   /** Total lifetime of a floater, milliseconds. */
@@ -112,7 +112,7 @@ export function queueDamageNumberFont(
   loader.font({
     key: DAMAGE_NUMBER_FONT_FAMILY,
     url,
-    format: "truetype",
+    format: "woff2",
     descriptors: { weight: "400 700", style: "normal" },
   });
 }
