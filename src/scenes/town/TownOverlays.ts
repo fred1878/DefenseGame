@@ -24,6 +24,7 @@ import { ShopPanel } from "../../ui/panels/ShopPanel";
 import type { GearPanelContext } from "../../ui/gearPanel/gearPanelLogic";
 import { SaveMenuPanel } from "../../ui/panels/SaveMenuPanel";
 import { TalentPanel } from "../../ui/panels/TalentPanel";
+import { TraitwrightPanel } from "../../ui/panels/TraitwrightPanel";
 import type { ScreenRect } from "../../ui/layout/screenLayout";
 import {
   isEndlessModeSetupActive,
@@ -63,6 +64,7 @@ export class TownOverlays {
   saveMenuPanel: SaveMenuPanel | null = null;
   gearPanel: ShopPanel | InventoryPanel | null = null;
   talentPanel: TalentPanel | null = null;
+  traitwrightPanel: TraitwrightPanel | null = null;
   private defenseLoadingOverlay: TownDefenseLoadingOverlay | null = null;
 
   constructor(
@@ -180,6 +182,20 @@ export class TownOverlays {
     );
   }
 
+  /** Traitwright's Hall: salvage to learn a trait, imprint a learned one for gold. */
+  openTraitwrightPanel(): void {
+    if (this.traitwrightPanel) return;
+    this.traitwrightPanel = new TraitwrightPanel(
+      this.scene,
+      () => this.host.getSave(),
+      (save) => this.host.onGearChanged(save),
+      () => {
+        this.traitwrightPanel = null;
+      },
+      getGearCatalog(),
+    );
+  }
+
   openEndlessPanel(): void {
     if (isEndlessModeSetupActive(this.scene.game)) return;
     openEndlessModeSetupScene(this.scene, {
@@ -204,6 +220,8 @@ export class TownOverlays {
     this.gearPanel = null;
     this.talentPanel?.destroy();
     this.talentPanel = null;
+    this.traitwrightPanel?.destroy();
+    this.traitwrightPanel = null;
     this.saveMenuPanel?.destroy();
     this.saveMenuPanel = null;
     this.spellSortPanel?.destroy();
@@ -259,6 +277,9 @@ export class TownOverlays {
     }
     if (this.talentPanel) {
       Object.assign(out, this.talentPanel.e2eTapTargets());
+    }
+    if (this.traitwrightPanel) {
+      Object.assign(out, this.traitwrightPanel.e2eTapTargets());
     }
   }
 }

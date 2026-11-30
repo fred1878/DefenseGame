@@ -1229,6 +1229,7 @@ Town clickable building actions (`TownBuildingDef`). The isometric art for each 
 | `opensWavePlanner` | When true, opens the custom wave planner panel. |
 | `opensFortify` | When true, opens Fortify (the daytime build screen). With an `upgradeId` (the Yard) the first tap builds level 1 once `structures.json` `yardUnlockNight` is reached; until then the plate is locked. |
 | `opensSaveMenu` | When true, opens the manual save-slot menu. |
+| `opensTraitwright` | When true, opens the Traitwright's Hall (salvage an item to learn its trait, imprint a learned trait onto another bag item for gold). |
 | `opensShop` | Opens a shop from `shops.json`: trader (random daily stock) or blacksmith (fixed catalogue). |
 
 ---

@@ -45,10 +45,12 @@ import {
   itemDetailLines,
   setProgressDetailLines,
   itemEffectLines,
+  implicitDetailLine,
   itemKeyStatParts,
   itemStatText,
   itemRolledLines,
   itemStatPills,
+  traitDetailLines,
   itemSubline,
   itemTile,
   itemTypeShort,
@@ -483,9 +485,12 @@ export function shopDetail(
     ];
   } else {
     d.pills = itemStatPills(r);
-    // Buying: base stats stay as pills, then rolled affixes (roll colours) and
-    // gear-mechanic uniques list their effects.
+    const implicit = implicitDetailLine(r);
+    // Buying: the implicit and any trait read as their own lines like in the
+    // bag, base stats stay as pills, then rolled affixes and uniques.
     d.lines = [
+      ...(implicit ? [implicit] : []),
+      ...traitDetailLines(r),
       ...itemRolledLines(ctx.catalog, r),
       ...itemEffectLines(r),
       ...setProgressDetailLines(ctx.catalog, save.gear, r),

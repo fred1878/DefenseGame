@@ -130,6 +130,8 @@ function tagList(catalog: GearCatalog, r: ResolvedItem): string[] {
   if (r.base.ranged) tags.add("ranged");
   if (weapon?.style) tags.add(weapon.style);
   if (r.unique) tags.add("unique");
+  if (r.implicit) tags.add("implicit");
+  for (const trait of r.item.traits ?? []) tags.add(`trait:${trait}`);
   for (const m of r.mechanics) tags.add(`mechanic:${m.kind}`);
   if (r.active) tags.add(`active:${r.active.id}`);
   for (const p of r.procs) tags.add(`proc:${p.kind}`);
@@ -404,6 +406,31 @@ export function itemInfoView(
     ],
   };
 
+  const implicitDef = r.base.subtype
+    ? catalog.subtypes[r.base.subtype]?.implicit
+    : undefined;
+  const implicitSection: ItemInfoSection[] =
+    r.implicit && implicitDef
+      ? [
+          {
+            title: "Implicit",
+            fields: [
+              { label: "stat", value: implicitDef.stat },
+              {
+                label: "rolled",
+                value: `${num(r.implicit.value)}${FLAT_STAT_LABELS[implicitDef.stat].pct ? "%" : ""}`,
+              },
+              {
+                label: "range",
+                value: `${num(implicitDef.min)}–${num(implicitDef.max)}`,
+              },
+              { label: "text", value: modifierLabel(r.implicit) },
+              { label: "counts as affix", value: "no" },
+            ],
+          },
+        ]
+      : [];
+
   const gameplay = gameplayFields(r);
   return {
     title: r.name,
@@ -414,6 +441,7 @@ export function itemInfoView(
       rarityData,
       groups,
       baseData,
+      ...implicitSection,
       ...affixSections(catalog, r),
       // A plain item has no stats at all: drop the heading rather than print
       // an empty section.
