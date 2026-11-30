@@ -37,7 +37,7 @@ import {
 export const TRAITWRIGHT_COLS = 7;
 export const TRAITWRIGHT_ROWS = 3;
 export const TRAITWRIGHT_TILES = TRAITWRIGHT_COLS * TRAITWRIGHT_ROWS;
-/** Known-trait chips on one page (5 × 2). */
+/** Known-trait chips: `COLS` across, two rows per page. */
 export const TRAITWRIGHT_CHIP_COLS = 5;
 export const TRAITWRIGHT_CHIPS = TRAITWRIGHT_CHIP_COLS * 2;
 
