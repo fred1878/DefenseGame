@@ -82,9 +82,9 @@ describe("isometric town stage data", () => {
       if (ax < 0 || ax > w) {
         problems.push(`${key}: pivot x ${ax} outside frame width ${w}`);
       }
-      // `ay` is measured on the uncropped source, and the crop trims rows below
-      // the foot, so it may sit below the frame; a typo still shows up as drift
-      // from the spec the packer builds the frame with.
+      if (ay < 0 || ay > h) {
+        problems.push(`${key}: pivot y ${ay} outside frame height ${h}`);
+      }
       if (s.ax !== ax || s.ay !== ay || s.w !== w || s.h !== h) {
         problems.push(
           `${key}: pivot/frame ${ax},${ay} ${w}x${h} differs from spec ${s.ax},${s.ay} ${s.w}x${s.h}`,
