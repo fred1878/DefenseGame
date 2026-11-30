@@ -2,7 +2,7 @@
 
 Night keys match `save.night` when defense starts. Winning a night increments `save.night`.
 
-Counts below are per-night totals (grunt groups summed). Nights **1–2** are a gentler intro (**grunts** and **skirmishers** only). From night **3** onward, the prior campaign ramp applies: skirmishers, sentry cover, and escalating **slow_siege**, **fast_sapper**, **charger**, **lobber**, and **ward** alongside the core grunt/bruiser/archer/javelineer mix through night **12**. Nights **5–12** field the **tier-2** bodies of each line (`grunt_t2`, `skirmisher_t2`, …); nights **13–20** are the late campaign: bigger versions of the night-12 mix plus reavers and skirmishers, tier-2 / tier-3 bodies chosen by composition (the heavies tier up first). No campaign night carries `hpMul` / `damageMul`: the ramp is authored into the tier rows, and each night's priced challenge (see [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md)) was held at its old value when the tiers replaced the multipliers. Recorded real-fight win rates for nights 13–20 are in [ECONOMY_SIM.md](./ECONOMY_SIM.md).
+Counts below are per-night totals (grunt groups summed). Nights **1–2** are a gentler intro (**grunts** and **skirmishers** only). From night **3** onward, the prior campaign ramp applies: skirmishers, sentry cover, and escalating **slow_siege**, **fast_sapper**, **charger**, **lobber**, and **ward** alongside the core grunt/bruiser/archer/javelineer mix through night **12**. Nights **5–12** field the **tier-2** bodies of each line (`grunt_t2`, `skirmisher_t2`, …); nights **13–20** are the late campaign: bigger versions of the night-12 mix plus reavers and skirmishers, tier-2 / tier-3 bodies chosen by composition (the heavies tier up first). No campaign night carries `hpMul` / `damageMul`: the ramp is authored into the tier rows, and each night's priced challenge (see [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md)) was held at its old value when the tiers replaced the multipliers — measured in real fights since, it did not hold difficulty (below). Recorded real-fight win rates for nights 13–20 are in [ECONOMY_SIM.md](./ECONOMY_SIM.md).
 
 | Night | rewardGold | Summary |
 |------:|-----------:|---------|
@@ -32,9 +32,12 @@ fights: 27 strategies, p10/p50/p90 saves, seed 1) and the win rate per night is 
 59 / 69 / 68 / 70 / 79% for nights 5–12. Holding the priced challenge constant did **not** hold
 difficulty: the factored waves won 93 / 93 / 94 / 94 / 83 / 78% on nights 7–12, so the tier-2
 bodies are some 25 points harder at nights 7–10 — a tier-2 body carries 1.36× the HP but 1.75×
-the damage, which the challenge price charges as the same budget. The power model reads the new
-nights closely (predicted 64%, real 72%); numbers and residuals in
-[sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md).
+the damage. The price now weights damage over HP (`cost^0.4 · pressure^0.6`), which lifts the
+light tier-2 bodies ~3–11% and drops the HP-heavy ones, but leaves each night's total within 4%
+of where it was: the gap is the night's concentration, not the axis split, and re-authoring the
+counts is the next pass. The power model reads the new nights closely (predicted 64%, real 72%);
+numbers and residuals in [sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md)
+and the pricing in [ECONOMY_SIM.md](./ECONOMY_SIM.md).
 
 **Group multipliers.** A group can set `hpMul` (enemy HP; at `gameplay.json`
 `waves.eliteHpMul` or more — currently ×2 — the enemy is an **elite** and its

@@ -37,6 +37,18 @@ const DOC_PATH = "docs/ENEMY_CHALLENGE.md";
 const round = (value, digits = 2) => Number(value.toFixed(digits));
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
+/**
+ * How the price splits between the two axes: `cost^0.4 · pressure^0.6`, so the
+ * grunt still scores 10. Damage carries more than HP on purpose. Replayed in
+ * the real game (30 Nov 2026), nights 5–12 held their old priced challenge
+ * under an even 0.5 / 0.5 split while losing ~25 points of win rate at nights
+ * 7–10: a tier-2 body carries 1.36× the HP but 1.75× the damage, so the night's
+ * incoming damage rose ~19% while its price moved 8%. Damage is the axis that
+ * ends a run, so it buys the larger share.
+ */
+const COST_SHARE = 0.4;
+const PRESSURE_SHARE = 0.6;
+
 /** Seconds per attack: the cooldown is a gap after recovery, not part of it. */
 function swingSec(kit) {
   return (kit.windupMs + kit.activeMs + kit.recoveryMs + kit.cooldownMs) / 1000;
@@ -153,7 +165,7 @@ function normalise(rows, grunt) {
   const priced = rows.map((row) => {
     const cost = (10 * row.hp) / grunt.hp;
     const pressure = (10 * row.dps) / grunt.dps;
-    const challenge = Math.sqrt(cost * pressure);
+    const challenge = cost ** COST_SHARE * pressure ** PRESSURE_SHARE;
     return {
       ...row,
       cost: round(cost),
@@ -266,9 +278,12 @@ function nightTable(rows, waves, eliteHpMul) {
       if (!row)
         throw new Error(`waves.json names unknown enemy ${group.enemyId}`);
       const elite = group.elite === true ? eliteHpMul : 1;
-      const scale = Math.sqrt(
-        (group.hpMul ?? 1) * (group.damageMul ?? 1) * elite,
-      );
+      // The same split as the body price: a multiplier on HP (or an elite's
+      // HP-only bump) is a cost multiplier, a damage multiplier is pressure.
+      const scale =
+        (group.hpMul ?? 1) ** COST_SHARE *
+        (group.damageMul ?? 1) ** PRESSURE_SHARE *
+        elite ** COST_SHARE;
       const value = row.challenge * scale * group.count;
       bodies += group.count;
       total += value;
@@ -296,13 +311,17 @@ const METHOD = [
   "gap after recovery). Both axes are normalised to the grunt, then multiplied back onto one scale:",
   "",
   "```",
-  "cost      = 10 · hp / 55          how hard it is to remove",
-  "pressure  = 10 · dps / 8.33       how hard it hits while alive",
-  "challenge = sqrt(cost · pressure) grunt = 10",
+  "cost      = 10 · hp / 55                  how hard it is to remove",
+  "pressure  = 10 · dps / 8.33               how hard it hits while alive",
+  "challenge = cost^0.4 · pressure^0.6        grunt = 10",
   "```",
   "",
   "- `cost` 10 = one grunt's worth of your damage budget; 20 = twice a grunt's HP.",
   "- `press` 10 = a grunt's damage rate (8.3 dps); 20 = twice as hard.",
+  "- Damage buys 0.6 of the price and HP 0.4. Replayed on 30 Nov 2026, the tier-2 nights 5–12",
+  "  held their old priced challenge under an even split while losing ~25 points of win rate at",
+  "  nights 7–10: a tier-2 body carries 1.36× the HP but 1.75× the damage, so the night's incoming",
+  "  damage rose ~19% while its price moved 8%. Damage is the axis that ends a run.",
   "- `auth÷meas` is the role premium: what the authored CR pays for reach, speed and role that",
   "  the mechanical price cannot see. Compare it inside a class only — a javelineer and a bruiser",
   "  are not competing for the same CR slot.",

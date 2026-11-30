@@ -903,6 +903,47 @@ This is an authoring change, not a measured one — the next `mode=fights` run
 is the arbiter, and `docs/sim-baselines/economy.json` is stale until the bands
 are re-recorded.
 
+### Pricing the tier-2 damage (30 November 2026)
+
+The real-fight replay of nights 5–12 (648 fixed-step fights, see
+[sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md))
+settled that swap: nights 7–10 win 63 / 59 / 69 / 68% where the factored waves
+won 93 / 93 / 94 / 94% at the same priced challenge. Part of that is the axis
+split. `challenge = sqrt(cost · pressure)` charged a body that went ×1.36 HP
+but ×1.75 damage as ×1.6 worth of body, so the price is now
+`cost^0.4 · pressure^0.6` (`COST_SHARE` / `PRESSURE_SHARE` in
+`scripts/enemy-challenge.mjs`): the grunt still scores 10, and damage — the
+axis that ends a run — buys 0.6 of the price.
+
+Per body the light tier-2 line rises and the heavies fall, because most of a
+heavy's growth was HP:
+
+| body | 0.5 / 0.5 | 0.4 / 0.6 |
+|---|---|---|
+| grunt_t2 | 16.05 | 16.58 |
+| skirmisher_t2 | 12.19 | 13.52 |
+| reaver_t2 | 20.58 | 21.64 |
+| javelineer_t2 | 7.45 | 7.83 |
+| bruiser_t2 | 28.10 | 23.47 |
+| ward_t2 | 16.81 | 15.47 |
+| slow_siege_t2 | 16.58 | 15.33 |
+
+At night level the split is close to a wash — 5: 330 → 343 (+4%), then 291 →
+285, 303 → 297, 387 → 374, 441 → 428, 550 → 539, 600 → 582, 610 → 586 (−2 to
+−4%) — and that is the finding worth keeping. The tier-2 nights are not
+under-priced because damage was weighted wrong; they are under-priced because
+**fewer, heavier bodies are harder than the same priced challenge spread over
+more of them**: the price is linear in the count and the difficulty is not. The
+`/gold` ladder in [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) moved with the new
+split (monotone, ~2–4% lower on 6–20) and the campaign's gold was authored
+against the old numbers.
+
+What this did not do: change any `challengeRating` in `enemies.json`, or a
+night's counts or reward. The Δ column now answers "which tier-2 rows are
+under-authored against their own class" (grunt_t2 −1.2, sentry_archer_t2 −6.8,
+reaver_t2 −41.1); re-pricing those, or re-authoring the counts toward the
+measured win rate, is the next pass and would need its own `mode=fights` run.
+
 ### Composition in the power model
 
 Two nights with the same HP and damage totals are not the same fight when one
