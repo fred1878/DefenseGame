@@ -5,8 +5,8 @@ name: Perf boot A/B
 # against the repacked sheets, both WebP q90 so only the layout differs, and
 # interleaves the runs so drift hits both variants equally.
 #
-# The same job also proves rendering is unchanged: the committed visual-screens
-# baselines, plus a pixel-exact layout parity diff (old rects vs new rects).
+# The same job also proves rendering is unchanged with a pixel-exact layout
+# parity diff (old rects vs new rects).
 #
 # Hand-dispatched only: it takes ~10 minutes and is not a merge gate.
 on:
@@ -92,9 +92,6 @@ jobs:
 
       - name: E2E build
         run: npm run build:e2e
-
-      - name: Visual screens against committed baselines
-        run: npx playwright test e2e/visual-screens.spec.ts --project=chromium
 
       - name: Layout parity (old rects vs new rects, same pixels)
         # Both sides lossless: q90 is not translation-invariant, so a lossy pair

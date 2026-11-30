@@ -19,8 +19,9 @@
  *    odd-height viewport (the Defense play area) sat half a pixel lower. Phaser 4 keeps
  *    fractional scroll and an exact origin, which moves the whole world view by 1px.
  *
- * Both helpers restore the Phaser 3 output exactly (verified by the visual e2e
- * baselines in e2e/visual-screens.spec.ts, which were captured on Phaser 3.90).
+ * Both helpers restore the Phaser 3 output exactly (verified against screens
+ * captured on Phaser 3.90; the visual e2e baselines that held those screens
+ * have since been removed).
  */
 import type Phaser from "phaser";
 

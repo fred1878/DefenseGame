@@ -1,6 +1,6 @@
 # Load-time audit
 
-> **Note (Nov 2026):** the installable PWA and service worker have been removed. Figures and commands below that mention the worker, precache globs, or `assert-pwa-precache.mjs` are historical.
+> **Note (Nov 2026):** the installable PWA and service worker have been removed. Figures and commands below that mention the worker, precache globs, or `assert-pwa-precache.mjs` are historical. The `e2e/visual-screens.spec.ts` screenshot baselines mentioned below have also been removed; UI review now uses the manual captures in [TESTING.md](./TESTING.md).
 
 Measure-only audit of **cold start**, the **first-visit service worker** and the
 **boot main thread**, plus the Town → Defense handoff. 30 Nov 2026, from
@@ -262,7 +262,7 @@ tinted scenery, not a structural change. Screens:
 
 Notes before shipping this: these atlases are pixel art that is **tinted at
 runtime** (`scripts/build-town-iso-assets.py` grades them), so check edges on a
-phone and run `e2e/visual-screens.spec.ts`. **Lossless WebP** is the conservative
+phone (the screenshot e2e spec this originally pointed at has been removed). **Lossless WebP** is the conservative
 variant: 1,058 KB for dim + 524 KB for lit = **−550 KB (−26 %)** with no pixel
 change. Phaser's `multiatlas` needs the atlas JSON's `textures[].image` to point at
 the new file, which is all the what-if tool changes. Small atlases are not worth
