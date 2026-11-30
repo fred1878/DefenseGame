@@ -7,6 +7,7 @@ import type { ModalInputLease } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
 import {
   fitText,
+  fitTextShrinking,
   type Box,
   type Button,
   type DgKit,
@@ -273,7 +274,8 @@ export class TraitwrightPanel {
 
   private refresh(): void {
     const v = traitwrightView(this.catalog, this.getSave(), this.state);
-    this.subtitle.setText(v.subtitle);
+    // Same 244px gap before the gold pill as the shop header.
+    fitTextShrinking(this.subtitle, v.subtitle, 244);
     this.goldText.setText(v.gold);
     this.bagLabel.left.setText(v.bagLabel.toUpperCase());
     this.pager.set(v.page, v.pages);
