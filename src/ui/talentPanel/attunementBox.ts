@@ -13,7 +13,7 @@ import {
   type TalentCatalog,
   type TalentTreeDef,
 } from "../../talents/talentTypes";
-import { addIcon, addText } from "./talentPanelDraw";
+import { addText } from "./talentPanelDraw";
 import { TALENT_LAYOUT as L } from "./talentPanelLayout";
 import { DG, PIXEL_FONT } from "./talentPanelTheme";
 
@@ -50,7 +50,7 @@ export type AttunementBoxView = {
     w: number;
     h: number;
     fillW: number;
-    /** x of each notch between tiers (tiers 1..n-1). */
+    /** x of each tier boundary before the last (drawn as a tick). */
     notches: number[];
   };
   tiers: AttunementTierView[];
@@ -70,8 +70,10 @@ export function attunementBoxView(
   const fullTier = attunementFullTier(catalog);
   const spent = treePointsSpent(talents, tree);
   const tier = attunementTier(catalog, talents, tree);
-  const left = L.pad + 12;
-  // The `btn` frame carries an ornament column inside its right border: keep
+  // The `btn` frame draws its border 18 design px wide (9 source px at ×2):
+  // start the bar and columns inside it so no edge crosses the frame.
+  const left = L.pad + 26;
+  // The same frame carries an ornament column inside its right border: keep
   // right-aligned numbers clear of it instead of reading as clipped.
   const right = width - L.pad - 26;
   const barY = L.attuneY + 28;
@@ -127,8 +129,9 @@ export function drawAttunementBox(
   view: AttunementBoxView,
 ): void {
   const { left, right, top, bar } = view;
-  addIcon(scene, layer, left + 8, top + 16, "sparkles", 14, DG.goldBright);
-  addText(scene, layer, left + 22, top + 16, "Attunement", 13, DG.text, {
+  // No icon here: the word alone sits at the x the icon used to start it, so
+  // dropping the icon did not move the title.
+  addText(scene, layer, left + 8, top + 16, "Attunement", 13, DG.text, {
     fontFamily: PIXEL_FONT,
   }).setOrigin(0, 0.5);
   addText(scene, layer, right, top + 16, view.label, 10, DG.goldText, {
@@ -141,7 +144,9 @@ export function drawAttunementBox(
     g.fillStyle(DG.gold, 1).fillRoundedRect(bar.x, bar.y, bar.fillW, bar.h, 4);
   }
   for (const x of bar.notches) {
-    g.lineStyle(1, DG.abyss, 1).lineBetween(x, bar.y, x, bar.y + bar.h);
+    // Ticks stand proud of the bar and read against both the empty slot and
+    // the gold fill, so every tier boundary is visible before it is earned.
+    g.lineStyle(1, DG.steel, 1).lineBetween(x, bar.y - 2, x, bar.y + bar.h + 2);
   }
   g.lineStyle(1, DG.iron, 1).strokeRoundedRect(bar.x, bar.y, bar.w, bar.h, 4);
   layer.add(g);
