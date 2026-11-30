@@ -18,7 +18,8 @@ export function detectLibc() {
   if (process.platform !== "linux") return null;
   try {
     const report = process.report?.getReport?.();
-    const header = typeof report === "string" ? JSON.parse(report).header : report?.header;
+    const header =
+      typeof report === "string" ? JSON.parse(report).header : report?.header;
     if (header?.glibcVersionRuntime) return "glibc";
   } catch {
     /* fall through */
@@ -56,7 +57,9 @@ function isMuslName(name) {
 }
 
 function isGnuName(name) {
-  return /(?:^|-)gnu(?:-|$)/i.test(name) || /cli-linux-(?:arm64|x64)$/i.test(name);
+  return (
+    /(?:^|-)gnu(?:-|$)/i.test(name) || /cli-linux-(?:arm64|x64)$/i.test(name)
+  );
 }
 
 function walkScoped(dir, visit) {
@@ -97,7 +100,9 @@ function pruneRoot(libc) {
   return { removed };
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+const isMain =
+  process.argv[1] &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const libc = detectLibc();
   if (!libc) {

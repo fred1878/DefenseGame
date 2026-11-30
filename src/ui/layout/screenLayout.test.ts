@@ -211,7 +211,6 @@ describe("screenLayout", () => {
     // Two status lines (wall, build) of ~17 px end inside the box.
     expect(townStatusTextTopY() + 2 * 17).toBeLessThan(box.bottom);
   });
-
 });
 
 describe("bindViewportToScale", () => {
