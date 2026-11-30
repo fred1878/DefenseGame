@@ -118,30 +118,39 @@ test.describe("endless mode panel layout", () => {
       scrollState.state!.maxVisibleRows,
     );
     expect(scrollState.state).toBeTruthy();
-    expect(scrollState.state!.maxVisibleRows).toBe(6);
+    // The list fills the card, so at least six rows are on screen; collapsed
+    // enemy lines keep the roster scrollable at this size.
+    expect(scrollState.state!.maxVisibleRows).toBeGreaterThanOrEqual(6);
     if (scrollState.state!.maxScroll > 0) {
       expect(scrollState.state!.scrollbarVisible).toBe(true);
     }
-    if (
-      scrollState.state &&
-      scrollState.state.maxScroll > 0 &&
-      scrollState.lastEnemyId
-    ) {
+    if (scrollState.state && scrollState.state.maxScroll > 0) {
       await page.evaluate(() => {
         const api = window.__DEFENSEGAME_E2E__?.api;
         const max = api?.getEndlessEnemyListScrollState()?.maxScroll ?? 0;
         api?.scrollEndlessEnemyList(max + 50);
       });
 
-      const lastInView = await page.evaluate((enemyId) => {
+      // Only a line's base row is shown until it is expanded, so the row that
+      // max scroll must bring into view is the bottom-most visible one, not the
+      // roster's last id (which can be a hidden variant).
+      const lastInView = await page.evaluate(() => {
         const targets =
           window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
+        const bottom = Object.keys(targets)
+          .filter((k) => k.startsWith("endless-enemy-"))
+          .map((k) => ({
+            id: k.slice("endless-enemy-".length),
+            y: targets[k]!.y,
+          }))
+          .sort((a, b) => b.y - a.y)[0];
+        const enemyId = bottom?.id ?? "";
         return {
           row: targets[`endless-enemy-${enemyId}`] ?? null,
           minus: targets[`endless-cap-minus-${enemyId}`] ?? null,
           plus: targets[`endless-cap-plus-${enemyId}`] ?? null,
         };
-      }, scrollState.lastEnemyId);
+      });
 
       expect(lastInView.row).toBeTruthy();
       expect(lastInView.minus).toBeTruthy();
@@ -321,10 +330,13 @@ test.describe("endless mode panel layout", () => {
     const target = await page.evaluate(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       const selected = new Set(api?.getEndlessSelectedEnemyIds() ?? []);
-      const roster = api?.getEndlessRosterEnemyIds() ?? [];
-      const enemyId =
-        roster.find((id) => !selected.has(id)) ?? roster[1] ?? "grunt";
-      const pt = api?.getUiTapTargets()[`endless-enemy-${enemyId}`];
+      const targets = api?.getUiTapTargets() ?? {};
+      // Collapsed variants have no tap target, so tap a visible, unselected row.
+      const enemyId = Object.keys(targets)
+        .filter((k) => k.startsWith("endless-enemy-"))
+        .map((k) => k.slice("endless-enemy-".length))
+        .find((id) => !selected.has(id));
+      const pt = enemyId ? targets[`endless-enemy-${enemyId}`] : undefined;
       return { enemyId, pt };
     });
     expect(target.pt).toBeTruthy();

@@ -67,6 +67,6 @@ export function endlessPanelE2eScrollState(
     listViewportH: layout.listViewportH,
     contentHeight: layout.contentHeight,
     scrollbarVisible: layout.maxScroll > 0,
-    maxVisibleRows: MAX_VISIBLE_ROWS,
+    maxVisibleRows: layout.maxVisibleRows ?? MAX_VISIBLE_ROWS,
   };
 }

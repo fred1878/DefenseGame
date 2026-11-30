@@ -1,7 +1,8 @@
 /**
  * Pixel-art UI pieces cut from free itch.io packs (`public/assets/ui/itch/`, credits in
  * CREDITS.md): `da-*` Dark Ages UI (Hypnobius), `gp-*` Gothic Pixel UI (AbyssOwl,
- * credit required), `ed-*` Edinnu UI (rowdy41). Only the cut pieces used ship. `dg-*` are
+ * credit required), `ed-*` Edinnu UI (rowdy41), `tr-*` Tiny RPG Mana Soul GUI (tiopalada,
+ * CC0, recoloured to the Dark Ages palette). Only the cut pieces used ship. `dg-*` are
  * DefenseGame originals (red close button, coin, compare arrows, info "i", enemy and slain counters,
  * town menu icons: gear helm, talent tree, fullscreen, debug cog, update).
  */
@@ -31,6 +32,8 @@ export const UI_PART_FILES = [
   "gp-oval",
   "gp-toggle-on",
   "gp-toggle-off",
+  "tr-step-less",
+  "tr-step-more",
   "ed-heart",
   "ed-moon",
   "dg-close-red",

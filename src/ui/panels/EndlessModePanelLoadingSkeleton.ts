@@ -71,16 +71,6 @@ export class EndlessModePanelLoadingSkeleton {
     const startY = crY + crLineHalf + gapCrToStart + startBtnH / 2;
     const closeY = startY + scaleUiY(56);
 
-    const hintSk = scene.add.rectangle(
-      GAME.width / 2,
-      scaleUiY(118),
-      rowW,
-      scaleUiY(14),
-      PALETTE.zinc700,
-      0.85,
-    );
-    this.root.add(hintSk);
-
     for (let i = 0; i < ENDLESS_PANEL_LOADING_SKELETON_ROWS; i++) {
       const cy = listTop + i * rowStride + rowH / 2;
       const nameCx = listLeft + nameColW / 2;
