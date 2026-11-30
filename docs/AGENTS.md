@@ -21,16 +21,20 @@ npm run lint             # Biome check: lint + formatting; warnings fail too (CI
 npm run knip             # unused files/exports/deps (CI only — never run this in an agent session)
 npm run check:arch       # import cycles + layer rules vs scripts/data/architecture-baseline.json (CI gate)
 npm run format           # Biome formatter (fix what `lint` reports as unformatted)
-npm run test             # Vitest only
+npm run test             # Vitest only (the economy-sim suite is NOT included)
+npm run test:sim         # economy-sim suite: opt-in only, never gates, no workflow runs it
 npm run test:coverage    # Vitest + coverage thresholds
 npm run build            # tsc -b + production bundle → dist/
 npm run build:e2e        # production build with E2E hooks
 npm run test:e2e         # Playwright (run build:e2e first; not part of verify)
 npm run preview
 npm run sim:economy      # headless campaign economy sim → sim-output/ (see ECONOMY_SIM.md)
+npm run sim:bands        # fixed-seed balance drift, opt-in only (never a gate)
 ```
 
 Use `verify` after ordinary edits. Run Playwright or `test:coverage` only for e2e or coverage work, or a merge-ready PR. CI: [TESTING.md](./TESTING.md), [CI_RELEASES.md](./CI_RELEASES.md). Node 24 (`.nvmrc`).
+
+**The economy sim is opt-in.** No workflow runs it: do not run `test:sim` or any `sim:*` script unless the user explicitly asks for a sim run.
 
 ## Repository layout
 

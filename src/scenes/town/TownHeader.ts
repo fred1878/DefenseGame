@@ -258,6 +258,8 @@ export type TownHeaderButtons = {
   talentsButton: TouchButton;
   fullscreenButton: TouchButton;
   updateButton?: TouchButton;
+  /** Show (or hide) the unspent-vigil badge on the Talents button. */
+  setTalentVigils: (n: number) => void;
 };
 
 /** Debug cog, Talents / Gear menu buttons, fullscreen icon (+ native update icon). */
@@ -267,6 +269,8 @@ export function createTownHeaderButtons(
     onDebug: () => void;
     onGear: () => void;
     onTalents: () => void;
+    /** Unspent vigils to badge on the Talents button. */
+    vigils?: number;
   },
 ): TownHeaderButtons {
   const safe = readSafeInsets();
@@ -294,6 +298,41 @@ export function createTownHeaderButtons(
   });
   talentsButton.container.setData("testid", "town-talents");
 
+  // Unspent-vigil badge on the Talents crest, so a night's reward is visible
+  // without opening the screen.
+  const badge = scene.add.graphics();
+  const badgeText = scene.add
+    .text(
+      0,
+      0,
+      "",
+      uiTextStyle(scene, {
+        fontSize: "11px",
+        color: "#1A1410",
+        fontStyle: "bold",
+      }),
+    )
+    .setOrigin(0.5);
+  const badgeNode = scene.add.container(0, 0, [badge, badgeText]);
+  badgeNode.setPosition(
+    TOWN_MENU_BUTTON.talentsWidth / 2 - 8,
+    -TOWN_MENU_BUTTON.height / 2 + 7,
+  );
+  talentsButton.container.add(badgeNode);
+  const setTalentVigils = (n: number): void => {
+    const vigils = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
+    badgeNode.setVisible(vigils > 0);
+    badge.clear();
+    if (vigils <= 0) {
+      badgeText.setText("");
+      return;
+    }
+    badge.fillStyle(0xf2c75c, 1).fillCircle(0, 0, 9);
+    badge.lineStyle(1.5, 0x1a1410, 1).strokeCircle(0, 0, 9);
+    badgeText.setText(vigils > 9 ? "9+" : String(vigils));
+  };
+  setTalentVigils(handlers.vigils ?? 0);
+
   const fullscreenButton = createTownIconButton(scene, {
     pos: townFullscreenButtonPosition(),
     size: TOWN_HEADER_ICON,
@@ -311,6 +350,7 @@ export function createTownHeaderButtons(
     gearButton,
     talentsButton,
     fullscreenButton,
+    setTalentVigils,
     ...nativeButtons,
   };
 }

@@ -241,6 +241,9 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     setAutoAttackEnabled(on: boolean) {
       activeDefenseE2e(game)?.setAutoAttackEnabled(on);
     },
+    useReadyGearActives() {
+      return activeDefenseE2e(game)?.useReadyGearActives() ?? [];
+    },
     getDefenseWallHp() {
       return activeDefenseE2e(game)?.wallHp() ?? 0;
     },

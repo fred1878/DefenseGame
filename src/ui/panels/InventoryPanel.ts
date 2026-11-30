@@ -15,6 +15,7 @@ import {
   type ActionBar,
   type DetailBox,
 } from "../gearPanel/gearPanelChrome";
+import type { ItemInfoView } from "../../gear/itemInfo";
 import {
   BAG_TILES_PER_PAGE,
   carriedConsumables,
@@ -25,6 +26,10 @@ import {
   type GearPanelState,
 } from "../gearPanel/gearPanelLogic";
 import { inventoryView } from "../gearPanel/inventoryPanelView";
+import {
+  createItemInfoOverlay,
+  type ItemInfoOverlay,
+} from "../gearPanel/itemInfoOverlay";
 import type { ActionView } from "../gearPanel/shopPanelView";
 
 const SLOT_TILE = 54;
@@ -47,6 +52,20 @@ const BAG_PITCH = 74;
 const BAG_TOP = 610;
 const STAT_ROWS = 8;
 
+/** One equipment slot cell, with the `i` badge's item info. */
+type SlotCell = {
+  slot: EquipSlot;
+  tile: Tile;
+  infoView: ItemInfoView | null;
+};
+
+/** One bag cell, with the `i` badge's item info. */
+type BagCell = {
+  tile: Tile;
+  key: number | null;
+  infoView: ItemInfoView | null;
+};
+
 /**
  * Inventory overlay (town Gear button): 11 equipment slots around the hero
  * portrait, total stats, a 7×3 paged bag grid, item detail + compare,
@@ -60,7 +79,8 @@ export class InventoryPanel {
   private readonly goldText: Phaser.GameObjects.Text;
   private readonly closeTap: Tap;
   private readonly tabs: ReturnType<DgKit["tabs"]>;
-  private readonly slots: { slot: EquipSlot; tile: Tile }[] = [];
+  /** Equipment slots, each with its own `i` badge (opens that item's info). */
+  private readonly slots: SlotCell[] = [];
   private readonly heroCaption: Phaser.GameObjects.Text;
   private readonly statRows: {
     label: Phaser.GameObjects.Text;
@@ -70,10 +90,12 @@ export class InventoryPanel {
   private readonly sortText: Phaser.GameObjects.Text;
   private readonly sortTap: Tap;
   private readonly pager: ReturnType<DgKit["pager"]>;
-  private readonly tiles: { tile: Tile; key: number | null }[] = [];
+  /** Bag cells, each with its own `i` badge. */
+  private readonly tiles: BagCell[] = [];
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
   private readonly footnote: Phaser.GameObjects.Text;
+  private readonly itemInfo: ItemInfoOverlay;
   private state: GearPanelState = createGearPanelState("bag");
   private tornDown = false;
 
@@ -148,10 +170,22 @@ export class InventoryPanel {
     kit.box(269, 482, 1, 46, { fill: DG_THEME.borderIron, radius: 0 });
     for (const slot of EQUIP_SLOTS) {
       const p = SLOT_POS[slot];
-      const tile = kit.tile(p.x, p.y, SLOT_TILE, () =>
-        this.dispatch({ type: "selectSlot", slot }),
-      );
-      this.slots.push({ slot, tile });
+      const cell: SlotCell = {
+        slot,
+        tile: kit.tile(
+          p.x,
+          p.y,
+          SLOT_TILE,
+          () => this.dispatch({ type: "selectSlot", slot }),
+          {
+            onInfo: () => {
+              if (cell.infoView) this.itemInfo.open(cell.infoView);
+            },
+          },
+        ),
+        infoView: null,
+      };
+      this.slots.push(cell);
       kit
         .text(p.x + SLOT_TILE / 2, p.y + SLOT_TILE + 9, "", {
           size: 12,
@@ -183,14 +217,21 @@ export class InventoryPanel {
     for (let i = 0; i < BAG_TILES_PER_PAGE; i++) {
       const x = 16 + (i % 7) * BAG_PITCH;
       const y = BAG_TOP + Math.floor(i / 7) * BAG_PITCH;
-      const cell: { tile: Tile; key: number | null } = {
+      const cell: BagCell = {
         key: null,
-        tile: kit.tile(x, y, BAG_TILE, () => this.onTile(cell.key)),
+        tile: kit.tile(x, y, BAG_TILE, () => this.onTile(cell.key), {
+          onInfo: () => {
+            if (cell.infoView) this.itemInfo.open(cell.infoView);
+          },
+        }),
+        infoView: null,
       };
       this.tiles.push(cell);
     }
 
-    this.detail = createDetailBox(kit, 836, 1108);
+    this.detail = createDetailBox(kit, 836, 1108, (view) =>
+      this.itemInfo.open(view),
+    );
     this.actionBar = createActionBar(kit, 1120, 48, (id) => this.onAction(id));
     this.footnote = kit.text(270, 1184, "", {
       size: 12,
@@ -198,6 +239,7 @@ export class InventoryPanel {
       originX: 0.5,
       originY: 0.5,
     });
+    this.itemInfo = createItemInfoOverlay(scene);
     this.refresh();
     kit.whenTitleFontReady(() => {
       if (!this.tornDown) this.refresh();
@@ -223,6 +265,7 @@ export class InventoryPanel {
   }
 
   private dispatch(cmd: GearPanelCommand): void {
+    this.itemInfo.close();
     const prev = this.getSave();
     const { save, state } = reduceGearPanel(
       this.ctx,
@@ -246,9 +289,12 @@ export class InventoryPanel {
       v.consumableCount,
     ]);
     v.slots.forEach((s, i) => {
-      this.slots[i]!.tile.show(s.tile, {
+      const cell = this.slots[i]!;
+      cell.infoView = s.info;
+      cell.tile.show(s.tile, {
         selected: s.selected,
         emptyIcon: s.emptyIcon,
+        info: !!s.info,
       });
     });
     this.heroCaption.setText(v.heroCaption);
@@ -268,7 +314,8 @@ export class InventoryPanel {
     v.tiles.forEach((t, i) => {
       const cell = this.tiles[i]!;
       cell.key = t.key;
-      cell.tile.show(t.tile, { selected: t.selected });
+      cell.infoView = t.info;
+      cell.tile.show(t.tile, { selected: t.selected, info: !!t.info });
     });
     this.detail.show(
       v.detail,
@@ -284,6 +331,7 @@ export class InventoryPanel {
     if (this.tornDown) return;
     this.tornDown = true;
     playUiSfx(this.kit.scene, "panelClose");
+    this.itemInfo.destroy();
     this.lease.release();
     if (this.root.active) this.root.destroy();
     this.onDismiss?.();
@@ -298,9 +346,15 @@ export class InventoryPanel {
     add("inv-sort", this.sortTap);
     add("inv-prev", this.pager.prev);
     add("inv-next", this.pager.next);
-    for (const s of this.slots) add(`inv-slot-${s.slot}`, s.tile.tap);
+    for (const s of this.slots) {
+      add(`inv-slot-${s.slot}`, s.tile.tap);
+      add(`inv-slot-info-${s.slot}`, s.tile.infoTap);
+    }
+    if (this.detail.infoTap) add("inv-item-info", this.detail.infoTap);
     this.tiles.forEach((cell, i) => {
-      if (cell.key !== null) add(`inv-bag-${i}`, cell.tile.tap);
+      if (cell.key === null) return;
+      add(`inv-bag-${i}`, cell.tile.tap);
+      add(`inv-bag-info-${i}`, cell.tile.infoTap);
     });
     this.actionBar.buttons.forEach((b, i) => {
       const id = this.actionBar.ids[i];

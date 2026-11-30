@@ -427,20 +427,25 @@ Top level:
 | `halfReductionAt` | Armour value that gives 50% reduction; reduction = armour / (armour + halfReductionAt). |
 | `maxReductionPct` | Hard cap on armour damage reduction, in percent (0–100). |
 | `itemLevelPriceStepPct` | Price grows by this percent per item level above the base's `minItemLevel`. |
-| `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). Omitted stats are uncapped; capped today: `spellCooldownPct` (99) and `critChancePct` (100). Caps clip the gear sum only — the player's own base from `player.json` is added on top, and total crit chance is clamped at 100% in code. Crit damage has no cap. |
+| `statCaps` | Object of per-stat caps applied after summing gear (any flat stat id or `spellCooldownPct`). Omitted stats are uncapped; capped today: `spellCooldownPct` (99), `critChancePct` (100), `windupPct` (40) and `recoveryPct` (40). Caps clip the gear sum only — the player's own base from `player.json` is added on top, and total crit chance is clamped at 100% in code. Crit damage has no cap. |
 | `uniqueChanceByRarity` | Object of percent chance per rarity that a roll becomes an authored unique (below). |
 | `uniqueChanceBySource` | Optional percent modifier per roll source (`loot`, `trader`, `blacksmith`) applied multiplicatively to those per-rarity chances (−50 halves them; a 20 % magic chance becomes 10 %), clamped to 0–100; omitted sources are unchanged. A miss keeps the rarity that was rolled (including a 100 % `uniqueChanceByRarity` tier whose unique does not fit), so the modifier changes how often a rarity is unique, never which rarity the item is. |
 | `generation` | Object of random item roll rules (below). |
+| `families` | Optional object keyed by family id: pseudo-sets counted across equipped affix `family` tags. Each row is `{ label, bonuses }` with the threshold rows below; a family referenced by an affix must exist here or boot throws. |
+| `sets` | Optional object keyed by set id: authored sets of uniques. Each row is `{ name, members, bonuses }`; `members` must be uniques that carry the same `setId` back, checked both ways at boot. |
+| `subtypes` | Optional object keyed by subtype id (`sword`, `axe`, `spear`, `hammer`, `dagger`, `greatsword`, `bow`, `crossbow`, `javelin`, `sling`, `cloth`, `leather`, `mail`, `plate`): the rules identity of weapon and armour bases, separate from the animation `style`. Missing ids fall back to a default row (id label, inferred slot, own family, no tags). |
 | `rarities` | Object keyed by `common`, `magic`, `rare`, `epic`, `legendary` (all five required). |
 | `bases` | Object keyed by base id: the item types players can own (weapons, armour, rings, trinkets). |
 | `affixes` | Object keyed by affix id: random prefix / suffix pool rolled onto magic, rare and epic items. |
-| `uniques` | Object keyed by unique id: authored items at each rarity above common, with fixed stats, procs, optional `mechanics` (thorns, aegis, spell echo, execute, momentum, wallbond, flurry) and an optional active-ability `active` row. |
+| `uniques` | Object keyed by unique id: authored items at each rarity above common, with fixed stats, procs, optional `mechanics` (thorns, aegis, spell echo, execute, momentum, wallbond, flurry, kill heal, kill refund) and an optional active-ability `active` row. |
 
 `uniques.*.mechanics` rows — one row per flag; every number is the authored absolute value (no percentage of a base), parsed by `normalizeGearMechanic` and folded per kind by `mergeMechanics` (stacking rules: [ITEMS.md](./ITEMS.md) §9). Not boot-required: a unique may omit `mechanics` entirely.
 
 | Field | Kinds | Meaning |
 |-------|-------|---------|
-| `kind` | every row | Which flag the row is: `thorns`, `aegis`, `spellEcho`, `execute`, `momentum`, `wallbond` or `flurry`. |
+| `kind` | every row | Which flag the row is: `thorns`, `aegis`, `spellEcho`, `execute`, `momentum`, `wallbond`, `flurry`, `killHeal`, `killRefund` or `conditionDamage`. |
+| `condition` | `conditionDamage` | State the row reads before it pays out: `{ kind: belowHpPct, pct }`, `{ kind: aboveHpPct, pct }`, `{ kind: targetBelowHpPct, pct }`, `{ kind: nearWall }` or `{ kind: awayFromWall }`. Evaluated at the damage choke point with live player HP, the target's HP and the scene's wall proximity. |
+| `pct` | `conditionDamage` | Threshold percent for an HP condition (inclusive: at 30% HP a `belowHpPct` 30 row is active). Not used by the wall conditions. |
 | `flat` | `thorns` | Damage reflected to a melee attacker that hits the player, in HP. |
 | `cooldownMs` | `aegis` | Milliseconds each spent charge takes to regenerate; charges queue, so a shortfall refills one per interval. Must be greater than 0. |
 | `charges` | `aegis` | Optional hits the shield starts with, each on its own recharge timer; positive integer, defaults to 1. |
@@ -453,6 +458,9 @@ Top level:
 | `durationMs` | `momentum`, `flurry` | Milliseconds a stack lasts before it decays away. |
 | `rangeWu` | `wallbond` | Distance from the wall band that still counts as "near the wall", in WU. |
 | `damagePct` | `wallbond` | Extra damage percent while the player is near the wall. |
+| `healPct` | `killHeal` | Percent of max HP healed to the player when an enemy dies. |
+| `damagePct` | `conditionDamage` | Extra damage percent while the condition holds; rows with the same condition add, different conditions stay separate. |
+| `ms` | `killRefund` | Milliseconds taken off every active-ability cooldown when an enemy dies. |
 
 `generation`:
 
@@ -462,6 +470,9 @@ Top level:
 | `outdatedBaseStartLevels` | Item levels below the roll level at which bases start losing pick weight (4). |
 | `outdatedBaseEndLevels` | Item levels below the roll level at which bases never roll, weight 0 (8). |
 | `outdatedBaseStartWeight` | Pick weight at `outdatedBaseStartLevels` stale, tapering linearly to 0 (0.5). |
+| `pools` | Optional per-pool affix roll rules, keyed by pool (`stat`, `mechanic`). A pool without a row keeps weight 1 and no per-item cap. |
+| `weightMulByRarity` | Per-rarity multiplier on the pick weight of every affix in that pool (`0` removes the pool from that rarity). |
+| `maxPerItemByRarity` | Most affixes of that pool one item of that rarity may carry (whole number ≥ 0). Checked between picks, so a cap of 1 leaves the item's other slots to the other pools. |
 
 `uniqueChanceByRarity` (percent, 0–100 each; common never rolls a unique):
 
@@ -479,7 +490,7 @@ Each rarity:
 | `label` | Display name of the rarity in item tooltips and lists. |
 | `color` | `#rrggbb` text colour used for item names of this rarity. |
 | `minAffixes` | Fewest random affixes an item of this rarity rolls (integer). |
-| `maxAffixes` | Most random affixes an item of this rarity rolls (integer, ≥ minAffixes; max 2 prefixes + 2 suffixes). |
+| `maxAffixes` | Most random affixes an item of this rarity rolls (integer, ≥ minAffixes; max 3 prefixes + 3 suffixes). |
 | `priceMul` | Price multiplier over the base price for generated items of this rarity. |
 | `minItemLevel` | Lowest item level at which this rarity can roll (drops, trader). |
 | `weight` | Default relative roll weight; shops and drops can override per source. |
@@ -489,11 +500,30 @@ Each base (`minItemLevel` and `price` are also used here):
 | Field | Meaning |
 |-------|---------|
 | `name` | Display name of the base item (affix labels wrap around it). |
+| `subtype` | Weapon / armour subtype id (below). Weapons may omit it and inherit their animation `style`; armour must name it; jewellery takes none. A subtype's slot must match the base type, so a `plate` base can never be a weapon. |
 | `type` | Item type: meleeWeapon, rangedWeapon, helm, chest, hands, legs, boots, ring or trinket. |
 | `price` | Gold price of a common copy at its `minItemLevel` (rarity and level scale it). |
 | `modifiers` | Optional array of implicit stat modifiers (see Modifiers below). |
 | `melee` | Required for meleeWeapon: attack profile that replaces player.json melee values. |
 | `ranged` | Required for rangedWeapon: attack profile that replaces player.json ranged values. |
+
+Each subtype (`label` and `tags` are also used here):
+
+| Field | Meaning |
+|-------|---------|
+| `label` | Display name on the item card and detail line ("Rare Spear · item level 7"). |
+| `slot` | Equip group the subtype belongs to: meleeWeapon, rangedWeapon or armour. Validated against each base's `type`. |
+| `family` | Broad family later phases group on (`blade`, `polearm`, `blunt`, `bow`, `thrown`, `light`, `medium`, `heavy`). |
+| `tags` | Playstyle tags (`fast`, `reach`, `heavy`, `cleave`, `crit`, …) that talent and spell requirements can join on. |
+
+Family and set threshold rows (`bonuses`, shared by both blocks):
+
+| Field | Meaning |
+|-------|---------|
+| `pieces` | Pieces needed to unlock this row (positive integer). Rows are sorted by it, so the first unmet one is the next unlock. |
+| `bonuses` | Array of threshold rows; each may grant `modifiers`, `mechanics` or both. |
+| `members` | Authored sets only: the unique ids in the set (each carries `setId`). |
+| `label` | Short text for what the threshold grants ("+8% frost damage"), shown in the item detail. |
 
 Weapon profiles (`melee` and `ranged`; attack speed divides the three timings):
 
@@ -517,8 +547,13 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 |-------|---------|
 | `position` | prefix or suffix; an item gets at most two of each, and its name uses the first of each. |
 | `types` | Array of item types this affix can roll on. |
-| `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat, spells }` or `{ proc, … }`. |
-| `tiers` | Array of `{ minItemLevel, min, max }`; the highest unlocked tier rolls an integer in [min, max]. |
+| `requires` | Optional extra gate `{ subtypes: [...] }`: the affix only rolls on bases whose subtype is in the list (a spear can never roll a bow affix). Omit for the current behaviour. |
+| `pool` | Optional roll pool: `stat` (default) or `mechanic`. Pools carry the per-rarity weight multipliers and caps in `generation.pools`. |
+| `family` | Optional family id (pseudo-set). Pieces are counted across equipped items whenever stats are summed, so nothing is stored in the save. |
+| `trigger` | Optional event that fires the effect: `hit` (default, weapon hits) or `kill`. A `kill` trigger must carry a kill mechanic and a `hit` trigger must not (boot rejects the mismatch). |
+| `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat, spells }`, `{ proc, … }` or `{ mechanic }`. |
+| `mechanic` | Mechanic-keyed affixes: a kind string (`thorns`, `killHeal`, `killRefund`) or a row `{ kind, … }` for `execute` (`belowPct`), `wallbond` (`rangeWu`), `flurry` (`weapon`, `maxStacks`, `durationMs`) and `momentum` (`maxStacks`, `durationMs`). The rolled value fills the magnitude: `flat`, `bonusPct`, `damagePct`, `perStackPct`, `healPct` or `ms`. |
+| `tiers` | Array of `{ minItemLevel, min, max }`; the highest unlocked tier rolls a value in [min, max], kept to 2 decimal places. |
 | `min` | Lowest rolled value of a tier (stat value, or the proc's power: dot dps, slowPct, stun ms). |
 | `max` | Highest rolled value of a tier (inclusive). |
 | `proc` | Effect kind for on-hit affixes: dot, slow or stun (the rolled value fills dps, slowPct or ms). |
@@ -532,13 +567,14 @@ Each unique (`name`, `price`, `modifiers` are also used here):
 | `baseId` | Base item this unique is built on (sets its type and weapon profile). |
 | `itemLevel` | Lowest roll level the unique appears at; the item keeps the rolled level (never below this). |
 | `procs` | Array of on-hit procs (see Modifiers below); empty array for none. |
+| `setId` | Optional authored set id. The unique counts as one piece of that set while equipped; the set's `members` must list it. |
 | `note` | Short flavour line shown in the item detail. |
 
 Modifiers and procs:
 
 | Field | Meaning |
 |-------|---------|
-| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
+| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, windupPct (shorter weapon windup), recoveryPct (shorter weapon recovery), knockbackPct, projectileSpeedPct, armourPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
 | `value` | Amount added; flat for damage, HP and armour, percent for every *Pct stat. |
 | `element` | Damage flavor for elementDamagePct (fire, frost, lightning, water, physical); boosts spells of that flavor. |
 | `spell` | Spell id for spellDamagePct (more damage) or spellCooldownPct (shorter cooldown). |
@@ -753,7 +789,7 @@ Top level:
 |-------|---------|
 | `config` | Object with vigil income, the row ladder and the attunement / pact gates (below). |
 | `trees` | Array of trees; each is one screen, one axis, with its own flat node board. |
-| `pacts` | Array of tree pairs that pay out at 3 / 6 / 10 vigils in each of the two trees. |
+| `pacts` | Array of tree pairs that pay out at 4 / 8 / 12 vigils in each of the two trees. |
 
 `config`:
 

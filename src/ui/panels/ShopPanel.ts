@@ -38,6 +38,10 @@ import {
   traderRequests,
 } from "../gearPanel/requestPanelLogic";
 import {
+  createItemInfoOverlay,
+  type ItemInfoOverlay,
+} from "../gearPanel/itemInfoOverlay";
+import {
   filterChips,
   lockedCards,
   shopActions,
@@ -47,6 +51,7 @@ import {
   shopHeader,
   shopSections,
   type ActionView,
+  type ShopCardView,
 } from "../gearPanel/shopPanelView";
 
 const GRID_TOP = 242;
@@ -88,6 +93,7 @@ export class ShopPanel {
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
   private readonly footnote: Phaser.GameObjects.Text;
+  private readonly itemInfo: ItemInfoOverlay;
   private state: GearPanelState;
   private perPage = 12;
   private tornDown = false;
@@ -171,27 +177,45 @@ export class ShopPanel {
       this.dispatch({ type: "page", delta }),
     );
 
+    // The cards' `i` button opens the item's expanded info card.
+    const openCardInfo = (view: ShopCardView) => {
+      if (view.info) this.itemInfo.open(view.info);
+    };
     for (let i = 0; i < 12; i++) {
       const x = COLS_X[i % 2]!;
       const y = GRID_TOP + Math.floor(i / 2) * ROW_PITCH;
       this.cards.push(
-        createCard(kit, x, y, (card) => {
-          if (card.key === null) return;
-          this.dispatch(
-            this.state.tab === "bag"
-              ? { type: "select", uid: card.key }
-              : { type: "selectOffer", index: card.key },
-          );
-        }),
+        createCard(
+          kit,
+          x,
+          y,
+          (card) => {
+            if (card.key === null) return;
+            this.dispatch(
+              this.state.tab === "bag"
+                ? { type: "select", uid: card.key }
+                : { type: "selectOffer", index: card.key },
+            );
+          },
+          openCardInfo,
+        ),
       );
     }
     this.soonLabel = kit.section(GRID_TOP + 5 * ROW_PITCH + 12);
     for (let i = 0; i < 2; i++) {
       this.locked.push(
-        createCard(kit, COLS_X[i]!, GRID_TOP + 5 * ROW_PITCH + 28, null),
+        createCard(
+          kit,
+          COLS_X[i]!,
+          GRID_TOP + 5 * ROW_PITCH + 28,
+          null,
+          openCardInfo,
+        ),
       );
     }
-    this.detail = createDetailBox(kit, DETAIL_TOP, DETAIL_BOTTOM);
+    this.detail = createDetailBox(kit, DETAIL_TOP, DETAIL_BOTTOM, (view) =>
+      this.itemInfo.open(view),
+    );
     this.actionBar = createActionBar(kit, ACTION_Y, 50, (id) =>
       this.onAction(id),
     );
@@ -201,6 +225,7 @@ export class ShopPanel {
       originX: 0.5,
       originY: 0.5,
     });
+    this.itemInfo = createItemInfoOverlay(scene);
     this.refresh();
     kit.whenTitleFontReady(() => {
       if (!this.tornDown) this.refresh();
@@ -222,6 +247,7 @@ export class ShopPanel {
   }
 
   private dispatch(cmd: GearPanelCommand): void {
+    this.itemInfo.close();
     const prev = this.getSave();
     const { save, state } = reduceGearPanel(
       this.ctx,
@@ -345,6 +371,7 @@ export class ShopPanel {
     if (this.tornDown) return;
     this.tornDown = true;
     playUiSfx(this.kit.scene, "panelClose");
+    this.itemInfo.destroy();
     this.lease.release();
     if (this.root.active) this.root.destroy();
     this.onDismiss?.();
@@ -366,7 +393,11 @@ export class ShopPanel {
     }
     this.cards.forEach((card, i) => {
       if (card.key !== null && card.tap) add(`shop-card-${i}`, card.tap);
+      if (card.key !== null && card.infoTap) {
+        add(`shop-card-info-${i}`, card.infoTap);
+      }
     });
+    if (this.detail.infoTap) add("shop-item-info", this.detail.infoTap);
     this.actionBar.buttons.forEach((b, i) => {
       const id = this.actionBar.ids[i];
       if (id && b.visible && b.enabled) add(`shop-${id}`, b.tap);

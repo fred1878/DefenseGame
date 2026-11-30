@@ -15,6 +15,7 @@ import { saveProgress } from "../core/save/autoSave";
 import { setActiveSaveSlot } from "../core/save/activeSlot";
 import { showTouchInput } from "../debug/DebugState";
 import { applySaveLoadout } from "../talents/talentRuntime";
+import { pointsAvailable } from "../talents/talentLogic";
 import {
   DEBUG_MENU_CLOSE,
   resumeFromDebugMenu,
@@ -91,6 +92,8 @@ export class TownScene extends Phaser.Scene {
   private talentsButton!: ReturnType<typeof createTouchButton>;
   private fullscreenButton!: ReturnType<typeof createTouchButton>;
   private updateButton: ReturnType<typeof createTouchButton> | undefined;
+  /** Repaints the Talents button's unspent-vigil badge. */
+  private setTalentVigils: ((n: number) => void) | null = null;
   private buildingControls = new Map<string, TownBuildingControl>();
   private statusFlashEvent: Phaser.Time.TimerEvent | null = null;
   private touchDebug!: TouchInputDebugDraw;
@@ -160,6 +163,10 @@ export class TownScene extends Phaser.Scene {
     this.refreshStatus(store);
 
     const buttons = createTownHeaderButtons(this, {
+      vigils: pointsAvailable(
+        this.save.talents,
+        debugEconomyPolicy(this.registry),
+      ),
       onDebug: () => this.overlays.launchDebugMenu(),
       onGear: () => {
         this.syncSaveFromRegistry();
@@ -175,6 +182,7 @@ export class TownScene extends Phaser.Scene {
     this.talentsButton = buttons.talentsButton;
     this.fullscreenButton = buttons.fullscreenButton;
     this.updateButton = buttons.updateButton;
+    this.setTalentVigils = buttons.setTalentVigils;
 
     this.touchDebug = new TouchInputDebugDraw(this);
     this.fpsOverlay = new FpsDebugOverlay(this);
@@ -331,6 +339,9 @@ export class TownScene extends Phaser.Scene {
     setSave(this.registry, this.save);
     applySaveLoadout(this.save);
     this.refreshStatus(getDataStore(this.registry));
+    this.setTalentVigils?.(
+      pointsAvailable(this.save.talents, debugEconomyPolicy(this.registry)),
+    );
   }
 
   /** Make the slot the live run (autosaves now go there) and restart Town. */

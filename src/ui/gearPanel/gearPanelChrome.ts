@@ -4,7 +4,10 @@
  */
 import type Phaser from "phaser";
 import { GAME } from "../../config";
-import { INPUT_MODALITY } from "../../input/inputModality";
+import {
+  INPUT_MODALITY,
+  type InputModalityToken,
+} from "../../input/inputModality";
 import {
   openModalPanel,
   type ModalInputLease,
@@ -21,6 +24,7 @@ import {
   type Tap,
   type Tile,
 } from "./dgPanelKit";
+import type { ItemInfoView } from "../../gear/itemInfo";
 import type { ActionView, DetailView, ShopCardView } from "./shopPanelView";
 
 export type OverlayRoot = {
@@ -29,10 +33,16 @@ export type OverlayRoot = {
   lease: ModalInputLease;
 };
 
-/** Full-screen container (depth 500) over a dark backdrop, holding the modal lease. */
-export function createOverlayRoot(scene: Phaser.Scene): OverlayRoot {
+/**
+ * Full-screen container (depth 500) over the warm near-black mockup backdrop,
+ * holding the modal lease for `token` (the Town gear panel by default).
+ */
+export function createOverlayRoot(
+  scene: Phaser.Scene,
+  token: InputModalityToken = INPUT_MODALITY.townGear,
+): OverlayRoot {
   const modal = openModalPanel(scene, {
-    token: INPUT_MODALITY.townGear,
+    token,
     dimColor: 0x0c0a09,
     dimAlpha: 1,
     // The gradient below is opaque and full-screen.
@@ -61,6 +71,8 @@ export type Card = {
   statLine: StatLine;
   lock: Phaser.GameObjects.Image | null;
   tap: Tap | null;
+  /** Opens the expanded info card; null when the card has no item info. */
+  infoTap: Tap | null;
   key: number | null;
   show(view: ShopCardView | null): void;
 };
@@ -73,6 +85,7 @@ export function createCard(
   x: number,
   y: number,
   onTap: ((card: Card) => void) | null,
+  onInfo: ((view: ShopCardView) => void) | null = null,
 ): Card {
   const box = kit.box(x, y, CARD_W, CARD_H, {
     fill: DG_THEME.bgRaised,
@@ -102,6 +115,25 @@ export function createCard(
   });
   /** Stat line: runs grow to fit the item, so no stat is dropped by a pool. */
   const stats = statLine(kit);
+  // Expanded-info button: bottom-right corner, above the card's own tap target.
+  const infoBox = kit.box(x + CARD_W - 26, y + CARD_H - 26, 18, 18, {
+    fill: DG_THEME.bgSlot,
+    stroke: DG_THEME.borderSteel,
+    strokeWidth: 1,
+    radius: 9,
+  });
+  const infoGlyph = kit.text(x + CARD_W - 17, y + CARD_H - 16, "i", {
+    size: 11,
+    title: true,
+    bold: true,
+    color: DG_THEME.accentGold,
+    originX: 0.5,
+    originY: 0.5,
+  });
+  infoBox.g.setVisible(false);
+  infoGlyph.setVisible(false);
+  let current: ShopCardView | null = null;
+  let infoTap: Tap | null = null;
   const card: Card = {
     box,
     tile,
@@ -112,15 +144,21 @@ export function createCard(
     statLine: stats,
     lock,
     tap: null,
+    infoTap: null,
     key: null,
     show: (v) => {
       const on = v !== null;
+      current = v;
       card.key = v?.key ?? null;
       for (const go of [box.g, name, price, coin, meta]) go?.setVisible(on);
       stats.hide();
       tile.setVisible(on);
       lock?.setVisible(on && !!v?.locked);
       card.tap?.setEnabled(on && !v?.locked);
+      const showInfo = on && !!v?.info && !!onInfo;
+      infoBox.g.setVisible(showInfo);
+      infoGlyph.setVisible(showInfo);
+      infoTap?.setEnabled(showInfo);
       if (!v) return;
       box.paint(
         v.selected
@@ -155,22 +193,62 @@ export function createCard(
         v.statParts ?? [{ text: v.stat }],
         x + 72,
         y + 48,
-        x + CARD_W - 10,
+        x + CARD_W - (showInfo ? 32 : 10),
         DG_THEME.textSecondary,
       );
     },
   };
+  if (onInfo) {
+    infoTap = kit.tap(x + CARD_W - 28, y + CARD_H - 28, 22, 22, (event) => {
+      // Sits inside the card's own tap: only one of them should act.
+      event?.stopPropagation?.();
+      if (current?.info) onInfo(current);
+    });
+    card.infoTap = infoTap;
+  }
   if (onTap) card.tap = kit.tap(x, y, CARD_W, CARD_H, () => onTap(card));
   card.show(null);
   return card;
 }
 
-const DETAIL_LINES = 6;
+const DETAIL_LINES = 10;
 const DETAIL_ROWS = 8;
 const DETAIL_PILLS = 6;
+/** Row pitch for the detail lines: roomy by default, tighter when a roll is wide. */
+const LINE_PITCH = 22;
+const LINE_MIN_PITCH = 16;
+/** Room kept under the lines for the compare title and its first rows. */
+const COMPARE_RESERVE = 46;
+
+export type DetailLineFit = {
+  /** Vertical step between lines, in px. */
+  pitch: number;
+  /** How many lines are drawn; below the request only for absurd roll counts. */
+  shown: number;
+};
+
+/**
+ * How many of an item's text lines fit above the compare block. A five-affix
+ * epic (or a plate base plus five affixes) is eight lines, which needs the
+ * tighter pitch; the compare rows give up their room first, never the item.
+ */
+export function fitDetailLines(count: number, area: number): DetailLineFit {
+  const cap = Math.min(count, DETAIL_LINES);
+  if (cap <= 0) return { pitch: LINE_PITCH, shown: 0 };
+  // Six lines read better at the roomy pitch; anything wider earns its space.
+  const reserve = cap <= 6 ? COMPARE_RESERVE : 0;
+  const usable = Math.max(0, area - reserve);
+  const pitch = Math.max(
+    LINE_MIN_PITCH,
+    Math.min(LINE_PITCH, Math.floor(usable / cap)),
+  );
+  return { pitch, shown: Math.min(cap, Math.floor(usable / pitch)) };
+}
 
 export type DetailBox = {
   show(d: DetailView | null, hint: string): void;
+  /** Expanded-info button for the shown item; null when the panel has none. */
+  readonly infoTap: Tap | null;
 };
 
 /**
@@ -181,6 +259,7 @@ export function createDetailBox(
   kit: DgKit,
   top: number,
   bottom: number,
+  onInfo: ((view: ItemInfoView) => void) | null = null,
 ): DetailBox {
   const panel = kit.box(16, top, 508, bottom - top, {
     fill: DG_THEME.bgPanel,
@@ -229,6 +308,31 @@ export function createDetailBox(
     fill: DG_THEME.borderIron,
     radius: 0,
   });
+  // Expanded-info button in the top-right corner of the detail card.
+  const infoBox = kit.box(508 - 34, top + 14, 22, 22, {
+    fill: DG_THEME.bgSlot,
+    stroke: DG_THEME.borderSteel,
+    strokeWidth: 1,
+    radius: 11,
+  });
+  const infoGlyph = kit.text(508 - 23, top + 25, "i", {
+    size: 12,
+    title: true,
+    bold: true,
+    color: DG_THEME.accentGold,
+    originX: 0.5,
+    originY: 0.5,
+  });
+  infoBox.g.setVisible(false);
+  infoGlyph.setVisible(false);
+  let currentInfo: ItemInfoView | null = null;
+  const infoTap = onInfo
+    ? kit.tap(508 - 36, top + 12, 26, 26, (event) => {
+        event?.stopPropagation?.();
+        if (currentInfo) onInfo(currentInfo);
+      })
+    : null;
+  infoTap?.setEnabled(false);
   const cmpTitle = kit
     .text(32, 0, "", {
       size: 12,
@@ -287,8 +391,14 @@ export function createDetailBox(
     info.setVisible(false);
   };
   return {
+    infoTap,
     show: (d, hint) => {
       hideAll();
+      currentInfo = d?.infoView ?? null;
+      const showInfo = !!currentInfo && !!onInfo;
+      infoBox.g.setVisible(showInfo);
+      infoGlyph.setVisible(showInfo);
+      infoTap?.setEnabled(showInfo);
       tile.setVisible(!!d?.tile);
       if (d?.tile) tile.show(d.tile);
       const textX = d?.tile ? 106 : 32;
@@ -308,8 +418,8 @@ export function createDetailBox(
       });
       name.setColor(d.nameColor);
       setTextGlow(name, d.nameColor, !!d.glow);
-      fitText(name, d.name, 508 - textX - 16);
-      fitText(subline, d.subline, 508 - textX - 16);
+      fitText(name, d.name, 508 - textX - (showInfo ? 46 : 16));
+      fitText(subline, d.subline, 508 - textX - (showInfo ? 46 : 16));
       let y = top + (d.tile ? 68 : 52);
       const limit = bottom - 14;
       const pills = d.pills ?? [];
@@ -344,7 +454,9 @@ export function createDetailBox(
       } else {
         y = top + 74;
       }
-      d.lines.slice(0, DETAIL_LINES).forEach((line, i) => {
+      // The item's own lines win the space; the compare block takes what is left.
+      const lineFit = fitDetailLines(d.lines.length, limit - y);
+      d.lines.slice(0, lineFit.shown).forEach((line, i) => {
         if (y + 10 > limit) return;
         const l = lines[i]!;
         l.icon?.setPosition(32, y).setVisible(true);
@@ -372,14 +484,20 @@ export function createDetailBox(
           if (t.text !== seg.text) break;
         }
         l.tag.setPosition(508, y).setText(line.tag).setVisible(!!line.tag);
-        y += 22;
+        y += lineFit.pitch;
       });
-      if (d.info.length) {
+      // A roll too wide for the box says so instead of dropping lines silently.
+      const hidden = d.lines.length - lineFit.shown;
+      const notes =
+        hidden > 0
+          ? [...d.info, `+${hidden} more in the expanded card`]
+          : d.info;
+      if (notes.length) {
         info
           .setPosition(32, y - 6)
-          .setText(d.info.join("\n"))
+          .setText(notes.join("\n"))
           .setVisible(true);
-        y += (info.height || d.info.length * 20) + 4;
+        y += (info.height || notes.length * 20) + 4;
       }
       if (!d.compareTitle || y + 40 > limit) return;
       y += 4;

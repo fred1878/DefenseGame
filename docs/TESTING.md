@@ -9,10 +9,13 @@
 | `npm run knip` | Unused files / exports / deps (config: `knip.json`). **CI only** — the `verify` job runs it; don't run it in agent sessions and it is not part of `npm run verify`. |
 | `npm run check:arch` | Runtime import cycles + folder layer rules in `src/` (`scripts/check-architecture.mjs`). Fails on new debt and on fixed debt still listed in `scripts/data/architecture-baseline.json`; refresh with `node scripts/check-architecture.mjs --update-baseline` after removing debt. The baseline has been **empty** since refactor phase P1 and `--update-baseline` can only remove entries, so any new cycle or layer violation fails the gate. |
 | `npm run format` | Biome formatter; run it when `lint` reports formatting |
-| `npm run test` | Vitest unit + integration (`src/**/*.test.ts`), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
+| `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
+| `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
 | `npm run test:coverage` | Vitest with `@vitest/coverage-v8` (HTML under `coverage/`) |
 | `npm run build:e2e` | Production bundle with `VITE_E2E=true` (test hooks enabled) |
 | `npm run test:e2e` | Playwright browser suites (`e2e/`) |
+
+**The economy sim is not a gate, and it is opt-in.** `src/sim/**` tests describe the balance (win rates, what each strategy buys, how much gold a night is worth), so they live in `vitest.sim.config.ts` and run with `npm run test:sim`. A failed sim run means "the sim says the balance moved" — a warning to read, not a build to fix. `npm run verify` never runs it, and **no CI workflow runs it either**: run `test:sim` or any `sim:*` script only when the user explicitly asks for a sim run. Keep game-behaviour assertions that must never drift in the normal suite; keep anything that depends on the tuned numbers in the sim suite.
 
 The **`e2e`** job **needs `verify`** (they run sequentially, not in parallel). Each job still has its own `npm ci`. When e2e is skipped, the e2e job is a single skip step (still green).
 
@@ -250,7 +253,7 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 | functions | 97.5% | ~98.1% |
 | branches | 93% | ~93.6% |
 
-**Excluded from coverage:** production entries (`bootstrap.ts`, `gameMain.ts`), E2E-only defense adapters (`DefenseSceneE2E*`), and Capacitor update stubs. `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them. `TownSceneE2E`, `TownTouchDebug` and `DefenseTargeting` are covered (host-fake tests). Everything under `src/scenes/defense/*` (except E2E adapters) and `src/world/**` **is** included — test with `fakeScene` / pure helpers, or a `*.scene.test.ts` with real Phaser (see above). Playwright still covers full scene integration. Do not lower thresholds without team agreement (old baselines were 75 / 69).
+**Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), E2E-only defense adapters (`DefenseSceneE2E*`), and Capacitor update stubs. `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them. `TownSceneE2E`, `TownTouchDebug` and `DefenseTargeting` are covered (host-fake tests). Everything under `src/scenes/defense/*` (except E2E adapters) and `src/world/**` **is** included — test with `fakeScene` / pure helpers, or a `*.scene.test.ts` with real Phaser (see above). Playwright still covers full scene integration. Do not lower thresholds without team agreement (old baselines were 75 / 69).
 
 ## Visual checks (screenshot baselines)
 

@@ -4,6 +4,12 @@ import path from "node:path";
 
 const TEST_GLOB = "src/**/*.test.ts";
 /**
+ * The economy simulator's suite is deliberately not part of this config: it
+ * measures balance, so it belongs in the advisory `vitest.sim.config.ts`
+ * (`npm run test:sim`) and must never gate a change. See ECONOMY_SIM.md.
+ */
+const SIM_TEST_GLOB = "src/sim/**/*.test.ts";
+/**
  * Scene tests boot the real (vendored) Phaser build headless under jsdom +
  * node-canvas. Slower than the stub-based projects, so they live in their own
  * project and never share a worker with them.
@@ -25,7 +31,10 @@ const PHASER_REAL = path.resolve(
 function mockingTestFiles(): string[] {
   const root = import.meta.dirname;
   return fs
-    .globSync(TEST_GLOB, { cwd: root, exclude: [SCENE_TEST_GLOB] })
+    .globSync(TEST_GLOB, {
+      cwd: root,
+      exclude: [SCENE_TEST_GLOB, SIM_TEST_GLOB],
+    })
     .filter((f) =>
       /\bvi\.(?:mock|doMock)\(/.test(
         fs.readFileSync(path.join(root, f), "utf8"),
@@ -46,7 +55,7 @@ export default defineConfig({
         test: {
           name: "shared",
           include: [TEST_GLOB],
-          exclude: [...MOCKING_TESTS, SCENE_TEST_GLOB],
+          exclude: [...MOCKING_TESTS, SCENE_TEST_GLOB, SIM_TEST_GLOB],
           isolate: false,
         },
       },
@@ -76,6 +85,8 @@ export default defineConfig({
       include: ["src/**/*.ts"],
       exclude: [
         "src/**/*.test.ts",
+        // Covered by the advisory sim suite, not by the gated run.
+        "src/sim/**",
         "src/vite-env.d.ts",
         "src/bootstrap.ts",
         "src/gameMain.ts",

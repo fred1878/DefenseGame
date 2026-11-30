@@ -29,7 +29,7 @@ import type { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
 import type { SafeInsets } from "../../ui/layout/screenLayout";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
 import type { DefenseTargeting } from "./DefenseTargeting";
-import { DefenseWinHold } from "./DefenseWinHold";
+import { DefenseNightEndHold } from "./DefenseNightEndHold";
 import type { DefensePlayerCombatHost } from "./DefensePlayerCombat";
 import type { DefenseGroundAimHost } from "./DefenseGroundAim";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
@@ -117,8 +117,15 @@ export class DefenseRunState
   jackpotGold = 0;
   spawnPlanComplete = false;
   nightEnded = false;
-  /** Last-kill beat before the win screen (see `DefenseWinHold`). */
-  readonly winHold = new DefenseWinHold();
+  /** Beat before the end screen, so the deciding moment is visible. */
+  readonly nightEndHold = new DefenseNightEndHold();
+  /**
+   * False once the night has ended or a loss is holding its beat. A held win
+   * still lets the player act while the last kills play out.
+   */
+  get playerCanAct(): boolean {
+    return !this.nightEnded && this.nightEndHold.outcome?.won !== false;
+  }
   endlessSelections: EndlessRunSelection[] | null = null;
   endlessInfiniteHp = false;
   wavePlannerMode = false;

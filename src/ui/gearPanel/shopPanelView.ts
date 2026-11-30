@@ -11,6 +11,7 @@ import { bagItems } from "../../gear/inventory";
 import { createBaseItem } from "../../gear/itemGen";
 import { resolveItem } from "../../gear/itemStats";
 import { displayItemLevel } from "../../gear/gearText";
+import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
 import type { GearCatalog } from "../../gear/gearTypes";
 import {
   blacksmithAt,
@@ -42,6 +43,7 @@ import {
   draftItemCompare,
   type DetailPill,
   itemDetailLines,
+  setProgressDetailLines,
   itemEffectLines,
   itemKeyStatParts,
   itemStatText,
@@ -77,6 +79,8 @@ export type ShopCardView = {
   priceColor: string;
   selected: boolean;
   locked: boolean;
+  /** Expanded info card (items only; null for consumables). */
+  info?: ItemInfoView | null;
 };
 
 const FILTER_LABELS: Record<GearFilter, string> = {
@@ -147,6 +151,7 @@ function entryCard(
   selling: boolean,
   catalog: GearCatalog,
   policy?: EconomyPolicy,
+  sellBackPct?: number,
 ): ShopCardView {
   const price = entry.price;
   const soldOut = entry.qty === 0;
@@ -192,6 +197,11 @@ function entryCard(
     priceColor,
     selected,
     locked: false,
+    info: itemInfoView(
+      catalog,
+      r,
+      sellBackPct === undefined ? {} : { sellBackPct },
+    ),
   };
 }
 
@@ -205,7 +215,15 @@ export function shopCards(
   const selectedKey = selling ? state.selectedUid : state.selectedOffer;
   const policy = shopEconomyPolicy(ctx);
   return listEntries(ctx, save, state).map((e) =>
-    entryCard(e, save, e.key === selectedKey, selling, ctx.catalog, policy),
+    entryCard(
+      e,
+      save,
+      e.key === selectedKey,
+      selling,
+      ctx.catalog,
+      policy,
+      ctx.loot.sellBackPct,
+    ),
   );
 }
 
@@ -299,6 +317,9 @@ export function lockedCards(
         name: r.name,
         nameColor: DG_THEME.textMuted,
         stat: itemStatText(ctx.catalog, r),
+        info: itemInfoView(ctx.catalog, r, {
+          sellBackPct: ctx.loot.sellBackPct,
+        }),
       });
     });
   return out.slice(0, max);
@@ -360,6 +381,8 @@ export type DetailView = {
   rows: CompareRow[];
   /** Plain text lines (idle shop info). */
   info: string[];
+  /** Expanded info card for the selected item, or null. */
+  infoView: ItemInfoView | null;
 };
 
 export const emptyDetail = (): DetailView => ({
@@ -374,6 +397,7 @@ export const emptyDetail = (): DetailView => ({
   againstColor: DG_THEME.textSecondary,
   rows: [],
   info: [],
+  infoView: null,
 });
 
 function idleDetail(
@@ -449,13 +473,23 @@ export function shopDetail(
   d.nameColor = r.rarity.color;
   d.glow = perfectAffixGlow(r);
   d.subline = itemSubline(r);
+  d.infoView = itemInfoView(ctx.catalog, r, {
+    sellBackPct: ctx.loot.sellBackPct,
+  });
   if (selling) {
-    d.lines = itemDetailLines(ctx.catalog, r);
+    d.lines = [
+      ...itemDetailLines(ctx.catalog, r),
+      ...setProgressDetailLines(ctx.catalog, save.gear, r),
+    ];
   } else {
     d.pills = itemStatPills(r);
     // Buying: base stats stay as pills, then rolled affixes (roll colours) and
     // gear-mechanic uniques list their effects.
-    d.lines = [...itemRolledLines(ctx.catalog, r), ...itemEffectLines(r)];
+    d.lines = [
+      ...itemRolledLines(ctx.catalog, r),
+      ...itemEffectLines(r),
+      ...setProgressDetailLines(ctx.catalog, save.gear, r),
+    ];
   }
   const cmp = selling
     ? ownedItemCompare(ctx.catalog, save.gear, entry.key)

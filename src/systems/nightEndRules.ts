@@ -7,10 +7,11 @@ import {
 } from "../gear/nightLootSummary";
 import type { CampaignNightLossReason } from "./nightEndMessaging";
 
-export type NightEndEvaluation =
-  | false
+export type NightEndOutcome =
   | { won: true }
   | { won: false; lossReason: CampaignNightLossReason };
+
+export type NightEndEvaluation = false | NightEndOutcome;
 
 export type EndlessEndEvaluation = false | { reason: "player" };
 
