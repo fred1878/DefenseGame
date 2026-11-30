@@ -11,7 +11,10 @@ import type { TownIsoBuildingTier, TownIsoStageData } from "./townIsoTypes";
 /** Lit-atlas frame for our own Traitwright's Hall (packed by `--add`). */
 const HALL = "traitwright_hall";
 
-/** Sprite frames: [pivotX, pivotY, width, height] (px; pivot from the frame's top-left). */
+/**
+ * Sprite frames: [pivotX, pivotY, width, height] (px; pivot from the source's top-left, which
+ * is the frame's top-left). The crop trims rows below the foot, so pivotY can exceed `height`.
+ */
 export const TOWN_ISO_SPRITES: Readonly<
   Record<string, readonly [number, number, number, number]>
 > = {

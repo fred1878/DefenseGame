@@ -91,7 +91,8 @@ Art is added to the repo as a `project/scripts/town-iso/originals/<name>.png` so
   "src": "project/scripts/town-iso/originals/traitwright-hall.png", // or a path under the packs dir
   "crop": [0, 0, 240, 323],  // x0, y0, x1, y1 in the source image
   "ax": 120,                 // pivot x inside the frame, px
-  "ay": 314,                 // pivot y inside the frame (the ground contact point)
+  "ay": 314,                 // pivot y from the source's top (the ground contact point);
+                             // it may sit below the cropped frame, which trims the foot margin
   "w": 240, "h": 323,        // frame size after cropping
   "stripShadow": false       // true removes the pack's baked cast shadow
 }
