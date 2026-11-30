@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitDetailLines } from "./gearPanelChrome";
+import { fitDetailLines } from "./gearPanelDetail";
 
 // Detail-box heights in the panels: the bag box is the tight one.
 const BAG_AREA = 1108 - 14 - (836 + 68); // 190px for lines + compare

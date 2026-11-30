@@ -95,166 +95,263 @@ export function projectileKnockback(
   return wu(spellProjectileDirectKnockback(p.spellId, def));
 }
 
+type SpellProjectileCtx = Parameters<typeof updateSpellProjectile>[1];
+type SpellProjectileDetonation = NonNullable<
+  ReturnType<typeof updateSpellProjectile>["detonation"]
+>;
+type EnemyProjectileDetonation = NonNullable<
+  EnemyProjectile["pendingDetonation"]
+>;
+
+/** Enemy-projectile loop state shared by every projectile in a frame. */
+type EnemyProjectileCtx = {
+  px: number;
+  py: number;
+  now: number;
+  delta: number;
+  hurtboxRadius: number;
+  playerInvulnerable: boolean;
+  playerInvulnMs: number;
+};
+
 /** Player spell projectiles + enemy projectiles filter loops. */
 export function tickDefenseProjectiles(
   host: DefenseProjectileTickHost,
   delta: number,
 ): DefenseProjectileTickResult {
-  const px = host.player.sprite.x;
-  const py = host.player.sprite.y;
-  let playerInvulnMs = host.playerInvulnMs;
-  // The last-kill beat: enemy shots still in flight fly through the player.
-  const playerInvulnerable = host.playerInvulnerable === true;
+  const projectiles = tickPlayerProjectiles(host, delta);
+  const enemy = tickEnemyProjectiles(host, delta);
+  return {
+    projectiles,
+    enemyProjectiles: enemy.enemyProjectiles,
+    playerInvulnMs: enemy.playerInvulnMs,
+  };
+}
 
-  const spellProjCtx = {
+function tickPlayerProjectiles(
+  host: DefenseProjectileTickHost,
+  delta: number,
+): PlayerProjectile[] {
+  const ctx: SpellProjectileCtx = {
     deltaMs: delta,
     enemies: host.enemyTargets(),
     knockbackFor: (p: PlayerProjectile) => projectileKnockback(p, host.wu),
     findEnemy: host.findEnemy,
   };
-  const projectiles = host.projectiles.filter((p) => {
-    if (p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
-      syncIceBoltProjectileFx(p);
-    } else if (p.pvfxFlightFx) {
-      syncPvfxProjectileFx(p);
-    }
-    const result = updateSpellProjectile(p, spellProjCtx);
-    if (!result.alive && p.pvfxFlightFx) {
-      destroyPvfxProjectileFx(p);
-    }
-    if (!result.alive && p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
-      if (result.hitEnemyId) {
-        finishIceBoltProjectileHit(host.scene, p, host.registerWorldDraw);
-      } else {
-        destroyIceBoltProjectileFx(p);
-      }
-    }
-    if (result.hitEnemyId && !p.spellId && !p.sourceStructureId) {
-      host.onWeaponHit?.(result.hitEnemyId, p.damage);
-    }
-    if (result.hitEnemyId && p.spellId) {
-      const def = spellById(p.spellId);
-      if (def?.onHit) {
-        applySpellOnHitEffects(
-          host.enemySpellStatus,
-          result.hitEnemyId,
-          def.onHit,
-          def.damageFlavor ?? "fire",
-          def.id,
-        );
-      }
-    }
-    if (result.detonation) {
-      const def = spellById(p.spellId ?? "arc_bomb");
-      if (def) {
-        applySpellBlastAt(
-          host.scene,
-          result.detonation.x,
-          result.detonation.y,
-          def,
-          host.enemyTargets(),
-          host.spellDamageMult(def),
-          host.enemySpellStatus,
-        );
-        host.flashNova(
-          result.detonation.x,
-          result.detonation.y,
-          result.detonation.radiusWu,
-          { blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave },
-        );
-      }
-    }
-    return result.alive;
-  });
+  return host.projectiles.filter((p) => stepPlayerProjectile(host, p, ctx));
+}
 
-  const playerHurtboxRadius = host.wu(playerBodyRadiusPx());
-  const now = host.scene.time.now;
+/** One player-side projectile: flight FX, movement and what its hit does. */
+function stepPlayerProjectile(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+  ctx: SpellProjectileCtx,
+): boolean {
+  if (p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
+    syncIceBoltProjectileFx(p);
+  } else if (p.pvfxFlightFx) {
+    syncPvfxProjectileFx(p);
+  }
+  const result = updateSpellProjectile(p, ctx);
+  if (!result.alive && p.pvfxFlightFx) {
+    destroyPvfxProjectileFx(p);
+  }
+  if (!result.alive && p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
+    if (result.hitEnemyId) {
+      finishIceBoltProjectileHit(host.scene, p, host.registerWorldDraw);
+    } else {
+      destroyIceBoltProjectileFx(p);
+    }
+  }
+  if (result.hitEnemyId) applyProjectileHit(host, p, result.hitEnemyId);
+  if (result.detonation) detonatePlayerProjectile(host, p, result.detonation);
+  return result.alive;
+}
+
+/** Weapon auto-attack proc or spell on-hit effects for a landed shot. */
+function applyProjectileHit(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+  enemyId: string,
+): void {
+  if (!p.spellId) {
+    if (!p.sourceStructureId) host.onWeaponHit?.(enemyId, p.damage);
+    return;
+  }
+  const def = spellById(p.spellId);
+  if (!def?.onHit) return;
+  applySpellOnHitEffects(
+    host.enemySpellStatus,
+    enemyId,
+    def.onHit,
+    def.damageFlavor ?? "fire",
+    def.id,
+  );
+}
+
+/** Blast damage + nova flash when a player projectile detonates. */
+function detonatePlayerProjectile(
+  host: DefenseProjectileTickHost,
+  p: PlayerProjectile,
+  detonation: SpellProjectileDetonation,
+): void {
+  const def = spellById(p.spellId ?? "arc_bomb");
+  if (!def) return;
+  applySpellBlastAt(
+    host.scene,
+    detonation.x,
+    detonation.y,
+    def,
+    host.enemyTargets(),
+    host.spellDamageMult(def),
+    host.enemySpellStatus,
+  );
+  host.flashNova(detonation.x, detonation.y, detonation.radiusWu, {
+    blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
+  });
+}
+
+function tickEnemyProjectiles(
+  host: DefenseProjectileTickHost,
+  delta: number,
+): { enemyProjectiles: EnemyProjectile[]; playerInvulnMs: number } {
+  const ctx: EnemyProjectileCtx = {
+    px: host.player.sprite.x,
+    py: host.player.sprite.y,
+    now: host.scene.time.now,
+    delta,
+    hurtboxRadius: host.wu(playerBodyRadiusPx()),
+    // The last-kill beat: enemy shots still in flight fly through the player.
+    playerInvulnerable: host.playerInvulnerable === true,
+    playerInvulnMs: host.playerInvulnMs,
+  };
   const enemyProjectiles = host.enemyProjectiles.filter((p) => {
-    // Stopped Clock: a frozen shot holds its place, then resumes its flight.
-    if (p.frozenUntilMs !== undefined) {
-      if (p.frozenUntilMs > now) return true;
-      (p.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(
-        p.frozenVx ?? 0,
-        p.frozenVy ?? 0,
-      );
-      delete p.frozenUntilMs;
-    }
-    if (p.pvfxFlightFx) {
-      syncPvfxProjectileFx(p);
-    }
-    const alive = updateEnemyProjectile(
-      p,
-      delta,
-      {
-        x: px,
-        y: py,
-        radius: playerHurtboxRadius,
-        damageable: host.player.damageable,
-        sprite: host.player.sprite,
-      },
-      host.wu(playerTuning().rangedKnockbackWu) *
-        tuning("gameplay").combat.enemyProjectileKnockbackMul,
-      playerIncomingDamageMult(),
-      playerInvulnerable,
-    );
-    if (!alive && p.sourceEnemyId && p.blastRadiusWu !== undefined) {
-      const owner = host.findEnemyInstance?.(p.sourceEnemyId);
-      if (owner) clearLobberAirborneTelegraph(owner);
-    }
-    if (!alive && p.pvfxFlightFx) {
-      destroyPvfxProjectileFx(p);
-    }
-    const det = p.pendingDetonation;
-    if (!alive && det) {
-      const blastR = host.wu(det.radiusWu);
-      const inBlast =
-        Phaser.Math.Distance.Between(px, py, det.x, det.y) <=
-        blastR + playerHurtboxRadius;
-      if (
-        inBlast &&
-        playerInvulnMs <= 0 &&
-        !playerInvulnerable &&
-        !host.endlessInfiniteHp &&
-        !host.registry.get("e2eGodMode") &&
-        host.player.damageable.alive
-      ) {
-        const scale =
-          (p as EnemyProjectile & { lobDamageScale?: number }).lobDamageScale ??
-          1;
-        applyKitDamage(
-          host.player.damageable,
-          det.damage * scale * playerIncomingDamageMult(),
-          det.flavor ?? MELEE_HIT_FLAVOR,
-          det.attackerCrit,
-        );
-        host.onPlayerHit?.();
-        playerInvulnMs = playerTuning().playerHitInvulnMs;
-      }
-      const source = p.sourceEnemyId
-        ? host.findEnemyInstance?.(p.sourceEnemyId)
-        : undefined;
-      if (source?.behavior === "lobber") {
-        const lobTune = source.combatTuning.lobber;
-        if (!lobTune) {
-          throw new Error(
-            `Lobber detonation missing combatTuning.lobber for ${source.defId}`,
-          );
-        }
-        spawnLobberGroundImpactSmokeFx(
-          host.scene,
-          det.x,
-          det.y,
-          lobTune.blastRadiusWu,
-          lobTune.impactVfxBlastMul,
-          host.registerWorldDraw,
-        );
-      }
-      host.flashNova(det.x, det.y, blastR, {
-        blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
-      });
-    }
-    return alive;
+    const step = stepEnemyProjectile(host, p, ctx);
+    // Hits land in list order: a later blast sees this frame's invulnerability.
+    ctx.playerInvulnMs = step.playerInvulnMs;
+    return step.alive;
   });
+  return { enemyProjectiles, playerInvulnMs: ctx.playerInvulnMs };
+}
 
-  return { projectiles, enemyProjectiles, playerInvulnMs };
+/** One enemy-side projectile: frozen-shot resume, movement and detonation. */
+function stepEnemyProjectile(
+  host: DefenseProjectileTickHost,
+  p: EnemyProjectile,
+  ctx: EnemyProjectileCtx,
+): { alive: boolean; playerInvulnMs: number } {
+  // Stopped Clock: a frozen shot holds its place, then resumes its flight.
+  if (p.frozenUntilMs !== undefined) {
+    if (p.frozenUntilMs > ctx.now) {
+      return { alive: true, playerInvulnMs: ctx.playerInvulnMs };
+    }
+    (p.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(
+      p.frozenVx ?? 0,
+      p.frozenVy ?? 0,
+    );
+    delete p.frozenUntilMs;
+  }
+  if (p.pvfxFlightFx) {
+    syncPvfxProjectileFx(p);
+  }
+  const alive = updateEnemyProjectile(
+    p,
+    ctx.delta,
+    {
+      x: ctx.px,
+      y: ctx.py,
+      radius: ctx.hurtboxRadius,
+      damageable: host.player.damageable,
+      sprite: host.player.sprite,
+    },
+    host.wu(playerTuning().rangedKnockbackWu) *
+      tuning("gameplay").combat.enemyProjectileKnockbackMul,
+    playerIncomingDamageMult(),
+    ctx.playerInvulnerable,
+  );
+  if (!alive && p.sourceEnemyId && p.blastRadiusWu !== undefined) {
+    const owner = host.findEnemyInstance?.(p.sourceEnemyId);
+    if (owner) clearLobberAirborneTelegraph(owner);
+  }
+  if (!alive && p.pvfxFlightFx) {
+    destroyPvfxProjectileFx(p);
+  }
+  const det = p.pendingDetonation;
+  const playerInvulnMs =
+    !alive && det
+      ? resolveEnemyDetonation(host, p, det, ctx)
+      : ctx.playerInvulnMs;
+  return { alive, playerInvulnMs };
+}
+
+/** Ground blast of a spent enemy shot: player damage, then the impact FX. */
+function resolveEnemyDetonation(
+  host: DefenseProjectileTickHost,
+  p: EnemyProjectile,
+  det: EnemyProjectileDetonation,
+  ctx: EnemyProjectileCtx,
+): number {
+  const blastR = host.wu(det.radiusWu);
+  const inBlast =
+    Phaser.Math.Distance.Between(ctx.px, ctx.py, det.x, det.y) <=
+    blastR + ctx.hurtboxRadius;
+  let playerInvulnMs = ctx.playerInvulnMs;
+  if (inBlast && playerDamageApplies(host, ctx)) {
+    const scale =
+      (p as EnemyProjectile & { lobDamageScale?: number }).lobDamageScale ?? 1;
+    applyKitDamage(
+      host.player.damageable,
+      det.damage * scale * playerIncomingDamageMult(),
+      det.flavor ?? MELEE_HIT_FLAVOR,
+      det.attackerCrit,
+    );
+    host.onPlayerHit?.();
+    playerInvulnMs = playerTuning().playerHitInvulnMs;
+  }
+  spawnDetonationFx(host, p, det, blastR);
+  return playerInvulnMs;
+}
+
+/** The player can take this blast at all (invuln, god mode, endless HP). */
+function playerDamageApplies(
+  host: DefenseProjectileTickHost,
+  ctx: EnemyProjectileCtx,
+): boolean {
+  return (
+    !ctx.playerInvulnerable &&
+    ctx.playerInvulnMs <= 0 &&
+    !host.endlessInfiniteHp &&
+    !host.registry.get("e2eGodMode") &&
+    host.player.damageable.alive
+  );
+}
+
+function spawnDetonationFx(
+  host: DefenseProjectileTickHost,
+  p: EnemyProjectile,
+  det: EnemyProjectileDetonation,
+  blastR: number,
+): void {
+  const source = p.sourceEnemyId
+    ? host.findEnemyInstance?.(p.sourceEnemyId)
+    : undefined;
+  if (source?.behavior === "lobber") {
+    const lobTune = source.combatTuning.lobber;
+    if (!lobTune) {
+      throw new Error(
+        `Lobber detonation missing combatTuning.lobber for ${source.defId}`,
+      );
+    }
+    spawnLobberGroundImpactSmokeFx(
+      host.scene,
+      det.x,
+      det.y,
+      lobTune.blastRadiusWu,
+      lobTune.impactVfxBlastMul,
+      host.registerWorldDraw,
+    );
+  }
+  host.flashNova(det.x, det.y, blastR, {
+    blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
+  });
 }
