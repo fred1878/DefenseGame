@@ -13,9 +13,9 @@ describe("cleanupLegacyPwa", () => {
     expect(
       isAppScope("https://fred1878.github.io/Other/", "/DefenseGame/"),
     ).toBe(false);
-    expect(
-      isAppScope("https://fred1878.github.io/", "/DefenseGame/"),
-    ).toBe(false);
+    expect(isAppScope("https://fred1878.github.io/", "/DefenseGame/")).toBe(
+      false,
+    );
     expect(isAppScope("not a url", "/DefenseGame/")).toBe(false);
   });
 
