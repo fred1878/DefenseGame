@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { fakeEventData, fakePointer } from "../../test/fakeInput";
+import { asScene, fakeScene } from "../../test/fakeScene";
 import {
+  addRosterRowParts,
+  createGroupChevron,
   enemyLines,
   layoutRosterGroupRows,
   type RosterGroupRow,
@@ -56,6 +60,62 @@ describe("enemyLines", () => {
       { baseId: "grunt", ids: ["grunt", "grunt_t2"] },
       { baseId: "ward", ids: ["ward"] },
     ]);
+  });
+});
+
+describe("addRosterRowParts", () => {
+  const part = (y: number, visible = true) =>
+    ({
+      y,
+      visible,
+      setVisible: vi.fn(),
+    }) as unknown as RosterGroupRow["parts"][number]["obj"];
+
+  it("records each part's offset from the row centre and skips empty slots", () => {
+    const added: unknown[] = [];
+    const container = {
+      add: (child: unknown) => added.push(child),
+    } as unknown as Parameters<typeof addRosterRowParts>[0];
+    const row: Pick<RosterGroupRow, "parts"> = { parts: [] };
+    const above = part(40);
+    const below = part(60, false);
+    addRosterRowParts(container, row, 50, [above, null, below]);
+    expect(row.parts.map((p) => p.dy)).toEqual([-10, 10]);
+    expect(row.parts.map((p) => p.shown)).toEqual([true, false]);
+    expect(added).toEqual([above, below]);
+  });
+});
+
+describe("createGroupChevron", () => {
+  it("starts collapsed and toggles on release without leaking the tap", () => {
+    const scene = fakeScene();
+    const onToggle = vi.fn();
+    const chevron = createGroupChevron(
+      asScene(scene),
+      40,
+      20,
+      15,
+      { w: 30, h: 36 },
+      onToggle,
+    );
+    expect((chevron as unknown as { args: unknown[] }).args[2]).toBe("▸");
+    expect(
+      (chevron as unknown as { last: (m: string) => unknown[] }).last(
+        "setOrigin",
+      ),
+    ).toEqual([0.5, undefined]);
+
+    const down = fakeEventData();
+    const stopDown = vi.spyOn(down, "stopPropagation");
+    chevron.emit("pointerdown", fakePointer(0, 0), 0, 0, down);
+    expect(stopDown).toHaveBeenCalledTimes(1);
+    expect(onToggle).not.toHaveBeenCalled();
+
+    const up = fakeEventData();
+    const stopUp = vi.spyOn(up, "stopPropagation");
+    chevron.emit("pointerup", fakePointer(0, 0), 0, 0, up);
+    expect(stopUp).toHaveBeenCalledTimes(1);
+    expect(onToggle).toHaveBeenCalledTimes(1);
   });
 });
 

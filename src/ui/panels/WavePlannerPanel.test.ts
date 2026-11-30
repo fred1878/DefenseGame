@@ -13,8 +13,14 @@ type Row = {
   enemyId: string;
   bg: FakeGameObject;
   check: FakeGameObject;
+  chevron: FakeGameObject | null;
+  visible: boolean;
   minus: Record<NumField, FakeGameObject>;
   plus: Record<NumField, FakeGameObject>;
+  minusArt: Record<NumField, FakeGameObject | null>;
+  plusArt: Record<NumField, FakeGameObject | null>;
+  minusGlyph: Record<NumField, FakeGameObject>;
+  plusGlyph: Record<NumField, FakeGameObject>;
   values: Record<NumField, FakeGameObject>;
 };
 type Internals = {
@@ -32,8 +38,8 @@ type Internals = {
   };
 };
 
-function open(enemyIds = ids) {
-  const scene = fakeScene();
+function open(enemyIds = ids, textures: string[] = []) {
+  const scene = fakeScene({ textures });
   const onStart = vi.fn<(groups: WaveGroup[]) => void>();
   const onDismiss = vi.fn();
   const panel = new WavePlannerPanel(
@@ -228,6 +234,61 @@ describe("WavePlannerPanel", () => {
     ui.startBtn = null as never;
     ui.closeBtn = null as never;
     expect(panel.e2eTapTargets()).toEqual({});
+  });
+});
+
+describe("WavePlannerPanel accordion", () => {
+  const tiered = ["grunt", "grunt_t2", "grunt_t3", "ward"];
+  const chevronTap = (c: FakeGameObject) =>
+    c.emit(
+      "pointerup",
+      { ...fakePointer(0, 0, 1), event: fakeEventData() },
+      0,
+      0,
+      fakeEventData(),
+    );
+
+  it("collapses tier lines to their base body and expands them from the chevron", () => {
+    const { ui, row } = open(tiered);
+    expect(ui.rows.map((r) => r.enemyId)).toEqual(tiered);
+    expect(row("grunt_t2").visible).toBe(false);
+    expect(row("grunt_t3").visible).toBe(false);
+    expect(row("ward").chevron).toBeNull();
+
+    chevronTap(row("grunt").chevron!);
+    expect(row("grunt_t2").visible).toBe(true);
+    expect(row("grunt_t3").visible).toBe(true);
+    expect(row("grunt").chevron!.last("setText")).toEqual(["\u25be"]);
+
+    chevronTap(row("grunt").chevron!);
+    expect(row("grunt_t2").visible).toBe(false);
+    expect(row("grunt").chevron!.last("setText")).toEqual(["\u25b8"]);
+  });
+
+  it("selects a revealed variant and counts it in the challenge rating", () => {
+    const { row, tapRow, selected, ui } = open(tiered);
+    chevronTap(row("grunt").chevron!);
+    tapRow("grunt_t2");
+    expect(selected()).toEqual(["grunt", "grunt_t2"]);
+    expect(ui.challengeRatingText.last("setText")).toEqual([
+      "Challenge rating: 6",
+    ]);
+  });
+
+  it("hands the stepper taps to the painted art once it has loaded", () => {
+    const { row } = open(
+      ["grunt"],
+      ["uipart_tr-step-less", "uipart_tr-step-more"],
+    );
+    const r = row("grunt");
+    expect(r.minusArt.count).not.toBeNull();
+    expect(r.minus.count.last("setVisible")).toEqual([false]);
+    expect(r.minusGlyph.count.last("setVisible")).toEqual([false]);
+    r.plusArt.count!.emit("pointerup", {
+      ...fakePointer(0, 0, 1),
+      event: fakeEventData(),
+    });
+    expect(r.values.count.last("setText")).toEqual(["3"]);
   });
 });
 

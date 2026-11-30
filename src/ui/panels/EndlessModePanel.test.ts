@@ -8,8 +8,12 @@ type Row = {
   enemyId: string;
   bg: FakeGameObject;
   check: FakeGameObject;
+  chevron: FakeGameObject | null;
+  visible: boolean;
   capPlus: FakeGameObject;
   capMinus: FakeGameObject;
+  capPlusArt: FakeGameObject | null;
+  capMinusArt: FakeGameObject | null;
   capValue: FakeGameObject;
 };
 const ids = [
@@ -29,8 +33,8 @@ const pointer = (id = 1, y = 0) => ({
   event: fakeEventData(),
 });
 
-function open(enemyIds = ids) {
-  const scene = fakeScene();
+function open(enemyIds = ids, textures: string[] = []) {
+  const scene = fakeScene({ textures });
   const onStart = vi.fn();
   const onDismiss = vi.fn();
   const panel = new EndlessModePanel(
@@ -227,6 +231,50 @@ describe("EndlessModePanel", () => {
       expect(r.x + r.width).toBeLessThanOrEqual(540);
       expect(r.y + r.height).toBeLessThanOrEqual(1200);
     }
+  });
+});
+
+describe("EndlessModePanel accordion", () => {
+  const tiered = ["grunt", "grunt_t2", "grunt_t3", "ward"];
+  const chevronTap = (c: FakeGameObject) =>
+    c.emit("pointerup", pointer(), 0, 0, fakeEventData());
+
+  it("expands a tier line in place and lets its variants be selected", () => {
+    const { panel, scene, row } = open(tiered);
+    expect(row("grunt_t2").visible).toBe(false);
+    expect(row("ward").chevron).toBeNull();
+    const before = panel.e2eEnemyListScrollState().contentHeight;
+
+    const chevron = row("grunt").chevron!;
+    const down = fakeEventData();
+    const stop = vi.spyOn(down, "stopPropagation");
+    chevron.emit("pointerdown", pointer(), 0, 0, down);
+    expect(stop).toHaveBeenCalledTimes(1);
+    chevronTap(chevron);
+    expect(row("grunt_t2").visible).toBe(true);
+    expect(chevron.last("setText")).toEqual(["\u25be"]);
+    expect(panel.e2eEnemyListScrollState().contentHeight).toBe(before + 2 * 74);
+
+    row("grunt_t2").bg.emit("pointerdown", pointer());
+    scene.input.emit("pointerup", pointer());
+    expect(panel.e2eSelectedEnemyIds()).toEqual(["grunt", "grunt_t2"]);
+
+    chevronTap(chevron);
+    expect(row("grunt_t2").visible).toBe(false);
+    expect(chevron.last("setText")).toEqual(["\u25b8"]);
+  });
+
+  it("hands the cap stepper taps to the painted art once it has loaded", () => {
+    const { panel, row } = open(
+      ["grunt"],
+      ["uipart_tr-step-less", "uipart_tr-step-more"],
+    );
+    const r = row("grunt");
+    expect(r.capPlusArt).not.toBeNull();
+    expect(r.capPlus.last("setVisible")).toEqual([false]);
+    r.capPlusArt!.emit("pointerup", pointer());
+    expect(panel.e2eEnemyConcurrentCap("grunt")).toBe(3);
+    expect(r.capValue.last("setText")).toEqual(["3"]);
   });
 });
 
