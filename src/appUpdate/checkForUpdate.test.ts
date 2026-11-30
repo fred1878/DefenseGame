@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   checkForUpdate,
+  currentAppVersion,
   fetchGithubLatestRelease,
   formatUpdateStatus,
   type ApkInstaller,
@@ -266,5 +267,11 @@ describe("fetchGithubLatestRelease", () => {
     await expect(fetchGithubLatestRelease(failed)).rejects.toThrow(
       "GitHub releases request failed (500)",
     );
+  });
+});
+
+describe("currentAppVersion", () => {
+  it("falls back to the package version when the build did not stamp one", () => {
+    expect(currentAppVersion()).toBe("0.1.0");
   });
 });
