@@ -433,6 +433,7 @@ Top level:
 | `generation` | Object of random item roll rules (below). |
 | `families` | Optional object keyed by family id: pseudo-sets counted across equipped affix `family` tags. Each row is `{ label, bonuses }` with the threshold rows below; a family referenced by an affix must exist here or boot throws. |
 | `sets` | Optional object keyed by set id: authored sets of uniques. Each row is `{ name, members, bonuses }`; `members` must be uniques that carry the same `setId` back, checked both ways at boot. |
+| `traits` | Optional object keyed by trait id: rolled rule modifiers (row fields below). `generation.traitChanceByRarity` decides how often a roll gets one; unknown ids in a save are dropped at load. |
 | `subtypes` | Optional object keyed by subtype id (`sword`, `axe`, `spear`, `hammer`, `dagger`, `greatsword`, `bow`, `crossbow`, `javelin`, `sling`, `cloth`, `leather`, `mail`, `plate`): the rules identity of weapon and armour bases, separate from the animation `style`. Missing ids fall back to a default row (id label, inferred slot, own family, no tags). |
 | `rarities` | Object keyed by `common`, `magic`, `rare`, `epic`, `legendary` (all five required). |
 | `bases` | Object keyed by base id: the item types players can own (weapons, armour, rings, trinkets). |
@@ -466,6 +467,7 @@ Top level:
 
 | Field | Meaning |
 |-------|---------|
+| `traitChanceByRarity` | Optional percent chance per rarity that a rolled item carries a trait (`magic`, `rare`, `epic`, …). Omitted rarities never roll one. |
 | `maxAffixesPerPosition` | Most affixes of one position (prefix or suffix) a rolled item can get (integer). |
 | `outdatedBaseStartLevels` | Item levels below the roll level at which bases start losing pick weight (4). |
 | `outdatedBaseEndLevels` | Item levels below the roll level at which bases never roll, weight 0 (8). |
@@ -515,6 +517,26 @@ Each subtype (`label` and `tags` are also used here):
 | `slot` | Equip group the subtype belongs to: meleeWeapon, rangedWeapon or armour. Validated against each base's `type`. |
 | `family` | Broad family later phases group on (`blade`, `polearm`, `blunt`, `bow`, `thrown`, `light`, `medium`, `heavy`). |
 | `tags` | Playstyle tags (`fast`, `reach`, `heavy`, `cleave`, `crit`, …) that talent and spell requirements can join on. |
+| `implicit` | Optional rolled base implicit `{ stat, min, max }`: every random item of this subtype carries one value in that range, shown above its affixes and never removable. It is not an affix and does not count toward the rarity's affix count. Authored uniques and blacksmith base stock carry none. |
+
+Trait rows (`traits.<id>`):
+
+| Field | Meaning |
+|-------|---------|
+| `label` | Display name ("Ancient", "Hollow"), shown as `Trait: Ancient` on the item. |
+| `weight` | Pick weight among the traits available at the item's rarity; 0 disables the row. |
+| `minRarity` | Lowest rarity that can roll it (defaults to `magic`). |
+| `exclusiveGroup` | Optional group: a second trait in the same group can never share an item. Absent = stackable. |
+| `stackable` | Whether a second copy of the same trait may be added (data says it explicitly). |
+| `learnable` | Whether the Traitwright can teach and imprint it. |
+| `pricePoints` | Points the price formula charges, so a trait is paid for rather than free power. |
+| `effects` | Object of the effects below. |
+| `affixCountBonus` | (Inside `effects`.) Extra affixes this trait asks for; the per-position cap still applies. |
+| `affixValueMulPct` | (Inside `effects`.) Percent multiplier on every affix value rolled with this trait (25 = +25%). |
+| `banStats` | (Inside `effects`.) Stats this trait forbids on its own item; those affix rows are removed from the roll pool. |
+| `requiresSubtypeTags` | (Inside `effects`.) Only rolls on bases whose subtype carries one of these tags. |
+| `onDeath` | (Inside `effects`.) `destroy` or `explode`: what the item does when the player dies. |
+| `modifiers` / `mechanics` | (Inside `effects`.) Stats and mechanics applied while the item is equipped. |
 
 Family and set threshold rows (`bonuses`, shared by both blocks):
 
@@ -1228,6 +1250,7 @@ Town clickable building actions (`TownBuildingDef`). The isometric art for each 
 | `opensWavePlanner` | When true, opens the custom wave planner panel. |
 | `opensFortify` | When true, opens Fortify (the daytime build screen). With an `upgradeId` (the Yard) the first tap builds level 1 once `structures.json` `yardUnlockNight` is reached; until then the plate is locked. |
 | `opensSaveMenu` | When true, opens the manual save-slot menu. |
+| `opensTraitwright` | When true, opens the Traitwright's Hall (salvage an item to learn its trait, imprint a learned trait onto another bag item for gold). |
 | `opensShop` | Opens a shop from `shops.json`: trader (random daily stock) or blacksmith (fixed catalogue). |
 
 ---

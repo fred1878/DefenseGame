@@ -31,6 +31,7 @@ export const TOWN_BUILDINGS_DOC_KEYS = [
   "opensWavePlanner",
   "opensFortify",
   "opensSaveMenu",
+  "opensTraitwright",
   "opensShop",
 ] as const;
 

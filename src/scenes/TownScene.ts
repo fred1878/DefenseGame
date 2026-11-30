@@ -456,6 +456,11 @@ export class TownScene extends Phaser.Scene {
       this.overlays.openSaveMenuPanel();
       return;
     }
+    if (result.kind === "openTraitwright") {
+      this.syncSaveFromRegistry();
+      this.overlays.openTraitwrightPanel();
+      return;
+    }
     if (result.kind === "openShop") {
       this.syncSaveFromRegistry();
       this.overlays.openGearPanel(result.shop);

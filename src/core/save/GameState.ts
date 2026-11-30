@@ -41,6 +41,7 @@ export function createNewSave(): SaveGame {
     consumables: {},
     shops: { trader: null, blacksmith: null, requests: null },
     talents: createEmptyTalents(getTalentCatalog()),
+    learnedTraits: [],
     spellBar: {
       slots: createDefaultSpellBarSlots(),
       autoCastSpellIds: createDefaultAutoCastSpellIds(),
@@ -127,6 +128,9 @@ function migrateSave(
       (save.night ?? 1) - 1,
     ),
     buildings: { ...base.buildings, ...save.buildings },
+    learnedTraits: Array.isArray(save.learnedTraits)
+      ? save.learnedTraits.filter((t) => typeof t === "string")
+      : [],
     defense: normalizeSaveDefense(save.defense),
     spellBar,
   });
