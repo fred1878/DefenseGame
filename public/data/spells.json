@@ -15,13 +15,13 @@
       "projectileTextureKey": "fx_spell_fire_bolt",
       "projectileFile": "fire-bolt-mrpg-16.png",
       "damageFlavor": "fire",
-      "castMs": 800,
+      "castMs": 650,
       "onHit": {
         "dotDps": 6,
         "dotMs": 2500
       },
       "knockbackWu": 70,
-      "projectileMaxTravelWu": 340
+      "projectileMaxTravelWu": 320
     },
     {
       "id": "ice_bolt",
@@ -32,19 +32,19 @@
       "implementationPhase": 1,
       "cooldownMs": 0,
       "channelMs": 0,
-      "baseDamage": 24,
+      "baseDamage": 32,
       "projectileSpeedWu": 450,
       "iconFile": "ice_bolt.png",
       "projectileTextureKey": "fx_spell_ice_bolt",
       "projectileFile": "ice-bolt-mrpg-16.png",
       "damageFlavor": "frost",
-      "castMs": 700,
+      "castMs": 350,
       "onHit": {
         "slowPct": 0.7,
         "slowMs": 5000
       },
       "knockbackWu": 20,
-      "projectileMaxTravelWu": 340
+      "projectileMaxTravelWu": 400
     },
     {
       "id": "lightning_bolt",
@@ -55,14 +55,14 @@
       "implementationPhase": 1,
       "cooldownMs": 3000,
       "channelMs": 0,
-      "baseDamage": 18,
+      "baseDamage": 25,
       "projectileSpeedWu": 600,
       "iconFile": "lightning_bolt.png",
       "projectileTextureKey": "fx_spell_lightning_bolt",
       "projectileFile": "lightning-bolt-mrpg-16.png",
       "damageFlavor": "lightning",
-      "castMs": 400,
-      "knockbackWu": 140,
+      "castMs": 250,
+      "knockbackWu": 190,
       "projectileMaxTravelWu": 340
     },
     {
@@ -74,8 +74,8 @@
       "implementationPhase": 1,
       "cooldownMs": 18000,
       "channelMs": 0,
-      "baseDamage": 52,
-      "blastRadiusWu": 100,
+      "baseDamage": 46,
+      "blastRadiusWu": 140,
       "iconFile": "fire_nova.png",
       "blastTextureKey": "fx_spell_fire_nova",
       "blastFile": "fire-nova-mrpg-64.png",
@@ -83,9 +83,9 @@
       "centerOnCaster": true,
       "onHit": {
         "dotDps": 8,
-        "dotMs": 3000
+        "dotMs": 2000
       },
-      "blastKnockbackWu": 200
+      "blastKnockbackWu": 150
     },
     {
       "id": "heal",
@@ -95,11 +95,11 @@
       "castableInDefense": true,
       "implementationPhase": 1,
       "cooldownMs": 12000,
-      "channelMs": 1500,
-      "healAmount": 42,
+      "channelMs": 1000,
+      "healAmount": 50,
       "iconFile": "heal.png",
       "targetMode": "self",
-      "channelTickMs": 250
+      "channelTickMs": 200
     },
     {
       "id": "flash_heal",
@@ -109,9 +109,9 @@
       "castableInDefense": true,
       "implementationPhase": 1,
       "cooldownMs": 4000,
-      "castMs": 300,
+      "castMs": 200,
       "channelMs": 0,
-      "healAmount": 15,
+      "healAmount": 19,
       "iconFile": "flash_heal.png",
       "targetMode": "self"
     },
@@ -122,7 +122,7 @@
       "mechanicType": "projectile",
       "castableInDefense": true,
       "implementationPhase": 2,
-      "cooldownMs": 150,
+      "cooldownMs": 400,
       "channelMs": 0,
       "baseDamage": 6,
       "projectileSpeedWu": 700,
@@ -131,8 +131,8 @@
       "projectileFile": "water-bolt-mrpg-16.png",
       "damageFlavor": "water",
       "castMs": 0,
-      "knockbackWu": 40,
-      "projectileMaxTravelWu": 340
+      "knockbackWu": 60,
+      "projectileMaxTravelWu": 250
     },
     {
       "id": "arc_bomb",
@@ -141,19 +141,19 @@
       "mechanicType": "projectile_aoe",
       "castableInDefense": true,
       "implementationPhase": 2,
-      "cooldownMs": 8000,
+      "cooldownMs": 4500,
       "channelMs": 0,
       "baseDamage": 50,
-      "projectileSpeedWu": 220,
+      "projectileSpeedWu": 150,
       "blastRadiusWu": 90,
       "iconFile": "arc_bomb.png",
       "projectileTextureKey": "fx_spell_arc_bomb",
       "projectileFile": "arc-bomb-mrpg-16.png",
       "damageFlavor": "fire",
       "castMs": 750,
-      "knockbackWu": 110,
-      "blastKnockbackWu": 180,
-      "projectileMaxTravelWu": 340
+      "knockbackWu": 150
+      "blastKnockbackWu": 200,
+      "projectileMaxTravelWu": 250
     },
     {
       "id": "swing",
@@ -202,18 +202,18 @@
       "mechanicType": "cone",
       "castableInDefense": true,
       "implementationPhase": 3,
-      "cooldownMs": 8000,
+      "cooldownMs": 5000
       "channelMs": 0,
       "baseDamage": 20,
       "iconFile": "cone_of_cold.png",
       "damageFlavor": "frost",
-      "coneRangeWu": 200,
+      "coneRangeWu": 190
       "coneArcDeg": 90,
       "onHit": {
-        "slowPct": 0.7,
-        "slowMs": 5000
+        "slowPct": 0.9
+        "slowMs": 6000
       },
-      "knockbackWu": 30
+      "knockbackWu": 15
     },
     {
       "id": "cone_of_fire",
@@ -235,7 +235,7 @@
         "dotDps": 5,
         "dotMs": 5000
       },
-      "knockbackWu": 80
+      "knockbackWu": 70
     },
     {
       "id": "fire_blast",
@@ -244,16 +244,16 @@
       "mechanicType": "blast",
       "castableInDefense": true,
       "implementationPhase": 3,
-      "cooldownMs": 10000,
+      "cooldownMs": 4000,
       "channelMs": 0,
       "baseDamage": 35,
-      "blastRadiusWu": 72,
+      "blastRadiusWu": 50,
       "blastTextureKey": "fx_spell_shockwave",
       "blastFile": "shockwave-mrpg-64.png",
       "iconFile": "fire_blast.png",
       "damageFlavor": "fire",
       "targetMode": "ground",
-      "groundTargetMaxRangeWu": 240,
+      "groundTargetMaxRangeWu": 190,
       "blastKnockbackWu": 300
     },
     {
@@ -264,19 +264,19 @@
       "castableInDefense": true,
       "implementationPhase": 4,
       "cooldownMs": 1500,
-      "channelMs": 4000,
+      "channelMs": 3000,
       "baseDamage": 64,
-      "blastRadiusWu": 80,
+      "blastRadiusWu": 100,
       "blastTextureKey": "fx_spell_blizzard",
       "blastFile": "blizzard-mrpg-32.png",
       "iconFile": "blizzard.png",
       "damageFlavor": "frost",
-      "castMs": 200,
+      "castMs": 150
       "channelTickMs": 250,
       "targetMode": "ground",
       "groundTargetMaxRangeWu": 270,
       "onHit": {
-        "slowPct": 0.5,
+        "slowPct": 0.7,
         "slowMs": 2000
       }
     },
@@ -289,20 +289,20 @@
       "implementationPhase": 4,
       "cooldownMs": 20000,
       "channelMs": 0,
-      "baseDamage": 50,
-      "blastRadiusWu": 44,
+      "baseDamage": 90,
+      "blastRadiusWu": 100
       "blastTextureKey": "fx_spell_shockwave",
       "blastFile": "shockwave-mrpg-64.png",
       "iconFile": "meteor.png",
       "damageFlavor": "fire",
-      "castMs": 1100,
+      "castMs": 900,
       "targetMode": "ground",
       "onHit": {
-        "dotDps": 8,
-        "dotMs": 3000
+        "dotDps": 15,
+        "dotMs": 4000
       },
-      "blastKnockbackWu": 400,
-      "groundTargetMaxRangeWu": 280
+      "blastKnockbackWu": 300,
+      "groundTargetMaxRangeWu": 350
     },
     {
       "id": "frost_nova",
@@ -311,17 +311,17 @@
       "mechanicType": "blast",
       "castableInDefense": true,
       "implementationPhase": 3,
-      "cooldownMs": 10000,
+      "cooldownMs": 7000,
       "channelMs": 0,
       "baseDamage": 0,
-      "blastRadiusWu": 85,
+      "blastRadiusWu": 110
       "blastTextureKey": "fx_spell_shockwave",
       "blastFile": "shockwave-mrpg-64.png",
       "iconFile": "frost_nova.png",
       "damageFlavor": "frost",
       "centerOnCaster": true,
       "onHit": {
-        "rootMs": 7000
+        "rootMs": 5800
       },
       "blastKnockbackWu": 0
     },
@@ -350,11 +350,11 @@
       "implementationPhase": 4,
       "cooldownMs": 8500,
       "channelMs": 0,
-      "baseDamage": 40,
+      "baseDamage": 50,
       "blastRadiusWu": 78,
       "iconFile": "flamestrike.png",
       "damageFlavor": "fire",
-      "castMs": 850,
+      "castMs": 500,
       "lingerMs": 3000,
       "lingerTickMs": 250,
       "targetMode": "ground",
@@ -378,7 +378,7 @@
       "damageFlavor": "physical",
       "shadowformDurationMs": 7000,
       "shadowformMoveSpeedMult": 1.7,
-      "shadowformDamageTakenMult": 0.5,
+      "shadowformDamageTakenMult": 0.6,
       "shadowformAggroRadiusMult": 0.5
     },
     {
@@ -390,18 +390,18 @@
       "implementationPhase": 4,
       "cooldownMs": 9000,
       "channelMs": 0,
-      "baseDamage": 12,
+      "baseDamage": 80,
       "iconFile": "deep_freeze.png",
       "damageFlavor": "frost",
-      "castMs": 550,
+      "castMs": 200,
       "targetMode": "enemy",
       "requireEnemyTarget": true,
       "onHit": {
         "dotDps": 7,
         "dotMs": 4000,
-        "stunMs": 2000
+        "stunMs": 7000
       },
-      "knockbackWu": 110,
+      "knockbackWu": 0,
       "groundTargetMaxRangeWu": 300
     },
     {
@@ -411,9 +411,9 @@
       "mechanicType": "tracking_projectile",
       "castableInDefense": true,
       "implementationPhase": 4,
-      "cooldownMs": 7500,
+      "cooldownMs": 4500,
       "channelMs": 0,
-      "baseDamage": 14,
+      "baseDamage": 18,
       "projectileSpeedWu": 420,
       "iconFile": "chain_lightning.png",
       "projectileTextureKey": "fx_spell_lightning_bolt",
@@ -423,7 +423,7 @@
       "targetMode": "enemy",
       "requireEnemyTarget": true,
       "onHit": {
-        "stunMs": 450
+        "stunMs": 700
       },
       "knockbackWu": 110,
       "chainKnockbackWu": 120,
