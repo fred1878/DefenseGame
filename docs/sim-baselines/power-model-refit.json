@@ -1,0 +1,45 @@
+{
+ "model": {
+  "castStillShare": 0.1,
+  "castMovingShare": 0.25,
+  "meleeUptime": 0.5,
+  "rangedUptime": 0.15,
+  "weaponCrowd": 0,
+  "graceSec": 45,
+  "threatScale": 1,
+  "steepness": 1,
+  "offenceWeight": 1.3,
+  "defenceWeight": 0,
+  "wallWeight": 0.4,
+  "crowdAreaWu2": 640000,
+  "meleePackAreaWu2": 80000,
+  "exposure": 0,
+  "lifestealUptime": 1,
+  "crowdControl": 0,
+  "knockbackSpeedWu": 75,
+  "moveSpeedAvoidance": 0.5,
+  "nearWallShare": 0.5
+ },
+ "logLoss": 0.5792422721811411,
+ "startLogLoss": 0.9352147909075105,
+ "coefficients": {
+  "offenceWeight": 1.3,
+  "defenceWeight": 0,
+  "wallWeight": 0.4
+ },
+ "atBound": [
+  "steepness=1",
+  "crowdAreaWu2=640000",
+  "rangedUptime=0.15",
+  "weaponCrowd=0",
+  "exposure=0",
+  "threatScale=1",
+  "lifestealUptime=1",
+  "graceSec=45",
+  "defenceWeight=0"
+ ],
+ "trainFights": 648,
+ "heldOutFights": 486,
+ "heldOutStartLogLoss": 0.5570870035344293,
+ "heldOutLogLoss": 0.6286822202475827
+}
