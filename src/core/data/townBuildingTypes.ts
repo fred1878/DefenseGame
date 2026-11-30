@@ -21,6 +21,8 @@ export type TownBuildingDef = {
   opensFortify?: boolean;
   /** When true, tap opens the manual save-slot menu (e.g. daylit Market Stall). */
   opensSaveMenu?: boolean;
+  /** When true, tap opens the Traitwright (salvage to learn traits, imprint for gold). */
+  opensTraitwright?: boolean;
   /** Opens a `shops.json` shop: `trader` (night Market Stall) or `blacksmith` (Moon Brazier). */
   opensShop?: "trader" | "blacksmith";
 };
