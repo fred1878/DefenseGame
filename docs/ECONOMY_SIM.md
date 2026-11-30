@@ -669,8 +669,24 @@ The factored version priced 1157 / 1279 / 1524 / 1867 / 2170 / 2833 / 3403 /
 4566 at 63 / 69 / 74 / 83 / 85 / 97 / 100 / 113 bodies. Counts rise because a
 tier-3 body is worth ~1.9× its base while the old ramps paid ~1.7–3.1×: the
 budget is held, but each unit is weaker than a scaled one and there are more
-of them, which the price does not see. Treat the late nights as suspect until
-`mode=fights` says otherwise.
+of them.
+
+Measured on the Sim workflow (`mode=economy`, 60 runs per strategy, seed 1,
+4 jobs, 122 s), the model's win chance per night, factored waves → tiered
+composition:
+
+| night | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|
+| factored | 50 | 53 | 47 | 57 | 55 | 47 | 47 | 34 |
+| tiered | 53 | 56 | 50 | 61 | 55 | 46 | 42 | 37 |
+
+Nights 1–12 are untouched and read the same. The ladder lands within ~5 points
+everywhere, so the priced budget did hold while the body count nearly doubled:
+night 20 fields 223 bodies, but each is ~60% of the hp of the ×2.95 scaled
+grunt it replaces. Night 19 is now the spike (42%, flagged too hard, p50 power
+ratio 0.74) while 20 holds 37%: shave 19 or add to 20 before reading the top
+of the curve. `mode=fights` is still the arbiter for the late nights, and
+`docs/sim-baselines/economy.json` is stale until the bands are re-recorded.
 
 ## Reading the output
 
