@@ -42,6 +42,7 @@ describe("talentText", () => {
       ...loc("a1"),
       node: {
         ...loc("a1").node,
+        maxRank: 3,
         perRank: {
           modifiers: [],
           procs: [],
@@ -54,6 +55,37 @@ describe("talentText", () => {
     expect(nodeEffectLines(lucky)[0]).toContain("+50%");
     expect(nodeEffectLines(lucky, 2)[0]).toContain("+100%");
     expect(nodeEffectLines(lucky, 3)[0]).toContain("+777%");
+  });
+
+  it("shows a node's effects at the saved rank", () => {
+    expect(nodeEffectLines(loc("a1"), 1)).toEqual(["+3 Melee damage"]);
+    expect(nodeEffectLines(loc("a1"), 2)).toEqual(["+6 Melee damage"]);
+    // A rank past maxRank reads as maxed, and rank 0 reads as one rank.
+    expect(nodeEffectLines(loc("a1"), 5)).toEqual(["+6 Melee damage"]);
+    expect(nodeEffectLines(loc("a1"), 0)).toEqual(["+3 Melee damage"]);
+    // Proc chances scale with rank too.
+    const procNode: TalentLocation = {
+      ...loc("a2y"),
+      node: { ...loc("a2y").node, maxRank: 2 },
+    };
+    expect(nodeEffectLines(procNode, 1)).toEqual(["10% on hit: Stun 0.3s"]);
+    expect(nodeEffectLines(procNode, 2)).toEqual(["20% on hit: Stun 0.3s"]);
+    // So do abilities, which resolve their own per-rank values.
+    const heavy: TalentLocation = {
+      ...loc("a1"),
+      node: {
+        ...loc("a1").node,
+        maxRank: 2,
+        perRank: {
+          modifiers: [],
+          procs: [],
+          abilities: [{ kind: "heavyBlow", chancePct: 15, multiplier: 1.7 }],
+        },
+      },
+    };
+    expect(nodeEffectLines(heavy, 2)).toEqual([
+      "30% chance for a heavy blow at +70%",
+    ]);
   });
 
   it("describes runtime behaviours", () => {

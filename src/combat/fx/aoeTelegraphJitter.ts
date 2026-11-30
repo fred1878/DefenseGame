@@ -1,3 +1,4 @@
+import { gameplayRandom } from "../../core/rng";
 /** Visual-only scatter so stacked AoE telegraphs (arrow rain, lobber) do not sit on one pixel. */
 const JITTER_MIN_PX = 1;
 const JITTER_MAX_PX = 5;
@@ -6,7 +7,7 @@ const JITTER_MAX_PX = 5;
 export function jitterTelegraphCenter(
   x: number,
   y: number,
-  random: () => number = Math.random,
+  random: () => number = gameplayRandom,
 ): { x: number; y: number } {
   const dist = JITTER_MIN_PX + random() * (JITTER_MAX_PX - JITTER_MIN_PX);
   const angle = random() * Math.PI * 2;

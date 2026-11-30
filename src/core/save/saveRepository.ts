@@ -2,6 +2,7 @@ import { createNewSave, normalizeSave } from "./GameState";
 import { migrateRawSave, type RawSave } from "./migrations";
 import { SAVE_VERSION, type SaveGame } from "./saveTypes";
 import { saveStorageKey } from "./storageKeys";
+import { readStored, writeStoredJson, writeStoredRaw } from "./storageWrite";
 
 /**
  * Why a stored save could not be read. `newerVersion` blobs are kept in storage
@@ -65,22 +66,34 @@ export function keepUnreadableSave(reason: SaveReadFailure): boolean {
 }
 
 /**
- * Read the autosave. Older versions are migrated; an empty, corrupt or
- * unreadable autosave starts a new game (a newer-version blob is left alone
- * until the next `persistSave`).
+ * Where an autosave that failed to parse is copied before it is replaced, so a
+ * corrupt save can still be recovered by hand instead of vanishing on boot.
  */
-export function loadSave(): SaveGame {
-  if (typeof localStorage === "undefined") return createNewSave();
-  const raw = localStorage.getItem(saveStorageKey());
-  if (!raw) return createNewSave();
-  const read = parseStoredSave(raw);
-  return read.ok ? read.save : createNewSave();
+export function unreadableSaveKey(): string {
+  return `${saveStorageKey()}.unreadable`;
 }
 
-export function persistSave(save: SaveGame): void {
-  if (typeof localStorage === "undefined") return;
-  localStorage.setItem(
-    saveStorageKey(),
-    JSON.stringify({ version: SAVE_VERSION, save }),
-  );
+/** Keep one copy of an unreadable autosave (never overwrite an earlier one). */
+function keepUnreadableAutosave(raw: string): void {
+  if (readStored(unreadableSaveKey()) !== null) return;
+  writeStoredRaw(unreadableSaveKey(), raw);
+}
+
+/**
+ * Read the autosave. Older versions are migrated; an empty autosave starts a
+ * new game. A corrupt one is copied to {@link unreadableSaveKey} first, and a
+ * newer-version blob is left alone until the next `persistSave`.
+ */
+export function loadSave(): SaveGame {
+  const raw = readStored(saveStorageKey());
+  if (!raw) return createNewSave();
+  const read = parseStoredSave(raw);
+  if (read.ok) return read.save;
+  if (!keepUnreadableSave(read.reason)) keepUnreadableAutosave(raw);
+  return createNewSave();
+}
+
+/** Write the autosave; false when the browser refused the write (see saveHealth). */
+export function persistSave(save: SaveGame): boolean {
+  return writeStoredJson(saveStorageKey(), { version: SAVE_VERSION, save });
 }

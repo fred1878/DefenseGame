@@ -17,6 +17,7 @@ import {
   procLabel,
   round2,
   spellLabel,
+  traitEffectSummary,
 } from "./gearText";
 import { equipSlotsForType } from "./itemGen";
 import { affixRollRange, type ResolvedItem } from "./itemStats";
@@ -25,7 +26,6 @@ import type {
   AffixEffect,
   GearCatalog,
   GearMechanic,
-  ItemTraitDef,
   ItemType,
   RarityId,
   StatModifier,
@@ -162,24 +162,6 @@ function modifierSource(r: ResolvedItem, index: number): string {
   return "trait";
 }
 
-/** Plain-language summary of a trait's effects, for its info-card section. */
-function traitEffectsText(trait: ItemTraitDef): string {
-  const e = trait.effects;
-  const parts = [
-    ...(e.modifiers ?? []).map(modifierLabel),
-    ...(e.mechanics ?? []).map(mechanicLabel),
-    ...(e.affixCountBonus ? [`+${e.affixCountBonus} affix`] : []),
-    ...(e.affixValueMulPct ? [`affix values +${e.affixValueMulPct}%`] : []),
-    ...(e.banStats?.length
-      ? [
-          `no ${e.banStats.map((stat) => FLAT_STAT_LABELS[stat].label.toLowerCase()).join(" / ")}`,
-        ]
-      : []),
-    ...(e.onDeath ? [e.onDeath] : []),
-  ];
-  return parts.length ? parts.join(" · ") : "—";
-}
-
 /** One section per trait: why it rolled, what it does, and whether it is imprintable. */
 function traitSections(r: ResolvedItem): ItemInfoSection[] {
   return r.traits.map((trait) => ({
@@ -204,7 +186,7 @@ function traitSections(r: ResolvedItem): ItemInfoSection[] {
           ? "yes"
           : "no (roll-time only, not imprintable)",
       },
-      { label: "effects", value: traitEffectsText(trait) },
+      { label: "effects", value: traitEffectSummary(trait) || "—" },
     ],
   }));
 }

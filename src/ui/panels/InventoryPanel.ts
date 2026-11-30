@@ -7,7 +7,13 @@ import { SLOT_LABELS } from "../../gear/gearText";
 import { EQUIP_SLOTS, type EquipSlot } from "../../gear/gearTypes";
 import type { ModalInputLease } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
-import type { DgKit, Tap, Tile } from "../gearPanel/dgPanelKit";
+import {
+  fitGoldText,
+  fitTextShrinking,
+  type DgKit,
+  type Tap,
+  type Tile,
+} from "../gearPanel/dgPanelKit";
 import {
   createActionBar,
   createDetailBox,
@@ -282,8 +288,9 @@ export class InventoryPanel {
 
   private refresh(): void {
     const v = inventoryView(this.ctx, this.getSave(), this.state);
-    this.subtitle.setText(v.subtitle);
-    this.goldText.setText(v.gold);
+    // Same 244px gap before the gold pill as the shop header.
+    fitTextShrinking(this.subtitle, v.subtitle, 244);
+    fitGoldText(this.goldText, v.gold);
     this.tabs.set(this.state.view === "gear" ? 0 : 1, [
       v.gearCount,
       v.consumableCount,

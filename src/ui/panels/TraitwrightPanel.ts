@@ -6,7 +6,9 @@ import { imprintTrait, salvageTrait } from "../../gear/traitSmith";
 import type { ModalInputLease } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
 import {
+  fitGoldText,
   fitText,
+  fitTextShrinking,
   type Box,
   type Button,
   type DgKit,
@@ -24,6 +26,7 @@ import {
 } from "../gearPanel/itemInfoOverlay";
 import type { ItemInfoView } from "../../gear/itemInfo";
 import { playPanelSfx } from "../gearPanel/panelSfx";
+import { TOWN_PANEL_TEXTURE } from "../../content/townIsoAssets";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import {
   createTraitwrightState,
@@ -84,6 +87,7 @@ export class TraitwrightPanel {
   private readonly chipPager: ReturnType<DgKit["pager"]>;
   private readonly chips: ChipCell[] = [];
   private readonly detail: DetailBox;
+  private readonly emptyArt: Phaser.GameObjects.Image;
   private readonly salvage: Button;
   private readonly imprint: Button;
   private readonly footnote: Phaser.GameObjects.Text;
@@ -184,6 +188,13 @@ export class TraitwrightPanel {
     this.detail = createDetailBox(kit, DETAIL_TOP, DETAIL_BOTTOM, (view) =>
       this.itemInfo.open(view),
     );
+    // The workshop fills the detail card until an item is picked: the hall's
+    // own art, sized to the card's empty lower half.
+    this.emptyArt = scene.add
+      .image(270, 706, TOWN_PANEL_TEXTURE.traitwrightWorkshop)
+      .setDisplaySize(476, 268)
+      .setAlpha(0.92);
+    this.root.add(this.emptyArt);
     this.salvage = kit.button(16, ACTION_Y, 250, 50, "", "sell", "hammer", () =>
       this.onSalvage(),
     );
@@ -264,8 +275,9 @@ export class TraitwrightPanel {
 
   private refresh(): void {
     const v = traitwrightView(this.catalog, this.getSave(), this.state);
-    this.subtitle.setText(v.subtitle);
-    this.goldText.setText(v.gold);
+    // Same 244px gap before the gold pill as the shop header.
+    fitTextShrinking(this.subtitle, v.subtitle, 244);
+    fitGoldText(this.goldText, v.gold);
     this.bagLabel.left.setText(v.bagLabel.toUpperCase());
     this.pager.set(v.page, v.pages);
     this.sortText.setText(v.sortLabel);
@@ -310,6 +322,7 @@ export class TraitwrightPanel {
     });
 
     this.detail.show(v.detail, "Pick a bag item to work on.");
+    this.emptyArt.setVisible(!v.detail.tile);
     this.setAction(this.salvage, v, "salvage");
     this.setAction(this.imprint, v, "imprint");
     this.footnote.setText(v.footnote.text).setColor(v.footnote.color);

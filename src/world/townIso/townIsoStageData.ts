@@ -8,6 +8,9 @@
  */
 import type { TownIsoBuildingTier, TownIsoStageData } from "./townIsoTypes";
 
+/** Lit-atlas frame for our own Traitwright's Hall (packed by `--add`). */
+const HALL = "traitwright_hall";
+
 /** Sprite frames: [pivotX, pivotY, width, height] (px; pivot from the frame's top-left). */
 export const TOWN_ISO_SPRITES: Readonly<
   Record<string, readonly [number, number, number, number]>
@@ -102,6 +105,7 @@ export const TOWN_ISO_SPRITES: Readonly<
   witch_hut: [84, 304, 179, 281],
   woodpile: [47, 120, 94, 111],
   workbench: [23, 74, 77, 69],
+  traitwright_hall: [120, 314, 240, 323],
 };
 
 /** Art tier 1..3 per town building (index 0..2); position offset from the layout slot foot. */
@@ -135,12 +139,12 @@ export const TOWN_ISO_BUILDING_TIERS: Readonly<
     { key: "weapon_stall", dx: 0, dy: 0, footprint: [2, 2] },
     { key: "general_store", dx: 0, dy: 0, footprint: [4, 5] },
   ],
-  // Placeholder tiers: a dedicated hall sprite needs a lit atlas repack, so the
-  // Traitwright borrows the notice board / book stall / general store frames.
+  // Our own hall, packed into the lit atlas by scripts/build-town-iso-assets.py
+  // (`--add`); a hall does not need to grow, so every tier is the same building.
   town_special_traitwright_hall: [
-    { key: "notice_board", dx: 0, dy: 0, footprint: [1, 1] },
-    { key: "book_stall", dx: 0, dy: 0, footprint: [2, 2] },
-    { key: "general_store", dx: 0, dy: 0, footprint: [4, 5] },
+    { key: HALL, dx: 0, dy: 0, footprint: [3, 3] },
+    { key: HALL, dx: 0, dy: 0, footprint: [3, 3] },
+    { key: HALL, dx: 0, dy: 0, footprint: [3, 3] },
   ],
   town_special_plague_clinic: [
     { key: "tent", dx: 0, dy: 0, footprint: [2, 3] },

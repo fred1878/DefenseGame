@@ -20,6 +20,7 @@ npm run typecheck        # tsc: src, e2e, configs
 npm run lint             # Biome check: lint + formatting; warnings fail too (CI gate)
 npm run knip             # unused files/exports/deps (CI only — never run this in an agent session)
 npm run check:arch       # import cycles + layer rules vs scripts/data/architecture-baseline.json (CI gate)
+npm run check:complexity # complexity ratchet: functions at/above 20 per file may only go down (CI gate)
 npm run format           # Biome formatter (fix what `lint` reports as unformatted)
 npm run test             # Vitest only (the economy-sim suite is NOT included)
 npm run test:sim         # economy-sim suite: opt-in only, never gates, sim.yml dispatch only
@@ -81,7 +82,7 @@ Prefer a new JSON row + a small behavior module over growing scene files.
 | Runtime JSON | `public/data/` | enemies, enemy-ai, gameplay, damage-numbers, player, defense-maps, spell_input, spells, entity-physics, hit-flash, waves, buildings, items, loot, consumables, shops, talents… Missing fields throw `ConfigLoadError`. Schema: [DATA_FIELDS.md](./DATA_FIELDS.md). Gear design: [ITEMS.md](./ITEMS.md). Talents: [TALENTS.md](./TALENTS.md). |
 | Tuning store | `src/tuning/gameTuning.ts` | Read-only `tuning(key)` after Boot (and the sim) load JSON. Edit the JSON files, not this module. The same files are fetched at runtime and bundled for the sim/tests **on purpose**, so values stay easy to edit in `public/data/`. |
 
-Save shapes: `src/core/save/saveTypes.ts` (`SaveGame`, `NightResult`, `SAVE_VERSION`). Reading stored saves goes through `saveRepository.parseStoredSave` (one validator for the autosave and slots). **Bumping `SAVE_VERSION` needs a step in `core/save/migrations.ts` plus a `fixtures/save-vN.json` fixture**; `migrations.test.ts` fails if a step is missing.
+Save shapes: `src/core/save/saveTypes.ts` (`SaveGame`, `NightResult`, `SAVE_VERSION`). `SaveGame.runSeed` is the run's gameplay seed: every roll draws from it (`gameplayRandom()` in `src/core/rng.ts`), the debug menu shows it, and `?seed=<number>` replays a run. Reading stored saves goes through `saveRepository.parseStoredSave` (one validator for the autosave and slots). **Bumping `SAVE_VERSION` needs a step in `core/save/migrations.ts` plus a `fixtures/save-vN.json` fixture**; `migrations.test.ts` fails if a step is missing.
 
 ## Conventions
 

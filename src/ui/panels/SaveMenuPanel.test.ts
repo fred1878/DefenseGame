@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setActiveSaveSlot } from "../../core/save/activeSlot";
 import { createNewSave } from "../../core/save/GameState";
+import { clearSaveFailure } from "../../core/save/saveHealth";
 import { deleteSaveSlot, writeSaveSlot } from "../../core/save/saveSlots";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import type { Box, Button, Tap } from "../gearPanel/dgPanelKit";
@@ -19,11 +20,15 @@ type Internals = {
   root: { active: boolean };
 };
 
+/** Flip on to make every later write fail like a full / private-mode store. */
+let failWrites = false;
+
 function stubStorage(): void {
   const items = new Map<string, string>();
   vi.stubGlobal("localStorage", {
     getItem: (k: string) => items.get(k) ?? null,
     setItem: (k: string, v: string) => {
+      if (failWrites) throw new DOMException("full", "QuotaExceededError");
       items.set(k, v);
     },
     removeItem: (k: string) => {
@@ -53,6 +58,8 @@ function openPanel(save = createNewSave()) {
 
 describe("SaveMenuPanel", () => {
   afterEach(() => {
+    failWrites = false;
+    clearSaveFailure();
     vi.unstubAllGlobals();
   });
 
@@ -109,6 +116,27 @@ describe("SaveMenuPanel", () => {
     expect(onLoad.mock.calls[0]?.[0]).toMatchObject({ night: 2, gold: 10 });
     expect(onLoad.mock.calls[0]?.[1]).toBe(1);
     expect(onDismiss).toHaveBeenCalledOnce();
+  });
+
+  it("shows the failure instead of a saved slot when the write is refused", () => {
+    stubStorage();
+    writeSaveSlot(
+      1,
+      Object.assign(createNewSave(), { night: 8, gold: 200 }),
+      50,
+    );
+    const current = Object.assign(createNewSave(), { night: 2, gold: 10 });
+    const { panel, ui, tapZone, tapButton } = openPanel(current);
+
+    failWrites = true;
+    tapZone(ui.rows[1]!.tap);
+    tapButton(ui.saveBtn);
+    tapButton(ui.confirmBtn);
+
+    // The menu says the write failed and keeps showing the save it did not replace.
+    expect(ui.state.status).toContain("storage is full");
+    expect(panel.e2eSlotMeta(1)).toContain("Night 8 · 200g");
+    expect(panel.e2eSlotMeta(1)).not.toContain("Night 2");
   });
 
   it("restarts the run when deleting the slot it autosaves into", () => {

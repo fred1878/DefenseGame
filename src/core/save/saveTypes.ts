@@ -23,6 +23,11 @@ export type SaveSpellBar = {
 export type SaveGame = {
   night: number;
   gold: number;
+  /**
+   * Seed this run's gameplay rolls grow from. Shown in the debug menu; replay
+   * a reported run with `?seed=<this number>`.
+   */
+  runSeed: number;
   buildings: Record<string, number>;
   townWallHp: number;
   townWallHpMax: number;

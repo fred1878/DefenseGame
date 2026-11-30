@@ -48,6 +48,22 @@ export const TOWN_ISO_IMAGE_ASSETS = [
   },
 ] as const;
 
+/** Panel art texture keys. */
+export const TOWN_PANEL_TEXTURE = {
+  traitwrightWorkshop: "traitwright_workshop",
+} as const;
+
+/**
+ * Full-colour art for the town's own panels, loaded with the town (the Traitwright
+ * opens from it). Kept out of `TOWN_ISO_*` because it is UI, not town scenery.
+ */
+export const TOWN_PANEL_IMAGE_ASSETS = [
+  {
+    key: TOWN_PANEL_TEXTURE.traitwrightWorkshop,
+    path: "assets/ui/traitwright/traitwright-workshop.jpg",
+  },
+] as const;
+
 /** Textures sampled LINEAR: the town is drawn at 0.6x, so NEAREST would shimmer. */
 export const TOWN_ISO_LINEAR_TEXTURE_KEYS = [
   TOWN_ISO_ATLAS.lit,
@@ -56,4 +72,5 @@ export const TOWN_ISO_LINEAR_TEXTURE_KEYS = [
   TOWN_ISO_TEXTURE.vignette,
   TOWN_ISO_TEXTURE.light,
   TOWN_ISO_TEXTURE.smoke,
+  TOWN_PANEL_TEXTURE.traitwrightWorkshop,
 ] as const;

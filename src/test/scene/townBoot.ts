@@ -1,5 +1,6 @@
 import { vi } from "vitest";
 import { createRng } from "../../core/rng";
+import { setRunSeedOverride } from "../../core/runSeed";
 import { BootScene } from "../../scenes/BootScene";
 import { TownScene } from "../../scenes/TownScene";
 import { createNewSave } from "../../core/save/GameState";
@@ -17,8 +18,13 @@ export interface TownBoot {
   teardown(): Promise<void>;
 }
 
-/** Seeded Math.random (mulberry32) so spawns / procs replay identically. */
+/**
+ * Seeded Math.random (mulberry32) so spawns / procs replay identically, and the
+ * same seed for the run's own gameplay stream (`core/rng`), which no longer
+ * draws from Math.random.
+ */
 export function seedMathRandom(seed: number): void {
+  setRunSeedOverride(seed);
   vi.spyOn(Math, "random").mockImplementation(createRng(seed));
 }
 

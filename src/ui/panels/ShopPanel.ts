@@ -6,7 +6,8 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import type { ModalInputLease } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
 import {
-  fitText,
+  fitGoldText,
+  fitTextShrinking,
   type Box,
   type DgKit,
   type Tap,
@@ -267,8 +268,10 @@ export class ShopPanel {
     const ctx = this.ctx;
     const st = this.state;
     const head = shopHeader(ctx, save);
-    fitText(this.subtitle, head.subtitle, 244);
-    this.goldText.setText(head.gold);
+    // Shrink rather than trim: the trader's line ends in "New stock every
+    // night" and the tail is the part worth keeping.
+    fitTextShrinking(this.subtitle, head.subtitle, 244);
+    fitGoldText(this.goldText, head.gold);
     const wants = st.tab === "requests";
     this.tabs.set(st.tab === "shop" ? 0 : wants ? 2 : 1, [
       head.buyCount,
