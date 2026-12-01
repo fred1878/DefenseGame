@@ -1045,7 +1045,7 @@ function lineWidthAt(
     w += ctx.measureText(str).width;
   } else {
     for (let i = 0; i < str.length; i++) w += ctx.measureText(str[i]!).width;
-    if (str.length > 1) w += spacing * (str.length - 1);
+    w += spacing * Math.max(0, str.length - 1);
   }
   return Math.ceil(w) + (text.padding?.left ?? 0) + (text.padding?.right ?? 0);
 }

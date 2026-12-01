@@ -367,6 +367,14 @@ describe("fitText", () => {
     expect(t.setTextCalls).toEqual(["aaaaa…"]);
   });
 
+  it("counts letter spacing when measuring", () => {
+    const t = styledText("");
+    t.letterSpacing = 4;
+    fitText(asText(t), "abcd", 30);
+    // (k + 1) glyphs at 6 px plus k gaps at 4 px: 10k + 6 ≤ 30 → two letters.
+    expect(t.text).toBe("ab…");
+  });
+
   it("leaves a label that fits untouched in content", () => {
     const t = styledText("");
     fitText(asText(t), "short", 100);
