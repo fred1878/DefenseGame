@@ -128,6 +128,8 @@ jobs:
         run: node scripts/coverage-job-summary.mjs
       - name: Coverage ratchet (new src/ modules must have tests)
         run: npm run check:coverage
+      - name: Menu build counters (headless; a panel may not build more objects/texts)
+        run: npm run perf:menus:check
       - name: Upload scene snapshots (real Phaser canvas renders)
         if: always()
         uses: actions/upload-artifact@v5

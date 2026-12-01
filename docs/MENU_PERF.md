@@ -280,7 +280,13 @@ MENU_BENCH_BASELINE=scripts/data/menu-build-baseline.json MENU_BENCH_GATE=1 npm 
 ```
 
 The first prints Δ columns, the second rewrites the baseline, the third fails on
-more than 10 % growth in any counter. The table loads the painted stepper art
+more than 10 % growth in any counter. Each counter is the **max** over the seven
+builds, so run-to-run jitter cannot turn the gate red; a menu with no baseline
+row fails too, so a newly added menu is recorded once with `MENU_BENCH_WRITE=1`.
+
+CI runs the gate on every push as `npm run perf:menus:check` (the `verify` job,
+right after the coverage ratchet). It never asserts milliseconds — only the
+deterministic counters — and takes about a second. The table loads the painted stepper art
 (`uipart_tr-step-less` / `-more`) the shipped build ships, because a menu without
 it builds vector + glyph-text fallbacks instead.
 

@@ -212,8 +212,15 @@ function measure(spec: MenuSpec): Row {
   let work = { objects: 0, texts: 0, icons: 0 };
   for (let i = 0; i < RUNS; i++) {
     const t0 = performance.now();
-    work = spec.build();
+    const built = spec.build();
     samples.push(performance.now() - t0);
+    // Counters are deterministic per build; the max keeps a recorded baseline
+    // an upper bound instead of one run's snapshot, so jitter cannot flake it.
+    work = {
+      objects: Math.max(work.objects, built.objects),
+      texts: Math.max(work.texts, built.texts),
+      icons: Math.max(work.icons, built.icons),
+    };
   }
   samples.sort((a, b) => a - b);
   return {
@@ -225,6 +232,114 @@ function measure(spec: MenuSpec): Row {
     texts: work.texts,
     icons: work.icons,
   };
+}
+
+type Counter = "objects" | "texts" | "icons";
+
+function readBaseline(): Map<string, Row> {
+  const base = new Map<string, Row>();
+  if (!BASELINE || WRITE) return base;
+  const saved = JSON.parse(readFileSync(BASELINE, "utf8")) as Row[];
+  for (const r of saved) base.set(r.menu, r);
+  return base;
+}
+
+function recordBaseline(rows: Row[]): void {
+  if (!BASELINE || !WRITE) return;
+  writeFileSync(BASELINE, `${JSON.stringify(rows, null, 2)}\n`);
+  process.stdout.write(`\nmenu-build baseline written: ${BASELINE}\n`);
+}
+
+function deltaText(r: Row, key: Counter, base: Map<string, Row>): string {
+  const b = base.get(r.menu);
+  if (!b) return "new";
+  const was = b[key];
+  if (was === 0) return r[key] === 0 ? "0%" : "+∞";
+  const pct = ((r[key] - was) / was) * 100;
+  return `${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%`;
+}
+
+function printTable(rows: Row[], base: Map<string, Row>): void {
+  const compared = base.size > 0;
+  const head = [
+    "rank",
+    "menu",
+    "opens from",
+    "median",
+    "min",
+    "objects",
+    "texts",
+    "icons",
+    ...(compared ? ["Δobj", "Δtxt"] : []),
+  ];
+  const table = rows.map((r, i) => [
+    String(i + 1),
+    r.menu,
+    r.from,
+    `${r.medianMs}ms`,
+    `${r.minMs}ms`,
+    String(r.objects),
+    String(r.texts),
+    String(r.icons),
+    ...(compared
+      ? [deltaText(r, "objects", base), deltaText(r, "texts", base)]
+      : []),
+  ]);
+  const width = head.map((h, c) =>
+    Math.max(h.length, ...table.map((t) => t[c]!.length)),
+  );
+  const line = (cells: string[]) =>
+    cells
+      .map((c, i) => c.padEnd(width[i]!))
+      .join("  ")
+      .trimEnd();
+  process.stdout.write(
+    `\nTown menu build (headless, median of ${RUNS}):\n` +
+      `  ${line(head)}\n` +
+      table.map((t) => `  ${line(t)}`).join("\n") +
+      `\n  perf:menus:headless ${JSON.stringify(rows)}\n`,
+  );
+}
+
+/** Every counter more than `WORK_REGRESS` above the baseline, named for the log. */
+function regressions(rows: Row[], base: Map<string, Row>): string[] {
+  const out: string[] = [];
+  for (const r of rows) {
+    const b = base.get(r.menu);
+    if (!b) continue;
+    for (const key of ["objects", "texts", "icons"] as const) {
+      if (r[key] <= b[key] * (1 + WORK_REGRESS)) continue;
+      const pct =
+        b[key] === 0
+          ? "new"
+          : `+${(((r[key] - b[key]) / b[key]) * 100).toFixed(0)}%`;
+      out.push(`${r.menu} ${key} ${b[key]} → ${r[key]} (${pct})`);
+    }
+  }
+  return out;
+}
+
+/**
+ * CI's half of the benchmark: deterministic counters only, never milliseconds.
+ * Fails on a menu that builds more than `WORK_REGRESS` over its baseline row, and
+ * on a menu with no row at all (a new menu has to be recorded once).
+ */
+function assertGate(rows: Row[], base: Map<string, Row>): void {
+  if (process.env.MENU_BENCH_GATE !== "1") return;
+  if (!BASELINE) {
+    throw new Error("MENU_BENCH_GATE=1 needs MENU_BENCH_BASELINE=<path>");
+  }
+  if (base.size === 0) {
+    throw new Error(`no baseline rows read from ${BASELINE}`);
+  }
+  expect(
+    rows.filter((r) => !base.has(r.menu)).map((r) => r.menu),
+    "a new menu needs a recorded baseline row (MENU_BENCH_WRITE=1)",
+  ).toEqual([]);
+  expect(
+    regressions(rows, base),
+    `a Town menu builds more work than its baseline allows (${WORK_REGRESS * 100}%): re-record with MENU_BENCH_WRITE=1 only if the extra objects are intended`,
+  ).toEqual([]);
 }
 
 describe.skipIf(!enabled)("Town menu build perf", () => {
@@ -239,75 +354,14 @@ describe.skipIf(!enabled)("Town menu build perf", () => {
     ];
     const rows = specs.map(measure).sort((a, b) => b.medianMs - a.medianMs);
 
-    if (BASELINE && WRITE) {
-      writeFileSync(BASELINE, `${JSON.stringify(rows, null, 2)}\n`);
-      process.stdout.write(`\nmenu-build baseline written: ${BASELINE}\n`);
-    }
-    const base = new Map<string, Row>();
-    if (BASELINE && !WRITE) {
-      const saved = JSON.parse(readFileSync(BASELINE, "utf8")) as Row[];
-      for (const r of saved) base.set(r.menu, r);
-    }
-    const delta = (r: Row, key: "objects" | "texts" | "icons") => {
-      const b = base.get(r.menu);
-      if (!b) return "new";
-      const was = b[key];
-      if (was === 0) return r[key] === 0 ? "0%" : "+∞";
-      const pct = ((r[key] - was) / was) * 100;
-      return `${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%`;
-    };
-
-    const head = [
-      "rank",
-      "menu",
-      "opens from",
-      "median",
-      "min",
-      "objects",
-      "texts",
-      "icons",
-      ...(base.size > 0 ? ["Δobj", "Δtxt"] : []),
-    ];
-    const table = rows.map((r, i) => [
-      String(i + 1),
-      r.menu,
-      r.from,
-      `${r.medianMs}ms`,
-      `${r.minMs}ms`,
-      String(r.objects),
-      String(r.texts),
-      String(r.icons),
-      ...(base.size > 0 ? [delta(r, "objects"), delta(r, "texts")] : []),
-    ]);
-    const width = head.map((h, c) =>
-      Math.max(h.length, ...table.map((t) => t[c]!.length)),
-    );
-    const line = (cells: string[]) =>
-      cells
-        .map((c, i) => c.padEnd(width[i]!))
-        .join("  ")
-        .trimEnd();
-    process.stdout.write(
-      `\nTown menu build (headless, median of ${RUNS}):\n` +
-        `  ${line(head)}\n` +
-        table.map((t) => `  ${line(t)}`).join("\n") +
-        `\n  perf:menus:headless ${JSON.stringify(rows)}\n`,
-    );
+    recordBaseline(rows);
+    const base = readBaseline();
+    printTable(rows, base);
 
     // The table is the product; guard only that every menu was measured.
     expect(rows).toHaveLength(specs.length);
     expect(new Set(rows.map((r) => r.menu)).size).toBe(specs.length);
 
-    // Deterministic counters, so a baseline can fail a real regression.
-    if (base.size > 0 && process.env.MENU_BENCH_GATE === "1") {
-      const grown = rows.filter((r) => {
-        const b = base.get(r.menu);
-        if (!b) return false;
-        return (["objects", "texts", "icons"] as const).some(
-          (k) => r[k] > b[k] * (1 + WORK_REGRESS),
-        );
-      });
-      expect(grown.map((r) => r.menu)).toEqual([]);
-    }
+    assertGate(rows, base);
   });
 });

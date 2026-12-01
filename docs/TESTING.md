@@ -29,7 +29,7 @@ The **`e2e`** job **needs `verify`** (they run sequentially, not in parallel). E
 
 | Job | Steps |
 |-----|--------|
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `test:coverage`, `check:coverage`, then `build:app` (Vite build without a second `tsc`; production, or E2E build when `run_e2e`) |
+| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then `build:app` (Vite build without a second `tsc`; production, or E2E build when `run_e2e`) |
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
 | `e2e` | Starts after `verify`. When `run_e2e`: downloads the e2e `dist` artifact, Playwright (Chromium). Otherwise one skip step (job still green). |
 
