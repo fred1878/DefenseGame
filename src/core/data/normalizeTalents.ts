@@ -114,7 +114,13 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "hpPct",
   "damagePct",
   "flatReduction",
-  "meleeMult",
+  "hpPctPerSec",
+  "delayMs",
+  "reductionPct",
+  "weaponDamagePct",
+  "knockbackWu",
+  "maxBonusPct",
+  "armour",
   "armourPerRank",
   "durationMs",
   "spellDamagePct",
@@ -389,9 +395,41 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         kind,
         perStack: n("perStack"),
         maxStacks: whole("maxStacks"),
-        windowMs: whole("windowMs"),
         holdMs: whole("holdMs"),
       };
+    case "windHeal":
+      return {
+        kind,
+        hpPct: n("hpPct"),
+        healPct: n("healPct"),
+        ms: whole("ms"),
+      };
+    case "healingReceived":
+      return { kind, pct: n("pct") };
+    case "slashingArmour":
+      return { kind, armour: n("armour") };
+    case "outOfCombatRegen":
+      return { kind, hpPctPerSec: n("hpPctPerSec"), delayMs: whole("delayMs") };
+    case "mailRangedGuard":
+      return { kind, reductionPct: n("reductionPct") };
+    case "critIgnore":
+      return { kind, chancePct: n("chancePct") };
+    case "thunderousRebuke":
+      return {
+        kind,
+        hits: whole("hits"),
+        weaponDamagePct: n("weaponDamagePct"),
+        knockbackWu: n("knockbackWu"),
+        radiusWu: n("radiusWu"),
+      };
+    case "lowHpMeleeDamage":
+      return {
+        kind,
+        maxBonusPct: n("maxBonusPct"),
+        fromHpPct: n("fromHpPct"),
+      };
+    case "nineLives":
+      return { kind, hits: whole("hits") };
     case "cornered":
       return {
         kind,
@@ -406,8 +444,6 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         maxStacks: whole("maxStacks"),
         ms: whole("ms"),
       };
-    case "plantedGuard":
-      return { kind, meleeMult: n("meleeMult") };
     case "channelGuard":
       return { kind, damageTakenMult: n("damageTakenMult") };
     case "castGuard":

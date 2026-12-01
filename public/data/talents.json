@@ -2327,10 +2327,10 @@
       ],
       "nodes": [
         {
+          "station": 1,
           "id": "thick_hide",
           "name": "Adaptive Armor",
           "icon": "shield",
-          "station": 1,
           "maxRank": 3,
           "description": "The plate learns the blow.",
           "perRank": {
@@ -2342,14 +2342,37 @@
                 "ms": 5000
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
+          "station": 1,
+          "id": "second_wind",
+          "name": "Second Wind",
+          "icon": "wind",
+          "maxRank": 1,
+          "description": "The first breath after the blow.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "windHeal",
+                "hpPct": 10,
+                "healPct": 20,
+                "ms": 8000
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "thick_hide",
+              "minRank": 3
+            }
+          ]
+        },
+        {
+          "station": 1,
           "id": "endure",
           "name": "Endure",
-          "icon": "hammer",
-          "station": 1,
+          "icon": "star",
           "maxRank": 2,
           "description": "More of you to lose.",
           "perRank": {
@@ -2359,108 +2382,103 @@
                 "value": 8
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
-          "id": "second_wind",
-          "name": "Second Wind",
-          "icon": "wind",
-          "station": 1,
-          "maxRank": 1,
-          "description": "The first breath after the blow.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "flatDamageReduction",
-                "value": 1
-              }
-            ]
-          },
-          "requires": []
-        },
-        {
-          "id": "grit",
-          "name": "Grit",
-          "icon": "shield",
           "station": 2,
-          "maxRank": 3,
-          "description": "Every hit takes a little less.",
+          "id": "tough",
+          "name": "Tough",
+          "icon": "star",
+          "maxRank": 1,
+          "description": "Stubborn flesh.",
           "perRank": {
             "modifiers": [
               {
-                "stat": "flatDamageReduction",
-                "value": 1
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "gritStacks",
-                "perStack": 0.2,
-                "maxStacks": 3,
-                "windowMs": 2000,
-                "holdMs": 4000
+                "stat": "maxHpPct",
+                "value": 6
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
+          "station": 2,
           "id": "iron_stomach",
           "name": "Iron Stomach",
           "icon": "droplet",
-          "station": 2,
           "maxRank": 2,
-          "description": "Kills settle the stomach.",
+          "description": "Everything mends you more.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "lifestealPct",
-                "value": 1
+                "kind": "healingReceived",
+                "pct": 10
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
+          "station": 2,
           "id": "steady",
           "name": "Steady",
           "icon": "wind",
-          "station": 2,
           "maxRank": 2,
           "description": "Wounded feet still move.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "moveSpeedPct",
-                "value": 4
+                "value": 5
               }
             ]
-          },
-          "requires": []
+          }
         },
         {
-          "id": "tough",
-          "name": "Tough",
-          "icon": "hammer",
           "station": 2,
-          "maxRank": 1,
-          "description": "Stubborn flesh.",
+          "id": "grit",
+          "name": "Grit",
+          "icon": "shield",
+          "maxRank": 3,
+          "description": "Every hit takes a little less.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "maxHp",
-                "value": 6
+                "kind": "gritStacks",
+                "perStack": 0.5,
+                "maxStacks": 4,
+                "holdMs": 4000
+              }
+            ]
+          }
+        },
+        {
+          "station": 2,
+          "id": "third_wind",
+          "name": "Third Wind",
+          "icon": "wind",
+          "maxRank": 1,
+          "description": "The second breath comes easier.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "windHeal",
+                "hpPct": 20,
+                "healPct": 25,
+                "ms": 10000
               }
             ]
           },
-          "requires": []
+          "requires": [
+            {
+              "node": "second_wind",
+              "minRank": 1
+            }
+          ]
         },
         {
+          "station": 3,
           "id": "last_stand",
           "name": "Last Stand",
           "icon": "flame",
-          "station": 3,
           "maxRank": 1,
           "description": "Cornered is a position.",
           "perRank": {
@@ -2479,14 +2497,13 @@
               }
             ]
           },
-          "requires": [],
           "group": "survivor_3"
         },
         {
+          "station": 3,
           "id": "unbowed",
           "name": "Unbowed",
           "icon": "shield",
-          "station": 3,
           "maxRank": 1,
           "description": "Cornered is a fortress.",
           "perRank": {
@@ -2504,38 +2521,77 @@
               }
             ]
           },
-          "requires": [],
           "group": "survivor_3"
         },
         {
+          "station": 3,
           "id": "bulwark_stance",
           "name": "Bulwark Stance",
-          "icon": "hammer",
-          "station": 3,
+          "icon": "shield",
           "maxRank": 2,
           "description": "Weight forward, guard up.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "armour",
-                "value": 4
+                "kind": "slashingArmour",
+                "armour": 7
+              }
+            ]
+          }
+        },
+        {
+          "station": 3,
+          "id": "fourth_wind",
+          "name": "Fourth Wind",
+          "icon": "wind",
+          "maxRank": 1,
+          "description": "You will not fall while there is more to give.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "windHeal",
+                "hpPct": 30,
+                "healPct": 30,
+                "ms": 12000
               }
             ]
           },
-          "requires": []
+          "requires": [
+            {
+              "node": "third_wind",
+              "minRank": 1
+            }
+          ]
         },
         {
-          "id": "regrowth",
-          "name": "Regrowth",
-          "icon": "droplet",
           "station": 4,
+          "id": "stubborn",
+          "name": "Stubborn",
+          "icon": "target",
+          "maxRank": 1,
+          "description": "Still here.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "critIgnore",
+                "chancePct": 25
+              }
+            ]
+          }
+        },
+        {
+          "station": 4,
+          "id": "regrowth",
+          "name": "Regenerate",
+          "icon": "refresh",
           "maxRank": 2,
           "description": "Quiet minutes knit you back.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "maxHp",
-                "value": 6
+                "kind": "outOfCombatRegen",
+                "hpPctPerSec": 1,
+                "delayMs": 3000
               }
             ]
           },
@@ -2547,38 +2603,32 @@
           ]
         },
         {
+          "station": 4,
           "id": "shieldwall",
           "name": "Shieldwall",
           "icon": "shield",
-          "station": 4,
-          "maxRank": 2,
+          "maxRank": 1,
           "description": "A wall you carry.",
           "perRank": {
-            "modifiers": [
-              {
-                "stat": "flatDamageReduction",
-                "value": 1
-              }
-            ],
             "abilities": [
               {
-                "kind": "plantedGuard",
-                "meleeMult": 0.85
+                "kind": "mailRangedGuard",
+                "reductionPct": 25
               }
             ]
           },
           "requires": [
             {
-              "node": "second_wind",
+              "node": "bulwark_stance",
               "minRank": 1
             }
           ]
         },
         {
+          "station": 4,
           "id": "survivors_instinct",
           "name": "Survivor's Instinct",
           "icon": "eye",
-          "station": 4,
           "maxRank": 2,
           "description": "You see the blow before it lands.",
           "perRank": {
@@ -2597,32 +2647,10 @@
           ]
         },
         {
-          "id": "stubborn",
-          "name": "Stubborn",
-          "icon": "hammer",
           "station": 4,
-          "maxRank": 1,
-          "description": "Still here.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 8
-              }
-            ]
-          },
-          "requires": [
-            {
-              "node": "thick_hide",
-              "minRank": 2
-            }
-          ]
-        },
-        {
           "id": "iron_grit",
           "name": "Iron Grit",
-          "icon": "droplet",
-          "station": 4,
+          "icon": "shield",
           "maxRank": 2,
           "description": "Hard to hurt, harder to finish.",
           "perRank": {
@@ -2645,61 +2673,78 @@
           ]
         },
         {
-          "id": "cheat_death",
-          "name": "Cheat Death",
-          "icon": "sparkles",
-          "station": 5,
+          "station": 4,
+          "id": "fifth_wind",
+          "name": "Fifth Wind",
+          "icon": "wind",
           "maxRank": 1,
-          "description": "The night blinks first.",
+          "description": "The body argues with the grave.",
           "perRank": {
-            "modifiers": [
-              {
-                "stat": "maxHp",
-                "value": 8
-              },
-              {
-                "stat": "flatDamageReduction",
-                "value": 2
-              }
-            ],
             "abilities": [
               {
-                "kind": "refuseDeath",
-                "hpFloor": 1,
-                "wardMs": 1000
+                "kind": "windHeal",
+                "hpPct": 40,
+                "healPct": 35,
+                "ms": 14000
               }
             ]
           },
-          "requires": [],
+          "requires": [
+            {
+              "node": "fourth_wind",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "station": 5,
+          "id": "cheat_death",
+          "name": "Thunderous Rebuke",
+          "icon": "zap",
+          "maxRank": 1,
+          "description": "The storm answers for you.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "thunderousRebuke",
+                "hits": 5,
+                "weaponDamagePct": 200,
+                "knockbackWu": 100,
+                "radiusWu": 150
+              }
+            ]
+          },
           "group": "survivor_5"
         },
         {
+          "station": 5,
           "id": "undying_will",
           "name": "Undying Will",
           "icon": "flame",
-          "station": 5,
           "maxRank": 1,
           "description": "You simply refuse.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "armour",
-                "value": 6
-              },
-              {
-                "stat": "flatDamageReduction",
-                "value": 1
+                "kind": "lowHpMeleeDamage",
+                "maxBonusPct": 30,
+                "fromHpPct": 50
               }
             ]
           },
-          "requires": [],
+          "requires": [
+            {
+              "node": "unbowed",
+              "minRank": 1
+            }
+          ],
           "group": "survivor_5"
         },
         {
+          "station": 5,
           "id": "hold_the_line",
           "name": "Hold the Line",
           "icon": "shield",
-          "station": 5,
           "maxRank": 3,
           "description": "Nothing gets past you tonight.",
           "perRank": {
@@ -2722,8 +2767,53 @@
               }
             ]
           },
-          "requires": [],
           "attunement": 0
+        },
+        {
+          "station": 5,
+          "id": "sixth_wind",
+          "name": "Sixth Wind",
+          "icon": "wind",
+          "maxRank": 1,
+          "description": "Still here. Still standing.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "windHeal",
+                "hpPct": 50,
+                "healPct": 40,
+                "ms": 16000
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "fifth_wind",
+              "minRank": 1
+            }
+          ]
+        },
+        {
+          "station": 5,
+          "id": "nine_lives",
+          "name": "Nine Lives",
+          "icon": "star",
+          "maxRank": 1,
+          "description": "Nine times the night tries.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "nineLives",
+                "hits": 8
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "sixth_wind",
+              "minRank": 1
+            }
+          ]
         }
       ]
     },

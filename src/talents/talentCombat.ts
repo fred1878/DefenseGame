@@ -6,7 +6,9 @@ import type {
 } from "../combat/rules/DamageSystem";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setTalentHooks } from "../combat/rules/talentHooks";
+import { applyHealAmount } from "../combat/rules/SpellEffects";
 import { playerTuning } from "../config/player";
+import { gearArmourIsAllMail, gearMeleeDamageType } from "../gear/gearRuntime";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 
 /**
@@ -53,6 +55,25 @@ let armourStacks = 0;
 let armourStacksUntil = 0;
 /** Ward from a refused death; player hits are ignored until it ends. */
 let wardUntilMs = 0;
+/** Winds: which thresholds have fired, and the heals still running. */
+const windsFired = new Set<number>();
+const windHeals: Array<{
+  remaining: number;
+  perMs: number;
+  endsAt: number;
+}> = [];
+/** Fractional healing carried between frames (winds and Regenerate). */
+let windCarry = 0;
+let regenCarry = 0;
+/** When the player last took a hit (null = not yet this night). */
+let lastHitAt: number | null = null;
+/** Last clock `talentNightTick` saw, for the frame delta. */
+let lastTickAt = 0;
+/** Thunderous Rebuke: hits taken since the last shockwave. */
+let rebukeHits = 0;
+/** Nine Lives: armed, and the hits it still ignores. */
+let nineLivesArmed = false;
+let nineLivesCharges = 0;
 /**
  * Wager coin: the side that is up and when its window ends. One window only —
  * the side that lands next replaces the other instead of stacking with it.
@@ -101,6 +122,12 @@ export type TalentSceneHooks = {
    * tails).
    */
   coinFlip: (heads: boolean, jackpotGold: number) => void;
+  /** Thunderous Rebuke: the shockwave centred on the player. */
+  rebuke?: (
+    weaponDamagePct: number,
+    knockbackWu: number,
+    radiusWu: number,
+  ) => void;
 };
 
 let sceneHooks: TalentSceneHooks | null = null;
@@ -139,7 +166,12 @@ export function setTalentAbilities(next: TalentAbilities): void {
     onWeaponHitTalent: lineStunOnHit,
     incomingDamageMult: damageTakenMult,
     flatReductionBonus,
-    meleeHitMult,
+    healingReceivedMult,
+    rangedHitMult,
+    meleeDamageMult,
+    ignoreEnemyCrit,
+    nineLivesAbsorb,
+    nineLivesSave,
     onPlayerHitTaken: noteTalentPlayerHitTaken,
     frostShadowRiderPct: () => abilities.frostShadowRiderPct,
   });
@@ -244,10 +276,7 @@ function gritStacks(): number {
   while (hitTakenAt.length > 0 && nowMs - hitTakenAt[0]! > grit.holdMs) {
     hitTakenAt.shift();
   }
-  const recent = hitTakenAt.filter(
-    (at) => nowMs - at <= Math.max(grit.windowMs, grit.holdMs),
-  ).length;
-  return Math.min(grit.maxStacks, recent);
+  return Math.min(grit.maxStacks, hitTakenAt.length);
 }
 
 /** Adaptive Armor: a hit adds a stack (to the cap) and refreshes the window. */
@@ -271,15 +300,26 @@ export function adaptiveArmourBonus(): number {
 
 /** Scene hook: a hit taken landed (Grit and Adaptive Armor bank a stack). */
 export function noteTalentPlayerHitTaken(): void {
+  lastHitAt = nowMs;
   bankArmourStack();
-  if (!abilities.gritStacks) return;
-  hitTakenAt.push(nowMs);
-  const keep = Math.max(
-    abilities.gritStacks.windowMs,
-    abilities.gritStacks.holdMs,
-  );
-  while (hitTakenAt.length > 0 && nowMs - hitTakenAt[0]! > keep) {
-    hitTakenAt.shift();
+  const grit = abilities.gritStacks;
+  if (grit) {
+    hitTakenAt.push(nowMs);
+    while (hitTakenAt.length > 0 && nowMs - hitTakenAt[0]! > grit.holdMs) {
+      hitTakenAt.shift();
+    }
+  }
+  const rebuke = abilities.thunderousRebuke;
+  if (rebuke) {
+    rebukeHits += 1;
+    if (rebukeHits >= rebuke.hits) {
+      rebukeHits = 0;
+      sceneHooks?.rebuke?.(
+        rebuke.weaponDamagePct,
+        rebuke.knockbackWu,
+        rebuke.radiusWu,
+      );
+    }
   }
 }
 
@@ -320,12 +360,136 @@ function talentFlatReductionContext(): {
   };
 }
 
-/** Shieldwall: melee lands softer while Hold the Line is at its full ramp. */
-function meleeHitMult(): number {
-  const guard = abilities.plantedGuard;
-  const line = abilities.holdTheLine;
-  if (!guard || !line || holdSteps < line.maxSteps) return 1;
-  return guard.meleeMult;
+/** Iron Stomach: every heal the player receives is this much larger. */
+function healingReceivedMult(): number {
+  const heal = abilities.healingReceived;
+  return heal ? 1 + heal.pct / 100 : 1;
+}
+
+/** Shieldwall: ranged hits land softer while every armour slot is mail. */
+function rangedHitMult(): number {
+  const guard = abilities.mailRangedGuard;
+  if (!guard || !gearArmourIsAllMail()) return 1;
+  return Math.max(0, 1 - guard.reductionPct / 100);
+}
+
+/** Undying Will: melee damage rising as health falls below `fromHpPct`. */
+function meleeDamageMult(): number {
+  const low = abilities.lowHpMeleeDamage;
+  const hpPct = playerHpPct();
+  if (!low || hpPct === null || low.fromHpPct <= 0) return 1;
+  const missing = Math.min(
+    1,
+    Math.max(0, (low.fromHpPct - hpPct) / low.fromHpPct),
+  );
+  return 1 + (low.maxBonusPct * missing) / 100;
+}
+
+/** Stubborn: a chance to shrug off an enemy crit. */
+function ignoreEnemyCrit(): boolean {
+  const ignore = abilities.critIgnore;
+  if (!ignore) return false;
+  return gameplayRandom() * 100 < ignore.chancePct;
+}
+
+/** Armour from Adaptive Armor's stacks and a slashing Bulwark Stance. */
+function slashingArmourBonus(): number {
+  const slashing = abilities.slashingArmour;
+  if (!slashing || gearMeleeDamageType() !== "slashing") return 0;
+  return slashing.armour;
+}
+
+/** Armour talents add live this frame (the scene pushes it into the resolver). */
+export function talentLiveArmour(): number {
+  return adaptiveArmourBonus() + slashingArmourBonus();
+}
+
+/** Arm Nine Lives once the player sits at 1 HP (a refused death lands there). */
+function armNineLives(): void {
+  const lives = abilities.nineLives;
+  const player = playerRef;
+  if (!lives || nineLivesArmed || !player?.alive) return;
+  if (player.hp > 1) return;
+  nineLivesArmed = true;
+  nineLivesCharges = lives.hits;
+}
+
+/** Nine Lives: ignore this hit while charges remain. */
+function nineLivesAbsorb(): boolean {
+  if (nineLivesCharges <= 0) return false;
+  nineLivesCharges -= 1;
+  return true;
+}
+
+/** A lethal hit Nine Lives has not armed on yet: survive it and arm. */
+function nineLivesSave(): boolean {
+  const lives = abilities.nineLives;
+  if (!lives || nineLivesArmed) return false;
+  nineLivesArmed = true;
+  nineLivesCharges = lives.hits;
+  return true;
+}
+
+function triggerWinds(now: number): void {
+  const player = playerRef;
+  const hpPct = playerHpPct();
+  if (!player || hpPct === null) return;
+  for (const wind of abilities.windHeals) {
+    if (hpPct > wind.hpPct || windsFired.has(wind.hpPct)) continue;
+    windsFired.add(wind.hpPct);
+    const total = (player.maxHp * wind.healPct) / 100;
+    if (total <= 0 || wind.ms <= 0) continue;
+    windHeals.push({
+      remaining: total,
+      perMs: total / wind.ms,
+      endsAt: now + wind.ms,
+    });
+  }
+}
+
+function tickWindHeals(now: number, deltaMs: number): void {
+  const player = playerRef;
+  if (!player?.alive) return;
+  for (let i = windHeals.length - 1; i >= 0; i--) {
+    const heal = windHeals[i]!;
+    const amount = Math.min(heal.remaining, heal.perMs * deltaMs);
+    heal.remaining -= amount;
+    windCarry += amount;
+    const whole = Math.floor(windCarry);
+    if (whole > 0) {
+      windCarry -= whole;
+      applyHealAmount(player, whole);
+    }
+    if (heal.remaining <= 0.01 || now >= heal.endsAt) windHeals.splice(i, 1);
+  }
+}
+
+function tickRegen(now: number, deltaMs: number): void {
+  const regen = abilities.outOfCombatRegen;
+  const player = playerRef;
+  if (!regen || !player?.alive || deltaMs <= 0) return;
+  if (lastHitAt !== null && now - lastHitAt < regen.delayMs) return;
+  regenCarry += (player.maxHp * regen.hpPctPerSec * deltaMs) / (100 * 1000);
+  const whole = Math.floor(regenCarry);
+  if (whole <= 0) return;
+  regenCarry -= whole;
+  applyHealAmount(player, whole);
+}
+
+/**
+ * One frame of Survivor upkeep: arm Nine Lives, fire any wind whose threshold
+ * the player has reached, and pay out the heals and out-of-combat regeneration.
+ * The scene calls it after reporting movement, so `nowMs` is current.
+ */
+export function talentNightTick(now: number): void {
+  const deltaMs =
+    lastTickAt > 0 ? Math.min(250, Math.max(0, now - lastTickAt)) : 0;
+  lastTickAt = now;
+  armNineLives();
+  if (!playerRef?.alive) return;
+  triggerWinds(now);
+  tickWindHeals(now, deltaMs);
+  tickRegen(now, deltaMs);
 }
 
 /** Scene hook: Shadowform is up this frame (Deathless's bonuses need it). */
@@ -375,6 +539,15 @@ export function resetTalentCombat(): void {
   armourStacks = 0;
   armourStacksUntil = 0;
   wardUntilMs = 0;
+  windsFired.clear();
+  windHeals.length = 0;
+  windCarry = 0;
+  regenCarry = 0;
+  lastHitAt = null;
+  lastTickAt = 0;
+  rebukeHits = 0;
+  nineLivesArmed = false;
+  nineLivesCharges = 0;
   coinHeadsUp = false;
   coinWindowUntil = 0;
   coinRefreshAt = 0;

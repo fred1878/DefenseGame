@@ -424,7 +424,6 @@ export type TalentAbilities = {
   gritStacks: {
     perStack: number;
     maxStacks: number;
-    windowMs: number;
     holdMs: number;
   } | null;
   /** Damage and flat reduction below a health threshold (Last Stand). */
@@ -433,8 +432,29 @@ export type TalentAbilities = {
     damagePct: number;
     flatReduction: number;
   } | null;
-  /** Melee-hit multiplier while planted (Shieldwall). */
-  plantedGuard: { meleeMult: number } | null;
+  /** Every wind learned, in threshold order (Second through Sixth). */
+  windHeals: Array<{ hpPct: number; healPct: number; ms: number }>;
+  /** Iron Stomach: extra healing received, percent. */
+  healingReceived: { pct: number } | null;
+  /** Bulwark Stance: armour while the melee weapon slashes. */
+  slashingArmour: { armour: number } | null;
+  /** Regenerate: out-of-combat healing a second, percent of max HP. */
+  outOfCombatRegen: { hpPctPerSec: number; delayMs: number } | null;
+  /** Shieldwall: ranged damage cut while every armour slot is mail. */
+  mailRangedGuard: { reductionPct: number } | null;
+  /** Stubborn: chance to ignore an enemy crit. */
+  critIgnore: { chancePct: number } | null;
+  /** Thunderous Rebuke: the shockwave every `hits` hits taken. */
+  thunderousRebuke: {
+    hits: number;
+    weaponDamagePct: number;
+    knockbackWu: number;
+    radiusWu: number;
+  } | null;
+  /** Undying Will: melee damage scaling up as health falls to 0. */
+  lowHpMeleeDamage: { maxBonusPct: number; fromHpPct: number } | null;
+  /** Nine Lives: hits ignored once the player is at 1 HP. */
+  nineLives: { hits: number } | null;
   /** Armour per hit taken, refreshed by each new hit (Adaptive Armor). */
   armourStacks: {
     armourPerRank: number;
@@ -560,7 +580,15 @@ export function emptyAbilities(): TalentAbilities {
     lowHpReduction: null,
     gritStacks: null,
     cornered: null,
-    plantedGuard: null,
+    windHeals: [],
+    healingReceived: null,
+    slashingArmour: null,
+    outOfCombatRegen: null,
+    mailRangedGuard: null,
+    critIgnore: null,
+    thunderousRebuke: null,
+    lowHpMeleeDamage: null,
+    nineLives: null,
     armourStacks: null,
     stillField: null,
     timeStop: null,
@@ -669,6 +697,12 @@ export function abilityAtRank(
     case "armourStacks":
       // Adaptive Armor pays more armour per hit at each rank.
       return { ...ability, armourPerRank: ability.armourPerRank * rank };
+    case "healingReceived":
+      return { ...ability, pct: ability.pct * rank };
+    case "slashingArmour":
+      return { ...ability, armour: ability.armour * rank };
+    case "outOfCombatRegen":
+      return { ...ability, hpPctPerSec: ability.hpPctPerSec * rank };
     case "zombieRevive":
       return { ...ability, reductionPerRank: ability.reductionPerRank * rank };
     case "chorusSpeed":
@@ -813,7 +847,6 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       out.gritStacks = {
         perStack: a.perStack,
         maxStacks: a.maxStacks,
-        windowMs: a.windowMs,
         holdMs: a.holdMs,
       };
       return true;
@@ -824,8 +857,47 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
         flatReduction: a.flatReduction,
       };
       return true;
-    case "plantedGuard":
-      out.plantedGuard = { meleeMult: a.meleeMult };
+    case "windHeal":
+      out.windHeals.push({
+        hpPct: a.hpPct,
+        healPct: a.healPct,
+        ms: a.ms,
+      });
+      return true;
+    case "healingReceived":
+      out.healingReceived = { pct: a.pct };
+      return true;
+    case "slashingArmour":
+      out.slashingArmour = { armour: a.armour };
+      return true;
+    case "outOfCombatRegen":
+      out.outOfCombatRegen = {
+        hpPctPerSec: a.hpPctPerSec,
+        delayMs: a.delayMs,
+      };
+      return true;
+    case "mailRangedGuard":
+      out.mailRangedGuard = { reductionPct: a.reductionPct };
+      return true;
+    case "critIgnore":
+      out.critIgnore = { chancePct: a.chancePct };
+      return true;
+    case "thunderousRebuke":
+      out.thunderousRebuke = {
+        hits: a.hits,
+        weaponDamagePct: a.weaponDamagePct,
+        knockbackWu: a.knockbackWu,
+        radiusWu: a.radiusWu,
+      };
+      return true;
+    case "lowHpMeleeDamage":
+      out.lowHpMeleeDamage = {
+        maxBonusPct: a.maxBonusPct,
+        fromHpPct: a.fromHpPct,
+      };
+      return true;
+    case "nineLives":
+      out.nineLives = { hits: a.hits };
       return true;
     case "armourStacks":
       out.armourStacks = {

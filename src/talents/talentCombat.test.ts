@@ -15,7 +15,11 @@ import {
   talentDamageDealtMult,
   talentFlatReductionBonus,
   talentIncomingDamageMult,
-  talentMeleeHitMult,
+  talentIgnoreEnemyCrit,
+  talentMeleeDamageMult,
+  talentHealingReceivedMult,
+  talentNineLivesAbsorb,
+  talentNineLivesSave,
   talentSlowStrengthMult,
   talentSpellEcho,
   talentStunDurationMs,
@@ -34,6 +38,7 @@ import {
   noteTalentMovement,
   adaptiveArmourBonus,
   resetTalentCombat,
+  talentNightTick,
   setTalentAbilities,
   setTalentPlayer,
   setTalentSceneHooks,
@@ -274,14 +279,11 @@ describe("survivor kit", () => {
     expect(talentFlatReductionBonus()).toBe(0);
   });
 
-  it("banks Grit stacks from hits taken", () => {
-    install({
-      gritStacks: { perStack: 0.5, maxStacks: 3, windowMs: 2000, holdMs: 4000 },
-    });
+  it("banks Grit to four stacks and no further", () => {
+    install({ gritStacks: { perStack: 0.5, maxStacks: 4, holdMs: 4000 } });
     noteTalentMovement(1000, false);
-    noteTalentPlayerHitTaken();
-    noteTalentPlayerHitTaken();
-    expect(talentFlatReductionBonus()).toBe(1);
+    for (let i = 0; i < 6; i++) noteTalentPlayerHitTaken();
+    expect(talentFlatReductionBonus()).toBe(2);
     noteTalentMovement(6000, false);
     expect(talentFlatReductionBonus()).toBe(0);
   });
@@ -297,15 +299,27 @@ describe("survivor kit", () => {
     expect(talentFlatReductionBonus()).toBe(0);
   });
 
-  it("softens melee only while Hold the Line is at its cap", () => {
-    install({
-      plantedGuard: { meleeMult: 0.85 },
-      holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 1 },
-    });
-    noteTalentMovement(0, false);
-    expect(talentMeleeHitMult()).toBe(1);
-    noteTalentMovement(600, false);
-    expect(talentMeleeHitMult()).toBe(0.85);
+  it("raises melee damage as health falls toward zero", () => {
+    install({ lowHpMeleeDamage: { maxBonusPct: 30, fromHpPct: 50 } });
+    const player = makePlayer(100, 100);
+    setTalentPlayer(player);
+    expect(talentMeleeDamageMult()).toBe(1);
+    player.hp = 25;
+    expect(talentMeleeDamageMult()).toBeCloseTo(1.15);
+    player.hp = 0;
+    expect(talentMeleeDamageMult()).toBeCloseTo(1.3);
+  });
+
+  it("passes Iron Stomach's healing bonus through the shared hook", () => {
+    install({ healingReceived: { pct: 10 } });
+    expect(talentHealingReceivedMult()).toBeCloseTo(1.1);
+  });
+
+  it("ignores an enemy crit when Stubborn rolls it", () => {
+    install({ critIgnore: { chancePct: 100 } });
+    expect(talentIgnoreEnemyCrit()).toBe(true);
+    install({ critIgnore: { chancePct: 0 } });
+    expect(talentIgnoreEnemyCrit()).toBe(false);
   });
 
   it("makes Cheat Death the shared refusal guard", () => {
@@ -332,6 +346,94 @@ describe("adaptive armor", () => {
     expect(adaptiveArmourBonus()).toBe(9);
     noteTalentMovement(10500, false);
     expect(adaptiveArmourBonus()).toBe(0);
+  });
+});
+
+describe("winds and regeneration", () => {
+  function tickTo(from: number, to: number): void {
+    for (let at = from + 250; at <= to; at += 250) {
+      noteTalentMovement(at, false);
+      talentNightTick(at);
+    }
+  }
+
+  it("pays a wind once its threshold is reached, over its own duration", () => {
+    install({ windHeals: [{ hpPct: 50, healPct: 20, ms: 8000 }] });
+    const player = makePlayer(40, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(player.hp).toBe(40);
+    // 20% of 100 over 8 s is 2.5 HP a second.
+    tickTo(1000, 5250);
+    expect(player.hp).toBe(50);
+    // Run past the wind's own end, then drop low again: it does not re-arm.
+    tickTo(5250, 9100);
+    player.hp = 10;
+    tickTo(9100, 9500);
+    expect(player.hp).toBe(10);
+  });
+
+  it("regenerates until hit, then waits three seconds", () => {
+    install({ outOfCombatRegen: { hpPctPerSec: 10, delayMs: 3000 } });
+    const player = makePlayer(50, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    // 10% of max HP a second is 10 HP; two and a half seconds is 25.
+    tickTo(1000, 3500);
+    expect(player.hp).toBe(75);
+    noteTalentPlayerHitTaken();
+    tickTo(3500, 6000);
+    expect(player.hp).toBe(75);
+    tickTo(6000, 7000);
+    expect(player.hp).toBeGreaterThan(75);
+  });
+});
+
+describe("nine lives", () => {
+  it("survives the first lethal hit and then ignores eight more", () => {
+    install({ nineLives: { hits: 8 } });
+    const player = makePlayer(100, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(talentNineLivesSave()).toBe(true);
+    for (let i = 0; i < 8; i++) expect(talentNineLivesAbsorb()).toBe(true);
+    expect(talentNineLivesAbsorb()).toBe(false);
+  });
+
+  it("arms at 1 HP without spending the save", () => {
+    install({ nineLives: { hits: 8 } });
+    const player = makePlayer(1, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(talentNineLivesAbsorb()).toBe(true);
+    expect(talentNineLivesSave()).toBe(false);
+  });
+});
+
+describe("thunderous rebuke", () => {
+  it("asks the scene for a shockwave on every fifth hit taken", () => {
+    install({
+      thunderousRebuke: {
+        hits: 5,
+        weaponDamagePct: 200,
+        knockbackWu: 100,
+        radiusWu: 150,
+      },
+    });
+    const shouts: Array<[number, number, number]> = [];
+    installSceneHooks({
+      rebuke: (pct, knockbackWu, radiusWu) =>
+        shouts.push([pct, knockbackWu, radiusWu]),
+    });
+    noteTalentMovement(1000, false);
+    for (let i = 0; i < 4; i++) noteTalentPlayerHitTaken();
+    expect(shouts).toEqual([]);
+    noteTalentPlayerHitTaken();
+    expect(shouts).toEqual([[200, 100, 150]]);
   });
 });
 
@@ -415,6 +517,11 @@ function installSceneHooks(
       lengthWu: number,
     ) => void;
     coinFlip?: (heads: boolean, jackpotGold: number) => void;
+    rebuke?: (
+      weaponDamagePct: number,
+      knockbackWu: number,
+      radiusWu: number,
+    ) => void;
   } = {},
 ): void {
   setTalentSceneHooks({
@@ -424,6 +531,7 @@ function installSceneHooks(
     reflectHit: patch.reflectHit ?? (() => undefined),
     stunLine: patch.stunLine ?? (() => undefined),
     coinFlip: patch.coinFlip ?? (() => undefined),
+    rebuke: patch.rebuke ?? (() => undefined),
   });
 }
 

@@ -1,8 +1,10 @@
 import {
   applyDamage,
   playerReflectHit,
+  playerTalentHit,
   structureHit,
 } from "../combat/rules/DamageSystem";
+import { applyEnemyKnockbackFrom } from "../combat/rules/enemyKnockback";
 import { playerTuning } from "../config/player";
 import { maxNavObstacleClearancePx } from "../entities/entityPhysics";
 import Phaser from "phaser";
@@ -469,6 +471,26 @@ export class DefenseScene extends Phaser.Scene {
         // Jackpot: a won flip banks gold, paid only if the night is won.
         if (jackpotGold > 0) this.run.jackpotGold += jackpotGold;
         this.showCoinFlip(heads, jackpotGold);
+      },
+      rebuke: (weaponDamagePct, knockbackWu, radiusWu) => {
+        // Thunderous Rebuke: a lightning shockwave centred on the player.
+        const body = this.run.player;
+        const px = body.sprite.x;
+        const py = body.sprite.y;
+        const radius = this.wu(radiusWu);
+        const amount = (playerTuning().meleeDamage * weaponDamagePct) / 100;
+        for (const target of this.enemyTargets()) {
+          const reach = target.radius + radius;
+          if (Math.hypot(target.x - px, target.y - py) > reach) continue;
+          applyDamage(
+            target.damageable,
+            playerTalentHit(amount, "lightning", "instant", {
+              sourceId: "thunderous_rebuke",
+            }),
+          );
+          applyEnemyKnockbackFrom(target.enemy, px, py, knockbackWu);
+        }
+        this.combat.flashNova(px, py, radius);
       },
     });
     // Drift: enemies are scenery to walk through, not bodies to bump into.

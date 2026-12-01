@@ -126,8 +126,24 @@ export function abilityLine(ability: TalentAbility): string {
       return `Below ${round1(ability.hpPct)}% HP: +${round1(ability.damagePct)}% damage and +${round1(ability.flatReduction)} flat reduction`;
     case "armourStacks":
       return `A hit taken adds +${round1(ability.armourPerRank)} armour for ${seconds(ability.ms)}, to +${ability.maxStacks} stacks, each hit refreshing it`;
-    case "plantedGuard":
-      return `Melee hits land ${round1((1 - ability.meleeMult) * 100)}% softer while Hold the Line is at its cap`;
+    case "windHeal":
+      return `At ${round1(ability.hpPct)}% HP, heal ${round1(ability.healPct)}% of max HP over ${seconds(ability.ms)}`;
+    case "healingReceived":
+      return `+${round1(ability.pct)}% healing received from every source`;
+    case "slashingArmour":
+      return `+${round1(ability.armour)} armour while the melee weapon slashes`;
+    case "outOfCombatRegen":
+      return `+${round1(ability.hpPctPerSec)}% max HP a second once unhit for ${seconds(ability.delayMs)}`;
+    case "mailRangedGuard":
+      return `Ranged hits deal ${round1(ability.reductionPct)}% less while every armour slot is mail`;
+    case "critIgnore":
+      return `${round1(ability.chancePct)}% chance to ignore an enemy crit`;
+    case "thunderousRebuke":
+      return `Every ${ability.hits} hits taken: a lightning shockwave for ${round1(ability.weaponDamagePct)}% weapon damage, knocking back ${round1(ability.knockbackWu)} WU`;
+    case "lowHpMeleeDamage":
+      return `+${round1(ability.maxBonusPct)}% melee damage, rising from ${round1(ability.fromHpPct)}% HP to 0`;
+    case "nineLives":
+      return `At 1 HP, ignore death and the next ${ability.hits} hits taken`;
     case "channelGuard":
       return `Takes ${round1((1 - ability.damageTakenMult) * 100)}% less damage after mitigation while channelling a spell`;
     case "castGuard":

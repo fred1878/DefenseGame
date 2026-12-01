@@ -926,8 +926,14 @@ Each ability entry (`abilities[]`):
 | `hpPct` | `cornered`: health percentage below which the bonuses apply (35 = below 35% HP). |
 | `damagePct` | `cornered`: extra damage while cornered. |
 | `flatReduction` | `cornered`: flat reduction while cornered. |
+| `armour` | `slashingArmour`: armour the node adds while the melee weapon deals slashing damage. |
+| `delayMs` | `outOfCombatRegen`: how long the player must go unhit before it ticks. |
+| `hpPctPerSec` | `outOfCombatRegen`: share of max HP healed a second, once `delayMs` has passed. |
+| `knockbackWu` | `thunderousRebuke`: world units the shockwave pushes each enemy it hits. |
+| `maxBonusPct` | `lowHpMeleeDamage`: extra melee damage at 0 HP, in percent. |
+| `reductionPct` | `mailRangedGuard`: how much less a ranged hit deals while every armour slot is mail. |
+| `weaponDamagePct` | `thunderousRebuke`: share of the player's melee weapon damage the shockwave deals. |
 | `armourPerRank` | `armourStacks`: armour each banked stack adds; multiplied by the node's rank. |
-| `meleeMult` | `plantedGuard`: multiplier on melee hits taken while Hold the Line is at its cap (0.85 = 15% softer). |
 
 Each requirement:
 

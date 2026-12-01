@@ -37,8 +37,9 @@ import {
   noteTalentCastPhase,
   noteTalentMovement,
   noteTalentShadowform,
-  adaptiveArmourBonus,
   chorusAttackSpeedPct,
+  talentLiveArmour,
+  talentNightTick,
 } from "../../talents/talentCombat";
 
 /** A risen body as the enemy tick sees it (id, position, hurt radius). */
@@ -122,8 +123,10 @@ export function tickDefensePlayer(
     coinHaste.attackSpeedPct +
       chorusAttackSpeedPct(run.allies?.aliveCount() ?? 0),
   );
-  // Adaptive Armor: the armour its banked stacks add this frame.
-  gearSetTalentArmourBonus(adaptiveArmourBonus());
+  // The Survivor armour talents (Adaptive Armor, Bulwark Stance), and the
+  // wind heals, regeneration and Nine Lives arming that ride the same tick.
+  gearSetTalentArmourBonus(talentLiveArmour());
+  talentNightTick(h.scene.time.now);
   const wallbondWu = gearWallbondRangeWu();
   if (wallbondWu > 0) {
     const wall = wallCombatPoint(px, h.scene.registry);
