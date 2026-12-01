@@ -10,3 +10,12 @@ import { talentAoeRadiusMult } from "./talentHooks";
 export function spellBlastRadiusWu(def: SpellDefinition): number {
   return (def.blastRadiusWu ?? 0) * talentAoeRadiusMult();
 }
+
+/**
+ * Authored cone range in WU, widened the same way a blast is. A cone is an
+ * area the player casts, so Winds of Change reaches it (Cone of Cold, Cone of
+ * Fire) and the FX is drawn at the widened reach.
+ */
+export function spellConeRangeWu(def: SpellDefinition): number {
+  return (def.coneRangeWu ?? 0) * talentAoeRadiusMult();
+}

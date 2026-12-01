@@ -48,7 +48,7 @@ import {
   PVFX_TEXTURE,
   spellProjectileTextureKey,
 } from "../../content/combatPvfxAssets";
-import { spellBlastRadiusWu } from "./spellRadius";
+import { spellBlastRadiusWu, spellConeRangeWu } from "./spellRadius";
 
 export function applyNova(
   scene: Phaser.Scene,
@@ -272,7 +272,7 @@ export function strikeSpellCone(
   damageMult: number,
   status?: EnemySpellStatusMap,
 ): void {
-  const range = worldUnit(def.coneRangeWu!, scene.registry);
+  const range = worldUnit(spellConeRangeWu(def), scene.registry);
   const half = Phaser.Math.DegToRad(def.coneArcDeg! / 2);
   const damage = requireSpellNumber(def, "baseDamage") * damageMult;
   const damageType = requireSpellDamageType(def);
@@ -327,13 +327,14 @@ export function applySpellCone(
   },
 ): void {
   if (opts?.showFx !== false) {
+    const coneRangeWu = spellConeRangeWu(def);
     if (def.id === "cone_of_fire") {
       playConeOfFireIncinerateFx(
         scene,
         playerX,
         playerY,
         facingRad,
-        def.coneRangeWu!,
+        coneRangeWu,
         opts?.registerWorldDraw,
       );
     } else {
@@ -342,7 +343,7 @@ export function applySpellCone(
         playerX,
         playerY,
         facingRad,
-        def.coneRangeWu!,
+        coneRangeWu,
         def.coneArcDeg!,
       );
     }

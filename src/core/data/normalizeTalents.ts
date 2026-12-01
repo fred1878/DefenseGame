@@ -299,7 +299,6 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         lifeMs: whole("lifeMs"),
         radiusWu: n("radiusWu"),
         slowPct: n("slowPct"),
-        ms: whole("ms"),
       };
     case "slowStrength":
       return {

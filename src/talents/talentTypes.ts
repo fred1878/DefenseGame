@@ -127,7 +127,6 @@ export type TalentAbility =
       lifeMs: number;
       radiusWu: number;
       slowPct: number;
-      ms: number;
     }
   /** Every slow applied is stronger, and slowing areas are wider. */
   | { kind: "slowStrength"; pctPerRank: number; aoeRadiusPct: number }

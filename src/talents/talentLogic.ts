@@ -429,7 +429,6 @@ export type TalentAbilities = {
     lifeMs: number;
     radiusWu: number;
     slowPct: number;
-    ms: number;
   } | null;
   slowStrength: { pct: number; aoeRadiusPct: number } | null;
   lineStun: {
@@ -807,7 +806,6 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
         lifeMs: a.lifeMs,
         radiusWu: a.radiusWu,
         slowPct: a.slowPct,
-        ms: a.ms,
       };
       return true;
     case "slowStrength": {

@@ -1448,8 +1448,6 @@
           "maxRank": 2,
           "description": "You move while the world dawdles.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "movingSpeed",
@@ -1490,8 +1488,6 @@
           "maxRank": 3,
           "description": "Stand in it and the moment holds.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "stunDurationDouble",
@@ -1509,8 +1505,6 @@
           "maxRank": 3,
           "description": "Their rhythm is not yours.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "dodgeHit",
@@ -1549,7 +1543,6 @@
                 "value": 10
               }
             ],
-            "procs": [],
             "abilities": [
               {
                 "kind": "channelGuard",
@@ -1573,8 +1566,6 @@
           "maxRank": 1,
           "description": "The clock stutters and every spell comes back.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "cooldownReset",
@@ -1598,7 +1589,6 @@
                 "value": 8
               }
             ],
-            "procs": [],
             "abilities": [
               {
                 "kind": "enemyPhase"
@@ -1614,16 +1604,13 @@
           "maxRank": 2,
           "description": "You leave your steps behind, and they hold.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "slowTrail",
                 "dropMs": 250,
                 "lifeMs": 1000,
                 "radiusWu": 26,
-                "slowPct": 30,
-                "ms": 600
+                "slowPct": 30
               }
             ]
           }
@@ -1636,8 +1623,6 @@
           "maxRank": 3,
           "description": "Everything that slows now slows a little more.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "slowStrength",
@@ -1713,8 +1698,6 @@
           "maxRank": 2,
           "description": "The right moment pays its debt.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "lineStun",
@@ -1740,8 +1723,6 @@
           "maxRank": 1,
           "description": "One frame, taken back.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "reflectIgnoredHit",
@@ -1830,7 +1811,6 @@
                 "value": 5
               }
             ],
-            "procs": [],
             "abilities": [
               {
                 "kind": "castGuard",

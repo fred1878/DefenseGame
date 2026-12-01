@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { SpellDefinition } from "../../content/spells";
 import { setTalentHooks } from "./talentHooks";
-import { spellBlastRadiusWu } from "./spellRadius";
+import { spellBlastRadiusWu, spellConeRangeWu } from "./spellRadius";
 
 function spell(patch: Partial<SpellDefinition>): SpellDefinition {
   return {
@@ -34,5 +34,11 @@ describe("spell blast radius", () => {
       onHit: { slowPct: 0.7, slowMs: 2000 },
     });
     expect(spellBlastRadiusWu(slowBlast)).toBeCloseTo(130);
+  });
+
+  it("widens a cone's reach too, so Cone of Cold is covered", () => {
+    setTalentHooks({ aoeRadiusMult: () => 1.3 });
+    const cone = spell({ coneRangeWu: 190, coneArcDeg: 60 });
+    expect(spellConeRangeWu(cone)).toBeCloseTo(247);
   });
 });
