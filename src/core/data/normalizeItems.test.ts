@@ -63,7 +63,39 @@ describe("normalizeItems", () => {
     expect(c.uniques.flamebrand!.procs[0]!.kind).toBe("dot");
   });
 
-  it("resolves every base's subtype from the row or its style", () => {
+  it("gives each weapon its subtype's damage type", () => {
+    const c = normalizeItems(
+      withPatch((r) => {
+        r.subtypes = {
+          sword: {
+            label: "Sword",
+            family: "blade",
+            tags: [],
+            damageType: "slashing",
+          },
+          bow: { label: "Bow", family: "bow", damageType: "piercing" },
+        };
+      }),
+    );
+    expect(c.subtypes.sword!.damageType).toBe("slashing");
+    expect(c.bases.blade!.melee?.damageType).toBe("slashing");
+    expect(c.bases.bow!.ranged?.damageType).toBe("piercing");
+    // An unauthored subtype falls back to `impact`.
+    expect(
+      normalizeItems(gearFixtureRaw()).bases.blade!.melee?.damageType,
+    ).toBe("impact");
+    expect(() =>
+      normalizeItems(
+        withPatch((r) => {
+          r.subtypes = {
+            sword: { label: "Sword", family: "blade", damageType: "holy" },
+          };
+        }),
+      ),
+    ).toThrow(ConfigLoadError);
+  });
+
+  it("resolves every base's subtype from its authored row", () => {
     const c = normalizeItems(gearFixtureRaw());
     expect(c.bases.blade!.subtype).toBe("sword");
     expect(c.bases.bow!.subtype).toBe("bow");
@@ -81,6 +113,12 @@ describe("normalizeItems", () => {
           delete r.bases.cap.subtype;
         }),
       );
+    const missingWeapon = () =>
+      normalizeItems(
+        withPatch((r) => {
+          delete r.bases.blade.subtype;
+        }),
+      );
     const unknown = () =>
       normalizeItems(
         withPatch((r) => {
@@ -94,6 +132,7 @@ describe("normalizeItems", () => {
         }),
       );
     expect(missing).toThrow(ConfigLoadError);
+    expect(missingWeapon).toThrow(ConfigLoadError);
     expect(unknown).toThrow(ConfigLoadError);
     expect(mismatched).toThrow(ConfigLoadError);
   });
@@ -128,6 +167,69 @@ describe("normalizeItems", () => {
       };
     });
     expect(() => normalizeItems(dangling)).toThrow(ConfigLoadError);
+  });
+
+  it("parses subtype sets and rejects unknown or empty matches", () => {
+    const c = normalizeItems(
+      withPatch((r) => {
+        r.subtypes = {
+          spear: { label: "Spear", family: "polearm", tags: ["reach"] },
+        };
+        r.subtypeSets = {
+          polearms: {
+            label: "Polearm",
+            match: { family: "polearm" },
+            bonuses: [{ pieces: 2, modifiers: [{ stat: "armour", value: 4 }] }],
+          },
+        };
+      }),
+    );
+    expect(c.subtypeSets.polearms!.label).toBe("Polearm");
+    expect(c.subtypeSets.polearms!.match.family).toBe("polearm");
+    expect(c.subtypeSets.polearms!.bonuses[0]!.pieces).toBe(2);
+
+    const withMatch = (match: Record<string, unknown>) => () =>
+      normalizeItems(
+        withPatch((r) => {
+          r.subtypes = {
+            spear: { label: "Spear", family: "polearm", tags: ["reach"] },
+          };
+          r.subtypeSets = { x: { label: "X", match, bonuses: [] } };
+        }),
+      );
+    expect(withMatch({ family: "nope" })).toThrow(ConfigLoadError);
+    expect(withMatch({ subtypes: ["katana"] })).toThrow(ConfigLoadError);
+    expect(withMatch({ tags: ["nope"] })).toThrow(ConfigLoadError);
+    expect(withMatch({ subtypes: [] })).toThrow(ConfigLoadError);
+    expect(withMatch({})).toThrow(ConfigLoadError);
+    expect(withMatch({ family: "polearm" })).not.toThrow();
+  });
+
+  it("rejects a subtype set that reuses a family or set id", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((r) => {
+          r.families = { shared: { label: "Shared", bonuses: [] } };
+          r.subtypeSets = {
+            shared: {
+              label: "Shared",
+              match: { family: "sword" },
+              bonuses: [],
+            },
+          };
+        }),
+      ),
+    ).toThrow(ConfigLoadError);
+    // A family and an authored set may not share an id either: their rows would
+    // pool under the same `set:<id>` source.
+    expect(() =>
+      normalizeItems(
+        withPatch((r) => {
+          r.families = { shared: { label: "Shared", bonuses: [] } };
+          r.sets = { shared: { name: "Shared", members: [], bonuses: [] } };
+        }),
+      ),
+    ).toThrow(ConfigLoadError);
   });
 
   it("parses affix pools, triggers and mechanic effects", () => {
@@ -440,8 +542,20 @@ describe("normalizeStatModifier / normalizeOnHitProc", () => {
         "m",
       ),
     ).toEqual({ stat: "elementDamagePct", element: "frost", value: 2 });
+    expect(
+      normalizeStatModifier(
+        { stat: "classDamagePct", class: "physical", value: 12 },
+        "m",
+      ),
+    ).toEqual({ stat: "classDamagePct", class: "physical", value: 12 });
     expect(() =>
       normalizeStatModifier({ stat: "luck", value: 1 }, "m"),
+    ).toThrow(ConfigLoadError);
+    expect(() =>
+      normalizeStatModifier(
+        { stat: "classDamagePct", class: "elemental", value: 1 },
+        "m",
+      ),
     ).toThrow(ConfigLoadError);
     expect(() =>
       normalizeStatModifier(
