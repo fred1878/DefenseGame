@@ -7,6 +7,13 @@ import {
   type PlayerCardinal,
 } from "../content/assets";
 import { resolveEnemyCardinal } from "./enemyFacing";
+import {
+  ENEMY_ANIM_MOVE_MIN_SPEED_WU,
+  enemySpriteDisplaySize,
+  enemySpriteSheetFor,
+  enemySpriteTexture,
+  playEnemyAnim,
+} from "../content/enemySpriteSheets";
 import { worldDisplayPx, worldUnit } from "../config/worldScale";
 import { DEFENSE_RENDER_DEPTH } from "../config";
 import type { EnemyDef } from "../core/data/DataStore";
@@ -195,8 +202,9 @@ export function reconfigureEnemyInstance(
   onTap?: () => void,
 ): void {
   const combatTuning = resolveEnemyCombat(def.behavior, def.combat, defId);
+  const sheet = enemySpriteSheetFor(def.textureKey);
   const side = worldDisplayPx(SPRITE_DISPLAY.enemy, scene.registry);
-  const texKey = enemyTextureKey(def.textureKey, "s");
+  const texKey = enemySpriteTexture(def.textureKey);
 
   cancelEnemyMeleeFxTimer(enemy.combat);
   enemy.id = id;
@@ -225,9 +233,14 @@ export function reconfigureEnemyInstance(
   enemy.damageable.onDeath = bindEnemyDeath(enemy, scene, onDeath);
 
   const sprite = enemy.sprite;
+  const displaySide = worldDisplayPx(
+    enemySpriteDisplaySize(def.textureKey),
+    scene.registry,
+  );
   sprite.setTexture(texKey);
   sprite.setPosition(x, y);
-  sprite.setDisplaySize(side, side);
+  sprite.setDisplaySize(displaySide, displaySide);
+  if (sheet) playEnemyAnim(sprite, sheet, "idle", "s");
   tuneArcadeDynamicBody(
     sprite,
     worldUnit(enemyCollisionBodyRadius(defId), scene.registry),
@@ -258,13 +271,19 @@ export function spawnEnemy(
   onDeath: () => void,
   onTap?: () => void,
 ): EnemyInstance {
+  const sheet = enemySpriteSheetFor(def.textureKey);
   const sprite = scene.physics.add.sprite(
     x,
     y,
-    enemyTextureKey(def.textureKey, "s"),
+    enemySpriteTexture(def.textureKey),
   );
   const side = worldDisplayPx(SPRITE_DISPLAY.enemy, scene.registry);
-  sprite.setDisplaySize(side, side);
+  const displaySide = worldDisplayPx(
+    enemySpriteDisplaySize(def.textureKey),
+    scene.registry,
+  );
+  sprite.setDisplaySize(displaySide, displaySide);
+  if (sheet) playEnemyAnim(sprite, sheet, "idle", "s");
   tuneArcadeDynamicBody(
     sprite,
     worldUnit(enemyCollisionBodyRadius(defId), scene.registry),
@@ -354,6 +373,14 @@ export function updateEnemySpriteFacing(enemy: EnemyInstance): void {
     enemy.cardinalFacing,
     combatActive,
   );
+  const sheet = enemySpriteSheetFor(enemy.textureKey);
+  if (sheet) {
+    const moving = Math.hypot(vx, vy) > ENEMY_ANIM_MOVE_MIN_SPEED_WU;
+    const clip = combatActive ? "attack" : moving ? "walk" : "idle";
+    enemy.cardinalFacing = card;
+    playEnemyAnim(enemy.sprite, sheet, clip, card);
+    return;
+  }
   if (card === enemy.cardinalFacing) return;
   enemy.cardinalFacing = card;
   const key = enemyTextureKey(enemy.textureKey, card);

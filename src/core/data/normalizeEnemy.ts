@@ -31,6 +31,7 @@ export const ENEMY_ROW_OPTIONAL_BOOT_KEYS = [
   "displayName",
   "breachDetourCells",
   "structureDamageMul",
+  "placeholderArt",
 ] as const;
 
 export type EnemyDefInput = {
@@ -46,6 +47,7 @@ export type EnemyDefInput = {
   displayName?: string;
   breachDetourCells?: number;
   structureDamageMul?: number;
+  placeholderArt?: boolean;
   combat?: EnemyCombatPartial;
 };
 
@@ -109,6 +111,7 @@ export function normalizeEnemyRow(id: string, raw: EnemyDefInput): EnemyDef {
   return {
     ...(breachDetourCells === undefined ? {} : { breachDetourCells }),
     ...(structureDamageMul === undefined ? {} : { structureDamageMul }),
+    ...(raw.placeholderArt === true ? { placeholderArt: true } : {}),
     hp: requireFiniteNumber(raw.hp, `${path}.hp`),
     speedWu: requireFiniteNumber(raw.speedWu, `${path}.speedWu`),
     damage: requireFiniteNumber(raw.damage, `${path}.damage`),

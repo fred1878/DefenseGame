@@ -37,6 +37,10 @@ import {
   registerCombatPvfxAnimations,
 } from "../../content/combatPvfxAssets";
 import {
+  ENEMY_SPRITE_SHEET_ASSETS,
+  registerEnemySpriteSheetAnimations,
+} from "../../content/enemySpriteSheets";
+import {
   MELEE_FX_ASSETS,
   MELEE_FX_ROOT,
   registerMeleeFxAnimations,
@@ -163,6 +167,12 @@ export function queueDefenseBootAssets(
   for (const { key, file, kind } of ALLY_SPRITE_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/sprites/allies/${kind}/${file}`);
   }
+  for (const { key, file, frameWidth, frameHeight } of ENEMY_SPRITE_SHEET_ASSETS) {
+    loader.spritesheet(key, `${ASSET_ROOT}/sprites/enemies/${file}`, {
+      frameWidth,
+      frameHeight,
+    });
+  }
   for (const { key, file } of DEFENSE_OBSTACLE_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/sprites/obstacles/${file}`);
   }
@@ -219,6 +229,7 @@ export function queueDefenseBootAssets(
 }
 
 function afterDefenseAssetsLoaded(scene: Phaser.Scene): void {
+  registerEnemySpriteSheetAnimations(scene);
   registerHolyFxAnimations(scene);
   registerIceFxAnimations(scene);
   registerCombatPvfxAnimations(scene);

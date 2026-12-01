@@ -1,0 +1,170 @@
+import type Phaser from "phaser";
+import { enemyTextureKey, SPRITE_DISPLAY, type PlayerCardinal } from "./assets";
+
+/**
+ * Animated placeholder enemy art. Each clip is one packed sheet whose rows are
+ * `n, e, s, w` (see `scripts/assets/pack-enemy-placeholder-sheets.py`), so a
+ * facing is a row index and a clip is a column range. Packs that only draw one
+ * direction are mirrored into the other rows by that script.
+ *
+ * A sheet is looked up by texture key, so the tier rows that reuse their base
+ * line's key (`grunt_t2`, `grunt_t3`) animate too. Frame count and cell size
+ * come from the packed PNG, so the catalog cannot drift from the art.
+ */
+
+/** Clip names, in registration order. */
+const ENEMY_ANIM_CLIPS = ["idle", "walk", "attack"] as const;
+
+type EnemyAnimClip = (typeof ENEMY_ANIM_CLIPS)[number];
+
+type EnemySpriteSheet = {
+  /** Enemy id: texture key `enemy_<id>`, art under `assets/sprites/enemies/<id>/`. */
+  id: string;
+  /** Square cell size in source art px. */
+  cell: number;
+  /**
+   * Field size, in the units of `SPRITE_DISPLAY.enemy`: sized so the art inside
+   * the cell reads at the size of the 64 wu static art it replaces.
+   */
+  displaySize: number;
+  /** Frames per second per clip. `idle` and `walk` are required; `attack` is optional. */
+  clips: { idle: number; walk: number; attack?: number };
+};
+
+/** Packed row order, top to bottom: the index is the sheet row. */
+const ENEMY_ANIM_ROWS = ["n", "e", "s", "w"] as const;
+
+const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = [
+  {
+    // Admurin "Monster Pack Skeletons" (CC-BY 4.0): no attack art.
+    id: "grunt",
+    cell: 128,
+    displaySize: 231,
+    clips: { idle: 5, walk: 8 },
+  },
+  {
+    // Calciumtrice "4 Direction Animated Warrior" (CC-BY 4.0): the ward's slow
+    // armoured guard. 49 wu/s over an 8-frame walk: 7 fps keeps the stride with
+    // the ground covered.
+    id: "ward",
+    cell: 64,
+    displaySize: 111,
+    clips: { idle: 6, walk: 7, attack: 14 },
+  },
+  {
+    // Gothul "Complete 32x32 RPG Combat Pack" (OGA-BY 4.0). Single direction:
+    // the packer mirrors `e` and reuses it front/back.
+    id: "fast_sapper",
+    cell: 32,
+    displaySize: 86,
+    clips: { idle: 5, walk: 10, attack: 14 },
+  },
+  {
+    // CraftPix "Vampire 4-direction Pixel Sprite" (OGA-BY 3.0): the skirmisher's
+    // stalker. 128 wu/s over a 6-frame walk: 12 fps keeps the stride with the
+    // ground covered. The sheet's drop shadow is baked in (`_full` layers).
+    id: "skirmisher",
+    cell: 64,
+    displaySize: 137,
+    clips: { idle: 5, walk: 12, attack: 14 },
+  },
+  {
+    // Admurin "Enemy Galore I" golem (CC-BY 4.0): the heavy bruiser. Drawn facing
+    // right, so the packer mirrors it for `w` and reuses it for `n`/`s`.
+    // 4 frames at 46 wu/s is a deliberate lurch: 4 fps reads heavy, not fast.
+    id: "bruiser",
+    cell: 64,
+    displaySize: 130,
+    clips: { idle: 4, walk: 4, attack: 10 },
+  },
+];
+
+const sheetTextureKey = (sheet: EnemySpriteSheet, clip: EnemyAnimClip): string =>
+  `enemy_${sheet.id}_${clip}`;
+
+const enemyAnimKey = (
+  sheet: EnemySpriteSheet,
+  clip: EnemyAnimClip,
+  card: PlayerCardinal,
+): string => `${sheetTextureKey(sheet, clip)}_${card}`;
+
+const SHEETS_BY_TEXTURE_KEY = new Map(
+  ENEMY_SPRITE_SHEETS.map((sheet) => [`enemy_${sheet.id}`, sheet]),
+);
+
+export function enemySpriteSheetFor(
+  textureKey: string,
+): EnemySpriteSheet | undefined {
+  return SHEETS_BY_TEXTURE_KEY.get(textureKey);
+}
+
+/** One spritesheet per enemy clip, queued by the loader and filtered nearest. */
+export const ENEMY_SPRITE_SHEET_ASSETS = ENEMY_SPRITE_SHEETS.flatMap((sheet) =>
+  ENEMY_ANIM_CLIPS.filter((clip) => sheet.clips[clip] !== undefined).map(
+    (clip) => ({
+      key: sheetTextureKey(sheet, clip),
+      file: `${sheet.id}/${clip}.png`,
+      frameWidth: sheet.cell,
+      frameHeight: sheet.cell,
+    }),
+  ),
+);
+
+/** Movement speed (wu/s) above which the walk cycle plays instead of idle. */
+export const ENEMY_ANIM_MOVE_MIN_SPEED_WU = 6;
+
+/**
+ * Texture a spawn starts on: the sheet's idle clip, else the static art (every
+ * spawn faces south first).
+ */
+export function enemySpriteTexture(textureKey: string): string {
+  const sheet = enemySpriteSheetFor(textureKey);
+  return sheet ? sheetTextureKey(sheet, "idle") : enemyTextureKey(textureKey, "s");
+}
+
+/** Field size (source px, before world scaling) for an enemy texture key. */
+export function enemySpriteDisplaySize(textureKey: string): number {
+  return enemySpriteSheetFor(textureKey)?.displaySize ?? SPRITE_DISPLAY.enemy;
+}
+
+/** Play the clip for a facing; a pack without attack art keeps walking. */
+export function playEnemyAnim(
+  sprite: Phaser.GameObjects.Sprite,
+  sheet: EnemySpriteSheet,
+  clip: EnemyAnimClip,
+  card: PlayerCardinal,
+): void {
+  const key = enemyAnimKey(sheet, sheet.clips[clip] ? clip : "walk", card);
+  // A pooled or destroyed sprite has no scene; nothing to play on.
+  if (!sprite.scene?.anims.exists(key)) return;
+  sprite.play(key, true);
+}
+
+/** Register `<textureKey>_<clip>_<cardinal>` once per scene; skips unloaded sheets. */
+export function registerEnemySpriteSheetAnimations(scene: Phaser.Scene): void {
+  for (const sheet of ENEMY_SPRITE_SHEETS) {
+    for (const clip of ENEMY_ANIM_CLIPS) {
+      const frameRate = sheet.clips[clip];
+      if (frameRate === undefined) continue;
+      const texture = sheetTextureKey(sheet, clip);
+      if (!scene.textures.exists(texture)) continue;
+      const frames = Math.floor(
+        scene.textures.get(texture).getSourceImage().width / sheet.cell,
+      );
+      for (const [row, card] of ENEMY_ANIM_ROWS.entries()) {
+        const key = enemyAnimKey(sheet, clip, card);
+        if (scene.anims.exists(key)) continue;
+        const start = row * frames;
+        scene.anims.create({
+          key,
+          frames: scene.anims.generateFrameNumbers(texture, {
+            start,
+            end: start + frames - 1,
+          }),
+          frameRate,
+          repeat: clip === "attack" ? 0 : -1,
+        });
+      }
+    }
+  }
+}
