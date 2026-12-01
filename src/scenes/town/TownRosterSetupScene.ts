@@ -29,6 +29,8 @@ export abstract class TownRosterSetupScene<
   protected touchDebug!: TouchInputDebugDraw;
   private fpsOverlay!: FpsDebugOverlay;
   private started = false;
+  /** False once the scene shut down: a late data load must not mount a panel. */
+  private alive = false;
 
   init(data: LaunchData): void {
     this.launchData = data;
@@ -36,6 +38,7 @@ export abstract class TownRosterSetupScene<
   }
 
   create(): void {
+    this.alive = true;
     configureSceneInput(this);
     this.touchDebug = new TouchInputDebugDraw(this);
     this.fpsOverlay = new FpsDebugOverlay(this);
@@ -55,6 +58,7 @@ export abstract class TownRosterSetupScene<
     });
 
     this.events.on("shutdown", () => {
+      this.alive = false;
       this.onSetupShutdown();
       this.panel?.destroy();
       this.panel = null;
@@ -78,7 +82,7 @@ export abstract class TownRosterSetupScene<
 
   /** Mount the panel once (no-op when one is open) and signal E2E readiness. */
   protected showPanel(create: () => Panel): void {
-    if (this.panel) return;
+    if (this.panel || !this.alive) return;
     this.panel = create();
     publishTownReadyForE2E();
   }

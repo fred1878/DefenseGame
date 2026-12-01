@@ -1,7 +1,7 @@
 import type { DataStore, WaveGroup } from "../core/data/DataStore";
 import {
-  ensureTownReachableReady,
-  isTownReachableReady,
+  ensureRosterDataReady,
+  isRosterDataReady,
 } from "./loading/GameAssetLoader";
 import { WavePlannerPanel } from "../ui/panels/WavePlannerPanel";
 import {
@@ -40,10 +40,10 @@ export class WavePlannerSetupScene extends TownRosterSetupScene<
           ),
       );
 
-    if (isTownReachableReady(this.game, store)) {
+    if (isRosterDataReady(store)) {
       open();
     } else {
-      void ensureTownReachableReady(this, store)
+      void ensureRosterDataReady(store)
         .then(open)
         .catch((err) => {
           reportFatal(this, {

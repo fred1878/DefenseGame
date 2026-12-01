@@ -19,10 +19,10 @@ import {
 
 const ENDLESS = "TownEndlessSetup";
 const PLANNER = "TownWavePlannerSetup";
-const ENEMY_SPRITES = /\/sprites\/enemies\//;
+const ROSTER_DATA = /\/data\/enemies\.json/;
 
-/** Night assets fail to load: Town, endless and wave planner show the fatal panel, Retry recovers. */
-describe("Setup scenes when the night assets fail to load (real Phaser)", {
+/** Roster data fails to load: the setup scenes show the fatal panel, Retry recovers. */
+describe("Setup scenes when the roster data fails to load (real Phaser)", {
   timeout: 60_000,
 }, () => {
   let boot: TownBoot;
@@ -32,8 +32,8 @@ describe("Setup scenes when the night assets fail to load (real Phaser)", {
   const h = () => boot.h;
   const ready = () =>
     isTownReachableReady(h().game, getDataStore(town.registry));
-  const spriteRequests = () =>
-    server.requests.filter((r) => ENEMY_SPRITES.test(r)).length;
+  const dataRequests = () =>
+    server.requests.filter((r) => ROSTER_DATA.test(r)).length;
   const settle = async () => {
     for (let i = 0; i < 60; i++) {
       await new Promise((r) => setTimeout(r, 0));
@@ -46,7 +46,7 @@ describe("Setup scenes when the night assets fail to load (real Phaser)", {
     boot = await bootToTown({
       beforeBoot: (s) => {
         server = s;
-        fail = s.hold(ENEMY_SPRITES);
+        fail = s.hold(ROSTER_DATA);
       },
     });
     town = boot.town;
@@ -61,7 +61,7 @@ describe("Setup scenes when the night assets fail to load (real Phaser)", {
     expect(ready()).toBe(false);
     town.e2eOpenEndlessPanel();
     const setup = await waitForScene<EndlessModeSetupScene>(h(), ENDLESS);
-    await h().stepUntil(() => spriteRequests() > 0, { timeoutMs: 20_000 });
+    await h().stepUntil(() => dataRequests() > 0, { timeoutMs: 20_000 });
     fail(404);
     await h().stepUntil(
       () => findText(setup, "Could not load endless roster") !== null,
@@ -73,14 +73,14 @@ describe("Setup scenes when the night assets fail to load (real Phaser)", {
     expect(h().game.scene.isActive(ENDLESS)).toBe(false);
   });
 
-  it("wave planner: fatal panel, then Retry loads and opens the planner", async () => {
-    // Town's own prefetch failed too; its Retry runs once assets serve again.
-    fail = server.hold(ENEMY_SPRITES);
-    const before = spriteRequests();
+  it("wave planner: fatal panel, then Retry opens it while the prefetch is still unready", async () => {
+    // The Town prefetch failed with the same data; the roster retries it.
+    fail = server.hold(ROSTER_DATA);
+    const before = dataRequests();
     tapTown(h(), town, "town-building-town_special_plague_clinic");
     const setup = await waitForScene<WavePlannerSetupScene>(h(), PLANNER);
-    // Fail only once the retried sprite requests are actually being held.
-    await h().stepUntil(() => spriteRequests() > before, { timeoutMs: 20_000 });
+    // Fail only once the retried data requests are actually being held.
+    await h().stepUntil(() => dataRequests() > before, { timeoutMs: 20_000 });
     fail(404);
     await h().stepUntil(
       () => findText(setup, "Could not load the wave planner") !== null,
@@ -88,7 +88,8 @@ describe("Setup scenes when the night assets fail to load (real Phaser)", {
     );
     tapText(h(), setup, "Retry");
     await h().stepUntil(() => setup.e2eIsOpen(), { timeoutMs: 20_000 });
-    expect(ready()).toBe(true);
+    // Only the roster's own data gates it: the night prefetch is still rejected.
+    expect(ready()).toBe(false);
     const close = setup.e2eGetUiTapTargets()["wave-planner-close"];
     if (!close) throw new Error("no wave-planner-close");
     h().tap(close.x, close.y);

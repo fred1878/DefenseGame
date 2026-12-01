@@ -54,7 +54,12 @@ import { queueUiIcons } from "../../ui/icons/uiIcons";
 import { queueTalentIcons } from "../../ui/talentPanel/talentIcons";
 import { configurePixelArtTextures } from "../../core/render/pixelArtTextures";
 import type { DataStore } from "../../core/data/DataStore";
-import { ensureDebugMenuScene, ensureDefenseScene } from "./lazyScenes";
+import {
+  ensureDebugMenuScene,
+  ensureDefenseScene,
+  ensureEndlessModeSetupScene,
+  ensureWavePlannerSetupScene,
+} from "./lazyScenes";
 import {
   DAMAGE_NUMBER_FONT_PATH,
   queueDamageNumberFont,
@@ -281,6 +286,20 @@ export function isNightReady(game: Phaser.Game, store: DataStore): boolean {
   );
 }
 
+/**
+ * The Endless / Wave Planner rosters draw Town boot art (UI parts, fonts) and
+ * read the defense data catalogs; nothing else. Gating them on the whole
+ * prefetch made a tap before it settled wait for every SFX, icon and combat
+ * sprite (5 s / 3.3 s in the menu audit).
+ */
+export function isRosterDataReady(store: DataStore): boolean {
+  return store.defenseDataReady;
+}
+
+export function ensureRosterDataReady(store: DataStore): Promise<void> {
+  return store.ensureDefenseDataLoaded(import.meta.env.BASE_URL);
+}
+
 /** Everything launchable from Town: fluff, defense assets/data, Defense + DebugMenu chunks. */
 export function isTownReachableReady(
   game: Phaser.Game,
@@ -303,6 +322,10 @@ export function ensureTownReachableReady(
     store.ensureDefenseDataLoaded(base),
     ensureDefenseScene(scene.game),
     ensureDebugMenuScene(scene.game),
+    // Warm the roster chunks too, so a tap straight after Town boots does not
+    // also wait on a scene-module fetch.
+    ensureEndlessModeSetupScene(scene.game),
+    ensureWavePlannerSetupScene(scene.game),
   ])
     .then(() => {
       scene.game.registry.set(TOWN_REACHABLE_READY_KEY, true);
