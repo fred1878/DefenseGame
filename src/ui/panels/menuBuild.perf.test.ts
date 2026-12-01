@@ -345,6 +345,120 @@ function assertGate(rows: Row[], base: Map<string, Row>): void {
   ).toEqual([]);
 }
 
+type ReopenRow = {
+  menu: string;
+  freshMs: number;
+  closeMs: number;
+  reopenMs: number;
+  /** Game objects a reopen created; must be 0 for a reused panel. */
+  objectsPerReopen: number;
+};
+
+function median(samples: readonly number[]): number {
+  const sorted = [...samples].sort((a, b) => a - b);
+  return Number(sorted[Math.floor(sorted.length / 2)]!.toFixed(2));
+}
+
+/** A shop panel the way Town opens it: fresh scene, fresh save, fresh panel. */
+function buildShopPanel(id: "trader" | "blacksmith") {
+  let save: SaveGame = panelSave(1, 5000);
+  const scene = fakeScene();
+  const panel = new ShopPanel(
+    asScene(scene),
+    () => save,
+    (next) => {
+      save = next;
+    },
+    () => undefined,
+    shopPanelCtx(id, true),
+  );
+  return { panel, scene };
+}
+
+/**
+ * A fresh open against close + reopen of the same panel (the keep-alive path).
+ *
+ * Timings are JS only — the fake scene builds no canvases, so text shaping and
+ * texture upload are absent — which is exactly what this compares: constructing
+ * and refreshing a panel versus refreshing the one already built. The
+ * deterministic half is `objectsPerReopen`: a reopen that rebuilt anything
+ * fails instead of merely looking slower.
+ */
+function measureReopen(id: "trader" | "blacksmith"): ReopenRow {
+  const fresh: number[] = [];
+  for (let i = 0; i < WARMUP; i++) buildShopPanel(id).panel.destroy();
+  for (let i = 0; i < RUNS; i++) {
+    const t0 = performance.now();
+    const { panel } = buildShopPanel(id);
+    fresh.push(performance.now() - t0);
+    panel.destroy();
+  }
+
+  const { panel, scene } = buildShopPanel(id);
+  const close: number[] = [];
+  const reopen: number[] = [];
+  let objectsPerReopen = 0;
+  for (let i = 0; i < WARMUP + RUNS; i++) {
+    const before = scene.created.length;
+    const c0 = performance.now();
+    panel.close();
+    const c1 = performance.now();
+    panel.reopen();
+    const c2 = performance.now();
+    if (i < WARMUP) continue;
+    close.push(c1 - c0);
+    reopen.push(c2 - c1);
+    objectsPerReopen = Math.max(
+      objectsPerReopen,
+      scene.created.length - before,
+    );
+  }
+  panel.destroy();
+  return {
+    menu: id,
+    freshMs: median(fresh),
+    closeMs: median(close),
+    reopenMs: median(reopen),
+    objectsPerReopen,
+  };
+}
+
+function printReopen(rows: readonly ReopenRow[]): void {
+  const head = [
+    "menu",
+    "fresh open",
+    "close",
+    "reopen",
+    "close+reopen",
+    "vs fresh",
+  ];
+  const table = rows.map((r) => {
+    const both = Number((r.closeMs + r.reopenMs).toFixed(2));
+    return [
+      r.menu,
+      `${r.freshMs}ms`,
+      `${r.closeMs}ms`,
+      `${r.reopenMs}ms`,
+      `${both}ms`,
+      r.freshMs > 0 ? `${Math.round((both / r.freshMs) * 100)}%` : "—",
+    ];
+  });
+  const width = head.map((h, c) =>
+    Math.max(h.length, ...table.map((t) => t[c]!.length)),
+  );
+  const line = (cells: string[]) =>
+    cells
+      .map((c, i) => c.padEnd(width[i]!))
+      .join("  ")
+      .trimEnd();
+  process.stdout.write(
+    `\nShop panel close + reopen vs a fresh open (headless, median of ${RUNS}):\n` +
+      `  ${line(head)}\n` +
+      table.map((t) => `  ${line(t)}`).join("\n") +
+      `\n  perf:menus:reopen ${JSON.stringify(rows)}\n`,
+  );
+}
+
 describe.skipIf(!enabled)("Town menu build perf", () => {
   it("ranks every Town menu by headless open cost", () => {
     const specs = [
@@ -368,5 +482,13 @@ describe.skipIf(!enabled)("Town menu build perf", () => {
     expect(new Set(rows.map((r) => r.menu)).size).toBe(specs.length);
 
     assertGate(rows, base);
+  });
+
+  it("reopens a shop panel for less than a fresh open costs", () => {
+    const rows = [measureReopen("trader"), measureReopen("blacksmith")];
+    printReopen(rows);
+    // Reuse is structural, so the assertion is exact rather than a timing: a
+    // reopen that rebuilt the panel would create objects here.
+    expect(rows.map((r) => r.objectsPerReopen)).toEqual([0, 0]);
   });
 });

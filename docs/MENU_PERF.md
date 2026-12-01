@@ -342,6 +342,21 @@ reopen after destroy), `modalBackdrop.openModalPanel.test.ts`
 (suspend/resume lease and occlusion) and a real-Phaser close→reopen in
 `TownSceneFlows.scene.test.ts` that asserts the scene graph does not grow.
 
+**Reopen vs a fresh open (measured 1 Dec 2026).** `perf:menus:headless` also
+times closing and reopening the same shop panel against building a fresh one, so
+the keep-alive win is a number rather than an inference from object counts:
+
+| menu | fresh open | close | reopen | close + reopen | vs fresh |
+|---|---:|---:|---:|---:|---:|
+| trader | 2.58 ms | 0.01 ms | 0.18 ms | 0.19 ms | 7 % |
+| blacksmith | 2.87 ms | 0.01 ms | 0.58 ms | 0.59 ms | 21 % |
+
+JS only — the fake scene builds no canvases, so text shaping and GPU upload are
+absent from both columns; what the table compares is *build + refresh* against
+*resume + refresh*. The deterministic half is asserted, not timed: the case
+fails unless `objectsPerReopen` is 0, so a reopen that quietly starts rebuilding
+is caught instead of merely looking slow.
+
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most
 of the tap→frame time above — are absent. Its text counts therefore run far
