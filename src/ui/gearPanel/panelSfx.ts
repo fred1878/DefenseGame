@@ -21,6 +21,7 @@ export function gearCommandSfx(
     case "fillRequest":
       return changed ? "coinSpend" : "error";
     case "sell":
+    case "sellAll":
       return changed ? "sell" : "error";
     case "upgradeShop":
       return changed ? "upgrade" : "error";
