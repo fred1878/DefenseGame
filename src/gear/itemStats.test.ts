@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerTuning } from "../config/player";
 import { gearFixture } from "../test/gearFixture";
+import { AFFIX_ROLL_COLORS } from "./affixQuality";
 import type { GearCatalog, ItemInstance, SaveGear } from "./gearTypes";
 import {
+  affixValueColor,
   armourReduction,
   effectivePlayerTuning,
   emptyGearStats,
@@ -77,6 +79,30 @@ describe("resolveItem", () => {
     expect(
       resolveItem(catalog, item({ uid: 9, baseId: "cap" }))!.perfectAffixRolls,
     ).toBe(0);
+  });
+
+  it("grades a roll from the raw draw, not the trait-multiplied value", () => {
+    // Tier 1–2: the draw of 1.5 sits mid-band (rare). The stored value a trait
+    // multiplier leaves behind (Ancient +25% here) reads epic, and a bigger one
+    // would read as a perfect roll. Both must be graded on the raw draw.
+    const rolledAffix = (value: number) => ({
+      id: "tough",
+      value,
+      roll: { raw: 1.5, min: 1, max: 2, tier: 1 },
+    });
+    expect(affixValueColor(catalog, 1, rolledAffix(1.6))).toBe(
+      AFFIX_ROLL_COLORS.rare,
+    );
+    const boosted = resolveItem(
+      catalog,
+      item({
+        uid: 11,
+        baseId: "cap",
+        rarity: "magic",
+        affixes: [rolledAffix(1.96)],
+      }),
+    )!;
+    expect(boosted.perfectAffixRolls).toBe(0);
   });
 
   it("names magic items from their first prefix and suffix", () => {
