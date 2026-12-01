@@ -29,7 +29,6 @@ vi.mock("./townMenuButtons", () => ({
     },
   ),
 }));
-
 /** Chainable stub: any method returns the stub; `text` / `width` are tracked. */
 function chain(init: Record<string, unknown> = {}): Record<string, unknown> {
   const target: Record<string, unknown> = { width: 20, x: 0, ...init };
@@ -59,9 +58,11 @@ import {
   createTownHeaderButtons,
   formatTownStatus,
 } from "./TownHeader";
+import { TOWN_NIGHT_COUNTER } from "../../ui/hud/townHudLayout";
 
 function fakeScene() {
   const texts: Record<string, unknown>[] = [];
+  const circles: unknown[] = [];
   const rects: unknown[] = [];
   const scene = {
     registry: { get: () => undefined },
@@ -73,6 +74,11 @@ function fakeScene() {
       image: () => chain(),
       graphics: () => chain(),
       container: () => chain(),
+      circle: (x: number, y: number, radius: number) => {
+        const c = chain({ x, y, radius });
+        circles.push(c);
+        return c;
+      },
       rectangle: () => {
         const r = chain();
         rects.push(r);
@@ -85,7 +91,7 @@ function fakeScene() {
       },
     },
   };
-  return { scene: scene as unknown as Phaser.Scene, texts, rects };
+  return { scene: scene as unknown as Phaser.Scene, texts, circles, rects };
 }
 
 const growth = {
@@ -102,26 +108,25 @@ describe("TownHeader", () => {
     state.toggle.mockReset();
   });
 
-  it("night plate centres 'Night' + number and only redraws on change", () => {
-    const { scene, texts } = fakeScene();
+  it("draws the night as a round counter centred in the bar", () => {
+    const { scene, texts, circles } = fakeScene();
     const hud = createTownHeader(scene);
     const save = { night: 7, gold: 120 } as never;
     hud.update(save, growth);
-    const num = texts.find((t) => t.text === "7");
-    const label = texts.find((t) => t.text === "Night");
+    // Two arcs on the box centre: the badge and its inner hairline ring.
+    expect(circles).toHaveLength(2);
+    const [badge, ring] = circles as Record<string, unknown>[];
+    expect(badge?.x).toBe(TOWN_NIGHT_COUNTER.centerX);
+    expect(badge?.y).toBe(TOWN_NIGHT_COUNTER.centerY);
+    expect(badge?.radius).toBe(TOWN_NIGHT_COUNTER.radius);
+    expect(ring?.radius).toBe(TOWN_NIGHT_COUNTER.innerRadius);
+    const num = texts.find((t) => t.text === "7") as Record<string, unknown>;
     expect(num).toBeDefined();
-    // Plate x 34, width 136: label + 10 px gap + number centred on x 102.
-    const total = 50 + 10 + 10;
-    expect(label?.x).toBe(Math.round(34 + (136 - total) / 2));
-    // Body centre under the 15 px crest / 6 px rim, then 4 px lower in the box.
-    expect(label?.y).toBe(70 + 15 + (46 - 21) / 2 + 4);
-    expect(num?.y).toBe(label?.y);
-    const gold = texts.find((t) => t.text === "120");
-    expect(gold).toBeDefined();
-    // Same values: nothing re-set (the number keeps its x).
-    (num as Record<string, unknown>).x = -1;
-    hud.update(save, growth);
-    expect(num?.x).toBe(-1);
+    expect(num?.x).toBe(TOWN_NIGHT_COUNTER.centerX);
+    expect(num?.y).toBe(TOWN_NIGHT_COUNTER.centerY);
+    // No icon and no label: the number is the whole counter.
+    expect(texts.some((t) => t.text === "NIGHT")).toBe(false);
+    const gold = texts.find((t) => t.text === "120") as Record<string, unknown>;
     hud.update(
       { night: 12, gold: 5 } as never,
       { ...(growth as object), progress: 1 } as never,
@@ -138,12 +143,10 @@ describe("TownHeader", () => {
     expect(texts.some((t) => String(t.text).includes("Max stage"))).toBe(true);
   });
 
-  it("night plate falls back to a vector box on the Canvas renderer", () => {
-    state.frames = false;
-    const { scene, rects } = fakeScene();
+  it("drops the Town — Day title line", () => {
+    const { scene, texts } = fakeScene();
     createTownHeader(scene);
-    // Growth bar track + the night plate fallback.
-    expect(rects.length).toBe(2);
+    expect(texts.some((t) => t.text === "Town — Day")).toBe(false);
   });
 
   it("buttons wire their handlers; fullscreen dims without the API", () => {
