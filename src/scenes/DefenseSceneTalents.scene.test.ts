@@ -210,7 +210,6 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
         lifeMs: 200,
         radiusWu: 60,
         slowPct: 30,
-        ms: 500,
       },
     });
     const enemy = spawnTank(10, 0);

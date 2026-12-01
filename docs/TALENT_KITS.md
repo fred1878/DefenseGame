@@ -13,7 +13,7 @@ shipped.
 | Trees | Seven in `public/data/talents.json`: Blade 18 nodes, Destruction 18, Bone Choir 20, Kairos 19, Wager 19, Survivor 18, Defender 10. Sorcery and Marksman are gone |
 | Defender | Holds the ten ranged nodes from the retired Marksman tree (same ids, pick-one groups renamed `defender_*`) until its own kit is written. The empty-tree stub path stays in the panel and the normalizer for a future tree with no nodes |
 | Destruction | New tree in Marksman's slot: spell power, element damage, crit and cooldowns. Bombs now blast through `gearSpellDamageMult`, so spell power and element damage lift the flasks too — the one behaviour change beyond data this pass |
-| Kairos | Slow and stun procs plus the clock: a short HP history, one shared refused-death charge (Second Chance and Rewind), a still-time multiplier on flat reduction, and Stopped Clock freezing nearby enemies and their shots on a timer. Values are the drafts below |
+| Kairos | Slow and stun procs plus the clock: a short HP history, one shared refused-death charge (Second Chance, which Rewind requires and supersedes), a still-time multiplier on flat reduction, and Stopped Clock freezing nearby enemies and their shots on a timer. Values are the drafts below |
 | Pacts | All 21 pairs of the seven trees, same 4 / 8 / 12 ladder, drawn on the ring as 21 chords with gems on two staggered inner rings (0.72 / 0.42) so none covers a rim label |
 | Panel | Seven-chip bar with `fitText` (names still truncate at seven wide), node labels fitted to the gap to their nearest neighbour in the same row, `stubSheet()` kept for a tree that ships with no nodes |
 | Vocabulary | Every tree uses the shared stat/proc vocabulary; Destruction also uses its own abilities (`stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, chaining `spellEcho`), all implemented in `talentCombat`, `gearRuntime`, `DamageSystem` and `DefenseConsumables` |
@@ -70,18 +70,18 @@ No number in the kit has been agreed.
 | Time Well | II | 10% chance per rank that any stun the player applies lasts ×2 |
 | De-sync | II | 5% chance per rank that a hit taken deals no damage |
 | Borrowed Hour | II | +5% attack speed per rank |
-| Still Hour | II | +10% max HP (a new `maxHpPct` stat); needs Sands of Time |
+| Still Hour | II | +10% max HP (a new `maxHpPct` stat) and 50% less damage after mitigation while channelling a spell; needs Sands of Time 2/2 |
 | Stutter | III | Every 12 s every cooldown resets (spells, gear active, bomb and potion), with a shockwave at the player |
 | Drift | III | +8% move speed and the player ↔ enemy collider is turned off; pick-one against Stutter |
-| Echo Step | III | Moving drops a 26 WU trail dot every 250 ms; each lives 1.5 s and slows 25% for 0.6 s |
-| Winds of Change | III | +3% slow strength per rank and +30% radius on every blast that carries a slow |
+| Echo Step | III, 2 ranks | Moving drops a 26 WU trail dot every 250 ms; each lives 1 s at rank 1 and 2 s at rank 2, slowing 30% then 60% |
+| Winds of Change | III | +3% slow strength per rank and +30% radius on every area you cast, whether or not it slows (blizzard, cones and the trail included) |
 | Second Chance | IV | +12 max HP; first lethal blow of the night leaves 1 HP and 0.8 s ward; needs Still Hour |
-| Still Field | IV | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 2/3 |
+| Still Field | IV | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 | Kairos' Due | IV | 10% chance per rank on a weapon hit: stun 0.5 s, and stun every enemy in a 35 WU wide, 200 WU long line behind the target |
 | Stolen Frame | IV | A hit De-sync ignored is returned to its attacker as magic damage for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
-| Rewind | V | +15 max HP, +2 flat reduction; the first lethal blow returns the last 3 s of health and wards 1 s |
-| Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 260 px stop for 0.7 s; pick-one against Rewind |
-| Due Time | V | −5% spell cooldowns per rank |
+| Rewind | V | +15 max HP, +2 flat reduction; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night |
+| Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s; pick-one against Rewind |
+| Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation during the cast windup (`castMs`) |
 
 Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 
@@ -93,6 +93,9 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 - **De-sync and Stolen Frame:** `DamageSystem` checks the dodge before any HP
   is lost and reports the ignored hit through `talentHooks`; the scene returns
   it with `gearSpellDamageMult()` and a stun.
+- **Still Hour and Due Time:** the scene reports the cast phase each frame
+  (`windup` / `channeling` / idle); Still Hour reads the channel, Due Time the
+  windup, and both multiply into the same after-mitigation step as Grave Pact.
 - **Stutter:** `SpellCastController.resetCooldowns()`, the gear active's
   `resetActiveCooldown()` and `DefenseConsumables.resetCooldowns()`, driven by
   a timer and shockwave in `DefenseScene`.
@@ -109,9 +112,9 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 
 ### Still open
 
-- Winds of Change widens a blast only when the spell itself applies a slow in
-  its area; slows delivered by a separate zone or cone keep their authored
-  radius.
+- Winds of Change now widens every spell area, not only the ones that slow
+  (it used to gate on the spell applying a slow in its area). The Echo Step
+  trail is the one non-spell area it also widens.
 - Slowglass's slow duration stacking with other slows is still just
   longest-wins in the status map, not a Kairos-specific rule.
 - None of these behaviours is priced by the economy model, so `power.ts` reads
@@ -510,17 +513,118 @@ all.
   player's next hit, not for the DoT's.
 
 
-## Survivor and Defender — after Bone Choir
+## Survivor — the tank wage (shipped, values are drafts)
 
-Sketches only; each already has the stat skeleton in `talents.json`.
+**Shipped.** The nodes carry the kit below in `talents.json` and the engine
+surfaces exist; every number is still a draft. The design questions further
+down were answered with the recommended default and recorded there.
 
-- **Survivor** — the tank wage. Flat reduction already stacks (Grit, Shieldwall,
-  capstones). The kit adds the thing the reduction is paid for: Cheat Death
-  becomes the shared refuse-death guard, and Hold the Line converts standing
-  ground into damage reduction that decays when the player retreats.
-- **Defender** — holds the ten old Marksman nodes for now, so a ranged build
-  has somewhere to spend. Its own kit replaces them; its six pacts are already
-  drawn and gated against the parked nodes.
+**Proposed identity:** flat damage reduction is Survivor's currency, and the
+kit pays it out for standing ground and absorbing hits rather than for damage
+dealt. The tree has no crit, no spell power and no allies; it wins by not dying
+while the night runs out. Blade pays for aggression, Kairos for tempo, Bone
+Choir for bodies, Wager for risk — Survivor pays a wage for endurance.
+
+**Shape: behaviour-only, no data migration.** Unlike Destruction and Bone
+Choir, this pass keeps all 18 ids, names, stations, rank counts (18 nodes / 32
+ranks) and chains exactly as shipped, and only adds `abilities` to nodes that
+held stats alone. `TALENTS.md`'s Survivor table carries the kit text.
+
+### What the nodes would do
+
+| Station | Node | Ranks | Now | Kit added |
+|---------|------|-------|-----|-----------|
+| I | **Adaptive Armor** | 3 | a hit taken adds +3 armour per rank for 5 s, to 3 stacks, each hit refreshing it | Adaptive Armor: the armour is live during the fight, so it is pushed into the gear resolver each frame |
+| I | **Endure** | 2 | +8 max HP | None |
+| I | **Second Wind** | 1 | +1 flat reduction | None |
+| II | **Grit** | 3 | +1 flat reduction | **Stake:** each hit taken within 2 s adds +0.6 flat reduction at rank 3 (0.2 per rank), to +3 stacks; stacks fall away 4 s after the last hit taken |
+| II | **Iron Stomach** | 2 | +1% lifesteal | None |
+| II | **Steady** | 2 | +4% move speed | None |
+| II | **Tough** | 1 | +6 max HP | None |
+| III | **Last Stand** | 1 | +6% damage | **Cornered:** below 35% HP, another +10% damage and +1 flat reduction (pick-one against Unbowed) |
+| III | **Unbowed** | 1 | +2 flat reduction | **Falling scale:** flat reduction rises by up to +3 as health falls from 50% to 0 (pick-one against Last Stand) |
+| III | **Bulwark Stance** | 2 | +4 armour | None |
+| IV | **Regrowth** | 2 | +6 max HP | None |
+| IV | **Shieldwall** | 2 | +1 flat reduction | **Planted:** while Hold the Line is at full ramp, a melee hit that lands on you deals 15% less |
+| IV | **Survivor's Instinct** | 2 | +4% move speed | None |
+| IV | **Stubborn** | 1 | +8 armour | None |
+| IV | **Iron Grit** | 2 | +1% lifesteal, +2 armour | None |
+| V | **Cheat Death** | 1 | +8 max HP, +2 flat reduction | **The guard:** the first lethal blow of the night leaves 1 HP and wards 1 s — the shared refuse-death charge, one a night with Kairos' Second Chance and Rewind (pick-one against Undying Will) |
+| V | **Undying Will** | 1 | +6 armour, +1 flat reduction | None — the stat side of the pick-one, and the one that keeps working after the guard is spent |
+| V | **Hold the Line** | 3 | +3 armour, +4 max HP | **Planted ground:** +1 flat reduction per 0.5 s standing still, +1 per rank (max +3 at rank 3); one step of it decays every 0.25 s once you move |
+
+Chains and pick-one pairs stay exactly as shipped: Last Stand / Unbowed at III,
+Cheat Death / Undying Will at V. Stations still hold I 3, II 4, III 3, IV 5, V 3.
+
+Attunement stays as written: I +4 armour, II +10 max HP, III +1 flat reduction.
+
+Design notes on the shape:
+
+- **Stats-only nodes are deliberate.** Eleven of the eighteen nodes keep their
+  shipped stat lines; Survivor's problem is not a lack of behaviours but that
+  the behaviours it has are invisible. Three of its stat lines (Grit,
+  Unbowed, Hold the Line) already pay the same currency, so the kit attaches
+  to those rather than inventing a second economy.
+- **Nothing here needs a new damage type, entity or HUD slot.** The guard
+  reuses Kairos' refusal charge, the scaling reads at the flat-reduction site,
+  and the planted ramp is the only per-frame state.
+
+### New engine surfaces (five, one reused)
+
+- **`refuseDeath` — reused, not new.** Cheat Death becomes a data author of the
+  ability Kairos' Second Chance already uses: `talentCombat.refuseLethal()`
+  spends the one `refusalUsed` charge a night and `deathRefused()` applies the
+  ward. Learning both trees therefore still refuses **one** lethal blow.
+- **`holdTheLine`** (new ability): `{ stepMs, maxSteps, decayMs }`. The scene
+  already tracks how long the player has stood still for Kairos' Still Field
+  and for the spell bar's stillness ramp; this reads the same clock and feeds
+  `flatReductionMult()`, so Hold the Line, Still Field and Ironclad all arrive
+  at the one subtraction that lands after armour.
+- **`lowHpReduction`** (new ability): `{ maxBonus, fromHpPct }`, added to the
+  flat-reduction sum as health falls — Unbowed's scaling, and Last Stand's
+  fixed +1 while cornered.
+- **`gritStacks`** (new ability): `{ perStack, maxStacks, windowMs, holdMs }`,
+  banked by `DamageSystem` reporting each hit that lands on the player.
+- **`armourStacks`** (new ability): `{ armourPerRank, maxStacks, ms }`, banked
+  by the same hit-taken report as Grit and pushed into the gear resolver's
+  live armour each frame.
+- **`cornered`** (new ability): `{ hpPct, damagePct, flatReduction }`, read by
+  the player-dealt multiplier and the flat-reduction sum while health is low.
+- **`plantedGuard`** (new ability): `{ meleeMult }`, applied in the gear
+  resolver only when the hit carries a melee attacker id and Hold the Line is
+  at its cap.
+
+Both flat-reduction paths meet at `talentFlatReductionBonus()`: the gear
+resolver subtracts the gear total times Still Field's multiplier and then this
+additive bonus, so Survivor's nodes stack with armour and with each other.
+
+### Sim and pacts
+
+`power.ts` already prices flat reduction and already reads
+`power.abilities.refuseDeath`, so the guard needs no new pricing. The other two
+need assumptions the model does not have today: planted uptime for Hold the
+Line (a default of 50% of a fight) and a health curve for the low-HP scaling
+(the model prices the player at full health). Both should be profile fields so
+a tank profile can be measured honestly rather than guessed.
+
+Pacts are untouched: Survivor's six pairings already exist and are gated
+against ids that this draft does not move.
+
+### Questions before implementation
+
+| Question | Why it matters |
+|----------|----------------|
+| Does Cheat Death share the single refusal charge with Kairos' Second Chance and Rewind? | **Yes** — it authors the same `refuseDeath`, so crossing the trees still refuses one blow a night |
+| Is 1 HP + 1 s ward the right guard, when Second Chance is 1 HP + 0.8 s and Rewind is 15 HP + 1 s? | **Shipped as 1 HP + 1 s** — the longest ward without Rewind's health restore |
+| Is standing still being paid twice, with Hold the Line and Kairos' Still Field both rewarding it? | **Accepted for now** — the cross-tree build pays for it in points; revisit if the tank/spell hybrid out-measures both |
+| Should Unbowed's falling scale stack with Undying Will's flat +1? | **It stacks** — Unbowed's scale is a replacement for Last Stand's damage, and Undying Will is the stat side of a different pick-one |
+| Does Regrowth need a behaviour (out-of-combat regeneration) or is the stat enough? | **Stat only for now** — unmodelled by the sim, so it stays out until it can be priced |
+
+## Defender — after Survivor
+
+Holds the ten old Marksman nodes for now, so a ranged build has somewhere to
+spend. Its own kit replaces them; its six pacts are already drawn and gated
+against the parked nodes. No design drafted yet.
 
 ## Open questions for the kit pass
 
@@ -528,7 +632,7 @@ Sketches only; each already has the stat skeleton in `talents.json`.
 |----------|----------------|
 | The draft Rewind window (3 s) and whether it restores position | Position restore is the strongest part, but a snap-back can undo a deliberate dodge; the window itself is a feel question for play |
 | Does Stopped Clock freeze projectiles or only enemies? | Frozen projectiles are the memorable half, but they need a clock the projectile runtime reads |
-| Do Second Chance and Rewind share one charge when both are learned? | They are on different rows (IV and V), so a build can have both; two refusals per night may be too much |
+| Does a build with both Second Chance and Rewind bank two refusals? | No: Rewind requires Second Chance and supersedes its guard, so the pair is still one refusal a night (settled in this pass) |
 | Is Still Field's bonus worth adding when standing still already powers the spell bar? | It stacks two reasons onto one play pattern, which may over-reward standing |
 
 Every value named in these questions is a draft from the Kairos table above.

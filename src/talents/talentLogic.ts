@@ -412,6 +412,35 @@ export type TalentAbilities = {
   empoweredBomb: { cooldownMs: number; multiplier: number } | null;
   rewind: { windowMs: number; wardMs: number } | null;
   refuseDeath: { hpFloor: number; wardMs: number } | null;
+  /** Damage-taken multiplier while a spell channel is running (Still Hour). */
+  channelGuard: { damageTakenMult: number } | null;
+  /** Damage reduction while any spell cast runs (Due Time). */
+  castGuard: { pct: number } | null;
+  /** Planted flat reduction (Hold the Line). */
+  holdTheLine: { stepMs: number; decayMs: number; maxSteps: number } | null;
+  /** Flat reduction that rises as health falls (Unbowed). */
+  lowHpReduction: { maxBonus: number; fromHpPct: number } | null;
+  /** Flat reduction from consecutive hits taken (Grit). */
+  gritStacks: {
+    perStack: number;
+    maxStacks: number;
+    windowMs: number;
+    holdMs: number;
+  } | null;
+  /** Damage and flat reduction below a health threshold (Last Stand). */
+  cornered: {
+    hpPct: number;
+    damagePct: number;
+    flatReduction: number;
+  } | null;
+  /** Melee-hit multiplier while planted (Shieldwall). */
+  plantedGuard: { meleeMult: number } | null;
+  /** Armour per hit taken, refreshed by each new hit (Adaptive Armor). */
+  armourStacks: {
+    armourPerRank: number;
+    maxStacks: number;
+    ms: number;
+  } | null;
   stillField: { stillMs: number; multiplier: number } | null;
   timeStop: { cooldownMs: number; radiusWu: number; stunMs: number } | null;
   movingSpeed: { rampMs: number; minPct: number; maxPct: number } | null;
@@ -425,7 +454,6 @@ export type TalentAbilities = {
     lifeMs: number;
     radiusWu: number;
     slowPct: number;
-    ms: number;
   } | null;
   slowStrength: { pct: number; aoeRadiusPct: number } | null;
   lineStun: {
@@ -526,6 +554,14 @@ export function emptyAbilities(): TalentAbilities {
     empoweredBomb: null,
     rewind: null,
     refuseDeath: null,
+    channelGuard: null,
+    castGuard: null,
+    holdTheLine: null,
+    lowHpReduction: null,
+    gritStacks: null,
+    cornered: null,
+    plantedGuard: null,
+    armourStacks: null,
     stillField: null,
     timeStop: null,
     movingSpeed: null,
@@ -615,8 +651,24 @@ export function abilityAtRank(
       return { ...ability, hits: Math.max(2, ability.hits - (rank - 1) * 5) };
     case "movingSpeed":
       return { ...ability, maxPct: ability.maxPct * rank };
+    case "slowTrail":
+      // Echo Step: each rank lengthens the dot and deepens its slow.
+      return {
+        ...ability,
+        lifeMs: ability.lifeMs * rank,
+        slowPct: ability.slowPct * rank,
+      };
     case "slowStrength":
+    case "castGuard":
       return { ...ability, pctPerRank: ability.pctPerRank * rank };
+    case "holdTheLine":
+      // Each rank plants one step further.
+      return { ...ability, maxSteps: ability.maxSteps * rank };
+    case "gritStacks":
+      return { ...ability, perStack: ability.perStack * rank };
+    case "armourStacks":
+      // Adaptive Armor pays more armour per hit at each rank.
+      return { ...ability, armourPerRank: ability.armourPerRank * rank };
     case "zombieRevive":
       return { ...ability, reductionPerRank: ability.reductionPerRank * rank };
     case "chorusSpeed":
@@ -744,6 +796,52 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
     case "refuseDeath":
       out.refuseDeath = { hpFloor: a.hpFloor, wardMs: a.wardMs };
       return true;
+    case "holdTheLine":
+      out.holdTheLine = {
+        stepMs: a.stepMs,
+        decayMs: a.decayMs,
+        maxSteps: a.maxSteps,
+      };
+      return true;
+    case "lowHpReduction":
+      out.lowHpReduction = {
+        maxBonus: a.maxBonus,
+        fromHpPct: a.fromHpPct,
+      };
+      return true;
+    case "gritStacks":
+      out.gritStacks = {
+        perStack: a.perStack,
+        maxStacks: a.maxStacks,
+        windowMs: a.windowMs,
+        holdMs: a.holdMs,
+      };
+      return true;
+    case "cornered":
+      out.cornered = {
+        hpPct: a.hpPct,
+        damagePct: a.damagePct,
+        flatReduction: a.flatReduction,
+      };
+      return true;
+    case "plantedGuard":
+      out.plantedGuard = { meleeMult: a.meleeMult };
+      return true;
+    case "armourStacks":
+      out.armourStacks = {
+        armourPerRank: a.armourPerRank,
+        maxStacks: a.maxStacks,
+        ms: a.ms,
+      };
+      return true;
+    case "channelGuard":
+      out.channelGuard = { damageTakenMult: a.damageTakenMult };
+      return true;
+    case "castGuard": {
+      const cur = out.castGuard;
+      out.castGuard = { pct: Math.max(cur?.pct ?? 0, a.pctPerRank) };
+      return true;
+    }
     case "stillField":
       out.stillField = { stillMs: a.stillMs, multiplier: a.multiplier };
       return true;
@@ -785,7 +883,6 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
         lifeMs: a.lifeMs,
         radiusWu: a.radiusWu,
         slowPct: a.slowPct,
-        ms: a.ms,
       };
       return true;
     case "slowStrength": {
