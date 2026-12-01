@@ -1,0 +1,12 @@
+# Python deps for the town atlas packer (scripts/build-town-iso-assets.py).
+# Only that script uses Python; the game itself is TypeScript + JSON.
+#
+#   python3 -m venv .venv
+#   .venv/bin/pip install -r scripts/requirements.txt
+#   .venv/bin/python scripts/build-town-iso-assets.py --add
+#
+# Versions are pinned because the script grades and packs pixels: a different
+# Pillow resampling or PNG encoder changes the committed atlas bytes, which
+# makes reviews of art changes noisy. Bump both together and re-run `--add`.
+pillow==13.0.0
+numpy==2.5.5

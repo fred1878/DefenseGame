@@ -7,6 +7,7 @@ Only the cut pieces the game uses ship, in `public/assets/ui/itch/`. The packs t
 - **Gothic Pixel UI by AbyssOwl** ([abyssowl.itch.io](https://abyssowl.itch.io/gothic-pixel-ui)): the ornate oval ring, toggle switch (files `gp-*`). Commercial use allowed; attribution required; no resale; not for AI training.
 - **Dark Ages UI by Hypnobius** ([hypnobius.itch.io](https://hypnobius.itch.io/dark-ages-ui)): frames, buttons, plates, slots, bars and fills (files `da-*`; some recoloured). Commercial use allowed; credit optional.
 - **Edinnu UI by rowdy41** ([rowdy41.itch.io](https://rowdy41.itch.io/edinnu-ui)): heart and moon icons (files `ed-*`). Commercial use allowed; credit appreciated; no resale.
+- **Tiny RPG - Mana Soul GUI by Gabriel "tiopalada" Lima** ([tiopalada.itch.io](https://tiopalada.itch.io/tiny-rpg-mana-soul-gui)): the less / more stepper buttons in the Endless and Wave planner rosters (files `tr-step-*`), recoloured to the Dark Ages palette. CC0 1.0 (public domain).
 
 - **DefenseGame originals** (files `dg-*`): red enamel close button, coin, compare arrows, info "i", enemy and slain counters, and the town menu icons (gear helm, talent tree, fullscreen, debug cog, update), pixel art drawn for this game in the Dark Ages UI palette.
 
@@ -18,6 +19,12 @@ Only the sprites the town draws ship, packed into the atlases in `public/assets/
 - **Pixel Worlds by SdavGha** ([sdavgha.itch.io](https://sdavgha.itch.io)): *97 Buildings & Ruins*, *112 Market & Town Props*, *221 Village & Forest Props* and *202 Dungeon, Castle & Mine Props*: town buildings, houses, ruins, walls, lamps and market clutter. **This art is AI-generated** (Krea 2 Turbo, then cut, gridded and pixelised by SdavGha; tagged AI-generated on itch), so copyright protection of the base images is uncertain. Free for commercial games, edits allowed, no attribution required; do not resell or redistribute the files (even edited), do not use them to train AI/ML models, do not claim they are hand-made.
 - **Dark Fantasy Isometric Castle – Free Sampler by Kyndrael** ([kyndrael.itch.io](https://kyndrael.itch.io/dark-fantasy-isometric-castle-free-sampler)): a few castle pieces (AI-assisted art, directed and edited by Kyndrael). Commercial use and modification allowed inside games; no resale, redistribution or sublicensing (raw or modified); no NFTs; no AI training, fine-tuning or datasets. "Art by Kyndrael".
 - Town name plates and HUD pills use **Dark Ages UI** parts (`da-plate-gold`, `da-plate-grey`, `da-plate-crest-top`, `da-gem-grey`; see above).
+- **Traitwright's Hall** (the `traitwright_hall` frame in the lit atlas, source art in `scripts/town-iso/originals/traitwright-hall.png`, plus the workshop illustration `ui/traitwright/traitwright-workshop.jpg`) is **DefenseGame original** art, generated for this game (AI image generation prompted from the town's palette and iso angle, then keyed to transparency and downscaled to the 1x town scale). It is not from any of the packs above, so their no-resale and no-AI-training terms do not apply to it. The packer grades it exactly like the packs' buildings (`scripts/build-town-iso-assets.py`, `--add` mode needs no packs), so it shares the lit atlas's colour grading.
+- `town/iso/LICENSE-NOTE.md` describes the third-party sprites in the atlases; the hall frame is ours.
+
+## Structure art (Fortify walls, traps and turrets)
+
+Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small, smoke-puff*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
 
 ## Structure art (Fortify walls, traps and turrets)
 

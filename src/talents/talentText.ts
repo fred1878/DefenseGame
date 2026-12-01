@@ -1,8 +1,8 @@
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
 import {
-  abilityAtRank,
   lockReason,
+  nodeEffectAt,
   pactRank,
   romanNumeral,
   talentRank,
@@ -29,9 +29,6 @@ export function modifierParts(m: StatModifier): {
 } {
   if (m.stat === "elementDamagePct") {
     return { label: `${cap(m.element)} damage`, pct: true, negate: false };
-  }
-  if (m.stat === "classDamagePct") {
-    return { label: `${cap(m.class)} damage`, pct: true, negate: false };
   }
   if (m.stat === "spellDamagePct") {
     return {
@@ -164,28 +161,6 @@ export function abilityLine(ability: TalentAbility): string {
       return `Roll crit twice: a double crit deals +${round1(ability.bonusPct)}% of the crit's damage`;
     case "fateRoll":
       return `Every hit taken rolls your crit chance · a crit halves it, and a lethal crit leaves you at 1 HP with ${seconds(ability.wardMs)} of ward`;
-    case "risenZombie":
-      return `Raises ${ability.count === 1 ? "a zombie" : `${ability.count} zombies`} at the start of the night`;
-    case "risenWraith":
-      return `Raises ${ability.count === 1 ? "a wraith" : `${ability.count} wraiths`} at the start of the night${ability.lifeStealPct ? ` · +${round1(ability.lifeStealPct)}% wraith lifesteal` : ""}`;
-    case "zombieRevive":
-      return `${ability.kills} kills recharge a zombie · ally killing blows count ${ability.allyKillsCount}`;
-    case "allyOnHitSlow":
-      return `For ${seconds(ability.windowMs)} after you cast a frost spell, melee allies' hits slow ${round1(ability.slowPct)}% for ${seconds(ability.ms)}`;
-    case "spellVampOnAllyHit":
-      return `Each ally hit grants ${round1(ability.pct)}% spell vamp for ${seconds(ability.ms)} · each ally grants it separately`;
-    case "summonMaxHp":
-      return `+${ability.hp} max HP for every ally summoned this fight`;
-    case "chorusSpeed":
-      return `+${round1(ability.pctPerAlly)}% attack speed per ally currently summoned`;
-    case "frostShadowRider":
-      return `Your frost spells also deal ${round1(ability.pct)}% of their damage as shadow`;
-    case "gravePact":
-      return `An ally's death heals ${round1(ability.healPct)}% of your max HP over ${seconds(ability.ms)} and halves damage taken for that time`;
-    case "deathlessShadowform":
-      return `Shadowform lasts ${seconds(ability.durationMs)}; while it is up it grants +${round1(ability.spellDamagePct)}% spell damage and +${round1(ability.shadowDamagePct)}% shadow damage · each spell cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest`;
-    case "allyDamageHeal":
-      return `You heal for ${round1(ability.healPct)}% of the damage your wraiths deal`;
   }
 }
 
@@ -198,22 +173,12 @@ export function effectLines(effect: TalentEffect): string[] {
 }
 
 /**
- * One rank of a node as the card shows it. Lucky 7 authors its bonus per rank,
- * so that one ability is resolved at the saved rank; every other node shows
- * its per-rank (rank 1) values.
+ * A node's effects as the card shows them, resolved at the saved rank the same
+ * way the runtime reads it, so raising a rank changes the numbers on the card.
+ * Rank 0 (not learned yet) reads as one rank.
  */
 export function nodeEffectLines(loc: TalentLocation, rank = 0): string[] {
-  const effects = loc.node.perRank;
-  const lines = effects.modifiers.map((m) => modifierLine(m));
-  for (const p of effects.procs) lines.push(procLabel(p));
-  for (const a of effects.abilities ?? []) {
-    lines.push(
-      abilityLine(
-        a.kind === "luckySeven" && rank > 0 ? abilityAtRank(a, rank) : a,
-      ),
-    );
-  }
-  return lines;
+  return effectLines(nodeEffectAt(loc.node, rank));
 }
 
 /** "RANK 2 / 3". */

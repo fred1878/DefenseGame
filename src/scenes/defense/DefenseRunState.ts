@@ -23,7 +23,6 @@ import type {
   PlayerProjectile,
 } from "../../entities/Projectile";
 import type { Player } from "../../entities/Player";
-import type { DefenseAllies } from "./DefenseAllies";
 import type { CastBar } from "../../ui/hud/CastBar";
 import type { SpellBar } from "../../ui/hud/SpellBar";
 import type { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
@@ -98,8 +97,6 @@ export class DefenseRunState
 
   // Combat entities.
   enemies: EnemyInstance[] = [];
-  /** Bone Choir's risen roster (empty when the tree is not learned). */
-  allies!: DefenseAllies;
   /** Combat targets for the current frame (see `refreshDefenseEnemyTargets`). */
   enemyTargetCache: EnemyTarget[] = [];
   /** Target objects dropped by the last refresh, reused by the next one. */
@@ -192,11 +189,6 @@ export class DefenseRunState
     this.pendingGroundCastId = v;
     this.onPendingGroundCastChanged(v);
   }
-
-  /** Cold Hands: a frost cast opens the melee allies' slow window. */
-  noteAllyFrostCast = (): void => {
-    this.allies?.noteFrostCast(this.timeNow());
-  };
 
   nextProjectileId = (): string => `spell_proj_${this.projectileSerial++}`;
 

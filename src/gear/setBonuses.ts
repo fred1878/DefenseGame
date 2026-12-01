@@ -1,13 +1,11 @@
 /**
- * Pseudo-sets (affix `family`), authored sets (`setId` on uniques) and subtype
- * sets (`subtypeSets`, counted by the equipped base's subtype).
+ * Pseudo-sets (affix `family`) and authored sets (`setId` on uniques).
  *
  * Nothing here is stored: piece counts are derived from the equipped items
  * every time stats are summed, so no save field and no migration is involved.
  * A family counts affix occurrences (two frost affixes on one item are two
  * pieces); an authored set counts distinct equipped items, because each member
- * is a specific unique; a subtype set counts distinct equipped items whose base
- * subtype matches its rule, so it can be completed from random drops.
+ * is a specific unique.
  */
 import type {
   FamilyDef,
@@ -17,9 +15,6 @@ import type {
   SetBonus,
   SetDef,
   StatModifier,
-  SubtypeDef,
-  SubtypeSetDef,
-  SubtypeSetMatch,
   UniqueDef,
 } from "./gearTypes";
 
@@ -30,7 +25,7 @@ export type SetPiece = {
 };
 
 export type SetProgress = {
-  kind: "family" | "set" | "subtype";
+  kind: "family" | "set";
   id: string;
   label: string;
   /** Pieces counted on the equipped gear right now. */
@@ -45,36 +40,16 @@ export type SetTotals = {
   modifiers: StatModifier[];
   /** Each row is tagged with `set:<id>` so two families never pool stacks. */
   mechanics: GearMechanic[];
-  /** One entry per family / set / subtype set with at least one piece equipped. */
+  /** One entry per family / set that has at least one piece equipped. */
   progress: SetProgress[];
 };
-
-/**
- * Any-of membership: a subtype counts when it is listed in `subtypes`, belongs
- * to `family`, or carries one of `tags`. A row that names several fields counts
- * a subtype satisfying any one of them.
- */
-function subtypeMatchesSet(
-  match: SubtypeSetMatch,
-  subtype: SubtypeDef,
-): boolean {
-  if (match.subtypes?.includes(subtype.id)) return true;
-  if (match.family !== undefined && match.family === subtype.family)
-    return true;
-  return match.tags?.some((tag) => subtype.tags.includes(tag)) ?? false;
-}
 
 function countPieces(
   catalog: GearCatalog,
   items: readonly SetPiece[],
-): {
-  families: Map<string, number>;
-  sets: Map<string, number>;
-  subtypes: Map<string, number>;
-} {
+): { families: Map<string, number>; sets: Map<string, number> } {
   const families = new Map<string, number>();
   const sets = new Map<string, number>();
-  const subtypes = new Map<string, number>();
   for (const r of items) {
     for (const rolled of r.item.affixes) {
       const family = catalog.affixes[rolled.id]?.family;
@@ -82,21 +57,8 @@ function countPieces(
     }
     const setId = r.unique?.setId;
     if (setId) sets.set(setId, (sets.get(setId) ?? 0) + 1);
-    for (const id of matchingSubtypeSetIds(catalog, r.item.baseId)) {
-      subtypes.set(id, (subtypes.get(id) ?? 0) + 1);
-    }
   }
-  return { families, sets, subtypes };
-}
-
-/** Subtype sets the item's base subtype satisfies (a ring / trinket: none). */
-function matchingSubtypeSetIds(catalog: GearCatalog, baseId: string): string[] {
-  const subtypeId = catalog.bases[baseId]?.subtype;
-  const subtype = subtypeId ? catalog.subtypes[subtypeId] : undefined;
-  if (!subtype) return [];
-  return Object.entries(catalog.subtypeSets)
-    .filter(([, def]) => subtypeMatchesSet(def.match, subtype))
-    .map(([id]) => id);
+  return { families, sets };
 }
 
 function progressFor(
@@ -110,7 +72,7 @@ function progressFor(
   return { kind, id, label, pieces, bonuses: [...bonuses], next };
 }
 
-/** Families, sets and subtype sets with a piece equipped, plus their totals. */
+/** Families and sets with at least one equipped piece, plus their live totals. */
 export function setTotals(
   catalog: GearCatalog,
   items: readonly SetPiece[],
@@ -121,7 +83,7 @@ export function setTotals(
     kind: SetProgress["kind"],
     id: string,
     label: string,
-    def: FamilyDef | SetDef | SubtypeSetDef,
+    def: FamilyDef | SetDef,
     pieces: number,
   ) => {
     out.progress.push(progressFor(kind, id, label, pieces, def.bonuses));
@@ -141,10 +103,6 @@ export function setTotals(
     const set = catalog.sets[id];
     if (set) add("set", id, set.name, set, pieces);
   }
-  for (const [id, pieces] of counts.subtypes) {
-    const set = catalog.subtypeSets[id];
-    if (set) add("subtype", id, set.label, set, pieces);
-  }
   return out;
 }
 
@@ -163,9 +121,8 @@ export function setProgressLabel(progress: SetProgress): string {
 }
 
 /**
- * Progress lines for the item detail: the focused item's own family / set /
- * subtype set first, then every other active one. Empty when nothing equipped
- * belongs to a threshold system.
+ * Progress lines for the item detail: the focused item's own family first, then
+ * every other active family / set. Empty when nothing equipped has one.
  */
 export function setProgressLines(
   catalog: GearCatalog,
@@ -180,9 +137,6 @@ export function setProgressLines(
       if (family) own.add(`family:${family}`);
     }
     if (focus.unique?.setId) own.add(`set:${focus.unique.setId}`);
-    for (const id of matchingSubtypeSetIds(catalog, focus.item.baseId)) {
-      own.add(`subtype:${id}`);
-    }
   }
   const sorted = [...totals.progress].sort((a, b) => {
     const aOwn = own.has(`${a.kind}:${a.id}`) ? 0 : 1;

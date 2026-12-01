@@ -1,0 +1,137 @@
+name: Menu performance
+
+# How long do the Town menus (Endless, Wave Planner, Trader, Blacksmith) take
+# to open? Builds the PR head and its base as E2E builds, opens every menu in
+# both (interleaved, fresh browser context per run, CPU throttled) and fails
+# when the head is slower past the thresholds in scripts/perf/menu-audit.mjs.
+#
+# The gate leans on the deterministic counters (Text objects created, GPU
+# texture uploads per open), which do not depend on runner speed; the timing
+# gate is loose (30 % and 75 ms) because shared runners are noisy and render
+# WebGL in software. Results land in the job summary and the artifact.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/ui/**"
+      - "src/scenes/**"
+      - "src/gear/**"
+      - "src/content/**"
+      - "src/core/**"
+      - "src/input/**"
+      - "src/systems/**"
+      - "public/data/**"
+      - "package.json"
+      - "package-lock.json"
+      - "vite.config.ts"
+      - "vendor/**"
+      - "scripts/build/**"
+      - "scripts/perf/menu-audit.mjs"
+      - "scripts/perf/menuProbe.js"
+      - ".github/workflows/menu-performance.yml"
+  workflow_dispatch:
+    inputs:
+      baseline_ref:
+        description: Ref to compare against (blank = no comparison, just measure)
+        default: "main"
+        required: false
+      runs:
+        description: Fresh-context runs per build
+        default: "5"
+        required: false
+      cpu:
+        description: CPU throttling rate (4 ≈ mid-range phone)
+        default: "4"
+        required: false
+      dpr:
+        description: Device pixel ratio (text renders at DPR; 3 ≈ phone)
+        default: "1"
+        required: false
+      gate:
+        description: Fail the job on a regression
+        type: boolean
+        default: true
+
+concurrency:
+  group: menu-perf-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUNS: ${{ inputs.runs || '5' }}
+      CPU: ${{ inputs.cpu || '4' }}
+      DPR: ${{ inputs.dpr || '1' }}
+      GATE: ${{ github.event_name == 'pull_request' || inputs.gate }}
+      BASE_REF: ${{ github.event.pull_request.base.sha || inputs.baseline_ref }}
+      RESULTS: perf-menu-results
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --include=dev
+
+      - name: Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build head (E2E)
+        run: |
+          npm run build:e2e
+          mv dist dist-head
+
+      - name: Build base (E2E)
+        id: base
+        if: env.BASE_REF != ''
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse --verify --quiet "$BASE_REF^{commit}" \
+            || git rev-parse --verify "origin/$BASE_REF^{commit}")
+          git worktree add --detach ../menu-perf-base "$sha"
+          cd ../menu-perf-base
+          if cmp -s package-lock.json "$GITHUB_WORKSPACE/package-lock.json"; then
+            ln -s "$GITHUB_WORKSPACE/node_modules" node_modules
+          else
+            npm ci --include=dev
+          fi
+          npm run build:e2e
+          mv dist "$GITHUB_WORKSPACE/dist-base"
+          echo "built=true" >> "$GITHUB_OUTPUT"
+
+      - name: Open every Town menu (interleaved A/B)
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ "${{ steps.base.outputs.built }}" = "true" ]; then
+            extra+=(--baseline-dist dist-base)
+          fi
+          if [ "$GATE" = "true" ]; then extra+=(--gate); fi
+          set +e
+          node scripts/perf/menu-audit.mjs --dist dist-head "${extra[@]}" \
+            --runs "$RUNS" --cpu "$CPU" --dpr "$DPR" --out "$RESULTS"
+          code=$?
+          set -e
+          if [ -f "$RESULTS/menu-audit.md" ]; then
+            cat "$RESULTS/menu-audit.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit $code
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: menu-performance
+          path: ${{ env.RESULTS }}/
+          if-no-files-found: ignore
+          retention-days: 14

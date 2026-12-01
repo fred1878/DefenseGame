@@ -9,14 +9,9 @@ Top-down **real-time action RPG**: upgrade your town **by day**, defend the **no
 | Build | URL |
 |-------|-----|
 | **Latest (GitHub Pages)** | https://fred1878.github.io/DefenseGame/ |
-| **Android APK** | [GitHub Releases](https://github.com/fred1878/DefenseGame/releases/latest) — see [installing the Android app](./docs/CI_RELEASES.md#android-app) |
 | **Local dev** | `npm run dev` → http://127.0.0.1:5173 |
 
 After merging to `main`, Pages updates automatically (see [docs/CI_RELEASES.md](./docs/CI_RELEASES.md)).
-
-**Install the web app:** open the Pages URL in Chrome, Edge, or Safari (phone or desktop), then **Add to Home Screen** / **Install app**. The game opens in its own window and works **offline** after that first load. A new deploy applies the next time you open it.
-
-**Install on Android:** download the APK from the latest GitHub Release. After it's installed, a **Check for update** button in town (top-left) looks for a newer release and can install it. You must allow the app to install unknown apps. Details: [docs/CI_RELEASES.md](./docs/CI_RELEASES.md#android-app).
 
 ---
 
@@ -54,10 +49,8 @@ Verified against the current codebase (not a wish list):
 | **HUD** | Combat chrome, spell bar, cast bar under player, minimap, mode/auto toggles, wall/night status text |
 | **Debug** | Hitboxes, touch overlay, enemy paths, world pixel scale (session-only) |
 | **Deploy** | Versioned bundles + `version.json` cache bust on Pages |
-| **PWA** | Installable standalone app; service worker precaches JS (including the Phaser chunk and lazy-loaded scenes), JSON data, images and audio. Updates activate on the next load |
-| **Android app** | Capacitor APK on GitHub Releases; in-town **Check for update** installs a newer APK (native only) |
 
-**Not implemented yet:** title/settings/pause menus, tutorial, music (SFX are partial), walk-cycle animation, **campaign nights past 20** (20 is the content limit, not the end; the night-20 wave repeats until 21+ are authored), iOS / Play Store builds, spell combos, full upgradeable-town economy, wall-defense maze, daytime adventuring. Equipment and talent cores **are** in — see [roadmap](./ROADMAP.md) for follow-ups (stash, buy-back, gear visuals, crafting, talent sign-off).
+**Not implemented yet:** title/settings/pause menus, tutorial, music (SFX are partial), walk-cycle animation, **campaign nights past 20** (20 is the content limit, not the end; the night-20 wave repeats until 21+ are authored), spell combos, full upgradeable-town economy, wall-defense maze, daytime adventuring. Equipment and talent cores **are** in — see [roadmap](./ROADMAP.md) for follow-ups (stash, buy-back, gear visuals, crafting, talent sign-off).
 
 See [ROADMAP.md](./ROADMAP.md) for checklist milestones.
 
@@ -96,12 +89,21 @@ Keyboard is not a first-class control path; the game targets touch.
 
 **Requirements:** Node **≥ 24** (see `.nvmrc` / `package.json` `engines`).
 
+**Install (agents and low-resource VMs): run exactly this, once:**
+
 ```bash
-npm install
+npm run setup -- --with-tsc-biome
+```
+
+**Never run** `npm ci`, `npm install`, or `npm install --no-save typescript @biomejs/biome` (or any `npm install` after setup). The command above already installs Vite, Vitest, jsdom, TypeScript (locked 5.9.3), Biome (2.6.9) and the vendored Phaser bundle (~230 MB). Then `npm run dev`, `npm test`, `npm run perf`, `npm run build:app`, `npx tsc -b --noEmit` (missing Phaser typings on the lean tree are expected). `npm run setup` without the flag is a smaller tree without tsc/Biome.
+
+Full toolchain (Playwright, knip, coverage, `build:phaser`; ~700 MB, big machines only): `DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`. GitHub Actions runs `npm ci --include=dev`.
+
+```bash
 npm run dev          # Vite dev server
 npm run build        # tsc + production bundle → dist/
 npm run preview      # serve dist locally
-npm run verify       # typecheck + Biome lint + check:arch + Vitest (default check)
+npm run verify       # typecheck + Biome lint + check:arch + check:complexity + Vitest (default check)
 npm run sim:economy  # headless balance sim → sim-output/ (see docs/ECONOMY_SIM.md)
 npm run typecheck    # src, e2e, configs
 npm run lint         # Biome lint + format check; any warning fails
@@ -111,8 +113,6 @@ npm run test         # Vitest (unit tests + real-Phaser scene tests)
 npm run test:coverage
 npm run build:e2e    # build with VITE_E2E hooks
 npm run test:e2e     # Playwright (run build:e2e first)
-npm run build:android  # Vite bundle with relative base for Capacitor
-npm run android:sync   # build:android + cap sync android
 ```
 
 **CI parity (agents):** `npm run verify && npm run build`
@@ -190,7 +190,6 @@ Edit these JSON files to change gameplay numbers. Boot fetches them at runtime; 
 | `ci.yml` | Push/PR to `main` | **verify** (typecheck, Biome lint, knip, Vitest coverage, build), then conditional **e2e** (Playwright) |
 | `pages.yml` | Push to `main` | Publish `dist/` to GitHub Pages |
 | `release.yml` | Tag `v*.*.*` | Pages deploy + GitHub Release notes + optional zip |
-| `android-release.yml` | Tag `v*` or manual dispatch | Signed Android APK attached to the GitHub Release |
 
 Details: [docs/TESTING.md](./docs/TESTING.md), [docs/CI_RELEASES.md](./docs/CI_RELEASES.md).
 
@@ -209,7 +208,7 @@ Details: [docs/TESTING.md](./docs/TESTING.md), [docs/CI_RELEASES.md](./docs/CI_R
 | [docs/archive/REFACTOR_PLAN.md](./docs/archive/REFACTOR_PLAN.md) | Completed Nov 2026 file-split plan (historical; line counts are stale) |
 | [ROADMAP.md](./ROADMAP.md) | Milestones and known gaps |
 | [docs/WAVES.md](./docs/WAVES.md) | Night-by-night wave reference |
-| [docs/CI_RELEASES.md](./docs/CI_RELEASES.md) | Deploy, tags, Android APK installs and updates |
+| [docs/CI_RELEASES.md](./docs/CI_RELEASES.md) | Deploy, tags, GitHub Releases |
 
 ---
 

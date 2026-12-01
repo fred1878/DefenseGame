@@ -909,10 +909,6 @@
               {
                 "stat": "spellPowerPct",
                 "value": 4
-              },
-              {
-                "stat": "allyLifeStealPct",
-                "value": 5
               }
             ]
           },
@@ -930,10 +926,6 @@
               {
                 "stat": "armour",
                 "value": 5
-              },
-              {
-                "stat": "allyArmourPct",
-                "value": 20
               }
             ]
           },
@@ -947,34 +939,10 @@
           "maxRank": 1,
           "description": "The first voice is the hardest.",
           "perRank": {
-            "modifiers": [],
-            "abilities": [
-              {
-                "kind": "summonMaxHp",
-                "hp": 6
-              }
-            ]
-          },
-          "requires": []
-        },
-        {
-          "id": "grave_gift",
-          "name": "Grave Gift",
-          "icon": "star",
-          "station": 1,
-          "maxRank": 1,
-          "description": "A hand pushes up through the soil.",
-          "perRank": {
             "modifiers": [
               {
                 "stat": "maxHp",
-                "value": 4
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "risenZombie",
-                "count": 1
+                "value": 6
               }
             ]
           },
@@ -991,16 +959,8 @@
             "modifiers": [
               {
                 "stat": "elementDamagePct",
-                "element": "frost",
-                "value": 10
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "allyOnHitSlow",
-                "slowPct": 40,
-                "ms": 2000,
-                "windowMs": 5000
+                "value": 8,
+                "element": "frost"
               }
             ]
           },
@@ -1016,8 +976,8 @@
           "perRank": {
             "modifiers": [
               {
-                "stat": "spellVampPct",
-                "value": 3
+                "stat": "lifestealPct",
+                "value": 2
               }
             ]
           },
@@ -1035,28 +995,23 @@
               {
                 "stat": "flatDamageReduction",
                 "value": 2
-              },
-              {
-                "stat": "allyFlatReduction",
-                "value": 0.5
               }
             ]
           },
           "requires": []
         },
         {
-          "id": "spirit_caller",
-          "name": "Spirit Caller",
+          "id": "grave_gift",
+          "name": "Grave Gift",
           "icon": "star",
           "station": 2,
           "maxRank": 1,
-          "description": "Something answers that is not a body.",
+          "description": "A little more of you to spend.",
           "perRank": {
-            "modifiers": [],
-            "abilities": [
+            "modifiers": [
               {
-                "kind": "risenWraith",
-                "count": 1
+                "stat": "maxHp",
+                "value": 4
               }
             ]
           },
@@ -1074,14 +1029,6 @@
               {
                 "stat": "cooldownPct",
                 "value": 5
-              },
-              {
-                "stat": "allyAttackSpeedPct",
-                "value": 10
-              },
-              {
-                "stat": "allyLifeStealPct",
-                "value": 5
               }
             ]
           },
@@ -1094,14 +1041,12 @@
           "icon": "droplet",
           "station": 3,
           "maxRank": 1,
-          "description": "Every blow the choir lands feeds you.",
+          "description": "The fast song drinks deeper.",
           "perRank": {
-            "modifiers": [],
-            "abilities": [
+            "modifiers": [
               {
-                "kind": "spellVampOnAllyHit",
-                "pct": 5,
-                "ms": 2000
+                "stat": "lifestealPct",
+                "value": 4
               }
             ]
           },
@@ -1116,49 +1061,14 @@
           "maxRank": 2,
           "description": "Keep time and the choir keeps up.",
           "perRank": {
-            "modifiers": [],
-            "abilities": [
+            "modifiers": [
               {
-                "kind": "chorusSpeed",
-                "pctPerAlly": 4
+                "stat": "attackSpeedPct",
+                "value": 4
               }
             ]
           },
           "requires": []
-        },
-        {
-          "id": "gravecall",
-          "name": "Gravecall",
-          "icon": "shield",
-          "station": 3,
-          "maxRank": 1,
-          "description": "The ground answers when you call.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 6
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "risenZombie",
-                "count": 1
-              },
-              {
-                "kind": "zombieRevive",
-                "kills": 50,
-                "allyKillsCount": 2,
-                "reductionPerRank": 0
-              }
-            ]
-          },
-          "requires": [
-            {
-              "node": "ossuary",
-              "minRank": 2
-            }
-          ]
         },
         {
           "id": "necrotic_bloom",
@@ -1171,20 +1081,36 @@
             "modifiers": [
               {
                 "stat": "elementDamagePct",
-                "element": "frost",
-                "value": 8
-              }
-            ],
-            "abilities": [
-              {
-                "kind": "frostShadowRider",
-                "pct": 50
+                "value": 8,
+                "element": "frost"
               }
             ]
           },
           "requires": [
             {
               "node": "cold_hands",
+              "minRank": 2
+            }
+          ]
+        },
+        {
+          "id": "gravecall",
+          "name": "Gravecall",
+          "icon": "shield",
+          "station": 4,
+          "maxRank": 1,
+          "description": "The ground answers when you call.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 6
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "ossuary",
               "minRank": 2
             }
           ]
@@ -1201,14 +1127,6 @@
               {
                 "stat": "flatDamageReduction",
                 "value": 1
-              },
-              {
-                "stat": "allyArmour",
-                "value": 5
-              },
-              {
-                "stat": "allyMaxHpPct",
-                "value": 5
               }
             ]
           },
@@ -1227,23 +1145,12 @@
                 "stat": "maxHp",
                 "value": 10
               }
-            ],
-            "abilities": [
-              {
-                "kind": "risenWraith",
-                "count": 1,
-                "lifeStealPct": 5
-              },
-              {
-                "kind": "allyDamageHeal",
-                "healPct": 30
-              }
             ]
           },
           "requires": [
             {
-              "node": "spirit_caller",
-              "minRank": 1
+              "node": "bone_armour",
+              "minRank": 2
             }
           ]
         },
@@ -1252,41 +1159,22 @@
           "name": "Rite of Bones",
           "icon": "sparkles",
           "station": 4,
-          "maxRank": 3,
+          "maxRank": 2,
           "description": "Old rites sharpen new hands.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "damagePct",
                 "value": 5
-              },
-              {
-                "stat": "allyDamagePct",
-                "value": 5
               }
             ]
           },
-          "requires": []
-        },
-        {
-          "id": "grave_pact",
-          "name": "Grave Pact",
-          "icon": "shield",
-          "station": 4,
-          "maxRank": 1,
-          "description": "The choir collects what it is owed.",
-          "perRank": {
-            "modifiers": [],
-            "abilities": [
-              {
-                "kind": "gravePact",
-                "healPct": 20,
-                "ms": 4000,
-                "damageTakenMult": 0.5
-              }
-            ]
-          },
-          "requires": []
+          "requires": [
+            {
+              "node": "grave_touch",
+              "minRank": 2
+            }
+          ]
         },
         {
           "id": "the_choir",
@@ -1303,20 +1191,8 @@
               },
               {
                 "stat": "elementDamagePct",
-                "element": "frost",
-                "value": 20
-              },
-              {
-                "stat": "attackSpeedPct",
-                "value": 20
-              },
-              {
-                "stat": "allyAttackSpeedPct",
-                "value": 20
-              },
-              {
-                "stat": "allyFrostRiderPct",
-                "value": 20
+                "value": 8,
+                "element": "frost"
               }
             ]
           },
@@ -1331,13 +1207,14 @@
           "maxRank": 1,
           "description": "The choir does not let you stop.",
           "perRank": {
-            "abilities": [
+            "modifiers": [
               {
-                "kind": "deathlessShadowform",
-                "durationMs": 50000,
-                "spellDamagePct": 20,
-                "shadowDamagePct": 100,
-                "boltPowerPct": 100
+                "stat": "flatDamageReduction",
+                "value": 2
+              },
+              {
+                "stat": "maxHp",
+                "value": 8
               }
             ]
           },
@@ -1354,16 +1231,12 @@
           "perRank": {
             "modifiers": [
               {
-                "stat": "spellVampPct",
+                "stat": "lifestealPct",
                 "value": 2
-              }
-            ],
-            "abilities": [
+              },
               {
-                "kind": "zombieRevive",
-                "kills": 50,
-                "allyKillsCount": 2,
-                "reductionPerRank": 5
+                "stat": "armour",
+                "value": 2
               }
             ]
           },
@@ -2818,7 +2691,7 @@
             "procs": [
               {
                 "kind": "dot",
-                "damageType": "fire",
+                "flavor": "fire",
                 "chancePct": 15,
                 "dps": 3,
                 "ms": 2000
@@ -2963,7 +2836,7 @@
         {
           "modifiers": [
             {
-              "stat": "spellVampPct",
+              "stat": "lifestealPct",
               "value": 3
             },
             {
@@ -3453,7 +3326,7 @@
         {
           "modifiers": [
             {
-              "stat": "spellVampPct",
+              "stat": "lifestealPct",
               "value": 4
             }
           ]

@@ -43,7 +43,7 @@ export function fireTurretShot(
     rangePx * 1.15,
     host.nextId(),
     arrow ? PVFX_TEXTURE.arrowFlight : key,
-    "impact",
+    "physical",
   );
   p.sourceStructureId = uid;
   if (shot.hits > 1) {

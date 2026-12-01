@@ -361,27 +361,14 @@ export class DgKit {
       visible: true,
       set: (o) => {
         if (o.style) box.paint(paintBox(o.style));
-        if (o.x !== undefined || o.w !== undefined) {
-          box.move(o.x ?? box.x, box.y, o.w ?? box.w, box.h);
-          btn.tap.move(box.x, box.y, box.w, box.h);
-        }
+        moveButton(box, btn, o);
         if (o.label !== undefined) text.setText(o.label);
         if (o.icon !== undefined) curIcon = o.icon;
         if (curIcon) this.setIcon(iconImg, curIcon, 20);
         if (o.enabled !== undefined) btn.enabled = o.enabled;
         if (o.visible !== undefined) btn.visible = o.visible;
-        // Icon sits left of the label; together they are centred.
-        const lw = text.width || 0;
-        const iw = curIcon && iconImg ? 28 : 0;
-        const cx = box.x + box.w / 2;
-        text.setPosition(cx + iw / 2, box.y + box.h / 2);
-        iconImg?.setPosition(cx - lw / 2 - iw / 2 + 4, box.y + box.h / 2);
-        const alpha = btn.enabled ? 1 : 0.4;
-        for (const go of [box.g, text, iconImg]) {
-          go?.setVisible(btn.visible).setAlpha(alpha);
-        }
-        iconImg?.setVisible(btn.visible && !!curIcon);
-        btn.tap.setEnabled(btn.visible && btn.enabled);
+        layoutButtonContent(box, text, iconImg, curIcon);
+        paintButtonVisibility(box, text, iconImg, btn, !!curIcon);
       },
     };
     btn.set({});
@@ -576,9 +563,11 @@ export class DgKit {
     });
     this.drawEmblem(58, 60, emblem);
     const titleText = this.text(96, 28, title, { size: 32, title: true });
+    // Secondary rather than muted: the line sits on the dark header card and
+    // was reading as barely-there at 13px.
     const subtitle = this.text(97, 72, "", {
       size: 13,
-      color: DG_THEME.textMuted,
+      color: DG_THEME.textSecondary,
     });
     const gold = opts.pill === false ? this.noGold() : this.goldPill();
     this.closeButton(492, 60);
@@ -675,7 +664,8 @@ export class DgKit {
             p.box.g.fillStyle(hexToInt(DG_THEME.accentGoldBright), 1);
             p.box.g.fillRect(p.x, 156, w, 2);
           }
-          p.label.setColor(
+          setTextColor(
+            p.label,
             on ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
           );
           p.icon?.setAlpha(on ? 1 : 0.55);
@@ -763,11 +753,46 @@ export class DgKit {
  * `color` (the item's rarity colour; `on` false clears it). Pixel text
  * shadow, so it works in every renderer.
  */
+type PaintedText = { color?: string; fontStyle?: string; glow?: string };
+
+/**
+ * What the helpers below last wrote to each Text. `setColor`, `setFontStyle`
+ * and `setShadow` each re-render the text's canvas — a full measureText plus a
+ * texture upload — even when the value is unchanged, and a warm panel repaint
+ * walks every label it painted on the way out. Remembering the last value
+ * makes repainting unchanged content free.
+ */
+const paintedText = new WeakMap<Phaser.GameObjects.Text, PaintedText>();
+
+/** Recolour a Text, skipping the canvas re-render when it is already that colour. */
+export function setTextColor(t: Phaser.GameObjects.Text, color: string): void {
+  const painted = paintedText.get(t) ?? {};
+  if (painted.color === color) return;
+  paintedText.set(t, { ...painted, color });
+  t.setColor(color);
+}
+
+/** Re-weight a Text, skipping the re-render when the weight already matches. */
+export function setTextFontStyle(
+  t: Phaser.GameObjects.Text,
+  fontStyle: string,
+): void {
+  const painted = paintedText.get(t) ?? {};
+  if (painted.fontStyle === fontStyle) return;
+  paintedText.set(t, { ...painted, fontStyle });
+  t.setFontStyle(fontStyle);
+}
+
+/** Glow a Text, skipping the re-render when the glow already matches. */
 export function setTextGlow(
   t: Phaser.GameObjects.Text,
   color: string,
   on: boolean,
 ): void {
+  const glow = on ? color : "";
+  const painted = paintedText.get(t) ?? {};
+  if (painted.glow === glow) return;
+  paintedText.set(t, { ...painted, glow });
   if (on) {
     t.setShadow(0, 0, color, 10, false, true);
   } else {
@@ -835,10 +860,9 @@ export function layoutRuns(
       t.setVisible(false);
       continue;
     }
-    t.setPosition(px, y)
-      .setColor(part.color ?? baseColor)
-      .setFontStyle(part.bold ? "bold" : "normal")
-      .setVisible(true);
+    t.setPosition(px, y).setVisible(true);
+    setTextColor(t, part.color ?? baseColor);
+    setTextFontStyle(t, part.bold ? "bold" : "normal");
     fitText(t, part.text, right - px);
     px += t.width || 0;
     // A trimmed run ends in "…", so nothing after it can fit either.
@@ -851,6 +875,74 @@ export function layoutRuns(
     if (/^[\s·]+$/.test(t.text)) t.setVisible(false);
     break;
   }
+}
+
+type ButtonSetOpts = Parameters<Button["set"]>[0];
+
+/** Move the button box (and its tap zone) when `set` changes x / w. */
+function moveButton(box: Box, btn: Button, o: ButtonSetOpts): void {
+  if (o.x === undefined && o.w === undefined) return;
+  box.move(o.x ?? box.x, box.y, o.w ?? box.w, box.h);
+  btn.tap.move(box.x, box.y, box.w, box.h);
+}
+
+/** Icon sits left of the label; together they are centred. */
+function layoutButtonContent(
+  box: Box,
+  text: Phaser.GameObjects.Text,
+  iconImg: Phaser.GameObjects.Image | null,
+  icon: UiIconName | null,
+): void {
+  const labelW = text.width || 0;
+  const iconW = icon && iconImg ? 28 : 0;
+  const cx = box.x + box.w / 2;
+  text.setPosition(cx + iconW / 2, box.y + box.h / 2);
+  iconImg?.setPosition(cx - labelW / 2 - iconW / 2 + 4, box.y + box.h / 2);
+}
+
+/** Visibility / pressability pass for the box, label and icon. */
+function paintButtonVisibility(
+  box: Box,
+  text: Phaser.GameObjects.Text,
+  iconImg: Phaser.GameObjects.Image | null,
+  btn: Button,
+  hasIcon: boolean,
+): void {
+  const alpha = btn.enabled ? 1 : 0.4;
+  box.g.setVisible(btn.visible).setAlpha(alpha);
+  text.setVisible(btn.visible).setAlpha(alpha);
+  iconImg?.setVisible(btn.visible && hasIcon).setAlpha(alpha);
+  btn.tap.setEnabled(btn.visible && btn.enabled);
+}
+
+/**
+ * Set `str` and, when it is too wide, shrink the font a pixel at a time down to
+ * `minPx` so the whole line still reads (long header subtitles). Falls back to
+ * `fitText`'s ellipsis only if it cannot fit even at `minPx`.
+ */
+export function fitTextShrinking(
+  t: Phaser.GameObjects.Text,
+  str: string,
+  maxW: number,
+  minPx = 10,
+): void {
+  const startPx = Number.parseFloat(String(t.style.fontSize)) || 13;
+  let px = startPx;
+  t.setFontSize(px);
+  t.setText(str);
+  while (px > minPx && (t.width || 0) > maxW) {
+    px -= 1;
+    t.setFontSize(px);
+  }
+  if ((t.width || 0) > maxW) fitText(t, str, maxW);
+}
+
+/**
+ * Gold pill value: shrinks so a big purse ("99999g") stays inside the pill
+ * instead of spilling over its right edge and the close button.
+ */
+export function fitGoldText(t: Phaser.GameObjects.Text, str: string): void {
+  fitTextShrinking(t, str, 62, 12);
 }
 
 /** Trim `str` with "…" until the text fits `maxW` (no-op when width is unknown). */

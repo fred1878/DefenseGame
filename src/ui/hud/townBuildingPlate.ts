@@ -36,18 +36,51 @@ export type TownPlate = {
 
 const NAME_PX = 15;
 const ROW_PX = 12;
+/**
+ * The frame's top border is 20 px deep, so the box is drawn that much taller
+ * above its anchor: the name sits inside the dark body instead of on the gold
+ * band, and growing upward keeps the plate's bottom (and its tap area) clear of
+ * the town HUD below.
+ */
 const PLATE_H = 44;
 const LOCKED_H = 38;
+/** Extra plate height drawn above the anchor, over the building's base. */
+const PLATE_GROW = 20;
+/**
+ * Crest centre above the anchor (its box is 40 x 20). The frame's top slice is 10 source px
+ * at the plate's 2x scale and its first 6 rows are transparent, so the visible gold band
+ * starts 12 px below the frame's top edge. The crest's bottom edge sinks 11 px, past the
+ * band's middle, so its base is buried in the plate and reads as attached to it instead of
+ * floating over the building behind it.
+ */
+const CREST_Y = -PLATE_GROW + 12 - 10 + 11;
+/** Plate face colours from the frame art: 1 source px of inner border / body at 2x. */
+const INNER_BORDER_RGB = 0x00032d;
+const INNER_FILL_RGB = 0x15202f;
 const PAD_X = 14;
 const EDGE = 6;
 const BADGE_R = 11;
+/** Name/row tops inside the dark body (the frame starts at -PLATE_GROW). */
+const NAME_Y = 1;
+const ROW_OFFSET = 21;
+const LOCKED_NAME_Y = 5;
+const LOCKED_ROW_Y = 21;
+
+/**
+ * The frame's first body row is a scalloped ribbon in the source art and the row under it
+ * carries its shadow: the nine-slice stretches each of those 2 source rows to 4 screen px
+ * (the body scales 9 source rows to 36 px), smearing them into uneven gold and dark patches
+ * across the top. Overpaint both rows with the plate's own border and fill so the inner
+ * border reads the same on all four sides.
+ */
+const INNER_TOP_DEPTH = 8;
 
 const COLOR = {
-  name: "#F2C75C",
-  lv: "#F4ECDC",
-  action: "#E8DCC0",
-  lockedName: "#B5AA9A",
-  lockedAction: "#9C9282",
+  name: "#FFD75E",
+  lv: "#FFF6E3",
+  action: "#F2E7CE",
+  lockedName: "#C6BCAB",
+  lockedAction: "#B3A896",
 } as const;
 
 function outlined(
@@ -126,7 +159,7 @@ export function createTownPlate(
   let frame: Phaser.GameObjects.NineSlice | null = null;
   let frameLocked: boolean | null = null;
   const crest = scene.add
-    .image(0, -14, uiPartKey("da-plate-crest-top"))
+    .image(0, CREST_Y, uiPartKey("da-plate-crest-top"))
     .setDisplaySize(40, 20);
   const name = scene.add.text(0, 6, "", outlined(scene, NAME_PX, COLOR.name));
   name.setOrigin(0.5, 0);
@@ -142,7 +175,8 @@ export function createTownPlate(
   const pips: Phaser.GameObjects.Image[] = [];
   const lock = scene.add.graphics();
   const badge = scene.add.graphics();
-  container.add([crest, name, lv, action, lock, badge]);
+  const innerTop = scene.add.graphics();
+  container.add([crest, name, lv, action, lock, badge, innerTop]);
 
   let current = info;
   let width = 0;
@@ -169,14 +203,33 @@ export function createTownPlate(
       1,
     );
     frameLocked = locked;
-    if (frame) container.addAt(frame, 0);
+    if (frame) {
+      container.addAt(frame, 0);
+      // Overpaint stays above the frame and below the text.
+      container.moveTo(innerTop, 1);
+    }
+  };
+
+  /**
+   * The frame's first body row is a scalloped ribbon in the source art, and a nine-slice
+   * stretches it into uneven gold and dark patches across the top. Overpaint that row (and
+   * the shadowed one under it) with the plate's own border and body colours so the inner
+   * border reads the same on all four sides. Locked plates use a plain frame: nothing to do.
+   */
+  const paintInnerTop = (locked: boolean): void => {
+    innerTop.clear();
+    if (locked || !frame) return;
+    innerTop.fillStyle(INNER_BORDER_RGB, 1);
+    innerTop.fillRect(-width / 2 + 2, 0, width - 4, 2);
+    innerTop.fillStyle(INNER_FILL_RGB, 1);
+    innerTop.fillRect(-width / 2 + 4, 2, width - 8, INNER_TOP_DEPTH - 2);
   };
 
   /** Pips, padlock, "Lv x/y" and the action, centred on a row `rowW` wide. */
   const layoutRow = (locked: boolean, rowW: number, lvW: number): void => {
     const max = current.maxLevel ?? 0;
     const ps = pipSize(max);
-    const rowY = locked ? 21 : 25;
+    const rowY = locked ? LOCKED_ROW_Y : NAME_Y + ROW_OFFSET;
     let cx = -rowW / 2;
     drawLockIcon(lock, locked, cx, rowY);
     if (locked) cx += 16;
@@ -192,13 +245,15 @@ export function createTownPlate(
   /** Upgrade badge, horizontal clamp inside the canvas and the tap area. */
   const layoutEdges = (locked: boolean): void => {
     const showBadge = current.upgradeReady === true && !locked;
-    drawUpgradeBadge(badge, showBadge, width / 2 + BADGE_R - 2, -3);
+    const plateTop = locked ? 0 : -PLATE_GROW;
+    drawUpgradeBadge(badge, showBadge, width / 2 + BADGE_R - 2, plateTop - 3);
     const extra = showBadge ? BADGE_R * 2 : 0;
     const minX = width / 2 + EDGE;
     const maxX = GAME.width - width / 2 - EDGE - extra;
     container.setX(Math.min(Math.max(anchorX, minX), maxX));
+    const top = plateTop - 16;
     const hit = container.input?.hitArea as Phaser.Geom.Rectangle | undefined;
-    hit?.setTo?.(-width / 2, -16, width, height + 16);
+    hit?.setTo?.(-width / 2, top, width, height - top);
   };
 
   const layout = (): void => {
@@ -212,8 +267,13 @@ export function createTownPlate(
     width = Math.max(name.width, rowW) + PAD_X * 2;
     ensureFrame(locked);
     const frameId = locked ? "townPlateLocked" : "townPlate";
-    if (frame) layoutUiFrame(frame, frameId, -width / 2, 0, width, height);
-    name.setPosition(0, locked ? 5 : 7);
+    const frameY = locked ? 0 : -PLATE_GROW;
+    const frameH = height + (locked ? 0 : PLATE_GROW);
+    if (frame) layoutUiFrame(frame, frameId, -width / 2, frameY, width, frameH);
+    paintInnerTop(locked);
+    // Inside the frame's dark body: over the gold band the name read as cut
+    // where the border crossed the glyphs.
+    name.setPosition(0, locked ? LOCKED_NAME_Y : NAME_Y);
     layoutRow(locked, rowW, lvW);
     layoutEdges(locked);
     applyVisibility();
@@ -261,8 +321,9 @@ export function createTownPlate(
       layout();
     },
     makeTappable: (onTap: () => void) => {
+      const top = (current.locked === true ? 0 : -PLATE_GROW) - 16;
       container.setInteractive(
-        new Phaser.Geom.Rectangle(-width / 2, -16, width, height + 16),
+        new Phaser.Geom.Rectangle(-width / 2, top, width, height - top),
         Phaser.Geom.Rectangle.Contains,
       );
       bindContainerPress(scene, container, onTap);

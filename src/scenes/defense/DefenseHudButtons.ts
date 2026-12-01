@@ -15,8 +15,6 @@ import {
   type TouchButtonHandle,
 } from "../../ui/touch/touchButton";
 import { frameTouchButton, hasUiPart } from "../../ui/layout/uiFrame";
-import { ACTIVE_ABILITY_BUTTON_SIZE } from "../../ui/hud/ActiveAbilityButton";
-import { ALLY_REVIVE_BUTTON_SIZE } from "../../ui/hud/AllyReviveButton";
 
 type HudDebugWindow = typeof window & {
   __HUD_DEBUG__?: Record<string, unknown>;
@@ -39,61 +37,12 @@ export function publishHudDebug(
   if (w.__HUD_DEBUG__) Object.assign(w.__HUD_DEBUG__, fields);
 }
 
-/** Design px: first action-row button, the step between buttons, a wrap row. */
-const ACTION_ROW_START_X_PX = 8 + 44;
-const ACTION_ROW_STEP_PX = 96;
-const ACTION_ROW_WRAP_STEP_PX = 44;
-/** Gap kept between the last wrapped button and the pinned revive button. */
-const ACTION_ROW_REVIVE_GAP_PX = 8;
-/** Inset of the pinned revive button from the safe-area right edge. */
-const ACTION_ROW_REVIVE_MARGIN_PX = 8;
-/** Widest button the row has to fit (`ActiveAbilityButton`, `AllyReviveButton`). */
-const ACTION_BUTTON_WIDTH_PX = Math.max(
-  ACTIVE_ABILITY_BUTTON_SIZE.widthPx,
-  ALLY_REVIVE_BUTTON_SIZE.widthPx,
-);
-
-/** Centre x of Gravecall's RAISE button: pinned to the play area's right edge. */
-export function defenseReviveButtonX(
-  scene: Phaser.Scene,
-  safe: SafeInsets,
-): number {
-  return (
-    scene.scale.width -
-    safe.right -
-    scaleUiX(ACTION_ROW_REVIVE_MARGIN_PX) -
-    scaleUiX(ALLY_REVIVE_BUTTON_SIZE.widthPx) / 2
-  );
-}
-
 /**
- * Centre of one button in the bottom action row. Slot 2 is the first gear
- * active; slots are left-packed in 96-px steps and wrap upward a row before a
- * button would run under the pinned revive button, so every tap target stays
- * on screen however many actives the gear grants.
+ * Center x of one button in the bottom-left action row (potion, bomb, then
+ * a gear active ability), so HUD pieces can share the spacing.
  */
-export function defenseActionRowPosition(
-  scene: Phaser.Scene,
-  safe: SafeInsets,
-  slot: number,
-  baseY: number,
-): { x: number; y: number } {
-  const half = scaleUiX(ACTION_BUTTON_WIDTH_PX) / 2;
-  const startX = safe.left + scaleUiX(ACTION_ROW_START_X_PX);
-  const step = scaleUiX(ACTION_ROW_STEP_PX);
-  const rightLimit =
-    defenseReviveButtonX(scene, safe) -
-    half -
-    scaleUiX(ACTION_ROW_REVIVE_GAP_PX);
-  const perRow = Math.max(
-    1,
-    Math.floor((rightLimit - startX - half) / step) + 1,
-  );
-  const index = Math.max(0, slot - 2);
-  return {
-    x: startX + step * (index % perRow),
-    y: baseY - Math.floor(index / perRow) * scaleUiX(ACTION_ROW_WRAP_STEP_PX),
-  };
+export function defenseActionRowX(safe: SafeInsets, slot = 0): number {
+  return safe.left + scaleUiX(8 + 44) + scaleUiX(96) * slot;
 }
 
 /** Round potion / bomb button (gold oval frame) in logical px. */

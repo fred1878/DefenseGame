@@ -1,10 +1,4 @@
 import type Phaser from "phaser";
-import { PALETTE_CSS } from "../../ui/theme/uiPalette";
-import { isNativeApp } from "../../appUpdate/isNativeApp";
-import {
-  formatUpdateStatus,
-  type UpdateStatus,
-} from "../../appUpdate/checkForUpdate";
 import { getEmbeddedBuildId, townBuildIdLine } from "../../buildId";
 import { GAME } from "../../config";
 import type { DataStore } from "../../core/data/DataStore";
@@ -30,7 +24,6 @@ import {
   townStatusWrapWidth,
   townTalentsButtonPosition,
   townTitleY,
-  townUpdateButtonPosition,
 } from "../../ui/layout/screenLayout";
 import { uiTextStyle } from "../../ui/layout/uiTextStyle";
 import { addUiFrame } from "../../ui/layout/uiFrame";
@@ -257,12 +250,11 @@ export type TownHeaderButtons = {
   gearButton: TouchButton;
   talentsButton: TouchButton;
   fullscreenButton: TouchButton;
-  updateButton?: TouchButton;
   /** Show (or hide) the unspent-vigil badge on the Talents button. */
   setTalentVigils: (n: number) => void;
 };
 
-/** Debug cog, Talents / Gear menu buttons, fullscreen icon (+ native update icon). */
+/** Debug cog, Talents / Gear menu buttons, fullscreen icon. */
 export function createTownHeaderButtons(
   scene: Phaser.Scene,
   handlers: {
@@ -343,66 +335,13 @@ export function createTownHeaderButtons(
     dim: !fullscreenAvailable(scene.scale),
   });
 
-  const nativeButtons = isNativeApp() ? createTownUpdateButton(scene) : {};
-
   return {
     debugButton,
     gearButton,
     talentsButton,
     fullscreenButton,
     setTalentVigils,
-    ...nativeButtons,
   };
-}
-
-/** Native-only update icon left of fullscreen; its status text sits under the top bar. */
-function createTownUpdateButton(scene: Phaser.Scene): {
-  updateButton: TouchButton;
-} {
-  const pos = townUpdateButtonPosition();
-  const statusText = scene.add
-    .text(
-      townPursePosition().x + TOWN_PURSE.width,
-      TOWN_TOP_BAR_H + 4,
-      "",
-      uiTextStyle(scene, {
-        fontSize: "12px",
-        color: PALETTE_CSS.blue300,
-        align: "right",
-        stroke: "#0b0908",
-        strokeThickness: 3,
-        wordWrap: { width: 240 },
-      }),
-    )
-    .setOrigin(1, 0)
-    .setDepth(200);
-
-  let inFlight = false;
-  const setStatus = (status: UpdateStatus): void => {
-    statusText.setText(formatUpdateStatus(status));
-  };
-
-  const updateButton = createTownIconButton(scene, {
-    pos,
-    size: TOWN_HEADER_ICON,
-    icon: "dg-update",
-    onTap: () => {
-      if (inFlight) return;
-      inFlight = true;
-      void import("../../appUpdate/runCheckForUpdate")
-        .then(({ runCheckForUpdate }) => runCheckForUpdate(setStatus))
-        .catch((err: unknown) => {
-          const message =
-            err instanceof Error ? err.message : "Update check failed";
-          setStatus({ kind: "error", message });
-        })
-        .finally(() => {
-          inFlight = false;
-        });
-    },
-  });
-
-  return { updateButton };
 }
 
 /** Status block text: wall and build id lines (night is on its plate, gold in the purse). */

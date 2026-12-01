@@ -1,6 +1,12 @@
 # Testing — DefenseGame
 
+## Low-resource / agent setup
+
+Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-coverage`** once, then `npm test`, `npm run test:coverage` or `npm run perf`. Never run `npm ci`, `npm install`, or `npm install --no-save typescript @biomejs/biome` after setup. Playwright needs the full toolchain (`DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`, big machines only); coverage is lean-addable with `--with-coverage` (extras persist on a re-run; `rm -rf node_modules` and set up again to drop one). GitHub Actions jobs run `npm ci --include=dev` (`.npmrc` sets `omit=dev`, so a plain `npm ci` would skip Playwright, webpack, knip and coverage).
+
 ## Layers
+
+**CI's gate is `npm run test:coverage`, not `npm test`.** The `verify` job runs `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` and `test:coverage`; `npm run verify` runs everything except `knip` and coverage. A local `npm test` can therefore be green while CI fails on a coverage floor: new `src/**` modules count toward the thresholds in `vitest.config.ts` even when no test imports them. Run `npm run test:coverage` before pushing anything that adds or changes `src/**` (lean tree: `npm run setup -- --with-tsc-biome --with-coverage`).
 
 | Command | What it runs |
 |---------|----------------|
@@ -8,20 +14,23 @@
 | `npm run lint` | `biome check`: lint + formatting; warnings fail too (`--error-on-warnings`) |
 | `npm run knip` | Unused files / exports / deps (config: `knip.json`). **CI only** — the `verify` job runs it; don't run it in agent sessions and it is not part of `npm run verify`. |
 | `npm run check:arch` | Runtime import cycles + folder layer rules in `src/` (`scripts/check-architecture.mjs`). Fails on new debt and on fixed debt still listed in `scripts/data/architecture-baseline.json`; refresh with `node scripts/check-architecture.mjs --update-baseline` after removing debt. The baseline has been **empty** since refactor phase P1 and `--update-baseline` can only remove entries, so any new cycle or layer violation fails the gate. |
+| `npm run check:complexity` | Complexity ratchet: functions at or above **20** per file may only go down (`scripts/check-complexity.mjs`, baseline `scripts/data/complexity-baseline.json`). Part of `verify` and CI |
+| `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **80%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
+| `npm run coverage:gaps` | Ranks uncovered branches by how many modules import the file that contains them (needs `coverage-final.json` from `test:coverage`). Pick the next test by weight instead of by whichever file a report lists first; `--limit N`, `--json` |
 | `npm run format` | Biome formatter; run it when `lint` reports formatting |
 | `npm run test` | Vitest unit + integration (`src/**/*.test.ts`, excluding the advisory economy-sim suite), plus real-Phaser scene tests (`src/**/*.scene.test.ts`, project `scenes`) |
 | `npm run test:sim` | The economy simulator's own suite (`src/sim/**/*.test.ts`, config `vitest.sim.config.ts`). **Advisory, never part of `verify`** — see below |
-| `npm run test:coverage` | Vitest with `@vitest/coverage-v8` (HTML under `coverage/`) |
+| `npm run test:coverage` | Vitest with `@vitest/coverage-v8` (HTML under `coverage/`). **This is CI's gate** — `npm test` and `npm run verify` do not run it |
 | `npm run build:e2e` | Production bundle with `VITE_E2E=true` (test hooks enabled) |
 | `npm run test:e2e` | Playwright browser suites (`e2e/`) |
 
-**The economy sim is not a gate, and it is opt-in.** `src/sim/**` tests describe the balance (win rates, what each strategy buys, how much gold a night is worth), so they live in `vitest.sim.config.ts` and run with `npm run test:sim`. A failed sim run means "the sim says the balance moved" — a warning to read, not a build to fix. `npm run verify` never runs it, and **no CI workflow runs it automatically** — the only runner is the hand-dispatched `sim.yml` (Actions → *Economy sim* → *Run workflow*), which exists because a full sweep can exhaust an agent container: run `test:sim` or any `sim:*` script only when the user explicitly asks for a sim run. Keep game-behaviour assertions that must never drift in the normal suite; keep anything that depends on the tuned numbers in the sim suite.
+**The economy sim is not a gate, and it is opt-in.** `src/sim/**` tests describe the balance (win rates, what each strategy buys, how much gold a night is worth), so they live in `vitest.sim.config.ts` and run with `npm run test:sim`. A failed sim run means "the sim says the balance moved" — a warning to read, not a build to fix. `npm run verify` never runs it, and **no CI workflow runs it automatically** — the only runner is the hand-dispatched `sim.yml` (Actions → *Simulation sweeps* → *Run workflow*), which exists because a full sweep can exhaust an agent container: run `test:sim` or any `sim:*` script only when the user explicitly asks for a sim run. Keep game-behaviour assertions that must never drift in the normal suite; keep anything that depends on the tuned numbers in the sim suite.
 
-The **`e2e`** job **needs `verify`** (they run sequentially, not in parallel). Each job still has its own `npm ci`. When e2e is skipped, the e2e job is a single skip step (still green).
+The **`e2e`** job **needs `verify`** (they run sequentially, not in parallel). Each job still has its own `npm ci --include=dev`. When e2e is skipped, the e2e job is a single skip step (still green).
 
 | Job | Steps |
 |-----|--------|
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `test:coverage`, then `build:app` (Vite build without a second `tsc`; production, or E2E build when `run_e2e`) |
+| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then `build:app` (Vite build without a second `tsc`; production, or E2E build when `run_e2e`) |
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
 | `e2e` | Starts after `verify`. When `run_e2e`: downloads the e2e `dist` artifact, Playwright (Chromium). Otherwise one skip step (job still green). |
 
@@ -33,6 +42,8 @@ The **`e2e`** job **needs `verify`** (they run sequentially, not in parallel). E
 | **Push to `main`** | Only if paths match **and** the commit is a **merge commit that resolved conflicts** (auto-merge tree ≠ landed tree, or `merge-tree` reports conflicts). Clean squash/merge → skipped on `main`. |
 
 Wall-clock time is roughly **verify + e2e** when e2e runs (e2e waits for verify); doc-only PRs are usually **`verify` only**.
+
+**Menu open cost.** `verify` also runs `npm run perf:menus:check`: the headless build benchmark with `MENU_BENCH_GATE=1`, which fails when a Town menu builds more `objects` / `texts` / `icons` than `scripts/data/menu-build-baseline.json` allows (see [MENU_PERF.md](./MENU_PERF.md)). It takes about a second and never reads the millisecond columns. What it cannot see — Phaser text shaping, GPU texture uploads, tap→frame — is measured by `scripts/perf/menu-audit.mjs`: `menu-performance.yml` on PRs that touch UI paths, and `.github/workflows/menu-perf-trend.yml` daily at DPR 3 (trend only, no gate, results in the job summary and a 30-day artifact).
 
 **Job failure:** a failure in `verify` skips a real e2e run (`e2e` needs `verify`). A failure leaves the workflow at conclusion **failure**, not self-cancelled. PR pushes use workflow **concurrency** (`cancel-in-progress`) to drop superseded runs on the same PR.
 
@@ -72,6 +83,15 @@ Save in e2e mode uses `localStorage` key **`defensegame-e2e-save`** (cleared in 
 DOM mirror for Playwright: hidden `[data-testid="start-night"]` button (e2e only).
 
 E2e runs use `game.loop.timeScale = 2` to shorten combat timings.
+
+### Run seed (`?seed=<number>`)
+
+Every gameplay roll (crits, procs, FX jitter, sound variation) draws from one
+seeded stream (`gameplayRandom()` in `src/core/rng.ts`), seeded at boot from
+`SaveGame.runSeed`. `?seed=1234` plays with that seed and writes it into the
+save, so a bug report that quotes the debug menu's **Run seed** can be replayed
+exactly. E2E's fixed-step driver re-seeds the same stream, so a replay and a
+`?seed=` session agree.
 
 ### Manual return path (`?manualReturn=1`)
 
@@ -184,7 +204,7 @@ CI runs **Chromium only** (`npm run test:e2e -- --project=chromium --shard=n/3` 
 1. `gotoE2E(page)` — waits for Town + `ready`.
 2. Prefer `api` over raw canvas coordinates.
 3. Wait on `__DEFENSEGAME_E2E__` fields, not fixed `sleep`.
-4. Assert behavior, layout, or asset hooks — not full-page pixels (the only exception is `visual-screens.spec.ts`, below).
+4. Assert behavior, layout, or asset hooks — not full-page pixels.
 
 ## Local workflow
 
@@ -229,7 +249,7 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 - Rendering uses Phaser's **Canvas** renderer, not WebGL: WebGL-only paths are
   not exercised and pixels will not match the game exactly.
 - Coverage: every scene file is counted (see "Coverage notes"); only
-  production entries, E2E-only adapters and Capacitor stubs are excluded.
+  production entries, E2E-only adapters are excluded.
 - Cameras: frames are update-only (`headlessStep`), but the harness runs each
   camera's `preRender()` so follow / scroll match a rendered frame and
   `worldPointToScreen` taps land where expected.
@@ -248,37 +268,28 @@ instead of `src/test/phaserStub.ts`, under **jsdom + `@napi-rs/canvas`**
 
 | Metric | Floor | Typical actual |
 |--------|------:|---------------:|
-| lines | 98% | ~98.4% (scene files counted via real-Phaser scene tests) |
-| statements | 97.5% | ~97.7% |
-| functions | 97.5% | ~98.1% |
-| branches | 93% | ~93.6% |
+| lines | 97.8% | ~98.1% (scene files counted via real-Phaser scene tests) |
+| statements | 97% | ~97.2% |
+| functions | 97.5% | ~97.7% |
+| branches | 92% | ~92.0% — the tight one: there is almost no headroom, and a lean tree (Phaser suites skipped) sits right on the floor |
 
-**Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), E2E-only defense adapters (`DefenseSceneE2E*`), and Capacitor update stubs. `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them. `TownSceneE2E`, `TownTouchDebug` and `DefenseTargeting` are covered (host-fake tests). Everything under `src/scenes/defense/*` (except E2E adapters) and `src/world/**` **is** included — test with `fakeScene` / pure helpers, or a `*.scene.test.ts` with real Phaser (see above). Playwright still covers full scene integration. Do not lower thresholds without team agreement (old baselines were 75 / 69).
+**Per-path floors** sit under the global four, where a wrong branch costs a player their save or their gold: `src/core/save/**` (99 lines / 93 branches), `src/core/economyPolicy.ts` (100 / 85), `src/combat/rules/**` (99 / 96), `src/gear/**` (98 / 93) and `src/core/data/DataStore.ts` (97 / 85). They sit at the measured level (1 Dec 2026), so those paths ratchet instead of hiding in the average.
 
-## Visual checks (screenshot baselines)
+**Excluded from coverage:** the economy simulator (`src/sim/**`, measured by its own advisory `npm run test:sim` run), production entries (`bootstrap.ts`, `gameMain.ts`), E2E-only defense adapters (`DefenseSceneE2E*`). `BootScene`, `TownScene`, `DefenseScene`, `DebugMenuScene`, `EndlessModeSetupScene`, `WavePlannerSetupScene` and the Phaser-heavy defense/town modules are counted, covered by `*.scene.test.ts`. Floors only go up: add tests rather than lowering them.
 
-`e2e/visual-screens.spec.ts` compares screens against PNG baselines in `e2e/visual-screens.spec.ts-snapshots/` (Chromium project only):
+CI's `verify` job writes those four numbers, their floors and any breach into the **job summary** (`scripts/coverage-job-summary.mjs`, run with `if: always()` right after the coverage step), so a red `test:coverage` is readable on the run page instead of a multi-megabyte log. The same script prints the table locally after `npm run test:coverage`; per-file numbers stay in the `vitest-coverage` artifact.
 
-| Screenshot | State |
-|---|---|
-| `town` | Town after boot, fresh save |
-| `endless-panel-scrolled` | Endless panel with the roster scrolled 130 px (rows cut off at both list edges, so a missing clip mask shows) |
-| `wave-planner` | Wave planner opened from the Plague Clinic |
-| `defense-night-won` | Defense after the night is won (no enemies, HUD + return button) |
-| `defense-night-lost` | Defense after the player dies (summary panel) |
-| `blacksmith` | Blacksmith shop (Moon Brazier), night 2, 140g, first card selected with compare |
-| `inventory` | Inventory (town Gear), night 4, two equipped items, bag item selected |
+### New-module floor (`npm run check:coverage`)
 
-Determinism (`e2e/helpers/visual.ts`): `Math.random` is a fixed-seed PRNG, Phaser's `requestAnimationFrame` loop is frozen before capture (e2e builds use `preserveDrawingBuffer`), and CSS animations are disabled. Fonts are pinned for this spec only: its browser gets `FONTCONFIG_FILE=e2e/fonts/fonts.conf`, which maps every family (the UI stack starts with `system-ui`) to the bundled DejaVu Sans, so text renders identically on any Linux machine. The e2e build id must be `e2e-local` (used by `npm run build:e2e` and CI) because the Town header prints it. Tolerance: per-pixel `threshold` 0.2 and at most 0.2% differing pixels; a roster-mask regression changes ~14%.
-
-Baselines were generated on CI's runner (ubuntu-24.04, software WebGL). If a change is intentional, regenerate and review the diff:
+Global floors are a budget, so a module added with almost no tests used to surface only as a small, unattributable dip in the totals. `scripts/check-coverage-baseline.mjs` fails on the file instead: every `src/**` module in `coverage/coverage-summary.json` must be listed in `scripts/data/coverage-baseline.json`, and a module that is missing from that list is new, so it must reach **80% lines**. The baseline is only the list of modules that already existed — it deliberately stores no percentages, because per-file coverage moves between runs on its own (files share workers with `isolate: false`, so a module's lines are attributed differently depending on which test file touched it first: the same file measured 100%, 94.3% and 98.1% in three consecutive local runs). A deliberately under-tested module is recorded rather than hidden — and `--update-baseline` prints every module it newly records below the floor (`newly recorded below the 80% floor (justify in review): …`), so a bypass is named in the baseline diff instead of entering quietly:
 
 ```bash
-npm run build:e2e
-npx playwright test e2e/visual-screens.spec.ts --project=chromium --update-snapshots
+npm run test:coverage                             # writes coverage/coverage-summary.json
+npm run check:coverage                            # the gate
+node scripts/check-coverage-baseline.mjs --update-baseline   # after adding a module (or accepting a low one)
 ```
 
-If your local renderer differs from CI, take the `actual` PNGs from the failed CI run's `playwright-report` artifact instead.
+Local and CI agree on the rule but not always on the numbers (a lean tree skips the real-Phaser suites), so keep parity in mind when a module is covered only by `*.scene.test.ts`. `TownSceneE2E`, `TownTouchDebug` and `DefenseTargeting` are covered (host-fake tests). Everything under `src/scenes/defense/*` (except E2E adapters) and `src/world/**` **is** included — test with `fakeScene` / pure helpers, or a `*.scene.test.ts` with real Phaser (see above). Playwright still covers full scene integration. Do not lower thresholds without team agreement (old baselines were 75 / 69).
 
 ## Defense enemy-loop safety net
 
@@ -300,6 +311,15 @@ Baseline on the agent box (2026-11-27, Node 24; noisy, medians of 5 × 120 frame
 
 At 60+ enemies the cost is dominated by A* replans with peer agents (`pathfinding/astar.ts`), not allocation. The rewrite keeps `findPath` results identical (heap order is stable by insertion for equal `f`, and the peer-exclusion mask reproduces `cellBlocked`'s peer test cell for cell): a single path in a crowd of 120 peers went from ~45 ms to ~2 ms. Re-record the table when changing pathfinding, peers or the nav grid.
 
+CI never times anything (wall-clock on a shared runner is noise). Instead
+`src/scenes/defense/defensePathBudget.test.ts` runs in the normal suite and
+asserts the **deterministic** counters in `src/pathfinding/pathStats.ts` —
+`findPath` calls, heap expansions and exhausted searches per frame at 60
+enemies, plus expansions per search. They are identical on every runner and
+only move when the algorithm's work changes, so a regression back to the
+pre-rewrite crowd path (~20× more expansions) fails the build. The ceilings sit
+at roughly 4× the recorded values to leave room for tuning in `public/data`.
+
 ### Defense UI frame
 
 Same opt-in `npm run perf`, real Phaser scene graph under the headless renderer, median of 5 × 120 frames on the agent box (2026-11-28, Node 24):
@@ -320,7 +340,22 @@ The last row of the table above is the enemy tick only. One shared `PlayerAggroP
 ## Complexity gate
 
 Biome's `noExcessiveCognitiveComplexity` runs as an error with a cap of
-**25** per function. Nineteen legacy files (listed in the `overrides` block of
-`biome.json`) are held at the current worst score (84, `tickDefenseEnemies`);
-remove a file from that list once its functions are under 25. Never add new
-files to it.
+**25** per function, with no exceptions: every function in the repo is under
+it. If one grows past 25, split it rather than adding a `biome.json` override.
+
+Under that hard cap sits a ratchet (`npm run check:complexity`, also in
+`verify` and CI). Every function at or above **20** is recorded per file in
+`scripts/data/complexity-baseline.json`; a file's count and its highest
+complexity may only go **down**. Growing either fails with the file and the
+numbers; shrinking either also fails, so the improvement is locked in instead
+of eroding:
+
+```bash
+npm run check:complexity                 # compare with the baseline
+node scripts/check-complexity.mjs --update-baseline   # after a refactor
+```
+
+The check runs Biome once over `src`, `e2e` and `scripts` (about 2 s) with a
+temporary config that reports everything at or above 20. It has no per-file
+exceptions: split a function, or record the deliberate new one in the baseline
+so the review sees it.

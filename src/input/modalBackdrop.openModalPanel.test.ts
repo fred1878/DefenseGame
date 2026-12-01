@@ -11,6 +11,7 @@ import { occludeBelow, openModalPanel } from "./modalBackdrop";
 function fakeScene() {
   const root = {
     active: true,
+    visible: true,
     depth: 0,
     children: [] as unknown[],
     setDepth(d: number) {
@@ -18,6 +19,14 @@ function fakeScene() {
       return this;
     },
     setScrollFactor() {
+      return this;
+    },
+    setVisible(v: boolean) {
+      this.visible = v;
+      return this;
+    },
+    setActive(v: boolean) {
+      this.active = v;
       return this;
     },
     add(o: unknown) {
@@ -145,5 +154,65 @@ describe("occludeBelow", () => {
     o.cameraFilter = 8;
     undo();
     expect(o.cameraFilter).toBe(8);
+  });
+});
+
+describe("suspend / resume", () => {
+  const token = { id: "test-modal" } as never;
+  const pushes = () =>
+    (pushInputModality as unknown as { mock: { calls: unknown[][] } }).mock
+      .calls.length;
+  const pops = () =>
+    (popInputModality as unknown as { mock: { calls: unknown[][] } }).mock.calls
+      .length;
+
+  it("hides the panel, drops the lease and the world, then brings both back", () => {
+    const { scene, root } = fakeScene();
+    const world = { depth: 0, cameraFilter: 0 };
+    scene.children.list.push(world, root);
+    const modal = openModalPanel(scene as never, {
+      token,
+      occludesWorld: true,
+    });
+    const pushed = pushes();
+    const popped = pops();
+    expect(world.cameraFilter).toBe(5);
+
+    modal.suspend();
+    expect(modal.suspended).toBe(true);
+    expect(root.visible).toBe(false);
+    expect(root.active).toBe(false);
+    expect(pops()).toBe(popped + 1);
+    expect(world.cameraFilter).toBe(0);
+
+    modal.resume();
+    expect(modal.suspended).toBe(false);
+    expect(root.visible).toBe(true);
+    expect(root.active).toBe(true);
+    expect(pushes()).toBe(pushed + 1);
+    // occluded again, and closing still restores it
+    expect(world.cameraFilter).toBe(5);
+    modal.close();
+    expect(world.cameraFilter).toBe(0);
+    expect(root.destroy).toHaveBeenCalledTimes(1);
+  });
+
+  it("tolerates repeated suspend/resume and never resumes after close", () => {
+    const { scene, root } = fakeScene();
+    const modal = openModalPanel(scene as never, { token });
+    const pushed = pushes();
+    const popped = pops();
+
+    modal.suspend();
+    modal.suspend();
+    expect(pops()).toBe(popped + 1);
+    modal.resume();
+    modal.resume();
+    expect(pushes()).toBe(pushed + 1);
+
+    modal.close();
+    modal.resume();
+    expect(pushes()).toBe(pushed + 1);
+    expect(root.active).toBe(false);
   });
 });

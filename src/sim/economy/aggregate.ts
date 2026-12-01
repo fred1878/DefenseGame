@@ -7,7 +7,7 @@ import {
   type NightRecord,
   type RarityCounts,
   type RunResult,
-  type StrategyId,
+  type AnyStrategyId,
 } from "./simulate";
 
 export type Percentiles = { p10: number; p50: number; p90: number };
@@ -108,7 +108,7 @@ export type NightAggregate = {
 };
 
 export type StrategySummary = {
-  strategy: StrategyId;
+  strategy: AnyStrategyId;
   runs: number;
   finishedPct: number;
   nightsPlayed: Percentiles;
@@ -172,121 +172,22 @@ function addCounts(into: RarityCounts, from: RarityCounts, scale = 1): void {
 
 /** Collapse many runs of one strategy into percentiles per night and per run. */
 export function aggregateRuns(
-  strategy: StrategyId,
+  strategy: AnyStrategyId,
   runs: readonly RunResult[],
   data: SimData,
   flags: FlagThresholds = DEFAULT_FLAGS,
 ): StrategySummary {
   const n = Math.max(1, runs.length);
-  const nights: NightAggregate[] = [];
-  for (const diff of data.nights) {
-    const finals: NightRecord[] = [];
-    let losses = 0;
-    let autoSold = 0;
-    let consumables = 0;
-    let requestGold = 0;
-    let deficit = 0;
-    for (const run of runs) {
-      const recs = run.records.filter((r) => r.night === diff.night);
-      if (!recs.length) continue;
-      const final = recs[recs.length - 1]!;
-      finals.push(final);
-      if (final.deficit) deficit += 1;
-      losses += recs.filter((r) => !r.won).length;
-      autoSold += sum(recs.map((r) => r.autoSold));
-      consumables += sum(recs.map((r) => r.consumablesUsed));
-      requestGold += sum(recs.map((r) => r.requestGold));
-    }
-    const reached = Math.max(1, finals.length);
-    const metrics = Object.fromEntries(
-      Object.entries(NIGHT_METRICS).map(([k, f]) => [
-        k,
-        percentiles(finals.map(f)),
-      ]),
-    ) as Record<NightMetric, Percentiles>;
-    const equippedRarity = emptyRarityCounts();
-    for (const f of finals)
-      addCounts(equippedRarity, f.equippedRarity, 1 / reached);
-    const ratio = metrics.powerRatio.p50;
-    nights.push({
-      night: diff.night,
-      reachedPct: (100 * finals.length) / n,
-      lossesPerRun: losses / reached,
-      autoSoldPerRun: autoSold / reached,
-      consumablesPerRun: consumables / reached,
-      requestGoldPerRun: requestGold / reached,
-      deficitPct: (100 * deficit) / reached,
-      metrics,
-      equippedRarity,
-      flag: !finals.length
-        ? ""
-        : ratio >= flags.easy
-          ? "too easy"
-          : ratio < flags.hard
-            ? "too hard"
-            : "",
-      enemyHp: diff.totalHp,
-      enemyDamage: diff.totalDamage,
-      rewardGold: diff.rewardGold,
-    });
-  }
+  const nights = aggregateNights(runs, data, flags, n);
   const per = (f: (run: RunResult) => number) => percentiles(runs.map(f));
   const total = (pick: (r: NightRecord) => number) => (run: RunResult) =>
     sum(run.records.map(pick));
   const last = (run: RunResult) => run.records[run.records.length - 1];
-  const dropRarity = emptyRarityCounts();
-  const finalEquippedRarity = emptyRarityCounts();
-  let fromDrops = 0;
-  let fromTrader = 0;
-  let fromShop = 0;
-  let equippedTotal = 0;
-  let requestGoldAll = 0;
-  let filledAll = 0;
-  let postedAll = 0;
-  let recordCount = 0;
-  let deficitCount = 0;
-  let deficitGoldSum = 0;
-  let forgoneSum = 0;
-  let lossCount = 0;
-  let lateLosses = 0;
-  for (const run of runs) {
-    for (const r of run.records) {
-      recordCount += 1;
-      if (r.deficit) {
-        deficitCount += 1;
-        deficitGoldSum += r.deficitGold;
-        forgoneSum += r.forgoneScore;
-      }
-      if (!r.won) {
-        lossCount += 1;
-        if (r.stages > 1 && r.failedStage === r.stages - 1) lateLosses += 1;
-      }
-    }
-    for (const r of run.records) {
-      requestGoldAll += r.requestGold;
-      filledAll += r.requestsFilled;
-      postedAll += r.requestsPosted;
-    }
-    for (const r of run.records) addCounts(dropRarity, r.dropRarity);
-    const l = last(run);
-    if (l) {
-      addCounts(finalEquippedRarity, l.equippedRarity, 1 / n);
-      fromDrops += l.equippedFromDrops;
-      fromTrader += l.equippedFromTrader;
-      fromShop += l.equippedFromShop;
-      equippedTotal += l.equippedCount;
-    }
-  }
+  const totals = aggregateRunTotals(runs, n);
   return {
     strategy,
     runs: runs.length,
-    deficitPct: recordCount ? (100 * deficitCount) / recordCount : 0,
-    deficitGoldMean: deficitCount ? deficitGoldSum / deficitCount : 0,
-    forgoneScoreMean: deficitCount ? forgoneSum / deficitCount : 0,
-    lateLossPct: lossCount ? (100 * lateLosses) / lossCount : 0,
-    purchasingPower: percentiles(
-      runs.flatMap((r) => r.records.map((x) => x.purchasingPower)),
-    ),
+    ...totals,
     finishedPct: (100 * runs.filter((r) => r.finished).length) / n,
     nightsPlayed: per((r) => r.records.length),
     losses: per((r) => r.records.filter((x) => !x.won).length),
@@ -301,9 +202,6 @@ export function aggregateRuns(
     rerolls: per(total((r) => r.rerolls)),
     totalRequestGold: per(total((r) => r.requestGold)),
     requestsFilled: per(total((r) => r.requestsFilled)),
-    requestGoldMean: requestGoldAll / n,
-    requestFillPct: postedAll ? (100 * filledAll) / postedAll : 0,
-    requestGoldPerFill: filledAll ? requestGoldAll / filledAll : 0,
     finalTraderLevel: per((r) => last(r)?.traderLevel ?? 0),
     finalBlacksmithLevel: per((r) => last(r)?.blacksmithLevel ?? 0),
     easyNights: nights.filter((x) => x.flag === "too easy").map((x) => x.night),
@@ -312,14 +210,210 @@ export function aggregateRuns(
     finalAvgItemLevel: per((r) => last(r)?.avgItemLevel ?? 0),
     finalPowerRatio: per((r) => last(r)?.pressure.powerRatio ?? 0),
     autoSold: per(total((r) => r.autoSold)),
-    finalFromDropsPct: equippedTotal ? (100 * fromDrops) / equippedTotal : 0,
-    finalFromTraderPct: equippedTotal ? (100 * fromTrader) / equippedTotal : 0,
-    finalFromBlacksmithPct: equippedTotal
-      ? (100 * (fromShop - fromTrader)) / equippedTotal
-      : 0,
-    dropRarity,
-    finalEquippedRarity,
     nights,
+  };
+}
+
+/** Per-night percentiles for every difficulty the strategy played. */
+function aggregateNights(
+  runs: readonly RunResult[],
+  data: SimData,
+  flags: FlagThresholds,
+  n: number,
+): NightAggregate[] {
+  const nights: NightAggregate[] = [];
+  for (const diff of data.nights) {
+    const t = tallyNight(runs, diff.night);
+    const reached = Math.max(1, t.finals.length);
+    const metrics = Object.fromEntries(
+      Object.entries(NIGHT_METRICS).map(([k, f]) => [
+        k,
+        percentiles(t.finals.map(f)),
+      ]),
+    ) as Record<NightMetric, Percentiles>;
+    const equippedRarity = emptyRarityCounts();
+    for (const f of t.finals)
+      addCounts(equippedRarity, f.equippedRarity, 1 / reached);
+    nights.push({
+      night: diff.night,
+      reachedPct: (100 * t.finals.length) / n,
+      lossesPerRun: t.losses / reached,
+      autoSoldPerRun: t.autoSold / reached,
+      consumablesPerRun: t.consumables / reached,
+      requestGoldPerRun: t.requestGold / reached,
+      deficitPct: (100 * t.deficit) / reached,
+      metrics,
+      equippedRarity,
+      flag: nightFlag(t.finals, metrics.powerRatio.p50, flags),
+      enemyHp: diff.totalHp,
+      enemyDamage: diff.totalDamage,
+      rewardGold: diff.rewardGold,
+    });
+  }
+  return nights;
+}
+
+/** Too easy / too hard label from a night's median power ratio. */
+function nightFlag(
+  finals: readonly NightRecord[],
+  ratio: number,
+  flags: FlagThresholds,
+): NightAggregate["flag"] {
+  if (!finals.length) return "";
+  if (ratio >= flags.easy) return "too easy";
+  return ratio < flags.hard ? "too hard" : "";
+}
+
+type NightTally = {
+  /** Last record of each run that reached the night. */
+  finals: NightRecord[];
+  losses: number;
+  autoSold: number;
+  consumables: number;
+  requestGold: number;
+  deficit: number;
+};
+
+/** Per-night totals across every run that reached it. */
+function tallyNight(runs: readonly RunResult[], night: number): NightTally {
+  const tally: NightTally = {
+    finals: [],
+    losses: 0,
+    autoSold: 0,
+    consumables: 0,
+    requestGold: 0,
+    deficit: 0,
+  };
+  for (const run of runs) {
+    const recs = run.records.filter((r) => r.night === night);
+    if (!recs.length) continue;
+    const final = recs[recs.length - 1]!;
+    tally.finals.push(final);
+    if (final.deficit) tally.deficit += 1;
+    tally.losses += recs.filter((r) => !r.won).length;
+    tally.autoSold += sum(recs.map((r) => r.autoSold));
+    tally.consumables += sum(recs.map((r) => r.consumablesUsed));
+    tally.requestGold += sum(recs.map((r) => r.requestGold));
+  }
+  return tally;
+}
+
+type RunTally = {
+  recordCount: number;
+  deficitCount: number;
+  deficitGoldSum: number;
+  forgoneSum: number;
+  lossCount: number;
+  lateLosses: number;
+  requestGoldAll: number;
+  filledAll: number;
+  postedAll: number;
+  dropRarity: RarityCounts;
+};
+
+function emptyRunTally(): RunTally {
+  return {
+    recordCount: 0,
+    deficitCount: 0,
+    deficitGoldSum: 0,
+    forgoneSum: 0,
+    lossCount: 0,
+    lateLosses: 0,
+    requestGoldAll: 0,
+    filledAll: 0,
+    postedAll: 0,
+    dropRarity: emptyRarityCounts(),
+  };
+}
+
+/** One night record into the run-wide counters. */
+function tallyRecord(r: NightRecord, acc: RunTally): void {
+  acc.recordCount += 1;
+  if (r.deficit) {
+    acc.deficitCount += 1;
+    acc.deficitGoldSum += r.deficitGold;
+    acc.forgoneSum += r.forgoneScore;
+  }
+  if (!r.won) {
+    acc.lossCount += 1;
+    if (r.stages > 1 && r.failedStage === r.stages - 1) acc.lateLosses += 1;
+  }
+  acc.requestGoldAll += r.requestGold;
+  acc.filledAll += r.requestsFilled;
+  acc.postedAll += r.requestsPosted;
+  addCounts(acc.dropRarity, r.dropRarity);
+}
+
+/** Where the final loadout came from, summed over every run. */
+type GearSources = {
+  fromDrops: number;
+  fromTrader: number;
+  fromShop: number;
+  equippedTotal: number;
+  finalEquippedRarity: RarityCounts;
+};
+
+function foldEquippedGear(runs: readonly RunResult[], n: number): GearSources {
+  const gear: GearSources = {
+    fromDrops: 0,
+    fromTrader: 0,
+    fromShop: 0,
+    equippedTotal: 0,
+    finalEquippedRarity: emptyRarityCounts(),
+  };
+  for (const run of runs) {
+    const l = run.records[run.records.length - 1];
+    if (!l) continue;
+    addCounts(gear.finalEquippedRarity, l.equippedRarity, 1 / n);
+    gear.fromDrops += l.equippedFromDrops;
+    gear.fromTrader += l.equippedFromTrader;
+    gear.fromShop += l.equippedFromShop;
+    gear.equippedTotal += l.equippedCount;
+  }
+  return gear;
+}
+
+/** Run-wide counters and shares: deficits, requests, rarities, gear sources. */
+function aggregateRunTotals(runs: readonly RunResult[], n: number) {
+  const acc = emptyRunTally();
+  for (const run of runs) {
+    for (const r of run.records) tallyRecord(r, acc);
+  }
+  return runShares(acc, foldEquippedGear(runs, n), runs, n);
+}
+
+/** Percentages that depend on the tallied runs. */
+function runShares(
+  acc: RunTally,
+  gear: GearSources,
+  runs: readonly RunResult[],
+  n: number,
+) {
+  const records = runs.flatMap((r) => r.records);
+  return {
+    deficitPct: acc.recordCount
+      ? (100 * acc.deficitCount) / acc.recordCount
+      : 0,
+    deficitGoldMean: acc.deficitCount
+      ? acc.deficitGoldSum / acc.deficitCount
+      : 0,
+    forgoneScoreMean: acc.deficitCount ? acc.forgoneSum / acc.deficitCount : 0,
+    lateLossPct: acc.lossCount ? (100 * acc.lateLosses) / acc.lossCount : 0,
+    purchasingPower: percentiles(records.map((x) => x.purchasingPower)),
+    requestGoldMean: acc.requestGoldAll / n,
+    requestFillPct: acc.postedAll ? (100 * acc.filledAll) / acc.postedAll : 0,
+    requestGoldPerFill: acc.filledAll ? acc.requestGoldAll / acc.filledAll : 0,
+    finalFromDropsPct: gear.equippedTotal
+      ? (100 * gear.fromDrops) / gear.equippedTotal
+      : 0,
+    finalFromTraderPct: gear.equippedTotal
+      ? (100 * gear.fromTrader) / gear.equippedTotal
+      : 0,
+    finalFromBlacksmithPct: gear.equippedTotal
+      ? (100 * (gear.fromShop - gear.fromTrader)) / gear.equippedTotal
+      : 0,
+    dropRarity: acc.dropRarity,
+    finalEquippedRarity: gear.finalEquippedRarity,
   };
 }
 

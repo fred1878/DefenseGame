@@ -9,23 +9,20 @@ test-results/
 .env
 .env.*
 !.env.example
+# Python (the town atlas packer: scripts/requirements.txt)
+.venv/
+.venv-perf/
 __pycache__/
 *.pyc
 *.keystore
 *.jks
 
-# Capacitor / Android build output (the android/ project itself is committed)
-android/app/build/
-android/app/release/
-android/build/
-android/.gradle/
-android/local.properties
-android/captures/
-android/*.iml
-android/.idea/
-.capacitor/
 
 # Economy simulator output (npm run sim:economy)
 sim-output/
 scene-snapshots/
 dist-profile/
+
+.package.json.lean-backup
+.defensegame-lean-install
+.lean-install/

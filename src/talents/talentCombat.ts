@@ -1,8 +1,5 @@
-import type {
-  DamageCause,
-  DamageType,
-  Damageable,
-} from "../combat/rules/DamageSystem";
+import { gameplayRandom } from "../core/rng";
+import type { Damageable } from "../combat/rules/DamageSystem";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setTalentHooks } from "../combat/rules/talentHooks";
 import { playerTuning } from "../config/player";
@@ -31,8 +28,6 @@ let playerRef: Damageable | null = null;
 let nonCritStacks = 0;
 /** Last clock the scene reported, for the stillness ramp. */
 let nowMs = 0;
-/** Shadowform is up (the scene reports it): Deathless's bonuses need it. */
-let shadowformUp = false;
 /** When the player last moved (0 = not tracked yet). */
 let stillSince = 0;
 /** When the current run of movement started (-1 = standing still). */
@@ -103,7 +98,7 @@ export function setTalentAbilities(next: TalentAbilities): void {
     lifestealScale: lifestealMultiplier,
     onEnemyKilled: noteTalentKill,
     spellEcho: () => abilities.spellEcho,
-    spellDamageMult,
+    spellDamageMult: stillnessSpellDamageMult,
     lightningKnockbackPct: stillnessLightningKnockbackPct,
     critChanceBonusPct: critChanceBonus,
     critDamageBonusPct: critDamageBonus,
@@ -125,8 +120,6 @@ export function setTalentAbilities(next: TalentAbilities): void {
     dodgePlayerHit,
     onPlayerHitIgnored: reflectIgnoredHit,
     onWeaponHitTalent: lineStunOnHit,
-    incomingDamageMult: gravePactDamageTakenMult,
-    frostShadowRiderPct: () => abilities.frostShadowRiderPct,
   });
 }
 
@@ -184,11 +177,6 @@ export function noteTalentMovement(now: number, moving: boolean): void {
   sampleHp(now);
 }
 
-/** Scene hook: Shadowform is up this frame (Deathless's bonuses need it). */
-export function noteTalentShadowform(active: boolean): void {
-  shadowformUp = active;
-}
-
 /** Keep a few seconds of HP so Rewind has something to restore. */
 function sampleHp(now: number): void {
   const player = playerRef;
@@ -221,7 +209,6 @@ export function resetTalentCombat(): void {
   stillSince = 0;
   movingSince = -1;
   nowMs = 0;
-  shadowformUp = false;
   refusalUsed = false;
   wardUntilMs = 0;
   coinHeadsUp = false;
@@ -255,7 +242,7 @@ export function wideArcStacks(now: number): number {
  */
 export function meleeHitMultiplier(
   now: number,
-  rng: () => number = Math.random,
+  rng: () => number = gameplayRandom,
 ): number {
   const wide = abilities.wideArc;
   let mult =
@@ -312,9 +299,6 @@ export function noteMeleeHit(now: number): {
  * stacks are the shared stack runtime's job, fed from the same kill.
  */
 export function noteTalentKill(_now: number): void {
-  // Every death banks toward Gravecall's revive; an ally's killing blow adds
-  // one more from `noteAllyKillingBlow`.
-  if (abilities.zombieRevive) bankReviveKill(1);
   const thirst = abilities.bloodthirst;
   const player = playerRef;
   if (!thirst || !player?.alive) return;
@@ -330,24 +314,9 @@ function stillnessRamp(): number {
   return Math.min(1, Math.max(0, (nowMs - stillSince) / still.rampMs));
 }
 
-/**
- * Spell damage from talents: the stillness ramp, plus Deathless's spell and
- * shadow bonuses, which apply only while Shadowform is up.
- */
-function spellDamageMult(def?: {
-  damageType?: DamageType | undefined;
-}): number {
-  let mult = 1;
+function stillnessSpellDamageMult(): number {
   const still = abilities.stillness;
-  if (still) mult *= 1 + (stillnessRamp() * still.maxSpellDamagePct) / 100;
-  const deathless = abilities.deathlessShadowform;
-  if (deathless && shadowformUp) {
-    mult *= 1 + deathless.spellDamagePct / 100;
-    if (def?.damageType === "shadow") {
-      mult *= 1 + deathless.shadowDamagePct / 100;
-    }
-  }
-  return mult;
+  return still ? 1 + (stillnessRamp() * still.maxSpellDamagePct) / 100 : 1;
 }
 
 function stillnessLightningKnockbackPct(): number {
@@ -423,7 +392,7 @@ function weaponFlatDamage(critChancePct: number): number {
 /** Fate's Favour: a crit on the defence halves the hit taken. */
 function incomingHitDamage(amount: number, critChancePct: number): number {
   const fate = abilities.fateRoll;
-  if (!fate || Math.random() * 100 >= critChancePct) return amount;
+  if (!fate || gameplayRandom() * 100 >= critChancePct) return amount;
   return amount / 2;
 }
 
@@ -433,7 +402,7 @@ function negatePlayerHit(
   incomingCrit: boolean,
 ): boolean {
   if (!abilities.snakeEyes || !incomingCrit) return false;
-  return Math.random() * 100 < critChancePct;
+  return gameplayRandom() * 100 < critChancePct;
 }
 
 /** Oddsmaker: the extra damage of a double crit (0 = no double-crit node). */
@@ -441,17 +410,27 @@ function doubleCritBonusPct(): number {
   return abilities.doubleCrit?.bonusPct ?? 0;
 }
 
+/** A hit that names a spell id (not a weapon swing, shot or gear proc). */
+function isSpellSource(source?: string): boolean {
+  return (
+    source !== undefined &&
+    source !== "melee" &&
+    source !== "ranged" &&
+    source !== "proc" &&
+    source !== "thorns"
+  );
+}
+
 function noteCrit(
   targetId: string,
-  cause?: DamageCause,
+  source?: string,
   critChancePct = 0,
   critDamagePct = 0,
 ): void {
   if (abilities.combustion) nonCritStacks = 0;
   if (abilities.powderKeg) sceneHooks?.spawnKeg(targetId);
   const burn = abilities.spellCritBurn;
-  // Ignite rides spell crits only, never weapon, proc, talent or reflect crits.
-  if (burn && cause === "spell") sceneHooks?.applyBurn(targetId, burn.dps);
+  if (burn && isSpellSource(source)) sceneHooks?.applyBurn(targetId, burn.dps);
   critCount += 1;
   flipWagerCoin(critChancePct, critDamagePct);
 }
@@ -474,7 +453,7 @@ function damageAgainstControlled(targetId: string): number {
 function refuseLethal(critChancePct: number): number | null {
   if (refusalUsed) return null;
   const fate = abilities.fateRoll;
-  if (fate && Math.random() * 100 < critChancePct) {
+  if (fate && gameplayRandom() * 100 < critChancePct) {
     refusalUsed = true;
     return 1;
   }
@@ -533,14 +512,14 @@ export function slowAoeRadiusMult(): number {
 function stunAfterRoll(ms: number): number {
   const dbl = abilities.stunDouble;
   if (!dbl || dbl.chancePct <= 0) return ms;
-  return Math.random() * 100 < dbl.chancePct ? ms * dbl.multiplier : ms;
+  return gameplayRandom() * 100 < dbl.chancePct ? ms * dbl.multiplier : ms;
 }
 
 /** De-sync: a hit taken deals no damage. */
 function dodgePlayerHit(): boolean {
   const dodge = abilities.dodge;
   return Boolean(
-    dodge && dodge.chancePct > 0 && Math.random() * 100 < dodge.chancePct,
+    dodge && dodge.chancePct > 0 && gameplayRandom() * 100 < dodge.chancePct,
   );
 }
 
@@ -552,7 +531,7 @@ function reflectIgnoredHit(amount: number, attackerId?: string): void {
 
 function lineStunOnHit(targetId: string): void {
   const line = abilities.lineStun;
-  if (!line || Math.random() * 100 >= line.chancePct) return;
+  if (!line || gameplayRandom() * 100 >= line.chancePct) return;
   sceneHooks?.stunLine(targetId, line.stunMs, line.widthWu, line.lengthWu);
 }
 
@@ -673,7 +652,7 @@ function flipWagerCoin(critChancePct: number, critDamagePct: number): void {
     100,
     coin.winChancePct + abilities.coinBiasPct,
   );
-  coinHeadsUp = Math.random() * 100 < headsChancePct;
+  coinHeadsUp = gameplayRandom() * 100 < headsChancePct;
   coinWindowUntil = nowMs + (coinHeadsUp ? coin.payoutMs : coin.penaltyMs);
   sceneHooks?.coinFlip(coinHeadsUp, coinHeadsUp ? abilities.coinGold : 0);
 }
@@ -692,134 +671,4 @@ export function lifestealMultiplier(hp: number, maxHp: number): number {
   if (!hang || maxHp <= 0) return 1;
   const missing = Math.min(1, Math.max(0, 1 - hp / maxHp));
   return 1 + missing * (hang.maxMultiplier - 1);
-}
-
-// --- Bone Choir: the risen roster ------------------------------------------
-
-/** Kills banked toward Gravecall's revive this night. */
-let reviveKills = 0;
-/** Grave Pact's window: when it ends and the healing it still owes. */
-let gravePactUntil = 0;
-let gravePactHealRemaining = 0;
-let gravePactHealCarry = 0;
-/** Requiem: per-ally spell-vamp windows, keyed by ally id. */
-const requiemUntil = new Map<string, number>();
-
-function reviveRequirement(): number {
-  const revive = abilities.zombieRevive;
-  if (!revive) return 0;
-  return Math.max(5, revive.kills - revive.reductionPerRank);
-}
-
-function bankReviveKill(count: number): void {
-  const need = reviveRequirement();
-  if (need <= 0) return;
-  reviveKills = Math.min(need, reviveKills + count);
-}
-
-/** Gravecall's charge, for the HUD button. */
-export function reviveCharge(): {
-  learned: boolean;
-  kills: number;
-  required: number;
-} {
-  return {
-    learned: abilities.zombieRevive !== null,
-    kills: reviveKills,
-    required: reviveRequirement(),
-  };
-}
-
-/** An ally landed the killing blow: the charge counts it `allyKillsCount`. */
-export function noteAllyKillingBlow(): void {
-  bankReviveKill(abilities.zombieRevive?.allyKillsCount ?? 1);
-}
-
-/** Spend the charge when the button raises a zombie. */
-export function spendReviveCharge(): void {
-  reviveKills = 0;
-}
-
-/** Requiem: record one ally's hit window. */
-export function noteAllyHit(allyId: string): void {
-  const requiem = abilities.allySpellVamp;
-  if (!requiem) return;
-  requiemUntil.set(allyId, nowMs + requiem.ms);
-}
-
-/** Spell vamp from Requiem's live windows, in percent. */
-export function requiemSpellVampPct(): number {
-  const requiem = abilities.allySpellVamp;
-  if (!requiem) return 0;
-  let pct = 0;
-  for (const [id, until] of requiemUntil) {
-    if (until <= nowMs) requiemUntil.delete(id);
-    else pct += requiem.pct;
-  }
-  return pct;
-}
-
-/** Chorus Master: attack speed the player gains per living ally. */
-export function chorusAttackSpeedPct(aliveAllies: number): number {
-  const chorus = abilities.chorusSpeed;
-  return chorus ? chorus.pctPerAlly * Math.max(0, aliveAllies) : 0;
-}
-
-/** Choir Initiate: max HP one summon grants. */
-export function summonMaxHpBonus(): number {
-  return abilities.summonMaxHp;
-}
-
-/** Deathless: Shadowform's length, or the spell's own when not learned. */
-export function deathlessShadowformDurationMs(fallback: number): number {
-  return abilities.deathlessShadowform?.durationMs ?? fallback;
-}
-
-/** Deathless: the twin bolts one cast adds (null when not learned). */
-export function deathlessCastBolts(): { powerPct: number } | null {
-  const deathless = abilities.deathlessShadowform;
-  return deathless ? { powerPct: deathless.boltPowerPct } : null;
-}
-
-/** An ally died: Grave Pact heals and halves incoming damage for its window. */
-export function noteAllyDeath(maxHp: number): void {
-  const pact = abilities.gravePact;
-  if (!pact) return;
-  gravePactUntil = nowMs + pact.ms;
-  gravePactHealRemaining = Math.max(
-    gravePactHealRemaining,
-    (maxHp * pact.healPct) / 100,
-  );
-}
-
-function gravePactDamageTakenMult(): number {
-  const pact = abilities.gravePact;
-  if (!pact || nowMs >= gravePactUntil) return 1;
-  return pact.damageTakenMult;
-}
-
-/** Per frame: hand back the HP Grave Pact owes (whole numbers). */
-export function drainGravePactHeal(deltaMs: number): number {
-  if (gravePactHealRemaining <= 0) return 0;
-  if (nowMs >= gravePactUntil) {
-    gravePactHealRemaining = 0;
-    gravePactHealCarry = 0;
-    return 0;
-  }
-  const msLeft = Math.max(deltaMs, gravePactUntil - nowMs + deltaMs);
-  const slice = gravePactHealRemaining * Math.min(1, deltaMs / msLeft);
-  gravePactHealRemaining = Math.max(0, gravePactHealRemaining - slice);
-  gravePactHealCarry += slice;
-  const whole = Math.floor(gravePactHealCarry);
-  gravePactHealCarry -= whole;
-  return whole;
-}
-
-/** New night: no charge, no pact window, no Requiem windows. */
-export function resetAllyTalentState(): void {
-  reviveKills = 0;
-  gravePactUntil = 0;
-  gravePactHealRemaining = 0;
-  gravePactHealCarry = 0;
-  requiemUntil.clear();
 }

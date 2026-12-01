@@ -1,5 +1,4 @@
-import type { DamageType } from "../combat/rules/DamageSystem";
-import type { DamageClass } from "../combat/rules/damageTypes";
+import type { DamageFlavor } from "../combat/rules/DamageSystem";
 import type { PlayerTuning } from "../config/player";
 import {
   FLAT_STAT_IDS,
@@ -36,8 +35,14 @@ export type ResolvedItem = {
   rarity: RarityDef;
   name: string;
   modifiers: StatModifier[];
-  /** Leading `modifiers` from the base (and unique); the rest are rolled. */
+  /** Leading `modifiers` from the base (implicit, base, unique, traits); the rest are rolled. */
   baseModifierCount: number;
+  /**
+   * How many of `baseModifierCount` come from trait effects. Trait modifiers
+   * are the last rows of the base block, so `baseModifierCount -
+   * traitModifierCount` is where they start.
+   */
+  traitModifierCount: number;
   /** The rolled base implicit, when the base's subtype has one. */
   implicit?: StatModifier;
   /** Trait definitions on this item, in save order. */
@@ -54,8 +59,7 @@ export type ResolvedItem = {
 
 export type GearStats = {
   flat: Record<FlatStatId, number>;
-  elementDamagePct: Partial<Record<DamageType, number>>;
-  classDamagePct: Partial<Record<DamageClass, number>>;
+  elementDamagePct: Partial<Record<DamageFlavor, number>>;
   spellDamagePct: Record<string, number>;
   spellCooldownPct: Record<string, number>;
   procs: OnHitProc[];
@@ -165,7 +169,7 @@ export function affixContribution(
       return {
         proc: {
           kind: "dot",
-          damageType: e.damageType,
+          flavor: e.flavor,
           chancePct: e.chancePct,
           dps: value,
           ms: e.ms,
@@ -186,9 +190,6 @@ export function affixContribution(
   }
   if (e.stat === "elementDamagePct") {
     return { modifier: { stat: e.stat, element: e.element, value } };
-  }
-  if (e.stat === "classDamagePct") {
-    return { modifier: { stat: e.stat, class: e.class, value } };
   }
   if (e.stat === "spellDamagePct" || e.stat === "spellCooldownPct") {
     const spell = rolled.spell ?? e.spells[0]!;
@@ -282,6 +283,7 @@ function resolveItemUncached(
     name,
     modifiers,
     baseModifierCount: baseModifiers.length,
+    traitModifierCount: trait.modifiers.length,
     traits: trait.defs,
     ...(implicit ? { implicit } : {}),
     procs,
@@ -357,7 +359,6 @@ export function emptyGearStats(): GearStats {
   return {
     flat: { ...EMPTY_FLAT },
     elementDamagePct: {},
-    classDamagePct: {},
     spellDamagePct: {},
     spellCooldownPct: {},
     procs: [],
@@ -372,9 +373,6 @@ function addModifier(stats: GearStats, m: StatModifier): void {
   if (m.stat === "elementDamagePct") {
     stats.elementDamagePct[m.element] =
       (stats.elementDamagePct[m.element] ?? 0) + m.value;
-  } else if (m.stat === "classDamagePct") {
-    stats.classDamagePct[m.class] =
-      (stats.classDamagePct[m.class] ?? 0) + m.value;
   } else if (m.stat === "spellDamagePct" || m.stat === "spellCooldownPct") {
     const bucket = stats[m.stat];
     bucket[m.spell] = (bucket[m.spell] ?? 0) + m.value;
@@ -482,8 +480,7 @@ export function effectivePlayerTuning(
 ): PlayerTuning {
   const f = stats.flat;
   const speed = 1 + f.attackSpeedPct / 100;
-  // `damagePct` is general physical damage and lands on the hit, not here, so
-  // weapon tuning stays the authored profile plus flat weapon stats.
+  const dmgMul = Math.max(0, 1 + f.damagePct / 100);
   // Weapon-feel stats multiply the weapon profile. The timing divisors keep a
   // small floor: a floor of 0 would divide by zero and an unclamped one could
   // turn a swing into a negative duration, so 20x shorter is the hard ceiling.
@@ -528,7 +525,7 @@ export function effectivePlayerTuning(
     ),
     meleeDamage: Math.max(
       1,
-      (melee?.damage ?? base.meleeDamage) + f.meleeDamage,
+      ((melee?.damage ?? base.meleeDamage) + f.meleeDamage) * dmgMul,
     ),
     meleeKnockbackWu:
       (melee?.knockbackWu ?? base.meleeKnockbackWu) * knockbackMul,
@@ -545,7 +542,7 @@ export function effectivePlayerTuning(
       (ranged?.recoveryMs ?? base.rangedRecoveryMs) / speed / recoveryMul,
     rangedDamage: Math.max(
       1,
-      (ranged?.damage ?? base.rangedDamage) + f.rangedDamage,
+      ((ranged?.damage ?? base.rangedDamage) + f.rangedDamage) * dmgMul,
     ),
     rangedMaxRangeWu,
     autoAttackRangedRange: scaled(

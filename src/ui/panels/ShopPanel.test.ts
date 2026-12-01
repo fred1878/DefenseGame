@@ -166,4 +166,77 @@ describe("ShopPanel", () => {
     expect(e.texts().join("\n")).toMatch(/No requests left/);
     expect(open("blacksmith").ids()).not.toContain("shop-tab-wants");
   });
+
+  it("opens without building the detail card's slots", () => {
+    const stocked = panelSave(2, 5000);
+    stocked.shops.trader = [{ kind: "consumable", id: "fire_bomb", qty: 1 }];
+    const h = open("trader", stocked);
+    const texts = h.texts().join("\n");
+    // The idle card keeps its hint, but no longer paints the shop info block.
+    expect(texts).toContain("Tap a card to see its stats and compare.");
+    expect(texts).not.toContain("Stock changes after every night.");
+    const atOpen = h.scene.made("text").length;
+    h.tap("shop-card-0");
+    // Selecting builds the lines, pills, compare rows and info paragraph.
+    expect(h.scene.made("text").length).toBeGreaterThan(atOpen + 30);
+    expect(h.texts().join("\n")).toContain("Gold after purchase");
+  });
+
+  it("keeps the built panel between opens and refreshes it on reopen", () => {
+    const h = open("trader");
+    const built = h.scene.created.length;
+    h.tap("shop-close");
+    expect(h.panel.isOpen).toBe(false);
+    expect(h.onDismiss).toHaveBeenCalledTimes(1);
+    expect(h.ids()).not.toContain("shop-close");
+
+    // A restock / spend while the panel was closed is picked up by the refresh.
+    h.onChange({ ...h.save(), gold: 4321 });
+    h.panel.reopen();
+    expect(h.panel.isOpen).toBe(true);
+    expect(h.scene.created.length).toBe(built);
+    expect(h.texts()).toContain("4321g");
+    expect(h.ids()).toContain("shop-close");
+  });
+
+  it("reopens a cached panel without re-rendering unchanged labels", () => {
+    /** Colour / weight / glow writes: each one re-renders a text canvas. */
+    const styleWrites = (h: ReturnType<typeof open>) =>
+      h.scene.created.reduce(
+        (n, o) =>
+          o.kind === "text"
+            ? n +
+              o.callsTo("setColor").length +
+              o.callsTo("setFontStyle").length +
+              o.callsTo("setShadow").length
+            : n,
+        0,
+      );
+    const stocked = panelSave(2, 5000);
+    stocked.shops.trader = [
+      { kind: "consumable", id: "fire_bomb", qty: 2 },
+      { kind: "consumable", id: "health_potion", qty: 3 },
+      { kind: "consumable", id: "smoke_bomb", qty: 1 },
+    ];
+    const h = open("trader", stocked);
+    const atOpen = styleWrites(h);
+    expect(atOpen).toBeGreaterThan(0);
+    h.tap("shop-close");
+    h.panel.reopen();
+    // Same save and stock: every label already shows what the refresh wants.
+    expect(styleWrites(h)).toBe(atOpen);
+
+    // A real change still repaints (1 gold greys every price).
+    h.onChange({ ...h.save(), gold: 1 });
+    h.tap("shop-close");
+    h.panel.reopen();
+    expect(styleWrites(h)).toBeGreaterThan(atOpen);
+  });
+
+  it("refuses to reopen after destroy", () => {
+    const h = open("trader");
+    h.panel.destroy();
+    expect(() => h.panel.reopen()).toThrow(/after destroy/);
+    expect(h.onDismiss).toHaveBeenCalledTimes(1);
+  });
 });

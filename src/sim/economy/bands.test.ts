@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { type BandsFile, bandDrift, bandsFrom, fitTolerances } from "./bands";
+import {
+  BAND_POOLED,
+  bandDrift,
+  bandsFrom,
+  fitTolerances,
+  pooledBands,
+  type BandsFile,
+} from "./bands";
 
 const summary = (strategy: string, over: Record<string, number> = {}) => ({
   strategy,
@@ -16,6 +23,8 @@ const summary = (strategy: string, over: Record<string, number> = {}) => ({
   deficitPct: over.deficitPct ?? 30,
   purchasingPower: { p50: over.purchasingPowerP50 ?? 1.5 },
   lateLossPct: over.lateLossPct ?? 40,
+  easyNights: new Array(over.easyNights ?? 5).fill(7),
+  hardNights: new Array(over.hardNights ?? 5).fill(7),
 });
 
 const meta = {
@@ -31,6 +40,43 @@ describe("fixed-seed bands", () => {
     const bands = bandsFrom([summary("balanced")], meta);
     expect(bandDrift(bands, bands)).toEqual([]);
     expect(bands.strategies.balanced!.finalPowerRatioP50).toBe(1.2);
+    expect(bands.strategies.balanced!.easyNights).toBe(5);
+    expect(bands.pooled!.meanFinishedPct).toBe(50);
+  });
+
+  it("flags a shift every per-strategy band still allows", () => {
+    const base = bandsFrom([summary("balanced"), summary("tank")], meta);
+    // +3 points each: inside the per-strategy ±3.4 band, but the mean moves
+    // past its own ±2, so a global shift cannot hide behind loose bands.
+    const moved = bandsFrom(
+      [
+        summary("balanced", { finishedPct: 53 }),
+        summary("tank", { finishedPct: 53 }),
+      ],
+      meta,
+    );
+    const drift = bandDrift(moved, base);
+    // Per strategy: 3 points is inside ±3.4, so only the pooled line fires.
+    expect(drift.some((d) => d.startsWith("balanced."))).toBe(false);
+    expect(drift).toEqual(["pooled.meanFinishedPct: 53 (bands 50 ±2)"]);
+  });
+
+  it("pools the strategy columns", () => {
+    const bands = bandsFrom(
+      [summary("balanced"), summary("tank", { nightsPlayedP50: 30 })],
+      meta,
+    );
+    expect(bands.pooled!.meanNightsPlayedP50).toBe(25);
+    expect(pooledBands(bands.strategies).meanNightsPlayedP50).toBe(25);
+    expect(BAND_POOLED.meanNightsPlayedP50!.abs).toBe(1.5);
+  });
+
+  it("computes pooled numbers for a run that did not write them", () => {
+    const base = bandsFrom([summary("balanced"), summary("tank")], meta);
+    const old: BandsFile = { meta, strategies: base.strategies };
+    // A run without a pooled block, and a band file from before it existed.
+    expect(bandDrift(old, base)).toEqual([]);
+    expect(bandDrift(base, old)).toEqual([]);
   });
 
   it("reports metrics outside their band, and meta changes", () => {

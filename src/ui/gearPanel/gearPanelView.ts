@@ -20,6 +20,7 @@ import {
   procCardParts,
   procLabel,
   procLabelParts,
+  traitEffectSummary,
 } from "../../gear/gearText";
 import {
   addItem,
@@ -210,7 +211,6 @@ const STAT_ICON: Record<string, UiIconName> = {
   lifestealPct: "droplet",
   spellDamagePct: "sparkles",
   spellCooldownPct: "sparkles",
-  classDamagePct: "target",
 };
 
 function modifierLine(m: StatModifier, tag: string): DetailLine {
@@ -234,28 +234,23 @@ function modifierLine(m: StatModifier, tag: string): DetailLine {
 function procLine(p: OnHitProc, tag: string): DetailLine {
   const icon: UiIconName =
     p.kind === "dot"
-      ? (FLAVOR_ICON[p.damageType] ?? "flame")
+      ? (FLAVOR_ICON[p.flavor] ?? "flame")
       : p.kind === "slow"
         ? "snowflake"
         : "zap";
   // Icon keeps the element colour: fire orange, frost blue, thunder yellow.
   const iconColor =
     p.kind === "dot"
-      ? (FLAVOR_TINT[p.damageType] ?? DG_THEME.textPrimary)
+      ? (FLAVOR_TINT[p.flavor] ?? DG_THEME.textPrimary)
       : p.kind === "slow"
         ? FLAVOR_TINT.frost!
         : FLAVOR_TINT.lightning!;
   return { icon, text: procLabel(p), iconColor, tag };
 }
 
-/** Stat modifiers traits add at the end of the base block. */
-function traitModifierCount(r: ResolvedItem): number {
-  return r.traits.reduce((n, t) => n + (t.effects.modifiers?.length ?? 0), 0);
-}
-
 /** Base-modifier index where the trait modifiers start (they come last). */
 export function traitModifierStart(r: ResolvedItem): number {
-  return r.baseModifierCount - traitModifierCount(r);
+  return r.baseModifierCount - r.traitModifierCount;
 }
 
 /** Base stat chips for shop-style detail (armour, HP, etc.). */
@@ -271,16 +266,9 @@ export function itemStatPills(r: ResolvedItem): DetailPill[] {
 
 /** A trait with no plain stats (generation rules or a mechanic), as one line. */
 function traitEffectLine(trait: ItemTraitDef): DetailLine {
-  const e = trait.effects;
-  const parts: string[] = [];
-  if (e.affixCountBonus) parts.push(`+${e.affixCountBonus} affix`);
-  if (e.affixValueMulPct) parts.push(`affix values +${e.affixValueMulPct}%`);
-  if (e.banStats?.length) parts.push(`no ${e.banStats.join(" / ")}`);
-  if (e.onDeath === "destroy") parts.push("destroyed on death");
-  for (const m of e.mechanics ?? []) parts.push(mechanicLabel(m));
   return {
     icon: "sparkles",
-    text: parts.join(" · ") || trait.label,
+    text: traitEffectSummary(trait) || trait.label,
     iconColor: DG_THEME.accentGold,
     tag: trait.label,
   };

@@ -678,7 +678,9 @@ async function baseline(browser, quads) {
     viewport: { width: 540, height: 1200 },
   });
   const page = await ctx.newPage();
-  await page.goto(`${BASE}/manifest.webmanifest`);
+  // Blank document only: the PWA manifest this used to open is gone, and `/`
+  // would boot the whole game.
+  await page.setContent("<!doctype html><title>webgl-baseline</title>");
   const out = await page.evaluate(
     async ({ quads, frames }) => {
       document.body.innerHTML = "";

@@ -81,6 +81,7 @@ import {
 import { collectTownTouchDebugUiRects } from "./town/TownTouchDebug";
 import { isPointerOverInteractive } from "../input/pointerOverInteractive";
 import { getDataStore, getSave, setSave } from "../core/registryKeys";
+import { createSaveFailureNotice } from "../ui/panels/SaveFailureNotice";
 
 export class TownScene extends Phaser.Scene {
   private save!: SaveGame;
@@ -91,7 +92,6 @@ export class TownScene extends Phaser.Scene {
   private gearButton!: ReturnType<typeof createTouchButton>;
   private talentsButton!: ReturnType<typeof createTouchButton>;
   private fullscreenButton!: ReturnType<typeof createTouchButton>;
-  private updateButton: ReturnType<typeof createTouchButton> | undefined;
   /** Repaints the Talents button's unspent-vigil badge. */
   private setTalentVigils: ((n: number) => void) | null = null;
   private buildingControls = new Map<string, TownBuildingControl>();
@@ -181,11 +181,12 @@ export class TownScene extends Phaser.Scene {
     this.gearButton = buttons.gearButton;
     this.talentsButton = buttons.talentsButton;
     this.fullscreenButton = buttons.fullscreenButton;
-    this.updateButton = buttons.updateButton;
     this.setTalentVigils = buttons.setTalentVigils;
 
     this.touchDebug = new TouchInputDebugDraw(this);
     this.fpsOverlay = new FpsDebugOverlay(this);
+    const saveNotice = createSaveFailureNotice(this);
+    this.events.once("shutdown", () => saveNotice.destroy());
     this.events.on(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
     this.game.events.on(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     this.events.on("shutdown", () => {
@@ -280,6 +281,9 @@ export class TownScene extends Phaser.Scene {
     markBoot("defensegame:town-prefetch-start");
     void ensureTownReachableReady(this, store)
       .then(() => {
+        // The prefetch outlives the scene if the player leaves (or a test tears
+        // the game down); the ScenePlugin's manager is null by then.
+        if (!this.scene?.manager) return;
         markBoot("defensegame:town-prefetch-end");
         measureBoot(
           "defensegame:town-prefetch",
@@ -292,7 +296,7 @@ export class TownScene extends Phaser.Scene {
         }
       })
       .catch((err) => {
-        if (!this.scene.isActive()) return;
+        if (!this.scene?.manager || !this.scene.isActive()) return;
         reportFatal(this, {
           title: "Could not load town assets",
           message: "Check your connection and try again.",
@@ -320,9 +324,6 @@ export class TownScene extends Phaser.Scene {
     setContainerInputEnabled(this.gearButton.container, enabled);
     setContainerInputEnabled(this.talentsButton.container, enabled);
     setContainerInputEnabled(this.fullscreenButton.container, enabled);
-    if (this.updateButton) {
-      setContainerInputEnabled(this.updateButton.container, enabled);
-    }
   }
 
   /** Gear / talent changes: persist, re-apply gear + talent stats and refresh the header. */

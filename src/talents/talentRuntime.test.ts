@@ -4,7 +4,6 @@ import { basePlayerTuning } from "../config/player";
 import { getGearCatalog } from "../gear/gearCatalog";
 import {
   applyGearLoadout,
-  gearDamageTypeMult,
   gearSpellCooldownMul,
   gearSpellDamageMult,
   gearWeaponProcs,
@@ -38,18 +37,16 @@ describe("talent runtime", () => {
     const stats = applySaveLoadout(save, getGearCatalog(), tree);
     expect(stats.flat.meleeDamage).toBe(6);
     expect(stats.flat.maxHp).toBe(9);
-    // +6 melee from A One. The +3% weapon damage is general physical damage
-    // and rides the hit, not the tuning value.
+    // +6 melee from A One, then Alpha attunement III's +3% weapon damage.
     expect(playerTuning().meleeDamage).toBeCloseTo(
-      basePlayerTuning().meleeDamage + 6,
+      (basePlayerTuning().meleeDamage + 6) * 1.03,
     );
-    expect(gearDamageTypeMult("impact", "weapon")).toBeCloseTo(1.03);
     // 10% global + 5% meteor-only cooldown.
     expect(gearSpellCooldownMul("meteor")).toBeCloseTo(0.85);
     expect(gearSpellCooldownMul("fire_bolt")).toBeCloseTo(0.9);
-    expect(gearSpellDamageMult({ id: "meteor" })).toBeCloseTo(1.05);
-    // The talent's +10% fire damage rides the hit, not the cast multiplier.
-    expect(gearDamageTypeMult("fire", "spell")).toBeCloseTo(1.1);
+    expect(
+      gearSpellDamageMult({ id: "meteor", damageFlavor: "fire" }),
+    ).toBeCloseTo(1.1 * 1.05);
     expect(gearWeaponProcs()).toEqual([]);
   });
 

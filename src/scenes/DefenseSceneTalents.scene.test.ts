@@ -89,9 +89,9 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     const enemy = spawnTank(60, 0);
     h().step(1);
     const hp0 = enemy.damageable.hp;
-    noteTalentCrit(enemy.id, "weapon");
+    noteTalentCrit(enemy.id, "melee");
     // An id that isn't on the field leaves no keg.
-    noteTalentCrit("nobody", "weapon");
+    noteTalentCrit("nobody", "melee");
     h().step(2);
     expect(enemy.damageable.hp).toBe(hp0);
     h().step(30);
@@ -105,7 +105,7 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     const hp0 = enemy.damageable.hp;
     // Hooks still installed, but no powder keg learned.
     install({ powderKeg: null });
-    noteTalentCrit(enemy.id, "weapon");
+    noteTalentCrit(enemy.id, "melee");
     h().step(30);
     expect(enemy.damageable.hp).toBe(hp0);
   });
@@ -116,36 +116,22 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     const enemy = spawnTank(80, 0);
     h().step(1);
     const hp0 = enemy.damageable.hp;
-    noteTalentCrit("nobody", "spell");
-    noteTalentCrit(enemy.id, "spell");
+    noteTalentCrit("nobody", "fireball");
+    noteTalentCrit(enemy.id, "fireball");
     h().step(60);
     expect(enemy.damageable.hp).toBeLessThan(hp0);
   });
 
-  it("an ignored hit is thrown back as magic damage and stuns the attacker", () => {
+  it("an ignored hit is thrown back and stuns the attacker", () => {
     quietField();
     install({ reflectIgnoredHit: { stunMs: 2000 } });
     const enemy = spawnTank(60, 0);
     h().step(1);
     const hp0 = enemy.damageable.hp;
-    const hits: Array<{ type: string; cause: string; delivery: string }> = [];
-    const announce = enemy.damageable.onDamaged;
-    enemy.damageable.onDamaged = (amount, hit, crit) => {
-      hits.push(hit);
-      announce?.(amount, hit, crit);
-    };
     noteTalentHitIgnored(25, "nobody");
     noteTalentHitIgnored(25, enemy.id);
     expect(enemy.damageable.hp).toBeLessThan(hp0);
     expect(stunned(enemy.id)).toBe(true);
-    // The return is the arcane reflect triple, not the incoming hit's type.
-    expect(hits).toContainEqual(
-      expect.objectContaining({
-        type: "arcane",
-        cause: "reflect",
-        delivery: "instant",
-      }),
-    );
   });
 
   it("a reflected hit that kills the attacker doesn't stun a corpse", () => {

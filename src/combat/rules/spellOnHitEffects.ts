@@ -1,4 +1,4 @@
-import type { DamageType } from "./DamageSystem";
+import type { DamageFlavor } from "./DamageSystem";
 import type { EnemySpellStatusMap } from "./enemySpellStatus";
 import type { SpellOnHitEffects } from "../../content/spells";
 import { dotDamageMult } from "./dotDamage";
@@ -7,7 +7,7 @@ export function applySpellOnHitEffects(
   status: EnemySpellStatusMap,
   enemyId: string,
   onHit: SpellOnHitEffects,
-  dotDamageType: DamageType,
+  dotFlavor: DamageFlavor,
   /** Spell id the DoT's damage is credited to. */
   source?: string,
 ): void {
@@ -25,7 +25,7 @@ export function applySpellOnHitEffects(
       enemyId,
       onHit.dotDps * dotDamageMult(),
       onHit.dotMs,
-      dotDamageType,
+      dotFlavor,
       source,
     );
   }

@@ -1,5 +1,3 @@
-import type { DamageCause, DamageType } from "./DamageSystem";
-
 /**
  * Talent behaviours that non-talent layers need: the low-health lifesteal rate
  * (gear owns the healing), the kill hook (enemies own the death), the crit
@@ -15,9 +13,6 @@ export type TalentSpellEcho = {
   chain: boolean;
 };
 
-/** The spell a damage multiplier is asked about (only its type matters). */
-type SpellDamageTarget = { damageType?: DamageType | undefined };
-
 export type TalentHooks = {
   /** Multiplier on the lifesteal rate for a player at `hp`/`maxHp`. */
   lifestealScale: (hp: number, maxHp: number) => number;
@@ -25,11 +20,8 @@ export type TalentHooks = {
   onEnemyKilled: (nowMs: number) => void;
   /** Echo chance and power from talents (null when none is learned). */
   spellEcho: () => TalentSpellEcho | null;
-  /**
-   * Spell damage multiplier from talents (1 when none applies). `def` lets a
-   * talent tell shadow spells from the other types.
-   */
-  spellDamageMult: (def?: SpellDamageTarget) => number;
+  /** Spell damage multiplier from talents (1 when none applies). */
+  spellDamageMult: () => number;
   /** Extra lightning-spell knockback percent from talents. */
   lightningKnockbackPct: () => number;
   /** Extra crit chance for one player-dealt hit (percent). */
@@ -39,7 +31,7 @@ export type TalentHooks = {
   /** A player-dealt hit crit, with the chance and damage that roll used. */
   onPlayerCrit: (
     targetId: string,
-    cause: DamageCause | undefined,
+    source: string | undefined,
     critChancePct: number,
     critDamagePct: number,
   ) => void;
@@ -65,10 +57,6 @@ export type TalentHooks = {
   playerWarding: () => boolean;
   /** Multiplier on the player's flat damage reduction (Still Field). */
   flatReductionMult: () => number;
-  /** Multiplier on damage taken after armour and flat reduction (Grave Pact). */
-  incomingDamageMult: () => number;
-  /** Share of a frost spell's damage repeated as shadow (Necrotic Bloom). */
-  frostShadowRiderPct: () => number;
   /** Multiplier on every slow the player applies (Winds of Change). */
   slowStrengthMult: () => number;
   /** Multiplier on the radius of the player's slowing blasts. */
@@ -103,8 +91,6 @@ const NO_HOOKS: TalentHooks = {
   onDeathRefused: () => undefined,
   playerWarding: () => false,
   flatReductionMult: () => 1,
-  incomingDamageMult: () => 1,
-  frostShadowRiderPct: () => 0,
   slowStrengthMult: () => 1,
   slowAoeRadiusMult: () => 1,
   stunDurationMs: (ms) => ms,
@@ -135,9 +121,9 @@ export function talentSpellEcho(): TalentSpellEcho | null {
   return hooks.spellEcho();
 }
 
-/** Spell damage multiplier from talents (stillness, Deathless). */
-export function talentSpellDamageMult(def?: SpellDamageTarget): number {
-  return hooks.spellDamageMult(def);
+/** Spell damage multiplier from talents (stillness). */
+export function talentSpellDamageMult(): number {
+  return hooks.spellDamageMult();
 }
 
 /** Extra lightning knockback percent from talents. */
@@ -158,11 +144,11 @@ export function talentCritDamageBonusPct(): number {
 /** Report a player-dealt crit and the chance/damage its roll used. */
 export function noteTalentCrit(
   targetId: string,
-  cause?: DamageCause,
+  source?: string,
   critChancePct = 0,
   critDamagePct = 0,
 ): void {
-  hooks.onPlayerCrit(targetId, cause, critChancePct, critDamagePct);
+  hooks.onPlayerCrit(targetId, source, critChancePct, critDamagePct);
 }
 
 /** Report a player-dealt hit that could crit and did not. */
@@ -224,16 +210,6 @@ export function talentPlayerWarding(): boolean {
 /** Multiplier on the player's flat damage reduction. */
 export function talentFlatReductionMult(): number {
   return hooks.flatReductionMult();
-}
-
-/** Multiplier on damage taken after armour and flat reduction (Grave Pact). */
-export function talentIncomingDamageMult(): number {
-  return hooks.incomingDamageMult();
-}
-
-/** Share of a frost spell's damage repeated as shadow (Necrotic Bloom). */
-export function talentFrostShadowRiderPct(): number {
-  return hooks.frostShadowRiderPct();
 }
 
 /** Multiplier on every slow the player applies. */

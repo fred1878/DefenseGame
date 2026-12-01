@@ -2,9 +2,22 @@
 """Build the isometric town atlases under public/assets/town/iso/ from the free art packs.
 
 Usage: python3 scripts/build-town-iso-assets.py <packs-dir>
+       python3 scripts/build-town-iso-assets.py --add
+       python3 scripts/build-town-iso-assets.py --check
   <packs-dir> holds the downloaded packs (sdavgha-*, kyndrael-castle-sampler, antahonist-terrain).
   They are NOT committed: the licences forbid redistributing them as standalone packs. Only the
   sprites the town uses are written, graded and packed into atlases. See CREDITS.md.
+
+  --add needs no packs: it re-packs the committed lit atlas with the sprites whose `src` lives in
+  this repo (`project/...`, i.e. our own Traitwright's Hall), applying the same lit grade, then
+  runs scripts/build/pack-town-atlas.py so the shipped sheets stay packed and WebP. Use it after
+  changing that art; a full run folds it in as well.
+
+  --check needs no packs either: it compares the committed lit frames with a fresh build and exits
+  non-zero when they differ. CI runs it; `--add` fixes the diff.
+
+Deps: `pip install -r scripts/requirements.txt` (Pillow + numpy, pinned). Pipeline and conventions:
+  docs/TOWN_ART.md.
 
 Inputs: scripts/town-iso/sprites.json (sprite list, crops, fog ellipses per stage).
 Outputs (public/assets/town/iso/):
@@ -14,16 +27,22 @@ Outputs (public/assets/town/iso/):
   town-iso-fog-{1,2,3}.png   fog outside the town footprint (alpha), drawn over the ground
   town-iso-vignette.png      screen vignette, town-iso-light.png (additive light), town-iso-smoke.png
 """
-import json, os, sys
+import json, os, subprocess, sys
 import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'public/assets/town/iso')
 SPEC = json.load(open(os.path.join(ROOT, 'scripts/town-iso/sprites.json')))
-PACKS = sys.argv[1] if len(sys.argv) > 1 else os.environ.get('TOWN_ISO_PACKS', '')
-if not PACKS or not os.path.isdir(PACKS):
-    sys.exit('usage: build-town-iso-assets.py <packs-dir>')
+ARGS = sys.argv[1:]
+ADD = '--add' in ARGS
+CHECK = '--check' in ARGS
+PACKS = next((a for a in ARGS if a not in ('--add', '--check')), '') or os.environ.get('TOWN_ISO_PACKS', '')
+USAGE = 'usage: build-town-iso-assets.py <packs-dir> | --add | --check'
+if ADD and CHECK:
+    sys.exit(USAGE)
+if not (ADD or CHECK) and (not PACKS or not os.path.isdir(PACKS)):
+    sys.exit(USAGE)
 
 W, H = 1080, 2400            # mockup world
 CROP = (90, 220, 990, 2220)  # visible 900x2000 window (0.6x on a 540x1200 screen)
@@ -41,9 +60,16 @@ def grade(im, sat, val, tint=(0, 0, 0), amt=0.0):
     return Image.fromarray(a.astype(np.uint8))
 
 
+def sprite_source(s):
+    """`project/...` paths are committed here; everything else is a downloaded pack."""
+    if s['src'].startswith('project/'):
+        return os.path.join(ROOT, s['src'][len('project/'):])
+    return os.path.join(PACKS, s['src'])
+
+
 def load_sprite(key):
     s = SPEC['sprites'][key]
-    im = Image.open(os.path.join(PACKS, s['src'])).convert('RGBA')
+    im = Image.open(sprite_source(s)).convert('RGBA')
     if s['stripShadow']:  # Kyndrael bakes a translucent cast shadow; SdavGha has none
         a = np.array(im)
         m = (a[..., 3] > 0) & (a[..., 3] < 255)
@@ -76,7 +102,7 @@ def pack(images, max_w=2048, max_h=2048):
     return out
 
 
-def write_atlas(name, images, max_w=2048, max_h=2048):
+def write_atlas(name, images, max_w=2048, max_h=2048, out=OUT):
     textures = []
     pages = pack(images, max_w, max_h)
     for i, (pw, ph, p) in enumerate(pages):
@@ -89,12 +115,99 @@ def write_atlas(name, images, max_w=2048, max_h=2048):
                            'frame': {'x': x, 'y': y, 'w': im.width, 'h': im.height},
                            'spriteSourceSize': {'x': 0, 'y': 0, 'w': im.width, 'h': im.height},
                            'sourceSize': {'w': im.width, 'h': im.height}})
-        sheet.save(os.path.join(OUT, img_name), optimize=True)
+        sheet.save(os.path.join(out, img_name), optimize=True)
         textures.append({'image': img_name, 'format': 'RGBA8888', 'size': {'w': pw, 'h': ph},
                          'scale': 1, 'frames': frames})
     json.dump({'textures': textures, 'meta': {'app': 'scripts/build-town-iso-assets.py'}},
-              open(os.path.join(OUT, f'{name}.json'), 'w'), separators=(',', ':'))
+              open(os.path.join(out, f'{name}.json'), 'w'), separators=(',', ':'))
     return [t['image'] for t in textures]
+
+
+def read_atlas(name, out=OUT):
+    """Every frame of an already-built atlas, keyed by frame name."""
+    data = json.load(open(os.path.join(out, f'{name}.json')))
+    images = {}
+    for tex in data['textures']:
+        sheet = Image.open(os.path.join(out, tex['image'])).convert('RGBA')
+        for f in tex['frames']:
+            r = f['frame']
+            images[f['filename']] = sheet.crop((r['x'], r['y'], r['x'] + r['w'], r['y'] + r['h']))
+    return images
+
+
+def lit_images():
+    """The committed lit frames plus our own `project/` sprites, graded lit."""
+    images = read_atlas('town-iso-lit')
+    keys = [k for k in SPEC['lit'] if SPEC['sprites'][k]['src'].startswith('project/')]
+    if not keys:
+        sys.exit('no project/ sprites listed in scripts/town-iso/sprites.json lit')
+    for k in keys:
+        images[k] = grade(load_sprite(k), 1.0, 1.12)
+    return images
+
+
+def pack_shipping_atlases():
+    """Re-pack the sheets the build ships (minimised area, WebP q90).
+
+    pack-town-atlas.py copies frame pixels without resampling and rewrites the frame
+    rects, so running it after a build keeps the committed sheets the ones we ship.
+    """
+    subprocess.run(
+        [sys.executable, os.path.join(ROOT, 'scripts/build/pack-town-atlas.py'),
+         '--dir', OUT, '--write'],
+        check=True,
+    )
+
+
+def add_lit_sprites():
+    """Re-pack the committed lit atlas with our own sprites, graded like the rest.
+
+    The free packs are not committed, so a full rebuild is not always possible here;
+    this mode needs only the atlas and the `project/` art, and leaves every existing
+    frame's pixels untouched while giving the new ones the lit grade.
+    """
+    images = lit_images()
+    written = write_atlas('town-iso-lit', images)
+    for f in written:
+        p = os.path.join(OUT, f)
+        print(f'{f}: {Image.open(p).size} {os.path.getsize(p) // 1024} KiB, {len(images)} frames')
+    pack_shipping_atlases()
+
+
+# The shipped sheets are WebP q90 (pack-town-atlas.py), which is lossy: our own
+# Traitwright's Hall frame moves by up to ~160 on sharp edges while averaging 3.7.
+# So frames are compared on average drift, not the worst pixel; a re-graded or
+# re-cropped frame is far above this, codec noise is not.
+CHECK_MEAN_TOLERANCE = 6.0
+
+
+def frame_diff(a, b):
+    """Mean absolute channel difference between two frames (255 when they differ in size)."""
+    if a.size != b.size:
+        return 255.0
+    x, y = np.asarray(a, np.int16), np.asarray(b, np.int16)
+    return float(np.abs(x - y).mean())
+
+
+def check_atlas():
+    """Exit 1 when the committed lit frames are not what a fresh `--add` build writes.
+
+    CI runs this on every push: with the packs absent, the lit atlas is the only one the
+    pipeline can rebuild here, so it is the only one whose committed pixels can be guarded.
+    Frames are compared, not sheets: the shipped atlas is re-packed and WebP-encoded, so
+    rects and bytes differ from a fresh PNG build by design.
+    """
+    have, fresh = read_atlas('town-iso-lit'), lit_images()
+    changed = sorted(k for k in fresh.keys() & have.keys()
+                     if frame_diff(fresh[k], have[k]) > CHECK_MEAN_TOLERANCE)
+    missing, extra = sorted(fresh.keys() - have.keys()), sorted(have.keys() - fresh.keys())
+    if not (changed or missing or extra):
+        print(f'town-iso-lit: up to date ({len(have)} frames)')
+        return
+    print('town-iso-lit is stale: frames differ from a fresh build', file=sys.stderr)
+    print(f'  frames: {len(have)} committed, {len(fresh)} rebuilt; {len(changed)} changed, '
+          f'{len(missing)} missing, {len(extra)} extra', file=sys.stderr)
+    sys.exit('run scripts/build-town-iso-assets.py --add and commit the result')
 
 
 def main():
@@ -163,4 +276,9 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if CHECK:
+        check_atlas()
+    elif ADD:
+        add_lit_sprites()
+    else:
+        main()

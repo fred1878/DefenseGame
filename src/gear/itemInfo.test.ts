@@ -323,4 +323,24 @@ describe("itemInfoView", () => {
       .find((f) => f.label === "effect" && f.value.includes("mechanic"));
     expect(effect?.value).toMatch(/^mechanic: conditionDamage · condition: /);
   });
+
+  it("reads a subtype-less base and a legacy affix without inventing values", () => {
+    // Rings carry no subtype; the row says so rather than guessing one.
+    const ring = resolveItem(catalog, inst(2, "band"))!;
+    expect(
+      field(itemInfoView(catalog, ring), "Identity", "subtype").value,
+    ).toBe("—");
+    // An affix saved before roll ranges existed keeps its stored value.
+    const legacy = resolveItem(
+      catalog,
+      inst(3, "cap", { affixes: [{ id: "tough", value: 1 }] }),
+    )!;
+    const view = itemInfoView(catalog, legacy);
+    expect(field(view, "Roll #1 · Tough", "rolled (raw → stored)").value).toBe(
+      "1 (no saved roll)",
+    );
+    expect(field(view, "Groups, tags & elements", "tags").value).toContain(
+      "legacy-roll",
+    );
+  });
 });

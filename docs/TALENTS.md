@@ -82,10 +82,10 @@ Destruction is new this pass: spell power and element damage that lift the
 spell bar and, because a bomb lands through the spell path, the flasks too.
 Kairos is now the control tree, built almost entirely from slows and stuns.
 Wager's kit is real now: Copper Coin flips on every crit and the payout scales
-with the build's crit chance and crit damage. Bone Choir now ships its kit (the
-risen, spell vamp and shadow); Survivor keeps its stat skeleton while its kit
-(the tank wage) waits for a later pass, and Defender holds the ten ranged nodes
-from the retired Marksman tree until its own kit is written. [TALENT_KITS.md](./TALENT_KITS.md) records what
+with the build's crit chance and crit damage. Bone Choir and Survivor keep their stat
+skeletons while their kits (raising the dead, the tank wage) wait for a later
+pass; Defender holds the ten ranged nodes from the retired Marksman tree
+until its own kit is written. [TALENT_KITS.md](./TALENT_KITS.md) records what
 this pass shipped and the node-by-node plan for those kits, Kairos first.
 
 ### Blade — melee, armour, sustain
@@ -147,45 +147,20 @@ echo (Cascade) rolls again after every repeat, with no depth limit. Each
 repeat lands 120ms after the previous one, so a chain spreads over time instead
 of stacking in a single frame.
 
-### Bone Choir — frost, spell power, spell vamp and the risen
+### Bone Choir — frost, spell power, borrowed strength
 
-The caster tree trades lifesteal for a second body on the field: Grave Gift
-raises a zombie at night start, Spirit Caller a wraith, Gravecall a second
-zombie plus a revive charge on the bar, and Deathless Vow a second wraith.
-Every lifesteal line became spell vamp, so the tree is the spell-sustain tree
-and Blade keeps lifesteal.
+The caster tree now: spell power and frost at I–II, a cooldown/lifesteal
+pick-one at III, one follow-up at IV for every opener, and three capstones.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Grave Touch** 2: +4% spell power, allies +5% lifesteal · **Ossuary** 2: +5 armour, allies +20% of their own armour · **Choir Initiate** 1: +6 current and max HP for every ally summoned this fight · **Grave Gift** 1: +4 max HP, raises a zombie |
-| II | **Cold Hands** 2: +10% frost damage; for 5 s after a frost cast, melee allies' hits slow 40% for 2 s · **Marrow Gift** 2: +3% spell vamp · **Bone Armour** 2: +2 damage reduction, allies +1 · **Spirit Caller** 1: raises a wraith |
-| III | **Dirge** 1: −5% spell cooldowns, allies +10% attack speed and +5% lifesteal · **Requiem** 1: each ally hit grants 5% spell vamp for 2 s — pick one · **Chorus Master** 2: +4% attack speed per ally summoned · **Gravecall** 1: +6 armour, raises a second zombie and unlocks the revive charge *(needs Ossuary 2/2)* |
-| IV | **Necrotic Bloom** 2: +8% frost damage, frost spells also deal 50% / 100% of their damage as shadow *(needs Cold Hands 2/2)* · **Bone Wall** 3: +1 damage reduction, allies +5 armour and +5% max HP · **Deathless Vow** 1: +10 max HP, raises a second wraith with +5% lifesteal, you heal 30% of wraith damage *(needs Spirit Caller)* · **Rite of Bones** 3: +5% damage, allies +5% damage · **Grave Pact** 1: an ally's death heals 20% of your max HP over 4 s and halves damage taken for those 4 s |
-| V | **The Choir** 1: +10% damage, +20% frost damage, +20% attack speed; allies +20% attack speed and 20% of their melee damage as frost · **Deathless** 1: Shadowform lasts 50 s; while it is up, +20% spell damage and +100% shadow damage, and each cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest — pick one · **Kindred Bones** 3: +2% spell vamp; each rank cuts the revive charge by 5 kills |
+| I | **Grave Touch** 2: +4% spell power · **Ossuary** 2: +5 armour · **Choir Initiate** 1: +6 max HP |
+| II | **Cold Hands** 2: +8% frost damage · **Marrow Gift** 2: +2% lifesteal · **Bone Armour** 2: +2 damage reduction · **Grave Gift** 1: +4 max HP |
+| III | **Dirge** 1: −5% spell cooldowns · **Requiem** 1: +4% lifesteal — those two are pick-one · **Chorus Master** 2: +4% attack speed |
+| IV | **Necrotic Bloom** 2: +8% frost damage *(needs Cold Hands 2/2)* · **Gravecall** 1: +6 armour *(needs Ossuary 2/2)* · **Bone Wall** 3: +1 damage reduction · **Deathless Vow** 1: +10 max HP *(needs Bone Armour 2/2)* · **Rite of Bones** 2: +5% damage *(needs Grave Touch 2/2)* |
+| V | **The Choir** 1: +10% damage, +8% frost damage · **Deathless** 1: +2 damage reduction, +8 max HP — pick one · **Kindred Bones** 3: +2% lifesteal, +2 armour |
 
 Attunement: I +4% spell power · II +6 max HP · III +5% frost damage.
-
-The zombie inherits half of your melee damage, attack speed, lifesteal and
-crit, read live every swing; its HP (50% of yours) and armour (50% of yours)
-are snapshotted at summon. The wraith takes the melee stats whole and has no
-armour of its own, so Ossuary's share of its own armour gives it nothing and
-only Bone Wall's flat points land. Enemies target the zombie with the same
-priority as the player — whichever is closer — while the wraith is never
-targeted and only takes damage from a hitbox it stands in (an enemy shot that
-flies through it still hits, like any other body). The zombie chases the closest enemy within
-220 WU of itself wherever the player is, and with nothing in reach walks back
-inside 120 WU of the player; the wraith follows the enemy you last damaged and
-returns when it drifts past 300 WU. Spell vamp heals on every spell hit,
-including DoT ticks, bombs and Necrotic Bloom's shadow rider; Requiem's windows
-are tracked per ally so two allies reach 10%. Grave Pact joins armour and flat
-reduction in the player-hit resolver, so its halving is the last multiplier.
-Gravecall's revive charge starts at 0 each night, banks +1 per kill and +2 per
-ally killing blow, and raises a zombie at the player only while fewer than two
-are alive. Choir Initiate's HP is night-only and stacks with every summon,
-revives included; the next night starts from the saved maximum again. The
-Choir's +20% attack speed reaches the zombies as well as you, and the zombie
-also inherits half of your own attack speed, so a Choir zombie swings at +30%
-while the wraith takes +40% — that stacking is intended, not a bug.
 
 ### Kairos — time, slows and stuns
 
@@ -310,7 +285,7 @@ drawn and gated as before.
 | Pact | Pair | R1 (4 each) | R2 (8 each) | R3 (12 each) |
 |------|------|-------------|-------------|--------------|
 | **Skirmisher** | Blade + Destruction | +4% attack speed | +3% spell power | +6% attack speed, +5% spell power |
-| **Bone Guard** | Blade + Bone Choir | +4 armour | +3% spell vamp, +8 max HP | +6 armour, +5% weapon damage |
+| **Bone Guard** | Blade + Bone Choir | +4 armour | +3% lifesteal, +8 max HP | +6 armour, +5% weapon damage |
 | **Second Cut** | Blade + Kairos | +5% attack speed | +6% weapon damage | +6% attack speed, −3% spell cooldowns |
 | **Gambler's Edge** | Blade + Wager | +4% crit chance | +10% crit damage | +5% crit chance, +3 melee damage |
 | **Hard to Kill** | Blade + Survivor | +10 max HP | +5 armour | +12 max HP, +3% lifesteal |
@@ -322,7 +297,7 @@ drawn and gated as before.
 | **Wall Watch** | Destruction + Defender | +4 armour | +4% spell power, +3 armour | +5% spell power, +4 armour |
 | **Grave Hour** | Bone Choir + Kairos | −4% spell cooldowns | +12% frost damage | −5% spell cooldowns, +6% spell power |
 | **Grave Gamble** | Bone Choir + Wager | +4% crit chance | +6% spell power, +8% crit damage | +5% crit chance, +10% frost damage |
-| **Undying Choir** | Bone Choir + Survivor | +10 max HP | +4% spell vamp | +12 max HP, +5 armour |
+| **Undying Choir** | Bone Choir + Survivor | +10 max HP | +4% lifesteal | +12 max HP, +5 armour |
 | **Bone Rampart** | Bone Choir + Defender | +4 armour | +1 damage reduction, +5% spell power | +6 armour, +8 max HP |
 | **Fate's Clock** | Kairos + Wager | +4% crit chance | −4% spell cooldowns, +8% crit damage | +6% crit chance, +5% attack speed |
 | **Borrowed Time** | Kairos + Survivor | +10 max HP | +1 damage reduction | +12 max HP, +6% move speed |
@@ -350,7 +325,8 @@ not cut — and only adds its flavour description when there is room left.
 
 The attunement box says what the strip's `ATTUNED n/3` means: the bar runs from
 nothing to the last tier's cost (three-quarters of `treeCap`), so it fills only
-when the tree is fully attuned, with a notch at each earlier tier. Each tier
+when the tree is fully attuned, with a steel tick standing proud of the bar at
+each earlier tier boundary (visible while that tier is still empty). Each tier
 gets a column — a downward chevron, then `n · m VIGILS` and the tier's bonus.
 The three columns read as one ladder, so every payoff is visible without
 tapping. The node card no longer repeats progress; it names the lock that still

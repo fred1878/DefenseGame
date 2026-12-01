@@ -95,19 +95,6 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "gold",
   "attackSpeedPct",
   "moveSpeedPct",
-  "count",
-  "lifeStealPct",
-  "kills",
-  "allyKillsCount",
-  "reductionPerRank",
-  "hp",
-  "healPct",
-  "damageTakenMult",
-  "durationMs",
-  "spellDamagePct",
-  "shadowDamagePct",
-  "boltPowerPct",
-  "pctPerAlly",
 ] as const;
 export const TALENTS_REQUIREMENT_BOOT_KEYS = ["node", "minRank"] as const;
 export const TALENTS_PACT_BOOT_KEYS = [
@@ -359,55 +346,6 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
       return { kind, bonusPct: n("bonusPct") };
     case "fateRoll":
       return { kind, wardMs: whole("wardMs") };
-    case "risenZombie":
-      return { kind, count: whole("count") };
-    case "risenWraith":
-      return {
-        kind,
-        count: whole("count"),
-        ...(row.lifeStealPct === undefined
-          ? {}
-          : { lifeStealPct: n("lifeStealPct") }),
-      };
-    case "zombieRevive":
-      return {
-        kind,
-        kills: whole("kills"),
-        allyKillsCount: whole("allyKillsCount"),
-        reductionPerRank: n("reductionPerRank"),
-      };
-    case "allyOnHitSlow":
-      return {
-        kind,
-        slowPct: n("slowPct"),
-        ms: whole("ms"),
-        windowMs: whole("windowMs"),
-      };
-    case "spellVampOnAllyHit":
-      return { kind, pct: n("pct"), ms: whole("ms") };
-    case "summonMaxHp":
-      return { kind, hp: whole("hp") };
-    case "chorusSpeed":
-      return { kind, pctPerAlly: n("pctPerAlly") };
-    case "frostShadowRider":
-      return { kind, pct: n("pct") };
-    case "gravePact":
-      return {
-        kind,
-        healPct: n("healPct"),
-        ms: whole("ms"),
-        damageTakenMult: n("damageTakenMult"),
-      };
-    case "deathlessShadowform":
-      return {
-        kind,
-        durationMs: whole("durationMs"),
-        spellDamagePct: n("spellDamagePct"),
-        shadowDamagePct: n("shadowDamagePct"),
-        boltPowerPct: n("boltPowerPct"),
-      };
-    case "allyDamageHeal":
-      return { kind, healPct: n("healPct") };
     default:
       throw new ConfigLoadError(`Unknown talent ability "${kind}" at ${path}`);
   }

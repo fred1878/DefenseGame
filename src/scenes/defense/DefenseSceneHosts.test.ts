@@ -10,7 +10,6 @@ import {
   combatTally,
   resetCombatTally,
 } from "../../e2e/combatTally";
-import { playerSpellHit } from "../../combat/rules/DamageSystem";
 
 const btn = () => ({
   container: {
@@ -118,48 +117,31 @@ describe("defenseEnemySpawnerHost", () => {
     const go = {} as Phaser.GameObjects.GameObject;
     t.host.maskWorldObject?.(go);
     expect(t.registerWorldDraw).toHaveBeenCalledWith(go);
-    t.host.notifyDamaged?.(
-      enemy,
-      7,
-      playerSpellHit(7, "fire", "instant", { sourceId: "spell" }),
-    );
+    t.host.notifyDamaged?.(enemy, 7, "fire", "spell");
     expect(t.damageNumbers.floatFromSource).toHaveBeenCalledWith(
       "e1",
       {},
       7,
-      { damageType: "fire" },
+      { flavor: "fire" },
       undefined,
     );
     // A crit is flagged on the number so it renders in the crit style.
-    t.host.notifyDamaged?.(
-      enemy,
-      11,
-      playerSpellHit(11, "fire", "instant", { sourceId: "spell" }),
-      true,
-    );
+    t.host.notifyDamaged?.(enemy, 11, "fire", "spell", true);
     expect(t.damageNumbers.floatFromSource).toHaveBeenLastCalledWith(
       "e1",
       {},
       11,
-      { damageType: "fire" },
+      { flavor: "fire" },
       true,
     );
   });
 
   it("records the combat tally only in E2E mode", () => {
     const t = make();
-    t.host.notifyDamaged?.(
-      enemy,
-      3,
-      playerSpellHit(3, "fire", "instant", { sourceId: "spell" }),
-    );
+    t.host.notifyDamaged?.(enemy, 3, "fire", "spell");
     const before = JSON.stringify([combatTally(), castTally()]);
     vi.stubEnv("VITE_E2E", "true");
-    t.host.notifyDamaged?.(
-      enemy,
-      3,
-      playerSpellHit(3, "fire", "instant", { sourceId: "spell" }),
-    );
+    t.host.notifyDamaged?.(enemy, 3, "fire", "spell");
     expect(JSON.stringify([combatTally(), castTally()])).not.toBe(before);
   });
 });

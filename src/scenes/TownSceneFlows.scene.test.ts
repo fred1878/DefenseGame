@@ -92,6 +92,16 @@ describe("TownScene flows (real Phaser)", () => {
     h().step(2);
     // Opening a shop rolls stock and persists it through applyGearChange.
     expect(getSave(town.registry).shops.blacksmith).toBeDefined();
+
+    // Close and reopen the same shop: the built panel is reused, not rebuilt.
+    const objects = town.children.list.length;
+    tapTown(h(), town, "shop-close");
+    h().step(2);
+    expect(town.e2eGetUiTapTargets()["shop-close"]).toBeUndefined();
+    tapTown(h(), town, "town-building-town_special_moon_brazier");
+    h().step(2);
+    expect(town.e2eGetUiTapTargets()["shop-close"]).toBeDefined();
+    expect(town.children.list.length).toBe(objects);
     await restartTown();
     tapTown(h(), town, "town-building-town_market_stall");
     h().step(2);

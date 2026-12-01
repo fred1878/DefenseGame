@@ -1,12 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setTalentHooks } from "./talentHooks";
-import {
-  applyDamage,
-  playerSpellHit,
-  type DamageCause,
-  type Damageable,
-  type DamageType,
-} from "./DamageSystem";
+import { applyDamage, type Damageable } from "./DamageSystem";
 import { EnemySpellStatusMap } from "./enemySpellStatus";
 
 describe("EnemySpellStatusMap", () => {
@@ -39,7 +33,7 @@ describe("EnemySpellStatusMap", () => {
     expect(m.moveSpeedMultiplier("e1")).toBe(1);
   });
 
-  it("fires onDamaged once per DOT tick with stored type", () => {
+  it("fires onDamaged once per DOT tick with stored flavor", () => {
     const m = new EnemySpellStatusMap();
     m.applyDot("e1", 20, 2000, "fire");
     const onDamaged = vi.fn();
@@ -51,15 +45,12 @@ describe("EnemySpellStatusMap", () => {
       team: "enemy",
       onDamaged,
     };
-    m.tick(250, (enemyId, amount, damageType) => {
+    m.tick(250, (enemyId, amount, flavor) => {
       expect(enemyId).toBe("e1");
-      applyDamage(damageable, playerSpellHit(amount, damageType, "dot"));
+      applyDamage(damageable, amount, flavor);
     });
     expect(onDamaged).toHaveBeenCalledTimes(1);
-    expect(onDamaged).toHaveBeenCalledWith(
-      5,
-      expect.objectContaining({ type: "fire", cause: "spell" }),
-    );
+    expect(onDamaged).toHaveBeenCalledWith(5, "fire");
   });
 
   it("credits DOT ticks to whoever applied the strongest DOT", () => {
@@ -80,56 +71,7 @@ describe("EnemySpellStatusMap", () => {
       team: "enemy",
       onDamaged,
     });
-    expect(onDamaged).toHaveBeenCalledWith(
-      7.5,
-      expect.objectContaining({
-        type: "fire",
-        cause: "spell",
-        sourceId: "flamestrike",
-      }),
-    );
-  });
-
-  it("keeps the winning DOT's type and cause when a weaker one lands", () => {
-    const m = new EnemySpellStatusMap();
-    m.applyDot("e1", 20, 2000, "fire", "flamestrike", "spell");
-    // A weaker physical proc DoT must not retype the fire ticks to impact
-    // (which would pay lifesteal instead of spell vamp) or take their credit,
-    // though its longer window still extends the burn.
-    m.applyDot("e1", 5, 4000, "impact", "proc", "proc");
-    const ticks: Array<{
-      amount: number;
-      damageType: DamageType;
-      source: string | undefined;
-      cause: DamageCause | undefined;
-    }> = [];
-    m.tick(250, (_id, amount, damageType, source, cause) => {
-      ticks.push({ amount, damageType, source, cause });
-    });
-    expect(ticks.length).toBeGreaterThan(0);
-    for (const tick of ticks) {
-      expect(tick.amount).toBe(5);
-      expect(tick.damageType).toBe("fire");
-      expect(tick.source).toBe("flamestrike");
-      expect(tick.cause).toBe("spell");
-    }
-  });
-
-  it("hands the ticks to a stronger DOT, type and cause included", () => {
-    const m = new EnemySpellStatusMap();
-    m.applyDot("e1", 20, 4000, "fire", "flamestrike", "spell");
-    m.applyDot("e1", 30, 2000, "impact", "proc", "proc");
-    const ticks: Array<{
-      damageType: DamageType;
-      source: string | undefined;
-      cause: DamageCause | undefined;
-    }> = [];
-    m.tick(250, (_id, _amount, damageType, source, cause) => {
-      ticks.push({ damageType, source, cause });
-    });
-    expect(ticks).toEqual([
-      { damageType: "impact", source: "proc", cause: "proc" },
-    ]);
+    expect(onDamaged).toHaveBeenCalledWith(7.5, "fire", "flamestrike");
   });
 
   it("clears a finished DOT after the last tick", () => {
@@ -161,10 +103,7 @@ describe("applyDotTickToDamageable", () => {
 
     m.applyDot("e1", 20, 2000, "fire");
     m.applyDotTickToDamageable("e1", damageable);
-    expect(onDamaged).toHaveBeenCalledWith(
-      5,
-      expect.objectContaining({ type: "fire", cause: "spell" }),
-    );
+    expect(onDamaged).toHaveBeenCalledWith(5, "fire");
     expect(damageable.hp).toBe(95);
   });
 });

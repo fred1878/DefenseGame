@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import shipped from "../../../public/data/talents.json";
 import { talentFixtureRaw } from "../../test/talentFixture";
+import { ConfigLoadError } from "./configValidation";
 import { normalizeTalents } from "./normalizeTalents";
 
 type Raw = Record<string, unknown> & {
@@ -166,5 +167,76 @@ describe("normalizeTalents", () => {
     ],
   ])("rejects %s", (_name, fn, err) => {
     expect(() => normalizeTalents(mutate(fn))).toThrow(err);
+  });
+});
+
+describe("normalizeTalents structural guards", () => {
+  it.each([
+    [
+      "gates that are not strictly increasing",
+      (r: Raw) => {
+        r.config.rowGates = [0, 4, 2];
+      },
+    ],
+    [
+      "an empty gate list",
+      (r: Raw) => {
+        r.config.rowGates = [];
+      },
+    ],
+    [
+      "a tree cap below the last gate",
+      (r: Raw) => {
+        r.config.treeCap = 2;
+      },
+    ],
+    [
+      "a pact that names a single tree",
+      (r: Raw) => {
+        r.pacts[0]!.trees = ["a"];
+      },
+    ],
+    [
+      "a pact naming an unknown tree",
+      (r: Raw) => {
+        r.pacts[0]!.trees = ["a", "gone"];
+      },
+    ],
+    [
+      "a pact pairing a tree with itself",
+      (r: Raw) => {
+        r.pacts[0]!.trees = ["a", "a"];
+      },
+    ],
+    [
+      "a duplicate pact pair",
+      (r: Raw) => {
+        r.pacts.push({ ...r.pacts[0], id: "p2" });
+      },
+    ],
+    [
+      "a pick-one group spanning two stations",
+      (r: Raw) => {
+        r.trees[0]!.nodes[3]!.group = "a2";
+      },
+    ],
+    [
+      "an empty tree list",
+      (r: Raw) => {
+        r.trees = [];
+      },
+    ],
+  ])("rejects %s", (_name, fn) => {
+    expect(() => normalizeTalents(mutate(fn))).toThrow(ConfigLoadError);
+  });
+
+  it("treats an absent attunement entry as an empty effect", () => {
+    const cat = normalizeTalents(
+      mutate((r: Raw) => {
+        const tree = r.trees[0] as unknown as { attunement: unknown[] };
+        tree.attunement[0] = undefined;
+      }),
+    );
+    expect(cat.trees[0]!.attunement[0]).toEqual({ modifiers: [], procs: [] });
   });
 });

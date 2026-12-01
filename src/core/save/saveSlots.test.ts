@@ -49,7 +49,9 @@ describe("saveSlots", () => {
     const save = createNewSave();
     save.night = 4;
     save.gold = 85;
-    const written = writeSaveSlot(2, save, 1_700_000_000_000);
+    const result = writeSaveSlot(2, save, 1_700_000_000_000);
+    expect(result.written).toBe(true);
+    const written = result.slot;
     expect(written.empty).toBe(false);
     expect(written.night).toBe(4);
     expect(written.gold).toBe(85);
@@ -174,8 +176,9 @@ describe("saveSlots", () => {
     expect(readSaveSlot(0)).toBeNull();
     expect(loadSaveSlot(0)).toBeNull();
     expect(() => deleteSaveSlot(0)).not.toThrow();
-    const written = writeSaveSlot(0, createNewSave(), 5);
-    expect(written.savedAt).toBe(5);
+    const result = writeSaveSlot(0, createNewSave(), 5);
+    expect(result.slot.savedAt).toBe(5);
+    expect(result.written).toBe(false);
     vi.unstubAllGlobals();
 
     const items = stubStorage();

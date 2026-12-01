@@ -3,10 +3,13 @@ import { playUiSfx } from "../../audio/uiSfx";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
-import type { ModalInputLease } from "../../input/modalBackdrop";
+import type { ModalPanel } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
 import {
-  fitText,
+  fitGoldText,
+  fitTextShrinking,
+  setTextColor,
+  setTextFontStyle,
   type Box,
   type DgKit,
   type Tap,
@@ -74,9 +77,8 @@ type Chip = {
  * bottom action bar. Upgrade / reroll show in the bar when nothing is selected.
  */
 export class ShopPanel {
-  private readonly root: Phaser.GameObjects.Container;
   private readonly kit: DgKit;
-  private readonly lease: ModalInputLease;
+  private readonly modal: ModalPanel;
   private readonly subtitle: Phaser.GameObjects.Text;
   private readonly goldText: Phaser.GameObjects.Text;
   private readonly closeTap: Tap;
@@ -97,6 +99,8 @@ export class ShopPanel {
   private state: GearPanelState;
   private perPage = 12;
   private tornDown = false;
+  /** Closed but kept built; `reopen()` shows it again without rebuilding. */
+  private closed = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -109,14 +113,13 @@ export class ShopPanel {
     this.state = createGearPanelState("shop");
     const o = createOverlayRoot(scene);
     playUiSfx(scene, "panelOpen");
-    this.root = o.root;
     this.kit = o.kit;
-    this.lease = o.lease;
+    this.modal = o.modal;
     const kit = this.kit;
 
     const head = kit.header(
       shopHeader(ctx, getSave()).title,
-      () => this.destroy(),
+      () => this.close(),
       ctx.shop.id === "blacksmith" ? "hammer" : "coins",
     );
     this.subtitle = head.subtitle;
@@ -267,8 +270,10 @@ export class ShopPanel {
     const ctx = this.ctx;
     const st = this.state;
     const head = shopHeader(ctx, save);
-    fitText(this.subtitle, head.subtitle, 244);
-    this.goldText.setText(head.gold);
+    // Shrink rather than trim: the trader's line ends in "New stock every
+    // night" and the tail is the part worth keeping.
+    fitTextShrinking(this.subtitle, head.subtitle, 244);
+    fitGoldText(this.goldText, head.gold);
     const wants = st.tab === "requests";
     this.tabs.set(st.tab === "shop" ? 0 : wants ? 2 : 1, [
       head.buyCount,
@@ -291,10 +296,11 @@ export class ShopPanel {
       chip.tap.setEnabled(on);
       if (!v) return;
       chip.label.setText(v.label);
-      chip.label.setColor(
+      setTextColor(
+        chip.label,
         v.active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
       );
-      chip.label.setFontStyle(v.active ? "bold" : "normal");
+      setTextFontStyle(chip.label, v.active ? "bold" : "normal");
       const w = (chip.label.width || 0) + 26;
       chip.box.move(cx, 176, w, 32);
       chip.box.paint(
@@ -356,28 +362,72 @@ export class ShopPanel {
       card.show(showSoon ? (locked[i] ?? null) : null);
     });
 
-    this.detail.show(
-      wants ? requestDetail(ctx, save, st) : shopDetail(ctx, save, st),
-      "",
-    );
+    this.showDetail(save, st);
     this.actionBar.show(
       wants ? requestActions(ctx, save, st) : shopActions(ctx, save, st),
     );
     const foot = shopFootnote(ctx, st);
-    this.footnote.setText(foot.text).setColor(foot.color);
+    this.footnote.setText(foot.text);
+    setTextColor(this.footnote, foot.color);
+  }
+
+  /**
+   * An idle card has no item to paint, so it stays unbuilt: the box is passed
+   * null and shows its hint instead of creating ~90 slots nobody reads.
+   */
+  private showDetail(save: SaveGame, st: GearPanelState): void {
+    const detail =
+      st.tab === "requests"
+        ? requestDetail(this.ctx, save, st)
+        : shopDetail(this.ctx, save, st);
+    this.detail.show(
+      detail.idle ? null : detail,
+      detail.idle ? detail.subline : "",
+    );
+  }
+
+  /** True while the panel is on screen (closed panels stay built for reuse). */
+  get isOpen(): boolean {
+    return !this.closed && !this.tornDown;
+  }
+
+  /**
+   * Close without destroying: hide the overlay, release the modal input and
+   * keep every built object, so `reopen()` costs one refresh instead of a
+   * rebuild (the warm open the benchmark measures).
+   */
+  close(): void {
+    if (this.tornDown || this.closed) return;
+    this.closed = true;
+    playUiSfx(this.kit.scene, "panelClose");
+    this.itemInfo.close();
+    this.modal.suspend();
+    this.onDismiss?.();
+  }
+
+  /** Show a closed panel again on the current save (tab, filter and page kept). */
+  reopen(): void {
+    if (this.tornDown) throw new Error("ShopPanel.reopen after destroy");
+    if (!this.closed) return;
+    this.closed = false;
+    this.modal.resume();
+    playUiSfx(this.kit.scene, "panelOpen");
+    this.refresh();
   }
 
   destroy(): void {
     if (this.tornDown) return;
+    const wasOpen = !this.closed;
     this.tornDown = true;
-    playUiSfx(this.kit.scene, "panelClose");
     this.itemInfo.destroy();
-    this.lease.release();
-    if (this.root.active) this.root.destroy();
-    this.onDismiss?.();
+    this.modal.close();
+    if (wasOpen) this.onDismiss?.();
   }
 
   e2eTapTargets(): E2eTapTargets {
+    // A closed panel keeps its objects but is not on screen: report nothing, so
+    // a stale id cannot be tapped from Town.
+    if (!this.isOpen) return {};
     const out: E2eTapTargets = {};
     const add = (id: string, t: Tap) =>
       addTapTarget(out, id, t, { requireVisible: true });

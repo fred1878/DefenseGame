@@ -126,18 +126,6 @@ describe("talentAbilities", () => {
       critDamageAtLowHp: null,
       doubleCrit: null,
       fateRoll: null,
-      zombies: 0,
-      wraiths: 0,
-      wraithLifeStealPct: 0,
-      zombieRevive: null,
-      allyOnHitSlow: null,
-      allySpellVamp: null,
-      summonMaxHp: 0,
-      chorusSpeed: null,
-      frostShadowRiderPct: 0,
-      gravePact: null,
-      deathlessShadowform: null,
-      allyDamageHealPct: 0,
     });
   });
 

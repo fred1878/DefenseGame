@@ -12,8 +12,7 @@ import {
   createStructureArt,
   type StructureArt,
 } from "../../world/structureArt";
-import type { DamageType } from "../../combat/rules/DamageSystem";
-import type { DamageDelivery } from "../../combat/rules/damageTypes";
+import type { DamageFlavor } from "../../combat/rules/DamageSystem";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import {
   blastVictims,
@@ -56,12 +55,7 @@ import {
 /** What traps and kegs need from the running night (wired by the scene). */
 export type StructureCombatHost = {
   targets: () => readonly CombatTarget[];
-  hurt: (
-    targetId: string,
-    amount: number,
-    damageType: DamageType,
-    delivery: DamageDelivery,
-  ) => void;
+  hurt: (targetId: string, amount: number, flavor: DamageFlavor) => void;
   slow: (targetId: string, slowFraction: number, durationMs: number) => void;
   wu: (atDefault2x: number) => number;
   /** Live player projectiles (a hero shot into a keg sets it off). */
@@ -216,7 +210,7 @@ export class DefenseStructures {
     const cfg = getStructuresConfig();
     const targets = host.targets();
     const sinks: TrapSinks = {
-      hurt: (id, amount, delivery) => host.hurt(id, amount, "impact", delivery),
+      hurt: (id, amount) => host.hurt(id, amount, "physical"),
       slow: (id, pct, ms) => host.slow(id, pct, ms),
     };
     for (const entry of this.entries.values()) {
@@ -327,7 +321,7 @@ export class DefenseStructures {
     const radius = host.wu(stats.radiusWu ?? 80);
     const damage = kegBlastDamage(stats, mul, mul > 1);
     for (const id of blastVictims(r.rect.x, r.rect.y, radius, host.targets())) {
-      host.hurt(id, damage, "fire", "blast");
+      host.hurt(id, damage, "fire");
     }
     this.spawnExplosion(r.rect.x, r.rect.y, radius);
     for (const other of this.runtimes) {

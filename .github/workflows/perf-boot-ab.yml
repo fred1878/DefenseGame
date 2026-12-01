@@ -1,0 +1,128 @@
+name: Perf boot A/B
+
+# Does the town-atlas repack actually shorten the boot main thread? Measures the
+# same shipped frames in the pre-repack geometry (scripts/perf/atlas-layout-control.py)
+# against the repacked sheets, both WebP q90 so only the layout differs, and
+# interleaves the runs so drift hits both variants equally.
+#
+# The same job also proves rendering is unchanged with a pixel-exact layout
+# parity diff (old rects vs new rects).
+#
+# Hand-dispatched only: it takes ~10 minutes and is not a merge gate.
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Paired repetitions per variant
+        default: "10"
+        required: false
+      baseline_ref:
+        description: Commit holding the pre-repack atlas JSON
+        default: "53e052df"
+        required: false
+      profile:
+        description: Link profile for the boot scenario (4g / fast3g / slow3g)
+        default: "4g"
+        required: false
+      cpu:
+        description: CPU throttling rate
+        default: "4"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # Dispatch inputs may be blank; keep the defaults here too.
+      BASELINE_REF: ${{ inputs.baseline_ref || '53e052df' }}
+      RUNS: ${{ inputs.runs || '10' }}
+      PROFILE: ${{ inputs.profile || '4g' }}
+      CPU: ${{ inputs.cpu || '4' }}
+      RESULTS: docs/perf-results/${{ github.run_id }}-boot-ab
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci --include=dev
+
+      # Pillow is only needed to build the control sheets, not to build the game.
+      - name: Python deps for the control atlases
+        run: |
+          python3 -m venv .venv-perf
+          .venv-perf/bin/pip install --quiet pillow
+
+      - name: Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build production dist (repacked atlases)
+        # VITE_BASE=/ : the harness serves dist at the origin root, and a plain
+        # production build is rooted at the Pages path /DefenseGame/.
+        run: VITE_BASE=/ npm run build
+
+      - name: Control dist (pre-repack layout, shipped pixels)
+        run: |
+          set -euo pipefail
+          rm -rf dist-baseline
+          cp -r dist dist-baseline
+          .venv-perf/bin/python scripts/perf/atlas-layout-control.py \
+            --baseline "$BASELINE_REF" --out dist-baseline/assets/town/iso
+
+      - name: Boot A/B (interleaved pairs, every run profiled)
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 "$RUNS"); do
+            echo "=== pair $i/$RUNS ==="
+            timeout 180 node scripts/perf/load-audit.mjs --scenario boot --profile "$PROFILE" --cpu "$CPU" \
+              --runs 1 --cpuprofile all --dist dist-baseline --label "baseline-$i" --out "$RESULTS"
+            timeout 180 node scripts/perf/load-audit.mjs --scenario boot --profile "$PROFILE" --cpu "$CPU" \
+              --runs 1 --cpuprofile all --dist dist --label "packed-$i" --out "$RESULTS"
+          done
+          node scripts/perf/compare-boot-ab.mjs "$RESULTS" baseline packed | tee "$RESULTS/boot-ab.md"
+
+      - name: E2E build
+        run: npm run build:e2e
+
+      - name: Layout parity (old rects vs new rects, same pixels)
+        # Both sides lossless: q90 is not translation-invariant, so a lossy pair
+        # differs by encoder noise (78.5k px, max 16/255) even when every frame is
+        # right. Lossless makes any difference a real geometry bug.
+        run: |
+          set -euo pipefail
+          rm -rf dist-e2e-packed dist-e2e-baseline
+          cp -r dist dist-e2e-packed
+          cp -r dist dist-e2e-baseline
+          .venv-perf/bin/python scripts/perf/atlas-layout-control.py \
+            --lossless-shipped --dir dist-e2e-packed/assets/town/iso
+          .venv-perf/bin/python scripts/perf/atlas-layout-control.py \
+            --baseline "$BASELINE_REF" --codec lossless \
+            --dir dist-e2e-packed/assets/town/iso \
+            --out dist-e2e-baseline/assets/town/iso
+          node scripts/perf/visual-parity.mjs --dist dist-e2e-packed \
+            --out "$RESULTS/parity/packed" --only town-idle --mode webgl
+          node scripts/perf/visual-parity.mjs --dist dist-e2e-baseline \
+            --out "$RESULTS/parity/baseline" --only town-idle --mode webgl
+          # Lossless art still shifts sampled texels by one code value on ~0.02 %
+          # of pixels when the sheets change size; anything above that is a bug.
+          node scripts/perf/visual-parity.mjs --compare "$RESULTS/parity/packed" "$RESULTS/parity/baseline" --tolerance 2
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: perf-boot-ab
+          path: |
+            docs/perf-results/*-boot-ab/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14

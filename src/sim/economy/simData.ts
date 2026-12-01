@@ -145,6 +145,25 @@ export type NightStage = {
   startSec: number;
   /** Seconds from this group's first to its last spawn. */
   spanSec: number;
+  /**
+   * Share (0..1) of this group's HP in enemies at least twice its mean enemy
+   * HP. A group whose HP sits in a few big bodies gives area attacks less of
+   * a crowd to sweep; see `nightPressure`.
+   */
+  eliteHpShare?: number;
+};
+
+/**
+ * What a night's threat is made of, for the part the model prices. Two nights
+ * with the same HP and damage totals play differently when one is all melee
+ * chaff and the other shoots over the wall, so `nightPressure` charges the
+ * ranged share at `rangedThreat` (see `power.ts`). Only the share the model
+ * prices is recorded: an unpriced field here would be a claim the win chance
+ * never sees.
+ */
+export type NightComposition = {
+  /** Share (0..1) of the night's player damage dealt by bodies that attack at range. */
+  rangedDamageShare: number;
 };
 
 /** One campaign night's reward and enemy totals (from `waves.json` × `enemies.json`). */
@@ -160,14 +179,49 @@ export type NightDifficulty = {
   totalWallDamage: number;
   /** Seconds from the first to the last spawn. */
   spawnSpanSec: number;
+  /**
+   * Share (0..1) of the night's HP in enemies at least twice its mean enemy
+   * HP (the mini-boss rows carry a 3–9.8× `hpMul`, the chaff 1–3.8×). Elite
+   * nights are not a crowd to sweep, so area attacks are worth less there.
+   */
+  eliteHpShare?: number;
+  /** Mix of the bodies behind those totals (ranged / siege shares). */
+  composition?: NightComposition;
   /** Spawn groups in spawn order (`missing` = treat the whole night as one stage). */
   stages?: NightStage[];
 };
 
+/** Attack kits that resolve at range (the game's own ranged timing blocks). */
+const RANGED_KITS = [
+  "stationaryRanged",
+  "javelineer",
+  "lobber",
+  "arrowRain",
+] as const;
+
 type RawEnemy = {
   hp?: unknown;
   damage?: unknown;
-  combat?: { wall?: { damage?: unknown } };
+  behavior?: unknown;
+  combat?: {
+    wall?: { damage?: unknown };
+    stationaryRanged?: unknown;
+    javelineer?: unknown;
+    lobber?: unknown;
+    arrowRain?: unknown;
+  };
+};
+
+/** A body that attacks at range: it shoots over the wall instead of walking to it. */
+function isRangedBody(enemy: RawEnemy): boolean {
+  if (enemy.behavior === "rangedHybrid") return true;
+  const combat = enemy.combat ?? {};
+  return RANGED_KITS.some((kit) => combat[kit] !== undefined);
+}
+
+/** Running sum behind `NightComposition.rangedDamageShare`. */
+type CompositionTotals = {
+  rangedDamage: number;
 };
 type RawGroup = {
   atMs?: unknown;
@@ -180,6 +234,81 @@ type RawGroup = {
 
 const num = (v: unknown): number =>
   typeof v === "number" && Number.isFinite(v) ? v : 0;
+
+/**
+ * A group is elite when its per-enemy HP is at least twice the night's mean
+ * enemy HP. Those are the mini-boss rows: a wave of them is a duel, not a
+ * crowd, so area attacks lose the extra bodies `crowdTargets` credits them.
+ * Measured against the night, not the group, so a stage of one monster still
+ * reads as elite when it towers over the chaff around it.
+ */
+const isEliteGroup = (hpEach: number, count: number, meanHp: number) =>
+  count > 0 && hpEach >= 2 * meanHp;
+
+/** A spawn group's stage plus the per-enemy HP that decides if it is elite. */
+type PendingStage = { stage: NightStage; hpEach: number };
+
+/** Add one night's groups to `d` and return its stages (unsorted). */
+function addGroups(
+  d: NightDifficulty,
+  groups: readonly RawGroup[],
+  enemiesRaw: Record<string, unknown>,
+  key: string,
+  composition: CompositionTotals,
+): PendingStage[] {
+  const pending: PendingStage[] = [];
+  for (const g of groups) {
+    const enemy = enemiesRaw[String(g.enemyId)] as RawEnemy | undefined;
+    if (!enemy) {
+      throw new Error(`waves.${key}: unknown enemy "${String(g.enemyId)}"`);
+    }
+    const count = num(g.count);
+    const hpEach = num(enemy.hp) * (num(g.hpMul) > 0 ? num(g.hpMul) : 1);
+    const dmgMul = num(g.damageMul) > 0 ? num(g.damageMul) : 1;
+    const hp = count * hpEach;
+    const damage = count * num(enemy.damage) * dmgMul;
+    const wallDamage = count * num(enemy.combat?.wall?.damage) * dmgMul;
+    d.enemyCount += count;
+    d.totalHp += hp;
+    d.totalDamage += damage;
+    d.totalWallDamage += wallDamage;
+    if (isRangedBody(enemy)) composition.rangedDamage += damage;
+    const lastMs = num(g.atMs) + Math.max(0, count - 1) * num(g.intervalMs);
+    d.spawnSpanSec = Math.max(d.spawnSpanSec, lastMs / 1000);
+    if (count > 0) {
+      pending.push({
+        hpEach,
+        stage: {
+          enemyCount: count,
+          totalHp: hp,
+          totalDamage: damage,
+          totalWallDamage: wallDamage,
+          startSec: num(g.atMs) / 1000,
+          spanSec: (Math.max(0, count - 1) * num(g.intervalMs)) / 1000,
+        },
+      });
+    }
+  }
+  return pending;
+}
+
+/**
+ * Flag each stage as all-elite or all-chaff against the night's mean enemy HP
+ * (one stage per group), push them in spawn order, and return the night's
+ * elite HP share.
+ */
+function addStages(d: NightDifficulty, pending: readonly PendingStage[]): void {
+  const meanHp = d.enemyCount > 0 ? d.totalHp / d.enemyCount : 0;
+  let eliteHp = 0;
+  for (const { stage, hpEach } of pending) {
+    const elite = isEliteGroup(hpEach, 1, meanHp);
+    stage.eliteHpShare = elite ? 1 : 0;
+    if (elite) eliteHp += stage.totalHp;
+    d.stages!.push(stage);
+  }
+  d.stages!.sort((a, b) => a.startSec - b.startSec);
+  d.eliteHpShare = d.totalHp > 0 ? Math.min(1, eliteHp / d.totalHp) : 0;
+}
 
 export function waveDifficulties(
   wavesRaw: unknown,
@@ -203,35 +332,15 @@ export function waveDifficulties(
       spawnSpanSec: 0,
       stages: [],
     };
-    for (const g of groups) {
-      const enemy = enemiesRaw[String(g.enemyId)] as RawEnemy | undefined;
-      if (!enemy) {
-        throw new Error(`waves.${key}: unknown enemy "${String(g.enemyId)}"`);
-      }
-      const count = num(g.count);
-      d.enemyCount += count;
-      const hpMul = num(g.hpMul) > 0 ? num(g.hpMul) : 1;
-      const dmgMul = num(g.damageMul) > 0 ? num(g.damageMul) : 1;
-      const hp = count * num(enemy.hp) * hpMul;
-      const damage = count * num(enemy.damage) * dmgMul;
-      const wallDamage = count * num(enemy.combat?.wall?.damage) * dmgMul;
-      d.totalHp += hp;
-      d.totalDamage += damage;
-      d.totalWallDamage += wallDamage;
-      const lastMs = num(g.atMs) + Math.max(0, count - 1) * num(g.intervalMs);
-      d.spawnSpanSec = Math.max(d.spawnSpanSec, lastMs / 1000);
-      if (count > 0) {
-        d.stages!.push({
-          enemyCount: count,
-          totalHp: hp,
-          totalDamage: damage,
-          totalWallDamage: wallDamage,
-          startSec: num(g.atMs) / 1000,
-          spanSec: (Math.max(0, count - 1) * num(g.intervalMs)) / 1000,
-        });
-      }
-    }
-    d.stages!.sort((a, b) => a.startSec - b.startSec);
+    const composition: CompositionTotals = { rangedDamage: 0 };
+    const pending = addGroups(d, groups, enemiesRaw, key, composition);
+    addStages(d, pending);
+    d.composition = {
+      rangedDamageShare:
+        d.totalDamage > 0
+          ? Math.min(1, composition.rangedDamage / d.totalDamage)
+          : 0,
+    };
     out.push(d);
   }
   return out.sort((a, b) => a.night - b.night);

@@ -63,39 +63,7 @@ describe("normalizeItems", () => {
     expect(c.uniques.flamebrand!.procs[0]!.kind).toBe("dot");
   });
 
-  it("gives each weapon its subtype's damage type", () => {
-    const c = normalizeItems(
-      withPatch((r) => {
-        r.subtypes = {
-          sword: {
-            label: "Sword",
-            family: "blade",
-            tags: [],
-            damageType: "slashing",
-          },
-          bow: { label: "Bow", family: "bow", damageType: "piercing" },
-        };
-      }),
-    );
-    expect(c.subtypes.sword!.damageType).toBe("slashing");
-    expect(c.bases.blade!.melee?.damageType).toBe("slashing");
-    expect(c.bases.bow!.ranged?.damageType).toBe("piercing");
-    // An unauthored subtype falls back to `impact`.
-    expect(
-      normalizeItems(gearFixtureRaw()).bases.blade!.melee?.damageType,
-    ).toBe("impact");
-    expect(() =>
-      normalizeItems(
-        withPatch((r) => {
-          r.subtypes = {
-            sword: { label: "Sword", family: "blade", damageType: "holy" },
-          };
-        }),
-      ),
-    ).toThrow(ConfigLoadError);
-  });
-
-  it("resolves every base's subtype from its authored row", () => {
+  it("resolves every base's subtype from the row or its style", () => {
     const c = normalizeItems(gearFixtureRaw());
     expect(c.bases.blade!.subtype).toBe("sword");
     expect(c.bases.bow!.subtype).toBe("bow");
@@ -113,12 +81,6 @@ describe("normalizeItems", () => {
           delete r.bases.cap.subtype;
         }),
       );
-    const missingWeapon = () =>
-      normalizeItems(
-        withPatch((r) => {
-          delete r.bases.blade.subtype;
-        }),
-      );
     const unknown = () =>
       normalizeItems(
         withPatch((r) => {
@@ -132,7 +94,6 @@ describe("normalizeItems", () => {
         }),
       );
     expect(missing).toThrow(ConfigLoadError);
-    expect(missingWeapon).toThrow(ConfigLoadError);
     expect(unknown).toThrow(ConfigLoadError);
     expect(mismatched).toThrow(ConfigLoadError);
   });
@@ -167,69 +128,6 @@ describe("normalizeItems", () => {
       };
     });
     expect(() => normalizeItems(dangling)).toThrow(ConfigLoadError);
-  });
-
-  it("parses subtype sets and rejects unknown or empty matches", () => {
-    const c = normalizeItems(
-      withPatch((r) => {
-        r.subtypes = {
-          spear: { label: "Spear", family: "polearm", tags: ["reach"] },
-        };
-        r.subtypeSets = {
-          polearms: {
-            label: "Polearm",
-            match: { family: "polearm" },
-            bonuses: [{ pieces: 2, modifiers: [{ stat: "armour", value: 4 }] }],
-          },
-        };
-      }),
-    );
-    expect(c.subtypeSets.polearms!.label).toBe("Polearm");
-    expect(c.subtypeSets.polearms!.match.family).toBe("polearm");
-    expect(c.subtypeSets.polearms!.bonuses[0]!.pieces).toBe(2);
-
-    const withMatch = (match: Record<string, unknown>) => () =>
-      normalizeItems(
-        withPatch((r) => {
-          r.subtypes = {
-            spear: { label: "Spear", family: "polearm", tags: ["reach"] },
-          };
-          r.subtypeSets = { x: { label: "X", match, bonuses: [] } };
-        }),
-      );
-    expect(withMatch({ family: "nope" })).toThrow(ConfigLoadError);
-    expect(withMatch({ subtypes: ["katana"] })).toThrow(ConfigLoadError);
-    expect(withMatch({ tags: ["nope"] })).toThrow(ConfigLoadError);
-    expect(withMatch({ subtypes: [] })).toThrow(ConfigLoadError);
-    expect(withMatch({})).toThrow(ConfigLoadError);
-    expect(withMatch({ family: "polearm" })).not.toThrow();
-  });
-
-  it("rejects a subtype set that reuses a family or set id", () => {
-    expect(() =>
-      normalizeItems(
-        withPatch((r) => {
-          r.families = { shared: { label: "Shared", bonuses: [] } };
-          r.subtypeSets = {
-            shared: {
-              label: "Shared",
-              match: { family: "sword" },
-              bonuses: [],
-            },
-          };
-        }),
-      ),
-    ).toThrow(ConfigLoadError);
-    // A family and an authored set may not share an id either: their rows would
-    // pool under the same `set:<id>` source.
-    expect(() =>
-      normalizeItems(
-        withPatch((r) => {
-          r.families = { shared: { label: "Shared", bonuses: [] } };
-          r.sets = { shared: { name: "Shared", members: [], bonuses: [] } };
-        }),
-      ),
-    ).toThrow(ConfigLoadError);
   });
 
   it("parses affix pools, triggers and mechanic effects", () => {
@@ -288,6 +186,28 @@ describe("normalizeItems", () => {
     expect(c.generation.pools.mechanic!.maxPerItemByRarity).toEqual({
       rare: 1,
     });
+  });
+
+  it("only lets a trait the Traitwright can imprint be learnable", () => {
+    const traits = (effects: unknown, learnable = true) =>
+      withPatch((r) => {
+        r.traits = {
+          probe: { label: "Probe", weight: 5, learnable, effects },
+        };
+      });
+    // Roll-time-only effects change nothing once the item exists.
+    expect(() =>
+      normalizeItems(traits({ affixValueMulPct: 20, affixCountBonus: 1 })),
+    ).toThrow(/learnable needs effects\.modifiers or effects\.mechanics/);
+    // A runtime effect is imprintable, so it may be learnable.
+    const ok = normalizeItems(
+      traits({ modifiers: [{ stat: "moveSpeedPct", value: 4 }] }),
+    );
+    expect(ok.traits.probe!.learnable).toBe(true);
+    // Neither flag nor effect is required otherwise: the guard is about the
+    // combination, not about generation-only traits existing.
+    const rollOnly = normalizeItems(traits({ affixValueMulPct: 20 }, false));
+    expect(rollOnly.traits.probe!.learnable).toBe(false);
   });
 
   it("parses a condition on a mechanic row", () => {
@@ -520,20 +440,8 @@ describe("normalizeStatModifier / normalizeOnHitProc", () => {
         "m",
       ),
     ).toEqual({ stat: "elementDamagePct", element: "frost", value: 2 });
-    expect(
-      normalizeStatModifier(
-        { stat: "classDamagePct", class: "physical", value: 12 },
-        "m",
-      ),
-    ).toEqual({ stat: "classDamagePct", class: "physical", value: 12 });
     expect(() =>
       normalizeStatModifier({ stat: "luck", value: 1 }, "m"),
-    ).toThrow(ConfigLoadError);
-    expect(() =>
-      normalizeStatModifier(
-        { stat: "classDamagePct", class: "elemental", value: 1 },
-        "m",
-      ),
     ).toThrow(ConfigLoadError);
     expect(() =>
       normalizeStatModifier(
@@ -561,5 +469,124 @@ describe("normalizeStatModifier / normalizeOnHitProc", () => {
   it("parses hex colours", () => {
     expect(parseHexColor("#ff0000", "c")).toBe(0xff0000);
     expect(() => parseHexColor(12, "c")).toThrow(ConfigLoadError);
+  });
+});
+
+describe("normalizeItems defaulting and cross-checks", () => {
+  it("defaults a subtype's slot, tags and implicit when the author omits them", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.subtypes = { leather: { label: "Leather", family: "armour" } };
+      }),
+    );
+    expect(typeof c.subtypes.leather.slot).toBe("string");
+    expect(c.subtypes.leather.tags).toEqual([]);
+    expect(c.subtypes.leather.implicit).toBeUndefined();
+  });
+
+  it("reads a subtype's explicit tags and implicit range", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.subtypes = {
+          leather: {
+            label: "Leather",
+            family: "armour",
+            tags: ["hide"],
+            implicit: { stat: "armour", min: 1, max: 3 },
+          },
+        };
+      }),
+    );
+    expect(c.subtypes.leather.tags).toEqual(["hide"]);
+    expect(c.subtypes.leather.implicit).toEqual({
+      stat: "armour",
+      min: 1,
+      max: 3,
+    });
+  });
+
+  it.each([
+    [
+      "an inverted implicit range",
+      (raw: LooseJson) => {
+        raw.subtypes = {
+          leather: {
+            label: "Leather",
+            family: "armour",
+            implicit: { stat: "armour", min: 5, max: 1 },
+          },
+        };
+      },
+    ],
+    [
+      "a jewellery base that declares a subtype",
+      (raw: LooseJson) => {
+        raw.bases.band.subtype = "leather";
+      },
+    ],
+    [
+      "an affix whose requires.subtypes is empty",
+      (raw: LooseJson) => {
+        raw.affixes.tough.requires = { subtypes: [] };
+      },
+    ],
+    [
+      "a trait chance above 100%",
+      (raw: LooseJson) => {
+        raw.generation.traitChanceByRarity = { rare: 101 };
+      },
+    ],
+    [
+      "a unique naming an unknown set",
+      (raw: LooseJson) => {
+        raw.uniques.spark_band.setId = "nope";
+      },
+    ],
+    [
+      "a set listing a unique that does not exist",
+      (raw: LooseJson) => {
+        raw.sets = {
+          sparks: { name: "Sparks", members: ["nobody"], bonuses: [] },
+        };
+      },
+    ],
+    [
+      "a set member that does not carry its setId",
+      (raw: LooseJson) => {
+        raw.sets = {
+          sparks: { name: "Sparks", members: ["spark_band"], bonuses: [] },
+        };
+      },
+    ],
+    [
+      "a set bonus whose pieces is not a positive integer",
+      (raw: LooseJson) => {
+        raw.uniques.spark_band.setId = "sparks";
+        raw.sets = {
+          sparks: {
+            name: "Sparks",
+            members: ["spark_band"],
+            bonuses: [{ pieces: 0 }],
+          },
+        };
+      },
+    ],
+  ])("rejects %s", (_name, patch) => {
+    expect(() => normalizeItems(withPatch(patch))).toThrow(ConfigLoadError);
+  });
+
+  it("reads killHeal and killRefund mechanics from a unique", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.uniques.spark_band.mechanics = [
+          { kind: "killHeal", healPct: 2 },
+          { kind: "killRefund", ms: 400 },
+        ];
+      }),
+    );
+    expect(c.uniques.spark_band?.mechanics).toEqual([
+      { kind: "killHeal", healPct: 2 },
+      { kind: "killRefund", ms: 400 },
+    ]);
   });
 });

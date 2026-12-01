@@ -1,0 +1,494 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import type { SaveGame } from "../../core/save/saveTypes";
+import { createNewSave } from "../../core/save/GameState";
+import {
+  inventoryPanelCtx,
+  panelSave,
+  shopPanelCtx,
+} from "../../test/gearPanelFixture";
+import { fakeScene, asScene } from "../../test/fakeScene";
+import { rosterStore } from "../../test/rosterStore";
+import { getTalentCatalog } from "../../talents/talentCatalog";
+import { EndlessModePanel } from "./EndlessModePanel";
+import { InventoryPanel } from "./InventoryPanel";
+import { ShopPanel } from "./ShopPanel";
+import { TalentPanel } from "./TalentPanel";
+import { WavePlannerPanel } from "./WavePlannerPanel";
+import {
+  gateProblems,
+  lowerCounters,
+  type Counter,
+  type MenuWorkRow as Row,
+  parseBaseline,
+  serialiseBaseline,
+  WORK_REGRESS,
+} from "./menuBuildGate";
+
+/**
+ * Town menu open cost, headless (no browser). Every menu builds its whole
+ * overlay up front, so construction time is the JS half of tap → first frame;
+ * the rest is canvas text shaping and GPU upload, which only the real audit
+ * (`npm run perf:menus`, Playwright) measures.
+ *
+ * Opt-in: `npm run perf:menus:headless` (PERF=1). Compare on one machine only.
+ * `objects` and `texts` are deterministic work counters — same build and save,
+ * same numbers on any machine — so they are the regression signal; the
+ * millisecond columns are for ranking and for spotting a change in kind.
+ */
+// The gate implies the benchmark, so a missing PERF in CI cannot skip it into a pass.
+const enabled = process.env.PERF === "1" || process.env.MENU_BENCH_GATE === "1";
+/** Baseline JSON to compare against (same shape the test prints). */
+const BASELINE = process.env.MENU_BENCH_BASELINE ?? "";
+/**
+ * Record the current numbers as the baseline instead of comparing. `lower`
+ * merges downwards, so recording can only tighten the ceiling: a temporary
+ * regression cannot become the new baseline.
+ */
+const WRITE =
+  process.env.MENU_BENCH_WRITE === "1"
+    ? "1"
+    : process.env.MENU_BENCH_WRITE === "lower"
+      ? "lower"
+      : "";
+
+const RUNS = 7;
+const WARMUP = 2;
+/** Enough roster rows to fill the endless / wave-planner viewports. */
+const ROSTER = [
+  "archer",
+  "bruiser",
+  "charger",
+  "grunt",
+  "lobber",
+  "skirmisher",
+  "ward",
+  "zealot",
+];
+/**
+ * Every rival unlocked: the roster panels build one row per enemy (collapsed
+ * groups included), so this is the late-game worst case the small save cannot
+ * show. Measured as its own menu id so both cases stay gated.
+ */
+const LATE_ROSTER = [
+  ...ROSTER,
+  "reaver",
+  "sentinel",
+  "hexer",
+  "warlock",
+  "brute",
+  "stalker",
+  "pyromancer",
+  "juggernaut",
+];
+
+type MenuSpec = {
+  /** Menu as the player knows it (matches the ids in scripts/perf/menu-audit.mjs). */
+  menu: string;
+  /** Building it opens from, for readers of the table. */
+  from: string;
+  build: () => {
+    objects: number;
+    texts: number;
+    icons: number;
+    panel: { destroy(): void };
+  };
+};
+
+function countBuild(
+  scene: ReturnType<typeof fakeScene>,
+  panel: { destroy(): void },
+  icons = 0,
+): {
+  objects: number;
+  texts: number;
+  icons: number;
+  panel: { destroy(): void };
+} {
+  panel.destroy();
+  return {
+    objects: scene.created.length,
+    texts: scene.created.filter((go) => go.kind === "text").length,
+    icons,
+    panel,
+  };
+}
+
+function shopMenu(id: "trader" | "blacksmith"): MenuSpec {
+  return {
+    menu: id,
+    from: id === "trader" ? "Market Stall" : "Moon Brazier",
+    build: () => {
+      const saved = panelSave(1, 5000);
+      let save: SaveGame = saved;
+      const scene = fakeScene();
+      const panel = new ShopPanel(
+        asScene(scene),
+        () => save,
+        (next) => {
+          save = next;
+        },
+        () => undefined,
+        shopPanelCtx(id, true),
+      );
+      return countBuild(scene, panel);
+    },
+  };
+}
+
+/** Painted stepper art the shipped build has; without it a panel builds glyph-text fallbacks. */
+const STEPPER_ART = ["uipart_tr-step-less", "uipart_tr-step-more"];
+
+function endlessMenu(ids = ROSTER, menu = "endless"): MenuSpec {
+  return {
+    menu,
+    from: "Haunted Well",
+    build: () => {
+      const scene = fakeScene({ textures: STEPPER_ART });
+      const panel = new EndlessModePanel(
+        asScene(scene),
+        rosterStore(ids),
+        () => undefined,
+        () => undefined,
+      );
+      return countBuild(scene, panel);
+    },
+  };
+}
+
+function wavePlannerMenu(ids = ROSTER, menu = "wavePlanner"): MenuSpec {
+  return {
+    menu,
+    from: "Plague Clinic",
+    build: () => {
+      const scene = fakeScene({ textures: STEPPER_ART });
+      const panel = new WavePlannerPanel(
+        asScene(scene),
+        rosterStore(ids),
+        () => undefined,
+        () => undefined,
+      );
+      return countBuild(scene, panel);
+    },
+  };
+}
+
+function bagMenu(): MenuSpec {
+  return {
+    menu: "bag",
+    from: "Gear header",
+    build: () => {
+      const saved = panelSave(2, 400);
+      let save: SaveGame = saved;
+      const scene = fakeScene();
+      const panel = new InventoryPanel(
+        asScene(scene),
+        () => save,
+        (next) => {
+          save = next;
+        },
+        () => undefined,
+        inventoryPanelCtx,
+      );
+      return countBuild(scene, panel);
+    },
+  };
+}
+
+function talentsMenu(): MenuSpec {
+  return {
+    menu: "talents",
+    from: "Talent header",
+    build: () => {
+      let save: SaveGame = {
+        ...createNewSave(),
+        talents: { ranks: {}, earned: 4 },
+        gold: 100,
+      };
+      const scene = fakeScene();
+      // Talent icons are baked into textures on first open — count them.
+      let icons = 0;
+      Object.assign(scene.textures, {
+        addBase64: () => {
+          icons++;
+        },
+        on: () => undefined,
+        off: () => undefined,
+      });
+      const panel = new TalentPanel(
+        asScene(scene),
+        () => save,
+        (next) => {
+          save = next;
+        },
+        () => undefined,
+        getTalentCatalog(),
+      );
+      return countBuild(scene, panel, icons);
+    },
+  };
+}
+
+function measure(spec: MenuSpec): Row {
+  for (let i = 0; i < WARMUP; i++) spec.build();
+  const samples: number[] = [];
+  let work = { objects: 0, texts: 0, icons: 0 };
+  for (let i = 0; i < RUNS; i++) {
+    const t0 = performance.now();
+    const built = spec.build();
+    samples.push(performance.now() - t0);
+    // Counters are deterministic per build; the max keeps a recorded baseline
+    // an upper bound instead of one run's snapshot, so jitter cannot flake it.
+    work = {
+      objects: Math.max(work.objects, built.objects),
+      texts: Math.max(work.texts, built.texts),
+      icons: Math.max(work.icons, built.icons),
+    };
+  }
+  samples.sort((a, b) => a - b);
+  return {
+    menu: spec.menu,
+    from: spec.from,
+    medianMs: Number(samples[Math.floor(samples.length / 2)]!.toFixed(2)),
+    minMs: Number(samples[0]!.toFixed(2)),
+    objects: work.objects,
+    texts: work.texts,
+    icons: work.icons,
+  };
+}
+
+function readBaseline(): Map<string, Row> {
+  if (!BASELINE) return new Map();
+  try {
+    return parseBaseline(readFileSync(BASELINE, "utf8"));
+  } catch {
+    // A missing file is a first record; a broken one must not read as "empty".
+    if (WRITE) return new Map();
+    throw new Error(`cannot read the menu-build baseline at ${BASELINE}`);
+  }
+}
+
+function recordBaseline(rows: Row[], base: Map<string, Row>): void {
+  if (!BASELINE || !WRITE) return;
+  const next = WRITE === "lower" ? lowerCounters(rows, base) : rows;
+  writeFileSync(BASELINE, serialiseBaseline(next));
+  process.stdout.write(`\nmenu-build baseline written: ${BASELINE}\n`);
+}
+
+function deltaText(r: Row, key: Counter, base: Map<string, Row>): string {
+  const b = base.get(r.menu);
+  if (!b) return "new";
+  const was = b[key];
+  if (was === 0) return r[key] === 0 ? "0%" : "+∞";
+  const pct = ((r[key] - was) / was) * 100;
+  return `${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%`;
+}
+
+function printTable(rows: Row[], base: Map<string, Row>): void {
+  const compared = base.size > 0;
+  const head = [
+    "rank",
+    "menu",
+    "opens from",
+    "median",
+    "min",
+    "objects",
+    "texts",
+    "icons",
+    ...(compared ? ["Δobj", "Δtxt"] : []),
+  ];
+  const table = rows.map((r, i) => [
+    String(i + 1),
+    r.menu,
+    r.from,
+    `${r.medianMs}ms`,
+    `${r.minMs}ms`,
+    String(r.objects),
+    String(r.texts),
+    String(r.icons),
+    ...(compared
+      ? [deltaText(r, "objects", base), deltaText(r, "texts", base)]
+      : []),
+  ]);
+  const width = head.map((h, c) =>
+    Math.max(h.length, ...table.map((t) => t[c]!.length)),
+  );
+  const line = (cells: string[]) =>
+    cells
+      .map((c, i) => c.padEnd(width[i]!))
+      .join("  ")
+      .trimEnd();
+  process.stdout.write(
+    `\nTown menu build (headless, median of ${RUNS}):\n` +
+      `  ${line(head)}\n` +
+      table.map((t) => `  ${line(t)}`).join("\n") +
+      `\n  perf:menus:headless ${JSON.stringify(rows)}\n`,
+  );
+}
+
+/**
+ * CI's half of the benchmark: deterministic counters only, never milliseconds.
+ * Fails on growth past `WORK_REGRESS`, on a menu with no baseline row, and on a
+ * baseline row that was not measured (so dropping a slow menu cannot pass).
+ */
+function assertGate(rows: Row[], base: Map<string, Row>): void {
+  if (process.env.MENU_BENCH_GATE !== "1") return;
+  if (!BASELINE) {
+    throw new Error("MENU_BENCH_GATE=1 needs MENU_BENCH_BASELINE=<path>");
+  }
+  if (base.size === 0) {
+    throw new Error(`no baseline rows read from ${BASELINE}`);
+  }
+  expect(
+    gateProblems(rows, base),
+    `a Town menu builds more work than its baseline allows (${WORK_REGRESS * 100}%): re-record with MENU_BENCH_WRITE=1 only if the extra work is intended`,
+  ).toEqual([]);
+}
+
+type ReopenRow = {
+  menu: string;
+  freshMs: number;
+  closeMs: number;
+  reopenMs: number;
+  /** Game objects a reopen created; must be 0 for a reused panel. */
+  objectsPerReopen: number;
+};
+
+function median(samples: readonly number[]): number {
+  const sorted = [...samples].sort((a, b) => a - b);
+  return Number(sorted[Math.floor(sorted.length / 2)]!.toFixed(2));
+}
+
+/** A shop panel the way Town opens it: fresh scene, fresh save, fresh panel. */
+function buildShopPanel(id: "trader" | "blacksmith") {
+  let save: SaveGame = panelSave(1, 5000);
+  const scene = fakeScene();
+  const panel = new ShopPanel(
+    asScene(scene),
+    () => save,
+    (next) => {
+      save = next;
+    },
+    () => undefined,
+    shopPanelCtx(id, true),
+  );
+  return { panel, scene };
+}
+
+/**
+ * A fresh open against close + reopen of the same panel (the keep-alive path).
+ *
+ * Timings are JS only — the fake scene builds no canvases, so text shaping and
+ * texture upload are absent — which is exactly what this compares: constructing
+ * and refreshing a panel versus refreshing the one already built. The
+ * deterministic half is `objectsPerReopen`: a reopen that rebuilt anything
+ * fails instead of merely looking slower.
+ */
+function measureReopen(id: "trader" | "blacksmith"): ReopenRow {
+  const fresh: number[] = [];
+  for (let i = 0; i < WARMUP; i++) buildShopPanel(id).panel.destroy();
+  for (let i = 0; i < RUNS; i++) {
+    const t0 = performance.now();
+    const { panel } = buildShopPanel(id);
+    fresh.push(performance.now() - t0);
+    panel.destroy();
+  }
+
+  const { panel, scene } = buildShopPanel(id);
+  const close: number[] = [];
+  const reopen: number[] = [];
+  let objectsPerReopen = 0;
+  for (let i = 0; i < WARMUP + RUNS; i++) {
+    const before = scene.created.length;
+    const c0 = performance.now();
+    panel.close();
+    const c1 = performance.now();
+    panel.reopen();
+    const c2 = performance.now();
+    if (i < WARMUP) continue;
+    close.push(c1 - c0);
+    reopen.push(c2 - c1);
+    objectsPerReopen = Math.max(
+      objectsPerReopen,
+      scene.created.length - before,
+    );
+  }
+  panel.destroy();
+  return {
+    menu: id,
+    freshMs: median(fresh),
+    closeMs: median(close),
+    reopenMs: median(reopen),
+    objectsPerReopen,
+  };
+}
+
+function printReopen(rows: readonly ReopenRow[]): void {
+  const head = [
+    "menu",
+    "fresh open",
+    "close",
+    "reopen",
+    "close+reopen",
+    "vs fresh",
+  ];
+  const table = rows.map((r) => {
+    const both = Number((r.closeMs + r.reopenMs).toFixed(2));
+    return [
+      r.menu,
+      `${r.freshMs}ms`,
+      `${r.closeMs}ms`,
+      `${r.reopenMs}ms`,
+      `${both}ms`,
+      r.freshMs > 0 ? `${Math.round((both / r.freshMs) * 100)}%` : "—",
+    ];
+  });
+  const width = head.map((h, c) =>
+    Math.max(h.length, ...table.map((t) => t[c]!.length)),
+  );
+  const line = (cells: string[]) =>
+    cells
+      .map((c, i) => c.padEnd(width[i]!))
+      .join("  ")
+      .trimEnd();
+  process.stdout.write(
+    `\nShop panel close + reopen vs a fresh open (headless, median of ${RUNS}):\n` +
+      `  ${line(head)}\n` +
+      table.map((t) => `  ${line(t)}`).join("\n") +
+      `\n  perf:menus:reopen ${JSON.stringify(rows)}\n`,
+  );
+}
+
+describe.skipIf(!enabled)("Town menu build perf", () => {
+  it("ranks every Town menu by headless open cost", () => {
+    const specs = [
+      shopMenu("trader"),
+      shopMenu("blacksmith"),
+      endlessMenu(),
+      wavePlannerMenu(),
+      endlessMenu(LATE_ROSTER, "endlessLate"),
+      wavePlannerMenu(LATE_ROSTER, "wavePlannerLate"),
+      bagMenu(),
+      talentsMenu(),
+    ];
+    const rows = specs.map(measure).sort((a, b) => b.medianMs - a.medianMs);
+
+    const base = readBaseline();
+    recordBaseline(rows, base);
+    printTable(rows, base);
+
+    // The table is the product; guard only that every menu was measured.
+    expect(rows).toHaveLength(specs.length);
+    expect(new Set(rows.map((r) => r.menu)).size).toBe(specs.length);
+
+    assertGate(rows, base);
+  });
+
+  it("reopens a shop panel for less than a fresh open costs", () => {
+    const rows = [measureReopen("trader"), measureReopen("blacksmith")];
+    printReopen(rows);
+    // Reuse is structural, so the assertion is exact rather than a timing: a
+    // reopen that rebuilt the panel would create objects here.
+    expect(rows.map((r) => r.objectsPerReopen)).toEqual([0, 0]);
+  });
+});

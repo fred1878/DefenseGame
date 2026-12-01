@@ -2,17 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { applyPlayerTuning, basePlayerTuning } from "../../config/player";
 import {
   applyDamage,
-  enemyHit,
-  playerProcHit,
-  playerThornsHit,
-  playerWeaponHit,
+  applyKitDamage,
+  MELEE_HIT_FLAVOR,
   setPlayerHitResolver,
-  structureHit,
-  worldHit,
+  swingSpellDamageFlavor,
   type Damageable,
 } from "./DamageSystem";
-import { clearLifeStealSink, setLifeStealSink } from "./lifeSteal";
-import { clearSpellVampSink, setSpellVampSink } from "./spellVamp";
 import { setTalentHooks } from "./talentHooks";
 
 function makeTarget(hp = 30): Damageable {
@@ -41,7 +36,7 @@ describe("refused death", () => {
       alive: true,
       team: "player",
     };
-    applyDamage(player, enemyHit(50, "impact", "weapon", "instant"));
+    applyDamage(player, 50, "physical");
     expect(player.hp).toBe(1);
     expect(player.alive).toBe(true);
     expect(onDeathRefused).toHaveBeenCalledOnce();
@@ -56,7 +51,7 @@ describe("refused death", () => {
       alive: true,
       team: "player",
     };
-    applyDamage(player, enemyHit(50, "impact", "weapon", "instant"));
+    applyDamage(player, 50, "physical");
     expect(player.hp).toBe(10);
   });
 });
@@ -79,34 +74,27 @@ describe("crit reroll", () => {
     const onDamaged = vi.fn();
     const t = makeTarget(100);
     t.onDamaged = onDamaged;
-    applyDamage(t, playerWeaponHit(10, "impact", "melee"));
+    applyDamage(t, 10, "physical", "melee");
     expect(rng).toHaveBeenCalledTimes(3);
-    expect(onDamaged).toHaveBeenCalledWith(
-      15,
-      expect.objectContaining({ type: "impact", cause: "weapon" }),
-      true,
-    );
+    expect(onDamaged).toHaveBeenCalledWith(15, "physical", "melee", true);
   });
 });
 
 describe("applyDamage", () => {
-  it("reduces hp and calls onDamaged with the hit", () => {
+  it("reduces hp and calls onDamaged with flavor", () => {
     const onDamaged = vi.fn();
     const t = makeTarget(20);
     t.onDamaged = onDamaged;
-    applyDamage(t, worldHit(5, "fire", "instant"));
+    applyDamage(t, 5, "fire");
     expect(t.hp).toBe(15);
-    expect(onDamaged).toHaveBeenCalledWith(
-      5,
-      expect.objectContaining({ type: "fire" }),
-    );
+    expect(onDamaged).toHaveBeenCalledWith(5, "fire");
   });
 
   it("kills at zero hp and calls onDeath", () => {
     const onDeath = vi.fn();
     const t = makeTarget(8);
     t.onDeath = onDeath;
-    applyDamage(t, worldHit(8, "impact", "instant"));
+    applyDamage(t, 8, "physical");
     expect(t.hp).toBe(0);
     expect(t.alive).toBe(false);
     expect(onDeath).toHaveBeenCalled();
@@ -115,19 +103,16 @@ describe("applyDamage", () => {
   it("ignores damage when already dead", () => {
     const t = makeTarget(0);
     t.alive = false;
-    applyDamage(t, worldHit(10, "frost", "instant"));
+    applyDamage(t, 10, "frost");
     expect(t.hp).toBe(0);
   });
 
-  it("passes explicit physical type to onDamaged", () => {
+  it("passes explicit physical flavor to onDamaged", () => {
     const onDamaged = vi.fn();
     const t = makeTarget(20);
     t.onDamaged = onDamaged;
-    applyDamage(t, worldHit(5, "impact", "instant"));
-    expect(onDamaged).toHaveBeenCalledWith(
-      5,
-      expect.objectContaining({ type: "impact" }),
-    );
+    applyDamage(t, 5, MELEE_HIT_FLAVOR);
+    expect(onDamaged).toHaveBeenCalledWith(5, "physical");
   });
 });
 
@@ -160,13 +145,9 @@ describe("applyDamage crits", () => {
     const onDamaged = vi.fn();
     const t = makeTarget(100);
     t.onDamaged = onDamaged;
-    applyDamage(t, playerWeaponHit(10, "impact", "melee"));
+    applyDamage(t, 10, MELEE_HIT_FLAVOR, "melee");
     expect(t.hp).toBe(85);
-    expect(onDamaged).toHaveBeenCalledWith(
-      15,
-      expect.objectContaining({ type: "impact", cause: "weapon" }),
-      true,
-    );
+    expect(onDamaged).toHaveBeenCalledWith(15, "physical", "melee", true);
   });
 
   it("rolls a miss and keeps the plain damage", () => {
@@ -175,12 +156,9 @@ describe("applyDamage crits", () => {
     const onDamaged = vi.fn();
     const t = makeTarget(100);
     t.onDamaged = onDamaged;
-    applyDamage(t, playerWeaponHit(10, "impact", "melee"));
+    applyDamage(t, 10, MELEE_HIT_FLAVOR, "melee");
     expect(t.hp).toBe(90);
-    expect(onDamaged).toHaveBeenCalledWith(
-      10,
-      expect.objectContaining({ type: "impact", cause: "weapon" }),
-    );
+    expect(onDamaged).toHaveBeenCalledWith(10, "physical", "melee");
   });
 
   it("takes the better of Oddsmaker's two rolls at the same chance", () => {
@@ -189,19 +167,19 @@ describe("applyDamage crits", () => {
     // The first roll misses and the second lands: a crit, not a double crit.
     vi.spyOn(Math, "random").mockReturnValueOnce(0.9).mockReturnValueOnce(0.4);
     const t = makeTarget(100);
-    applyDamage(t, playerWeaponHit(10, "impact", "melee"));
+    applyDamage(t, 10, MELEE_HIT_FLAVOR, "melee");
     expect(t.hp).toBe(85);
     // Both land: the double crit adds its share of the crit's damage.
     rollOf(0.4);
     const both = makeTarget(100);
-    applyDamage(both, playerWeaponHit(10, "impact", "melee"));
+    applyDamage(both, 10, MELEE_HIT_FLAVOR, "melee");
     expect(both.hp).toBeCloseTo(80.5, 5); // 10 × 1.5 × 1.3
   });
 
   it("does not crit while the chance is 0", () => {
     rollOf(0);
     const t = makeTarget(100);
-    applyDamage(t, playerWeaponHit(10, "impact", "melee"));
+    applyDamage(t, 10, MELEE_HIT_FLAVOR, "melee");
     expect(t.hp).toBe(90);
   });
 
@@ -209,18 +187,15 @@ describe("applyDamage crits", () => {
     setCrit(100);
     rollOf(0);
     const proc = makeTarget(100);
-    applyDamage(proc, playerProcHit(10, "fire", "dot"));
+    applyDamage(proc, 10, "fire", "proc");
     expect(proc.hp).toBe(85);
-    for (const hit of [
-      playerThornsHit(10, "impact"),
-      worldHit(10, "impact", "instant"),
-    ]) {
+    for (const source of ["thorns", undefined] as const) {
       const t = makeTarget(100);
-      applyDamage(t, hit);
+      applyDamage(t, 10, "physical", source);
       expect(t.hp).toBe(90);
     }
     const player: Damageable = { ...makeTarget(100), team: "player" };
-    applyDamage(player, playerWeaponHit(10, "impact", "melee"));
+    applyDamage(player, 10, "physical", "melee");
     expect(player.hp).toBe(90);
   });
 });
@@ -241,47 +216,30 @@ describe("applyDamage enemy crits", () => {
   it("adds the kit's crit damage when the attacker's roll crits", () => {
     const player = playerTarget();
     rollOf(0); // a 40%-chance attacker crits
-    applyDamage(
-      player,
-      enemyHit(10, "impact", "weapon", "melee", {
-        attackerId: "e1",
-        attackerCrit: ENEMY_CRIT,
-      }),
-    );
+    applyDamage(player, 10, MELEE_HIT_FLAVOR, undefined, "e1", ENEMY_CRIT);
     expect(player.hp).toBe(85); // 10 × 1.5
   });
 
   it("stays a plain hit when the roll misses or the kit cannot crit", () => {
     const player = playerTarget();
     rollOf(0.99);
-    applyDamage(
-      player,
-      enemyHit(10, "impact", "weapon", "melee", {
-        attackerId: "e1",
-        attackerCrit: ENEMY_CRIT,
-      }),
-    );
+    applyDamage(player, 10, MELEE_HIT_FLAVOR, undefined, "e1", ENEMY_CRIT);
     expect(player.hp).toBe(90);
     rollOf(0);
-    applyDamage(
-      player,
-      enemyHit(10, "impact", "weapon", "melee", {
-        attackerId: "e1",
-        attackerCrit: { critChancePct: 0, critDamagePct: 50 },
-      }),
-    );
+    applyDamage(player, 10, MELEE_HIT_FLAVOR, undefined, "e1", {
+      critChancePct: 0,
+      critDamagePct: 50,
+    });
     expect(player.hp).toBe(80);
   });
 
   it("carries the kit's crit on a projectile-style hit", () => {
     const player = playerTarget();
     rollOf(0);
-    applyDamage(
-      player,
-      enemyHit(10, "impact", "weapon", "projectile", {
-        attackerCrit: { critChancePct: 100, critDamagePct: 50 },
-      }),
-    );
+    applyKitDamage(player, 10, MELEE_HIT_FLAVOR, {
+      critChancePct: 100,
+      critDamagePct: 50,
+    });
     expect(player.hp).toBe(85);
   });
 
@@ -290,20 +248,11 @@ describe("applyDamage enemy crits", () => {
     setTalentHooks({ negatePlayerHit });
     const player = playerTarget();
     rollOf(0);
-    applyDamage(
-      player,
-      enemyHit(10, "impact", "weapon", "melee", {
-        attackerId: "e1",
-        attackerCrit: ENEMY_CRIT,
-      }),
-    );
-    applyDamage(
-      player,
-      enemyHit(10, "impact", "weapon", "melee", {
-        attackerId: "e1",
-        attackerCrit: { critChancePct: 0, critDamagePct: 50 },
-      }),
-    );
+    applyDamage(player, 10, MELEE_HIT_FLAVOR, undefined, "e1", ENEMY_CRIT);
+    applyDamage(player, 10, MELEE_HIT_FLAVOR, undefined, "e1", {
+      critChancePct: 0,
+      critDamagePct: 50,
+    });
     expect(negatePlayerHit.mock.calls).toEqual([
       [0, true],
       [0, false],
@@ -322,55 +271,22 @@ describe("applyDamage on the player with a gear resolver", () => {
     t.onDamaged = onDamaged;
     t.onBlocked = onBlocked;
     setPlayerHitResolver(() => ({ damage: 0, blocked: true }));
-    applyDamage(
-      t,
-      enemyHit(7, "impact", "weapon", "melee", { attackerId: "e1" }),
-    );
+    applyDamage(t, 7, MELEE_HIT_FLAVOR, undefined, "e1");
     expect(t.hp).toBe(20);
     expect(onDamaged).not.toHaveBeenCalled();
-    expect(onBlocked).toHaveBeenCalledWith("impact");
+    expect(onBlocked).toHaveBeenCalledWith("physical");
   });
 });
 
-describe("sustain from proc damage", () => {
-  afterEach(() => {
-    clearSpellVampSink();
-    clearLifeStealSink();
-    setTalentHooks(null);
-    vi.restoreAllMocks();
-    applyPlayerTuning(BASE_TUNING);
+describe("swingSpellDamageFlavor", () => {
+  it("maps missing spell flavor to melee physical", () => {
+    expect(swingSpellDamageFlavor(undefined)).toBe("physical");
   });
 
-  function sinks() {
-    const spellVamp = vi.fn();
-    const lifeSteal = vi.fn();
-    setSpellVampSink({ ratePct: () => 100, heal: spellVamp });
-    setLifeStealSink({ healHit: lifeSteal });
-    return { spellVamp, lifeSteal };
-  }
-
-  it("pays spell vamp for a proc whose damage is not physical", () => {
-    const { spellVamp, lifeSteal } = sinks();
-    applyDamage(makeTarget(100), playerProcHit(10, "fire", "dot"));
-    expect(spellVamp).toHaveBeenCalledWith(10);
-    expect(lifeSteal).not.toHaveBeenCalled();
-  });
-
-  it("pays lifesteal for a physical proc", () => {
-    const { spellVamp, lifeSteal } = sinks();
-    applyDamage(makeTarget(100), playerProcHit(10, "impact", "dot"));
-    expect(lifeSteal).toHaveBeenCalledWith(10);
-    expect(spellVamp).not.toHaveBeenCalled();
-  });
-
-  it("pays lifesteal for thorns and neither for structure damage", () => {
-    const { spellVamp, lifeSteal } = sinks();
-    applyDamage(makeTarget(100), playerThornsHit(10, "impact"));
-    expect(lifeSteal).toHaveBeenCalledWith(10);
-    expect(spellVamp).not.toHaveBeenCalled();
-    lifeSteal.mockClear();
-    applyDamage(makeTarget(100), structureHit(10, "impact", "instant"));
-    expect(spellVamp).not.toHaveBeenCalled();
-    expect(lifeSteal).not.toHaveBeenCalled();
+  it("keeps explicit spell flavors", () => {
+    expect(swingSpellDamageFlavor("fire")).toBe("fire");
+    expect(swingSpellDamageFlavor("frost")).toBe("frost");
+    expect(swingSpellDamageFlavor("water")).toBe("water");
+    expect(swingSpellDamageFlavor("lightning")).toBe("lightning");
   });
 });

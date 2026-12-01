@@ -4,6 +4,8 @@
   "aggregateWindowMs": 120,
   "offsetY": -6,
   "anchorHeightFrac": 0.4,
+  "critFill": "#ff7a00",
+  "incomingFill": "#ff3b30",
   "styles": {
     "physical": {
       "fill": "#f4f4f5",

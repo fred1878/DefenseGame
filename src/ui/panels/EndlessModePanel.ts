@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { PALETTE, PALETTE_CSS } from "../theme/uiPalette";
+import { DG_THEME, themeInt } from "../theme/dgTheme";
 import type { DataStore } from "../../core/data/DataStore";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 import { listPlayableDefenseEnemyIds } from "../../systems/endlessEnemyRoster";
@@ -84,6 +84,10 @@ export class EndlessModePanel extends RosterPanelBase {
         scroll.beginDrag(pointer, "row", enemyId),
       onCapPointerDown: (pointer) => scroll.beginDrag(pointer, "cap"),
       onViewportPointerDown: (pointer) => scroll.beginDrag(pointer, "viewport"),
+      onGroupLayoutChanged: () => {
+        scroll.applyScroll(scroll.scrollY);
+        this.refreshSelection();
+      },
       onToggleInfiniteHp: () => this.toggleInfiniteHp(),
       onStartPressed: () => {
         const selections = this.buildSelections();
@@ -164,9 +168,16 @@ export class EndlessModePanel extends RosterPanelBase {
     for (const row of this.rows) {
       const on = this.isSelected(row.enemyId);
       paintRosterRowSelection(row, on);
-      row.capBg.setStrokeStyle(2, on ? PALETTE.zinc600 : PALETTE.zinc700);
+      row.capBg.setStrokeStyle(
+        2,
+        on ? themeInt("accentGold") : themeInt("borderIron"),
+      );
       row.capMinus.setAlpha(on ? 1 : 0.65);
       row.capPlus.setAlpha(on ? 1 : 0.65);
+      row.capMinusArt?.setAlpha(on ? 1 : 0.65);
+      row.capPlusArt?.setAlpha(on ? 1 : 0.65);
+      row.capMinusGlyph.setAlpha(on ? 1 : 0.65);
+      row.capPlusGlyph.setAlpha(on ? 1 : 0.65);
       row.capValue.setAlpha(on ? 1 : 0.65);
     }
   }
@@ -174,12 +185,12 @@ export class EndlessModePanel extends RosterPanelBase {
   private refreshInfiniteHpVisuals(): void {
     paintUiRoundedRect(
       this.infiniteHpBg,
-      this.infiniteHp ? PALETTE.deepNavy : PALETTE.zinc800,
-      this.infiniteHp ? PALETTE.blue400 : PALETTE.zinc600,
+      this.infiniteHp ? themeInt("bgSelected") : themeInt("bgRaised"),
+      this.infiniteHp ? themeInt("accentGold") : themeInt("borderIron"),
     );
     this.infiniteHpCheck.setText(this.infiniteHp ? "☑" : "☐");
     this.infiniteHpCheck.setColor(
-      this.infiniteHp ? PALETTE_CSS.blue300 : PALETTE_CSS.zinc400,
+      this.infiniteHp ? DG_THEME.accentGoldBright : DG_THEME.textMuted,
     );
   }
 

@@ -20,6 +20,8 @@ function damageNumbersFixture(): Record<string, unknown> {
     aggregateWindowMs: 100,
     offsetY: 4,
     anchorHeightFrac: 0.5,
+    critFill: "#ff7a00",
+    incomingFill: "#ff3b30",
     styles: Object.fromEntries(
       DAMAGE_NUMBER_KINDS.map((kind) => [
         kind,
@@ -55,9 +57,9 @@ describe("normalizeDamageNumbers", () => {
     const missingStyle = damageNumbersFixture() as {
       styles: Record<string, unknown>;
     };
-    delete missingStyle.styles.arcane;
+    delete missingStyle.styles.poison;
     expect(() => normalizeDamageNumbers(missingStyle)).toThrow(
-      /damage-numbers\.styles\.arcane/,
+      /damage-numbers\.styles\.poison/,
     );
     const missingMotion = damageNumbersFixture() as {
       styles: Record<string, { motion: Record<string, unknown> }>;

@@ -24,10 +24,13 @@ npm run sim:economy -- --help
 ```
 
 On a GitHub runner (an agent container can run out of resources on big sweeps):
-**Actions → Economy sim → Run workflow**, or dispatch `sim.yml` with
-`workflow_dispatch`. It takes `runs`, `seed`, `strategy`, `jobs` and optional
-`reseeds` (e.g. `2-20`, which refits the band tolerances for the selected
-strategies), and uploads `sim-output/` as the `economy-sim` artifact.
+**Actions → Simulation sweeps → Run workflow** with `mode: economy`, or
+dispatch `sim.yml` with `workflow_dispatch`. It takes `runs`, `seed`,
+`strategy`, `jobs` and optional `reseeds` (e.g. `2-20`, which refits the band
+tolerances for the selected strategies), and uploads `sim-output/` as the
+`economy-sim` artifact. `mode: fight-model` replays the saves in the real game
+and either sweeps one power-model knob (`task: sweep`) or refits the whole
+model on those fights (`task: refit`); see "The `crowdControl` 0".
 
 Output goes to `sim-output/` (gitignored):
 
@@ -187,6 +190,47 @@ reroller put any gold left after their plan into shop levels, then shop again
 at the new level. All strategies equip strictly better items and (unless
 `--no-sell`) sell the rest of the bag.
 
+### Kairos sweep
+
+`--strategy kairos-sweep` plays the Kairos variants side by side, each changing
+one axis of the `kairos` profile, to answer whether any Kairos build clears the
+campaign: spend plans (walls-first, gear-first, shop levels, hybrid, trader
+rerolls, rare-only, structures, never-buy), gear focus (effective HP, spell
+DPS, melee DPS, lifesteal, adaptive, lookahead), spell bars (fire, lightning,
+frost with an ice-bolt filler, mixed frost/fire, the starting bar, no bombs),
+talent order (Kairos then Bone Choir or Blade, or those trees first) and the
+best order combined with each spend plan. They
+are opt-in and not part of `all`, so the band roster stays at the strategies it
+was fitted for. Run `npm run sim:economy -- --strategy kairos-sweep --runs 60`,
+or dispatch `sim.yml` with `strategy: kairos-sweep` and `commit_results_to` set
+(e.g. `docs/sim-baselines/kairos-sweep.json`) to commit the headline numbers
+and the per-night curve with the run.
+
+### Tree-order sweep
+
+`--strategy order-sweep` checks whether "a second tree first, Kairos with what
+is left" is specific to Kairos or just what a third tree's points do. Blade
+first and Bone Choir first each run followed by every other tree (Kairos, Bone
+Choir, Destruction, Wager, Survivor, Defender for Blade; Kairos, Blade,
+Destruction, Wager, Survivor, Defender for Bone Choir), with the second tree's
+kit: a frost bar and bombs for Kairos, a frost bar for Bone Choir, the fire /
+blast bar and bombs for Destruction, no bar otherwise. Each pair runs once on
+balanced spending and once on shop levels first, the spend plan the Kairos
+sweep found best.
+
+The pairs run with `talentTreeCap`: each tree is filled to the catalog's
+`treeCap` (15) and only then does the next tree get a point. Without it the
+greedy allocator keeps picking the first tree while it has open nodes, so with
+~21 points in a campaign the second tree never gets a point at all and every
+"X then Y" variant is just X (the first Kairos sweep's `kairos-after-blade`
+rows are exactly that: plain Blade plus Kairos' frost bar and bombs, with no
+Kairos points spent). With the cap a campaign is 15 points in the first tree
+and ~6 in the second, which is what "go into the tree second" asks about. Like
+the Kairos sweep it is opt-in and not part of `all`. Run
+`npm run sim:economy -- --strategy order-sweep --runs 60`, or dispatch
+`sim.yml` with `strategy: order-sweep` and `commit_results_to`
+(e.g. `docs/sim-baselines/order-sweep.json`).
+
 ### Structures (P11)
 
 Structures are modelled without tiles (`src/sim/economy/structurePower.ts`): a
@@ -305,15 +349,6 @@ behaviour-only kits are still unwritten in the game
 ([TALENT_KITS.md](./TALENT_KITS.md)); Wager's coin is priced, but as expected
 uptime, so a swingy build reads a little better here than it plays.
 
-Bone Choir's rebuild prices its stats like any other tree (spell power, frost,
-spell vamp, the ally stats), but **the risen roster is not modelled yet**. The
-zombie and wraith add damage and a second body's worth of effective HP, and
-spell vamp turns spell damage into sustain; neither has a term in
-`sim/economy/power.ts`. The four profiles that spend in that tree
-(`spell-caster`, `fire-caster`, `frost-caster`, `lightning-caster`) therefore
-read a little weaker here than they play, and their bands need a refit with
-`sim.yml` (`strategy=all`) once the minion and spell-vamp terms land.
-
 ### Unique-item mechanics and actives
 
 Uniques with a mechanic or an active (`items.json` `mechanics` / `active`,
@@ -354,23 +389,36 @@ merged by the game's `applyGearLoadout`) are priced by `gearMechanicPower`
     `crowd-area` enemies.
   - **Bombs** use the same crowd rule over a 90 wu radius; potions add EHP.
   - **Crowd:** enemies alive at once = count × kill time ÷ (spawn span +
-    kill time), solved as a fixed point with the area hits above.
+    kill time), solved as a fixed point with the area hits above. Area attacks
+    only sweep the part of the night that is a crowd: `eliteHpShare` (the share
+    of HP in enemies at least twice the night's mean enemy HP, measured from
+    `waves.json` × `enemies.json` — the mini-boss rows) scales the extra
+    bodies, so a night that is really one big duel gives no crowd bonus. That
+    is the model's only view of night *composition*; it varies 0.26–0.51 across
+    nights 7–20.
   - offence = effective DPS ÷ (wave HP ÷ (spawn span + `grace`)).
   - defence = EHP ÷ (wave damage × `threat` × exposure × crowd control),
     exposure = (kill time ÷ fight time)^`exposure`, crowd control = 1 −
-    `crowdControl` (0 since the refit, was 0.3) × (slow/stun/knockback uptime + bomb knockback uptime). EHP = max HP ÷ (1 − armour reduction) +
+    `crowdControl` × (slow/stun/knockback uptime + bomb knockback uptime).
+    `crowdControl` is 0 since the refit (was 0.3) and is **unidentified** — the
+    fit left it on the bottom of its grid, which is not a measurement of what
+    control is worth (see "The `crowdControl` 0"). EHP = max HP ÷ (1 − armour reduction) +
     potions + lifesteal healing over the kill time. Flat damage reduction
     (Ironclad) comes off the wave damage after armour, priced as at least one
     hit per enemy; more hits can only make it worth more.
   - wall = wall HP ÷ (wall damage × `threat` × exposure).
-  - ratio = offence^1.6 × defence^1 × wall^0.1; win = ratio^k / (1 + ratio^k), k = `steepness` (1). Before the
-    29 November 2026 refit it was offence^0 × defence^0.9 × wall^0.1 with k = 2 (see "Refit").
-  - The November 2026 fit put the wall coefficient at 0. The sim's default
-    model still carries `wallWeight: 0.1` so wall upgrades keep a value for
-    strategies (it costs 0.007 log loss against the real fights); `fit` itself
-    no longer floors it, so a refit reports the raw coefficient (see
-    "Checking the model against real fights"). Compare *relative* numbers more
-    than absolute win rates.
+  - ratio = offence^1.3 × defence^0 × wall^0.4; win = ratio^k / (1 + ratio^k), k = `steepness` (1). Before the
+    30 November 2026 refit it was offence^1.6 × defence^1 × wall^0.1, and
+    before the 29 November one offence^0 × defence^0.9 × wall^0.1 with k = 2
+    (see "Refit").
+  - The 30 November 2026 refit moved the wall coefficient up to 0.4 and dropped
+    defence to 0: the model prices wall HP and no longer prices player
+    survivability (armour, EHP, lifesteal and potions stop moving the win
+    chance). Both are raw fit readings — `defenceWeight` sits on the bottom of
+    its grid, so read the 0 as unidentified, the same caveat as `crowdControl`
+    below, not as "armour is worthless". `fit` does not floor a coefficient and
+    the model no longer carries a hand-set wall weight. Compare *relative*
+    numbers more than absolute win rates.
 - **`fixed`.** Every attempt wins with `--win-rate`. Use it to isolate pure
   economy (gold flow, affordability) from the difficulty model.
 
@@ -435,6 +483,7 @@ npm run sim:fights -- --nights 13,16,20 --overrides candidate-waves.json --out s
 npm run sim:fights -- report sim-output/fights/cand [--model fitted.json]   # predicted vs real
 npm run sim:fights -- tally sim-output/fights/*                             # damage tally vs model DPS
 npm run sim:fights -- fit sim-output/fights/* --fix steepness=2 --out fitted.json
+npm run sim:fights -- sweep sim-output/fights/* --knob crowdControl --values 0,0.1,0.3,1
 ```
 
 Two replay options change the bot, not the game: `--full-cast` makes it
@@ -530,7 +579,13 @@ and 12/31 with the old one (which spammed the instant `water_bolt`, castable
 while moving).
 
 `fit` does coordinate descent on the model knobs by log loss over nights ≥
-`--min-night` (13); earlier nights are held out and only scored. The three
+`--min-night` (13); earlier nights are held out and only scored. Its result
+carries `atBound`: the knobs it left on the edge of their search grid, whose
+best value may lie outside the range searched — read those as "at least this"
+rather than as estimates (several landed there in the 29 Nov 2026 refit).
+A knob left on the *minimum* can also be a tie with the starting value rather
+than an estimate at all, so where a coefficient matters, `sweep` checks it
+alone (see "The `crowdControl` 0"). The three
 ratio exponents are fitted as **independent coefficients**, not as a simplex
 that sums to 1, and nothing is pinned: the win chance is
 `sigmoid(steepness × (o·ln offence + d·ln defence + w·ln wall))`, so `fit`
@@ -563,10 +618,103 @@ weapons too (melee uptime 0.65 → 0.5, ranged 0.3 → 0.15), crowd area 640000
 → 320000. Several knobs sit at the edge of the search grid, and on the
 held-out nights the refit is no better than the base rate, so read
 per-night chances loosely; the order of strategies is what it gets right.
-With crowd control at 0, control talents and knockback (Kairos, Fuse
-Cutter) score nothing in the power model. Fixing crowd control and the spell
-shares at their old values fits the training nights as well (0.514) but the
-held-out nights worse (0.662), so the free refit is the default.
+The refit left `crowdControl` at 0, so control talents and knockback (Kairos,
+Fuse Cutter) currently score nothing in the power model. That is an
+**unidentified** coefficient, not a finding that control is worthless: the fit
+started at 0 and only had a tie to break, and the isolation sweep over the
+same 1,134 fights does not separate 0 from ~0.3 either (see "The
+`crowdControl` 0" below).
+Fixing crowd control and the spell shares at their old values fits the
+training nights as well (0.514) but the held-out nights worse (0.662); the
+spell shares carry most of that change.
+
+### Refit (30 November 2026)
+
+After that refit the content moved again (tiered enemies, rebuilt waves), so
+the power model was refitted on a fresh replay of the same sample through the
+sim workflow (`task: refit`, every knob free except `crowdControl`, pinned at
+0; `docs/sim-baselines/power-model-refit.json`). Real wins on this replay:
+37% on nights 13–20, 89% on 7–12, 59% overall.
+
+| | 29 Nov model | 30 Nov refit | Base rate |
+|---|---|---|---|
+| Log loss, nights 13–20 (fit) | 0.935 | 0.579 | 0.659 |
+| Log loss, nights 7–12 (held out) | 0.557 | 0.629 | 0.343 |
+| Log loss, all 1,134 | 0.773 | 0.601 | 0.676 |
+| Mean predicted vs real, all 1,134 | – | 45% vs 59% | – |
+
+What changed: offence 1.6 → 1.3, defence 1 → 0, wall 0.1 → 0.4, spell still
+share 0.05 → 0.1, moving share 0.1 → 0.25, crowd area 320000 → 640000; the
+other knobs stood still. The refit halves the error on the nights it was
+fitted on (0.935 → 0.579, now better than the 0.659 base rate) and on the
+whole 1,134 (0.773 → 0.601, better than 0.676), but it is worse than the model
+it replaced on the held-out early nights (0.557 → 0.629) and still far worse
+than the 0.343 base rate there, because nights 7–12 are won about 89% of the
+time and the model smooths them. Nine knobs ended on the edge of their grids,
+`defenceWeight` and `crowdControl` among them. So this is a calibration fix
+for the late nights, not a settled model: the early nights are still
+under-predicted and the defence coefficient is unidentified.
+
+The `atBound` list also names `steepness`, `crowdAreaWu2`, `rangedUptime`,
+`weaponCrowd`, `exposure`, `threatScale`, `lifestealUptime` and `graceSec`.
+Each of those was already on its bound before the search, so the refit only
+confirms the sample does not pull it away; it is not evidence for the value.
+
+### The `crowdControl` 0
+
+The refit left `crowdControl` at the bottom of its search grid, and that is a
+boundary, not a measurement of how much control is worth. `fit` tries
+`[0, 0.3, 0.6, 1]` starting from the previous model, whose `crowdControl` was
+also 0, so staying there needs only a tie: in the refit's own search the
+training log loss was 0.513 at 0 and 0.514 at 0.3, well inside sampling noise
+on 648 fights. `atBound` flags it, but for a non-negative multiplier "at least
+0" says nothing.
+
+The held-out comparison usually quoted for the 0 (0.662) is not an isolation
+test: it pinned crowd control **and** the old spell shares together, and the
+spell shares dominate. On a frost build the old shares (0.1 still / 0.5 moving)
+raise the offence ratio about 1.65× over the refit's (0.05 / 0.10) — about
++0.8 log odds — against about +0.2 for `crowdControl` 0.3 on the same build.
+
+The coefficient is also hard to identify structurally. Under the refit's cast
+shares a fire or lightning bar sits at 1–3% control uptime, a frost bar at
+20–38% and a full Kairos kit near 50%, so uptime is close to a build dummy
+(only the frost strategies carry much of it). It is priced only against damage
+to the **player** — the wall term has no control factor, though control keeps
+enemies off the wall in the game — and the covariate pools slow, root, stun and
+knockback, which do different things.
+
+The isolation sweep (`docs/sim-baselines/crowd-control-sweep.json`, 1,134
+fights: 648 on nights 13–20, 486 on 7–12) pins every other knob at the refit
+and moves only control:
+
+| `crowdControl` | 0 | 0.1 | 0.3 | 0.5 | 1 |
+|---|---|---|---|---|---|
+| Log loss, nights 13–20 | 1.002 | 0.994 | 0.990 | 1.017 | 1.062 |
+| Log loss, nights 7–12 | 0.608 | 0.608 | 0.608 | 0.610 | 0.621 |
+| Mean predicted, nights 13–20 | 61% | 61% | 62% | 63% | 64% |
+
+Sweeping it alone lowers the training log loss by 0.011 at 0.3 and raises it
+0.060 at 1; held out, 0 through 0.3 is flat to three decimals. That is a tie,
+not a resolution: the whole range is a few percent of the log loss, the curve
+has no peak, and the covariate is near zero for most builds (pricing control
+in full moves the mean predicted chance three points). So `crowdControl` stays
+**unidentified** — the sample cannot separate 0 from about 0.3, and it is not
+evidence that control is worth nothing.
+
+The same run also shows the pinned model is poorly calibrated on those
+fights (61% predicted where 22% won on nights 13–20, 60% where 78% won on
+7–12; the power model's inputs had moved after the 29 Nov refit), so read the
+sweep as a shape check, not as absolute win chances. The content moved again
+before the 30 Nov refit above, so neither run's win rates carry over to the
+other. Re-run it with
+`npm run sim:fights -- sweep DIR [DIR...]` or Actions → **Simulation sweeps**,
+mode `fight-model`; that step writes the JSON and its `.md` table.
+
+The refit rides the same replay: the same run with `task: refit` fits every
+knob on nights 13–20 (`crowdControl` pinned at 0, since the sweep cannot
+identify it), scores the refitted model on the same fights and commits both to
+`docs/sim-baselines/power-model-refit.json` and `.md`.
 
 ### Calibration (November 2026)
 
@@ -617,10 +765,11 @@ What the tally showed:
 
 ### Retune of nights 13–20
 
-Nights 13–20 keep their groups; `hpMul` ramps ×1.5 → ×2.8 and `damageMul`
-×1.3 → ×2.0 on top of the previous values (nights 1–12 unchanged). Real
-fights on the final waves, nights 13–20 (one fight per save, so most cells
-are 2–3 fights):
+Nights 13–20 keep their groups; `hpMul` ramps ×1.42 → ×3.78 and `damageMul`
+×1.69 → ×4.2 on top of the previous values (nights 1–12 unchanged; the ramps
+now carry the 29 Nov 2026 evening factor from the section below, so the chaff
+rows read ×1.59 → ×2.95). Real fights on the final waves, nights 13–20 (one
+fight per save, so most cells are 2–3 fights):
 
 | Build | Won |
 |---|---|
@@ -633,6 +782,242 @@ are 2–3 fights):
 
 Pooled with the two earlier runs of the same waves, median spenders won
 40/53 (75%) of nights 13–20. Night 20: p50 spenders 3/3, p90 2/3, p10 0/3.
+
+### Difficulty curve (29 November 2026, evening)
+
+Real fights put nights 7–13 at 62–75% won and nights 14–20 at 19–31%, with no
+further trend: both ends are saturated, so the night number decided the fight
+and the save barely did (p10 37%, p50 41%, p90 62% — a 3× power ratio bought
+4 points between the bottom two tiers). `waves.json` `hpMul` / `damageMul` were
+scaled by one per-night factor, applied to both stats so each night keeps its
+shape:
+
+| nights | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| factor | 1.03 | 1.05 | 1.07 | 1.08 | 1.09 | 1.10 | 1.11 | 1.12 | 1.12 | 0.94 | 0.89 | 0.85 | 0.82 | 0.80 | 0.79 | 0.78 |
+
+Nights 1–4 are untouched, rewards are unchanged, and the 13→14 step drops
+from +32% HP to +11% (night 20 is 22% lighter). The intent is to move both
+ends off their saturation point and into the part of the win curve where gear
+decides the night — see `.github/workflows/sim.yml` for measuring it. Re-record
+the fixed-seed bands (`--write-bands`) once a curve is accepted: a deliberate
+rebalance is supposed to show up as drift.
+
+Measured on the Economy sim workflow (60 runs per strategy, seed 1,
+4 jobs, 182 s), the model's own win chance, p50 over the 27 strategies:
+
+| night | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| before | 70 | 67 | 67 | 62 | 62 | 61 | 65 | 77 | 56 | 51 | 44 | 48 | 44 | 32 | 31 | 24 |
+| after | 68 | 63 | 61 | 53 | 56 | 53 | 57 | 69 | 50 | 53 | 47 | 57 | 55 | 47 | 47 | 34 |
+
+Mean finish 80.2% → 88.2%, mean losses p50 29.3 → 24.1, median final power
+ratio 0.317 → 0.514, mean nights played 49 → 44. Night 20 used to sit below
+the 1.0 threshold at every tier (power ratio p90 0.67); now its tiers straddle
+it (p10 0.29, p90 1.09), so the top save can win it and the bottom still
+cannot — that is the wealth sensitivity the flat ends were hiding. Nights 8
+and 10 are the low point of the early ramp (53% each) and night 12 is still
+soft (69%). These are model numbers: it over-predicts nights 14–20 by ~10–15
+points, so re-check with `mode=fights` before shipping the curve.
+
+### Composition re-author (30 November 2026, early hours)
+
+Nights 13–20 no longer carry `hpMul` / `damageMul` at all. The same priced
+budget is reached with tiered bodies folded into `enemies.json`
+(`grunt_t2` … `reaver_t3`), spawned on the old times and intervals:
+
+- **Quality ladder.** Tier 2 for the light line through night 15, the heavy
+  bodies tier up first at 16, and every group is tier 3 from 17. The 9000 ms+
+  spawns that used to be "elite" (a large `hpMul`) are tier-3 from 13 — that
+  is what those slots were for.
+- **Quantity.** Every group keeps its share of the night's priced challenge,
+  so the mix (ranged %, siege %) and the `/gold` curve stay put; the count
+  absorbs whatever the tier swap leaves, and the interval shrinks with it so
+  the group's spawn window is held rather than stretched.
+
+| night | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|
+| bodies | 77 | 83 | 98 | 110 | 114 | 147 | 174 | 223 |
+| challenge | 1157 | 1284 | 1545 | 1852 | 2180 | 2868 | 3410 | 4539 |
+| /gold | 5.38 | 5.58 | 6.30 | 7.12 | 7.79 | 9.56 | 10.66 | 12.61 |
+
+The factored version priced 1157 / 1279 / 1524 / 1867 / 2170 / 2833 / 3403 /
+4566 at 63 / 69 / 74 / 83 / 85 / 97 / 100 / 113 bodies. Counts rise because a
+tier-3 body is worth ~1.9× its base while the old ramps paid ~1.7–3.1×: the
+budget is held, but each unit is weaker than a scaled one and there are more
+of them.
+
+Measured on the Economy sim workflow (60 runs per strategy, seed 1,
+4 jobs, 122 s), the model's win chance per night, factored waves → tiered
+composition:
+
+| night | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|
+| factored | 50 | 53 | 47 | 57 | 55 | 47 | 47 | 34 |
+| tiered | 53 | 56 | 50 | 61 | 55 | 46 | 42 | 37 |
+
+Nights 1–12 are untouched and read the same. The ladder lands within ~5 points
+everywhere, so the priced budget did hold while the body count nearly doubled:
+night 20 fields 223 bodies, but each is ~60% of the hp of the ×2.95 scaled
+grunt it replaces. Night 19 is now the spike (42%, flagged too hard, p50 power
+ratio 0.74) while 20 holds 37%: shave 19 or add to 20 before reading the top
+of the curve. `mode=fights` is still the arbiter for the late nights, and
+`docs/sim-baselines/economy.json` is stale until the bands are re-recorded.
+
+### Composition re-author, nights 5–12 (30 November 2026)
+
+Nights 5–12 carried the last campaign `hpMul` / `damageMul`: one per-night
+factor on both stats (×1.03 at night 5 rising to ×1.12 at 12). They now field
+the tier-2 body of every line instead — `grunt` → `grunt_t2` is ×1.36 HP and
+×1.75 damage — spawned on the same schedule:
+
+- **Groups.** Every group keeps its slot, `atMs`, role and `intervalMs` shape.
+  A one-body group cannot be re-tiered without moving its budget by ≥10% (a
+  tier-2 body is worth 1.2–1.6× the base at the same count), so the single
+  bodies — the night-5 javelineer, siege and reaver, night 7's charger, lobber
+  and ward, and so on — keep the base row. That is the only place a base body
+  survives in the campaign.
+- **Counts.** `count` absorbs the swap at the group's old priced challenge, so
+  a night fields ~24% fewer, individually heavier bodies (5: 34 → 26 bodies,
+  12: 54 → 43).
+- **Windows.** `intervalMs` shrinks with the count to hold the group's spawn
+  span; `atMs` is untouched, so the night's shape is unchanged.
+- **Budget.** Rounding to whole bodies leaves the night off its old total, so
+  one body is nudged on the chaff line. Every night lands within 1.1% of its
+  old priced challenge and within 0.04 of its old challenge/gold.
+
+| night | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|
+| challenge, factored | 332 | 293 | 300 | 388 | 441 | 554 | 596 | 609 |
+| challenge, tiered | 330 | 291 | 303 | 387 | 441 | 550 | 600 | 610 |
+| bodies, factored | 34 | 29 | 29 | 35 | 41 | 51 | 54 | 54 |
+| bodies, tiered | 26 | 21 | 22 | 26 | 31 | 38 | 42 | 43 |
+| /gold, factored | 4.75 | 3.45 | 3.00 | 3.37 | 3.39 | 3.26 | 3.41 | 3.04 |
+| /gold, tiered | 4.71 | 3.43 | 3.03 | 3.37 | 3.39 | 3.24 | 3.43 | 3.05 |
+
+Ranged share moves ≤1.3 points (8–13% on every night) and siege share ≤1
+point. Raw HP falls 1–10% (night 8: 2,854 → 2,823; night 5: 1,731 → 1,554)
+because the priced challenge trades HP against damage: the budget is what is
+held, not the HP line. Nights 1–4 never had a multiplier and read the same.
+This is an authoring change, not a measured one — the next `mode=fights` run
+is the arbiter, and `docs/sim-baselines/economy.json` is stale until the bands
+are re-recorded.
+
+### The tier-2 price: split dropped, concentration priced (30 November 2026)
+
+The real-fight replay of nights 5–12 (648 fixed-step fights, see
+[sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md))
+settled where the price is wrong. Nights 7–10 win 63 / 59 / 69 / 68% where the
+factored waves won 93 / 93 / 94 / 94% — at the same priced challenge, on the
+same spawn schedule, for the same reward. The two runs differ in one thing:
+
+| night | bodies | total HP | total damage | challenge | real win |
+|---|---|---|---|---|---|
+| 7 | 29 → 22 | 2,142 → 2,065 | 270 → 263 | 300 → 303 | 93 → 63% |
+| 8 | 35 → 26 | 2,854 → 2,823 | 341 → 323 | 388 → 387 | 93 → 59% |
+| 9 | 41 → 31 | 3,182 → 3,111 | 391 → 370 | 441 → 441 | 94 → 69% |
+| 10 | 51 → 38 | 3,860 → 3,704 | 495 → 472 | 554 → 550 | 94 → 68% |
+| 11 | 54 → 42 | 4,315 → 4,290 | 542 → 515 | 596 → 600 | 83 → 70% |
+| 12 | 54 → 43 | 4,655 → 4,600 | 561 → 519 | 609 → 610 | 78 → 79% |
+
+Fewer, individually heavier bodies at a *lower* HP and damage total is the
+harder night, by 25–34 points at nights 7–10.
+
+**The axis split is dropped.** `cost^0.4 · pressure^0.6` was in the tree for a
+day and the measurements do not support it. It was written against "a tier-2
+body carries 1.36× the HP but 1.75× the damage"; on the authored rows only
+`grunt_t2` reaches 1.75×, and the line is HP-heavy — HP ×1.18–1.49 across all
+twelve tier-2 rows, damage ×1.0–1.50 on eleven of them. Weighting damage harder
+therefore lowers the price of exactly the bodies that got heavier:
+
+| body | cost | press | even | 0.4 / 0.6 | Δ |
+|---|---|---|---|---|---|
+| grunt_t2 | 13.64 | 18.88 | 16.05 | 16.58 | +3.3% |
+| skirmisher_t2 | 7.27 | 20.43 | 12.19 | 13.51 | +10.9% |
+| reaver_t2 | 16.00 | 26.46 | 20.58 | 21.64 | +5.1% |
+| javelineer_t2 | 5.82 | 9.54 | 7.45 | 7.83 | +5.1% |
+| slow_siege_t2 | 24.55 | 11.20 | 16.58 | 15.33 | −7.5% |
+| ward_t2 | 25.45 | 11.10 | 16.81 | 15.47 | −8.0% |
+| bruiser_t2 | 69.09 | 11.43 | 28.10 | 23.47 | −16.5% |
+
+At night level it moves the four nights that got *harder* the wrong way — 5–12:
+330 → 343, then 291 → 285, 303 → 297, 387 → 374, 441 → 428, 550 → 539, 600 →
+582, 610 → 586, which is −2 to −4% on nights 7–12. There is also nothing to
+calibrate it against: the counts were authored at 0.5 / 0.5, so both runs sit at
+equal price by construction and the pair carries no axis information at all.
+`challenge` is `sqrt(cost · pressure)` again; the finding below is what the day
+bought.
+
+**The concentration is priced.** The sum is linear in the body count and the
+measured difficulty is not: the swap cut bodies 20–26% on every night and cost
+25–34 points where it was felt. A night's price is now its summed body price
+times `(30 / bodies)^0.5` — the quadratic-mean ratio rather than the sum,
+anchored at a mid-campaign body count (`BODIES_REF`, `CONCENTRATION_EXP`) — so
+the same budget in fewer, heavier bodies costs more.
+[ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) shows it per night as `conc`,
+`priced` and `/gold`:
+
+| night | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|
+| bodies | 26 | 21 | 22 | 26 | 31 | 38 | 42 | 43 |
+| challenge | 330 | 291 | 303 | 387 | 441 | 550 | 600 | 610 |
+| conc | ×1.07 | ×1.20 | ×1.17 | ×1.07 | ×0.98 | ×0.89 | ×0.85 | ×0.84 |
+| priced | 354 | 348 | 354 | 416 | 433 | 489 | 507 | 510 |
+| /gold | 5.06 | 4.10 | 3.54 | 3.62 | 3.33 | 2.88 | 2.90 | 2.55 |
+
+Against their factored twins the tiered nights now price +15 / +16 / +15 / +16 /
++13 / +12% on nights 7–12: the swap's average cost, paid on every night.
+
+What it does not do is reproduce *which* nights paid it, and that is worth
+stating rather than hiding. The measured cost was not uniform — 25–34 points at
+7–10, 0–13 at 11–12 — while the count cut was 20–26% everywhere, so the
+exponent is a shape, not a fit: the two runs moved price and count together,
+which leaves one degree of freedom and no way to separate the level from the
+slope. The counter-example is night 6 — 21 bodies, the fewest of the run, and a
+90% win rate — which `conc` calls the second-hardest night of the campaign. The
+measured curve is non-monotone (75 / 90 / 63 / 59 / 69 / 68 / 70 / 79%), and no
+smooth term in count, HP or damage follows it, so the price carries the level of
+the swap and the next `mode=fights` run has to settle the shape. The `/gold`
+line is the part that improved: the straight sum read 3.0–4.7 across nights
+5–12 and its bottom two were nights 7 and 12 (3.03, 3.05) against a measured
+63% and 79%; charged for concentration it reads 2.55–5.06 and its bottom three
+are 10–12 (2.88, 2.90, 2.55), the end of the ladder that measures easiest
+(70% and 79% at nights 11–12). Night 7 still reads mid (3.54) at 63%.
+
+What this did not do: change any `challengeRating` in `enemies.json`, or a
+night's counts or reward. The Δ column still answers "which tier-2 rows are
+under-authored against their own class" (grunt_t2 −0.4, sentry_archer_t2 −5.4,
+reaver_t2 −35.0); re-pricing those, or re-authoring the counts toward the
+measured win rate, is the next pass and would need its own `mode=fights` run.
+`docs/sim-baselines/economy.json` is stale until the bands are re-recorded.
+
+### Composition in the power model
+
+Two nights with the same HP and damage totals are not the same fight when one
+is all melee chaff and the other shoots over the wall. `waveDifficulties` now
+records a `NightComposition` per night — today just `rangedDamageShare`, the
+share of the night's player damage spawned by bodies with a ranged kit or the
+`rangedHybrid` behaviour — and `nightPressure` prices it. Only the share the
+model prices is recorded: a field nothing charges for would be a claim the win
+chance never sees.
+
+```
+threat = totalDamage × (1 + rangedThreat × rangedDamageShare)
+```
+
+`NightPressure.threatDamage` is that number, and it is what the defence ratio
+divides by, so composition reaches the win chance. `rangedThreat` is signed
+and searched by `fit` (−1 … 2): positive means reach makes a night harder than
+its bare total (ranged bodies cannot be body-blocked), negative means the
+ranged line is cheaper to answer than the melee it replaces. The default is
+0 — unidentified, not measured: no scored fight has run with the knob off
+zero. It sits in the interior of its grid, so a fitted 0 means "the sample
+cannot see it" rather than "the search started at the floor".
+
+`sim:fights report` (and so the refit Markdown) now prints a **residual**
+column next to predicted and real, per night, per strategy and per cell, plus
+the overall bias and the mean absolute residual: the sign of the miss is what
+says whether the model is mis-levelled or mis-shaped.
 
 ## Reading the output
 
@@ -680,9 +1065,9 @@ npm run sim:economy -- --out sim-output/after
 
 `docs/sim-baselines/economy.json` stores the headline numbers of a known seed
 (60 runs, seed 1): finish %, nights played, losses, gold earned / sold, spend
-on gear and walls, banked gold, item level, power, deficit %, purchasing power
-and late-loss %. Because the sim is seeded, a move outside a band means the
-balance or the sim changed, not luck.
+on gear and walls, banked gold, item level, power, deficit %, purchasing power,
+late-loss % and the nights flagged too easy / too hard. Because the sim is
+seeded, a move outside a band means the balance or the sim changed, not luck.
 
 ```bash
 npm run sim:bands                                    # advisory check
@@ -730,6 +1115,29 @@ medians are ±1 loss, ±0.022 power ratio and ±0.33 points. 333 of the 351
 tolerances are tighter than the old rules and 18 looser; 52 are 0. The affix
 changes merged the same evening (65541f6, 4b4c294) moved seed 1 past 133 of
 the fitted tolerances; the old rules caught 17 of those moves.
+
+Tolerances are sized from the 29 November 2026 refit data, not picked by hand:
+adding runs to the same seed moves a strategy's median by up to 4 nights and
+~20% of its final power ratio, so a band tighter than that fires on reshuffles
+instead of on balance. **Pooled** checks sit on top of the per-strategy ones:
+the mean over every strategy (and the median power ratio) at a much tighter
+tolerance, because twenty-seven medians average out. That is what catches a
+shift that moves everyone a little — a 2-night global slowdown spreads to
+~0.5 night on the mean while every per-strategy band still passes. Pooled
+numbers are recorded in the same file; a band file without them is compared
+per strategy only.
+
+Two limits to keep in mind when reading a drift list:
+
+- **Censored strategies.** `nightsPlayed` and `losses` stop at the attempt cap
+  (`nights × 4` = 80). In the refit five strategies (frost-caster,
+  lightning-caster, kairos, survivor, wager) sit at the cap, so a change that
+  makes them worse cannot move those numbers; only the finished % and the
+  power ratio show it.
+- **Neutral refactors still drift once.** The sim is process-independent but
+  not change-independent: a refactor that reorders a roll or a tie-break
+  reshuffles choices and moves medians by the amounts above. Check the report
+  before calling it a balance regression.
 
 ## Tuning workflow
 

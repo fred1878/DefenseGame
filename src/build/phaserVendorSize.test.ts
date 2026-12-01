@@ -11,6 +11,29 @@ import { describe, expect, it } from "vitest";
 const VENDOR_BASELINE_GZIP = 1_077_206;
 const MAX_REGRESSION_RATIO = 1.05;
 
+const PHASER_PKG = path.join(process.cwd(), "node_modules/phaser/package.json");
+
+/**
+ * `npm run setup` writes a stub marked `defensegameLeanStub` (vendored UMD
+ * only, no src/ or types); `npm ci` installs the real package.
+ */
+function hasRealPhaser(): boolean {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(PHASER_PKG, "utf8")) as {
+      defensegameLeanStub?: boolean;
+    };
+    return pkg.defensegameLeanStub !== true;
+  } catch {
+    return false;
+  }
+}
+
+const realPhaser = hasRealPhaser();
+/** Suffix the skip reason onto the title only when it is what we skip for. */
+const manifestTitle = realPhaser
+  ? "manifest matches installed phaser version"
+  : "manifest matches installed phaser version (lean install: real phaser not present)";
+
 describe("phaser custom vendor bundle", () => {
   it("vendor/phaser-defense.js gzip stays within 5% of baseline", () => {
     const vendorPath = path.join(process.cwd(), "vendor/phaser-defense.js");
@@ -21,7 +44,7 @@ describe("phaser custom vendor bundle", () => {
     expect(gzip).toBeLessThanOrEqual(limit);
   });
 
-  it("manifest matches installed phaser version", () => {
+  it.skipIf(!realPhaser)(manifestTitle, () => {
     const manifestPath = path.join(
       process.cwd(),
       "vendor/phaser-defense.manifest.json",

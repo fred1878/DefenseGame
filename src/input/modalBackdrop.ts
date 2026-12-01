@@ -53,9 +53,19 @@ export type ModalPanelOptions = {
 export type ModalPanel = {
   root: Phaser.GameObjects.Container;
   dim: Phaser.GameObjects.Rectangle;
-  lease: ModalInputLease;
+  /** Current lease; a suspended panel holds none. */
+  readonly lease: ModalInputLease;
+  readonly suspended: boolean;
   /** Release the modal input lease and destroy the root container (idempotent). */
   close: () => void;
+  /**
+   * Hide the panel but keep everything built: release the input lease, restore
+   * the world occlusion and hide the root. `resume()` brings it back without
+   * rebuilding, which is what a reopened shop menu needs.
+   */
+  suspend: () => void;
+  /** Show a suspended panel again: fresh lease, world occluded again. */
+  resume: () => void;
 };
 
 /**
@@ -82,22 +92,53 @@ export function openModalPanel(
   );
   bindModalDimBackdrop(dim);
   root.add(dim);
-  if (opts.occludesWorld) {
-    const restore = occludeBelow(scene, root);
-    root.once("destroy", restore);
-  }
+  let modalLease = lease;
+  let occluded: (() => void) | null = opts.occludesWorld
+    ? occludeBelow(scene, root)
+    : null;
+  const releaseOcclusion = () => {
+    occluded?.();
+    occluded = null;
+  };
+  const applyOcclusion = () => {
+    if (opts.occludesWorld && !occluded) occluded = occludeBelow(scene, root);
+  };
+  root.once("destroy", releaseOcclusion);
   let closed = false;
-  return {
+  let isSuspended = false;
+  const panel: ModalPanel = {
     root,
     dim,
-    lease,
+    get lease() {
+      return modalLease;
+    },
+    get suspended() {
+      return isSuspended;
+    },
+    suspend: () => {
+      if (closed || isSuspended) return;
+      isSuspended = true;
+      releaseOcclusion();
+      modalLease.release();
+      root.setVisible?.(false);
+      root.setActive?.(false);
+    },
+    resume: () => {
+      if (closed || !isSuspended) return;
+      isSuspended = false;
+      modalLease = acquireModalInput(scene, opts.token);
+      root.setVisible?.(true);
+      root.setActive?.(true);
+      applyOcclusion();
+    },
     close: () => {
       if (closed) return;
       closed = true;
-      lease.release();
+      modalLease.release();
       if (root.active) root.destroy();
     },
   };
+  return panel;
 }
 
 type Occludable = {

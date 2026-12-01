@@ -9,18 +9,18 @@ import {
   simulateMany,
   type RunResult,
   type SimOptions,
-  type StrategyId,
+  type AnyStrategyId,
 } from "./simulate";
 
 /** What the main thread sends a worker. */
 export type WorkerCommand =
-  | { type: "task"; strategy: StrategyId }
+  | { type: "task"; strategy: AnyStrategyId }
   | { type: "end" };
 
 /** What a worker answers. */
 export type WorkerMessage =
-  | { type: "result"; strategy: StrategyId; runs: RunResult[] }
-  | { type: "error"; strategy: StrategyId; message: string };
+  | { type: "result"; strategy: AnyStrategyId; runs: RunResult[] }
+  | { type: "error"; strategy: AnyStrategyId; message: string };
 
 /** One worker thread, as the queue needs it (fakes implement this in tests). */
 export type WorkerHandle = {
@@ -39,14 +39,14 @@ export type SpawnWorker = (config: StrategyTaskConfig) => WorkerHandle;
  * completion order, so aggregation stays deterministic.
  */
 export async function runStrategyQueue(
-  strategies: readonly StrategyId[],
+  strategies: readonly AnyStrategyId[],
   jobs: number,
   spawn: SpawnWorker,
   config: StrategyTaskConfig,
-): Promise<Map<StrategyId, RunResult[]>> {
+): Promise<Map<AnyStrategyId, RunResult[]>> {
   const count = Math.max(1, Math.min(Math.floor(jobs), strategies.length));
   const queue = [...strategies];
-  const results = new Map<StrategyId, RunResult[]>();
+  const results = new Map<AnyStrategyId, RunResult[]>();
   const workers = Array.from({ length: count }, () => spawn(config));
   try {
     await Promise.all(
@@ -147,7 +147,7 @@ export function createStrategyRunner(config: StrategyTaskConfig) {
   if (config.overrides) applyOverridesObject(raw, config.overrides);
   for (const expr of config.sets) applySetOverride(raw, expr);
   const data = loadSimData(raw);
-  return (strategy: StrategyId): RunResult[] =>
+  return (strategy: AnyStrategyId): RunResult[] =>
     simulateMany(
       data,
       { ...config.options, strategy },

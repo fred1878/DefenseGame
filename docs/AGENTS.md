@@ -2,7 +2,7 @@
 
 Code-only top-down real-time action RPG: **town by day**, **defend the settlement by night**. No game editor. Work is TypeScript + JSON.
 
-**Stack:** Phaser 4 · Vite · TypeScript · Vitest · Playwright. Installable PWA on the Pages build; **Android APK** on GitHub Releases (Capacitor; iOS / stores not yet). Playable build: https://fred1878.github.io/DefenseGame/
+**Stack:** Phaser 4 · Vite · TypeScript · Vitest · Playwright. Playable build: https://fred1878.github.io/DefenseGame/
 
 ## Product loop
 
@@ -12,14 +12,26 @@ BootScene (load `public/data/*.json` + assets, restore save) → TownScene (upgr
 
 ## Commands
 
+**Install: run exactly this, once** (agents and low-resource VMs):
+
 ```bash
-npm install
+npm run setup -- --with-tsc-biome
+```
+
+**Never run** `npm ci`, `npm install`, or `npm install --no-save typescript @biomejs/biome` (or any `npm install` after setup). The command above already installs TypeScript (locked 5.9.3) and Biome (2.6.9). `CI=true` does not make those safe.
+
+Then: `npm run dev`, `npm test`, `npm run perf`, `npm run build:app`, `npx tsc -b --noEmit` (missing Phaser typings on the lean tree are expected), `npx biome check --error-on-warnings <files>`. Details: [.cursor/rules/install.mdc](../.cursor/rules/install.mdc).
+
+Full toolchain (Playwright, knip, coverage, `build:phaser`; ~700 MB, big machines only): `DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`. GitHub Actions runs `npm ci --include=dev`. `.npmrc` sets `omit=dev`, so a stray `npm install` skips the heavy devDependencies, and `node_modules/phaser` on the lean tree is a stub around the vendored bundle.
+
+```bash
 npm run dev              # Vite, http://127.0.0.1:5173
 npm run verify           # typecheck + lint + check:arch + vitest (default agent check)
 npm run typecheck        # tsc: src, e2e, configs
 npm run lint             # Biome check: lint + formatting; warnings fail too (CI gate)
 npm run knip             # unused files/exports/deps (CI only — never run this in an agent session)
 npm run check:arch       # import cycles + layer rules vs scripts/data/architecture-baseline.json (CI gate)
+npm run check:complexity # complexity ratchet: functions at/above 20 per file may only go down (CI gate)
 npm run format           # Biome formatter (fix what `lint` reports as unformatted)
 npm run test             # Vitest only (the economy-sim suite is NOT included)
 npm run test:sim         # economy-sim suite: opt-in only, never gates, sim.yml dispatch only
@@ -65,9 +77,9 @@ src/
   e2e/            # installE2E hooks (VITE_E2E=true or ?e2e=1)
 public/data/      # Runtime JSON (Boot fetches via DataStore.loadAll; sim/tests also import the same files)
 public/assets/    # Sprites/audio (do not edit binaries in Cursor)
-scripts/          # build/ (Phaser bundle, install, size + PWA asserts, version), assets/ (icons, MobileRPG sync, PWA icons), capture/ (local screenshot / video proofs), check-architecture, econ-sim, sim-fights, data/
+scripts/          # build/ (Phaser bundle, install, size asserts, version), assets/ (icons, MobileRPG sync), capture/ (local screenshot / video proofs), check-architecture, econ-sim, sim-fights, install-lean, data/
 vendor/           # Trimmed Phaser bundle; its sha256 in phaser-defense.manifest.json is checked on install
-docs/             # AGENTS, DATA_FIELDS, ITEMS, TALENTS, ECONOMY_SIM, TESTING, CI_RELEASES, WAVES, ROADMAP
+docs/             # AGENTS, DATA_FIELDS, ITEMS, TALENTS, ECONOMY_SIM, TESTING, CI_RELEASES, WAVES, TOWN_ART, ROADMAP
 ```
 
 Prefer a new JSON row + a small behavior module over growing scene files.
@@ -81,7 +93,7 @@ Prefer a new JSON row + a small behavior module over growing scene files.
 | Runtime JSON | `public/data/` | enemies, enemy-ai, gameplay, damage-numbers, player, defense-maps, spell_input, spells, entity-physics, hit-flash, waves, buildings, items, loot, consumables, shops, talents… Missing fields throw `ConfigLoadError`. Schema: [DATA_FIELDS.md](./DATA_FIELDS.md). Gear design: [ITEMS.md](./ITEMS.md). Talents: [TALENTS.md](./TALENTS.md). |
 | Tuning store | `src/tuning/gameTuning.ts` | Read-only `tuning(key)` after Boot (and the sim) load JSON. Edit the JSON files, not this module. The same files are fetched at runtime and bundled for the sim/tests **on purpose**, so values stay easy to edit in `public/data/`. |
 
-Save shapes: `src/core/save/saveTypes.ts` (`SaveGame`, `NightResult`, `SAVE_VERSION`). Reading stored saves goes through `saveRepository.parseStoredSave` (one validator for the autosave and slots). **Bumping `SAVE_VERSION` needs a step in `core/save/migrations.ts` plus a `fixtures/save-vN.json` fixture**; `migrations.test.ts` fails if a step is missing.
+Save shapes: `src/core/save/saveTypes.ts` (`SaveGame`, `NightResult`, `SAVE_VERSION`). `SaveGame.runSeed` is the run's gameplay seed: every roll draws from it (`gameplayRandom()` in `src/core/rng.ts`), the debug menu shows it, and `?seed=<number>` replays a run. Reading stored saves goes through `saveRepository.parseStoredSave` (one validator for the autosave and slots). **Bumping `SAVE_VERSION` needs a step in `core/save/migrations.ts` plus a `fixtures/save-vN.json` fixture**; `migrations.test.ts` fails if a step is missing.
 
 ## Conventions
 
@@ -97,4 +109,4 @@ Save shapes: `src/core/save/saveTypes.ts` (`SaveGame`, `NightResult`, `SAVE_VERS
 
 ## Related docs
 
-[DATA_FIELDS.md](./DATA_FIELDS.md) · [STRUCTURES.md](./STRUCTURES.md) · [ITEMS.md](./ITEMS.md) · [TALENTS.md](./TALENTS.md) · [TALENT_KITS.md](./TALENT_KITS.md) · [ECONOMY_SIM.md](./ECONOMY_SIM.md) · [TESTING.md](./TESTING.md) · [CI_RELEASES.md](./CI_RELEASES.md) · [WAVES.md](./WAVES.md) · [MANUAL_UI_CAPTURE.md](./MANUAL_UI_CAPTURE.md) · [ROADMAP.md](../ROADMAP.md)
+[PERF_AUDIT.md](./PERF_AUDIT.md) · [PERF_LOAD_AUDIT.md](./PERF_LOAD_AUDIT.md) · [DATA_FIELDS.md](./DATA_FIELDS.md) · [STRUCTURES.md](./STRUCTURES.md) · [ITEMS.md](./ITEMS.md) · [TALENTS.md](./TALENTS.md) · [TALENT_KITS.md](./TALENT_KITS.md) · [ECONOMY_SIM.md](./ECONOMY_SIM.md) · [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) · [TESTING.md](./TESTING.md) · [CI_RELEASES.md](./CI_RELEASES.md) · [WAVES.md](./WAVES.md) · [TOWN_ART.md](./TOWN_ART.md) (isometric town atlases) · [MANUAL_UI_CAPTURE.md](./MANUAL_UI_CAPTURE.md) · [ROADMAP.md](../ROADMAP.md)

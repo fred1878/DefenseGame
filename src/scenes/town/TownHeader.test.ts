@@ -1,20 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  native: true,
   frames: true,
   taps: {} as Record<string, () => void>,
   dims: {} as Record<string, boolean | undefined>,
-  run: vi.fn(),
   toggle: vi.fn(),
 }));
 
-vi.mock("../../appUpdate/isNativeApp", () => ({
-  isNativeApp: () => state.native,
-}));
-vi.mock("../../appUpdate/runCheckForUpdate", () => ({
-  runCheckForUpdate: state.run,
-}));
 vi.mock("../../ui/layout/fullscreen", () => ({
   fullscreenAvailable: () => false,
   toggleFullscreen: state.toggle,
@@ -105,10 +97,8 @@ const growth = {
 
 describe("TownHeader", () => {
   beforeEach(() => {
-    state.native = true;
     state.frames = true;
     state.taps = {};
-    state.run.mockReset();
     state.toggle.mockReset();
   });
 
@@ -156,7 +146,7 @@ describe("TownHeader", () => {
     expect(rects.length).toBe(2);
   });
 
-  it("buttons wire their handlers; fullscreen dims without the API; native update runs once at a time", async () => {
+  it("buttons wire their handlers; fullscreen dims without the API", () => {
     const { scene, texts } = fakeScene();
     const onDebug = vi.fn();
     const onGear = vi.fn();
@@ -171,7 +161,7 @@ describe("TownHeader", () => {
     expect(texts.some((t) => t.text === "2")).toBe(true);
     b.setTalentVigils(0);
     expect(texts.some((t) => t.text === "2")).toBe(false);
-    expect(b.updateButton).toBeDefined();
+    expect(b).not.toHaveProperty("updateButton");
     state.taps["dg-debug"]?.();
     state.taps["dg-gear"]?.();
     state.taps["dg-talents"]?.();
@@ -181,43 +171,6 @@ describe("TownHeader", () => {
     expect(onTalents).toHaveBeenCalledOnce();
     expect(state.toggle).toHaveBeenCalledOnce();
     expect(state.dims["dg-fullscreen"]).toBe(true);
-
-    const status = texts.at(-1) as Record<string, unknown>;
-    let finish: () => void = () => {};
-    state.run.mockImplementation(
-      (onStatus: (s: { kind: string }) => void) =>
-        new Promise<void>((resolve) => {
-          onStatus({ kind: "checking" });
-          finish = resolve;
-        }),
-    );
-    state.taps["dg-update"]?.();
-    await vi.waitFor(() => expect(state.run).toHaveBeenCalledOnce());
-    state.taps["dg-update"]?.(); // in flight: ignored
-    expect(state.run).toHaveBeenCalledOnce();
-    expect(status.text).toBe("Checking for updates…");
-    finish();
-    await new Promise((r) => setTimeout(r, 0));
-
-    state.run.mockRejectedValueOnce(new Error("offline"));
-    state.taps["dg-update"]?.();
-    await vi.waitFor(() => expect(status.text).toContain("offline"));
-    state.run.mockRejectedValueOnce("boom");
-    state.taps["dg-update"]?.();
-    await vi.waitFor(() =>
-      expect(status.text).toContain("Update check failed"),
-    );
-  });
-
-  it("web build has no update button", () => {
-    state.native = false;
-    const { scene } = fakeScene();
-    const b = createTownHeaderButtons(scene, {
-      onDebug: () => {},
-      onGear: () => {},
-      onTalents: () => {},
-    });
-    expect(b.updateButton).toBeUndefined();
   });
 
   it("formatTownStatus keeps wall and build lines only", () => {

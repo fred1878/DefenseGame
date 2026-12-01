@@ -385,6 +385,11 @@ export type DetailView = {
   info: string[];
   /** Expanded info card for the selected item, or null. */
   infoView: ItemInfoView | null;
+  /**
+   * Nothing is selected: the card has no item to paint, only a hint. The panel
+   * passes these as `null` so the detail card builds no slots for them.
+   */
+  idle?: boolean;
 };
 
 export const emptyDetail = (): DetailView => ({
@@ -410,6 +415,7 @@ function idleDetail(
   const shop = ctx.shop!;
   const d = emptyDetail();
   const info = shopUpgradeInfo(ctx, save);
+  d.idle = true;
   d.name = shopTitle(shop.ctx, shop.id);
   d.subline =
     state.tab === "shop"

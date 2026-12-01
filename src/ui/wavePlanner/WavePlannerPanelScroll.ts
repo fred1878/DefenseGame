@@ -43,7 +43,9 @@ export class WavePlannerPanelScroll extends RosterListScroll<
     }
     const contentY = screenY - listContent.y;
     const index = Math.floor(contentY / layout.rowStride);
-    if (index < 0 || index >= rows.length) return null;
-    return rows[index]!.enemyId;
+    // Collapsed lines are skipped, so only visible rows occupy list slots.
+    const visible = rows.filter((row) => row.visible !== false);
+    if (index < 0 || index >= visible.length) return null;
+    return visible[index]!.enemyId;
   }
 }

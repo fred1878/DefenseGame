@@ -64,6 +64,7 @@ export class DamageNumberFx {
       amount,
       damageNumberKindFromSource(source),
       isCrit,
+      source.incoming === true,
     );
   }
 
@@ -73,6 +74,7 @@ export class DamageNumberFx {
     amount: number,
     kind: DamageNumberKind,
     isCrit?: boolean,
+    incoming = false,
   ): void {
     if (!this.enabled || amount <= 0) return;
     const x = sprite.x;
@@ -82,8 +84,8 @@ export class DamageNumberFx {
       scaleUiY(damageNumbersConfig().offsetY);
     const req =
       isCrit === true
-        ? { targetId, x, y, amount, kind, isCrit: true as const }
-        : { targetId, x, y, amount, kind };
+        ? { targetId, x, y, amount, kind, isCrit: true as const, incoming }
+        : { targetId, x, y, amount, kind, incoming };
     const result = spawnOrAggregateDamageNumber(this.state, req, this.now());
     this.state = result.state;
     for (const evicted of result.evictedIds) this.release(evicted);
@@ -93,7 +95,13 @@ export class DamageNumberFx {
       result.action === "aggregate" ? this.texts.get(entry.id) : this.acquire();
     if (!text) return;
     this.texts.set(entry.id, text);
-    this.syncText(text, entry.kind, entry.amount, entry.isCrit);
+    this.syncText(
+      text,
+      entry.kind,
+      entry.amount,
+      entry.isCrit,
+      entry.incoming === true,
+    );
     this.applyPose(entry.id);
   }
 
@@ -156,14 +164,20 @@ export class DamageNumberFx {
     kind: DamageNumberKind,
     amount: number,
     isCrit: boolean,
+    incoming: boolean,
   ): void {
     const style = styleForKind(kind);
     const size = isCrit ? style.critFontSize : style.fontSize;
-    text.setText(formatDamageNumberText(amount, kind));
+    text.setText(formatDamageNumberText(amount, kind, undefined, incoming));
+    const fill = incoming
+      ? damageNumbersConfig().incomingFill
+      : isCrit
+        ? damageNumbersConfig().critFill
+        : style.fill;
     text.setStyle({
       fontFamily: damageNumbersConfig().fontFamily,
       fontSize: `${scaleUiX(size)}px`,
-      color: style.fill,
+      color: fill,
       stroke: style.stroke,
       strokeThickness: Math.max(2, scaleUiX(style.strokeThickness)),
       resolution: uiTextResolution(this.scene),

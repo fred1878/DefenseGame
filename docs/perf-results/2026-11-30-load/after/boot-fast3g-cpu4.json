@@ -1,0 +1,427 @@
+{
+  "summary": {
+    "profile": "fast3g",
+    "cpuThrottle": 4,
+    "handoffMs": 10346.9,
+    "bootMs": {
+      "assets": 5427.3,
+      "data": 1660.2,
+      "freshCheck": 378.9,
+      "gamemainImport": 2676.4
+    },
+    "longTaskMs": 2967,
+    "served": {
+      "requests": 147,
+      "bytes": 1814397,
+      "pageBytes": 1813410,
+      "workerRequests": 1,
+      "workerBytes": 987,
+      "byKind": {
+        "html": {
+          "requests": 2,
+          "bytes": 1974
+        },
+        "js": {
+          "requests": 20,
+          "bytes": 897136
+        },
+        "json": {
+          "requests": 25,
+          "bytes": 34115
+        },
+        "image": {
+          "requests": 98,
+          "bytes": 835744
+        },
+        "font": {
+          "requests": 2,
+          "bytes": 45428
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "label": "boot-0",
+      "navigationToHandoffMs": 10346.9,
+      "boot": {
+        "defensegame:ensure-fresh-build": 378.9,
+        "defensegame:gamemain-import": 2676.4,
+        "defensegame:phaser-import": 18.6,
+        "defensegame:phaser-game-init": 92.7,
+        "defensegame:boot-assets": 5421.2,
+        "defensegame:boot-data": 1660.2
+      },
+      "longTasks": [
+        {
+          "start": 2732.2000000011176,
+          "dur": 432
+        },
+        {
+          "start": 3173.300000000745,
+          "dur": 106
+        },
+        {
+          "start": 3298.60000000149,
+          "dur": 79
+        },
+        {
+          "start": 7180.800000000745,
+          "dur": 210
+        },
+        {
+          "start": 8070,
+          "dur": 1083
+        },
+        {
+          "start": 9153.700000001118,
+          "dur": 1057
+        }
+      ],
+      "longTaskTotalMs": 2967,
+      "largest": [
+        {
+          "url": "/assets/town/iso/town-iso-dim.webp",
+          "kb": 320,
+          "start": 5127.5,
+          "dur": 2919
+        },
+        {
+          "url": "/assets/phaser-Bm1s_J98.js",
+          "kb": 259,
+          "start": 464.2,
+          "dur": 2255.7
+        },
+        {
+          "url": "/assets/town/iso/town-iso-lit.webp",
+          "kb": 158,
+          "start": 5126.4,
+          "dur": 2031.4
+        },
+        {
+          "url": "/assets/gameMain-DQsrh8dr.js",
+          "kb": 76,
+          "start": 488.8,
+          "dur": 1270
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-1.png",
+          "kb": 67,
+          "start": 3355.9,
+          "dur": 1235.8
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-2.png",
+          "kb": 58,
+          "start": 3356,
+          "dur": 1152.3
+        },
+        {
+          "url": "/assets/GameState-rfK4kQwy.js",
+          "kb": 48,
+          "start": 492.3,
+          "dur": 938.8
+        },
+        {
+          "url": "/assets/town/iso/town-iso-ground.png",
+          "kb": 32,
+          "start": 5160.4,
+          "dur": 1095.8
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-3.png",
+          "kb": 25,
+          "start": 3356.8,
+          "dur": 743.3
+        },
+        {
+          "url": "/fonts/pixelify-sans/PixelifySans-Variable.woff2",
+          "kb": 23,
+          "start": 3364.7,
+          "dur": 864.4
+        },
+        {
+          "url": "/fonts/departure-mono/DepartureMono-Regular.woff2",
+          "kb": 22,
+          "start": 3365.5,
+          "dur": 895.7
+        },
+        {
+          "url": "/assets/town/iso/town-iso-vignette.png",
+          "kb": 15,
+          "start": 3356.8,
+          "dur": 586.1
+        },
+        {
+          "url": "/data/items.json",
+          "kb": 10,
+          "start": 3368.9,
+          "dur": 1565.4
+        },
+        {
+          "url": "/data/talents.json",
+          "kb": 8,
+          "start": 3366.5,
+          "dur": 1499.6
+        },
+        {
+          "url": "/assets/ui/gothic/panels/town-bottombar-540.png",
+          "kb": 6,
+          "start": 3357.3,
+          "dur": 1202.3
+        },
+        {
+          "url": "/assets/ui/gothic/panels/town-topbar-540.png",
+          "kb": 6,
+          "start": 3357.1,
+          "dur": 1123.3
+        },
+        {
+          "url": "/assets/structures/ballista.png",
+          "kb": 5,
+          "start": 4859.4,
+          "dur": 566
+        },
+        {
+          "url": "/assets/structures/fx_smoke_puff.png",
+          "kb": 5,
+          "start": 5104.5,
+          "dur": 393.2
+        },
+        {
+          "url": "/assets/structures/fx_explosion.png",
+          "kb": 4,
+          "start": 4859.5,
+          "dur": 591.2
+        },
+        {
+          "url": "/assets/ui/itch/da-frame-ornate.png",
+          "kb": 4,
+          "start": 3357.5,
+          "dur": 1246.6
+        }
+      ],
+      "served": {
+        "requests": 147,
+        "bytes": 1814397,
+        "pageBytes": 1813410,
+        "workerRequests": 1,
+        "workerBytes": 987,
+        "byKind": {
+          "html": {
+            "requests": 2,
+            "bytes": 1974
+          },
+          "js": {
+            "requests": 20,
+            "bytes": 897136
+          },
+          "json": {
+            "requests": 25,
+            "bytes": 34115
+          },
+          "image": {
+            "requests": 98,
+            "bytes": 835744
+          },
+          "font": {
+            "requests": 2,
+            "bytes": 45428
+          }
+        }
+      },
+      "profile": null
+    },
+    {
+      "label": "boot-1",
+      "navigationToHandoffMs": 10127.5,
+      "boot": {
+        "defensegame:ensure-fresh-build": 378,
+        "defensegame:gamemain-import": 2548.9,
+        "defensegame:phaser-import": 22.5,
+        "defensegame:phaser-game-init": 66.4,
+        "defensegame:boot-assets": 5427.3,
+        "defensegame:boot-data": 1654.2
+      },
+      "longTasks": [
+        {
+          "start": 2643.2000000011176,
+          "dur": 306
+        },
+        {
+          "start": 2965.7000000011176,
+          "dur": 73
+        },
+        {
+          "start": 3059.2000000011176,
+          "dur": 70
+        },
+        {
+          "start": 6913.9000000003725,
+          "dur": 237
+        },
+        {
+          "start": 7798.200000001118,
+          "dur": 1105
+        },
+        {
+          "start": 8903.700000001118,
+          "dur": 1054
+        }
+      ],
+      "longTaskTotalMs": 2845,
+      "largest": [
+        {
+          "url": "/assets/town/iso/town-iso-dim.webp",
+          "kb": 320,
+          "start": 4852.3,
+          "dur": 2941.3
+        },
+        {
+          "url": "/assets/phaser-Bm1s_J98.js",
+          "kb": 259,
+          "start": 368.3,
+          "dur": 2263
+        },
+        {
+          "url": "/assets/town/iso/town-iso-lit.webp",
+          "kb": 158,
+          "start": 4833.6,
+          "dur": 2072.2
+        },
+        {
+          "url": "/assets/gameMain-DQsrh8dr.js",
+          "kb": 76,
+          "start": 401.1,
+          "dur": 1268.7
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-1.png",
+          "kb": 67,
+          "start": 3111.8,
+          "dur": 1230.5
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-2.png",
+          "kb": 58,
+          "start": 3112.6,
+          "dur": 1121.2
+        },
+        {
+          "url": "/assets/GameState-rfK4kQwy.js",
+          "kb": 48,
+          "start": 404,
+          "dur": 938.6
+        },
+        {
+          "url": "/assets/town/iso/town-iso-ground.png",
+          "kb": 32,
+          "start": 4852.4,
+          "dur": 1153.8
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-3.png",
+          "kb": 25,
+          "start": 3112.8,
+          "dur": 743.2
+        },
+        {
+          "url": "/fonts/pixelify-sans/PixelifySans-Variable.woff2",
+          "kb": 23,
+          "start": 3120.2,
+          "dur": 865
+        },
+        {
+          "url": "/fonts/departure-mono/DepartureMono-Regular.woff2",
+          "kb": 22,
+          "start": 3120.3,
+          "dur": 895.9
+        },
+        {
+          "url": "/assets/town/iso/town-iso-vignette.png",
+          "kb": 15,
+          "start": 3112.9,
+          "dur": 586.3
+        },
+        {
+          "url": "/data/items.json",
+          "kb": 10,
+          "start": 3121.2,
+          "dur": 1564.5
+        },
+        {
+          "url": "/data/talents.json",
+          "kb": 8,
+          "start": 3120.7,
+          "dur": 1494.6
+        },
+        {
+          "url": "/assets/ui/gothic/panels/town-bottombar-540.png",
+          "kb": 6,
+          "start": 3115.5,
+          "dur": 1196.5
+        },
+        {
+          "url": "/assets/ui/gothic/panels/town-topbar-540.png",
+          "kb": 6,
+          "start": 3113.1,
+          "dur": 1170.8
+        },
+        {
+          "url": "/assets/structures/ballista.png",
+          "kb": 5,
+          "start": 4639.9,
+          "dur": 535.4
+        },
+        {
+          "url": "/assets/structures/fx_smoke_puff.png",
+          "kb": 5,
+          "start": 4817,
+          "dur": 429.6
+        },
+        {
+          "url": "/assets/structures/fx_explosion.png",
+          "kb": 4,
+          "start": 4640,
+          "dur": 559.6
+        },
+        {
+          "url": "/assets/ui/itch/da-frame-ornate.png",
+          "kb": 4,
+          "start": 3116.3,
+          "dur": 1241.2
+        }
+      ],
+      "served": {
+        "requests": 147,
+        "bytes": 1814397,
+        "pageBytes": 1813410,
+        "workerRequests": 1,
+        "workerBytes": 987,
+        "byKind": {
+          "html": {
+            "requests": 2,
+            "bytes": 1974
+          },
+          "js": {
+            "requests": 20,
+            "bytes": 897136
+          },
+          "json": {
+            "requests": 25,
+            "bytes": 34115
+          },
+          "image": {
+            "requests": 98,
+            "bytes": 835744
+          },
+          "font": {
+            "requests": 2,
+            "bytes": 45428
+          }
+        }
+      },
+      "profile": null
+    }
+  ]
+}

@@ -87,12 +87,11 @@ Top-level object: **enemy id** → row. Ids are referenced from `waves.json` (`e
 | `hp` | number (px-scale HP) | `Enemy` max HP, damageable |
 | `speedWu` | number (px/s) | Movement velocity magnitude |
 | `damage` | number | Melee swipe damage (behaviors using `combat.melee`); baseline damage stat |
-| `damageType` | string | Damage type authored for the kit (`impact`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`). Every kit authors one; all enemies currently use `impact`. |
 | `bodyRadiusWu` | number (px) | Arcade circle radius, contact distance, nav clearance |
 | `weight` | number (dimensionless) | Knockback resistance (`100` = full authored knockback) |
 | `challengeRating` | number (≥ 0) | Endless / wave UI threat tier (not combat math) |
 | `behavior` | string | AI module in `src/ai/behaviors/`; one of `meleeChaser`, `bruiser`, `arrowRainArcher`, `javelineer`, `stationaryRanged`, `wallSiege`, `charger`, `lobber`, `rangedHybrid`, `ward` (unknown values fail at load) |
-| `textureKey` | string | Boot texture key (`enemy_<id>` unless art reuse) |
+| `textureKey` | string | Boot texture key (`enemy_<id>`; tier rows reuse their base line's key) |
 | `displayName` | string optional | HUD nameplate; defaults from id if omitted |
 | `breachDetourCells` | number ≥ 0, nav cells (16 px), optional | Breach AI threshold: the longest detour this enemy walks to get around a full-HP reference palisade before it bashes through instead. 0 = always bash; large = almost always walk around. Missing uses `structures.json` `breach.defaultDetourCells`. Sappers low, reaver high; tune the whole army at once with `breach.detourScale`. |
 | `structureDamageMul` | number > 0, optional | Multiplies `combat.wall.damage` when this enemy hits a structure instead of the town wall. Missing uses `structures.json` `breach.structureDmgMul`. |
@@ -398,18 +397,18 @@ Virtual stick thresholds for spell cast interrupt vs movement detection, plus ai
 
 ## hit-flash.json
 
-**TypeScript:** [HitFlashInput](../src/core/data/normalizeHitFlash.ts), [HitFlashConfig](../src/core/data/normalizeHitFlash.ts), [HitFlashFamilyEntry](../src/core/data/normalizeHitFlash.ts) — [normalizeHitFlash.ts](../src/core/data/normalizeHitFlash.ts), [hitFlash.ts](../src/config/hitFlash.ts).
+**TypeScript:** [HitFlashInput](../src/core/data/normalizeHitFlash.ts), [HitFlashConfig](../src/core/data/normalizeHitFlash.ts), [HitFlashFlavorEntry](../src/core/data/normalizeHitFlash.ts) — [normalizeHitFlash.ts](../src/core/data/normalizeHitFlash.ts), [hitFlash.ts](../src/config/hitFlash.ts).
 
-Damage-type hit flash duration and per-family tint application (`normalizeHitFlash` → `applyHitFlashConfig` → `HitFlash.ts`).
+Damage-flavor hit flash duration and per-flavor tint application (`normalizeHitFlash` → `applyHitFlashConfig` → `HitFlash.ts`).
 
 | Field | Unit | Meaning |
 |-------|------|---------|
 | `durationMs` | ms | Linear tween length for hit-flash strength 1→0 on damaged sprites. |
-| `families` | object | Required map keyed by presentation family (`physical`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`); one entry per family. `impact` renders with `physical`. |
+| `flavors` | object | Required map keyed by `damageFlavor` (`fire`, `frost`, `physical`, `water`, `lightning`); one entry per flavor. |
 | `tint` | dimensionless | ARGB tint integer (0–16777215) applied at flash peak via fill or multiply mode. |
 | `mode` | string | `fill` uses `setTintFill` at full tint; `multiply` uses `setTint` (optionally lerped toward white). |
 | `peakAlpha` | dimensionless | Sprite alpha ceiling at strength 1 when `alphaFade` is true (`peakAlpha * strength` each frame). |
-| `colorFade` | boolean | When true on `multiply`, tween tint from family colour toward white as strength drops; `fill` always uses full tint. |
+| `colorFade` | boolean | When true on `multiply`, tween tint from flavor color toward white as strength drops; `fill` always uses full tint. |
 | `alphaFade` | boolean | When true, scales sprite alpha with strength; when false alpha stays 1 for the whole flash. |
 
 ---
@@ -434,8 +433,6 @@ Top level:
 | `generation` | Object of random item roll rules (below). |
 | `families` | Optional object keyed by family id: pseudo-sets counted across equipped affix `family` tags. Each row is `{ label, bonuses }` with the threshold rows below; a family referenced by an affix must exist here or boot throws. |
 | `sets` | Optional object keyed by set id: authored sets of uniques. Each row is `{ name, members, bonuses }`; `members` must be uniques that carry the same `setId` back, checked both ways at boot. |
-| `subtypeSets` | Optional object keyed by set id: sets counted by an equipped **item's** base `subtype` instead of an affix `family` or a unique `setId`, so they can be completed from drops. Each row is `{ label, match, bonuses }`; the id may not repeat a family or authored-set id (they share the `set:<id>` mechanic source). |
-| `match` | `subtypeSets` only: `{ subtypes?, family?, tags? }` membership rule. The fields are alternatives — a subtype counts when it is one of `subtypes`, belongs to `family`, or carries one of `tags`. At least one field is required; `family` and `tags` must exist on some subtype and `subtypes` must be known ids, or boot throws. |
 | `traits` | Optional object keyed by trait id: rolled rule modifiers (row fields below). `generation.traitChanceByRarity` decides how often a roll gets one; unknown ids in a save are dropped at load. |
 | `subtypes` | Optional object keyed by subtype id (`sword`, `axe`, `spear`, `hammer`, `dagger`, `greatsword`, `bow`, `crossbow`, `javelin`, `sling`, `cloth`, `leather`, `mail`, `plate`): the rules identity of weapon and armour bases, separate from the animation `style`. Missing ids fall back to a default row (id label, inferred slot, own family, no tags). |
 | `rarities` | Object keyed by `common`, `magic`, `rare`, `epic`, `legendary` (all five required). |
@@ -505,7 +502,7 @@ Each base (`minItemLevel` and `price` are also used here):
 | Field | Meaning |
 |-------|---------|
 | `name` | Display name of the base item (affix labels wrap around it). |
-| `subtype` | Weapon / armour subtype id (below). Every weapon and armour base must name it (the animation `style` never stands in for it); jewellery takes none. A subtype's slot must match the base type, so a `plate` base can never be a weapon. |
+| `subtype` | Weapon / armour subtype id (below). Weapons may omit it and inherit their animation `style`; armour must name it; jewellery takes none. A subtype's slot must match the base type, so a `plate` base can never be a weapon. |
 | `type` | Item type: meleeWeapon, rangedWeapon, helm, chest, hands, legs, boots, ring or trinket. |
 | `price` | Gold price of a common copy at its `minItemLevel` (rarity and level scale it). |
 | `modifiers` | Optional array of implicit stat modifiers (see Modifiers below). |
@@ -531,8 +528,8 @@ Trait rows (`traits.<id>`):
 | `minRarity` | Lowest rarity that can roll it (defaults to `magic`). |
 | `exclusiveGroup` | Optional group: a second trait in the same group can never share an item. Absent = stackable. |
 | `stackable` | Whether a second copy of the same trait may be added (data says it explicitly). |
-| `learnable` | Whether the Traitwright can teach and imprint it. |
-| `pricePoints` | Points the price formula charges, so a trait is paid for rather than free power. |
+| `learnable` | Whether the Traitwright can teach and imprint it. Requires at least one `effects.modifiers` or `effects.mechanics` entry: a generation-only trait marked learnable fails to load, because imprinting it would change nothing. |
+| `pricePoints` | Imprint price weight: `pricePoints × (4 + item level)`, rounded to the nearest 5 gold. Ignored when the trait is not learnable. |
 | `effects` | Object of the effects below. |
 | `affixCountBonus` | (Inside `effects`.) Extra affixes this trait asks for; the per-position cap still applies. |
 | `affixValueMulPct` | (Inside `effects`.) Percent multiplier on every affix value rolled with this trait (25 = +25%). |
@@ -576,7 +573,7 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 | `pool` | Optional roll pool: `stat` (default) or `mechanic`. Pools carry the per-rarity weight multipliers and caps in `generation.pools`. |
 | `family` | Optional family id (pseudo-set). Pieces are counted across equipped items whenever stats are summed, so nothing is stored in the save. |
 | `trigger` | Optional event that fires the effect: `hit` (default, weapon hits) or `kill`. A `kill` trigger must carry a kill mechanic and a `hit` trigger must not (boot rejects the mismatch). |
-| `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat: classDamagePct, class }`, `{ stat, spells }`, `{ proc, … }` or `{ mechanic }`. |
+| `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat, spells }`, `{ proc, … }` or `{ mechanic }`. |
 | `mechanic` | Mechanic-keyed affixes: a kind string (`thorns`, `killHeal`, `killRefund`) or a row `{ kind, … }` for `execute` (`belowPct`), `wallbond` (`rangeWu`), `flurry` (`weapon`, `maxStacks`, `durationMs`) and `momentum` (`maxStacks`, `durationMs`). The rolled value fills the magnitude: `flat`, `bonusPct`, `damagePct`, `perStackPct`, `healPct` or `ms`. |
 | `tiers` | Array of `{ minItemLevel, min, max }`; the highest unlocked tier rolls a value in [min, max], kept to 2 decimal places. |
 | `min` | Lowest rolled value of a tier (stat value, or the proc's power: dot dps, slowPct, stun ms). |
@@ -599,13 +596,12 @@ Modifiers and procs:
 
 | Field | Meaning |
 |-------|---------|
-| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, windupPct (shorter weapon windup), recoveryPct (shorter weapon recovery), knockbackPct, projectileSpeedPct, armourPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, spellVampPct (heal a share of spell damage dealt), meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), allyArmour / allyArmourPct / allyMaxHpPct / allyFlatReduction / allyLifeStealPct / allyDamagePct / allyAttackSpeedPct / allyFrostRiderPct (risen allies), elementDamagePct (including `shadow`), classDamagePct (weapon damage, keyed by damage class), spellDamagePct or spellCooldownPct. `damagePct` is general physical damage (all physical hits); `classDamagePct` is weapon damage only. |
+| `stat` | meleeDamage, rangedDamage, damagePct, attackSpeedPct, windupPct (shorter weapon windup), recoveryPct (shorter weapon recovery), knockbackPct, projectileSpeedPct, armourPct, critChancePct (added to the player base; direct hits only), critDamagePct (extra crit damage, added to the player base), maxHp, armour, moveSpeedPct, spellPowerPct, lifestealPct, meleeArcPct (wider swing arc), rangedRangePct (longer ranged range), meleeRangePct (longer melee reach), flatDamageReduction (flat points off every hit taken, after armour), cooldownPct (every spell), elementDamagePct, spellDamagePct or spellCooldownPct. |
 | `value` | Amount added; flat for damage, HP and armour, percent for every *Pct stat. |
-| `element` | Damage type for `elementDamagePct` (`impact`, `slashing`, `piercing`, `bludgeoning`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`); boosts damage of that type. |
-| `class` | Damage class for `classDamagePct` (`physical` or `magic`); boosts every type of that class (Obsidian Glaive's +10% physical). |
+| `element` | Damage flavor for elementDamagePct (fire, frost, lightning, water, physical); boosts spells of that flavor. |
 | `spell` | Spell id for spellDamagePct (more damage) or spellCooldownPct (shorter cooldown). |
 | `kind` | Proc kind on weapon hits: dot (damage over time), slow or stun. |
-| `damageType` | Damage type of a dot proc (sets its damage-number colour), or of a weapon subtype (`items.json` `subtypes`): every player melee/ranged hit carries its weapon subtype's type. |
+| `flavor` | Damage flavor of a dot proc (sets its damage-number colour). |
 | `chancePct` | Percent chance per weapon hit that the proc triggers. |
 | `dps` | Damage per second of a dot proc. |
 | `ms` | Duration of the proc effect in ms. |
@@ -665,7 +661,7 @@ Each bomb:
 | `damage` | Damage dealt to every enemy in the blast radius. |
 | `radiusWu` | WU; blast radius. |
 | `rangeWu` | WU; max throw distance to the target enemy. |
-| `damageType` | Damage type (`impact`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`) for damage numbers. |
+| `flavor` | Damage flavor (fire, frost, lightning, water, physical) for damage numbers. |
 | `knockbackWu` | WU; knockback away from the blast centre. |
 | `throwMs` | ms; flight time of the thrown bomb before it lands and blasts. |
 | `projectile` | COMBAT_FX_TEXTURE name for the thrown sprite (e.g. spellArcBomb). |
@@ -858,7 +854,7 @@ Each ability entry (`abilities[]`):
 
 | Field | Meaning |
 |-------|---------|
-| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`, `risenZombie`, `risenWraith`, `zombieRevive`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`, `chorusSpeed`, `frostShadowRider`, `gravePact`, `deathlessShadowform`, `allyDamageHeal`. Unknown kinds fail the load. |
+| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`. Unknown kinds fail the load. |
 | `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`. Both stack kinds multiply by the rank. |
 | `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: most stacks that can be held at once (integer ≥ 1). |
 | `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: how long each stack lives before it expires; `slowTrail`: how long the slow from a trail dot lasts. |
@@ -891,21 +887,6 @@ Each ability entry (`abilities[]`):
 | `attackSpeedPct` | `coinHeadsHaste`: attack speed while the coin is heads (multiplied by the node's rank). |
 | `moveSpeedPct` | `coinHeadsHaste`: move speed while the coin is heads (multiplied by the node's rank). |
 | `hpFloor` | `refuseDeath`: HP left after the refused blow (at least 1). |
-| `count` | `risenZombie` / `risenWraith`: how many bodies the night raises. |
-| `lifeStealPct` | `risenWraith`: extra lifesteal only the wraiths get (Deathless Vow). |
-| `kills` | `zombieRevive`: enemy kills the revive charge needs at 0 ranks. |
-| `allyKillsCount` | `zombieRevive`: charge credited when an ally lands the killing blow (2 = double). |
-| `reductionPerRank` | `zombieRevive`: kills cut from the requirement per rank (Kindred Bones). |
-| `slowPct` | `allyOnHitSlow`: slow a melee ally's hit applies inside the window. |
-| `windowMs` | `allyOnHitSlow`: how long after a frost cast the melee slow stays open. |
-| `hp` | `summonMaxHp`: max HP one summon adds to the player (Choir Initiate). |
-| `pctPerAlly` | `chorusSpeed`: player attack speed per living ally, per rank. |
-| `healPct` | `gravePact`: share of max HP healed over its window; `allyDamageHeal`: share of wraith damage the player heals. |
-| `damageTakenMult` | `gravePact`: multiplier on damage taken while the window is open (0.5 = half). |
-| `durationMs` | `deathlessShadowform`: how long Shadowform lasts while the node is learned. |
-| `spellDamagePct` | `deathlessShadowform`: spell damage while Shadowform is up. |
-| `shadowDamagePct` | `deathlessShadowform`: extra shadow spell damage while Shadowform is up. |
-| `boltPowerPct` | `deathlessShadowform`: power of the extra fireball and shadow bolt, as a share of the cast's damage. |
 | `stillMs` | `stillField`: how long the player must stand still before the multiplier applies. |
 | `minPct` | `movingSpeed`: move speed bonus at the start of the ramp, before time spent moving. |
 | `maxPct` | `movingSpeed`: move speed bonus at the end of `rampMs`; multiplied by the node's rank. |
@@ -1027,13 +1008,13 @@ Runtime/UI fields (name, castMs, icons, assets, onHit effects, etc.) are authore
 
 For **channeled** and **channeled_area** ground zones, `baseDamage` is the **total damage budget over the channel** (before spell damage mult); tick damage splits that budget evenly across channel ticks (`channelMs` / `channelTickMs`, minimum one tick), with any remainder on the final tick. `burstDamage` remains a separate one-shot. Post-channel **linger** DoT uses `onHit.dotDps`, not `baseDamage`. **channeled_cone** strikes `channelMs / channelTickMs` times (minimum one).
 
-#### `damageType` (string; required on damaging spells)
+#### `damageFlavor` (optional string)
 
-Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: `impact`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`. There is no default type in gameplay — every damage path must pass an explicit type. Omit on pure heals; non-damaging buffs/movement (`shadowform`, `blink`) may set `impact` for metadata only.
+Hit-flash tint and DoT damage flavor when the spell deals damage. Allowed values: `fire`, `frost`, `physical`, `water`, `lightning`. There is no `default` flavor in gameplay — every damage path must pass an explicit flavor. Omit on pure heals; non-damaging buffs/movement (`shadowform`, `blink`) may set `physical` for metadata only.
 
-Allowed enum tokens (spell damage type): `impact` (melee, enemy projectiles, Rend), `fire` (bolts, novas, bombs, combustion), `frost` (ice, cold cone, blizzard, roots), `lightning` (lightning bolt, chain lightning), `water` (water bolt), `shadow` (Deathless, Necrotic Bloom) and `arcane` (Stolen Frame).
+Allowed enum tokens (spell hit flash): fire (bolts, novas, bombs, combustion), frost (ice, cold cone, blizzard, roots), physical (melee, enemy projectiles, rend), lightning (lightning bolt, chain lightning), water (water bolt).
 
-Hit-flash timing and per-family `colorFade` / `alphaFade` live in [hit-flash.json](hit-flash.json) (`applyHitFlashConfig`); `damageType` maps to its presentation family (`impact` → `physical`) and selects that `families` entry.
+Hit-flash timing and per-flavor `colorFade` / `alphaFade` live in [hit-flash.json](hit-flash.json) (`applyHitFlashConfig`); `damageFlavor` selects the matching `flavors` entry.
 
 ### Mechanic-specific boot validation (reference only)
 
@@ -1095,7 +1076,7 @@ Top-level keys: **night number** (string) → wave def.
 | Field | Meaning |
 |-------|---------|
 | `rewardGold` | Gold granted to save when the wave night is cleared. |
-| `groups` | Spawn groups scheduled relative to night start time. |
+| `groups` | Spawn groups scheduled relative to night start time, listed in ascending `atMs` for readability (`scheduleWave` arms one timer per body, so order is not load-bearing). |
 
 Each group:
 
@@ -1105,8 +1086,8 @@ Each group:
 | `enemyId` | Key referencing a row in enemies.json. |
 | `count` | Number of enemies to spawn in this group. |
 | `intervalMs` | Ms between consecutive spawns within the group. |
-| `hpMul` | Optional HP multiplier for every enemy in the group (default 1). At `gameplay.json` `waves.eliteHpMul` or more the enemies spawn as "Elite" (nameplate prefix). Used for late-night elites. |
-| `damageMul` | Optional damage multiplier for every enemy in the group (default 1): scales the enemy's hit (`damage`), wall hit and ranged / charge damage (`combat` keys named `damage` or ending in `Damage`). Used for late-night tough groups and elites. |
+| `hpMul` | Optional HP multiplier for every enemy in the group (default 1). At `gameplay.json` `waves.eliteHpMul` or more the enemies spawn as "Elite" (nameplate prefix). Prefer a tier row (`grunt_t2`) over a multiplier when the group is meant to be a stronger kind of body. |
+| `damageMul` | Optional damage multiplier for every enemy in the group (default 1): scales the enemy's hit (`damage`), wall hit and ranged / charge damage (`combat` keys named `damage` or ending in `Damage`). |
 
 `DataStore.getWaveForNight` uses the exact night key, else the highest defined night ≤ requested, else night `1`. Nights 1–20 are authored; 20 is the current content limit, not a campaign end, so nights 21+ reuse the night-20 wave until more rows exist.
 
@@ -1205,7 +1186,9 @@ Floating combat numbers in Defense (`applyDamageNumbers` → `damageNumbersConfi
 | `aggregateWindowMs` | ms | Hits on the same target and kind within this window merge into one number. |
 | `offsetY` | px | Extra vertical offset (design px) for the number spawn point. |
 | `anchorHeightFrac` | dimensionless | Numbers spawn this fraction of the sprite height above its centre. |
-| `styles` | object | One style per kind: physical, fire, frost, lightning, water, shadow, arcane, heal, blocked (all required). |
+| `critFill` | string | CSS text colour for player crits, overriding the hit's kind `fill`. |
+| `incomingFill` | string | CSS text colour for damage the player takes; those numbers also get a `-` prefix. |
+| `styles` | object | One style per kind: physical, fire, frost, lightning, water, poison, heal, blocked (all required). |
 
 Each `styles.<kind>`:
 
@@ -1232,7 +1215,7 @@ Each `motion`:
 | `critPopScale` | dimensionless | Peak pop scale on crits. |
 | `flickerHz` | Hz | Optional alpha flicker rate (fire). |
 | `jitterPx` | px | Optional random position jitter (lightning). |
-| `waveAmp` | px | Optional sideways wave amplitude (water). |
+| `waveAmp` | px | Optional sideways wave amplitude (water, poison). |
 | `waveHz` | Hz | Optional sideways wave frequency. |
 
 ---

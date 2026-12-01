@@ -1,8 +1,7 @@
 import {
   applyDamage,
-  playerThornsHit,
-  type DamageHit,
   type Damageable,
+  STRUCTURE_DAMAGE_SOURCE,
 } from "../combat/rules/DamageSystem";
 import { StackBuffs, type StackBuffDef } from "../combat/rules/stackBuffs";
 import {
@@ -226,7 +225,7 @@ export function applyThorns(
   flat: number,
 ): void {
   if (!attacker?.alive || flat <= 0) return;
-  applyDamage(attacker, playerThornsHit(flat, "impact"));
+  applyDamage(attacker, flat, "physical", "thorns");
 }
 
 /**
@@ -451,13 +450,14 @@ export class GearMechanicsRuntime {
    */
   damageDealtMult(
     target: Damageable,
-    hit: DamageHit,
+    source?: string,
     ctx: ConditionContext = {},
   ): number {
-    // A trap's numbers are its own: it never rides the player's execute,
-    // wallbond or conditional multipliers. Thorns does, like every other hit
-    // the player deals.
-    if (target.team !== "enemy" || hit.cause === "structure") {
+    if (
+      target.team !== "enemy" ||
+      source === "thorns" ||
+      source === STRUCTURE_DAMAGE_SOURCE
+    ) {
       return 1;
     }
     let mult = 1;

@@ -2,11 +2,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import {
   applyDamage,
-  playerTalentHit,
-  playerThornsHit,
-  structureHit,
-  enemyHit,
-  worldHit,
   setDamageDealtModifier,
   setPlayerHitResolver,
 } from "../combat/rules/DamageSystem";
@@ -16,16 +11,13 @@ import {
   GearMechanicsRuntime,
   mergeMechanics,
 } from "./gearMechanics";
-import { itemDetailLines } from "./gearText";
+import { displayItemLevel } from "./gearText";
 import type { ActiveAbilityDef, GearMechanic } from "./gearTypes";
 import { resolveItem } from "./itemStats";
 
 function target(team: "player" | "enemy", hp = 100): Damageable {
   return { id: `${team}-1`, hp, maxHp: hp, alive: true, team };
 }
-
-/** Any player-dealt hit: the damage rows only care who dealt it. */
-const playerHit = () => playerTalentHit(1, "impact", "instant");
 
 afterEach(() => {
   setDamageDealtModifier(null);
@@ -206,11 +198,11 @@ describe("conditional damage", () => {
     );
     const enemy = target("enemy");
     expect(
-      rt.damageDealtMult(enemy, playerHit(), { playerHpPct: 30 }),
+      rt.damageDealtMult(enemy, undefined, { playerHpPct: 30 }),
     ).toBeCloseTo(1.5);
-    expect(rt.damageDealtMult(enemy, playerHit(), { playerHpPct: 31 })).toBe(1);
+    expect(rt.damageDealtMult(enemy, undefined, { playerHpPct: 31 })).toBe(1);
     // No resolvable player: a conditional row is not free damage.
-    expect(rt.damageDealtMult(enemy, playerHit())).toBe(1);
+    expect(rt.damageDealtMult(enemy)).toBe(1);
   });
 
   it("reads the struck target's own HP for a target-below condition", () => {
@@ -227,8 +219,8 @@ describe("conditional damage", () => {
     );
     const low = target("enemy", 100);
     low.hp = 30;
-    expect(rt.damageDealtMult(low, playerHit())).toBeCloseTo(1.2);
-    expect(rt.damageDealtMult(target("enemy", 100), playerHit())).toBe(1);
+    expect(rt.damageDealtMult(low)).toBeCloseTo(1.2);
+    expect(rt.damageDealtMult(target("enemy", 100))).toBe(1);
   });
 
   it("uses the scene's wall proximity for the wall conditions", () => {
@@ -244,12 +236,12 @@ describe("conditional damage", () => {
       null,
     );
     const enemy = target("enemy");
-    expect(rt.damageDealtMult(enemy, playerHit())).toBe(1);
+    expect(rt.damageDealtMult(enemy)).toBe(1);
     rt.setNearWall(true);
-    expect(rt.damageDealtMult(enemy, playerHit())).toBeCloseTo(1.1);
+    expect(rt.damageDealtMult(enemy)).toBeCloseTo(1.1);
   });
 
-  it("never touches a hit on anything but an enemy", () => {
+  it("never touches damage the player does not deal", () => {
     const rt = new GearMechanicsRuntime();
     rt.configure(
       [
@@ -262,11 +254,8 @@ describe("conditional damage", () => {
       null,
     );
     rt.setNearWall(true);
-    expect(rt.damageDealtMult(target("player"), playerHit())).toBe(1);
-    // Thorns is the player's damage too, so it rides the same multipliers.
-    expect(
-      rt.damageDealtMult(target("enemy"), playerThornsHit(1, "impact")),
-    ).toBeCloseTo(1.5);
+    expect(rt.damageDealtMult(target("player"))).toBe(1);
+    expect(rt.damageDealtMult(target("enemy"), "thorns")).toBe(1);
   });
 });
 
@@ -710,19 +699,15 @@ describe("GearMechanicsRuntime", () => {
     const full = target("enemy", 100);
     const low = target("enemy", 100);
     low.hp = 20;
-    expect(rt.damageDealtMult(full, playerHit())).toBe(1);
-    expect(rt.damageDealtMult(low, playerHit())).toBeCloseTo(1.4);
+    expect(rt.damageDealtMult(full)).toBe(1);
+    expect(rt.damageDealtMult(low)).toBeCloseTo(1.4);
     rt.setNearWall(true);
-    expect(rt.damageDealtMult(full, playerHit())).toBeCloseTo(1.2);
-    expect(rt.damageDealtMult(low, playerHit())).toBeCloseTo(1.68);
-    expect(rt.damageDealtMult(target("player"), playerHit())).toBe(1);
-    expect(rt.damageDealtMult(low, playerThornsHit(1, "impact"))).toBeCloseTo(
-      1.68,
-    );
+    expect(rt.damageDealtMult(full)).toBeCloseTo(1.2);
+    expect(rt.damageDealtMult(low)).toBeCloseTo(1.68);
+    expect(rt.damageDealtMult(target("player"))).toBe(1);
+    expect(rt.damageDealtMult(low, "thorns")).toBe(1);
     // Fortify structures never get gear bonuses.
-    expect(rt.damageDealtMult(low, structureHit(1, "impact", "instant"))).toBe(
-      1,
-    );
+    expect(rt.damageDealtMult(low, "structure")).toBe(1);
   });
 
   it("rally heals, buffs attack speed, then waits for its cooldown", () => {
@@ -762,16 +747,13 @@ describe("damage hooks", () => {
   it("scales player damage and can block a hit on the player", () => {
     const enemy = target("enemy");
     const player = target("player");
-    setDamageDealtModifier((t, hit) =>
-      t.team === "enemy" ? hit.amount * 2 : hit.amount,
+    setDamageDealtModifier((t, amount) =>
+      t.team === "enemy" ? amount * 2 : amount,
     );
     setPlayerHitResolver(() => ({ damage: 0 }));
-    applyDamage(enemy, worldHit(10, "impact", "instant"));
+    applyDamage(enemy, 10, "physical");
     expect(enemy.hp).toBe(80);
-    applyDamage(
-      player,
-      enemyHit(10, "impact", "weapon", "melee", { attackerId: "grunt" }),
-    );
+    applyDamage(player, 10, "physical", undefined, "grunt");
     expect(player.hp).toBe(100);
   });
 });
@@ -787,6 +769,6 @@ describe("unique item level", () => {
       affixes: [],
     });
     expect(resolved).not.toBeNull();
-    expect(itemDetailLines(resolved!)[0]).toContain("item level 6");
+    expect(displayItemLevel(resolved!)).toBe(6);
   });
 });

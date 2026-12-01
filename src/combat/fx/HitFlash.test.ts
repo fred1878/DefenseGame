@@ -14,7 +14,7 @@ import {
 function hitFlashFixtureRaw(): Record<string, unknown> {
   return {
     durationMs: 200,
-    families: {
+    flavors: {
       physical: {
         tint: 0xffffff,
         mode: "fill",
@@ -36,13 +36,6 @@ function hitFlashFixtureRaw(): Record<string, unknown> {
         colorFade: true,
         alphaFade: true,
       },
-      shadow: {
-        tint: 0xa78bff,
-        mode: "multiply",
-        peakAlpha: 1,
-        colorFade: true,
-        alphaFade: true,
-      },
       water: {
         tint: 0x6eb3d0,
         mode: "multiply",
@@ -54,13 +47,6 @@ function hitFlashFixtureRaw(): Record<string, unknown> {
         tint: 0xffc266,
         mode: "fill",
         peakAlpha: 1,
-        colorFade: false,
-        alphaFade: true,
-      },
-      arcane: {
-        tint: 0x9e56ff,
-        mode: "fill",
-        peakAlpha: 0.9,
         colorFade: false,
         alphaFade: true,
       },
@@ -95,14 +81,13 @@ beforeAll(() => {
 });
 
 describe("HitFlash", () => {
-  it("maps damage types to distinct fixture tints", () => {
+  it("maps damage flavors to distinct fixture tints", () => {
     expect(hitFlashTintFor("fire")).toBe(0xff3302);
-    expect(hitFlashTintFor("impact")).toBe(0xffffff);
+    expect(hitFlashTintFor("physical")).toBe(0xffffff);
     expect(hitFlashTintFor("frost")).toBe(0x99bef7);
     expect(hitFlashTintFor("water")).toBe(0x6eb3d0);
     expect(hitFlashTintFor("lightning")).toBe(0xffc266);
     expect(hitFlashTintFor("water")).toBeLessThan(hitFlashTintFor("frost"));
-    expect(hitFlashTintFor("arcane")).toBe(0x9e56ff);
   });
 
   it("linearly eases multiply tints toward white as strength drops", () => {
@@ -116,13 +101,13 @@ describe("HitFlash", () => {
     expect(hitFlashDurationMs()).toBe(200);
   });
 
-  it("applies tint fill and alpha fade for impact at peak strength", () => {
+  it("applies tint fill and alpha fade for physical at peak strength", () => {
     const sprite = mockFlashSprite();
     const scene = mockFlashScene();
     flashSpriteTint(
       scene,
       sprite as unknown as Phaser.GameObjects.Sprite,
-      "impact",
+      "physical",
     );
     expect(sprite.setTint).toHaveBeenCalledWith(0xffffff);
     expect(sprite.setTintMode).toHaveBeenCalledWith(Phaser.TintModes.FILL);
@@ -132,7 +117,7 @@ describe("HitFlash", () => {
     expect(sprite.setAlpha).toHaveBeenCalledWith(1);
   });
 
-  it("applies multiply tint, color lerp, and alpha at peak for elemental types", () => {
+  it("applies multiply tint, color lerp, and alpha at peak for elemental flavors", () => {
     const sprite = mockFlashSprite();
     const scene = mockFlashScene();
     flashSpriteTint(
@@ -148,7 +133,7 @@ describe("HitFlash", () => {
 
   it("reapplies color lerp and alpha when flash is mid-tween", () => {
     const sprite = mockFlashSprite();
-    sprite._data.set("hitFlashType", "fire");
+    sprite._data.set("hitFlashFlavor", "fire");
     sprite._data.set("hitFlashStrength", 0.5);
     reapplySpriteHitFlashIfActive(
       sprite as unknown as Phaser.GameObjects.Sprite,
@@ -159,7 +144,7 @@ describe("HitFlash", () => {
     expect(sprite.setAlpha).toHaveBeenCalledWith(0.5);
   });
 
-  it("reapplies nothing without a type and clears a zero-strength flash", () => {
+  it("reapplies nothing without a flavor and clears a zero-strength flash", () => {
     const blank = mockFlashSprite();
     reapplySpriteHitFlashIfActive(
       blank as unknown as Phaser.GameObjects.Sprite,
@@ -167,7 +152,7 @@ describe("HitFlash", () => {
     expect(blank.setTint).not.toHaveBeenCalled();
 
     const fading = mockFlashSprite();
-    fading._data.set("hitFlashType", "fire");
+    fading._data.set("hitFlashFlavor", "fire");
     fading._data.set("hitFlashStrength", 0);
     reapplySpriteHitFlashIfActive(
       fading as unknown as Phaser.GameObjects.Sprite,
@@ -175,7 +160,7 @@ describe("HitFlash", () => {
     expect(fading.clearTint).toHaveBeenCalled();
 
     const full = mockFlashSprite();
-    full._data.set("hitFlashType", "impact");
+    full._data.set("hitFlashFlavor", "physical");
     reapplySpriteHitFlashIfActive(full as unknown as Phaser.GameObjects.Sprite);
     expect(full.setTint).toHaveBeenCalled();
   });
@@ -212,17 +197,17 @@ describe("HitFlash tween callbacks", () => {
     expect(sprite.clearTint).toHaveBeenCalled();
     expect(sprite.setAlpha).toHaveBeenCalledWith(1);
     expect(sprite.setData).toHaveBeenCalledWith("hitFlashTimer", undefined);
-    expect(sprite.setData).toHaveBeenCalledWith("hitFlashType", undefined);
+    expect(sprite.setData).toHaveBeenCalledWith("hitFlashFlavor", undefined);
     expect(sprite.setData).toHaveBeenCalledWith("hitFlashStrength", undefined);
   });
 });
 
-describe("HitFlash leftover family flags", () => {
+describe("HitFlash leftover flavor flags", () => {
   it("skips alpha and color fades when those flags are off", () => {
     const cfg = normalizeHitFlash(hitFlashFixtureRaw());
     const previous = normalizeHitFlash(hitFlashFixtureRaw());
-    cfg.families.fire = {
-      ...cfg.families.fire!,
+    cfg.flavors.fire = {
+      ...cfg.flavors.fire!,
       tint: 0xff0000,
       mode: "multiply",
       peakAlpha: 0.5,
@@ -232,7 +217,7 @@ describe("HitFlash leftover family flags", () => {
     try {
       applyHitFlashConfig(cfg);
       const sprite = mockFlashSprite();
-      sprite._data.set("hitFlashType", "fire");
+      sprite._data.set("hitFlashFlavor", "fire");
       sprite._data.set("hitFlashStrength", 0.5);
       reapplySpriteHitFlashIfActive(
         sprite as unknown as Phaser.GameObjects.Sprite,

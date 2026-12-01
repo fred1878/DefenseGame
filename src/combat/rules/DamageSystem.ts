@@ -1,3 +1,4 @@
+import { gameplayRandom } from "../../core/rng";
 import { playerTuning } from "../../config/player";
 import type { EnemyCritStats } from "../../core/enemyTuning";
 import {
@@ -16,149 +17,25 @@ import {
   talentPlayerWarding,
   talentRefuseLethal,
   talentWeaponFlatDamage,
-  talentFrostShadowRiderPct,
 } from "./talentHooks";
-import { applyLifeStealFromHit } from "./lifeSteal";
-import { applySpellVampFromHit } from "./spellVamp";
-import { notePlayerDamagedEnemy } from "./allyAggro";
-import {
-  damageClass,
-  type DamageCause,
-  type DamageDelivery,
-  type DamageOrigin,
-  type DamageType,
-} from "./damageTypes";
 
-export type {
-  DamageCause,
-  DamageDelivery,
-  DamageOrigin,
-  DamageType,
-} from "./damageTypes";
+export const DAMAGE_FLAVORS = [
+  "fire",
+  "frost",
+  "physical",
+  "water",
+  "lightning",
+] as const;
 
-/** One damage instance: what it is made of, what made it, its shape and owner. */
-export type DamageHit = {
-  amount: number;
-  type: DamageType;
-  cause: DamageCause;
-  delivery: DamageDelivery;
-  origin: DamageOrigin;
-  /** Spell/talent/structure id for FX and logs; never a rule input. */
-  sourceId?: string;
-  /** Enemy to retaliate against (melee swings only). */
-  attackerId?: string;
-  /** The attacking kit's crit stats; player-dealt hits never crit here. */
-  attackerCrit?: EnemyCritStats;
-};
+export type DamageFlavor = (typeof DAMAGE_FLAVORS)[number];
 
-type HitOptions = { sourceId?: string | undefined };
-type EnemyHitOptions = HitOptions & {
-  attackerId?: string | undefined;
-  attackerCrit?: EnemyCritStats | undefined;
-};
+/** Melee hit-flash flavor for sword arcs and enemy melee (see `hit-flash.json`). */
+export const MELEE_HIT_FLAVOR: DamageFlavor = "physical";
 
-function makeHit(
-  amount: number,
-  type: DamageType,
-  cause: DamageCause,
-  delivery: DamageDelivery,
-  origin: DamageOrigin,
-  opts: EnemyHitOptions = {},
-): DamageHit {
-  const hit: DamageHit = { amount, type, cause, delivery, origin };
-  if (opts.sourceId !== undefined) hit.sourceId = opts.sourceId;
-  if (opts.attackerId !== undefined) hit.attackerId = opts.attackerId;
-  if (opts.attackerCrit !== undefined) hit.attackerCrit = opts.attackerCrit;
-  return hit;
-}
-
-export function playerWeaponHit(
-  amount: number,
-  type: DamageType,
-  delivery: "melee" | "projectile",
-  opts: HitOptions = {},
-): DamageHit {
-  return makeHit(amount, type, "weapon", delivery, "player", opts);
-}
-
-export function playerSpellHit(
-  amount: number,
-  type: DamageType,
-  delivery: DamageDelivery,
-  opts: HitOptions = {},
-): DamageHit {
-  return makeHit(amount, type, "spell", delivery, "player", opts);
-}
-
-export function playerProcHit(
-  amount: number,
-  type: DamageType,
-  delivery: DamageDelivery,
-  opts: HitOptions = {},
-): DamageHit {
-  return makeHit(amount, type, "proc", delivery, "player", opts);
-}
-
-export function playerTalentHit(
-  amount: number,
-  type: DamageType,
-  delivery: DamageDelivery,
-  opts: HitOptions = {},
-): DamageHit {
-  return makeHit(amount, type, "talent", delivery, "player", opts);
-}
-
-export function playerReflectHit(
-  amount: number,
-  type: DamageType,
-  opts: HitOptions = {},
-): DamageHit {
-  return makeHit(amount, type, "reflect", "instant", "player", opts);
-}
-
-export function playerThornsHit(
-  amount: number,
-  type: DamageType,
-  opts: HitOptions = {},
-): DamageHit {
-  return makeHit(amount, type, "thorns", "instant", "player", opts);
-}
-
-export function allyWeaponHit(
-  amount: number,
-  type: DamageType,
-  delivery: DamageDelivery,
-  opts: HitOptions = {},
-): DamageHit {
-  return makeHit(amount, type, "weapon", delivery, "ally", opts);
-}
-
-export function enemyHit(
-  amount: number,
-  type: DamageType,
-  cause: DamageCause,
-  delivery: DamageDelivery,
-  opts: EnemyHitOptions = {},
-): DamageHit {
-  return makeHit(amount, type, cause, delivery, "enemy", opts);
-}
-
-export function structureHit(
-  amount: number,
-  type: DamageType,
-  delivery: DamageDelivery,
-  opts: HitOptions = {},
-): DamageHit {
-  return makeHit(amount, type, "structure", delivery, "structure", opts);
-}
-
-export function worldHit(
-  amount: number,
-  type: DamageType,
-  delivery: DamageDelivery,
-  opts: HitOptions = {},
-): DamageHit {
-  return makeHit(amount, type, "hazard", delivery, "world", opts);
+/** Keeps explicit spell flavors from data; maps unset swing rows to melee physical. */
+export function swingSpellDamageFlavor(fromSpell?: DamageFlavor): DamageFlavor {
+  if (fromSpell) return fromSpell;
+  return MELEE_HIT_FLAVOR;
 }
 
 export type Damageable = {
@@ -166,19 +43,14 @@ export type Damageable = {
   hp: number;
   maxHp: number;
   alive: boolean;
-  team: "player" | "enemy" | "ally";
-  /** Risen allies only: share of a hit armour removes (0..1). */
-  damageTakenMult?: number;
-  /** Risen allies only: flat damage removed after armour. */
-  flatDamageTaken?: number;
-  /** The hit that landed the killing blow, for attribution by origin. */
-  onDeath?: (hit: DamageHit) => void;
+  team: "player" | "enemy";
+  onDeath?: () => void;
   onDamaged?: (
-    /** What the hit dealt, after mitigation and any crit. */
     amount: number,
-    /** The hit that landed; read its type, cause and origin here. */
-    hit: DamageHit,
-    /** The hit crit; only passed as `true`, so non-crits keep 2 args. */
+    flavor: DamageFlavor,
+    /** What dealt it: a spell id, "melee", "ranged" or "proc". */
+    source?: string,
+    /** The hit crit; only passed as `true`, so non-crits keep 2–3 args. */
     crit?: boolean,
   ) => void;
   onHealed?: (amount: number) => void;
@@ -186,16 +58,14 @@ export type Damageable = {
    * A hit was ignored by gear (aegis) instead of costing HP. The scene plays
    * the block cue and floater from here, since no damage number is drawn.
    */
-  onBlocked?: (damageType: DamageType) => void;
+  onBlocked?: (flavor: DamageFlavor) => void;
 };
 
-/**
- * Scales a hit the player deals (gear `execute` / `wallbond`). It returns the
- * damage to deal; the hit carries the amount to start from.
- */
+/** Scales a hit the player deals (gear `execute` / `wallbond`). */
 export type DamageDealtModifier = (
   target: Damageable,
-  hit: DamageHit,
+  amount: number,
+  source?: string,
 ) => number;
 
 /**
@@ -212,17 +82,25 @@ export type PlayerHitResolver = (
 let damageDealtModifier: DamageDealtModifier | null = null;
 let playerHitResolver: PlayerHitResolver | null = null;
 
+/** Damage source of Fortify structures (traps, turrets, kegs): no crit, no gear modifiers. */
+export const STRUCTURE_DAMAGE_SOURCE = "structure";
+
+/** A hit the player's weapon (not a spell or proc) dealt. */
+function isWeaponSource(source?: string): boolean {
+  return source === "melee" || source === "ranged";
+}
+
 /**
- * Everything the player deals to an enemy can crit: swings, shots, spells and
- * the ticks, procs or talents they apply. Thorns, structures, hazards and
- * untagged damage deal the plain amount, and the player is never crit.
+ * Everything the player deals to an enemy can crit once it names its source:
+ * swings, shots, spells and the ticks or procs they apply. Thorns and untagged
+ * damage (hazards, e2e helpers) deal the plain amount, and the player is never
+ * crit.
  */
-function hitCansCrit(hit: DamageHit): boolean {
+function sourceCansCrit(source?: string): boolean {
   return (
-    hit.origin === "player" &&
-    hit.cause !== "thorns" &&
-    hit.cause !== "structure" &&
-    hit.cause !== "hazard"
+    source !== undefined &&
+    source !== "thorns" &&
+    source !== STRUCTURE_DAMAGE_SOURCE
   );
 }
 
@@ -233,7 +111,7 @@ function rollEnemyCrit(
 ): boolean {
   if (target.team !== "player") return false;
   if (!attackerCrit || attackerCrit.critChancePct <= 0) return false;
-  return Math.random() * 100 < attackerCrit.critChancePct;
+  return gameplayRandom() * 100 < attackerCrit.critChancePct;
 }
 
 /** A landed enemy crit scales the hit by that kit's `critDamagePct`. */
@@ -255,12 +133,12 @@ const NO_CRIT: CritRoll = { crit: false, double: false, chancePct: 0 };
  * same chance. Oddsmaker rolls twice every time and pays extra when both land;
  * without it, a failed roll may still be taken again (Loaded Dice, House Odds).
  */
-function rollCrit(target: Damageable, hit: DamageHit): CritRoll {
-  if (target.team !== "enemy" || !hitCansCrit(hit)) return NO_CRIT;
+function rollCrit(target: Damageable, source?: string): CritRoll {
+  if (target.team !== "enemy" || !sourceCansCrit(source)) return NO_CRIT;
   const chancePct =
     playerTuning().critChancePct + talentCritChanceBonusPct(target.id);
   if (chancePct <= 0) return NO_CRIT;
-  const rollAtChance = () => Math.random() * 100 < chancePct;
+  const rollAtChance = () => gameplayRandom() * 100 < chancePct;
   const doubleRoll = talentDoubleCritBonusPct() > 0;
   const first = rollAtChance();
   const second = doubleRoll ? rollAtChance() : false;
@@ -268,7 +146,7 @@ function rollCrit(target: Damageable, hit: DamageHit): CritRoll {
     return { crit: true, double: first && second, chancePct };
   }
   const reroll = talentCritRerollPct();
-  const crit = reroll > 0 && Math.random() * 100 < reroll && rollAtChance();
+  const crit = reroll > 0 && gameplayRandom() * 100 < reroll && rollAtChance();
   return { crit, double: false, chancePct };
 }
 
@@ -283,19 +161,28 @@ export function setPlayerHitResolver(next: PlayerHitResolver | null): void {
 }
 
 /**
+ * Apply damage to a target. Player-dealt damage passes through the gear
+ * modifier (execute / wallbond); hits on the player pass through the resolver
+ * (aegis) before any HP is lost. `meleeAttackerId` lets the resolver find who
+ * to retaliate against; only melee swings set it, so thorns never hits ranged
+ * attackers or lobbed blasts.
+ */
+/**
  * Player-hit guards: an ignored hit (De-sync), a refused death's ward, and a
  * lethal hit the talents refuse. True when the hit was already accounted for.
  */
 function guardPlayerHit(
   target: Damageable,
   dealt: number,
-  hit: DamageHit,
+  flavor: DamageFlavor,
+  source: string | undefined,
+  meleeAttackerId: string | undefined,
   critChancePct: number,
   incomingCrit: boolean,
 ): boolean {
   if (talentDodgePlayerHit()) {
     // De-sync: the hit never lands. Stolen Frame returns it to its attacker.
-    noteTalentHitIgnored(dealt, hit.attackerId);
+    noteTalentHitIgnored(dealt, meleeAttackerId);
     return true;
   }
   if (talentPlayerWarding()) return true;
@@ -306,7 +193,7 @@ function guardPlayerHit(
   if (floor === null) return false;
   const applied = Math.max(0, target.hp - floor);
   target.hp = Math.max(floor, target.hp - applied);
-  target.onDamaged?.(applied, hit);
+  target.onDamaged?.(applied, flavor, source);
   noteTalentDeathRefused();
   return true;
 }
@@ -322,113 +209,55 @@ function talentScaledDamage(target: Damageable, dealt: number): number {
   return dealt > 0 && scaled < 1 ? 1 : scaled;
 }
 
-/** A risen ally's own armour and flat reduction, snapshotted at summon. */
-function mitigateAllyHit(target: Damageable, dealt: number): number {
-  if (target.team !== "ally") return dealt;
-  return Math.max(
-    0,
-    dealt * (target.damageTakenMult ?? 1) - (target.flatDamageTaken ?? 0),
-  );
-}
-
-/**
- * A hit taken on the player: talent halving, the kit's crit, the gear resolver
- * (armour, flat reduction, Grave Pact) and the guard hooks. `stopped` means the
- * hit was blocked or ignored, so nothing lands.
- */
-function resolvePlayerHit(
+export function applyDamage(
   target: Damageable,
   amount: number,
-  hit: DamageHit,
-  enemyCrit: boolean,
-): { damage: number; stopped: boolean } {
-  // Fate's Favour: a crit on the defence halves the hit taken.
-  let dealt = talentIncomingHitDamage(amount, playerTuning().critChancePct);
-  // An enemy crit hits harder by its kit's crit damage.
-  if (enemyCrit) dealt = enemyCritDamage(dealt, hit.attackerCrit);
-  if (playerHitResolver) {
-    const resolved = playerHitResolver(dealt, hit.attackerId);
-    if (resolved.blocked === true) {
-      target.onBlocked?.(hit.type);
-      return { damage: 0, stopped: true };
-    }
-    dealt = resolved.damage;
-  }
-  if (
-    guardPlayerHit(target, dealt, hit, playerTuning().critChancePct, enemyCrit)
-  ) {
-    return { damage: 0, stopped: true };
-  }
-  return { damage: dealt, stopped: false };
-}
-
-/**
- * Post-hit bookkeeping for an enemy: the wraith's held target, sustain routed
- * by the hit's derived class, and Necrotic Bloom's shadow rider (which is
- * shadow, so it never rides again).
- */
-function noteEnemyHit(target: Damageable, hit: DamageHit, dealt: number): void {
-  if (target.team !== "enemy") return;
-  // The wraith holds what the player hit; structure, ally and enemy damage is
-  // not the player's, so it must not retarget the wraith.
-  if (hit.origin === "player") {
-    notePlayerDamagedEnemy(target.id);
-  }
-  // Weapon hits pay their lifesteal in `gearProcs`, alongside the on-hit proc
-  // roll, so they do not feed a sink here. Everything else the player lands
-  // (spell, proc, talent, reflect, thorns) pays by its derived class.
-  if (hit.origin === "player" && hit.cause !== "weapon") {
-    if (damageClass(hit.type) === "physical") applyLifeStealFromHit(dealt);
-    else applySpellVampFromHit(dealt);
-  }
-  if (hit.cause !== "spell" || hit.type !== "frost" || !target.alive) return;
-  const riderPct = talentFrostShadowRiderPct();
-  if (riderPct > 0) {
-    applyDamage(
-      target,
-      playerTalentHit((dealt * riderPct) / 100, "shadow", hit.delivery, {
-        sourceId: hit.sourceId,
-      }),
-    );
-  }
-}
-
-/**
- * Apply one damage instance. Player-dealt damage passes through the gear
- * modifier (execute / wallbond); hits on the player pass through the resolver
- * (aegis) before any HP is lost. `attackerId` lets the resolver find who to
- * retaliate against; only melee swings set it, so thorns never hits ranged
- * attackers or lobbed blasts.
- */
-export function applyDamage(target: Damageable, hit: DamageHit): void {
-  if (!target.alive || hit.amount <= 0) return;
-  // An ally's swing is its own hit: no gear modifier, no talent damage mult,
-  // no player crit roll and no player on-crit hooks. Its crit is rolled by the
-  // ally, which hands over the finished number.
-  const fromAlly = hit.origin === "ally";
-  let dealt =
-    fromAlly || !damageDealtModifier
-      ? hit.amount
-      : damageDealtModifier(target, hit);
-  const enemyCrit = rollEnemyCrit(target, hit.attackerCrit);
-  if (
-    target.team === "enemy" &&
-    hit.origin === "player" &&
-    hit.cause === "weapon"
-  ) {
+  flavor: DamageFlavor,
+  source?: string,
+  meleeAttackerId?: string,
+  /** The attacking kit's crit stats; player-dealt hits never crit. */
+  attackerCrit?: EnemyCritStats,
+): void {
+  if (!target.alive || amount <= 0) return;
+  let dealt = damageDealtModifier
+    ? damageDealtModifier(target, amount, source)
+    : amount;
+  const enemyCrit = rollEnemyCrit(target, attackerCrit);
+  if (target.team === "enemy" && isWeaponSource(source)) {
     // Sharp Edge: flat weapon damage bought by the player's crit chance.
     dealt += talentWeaponFlatDamage(playerTuning().critChancePct);
   }
-  if (!fromAlly) dealt = talentScaledDamage(target, dealt);
-  dealt = mitigateAllyHit(target, dealt);
-  if (dealt <= 0) return;
+  dealt = talentScaledDamage(target, dealt);
   if (target.team === "player") {
-    const incoming = resolvePlayerHit(target, dealt, hit, enemyCrit);
-    if (incoming.stopped) return;
-    dealt = incoming.damage;
+    // Fate's Favour: a crit on the defence halves the hit taken.
+    dealt = talentIncomingHitDamage(dealt, playerTuning().critChancePct);
+    // An enemy crit hits harder by its kit's crit damage.
+    if (enemyCrit) dealt = enemyCritDamage(dealt, attackerCrit);
+  }
+  if (target.team === "player" && playerHitResolver) {
+    const resolved = playerHitResolver(dealt, meleeAttackerId);
+    dealt = resolved.damage;
+    if (resolved.blocked === true) {
+      target.onBlocked?.(flavor);
+      return;
+    }
+  }
+  if (
+    target.team === "player" &&
+    guardPlayerHit(
+      target,
+      dealt,
+      flavor,
+      source,
+      meleeAttackerId,
+      playerTuning().critChancePct,
+      enemyCrit,
+    )
+  ) {
+    return;
   }
   if (dealt <= 0) return;
-  const roll = fromAlly ? NO_CRIT : rollCrit(target, hit);
+  const roll = rollCrit(target, source);
   if (roll.crit) {
     // Read the bonus before reporting the crit, so the crit that spends
     // Combustion's stacks still gets their damage.
@@ -437,18 +266,30 @@ export function applyDamage(target: Damageable, hit: DamageHit): void {
     dealt *= 1 + critDamagePct / 100;
     // Oddsmaker: a double crit adds a share of the crit's own damage.
     if (roll.double) dealt *= 1 + talentDoubleCritBonusPct() / 100;
-    noteTalentCrit(target.id, hit.cause, roll.chancePct, critDamagePct);
-  } else if (target.team === "enemy" && hitCansCrit(hit)) {
+    noteTalentCrit(target.id, source, roll.chancePct, critDamagePct);
+  } else if (target.team === "enemy" && sourceCansCrit(source)) {
     noteTalentNonCrit();
   }
   target.hp = Math.max(0, target.hp - dealt);
-  if (roll.crit) target.onDamaged?.(dealt, hit, true);
-  else target.onDamaged?.(dealt, hit);
+  if (roll.crit) target.onDamaged?.(dealt, flavor, source, true);
+  else if (source === undefined) target.onDamaged?.(dealt, flavor);
+  else target.onDamaged?.(dealt, flavor, source);
   if (target.hp <= 0) {
     target.alive = false;
-    target.onDeath?.(hit);
+    target.onDeath?.();
   }
-  // After the hit has landed (and any death is reported), so the shadow rider
-  // cannot kill a target twice or count its death twice.
-  noteEnemyHit(target, hit, dealt);
+}
+
+/**
+ * A hit on the player from an enemy kit: the kit's crit stats ride along and
+ * there is no melee attacker to retaliate against, so the two positional slots
+ * between stay empty here instead of at every projectile call site.
+ */
+export function applyKitDamage(
+  target: Damageable,
+  amount: number,
+  flavor: DamageFlavor,
+  crit: EnemyCritStats | undefined,
+): void {
+  applyDamage(target, amount, flavor, undefined, undefined, crit);
 }

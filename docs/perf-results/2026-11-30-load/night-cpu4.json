@@ -1,0 +1,4160 @@
+{
+  "summary": {
+    "cpuThrottle": 4,
+    "nightStartMs": 371,
+    "pageNightStartMs": 267.1,
+    "phasesMs": {
+      "sceneAdded": 5.5,
+      "sceneActive": 267.1,
+      "firstEnemy": null,
+      "ready": 267.1
+    },
+    "longTasks": [
+      0,
+      0,
+      0
+    ],
+    "longTaskMs": [
+      0,
+      0,
+      0
+    ],
+    "bootToTownMs": 5638
+  },
+  "rows": [
+    {
+      "label": "night-0",
+      "warm": false,
+      "cpuThrottle": 4,
+      "bootToTownMs": 5801,
+      "nightStartMs": 376,
+      "pageNightStartMs": 282.2,
+      "phases": {
+        "sceneAdded": 5.5,
+        "sceneActive": 282.1,
+        "ready": 282.2
+      },
+      "rows": [
+        {
+          "path": "/index.html",
+          "bytes": 997,
+          "durationMs": 3
+        },
+        {
+          "path": "/assets/index-CT0mX3cG.js",
+          "bytes": 2068,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/rolldown-runtime-XKyaHtl9.js",
+          "bytes": 429,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/phaser-Bm1s_J98.js",
+          "bytes": 265077,
+          "durationMs": 25
+        },
+        {
+          "path": "/assets/gameMain-B5wEOSTV.js",
+          "bytes": 77304,
+          "durationMs": 16
+        },
+        {
+          "path": "/assets/endlessLimits-Djesj-rg.js",
+          "bytes": 105,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/uiFrame-D_Xwycuv.js",
+          "bytes": 13487,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/phaser3PixelParity-DCyOwruZ.js",
+          "bytes": 1189,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/screenLayout-0LUJCPgm.js",
+          "bytes": 3100,
+          "durationMs": 3
+        },
+        {
+          "path": "/assets/structureEconomy-B6sXZv_q.js",
+          "bytes": 5662,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/GameState-DBOJZuUr.js",
+          "bytes": 48934,
+          "durationMs": 5
+        },
+        {
+          "path": "/assets/installE2E-CDFrNBNR.js",
+          "bytes": 7461,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/defenseSceneE2eHook-D9rVpt31.js",
+          "bytes": 3872,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/defenseWorldLayer-CT4jzcPX.js",
+          "bytes": 333,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-lit.json",
+          "bytes": 704,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-dim.json",
+          "bytes": 1999,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-ground.json",
+          "bytes": 1047,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-fog-1.png",
+          "bytes": 67963,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-fog-2.png",
+          "bytes": 59054,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-fog-3.png",
+          "bytes": 25666,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-vignette.png",
+          "bytes": 15107,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-light.png",
+          "bytes": 3687,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-smoke.png",
+          "bytes": 997,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/panels/town-topbar-540.png",
+          "bytes": 5687,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/panels/town-bottombar-540.png",
+          "bytes": 6231,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-frame-dark.png",
+          "bytes": 521,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-frame-ornate.png",
+          "bytes": 3825,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/ui/itch/da-btn.png",
+          "bytes": 421,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-btn-dark.png",
+          "bytes": 1080,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-btn-green.png",
+          "bytes": 1094,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-btn-red.png",
+          "bytes": 1082,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-plate.png",
+          "bytes": 210,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-crest.png",
+          "bytes": 582,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-gold.png",
+          "bytes": 332,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-crest-top.png",
+          "bytes": 407,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-grey.png",
+          "bytes": 193,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-slot.png",
+          "bytes": 309,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-slot-gold.png",
+          "bytes": 762,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-bar.png",
+          "bytes": 366,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-fill-purple-hi.png",
+          "bytes": 170,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-bar-crest.png",
+          "bytes": 450,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-fill-red-hi.png",
+          "bytes": 167,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-fill-gold-hi.png",
+          "bytes": 170,
+          "durationMs": 0
+        },
+        {
+          "path": "/fonts/pixelify-sans/PixelifySans-Variable.ttf",
+          "bytes": 79160,
+          "durationMs": 0
+        },
+        {
+          "path": "/fonts/departure-mono/DepartureMono-Regular.woff2",
+          "bytes": 22496,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/gp-oval.png",
+          "bytes": 1563,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/talents.json",
+          "bytes": 8402,
+          "durationMs": 3
+        },
+        {
+          "path": "/assets/ui/itch/da-gem-gold.png",
+          "bytes": 230,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-gem-grey.png",
+          "bytes": 264,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/buildings.json",
+          "bytes": 185,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/town_buildings.json",
+          "bytes": 405,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/town_layout.json",
+          "bytes": 288,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/items.json",
+          "bytes": 9982,
+          "durationMs": 2
+        },
+        {
+          "path": "/data/player.json",
+          "bytes": 335,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/consumables.json",
+          "bytes": 414,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/shops.json",
+          "bytes": 834,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/loot.json",
+          "bytes": 340,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/gameplay.json",
+          "bytes": 522,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/structures.json",
+          "bytes": 861,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/gp-toggle-on.png",
+          "bytes": 1151,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/gp-toggle-off.png",
+          "bytes": 1122,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/ed-heart.png",
+          "bytes": 3111,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/ed-moon.png",
+          "bytes": 2942,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-close-red.png",
+          "bytes": 545,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/dg-coin.png",
+          "bytes": 233,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-up.png",
+          "bytes": 429,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-down.png",
+          "bytes": 432,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-same.png",
+          "bytes": 369,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-mixed.png",
+          "bytes": 446,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-new.png",
+          "bytes": 455,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-info-i.png",
+          "bytes": 142,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-enemy.png",
+          "bytes": 255,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/dg-slain.png",
+          "bytes": 238,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-gear.png",
+          "bytes": 237,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-talents.png",
+          "bytes": 231,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-fullscreen.png",
+          "bytes": 167,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/dg-debug.png",
+          "bytes": 211,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-update.png",
+          "bytes": 200,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/palisade_l1.png",
+          "bytes": 896,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/structures/palisade_l2.png",
+          "bytes": 869,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/palisade_l3.png",
+          "bytes": 644,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/structures/wall_damaged.png",
+          "bytes": 783,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/structures/wall_ruin.png",
+          "bytes": 970,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/debris_wood.png",
+          "bytes": 1011,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/tar_pit.png",
+          "bytes": 440,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/powder_keg.png",
+          "bytes": 1583,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/structures/spike_trap.png",
+          "bytes": 3684,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/structures/arrow_turret.png",
+          "bytes": 3216,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/ballista.png",
+          "bytes": 5117,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/fx_explosion.png",
+          "bytes": 4016,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/fx_smoke_puff.png",
+          "bytes": 4423,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/fx_fire_small.png",
+          "bytes": 3337,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/structures/fx_spark_burst.png",
+          "bytes": 1916,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-lit.png",
+          "bytes": 681338,
+          "durationMs": 4
+        },
+        {
+          "path": "/assets/town/iso/town-iso-dim.png",
+          "bytes": 1501412,
+          "durationMs": 6
+        },
+        {
+          "path": "/assets/town/iso/town-iso-ground.png",
+          "bytes": 32900,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/fire_bolt.png",
+          "bytes": 1377,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/ice_bolt.png",
+          "bytes": 1465,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/lightning_bolt.png",
+          "bytes": 1620,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/water_bolt.png",
+          "bytes": 986,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/icons/arc_bomb.png",
+          "bytes": 1178,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/swing.png",
+          "bytes": 784,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/rend.png",
+          "bytes": 2075,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/cone_of_cold.png",
+          "bytes": 1011,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/cone_of_fire.png",
+          "bytes": 1716,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/fire_blast.png",
+          "bytes": 1402,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/fire_nova.png",
+          "bytes": 1213,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/blizzard.png",
+          "bytes": 1353,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/icons/meteor.png",
+          "bytes": 2777,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/frost_nova.png",
+          "bytes": 1064,
+          "durationMs": 3
+        },
+        {
+          "path": "/assets/spells/icons/ice_wall.png",
+          "bytes": 1465,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/spells/icons/flamestrike.png",
+          "bytes": 2108,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/shadowform.png",
+          "bytes": 1330,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/deep_freeze.png",
+          "bytes": 1433,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/chain_lightning.png",
+          "bytes": 1620,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/blink.png",
+          "bytes": 1402,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/combustion.png",
+          "bytes": 1377,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/heal.png",
+          "bytes": 1081,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/flash_heal.png",
+          "bytes": 1081,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/gothic/buttons/action-attack-circle-v01-64x64.png",
+          "bytes": 1081,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/gothic/buttons/action-mode-rect-v02-64x64.png",
+          "bytes": 589,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/ui/gothic/buttons/action-mode-rect-v01-64x64.png",
+          "bytes": 1227,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/frames/spell-slot-frame-v01-64x64.png",
+          "bytes": 1334,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/frames/icon-backing-v01-48x48.png",
+          "bytes": 876,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-bottom-strip-v01-512x192.png",
+          "bytes": 13920,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-panel-compact-v01-384x192.png",
+          "bytes": 6266,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-panel-square-v01-256x256.png",
+          "bytes": 5377,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-panel-tall-v01-256x384.png",
+          "bytes": 6895,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/enemies.json",
+          "bytes": 2044,
+          "durationMs": 3
+        },
+        {
+          "path": "/data/waves.json",
+          "bytes": 1846,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/spells.json",
+          "bytes": 1862,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/defense-maps.json",
+          "bytes": 245,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/entity-physics.json",
+          "bytes": 115,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/spell_input.json",
+          "bytes": 225,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/damage-numbers.json",
+          "bytes": 561,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/DefenseScene-FOtFwDWq.js",
+          "bytes": 68558,
+          "durationMs": 6
+        },
+        {
+          "path": "/data/enemy-ai.json",
+          "bytes": 526,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/hit-flash.json",
+          "bytes": 216,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/DefenseNightEnd-COVENw1Q.js",
+          "bytes": 9266,
+          "durationMs": 4
+        },
+        {
+          "path": "/assets/DebugMenuScene-EYnhK6Bo.js",
+          "bytes": 4599,
+          "durationMs": 3
+        },
+        {
+          "path": "/assets/defenseObstacleSprite-D_B_5FLa.js",
+          "bytes": 1491,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/icons/ui-icons-24.png",
+          "bytes": 12912,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/icons/ui-icons-48.png",
+          "bytes": 29747,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/player_melee_slash_01.mp3",
+          "bytes": 4370,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/player_melee_slash_02.mp3",
+          "bytes": 4274,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/enemy_melee_slash_01.mp3",
+          "bytes": 7682,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/enemy_melee_slash_02.mp3",
+          "bytes": 6122,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/coin_spend_01.mp3",
+          "bytes": 7658,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/coin_gain_01.mp3",
+          "bytes": 47834,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/fire_whoosh_01.mp3",
+          "bytes": 29631,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_panel_open_01.mp3",
+          "bytes": 3386,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_panel_close_01.mp3",
+          "bytes": 4222,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/audio/sfx/ui_click_01.mp3",
+          "bytes": 5058,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_tab_01.mp3",
+          "bytes": 4222,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/audio/sfx/ui_sell_coins_01.mp3",
+          "bytes": 13835,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_equip_armour_01.mp3",
+          "bytes": 8820,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/audio/sfx/ui_upgrade_01.mp3",
+          "bytes": 9391,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_error_01.mp3",
+          "bytes": 7566,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/player_s.png",
+          "bytes": 3666,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/player_e.png",
+          "bytes": 2500,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/player_n.png",
+          "bytes": 2239,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/player_w.png",
+          "bytes": 2470,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/n.png",
+          "bytes": 4565,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/e.png",
+          "bytes": 3097,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/s.png",
+          "bytes": 4996,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/w.png",
+          "bytes": 3004,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/n.png",
+          "bytes": 3692,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/e.png",
+          "bytes": 2923,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/s.png",
+          "bytes": 4291,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/w.png",
+          "bytes": 2872,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/n.png",
+          "bytes": 2963,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/e.png",
+          "bytes": 2112,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/s.png",
+          "bytes": 3089,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/w.png",
+          "bytes": 2027,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/n.png",
+          "bytes": 2732,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/e.png",
+          "bytes": 3245,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/s.png",
+          "bytes": 3794,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/w.png",
+          "bytes": 3231,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/n.png",
+          "bytes": 3794,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/e.png",
+          "bytes": 3004,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/s.png",
+          "bytes": 4390,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/w.png",
+          "bytes": 3041,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/n.png",
+          "bytes": 4162,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/e.png",
+          "bytes": 3413,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/w.png",
+          "bytes": 3134,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/n.png",
+          "bytes": 3901,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/s.png",
+          "bytes": 4775,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/e.png",
+          "bytes": 3627,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/s.png",
+          "bytes": 4859,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/w.png",
+          "bytes": 3512,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/n.png",
+          "bytes": 3892,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/e.png",
+          "bytes": 3897,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/s.png",
+          "bytes": 4530,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/w.png",
+          "bytes": 4101,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/n.png",
+          "bytes": 2518,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/e.png",
+          "bytes": 4068,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/s.png",
+          "bytes": 4082,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/w.png",
+          "bytes": 3800,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/n.png",
+          "bytes": 4638,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/e.png",
+          "bytes": 3485,
+          "durationMs": 3
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/n.png",
+          "bytes": 4808,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/e.png",
+          "bytes": 3814,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/s.png",
+          "bytes": 5651,
+          "durationMs": 3
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/s.png",
+          "bytes": 5623,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/w.png",
+          "bytes": 3319,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/w.png",
+          "bytes": 3550,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/n.png",
+          "bytes": 3759,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/e.png",
+          "bytes": 2730,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/s.png",
+          "bytes": 4125,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/w.png",
+          "bytes": 2698,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_wide_slab.png",
+          "bytes": 3205,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_tall_rock.png",
+          "bytes": 5216,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_boulder_med.png",
+          "bytes": 1522,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_rubble_low.png",
+          "bytes": 1266,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_boulder_sm.png",
+          "bytes": 952,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/tile_00.png",
+          "bytes": 3321,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_pebble_a_16.png",
+          "bytes": 480,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_pebble_b_16.png",
+          "bytes": 332,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_rock_sm_16.png",
+          "bytes": 259,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_shrub_low_16.png",
+          "bytes": 355,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_dry_tuft_16.png",
+          "bytes": 358,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_twigs_16.png",
+          "bytes": 319,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/fire-bolt-v5-02-16x16.png",
+          "bytes": 319,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/stone-throw-v5-03-16x16.png",
+          "bytes": 304,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/slash-arc-v2-48x48.png",
+          "bytes": 2003,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/slash-arc-v2-32x32.png",
+          "bytes": 1053,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/fx/fire-bolt-mrpg-16.png",
+          "bytes": 300,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/ice-bolt-mrpg-16.png",
+          "bytes": 371,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/lightning-bolt-mrpg-16.png",
+          "bytes": 235,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/water-bolt-mrpg-16.png",
+          "bytes": 400,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/fx/arc-bomb-mrpg-16.png",
+          "bytes": 495,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/fire-nova-mrpg-64.png",
+          "bytes": 245,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/shockwave-mrpg-64.png",
+          "bytes": 445,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/blizzard-mrpg-32.png",
+          "bytes": 109,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/powder-keg-pixnote-16.png",
+          "bytes": 129,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/holy/holy-vfx-01-impact.png",
+          "bytes": 630,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-1-start.png",
+          "bytes": 449,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-1-repeatable.png",
+          "bytes": 1467,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-1-hit.png",
+          "bytes": 1277,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-2-start.png",
+          "bytes": 941,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-2-active.png",
+          "bytes": 1149,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-2-ending.png",
+          "bytes": 1490,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-meteor-strike.png",
+          "bytes": 73143,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/ice-ice-shatter.png",
+          "bytes": 17100,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/projectiles-arrow-flight.png",
+          "bytes": 1046,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/projectiles-fireball-flight.png",
+          "bytes": 4437,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/projectiles-lightning-bolt-flight.png",
+          "bytes": 8798,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/impacts-crit-hit.png",
+          "bytes": 25799,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/holy-holy-cast.png",
+          "bytes": 16415,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/shadow-shadow-cast.png",
+          "bytes": 25149,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-flame-ring.png",
+          "bytes": 41021,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-incinerate.png",
+          "bytes": 15424,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-fire-pillar.png",
+          "bytes": 60936,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-ground-flames.png",
+          "bytes": 34639,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/holy-regen-aura.png",
+          "bytes": 30365,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/grunt-slash-128x128-s3-c1.png",
+          "bytes": 5748,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-skirmisher-spear-thrust.png",
+          "bytes": 3462,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-bruiser-axe-smear.png",
+          "bytes": 13574,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-slow-siege-hammer-smash.png",
+          "bytes": 14130,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-charger-spin-slash.png",
+          "bytes": 4790,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-ward-shield-bash.png",
+          "bytes": 6899,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/fast-sapper-smear-horizontal-1.png",
+          "bytes": 458,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-reaver-scythe-reap.png",
+          "bytes": 9327,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/smoke/smoke-vfx-a.png",
+          "bytes": 1068,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/smoke/smoke-vfx-b.png",
+          "bytes": 5169,
+          "durationMs": 0
+        }
+      ],
+      "longTasks": [],
+      "resourcesAtReady": 264,
+      "profile": {
+        "durationMs": 1277.6,
+        "sampledMs": 1277.4,
+        "top": [
+          {
+            "name": "(program)",
+            "ms": 991.6
+          },
+          {
+            "name": "texImage2D",
+            "ms": 45.3
+          },
+          {
+            "name": "(garbage collector)",
+            "ms": 35.1
+          },
+          {
+            "name": "measureText",
+            "ms": 11.9
+          },
+          {
+            "name": "uu assets/DefenseScene-FOtFwDWq.js:1",
+            "ms": 6.6
+          },
+          {
+            "name": "initialize assets/phaser-Bm1s_J98.js:6",
+            "ms": 6.1
+          },
+          {
+            "name": "(anonymous) assets/phaser-Bm1s_J98.js:1",
+            "ms": 5.8
+          },
+          {
+            "name": "update assets/DefenseScene-FOtFwDWq.js:1",
+            "ms": 5.5
+          },
+          {
+            "name": "e.exports assets/phaser-Bm1s_J98.js:6",
+            "ms": 5.5
+          },
+          {
+            "name": "requestAnimationFrame",
+            "ms": 5.1
+          },
+          {
+            "name": "Sa assets/gameMain-B5wEOSTV.js:2",
+            "ms": 5
+          },
+          {
+            "name": "e.exports assets/phaser-Bm1s_J98.js:1",
+            "ms": 4.7
+          },
+          {
+            "name": "save",
+            "ms": 4.5
+          },
+          {
+            "name": "create assets/DefenseScene-FOtFwDWq.js:1",
+            "ms": 3.7
+          },
+          {
+            "name": "w assets/screenLayout-0LUJCPgm.js:1",
+            "ms": 3.6
+          },
+          {
+            "name": "removeFromDisplayList assets/phaser-Bm1s_J98.js:1",
+            "ms": 3.4
+          },
+          {
+            "name": "updateText assets/phaser-Bm1s_J98.js:14",
+            "ms": 3.1
+          },
+          {
+            "name": "run assets/phaser-Bm1s_J98.js:21",
+            "ms": 3.1
+          },
+          {
+            "name": "getX assets/phaser-Bm1s_J98.js:6",
+            "ms": 3
+          },
+          {
+            "name": "initialize assets/phaser-Bm1s_J98.js:3188",
+            "ms": 2.9
+          },
+          {
+            "name": "syncFont assets/phaser-Bm1s_J98.js:14",
+            "ms": 2.9
+          },
+          {
+            "name": "onRunEnd assets/phaser-Bm1s_J98.js:20",
+            "ms": 2.8
+          },
+          {
+            "name": "bind assets/phaser-Bm1s_J98.js:3187",
+            "ms": 2.8
+          },
+          {
+            "name": "destroy assets/phaser-Bm1s_J98.js:1",
+            "ms": 2.6
+          },
+          {
+            "name": "Ll assets/DefenseScene-FOtFwDWq.js:1",
+            "ms": 2.6
+          }
+        ]
+      }
+    },
+    {
+      "label": "night-1",
+      "warm": false,
+      "cpuThrottle": 4,
+      "bootToTownMs": 5606,
+      "nightStartMs": 364,
+      "pageNightStartMs": 267.1,
+      "phases": {
+        "sceneAdded": 0.8,
+        "sceneActive": 267.1,
+        "ready": 267.1
+      },
+      "rows": [
+        {
+          "path": "/index.html",
+          "bytes": 997,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/index-CT0mX3cG.js",
+          "bytes": 2068,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/rolldown-runtime-XKyaHtl9.js",
+          "bytes": 429,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/phaser-Bm1s_J98.js",
+          "bytes": 265077,
+          "durationMs": 23
+        },
+        {
+          "path": "/assets/gameMain-B5wEOSTV.js",
+          "bytes": 77304,
+          "durationMs": 7
+        },
+        {
+          "path": "/assets/uiFrame-D_Xwycuv.js",
+          "bytes": 13487,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/endlessLimits-Djesj-rg.js",
+          "bytes": 105,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/GameState-DBOJZuUr.js",
+          "bytes": 48934,
+          "durationMs": 8
+        },
+        {
+          "path": "/assets/phaser3PixelParity-DCyOwruZ.js",
+          "bytes": 1189,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/screenLayout-0LUJCPgm.js",
+          "bytes": 3100,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/structureEconomy-B6sXZv_q.js",
+          "bytes": 5662,
+          "durationMs": 3
+        },
+        {
+          "path": "/assets/installE2E-CDFrNBNR.js",
+          "bytes": 7461,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/defenseSceneE2eHook-D9rVpt31.js",
+          "bytes": 3872,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/defenseWorldLayer-CT4jzcPX.js",
+          "bytes": 333,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-lit.json",
+          "bytes": 704,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-dim.json",
+          "bytes": 1999,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/town/iso/town-iso-ground.json",
+          "bytes": 1047,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-fog-1.png",
+          "bytes": 67963,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-fog-2.png",
+          "bytes": 59054,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-fog-3.png",
+          "bytes": 25666,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-vignette.png",
+          "bytes": 15107,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-light.png",
+          "bytes": 3687,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-smoke.png",
+          "bytes": 997,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/gothic/panels/town-topbar-540.png",
+          "bytes": 5687,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/gothic/panels/town-bottombar-540.png",
+          "bytes": 6231,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-frame-dark.png",
+          "bytes": 521,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-frame-ornate.png",
+          "bytes": 3825,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-btn.png",
+          "bytes": 421,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-btn-dark.png",
+          "bytes": 1080,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-btn-green.png",
+          "bytes": 1094,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-btn-red.png",
+          "bytes": 1082,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-plate.png",
+          "bytes": 210,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-crest.png",
+          "bytes": 582,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-gold.png",
+          "bytes": 332,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-crest-top.png",
+          "bytes": 407,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-grey.png",
+          "bytes": 193,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-slot.png",
+          "bytes": 309,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-slot-gold.png",
+          "bytes": 762,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-bar.png",
+          "bytes": 366,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-fill-purple-hi.png",
+          "bytes": 170,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-gem-gold.png",
+          "bytes": 230,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-gem-grey.png",
+          "bytes": 264,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-bar-crest.png",
+          "bytes": 450,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-fill-red-hi.png",
+          "bytes": 167,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-fill-gold-hi.png",
+          "bytes": 170,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/gp-oval.png",
+          "bytes": 1563,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/talents.json",
+          "bytes": 8402,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/buildings.json",
+          "bytes": 185,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/town_buildings.json",
+          "bytes": 405,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/town_layout.json",
+          "bytes": 288,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/player.json",
+          "bytes": 335,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/items.json",
+          "bytes": 9982,
+          "durationMs": 3
+        },
+        {
+          "path": "/data/loot.json",
+          "bytes": 340,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/consumables.json",
+          "bytes": 414,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/shops.json",
+          "bytes": 834,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/gameplay.json",
+          "bytes": 522,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/structures.json",
+          "bytes": 861,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/gp-toggle-on.png",
+          "bytes": 1151,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/gp-toggle-off.png",
+          "bytes": 1122,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/ed-heart.png",
+          "bytes": 3111,
+          "durationMs": 0
+        },
+        {
+          "path": "/fonts/pixelify-sans/PixelifySans-Variable.ttf",
+          "bytes": 79160,
+          "durationMs": 1
+        },
+        {
+          "path": "/fonts/departure-mono/DepartureMono-Regular.woff2",
+          "bytes": 22496,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/ed-moon.png",
+          "bytes": 2942,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/dg-close-red.png",
+          "bytes": 545,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-coin.png",
+          "bytes": 233,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-up.png",
+          "bytes": 429,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-down.png",
+          "bytes": 432,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-same.png",
+          "bytes": 369,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-mixed.png",
+          "bytes": 446,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-new.png",
+          "bytes": 455,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-info-i.png",
+          "bytes": 142,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-enemy.png",
+          "bytes": 255,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-slain.png",
+          "bytes": 238,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-gear.png",
+          "bytes": 237,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-talents.png",
+          "bytes": 231,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-fullscreen.png",
+          "bytes": 167,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-debug.png",
+          "bytes": 211,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-update.png",
+          "bytes": 200,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/palisade_l1.png",
+          "bytes": 896,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/palisade_l2.png",
+          "bytes": 869,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/palisade_l3.png",
+          "bytes": 644,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/wall_damaged.png",
+          "bytes": 783,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/wall_ruin.png",
+          "bytes": 970,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/debris_wood.png",
+          "bytes": 1011,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/tar_pit.png",
+          "bytes": 440,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/powder_keg.png",
+          "bytes": 1583,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/spike_trap.png",
+          "bytes": 3684,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/arrow_turret.png",
+          "bytes": 3216,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/ballista.png",
+          "bytes": 5117,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/fx_explosion.png",
+          "bytes": 4016,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/structures/fx_fire_small.png",
+          "bytes": 3337,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/fx_spark_burst.png",
+          "bytes": 1916,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/fx_smoke_puff.png",
+          "bytes": 4423,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-lit.png",
+          "bytes": 681338,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/town/iso/town-iso-dim.png",
+          "bytes": 1501412,
+          "durationMs": 3
+        },
+        {
+          "path": "/assets/town/iso/town-iso-ground.png",
+          "bytes": 32900,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/fire_bolt.png",
+          "bytes": 1377,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/icons/ice_bolt.png",
+          "bytes": 1465,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/lightning_bolt.png",
+          "bytes": 1620,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/water_bolt.png",
+          "bytes": 986,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/icons/arc_bomb.png",
+          "bytes": 1178,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/swing.png",
+          "bytes": 784,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/rend.png",
+          "bytes": 2075,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/icons/cone_of_cold.png",
+          "bytes": 1011,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/cone_of_fire.png",
+          "bytes": 1716,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/fire_blast.png",
+          "bytes": 1402,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/fire_nova.png",
+          "bytes": 1213,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/blizzard.png",
+          "bytes": 1353,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/meteor.png",
+          "bytes": 2777,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/frost_nova.png",
+          "bytes": 1064,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/icons/ice_wall.png",
+          "bytes": 1465,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/flamestrike.png",
+          "bytes": 2108,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/shadowform.png",
+          "bytes": 1330,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/deep_freeze.png",
+          "bytes": 1433,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/icons/chain_lightning.png",
+          "bytes": 1620,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/blink.png",
+          "bytes": 1402,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/combustion.png",
+          "bytes": 1377,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/heal.png",
+          "bytes": 1081,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/icons/flash_heal.png",
+          "bytes": 1081,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/buttons/action-attack-circle-v01-64x64.png",
+          "bytes": 1081,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/buttons/action-mode-rect-v01-64x64.png",
+          "bytes": 1227,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/buttons/action-mode-rect-v02-64x64.png",
+          "bytes": 589,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/frames/spell-slot-frame-v01-64x64.png",
+          "bytes": 1334,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/frames/icon-backing-v01-48x48.png",
+          "bytes": 876,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-bottom-strip-v01-512x192.png",
+          "bytes": 13920,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-panel-compact-v01-384x192.png",
+          "bytes": 6266,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-panel-square-v01-256x256.png",
+          "bytes": 5377,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-panel-tall-v01-256x384.png",
+          "bytes": 6895,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/enemies.json",
+          "bytes": 2044,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/waves.json",
+          "bytes": 1846,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/spells.json",
+          "bytes": 1862,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/defense-maps.json",
+          "bytes": 245,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/entity-physics.json",
+          "bytes": 115,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/hit-flash.json",
+          "bytes": 216,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/enemy-ai.json",
+          "bytes": 526,
+          "durationMs": 2
+        },
+        {
+          "path": "/data/spell_input.json",
+          "bytes": 225,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/damage-numbers.json",
+          "bytes": 561,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/DefenseScene-FOtFwDWq.js",
+          "bytes": 68558,
+          "durationMs": 11
+        },
+        {
+          "path": "/assets/defenseObstacleSprite-D_B_5FLa.js",
+          "bytes": 1491,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/DefenseNightEnd-COVENw1Q.js",
+          "bytes": 9266,
+          "durationMs": 3
+        },
+        {
+          "path": "/assets/DebugMenuScene-EYnhK6Bo.js",
+          "bytes": 4599,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/icons/ui-icons-24.png",
+          "bytes": 12912,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/icons/ui-icons-48.png",
+          "bytes": 29747,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/player_melee_slash_01.mp3",
+          "bytes": 4370,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/player_melee_slash_02.mp3",
+          "bytes": 4274,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/audio/sfx/enemy_melee_slash_01.mp3",
+          "bytes": 7682,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/enemy_melee_slash_02.mp3",
+          "bytes": 6122,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/coin_spend_01.mp3",
+          "bytes": 7658,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/coin_gain_01.mp3",
+          "bytes": 47834,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/fire_whoosh_01.mp3",
+          "bytes": 29631,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_panel_open_01.mp3",
+          "bytes": 3386,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_panel_close_01.mp3",
+          "bytes": 4222,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/audio/sfx/ui_click_01.mp3",
+          "bytes": 5058,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_tab_01.mp3",
+          "bytes": 4222,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/audio/sfx/ui_sell_coins_01.mp3",
+          "bytes": 13835,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_equip_armour_01.mp3",
+          "bytes": 8820,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_upgrade_01.mp3",
+          "bytes": 9391,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_error_01.mp3",
+          "bytes": 7566,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/player_s.png",
+          "bytes": 3666,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/player_e.png",
+          "bytes": 2500,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/player_n.png",
+          "bytes": 2239,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/player_w.png",
+          "bytes": 2470,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/n.png",
+          "bytes": 4565,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/e.png",
+          "bytes": 3097,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/s.png",
+          "bytes": 4996,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/w.png",
+          "bytes": 3004,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/n.png",
+          "bytes": 3692,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/e.png",
+          "bytes": 2923,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/s.png",
+          "bytes": 4291,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/w.png",
+          "bytes": 2872,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/n.png",
+          "bytes": 2963,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/e.png",
+          "bytes": 2112,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/s.png",
+          "bytes": 3089,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/w.png",
+          "bytes": 2027,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/n.png",
+          "bytes": 2732,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/e.png",
+          "bytes": 3245,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/s.png",
+          "bytes": 3794,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/w.png",
+          "bytes": 3231,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/n.png",
+          "bytes": 3794,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/e.png",
+          "bytes": 3004,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/s.png",
+          "bytes": 4390,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/w.png",
+          "bytes": 3041,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/n.png",
+          "bytes": 4162,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/e.png",
+          "bytes": 3413,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/s.png",
+          "bytes": 4775,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/w.png",
+          "bytes": 3134,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/n.png",
+          "bytes": 3901,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/e.png",
+          "bytes": 3627,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/s.png",
+          "bytes": 4859,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/w.png",
+          "bytes": 3512,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/n.png",
+          "bytes": 3892,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/e.png",
+          "bytes": 3897,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/s.png",
+          "bytes": 4530,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/w.png",
+          "bytes": 4101,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/n.png",
+          "bytes": 2518,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/e.png",
+          "bytes": 4068,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/s.png",
+          "bytes": 4082,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/w.png",
+          "bytes": 3800,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/n.png",
+          "bytes": 4638,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/e.png",
+          "bytes": 3485,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/e.png",
+          "bytes": 3814,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/s.png",
+          "bytes": 5651,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/s.png",
+          "bytes": 5623,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/w.png",
+          "bytes": 3319,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/n.png",
+          "bytes": 4808,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/w.png",
+          "bytes": 3550,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/n.png",
+          "bytes": 3759,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/e.png",
+          "bytes": 2730,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/s.png",
+          "bytes": 4125,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/w.png",
+          "bytes": 2698,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_wide_slab.png",
+          "bytes": 3205,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_tall_rock.png",
+          "bytes": 5216,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_boulder_med.png",
+          "bytes": 1522,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_rubble_low.png",
+          "bytes": 1266,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_boulder_sm.png",
+          "bytes": 952,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/tilesets/ground/tile_00.png",
+          "bytes": 3321,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_pebble_a_16.png",
+          "bytes": 480,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_pebble_b_16.png",
+          "bytes": 332,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_rock_sm_16.png",
+          "bytes": 259,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_shrub_low_16.png",
+          "bytes": 355,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_dry_tuft_16.png",
+          "bytes": 358,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_twigs_16.png",
+          "bytes": 319,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/fire-bolt-v5-02-16x16.png",
+          "bytes": 319,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/stone-throw-v5-03-16x16.png",
+          "bytes": 304,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/slash-arc-v2-48x48.png",
+          "bytes": 2003,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/slash-arc-v2-32x32.png",
+          "bytes": 1053,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/fire-bolt-mrpg-16.png",
+          "bytes": 300,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/ice-bolt-mrpg-16.png",
+          "bytes": 371,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/fx/lightning-bolt-mrpg-16.png",
+          "bytes": 235,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/water-bolt-mrpg-16.png",
+          "bytes": 400,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/arc-bomb-mrpg-16.png",
+          "bytes": 495,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/fire-nova-mrpg-64.png",
+          "bytes": 245,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/shockwave-mrpg-64.png",
+          "bytes": 445,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/blizzard-mrpg-32.png",
+          "bytes": 109,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/fx/powder-keg-pixnote-16.png",
+          "bytes": 129,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/holy/holy-vfx-01-impact.png",
+          "bytes": 630,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-1-start.png",
+          "bytes": 449,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-1-repeatable.png",
+          "bytes": 1467,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-1-hit.png",
+          "bytes": 1277,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-2-start.png",
+          "bytes": 941,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-2-active.png",
+          "bytes": 1149,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-2-ending.png",
+          "bytes": 1490,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-meteor-strike.png",
+          "bytes": 73143,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/ice-ice-shatter.png",
+          "bytes": 17100,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/projectiles-arrow-flight.png",
+          "bytes": 1046,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/projectiles-fireball-flight.png",
+          "bytes": 4437,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/projectiles-lightning-bolt-flight.png",
+          "bytes": 8798,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/impacts-crit-hit.png",
+          "bytes": 25799,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/holy-holy-cast.png",
+          "bytes": 16415,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/shadow-shadow-cast.png",
+          "bytes": 25149,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-incinerate.png",
+          "bytes": 15424,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-flame-ring.png",
+          "bytes": 41021,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-fire-pillar.png",
+          "bytes": 60936,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-ground-flames.png",
+          "bytes": 34639,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/holy-regen-aura.png",
+          "bytes": 30365,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/grunt-slash-128x128-s3-c1.png",
+          "bytes": 5748,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-skirmisher-spear-thrust.png",
+          "bytes": 3462,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-bruiser-axe-smear.png",
+          "bytes": 13574,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-slow-siege-hammer-smash.png",
+          "bytes": 14130,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-charger-spin-slash.png",
+          "bytes": 4790,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-ward-shield-bash.png",
+          "bytes": 6899,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/fast-sapper-smear-horizontal-1.png",
+          "bytes": 458,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-reaver-scythe-reap.png",
+          "bytes": 9327,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/smoke/smoke-vfx-a.png",
+          "bytes": 1068,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/smoke/smoke-vfx-b.png",
+          "bytes": 5169,
+          "durationMs": 0
+        }
+      ],
+      "longTasks": [],
+      "resourcesAtReady": 264,
+      "profile": null
+    },
+    {
+      "label": "night-2",
+      "warm": false,
+      "cpuThrottle": 4,
+      "bootToTownMs": 5638,
+      "nightStartMs": 371,
+      "pageNightStartMs": 261.7,
+      "phases": {
+        "sceneAdded": 7,
+        "sceneActive": 261.7,
+        "ready": 261.7
+      },
+      "rows": [
+        {
+          "path": "/index.html",
+          "bytes": 997,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/index-CT0mX3cG.js",
+          "bytes": 2068,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/rolldown-runtime-XKyaHtl9.js",
+          "bytes": 429,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/phaser-Bm1s_J98.js",
+          "bytes": 265077,
+          "durationMs": 21
+        },
+        {
+          "path": "/assets/gameMain-B5wEOSTV.js",
+          "bytes": 77304,
+          "durationMs": 12
+        },
+        {
+          "path": "/assets/endlessLimits-Djesj-rg.js",
+          "bytes": 105,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/uiFrame-D_Xwycuv.js",
+          "bytes": 13487,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/phaser3PixelParity-DCyOwruZ.js",
+          "bytes": 1189,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/screenLayout-0LUJCPgm.js",
+          "bytes": 3100,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structureEconomy-B6sXZv_q.js",
+          "bytes": 5662,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/GameState-DBOJZuUr.js",
+          "bytes": 48934,
+          "durationMs": 10
+        },
+        {
+          "path": "/assets/installE2E-CDFrNBNR.js",
+          "bytes": 7461,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/defenseSceneE2eHook-D9rVpt31.js",
+          "bytes": 3872,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/defenseWorldLayer-CT4jzcPX.js",
+          "bytes": 333,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-lit.json",
+          "bytes": 704,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-dim.json",
+          "bytes": 1999,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-ground.json",
+          "bytes": 1047,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-fog-1.png",
+          "bytes": 67963,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-fog-2.png",
+          "bytes": 59054,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-fog-3.png",
+          "bytes": 25666,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-vignette.png",
+          "bytes": 15107,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-light.png",
+          "bytes": 3687,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/town/iso/town-iso-smoke.png",
+          "bytes": 997,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/gothic/panels/town-topbar-540.png",
+          "bytes": 5687,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/gothic/panels/town-bottombar-540.png",
+          "bytes": 6231,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-frame-dark.png",
+          "bytes": 521,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-frame-ornate.png",
+          "bytes": 3825,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-btn.png",
+          "bytes": 421,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-btn-dark.png",
+          "bytes": 1080,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-btn-green.png",
+          "bytes": 1094,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-btn-red.png",
+          "bytes": 1082,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-plate.png",
+          "bytes": 210,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-crest.png",
+          "bytes": 582,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-gold.png",
+          "bytes": 332,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-crest-top.png",
+          "bytes": 407,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-plate-grey.png",
+          "bytes": 193,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-slot.png",
+          "bytes": 309,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-slot-gold.png",
+          "bytes": 762,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-bar.png",
+          "bytes": 366,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-bar-crest.png",
+          "bytes": 450,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-fill-red-hi.png",
+          "bytes": 167,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-fill-gold-hi.png",
+          "bytes": 170,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-fill-purple-hi.png",
+          "bytes": 170,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/da-gem-gold.png",
+          "bytes": 230,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/da-gem-grey.png",
+          "bytes": 264,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/gp-oval.png",
+          "bytes": 1563,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/talents.json",
+          "bytes": 8402,
+          "durationMs": 2
+        },
+        {
+          "path": "/data/buildings.json",
+          "bytes": 185,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/town_buildings.json",
+          "bytes": 405,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/town_layout.json",
+          "bytes": 288,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/player.json",
+          "bytes": 335,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/items.json",
+          "bytes": 9982,
+          "durationMs": 3
+        },
+        {
+          "path": "/fonts/pixelify-sans/PixelifySans-Variable.ttf",
+          "bytes": 79160,
+          "durationMs": 0
+        },
+        {
+          "path": "/fonts/departure-mono/DepartureMono-Regular.woff2",
+          "bytes": 22496,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/shops.json",
+          "bytes": 834,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/gameplay.json",
+          "bytes": 522,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/loot.json",
+          "bytes": 340,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/consumables.json",
+          "bytes": 414,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/structures.json",
+          "bytes": 861,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/gp-toggle-on.png",
+          "bytes": 1151,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/gp-toggle-off.png",
+          "bytes": 1122,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/ed-heart.png",
+          "bytes": 3111,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/ed-moon.png",
+          "bytes": 2942,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-close-red.png",
+          "bytes": 545,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/dg-coin.png",
+          "bytes": 233,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-up.png",
+          "bytes": 429,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-down.png",
+          "bytes": 432,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-same.png",
+          "bytes": 369,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-mixed.png",
+          "bytes": 446,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-v-new.png",
+          "bytes": 455,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-info-i.png",
+          "bytes": 142,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-enemy.png",
+          "bytes": 255,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-slain.png",
+          "bytes": 238,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-gear.png",
+          "bytes": 237,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/dg-talents.png",
+          "bytes": 231,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-fullscreen.png",
+          "bytes": 167,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/itch/dg-debug.png",
+          "bytes": 211,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/itch/dg-update.png",
+          "bytes": 200,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/palisade_l1.png",
+          "bytes": 896,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/palisade_l2.png",
+          "bytes": 869,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/palisade_l3.png",
+          "bytes": 644,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/wall_damaged.png",
+          "bytes": 783,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/structures/wall_ruin.png",
+          "bytes": 970,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/debris_wood.png",
+          "bytes": 1011,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/tar_pit.png",
+          "bytes": 440,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/powder_keg.png",
+          "bytes": 1583,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/spike_trap.png",
+          "bytes": 3684,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/arrow_turret.png",
+          "bytes": 3216,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/ballista.png",
+          "bytes": 5117,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/structures/fx_explosion.png",
+          "bytes": 4016,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/structures/fx_fire_small.png",
+          "bytes": 3337,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/structures/fx_spark_burst.png",
+          "bytes": 1916,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/structures/fx_smoke_puff.png",
+          "bytes": 4423,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-lit.png",
+          "bytes": 681338,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/town/iso/town-iso-dim.png",
+          "bytes": 1501412,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/town/iso/town-iso-ground.png",
+          "bytes": 32900,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/fire_bolt.png",
+          "bytes": 1377,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/icons/ice_bolt.png",
+          "bytes": 1465,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/lightning_bolt.png",
+          "bytes": 1620,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/water_bolt.png",
+          "bytes": 986,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/arc_bomb.png",
+          "bytes": 1178,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/swing.png",
+          "bytes": 784,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/rend.png",
+          "bytes": 2075,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/cone_of_cold.png",
+          "bytes": 1011,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/cone_of_fire.png",
+          "bytes": 1716,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/fire_blast.png",
+          "bytes": 1402,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/fire_nova.png",
+          "bytes": 1213,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/blizzard.png",
+          "bytes": 1353,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/meteor.png",
+          "bytes": 2777,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/frost_nova.png",
+          "bytes": 1064,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/ice_wall.png",
+          "bytes": 1465,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/flamestrike.png",
+          "bytes": 2108,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/shadowform.png",
+          "bytes": 1330,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/deep_freeze.png",
+          "bytes": 1433,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/icons/chain_lightning.png",
+          "bytes": 1620,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/blink.png",
+          "bytes": 1402,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/combustion.png",
+          "bytes": 1377,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/icons/heal.png",
+          "bytes": 1081,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/icons/flash_heal.png",
+          "bytes": 1081,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/buttons/action-attack-circle-v01-64x64.png",
+          "bytes": 1081,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/ui/gothic/buttons/action-mode-rect-v01-64x64.png",
+          "bytes": 1227,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/buttons/action-mode-rect-v02-64x64.png",
+          "bytes": 589,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/frames/spell-slot-frame-v01-64x64.png",
+          "bytes": 1334,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/frames/icon-backing-v01-48x48.png",
+          "bytes": 876,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-bottom-strip-v01-512x192.png",
+          "bytes": 13920,
+          "durationMs": 7
+        },
+        {
+          "path": "/data/enemies.json",
+          "bytes": 2044,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/waves.json",
+          "bytes": 1846,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-panel-compact-v01-384x192.png",
+          "bytes": 6266,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-panel-square-v01-256x256.png",
+          "bytes": 5377,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/ui/gothic/panels/hud-panel-tall-v01-256x384.png",
+          "bytes": 6895,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/spells.json",
+          "bytes": 1862,
+          "durationMs": 1
+        },
+        {
+          "path": "/data/defense-maps.json",
+          "bytes": 245,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/entity-physics.json",
+          "bytes": 115,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/enemy-ai.json",
+          "bytes": 526,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/hit-flash.json",
+          "bytes": 216,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/spell_input.json",
+          "bytes": 225,
+          "durationMs": 0
+        },
+        {
+          "path": "/data/damage-numbers.json",
+          "bytes": 561,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/DefenseScene-FOtFwDWq.js",
+          "bytes": 68558,
+          "durationMs": 14
+        },
+        {
+          "path": "/assets/defenseObstacleSprite-D_B_5FLa.js",
+          "bytes": 1491,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/DefenseNightEnd-COVENw1Q.js",
+          "bytes": 9266,
+          "durationMs": 3
+        },
+        {
+          "path": "/assets/DebugMenuScene-EYnhK6Bo.js",
+          "bytes": 4599,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/icons/ui-icons-24.png",
+          "bytes": 12912,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/ui/icons/ui-icons-48.png",
+          "bytes": 29747,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/audio/sfx/player_melee_slash_01.mp3",
+          "bytes": 4370,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/audio/sfx/player_melee_slash_02.mp3",
+          "bytes": 4274,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/enemy_melee_slash_01.mp3",
+          "bytes": 7682,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/enemy_melee_slash_02.mp3",
+          "bytes": 6122,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/coin_spend_01.mp3",
+          "bytes": 7658,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/coin_gain_01.mp3",
+          "bytes": 47834,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/fire_whoosh_01.mp3",
+          "bytes": 29631,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_panel_open_01.mp3",
+          "bytes": 3386,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_panel_close_01.mp3",
+          "bytes": 4222,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/audio/sfx/ui_click_01.mp3",
+          "bytes": 5058,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_tab_01.mp3",
+          "bytes": 4222,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_sell_coins_01.mp3",
+          "bytes": 13835,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_equip_armour_01.mp3",
+          "bytes": 8820,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/audio/sfx/ui_upgrade_01.mp3",
+          "bytes": 9391,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/audio/sfx/ui_error_01.mp3",
+          "bytes": 7566,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/player_s.png",
+          "bytes": 3666,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/player_e.png",
+          "bytes": 2500,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/player_n.png",
+          "bytes": 2239,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/player_w.png",
+          "bytes": 2470,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/n.png",
+          "bytes": 4565,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/e.png",
+          "bytes": 3097,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/s.png",
+          "bytes": 4996,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/grunt/w.png",
+          "bytes": 3004,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/n.png",
+          "bytes": 3692,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/e.png",
+          "bytes": 2923,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/s.png",
+          "bytes": 4291,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/bruiser/w.png",
+          "bytes": 2872,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/n.png",
+          "bytes": 2963,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/e.png",
+          "bytes": 2112,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/s.png",
+          "bytes": 3089,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/skirmisher/w.png",
+          "bytes": 2027,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/n.png",
+          "bytes": 2732,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/e.png",
+          "bytes": 3245,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/s.png",
+          "bytes": 3794,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/arrow_rain_archer/w.png",
+          "bytes": 3231,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/e.png",
+          "bytes": 3413,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/n.png",
+          "bytes": 3794,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/e.png",
+          "bytes": 3004,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/s.png",
+          "bytes": 4390,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/sentry_archer/w.png",
+          "bytes": 3041,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/n.png",
+          "bytes": 4162,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/s.png",
+          "bytes": 4775,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/javelineer/w.png",
+          "bytes": 3134,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/n.png",
+          "bytes": 3901,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/e.png",
+          "bytes": 3627,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/s.png",
+          "bytes": 4859,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/slow_siege/w.png",
+          "bytes": 3512,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/n.png",
+          "bytes": 3892,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/e.png",
+          "bytes": 3897,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/s.png",
+          "bytes": 4530,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/sprites/enemies/fast_sapper/w.png",
+          "bytes": 4101,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/n.png",
+          "bytes": 2518,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/e.png",
+          "bytes": 4068,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/s.png",
+          "bytes": 4082,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/charger/w.png",
+          "bytes": 3800,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/n.png",
+          "bytes": 4638,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/e.png",
+          "bytes": 3485,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/s.png",
+          "bytes": 5623,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/lobber/w.png",
+          "bytes": 3319,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/n.png",
+          "bytes": 4808,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/e.png",
+          "bytes": 3814,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/s.png",
+          "bytes": 5651,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/ward/w.png",
+          "bytes": 3550,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/n.png",
+          "bytes": 3759,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/e.png",
+          "bytes": 2730,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/s.png",
+          "bytes": 4125,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/enemies/reaver/w.png",
+          "bytes": 2698,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_wide_slab.png",
+          "bytes": 3205,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_tall_rock.png",
+          "bytes": 5216,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_boulder_med.png",
+          "bytes": 1522,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_rubble_low.png",
+          "bytes": 1266,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/sprites/obstacles/obstacle_boulder_sm.png",
+          "bytes": 952,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/tile_00.png",
+          "bytes": 3321,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_pebble_a_16.png",
+          "bytes": 480,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_pebble_b_16.png",
+          "bytes": 332,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_rock_sm_16.png",
+          "bytes": 259,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_shrub_low_16.png",
+          "bytes": 355,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_dry_tuft_16.png",
+          "bytes": 358,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/tilesets/ground/decor/ground_decor_twigs_16.png",
+          "bytes": 319,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/fire-bolt-v5-02-16x16.png",
+          "bytes": 319,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/stone-throw-v5-03-16x16.png",
+          "bytes": 304,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/slash-arc-v2-48x48.png",
+          "bytes": 2003,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/slash-arc-v2-32x32.png",
+          "bytes": 1053,
+          "durationMs": 2
+        },
+        {
+          "path": "/assets/spells/fx/fire-bolt-mrpg-16.png",
+          "bytes": 300,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/ice-bolt-mrpg-16.png",
+          "bytes": 371,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/lightning-bolt-mrpg-16.png",
+          "bytes": 235,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/fx/water-bolt-mrpg-16.png",
+          "bytes": 400,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/spells/fx/arc-bomb-mrpg-16.png",
+          "bytes": 495,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/fire-nova-mrpg-64.png",
+          "bytes": 245,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/shockwave-mrpg-64.png",
+          "bytes": 445,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/blizzard-mrpg-32.png",
+          "bytes": 109,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/spells/fx/powder-keg-pixnote-16.png",
+          "bytes": 129,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/holy/holy-vfx-01-impact.png",
+          "bytes": 630,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-1-start.png",
+          "bytes": 449,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-1-repeatable.png",
+          "bytes": 1467,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-1-hit.png",
+          "bytes": 1277,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-2-start.png",
+          "bytes": 941,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-2-active.png",
+          "bytes": 1149,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/ice/ice-vfx-2-ending.png",
+          "bytes": 1490,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-meteor-strike.png",
+          "bytes": 73143,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/ice-ice-shatter.png",
+          "bytes": 17100,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/projectiles-arrow-flight.png",
+          "bytes": 1046,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/projectiles-fireball-flight.png",
+          "bytes": 4437,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/projectiles-lightning-bolt-flight.png",
+          "bytes": 8798,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/impacts-crit-hit.png",
+          "bytes": 25799,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/holy-holy-cast.png",
+          "bytes": 16415,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/shadow-shadow-cast.png",
+          "bytes": 25149,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-flame-ring.png",
+          "bytes": 41021,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-incinerate.png",
+          "bytes": 15424,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-fire-pillar.png",
+          "bytes": 60936,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/fire-ground-flames.png",
+          "bytes": 34639,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/pvfx/holy-regen-aura.png",
+          "bytes": 30365,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/grunt-slash-128x128-s3-c1.png",
+          "bytes": 5748,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-skirmisher-spear-thrust.png",
+          "bytes": 3462,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-bruiser-axe-smear.png",
+          "bytes": 13574,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-slow-siege-hammer-smash.png",
+          "bytes": 14130,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-charger-spin-slash.png",
+          "bytes": 4790,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-ward-shield-bash.png",
+          "bytes": 6899,
+          "durationMs": 1
+        },
+        {
+          "path": "/assets/combat/fx/melee/fast-sapper-smear-horizontal-1.png",
+          "bytes": 458,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/melee/enemy-melee-reaver-scythe-reap.png",
+          "bytes": 9327,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/smoke/smoke-vfx-a.png",
+          "bytes": 1068,
+          "durationMs": 0
+        },
+        {
+          "path": "/assets/combat/fx/smoke/smoke-vfx-b.png",
+          "bytes": 5169,
+          "durationMs": 0
+        }
+      ],
+      "longTasks": [],
+      "resourcesAtReady": 264,
+      "profile": null
+    }
+  ]
+}

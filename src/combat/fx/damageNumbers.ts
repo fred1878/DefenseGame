@@ -4,20 +4,21 @@ import {
   type DamageNumberMotion,
   type DamageNumbersConfig,
 } from "../../config/damageNumbers";
-import { presentationFamily, type DamageType } from "../rules/damageTypes";
 
-/** Spell ids that should present as lightning even if data damageType lags. */
+/** Spell ids that should present as lightning even if data flavor lags. */
 export const LIGHTNING_SPELL_IDS = new Set([
   "lightning_bolt",
   "chain_lightning",
 ]);
 
 export type DamageNumberSource = {
-  damageType?: DamageType;
+  flavor?: string;
   spellId?: string;
   heal?: boolean;
   /** A gear block (aegis): shows the word instead of an amount. */
   blocked?: boolean;
+  /** Damage dealt to the player: shown red, with a leading minus. */
+  incoming?: boolean;
 };
 
 /** Map a combat event onto a presentation kind. */
@@ -29,8 +30,21 @@ export function damageNumberKindFromSource(
   if (source.spellId && LIGHTNING_SPELL_IDS.has(source.spellId)) {
     return "lightning";
   }
-  if (source.damageType) return presentationFamily(source.damageType);
-  return "physical";
+  switch (source.flavor) {
+    case "fire":
+      return "fire";
+    case "frost":
+      return "frost";
+    case "lightning":
+      return "lightning";
+    case "water":
+      return "water";
+    case "poison":
+    case "plague":
+      return "poison";
+    default:
+      return "physical";
+  }
 }
 
 /** Round for display; never show a 0 for a positive hit. */
@@ -46,11 +60,12 @@ export function formatDamageNumberText(
   amount: number,
   kind: DamageNumberKind,
   cfg: Readonly<DamageNumbersConfig> = damageNumbersConfig(),
+  incoming = false,
 ): string {
   // A blocked hit has no amount to show; the spawn path still carries one so
   // the same pool / pose / expiry code can present it.
   if (kind === "blocked") return "BLOCKED";
-  const prefix = cfg.styles[kind].prefix ?? "";
+  const prefix = incoming ? "-" : (cfg.styles[kind].prefix ?? "");
   return `${prefix}${displayDamageAmount(amount)}`;
 }
 
@@ -96,6 +111,8 @@ export type ActiveDamageNumber = {
   targetId: string;
   kind: DamageNumberKind;
   isCrit: boolean;
+  /** Damage dealt to the player rather than to an enemy. */
+  incoming?: boolean;
   amount: number;
   startX: number;
   startY: number;
@@ -120,6 +137,7 @@ export type DamageNumberSpawnRequest = {
   amount: number;
   kind: DamageNumberKind;
   isCrit?: boolean;
+  incoming?: boolean;
 };
 
 export type DamageNumberSpawnResult = {
@@ -141,8 +159,9 @@ export function aggregationKey(
   targetId: string,
   kind: DamageNumberKind,
   isCrit: boolean,
+  incoming = false,
 ): string {
-  return `${targetId}|${kind}|${isCrit ? "c" : "n"}`;
+  return `${targetId}|${kind}|${isCrit ? "c" : "n"}|${incoming ? "in" : "out"}`;
 }
 
 function findAggregate(
@@ -152,10 +171,18 @@ function findAggregate(
   windowMs: number,
 ): ActiveDamageNumber | undefined {
   const isCrit = req.isCrit === true;
-  const key = aggregationKey(req.targetId, req.kind, isCrit);
+  const incoming = req.incoming === true;
+  const key = aggregationKey(req.targetId, req.kind, isCrit, incoming);
   let latest: ActiveDamageNumber | undefined;
   for (const entry of state.active) {
-    if (aggregationKey(entry.targetId, entry.kind, entry.isCrit) !== key) {
+    if (
+      aggregationKey(
+        entry.targetId,
+        entry.kind,
+        entry.isCrit,
+        entry.incoming === true,
+      ) !== key
+    ) {
       continue;
     }
     if (nowMs - entry.lastHitAtMs > windowMs) continue;
@@ -194,6 +221,7 @@ export function spawnOrAggregateDamageNumber(
   }
   const next = copyState(state);
   const isCrit = req.isCrit === true;
+  const incoming = req.incoming === true;
   const existing = findAggregate(next, req, nowMs, cfg.aggregateWindowMs);
   if (existing) {
     existing.amount += req.amount;
@@ -216,6 +244,7 @@ export function spawnOrAggregateDamageNumber(
     targetId: req.targetId,
     kind: req.kind,
     isCrit,
+    incoming,
     amount: req.amount,
     startX: req.x,
     startY: req.y,

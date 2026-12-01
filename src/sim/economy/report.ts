@@ -8,7 +8,7 @@ import {
   type StrategySummary,
 } from "./aggregate";
 import type { RunResult } from "./simulate";
-import { STRATEGY_LABELS, type StrategyId } from "./simulate";
+import { STRATEGY_LABELS, type AnyStrategyId } from "./simulate";
 import { ITEM_SYSTEM_HTML } from "./itemSystem";
 
 export type ReportMeta = {
@@ -256,7 +256,7 @@ export function nightsCsv(summaries: readonly StrategySummary[]): string {
 
 /** One row per simulated run. */
 export function runsCsv(
-  runsByStrategy: ReadonlyMap<StrategyId, readonly RunResult[]>,
+  runsByStrategy: ReadonlyMap<AnyStrategyId, readonly RunResult[]>,
 ): string {
   const header = [
     "strategy",

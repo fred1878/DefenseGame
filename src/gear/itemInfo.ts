@@ -4,8 +4,7 @@
  * "i" button. Pure text view model (no Phaser), so it is cheap to build for a
  * whole shelf of shop cards.
  */
-import { damageTypeLabel } from "../combat/rules/damageTypes";
-import type { DamageType } from "../combat/rules/DamageSystem";
+import type { DamageFlavor } from "../combat/rules/DamageSystem";
 import { affixRollBand, affixRollPercent } from "./affixQuality";
 import {
   activeAbilityLabel,
@@ -18,6 +17,7 @@ import {
   procLabel,
   round2,
   spellLabel,
+  traitEffectSummary,
 } from "./gearText";
 import { equipSlotsForType } from "./itemGen";
 import { affixRollRange, type ResolvedItem } from "./itemStats";
@@ -30,6 +30,7 @@ import type {
   RarityId,
   StatModifier,
 } from "./gearTypes";
+import { traitHasRuntimeEffect } from "./traitSmith";
 
 export type ItemInfoField = { label: string; value: string };
 export type ItemInfoSection = { title: string; fields: ItemInfoField[] };
@@ -65,7 +66,6 @@ const list = (values: readonly string[]) =>
 /** Modifier key as it reads in the data files (`elementDamagePct:fire`). */
 function statKey(m: StatModifier): string {
   if (m.stat === "elementDamagePct") return `${m.stat}:${m.element}`;
-  if (m.stat === "classDamagePct") return `${m.stat}:${m.class}`;
   if (m.stat === "spellDamagePct" || m.stat === "spellCooldownPct") {
     return `${m.stat}:${m.spell}`;
   }
@@ -75,7 +75,6 @@ function statKey(m: StatModifier): string {
 /** The unit a modifier is authored in, taken from the shared stat table. */
 function statUnit(m: StatModifier): string {
   if (m.stat === "elementDamagePct") return "%";
-  if (m.stat === "classDamagePct") return "%";
   if (m.stat === "spellDamagePct" || m.stat === "spellCooldownPct") return "%";
   return FLAT_STAT_LABELS[m.stat].pct ? "%" : "";
 }
@@ -92,15 +91,12 @@ function effectText(effect: AffixEffect): string {
   }
   if ("proc" in effect) {
     const parts = [`proc: ${effect.proc}`, `${num(effect.chancePct)}% chance`];
-    if (effect.proc === "dot") parts.push(damageTypeLabel(effect.damageType));
+    if (effect.proc === "dot") parts.push(effect.flavor);
     if ("ms" in effect) parts.push(`${num(effect.ms)} ms`);
     return parts.join(" · ");
   }
   if (effect.stat === "elementDamagePct") {
     return `stat: ${effect.stat}:${effect.element}`;
-  }
-  if (effect.stat === "classDamagePct") {
-    return `stat: ${effect.stat}:${effect.class}`;
   }
   if (effect.stat === "spellDamagePct" || effect.stat === "spellCooldownPct") {
     return `stat: ${effect.stat} · ${effect.spells.join(", ")}`;
@@ -117,15 +113,15 @@ function mechanicText(m: GearMechanic): string {
 
 /** Every element flavour the item can deal or boost (explicit only). */
 function elementList(r: ResolvedItem): string[] {
-  const damageTypes = new Set<DamageType>();
+  const flavors = new Set<DamageFlavor>();
   for (const m of r.modifiers) {
-    if (m.stat === "elementDamagePct") damageTypes.add(m.element);
+    if (m.stat === "elementDamagePct") flavors.add(m.element);
   }
   for (const p of r.procs) {
-    if (p.kind === "dot") damageTypes.add(p.damageType);
-    if (p.kind === "slow") damageTypes.add("frost");
+    if (p.kind === "dot") flavors.add(p.flavor);
+    if (p.kind === "slow") flavors.add("frost");
   }
-  return [...damageTypes].sort();
+  return [...flavors].sort();
 }
 
 /** Runtime-derived tags (what the item *is*, not just how it reads). */
@@ -151,11 +147,54 @@ function tagList(catalog: GearCatalog, r: ResolvedItem): string[] {
 }
 
 /** Base + unique + rolled stat modifiers, each with its raw gameplay number. */
+/** Where one resolved modifier came from, for its `(source)` suffix. */
+function modifierSource(r: ResolvedItem, index: number): string {
+  if (index >= r.baseModifierCount) return "rolled";
+  if (index === 0 && r.implicit) return "implicit";
+  const traitStart = r.baseModifierCount - r.traitModifierCount;
+  if (index < traitStart) return r.unique ? "base+unique" : "base";
+  let offset = index - traitStart;
+  for (const trait of r.traits) {
+    const count = trait.effects.modifiers?.length ?? 0;
+    if (offset < count) return `trait:${trait.id}`;
+    offset -= count;
+  }
+  return "trait";
+}
+
+/** One section per trait: why it rolled, what it does, and whether it is imprintable. */
+function traitSections(r: ResolvedItem): ItemInfoSection[] {
+  return r.traits.map((trait) => ({
+    title: `Trait · ${trait.label}`,
+    fields: [
+      { label: "id", value: trait.id },
+      {
+        label: "min rarity / weight",
+        value: `${trait.minRarity} · ${num(trait.weight)}`,
+      },
+      {
+        label: "stackable / group",
+        value: `${trait.stackable ? "yes" : "no"} · ${trait.exclusiveGroup ?? "—"}`,
+      },
+      {
+        label: "learnable / points",
+        value: `${trait.learnable ? "yes" : "no"} · ${num(trait.pricePoints)}`,
+      },
+      {
+        label: "runtime",
+        value: traitHasRuntimeEffect(trait)
+          ? "yes"
+          : "no (roll-time only, not imprintable)",
+      },
+      { label: "effects", value: traitEffectSummary(trait) || "—" },
+    ],
+  }));
+}
+
 function gameplayFields(r: ResolvedItem): ItemInfoField[] {
   const fields: ItemInfoField[] = [];
   r.modifiers.forEach((m, i) => {
-    const source =
-      i < r.baseModifierCount ? (r.unique ? "base+unique" : "base") : "rolled";
+    const source = modifierSource(r, i);
     fields.push({
       label: statKey(m),
       value: `${num(m.value)}${statUnit(m)} (${source}) · ${modifierLabel(m)}`,
@@ -169,7 +208,7 @@ function gameplayFields(r: ResolvedItem): ItemInfoField[] {
           ? `${num(p.slowPct)}% slow`
           : `${num(p.ms)} ms stun`;
     fields.push({
-      label: `proc:${p.kind}${p.kind === "dot" ? `:${p.damageType}` : ""}`,
+      label: `proc:${p.kind}${p.kind === "dot" ? `:${p.flavor}` : ""}`,
       value: `${num(p.chancePct)}% · ${power} · ${num(p.ms)} ms · ${procLabel(p)}`,
     });
   }
@@ -448,6 +487,7 @@ export function itemInfoView(
       groups,
       baseData,
       ...implicitSection,
+      ...traitSections(r),
       ...affixSections(catalog, r),
       // A plain item has no stats at all: drop the heading rather than print
       // an empty section.

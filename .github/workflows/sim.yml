@@ -1,41 +1,85 @@
-name: Economy sim
+name: Simulation sweeps
 
-# On demand only: Actions -> Economy sim -> Run workflow. The sim is a balance
-# tool, not a gate, so nothing schedules it and it never runs on push. Dispatch
-# it when a change needs fresh numbers or a band refit (see docs/ECONOMY_SIM.md).
+# On demand only: Actions -> Simulation sweeps -> Run workflow. The sim is a
+# balance tool, not a gate, so nothing schedules it. `mode: economy` runs the
+# campaign sim (fresh numbers or a band refit); `mode: fight-model` replays the
+# saved nights in the real game (`nights`) and then either sweeps one
+# power-model knob with every other knob pinned (`task: sweep`), refits every
+# knob on the same fights (`task: refit`) or only scores the shipped model
+# against them, predicted vs real with residuals (`task: report`). See
+# docs/ECONOMY_SIM.md, "The crowdControl 0".
 on:
   workflow_dispatch:
     inputs:
+      mode:
+        description: What to run
+        type: choice
+        options:
+          - economy
+          - fight-model
+        default: economy
       runs:
-        description: Campaigns per strategy (the band file uses 60)
+        description: Economy mode - campaigns per strategy (the band file uses 60)
         default: "60"
       seed:
-        description: Base seed (the band file uses 1)
+        description: Economy mode - base seed (the band file uses 1)
         default: "1"
       strategy:
-        description: Strategy id, or all
+        description: Economy mode - strategy id, or all
         default: "all"
       jobs:
-        description: Worker threads (a single strategy still runs in-thread)
+        description: Economy mode - worker threads (a single strategy still runs in-thread)
         default: "4"
       reseeds:
-        description: Extra seeds to fit band tolerances from, e.g. 2-20 or 2,3,4 (blank skips the fit)
+        description: Economy mode - extra seeds to fit band tolerances from, e.g. 2-20 or 2,3,4 (blank skips the fit)
+        default: ""
+      write_baseline:
+        description: Economy mode - rewrite and commit docs/sim-baselines/economy.json from this run
+        type: boolean
+        default: false
+      task:
+        description: Fight mode - sweep one knob, refit the whole model, or only score the shipped model
+        type: choice
+        options:
+          - sweep
+          - refit
+          - report
+        default: sweep
+      knob:
+        description: Fight mode - power-model knob to sweep (every other knob stays at the refit)
+        default: "crowdControl"
+      values:
+        description: Fight mode - comma-separated values to try
+        default: "0,0.05,0.1,0.15,0.2,0.25,0.3,0.4,0.5,0.6,0.75,1"
+      nights:
+        description: Fight mode - comma-separated nights to replay
+        default: "7,8,9,10,11,12,13,14,15,16,17,18,19,20"
+      commit_results_to:
+        description: Repo path for the headline numbers / sweep JSON (blank uses the default path)
         default: ""
 
 permissions:
-  contents: read
+  # Read for the checkout; write only so the results steps can commit.
+  contents: write
+
+concurrency:
+  # A reseed fit is 20 sequential campaigns and a fight sweep is over a
+  # thousand real fights; a second queued run only burns runner minutes.
+  group: simulation-sweeps
+  cancel-in-progress: false
 
 jobs:
   sim:
+    if: inputs.mode != 'fight-model'
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --include=dev
 
       - name: Economy sim
         env:
@@ -44,13 +88,14 @@ jobs:
           STRATEGY: ${{ inputs.strategy }}
           JOBS: ${{ inputs.jobs }}
           RESEEDS: ${{ inputs.reseeds }}
+          WRITE_BASELINE: ${{ inputs.write_baseline }}
         run: |
           set -euo pipefail
 
           # Extra seeds (2-20 or 2,3,4) become folders of the same run, which
           # --band-seeds then uses to fit per-strategy tolerances.
           dirs=""
-          if [ -n "$RESEEDS" ]; then
+          if [ -n "${RESEEDS:-}" ]; then
             seeds=$(echo "$RESEEDS" | tr ',' '\n' | while read -r part; do
               [ -z "$part" ] && continue
               case "$part" in
@@ -64,14 +109,37 @@ jobs:
             done
           fi
 
+          # A baseline rewrite targets the committed file; otherwise a fitted
+          # band file lands in the artifact for a human to copy in.
           band_args=()
+          if [ "${WRITE_BASELINE:-}" = "true" ]; then
+            band_args=(--write-bands docs/sim-baselines/economy.json)
+          elif [ -n "$dirs" ]; then
+            band_args=(--write-bands sim-output/bands.json)
+          fi
           if [ -n "$dirs" ]; then
-            band_args=(--write-bands sim-output/bands.json --band-seeds "$dirs")
+            band_args+=(--band-seeds "$dirs")
           fi
 
-          node scripts/econ-sim.mjs \
+          # The strategy tables are long enough to push the per-night curve
+          # past the end of any log reader; keep them in the artifact.
+          mkdir -p sim-output/sim
+          if ! node scripts/econ-sim.mjs \
             --runs "$RUNS" --seed "$SEED" --strategy "$STRATEGY" --jobs "$JOBS" \
-            --quiet --out sim-output/sim "${band_args[@]}"
+            --quiet --out sim-output/sim "${band_args[@]}" > sim-output/sim/console.txt; then
+            tail -n 40 sim-output/sim/console.txt
+            exit 1
+          fi
+          tail -n 1 sim-output/sim/console.txt
+
+      - name: Per-night curve
+        run: |
+          set -euo pipefail
+          node scripts/sim-night-table.mjs sim-output/sim/summary.json > sim-output/sim/curve.md
+          cat sim-output/sim/curve.md
+          # Also lands in the run summary, where the curve is readable without
+          # paging through the strategy tables.
+          { echo '```'; cat sim-output/sim/curve.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Print headline numbers
         run: |
@@ -95,17 +163,239 @@ jobs:
               purchasingPowerP50: x.purchasingPower.p50,
               lateLossPct: x.lateLossPct,
             })) }, null, 2));
-          '
+          ' | tee sim-output/sim/headline.json
           if [ -f sim-output/bands.json ]; then
             echo "----- fitted bands -----"
             cat sim-output/bands.json
           fi
+
+      - name: Commit the refreshed baseline
+        if: inputs.write_baseline
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- docs/sim-baselines/economy.json; then
+            echo "Bands unchanged for this data."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/sim-baselines/economy.json
+          git commit -m "Refresh economy sim bands (${RUNS:-60} runs, seed ${SEED:-1})"
+          # Main can move while the sim runs (another branch landing, another
+          # workflow). Replay the bot's commit on top instead of failing the
+          # push and losing the result the run just paid for.
+          git fetch --quiet origin "${GITHUB_REF_NAME}"
+          git rebase --quiet "origin/${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Commit the run's results
+        if: inputs.commit_results_to != ''
+        env:
+          OUT: ${{ inputs.commit_results_to }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$(dirname "$OUT")"
+          cp sim-output/sim/headline.json "$OUT"
+          cp sim-output/sim/curve.md "${OUT%.json}.curve.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$OUT" "${OUT%.json}.curve.md"
+          if git diff --cached --quiet; then
+            echo "Results unchanged."
+            exit 0
+          fi
+          git commit -m "Record economy sim results (${{ inputs.strategy }}, ${{ inputs.runs }} runs, seed ${{ inputs.seed }})"
+          # Main can move while the sim runs (another branch landing, another
+          # workflow). Replay the bot's commit on top instead of failing the
+          # push and losing the result the run just paid for.
+          git fetch --quiet origin "${GITHUB_REF_NAME}"
+          git rebase --quiet "origin/${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Upload economy sim report
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: economy-sim
+          path: sim-output/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  fights:
+    if: inputs.mode == 'fight-model'
+    runs-on: ubuntu-24.04
+    # A full replay (27 strategies, nights 7-20, 150 campaigns each) is about
+    # 100 minutes on a 4-vCPU runner; the fights are CPU-bound fixed steps.
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --include=dev
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v5
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-playwright-
+
+      - name: Install Playwright Chromium (browser only)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install chromium
+
+      - name: Install Playwright Chromium (with OS deps)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Build the e2e game
+        run: npm run build:e2e
+
+      - name: Play the real fights
+        # The refit's sample: all 27 strategies, p10/p50/p90 starting saves,
+        # 150 campaigns per strategy, fixed-step fights. `nights` defaults to
+        # the whole campaign span the refit scores on.
+        env:
+          NIGHTS: ${{ inputs.nights }}
+        run: |
+          set -euo pipefail
+          mkdir -p sim-output/fights
+          npm run sim:fights -- run \
+            --nights "${NIGHTS}" \
+            --strategies all \
+            --runs 150 \
+            --workers 8 \
+            --seed 1 \
+            --out sim-output/fights/sweep | tee sim-output/fights/run.log
+
+      - name: Sweep the knob
+        if: inputs.task == 'sweep'
+        env:
+          KNOB: ${{ inputs.knob }}
+          VALUES: ${{ inputs.values }}
+        run: |
+          set -euo pipefail
+          mkdir -p sim-output/sweep
+          node scripts/sim-fights.mjs sweep sim-output/fights/sweep \
+            --knob "$KNOB" \
+            --values "$VALUES" \
+            --min-night 13 \
+            --out sim-output/sweep/result.json | tee sim-output/sweep/result.md
+          { echo '```'; cat sim-output/sweep/result.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the sweep
+        if: inputs.task == 'sweep'
+        env:
+          OUT: ${{ inputs.commit_results_to }}
+          KNOB: ${{ inputs.knob }}
+        run: |
+          set -euo pipefail
+          out="${OUT:-docs/sim-baselines/${KNOB}-sweep.json}"
+          mkdir -p "$(dirname "$out")"
+          cp sim-output/sweep/result.json "$out"
+          cp sim-output/sweep/result.md "${out%.json}.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$out" "${out%.json}.md"
+          if git diff --cached --quiet; then
+            echo "Results unchanged."
+            exit 0
+          fi
+          git commit -m "Record ${KNOB} isolation sweep (all strategies, nights 7-20)"
+          # Main can move while the sim runs (another branch landing, another
+          # workflow). Replay the bot's commit on top instead of failing the
+          # push and losing the result the run just paid for.
+          git fetch --quiet origin "${GITHUB_REF_NAME}"
+          git rebase --quiet "origin/${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      # Report only: the shipped model on these nights, no new fit. The summary
+      # carries predicted / real / residual per night, strategy and cell.
+      - name: Report predicted vs real
+        if: inputs.task == 'report'
+        run: |
+          set -euo pipefail
+          mkdir -p sim-output/report
+          node scripts/sim-fights.mjs report sim-output/fights/sweep \
+            | tee sim-output/report/summary.md
+          { echo '```'; cat sim-output/report/summary.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the report
+        if: inputs.task == 'report'
+        env:
+          OUT: ${{ inputs.commit_results_to }}
+          NIGHTS: ${{ inputs.nights }}
+        run: |
+          set -euo pipefail
+          out="${OUT:-docs/sim-baselines/fight-report.md}"
+          mkdir -p "$(dirname "$out")"
+          cp sim-output/report/summary.md "$out"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$out"
+          if git diff --cached --quiet; then
+            echo "Results unchanged."
+            exit 0
+          fi
+          git commit -m "Record the real-fight report (nights ${NIGHTS})"
+          # Main can move while the sim runs (another branch landing, another
+          # workflow). Replay the bot's commit on top instead of failing the
+          # push and losing the result the run just paid for.
+          git fetch --quiet origin "${GITHUB_REF_NAME}"
+          git rebase --quiet "origin/${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Refit the model
+        if: inputs.task == 'refit'
+        run: |
+          set -euo pipefail
+          mkdir -p sim-output/fit
+          # crowdControl stays pinned at 0: the isolation sweep is a tie across
+          # 0-0.3, so this sample cannot identify it either way.
+          node scripts/sim-fights.mjs fit sim-output/fights/sweep \
+            --min-night 13 \
+            --fix crowdControl=0 \
+            --out sim-output/fit/result.json | tee sim-output/fit/result.txt
+          # The refitted model scored on the same fights, train and held out.
+          node scripts/sim-fights.mjs report sim-output/fights/sweep \
+            --model sim-output/fit/result.json | tee sim-output/fit/report.md
+          { echo '```json'; cat sim-output/fit/result.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '```'; cat sim-output/fit/report.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the refit
+        if: inputs.task == 'refit'
+        env:
+          OUT: ${{ inputs.commit_results_to }}
+        run: |
+          set -euo pipefail
+          out="${OUT:-docs/sim-baselines/power-model-refit.json}"
+          mkdir -p "$(dirname "$out")"
+          cp sim-output/fit/result.json "$out"
+          cp sim-output/fit/report.md "${out%.json}.md"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$out" "${out%.json}.md"
+          if git diff --cached --quiet; then
+            echo "Results unchanged."
+            exit 0
+          fi
+          git commit -m "Refit the power model on the current fights"
+          # Main can move while the sim runs (another branch landing, another
+          # workflow). Replay the bot's commit on top instead of failing the
+          # push and losing the result the run just paid for.
+          git fetch --quiet origin "${GITHUB_REF_NAME}"
+          git rebase --quiet "origin/${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Upload the fight run
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: fight-model-${{ inputs.task }}
           path: sim-output/
           if-no-files-found: ignore
           retention-days: 14

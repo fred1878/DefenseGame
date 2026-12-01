@@ -24,18 +24,16 @@ import {
 } from "./damageNumbers";
 
 describe("damageNumberKindFromSource", () => {
-  it("maps each combat damageType and heal onto a presentation kind", () => {
-    expect(damageNumberKindFromSource({ damageType: "impact" })).toBe(
-      "physical",
-    );
-    expect(damageNumberKindFromSource({ damageType: "fire" })).toBe("fire");
-    expect(damageNumberKindFromSource({ damageType: "frost" })).toBe("frost");
-    expect(damageNumberKindFromSource({ damageType: "lightning" })).toBe(
+  it("maps each combat flavor and heal onto a presentation kind", () => {
+    expect(damageNumberKindFromSource({ flavor: "physical" })).toBe("physical");
+    expect(damageNumberKindFromSource({ flavor: "fire" })).toBe("fire");
+    expect(damageNumberKindFromSource({ flavor: "frost" })).toBe("frost");
+    expect(damageNumberKindFromSource({ flavor: "lightning" })).toBe(
       "lightning",
     );
-    expect(damageNumberKindFromSource({ damageType: "water" })).toBe("water");
-    expect(damageNumberKindFromSource({ damageType: "shadow" })).toBe("shadow");
-    expect(damageNumberKindFromSource({ damageType: "arcane" })).toBe("arcane");
+    expect(damageNumberKindFromSource({ flavor: "water" })).toBe("water");
+    expect(damageNumberKindFromSource({ flavor: "poison" })).toBe("poison");
+    expect(damageNumberKindFromSource({ flavor: "plague" })).toBe("poison");
     expect(damageNumberKindFromSource({ heal: true })).toBe("heal");
     expect(damageNumberKindFromSource({ blocked: true })).toBe("blocked");
   });
@@ -44,31 +42,31 @@ describe("damageNumberKindFromSource", () => {
     expect(formatDamageNumberText(1, "blocked")).toBe("BLOCKED");
   });
 
-  it("treats missing types as physical and maps arcane to its own style", () => {
+  it("treats missing or unknown flavors as physical", () => {
     expect(damageNumberKindFromSource({})).toBe("physical");
-    expect(damageNumberKindFromSource({ damageType: "arcane" })).toBe("arcane");
+    expect(damageNumberKindFromSource({ flavor: "arcane" })).toBe("physical");
   });
 
   it("forces lightning spell ids to the lightning style", () => {
     expect(
       damageNumberKindFromSource({
-        damageType: "impact",
+        flavor: "physical",
         spellId: "lightning_bolt",
       }),
     ).toBe("lightning");
     expect(
       damageNumberKindFromSource({
-        damageType: "impact",
+        flavor: "physical",
         spellId: "chain_lightning",
       }),
     ).toBe("lightning");
     expect(
-      damageNumberKindFromSource({ damageType: "fire", spellId: "fire_bolt" }),
+      damageNumberKindFromSource({ flavor: "fire", spellId: "fire_bolt" }),
     ).toBe("fire");
   });
 
-  it("prefers heal over damageType when both are set", () => {
-    expect(damageNumberKindFromSource({ damageType: "fire", heal: true })).toBe(
+  it("prefers heal over flavor when both are set", () => {
+    expect(damageNumberKindFromSource({ flavor: "fire", heal: true })).toBe(
       "heal",
     );
   });
@@ -80,6 +78,14 @@ describe("formatDamageNumberText", () => {
     expect(formatDamageNumberText(12.6, "fire")).toBe("13");
     expect(formatDamageNumberText(8, "heal")).toBe("+8");
     expect(styleForKind("heal").prefix).toBe("+");
+  });
+
+  it("marks damage the player takes with a minus sign", () => {
+    expect(formatDamageNumberText(7, "physical", undefined, true)).toBe("-7");
+    expect(formatDamageNumberText(3.4, "fire", undefined, true)).toBe("-3");
+    expect(formatDamageNumberText(1, "blocked", undefined, true)).toBe(
+      "BLOCKED",
+    );
   });
 
   it("never displays zero for a positive fractional tick", () => {
@@ -229,6 +235,32 @@ describe("spawnOrAggregateDamageNumber", () => {
     expect(crit.state.active).toHaveLength(2);
   });
 
+  it("keeps player damage out of the enemy bucket for the same target", () => {
+    let state = createDamageNumberState();
+    state = spawnOrAggregateDamageNumber(
+      state,
+      { targetId: "p1", x: 0, y: 0, amount: 4, kind: "physical" },
+      0,
+      cfg,
+    ).state;
+    const incoming = spawnOrAggregateDamageNumber(
+      state,
+      {
+        targetId: "p1",
+        x: 0,
+        y: 0,
+        amount: 5,
+        kind: "physical",
+        incoming: true,
+      },
+      10,
+      cfg,
+    );
+    expect(incoming.action).toBe("spawn");
+    expect(incoming.state.active).toHaveLength(2);
+    expect(incoming.state.active[1]?.incoming).toBe(true);
+  });
+
   it("evicts the oldest floaters when the cap is exceeded", () => {
     let state = createDamageNumberState();
     const ids: number[] = [];
@@ -292,7 +324,7 @@ describe("expireDamageNumbers and pose", () => {
     expect(end.y).toBeLessThan(mid.y);
   });
 
-  it("applies damageType motion: fire flicker, lightning jitter, water wave", () => {
+  it("applies flavor motion: fire flicker, lightning jitter, water wave", () => {
     const spawn = (kind: "fire" | "lightning" | "water") =>
       spawnOrAggregateDamageNumber(
         createDamageNumberState(),
@@ -355,6 +387,8 @@ describe("damage-numbers.json config", () => {
       true,
     );
     expect(DAMAGE_NUMBER_FONT_PATH).toContain("pixelify-sans");
+    expect(damageNumbersConfig().critFill).toMatch(/^#/);
+    expect(damageNumbersConfig().incomingFill).toBe("#ff3b30");
     expect(damageNumbersConfig().styles.heal.prefix).toBe("+");
   });
 
@@ -365,7 +399,7 @@ describe("damage-numbers.json config", () => {
       {
         key: DAMAGE_NUMBER_FONT_FAMILY,
         url: DAMAGE_NUMBER_FONT_PATH,
-        format: "truetype",
+        format: "woff2",
         descriptors: { weight: "400 700", style: "normal" },
       },
     ]);

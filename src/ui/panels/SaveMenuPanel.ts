@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { playUiSfx } from "../../audio/uiSfx";
 import { GAME } from "../../config";
 import { readActiveSaveSlot } from "../../core/save/activeSlot";
+import { saveFailure, saveFailureMessage } from "../../core/save/saveHealth";
 import type { SaveGame } from "../../core/save/saveTypes";
 import {
   deleteSaveSlot,
@@ -267,8 +268,13 @@ export class SaveMenuPanel {
     const { state, effect } = reduceSaveMenu(this.state, command);
     this.state = state;
     if (effect.type === "write") {
-      const written = writeSaveSlot(effect.index, this.getSave());
-      this.state = applyWriteResult(this.state, written);
+      const result = writeSaveSlot(effect.index, this.getSave());
+      this.state = applyWriteResult(
+        this.state,
+        result.slot,
+        result.written,
+        saveFailureMessage(saveFailure()) ?? undefined,
+      );
     } else if (effect.type === "delete") {
       deleteSaveSlot(effect.index);
       this.state = applyDeleteResult(this.state, effect.index);

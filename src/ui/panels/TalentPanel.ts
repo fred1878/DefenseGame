@@ -54,9 +54,12 @@ import {
 } from "../layout/uiFrame";
 import { ensureTalentIcons, talentIconKey } from "../talentPanel/talentIcons";
 import {
+  type Connector,
   layoutPactRing,
   layoutTalentBoard,
+  type NodeSlot,
   TALENT_LAYOUT as L,
+  type TalentBoardLayout,
 } from "../talentPanel/talentPanelLayout";
 import {
   attunementBoxView,
@@ -82,6 +85,10 @@ type TalentTapRect = {
 
 const DISABLED_ALPHA = 0.4;
 const REGISTRY_TREE = "talentTreeId";
+/** Name top below its orb: close enough that icon, rank and name read as one. */
+const NODE_LABEL_DY = 11;
+/** The box one 11 px name line fills from that top. */
+const NODE_LABEL_H = 12;
 
 /** A tree opens on its station-1 node, or its first node when it has no gate. */
 function firstNodeId(tree: TalentTreeDef): string {
@@ -614,78 +621,98 @@ export class TalentPanel {
       (GAME.width - 2 * L.pad) / total,
     );
     this.catalog.trees.forEach((tree, i) => {
-      const w = step - L.chipGap;
-      const x = L.pad + i * step;
-      const selected = tree.id === this.selectedTreeId;
-      const spent = treePointsSpent(talents, tree);
-      if (
-        !this.frame(
-          this.barLayer,
-          selected ? "ornate" : "dark",
-          x,
-          L.barY,
-          w,
-          L.barH,
-        )
-      ) {
-        const g = this.scene.add.graphics();
-        g.fillStyle(selected ? DG.selected : DG.slot, 1);
-        g.fillRoundedRect(x, L.barY, w, L.barH, 10);
-        g.lineStyle(selected ? 2 : 1, selected ? DG.goldBright : DG.iron, 1);
-        g.strokeRoundedRect(x, L.barY, w, L.barH, 10);
-        this.add(this.barLayer, g);
-      }
-      // Seven chips leave ~65px each: the tree icon carries the identity and
-      // three pips below it show its attunement; the selected tree's full name
-      // sits in the vigil strip.
-      const empty = tree.nodes.length === 0;
-      const iconKey = talentIconKey(tree.icon);
-      if (this.scene.textures.exists(iconKey)) {
-        this.add(
-          this.barLayer,
-          this.scene.add
-            .image(x + w / 2, L.barY + (empty ? 15 : 19), iconKey)
-            .setDisplaySize(empty ? 18 : 24, empty ? 18 : 24)
-            .setTint(selected ? DG.goldBright : spent > 0 ? DG.gold : DG.steel)
-            .setAlpha(empty ? 0.45 : 1),
-        );
-      }
-      const tierView = attunement.get(tree.id);
-      const earned = tierView?.tier ?? 0;
-      const pipY = L.barY + L.barH - 11;
-      if (empty) {
-        this.layerText(
-          this.barLayer,
-          x + w / 2,
-          pipY - 2,
-          "SOON",
-          8,
-          DG.textMuted,
-          { fontFamily: PIXEL_FONT },
-        ).setOrigin(0.5);
-      } else {
-        const pipW = 10;
-        const pipGap = 4;
-        const pipWAll = 3 * pipW + 2 * pipGap;
-        const pips = this.scene.add.graphics();
-        for (let t = 1; t <= 3; t++) {
-          const px = x + w / 2 - pipWAll / 2 + (t - 1) * (pipW + pipGap);
-          pips.fillStyle(earned >= t ? DG.gold : DG.slot, 1);
-          pips.fillRoundedRect(px, pipY, pipW, 3, 1.5);
-          pips.lineStyle(1, earned + 1 === t ? DG.goldBright : DG.iron, 0.9);
-          pips.strokeRoundedRect(px, pipY, pipW, 3, 1.5);
-        }
-        this.add(this.barLayer, pips);
-      }
-      this.tap(
-        `tree-${tree.id}`,
-        x + w / 2,
-        L.barY + L.barH / 2,
-        w,
-        L.barH,
-        () => this.selectTree(tree.id),
+      this.buildTreeChip(
+        tree,
+        talents,
+        attunement.get(tree.id)?.tier ?? 0,
+        L.pad + i * step,
+        step - L.chipGap,
       );
     });
+  }
+
+  /** One tree chip: its frame, icon, attunement pips and tap target. */
+  private buildTreeChip(
+    tree: TalentTreeDef,
+    talents: SaveTalents,
+    earned: number,
+    x: number,
+    w: number,
+  ): void {
+    const selected = tree.id === this.selectedTreeId;
+    const spent = treePointsSpent(talents, tree);
+    this.chipFrame(x, w, selected);
+    this.chipIcon(tree, x, w, selected, spent);
+    this.chipPips(x + w / 2, tree.nodes.length === 0, earned);
+    this.tap(`tree-${tree.id}`, x + w / 2, L.barY + L.barH / 2, w, L.barH, () =>
+      this.selectTree(tree.id),
+    );
+  }
+
+  /** The chip's nine-slice frame, or its vector fallback on a cold cache. */
+  private chipFrame(x: number, w: number, selected: boolean): void {
+    if (
+      this.frame(
+        this.barLayer,
+        selected ? "ornate" : "dark",
+        x,
+        L.barY,
+        w,
+        L.barH,
+      )
+    ) {
+      return;
+    }
+    const g = this.scene.add.graphics();
+    g.fillStyle(selected ? DG.selected : DG.slot, 1);
+    g.fillRoundedRect(x, L.barY, w, L.barH, 10);
+    g.lineStyle(selected ? 2 : 1, selected ? DG.goldBright : DG.iron, 1);
+    g.strokeRoundedRect(x, L.barY, w, L.barH, 10);
+    this.add(this.barLayer, g);
+  }
+
+  private chipIcon(
+    tree: TalentTreeDef,
+    x: number,
+    w: number,
+    selected: boolean,
+    spent: number,
+  ): void {
+    const empty = tree.nodes.length === 0;
+    const iconKey = talentIconKey(tree.icon);
+    if (!this.scene.textures.exists(iconKey)) return;
+    const size = empty ? 18 : 24;
+    this.add(
+      this.barLayer,
+      this.scene.add
+        .image(x + w / 2, L.barY + (empty ? 15 : 19), iconKey)
+        .setDisplaySize(size, size)
+        .setTint(treeChipTint(selected, spent))
+        .setAlpha(empty ? 0.45 : 1),
+    );
+  }
+
+  /** Three pips under the icon, or SOON on a tree that has no nodes yet. */
+  private chipPips(cx: number, empty: boolean, earned: number): void {
+    const pipY = L.barY + L.barH - 11;
+    if (empty) {
+      this.layerText(this.barLayer, cx, pipY - 2, "SOON", 8, DG.textMuted, {
+        fontFamily: PIXEL_FONT,
+      }).setOrigin(0.5);
+      return;
+    }
+    const pipW = 10;
+    const pipGap = 4;
+    const pipWAll = 3 * pipW + 2 * pipGap;
+    const pips = this.scene.add.graphics();
+    for (let t = 1; t <= 3; t++) {
+      const px = cx - pipWAll / 2 + (t - 1) * (pipW + pipGap);
+      pips.fillStyle(earned >= t ? DG.gold : DG.slot, 1);
+      pips.fillRoundedRect(px, pipY, pipW, 3, 1.5);
+      pips.lineStyle(1, earned + 1 === t ? DG.goldBright : DG.iron, 0.9);
+      pips.strokeRoundedRect(px, pipY, pipW, 3, 1.5);
+    }
+    this.add(this.barLayer, pips);
   }
 
   private buildBoard(talents: SaveTalents): void {
@@ -701,26 +728,57 @@ export class TalentPanel {
     const openStations = layout.stationCentersY.map((_, i) =>
       rowUnlocked(this.catalog, talents, i + 1),
     );
-    const lastOpen = Math.max(0, openStations.lastIndexOf(true));
+    this.drawOpenBand(layout.stationCentersY, openStations);
+
+    // Connectors next: everything below draws over them.
+    this.drawConnectors(layout.connectors, ids, talents);
+
+    // Station numerals down the gutter; an open station gets a lit badge.
+    this.drawStationNumerals(layout.stationCentersY, openStations);
+
+    const labelW = boardLabelWidths(tree, layout);
+    for (const node of tree.nodes) {
+      const slot = layout.nodes.find((n) => n.id === node.id);
+      if (slot) this.drawNode(tree, node, slot, talents, labelW);
+    }
+  }
+
+  /** The lit band that covers every open station row. */
+  private drawOpenBand(
+    centersY: readonly number[],
+    open: readonly boolean[],
+  ): void {
+    const lastOpen = Math.max(0, open.lastIndexOf(true));
     const bandX = L.pad + 6;
     const bandW = GAME.width - 2 * bandX;
-    const bandTop = layout.stationCentersY[0]! - L.orbR - 14;
-    const bandBottom = layout.stationCentersY[lastOpen]! + L.orbR + 14;
+    const bandTop = centersY[0]! - L.orbR - 14;
+    // No outline: the fill is the divider, and it ends halfway between the last
+    // open row's names and the next row's orbs, so a pitch change can never tuck
+    // it under an orb. A fully open board has no next row to divide, so the fill
+    // stops inside the frame rather than under its bottom border.
+    const rowY = centersY[lastOpen]!;
+    const namesBottom = rowY + L.orbR + NODE_LABEL_DY + NODE_LABEL_H;
+    const nextOrbTop = rowY + L.stationPitch - L.orbR;
+    const bandBottom = Math.min(
+      Math.round((namesBottom + nextOrbTop) / 2),
+      this.boardBottom + 4,
+    );
     const bandH = bandBottom - bandTop;
     const band = this.scene.add.graphics();
     band
       .fillStyle(DG.goldBright, 0.055)
-      .fillRoundedRect(bandX, bandTop, bandW, bandH, 12)
-      .lineStyle(1, DG.gold, 0.22)
-      .strokeRoundedRect(bandX, bandTop, bandW, bandH, 12)
-      // The leading edge: the station the next vigils open.
-      .fillStyle(DG.gold, 0.45)
-      .fillRect(bandX + 10, bandBottom - 3, bandW - 20, 2);
+      .fillRoundedRect(bandX, bandTop, bandW, bandH, 12);
     this.add(this.boardLayer, band);
+  }
 
-    // Connectors next: everything below draws over them.
+  /** Requirement links between this tree's nodes; lit when both ends are spent. */
+  private drawConnectors(
+    connectors: readonly Connector[],
+    ids: ReadonlySet<string>,
+    talents: SaveTalents,
+  ): void {
     const links = this.scene.add.graphics();
-    for (const c of layout.connectors) {
+    for (const c of connectors) {
       if (!ids.has(c.childId) || !ids.has(c.parentId)) continue;
       const lit =
         talentRank(talents, c.parentId) > 0 &&
@@ -732,136 +790,148 @@ export class TalentPanel {
       links.strokePath();
     }
     this.add(this.boardLayer, links);
+  }
 
-    // Station numerals down the gutter; an open station gets a lit badge.
-    layout.stationCentersY.forEach((y, i) => {
-      const open = openStations[i]!;
-      if (open) {
-        // 26×22 badge, centred in the gutter on the numeral.
-        const badge = this.scene.add.graphics();
-        badge
-          .fillStyle(DG.selected, 1)
-          .fillRoundedRect(L.pad + 2, y - 11, 26, 22, 7)
-          .lineStyle(1, DG.gold, 1)
-          .strokeRoundedRect(L.pad + 2, y - 11, 26, 22, 7);
-        this.add(this.boardLayer, badge);
-      }
+  private drawStationNumerals(
+    centersY: readonly number[],
+    open: readonly boolean[],
+  ): void {
+    centersY.forEach((y, i) => {
+      const isOpen = open[i]!;
+      if (isOpen) this.drawStationBadge(y);
       this.layerText(
         this.boardLayer,
         L.pad + L.stationGutter / 2,
         y,
         romanNumeral(i + 1),
         12,
-        open ? DG.goldBrightText : DG.textMuted,
+        isOpen ? DG.goldBrightText : DG.textMuted,
         { fontFamily: PIXEL_FONT },
       ).setOrigin(0.5);
     });
+  }
 
-    // A name may use the gap to its nearest neighbour in the same station row:
-    // a five-wide row leaves about one column per name, so a longer name is
-    // cut rather than run into the name beside it.
-    const labelW = new Map<string, number>();
-    for (const station of new Set(tree.nodes.map((n) => n.station))) {
-      const row = tree.nodes
-        .filter((n) => n.station === station)
-        .map((n) => ({
-          id: n.id,
-          x: layout.nodes.find((l) => l.id === n.id)?.x,
-        }))
-        .filter((n): n is { id: string; x: number } => typeof n.x === "number")
-        .sort((a, b) => a.x - b.x);
-      row.forEach((node, i) => {
-        const left = i > 0 ? node.x - row[i - 1]!.x : Number.POSITIVE_INFINITY;
-        const right =
-          i < row.length - 1
-            ? row[i + 1]!.x - node.x
-            : Number.POSITIVE_INFINITY;
-        labelW.set(
-          node.id,
-          Math.max(56, Math.min(left, right, L.nodeStep) - 6),
-        );
-      });
+  /** 26×22 badge, centred in the gutter on the numeral. */
+  private drawStationBadge(y: number): void {
+    const badge = this.scene.add.graphics();
+    badge
+      .fillStyle(DG.selected, 1)
+      .fillRoundedRect(L.pad + 2, y - 11, 26, 22, 7)
+      .lineStyle(1, DG.gold, 1)
+      .strokeRoundedRect(L.pad + 2, y - 11, 26, 22, 7);
+    this.add(this.boardLayer, badge);
+  }
+
+  /** One node orb: ring, icon, rank pill, name and its tap target. */
+  private drawNode(
+    tree: TalentTreeDef,
+    node: TalentNode,
+    slot: NodeSlot,
+    talents: SaveTalents,
+    labelW: ReadonlyMap<string, number>,
+  ): void {
+    const state = nodeState(this.catalog, talents, { tree, node });
+    const selected = node.id === this.selectedNodeId;
+    const g = this.scene.add.graphics();
+    this.paintNodeRing(g, slot, STATE_RING[state], selected);
+    this.add(this.boardLayer, g);
+    this.drawNodeIcon(node, slot, state);
+    this.drawRankPill(
+      g,
+      slot,
+      state,
+      talentRank(talents, node.id),
+      node.maxRank,
+    );
+    this.drawNodeLabel(node, slot, state, labelW.get(node.id) ?? L.nodeStep);
+    this.tap(`node-${node.id}`, slot.x, slot.y + 8, 76, 96, () =>
+      this.selectNode(node.id),
+    );
+  }
+
+  private paintNodeRing(
+    g: Phaser.GameObjects.Graphics,
+    slot: NodeSlot,
+    ring: (typeof STATE_RING)[TalentNodeState],
+    selected: boolean,
+  ): void {
+    if (ring.glow) {
+      g.fillStyle(DG.goldBright, 0.16).fillCircle(slot.x, slot.y, L.orbR + 7);
     }
-
-    for (const node of tree.nodes) {
-      const slot = layout.nodes.find((n) => n.id === node.id);
-      if (!slot) continue;
-      const loc = { tree, node };
-      const state = nodeState(this.catalog, talents, loc);
-      const ring = STATE_RING[state];
-      const selected = node.id === this.selectedNodeId;
-      const g = this.scene.add.graphics();
-      if (ring.glow) {
-        g.fillStyle(DG.goldBright, 0.16).fillCircle(slot.x, slot.y, L.orbR + 7);
-      }
-      g.fillStyle(ring.fill, 1).fillCircle(slot.x, slot.y, L.orbR);
-      g.lineStyle(ring.width, ring.stroke, 1);
-      g.strokeCircle(slot.x, slot.y, L.orbR);
-      if (selected) {
-        g.lineStyle(2, DG.arcane, 1).strokeCircle(slot.x, slot.y, L.orbR + 7);
-      }
-      this.add(this.boardLayer, g);
-
-      const dim =
-        state === "rowLocked" ? 0.3 : state === "prereqLocked" ? 0.4 : 1;
-      const iconKey = talentIconKey(node.icon);
-      if (this.scene.textures.exists(iconKey)) {
-        const img = this.scene.add
-          .image(slot.x, slot.y - 3, iconKey)
-          .setDisplaySize(26, 26)
-          .setAlpha(dim);
-        this.add(this.boardLayer, img);
-      }
-      const rank = talentRank(talents, node.id);
-      const pillW = 32;
-      g.fillStyle(state === "rowLocked" ? DG.slot : DG.abyss, 1);
-      g.fillRoundedRect(slot.x - pillW / 2, slot.y + L.orbR - 9, pillW, 18, 8);
-      g.lineStyle(1, state === "rowLocked" ? DG.iron : DG.gold, 1);
-      g.strokeRoundedRect(
-        slot.x - pillW / 2,
-        slot.y + L.orbR - 9,
-        pillW,
-        18,
-        8,
-      );
-      this.layerText(
-        this.boardLayer,
-        slot.x,
-        slot.y + L.orbR,
-        `${rank}/${node.maxRank}`,
-        11,
-        state === "maxed" ? DG.goldBrightText : DG.text,
-        // The UI stack puts digits in DG Digits: Pixelify's 2, 5 and 8 read
-        // alike at pill size, and this pill is how many points a node holds.
-        { align: "center" },
-      ).setOrigin(0.5);
-      const label = this.layerText(
-        this.boardLayer,
-        slot.x,
-        slot.y + L.orbR + 16,
-        node.name,
-        11,
-        state === "available"
-          ? DG.goldBrightText
-          : state === "rowLocked"
-            ? DG.textMuted
-            : DG.textSecondary,
-        { align: "center", fontFamily: PIXEL_FONT },
-      ).setOrigin(0.5, 0);
-      // One line, cut to a column's width: a full station row can put two long
-      // names side by side, and shorter names keep both readable.
-      fitText(label, node.name, labelW.get(node.id) ?? L.nodeStep);
-      // Keep the name inside the board even on the outermost columns.
-      const half = Math.max((label.width || 0) / 2, 28);
-      label.x = Math.min(
-        Math.max(slot.x, L.pad + half),
-        GAME.width - L.pad - half,
-      );
-
-      this.tap(`node-${node.id}`, slot.x, slot.y + 8, 76, 96, () =>
-        this.selectNode(node.id),
-      );
+    g.fillStyle(ring.fill, 1).fillCircle(slot.x, slot.y, L.orbR);
+    g.lineStyle(ring.width, ring.stroke, 1);
+    g.strokeCircle(slot.x, slot.y, L.orbR);
+    if (selected) {
+      g.lineStyle(2, DG.arcane, 1).strokeCircle(slot.x, slot.y, L.orbR + 7);
     }
+  }
+
+  private drawNodeIcon(
+    node: TalentNode,
+    slot: NodeSlot,
+    state: TalentNodeState,
+  ): void {
+    const iconKey = talentIconKey(node.icon);
+    if (!this.scene.textures.exists(iconKey)) return;
+    this.add(
+      this.boardLayer,
+      this.scene.add
+        .image(slot.x, slot.y - 3, iconKey)
+        .setDisplaySize(26, 26)
+        .setAlpha(nodeDim(state)),
+    );
+  }
+
+  private drawRankPill(
+    g: Phaser.GameObjects.Graphics,
+    slot: NodeSlot,
+    state: TalentNodeState,
+    rank: number,
+    maxRank: number,
+  ): void {
+    const pillW = 32;
+    const locked = state === "rowLocked";
+    g.fillStyle(locked ? DG.slot : DG.abyss, 1);
+    g.fillRoundedRect(slot.x - pillW / 2, slot.y + L.orbR - 9, pillW, 18, 8);
+    g.lineStyle(1, locked ? DG.iron : DG.gold, 1);
+    g.strokeRoundedRect(slot.x - pillW / 2, slot.y + L.orbR - 9, pillW, 18, 8);
+    this.layerText(
+      this.boardLayer,
+      slot.x,
+      slot.y + L.orbR,
+      `${rank}/${maxRank}`,
+      11,
+      state === "maxed" ? DG.goldBrightText : DG.text,
+      // The UI stack puts digits in DG Digits: Pixelify's 2, 5 and 8 read
+      // alike at pill size, and this pill is how many points a node holds.
+      { align: "center" },
+    ).setOrigin(0.5);
+  }
+
+  private drawNodeLabel(
+    node: TalentNode,
+    slot: NodeSlot,
+    state: TalentNodeState,
+    maxWidth: number,
+  ): void {
+    const label = this.layerText(
+      this.boardLayer,
+      slot.x,
+      slot.y + L.orbR + NODE_LABEL_DY,
+      node.name,
+      11,
+      nodeLabelColor(state),
+      { align: "center", fontFamily: PIXEL_FONT },
+    ).setOrigin(0.5, 0);
+    // One line, cut to a column's width: a full station row can put two long
+    // names side by side, and shorter names keep both readable.
+    fitText(label, node.name, maxWidth);
+    // Keep the name inside the board even on the outermost columns.
+    const half = Math.max((label.width || 0) / 2, 28);
+    label.x = Math.min(
+      Math.max(slot.x, L.pad + half),
+      GAME.width - L.pad - half,
+    );
   }
 
   private buildPacts(talents: SaveTalents): void {
@@ -1383,4 +1453,53 @@ export class TalentPanel {
     }
     return out;
   }
+}
+type TalentNode = TalentCatalog["trees"][number]["nodes"][number];
+
+/** Chip icon tint: selected, part-spent, or untouched. */
+function treeChipTint(selected: boolean, spent: number): number {
+  if (selected) return DG.goldBright;
+  return spent > 0 ? DG.gold : DG.steel;
+}
+
+/** Side or column width a node name may use, from the row it sits in. */
+function boardLabelWidths(
+  tree: TalentTreeDef,
+  layout: TalentBoardLayout,
+): Map<string, number> {
+  const widths = new Map<string, number>();
+  // A name may use the gap to its nearest neighbour in the same station row: a
+  // five-wide row leaves about one column per name, so a longer name is cut
+  // rather than run into the name beside it.
+  for (const station of new Set(tree.nodes.map((n) => n.station))) {
+    const row = tree.nodes
+      .filter((n) => n.station === station)
+      .map((n) => ({
+        id: n.id,
+        x: layout.nodes.find((l) => l.id === n.id)?.x,
+      }))
+      .filter((n): n is { id: string; x: number } => typeof n.x === "number")
+      .sort((a, b) => a.x - b.x);
+    row.forEach((node, i) => {
+      const left = i > 0 ? node.x - row[i - 1]!.x : Number.POSITIVE_INFINITY;
+      const right =
+        i < row.length - 1 ? row[i + 1]!.x - node.x : Number.POSITIVE_INFINITY;
+      widths.set(node.id, Math.max(56, Math.min(left, right, L.nodeStep) - 6));
+    });
+  }
+  return widths;
+}
+
+/** Icon alpha: locked rows dim the art, a locked prerequisite less so. */
+function nodeDim(state: TalentNodeState): number {
+  if (state === "rowLocked") return 0.3;
+  if (state === "prereqLocked") return 0.4;
+  return 1;
+}
+
+/** Name colour: available nodes call to the player, locked rows recede. */
+function nodeLabelColor(state: TalentNodeState): string | number {
+  if (state === "available") return DG.goldBrightText;
+  if (state === "rowLocked") return DG.textMuted;
+  return DG.textSecondary;
 }

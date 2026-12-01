@@ -17,6 +17,7 @@ import {
 import {
   TOWN_ISO_ATLAS_FILES,
   TOWN_ISO_IMAGE_ASSETS,
+  TOWN_PANEL_IMAGE_ASSETS,
   TOWN_ISO_ROOT,
 } from "../../content/townIsoAssets";
 import {
@@ -79,6 +80,9 @@ export function queueMinimalTownBootAssets(
     loader.multiatlas(key, `${TOWN_ISO_ROOT}/${json}`, TOWN_ISO_ROOT);
   }
   for (const { key, path } of TOWN_ISO_IMAGE_ASSETS) {
+    loader.image(key, path);
+  }
+  for (const { key, path } of TOWN_PANEL_IMAGE_ASSETS) {
     loader.image(key, path);
   }
   for (const { key, file } of UI_PART_ASSETS) {

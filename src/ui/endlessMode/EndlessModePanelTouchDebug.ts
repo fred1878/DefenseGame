@@ -42,6 +42,7 @@ export function collectEndlessModeTouchDebugScreenRects(
 
   const listContentY = layout.listTop - scroll.scrollY;
   for (const row of rows) {
+    if (row.visible === false) continue;
     const overlaps = endlessRowCenterOverlapsViewport({
       listTop: layout.listTop,
       listViewportH: layout.listViewportH,

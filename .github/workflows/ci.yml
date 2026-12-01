@@ -101,17 +101,37 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
+      - run: npm ci --include=dev
+      - name: Lean install lock in sync (package-lock.lean.json)
+        run: node scripts/write-lean-lock.mjs --check
       - run: npm run typecheck
       - name: Lint (Biome)
         run: npm run lint
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: scripts/requirements.txt
+      - name: Install town atlas packer deps
+        run: pip install -r scripts/requirements.txt
+      - name: Town atlas in sync (packer --check)
+        run: python scripts/build-town-iso-assets.py --check
       - name: Dead code (knip)
         run: npm run knip
       - name: Architecture (import cycles + layer rules)
         run: npm run check:arch
+      - name: Complexity ratchet (functions at/above 20 per file)
+        run: npm run check:complexity
       - run: npm run test:coverage
         env:
           SCENE_SNAPSHOT_DIR: scene-snapshots
+      - name: Coverage summary (job summary)
+        if: always()
+        run: node scripts/coverage-job-summary.mjs
+      - name: Coverage ratchet (new src/ modules must have tests)
+        run: npm run check:coverage
+      - name: Menu build counters (headless; a panel may not build more objects/texts)
+        run: npm run perf:menus:check
       - name: Upload scene snapshots (real Phaser canvas renders)
         if: always()
         uses: actions/upload-artifact@v5
@@ -137,8 +157,7 @@ jobs:
         run: npm run build:app
         env:
           VITE_E2E: "true"
-          # Same id as `npm run build:e2e`: the Town header prints it, and the
-          # visual baselines (e2e/visual-screens.spec.ts) must match locally and on CI.
+          # Same id as `npm run build:e2e`: the Town header prints it.
           VITE_BUILD_ID: e2e-local
           VITE_BASE: /
       - name: Upload e2e dist
@@ -178,7 +197,7 @@ jobs:
           cache: npm
 
       - if: needs.changes.outputs.run_e2e == 'true'
-        run: npm ci
+        run: npm ci --include=dev
 
       - name: Download e2e dist from verify
         if: needs.changes.outputs.run_e2e == 'true'

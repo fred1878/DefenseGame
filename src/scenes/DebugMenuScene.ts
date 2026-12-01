@@ -51,6 +51,12 @@ import {
   setDebugInfiniteGold,
   setDebugInfiniteTalentPoints,
 } from "../debug/debugEconomy";
+import {
+  getSfxVolumePercent,
+  SFX_VOLUME_STEPS,
+  setSfxVolumePercent,
+} from "../audio/sfxVolume";
+import { gameplaySeed } from "../core/rng";
 
 const DEPTH = 401;
 const C = {
@@ -120,6 +126,10 @@ export class DebugMenuScene extends Phaser.Scene {
       { kind: "row", id: "autoround" },
       { kind: "row", id: "world" },
       { kind: "row", id: "fullscreen" },
+      { kind: "section", label: "AUDIO" },
+      { kind: "row", id: "sfx" },
+      { kind: "section", label: "RUN" },
+      { kind: "row", id: "seed" },
       { kind: "section", label: "CHEATS" },
       { kind: "row", id: "gold" },
       { kind: "row", id: "talents" },
@@ -353,6 +363,23 @@ export class DebugMenuScene extends Phaser.Scene {
     this.captureRow(rowY("fullscreen"), () =>
       this.fullscreenRow(rowY("fullscreen"), right, L.rowH),
     );
+    segmented(
+      "sfx",
+      "SFX volume",
+      SFX_VOLUME_STEPS.map((n) => ({ label: String(n), value: String(n) })),
+      () => String(getSfxVolumePercent()),
+      (v) => setSfxVolumePercent(Number(v)),
+      34,
+    );
+    // Read-only: the seed this run's gameplay rolls come from (`?seed=` replays it).
+    this.captureRow(rowY("seed"), () => {
+      const y = rowY("seed");
+      this.label(30, y, "Run seed", 20, C.text).setOrigin(0, 0.5);
+      this.label(right, y, String(gameplaySeed()), 15, C.muted).setOrigin(
+        1,
+        0.5,
+      );
+    });
     toggle(
       "gold",
       "Infinite gold",

@@ -9,7 +9,12 @@
  *
  *   node scripts/perf/visual-parity.mjs --dist <built E2E dir> --out <png dir>
  *        [--mode webgl|canvas|both] [--only a,b] [--port 47318] [--dpr 2.625]
- *   node scripts/perf/visual-parity.mjs --compare <dirA> <dirB>
+ *   node scripts/perf/visual-parity.mjs --compare <dirA> <dirB> [--tolerance N]
+ *
+ * `--compare` fails on any differing pixel by default. `--tolerance N` allows a
+ * per-channel delta of up to N (reporting it as noise) and still fails on
+ * anything above: moving a texture between sheets of different sizes shifts
+ * WebGL sampling by an LSB on ~0.02 % of pixels even when every frame is right.
  */
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -29,6 +34,9 @@ for (let i = 0; i < argv.length; i++) {
   const v = argv[i + 1];
   args[argv[i].slice(2)] = v && !v.startsWith("--") ? v : "1";
 }
+
+/** Per-channel delta treated as sampling noise rather than a difference. */
+const TOLERANCE = Number(args.tolerance ?? 0);
 
 if (args.compare) {
   const a = path.resolve(args.compare);
@@ -396,6 +404,52 @@ function writePng(f, width, height, data) {
   fs.writeFileSync(f, c.toBuffer("image/png"));
 }
 
+/** Per-pixel diff of two equal-size images; differences are drawn magenta. */
+function diffPixels(A, B) {
+  const data = new Uint8ClampedArray(A.data.length);
+  const stats = { n: 0, over: 0, maxd: 0, x0: 1e9, y0: 1e9, x1: -1, y1: -1 };
+  for (let i = 0; i < A.data.length; i += 4) {
+    const dd = Math.max(
+      Math.abs(A.data[i] - B.data[i]),
+      Math.abs(A.data[i + 1] - B.data[i + 1]),
+      Math.abs(A.data[i + 2] - B.data[i + 2]),
+    );
+    if (dd === 0) {
+      const g = (A.data[i] + A.data[i + 1] + A.data[i + 2]) / 9;
+      data[i] = g;
+      data[i + 1] = g;
+      data[i + 2] = g;
+      data[i + 3] = 255;
+      continue;
+    }
+    stats.n++;
+    if (dd > TOLERANCE) stats.over++;
+    stats.maxd = Math.max(stats.maxd, dd);
+    const x = (i / 4) % A.width;
+    const y = Math.floor(i / 4 / A.width);
+    stats.x0 = Math.min(stats.x0, x);
+    stats.y0 = Math.min(stats.y0, y);
+    stats.x1 = Math.max(stats.x1, x);
+    stats.y1 = Math.max(stats.y1, y);
+    data[i] = 255;
+    data[i + 1] = 0;
+    data[i + 2] = 255;
+    data[i + 3] = 255;
+  }
+  return { stats, data };
+}
+
+function describeDiff(stats) {
+  if (stats.n === 0) return "identical";
+  const tolerance = stats.over
+    ? `${stats.over} above tolerance ${TOLERANCE}`
+    : `all within tolerance ${TOLERANCE}`;
+  return (
+    `${stats.n} px differ (max channel delta ${stats.maxd}, ${tolerance}, ` +
+    `bbox ${stats.x0},${stats.y0}-${stats.x1},${stats.y1})`
+  );
+}
+
 /** Pixel diff of same-named PNGs; writes `<name>.diff.png` next to B when they differ. */
 async function compareDirs(a, b) {
   let ok = true;
@@ -418,53 +472,11 @@ async function compareDirs(a, b) {
         ok = false;
         continue;
       }
-      const diff = { data: new Uint8ClampedArray(A.data.length) };
-      let n = 0;
-      let maxd = 0;
-      let x0 = 1e9,
-        y0 = 1e9,
-        x1 = -1,
-        y1 = -1;
-      for (let i = 0; i < A.data.length; i += 4) {
-        const dd = Math.max(
-          Math.abs(A.data[i] - B.data[i]),
-          Math.abs(A.data[i + 1] - B.data[i + 1]),
-          Math.abs(A.data[i + 2] - B.data[i + 2]),
-        );
-        const p = i / 4;
-        if (dd > 0) {
-          n++;
-          maxd = Math.max(maxd, dd);
-          const x = p % A.width,
-            y = Math.floor(p / A.width);
-          x0 = Math.min(x0, x);
-          y0 = Math.min(y0, y);
-          x1 = Math.max(x1, x);
-          y1 = Math.max(y1, y);
-          diff.data[i] = 255;
-          diff.data[i + 1] = 0;
-          diff.data[i + 2] = 255;
-          diff.data[i + 3] = 255;
-        } else {
-          const g = (A.data[i] + A.data[i + 1] + A.data[i + 2]) / 9;
-          diff.data[i] = g;
-          diff.data[i + 1] = g;
-          diff.data[i + 2] = g;
-          diff.data[i + 3] = 255;
-        }
-      }
-      if (n) {
-        ok = false;
-        writePng(
-          fb.replace(/\.png$/, ".diff.png"),
-          A.width,
-          A.height,
-          diff.data,
-        );
-      }
-      console.log(
-        `${mode}/${f}: ${n ? `${n} px differ (max channel delta ${maxd}, bbox ${x0},${y0}-${x1},${y1})` : "identical"}`,
-      );
+      const { stats, data } = diffPixels(A, B);
+      if (stats.over) ok = false;
+      if (stats.n)
+        writePng(fb.replace(/\.png$/, ".diff.png"), A.width, A.height, data);
+      console.log(`${mode}/${f}: ${describeDiff(stats)}`);
     }
   }
   return ok;

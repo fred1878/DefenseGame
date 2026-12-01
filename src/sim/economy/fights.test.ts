@@ -14,9 +14,12 @@ import {
   nightFor,
   savePressure,
   summarizeFights,
+  sweepKnob,
   WEIGHT_GRID,
 } from "./fights";
-import { DEFAULT_POWER_MODEL, nightPressure } from "./power";
+import { createEmptyGear } from "../../gear/saveGear";
+import { emptyAbilities } from "../../talents/talentLogic";
+import { DEFAULT_POWER_MODEL, nightPressure, playerPower } from "./power";
 import { defaultRawData, loadSimData } from "./simData";
 
 const data = loadSimData(defaultRawData());
@@ -80,8 +83,18 @@ describe("fights", () => {
     expect(s.byNight.map((c) => c.night)).toEqual([1, 2]);
     expect(s.byStrategy.map((c) => c.strategy)).toEqual(["a", "b"]);
     expect(s.byNightStrategy).toHaveLength(3);
+    // Residuals are predicted minus real, so they read as a signed bias.
+    expect(s.overall.real).toBeCloseTo(2 / 3);
+    expect(s.overall.residual).toBeCloseTo((0.9 + 0.2 + 0) / 3 - 2 / 3);
+    expect(s.byNight[0]!.real).toBeCloseTo(0.5);
+    expect(s.byNight[0]!.residual).toBeCloseTo(0.55 - 0.5);
+    expect(s.byNight[1]!.residual).toBeCloseTo(-1);
     const md = fightSummaryMarkdown(s);
-    expect(md).toContain("| 1 | a | 1 | 90% | 100% |");
+    // 90% predicted where the fight was won: the model was 10 points shy.
+    expect(md).toContain("| 1 | a | 1 | 90% | 100% | -10 pts |");
+    expect(md).toContain("| Night | Fights | Predicted | Real | Residual |");
+    expect(md).toContain("| Strategy | Fights | Predicted | Real | Residual |");
+    expect(md).toContain("Residuals (predicted minus real):");
     expect(fightSummaryMarkdown(summarizeFights([]))).toContain("real –");
   });
 
@@ -92,6 +105,49 @@ describe("fights", () => {
     expect(c.wallWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.wallWeight);
     // The fit can drop a ratio entirely (no 0.1 floor on the wall).
     expect(WEIGHT_GRID).toContain(0);
+  });
+
+  it("sweeps one knob with every other knob pinned", () => {
+    const save = createNewSave();
+    const base = fightSample(data, save);
+    // A frost bar has real control uptime, so the crowd-control term moves
+    // the prediction (the starting bar has none).
+    const power = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      emptyAbilities(),
+      ["frost_nova", "deep_freeze", "cone_of_cold", "blizzard"],
+    );
+    const truth = { ...DEFAULT_POWER_MODEL, crowdControl: 0 };
+    const samples: FitSample[] = [1, 5, 10, 15, 20].map((night) => {
+      const def = nightFor(data, night);
+      return {
+        ...base,
+        power,
+        night: def,
+        won: nightPressure(power, def, base.wallHpMax, truth).winChance > 0.5,
+      };
+    });
+    const rows = sweepKnob(
+      samples,
+      DEFAULT_POWER_MODEL,
+      "crowdControl",
+      [0, 0.3, 1],
+    );
+    expect(rows.map((r) => r.value)).toEqual([0, 0.3, 1]);
+    expect(rows[0]!.fights).toBe(5);
+    // The first value is the baseline the deltas are measured from.
+    expect(rows[0]!.deltaLogLoss).toBe(0);
+    expect(rows[0]!.real).toBeCloseTo(
+      samples.filter((s) => s.won).length / samples.length,
+    );
+    // Pricing control can only raise a build's defence ratio.
+    for (let i = 1; i < rows.length; i++) {
+      expect(rows[i]!.predicted).toBeGreaterThan(rows[i - 1]!.predicted);
+      expect(rows[i]!.fights).toBe(rows[0]!.fights);
+    }
   });
 
   it("fits the three ratios independently", () => {

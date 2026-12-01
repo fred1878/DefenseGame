@@ -37,11 +37,13 @@ import {
 } from "./simData";
 import {
   defaultSimOptions,
+  KAIROS_SWEEP_IDS,
+  ORDER_SWEEP_IDS,
   simulateMany,
   STRATEGY_IDS,
+  type AnyStrategyId,
   type RunResult,
   type SimOptions,
-  type StrategyId,
   type WinModel,
 } from "./simulate";
 
@@ -51,7 +53,9 @@ npm run sim:economy -- [options]
 
   --runs N             campaigns per strategy (default 1000)
   --seed N             first seed; run i uses seed+i (default 1)
-  --strategy S         all | ${STRATEGY_IDS.join(" | ")} (default all)
+  --strategy S         all | kairos-sweep | order-sweep | ${STRATEGY_IDS.join(" | ")}
+                       (default all; kairos-sweep and order-sweep run the
+                       opt-in sweep variants)
   --win-model M        power (default) | fixed
   --win-rate P         win chance per night for --win-model fixed (default 0.85)
   --nights N           nights to win (default: every night in waves.json)
@@ -84,7 +88,7 @@ npm run sim:economy -- [options]
 export type CliOptions = {
   runs: number;
   seed: number;
-  strategies: StrategyId[];
+  strategies: AnyStrategyId[];
   winModel: WinModel;
   winRate: number;
   nights: number | null;
@@ -144,6 +148,24 @@ function loadModelFile(file: string | undefined): PowerModel {
   return { ...DEFAULT_POWER_MODEL, ...(raw.model ?? raw) };
 }
 
+/** Every strategy name `--strategy` accepts: `all`, the sweeps and their ids. */
+const STRATEGY_NAMES = new Set<string>([
+  "all",
+  "kairos-sweep",
+  "order-sweep",
+  ...STRATEGY_IDS,
+  ...KAIROS_SWEEP_IDS,
+  ...ORDER_SWEEP_IDS,
+]);
+
+/** The strategies one `--strategy` value expands to. */
+function strategiesFor(strategy: string): AnyStrategyId[] {
+  if (strategy === "kairos-sweep") return [...KAIROS_SWEEP_IDS];
+  if (strategy === "order-sweep") return [...ORDER_SWEEP_IDS];
+  if (strategy === "all") return [...STRATEGY_IDS];
+  return [strategy as AnyStrategyId];
+}
+
 export function parseCliArgs(argv: readonly string[]): CliOptions {
   const { values } = parseArgs({
     args: [...argv],
@@ -182,7 +204,7 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
     },
   });
   const strategy = values.strategy ?? "all";
-  if (strategy !== "all" && !STRATEGY_IDS.includes(strategy as StrategyId)) {
+  if (!STRATEGY_NAMES.has(strategy)) {
     throw new Error(`Unknown --strategy "${strategy}"`);
   }
   const winModel = values["win-model"] ?? "power";
@@ -195,8 +217,7 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
   return {
     runs: Math.max(1, Math.floor(positive("runs", values.runs, 1000))),
     seed: Math.floor(positive("seed", values.seed, 1)),
-    strategies:
-      strategy === "all" ? [...STRATEGY_IDS] : [strategy as StrategyId],
+    strategies: strategiesFor(strategy),
     winModel,
     winRate,
     nights: values.nights
@@ -258,7 +279,7 @@ export function parseCliArgs(argv: readonly string[]): CliOptions {
 
 export type SimOutput = {
   summaries: StrategySummary[];
-  runsByStrategy: Map<StrategyId, RunResult[]>;
+  runsByStrategy: Map<AnyStrategyId, RunResult[]>;
   meta: ReportMeta;
   /** Fixed-seed headline numbers a band file keeps. */
   bands: BandsFile;
@@ -311,14 +332,14 @@ function prepareSim(opts: CliOptions): PreparedSim {
 function buildOutput(
   opts: CliOptions,
   prepared: PreparedSim,
-  runsByStrategy: Map<StrategyId, RunResult[]>,
+  runsByStrategy: Map<AnyStrategyId, RunResult[]>,
   now: Date,
 ): SimOutput {
   const { data, nights } = prepared;
   const summaries: StrategySummary[] = [];
   // Re-key by requested order: a worker queue hands results back in completion
   // order, and the reports must not depend on which strategy finished first.
-  const ordered = new Map<StrategyId, RunResult[]>();
+  const ordered = new Map<AnyStrategyId, RunResult[]>();
   for (const strategy of opts.strategies) {
     const runs = runsByStrategy.get(strategy);
     if (!runs) throw new Error(`no runs for strategy "${strategy}"`);
@@ -363,7 +384,7 @@ function buildOutput(
 /** Run every requested strategy in this thread and build all report files. */
 export function runSimulation(opts: CliOptions, now = new Date()): SimOutput {
   const prepared = prepareSim(opts);
-  const runsByStrategy = new Map<StrategyId, RunResult[]>();
+  const runsByStrategy = new Map<AnyStrategyId, RunResult[]>();
   for (const strategy of opts.strategies) {
     runsByStrategy.set(
       strategy,

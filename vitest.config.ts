@@ -81,7 +81,8 @@ export default defineConfig({
     ],
     coverage: {
       provider: "v8",
-      reporter: ["text", "json-summary", "html"],
+      // `json` feeds scripts/coverage-gaps.mjs (uncovered branches per file).
+      reporter: ["text", "json-summary", "json", "html"],
       include: ["src/**/*.ts"],
       exclude: [
         "src/**/*.test.ts",
@@ -93,11 +94,9 @@ export default defineConfig({
         "src/scenes/defense/DefenseSceneE2ECombat.ts",
         "src/scenes/defense/DefenseSceneE2EHud.ts",
         "src/scenes/defense/DefenseSceneE2EObstacles.ts",
-        "src/appUpdate/apkInstallerPlugin.ts",
-        "src/appUpdate/runCheckForUpdate.ts",
       ],
       // Scene files are covered by the real-Phaser `scenes` project; the ones
-      // above are production entries, E2E-only adapters and Capacitor stubs.
+      // above are production entries and E2E-only adapters.
       // Floors only ratchet up: add tests, never lower them.
       // Temporary drop (Nov 2026, approved by Peter) after the talent rework left
       // talent / defense spell code under-tested; functions are back at 97.5, and
@@ -107,6 +106,40 @@ export default defineConfig({
         functions: 97.5,
         branches: 92,
         statements: 97,
+        // The global number is an average: a save or economy module can be far
+        // weaker than it and still leave the total above the floor. These hold
+        // the paths where a wrong branch costs a player their save or gold at
+        // their own measured level (1 Dec 2026).
+        "src/core/save/**": {
+          lines: 99,
+          functions: 98,
+          branches: 93,
+          statements: 98,
+        },
+        "src/core/economyPolicy.ts": {
+          lines: 99,
+          functions: 99,
+          branches: 85,
+          statements: 85,
+        },
+        "src/combat/rules/**": {
+          lines: 97.5,
+          functions: 96.5,
+          branches: 95,
+          statements: 97,
+        },
+        "src/gear/**": {
+          lines: 97,
+          functions: 97,
+          branches: 92,
+          statements: 96,
+        },
+        "src/core/data/DataStore.ts": {
+          lines: 96,
+          functions: 88,
+          branches: 85,
+          statements: 94,
+        },
       },
     },
   },

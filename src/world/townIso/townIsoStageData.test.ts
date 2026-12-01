@@ -6,16 +6,35 @@ import {
   TOWN_ISO_STAGES,
 } from "./townIsoStageData";
 
-type Atlas = { textures: { frames: { filename: string }[] }[] };
+type Atlas = {
+  textures: {
+    frames: { filename: string; frame: { w: number; h: number } }[];
+  }[];
+};
 
-function atlasFrames(file: string): Set<string> {
+type Frame = { w: number; h: number };
+
+function atlasFrames(file: string): Map<string, Frame> {
   const json = JSON.parse(
     readFileSync(
       new URL(`../../../public/assets/town/iso/${file}`, import.meta.url),
       "utf8",
     ),
   ) as Atlas;
-  return new Set(json.textures.flatMap((t) => t.frames.map((f) => f.filename)));
+  return new Map(
+    json.textures.flatMap((t) =>
+      t.frames.map((f) => [f.filename, f.frame] as const),
+    ),
+  );
+}
+
+/** The frame exists in the atlas, at the size TOWN_ISO_SPRITES claims. */
+function expectPacked(atlas: Map<string, Frame>, key: string) {
+  const frame = atlas.get(key);
+  expect(frame, key).toBeDefined();
+  const sprite = TOWN_ISO_SPRITES[key];
+  expect(sprite, key).toBeDefined();
+  expect([frame?.w, frame?.h], key).toEqual([sprite?.[2], sprite?.[3]]);
 }
 
 describe("isometric town stage data", () => {
@@ -31,22 +50,68 @@ describe("isometric town stage data", () => {
     );
   });
 
-  it("every scenery sprite is packed in the dim atlas with pivot data", () => {
+  it("every scenery sprite is packed in the dim atlas at its sprite size", () => {
     for (const stage of TOWN_ISO_STAGES) {
       for (const [key] of stage.scenery) {
-        expect(dim.has(key), key).toBe(true);
-        expect(TOWN_ISO_SPRITES[key], key).toBeDefined();
+        expectPacked(dim, key);
       }
     }
   });
 
-  it("every building has three tiers packed in the lit atlas", () => {
+  it("keeps every sprite pivot on its frame and faithful to the sprite spec", () => {
+    const spec = (
+      JSON.parse(
+        readFileSync(
+          new URL("../../../scripts/town-iso/sprites.json", import.meta.url),
+          "utf8",
+        ),
+      ) as {
+        sprites: Record<
+          string,
+          { ax: number; ay: number; w: number; h: number }
+        >;
+      }
+    ).sprites;
+    const problems: string[] = [];
+    for (const [key, [ax, ay, w, h]] of Object.entries(TOWN_ISO_SPRITES)) {
+      const s = spec[key];
+      if (!s) {
+        problems.push(`${key}: missing from scripts/town-iso/sprites.json`);
+        continue;
+      }
+      if (ax < 0 || ax > w) {
+        problems.push(`${key}: pivot x ${ax} outside frame width ${w}`);
+      }
+      if (ay < 0 || ay > h) {
+        problems.push(`${key}: pivot y ${ay} outside frame height ${h}`);
+      }
+      if (s.ax !== ax || s.ay !== ay || s.w !== w || s.h !== h) {
+        problems.push(
+          `${key}: pivot/frame ${ax},${ay} ${w}x${h} differs from spec ${s.ax},${s.ay} ${s.w}x${s.h}`,
+        );
+      }
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it("every sprite entry is used by a building tier or a stage scenery row", () => {
+    const used = new Set<string>();
+    for (const tiers of Object.values(TOWN_ISO_BUILDING_TIERS)) {
+      for (const tier of tiers) used.add(tier.key);
+    }
+    for (const stage of TOWN_ISO_STAGES) {
+      for (const [key] of stage.scenery) used.add(key);
+    }
+    const unused = Object.keys(TOWN_ISO_SPRITES).filter((k) => !used.has(k));
+    expect(unused).toEqual([]);
+  });
+
+  it("every building has three tiers packed in the lit atlas at its sprite size", () => {
     expect(Object.keys(TOWN_ISO_BUILDING_TIERS)).toHaveLength(10);
     for (const [id, tiers] of Object.entries(TOWN_ISO_BUILDING_TIERS)) {
       expect(tiers, id).toHaveLength(3);
       for (const t of tiers) {
-        expect(lit.has(t.key), t.key).toBe(true);
-        expect(TOWN_ISO_SPRITES[t.key], t.key).toBeDefined();
+        expectPacked(lit, t.key);
       }
     }
   });

@@ -14,6 +14,7 @@ import { RosterPanelBase, type RosterChallengeRow } from "./rosterPanelBase";
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 import {
   buildWavePlannerPanelUi,
+  fitPlannerValue,
   type NumField,
   type PlannerRow,
 } from "../wavePlanner/WavePlannerPanelBuild";
@@ -59,6 +60,10 @@ export class WavePlannerPanel extends RosterPanelBase {
       {
         onBumpField: (enemyId, field, delta) =>
           this.bumpField(enemyId, field, delta),
+        onGroupLayoutChanged: () => {
+          scroll.applyScroll(scroll.scrollY);
+          this.refreshSelection();
+        },
         wireListViewport: (listViewport) =>
           scroll.wireListViewportDrag(listViewport),
         onStartPressed: () => {
@@ -132,8 +137,11 @@ export class WavePlannerPanel extends RosterPanelBase {
     const row = this.rows.find((r) => r.enemyId === enemyId);
     if (row) {
       row.values.count.setText(`${this.counts.get(enemyId)}`);
+      fitPlannerValue(row.values.count);
       row.values.atMs.setText(`${this.atMs.get(enemyId)}`);
+      fitPlannerValue(row.values.atMs);
       row.values.intervalMs.setText(`${this.intervalMs.get(enemyId)}`);
+      fitPlannerValue(row.values.intervalMs);
     }
     this.refreshChallengeRating();
   }
@@ -156,6 +164,10 @@ export class WavePlannerPanel extends RosterPanelBase {
       for (const key of ["count", "atMs", "intervalMs"] as const) {
         row.minus[key].setAlpha(alpha);
         row.plus[key].setAlpha(alpha);
+        row.minusArt[key]?.setAlpha(alpha);
+        row.plusArt[key]?.setAlpha(alpha);
+        row.minusGlyph[key]?.setAlpha(alpha);
+        row.plusGlyph[key]?.setAlpha(alpha);
         row.values[key].setAlpha(alpha);
       }
     }

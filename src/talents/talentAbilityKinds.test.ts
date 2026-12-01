@@ -67,28 +67,6 @@ const SAMPLES: TalentAbility[] = [
   { kind: "critDamageAtLowHp", maxPct: 100 },
   { kind: "doubleCrit", bonusPct: 30 },
   { kind: "fateRoll", wardMs: 1000 },
-  { kind: "risenZombie", count: 1 },
-  { kind: "risenWraith", count: 1, lifeStealPct: 5 },
-  {
-    kind: "zombieRevive",
-    kills: 50,
-    allyKillsCount: 2,
-    reductionPerRank: 5,
-  },
-  { kind: "allyOnHitSlow", slowPct: 40, ms: 2000, windowMs: 5000 },
-  { kind: "spellVampOnAllyHit", pct: 5, ms: 2000 },
-  { kind: "summonMaxHp", hp: 6 },
-  { kind: "chorusSpeed", pctPerAlly: 4 },
-  { kind: "frostShadowRider", pct: 50 },
-  { kind: "gravePact", healPct: 20, ms: 4000, damageTakenMult: 0.5 },
-  {
-    kind: "deathlessShadowform",
-    durationMs: 50000,
-    spellDamagePct: 20,
-    shadowDamagePct: 100,
-    boltPowerPct: 100,
-  },
-  { kind: "allyDamageHeal", healPct: 30 },
 ];
 
 /** Catalog with one node per ability (maxRank 2, all in station I). */
@@ -293,23 +271,6 @@ describe("talentAbilities (every kind)", () => {
       critDamageAtLowHp: { maxPct: 100 },
       doubleCrit: { bonusPct: 30 },
       fateRoll: { wardMs: 1000 },
-      zombies: 1,
-      wraiths: 1,
-      wraithLifeStealPct: 5,
-      zombieRevive: { kills: 50, allyKillsCount: 2, reductionPerRank: 5 },
-      allyOnHitSlow: { slowPct: 40, ms: 2000, windowMs: 5000 },
-      allySpellVamp: { pct: 5, ms: 2000 },
-      summonMaxHp: 6,
-      chorusSpeed: { pctPerAlly: 4 },
-      frostShadowRiderPct: 50,
-      gravePact: { healPct: 20, ms: 4000, damageTakenMult: 0.5 },
-      deathlessShadowform: {
-        durationMs: 50000,
-        spellDamagePct: 20,
-        shadowDamagePct: 100,
-        boltPowerPct: 100,
-      },
-      allyDamageHealPct: 30,
     });
   });
 

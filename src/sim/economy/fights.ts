@@ -64,6 +64,10 @@ export type FightCell = {
   wins: number;
   /** Mean predicted win chance. */
   predicted: number;
+  /** Observed win rate. */
+  real: number;
+  /** Predicted − real, in win-chance units (positive = the model was too kind). */
+  residual: number;
 };
 
 const EPS = 1e-3;
@@ -89,8 +93,17 @@ export function brierScore(rows: readonly FightOutcome[]): number {
 
 function cell(rows: readonly FightOutcome[]): FightCell {
   const wins = rows.filter((r) => r.won).length;
-  const predicted = rows.reduce((a, r) => a + r.predicted, 0) / rows.length;
-  return { fights: rows.length, wins, predicted };
+  const predicted = rows.length
+    ? rows.reduce((a, r) => a + r.predicted, 0) / rows.length
+    : 0;
+  const real = rows.length ? wins / rows.length : 0;
+  return {
+    fights: rows.length,
+    wins,
+    predicted,
+    real,
+    residual: predicted - real,
+  };
 }
 
 function groupBy<K extends string | number>(
@@ -128,7 +141,9 @@ export function summarizeFights(rows: readonly FightOutcome[]): FightSummary {
     fights: rows.length,
     logLoss: logLoss(rows),
     brier: brierScore(rows),
-    overall: rows.length ? cell(rows) : { fights: 0, wins: 0, predicted: 0 },
+    overall: rows.length
+      ? cell(rows)
+      : { fights: 0, wins: 0, predicted: 0, real: 0, residual: 0 },
     byNight: nights.map(([night, list]) => ({ night, ...cell(list) })),
     byStrategy: strategies.map(([strategy, list]) => ({
       strategy,
@@ -143,32 +158,42 @@ export function summarizeFights(rows: readonly FightOutcome[]): FightSummary {
 }
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+/** A residual in win-chance points, signed (positive = the model was too kind). */
+const pts = (x: number) => `${x >= 0 ? "+" : ""}${Math.round(x * 100)} pts`;
 
-/** Markdown tables for a summary (predicted / real per night and strategy). */
+/** Mean absolute residual of a group of cells, for the report's summary line. */
+function meanAbsResidual(cells: readonly FightCell[]): number {
+  if (!cells.length) return 0;
+  return cells.reduce((a, c) => a + Math.abs(c.residual), 0) / cells.length;
+}
+
+/** Markdown tables for a summary (predicted / real / residual per night and strategy). */
 export function fightSummaryMarkdown(s: FightSummary): string {
   const lines = [
-    `Fights: ${s.fights}. Predicted ${pct(s.overall.predicted)}, real ${s.overall.fights ? pct(s.overall.wins / s.overall.fights) : "–"}. Log loss ${s.logLoss.toFixed(3)}, Brier ${s.brier.toFixed(3)}.`,
+    `Fights: ${s.fights}. Predicted ${pct(s.overall.predicted)}, real ${s.overall.fights ? pct(s.overall.real) : "–"}. Log loss ${s.logLoss.toFixed(3)}, Brier ${s.brier.toFixed(3)}.`,
     "",
-    "| Night | Fights | Predicted | Real |",
-    "|---|---|---|---|",
+    "| Night | Fights | Predicted | Real | Residual |",
+    "|---|---|---|---|---|",
     ...s.byNight.map(
       (c) =>
-        `| ${c.night} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.wins / c.fights)} |`,
+        `| ${c.night} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.real)} | ${pts(c.residual)} |`,
     ),
     "",
-    "| Strategy | Fights | Predicted | Real |",
-    "|---|---|---|---|",
+    "| Strategy | Fights | Predicted | Real | Residual |",
+    "|---|---|---|---|---|",
     ...s.byStrategy.map(
       (c) =>
-        `| ${c.strategy} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.wins / c.fights)} |`,
+        `| ${c.strategy} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.real)} | ${pts(c.residual)} |`,
     ),
     "",
-    "| Night | Strategy | Fights | Predicted | Real |",
-    "|---|---|---|---|---|",
+    "| Night | Strategy | Fights | Predicted | Real | Residual |",
+    "|---|---|---|---|---|---|",
     ...s.byNightStrategy.map(
       (c) =>
-        `| ${c.night} | ${c.strategy} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.wins / c.fights)} |`,
+        `| ${c.night} | ${c.strategy} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.real)} | ${pts(c.residual)} |`,
     ),
+    "",
+    `Residuals (predicted minus real): ${pts(s.overall.residual)} overall, mean absolute ${pts(meanAbsResidual(s.byNight))} per night and ${pts(meanAbsResidual(s.byStrategy))} per strategy.`,
   ];
   return `${lines.join("\n")}\n`;
 }
@@ -215,12 +240,17 @@ export function modelLogLoss(
   );
 }
 
-type NumericKnob = Exclude<
+export type NumericKnob = Exclude<
   keyof PowerModel,
   "offenceWeight" | "defenceWeight" | "wallWeight"
 >;
 
-/** Values tried per knob by `fitPowerModel` (weights are searched as a simplex). */
+/**
+ * Values tried per knob by `fitPowerModel` (weights are searched as a
+ * simplex). `rangedThreat` is signed: the fit can decide that a night's
+ * ranged share makes it harder (reach shoots over the wall) or easier
+ * (ranged bodies are cheaper to answer than the line they replace).
+ */
 export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   steepness: [1, 1.5, 2, 3, 4, 5, 6, 8],
   crowdAreaWu2: [5000, 10000, 20000, 40000, 80000, 160000, 320000, 640000],
@@ -234,6 +264,7 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   lifestealUptime: [0, 0.25, 0.5, 1],
   crowdControl: [0, 0.3, 0.6, 1],
   graceSec: [10, 20, 30, 45],
+  rangedThreat: [-1, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1, 1.5, 2],
 };
 
 /**
@@ -278,7 +309,35 @@ export type FitResult = {
   startLogLoss: number;
   /** Fitted log-odds contribution of each ratio (see `logitCoefficients`). */
   coefficients: Record<WeightKnob, number>;
+  /**
+   * Knobs the search left on the edge of their grid, as `name=value`. Their
+   * best value may lie outside the range searched, so read them as "at least
+   * this" rather than as estimates (the 29 Nov 2026 refit ended several here).
+   */
+  atBound: string[];
 };
+
+/** Knobs left on the minimum or maximum of their search grid. */
+function knobsAtBound(
+  model: PowerModel,
+  grid: Partial<Record<NumericKnob, number[]>>,
+): string[] {
+  const out: string[] = [];
+  for (const [knob, values] of Object.entries(grid) as Array<
+    [NumericKnob, number[]]
+  >) {
+    const value = model[knob];
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    if (value === lo || value === hi) out.push(`${knob}=${value}`);
+  }
+  for (const knob of WEIGHT_KNOBS) {
+    if (model[knob] === 0 || model[knob] === Math.max(...WEIGHT_GRID)) {
+      out.push(`${knob}=${model[knob]}`);
+    }
+  }
+  return out;
+}
 
 /**
  * Coordinate descent on the model's knobs (each over its `grid` values,
@@ -329,5 +388,62 @@ export function fitPowerModel(
     logLoss: best,
     startLogLoss,
     coefficients: logitCoefficients(model),
+    atBound: knobsAtBound(model, grid),
   };
+}
+
+/** One value of a single-knob sweep, with every other knob held at `model`. */
+export type KnobSweepRow = {
+  value: number;
+  fights: number;
+  /** Mean log loss at this value (lower is better). */
+  logLoss: number;
+  /** Log loss minus the first value's (positive = worse). */
+  deltaLogLoss: number;
+  /** Mean predicted win chance. */
+  predicted: number;
+  /** Observed win rate. */
+  real: number;
+};
+
+/**
+ * Log loss of one knob's candidate values while every other knob stays where
+ * the model put it. A coefficient read from the full coordinate-descent fit
+ * can sit on the edge of its grid because the search started there, not
+ * because the sample prefers it (`atBound` cannot tell those apart), so the
+ * isolation check sweeps the knob alone, on the same fights, and the caller
+ * reads the curve rather than the single fitted point.
+ */
+export function sweepKnob(
+  samples: readonly FitSample[],
+  model: PowerModel,
+  knob: NumericKnob,
+  values: readonly number[],
+): KnobSweepRow[] {
+  const out: KnobSweepRow[] = [];
+  let baseline: number | null = null;
+  for (const value of values) {
+    const m = { ...model, [knob]: value };
+    const rows: FightOutcome[] = samples.map((s) => ({
+      night: s.night.night,
+      strategy: "",
+      tier: "",
+      won: s.won,
+      predicted: nightPressure(s.power, s.night, s.wallHpMax, m, s.boost)
+        .winChance,
+    }));
+    const loss = logLoss(rows);
+    baseline ??= loss;
+    out.push({
+      value,
+      fights: rows.length,
+      logLoss: loss,
+      deltaLogLoss: loss - baseline,
+      predicted: rows.length
+        ? rows.reduce((a, r) => a + r.predicted, 0) / rows.length
+        : 0,
+      real: rows.length ? rows.filter((r) => r.won).length / rows.length : 0,
+    });
+  }
+  return out;
 }

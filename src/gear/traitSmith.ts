@@ -1,11 +1,13 @@
 /**
  * Traitwright rules: learn a trait by salvaging an item that carries it, then
- * imprint a learned trait onto another item for gold.
+ * imprint a learned trait onto another bag item for gold.
  *
  * Both operations keep the item as the single source of truth: a learned trait
  * lives in `save.learnedTraits`, an imprinted one is appended to
  * `ItemInstance.traits` and resolves through the normal trait modifier path.
- * Nothing here rolls dice — the Traitwright only moves traits the player found.
+ * Only traits with a runtime effect can be taught or imprinted — Ancient and
+ * Bound only scale rolls at generation, so they are refused instead of taking
+ * the player's gold for nothing.
  */
 import type { SaveGame } from "../core/save/saveTypes";
 import type {
@@ -14,14 +16,14 @@ import type {
   ItemTraitDef,
   RarityId,
 } from "./gearTypes";
-import { RARITY_IDS } from "./gearTypes";
-import { canAddTrait } from "./traits";
+import { canAddTrait, rarityRank } from "./traits";
 
 /**
  * Traits an item of each rarity can hold. Common gear has no room, so the
- * Traitwright never touches it; epic gear can carry three.
+ * Traitwright never touches it; epic gear can carry three. Authored legendaries
+ * are fixed uniques and never accept an imprint.
  */
-export const TRAIT_SLOTS: Readonly<Record<RarityId, number>> = {
+const TRAIT_SLOTS: Readonly<Record<RarityId, number>> = {
   common: 0,
   magic: 1,
   rare: 2,
@@ -30,14 +32,18 @@ export const TRAIT_SLOTS: Readonly<Record<RarityId, number>> = {
 };
 
 export function traitSlots(rarity: RarityId): number {
-  return TRAIT_SLOTS[rarity] ?? 0;
+  return TRAIT_SLOTS[rarity];
 }
 
-function rarityRank(rarity: RarityId): number {
-  return RARITY_IDS.indexOf(rarity);
+/** True when a trait does something after the roll: stats or a mechanic. */
+export function traitHasRuntimeEffect(trait: ItemTraitDef): boolean {
+  return (
+    (trait.effects.modifiers?.length ?? 0) > 0 ||
+    (trait.effects.mechanics?.length ?? 0) > 0
+  );
 }
 
-/** Traits the item carries as definitions, in rolled order. */
+/** Traits the item carries as definitions, in save order. */
 export function itemTraits(
   catalog: GearCatalog,
   item: ItemInstance,
@@ -48,38 +54,40 @@ export function itemTraits(
 }
 
 /**
- * Traits this item can teach when salvaged: authored `learnable` and not in
- * `learned` yet. Salvaging an item with none of these is not offered.
+ * The trait this item teaches when salvaged, if any: learnable, does something
+ * after the roll, and not known yet.
  */
-export function salvageLessons(
+export function salvageLesson(
   catalog: GearCatalog,
   item: ItemInstance,
   learned: readonly string[],
-): ItemTraitDef[] {
+): ItemTraitDef | undefined {
   const known = new Set(learned);
-  return itemTraits(catalog, item).filter(
-    (trait) => trait.learnable && !known.has(trait.id),
+  return itemTraits(catalog, item).find(
+    (trait) =>
+      trait.learnable && traitHasRuntimeEffect(trait) && !known.has(trait.id),
   );
 }
 
 /** Gold the Traitwright charges to imprint `trait` onto an item of `itemLevel`. */
 export function imprintCost(trait: ItemTraitDef, itemLevel: number): number {
-  const raw = trait.pricePoints * (4 + Math.max(0, itemLevel));
-  return Math.max(5, Math.round(raw / 5) * 5);
+  return Math.round((trait.pricePoints * (4 + itemLevel)) / 5) * 5;
 }
 
 export type ImprintRefusal =
   | "unknown-trait"
   | "not-learned"
+  | "roll-time"
   | "no-slots"
   | "rarity"
   | "carried"
   | "conflict"
-  | "gold";
+  | "gold"
+  | "equipped";
 
 export type ImprintCheck =
-  | { ok: true; trait: ItemTraitDef; cost: number }
-  | { ok: false; reason: ImprintRefusal; trait?: ItemTraitDef; cost?: number };
+  | { ok: true; cost: number }
+  | { ok: false; reason: ImprintRefusal };
 
 /**
  * Whether `traitId` may be imprinted onto `item` right now, and for how much.
@@ -93,83 +101,71 @@ export function checkImprint(
 ): ImprintCheck {
   const trait = catalog.traits[traitId];
   if (!trait) return { ok: false, reason: "unknown-trait" };
-  const cost = imprintCost(trait, item.itemLevel);
-  if (!trait.learnable || !save.learnedTraits.includes(trait.id)) {
-    return { ok: false, reason: "not-learned", trait, cost };
+  if (!save.learnedTraits.includes(trait.id)) {
+    return { ok: false, reason: "not-learned" };
+  }
+  if (!trait.learnable || !traitHasRuntimeEffect(trait)) {
+    return { ok: false, reason: "roll-time" };
   }
   const existing = itemTraits(catalog, item);
   if (existing.some((t) => t.id === trait.id)) {
-    return { ok: false, reason: "carried", trait, cost };
+    return { ok: false, reason: "carried" };
   }
   if (existing.length >= traitSlots(item.rarity)) {
-    return { ok: false, reason: "no-slots", trait, cost };
+    return { ok: false, reason: "no-slots" };
   }
   if (rarityRank(item.rarity) < rarityRank(trait.minRarity)) {
-    return { ok: false, reason: "rarity", trait, cost };
+    return { ok: false, reason: "rarity" };
   }
   if (!canAddTrait(trait, existing)) {
-    return { ok: false, reason: "conflict", trait, cost };
+    return { ok: false, reason: "conflict" };
   }
-  if (save.gold < cost) return { ok: false, reason: "gold", trait, cost };
-  return { ok: true, trait, cost };
+  const cost = imprintCost(trait, item.itemLevel);
+  if (save.gold < cost) return { ok: false, reason: "gold" };
+  return { ok: true, cost };
 }
 
-/** Replace one item in the save without touching anything else. */
-function withItem(
-  save: SaveGame,
-  uid: number,
-  change: (item: ItemInstance) => ItemInstance,
-): { save: SaveGame; item: ItemInstance } | null {
-  const item = save.gear.items.find((i) => i.uid === uid);
-  if (!item) return null;
-  const next = change(item);
-  return {
-    save: {
-      ...save,
-      gear: {
-        ...save.gear,
-        items: save.gear.items.map((i) => (i.uid === uid ? next : i)),
-      },
-    },
-    item: next,
-  };
+function isEquipped(save: SaveGame, uid: number): boolean {
+  return Object.values(save.gear.equipped).includes(uid);
 }
 
-/** Imprint a learned trait onto an item and charge for it, or null when refused. */
+/** Imprint a learned trait onto a bag item and charge for it, or null when refused. */
 export function imprintTrait(
   catalog: GearCatalog,
   save: SaveGame,
   uid: number,
   traitId: string,
 ): SaveGame | null {
+  if (isEquipped(save, uid)) return null;
   const item = save.gear.items.find((i) => i.uid === uid);
   if (!item) return null;
   const check = checkImprint(catalog, save, item, traitId);
   if (!check.ok) return null;
-  const paid = withItem(
-    { ...save, gold: save.gold - check.cost },
-    uid,
-    (it) => ({
-      ...it,
-      traits: [...(it.traits ?? []), check.trait.id],
-    }),
-  );
-  return paid?.save ?? null;
+  return {
+    ...save,
+    gold: save.gold - check.cost,
+    gear: {
+      ...save.gear,
+      items: save.gear.items.map((i) =>
+        i.uid === uid ? { ...i, traits: [...(i.traits ?? []), traitId] } : i,
+      ),
+    },
+  };
 }
 
 /**
- * Destroy a bag item to learn one of its traits. Equipped gear cannot be
- * salvaged (it is not in the bag), so a mis-tap can never disarm the hero.
+ * Destroy a bag item to learn one of its traits. Equipped gear is refused as
+ * well as hidden, so no caller can disarm the hero through salvage.
  */
 export function salvageTrait(
   catalog: GearCatalog,
   save: SaveGame,
   uid: number,
 ): { save: SaveGame; learned: ItemTraitDef } | null {
-  if (Object.values(save.gear.equipped).includes(uid)) return null;
+  if (isEquipped(save, uid)) return null;
   const item = save.gear.items.find((i) => i.uid === uid);
   if (!item) return null;
-  const [lesson] = salvageLessons(catalog, item, save.learnedTraits);
+  const lesson = salvageLesson(catalog, item, save.learnedTraits);
   if (!lesson) return null;
   return {
     save: {

@@ -1,0 +1,126 @@
+{
+  "budget": 20,
+  "note": "Functions at or above `budget`, per file. Only shrinks: refresh with `node scripts/check-complexity.mjs --update-baseline` after a refactor.",
+  "files": {
+    "e2e/golden-path.spec.ts": {
+      "count": 1,
+      "max": 22
+    },
+    "e2e/win-model.spec.ts": {
+      "count": 1,
+      "max": 20
+    },
+    "scripts/check-architecture.mjs": {
+      "count": 2,
+      "max": 22
+    },
+    "scripts/perf/renderProbe.js": {
+      "count": 1,
+      "max": 21
+    },
+    "src/ai/behaviors/meleeChaser.ts": {
+      "count": 1,
+      "max": 20
+    },
+    "src/ai/behaviors/retreatPathing.ts": {
+      "count": 1,
+      "max": 20
+    },
+    "src/combat/fx/EnemyIceStunFx.ts": {
+      "count": 1,
+      "max": 24
+    },
+    "src/combat/rules/DamageSystem.ts": {
+      "count": 1,
+      "max": 24
+    },
+    "src/combat/rules/SpellCastController.ts": {
+      "count": 1,
+      "max": 21
+    },
+    "src/combat/rules/SpellEffects.ts": {
+      "count": 1,
+      "max": 21
+    },
+    "src/core/data/normalizeItems.ts": {
+      "count": 2,
+      "max": 21
+    },
+    "src/entities/enemyRanged/rangedHybridCombat.ts": {
+      "count": 1,
+      "max": 22
+    },
+    "src/gear/gearMechanics.ts": {
+      "count": 2,
+      "max": 24
+    },
+    "src/gear/itemInfo.ts": {
+      "count": 1,
+      "max": 21
+    },
+    "src/gear/itemStats.ts": {
+      "count": 1,
+      "max": 24
+    },
+    "src/gear/saveGear.ts": {
+      "count": 1,
+      "max": 22
+    },
+    "src/scenes/defense/DefenseBreachKinds.scene.test.ts": {
+      "count": 1,
+      "max": 20
+    },
+    "src/scenes/defense/DefenseConsumables.ts": {
+      "count": 1,
+      "max": 22
+    },
+    "src/scenes/defense/DefenseEnemyTick.ts": {
+      "count": 1,
+      "max": 24
+    },
+    "src/scenes/defense/talentWeaponHits.ts": {
+      "count": 1,
+      "max": 24
+    },
+    "src/sim/economy/fights.ts": {
+      "count": 1,
+      "max": 21
+    },
+    "src/sim/economy/power.ts": {
+      "count": 1,
+      "max": 23
+    },
+    "src/sim/economy/simulate.ts": {
+      "count": 1,
+      "max": 21
+    },
+    "src/sim/economy/stages.ts": {
+      "count": 1,
+      "max": 22
+    },
+    "src/talents/talentLogic.ts": {
+      "count": 2,
+      "max": 21
+    },
+    "src/test/scene/phaserHarness.ts": {
+      "count": 1,
+      "max": 20
+    },
+    "src/ui/hud/plateBitmapFont.ts": {
+      "count": 1,
+      "max": 20
+    },
+    "src/ui/panels/NightLootSummaryPanel.ts": {
+      "count": 2,
+      "max": 24
+    },
+    "src/ui/talentPanel/attunementBox.ts": {
+      "count": 1,
+      "max": 24
+    },
+    "src/ui/touch/touchButtonFactories.ts": {
+      "count": 1,
+      "max": 24
+    }
+  }
+}

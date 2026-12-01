@@ -8,12 +8,7 @@ import {
   type SpellId,
 } from "../../content/spells";
 import { spellCastMs } from "../../content/spellTargeting";
-import {
-  applyGearLoadout,
-  gearDamageTypeMult,
-  gearSpellDamageMult,
-  gearWeaponDamageType,
-} from "../../gear/gearRuntime";
+import { applyGearLoadout, gearSpellDamageMult } from "../../gear/gearRuntime";
 import type {
   ActiveAbilityDef,
   GearCatalog,
@@ -117,23 +112,34 @@ export type PowerModel = {
    * the wall (Stonebound Plate: +damage near the wall).
    */
   nearWallShare: number;
+  /**
+   * Premium on the share of a night's player damage that comes from ranged
+   * bodies (`NightComposition.rangedDamageShare`). Melee bodies have to walk
+   * to the wall and can be body-blocked or kited; ranged ones shoot over it,
+   * so at 1 a night that is half ranged damage hits 1.5× as hard as its bare
+   * total says, and at −0.5 ranged damage is discounted (the bowler is cheap
+   * to answer). Signed on purpose: the fit decides which way the mix runs.
+   */
+  rangedThreat: number;
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
-  // Refit 29 Nov 2026 on 1134 fixed-step fights (27 strategies, nights 7–20,
-  // p10/p50/p90; train nights 13–20, held out 7–12): docs/ECONOMY_SIM.md.
-  castStillShare: 0.05,
-  castMovingShare: 0.1,
+  // Refit 30 Nov 2026 on 1134 fixed-step fights (27 strategies, nights 7–20,
+  // p10/p50/p90; train nights 13–20, held out 7–12): docs/ECONOMY_SIM.md,
+  // docs/sim-baselines/power-model-refit.json. `defenceWeight` landed on the
+  // bottom of its grid, so read its 0 as unidentified, not as a measurement.
+  castStillShare: 0.1,
+  castMovingShare: 0.25,
   meleeUptime: 0.5,
   rangedUptime: 0.15,
   weaponCrowd: 0,
   graceSec: 45,
   threatScale: 1,
   steepness: 1,
-  offenceWeight: 1.6,
-  defenceWeight: 1,
-  wallWeight: 0.1,
-  crowdAreaWu2: 320000,
+  offenceWeight: 1.3,
+  defenceWeight: 0,
+  wallWeight: 0.4,
+  crowdAreaWu2: 640000,
   meleePackAreaWu2: 80000,
   exposure: 0,
   lifestealUptime: 1,
@@ -141,6 +147,11 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   knockbackSpeedWu: 75,
   moveSpeedAvoidance: 0.5,
   nearWallShare: 0.5,
+  // Composition is visible to `nightPressure` (the night carries its ranged /
+  // siege shares) but the 30 Nov 2026 refit never scored a fight with this
+  // knob off zero, so 0 is unidentified, not a measurement. `fit` searches
+  // 0 from the interior of its grid now that the sign matters.
+  rangedThreat: 0,
 };
 
 /** One damaging spell on the bar, as the game's auto-cast rotation uses it. */
@@ -567,11 +578,7 @@ function spellBarPower(
       stillDps: dmg * (still.get(id) ?? 0),
       movingDps: dmg * (move.get(id) ?? 0),
       areaWu2: spellAreaWu2(def) * (controls ? controlRadiusMult ** 2 : 1),
-      // The hit itself takes the element / general-physical bonus, so the
-      // model prices it alongside the cast multiplier.
-      mult:
-        gearSpellDamageMult(def) *
-        (def.damageType ? gearDamageTypeMult(def.damageType, "spell") : 1),
+      mult: gearSpellDamageMult(def),
     });
   }
   return { spells, slow, stun, knockback };
@@ -714,19 +721,8 @@ export function playerPower(
   const heavyBlowMult = heavy
     ? 1 + (heavy.chancePct / 100) * (heavy.multiplier - 1)
     : 1;
-  // A weapon hit takes its subtype's damage type and the weapon-damage class
-  // stat (`gearDamageTypeMult`); price that with the weapon DPS, not the cast
-  // multiplier.
-  const meleeTypeMult = gearDamageTypeMult(
-    gearWeaponDamageType("melee"),
-    "weapon",
-  );
-  const rangedTypeMult = gearDamageTypeMult(
-    gearWeaponDamageType("ranged"),
-    "weapon",
-  );
-  const meleeDps = (t.meleeDamage * heavyBlowMult * meleeTypeMult) / meleeCycle;
-  const rangedDps = (t.rangedDamage * rangedTypeMult) / rangedCycle;
+  const meleeDps = (t.meleeDamage * heavyBlowMult) / meleeCycle;
+  const rangedDps = t.rangedDamage / rangedCycle;
   const meleeBest = meleeDps >= rangedDps;
   const hitsPerSec = 1 / (meleeBest ? meleeCycle : rangedCycle);
   const procs = expectedProcs(stats, hitsPerSec);
@@ -825,9 +821,11 @@ export function playerPower(
   // Powder Keg drops on any crit: its blast is fire and a blast, so it takes
   // spell, fire and blast gear (and bomb damage).
   const keg = abilities.powderKeg;
-  const kegMult =
-    gearSpellDamageMult({ id: "powder_keg", mechanicType: "blast" }) *
-    gearDamageTypeMult("fire", "talent");
+  const kegMult = gearSpellDamageMult({
+    id: "powder_keg",
+    damageFlavor: "fire",
+    mechanicType: "blast",
+  });
   const kegDps = keg
     ? critEventsPerSec * keg.damage * kegMult * bombDamageMult
     : 0;
@@ -902,6 +900,8 @@ export type NightPressure = {
   wallRatio: number;
   /** offence^wo × defence^wd × wall^ww (model weights; 1 = even fight). */
   powerRatio: number;
+  /** Player-facing damage the night actually lands, composition priced in. */
+  threatDamage: number;
   winChance: number;
 };
 
@@ -1008,9 +1008,24 @@ export function nightPressure(
 ): NightPressure {
   const fightSec = night.spawnSpanSec + model.graceSec;
   const requiredDps = night.totalHp / fightSec;
+  // Two nights with the same damage total are not the same fight: a melee
+  // body has to close and can be blocked, a ranged one shoots over the wall.
+  // The night carries its own mix, so the model prices the composition it is
+  // actually facing instead of reading a bare total.
+  const rangedShare = night.composition?.rangedDamageShare ?? 0;
+  const threatDamage = Math.max(
+    0,
+    night.totalDamage * (1 + model.rangedThreat * rangedShare),
+  );
   // The Wager coin pays or cuts a share of the night's damage.
   const coin = coinMult(power);
   const count = Math.max(1, night.enemyCount);
+  // Area attacks hit the extra bodies `crowdTargets` credits them, but only
+  // for the part of the night that is a crowd. HP sitting in a few elites
+  // (`eliteHpShare`, measured from the wave data) is a duel: there is no
+  // second body to sweep, so the crowd bonus shrinks (or disappears).
+  const crowdScale = 1 - Math.min(1, Math.max(0, night.eliteHpShare ?? 0));
+  const crowdAlive = (alive: number) => 1 + (alive - 1) * crowdScale;
   // Stolen Frame throws an ignored hit back at its attacker, scaled by spell
   // power. One hit taken per enemy is the floor, like flat mitigation below.
   const dodge = power.abilities.dodge
@@ -1018,8 +1033,7 @@ export function nightPressure(
     : 0;
   const reflectedDps =
     power.abilities.reflectIgnoredHit && dodge > 0
-      ? (dodge * night.totalDamage * model.threatScale * power.spellMult) /
-        fightSec
+      ? (dodge * threatDamage * model.threatScale * power.spellMult) / fightSec
       : 0;
   // Thorns hit back once per hit taken; the model takes `threatScale` of one
   // hit per enemy over a night, the same count it prices damage with.
@@ -1034,7 +1048,7 @@ export function nightPressure(
       ? Math.max(
           0,
           crowdTargets(
-            alive,
+            crowdAlive(alive),
             power.meleeAreaWu2,
             model,
             model.meleePackAreaWu2,
@@ -1064,11 +1078,13 @@ export function nightPressure(
       : 1;
     let spells = 0;
     for (const s of power.spells) {
-      spells += spellDpsFor(s, model) * crowdTargets(alive, s.areaWu2, model);
+      spells +=
+        spellDpsFor(s, model) *
+        crowdTargets(crowdAlive(alive), s.areaWu2, model);
     }
     let bonus = 0;
     for (const b of power.bonusDps) {
-      bonus += b.dps * crowdTargets(alive, b.areaWu2, model);
+      bonus += b.dps * crowdTargets(crowdAlive(alive), b.areaWu2, model);
     }
     // Bombs take spell and bomb gear; Detonate makes one every cooldown worth
     // `multiplier` times its damage, so only the extra share is counted.
@@ -1085,7 +1101,8 @@ export function nightPressure(
     const bombDamage = (boost.bombDamage + detonateExtra) * bombMult;
     const bombArea = Math.PI * (90 * power.bombRadiusMult) ** 2;
     const bombs =
-      (bombDamage * crowdTargets(alive, bombArea, model)) / fightSec;
+      (bombDamage * crowdTargets(crowdAlive(alive), bombArea, model)) /
+      fightSec;
     const structures = (boost.structureDamage ?? 0) / fightSec;
     return {
       wt,
@@ -1141,10 +1158,10 @@ export function nightPressure(
   // ward absorbs. Both are priced in HP on top of ordinary effective HP.
   const rewindHp = power.abilities.rewind ? power.maxHp : 0;
   const refuse = power.abilities.refuseDeath;
-  const incomingPerSec = (night.totalDamage * model.threatScale) / fightSec;
+  const incomingPerSec = (threatDamage * model.threatScale) / fightSec;
   const refuseHp = refuse
     ? incomingPerSec * (refuse.wardMs / 1000) +
-      (night.totalDamage * model.threatScale) / count
+      (threatDamage * model.threatScale) / count
     : 0;
   // Rally heals a share of max HP each time it is ready over the fight.
   const activeHealHp =
@@ -1175,7 +1192,7 @@ export function nightPressure(
       : 0;
   const aegisShare = landed > 0 ? aegisBlocks / landed : 0;
   const incoming =
-    ((night.totalDamage * model.threatScale * exposure * cc) / moveAvoid) *
+    ((threatDamage * model.threatScale * exposure * cc) / moveAvoid) *
     (1 - aegisShare);
   const flatSaved = power.flatDamageReduction * count * exposure;
   const defenceRatio = ratio(ehp, Math.max(0, incoming - flatSaved));
@@ -1196,6 +1213,7 @@ export function nightPressure(
     defenceRatio,
     wallRatio,
     powerRatio,
+    threatDamage,
     winChance: winChance(powerRatio, model.steepness),
   };
 }

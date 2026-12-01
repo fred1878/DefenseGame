@@ -1,10 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  applyDamage,
-  enemyHit,
-  playerWeaponHit,
-  type Damageable,
-} from "../combat/rules/DamageSystem";
+import { applyDamage, type Damageable } from "../combat/rules/DamageSystem";
 import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
 import {
   noteTalentCrit,
@@ -140,7 +135,7 @@ describe("Wager coin", () => {
       alive: true,
       team: "enemy",
     };
-    applyDamage(enemy, playerWeaponHit(10, "impact", "melee"));
+    applyDamage(enemy, 10, "physical", "melee");
     expect(enemy.hp).toBe(9);
   });
 
@@ -256,13 +251,7 @@ describe("Snake Eyes", () => {
     install({ snakeEyes: true });
     vi.spyOn(Math, "random").mockReturnValue(0);
     const p = player();
-    applyDamage(
-      p,
-      enemyHit(10, "impact", "weapon", "melee", {
-        attackerId: "e1",
-        attackerCrit: ENEMY_CRIT,
-      }),
-    );
+    applyDamage(p, 10, "physical", undefined, "e1", ENEMY_CRIT);
     expect(p.hp).toBe(40);
   });
 
@@ -270,13 +259,10 @@ describe("Snake Eyes", () => {
     install({ snakeEyes: true });
     vi.spyOn(Math, "random").mockReturnValue(0);
     const p = player();
-    applyDamage(
-      p,
-      enemyHit(10, "impact", "weapon", "melee", {
-        attackerId: "e1",
-        attackerCrit: { critChancePct: 0, critDamagePct: 50 },
-      }),
-    );
+    applyDamage(p, 10, "physical", undefined, "e1", {
+      critChancePct: 0,
+      critDamagePct: 50,
+    });
     expect(p.hp).toBe(30);
   });
 
@@ -286,13 +272,7 @@ describe("Snake Eyes", () => {
       .mockReturnValueOnce(0) // the enemy crits
       .mockReturnValueOnce(0.99); // the player's crit roll fails
     const p = player();
-    applyDamage(
-      p,
-      enemyHit(10, "impact", "weapon", "melee", {
-        attackerId: "e1",
-        attackerCrit: ENEMY_CRIT,
-      }),
-    );
+    applyDamage(p, 10, "physical", undefined, "e1", ENEMY_CRIT);
     expect(p.hp).toBe(25); // 10 × 1.5
   });
 });
