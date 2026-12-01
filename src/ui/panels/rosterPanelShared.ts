@@ -11,6 +11,7 @@ import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { type UiPartName, uiPartKey } from "../../content/uiParts";
 import { addUiFrame, hasUiPart } from "../layout/uiFrame";
 import type { createTouchButton } from "../touch/touchButton";
+import { setTextColor } from "../gearPanel/dgPanelKit";
 
 /** Content card shared by the roster overlays (matches the gear/shop panels' band). */
 export const ROSTER_CARD_X = 16;
@@ -160,7 +161,9 @@ export function paintRosterRowSelection(
     on ? themeInt("accentGold") : themeInt("borderIron"),
   );
   row.check.setText(on ? "☑" : "☐");
-  row.check.setColor(on ? DG_THEME.accentGoldBright : DG_THEME.textMuted);
+  // Cached: a reopen repaints every row, and an unchanged colour must not
+  // re-rasterise (and re-upload) the label.
+  setTextColor(row.check, on ? DG_THEME.accentGoldBright : DG_THEME.textMuted);
 }
 
 /** Dim and disable the Start button when nothing is selected. */

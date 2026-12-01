@@ -216,8 +216,14 @@ export class ShopPanel {
         ),
       );
     }
-    this.detail = createDetailBox(kit, DETAIL_TOP, DETAIL_BOTTOM, (view) =>
-      this.itemInfo.open(view),
+    // A wide item's card may cover the stock grid to show all of its compare
+    // rows; its minimise button gives the grid back.
+    this.detail = createDetailBox(
+      kit,
+      DETAIL_TOP,
+      DETAIL_BOTTOM,
+      (view) => this.itemInfo.open(view),
+      GRID_TOP - 24,
     );
     this.actionBar = createActionBar(kit, ACTION_Y, 50, (id) =>
       this.onAction(id),

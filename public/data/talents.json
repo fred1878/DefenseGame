@@ -23,7 +23,7 @@
     {
       "id": "blade",
       "name": "Blade",
-      "icon": "sword",
+      "icon": "crossed-swords",
       "attunement": [
         {
           "modifiers": [
@@ -54,7 +54,7 @@
         {
           "id": "sharpened_edge",
           "name": "Sharpened Edge",
-          "icon": "sword",
+          "icon": "sword-slice",
           "station": 1,
           "maxRank": 3,
           "description": "Melee hits deal more damage.",
@@ -70,7 +70,7 @@
         {
           "id": "footwork",
           "name": "Footwork",
-          "icon": "wind",
+          "icon": "footprint",
           "station": 1,
           "maxRank": 2,
           "description": "Move and swing faster.",
@@ -90,7 +90,7 @@
         {
           "id": "thick_skin",
           "name": "Thick Skin",
-          "icon": "shield",
+          "icon": "armoured-shell",
           "station": 1,
           "maxRank": 1,
           "description": "Armour thickens across your body.",
@@ -106,7 +106,7 @@
         {
           "id": "heavy_swing",
           "name": "Heavy Swing",
-          "icon": "hammer",
+          "icon": "warhammer",
           "station": 2,
           "maxRank": 2,
           "description": "Every swing can land as a heavy blow.",
@@ -123,7 +123,7 @@
         {
           "id": "bloodletting",
           "name": "Bloodletting",
-          "icon": "droplet",
+          "icon": "bleeding-wound",
           "station": 2,
           "maxRank": 2,
           "description": "Weapon hits heal you.",
@@ -139,7 +139,7 @@
         {
           "id": "blood_fury",
           "name": "Blood Fury",
-          "icon": "flame",
+          "icon": "bloody-sword",
           "station": 2,
           "maxRank": 3,
           "requires": [
@@ -163,7 +163,7 @@
         {
           "id": "flurry",
           "name": "Flurry",
-          "icon": "wind",
+          "icon": "sword-spin",
           "station": 2,
           "maxRank": 2,
           "requires": [
@@ -187,7 +187,7 @@
         {
           "id": "wide_arc",
           "name": "Wide Arc",
-          "icon": "wind",
+          "icon": "dervish-swords",
           "station": 3,
           "group": "blade_3",
           "maxRank": 1,
@@ -212,7 +212,7 @@
         {
           "id": "riposte",
           "name": "Riposte",
-          "icon": "shield",
+          "icon": "sword-clash",
           "station": 3,
           "group": "blade_3",
           "maxRank": 1,
@@ -237,7 +237,7 @@
         {
           "id": "weapon_mastery",
           "name": "Weapon Mastery",
-          "icon": "sword",
+          "icon": "crossed-swords",
           "station": 3,
           "maxRank": 5,
           "description": "Your swings reach further.",
@@ -253,7 +253,7 @@
         {
           "id": "iron_hide",
           "name": "Iron Hide",
-          "icon": "shield",
+          "icon": "barbute",
           "station": 4,
           "maxRank": 2,
           "description": "Tougher skin: armour and max HP.",
@@ -273,7 +273,7 @@
         {
           "id": "crushing_blow",
           "name": "Crushing Blow",
-          "icon": "hammer",
+          "icon": "hammer-drop",
           "station": 4,
           "maxRank": 1,
           "requires": [
@@ -295,7 +295,7 @@
         {
           "id": "sweeping_strikes",
           "name": "Sweeping Strikes",
-          "icon": "link",
+          "icon": "spinning-blades",
           "station": 4,
           "maxRank": 3,
           "requires": [
@@ -317,7 +317,7 @@
         {
           "id": "counterguard",
           "name": "Counterguard",
-          "icon": "shield",
+          "icon": "shield-reflect",
           "station": 4,
           "maxRank": 1,
           "requires": [
@@ -339,7 +339,7 @@
         {
           "id": "bloodthirsty",
           "name": "Bloodthirsty",
-          "icon": "droplet",
+          "icon": "blood",
           "station": 4,
           "maxRank": 1,
           "requires": [
@@ -361,7 +361,7 @@
         {
           "id": "executioner",
           "name": "Executioner",
-          "icon": "star",
+          "icon": "battle-axe",
           "station": 5,
           "group": "blade_5",
           "maxRank": 1,
@@ -385,7 +385,7 @@
         {
           "id": "undying",
           "name": "Undying",
-          "icon": "droplet",
+          "icon": "life-support",
           "station": 5,
           "group": "blade_5",
           "maxRank": 1,
@@ -412,7 +412,7 @@
         {
           "id": "ironclad",
           "name": "Ironclad",
-          "icon": "shield",
+          "icon": "visored-helm",
           "station": 5,
           "attunement": 0,
           "maxRank": 3,
@@ -437,7 +437,7 @@
     {
       "id": "destruction",
       "name": "Destruction",
-      "icon": "flame",
+      "icon": "fireball",
       "attunement": [
         {
           "modifiers": [
@@ -468,7 +468,7 @@
         {
           "id": "kindling",
           "name": "Kindling",
-          "icon": "flame",
+          "icon": "small-fire",
           "station": 1,
           "maxRank": 3,
           "description": "Everything that keeps burning burns hotter.",
@@ -484,7 +484,7 @@
         {
           "id": "sure_grip",
           "name": "Sure Grip",
-          "icon": "target",
+          "icon": "hand-grip",
           "station": 1,
           "maxRank": 2,
           "description": "The throw lands where you meant, and spreads.",
@@ -508,7 +508,7 @@
         {
           "id": "volatile_mix",
           "name": "Volatile Mix",
-          "icon": "droplet",
+          "icon": "explosive-materials",
           "station": 1,
           "maxRank": 2,
           "description": "The flask carries more than it should.",
@@ -524,7 +524,7 @@
         {
           "id": "static_charge",
           "name": "Static Charge",
-          "icon": "zap",
+          "icon": "static",
           "station": 2,
           "maxRank": 1,
           "description": "Stand still and the air fills with thunder.",
@@ -542,7 +542,7 @@
         {
           "id": "overcharge",
           "name": "Overcharge",
-          "icon": "sparkles",
+          "icon": "battery-pack",
           "station": 2,
           "maxRank": 3,
           "description": "More than the spell asked for.",
@@ -558,7 +558,7 @@
         {
           "id": "brittle",
           "name": "Brittle",
-          "icon": "snowflake",
+          "icon": "skull-crack",
           "station": 2,
           "maxRank": 2,
           "description": "Cold cracks what it touches.",
@@ -575,7 +575,7 @@
         {
           "id": "short_fuse",
           "name": "Short Fuse",
-          "icon": "zap",
+          "icon": "unlit-bomb",
           "station": 2,
           "maxRank": 2,
           "description": "Less waiting, more powder.",
@@ -612,7 +612,7 @@
         {
           "id": "combustion",
           "name": "Combustion",
-          "icon": "target",
+          "icon": "fireball",
           "station": 3,
           "maxRank": 1,
           "description": "Every near miss winds the next strike tighter.",
@@ -630,7 +630,7 @@
         {
           "id": "fuse_cutter",
           "name": "Fuse Cutter",
-          "icon": "zap",
+          "icon": "scissors",
           "station": 3,
           "maxRank": 2,
           "description": "Cut it short and pack it tight.",
@@ -656,7 +656,7 @@
         {
           "id": "powder_keg",
           "name": "Powder Keg",
-          "icon": "droplet",
+          "icon": "dynamite",
           "station": 4,
           "maxRank": 1,
           "description": "A crit leaves something behind.",
@@ -680,7 +680,7 @@
         {
           "id": "chain_reaction",
           "name": "Chain Reaction",
-          "icon": "sparkles",
+          "icon": "chain-lightning",
           "station": 4,
           "maxRank": 2,
           "description": "One cast asks for the next.",
@@ -703,7 +703,7 @@
         {
           "id": "shatterpoint",
           "name": "Shatterpoint",
-          "icon": "snowflake",
+          "icon": "shatter",
           "station": 4,
           "maxRank": 2,
           "description": "The cold finds the seam, and everything else finds it too.",
@@ -732,7 +732,7 @@
         {
           "id": "hair_trigger",
           "name": "Hair Trigger",
-          "icon": "zap",
+          "icon": "tripwire",
           "station": 4,
           "maxRank": 2,
           "description": "First, not second.",
@@ -762,7 +762,7 @@
         {
           "id": "deep_shatter",
           "name": "Deep Shatter",
-          "icon": "snowflake",
+          "icon": "implosion",
           "station": 4,
           "maxRank": 1,
           "description": "Held still is already broken.",
@@ -784,7 +784,7 @@
         {
           "id": "detonate",
           "name": "Detonate",
-          "icon": "flame",
+          "icon": "mushroom-cloud",
           "station": 5,
           "maxRank": 1,
           "description": "Fifteen seconds of patience, one very large flask.",
@@ -808,7 +808,7 @@
         {
           "id": "cascade",
           "name": "Cascade",
-          "icon": "zap",
+          "icon": "explosion-rays",
           "station": 5,
           "maxRank": 1,
           "description": "It does not stop at one, and neither do the ones after.",
@@ -834,7 +834,7 @@
         {
           "id": "master_artificer",
           "name": "Master Artificer",
-          "icon": "sparkles",
+          "icon": "gear-hammer",
           "station": 5,
           "maxRank": 3,
           "description": "The work is never finished.",
@@ -868,7 +868,7 @@
     {
       "id": "bonechoir",
       "name": "Bone Choir",
-      "icon": "sparkles",
+      "icon": "triple-skulls",
       "attunement": [
         {
           "modifiers": [
@@ -900,7 +900,7 @@
         {
           "id": "grave_touch",
           "name": "Grave Touch",
-          "icon": "sparkles",
+          "icon": "skeletal-hand",
           "station": 1,
           "maxRank": 2,
           "description": "Cold hands, colder graves.",
@@ -921,7 +921,7 @@
         {
           "id": "ossuary",
           "name": "Ossuary",
-          "icon": "shield",
+          "icon": "crossed-bones",
           "station": 1,
           "maxRank": 2,
           "description": "Bones make a fine wall.",
@@ -942,7 +942,7 @@
         {
           "id": "choir_initiate",
           "name": "Choir Initiate",
-          "icon": "star",
+          "icon": "skull-mask",
           "station": 1,
           "maxRank": 1,
           "description": "The first voice is the hardest.",
@@ -960,7 +960,7 @@
         {
           "id": "grave_gift",
           "name": "Grave Gift",
-          "icon": "star",
+          "icon": "gift-of-knowledge",
           "station": 1,
           "maxRank": 1,
           "description": "A hand pushes up through the soil.",
@@ -983,7 +983,7 @@
         {
           "id": "cold_hands",
           "name": "Cold Hands",
-          "icon": "snowflake",
+          "icon": "snowflake-2",
           "station": 2,
           "maxRank": 2,
           "description": "Frost bites harder in your grip.",
@@ -1009,7 +1009,7 @@
         {
           "id": "marrow_gift",
           "name": "Marrow Gift",
-          "icon": "droplet",
+          "icon": "bone-knife",
           "station": 2,
           "maxRank": 2,
           "description": "What the dead leave, you take.",
@@ -1026,7 +1026,7 @@
         {
           "id": "bone_armour",
           "name": "Bone Armour",
-          "icon": "shield",
+          "icon": "skull-shield",
           "station": 2,
           "maxRank": 2,
           "description": "Ribs over ribs.",
@@ -1047,7 +1047,7 @@
         {
           "id": "spirit_caller",
           "name": "Spirit Caller",
-          "icon": "star",
+          "icon": "spark-spirit",
           "station": 2,
           "maxRank": 1,
           "description": "Something answers that is not a body.",
@@ -1065,7 +1065,7 @@
         {
           "id": "dirge",
           "name": "Dirge",
-          "icon": "wind",
+          "icon": "candle-flame",
           "station": 3,
           "maxRank": 1,
           "description": "The slow song shortens every incantation.",
@@ -1091,7 +1091,7 @@
         {
           "id": "requiem",
           "name": "Requiem",
-          "icon": "droplet",
+          "icon": "candles",
           "station": 3,
           "maxRank": 1,
           "description": "Every blow the choir lands feeds you.",
@@ -1111,7 +1111,7 @@
         {
           "id": "chorus_master",
           "name": "Chorus Master",
-          "icon": "star",
+          "icon": "crowned-skull",
           "station": 3,
           "maxRank": 2,
           "description": "Keep time and the choir keeps up.",
@@ -1129,7 +1129,7 @@
         {
           "id": "gravecall",
           "name": "Gravecall",
-          "icon": "shield",
+          "icon": "raise-skeleton",
           "station": 3,
           "maxRank": 1,
           "description": "The ground answers when you call.",
@@ -1163,7 +1163,7 @@
         {
           "id": "necrotic_bloom",
           "name": "Necrotic Bloom",
-          "icon": "snowflake",
+          "icon": "lotus-flower",
           "station": 4,
           "maxRank": 2,
           "description": "Cold flowers open where they fall.",
@@ -1192,7 +1192,7 @@
         {
           "id": "bone_wall",
           "name": "Bone Wall",
-          "icon": "hammer",
+          "icon": "ribcage",
           "station": 4,
           "maxRank": 3,
           "description": "A rampart of the fallen.",
@@ -1217,7 +1217,7 @@
         {
           "id": "deathless_vow",
           "name": "Deathless Vow",
-          "icon": "star",
+          "icon": "chained-heart",
           "station": 4,
           "maxRank": 1,
           "description": "You promise the choir more of yourself.",
@@ -1250,7 +1250,7 @@
         {
           "id": "rite_of_bones",
           "name": "Rite of Bones",
-          "icon": "sparkles",
+          "icon": "magic-swirl",
           "station": 4,
           "maxRank": 3,
           "description": "Old rites sharpen new hands.",
@@ -1271,7 +1271,7 @@
         {
           "id": "grave_pact",
           "name": "Grave Pact",
-          "icon": "shield",
+          "icon": "evil-hand",
           "station": 4,
           "maxRank": 1,
           "description": "The choir collects what it is owed.",
@@ -1291,7 +1291,7 @@
         {
           "id": "the_choir",
           "name": "The Choir",
-          "icon": "sparkles",
+          "icon": "triple-skulls",
           "station": 5,
           "maxRank": 1,
           "description": "Every voice at once.",
@@ -1326,7 +1326,7 @@
         {
           "id": "deathless",
           "name": "Deathless",
-          "icon": "shield",
+          "icon": "crown-of-thorns",
           "station": 5,
           "maxRank": 1,
           "description": "The choir does not let you stop.",
@@ -1347,7 +1347,7 @@
         {
           "id": "kindred_bones",
           "name": "Kindred Bones",
-          "icon": "droplet",
+          "icon": "joint",
           "station": 5,
           "maxRank": 3,
           "description": "Borrowed strength, freely given.",
@@ -1375,7 +1375,7 @@
     {
       "id": "kairos",
       "name": "Kairos",
-      "icon": "refresh",
+      "icon": "hourglass",
       "attunement": [
         {
           "modifiers": [
@@ -1408,7 +1408,7 @@
         {
           "id": "slowglass",
           "name": "Slowglass",
-          "icon": "eye",
+          "icon": "hourglass",
           "station": 1,
           "maxRank": 2,
           "description": "Everything near you takes its time.",
@@ -1426,7 +1426,7 @@
         {
           "id": "long_second",
           "name": "Long Second",
-          "icon": "refresh",
+          "icon": "stopwatch",
           "station": 1,
           "maxRank": 2,
           "description": "A second stretched is a second earned.",
@@ -1443,7 +1443,7 @@
         {
           "id": "sand",
           "name": "Sands of Time",
-          "icon": "wind",
+          "icon": "sands-of-time",
           "station": 1,
           "maxRank": 2,
           "description": "You move while the world dawdles.",
@@ -1461,7 +1461,7 @@
         {
           "id": "sandglass",
           "name": "Sandglass",
-          "icon": "refresh",
+          "icon": "empty-hourglass",
           "station": 1,
           "maxRank": 2,
           "description": "Every grain shortens the wait.",
@@ -1483,7 +1483,7 @@
         {
           "id": "time_well",
           "name": "Time Well",
-          "icon": "target",
+          "icon": "pocket-watch",
           "station": 2,
           "maxRank": 3,
           "description": "Stand in it and the moment holds.",
@@ -1500,7 +1500,7 @@
         {
           "id": "de_sync",
           "name": "De-sync",
-          "icon": "wind",
+          "icon": "time-synchronization",
           "station": 2,
           "maxRank": 3,
           "description": "Their rhythm is not yours.",
@@ -1516,7 +1516,7 @@
         {
           "id": "borrowed_hour",
           "name": "Borrowed Hour",
-          "icon": "refresh",
+          "icon": "alarm-clock",
           "station": 2,
           "maxRank": 2,
           "description": "An hour on loan, spent fast.",
@@ -1532,7 +1532,7 @@
         {
           "id": "still_hour",
           "name": "Still Hour",
-          "icon": "shield",
+          "icon": "backward-time",
           "station": 2,
           "maxRank": 1,
           "description": "One quiet hour in the middle of it.",
@@ -1560,7 +1560,7 @@
         {
           "id": "stutter",
           "name": "Stutter",
-          "icon": "zap",
+          "icon": "time-trap",
           "station": 3,
           "group": "kairos_3",
           "maxRank": 1,
@@ -1577,7 +1577,7 @@
         {
           "id": "drift",
           "name": "Drift",
-          "icon": "wind",
+          "icon": "pendulum-swing",
           "station": 3,
           "group": "kairos_3",
           "maxRank": 1,
@@ -1599,7 +1599,7 @@
         {
           "id": "echo_step",
           "name": "Echo Step",
-          "icon": "link",
+          "icon": "boot-prints",
           "station": 3,
           "maxRank": 2,
           "description": "You leave your steps behind, and they hold.",
@@ -1618,7 +1618,7 @@
         {
           "id": "winds_of_change",
           "name": "Winds of Change",
-          "icon": "wind",
+          "icon": "windy-stripes",
           "station": 3,
           "maxRank": 3,
           "description": "Everything that slows now slows a little more.",
@@ -1635,7 +1635,7 @@
         {
           "id": "second_chance",
           "name": "Second Chance",
-          "icon": "shield",
+          "icon": "extra-time",
           "station": 4,
           "maxRank": 1,
           "description": "A moment kept in reserve.",
@@ -1664,7 +1664,7 @@
         {
           "id": "still_field",
           "name": "Still Field",
-          "icon": "target",
+          "icon": "temporary-shield",
           "station": 4,
           "maxRank": 2,
           "description": "The field takes the edge off every blow.",
@@ -1693,7 +1693,7 @@
         {
           "id": "kairos_due",
           "name": "Kairos' Due",
-          "icon": "sparkles",
+          "icon": "time-bomb",
           "station": 4,
           "maxRank": 2,
           "description": "The right moment pays its debt.",
@@ -1718,7 +1718,7 @@
         {
           "id": "stolen_frame",
           "name": "Stolen Frame",
-          "icon": "wind",
+          "icon": "player-time",
           "station": 4,
           "maxRank": 1,
           "description": "One frame, taken back.",
@@ -1740,7 +1740,7 @@
         {
           "id": "rewind",
           "name": "Rewind",
-          "icon": "refresh",
+          "icon": "anticlockwise-rotation",
           "station": 5,
           "group": "kairos_5",
           "maxRank": 1,
@@ -1774,7 +1774,7 @@
         {
           "id": "stopped_clock",
           "name": "Stopped Clock",
-          "icon": "target",
+          "icon": "clockwork",
           "station": 5,
           "group": "kairos_5",
           "maxRank": 1,
@@ -1800,7 +1800,7 @@
         {
           "id": "due_time",
           "name": "Due Time",
-          "icon": "sand",
+          "icon": "duration",
           "station": 5,
           "maxRank": 3,
           "description": "Everything you owe comes due at once.",
@@ -1824,7 +1824,7 @@
     {
       "id": "wager",
       "name": "Wager",
-      "icon": "star",
+      "icon": "dice-six-faces-six",
       "attunement": [
         {
           "modifiers": [
@@ -1855,7 +1855,7 @@
         {
           "id": "loaded_dice",
           "name": "Loaded Dice",
-          "icon": "star",
+          "icon": "dice-six-faces-six",
           "station": 1,
           "maxRank": 2,
           "description": "The dice remember who holds them.",
@@ -1878,7 +1878,7 @@
         {
           "id": "copper_coin",
           "name": "Copper Coin",
-          "icon": "droplet",
+          "icon": "coinflip",
           "station": 1,
           "maxRank": 1,
           "description": "Heads you win.",
@@ -1903,7 +1903,7 @@
         {
           "id": "beginners_luck",
           "name": "Beginner's Luck",
-          "icon": "sparkles",
+          "icon": "clover",
           "station": 1,
           "maxRank": 2,
           "description": "The house loves a new face.",
@@ -1920,7 +1920,7 @@
         {
           "id": "sharp_edge",
           "name": "Sharp Edge",
-          "icon": "sword",
+          "icon": "bowie-knife",
           "station": 4,
           "maxRank": 3,
           "description": "Every ten percent of crit chance sharpens the blade.",
@@ -1938,7 +1938,7 @@
         {
           "id": "double_or_nothing",
           "name": "Double or Nothing",
-          "icon": "star",
+          "icon": "dice-target",
           "station": 2,
           "maxRank": 2,
           "description": "Nothing is still a price.",
@@ -1961,7 +1961,7 @@
         {
           "id": "house_odds",
           "name": "House Odds",
-          "icon": "target",
+          "icon": "dice-six-faces-five",
           "station": 2,
           "maxRank": 2,
           "description": "The house always has an angle.",
@@ -1989,7 +1989,7 @@
         {
           "id": "lucky_coin",
           "name": "Lucky Coin",
-          "icon": "droplet",
+          "icon": "charm",
           "station": 2,
           "maxRank": 1,
           "description": "A second flip, never seen.",
@@ -2017,7 +2017,7 @@
         {
           "id": "snake_eyes",
           "name": "Snake Eyes",
-          "icon": "eye",
+          "icon": "inverted-dice-1",
           "station": 3,
           "maxRank": 1,
           "description": "Sometimes the roll turns on you.",
@@ -2040,7 +2040,7 @@
         {
           "id": "jackpot",
           "name": "Jackpot",
-          "icon": "star",
+          "icon": "firework-rocket",
           "station": 3,
           "maxRank": 1,
           "description": "Every win pays a coin.",
@@ -2064,7 +2064,7 @@
         {
           "id": "lucky_seven",
           "name": "Lucky 7",
-          "icon": "star",
+          "icon": "dice-fire",
           "station": 3,
           "maxRank": 3,
           "description": "Count the crits. The seventh pays.",
@@ -2086,7 +2086,7 @@
         {
           "id": "card_sharp",
           "name": "Card Sharp",
-          "icon": "wind",
+          "icon": "card-play",
           "station": 3,
           "maxRank": 2,
           "description": "Fast hands, faster feet.",
@@ -2107,7 +2107,7 @@
         {
           "id": "roulette",
           "name": "Roulette",
-          "icon": "target",
+          "icon": "bullseye",
           "station": 2,
           "maxRank": 2,
           "description": "Every hit spins the wheel.",
@@ -2124,7 +2124,7 @@
         {
           "id": "all_in",
           "name": "All In",
-          "icon": "flame",
+          "icon": "all-for-one",
           "station": 4,
           "maxRank": 1,
           "description": "Everything on one throw, and the last throw pays most.",
@@ -2146,7 +2146,7 @@
         {
           "id": "wildcard",
           "name": "Wildcard",
-          "icon": "sparkles",
+          "icon": "card-pickup",
           "station": 4,
           "maxRank": 2,
           "description": "Any card can be the one.",
@@ -2168,7 +2168,7 @@
         {
           "id": "oddsmaker",
           "name": "Oddsmaker",
-          "icon": "eye",
+          "icon": "life-in-the-balance",
           "station": 4,
           "maxRank": 2,
           "description": "You set the numbers.",
@@ -2196,7 +2196,7 @@
         {
           "id": "loaded_deck",
           "name": "Loaded Deck",
-          "icon": "star",
+          "icon": "card-draw",
           "station": 4,
           "maxRank": 5,
           "description": "Every card a winner.",
@@ -2217,7 +2217,7 @@
         {
           "id": "house_always_wins",
           "name": "The House Always Wins",
-          "icon": "star",
+          "icon": "crowned-heart",
           "station": 5,
           "maxRank": 1,
           "description": "The coin comes up heads three times in four, and heads hastes you.",
@@ -2240,7 +2240,7 @@
         {
           "id": "fates_favour",
           "name": "Fate's Favour",
-          "icon": "shield",
+          "icon": "heart-necklace",
           "station": 5,
           "maxRank": 1,
           "description": "Fate rolls for you too.",
@@ -2268,7 +2268,7 @@
         {
           "id": "the_twenty_first",
           "name": "The Twenty-First",
-          "icon": "target",
+          "icon": "spade-skull",
           "station": 5,
           "maxRank": 3,
           "description": "Count the hits. The last one counts.",
@@ -2298,7 +2298,7 @@
     {
       "id": "survivor",
       "name": "Survivor",
-      "icon": "shield",
+      "icon": "spartan",
       "attunement": [
         {
           "modifiers": [
@@ -2330,7 +2330,7 @@
           "station": 1,
           "id": "thick_hide",
           "name": "Adaptive Armor",
-          "icon": "shield",
+          "icon": "armadillo",
           "maxRank": 3,
           "description": "The plate learns the blow.",
           "perRank": {
@@ -2348,7 +2348,7 @@
           "station": 1,
           "id": "second_wind",
           "name": "Second Wind",
-          "icon": "wind",
+          "icon": "heart-wings",
           "maxRank": 1,
           "description": "The first breath after the blow.",
           "perRank": {
@@ -2372,7 +2372,7 @@
           "station": 1,
           "id": "endure",
           "name": "Endure",
-          "icon": "star",
+          "icon": "heart-plus",
           "maxRank": 2,
           "description": "More of you to lose.",
           "perRank": {
@@ -2388,7 +2388,7 @@
           "station": 2,
           "id": "tough",
           "name": "Tough",
-          "icon": "star",
+          "icon": "bracers",
           "maxRank": 1,
           "description": "Stubborn flesh.",
           "perRank": {
@@ -2404,7 +2404,7 @@
           "station": 2,
           "id": "iron_stomach",
           "name": "Iron Stomach",
-          "icon": "droplet",
+          "icon": "meat",
           "maxRank": 2,
           "description": "Everything mends you more.",
           "perRank": {
@@ -2420,7 +2420,7 @@
           "station": 2,
           "id": "steady",
           "name": "Steady",
-          "icon": "wind",
+          "icon": "steeltoe-boots",
           "maxRank": 2,
           "description": "Wounded feet still move.",
           "perRank": {
@@ -2436,7 +2436,7 @@
           "station": 2,
           "id": "grit",
           "name": "Grit",
-          "icon": "shield",
+          "icon": "sharped-teeth-skull",
           "maxRank": 3,
           "description": "Every hit takes a little less.",
           "perRank": {
@@ -2454,7 +2454,7 @@
           "station": 2,
           "id": "third_wind",
           "name": "Third Wind",
-          "icon": "wind",
+          "icon": "heart-necklace",
           "maxRank": 1,
           "description": "The second breath comes easier.",
           "perRank": {
@@ -2478,7 +2478,7 @@
           "station": 3,
           "id": "last_stand",
           "name": "Last Stand",
-          "icon": "flame",
+          "icon": "spartan",
           "maxRank": 1,
           "description": "Cornered is a position.",
           "perRank": {
@@ -2503,7 +2503,7 @@
           "station": 3,
           "id": "unbowed",
           "name": "Unbowed",
-          "icon": "shield",
+          "icon": "templar-shield",
           "maxRank": 1,
           "description": "Cornered is a fortress.",
           "perRank": {
@@ -2527,7 +2527,7 @@
           "station": 3,
           "id": "bulwark_stance",
           "name": "Bulwark Stance",
-          "icon": "shield",
+          "icon": "riot-shield",
           "maxRank": 2,
           "description": "Weight forward, guard up.",
           "perRank": {
@@ -2543,7 +2543,7 @@
           "station": 3,
           "id": "stubborn",
           "name": "Stubborn",
-          "icon": "target",
+          "icon": "rock",
           "maxRank": 1,
           "description": "Still here.",
           "perRank": {
@@ -2559,7 +2559,7 @@
           "station": 3,
           "id": "fourth_wind",
           "name": "Fourth Wind",
-          "icon": "wind",
+          "icon": "chained-heart",
           "maxRank": 1,
           "description": "You will not fall while there is more to give.",
           "perRank": {
@@ -2583,7 +2583,7 @@
           "station": 4,
           "id": "regrowth",
           "name": "Regenerate",
-          "icon": "refresh",
+          "icon": "tree-growth",
           "maxRank": 2,
           "description": "Quiet minutes knit you back.",
           "perRank": {
@@ -2606,7 +2606,7 @@
           "station": 4,
           "id": "shieldwall",
           "name": "Shieldwall",
-          "icon": "shield",
+          "icon": "crenulated-shield",
           "maxRank": 1,
           "description": "A wall you carry.",
           "perRank": {
@@ -2628,7 +2628,7 @@
           "station": 4,
           "id": "survivors_instinct",
           "name": "Survivor's Instinct",
-          "icon": "eye",
+          "icon": "all-seeing-eye",
           "maxRank": 2,
           "description": "You see the blow before it lands.",
           "perRank": {
@@ -2650,7 +2650,7 @@
           "station": 4,
           "id": "iron_grit",
           "name": "Iron Grit",
-          "icon": "shield",
+          "icon": "mailed-fist",
           "maxRank": 2,
           "description": "Hard to hurt, harder to finish.",
           "perRank": {
@@ -2676,7 +2676,7 @@
           "station": 4,
           "id": "fifth_wind",
           "name": "Fifth Wind",
-          "icon": "wind",
+          "icon": "crowned-heart",
           "maxRank": 1,
           "description": "The body argues with the grave.",
           "perRank": {
@@ -2700,7 +2700,7 @@
           "station": 5,
           "id": "cheat_death",
           "name": "Thunderous Rebuke",
-          "icon": "zap",
+          "icon": "chain-lightning",
           "maxRank": 1,
           "description": "The storm answers for you.",
           "perRank": {
@@ -2721,7 +2721,7 @@
           "station": 5,
           "id": "undying_will",
           "name": "Undying Will",
-          "icon": "flame",
+          "icon": "heart-stake",
           "maxRank": 1,
           "description": "You simply refuse.",
           "perRank": {
@@ -2745,7 +2745,7 @@
           "station": 5,
           "id": "hold_the_line",
           "name": "Hold the Line",
-          "icon": "shield",
+          "icon": "spears",
           "maxRank": 3,
           "description": "Nothing gets past you tonight.",
           "perRank": {
@@ -2774,7 +2774,7 @@
           "station": 5,
           "id": "sixth_wind",
           "name": "Sixth Wind",
-          "icon": "wind",
+          "icon": "life-in-the-balance",
           "maxRank": 1,
           "description": "Still here. Still standing.",
           "perRank": {
@@ -2798,7 +2798,7 @@
           "station": 5,
           "id": "nine_lives",
           "name": "Nine Lives",
-          "icon": "star",
+          "icon": "life-support",
           "maxRank": 1,
           "description": "Nine times the night tries.",
           "perRank": {
@@ -2821,7 +2821,7 @@
     {
       "id": "defender",
       "name": "Defender",
-      "icon": "hammer",
+      "icon": "high-shot",
       "attunement": [
         {
           "modifiers": [
@@ -2852,7 +2852,7 @@
         {
           "id": "steady_aim",
           "name": "Steady Aim",
-          "icon": "target",
+          "icon": "crosshair",
           "station": 1,
           "maxRank": 3,
           "description": "Ranged shots deal more damage.",
@@ -2868,7 +2868,7 @@
         {
           "id": "keen_eye",
           "name": "Keen Eye",
-          "icon": "eye",
+          "icon": "beast-eye",
           "station": 1,
           "maxRank": 2,
           "description": "Longer ranged reach.",
@@ -2884,7 +2884,7 @@
         {
           "id": "quick_nock",
           "name": "Quick Nock",
-          "icon": "wind",
+          "icon": "arrowhead",
           "station": 2,
           "maxRank": 2,
           "description": "Attack faster.",
@@ -2900,7 +2900,7 @@
         {
           "id": "long_draw",
           "name": "Long Draw",
-          "icon": "bow",
+          "icon": "high-shot",
           "station": 2,
           "maxRank": 2,
           "description": "Harder shots from further away.",
@@ -2920,7 +2920,7 @@
         {
           "id": "frost_tips",
           "name": "Frost Tips",
-          "icon": "snowflake",
+          "icon": "frozen-arrow",
           "station": 3,
           "group": "defender_3",
           "maxRank": 1,
@@ -2939,7 +2939,7 @@
         {
           "id": "piercing_shot",
           "name": "Piercing Shot",
-          "icon": "arrowUp",
+          "icon": "broadhead-arrow",
           "station": 3,
           "group": "defender_3",
           "maxRank": 1,
@@ -2965,7 +2965,7 @@
         {
           "id": "deadeye",
           "name": "Deadeye",
-          "icon": "target",
+          "icon": "eye-target",
           "station": 4,
           "maxRank": 2,
           "description": "All weapon damage is increased.",
@@ -2981,7 +2981,7 @@
         {
           "id": "suppressing_fire",
           "name": "Suppressing Fire",
-          "icon": "wind",
+          "icon": "smash-arrows",
           "station": 4,
           "maxRank": 2,
           "description": "Keep shooting.",
@@ -2997,7 +2997,7 @@
         {
           "id": "volley",
           "name": "Volley",
-          "icon": "star",
+          "icon": "striking-arrows",
           "station": 5,
           "group": "defender_5",
           "maxRank": 1,
@@ -3018,7 +3018,7 @@
         {
           "id": "hunters_mark",
           "name": "Hunter's Mark",
-          "icon": "eye",
+          "icon": "headshot",
           "station": 5,
           "group": "defender_5",
           "maxRank": 1,

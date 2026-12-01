@@ -15,7 +15,19 @@
 
   // Engine-agnostic work counters: deterministic for a given build and save,
   // so CI can gate on them without timing noise.
-  const counts = { measureText: 0, fillText: 0, canvas2d: 0, texUpload: 0 };
+  const counts = {
+    measureText: 0,
+    fillText: 0,
+    canvas2d: 0,
+    texUpload: 0,
+    texUploadImage: 0,
+    texUploadCanvas: 0,
+    texUploadPx: 0,
+    drawCalls: 0,
+    fbCreate: 0,
+    fbAttach: 0,
+    shaderLink: 0,
+  };
   const wrap = (proto, name, key, pred) => {
     const orig = proto?.[name];
     if (typeof orig !== "function") return;
@@ -32,13 +44,67 @@
     "canvas2d",
     (a) => a[0] === "2d",
   );
+  // Texture uploads are the expensive native step, and the source tag says
+  // whose they are: a panel label arrives as a canvas, a prefetched asset as an
+  // <img> / ImageBitmap. That is how a frame's uploads are attributed.
+  const wrapUpload = (proto, name) => {
+    const orig = proto?.[name];
+    if (typeof orig !== "function") return;
+    proto[name] = function (...a) {
+      counts.texUpload++;
+      const src = a[a.length - 1];
+      const tag = Object.prototype.toString.call(src);
+      if (
+        tag === "[object HTMLCanvasElement]" ||
+        tag === "[object OffscreenCanvas]"
+      ) {
+        counts.texUploadCanvas++;
+      } else if (
+        tag === "[object HTMLImageElement]" ||
+        tag === "[object ImageBitmap]" ||
+        tag === "[object HTMLVideoElement]"
+      ) {
+        counts.texUploadImage++;
+      }
+      counts.texUploadPx +=
+        src?.width && src?.height
+          ? src.width * src.height
+          : typeof a[3] === "number" && typeof a[4] === "number"
+            ? a[3] * a[4]
+            : 0;
+      return orig.apply(this, a);
+    };
+  };
   for (const gl of [
     globalThis.WebGLRenderingContext,
     globalThis.WebGL2RenderingContext,
   ]) {
-    wrap(gl?.prototype, "texImage2D", "texUpload");
-    wrap(gl?.prototype, "texSubImage2D", "texUpload");
+    wrapUpload(gl?.prototype, "texImage2D");
+    wrapUpload(gl?.prototype, "texSubImage2D");
   }
+
+  for (const gl of [
+    globalThis.WebGLRenderingContext,
+    globalThis.WebGL2RenderingContext,
+  ]) {
+    for (const name of [
+      "drawElements",
+      "drawArrays",
+      "drawElementsInstanced",
+      "drawArraysInstanced",
+    ])
+      wrap(gl?.prototype, name, "drawCalls");
+    wrap(gl?.prototype, "createFramebuffer", "fbCreate");
+    wrap(gl?.prototype, "framebufferTexture2D", "fbAttach");
+    wrap(gl?.prototype, "linkProgram", "shaderLink");
+  }
+
+  const snapshot = () => ({ ...counts });
+  const deltaSince = (from) => {
+    const out = {};
+    for (const k of Object.keys(counts)) out[k] = counts[k] - from[k];
+    return out;
+  };
 
   const OBJECT_TYPES = [
     "Text",
@@ -97,6 +163,7 @@
       longTaskTotalMs: overlapping.reduce((sum, lt) => sum + lt.dur, 0),
       longTaskCount: overlapping.length,
       worstFrameMs: s.worst,
+      worstFrame: s.worstFrame,
       work: s.work,
       heapDeltaKb:
         a.heap0 == null || heap == null
@@ -110,14 +177,18 @@
   const watch = (a) => {
     const s = {
       last: performance.now(),
+      prev: snapshot(),
       worst: 0,
+      worstFrame: null,
       readyAt: null,
       frameAt: null,
       work: null,
     };
     const tick = (now) => {
-      s.worst = Math.max(s.worst, now - s.last);
-      s.last = now;
+      const readyBefore = s.readyAt !== null;
+      const gap = now - s.last;
+      const spent = deltaSince(s.prev);
+      s.prev = snapshot();
       if (s.readyAt === null) {
         const t = tapTargets();
         if (a.ready.every((id) => t[id] != null)) {
@@ -127,6 +198,25 @@
       } else if (s.frameAt === null) {
         s.frameAt = now;
       }
+      if (gap > s.worst) {
+        const inside = longTasks.filter(
+          (lt) => lt.start + lt.dur > s.last && lt.start < now,
+        );
+        s.worst = gap;
+        s.worstFrame = {
+          ms: Math.round(gap),
+          startMs: Math.round(s.last - a.t0),
+          endMs: Math.round(now - a.t0),
+          readyBefore,
+          readyDuring: !readyBefore && s.readyAt !== null,
+          ...spent,
+          longTasks: inside.length,
+          longestTaskMs: Math.round(
+            inside.reduce((m, lt) => Math.max(m, lt.dur), 0),
+          ),
+        };
+      }
+      s.last = now;
       const settled = s.frameAt !== null && now - s.readyAt >= 500;
       if (settled || now - a.t0 > 60_000) {
         finish(a, s);

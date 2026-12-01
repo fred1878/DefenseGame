@@ -30,6 +30,43 @@ type SetupScene = Phaser.Scene & {
   e2eIsOpen(): boolean;
 };
 
+/**
+ * Count Phaser text work until `stop()`: `updateText` re-measures a label and
+ * re-uploads its texture, and `measureText` is the fit check that decides
+ * whether a label needs trimming. A panel that is merely shown again should
+ * do neither. Real Phaser only, which is why it lives here.
+ */
+async function countTextWork() {
+  const mod = (await import("phaser")) as unknown as {
+    default?: {
+      GameObjects: { Text: { prototype: { updateText: () => void } } };
+    };
+    GameObjects?: { Text: { prototype: { updateText: () => void } } };
+  };
+  const proto = (mod.GameObjects ?? mod.default!.GameObjects).Text.prototype;
+  const ctxProto = Object.getPrototypeOf(
+    document.createElement("canvas").getContext("2d"),
+  ) as { measureText: (s: string) => { width: number } };
+  const original = proto.updateText;
+  const originalMeasure = ctxProto.measureText;
+  const calls = { updateText: 0, measureText: 0 };
+  proto.updateText = function (this: unknown) {
+    calls.updateText++;
+    return original.call(this);
+  };
+  ctxProto.measureText = function (this: unknown, s: string) {
+    calls.measureText++;
+    return originalMeasure.call(this, s);
+  };
+  return {
+    stop() {
+      proto.updateText = original;
+      ctxProto.measureText = originalMeasure;
+      return calls;
+    },
+  };
+}
+
 /** Town buildings, panels, setup scenes and the endless / wave planner runs. */
 describe("TownScene flows (real Phaser)", () => {
   let boot: TownBoot;
@@ -95,6 +132,7 @@ describe("TownScene flows (real Phaser)", () => {
 
     // Close and reopen the same shop: the built panel is reused, not rebuilt.
     const objects = town.children.list.length;
+    const textWork = await countTextWork();
     tapTown(h(), town, "shop-close");
     h().step(2);
     expect(town.e2eGetUiTapTargets()["shop-close"]).toBeUndefined();
@@ -102,12 +140,60 @@ describe("TownScene flows (real Phaser)", () => {
     h().step(2);
     expect(town.e2eGetUiTapTargets()["shop-close"]).toBeDefined();
     expect(town.children.list.length).toBe(objects);
+    // Reopening paints labels that are already correct: nothing re-measures
+    // and nothing re-rasterises.
+    expect(textWork.stop()).toEqual({ updateText: 0, measureText: 0 });
     await restartTown();
     tapTown(h(), town, "town-building-town_market_stall");
     h().step(2);
     await restartTown();
     tapTown(h(), town, "town-talents");
     h().step(2);
+    await restartTown();
+  });
+
+  it("haunted well and plague clinic reopen warm: the panel is kept, not rebuilt", async () => {
+    const cases = [
+      {
+        building: "town-building-town_special_haunted_well",
+        key: "TownEndlessSetup",
+        close: "endless-close",
+      },
+      {
+        building: "town-building-town_special_plague_clinic",
+        key: "TownWavePlannerSetup",
+        close: "wave-planner-close",
+      },
+    ] as const;
+    for (const c of cases) {
+      tapTown(h(), town, c.building);
+      const setup = await waitForScene<SetupScene>(h(), c.key);
+      await h().stepUntil(() => Boolean(setup.e2eGetUiTapTargets()[c.close]), {
+        maxFrames: 600,
+      });
+      const objects = setup.children.list.length;
+      const close = setup.e2eGetUiTapTargets()[c.close]!;
+      h().tap(close.x, close.y);
+      h().step(3);
+      // Closed panels are parked (scene asleep), not destroyed: Town is back.
+      expect(h().game.scene.isActive(c.key)).toBe(false);
+      const textWork = await countTextWork();
+      tapTown(h(), town, c.building);
+      await h().stepUntil(
+        () =>
+          h().game.scene.isActive(c.key) &&
+          Boolean(setup.e2eGetUiTapTargets()[c.close]),
+        { maxFrames: 600 },
+      );
+      // Same panel, same objects: a reopen paints what is already correct, so
+      // no label is measured or re-rasterised.
+      expect(setup.children.list.length).toBe(objects);
+      expect(textWork.stop()).toEqual({ updateText: 0, measureText: 0 });
+      const closeAgain = setup.e2eGetUiTapTargets()[c.close]!;
+      h().tap(closeAgain.x, closeAgain.y);
+      h().step(3);
+      expect(h().game.scene.isActive(c.key)).toBe(false);
+    }
     await restartTown();
   });
 

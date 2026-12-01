@@ -63,7 +63,7 @@ Per menu:
     tile badge and `i` glyph (`DgKit.tile`, `dgPanelKit.ts` L410, L437).
   * **The detail box is built eagerly though nothing is selected on open**:
     `createDetailBox` (`src/ui/gearPanel/gearPanelDetail.ts` L104–) makes
-    `DETAIL_LINES` 10 × (3 runs + tag) + 6 pills + 8 compare rows × 4 ≈ 85 Text
+    `DETAIL_LINES` 10 × (3 runs + tag) + 8 compare rows × 4 ≈ 75 Text
     objects (65 ms of the trader open).
   * `refresh()` (L266–371) then `card.show`s every card: `price.setText` +
     `setColor`, `name.setColor` + `setTextGlow` (`setShadow`), `fitText` on name
@@ -204,7 +204,7 @@ building on the canvas through the real input path, and records per open:
   only) and **worst frame** (rAF gap) from the tap to 500 ms after.
 * **Work counters** (deterministic): new `Text` objects, all new game objects,
   `texImage2D`/`texSubImage2D` calls, `measureText`, 2D `getContext`.
-* Optional `--cpuprofile` per cold open (open in DevTools → Performance).
+* Optional `--cpuprofile` per open of run 1 — early, cold and warm — (open in DevTools → Performance).
 
 **Protocol**
 
@@ -312,10 +312,9 @@ identical writes, so a repaint of unchanged content does not re-render a canvas.
 
 The shop reopen's label work is largely gone: blacksmith **74 → 3** texts
 re-measured and re-uploaded, trader **158 → 98**. The 60 that went are exactly
-the card price / name / meta colour writes. The trader's residual 98 is not a
-write our code makes any more — the fake-scene harness shows a reopen changing
-zero label values and zero style writes — so it is Phaser re-rendering ~98 texts
-for a reason not yet identified; that is the open thread on this row.
+the card price / name / meta colour writes. The trader's residual 98 was not a
+value or style write at all — the fake-scene harness was right about that — but
+`fitText`'s trim loop; see below.
 
 Tap→frame did not move on this runner (trader 1420 → 1381 ms, blacksmith
 1425 → 1713 ms, inside run-to-run noise), which the profiles explain below.
@@ -341,6 +340,90 @@ does that off-thread. It also sets the priority: cutting object and text counts
 move these tap→frame medians much, because the time is not in JS. The levers
 that would are fewer pixels drawn per open (Town still renders behind the panel)
 and less to upload, not less JavaScript.
+
+**The report labels that task now.** Under the summary table, `menu-audit.mjs`
+prints a "What the constant long task is" block, computed from the profiles of
+that run: the median longest task and the share of sampled time in V8's
+`(program)` bucket plus `texImage2D`. Someone reading the CI summary (or an
+`--cpuprofile` PR audit) gets "~340 ms of native canvas → texture work, not our
+JavaScript" next to the numbers instead of a long task with no owner. The block
+only appears when opens were profiled, because the percentages come from those
+samples.
+
+### Why a warm reopen still re-rendered 98 labels
+
+`fitText` (`src/ui/gearPanel/dgPanelKit.ts`) trimmed a label that was too wide
+one character at a time, calling `setText` on every step. Phaser re-rasterises
+and re-uploads a Text's canvas on each of those writes, so a label whose final
+trimmed form is *exactly* what is already on screen still paid 7–15 renders on
+the way there. A warm reopen re-fits every card name, meta and stat run, which
+is the 98: no value changed, no colour or weight was written, and the panel was
+not rebuilt — the trim loop re-rendered it anyway. That is why a fake-scene test
+watching `setText` values and style writes could never see it.
+
+`fitText` now finds the widest prefix that fits by measuring with
+`context.measureText` on the Text's own canvas, mirroring Phaser's `GetTextSize`
+(stroke width, per-character measurement when letter spacing is on, `ceil`,
+padding), and writes once. Multi-line and word-wrapped strings — where Phaser's
+`width` is the widest *rendered* line — and stand-ins with no canvas (the fake
+scene) still take the old loop. `fitTextShrinking` measures its font steps the
+same way instead of re-rendering at each pixel, so the header subtitle costs
+nothing when it is unchanged.
+
+Measured on the real-Phaser harness (`TownSceneFlows.scene.test.ts` boots Town
+and counts `Text.updateText`): a blacksmith / trader close + reopen went from
+**177 to 0** label re-renders, and the trader's cold open from 479 to 323 text
+writes. A width check over 210 panel texts found the measured width within 1 px
+of Phaser's own (the one 1 px case is an empty string), so the trim result is
+the same string the loop produced.
+
+The first nightly after that change showed the remaining hole: uploads went
+**98 → 0** on a trader reopen but `measureText` stayed at 101, because the fit
+itself is a measurement and every label asked again for an answer that had not
+changed. `fitText` now remembers its last result per Text and trusts it only
+while the request, the font and the Text's own content still match, so a reopen
+measures nothing and a real change still refits. The scene test asserts both
+counters (`updateText` **and** `measureText`) stay at zero across a shop
+close + reopen.
+
+### Third reading, after the label-fitting fix (1 Dec 2026)
+
+`main` @ `346acfd9`, same protocol, [run
+46654886291](https://github.com/fred1878/DefenseGame/actions/runs/46654886291).
+
+| menu:phase | tap→frame ms | longest task | new Text | tex uploads | measureText |
+|---|---:|---:|---:|---:|---:|
+| trader:cold | 1786.3 | 348 | 165 | 660 | 624 |
+| trader:warm | **1390.4** | 344 | 0 | **0** | **0** |
+| blacksmith:cold | 1702.9 | 348 | 132 | 550 | 512 |
+| blacksmith:warm | **1446** | 354 | 0 | **0** | **0** |
+| endless:warm | 1834.1 | 348 | −162 | 593 | 411 |
+| wavePlanner:warm | 2202.5 | 348 | −162 | 681 | 623 |
+
+The shop reopen's residual row is closed: trader **98 → 0** texture uploads and
+**98 → 0** `measureText` calls (**158 → 0** from before the label cache),
+blacksmith **3 → 0**. A warm shop open now builds nothing, measures nothing and
+re-renders no label — the keep-alive does what it was added for. Tap→frame did
+not move (1381 → 1390 ms), as the profiles predict: that label work was a few
+milliseconds inside a ~345 ms native rasterisation task.
+
+The path there matters when reading the counters. At the intermediate commit
+([run 46650757833](https://github.com/fred1878/DefenseGame/actions/runs/46650757833),
+`a3f9d02b`) uploads were already 0 but `measureText` read 101: measuring to avoid
+a re-render *is* the remaining work, so the fit memo above was the second half
+of the fix. The audit's `measureText` column therefore no longer counts against
+a warm reopen at all.
+
+The same reading also shows the report's new label, "What the constant long task
+is": ~349 ms of native canvas → texture work, 98 % of sampled time, printed
+under the summary table from the profiles of that run.
+
+What is left on this board is unchanged by all of the above: Haunted Well and
+Plague Clinic still rebuild on every open (warm 1834 / 2202 ms against cold
+1768 / 2094 ms, negative new-Text deltas), `--early` is still ~5.1 s / ~3.4 s,
+and the ~345 ms task every open pays is rasterisation, so the next lever there
+is fewer pixels drawn per open (Town still renders behind the panel), not less
+JavaScript.
 
 ## Caveats
 
@@ -458,6 +541,161 @@ absent from both columns; what the table compares is *build + refresh* against
 *resume + refresh*. The deterministic half is asserted, not timed: the case
 fails unless `objectsPerReopen` is 0, so a reopen that quietly starts rebuilding
 is caught instead of merely looking slow.
+
+**Measured change (Endless + Wave Planner, 1 Dec 2026).** The two roster
+menus now keep their panels alive the same way the shops do. Closing a panel
+parks it (release the modal input, hide the root) and its dedicated setup scene
+is *slept* rather than stopped, so Phaser keeps the scene graph — the roster
+rows and their labels survive — and Town resumes underneath. Opening the
+building again wakes that scene and calls `reopen()`, which repaints the kept
+labels and re-clamps the list instead of rebuilding it. Starting a run still
+stops the scene and destroys the panel, and leaving Town
+(`dismissTownSetupScenes`) stops parked scenes too, so a night does not carry
+one around.
+
+The trap this exposed: the layout picker was built from the save at first open,
+so a panel parked before the Yard existed would never show it.
+`LayoutPicker.refresh()` now adds it on the first reopen where the Yard exists
+and updates its label afterwards. Covered by `EndlessModePanel.test.ts` /
+`WavePlannerPanel.test.ts` (close suspends, reopen refreshes, close then destroy
+dismisses once) and a real-Phaser close → reopen of both buildings in
+`TownSceneFlows.scene.test.ts`, which asserts the setup scene's object count is
+unchanged and that the reopen does zero `updateText` / `measureText` work.
+
+Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs, with `--early`), median
+per open, run `46654886291` (head `346acfd9`) → run `46669120652` (head
+`da7af932`, this change):
+
+| menu:phase | tap→frame | tex uploads | measureText |
+|---|---|---|---|
+| endless:early (first build) | 5061 → 5006 ms | 1065 → 1067 | 411 → 411 |
+| endless:cold | 1768 → 1581 ms | 593 → **0** | 411 → **0** |
+| endless:warm | 1834 → 1571 ms | 593 → **0** | 411 → **0** |
+| wavePlanner:early (first build) | 3368 → 3368 ms | 681 → 681 | 623 → 623 |
+| wavePlanner:cold | 2094 → 1572 ms | 681 → **0** | 623 → **0** |
+| wavePlanner:warm | 2203 → 1580 ms | 681 → **0** | 623 → **0** |
+
+The first build is unchanged; every later open now measures and uploads
+nothing. Because the workflow opens the two roster menus early, their "cold"
+row is already a keep-alive reopen — that is why it dropped too. The warm
+open is 263 ms (Endless) and 623 ms (Wave Planner) faster, so unlike the shops
+the roster panels had enough re-rasterising to move the wall clock, not only
+the counters.
+
+**Early roster opens (1 Dec 2026).** The audit's `--early` rows tap the Haunted
+Well and Plague Clinic straight after Town boots, while its background prefetch
+is still running. Those opens used to gate on `ensureTownReachableReady` — the
+whole prefetch: every SFX decode, all spell, gear and talent icons, all combat
+sprites and FX, the defense data and the Defense/DebugMenu chunks. The rosters
+draw none of that. They use the Town boot art (UI parts and fonts) and the
+enemy/wave catalogs, so they now wait only on `ensureRosterDataReady` (the
+defense data JSON), and the prefetch warms the two setup-scene chunks instead.
+A load that lands after the scene was dismissed no longer mounts a panel into
+it (`showPanel` checks the scene is still alive).
+
+What is left is not the prefetch's uploads: the panel is up ~1.3 s after the
+tap and the first frame after it is one ordinary frame of the game — see "What
+the worst frame is" below. The earlier reading that it "waits behind an
+in-flight texture batch" did not survive the counter attribution.
+
+Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs, `--early`), median per
+open, run `46654886291` (head `346acfd9`, before) → run `46692420197` (head
+`0e6012e1`):
+
+| menu:phase | tap→frame | tex uploads | measureText | prefetch done at tap |
+|---|---|---|---|---|
+| endless:early | 5006 → **2408 ms** | 1067 → 595 | 411 → 411 | no → no |
+| wavePlanner:early | 3334 → **2028 ms** | 681 → 681 | 623 → 623 | no → no |
+| endless:warm | 1834 → 1629 ms | 593 → 0 | 411 → 0 | yes → yes |
+| endless:cold | 1581 → 1930 ms | 593 → 0 | 411 → 0 | yes → yes |
+
+The uploads left in the early row are the panel's own labels (595 / 681). The
+tap no longer waits for the prefetch, but it still starts before it; what the
+early open saves is the queueing time, not the prefetch's frames. The one row
+that got worse is `endless:cold`: it is the first open after the prefetch
+settles, whose tail now starts a few seconds later because the early panels
+paused Town's loader. It costs ~350 ms more, and the early open saves ~2.6 s.
+
+**Keeping the prefetch running under the panel (1 Dec 2026).** A paused scene
+emits no `UPDATE`, and Phaser's loader refills its download queue from that
+event (`LoaderPlugin.start` binds `update` to `SceneEvents.UPDATE`). Pausing
+Town for a roster panel therefore stopped the prefetch after the batch already
+in flight: the rest of the queue burst into Town's frames right after the panel
+closed, which is the extra ~350 ms on the next `endless:cold`.
+`TownRosterSetupScene` now ticks the paused Town loader every frame
+(`pumpPausedTownPrefetch`), so the prefetch runs at the same pace whether or
+not a panel is open.
+
+Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs, `--early`), median per
+open, run `46692420197` (head `0e6012e1`, before) → run `46709215614` (head
+`4387b0d1`):
+
+| menu:phase | tap→frame | worst frame | tex uploads |
+|---|---|---|---|
+| endless:early | 2408 → 2407 ms | 1317 → 1300 | 595 → 595 |
+| wavePlanner:early | 2028 → 2004 ms | 1283 → 1300 | 681 → 681 |
+| endless:cold | 1930 → **1652 ms** | 917 → 917 | 0 → 0 |
+| wavePlanner:cold | 1618 → 1621 ms | 917 → 900 | 0 → 0 |
+
+The cold regression is gone: `endless:cold` is back at the level it had before
+the early panels opened ahead of the prefetch at all (1581 ms on `346acfd9`,
+1930 ms after, 1652 ms now). The early rows do not move: the prefetch's own
+texture batches still complete while the panel draws its first frame, so
+ticking the loader spreads the queue out rather than taking that work off the
+panel — only the stall-and-burst is gone. Read the cold row as back at
+baseline, not as a precise −280 ms: two shop warm rows with identical
+deterministic counters moved by ±330 ms between these same two runs, which is
+this runner's noise band.
+
+**What the worst frame is (1 Dec 2026).** The audit's `worstFrameMs` is the
+widest gap between animation frames; the probe now records what that gap spent
+and what it did not (`scripts/perf/menuProbe.js`): texture uploads classified
+by source — an `<img>`/ImageBitmap is a prefetched asset, a canvas is a panel
+label — plus `measureText` / `fillText`, GL draw calls, framebuffer allocations
+and shader links, and where the gap sits relative to the panel reporting ready.
+
+Measured `main` @ `79c1de59`, `menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs,
+[run 46720412866](https://github.com/fred1878/DefenseGame/actions/runs/46720412866),
+medians per open:
+
+| menu:phase | worst frame ms | starts at | image uploads | canvas uploads | measureText | draws | fb new | shaders | longest task |
+|---|---|---|---|---|---|---|---|---|---|
+| endless:early | 2167 | 1921 ms (ready) | 2 | 0 | 0 | 12 | 0 | 0 | 2142 |
+| endless:cold | 1667 | 1248 ms (ready) | 0 | 0 | 0 | 12 | 0 | 0 | 1654 |
+| wavePlanner:early | 2200 | 1811 ms (ready) | 0 | 0 | 0 | 14 | 0 | 0 | 2200 |
+| wavePlanner:cold | 1667 | 1205 ms (ready) | 0 | 0 | 0 | 14 | 0 | 0 | 1644 |
+
+The gap starts exactly when the panel reports ready and ends at the first frame
+that draws it. Inside it: the panel build's work is absent (no canvas upload,
+no `measureText`, no `fillText` — all 595 uploads / 411 measures / 135 `Text`
+are captured in the ready snapshot, before the gap), no framebuffer is
+allocated, no shader is linked, and the only uploads ever seen are 0–24
+prefetch images (0–1.9 MP). What it holds is one long task (≈ the gap) that
+issues the scene's 12 (endless) / 14 (wave planner) batched draw calls; the
+whole early open's GL work is those 12 draws plus 3 framebuffers, 2 shader
+links and 595 uploads, all of them before the gap. The V8 profile of an early
+open (run `46715290582`) is 96 % native (`(program)` 88 % + `texImage2D` 8 %;
+app JS single-digit ms).
+
+So the ~1.3–2.2 s worst frame is **one rendered frame of the game** at
+1620x3600 (540x1200 at DPR 3) under SwiftShader with CPU x4 — a raster-bound
+frame, the same 12/14 draws cold or warm. It is not the prefetch's texture
+uplooads, not the panel build and not data work. The early rows pay another
+~0.4–0.5 s for that same draw list: for the Haunted Well the prefetch is still
+loading images during it (`createObjectURL` appears in the early profile; 0–24
+prefetch uploads, 0–1.9 MP, are the only work the counters see in the gap),
+while the Plague Clinic's early open pays the same extra with the prefetch
+already finished and nothing in these counters differing from its cold row — so
+that remainder is not yet attributed. It is not uploads, text rasterisation,
+data, framebuffers or shaders.
+
+The consequence for the next fix: at DPR 3 this harness reports frame-bound
+numbers, so cuts to labels/objects move the build task and the upload counters
+but not this frame, and "early < 300 ms" is not reachable in this environment
+whatever the panel does. Target the frame instead — what a roster frame draws
+per pass (the list is clipped by a Phaser 4 mask filter, and the whole scene is
+rendered each frame) — and measure that at DPR 1 or on a real GPU, where the
+upload/build numbers are the honest signal.
 
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most

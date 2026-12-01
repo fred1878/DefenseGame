@@ -53,4 +53,5 @@ Town menu sounds in `public/assets/audio/sfx/ui_*.mp3` (trimmed, mono, levelled)
 
 ## Icons
 
-- **Lucide** icons, ISC licence (see `public/assets/ui/icons/README.md`).
+- **Lucide** icons, ISC licence (see `public/assets/ui/icons/README.md`): the panel line icons the gear, shop and HUD screens share.
+- **game-icons.net** ([game-icons.net](https://game-icons.net)), CC BY 3.0: the talent tree's own silhouettes, one per talent in `public/assets/talent/talent-icons-48.png`. Icons made by Lorc, Delapouite, Skoll, Sbed, Carl Olsen, Willdabeast, Caro Asercion, Quoting, Faithtoken, Zeromancer and John Redman. Available on game-icons.net. Per-icon authors are in `scripts/data/talent-icons.json`, the licence note and author list in `public/assets/talent/README.md`.
