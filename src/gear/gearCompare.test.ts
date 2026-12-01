@@ -76,7 +76,7 @@ describe("compareGear", () => {
     // Cooldown reads as a reduction: −25% → 0% is a rise, so it is worse.
     const cd = rows.find((r) => r.label.endsWith("cooldown"))!;
     expect(cd).toMatchObject({
-      from: "-25%",
+      from: "−25%",
       to: "0%",
       delta: "▲25%",
       better: false,
@@ -92,7 +92,7 @@ describe("compareGear", () => {
     const rows = compareGear(catalog, g, equipItem(catalog, g, 2));
     expect(rows.find((r) => r.label.endsWith("cooldown"))).toMatchObject({
       from: "0%",
-      to: "-9%",
+      to: "−9%",
       delta: "▼9%",
       better: true,
     });

@@ -1,5 +1,5 @@
 import { basePlayerTuning, type PlayerTuning } from "../config/player";
-import { spellLabel } from "./gearText";
+import { MINUS, spellLabel } from "./gearText";
 import {
   armourReduction,
   effectivePlayerTuning,
@@ -94,7 +94,10 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 function fmt(v: number, digits = 0, suffix = ""): string {
   const f = 10 ** digits;
   const r = Math.round(v * f) / f;
-  return `${Object.is(r, -0) ? 0 : r}${suffix}`;
+  const n = Object.is(r, -0) ? 0 : r;
+  // A bare value (no "+"), but a reduction row's drop keeps the same minus
+  // glyph the item lines and the info tooltip use.
+  return `${n < 0 ? MINUS : ""}${Math.abs(n)}${suffix}`;
 }
 
 function row(
@@ -121,8 +124,8 @@ function row(
 
 /**
  * Rows for the per-element / per-spell stat maps. `sign` flips a stat that is
- * stored as a reduction (cooldown) so the row reads like the item line: −9%
- * cooldown, a drop that helps the player.
+ * stored as a reduction (cooldown) so the row reads like the item line and the
+ * tooltip: −9% cooldown, a drop that helps the player.
  */
 function keyedRows(
   before: Record<string, number | undefined>,
