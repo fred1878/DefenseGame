@@ -302,8 +302,10 @@ function styledText(str: string) {
     padding: null as null,
     context: {
       font: "",
-      measureText(this: { font: string }, s: string) {
+      measureCalls: 0,
+      measureText(this: { font: string; measureCalls: number }, s: string) {
         const px = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)?.[1]) || 12;
+        this.measureCalls++;
         return { width: s.length * px * 0.5 };
       },
     },
@@ -365,6 +367,23 @@ describe("fitText", () => {
     // Same label again: the fit result is already on screen, nothing to write.
     fitText(asText(t), "aaaaaaaaaaaa", 40);
     expect(t.setTextCalls).toEqual(["aaaaa…"]);
+  });
+
+  it("measures nothing when the same label is fitted again", () => {
+    const t = styledText("");
+    fitText(asText(t), "aaaaaaaaaaaa", 40);
+    expect(t.text).toBe("aaaaa…");
+    const measured = t.context.measureCalls;
+    expect(measured).toBeGreaterThan(0);
+
+    fitText(asText(t), "aaaaaaaaaaaa", 40);
+    expect(t.context.measureCalls).toBe(measured);
+
+    // Text changed behind its back: the memo must not trust itself.
+    t.setText("other");
+    fitText(asText(t), "aaaaaaaaaaaa", 40);
+    expect(t.text).toBe("aaaaa…");
+    expect(t.context.measureCalls).toBeGreaterThan(measured);
   });
 
   it("counts letter spacing when measuring", () => {

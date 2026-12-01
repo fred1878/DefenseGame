@@ -993,13 +993,15 @@ export function fitTextShrinking(
 ): void {
   const startPx = Number.parseFloat(String(t.style.fontSize)) || 13;
   let px = startPx;
-  // Measure each step instead of rendering it: `setFontSize` re-rasterises too.
-  while (px > minPx) {
-    const w = lineWidthAt(t, str, px);
-    if (w === null || w <= maxW) break;
-    px -= 1;
+  if (!fitUpToDate(t, str, maxW)) {
+    // Measure each step instead of rendering it: `setFontSize` re-rasterises too.
+    while (px > minPx) {
+      const w = lineWidthAt(t, str, px);
+      if (w === null || w <= maxW) break;
+      px -= 1;
+    }
+    if (px !== startPx) t.setFontSize(px);
   }
-  if (px !== startPx) t.setFontSize(px);
   fitText(t, str, maxW);
 }
 
@@ -1051,6 +1053,38 @@ function lineWidthAt(
 }
 
 /**
+ * The last label `fitText` produced for a Text, so fitting the same request
+ * again measures nothing. A warm panel reopen re-fits every card label; the
+ * answer cannot have changed unless the Text, its font or the request did,
+ * and all three are checked before trusting this.
+ */
+type FitMemo = { src: string; maxW: number; font: string; out: string };
+const fitMemo = new WeakMap<Phaser.GameObjects.Text, FitMemo>();
+
+/** The font Phaser draws a Text in (`"bold 15px Family"`); "" for a stand-in. */
+function fontOf(t: Phaser.GameObjects.Text): string {
+  const style = (t as unknown as LiveText).style;
+  if (!style?.fontFamily) return "";
+  return [style.fontStyle, style.fontSize, style.fontFamily].join(" ").trim();
+}
+
+/** True when `t` already shows the label `fitText` would produce for this request. */
+function fitUpToDate(
+  t: Phaser.GameObjects.Text,
+  str: string,
+  maxW: number,
+): boolean {
+  const memo = fitMemo.get(t);
+  return (
+    memo !== undefined &&
+    memo.src === str &&
+    memo.maxW === maxW &&
+    memo.font === fontOf(t) &&
+    t.text === memo.out
+  );
+}
+
+/**
  * Trim `str` with "…" until the text fits `maxW` (no-op when width is unknown).
  * The widest fitting prefix is found by measuring, then written once: `setText`
  * re-rasterises and re-uploads the whole label, so trimming a character at a
@@ -1062,16 +1096,26 @@ export function fitText(
   str: string,
   maxW: number,
 ): void {
+  if (fitUpToDate(t, str, maxW)) return;
   const full = lineWidth(t, str);
   if (full === null) {
     t.setText(str);
     trimByRendering(t, str, maxW);
+    // Phaser's own width answered this one; nothing worth remembering.
+    fitMemo.delete(t);
     return;
   }
-  if (full <= maxW) {
-    t.setText(str);
-    return;
-  }
+  const out = full <= maxW ? str : trimmedToWidth(t, str, maxW);
+  t.setText(out);
+  fitMemo.set(t, { src: str, maxW, font: fontOf(t), out });
+}
+
+/** The widest prefix of `str` that fits `maxW` with an "…" (at least one char). */
+function trimmedToWidth(
+  t: Phaser.GameObjects.Text,
+  str: string,
+  maxW: number,
+): string {
   let lo = 1;
   let hi = str.length;
   while (lo < hi) {
@@ -1081,7 +1125,7 @@ export function fitText(
     if (w !== null && w <= maxW) lo = mid;
     else hi = mid - 1;
   }
-  t.setText(`${str.slice(0, lo).trimEnd()}…`);
+  return `${str.slice(0, lo).trimEnd()}…`;
 }
 
 /** Fallback trim against Phaser's own width, for text that cannot be measured. */
