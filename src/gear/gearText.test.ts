@@ -53,6 +53,32 @@ describe("gearText labels", () => {
     );
   });
 
+  it("shows a thermal shock's held window and its hit-only form", () => {
+    const held: GearMechanic = {
+      kind: "thermalShock",
+      damageType: "fire",
+      bonusPct: 30,
+      stunMs: 700,
+      cooldownMs: 5000,
+      buffMs: 2000,
+    };
+    const hitOnly: GearMechanic = {
+      kind: "thermalShock",
+      damageType: "frost",
+      bonusPct: 45,
+      stunMs: 900,
+      cooldownMs: 4500,
+    };
+    expect(mechanicLabel(held)).toBe(
+      "Fire hit on a chilled enemy: +30% damage for 2s, 0.7s stun (once per 5s per enemy)",
+    );
+    expect(mechanicLabel(hitOnly)).toBe(
+      "Frost hit on a burning enemy: +45% damage, 0.9s stun (once per 4.5s per enemy)",
+    );
+    expect(mechanicCardLabel(held)).toBe("+30% for 2s vs chilled");
+    expect(mechanicCardLabel(hitOnly)).toBe("+45% vs burning");
+  });
+
   it("formats modifiers, procs and spell names", () => {
     expect(modifierLabel({ stat: "armour", value: 12 })).toBe("+12 Armour");
     expect(modifierLabel({ stat: "attackSpeedPct", value: -5 })).toBe(

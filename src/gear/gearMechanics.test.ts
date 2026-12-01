@@ -1,9 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import {
   applyDamage,
   playerTalentHit,
   playerThornsHit,
+  playerWeaponHit,
+  playerSpellHit,
   structureHit,
   enemyHit,
   worldHit,
@@ -17,7 +19,11 @@ import {
   mergeMechanics,
 } from "./gearMechanics";
 import { displayItemLevel } from "./gearText";
-import type { ActiveAbilityDef, GearMechanic } from "./gearTypes";
+import type {
+  ActiveAbilityDef,
+  GearEffectHost,
+  GearMechanic,
+} from "./gearTypes";
 import { resolveItem } from "./itemStats";
 
 function target(team: "player" | "enemy", hp = 100): Damageable {
@@ -124,6 +130,141 @@ const MERGE_RULES: Record<
       { kind: "killRefund", ms: 250 },
     ],
     merged: [{ kind: "killRefund", ms: 750 }],
+  },
+  thermalShock: {
+    rows: [
+      {
+        kind: "thermalShock",
+        damageType: "fire",
+        bonusPct: 20,
+        stunMs: 700,
+        cooldownMs: 6000,
+        buffMs: 1500,
+      },
+      {
+        kind: "thermalShock",
+        damageType: "fire",
+        bonusPct: 10,
+        stunMs: 900,
+        cooldownMs: 4000,
+        buffMs: 2000,
+      },
+      {
+        kind: "thermalShock",
+        damageType: "frost",
+        bonusPct: 15,
+        stunMs: 500,
+        cooldownMs: 8000,
+      },
+    ],
+    merged: [
+      {
+        kind: "thermalShock",
+        damageType: "fire",
+        bonusPct: 30,
+        stunMs: 900,
+        cooldownMs: 4000,
+        buffMs: 2000,
+      },
+      {
+        kind: "thermalShock",
+        damageType: "frost",
+        bonusPct: 15,
+        stunMs: 500,
+        cooldownMs: 8000,
+      },
+    ],
+  },
+  stormchain: {
+    rows: [
+      {
+        kind: "stormchain",
+        everyHits: 4,
+        damage: 10,
+        jumps: 2,
+        rangeWu: 120,
+        damageType: "lightning",
+      },
+      {
+        kind: "stormchain",
+        everyHits: 3,
+        damage: 5,
+        jumps: 3,
+        rangeWu: 150,
+        damageType: "lightning",
+      },
+    ],
+    merged: [
+      {
+        kind: "stormchain",
+        damageType: "lightning",
+        damage: 15,
+        everyHits: 3,
+        jumps: 3,
+        rangeWu: 150,
+      },
+    ],
+  },
+  riposte: {
+    rows: [
+      { kind: "riposte", charges: 1, bonusPct: 20, durationMs: 2000 },
+      { kind: "riposte", charges: 2, bonusPct: 40, durationMs: 4000 },
+    ],
+    merged: [{ kind: "riposte", charges: 3, bonusPct: 60, durationMs: 4000 }],
+  },
+  soulflare: {
+    rows: [
+      {
+        kind: "soulflare",
+        damagePctMaxHp: 20,
+        radiusWu: 100,
+        damageType: "fire",
+        cooldownMs: 5000,
+      },
+      {
+        kind: "soulflare",
+        damagePctMaxHp: 5,
+        radiusWu: 130,
+        damageType: "fire",
+        cooldownMs: 3000,
+      },
+    ],
+    merged: [
+      {
+        kind: "soulflare",
+        damageType: "fire",
+        damagePctMaxHp: 25,
+        radiusWu: 130,
+        cooldownMs: 3000,
+      },
+    ],
+  },
+  arcAura: {
+    rows: [
+      {
+        kind: "arcAura",
+        intervalMs: 1500,
+        damage: 5,
+        radiusWu: 90,
+        damageType: "lightning",
+      },
+      {
+        kind: "arcAura",
+        intervalMs: 900,
+        damage: 4,
+        radiusWu: 160,
+        damageType: "lightning",
+      },
+    ],
+    merged: [
+      {
+        kind: "arcAura",
+        damageType: "lightning",
+        damage: 9,
+        intervalMs: 900,
+        radiusWu: 160,
+      },
+    ],
   },
   conditionDamage: {
     rows: [
@@ -267,6 +408,233 @@ describe("conditional damage", () => {
     expect(
       rt.damageDealtMult(target("enemy"), playerThornsHit(1, "impact")),
     ).toBeCloseTo(1.5);
+  });
+});
+
+function fakeHost(overrides: Partial<GearEffectHost> = {}): GearEffectHost {
+  return {
+    playerPosition: () => ({ x: 0, y: 0 }),
+    enemiesNear: () => [],
+    damageEnemy: () => {},
+    isChilled: () => false,
+    isBurning: () => false,
+    applyStun: () => {},
+    showArc: () => {},
+    showAuraPulse: () => {},
+    showDetonation: () => {},
+    ...overrides,
+  };
+}
+
+describe("reaction mechanics", () => {
+  it("reacts fire into a chilled enemy, stuns it, and cools down per enemy", () => {
+    const applyStun = vi.fn();
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "thermalShock",
+          damageType: "fire",
+          bonusPct: 25,
+          stunMs: 700,
+          cooldownMs: 6000,
+        },
+      ],
+      null,
+    );
+    rt.setEffectHost(fakeHost({ isChilled: () => true, applyStun }));
+    const enemy = target("enemy");
+    expect(
+      rt.damageDealtMult(enemy, playerWeaponHit(10, "fire", "melee")),
+    ).toBeCloseTo(1.25);
+    expect(applyStun).toHaveBeenCalledWith("enemy-1", 700);
+    // Inside the per-enemy cooldown the reaction cannot fire again.
+    expect(
+      rt.damageDealtMult(enemy, playerWeaponHit(10, "fire", "melee")),
+    ).toBe(1);
+    // A different enemy still reacts.
+    const other: Damageable = {
+      id: "enemy-2",
+      hp: 100,
+      maxHp: 100,
+      alive: true,
+      team: "enemy",
+    };
+    expect(
+      rt.damageDealtMult(other, playerWeaponHit(10, "fire", "melee")),
+    ).toBeCloseTo(1.25);
+  });
+
+  it("only reacts the element it authors and the state it needs", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "thermalShock",
+          damageType: "frost",
+          bonusPct: 30,
+          stunMs: 500,
+          cooldownMs: 1000,
+        },
+      ],
+      null,
+    );
+    rt.setEffectHost(fakeHost({ isBurning: () => true }));
+    const enemy = target("enemy");
+    // A fire hit is not this row's element.
+    expect(
+      rt.damageDealtMult(enemy, playerWeaponHit(10, "fire", "melee")),
+    ).toBe(1);
+    expect(
+      rt.damageDealtMult(enemy, playerWeaponHit(10, "frost", "melee")),
+    ).toBeCloseTo(1.3);
+  });
+
+  it("holds a fire reaction's bonus on later hits instead of the reacting tick", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "thermalShock",
+          damageType: "fire",
+          bonusPct: 40,
+          stunMs: 700,
+          cooldownMs: 5000,
+          buffMs: 2000,
+        },
+      ],
+      null,
+    );
+    rt.setEffectHost(fakeHost({ isChilled: () => true }));
+    const enemy = target("enemy");
+    // The trigger is the tiny fire DoT tick and is not itself boosted.
+    expect(rt.damageDealtMult(enemy, playerSpellHit(1.5, "fire", "dot"))).toBe(
+      1,
+    );
+    // Every hit inside the window carries the bonus, whatever its element.
+    rt.tick(1);
+    expect(
+      rt.damageDealtMult(enemy, playerWeaponHit(10, "impact", "melee")),
+    ).toBeCloseTo(1.4);
+    expect(
+      rt.damageDealtMult(enemy, playerSpellHit(1.5, "fire", "dot")),
+    ).toBeCloseTo(1.4);
+    // The window closes on its own.
+    rt.tick(2000);
+    expect(
+      rt.damageDealtMult(enemy, playerWeaponHit(10, "impact", "melee")),
+    ).toBe(1);
+  });
+
+  it("banks one riposte charge on a hit taken and spends it on a weapon hit", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [{ kind: "riposte", charges: 1, bonusPct: 50, durationMs: 1000 }],
+      null,
+    );
+    const enemy = target("enemy");
+    expect(
+      rt.damageDealtMult(enemy, playerWeaponHit(10, "impact", "melee")),
+    ).toBe(1);
+    rt.playerHit(100);
+    expect(
+      rt.damageDealtMult(enemy, playerWeaponHit(10, "impact", "melee")),
+    ).toBeCloseTo(1.5);
+    // The charge is spent.
+    expect(
+      rt.damageDealtMult(enemy, playerWeaponHit(10, "impact", "melee")),
+    ).toBe(1);
+    // A banked charge also lapses with its window.
+    rt.playerHit(200);
+    rt.tick(1500);
+    expect(
+      rt.damageDealtMult(enemy, playerWeaponHit(10, "impact", "melee")),
+    ).toBe(1);
+  });
+
+  it("fills and resets the stormchain meter", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "stormchain",
+          everyHits: 2,
+          damage: 12,
+          jumps: 3,
+          rangeWu: 100,
+          damageType: "lightning",
+        },
+      ],
+      null,
+    );
+    expect(rt.consumeStormchain(0)).toBeNull();
+    expect(rt.consumeStormchain(100)).toEqual({
+      damage: 12,
+      jumps: 3,
+      rangeWu: 100,
+      damageType: "lightning",
+    });
+    expect(rt.consumeStormchain(200)).toBeNull();
+  });
+
+  it("opens one soulflare window per cooldown", () => {
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "soulflare",
+          damagePctMaxHp: 25,
+          radiusWu: 120,
+          damageType: "fire",
+          cooldownMs: 4000,
+        },
+      ],
+      null,
+    );
+    expect(rt.consumeSoulflare(0)).toEqual({
+      damagePctMaxHp: 25,
+      radiusWu: 120,
+      damageType: "fire",
+    });
+    expect(rt.consumeSoulflare(3999)).toBeNull();
+    expect(rt.consumeSoulflare(4000)).toEqual({
+      damagePctMaxHp: 25,
+      radiusWu: 120,
+      damageType: "fire",
+    });
+  });
+
+  it("pulses an arc aura on its interval at nearby enemies", () => {
+    const damageEnemy = vi.fn();
+    const showAuraPulse = vi.fn();
+    const rt = new GearMechanicsRuntime();
+    rt.configure(
+      [
+        {
+          kind: "arcAura",
+          intervalMs: 1000,
+          damage: 7,
+          radiusWu: 120,
+          damageType: "lightning",
+        },
+      ],
+      null,
+    );
+    rt.setEffectHost(
+      fakeHost({ enemiesNear: () => ["a", "b"], damageEnemy, showAuraPulse }),
+    );
+    rt.tick(0);
+    expect(damageEnemy).not.toHaveBeenCalled();
+    rt.tick(1000);
+    expect(damageEnemy).toHaveBeenCalledTimes(2);
+    expect(damageEnemy).toHaveBeenCalledWith("a", 7, "lightning");
+    // The pulse draws its real reach, even with no enemy in it.
+    expect(showAuraPulse).toHaveBeenCalledWith(0, 0, 120, "lightning");
+    rt.tick(1500);
+    expect(damageEnemy).toHaveBeenCalledTimes(2);
+    expect(showAuraPulse).toHaveBeenCalledTimes(1);
+    rt.tick(2000);
+    expect(damageEnemy).toHaveBeenCalledTimes(4);
   });
 });
 

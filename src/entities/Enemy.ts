@@ -335,7 +335,12 @@ function bindEnemyDeath(
     }
     recycleEnemyNameplateAfterDeath(enemy.nameplate, scene, () => {});
     if (hit.origin === "player") {
-      gearNoteEnemyKilled(scene.time?.now ?? 0);
+      gearNoteEnemyKilled(scene.time?.now ?? 0, {
+        id: enemy.id,
+        x: enemy.sprite.x,
+        y: enemy.sprite.y,
+        maxHp: enemy.damageable.maxHp,
+      });
       noteTalentEnemyKilled(scene.time?.now ?? 0);
     }
     onDeath();
