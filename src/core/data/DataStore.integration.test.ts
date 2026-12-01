@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { deriveGroundTapAutoCastSpellIds } from "../../content/spellGroundTapCast";
+import { DAMAGE_NUMBER_KINDS } from "../../config/damageNumbers";
+import { PRESENTATION_FAMILIES } from "../../combat/rules/damageTypes";
 import { DataStore } from "./DataStore";
 
 const dataDir = path.join(process.cwd(), "public/data");
@@ -234,10 +236,10 @@ describe("public data fixtures", () => {
     expect(Array.isArray(active!.obstacles)).toBe(true);
   });
 
-  it("hit-flash.json defines duration and flavor entries", () => {
+  it("hit-flash.json defines duration and family entries", () => {
     const hitFlash = readJson("hit-flash.json") as {
       durationMs: number;
-      flavors: Record<
+      families: Record<
         string,
         {
           tint: number;
@@ -249,18 +251,33 @@ describe("public data fixtures", () => {
       >;
     };
     expectFiniteNumber(hitFlash.durationMs, "hit-flash.durationMs");
-    for (const flavor of ["physical", "fire", "frost", "water", "lightning"]) {
-      const entry = hitFlash.flavors[flavor];
-      expect(entry, `hit-flash.flavors.${flavor}`).toBeDefined();
-      expectFiniteNumber(entry!.tint, `hit-flash.flavors.${flavor}.tint`);
+    for (const family of PRESENTATION_FAMILIES) {
+      const entry = hitFlash.families[family];
+      expect(entry, `hit-flash.families.${family}`).toBeDefined();
+      expectFiniteNumber(entry!.tint, `hit-flash.families.${family}.tint`);
       expect(["fill", "multiply"]).toContain(entry!.mode);
       expectFiniteNumber(
         entry!.peakAlpha,
-        `hit-flash.flavors.${flavor}.peakAlpha`,
+        `hit-flash.families.${family}.peakAlpha`,
       );
       expect(typeof entry!.colorFade).toBe("boolean");
       expect(typeof entry!.alphaFade).toBe("boolean");
     }
+  });
+
+  it("presentation tables cover exactly the taxonomy families", () => {
+    const hitFlash = readJson("hit-flash.json") as {
+      families: Record<string, unknown>;
+    };
+    expect(Object.keys(hitFlash.families).sort()).toEqual(
+      [...PRESENTATION_FAMILIES].sort(),
+    );
+    const damageNumbers = readJson("damage-numbers.json") as {
+      styles: Record<string, unknown>;
+    };
+    expect(Object.keys(damageNumbers.styles).sort()).toEqual(
+      [...DAMAGE_NUMBER_KINDS].sort(),
+    );
   });
 
   it("entity-physics and enemy-ai json load", () => {

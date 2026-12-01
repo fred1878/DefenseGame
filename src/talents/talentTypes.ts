@@ -173,7 +173,48 @@ export type TalentAbility =
   /** Every hit rolls crit twice; a double crit adds `bonusPct`% damage. */
   | { kind: "doubleCrit"; bonusPct: number }
   /** Every hit taken rolls crit: half damage, and a lethal one is survived. */
-  | { kind: "fateRoll"; wardMs: number };
+  | { kind: "fateRoll"; wardMs: number }
+  /** Grave Gift / Gravecall: how many zombies the night raises. */
+  | { kind: "risenZombie"; count: number }
+  /** Spirit Caller / Deathless Vow: how many wraiths the night raises. */
+  | { kind: "risenWraith"; count: number; lifeStealPct?: number }
+  /**
+   * Gravecall's revive charge: `kills` enemy kills to recharge, ally killing
+   * blows count `allyKillsCount`, and `reductionPerRank` cuts the cost per rank.
+   */
+  | {
+      kind: "zombieRevive";
+      kills: number;
+      allyKillsCount: number;
+      reductionPerRank: number;
+    }
+  /** Cold Hands: melee ally hits slow while the player's frost window is up. */
+  | { kind: "allyOnHitSlow"; slowPct: number; ms: number; windowMs: number }
+  /** Requiem: each ally hit grants spell vamp for a short window. */
+  | { kind: "spellVampOnAllyHit"; pct: number; ms: number }
+  /** Choir Initiate: max HP per ally summoned this fight. */
+  | { kind: "summonMaxHp"; hp: number }
+  /** Chorus Master: attack speed per ally currently summoned. */
+  | { kind: "chorusSpeed"; pctPerAlly: number }
+  /** Necrotic Bloom: frost spells also deal this share of their damage as shadow. */
+  | { kind: "frostShadowRider"; pct: number }
+  /** Grave Pact: an ally death heals the player and halves incoming damage. */
+  | {
+      kind: "gravePact";
+      healPct: number;
+      ms: number;
+      damageTakenMult: number;
+    }
+  /** Deathless: Shadowform's length, spell damage and the twin bolts per cast. */
+  | {
+      kind: "deathlessShadowform";
+      durationMs: number;
+      spellDamagePct: number;
+      shadowDamagePct: number;
+      boltPowerPct: number;
+    }
+  /** Deathless Vow: the player heals for a share of the wraiths' damage. */
+  | { kind: "allyDamageHeal"; healPct: number };
 
 /** What one rank of a node, one attunement tier or one pact rank adds. */
 export type TalentEffect = {

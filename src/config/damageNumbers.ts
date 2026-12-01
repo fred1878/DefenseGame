@@ -1,8 +1,7 @@
 import { setTuning, tuning } from "../tuning/gameTuning";
 /**
  * Tunable floating damage-number presentation for Defense night.
- * Visual kinds cover every combat DamageFlavor plus heal and reserved
- * poison/plague styling for future sources.
+ * Visual kinds cover every presentation family plus heal and blocked.
  */
 
 export const DAMAGE_NUMBER_KINDS = [
@@ -11,7 +10,8 @@ export const DAMAGE_NUMBER_KINDS = [
   "frost",
   "lightning",
   "water",
-  "poison",
+  "shadow",
+  "arcane",
   "heal",
   "blocked",
 ] as const;
@@ -44,7 +44,7 @@ export type DamageNumberMotion = {
   flickerHz?: number;
   /** Optional lightning-style position shake in world pixels. */
   jitterPx?: number;
-  /** Optional sine-wave horizontal amplitude (water / poison). */
+  /** Optional sine-wave horizontal amplitude (water). */
   waveAmp?: number;
   /** Wave frequency in Hz. */
   waveHz?: number;

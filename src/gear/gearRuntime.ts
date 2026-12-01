@@ -1,16 +1,26 @@
-import type { DamageFlavor, Damageable } from "../combat/rules/DamageSystem";
+import type {
+  DamageCause,
+  DamageType,
+  Damageable,
+} from "../combat/rules/DamageSystem";
 import {
   setDamageDealtModifier,
   setPlayerHitResolver,
 } from "../combat/rules/DamageSystem";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setDotDamageMult } from "../combat/rules/dotDamage";
+import { damageClass } from "../combat/rules/damageTypes";
 import {
   talentFlatReductionMult,
+  talentIncomingDamageMult,
   talentSpellDamageMult,
   talentSpellEcho,
 } from "../combat/rules/talentHooks";
-import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
+import {
+  applyEffectivePlayerTuning,
+  basePlayerTuning,
+  playerTuning,
+} from "../config/player";
 import { getGearCatalog } from "./gearCatalog";
 import {
   applyThorns,
@@ -132,16 +142,21 @@ function applyTuning(): void {
 
 /** Install the damage choke-point hooks (player-dealt / player-taken). */
 function installCombatHooks(): void {
-  setDamageDealtModifier((target, amount, source) => {
+  setDamageDealtModifier((target, hit) => {
     // Conditional rows read the live player HP here, at the one choke point
     // every hit the player deals already passes through.
     const player = runtime.playerLookup?.();
     const playerHpPct =
       player && player.maxHp > 0 ? (player.hp / player.maxHp) * 100 : undefined;
+    // Element and class bonuses land here, once per instance: no hit can take
+    // them twice. Enemy, ally and structure hits carry their own numbers.
+    const typeMult =
+      hit.origin === "player" ? gearDamageTypeMult(hit.type, hit.cause) : 1;
     return Math.max(
       0,
-      amount *
-        runtime.mechanics.damageDealtMult(target, source, { playerHpPct }),
+      hit.amount *
+        runtime.mechanics.damageDealtMult(target, hit, { playerHpPct }) *
+        typeMult,
     );
   });
   setPlayerHitResolver((amount, meleeAttackerId) => {
@@ -154,11 +169,13 @@ function installCombatHooks(): void {
     // Flat mitigation lands after armour: the amount here is already reduced.
     if (hit.blocked) return { damage: 0, blocked: true };
     return {
-      damage: Math.max(
-        0,
-        amount -
-          runtime.stats.flat.flatDamageReduction * talentFlatReductionMult(),
-      ),
+      // Grave Pact halves what is left after armour and flat reduction.
+      damage:
+        Math.max(
+          0,
+          amount -
+            runtime.stats.flat.flatDamageReduction * talentFlatReductionMult(),
+        ) * talentIncomingDamageMult(),
       blocked: false,
     };
   });
@@ -323,27 +340,102 @@ export function gearUseActiveAbility(
   return result;
 }
 
+/**
+ * Everything a risen ally inherits from the player. The zombie halves the
+ * melee numbers, the wraith takes them whole; both add the tree's ally lines.
+ */
+export type GearAllySource = {
+  maxHp: number;
+  armour: number;
+  meleeDamage: number;
+  damagePct: number;
+  critChancePct: number;
+  critDamagePct: number;
+  lifeStealPct: number;
+  attackSpeedPct: number;
+  allyArmour: number;
+  allyArmourPct: number;
+  allyMaxHpPct: number;
+  allyFlatReduction: number;
+  allyLifeStealPct: number;
+  allyDamagePct: number;
+  allyAttackSpeedPct: number;
+  allyFrostRiderPct: number;
+};
+
+export function gearAllySource(): GearAllySource {
+  const f = runtime.stats.flat;
+  return {
+    maxHp: playerTuning().maxHp,
+    armour: f.armour,
+    meleeDamage: playerTuning().meleeDamage,
+    damagePct: f.damagePct,
+    critChancePct: playerTuning().critChancePct,
+    critDamagePct: playerTuning().critDamagePct,
+    lifeStealPct: f.lifestealPct,
+    attackSpeedPct: f.attackSpeedPct,
+    allyArmour: f.allyArmour,
+    allyArmourPct: f.allyArmourPct,
+    allyMaxHpPct: f.allyMaxHpPct,
+    allyFlatReduction: f.allyFlatReduction,
+    allyLifeStealPct: f.allyLifeStealPct,
+    allyDamagePct: f.allyDamagePct,
+    allyAttackSpeedPct: f.allyAttackSpeedPct,
+    allyFrostRiderPct: f.allyFrostRiderPct,
+  };
+}
+
+/** Spell vamp from gear and talents (Requiem's window is added by the scene). */
+export function gearSpellVampPct(): number {
+  return runtime.stats.flat.spellVampPct;
+}
+
+/** Damage share armour removes at `armour` on the shared curve. */
+export function gearArmourReduction(armour: number): number {
+  return armourReduction(getGearCatalog(), armour);
+}
+
 /** Incoming damage multiplier from armour (1 = no reduction). */
 export function gearDamageTakenMult(): number {
   return runtime.damageTakenMult;
 }
 
-/** Spell power × element × named-spell × blast bonus, plus talent ramp. */
+/**
+ * Damage bonus for one hit: `elementDamagePct[type]` plus, for physical
+ * damage, the general `damagePct`, plus, for a weapon-caused hit,
+ * `classDamagePct`. The percents add before they apply, so a hit takes one
+ * bonus — see `docs/DAMAGE.md` §4.3. `cause` is required so a caller cannot
+ * silently drop the weapon-only stat.
+ */
+export function gearDamageTypeMult(
+  type: DamageType,
+  cause: DamageCause,
+): number {
+  const s = runtime.stats;
+  const cls = damageClass(type);
+  const pct =
+    (s.elementDamagePct[type] ?? 0) +
+    (cls === "physical" ? s.flat.damagePct : 0) +
+    (cause === "weapon" ? (s.classDamagePct[cls] ?? 0) : 0);
+  return Math.max(0, 1 + pct / 100);
+}
+
+/**
+ * Spell power × named-spell × blast bonus, plus talent ramp. Element and class
+ * bonuses are not here: they ride the hit through `gearDamageTypeMult`.
+ */
 export function gearSpellDamageMult(def?: {
   id: string;
-  damageFlavor?: DamageFlavor | undefined;
+  damageType?: DamageType | undefined;
   mechanicType?: string | undefined;
 }): number {
   const s = runtime.stats;
   let mult = 1 + s.flat.spellPowerPct / 100;
-  if (def?.damageFlavor) {
-    mult *= 1 + (s.elementDamagePct[def.damageFlavor] ?? 0) / 100;
-  }
   if (def) mult *= 1 + (s.spellDamagePct[def.id] ?? 0) / 100;
   if (def?.mechanicType === "blast") {
     mult *= 1 + s.flat.blastDamagePct / 100;
   }
-  mult *= talentSpellDamageMult();
+  mult *= talentSpellDamageMult(def);
   return Math.max(0, mult);
 }
 
@@ -384,6 +476,12 @@ export function gearSpellCooldownMul(spellId: string): number {
 
 export function gearWeaponProcs(): readonly OnHitProc[] {
   return runtime.stats.procs;
+}
+
+/** Damage type the equipped weapon deals (`impact` when none is equipped). */
+export function gearWeaponDamageType(kind: WeaponKind): DamageType {
+  const profile = kind === "melee" ? runtime.stats.melee : runtime.stats.ranged;
+  return profile?.damageType ?? "impact";
 }
 
 /** Ranged weapon shot sprite (texture key + optional tint), or null for the default stone. */

@@ -1,4 +1,5 @@
-import { MELEE_HIT_FLAVOR, applyDamage } from "../../combat/rules/DamageSystem";
+import { applyDamage, playerWeaponHit } from "../../combat/rules/DamageSystem";
+import { gearWeaponDamageType } from "../../gear/gearRuntime";
 import { decayEnemyKnockback } from "../../combat/rules/enemyKnockback";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { enemyCollisionBodyRadius } from "../../entities/entityPhysics";
@@ -85,7 +86,10 @@ export function applyTalentWeaponHit(
   if (rng() * 100 < sweepingStrikeChance()) {
     const other = nearestOtherEnemy(host, hit.enemyId);
     if (other) {
-      applyDamage(other.damageable, hit.damage, MELEE_HIT_FLAVOR, "melee");
+      applyDamage(
+        other.damageable,
+        playerWeaponHit(hit.damage, gearWeaponDamageType("melee"), "melee"),
+      );
     }
   }
   // The heavy-blow roll happened while pricing this hit, so the flag is read
@@ -164,7 +168,10 @@ export function tickCrushingBlows(host: CrushingBlowHost): void {
       // Only bodies ahead of the flight are struck by the thrown enemy.
       if (ex * nx + ey * ny <= 0) continue;
       flight.hit.add(enemy.id);
-      applyDamage(enemy.damageable, flight.damage, MELEE_HIT_FLAVOR, "melee");
+      applyDamage(
+        enemy.damageable,
+        playerWeaponHit(flight.damage, gearWeaponDamageType("melee"), "melee"),
+      );
     }
   }
 }

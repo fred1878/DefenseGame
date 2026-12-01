@@ -494,7 +494,7 @@ function runFit(dirs) {
 }
 
 /**
- * Damage tally vs the model: weapon (physical) damage per second over the
+ * Damage tally vs the model: weapon (`impact`) damage per second over the
  * model's single-target weapon DPS (≈ enemies hit per swing × uptime), and
  * element damage per second over the bar's moving / still single-target DPS.
  */
@@ -505,10 +505,10 @@ function tally(dirs) {
   for (const r of rows) {
     const t = r.tally;
     const sec = Math.max(1, r.seconds);
-    const phys = (t.physical?.damage ?? 0) / sec;
+    const phys = (t.impact?.damage ?? 0) / sec;
     const elem =
       Object.entries(t)
-        .filter(([k]) => k !== "physical")
+        .filter(([k]) => k !== "impact")
         .reduce((a, [, v]) => a + v.damage, 0) / sec;
     const p = r.sample.power;
     const moving = p.spells.reduce((a, s) => a + s.movingDps * s.mult, 0);

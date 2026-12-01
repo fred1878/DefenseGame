@@ -3,11 +3,13 @@ import type Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../config";
 import { COMBAT_FX_TEXTURE, SPRITE_DISPLAY } from "../content/assets";
 import { worldDisplayPx } from "../config/worldScale";
-import type { Damageable, DamageFlavor } from "../combat/rules/DamageSystem";
+import type { Damageable, DamageType } from "../combat/rules/DamageSystem";
 import {
   applyDamage,
-  applyKitDamage,
-  STRUCTURE_DAMAGE_SOURCE,
+  enemyHit,
+  playerSpellHit,
+  playerWeaponHit,
+  structureHit,
 } from "../combat/rules/DamageSystem";
 import type { EnemyCritStats } from "../core/enemyTuning";
 import { segmentFirstCircleHitT } from "../combat/rules/Hitbox";
@@ -43,7 +45,7 @@ export type PlayerProjectile = {
   id: string;
   sprite: Phaser.Physics.Arcade.Sprite;
   damage: number;
-  damageFlavor: DamageFlavor;
+  damageType: DamageType;
   maxTravel: number;
   traveled: number;
   prevX: number;
@@ -80,7 +82,7 @@ export type ProjectileDetonation = {
   y: number;
   radiusWu: number;
   damage: number;
-  flavor: DamageFlavor;
+  damageType: DamageType;
   /** Carried from the shot so the blast can crit like a direct hit. */
   attackerCrit?: EnemyCritStats;
 };
@@ -125,7 +127,7 @@ export function spawnPlayerProjectile(
   maxTravel: number,
   id: string,
   textureKey: string = COMBAT_FX_TEXTURE.stoneThrow,
-  damageFlavor: DamageFlavor,
+  damageType: DamageType,
 ): PlayerProjectile {
   const base = SPELL_BOLT_TEXTURES.has(textureKey)
     ? SPRITE_DISPLAY.fireBolt
@@ -149,7 +151,7 @@ export function spawnPlayerProjectile(
     id,
     sprite,
     damage,
-    damageFlavor,
+    damageType,
     maxTravel,
     traveled: 0,
     prevX: x,
@@ -226,11 +228,20 @@ export function updateProjectile(
       hitEnemyId = firstTarget.id;
       applyDamage(
         firstTarget.damageable,
-        projectile.damage,
-        projectile.damageFlavor,
         projectile.sourceStructureId
-          ? STRUCTURE_DAMAGE_SOURCE
-          : (projectile.spellId ?? "ranged"),
+          ? structureHit(projectile.damage, projectile.damageType, "projectile")
+          : projectile.spellId
+            ? playerSpellHit(
+                projectile.damage,
+                projectile.damageType,
+                "projectile",
+                { sourceId: projectile.spellId },
+              )
+            : playerWeaponHit(
+                projectile.damage,
+                projectile.damageType,
+                "projectile",
+              ),
       );
       if (behavior !== "aoe_on_hit") {
         // Push away from where the projectile struck, not from where it ended
@@ -262,7 +273,7 @@ export function updateProjectile(
         y: projectile.sprite.y,
         radiusWu: projectile.blastRadiusWu,
         damage: projectile.damage,
-        flavor: projectile.damageFlavor,
+        damageType: projectile.damageType,
       };
       projectile.pendingDetonation = detonation;
       despawnProjectileSprite(projectile.sprite);
@@ -285,7 +296,7 @@ export function updateProjectile(
         y: projectile.sprite.y,
         radiusWu: projectile.blastRadiusWu,
         damage: projectile.damage,
-        flavor: projectile.damageFlavor,
+        damageType: projectile.damageType,
       };
       projectile.pendingDetonation = detonation;
     }
@@ -360,6 +371,7 @@ export function spawnEnemyProjectile(
   damage: number,
   maxTravel: number,
   id: string,
+  damageType: DamageType,
   textureKey: string = COMBAT_FX_TEXTURE.stoneThrow,
 ): EnemyProjectile {
   const angle = Math.atan2(toY - fromY, toX - fromX);
@@ -373,7 +385,7 @@ export function spawnEnemyProjectile(
     maxTravel,
     id,
     textureKey,
-    "physical",
+    damageType,
   );
 }
 
@@ -388,6 +400,7 @@ export function spawnEnemyLobProjectile(
   damage: number,
   blastRadiusWu: number,
   id: string,
+  damageType: DamageType,
   textureKey: string = COMBAT_FX_TEXTURE.stoneThrow,
 ): EnemyProjectile {
   const dist = Math.hypot(toX - fromX, toY - fromY);
@@ -403,7 +416,7 @@ export function spawnEnemyLobProjectile(
     Math.max(dist + lob.lobOvershootPx, lob.lobMinTravelPx),
     id,
     textureKey,
-    "physical",
+    damageType,
   );
   proj.spellBehavior = "aoe_on_hit";
   proj.blastRadiusWu = blastRadiusWu;
@@ -435,23 +448,26 @@ function enemyBlastDetonation(
     y: projectile.sprite.y,
     radiusWu,
     damage: projectile.damage,
-    flavor: projectile.damageFlavor,
+    damageType: projectile.damageType,
     ...(projectile.attackerCrit
       ? { attackerCrit: projectile.attackerCrit }
       : {}),
   };
 }
 
+/** A body an enemy shot can physically reach: the player or a risen ally. */
+export type EnemyProjectileBody = {
+  x: number;
+  y: number;
+  radius: number;
+  damageable: Damageable;
+  sprite: Phaser.Physics.Arcade.Sprite;
+};
+
 export function updateEnemyProjectile(
   projectile: EnemyProjectile,
   deltaMs: number,
-  player: {
-    x: number;
-    y: number;
-    radius: number;
-    damageable: Damageable;
-    sprite: Phaser.Physics.Arcade.Sprite;
-  },
+  bodies: readonly EnemyProjectileBody[],
   knockback: number,
   incomingDamageMult = 1,
   /** The player cannot be hurt (win-screen hold): shots fly straight past. */
@@ -466,36 +482,57 @@ export function updateEnemyProjectile(
 
   aimProjectileSprite(projectile.sprite, projectile.sprite.texture.key);
 
-  const t = segmentFirstCircleHitT(
-    x0,
-    y0,
-    x1,
-    y1,
-    player.x,
-    player.y,
-    player.radius + enemyProjectilePlayerHitSlackPx(),
-  );
+  // A shot is aimed at the player or a targetable zombie, but it hits whatever
+  // body its step reaches first: a wraith standing in the way intercepts it.
+  let hitT: number | null = null;
+  let hitBody: EnemyProjectileBody | undefined;
+  for (const body of bodies) {
+    if (!body.damageable.alive) continue;
+    if (body.damageable.team === "player" && invulnerable) continue;
+    const bodyT = segmentFirstCircleHitT(
+      x0,
+      y0,
+      x1,
+      y1,
+      body.x,
+      body.y,
+      body.radius + enemyProjectilePlayerHitSlackPx(),
+    );
+    if (bodyT === null) continue;
+    if (hitT === null || bodyT < hitT) {
+      hitT = bodyT;
+      hitBody = body;
+    }
+  }
 
-  if (t !== null && player.damageable.alive && !invulnerable) {
+  if (hitBody && hitT !== null) {
+    const isPlayer = hitBody.damageable.team === "player";
     if (projectile.spellBehavior === "aoe_on_hit" && projectile.blastRadiusWu) {
       projectile.pendingDetonation = enemyBlastDetonation(
         projectile,
         projectile.blastRadiusWu,
       );
     } else {
-      applyKitDamage(
-        player.damageable,
-        projectile.damage * incomingDamageMult,
-        projectile.damageFlavor,
-        projectile.attackerCrit,
+      applyDamage(
+        hitBody.damageable,
+        enemyHit(
+          projectile.damage * (isPlayer ? incomingDamageMult : 1),
+          projectile.damageType,
+          "weapon",
+          "projectile",
+          { attackerCrit: projectile.attackerCrit },
+        ),
       );
       // Push away from the impact point on this step's path (see enemy hits).
-      applyKnockbackFrom(
-        player.sprite,
-        x0 + (x1 - x0) * t,
-        y0 + (y1 - y0) * t,
-        knockback,
-      );
+      // A risen body is moved by its controller, so only the player is pushed.
+      if (isPlayer) {
+        applyKnockbackFrom(
+          hitBody.sprite,
+          x0 + (x1 - x0) * hitT,
+          y0 + (y1 - y0) * hitT,
+          knockback,
+        );
+      }
     }
     despawnProjectileSprite(projectile.sprite);
     return false;

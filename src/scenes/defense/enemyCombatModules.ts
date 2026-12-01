@@ -127,6 +127,7 @@ const javelineerCombat: EnemyCombatTick = (ctx) => {
       req.damage,
       worldUnit(javTune.projectileMaxTravelWu, ctx.scene.registry),
       id,
+      e.damageType,
     );
     javProj.sourceEnemyId = e.id;
     javProj.attackerCrit = javTune;
@@ -165,6 +166,7 @@ const stationaryRangedCombat: EnemyCombatTick = (ctx) => {
       req.damage,
       worldUnit(tune.projectileMaxTravelWu, ctx.scene.registry),
       id,
+      e.damageType,
       boltTexture,
     );
     if (boltTexture === PVFX_TEXTURE.arrowFlight) {
@@ -207,6 +209,7 @@ const rangedHybridCombat: EnemyCombatTick = (ctx) => {
       req.damage,
       worldUnit(tune.projectileMaxTravelWu, ctx.scene.registry),
       id,
+      e.damageType,
     );
     hybridProj.sourceEnemyId = e.id;
     hybridProj.attackerCrit = tune;
@@ -265,6 +268,7 @@ const lobberCombat: EnemyCombatTick = (ctx) => {
       req.damage,
       tune.blastRadiusWu,
       id,
+      e.damageType,
     );
     (proj as EnemyProjectile & { lobDamageScale?: number }).lobDamageScale =
       req.blastDamageScale;

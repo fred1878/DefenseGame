@@ -24,16 +24,18 @@ import {
 } from "./damageNumbers";
 
 describe("damageNumberKindFromSource", () => {
-  it("maps each combat flavor and heal onto a presentation kind", () => {
-    expect(damageNumberKindFromSource({ flavor: "physical" })).toBe("physical");
-    expect(damageNumberKindFromSource({ flavor: "fire" })).toBe("fire");
-    expect(damageNumberKindFromSource({ flavor: "frost" })).toBe("frost");
-    expect(damageNumberKindFromSource({ flavor: "lightning" })).toBe(
+  it("maps each combat damageType and heal onto a presentation kind", () => {
+    expect(damageNumberKindFromSource({ damageType: "impact" })).toBe(
+      "physical",
+    );
+    expect(damageNumberKindFromSource({ damageType: "fire" })).toBe("fire");
+    expect(damageNumberKindFromSource({ damageType: "frost" })).toBe("frost");
+    expect(damageNumberKindFromSource({ damageType: "lightning" })).toBe(
       "lightning",
     );
-    expect(damageNumberKindFromSource({ flavor: "water" })).toBe("water");
-    expect(damageNumberKindFromSource({ flavor: "poison" })).toBe("poison");
-    expect(damageNumberKindFromSource({ flavor: "plague" })).toBe("poison");
+    expect(damageNumberKindFromSource({ damageType: "water" })).toBe("water");
+    expect(damageNumberKindFromSource({ damageType: "shadow" })).toBe("shadow");
+    expect(damageNumberKindFromSource({ damageType: "arcane" })).toBe("arcane");
     expect(damageNumberKindFromSource({ heal: true })).toBe("heal");
     expect(damageNumberKindFromSource({ blocked: true })).toBe("blocked");
   });
@@ -42,31 +44,31 @@ describe("damageNumberKindFromSource", () => {
     expect(formatDamageNumberText(1, "blocked")).toBe("BLOCKED");
   });
 
-  it("treats missing or unknown flavors as physical", () => {
+  it("treats missing types as physical and maps arcane to its own style", () => {
     expect(damageNumberKindFromSource({})).toBe("physical");
-    expect(damageNumberKindFromSource({ flavor: "arcane" })).toBe("physical");
+    expect(damageNumberKindFromSource({ damageType: "arcane" })).toBe("arcane");
   });
 
   it("forces lightning spell ids to the lightning style", () => {
     expect(
       damageNumberKindFromSource({
-        flavor: "physical",
+        damageType: "impact",
         spellId: "lightning_bolt",
       }),
     ).toBe("lightning");
     expect(
       damageNumberKindFromSource({
-        flavor: "physical",
+        damageType: "impact",
         spellId: "chain_lightning",
       }),
     ).toBe("lightning");
     expect(
-      damageNumberKindFromSource({ flavor: "fire", spellId: "fire_bolt" }),
+      damageNumberKindFromSource({ damageType: "fire", spellId: "fire_bolt" }),
     ).toBe("fire");
   });
 
-  it("prefers heal over flavor when both are set", () => {
-    expect(damageNumberKindFromSource({ flavor: "fire", heal: true })).toBe(
+  it("prefers heal over damageType when both are set", () => {
+    expect(damageNumberKindFromSource({ damageType: "fire", heal: true })).toBe(
       "heal",
     );
   });
@@ -290,7 +292,7 @@ describe("expireDamageNumbers and pose", () => {
     expect(end.y).toBeLessThan(mid.y);
   });
 
-  it("applies flavor motion: fire flicker, lightning jitter, water wave", () => {
+  it("applies damageType motion: fire flicker, lightning jitter, water wave", () => {
     const spawn = (kind: "fire" | "lightning" | "water") =>
       spawnOrAggregateDamageNumber(
         createDamageNumberState(),

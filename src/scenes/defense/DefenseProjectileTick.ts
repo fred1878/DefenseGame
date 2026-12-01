@@ -2,15 +2,12 @@ import { tuning } from "../../tuning/gameTuning";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import type { Damageable } from "../../combat/rules/DamageSystem";
-import {
-  applyKitDamage,
-  MELEE_HIT_FLAVOR,
-} from "../../combat/rules/DamageSystem";
+import { applyDamage, enemyHit } from "../../combat/rules/DamageSystem";
 import { applySpellBlastAt } from "../../combat/rules/SpellEffects";
 import { applySpellOnHitEffects } from "../../combat/rules/spellOnHitEffects";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { playerIncomingDamageMult } from "../../combat/rules/shadowformRuntime";
-import { spellById } from "../../content/spells";
+import { requireSpellDamageType, spellById } from "../../content/spells";
 import { spellProjectileDirectKnockback } from "../../combat/rules/spellKnockback";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import { playerBodyRadiusPx } from "../../entities/entityPhysics";
@@ -19,6 +16,8 @@ import {
   updateSpellProjectile,
   type EnemyProjectile,
   type PlayerProjectile,
+  type ProjectileDetonation,
+  type EnemyProjectileBody,
 } from "../../entities/Projectile";
 import type { EnemyInstance } from "../../entities/Enemy";
 import { clearLobberAirborneTelegraph } from "../../entities/enemyRanged/lobberCombat";
@@ -65,6 +64,11 @@ export type DefenseProjectileTickHost = {
   wu: (atDefault2x: number) => number;
   findEnemy: (id: string) => DefenseProjectileEnemyTarget | undefined;
   enemySpellStatus: EnemySpellStatusMap;
+  /**
+   * Every living ally: a shot flying through one hits it (a wraith can
+   * intercept by accident) and a blast damages whoever stands in its radius.
+   */
+  allyBodies?: () => EnemyProjectileBody[];
   flashNova: (
     x: number,
     y: number,
@@ -93,6 +97,31 @@ export function projectileKnockback(
   if (!p.spellId) return wu(playerTuning().rangedKnockbackWu);
   const def = spellById(p.spellId);
   return wu(spellProjectileDirectKnockback(p.spellId, def));
+}
+
+/**
+ * A lobbed blast catches every body inside it, not just the player. The
+ * player's own guards (i-frames, god mode, aegis) are applied by the caller.
+ */
+function damageBodiesInBlast(
+  bodies: readonly EnemyProjectileBody[],
+  det: ProjectileDetonation,
+  blastPx: number,
+  scale: number,
+): void {
+  for (const body of bodies) {
+    if (!body.damageable.alive) continue;
+    const caught =
+      Phaser.Math.Distance.Between(body.x, body.y, det.x, det.y) <=
+      blastPx + body.radius;
+    if (!caught) continue;
+    applyDamage(
+      body.damageable,
+      enemyHit(det.damage * scale, det.damageType, "weapon", "blast", {
+        attackerCrit: det.attackerCrit,
+      }),
+    );
+  }
 }
 
 /** Player spell projectiles + enemy projectiles filter loops. */
@@ -139,7 +168,7 @@ export function tickDefenseProjectiles(
           host.enemySpellStatus,
           result.hitEnemyId,
           def.onHit,
-          def.damageFlavor ?? "fire",
+          requireSpellDamageType(def),
           def.id,
         );
       }
@@ -169,6 +198,19 @@ export function tickDefenseProjectiles(
 
   const playerHurtboxRadius = host.wu(playerBodyRadiusPx());
   const now = host.scene.time.now;
+  const allyBodies = host.allyBodies?.() ?? [];
+  // The player plus every risen body; the shot hits whichever its step reaches
+  // first, so a wraith crossing its path can take the hit meant for the hero.
+  const shotBodies: EnemyProjectileBody[] = [
+    {
+      x: px,
+      y: py,
+      radius: playerHurtboxRadius,
+      damageable: host.player.damageable,
+      sprite: host.player.sprite,
+    },
+    ...allyBodies,
+  ];
   const enemyProjectiles = host.enemyProjectiles.filter((p) => {
     // Stopped Clock: a frozen shot holds its place, then resumes its flight.
     if (p.frozenUntilMs !== undefined) {
@@ -185,13 +227,7 @@ export function tickDefenseProjectiles(
     const alive = updateEnemyProjectile(
       p,
       delta,
-      {
-        x: px,
-        y: py,
-        radius: playerHurtboxRadius,
-        damageable: host.player.damageable,
-        sprite: host.player.sprite,
-      },
+      shotBodies,
       host.wu(playerTuning().rangedKnockbackWu) *
         tuning("gameplay").combat.enemyProjectileKnockbackMul,
       playerIncomingDamageMult(),
@@ -207,6 +243,10 @@ export function tickDefenseProjectiles(
     const det = p.pendingDetonation;
     if (!alive && det) {
       const blastR = host.wu(det.radiusWu);
+      const scale =
+        (p as EnemyProjectile & { lobDamageScale?: number }).lobDamageScale ??
+        1;
+      damageBodiesInBlast(allyBodies, det, blastR, scale);
       const inBlast =
         Phaser.Math.Distance.Between(px, py, det.x, det.y) <=
         blastR + playerHurtboxRadius;
@@ -218,14 +258,15 @@ export function tickDefenseProjectiles(
         !host.registry.get("e2eGodMode") &&
         host.player.damageable.alive
       ) {
-        const scale =
-          (p as EnemyProjectile & { lobDamageScale?: number }).lobDamageScale ??
-          1;
-        applyKitDamage(
+        applyDamage(
           host.player.damageable,
-          det.damage * scale * playerIncomingDamageMult(),
-          det.flavor ?? MELEE_HIT_FLAVOR,
-          det.attackerCrit,
+          enemyHit(
+            det.damage * scale * playerIncomingDamageMult(),
+            det.damageType,
+            "weapon",
+            "blast",
+            { attackerCrit: det.attackerCrit },
+          ),
         );
         host.onPlayerHit?.();
         playerInvulnMs = playerTuning().playerHitInvulnMs;

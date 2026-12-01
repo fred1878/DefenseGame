@@ -21,6 +21,9 @@ import type { DefenseSpellDirector } from "./DefenseSpellDirector";
 import { syncShadowformRuntime } from "./DefenseSceneLifecycle";
 import { tickDefenseProjectiles } from "./DefenseProjectileTick";
 import { tickDefenseEnemies } from "./DefenseEnemyTick";
+import { ALLY_BODY_RADIUS_WU } from "../../entities/Ally";
+import type { AllyInstance } from "../../entities/Ally";
+import type { Damageable } from "../../combat/rules/DamageSystem";
 import { tickDefenseSpellWorld } from "./DefenseSpellWorldTick";
 import { tickCrushingBlows } from "./talentWeaponHits";
 import type { EnemyTarget } from "./DefenseEnemyTargets";
@@ -31,7 +34,29 @@ import {
   movingSpeedMult,
   notePlayerHit,
   noteTalentMovement,
+  noteTalentShadowform,
+  chorusAttackSpeedPct,
 } from "../../talents/talentCombat";
+
+/** A risen body as the enemy tick sees it (id, position, hurt radius). */
+function allyBody(
+  ally: AllyInstance,
+  radius: number,
+): {
+  id: string;
+  x: number;
+  y: number;
+  radius: number;
+  damageable: Damageable;
+} {
+  return {
+    id: ally.id,
+    x: ally.sprite.x,
+    y: ally.sprite.y,
+    radius,
+    damageable: ally.damageable,
+  };
+}
 
 /** Scene services the per-frame combat ticks read (bound once in `create`). */
 export type DefenseFrameHost = {
@@ -63,6 +88,9 @@ export function tickDefensePlayer(
   const { run } = h;
   run.spellCaster.tickCooldowns(delta);
   syncShadowformRuntime(run.player, run.shadowformEndsAt, h.scene.time.now);
+  noteTalentShadowform(
+    shadowformActive(run.shadowformEndsAt, h.scene.time.now),
+  );
   const px = run.player.sprite.x;
   const py = run.player.sprite.y;
   // A settled end stops the player: on a loss the death reads instead of the
@@ -85,7 +113,10 @@ export function tickDefensePlayer(
   noteTalentMovement(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
   // The House Always Wins: the coin's heads window hastes attack and movement.
   const coinHaste = coinHeadsBuffPct();
-  gearSetTalentAttackSpeedPct(coinHaste.attackSpeedPct);
+  gearSetTalentAttackSpeedPct(
+    coinHaste.attackSpeedPct +
+      chorusAttackSpeedPct(run.allies?.aliveCount() ?? 0),
+  );
   const wallbondWu = gearWallbondRangeWu();
   if (wallbondWu > 0) {
     const wall = wallCombatPoint(px, h.scene.registry);
@@ -160,6 +191,17 @@ export function tickDefenseWorld(
 ): void {
   const { run } = h;
   run.structures?.tickEffects(delta);
+  // Risen allies swing before the enemies do, so a killing blow this frame is
+  // already applied when the enemy loop reads the living list.
+  run.allies?.tick(delta);
+  // One body row per living ally: an enemy swing catches every body in its arc,
+  // a shot flies through whichever body it reaches first (a wraith can
+  // intercept one by accident) and a blast damages whatever stands in its
+  // radius. Enemies still only aim at the player or a targetable zombie.
+  const allyBodies = (run.allies?.livingAllies() ?? []).map((a) => ({
+    ...allyBody(a, h.wu(ALLY_BODY_RADIUS_WU)),
+    sprite: a.sprite,
+  }));
   const projTick = tickDefenseProjectiles(
     {
       scene: h.scene,
@@ -184,6 +226,7 @@ export function tickDefenseWorld(
       enemySpellStatus: run.enemySpellStatus,
       findEnemyInstance: (id) => run.enemies.find((en) => en.id === id),
       registerWorldDraw: (go) => h.registerWorldDraw(go),
+      allyBodies: () => allyBodies,
     },
     delta,
   );
@@ -222,6 +265,12 @@ export function tickDefenseWorld(
       maskWorldObject: (go) => h.registerWorldDraw(go),
       endlessInfiniteHp: run.endlessInfiniteHp,
       onPlayerHit: () => notePlayerHit(h.scene.time.now),
+      allies: run.allies
+        ?.targetableAllies()
+        .map((a) => allyBody(a, h.wu(ALLY_BODY_RADIUS_WU))),
+      swingAllies: allyBodies,
+      damageAlly: (id, amount, damageType) =>
+        run.allies?.hurtAllyById(id, amount, damageType),
     },
     delta,
   );

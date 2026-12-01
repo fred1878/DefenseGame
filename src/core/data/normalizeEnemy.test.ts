@@ -17,6 +17,7 @@ function baseRow(over: Partial<EnemyDefInput> = {}): EnemyDefInput {
     hp: 10,
     speedWu: 40,
     damage: 5,
+    damageType: "impact",
     bodyRadiusWu: 12,
     weight: 1,
     challengeRating: 1,

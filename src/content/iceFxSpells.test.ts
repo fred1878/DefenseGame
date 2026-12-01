@@ -8,7 +8,7 @@ const frost = (over: Partial<SpellDefinition>): SpellDefinition =>
     name: "Test",
     mechanicType: "blast",
     castableInDefense: true,
-    damageFlavor: "frost",
+    damageType: "frost",
     ...over,
   }) as SpellDefinition;
 
@@ -17,10 +17,10 @@ describe("spellUsesIceCastWindupFx", () => {
     expect(spellUsesIceCastWindupFx(frost({ castMs: 400 }))).toBe(true);
   });
 
-  it("is false without castMs or non-frost flavor", () => {
+  it("is false without castMs or non-frost type", () => {
     expect(spellUsesIceCastWindupFx(frost({ castMs: 0 }))).toBe(false);
     expect(
-      spellUsesIceCastWindupFx(frost({ castMs: 500, damageFlavor: "fire" })),
+      spellUsesIceCastWindupFx(frost({ castMs: 500, damageType: "fire" })),
     ).toBe(false);
     expect(spellUsesIceCastWindupFx(frost({}))).toBe(false);
   });

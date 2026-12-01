@@ -41,7 +41,7 @@ export function spellGroundAoePalette(
 ): SpellAoeTelegraphPalette {
   if (def.id === "blizzard") return PALETTE_ICE;
   if (
-    def.damageFlavor === "fire" ||
+    def.damageType === "fire" ||
     def.id === "meteor" ||
     def.id === "flamestrike"
   ) {

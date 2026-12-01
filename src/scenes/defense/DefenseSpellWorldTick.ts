@@ -1,4 +1,5 @@
 import { applyDamage } from "../../combat/rules/DamageSystem";
+import { dotDamageHit } from "../../combat/rules/enemySpellStatus";
 import { updateSpellGroundAoeTelegraph } from "../../combat/fx/SpellGroundAoeTelegraph";
 import { tickSpellGroundZones } from "../../combat/rules/spellGroundZone";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
@@ -15,10 +16,18 @@ export function tickDefenseSpellWorld(
   director: SpellWorldDirector,
   delta: number,
 ): void {
-  host.enemySpellStatus.tick(delta, (enemyId, amount, flavor, source) => {
-    const e = host.targeting.getEnemyById(enemyId);
-    if (e?.damageable.alive) applyDamage(e.damageable, amount, flavor, source);
-  });
+  host.enemySpellStatus.tick(
+    delta,
+    (enemyId, amount, damageType, source, cause) => {
+      const e = host.targeting.getEnemyById(enemyId);
+      if (e?.damageable.alive) {
+        applyDamage(
+          e.damageable,
+          dotDamageHit(amount, damageType, source, cause ?? "spell"),
+        );
+      }
+    },
+  );
   for (const e of host.enemies) {
     e.statusSpeedMul = host.enemySpellStatus.moveSpeedMultiplier(e.id);
   }

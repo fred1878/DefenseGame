@@ -45,6 +45,11 @@ import {
   spellPlaysFireWhooshOnResolve,
 } from "../../audio/fireWhooshSfx";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
+import { applyDamage, playerTalentHit } from "../../combat/rules/DamageSystem";
+import {
+  deathlessCastBolts,
+  deathlessShadowformDurationMs,
+} from "../../talents/talentCombat";
 
 /** Per-cast values every mechanic handler reads. */
 type SpellResolveFrame = {
@@ -246,7 +251,9 @@ function resolveHeal({ host, def, px, py }: SpellResolveFrame) {
 
 function resolveBuff({ host, def, px, py }: SpellResolveFrame) {
   if (def.shadowformDurationMs == null) return;
-  host.shadowformEndsAt = host.timeNow() + def.shadowformDurationMs;
+  // Deathless extends Shadowform's window; the spell's own value is the floor.
+  host.shadowformEndsAt =
+    host.timeNow() + deathlessShadowformDurationMs(def.shadowformDurationMs);
   if (def.id === "shadowform") {
     playShadowformCastFx(host.scene, px, py, host.maskWorldObject);
   }
@@ -288,6 +295,7 @@ export function resolveDefenseSpellEffect(
     playFireWhooshSfx(host.scene);
   }
   const angle = blinkAimRad(host, def);
+  const castingInShadowform = host.shadowformEndsAt > host.timeNow();
   SPELL_MECHANIC_HANDLERS[def.mechanicType]?.({
     host,
     def,
@@ -297,7 +305,44 @@ export function resolveDefenseSpellEffect(
     angle,
     targets: host.enemyTargets(),
   });
+  if (def.damageType === "frost") host.noteAllyFrostCast?.();
+  // Deathless: a spell cast in Shadowform also throws a fireball at the nearest
+  // enemy and a shadow bolt at the second nearest, at the cast's own damage.
+  if (castingInShadowform) castDeathlessBolts(host, def, mult);
   host.filterDeadEnemies();
+}
+
+function castDeathlessBolts(
+  host: DefenseSpellDirectorHost,
+  def: SpellDefinition,
+  mult: number,
+): void {
+  const bolts = deathlessCastBolts();
+  if (!bolts) return;
+  const base = (def.baseDamage ?? 0) * mult * (bolts.powerPct / 100);
+  if (base <= 0) return;
+  const px = host.player.sprite.x;
+  const py = host.player.sprite.y;
+  const nearest = host
+    .enemyTargets()
+    .filter((e) => e.damageable.alive)
+    .map((e) => ({ e, d: Math.hypot(e.x - px, e.y - py) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 2);
+  const first = nearest[0];
+  const second = nearest[1];
+  if (first) {
+    applyDamage(
+      first.e.damageable,
+      playerTalentHit(base, "fire", "instant", { sourceId: "deathless" }),
+    );
+  }
+  if (second) {
+    applyDamage(
+      second.e.damageable,
+      playerTalentHit(base, "shadow", "instant", { sourceId: "deathless" }),
+    );
+  }
 }
 
 /** Motion velocity when moving; otherwise caster facing (blink aim). */

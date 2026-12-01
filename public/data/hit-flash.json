@@ -1,6 +1,13 @@
 {
   "durationMs": 190,
-  "flavors": {
+  "families": {
+    "arcane": {
+      "tint": 10376959,
+      "mode": "fill",
+      "peakAlpha": 0.9,
+      "colorFade": false,
+      "alphaFade": true
+    },
     "physical": {
       "tint": 16777215,
       "mode": "fill",
@@ -17,6 +24,13 @@
     },
     "frost": {
       "tint": 10075895,
+      "mode": "multiply",
+      "peakAlpha": 1,
+      "colorFade": true,
+      "alphaFade": true
+    },
+    "shadow": {
+      "tint": 10976637,
       "mode": "multiply",
       "peakAlpha": 1,
       "colorFade": true,

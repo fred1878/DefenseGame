@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import type Phaser from "phaser";
+import { applyGearLoadout } from "../../gear/gearRuntime";
+import { createEmptyGear } from "../../gear/saveGear";
+import { gearFixture } from "../../test/gearFixture";
 import type { SpellDefinition } from "../../content/spells";
 import type { Damageable } from "./DamageSystem";
 import { EnemySpellStatusMap } from "./enemySpellStatus";
@@ -27,7 +30,7 @@ function channeledGroundDef(baseDamage: number): SpellDefinition {
     blastRadiusWu: 80,
     iconFile: "blizzard.png",
     targetMode: "ground",
-    damageFlavor: "frost",
+    damageType: "frost",
   };
 }
 
@@ -72,6 +75,47 @@ describe("spellGroundZone channeled damage", () => {
     }
     expect(totalDamage).toBe(43);
     expect(zone.channelTicksDone).toBe(6);
+  });
+
+  it("takes the gear type bonus once per baked channel tick", () => {
+    applyGearLoadout(createEmptyGear(), gearFixture(), {
+      modifiers: [{ stat: "elementDamagePct", element: "frost", value: 50 }],
+      procs: [],
+    });
+    const def = channeledGroundDef(60);
+    const zone = spawnGroundZone(mockScene(), def, 0, 0, 1, 0, {
+      durationMs: def.channelMs,
+    });
+    expect(zone.tickDamage).toBe(10);
+    const damageable: Damageable = {
+      id: "e1",
+      hp: 500,
+      maxHp: 500,
+      alive: true,
+      team: "enemy",
+    };
+    const amounts: number[] = [];
+    damageable.onDamaged = (a) => amounts.push(a);
+    const enemy = {
+      id: "e1",
+      x: 0,
+      y: 0,
+      radius: 16,
+      damageable,
+    } as EnemyHitTarget & { damageable: Damageable; id: string };
+    for (let i = 0; i < 6; i++) {
+      tickSpellGroundZones(
+        mockScene(),
+        [zone],
+        (i + 1) * zone.tickEveryMs,
+        zone.tickEveryMs,
+        [enemy],
+        new EnemySpellStatusMap(),
+        1,
+      );
+    }
+    expect(amounts).toEqual([15, 15, 15, 15, 15, 15]);
+    applyGearLoadout(createEmptyGear());
   });
 
   it("linger zones use dot dps, not channel baseDamage split", () => {
@@ -136,9 +180,8 @@ describe("spellGroundZone channeled damage", () => {
     );
   });
 
-  it("defaults duration, tick rate, and fire flavor for linger zones", () => {
+  it("defaults duration and tick rate for linger zones", () => {
     const def = channeledGroundDef(10);
-    delete (def as { damageFlavor?: string }).damageFlavor;
     delete (def as { channelMs?: number }).channelMs;
     delete (def as { lingerTickMs?: number }).lingerTickMs;
     def.onHit = { dotDps: 2, dotMs: 1000 };
@@ -147,8 +190,16 @@ describe("spellGroundZone channeled damage", () => {
     } as { durationMs: number; lingerDot: boolean });
     expect(zone.expiresAt).toBe(100 + 2500);
     expect(zone.tickEveryMs).toBe(250);
-    expect(zone.damageFlavor).toBe("fire");
+    expect(zone.damageType).toBe("frost");
     expect(zone.tickDamage).toBe(0);
+  });
+
+  it("throws when a damaging spell has no damageType", () => {
+    const def = channeledGroundDef(10);
+    delete (def as { damageType?: string }).damageType;
+    expect(() => spawnGroundZone(mockScene(), def, 0, 0, 1, 0)).toThrow(
+      /damageType/,
+    );
   });
 
   it("skips burst and ticks on dead targets and expires finished zones", () => {

@@ -49,6 +49,7 @@ function def(partial: Partial<SpellDefinition>): SpellDefinition {
     chainKnockbackWu: 0,
     chainHopKnockbackWu: 0,
     // Boot-required amounts (normalizeSpellCatalog); values match shipped rows.
+    damageType: "fire",
     baseDamage: 20,
     healAmount: 20,
     swingFxSizePx: 160,

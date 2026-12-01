@@ -3,6 +3,7 @@ import { normalizeDamageNumbers } from "./normalizeDamageNumbers";
 import { applyGameplay } from "../../config/gameplay";
 import { normalizeGameplay } from "./normalizeGameplay";
 import type { EnemyBehaviorId } from "../enemyBehaviorIds";
+import type { DamageType } from "../../combat/rules/damageTypes";
 import { deriveGroundTapAutoCastSpellIds } from "../../content/spellGroundTapCast";
 import type { SpellDefinition } from "../../content/spells";
 import { setSpellCatalog } from "../../content/spells";
@@ -66,6 +67,7 @@ export type EnemyDef = {
   hp: number;
   speedWu: number;
   damage: number;
+  damageType: DamageType;
   weight: number;
   challengeRating: number;
   behavior: EnemyBehaviorId;

@@ -1,7 +1,15 @@
 import { playerTuning } from "../config/player";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
-import { applyDamage, type Damageable } from "../combat/rules/DamageSystem";
+import {
+  applyDamage,
+  enemyHit,
+  playerProcHit,
+  playerReflectHit,
+  playerThornsHit,
+  playerWeaponHit,
+  type Damageable,
+} from "../combat/rules/DamageSystem";
 import { basePlayerTuning } from "../config/player";
 import { playerIncomingDamageMult } from "../combat/rules/shadowformRuntime";
 import { normalizeItems } from "../core/data/normalizeItems";
@@ -13,6 +21,7 @@ import {
   gearActiveAbilities,
   gearActiveCooldownRemaining,
   gearDamageTakenMult,
+  gearDamageTypeMult,
   gearFlushThorns,
   gearNoteEnemyKilled,
   gearNoteWeaponHit,
@@ -25,6 +34,7 @@ import {
   gearTick,
   gearUseActiveAbility,
   gearWallbondRangeWu,
+  gearWeaponDamageType,
   gearWeaponProcs,
   setGearEnemyLookup,
   setGearPlayerLookup,
@@ -72,6 +82,10 @@ const LOADOUT = gearOf(
 
 function damageable(hp: number): Damageable {
   return { id: "player", hp, maxHp: 100, alive: true, team: "player" };
+}
+
+function enemyTarget(hp = 100): Damageable {
+  return { id: "e1", hp, maxHp: hp, alive: true, team: "enemy" };
 }
 
 /** Fixture catalog plus one unique that carries mechanics and an active ability. */
@@ -188,6 +202,113 @@ describe("gearRuntime", () => {
     expect(takeLifestealHeal(100)).toBe(0);
   });
 
+  it("adds the element and class bonus into one, applied once per hit", () => {
+    applyGearLoadout(createEmptyGear(), catalog, {
+      modifiers: [
+        { stat: "elementDamagePct", element: "impact", value: 20 },
+        { stat: "classDamagePct", class: "physical", value: 50 },
+      ],
+      procs: [],
+    });
+    expect(gearDamageTypeMult("impact", "weapon")).toBeCloseTo(1.7);
+    // `classDamagePct` is weapon damage, so it does not lift a plain hit.
+    expect(gearDamageTypeMult("impact", "spell")).toBeCloseTo(1.2);
+    expect(gearDamageTypeMult("fire", "spell")).toBe(1);
+
+    const target: Damageable = {
+      id: "e1",
+      hp: 100,
+      maxHp: 100,
+      alive: true,
+      team: "enemy",
+    };
+    const rnd = vi.spyOn(Math, "random").mockReturnValue(0.99); // no crit
+    try {
+      applyDamage(target, playerWeaponHit(10, "impact", "melee"));
+    } finally {
+      rnd.mockRestore();
+    }
+    // +20% impact and +50% physical add to one +70% bonus, taken once.
+    expect(target.hp).toBeCloseTo(83, 5);
+  });
+
+  it("takes the general physical bonus once on a DoT tick", () => {
+    applyGearLoadout(createEmptyGear(), catalog, {
+      modifiers: [
+        { stat: "elementDamagePct", element: "fire", value: 25 },
+        { stat: "damagePct", value: 25 },
+        { stat: "classDamagePct", class: "physical", value: 100 },
+      ],
+      procs: [],
+    });
+    const status = new EnemySpellStatusMap();
+    status.applyDot("e1", 20, 2000, "fire", "flamestrike");
+    status.applyDot("e2", 20, 2000, "impact", "proc");
+    const fire: Damageable = {
+      id: "e1",
+      hp: 100,
+      maxHp: 100,
+      alive: true,
+      team: "enemy",
+    };
+    const physical: Damageable = { ...fire, id: "e2" };
+    const rnd = vi.spyOn(Math, "random").mockReturnValue(0.99); // no crit
+    try {
+      status.applyDotTickToDamageable("e1", fire);
+      status.applyDotTickToDamageable("e2", physical);
+    } finally {
+      rnd.mockRestore();
+    }
+    // One 250 ms tick = 20 × 0.25 = 5. Fire takes +25% fire; impact takes
+    // +25% general physical. The +100% physical weapon stat must not reach a
+    // tick, so neither hit is doubled.
+    expect(fire.hp).toBeCloseTo(93.75, 5);
+    expect(physical.hp).toBeCloseTo(93.75, 5);
+  });
+
+  it("boosts spell procs, thorns and reflect by type and general physical", () => {
+    applyGearLoadout(createEmptyGear(), catalog, {
+      modifiers: [
+        { stat: "elementDamagePct", element: "fire", value: 25 },
+        { stat: "elementDamagePct", element: "impact", value: 20 },
+        { stat: "elementDamagePct", element: "arcane", value: 40 },
+        { stat: "damagePct", value: 10 },
+        { stat: "classDamagePct", class: "physical", value: 100 },
+        { stat: "classDamagePct", class: "magic", value: 100 },
+      ],
+      procs: [],
+    });
+    const rnd = vi.spyOn(Math, "random").mockReturnValue(0.99); // no crits
+    try {
+      const proc = enemyTarget();
+      applyDamage(proc, playerProcHit(10, "fire", "dot"));
+      expect(proc.hp).toBeCloseTo(87.5); // 10 × 1.25 fire
+
+      const thorns = enemyTarget();
+      applyDamage(thorns, playerThornsHit(10, "impact"));
+      expect(thorns.hp).toBeCloseTo(87); // 10 × (1 + .20 + .10 physical)
+
+      const reflect = enemyTarget();
+      applyDamage(reflect, playerReflectHit(10, "arcane"));
+      expect(reflect.hp).toBeCloseTo(86); // 10 × 1.40 arcane
+    } finally {
+      rnd.mockRestore();
+    }
+  });
+
+  it("does not scale a hit the player takes", () => {
+    applyGearLoadout(createEmptyGear(), catalog, {
+      modifiers: [
+        { stat: "elementDamagePct", element: "impact", value: 50 },
+        { stat: "classDamagePct", class: "physical", value: 50 },
+      ],
+      procs: [],
+    });
+    const player = damageable(100);
+    applyDamage(player, enemyHit(10, "impact", "weapon", "melee"));
+    expect(player.hp).toBe(90);
+  });
+
   it("applies weapons, armour, spell and cooldown bonuses", () => {
     const stats = applyGearLoadout(LOADOUT, catalog);
     expect(stats.flat.armour).toBe(10);
@@ -197,18 +318,36 @@ describe("gearRuntime", () => {
     expect(gearDamageTakenMult()).toBeCloseTo(1 - 10 / 70);
     expect(playerIncomingDamageMult()).toBeCloseTo(1 - 10 / 70);
     expect(gearSpellDamageMult()).toBeCloseTo(1.1);
-    expect(
-      gearSpellDamageMult({ id: "fire_bolt", damageFlavor: "fire" }),
-    ).toBeCloseTo(1.1 * 1.03 * 1.15);
-    expect(gearSpellDamageMult({ id: "x", damageFlavor: "frost" })).toBeCloseTo(
-      1.1,
-    );
+    expect(gearSpellDamageMult({ id: "fire_bolt" })).toBeCloseTo(1.1 * 1.15);
+    expect(gearSpellDamageMult({ id: "x" })).toBeCloseTo(1.1);
+    expect(gearDamageTypeMult("fire", "spell")).toBeCloseTo(1.03);
+    expect(gearDamageTypeMult("frost", "spell")).toBe(1);
     expect(gearSpellCooldownMul("meteor")).toBeCloseTo(0.7);
     expect(gearRangedProjectile()).toEqual({
       textureKey: "fx_fire_bolt",
       tint: 0x112233,
     });
     expect(gearWeaponProcs()).toHaveLength(1);
+  });
+
+  it("takes each weapon's hit type from its subtype", () => {
+    const raw = gearFixtureRaw();
+    raw.subtypes = {
+      sword: {
+        label: "Sword",
+        family: "blade",
+        tags: [],
+        damageType: "slashing",
+      },
+      bow: { label: "Bow", family: "bow", damageType: "piercing" },
+    };
+    applyGearLoadout(LOADOUT, normalizeItems(raw));
+    expect(gearWeaponDamageType("melee")).toBe("slashing");
+    expect(gearWeaponDamageType("ranged")).toBe("piercing");
+    // No weapon equipped: the old neutral hit type.
+    applyGearLoadout(createEmptyGear(), catalog);
+    expect(gearWeaponDamageType("melee")).toBe("impact");
+    expect(gearWeaponDamageType("ranged")).toBe("impact");
   });
 
   it("carries fractional lifesteal between hits", () => {
@@ -335,7 +474,10 @@ describe("gearRuntime", () => {
     setGearEnemyLookup((id) => (id === "e7" ? attacker : undefined));
     try {
       const player = damageable(50);
-      applyDamage(player, 5, "physical", undefined, "e7");
+      applyDamage(
+        player,
+        enemyHit(5, "impact", "weapon", "melee", { attackerId: "e7" }),
+      );
       // Aegis blocks it, so no HP is lost — but thorns still retaliates.
       expect(player.hp).toBe(50);
       // Not lethal from inside the hit resolver: the attacker is untouched
@@ -457,7 +599,7 @@ describe("applyWeaponHitEffects", () => {
       rng: () => 0.99,
     });
     expect(player.hp).toBe(55); // 50% of 10, uncapped
-    expect(dot).toHaveBeenCalledWith("e1", 4, 1000, "fire", "proc");
+    expect(dot).toHaveBeenCalledWith("e1", 4, 1000, "fire", "proc", "proc");
     expect(slow).toHaveBeenCalledWith("e1", 0.3, 900);
     // Flamebrand dot is 50%: a 0.99 roll misses it.
     expect(dot).toHaveBeenCalledTimes(1);

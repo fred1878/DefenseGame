@@ -55,9 +55,9 @@ describe("normalizeDamageNumbers", () => {
     const missingStyle = damageNumbersFixture() as {
       styles: Record<string, unknown>;
     };
-    delete missingStyle.styles.poison;
+    delete missingStyle.styles.arcane;
     expect(() => normalizeDamageNumbers(missingStyle)).toThrow(
-      /damage-numbers\.styles\.poison/,
+      /damage-numbers\.styles\.arcane/,
     );
     const missingMotion = damageNumbersFixture() as {
       styles: Record<string, { motion: Record<string, unknown> }>;

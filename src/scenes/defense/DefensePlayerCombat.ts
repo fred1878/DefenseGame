@@ -1,9 +1,11 @@
 import { playerTuning } from "../../config/player";
 import { tuning } from "../../tuning/gameTuning";
-import { gearRangedProjectile } from "../../gear/gearRuntime";
+import {
+  gearRangedProjectile,
+  gearWeaponDamageType,
+} from "../../gear/gearRuntime";
 import Phaser from "phaser";
 import { DEFENSE_RENDER_DEPTH } from "../../config";
-import { MELEE_HIT_FLAVOR } from "../../combat/rules/DamageSystem";
 import { showPlayerMeleeSwipe } from "../../combat/fx/MeleeSwipeFx";
 import type { SpellCastController } from "../../combat/rules/SpellCastController";
 import type { SpellInputQueue } from "../../combat/rules/spellInputQueue";
@@ -202,7 +204,7 @@ export class DefensePlayerCombat {
       this.host.wu(playerTuning().rangedMaxRangeWu),
       id,
       shot?.textureKey ?? COMBAT_FX_TEXTURE.stoneThrow,
-      MELEE_HIT_FLAVOR,
+      gearWeaponDamageType("ranged"),
     );
     if (shot?.tint !== undefined) p.sprite.setTint(shot.tint);
     this.host.registerWorldDraw(p.sprite);

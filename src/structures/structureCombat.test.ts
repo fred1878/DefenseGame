@@ -56,7 +56,7 @@ describe("spike trap", () => {
     const s = sinks();
     const e = on(runtime);
     expect(tickSpikeTrap(runtime, stats, [e], 16, s)).toBe(1);
-    expect(s.hurt).toHaveBeenCalledWith("e", stats.damage);
+    expect(s.hurt).toHaveBeenCalledWith("e", stats.damage, "lingerTick");
     expect(runtime.charges).toBe((stats.charges ?? 0) - 1);
     // Still on cooldown: nothing for the next 600 ms.
     for (let t = 0; t < 600; t += 100)
@@ -263,7 +263,7 @@ describe("bare level stats fall back to defaults", () => {
     delete runtime.charges;
     const s = sinks();
     expect(tickSpikeTrap(runtime, bare, [on(runtime)], 16, s)).toBe(1);
-    expect(s.hurt).toHaveBeenCalledWith("e", 0);
+    expect(s.hurt).toHaveBeenCalledWith("e", 0, "lingerTick");
     expect(runtime.cooldowns.get("e")).toBe(700);
     expect(runtime.charges).toBeUndefined();
   });

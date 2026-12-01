@@ -1,0 +1,585 @@
+import type Phaser from "phaser";
+import { replanEnemyPath } from "../../ai/brainShared";
+import { arcHitboxHitsTarget } from "../../combat/rules/Hitbox";
+import {
+  allyWeaponHit,
+  applyDamage,
+  enemyHit,
+  type Damageable,
+  type DamageType,
+} from "../../combat/rules/DamageSystem";
+import { DEFENSE_MAP } from "../../config/defense";
+import { playerTuning } from "../../config/player";
+import { worldUnit } from "../../config/worldScale";
+import {
+  gearAllySource,
+  gearArmourReduction,
+  gearWeaponDamageType,
+} from "../../gear/gearRuntime";
+import {
+  noteAllyKillingBlow,
+  reviveCharge,
+  spendReviveCharge,
+  talentCombatAbilities,
+} from "../../talents/talentCombat";
+import type { TalentAbilities } from "../../talents/talentLogic";
+import type { EnemyInstance } from "../../entities/Enemy";
+import { enemyCollisionBodyRadius } from "../../entities/entityPhysics";
+import type { NavGrid } from "../../pathfinding/grid";
+import { hasLineOfSight } from "../../pathfinding/los";
+import {
+  createAlly,
+  faceAlly,
+  retireAlly,
+  type AllyInstance,
+  type AllyKind,
+  type AllySpec,
+} from "../../entities/Ally";
+
+/** World units: with nothing in reach, the zombie walks back inside this ring. */
+const ZOMBIE_LEASH_WU = 120;
+/** World units: how close to the player counts as back inside the ring. */
+const ZOMBIE_RETURN_STOP_WU = 24;
+/** World units: the zombie chases the closest enemy within this reach of itself. */
+const ZOMBIE_PICK_RANGE_WU = 220;
+/** World units: how close a waypoint counts as reached (`enemy-ai.json` pathing). */
+const ZOMBIE_WAYPOINT_WU = 14;
+/** World units: the wraith comes back when it drifts this far away. */
+const WRAITH_LEASH_WU = 300;
+/** World units: how close the wraith settles to the player when idle. */
+const WRAITH_STANDOFF_WU = 46;
+
+export type DefenseAlliesHost = {
+  scene: Phaser.Scene;
+  wu: (n: number) => number;
+  timeNow: () => number;
+  player: () => { x: number; y: number; damageable: Damageable };
+  enemies: () => readonly EnemyInstance[];
+  /** Rocks and standing structures the zombie paths around. */
+  navGrid: () => NavGrid;
+  /** Slow landed by a melee ally (Cold Hands). */
+  applySlow: (enemyId: string, slowPct: number, ms: number) => void;
+  healPlayer: (amount: number) => void;
+  /** A summon raised the player's max HP (Choir Initiate). */
+  onSummon: () => void;
+  /** An ally died (Grave Pact). */
+  onAllyDeath: () => void;
+  /** An ally's hit landed (Requiem). */
+  onAllyHit: (allyId: string) => void;
+  bounds: () => { x: number; y: number; width: number; height: number };
+};
+
+export type AllyReviveState = {
+  learned: boolean;
+  kills: number;
+  required: number;
+  zombies: number;
+  canRaise: boolean;
+};
+
+/**
+ * The night's risen allies. One controller owns both bodies: spawn at night
+ * start, movement and swings each frame, the revive charge, and the ally lines
+ * the tree's stats feed.
+ */
+export class DefenseAllies {
+  private allies: AllyInstance[] = [];
+  private serial = 0;
+
+  /** Cold Hands: melee ally hits slow until this time. */
+  private frostWindowUntil = 0;
+
+  constructor(private readonly host: DefenseAlliesHost) {}
+
+  private get abilities(): TalentAbilities {
+    return talentCombatAbilities();
+  }
+
+  /** Raise the night's starting roster beside the player. */
+  spawnNight(): void {
+    const p = this.host.player();
+    const gap = this.host.wu(44);
+    let slot = 0;
+    const raise = (kind: AllyKind): void => {
+      const side = slot % 2 === 0 ? 1 : -1;
+      const back = Math.floor(slot / 2);
+      this.summon(kind, p.x + side * gap, p.y + gap * (back + 1));
+      slot += 1;
+    };
+    for (let i = 0; i < this.abilities.zombies; i++) raise("zombie");
+    for (let i = 0; i < this.abilities.wraiths; i++) raise("wraith");
+  }
+
+  /** Raise one body; the revive charge and the night start both come here. */
+  summon(kind: AllyKind, x: number, y: number): AllyInstance {
+    const ally = createAlly(this.host.scene, {
+      id: `ally_${kind}_${this.serial++}`,
+      kind,
+      spec: this.specFor(kind),
+      x,
+      y,
+    });
+
+    // HP and armour are snapshotted at summon; damage, speed, lifesteal and
+    // crit are refreshed from the player's live stats every frame in `tick`.
+    ally.damageable.damageTakenMult = 1 - gearArmourReduction(ally.spec.armour);
+    ally.damageable.flatDamageTaken = ally.spec.flatReduction;
+    this.allies.push(ally);
+    this.host.onSummon();
+    return ally;
+  }
+
+  private specFor(kind: AllyKind, snapshot?: AllySpec): AllySpec {
+    const src = gearAllySource();
+    const t = playerTuning();
+    const share = kind === "zombie" ? 0.5 : 1;
+    // Decision on review: the zombie halves every melee stat it inherits, and
+    // the wraith takes them whole. HP and armour are snapshotted at summon.
+    const hpBase =
+      src.maxHp *
+      (kind === "zombie" ? 0.5 : 0.3) *
+      (1 + src.allyMaxHpPct / 100);
+    // The wraith has no armour of its own, so Ossuary's share of its own
+    // armour is worth nothing to it; Bone Wall's flat points still land.
+    const armourBase =
+      (kind === "zombie" ? src.armour * 0.5 : 0) + src.allyArmour;
+    const attackSpeedPct = share * src.attackSpeedPct + src.allyAttackSpeedPct;
+    const speedMult = 1 + attackSpeedPct / 100;
+    const lifeStealPct =
+      share * src.lifeStealPct +
+      src.allyLifeStealPct +
+      (kind === "wraith" ? this.abilities.wraithLifeStealPct : 0);
+    return {
+      kind,
+      // HP and armour are the summon snapshot once the ally exists; everything
+      // else is current player state.
+      maxHp: snapshot?.maxHp ?? Math.max(1, Math.round(hpBase)),
+      armour:
+        snapshot?.armour ??
+        Math.max(0, armourBase * (1 + src.allyArmourPct / 100)),
+      flatReduction:
+        snapshot?.flatReduction ??
+        (kind === "zombie" ? src.allyFlatReduction : 0),
+      damage:
+        src.meleeDamage *
+        share *
+        (1 + (share * src.damagePct) / 100) *
+        (1 + src.allyDamagePct / 100),
+      windupMs: t.meleeWindupMs / speedMult,
+      activeMs: t.meleeActiveMs,
+      recoveryMs: t.meleeRecoveryMs / speedMult,
+      rangeWu: t.meleeStrikeRangeWu,
+      arcDeg: t.meleeArcDeg,
+      moveSpeedWu: t.moveSpeedWu,
+      critChancePct: share * src.critChancePct,
+      critDamagePct: share * src.critDamagePct,
+      lifeStealPct,
+      frostRiderPct: src.allyFrostRiderPct,
+    };
+  }
+
+  /** The frame step: movement, swings, ally deaths. */
+  tick(deltaMs: number): void {
+    const now = this.host.timeNow();
+    for (const ally of this.allies) {
+      if (!ally.damageable.alive) continue;
+      // Live melee stats (damage, crit, lifesteal, timings, reach): a potion or
+      // a buff taken mid-night reaches the ally, while HP and armour stay the
+      // summon snapshot.
+      ally.spec = this.specFor(ally.kind, ally.spec);
+      if (ally.kind === "zombie") this.tickZombie(ally, deltaMs, now);
+      else this.tickWraith(ally, deltaMs, now);
+    }
+    this.dropDead();
+  }
+
+  private dropDead(): void {
+    let write = 0;
+    for (const ally of this.allies) {
+      if (ally.damageable.alive) {
+        this.allies[write++] = ally;
+        continue;
+      }
+      retireAlly(ally);
+      this.host.onAllyDeath();
+    }
+    this.allies.length = write;
+  }
+
+  private tickZombie(ally: AllyInstance, deltaMs: number, now: number): void {
+    // Aggro range is measured from the zombie itself, so it chases a target
+    // the hero has walked away from. The player's ring is only the fallback.
+    const target = this.pickClosest(ally, this.host.wu(ZOMBIE_PICK_RANGE_WU));
+    if (!target) {
+      this.tetherZombie(ally, deltaMs);
+      return;
+    }
+    this.tickAttack(ally, target, deltaMs, now);
+    if (ally.phase !== "idle") return;
+    this.pathTo(
+      ally,
+      target.sprite.x,
+      target.sprite.y,
+      deltaMs,
+      this.host.wu(ally.spec.rangeWu * 0.8),
+    );
+  }
+
+  /** Nothing in reach: walk back inside the player's ring. */
+  private tetherZombie(ally: AllyInstance, deltaMs: number): void {
+    const p = this.host.player();
+    const toPlayer = Math.hypot(p.x - ally.sprite.x, p.y - ally.sprite.y);
+    if (toPlayer <= this.host.wu(ZOMBIE_LEASH_WU)) return;
+    this.pathTo(ally, p.x, p.y, deltaMs, this.host.wu(ZOMBIE_RETURN_STOP_WU));
+  }
+
+  private tickWraith(ally: AllyInstance, deltaMs: number, now: number): void {
+    const p = this.host.player();
+    const leash = this.host.wu(WRAITH_LEASH_WU);
+    const toPlayer = Math.hypot(p.x - ally.sprite.x, p.y - ally.sprite.y);
+    if (toPlayer > leash) {
+      ally.holdId = null;
+      this.walkTo(ally, p.x, p.y, deltaMs, this.host.wu(WRAITH_STANDOFF_WU));
+      return;
+    }
+    const hold = ally.holdId
+      ? this.host
+          .enemies()
+          .find((e) => e.id === ally.holdId && e.damageable.alive)
+      : undefined;
+    if (!hold) ally.holdId = null;
+    if (!hold) {
+      this.walkTo(ally, p.x, p.y, deltaMs, this.host.wu(WRAITH_STANDOFF_WU));
+      return;
+    }
+    this.tickAttack(ally, hold, deltaMs, now);
+    if (
+      ally.phase === "idle" ||
+      this.distanceTo(ally, hold) > this.host.wu(ally.spec.rangeWu)
+    ) {
+      this.walkTo(
+        ally,
+        hold.sprite.x,
+        hold.sprite.y,
+        deltaMs,
+        this.host.wu(ally.spec.rangeWu * 0.8),
+      );
+    }
+  }
+
+  private pickClosest(
+    ally: AllyInstance,
+    maxPx: number,
+  ): EnemyInstance | undefined {
+    let best: EnemyInstance | undefined;
+    let bestD = maxPx;
+    for (const e of this.host.enemies()) {
+      if (!e.damageable.alive) continue;
+      const d = this.distanceTo(ally, e);
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  private distanceTo(ally: AllyInstance, e: EnemyInstance): number {
+    return Math.hypot(e.sprite.x - ally.sprite.x, e.sprite.y - ally.sprite.y);
+  }
+
+  /**
+   * Walk to a point along the nav grid. The zombie is solid ground traffic: it
+   * plans around rocks and standing structures instead of clipping through
+   * them (its Arcade body is inert, so nothing else would stop it). The wraith
+   * flies straight and never calls this.
+   */
+  private pathTo(
+    ally: AllyInstance,
+    goalX: number,
+    goalY: number,
+    deltaMs: number,
+    stopPx: number,
+  ): void {
+    const nav = ally.nav;
+    const waypointPx = this.host.wu(ZOMBIE_WAYPOINT_WU);
+    nav.replanMs = Math.max(0, nav.replanMs - deltaMs);
+    if (nav.replanMs <= 0 || nav.path.length === 0) {
+      replanEnemyPath(
+        nav,
+        this.host.navGrid(),
+        ally.sprite.x,
+        ally.sprite.y,
+        goalX,
+        goalY,
+        waypointPx,
+        undefined,
+        undefined,
+        // A structure is a wall to an ally: it walks around, never breaches.
+        false,
+      );
+      nav.replanMs = DEFENSE_MAP.pathReplanMs;
+    }
+    if (nav.pathIndex < nav.path.length) {
+      const wp = nav.path[nav.pathIndex]!;
+      if (
+        Math.hypot(wp.x - ally.sprite.x, wp.y - ally.sprite.y) <= waypointPx
+      ) {
+        nav.pathIndex += 1;
+      }
+    }
+    const next = nav.path[nav.pathIndex];
+    if (!next) {
+      this.walkTo(ally, goalX, goalY, deltaMs, stopPx);
+      return;
+    }
+    const last = nav.pathIndex === nav.path.length - 1;
+    this.walkTo(ally, next.x, next.y, deltaMs, last ? stopPx : 0);
+  }
+
+  /** Walk at most `speed * delta` toward a point, clamped to the field. */
+  private walkTo(
+    ally: AllyInstance,
+    tx: number,
+    ty: number,
+    deltaMs: number,
+    stopPx: number,
+  ): void {
+    const dx = tx - ally.sprite.x;
+    const dy = ty - ally.sprite.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= stopPx || dist <= 0.001) return;
+    const reg = ally.sprite.scene.registry;
+    const step = worldUnit(ally.spec.moveSpeedWu, reg) * (deltaMs / 1000);
+    const k = Math.min(1, step / dist);
+    const b = this.host.bounds();
+    ally.sprite.x = Math.min(
+      b.x + b.width,
+      Math.max(b.x, ally.sprite.x + dx * k),
+    );
+    ally.sprite.y = Math.min(
+      b.y + b.height,
+      Math.max(b.y, ally.sprite.y + dy * k),
+    );
+    faceAlly(ally, dx, dy);
+  }
+
+  private tickAttack(
+    ally: AllyInstance,
+    enemy: EnemyInstance,
+    deltaMs: number,
+    now: number,
+  ): void {
+    const rangePx = this.host.wu(ally.spec.rangeWu);
+    const dist = this.distanceTo(ally, enemy);
+    ally.cooldownMs = Math.max(0, ally.cooldownMs - deltaMs);
+    if (ally.phase === "idle") {
+      if (
+        dist <= rangePx &&
+        ally.cooldownMs <= 0 &&
+        this.hasReach(ally, enemy)
+      ) {
+        ally.phase = "windup";
+        ally.phaseMs = 0;
+        ally.hitThisSwing = false;
+        faceAlly(
+          ally,
+          enemy.sprite.x - ally.sprite.x,
+          enemy.sprite.y - ally.sprite.y,
+        );
+      }
+      return;
+    }
+    ally.phaseMs += deltaMs;
+    if (ally.phase === "windup" && ally.phaseMs >= ally.spec.windupMs) {
+      ally.phase = "active";
+      ally.phaseMs = 0;
+    } else if (ally.phase === "active" && ally.phaseMs >= ally.spec.activeMs) {
+      ally.phase = "recovery";
+      ally.phaseMs = 0;
+    } else if (
+      ally.phase === "recovery" &&
+      ally.phaseMs >= ally.spec.recoveryMs
+    ) {
+      ally.phase = "idle";
+      ally.phaseMs = 0;
+      ally.cooldownMs = 0;
+      ally.hitThisSwing = false;
+    }
+    if (ally.phase !== "active" || ally.hitThisSwing) return;
+    // Same reach test as the hero's melee arc: the target's own body radius.
+    const radiusPx = worldUnit(
+      enemyCollisionBodyRadius(enemy.defId),
+      ally.sprite.scene.registry,
+    );
+    const hit = arcHitboxHitsTarget(
+      ally.sprite.x,
+      ally.sprite.y,
+      ally.facing,
+      rangePx,
+      (ally.spec.arcDeg * Math.PI) / 360,
+      enemy.sprite.x,
+      enemy.sprite.y,
+      radiusPx,
+    );
+    if (!hit) return;
+    ally.hitThisSwing = true;
+    this.landSwing(ally, enemy, now);
+  }
+
+  /** A zombie swings only at what it can see past the rocks; a wraith flies. */
+  private hasReach(ally: AllyInstance, enemy: EnemyInstance): boolean {
+    if (ally.kind !== "zombie") return true;
+    return hasLineOfSight(
+      this.host.navGrid(),
+      ally.sprite.x,
+      ally.sprite.y,
+      enemy.sprite.x,
+      enemy.sprite.y,
+    );
+  }
+
+  /** One landed ally swing: damage, crit, lifesteal, frost rider, procs. */
+  private landSwing(
+    ally: AllyInstance,
+    enemy: EnemyInstance,
+    now: number,
+  ): void {
+    const crit = Math.random() * 100 < ally.spec.critChancePct;
+    const amount =
+      ally.spec.damage * (crit ? 1 + ally.spec.critDamagePct / 100 : 1);
+    applyDamage(
+      enemy.damageable,
+      allyWeaponHit(amount, gearWeaponDamageType("melee"), "melee"),
+    );
+    this.lifeSteal(ally, amount);
+    if (ally.spec.frostRiderPct > 0 && enemy.damageable.alive) {
+      applyDamage(
+        enemy.damageable,
+        allyWeaponHit(
+          (amount * ally.spec.frostRiderPct) / 100,
+          "frost",
+          "instant",
+        ),
+      );
+    }
+    const abilities = this.abilities;
+    const slow = abilities.allyOnHitSlow;
+    if (slow && now < this.frostWindowUntil) {
+      this.host.applySlow(enemy.id, slow.slowPct, slow.ms);
+    }
+    if (abilities.allySpellVamp) this.host.onAllyHit(ally.id);
+    if (ally.kind === "wraith" && abilities.allyDamageHealPct > 0) {
+      this.host.healPlayer((amount * abilities.allyDamageHealPct) / 100);
+    }
+    if (!enemy.damageable.alive) noteAllyKillingBlow();
+  }
+
+  private lifeSteal(ally: AllyInstance, damage: number): void {
+    const pct = ally.spec.lifeStealPct;
+    if (pct <= 0 || damage <= 0) return;
+    ally.lifeStealCarry += (damage * pct) / 100;
+    const whole = Math.floor(ally.lifeStealCarry);
+    if (whole <= 0) return;
+    ally.lifeStealCarry -= whole;
+    ally.damageable.hp = Math.min(
+      ally.damageable.maxHp,
+      ally.damageable.hp + whole,
+    );
+  }
+
+  // --- Hooks the scene and the enemies call -------------------------------
+
+  /**
+   * Hurt one ally by id (a wraith caught in an enemy's melee swing). The
+   * attacking kit's authored type rides along, so the ally sees the same
+   * element the player would.
+   */
+  hurtAllyById(allyId: string, amount: number, damageType: DamageType): void {
+    const ally = this.allies.find((a) => a.id === allyId);
+    if (ally) {
+      applyDamage(
+        ally.damageable,
+        enemyHit(amount, damageType, "weapon", "melee"),
+      );
+    }
+  }
+
+  /** The player cast a frost spell: open Cold Hands' window. */
+  noteFrostCast(now: number): void {
+    const slow = this.abilities.allyOnHitSlow;
+    if (!slow) return;
+    this.frostWindowUntil = now + slow.windowMs;
+  }
+
+  /** The player damaged an enemy: wraiths take it as their hold target. */
+  notePlayerDamaged(enemyId: string): void {
+    if (this.abilities.wraiths <= 0) return;
+    for (const ally of this.allies) {
+      if (ally.kind === "wraith" && ally.damageable.alive) {
+        ally.holdId = enemyId;
+      }
+    }
+  }
+
+  reviveState(): AllyReviveState {
+    const charge = reviveCharge();
+    const zombies = this.count("zombie");
+    return {
+      learned: charge.learned,
+      kills: charge.kills,
+      required: charge.required,
+      zombies,
+      canRaise:
+        charge.learned && charge.kills >= charge.required && zombies < 2,
+    };
+  }
+
+  /** Gravecall's charge: raise a zombie at the player if fewer than two live. */
+  raiseZombie(): boolean {
+    const state = this.reviveState();
+    if (!state.canRaise) return false;
+    const p = this.host.player();
+    this.summon("zombie", p.x + this.host.wu(30), p.y + this.host.wu(30));
+    spendReviveCharge();
+    return true;
+  }
+
+  private count(kind: AllyKind): number {
+    let n = 0;
+    for (const a of this.allies) {
+      if (a.damageable.alive && a.kind === kind) n += 1;
+    }
+    return n;
+  }
+
+  /** Living zombies: what an enemy may pick as its aggro target. */
+  targetableAllies(): AllyInstance[] {
+    return this.allies.filter((a) => a.damageable.alive && a.kind === "zombie");
+  }
+
+  /** Every living body, for hitboxes: an enemy swing, shot or blast can catch these. */
+  livingAllies(): AllyInstance[] {
+    return this.allies.filter((a) => a.damageable.alive);
+  }
+
+  aliveCount(): number {
+    return this.allies.filter((a) => a.damageable.alive).length;
+  }
+
+  /** Night ended: the risen dead fall where they stand, with no death procs. */
+  killAll(): void {
+    for (const ally of this.allies) {
+      ally.damageable.alive = false;
+      retireAlly(ally);
+    }
+    this.allies = [];
+  }
+
+  clear(): void {
+    for (const ally of this.allies) retireAlly(ally);
+    this.allies = [];
+    this.frostWindowUntil = 0;
+    this.serial = 0;
+  }
+}

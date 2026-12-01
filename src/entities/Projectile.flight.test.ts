@@ -37,7 +37,7 @@ function spawn(
     100,
     "p",
     texture,
-    "physical",
+    "impact",
   );
   (p.sprite as unknown as Sprite).scene = scene;
   return p;
@@ -107,11 +107,12 @@ describe("spawnPlayerProjectile", () => {
       5,
       300,
       "e1",
+      "fire",
     );
     expect(
       (shot.sprite.body as unknown as { velocity: { y: number } }).velocity.y,
     ).toBeCloseTo(100);
-    expect(shot.damageFlavor).toBe("physical");
+    expect(shot.damageType).toBe("fire");
 
     const lob = spawnEnemyLobProjectile(
       asScene(scene),
@@ -123,6 +124,7 @@ describe("spawnPlayerProjectile", () => {
       5,
       25,
       "lob",
+      "impact",
     );
     expect(lob.spellBehavior).toBe("aoe_on_hit");
     expect(lob.blastRadiusWu).toBe(25);
@@ -138,6 +140,7 @@ describe("spawnPlayerProjectile", () => {
       5,
       25,
       "lob2",
+      "impact",
     );
     expect(far.maxTravel).toBe(312);
   });
@@ -290,7 +293,7 @@ describe("updateEnemyProjectile", () => {
     const p = spawn(fakeScene());
     const pl = player(30);
     moveTo(p, 25, 0);
-    expect(updateEnemyProjectile(p, 16, pl, 100, 1.5)).toBe(false);
+    expect(updateEnemyProjectile(p, 16, [pl], 100, 1.5)).toBe(false);
     expect(pl.damageable.hp).toBe(85);
     expect((pl.sprite as Sprite).body).toMatchObject({
       velocity: { x: expect.any(Number) },
@@ -304,10 +307,27 @@ describe("updateEnemyProjectile", () => {
     const p = spawn(fakeScene());
     const pl = player(30);
     moveTo(p, 80, 0);
-    expect(updateEnemyProjectile(p, 16, pl, 100)).toBe(false);
+    expect(updateEnemyProjectile(p, 16, [pl], 100)).toBe(false);
     expect(
       ((pl.sprite as Sprite).body as { velocity: { x: number } }).velocity.x,
     ).toBeGreaterThan(0);
+  });
+
+  it("lets a risen body in the flight path intercept the shot", () => {
+    const p = spawn(fakeScene());
+    const pl = player(60);
+    const wraith = player(20);
+    wraith.damageable = {
+      ...wraith.damageable,
+      id: "wraith",
+      hp: 40,
+      maxHp: 40,
+      team: "ally",
+    };
+    moveTo(p, 25, 0);
+    expect(updateEnemyProjectile(p, 16, [pl, wraith], 100)).toBe(false);
+    expect(wraith.damageable.hp).toBeLessThan(40);
+    expect(pl.damageable.hp).toBe(100);
   });
 
   it("lobs detonate instead of hitting directly", () => {
@@ -316,7 +336,7 @@ describe("updateEnemyProjectile", () => {
     p.blastRadiusWu = 20;
     const pl = player(30);
     moveTo(p, 40, 0);
-    expect(updateEnemyProjectile(p, 16, pl, 100)).toBe(false);
+    expect(updateEnemyProjectile(p, 16, [pl], 100)).toBe(false);
     expect(pl.damageable.hp).toBe(100);
     expect(p.pendingDetonation).toMatchObject({ x: 40, radiusWu: 20 });
   });
@@ -327,12 +347,12 @@ describe("updateEnemyProjectile", () => {
     p.blastRadiusWu = 20;
     const pl = player(500);
     moveTo(p, 10, 0);
-    expect(updateEnemyProjectile(p, 10, pl, 0)).toBe(true);
+    expect(updateEnemyProjectile(p, 10, [pl], 0)).toBe(true);
     moveTo(p, 90, 0);
-    expect(updateEnemyProjectile(p, 100, pl, 0)).toBe(false);
+    expect(updateEnemyProjectile(p, 100, [pl], 0)).toBe(false);
     expect(p.pendingDetonation).toMatchObject({ x: 90 });
     (p.sprite as unknown as Sprite).active = false;
-    expect(updateEnemyProjectile(p, 16, pl, 0)).toBe(false);
+    expect(updateEnemyProjectile(p, 16, [pl], 0)).toBe(false);
   });
 });
 
@@ -406,7 +426,7 @@ describe("projectile leftover branches", () => {
       sprite: fakeGameObject("physics.sprite", [500, 0]) as never,
     };
     moveTo(p, 200, 0);
-    expect(updateEnemyProjectile(p, 200, pl, 0)).toBe(false);
+    expect(updateEnemyProjectile(p, 200, [pl], 0)).toBe(false);
     expect(p.pendingDetonation).toBeUndefined();
   });
 });
