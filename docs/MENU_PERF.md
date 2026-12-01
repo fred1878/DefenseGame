@@ -312,10 +312,9 @@ identical writes, so a repaint of unchanged content does not re-render a canvas.
 
 The shop reopen's label work is largely gone: blacksmith **74 → 3** texts
 re-measured and re-uploaded, trader **158 → 98**. The 60 that went are exactly
-the card price / name / meta colour writes. The trader's residual 98 is not a
-write our code makes any more — the fake-scene harness shows a reopen changing
-zero label values and zero style writes — so it is Phaser re-rendering ~98 texts
-for a reason not yet identified; that is the open thread on this row.
+the card price / name / meta colour writes. The trader's residual 98 was not a
+value or style write at all — the fake-scene harness was right about that — but
+`fitText`'s trim loop; see below.
 
 Tap→frame did not move on this runner (trader 1420 → 1381 ms, blacksmith
 1425 → 1713 ms, inside run-to-run noise), which the profiles explain below.
@@ -341,6 +340,44 @@ does that off-thread. It also sets the priority: cutting object and text counts
 move these tap→frame medians much, because the time is not in JS. The levers
 that would are fewer pixels drawn per open (Town still renders behind the panel)
 and less to upload, not less JavaScript.
+
+**The report labels that task now.** Under the summary table, `menu-audit.mjs`
+prints a "What the constant long task is" block, computed from the profiles of
+that run: the median longest task and the share of sampled time in V8's
+`(program)` bucket plus `texImage2D`. Someone reading the CI summary (or an
+`--cpuprofile` PR audit) gets "~340 ms of native canvas → texture work, not our
+JavaScript" next to the numbers instead of a long task with no owner. The block
+only appears when opens were profiled, because the percentages come from those
+samples.
+
+### Why a warm reopen still re-rendered 98 labels
+
+`fitText` (`src/ui/gearPanel/dgPanelKit.ts`) trimmed a label that was too wide
+one character at a time, calling `setText` on every step. Phaser re-rasterises
+and re-uploads a Text's canvas on each of those writes, so a label whose final
+trimmed form is *exactly* what is already on screen still paid 7–15 renders on
+the way there. A warm reopen re-fits every card name, meta and stat run, which
+is the 98: no value changed, no colour or weight was written, and the panel was
+not rebuilt — the trim loop re-rendered it anyway. That is why a fake-scene test
+watching `setText` values and style writes could never see it.
+
+`fitText` now finds the widest prefix that fits by measuring with
+`context.measureText` on the Text's own canvas, mirroring Phaser's `GetTextSize`
+(stroke width, per-character measurement when letter spacing is on, `ceil`,
+padding), and writes once. Multi-line and word-wrapped strings — where Phaser's
+`width` is the widest *rendered* line — and stand-ins with no canvas (the fake
+scene) still take the old loop. `fitTextShrinking` measures its font steps the
+same way instead of re-rendering at each pixel, so the header subtitle costs
+nothing when it is unchanged.
+
+Measured on the real-Phaser harness (`TownSceneFlows.scene.test.ts` boots Town
+and counts `Text.updateText`): a blacksmith / trader close + reopen went from
+**177 to 0** label re-renders, and the trader's cold open from 479 to 323 text
+writes. The scene test now asserts the reopen count is 0, so a label that starts
+re-rendering on every open fails a test rather than only showing up in the
+nightly. A width check over 210 panel texts found the measured width within 1 px
+of Phaser's own (the one 1 px case is an empty string), so the trim result is
+the same string the loop produced.
 
 ## Caveats
 

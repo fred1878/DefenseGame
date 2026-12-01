@@ -380,6 +380,41 @@ function summaryTable(label, summary) {
   ].join("\n");
 }
 
+/**
+ * Label the one long task every open pays. Without this the `longest task ms`
+ * column reads as a mystery number, or worse as our code; the profiles show it
+ * is native canvas → texture work, so say that under the table people read.
+ * Printed only when this run profiled opens (`--cpuprofile`), because the
+ * percentages come from those samples.
+ */
+function constantTaskNote(opens) {
+  const profiled = opens.filter((o) => o.profileTop?.top?.length);
+  if (!profiled.length) return "";
+  const taskMs = median(
+    profiled.map((o) => o.longestTaskMs).filter((v) => v > 0),
+  );
+  const nativeShare = median(
+    profiled.map((o) => {
+      const total = o.profileTop.totalMs || 1;
+      const ms = o.profileTop.top
+        .filter((f) => f.fn === "(program)" || f.fn === "texImage2D")
+        .reduce((sum, f) => sum + f.ms, 0);
+      return Math.round((ms / total) * 100);
+    }),
+  );
+  return [
+    "### What the constant long task is",
+    "",
+    `Every open — cold or warm — pays one long task of ${taskMs == null ? "a constant" : `~${Math.round(taskMs)} ms`} (\`longest task ms\` above).`,
+    "The profiled opens identify it as native canvas → texture work, not our JavaScript:",
+    `V8's \`(program)\` bucket plus \`texImage2D\` are ${Math.round(nativeShare)} % of the sampled time,`,
+    "and no app function gets past a few milliseconds. That is the panel's labels being",
+    `rasterised and uploaded at DPR ${DPR} (SwiftShader here): fewer labels lower the new-Text`,
+    "and upload counters, not this number. The per-open breakdown follows below.",
+    "",
+  ].join("\n");
+}
+
 const grew = (head, base, frac, floor) =>
   head != null &&
   base != null &&
@@ -483,7 +518,10 @@ async function main() {
     "",
     ...BUILDS.map((b) => summaryTable(b.label, summaries[b.label])),
   ];
-  const profiles = profileSection(runs.flatMap((r) => r.opens));
+  const opens = runs.flatMap((r) => r.opens);
+  const taskNote = constantTaskNote(opens);
+  if (taskNote) parts.push(taskNote);
+  const profiles = profileSection(opens);
   if (profiles) parts.push(profiles);
   let regressions = [];
   if (summaries.base) {

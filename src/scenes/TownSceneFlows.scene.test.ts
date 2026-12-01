@@ -30,6 +30,33 @@ type SetupScene = Phaser.Scene & {
   e2eIsOpen(): boolean;
 };
 
+/**
+ * Count Phaser text re-renders until `stop()`: every `updateText` re-measures
+ * the label and re-uploads its texture, so a panel that is merely shown again
+ * should not trigger any. Real Phaser only, which is why it lives here.
+ */
+async function countTextRenders() {
+  const mod = (await import("phaser")) as unknown as {
+    default?: {
+      GameObjects: { Text: { prototype: { updateText: () => void } } };
+    };
+    GameObjects?: { Text: { prototype: { updateText: () => void } } };
+  };
+  const proto = (mod.GameObjects ?? mod.default!.GameObjects).Text.prototype;
+  const original = proto.updateText;
+  let calls = 0;
+  proto.updateText = function (this: unknown) {
+    calls++;
+    return original.call(this);
+  };
+  return {
+    stop() {
+      proto.updateText = original;
+      return calls;
+    },
+  };
+}
+
 /** Town buildings, panels, setup scenes and the endless / wave planner runs. */
 describe("TownScene flows (real Phaser)", () => {
   let boot: TownBoot;
@@ -95,6 +122,7 @@ describe("TownScene flows (real Phaser)", () => {
 
     // Close and reopen the same shop: the built panel is reused, not rebuilt.
     const objects = town.children.list.length;
+    const renders = await countTextRenders();
     tapTown(h(), town, "shop-close");
     h().step(2);
     expect(town.e2eGetUiTapTargets()["shop-close"]).toBeUndefined();
@@ -102,6 +130,8 @@ describe("TownScene flows (real Phaser)", () => {
     h().step(2);
     expect(town.e2eGetUiTapTargets()["shop-close"]).toBeDefined();
     expect(town.children.list.length).toBe(objects);
+    // Reopening paints labels that are already correct: no label re-renders.
+    expect(renders.stop()).toBe(0);
     await restartTown();
     tapTown(h(), town, "town-building-town_market_stall");
     h().step(2);
