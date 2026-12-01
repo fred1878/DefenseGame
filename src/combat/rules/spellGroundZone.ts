@@ -8,6 +8,7 @@ import {
   applyDamage,
   playerSpellHit,
   type Damageable,
+  type DamageDelivery,
   type DamageType,
 } from "./DamageSystem";
 import { enemiesInDisk, type EnemyHitTarget } from "./spellMechanics";
@@ -126,6 +127,7 @@ export function tickSpellGroundZones(
         enemies,
         status,
         !z.lingerDotDps,
+        "lingerTick",
       );
     }
     const alive = now < z.expiresAt;
@@ -144,7 +146,15 @@ function burstGroundZone(
   if (!z.burstDamage || z.didBurst) return;
   z.didBurst = true;
   emitGroundZoneHit(z);
-  damageGroundZoneEnemies(z, z.burstDamage, inZone, enemies, status, true);
+  damageGroundZoneEnemies(
+    z,
+    z.burstDamage,
+    inZone,
+    enemies,
+    status,
+    true,
+    "blast",
+  );
 }
 
 /** One tick's damage: linger DPS or the channel split, plus its remainder. */
@@ -176,13 +186,15 @@ function damageGroundZoneEnemies(
   enemies: Array<EnemyHitTarget & { damageable: Damageable; id: string }>,
   status: EnemySpellStatusMap,
   applyOnHit: boolean,
+  /** `blast` for the one-shot burst, `lingerTick` for later ticks. */
+  delivery: DamageDelivery,
 ): void {
   for (const e of inZone) {
     const full = enemies.find((x) => x.id === e.id);
     if (!full?.damageable.alive) continue;
     applyDamage(
       full.damageable,
-      playerSpellHit(damage, z.damageType, "lingerTick", {
+      playerSpellHit(damage, z.damageType, delivery, {
         sourceId: z.spellId,
       }),
     );

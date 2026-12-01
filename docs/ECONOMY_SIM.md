@@ -450,8 +450,8 @@ advanced. `report` and `fit` rate every save with `playerPower` on its gear,
 talent stats and talent abilities — the same call the economy sim makes — so a
 behaviour-only talent (Ignite, Powder Keg, Wide Arc) moves the prediction too;
 the save's bar is the model's default one, not the `--bars` variant.
-Each fight also records the game's damage tally by flavour
-(physical = weapon; elements = spells, procs, bombs), the same damage by
+Each fight also records the game's damage tally by damage type
+(`impact` = weapon; elements = spells, procs, bombs), the same damage by
 source (`bySource`: a spell id, its DoTs included; `melee` / `ranged`
 weapon hits; `proc` for gear DoTs; bombs under their own id), the casts
 started per spell, the HP the player regained, the hits that landed on the
