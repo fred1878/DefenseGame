@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type Phaser from "phaser";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import { COMBAT_FX_TEXTURE, SPRITE_DISPLAY } from "../content/assets";
 import {
@@ -19,7 +20,7 @@ import {
   type PlayerProjectile,
 } from "./Projectile";
 
-type Sprite = ReturnType<typeof fakeGameObject>;
+type FakeSprite = ReturnType<typeof fakeGameObject>;
 
 function spawn(
   scene: FakeScene,
@@ -39,12 +40,12 @@ function spawn(
     texture,
     "impact",
   );
-  (p.sprite as unknown as Sprite).scene = scene;
+  (p.sprite as unknown as unknown as FakeSprite).scene = scene;
   return p;
 }
 
 function moveTo(p: PlayerProjectile, x: number, y: number) {
-  const s = p.sprite as unknown as Sprite;
+  const s = p.sprite as unknown as unknown as FakeSprite;
   s.x = x;
   s.y = y;
 }
@@ -149,7 +150,7 @@ describe("spawnPlayerProjectile", () => {
 describe("updateProjectile", () => {
   it("returns dead for an inactive sprite", () => {
     const p = spawn(fakeScene());
-    (p.sprite as unknown as Sprite).active = false;
+    (p.sprite as unknown as unknown as FakeSprite).active = false;
     expect(updateProjectile(p, 16, [], 0)).toEqual({ alive: false });
   });
 
@@ -161,7 +162,7 @@ describe("updateProjectile", () => {
     expect(p.prevX).toBe(16);
     moveTo(p, 200, 0);
     expect(updateProjectile(p, 100, [], 0).alive).toBe(false);
-    expect((p.sprite as unknown as Sprite).visible).toBe(false);
+    expect((p.sprite as unknown as unknown as FakeSprite).visible).toBe(false);
   });
 
   it("aoe projectiles that run out of range leave a detonation", () => {
@@ -286,7 +287,13 @@ describe("updateEnemyProjectile", () => {
       alive: true,
       team: "player",
     };
-    return { x, y: 0, radius: 10, damageable, sprite: sprite as never };
+    return {
+      x,
+      y: 0,
+      radius: 10,
+      damageable,
+      sprite: sprite as unknown as Phaser.Physics.Arcade.Sprite,
+    };
   }
 
   it("damages (with the incoming multiplier) and knocks back the player on contact", () => {
@@ -295,11 +302,12 @@ describe("updateEnemyProjectile", () => {
     moveTo(p, 25, 0);
     expect(updateEnemyProjectile(p, 16, [pl], 100, 1.5)).toBe(false);
     expect(pl.damageable.hp).toBe(85);
-    expect((pl.sprite as Sprite).body).toMatchObject({
+    expect((pl.sprite as unknown as FakeSprite).body).toMatchObject({
       velocity: { x: expect.any(Number) },
     });
     expect(
-      ((pl.sprite as Sprite).body as { velocity: { x: number } }).velocity.x,
+      ((pl.sprite as unknown as FakeSprite).body as { velocity: { x: number } })
+        .velocity.x,
     ).toBeGreaterThan(0);
   });
 
@@ -309,7 +317,8 @@ describe("updateEnemyProjectile", () => {
     moveTo(p, 80, 0);
     expect(updateEnemyProjectile(p, 16, [pl], 100)).toBe(false);
     expect(
-      ((pl.sprite as Sprite).body as { velocity: { x: number } }).velocity.x,
+      ((pl.sprite as unknown as FakeSprite).body as { velocity: { x: number } })
+        .velocity.x,
     ).toBeGreaterThan(0);
   });
 
@@ -351,7 +360,7 @@ describe("updateEnemyProjectile", () => {
     moveTo(p, 90, 0);
     expect(updateEnemyProjectile(p, 100, [pl], 0)).toBe(false);
     expect(p.pendingDetonation).toMatchObject({ x: 90 });
-    (p.sprite as unknown as Sprite).active = false;
+    (p.sprite as unknown as unknown as FakeSprite).active = false;
     expect(updateEnemyProjectile(p, 16, [pl], 0)).toBe(false);
   });
 });
@@ -423,7 +432,10 @@ describe("projectile leftover branches", () => {
         alive: true,
         team: "player" as const,
       },
-      sprite: fakeGameObject("physics.sprite", [500, 0]) as never,
+      sprite: fakeGameObject(
+        "physics.sprite",
+        [500, 0],
+      ) as unknown as Phaser.Physics.Arcade.Sprite,
     };
     moveTo(p, 200, 0);
     expect(updateEnemyProjectile(p, 200, [pl], 0)).toBe(false);

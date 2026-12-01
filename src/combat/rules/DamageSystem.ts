@@ -395,6 +395,25 @@ function noteEnemyHit(target: Damageable, hit: DamageHit, dealt: number): void {
 }
 
 /**
+ * A hit on the player from an enemy kit: the kit's crit stats ride along and
+ * there is no melee attacker to retaliate against, so call sites do not have
+ * to spell out the empty positional slots.
+ */
+export function applyKitDamage(
+  target: Damageable,
+  amount: number,
+  type: DamageType,
+  crit: EnemyCritStats | undefined,
+): void {
+  applyDamage(
+    target,
+    enemyHit(amount, type, "weapon", "projectile", {
+      ...(crit ? { attackerCrit: crit } : {}),
+    }),
+  );
+}
+
+/**
  * Apply one damage instance. Player-dealt damage passes through the gear
  * modifier (execute / wallbond); hits on the player pass through the resolver
  * (aegis) before any HP is lost. `attackerId` lets the resolver find who to

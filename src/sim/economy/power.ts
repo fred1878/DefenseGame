@@ -545,6 +545,16 @@ function blastKnockbackUptime(def: SpellDefinition, model: PowerModel) {
  * for the talents that strengthen or extend them, and a blast's knockback
  * counts as the time its targets spend walking back in.
  */
+/**
+ * A cast's damage multiplier: the spell-gear rows plus the element / general
+ * physical bonus its own damage type earns.
+ */
+function spellHitMult(def: SpellDefinition): number {
+  const type = def.damageType;
+  const cast = gearSpellDamageMult(def);
+  return type ? cast * gearDamageTypeMult(type, "spell") : cast;
+}
+
 function spellBarPower(
   bar: readonly SpellId[],
   still: ReadonlyMap<SpellId, number>,
@@ -583,11 +593,7 @@ function spellBarPower(
       stillDps: dmg * (still.get(id) ?? 0),
       movingDps: dmg * (move.get(id) ?? 0),
       areaWu2: spellAreaWu2(def) * (controls ? controlRadiusMult ** 2 : 1),
-      // The hit itself takes the element / general-physical bonus, so the
-      // model prices it alongside the cast multiplier.
-      mult:
-        gearSpellDamageMult(def) *
-        (def.damageType ? gearDamageTypeMult(def.damageType, "spell") : 1),
+      mult: spellHitMult(def),
     });
   }
   return { spells, slow, stun, knockback };
@@ -684,6 +690,41 @@ function spellEchoMult(
  * Player combat power with `gear` equipped (plus `bonus`, e.g. learned
  * talents), using the game's own stat code.
  */
+/**
+ * On-crit bonus damage, priced with the gear that boosts it: Ignite's burn runs
+ * at full uptime once two crit rolls land, and Powder Keg's blast is fire and a
+ * blast, so it takes spell, fire and bomb gear.
+ */
+function critBonusDps(opts: {
+  ignite: { dps: number } | null | undefined;
+  keg: { damage: number; radiusWu: number } | null | undefined;
+  critChancePct: number;
+  critEventsPerSec: number;
+  dotMult: number;
+  bombDamageMult: number;
+  bombRadiusMult: number;
+}): Array<{ dps: number; areaWu2: number }> {
+  const { ignite, keg } = opts;
+  const out: Array<{ dps: number; areaWu2: number }> = [];
+  const igniteDps = ignite
+    ? ignite.dps * opts.dotMult * Math.min(1, (opts.critChancePct / 100) * 2)
+    : 0;
+  if (igniteDps > 0) out.push({ dps: igniteDps, areaWu2: 0 });
+  if (!keg) return out;
+  const kegMult =
+    gearSpellDamageMult({ id: "powder_keg", mechanicType: "blast" }) *
+    gearDamageTypeMult("fire", "talent");
+  const kegDps =
+    opts.critEventsPerSec * keg.damage * kegMult * opts.bombDamageMult;
+  if (kegDps > 0) {
+    out.push({
+      dps: kegDps,
+      areaWu2: Math.PI * (keg.radiusWu * opts.bombRadiusMult) ** 2,
+    });
+  }
+  return out;
+}
+
 export function playerPower(
   catalog: GearCatalog,
   gear: SaveGear,
@@ -832,29 +873,15 @@ export function playerPower(
       model.castMovingShare * (move.get(s.id as SpellId) ?? 0);
   }
   const critEventsPerSec = hitsPerSec + spellCastsPerSec;
-  // Ignite burns an ignited target until it dies; the first crit lands roughly
-  // halfway through a target's life, so two crit rolls price it at full uptime.
-  const ignite = abilities.spellCritBurn;
-  const igniteDps = ignite
-    ? ignite.dps * dotMult * Math.min(1, (critChancePct / 100) * 2)
-    : 0;
-  // Powder Keg drops on any crit: its blast is fire and a blast, so it takes
-  // spell, fire and blast gear (and bomb damage).
-  const keg = abilities.powderKeg;
-  const kegMult =
-    gearSpellDamageMult({ id: "powder_keg", mechanicType: "blast" }) *
-    gearDamageTypeMult("fire", "talent");
-  const kegDps = keg
-    ? critEventsPerSec * keg.damage * kegMult * bombDamageMult
-    : 0;
-  const bonusDps: Array<{ dps: number; areaWu2: number }> = [];
-  if (igniteDps > 0) bonusDps.push({ dps: igniteDps, areaWu2: 0 });
-  if (kegDps > 0) {
-    bonusDps.push({
-      dps: kegDps,
-      areaWu2: Math.PI * (keg!.radiusWu * bombRadiusMult) ** 2,
-    });
-  }
+  const bonusDps = critBonusDps({
+    ignite: abilities.spellCritBurn,
+    keg: abilities.powderKeg,
+    critChancePct,
+    critEventsPerSec,
+    dotMult,
+    bombDamageMult,
+    bombRadiusMult,
+  });
   // Sands of Time ramps while moving; a fight averages 60% of its cap (the
   // same share Flurry is priced at). Drift and Footwork are flat stats.
   const moveSpeedPct =

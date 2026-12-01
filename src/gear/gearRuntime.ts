@@ -1,7 +1,6 @@
 import { gameplayRandom } from "../core/rng";
 import type {
   DamageCause,
-  DamageFlavor,
   DamageType,
   Damageable,
 } from "../combat/rules/DamageSystem";

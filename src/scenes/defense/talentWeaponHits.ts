@@ -1,9 +1,5 @@
 import { gameplayRandom } from "../../core/rng";
-import {
-  MELEE_HIT_FLAVOR,
-  applyDamage,
-  playerWeaponHit,
-} from "../../combat/rules/DamageSystem";
+import { applyDamage, playerWeaponHit } from "../../combat/rules/DamageSystem";
 import { gearWeaponDamageType } from "../../gear/gearRuntime";
 import { decayEnemyKnockback } from "../../combat/rules/enemyKnockback";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
