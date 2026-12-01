@@ -359,21 +359,27 @@ export class ShopPanel {
       card.show(showSoon ? (locked[i] ?? null) : null);
     });
 
-    // An idle card has no item to paint, so it stays unbuilt: the panel passes
-    // null and shows its hint instead of creating ~90 slots for text nobody
-    // reads. Selected items still build the content on first selection.
-    const detail = wants
-      ? requestDetail(ctx, save, st)
-      : shopDetail(ctx, save, st);
-    this.detail.show(
-      detail.idle ? null : detail,
-      detail.idle ? detail.subline : "",
-    );
+    this.showDetail(save, st);
     this.actionBar.show(
       wants ? requestActions(ctx, save, st) : shopActions(ctx, save, st),
     );
     const foot = shopFootnote(ctx, st);
     this.footnote.setText(foot.text).setColor(foot.color);
+  }
+
+  /**
+   * An idle card has no item to paint, so it stays unbuilt: the box is passed
+   * null and shows its hint instead of creating ~90 slots nobody reads.
+   */
+  private showDetail(save: SaveGame, st: GearPanelState): void {
+    const detail =
+      st.tab === "requests"
+        ? requestDetail(this.ctx, save, st)
+        : shopDetail(this.ctx, save, st);
+    this.detail.show(
+      detail.idle ? null : detail,
+      detail.idle ? detail.subline : "",
+    );
   }
 
   /** True while the panel is on screen (closed panels stay built for reuse). */
