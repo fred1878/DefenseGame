@@ -373,11 +373,57 @@ nothing when it is unchanged.
 Measured on the real-Phaser harness (`TownSceneFlows.scene.test.ts` boots Town
 and counts `Text.updateText`): a blacksmith / trader close + reopen went from
 **177 to 0** label re-renders, and the trader's cold open from 479 to 323 text
-writes. The scene test now asserts the reopen count is 0, so a label that starts
-re-rendering on every open fails a test rather than only showing up in the
-nightly. A width check over 210 panel texts found the measured width within 1 px
+writes. A width check over 210 panel texts found the measured width within 1 px
 of Phaser's own (the one 1 px case is an empty string), so the trim result is
 the same string the loop produced.
+
+The first nightly after that change showed the remaining hole: uploads went
+**98 → 0** on a trader reopen but `measureText` stayed at 101, because the fit
+itself is a measurement and every label asked again for an answer that had not
+changed. `fitText` now remembers its last result per Text and trusts it only
+while the request, the font and the Text's own content still match, so a reopen
+measures nothing and a real change still refits. The scene test asserts both
+counters (`updateText` **and** `measureText`) stay at zero across a shop
+close + reopen.
+
+### Third reading, after the label-fitting fix (1 Dec 2026)
+
+`main` @ `346acfd9`, same protocol, [run
+46654886291](https://github.com/fred1878/DefenseGame/actions/runs/46654886291).
+
+| menu:phase | tap→frame ms | longest task | new Text | tex uploads | measureText |
+|---|---:|---:|---:|---:|---:|
+| trader:cold | 1786.3 | 348 | 165 | 660 | 624 |
+| trader:warm | **1390.4** | 344 | 0 | **0** | **0** |
+| blacksmith:cold | 1702.9 | 348 | 132 | 550 | 512 |
+| blacksmith:warm | **1446** | 354 | 0 | **0** | **0** |
+| endless:warm | 1834.1 | 348 | −162 | 593 | 411 |
+| wavePlanner:warm | 2202.5 | 348 | −162 | 681 | 623 |
+
+The shop reopen's residual row is closed: trader **98 → 0** texture uploads and
+**98 → 0** `measureText` calls (**158 → 0** from before the label cache),
+blacksmith **3 → 0**. A warm shop open now builds nothing, measures nothing and
+re-renders no label — the keep-alive does what it was added for. Tap→frame did
+not move (1381 → 1390 ms), as the profiles predict: that label work was a few
+milliseconds inside a ~345 ms native rasterisation task.
+
+The path there matters when reading the counters. At the intermediate commit
+([run 46650757833](https://github.com/fred1878/DefenseGame/actions/runs/46650757833),
+`a3f9d02b`) uploads were already 0 but `measureText` read 101: measuring to avoid
+a re-render *is* the remaining work, so the fit memo above was the second half
+of the fix. The audit's `measureText` column therefore no longer counts against
+a warm reopen at all.
+
+The same reading also shows the report's new label, "What the constant long task
+is": ~349 ms of native canvas → texture work, 98 % of sampled time, printed
+under the summary table from the profiles of that run.
+
+What is left on this board is unchanged by all of the above: Haunted Well and
+Plague Clinic still rebuild on every open (warm 1834 / 2202 ms against cold
+1768 / 2094 ms, negative new-Text deltas), `--early` is still ~5.1 s / ~3.4 s,
+and the ~345 ms task every open pays is rasterisation, so the next lever there
+is fewer pixels drawn per open (Town still renders behind the panel), not less
+JavaScript.
 
 ## Caveats
 
