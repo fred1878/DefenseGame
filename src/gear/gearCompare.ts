@@ -119,17 +119,30 @@ function row(
   };
 }
 
+/**
+ * Rows for the per-element / per-spell stat maps. `sign` flips a stat that is
+ * stored as a reduction (cooldown) so the row reads like the item line: −9%
+ * cooldown, a drop that helps the player.
+ */
 function keyedRows(
   before: Record<string, number | undefined>,
   after: Record<string, number | undefined>,
   label: (k: string) => string,
+  sign = 1,
   lowerIsBetter = false,
 ): CompareRow[] {
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   return keys
     .sort()
     .map((k) =>
-      row(label(k), before[k] ?? 0, after[k] ?? 0, 2, "%", lowerIsBetter),
+      row(
+        label(k),
+        (before[k] ?? 0) * sign,
+        (after[k] ?? 0) * sign,
+        2,
+        "%",
+        lowerIsBetter,
+      ),
     )
     .filter((r): r is CompareRow => r !== null);
 }
@@ -168,10 +181,13 @@ export function compareGear(
       sa.spellDamagePct,
       (k) => `${spellLabel(k)} damage`,
     ),
+    // Cooldown is stored as a reduction: 9 means 9% shorter, so it reads (and
+    // scores) as −9% cooldown — a drop that helps, not a red rise.
     ...keyedRows(
       sb.spellCooldownPct,
       sa.spellCooldownPct,
       (k) => `${spellLabel(k)} cooldown`,
+      -1,
       true,
     ),
   );
