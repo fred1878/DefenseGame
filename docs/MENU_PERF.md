@@ -240,6 +240,60 @@ and base as E2E builds, runs the interleaved A/B, writes the table to the job
 summary and uploads `perf-menu-results/` (JSON, markdown) for 14 days. No
 secrets needed. Roughly 6–10 minutes per run.
 
+## Nightly phone-DPR trend
+
+`.github/workflows/menu-perf-trend.yml` runs the audit daily at **DPR 3, CPU
+×4**, 5 fresh-context runs per menu, cold + warm + `--early`, no gate. It is a
+trend line, not a target: the DPR-1 targets above do not apply to these
+numbers, and shared runners are too noisy to fail on.
+
+First recorded reading (1 Dec 2026, `main` @ `d69770aa`, 5 runs, [run
+46622307559](https://github.com/fred1878/DefenseGame/actions/runs/46622307559)):
+
+| menu:phase | tap→frame ms (median) | max ms | longest task ms | worst frame ms | new Text | new objects | tex uploads | measureText |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| endless:early | 4929.4 | 5204.8 | 800 | 1283.3 | 135 | 167 | 1033 | 411 |
+| wavePlanner:early | 3284.5 | 3638.3 | 342 | 1216.6 | 135 | 397 | 681 | 623 |
+| endless:cold | 1712.2 | 2032 | 343 | 1016.7 | 135 | 167 | 593 | 411 |
+| wavePlanner:cold | 1729 | 2127.4 | 343 | 1050 | 135 | 397 | 681 | 623 |
+| trader:cold | 1781.2 | 2098.1 | 344 | 1083.3 | 157 | 433 | 718 | 588 |
+| blacksmith:cold | 1575.6 | 1956.1 | 344 | 900 | 132 | 404 | 554 | 466 |
+| endless:warm | 1773.3 | 2182.8 | 340 | 1100 | −154 | −670 | 593 | 411 |
+| wavePlanner:warm | 1809.2 | 2176.7 | 340 | 1150 | −154 | −440 | 681 | 623 |
+| trader:warm | 1420.5 | 1760.3 | 344 | 733.4 | 0 | 0 | 158 | 158 |
+| blacksmith:warm | 1425.3 | 1441.2 | 343 | 749.9 | 0 | 0 | 74 | 74 |
+
+What it says:
+
+* **The shop keep-alive works, and is small at phone DPR.** `trader:warm` and
+  `blacksmith:warm` show 0 new Text and 0 new objects — the panel really is
+  reused — but a warm open still costs 1420 / 1425 ms against 1781 / 1576 ms
+  cold: 360 / 150 ms saved, ~20 % / ~10 % of an open. The headless reopen row
+  (2.58 → 0.19 ms) is JS build only; in a real context the build is a minority
+  of the wait.
+* **A ~343 ms long task runs on every open, cold or warm** (340–344 ms in nine
+  of ten rows). It does not depend on the panel's content, so it is not object
+  creation — the next thing to name, and it alone is a quarter of a warm open.
+* **The detail card's texts are still re-rendered on a warm reopen** even though
+  no text object is created: `trader:warm` measures 158 texts and uploads 158
+  textures against 0 new ones. Something rewrites every label of the reused
+  panel; if it is `refresh()` re-setting unchanged strings, skipping it is
+  cheap.
+* **Haunted Well and Plague Clinic get no reuse at all**: warm 1773 / 1809 ms
+  versus cold 1712 / 1729 ms, with negative counter deltas because closing
+  destroys the panel.
+* **`--early` is still the worst case by far**: 4929 ms (Endless) and 3285 ms
+  (Wave Planner) when the menu is opened before the prefetch settles, against
+  ~1.7 s once it has — about 3.2 s and 1.6 s of avoidable wait for a player who
+  taps straight away.
+
+Next, in order: (1) profile a warm open rather than only cold — the audit
+writes `.cpuprofile` for cold opens of run 1 only — and name the constant
+343 ms task; (2) stop the re-render of unchanged labels on reopen, since a
+cached panel should need neither `measureText` nor a texture upload; (3) extend
+keep-alive to the Haunted Well / Plague Clinic panels, which currently rebuild;
+(4) gate or prewarm the early-open path, the largest single number on the board.
+
 ## Caveats
 
 * CI and this box render WebGL with SwiftShader (CPU), which inflates GPU-side
