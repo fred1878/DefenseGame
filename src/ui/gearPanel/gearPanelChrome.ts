@@ -121,24 +121,40 @@ export function createCard(
   /** Stat line: runs grow to fit the item, so no stat is dropped by a pool. */
   const stats = statLine(kit);
   // Expanded-info button: bottom-right corner, above the card's own tap target.
-  const infoBox = kit.box(x + CARD_W - 26, y + CARD_H - 26, 18, 18, {
-    fill: DG_THEME.bgSlot,
-    stroke: DG_THEME.borderSteel,
-    strokeWidth: 1,
-    radius: 9,
-  });
-  const infoGlyph = kit.text(x + CARD_W - 17, y + CARD_H - 16, "i", {
-    size: 11,
-    title: true,
-    bold: true,
-    color: DG_THEME.accentGold,
-    originX: 0.5,
-    originY: 0.5,
-  });
-  infoBox.g.setVisible(false);
-  infoGlyph.setVisible(false);
+  // Most cards never show one (sold-out stock, consumables, hidden cards), so
+  // both are built the first time a card holds an item with info.
+  let infoBox: Box | null = null;
+  let infoGlyph: Phaser.GameObjects.Text | null = null;
+  const ensureInfo = (): void => {
+    if (infoGlyph) return;
+    infoBox = kit.box(x + CARD_W - 26, y + CARD_H - 26, 18, 18, {
+      fill: DG_THEME.bgSlot,
+      stroke: DG_THEME.borderSteel,
+      strokeWidth: 1,
+      radius: 9,
+    });
+    infoGlyph = kit.text(x + CARD_W - 17, y + CARD_H - 16, "i", {
+      size: 11,
+      title: true,
+      bold: true,
+      color: DG_THEME.accentGold,
+      originX: 0.5,
+      originY: 0.5,
+    });
+    // Keep the card's z position: built last, it would draw over the detail
+    // card that grows up across the grid.
+    kit.root.moveTo(infoBox.g, kit.root.getIndex(meta) + 1);
+    kit.root.moveTo(infoGlyph, kit.root.getIndex(infoBox.g) + 1);
+  };
   let current: ShopCardView | null = null;
   let infoTap: Tap | null = null;
+  /** Built on the first view that has info to show, then kept in sync. */
+  const paintInfo = (showInfo: boolean): void => {
+    if (showInfo) ensureInfo();
+    infoBox?.g.setVisible(showInfo);
+    infoGlyph?.setVisible(showInfo);
+    infoTap?.setEnabled(showInfo);
+  };
   const card: Card = {
     box,
     tile,
@@ -161,9 +177,7 @@ export function createCard(
       lock?.setVisible(on && !!v?.locked);
       card.tap?.setEnabled(on && !v?.locked);
       const showInfo = on && !!v?.info && !!onInfo;
-      infoBox.g.setVisible(showInfo);
-      infoGlyph.setVisible(showInfo);
-      infoTap?.setEnabled(showInfo);
+      paintInfo(showInfo);
       if (!v) return;
       box.paint(
         v.selected

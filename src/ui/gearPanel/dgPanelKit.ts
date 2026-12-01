@@ -417,6 +417,9 @@ export class DgKit {
     // Text still pays for its canvas texture and its glyph layout.
     let badgeBox: Box | null = null;
     let badge: Phaser.GameObjects.Text | null = null;
+    // Where the badge belongs in draw order: with the tile's own parts, not on
+    // top of whatever the panel added later (the detail card grows over the grid).
+    const badgeAnchor = icon ?? rarity;
     const ensureBadge = (): void => {
       if (!hasBadge || badge) return;
       badgeBox = this.box(x + size - bw - 4, y + size - bh - 4, bw, bh, {
@@ -430,6 +433,8 @@ export class DgKit {
         originX: 0.5,
         originY: 0.5,
       });
+      this.root.moveTo(badgeBox.g, this.root.getIndex(badgeAnchor) + 1);
+      this.root.moveTo(badge, this.root.getIndex(badgeBox.g) + 1);
     };
     // The info badge overlaps the tile's own tap area and input takes the first
     // hit zone on the list, so its zone is created before the tile's.
@@ -443,6 +448,8 @@ export class DgKit {
         })
       : null;
     const tap = onTap ? this.tap(x, y, size, size, onTap) : null;
+    // The `i` badge sits after the tile's own taps, as it did when eager.
+    const infoAnchor = tap ?? badgeAnchor;
     let infoBox: Box | null = null;
     let infoGlyph: Phaser.GameObjects.Text | null = null;
     const ensureInfo = (): void => {
@@ -463,6 +470,8 @@ export class DgKit {
         originX: 0.5,
         originY: 0.5,
       });
+      this.root.moveTo(infoBox.g, this.root.getIndex(infoAnchor) + 1);
+      this.root.moveTo(infoGlyph, this.root.getIndex(infoBox.g) + 1);
     };
     let lastView: Parameters<Tile["show"]>[0] = null;
     let lastOpts: Parameters<Tile["show"]>[1] = {};
