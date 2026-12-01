@@ -5,6 +5,10 @@ name: Menu performance trend
 # where the GPU texture uploads and text shaping that the headless benchmark
 # cannot see dominate (Trader 557 ms cold at DPR 1, 1.0-2.4 s at DPR 3).
 #
+# Run 1 also records a V8 profile per menu, cold and warm, and the report
+# prints the top self-time functions of each: the summary table shows a
+# constant ~343 ms long task on every open, the profile names it.
+#
 # No gate: shared runners are too noisy to fail on, and a full run is 6-10
 # minutes. The per-push gate (`npm run perf:menus:check`) covers the
 # deterministic build counters; this job is the trend line for the counters it
@@ -63,7 +67,8 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/perf/menu-audit.mjs --dist dist \
-            --runs "$RUNS" --cpu 4 --dpr "$DPR" --early --out "$RESULTS"
+            --runs "$RUNS" --cpu 4 --dpr "$DPR" --early --cpuprofile \
+            --out "$RESULTS"
           if [ -f "$RESULTS/menu-audit.md" ]; then
             cat "$RESULTS/menu-audit.md" >> "$GITHUB_STEP_SUMMARY"
           fi

@@ -43,6 +43,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { topSelfTime } from "./cpu-profile-top.mjs";
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -207,12 +208,16 @@ async function measureOpen(page, menuId, { cdp, profileName } = {}) {
     polling: 50,
   });
   const result = await page.evaluate(() => window.__menuProbe.result);
+  // A cold and a warm open of the same menu are profiled: the difference is
+  // the build, the constant part is everything else.
+  let profileTop;
   if (profileName) {
     const { profile } = await cdp.send("Profiler.stop");
     fs.writeFileSync(
       path.join(OUT, `${profileName}.cpuprofile`),
       JSON.stringify(profile),
     );
+    profileTop = topSelfTime(profile);
   }
   // Close and let Town settle before the next open.
   await tapGame(page, await stableTarget(page, menu.close));
@@ -223,7 +228,7 @@ async function measureOpen(page, menuId, { cdp, profileName } = {}) {
     { timeout: 20_000, polling: 50 },
   );
   await sleep(300);
-  return result;
+  return profileTop ? { ...result, profileName, profileTop } : result;
 }
 
 async function bootTown(page, origin) {
@@ -275,8 +280,8 @@ async function oneRun(browser, origin, build, run) {
   for (const phase of ["cold", "warm"]) {
     for (const menuId of MENU_IDS) {
       const profileName =
-        CPU_PROFILE && phase === "cold" && run === 1
-          ? `${build.label}-${menuId}-cold`
+        CPU_PROFILE && run === 1
+          ? `${build.label}-${menuId}-${phase}`
           : undefined;
       const r = await measureOpen(page, menuId, { cdp, profileName });
       opens.push({ menu: menuId, phase, ...r });
@@ -326,6 +331,38 @@ function summarise(runs) {
     summary[k] = s;
   }
   return summary;
+}
+
+const cell = (v) => String(v).replace(/\|/g, "\\|");
+
+/**
+ * One table per profiled open: what the open spent itself on, flat. This is the
+ * part that names a long task — the summary table says a 343 ms task exists on
+ * every open, this says whose code it is.
+ */
+function profileSection(opens) {
+  const profiled = opens.filter((o) => o.profileTop?.top?.length);
+  if (!profiled.length) return "";
+  const blocks = profiled.map((o) => {
+    const total = o.profileTop.totalMs || 1;
+    const rows = o.profileTop.top.map(
+      (f) =>
+        `| ${cell(f.fn)} | ${cell(f.where ? `${f.where}:${f.line}` : "—")} | ${f.ms.toFixed(1)} | ${Math.round((f.ms / total) * 100)}% |`,
+    );
+    return [
+      `#### ${o.menu}:${o.phase} — ${Math.round(total)} ms profiled`,
+      "",
+      "| function | where | self ms | % |",
+      "|---|---|---|---|",
+      ...rows,
+      "",
+    ].join("\n");
+  });
+  return [
+    "### Where an open spends itself (V8 self time, profiled opens)",
+    "",
+    ...blocks,
+  ].join("\n");
 }
 
 function summaryTable(label, summary) {
@@ -446,6 +483,8 @@ async function main() {
     "",
     ...BUILDS.map((b) => summaryTable(b.label, summaries[b.label])),
   ];
+  const profiles = profileSection(runs.flatMap((r) => r.opens));
+  if (profiles) parts.push(profiles);
   let regressions = [];
   if (summaries.base) {
     const c = compare(summaries.head, summaries.base);

@@ -8,6 +8,8 @@ import { DG_THEME } from "../theme/dgTheme";
 import {
   fitGoldText,
   fitTextShrinking,
+  setTextColor,
+  setTextFontStyle,
   type Box,
   type DgKit,
   type Tap,
@@ -294,10 +296,11 @@ export class ShopPanel {
       chip.tap.setEnabled(on);
       if (!v) return;
       chip.label.setText(v.label);
-      chip.label.setColor(
+      setTextColor(
+        chip.label,
         v.active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
       );
-      chip.label.setFontStyle(v.active ? "bold" : "normal");
+      setTextFontStyle(chip.label, v.active ? "bold" : "normal");
       const w = (chip.label.width || 0) + 26;
       chip.box.move(cx, 176, w, 32);
       chip.box.paint(
@@ -364,7 +367,8 @@ export class ShopPanel {
       wants ? requestActions(ctx, save, st) : shopActions(ctx, save, st),
     );
     const foot = shopFootnote(ctx, st);
-    this.footnote.setText(foot.text).setColor(foot.color);
+    this.footnote.setText(foot.text);
+    setTextColor(this.footnote, foot.color);
   }
 
   /**
