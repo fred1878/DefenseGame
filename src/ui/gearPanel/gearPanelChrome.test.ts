@@ -63,6 +63,13 @@ describe("createCard", () => {
     expect(glyphs()).toHaveLength(0);
   });
 
+  it("keeps lazily built stat runs under the objects created after the card", () => {
+    const { card, root, marker } = makeCard();
+    card.show({ ...view(true), stat: "12 damage" });
+    const run = card.statLine.runs[0]!;
+    expect(root.getIndex(run)).toBeLessThan(root.getIndex(marker.g));
+  });
+
   it("keeps a lazily built badge under the objects created after the card", () => {
     const { card, glyphs, root, marker } = makeCard();
     card.show(view(true));

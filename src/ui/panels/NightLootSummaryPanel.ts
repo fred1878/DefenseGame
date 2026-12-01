@@ -378,7 +378,7 @@ export class NightLootSummaryPanel {
     });
     // Stat line: runs grow to fit the item, so a long unique never loses a
     // stat to a fixed pool; what does not fit is trimmed with "…".
-    const stats = statLine(kit);
+    const stats = statLine(kit, 12, sub);
     const vx = x + 296;
     const verdict = hasUiPart(this.scene, VERDICT_PART.better)
       ? this.scene.add.image(vx, y + 26, uiPartKey(VERDICT_PART.better))

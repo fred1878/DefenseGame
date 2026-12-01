@@ -943,8 +943,16 @@ export type StatLine = {
   ): void;
 };
 
-/** An empty stat line for one card or night-drop row. */
-export function statLine(kit: DgKit, size = 12): StatLine {
+/**
+ * An empty stat line for one card or night-drop row. `after` is the last object
+ * of the row it belongs to: runs are built on first layout, so each one is put
+ * back behind whatever the panel built later instead of on top of it.
+ */
+export function statLine(
+  kit: DgKit,
+  size = 12,
+  after?: Phaser.GameObjects.GameObject,
+): StatLine {
   const runs: Phaser.GameObjects.Text[] = [];
   return {
     runs,
@@ -953,7 +961,12 @@ export function statLine(kit: DgKit, size = 12): StatLine {
     },
     layout: (parts, x, y, right, baseColor) => {
       while (runs.length < parts.length) {
-        runs.push(kit.text(x, y, "", { size, color: baseColor }));
+        const t = kit.text(x, y, "", { size, color: baseColor });
+        if (after) {
+          const prev = runs[runs.length - 1] ?? after;
+          kit.root.moveTo(t, kit.root.getIndex(prev) + 1);
+        }
+        runs.push(t);
       }
       layoutRuns(runs, parts, x, y, right, baseColor);
     },
