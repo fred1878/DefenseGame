@@ -109,13 +109,7 @@ export type TalentAbility =
   /** Unbowed: flat reduction that rises as health falls. */
   | { kind: "lowHpReduction"; maxBonus: number; fromHpPct: number }
   /** Grit: flat reduction from hits taken in a row. */
-  | {
-      kind: "gritStacks";
-      perStack: number;
-      maxStacks: number;
-      windowMs: number;
-      holdMs: number;
-    }
+  | { kind: "gritStacks"; perStack: number; maxStacks: number; holdMs: number }
   /** Last Stand: damage and flat reduction below a health threshold. */
   | {
       kind: "cornered";
@@ -123,8 +117,32 @@ export type TalentAbility =
       damagePct: number;
       flatReduction: number;
     }
-  /** Shieldwall: melee hits land softer while Hold the Line is at full ramp. */
-  | { kind: "plantedGuard"; meleeMult: number }
+  /** A wind: heal `healPct` of max HP over `ms` once HP reaches `hpPct`. */
+  | { kind: "windHeal"; hpPct: number; healPct: number; ms: number }
+  /** Iron Stomach: every heal the player receives is `pct` larger. */
+  | { kind: "healingReceived"; pct: number }
+  /** Bulwark Stance: armour while the melee weapon deals slashing damage. */
+  | { kind: "slashingArmour"; armour: number }
+  /** Regenerate: a share of max HP a second once unhit for `delayMs`. */
+  | { kind: "outOfCombatRegen"; hpPctPerSec: number; delayMs: number }
+  /** Shieldwall: ranged hits land softer while every armour slot is mail. */
+  | { kind: "mailRangedGuard"; reductionPct: number }
+  /** Stubborn: a chance to ignore an enemy crit. */
+  | { kind: "critIgnore"; chancePct: number }
+  /** Thunderous Rebuke: every `hits` hits taken, a lightning shockwave. */
+  | {
+      kind: "thunderousRebuke";
+      hits: number;
+      weaponDamagePct: number;
+      /** Share of max HP added to the weapon share, so tanks are not paid in a stat they lack. */
+      maxHpPct: number;
+      knockbackWu: number;
+      radiusWu: number;
+    }
+  /** Undying Will: melee damage rising as health falls from `fromHpPct` to 0. */
+  | { kind: "lowHpMeleeDamage"; maxBonusPct: number; fromHpPct: number }
+  /** Nine Lives: at 1 HP, ignore death and the next `hits` hits taken. */
+  | { kind: "nineLives"; hits: number }
   /** Adaptive Armor: armour from hits taken, refreshed by each new hit. */
   | {
       kind: "armourStacks";

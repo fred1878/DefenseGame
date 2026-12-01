@@ -11,7 +11,8 @@ import {
   isRosterDataReady,
   queueDefenseBootAssets,
   queueMinimalTownBootAssets,
-  queueTownFluffAssets,
+  queueSfxAssets,
+  queueTownIconAssets,
   runQueuedLoader,
 } from "./GameAssetLoader";
 import type { DataStore } from "../../core/data/DataStore";
@@ -97,7 +98,8 @@ describe("GameAssetLoader queues", () => {
     expect(loader.font.mock.calls.length).toBe(2);
 
     const fluff = fakeLoader();
-    queueTownFluffAssets(fluff as never, "/cdn/");
+    queueTownIconAssets(fluff as never, "/cdn/");
+    queueSfxAssets(fluff as never, "/cdn/");
     expect(fluff.setBaseURL).toHaveBeenCalledWith("/cdn/");
     expect(fluff.image.mock.calls.length).toBeGreaterThan(0);
     expect(fluff.audio.mock.calls.length).toBeGreaterThan(0);
@@ -106,7 +108,7 @@ describe("GameAssetLoader queues", () => {
     const prev = env.VITE_BUILD_ID;
     env.VITE_BUILD_ID = "rev123";
     const fluffRev = fakeLoader();
-    queueTownFluffAssets(fluffRev as never, "/");
+    queueTownIconAssets(fluffRev as never, "/");
     expect(
       fluffRev.image.mock.calls.some((call) =>
         String(call[1]).includes("v=rev123"),
@@ -172,6 +174,12 @@ describe("ensure asset loaders", () => {
     const fluffA = ensureTownFluffLoaded(scene);
     const fluffB = ensureTownFluffLoaded(scene);
     expect(fluffA).toBe(fluffB);
+    // Phased: the icon batch runs first and the SFX decode is queued only once
+    // it settles, so audio work does not share the first frames.
+    expect(loader.audio).not.toHaveBeenCalled();
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(loader.audio).toHaveBeenCalled();
     loader.emit(Phaser.Loader.Events.COMPLETE);
     await fluffA;
     expect(scene.game.registry.get(TOWN_FLUFF_READY_KEY)).toBe(true);

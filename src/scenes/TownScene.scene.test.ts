@@ -3,6 +3,8 @@ import Phaser from "phaser";
 import type { TownScene } from "./TownScene";
 import { getSave } from "../core/registryKeys";
 import { TOWN_ISO_ATLAS } from "../content/townIsoAssets";
+import { uiPartKey } from "../content/uiParts";
+import { TOWN_NIGHT_COUNTER } from "../ui/hud/townHudLayout";
 import { blocksBaseLayerInput } from "../input/inputModality";
 import type { HeadlessGame } from "../test/scene/phaserHarness";
 import type { StaticServer } from "../test/scene/staticServer";
@@ -57,15 +59,16 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
     expect(src.height).toBeGreaterThan(0);
   });
 
-  it("header: night plate, wall / build status, all inside the top bar's framed box", () => {
+  it("header: night sigil, wall / build status, all inside the top bar's framed box", () => {
     const headerTexts = town.children.list.filter(
       (o): o is Phaser.GameObjects.Text =>
         o instanceof Phaser.GameObjects.Text && o.depth > 150 && o.y < 164,
     );
     const byText = (t: string) => headerTexts.find((o) => o.text === t);
-    expect(byText("Night")).toBeDefined();
+    expect(byText("NIGHT")).toBeDefined();
     expect(byText("1")).toBeDefined();
-    expect(byText("Town — Day")).toBeDefined();
+    // No title line: the NIGHT column and its moon are the night readout.
+    expect(byText("Town — Day")).toBeUndefined();
     expect(internals.statusText.text).toContain("Wall L");
     expect(internals.statusText.text).not.toMatch(/Night|Gold/);
     // Framed box of the 164 px bar: x 23-515, y 20-129.
@@ -77,14 +80,24 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
       expect(b.top, t.text).toBeGreaterThanOrEqual(20);
       expect(b.bottom, t.text).toBeLessThanOrEqual(129);
     }
-    // "Night" and the number sit centred on the plate (x 34, width 136), 4 px
-    // below the plate body's geometric centre.
-    const label = byText("Night") as Phaser.GameObjects.Text;
+    // Text column left, moon right; the pair is centred on the framed box.
+    const label = byText("NIGHT") as Phaser.GameObjects.Text;
     const num = byText("1") as Phaser.GameObjects.Text;
-    const mid = (label.getBounds().left + num.getBounds().right) / 2;
-    expect(Math.abs(mid - (34 + 136 / 2))).toBeLessThanOrEqual(2);
-    expect(label.y).toBe(70 + 15 + (46 - 21) / 2 + 4);
-    expect(num.y).toBe(label.y);
+    const moon = town.children.list.find(
+      (o): o is Phaser.GameObjects.Image =>
+        o instanceof Phaser.GameObjects.Image &&
+        o.texture.key === uiPartKey("ed-moon") &&
+        o.y < 164,
+    );
+    expect(moon).toBeDefined();
+    expect(moon!.getBounds().left).toBeGreaterThan(label.getBounds().right);
+    const mid = (label.getBounds().left + moon!.getBounds().right) / 2;
+    expect(Math.abs(mid - (23 + 515) / 2)).toBeLessThanOrEqual(2);
+    const labelMid = (label.getBounds().left + label.getBounds().right) / 2;
+    const numMid = (num.getBounds().left + num.getBounds().right) / 2;
+    expect(Math.abs(numMid - labelMid)).toBeLessThanOrEqual(2);
+    expect(label.y).toBe(TOWN_NIGHT_COUNTER.labelY);
+    expect(num.y).toBe(TOWN_NIGHT_COUNTER.numY);
   });
 
   it("menu buttons: no reset save; icon buttons keep a vector frame on Canvas", () => {

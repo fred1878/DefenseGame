@@ -616,6 +616,38 @@ that got worse is `endless:cold`: it is the first open after the prefetch
 settles, whose tail now starts a few seconds later because the early panels
 paused Town's loader. It costs ~350 ms more, and the early open saves ~2.6 s.
 
+**The hidden glyph texts, and the SFX batch (1 Dec 2026).** Two things the early
+open paid for and nothing on screen used. The Endless roster built a `-`/`+`
+`Text` fallback per row even when the painted stepper art draws the glyph, then
+hid it: 16 Texts, 16 canvases and 16 texture uploads per open (Wave Planner
+already built none). And the Town prefetch queued every SFX clip in the same
+loader start as the Town icons, so the frames right after Town boots decoded
+audio that Town never plays; the icons load first and the SFX batch is queued
+when that one completes (`ensureTownReachableReady` still waits for both).
+
+Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs), run `46720412866` (head
+`79c1de59`) → run `46741169810` (head `73337026`):
+
+| menu:phase | new Text | new objects | tex uploads | measureText | tap→frame |
+|---|---|---|---|---|---|
+| endless:early | 135 → **69** | 167 → 101 | 595 → **397** | 411 → **279** | 4094 → 2048 ms |
+| wavePlanner:early | 135 → 135 | 397 → 397 | 681 → 681 | 623 → 623 | 4026 → 1779 ms |
+
+The counters are exact and the untouched rows do not move, so the 66 Texts, 66
+objects, 198 uploads and 132 `measureText` calls are the roster's. The tap→frame
+drop is not attributable to them: every row halved, including `trader:cold`
+(3293 → 1940 ms) and the longest task (624 → 299 ms), so that runner was about
+twice as fast, with or without this change.
+
+**Freezing the Town behind the panel changes nothing (1 Dec 2026).** The Town is
+already one thing to draw: `TownIsoWorld.bake` renders it into a single 540x1200
+RenderTexture and the scene shows that texture, so "freezing" it swaps one
+full-screen quad for another. Measured in the real-Phaser canvas harness
+(540x1200) with the Endless panel open, the panel-open frame costs 1.34 ms with
+the bake RenderTexture hidden and 1.37 ms with it shown. The only change that
+removes the Town layer is not drawing it, and an opaque backdrop there changes
+what the panel looks like: 13% of pixels differ, max channel delta 68.
+
 **Keeping the prefetch running under the panel (1 Dec 2026).** A paused scene
 emits no `UPDATE`, and Phaser's loader refills its download queue from that
 event (`LoaderPlugin.start` binds `update` to `SceneEvents.UPDATE`). Pausing

@@ -54,6 +54,10 @@ import {
   defenseTopHudLayout,
   type DefenseTopHud,
 } from "../../ui/hud/defenseTopHud";
+import {
+  createTalentBuffBar,
+  type TalentBuffBar,
+} from "../../ui/hud/talentBuffBar";
 import { frameTouchButton, hasUiPart } from "../../ui/layout/uiFrame";
 import { hudBandHeight } from "../../ui/layout/screenLayoutCore";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
@@ -102,6 +106,8 @@ export type DefenseHudBuild = {
   spellBar: SpellBar;
   hudText: Phaser.GameObjects.Text;
   topHud: DefenseTopHud;
+  /** Live talent buffs (stacks and seconds) packed into the top bar. */
+  talentBuffBar: TalentBuffBar;
   debugBtn: TouchButtonHandle;
   potionBtn: TouchButtonHandle;
   bombBtn: TouchButtonHandle;
@@ -278,6 +284,14 @@ function buildDefenseHudController(
   for (const r of topHud.roots) registerUi(r);
 
   const tl = topHud.layout;
+  // The buffs are drawn over the play area itself, tucked into its top-left
+  // corner under the HUD band, rather than competing for room in the top bar.
+  const talentBuffBar = createTalentBuffBar(
+    scene,
+    () => ({ left: playArea.x + 12, top: playArea.y + 12 }),
+    DEFENSE_UI_DEPTH.hud,
+    registerUi,
+  );
   const debugBtn = createTouchButton(
     scene,
     tl.debugX + tl.debugW / 2,
@@ -417,6 +431,7 @@ function buildDefenseHudController(
   const setHudChromeVisible = (visible: boolean) => {
     hudText.setVisible(visible);
     topHud.setVisible(visible);
+    talentBuffBar.setVisible(visible);
     debugBtn.container.setVisible(visible);
     for (const btn of activeAbilityBtns) btn.setVisible(visible);
     reviveBtn?.setChromeVisible(visible);
@@ -450,6 +465,7 @@ function buildDefenseHudController(
     spellBar,
     hudText,
     topHud,
+    talentBuffBar,
     debugBtn,
     potionBtn,
     bombBtn,

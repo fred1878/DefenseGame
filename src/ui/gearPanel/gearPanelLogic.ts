@@ -478,7 +478,12 @@ function reduceGearPanelNav(
     case "view":
       return { save, state: { ...cleared(state), view: cmd.view } };
     case "tab":
-      return { save, state: { ...cleared(state), tab: cmd.tab } };
+      // A chip filters the tab it was tapped on, so a filter chosen on Buy
+      // does not narrow Sell (or Wants): every tab opens on All.
+      return {
+        save,
+        state: { ...cleared(state), tab: cmd.tab, filter: "all" },
+      };
     case "selectOffer":
       return {
         save,

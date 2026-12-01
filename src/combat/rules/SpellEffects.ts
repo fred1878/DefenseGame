@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { talentHealingReceivedMult } from "./talentHooks";
 import { basePlayerTuning, playerTuning } from "../../config/player";
 import {
   requireSpellDamageType,
@@ -557,8 +558,13 @@ export function spawnChanneledFireball(
 
 export function applyHealAmount(damageable: Damageable, amount: number): void {
   if (amount <= 0) return;
+  // Iron Stomach: every heal the player receives, from any source, is larger.
+  const heal =
+    damageable.team === "player"
+      ? amount * talentHealingReceivedMult()
+      : amount;
   const before = damageable.hp;
-  damageable.hp = Math.min(damageable.maxHp, damageable.hp + amount);
+  damageable.hp = Math.min(damageable.maxHp, damageable.hp + heal);
   damageable.alive = damageable.hp > 0;
   const applied = damageable.hp - before;
   if (applied > 0) damageable.onHealed?.(applied);

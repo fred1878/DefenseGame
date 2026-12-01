@@ -9,7 +9,8 @@ import {
   talentFrostShadowRiderPct,
   talentIncomingDamageMult,
   talentLifestealScale,
-  talentMeleeHitMult,
+  talentMeleeDamageMult,
+  talentRangedHitMult,
   talentSlowStrengthMult,
   talentSpellEcho,
   talentStunDurationMs,
@@ -25,7 +26,8 @@ describe("talent hooks with no talents", () => {
     expect(talentLifestealScale(50, 100)).toBe(1);
     expect(talentSpellEcho()).toBeNull();
     expect(talentFlatReductionBonus()).toBe(0);
-    expect(talentMeleeHitMult()).toBe(1);
+    expect(talentMeleeDamageMult()).toBe(1);
+    expect(talentRangedHitMult()).toBe(1);
     expect(talentIncomingDamageMult()).toBe(1);
     expect(talentFrostShadowRiderPct()).toBe(0);
     expect(talentSlowStrengthMult()).toBe(1);
