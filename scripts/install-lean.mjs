@@ -18,6 +18,12 @@
  * package.json / package-lock.json are never modified. That keeps the peak
  * RSS within small VMs (no swap).
  *
+ * npm also runs with a 160 MB heap cap, which is enough for this install and
+ * makes it collect garbage instead of growing; on a box too small for that
+ * share of RAM the cap follows RAM down so the kernel keeps room. A run the
+ * kernel kills says what happened, a low open-file limit is flagged before
+ * npm starts, and DEFENSEGAME_INSTALL_HEAP_MB overrides the cap.
+ *
  * Extras persist: a re-run keeps whatever extras the tree already has (npm
  * would otherwise prune them against the temporary manifest). To drop them,
  * remove node_modules first.
@@ -30,6 +36,7 @@
  */
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { detectLibc } from "./prune-native-optional.mjs";
@@ -43,14 +50,146 @@ import {
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
+/** Heap cap for the npm child; the lean lockfile install fits in this. */
+const HEAP_CAP_MB = 160;
+/** Share of RAM one install process may claim when RAM is the tighter limit. */
+const HEAP_RAM_FRACTION = 1 / 3;
+/** Env var that overrides the derived heap cap, in MB. */
+const HEAP_OVERRIDE_ENV = "DEFENSEGAME_INSTALL_HEAP_MB";
+/** Under this many descriptors npm can die with EMFILE on a tree this size. */
+const LOW_OPEN_FILES = 4096;
+const RERUN = "npm run setup -- --with-tsc-biome";
+
+/**
+ * A fixed cap keeps npm small, but it must never claim more than a share of a
+ * small box's RAM, so the cap is the lower of HEAP_CAP_MB and a third of RAM.
+ * An explicit override wins over both.
+ */
+function computeHeapCapMb(totalMemBytes, override) {
+  const overrideMb = Number.parseInt(`${override ?? ""}`, 10);
+  if (Number.isFinite(overrideMb)) {
+    return Math.min(Math.max(overrideMb, 64), 8192);
+  }
+  if (!Number.isFinite(totalMemBytes) || totalMemBytes <= 0) {
+    return HEAP_CAP_MB;
+  }
+  const ramMb = totalMemBytes / 1048576;
+  const third = Math.floor((ramMb * HEAP_RAM_FRACTION) / 64) * 64;
+  return Math.max(64, Math.min(HEAP_CAP_MB, third));
+}
+
+function readSwapBytes() {
+  try {
+    const meminfo = fs.readFileSync("/proc/meminfo", "utf8");
+    const line = meminfo.split("\n").find((l) => l.startsWith("SwapTotal:"));
+    const kb = Number.parseInt(`${line ?? ""}`.replace(/\D+/g, ""), 10);
+    return Number.isFinite(kb) ? kb * 1024 : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Soft RLIMIT_NOFILE, or null where there is no ulimit to ask. */
+function currentOpenFileLimit() {
+  const res = spawnSync("/bin/sh", ["-c", "ulimit -Sn"], { encoding: "utf8" });
+  const soft = Number.parseInt(`${res.stdout ?? ""}`.trim(), 10);
+  return Number.isFinite(soft) ? soft : null;
+}
+
+const formatMb = (mb) =>
+  mb >= 1024 ? `${(mb / 1024).toFixed(1)} GiB` : `${Math.round(mb)} MB`;
+
+/** "3.8 GiB RAM, no swap" — the fact an OOM hint is actually about. */
+function describeMemory(totalMemBytes, swapBytes) {
+  const ram =
+    Number.isFinite(totalMemBytes) && totalMemBytes > 0
+      ? formatMb(totalMemBytes / 1048576)
+      : "unknown";
+  if (swapBytes === null) return `${ram} RAM, unknown swap`;
+  if (swapBytes === 0) return `${ram} RAM, no swap`;
+  return `${ram} RAM, ${formatMb(swapBytes / 1048576)} swap`;
+}
+
+/**
+ * Map a death with a known cause to the one thing to change next. npm's own
+ * stderr went straight to the terminal, so this goes on the signal alone;
+ * anything else is an ordinary npm error and gets no guess attached.
+ */
+function classifyInstallFailure({ code, signal, heapCapMb, memory }) {
+  if (signal === "SIGKILL" || code === 137) {
+    return {
+      headline:
+        "npm was killed (SIGKILL), which on Linux is usually the OOM killer.",
+      lines: [
+        `This machine: ${memory}.`,
+        `npm ran within a ${heapCapMb} MB heap cap, which is already the`,
+        "lean install's own working set; the rest of the box ran out.",
+        "Free memory (stop other builds/servers) or add swap, then re-run:",
+        `  ${RERUN}`,
+        "If the box really has RAM to spare, give npm more of it:",
+        `  ${HEAP_OVERRIDE_ENV}=${Math.min(8192, heapCapMb * 2)} ${RERUN}`,
+        "Confirm the cause after the fact: dmesg | grep -i 'killed process'",
+      ],
+    };
+  }
+  if (signal === "SIGABRT" || code === 134) {
+    return {
+      headline:
+        "npm aborted (SIGABRT); on this tree that is usually its heap limit.",
+      lines: [
+        `The install was limited to ${heapCapMb} MB of heap (${memory}).`,
+        heapCapMb < HEAP_CAP_MB
+          ? `That is below the ${HEAP_CAP_MB} MB default because this box is short on RAM; free memory or add swap first.`
+          : `The lean lockfile install normally fits in ${HEAP_CAP_MB} MB; a larger dependency set can need more.`,
+        "Raise it (the RAM has to back it):",
+        `  ${HEAP_OVERRIDE_ENV}=${Math.min(8192, heapCapMb * 2)} ${RERUN}`,
+      ],
+    };
+  }
+  return null;
+}
+
+function printFailureHint(failure) {
+  const rule = "!".repeat(72);
+  const out = [
+    "",
+    rule,
+    " setup (lean): npm install failed.",
+    "",
+    ` ${failure.headline}`,
+    "",
+    ...failure.lines.map((line) => `   ${line}`),
+    rule,
+    "",
+  ];
+  process.stderr.write(`${out.join("\n")}\n`);
+}
+
+/** 128 + signo, the shell's own convention (SIGKILL -> 137). */
+function exitCodeFor(code, signal) {
+  if (typeof code === "number") return code;
+  const signo = os.constants.signals[signal];
+  return signo ? 128 + signo : 1;
+}
+
 function run(cmd, args, opts = {}) {
   const res = spawnSync(cmd, args, {
     stdio: "inherit",
     ...opts,
   });
   if (res.status !== 0) {
-    process.exit(res.status ?? 1);
+    process.exit(exitCodeFor(res.status, res.signal));
   }
+}
+
+/** Heap cap, soft fd limit and a memory description, read once per run. */
+function detectResources() {
+  const ramBytes = os.totalmem();
+  return {
+    heapCapMb: computeHeapCapMb(ramBytes, process.env[HEAP_OVERRIDE_ENV]),
+    openFiles: currentOpenFileLimit(),
+    memory: describeMemory(ramBytes, readSwapBytes()),
+  };
 }
 
 const destNm = path.join(repoRoot, "node_modules");
@@ -73,6 +212,7 @@ const extras = [
 ];
 /** `lean`, `lean + coverage`, `lean + tsc + biome + coverage`, ... */
 const label = extras.length ? `lean + ${extras.join(" + ")}` : "lean";
+const resources = detectResources();
 
 // Versions come from package-lock.lean.json (a pruned copy of
 // package-lock.json; see scripts/write-lean-lock.mjs). Refuse a stale one
@@ -138,8 +278,15 @@ console.log(
   `setup (${label}): installing ${Object.entries(packages)
     .map(([n, v]) => `${n}@${v}`)
     .join(", ")} from package-lock.lean.json` +
-    (libc ? ` (libc=${libc} bindings only)` : ""),
+    (libc ? ` (libc=${libc} bindings only)` : "") +
+    ` (heap cap ${resources.heapCapMb} MB)`,
 );
+if (resources.openFiles !== null && resources.openFiles < LOW_OPEN_FILES) {
+  console.log(
+    `setup (${label}): only ${resources.openFiles} open files available; ` +
+      "run `ulimit -n 16384` first if npm dies with EMFILE",
+  );
+}
 
 // Lean = has the lean toolchain and none of the heavy full-install
 // packages (a polluted tree with a stale marker is rebuilt, not kept).
@@ -221,6 +368,7 @@ function writeStageManifest(names) {
 
 fs.mkdirSync(stageDir, { recursive: true });
 let npmStatus = 0;
+let npmSignal = null;
 try {
   fs.writeFileSync(path.join(stageDir, "package-lock.json"), leanLockText);
   fs.copyFileSync(path.join(repoRoot, ".npmrc"), path.join(stageDir, ".npmrc"));
@@ -243,10 +391,12 @@ try {
         // A small heap cap makes npm collect garbage instead of growing.
         // A caller's own --max-old-space-size comes later and wins.
         NODE_OPTIONS:
-          `--max-old-space-size=160 ${process.env.NODE_OPTIONS ?? ""}`.trim(),
+          `--max-old-space-size=${resources.heapCapMb} ` +
+          `${process.env.NODE_OPTIONS ?? ""}`.trim(),
       },
     });
-    npmStatus = res.status ?? 1;
+    npmStatus = exitCodeFor(res.status, res.signal);
+    npmSignal = res.signal ?? null;
     if (npmStatus !== 0) break;
   }
 } finally {
@@ -256,7 +406,17 @@ try {
   fs.rmSync(stageDir, { recursive: true, force: true });
 }
 if (npmStatus !== 0) {
-  console.error(`setup (${label}): npm install failed (exit ${npmStatus})`);
+  const failure = classifyInstallFailure({
+    code: npmStatus,
+    signal: npmSignal,
+    heapCapMb: resources.heapCapMb,
+    memory: resources.memory,
+  });
+  if (failure) {
+    printFailureHint(failure);
+  } else {
+    console.error(`setup (${label}): npm install failed (exit ${npmStatus})`);
+  }
   process.exit(npmStatus);
 }
 
@@ -310,5 +470,7 @@ console.log(
     "   npm run build:app  # Vite production bundle (skips tsc)\n" +
     tools +
     ` ${fullInstallOnly} need the full install.\n` +
+    `   (install heap cap: ${resources.heapCapMb} MB; override with ` +
+    `${HEAP_OVERRIDE_ENV})\n` +
     `${rule}`,
 );
