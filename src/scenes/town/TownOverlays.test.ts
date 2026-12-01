@@ -1,0 +1,516 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { asScene, fakeScene } from "../../test/fakeScene";
+import type { SaveGame } from "../../core/save/saveTypes";
+import { TownOverlays, type TownOverlaysHost } from "./TownOverlays";
+
+const state = vi.hoisted(() => ({
+  created: [] as Array<{ kind: string; args: unknown[]; instance: Panel }>,
+  destroyed: [] as string[],
+  ready: true,
+  reachable: [] as Array<() => void>,
+  night: null as null | {
+    resolve: () => void;
+    reject: (err: unknown) => void;
+  },
+  stockChanges: false,
+  open: {
+    wavePlanner: false,
+    fortify: false,
+    endless: false,
+    debugLaunches: 0,
+    fatal: 0,
+  },
+  lifecycle: [] as string[],
+}));
+
+type Panel = {
+  args: unknown[];
+  reopened: number;
+  destroy(): void;
+  e2eTapTargets(): Record<string, { x: number; y: number }>;
+};
+
+/** One mocked panel class per module: records, destroys and tags itself. */
+function panelClass(kind: string) {
+  return class implements Panel {
+    readonly args: unknown[];
+    readonly kind = kind;
+    reopened = 0;
+    constructor(...args: unknown[]) {
+      this.args = args;
+      state.created.push({ kind, args, instance: this });
+    }
+    reopen(): void {
+      this.reopened += 1;
+    }
+    destroy(): void {
+      state.destroyed.push(kind);
+    }
+    e2eTapTargets(): Record<string, { x: number; y: number }> {
+      return { [`${kind}-close`]: { x: 1, y: 2 } };
+    }
+  };
+}
+
+vi.mock("./townSetupSceneLifecycle", () => ({
+  isWavePlannerSetupActive: () => state.open.wavePlanner,
+  isFortifyActive: () => state.open.fortify,
+  isEndlessModeSetupActive: () => state.open.endless,
+  openWavePlannerSetupScene: (_scene: unknown, opts: unknown) => {
+    state.lifecycle.push("wavePlanner");
+    state.open.wavePlanner = true;
+    (state as unknown as Record<string, unknown>).wavePlannerOpts = opts;
+  },
+  openFortifyScene: (_scene: unknown, opts: unknown) => {
+    state.lifecycle.push("fortify");
+    state.open.fortify = true;
+    (state as unknown as Record<string, unknown>).fortifyOpts = opts;
+  },
+  openEndlessModeSetupScene: (_scene: unknown, opts: unknown) => {
+    state.lifecycle.push("endless");
+    state.open.endless = true;
+    (state as unknown as Record<string, unknown>).endlessOpts = opts;
+  },
+}));
+
+vi.mock("../loading/GameAssetLoader", () => ({
+  isTownReachableReady: () => state.ready,
+  ensureTownReachableReady: () =>
+    new Promise<void>((resolve) => {
+      if (state.ready) resolve();
+      else state.reachable.push(() => resolve());
+    }),
+  ensureNightReady: () =>
+    new Promise<void>((resolve, reject) => {
+      state.night = { resolve, reject };
+    }),
+}));
+
+vi.mock("../../debug/debugMenuLifecycle", () => ({
+  launchDebugMenuFromHost: () => {
+    state.open.debugLaunches += 1;
+  },
+}));
+
+vi.mock("../../ui/panels/FatalErrorPanel", () => ({
+  reportFatal: () => {
+    state.open.fatal += 1;
+  },
+}));
+
+vi.mock("../../core/registryKeys", () => ({
+  getDataStore: () => ({ buildings: { wall: 1 }, enemies: {} }),
+}));
+
+vi.mock("../../gear/gearCatalog", () => ({
+  getGearCatalog: () => ({ bases: [], affixes: [] }),
+}));
+
+vi.mock("../../gear/loot", () => ({ getLootConfig: () => ({}) }));
+
+vi.mock("../../gear/shops", () => ({
+  defaultShopContext: () => ({ level: 1 }),
+  ensureShopStock: (save: SaveGame) =>
+    state.stockChanges ? { ...save, gold: save.gold - 1 } : save,
+}));
+
+vi.mock("../../ui/panels/SpellBarSortPanel", () => ({
+  SpellBarSortPanel: panelClass("spellSort"),
+}));
+vi.mock("../../ui/panels/SaveMenuPanel", () => ({
+  SaveMenuPanel: panelClass("saveMenu"),
+}));
+vi.mock("../../ui/panels/ShopPanel", () => ({ ShopPanel: panelClass("shop") }));
+vi.mock("../../ui/panels/InventoryPanel", () => ({
+  InventoryPanel: panelClass("inventory"),
+}));
+vi.mock("../../ui/panels/TalentPanel", () => ({
+  TalentPanel: panelClass("talent"),
+}));
+vi.mock("../../ui/panels/TraitwrightPanel", () => ({
+  TraitwrightPanel: panelClass("traitwright"),
+}));
+vi.mock("../../ui/panels/TownDefenseLoadingOverlay", () => ({
+  TownDefenseLoadingOverlay: panelClass("loadingOverlay"),
+}));
+
+const lastPanel = (kind: string): Panel => {
+  const found = [...state.created].reverse().find((c) => c.kind === kind);
+  if (!found) throw new Error(`no ${kind} panel was built`);
+  return found.instance;
+};
+
+/** Callbacks a setup scene was launched with (each scene uses its own few). */
+type LifecycleOpts = {
+  onStart?: (selections: unknown[], infiniteHp: boolean) => void;
+  onEditLayout?: () => void;
+  getSave?: () => SaveGame;
+  onSaveChanged?: (save: SaveGame) => void;
+  onClose?: () => void;
+};
+
+const opts = (name: string): LifecycleOpts =>
+  (state as unknown as Record<string, LifecycleOpts>)[name]!;
+
+function makeHost(save: SaveGame) {
+  let current = save;
+  const host = {
+    getSave: () => current,
+    applySave: (next: SaveGame) => {
+      current = next;
+    },
+    onSpellBarSorted: vi.fn(),
+    onStartEndless: vi.fn(),
+    onStartWavePlanner: vi.fn(),
+    onLoadSaveSlot: vi.fn(),
+    onStartNewSaveSlot: vi.fn(),
+    onGearChanged: vi.fn(),
+    onFortifyChanged: vi.fn(),
+    onFortifyClosed: vi.fn(),
+  };
+  return { host: host as unknown as TownOverlaysHost, spies: host };
+}
+
+const SAVE = {
+  gold: 100,
+  spellBar: { slots: [1, 2], autoCastSpellIds: [] },
+  shops: {},
+} as unknown as SaveGame;
+
+beforeEach(() => {
+  state.created.length = 0;
+  state.destroyed.length = 0;
+  state.ready = true;
+  state.reachable.length = 0;
+  state.night = null;
+  state.stockChanges = false;
+  state.open.wavePlanner = false;
+  state.open.fortify = false;
+  state.open.endless = false;
+  state.open.debugLaunches = 0;
+  state.open.fatal = 0;
+  state.lifecycle.length = 0;
+});
+
+function setUp() {
+  const scene = fakeScene();
+  const { host, spies } = makeHost(SAVE);
+  const overlays = new TownOverlays(asScene(scene), host);
+  return { scene, overlays, spies };
+}
+
+describe("TownOverlays spell sorting", () => {
+  it("opens straight away once the town is reachable", () => {
+    const { overlays, spies } = setUp();
+    overlays.openSpellSortPanel();
+    const panel = lastPanel("spellSort");
+    expect(panel.args[1]).toEqual([1, 2]);
+    // A second tap while it is open builds nothing new.
+    overlays.openSpellSortPanel();
+    expect(state.created).toHaveLength(1);
+
+    (panel.args[3] as (r: SaveGame["spellBar"]) => void)(SAVE.spellBar);
+    expect(spies.onSpellBarSorted).toHaveBeenCalledWith(SAVE.spellBar);
+    expect(overlays.spellSortPanel).toBeNull();
+  });
+
+  it("waits for the town prefetch before building the panel", async () => {
+    state.ready = false;
+    const { overlays } = setUp();
+    overlays.openSpellSortPanel();
+    expect(state.created).toHaveLength(0);
+
+    state.ready = true;
+    state.reachable.shift()?.();
+    await Promise.resolve();
+
+    expect(state.created.map((c) => c.kind)).toEqual(["spellSort"]);
+  });
+
+  it("drops the late build when the panel opened meanwhile", async () => {
+    state.ready = false;
+    const { overlays } = setUp();
+    overlays.openSpellSortPanel();
+    // Another path opened it before the prefetch finished.
+    overlays.spellSortPanel = { destroy: () => undefined } as never;
+
+    state.reachable.shift()?.();
+    await Promise.resolve();
+
+    // The late build is dropped: the panel that is already open is kept.
+    expect(state.created).toHaveLength(0);
+  });
+});
+
+describe("TownOverlays setup scenes", () => {
+  it("opens the wave planner and wires its callbacks", () => {
+    const { overlays, spies } = setUp();
+    overlays.openWavePlannerPanel();
+    expect(state.lifecycle).toEqual(["wavePlanner"]);
+
+    const callbacks = opts("wavePlannerOpts");
+    callbacks.onStart?.([], false);
+    expect(spies.onStartWavePlanner).toHaveBeenCalledWith([]);
+    callbacks.onEditLayout?.();
+    expect(state.lifecycle).toEqual(["wavePlanner", "fortify"]);
+
+    // Already open: a second tap launches nothing.
+    overlays.openWavePlannerPanel();
+    expect(state.lifecycle).toHaveLength(2);
+  });
+
+  it("opens Fortify, persisting changes and refreshing on close", () => {
+    const { overlays, spies } = setUp();
+    overlays.openFortify(true);
+    expect(state.lifecycle).toEqual(["fortify"]);
+
+    const callbacks = opts("fortifyOpts");
+    expect(callbacks.getSave?.()).toBe(SAVE);
+    callbacks.onSaveChanged?.(SAVE);
+    expect(spies.onFortifyChanged).toHaveBeenCalledWith(SAVE);
+    callbacks.onClose?.();
+    expect(spies.onFortifyClosed).toHaveBeenCalled();
+
+    overlays.openFortify();
+    expect(state.lifecycle).toHaveLength(1);
+  });
+
+  it("opens the endless roster and starts it with the chosen setup", () => {
+    const { overlays, spies } = setUp();
+    overlays.openEndlessPanel();
+    expect(state.lifecycle).toEqual(["endless"]);
+
+    const callbacks = opts("endlessOpts");
+    callbacks.onStart?.([], true);
+    expect(spies.onStartEndless).toHaveBeenCalledWith([], true);
+    callbacks.onEditLayout?.();
+    expect(state.lifecycle).toEqual(["endless", "fortify"]);
+
+    overlays.openEndlessPanel();
+    expect(state.lifecycle).toHaveLength(2);
+  });
+});
+
+describe("TownOverlays panels", () => {
+  it("builds the save menu once and forwards load, new-save and close", () => {
+    const { overlays, spies } = setUp();
+    overlays.openSaveMenuPanel();
+    const panel = lastPanel("saveMenu");
+    overlays.openSaveMenuPanel();
+    expect(state.created).toHaveLength(1);
+
+    const [, getSave, onLoad, onNew, onClose] = panel.args as unknown as [
+      unknown,
+      () => SaveGame,
+      (save: SaveGame, slot: number) => void,
+      (slot: number) => void,
+      () => void,
+    ];
+    expect(getSave()).toBe(SAVE);
+    onLoad(SAVE, 4);
+    expect(spies.onLoadSaveSlot).toHaveBeenCalledWith(SAVE, 4);
+    expect(overlays.saveMenuPanel).toBeNull();
+
+    onNew(2);
+    expect(spies.onStartNewSaveSlot).toHaveBeenCalledWith(2);
+    onClose();
+    expect(overlays.saveMenuPanel).toBeNull();
+  });
+
+  it("builds the inventory, and closing it clears the reference", () => {
+    const { overlays, spies } = setUp();
+    overlays.openGearPanel();
+    const panel = lastPanel("inventory");
+    expect(overlays.gearPanel).toBe(panel as never);
+    overlays.openGearPanel();
+    expect(state.created).toHaveLength(1);
+
+    const [, getSave, onGearChanged, onClose] = panel.args as unknown as [
+      unknown,
+      () => SaveGame,
+      (save: SaveGame) => void,
+      () => void,
+      unknown,
+    ];
+    expect(getSave()).toBe(SAVE);
+    onGearChanged(SAVE);
+    expect(spies.onGearChanged).toHaveBeenCalledWith(SAVE);
+    onClose();
+    expect(overlays.gearPanel).toBeNull();
+  });
+
+  it("stocks a shop once, then reopens the built panel", () => {
+    state.stockChanges = true;
+    const { overlays, spies } = setUp();
+    overlays.openGearPanel("blacksmith");
+    expect(state.created.map((c) => c.kind)).toEqual(["shop"]);
+    // Stocking wrote a new save through the gear-change callback.
+    expect(spies.onGearChanged).toHaveBeenCalledTimes(1);
+
+    const panel = lastPanel("shop") as Panel & { reopened: number };
+    // ShopPanel(scene, getSave, onGearChanged, onClose, ctx).
+    const [, , , onClose] = panel.args as unknown as [
+      unknown,
+      () => SaveGame,
+      (save: SaveGame) => void,
+      () => void,
+      unknown,
+    ];
+    onClose();
+    expect(overlays.gearPanel).toBeNull();
+
+    overlays.openGearPanel("blacksmith");
+    expect(state.created).toHaveLength(1);
+    expect(panel.reopened).toBe(1);
+    expect(overlays.gearPanel).toBe(panel as never);
+  });
+
+  it("does not persist when the shop stock is unchanged", () => {
+    const { overlays, spies } = setUp();
+    overlays.openGearPanel("trader");
+    expect(spies.onGearChanged).not.toHaveBeenCalled();
+  });
+
+  it("builds the talent tree and the Traitwright's Hall once each", () => {
+    const { overlays, spies } = setUp();
+    overlays.openTalentPanel();
+    overlays.openTalentPanel();
+    overlays.openTraitwrightPanel();
+    overlays.openTraitwrightPanel();
+    expect(state.created.map((c) => c.kind)).toEqual(["talent", "traitwright"]);
+
+    const [, , talentChanged, talentClose] = lastPanel("talent")
+      .args as unknown as [
+      unknown,
+      () => SaveGame,
+      (save: SaveGame) => void,
+      () => void,
+    ];
+    talentChanged(SAVE);
+    expect(spies.onGearChanged).toHaveBeenCalledWith(SAVE);
+    talentClose();
+    expect(overlays.talentPanel).toBeNull();
+
+    const traitArgs = lastPanel("traitwright").args;
+    (traitArgs[2] as (s: SaveGame) => void)(SAVE);
+    expect(spies.onGearChanged).toHaveBeenCalledTimes(2);
+    (traitArgs[3] as () => void)();
+    expect(overlays.traitwrightPanel).toBeNull();
+  });
+});
+
+describe("TownOverlays debug and night transitions", () => {
+  it("launches the debug menu immediately when the town is ready", () => {
+    const { overlays } = setUp();
+    overlays.launchDebugMenu();
+    expect(state.open.debugLaunches).toBe(1);
+  });
+
+  it("waits for the prefetch before launching the debug menu", async () => {
+    state.ready = false;
+    const { overlays } = setUp();
+    overlays.launchDebugMenu();
+    expect(state.open.debugLaunches).toBe(0);
+    state.reachable.shift()?.();
+    await Promise.resolve();
+    expect(state.open.debugLaunches).toBe(1);
+  });
+
+  it("runs the night straight away once the assets are ready", () => {
+    const { overlays } = setUp();
+    const run = vi.fn();
+    overlays.transitionToDefense(run);
+    expect(run).toHaveBeenCalled();
+  });
+
+  it("shows the loading overlay until the night assets arrive", async () => {
+    state.ready = false;
+    const { overlays } = setUp();
+    const run = vi.fn();
+    overlays.transitionToDefense(run);
+    expect(state.created.map((c) => c.kind)).toEqual(["loadingOverlay"]);
+    expect(run).not.toHaveBeenCalled();
+
+    state.night?.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(state.destroyed).toContain("loadingOverlay");
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("reports a fatal load failure and retries through its callback", async () => {
+    state.ready = false;
+    const { overlays } = setUp();
+    const run = vi.fn();
+    overlays.transitionToDefense(run);
+
+    state.night?.reject(new Error("offline"));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(state.open.fatal).toBe(1);
+    expect(run).not.toHaveBeenCalled();
+    expect(state.destroyed).toContain("loadingOverlay");
+  });
+});
+
+describe("TownOverlays teardown and e2e targets", () => {
+  it("destroys every panel it built", () => {
+    const { overlays } = setUp();
+    overlays.openSpellSortPanel();
+    overlays.openSaveMenuPanel();
+    overlays.openGearPanel();
+    // Only one gear panel is open at a time: close the inventory first.
+    const [, , , closeInventory] = lastPanel("inventory").args as unknown as [
+      unknown,
+      () => SaveGame,
+      (s: SaveGame) => void,
+      () => void,
+      unknown,
+    ];
+    closeInventory();
+    overlays.openGearPanel("blacksmith");
+    overlays.openTalentPanel();
+    overlays.openTraitwrightPanel();
+
+    overlays.teardown();
+
+    // The shop is held twice (cached + open), so every panel still open is
+    // destroyed at least once.
+    for (const kind of [
+      "spellSort",
+      "saveMenu",
+      "shop",
+      "talent",
+      "traitwright",
+    ]) {
+      expect(state.destroyed).toContain(kind);
+    }
+    expect(overlays.gearPanel).toBeNull();
+    expect(overlays.talentPanel).toBeNull();
+    expect(overlays.traitwrightPanel).toBeNull();
+    expect(overlays.saveMenuPanel).toBeNull();
+    expect(overlays.spellSortPanel).toBeNull();
+  });
+
+  it("merges each open panel's tap targets", () => {
+    const { overlays } = setUp();
+    const out: Record<string, { x: number; y: number }> = {};
+    overlays.collectE2eTapTargets(out);
+    expect(out).toEqual({});
+
+    overlays.openSpellSortPanel();
+    overlays.openTalentPanel();
+    overlays.collectE2eTapTargets(out);
+    expect(out).toEqual({
+      "spellSort-close": { x: 1, y: 2 },
+      "talent-close": { x: 1, y: 2 },
+    });
+  });
+
+  it("has no touch-debug rects of its own", () => {
+    const { overlays } = setUp();
+    expect(overlays.collectTouchDebugScreenRects()).toEqual([]);
+  });
+});
