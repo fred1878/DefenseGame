@@ -991,24 +991,57 @@ the same budget in fewer, heavier bodies costs more.
 | priced | 354 | 348 | 354 | 416 | 433 | 489 | 507 | 510 |
 | /gold | 5.06 | 4.10 | 3.54 | 3.62 | 3.33 | 2.88 | 2.90 | 2.55 |
 
-Against their factored twins the tiered nights now price +15 / +16 / +15 / +16 /
-+13 / +12% on nights 7–12: the swap's average cost, paid on every night.
+Against their factored twins the tiered nights now price +16 / +16 / +15 / +15 /
++14 / +12% on nights 7–12: the swap's average cost, paid on every night.
 
 What it does not do is reproduce *which* nights paid it, and that is worth
 stating rather than hiding. The measured cost was not uniform — 25–34 points at
 7–10, 0–13 at 11–12 — while the count cut was 20–26% everywhere, so the
 exponent is a shape, not a fit: the two runs moved price and count together,
 which leaves one degree of freedom and no way to separate the level from the
-slope. The counter-example is night 6 — 21 bodies, the fewest of the run, and a
-90% win rate — which `conc` calls the second-hardest night of the campaign. The
-measured curve is non-monotone (75 / 90 / 63 / 59 / 69 / 68 / 70 / 79%), and no
-smooth term in count, HP or damage follows it, so the price carries the level of
-the swap and the next `mode=fights` run has to settle the shape. The `/gold`
+slope. The largest multiplier of the run is night 6 (×1.20, for its 21 bodies)
+and it is also the easiest night at 90%; night 7 prices third-cheapest and
+measures 63%. The measured curve is non-monotone (75 / 90 / 63 / 59 / 69 / 68 /
+70 / 79%), and no smooth term in count, HP or damage follows it, so the price
+carries the level of the swap and the next `mode=fights` run has to settle the
+shape. The `/gold`
 line is the part that improved: the straight sum read 3.0–4.7 across nights
 5–12 and its bottom two were nights 7 and 12 (3.03, 3.05) against a measured
 63% and 79%; charged for concentration it reads 2.55–5.06 and its bottom three
 are 10–12 (2.88, 2.90, 2.55), the end of the ladder that measures easiest
 (70% and 79% at nights 11–12). Night 7 still reads mid (3.54) at 63%.
+
+**Sensitivity of the term (1 December 2026).** Both knobs were swept over the
+ladder, nights 1–20, `BODIES_REF` 20–40 and the exponent 0.3–0.8:
+
+- `BODIES_REF` is a pure scale — `priced = REF^exp · Σ challenge · bodies^−exp`
+  — so the night ordering and the `/gold` ordering are identical at 20 through
+  40; only the level moves (×0.82 at 20, ×1.15 at 40). It is not a tuning
+  parameter. 30 is the scale-preserving anchor: the geometric mean of the
+  nights 5–12 body count is 30.05, and the campaign's `/gold` geometric mean
+  lands where the straight sum left it (3.42 against 3.43).
+- The exponent sets the level: the tiered nights price +7–10% over their
+  factored twins at 0.3 and +20–29% at 0.8. The spread across the six pairs is
+  3 points at 0.3, 4 at 0.5 and 7 at 0.8, so "nearly uniform, paid on every
+  night" survives the whole range but loosens at the top.
+- Ordering is stable: from 0.3 to 0.8 only near-ties move — nights 5–7 at the
+  cheap end and 11/12 at the top. The ladder's shape is the reward curve, not
+  the term.
+- Agreement with the replay holds at *no* value: Spearman against the measured
+  night wins is +0.02 from 0.3 to 0.5, −0.02 at 0.6, −0.07 at 0.7 and −0.14 at
+  0.8.
+  That is the strength of the negative claim above rather than a weakness of
+  the sweep: the term prices the swap's level, and the night order stays
+  unmodelled at every exponent.
+- The ladder argues for 0.5 on its own terms: `/gold` spread over nights 1–20
+  is smallest there (max/min 1.99, CV 0.18) and degrades either side (2.14 at
+  0.4, 2.18 at 0.6, 3.51 at 0.8), because nights 13–20 carry 77–223 bodies and
+  `(30 / N)^exp` crushes them as the exponent rises.
+
+So keep the exponent in 0.4–0.6 and leave `BODIES_REF` at 30. Re-anchoring is
+available if the absolute ladder ever has to move as a whole — `BODIES_REF` is
+exactly that knob and nothing else — but it cannot fix the ordering, which no
+value of either knob fixes.
 
 What this did not do: change any `challengeRating` in `enemies.json`, or a
 night's counts or reward. The Δ column still answers "which tier-2 rows are

@@ -111,8 +111,9 @@ at nights 7–10 (648 real fights, 30 Nov 2026). `conc` prices that — `(30 / b
 quadratic-mean ratio rather than the sum — and `priced` is the challenge times it: the same
 budget in fewer, heavier bodies costs more. The exponent is a shape, not a fit; the pair moved
 price and count together, so it reproduces the swap's average cost, not which nights paid it
-(the replay's night 6 fields 21 bodies and wins 90%). `/gold` divides `priced` by the reward:
-the tuning target when re-authoring composition.
+(the largest multiplier of the run, night 6 at ×1.20, is also its easiest
+night at 90%). `/gold` divides `priced` by the reward: the tuning target when
+re-authoring composition.
 
 | night | bodies | challenge | conc | priced | /gold | ranged % | siege % | top contributor | reward |
 |---|---|---|---|---|---|---|---|---|---|
