@@ -130,9 +130,9 @@ The taper is linear between `outdatedBaseStartLevels` (4, weight
 Every weapon and armour base names a **subtype** — its rules identity, separate
 from the `style` that drives its animation (a dagger animates as a sword and is
 still a dagger). The fourteen subtypes live in `items.json` `subtypes` with a
-label, an equip slot and playstyle tags; weapons may omit the field and inherit
-their `style`, armour must name one, and jewellery has none. The slot is
-validated against the base type, so a `plate` base can never be a weapon.
+label, an equip slot and playstyle tags; the subtype is always authored on the
+base's own row, never inferred from `style`, and jewellery has none. The slot
+is validated against the base type, so a `plate` base can never be a weapon.
 
 Subtypes are the join key the later phases need: an affix can carry
 `requires.subtypes` and then only rolls on those bases (Reach on spears,
@@ -271,7 +271,7 @@ item's `traits` and resolves through the normal trait path.
 
 ### Families and authored sets
 
-Two threshold systems, both derived from the equipped gear every time stats are
+Three threshold systems, all derived from the equipped gear every time stats are
 summed — nothing about a set is stored in the save.
 
 - **Families (pseudo-sets).** An affix may carry `family`. Each equipped affix
@@ -286,12 +286,26 @@ summed — nothing about a set is stored in the save.
   Bulwark Plate, Heart of the Wall — +6 armour at 2, wallbond reaching 100wu
   further at 3). Boot validates both directions, so a member that does not carry
   the `setId` (or an affix naming a family with no row) fails to load.
+- **Subtype sets.** A row in `items.json` `subtypeSets` counts equipped **items**
+  by their base's subtype instead of an affix or a unique id, so a build can be
+  assembled from drops rather than waiting for named uniques. `match` names
+  `subtypes` (a list), a subtype `family` (`blade`, `polearm`, `thrown`, `light`,
+  `medium`, `heavy`) or subtype `tags` (`reach`, `heavy`, `fast`, …), and a
+  subtype counts when it satisfies any of them; an unknown subtype, family or
+  tag fails to load. Shipped: `light` (family `light` — +4% move speed at 2,
+  spells echo at 30% power 10% of the time at 3), `mail` (subtype tag `medium` —
+  +10 max HP at 2, attackers take 4 at 3) and `plate` (subtype `plate` — +8
+  armour at 2, a hit ignored every 12s at 3), one row per selector. Because a
+  character wears one melee and one ranged weapon, a two-piece weapon-family
+  set (`2 polearms`) is unreachable today; armour is where these sets pay off. An id may belong to only one
+  family, authored set or subtype set, since their mechanics share the
+  `set:<id>` source.
 - **Application.** Threshold modifiers are added before `statCaps`, so a set can
   never bypass a cap, and its mechanics merge with the same `mergeMechanics`
   path as item rows. Stacking rows are sourced `set:<id>`, so a set stacks once
   rather than once per piece.
-- **Text.** The item detail lists `Frostbound 2/3 · next: …` for active families
-  and sets, the focused item's own first.
+- **Text.** The item detail lists `Frostbound 2/3 · next: …` for active families,
+  authored sets and subtype sets, the focused item's own first.
 
 ## 5. Stat caps
 
@@ -435,11 +449,11 @@ per charge.
 | `aegis` | `cooldownMs`, `charges` (optional, default 1, integer ≥ 1) | A run starts with `charges` hits ignored. Each spent charge starts regenerating **immediately** and comes back `cooldownMs` later; if the shield is still short, the next recharge begins the instant the previous one lands. Being hit or blocking never resets that timer. A blocked hit shows `BLOCKED` where the damage number would be and plays the armour clank | `charges` add (unset counts as 1); `cooldownMs` is the **shortest** authored value, since every charge shares that timer | hit-on-player resolver, `blocked` outcome → `onBlocked` |
 | `spellEcho` | `chancePct`, `powerPct` | A cast spell resolves a second time at `powerPct` | `chancePct` adds (capped at 99, and the talent's chance is clamped into the same roll), `powerPct` adds | `DefenseSpellDirector.resolveSpellEffect` (no blinks, walls, buffs or channels) |
 | `execute` | `belowPct`, `bonusPct` | Extra damage to enemies at or below `belowPct` health | `belowPct` adds (capped at 100), `bonusPct` adds | damage-dealt modifier |
-| `momentum` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per kill, decaying | **per source**: rows with the same `source` add `perStackPct` / `maxStacks` and keep the longest window; every source (each item, the talent) tracks its own stacks and expiry | enemy `onDeath`, `enemyKilled` feeds every `kill`-triggered buff |
+| `momentum` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per kill, decaying | **per source**: rows with the same `source` add `perStackPct` / `maxStacks` and keep the longest window; every source (each item, the talent) tracks its own stacks and expiry | a player kill (enemy `onDeath`); `enemyKilled` feeds every `kill`-triggered buff — an ally's killing blow credits none of them |
 | `wallbond` | `rangeWu`, `damagePct` | Extra damage while within range of the wall | `damagePct` adds; `rangeWu` is the **widest** | damage-dealt modifier + per-frame proximity |
 | `flurry` | `perStackPct`, `maxStacks`, `durationMs` | Attack speed per weapon hit, decaying | **per source and weapon**: one buff per item (and one for the talent), each with its own stacks and expiry | `onWeaponHit`, `weaponHit` feeds every `meleeHit` / `rangedHit` buff |
-| `killHeal` | `healPct` | Heal that percent of max HP when an enemy dies | `healPct` adds | enemy `onDeath` → `gearNoteEnemyKilled`, healed through `setGearPlayerLookup` |
-| `killRefund` | `ms` | Take that many ms off every active ability's cooldown when an enemy dies | `ms` adds | enemy `onDeath` → `enemyKilled` shaves each active's `readyAt` |
+| `killHeal` | `healPct` | Heal that percent of max HP when an enemy the player killed dies | `healPct` adds | a player kill (enemy `onDeath`) → `gearNoteEnemyKilled`, healed through `setGearPlayerLookup` |
+| `killRefund` | `ms` | Take that many ms off every active ability's cooldown when an enemy the player killed dies | `ms` adds | a player kill (enemy `onDeath`) → `enemyKilled` shaves each active's `readyAt` |
 | `conditionDamage` | `condition`, `damagePct` | Extra damage while a state holds: player below/above an HP percent, target below an HP percent, near the wall, or away from it | `damagePct` adds per identical condition; different conditions stay separate rows | damage-dealt modifier, evaluated with live player HP, the target's HP and the wallband flag (`affixConditions.matchesCondition`; the sim prices it as `damagePct × uptime`) |
 
 The Stacks column is the contract `mergeMechanics` implements and
@@ -450,7 +464,8 @@ kinds additionally name the event that feeds them (`StackBuffDef.trigger`), so
 id.
 
 Kill effects are instant, so they add up like thorns; they fire from the same
-`onDeath` hook that feeds momentum, and a kill heal never overheals (it stops at
+`onDeath` hook that feeds momentum, only on a kill the player landed (an ally's
+killing blow credits none of them), and a kill heal never overheals (it stops at
 max HP and returns the HP actually restored).
 
 **Conditions** (`belowHpPct`, `aboveHpPct`, `targetBelowHpPct`, `nearWall`,
