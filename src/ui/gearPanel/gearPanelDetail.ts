@@ -151,8 +151,8 @@ type DetailParts = {
   top: number;
   /** Top the card sits at when it needs no extra room. */
   baseTop: number;
-  /** Highest the card may grow to: the room above it in the panel. */
-  minTop: number;
+  /** Highest the card may grow to, covering the panel's content above it. */
+  growTop: number;
   bottom: number;
   panel: Box;
   tile: Tile;
@@ -161,20 +161,25 @@ type DetailParts = {
   infoBox: Box | null;
   infoGlyph: Phaser.GameObjects.Text | null;
   infoTap: Tap | null;
+  /** Minimise / expand button, left of the info button. */
+  shrinkBox: Box | null;
+  shrinkGlyph: Phaser.GameObjects.Text | null;
+  shrinkTap: Tap | null;
   content: DetailContent | null;
 };
 
 /**
  * Detail + compare box (`top`..`bottom`): tile, name, subline, stat lines,
  * then "COMPARED WITH EQUIPPED" rows. The card keeps its base top for a short
- * item and grows up to `minTop` when an item has more to say.
+ * item and grows for one with more to say: up to `growTop`, which may sit over
+ * the panel's own content. A minimise button gives that content back.
  */
 export function createDetailBox(
   kit: DgKit,
   top: number,
   bottom: number,
   onInfo: ((view: ItemInfoView) => void) | null = null,
-  minTop = top,
+  growTop = top,
 ): DetailBox {
   const panel = kit.box(16, top, DETAIL_RIGHT, bottom - top, {
     fill: DG_THEME.bgPanel,
@@ -214,11 +219,31 @@ export function createDetailBox(
       })
     : null;
   infoTap?.setEnabled(false);
+  // Minimise button: the card may cover the panel's content to show a whole
+  // table, and this is how a player gets at that content again.
+  const shrinkBox = kit.box(DETAIL_RIGHT - 64, top + 14, 22, 22, {
+    fill: DG_THEME.bgSlot,
+    stroke: DG_THEME.borderSteel,
+    strokeWidth: 1,
+    radius: 11,
+  });
+  const shrinkGlyph = kit.text(DETAIL_RIGHT - 53, top + 25, "–", {
+    size: 13,
+    bold: true,
+    color: DG_THEME.accentGoldBright,
+    originX: 0.5,
+    originY: 0.5,
+  });
+  shrinkBox.g.setVisible(false);
+  shrinkGlyph.setVisible(false);
+  let shrunk = false;
+  let shown: DetailView | null = null;
+  let shownHint = "";
   const card: DetailParts = {
     kit,
     top,
     baseTop: top,
-    minTop,
+    growTop,
     bottom,
     panel,
     tile,
@@ -227,31 +252,53 @@ export function createDetailBox(
     infoBox,
     infoGlyph,
     infoTap,
+    shrinkBox,
+    shrinkGlyph,
+    shrinkTap: null,
     content: null,
   };
+  const repaint = (): void => {
+    const d = shown;
+    currentInfo = d?.infoView ?? null;
+    const showInfo = !!currentInfo && !!onInfo;
+    infoBox.g.setVisible(showInfo);
+    infoGlyph.setVisible(showInfo);
+    infoTap?.setEnabled(showInfo);
+    const base = d && {
+      baseTop: card.baseTop,
+      growTop: card.growTop,
+      bottom: card.bottom,
+      header: d.tile ? HEADER_TILE : HEADER_PLAIN,
+      lineCount: d.lines.length,
+      rowCount: d.rows.length,
+      hasTable: !!d.compareTitle,
+    };
+    const open = base ? planCard(base) : null;
+    const shut = base ? planCard({ ...base, growTop: base.baseTop }) : null;
+    // The button only earns its place when growing actually shows more.
+    const canShrink = !!open && open.top < card.baseTop;
+    shrinkBox.g.setVisible(canShrink);
+    shrinkGlyph.setText(shrunk ? "+" : "–").setVisible(canShrink);
+    card.shrinkTap?.setEnabled(canShrink);
+    const plan = shrunk ? shut : open;
+    setCardTop(card, plan?.top ?? card.baseTop);
+    resetCard(card, d, shownHint);
+    if (d && plan) paintCard(card, d, showInfo, canShrink, plan);
+  };
+  const shrinkTap = kit.tap(DETAIL_RIGHT - 66, top + 12, 26, 26, (event) => {
+    event?.stopPropagation?.();
+    shrunk = !shrunk;
+    repaint();
+  });
+  shrinkTap.setEnabled(false);
+  card.shrinkTap = shrinkTap;
 
   return {
     infoTap,
     show: (d, hint) => {
-      currentInfo = d?.infoView ?? null;
-      const showInfo = !!currentInfo && !!onInfo;
-      infoBox.g.setVisible(showInfo);
-      infoGlyph.setVisible(showInfo);
-      infoTap?.setEnabled(showInfo);
-      const plan = d
-        ? planCard({
-            baseTop: card.baseTop,
-            minTop: card.minTop,
-            bottom: card.bottom,
-            header: d.tile ? HEADER_TILE : HEADER_PLAIN,
-            lineCount: d.lines.length,
-            rowCount: d.rows.length,
-            hasTable: !!d.compareTitle,
-          })
-        : null;
-      setCardTop(card, plan?.top ?? card.baseTop);
-      resetCard(card, d, hint);
-      if (d && plan) paintCard(card, d, showInfo, plan);
+      shown = d;
+      shownHint = hint;
+      repaint();
     },
   };
 }
@@ -265,7 +312,8 @@ export function createDetailBox(
  */
 export function planCard(input: {
   baseTop: number;
-  minTop: number;
+  /** Highest the card may grow: past this it covers the panel's content. */
+  growTop: number;
   bottom: number;
   header: number;
   lineCount: number;
@@ -273,10 +321,12 @@ export function planCard(input: {
   hasTable: boolean;
 }): CardPlan {
   const cap = Math.min(input.lineCount, DETAIL_LINES);
-  const table = input.hasTable ? compareBlock(input.rowCount) : 0;
+  // The card owns DETAIL_ROWS row slots; never plan for more than it can draw.
+  const rowCount = Math.min(input.rowCount, DETAIL_ROWS);
+  const table = input.hasTable ? compareBlock(rowCount) : 0;
   const full = input.header + cap * LINE_MIN_PITCH + table + CARD_PAD;
   const top = Math.max(
-    input.minTop,
+    input.growTop,
     Math.min(input.baseTop, input.bottom - full),
   );
   const area = input.bottom - CARD_PAD - (top + input.header);
@@ -285,7 +335,7 @@ export function planCard(input: {
   const floorLines = Math.min(cap, DETAIL_MIN_LINES);
   const rollFloor =
     floorLines * LINE_MIN_PITCH + (cap > floorLines ? COMPARE_NOTE : 0);
-  let rows = input.hasTable ? input.rowCount : 0;
+  let rows = input.hasTable ? rowCount : 0;
   while (rows > 0 && area - compareBlock(rows) < rollFloor) rows--;
   const lines = fitDetailLines(
     input.lineCount,
@@ -303,6 +353,9 @@ function setCardTop(card: DetailParts, top: number): void {
   card.infoBox?.move(DETAIL_RIGHT - 34, top + 14, 22, 22);
   card.infoGlyph?.setPosition(DETAIL_RIGHT - 23, top + 25);
   card.infoTap?.move(DETAIL_RIGHT - 36, top + 12, 26, 26);
+  card.shrinkBox?.move(DETAIL_RIGHT - 64, top + 14, 22, 22);
+  card.shrinkGlyph?.setPosition(DETAIL_RIGHT - 53, top + 25);
+  card.shrinkTap?.move(DETAIL_RIGHT - 66, top + 12, 26, 26);
 }
 
 /** Build the card's slots once, the first time there is an item to show. */
@@ -396,6 +449,7 @@ function paintCard(
   card: DetailParts,
   d: DetailView,
   showInfo: boolean,
+  showShrink: boolean,
   plan: CardPlan,
 ): void {
   const { kit, top, panel, name, subline } = card;
@@ -410,7 +464,9 @@ function paintCard(
   });
   name.setColor(d.nameColor);
   setTextGlow(name, d.nameColor, !!d.glow);
-  const nameRight = DETAIL_RIGHT - textX - (showInfo ? 46 : 16);
+  // Each corner button takes 30 px of the title row, plus the card's padding.
+  const buttons = (showInfo ? 30 : 0) + (showShrink ? 30 : 0);
+  const nameRight = DETAIL_RIGHT - textX - buttons - 16;
   fitText(name, d.name, nameRight);
   fitText(subline, d.subline, nameRight);
   const limit = card.bottom - CARD_PAD;

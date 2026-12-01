@@ -244,13 +244,14 @@ export class InventoryPanel {
       this.tiles.push(cell);
     }
 
-    // The card grows up to just under the bag grid when an item needs room.
+    // A wide item's card may cover the bag grid to show all of its compare
+    // rows; its minimise button gives the grid back.
     this.detail = createDetailBox(
       kit,
       DETAIL_TOP,
       DETAIL_BOTTOM,
       (view) => this.itemInfo.open(view),
-      BAG_BOTTOM + 8,
+      BAG_TOP - 24,
     );
     this.actionBar = createActionBar(kit, 1120, 48, (id) => this.onAction(id));
     this.footnote = kit.text(270, 1184, "", {

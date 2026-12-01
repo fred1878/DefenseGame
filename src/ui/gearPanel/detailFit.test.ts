@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { fitCompareRows, fitDetailLines, planCard } from "./gearPanelDetail";
 
 // Detail-box geometry of the two panels: lines start 90 px under the card top,
-// and each card may grow up to its panel's last row of content.
-const BAG = { baseTop: 838, minTop: 830, bottom: 1108, header: 90 };
-const SHOP = { baseTop: 742, minTop: 738, bottom: 1086, header: 90 };
+// and a grown card may cover the panel's content up to its first row.
+const BAG = { baseTop: 838, growTop: 586, bottom: 1108, header: 90 };
+const SHOP = { baseTop: 742, growTop: 218, bottom: 1086, header: 90 };
 
 describe("detail line fit", () => {
   it("keeps the roomy pitch for a short roll", () => {
@@ -26,19 +26,36 @@ describe("detail line fit", () => {
 });
 
 describe("card plan", () => {
-  it("grows the shop card as far as its stock grid allows", () => {
+  it("grows the shop card over its stock grid to keep every row", () => {
     // A nine-line epic reads as six lines once its built-in stats are one row.
-    // The card grows up to the locked placeholder row and keeps the whole roll
-    // with five of the eight compare rows.
     const plan = planCard({
       ...SHOP,
       lineCount: 6,
       rowCount: 8,
       hasTable: true,
     });
-    expect(plan.top).toBe(738);
-    expect(plan.rows).toBe(5);
+    expect(plan.top).toBe(673);
+    expect(plan.rows).toBe(8);
     expect(plan.lines).toEqual({ pitch: 16, shown: 6 });
+  });
+
+  it("trims the table when the card is minimised back to its own box", () => {
+    const open = planCard({
+      ...SHOP,
+      lineCount: 6,
+      rowCount: 8,
+      hasTable: true,
+    });
+    const shut = planCard({
+      ...SHOP,
+      growTop: SHOP.baseTop,
+      lineCount: 6,
+      rowCount: 8,
+      hasTable: true,
+    });
+    expect(shut.top).toBe(SHOP.baseTop);
+    expect(shut.rows).toBeLessThan(open.rows);
+    expect(shut.lines.shown).toBeLessThan(open.lines.shown);
   });
 
   it("keeps the short card top when the whole roll and table fit", () => {
@@ -55,16 +72,16 @@ describe("card plan", () => {
     });
   });
 
-  it("grows the bag card to the grid and gives rows up at the line floor", () => {
+  it("grows the bag card over its grid to keep every row", () => {
     const plan = planCard({
       ...BAG,
       lineCount: 6,
       rowCount: 8,
       hasTable: true,
     });
-    expect(plan.top).toBe(830);
-    expect(plan.rows).toBe(2);
-    expect(plan.lines).toEqual({ pitch: 16, shown: 4 });
+    expect(plan.top).toBe(695);
+    expect(plan.rows).toBe(8);
+    expect(plan.lines).toEqual({ pitch: 16, shown: 6 });
   });
 
   it("has no table for an item the shop does not compare", () => {
