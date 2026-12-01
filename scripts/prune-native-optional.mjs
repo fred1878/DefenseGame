@@ -52,11 +52,11 @@ function rm(dir) {
 }
 
 /** True if the directory name is a musl (vs gnu/glibc) linux binding. */
-function isMuslName(name) {
+export function isMuslName(name) {
   return /(?:^|-)musl(?:-|$)/i.test(name);
 }
 
-function isGnuName(name) {
+export function isGnuName(name) {
   return (
     /(?:^|-)gnu(?:-|$)/i.test(name) || /cli-linux-(?:arm64|x64)$/i.test(name)
   );

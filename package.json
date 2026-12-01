@@ -41,6 +41,7 @@
     "preinstall": "node scripts/preinstall-guard.mjs",
     "setup": "node scripts/install-lean.mjs",
     "setup:tsc-biome": "node scripts/install-lean.mjs --with-tsc-biome",
+    "setup:lean-lock": "node scripts/write-lean-lock.mjs",
     "perf:install": "node scripts/install-lean.mjs"
   },
   "dependencies": {

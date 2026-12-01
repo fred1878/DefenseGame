@@ -11,6 +11,13 @@
  *   npm run setup -- --with-coverage            # also @vitest/coverage-v8 (`npm run test:coverage`)
  *   npm run setup -- --with-tsc-biome --with-coverage   # CI's gate, locally
  *
+ * Versions come from package-lock.lean.json, a pruned copy of
+ * package-lock.json (`npm run setup:lean-lock` regenerates it; CI checks it).
+ * npm installs from that lock in a staging dir (.lean-install/), a few direct
+ * dependencies at a time, so it never resolves from registry metadata and
+ * package.json / package-lock.json are never modified. That keeps the peak
+ * RSS within small VMs (no swap).
+ *
  * Extras persist: a re-run keeps whatever extras the tree already has (npm
  * would otherwise prune them against the temporary manifest). To drop them,
  * remove node_modules first.
@@ -26,18 +33,15 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { detectLibc } from "./prune-native-optional.mjs";
+import {
+  LEAN_BASE,
+  LEAN_COVERAGE,
+  LEAN_TSC_BIOME,
+  leanLockPath,
+  leanLockProblems,
+} from "./write-lean-lock.mjs";
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-const lockPath = path.join(repoRoot, "package-lock.json");
-
-function lockedVersion(name) {
-  const lock = JSON.parse(fs.readFileSync(lockPath, "utf8"));
-  const entry = lock.packages?.[`node_modules/${name}`];
-  if (!entry?.version) {
-    throw new Error(`No locked version for ${name} in package-lock.json`);
-  }
-  return entry.version;
-}
 
 function run(cmd, args, opts = {}) {
   const res = spawnSync(cmd, args, {
@@ -70,26 +74,31 @@ const extras = [
 /** `lean`, `lean + coverage`, `lean + tsc + biome + coverage`, ... */
 const label = extras.length ? `lean + ${extras.join(" + ")}` : "lean";
 
-const packages = {
-  vite: lockedVersion("vite"),
-  vitest: lockedVersion("vitest"),
-  jsdom: lockedVersion("jsdom"),
-  "@napi-rs/canvas": lockedVersion("@napi-rs/canvas"),
-  "@types/node": lockedVersion("@types/node"),
-  ...(withTscBiome
-    ? {
-        typescript: lockedVersion("typescript"),
-        "@biomejs/biome": lockedVersion("@biomejs/biome"),
-      }
-    : {}),
-  ...(withCoverage
-    ? { "@vitest/coverage-v8": lockedVersion("@vitest/coverage-v8") }
-    : {}),
-};
+// Versions come from package-lock.lean.json (a pruned copy of
+// package-lock.json; see scripts/write-lean-lock.mjs). Refuse a stale one
+// rather than silently installing something CI does not test.
+const problems = leanLockProblems();
+if (problems.length) {
+  console.error(
+    `setup (lean): package-lock.lean.json is out of sync with package-lock.json:\n  ${problems.join("\n  ")}\nRegenerate it with: npm run setup:lean-lock`,
+  );
+  process.exit(1);
+}
+const leanLockText = fs.readFileSync(leanLockPath, "utf8");
+const leanRootDeps = JSON.parse(leanLockText).packages[""].dependencies;
+const packages = Object.fromEntries(
+  [
+    ...LEAN_BASE,
+    ...(withTscBiome ? LEAN_TSC_BIOME : []),
+    ...(withCoverage ? LEAN_COVERAGE : []),
+  ].map((n) => [n, leanRootDeps[n]]),
+);
 
 const markerPath = path.join(repoRoot, ".defensegame-lean-install");
 
 const libc = detectLibc();
+// Older setups swapped package.json in place; a SIGKILL could leave the
+// temporary manifest behind. Put the real one back.
 const pkgPath = path.join(repoRoot, "package.json");
 const pkgBackupPath = path.join(repoRoot, ".package.json.lean-backup");
 if (fs.existsSync(pkgBackupPath)) {
@@ -100,15 +109,27 @@ if (fs.existsSync(pkgBackupPath)) {
   fs.rmSync(pkgBackupPath, { force: true });
 }
 
-const originalPkg = fs.readFileSync(pkgPath, "utf8");
-fs.writeFileSync(pkgBackupPath, originalPkg);
+/**
+ * npm runs in a staging directory with its own package.json and the lean
+ * lock, so package.json / package-lock.json are never touched (a killed
+ * setup leaves git clean) and npm never sees the full manifest.
+ */
+const stageDir = path.join(repoRoot, ".lean-install");
+const stageNm = path.join(stageDir, "node_modules");
+if (fs.existsSync(stageDir)) {
+  console.log("setup (lean): discarding a half-finished earlier setup");
+  fs.rmSync(stageDir, { recursive: true, force: true });
+}
 
 const npmArgs = [
   "install",
   "--ignore-scripts",
   "--no-audit",
   "--no-fund",
-  "--package-lock=false",
+  "--no-save",
+  "--no-update-notifier",
+  // Fewer tarballs in flight at once: measured ~270 -> ~180 MB peak RSS.
+  "--maxsockets=2",
 ];
 if (process.platform === "linux" && libc) {
   npmArgs.push(`--libc=${libc === "musl" ? "musl" : "glibc"}`);
@@ -116,60 +137,127 @@ if (process.platform === "linux" && libc) {
 console.log(
   `setup (${label}): installing ${Object.entries(packages)
     .map(([n, v]) => `${n}@${v}`)
-    .join(", ")}` +
-    (libc ? ` (libc=${libc}; unused gnu/musl bindings will be pruned)` : ""),
+    .join(", ")} from package-lock.lean.json` +
+    (libc ? ` (libc=${libc} bindings only)` : ""),
 );
 
-try {
-  const meta = JSON.parse(originalPkg);
+// Lean = has the lean toolchain and none of the heavy full-install
+// packages (a polluted tree with a stale marker is rebuilt, not kept).
+// Coverage is optional-lean: it is small, so it never forces a rebuild.
+const leanAlready =
+  installed("vite") &&
+  installed("vitest") &&
+  !installed("webpack") &&
+  !installed("playwright") &&
+  !installed("@playwright/test") &&
+  !installed("knip") &&
+  !installed("phaser/src");
+// Extras top up the existing tree; without them, a plain setup resets it.
+const keepTree = extras.length > 0 && leanAlready;
+if (fs.existsSync(destNm) && !keepTree) {
+  console.log("setup (lean): replacing existing node_modules");
+  fs.rmSync(destNm, { recursive: true, force: true });
+} else if (keepTree) {
+  console.log(
+    `setup (${label}): keeping the existing lean node_modules (extras: ${extras.join(" + ")})`,
+  );
+}
+
+/**
+ * npm reads every cached tarball into memory at once (it extracts the whole
+ * tree in parallel), so one install of all ~70 packages peaks far higher
+ * than a few small ones. Add the big direct dependencies a few at a time;
+ * each step is an `npm install` of the growing manifest against the lean
+ * lock (no resolve, nothing re-downloaded). Already-installed packages go
+ * into the first step so a re-run is a single no-op install.
+ */
+const BATCHES = [
+  ["vite"],
+  ["@types/node"],
+  ["vitest", "jsdom"],
+  ["@napi-rs/canvas"],
+  ["typescript"],
+  ["@biomejs/biome"],
+  ["@vitest/coverage-v8"],
+];
+function installedVersion(name) {
+  try {
+    return JSON.parse(
+      fs.readFileSync(path.join(destNm, name, "package.json"), "utf8"),
+    ).version;
+  } catch {
+    return undefined;
+  }
+}
+const present = keepTree
+  ? Object.keys(packages).filter((n) => installedVersion(n) === packages[n])
+  : [];
+const steps = [];
+let cumulative = [...present];
+for (const batch of BATCHES) {
+  const missing = batch.filter((n) => n in packages && !cumulative.includes(n));
+  if (!missing.length) continue;
+  cumulative = [...cumulative, ...missing];
+  steps.push(cumulative);
+}
+// Nothing missing: one install of the full set still repairs/prunes deps.
+if (!steps.length) steps.push(Object.keys(packages));
+
+function writeStageManifest(names) {
   fs.writeFileSync(
-    pkgPath,
+    path.join(stageDir, "package.json"),
     `${JSON.stringify(
       {
-        name: meta.name,
+        name: "defensegame",
         private: true,
         type: "module",
-        dependencies: Object.fromEntries(
-          Object.entries(packages).map(([n, v]) => [n, v]),
-        ),
+        dependencies: Object.fromEntries(names.map((n) => [n, packages[n]])),
       },
       null,
       2,
     )}\n`,
   );
-  // Lean = has the lean toolchain and none of the heavy full-install
-  // packages (a polluted tree with a stale marker is rebuilt, not kept).
-  // Coverage is optional-lean: it is small, so it never forces a rebuild.
-  const leanAlready =
-    installed("vite") &&
-    installed("vitest") &&
-    !installed("webpack") &&
-    !installed("playwright") &&
-    !installed("@playwright/test") &&
-    !installed("knip") &&
-    !installed("phaser/src");
-  // Extras top up the existing tree; without them, a plain setup resets it.
-  const keepTree = extras.length > 0 && leanAlready;
-  if (fs.existsSync(destNm) && !keepTree) {
-    console.log("setup (lean): replacing existing node_modules");
-    fs.rmSync(destNm, { recursive: true, force: true });
-  } else if (keepTree) {
-    console.log(
-      `setup (${label}): keeping the existing lean node_modules (extras: ${extras.join(" + ")})`,
-    );
+}
+
+fs.mkdirSync(stageDir, { recursive: true });
+let npmStatus = 0;
+try {
+  fs.writeFileSync(path.join(stageDir, "package-lock.json"), leanLockText);
+  fs.copyFileSync(path.join(repoRoot, ".npmrc"), path.join(stageDir, ".npmrc"));
+  if (keepTree) fs.renameSync(destNm, stageNm);
+  for (const [i, names] of steps.entries()) {
+    if (steps.length > 1) {
+      console.log(
+        `setup (${label}): npm install step ${i + 1}/${steps.length}: ${names.join(" ")}`,
+      );
+    }
+    writeStageManifest(names);
+    const res = spawnSync("npm", npmArgs, {
+      cwd: stageDir,
+      stdio: "inherit",
+      env: {
+        ...process.env,
+        DEFENSEGAME_LEAN_INSTALL: "1",
+        // Do not inherit a VM's CI=true into a full-tree reconcile.
+        DEFENSEGAME_FULL_INSTALL: "",
+        // A small heap cap makes npm collect garbage instead of growing.
+        // A caller's own --max-old-space-size comes later and wins.
+        NODE_OPTIONS:
+          `--max-old-space-size=160 ${process.env.NODE_OPTIONS ?? ""}`.trim(),
+      },
+    });
+    npmStatus = res.status ?? 1;
+    if (npmStatus !== 0) break;
   }
-  run("npm", npmArgs, {
-    cwd: repoRoot,
-    env: {
-      ...process.env,
-      DEFENSEGAME_LEAN_INSTALL: "1",
-      // Do not inherit a VM's CI=true into a full-tree reconcile.
-      DEFENSEGAME_FULL_INSTALL: "",
-    },
-  });
 } finally {
-  fs.writeFileSync(pkgPath, originalPkg);
-  fs.rmSync(pkgBackupPath, { force: true });
+  if (fs.existsSync(stageNm) && !fs.existsSync(destNm)) {
+    fs.renameSync(stageNm, destNm);
+  }
+  fs.rmSync(stageDir, { recursive: true, force: true });
+}
+if (npmStatus !== 0) {
+  console.error(`setup (${label}): npm install failed (exit ${npmStatus})`);
+  process.exit(npmStatus);
 }
 
 // Copy vendor/phaser-defense.js (~6.3 MB) into the Vite alias path.
