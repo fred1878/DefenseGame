@@ -18,6 +18,8 @@ import {
   TOWN_TOP_BAR_H,
   townFullscreenButtonPosition,
   townGearButtonPosition,
+  townGrowthBarY,
+  townLevelRowY,
   townPursePosition,
   townStatusTextTopY,
   townStatusTextX,
@@ -189,7 +191,7 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
     .setOrigin(1, 0.5)
     .setDepth(HUD_DEPTH + 2);
 
-  const lvY = bottomY + 40;
+  const lvY = townLevelRowY(GAME.height);
   const lvText = scene.add
     .text(18, lvY, "", hudText(scene, 18, GOLD_TEXT))
     .setOrigin(0, 0.5)
@@ -199,7 +201,7 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
     .setOrigin(0, 0.5)
     .setDepth(HUD_DEPTH + 1);
   const barX = 16;
-  const barY = lvY + 16;
+  const barY = townGrowthBarY(GAME.height);
   const barW = GAME.width - 32;
   const barH = 12;
   const track = scene.add
