@@ -584,7 +584,7 @@ describe("normalizeItems defaulting and cross-checks", () => {
         ];
       }),
     );
-    expect(c.uniques.spark_band.mechanics).toEqual([
+    expect(c.uniques.spark_band?.mechanics).toEqual([
       { kind: "killHeal", healPct: 2 },
       { kind: "killRefund", ms: 400 },
     ]);

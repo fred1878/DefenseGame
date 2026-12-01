@@ -233,7 +233,8 @@ describe("normalizeTalents structural guards", () => {
   it("treats an absent attunement entry as an empty effect", () => {
     const cat = normalizeTalents(
       mutate((r: Raw) => {
-        (r.trees[0] as { attunement: unknown[] }).attunement[0] = undefined;
+        const tree = r.trees[0] as unknown as { attunement: unknown[] };
+        tree.attunement[0] = undefined;
       }),
     );
     expect(cat.trees[0]!.attunement[0]).toEqual({ modifiers: [], procs: [] });
