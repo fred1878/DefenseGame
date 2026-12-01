@@ -617,6 +617,37 @@ that got worse is `endless:cold`: it is the first open after the prefetch
 settles, whose tail now starts a few seconds later because the early panels
 paused Town's loader. It costs ~350 ms more, and the early open saves ~2.6 s.
 
+**Keeping the prefetch running under the panel (1 Dec 2026).** A paused scene
+emits no `UPDATE`, and Phaser's loader refills its download queue from that
+event (`LoaderPlugin.start` binds `update` to `SceneEvents.UPDATE`). Pausing
+Town for a roster panel therefore stopped the prefetch after the batch already
+in flight: the rest of the queue burst into Town's frames right after the panel
+closed, which is the extra ~350 ms on the next `endless:cold`.
+`TownRosterSetupScene` now ticks the paused Town loader every frame
+(`pumpPausedTownPrefetch`), so the prefetch runs at the same pace whether or
+not a panel is open.
+
+Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs, `--early`), median per
+open, run `46692420197` (head `0e6012e1`, before) → run `46709215614` (head
+`4387b0d1`):
+
+| menu:phase | tap→frame | worst frame | tex uploads |
+|---|---|---|---|
+| endless:early | 2408 → 2407 ms | 1317 → 1300 | 595 → 595 |
+| wavePlanner:early | 2028 → 2004 ms | 1283 → 1300 | 681 → 681 |
+| endless:cold | 1930 → **1652 ms** | 917 → 917 | 0 → 0 |
+| wavePlanner:cold | 1618 → 1621 ms | 917 → 900 | 0 → 0 |
+
+The cold regression is gone: `endless:cold` is back at the level it had before
+the early panels opened ahead of the prefetch at all (1581 ms on `346acfd9`,
+1930 ms after, 1652 ms now). The early rows do not move: the prefetch's own
+texture batches still complete while the panel draws its first frame, so
+ticking the loader spreads the queue out rather than taking that work off the
+panel — only the stall-and-burst is gone. Read the cold row as back at
+baseline, not as a precise −280 ms: two shop warm rows with identical
+deterministic counters moved by ±330 ms between these same two runs, which is
+this runner's noise band.
+
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most
 of the tap→frame time above — are absent. Its text counts therefore run far
