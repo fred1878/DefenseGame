@@ -73,14 +73,14 @@ No number in the kit has been agreed.
 | Still Hour | II | +10% max HP (a new `maxHpPct` stat); needs Sands of Time |
 | Stutter | III | Every 12 s every cooldown resets (spells, gear active, bomb and potion), with a shockwave at the player |
 | Drift | III | +8% move speed and the player ↔ enemy collider is turned off; pick-one against Stutter |
-| Echo Step | III | Moving drops a 26 WU trail dot every 250 ms; each lives 1.5 s and slows 25% for 0.6 s |
-| Winds of Change | III | +3% slow strength per rank and +30% radius on every blast that carries a slow |
+| Echo Step | III, 2 ranks | Moving drops a 26 WU trail dot every 250 ms; each lives 1 s at rank 1 and 2 s at rank 2, slowing 30% then 60% |
+| Winds of Change | III | +3% slow strength per rank and +30% radius on every area you cast, whether or not it slows (blizzard included) |
 | Second Chance | IV | +12 max HP; first lethal blow of the night leaves 1 HP and 0.8 s ward; needs Still Hour |
-| Still Field | IV | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 2/3 |
+| Still Field | IV | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 | Kairos' Due | IV | 10% chance per rank on a weapon hit: stun 0.5 s, and stun every enemy in a 35 WU wide, 200 WU long line behind the target |
 | Stolen Frame | IV | A hit De-sync ignored is returned to its attacker as magic damage for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
 | Rewind | V | +15 max HP, +2 flat reduction; the first lethal blow returns the last 3 s of health and wards 1 s |
-| Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 260 px stop for 0.7 s; pick-one against Rewind |
+| Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s; pick-one against Rewind |
 | Due Time | V | −5% spell cooldowns per rank |
 
 Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
@@ -109,9 +109,9 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 
 ### Still open
 
-- Winds of Change widens a blast only when the spell itself applies a slow in
-  its area; slows delivered by a separate zone or cone keep their authored
-  radius.
+- Winds of Change now widens every spell area, not only the ones that slow
+  (it used to gate on the spell applying a slow in its area). The Echo Step
+  trail is the one non-spell area it also widens.
 - Slowglass's slow duration stacking with other slows is still just
   longest-wins in the status map, not a Kairos-specific rule.
 - None of these behaviours is priced by the economy model, so `power.ts` reads

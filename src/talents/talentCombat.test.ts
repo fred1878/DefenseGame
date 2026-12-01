@@ -11,7 +11,7 @@ import {
   talentFlatReductionMult,
   talentPlayerWarding,
   talentRefuseLethal,
-  talentSlowAoeRadiusMult,
+  talentAoeRadiusMult,
   talentSlowStrengthMult,
   talentSpellEcho,
   talentStunDurationMs,
@@ -338,10 +338,10 @@ describe("time well and winds of change", () => {
     expect(talentStunDurationMs(500)).toBe(1000);
   });
 
-  it("strengthens slow and widens slowing areas", () => {
+  it("strengthens slow and widens every area", () => {
     install({ slowStrength: { pct: 9, aoeRadiusPct: 30 } });
     expect(talentSlowStrengthMult()).toBeCloseTo(1.09);
-    expect(talentSlowAoeRadiusMult()).toBeCloseTo(1.3);
+    expect(talentAoeRadiusMult()).toBeCloseTo(1.3);
     const status = new EnemySpellStatusMap();
     status.applySlow("e1", 0.2, 500);
     expect(status.moveSpeedMultiplier("e1")).toBeCloseTo(1 - 0.218);

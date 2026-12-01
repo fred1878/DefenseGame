@@ -174,6 +174,12 @@ describe("abilityAtRank", () => {
       pctPerRank: 15,
       aoeRadiusPct: 10,
     });
+    // Echo Step: each rank doubles the dot's slow and its life.
+    expect(abilityAtRank(byKind("slowTrail"), 2)).toMatchObject({
+      slowPct: 50,
+      lifeMs: 4000,
+      dropMs: 250,
+    });
     expect(abilityAtRank(byKind("critReroll"), 2)).toEqual({
       kind: "critReroll",
       chancePct: 50,

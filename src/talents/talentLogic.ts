@@ -615,6 +615,13 @@ export function abilityAtRank(
       return { ...ability, hits: Math.max(2, ability.hits - (rank - 1) * 5) };
     case "movingSpeed":
       return { ...ability, maxPct: ability.maxPct * rank };
+    case "slowTrail":
+      // Echo Step: each rank lengthens the dot and deepens its slow.
+      return {
+        ...ability,
+        lifeMs: ability.lifeMs * rank,
+        slowPct: ability.slowPct * rank,
+      };
     case "slowStrength":
       return { ...ability, pctPerRank: ability.pctPerRank * rank };
     case "zombieRevive":

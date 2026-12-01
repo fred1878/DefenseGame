@@ -17,7 +17,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 |-------|---------|
 | **px** | Phaser world pixels at the 540×1200 design resolution (arcade physics, ranges, speeds). |
 | **ms** | Milliseconds (windup, channel, cooldown, invulnerability). |
-| **WU** | World units: authored distances that scale with debug **World scale** via `worldUnit()` (same numeric baseline as layout at default 2× sprite scale). |
+| **WU** | World units: authored distances that scale with debug **World scale** via `worldUnit()` (same numeric baseline as layout at default 2× sprite scale, where one WU is one screen pixel). |
 | **deg** | Degrees (arc sweep). |
 | **dimensionless** | Multipliers, ratios, counts, gold, levels (no physical unit). |
 

@@ -1605,7 +1605,7 @@
           "name": "Echo Step",
           "icon": "link",
           "station": 3,
-          "maxRank": 1,
+          "maxRank": 2,
           "description": "You leave your steps behind, and they hold.",
           "perRank": {
             "modifiers": [],
@@ -1614,9 +1614,9 @@
               {
                 "kind": "slowTrail",
                 "dropMs": 250,
-                "lifeMs": 1500,
+                "lifeMs": 1000,
                 "radiusWu": 26,
-                "slowPct": 25,
+                "slowPct": 30,
                 "ms": 600
               }
             ]
@@ -1695,7 +1695,7 @@
           "requires": [
             {
               "node": "time_well",
-              "minRank": 2
+              "minRank": 3
             }
           ]
         },

@@ -121,7 +121,7 @@ export function setTalentAbilities(next: TalentAbilities): void {
     playerWarding,
     flatReductionMult,
     slowStrengthMult: slowStrength,
-    slowAoeRadiusMult,
+    aoeRadiusMult,
     stunDurationMs: stunAfterRoll,
     dodgePlayerHit,
     onPlayerHitIgnored: reflectIgnoredHit,
@@ -523,8 +523,8 @@ function slowStrength(): number {
   return abilities.slowStrength ? 1 + abilities.slowStrength.pct / 100 : 1;
 }
 
-/** Radius multiplier for the player's slowing areas (Echo Step, slow spells). */
-export function slowAoeRadiusMult(): number {
+/** Radius multiplier for every area the player casts, and Echo Step's trail. */
+export function aoeRadiusMult(): number {
   return abilities.slowStrength
     ? 1 + abilities.slowStrength.aoeRadiusPct / 100
     : 1;

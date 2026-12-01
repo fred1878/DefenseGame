@@ -71,8 +71,8 @@ export type TalentHooks = {
   frostShadowRiderPct: () => number;
   /** Multiplier on every slow the player applies (Winds of Change). */
   slowStrengthMult: () => number;
-  /** Multiplier on the radius of the player's slowing blasts. */
-  slowAoeRadiusMult: () => number;
+  /** Multiplier on the radius of every area the player casts. */
+  aoeRadiusMult: () => number;
   /** Stun duration after a possible doubling roll (Time Well). */
   stunDurationMs: (ms: number) => number;
   /** Whether a hit taken deals no damage (De-sync). */
@@ -106,7 +106,7 @@ const NO_HOOKS: TalentHooks = {
   incomingDamageMult: () => 1,
   frostShadowRiderPct: () => 0,
   slowStrengthMult: () => 1,
-  slowAoeRadiusMult: () => 1,
+  aoeRadiusMult: () => 1,
   stunDurationMs: (ms) => ms,
   dodgePlayerHit: () => false,
   onPlayerHitIgnored: () => undefined,
@@ -241,9 +241,9 @@ export function talentSlowStrengthMult(): number {
   return hooks.slowStrengthMult();
 }
 
-/** Multiplier on the radius of the player's slowing blasts. */
-export function talentSlowAoeRadiusMult(): number {
-  return hooks.slowAoeRadiusMult();
+/** Multiplier on the radius of every area the player casts. */
+export function talentAoeRadiusMult(): number {
+  return hooks.aoeRadiusMult();
 }
 
 /** Stun duration after the doubling roll. */

@@ -1,17 +1,12 @@
 import type { SpellDefinition } from "../../content/spells";
-import { talentSlowAoeRadiusMult } from "./talentHooks";
-
-/** Whether this spell's area also applies a slow (Winds of Change widens it). */
-export function spellSlowsInArea(def: SpellDefinition): boolean {
-  return (def.onHit?.slowPct ?? 0) > 0;
-}
+import { talentAoeRadiusMult } from "./talentHooks";
 
 /**
- * Authored blast radius in WU, widened by talents that grow slowing areas.
- * Every damage, telegraph and FX site measures a blast through this, so the
- * ring the player sees is the area that actually applies the slow.
+ * Authored blast radius in WU, widened by talents that grow the player's
+ * areas. Winds of Change widens every area spell, not only the ones that
+ * apply a slow. Every damage, telegraph and FX site measures a blast through
+ * this, so the ring the player sees is the area that actually resolves.
  */
 export function spellBlastRadiusWu(def: SpellDefinition): number {
-  const base = def.blastRadiusWu ?? 0;
-  return spellSlowsInArea(def) ? base * talentSlowAoeRadiusMult() : base;
+  return (def.blastRadiusWu ?? 0) * talentAoeRadiusMult();
 }

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { SpellDefinition } from "../../content/spells";
 import { setTalentHooks } from "./talentHooks";
-import { spellBlastRadiusWu, spellSlowsInArea } from "./spellRadius";
+import { spellBlastRadiusWu } from "./spellRadius";
 
 function spell(patch: Partial<SpellDefinition>): SpellDefinition {
   return {
@@ -22,18 +22,17 @@ afterEach(() => {
 });
 
 describe("spell blast radius", () => {
-  it("keeps an ordinary blast at its authored radius", () => {
+  it("keeps an ordinary blast at its authored radius without talents", () => {
     expect(spellBlastRadiusWu(spell({ blastRadiusWu: 80 }))).toBe(80);
-    expect(spellSlowsInArea(spell({ blastRadiusWu: 80 }))).toBe(false);
   });
 
-  it("widens a slow blast by the talent multiplier", () => {
-    setTalentHooks({ slowAoeRadiusMult: () => 1.3 });
+  it("widens every area, whether or not it applies a slow", () => {
+    setTalentHooks({ aoeRadiusMult: () => 1.3 });
+    expect(spellBlastRadiusWu(spell({ blastRadiusWu: 80 }))).toBeCloseTo(104);
     const slowBlast = spell({
-      blastRadiusWu: 80,
-      onHit: { slowPct: 0.5, slowMs: 2000 },
+      blastRadiusWu: 100,
+      onHit: { slowPct: 0.7, slowMs: 2000 },
     });
-    expect(spellSlowsInArea(slowBlast)).toBe(true);
-    expect(spellBlastRadiusWu(slowBlast)).toBeCloseTo(104);
+    expect(spellBlastRadiusWu(slowBlast)).toBeCloseTo(130);
   });
 });
