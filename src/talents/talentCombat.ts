@@ -76,6 +76,65 @@ let nextWindAt = 0;
 /** Nine Lives: armed, and the hits it still ignores. */
 let nineLivesArmed = false;
 let nineLivesCharges = 0;
+
+/**
+ * Notifications the HUD shows for a moment (wind callouts, the Nine Lives
+ * save that arms the buffer, a turned crit, a rebuke wave). The runtime queues
+ * them; the defense scene drains the queue once a frame and turns each into a
+ * callout. Spending a charge is already visible as a pip going dark, so it is
+ * not a second full-screen beat.
+ */
+export type TalentHudEvent =
+  | { kind: "wind"; label: string; healPct: number }
+  | { kind: "saved" }
+  | { kind: "critTurned" }
+  | { kind: "rebuke" };
+
+const hudEvents: TalentHudEvent[] = [];
+
+/** Take every event queued since the last call (empty when nothing happened). */
+export function drainTalentHudEvents(): TalentHudEvent[] {
+  if (hudEvents.length === 0) return [];
+  const out = hudEvents.slice();
+  hudEvents.length = 0;
+  return out;
+}
+
+/**
+ * The art a HUD buff tile draws: a talent-strip silhouette (tinted) or a
+ * coloured spell icon. Plain names/keys only, so the talent layer stays out of
+ * the UI's icon modules.
+ */
+export type TalentBuffIcon =
+  | { sheet: "talent"; name: string; tint?: number }
+  | { sheet: "spell"; key: string };
+
+/** One live buff the HUD strip shows: stacks and/or the seconds left. */
+export type TalentBuffView = {
+  id: string;
+  label: string;
+  icon: TalentBuffIcon;
+  stacks?: number;
+  stacksMax?: number;
+  remainingMs?: number;
+  durationMs?: number;
+  /** A hit counter rather than stacks (Thunderous Rebuke). */
+  counter?: { current: number; max: number };
+  /** One-line explanation for the HUD tooltip. */
+  detail?: string;
+};
+
+/** "Second Wind" … "Sixth Wind" for a threshold; the tree's own order. */
+export function windName(hpPct: number): string {
+  const names: Record<number, string> = {
+    10: "Second Wind",
+    20: "Third Wind",
+    30: "Fourth Wind",
+    40: "Fifth Wind",
+    50: "Sixth Wind",
+  };
+  return names[hpPct] ?? "Wind";
+}
 /**
  * Wager coin: the side that is up and when its window ends. One window only —
  * the side that lands next replaces the other instead of stacking with it.
@@ -317,6 +376,7 @@ export function noteTalentPlayerHitTaken(): void {
     rebukeHits += 1;
     if (rebukeHits >= rebuke.hits) {
       rebukeHits = 0;
+      hudEvents.push({ kind: "rebuke" });
       sceneHooks?.rebuke?.(
         rebuke.weaponDamagePct,
         rebuke.maxHpPct,
@@ -393,7 +453,9 @@ function meleeDamageMult(): number {
 function ignoreEnemyCrit(): boolean {
   const ignore = abilities.critIgnore;
   if (!ignore) return false;
-  return gameplayRandom() * 100 < ignore.chancePct;
+  const turned = gameplayRandom() * 100 < ignore.chancePct;
+  if (turned) hudEvents.push({ kind: "critTurned" });
+  return turned;
 }
 
 /** Armour from Adaptive Armor's stacks and a slashing Bulwark Stance. */
@@ -436,7 +498,148 @@ function nineLivesSave(): boolean {
   if (!lives || nineLivesArmed) return false;
   nineLivesArmed = true;
   nineLivesCharges = lives.hits;
+  hudEvents.push({ kind: "saved" });
   return true;
+}
+
+/** Nine Lives' buffer for the HUD pips (null when the tree did not learn it). */
+export function nineLivesState(): {
+  armed: boolean;
+  charges: number;
+  max: number;
+} | null {
+  const lives = abilities.nineLives;
+  if (!lives) return null;
+  return { armed: nineLivesArmed, charges: nineLivesCharges, max: lives.hits };
+}
+
+/**
+ * Hold the Line's planted ring: the share (0…1) of its steps banked right now.
+ * It fills over `stepMs` while still and gives the current step back over
+ * `decayMs` while moving, so the ring drains at the rate the reduction does.
+ * Null when the tree did not learn the talent.
+ */
+export function holdTheLineRing(): number | null {
+  const line = abilities.holdTheLine;
+  if (!line) return null;
+  const max = Math.max(1, line.maxSteps);
+  let filled = holdSteps / max;
+  if (movingSince >= 0) {
+    const losing = Math.min(holdSteps, holdCarryMs / Math.max(1, line.decayMs));
+    filled -= losing / max;
+  } else if (holdSteps < line.maxSteps) {
+    const into = Math.max(0, nowMs - stillSince - holdSteps * line.stepMs);
+    filled += Math.min(1, into / Math.max(1, line.stepMs)) / max;
+  }
+  return Math.min(1, Math.max(0, filled));
+}
+
+function armourBuffView(): TalentBuffView | null {
+  const armour = abilities.armourStacks;
+  if (!armour) return null;
+  const bonus = adaptiveArmourBonus();
+  const stacks = armour.armourPerRank > 0 ? bonus / armour.armourPerRank : 0;
+  const remaining = armourStacksUntil - nowMs;
+  if (stacks <= 0 || remaining <= 0) return null;
+  return {
+    id: "armourStacks",
+    label: "Adaptive Armor",
+    icon: { sheet: "talent", name: "armadillo" },
+    detail:
+      "Every hit you take banks a stack of armour. The stacks fade once nothing has landed for a few seconds.",
+    stacks,
+    stacksMax: armour.maxStacks,
+    remainingMs: remaining,
+    durationMs: armour.ms,
+  };
+}
+
+function gritBuffView(): TalentBuffView | null {
+  const grit = abilities.gritStacks;
+  if (!grit) return null;
+  const stacks = gritStacks();
+  const newest = hitTakenAt[hitTakenAt.length - 1];
+  if (stacks <= 0 || newest === undefined) return null;
+  return {
+    id: "grit",
+    label: "Grit",
+    icon: { sheet: "spell", key: "spell_icon_rend" },
+    detail:
+      "Every hit you take banks a little damage reduction. The stacks lapse when the hits stop.",
+    stacks,
+    stacksMax: grit.maxStacks,
+    remainingMs: Math.max(0, grit.holdMs - (nowMs - newest)),
+    durationMs: grit.holdMs,
+  };
+}
+
+function holdLineBuffView(): TalentBuffView | null {
+  const line = abilities.holdTheLine;
+  if (!line || holdSteps <= 0) return null;
+  return {
+    id: "holdTheLine",
+    label: "Hold the Line",
+    icon: { sheet: "talent", name: "spears" },
+    detail:
+      "Stand still to plant your line; moving drains the steps you have banked.",
+    stacks: holdSteps,
+    stacksMax: line.maxSteps,
+  };
+}
+
+function rebukeBuffView(): TalentBuffView | null {
+  const rebuke = abilities.thunderousRebuke;
+  if (!rebuke) return null;
+  return {
+    id: "thunderousRebuke",
+    label: "Thunderous Rebuke",
+    icon: { sheet: "spell", key: "spell_icon_chain_lightning" },
+    detail:
+      "Every hit you take charges the counter. When it fills, a shockwave answers for you.",
+    counter: { current: rebukeHits, max: rebuke.hits },
+  };
+}
+
+function wardBuffView(): TalentBuffView | null {
+  if (wardUntilMs <= nowMs) return null;
+  return {
+    id: "ward",
+    label: "Ward",
+    icon: { sheet: "talent", name: "templar-shield", tint: 0xf2c96b },
+    detail: "A refused death leaves you untouchable until the ward runs out.",
+    remainingMs: wardUntilMs - nowMs,
+  };
+}
+
+function coinBuffView(): TalentBuffView | null {
+  const coin = abilities.coin;
+  if (!coin || nowMs >= coinWindowUntil) return null;
+  return {
+    id: "coin",
+    label: coinHeadsUp ? "Coin: heads" : "Coin: tails",
+    icon: { sheet: "talent", name: "coinflip", tint: 0xe8c46a },
+    detail:
+      "Heads pays gold while it shows; tails turns the wager against you until the window closes.",
+    remainingMs: coinWindowUntil - nowMs,
+    durationMs: coinHeadsUp ? coin.payoutMs : coin.penaltyMs,
+  };
+}
+
+/**
+ * Every buff the HUD strip shows right now, in a stable order: armour stacks,
+ * Grit, the planted line, the rebuke counter, the refusal ward and the coin.
+ * Only live buffs are returned — a lapsed window drops out instead of showing
+ * a zero-second entry.
+ */
+export function talentBuffViews(): TalentBuffView[] {
+  return [
+    armourBuffView(),
+    gritBuffView(),
+    holdLineBuffView(),
+    rebukeBuffView(),
+    wardBuffView(),
+    coinBuffView(),
+  ].filter((view): view is TalentBuffView => view !== null);
 }
 
 /**
@@ -455,6 +658,11 @@ function triggerWinds(now: number): void {
     // Not yet: leave it unfired so a later tick starts it in order.
     if (now < nextWindAt) return;
     windsFired.add(wind.hpPct);
+    hudEvents.push({
+      kind: "wind",
+      label: windName(wind.hpPct),
+      healPct: wind.healPct,
+    });
     const total = (player.maxHp * wind.healPct) / 100;
     if (total <= 0 || wind.ms <= 0) continue;
     windHeals.push({
@@ -568,6 +776,7 @@ export function resetTalentCombat(): void {
   nextWindAt = 0;
   nineLivesArmed = false;
   nineLivesCharges = 0;
+  hudEvents.length = 0;
   coinHeadsUp = false;
   coinWindowUntil = 0;
   coinRefreshAt = 0;

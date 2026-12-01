@@ -41,6 +41,9 @@ import {
 } from "./defense/talentWeaponHits";
 import {
   drainGravePactHeal,
+  drainTalentHudEvents,
+  holdTheLineRing,
+  nineLivesState,
   noteAllyDeath,
   noteAllyHit,
   requiemSpellVampPct,
@@ -49,9 +52,12 @@ import {
   setTalentSceneHooks,
   aoeRadiusMult,
   summonMaxHpBonus,
+  talentBuffViews,
   talentCombatAbilities,
   wagerCoinPct,
 } from "../talents/talentCombat";
+import type { TalentBuffBar } from "../ui/hud/talentBuffBar";
+import { TalentHudFx } from "./defense/TalentHudFx";
 import {
   applyHealAmount,
   applySpellBlastAt,
@@ -243,6 +249,9 @@ export class DefenseScene extends Phaser.Scene {
     this.hudSetGroundAim = null;
     this.consumables?.destroy();
     this.consumables = null;
+    this.talentFx?.destroy();
+    this.talentFx = null;
+    this.talentBuffBar = null;
     this.events.off(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
     this.game.events.off(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     clearInputModalities(this);
@@ -318,6 +327,9 @@ export class DefenseScene extends Phaser.Scene {
   private registerUiDraw!: (go: Phaser.GameObjects.GameObject) => void;
   private uiCamera!: Phaser.Cameras.Scene2D.Camera;
   private damageNumbers!: DamageNumberFx;
+  /** Talent buffs in the top bar (stacks / seconds) and their scene feedback. */
+  private talentBuffBar: TalentBuffBar | null = null;
+  private talentFx: TalentHudFx | null = null;
 
   constructor() {
     super({ key: "Defense" });
@@ -532,6 +544,9 @@ export class DefenseScene extends Phaser.Scene {
     this.registerUiDraw = world.registerUiDraw;
     this.uiCamera = world.cameraRig.uiCamera;
     this.damageNumbers = world.damageNumbers;
+    this.talentFx = new TalentHudFx(this, this.registerUiDraw, (go) =>
+      this.registerWorldDraw(go),
+    );
 
     const hud = createDefenseHudController({
       scene: this,
@@ -572,6 +587,7 @@ export class DefenseScene extends Phaser.Scene {
     this.run.spellBar = hud.spellBar;
     this.hudText = hud.hudText;
     this.topHud = hud.topHud;
+    this.talentBuffBar = hud.talentBuffBar;
     this.debugBtn = hud.debugBtn;
     this.potionBtn = hud.potionBtn;
     this.bombBtn = hud.bombBtn;
@@ -781,6 +797,7 @@ export class DefenseScene extends Phaser.Scene {
 
     syncDefenseEnemyNameplates(this.run.enemies, this.registry);
     this.damageNumbers.update();
+    this.updateTalentFeedback();
 
     this.debugOverlays.draw(delta);
     this.minimap.draw(
@@ -847,7 +864,56 @@ export class DefenseScene extends Phaser.Scene {
       spawned: this.waveProgress.spawned,
       slain: this.waveProgress.slain,
       spawnTotal: this.waveProgress.total,
+      nineLives: nineLivesState(),
     });
+    this.refreshTalentBuffs();
+  }
+
+  /** Talent buff strip: stacks, hit counters and the seconds left. */
+  private refreshTalentBuffs(): void {
+    this.talentBuffBar?.update(talentBuffViews());
+  }
+
+  /**
+   * Talent feedback for this frame: wind callouts, the Nine Lives save beat, a
+   * turned crit and the rebuke wave, then Hold the Line's planted ring. The
+   * runtime queues the events; this is the only place they are consumed.
+   */
+  private updateTalentFeedback(): void {
+    const now = this.time.now;
+    const body = this.run.player?.sprite;
+    this.talentFx?.update(
+      now,
+      body ? { x: body.x, y: body.y } : null,
+      holdTheLineRing(),
+    );
+    if (!body) return;
+    const x = body.x;
+    const y = body.y - 42;
+    for (const event of drainTalentHudEvents()) {
+      switch (event.kind) {
+        case "wind":
+          this.topHud.pulseHero(now);
+          this.talentFx?.showCallout(
+            x,
+            y,
+            `${event.label} — ${Math.round(event.healPct)}`,
+            "#9fe3a0",
+            now,
+          );
+          break;
+        case "saved":
+          this.talentFx?.savedBeat(now);
+          this.talentFx?.showCallout(x, y - 30, "SAVED", "#a8d8ff", now);
+          break;
+        case "critTurned":
+          this.talentFx?.showCallout(x, y, "CRIT TURNED", "#cdbf9f", now);
+          break;
+        case "rebuke":
+          this.talentFx?.showCallout(x, y, "REBUKE", "#ffe9a8", now);
+          break;
+      }
+    }
   }
 
   /** Powder Keg: a crit leaves a keg that blows after its fuse. */

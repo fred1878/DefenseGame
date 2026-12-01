@@ -173,8 +173,9 @@ describe("defenseTopHud", () => {
     const hiddenAfterUpdate = hud.roots.filter(
       (r) => (r as unknown as FakeGameObject).visible === false,
     );
-    // Wall, hero, spawned and slain fills are all empty.
-    expect(hiddenAfterUpdate).toHaveLength(4);
+    // Wall, hero, spawned and slain fills are all empty, the eight Nine Lives
+    // pips stay hidden until the buffer arms, and so does the heal flash.
+    expect(hiddenAfterUpdate).toHaveLength(13);
     expect(hud.roots).toHaveLength(before);
 
     hud.setVisible(false);
@@ -205,10 +206,90 @@ describe("defenseTopHud", () => {
       ),
     ).toBe(true);
     hud.setVisible(true);
+    // One empty fill stays hidden, plus the eight Nine Lives pips (unarmed)
+    // and the hero-bar heal flash.
     expect(
       hud.roots.filter(
         (r) => (r as unknown as FakeGameObject).visible === false,
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(10);
+  });
+
+  it("flashes the hero bar when a wind heals, then fades", () => {
+    const scene = fakeScene();
+    const hud = createDefenseTopHud(
+      asScene(scene),
+      defenseTopHudLayout(540, 0, 126),
+    );
+    const glow = scene
+      .made("rectangle")
+      .filter((r) => r.args[4] === 0xfff2c4) as FakeGameObject[];
+    expect(glow).toHaveLength(1);
+    expect(glow[0]!.visible).toBe(false);
+    const state = (now: number) => ({
+      title: "Night 6",
+      subtitle: "Campaign",
+      livingEnemies: 1,
+      wallHp: 100,
+      wallHpMax: 100,
+      playerHp: 60,
+      playerHpMax: 100,
+      heroTag: "",
+      spawned: 1,
+      slain: 0,
+      spawnTotal: 4,
+      now,
+    });
+    hud.pulseHero(1000);
+    expect(glow[0]!.visible).toBe(true);
+    expect(glow[0]!.alpha).toBeCloseTo(0.55);
+    hud.update(state(1500));
+    expect(glow[0]!.visible).toBe(false);
+    expect(glow[0]!.alpha).toBe(0);
+  });
+
+  it("shows one pip per Nine Lives charge under the hero bar", () => {
+    const scene = fakeScene();
+    const hud = createDefenseTopHud(
+      asScene(scene),
+      defenseTopHudLayout(540, 0, 126),
+    );
+    const pips = scene
+      .made("rectangle")
+      .filter((r) => r.args[2] === 14 && r.args[3] === 6) as FakeGameObject[];
+    expect(pips).toHaveLength(8);
+    expect(pips.every((p) => p.visible === false)).toBe(true);
+    hud.update({
+      title: "Night 6",
+      subtitle: "Campaign",
+      livingEnemies: 3,
+      wallHp: 100,
+      wallHpMax: 100,
+      playerHp: 1,
+      playerHpMax: 100,
+      heroTag: "",
+      spawned: 1,
+      slain: 0,
+      spawnTotal: 4,
+      nineLives: { armed: true, charges: 5, max: 8 },
+    });
+    expect(pips.filter((p) => p.visible)).toHaveLength(8);
+    // Charges left are gold; spent ones stay as dim sockets.
+    expect(pips[4]!.last("setFillStyle")).toEqual([0xe8c46a, 1]);
+    expect(pips[5]!.last("setFillStyle")).toEqual([0x4a3f35, 1]);
+    hud.update({
+      title: "Night 6",
+      subtitle: "Campaign",
+      livingEnemies: 3,
+      wallHp: 100,
+      wallHpMax: 100,
+      playerHp: 90,
+      playerHpMax: 100,
+      heroTag: "",
+      spawned: 1,
+      slain: 0,
+      spawnTotal: 4,
+    });
+    expect(pips.filter((p) => p.visible)).toHaveLength(0);
   });
 });

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   applyDamage,
   enemyHit,
@@ -26,6 +26,10 @@ import {
 } from "../combat/rules/talentHooks";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 import {
+  drainTalentHudEvents,
+  holdTheLineRing,
+  nineLivesState,
+  talentBuffViews,
   crushingBlowKnockbackMul,
   lifestealMultiplier,
   meleeHitMultiplier,
@@ -53,6 +57,10 @@ function install(patch: Partial<TalentAbilities>): void {
 
 const always = () => 0.99;
 const never = () => 1;
+
+// The shared vitest project runs every file in one module graph, so leave no
+// armed talent behind for the next file's damage maths.
+afterEach(() => resetTalentCombat());
 
 beforeEach(() => {
   resetTalentCombat();
@@ -645,5 +653,111 @@ describe("kairos' due", () => {
     });
     noteTalentWeaponHitTalent("e1");
     expect(calls).toEqual([["e1", 500, 35, 200]]);
+  });
+});
+
+describe("hud state", () => {
+  it("reports live buffs with stacks, counters and the seconds left", () => {
+    install({
+      armourStacks: { armourPerRank: 3, maxStacks: 3, ms: 5000 },
+      gritStacks: { perStack: 1, maxStacks: 4, holdMs: 6000 },
+      holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 2 },
+      thunderousRebuke: {
+        hits: 5,
+        weaponDamagePct: 200,
+        maxHpPct: 15,
+        knockbackWu: 70,
+        radiusWu: 140,
+      },
+    });
+    setTalentPlayer(makePlayer(100, 100));
+    noteTalentMovement(1000, false);
+    noteTalentMovement(1600, false);
+    noteTalentPlayerHitTaken();
+    const byId = new Map(talentBuffViews().map((v) => [v.id, v]));
+    expect(byId.get("armourStacks")?.stacks).toBe(1);
+    expect(byId.get("armourStacks")?.stacksMax).toBe(3);
+    expect(byId.get("armourStacks")?.remainingMs).toBe(5000);
+    expect(byId.get("grit")?.stacks).toBe(1);
+    expect(byId.get("grit")?.remainingMs).toBe(6000);
+    expect(byId.get("holdTheLine")?.stacks).toBe(1);
+    expect(byId.get("thunderousRebuke")?.counter).toEqual({
+      current: 1,
+      max: 5,
+    });
+  });
+
+  it("drops a lapsed buff instead of showing a zero-second entry", () => {
+    install({
+      armourStacks: { armourPerRank: 3, maxStacks: 3, ms: 1000 },
+      gritStacks: { perStack: 1, maxStacks: 4, holdMs: 600 },
+    });
+    setTalentPlayer(makePlayer(100, 100));
+    noteTalentMovement(1000, false);
+    noteTalentPlayerHitTaken();
+    expect(talentBuffViews().map((v) => v.id)).toEqual([
+      "armourStacks",
+      "grit",
+    ]);
+    noteTalentMovement(2000, false);
+    expect(talentBuffViews()).toEqual([]);
+  });
+
+  it("reports the Nine Lives buffer for the pips", () => {
+    install({ nineLives: { hits: 8 } });
+    expect(nineLivesState()).toEqual({ armed: false, charges: 0, max: 8 });
+    setTalentPlayer(makePlayer(1, 100));
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(nineLivesState()).toEqual({ armed: true, charges: 8, max: 8 });
+    expect(talentNineLivesAbsorb(5)).toBe(true);
+    expect(nineLivesState()?.charges).toBe(7);
+  });
+
+  it("fills the planted ring by step and drains it while moving", () => {
+    install({ holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 2 } });
+    setTalentPlayer(makePlayer(100, 100));
+    // The first call starts the clock (stillSince was unset); the second is
+    // the first frame that can be planted for zero time.
+    noteTalentMovement(1000, false);
+    noteTalentMovement(1000, false);
+    expect(holdTheLineRing()).toBe(0);
+    noteTalentMovement(1250, false);
+    expect(holdTheLineRing()).toBeCloseTo(0.25, 6);
+    noteTalentMovement(1500, false);
+    expect(holdTheLineRing()).toBeCloseTo(0.5, 6);
+    noteTalentMovement(1625, true);
+    expect(holdTheLineRing()).toBeCloseTo(0.25, 6);
+  });
+
+  it("queues the callouts the HUD shows", () => {
+    install({
+      windHeals: [{ hpPct: 50, healPct: 20, ms: 1000 }],
+      critIgnore: { chancePct: 100 },
+      nineLives: { hits: 8 },
+      thunderousRebuke: {
+        hits: 5,
+        weaponDamagePct: 200,
+        maxHpPct: 15,
+        knockbackWu: 70,
+        radiusWu: 140,
+      },
+    });
+    setTalentPlayer(makePlayer(40, 100));
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(drainTalentHudEvents()).toEqual([
+      { kind: "wind", label: "Sixth Wind", healPct: 20 },
+    ]);
+    expect(talentIgnoreEnemyCrit()).toBe(true);
+    expect(drainTalentHudEvents()).toEqual([{ kind: "critTurned" }]);
+    expect(talentNineLivesSave()).toBe(true);
+    expect(drainTalentHudEvents()).toEqual([{ kind: "saved" }]);
+    // Spending a charge is a pip going dark, not another full-screen beat.
+    expect(talentNineLivesAbsorb(5)).toBe(true);
+    expect(drainTalentHudEvents()).toEqual([]);
+    for (let i = 0; i < 5; i++) noteTalentPlayerHitTaken();
+    expect(drainTalentHudEvents()).toContainEqual({ kind: "rebuke" });
+    expect(drainTalentHudEvents()).toEqual([]);
   });
 });
