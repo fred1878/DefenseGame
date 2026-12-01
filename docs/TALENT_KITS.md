@@ -510,17 +510,109 @@ all.
   player's next hit, not for the DoT's.
 
 
-## Survivor and Defender — after Bone Choir
+## Survivor — the tank wage (draft for review)
 
-Sketches only; each already has the stat skeleton in `talents.json`.
+**Draft, nothing shipped.** No value here has been agreed and neither
+`talents.json` nor the engine has changed. The section exists so the tree can
+be reviewed as a design before it costs a data version or a migration.
 
-- **Survivor** — the tank wage. Flat reduction already stacks (Grit, Shieldwall,
-  capstones). The kit adds the thing the reduction is paid for: Cheat Death
-  becomes the shared refuse-death guard, and Hold the Line converts standing
-  ground into damage reduction that decays when the player retreats.
-- **Defender** — holds the ten old Marksman nodes for now, so a ranged build
-  has somewhere to spend. Its own kit replaces them; its six pacts are already
-  drawn and gated against the parked nodes.
+**Proposed identity:** flat damage reduction is Survivor's currency, and the
+kit pays it out for standing ground and absorbing hits rather than for damage
+dealt. The tree has no crit, no spell power and no allies; it wins by not dying
+while the night runs out. Blade pays for aggression, Kairos for tempo, Bone
+Choir for bodies, Wager for risk — Survivor pays a wage for endurance.
+
+**Proposed shape: behaviour-only, no data migration.** Unlike Destruction and
+Bone Choir, this pass keeps all 18 ids, names, stations, rank counts (18 nodes /
+32 ranks) and chains exactly as shipped, and only adds `abilities` to nodes
+that currently hold stats alone. `TALENTS.md`'s Survivor table gains the kit
+text in the same change once the numbers are approved; until then it stays as
+written.
+
+### What the nodes would do
+
+| Station | Node | Ranks | Now | Kit added |
+|---------|------|-------|-----|-----------|
+| I | **Thick Hide** | 3 | +3 armour | None — the tree's baseline stat line |
+| I | **Endure** | 2 | +8 max HP | None |
+| I | **Second Wind** | 1 | +1 flat reduction | None |
+| II | **Grit** | 3 | +1 flat reduction | **Stake:** each hit taken within 2 s adds +0.6 flat reduction at rank 3 (0.2 per rank), to +3 stacks; stacks fall away 4 s after the last hit taken |
+| II | **Iron Stomach** | 2 | +1% lifesteal | None |
+| II | **Steady** | 2 | +4% move speed | None |
+| II | **Tough** | 1 | +6 max HP | None |
+| III | **Last Stand** | 1 | +6% damage | **Cornered:** below 35% HP, another +10% damage and +1 flat reduction (pick-one against Unbowed) |
+| III | **Unbowed** | 1 | +2 flat reduction | **Falling scale:** flat reduction rises by up to +3 as health falls from 50% to 0 (pick-one against Last Stand) |
+| III | **Bulwark Stance** | 2 | +4 armour | None |
+| IV | **Regrowth** | 2 | +6 max HP | None |
+| IV | **Shieldwall** | 2 | +1 flat reduction | **Planted:** while Hold the Line is at full ramp, a melee hit that lands on you deals 15% less |
+| IV | **Survivor's Instinct** | 2 | +4% move speed | None |
+| IV | **Stubborn** | 1 | +8 armour | None |
+| IV | **Iron Grit** | 2 | +1% lifesteal, +2 armour | None |
+| V | **Cheat Death** | 1 | +8 max HP, +2 flat reduction | **The guard:** the first lethal blow of the night leaves 1 HP and wards 1 s — the shared refuse-death charge, one a night with Kairos' Second Chance and Rewind (pick-one against Undying Will) |
+| V | **Undying Will** | 1 | +6 armour, +1 flat reduction | None — the stat side of the pick-one, and the one that keeps working after the guard is spent |
+| V | **Hold the Line** | 3 | +3 armour, +4 max HP | **Planted ground:** +1 flat reduction per 0.5 s standing still, +1 per rank (max +3 at rank 3); one step of it decays every 0.25 s once you move |
+
+Chains and pick-one pairs stay exactly as shipped: Last Stand / Unbowed at III,
+Cheat Death / Undying Will at V. Stations still hold I 3, II 4, III 3, IV 5, V 3.
+
+Attunement stays as written: I +4 armour, II +10 max HP, III +1 flat reduction.
+
+Design notes on the shape:
+
+- **Stats-only nodes are deliberate.** Twelve of the eighteen nodes keep their
+  shipped stat lines; Survivor's problem is not a lack of behaviours but that
+  the behaviours it has are invisible. Three of its stat lines (Grit,
+  Unbowed, Hold the Line) already pay the same currency, so the kit attaches
+  to those rather than inventing a second economy.
+- **Nothing here needs a new damage type, entity or HUD slot.** The guard
+  reuses Kairos' refusal charge, the scaling reads at the flat-reduction site,
+  and the planted ramp is the only per-frame state.
+
+### New engine surfaces (three, one reused)
+
+- **`refuseDeath` — reused, not new.** Cheat Death becomes a data author of the
+  ability Kairos' Second Chance already uses: `talentCombat.refuseLethal()`
+  spends the one `refusalUsed` charge a night and `deathRefused()` applies the
+  ward. Learning both trees therefore still refuses **one** lethal blow.
+- **`holdTheLine`** (new ability): `{ stepMs, maxSteps, decayMs }`. The scene
+  already tracks how long the player has stood still for Kairos' Still Field
+  and for the spell bar's stillness ramp; this reads the same clock and feeds
+  `flatReductionMult()`, so Hold the Line, Still Field and Ironclad all arrive
+  at the one subtraction that lands after armour.
+- **`lowHpReduction`** (new ability): `{ maxBonus, fromHpPct }`, added to the
+  flat-reduction sum as health falls — Unbowed's scaling, and Last Stand's
+  fixed +1 while cornered.
+- **`gritStacks`** (new ability): `{ perStack, maxStacks, windowMs, holdMs }`,
+  fed by the existing hit-taken path that already reports refused hits and
+  De-sync dodges.
+
+### Sim and pacts
+
+`power.ts` already prices flat reduction and already reads
+`power.abilities.refuseDeath`, so the guard needs no new pricing. The other two
+need assumptions the model does not have today: planted uptime for Hold the
+Line (a default of 50% of a fight) and a health curve for the low-HP scaling
+(the model prices the player at full health). Both should be profile fields so
+a tank profile can be measured honestly rather than guessed.
+
+Pacts are untouched: Survivor's six pairings already exist and are gated
+against ids that this draft does not move.
+
+### Questions before implementation
+
+| Question | Why it matters |
+|----------|----------------|
+| Does Cheat Death share the single refusal charge with Kairos' Second Chance and Rewind? | The code path already shares it; making Survivor's guard separate would need a second charge and could hand a build two refusals a night |
+| Is 1 HP + 1 s ward the right guard, when Second Chance is 1 HP + 0.8 s and Rewind is 15 HP + 1 s? | Survivor is the "should not die" tree, so its guard may deserve the longer ward, but a free 15 HP is Kairos' capstone identity |
+| Is standing still being paid twice, with Hold the Line and Kairos' Still Field both rewarding it? | A build that crosses both trees would be rewarded twice for one play pattern — the same worry the Kairos open questions raise |
+| Should Unbowed's falling scale stack with Undying Will's flat +1? | If it does, the pick-one's "safe" side plus the scaling side becomes the strictly better build |
+| Does Regrowth need a behaviour (out-of-combat regeneration) or is the stat enough? | The tree currently has no sustain outside lifesteal, and a tank tree with no recovery between waves may play worse than it measures |
+
+## Defender — after Survivor
+
+Holds the ten old Marksman nodes for now, so a ranged build has somewhere to
+spend. Its own kit replaces them; its six pacts are already drawn and gated
+against the parked nodes. No design drafted yet.
 
 ## Open questions for the kit pass
 
