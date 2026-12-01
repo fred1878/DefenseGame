@@ -979,8 +979,10 @@ measured curve is non-monotone (75 / 90 / 63 / 59 / 69 / 68 / 70 / 79%), and no
 smooth term in count, HP or damage follows it, so the price carries the level of
 the swap and the next `mode=fights` run has to settle the shape. The `/gold`
 line is the part that improved: the straight sum read 3.0–4.7 across nights
-5–12 with nights 10–12 cheapest; with the concentration charged it reads
-2.55–5.06 and 10–12 are still the cheap end — where the replay found the wins.
+5–12 and its bottom two were nights 7 and 12 (3.03, 3.05) against a measured
+63% and 79%; charged for concentration it reads 2.55–5.06 and its bottom three
+are 10–12 (2.88, 2.90, 2.55), the end of the ladder that measures easiest
+(70% and 79% at nights 11–12). Night 7 still reads mid (3.54) at 63%.
 
 What this did not do: change any `challengeRating` in `enemies.json`, or a
 night's counts or reward. The Δ column still answers "which tier-2 rows are
