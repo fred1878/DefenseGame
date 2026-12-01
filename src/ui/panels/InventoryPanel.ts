@@ -56,6 +56,15 @@ const SLOT_POS: Record<EquipSlot, { x: number; y: number }> = {
 const BAG_TILE = 64;
 const BAG_PITCH = 74;
 const BAG_TOP = 610;
+const BAG_COLS = 7;
+/** Grid bottom: the last bag row, so the detail card can grow up to it. */
+const BAG_BOTTOM =
+  BAG_TOP +
+  (Math.ceil(BAG_TILES_PER_PAGE / BAG_COLS) - 1) * BAG_PITCH +
+  BAG_TILE;
+/** Detail card: 16 px under the bag grid, down to the action bar. */
+const DETAIL_TOP = BAG_BOTTOM + 16;
+const DETAIL_BOTTOM = 1108;
 const STAT_ROWS = 8;
 
 /** One equipment slot cell, with the `i` badge's item info. */
@@ -221,8 +230,8 @@ export class InventoryPanel {
       this.dispatch({ type: "page", delta }),
     );
     for (let i = 0; i < BAG_TILES_PER_PAGE; i++) {
-      const x = 16 + (i % 7) * BAG_PITCH;
-      const y = BAG_TOP + Math.floor(i / 7) * BAG_PITCH;
+      const x = 16 + (i % BAG_COLS) * BAG_PITCH;
+      const y = BAG_TOP + Math.floor(i / BAG_COLS) * BAG_PITCH;
       const cell: BagCell = {
         key: null,
         tile: kit.tile(x, y, BAG_TILE, () => this.onTile(cell.key), {
@@ -238,10 +247,10 @@ export class InventoryPanel {
     // The card grows up to just under the bag grid when an item needs room.
     this.detail = createDetailBox(
       kit,
-      836,
-      1108,
+      DETAIL_TOP,
+      DETAIL_BOTTOM,
       (view) => this.itemInfo.open(view),
-      756,
+      BAG_BOTTOM + 8,
     );
     this.actionBar = createActionBar(kit, 1120, 48, (id) => this.onAction(id));
     this.footnote = kit.text(270, 1184, "", {

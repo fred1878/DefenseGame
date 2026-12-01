@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fitCompareRows, fitDetailLines, planCard } from "./gearPanelDetail";
 
-// Detail-box geometry of the two panels, lines start 90 px under the card top.
-const BAG = { baseTop: 836, minTop: 756, bottom: 1108, header: 90 };
-const SHOP = { baseTop: 742, minTop: 680, bottom: 1086, header: 90 };
+// Detail-box geometry of the two panels: lines start 90 px under the card top,
+// and each card may grow up to its panel's last row of content.
+const BAG = { baseTop: 838, minTop: 830, bottom: 1108, header: 90 };
+const SHOP = { baseTop: 742, minTop: 738, bottom: 1086, header: 90 };
 
 describe("detail line fit", () => {
   it("keeps the roomy pitch for a short roll", () => {
@@ -25,18 +26,19 @@ describe("detail line fit", () => {
 });
 
 describe("card plan", () => {
-  it("grows the shop card and keeps every compare row", () => {
-    // A nine-line epic reads as six lines once its built-in stats are one row;
-    // eight compare rows still cannot fit where the card starts, so it grows.
+  it("grows the shop card as far as its stock grid allows", () => {
+    // A nine-line epic reads as six lines once its built-in stats are one row.
+    // The card grows up to the locked placeholder row and keeps the whole roll
+    // with five of the eight compare rows.
     const plan = planCard({
       ...SHOP,
       lineCount: 6,
       rowCount: 8,
       hasTable: true,
     });
-    expect(plan.rows).toBe(8);
-    expect(plan.top).toBe(680);
-    expect(plan.lines.shown).toBe(4);
+    expect(plan.top).toBe(738);
+    expect(plan.rows).toBe(5);
+    expect(plan.lines).toEqual({ pitch: 16, shown: 6 });
   });
 
   it("keeps the short card top when the whole roll and table fit", () => {
@@ -53,16 +55,16 @@ describe("card plan", () => {
     });
   });
 
-  it("grows the bag card and only gives rows up at the line floor", () => {
+  it("grows the bag card to the grid and gives rows up at the line floor", () => {
     const plan = planCard({
       ...BAG,
       lineCount: 6,
       rowCount: 8,
       hasTable: true,
     });
-    expect(plan.top).toBe(756);
-    expect(plan.rows).toBe(5);
-    expect(plan.lines).toEqual({ pitch: 16, shown: 6 });
+    expect(plan.top).toBe(830);
+    expect(plan.rows).toBe(2);
+    expect(plan.lines).toEqual({ pitch: 16, shown: 4 });
   });
 
   it("has no table for an item the shop does not compare", () => {

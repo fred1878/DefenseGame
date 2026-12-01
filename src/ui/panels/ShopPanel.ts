@@ -15,6 +15,7 @@ import {
   type Tap,
 } from "../gearPanel/dgPanelKit";
 import {
+  CARD_H,
   createActionBar,
   createCard,
   createDetailBox,
@@ -59,6 +60,8 @@ import {
 
 const GRID_TOP = 242;
 const ROW_PITCH = 78;
+/** "More stock soon" label, then the two locked placeholder cards under it. */
+const SOON_TOP = GRID_TOP + 5 * ROW_PITCH + 28;
 const COLS_X = [16, 278] as const;
 const DETAIL_TOP = 742;
 const DETAIL_BOTTOM = 1086;
@@ -216,14 +219,14 @@ export class ShopPanel {
         ),
       );
     }
-    // The card grows up to just under the "more stock soon" line when an item
-    // needs room for its whole roll and compare table.
+    // The card grows up to just under the locked placeholder row; anything
+    // above that is the stock grid's.
     this.detail = createDetailBox(
       kit,
       DETAIL_TOP,
       DETAIL_BOTTOM,
       (view) => this.itemInfo.open(view),
-      680,
+      SOON_TOP + CARD_H + 8,
     );
     this.actionBar = createActionBar(kit, ACTION_Y, 50, (id) =>
       this.onAction(id),
