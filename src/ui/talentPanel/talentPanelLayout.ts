@@ -19,7 +19,8 @@ export const TALENT_LAYOUT = {
   /** One flat board, five stations. */
   boardY: 172,
   boardPad: 12,
-  stationPitch: 92,
+  /** Room for a row's name plus the lit band's edge between two orb rows. */
+  stationPitch: 95,
   orbR: 30,
   /** Left gutter for the station numerals, so no orb can cover them. */
   stationGutter: 30,

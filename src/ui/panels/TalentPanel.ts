@@ -85,6 +85,10 @@ type TalentTapRect = {
 
 const DISABLED_ALPHA = 0.4;
 const REGISTRY_TREE = "talentTreeId";
+/** Name top below its orb: close enough that icon, rank and name read as one. */
+const NODE_LABEL_DY = 11;
+/** The box one 11 px name line fills from that top. */
+const NODE_LABEL_H = 12;
 
 /** A tree opens on its station-1 node, or its first node when it has no gate. */
 function firstNodeId(tree: TalentTreeDef): string {
@@ -748,17 +752,22 @@ export class TalentPanel {
     const bandX = L.pad + 6;
     const bandW = GAME.width - 2 * bandX;
     const bandTop = centersY[0]! - L.orbR - 14;
-    const bandBottom = centersY[lastOpen]! + L.orbR + 14;
+    // No outline: the fill is the divider, and it ends halfway between the last
+    // open row's names and the next row's orbs, so a pitch change can never tuck
+    // it under an orb. A fully open board has no next row to divide, so the fill
+    // stops inside the frame rather than under its bottom border.
+    const rowY = centersY[lastOpen]!;
+    const namesBottom = rowY + L.orbR + NODE_LABEL_DY + NODE_LABEL_H;
+    const nextOrbTop = rowY + L.stationPitch - L.orbR;
+    const bandBottom = Math.min(
+      Math.round((namesBottom + nextOrbTop) / 2),
+      this.boardBottom + 4,
+    );
     const bandH = bandBottom - bandTop;
     const band = this.scene.add.graphics();
     band
       .fillStyle(DG.goldBright, 0.055)
-      .fillRoundedRect(bandX, bandTop, bandW, bandH, 12)
-      .lineStyle(1, DG.gold, 0.22)
-      .strokeRoundedRect(bandX, bandTop, bandW, bandH, 12)
-      // The leading edge: the station the next vigils open.
-      .fillStyle(DG.gold, 0.45)
-      .fillRect(bandX + 10, bandBottom - 3, bandW - 20, 2);
+      .fillRoundedRect(bandX, bandTop, bandW, bandH, 12);
     this.add(this.boardLayer, band);
   }
 
@@ -908,7 +917,7 @@ export class TalentPanel {
     const label = this.layerText(
       this.boardLayer,
       slot.x,
-      slot.y + L.orbR + 16,
+      slot.y + L.orbR + NODE_LABEL_DY,
       node.name,
       11,
       nodeLabelColor(state),
