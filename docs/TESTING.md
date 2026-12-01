@@ -147,6 +147,8 @@ Locally mirror CI: `npm run test:e2e:ci` (Chromium only, same filter as Actions)
 
 **Parallel by default:** `fullyParallel: true` everywhere (specs that share one booted page use `test.describe.configure({ mode: "serial" })`). Workers: `E2E_WORKERS` when set; otherwise **3** in CI (`CI` set) and **one per core** locally (`os.availableParallelism()`). CI splits the suite into **3 shards** (`e2e (shard n/3)` jobs, 3 workers each); the `e2e` job is the single pass/fail status. For timing-sensitive `@manual` probes such as `fps.spec.ts`, run with `E2E_WORKERS=1`.
 
+**Silent by default:** Chromium launches with `--mute-audio`, so a run never plays the game's SFX on the host machine. Set `E2E_SOUND=1` only for a spec that has to hear audio (none does today).
+
 **Benchmark (Nov 2026, Chromium, 66 gated tests, `CI=1`, fresh `build:e2e`).** Times are the Playwright step only; each CI job also spends about 1 min on checkout, `npm ci` and browser install.
 
 Local box (8 cores, shared with other agents, so expect some noise):
