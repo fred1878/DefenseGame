@@ -291,14 +291,17 @@ is the busiest tree in the game and the one that most needs a feel pass.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3 and full), each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 8 s *(needs Adaptive Armor 3/3)* |
-| II | **Grit** 3: a hit taken adds +0.5 damage reduction per rank, to 4 stacks, gone 4 s after the last hit · **Iron Stomach** 2: +10% healing received from every source · **Steady** 2: +5% move speed · **Tough** 1: +6% max HP · **Third Wind** 1: at 20% HP, heal 25% over 10 s *(needs Second Wind)* |
-| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +1 reduction · **Unbowed** 1: +2 damage reduction, rising to +5 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +7 armour while the melee weapon deals slashing damage · **Fourth Wind** 1: at 30% HP, heal 30% over 12 s *(needs Third Wind)* |
-| IV | **Stubborn** 1: 25% chance to ignore an enemy crit · **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 14 s *(needs Fourth Wind)* |
-| V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage, knocking enemies back 100 WU · **Undying Will** 1: +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* — pick one · **Hold the Line** 3: +3 armour, +4 max HP; +1 reduction per 0.5 s planted (to +3), one step decaying every 0.25 s you move · **Sixth Wind** 1: at 50% HP, heal 40% over 16 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken *(needs Sixth Wind)* |
+| I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3 and full), each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
+| II | **Grit** 3: a hit taken adds +0.75 damage reduction per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapses 6 s after the hit that banked it · **Iron Stomach** 2: +10% healing received from every source · **Steady** 2: +5% move speed · **Tough** 1: +6% max HP · **Third Wind** 1: at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
+| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +1 reduction · **Unbowed** 1: +2 damage reduction, rising to +5 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +7 armour while the melee weapon deals slashing damage · **Stubborn** 1: 25% chance to ignore an enemy crit · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
+| IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
+| V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage plus 15% of max HP in a 140 WU radius, knocking enemies back 70 WU · **Undying Will** 1: +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* — pick one · **Hold the Line** 3: +3 armour, +4 max HP; +1 reduction per 0.5 s planted (to +3), one step decaying every 0.25 s you move · **Sixth Wind** 1: at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken; any hit that would deal damage spends one, with no size floor *(needs Sixth Wind)* |
 
 The five winds are one chain and stack: each fires once a night when its own
-threshold is crossed, and all of them can heal at the same time. Nine Lives is
+threshold is crossed, and their heals overlap. Each pays 5% of max HP a second
+for four to eight seconds; a burst that crosses several thresholds starts them
+1.2 s apart instead of all at once, so the cascade is readable rather than a
+single frame of full health. Nine Lives is
 not a refusal — it does not spend the one charge Kairos' Second Chance and
 Rewind share, so a ward that saves the player leaves its eight hits untouched
 until the guard ends.

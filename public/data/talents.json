@@ -2357,7 +2357,7 @@
                 "kind": "windHeal",
                 "hpPct": 10,
                 "healPct": 20,
-                "ms": 8000
+                "ms": 4000
               }
             ]
           },
@@ -2443,9 +2443,9 @@
             "abilities": [
               {
                 "kind": "gritStacks",
-                "perStack": 0.5,
+                "perStack": 0.75,
                 "maxStacks": 4,
-                "holdMs": 4000
+                "holdMs": 6000
               }
             ]
           }
@@ -2463,7 +2463,7 @@
                 "kind": "windHeal",
                 "hpPct": 20,
                 "healPct": 25,
-                "ms": 10000
+                "ms": 5000
               }
             ]
           },
@@ -2541,30 +2541,6 @@
         },
         {
           "station": 3,
-          "id": "fourth_wind",
-          "name": "Fourth Wind",
-          "icon": "wind",
-          "maxRank": 1,
-          "description": "You will not fall while there is more to give.",
-          "perRank": {
-            "abilities": [
-              {
-                "kind": "windHeal",
-                "hpPct": 30,
-                "healPct": 30,
-                "ms": 12000
-              }
-            ]
-          },
-          "requires": [
-            {
-              "node": "third_wind",
-              "minRank": 1
-            }
-          ]
-        },
-        {
-          "station": 4,
           "id": "stubborn",
           "name": "Stubborn",
           "icon": "target",
@@ -2578,6 +2554,30 @@
               }
             ]
           }
+        },
+        {
+          "station": 3,
+          "id": "fourth_wind",
+          "name": "Fourth Wind",
+          "icon": "wind",
+          "maxRank": 1,
+          "description": "You will not fall while there is more to give.",
+          "perRank": {
+            "abilities": [
+              {
+                "kind": "windHeal",
+                "hpPct": 30,
+                "healPct": 30,
+                "ms": 6000
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "third_wind",
+              "minRank": 1
+            }
+          ]
         },
         {
           "station": 4,
@@ -2685,7 +2685,7 @@
                 "kind": "windHeal",
                 "hpPct": 40,
                 "healPct": 35,
-                "ms": 14000
+                "ms": 7000
               }
             ]
           },
@@ -2709,8 +2709,9 @@
                 "kind": "thunderousRebuke",
                 "hits": 5,
                 "weaponDamagePct": 200,
-                "knockbackWu": 100,
-                "radiusWu": 150
+                "maxHpPct": 15,
+                "knockbackWu": 70,
+                "radiusWu": 140
               }
             ]
           },
@@ -2782,7 +2783,7 @@
                 "kind": "windHeal",
                 "hpPct": 50,
                 "healPct": 40,
-                "ms": 16000
+                "ms": 8000
               }
             ]
           },

@@ -120,6 +120,7 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "weaponDamagePct",
   "knockbackWu",
   "maxBonusPct",
+  "maxHpPct",
   "armour",
   "armourPerRank",
   "durationMs",
@@ -419,6 +420,7 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         kind,
         hits: whole("hits"),
         weaponDamagePct: n("weaponDamagePct"),
+        maxHpPct: n("maxHpPct"),
         knockbackWu: n("knockbackWu"),
         radiusWu: n("radiusWu"),
       };

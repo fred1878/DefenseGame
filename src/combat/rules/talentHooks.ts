@@ -75,8 +75,8 @@ export type TalentHooks = {
   meleeDamageMult: () => number;
   /** Whether an enemy crit is ignored outright (Stubborn). */
   ignoreEnemyCrit: () => boolean;
-  /** A hit is ignored while Nine Lives has charges. */
-  nineLivesAbsorb: () => boolean;
+  /** A hit that would deal `dealt` damage is ignored while charges remain. */
+  nineLivesAbsorb: (dealt: number) => boolean;
   /** A lethal hit is survived once and arms Nine Lives. */
   nineLivesSave: () => boolean;
   /** A hit taken landed; Grit banks a stack. */
@@ -276,8 +276,8 @@ export function talentIgnoreEnemyCrit(): boolean {
 }
 
 /** Whether Nine Lives ignores this hit. */
-export function talentNineLivesAbsorb(): boolean {
-  return hooks.nineLivesAbsorb();
+export function talentNineLivesAbsorb(dealt: number): boolean {
+  return hooks.nineLivesAbsorb(dealt);
 }
 
 /** Whether a lethal hit is survived by Nine Lives arming. */

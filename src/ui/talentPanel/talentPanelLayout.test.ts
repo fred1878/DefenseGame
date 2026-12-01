@@ -76,7 +76,7 @@ describe("talent board layout", () => {
     }
   });
 
-  it("keeps Survivor's six-node IV and five-node V clear of each other", () => {
+  it("keeps Survivor's rows five orbs wide at most and clear of each other", () => {
     const cat = getTalentCatalog();
     const lay = layoutTalentBoard(cat, 540, 1200);
     const survivor = cat.trees.find((t) => t.id === "survivor")!;
@@ -87,9 +87,8 @@ describe("talent board layout", () => {
     );
     const countAt = (station: number) =>
       survivor.nodes.filter((n) => n.station === station).length;
-    expect(countAt(4)).toBe(6);
-    expect(countAt(5)).toBe(5);
-    for (const station of [4, 5]) {
+    for (const station of [1, 2, 3, 4, 5]) {
+      expect(countAt(station)).toBeLessThanOrEqual(5);
       const row = lay.nodes
         .filter((n) => n.station === station && ids.has(n.id))
         .map((n) => n.x)
@@ -109,6 +108,10 @@ describe("talent board layout", () => {
     for (const tree of cat.trees.filter((t) => t.nodes.length > 0)) {
       const ids = new Set(tree.nodes.map((n) => n.id));
       for (const station of new Set(tree.nodes.map((n) => n.station))) {
+        // Five orbs is the widest row the board is designed for.
+        expect(
+          tree.nodes.filter((n) => n.station === station).length,
+        ).toBeLessThanOrEqual(5);
         const row = lay.nodes
           .filter((n) => n.station === station && ids.has(n.id))
           .map((n) => n.x)

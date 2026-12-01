@@ -139,7 +139,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "critIgnore":
       return `${round1(ability.chancePct)}% chance to ignore an enemy crit`;
     case "thunderousRebuke":
-      return `Every ${ability.hits} hits taken: a lightning shockwave for ${round1(ability.weaponDamagePct)}% weapon damage, knocking back ${round1(ability.knockbackWu)} WU`;
+      return `Every ${ability.hits} hits taken: a lightning shockwave for ${round1(ability.weaponDamagePct)}% weapon damage plus ${round1(ability.maxHpPct)}% of max HP, knocking back ${round1(ability.knockbackWu)} WU`;
     case "lowHpMeleeDamage":
       return `+${round1(ability.maxBonusPct)}% melee damage, rising from ${round1(ability.fromHpPct)}% HP to 0`;
     case "nineLives":

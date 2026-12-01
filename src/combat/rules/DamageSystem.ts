@@ -308,7 +308,7 @@ function guardPlayerHit(
   }
   if (talentPlayerWarding()) return true;
   // Nine Lives: an armed charge ignores the hit outright.
-  if (talentNineLivesAbsorb()) return true;
+  if (talentNineLivesAbsorb(dealt)) return true;
   // Snake Eyes: an enemy crit is rolled against the player's own crit chance.
   if (talentNegatePlayerHit(critChancePct, incomingCrit)) return true;
   if (dealt < target.hp) return false;

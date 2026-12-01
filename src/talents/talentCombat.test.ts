@@ -280,11 +280,14 @@ describe("survivor kit", () => {
   });
 
   it("banks Grit to four stacks and no further", () => {
-    install({ gritStacks: { perStack: 0.5, maxStacks: 4, holdMs: 4000 } });
+    install({ gritStacks: { perStack: 0.75, maxStacks: 4, holdMs: 6000 } });
     noteTalentMovement(1000, false);
     for (let i = 0; i < 6; i++) noteTalentPlayerHitTaken();
-    expect(talentFlatReductionBonus()).toBe(2);
-    noteTalentMovement(6000, false);
+    expect(talentFlatReductionBonus()).toBe(3);
+    // Six seconds keeps the stacks through a slow hitter's cadence.
+    noteTalentMovement(6500, false);
+    expect(talentFlatReductionBonus()).toBe(3);
+    noteTalentMovement(7500, false);
     expect(talentFlatReductionBonus()).toBe(0);
   });
 
@@ -408,8 +411,36 @@ describe("nine lives", () => {
     noteTalentMovement(1000, false);
     talentNightTick(1000);
     expect(talentNineLivesSave()).toBe(true);
-    for (let i = 0; i < 8; i++) expect(talentNineLivesAbsorb()).toBe(true);
-    expect(talentNineLivesAbsorb()).toBe(false);
+    for (let i = 0; i < 8; i++) {
+      expect(talentNineLivesAbsorb(20)).toBe(true);
+    }
+    expect(talentNineLivesAbsorb(20)).toBe(false);
+  });
+
+  it("spends a charge for any hit that would deal damage", () => {
+    install({ nineLives: { hits: 8 } });
+    const player = makePlayer(1, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    // One damage is enough: there is no size floor.
+    for (let i = 0; i < 8; i++) {
+      expect(talentNineLivesAbsorb(1)).toBe(true);
+    }
+    expect(talentNineLivesAbsorb(1)).toBe(false);
+  });
+
+  it("leaves sub-1 chip damage to land without spending a charge", () => {
+    install({ nineLives: { hits: 8 } });
+    const player = makePlayer(1, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(talentNineLivesAbsorb(0.5)).toBe(false);
+    for (let i = 0; i < 8; i++) {
+      expect(talentNineLivesAbsorb(20)).toBe(true);
+    }
+    expect(talentNineLivesAbsorb(20)).toBe(false);
   });
 
   it("arms at 1 HP without spending the save", () => {
@@ -418,7 +449,7 @@ describe("nine lives", () => {
     setTalentPlayer(player);
     noteTalentMovement(1000, false);
     talentNightTick(1000);
-    expect(talentNineLivesAbsorb()).toBe(true);
+    expect(talentNineLivesAbsorb(20)).toBe(true);
     expect(talentNineLivesSave()).toBe(false);
   });
 });
@@ -429,20 +460,21 @@ describe("thunderous rebuke", () => {
       thunderousRebuke: {
         hits: 5,
         weaponDamagePct: 200,
-        knockbackWu: 100,
-        radiusWu: 150,
+        maxHpPct: 15,
+        knockbackWu: 70,
+        radiusWu: 140,
       },
     });
-    const shouts: Array<[number, number, number]> = [];
+    const shouts: Array<[number, number, number, number]> = [];
     installSceneHooks({
-      rebuke: (pct, knockbackWu, radiusWu) =>
-        shouts.push([pct, knockbackWu, radiusWu]),
+      rebuke: (pct, maxHpPct, knockbackWu, radiusWu) =>
+        shouts.push([pct, maxHpPct, knockbackWu, radiusWu]),
     });
     noteTalentMovement(1000, false);
     for (let i = 0; i < 4; i++) noteTalentPlayerHitTaken();
     expect(shouts).toEqual([]);
     noteTalentPlayerHitTaken();
-    expect(shouts).toEqual([[200, 100, 150]]);
+    expect(shouts).toEqual([[200, 15, 70, 140]]);
   });
 });
 
@@ -528,6 +560,7 @@ function installSceneHooks(
     coinFlip?: (heads: boolean, jackpotGold: number) => void;
     rebuke?: (
       weaponDamagePct: number,
+      maxHpPct: number,
       knockbackWu: number,
       radiusWu: number,
     ) => void;

@@ -472,13 +472,15 @@ export class DefenseScene extends Phaser.Scene {
         if (jackpotGold > 0) this.run.jackpotGold += jackpotGold;
         this.showCoinFlip(heads, jackpotGold);
       },
-      rebuke: (weaponDamagePct, knockbackWu, radiusWu) => {
+      rebuke: (weaponDamagePct, maxHpPct, knockbackWu, radiusWu) => {
         // Thunderous Rebuke: a lightning shockwave centred on the player.
         const body = this.run.player;
         const px = body.sprite.x;
         const py = body.sprite.y;
         const radius = this.wu(radiusWu);
-        const amount = (playerTuning().meleeDamage * weaponDamagePct) / 100;
+        const amount =
+          (playerTuning().meleeDamage * weaponDamagePct) / 100 +
+          (body.damageable.maxHp * maxHpPct) / 100;
         for (const target of this.enemyTargets()) {
           const reach = target.radius + radius;
           if (Math.hypot(target.x - px, target.y - py) > reach) continue;

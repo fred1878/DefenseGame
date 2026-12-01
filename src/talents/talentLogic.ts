@@ -448,6 +448,7 @@ export type TalentAbilities = {
   thunderousRebuke: {
     hits: number;
     weaponDamagePct: number;
+    maxHpPct: number;
     knockbackWu: number;
     radiusWu: number;
   } | null;
@@ -886,6 +887,7 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       out.thunderousRebuke = {
         hits: a.hits,
         weaponDamagePct: a.weaponDamagePct,
+        maxHpPct: a.maxHpPct,
         knockbackWu: a.knockbackWu,
         radiusWu: a.radiusWu,
       };

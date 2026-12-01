@@ -134,6 +134,8 @@ export type TalentAbility =
       kind: "thunderousRebuke";
       hits: number;
       weaponDamagePct: number;
+      /** Share of max HP added to the weapon share, so tanks are not paid in a stat they lack. */
+      maxHpPct: number;
       knockbackWu: number;
       radiusWu: number;
     }

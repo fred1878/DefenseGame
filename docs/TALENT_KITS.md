@@ -535,32 +535,32 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 |---------|------|-------|--------|
 | I | **Adaptive Armor** | 3 | a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3), each hit refreshing |
 | I | **Endure** | 2 | +8 max HP |
-| I | **Second Wind** | 1 | at 10% HP, heal 20% of max HP over 8 s *(needs Adaptive Armor 3/3)* |
-| II | **Grit** | 3 | no base reduction; each hit taken adds +0.5 per rank, to 4 stacks, held 4 s |
+| I | **Second Wind** | 1 | at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
+| II | **Grit** | 3 | no base reduction; each hit taken adds +0.75 per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapsing 6 s after its hit |
 | II | **Iron Stomach** | 2 | +10% healing received per rank, from any source |
 | II | **Steady** | 2 | +5% move speed |
 | II | **Tough** | 1 | +6% max HP |
-| II | **Third Wind** | 1 | at 20% HP, heal 25% over 10 s *(needs Second Wind)* |
+| II | **Third Wind** | 1 | at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
 | III | **Last Stand** | 1 | +6% damage; below 35% HP another +10% damage and +1 reduction (pick-one) |
 | III | **Unbowed** | 1 | +2 reduction, rising to +5 as health falls 50% → 0 (pick-one) |
 | III | **Bulwark Stance** | 2 | +7 armour per rank while the melee weapon deals slashing damage |
-| III | **Fourth Wind** | 1 | at 30% HP, heal 30% over 12 s *(needs Third Wind)* |
-| IV | **Stubborn** | 1 | 25% chance to ignore an enemy crit; no prerequisite |
+| III | **Stubborn** | 1 | 25% chance to ignore an enemy crit; no prerequisite |
+| III | **Fourth Wind** | 1 | at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
 | IV | **Regenerate** | 2 | +1% max HP a second per rank, once unhit for 3 s |
 | IV | **Shieldwall** | 1 | ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* |
 | IV | **Survivor's Instinct** | 2 | +4% move speed |
 | IV | **Iron Grit** | 2 | +1% lifesteal, +2 armour |
-| IV | **Fifth Wind** | 1 | at 40% HP, heal 35% over 14 s *(needs Fourth Wind)* |
-| V | **Thunderous Rebuke** | 1 | every 5 hits taken, a lightning shockwave for 200% weapon damage, 100 WU knockback (pick-one) |
+| IV | **Fifth Wind** | 1 | at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
+| V | **Thunderous Rebuke** | 1 | every 5 hits taken, a lightning shockwave for 200% weapon damage plus 15% max HP in a 140 WU radius, 70 WU knockback (pick-one) |
 | V | **Undying Will** | 1 | +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* (pick-one) |
 | V | **Hold the Line** | 3 | +3 armour, +4 max HP; +1 reduction per 0.5 s planted, one step shed per 0.25 s moving, cap +1 per rank |
-| V | **Sixth Wind** | 1 | at 50% HP, heal 40% over 16 s *(needs Fifth Wind)* |
-| V | **Nine Lives** | 1 | at 1 HP, survive the hit and ignore the next 8 hits taken *(needs Sixth Wind)* |
+| V | **Sixth Wind** | 1 | at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* |
+| V | **Nine Lives** | 1 | at 1 HP, survive the hit and ignore the next 8 hits taken; a hit that would deal damage spends a charge (no size floor) *(needs Sixth Wind)* |
 
 Chains: Second → Third → Fourth → Fifth → Sixth → Nine Lives. Pick-one pairs
 stay Last Stand / Unbowed at III and Thunderous Rebuke / Undying Will at V, so
 Undying Will costs the Unbowed half of the III pair. Stations hold I 3, II 5,
-III 4, IV 6, V 5.
+III 5, IV 5, V 5, so no row is wider than five orbs.
 
 Attunement is unchanged: I +4 armour, II +10 max HP, III +1 flat reduction.
 
@@ -600,16 +600,19 @@ Attunement is unchanged: I +4 armour, II +10 max HP, III +1 flat reduction.
 
 ### Sim, pacts and open questions
 
-`power.ts` prices none of this yet: live armour, threshold heals, healing
-received, crit suppression, the shockwave and Nine Lives all read as nothing,
-so the tree measures weaker than it plays. Pacts are untouched (Survivor's six
+`power.ts` now prices all of it: Adaptive Armor and Bulwark Stance as live
+armour, the winds and Iron Stomach as healing, Grit / Hold the Line / Unbowed /
+Last Stand / Regenerate as effective HP, Nine Lives as a hit buffer, Stubborn
+and Shieldwall as reduced incoming damage, and Thunderous Rebuke as damage off
+hits taken. The stack and low-HP shares it assumes are `PowerModel` knobs with
+documented defaults, not fitted values. Pacts are untouched (Survivor's six
 pairings do not move).
 
 | Question | Answer |
 |----------|--------|
-| Radius of Thunderous Rebuke's shockwave? | 150 WU (unstated in the brief); 100 WU of that is knockback |
-| Do the winds stack, and can each fire more than once a night? | They stack; each fires once, keyed by its threshold |
-| Does Nine Lives spend the refusal charge? | No — it is a separate buffer, so a ward and Nine Lives can both save the player |
+| Radius of Thunderous Rebuke's shockwave? | 140 WU, with 70 WU of knockback (short enough that a melee target stays in swing range) |
+| Do the winds stack, and can each fire more than once a night? | They stack; each fires once, keyed by its threshold, and a multi-threshold burst staggers them 1.2 s apart |
+| Does Nine Lives spend the refusal charge? | No — it is a separate buffer, so a ward and Nine Lives can both save the player. Every hit that would deal damage spends one; sub-1 chip ticks are left to land, so the buffer cannot become permanent immunity |
 | Does Undying Will stack with Last Stand? | Only through Unbowed: Undying Will requires it, so the III pick is forced |
 | Ranks of the rewritten fixed-effect nodes | 1 each (Shieldwall dropped from 2), one rank per wind and for Nine Lives |
 

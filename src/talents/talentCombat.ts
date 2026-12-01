@@ -71,6 +71,8 @@ let lastHitAt: number | null = null;
 let lastTickAt = 0;
 /** Thunderous Rebuke: hits taken since the last shockwave. */
 let rebukeHits = 0;
+/** Winds may not start closer together than `WIND_STAGGER_MS`. */
+let nextWindAt = 0;
 /** Nine Lives: armed, and the hits it still ignores. */
 let nineLivesArmed = false;
 let nineLivesCharges = 0;
@@ -125,6 +127,7 @@ export type TalentSceneHooks = {
   /** Thunderous Rebuke: the shockwave centred on the player. */
   rebuke?: (
     weaponDamagePct: number,
+    maxHpPct: number,
     knockbackWu: number,
     radiusWu: number,
   ) => void;
@@ -316,6 +319,7 @@ export function noteTalentPlayerHitTaken(): void {
       rebukeHits = 0;
       sceneHooks?.rebuke?.(
         rebuke.weaponDamagePct,
+        rebuke.maxHpPct,
         rebuke.knockbackWu,
         rebuke.radiusWu,
       );
@@ -414,9 +418,14 @@ function armNineLives(): void {
   nineLivesCharges = lives.hits;
 }
 
-/** Nine Lives: ignore this hit while charges remain. */
-function nineLivesAbsorb(): boolean {
+/**
+ * Nine Lives: ignore this hit while charges remain. Every hit that would deal
+ * damage spends one; a sub-1 tick is left to land instead of buying a free
+ * pass (there is no size floor).
+ */
+function nineLivesAbsorb(dealt: number): boolean {
   if (nineLivesCharges <= 0) return false;
+  if (!abilities.nineLives || dealt < 1) return false;
   nineLivesCharges -= 1;
   return true;
 }
@@ -430,12 +439,21 @@ function nineLivesSave(): boolean {
   return true;
 }
 
+/**
+ * A burst that skips several thresholds would otherwise fire the whole ladder
+ * at once, so each wind starts `WIND_STAGGER_MS` after the last one began: the
+ * cascade is the same total heal, paid over a few extra seconds.
+ */
+const WIND_STAGGER_MS = 1200;
+
 function triggerWinds(now: number): void {
   const player = playerRef;
   const hpPct = playerHpPct();
   if (!player || hpPct === null) return;
   for (const wind of abilities.windHeals) {
     if (hpPct > wind.hpPct || windsFired.has(wind.hpPct)) continue;
+    // Not yet: leave it unfired so a later tick starts it in order.
+    if (now < nextWindAt) return;
     windsFired.add(wind.hpPct);
     const total = (player.maxHp * wind.healPct) / 100;
     if (total <= 0 || wind.ms <= 0) continue;
@@ -444,6 +462,7 @@ function triggerWinds(now: number): void {
       perMs: total / wind.ms,
       endsAt: now + wind.ms,
     });
+    nextWindAt = now + WIND_STAGGER_MS;
   }
 }
 
@@ -546,6 +565,7 @@ export function resetTalentCombat(): void {
   lastHitAt = null;
   lastTickAt = 0;
   rebukeHits = 0;
+  nextWindAt = 0;
   nineLivesArmed = false;
   nineLivesCharges = 0;
   coinHeadsUp = false;
