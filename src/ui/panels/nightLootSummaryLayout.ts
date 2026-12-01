@@ -25,8 +25,6 @@ export type NightSummaryLayout = {
   flavorY: number;
   dividerY: number;
   stats: { y: number; h: number; w: number; gap: number };
-  /** "+1 vigil" line between the stat plates and the spoils, when earned. */
-  vigilY: number | null;
   spoilsY: number;
   rows: { y: number; h: number; gap: number; count: number };
   emptyY: number | null;
@@ -57,11 +55,6 @@ export function layoutNightLootSummary(
   const stats = { y, h: 74, w: (innerW - 16) / 3, gap: 8 };
   y += stats.h + 12;
   y += 4;
-  let vigilY: number | null = null;
-  if (summary.vigilNote) {
-    vigilY = y;
-    y += 26;
-  }
   const spoilsY = y;
   y += 22;
   const rows = { y, h: NIGHT_ROW_H, gap: ROW_GAP, count: rowCount };
@@ -107,7 +100,6 @@ export function layoutNightLootSummary(
     flavorY: off(flavorY),
     dividerY: off(dividerY),
     stats: { ...stats, y: off(stats.y) },
-    vigilY: vigilY === null ? null : off(vigilY),
     spoilsY: off(spoilsY),
     rows: { ...rows, y: off(rows.y) },
     emptyY: emptyY === null ? null : off(emptyY),

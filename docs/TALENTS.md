@@ -380,8 +380,8 @@ at the current rank and, below it, what the next rank pays. A gate line says
 `R2 · 8 EACH · 2 + 1 TO GO` (vigils still missing in each tree) until it reads
 `EARNED`.
 
-The night-end summary names the vigil a won night paid (`+1 vigil · spend it in
-Talents`), and the town's Talents button badges any unspent vigils.
+A won night pays one vigil straight into the purse (the night-end summary shows
+no reminder line), and the town's Talents button badges any unspent vigils.
 
 ## Placeholders awaiting confirmation
 
