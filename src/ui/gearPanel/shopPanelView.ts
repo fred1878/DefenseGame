@@ -41,16 +41,10 @@ import {
   consumableTile,
   consumableTypeLabel,
   draftItemCompare,
-  type DetailPill,
   itemDetailLines,
   setProgressDetailLines,
-  itemEffectLines,
-  implicitDetailLine,
   itemKeyStatParts,
   itemStatText,
-  itemRolledLines,
-  itemStatPills,
-  traitDetailLines,
   itemSubline,
   itemTile,
   itemTypeShort,
@@ -371,8 +365,6 @@ export type DetailView = {
   /** Halo behind the name: two or more top-5% affixes. */
   glow?: boolean;
   subline: string;
-  /** Compact stat chips (shop buy detail). */
-  pills: DetailPill[];
   /** Panel border / title accent (inventory rarity). */
   borderColor?: string;
   /** Stat lines (affixes / effects). */
@@ -397,7 +389,6 @@ export const emptyDetail = (): DetailView => ({
   name: "",
   nameColor: DG_THEME.textPrimary,
   subline: "",
-  pills: [],
   lines: [],
   compareTitle: "",
   against: "",
@@ -460,7 +451,6 @@ export function shopDetail(
       ? undefined
       : tabEntries(ctx, save, state).find((e) => e.key === key);
   if (!entry) return idleDetail(ctx, save, state);
-  const policy = shopEconomyPolicy(ctx);
   const d = emptyDetail();
   if (entry.kind === "consumable") {
     d.tile = consumableTile(entry.def, entry.count);
@@ -468,11 +458,6 @@ export function shopDetail(
     d.nameColor = CONSUMABLE_COLOR;
     d.subline = consumableSubline(entry.def);
     d.lines = consumableLines(save, entry.def);
-    d.compareTitle = "Purchase";
-    if (entry.price !== null) {
-      const delta = policy?.infiniteGold ? 0 : -entry.price;
-      d.rows = [goldAfterRow("Gold after purchase", save.gold, delta)];
-    }
     return d;
   }
   const r = entry.item;
@@ -484,24 +469,12 @@ export function shopDetail(
   d.infoView = itemInfoView(ctx.catalog, r, {
     sellBackPct: ctx.loot.sellBackPct,
   });
-  if (selling) {
-    d.lines = [
-      ...itemDetailLines(ctx.catalog, r),
-      ...setProgressDetailLines(ctx.catalog, save.gear, r),
-    ];
-  } else {
-    d.pills = itemStatPills(r);
-    const implicit = implicitDetailLine(r);
-    // Buying: the implicit and any trait read as their own lines like in the
-    // bag, base stats stay as pills, then rolled affixes and uniques.
-    d.lines = [
-      ...(implicit ? [implicit] : []),
-      ...traitDetailLines(r),
-      ...itemRolledLines(ctx.catalog, r),
-      ...itemEffectLines(r),
-      ...setProgressDetailLines(ctx.catalog, save.gear, r),
-    ];
-  }
+  // Buying reads exactly like selling, the bag and the inventory: the
+  // implicit, base stats, traits and rolled affixes as one line list.
+  d.lines = [
+    ...itemDetailLines(ctx.catalog, r),
+    ...setProgressDetailLines(ctx.catalog, save.gear, r),
+  ];
   const cmp = selling
     ? ownedItemCompare(ctx.catalog, save.gear, entry.key)
     : draftItemCompare(ctx.catalog, save.gear, r);
@@ -509,13 +482,10 @@ export function shopDetail(
   d.against = cmp.against;
   d.againstColor = cmp.againstColor;
   d.rows = [...cmp.rows];
-  if (entry.price !== null) {
-    const purchaseDelta = policy?.infiniteGold ? 0 : -entry.price;
-    d.rows.push(
-      selling
-        ? goldAfterRow("Gold after sale", save.gold, entry.price)
-        : goldAfterRow("Gold after purchase", save.gold, purchaseDelta),
-    );
+  // Buying adds no gold row: the card's price already says what it costs, and
+  // the compare table is for the item's stats. Selling still shows the sale.
+  if (selling && entry.price !== null) {
+    d.rows.push(goldAfterRow("Gold after sale", save.gold, entry.price));
   }
   return d;
 }

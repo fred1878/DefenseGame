@@ -84,6 +84,7 @@ function panelItemsRaw(): Record<string, unknown> {
       rusty_sword: {
         name: "Rusty Sword",
         type: "meleeWeapon",
+        subtype: "sword",
         minItemLevel: 1,
         price: 25,
         melee: {
@@ -100,6 +101,7 @@ function panelItemsRaw(): Record<string, unknown> {
       iron_sword: {
         name: "Iron Sword",
         type: "meleeWeapon",
+        subtype: "sword",
         minItemLevel: 3,
         price: 70,
         melee: {
@@ -116,6 +118,7 @@ function panelItemsRaw(): Record<string, unknown> {
       steel_sword: {
         name: "Steel Sword",
         type: "meleeWeapon",
+        subtype: "sword",
         minItemLevel: 7,
         price: 140,
         melee: {

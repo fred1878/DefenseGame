@@ -1,13 +1,12 @@
 import Phaser from "phaser";
 import { basePlayerTuning, playerTuning } from "../../config/player";
-import { requireSpellNumber, type SpellDefinition } from "../../content/spells";
-import { emitGameEvent } from "../../core/gameEvents";
 import {
-  applyDamage,
-  swingSpellDamageFlavor,
-  type Damageable,
-  type DamageFlavor,
-} from "./DamageSystem";
+  requireSpellDamageType,
+  requireSpellNumber,
+  type SpellDefinition,
+} from "../../content/spells";
+import { emitGameEvent } from "../../core/gameEvents";
+import { applyDamage, playerSpellHit, type Damageable } from "./DamageSystem";
 import { applyEnemyKnockbackFrom } from "./enemyKnockback";
 import {
   spellBlastKnockback,
@@ -49,7 +48,7 @@ import {
   PVFX_TEXTURE,
   spellProjectileTextureKey,
 } from "../../content/combatPvfxAssets";
-import { spellBlastRadiusWu } from "./spellRadius";
+import { spellBlastRadiusWu, spellConeRangeWu } from "./spellRadius";
 
 export function applyNova(
   scene: Phaser.Scene,
@@ -71,19 +70,17 @@ export function applyNova(
   }
   const radius = worldUnit(spellBlastRadiusWu(def), scene.registry);
   const damage = requireSpellNumber(def, "baseDamage") * damageMult;
+  const type = requireSpellDamageType(def);
   for (const e of enemies) {
     if (!e.damageable.alive) continue;
     const d = Phaser.Math.Distance.Between(playerX, playerY, e.x, e.y);
     if (d <= radius + e.radius) {
-      applyDamage(e.damageable, damage, def.damageFlavor ?? "fire", def.id);
+      applyDamage(
+        e.damageable,
+        playerSpellHit(damage, type, "blast", { sourceId: def.id }),
+      );
       if (status && def.onHit) {
-        applySpellOnHitEffects(
-          status,
-          e.id,
-          def.onHit,
-          def.damageFlavor ?? "fire",
-          def.id,
-        );
+        applySpellOnHitEffects(status, e.id, def.onHit, type, def.id);
       }
     }
   }
@@ -123,7 +120,7 @@ export function spawnSpellProjectile(
   const speedWu = requireSpellNumber(def, "projectileSpeedWu");
   const speed = worldUnit(speedWu, scene.registry);
   const damage = requireSpellNumber(def, "baseDamage") * damageMult;
-  const flavor: DamageFlavor = def.damageFlavor ?? "fire";
+  const damageType = requireSpellDamageType(def);
   const projectile = spawnPlayerProjectile(
     scene,
     playerX,
@@ -137,7 +134,7 @@ export function spawnSpellProjectile(
     ),
     id,
     textureKey,
-    flavor,
+    damageType,
   );
   const behavior =
     opts?.behavior ??
@@ -192,7 +189,7 @@ export function applySpellBlastAt(
   }
   const r = worldUnit(spellBlastRadiusWu(def), scene.registry);
   const damage = (def.baseDamage ?? 0) * damageMult;
-  const flavor = def.damageFlavor ?? "fire";
+  const damageType = requireSpellDamageType(def);
   const knockbackPx = worldUnit(spellBlastKnockback(def), scene.registry);
   emitGameEvent("spellHitArea", {
     kind: "disk",
@@ -203,12 +200,15 @@ export function applySpellBlastAt(
   for (const e of enemiesInDisk(centerX, centerY, r, enemies)) {
     const full = enemies.find((x) => x.id === e.id);
     if (!full?.damageable.alive) continue;
-    applyDamage(full.damageable, damage, flavor, def.id);
+    applyDamage(
+      full.damageable,
+      playerSpellHit(damage, damageType, "blast", { sourceId: def.id }),
+    );
     if (knockbackPx > 0 && !knockbackExcludeIds?.has(full.id)) {
       applyEnemyKnockbackFrom(full.enemy, centerX, centerY, knockbackPx);
     }
     if (status && def.onHit) {
-      applySpellOnHitEffects(status, full.id, def.onHit, flavor, def.id);
+      applySpellOnHitEffects(status, full.id, def.onHit, damageType, def.id);
     }
   }
 }
@@ -225,7 +225,7 @@ export function applySpellSwing(
 ): void {
   const range = worldUnit(def.swingRangeWu!, scene.registry);
   const damage = requireSpellNumber(def, "baseDamage") * damageMult;
-  const flavor = swingSpellDamageFlavor(def.damageFlavor);
+  const damageType = requireSpellDamageType(def);
   const fxSize = requireSpellNumber(def, "swingFxSizePx");
   emitGameEvent("spellHitArea", {
     kind: "wedge",
@@ -246,7 +246,10 @@ export function applySpellSwing(
   )) {
     const full = enemies.find((x) => x.id === e.id);
     if (!full?.damageable.alive) continue;
-    applyDamage(full.damageable, damage, flavor, def.id);
+    applyDamage(
+      full.damageable,
+      playerSpellHit(damage, damageType, "cone", { sourceId: def.id }),
+    );
     applyEnemyKnockbackFrom(
       full.enemy,
       playerX,
@@ -254,7 +257,7 @@ export function applySpellSwing(
       worldUnit(spellDirectKnockback(def), scene.registry),
     );
     if (status && def.onHit) {
-      applySpellOnHitEffects(status, full.id, def.onHit, flavor, def.id);
+      applySpellOnHitEffects(status, full.id, def.onHit, damageType, def.id);
     }
   }
 }
@@ -269,10 +272,10 @@ export function strikeSpellCone(
   damageMult: number,
   status?: EnemySpellStatusMap,
 ): void {
-  const range = worldUnit(def.coneRangeWu!, scene.registry);
+  const range = worldUnit(spellConeRangeWu(def), scene.registry);
   const half = Phaser.Math.DegToRad(def.coneArcDeg! / 2);
   const damage = requireSpellNumber(def, "baseDamage") * damageMult;
-  const flavor = def.damageFlavor ?? "fire";
+  const damageType = requireSpellDamageType(def);
   emitGameEvent("spellHitArea", {
     kind: "wedge",
     x: playerX,
@@ -291,7 +294,10 @@ export function strikeSpellCone(
   )) {
     const full = enemies.find((x) => x.id === e.id);
     if (!full?.damageable.alive) continue;
-    applyDamage(full.damageable, damage, flavor, def.id);
+    applyDamage(
+      full.damageable,
+      playerSpellHit(damage, damageType, "cone", { sourceId: def.id }),
+    );
     applyEnemyKnockbackFrom(
       full.enemy,
       playerX,
@@ -299,7 +305,7 @@ export function strikeSpellCone(
       worldUnit(spellDirectKnockback(def), scene.registry),
     );
     if (status && def.onHit) {
-      applySpellOnHitEffects(status, full.id, def.onHit, flavor, def.id);
+      applySpellOnHitEffects(status, full.id, def.onHit, damageType, def.id);
     }
   }
 }
@@ -321,13 +327,14 @@ export function applySpellCone(
   },
 ): void {
   if (opts?.showFx !== false) {
+    const coneRangeWu = spellConeRangeWu(def);
     if (def.id === "cone_of_fire") {
       playConeOfFireIncinerateFx(
         scene,
         playerX,
         playerY,
         facingRad,
-        def.coneRangeWu!,
+        coneRangeWu,
         opts?.registerWorldDraw,
       );
     } else {
@@ -336,7 +343,7 @@ export function applySpellCone(
         playerX,
         playerY,
         facingRad,
-        def.coneRangeWu!,
+        coneRangeWu,
         def.coneArcDeg!,
       );
     }
@@ -393,11 +400,14 @@ export function applyInstantTargeted(
   if (!target) return null;
   const full = enemies.find((e) => e.id === target.id);
   if (!full) return null;
-  const flavor = def.damageFlavor ?? "fire";
+  const damageType = requireSpellDamageType(def);
   const hitDamage = (def.baseDamage ?? 0) * damageMult;
   const blastKnockbackExclude = new Set<string>([full.id]);
   if (hitDamage > 0) {
-    applyDamage(full.damageable, hitDamage, flavor, def.id);
+    applyDamage(
+      full.damageable,
+      playerSpellHit(hitDamage, damageType, "instant", { sourceId: def.id }),
+    );
     applyEnemyKnockbackFrom(
       full.enemy,
       playerX,
@@ -408,7 +418,12 @@ export function applyInstantTargeted(
     blastKnockbackExclude.delete(full.id);
   }
   if (def.burstDamage && def.burstDamage > 0) {
-    applyDamage(full.damageable, def.burstDamage * damageMult, flavor, def.id);
+    applyDamage(
+      full.damageable,
+      playerSpellHit(def.burstDamage * damageMult, damageType, "blast", {
+        sourceId: def.id,
+      }),
+    );
     if (def.blastRadiusWu) {
       applySpellBlastAt(
         scene,
@@ -443,7 +458,7 @@ export function applyInstantTargeted(
     );
   }
   if (status && def.onHit) {
-    applySpellOnHitEffects(status, full.id, def.onHit, flavor, def.id);
+    applySpellOnHitEffects(status, full.id, def.onHit, damageType, def.id);
   }
   return full.id;
 }
@@ -473,14 +488,17 @@ export function applyChainLightning(
     hopRange,
   );
   const damage = requireSpellNumber(def, "baseDamage") * damageMult;
-  const flavor = def.damageFlavor ?? "fire";
+  const damageType = requireSpellDamageType(def);
   const applyHopHit = (enemyId: string) => {
     if (status && def.onHit) {
-      applySpellOnHitEffects(status, enemyId, def.onHit, flavor, def.id);
+      applySpellOnHitEffects(status, enemyId, def.onHit, damageType, def.id);
     }
   };
   const startFull = living.find((e) => e.id === start.id)!;
-  applyDamage(startFull.damageable, damage, flavor, def.id);
+  applyDamage(
+    startFull.damageable,
+    playerSpellHit(damage, damageType, "instant", { sourceId: def.id }),
+  );
   applyEnemyKnockbackFrom(
     startFull.enemy,
     playerX,
@@ -493,7 +511,10 @@ export function applyChainLightning(
   for (const hop of chain) {
     const full = living.find((e) => e.id === hop.id);
     if (!full) continue;
-    applyDamage(full.damageable, damage, flavor, def.id);
+    applyDamage(
+      full.damageable,
+      playerSpellHit(damage, damageType, "instant", { sourceId: def.id }),
+    );
     applyEnemyKnockbackFrom(
       full.enemy,
       fromX,

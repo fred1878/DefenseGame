@@ -4,7 +4,10 @@ import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import {
   DgKit,
   fitText,
+  fitTextShrinking,
   layoutRuns,
+  setTextColor,
+  setTextFontStyle,
   setTextGlow,
   statLine,
 } from "./dgPanelKit";
@@ -273,5 +276,175 @@ describe("statLine", () => {
     line.layout([{ text: "aaaa" }], 0, 0, 100, "#ffffff");
     line.hide();
     expect(line.runs.every((r) => !r.visible)).toBe(true);
+  });
+});
+
+/**
+ * Text stand-in with Phaser's measuring surface: half the font size per
+ * character, so a width change is visible in the recorded writes.
+ */
+function styledText(str: string) {
+  const t = {
+    text: str,
+    width: str.length * 6,
+    style: {
+      color: "#ffffff",
+      fontStyle: "normal",
+      fontSize: "12px",
+      fontFamily: "Test",
+      strokeThickness: 0,
+      shadowColor: "#000000",
+      shadowBlur: 0,
+      shadowStroke: false,
+      shadowFill: true,
+    },
+    letterSpacing: 0,
+    padding: null as null,
+    context: {
+      font: "",
+      measureCalls: 0,
+      measureText(this: { font: string; measureCalls: number }, s: string) {
+        const px = Number(/(\d+(?:\.\d+)?)px/.exec(this.font)?.[1]) || 12;
+        this.measureCalls++;
+        return { width: s.length * px * 0.5 };
+      },
+    },
+    setTextCalls: [] as string[],
+    colorWrites: 0,
+    weightWrites: 0,
+    shadowWrites: 0,
+    setText(s: string) {
+      // Phaser returns early on the same string, so only a change re-renders.
+      if (s === this.text) return this;
+      this.setTextCalls.push(s);
+      this.text = s;
+      this.width = s.length * 6;
+      return this;
+    },
+    setColor(c: string) {
+      this.colorWrites++;
+      this.style.color = c;
+      return this;
+    },
+    setFontStyle(s: string) {
+      this.weightWrites++;
+      this.style.fontStyle = s;
+      return this;
+    },
+    setFontSize(px: number) {
+      this.style.fontSize = `${px}px`;
+      return this;
+    },
+    setShadow(
+      _x: number,
+      _y: number,
+      color: string,
+      blur: number,
+      stroke: boolean,
+      fill: boolean,
+    ) {
+      this.shadowWrites++;
+      this.style.shadowColor = color;
+      this.style.shadowBlur = blur;
+      this.style.shadowStroke = stroke;
+      this.style.shadowFill = fill;
+      return this;
+    },
+  };
+  return t;
+}
+
+const asText = (t: unknown) => t as unknown as Phaser.GameObjects.Text;
+
+describe("fitText", () => {
+  it("trims by measuring, so an unchanged label is written once", () => {
+    const t = styledText("aaaaaaaaaaaa");
+    fitText(asText(t), t.text, 40);
+    // 5 letters + "…" = 36 px; the old loop wrote seven strings getting there.
+    expect(t.text).toBe("aaaaa…");
+    expect(t.setTextCalls).toEqual(["aaaaa…"]);
+
+    // Same label again: the fit result is already on screen, nothing to write.
+    fitText(asText(t), "aaaaaaaaaaaa", 40);
+    expect(t.setTextCalls).toEqual(["aaaaa…"]);
+  });
+
+  it("measures nothing when the same label is fitted again", () => {
+    const t = styledText("");
+    fitText(asText(t), "aaaaaaaaaaaa", 40);
+    expect(t.text).toBe("aaaaa…");
+    const measured = t.context.measureCalls;
+    expect(measured).toBeGreaterThan(0);
+
+    fitText(asText(t), "aaaaaaaaaaaa", 40);
+    expect(t.context.measureCalls).toBe(measured);
+
+    // Text changed behind its back: the memo must not trust itself.
+    t.setText("other");
+    fitText(asText(t), "aaaaaaaaaaaa", 40);
+    expect(t.text).toBe("aaaaa…");
+    expect(t.context.measureCalls).toBeGreaterThan(measured);
+  });
+
+  it("counts letter spacing when measuring", () => {
+    const t = styledText("");
+    t.letterSpacing = 4;
+    fitText(asText(t), "abcd", 30);
+    // (k + 1) glyphs at 6 px plus k gaps at 4 px: 10k + 6 ≤ 30 → two letters.
+    expect(t.text).toBe("ab…");
+  });
+
+  it("leaves a label that fits untouched in content", () => {
+    const t = styledText("");
+    fitText(asText(t), "short", 100);
+    expect(t.text).toBe("short");
+    expect(t.setTextCalls).toEqual(["short"]);
+  });
+
+  it("shrinks the font by measuring before trimming", () => {
+    const t = styledText("");
+    fitTextShrinking(asText(t), "abcdefghij", 40, 10);
+    expect(t.style.fontSize).toBe("10px");
+    expect(t.text).toBe("abcdefg…");
+    t.setTextCalls.length = 0;
+    fitTextShrinking(asText(t), "abcdefghij", 40, 10);
+    expect(t.setTextCalls).toEqual([]);
+  });
+});
+
+describe("text style cache", () => {
+  it("skips identical writes and writes again after a direct one", () => {
+    const t = styledText("x");
+    setTextColor(asText(t), "#ffffff");
+    setTextColor(asText(t), "#ffffff");
+    expect(t.colorWrites).toBe(1);
+    // Something else paints this Text without going through the helper.
+    t.style.color = "#000000";
+    setTextColor(asText(t), "#ffffff");
+    expect(t.colorWrites).toBe(2);
+  });
+
+  it("re-weights and re-glows after a direct write", () => {
+    const t = styledText("x");
+    setTextFontStyle(asText(t), "bold");
+    setTextFontStyle(asText(t), "bold");
+    expect(t.weightWrites).toBe(1);
+    t.style.fontStyle = "normal";
+    setTextFontStyle(asText(t), "bold");
+    expect(t.weightWrites).toBe(2);
+
+    setTextGlow(asText(t), "#ff0000", true);
+    setTextGlow(asText(t), "#ff0000", true);
+    expect(t.shadowWrites).toBe(1);
+    // A direct `setShadow` (different colour) leaves the cache stale.
+    t.style.shadowColor = "#00ff00";
+    setTextGlow(asText(t), "#ff0000", true);
+    expect(t.shadowWrites).toBe(2);
+    expect(t.style.shadowColor).toBe("#ff0000");
+
+    // ...and a direct glow cleared is put back on.
+    t.style.shadowBlur = 0;
+    setTextGlow(asText(t), "#ff0000", true);
+    expect(t.shadowWrites).toBe(3);
   });
 });

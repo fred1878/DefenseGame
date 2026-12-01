@@ -188,6 +188,25 @@ describe("WavePlannerPanel", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it("Close keeps the panel built, and reopening refreshes it in place", () => {
+    const { panel, ui, tapButton, onDismiss } = open();
+    tapButton(ui.closeBtn.container);
+    expect(panel.isOpen).toBe(false);
+    expect(ui.root.destroyed).toBe(false);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(panel.e2eTapTargets()).toEqual({});
+    panel.reopen();
+    expect(panel.isOpen).toBe(true);
+    expect(ui.root.destroyed).toBe(false);
+    expect(ui.root.last("setVisible")).toEqual([true]);
+    expect(ui.challengeRatingText.last("setText")).toEqual([
+      "Challenge rating: 2",
+    ]);
+    panel.reopen(); // already open: no-op
+    panel.destroy();
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
   it("exposes Start / Close tap targets on screen", () => {
     const { panel } = open();
     const t = panel.e2eTapTargets();

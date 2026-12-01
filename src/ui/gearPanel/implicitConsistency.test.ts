@@ -11,11 +11,7 @@ import { itemInfoView } from "../../gear/itemInfo";
 import type { GearCatalog, ItemInstance } from "../../gear/gearTypes";
 import type { GearPanelContext } from "./gearPanelLogic";
 import { createGearPanelState, type GearPanelState } from "./gearPanelLogic";
-import {
-  implicitDetailLine,
-  itemDetailLines,
-  itemStatPills,
-} from "./gearPanelView";
+import { implicitDetailLine, itemDetailLines } from "./gearPanelView";
 import { traitEffectSummary } from "../../gear/gearText";
 import { inventoryView } from "./inventoryPanelView";
 import { shopCards, shopDetail } from "./shopPanelView";
@@ -80,21 +76,20 @@ const buy = (state: Partial<GearPanelState> = {}): GearPanelState => ({
 describe("the implicit reads the same in every panel", () => {
   const r = resolveItem(catalog, withImplicit())!;
 
-  it("is never a shop stat pill", () => {
-    const pills = itemStatPills(r);
-    expect(pills.every((p) => !p.text.includes("Armour"))).toBe(true);
-  });
-
   it("is one gold-tagged line built by the shared helper", () => {
     const line = implicitDetailLine(r)!;
     expect(line).toMatchObject({ tag: "Implicit", text: "+2 Armour" });
-    expect(itemDetailLines(catalog, r)[0]).toMatchObject({
-      tag: "Implicit",
-      text: "+2 Armour",
-    });
   });
 
-  it("leads the shop buy lines after the base-stat pills", () => {
+  it("joins the built-in stats as one iconless, dimmed top row", () => {
+    const [inherent] = itemDetailLines(catalog, r);
+    expect(inherent!.icon).toBeUndefined();
+    expect(inherent!.tag).toBe("");
+    expect(inherent!.text.startsWith("+2 Armour")).toBe(true);
+    expect(inherent!.color).toBeDefined();
+  });
+
+  it("leads the shop buy lines", () => {
     const save = panelSave(1, 5000);
     save.shops.blacksmith = [
       {
@@ -116,7 +111,8 @@ describe("the implicit reads the same in every panel", () => {
     };
     const key = shopCards(ctx, save, buy())[0]!.key;
     const d = shopDetail(ctx, save, buy({ selectedOffer: key }));
-    expect(d.lines[0]).toMatchObject({ tag: "Implicit", text: "+2 Armour" });
+    expect(d.lines[0]!.text.startsWith("+2 Armour")).toBe(true);
+    expect(d.lines[0]!.icon).toBeUndefined();
   });
 
   it("has its own heading in the expanded info card", () => {
@@ -138,9 +134,6 @@ describe("the implicit reads the same in every panel", () => {
       expect.objectContaining({ text: "+4% Crit chance" }),
     ]);
     expect(lines.some((l) => l.text.startsWith("Trait:"))).toBe(false);
-    expect(itemStatPills(rolled).some((p) => p.text.includes("Crit"))).toBe(
-      false,
-    );
   });
 
   it("words a trait's effects once, for both the detail line and the card", () => {
@@ -162,9 +155,8 @@ describe("the implicit reads the same in every panel", () => {
       ...createGearPanelState("bag"),
       selectedUid: 1,
     });
-    expect(view.detail?.lines[0]).toMatchObject({
-      tag: "Implicit",
-      text: "+2 Armour",
-    });
+    const inherent = view.detail?.lines[0];
+    expect(inherent?.text.startsWith("+2 Armour")).toBe(true);
+    expect(inherent?.icon).toBeUndefined();
   });
 });

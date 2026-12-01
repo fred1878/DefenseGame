@@ -1,3 +1,4 @@
+import { damageTypeLabel } from "../combat/rules/damageTypes";
 import { basePlayerTuning } from "../config/player";
 import type { PlayerTuning } from "../config/player";
 import { spellById } from "../content/spells";
@@ -58,9 +59,24 @@ export const FLAT_STAT_LABELS: Record<
   knockbackPct: { label: "Knockback", pct: true },
   projectileSpeedPct: { label: "Projectile speed", pct: true },
   armourPct: { label: "Armour", pct: true },
+  spellVampPct: { label: "Spell vamp", pct: true },
+  allyArmour: { label: "Ally armour", pct: false },
+  allyArmourPct: { label: "Ally armour", pct: true },
+  allyMaxHpPct: { label: "Ally max HP", pct: true },
+  allyFlatReduction: { label: "Ally damage reduction", pct: false },
+  allyLifeStealPct: { label: "Ally lifesteal", pct: true },
+  allyDamagePct: { label: "Ally damage", pct: true },
+  allyAttackSpeedPct: { label: "Ally attack speed", pct: true },
+  allyFrostRiderPct: { label: "Ally frost damage", pct: true },
 };
 
-/** Stats where a positive roll is a good thing but reads as a smaller number. */
+/**
+ * Stats where a positive roll is a good thing but reads as a smaller number.
+ * The sign follows the number on screen (9% sooner cooldown reads "−9%
+ * cooldown") and the arrow / colour say whether it helps; the compare table and
+ * the tooltip apply the same rule through `reduced`. A stat whose value simply
+ * grows (armour damage reduction) prints as it is.
+ */
 const REDUCED_STATS: ReadonlySet<FlatStatId> = new Set([
   "cooldownPct",
   "windupPct",
@@ -111,11 +127,17 @@ export function round2(v: number): number {
   return Math.round(v * 100) / 100;
 }
 
-const signed = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(round2(v))}`;
+/** Typographic minus: the one sign glyph every panel number uses. */
+export const MINUS = "−";
+
+const signed = (v: number) => `${v >= 0 ? "+" : MINUS}${Math.abs(round2(v))}`;
 
 export function modifierLabel(m: StatModifier): string {
   if (m.stat === "elementDamagePct") {
     return `${signed(m.value)}% ${capitalize(m.element)} damage`;
+  }
+  if (m.stat === "classDamagePct") {
+    return `${signed(m.value)}% ${capitalize(m.class)} damage`;
   }
   if (m.stat === "spellDamagePct") {
     return `${signed(m.value)}% ${spellLabel(m.spell)} damage`;
@@ -140,7 +162,8 @@ export function procLabelParts(p: OnHitProc): {
   after: string;
 } {
   if (p.kind === "dot") {
-    const verb = p.flavor === "fire" ? "Burn" : `${capitalize(p.flavor)} DoT`;
+    const verb =
+      p.damageType === "fire" ? "Burn" : `${damageTypeLabel(p.damageType)} DoT`;
     return {
       before: `${p.chancePct}% on hit: ${verb} `,
       value: `${round2(p.dps)}`,
@@ -176,7 +199,8 @@ export function procCardParts(p: OnHitProc): {
   after: string;
 } {
   if (p.kind === "dot") {
-    const verb = p.flavor === "fire" ? "Burn" : `${capitalize(p.flavor)} DoT`;
+    const verb =
+      p.damageType === "fire" ? "Burn" : `${damageTypeLabel(p.damageType)} DoT`;
     return { before: `${verb} `, value: `${round2(p.dps)}`, after: "/s" };
   }
   if (p.kind === "slow") {
@@ -401,6 +425,7 @@ const MEASURES: Measure[] = [
   { label: "Max HP", value: (_s, t) => t.maxHp },
   { label: "Armour", value: (s) => s.flat.armour },
   { label: "Attack speed", value: (s) => s.flat.attackSpeedPct, pct: true },
+  { label: "Physical damage", value: (s) => s.flat.damagePct, pct: true },
   { label: "Crit chance", value: (_s, t) => t.critChancePct, pct: true },
   { label: "Crit damage", value: (_s, t) => t.critDamagePct, pct: true },
   { label: "Move speed", value: (s) => s.flat.moveSpeedPct, pct: true },
@@ -409,23 +434,29 @@ const MEASURES: Measure[] = [
   { label: "On-hit effects", value: (s) => s.procs.length },
 ];
 
+/**
+ * Diffs for the per-element / per-spell stat maps. `reduced` marks a stat stored
+ * as a reduction (cooldown): it reads negated and lower is better, so the
+ * tooltip says −9% cooldown for a drop that helps, like the item line and the
+ * compare table.
+ */
 function keyedDiffs(
   before: Record<string, number>,
   after: Record<string, number>,
   label: (key: string) => string,
-  lowerIsBetter = false,
+  reduced = false,
 ): StatDiff[] {
+  const sign = reduced ? -1 : 1;
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
   const out: StatDiff[] = [];
   for (const k of [...keys].sort()) {
-    const delta = (after[k] ?? 0) - (before[k] ?? 0);
-    if (Math.abs(delta) < 0.05) continue;
-    const shown = lowerIsBetter ? -delta : delta;
+    const change = ((after[k] ?? 0) - (before[k] ?? 0)) * sign;
+    if (Math.abs(change) < 0.05) continue;
     out.push({
       label: label(k),
-      delta,
-      text: `${signed(shown)}% ${label(k)}`,
-      better: delta > 0,
+      delta: change,
+      text: `${signed(change)}% ${label(k)}`,
+      better: reduced ? change < 0 : change > 0,
     });
   }
   return out;
@@ -463,10 +494,16 @@ export function diffGear(
       (k) => `${capitalize(k)} damage`,
     ),
     ...keyedDiffs(
+      sb.classDamagePct,
+      sa.classDamagePct,
+      (k) => `${capitalize(k)} damage`,
+    ),
+    ...keyedDiffs(
       sb.spellDamagePct,
       sa.spellDamagePct,
       (k) => `${spellLabel(k)} damage`,
     ),
+    // A positive cooldown roll is 9% shorter: it reads −9% and a drop helps.
     ...keyedDiffs(
       sb.spellCooldownPct,
       sa.spellCooldownPct,

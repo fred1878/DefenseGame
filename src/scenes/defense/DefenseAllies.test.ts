@@ -1,0 +1,518 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type Phaser from "phaser";
+import type { EnemyInstance } from "../../entities/Enemy";
+import type { NavGrid } from "../../pathfinding/grid";
+import type { TalentAbilities } from "../../talents/talentLogic";
+import { emptyAbilities } from "../../talents/talentLogic";
+import {
+  noteAllyKillingBlow,
+  resetAllyTalentState,
+  resetTalentCombat,
+  reviveCharge,
+  setTalentAbilities,
+} from "../../talents/talentCombat";
+import { asScene, fakeGameObject, fakeScene } from "../../test/fakeScene";
+import { DefenseAllies, type DefenseAlliesHost } from "./DefenseAllies";
+
+const state = vi.hoisted(() => ({
+  los: true,
+  armourReduction: 0.2,
+  source: {
+    maxHp: 100,
+    armour: 20,
+    meleeDamage: 10,
+    damagePct: 0,
+    critChancePct: 0,
+    critDamagePct: 0,
+    lifeStealPct: 0,
+    attackSpeedPct: 0,
+    allyArmour: 0,
+    allyArmourPct: 0,
+    allyMaxHpPct: 0,
+    allyFlatReduction: 0,
+    allyLifeStealPct: 0,
+    allyDamagePct: 0,
+    allyAttackSpeedPct: 0,
+    allyFrostRiderPct: 0,
+  },
+}));
+
+vi.mock("../../gear/gearRuntime", () => ({
+  gearAllySource: () => state.source,
+  gearArmourReduction: () => state.armourReduction,
+  gearWeaponDamageType: () => "physical",
+}));
+
+vi.mock("../../pathfinding/los", () => ({
+  hasLineOfSight: () => state.los,
+}));
+
+vi.mock("../../ai/brainShared", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../ai/brainShared")>();
+  return {
+    ...actual,
+    // A straight-line plan: one waypoint at the goal, like an open field.
+    replanEnemyPath: (
+      nav: { path: Array<{ x: number; y: number }>; pathIndex: number },
+      _grid: unknown,
+      _sx: number,
+      _sy: number,
+      goalX: number,
+      goalY: number,
+    ) => {
+      nav.path = [{ x: goalX, y: goalY }];
+      nav.pathIndex = 0;
+    },
+  };
+});
+
+type Enemy = EnemyInstance & { damageable: EnemyInstance["damageable"] };
+
+function makeEnemy(id: string, x: number, y: number, hp = 100): Enemy {
+  return {
+    id,
+    defId: "grunt",
+    behavior: "melee",
+    sprite: { x, y },
+    damageable: {
+      id,
+      hp,
+      maxHp: hp,
+      alive: true,
+      team: "enemy",
+      damageTakenMult: 1,
+      flatDamageTaken: 0,
+    },
+  } as unknown as Enemy;
+}
+
+function install(patch: Partial<TalentAbilities>): void {
+  setTalentAbilities({ ...emptyAbilities(), ...patch });
+}
+
+function setUp() {
+  const scene = fakeScene();
+  // Arcade bodies in the fake are inert records: give them the circle setter
+  // `createAlly` calls, and point each sprite back at its scene.
+  const sprite = (x: number, y: number, key: string) => {
+    const go = fakeGameObject("physics.sprite", [x, y, key]);
+    go.scene = scene;
+    (go.body as Record<string, unknown>).setCircle = () => go.body;
+    return go;
+  };
+  (scene as unknown as { physics: unknown }).physics = { add: { sprite } };
+  const player = {
+    x: 500,
+    y: 500,
+    damageable: {
+      id: "player",
+      hp: 100,
+      maxHp: 100,
+      alive: true,
+      team: "player" as const,
+    },
+  };
+  const enemies: Enemy[] = [];
+  let now = 0;
+  const spies = {
+    applySlow: vi.fn(),
+    healPlayer: vi.fn(),
+    onSummon: vi.fn(),
+    onAllyDeath: vi.fn(),
+    onAllyHit: vi.fn(),
+  };
+  const host: DefenseAlliesHost = {
+    scene: asScene(scene),
+    wu: (n) => n,
+    timeNow: () => now,
+    player: () => player,
+    enemies: () => enemies,
+    navGrid: () => ({}) as NavGrid,
+    applySlow: spies.applySlow,
+    healPlayer: spies.healPlayer,
+    onSummon: spies.onSummon,
+    onAllyDeath: spies.onAllyDeath,
+    onAllyHit: spies.onAllyHit,
+    bounds: () => ({ x: 0, y: 0, width: 1000, height: 1000 }),
+  };
+  const allies = new DefenseAllies(host);
+  return {
+    scene,
+    player,
+    enemies,
+    spies,
+    allies,
+    setNow: (t: number) => {
+      now = t;
+    },
+  };
+}
+
+beforeEach(() => {
+  resetTalentCombat();
+  resetAllyTalentState();
+  setTalentAbilities(emptyAbilities());
+  state.los = true;
+  state.armourReduction = 0.2;
+  state.source = {
+    ...state.source,
+    maxHp: 100,
+    armour: 20,
+    meleeDamage: 10,
+    allyFrostRiderPct: 0,
+    allyLifeStealPct: 0,
+    allyDamagePct: 0,
+  };
+});
+
+describe("summoning the choir", () => {
+  it("raises the night's roster beside the player, alternating sides", () => {
+    install({ zombies: 2, wraiths: 1 });
+    const { allies, player, spies } = setUp();
+    allies.spawnNight();
+    expect(allies.aliveCount()).toBe(3);
+    expect(spies.onSummon).toHaveBeenCalledTimes(3);
+    const raised = allies.livingAllies();
+    expect(raised.map((a) => a.kind)).toEqual(["zombie", "zombie", "wraith"]);
+    // First body right, second left, third right again.
+    expect(raised[0]!.sprite.x).toBeGreaterThan(player.x);
+    expect(raised[1]!.sprite.x).toBeLessThan(player.x);
+    expect(raised[2]!.sprite.x).toBeGreaterThan(player.x);
+  });
+
+  it("halves the zombie's inherited melee stats and keeps the wraith whole", () => {
+    state.source = { ...state.source, meleeDamage: 40, critChancePct: 20 };
+    const { allies } = setUp();
+    const zombie = allies.summon("zombie", 100, 100);
+    const wraith = allies.summon("wraith", 100, 100);
+    expect(zombie.spec.damage).toBeCloseTo(20);
+    expect(wraith.spec.damage).toBeCloseTo(40);
+    expect(zombie.spec.critChancePct).toBeCloseTo(10);
+    expect(wraith.spec.critChancePct).toBeCloseTo(20);
+    // HP and armour are the summon snapshot; the wraith has no armour share.
+    expect(zombie.spec.maxHp).toBe(50);
+    expect(wraith.spec.maxHp).toBe(30);
+    expect(zombie.spec.armour).toBe(10);
+    expect(wraith.spec.armour).toBe(0);
+    // Armour snapped at summon: the reduction rides on the body.
+    expect(zombie.damageable.damageTakenMult).toBeCloseTo(0.8);
+  });
+
+  it("grants wraith-only lifesteal and the Choir's frost rider", () => {
+    state.source = { ...state.source, allyFrostRiderPct: 25 };
+    install({ wraithLifeStealPct: 15 });
+    const { allies } = setUp();
+    expect(allies.summon("wraith", 0, 0).spec.lifeStealPct).toBeCloseTo(15);
+    expect(allies.summon("zombie", 0, 0).spec.lifeStealPct).toBe(0);
+    expect(allies.summon("wraith", 0, 0).spec.frostRiderPct).toBe(25);
+  });
+});
+
+describe("zombie movement", () => {
+  it("walks back inside the player's ring when nothing is in reach", () => {
+    const { allies, player, setNow } = setUp();
+    const zombie = allies.summon("zombie", 0, 500);
+    for (let t = 0; t < 40; t++) {
+      setNow(t * 1000);
+      allies.tick(1000);
+    }
+    expect(zombie.sprite.x).toBeGreaterThan(0);
+    expect(Math.abs(zombie.sprite.x - player.x)).toBeLessThan(200);
+  });
+
+  it("chases and swings at the closest enemy in reach", () => {
+    const { allies, enemies } = setUp();
+    const zombie = allies.summon("zombie", 100, 100);
+    const enemy = makeEnemy("e1", 130, 100);
+    enemies.push(enemy);
+
+    // Close in: the swing lands once the windup is done.
+    for (let t = 0; t < 60 && enemy.damageable.hp === 100; t++) {
+      allies.tick(50);
+    }
+    expect(enemy.damageable.hp).toBeLessThan(100);
+    expect(zombie.phase).not.toBe("idle");
+  });
+
+  it("does not swing through a rock it cannot see past", () => {
+    state.los = false;
+    const { allies, enemies } = setUp();
+    allies.summon("zombie", 100, 100);
+    const enemy = makeEnemy("e1", 120, 100);
+    enemies.push(enemy);
+    for (let t = 0; t < 20; t++) allies.tick(50);
+    expect(enemy.damageable.hp).toBe(100);
+  });
+
+  it("follows the nav grid's waypoints and then heads for the goal", () => {
+    const { allies } = setUp();
+    const zombie = allies.summon("zombie", 100, 100);
+    // Plan toward a far goal, stop short of the waypoint, then step onto it.
+    allies.tick(16);
+    expect(zombie.sprite.x).toBeGreaterThan(100);
+    const x1 = zombie.sprite.x;
+    zombie.sprite.x = 300;
+    zombie.sprite.y = 100;
+    allies.tick(16);
+    expect(zombie.sprite.x).toBeGreaterThan(x1);
+  });
+});
+
+describe("wraith behaviour", () => {
+  it("flies - it never fails a line-of-sight check", () => {
+    state.los = false;
+    const { allies, enemies } = setUp();
+    const wraith = allies.summon("wraith", 500, 540);
+    const enemy = makeEnemy("e1", 500, 560);
+    enemies.push(enemy);
+    wraith.holdId = "e1";
+    for (let t = 0; t < 40 && enemy.damageable.hp === 100; t++) {
+      allies.tick(50);
+    }
+    expect(enemy.damageable.hp).toBeLessThan(100);
+  });
+
+  it("walks back to the player when it drifts past its leash", () => {
+    const { allies, player } = setUp();
+    const wraith = allies.summon("wraith", 0, 0);
+    wraith.holdId = "e1";
+    allies.tick(50);
+    expect(wraith.holdId).toBeNull();
+    expect(
+      Math.hypot(wraith.sprite.x - player.x, wraith.sprite.y - player.y),
+    ).toBeLessThan(Math.hypot(0 - player.x, 0 - player.y));
+  });
+
+  it("drops a hold target that died and settles near the player", () => {
+    const { allies, enemies, player } = setUp();
+    const wraith = allies.summon("wraith", player.x, player.y - 80);
+    const enemy = makeEnemy("e1", player.x, player.y - 60);
+    enemies.push(enemy);
+    wraith.holdId = "e1";
+    allies.tick(16);
+    expect(wraith.holdId).toBe("e1");
+
+    enemy.damageable.alive = false;
+    allies.tick(16);
+    expect(wraith.holdId).toBeNull();
+  });
+});
+
+describe("a landed swing", () => {
+  const swing = (setUpResult: ReturnType<typeof setUp>) => {
+    const { allies, enemies } = setUpResult;
+    const wraith = allies.summon("wraith", 500, 500);
+    const enemy = makeEnemy("e1", 520, 500, 1000);
+    enemies.push(enemy);
+    wraith.holdId = "e1";
+    for (let t = 0; t < 60; t++) {
+      allies.tick(50);
+      if (enemy.damageable.hp < 1000) break;
+    }
+    return { wraith, enemy };
+  };
+
+  it("adds the frost rider as a second hit", () => {
+    state.source = { ...state.source, allyFrostRiderPct: 50 };
+    const test = setUp();
+    const { enemy } = swing(test);
+    // 10 melee + 5 frost.
+    expect(enemy.damageable.hp).toBe(985);
+  });
+
+  it("slows the target with Cold Hands inside the frost window", () => {
+    install({
+      allyOnHitSlow: { slowPct: 40, ms: 2000, windowMs: 5000 },
+    });
+    const test = setUp();
+    test.allies.noteFrostCast(0);
+    swing(test);
+    expect(test.spies.applySlow).toHaveBeenCalledWith("e1", 40, 2000);
+  });
+
+  it("leaves the target unhasted once the frost window closes", () => {
+    install({
+      allyOnHitSlow: { slowPct: 40, ms: 2000, windowMs: 1000 },
+    });
+    const test = setUp();
+    test.allies.noteFrostCast(0);
+    // Well past the 1 s window.
+    test.setNow(5000);
+    swing(test);
+    expect(test.spies.applySlow).not.toHaveBeenCalled();
+  });
+
+  it("reports the hit to Requiem and heals the player from the wraith's share", () => {
+    install({ allySpellVamp: { pct: 5, ms: 2000 }, allyDamageHealPct: 50 });
+    const test = setUp();
+    swing(test);
+    expect(test.spies.onAllyHit).toHaveBeenCalledWith(expect.any(String));
+    expect(test.spies.healPlayer).toHaveBeenCalledWith(5);
+  });
+
+  it("banks Gravecall's charge on the killing blow", () => {
+    install({
+      zombieRevive: { kills: 5, allyKillsCount: 1, reductionPerRank: 0 },
+    });
+    const test = setUp();
+    test.allies.summon("wraith", 500, 500);
+    // Direct route: one swing that kills.
+    const enemy = makeEnemy("e1", 500, 500, 1);
+    test.enemies.push(enemy);
+    const wraith = test.allies.livingAllies()[0]!;
+    wraith.holdId = "e1";
+    for (let t = 0; t < 60 && reviveCharge().kills === 0; t++) {
+      test.allies.tick(50);
+    }
+    expect(reviveCharge().kills).toBe(1);
+  });
+
+  it("steals HP back for the ally that struck", () => {
+    state.source = { ...state.source, allyLifeStealPct: 50 };
+    const test = setUp();
+    state.source = { ...state.source, allyLifeStealPct: 50 };
+    swing(test);
+    const wraith = test.allies.livingAllies()[0]!;
+    expect(wraith.damageable.hp).toBe(wraith.damageable.maxHp);
+  });
+});
+
+describe("hooks", () => {
+  it("hurts one ally by id and ignores an unknown one", () => {
+    const { allies } = setUp();
+    const zombie = allies.summon("zombie", 100, 100);
+    // The body's snapshotted armour share (20%) takes the hit to 8.
+    allies.hurtAllyById(zombie.id, 10, "fire");
+    expect(zombie.damageable.hp).toBe(42);
+    allies.hurtAllyById("nobody", 10, "fire");
+    allies.hurtAllyById(zombie.id, 10, "fire");
+    expect(zombie.damageable.hp).toBe(34);
+  });
+
+  it("opens the frost window only when Cold Hands is learned", () => {
+    const test = setUp();
+    test.allies.noteFrostCast(0);
+    // No node: nothing to open, and a later swing slows nothing.
+    expect(test.spies.applySlow).not.toHaveBeenCalled();
+  });
+
+  it("points every living wraith at the enemy the player hurt", () => {
+    install({ wraiths: 1 });
+    const { allies, enemies } = setUp();
+    const wraith = allies.summon("wraith", 500, 500);
+    const dead = allies.summon("wraith", 500, 500);
+    dead.damageable.alive = false;
+    const zombie = allies.summon("zombie", 500, 500);
+    enemies.push(makeEnemy("e9", 600, 600));
+
+    allies.notePlayerDamaged("e9");
+
+    expect(wraith.holdId).toBe("e9");
+    expect(dead.holdId).toBeNull();
+    expect(zombie.holdId).toBeNull();
+  });
+
+  it("ignores the player's damage when no wraith is learned", () => {
+    const test = setUp();
+    const wraith = test.allies.summon("wraith", 500, 500);
+    test.allies.notePlayerDamaged("e1");
+    expect(wraith.holdId).toBeNull();
+  });
+});
+
+describe("Gravecall's raise", () => {
+  it("refuses without a charge, and reports what is missing", () => {
+    install({
+      zombieRevive: { kills: 5, allyKillsCount: 1, reductionPerRank: 0 },
+    });
+    const { allies } = setUp();
+    expect(allies.reviveState()).toEqual({
+      learned: true,
+      kills: 0,
+      required: 5,
+      zombies: 0,
+      canRaise: false,
+    });
+    expect(allies.raiseZombie()).toBe(false);
+    expect(allies.aliveCount()).toBe(0);
+  });
+
+  it("raises a zombie at the player once the charge is full", () => {
+    install({
+      zombieRevive: { kills: 5, allyKillsCount: 5, reductionPerRank: 0 },
+    });
+    const { allies, player } = setUp();
+    noteAllyKillingBlow();
+    expect(allies.reviveState().canRaise).toBe(true);
+
+    expect(allies.raiseZombie()).toBe(true);
+    expect(allies.reviveState().zombies).toBe(1);
+    expect(allies.reviveState().kills).toBe(0);
+    const zombie = allies.livingAllies()[0]!;
+    expect(zombie.sprite.x).toBeGreaterThan(player.x);
+    expect(zombie.sprite.y).toBeGreaterThan(player.y);
+  });
+
+  it("keeps the roster at two zombies", () => {
+    install({
+      zombieRevive: { kills: 5, allyKillsCount: 5, reductionPerRank: 0 },
+    });
+    const { allies } = setUp();
+    // Each raise spends the charge, so bank it again before the next.
+    for (let i = 0; i < 2; i++) {
+      noteAllyKillingBlow();
+      expect(allies.raiseZombie()).toBe(true);
+    }
+    noteAllyKillingBlow();
+    expect(allies.reviveState().canRaise).toBe(false);
+    expect(allies.raiseZombie()).toBe(false);
+    expect(allies.reviveState().zombies).toBe(2);
+  });
+});
+
+describe("roster bookkeeping", () => {
+  it("counts only the living, and lists only zombies as enemy targets", () => {
+    const { allies } = setUp();
+    const zombie = allies.summon("zombie", 0, 0);
+    const wraith = allies.summon("wraith", 0, 0);
+    expect(allies.targetableAllies()).toEqual([zombie]);
+    zombie.damageable.alive = false;
+    expect(allies.targetableAllies()).toEqual([]);
+    expect(allies.aliveCount()).toBe(1);
+    expect(allies.livingAllies()).toEqual([wraith]);
+  });
+
+  it("drops dead bodies on the next tick and reports each death", () => {
+    const { allies, spies } = setUp();
+    const zombie = allies.summon("zombie", 500, 500);
+    zombie.damageable.alive = false;
+    allies.tick(16);
+    expect(allies.aliveCount()).toBe(0);
+    expect(spies.onAllyDeath).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the roster without death procs at night end, or fully on reset", () => {
+    const { allies, spies } = setUp();
+    allies.summon("zombie", 0, 0);
+    allies.summon("wraith", 0, 0);
+    allies.killAll();
+    expect(allies.aliveCount()).toBe(0);
+    expect(spies.onAllyDeath).not.toHaveBeenCalled();
+
+    const again = allies.summon("wraith", 0, 0);
+    expect(again.id).toContain("ally_wraith_");
+    allies.clear();
+    expect(allies.aliveCount()).toBe(0);
+    // The serial restarts with the night, so ids stay short.
+    expect(allies.summon("wraith", 0, 0).id).toBe("ally_wraith_0");
+  });
+});
+
+describe("the scene's scene handle", () => {
+  it("is the scene the allies were built on", () => {
+    const test = setUp();
+    expect(test.allies.summon("zombie", 0, 0).sprite.scene).toBe(
+      test.scene as unknown as Phaser.Scene,
+    );
+  });
+});

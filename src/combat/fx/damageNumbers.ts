@@ -4,15 +4,16 @@ import {
   type DamageNumberMotion,
   type DamageNumbersConfig,
 } from "../../config/damageNumbers";
+import { presentationFamily, type DamageType } from "../rules/damageTypes";
 
-/** Spell ids that should present as lightning even if data flavor lags. */
+/** Spell ids that should present as lightning even if data damageType lags. */
 export const LIGHTNING_SPELL_IDS = new Set([
   "lightning_bolt",
   "chain_lightning",
 ]);
 
 export type DamageNumberSource = {
-  flavor?: string;
+  damageType?: DamageType;
   spellId?: string;
   heal?: boolean;
   /** A gear block (aegis): shows the word instead of an amount. */
@@ -30,21 +31,8 @@ export function damageNumberKindFromSource(
   if (source.spellId && LIGHTNING_SPELL_IDS.has(source.spellId)) {
     return "lightning";
   }
-  switch (source.flavor) {
-    case "fire":
-      return "fire";
-    case "frost":
-      return "frost";
-    case "lightning":
-      return "lightning";
-    case "water":
-      return "water";
-    case "poison":
-    case "plague":
-      return "poison";
-    default:
-      return "physical";
-  }
+  if (source.damageType) return presentationFamily(source.damageType);
+  return "physical";
 }
 
 /** Round for display; never show a 0 for a positive hit. */

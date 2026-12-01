@@ -84,11 +84,11 @@ export function bootstrapDefenseWorld(
   player.damageable.hp = playerHpMax;
   player.damageable.alive = true;
   const damageNumbers = new DamageNumberFx(scene);
-  player.damageable.onDamaged = (amount, flavor) => {
+  player.damageable.onDamaged = (amount, hit) => {
     if (isE2EEnabled()) recordPlayerHit(amount);
-    flashSpriteTint(scene, player.sprite, flavor);
+    flashSpriteTint(scene, player.sprite, hit.type);
     damageNumbers.floatFromSource(player.damageable.id, player.sprite, amount, {
-      flavor,
+      damageType: hit.type,
       incoming: true,
     });
   };

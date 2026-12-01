@@ -73,9 +73,29 @@ describe("compareGear", () => {
     expect(labels.some((l) => /damage$/.test(l) && l !== "Fire damage")).toBe(
       true,
     );
-    // Lower cooldown is better, so losing it is worse.
+    // Cooldown reads as a reduction: −25% → 0% is a rise, so it is worse.
     const cd = rows.find((r) => r.label.endsWith("cooldown"))!;
-    expect(cd).toMatchObject({ from: "25%", to: "0%", better: true });
+    expect(cd).toMatchObject({
+      from: "−25%",
+      to: "0%",
+      delta: "▲25%",
+      better: false,
+    });
+  });
+
+  it("shows a cooldown reduction as a helping drop, not a red rise", () => {
+    const band = item(2, "band", {
+      rarity: "magic",
+      affixes: [{ id: "of_quick", value: 9, spell: "meteor" }],
+    });
+    const g = gear([band]);
+    const rows = compareGear(catalog, g, equipItem(catalog, g, 2));
+    expect(rows.find((r) => r.label.endsWith("cooldown"))).toMatchObject({
+      from: "0%",
+      to: "−9%",
+      delta: "▼9%",
+      better: true,
+    });
   });
 
   it("counts on-hit effects and lifesteal from uniques", () => {
@@ -97,6 +117,7 @@ describe("compareGear", () => {
       to: "5g",
       delta: "▼100",
       better: false,
+      keep: true,
     });
     expect(goldAfterRow("Gold after sale", 5, 30)).toMatchObject({
       to: "35g",

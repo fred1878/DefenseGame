@@ -52,14 +52,14 @@ import {
   hasUiPart,
   skinRedCloseButton,
 } from "../layout/uiFrame";
-import { ensureTalentIcons, talentIconKey } from "../talentPanel/talentIcons";
+import { talentIconFrame } from "../talentPanel/talentIcons";
 import {
   type Connector,
   layoutPactRing,
   layoutTalentBoard,
   type NodeSlot,
+  rowLabelWidths,
   TALENT_LAYOUT as L,
-  type TalentBoardLayout,
 } from "../talentPanel/talentPanelLayout";
 import {
   attunementBoxView,
@@ -83,8 +83,20 @@ type TalentTapRect = {
   onTap: () => void;
 };
 
+/** A drawn node name, before its row decides how much width it may keep. */
+type NodeLabel = {
+  station: number;
+  x: number;
+  name: string;
+  text: Phaser.GameObjects.Text;
+};
+
 const DISABLED_ALPHA = 0.4;
 const REGISTRY_TREE = "talentTreeId";
+/** Name top below its orb: close enough that icon, rank and name read as one. */
+const NODE_LABEL_DY = 11;
+/** The box one 12 px name line fills from that top. */
+const NODE_LABEL_H = 13;
 
 /** A tree opens on its station-1 node, or its first node when it has no gate. */
 function firstNodeId(tree: TalentTreeDef): string {
@@ -112,7 +124,7 @@ const STATE_RING: Record<
  * and reset is always free.
  */
 /** Texture keys whose arrival changes what the talents panel can draw. */
-const TALENT_PANEL_ART_PREFIXES = ["talent_icon_", "uipart_", "ui_icons_"];
+const TALENT_PANEL_ART_PREFIXES = ["talent_icons_", "uipart_", "ui_icons_"];
 
 export function isTalentPanelArtKey(key: unknown): boolean {
   return (
@@ -338,7 +350,6 @@ export class TalentPanel {
     this.selectedNodeId = firstNodeId(firstTree);
     this.selectedPactId = catalog.pacts[0]?.id ?? "";
 
-    ensureTalentIcons(scene);
     scene.textures.on("addtexture", this.onTextureAdded);
     rerenderTextsWhenFontReady(
       `700 16px "${PIXEL_FONT}"`,
@@ -675,13 +686,13 @@ export class TalentPanel {
     spent: number,
   ): void {
     const empty = tree.nodes.length === 0;
-    const iconKey = talentIconKey(tree.icon);
-    if (!this.scene.textures.exists(iconKey)) return;
+    const icon = talentIconFrame(this.scene, tree.icon);
+    if (!icon) return;
     const size = empty ? 18 : 24;
     this.add(
       this.barLayer,
       this.scene.add
-        .image(x + w / 2, L.barY + (empty ? 15 : 19), iconKey)
+        .image(x + w / 2, L.barY + (empty ? 15 : 19), icon.key, icon.frame)
         .setDisplaySize(size, size)
         .setTint(treeChipTint(selected, spent))
         .setAlpha(empty ? 0.45 : 1),
@@ -732,11 +743,14 @@ export class TalentPanel {
     // Station numerals down the gutter; an open station gets a lit badge.
     this.drawStationNumerals(layout.stationCentersY, openStations);
 
-    const labelW = boardLabelWidths(tree, layout);
+    const labels: NodeLabel[] = [];
     for (const node of tree.nodes) {
       const slot = layout.nodes.find((n) => n.id === node.id);
-      if (slot) this.drawNode(tree, node, slot, talents, labelW);
+      if (slot) labels.push(this.drawNode(tree, node, slot, talents));
     }
+    // Fitted last, a row at a time: a name may borrow the width its neighbours
+    // are not using, which needs every name drawn and measured first.
+    this.fitBoardLabels(labels);
   }
 
   /** The lit band that covers every open station row. */
@@ -748,17 +762,22 @@ export class TalentPanel {
     const bandX = L.pad + 6;
     const bandW = GAME.width - 2 * bandX;
     const bandTop = centersY[0]! - L.orbR - 14;
-    const bandBottom = centersY[lastOpen]! + L.orbR + 14;
+    // No outline: the fill is the divider, and it ends halfway between the last
+    // open row's names and the next row's orbs, so a pitch change can never tuck
+    // it under an orb. A fully open board has no next row to divide, so the fill
+    // stops inside the frame rather than under its bottom border.
+    const rowY = centersY[lastOpen]!;
+    const namesBottom = rowY + L.orbR + NODE_LABEL_DY + NODE_LABEL_H;
+    const nextOrbTop = rowY + L.stationPitch - L.orbR;
+    const bandBottom = Math.min(
+      Math.round((namesBottom + nextOrbTop) / 2),
+      this.boardBottom + 4,
+    );
     const bandH = bandBottom - bandTop;
     const band = this.scene.add.graphics();
     band
       .fillStyle(DG.goldBright, 0.055)
-      .fillRoundedRect(bandX, bandTop, bandW, bandH, 12)
-      .lineStyle(1, DG.gold, 0.22)
-      .strokeRoundedRect(bandX, bandTop, bandW, bandH, 12)
-      // The leading edge: the station the next vigils open.
-      .fillStyle(DG.gold, 0.45)
-      .fillRect(bandX + 10, bandBottom - 3, bandW - 20, 2);
+      .fillRoundedRect(bandX, bandTop, bandW, bandH, 12);
     this.add(this.boardLayer, band);
   }
 
@@ -819,8 +838,7 @@ export class TalentPanel {
     node: TalentNode,
     slot: NodeSlot,
     talents: SaveTalents,
-    labelW: ReadonlyMap<string, number>,
-  ): void {
+  ): NodeLabel {
     const state = nodeState(this.catalog, talents, { tree, node });
     const selected = node.id === this.selectedNodeId;
     const g = this.scene.add.graphics();
@@ -834,10 +852,11 @@ export class TalentPanel {
       talentRank(talents, node.id),
       node.maxRank,
     );
-    this.drawNodeLabel(node, slot, state, labelW.get(node.id) ?? L.nodeStep);
+    const text = this.drawNodeLabel(node, slot, state);
     this.tap(`node-${node.id}`, slot.x, slot.y + 8, 76, 96, () =>
       this.selectNode(node.id),
     );
+    return { station: slot.station, x: slot.x, name: node.name, text };
   }
 
   private paintNodeRing(
@@ -862,13 +881,13 @@ export class TalentPanel {
     slot: NodeSlot,
     state: TalentNodeState,
   ): void {
-    const iconKey = talentIconKey(node.icon);
-    if (!this.scene.textures.exists(iconKey)) return;
+    const icon = talentIconFrame(this.scene, node.icon);
+    if (!icon) return;
     this.add(
       this.boardLayer,
       this.scene.add
-        .image(slot.x, slot.y - 3, iconKey)
-        .setDisplaySize(26, 26)
+        .image(slot.x, slot.y - 4, icon.key, icon.frame)
+        .setDisplaySize(32, 32)
         .setAlpha(nodeDim(state)),
     );
   }
@@ -899,30 +918,46 @@ export class TalentPanel {
     ).setOrigin(0.5);
   }
 
+  /** The name at its natural width; `fitBoardLabels` fits it to its row. */
   private drawNodeLabel(
     node: TalentNode,
     slot: NodeSlot,
     state: TalentNodeState,
-    maxWidth: number,
-  ): void {
-    const label = this.layerText(
+  ): Phaser.GameObjects.Text {
+    return this.layerText(
       this.boardLayer,
       slot.x,
-      slot.y + L.orbR + 16,
+      slot.y + L.orbR + NODE_LABEL_DY,
       node.name,
-      11,
+      12,
       nodeLabelColor(state),
       { align: "center", fontFamily: PIXEL_FONT },
     ).setOrigin(0.5, 0);
-    // One line, cut to a column's width: a full station row can put two long
-    // names side by side, and shorter names keep both readable.
-    fitText(label, node.name, maxWidth);
-    // Keep the name inside the board even on the outermost columns.
-    const half = Math.max((label.width || 0) / 2, 28);
-    label.x = Math.min(
-      Math.max(slot.x, L.pad + half),
-      GAME.width - L.pad - half,
-    );
+  }
+
+  /** Give each name what its row can spare, then centre it over its orb. */
+  private fitBoardLabels(labels: readonly NodeLabel[]): void {
+    const byStation = new Map<number, NodeLabel[]>();
+    for (const label of labels) {
+      const row = byStation.get(label.station);
+      if (row) row.push(label);
+      else byStation.set(label.station, [label]);
+    }
+    for (const row of byStation.values()) {
+      row.sort((a, b) => a.x - b.x);
+      const widths = rowLabelWidths(
+        row.map((l) => ({ x: l.x, w: l.text.width || 0 })),
+      );
+      row.forEach((l, i) => {
+        fitText(l.text, l.name, widths[i] ?? GAME.width);
+        // Keep the name inside the board even on the outermost columns.
+        const half = Math.max((l.text.width || 0) / 2, 28);
+        l.text.x = Math.min(
+          Math.max(l.x, L.pad + half),
+          GAME.width - L.pad - half,
+        );
+      });
+    }
   }
 
   private buildPacts(talents: SaveTalents): void {
@@ -1067,9 +1102,10 @@ export class TalentPanel {
       y += 30;
     }
     // Description is flavour: it stays only when the card has room left, so a
-    // node's real effects always win the space.
-    if (lines.length > 0 && y + 12 < L.detailY + L.detailH - 10) {
-      this.layerText(
+    // node's real effects always win the space. Measured, not guessed, because
+    // it wraps: whatever does not fit inside the card is dropped.
+    if (lines.length > 0) {
+      const description = this.layerText(
         this.sheetLayer,
         left,
         y + 6,
@@ -1078,6 +1114,9 @@ export class TalentPanel {
         DG.textSecondary,
         { wordWrap: { width: right - left } },
       );
+      if (description.getBounds().bottom > L.detailY + L.detailH - 6) {
+        description.destroy();
+      }
     }
   }
 
@@ -1451,34 +1490,6 @@ type TalentNode = TalentCatalog["trees"][number]["nodes"][number];
 function treeChipTint(selected: boolean, spent: number): number {
   if (selected) return DG.goldBright;
   return spent > 0 ? DG.gold : DG.steel;
-}
-
-/** Side or column width a node name may use, from the row it sits in. */
-function boardLabelWidths(
-  tree: TalentTreeDef,
-  layout: TalentBoardLayout,
-): Map<string, number> {
-  const widths = new Map<string, number>();
-  // A name may use the gap to its nearest neighbour in the same station row: a
-  // five-wide row leaves about one column per name, so a longer name is cut
-  // rather than run into the name beside it.
-  for (const station of new Set(tree.nodes.map((n) => n.station))) {
-    const row = tree.nodes
-      .filter((n) => n.station === station)
-      .map((n) => ({
-        id: n.id,
-        x: layout.nodes.find((l) => l.id === n.id)?.x,
-      }))
-      .filter((n): n is { id: string; x: number } => typeof n.x === "number")
-      .sort((a, b) => a.x - b.x);
-    row.forEach((node, i) => {
-      const left = i > 0 ? node.x - row[i - 1]!.x : Number.POSITIVE_INFINITY;
-      const right =
-        i < row.length - 1 ? row[i + 1]!.x - node.x : Number.POSITIVE_INFINITY;
-      widths.set(node.id, Math.max(56, Math.min(left, right, L.nodeStep) - 6));
-    });
-  }
-  return widths;
 }
 
 /** Icon alpha: locked rows dim the art, a locked prerequisite less so. */

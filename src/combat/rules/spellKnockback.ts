@@ -7,7 +7,7 @@ import { talentLightningKnockbackPct } from "./talentHooks";
 
 /** Static Charge pushes lightning spells further, ramping while the caster stands still. */
 function lightningKnockbackMul(def: SpellDefinition): number {
-  return def.damageFlavor === "lightning"
+  return def.damageType === "lightning"
     ? 1 + talentLightningKnockbackPct() / 100
     : 1;
 }

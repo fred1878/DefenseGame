@@ -20,7 +20,7 @@ const bomb = {
     damage: 1,
     radiusWu: 2,
     rangeWu: 3,
-    flavor: "fire",
+    damageType: "fire",
     knockbackWu: 0,
     throwMs: 280,
     projectile: "spellArcBomb",

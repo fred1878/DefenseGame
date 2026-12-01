@@ -179,7 +179,9 @@ describe("ShopPanel", () => {
     h.tap("shop-card-0");
     // Selecting builds the lines, pills, compare rows and info paragraph.
     expect(h.scene.made("text").length).toBeGreaterThan(atOpen + 30);
-    expect(h.texts().join("\n")).toContain("Gold after purchase");
+    expect(h.texts().join("\n")).not.toContain(
+      "Tap a card to see its stats and compare.",
+    );
   });
 
   it("keeps the built panel between opens and refreshes it on reopen", () => {
@@ -197,6 +199,40 @@ describe("ShopPanel", () => {
     expect(h.scene.created.length).toBe(built);
     expect(h.texts()).toContain("4321g");
     expect(h.ids()).toContain("shop-close");
+  });
+
+  it("reopens a cached panel without re-rendering unchanged labels", () => {
+    /** Colour / weight / glow writes: each one re-renders a text canvas. */
+    const styleWrites = (h: ReturnType<typeof open>) =>
+      h.scene.created.reduce(
+        (n, o) =>
+          o.kind === "text"
+            ? n +
+              o.callsTo("setColor").length +
+              o.callsTo("setFontStyle").length +
+              o.callsTo("setShadow").length
+            : n,
+        0,
+      );
+    const stocked = panelSave(2, 5000);
+    stocked.shops.trader = [
+      { kind: "consumable", id: "fire_bomb", qty: 2 },
+      { kind: "consumable", id: "health_potion", qty: 3 },
+      { kind: "consumable", id: "smoke_bomb", qty: 1 },
+    ];
+    const h = open("trader", stocked);
+    const atOpen = styleWrites(h);
+    expect(atOpen).toBeGreaterThan(0);
+    h.tap("shop-close");
+    h.panel.reopen();
+    // Same save and stock: every label already shows what the refresh wants.
+    expect(styleWrites(h)).toBe(atOpen);
+
+    // A real change still repaints (1 gold greys every price).
+    h.onChange({ ...h.save(), gold: 1 });
+    h.tap("shop-close");
+    h.panel.reopen();
+    expect(styleWrites(h)).toBeGreaterThan(atOpen);
   });
 
   it("refuses to reopen after destroy", () => {

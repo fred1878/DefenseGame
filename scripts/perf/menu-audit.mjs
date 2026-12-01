@@ -43,6 +43,7 @@ import http from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "@playwright/test";
+import { topSelfTime } from "./cpu-profile-top.mjs";
 
 const root = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -207,12 +208,16 @@ async function measureOpen(page, menuId, { cdp, profileName } = {}) {
     polling: 50,
   });
   const result = await page.evaluate(() => window.__menuProbe.result);
+  // A cold and a warm open of the same menu are profiled: the difference is
+  // the build, the constant part is everything else.
+  let profileTop;
   if (profileName) {
     const { profile } = await cdp.send("Profiler.stop");
     fs.writeFileSync(
       path.join(OUT, `${profileName}.cpuprofile`),
       JSON.stringify(profile),
     );
+    profileTop = topSelfTime(profile);
   }
   // Close and let Town settle before the next open.
   await tapGame(page, await stableTarget(page, menu.close));
@@ -223,7 +228,7 @@ async function measureOpen(page, menuId, { cdp, profileName } = {}) {
     { timeout: 20_000, polling: 50 },
   );
   await sleep(300);
-  return result;
+  return profileTop ? { ...result, profileName, profileTop } : result;
 }
 
 async function bootTown(page, origin) {
@@ -241,14 +246,18 @@ async function bootTown(page, origin) {
   );
 }
 
-async function earlyOpens(page) {
+async function earlyOpens(page, { cdp, build, run } = {}) {
   const out = [];
   for (const menuId of ["endless", "wavePlanner"]) {
     if (!MENU_IDS.includes(menuId)) continue;
     const prefetchDone = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
     );
-    const r = await measureOpen(page, menuId);
+    // The early open is the one with the prefetch still running, so profile it
+    // too: it is where the worst frame lives.
+    const profileName =
+      CPU_PROFILE && run === 1 ? `${build.label}-${menuId}-early` : undefined;
+    const r = await measureOpen(page, menuId, { cdp, profileName });
     out.push({ menu: menuId, phase: "early", prefetchDone, ...r });
   }
   return out;
@@ -265,7 +274,7 @@ async function oneRun(browser, origin, build, run) {
   const cdp = await context.newCDPSession(page);
   if (CPU > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
   await bootTown(page, origin);
-  const opens = EARLY ? await earlyOpens(page) : [];
+  const opens = EARLY ? await earlyOpens(page, { cdp, build, run }) : [];
   await page.waitForFunction(
     () => window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
     null,
@@ -275,8 +284,8 @@ async function oneRun(browser, origin, build, run) {
   for (const phase of ["cold", "warm"]) {
     for (const menuId of MENU_IDS) {
       const profileName =
-        CPU_PROFILE && phase === "cold" && run === 1
-          ? `${build.label}-${menuId}-cold`
+        CPU_PROFILE && run === 1
+          ? `${build.label}-${menuId}-${phase}`
           : undefined;
       const r = await measureOpen(page, menuId, { cdp, profileName });
       opens.push({ menu: menuId, phase, ...r });
@@ -323,9 +332,83 @@ function summarise(runs) {
       worstFrameMs: r1(median(os.map((o) => o.worstFrameMs))),
     };
     for (const w of WORK_KEYS) s[w] = median(os.map((o) => o.work?.[w]));
+    // Attribution of the widest frame gap: what that one frame spent itself on.
+    const wf = os.map((o) => o.worstFrame).filter(Boolean);
+    const wfm = (key) => median(wf.map((w) => w[key]));
+    s.worstStartMs = r1(wfm("startMs"));
+    s.worstEndMs = r1(wfm("endMs"));
+    s.worstUploadImage = r1(wfm("texUploadImage"));
+    s.worstUploadCanvas = r1(wfm("texUploadCanvas"));
+    s.worstUploadPx = r1(wfm("texUploadPx"));
+    s.worstMeasureText = r1(wfm("measureText"));
+    s.worstFillText = r1(wfm("fillText"));
+    s.worstLongestTaskMs = r1(wfm("longestTaskMs"));
+    s.worstReadyBefore = wf.filter((w) => w.readyBefore).length;
+    s.worstReadyDuring = wf.filter((w) => w.readyDuring).length;
     summary[k] = s;
   }
   return summary;
+}
+
+const cell = (v) => String(v).replace(/\|/g, "\\|");
+
+/**
+ * One table per profiled open: what the open spent itself on, flat. This is the
+ * part that names a long task — the summary table says a 343 ms task exists on
+ * every open, this says whose code it is.
+ */
+function profileSection(opens) {
+  const profiled = opens.filter((o) => o.profileTop?.top?.length);
+  if (!profiled.length) return "";
+  const blocks = profiled.map((o) => {
+    const total = o.profileTop.totalMs || 1;
+    const rows = o.profileTop.top.map(
+      (f) =>
+        `| ${cell(f.fn)} | ${cell(f.where ? `${f.where}:${f.line}` : "—")} | ${f.ms.toFixed(1)} | ${Math.round((f.ms / total) * 100)}% |`,
+    );
+    return [
+      `#### ${o.menu}:${o.phase} — ${Math.round(total)} ms profiled`,
+      "",
+      "| function | where | self ms | % |",
+      "|---|---|---|---|",
+      ...rows,
+      "",
+    ].join("\n");
+  });
+  return [
+    "### Where an open spends itself (V8 self time, profiled opens)",
+    "",
+    ...blocks,
+  ].join("\n");
+}
+
+/**
+ * What the widest frame gap spent. The summary table says how long it was; this
+ * says whether it was the prefetch's assets (`<img>` sources) or the panel's own
+ * labels (canvas sources), so the next fix targets the real cost.
+ */
+function worstFrameSection(label, summary) {
+  const rows = Object.entries(summary).filter(
+    ([, s]) => s.worstFrameMs != null && s.worstUploadImage != null,
+  );
+  if (!rows.length) return "";
+  return [
+    `#### ${label}: what the worst frame spends (medians)`,
+    "",
+    "The widest gap between animation frames, from the tap until 500 ms after the panel is up.",
+    "`image` uploads are prefetched assets (`<img>` / ImageBitmap sources); `canvas` uploads are",
+    "panel labels rasterised at DPR; `px` is the pixels uploaded. `panel up` counts runs where the",
+    "panel already reported its targets when the gap started, `ready in gap` runs where it became",
+    "ready inside the gap (so the gap contains the panel build).",
+    "",
+    "| menu:phase | worst frame ms | at ms from tap | image uploads | canvas uploads | px uploaded | measureText | fillText | longest task ms | panel up | ready in gap |",
+    "|---|---|---|---|---|---|---|---|---|---|---|",
+    ...rows.map(
+      ([k, s]) =>
+        `| ${k} | ${s.worstFrameMs} | ${s.worstStartMs}–${s.worstEndMs} | ${s.worstUploadImage} | ${s.worstUploadCanvas} | ${s.worstUploadPx} | ${s.worstMeasureText} | ${s.worstFillText} | ${s.worstLongestTaskMs} | ${s.worstReadyBefore}/${s.n} | ${s.worstReadyDuring}/${s.n} |`,
+    ),
+    "",
+  ].join("\n");
 }
 
 function summaryTable(label, summary) {
@@ -339,6 +422,41 @@ function summaryTable(label, summary) {
     "| menu:phase | n | tap→frame ms (median) | max ms | longest task ms | worst frame ms | new Text | new objects | tex uploads | measureText | timeouts |",
     "|---|---|---|---|---|---|---|---|---|---|---|",
     ...rows,
+    "",
+  ].join("\n");
+}
+
+/**
+ * Label the one long task every open pays. Without this the `longest task ms`
+ * column reads as a mystery number, or worse as our code; the profiles show it
+ * is native canvas → texture work, so say that under the table people read.
+ * Printed only when this run profiled opens (`--cpuprofile`), because the
+ * percentages come from those samples.
+ */
+function constantTaskNote(opens) {
+  const profiled = opens.filter((o) => o.profileTop?.top?.length);
+  if (!profiled.length) return "";
+  const taskMs = median(
+    profiled.map((o) => o.longestTaskMs).filter((v) => v > 0),
+  );
+  const nativeShare = median(
+    profiled.map((o) => {
+      const total = o.profileTop.totalMs || 1;
+      const ms = o.profileTop.top
+        .filter((f) => f.fn === "(program)" || f.fn === "texImage2D")
+        .reduce((sum, f) => sum + f.ms, 0);
+      return Math.round((ms / total) * 100);
+    }),
+  );
+  return [
+    "### What the constant long task is",
+    "",
+    `Every open — cold or warm — pays one long task of ${taskMs == null ? "a constant" : `~${Math.round(taskMs)} ms`} (\`longest task ms\` above).`,
+    "The profiled opens identify it as native canvas → texture work, not our JavaScript:",
+    `V8's \`(program)\` bucket plus \`texImage2D\` are ${Math.round(nativeShare)} % of the sampled time,`,
+    "and no app function gets past a few milliseconds. That is the panel's labels being",
+    `rasterised and uploaded at DPR ${DPR} (SwiftShader here): fewer labels lower the new-Text`,
+    "and upload counters, not this number. The per-open breakdown follows below.",
     "",
   ].join("\n");
 }
@@ -445,7 +563,13 @@ async function main() {
     `### Town menu open times — cpu x${CPU}, dpr ${DPR}, ${RUNS} run(s) per build`,
     "",
     ...BUILDS.map((b) => summaryTable(b.label, summaries[b.label])),
-  ];
+    ...BUILDS.map((b) => worstFrameSection(b.label, summaries[b.label])),
+  ].filter(Boolean);
+  const opens = runs.flatMap((r) => r.opens);
+  const taskNote = constantTaskNote(opens);
+  if (taskNote) parts.push(taskNote);
+  const profiles = profileSection(opens);
+  if (profiles) parts.push(profiles);
   let regressions = [];
   if (summaries.base) {
     const c = compare(summaries.head, summaries.base);

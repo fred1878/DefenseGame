@@ -1,8 +1,10 @@
 import { playerTuning } from "../../config/player";
-import { enemyCombatTick } from "./enemyCombatModules";
+import { enemyCombatTick, type EnemyPlayerHit } from "./enemyCombatModules";
+import type { EnemyAttackTarget } from "../../entities/EnemyCombat";
 import { tuning } from "../../tuning/gameTuning";
-import type Phaser from "phaser";
-import { applyDamage, MELEE_HIT_FLAVOR } from "../../combat/rules/DamageSystem";
+import Phaser from "phaser";
+import { applyDamage, enemyHit } from "../../combat/rules/DamageSystem";
+import { arcHitboxHitsTarget } from "../../combat/rules/Hitbox";
 import { updateEnemyBrain } from "../../ai/EnemyBrain";
 import {
   createPlayerAggroProbe,
@@ -27,7 +29,7 @@ import {
 import { worldDisplayPx, worldUnit } from "../../config/worldScale";
 import { interruptEnemyAttack } from "../../entities/enemyRanged/attackInterrupt";
 import type { EnemyProjectile } from "../../entities/Projectile";
-import type { Damageable } from "../../combat/rules/DamageSystem";
+import type { Damageable, DamageType } from "../../combat/rules/DamageSystem";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import {
   decayEnemyKnockback,
@@ -66,13 +68,240 @@ export type DefenseEnemyTickHost = {
   endlessInfiniteHp?: boolean;
   /** An enemy hit the player (riposte window). */
   onPlayerHit?: () => void;
+  /** Living zombies: an enemy takes the closer of these and the player. */
+  allies?: readonly EnemyAggroAlly[] | undefined;
+  /** Every living body: a swing that lands also catches these in its arc. */
+  swingAllies?: readonly EnemyAggroAlly[] | undefined;
+  /** Land a swing on an ally (the scene applies the ally's own mitigation). */
+  damageAlly?:
+    | ((allyId: string, amount: number, damageType: DamageType) => void)
+    | undefined;
 };
+
+/** A risen body an enemy can reach. */
+export type EnemyAggroAlly = {
+  id: string;
+  x: number;
+  y: number;
+  radius: number;
+  damageable: Damageable;
+};
+
+/**
+ * Which body one enemy goes for: the player or a zombie, whichever it is
+ * closer to. Same aggro radius and priority for both, so a zombie parked in
+ * front of a pack soaks it.
+ */
+function pickAggroTarget(
+  enemy: EnemyInstance,
+  px: number,
+  py: number,
+  playerRadius: number,
+  playerDamageable: Damageable,
+  allies: readonly EnemyAggroAlly[] | undefined,
+): EnemyAggroAlly {
+  let best: EnemyAggroAlly = {
+    id: "player",
+    x: px,
+    y: py,
+    radius: playerRadius,
+    damageable: playerDamageable,
+  };
+  let bestD = Math.hypot(px - enemy.sprite.x, py - enemy.sprite.y);
+  for (const ally of allies ?? []) {
+    if (!ally.damageable.alive) continue;
+    const d = Math.hypot(ally.x - enemy.sprite.x, ally.y - enemy.sprite.y);
+    if (d < bestD) {
+      bestD = d;
+      best = ally;
+    }
+  }
+  return best;
+}
 
 export type DefenseEnemyTickResult = {
   wallHp: number;
   playerInvulnMs: number;
   enemyProjectiles: EnemyProjectile[];
 };
+
+/** One enemy's peer rows: every other live enemy, positions refreshed. */
+function fillPeerRows(
+  liveEnemies: readonly EnemyInstance[],
+  selfId: string,
+  agentRows: NavPeerAgent[],
+  allyRows: EnemyPeerAlly[],
+): { peerAgents: NavPeerAgent[]; peerAllies: EnemyPeerAlly[] } {
+  const peerAgents: NavPeerAgent[] = [];
+  const peerAllies: EnemyPeerAlly[] = [];
+  for (let i = 0; i < liveEnemies.length; i++) {
+    const o = liveEnemies[i]!;
+    if (o.id === selfId) continue;
+    const agent = agentRows[i]!;
+    const ally = allyRows[i]!;
+    agent.x = ally.x = o.sprite.x;
+    agent.y = ally.y = o.sprite.y;
+    peerAgents.push(agent);
+    peerAllies.push(ally);
+  }
+  return { peerAgents, peerAllies };
+}
+
+/** The body or structure one enemy swings at this frame. */
+function resolveAttackTarget(
+  host: DefenseEnemyTickHost,
+  e: EnemyInstance,
+  breachAttack: ReturnType<typeof resolveBreachAttack>,
+  combatTargetKind: "player" | "wall",
+  aggro: EnemyAggroAlly,
+): EnemyAttackTarget {
+  if (breachAttack) {
+    return {
+      kind: "wall",
+      x: breachAttack.x,
+      y: breachAttack.y,
+      structure: true,
+    };
+  }
+  if (combatTargetKind === "player") {
+    return {
+      kind: "player",
+      x: aggro.x,
+      y: aggro.y,
+      radius: aggro.radius,
+      damageable: aggro.damageable,
+    };
+  }
+  return {
+    kind: "wall",
+    ...wallCombatPoint(e.sprite.x, host.scene.registry),
+  };
+}
+
+/** A landed wall hit: breach structures first, otherwise the night wall. */
+function wallHitHandler(
+  host: DefenseEnemyTickHost,
+  e: EnemyInstance,
+  breachAttack: ReturnType<typeof resolveBreachAttack>,
+  subtractWallHp: (damage: number) => void,
+): () => void {
+  return () => {
+    if (breachAttack) {
+      host.structures?.damage(breachAttack.uid, breachAttack.hitDamage);
+      return;
+    }
+    subtractWallHp(e.combatTuning.wall.damage);
+  };
+}
+
+/**
+ * Land `hit` on one body, honouring the player's guards and i-frames. Returns
+ * the player's remaining invulnerability (unchanged unless the player was hit).
+ */
+function landSwingOn(
+  host: DefenseEnemyTickHost,
+  enemy: EnemyInstance,
+  hit: EnemyPlayerHit,
+  body: EnemyAggroAlly,
+  playerInvulnMs: number,
+  playerDamageable: Damageable,
+): number {
+  const player = body.damageable.team === "player";
+  if (player) {
+    if (playerInvulnMs > 0) return playerInvulnMs;
+    // God mode (E2E) and endless infinite HP protect the player only: a risen
+    // body must still take hits or ally damage cannot be exercised in tests.
+    if (host.endlessInfiniteHp || host.registry.get("e2eGodMode")) {
+      return playerInvulnMs;
+    }
+  } else if (!body.damageable.alive) {
+    return playerInvulnMs;
+  }
+  // The trailing id marks a melee attacker, which is what thorns hits back.
+  applyDamage(
+    body.damageable,
+    enemyHit(
+      hit.damage * (player ? playerIncomingDamageMult() : 1),
+      enemy.damageType,
+      "weapon",
+      "melee",
+      { attackerId: enemy.id, attackerCrit: hit },
+    ),
+  );
+  if (!player) return playerInvulnMs;
+  host.onPlayerHit?.();
+  playerDamageable.alive = playerDamageable.hp > 0;
+  return playerTuning().playerHitInvulnMs;
+}
+
+/**
+ * Land one enemy swing: on the body it chose, then on every other body standing
+ * in its arc — the player, zombies and wraiths alike. The arc pass is a plain
+ * hitbox test, so a wraith is caught even while the player is invulnerable or
+ * in god mode.
+ */
+function resolveEnemyStrike(
+  host: DefenseEnemyTickHost,
+  enemy: EnemyInstance,
+  hit: EnemyPlayerHit,
+  target: EnemyAggroAlly,
+  playerInvulnMs: number,
+  playerDamageable: Damageable,
+): number {
+  if (hit.damage <= 0) return playerInvulnMs;
+  let invuln = landSwingOn(
+    host,
+    enemy,
+    hit,
+    target,
+    playerInvulnMs,
+    playerDamageable,
+  );
+  const melee = enemy.combatTuning.melee;
+  if (!melee) return invuln;
+  const arcHalf = Phaser.Math.DegToRad(melee.arcDeg / 2);
+  const rangePx = worldUnit(melee.rangeWu, host.registry);
+  const catches = (x: number, y: number, radius: number): boolean =>
+    arcHitboxHitsTarget(
+      enemy.sprite.x,
+      enemy.sprite.y,
+      enemy.combat.facing,
+      rangePx,
+      arcHalf,
+      x,
+      y,
+      radius,
+    );
+  if (host.damageAlly) {
+    for (const body of host.swingAllies ?? []) {
+      if (body.id === target.id || !body.damageable.alive) continue;
+      if (!catches(body.x, body.y, body.radius)) continue;
+      host.damageAlly(body.id, hit.damage, enemy.damageType);
+    }
+  }
+  const hurt = host.playerHurtbox;
+  if (
+    target.damageable.team !== "player" &&
+    hurt.damageable.alive &&
+    catches(hurt.x, hurt.y, hurt.radius)
+  ) {
+    invuln = landSwingOn(
+      host,
+      enemy,
+      hit,
+      {
+        id: "player",
+        x: hurt.x,
+        y: hurt.y,
+        radius: hurt.radius,
+        damageable: hurt.damageable,
+      },
+      invuln,
+      playerDamageable,
+    );
+  }
+  return invuln;
+}
 
 /** Per-enemy brain, behavior combat, wall damage, player hits. */
 export function tickDefenseEnemies(
@@ -130,23 +359,33 @@ export function tickDefenseEnemies(
       enforceEnemyDefenseBounds(e, bodyRadiusPx);
       continue;
     }
-    const peerAgents: NavPeerAgent[] = [];
-    const peerAllies: EnemyPeerAlly[] = [];
-    for (let i = 0; i < liveEnemies.length; i++) {
-      const o = liveEnemies[i]!;
-      if (o.id === e.id) continue;
-      const agent = peerAgentRows[i]!;
-      const ally = peerAllyRows[i]!;
-      agent.x = ally.x = o.sprite.x;
-      agent.y = ally.y = o.sprite.y;
-      peerAgents.push(agent);
-      peerAllies.push(ally);
-    }
-    const brain = updateEnemyBrain(e, e.nav, host.navGrid, px, py, delta, {
-      peerAgents,
-      peerAllies,
-      playerAggroProbe,
-    });
+    const { peerAgents, peerAllies } = fillPeerRows(
+      liveEnemies,
+      e.id,
+      peerAgentRows,
+      peerAllyRows,
+    );
+    const aggro = pickAggroTarget(
+      e,
+      px,
+      py,
+      playerRadius,
+      playerDamageable,
+      host.allies,
+    );
+    const brain = updateEnemyBrain(
+      e,
+      e.nav,
+      host.navGrid,
+      aggro.x,
+      aggro.y,
+      delta,
+      {
+        peerAgents,
+        peerAllies,
+        playerAggroProbe,
+      },
+    );
     host.enemyPathGoals.set(e.id, {
       targetKind: brain.targetKind,
       x: brain.targetX,
@@ -161,8 +400,8 @@ export function tickDefenseEnemies(
       host.navGrid,
       e.sprite.x,
       e.sprite.y,
-      px,
-      py,
+      aggro.x,
+      aggro.y,
       combatAggroPx,
       "defendWall",
       playerAggroProbe,
@@ -170,71 +409,38 @@ export function tickDefenseEnemies(
     const breachAttack = host.structures
       ? resolveBreachAttack(host.structures, e, combatTargetKind, px, py, delta)
       : null;
-    const attackTarget = breachAttack
-      ? {
-          kind: "wall" as const,
-          x: breachAttack.x,
-          y: breachAttack.y,
-          structure: true,
-        }
-      : combatTargetKind === "player"
-        ? {
-            kind: "player" as const,
-            x: px,
-            y: py,
-            radius: playerRadius,
-            damageable: playerDamageable,
-          }
-        : {
-            kind: "wall" as const,
-            ...wallCombatPoint(e.sprite.x, host.scene.registry),
-          };
-
-    const onWallHit = () => {
-      if (breachAttack) {
-        host.structures?.damage(breachAttack.uid, breachAttack.hitDamage);
-        return;
-      }
-      const wallDamage = e.combatTuning.wall.damage;
+    const attackTarget = resolveAttackTarget(
+      host,
+      e,
+      breachAttack,
+      combatTargetKind,
+      aggro,
+    );
+    const onWallHit = wallHitHandler(host, e, breachAttack, (wallDamage) => {
       wallHp = Math.max(0, wallHp - wallDamage);
-    };
+    });
     const playerHit = enemyCombatTick(e.behavior)({
       scene: host.scene,
       enemy: e,
       target: attackTarget,
       delta,
-      playerX: px,
-      playerY: py,
-      playerRadius,
+      playerX: aggro.x,
+      playerY: aggro.y,
+      playerRadius: aggro.radius,
       onWallHit,
       nextProjectileId: host.nextProjectileId,
       maskWorldObject: host.maskWorldObject,
       addProjectile: (proj) => enemyProjectiles.push(proj),
     });
 
-    if (
-      playerHit.damage > 0 &&
-      playerInvulnMs <= 0 &&
-      !host.endlessInfiniteHp &&
-      !host.registry.get("e2eGodMode")
-    ) {
-      // The trailing id marks a melee attacker, which is what thorns hits back.
-      applyDamage(
-        playerDamageable,
-        playerHit.damage * playerIncomingDamageMult(),
-        MELEE_HIT_FLAVOR,
-        undefined,
-        e.id,
-        playerHit,
-      );
-      host.onPlayerHit?.();
-      if (playerDamageable.hp <= 0) {
-        playerDamageable.alive = false;
-      } else {
-        playerDamageable.alive = true;
-      }
-      playerInvulnMs = playerTuning().playerHitInvulnMs;
-    }
+    playerInvulnMs = resolveEnemyStrike(
+      host,
+      e,
+      playerHit,
+      aggro,
+      playerInvulnMs,
+      playerDamageable,
+    );
 
     decayEnemyKnockback(e, delta);
     enforceEnemyDefenseBounds(e, bodyRadiusPx);

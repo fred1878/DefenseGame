@@ -1,23 +1,32 @@
 import Phaser from "phaser";
 import {
   hitFlashDurationMs,
-  hitFlashFlavorEntry,
-  hitFlashTintFor,
+  hitFlashFamilyEntry as hitFlashFamilyConfigEntry,
+  hitFlashTintFor as hitFlashFamilyTint,
 } from "../../config/hitFlash";
-import type { DamageFlavor } from "../rules/DamageSystem";
+import { presentationFamily, type DamageType } from "../rules/damageTypes";
 
-export { hitFlashDurationMs, hitFlashTintFor } from "../../config/hitFlash";
+export { hitFlashDurationMs } from "../../config/hitFlash";
+
+/** Entry for the type's presentation family (`impact` reads `physical`). */
+export function hitFlashFamilyEntry(type: DamageType) {
+  return hitFlashFamilyConfigEntry(presentationFamily(type));
+}
+
+export function hitFlashTintFor(type: DamageType): number {
+  return hitFlashFamilyTint(presentationFamily(type));
+}
 
 const TIMER_KEY = "hitFlashTimer";
-const FLAVOR_KEY = "hitFlashFlavor";
+const TYPE_KEY = "hitFlashType";
 const STRENGTH_KEY = "hitFlashStrength";
 
 /** Multiply-style tint at linear flash strength (1 = full hit color, 0 = white / no tint). */
 export function hitFlashTintAtStrength(
-  flavor: DamageFlavor,
+  damageType: DamageType,
   strength: number,
 ): number {
-  const full = hitFlashTintFor(flavor);
+  const full = hitFlashTintFor(damageType);
   const fr = (full >> 16) & 0xff;
   const fg = (full >> 8) & 0xff;
   const fb = full & 0xff;
@@ -33,13 +42,13 @@ function finishFlash(
   sprite.clearTint();
   sprite.setAlpha(1);
   sprite.setData(TIMER_KEY, undefined);
-  sprite.setData(FLAVOR_KEY, undefined);
+  sprite.setData(TYPE_KEY, undefined);
   sprite.setData(STRENGTH_KEY, undefined);
 }
 
 function applyTint(
   sprite: Phaser.GameObjects.Sprite | Phaser.Physics.Arcade.Sprite,
-  flavor: DamageFlavor,
+  damageType: DamageType,
   strength: number,
 ): void {
   if (strength <= 0) {
@@ -48,7 +57,7 @@ function applyTint(
     return;
   }
 
-  const entry = hitFlashFlavorEntry(flavor);
+  const entry = hitFlashFamilyEntry(damageType);
 
   if (entry.alphaFade) {
     sprite.setAlpha(Math.max(entry.peakAlpha * strength, 0.001));
@@ -64,7 +73,7 @@ function applyTint(
   // Phaser 4: setTint() no longer resets FILL mode, so pick the mode explicitly.
   sprite.setTintMode(Phaser.TintModes.MULTIPLY);
   if (entry.colorFade) {
-    sprite.setTint(hitFlashTintAtStrength(flavor, strength));
+    sprite.setTint(hitFlashTintAtStrength(damageType, strength));
   } else {
     sprite.setTint(entry.tint);
   }
@@ -75,24 +84,24 @@ export function reapplySpriteHitFlashIfActive(
   sprite: Phaser.GameObjects.Sprite | Phaser.Physics.Arcade.Sprite,
 ): void {
   if (typeof sprite.getData !== "function") return;
-  const flavor = sprite.getData(FLAVOR_KEY) as DamageFlavor | undefined;
-  if (!flavor) return;
+  const damageType = sprite.getData(TYPE_KEY) as DamageType | undefined;
+  if (!damageType) return;
   const strength = (sprite.getData(STRENGTH_KEY) as number | undefined) ?? 1;
-  applyTint(sprite, flavor, strength);
+  applyTint(sprite, damageType, strength);
 }
 
 export function flashSpriteTint(
   scene: Phaser.Scene,
   sprite: Phaser.GameObjects.Sprite | Phaser.Physics.Arcade.Sprite,
-  flavor: DamageFlavor,
+  damageType: DamageType,
 ): void {
   const prev = sprite.getData(TIMER_KEY) as Phaser.Tweens.Tween | undefined;
   prev?.stop();
 
-  sprite.setData(FLAVOR_KEY, flavor);
+  sprite.setData(TYPE_KEY, damageType);
   const counter = { strength: 1 };
   sprite.setData(STRENGTH_KEY, 1);
-  applyTint(sprite, flavor, 1);
+  applyTint(sprite, damageType, 1);
 
   const tween = scene.tweens.add({
     targets: counter,
@@ -101,7 +110,7 @@ export function flashSpriteTint(
     ease: "Linear",
     onUpdate: () => {
       sprite.setData(STRENGTH_KEY, counter.strength);
-      applyTint(sprite, flavor, counter.strength);
+      applyTint(sprite, damageType, counter.strength);
     },
     onComplete: () => finishFlash(sprite),
   });

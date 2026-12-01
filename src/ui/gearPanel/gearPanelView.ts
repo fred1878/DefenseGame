@@ -169,21 +169,21 @@ export function consumableTypeLabel(def: ConsumableDef): string {
 export type DetailSegment = { text: string; value?: boolean };
 
 export type DetailLine = {
-  icon: UiIconName;
+  /** Gutter icon; the implicit summary leaves it out and reads iconless. */
+  icon?: UiIconName;
   text: string;
   /** Icon tint: element colour for elemental stats and procs, else body text. */
   iconColor: string;
+  /** Body colour override, for a row de-emphasised against the affixes. */
+  color?: string;
+  /** Font size override in px (default 14). */
+  size?: number;
   /** Line split so its rolled number can take the band colour. */
   segments?: DetailSegment[];
   /** Band colour of the rolled number (random affixes only). */
   valueColor?: string;
   /** Affix name ("Fiery", "of Haste") or "" for base stats. */
   tag: string;
-};
-
-export type DetailPill = {
-  icon: UiIconName;
-  text: string;
 };
 
 const FLAVOR_ICON: Record<string, UiIconName> = {
@@ -211,6 +211,7 @@ const STAT_ICON: Record<string, UiIconName> = {
   lifestealPct: "droplet",
   spellDamagePct: "sparkles",
   spellCooldownPct: "sparkles",
+  classDamagePct: "target",
 };
 
 function modifierLine(m: StatModifier, tag: string): DetailLine {
@@ -234,14 +235,14 @@ function modifierLine(m: StatModifier, tag: string): DetailLine {
 function procLine(p: OnHitProc, tag: string): DetailLine {
   const icon: UiIconName =
     p.kind === "dot"
-      ? (FLAVOR_ICON[p.flavor] ?? "flame")
+      ? (FLAVOR_ICON[p.damageType] ?? "flame")
       : p.kind === "slow"
         ? "snowflake"
         : "zap";
   // Icon keeps the element colour: fire orange, frost blue, thunder yellow.
   const iconColor =
     p.kind === "dot"
-      ? (FLAVOR_TINT[p.flavor] ?? DG_THEME.textPrimary)
+      ? (FLAVOR_TINT[p.damageType] ?? DG_THEME.textPrimary)
       : p.kind === "slow"
         ? FLAVOR_TINT.frost!
         : FLAVOR_TINT.lightning!;
@@ -251,17 +252,6 @@ function procLine(p: OnHitProc, tag: string): DetailLine {
 /** Base-modifier index where the trait modifiers start (they come last). */
 export function traitModifierStart(r: ResolvedItem): number {
   return r.baseModifierCount - r.traitModifierCount;
-}
-
-/** Base stat chips for shop-style detail (armour, HP, etc.). */
-export function itemStatPills(r: ResolvedItem): DetailPill[] {
-  // The implicit is its own tagged line in every panel and a trait's stats
-  // carry the trait's name, so neither is a chip.
-  const from = r.implicit ? 1 : 0;
-  return r.modifiers.slice(from, traitModifierStart(r)).map((m) => {
-    const line = modifierLine(m, "");
-    return { icon: line.icon, text: line.text };
-  });
 }
 
 /** A trait with no plain stats (generation rules or a mechanic), as one line. */
@@ -289,7 +279,7 @@ export function implicitDetailLine(r: ResolvedItem): DetailLine | null {
 
 /**
  * Gear-mechanic and active-ability lines for an item (its unique effects, not
- * its stats). Shown in the detail panel and next to the stat pills in shops.
+ * its stats). Shown in the detail box of every gear panel.
  */
 export function itemEffectLines(r: ResolvedItem): DetailLine[] {
   const lines: DetailLine[] = (r.unique?.mechanics ?? []).map((m) => ({
@@ -379,15 +369,33 @@ export function setProgressDetailLines(
   );
 }
 
+/**
+ * The item's built-in stats — its rolled implicit and its base modifiers — as
+ * one iconless, dimmed row at the top of the card. They read as a subtitle:
+ * the affixes, procs and traits below are what the roll actually gave you.
+ */
+export function inherentDetailLine(r: ResolvedItem): DetailLine | null {
+  const implicit = implicitDetailLine(r);
+  const base = r.modifiers
+    .slice(r.implicit ? 1 : 0, traitModifierStart(r))
+    .map((m) => modifierLabel(m));
+  const parts = [...(implicit ? [implicit.text] : []), ...base];
+  if (parts.length === 0) return null;
+  return {
+    text: parts.join(" · "),
+    iconColor: DG_THEME.textSecondary,
+    color: DG_THEME.textSecondary,
+    size: 12,
+    tag: "",
+  };
+}
+
 export function itemDetailLines(
   catalog: GearCatalog,
   r: ResolvedItem,
 ): DetailLine[] {
-  const lines: DetailLine[] = r.modifiers
-    .slice(r.implicit ? 1 : 0, traitModifierStart(r))
-    .map((m) => modifierLine(m, ""));
-  const implicit = implicitDetailLine(r);
-  if (implicit) lines.unshift(implicit);
+  const inherent = inherentDetailLine(r);
+  const lines: DetailLine[] = inherent ? [inherent] : [];
   for (const p of r.unique?.procs ?? []) lines.push(procLine(p, ""));
   lines.push(...itemEffectLines(r));
   lines.push(...traitDetailLines(r));

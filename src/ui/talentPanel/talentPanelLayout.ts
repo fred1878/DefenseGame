@@ -19,17 +19,17 @@ export const TALENT_LAYOUT = {
   /** One flat board, five stations. */
   boardY: 172,
   boardPad: 12,
-  stationPitch: 92,
+  /** Room for a row's name plus the lit band's edge between two orb rows. */
+  stationPitch: 99,
   orbR: 30,
   /** Left gutter for the station numerals, so no orb can cover them. */
   stationGutter: 30,
-  /** Centre-to-centre spacing of two nodes at the same station. */
-  nodeStep: 118,
   /** Pacts nav row under the board. */
-  navY: 672,
+  navY: 688,
   navH: 56,
-  detailY: 740,
-  detailH: 202,
+  /** Node card: short enough that its spare air goes to the board instead. */
+  detailY: 756,
+  detailH: 186,
   /** Attunement box under the node card (tree view only). */
   attuneY: 962,
   attuneH: 124,
@@ -92,8 +92,10 @@ function columnGrid(catalog: TalentCatalog, width: number): ColumnGrid {
       return Math.max(1, ...perStation.values());
     }),
   );
-  // One spare column, so even a full row can put a child beside its parent.
-  const columns = widest + (widest >= 3 ? 1 : 0);
+  // One column per name, no spare: the widest station decides, and every row
+  // gets the whole span, so a five-wide row splits the board into five equal
+  // cells. A spare column used to squeeze those cells under a long name.
+  const columns = widest;
   const span = width - 2 * L.pad - 2 * L.orbR - L.stationGutter;
   const minX = L.pad + L.orbR + L.stationGutter;
   const step = columns > 1 ? span / (columns - 1) : 0;
@@ -238,6 +240,41 @@ function buildConnectors(
     }
   }
   return connectors;
+}
+
+/** One name in a station row: its orb centre and its natural text width. */
+export type RowLabel = { x: number; w: number };
+
+/**
+ * Width each name of one station row may take, left to right. A name keeps its
+ * natural width when it fits: two neighbours share the gap between their orbs,
+ * and the longer of the pair gives way only when their halves would meet. A
+ * name at the row's end slides in from the board's edge rather than shrinking.
+ */
+export function rowLabelWidths(row: readonly RowLabel[]): number[] {
+  /** Air between two neighbouring names. */
+  const AIR = 4;
+  /** Narrower than this, an ellipsis would say more than the name does. */
+  const MIN_W = 56;
+  const widths = row.map((n) => n.w);
+  // Shrinking one name by c frees c / 2 of the pair's shared gap, so a pair over
+  // its gap by `over` needs 2 * over from whichever name is longer. A few passes
+  // settle a row of three or more (one name shared by two neighbours).
+  for (let pass = 0; pass < row.length; pass++) {
+    let cut = false;
+    for (let i = 0; i + 1 < row.length; i++) {
+      const gap = row[i + 1]!.x - row[i]!.x - AIR;
+      const over = (widths[i]! + widths[i + 1]!) / 2 - gap;
+      if (over <= 0) continue;
+      const long = widths[i]! >= widths[i + 1]! ? i : i + 1;
+      const give = Math.min(over * 2, widths[long]! - MIN_W);
+      if (give <= 0) continue;
+      widths[long] = widths[long]! - give;
+      cut = true;
+    }
+    if (!cut) break;
+  }
+  return widths;
 }
 
 export function layoutTalentBoard(

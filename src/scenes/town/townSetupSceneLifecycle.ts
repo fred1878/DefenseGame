@@ -40,6 +40,19 @@ export function resumeTownFromSetup(town: Phaser.Scene): void {
   }
 }
 
+/**
+ * Keep the paused Town's background prefetch moving while a setup panel owns
+ * the screen. A paused scene emits no UPDATE and Phaser's LoaderPlugin refills
+ * its download queue from that event, so without this the prefetch stops after
+ * the batch already in flight: its texture uploads then land on the frames the
+ * panel first draws, and the rest of the queue bursts into the next Town frame
+ * when the panel closes.
+ */
+export function pumpPausedTownPrefetch(town: Phaser.Scene): void {
+  if (town.scene.isPaused?.(town.scene.key) !== true) return;
+  if (town.load.isLoading()) town.load.update();
+}
+
 export type FortifyLaunchData = {
   /** Current save (read once when Fortify opens). */
   getSave: () => SaveGame;
@@ -60,6 +73,12 @@ function launchSetupScene(
   const existing = host.scene.get(setupKey);
   if (existing?.scene.isActive()) {
     host.scene.stop(setupKey);
+  } else if (existing && host.scene.isSleeping(setupKey)) {
+    // Parked after a close: wake it with the new launch data, so the panel it
+    // kept built is refreshed instead of rebuilt (a warm open).
+    host.scene.wake(setupKey, data);
+    host.scene.bringToTop(setupKey);
+    return;
   }
   host.scene.launch(setupKey, data);
   host.scene.bringToTop(setupKey);
@@ -109,6 +128,25 @@ export function isWavePlannerSetupActive(game: Phaser.Game): boolean {
   );
 }
 
+/**
+ * Park a setup scene after its panel closed: sleep it (objects, panel and scroll
+ * state kept) and hand input back to Town. Reopening wakes it and refreshes the
+ * panel, the way the trader / blacksmith shops do with their kept panels.
+ */
+export function sleepTownSetupScene(
+  setup: Phaser.Scene,
+  afterTownResume?: () => void,
+): void {
+  const town = setup.scene.get("Town");
+  if (setup.sys.isActive()) {
+    setup.scene.sleep(setup.scene.key);
+  }
+  if (town) {
+    resumeTownFromSetup(town);
+  }
+  afterTownResume?.();
+}
+
 export function isAnyTownSetupSceneActive(game: Phaser.Game): boolean {
   return (
     isEndlessModeSetupActive(game) ||
@@ -125,7 +163,9 @@ export function dismissTownSetupScenes(game: Phaser.Game): void {
     TOWN_FORTIFY_SCENE_KEY,
   ]) {
     const scene = game.scene.getScene(key);
-    if (scene?.scene.isActive()) {
+    // Sleeping scenes still hold a built panel: stop those too, so a night or a
+    // fresh Town does not carry a parked roster around.
+    if (scene?.scene.isActive() || scene?.scene.isSleeping?.() === true) {
       game.scene.stop(key);
     }
   }

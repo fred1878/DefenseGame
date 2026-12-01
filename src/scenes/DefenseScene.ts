@@ -1,7 +1,7 @@
 import {
   applyDamage,
-  MELEE_HIT_FLAVOR,
-  STRUCTURE_DAMAGE_SOURCE,
+  playerReflectHit,
+  structureHit,
 } from "../combat/rules/DamageSystem";
 import { playerTuning } from "../config/player";
 import { maxNavObstacleClearancePx } from "../entities/entityPhysics";
@@ -30,6 +30,7 @@ import {
   gearUseActiveAbility,
   setGearEnemyLookup,
   setGearPlayerLookup,
+  takeLifestealHeal,
 } from "../gear/gearRuntime";
 import type { ActiveAbilityButton } from "../ui/hud/ActiveAbilityButton";
 import {
@@ -37,13 +38,35 @@ import {
   clearCrushingBlows,
 } from "./defense/talentWeaponHits";
 import {
+  drainGravePactHeal,
+  noteAllyDeath,
+  noteAllyHit,
+  requiemSpellVampPct,
+  resetAllyTalentState,
   setTalentPlayer,
   setTalentSceneHooks,
-  slowAoeRadiusMult,
+  aoeRadiusMult,
+  summonMaxHpBonus,
   talentCombatAbilities,
   wagerCoinPct,
 } from "../talents/talentCombat";
-import { applySpellBlastAt } from "../combat/rules/SpellEffects";
+import {
+  applyHealAmount,
+  applySpellBlastAt,
+} from "../combat/rules/SpellEffects";
+import {
+  clearSpellVampSink,
+  setSpellVampSink,
+} from "../combat/rules/spellVamp";
+import {
+  clearLifeStealSink,
+  setLifeStealSink,
+} from "../combat/rules/lifeSteal";
+import { talentLifestealScale } from "../combat/rules/talentHooks";
+import { setPlayerDamagedEnemySink } from "../combat/rules/allyAggro";
+import { gearSpellVampPct } from "../gear/gearRuntime";
+import { DefenseAllies } from "./defense/DefenseAllies";
+import type { AllyReviveButton } from "../ui/hud/AllyReviveButton";
 import { dotDamageMult } from "../combat/rules/dotDamage";
 import { COMBAT_FX_TEXTURE } from "../content/assets";
 import type { SpellDefinition } from "../content/spells";
@@ -196,6 +219,8 @@ export class DefenseScene extends Phaser.Scene {
     if (visible) this.consumables?.refresh(true);
   };
   private consumables: DefenseConsumables | null = null;
+  /** Gravecall's charge button (null until the node is learned). */
+  private reviveBtn: AllyReviveButton | null = null;
   private hudSetChromeVisible: ((visible: boolean) => void) | null = null;
   private hudSetGroundAim: ((spellId: string | null) => void) | null = null;
   private readonly onInputModalityChanged = (): void =>
@@ -221,6 +246,10 @@ export class DefenseScene extends Phaser.Scene {
     clearInputModalities(this);
     setGearEnemyLookup(null);
     setGearPlayerLookup(null);
+    // The ally sinks are module singletons: drop them with the run they point at.
+    setPlayerDamagedEnemySink(null);
+    clearSpellVampSink();
+    clearLifeStealSink();
     setTalentPlayer(null);
     setTalentSceneHooks(null);
     clearCrushingBlows();
@@ -502,6 +531,10 @@ export class DefenseScene extends Phaser.Scene {
       onUsePotion: () => this.consumables?.use("heal"),
       onUseBomb: () => this.consumables?.use("bomb"),
       onUseActive: (abilityId) => this.useActiveAbility(abilityId),
+      onRevive: () => {
+        if (this.run.nightEnded) return;
+        this.run.allies?.raiseZombie();
+      },
       getAutoAttackEnabled: () => this.run.autoAttackEnabled,
       setAutoAttackEnabled: (on) => {
         this.run.autoAttackEnabled = on;
@@ -525,6 +558,56 @@ export class DefenseScene extends Phaser.Scene {
       (id) => this.run.enemies.find((e) => e.id === id)?.damageable,
     );
     setGearPlayerLookup(() => this.run.player?.damageable);
+    this.reviveBtn = hud.reviveBtn;
+    // Bone Choir: raise the night's roster from the gear and talent state the
+    // run already applied, and wire the two combat sinks the tree's identity
+    // hangs on (spell vamp heals, and the wraith's held target).
+    this.run.allies?.clear();
+    resetAllyTalentState();
+    this.run.allies = new DefenseAllies({
+      scene: this,
+      wu: (n) => this.wu(n),
+      timeNow: () => this.time.now,
+      player: () => ({
+        x: this.run.player.sprite.x,
+        y: this.run.player.sprite.y,
+        damageable: this.run.player.damageable,
+      }),
+      enemies: () => this.run.enemies,
+      navGrid: () => this.getNavGrid(),
+      applySlow: (id, pct, ms) =>
+        this.run.enemySpellStatus.applySlow(id, pct, ms),
+      healPlayer: (n) => applyHealAmount(this.run.player.damageable, n),
+      onSummon: () => {
+        const bonus = summonMaxHpBonus();
+        if (bonus <= 0) return;
+        const body = this.run.player.damageable;
+        body.maxHp += bonus;
+        body.hp = Math.min(body.maxHp, body.hp + bonus);
+      },
+      onAllyDeath: () => noteAllyDeath(this.run.player.damageable.maxHp),
+      onAllyHit: (allyId) => noteAllyHit(allyId),
+      bounds: () => this.physics.world.bounds,
+    });
+    this.run.allies.spawnNight();
+    setPlayerDamagedEnemySink((enemyId) =>
+      this.run.allies?.notePlayerDamaged(enemyId),
+    );
+    setSpellVampSink({
+      ratePct: () => gearSpellVampPct() + requiemSpellVampPct(),
+      heal: (n) => applyHealAmount(this.run.player.damageable, n),
+    });
+    // Physical proc damage pays lifesteal through DamageSystem, not gearProcs.
+    setLifeStealSink({
+      healHit: (damage) => {
+        const body = this.run.player.damageable;
+        const heal = takeLifestealHeal(
+          damage,
+          talentLifestealScale(body.hp, body.maxHp),
+        );
+        if (heal > 0) applyHealAmount(body, heal);
+      },
+    });
     this.run.leaveEndlessBtn = hud.leaveEndlessBtn;
     this.minimap = hud.minimap;
     this.minimapLayout = hud.minimapLayout;
@@ -582,14 +665,12 @@ export class DefenseScene extends Phaser.Scene {
     };
     this.run.structures?.attachCombat({
       targets: () => this.run.enemyTargetCache,
-      hurt: (id, amount, flavor) => {
+      hurt: (id, amount, damageType, delivery) => {
         const target = this.run.enemyTargetCache.find((t) => t.id === id);
         if (target?.damageable.alive) {
           applyDamage(
             target.damageable,
-            amount,
-            flavor,
-            STRUCTURE_DAMAGE_SOURCE,
+            structureHit(amount, damageType, delivery),
           );
         }
       },
@@ -668,6 +749,9 @@ export class DefenseScene extends Phaser.Scene {
     if (!this.run.playerCanAct) this.cancelPendingGroundCast();
     const { px, py } = tickDefensePlayer(this.frameHost, delta);
     tickDefenseWorld(this.frameHost, delta, px, py);
+    // Grave Pact hands its heal back a slice at a time over its window.
+    const pactHeal = drainGravePactHeal(delta);
+    if (pactHeal > 0) applyHealAmount(this.run.player.damageable, pactHeal);
     // Thorns is queued by the hit resolver because that resolver runs inside the
     // enemy loop; land it now that the loop is done, so any kill it causes is
     // pruned below instead of freeing a pooled shell mid-iteration.
@@ -695,6 +779,7 @@ export class DefenseScene extends Phaser.Scene {
       btn.refresh(gearActiveCooldownRemaining(this.time.now, btn.abilityId));
     }
     this.consumables?.update(this.time.now);
+    this.reviveBtn?.refresh(this.run.allies.reviveState());
     this.updateTalentTimeStop(this.time.now);
     this.updateTalentStutter(this.time.now);
     this.updateTalentSlowTrail(this.time.now);
@@ -763,7 +848,7 @@ export class DefenseScene extends Phaser.Scene {
       baseDamage: keg.damage,
       blastRadiusWu: keg.radiusWu,
       blastKnockbackWu: 0,
-      damageFlavor: "fire",
+      damageType: "fire",
       onHit: {},
       iconFile: "",
     };
@@ -922,7 +1007,7 @@ export class DefenseScene extends Phaser.Scene {
     const py = this.run.player.sprite.y;
     const body = this.run.player.sprite.body as Phaser.Physics.Arcade.Body;
     const moving = Math.hypot(body.velocity.x, body.velocity.y) > 1;
-    const radius = this.wu(trail.radiusWu) * slowAoeRadiusMult();
+    const radius = this.wu(trail.radiusWu) * aoeRadiusMult();
     if (moving && now >= this.nextTrailDropAt) {
       this.nextTrailDropAt = now + trail.dropMs;
       const sprite = this.add
@@ -978,11 +1063,10 @@ export class DefenseScene extends Phaser.Scene {
   ): void {
     const target = this.run.enemies.find((e) => e.id === attackerId);
     if (!target?.damageable.alive) return;
+    // Arcane reflect: a cause of its own, still magic, so it pays spell vamp.
     applyDamage(
       target.damageable,
-      amount * gearSpellDamageMult(),
-      MELEE_HIT_FLAVOR,
-      "proc",
+      playerReflectHit(amount * gearSpellDamageMult(), "arcane"),
     );
     if (!target.damageable.alive) return;
     this.run.enemySpellStatus.applyStun(target.id, stunMs);
@@ -1032,6 +1116,7 @@ export class DefenseScene extends Phaser.Scene {
       Number.MAX_SAFE_INTEGER,
       "fire",
       "ignite",
+      "talent",
     );
   }
 

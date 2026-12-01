@@ -95,6 +95,32 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "gold",
   "attackSpeedPct",
   "moveSpeedPct",
+  "count",
+  "lifeStealPct",
+  "kills",
+  "allyKillsCount",
+  "reductionPerRank",
+  "hp",
+  "healPct",
+  "damageTakenMult",
+  "stepMs",
+  "decayMs",
+  "maxSteps",
+  "maxBonus",
+  "fromHpPct",
+  "perStack",
+  "maxStacks",
+  "holdMs",
+  "hpPct",
+  "damagePct",
+  "flatReduction",
+  "meleeMult",
+  "armourPerRank",
+  "durationMs",
+  "spellDamagePct",
+  "shadowDamagePct",
+  "boltPowerPct",
+  "pctPerAlly",
 ] as const;
 export const TALENTS_REQUIREMENT_BOOT_KEYS = ["node", "minRank"] as const;
 export const TALENTS_PACT_BOOT_KEYS = [
@@ -286,7 +312,6 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         lifeMs: whole("lifeMs"),
         radiusWu: n("radiusWu"),
         slowPct: n("slowPct"),
-        ms: whole("ms"),
       };
     case "slowStrength":
       return {
@@ -346,6 +371,96 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
       return { kind, bonusPct: n("bonusPct") };
     case "fateRoll":
       return { kind, wardMs: whole("wardMs") };
+    case "holdTheLine":
+      return {
+        kind,
+        stepMs: whole("stepMs"),
+        decayMs: whole("decayMs"),
+        maxSteps: whole("maxSteps"),
+      };
+    case "lowHpReduction":
+      return {
+        kind,
+        maxBonus: n("maxBonus"),
+        fromHpPct: n("fromHpPct"),
+      };
+    case "gritStacks":
+      return {
+        kind,
+        perStack: n("perStack"),
+        maxStacks: whole("maxStacks"),
+        windowMs: whole("windowMs"),
+        holdMs: whole("holdMs"),
+      };
+    case "cornered":
+      return {
+        kind,
+        hpPct: n("hpPct"),
+        damagePct: n("damagePct"),
+        flatReduction: n("flatReduction"),
+      };
+    case "armourStacks":
+      return {
+        kind,
+        armourPerRank: n("armourPerRank"),
+        maxStacks: whole("maxStacks"),
+        ms: whole("ms"),
+      };
+    case "plantedGuard":
+      return { kind, meleeMult: n("meleeMult") };
+    case "channelGuard":
+      return { kind, damageTakenMult: n("damageTakenMult") };
+    case "castGuard":
+      return { kind, pctPerRank: n("pctPerRank") };
+    case "risenZombie":
+      return { kind, count: whole("count") };
+    case "risenWraith":
+      return {
+        kind,
+        count: whole("count"),
+        ...(row.lifeStealPct === undefined
+          ? {}
+          : { lifeStealPct: n("lifeStealPct") }),
+      };
+    case "zombieRevive":
+      return {
+        kind,
+        kills: whole("kills"),
+        allyKillsCount: whole("allyKillsCount"),
+        reductionPerRank: n("reductionPerRank"),
+      };
+    case "allyOnHitSlow":
+      return {
+        kind,
+        slowPct: n("slowPct"),
+        ms: whole("ms"),
+        windowMs: whole("windowMs"),
+      };
+    case "spellVampOnAllyHit":
+      return { kind, pct: n("pct"), ms: whole("ms") };
+    case "summonMaxHp":
+      return { kind, hp: whole("hp") };
+    case "chorusSpeed":
+      return { kind, pctPerAlly: n("pctPerAlly") };
+    case "frostShadowRider":
+      return { kind, pct: n("pct") };
+    case "gravePact":
+      return {
+        kind,
+        healPct: n("healPct"),
+        ms: whole("ms"),
+        damageTakenMult: n("damageTakenMult"),
+      };
+    case "deathlessShadowform":
+      return {
+        kind,
+        durationMs: whole("durationMs"),
+        spellDamagePct: n("spellDamagePct"),
+        shadowDamagePct: n("shadowDamagePct"),
+        boltPowerPct: n("boltPowerPct"),
+      };
+    case "allyDamageHeal":
+      return { kind, healPct: n("healPct") };
     default:
       throw new ConfigLoadError(`Unknown talent ability "${kind}" at ${path}`);
   }

@@ -6,8 +6,11 @@ import { uiTextStyle } from "../layout/uiTextStyle";
 import { PALETTE } from "../theme/uiPalette";
 import { createTouchButton } from "../touch/touchButton";
 
-const WIDTH_PX = 88;
-const HEIGHT_PX = 36;
+/** Button size in logical (390-wide) px; the HUD action row lays out around it. */
+export const ACTIVE_ABILITY_BUTTON_SIZE = {
+  widthPx: 88,
+  heightPx: 36,
+} as const;
 
 /**
  * HUD button for a gear-granted active ability (see `gearTypes`
@@ -32,8 +35,8 @@ export class ActiveAbilityButton {
     onTap: () => void,
     testId = "defense-active-ability",
   ) {
-    const w = scaleUiX(WIDTH_PX);
-    const h = scaleUiX(HEIGHT_PX);
+    const w = scaleUiX(ACTIVE_ABILITY_BUTTON_SIZE.widthPx);
+    const h = scaleUiX(ACTIVE_ABILITY_BUTTON_SIZE.heightPx);
     const label = name.length > 10 ? `${name.slice(0, 9)}…` : name;
     const btn = createTouchButton(scene, x, y, label, onTap, {
       width: w,

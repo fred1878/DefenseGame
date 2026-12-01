@@ -1,5 +1,5 @@
 import { basePlayerTuning, type PlayerTuning } from "../config/player";
-import { spellLabel } from "./gearText";
+import { MINUS, spellLabel } from "./gearText";
 import {
   armourReduction,
   effectivePlayerTuning,
@@ -17,6 +17,8 @@ export type CompareRow = {
   delta: string;
   /** Whether the change helps the player. */
   better: boolean;
+  /** Kept when the card is too short for every row (the gold rows). */
+  keep?: boolean;
 };
 
 type Ctx = { catalog: GearCatalog; s: GearStats; t: PlayerTuning };
@@ -66,6 +68,12 @@ const MEASURES: Measure[] = [
     suffix: "%",
   },
   {
+    label: "Physical damage",
+    value: ({ s }) => s.flat.damagePct,
+    digits: 2,
+    suffix: "%",
+  },
+  {
     label: "Move speed",
     value: ({ s }) => s.flat.moveSpeedPct,
     digits: 2,
@@ -88,11 +96,14 @@ const MEASURES: Measure[] = [
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Rounded number with trailing zeros dropped (6.37, 6, 0.25). */
+/**
+ * Rounded number with trailing zeros dropped (6.37, 6, 0.25). A bare value (no
+ * "+"), but a reduction row's drop uses the minus glyph the item lines and the
+ * info tooltip print.
+ */
 function fmt(v: number, digits = 0, suffix = ""): string {
-  const f = 10 ** digits;
-  const r = Math.round(v * f) / f;
-  return `${Object.is(r, -0) ? 0 : r}${suffix}`;
+  const r = Math.round(v * 10 ** digits) / 10 ** digits;
+  return `${r < 0 ? MINUS : ""}${Math.abs(r)}${suffix}`;
 }
 
 function row(
@@ -117,17 +128,30 @@ function row(
   };
 }
 
+/**
+ * Rows for the per-element / per-spell stat maps. `reduced` marks a stat stored
+ * as a reduction (cooldown): it reads negated and lower is better, so −9%
+ * cooldown is a drop that helps the player.
+ */
 function keyedRows(
   before: Record<string, number | undefined>,
   after: Record<string, number | undefined>,
   label: (k: string) => string,
-  lowerIsBetter = false,
+  reduced = false,
 ): CompareRow[] {
+  const sign = reduced ? -1 : 1;
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   return keys
     .sort()
     .map((k) =>
-      row(label(k), before[k] ?? 0, after[k] ?? 0, 2, "%", lowerIsBetter),
+      row(
+        label(k),
+        (before[k] ?? 0) * sign,
+        (after[k] ?? 0) * sign,
+        2,
+        "%",
+        reduced,
+      ),
     )
     .filter((r): r is CompareRow => r !== null);
 }
@@ -162,10 +186,16 @@ export function compareGear(
       (k) => `${capitalize(k)} damage`,
     ),
     ...keyedRows(
+      sb.classDamagePct,
+      sa.classDamagePct,
+      (k) => `${capitalize(k)} damage`,
+    ),
+    ...keyedRows(
       sb.spellDamagePct,
       sa.spellDamagePct,
       (k) => `${spellLabel(k)} damage`,
     ),
+    // A positive cooldown roll is 9% shorter: it reads −9% and a drop helps.
     ...keyedRows(
       sb.spellCooldownPct,
       sa.spellCooldownPct,
@@ -189,5 +219,6 @@ export function goldAfterRow(
     to: `${after}g`,
     delta: `${change >= 0 ? "▲" : "▼"}${Math.abs(change)}`,
     better: change >= 0,
+    keep: true,
   };
 }

@@ -4,7 +4,7 @@ import type { ConsumableDef } from "../../gear/consumableTypes";
 import type { GearCatalog } from "../../gear/gearTypes";
 import { resolveItem } from "../../gear/itemStats";
 import { gearFixture } from "../../test/gearFixture";
-import { owned, panelSave } from "../../test/gearPanelFixture";
+import { owned, panelCatalog, panelSave } from "../../test/gearPanelFixture";
 import { DG_THEME } from "../theme/dgTheme";
 import {
   consumableLines,
@@ -19,6 +19,7 @@ import {
   itemSubline,
   itemTile,
   ownedItemCompare,
+  setProgressDetailLines,
   splitRollValue,
   totalStatRows,
 } from "./gearPanelView";
@@ -134,7 +135,9 @@ describe("gearPanelView", () => {
       }),
     );
     const rl = itemDetailLines(catalog, ring);
-    expect(rl.map((l) => l.icon)).toEqual(["sparkles", "sparkles", "shield"]);
+    // The built-in stats lead as one iconless, dimmed row.
+    expect(rl.map((l) => l.icon)).toEqual([undefined, "sparkles", "shield"]);
+    expect(rl[0]!.color).toBe(rl[0]!.iconColor);
     expect(rl[1]!.iconColor).toBe("#A78BFA");
     // Two top-band affixes on one item: the tile and name glow.
     expect(itemTile(ring).glow).toBe(true);
@@ -145,13 +148,16 @@ describe("gearPanelView", () => {
         uniqueId: "flamebrand",
       }),
     );
+    // One built-in row plus the unique's proc: nothing is tagged with an affix.
     expect(itemDetailLines(catalog, unique).map((l) => l.tag)).toEqual([
       "",
       "",
-      "",
     ]);
+    // A base's own elemental stat joins the iconless built-in row.
     const idol = r(owned(4, "idol", { itemLevel: 4 }));
-    expect(itemDetailLines(catalog, idol)[0]!.icon).toBe("flame");
+    const idolLines = itemDetailLines(catalog, idol);
+    expect(idolLines[0]!.icon).toBeUndefined();
+    expect(idolLines[0]!.text).toBe("+20% Fire damage");
   });
 
   it("marks rolled card stats apart from base stats", () => {
@@ -356,5 +362,36 @@ describe("gearPanelView", () => {
     expect(
       totalStatRows(catalog, fast).some((x) => x.label === "Move speed"),
     ).toBe(false);
+  });
+});
+
+describe("set progress lines", () => {
+  it("shows a subtype set's progress in the detail box", () => {
+    const withSets: GearCatalog = {
+      ...panelCatalog,
+      subtypeSets: {
+        mail: {
+          id: "mail",
+          label: "Mail",
+          match: { family: "mail" },
+          bonuses: [
+            {
+              pieces: 1,
+              label: "+8 armour",
+              modifiers: [{ stat: "armour", value: 8 }],
+            },
+          ],
+        },
+      },
+    };
+    const helm = owned(1, "iron_helm");
+    const save = panelSave(1, 5000, [helm], { helm: 1 });
+    const lines = setProgressDetailLines(
+      withSets,
+      save.gear,
+      resolveItem(withSets, helm)!,
+    );
+    expect(lines.map((line) => line.text)).toEqual(["Mail 1/1"]);
+    expect(lines[0]!.icon).toBe("star");
   });
 });

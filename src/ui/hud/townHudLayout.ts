@@ -17,6 +17,11 @@ export const TOWN_TOP_BAR_H = 164;
  * on a 1200 px canvas).
  */
 export const TOWN_BOTTOM_BAR_H = 148;
+/**
+ * Ornamental crowning of the town bottom bar's top cap: panel contents start
+ * below it, not under the frame's outer edge.
+ */
+export const TOWN_BOTTOM_BAR_TOP_CAP = 34;
 /** Nineslice bottom cap of the town bottom bar (see addHudBar). */
 export const TOWN_BOTTOM_BAR_CAP = 16;
 /** Inner silver rail of the button well, above the bottom cap. */
@@ -49,8 +54,8 @@ export const TOWN_MENU_BUTTON = {
   gap: 12,
   // 4 px before the well's inner vertical trim (x 516–517); visual plate ends 1 px inside the hit box.
   rightInset: 28,
-  // Shared baseline at y 1180: 4 px visual gap above the inner silver rail (y 1182).
-  bottomInset: 20,
+  // Shared baseline: the button art ends this far above the well's inner rail.
+  wellGap: 4,
   debugSize: 40,
   // 4 px after the well's inner vertical trim (x 21–22).
   debugLeftInset: 27,
@@ -99,11 +104,24 @@ export function townBottomWellBottom(sceneHeight: number): number {
 
 function menuRowCenterY(scene: Phaser.Scene, safe: SafeInsets): number {
   return (
-    scene.scale.height -
-    safe.bottom -
-    TOWN_MENU_BUTTON.bottomInset -
-    TOWN_MENU_BUTTON.height / 2
+    townBottomWellBottom(scene.scale.height) -
+    TOWN_MENU_BUTTON.wellGap -
+    TOWN_MENU_BUTTON.height / 2 -
+    safe.bottom
   );
+}
+
+/**
+ * Town level line centre: half the 27 px box an 18 px line draws puts its top
+ * 1.5 px inside the bar's cap, so the text no longer runs over the ornament.
+ */
+export function townLevelRowY(sceneHeight: number): number {
+  return sceneHeight - TOWN_BOTTOM_BAR_H + TOWN_BOTTOM_BAR_TOP_CAP + 15;
+}
+
+/** Growth bar top: under that text box, leaving 2 px to the menu buttons. */
+export function townGrowthBarY(sceneHeight: number): number {
+  return townLevelRowY(sceneHeight) + 15;
 }
 
 /**

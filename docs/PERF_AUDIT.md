@@ -174,12 +174,12 @@ layout batches better), talents **14.4 ms** (update 10.6), wave planner 6.2 ms r
   442 Graphics commands, 247 texture binds. Profile (unminified, per frame): `texImage2D`
   2.2 ms, `CanvasPool.remove` scan 1.9 ms, Graphics tessellation 1.4 ms, `ctx.save` 1.4 ms,
   GC 0.5 ms, `syncFont`/`updateText`/`measureText` 1.2 ms.
-* The listener exists to repaint once talent icons (`talent_icon_*`, added by
-  `ensureTalentIcons`, `src/ui/talentPanel/talentIcons.ts:52-54`) or UI frame parts
-  (`uipart_*`) finish loading.
+* The listener exists to repaint once the talent icon strip (`talent_icons_48`, queued by
+  `queueTalentIcons` in `src/ui/talentPanel/talentIcons.ts`) or UI frame parts (`uipart_*`)
+  finish loading.
 
 **Fix:** only react to the keys the panel waits for, e.g.
-`(key) => { if (key.startsWith("talent_icon_") || key.startsWith("uipart_")) this.scheduleRefresh(); }`,
+`(key) => { if (key.startsWith("talent_icons_") || key.startsWith("uipart_")) this.scheduleRefresh(); }`,
 and optionally unsubscribe once all needed keys exist. No visual change (the panel paints the
 same state; it just stops repainting it 60×/s). **Gain:** ≈15 ms/frame WebGL desktop, ≈50 ms
 at 4× throttle, ≈7.5 ms / 30 ms on Canvas; removes 214 uploads and 238 object create/destroys

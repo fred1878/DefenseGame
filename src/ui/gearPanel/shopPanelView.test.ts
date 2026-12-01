@@ -202,8 +202,10 @@ describe("shopPanelView", () => {
       s,
       buy({ selectedOffer: armourCard!.key }),
     );
-    expect(armDetail.pills.length).toBeGreaterThan(0);
-    expect(armDetail.lines).toHaveLength(0);
+    // Its base stats read as lines, the same as the bag and the inventory.
+    expect(armDetail.lines.some((l) => /Armour|Max HP/.test(l.text))).toBe(
+      true,
+    );
 
     const sword = cards.find((c) => c.meta.startsWith("Melee"))!;
     const d = shopDetail(smith, s, buy({ selectedOffer: sword.key }));
@@ -211,14 +213,15 @@ describe("shopPanelView", () => {
     expect(d.against).toBe(
       `${panelCatalog.bases.rusty_sword!.name} (${panelCatalog.rarities.common.label})`,
     );
-    const gold = d.rows.at(-1)!;
-    expect(gold).toMatchObject({ label: "Gold after purchase", from: "100g" });
+    // Buying shows no gold row; the card's price already covers it.
+    expect(d.rows.some((row) => row.label.includes("Gold"))).toBe(false);
     const potKey = cards.find(
       (c) => c.name === panelConsumables.items.minor_healing_potion!.name,
     )!.key;
     const pd = shopDetail(smith, s, buy({ selectedOffer: potKey }));
-    expect(pd.compareTitle).toBe("Purchase");
-    expect(pd.rows).toHaveLength(1);
+    // A consumable has nothing to compare, so it gets no table at all.
+    expect(pd.compareTitle).toBeFalsy();
+    expect(pd.rows).toHaveLength(0);
     const sd = shopDetail(smith, s, sell({ selectedUid: 1 }));
     // Equipped items aren't in the bag list, so selling them isn't offered.
     expect(sd.name).toBe(

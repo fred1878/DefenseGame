@@ -3,7 +3,11 @@ import { PALETTE_CSS } from "../../ui/theme/uiPalette";
 import type { AttackMode } from "../../config";
 import { spellById } from "../../content/spells";
 import { spellRequiresStationary } from "../../content/spellTargeting";
-import { applyDamage, MELEE_HIT_FLAVOR } from "../../combat/rules/DamageSystem";
+import {
+  applyDamage,
+  enemyHit,
+  worldHit,
+} from "../../combat/rules/DamageSystem";
 import { setShowHitboxes } from "../../debug/DebugState";
 import { showEnemyMeleeSwipe } from "../../combat/fx/MeleeSwipeFx";
 import {
@@ -211,7 +215,10 @@ export function defenseSceneE2eDamagePlayer(
   amount: number,
 ): void {
   if (amount <= 0 || scene.run.endlessInfiniteHp) return;
-  applyDamage(scene.run.player.damageable, amount, MELEE_HIT_FLAVOR);
+  applyDamage(
+    scene.run.player.damageable,
+    enemyHit(amount, "impact", "weapon", "instant"),
+  );
   if (scene.run.player.damageable.hp <= 0) {
     scene.run.player.damageable.alive = false;
     if (scene.isEndlessMode()) {
@@ -246,7 +253,9 @@ export function defenseSceneE2eKillAllEnemies(
   for (const e of scene.run.enemies) {
     if (e.damageable.alive) {
       e.damageable.alive = false;
-      e.damageable.onDeath?.();
+      // The harness ends the night, not the player: a world hit credits no
+      // kill-triggered gear or talents.
+      e.damageable.onDeath?.(worldHit(e.damageable.hp, "impact", "instant"));
     }
   }
   // Filter rather than truncate, so the killed shells are pooled as they leave.
@@ -428,7 +437,7 @@ export function defenseSceneE2eDamageFirstLivingEnemy(
 ): void {
   const e = scene.run.enemies.find((entry) => entry.damageable.alive);
   if (!e) return;
-  applyDamage(e.damageable, amount, MELEE_HIT_FLAVOR);
+  applyDamage(e.damageable, worldHit(amount, "impact", "instant"));
 }
 
 /** E2E: trigger holy heal VFX at the player for before/after capture compares. */

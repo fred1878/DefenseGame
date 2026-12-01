@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import type { DataStore } from "../../core/data/DataStore";
-import type { ModalInputLease } from "../../input/modalBackdrop";
+import type { ModalPanel } from "../../input/modalBackdrop";
 import { sumChallengeRating } from "../../systems/challengeRating";
 import type { createTouchButton } from "../touch/touchButton";
 import { setRosterStartEnabled } from "./rosterPanelShared";
@@ -17,12 +17,14 @@ export abstract class RosterPanelBase {
   private readonly selectedIds = new Set<string>();
   private readonly onDismiss: (() => void) | undefined;
   private tornDown = false;
+  /** Closed but kept built; `reopen()` shows it again without rebuilding. */
+  private closed = false;
 
   protected readonly store: DataStore;
   protected root!: Phaser.GameObjects.Container;
   protected maskGraphics!: Phaser.GameObjects.Graphics;
   protected challengeRatingText!: Phaser.GameObjects.Text;
-  protected modalLease!: ModalInputLease;
+  protected modal!: ModalPanel;
   protected startBtn: ReturnType<typeof createTouchButton> | null = null;
   protected closeBtn: ReturnType<typeof createTouchButton> | null = null;
 
@@ -55,6 +57,11 @@ export abstract class RosterPanelBase {
   /** Release the list scrolling the subclass wired up. */
   protected abstract teardownScroll(): void;
 
+  /** True while the panel is on screen (closed panels stay built for reuse). */
+  get isOpen(): boolean {
+    return !this.closed && !this.tornDown;
+  }
+
   protected toggleSelect(enemyId: string): void {
     if (this.selectedIds.has(enemyId)) {
       this.selectedIds.delete(enemyId);
@@ -75,15 +82,43 @@ export abstract class RosterPanelBase {
     this.challengeRatingText.setText(`Challenge rating: ${total}`);
   }
 
+  /**
+   * Close without destroying: release the modal input and hide the overlay, so
+   * `reopen()` costs one refresh instead of a rebuild (the warm open the
+   * benchmark measures).
+   */
+  close(): void {
+    if (this.tornDown || this.closed) return;
+    this.closed = true;
+    this.modal.suspend();
+    this.onDismiss?.();
+  }
+
+  /** Show a closed panel again on the current store (selection and scroll kept). */
+  reopen(): void {
+    if (this.tornDown) throw new Error("RosterPanel.reopen after destroy");
+    if (!this.closed) return;
+    this.closed = false;
+    this.modal.resume();
+    this.refreshStartButton();
+    this.refreshChallengeRating();
+    this.refreshSelection();
+    this.afterReopen();
+  }
+
+  /** Subclass hook: re-clamp scrolling or repaint state a reopen must show. */
+  protected afterReopen(): void {}
+
   destroy(): void {
     if (this.tornDown) return;
+    const wasOpen = !this.closed;
     this.tornDown = true;
-    this.modalLease.release();
+    this.modal.close();
     this.teardownScroll();
     if (this.maskGraphics.active) this.maskGraphics.destroy();
     if (this.startBtn?.container.active) this.startBtn.container.destroy();
     if (this.closeBtn?.container.active) this.closeBtn.container.destroy();
     if (this.root.active) this.root.destroy();
-    this.onDismiss?.();
+    if (wasOpen) this.onDismiss?.();
   }
 }

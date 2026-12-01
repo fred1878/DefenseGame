@@ -72,7 +72,7 @@ export class WavePlannerPanel extends RosterPanelBase {
           this.onStart(groups);
           this.destroy();
         },
-        onClosePressed: () => this.destroy(),
+        onClosePressed: () => this.close(),
       },
     );
     this.root = ui.root;
@@ -82,7 +82,7 @@ export class WavePlannerPanel extends RosterPanelBase {
       "wave-planner-layout",
       onEditLayout,
     );
-    this.modalLease = ui.modalLease;
+    this.modal = ui.modal;
     this.rows = ui.rows;
     this.maskGraphics = ui.maskGraphics;
     this.challengeRatingText = ui.challengeRatingText;
@@ -103,6 +103,11 @@ export class WavePlannerPanel extends RosterPanelBase {
     this.refreshChallengeRating();
     scroll.applyScroll(0);
     scroll.bindWheel();
+  }
+
+  protected override afterReopen(): void {
+    this.scroll.applyScroll(this.scroll.scrollY);
+    this.layoutPicker.refresh();
   }
 
   protected challengeRows(): RosterChallengeRow[] {
@@ -174,6 +179,8 @@ export class WavePlannerPanel extends RosterPanelBase {
   }
 
   e2eTapTargets(): E2eTapTargets {
+    // A closed panel keeps its objects but is not on screen: report nothing.
+    if (!this.isOpen) return {};
     const out: E2eTapTargets = {};
     addButtonTapTarget(out, "wave-planner-start", this.startBtn?.container);
     addButtonTapTarget(out, "wave-planner-close", this.closeBtn?.container);

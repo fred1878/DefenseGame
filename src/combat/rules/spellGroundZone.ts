@@ -1,10 +1,15 @@
 import type Phaser from "phaser";
-import type { SpellDefinition } from "../../content/spells";
+import {
+  type SpellDefinition,
+  requireSpellDamageType,
+} from "../../content/spells";
 import { spellChannelTickMs } from "../../content/spellTargeting";
 import {
   applyDamage,
+  playerSpellHit,
   type Damageable,
-  type DamageFlavor,
+  type DamageDelivery,
+  type DamageType,
 } from "./DamageSystem";
 import { enemiesInDisk, type EnemyHitTarget } from "./spellMechanics";
 import { emitGameEvent } from "../../core/gameEvents";
@@ -33,7 +38,7 @@ export type SpellGroundZone = {
   channelMaxTicks?: number | undefined;
   channelDamageRemainder?: number | undefined;
   burstDamage?: number | undefined;
-  damageFlavor: DamageFlavor;
+  damageType: DamageType;
   onHit?: SpellDefinition["onHit"];
   /** After channel burst, dot ticks use linger def. */
   lingerDotDps?: number | undefined;
@@ -89,7 +94,7 @@ export function spawnGroundZone(
       opts?.includeBurst && def.burstDamage
         ? def.burstDamage * damageMult
         : undefined,
-    damageFlavor: def.damageFlavor ?? "fire",
+    damageType: requireSpellDamageType(def),
     onHit: def.onHit,
     lingerDotDps: lingerDot ? def.onHit?.dotDps : undefined,
     lingerDotMs: lingerDot ? def.onHit?.dotMs : undefined,
@@ -122,6 +127,7 @@ export function tickSpellGroundZones(
         enemies,
         status,
         !z.lingerDotDps,
+        "lingerTick",
       );
     }
     const alive = now < z.expiresAt;
@@ -140,7 +146,15 @@ function burstGroundZone(
   if (!z.burstDamage || z.didBurst) return;
   z.didBurst = true;
   emitGroundZoneHit(z);
-  damageGroundZoneEnemies(z, z.burstDamage, inZone, enemies, status, true);
+  damageGroundZoneEnemies(
+    z,
+    z.burstDamage,
+    inZone,
+    enemies,
+    status,
+    true,
+    "blast",
+  );
 }
 
 /** One tick's damage: linger DPS or the channel split, plus its remainder. */
@@ -172,13 +186,20 @@ function damageGroundZoneEnemies(
   enemies: Array<EnemyHitTarget & { damageable: Damageable; id: string }>,
   status: EnemySpellStatusMap,
   applyOnHit: boolean,
+  /** `blast` for the one-shot burst, `lingerTick` for later ticks. */
+  delivery: DamageDelivery,
 ): void {
   for (const e of inZone) {
     const full = enemies.find((x) => x.id === e.id);
     if (!full?.damageable.alive) continue;
-    applyDamage(full.damageable, damage, z.damageFlavor, z.spellId);
+    applyDamage(
+      full.damageable,
+      playerSpellHit(damage, z.damageType, delivery, {
+        sourceId: z.spellId,
+      }),
+    );
     if (!applyOnHit || !z.onHit) continue;
-    applySpellOnHitEffects(status, full.id, z.onHit, z.damageFlavor, z.spellId);
+    applySpellOnHitEffects(status, full.id, z.onHit, z.damageType, z.spellId);
   }
 }
 

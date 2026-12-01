@@ -49,7 +49,7 @@ describe("render perf guards (real Phaser)", () => {
     h().step(3);
     expect(addText).not.toHaveBeenCalled();
     // Art the panel draws arriving late triggers exactly one repaint.
-    town.textures.emit("addtexture", "talent_icon_star");
+    town.textures.emit("addtexture", "talent_icons_48");
     h().step(3);
     const afterOne = addText.mock.calls.length;
     expect(afterOne).toBeGreaterThan(0);

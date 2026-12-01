@@ -5,10 +5,7 @@ import { GAME } from "../../config";
 import type { DataStore } from "../../core/data/DataStore";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { INPUT_MODALITY } from "../../input/inputModality";
-import {
-  openModalPanel,
-  type ModalInputLease,
-} from "../../input/modalBackdrop";
+import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
 import {
   addRosterListChrome,
   addRosterPanelCard,
@@ -112,7 +109,7 @@ export type EndlessModePanelBuildHandlers = {
 
 export type EndlessModePanelUi = {
   root: Phaser.GameObjects.Container;
-  modalLease: ModalInputLease;
+  modal: ModalPanel;
   listViewport: Phaser.GameObjects.Rectangle;
   listContent: Phaser.GameObjects.Container;
   rows: EnemyRow[];
@@ -423,7 +420,6 @@ export function buildEndlessModePanelUi(
 ): EndlessModePanelUi {
   const modal = openModalPanel(scene, { token: INPUT_MODALITY.townEndless });
   const root = modal.root;
-  const modalLease = modal.lease;
 
   // Gothic header card, matching the Trader / Inventory panels.
   addRosterPanelCard(scene, root, scaleUiY(46), scaleUiY(60));
@@ -746,7 +742,7 @@ export function buildEndlessModePanelUi(
 
   return {
     root,
-    modalLease,
+    modal,
     listViewport,
     listContent,
     rows,

@@ -30,6 +30,9 @@ export function modifierParts(m: StatModifier): {
   if (m.stat === "elementDamagePct") {
     return { label: `${cap(m.element)} damage`, pct: true, negate: false };
   }
+  if (m.stat === "classDamagePct") {
+    return { label: `${cap(m.class)} damage`, pct: true, negate: false };
+  }
   if (m.stat === "spellDamagePct") {
     return {
       label: `${spellLabel(m.spell)} damage`,
@@ -113,6 +116,22 @@ export function abilityLine(ability: TalentAbility): string {
       return `A lethal blow is refused once a night: the last ${seconds(ability.windowMs)} of health comes back, then ${seconds(ability.wardMs)} of ward`;
     case "refuseDeath":
       return `The first lethal blow of the night leaves you at ${round1(ability.hpFloor)} HP with ${seconds(ability.wardMs)} of ward`;
+    case "holdTheLine":
+      return `+1 flat reduction every ${seconds(ability.stepMs)} planted (to +${ability.maxSteps}); one step decays every ${seconds(ability.decayMs)} moving`;
+    case "lowHpReduction":
+      return `+${round1(ability.maxBonus)} flat reduction as health falls from ${round1(ability.fromHpPct)}% to 0`;
+    case "gritStacks":
+      return `A hit taken adds +${round1(ability.perStack)} flat reduction to +${ability.maxStacks} stacks, held ${seconds(ability.holdMs)}`;
+    case "cornered":
+      return `Below ${round1(ability.hpPct)}% HP: +${round1(ability.damagePct)}% damage and +${round1(ability.flatReduction)} flat reduction`;
+    case "armourStacks":
+      return `A hit taken adds +${round1(ability.armourPerRank)} armour for ${seconds(ability.ms)}, to +${ability.maxStacks} stacks, each hit refreshing it`;
+    case "plantedGuard":
+      return `Melee hits land ${round1((1 - ability.meleeMult) * 100)}% softer while Hold the Line is at its cap`;
+    case "channelGuard":
+      return `Takes ${round1((1 - ability.damageTakenMult) * 100)}% less damage after mitigation while channelling a spell`;
+    case "castGuard":
+      return `${round1(ability.pctPerRank)}% damage reduction after mitigation during the cast windup of a spell`;
     case "stillField":
       return `Standing still for ${seconds(ability.stillMs)} multiplies your flat damage reduction by ${round1(ability.multiplier)}`;
     case "timeStop":
@@ -130,9 +149,9 @@ export function abilityLine(ability: TalentAbility): string {
     case "stunDurationDouble":
       return `${round1(ability.chancePct)}% chance a stun lasts ×${round1(ability.multiplier)} as long`;
     case "slowTrail":
-      return `Moving leaves a trail that slows enemies ${round1(ability.slowPct)}% for ${seconds(ability.ms)}`;
+      return `Moving leaves a trail that slows enemies ${round1(ability.slowPct)}% for ${seconds(ability.lifeMs)}`;
     case "slowStrength":
-      return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% slowing area radius`;
+      return `+${round1(ability.pctPerRank)}% slow strength · +${round1(ability.aoeRadiusPct)}% area radius`;
     case "lineStun":
       return `${round1(ability.chancePct)}% chance to stun for ${seconds(ability.stunMs)} · also stuns a ${round1(ability.widthWu)} wide, ${round1(ability.lengthWu)} long line behind`;
     case "critReroll":
@@ -161,6 +180,28 @@ export function abilityLine(ability: TalentAbility): string {
       return `Roll crit twice: a double crit deals +${round1(ability.bonusPct)}% of the crit's damage`;
     case "fateRoll":
       return `Every hit taken rolls your crit chance · a crit halves it, and a lethal crit leaves you at 1 HP with ${seconds(ability.wardMs)} of ward`;
+    case "risenZombie":
+      return `Raises ${ability.count === 1 ? "a zombie" : `${ability.count} zombies`} at the start of the night`;
+    case "risenWraith":
+      return `Raises ${ability.count === 1 ? "a wraith" : `${ability.count} wraiths`} at the start of the night${ability.lifeStealPct ? ` · +${round1(ability.lifeStealPct)}% wraith lifesteal` : ""}`;
+    case "zombieRevive":
+      return `${ability.kills} kills recharge a zombie · ally killing blows count ${ability.allyKillsCount}`;
+    case "allyOnHitSlow":
+      return `For ${seconds(ability.windowMs)} after you cast a frost spell, melee allies' hits slow ${round1(ability.slowPct)}% for ${seconds(ability.ms)}`;
+    case "spellVampOnAllyHit":
+      return `Each ally hit grants ${round1(ability.pct)}% spell vamp for ${seconds(ability.ms)} · each ally grants it separately`;
+    case "summonMaxHp":
+      return `+${ability.hp} max HP for every ally summoned this fight`;
+    case "chorusSpeed":
+      return `+${round1(ability.pctPerAlly)}% attack speed per ally currently summoned`;
+    case "frostShadowRider":
+      return `Your frost spells also deal ${round1(ability.pct)}% of their damage as shadow`;
+    case "gravePact":
+      return `An ally's death heals ${round1(ability.healPct)}% of your max HP over ${seconds(ability.ms)} and halves damage taken for that time`;
+    case "deathlessShadowform":
+      return `Shadowform lasts ${seconds(ability.durationMs)}; while it is up it grants +${round1(ability.spellDamagePct)}% spell damage and +${round1(ability.shadowDamagePct)}% shadow damage · each spell cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest`;
+    case "allyDamageHeal":
+      return `You heal for ${round1(ability.healPct)}% of the damage your wraiths deal`;
   }
 }
 
