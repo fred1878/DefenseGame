@@ -1,4 +1,5 @@
 import Phaser from "phaser";
+import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { talentIconFrame } from "../talentPanel/talentIcons";
 import { uiTextStyle } from "../layout/uiTextStyle";
 import {
@@ -24,7 +25,9 @@ export type TalentBuffEntry = {
   /** Stable id (`armourStacks`, `grit`, `thunderousRebuke`, …). */
   id: string;
   label: string;
-  icon: TalentBuffIcon;
+  /** Omitted by the strip's own overflow tile, which draws its label's first
+   * character instead. */
+  icon?: TalentBuffIcon;
   stacks?: number;
   stacksMax?: number;
   /** Remaining and full duration: the number under the tile. */
@@ -49,20 +52,27 @@ export type TalentBuffBarLayout = TalentBuffBarBounds & {
   height: number;
 };
 
-export const BUFF_TILE_PX = 33;
+/**
+ * The strip is authored in the 390-wide design space the rest of the HUD uses
+ * and scaled with it, so a change to the layout baseline moves the tiles and
+ * their type together instead of leaving the strip at a fixed pixel size.
+ */
+export const BUFF_TILE_PX = scaleUiX(24);
 /** Corner radius of the icon art: a rounded clip, not a plate. */
-export const BUFF_TILE_RADIUS = 6;
-export const BUFF_TILE_GAP = 8;
+const BUFF_TILE_RADIUS = scaleUiX(4);
+export const BUFF_TILE_GAP = scaleUiX(6);
 const MAX_CELLS = 8;
 /** Space between the tile's bottom edge and the duration number. */
-const DURATION_GAP = 2;
+const DURATION_GAP = scaleUiY(2);
 /** Inset of the stack number from the tile's bottom-right corner. */
-const STACK_INSET = 1;
-const STACK_FONT_PX = 10;
-const DURATION_FONT_PX = 16;
+const STACK_INSET = scaleUiX(1);
+const STACK_FONT_PX = scaleUiX(7);
+const DURATION_FONT_PX = scaleUiX(12);
 const STACK_COLOR = "#f2c96b";
 const DURATION_COLOR = "#faf3e4";
 const DURATION_STROKE = "#1c1714";
+/** Forgiveness around the strip's tap band, so a near miss is not "elsewhere". */
+const STRIP_SLOP = scaleUiX(3);
 
 export function talentBuffBarLayout(
   bounds: TalentBuffBarBounds,
@@ -79,17 +89,22 @@ export function talentBuffBarLayout(
 /**
  * Persistent buffs sort left; the timed ones follow soonest-first, so the buff
  * about to drop is always the one being watched.
+ *
+ * Urgency is read in half-second buckets rather than raw milliseconds: a buff
+ * 40 ms more urgent than its neighbour gains nothing from swapping places
+ * every frame, and a tile that moves out from under a finger is a missed tap.
  */
+const URGENCY_BUCKET_MS = 500;
+
+function urgency(entry: TalentBuffEntry): number {
+  if (entry.remainingMs === undefined) return -1;
+  return Math.floor(Math.max(0, entry.remainingMs) / URGENCY_BUCKET_MS);
+}
+
 export function sortedBuffEntries(
   entries: readonly TalentBuffEntry[],
 ): TalentBuffEntry[] {
-  return entries.slice().sort((a, b) => {
-    const aTimed = a.remainingMs !== undefined;
-    const bTimed = b.remainingMs !== undefined;
-    if (aTimed !== bTimed) return aTimed ? 1 : -1;
-    if (!aTimed || !bTimed) return 0;
-    return (a.remainingMs ?? 0) - (b.remainingMs ?? 0);
-  });
+  return entries.slice().sort((a, b) => urgency(a) - urgency(b));
 }
 
 /** Whole seconds left, rounded up so a live buff never reads as zero. */
@@ -99,17 +114,74 @@ export function buffSeconds(remainingMs?: number): number | undefined {
   return Math.ceil(remainingMs / 1000);
 }
 
+/** A stack or hit count as written: whole numbers bare, halves as 1.5. */
+function countText(count: number): string {
+  return Number.isInteger(count) ? `${count}` : count.toFixed(1);
+}
+
 /** The stacks (or hits) right now, never a fraction of the maximum. */
 export function buffStackText(entry: TalentBuffEntry): string {
   const count = entry.counter ? entry.counter.current : entry.stacks;
   if (count === undefined || !(count > 0)) return "";
-  return Number.isInteger(count) ? `${count}` : count.toFixed(1);
+  return countText(count);
 }
 
 /** The seconds left as a bare number: "4", never "4s". */
 export function buffDurationText(entry: TalentBuffEntry): string {
   const seconds = buffSeconds(entry.remainingMs);
   return seconds !== undefined && seconds > 0 ? `${seconds}` : "";
+}
+
+/**
+ * The buff's live numbers for the plate's name row. "3/8 · 4s" is the answer a
+ * tap is asking for — how full the counter is, and how long it has left.
+ */
+export function buffStatusText(entry: TalentBuffEntry): string {
+  const parts: string[] = [];
+  const count = entry.counter ? entry.counter.current : entry.stacks;
+  const max = entry.counter ? entry.counter.max : entry.stacksMax;
+  if (count !== undefined && count > 0) {
+    parts.push(
+      max !== undefined ? `${countText(count)}/${max}` : countText(count),
+    );
+  }
+  const seconds = buffDurationText(entry);
+  if (seconds) parts.push(`${seconds}s`);
+  return parts.join(" · ");
+}
+
+/** The tile that stands in for buffs the strip has no room for. */
+const MORE_ID = "__more";
+
+function overflowEntry(hidden: readonly TalentBuffEntry[]): TalentBuffEntry {
+  return {
+    // The tile draws the label's first character ("+") with no art behind it.
+    id: MORE_ID,
+    label: `+${hidden.length} more buffs`,
+    detail: hidden
+      .map((entry) => {
+        const status = buffStatusText(entry);
+        return status ? `${entry.label} (${status})` : entry.label;
+      })
+      .join(" · "),
+  };
+}
+
+/**
+ * The tiles the strip actually draws: the most urgent buffs, and — when more
+ * are live than it holds — one last tile standing in for the rest, so a buff
+ * past the strip's width is never a buff the player cannot see or tap.
+ */
+export function stripEntries(
+  entries: readonly TalentBuffEntry[],
+  maxCells = MAX_CELLS,
+): TalentBuffEntry[] {
+  const sorted = sortedBuffEntries(entries);
+  if (sorted.length <= maxCells) return sorted;
+  return [
+    ...sorted.slice(0, maxCells - 1),
+    overflowEntry(sorted.slice(maxCells - 1)),
+  ];
 }
 
 /** Cache key prefix for the rounded copies baked from the source art. */
@@ -230,7 +302,10 @@ export function createTalentBuffBar(
           0,
           0,
           "",
-          uiTextStyle(scene, { fontSize: "12px", color: DURATION_COLOR }),
+          uiTextStyle(scene, {
+            fontSize: `${scaleUiX(9)}px`,
+            color: DURATION_COLOR,
+          }),
         )
         .setOrigin(0.5),
     ).setDepth(textDepth);
@@ -271,7 +346,6 @@ export function createTalentBuffBar(
   };
 
   const cells: Cell[] = Array.from({ length: MAX_CELLS }, makeCell);
-  const tooltip = createTalentBuffTooltip(scene, depth + 2, registerUi);
   let visibleEntries: readonly TalentBuffEntry[] = [];
   let shown = true;
   let lastKey = "";
@@ -279,6 +353,7 @@ export function createTalentBuffBar(
   const tileLeft = (i: number): number => L.left + i * (L.tile + L.gap);
   const tooltipInfo = (entry: TalentBuffEntry): BuffTooltipInfo => ({
     name: entry.label,
+    status: buffStatusText(entry),
     detail: entry.detail ?? "",
   });
   const tooltipAnchor = (i: number): BuffTooltipAnchor => ({
@@ -304,6 +379,8 @@ export function createTalentBuffBar(
     return zone;
   });
 
+  const tooltip = createTalentBuffTooltip(scene, depth + 2, registerUi);
+
   const syncZones = (): void => {
     for (let i = 0; i < zones.length; i++) {
       zones[i]!.setVisible(shown && visibleEntries[i] !== undefined);
@@ -312,9 +389,11 @@ export function createTalentBuffBar(
 
   /** The strip's own tap band, so a buff tap never counts as "elsewhere". */
   const insideStrip = (x: number, y: number): boolean => {
-    if (y < L.top - 4 || y > L.top + L.height + 4) return false;
+    if (y < L.top - STRIP_SLOP || y > L.top + L.height + STRIP_SLOP) {
+      return false;
+    }
     const right = tileLeft(Math.max(1, visibleEntries.length) - 1) + L.tile;
-    return x >= L.left - 4 && x <= right + 4;
+    return x >= L.left - STRIP_SLOP && x <= right + STRIP_SLOP;
   };
 
   // Any tap that is neither a buff tile nor on the plate itself dismisses it.
@@ -328,12 +407,12 @@ export function createTalentBuffBar(
   const iconArt = (
     entry: TalentBuffEntry,
   ): { key: string; frame?: string } | null => {
-    if (entry.icon.sheet === "spell") {
-      return scene.textures.exists(entry.icon.key)
-        ? { key: entry.icon.key }
-        : null;
+    const icon = entry.icon;
+    if (!icon) return null;
+    if (icon.sheet === "spell") {
+      return scene.textures.exists(icon.key) ? { key: icon.key } : null;
     }
-    return talentIconFrame(scene, entry.icon.name);
+    return talentIconFrame(scene, icon.name);
   };
 
   const setIcon = (cell: Cell, entry: TalentBuffEntry) => {
@@ -364,7 +443,7 @@ export function createTalentBuffBar(
       cell.icon.setDisplaySize(L.tile, L.tile);
     }
     cell.art = drawn;
-    const tint = entry.icon.sheet === "talent" ? entry.icon.tint : undefined;
+    const tint = entry.icon?.sheet === "talent" ? entry.icon.tint : undefined;
     cell.icon.setTint(tint ?? 0xffffff).setVisible(true);
   };
 
@@ -376,15 +455,20 @@ export function createTalentBuffBar(
     cell.duration.setVisible(false);
   };
 
+  /** The art an entry draws, as one comparable string. */
+  const artKey = (entry: TalentBuffEntry): string => {
+    const icon = entry.icon;
+    if (!icon) return "glyph";
+    return icon.sheet === "talent"
+      ? `${icon.name}:${icon.tint ?? ""}`
+      : icon.key;
+  };
+
   const entryKey = (entries: readonly TalentBuffEntry[]) =>
     entries
       .map(
         (e) =>
-          `${e.id}|${
-            e.icon.sheet === "talent"
-              ? `${e.icon.name}:${e.icon.tint ?? ""}`
-              : e.icon.key
-          }|${buffStackText(e)}|${buffDurationText(e)}`,
+          `${e.id}|${artKey(e)}|${buffStackText(e)}|${buffDurationText(e)}`,
       )
       .join("~");
 
@@ -411,9 +495,9 @@ export function createTalentBuffBar(
   };
 
   const update = (entries: readonly TalentBuffEntry[]) => {
-    // Persistent buffs first, then the one closest to lapsing; a list longer
-    // than the strip (never in practice) keeps the most urgent tiles.
-    const visible = sortedBuffEntries(entries).slice(0, L.maxCells);
+    // Persistent buffs first, then the ones closest to lapsing; anything past
+    // the strip's width rides on a last tile instead of going unseen.
+    const visible = stripEntries(entries, L.maxCells);
     visibleEntries = visible;
     // The plate follows its buff: it moves with the strip's ordering, re-reads
     // a label that changed in place (the coin's heads/tails) and closes when

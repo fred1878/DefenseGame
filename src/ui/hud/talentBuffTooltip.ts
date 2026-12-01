@@ -1,13 +1,21 @@
 import type Phaser from "phaser";
+import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { uiTextStyle } from "../layout/uiTextStyle";
 
 /**
- * The buff tooltip: a small plate under the strip with one buff's name and a
- * `+` chip that expands it to the full description. It is a pure view — the bar
- * says which buff is open and keeps the plate in step as the strip re-sorts.
+ * The buff tooltip: a plate under the strip with one buff's name, its live
+ * numbers and, once expanded, the full description. The plate itself is the
+ * expand control, so the target is everything the plate covers rather than a
+ * chip in its corner.
+ *
+ * It is a pure view — the bar says which buff is open and keeps the plate in
+ * step as the strip re-sorts. Sizes are written in the HUD's 390-wide design
+ * space and scaled with the rest of it.
  */
 export type BuffTooltipInfo = {
   name: string;
+  /** The live numbers beside the name: "3/8 · 4s". */
+  status: string;
   detail: string;
 };
 
@@ -32,19 +40,23 @@ export type TalentBuffTooltip = {
   close: () => void;
 };
 
-const PAD = 7;
-const RADIUS = 5;
-/** Expand chip edge, and the row it shares with the name. */
-const CHIP = 18;
-const GAP_BELOW_STRIP = 3;
-const COLLAPSED_W = 128;
-const EXPANDED_W = 214;
+const PAD = scaleUiX(5);
+const RADIUS = scaleUiX(4);
+/** One name row: the name on the left, the live numbers on the right. */
+const ROW_MIN = scaleUiX(14);
+const ROW_GAP = scaleUiY(3);
+const GAP_BELOW_STRIP = scaleUiY(2);
+const COLLAPSED_W = scaleUiX(93);
+const EXPANDED_W = scaleUiX(155);
+const NAME_FONT_PX = scaleUiX(9);
+const STATUS_FONT_PX = scaleUiX(8);
+const DETAIL_FONT_PX = scaleUiX(8);
+const SCREEN_MARGIN = scaleUiX(2);
 const PLATE_FILL = 0x1c1714;
 const PLATE_BORDER = 0x7a6742;
-const CHIP_FILL = 0x2b211a;
 const NAME_COLOR = "#faf3e4";
+const STATUS_COLOR = "#f2c96b";
 const DETAIL_COLOR = "#cdbf9f";
-const GLYPH_COLOR = "#f2c96b";
 
 export function createTalentBuffTooltip(
   scene: Phaser.Scene,
@@ -70,12 +82,26 @@ export function createTalentBuffTooltip(
         0,
         "",
         uiTextStyle(scene, {
-          fontSize: "12px",
+          fontSize: `${NAME_FONT_PX}px`,
           color: NAME_COLOR,
           fontStyle: "bold",
         }),
       )
       .setOrigin(0, 0.5),
+  );
+  const status = keep(
+    scene.add
+      .text(
+        0,
+        0,
+        "",
+        uiTextStyle(scene, {
+          fontSize: `${STATUS_FONT_PX}px`,
+          color: STATUS_COLOR,
+          fontStyle: "bold",
+        }),
+      )
+      .setOrigin(1, 0.5),
   );
   const detail = keep(
     scene.add
@@ -84,52 +110,50 @@ export function createTalentBuffTooltip(
         0,
         "",
         uiTextStyle(scene, {
-          fontSize: "11px",
+          fontSize: `${DETAIL_FONT_PX}px`,
           color: DETAIL_COLOR,
           wordWrap: { width: EXPANDED_W - PAD * 2 },
         }),
       )
       .setOrigin(0, 0),
   );
-  const chip = keep(
+  // The plate is the expand control: a tap anywhere on it toggles the
+  // description, and the zone is resized with the plate so the target is the
+  // whole thing (an 18 px chip is smaller than a fingertip).
+  const toggle = keep(
     scene.add
-      .rectangle(0, 0, CHIP, CHIP, CHIP_FILL, 1)
+      .zone(0, 0, COLLAPSED_W, ROW_MIN)
       .setOrigin(0, 0)
-      .setStrokeStyle(1, PLATE_BORDER, 1)
       .setInteractive({ useHandCursor: true }),
-  );
-  const glyph = keep(
-    scene.add
-      .text(
-        0,
-        0,
-        "+",
-        uiTextStyle(scene, {
-          fontSize: "13px",
-          color: GLYPH_COLOR,
-          fontStyle: "bold",
-        }),
-      )
-      .setOrigin(0.5),
   );
 
   let open = false;
   let expanded = false;
   let openId: string | null = null;
-  let rect = { x: 0, y: 0, w: COLLAPSED_W, h: CHIP + PAD * 2 };
-  let info: BuffTooltipInfo = { name: "", detail: "" };
+  let rect = { x: 0, y: 0, w: COLLAPSED_W, h: PAD * 2 + ROW_MIN };
+  let info: BuffTooltipInfo = { name: "", status: "", detail: "" };
   let anchor: BuffTooltipAnchor = { left: 0, top: 0, height: 0 };
 
   const layout = (): void => {
     const nameW = Math.ceil(name.width);
-    const nameH = Math.max(CHIP, Math.ceil(name.height));
-    const baseW = Math.max(COLLAPSED_W, nameW + PAD * 3 + CHIP);
+    const statusW = Math.ceil(status.width);
+    const rowH = Math.max(
+      ROW_MIN,
+      Math.ceil(name.height),
+      Math.ceil(status.height),
+    );
+    // The numbers take the right end of the name row, when there are any.
+    const statusRoom = info.status ? statusW + PAD * 2 : 0;
+    const baseW = Math.max(COLLAPSED_W, nameW + statusRoom + PAD * 2);
     const w = expanded ? Math.max(EXPANDED_W, baseW) : baseW;
     const h = expanded
-      ? PAD + nameH + 4 + Math.ceil(detail.height) + PAD
-      : PAD * 2 + nameH;
+      ? PAD + rowH + ROW_GAP + Math.ceil(detail.height) + PAD
+      : PAD * 2 + rowH;
     const screenW = scene.scale.width;
-    const x = Math.max(2, Math.min(anchor.left, screenW - w - 2));
+    const x = Math.max(
+      SCREEN_MARGIN,
+      Math.min(anchor.left, screenW - w - SCREEN_MARGIN),
+    );
     const y = anchor.top + anchor.height + GAP_BELOW_STRIP;
     rect = { x, y, w, h };
 
@@ -138,13 +162,11 @@ export function createTalentBuffTooltip(
     plate.fillRoundedRect(x, y, w, h, RADIUS);
     plate.lineStyle(1, PLATE_BORDER, 1);
     plate.strokeRoundedRect(x, y, w, h, RADIUS);
-    name.setPosition(x + PAD, y + PAD + nameH / 2).setVisible(true);
-    chip.setPosition(x + w - PAD - CHIP, y + PAD).setVisible(true);
-    glyph
-      .setText(expanded ? "-" : "+")
-      .setPosition(x + w - PAD - CHIP / 2, y + PAD + CHIP / 2)
-      .setVisible(true);
-    detail.setPosition(x + PAD, y + PAD + nameH + 4).setVisible(expanded);
+    const rowMid = y + PAD + rowH / 2;
+    name.setPosition(x + PAD, rowMid).setVisible(true);
+    status.setPosition(x + w - PAD, rowMid).setVisible(true);
+    detail.setPosition(x + PAD, y + PAD + rowH + ROW_GAP).setVisible(expanded);
+    toggle.setPosition(x, y).setSize(w, h).setVisible(true);
   };
 
   /** Adopt new text and anchor; true when the plate already shows exactly this. */
@@ -152,11 +174,13 @@ export function createTalentBuffTooltip(
     const same =
       open &&
       next.name === info.name &&
+      next.status === info.status &&
       next.detail === info.detail &&
       at.left === anchor.left &&
       at.top === anchor.top &&
       at.height === anchor.height;
     if (next.name !== info.name) name.setText(next.name);
+    if (next.status !== info.status) status.setText(next.status);
     if (next.detail !== info.detail) detail.setText(next.detail);
     info = next;
     anchor = at;
@@ -164,7 +188,7 @@ export function createTalentBuffTooltip(
     return same;
   };
 
-  chip.on("pointerdown", () => {
+  toggle.on("pointerdown", () => {
     if (!open) return;
     expanded = !expanded;
     layout();

@@ -261,6 +261,10 @@ describe("refused death", () => {
 
     expect(player.hp).toBe(40);
     expect(talentPlayerWarding()).toBe(true);
+    // The plate explains the ward from the refusal that paid it.
+    expect(talentBuffViews().find((v) => v.id === "ward")?.detail).toBe(
+      "A lethal blow is refused once a night: the last 3 s of health comes back, then 1 s of ward",
+    );
     noteTalentMovement(5001, false);
     expect(talentPlayerWarding()).toBe(false);
   });
@@ -685,6 +689,12 @@ describe("hud state", () => {
       current: 1,
       max: 5,
     });
+    // The description is the talent card's own line, worded and numbered from
+    // the installed talent, so a rebalance cannot leave the plate stale.
+    expect(byId.get("grit")?.detail).toBe(
+      "A hit taken adds +1 flat reduction to +4 stacks, held 6 s",
+    );
+    expect(byId.get("armourStacks")?.detail).toContain("+3 armour");
   });
 
   it("drops a lapsed buff instead of showing a zero-second entry", () => {
