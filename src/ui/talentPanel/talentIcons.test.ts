@@ -6,6 +6,7 @@ import shipped from "../../../public/data/talents.json";
 import { normalizeTalents } from "../../core/data/normalizeTalents";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import {
+  isTalentIcon,
   queueTalentIcons,
   TALENT_ICON_FALLBACK,
   TALENT_ICON_NAMES,
@@ -24,11 +25,11 @@ describe("talent icons", () => {
     const catalog = normalizeTalents(shipped);
     const missing: string[] = [];
     for (const tree of catalog.trees) {
-      if (!TALENT_ICON_NAMES.includes(tree.icon)) {
+      if (!isTalentIcon(tree.icon)) {
         missing.push(`${tree.id}: ${tree.icon}`);
       }
       for (const node of tree.nodes) {
-        if (!TALENT_ICON_NAMES.includes(node.icon)) {
+        if (!isTalentIcon(node.icon)) {
           missing.push(`${node.id}: ${node.icon}`);
         }
       }
