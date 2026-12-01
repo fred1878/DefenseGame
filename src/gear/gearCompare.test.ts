@@ -97,6 +97,7 @@ describe("compareGear", () => {
       to: "5g",
       delta: "▼100",
       better: false,
+      keep: true,
     });
     expect(goldAfterRow("Gold after sale", 5, 30)).toMatchObject({
       to: "35g",

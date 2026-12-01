@@ -18,6 +18,7 @@ import {
   type Tile,
 } from "./dgPanelKit";
 import type { ItemInfoView } from "../../gear/itemInfo";
+import type { CompareRow } from "../../gear/gearCompare";
 import type { DetailView } from "./shopPanelView";
 
 const DETAIL_LINES = 10;
@@ -27,6 +28,17 @@ const LINE_PITCH = 22;
 const LINE_MIN_PITCH = 16;
 /** Room kept under the lines for the compare title and its first rows. */
 const COMPARE_RESERVE = 46;
+/**
+ * Room a wide roll leaves for the compare block when it can spare it: divider,
+ * title and three rows, so a nine-line epic still reads as a table instead of
+ * collapsing to a single leftover row.
+ */
+const COMPARE_TABLE_RESERVE = 96;
+/** Gaps around the compare title, in px: tight so the rows above the card's
+ * bottom edge are the table's, not the spacing's. */
+const CMP_DIVIDER_GAP = 2;
+const CMP_TITLE_GAP = 14;
+const CMP_ROWS_GAP = 20;
 
 /** Right edge of the detail card's content column. */
 const DETAIL_RIGHT = 508;
@@ -68,8 +80,15 @@ export type DetailLineFit = {
 export function fitDetailLines(count: number, area: number): DetailLineFit {
   const cap = Math.min(count, DETAIL_LINES);
   if (cap <= 0) return { pitch: LINE_PITCH, shown: 0 };
-  // Six lines read better at the roomy pitch; anything wider earns its space.
-  const reserve = cap <= 6 ? COMPARE_RESERVE : 0;
+  // Six lines read better at the roomy pitch; anything wider earns its space,
+  // but a roll that still fits at the tightest pitch leaves the compare block
+  // a whole table. If it cannot, the item's lines win and the table shrinks.
+  const reserve =
+    cap <= 6
+      ? COMPARE_RESERVE
+      : cap * LINE_MIN_PITCH + COMPARE_TABLE_RESERVE <= area
+        ? COMPARE_TABLE_RESERVE
+        : 0;
   const usable = Math.max(0, area - reserve);
   const pitch = Math.max(
     LINE_MIN_PITCH,
@@ -308,7 +327,7 @@ function paintCard(card: DetailParts, d: DetailView, showInfo: boolean): void {
     divider: content.divider,
     cmpTitle: content.cmpTitle,
     against: content.against,
-    y: y + 4,
+    y: y + CMP_DIVIDER_GAP,
     limit,
   });
 }
@@ -384,6 +403,24 @@ function layoutStatRuns(
   }
 }
 
+/**
+ * The rows to draw when only `fit` of them have room: the pinned ones (the
+ * gold row) first, then the leading rows, in their original order. A trimmed
+ * table keeps what moved most instead of an arbitrary last row.
+ */
+export function fitCompareRows(
+  rows: readonly CompareRow[],
+  fit: number,
+): readonly CompareRow[] {
+  if (rows.length <= fit) return rows;
+  const pinned = rows.filter((r) => r.keep);
+  const rest = rows.filter((r) => !r.keep);
+  const keptPinned = pinned.slice(0, Math.max(1, fit - 1));
+  const room = Math.max(0, fit - keptPinned.length);
+  const kept = new Set<CompareRow>([...keptPinned, ...rest.slice(0, room)]);
+  return rows.filter((r) => kept.has(r));
+}
+
 /** Wrapped info paragraph; returns the y after it. */
 function layoutInfoBlock(
   info: Phaser.GameObjects.Text,
@@ -412,7 +449,7 @@ function layoutCompareRows(input: {
   let y = input.y;
   divider.move(TEXT_X, y, TEXT_W, 1);
   divider.g.setVisible(true);
-  y += 16;
+  y += CMP_TITLE_GAP;
   cmpTitle
     .setPosition(TEXT_X, y)
     .setText(detail.compareTitle!.toUpperCase())
@@ -420,22 +457,17 @@ function layoutCompareRows(input: {
   against.setPosition(DETAIL_RIGHT, y).setColor(detail.againstColor);
   against.setVisible(true);
   fitText(against, detail.against, 260);
-  y += 22;
+  y += CMP_ROWS_GAP;
   if (detail.rows.length === 0) {
     rows[0]!.label.setPosition(TEXT_X, y).setText("No stat change");
     rows[0]!.label.setVisible(true);
     return;
   }
-  // Keep the last row (gold after) when the list is trimmed.
   const fit = Math.max(
     1,
     Math.min(DETAIL_ROWS, Math.floor((input.limit - y + 12) / 20)),
   );
-  const shown =
-    detail.rows.length > fit
-      ? [...detail.rows.slice(0, fit - 1), detail.rows[detail.rows.length - 1]!]
-      : detail.rows;
-  shown.forEach((row, i) => {
+  fitCompareRows(detail.rows, fit).forEach((row, i) => {
     const slot = rows[i]!;
     const color = row.better ? DG_THEME.statePositive : DG_THEME.stateNegative;
     slot.label.setPosition(TEXT_X, y).setText(row.label).setVisible(true);

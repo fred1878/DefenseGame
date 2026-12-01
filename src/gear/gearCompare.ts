@@ -17,6 +17,8 @@ export type CompareRow = {
   delta: string;
   /** Whether the change helps the player. */
   better: boolean;
+  /** Kept when the card is too short for every row (the gold rows). */
+  keep?: boolean;
 };
 
 type Ctx = { catalog: GearCatalog; s: GearStats; t: PlayerTuning };
@@ -189,5 +191,6 @@ export function goldAfterRow(
     to: `${after}g`,
     delta: `${change >= 0 ? "▲" : "▼"}${Math.abs(change)}`,
     better: change >= 0,
+    keep: true,
   };
 }
