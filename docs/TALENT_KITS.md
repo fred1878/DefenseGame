@@ -81,7 +81,7 @@ No number in the kit has been agreed.
 | Stolen Frame | IV | A hit De-sync ignored is returned to its attacker as magic damage for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
 | Rewind | V | +15 max HP, +2 flat reduction; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night |
 | Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s; pick-one against Rewind |
-| Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation while casting a spell |
+| Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation during the cast windup (`castMs`) |
 
 Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 
@@ -94,8 +94,8 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
   is lost and reports the ignored hit through `talentHooks`; the scene returns
   it with `gearSpellDamageMult()` and a stun.
 - **Still Hour and Due Time:** the scene reports the cast phase each frame
-  (`windup` / `channeling` / idle); both guards multiply into the same
-  after-mitigation step as Grave Pact.
+  (`windup` / `channeling` / idle); Still Hour reads the channel, Due Time the
+  windup, and both multiply into the same after-mitigation step as Grave Pact.
 - **Stutter:** `SpellCastController.resetCooldowns()`, the gear active's
   `resetActiveCooldown()` and `DefenseConsumables.resetCooldowns()`, driven by
   a timer and shockwave in `DefenseScene`.

@@ -534,7 +534,9 @@ function damageTakenMult(): number {
   if (castPhase === "channeling" && abilities.channelGuard) {
     mult *= abilities.channelGuard.damageTakenMult;
   }
-  if (castPhase && abilities.castGuard) {
+  // Due Time covers the cast windup (`castMs`) only; the channel belongs to
+  // Still Hour.
+  if (castPhase === "windup" && abilities.castGuard) {
     mult *= Math.max(0, 1 - abilities.castGuard.pct / 100);
   }
   return mult;

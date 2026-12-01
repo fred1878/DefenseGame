@@ -119,7 +119,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "channelGuard":
       return `Takes ${round1((1 - ability.damageTakenMult) * 100)}% less damage after mitigation while channelling a spell`;
     case "castGuard":
-      return `${round1(ability.pctPerRank)}% damage reduction after mitigation while casting a spell`;
+      return `${round1(ability.pctPerRank)}% damage reduction after mitigation during the cast windup of a spell`;
     case "stillField":
       return `Standing still for ${seconds(ability.stillMs)} multiplies your flat damage reduction by ${round1(ability.multiplier)}`;
     case "timeStop":

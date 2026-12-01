@@ -259,20 +259,23 @@ describe("casting guards", () => {
     expect(talentIncomingDamageMult()).toBe(1);
   });
 
-  it("cuts damage while any cast runs for Due Time", () => {
+  it("cuts damage only during the cast windup for Due Time", () => {
     install({ castGuard: { pct: 30 } });
     noteTalentCastPhase("windup");
     expect(talentIncomingDamageMult()).toBeCloseTo(0.7);
+    // The channel is Still Hour's half of the tree, not Due Time's.
     noteTalentCastPhase("channeling");
-    expect(talentIncomingDamageMult()).toBeCloseTo(0.7);
+    expect(talentIncomingDamageMult()).toBe(1);
     noteTalentCastPhase(null);
     expect(talentIncomingDamageMult()).toBe(1);
   });
 
-  it("stacks both guards while channelling", () => {
+  it("applies one guard per phase when both are learned", () => {
     install({ channelGuard: { damageTakenMult: 0.5 }, castGuard: { pct: 20 } });
     noteTalentCastPhase("channeling");
-    expect(talentIncomingDamageMult()).toBeCloseTo(0.4);
+    expect(talentIncomingDamageMult()).toBe(0.5);
+    noteTalentCastPhase("windup");
+    expect(talentIncomingDamageMult()).toBeCloseTo(0.8);
   });
 
   it("lets Rewind supersede Second Chance's guard", () => {
