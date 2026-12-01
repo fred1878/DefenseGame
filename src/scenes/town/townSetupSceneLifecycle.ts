@@ -40,6 +40,19 @@ export function resumeTownFromSetup(town: Phaser.Scene): void {
   }
 }
 
+/**
+ * Keep the paused Town's background prefetch moving while a setup panel owns
+ * the screen. A paused scene emits no UPDATE and Phaser's LoaderPlugin refills
+ * its download queue from that event, so without this the prefetch stops after
+ * the batch already in flight: its texture uploads then land on the frames the
+ * panel first draws, and the rest of the queue bursts into the next Town frame
+ * when the panel closes.
+ */
+export function pumpPausedTownPrefetch(town: Phaser.Scene): void {
+  if (town.scene.isPaused?.(town.scene.key) !== true) return;
+  if (town.load.isLoading()) town.load.update();
+}
+
 export type FortifyLaunchData = {
   /** Current save (read once when Fortify opens). */
   getSave: () => SaveGame;
