@@ -102,6 +102,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci --include=dev
+      - name: Lean install lock in sync (package-lock.lean.json)
+        run: node scripts/write-lean-lock.mjs --check
       - run: npm run typecheck
       - name: Lint (Biome)
         run: npm run lint
