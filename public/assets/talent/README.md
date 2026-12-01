@@ -9,6 +9,19 @@ Rebuild with:
 node scripts/assets/build-talent-icons.mjs
 ```
 
+To add a talent icon, take any slug from `scripts/data/game-icons-catalogue.json`
+(1,293 game-icons.net silhouettes with their authors, harvested from the site's tag
+pages so nobody has to scrape them again) and let the builder append it:
+
+```bash
+node scripts/assets/build-talent-icons.mjs --add lotus-flower
+```
+
+The new icon becomes the last frame of the strip and the last row of
+`talent-icons.json`; point a talent at that slug in `public/data/talents.json` to
+use it. A slug that is already in the strip is reported with its frame index, and
+an unknown one is rejected with close matches from the catalogue.
+
 Shapes are chosen to read as a single mass at the 32 px the orb draws them; fine
 detail disappears at that size, so the pick itself matters more than the art.
 

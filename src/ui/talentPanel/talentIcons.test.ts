@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import { describe, expect, it, vi } from "vitest";
+import catalogue from "../../../scripts/data/game-icons-catalogue.json";
 import sheetIcons from "../../../scripts/data/talent-icons.json";
 import shipped from "../../../public/data/talents.json";
 import { normalizeTalents } from "../../core/data/normalizeTalents";
@@ -45,6 +46,18 @@ describe("talent icons", () => {
     expect(png.readUInt32BE(16)).toBe(
       TALENT_ICON_NAMES.length * TALENT_ICON_SHEET.size,
     );
+  });
+
+  it("finds every picked icon's author in the shared catalogue", () => {
+    const listed = new Map(
+      catalogue.icons.map((icon) => [icon.slug, icon.author]),
+    );
+    expect(listed.size).toBe(catalogue.icons.length);
+    // `--add` resolves authors here, so a slug missing from it cannot be added.
+    const unknown = sheetIcons
+      .filter((icon) => listed.get(icon.slug) !== icon.author)
+      .map((icon) => icon.slug);
+    expect(unknown).toEqual([]);
   });
 
   it("queues the strip from the public talent art folder", () => {

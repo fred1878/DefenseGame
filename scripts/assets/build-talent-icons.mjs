@@ -9,8 +9,15 @@
  *
  *   node scripts/assets/build-talent-icons.mjs
  *
- * Needs network; downloads are cached in `node_modules/.cache/talent-icons/`.
- * The icons are CC BY 3.0, credited in `public/assets/talent/README.md`.
+ * To add a new talent icon, name any slug from
+ * `scripts/data/game-icons-catalogue.json` (the site's silhouettes, harvested
+ * once so nothing has to be re-scraped) and this appends it as the next frame:
+ *
+ *   node scripts/assets/build-talent-icons.mjs --add lotus-flower
+ *
+ * Needs network for art that is not cached yet; downloads are cached in
+ * `node_modules/.cache/talent-icons/`. The icons are CC BY 3.0, credited in
+ * `public/assets/talent/README.md`.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -18,9 +25,8 @@ import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const icons = JSON.parse(
-  fs.readFileSync(path.join(root, "scripts/data/talent-icons.json"), "utf8"),
-);
+const listFile = path.join(root, "scripts/data/talent-icons.json");
+const icons = JSON.parse(fs.readFileSync(listFile, "utf8"));
 const outDir = path.join(root, "public/assets/talent");
 const cacheDir = path.join(root, "node_modules/.cache/talent-icons");
 fs.mkdirSync(outDir, { recursive: true });
@@ -34,6 +40,80 @@ const ART = CELL - 4;
 const UA =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36";
 
+function addSlugsFromArgv(argv) {
+  const slugs = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === "--add") {
+      const slug = argv[i + 1];
+      if (!slug || slug.startsWith("--")) {
+        throw new Error("--add needs an icon slug, e.g. --add lotus-flower");
+      }
+      slugs.push(slug);
+      i++;
+    } else {
+      throw new Error(`unexpected argument "${arg}"; usage: [--add <slug>]…`);
+    }
+  }
+  return slugs;
+}
+
+/** Catalogue slugs sharing a word with `slug`, to fix a typo instead of guess. */
+function nearMatches(slug, catalogue) {
+  const words = new Set(slug.split("-").filter((w) => w.length > 2));
+  return [...catalogue.keys()]
+    .map((name) => ({
+      name,
+      hits: name.split("-").filter((w) => words.has(w)).length,
+    }))
+    .filter((c) => c.hits > 0)
+    .sort((a, b) => b.hits - a.hits || a.name.localeCompare(b.name))
+    .slice(0, 8)
+    .map((c) => `  ${c.name}`);
+}
+
+/** Append each `--add` slug after looking up its author in the catalogue. */
+function addRequested(known) {
+  const slugs = addSlugsFromArgv(process.argv.slice(2));
+  if (slugs.length === 0) return;
+  const catalogue = new Map(
+    JSON.parse(
+      fs.readFileSync(
+        path.join(root, "scripts/data/game-icons-catalogue.json"),
+        "utf8",
+      ),
+    ).icons.map((icon) => [icon.slug, icon.author]),
+  );
+  let added = 0;
+  for (const slug of slugs) {
+    const at = known.findIndex((icon) => icon.slug === slug);
+    if (at >= 0) {
+      console.log(`${slug} is already frame ${at}; nothing to add`);
+      continue;
+    }
+    const author = catalogue.get(slug);
+    if (!author) {
+      const near = nearMatches(slug, catalogue);
+      throw new Error(
+        `"${slug}" is not in scripts/data/game-icons-catalogue.json` +
+          (near.length
+            ? `. Did you mean:\n${near.join("\n")}`
+            : ` (${catalogue.size} slugs)`),
+      );
+    }
+    known.push({ slug, author });
+    added++;
+    console.log(
+      `added ${slug} (${author}) as frame ${known.length - 1} — ` +
+        "point a talent at it in public/data/talents.json",
+    );
+  }
+  if (added > 0) {
+    fs.writeFileSync(listFile, `${JSON.stringify(known, null, 2)}\n`);
+  }
+  console.log("");
+}
+
 async function iconPng({ slug, author }) {
   const file = path.join(cacheDir, `${author}__${slug}.png`);
   if (fs.existsSync(file)) return fs.readFileSync(file);
@@ -44,6 +124,8 @@ async function iconPng({ slug, author }) {
   fs.writeFileSync(file, buf);
   return buf;
 }
+
+addRequested(icons);
 
 const strip = createCanvas(CELL * icons.length, CELL);
 const g = strip.getContext("2d");
