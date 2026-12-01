@@ -2328,16 +2328,18 @@
       "nodes": [
         {
           "id": "thick_hide",
-          "name": "Thick Hide",
+          "name": "Adaptive Armor",
           "icon": "shield",
           "station": 1,
           "maxRank": 3,
-          "description": "Take it and keep standing.",
+          "description": "The plate learns the blow.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "armour",
-                "value": 3
+                "kind": "armourStacks",
+                "armourPerRank": 3,
+                "maxStacks": 3,
+                "ms": 5000
               }
             ]
           },

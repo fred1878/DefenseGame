@@ -125,6 +125,13 @@ export type TalentAbility =
     }
   /** Shieldwall: melee hits land softer while Hold the Line is at full ramp. */
   | { kind: "plantedGuard"; meleeMult: number }
+  /** Adaptive Armor: armour from hits taken, refreshed by each new hit. */
+  | {
+      kind: "armourStacks";
+      armourPerRank: number;
+      maxStacks: number;
+      ms: number;
+    }
   /** Flat damage reduction is multiplied while the player has stood still. */
   | { kind: "stillField"; stillMs: number; multiplier: number }
   /** Every `cooldownMs` nearby enemies and their shots stop for `stunMs`. */

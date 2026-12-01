@@ -534,7 +534,7 @@ held stats alone. `TALENTS.md`'s Survivor table carries the kit text.
 
 | Station | Node | Ranks | Now | Kit added |
 |---------|------|-------|-----|-----------|
-| I | **Thick Hide** | 3 | +3 armour | None — the tree's baseline stat line |
+| I | **Adaptive Armor** | 3 | a hit taken adds +3 armour per rank for 5 s, to 3 stacks, each hit refreshing it | Adaptive Armor: the armour is live during the fight, so it is pushed into the gear resolver each frame |
 | I | **Endure** | 2 | +8 max HP | None |
 | I | **Second Wind** | 1 | +1 flat reduction | None |
 | II | **Grit** | 3 | +1 flat reduction | **Stake:** each hit taken within 2 s adds +0.6 flat reduction at rank 3 (0.2 per rank), to +3 stacks; stacks fall away 4 s after the last hit taken |
@@ -560,7 +560,7 @@ Attunement stays as written: I +4 armour, II +10 max HP, III +1 flat reduction.
 
 Design notes on the shape:
 
-- **Stats-only nodes are deliberate.** Twelve of the eighteen nodes keep their
+- **Stats-only nodes are deliberate.** Eleven of the eighteen nodes keep their
   shipped stat lines; Survivor's problem is not a lack of behaviours but that
   the behaviours it has are invisible. Three of its stat lines (Grit,
   Unbowed, Hold the Line) already pay the same currency, so the kit attaches
@@ -585,6 +585,9 @@ Design notes on the shape:
   fixed +1 while cornered.
 - **`gritStacks`** (new ability): `{ perStack, maxStacks, windowMs, holdMs }`,
   banked by `DamageSystem` reporting each hit that lands on the player.
+- **`armourStacks`** (new ability): `{ armourPerRank, maxStacks, ms }`, banked
+  by the same hit-taken report as Grit and pushed into the gear resolver's
+  live armour each frame.
 - **`cornered`** (new ability): `{ hpPct, damagePct, flatReduction }`, read by
   the player-dealt multiplier and the flat-reduction sum while health is low.
 - **`plantedGuard`** (new ability): `{ meleeMult }`, applied in the gear

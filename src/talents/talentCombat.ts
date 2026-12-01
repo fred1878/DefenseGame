@@ -48,6 +48,9 @@ let holdAt = 0;
 let holdCarryMs = 0;
 /** When each hit taken landed, for Grit's stacks. */
 const hitTakenAt: number[] = [];
+/** Adaptive Armor: stacks banked and when the refreshed buff lapses. */
+let armourStacks = 0;
+let armourStacksUntil = 0;
 /** Ward from a refused death; player hits are ignored until it ends. */
 let wardUntilMs = 0;
 /**
@@ -247,8 +250,28 @@ function gritStacks(): number {
   return Math.min(grit.maxStacks, recent);
 }
 
-/** Scene hook: a hit taken landed (Grit banks one stack). */
+/** Adaptive Armor: a hit adds a stack (to the cap) and refreshes the window. */
+function bankArmourStack(): void {
+  const armour = abilities.armourStacks;
+  if (!armour) return;
+  armourStacks = Math.min(armour.maxStacks, armourStacks + 1);
+  armourStacksUntil = nowMs + armour.ms;
+}
+
+/** Armour Adaptive Armor currently adds, or 0 once the window has lapsed. */
+export function adaptiveArmourBonus(): number {
+  const armour = abilities.armourStacks;
+  if (!armour) return 0;
+  if (nowMs >= armourStacksUntil) {
+    armourStacks = 0;
+    return 0;
+  }
+  return armourStacks * armour.armourPerRank;
+}
+
+/** Scene hook: a hit taken landed (Grit and Adaptive Armor bank a stack). */
 export function noteTalentPlayerHitTaken(): void {
+  bankArmourStack();
   if (!abilities.gritStacks) return;
   hitTakenAt.push(nowMs);
   const keep = Math.max(
@@ -349,6 +372,8 @@ export function resetTalentCombat(): void {
   holdAt = 0;
   holdCarryMs = 0;
   hitTakenAt.length = 0;
+  armourStacks = 0;
+  armourStacksUntil = 0;
   wardUntilMs = 0;
   coinHeadsUp = false;
   coinWindowUntil = 0;

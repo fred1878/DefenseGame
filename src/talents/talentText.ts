@@ -124,6 +124,8 @@ export function abilityLine(ability: TalentAbility): string {
       return `A hit taken adds +${round1(ability.perStack)} flat reduction to +${ability.maxStacks} stacks, held ${seconds(ability.holdMs)}`;
     case "cornered":
       return `Below ${round1(ability.hpPct)}% HP: +${round1(ability.damagePct)}% damage and +${round1(ability.flatReduction)} flat reduction`;
+    case "armourStacks":
+      return `A hit taken adds +${round1(ability.armourPerRank)} armour for ${seconds(ability.ms)}, to +${ability.maxStacks} stacks, each hit refreshing it`;
     case "plantedGuard":
       return `Melee hits land ${round1((1 - ability.meleeMult) * 100)}% softer while Hold the Line is at its cap`;
     case "channelGuard":

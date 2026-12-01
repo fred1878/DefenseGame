@@ -286,14 +286,14 @@ see what the coin is doing without a text per crit. The values are drafts;
 The tank tree. It is the only place besides Blade's Ironclad that pays flat
 damage reduction, and it stacks it: Grit, Shieldwall and the capstones all
 add to the per-hit subtraction that lands after armour. The kit pays that
-reduction out for standing ground and taking hits: Hold the Line plants a
-ramp, Grit banks stakes from hits taken, Unbowed scales as health falls, Last
+reduction out for standing ground and taking hits: Adaptive Armor grows
+armour as you are hit, Hold the Line plants a ramp, Grit banks stakes from hits taken, Unbowed scales as health falls, Last
 Stand pays while cornered, Shieldwall softens melee while planted, and Cheat
 Death is the shared refuse-death guard Kairos' Second Chance and Rewind spend.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Thick Hide** 3: +3 armour · **Endure** 2: +8 max HP · **Second Wind** 1: +1 damage reduction |
+| I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks, each hit refreshing the window · **Endure** 2: +8 max HP · **Second Wind** 1: +1 damage reduction |
 | II | **Grit** 3: +1 damage reduction; a hit taken adds +0.2 per rank (to +3 stacks, held 4 s) · **Iron Stomach** 2: +1% lifesteal · **Steady** 2: +4% move speed · **Tough** 1: +6 max HP |
 | III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +1 reduction · **Unbowed** 1: +2 damage reduction, rising to +5 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +4 armour |
 | IV | **Regrowth** 2: +6 max HP *(needs Endure 2/2)* · **Shieldwall** 2: +1 damage reduction; while Hold the Line is at its cap a melee hit lands 15% softer *(needs Second Wind)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Stubborn** 1: +8 armour *(needs Thick Hide 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* |

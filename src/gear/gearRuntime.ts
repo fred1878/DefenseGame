@@ -119,11 +119,25 @@ export function setTalentStackBuffs(defs: readonly StackBuffDef[]): void {
  */
 let talentAttackSpeedPct = 0;
 
+/**
+ * Armour from talents that is live during a fight (Adaptive Armor's stacks).
+ * The defense scene sets it each frame; 0 clears it.
+ */
+let talentArmourBonus = 0;
+
 /** Set the non-stacking talent attack speed and re-apply the player's timing. */
 export function gearSetTalentAttackSpeedPct(pct: number): void {
   if (pct === talentAttackSpeedPct) return;
   talentAttackSpeedPct = pct;
   applyTuning();
+}
+
+/** Set the live talent armour and re-apply its damage-taken multiplier. */
+export function gearSetTalentArmourBonus(armour: number): void {
+  if (armour === talentArmourBonus) return;
+  talentArmourBonus = armour;
+  runtime.damageTakenMult =
+    1 - armourReduction(getGearCatalog(), runtime.stats.flat.armour + armour);
 }
 
 /** Recompute player tuning from the equipped stats plus live stacks. */
@@ -227,6 +241,7 @@ export function applyGearLoadout(
   };
   runtime.mechanics.configure(stats.mechanics, stats.actives, talentStackBuffs);
   talentAttackSpeedPct = 0;
+  talentArmourBonus = 0;
   setDotDamageMult(1 + stats.flat.dotDamagePct / 100);
   applyTuning();
   installCombatHooks();

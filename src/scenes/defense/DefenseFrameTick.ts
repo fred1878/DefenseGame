@@ -7,6 +7,7 @@ import {
 } from "../../combat/rules/shadowform";
 import { wallCombatPoint } from "../../ai/brainShared";
 import {
+  gearSetTalentArmourBonus,
   gearSetTalentAttackSpeedPct,
   gearSetWallProximity,
   gearTick,
@@ -36,6 +37,7 @@ import {
   noteTalentCastPhase,
   noteTalentMovement,
   noteTalentShadowform,
+  adaptiveArmourBonus,
   chorusAttackSpeedPct,
 } from "../../talents/talentCombat";
 
@@ -120,6 +122,8 @@ export function tickDefensePlayer(
     coinHaste.attackSpeedPct +
       chorusAttackSpeedPct(run.allies?.aliveCount() ?? 0),
   );
+  // Adaptive Armor: the armour its banked stacks add this frame.
+  gearSetTalentArmourBonus(adaptiveArmourBonus());
   const wallbondWu = gearWallbondRangeWu();
   if (wallbondWu > 0) {
     const wall = wallCombatPoint(px, h.scene.registry);

@@ -109,6 +109,7 @@ describe("talentAbilities", () => {
       gritStacks: null,
       cornered: null,
       plantedGuard: null,
+      armourStacks: null,
       stillField: null,
       timeStop: null,
       movingSpeed: null,

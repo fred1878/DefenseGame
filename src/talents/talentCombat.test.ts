@@ -32,6 +32,7 @@ import {
   noteTalentKill,
   noteTalentPlayerHitTaken,
   noteTalentMovement,
+  adaptiveArmourBonus,
   resetTalentCombat,
   setTalentAbilities,
   setTalentPlayer,
@@ -311,6 +312,26 @@ describe("survivor kit", () => {
     install({ refuseDeath: { hpFloor: 1, wardMs: 1000 } });
     expect(talentRefuseLethal()).toBe(1);
     expect(talentRefuseLethal()).toBeNull();
+  });
+});
+
+describe("adaptive armor", () => {
+  it("banks a stack per hit, caps at three, and refreshes on each hit", () => {
+    install({ armourStacks: { armourPerRank: 3, maxStacks: 3, ms: 5000 } });
+    noteTalentMovement(1000, false);
+    noteTalentPlayerHitTaken();
+    expect(adaptiveArmourBonus()).toBe(3);
+    noteTalentPlayerHitTaken();
+    noteTalentPlayerHitTaken();
+    noteTalentPlayerHitTaken();
+    expect(adaptiveArmourBonus()).toBe(9);
+    // A hit at 5.5 s refreshes the window that would have ended at 6 s.
+    noteTalentMovement(5500, false);
+    noteTalentPlayerHitTaken();
+    noteTalentMovement(9000, false);
+    expect(adaptiveArmourBonus()).toBe(9);
+    noteTalentMovement(10500, false);
+    expect(adaptiveArmourBonus()).toBe(0);
   });
 });
 

@@ -115,6 +115,7 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "damagePct",
   "flatReduction",
   "meleeMult",
+  "armourPerRank",
   "durationMs",
   "spellDamagePct",
   "shadowDamagePct",
@@ -397,6 +398,13 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
         hpPct: n("hpPct"),
         damagePct: n("damagePct"),
         flatReduction: n("flatReduction"),
+      };
+    case "armourStacks":
+      return {
+        kind,
+        armourPerRank: n("armourPerRank"),
+        maxStacks: whole("maxStacks"),
+        ms: whole("ms"),
       };
     case "plantedGuard":
       return { kind, meleeMult: n("meleeMult") };

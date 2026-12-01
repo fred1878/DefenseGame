@@ -435,6 +435,12 @@ export type TalentAbilities = {
   } | null;
   /** Melee-hit multiplier while planted (Shieldwall). */
   plantedGuard: { meleeMult: number } | null;
+  /** Armour per hit taken, refreshed by each new hit (Adaptive Armor). */
+  armourStacks: {
+    armourPerRank: number;
+    maxStacks: number;
+    ms: number;
+  } | null;
   stillField: { stillMs: number; multiplier: number } | null;
   timeStop: { cooldownMs: number; radiusWu: number; stunMs: number } | null;
   movingSpeed: { rampMs: number; minPct: number; maxPct: number } | null;
@@ -555,6 +561,7 @@ export function emptyAbilities(): TalentAbilities {
     gritStacks: null,
     cornered: null,
     plantedGuard: null,
+    armourStacks: null,
     stillField: null,
     timeStop: null,
     movingSpeed: null,
@@ -659,6 +666,9 @@ export function abilityAtRank(
       return { ...ability, maxSteps: ability.maxSteps * rank };
     case "gritStacks":
       return { ...ability, perStack: ability.perStack * rank };
+    case "armourStacks":
+      // Adaptive Armor pays more armour per hit at each rank.
+      return { ...ability, armourPerRank: ability.armourPerRank * rank };
     case "zombieRevive":
       return { ...ability, reductionPerRank: ability.reductionPerRank * rank };
     case "chorusSpeed":
@@ -816,6 +826,13 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
       return true;
     case "plantedGuard":
       out.plantedGuard = { meleeMult: a.meleeMult };
+      return true;
+    case "armourStacks":
+      out.armourStacks = {
+        armourPerRank: a.armourPerRank,
+        maxStacks: a.maxStacks,
+        ms: a.ms,
+      };
       return true;
     case "channelGuard":
       out.channelGuard = { damageTakenMult: a.damageTakenMult };
