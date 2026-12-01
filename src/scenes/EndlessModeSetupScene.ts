@@ -105,8 +105,10 @@ export class EndlessModeSetupScene extends TownRosterSetupScene<
   }
 
   e2eDismiss(): void {
-    this.panel?.destroy();
     this.loading?.destroy();
+    this.loading = null;
+    if (this.panel) this.dismissPanel();
+    else closeTownSetupScene(this);
   }
 
   e2eStartEndless(enemyId: string, infiniteHp = false): void {

@@ -152,6 +152,51 @@ describe("TownScene flows (real Phaser)", () => {
     await restartTown();
   });
 
+  it("haunted well and plague clinic reopen warm: the panel is kept, not rebuilt", async () => {
+    const cases = [
+      {
+        building: "town-building-town_special_haunted_well",
+        key: "TownEndlessSetup",
+        close: "endless-close",
+      },
+      {
+        building: "town-building-town_special_plague_clinic",
+        key: "TownWavePlannerSetup",
+        close: "wave-planner-close",
+      },
+    ] as const;
+    for (const c of cases) {
+      tapTown(h(), town, c.building);
+      const setup = await waitForScene<SetupScene>(h(), c.key);
+      await h().stepUntil(() => Boolean(setup.e2eGetUiTapTargets()[c.close]), {
+        maxFrames: 600,
+      });
+      const objects = setup.children.list.length;
+      const close = setup.e2eGetUiTapTargets()[c.close]!;
+      h().tap(close.x, close.y);
+      h().step(3);
+      // Closed panels are parked (scene asleep), not destroyed: Town is back.
+      expect(h().game.scene.isActive(c.key)).toBe(false);
+      const textWork = await countTextWork();
+      tapTown(h(), town, c.building);
+      await h().stepUntil(
+        () =>
+          h().game.scene.isActive(c.key) &&
+          Boolean(setup.e2eGetUiTapTargets()[c.close]),
+        { maxFrames: 600 },
+      );
+      // Same panel, same objects: a reopen paints what is already correct, so
+      // no label is measured or re-rasterised.
+      expect(setup.children.list.length).toBe(objects);
+      expect(textWork.stop()).toEqual({ updateText: 0, measureText: 0 });
+      const closeAgain = setup.e2eGetUiTapTargets()[c.close]!;
+      h().tap(closeAgain.x, closeAgain.y);
+      h().step(3);
+      expect(h().game.scene.isActive(c.key)).toBe(false);
+    }
+    await restartTown();
+  });
+
   it("save menu: start a fresh run in a slot, then load the earlier save", async () => {
     const goldBefore = getSave(town.registry).gold;
     // The scene harness clears storage after each test, so mirror the run now

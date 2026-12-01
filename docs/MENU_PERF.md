@@ -542,6 +542,26 @@ absent from both columns; what the table compares is *build + refresh* against
 fails unless `objectsPerReopen` is 0, so a reopen that quietly starts rebuilding
 is caught instead of merely looking slow.
 
+**Measured change (Endless + Wave Planner, 1 Dec 2026).** The two roster
+menus now keep their panels alive the same way the shops do. Closing a panel
+parks it (release the modal input, hide the root) and its dedicated setup scene
+is *slept* rather than stopped, so Phaser keeps the scene graph — the roster
+rows and their labels survive — and Town resumes underneath. Opening the
+building again wakes that scene and calls `reopen()`, which repaints the kept
+labels and re-clamps the list instead of rebuilding it. Starting a run still
+stops the scene and destroys the panel, and leaving Town
+(`dismissTownSetupScenes`) stops parked scenes too, so a night does not carry
+one around.
+
+The trap this exposed: the layout picker was built from the save at first open,
+so a panel parked before the Yard existed would never show it.
+`LayoutPicker.refresh()` now adds it on the first reopen where the Yard exists
+and updates its label afterwards. Covered by `EndlessModePanel.test.ts` /
+`WavePlannerPanel.test.ts` (close suspends, reopen refreshes, close then destroy
+dismisses once) and a real-Phaser close → reopen of both buildings in
+`TownSceneFlows.scene.test.ts`, which asserts the setup scene's object count is
+unchanged and that the reopen does zero `updateText` / `measureText` work.
+
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most
 of the tap→frame time above — are absent. Its text counts therefore run far

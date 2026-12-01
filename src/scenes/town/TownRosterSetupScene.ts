@@ -10,7 +10,10 @@ import { isE2EEnabled } from "../../e2e/e2eMode";
 import { configureSceneInput } from "../../input/inputTuning";
 import { isPointerOverInteractive } from "../../input/pointerOverInteractive";
 import type { ScreenRect } from "../../ui/layout/screenLayout";
-import { closeTownSetupScene } from "./townSetupSceneLifecycle";
+import {
+  closeTownSetupScene,
+  sleepTownSetupScene,
+} from "./townSetupSceneLifecycle";
 
 /**
  * Shared shell for the Town roster setup scenes (endless, wave planner): launch
@@ -18,7 +21,7 @@ import { closeTownSetupScene } from "./townSetupSceneLifecycle";
  * signal and the start/dismiss handshake. Subclasses only build their panel.
  */
 export abstract class TownRosterSetupScene<
-  Panel extends { destroy(): void },
+  Panel extends { destroy(): void; close(): void; reopen(): void },
   LaunchData,
 > extends Phaser.Scene {
   protected panel: Panel | null = null;
@@ -38,6 +41,20 @@ export abstract class TownRosterSetupScene<
     this.fpsOverlay = new FpsDebugOverlay(this);
 
     this.openSetup(getDataStore(this.registry));
+
+    // Woken from a close: the kept panel is refreshed, not rebuilt. Only a
+    // destroyed panel (e2e dismiss with no panel, a failure retry) rebuilds.
+    this.events.on("wake", (_sys: unknown, data: LaunchData) => {
+      this.launchData = data;
+      this.loading?.destroy();
+      this.loading = null;
+      if (this.panel) {
+        this.panel.reopen();
+      } else {
+        this.openSetup(getDataStore(this.registry));
+      }
+      publishTownReadyForE2E();
+    });
 
     this.events.on("shutdown", () => {
       this.onSetupShutdown();
@@ -75,11 +92,14 @@ export abstract class TownRosterSetupScene<
     closeTownSetupScene(this, launch);
   }
 
-  /** Panel "close" callback (ignored once a run started). */
+  /**
+   * Panel "close" callback (ignored once a run started). The panel stays built
+   * and the scene sleeps, so reopening is a refresh instead of a rebuild.
+   */
   protected dismissPanel(): void {
     if (this.started) return;
-    this.panel = null;
-    closeTownSetupScene(this);
+    this.panel?.close();
+    sleepTownSetupScene(this);
   }
 
   override update(_time: number, delta: number): void {
