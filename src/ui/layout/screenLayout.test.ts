@@ -13,10 +13,11 @@ import {
   spellBarSlotOrigin,
   expectedSpellBarCenterY,
   TOWN_HEADER_ICON,
-  TOWN_NIGHT_PLATE,
+  TOWN_NIGHT_COUNTER,
   TOWN_PURSE,
   TOWN_TOP_BAR_H,
   townFullscreenButtonPosition,
+  townNightCounterLeft,
   townPursePosition,
   townStatusTextTopY,
   townStatusTextX,
@@ -202,14 +203,31 @@ describe("screenLayout", () => {
     expect(fs.y).toBe(townTitleY());
     expect(fs.x + TOWN_HEADER_ICON / 2).toBeLessThan(purse.x);
     expect(fs.y - TOWN_HEADER_ICON / 2).toBeGreaterThan(box.top);
-    const p = TOWN_NIGHT_PLATE;
-    expect(p.x).toBeGreaterThan(box.left);
-    expect(p.y).toBeGreaterThan(townTitleY());
-    expect(p.y + p.height).toBeLessThan(box.bottom);
-    expect(townStatusTextX()).toBeGreaterThan(p.x + p.width);
-    expect(townStatusTextX() + townStatusWrapWidth()).toBeLessThan(box.right);
-    // Two status lines (wall, build) of ~17 px end inside the box.
-    expect(townStatusTextTopY() + 2 * 17).toBeLessThan(box.bottom);
+    // Status lines live in the header's left column, short of the fullscreen icon.
+    expect(townStatusTextX()).toBe(34);
+    expect(townStatusTextX()).toBeGreaterThan(box.left);
+    expect(townStatusTextX() + townStatusWrapWidth()).toBeLessThan(
+      townFullscreenButtonPosition().x - TOWN_HEADER_ICON / 2,
+    );
+    expect(townStatusTextTopY()).toBeGreaterThan(box.top);
+    // Two status lines (wall, build) of ~17 px fit the top row.
+    expect(townStatusTextTopY() + 2 * 17).toBeLessThanOrEqual(
+      townTitleY() + 17,
+    );
+    // Night counter: the measured label column, rule and moon wrap the centre.
+    const c = TOWN_NIGHT_COUNTER;
+    const tail = c.gap + c.ruleWidth + c.gap + c.moonSize;
+    for (const labelWidth of [40, 48, 60]) {
+      const left = townNightCounterLeft(labelWidth);
+      const right = left + labelWidth + tail;
+      expect(
+        Math.abs((left + right) / 2 - (box.left + box.right) / 2),
+      ).toBeLessThanOrEqual(1);
+      expect(left).toBeGreaterThan(box.left);
+      expect(right).toBeLessThan(box.right);
+    }
+    expect(c.labelY).toBeGreaterThan(townStatusTextTopY() + 2 * 17);
+    expect(c.numY + c.numSize * 1.3).toBeLessThan(box.bottom);
   });
 });
 

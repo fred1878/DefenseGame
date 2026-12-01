@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   taps: {} as Record<string, () => void>,
   dims: {} as Record<string, boolean | undefined>,
   toggle: vi.fn(),
+  fontReady: [] as Array<() => void>,
 }));
 
 vi.mock("../../ui/layout/fullscreen", () => ({
@@ -28,6 +29,16 @@ vi.mock("./townMenuButtons", () => ({
       return { container: chain(), setLabel: vi.fn() };
     },
   ),
+}));
+vi.mock("../../ui/layout/uiTextStyle", () => ({
+  uiTextStyle: (_s: unknown, style: Record<string, unknown>) => style,
+  rerenderTextsWhenFontReady: (
+    _font: string,
+    _texts: () => readonly unknown[],
+    onReady?: () => void,
+  ) => {
+    if (onReady) state.fontReady.push(onReady);
+  },
 }));
 
 /** Chainable stub: any method returns the stub; `text` / `width` are tracked. */
@@ -59,9 +70,15 @@ import {
   createTownHeaderButtons,
   formatTownStatus,
 } from "./TownHeader";
+import {
+  TOWN_NIGHT_COUNTER,
+  townNightCounterLeft,
+} from "../../ui/hud/townHudLayout";
+import { uiPartKey } from "../../content/uiParts";
 
 function fakeScene() {
   const texts: Record<string, unknown>[] = [];
+  const images: Record<string, unknown>[] = [];
   const rects: unknown[] = [];
   const scene = {
     registry: { get: () => undefined },
@@ -70,7 +87,11 @@ function fakeScene() {
     scale: {},
     add: {
       nineslice: () => chain(),
-      image: () => chain(),
+      image: (x: number, y: number, key: string) => {
+        const i = chain({ x, y, key });
+        images.push(i);
+        return i;
+      },
       graphics: () => chain(),
       container: () => chain(),
       rectangle: () => {
@@ -85,7 +106,7 @@ function fakeScene() {
       },
     },
   };
-  return { scene: scene as unknown as Phaser.Scene, texts, rects };
+  return { scene: scene as unknown as Phaser.Scene, texts, images, rects };
 }
 
 const growth = {
@@ -100,28 +121,45 @@ describe("TownHeader", () => {
     state.frames = true;
     state.taps = {};
     state.toggle.mockReset();
+    state.fontReady = [];
   });
 
-  it("night plate centres 'Night' + number and only redraws on change", () => {
-    const { scene, texts } = fakeScene();
+  it("puts the NIGHT column left of the moon and re-centres when the font lands", () => {
+    const { scene, texts, images } = fakeScene();
     const hud = createTownHeader(scene);
     const save = { night: 7, gold: 120 } as never;
     hud.update(save, growth);
-    const num = texts.find((t) => t.text === "7");
-    const label = texts.find((t) => t.text === "Night");
+    const label = texts.find((t) => t.text === "NIGHT") as Record<
+      string,
+      unknown
+    >;
+    const num = texts.find((t) => t.text === "7") as Record<string, unknown>;
+    const moon = images.find((i) => i.key === uiPartKey("ed-moon"));
+    expect(label).toBeDefined();
     expect(num).toBeDefined();
-    // Plate x 34, width 136: label + 10 px gap + number centred on x 102.
-    const total = 50 + 10 + 10;
-    expect(label?.x).toBe(Math.round(34 + (136 - total) / 2));
-    // Body centre under the 15 px crest / 6 px rim, then 4 px lower in the box.
-    expect(label?.y).toBe(70 + 15 + (46 - 21) / 2 + 4);
-    expect(num?.y).toBe(label?.y);
-    const gold = texts.find((t) => t.text === "120");
-    expect(gold).toBeDefined();
-    // Same values: nothing re-set (the number keeps its x).
-    (num as Record<string, unknown>).x = -1;
-    hud.update(save, growth);
-    expect(num?.x).toBe(-1);
+    expect(moon).toBeDefined();
+    const C = TOWN_NIGHT_COUNTER;
+    expect(label.y).toBe(C.labelY);
+    expect(num.y).toBe(C.numY);
+    // Measured left edge; the number centres under it and the moon follows.
+    expect(label.x).toBe(townNightCounterLeft(label.width as number));
+    expect(num.x).toBe((label.x as number) + (label.width as number) / 2);
+    expect(moon?.x).toBe(
+      (label.x as number) +
+        (label.width as number) +
+        C.gap +
+        C.ruleWidth +
+        C.gap,
+    );
+    // A wider label (the pixel face replacing the fallback) re-lays it out.
+    label.width = 74;
+    for (const ready of state.fontReady) ready();
+    expect(label.x).toBe(townNightCounterLeft(74));
+    expect(num.x).toBe((label.x as number) + 37);
+    expect(moon?.x).toBe(
+      (label.x as number) + 74 + C.gap + C.ruleWidth + C.gap,
+    );
+    const gold = texts.find((t) => t.text === "120") as Record<string, unknown>;
     hud.update(
       { night: 12, gold: 5 } as never,
       { ...(growth as object), progress: 1 } as never,
@@ -138,12 +176,10 @@ describe("TownHeader", () => {
     expect(texts.some((t) => String(t.text).includes("Max stage"))).toBe(true);
   });
 
-  it("night plate falls back to a vector box on the Canvas renderer", () => {
-    state.frames = false;
-    const { scene, rects } = fakeScene();
+  it("drops the Town — Day title line", () => {
+    const { scene, texts } = fakeScene();
     createTownHeader(scene);
-    // Growth bar track + the night plate fallback.
-    expect(rects.length).toBe(2);
+    expect(texts.some((t) => t.text === "Town — Day")).toBe(false);
   });
 
   it("buttons wire their handlers; fullscreen dims without the API", () => {

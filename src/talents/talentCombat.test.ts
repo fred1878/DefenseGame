@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   applyDamage,
   enemyHit,
@@ -15,13 +15,21 @@ import {
   talentDamageDealtMult,
   talentFlatReductionBonus,
   talentIncomingDamageMult,
-  talentMeleeHitMult,
+  talentIgnoreEnemyCrit,
+  talentMeleeDamageMult,
+  talentHealingReceivedMult,
+  talentNineLivesAbsorb,
+  talentNineLivesSave,
   talentSlowStrengthMult,
   talentSpellEcho,
   talentStunDurationMs,
 } from "../combat/rules/talentHooks";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 import {
+  drainTalentHudEvents,
+  holdTheLineRing,
+  nineLivesState,
+  talentBuffViews,
   crushingBlowKnockbackMul,
   lifestealMultiplier,
   meleeHitMultiplier,
@@ -34,6 +42,7 @@ import {
   noteTalentMovement,
   adaptiveArmourBonus,
   resetTalentCombat,
+  talentNightTick,
   setTalentAbilities,
   setTalentPlayer,
   setTalentSceneHooks,
@@ -48,6 +57,10 @@ function install(patch: Partial<TalentAbilities>): void {
 
 const always = () => 0.99;
 const never = () => 1;
+
+// The shared vitest project runs every file in one module graph, so leave no
+// armed talent behind for the next file's damage maths.
+afterEach(() => resetTalentCombat());
 
 beforeEach(() => {
   resetTalentCombat();
@@ -248,6 +261,10 @@ describe("refused death", () => {
 
     expect(player.hp).toBe(40);
     expect(talentPlayerWarding()).toBe(true);
+    // The plate explains the ward from the refusal that paid it.
+    expect(talentBuffViews().find((v) => v.id === "ward")?.detail).toBe(
+      "A lethal blow is refused once a night: the last 3 s of health comes back, then 1 s of ward",
+    );
     noteTalentMovement(5001, false);
     expect(talentPlayerWarding()).toBe(false);
   });
@@ -274,15 +291,15 @@ describe("survivor kit", () => {
     expect(talentFlatReductionBonus()).toBe(0);
   });
 
-  it("banks Grit stacks from hits taken", () => {
-    install({
-      gritStacks: { perStack: 0.5, maxStacks: 3, windowMs: 2000, holdMs: 4000 },
-    });
+  it("banks Grit to four stacks and no further", () => {
+    install({ gritStacks: { perStack: 0.75, maxStacks: 4, holdMs: 6000 } });
     noteTalentMovement(1000, false);
-    noteTalentPlayerHitTaken();
-    noteTalentPlayerHitTaken();
-    expect(talentFlatReductionBonus()).toBe(1);
-    noteTalentMovement(6000, false);
+    for (let i = 0; i < 6; i++) noteTalentPlayerHitTaken();
+    expect(talentFlatReductionBonus()).toBe(3);
+    // Six seconds keeps the stacks through a slow hitter's cadence.
+    noteTalentMovement(6500, false);
+    expect(talentFlatReductionBonus()).toBe(3);
+    noteTalentMovement(7500, false);
     expect(talentFlatReductionBonus()).toBe(0);
   });
 
@@ -297,15 +314,27 @@ describe("survivor kit", () => {
     expect(talentFlatReductionBonus()).toBe(0);
   });
 
-  it("softens melee only while Hold the Line is at its cap", () => {
-    install({
-      plantedGuard: { meleeMult: 0.85 },
-      holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 1 },
-    });
-    noteTalentMovement(0, false);
-    expect(talentMeleeHitMult()).toBe(1);
-    noteTalentMovement(600, false);
-    expect(talentMeleeHitMult()).toBe(0.85);
+  it("raises melee damage as health falls toward zero", () => {
+    install({ lowHpMeleeDamage: { maxBonusPct: 30, fromHpPct: 50 } });
+    const player = makePlayer(100, 100);
+    setTalentPlayer(player);
+    expect(talentMeleeDamageMult()).toBe(1);
+    player.hp = 25;
+    expect(talentMeleeDamageMult()).toBeCloseTo(1.15);
+    player.hp = 0;
+    expect(talentMeleeDamageMult()).toBeCloseTo(1.3);
+  });
+
+  it("passes Iron Stomach's healing bonus through the shared hook", () => {
+    install({ healingReceived: { pct: 10 } });
+    expect(talentHealingReceivedMult()).toBeCloseTo(1.1);
+  });
+
+  it("ignores an enemy crit when Stubborn rolls it", () => {
+    install({ critIgnore: { chancePct: 100 } });
+    expect(talentIgnoreEnemyCrit()).toBe(true);
+    install({ critIgnore: { chancePct: 0 } });
+    expect(talentIgnoreEnemyCrit()).toBe(false);
   });
 
   it("makes Cheat Death the shared refusal guard", () => {
@@ -332,6 +361,132 @@ describe("adaptive armor", () => {
     expect(adaptiveArmourBonus()).toBe(9);
     noteTalentMovement(10500, false);
     expect(adaptiveArmourBonus()).toBe(0);
+  });
+
+  it("reaches 27 armour at rank 3 with three stacks", () => {
+    install({ armourStacks: { armourPerRank: 9, maxStacks: 3, ms: 5000 } });
+    noteTalentMovement(1000, false);
+    noteTalentPlayerHitTaken();
+    noteTalentPlayerHitTaken();
+    noteTalentPlayerHitTaken();
+    expect(adaptiveArmourBonus()).toBe(27);
+  });
+});
+
+describe("winds and regeneration", () => {
+  function tickTo(from: number, to: number): void {
+    for (let at = from + 250; at <= to; at += 250) {
+      noteTalentMovement(at, false);
+      talentNightTick(at);
+    }
+  }
+
+  it("pays a wind once its threshold is reached, over its own duration", () => {
+    install({ windHeals: [{ hpPct: 50, healPct: 20, ms: 8000 }] });
+    const player = makePlayer(40, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(player.hp).toBe(40);
+    // 20% of 100 over 8 s is 2.5 HP a second.
+    tickTo(1000, 5250);
+    expect(player.hp).toBe(50);
+    // Run past the wind's own end, then drop low again: it does not re-arm.
+    tickTo(5250, 9100);
+    player.hp = 10;
+    tickTo(9100, 9500);
+    expect(player.hp).toBe(10);
+  });
+
+  it("regenerates until hit, then waits three seconds", () => {
+    install({ outOfCombatRegen: { hpPctPerSec: 10, delayMs: 3000 } });
+    const player = makePlayer(50, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    // 10% of max HP a second is 10 HP; two and a half seconds is 25.
+    tickTo(1000, 3500);
+    expect(player.hp).toBe(75);
+    noteTalentPlayerHitTaken();
+    tickTo(3500, 6000);
+    expect(player.hp).toBe(75);
+    tickTo(6000, 7000);
+    expect(player.hp).toBeGreaterThan(75);
+  });
+});
+
+describe("nine lives", () => {
+  it("survives the first lethal hit and then ignores eight more", () => {
+    install({ nineLives: { hits: 8 } });
+    const player = makePlayer(100, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(talentNineLivesSave()).toBe(true);
+    for (let i = 0; i < 8; i++) {
+      expect(talentNineLivesAbsorb(20)).toBe(true);
+    }
+    expect(talentNineLivesAbsorb(20)).toBe(false);
+  });
+
+  it("spends a charge for any hit that would deal damage", () => {
+    install({ nineLives: { hits: 8 } });
+    const player = makePlayer(1, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    // One damage is enough: there is no size floor.
+    for (let i = 0; i < 8; i++) {
+      expect(talentNineLivesAbsorb(1)).toBe(true);
+    }
+    expect(talentNineLivesAbsorb(1)).toBe(false);
+  });
+
+  it("leaves sub-1 chip damage to land without spending a charge", () => {
+    install({ nineLives: { hits: 8 } });
+    const player = makePlayer(1, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(talentNineLivesAbsorb(0.5)).toBe(false);
+    for (let i = 0; i < 8; i++) {
+      expect(talentNineLivesAbsorb(20)).toBe(true);
+    }
+    expect(talentNineLivesAbsorb(20)).toBe(false);
+  });
+
+  it("arms at 1 HP without spending the save", () => {
+    install({ nineLives: { hits: 8 } });
+    const player = makePlayer(1, 100);
+    setTalentPlayer(player);
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(talentNineLivesAbsorb(20)).toBe(true);
+    expect(talentNineLivesSave()).toBe(false);
+  });
+});
+
+describe("thunderous rebuke", () => {
+  it("asks the scene for a shockwave on every fifth hit taken", () => {
+    install({
+      thunderousRebuke: {
+        hits: 5,
+        weaponDamagePct: 200,
+        maxHpPct: 15,
+        knockbackWu: 70,
+        radiusWu: 140,
+      },
+    });
+    const shouts: Array<[number, number, number, number]> = [];
+    installSceneHooks({
+      rebuke: (pct, maxHpPct, knockbackWu, radiusWu) =>
+        shouts.push([pct, maxHpPct, knockbackWu, radiusWu]),
+    });
+    noteTalentMovement(1000, false);
+    for (let i = 0; i < 4; i++) noteTalentPlayerHitTaken();
+    expect(shouts).toEqual([]);
+    noteTalentPlayerHitTaken();
+    expect(shouts).toEqual([[200, 15, 70, 140]]);
   });
 });
 
@@ -415,6 +570,12 @@ function installSceneHooks(
       lengthWu: number,
     ) => void;
     coinFlip?: (heads: boolean, jackpotGold: number) => void;
+    rebuke?: (
+      weaponDamagePct: number,
+      maxHpPct: number,
+      knockbackWu: number,
+      radiusWu: number,
+    ) => void;
   } = {},
 ): void {
   setTalentSceneHooks({
@@ -424,6 +585,7 @@ function installSceneHooks(
     reflectHit: patch.reflectHit ?? (() => undefined),
     stunLine: patch.stunLine ?? (() => undefined),
     coinFlip: patch.coinFlip ?? (() => undefined),
+    rebuke: patch.rebuke ?? (() => undefined),
   });
 }
 
@@ -495,5 +657,117 @@ describe("kairos' due", () => {
     });
     noteTalentWeaponHitTalent("e1");
     expect(calls).toEqual([["e1", 500, 35, 200]]);
+  });
+});
+
+describe("hud state", () => {
+  it("reports live buffs with stacks, counters and the seconds left", () => {
+    install({
+      armourStacks: { armourPerRank: 3, maxStacks: 3, ms: 5000 },
+      gritStacks: { perStack: 1, maxStacks: 4, holdMs: 6000 },
+      holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 2 },
+      thunderousRebuke: {
+        hits: 5,
+        weaponDamagePct: 200,
+        maxHpPct: 15,
+        knockbackWu: 70,
+        radiusWu: 140,
+      },
+    });
+    setTalentPlayer(makePlayer(100, 100));
+    noteTalentMovement(1000, false);
+    noteTalentMovement(1600, false);
+    noteTalentPlayerHitTaken();
+    const byId = new Map(talentBuffViews().map((v) => [v.id, v]));
+    expect(byId.get("armourStacks")?.stacks).toBe(1);
+    expect(byId.get("armourStacks")?.stacksMax).toBe(3);
+    expect(byId.get("armourStacks")?.remainingMs).toBe(5000);
+    expect(byId.get("grit")?.stacks).toBe(1);
+    expect(byId.get("grit")?.remainingMs).toBe(6000);
+    expect(byId.get("holdTheLine")?.stacks).toBe(1);
+    expect(byId.get("thunderousRebuke")?.counter).toEqual({
+      current: 1,
+      max: 5,
+    });
+    // The description is the talent card's own line, worded and numbered from
+    // the installed talent, so a rebalance cannot leave the plate stale.
+    expect(byId.get("grit")?.detail).toBe(
+      "A hit taken adds +1 flat reduction to +4 stacks, held 6 s",
+    );
+    expect(byId.get("armourStacks")?.detail).toContain("+3 armour");
+  });
+
+  it("drops a lapsed buff instead of showing a zero-second entry", () => {
+    install({
+      armourStacks: { armourPerRank: 3, maxStacks: 3, ms: 1000 },
+      gritStacks: { perStack: 1, maxStacks: 4, holdMs: 600 },
+    });
+    setTalentPlayer(makePlayer(100, 100));
+    noteTalentMovement(1000, false);
+    noteTalentPlayerHitTaken();
+    expect(talentBuffViews().map((v) => v.id)).toEqual([
+      "armourStacks",
+      "grit",
+    ]);
+    noteTalentMovement(2000, false);
+    expect(talentBuffViews()).toEqual([]);
+  });
+
+  it("reports the Nine Lives buffer for the pips", () => {
+    install({ nineLives: { hits: 8 } });
+    expect(nineLivesState()).toEqual({ armed: false, charges: 0, max: 8 });
+    setTalentPlayer(makePlayer(1, 100));
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(nineLivesState()).toEqual({ armed: true, charges: 8, max: 8 });
+    expect(talentNineLivesAbsorb(5)).toBe(true);
+    expect(nineLivesState()?.charges).toBe(7);
+  });
+
+  it("fills the planted ring by step and drains it while moving", () => {
+    install({ holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 2 } });
+    setTalentPlayer(makePlayer(100, 100));
+    // The first call starts the clock (stillSince was unset); the second is
+    // the first frame that can be planted for zero time.
+    noteTalentMovement(1000, false);
+    noteTalentMovement(1000, false);
+    expect(holdTheLineRing()).toBe(0);
+    noteTalentMovement(1250, false);
+    expect(holdTheLineRing()).toBeCloseTo(0.25, 6);
+    noteTalentMovement(1500, false);
+    expect(holdTheLineRing()).toBeCloseTo(0.5, 6);
+    noteTalentMovement(1625, true);
+    expect(holdTheLineRing()).toBeCloseTo(0.25, 6);
+  });
+
+  it("queues the callouts the HUD shows", () => {
+    install({
+      windHeals: [{ hpPct: 50, healPct: 20, ms: 1000 }],
+      critIgnore: { chancePct: 100 },
+      nineLives: { hits: 8 },
+      thunderousRebuke: {
+        hits: 5,
+        weaponDamagePct: 200,
+        maxHpPct: 15,
+        knockbackWu: 70,
+        radiusWu: 140,
+      },
+    });
+    setTalentPlayer(makePlayer(40, 100));
+    noteTalentMovement(1000, false);
+    talentNightTick(1000);
+    expect(drainTalentHudEvents()).toEqual([
+      { kind: "wind", label: "Sixth Wind", healPct: 20 },
+    ]);
+    expect(talentIgnoreEnemyCrit()).toBe(true);
+    expect(drainTalentHudEvents()).toEqual([{ kind: "critTurned" }]);
+    expect(talentNineLivesSave()).toBe(true);
+    expect(drainTalentHudEvents()).toEqual([{ kind: "saved" }]);
+    // Spending a charge is a pip going dark, not another full-screen beat.
+    expect(talentNineLivesAbsorb(5)).toBe(true);
+    expect(drainTalentHudEvents()).toEqual([]);
+    for (let i = 0; i < 5; i++) noteTalentPlayerHitTaken();
+    expect(drainTalentHudEvents()).toContainEqual({ kind: "rebuke" });
+    expect(drainTalentHudEvents()).toEqual([]);
   });
 });

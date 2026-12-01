@@ -1,8 +1,11 @@
 import {
   applyDamage,
+  playerProcHit,
   playerReflectHit,
+  playerTalentHit,
   structureHit,
 } from "../combat/rules/DamageSystem";
+import { applyEnemyKnockbackFrom } from "../combat/rules/enemyKnockback";
 import { playerTuning } from "../config/player";
 import { maxNavObstacleClearancePx } from "../entities/entityPhysics";
 import Phaser from "phaser";
@@ -20,14 +23,20 @@ import {
 import type { EnemyDef } from "../core/data/DataStore";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
+import { showChainLightningFx } from "../combat/fx/ChainLightningFx";
+import {
+  showGearAuraPulseFx,
+  showGearDetonationFx,
+} from "../combat/fx/GearReactionFx";
 import {
   gearActiveCooldownRemaining,
   gearBombDamageMult,
-  gearFlushThorns,
+  gearFlushDeferredHits,
   gearNoteWeaponHit,
   gearResetActiveCooldown,
   gearSpellDamageMult,
   gearUseActiveAbility,
+  setGearEffectHost,
   setGearEnemyLookup,
   setGearPlayerLookup,
   takeLifestealHeal,
@@ -39,6 +48,9 @@ import {
 } from "./defense/talentWeaponHits";
 import {
   drainGravePactHeal,
+  drainTalentHudEvents,
+  holdTheLineRing,
+  nineLivesState,
   noteAllyDeath,
   noteAllyHit,
   requiemSpellVampPct,
@@ -47,9 +59,12 @@ import {
   setTalentSceneHooks,
   aoeRadiusMult,
   summonMaxHpBonus,
+  talentBuffViews,
   talentCombatAbilities,
   wagerCoinPct,
 } from "../talents/talentCombat";
+import type { TalentBuffBar } from "../ui/hud/talentBuffBar";
+import { TalentHudFx } from "./defense/TalentHudFx";
 import {
   applyHealAmount,
   applySpellBlastAt,
@@ -242,11 +257,15 @@ export class DefenseScene extends Phaser.Scene {
     this.hudSetGroundAim = null;
     this.consumables?.destroy();
     this.consumables = null;
+    this.talentFx?.destroy();
+    this.talentFx = null;
+    this.talentBuffBar = null;
     this.events.off(INPUT_MODALITY_CHANGED, this.onInputModalityChanged);
     this.game.events.off(DEBUG_MENU_CLOSE, this.onDebugMenuClose);
     clearInputModalities(this);
     setGearEnemyLookup(null);
     setGearPlayerLookup(null);
+    setGearEffectHost(null);
     // The ally sinks are module singletons: drop them with the run they point at.
     setPlayerDamagedEnemySink(null);
     clearSpellVampSink();
@@ -318,6 +337,9 @@ export class DefenseScene extends Phaser.Scene {
   private registerUiDraw!: (go: Phaser.GameObjects.GameObject) => void;
   private uiCamera!: Phaser.Cameras.Scene2D.Camera;
   private damageNumbers!: DamageNumberFx;
+  /** Talent buffs in the top bar (stacks / seconds) and their scene feedback. */
+  private talentBuffBar: TalentBuffBar | null = null;
+  private talentFx: TalentHudFx | null = null;
 
   constructor() {
     super({ key: "Defense" });
@@ -473,6 +495,28 @@ export class DefenseScene extends Phaser.Scene {
         if (jackpotGold > 0) this.run.jackpotGold += jackpotGold;
         this.showCoinFlip(heads, jackpotGold);
       },
+      rebuke: (weaponDamagePct, maxHpPct, knockbackWu, radiusWu) => {
+        // Thunderous Rebuke: a lightning shockwave centred on the player.
+        const body = this.run.player;
+        const px = body.sprite.x;
+        const py = body.sprite.y;
+        const radius = this.wu(radiusWu);
+        const amount =
+          (playerTuning().meleeDamage * weaponDamagePct) / 100 +
+          (body.damageable.maxHp * maxHpPct) / 100;
+        for (const target of this.enemyTargets()) {
+          const reach = target.radius + radius;
+          if (Math.hypot(target.x - px, target.y - py) > reach) continue;
+          applyDamage(
+            target.damageable,
+            playerTalentHit(amount, "lightning", "instant", {
+              sourceId: "thunderous_rebuke",
+            }),
+          );
+          applyEnemyKnockbackFrom(target.enemy, px, py, knockbackWu);
+        }
+        this.combat.flashNova(px, py, radius);
+      },
     });
     // Drift: enemies are scenery to walk through, not bodies to bump into.
     if (talentCombatAbilities().enemyPhase) {
@@ -511,6 +555,9 @@ export class DefenseScene extends Phaser.Scene {
     this.registerUiDraw = world.registerUiDraw;
     this.uiCamera = world.cameraRig.uiCamera;
     this.damageNumbers = world.damageNumbers;
+    this.talentFx = new TalentHudFx(this, this.registerUiDraw, (go) =>
+      this.registerWorldDraw(go),
+    );
 
     const hud = createDefenseHudController({
       scene: this,
@@ -551,6 +598,7 @@ export class DefenseScene extends Phaser.Scene {
     this.run.spellBar = hud.spellBar;
     this.hudText = hud.hudText;
     this.topHud = hud.topHud;
+    this.talentBuffBar = hud.talentBuffBar;
     this.debugBtn = hud.debugBtn;
     this.potionBtn = hud.potionBtn;
     this.bombBtn = hud.bombBtn;
@@ -559,6 +607,55 @@ export class DefenseScene extends Phaser.Scene {
       (id) => this.run.enemies.find((e) => e.id === id)?.damageable,
     );
     setGearPlayerLookup(() => this.run.player?.damageable);
+    // Reaction mechanics (thermal shock, stormchain, soulflare, arc aura) read
+    // positions, enemy states and a damage sink through this host.
+    setGearEffectHost({
+      playerPosition: () =>
+        this.run.player
+          ? { x: this.run.player.sprite.x, y: this.run.player.sprite.y }
+          : null,
+      enemiesNear: (x, y, radiusWu, limit, excludeId) => {
+        const radius = this.wu(radiusWu);
+        return this.run.enemies
+          .filter((e) => e.damageable.alive && e.id !== excludeId)
+          .map((e) => ({
+            id: e.id,
+            distance: Math.hypot(e.sprite.x - x, e.sprite.y - y),
+          }))
+          .filter((e) => e.distance <= radius)
+          .sort((a, b) => a.distance - b.distance)
+          .slice(0, limit)
+          .map((e) => e.id);
+      },
+      damageEnemy: (id, amount, damageType) => {
+        const enemy = this.run.enemies.find((e) => e.id === id);
+        if (!enemy?.damageable.alive) return;
+        applyDamage(
+          enemy.damageable,
+          playerProcHit(amount, damageType, "instant", { sourceId: "gear" }),
+        );
+      },
+      isChilled: (id) => this.run.enemySpellStatus.isChilled(id),
+      isBurning: (id) => this.run.enemySpellStatus.isBurning(id),
+      applyStun: (id, ms) => this.run.enemySpellStatus.applyStun(id, ms),
+      showArc: (from, ids) => {
+        const hops = ids
+          .map((id) => this.run.enemies.find((e) => e.id === id))
+          .filter((e) => e !== undefined)
+          .map((e) => ({ x: e.sprite.x, y: e.sprite.y }));
+        showChainLightningFx(this, from, hops, (go) =>
+          this.registerWorldDraw(go),
+        );
+      },
+      showAuraPulse: (x, y, radiusWu, damageType) =>
+        showGearAuraPulseFx(this, x, y, this.wu(radiusWu), damageType, (go) =>
+          this.registerWorldDraw(go),
+        ),
+      showDetonation: (x, y, radiusWu, damageType) =>
+        showGearDetonationFx(this, x, y, this.wu(radiusWu), damageType, (go) =>
+          this.registerWorldDraw(go),
+        ),
+    });
     this.reviveBtn = hud.reviveBtn;
     // Bone Choir: raise the night's roster from the gear and talent state the
     // run already applied, and wire the two combat sinks the tree's identity
@@ -756,10 +853,11 @@ export class DefenseScene extends Phaser.Scene {
     // Thorns is queued by the hit resolver because that resolver runs inside the
     // enemy loop; land it now that the loop is done, so any kill it causes is
     // pruned below instead of freeing a pooled shell mid-iteration.
-    gearFlushThorns();
+    gearFlushDeferredHits();
 
     syncDefenseEnemyNameplates(this.run.enemies, this.registry);
     this.damageNumbers.update();
+    this.updateTalentFeedback();
 
     this.debugOverlays.draw(delta);
     this.minimap.draw(
@@ -826,7 +924,56 @@ export class DefenseScene extends Phaser.Scene {
       spawned: this.waveProgress.spawned,
       slain: this.waveProgress.slain,
       spawnTotal: this.waveProgress.total,
+      nineLives: nineLivesState(),
     });
+    this.refreshTalentBuffs();
+  }
+
+  /** Talent buff strip: stacks, hit counters and the seconds left. */
+  private refreshTalentBuffs(): void {
+    this.talentBuffBar?.update(talentBuffViews());
+  }
+
+  /**
+   * Talent feedback for this frame: wind callouts, the Nine Lives save beat, a
+   * turned crit and the rebuke wave, then Hold the Line's planted ring. The
+   * runtime queues the events; this is the only place they are consumed.
+   */
+  private updateTalentFeedback(): void {
+    const now = this.time.now;
+    const body = this.run.player?.sprite;
+    this.talentFx?.update(
+      now,
+      body ? { x: body.x, y: body.y } : null,
+      holdTheLineRing(),
+    );
+    if (!body) return;
+    const x = body.x;
+    const y = body.y - 42;
+    for (const event of drainTalentHudEvents()) {
+      switch (event.kind) {
+        case "wind":
+          this.topHud.pulseHero(now);
+          this.talentFx?.showCallout(
+            x,
+            y,
+            `${event.label} — ${Math.round(event.healPct)}`,
+            "#9fe3a0",
+            now,
+          );
+          break;
+        case "saved":
+          this.talentFx?.savedBeat(now);
+          this.talentFx?.showCallout(x, y - 30, "SAVED", "#a8d8ff", now);
+          break;
+        case "critTurned":
+          this.talentFx?.showCallout(x, y, "CRIT TURNED", "#cdbf9f", now);
+          break;
+        case "rebuke":
+          this.talentFx?.showCallout(x, y, "REBUKE", "#ffe9a8", now);
+          break;
+      }
+    }
   }
 
   /** Powder Keg: a crit leaves a keg that blows after its fuse. */

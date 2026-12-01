@@ -1,45 +1,9 @@
 [
   {
-    "menu": "endlessLate",
-    "from": "Haunted Well",
-    "medianMs": 10.51,
-    "minMs": 6.39,
-    "objects": 197,
-    "texts": 87,
-    "icons": 0
-  },
-  {
-    "menu": "bag",
-    "from": "Gear header",
-    "medianMs": 3.24,
-    "minMs": 2.87,
-    "objects": 389,
-    "texts": 118,
-    "icons": 0
-  },
-  {
-    "menu": "trader",
-    "from": "Market Stall",
-    "medianMs": 3,
-    "minMs": 2.75,
-    "objects": 297,
-    "texts": 118,
-    "icons": 0
-  },
-  {
-    "menu": "blacksmith",
-    "from": "Moon Brazier",
-    "medianMs": 2.88,
-    "minMs": 2.37,
-    "objects": 298,
-    "texts": 121,
-    "icons": 0
-  },
-  {
     "menu": "wavePlannerLate",
     "from": "Plague Clinic",
-    "medianMs": 2.58,
-    "minMs": 2.14,
+    "medianMs": 4.74,
+    "minMs": 4.24,
     "objects": 308,
     "texts": 87,
     "icons": 0
@@ -47,17 +11,53 @@
   {
     "menu": "talents",
     "from": "Talent header",
-    "medianMs": 2.36,
-    "minMs": 2.24,
+    "medianMs": 4.39,
+    "minMs": 2.43,
     "objects": 122,
     "texts": 66,
-    "icons": 18
+    "icons": 0
+  },
+  {
+    "menu": "bag",
+    "from": "Gear header",
+    "medianMs": 3.96,
+    "minMs": 2.32,
+    "objects": 257,
+    "texts": 51,
+    "icons": 0
+  },
+  {
+    "menu": "trader",
+    "from": "Market Stall",
+    "medianMs": 2.09,
+    "minMs": 1.79,
+    "objects": 197,
+    "texts": 68,
+    "icons": 0
+  },
+  {
+    "menu": "blacksmith",
+    "from": "Moon Brazier",
+    "medianMs": 2.09,
+    "minMs": 1.79,
+    "objects": 226,
+    "texts": 83,
+    "icons": 0
+  },
+  {
+    "menu": "endlessLate",
+    "from": "Haunted Well",
+    "medianMs": 2.02,
+    "minMs": 1.73,
+    "objects": 165,
+    "texts": 55,
+    "icons": 0
   },
   {
     "menu": "wavePlanner",
     "from": "Plague Clinic",
-    "medianMs": 2.11,
-    "minMs": 1.68,
+    "medianMs": 1.91,
+    "minMs": 1.79,
     "objects": 164,
     "texts": 47,
     "icons": 0
@@ -65,10 +65,10 @@
   {
     "menu": "endless",
     "from": "Haunted Well",
-    "medianMs": 1.4,
-    "minMs": 1.24,
-    "objects": 109,
-    "texts": 47,
+    "medianMs": 1.18,
+    "minMs": 1.06,
+    "objects": 93,
+    "texts": 31,
     "icons": 0
   }
 ]

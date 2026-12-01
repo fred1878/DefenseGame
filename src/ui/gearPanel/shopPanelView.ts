@@ -126,18 +126,27 @@ export type ShopHeaderView = {
 export function shopHeader(
   ctx: GearPanelContext,
   save: SaveGame,
+  state: GearPanelState,
 ): ShopHeaderView {
   const shop = ctx.shop!;
   const info = shopUpgradeInfo(ctx, save);
   const parts = [`Night ${save.night}`];
   if (info) parts.push(`Level ${info.level}/${info.maxLevel}`);
   if (shop.id === "trader") parts.push("New stock every night");
+  // A chip filters the tab it was tapped on, and switching tabs starts the new
+  // one on All. So each badge counts its own tab's current list, and the whole
+  // list of the other tab, which reopens unfiltered.
+  const filterOn = (tab: "shop" | "bag"): GearFilter =>
+    state.tab === tab ? state.filter : "all";
   return {
     title: shopTitle(shop.ctx, shop.id),
     subtitle: parts.join(" · "),
     gold: `${save.gold}g`,
-    buyCount: String(shopEntries(ctx, save).length),
-    sellCount: `${bagItems(save.gear).length} in bag`,
+    buyCount: String(
+      shopEntries(ctx, save).filter((e) => entryMatches(e, filterOn("shop")))
+        .length,
+    ),
+    sellCount: `${filteredBagEntries(ctx, save, filterOn("bag")).length} in bag`,
   };
 }
 

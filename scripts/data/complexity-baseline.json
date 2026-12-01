@@ -107,8 +107,8 @@
       "max": 20
     },
     "src/ui/panels/NightLootSummaryPanel.ts": {
-      "count": 2,
-      "max": 24
+      "count": 1,
+      "max": 21
     },
     "src/ui/talentPanel/attunementBox.ts": {
       "count": 1,

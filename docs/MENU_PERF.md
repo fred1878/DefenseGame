@@ -616,6 +616,38 @@ that got worse is `endless:cold`: it is the first open after the prefetch
 settles, whose tail now starts a few seconds later because the early panels
 paused Town's loader. It costs ~350 ms more, and the early open saves ~2.6 s.
 
+**The hidden glyph texts, and the SFX batch (1 Dec 2026).** Two things the early
+open paid for and nothing on screen used. The Endless roster built a `-`/`+`
+`Text` fallback per row even when the painted stepper art draws the glyph, then
+hid it: 16 Texts, 16 canvases and 16 texture uploads per open (Wave Planner
+already built none). And the Town prefetch queued every SFX clip in the same
+loader start as the Town icons, so the frames right after Town boots decoded
+audio that Town never plays; the icons load first and the SFX batch is queued
+when that one completes (`ensureTownReachableReady` still waits for both).
+
+Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs), run `46720412866` (head
+`79c1de59`) → run `46741169810` (head `73337026`):
+
+| menu:phase | new Text | new objects | tex uploads | measureText | tap→frame |
+|---|---|---|---|---|---|
+| endless:early | 135 → **69** | 167 → 101 | 595 → **397** | 411 → **279** | 4094 → 2048 ms |
+| wavePlanner:early | 135 → 135 | 397 → 397 | 681 → 681 | 623 → 623 | 4026 → 1779 ms |
+
+The counters are exact and the untouched rows do not move, so the 66 Texts, 66
+objects, 198 uploads and 132 `measureText` calls are the roster's. The tap→frame
+drop is not attributable to them: every row halved, including `trader:cold`
+(3293 → 1940 ms) and the longest task (624 → 299 ms), so that runner was about
+twice as fast, with or without this change.
+
+**Freezing the Town behind the panel changes nothing (1 Dec 2026).** The Town is
+already one thing to draw: `TownIsoWorld.bake` renders it into a single 540x1200
+RenderTexture and the scene shows that texture, so "freezing" it swaps one
+full-screen quad for another. Measured in the real-Phaser canvas harness
+(540x1200) with the Endless panel open, the panel-open frame costs 1.34 ms with
+the bake RenderTexture hidden and 1.37 ms with it shown. The only change that
+removes the Town layer is not drawing it, and an opaque backdrop there changes
+what the panel looks like: 13% of pixels differ, max channel delta 68.
+
 **Keeping the prefetch running under the panel (1 Dec 2026).** A paused scene
 emits no `UPDATE`, and Phaser's loader refills its download queue from that
 event (`LoaderPlugin.start` binds `update` to `SceneEvents.UPDATE`). Pausing
@@ -696,6 +728,35 @@ whatever the panel does. Target the frame instead — what a roster frame draws
 per pass (the list is clipped by a Phaser 4 mask filter, and the whole scene is
 rendered each frame) — and measure that at DPR 1 or on a real GPU, where the
 upload/build numbers are the honest signal.
+
+**The hidden shop-card `i` badges (1 Dec 2026).** Every shop open built an
+"expanded info" frame and `i` glyph for all 12 stock cards and the coming-soon
+row, then hid them whenever the card showed nothing or a consumable: 24 objects
+and 12 texts on the sold-out trader, 22 / 11 on the blacksmith. Both are now
+built by the first card view that has `info` to show, and re-inserted at the
+card's own z position (`Container.moveTo` after its `meta` text) so the detail
+card that grows up over the grid still draws above them. That ordering trap
+also existed in the tile badges from the earlier glyph cut — created lazily
+during `refresh`, they landed above the detail card — and is fixed the same
+way. Same fixture (`perf:menus:headless`, `perf:menus:check`):
+
+| menu | objects | texts |
+|---|---|---|
+| trader | 221 → **197** | 80 → **68** |
+| blacksmith | 248 → **226** | 94 → **83** |
+| bag | 257 | 51 |
+
+With the earlier tile/detail-card cut the audit-era rows have come down from
+bag 389/118, trader 297/118 and blacksmith 298/121 to 257/51, 197/68 and
+226/83; `objectsPerReopen` stays 0. The rendered menu is unchanged: a structural
+probe compared every visible object of six shop/bag states (trader, blacksmith,
+blacksmith selected, its info overlay open, bag, bag selected) in render order —
+geometry, alpha, size, origin, texture, text and graphics draw ops — against the
+build before any of these glyph cuts, and all six matched. Covered by
+`gearPanelChrome.test.ts` (the badge is built only for an item with info, never
+on a card without an info handler, and stays below objects created after the
+card) and a tile case in `dgPanelKit.test.ts`; both ordering assertions fail if
+the re-insertion is removed.
 
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most

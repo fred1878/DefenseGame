@@ -15,7 +15,7 @@ import {
   talentFlatReductionMult,
   talentFlatReductionBonus,
   talentIncomingDamageMult,
-  talentMeleeHitMult,
+  talentRangedHitMult,
   talentSpellDamageMult,
   talentSpellEcho,
 } from "../combat/rules/talentHooks";
@@ -34,6 +34,7 @@ import {
 import type {
   ActiveAbilityDef,
   GearCatalog,
+  GearEffectHost,
   OnHitProc,
   SaveGear,
   StatBonus,
@@ -57,6 +58,8 @@ type GearRuntime = {
   attackSpeedCapPct: number;
   /** Flurry / momentum / rally stacks, aegis and ability timers. */
   mechanics: GearMechanicsRuntime;
+  /** Every armour slot holds mail (Shieldwall's condition). */
+  armourAllMail: boolean;
   /** Latest frame timestamp (ms), advanced by `gearTick` / hit hooks. */
   now: number;
   /** Scene lookup for thorns retaliation by enemy id. */
@@ -69,6 +72,7 @@ function emptyRuntime(): GearRuntime {
   return {
     stats: emptyGearStats(),
     damageTakenMult: 1,
+    armourAllMail: false,
     cooldownCapPct: 99,
     attackSpeedCapPct: Number.POSITIVE_INFINITY,
     mechanics: new GearMechanicsRuntime(),
@@ -89,6 +93,20 @@ let lifestealCarry = 0;
  * The queue is flushed right after the enemy loop, before the dead are pruned.
  */
 let pendingThorns: { enemyId: string; flat: number }[] = [];
+/**
+ * Soulflare detonations waiting for the same end-of-loop flush as thorns. A
+ * blast can kill, and a kill may queue another blast; running them here means
+ * a freed enemy shell is never reused while the live list still holds it.
+ */
+let pendingDetonations: {
+  id: string;
+  x: number;
+  y: number;
+  maxHp: number;
+  damagePctMaxHp: number;
+  radiusWu: number;
+  damageType: DamageType;
+}[] = [];
 
 /** Back to "no gear" combat hooks (test setup; runs share module state). */
 export function resetGearRuntime(): void {
@@ -99,6 +117,8 @@ export function resetGearRuntime(): void {
   setPlayerHitResolver(null);
   lifestealCarry = 0;
   pendingThorns = [];
+  pendingDetonations = [];
+  runtime.mechanics.setEffectHost(null);
 }
 
 /**
@@ -130,6 +150,21 @@ export function gearSetTalentAttackSpeedPct(pct: number): void {
   if (pct === talentAttackSpeedPct) return;
   talentAttackSpeedPct = pct;
   applyTuning();
+}
+
+/** Armour slots a full mail set has to fill. */
+const ARMOUR_SLOTS = ["helm", "chest", "hands", "legs", "boots"] as const;
+
+/** Whether every armour slot is filled with a mail base (Shieldwall). */
+function armourAllMail(gear: SaveGear, catalog: GearCatalog): boolean {
+  for (const slot of ARMOUR_SLOTS) {
+    const uid = gear.equipped[slot];
+    const item =
+      uid === undefined ? undefined : gear.items.find((i) => i.uid === uid);
+    const base = item ? catalog.bases[item.baseId] : undefined;
+    if (base?.subtype !== "mail") return false;
+  }
+  return true;
 }
 
 /** Set the live talent armour and re-apply its damage-taken multiplier. */
@@ -179,7 +214,8 @@ function installCombatHooks(): void {
   setPlayerHitResolver((amount, meleeAttackerId) => {
     const hit = runtime.mechanics.playerHit(runtime.now);
     // Thorns is melee-only: shots and splash never pass an attacker id. Queue it
-    // rather than hit back from inside the enemy loop; `gearFlushThorns` lands it.
+    // rather than hit back from inside the enemy loop; `gearFlushDeferredHits`
+    // lands it.
     if (hit.thorns > 0 && meleeAttackerId) {
       pendingThorns.push({ enemyId: meleeAttackerId, flat: hit.thorns });
     }
@@ -198,23 +234,41 @@ function installCombatHooks(): void {
             talentFlatReductionBonus(),
         ) *
         talentIncomingDamageMult() *
-        (melee ? talentMeleeHitMult() : 1),
+        (melee ? 1 : talentRangedHitMult()),
       blocked: false,
     };
   });
 }
 
 /**
- * Land queued thorns retaliation. Call once per frame after the enemy tick and
- * before `filterDeadEnemies()`: kills it causes are then pruned in the same
- * frame, so a freed shell is never reused while the list still holds it.
+ * Land queued thorns retaliation and soulflare detonations. Call once per
+ * frame after the enemy tick and before `filterDeadEnemies()`: kills they
+ * cause are then pruned in the same frame, so a freed shell is never reused
+ * while the list still holds it.
  */
-export function gearFlushThorns(): void {
-  if (pendingThorns.length === 0) return;
-  const queue = pendingThorns;
+export function gearFlushDeferredHits(): void {
+  if (pendingThorns.length === 0 && pendingDetonations.length === 0) return;
+  const thorns = pendingThorns;
+  const detonations = pendingDetonations;
   pendingThorns = [];
-  for (const { enemyId, flat } of queue) {
+  pendingDetonations = [];
+  for (const { enemyId, flat } of thorns) {
     applyThorns(runtime.enemyLookup?.(enemyId), flat);
+  }
+  for (const blast of detonations) {
+    const host = runtime.mechanics.effectHost;
+    if (!host) continue;
+    const amount = (blast.maxHp * blast.damagePctMaxHp) / 100;
+    if (amount <= 0) continue;
+    host.showDetonation(blast.x, blast.y, blast.radiusWu, blast.damageType);
+    const ids = host.enemiesNear(
+      blast.x,
+      blast.y,
+      blast.radiusWu,
+      Number.POSITIVE_INFINITY,
+      blast.id,
+    );
+    for (const id of ids) host.damageEnemy(id, amount, blast.damageType);
   }
 }
 
@@ -229,16 +283,19 @@ export function applyGearLoadout(
   bonus?: StatBonus,
 ): GearStats {
   const stats = gearStatsFor(catalog, gear, bonus);
+  const effectHost = runtime.mechanics.effectHost;
   runtime = {
     ...emptyRuntime(),
     stats,
     damageTakenMult: 1 - armourReduction(catalog, stats.flat.armour),
+    armourAllMail: armourAllMail(gear, catalog),
     cooldownCapPct: catalog.statCaps.spellCooldownPct ?? 99,
     attackSpeedCapPct:
       catalog.statCaps.attackSpeedPct ?? Number.POSITIVE_INFINITY,
     enemyLookup: runtime.enemyLookup,
     playerLookup: runtime.playerLookup,
   };
+  runtime.mechanics.setEffectHost(effectHost);
   runtime.mechanics.configure(stats.mechanics, stats.actives, talentStackBuffs);
   talentAttackSpeedPct = 0;
   talentArmourBonus = 0;
@@ -247,6 +304,7 @@ export function applyGearLoadout(
   installCombatHooks();
   lifestealCarry = 0;
   pendingThorns = [];
+  pendingDetonations = [];
   return stats;
 }
 
@@ -270,26 +328,65 @@ export function setGearPlayerLookup(
   runtime.playerLookup = lookup;
 }
 
+/**
+ * Scene hook: the effect surface the reaction mechanics read (player position,
+ * nearby enemies, enemy states and a damage sink). Set once per scene next to
+ * `setGearEnemyLookup`; it survives `applyGearLoadout`.
+ */
+export function setGearEffectHost(host: GearEffectHost | null): void {
+  runtime.mechanics.setEffectHost(host);
+}
+
 /** Frame tick: advance stack / aegis / ability timers and re-apply attack speed. */
 export function gearTick(now: number): void {
   runtime.now = now;
   if (runtime.mechanics.tick(now)) applyTuning();
 }
 
-/** A weapon hit landed: that weapon's flurry gains a stack. */
+/**
+ * A weapon hit landed: that weapon's flurry gains a stack and the hit counts
+ * toward the stormchain meter, which arcs when it fills.
+ */
 export function gearNoteWeaponHit(now: number, weapon: WeaponKind): void {
   runtime.now = now;
   if (runtime.mechanics.weaponHit(now, weapon)) applyTuning();
+  const chain = runtime.mechanics.consumeStormchain(now);
+  if (!chain) return;
+  const host = runtime.mechanics.effectHost;
+  const pos = host?.playerPosition();
+  if (!host || !pos) return;
+  const ids = host.enemiesNear(pos.x, pos.y, chain.rangeWu, chain.jumps);
+  for (const id of ids) host.damageEnemy(id, chain.damage, chain.damageType);
+  host.showArc(pos, ids);
 }
+
+/** Where a killed enemy stood, for a soulflare detonation. */
+export type GearKillVictim = {
+  id: string;
+  x: number;
+  y: number;
+  maxHp: number;
+};
 
 /**
  * An enemy died from player damage: momentum gains a stack, active cooldowns
- * shorten and kill-heal gear mends the player. Returns the HP healed, so the
- * caller can float a number if it wants to.
+ * shorten, kill-heal gear mends the player and soulflare queues a detonation
+ * at the victim. Returns the HP healed, so the caller can float a number if it
+ * wants to.
  */
-export function gearNoteEnemyKilled(now: number): number {
+export function gearNoteEnemyKilled(
+  now: number,
+  victim?: GearKillVictim,
+): number {
   runtime.now = now;
   if (runtime.mechanics.enemyKilled(now)) applyTuning();
+  // No host means no blast can ever be drawn or landed, so the window is not
+  // spent. This is not the flush's check: that one guards landing a queued
+  // blast, this one guards opening a window that could never pay out.
+  if (victim && runtime.mechanics.effectHost) {
+    const flare = runtime.mechanics.consumeSoulflare(now);
+    if (flare) pendingDetonations.push({ ...victim, ...flare });
+  }
   const healPct = runtime.mechanics.killHealPct;
   const player = healPct > 0 ? runtime.playerLookup?.() : undefined;
   if (!player || player.hp >= player.maxHp) return 0;
@@ -506,6 +603,16 @@ export function gearWeaponProcs(): readonly OnHitProc[] {
 export function gearWeaponDamageType(kind: WeaponKind): DamageType {
   const profile = kind === "melee" ? runtime.stats.melee : runtime.stats.ranged;
   return profile?.damageType ?? "impact";
+}
+
+/** Whether every armour slot is mail (Shieldwall's condition). */
+export function gearArmourIsAllMail(): boolean {
+  return runtime.armourAllMail;
+}
+
+/** The melee weapon's damage type (slashing, piercing, bludgeoning). */
+export function gearMeleeDamageType(): DamageType {
+  return runtime.stats.melee?.damageType ?? "bludgeoning";
 }
 
 /** Ranged weapon shot sprite (texture key + optional tint), or null for the default stone. */

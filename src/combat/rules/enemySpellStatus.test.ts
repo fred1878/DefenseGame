@@ -19,6 +19,23 @@ describe("EnemySpellStatusMap", () => {
     expect(m.isStunned("e1")).toBe(false);
   });
 
+  it("reports the states a thermal shock reacts to", () => {
+    const m = new EnemySpellStatusMap();
+    // No status: neither state.
+    expect(m.isChilled("e1")).toBe(false);
+    expect(m.isBurning("e1")).toBe(false);
+    // A live slow or a root is chilled; either one is enough.
+    m.applySlow("e1", 0.4, 1000);
+    expect(m.isChilled("e1")).toBe(true);
+    m.applyRoot("e2", 500);
+    expect(m.isChilled("e2")).toBe(true);
+    // Only a fire DoT burns; another element's DoT does not.
+    m.applyDot("e1", 20, 2000, "fire");
+    expect(m.isBurning("e1")).toBe(true);
+    m.applyDot("e3", 20, 2000, "frost");
+    expect(m.isBurning("e3")).toBe(false);
+  });
+
   it("extends stun when re-applied", () => {
     const m = new EnemySpellStatusMap();
     m.applyStun("e1", 500);

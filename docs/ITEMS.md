@@ -51,10 +51,10 @@ allowed, and how strong affix values are. It also raises the price.
 
 | Unique tier | Uniques | From ilvl | Price |
 |---|---|---|---|
-| Magic | 21 | 1–3 | 65–105g |
-| Rare | 16 | 3–5 | 155–290g |
-| Epic | 15 | 7–9 | 300–500g |
-| Legendary | 17 | 8–17 | 390–620g |
+| Magic | 23 | 1–3 | 65–105g |
+| Rare | 18 | 3–5 | 155–290g |
+| Epic | 17 | 7–9 | 300–500g |
+| Legendary | 20 | 8–17 | 390–660g |
 
 Every row is in `public/data/items.json`; the tiers are deliberately bottom-heavy
 because magic and rare uniques are what most nights actually roll. A unique
@@ -70,13 +70,15 @@ stats and procs are unchanged, so they are still magic-sized stat lines and
 sit at the bottom of the rare price band (155g and 225g under the §6 budget
 rule). They also roll less often in practice, because rare rolls are a much
 smaller slice of the drop bands than magic rolls. Quickdraw Charm's own gate of
-ilvl 2 is below rare's minimum, so it still first appears on ilvl 3 rolls. The magic uniques are plain-stat
+ilvl 2 is below rare's minimum, so it still first appears on ilvl 3 rolls. Most magic uniques are plain-stat
 items at two tier-1 affixes' worth each, so every slot has a magic unique
 (rings and trinkets use one of their two slots) without adding procs to the
-tier that shows up most.
+tier that shows up most; Emberglass Lens and Static Cuff are the deliberate
+exceptions, statless reaction pieces at the top of the price band.
 
-Signature mechanics the authored uniques cover (all resolve through the same
-stat and proc hooks in `itemStats.ts` / `gearProcs.ts`):
+Signature mechanics the authored uniques cover (stats and procs resolve through
+`itemStats.ts` / `gearProcs.ts`; the mechanic hooks are `gearMechanics.ts` /
+`gearRuntime.ts`):
 
 - **Slotted on-hit procs.** Procs come from every equipped item, not just
   weapons: bramble gloves bleed, the thunderhead hood stuns.
@@ -95,6 +97,25 @@ stat and proc hooks in `itemStats.ts` / `gearProcs.ts`):
 - **Gear mechanics** (see §9): thorns, aegis, spell echo, execute, momentum,
   wallbond and flurry are authored in a unique's `mechanics` list, and the
   Warbanner legendary grants the game's first tap-to-use active ability.
+- **Element reactions.** Emberglass Lens (magic), Cinderweave Grips (epic) and
+  Hoarfrost Idol (rare) read the states the spells already apply: a fire hit on
+  a chilled or rooted enemy, or a frost hit on a burning one, deals bonus
+  damage and stuns. The fire rows hold that bonus as a short damage window
+  instead of boosting the reacting hit, because that hit is almost always a
+  1.5-damage DoT tick. The reaction has its own per-enemy cooldown, so a fire
+  DoT cannot stun-lock a slowed target.
+- **Weapon meters and arcs.** Stormcaller's Loop (epic) counts weapon hits and
+  arcs lightning to nearby enemies every fourth one. It is the first gear
+  trigger that is neither a chance roll nor a kill.
+- **Defence into offence.** Counterweight Charm (rare) and Graven Answer
+  (legendary) bank counters when the player is hit (blocked hits count) and
+  spend them for bonus damage on the next weapon hit, within a short window.
+- **Kill detonation and passive auras.** Pyrekeeper (legendary) detonates a
+  killed enemy for a share of its max HP, and Stormward Plate (legendary) plus
+  Static Cuff (magic) pulse elemental damage around the player on a timer.
+- **Statless uniques.** Those nine rows carry no `modifiers` and no `procs`:
+  they are a base item plus one ability, priced near the top of their tier so
+  the power outlier is paid for, not smuggled in as stats.
 
 Current drop bands (`loot.json`, won night, common/magic/rare/epic/legendary):
 
@@ -359,7 +380,10 @@ magic / rare / epic / legendary. **extras** pays for power no affix describes:
 jitter (seeded from the unique id, so it is stable), which is why equal budgets
 do not share a price. The per-tier means stay where they were before the
 rework (85 / 212 / 390 / 504g), so this redistributes within a tier instead of
-inflating the economy.
+inflating the economy. The nine statless reaction uniques (§2) are priced above
+the budget a zero-stat row would produce: their authored price adds a deliberate
+outlier premium for the ability, which is why they sit at the top of their tier
+rather than at the floor.
 
 ## 7. Shop upgrades
 
@@ -448,7 +472,7 @@ per charge.
 
 | Kind | Fields | Effect | Stacks | Where it hooks |
 |---|---|---|---|---|
-| `thorns` | `flat` | Flat damage back to a **melee** attacker on every hit taken, including one an aegis charge blocked (the hit still happened); shots and lobbed blasts never trigger it | `flat` adds | hit-on-player resolver queues it (`gearFlushThorns` lands it right after the enemy loop, so a thorns kill never frees a pooled enemy mid-iteration) |
+| `thorns` | `flat` | Flat damage back to a **melee** attacker on every hit taken, including one an aegis charge blocked (the hit still happened); shots and lobbed blasts never trigger it | `flat` adds | hit-on-player resolver queues it (`gearFlushDeferredHits` lands it right after the enemy loop, so a thorns kill never frees a pooled enemy mid-iteration) |
 | `aegis` | `cooldownMs`, `charges` (optional, default 1, integer ≥ 1) | A run starts with `charges` hits ignored. Each spent charge starts regenerating **immediately** and comes back `cooldownMs` later; if the shield is still short, the next recharge begins the instant the previous one lands. Being hit or blocking never resets that timer. A blocked hit shows `BLOCKED` where the damage number would be and plays the armour clank | `charges` add (unset counts as 1); `cooldownMs` is the **shortest** authored value, since every charge shares that timer | hit-on-player resolver, `blocked` outcome → `onBlocked` |
 | `spellEcho` | `chancePct`, `powerPct` | A cast spell resolves a second time at `powerPct` | `chancePct` adds (capped at 99, and the talent's chance is clamped into the same roll), `powerPct` adds | `DefenseSpellDirector.resolveSpellEffect` (no blinks, walls, buffs or channels) |
 | `execute` | `belowPct`, `bonusPct` | Extra damage to enemies at or below `belowPct` health | `belowPct` adds (capped at 100), `bonusPct` adds | damage-dealt modifier |
@@ -458,6 +482,20 @@ per charge.
 | `killHeal` | `healPct` | Heal that percent of max HP when an enemy the player killed dies | `healPct` adds | a player kill (enemy `onDeath`) → `gearNoteEnemyKilled`, healed through `setGearPlayerLookup` |
 | `killRefund` | `ms` | Take that many ms off every active ability's cooldown when an enemy the player killed dies | `ms` adds | a player kill (enemy `onDeath`) → `enemyKilled` shaves each active's `readyAt` |
 | `conditionDamage` | `condition`, `damagePct` | Extra damage while a state holds: player below/above an HP percent, target below an HP percent, near the wall, or away from it | `damagePct` adds per identical condition; different conditions stay separate rows | damage-dealt modifier, evaluated with live player HP, the target's HP and the wallband flag (`affixConditions.matchesCondition`; the sim prices it as `damagePct × uptime`) |
+| `thermalShock` | `damageType` (`fire` / `frost`), `bonusPct`, `stunMs`, `cooldownMs` (positive), `buffMs` (optional, positive) | A hit of `damageType` on an enemy holding the opposite state (fire into chilled / rooted, frost into burning) deals `bonusPct` extra and stuns for `stunMs`. With `buffMs`, it instead opens a `buffMs` window of `bonusPct` extra damage on every hit the player lands (the fire reaction usually lands on a small DoT tick, so the window is what makes its number felt) | `bonusPct` adds per element; `stunMs` and `buffMs` keep the largest and `cooldownMs` the shortest, and fire / frost stay separate rows | damage-dealt modifier (`reactionMult`); the scene host answers `isChilled` / `isBurning` and applies the stun. One reaction per enemy per `cooldownMs` |
+| `stormchain` | `everyHits`, `damage`, `jumps`, `rangeWu`, `damageType` | Every `everyHits` weapon hits (a swing or a shot), arc `damage` to up to `jumps` enemies within `rangeWu` of the player | `damage` adds per element; `everyHits` keeps the shortest meter, `jumps` and `rangeWu` the widest | `gearNoteWeaponHit` counts the meter, then the scene host resolves `enemiesNear` and lands each arc as a player proc |
+| `riposte` | `charges`, `bonusPct`, `durationMs` | A hit taken banks one counter (up to `charges`) for `durationMs`; the next weapon hit spends one for `bonusPct` extra damage. A hit aegis blocked still banks a counter | `charges` and `bonusPct` add, `durationMs` keeps the longest window | hit-on-player resolver (`playerHit`) banks; the damage-dealt modifier spends on `cause: weapon` |
+| `soulflare` | `damagePctMaxHp`, `radiusWu`, `damageType`, `cooldownMs` (positive) | An enemy the player kills detonates for `damagePctMaxHp` of its own max HP, hitting enemies within `radiusWu`, once per `cooldownMs` | `damagePctMaxHp` adds per element; `radiusWu` is the widest and `cooldownMs` the shortest | the player's kill passes the victim (`gearNoteEnemyKilled`), which queues the blast; `gearFlushDeferredHits` lands it after the enemy loop with thorns |
+| `arcAura` | `intervalMs` (positive), `damage`, `radiusWu`, `damageType` | Every `intervalMs` while equipped, damage every enemy within `radiusWu` of the player for `damage`; it pulses while idle | `damage` adds per element; `intervalMs` is the shortest and `radiusWu` the widest | the frame tick (`tick`) pulses through the scene host (`enemiesNear` / `damageEnemy`) |
+
+**Reaction feedback.** Each trigger has its own visible tell, drawn through the
+scene's `GearEffectHost` by `combat/fx/GearReactionFx.ts`: a stormchain arc
+reuses the chain-lightning bolt from the player through every enemy it hit, an
+arc-aura pulse draws an expanding ring at its real radius (`radiusWu`, not a
+fixed halo), and a soulflare detonation draws its blast at the victim sized to
+its own radius. The aura rings even when nothing is in reach, so its reach is
+readable before a fight starts. All three are presentation only: damage still
+lands through the host's `damageEnemy` before the FX are asked for.
 
 The Stacks column is the contract `mergeMechanics` implements and
 `gearMechanics.test.ts` checks in one table (`MERGE_RULES`, keyed by kind so a

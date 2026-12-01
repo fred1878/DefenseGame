@@ -1,0 +1,473 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import {
+  BUFF_TILE_GAP,
+  BUFF_TILE_PX,
+  buffDurationText,
+  buffStackText,
+  buffStatusText,
+  createTalentBuffBar,
+  sortedBuffEntries,
+  stripEntries,
+  talentBuffBarLayout,
+  type TalentBuffEntry,
+} from "./talentBuffBar";
+
+const entry = (
+  id: string,
+  patch: Partial<TalentBuffEntry> = {},
+): TalentBuffEntry => ({
+  id,
+  label: id,
+  icon: { sheet: "talent", name: "spears" },
+  detail: `${id} detail`,
+  ...patch,
+});
+
+/** Text objects whose latest `setText` wrote `value` and that are visible. */
+const shownText = (scene: ReturnType<typeof fakeScene>, value: string) =>
+  (scene.made("text") as FakeGameObject[]).filter(
+    (t) => t.visible && t.last("setText")?.[0] === value,
+  );
+
+describe("talentBuffBar", () => {
+  it("lays bare 33 px tiles out with an 8 px gap", () => {
+    const layout = talentBuffBarLayout({ left: 20, top: 100 });
+    expect(layout.tile).toBe(BUFF_TILE_PX);
+    expect(layout.gap).toBe(BUFF_TILE_GAP);
+    expect(layout.maxCells).toBe(8);
+    // The duration line sits under the tile, so the strip is taller than one tile.
+    expect(layout.height).toBeGreaterThan(BUFF_TILE_PX);
+  });
+
+  it("sorts persistent buffs first, then the timed ones soonest-first", () => {
+    expect(
+      sortedBuffEntries([
+        entry("ward", { remainingMs: 4000 }),
+        entry("holdTheLine"),
+        entry("grit", { remainingMs: 6000 }),
+        entry("thunderousRebuke"),
+        entry("armourStacks", { remainingMs: 2000 }),
+      ]).map((e) => e.id),
+    ).toEqual([
+      "holdTheLine",
+      "thunderousRebuke",
+      "armourStacks",
+      "ward",
+      "grit",
+    ]);
+  });
+
+  it("gives the current stack, never a fraction of the maximum", () => {
+    expect(buffStackText(entry("a", { stacks: 3, stacksMax: 4 }))).toBe("3");
+    expect(buffStackText(entry("b", { counter: { current: 2, max: 5 } }))).toBe(
+      "2",
+    );
+    // Adaptive Armor stacks can land between ranks; one decimal still reads as
+    // a count and never as "1.5/4".
+    expect(buffStackText(entry("c", { stacks: 1.5, stacksMax: 3 }))).toBe(
+      "1.5",
+    );
+    expect(buffStackText(entry("d"))).toBe("");
+  });
+
+  it("writes the duration as a bare number of whole seconds", () => {
+    expect(buffDurationText(entry("a"))).toBe("");
+    expect(buffDurationText(entry("b", { remainingMs: 4200 }))).toBe("5");
+    expect(buffDurationText(entry("c", { remainingMs: 0 }))).toBe("");
+  });
+
+  it("draws 33 px tiles at the top-left with no plate and no backing", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    expect(bar.layout).toMatchObject({ left: 20, top: 100, tile: 33 });
+    bar.update([entry("holdTheLine"), entry("grit", { remainingMs: 6000 })]);
+
+    // No chip behind the art: nothing is filled, and the tooltip waits unopened.
+    expect(
+      (scene.made("graphics") as FakeGameObject[]).flatMap((g) =>
+        g.callsTo("fillRoundedRect"),
+      ),
+    ).toEqual([]);
+    const images = scene.made("image") as FakeGameObject[];
+    expect(images).toHaveLength(2);
+    expect(images[0]!.last("setDisplaySize")).toEqual([33, 33]);
+    // Art is centred in its tile: 20 + 16.5, and 100 + 16.5.
+    expect(images[0]!.last("setPosition")).toEqual([36.5, 116.5]);
+    // The second tile sits one 33 px tile plus an 8 px gap to the right.
+    expect(images[1]!.last("setPosition")).toEqual([77.5, 116.5]);
+  });
+
+  it("puts the stacks in the tile corner and the seconds underneath", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    bar.update([
+      entry("armourStacks", {
+        stacks: 3,
+        stacksMax: 3,
+        remainingMs: 5000,
+      }),
+    ]);
+    const stack = shownText(scene, "3")[0]!;
+    // Bottom-right, inside the art (origin 1,1 in the corner minus 1 px).
+    expect(stack.last("setPosition")).toEqual([52, 132]);
+    // The icon is created after the label, so the label must be lifted above
+    // it or an opaque spell icon would hide the stack.
+    const image = (scene.made("image") as FakeGameObject[])[0]!;
+    expect(Number(stack.last("setDepth")?.[0])).toBeGreaterThan(
+      Number(image.last("setDepth")?.[0]),
+    );
+    const seconds = shownText(scene, "5")[0]!;
+    // Centred under the tile, in the gap below it.
+    expect(seconds.last("setPosition")).toEqual([36.5, 136]);
+
+    // A persistent buff has nothing to count down.
+    const hold = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    hold.update([entry("holdTheLine", { stacks: 2 })]);
+    expect(shownText(scene, "2")).toHaveLength(1);
+  });
+
+  it("uses spell art as it is and tints the gold silhouettes", () => {
+    const scene = fakeScene({
+      textures: ["talent_icons_48", "spell_icon_rend"],
+    });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 0,
+      top: 0,
+    }));
+    bar.update([
+      entry("grit", { icon: { sheet: "spell", key: "spell_icon_rend" } }),
+      entry("ward", {
+        icon: { sheet: "talent", name: "templar-shield", tint: 0xf2c96b },
+      }),
+    ]);
+    const images = scene.made("image") as FakeGameObject[];
+    const keys = images.map((i) => i.args[2]);
+    expect(keys).toContain("spell_icon_rend");
+    expect(keys).toContain("talent_icons_48");
+    const tints = images.map((i) => i.last("setTint")?.[0]);
+    // The spell art keeps its own colour; the shield is gold.
+    expect(tints).toContain(0xf2c96b);
+  });
+
+  it("writes the live numbers as count over maximum, then the seconds", () => {
+    expect(buffStatusText(entry("a"))).toBe("");
+    expect(buffStatusText(entry("b", { stacks: 3, stacksMax: 8 }))).toBe("3/8");
+    expect(
+      buffStatusText(entry("c", { counter: { current: 2, max: 5 } })),
+    ).toBe("2/5");
+    expect(
+      buffStatusText(
+        entry("d", { stacks: 1.5, stacksMax: 3, remainingMs: 4200 }),
+      ),
+    ).toBe("1.5/3 · 5s");
+    expect(buffStatusText(entry("e", { remainingMs: 4200 }))).toBe("5s");
+  });
+
+  it("keeps two buffs in place while they are within half a second", () => {
+    const order = (a: number, b: number) =>
+      sortedBuffEntries([
+        entry("grit", { remainingMs: a }),
+        entry("ward", { remainingMs: b }),
+      ]).map((e) => e.id);
+    // A 200 ms gap is not worth moving a tile out from under a finger for…
+    expect(order(2900, 2700)).toEqual(["grit", "ward"]);
+    // …but once they are a bucket apart the more urgent buff takes the slot.
+    expect(order(2900, 2300)).toEqual(["ward", "grit"]);
+  });
+
+  it("stands the buffs past the strip's width in on the last tile", () => {
+    const entries = Array.from({ length: 9 }, (_, i) =>
+      entry(`b${i}`, { label: `Buff ${i}` }),
+    );
+    const strip = stripEntries(entries, 8);
+    expect(strip).toHaveLength(8);
+    expect(strip.slice(0, 7).map((e) => e.id)).toEqual([
+      "b0",
+      "b1",
+      "b2",
+      "b3",
+      "b4",
+      "b5",
+      "b6",
+    ]);
+    // The stand-in names what it swallowed, so it can be tapped and read.
+    expect(strip[7]!.label).toBe("+2 more buffs");
+    expect(strip[7]!.icon).toBe(undefined);
+    expect(strip[7]!.detail).toBe("Buff 7 · Buff 8");
+  });
+
+  it("draws and opens the overflow tile when the strip is full", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    bar.update(
+      Array.from({ length: 9 }, (_, i) =>
+        entry(`b${i}`, { label: `Buff ${i}` }),
+      ),
+    );
+    // Seven buffs keep their art; the eighth tile is the stand-in.
+    expect(scene.made("image")).toHaveLength(7);
+    expect(shownText(scene, "+")).toHaveLength(1);
+    const zones = scene.made("zone") as FakeGameObject[];
+    zones[7]!.emit("pointerdown");
+    expect(shownText(scene, "+2 more buffs")).toHaveLength(1);
+    // The plate's own tap opens the list of what it swallowed (the tooltip's
+    // zone is the one made after the strip's eight tiles).
+    zones[8]!.emit("pointerdown");
+    expect(shownText(scene, "Buff 7 · Buff 8")).toHaveLength(1);
+  });
+
+  it("opens a buff's tooltip on its tile and dismisses it on a tap elsewhere", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    bar.update([
+      entry("holdTheLine", { label: "Hold the Line", stacks: 2 }),
+      entry("grit", { label: "Grit", stacks: 1, remainingMs: 6000 }),
+    ]);
+    const zones = scene.made("zone") as FakeGameObject[];
+    const textShown = (value: string) =>
+      (scene.made("text") as FakeGameObject[]).some(
+        (t) => t.visible && t.last("setText")?.[0] === value,
+      );
+
+    zones[0]!.emit("pointerdown");
+    expect(textShown("Hold the Line")).toBe(true);
+    // The description is behind the expand chip, not in the first view.
+    expect(textShown("holdTheLine detail")).toBe(false);
+
+    // A tap on the strip itself keeps it up (and switches buffs).
+    scene.input.emit("pointerdown", { x: 60, y: 110 });
+    expect(textShown("Hold the Line")).toBe(true);
+    zones[1]!.emit("pointerdown");
+    expect(textShown("Grit")).toBe(true);
+
+    // A tap on the plate body is not "elsewhere" either.
+    scene.input.emit("pointerdown", { x: 70, y: 160 });
+    expect(textShown("Grit")).toBe(true);
+
+    // Anywhere else closes it.
+    scene.input.emit("pointerdown", { x: 400, y: 700 });
+    expect(textShown("Grit")).toBe(false);
+  });
+
+  it("moves the plate with its buff when the strip re-sorts", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    const plateX = () =>
+      (scene.made("graphics") as FakeGameObject[])[0]!.last(
+        "fillRoundedRect",
+      )?.[0];
+    // Soonest first: ward (4 s) then grit (9 s).
+    bar.update([
+      entry("grit", { label: "Grit", remainingMs: 9000 }),
+      entry("ward", { label: "Ward", remainingMs: 4000 }),
+    ]);
+    (scene.made("zone") as FakeGameObject[])[1]!.emit("pointerdown");
+    expect(plateX()).toBe(61);
+    // Grit becomes the more urgent buff, so it takes the first tile.
+    bar.update([
+      entry("grit", { label: "Grit", remainingMs: 3000 }),
+      entry("ward", { label: "Ward", remainingMs: 4000 }),
+    ]);
+    expect(plateX()).toBe(20);
+  });
+
+  it("re-reads the label when the buff changes in place", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    bar.update([entry("coin", { label: "Coin: heads", remainingMs: 8000 })]);
+    (scene.made("zone") as FakeGameObject[])[0]!.emit("pointerdown");
+    bar.update([entry("coin", { label: "Coin: tails", remainingMs: 8000 })]);
+    const shown = (value: string) =>
+      (scene.made("text") as FakeGameObject[]).some(
+        (t) => t.visible && t.last("setText")?.[0] === value,
+      );
+    expect(shown("Coin: tails")).toBe(true);
+    expect(shown("Coin: heads")).toBe(false);
+  });
+
+  it("taps only land on slots that hold a buff", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    // The plate hangs off the same scene; the strip's own tiles are the first
+    // eight zones it makes.
+    const zones = (scene.made("zone") as FakeGameObject[]).slice(0, 8);
+    // No buffs yet: no invisible hand-cursor hotspot over the play area.
+    expect(zones.every((z) => !z.visible)).toBe(true);
+    bar.update([entry("grit", { remainingMs: 6000 })]);
+    expect(zones.map((z) => z.visible)).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
+    // Hiding and re-showing the HUD must not resurrect the empty slots.
+    bar.setVisible(false);
+    bar.setVisible(true);
+    expect(zones[0]!.visible).toBe(true);
+    expect(zones[1]!.visible).toBe(false);
+  });
+
+  it("closes the tooltip when the buff it names lapses", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    bar.update([entry("grit", { label: "Grit", remainingMs: 6000 })]);
+    (scene.made("zone") as FakeGameObject[])[0]!.emit("pointerdown");
+    const shown = () =>
+      (scene.made("text") as FakeGameObject[]).some(
+        (t) => t.visible && t.last("setText")?.[0] === "Grit",
+      );
+    expect(shown()).toBe(true);
+    bar.update([]);
+    expect(shown()).toBe(false);
+  });
+
+  it("bakes a rounded copy of the art, so no mask filter is needed", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const frame = { width: 48, cutX: 48, cutY: 0, source: { image: {} } };
+    const baked = new Set<string>();
+    const addCanvas = vi.fn((key: string) => {
+      baked.add(key);
+      return { setFilter: vi.fn() };
+    });
+    Object.assign(scene.textures, {
+      exists: (key: string) => key === "talent_icons_48" || baked.has(key),
+      get: () => ({
+        get: () => frame,
+        has: () => true,
+        add: () => undefined,
+        setFilter: () => undefined,
+      }),
+      addCanvas,
+    });
+    const ctx = {
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      closePath: vi.fn(),
+      clip: vi.fn(),
+      drawImage: vi.fn(),
+    };
+    const canvas = { width: 0, height: 0, getContext: () => ctx };
+    vi.stubGlobal("document", { createElement: () => canvas });
+
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 0,
+      top: 0,
+    }));
+    bar.update([
+      entry("ward", {
+        icon: { sheet: "talent", name: "templar-shield", tint: 0xf2c96b },
+      }),
+    ]);
+    // One 48 px bake with the tile's 6-in-33 corner share, drawn from the
+    // atlas cell and cached under its own key.
+    expect(addCanvas).toHaveBeenCalledWith(
+      "buff_round_talent_icons_48:templar-shield",
+      canvas,
+    );
+    expect(canvas.width).toBe(48);
+    expect(ctx.drawImage).toHaveBeenCalledWith({}, 48, 0, 48, 48, 0, 0, 48, 48);
+    const image = (scene.made("image") as FakeGameObject[])[0]!;
+    expect(image.args[2]).toBe("buff_round_talent_icons_48:templar-shield");
+
+    // The next update reuses the baked texture instead of baking again.
+    bar.update([
+      entry("ward", {
+        icon: { sheet: "talent", name: "templar-shield", tint: 0xf2c96b },
+        remainingMs: 3000,
+      }),
+    ]);
+    expect(addCanvas).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("falls back to a letter until the art has loaded", () => {
+    const scene = fakeScene();
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 0,
+      top: 0,
+    }));
+    bar.update([entry("ward", { label: "Ward" })]);
+    // An unchanged list keeps re-checking for the art; still no image yet.
+    bar.update([entry("ward", { label: "Ward" })]);
+    const glyphs = shownText(scene, "W");
+    expect(glyphs).toHaveLength(1);
+    expect(scene.made("image")).toHaveLength(0);
+  });
+
+  it("hides every tile when there is nothing to show or the HUD closes", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 0,
+      top: 0,
+    }));
+    bar.update([entry("grit", { stacks: 2, remainingMs: 6000 })]);
+    expect(shownText(scene, "2")).toHaveLength(1);
+    bar.update([]);
+    expect(
+      (scene.made("text") as FakeGameObject[]).filter((t) => t.visible),
+    ).toEqual([]);
+    bar.update([entry("grit", { stacks: 2 })]);
+    bar.setVisible(false);
+    expect(
+      (bar.roots as unknown as FakeGameObject[]).filter((r) => r.visible),
+    ).toEqual([]);
+  });
+
+  it("registers every object, including icons created after the build", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const registered: unknown[] = [];
+    const bar = createTalentBuffBar(
+      asScene(scene),
+      () => ({ left: 0, top: 0 }),
+      200,
+      (go) => registered.push(go),
+    );
+    expect(registered).toEqual(expect.arrayContaining(bar.roots));
+    expect(new Set(registered).size).toBe(registered.length);
+    const before = registered.length;
+    bar.update([entry("holdTheLine")]);
+    expect(registered.length).toBeGreaterThan(before);
+    expect(registered).toEqual(expect.arrayContaining(bar.roots));
+    expect(
+      (bar.roots as unknown as FakeGameObject[]).some(
+        (r) => r.kind === "image",
+      ),
+    ).toBe(true);
+  });
+});

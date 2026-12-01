@@ -6,8 +6,12 @@ import type {
 } from "../combat/rules/DamageSystem";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setTalentHooks } from "../combat/rules/talentHooks";
+import { applyHealAmount } from "../combat/rules/SpellEffects";
 import { playerTuning } from "../config/player";
+import { gearArmourIsAllMail, gearMeleeDamageType } from "../gear/gearRuntime";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { abilityLine } from "./talentText";
+import type { TalentAbility } from "./talentTypes";
 
 /**
  * Combat state for the talent behaviours a flat stat cannot express: wide-arc
@@ -53,6 +57,86 @@ let armourStacks = 0;
 let armourStacksUntil = 0;
 /** Ward from a refused death; player hits are ignored until it ends. */
 let wardUntilMs = 0;
+/** Winds: which thresholds have fired, and the heals still running. */
+const windsFired = new Set<number>();
+const windHeals: Array<{
+  remaining: number;
+  perMs: number;
+  endsAt: number;
+}> = [];
+/** Fractional healing carried between frames (winds and Regenerate). */
+let windCarry = 0;
+let regenCarry = 0;
+/** When the player last took a hit (null = not yet this night). */
+let lastHitAt: number | null = null;
+/** Last clock `talentNightTick` saw, for the frame delta. */
+let lastTickAt = 0;
+/** Thunderous Rebuke: hits taken since the last shockwave. */
+let rebukeHits = 0;
+/** Winds may not start closer together than `WIND_STAGGER_MS`. */
+let nextWindAt = 0;
+/** Nine Lives: armed, and the hits it still ignores. */
+let nineLivesArmed = false;
+let nineLivesCharges = 0;
+
+/**
+ * Notifications the HUD shows for a moment (wind callouts, the Nine Lives
+ * save that arms the buffer, a turned crit, a rebuke wave). The runtime queues
+ * them; the defense scene drains the queue once a frame and turns each into a
+ * callout. Spending a charge is already visible as a pip going dark, so it is
+ * not a second full-screen beat.
+ */
+export type TalentHudEvent =
+  | { kind: "wind"; label: string; healPct: number }
+  | { kind: "saved" }
+  | { kind: "critTurned" }
+  | { kind: "rebuke" };
+
+const hudEvents: TalentHudEvent[] = [];
+
+/** Take every event queued since the last call (empty when nothing happened). */
+export function drainTalentHudEvents(): TalentHudEvent[] {
+  if (hudEvents.length === 0) return [];
+  const out = hudEvents.slice();
+  hudEvents.length = 0;
+  return out;
+}
+
+/**
+ * The art a HUD buff tile draws: a talent-strip silhouette (tinted) or a
+ * coloured spell icon. Plain names/keys only, so the talent layer stays out of
+ * the UI's icon modules.
+ */
+export type TalentBuffIcon =
+  | { sheet: "talent"; name: string; tint?: number }
+  | { sheet: "spell"; key: string };
+
+/** One live buff the HUD strip shows: stacks and/or the seconds left. */
+export type TalentBuffView = {
+  id: string;
+  label: string;
+  icon: TalentBuffIcon;
+  stacks?: number;
+  stacksMax?: number;
+  remainingMs?: number;
+  durationMs?: number;
+  /** A hit counter rather than stacks (Thunderous Rebuke). */
+  counter?: { current: number; max: number };
+  /** One-line explanation for the HUD tooltip. */
+  detail?: string;
+};
+
+/** "Second Wind" … "Sixth Wind" for a threshold; the tree's own order. */
+export function windName(hpPct: number): string {
+  const names: Record<number, string> = {
+    10: "Second Wind",
+    20: "Third Wind",
+    30: "Fourth Wind",
+    40: "Fifth Wind",
+    50: "Sixth Wind",
+  };
+  return names[hpPct] ?? "Wind";
+}
 /**
  * Wager coin: the side that is up and when its window ends. One window only —
  * the side that lands next replaces the other instead of stacking with it.
@@ -101,6 +185,13 @@ export type TalentSceneHooks = {
    * tails).
    */
   coinFlip: (heads: boolean, jackpotGold: number) => void;
+  /** Thunderous Rebuke: the shockwave centred on the player. */
+  rebuke?: (
+    weaponDamagePct: number,
+    maxHpPct: number,
+    knockbackWu: number,
+    radiusWu: number,
+  ) => void;
 };
 
 let sceneHooks: TalentSceneHooks | null = null;
@@ -139,7 +230,12 @@ export function setTalentAbilities(next: TalentAbilities): void {
     onWeaponHitTalent: lineStunOnHit,
     incomingDamageMult: damageTakenMult,
     flatReductionBonus,
-    meleeHitMult,
+    healingReceivedMult,
+    rangedHitMult,
+    meleeDamageMult,
+    ignoreEnemyCrit,
+    nineLivesAbsorb,
+    nineLivesSave,
     onPlayerHitTaken: noteTalentPlayerHitTaken,
     frostShadowRiderPct: () => abilities.frostShadowRiderPct,
   });
@@ -244,10 +340,7 @@ function gritStacks(): number {
   while (hitTakenAt.length > 0 && nowMs - hitTakenAt[0]! > grit.holdMs) {
     hitTakenAt.shift();
   }
-  const recent = hitTakenAt.filter(
-    (at) => nowMs - at <= Math.max(grit.windowMs, grit.holdMs),
-  ).length;
-  return Math.min(grit.maxStacks, recent);
+  return Math.min(grit.maxStacks, hitTakenAt.length);
 }
 
 /** Adaptive Armor: a hit adds a stack (to the cap) and refreshes the window. */
@@ -271,15 +364,28 @@ export function adaptiveArmourBonus(): number {
 
 /** Scene hook: a hit taken landed (Grit and Adaptive Armor bank a stack). */
 export function noteTalentPlayerHitTaken(): void {
+  lastHitAt = nowMs;
   bankArmourStack();
-  if (!abilities.gritStacks) return;
-  hitTakenAt.push(nowMs);
-  const keep = Math.max(
-    abilities.gritStacks.windowMs,
-    abilities.gritStacks.holdMs,
-  );
-  while (hitTakenAt.length > 0 && nowMs - hitTakenAt[0]! > keep) {
-    hitTakenAt.shift();
+  const grit = abilities.gritStacks;
+  if (grit) {
+    hitTakenAt.push(nowMs);
+    while (hitTakenAt.length > 0 && nowMs - hitTakenAt[0]! > grit.holdMs) {
+      hitTakenAt.shift();
+    }
+  }
+  const rebuke = abilities.thunderousRebuke;
+  if (rebuke) {
+    rebukeHits += 1;
+    if (rebukeHits >= rebuke.hits) {
+      rebukeHits = 0;
+      hudEvents.push({ kind: "rebuke" });
+      sceneHooks?.rebuke?.(
+        rebuke.weaponDamagePct,
+        rebuke.maxHpPct,
+        rebuke.knockbackWu,
+        rebuke.radiusWu,
+      );
+    }
   }
 }
 
@@ -320,12 +426,309 @@ function talentFlatReductionContext(): {
   };
 }
 
-/** Shieldwall: melee lands softer while Hold the Line is at its full ramp. */
-function meleeHitMult(): number {
-  const guard = abilities.plantedGuard;
+/** Iron Stomach: every heal the player receives is this much larger. */
+function healingReceivedMult(): number {
+  const heal = abilities.healingReceived;
+  return heal ? 1 + heal.pct / 100 : 1;
+}
+
+/** Shieldwall: ranged hits land softer while every armour slot is mail. */
+function rangedHitMult(): number {
+  const guard = abilities.mailRangedGuard;
+  if (!guard || !gearArmourIsAllMail()) return 1;
+  return Math.max(0, 1 - guard.reductionPct / 100);
+}
+
+/** Undying Will: melee damage rising as health falls below `fromHpPct`. */
+function meleeDamageMult(): number {
+  const low = abilities.lowHpMeleeDamage;
+  const hpPct = playerHpPct();
+  if (!low || hpPct === null || low.fromHpPct <= 0) return 1;
+  const missing = Math.min(
+    1,
+    Math.max(0, (low.fromHpPct - hpPct) / low.fromHpPct),
+  );
+  return 1 + (low.maxBonusPct * missing) / 100;
+}
+
+/** Stubborn: a chance to shrug off an enemy crit. */
+function ignoreEnemyCrit(): boolean {
+  const ignore = abilities.critIgnore;
+  if (!ignore) return false;
+  const turned = gameplayRandom() * 100 < ignore.chancePct;
+  if (turned) hudEvents.push({ kind: "critTurned" });
+  return turned;
+}
+
+/** Armour from Adaptive Armor's stacks and a slashing Bulwark Stance. */
+function slashingArmourBonus(): number {
+  const slashing = abilities.slashingArmour;
+  if (!slashing || gearMeleeDamageType() !== "slashing") return 0;
+  return slashing.armour;
+}
+
+/** Armour talents add live this frame (the scene pushes it into the resolver). */
+export function talentLiveArmour(): number {
+  return adaptiveArmourBonus() + slashingArmourBonus();
+}
+
+/** Arm Nine Lives once the player sits at 1 HP (a refused death lands there). */
+function armNineLives(): void {
+  const lives = abilities.nineLives;
+  const player = playerRef;
+  if (!lives || nineLivesArmed || !player?.alive) return;
+  if (player.hp > 1) return;
+  nineLivesArmed = true;
+  nineLivesCharges = lives.hits;
+}
+
+/**
+ * Nine Lives: ignore this hit while charges remain. Every hit that would deal
+ * damage spends one; a sub-1 tick is left to land instead of buying a free
+ * pass (there is no size floor).
+ */
+function nineLivesAbsorb(dealt: number): boolean {
+  if (nineLivesCharges <= 0) return false;
+  if (!abilities.nineLives || dealt < 1) return false;
+  nineLivesCharges -= 1;
+  return true;
+}
+
+/** A lethal hit Nine Lives has not armed on yet: survive it and arm. */
+function nineLivesSave(): boolean {
+  const lives = abilities.nineLives;
+  if (!lives || nineLivesArmed) return false;
+  nineLivesArmed = true;
+  nineLivesCharges = lives.hits;
+  hudEvents.push({ kind: "saved" });
+  return true;
+}
+
+/** Nine Lives' buffer for the HUD pips (null when the tree did not learn it). */
+export function nineLivesState(): {
+  armed: boolean;
+  charges: number;
+  max: number;
+} | null {
+  const lives = abilities.nineLives;
+  if (!lives) return null;
+  return { armed: nineLivesArmed, charges: nineLivesCharges, max: lives.hits };
+}
+
+/**
+ * Hold the Line's planted ring: the share (0…1) of its steps banked right now.
+ * It fills over `stepMs` while still and gives the current step back over
+ * `decayMs` while moving, so the ring drains at the rate the reduction does.
+ * Null when the tree did not learn the talent.
+ */
+export function holdTheLineRing(): number | null {
   const line = abilities.holdTheLine;
-  if (!guard || !line || holdSteps < line.maxSteps) return 1;
-  return guard.meleeMult;
+  if (!line) return null;
+  const max = Math.max(1, line.maxSteps);
+  let filled = holdSteps / max;
+  if (movingSince >= 0) {
+    const losing = Math.min(holdSteps, holdCarryMs / Math.max(1, line.decayMs));
+    filled -= losing / max;
+  } else if (holdSteps < line.maxSteps) {
+    const into = Math.max(0, nowMs - stillSince - holdSteps * line.stepMs);
+    filled += Math.min(1, into / Math.max(1, line.stepMs)) / max;
+  }
+  return Math.min(1, Math.max(0, filled));
+}
+
+/** The refusal that paid a ward: Rewind, Second Chance, or Fate's Favour. */
+function wardSource(): TalentAbility | null {
+  const rewind = abilities.rewind;
+  if (rewind) return { kind: "rewind", ...rewind };
+  const secondChance = abilities.refuseDeath;
+  if (secondChance) return { kind: "refuseDeath", ...secondChance };
+  const fate = abilities.fateRoll;
+  return fate ? { kind: "fateRoll", ...fate } : null;
+}
+
+function armourBuffView(): TalentBuffView | null {
+  const armour = abilities.armourStacks;
+  if (!armour) return null;
+  const bonus = adaptiveArmourBonus();
+  const stacks = armour.armourPerRank > 0 ? bonus / armour.armourPerRank : 0;
+  const remaining = armourStacksUntil - nowMs;
+  if (stacks <= 0 || remaining <= 0) return null;
+  return {
+    id: "armourStacks",
+    label: "Adaptive Armor",
+    icon: { sheet: "talent", name: "armadillo" },
+    // Worded and numbered by the talent card's own helper: a rebalance cannot
+    // leave the strip quoting the old numbers.
+    detail: abilityLine({ kind: "armourStacks", ...armour }),
+    stacks,
+    stacksMax: armour.maxStacks,
+    remainingMs: remaining,
+    durationMs: armour.ms,
+  };
+}
+
+function gritBuffView(): TalentBuffView | null {
+  const grit = abilities.gritStacks;
+  if (!grit) return null;
+  const stacks = gritStacks();
+  const newest = hitTakenAt[hitTakenAt.length - 1];
+  if (stacks <= 0 || newest === undefined) return null;
+  return {
+    id: "grit",
+    label: "Grit",
+    icon: { sheet: "spell", key: "spell_icon_rend" },
+    detail: abilityLine({ kind: "gritStacks", ...grit }),
+    stacks,
+    stacksMax: grit.maxStacks,
+    remainingMs: Math.max(0, grit.holdMs - (nowMs - newest)),
+    durationMs: grit.holdMs,
+  };
+}
+
+function holdLineBuffView(): TalentBuffView | null {
+  const line = abilities.holdTheLine;
+  if (!line || holdSteps <= 0) return null;
+  return {
+    id: "holdTheLine",
+    label: "Hold the Line",
+    icon: { sheet: "talent", name: "spears" },
+    detail: abilityLine({ kind: "holdTheLine", ...line }),
+    stacks: holdSteps,
+    stacksMax: line.maxSteps,
+  };
+}
+
+function rebukeBuffView(): TalentBuffView | null {
+  const rebuke = abilities.thunderousRebuke;
+  if (!rebuke) return null;
+  return {
+    id: "thunderousRebuke",
+    label: "Thunderous Rebuke",
+    icon: { sheet: "spell", key: "spell_icon_chain_lightning" },
+    detail: abilityLine({ kind: "thunderousRebuke", ...rebuke }),
+    counter: { current: rebukeHits, max: rebuke.hits },
+  };
+}
+
+function wardBuffView(): TalentBuffView | null {
+  if (wardUntilMs <= nowMs) return null;
+  const source = wardSource();
+  return {
+    id: "ward",
+    label: "Ward",
+    icon: { sheet: "talent", name: "templar-shield", tint: 0xf2c96b },
+    // A ward only exists because a refusal fired, so the source is there in
+    // play; no source means no description rather than a stale sentence.
+    detail: source ? abilityLine(source) : "",
+    remainingMs: wardUntilMs - nowMs,
+  };
+}
+
+function coinBuffView(): TalentBuffView | null {
+  const coin = abilities.coin;
+  if (!coin || nowMs >= coinWindowUntil) return null;
+  return {
+    id: "coin",
+    label: coinHeadsUp ? "Coin: heads" : "Coin: tails",
+    icon: { sheet: "talent", name: "coinflip", tint: 0xe8c46a },
+    detail: abilityLine({ kind: "coinFlip", ...coin }),
+    remainingMs: coinWindowUntil - nowMs,
+    durationMs: coinHeadsUp ? coin.payoutMs : coin.penaltyMs,
+  };
+}
+
+/**
+ * Every buff the HUD strip shows right now, in a stable order: armour stacks,
+ * Grit, the planted line, the rebuke counter, the refusal ward and the coin.
+ * Only live buffs are returned — a lapsed window drops out instead of showing
+ * a zero-second entry.
+ */
+export function talentBuffViews(): TalentBuffView[] {
+  return [
+    armourBuffView(),
+    gritBuffView(),
+    holdLineBuffView(),
+    rebukeBuffView(),
+    wardBuffView(),
+    coinBuffView(),
+  ].filter((view): view is TalentBuffView => view !== null);
+}
+
+/**
+ * A burst that skips several thresholds would otherwise fire the whole ladder
+ * at once, so each wind starts `WIND_STAGGER_MS` after the last one began: the
+ * cascade is the same total heal, paid over a few extra seconds.
+ */
+const WIND_STAGGER_MS = 1200;
+
+function triggerWinds(now: number): void {
+  const player = playerRef;
+  const hpPct = playerHpPct();
+  if (!player || hpPct === null) return;
+  for (const wind of abilities.windHeals) {
+    if (hpPct > wind.hpPct || windsFired.has(wind.hpPct)) continue;
+    // Not yet: leave it unfired so a later tick starts it in order.
+    if (now < nextWindAt) return;
+    windsFired.add(wind.hpPct);
+    hudEvents.push({
+      kind: "wind",
+      label: windName(wind.hpPct),
+      healPct: wind.healPct,
+    });
+    const total = (player.maxHp * wind.healPct) / 100;
+    if (total <= 0 || wind.ms <= 0) continue;
+    windHeals.push({
+      remaining: total,
+      perMs: total / wind.ms,
+      endsAt: now + wind.ms,
+    });
+    nextWindAt = now + WIND_STAGGER_MS;
+  }
+}
+
+function tickWindHeals(now: number, deltaMs: number): void {
+  const player = playerRef;
+  if (!player?.alive) return;
+  for (let i = windHeals.length - 1; i >= 0; i--) {
+    const heal = windHeals[i]!;
+    const amount = Math.min(heal.remaining, heal.perMs * deltaMs);
+    heal.remaining -= amount;
+    windCarry += amount;
+    const whole = Math.floor(windCarry);
+    if (whole > 0) {
+      windCarry -= whole;
+      applyHealAmount(player, whole);
+    }
+    if (heal.remaining <= 0.01 || now >= heal.endsAt) windHeals.splice(i, 1);
+  }
+}
+
+function tickRegen(now: number, deltaMs: number): void {
+  const regen = abilities.outOfCombatRegen;
+  const player = playerRef;
+  if (!regen || !player?.alive || deltaMs <= 0) return;
+  if (lastHitAt !== null && now - lastHitAt < regen.delayMs) return;
+  regenCarry += (player.maxHp * regen.hpPctPerSec * deltaMs) / (100 * 1000);
+  const whole = Math.floor(regenCarry);
+  if (whole <= 0) return;
+  regenCarry -= whole;
+  applyHealAmount(player, whole);
+}
+
+/**
+ * One frame of Survivor upkeep: arm Nine Lives, fire any wind whose threshold
+ * the player has reached, and pay out the heals and out-of-combat regeneration.
+ * The scene calls it after reporting movement, so `nowMs` is current.
+ */
+export function talentNightTick(now: number): void {
+  const deltaMs =
+    lastTickAt > 0 ? Math.min(250, Math.max(0, now - lastTickAt)) : 0;
+  lastTickAt = now;
+  armNineLives();
+  if (!playerRef?.alive) return;
+  triggerWinds(now);
+  tickWindHeals(now, deltaMs);
+  tickRegen(now, deltaMs);
 }
 
 /** Scene hook: Shadowform is up this frame (Deathless's bonuses need it). */
@@ -375,6 +778,17 @@ export function resetTalentCombat(): void {
   armourStacks = 0;
   armourStacksUntil = 0;
   wardUntilMs = 0;
+  windsFired.clear();
+  windHeals.length = 0;
+  windCarry = 0;
+  regenCarry = 0;
+  lastHitAt = null;
+  lastTickAt = 0;
+  rebukeHits = 0;
+  nextWindAt = 0;
+  nineLivesArmed = false;
+  nineLivesCharges = 0;
+  hudEvents.length = 0;
   coinHeadsUp = false;
   coinWindowUntil = 0;
   coinRefreshAt = 0;

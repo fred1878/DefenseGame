@@ -22,7 +22,7 @@ import {
   gearActiveCooldownRemaining,
   gearDamageTakenMult,
   gearDamageTypeMult,
-  gearFlushThorns,
+  gearFlushDeferredHits,
   gearNoteEnemyKilled,
   gearNoteWeaponHit,
   gearRangedProjectile,
@@ -37,6 +37,7 @@ import {
   gearWallbondRangeWu,
   gearWeaponDamageType,
   gearWeaponProcs,
+  setGearEffectHost,
   setGearEnemyLookup,
   setGearPlayerLookup,
   takeLifestealHeal,
@@ -187,9 +188,60 @@ const RALLY_GEAR = gearOf(
   ["meleeWeapon"],
 );
 
+/** One unique carrying the two scene-host reactions (stormchain + soulflare). */
+const REACTION_CATALOG: GearCatalog = {
+  ...catalog,
+  uniques: {
+    ...catalog.uniques,
+    storm_pyre: {
+      id: "storm_pyre",
+      name: "Storm Pyre",
+      rarity: "legendary",
+      baseId: "blade",
+      itemLevel: 6,
+      price: 300,
+      modifiers: [],
+      procs: [],
+      mechanics: [
+        {
+          kind: "stormchain",
+          everyHits: 2,
+          damage: 9,
+          jumps: 2,
+          rangeWu: 120,
+          damageType: "lightning",
+        },
+        {
+          kind: "soulflare",
+          damagePctMaxHp: 50,
+          radiusWu: 100,
+          damageType: "fire",
+          cooldownMs: 1000,
+        },
+      ],
+      active: null,
+      note: "Test only.",
+    },
+  },
+};
+
+const REACTION_GEAR = gearOf(
+  [
+    {
+      baseId: "blade",
+      rarity: "legendary",
+      itemLevel: 6,
+      uniqueId: "storm_pyre",
+      affixes: [],
+    },
+  ],
+  ["meleeWeapon"],
+);
+
 describe("gearRuntime", () => {
   afterEach(() => {
     applyGearLoadout(createEmptyGear(), catalog);
+    setGearEffectHost(null);
   });
 
   it("is neutral with no gear", () => {
@@ -201,6 +253,46 @@ describe("gearRuntime", () => {
     expect(gearWeaponProcs()).toEqual([]);
     expect(gearRangedProjectile()).toBeNull();
     expect(takeLifestealHeal(100)).toBe(0);
+  });
+
+  it("arcs a stormchain meter and detonates a kill through the scene host", () => {
+    const damageEnemy = vi.fn();
+    const showArc = vi.fn();
+    const showDetonation = vi.fn();
+    const enemiesNear = vi.fn(() => ["e1"]);
+    applyGearLoadout(REACTION_GEAR, REACTION_CATALOG);
+    setGearEffectHost({
+      playerPosition: () => ({ x: 10, y: 20 }),
+      enemiesNear,
+      damageEnemy,
+      isChilled: () => false,
+      isBurning: () => false,
+      applyStun: () => {},
+      showArc,
+      showAuraPulse: () => {},
+      showDetonation,
+    });
+    // First hit only fills the meter (every two hits arcs).
+    gearNoteWeaponHit(0, "melee");
+    expect(damageEnemy).not.toHaveBeenCalled();
+    gearNoteWeaponHit(100, "melee");
+    expect(enemiesNear).toHaveBeenLastCalledWith(10, 20, 120, 2);
+    expect(damageEnemy).toHaveBeenCalledWith("e1", 9, "lightning");
+    // The arc is drawn from the player through every enemy it hit.
+    expect(showArc).toHaveBeenCalledWith({ x: 10, y: 20 }, ["e1"]);
+    // A kill queues the soulflare blast and the shared flush lands it.
+    damageEnemy.mockClear();
+    gearNoteEnemyKilled(200, { id: "e9", x: 50, y: 60, maxHp: 80 });
+    gearFlushDeferredHits();
+    expect(enemiesNear).toHaveBeenLastCalledWith(
+      50,
+      60,
+      100,
+      Number.POSITIVE_INFINITY,
+      "e9",
+    );
+    expect(damageEnemy).toHaveBeenCalledWith("e1", 40, "fire");
+    expect(showDetonation).toHaveBeenCalledWith(50, 60, 100, "fire");
   });
 
   it("adds the element and class bonus into one, applied once per hit", () => {
@@ -493,9 +585,9 @@ describe("gearRuntime", () => {
       // Not lethal from inside the hit resolver: the attacker is untouched
       // until the frame flushes the queue.
       expect(attacker.hp).toBe(10);
-      gearFlushThorns();
+      gearFlushDeferredHits();
       expect(attacker.hp).toBe(6);
-      gearFlushThorns();
+      gearFlushDeferredHits();
       expect(attacker.hp).toBe(6);
     } finally {
       setGearEnemyLookup(null);

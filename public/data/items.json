@@ -596,6 +596,60 @@
       "procs": [],
       "active": { "id": "rally", "name": "Rally", "cooldownMs": 25000,
         "effect": { "kind": "rally", "healPct": 12, "attackSpeedPct": 25, "durationMs": 6000 } },
-      "note": "Raise it once and the line remembers why it stands." }
+      "note": "Raise it once and the line remembers why it stands." },
+
+    "emberglass_lens": { "name": "Emberglass Lens", "rarity": "magic", "baseId": "spell_focus", "itemLevel": 3, "price": 105,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [{ "kind": "thermalShock", "damageType": "fire", "bonusPct": 30, "stunMs": 700, "cooldownMs": 5000, "buffMs": 2000 }],
+      "note": "A shard of cooled glass that remembers every fire it has seen." },
+
+    "static_cuff": { "name": "Static Cuff", "rarity": "magic", "baseId": "copper_ring", "itemLevel": 2, "price": 100,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [{ "kind": "arcAura", "intervalMs": 1200, "damage": 6, "radiusWu": 100, "damageType": "lightning" }],
+      "note": "The hair on your arm never settles." },
+
+    "counterweight_charm": { "name": "Counterweight Charm", "rarity": "rare", "baseId": "lucky_charm", "itemLevel": 4, "price": 270,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [{ "kind": "riposte", "charges": 1, "bonusPct": 32, "durationMs": 3000 }],
+      "note": "Every blow it takes is weighed, and returned with interest." },
+
+    "hoarfrost_idol": { "name": "Hoarfrost Idol", "rarity": "rare", "baseId": "frost_totem", "itemLevel": 5, "price": 290,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [{ "kind": "thermalShock", "damageType": "frost", "bonusPct": 45, "stunMs": 900, "cooldownMs": 4500 }],
+      "note": "It drinks the heat of a burning thing and answers with a killing cold." },
+
+    "stormcallers_loop": { "name": "Stormcaller's Loop", "rarity": "epic", "baseId": "gold_ring", "itemLevel": 8, "price": 500,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [{ "kind": "stormchain", "everyHits": 4, "damage": 10, "jumps": 3, "rangeWu": 130, "damageType": "lightning" }],
+      "note": "Count four heartbeats, and the sky answers." },
+
+    "cinderweave_grips": { "name": "Cinderweave Grips", "rarity": "epic", "baseId": "iron_gauntlets", "itemLevel": 8, "price": 490,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [{ "kind": "thermalShock", "damageType": "fire", "bonusPct": 50, "stunMs": 1000, "cooldownMs": 3000, "buffMs": 2000 }],
+      "note": "Woven with threads that smoulder only when the air turns cold." },
+
+    "graven_answer": { "name": "Graven Answer", "rarity": "legendary", "baseId": "plate_cuirass", "itemLevel": 9, "price": 580,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [{ "kind": "riposte", "charges": 2, "bonusPct": 55, "durationMs": 4000 }],
+      "note": "The plate keeps count. It always pays back in full." },
+
+    "pyrekeeper": { "name": "Pyrekeeper", "rarity": "legendary", "baseId": "storm_charm", "itemLevel": 11, "price": 640,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [{ "kind": "soulflare", "damagePctMaxHp": 25, "radiusWu": 100, "damageType": "fire", "cooldownMs": 4000 }],
+      "note": "What dies near it is not allowed to go quietly." },
+
+    "stormward_plate": { "name": "Stormward Plate", "rarity": "legendary", "baseId": "mithril_cuirass", "itemLevel": 14, "price": 660,
+      "modifiers": [],
+      "procs": [],
+      "mechanics": [{ "kind": "arcAura", "intervalMs": 900, "damage": 9, "radiusWu": 160, "damageType": "lightning" }],
+      "note": "The storm is inside the steel, and it is always looking for a way out." }
   }
 }

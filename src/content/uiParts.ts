@@ -152,15 +152,6 @@ export const UI_FRAMES = {
     scale: 2,
   },
   slot: { part: "da-slot", left: 5, right: 5, top: 5, bottom: 5, scale: 1.5 },
-  /** Town header night plate (gold-trim navy plate, crest inside the box). */
-  nightPlate: {
-    part: "da-plate-gold",
-    left: 6,
-    right: 6,
-    top: 10,
-    bottom: 4,
-    scale: 1.5,
-  },
   /** Town menu label plate (Gear / Talents), tucked under the gold slot. */
   labelPlate: {
     part: "da-plate",

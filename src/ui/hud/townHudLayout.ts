@@ -2,10 +2,10 @@ import type Phaser from "phaser";
 import type { SafeInsets } from "../layout/screenLayoutCore";
 
 /**
- * Town HUD layout (540-wide logical px): the gothic top bar holds the title row
- * (title, fullscreen icon, gold purse), the night plate and the status
- * lines, all inside the bar's framed box; the bottom bar holds the town level,
- * the growth bar and the Debug / Talents / Gear buttons.
+ * Town HUD layout (540-wide logical px): the gothic top bar holds the status
+ * lines, the fullscreen icon, the gold purse and the night sigil, all inside the
+ * bar's framed box; the bottom bar holds the town level, the growth bar and the
+ * Debug / Talents / Gear buttons.
  */
 
 /** Gothic top bar height; its framed box spans y 20–129 at this height. */
@@ -29,7 +29,10 @@ export const TOWN_BOTTOM_WELL_RAIL = 2;
 /** Inner padding from the top bar frame's right edge (x 515) to the purse. */
 const HEADER_RIGHT_X = 505;
 const TOWN_TITLE_Y = 44;
-const TOWN_STATUS_TOP_Y = 79;
+/** Left inset of the header's text column (the bar's inner frame edge). */
+const TOWN_STATUS_X = 34;
+/** Top of the status lines: the two-line block sits on the top row. */
+const TOWN_STATUS_TOP_Y = 24;
 
 /** Gold purse in the title row (right edge at x 505). */
 export const TOWN_PURSE = { width: 110, height: 32 } as const;
@@ -37,13 +40,34 @@ export const TOWN_PURSE = { width: 110, height: 32 } as const;
 export const TOWN_HEADER_ICON = 32;
 const HEADER_ICON_GAP = 8;
 
-/** Night plate under the title (gold-trim plate, x 34, y 70). */
-export const TOWN_NIGHT_PLATE = {
-  x: 34,
-  y: 70,
-  width: 136,
-  height: 46,
+/**
+ * Night counter centred on the bar's framed box (x 23–515): the NIGHT label over
+ * the night number on the left, a hairline rule, then the moon on the right. The
+ * label column is measured (`townNightCounterLeft`), so the pair stays centred
+ * when the pixel face replaces the fallback.
+ */
+export const TOWN_NIGHT_COUNTER = {
+  /** Centre of the bar's framed box (x 23–515). */
+  centerX: 269,
+  labelSize: 13,
+  numSize: 34,
+  moonSize: 28,
+  /** Label column to the rule, and rule to the moon. */
+  gap: 6,
+  ruleWidth: 1,
+  labelY: 63,
+  numY: 80,
+  ruleY: 78,
+  ruleH: 30,
+  moonY: 79,
 } as const;
+
+/** Left edge for a measured label width: column, rule, moon — wrapped on centre. */
+export function townNightCounterLeft(labelWidth: number): number {
+  const C = TOWN_NIGHT_COUNTER;
+  const width = labelWidth + C.gap + C.ruleWidth + C.gap + C.moonSize;
+  return Math.round(C.centerX - width / 2);
+}
 
 /** Bottom-bar menu buttons: gold slot + label plate (Talents, Gear), iron Debug cog. */
 export const TOWN_MENU_BUTTON = {
@@ -61,24 +85,29 @@ export const TOWN_MENU_BUTTON = {
   debugLeftInset: 27,
 } as const;
 
-/** Town scene title centre Y (`Town — Day`, left of the header icons and purse). */
+/** Header top row centre Y (gold purse, fullscreen icon). */
 export function townTitleY(): number {
   return TOWN_TITLE_Y;
 }
 
-/** Top of the status lines (origin 0, 0), beside the night plate. */
+/** Top of the status lines (origin 0, 0), in the header's left column. */
 export function townStatusTextTopY(): number {
   return TOWN_STATUS_TOP_Y;
 }
 
-/** Status lines start right of the night plate. */
+/** Status lines start at the header's left edge. */
 export function townStatusTextX(): number {
-  return TOWN_NIGHT_PLATE.x + TOWN_NIGHT_PLATE.width + 14;
+  return TOWN_STATUS_X;
 }
 
-/** Status word-wrap width: from the status x to the header's right padding. */
+/**
+ * Status word-wrap width: from the left column to just short of the fullscreen
+ * icon on the top row.
+ */
 export function townStatusWrapWidth(): number {
-  return HEADER_RIGHT_X - townStatusTextX();
+  return (
+    townFullscreenButtonPosition().x - TOWN_HEADER_ICON / 2 - 12 - TOWN_STATUS_X
+  );
 }
 
 /** Gold purse top-left (title row, right-aligned to the header padding). */

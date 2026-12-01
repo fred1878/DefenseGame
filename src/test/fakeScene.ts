@@ -235,8 +235,25 @@ export function fakeGameObject(
     add: (child) => {
       calls.push(["add", [child]]);
       const list = target.list as unknown[];
-      if (Array.isArray(child)) list.push(...child);
-      else list.push(child);
+      const kids = Array.isArray(child) ? child : [child];
+      for (const c of kids) {
+        if (c && typeof c === "object") {
+          (c as { parentContainer: unknown }).parentContainer = proxy;
+        }
+        list.push(c);
+      }
+      return proxy;
+    },
+    getIndex: (child) => (target.list as unknown[]).indexOf(child),
+    /** Container order is the render order: tests can check it directly. */
+    moveTo: (child, index) => {
+      calls.push(["moveTo", [child, index]]);
+      const list = target.list as unknown[];
+      const at = list.indexOf(child);
+      if (at < 0) return proxy;
+      list.splice(at, 1);
+      const to = Math.max(0, Math.min(index as number, list.length));
+      list.splice(to, 0, child);
       return proxy;
     },
   };

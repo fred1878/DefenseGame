@@ -13,13 +13,14 @@ import {
   TOWN_HEADER_ICON,
   TOWN_MENU_BUTTON,
   TOWN_BOTTOM_BAR_H,
-  TOWN_NIGHT_PLATE,
+  TOWN_NIGHT_COUNTER,
   TOWN_PURSE,
   TOWN_TOP_BAR_H,
   townFullscreenButtonPosition,
   townGearButtonPosition,
   townGrowthBarY,
   townLevelRowY,
+  townNightCounterLeft,
   townPursePosition,
   townStatusTextTopY,
   townStatusTextX,
@@ -45,12 +46,11 @@ const GOLD_TEXT = "#F2C75C";
 const PARCHMENT = "#E8DCC0";
 /** Secondary status lines (wall, build) beside the night plate. */
 const STATUS_DIM = "#B9AD95";
-const NIGHT_LABEL = "#CFE0F7";
-const NIGHT_NUMBER = "#F4F9FF";
-/** Canvas-renderer fallback for the night plate (nine-slice frames are WebGL only). */
-const NIGHT_PLATE_FILL = 0x141c2c;
-const NIGHT_PLATE_STROKE = 0xc8963e;
-const NIGHT_GAP = 10;
+/** Dim gold for the NIGHT label; the numeral takes the header's bright gold. */
+const NIGHT_LABEL = "#C9A45E";
+const NIGHT_NUMBER = "#F2C75C";
+/** Hairline divider between the text column and the moon. */
+const NIGHT_RULE = 0x6e5634;
 
 function hudText(
   scene: Phaser.Scene,
@@ -83,56 +83,61 @@ function addHudBar(
 }
 
 export type TownHud = {
-  /** Wall / build lines beside the night plate (also shows transient tap messages). */
+  /** Wall / build lines in the header's left column (also shows transient tap messages). */
   statusText: Phaser.GameObjects.Text;
-  /** Night plate, gold purse, town level / growth bar. Town level is a placeholder (config/townGrowth.ts). */
+  /** Night counter, gold purse, town level / growth bar. Town level is a placeholder (config/townGrowth.ts). */
   update: (save: SaveGame, growth: TownGrowthView) => void;
 };
 
-/** Gold-trim night plate under the title: "Night" + the night number, centred. */
-function createNightPlate(scene: Phaser.Scene): (night: number) => void {
-  const P = TOWN_NIGHT_PLATE;
-  const frame = addUiFrame(scene, "nightPlate", P.x, P.y, P.width, P.height);
-  if (frame) frame.setDepth(HUD_DEPTH + 1);
-  else {
-    scene.add
-      .rectangle(P.x, P.y + 6, P.width, P.height - 6, NIGHT_PLATE_FILL)
-      .setOrigin(0)
-      .setStrokeStyle(2, NIGHT_PLATE_STROKE)
-      .setDepth(HUD_DEPTH + 1);
-  }
-  // Text centre: the plate body sits under the 15 px crest slice, over the 6 px bottom rim.
-  // Nudge 4 px down so the label and number sit optically in the box.
-  const midY = P.y + 15 + (P.height - 21) / 2 + 4;
+/**
+ * Night counter in the bar's centre: NIGHT over the number on the left, a
+ * hairline rule, and the moon to its right. The label column is measured and the
+ * group recentred when the pixel face lands, so it cannot drift off the box.
+ */
+function createNightCounter(scene: Phaser.Scene): (night: number) => void {
+  const C = TOWN_NIGHT_COUNTER;
   const label = scene.add
-    .text(0, midY, "Night", hudText(scene, 17, NIGHT_LABEL))
-    .setOrigin(0, 0.5)
+    .text(0, C.labelY, "NIGHT", hudText(scene, C.labelSize, NIGHT_LABEL))
+    .setOrigin(0)
+    .setLetterSpacing(2)
     .setDepth(HUD_DEPTH + 2);
   const num = scene.add
-    .text(0, midY, "", hudText(scene, 24, NIGHT_NUMBER))
-    .setOrigin(0, 0.5)
+    .text(0, C.numY, "", hudText(scene, C.numSize, NIGHT_NUMBER))
+    .setOrigin(0.5, 0)
     .setDepth(HUD_DEPTH + 2);
+  const rule = scene.add
+    .rectangle(0, C.ruleY, C.ruleWidth, C.ruleH, NIGHT_RULE)
+    .setOrigin(0)
+    .setDepth(HUD_DEPTH + 1);
+  const moon = scene.add
+    .image(0, C.moonY, uiPartKey("ed-moon"))
+    .setOrigin(0)
+    .setDisplaySize(C.moonSize, C.moonSize)
+    .setDepth(HUD_DEPTH + 1);
+  /** Recentre from the label's current width, then hang the rule and moon off it. */
   const layout = (): void => {
-    const total = label.width + NIGHT_GAP + num.width;
-    const left = Math.round(P.x + (P.width - total) / 2);
+    const left = townNightCounterLeft(label.width);
     label.setX(left);
-    num.setX(left + label.width + NIGHT_GAP);
+    num.setX(left + label.width / 2);
+    rule.setX(left + label.width + C.gap);
+    moon.setX(rule.x + C.ruleWidth + C.gap);
   };
-  let shown: number | null = null;
+  layout();
+  // The pixel face lands after first paint: re-measure and re-centre once it has.
   rerenderTextsWhenFontReady(
-    '700 17px "Pixelify Sans"',
-    () => [label, num],
+    `700 ${C.labelSize}px "Pixelify Sans"`,
+    () => [label],
     layout,
   );
+  let shown: number | null = null;
   return (night: number) => {
     if (night === shown) return;
     shown = night;
     num.setText(String(night));
-    layout();
   };
 }
 
-/** Gothic top bar (title, night plate, status, gold) and bottom bar (town level + growth). */
+/** Gothic top bar (status, night counter, gold) and bottom bar (town level + growth). */
 export function createTownHeader(scene: Phaser.Scene): TownHud {
   // Camera clear instead of a full-screen rectangle: the baked town world covers the screen,
   // and every full-screen layer is costly under software-rendered WebGL.
@@ -149,16 +154,8 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
   );
 
   const titleY = townTitleY();
-  scene.add
-    .image(46, titleY, uiPartKey("ed-moon"))
-    .setDisplaySize(20, 20)
-    .setDepth(HUD_DEPTH + 1);
-  const title = scene.add
-    .text(62, titleY, "Town — Day", hudText(scene, 24, GOLD_TEXT))
-    .setOrigin(0, 0.5)
-    .setDepth(HUD_DEPTH + 1);
 
-  const setNight = createNightPlate(scene);
+  const setNight = createNightCounter(scene);
 
   const statusText = scene.add
     .text(
@@ -240,7 +237,7 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
 
   rerenderTextsWhenFontReady(
     '700 24px "Pixelify Sans"',
-    () => [title, statusText, goldText, lvText, hintText],
+    () => [statusText, goldText, lvText, hintText],
     () => hintText.setX(lvText.x + lvText.width + 10),
   );
 
