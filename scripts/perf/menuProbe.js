@@ -23,6 +23,10 @@
     texUploadImage: 0,
     texUploadCanvas: 0,
     texUploadPx: 0,
+    drawCalls: 0,
+    fbCreate: 0,
+    fbAttach: 0,
+    shaderLink: 0,
   };
   const wrap = (proto, name, key, pred) => {
     const orig = proto?.[name];
@@ -77,6 +81,22 @@
   ]) {
     wrapUpload(gl?.prototype, "texImage2D");
     wrapUpload(gl?.prototype, "texSubImage2D");
+  }
+
+  for (const gl of [
+    globalThis.WebGLRenderingContext,
+    globalThis.WebGL2RenderingContext,
+  ]) {
+    for (const name of [
+      "drawElements",
+      "drawArrays",
+      "drawElementsInstanced",
+      "drawArraysInstanced",
+    ])
+      wrap(gl?.prototype, name, "drawCalls");
+    wrap(gl?.prototype, "createFramebuffer", "fbCreate");
+    wrap(gl?.prototype, "framebufferTexture2D", "fbAttach");
+    wrap(gl?.prototype, "linkProgram", "shaderLink");
   }
 
   const snapshot = () => ({ ...counts });
