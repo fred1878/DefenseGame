@@ -46,8 +46,6 @@ export abstract class TownRosterSetupScene<
     // destroyed panel (e2e dismiss with no panel, a failure retry) rebuilds.
     this.events.on("wake", (_sys: unknown, data: LaunchData) => {
       this.launchData = data;
-      this.loading?.destroy();
-      this.loading = null;
       if (this.panel) {
         this.panel.reopen();
       } else {
