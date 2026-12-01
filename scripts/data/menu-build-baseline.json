@@ -1,0 +1,56 @@
+[
+  {
+    "menu": "bag",
+    "from": "Gear header",
+    "medianMs": 4.48,
+    "minMs": 2.78,
+    "objects": 477,
+    "texts": 199,
+    "icons": 0
+  },
+  {
+    "menu": "trader",
+    "from": "Market Stall",
+    "medianMs": 4.11,
+    "minMs": 2.27,
+    "objects": 385,
+    "texts": 199,
+    "icons": 0
+  },
+  {
+    "menu": "blacksmith",
+    "from": "Moon Brazier",
+    "medianMs": 3.84,
+    "minMs": 3.21,
+    "objects": 386,
+    "texts": 202,
+    "icons": 0
+  },
+  {
+    "menu": "wavePlanner",
+    "from": "Plague Clinic",
+    "medianMs": 2.34,
+    "minMs": 1.36,
+    "objects": 164,
+    "texts": 95,
+    "icons": 0
+  },
+  {
+    "menu": "talents",
+    "from": "Talent header",
+    "medianMs": 1.85,
+    "minMs": 1.54,
+    "objects": 122,
+    "texts": 66,
+    "icons": 18
+  },
+  {
+    "menu": "endless",
+    "from": "Haunted Well",
+    "medianMs": 1.03,
+    "minMs": 0.89,
+    "objects": 93,
+    "texts": 47,
+    "icons": 0
+  }
+]

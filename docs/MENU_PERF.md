@@ -251,3 +251,42 @@ secrets needed. Roughly 6–10 minutes per run.
 * The fixed save is early game (night 3). More unlocked enemies mean more
   roster rows, and a fuller stock / bag means more cards, so late-game saves
   are slower than these numbers.
+
+## Headless build benchmark (no browser)
+
+`npm run perf:menus:headless` (`src/ui/panels/menuBuild.perf.test.ts`, `PERF=1`)
+builds every Town menu on the fake scene and ranks construction cost, so a
+change can be judged on a box without Playwright. It runs 2 warm-ups then 7
+builds per menu and prints the median; `objects` / `texts` / `icons` are
+deterministic counters (same build and save → same numbers on any machine), so
+they are the regression signal rather than the milliseconds.
+
+| rank | menu | opens from | median | objects | texts | icons |
+|---|---|---|---|---|---|---|
+| 1 | bag | Gear header | 4.5 ms | 477 | 199 | 0 |
+| 2 | trader | Market Stall | 4.1 ms | 385 | 199 | 0 |
+| 3 | blacksmith | Moon Brazier | 3.8 ms | 386 | 202 | 0 |
+| 4 | wave planner | Plague Clinic | 2.3 ms | 164 | 95 | 0 |
+| 5 | talents | Talent header | 1.9 ms | 122 | 66 | 18 |
+| 6 | endless | Haunted Well | 1.0 ms | 93 | 47 | 0 |
+
+Compare or re-record against the committed baseline
+(`scripts/data/menu-build-baseline.json`):
+
+```bash
+MENU_BENCH_BASELINE=scripts/data/menu-build-baseline.json npm run perf:menus:headless
+MENU_BENCH_BASELINE=scripts/data/menu-build-baseline.json MENU_BENCH_WRITE=1 npm run perf:menus:headless
+MENU_BENCH_BASELINE=scripts/data/menu-build-baseline.json MENU_BENCH_GATE=1 npm run perf:menus:headless
+```
+
+The first prints Δ columns, the second rewrites the baseline, the third fails on
+more than 10 % growth in any counter.
+
+**What it does not see.** It times JS panel construction only: `fakeScene`
+creates no canvases, so Phaser `Text` shaping, texture upload and render — most
+of the tap→frame time above — are absent. Its text counts therefore run far
+below the audit's "new Text objects" (Endless 47 vs 135), and its ranking is
+object-heavy-first (bag, trader, blacksmith), not the audit's cold-open order
+(Trader 557 ms, Wave Planner 305, Blacksmith 283, Endless 269), which is
+dominated by text and upload work. Use it to compare two builds under the same
+harness; use `npm run perf:menus` for anything a player would feel.
