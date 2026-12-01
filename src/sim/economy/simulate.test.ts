@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { SaveGame } from "../../core/save/saveTypes";
-import { talentBonus } from "../../talents/talentLogic";
-import { DEFAULT_POWER_MODEL, playerPower } from "./power";
+import { emptyAbilities, talentBonus } from "../../talents/talentLogic";
+import { createEmptyGear } from "../../gear/saveGear";
+import { DEFAULT_POWER_MODEL, nightPressure, playerPower } from "./power";
 import {
   defaultSimOptions,
   emptyRarityCounts,
@@ -9,6 +10,7 @@ import {
   profileBarSlots,
   simulateMany,
   simulateRun,
+  PROFILES,
   STRATEGY_IDS,
   streamSeed,
   type SimOptions,
@@ -408,6 +410,37 @@ describe("simulate", { timeout: 60_000 }, () => {
       avg(tank.map((p) => p.spellPowerPct)),
     );
   }, 30_000);
+
+  it("scores Survivor's flat mitigation, not only effective HP", () => {
+    // Grit is flat reduction: it leaves `ehp` untouched, so scoring the
+    // Survivor profile on ehp alone made every mitigation node a tie.
+    const night = data.nights[9]!;
+    const plain = playerPower(data.catalog, createEmptyGear());
+    const gritty = playerPower(
+      data.catalog,
+      createEmptyGear(),
+      DEFAULT_POWER_MODEL,
+      undefined,
+      {
+        ...emptyAbilities(),
+        gritStacks: { perStack: 2, maxStacks: 4, holdMs: 6000 },
+      },
+    );
+    expect(gritty.ehp).toBeCloseTo(plain.ehp, 6);
+    expect(gritty.flatDamageReduction).toBeGreaterThan(
+      plain.flatDamageReduction,
+    );
+    const focus = PROFILES.survivor.focus!;
+    const plainPressure = nightPressure(plain, night, 100);
+    const gritPressure = nightPressure(gritty, night, 100);
+    expect(focus(gritty, gritPressure)).toBeCloseTo(
+      gritPressure.defenceRatio,
+      10,
+    );
+    expect(focus(gritty, gritPressure)).toBeGreaterThan(
+      focus(plain, plainPressure),
+    );
+  });
 
   it("buys no shop levels when buildings.json has none", () => {
     const raw = defaultRawData();
