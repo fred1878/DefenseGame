@@ -123,6 +123,11 @@ jobs:
       - run: npm run test:coverage
         env:
           SCENE_SNAPSHOT_DIR: scene-snapshots
+      - name: Coverage summary (job summary)
+        if: always()
+        run: node scripts/coverage-job-summary.mjs
+      - name: Coverage ratchet (new src/ modules must have tests)
+        run: npm run check:coverage
       - name: Upload scene snapshots (real Phaser canvas renders)
         if: always()
         uses: actions/upload-artifact@v5

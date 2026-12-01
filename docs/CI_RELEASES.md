@@ -39,7 +39,7 @@ Tagged releases (`v*.*.*`) also deploy the same way and add an optional zip on t
 `python scripts/build-town-iso-assets.py --check`, which fails when the committed lit atlas differs
 from a fresh `--add` build (see [TOWN_ART.md](./TOWN_ART.md)).
 
-CI uploads Actions artifacts: **`vitest-coverage`** (from `verify`), **`economy-sim`** (only from a hand-dispatched `sim.yml` run, retained 14 days), **`dist-e2e`** (when e2e will run, retained 1 day), and **`playwright-report`** (on e2e failure, retained 7 days). Hosting is **Pages**.
+The `verify` job also writes the coverage table — the four gated metrics, their floors and any breach — into the run's **job summary** (`scripts/coverage-job-summary.mjs`), so a red `test:coverage` is diagnosable without opening the job log. CI uploads Actions artifacts: **`vitest-coverage`** (from `verify`), **`economy-sim`** (only from a hand-dispatched `sim.yml` run, retained 14 days), **`dist-e2e`** (when e2e will run, retained 1 day), and **`playwright-report`** (on e2e failure, retained 7 days). Hosting is **Pages**.
 
 **The economy sim is not a CI gate.** Nothing runs it on push or on a schedule, and `npm run verify` never touches it. When a sim run is explicitly requested, either run it locally or dispatch **`sim.yml`** (Actions → *Simulation sweeps* → *Run workflow*, mode `economy`) and download the `economy-sim` artifact — the workflow exists because a full sweep can exhaust an agent container (see [ECONOMY_SIM.md](./ECONOMY_SIM.md)).
 

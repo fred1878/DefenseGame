@@ -471,3 +471,122 @@ describe("normalizeStatModifier / normalizeOnHitProc", () => {
     expect(() => parseHexColor(12, "c")).toThrow(ConfigLoadError);
   });
 });
+
+describe("normalizeItems defaulting and cross-checks", () => {
+  it("defaults a subtype's slot, tags and implicit when the author omits them", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.subtypes = { leather: { label: "Leather", family: "armour" } };
+      }),
+    );
+    expect(typeof c.subtypes.leather.slot).toBe("string");
+    expect(c.subtypes.leather.tags).toEqual([]);
+    expect(c.subtypes.leather.implicit).toBeUndefined();
+  });
+
+  it("reads a subtype's explicit tags and implicit range", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.subtypes = {
+          leather: {
+            label: "Leather",
+            family: "armour",
+            tags: ["hide"],
+            implicit: { stat: "armour", min: 1, max: 3 },
+          },
+        };
+      }),
+    );
+    expect(c.subtypes.leather.tags).toEqual(["hide"]);
+    expect(c.subtypes.leather.implicit).toEqual({
+      stat: "armour",
+      min: 1,
+      max: 3,
+    });
+  });
+
+  it.each([
+    [
+      "an inverted implicit range",
+      (raw: LooseJson) => {
+        raw.subtypes = {
+          leather: {
+            label: "Leather",
+            family: "armour",
+            implicit: { stat: "armour", min: 5, max: 1 },
+          },
+        };
+      },
+    ],
+    [
+      "a jewellery base that declares a subtype",
+      (raw: LooseJson) => {
+        raw.bases.band.subtype = "leather";
+      },
+    ],
+    [
+      "an affix whose requires.subtypes is empty",
+      (raw: LooseJson) => {
+        raw.affixes.tough.requires = { subtypes: [] };
+      },
+    ],
+    [
+      "a trait chance above 100%",
+      (raw: LooseJson) => {
+        raw.generation.traitChanceByRarity = { rare: 101 };
+      },
+    ],
+    [
+      "a unique naming an unknown set",
+      (raw: LooseJson) => {
+        raw.uniques.spark_band.setId = "nope";
+      },
+    ],
+    [
+      "a set listing a unique that does not exist",
+      (raw: LooseJson) => {
+        raw.sets = {
+          sparks: { name: "Sparks", members: ["nobody"], bonuses: [] },
+        };
+      },
+    ],
+    [
+      "a set member that does not carry its setId",
+      (raw: LooseJson) => {
+        raw.sets = {
+          sparks: { name: "Sparks", members: ["spark_band"], bonuses: [] },
+        };
+      },
+    ],
+    [
+      "a set bonus whose pieces is not a positive integer",
+      (raw: LooseJson) => {
+        raw.uniques.spark_band.setId = "sparks";
+        raw.sets = {
+          sparks: {
+            name: "Sparks",
+            members: ["spark_band"],
+            bonuses: [{ pieces: 0 }],
+          },
+        };
+      },
+    ],
+  ])("rejects %s", (_name, patch) => {
+    expect(() => normalizeItems(withPatch(patch))).toThrow(ConfigLoadError);
+  });
+
+  it("reads killHeal and killRefund mechanics from a unique", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.uniques.spark_band.mechanics = [
+          { kind: "killHeal", healPct: 2 },
+          { kind: "killRefund", ms: 400 },
+        ];
+      }),
+    );
+    expect(c.uniques.spark_band.mechanics).toEqual([
+      { kind: "killHeal", healPct: 2 },
+      { kind: "killRefund", ms: 400 },
+    ]);
+  });
+});

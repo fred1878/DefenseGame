@@ -1,5 +1,5 @@
 ---
-description: "INSTALL: run `npm run setup -- --with-tsc-biome` and nothing else. Never npm ci / npm install."
+description: "INSTALL: run `npm run setup -- --with-tsc-biome` (add `--with-coverage` for CI's coverage gate) and nothing else. Never npm ci / npm install."
 alwaysApply: true
 ---
 
@@ -10,6 +10,8 @@ npm run setup -- --with-tsc-biome
 ```
 
 (Same thing: `npm run setup:tsc-biome`.) It installs Vite, Vitest, jsdom, TypeScript and Biome at the locked versions (~230 MB) plus the vendored Phaser bundle. It is safe to re-run.
+
+Add `--with-coverage` (`npm run setup -- --with-tsc-biome --with-coverage`, ~250 MB) to install `@vitest/coverage-v8` too, so CI's gate `npm run test:coverage` runs locally. Extras are additive: a re-run keeps whichever extras the tree already has, so passing one flag never prunes the other.
 
 ## Never run
 
@@ -28,6 +30,7 @@ npm run perf         # perf tests
 npm run build:app    # Vite bundle (no tsc)
 npx tsc -b --noEmit  # missing Phaser typings on the lean tree are expected
 npx biome check --error-on-warnings <files>
+npm run test:coverage # CI's gate; needs --with-coverage above
 ```
 
-Playwright, knip, coverage and `build:phaser` need the full toolchain (~700 MB). Agents and small VMs do not install it. On a big machine only: `DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`. GitHub Actions runs `npm ci --include=dev`.
+CI's `verify` job gates on `npm run test:coverage` (thresholds in `vitest.config.ts`), not `npm test`. Playwright, knip and `build:phaser` need the full toolchain (~700 MB). Agents and small VMs do not install it. On a big machine only: `DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`. GitHub Actions runs `npm ci --include=dev`.
