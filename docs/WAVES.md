@@ -6,10 +6,10 @@ Counts below are per-night totals (grunt groups summed). Nights **1–2** are a 
 
 | Night | rewardGold | Summary |
 |------:|-----------:|---------|
-| 1 | 25 | Intro: 4× grunt |
-| 2 | 32 | 4× grunt, 3× skirmisher |
-| 3 | 40 | 5× grunt, 6× skirmisher; ward; sentry + arrow-rain archers |
-| 4 | 55 | 6× grunt, 8× skirmisher; bruiser, siege, sentry, archer |
+| 1 | 25 | Intro, 4 bodies: 4× grunt |
+| 2 | 32 | 7 bodies: 4× grunt, 3× skirmisher |
+| 3 | 40 | 17 bodies: 5× grunt, 6× skirmisher; ward; sentry + arrow-rain archers |
+| 4 | 55 | 19 bodies: 6× grunt, 8× skirmisher; bruiser, siege, sentry, archer |
 | 5 | 70 | 26 tier-2 bodies: 8× grunt, 8× skirmisher; sapper×2, siege, charger×2; archer×3, javelineer, reaver |
 | 6 | 85 | 21 tier-2 bodies: 10× grunt, 2 bruisers; sapper×3, siege, charger, lobber×2; archer×2 |
 | 7 | 100 | 17 tier-2 bodies: 7× grunt, 2 bruisers; all five specialists; archer, javelineer |

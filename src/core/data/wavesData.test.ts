@@ -58,6 +58,49 @@ const bodiesIn = (night: number): number =>
     0,
   );
 
+const wavesDoc = readFileSync(
+  path.join(process.cwd(), "docs/WAVES.md"),
+  "utf8",
+);
+
+/**
+ * Rows of the `| Night | rewardGold | Summary |` table in `docs/WAVES.md`.
+ * The summary is prose, but it states the night's body total ("26 tier-2
+ * bodies", "63 enemies"), and that number is the doc's claim about the data —
+ * the one that goes stale when a composition edit lands without it.
+ */
+const docRows = (() => {
+  const rows = new Map<number, { rewardGold: number; summary: string }>();
+  for (const line of wavesDoc.split("\n")) {
+    const cells = line.split("|").map((cell) => cell.trim());
+    if (cells.length !== 5) continue;
+    const night = Number(cells[1]);
+    const rewardGold = Number(cells[2]);
+    if (!Number.isInteger(night) || !Number.isInteger(rewardGold)) continue;
+    rows.set(night, { rewardGold, summary: cells[3] ?? "" });
+  }
+  return rows;
+})();
+
+/**
+ * Rows whose stated total does not match the shipped groups, so the parity test
+ * below cannot hold them yet: WAVES.md reads 63 / 69 / 74 / 83 / 85 / 97 / 100 /
+ * 113 enemies for nights 13–20 where `waves.json` fields 77 / 83 / 98 / 110 /
+ * 114 / 147 / 174 / 223. Those rows date from before the late-campaign retune.
+ * Reconcile the doc, then delete the night from this set — the "still stale"
+ * test below fails on purpose the moment a listed night starts matching.
+ */
+const UNRECONCILED_DOC_TOTALS = new Set([13, 14, 15, 16, 17, 18, 19, 20]);
+
+/** "26 tier-2 bodies" or "63 enemies" → 26, 63; anything else → undefined. */
+const documentedBodies = (summary: string): number | undefined => {
+  const match =
+    /(\d+)\s+(?:tier-\d+\s+)?bodies\b/.exec(summary) ??
+    /(\d+)\s+enemies\b/.exec(summary);
+  const digits = match?.[1];
+  return digits === undefined ? undefined : Number(digits);
+};
+
 describe("waves.json", () => {
   it("authors every night from 1 to the last one, without gaps", () => {
     const last = nightNumbers[nightNumbers.length - 1] ?? 0;
@@ -142,6 +185,50 @@ describe("waves.json", () => {
       expect(bodies, `night ${night} body total`).toBeLessThanOrEqual(
         SANE.bodiesPerNight.max,
       );
+    }
+  });
+});
+
+describe("docs/WAVES.md", () => {
+  it("has one row per authored night", () => {
+    expect([...docRows.keys()].sort((a, b) => a - b)).toEqual(nightNumbers);
+  });
+
+  it("states a body total in every night's summary", () => {
+    for (const night of nightNumbers) {
+      const summary = docRows.get(night)?.summary ?? "";
+      expect(
+        documentedBodies(summary),
+        `night ${night} summary must state "<N> bodies:" or "<N> enemies," — read "${summary}"`,
+      ).toBeDefined();
+    }
+  });
+
+  it("matches every documented body total to waves.json", () => {
+    for (const night of nightNumbers) {
+      if (UNRECONCILED_DOC_TOTALS.has(night)) continue;
+      expect(
+        documentedBodies(docRows.get(night)?.summary ?? ""),
+        `night ${night} documented body total`,
+      ).toBe(bodiesIn(night));
+    }
+  });
+
+  it("keeps the unreconciled rows honest until someone fixes them", () => {
+    for (const night of UNRECONCILED_DOC_TOTALS) {
+      expect(
+        documentedBodies(docRows.get(night)?.summary ?? ""),
+        `night ${night} now matches the doc — delete it from UNRECONCILED_DOC_TOTALS`,
+      ).not.toBe(bodiesIn(night));
+    }
+  });
+
+  it("matches every documented reward to waves.json", () => {
+    for (const night of nightNumbers) {
+      expect(
+        docRows.get(night)?.rewardGold,
+        `night ${night} documented rewardGold`,
+      ).toBe(waves[String(night)]?.rewardGold);
     }
   });
 });
