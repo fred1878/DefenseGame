@@ -1,3 +1,4 @@
+import { damageTypeLabel } from "../combat/rules/damageTypes";
 import { basePlayerTuning } from "../config/player";
 import type { PlayerTuning } from "../config/player";
 import { spellById } from "../content/spells";
@@ -58,6 +59,15 @@ export const FLAT_STAT_LABELS: Record<
   knockbackPct: { label: "Knockback", pct: true },
   projectileSpeedPct: { label: "Projectile speed", pct: true },
   armourPct: { label: "Armour", pct: true },
+  spellVampPct: { label: "Spell vamp", pct: true },
+  allyArmour: { label: "Ally armour", pct: false },
+  allyArmourPct: { label: "Ally armour", pct: true },
+  allyMaxHpPct: { label: "Ally max HP", pct: true },
+  allyFlatReduction: { label: "Ally damage reduction", pct: false },
+  allyLifeStealPct: { label: "Ally lifesteal", pct: true },
+  allyDamagePct: { label: "Ally damage", pct: true },
+  allyAttackSpeedPct: { label: "Ally attack speed", pct: true },
+  allyFrostRiderPct: { label: "Ally frost damage", pct: true },
 };
 
 /** Stats where a positive roll is a good thing but reads as a smaller number. */
@@ -117,6 +127,9 @@ export function modifierLabel(m: StatModifier): string {
   if (m.stat === "elementDamagePct") {
     return `${signed(m.value)}% ${capitalize(m.element)} damage`;
   }
+  if (m.stat === "classDamagePct") {
+    return `${signed(m.value)}% ${capitalize(m.class)} damage`;
+  }
   if (m.stat === "spellDamagePct") {
     return `${signed(m.value)}% ${spellLabel(m.spell)} damage`;
   }
@@ -140,7 +153,8 @@ export function procLabelParts(p: OnHitProc): {
   after: string;
 } {
   if (p.kind === "dot") {
-    const verb = p.flavor === "fire" ? "Burn" : `${capitalize(p.flavor)} DoT`;
+    const verb =
+      p.damageType === "fire" ? "Burn" : `${damageTypeLabel(p.damageType)} DoT`;
     return {
       before: `${p.chancePct}% on hit: ${verb} `,
       value: `${round2(p.dps)}`,
@@ -176,7 +190,8 @@ export function procCardParts(p: OnHitProc): {
   after: string;
 } {
   if (p.kind === "dot") {
-    const verb = p.flavor === "fire" ? "Burn" : `${capitalize(p.flavor)} DoT`;
+    const verb =
+      p.damageType === "fire" ? "Burn" : `${damageTypeLabel(p.damageType)} DoT`;
     return { before: `${verb} `, value: `${round2(p.dps)}`, after: "/s" };
   }
   if (p.kind === "slow") {
@@ -401,6 +416,7 @@ const MEASURES: Measure[] = [
   { label: "Max HP", value: (_s, t) => t.maxHp },
   { label: "Armour", value: (s) => s.flat.armour },
   { label: "Attack speed", value: (s) => s.flat.attackSpeedPct, pct: true },
+  { label: "Physical damage", value: (s) => s.flat.damagePct, pct: true },
   { label: "Crit chance", value: (_s, t) => t.critChancePct, pct: true },
   { label: "Crit damage", value: (_s, t) => t.critDamagePct, pct: true },
   { label: "Move speed", value: (s) => s.flat.moveSpeedPct, pct: true },
@@ -460,6 +476,11 @@ export function diffGear(
     ...keyedDiffs(
       sb.elementDamagePct,
       sa.elementDamagePct,
+      (k) => `${capitalize(k)} damage`,
+    ),
+    ...keyedDiffs(
+      sb.classDamagePct,
+      sa.classDamagePct,
       (k) => `${capitalize(k)} damage`,
     ),
     ...keyedDiffs(

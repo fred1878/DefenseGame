@@ -25,21 +25,33 @@ import { frameTouchButton } from "../layout/uiFrame";
  * these panels, in a row above the title.
  */
 export class LayoutPicker {
-  private readonly button: TouchButtonHandle | null;
-  private readonly editButton: TouchButtonHandle | null;
+  private button: TouchButtonHandle | null = null;
+  private editButton: TouchButtonHandle | null = null;
 
   constructor(
     private readonly scene: Phaser.Scene,
-    root: Phaser.GameObjects.Container,
+    private readonly root: Phaser.GameObjects.Container,
     private readonly e2eId: string,
-    onEdit?: () => void,
+    private readonly onEdit?: () => void,
   ) {
-    const save = peekSave(scene.registry);
-    if (!save || yardLevel(save) < 1) {
-      this.button = null;
-      this.editButton = null;
+    this.refresh();
+  }
+
+  /**
+   * Build the picker (once the Yard exists) or update its label from the live
+   * save. A kept-alive roster panel outlives the save it was built on, so a
+   * reopen can add the picker after the player has built the Yard.
+   */
+  refresh(): void {
+    const save = peekSave(this.scene.registry);
+    if (!save) return;
+    if (this.button) {
+      this.button.setLabel(
+        layoutPickLabel(save, readLayoutPick(this.scene.registry, save)),
+      );
       return;
     }
+    if (yardLevel(save) < 1) return;
     const h = scaleUiY(32);
     const gap = scaleUiX(8);
     const pickW = scaleUiX(210);
@@ -54,28 +66,34 @@ export class LayoutPicker {
       strokeColor: PALETTE.zinc400,
     };
     this.button = createTouchButton(
-      scene,
+      this.scene,
       left + pickW / 2,
       y,
-      layoutPickLabel(save, readLayoutPick(scene.registry, save)),
+      layoutPickLabel(save, readLayoutPick(this.scene.registry, save)),
       () => this.cycle(),
       { ...style, width: pickW },
     );
-    frameTouchButton(scene, this.button.container, "btnDark", pickW, h);
-    root.add(this.button.container);
-    this.editButton = onEdit
+    frameTouchButton(this.scene, this.button.container, "btnDark", pickW, h);
+    this.root.add(this.button.container);
+    this.editButton = this.onEdit
       ? createTouchButton(
-          scene,
+          this.scene,
           left + pickW + gap + editW / 2,
           y,
           "Edit",
-          onEdit,
+          this.onEdit,
           { ...style, width: editW },
         )
       : null;
     if (this.editButton) {
-      frameTouchButton(scene, this.editButton.container, "btnDark", editW, h);
-      root.add(this.editButton.container);
+      frameTouchButton(
+        this.scene,
+        this.editButton.container,
+        "btnDark",
+        editW,
+        h,
+      );
+      this.root.add(this.editButton.container);
     }
   }
 
@@ -93,10 +111,5 @@ export class LayoutPicker {
   e2eTapTargets(out: E2eTapTargets): void {
     addButtonTapTarget(out, this.e2eId, this.button?.container);
     addButtonTapTarget(out, `${this.e2eId}-edit`, this.editButton?.container);
-  }
-
-  /** Whether the picker is shown (the Yard exists). */
-  get visible(): boolean {
-    return this.button !== null;
   }
 }

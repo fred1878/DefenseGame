@@ -16,7 +16,11 @@ import {
 } from "../core/enemyTuning";
 import { gearNoteEnemyKilled } from "../gear/gearRuntime";
 import { noteTalentEnemyKilled } from "../combat/rules/talentHooks";
-import type { Damageable } from "../combat/rules/DamageSystem";
+import type {
+  DamageHit,
+  Damageable,
+  DamageType,
+} from "../combat/rules/DamageSystem";
 import { createEnemyCombat, type EnemyCombatState } from "./EnemyCombat";
 import {
   createArrowRainCombatState,
@@ -83,6 +87,8 @@ export type EnemyInstance = {
   behavior: EnemyBehaviorId;
   speedWu: number;
   damage: number;
+  /** Authored kit damage type (`enemies.json`); every hit this body deals uses it. */
+  damageType: DamageType;
   weight: number;
   textureKey: string;
   cardinalFacing: PlayerCardinal;
@@ -196,6 +202,7 @@ export function reconfigureEnemyInstance(
   enemy.behavior = def.behavior;
   enemy.speedWu = def.speedWu;
   enemy.damage = def.damage;
+  enemy.damageType = def.damageType;
   enemy.weight = def.weight;
   enemy.textureKey = def.textureKey;
   enemy.cardinalFacing = "s";
@@ -213,15 +220,7 @@ export function reconfigureEnemyInstance(
   enemy.damageable.hp = def.hp;
   enemy.damageable.maxHp = def.hp;
   enemy.damageable.alive = true;
-  enemy.damageable.onDeath = () => {
-    if (enemy.combatTuning.melee?.fxRecycleOnDeath) {
-      stopEnemyMeleeFx(enemy.combat);
-    }
-    recycleEnemyNameplateAfterDeath(enemy.nameplate, scene, () => {});
-    gearNoteEnemyKilled(scene.time?.now ?? 0);
-    noteTalentEnemyKilled(scene.time?.now ?? 0);
-    onDeath();
-  };
+  enemy.damageable.onDeath = bindEnemyDeath(enemy, scene, onDeath);
 
   const sprite = enemy.sprite;
   sprite.setTexture(texKey);
@@ -285,13 +284,6 @@ export function spawnEnemy(
     maxHp: def.hp,
     alive: true,
     team: "enemy",
-    onDeath: () => {
-      if (enemy.combatTuning.melee?.fxRecycleOnDeath) {
-        stopEnemyMeleeFx(enemy.combat);
-      }
-      recycleEnemyNameplateAfterDeath(nameplate, scene, () => {});
-      onDeath();
-    },
   };
   const combatTuning = resolveEnemyCombat(def.behavior, def.combat, defId);
   const nameplate = createEnemyNameplate(scene, x, y, def.displayName, side);
@@ -303,6 +295,7 @@ export function spawnEnemy(
     behavior: def.behavior,
     speedWu: def.speedWu,
     damage: def.damage,
+    damageType: def.damageType,
     weight: def.weight,
     textureKey: def.textureKey,
     cardinalFacing: "s",
@@ -319,7 +312,32 @@ export function spawnEnemy(
     behaviorExtra: defaultBehaviorExtra(combatTuning),
   };
   bindEnemyBehaviorSubstate(enemy, def.behavior);
+  damageable.onDeath = bindEnemyDeath(enemy, scene, onDeath);
   return enemy;
+}
+
+/**
+ * The death hook both spawn paths share. Only the player's own damage banks
+ * kill-triggered gear and talents: a risen ally credits its own revive charge
+ * (`noteAllyKillingBlow`), and a structure's or the world's kill credits
+ * nothing.
+ */
+function bindEnemyDeath(
+  enemy: EnemyInstance,
+  scene: Phaser.Scene,
+  onDeath: () => void,
+): (hit: DamageHit) => void {
+  return (hit) => {
+    if (enemy.combatTuning.melee?.fxRecycleOnDeath) {
+      stopEnemyMeleeFx(enemy.combat);
+    }
+    recycleEnemyNameplateAfterDeath(enemy.nameplate, scene, () => {});
+    if (hit.origin === "player") {
+      gearNoteEnemyKilled(scene.time?.now ?? 0);
+      noteTalentEnemyKilled(scene.time?.now ?? 0);
+    }
+    onDeath();
+  };
 }
 
 export function updateEnemySpriteFacing(enemy: EnemyInstance): void {

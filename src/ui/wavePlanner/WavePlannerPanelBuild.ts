@@ -5,10 +5,7 @@ import { GAME } from "../../config";
 import type { DataStore } from "../../core/data/DataStore";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { INPUT_MODALITY } from "../../input/inputModality";
-import {
-  openModalPanel,
-  type ModalInputLease,
-} from "../../input/modalBackdrop";
+import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
 import {
   WAVE_PLANNER_COUNT_MIN,
   WAVE_PLANNER_DEFAULT_AT_MS,
@@ -69,7 +66,7 @@ export type WavePlannerPanelBuildHandlers = {
 
 export type WavePlannerPanelUi = {
   root: Phaser.GameObjects.Container;
-  modalLease: ModalInputLease;
+  modal: ModalPanel;
   listContent: Phaser.GameObjects.Container;
   rows: PlannerRow[];
   layout: WavePlannerListLayout;
@@ -431,7 +428,6 @@ export function buildWavePlannerPanelUi(
     token: INPUT_MODALITY.townWavePlanner,
   });
   const root = modal.root;
-  const modalLease = modal.lease;
 
   // Gothic header card, the same kit as the Trader / Inventory panels.
   addRosterPanelCard(scene, root, scaleUiY(46), scaleUiY(60));
@@ -666,7 +662,7 @@ export function buildWavePlannerPanelUi(
 
   return {
     root,
-    modalLease,
+    modal,
     listContent,
     rows,
     layout,

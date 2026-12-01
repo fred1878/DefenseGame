@@ -1,7 +1,7 @@
-import type { DamageFlavor } from "../combat/rules/DamageSystem";
+import type { PresentationFamily } from "../combat/rules/damageTypes";
 import type {
   HitFlashConfig,
-  HitFlashFlavorEntry,
+  HitFlashFamilyEntry,
 } from "../core/data/normalizeHitFlash";
 import { setTuning, tuning } from "../tuning/gameTuning";
 
@@ -9,7 +9,7 @@ import { setTuning, tuning } from "../tuning/gameTuning";
 export function applyHitFlashConfig(config: HitFlashConfig): void {
   setTuning("hitFlash", {
     durationMs: config.durationMs,
-    flavors: { ...config.flavors },
+    families: { ...config.families },
   });
 }
 
@@ -17,10 +17,13 @@ export function hitFlashDurationMs(): number {
   return tuning("hitFlash").durationMs;
 }
 
-export function hitFlashFlavorEntry(flavor: DamageFlavor): HitFlashFlavorEntry {
-  return tuning("hitFlash").flavors[flavor];
+/** Entry for one presentation family (`impact` reads `physical`). */
+export function hitFlashFamilyEntry(
+  family: PresentationFamily,
+): HitFlashFamilyEntry {
+  return tuning("hitFlash").families[family];
 }
 
-export function hitFlashTintFor(flavor: DamageFlavor): number {
-  return tuning("hitFlash").flavors[flavor].tint;
+export function hitFlashTintFor(family: PresentationFamily): number {
+  return hitFlashFamilyEntry(family).tint;
 }

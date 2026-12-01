@@ -102,14 +102,14 @@ describe("spellNeedsGroundAoeTelegraph", () => {
 });
 
 describe("spellGroundAoePalette and telegraph eligibility", () => {
-  it("picks ice, fire, and default palettes by id or flavor", () => {
+  it("picks ice, fire, and default palettes by id or type", () => {
     expect(spellGroundAoePalette(def({ id: "blizzard" }))).toEqual({
       fill: 0x7dd3fc,
       stroke: 0x38bdf8,
       inner: 0xe0f2fe,
     });
     expect(
-      spellGroundAoePalette(def({ id: "meteor", damageFlavor: "physical" })),
+      spellGroundAoePalette(def({ id: "meteor", damageType: "impact" })),
     ).toEqual({
       fill: 0xff5533,
       stroke: 0xffcc66,
@@ -121,7 +121,7 @@ describe("spellGroundAoePalette and telegraph eligibility", () => {
       inner: 0xffffff,
     });
     expect(
-      spellGroundAoePalette(def({ id: "fire_bolt", damageFlavor: "fire" })),
+      spellGroundAoePalette(def({ id: "fire_bolt", damageType: "fire" })),
     ).toEqual({
       fill: 0xff5533,
       stroke: 0xffcc66,

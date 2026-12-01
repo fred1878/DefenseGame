@@ -171,6 +171,30 @@ describe("EndlessModePanel", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it("Close keeps the panel built, and reopening refreshes it in place", () => {
+    const { panel, ui, onDismiss, tapButton, row } = open();
+    tapButton(ui.closeBtn.container);
+    expect(panel.isOpen).toBe(false);
+    expect(ui.root.destroyed).toBe(false);
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    // A parked panel reports no tap targets, so Town cannot tap a stale id.
+    expect(panel.e2eTapTargets()).toEqual({});
+    panel.reopen();
+    expect(panel.isOpen).toBe(true);
+    expect(ui.root.destroyed).toBe(false);
+    expect(ui.root.last("setVisible")).toEqual([true]);
+    // Reopening repaints the kept labels on the kept selection.
+    expect(row("archer").check.last("setText")).toEqual(["☑"]);
+    expect(ui.challengeRatingText.last("setText")).toEqual([
+      "Challenge rating: 2",
+    ]);
+    panel.reopen(); // already open: no-op
+    panel.destroy();
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+    panel.destroy(); // already torn down
+    expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
   it("e2eStartWithEnemy starts with only that enemy at the default cap", () => {
     const { panel, onStart } = open();
     panel.e2eStartWithEnemy("ward", true);

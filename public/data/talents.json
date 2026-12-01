@@ -909,6 +909,10 @@
               {
                 "stat": "spellPowerPct",
                 "value": 4
+              },
+              {
+                "stat": "allyLifeStealPct",
+                "value": 5
               }
             ]
           },
@@ -926,6 +930,10 @@
               {
                 "stat": "armour",
                 "value": 5
+              },
+              {
+                "stat": "allyArmourPct",
+                "value": 20
               }
             ]
           },
@@ -939,10 +947,34 @@
           "maxRank": 1,
           "description": "The first voice is the hardest.",
           "perRank": {
+            "modifiers": [],
+            "abilities": [
+              {
+                "kind": "summonMaxHp",
+                "hp": 6
+              }
+            ]
+          },
+          "requires": []
+        },
+        {
+          "id": "grave_gift",
+          "name": "Grave Gift",
+          "icon": "gift-of-knowledge",
+          "station": 1,
+          "maxRank": 1,
+          "description": "A hand pushes up through the soil.",
+          "perRank": {
             "modifiers": [
               {
                 "stat": "maxHp",
-                "value": 6
+                "value": 4
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "risenZombie",
+                "count": 1
               }
             ]
           },
@@ -959,8 +991,16 @@
             "modifiers": [
               {
                 "stat": "elementDamagePct",
-                "value": 8,
-                "element": "frost"
+                "element": "frost",
+                "value": 10
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "allyOnHitSlow",
+                "slowPct": 40,
+                "ms": 2000,
+                "windowMs": 5000
               }
             ]
           },
@@ -976,8 +1016,8 @@
           "perRank": {
             "modifiers": [
               {
-                "stat": "lifestealPct",
-                "value": 2
+                "stat": "spellVampPct",
+                "value": 3
               }
             ]
           },
@@ -995,23 +1035,28 @@
               {
                 "stat": "flatDamageReduction",
                 "value": 2
+              },
+              {
+                "stat": "allyFlatReduction",
+                "value": 0.5
               }
             ]
           },
           "requires": []
         },
         {
-          "id": "grave_gift",
-          "name": "Grave Gift",
-          "icon": "gift-of-knowledge",
+          "id": "spirit_caller",
+          "name": "Spirit Caller",
+          "icon": "spark-spirit",
           "station": 2,
           "maxRank": 1,
-          "description": "A little more of you to spend.",
+          "description": "Something answers that is not a body.",
           "perRank": {
-            "modifiers": [
+            "modifiers": [],
+            "abilities": [
               {
-                "stat": "maxHp",
-                "value": 4
+                "kind": "risenWraith",
+                "count": 1
               }
             ]
           },
@@ -1029,6 +1074,14 @@
               {
                 "stat": "cooldownPct",
                 "value": 5
+              },
+              {
+                "stat": "allyAttackSpeedPct",
+                "value": 10
+              },
+              {
+                "stat": "allyLifeStealPct",
+                "value": 5
               }
             ]
           },
@@ -1041,12 +1094,14 @@
           "icon": "candles",
           "station": 3,
           "maxRank": 1,
-          "description": "The fast song drinks deeper.",
+          "description": "Every blow the choir lands feeds you.",
           "perRank": {
-            "modifiers": [
+            "modifiers": [],
+            "abilities": [
               {
-                "stat": "lifestealPct",
-                "value": 4
+                "kind": "spellVampOnAllyHit",
+                "pct": 5,
+                "ms": 2000
               }
             ]
           },
@@ -1061,14 +1116,49 @@
           "maxRank": 2,
           "description": "Keep time and the choir keeps up.",
           "perRank": {
-            "modifiers": [
+            "modifiers": [],
+            "abilities": [
               {
-                "stat": "attackSpeedPct",
-                "value": 4
+                "kind": "chorusSpeed",
+                "pctPerAlly": 4
               }
             ]
           },
           "requires": []
+        },
+        {
+          "id": "gravecall",
+          "name": "Gravecall",
+          "icon": "raise-skeleton",
+          "station": 3,
+          "maxRank": 1,
+          "description": "The ground answers when you call.",
+          "perRank": {
+            "modifiers": [
+              {
+                "stat": "armour",
+                "value": 6
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "risenZombie",
+                "count": 1
+              },
+              {
+                "kind": "zombieRevive",
+                "kills": 50,
+                "allyKillsCount": 2,
+                "reductionPerRank": 0
+              }
+            ]
+          },
+          "requires": [
+            {
+              "node": "ossuary",
+              "minRank": 2
+            }
+          ]
         },
         {
           "id": "necrotic_bloom",
@@ -1081,36 +1171,20 @@
             "modifiers": [
               {
                 "stat": "elementDamagePct",
-                "value": 8,
-                "element": "frost"
+                "element": "frost",
+                "value": 8
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "frostShadowRider",
+                "pct": 50
               }
             ]
           },
           "requires": [
             {
               "node": "cold_hands",
-              "minRank": 2
-            }
-          ]
-        },
-        {
-          "id": "gravecall",
-          "name": "Gravecall",
-          "icon": "raise-skeleton",
-          "station": 4,
-          "maxRank": 1,
-          "description": "The ground answers when you call.",
-          "perRank": {
-            "modifiers": [
-              {
-                "stat": "armour",
-                "value": 6
-              }
-            ]
-          },
-          "requires": [
-            {
-              "node": "ossuary",
               "minRank": 2
             }
           ]
@@ -1127,6 +1201,14 @@
               {
                 "stat": "flatDamageReduction",
                 "value": 1
+              },
+              {
+                "stat": "allyArmour",
+                "value": 5
+              },
+              {
+                "stat": "allyMaxHpPct",
+                "value": 5
               }
             ]
           },
@@ -1145,12 +1227,23 @@
                 "stat": "maxHp",
                 "value": 10
               }
+            ],
+            "abilities": [
+              {
+                "kind": "risenWraith",
+                "count": 1,
+                "lifeStealPct": 5
+              },
+              {
+                "kind": "allyDamageHeal",
+                "healPct": 30
+              }
             ]
           },
           "requires": [
             {
-              "node": "bone_armour",
-              "minRank": 2
+              "node": "spirit_caller",
+              "minRank": 1
             }
           ]
         },
@@ -1159,22 +1252,41 @@
           "name": "Rite of Bones",
           "icon": "magic-swirl",
           "station": 4,
-          "maxRank": 2,
+          "maxRank": 3,
           "description": "Old rites sharpen new hands.",
           "perRank": {
             "modifiers": [
               {
                 "stat": "damagePct",
                 "value": 5
+              },
+              {
+                "stat": "allyDamagePct",
+                "value": 5
               }
             ]
           },
-          "requires": [
-            {
-              "node": "grave_touch",
-              "minRank": 2
-            }
-          ]
+          "requires": []
+        },
+        {
+          "id": "grave_pact",
+          "name": "Grave Pact",
+          "icon": "evil-hand",
+          "station": 4,
+          "maxRank": 1,
+          "description": "The choir collects what it is owed.",
+          "perRank": {
+            "modifiers": [],
+            "abilities": [
+              {
+                "kind": "gravePact",
+                "healPct": 20,
+                "ms": 4000,
+                "damageTakenMult": 0.5
+              }
+            ]
+          },
+          "requires": []
         },
         {
           "id": "the_choir",
@@ -1191,8 +1303,20 @@
               },
               {
                 "stat": "elementDamagePct",
-                "value": 8,
-                "element": "frost"
+                "element": "frost",
+                "value": 20
+              },
+              {
+                "stat": "attackSpeedPct",
+                "value": 20
+              },
+              {
+                "stat": "allyAttackSpeedPct",
+                "value": 20
+              },
+              {
+                "stat": "allyFrostRiderPct",
+                "value": 20
               }
             ]
           },
@@ -1207,14 +1331,13 @@
           "maxRank": 1,
           "description": "The choir does not let you stop.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "flatDamageReduction",
-                "value": 2
-              },
-              {
-                "stat": "maxHp",
-                "value": 8
+                "kind": "deathlessShadowform",
+                "durationMs": 50000,
+                "spellDamagePct": 20,
+                "shadowDamagePct": 100,
+                "boltPowerPct": 100
               }
             ]
           },
@@ -1231,12 +1354,16 @@
           "perRank": {
             "modifiers": [
               {
-                "stat": "lifestealPct",
+                "stat": "spellVampPct",
                 "value": 2
-              },
+              }
+            ],
+            "abilities": [
               {
-                "stat": "armour",
-                "value": 2
+                "kind": "zombieRevive",
+                "kills": 50,
+                "allyKillsCount": 2,
+                "reductionPerRank": 5
               }
             ]
           },
@@ -1321,8 +1448,6 @@
           "maxRank": 2,
           "description": "You move while the world dawdles.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "movingSpeed",
@@ -1363,8 +1488,6 @@
           "maxRank": 3,
           "description": "Stand in it and the moment holds.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "stunDurationDouble",
@@ -1382,8 +1505,6 @@
           "maxRank": 3,
           "description": "Their rhythm is not yours.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "dodgeHit",
@@ -1422,12 +1543,17 @@
                 "value": 10
               }
             ],
-            "procs": []
+            "abilities": [
+              {
+                "kind": "channelGuard",
+                "damageTakenMult": 0.5
+              }
+            ]
           },
           "requires": [
             {
               "node": "sand",
-              "minRank": 1
+              "minRank": 2
             }
           ]
         },
@@ -1440,8 +1566,6 @@
           "maxRank": 1,
           "description": "The clock stutters and every spell comes back.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "cooldownReset",
@@ -1465,7 +1589,6 @@
                 "value": 8
               }
             ],
-            "procs": [],
             "abilities": [
               {
                 "kind": "enemyPhase"
@@ -1478,19 +1601,16 @@
           "name": "Echo Step",
           "icon": "boot-prints",
           "station": 3,
-          "maxRank": 1,
+          "maxRank": 2,
           "description": "You leave your steps behind, and they hold.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "slowTrail",
                 "dropMs": 250,
-                "lifeMs": 1500,
+                "lifeMs": 1000,
                 "radiusWu": 26,
-                "slowPct": 25,
-                "ms": 600
+                "slowPct": 30
               }
             ]
           }
@@ -1503,8 +1623,6 @@
           "maxRank": 3,
           "description": "Everything that slows now slows a little more.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "slowStrength",
@@ -1568,7 +1686,7 @@
           "requires": [
             {
               "node": "time_well",
-              "minRank": 2
+              "minRank": 3
             }
           ]
         },
@@ -1580,8 +1698,6 @@
           "maxRank": 2,
           "description": "The right moment pays its debt.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "lineStun",
@@ -1607,8 +1723,6 @@
           "maxRank": 1,
           "description": "One frame, taken back.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "reflectIgnoredHit",
@@ -1649,7 +1763,13 @@
                 "wardMs": 1000
               }
             ]
-          }
+          },
+          "requires": [
+            {
+              "node": "second_chance",
+              "minRank": 1
+            }
+          ]
         },
         {
           "id": "stopped_clock",
@@ -1691,7 +1811,12 @@
                 "value": 5
               }
             ],
-            "procs": []
+            "abilities": [
+              {
+                "kind": "castGuard",
+                "pctPerRank": 10
+              }
+            ]
           }
         }
       ]
@@ -2203,16 +2328,18 @@
       "nodes": [
         {
           "id": "thick_hide",
-          "name": "Thick Hide",
+          "name": "Adaptive Armor",
           "icon": "armadillo",
           "station": 1,
           "maxRank": 3,
-          "description": "Take it and keep standing.",
+          "description": "The plate learns the blow.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "armour",
-                "value": 3
+                "kind": "armourStacks",
+                "armourPerRank": 3,
+                "maxStacks": 3,
+                "ms": 5000
               }
             ]
           },
@@ -2264,6 +2391,15 @@
               {
                 "stat": "flatDamageReduction",
                 "value": 1
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "gritStacks",
+                "perStack": 0.2,
+                "maxStacks": 3,
+                "windowMs": 2000,
+                "holdMs": 4000
               }
             ]
           },
@@ -2333,6 +2469,14 @@
                 "stat": "damagePct",
                 "value": 6
               }
+            ],
+            "abilities": [
+              {
+                "kind": "cornered",
+                "hpPct": 35,
+                "damagePct": 10,
+                "flatReduction": 1
+              }
             ]
           },
           "requires": [],
@@ -2350,6 +2494,13 @@
               {
                 "stat": "flatDamageReduction",
                 "value": 2
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "lowHpReduction",
+                "maxBonus": 3,
+                "fromHpPct": 50
               }
             ]
           },
@@ -2407,6 +2558,12 @@
               {
                 "stat": "flatDamageReduction",
                 "value": 1
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "plantedGuard",
+                "meleeMult": 0.85
               }
             ]
           },
@@ -2504,6 +2661,13 @@
                 "stat": "flatDamageReduction",
                 "value": 2
               }
+            ],
+            "abilities": [
+              {
+                "kind": "refuseDeath",
+                "hpFloor": 1,
+                "wardMs": 1000
+              }
             ]
           },
           "requires": [],
@@ -2547,6 +2711,14 @@
               {
                 "stat": "maxHp",
                 "value": 4
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "holdTheLine",
+                "stepMs": 500,
+                "decayMs": 250,
+                "maxSteps": 1
               }
             ]
           },
@@ -2691,7 +2863,7 @@
             "procs": [
               {
                 "kind": "dot",
-                "flavor": "fire",
+                "damageType": "fire",
                 "chancePct": 15,
                 "dps": 3,
                 "ms": 2000
@@ -2836,7 +3008,7 @@
         {
           "modifiers": [
             {
-              "stat": "lifestealPct",
+              "stat": "spellVampPct",
               "value": 3
             },
             {
@@ -3326,7 +3498,7 @@
         {
           "modifiers": [
             {
-              "stat": "lifestealPct",
+              "stat": "spellVampPct",
               "value": 4
             }
           ]

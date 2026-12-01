@@ -3,6 +3,7 @@ import { SFX_ASSETS, SFX_ASSET_ROOT } from "../../content/audioAssets";
 import { UI_PART_ASSETS, UI_PART_ROOT } from "../../content/uiParts";
 import {
   COMBAT_FX_ASSETS,
+  ALLY_SPRITE_ASSETS,
   ENEMY_SPRITE_ASSETS,
   SPELL_FX_ASSETS,
   DEFENSE_OBSTACLE_ASSETS,
@@ -139,6 +140,9 @@ export function queueDefenseBootAssets(
   loader.image("player_w", `${ASSET_ROOT}/sprites/player_w.png`);
   for (const { key, file, enemyId } of ENEMY_SPRITE_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/sprites/enemies/${enemyId}/${file}`);
+  }
+  for (const { key, file, kind } of ALLY_SPRITE_ASSETS) {
+    loader.image(key, `${ASSET_ROOT}/sprites/allies/${kind}/${file}`);
   }
   for (const { key, file } of DEFENSE_OBSTACLE_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/sprites/obstacles/${file}`);

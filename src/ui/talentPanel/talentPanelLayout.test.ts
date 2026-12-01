@@ -36,8 +36,7 @@ describe("talent board layout", () => {
     const chains: Array<[string, string]> = [
       ["necrotic_bloom", "cold_hands"],
       ["gravecall", "ossuary"],
-      ["deathless_vow", "bone_armour"],
-      ["rite_of_bones", "grave_touch"],
+      ["deathless_vow", "spirit_caller"],
       ["sandglass", "slowglass"],
       ["still_hour", "sand"],
       ["still_field", "time_well"],

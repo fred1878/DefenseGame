@@ -134,6 +134,8 @@ export const TALENT_ICON_NAMES = [
   "smash-arrows",
   "striking-arrows",
   "headshot",
+  "spark-spirit",
+  "evil-hand",
 ] as const;
 export type TalentIconName = (typeof TALENT_ICON_NAMES)[number];
 

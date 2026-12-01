@@ -91,22 +91,40 @@
         "waveHz": 2.2
       }
     },
-    "poison": {
-      "fill": "#86ef45",
-      "stroke": "#14532d",
+    "shadow": {
+      "fill": "#c9a7ff",
+      "stroke": "#241436",
       "strokeThickness": 4,
       "fontSize": 18,
       "critFontSize": 26,
       "motion": {
-        "durationMs": 980,
+        "durationMs": 900,
         "fadeStartT": 0.45,
-        "driftY": -22,
+        "driftY": -26,
         "driftX": 0,
-        "popScale": 1.15,
+        "popScale": 1.2,
         "popMs": 120,
         "critPopScale": 1.7,
-        "waveAmp": 5,
-        "waveHz": 1.4
+        "waveAmp": 4,
+        "waveHz": 1.6
+      }
+    },
+    "arcane": {
+      "fill": "#bd8cff",
+      "stroke": "#1c0039",
+      "strokeThickness": 4,
+      "fontSize": 18,
+      "critFontSize": 26,
+      "motion": {
+        "durationMs": 840,
+        "fadeStartT": 0.45,
+        "driftY": -34,
+        "driftX": 0,
+        "popScale": 1.3,
+        "popMs": 120,
+        "critPopScale": 1.7,
+        "waveAmp": 3,
+        "waveHz": 3.2
       }
     },
     "heal": {

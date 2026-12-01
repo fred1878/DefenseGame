@@ -16,6 +16,7 @@ function blastDef(partial: Partial<SpellDefinition> = {}): SpellDefinition {
     channelMs: 0,
     iconFile: "x.png",
     blastRadiusWu: 100,
+    damageType: "fire",
     baseDamage: 10,
     blastKnockbackWu: 100,
     ...partial,

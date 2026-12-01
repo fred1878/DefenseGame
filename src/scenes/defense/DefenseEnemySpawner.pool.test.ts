@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { playerWeaponHit } from "../../combat/rules/DamageSystem";
 import type { DataStore, EnemyDef } from "../../core/data/DataStore";
 import { fakeGameObject } from "../../test/fakeScene";
 import { shippedEnemyCombat } from "../../test/shippedEnemyCombat";
@@ -9,6 +10,7 @@ const gruntDef: EnemyDef = {
   hp: 20,
   speedWu: 60,
   damage: 5,
+  damageType: "impact",
   weight: 100,
   challengeRating: 1,
   textureKey: "enemy_grunt",
@@ -103,7 +105,7 @@ describe("spawnDefenseEnemyAt pool", () => {
 
     const dead = host.enemies[0]!;
     dead.damageable.alive = false;
-    dead.damageable.onDeath?.();
+    dead.damageable.onDeath?.(playerWeaponHit(1, "impact", "melee"));
     host.enemies.length = 0;
     // Death retires the shell; leaving the live list returns it to the pool.
     poolDefenseEnemy(host, dead);
@@ -121,7 +123,7 @@ describe("spawnDefenseEnemyAt pool", () => {
     spawnDefenseEnemyAt(host, 0, 0, gruntDef, "grunt");
     const first = host.enemies[0]!;
     first.damageable.alive = false;
-    first.damageable.onDeath?.();
+    first.damageable.onDeath?.(playerWeaponHit(1, "impact", "melee"));
 
     // Still listed, so the next spawn must build a fresh shell.
     spawnDefenseEnemyAt(host, 10, 10, gruntDef, "grunt");
@@ -159,7 +161,7 @@ describe("spawnDefenseEnemyAt pool", () => {
 
     spawnDefenseEnemyAt(host, 0, 0, def, "grunt");
     const shell = host.enemies[0]!;
-    shell.damageable.onDeath?.();
+    shell.damageable.onDeath?.(playerWeaponHit(1, "impact", "melee"));
     host.enemies.length = 0;
     poolDefenseEnemy(host, shell);
 
@@ -170,7 +172,7 @@ describe("spawnDefenseEnemyAt pool", () => {
 
     const fx = fakeGameObject("sprite");
     respawned.combat.slashFxSprites.add(fx as never);
-    respawned.damageable.onDeath?.();
+    respawned.damageable.onDeath?.(playerWeaponHit(1, "impact", "melee"));
 
     expect(respawned.combat.slashFxSprites.size).toBe(0);
     expect(fx.last("setVisible")).toEqual([false]);

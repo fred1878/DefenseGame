@@ -95,7 +95,7 @@ export class EndlessModePanel extends RosterPanelBase {
         this.onStart(selections, this.infiniteHp);
         this.destroy();
       },
-      onClosePressed: () => this.destroy(),
+      onClosePressed: () => this.close(),
     });
     this.root = ui.root;
     this.layoutPicker = new LayoutPicker(
@@ -104,7 +104,7 @@ export class EndlessModePanel extends RosterPanelBase {
       "endless-layout",
       onEditLayout,
     );
-    this.modalLease = ui.modalLease;
+    this.modal = ui.modal;
     this.rows = ui.rows;
     this.layout = ui.layout;
     this.maskGraphics = ui.maskGraphics;
@@ -135,6 +135,11 @@ export class EndlessModePanel extends RosterPanelBase {
     this.refreshInfiniteHpVisuals();
     scroll.applyScroll(0);
     scroll.bindWheel();
+  }
+
+  protected override afterReopen(): void {
+    this.scroll.applyScroll(this.scroll.scrollY);
+    this.layoutPicker.refresh();
   }
 
   protected challengeRows(): RosterChallengeRow[] {
@@ -231,6 +236,8 @@ export class EndlessModePanel extends RosterPanelBase {
   }
 
   e2eTapTargets(): Record<string, { x: number; y: number }> {
+    // A closed panel keeps its objects but is not on screen: report nothing.
+    if (!this.isOpen) return {};
     const out = endlessPanelE2eTapTargets({
       rows: this.rows,
       scroll: this.scroll,

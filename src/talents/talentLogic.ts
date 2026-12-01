@@ -412,6 +412,35 @@ export type TalentAbilities = {
   empoweredBomb: { cooldownMs: number; multiplier: number } | null;
   rewind: { windowMs: number; wardMs: number } | null;
   refuseDeath: { hpFloor: number; wardMs: number } | null;
+  /** Damage-taken multiplier while a spell channel is running (Still Hour). */
+  channelGuard: { damageTakenMult: number } | null;
+  /** Damage reduction while any spell cast runs (Due Time). */
+  castGuard: { pct: number } | null;
+  /** Planted flat reduction (Hold the Line). */
+  holdTheLine: { stepMs: number; decayMs: number; maxSteps: number } | null;
+  /** Flat reduction that rises as health falls (Unbowed). */
+  lowHpReduction: { maxBonus: number; fromHpPct: number } | null;
+  /** Flat reduction from consecutive hits taken (Grit). */
+  gritStacks: {
+    perStack: number;
+    maxStacks: number;
+    windowMs: number;
+    holdMs: number;
+  } | null;
+  /** Damage and flat reduction below a health threshold (Last Stand). */
+  cornered: {
+    hpPct: number;
+    damagePct: number;
+    flatReduction: number;
+  } | null;
+  /** Melee-hit multiplier while planted (Shieldwall). */
+  plantedGuard: { meleeMult: number } | null;
+  /** Armour per hit taken, refreshed by each new hit (Adaptive Armor). */
+  armourStacks: {
+    armourPerRank: number;
+    maxStacks: number;
+    ms: number;
+  } | null;
   stillField: { stillMs: number; multiplier: number } | null;
   timeStop: { cooldownMs: number; radiusWu: number; stunMs: number } | null;
   movingSpeed: { rampMs: number; minPct: number; maxPct: number } | null;
@@ -425,7 +454,6 @@ export type TalentAbilities = {
     lifeMs: number;
     radiusWu: number;
     slowPct: number;
-    ms: number;
   } | null;
   slowStrength: { pct: number; aoeRadiusPct: number } | null;
   lineStun: {
@@ -464,6 +492,43 @@ export type TalentAbilities = {
   doubleCrit: { bonusPct: number } | null;
   /** Every hit taken rolls crit, halving it; a lethal roll survives (Fate's Favour). */
   fateRoll: { wardMs: number } | null;
+  /** Zombies the night raises (Grave Gift, Gravecall). */
+  zombies: number;
+  /** Wraiths the night raises (Spirit Caller, Deathless Vow). */
+  wraiths: number;
+  /** Extra lifesteal only the wraiths get (Deathless Vow). */
+  wraithLifeStealPct: number;
+  /** Gravecall's revive charge, if the node is learned. */
+  zombieRevive: {
+    kills: number;
+    allyKillsCount: number;
+    reductionPerRank: number;
+  } | null;
+  /** Cold Hands: melee ally hits slow inside the frost window. */
+  allyOnHitSlow: { slowPct: number; ms: number; windowMs: number } | null;
+  /** Requiem: spell vamp granted by each ally hit. */
+  allySpellVamp: { pct: number; ms: number } | null;
+  /** Choir Initiate: max HP per summon. */
+  summonMaxHp: number;
+  /** Chorus Master: attack speed per ally currently summoned. */
+  chorusSpeed: { pctPerAlly: number } | null;
+  /** Necrotic Bloom: share of a frost spell's damage repeated as shadow. */
+  frostShadowRiderPct: number;
+  /** Grave Pact: the window an ally's death opens. */
+  gravePact: {
+    healPct: number;
+    ms: number;
+    damageTakenMult: number;
+  } | null;
+  /** Deathless: Shadowform's length, spell damage and twin bolts. */
+  deathlessShadowform: {
+    durationMs: number;
+    spellDamagePct: number;
+    shadowDamagePct: number;
+    boltPowerPct: number;
+  } | null;
+  /** Deathless Vow: share of wraith damage the player heals. */
+  allyDamageHealPct: number;
 };
 
 /** Nothing learned: every behaviour off. */
@@ -489,6 +554,14 @@ export function emptyAbilities(): TalentAbilities {
     empoweredBomb: null,
     rewind: null,
     refuseDeath: null,
+    channelGuard: null,
+    castGuard: null,
+    holdTheLine: null,
+    lowHpReduction: null,
+    gritStacks: null,
+    cornered: null,
+    plantedGuard: null,
+    armourStacks: null,
     stillField: null,
     timeStop: null,
     movingSpeed: null,
@@ -513,6 +586,18 @@ export function emptyAbilities(): TalentAbilities {
     critDamageAtLowHp: null,
     doubleCrit: null,
     fateRoll: null,
+    zombies: 0,
+    wraiths: 0,
+    wraithLifeStealPct: 0,
+    zombieRevive: null,
+    allyOnHitSlow: null,
+    allySpellVamp: null,
+    summonMaxHp: 0,
+    chorusSpeed: null,
+    frostShadowRiderPct: 0,
+    gravePact: null,
+    deathlessShadowform: null,
+    allyDamageHealPct: 0,
   };
 }
 
@@ -566,8 +651,30 @@ export function abilityAtRank(
       return { ...ability, hits: Math.max(2, ability.hits - (rank - 1) * 5) };
     case "movingSpeed":
       return { ...ability, maxPct: ability.maxPct * rank };
+    case "slowTrail":
+      // Echo Step: each rank lengthens the dot and deepens its slow.
+      return {
+        ...ability,
+        lifeMs: ability.lifeMs * rank,
+        slowPct: ability.slowPct * rank,
+      };
     case "slowStrength":
+    case "castGuard":
       return { ...ability, pctPerRank: ability.pctPerRank * rank };
+    case "holdTheLine":
+      // Each rank plants one step further.
+      return { ...ability, maxSteps: ability.maxSteps * rank };
+    case "gritStacks":
+      return { ...ability, perStack: ability.perStack * rank };
+    case "armourStacks":
+      // Adaptive Armor pays more armour per hit at each rank.
+      return { ...ability, armourPerRank: ability.armourPerRank * rank };
+    case "zombieRevive":
+      return { ...ability, reductionPerRank: ability.reductionPerRank * rank };
+    case "chorusSpeed":
+      return { ...ability, pctPerAlly: ability.pctPerAlly * rank };
+    case "frostShadowRider":
+      return { ...ability, pct: ability.pct * rank };
     default:
       return ability;
   }
@@ -591,6 +698,63 @@ export function nodeEffectAt(node: TalentNodeDef, rank: number): TalentEffect {
 /** Tree behaviours with combat state; true when `a` was one of them. */
 function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
   switch (a.kind) {
+    case "risenZombie":
+      out.zombies += a.count;
+      return true;
+    case "risenWraith":
+      out.wraiths += a.count;
+      out.wraithLifeStealPct += a.lifeStealPct ?? 0;
+      return true;
+    case "zombieRevive":
+      out.zombieRevive = {
+        kills: a.kills,
+        allyKillsCount: a.allyKillsCount,
+        reductionPerRank:
+          (out.zombieRevive?.reductionPerRank ?? 0) + a.reductionPerRank,
+      };
+      return true;
+    case "allyOnHitSlow":
+      out.allyOnHitSlow = {
+        slowPct: a.slowPct,
+        ms: a.ms,
+        windowMs: a.windowMs,
+      };
+      return true;
+    case "spellVampOnAllyHit":
+      out.allySpellVamp = {
+        pct: (out.allySpellVamp?.pct ?? 0) + a.pct,
+        ms: Math.max(out.allySpellVamp?.ms ?? 0, a.ms),
+      };
+      return true;
+    case "summonMaxHp":
+      out.summonMaxHp += a.hp;
+      return true;
+    case "chorusSpeed":
+      out.chorusSpeed = {
+        pctPerAlly: (out.chorusSpeed?.pctPerAlly ?? 0) + a.pctPerAlly,
+      };
+      return true;
+    case "frostShadowRider":
+      out.frostShadowRiderPct += a.pct;
+      return true;
+    case "gravePact":
+      out.gravePact = {
+        healPct: a.healPct,
+        ms: a.ms,
+        damageTakenMult: a.damageTakenMult,
+      };
+      return true;
+    case "deathlessShadowform":
+      out.deathlessShadowform = {
+        durationMs: a.durationMs,
+        spellDamagePct: a.spellDamagePct,
+        shadowDamagePct: a.shadowDamagePct,
+        boltPowerPct: a.boltPowerPct,
+      };
+      return true;
+    case "allyDamageHeal":
+      out.allyDamageHealPct += a.healPct;
+      return true;
     case "stillness":
       out.stillness = {
         rampMs: a.rampMs,
@@ -632,6 +796,52 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
     case "refuseDeath":
       out.refuseDeath = { hpFloor: a.hpFloor, wardMs: a.wardMs };
       return true;
+    case "holdTheLine":
+      out.holdTheLine = {
+        stepMs: a.stepMs,
+        decayMs: a.decayMs,
+        maxSteps: a.maxSteps,
+      };
+      return true;
+    case "lowHpReduction":
+      out.lowHpReduction = {
+        maxBonus: a.maxBonus,
+        fromHpPct: a.fromHpPct,
+      };
+      return true;
+    case "gritStacks":
+      out.gritStacks = {
+        perStack: a.perStack,
+        maxStacks: a.maxStacks,
+        windowMs: a.windowMs,
+        holdMs: a.holdMs,
+      };
+      return true;
+    case "cornered":
+      out.cornered = {
+        hpPct: a.hpPct,
+        damagePct: a.damagePct,
+        flatReduction: a.flatReduction,
+      };
+      return true;
+    case "plantedGuard":
+      out.plantedGuard = { meleeMult: a.meleeMult };
+      return true;
+    case "armourStacks":
+      out.armourStacks = {
+        armourPerRank: a.armourPerRank,
+        maxStacks: a.maxStacks,
+        ms: a.ms,
+      };
+      return true;
+    case "channelGuard":
+      out.channelGuard = { damageTakenMult: a.damageTakenMult };
+      return true;
+    case "castGuard": {
+      const cur = out.castGuard;
+      out.castGuard = { pct: Math.max(cur?.pct ?? 0, a.pctPerRank) };
+      return true;
+    }
     case "stillField":
       out.stillField = { stillMs: a.stillMs, multiplier: a.multiplier };
       return true;
@@ -673,7 +883,6 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
         lifeMs: a.lifeMs,
         radiusWu: a.radiusWu,
         slowPct: a.slowPct,
-        ms: a.ms,
       };
       return true;
     case "slowStrength": {

@@ -294,6 +294,137 @@ cached panel should need neither `measureText` nor a texture upload; (3) extend
 keep-alive to the Haunted Well / Plague Clinic panels, which currently rebuild;
 (4) gate or prewarm the early-open path, the largest single number on the board.
 
+### Second reading, after the label fix (1 Dec 2026)
+
+`main` @ `ac550a72`, same protocol, [run
+46628294005](https://github.com/fred1878/DefenseGame/actions/runs/46628294005).
+The panel kit now remembers the last colour / weight / glow per Text and skips
+identical writes, so a repaint of unchanged content does not re-render a canvas.
+
+| menu:phase | tap→frame ms | longest task | new Text | tex uploads | measureText |
+|---|---:|---:|---:|---:|---:|
+| trader:cold | 1744.8 | 336 | 174 | 787 | 638 |
+| trader:warm | **1381.4** | 330 | 0 | **98** | **98** |
+| blacksmith:cold | 1881 | 333 | 132 | 554 | 466 |
+| blacksmith:warm | 1713.2 | 338 | 0 | **3** | **3** |
+| endless:warm | 1760.2 | 335 | −171 | 593 | 411 |
+| wavePlanner:warm | 1784.6 | 334 | −171 | 681 | 623 |
+
+The shop reopen's label work is largely gone: blacksmith **74 → 3** texts
+re-measured and re-uploaded, trader **158 → 98**. The 60 that went are exactly
+the card price / name / meta colour writes. The trader's residual 98 was not a
+value or style write at all — the fake-scene harness was right about that — but
+`fitText`'s trim loop; see below.
+
+Tap→frame did not move on this runner (trader 1420 → 1381 ms, blacksmith
+1425 → 1713 ms, inside run-to-run noise), which the profiles explain below.
+
+### What the profiles name
+
+Run 1 now records a V8 profile of each menu's cold *and* warm open, and the
+report prints the top self-time functions of each. The ~335 ms long task every
+open pays is **not our JavaScript**:
+
+* `(program)` — samples V8 cannot attribute to JS, i.e. native work — is 94–98 %
+  of every profiled open, cold and warm alike.
+* The largest named entry is `texImage2D` (27–92 ms), the canvas-to-texture
+  upload; `measureText` shows up at 1 % or less (6–63 ms) and `updateText` at
+  0–1 % (10–13 ms).
+* The remaining JS (Phaser's `save`, `e.exports`, `syncFont`, `initialize`) is
+  single-digit milliseconds per function.
+
+So on this runner the constant task is texture rasterisation and upload through
+SwiftShader's software WebGL — a CI artifact in absolute terms, since a real GPU
+does that off-thread. It also sets the priority: cutting object and text counts
+(what the shop work does) shrinks the *named* JS and the counters, but cannot
+move these tap→frame medians much, because the time is not in JS. The levers
+that would are fewer pixels drawn per open (Town still renders behind the panel)
+and less to upload, not less JavaScript.
+
+**The report labels that task now.** Under the summary table, `menu-audit.mjs`
+prints a "What the constant long task is" block, computed from the profiles of
+that run: the median longest task and the share of sampled time in V8's
+`(program)` bucket plus `texImage2D`. Someone reading the CI summary (or an
+`--cpuprofile` PR audit) gets "~340 ms of native canvas → texture work, not our
+JavaScript" next to the numbers instead of a long task with no owner. The block
+only appears when opens were profiled, because the percentages come from those
+samples.
+
+### Why a warm reopen still re-rendered 98 labels
+
+`fitText` (`src/ui/gearPanel/dgPanelKit.ts`) trimmed a label that was too wide
+one character at a time, calling `setText` on every step. Phaser re-rasterises
+and re-uploads a Text's canvas on each of those writes, so a label whose final
+trimmed form is *exactly* what is already on screen still paid 7–15 renders on
+the way there. A warm reopen re-fits every card name, meta and stat run, which
+is the 98: no value changed, no colour or weight was written, and the panel was
+not rebuilt — the trim loop re-rendered it anyway. That is why a fake-scene test
+watching `setText` values and style writes could never see it.
+
+`fitText` now finds the widest prefix that fits by measuring with
+`context.measureText` on the Text's own canvas, mirroring Phaser's `GetTextSize`
+(stroke width, per-character measurement when letter spacing is on, `ceil`,
+padding), and writes once. Multi-line and word-wrapped strings — where Phaser's
+`width` is the widest *rendered* line — and stand-ins with no canvas (the fake
+scene) still take the old loop. `fitTextShrinking` measures its font steps the
+same way instead of re-rendering at each pixel, so the header subtitle costs
+nothing when it is unchanged.
+
+Measured on the real-Phaser harness (`TownSceneFlows.scene.test.ts` boots Town
+and counts `Text.updateText`): a blacksmith / trader close + reopen went from
+**177 to 0** label re-renders, and the trader's cold open from 479 to 323 text
+writes. A width check over 210 panel texts found the measured width within 1 px
+of Phaser's own (the one 1 px case is an empty string), so the trim result is
+the same string the loop produced.
+
+The first nightly after that change showed the remaining hole: uploads went
+**98 → 0** on a trader reopen but `measureText` stayed at 101, because the fit
+itself is a measurement and every label asked again for an answer that had not
+changed. `fitText` now remembers its last result per Text and trusts it only
+while the request, the font and the Text's own content still match, so a reopen
+measures nothing and a real change still refits. The scene test asserts both
+counters (`updateText` **and** `measureText`) stay at zero across a shop
+close + reopen.
+
+### Third reading, after the label-fitting fix (1 Dec 2026)
+
+`main` @ `346acfd9`, same protocol, [run
+46654886291](https://github.com/fred1878/DefenseGame/actions/runs/46654886291).
+
+| menu:phase | tap→frame ms | longest task | new Text | tex uploads | measureText |
+|---|---:|---:|---:|---:|---:|
+| trader:cold | 1786.3 | 348 | 165 | 660 | 624 |
+| trader:warm | **1390.4** | 344 | 0 | **0** | **0** |
+| blacksmith:cold | 1702.9 | 348 | 132 | 550 | 512 |
+| blacksmith:warm | **1446** | 354 | 0 | **0** | **0** |
+| endless:warm | 1834.1 | 348 | −162 | 593 | 411 |
+| wavePlanner:warm | 2202.5 | 348 | −162 | 681 | 623 |
+
+The shop reopen's residual row is closed: trader **98 → 0** texture uploads and
+**98 → 0** `measureText` calls (**158 → 0** from before the label cache),
+blacksmith **3 → 0**. A warm shop open now builds nothing, measures nothing and
+re-renders no label — the keep-alive does what it was added for. Tap→frame did
+not move (1381 → 1390 ms), as the profiles predict: that label work was a few
+milliseconds inside a ~345 ms native rasterisation task.
+
+The path there matters when reading the counters. At the intermediate commit
+([run 46650757833](https://github.com/fred1878/DefenseGame/actions/runs/46650757833),
+`a3f9d02b`) uploads were already 0 but `measureText` read 101: measuring to avoid
+a re-render *is* the remaining work, so the fit memo above was the second half
+of the fix. The audit's `measureText` column therefore no longer counts against
+a warm reopen at all.
+
+The same reading also shows the report's new label, "What the constant long task
+is": ~349 ms of native canvas → texture work, 98 % of sampled time, printed
+under the summary table from the profiles of that run.
+
+What is left on this board is unchanged by all of the above: Haunted Well and
+Plague Clinic still rebuild on every open (warm 1834 / 2202 ms against cold
+1768 / 2094 ms, negative new-Text deltas), `--early` is still ~5.1 s / ~3.4 s,
+and the ~345 ms task every open pays is rasterisation, so the next lever there
+is fewer pixels drawn per open (Town still renders behind the panel), not less
+JavaScript.
+
 ## Caveats
 
 * CI and this box render WebGL with SwiftShader (CPU), which inflates GPU-side
@@ -410,6 +541,26 @@ absent from both columns; what the table compares is *build + refresh* against
 *resume + refresh*. The deterministic half is asserted, not timed: the case
 fails unless `objectsPerReopen` is 0, so a reopen that quietly starts rebuilding
 is caught instead of merely looking slow.
+
+**Measured change (Endless + Wave Planner, 1 Dec 2026).** The two roster
+menus now keep their panels alive the same way the shops do. Closing a panel
+parks it (release the modal input, hide the root) and its dedicated setup scene
+is *slept* rather than stopped, so Phaser keeps the scene graph — the roster
+rows and their labels survive — and Town resumes underneath. Opening the
+building again wakes that scene and calls `reopen()`, which repaints the kept
+labels and re-clamps the list instead of rebuilding it. Starting a run still
+stops the scene and destroys the panel, and leaving Town
+(`dismissTownSetupScenes`) stops parked scenes too, so a night does not carry
+one around.
+
+The trap this exposed: the layout picker was built from the save at first open,
+so a panel parked before the Yard existed would never show it.
+`LayoutPicker.refresh()` now adds it on the first reopen where the Yard exists
+and updates its label afterwards. Covered by `EndlessModePanel.test.ts` /
+`WavePlannerPanel.test.ts` (close suspends, reopen refreshes, close then destroy
+dismisses once) and a real-Phaser close → reopen of both buildings in
+`TownSceneFlows.scene.test.ts`, which asserts the setup scene's object count is
+unchanged and that the reopen does zero `updateText` / `measureText` work.
 
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most

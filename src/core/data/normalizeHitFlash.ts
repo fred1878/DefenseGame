@@ -1,7 +1,7 @@
 import {
-  DAMAGE_FLAVORS,
-  type DamageFlavor,
-} from "../../combat/rules/DamageSystem";
+  PRESENTATION_FAMILIES,
+  type PresentationFamily,
+} from "../../combat/rules/damageTypes";
 import {
   ConfigLoadError,
   requireBoolean,
@@ -11,7 +11,7 @@ import {
 
 export type HitFlashMode = "fill" | "multiply";
 
-export type HitFlashFlavorEntry = {
+export type HitFlashFamilyEntry = {
   tint: number;
   mode: HitFlashMode;
   peakAlpha: number;
@@ -21,10 +21,10 @@ export type HitFlashFlavorEntry = {
 
 export type HitFlashInput = {
   durationMs?: number;
-  flavors?: Partial<Record<DamageFlavor, HitFlashFlavorInput>>;
+  families?: Partial<Record<PresentationFamily, HitFlashFamilyInput>>;
 };
 
-export type HitFlashFlavorInput = {
+export type HitFlashFamilyInput = {
   tint?: number;
   mode?: string;
   peakAlpha?: number;
@@ -34,20 +34,20 @@ export type HitFlashFlavorInput = {
 
 export type HitFlashConfig = {
   durationMs: number;
-  flavors: Record<DamageFlavor, HitFlashFlavorEntry>;
+  families: Record<PresentationFamily, HitFlashFamilyEntry>;
 };
 
 /** Boot-required keys for `public/data/hit-flash.json` (see `DATA_FIELDS.md`). */
-export const HIT_FLASH_BOOT_KEYS = ["durationMs", "flavors"] as const;
+export const HIT_FLASH_BOOT_KEYS = ["durationMs", "families"] as const;
 
-/** Required fields on each `flavors.<damageFlavor>` object. */
-export const HIT_FLASH_FLAVOR_BOOT_KEYS = [
+/** Required fields on each `families.<presentationFamily>` object. */
+export const HIT_FLASH_FAMILY_BOOT_KEYS = [
   "tint",
   "mode",
   "peakAlpha",
   "colorFade",
   "alphaFade",
-] as const satisfies readonly (keyof HitFlashFlavorEntry)[];
+] as const satisfies readonly (keyof HitFlashFamilyEntry)[];
 
 function requireTint(value: unknown, path: string): number {
   const n = requireFiniteNumber(value, path);
@@ -64,7 +64,7 @@ function requireHitFlashMode(value: unknown, path: string): HitFlashMode {
   return value;
 }
 
-function normalizeFlavorEntry(raw: unknown, path: string): HitFlashFlavorEntry {
+function normalizeFamilyEntry(raw: unknown, path: string): HitFlashFamilyEntry {
   const entry = requireRecord(raw, path);
   return {
     tint: requireTint(entry.tint, `${path}.tint`),
@@ -79,16 +79,16 @@ export function normalizeHitFlash(
   raw: HitFlashInput | null | undefined,
 ): HitFlashConfig {
   const root = requireRecord(raw, "hit-flash");
-  const flavorsRaw = requireRecord(root.flavors, "hit-flash.flavors");
-  const flavors = {} as Record<DamageFlavor, HitFlashFlavorEntry>;
-  for (const flavor of DAMAGE_FLAVORS) {
-    flavors[flavor] = normalizeFlavorEntry(
-      flavorsRaw[flavor],
-      `hit-flash.flavors.${flavor}`,
+  const familiesRaw = requireRecord(root.families, "hit-flash.families");
+  const families = {} as Record<PresentationFamily, HitFlashFamilyEntry>;
+  for (const family of PRESENTATION_FAMILIES) {
+    families[family] = normalizeFamilyEntry(
+      familiesRaw[family],
+      `hit-flash.families.${family}`,
     );
   }
   return {
     durationMs: requireFiniteNumber(root.durationMs, "hit-flash.durationMs"),
-    flavors,
+    families,
   };
 }

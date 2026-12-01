@@ -122,7 +122,7 @@ describe("resolveItem", () => {
       }),
     )!;
     expect(blade.procs).toEqual([
-      { kind: "dot", flavor: "fire", chancePct: 100, dps: 4, ms: 1000 },
+      { kind: "dot", damageType: "fire", chancePct: 100, dps: 4, ms: 1000 },
       { kind: "slow", chancePct: 100, slowPct: 30, ms: 900 },
       { kind: "stun", chancePct: 100, ms: 300 },
     ]);
@@ -466,11 +466,11 @@ describe("effectivePlayerTuning", () => {
     expect(t.meleeRecoveryMs).toBeCloseTo(200);
     expect(t.meleeFxStartMs).toBeCloseTo(50);
     expect(t.meleeFxDurationMs).toBeCloseTo(66.667, 2);
-    expect(t.meleeDamage).toBeCloseTo(24.2);
+    expect(t.meleeDamage).toBeCloseTo(22); // 20 + 2 flat; damagePct rides the hit
     expect(t.meleeArcDeg).toBe(50);
     expect(t.meleeStrikeRangeWu).toBe(130);
     expect(t.autoAttackMeleeRange).toBe(138);
-    expect(t.rangedDamage).toBeCloseTo(12.1);
+    expect(t.rangedDamage).toBeCloseTo(11); // 10 + 1 flat; damagePct rides the hit
     expect(t.rangedMaxRangeWu).toBe(400);
     expect(t.autoAttackRangedRange).toBeCloseTo(360);
     expect(t.projectileSpeedWu).toBe(600);
@@ -493,7 +493,7 @@ describe("effectivePlayerTuning", () => {
     // -500% attack speed → speed multiplier -4, so timings go negative.
     expect(t.meleeRecoveryMs).toBeCloseTo(-60);
     expect(t.moveSpeedWu).toBeCloseTo(-400);
-    expect(t.meleeDamage).toBe(1);
+    expect(t.meleeDamage).toBe(15); // damagePct is applied on the hit, not here
     expect(t.maxHp).toBe(1);
     expect(t.meleeFxStartMs).toBeCloseTo(0);
     expect(t.meleeFxDurationMs).toBeUndefined();

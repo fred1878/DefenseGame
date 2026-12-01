@@ -32,6 +32,7 @@ function requiredAmounts(
   if (m === "heal") out.healAmount = 10;
   else if (!["ice_wall", "buff", "blink", "channeled_area"].includes(m)) {
     out.baseDamage = 10;
+    out.damageType = "fire";
   }
   if (m === "swing" || m === "tracking_swing") out.swingFxSizePx = 160;
   if (m === "instant_targeted" && partial.blastRadiusWu !== undefined) {
@@ -171,7 +172,7 @@ describe("normalizeSpellCatalog", () => {
     ).toThrow(ConfigLoadError);
   });
 
-  it("rejects a missing file, blank ids, and unknown flavors", () => {
+  it("rejects a missing file, blank ids, and unknown types", () => {
     expect(() => normalizeSpellCatalog(null)).toThrow(/non-empty spells/);
     expect(() =>
       normalizeSpellCatalog({
@@ -194,11 +195,25 @@ describe("normalizeSpellCatalog", () => {
           spellRow({
             id: "x",
             mechanicType: "heal",
-            damageFlavor: "not-a-flavor" as never,
+            damageType: "not-a-type" as never,
           }),
         ],
       }),
-    ).toThrow(/damageFlavor/);
+    ).toThrow(/damageType/);
+  });
+
+  it("requires damageType on every damaging spell", () => {
+    const row = spellRow({ id: "c", mechanicType: "cone" });
+    delete (row as { damageType?: string }).damageType;
+    expect(() => normalizeSpellCatalog({ spells: [row] })).toThrow(
+      /damageType/,
+    );
+    // A row whose mechanic cannot deal damage may still omit it.
+    expect(() =>
+      normalizeSpellCatalog({
+        spells: [spellRow({ id: "heal", mechanicType: "heal" })],
+      }),
+    ).not.toThrow();
   });
 
   it("requires per-mechanic fields and rejects unknown types", () => {

@@ -60,20 +60,24 @@ function minimalTickHost(
   };
 }
 
+function beginMeleeSwing(enemy: ReturnType<typeof mockEnemyInstance>): void {
+  enemy.combat.phase = "active";
+  enemy.combat.phaseMs = 5;
+  enemy.combat.hitThisSwing = false;
+  enemy.combat.attackTargetKind = "player";
+  enemy.combat.facing = 0;
+  enemy.combat.slashFxShown = true;
+}
+
 describe("tickDefenseEnemies damage paths", () => {
-  it("passes physical flavor when grunt melee arc hits player", () => {
+  it("passes impact when a grunt melee arc hits the player", () => {
     const enemy = mockEnemyInstance({
       behavior: "meleeChaser",
       defId: "grunt",
       damage: 11,
       sprite: spriteStub(0, 0),
     });
-    enemy.combat.phase = "active";
-    enemy.combat.phaseMs = 5;
-    enemy.combat.hitThisSwing = false;
-    enemy.combat.attackTargetKind = "player";
-    enemy.combat.facing = 0;
-    enemy.combat.slashFxShown = true;
+    beginMeleeSwing(enemy);
 
     const onDamaged = vi.fn();
     const host = minimalTickHost([enemy]);
@@ -84,7 +88,34 @@ describe("tickDefenseEnemies damage paths", () => {
     tickDefenseEnemies(host, 16);
 
     expect(host.playerHurtbox.damageable.hp).toBeLessThan(100);
-    expect(onDamaged).toHaveBeenCalledWith(11, "physical");
+    expect(onDamaged).toHaveBeenCalledWith(
+      11,
+      expect.objectContaining({ type: "impact" }),
+    );
+  });
+
+  it("uses a non-impact kit's authored damageType for its melee", () => {
+    const enemy = mockEnemyInstance({
+      behavior: "meleeChaser",
+      defId: "grunt",
+      damage: 11,
+      damageType: "fire",
+      sprite: spriteStub(0, 0),
+    });
+    beginMeleeSwing(enemy);
+
+    const onDamaged = vi.fn();
+    const host = minimalTickHost([enemy]);
+    host.playerHurtbox.x = 36;
+    host.playerHurtbox.y = 0;
+    host.playerHurtbox.damageable.onDamaged = onDamaged;
+
+    tickDefenseEnemies(host, 16);
+
+    expect(onDamaged).toHaveBeenCalledWith(
+      11,
+      expect.objectContaining({ type: "fire" }),
+    );
   });
 
   it("applies chargeDamage when charger touches player during dash", () => {
@@ -111,7 +142,7 @@ describe("tickDefenseEnemies damage paths", () => {
     expect(enemy.behaviorExtra.chargeHitThisDash).toBe(true);
     expect(onDamaged).toHaveBeenCalledWith(
       testChargerCombat.chargeDamage,
-      "physical",
+      expect.objectContaining({ type: "impact" }),
     );
   });
 });

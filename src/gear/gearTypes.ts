@@ -1,4 +1,5 @@
-import type { DamageFlavor } from "../combat/rules/DamageSystem";
+import type { DamageType } from "../combat/rules/DamageSystem";
+import type { DamageClass } from "../combat/rules/damageTypes";
 
 /** Player equipment slots (11). Rings and trinkets have two slots each. */
 export const EQUIP_SLOTS = [
@@ -65,6 +66,8 @@ export type SubtypeDef = {
   family: string;
   /** Playstyle tags later phases join on (`fast`, `reach`, `heavy`, …). */
   tags: string[];
+  /** Damage a weapon of this subtype deals; omitted reads as `impact`. */
+  damageType?: DamageType;
   /**
    * Rolled base implicit: every random item of this subtype carries one value
    * in `min`..`max` of `stat`, shown above the affixes and never removable.
@@ -164,12 +167,31 @@ export const FLAT_STAT_IDS = [
   "projectileSpeedPct",
   /** Armour percent, applied to the summed armour (not capped). */
   "armourPct",
+  /** Spell vamp percent: heal a share of the spell damage you deal. */
+  "spellVampPct",
+  /** Flat armour added to every risen ally. */
+  "allyArmour",
+  /** Extra armour for risen allies, as a percent of their own armour. */
+  "allyArmourPct",
+  /** Max HP percent for risen allies, applied after flat max HP. */
+  "allyMaxHpPct",
+  /** Flat damage removed from every hit a risen ally takes, after armour. */
+  "allyFlatReduction",
+  /** Extra lifesteal for risen allies (percent of their damage). */
+  "allyLifeStealPct",
+  /** Damage percent for risen allies. */
+  "allyDamagePct",
+  /** Attack speed percent for risen allies. */
+  "allyAttackSpeedPct",
+  /** Extra frost damage (percent of an ally's melee hit) for risen allies. */
+  "allyFrostRiderPct",
 ] as const;
 export type FlatStatId = (typeof FLAT_STAT_IDS)[number];
 
 export type StatModifier =
   | { stat: FlatStatId; value: number }
-  | { stat: "elementDamagePct"; element: DamageFlavor; value: number }
+  | { stat: "elementDamagePct"; element: DamageType; value: number }
+  | { stat: "classDamagePct"; class: DamageClass; value: number }
   | {
       stat: "spellDamagePct" | "spellCooldownPct";
       spell: string;
@@ -180,7 +202,7 @@ export type StatModifier =
 export type OnHitProc =
   | {
       kind: "dot";
-      flavor: DamageFlavor;
+      damageType: DamageType;
       chancePct: number;
       dps: number;
       ms: number;
@@ -190,6 +212,8 @@ export type OnHitProc =
 
 export type MeleeWeaponProfile = {
   style: string;
+  /** Damage type from the base's subtype (weapons author slashing, piercing, …). */
+  damageType?: DamageType;
   damage: number;
   windupMs: number;
   activeMs: number;
@@ -201,6 +225,8 @@ export type MeleeWeaponProfile = {
 
 export type RangedWeaponProfile = {
   style: string;
+  /** Damage type from the base's subtype (bows pierce, slings bludgeon, …). */
+  damageType?: DamageType;
   damage: number;
   windupMs: number;
   activeMs: number;
@@ -253,9 +279,10 @@ export type AffixMechanic =
 /** Template for what an affix adds; the rolled value fills `value` (or the proc's power). */
 export type AffixEffect =
   | { stat: FlatStatId }
-  | { stat: "elementDamagePct"; element: DamageFlavor }
+  | { stat: "elementDamagePct"; element: DamageType }
+  | { stat: "classDamagePct"; class: DamageClass }
   | { stat: "spellDamagePct" | "spellCooldownPct"; spells: string[] }
-  | { proc: "dot"; flavor: DamageFlavor; chancePct: number; ms: number }
+  | { proc: "dot"; damageType: DamageType; chancePct: number; ms: number }
   | { proc: "slow"; chancePct: number; ms: number }
   | { proc: "stun"; chancePct: number }
   | { mechanic: AffixMechanic };
@@ -304,6 +331,31 @@ export type SetDef = {
   name: string;
   /** Unique ids in the set; each of them carries `setId` back. */
   members: string[];
+  bonuses: SetBonus[];
+};
+
+/**
+ * Membership rule for a subtype set: an equipped item counts when its base's
+ * subtype satisfies any named field (the fields are alternatives, not a
+ * conjunction). At least one field is required.
+ */
+export type SubtypeSetMatch = {
+  /** Subtype ids that count. */
+  subtypes?: SubtypeId[];
+  /** Subtype family (`blade`, `polearm`, `thrown`, `light`, `medium`, `heavy`). */
+  family?: string;
+  /** Subtype playstyle tags (`reach`, `heavy`, `fast`, …). */
+  tags?: string[];
+};
+
+/**
+ * Subtype set: counts equipped **items** by their base's subtype instead of an
+ * affix `family` or a unique `setId`, so it can be completed from random drops.
+ */
+export type SubtypeSetDef = {
+  id: string;
+  label: string;
+  match: SubtypeSetMatch;
   bonuses: SetBonus[];
 };
 
@@ -506,6 +558,8 @@ export type GearCatalog = {
   families: Record<string, FamilyDef>;
   /** Authored sets of uniques and their threshold bonuses. */
   sets: Record<string, SetDef>;
+  /** Subtype sets: thresholds counted by equipped item subtype. */
+  subtypeSets: Record<string, SubtypeSetDef>;
   /** Rolled trait definitions (`items.json` `traits`). */
   traits: Record<string, ItemTraitDef>;
   bases: Record<string, ItemBase>;

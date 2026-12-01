@@ -9,7 +9,8 @@ import {
 import { worldDisplayPx, worldUnit } from "../config/worldScale";
 import { arcHitboxHitsTarget } from "../combat/rules/Hitbox";
 import type { Damageable } from "../combat/rules/DamageSystem";
-import { applyDamage, MELEE_HIT_FLAVOR } from "../combat/rules/DamageSystem";
+import { applyDamage, playerWeaponHit } from "../combat/rules/DamageSystem";
+import { gearWeaponDamageType } from "../gear/gearRuntime";
 import { reapplySpriteHitFlashIfActive } from "../combat/fx/HitFlash";
 import { applyEnemyKnockbackFrom } from "../combat/rules/enemyKnockback";
 import type { EnemyInstance } from "./Enemy";
@@ -263,7 +264,10 @@ export class Player {
       if (hit) {
         this.hitEnemyIds.add(e.id);
         const dealt = damage * (damageMul?.() ?? 1);
-        applyDamage(e.damageable, dealt, MELEE_HIT_FLAVOR, "melee");
+        applyDamage(
+          e.damageable,
+          playerWeaponHit(dealt, gearWeaponDamageType("melee"), "melee"),
+        );
         applyEnemyKnockbackFrom(
           e,
           this.sprite.x,

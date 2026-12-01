@@ -67,6 +67,7 @@ export function gearFixtureRaw(): Record<string, unknown> {
       blade: {
         name: "Blade",
         type: "meleeWeapon",
+        subtype: "sword",
         minItemLevel: 1,
         price: 20,
         melee: {
@@ -83,6 +84,7 @@ export function gearFixtureRaw(): Record<string, unknown> {
       bow: {
         name: "Bow",
         type: "rangedWeapon",
+        subtype: "bow",
         minItemLevel: 2,
         price: 40,
         ranged: {
@@ -165,7 +167,7 @@ export function gearFixtureRaw(): Record<string, unknown> {
         position: "suffix",
         types: ["meleeWeapon"],
         weight: 5,
-        effect: { proc: "dot", flavor: "fire", chancePct: 100, ms: 1000 },
+        effect: { proc: "dot", damageType: "fire", chancePct: 100, ms: 1000 },
         tiers: [{ minItemLevel: 1, min: 4, max: 4 }],
       },
       of_chill: {
@@ -251,7 +253,7 @@ export function gearFixtureRaw(): Record<string, unknown> {
           { stat: "spellCooldownPct", spell: "meteor", value: 30 },
         ],
         procs: [
-          { kind: "dot", flavor: "fire", chancePct: 50, dps: 5, ms: 2000 },
+          { kind: "dot", damageType: "fire", chancePct: 50, dps: 5, ms: 2000 },
         ],
         note: "Hot.",
       },
