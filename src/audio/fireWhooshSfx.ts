@@ -8,7 +8,7 @@ export const FIRE_WHOOSH_SFX_KEY = "sfx_fire_whoosh_01";
 /** Fire impact / release spells that resolve through {@link resolveSpellEffect}. */
 export function spellPlaysFireWhooshOnResolve(def: SpellDefinition): boolean {
   return (
-    def.damageFlavor === "fire" &&
+    def.damageType === "fire" &&
     def.mechanicType !== "channeled_area" &&
     def.mechanicType !== "channeled_cone"
   );
@@ -21,7 +21,7 @@ export function spellPlaysFireWhooshOnChanneledConeTick(
 ): boolean {
   return (
     isFirstTick &&
-    def.damageFlavor === "fire" &&
+    def.damageType === "fire" &&
     def.mechanicType === "channeled_cone"
   );
 }
@@ -30,14 +30,14 @@ export function spellPlaysFireWhooshOnChanneledConeTick(
 export function spellPlaysFireWhooshOnChanneledAreaStart(
   def: SpellDefinition,
 ): boolean {
-  return def.damageFlavor === "fire" && def.mechanicType === "channeled_area";
+  return def.damageType === "fire" && def.mechanicType === "channeled_area";
 }
 
 /** Linger / post-impact ground fire (e.g. flamestrike afterburn). */
 export function spellPlaysFireWhooshOnChannelLinger(
   def: SpellDefinition,
 ): boolean {
-  return def.damageFlavor === "fire" && (def.lingerMs ?? 0) > 0;
+  return def.damageType === "fire" && (def.lingerMs ?? 0) > 0;
 }
 
 export function playFireWhooshSfx(scene: Phaser.Scene): void {

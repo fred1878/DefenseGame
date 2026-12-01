@@ -26,6 +26,17 @@ Only the sprites the town draws ship, packed into the atlases in `public/assets/
 
 Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small, smoke-puff*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
 
+## Structure art (Fortify walls, traps and turrets)
+
+Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small, smoke-puff*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
+
+## Risen allies (Bone Choir)
+
+One 64×64 frame per direction ships in `public/assets/sprites/allies/`; the source sheets are not redistributed.
+
+- **Zombie — "[LPC] Zombie" by Benjamin K. Smith** ([opengameart.org/content/lpc-zombie](https://opengameart.org/content/lpc-zombie)), CC-BY-SA 3.0 / GPL 3.0. Walk-cycle frames cut from the LPC universal sheet (`Zombie.png`, 832×1344, 64×64 cells) into the game's four direction keys. Attribution and share-alike apply: the cut frames stay under CC-BY-SA 3.0.
+- **Wraith — "Animated Filthy Ectoplasm"** ([opengameart.org/content/animated-filthy-ectoplasm](https://opengameart.org/content/animated-filthy-ectoplasm)), CC0 1.0. One frame per direction cut from the 96×256 four-row sheet and letterboxed into 64×64; the runtime tints it violet.
+
 ## Sound effects
 
 Town menu sounds in `public/assets/audio/sfx/ui_*.mp3` (trimmed, mono, levelled). All are CC0 1.0 (public domain); credit is optional and given with thanks.

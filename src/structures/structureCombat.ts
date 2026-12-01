@@ -1,3 +1,4 @@
+import type { DamageDelivery } from "../combat/rules/damageTypes";
 import { type NavStructureRect, pointRectDistance } from "../pathfinding/grid";
 import type { StructureRuntime } from "./structureRuntime";
 import type { StructureLevelStats } from "./structureTypes";
@@ -12,7 +13,8 @@ export type CombatTarget = {
 
 /** What a trap can do to the world; the scene wires these to damage and status code. */
 export type TrapSinks = {
-  hurt(targetId: string, amount: number): void;
+  /** `delivery` is the shape this mechanic's damage lands as (see DAMAGE.md §4.2). */
+  hurt(targetId: string, amount: number, delivery: DamageDelivery): void;
   slow(targetId: string, slowFraction: number, durationMs: number): void;
 };
 
@@ -62,7 +64,8 @@ export function tickSpikeTrap(
     if (r.cooldowns.has(t.id) || !standsOn(t, r.rect)) continue;
     r.cooldowns.set(t.id, cooldown);
     spend(r);
-    sinks.hurt(t.id, damage);
+    // A spike trap pulses while an enemy stands on its tile: a lingering tick.
+    sinks.hurt(t.id, damage, "lingerTick");
     triggers++;
   }
   return triggers;

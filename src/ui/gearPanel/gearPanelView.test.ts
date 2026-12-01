@@ -4,7 +4,7 @@ import type { ConsumableDef } from "../../gear/consumableTypes";
 import type { GearCatalog } from "../../gear/gearTypes";
 import { resolveItem } from "../../gear/itemStats";
 import { gearFixture } from "../../test/gearFixture";
-import { owned, panelSave } from "../../test/gearPanelFixture";
+import { owned, panelCatalog, panelSave } from "../../test/gearPanelFixture";
 import { DG_THEME } from "../theme/dgTheme";
 import {
   consumableLines,
@@ -19,6 +19,7 @@ import {
   itemSubline,
   itemTile,
   ownedItemCompare,
+  setProgressDetailLines,
   splitRollValue,
   totalStatRows,
 } from "./gearPanelView";
@@ -356,5 +357,36 @@ describe("gearPanelView", () => {
     expect(
       totalStatRows(catalog, fast).some((x) => x.label === "Move speed"),
     ).toBe(false);
+  });
+});
+
+describe("set progress lines", () => {
+  it("shows a subtype set's progress in the detail box", () => {
+    const withSets: GearCatalog = {
+      ...panelCatalog,
+      subtypeSets: {
+        mail: {
+          id: "mail",
+          label: "Mail",
+          match: { family: "mail" },
+          bonuses: [
+            {
+              pieces: 1,
+              label: "+8 armour",
+              modifiers: [{ stat: "armour", value: 8 }],
+            },
+          ],
+        },
+      },
+    };
+    const helm = owned(1, "iron_helm");
+    const save = panelSave(1, 5000, [helm], { helm: 1 });
+    const lines = setProgressDetailLines(
+      withSets,
+      save.gear,
+      resolveItem(withSets, helm)!,
+    );
+    expect(lines.map((line) => line.text)).toEqual(["Mail 1/1"]);
+    expect(lines[0]!.icon).toBe("star");
   });
 });

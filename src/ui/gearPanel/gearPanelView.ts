@@ -211,6 +211,7 @@ const STAT_ICON: Record<string, UiIconName> = {
   lifestealPct: "droplet",
   spellDamagePct: "sparkles",
   spellCooldownPct: "sparkles",
+  classDamagePct: "target",
 };
 
 function modifierLine(m: StatModifier, tag: string): DetailLine {
@@ -234,14 +235,14 @@ function modifierLine(m: StatModifier, tag: string): DetailLine {
 function procLine(p: OnHitProc, tag: string): DetailLine {
   const icon: UiIconName =
     p.kind === "dot"
-      ? (FLAVOR_ICON[p.flavor] ?? "flame")
+      ? (FLAVOR_ICON[p.damageType] ?? "flame")
       : p.kind === "slow"
         ? "snowflake"
         : "zap";
   // Icon keeps the element colour: fire orange, frost blue, thunder yellow.
   const iconColor =
     p.kind === "dot"
-      ? (FLAVOR_TINT[p.flavor] ?? DG_THEME.textPrimary)
+      ? (FLAVOR_TINT[p.damageType] ?? DG_THEME.textPrimary)
       : p.kind === "slow"
         ? FLAVOR_TINT.frost!
         : FLAVOR_TINT.lightning!;

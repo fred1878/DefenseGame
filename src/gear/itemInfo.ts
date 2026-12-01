@@ -4,7 +4,8 @@
  * "i" button. Pure text view model (no Phaser), so it is cheap to build for a
  * whole shelf of shop cards.
  */
-import type { DamageFlavor } from "../combat/rules/DamageSystem";
+import { damageTypeLabel } from "../combat/rules/damageTypes";
+import type { DamageType } from "../combat/rules/DamageSystem";
 import { affixRollBand, affixRollPercent } from "./affixQuality";
 import {
   activeAbilityLabel,
@@ -66,6 +67,7 @@ const list = (values: readonly string[]) =>
 /** Modifier key as it reads in the data files (`elementDamagePct:fire`). */
 function statKey(m: StatModifier): string {
   if (m.stat === "elementDamagePct") return `${m.stat}:${m.element}`;
+  if (m.stat === "classDamagePct") return `${m.stat}:${m.class}`;
   if (m.stat === "spellDamagePct" || m.stat === "spellCooldownPct") {
     return `${m.stat}:${m.spell}`;
   }
@@ -75,6 +77,7 @@ function statKey(m: StatModifier): string {
 /** The unit a modifier is authored in, taken from the shared stat table. */
 function statUnit(m: StatModifier): string {
   if (m.stat === "elementDamagePct") return "%";
+  if (m.stat === "classDamagePct") return "%";
   if (m.stat === "spellDamagePct" || m.stat === "spellCooldownPct") return "%";
   return FLAT_STAT_LABELS[m.stat].pct ? "%" : "";
 }
@@ -91,12 +94,15 @@ function effectText(effect: AffixEffect): string {
   }
   if ("proc" in effect) {
     const parts = [`proc: ${effect.proc}`, `${num(effect.chancePct)}% chance`];
-    if (effect.proc === "dot") parts.push(effect.flavor);
+    if (effect.proc === "dot") parts.push(damageTypeLabel(effect.damageType));
     if ("ms" in effect) parts.push(`${num(effect.ms)} ms`);
     return parts.join(" · ");
   }
   if (effect.stat === "elementDamagePct") {
     return `stat: ${effect.stat}:${effect.element}`;
+  }
+  if (effect.stat === "classDamagePct") {
+    return `stat: ${effect.stat}:${effect.class}`;
   }
   if (effect.stat === "spellDamagePct" || effect.stat === "spellCooldownPct") {
     return `stat: ${effect.stat} · ${effect.spells.join(", ")}`;
@@ -113,15 +119,15 @@ function mechanicText(m: GearMechanic): string {
 
 /** Every element flavour the item can deal or boost (explicit only). */
 function elementList(r: ResolvedItem): string[] {
-  const flavors = new Set<DamageFlavor>();
+  const damageTypes = new Set<DamageType>();
   for (const m of r.modifiers) {
-    if (m.stat === "elementDamagePct") flavors.add(m.element);
+    if (m.stat === "elementDamagePct") damageTypes.add(m.element);
   }
   for (const p of r.procs) {
-    if (p.kind === "dot") flavors.add(p.flavor);
-    if (p.kind === "slow") flavors.add("frost");
+    if (p.kind === "dot") damageTypes.add(p.damageType);
+    if (p.kind === "slow") damageTypes.add("frost");
   }
-  return [...flavors].sort();
+  return [...damageTypes].sort();
 }
 
 /** Runtime-derived tags (what the item *is*, not just how it reads). */
@@ -208,7 +214,7 @@ function gameplayFields(r: ResolvedItem): ItemInfoField[] {
           ? `${num(p.slowPct)}% slow`
           : `${num(p.ms)} ms stun`;
     fields.push({
-      label: `proc:${p.kind}${p.kind === "dot" ? `:${p.flavor}` : ""}`,
+      label: `proc:${p.kind}${p.kind === "dot" ? `:${p.damageType}` : ""}`,
       value: `${num(p.chancePct)}% · ${power} · ${num(p.ms)} ms · ${procLabel(p)}`,
     });
   }

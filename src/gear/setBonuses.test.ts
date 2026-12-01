@@ -7,6 +7,7 @@ import type {
   ItemInstance,
   SetBonus,
   SetDef,
+  SubtypeSetDef,
   UniqueDef,
 } from "./gearTypes";
 import { resolveItem, sumItemStats } from "./itemStats";
@@ -82,9 +83,14 @@ const catalog: GearCatalog = {
   uniques: { ...gearFixture().uniques, north_plate: northPlate },
 };
 
-const item = (uid: number, ids: string[], uniqueId?: string): ItemInstance => ({
+const item = (
+  uid: number,
+  ids: string[],
+  uniqueId?: string,
+  baseId = "blade",
+): ItemInstance => ({
   uid,
-  baseId: "blade",
+  baseId,
   rarity: "rare",
   itemLevel: 1,
   affixes: ids.map((id) => ({ id, value: 1 })),
@@ -170,6 +176,156 @@ describe("set stats", () => {
     // One row per set, never one per piece.
     expect(totals.mechanics).toHaveLength(1);
     expect(totals.mechanics[0]).toMatchObject({ source: "set:frost" });
+  });
+});
+
+const subtypeSets: Record<string, SubtypeSetDef> = {
+  bladed: {
+    id: "bladed",
+    label: "Blade",
+    // The fixture's sword subtype keeps its default `sword` family.
+    match: { family: "sword" },
+    bonuses: [
+      {
+        pieces: 2,
+        label: "+4 armour",
+        modifiers: [{ stat: "armour", value: 4 }],
+      },
+      {
+        pieces: 3,
+        label: "attack speed per kill",
+        mechanics: [
+          { kind: "momentum", perStackPct: 3, maxStacks: 5, durationMs: 6000 },
+        ],
+      },
+    ],
+  },
+  bows: {
+    id: "bows",
+    label: "Bow",
+    match: { subtypes: ["bow"] },
+    bonuses: [
+      {
+        pieces: 1,
+        label: "+2 max HP",
+        modifiers: [{ stat: "maxHp", value: 2 }],
+      },
+    ],
+  },
+};
+
+const subtypeCatalog: GearCatalog = { ...catalog, subtypeSets };
+
+describe("subtype sets", () => {
+  it("counts equipped items by their base subtype", () => {
+    const totals = setTotals(subtypeCatalog, [
+      resolveItem(subtypeCatalog, item(1, []))!,
+      resolveItem(subtypeCatalog, item(2, []))!,
+      resolveItem(subtypeCatalog, item(3, [], undefined, "bow"))!,
+    ]);
+    const blades = totals.progress.find((p) => p.id === "bladed")!;
+    expect(blades.kind).toBe("subtype");
+    expect(blades.pieces).toBe(2);
+    expect(totals.modifiers).toContainEqual({ stat: "armour", value: 4 });
+    // The one bow also meets its own one-piece threshold.
+    expect(totals.progress.find((p) => p.id === "bows")!.pieces).toBe(1);
+    expect(totals.modifiers).toContainEqual({ stat: "maxHp", value: 2 });
+  });
+
+  it("counts a matching subtype tag", () => {
+    const tagged: GearCatalog = {
+      ...subtypeCatalog,
+      subtypes: {
+        ...subtypeCatalog.subtypes,
+        sword: { ...subtypeCatalog.subtypes.sword!, tags: ["fast"] },
+      },
+      subtypeSets: {
+        fast: {
+          id: "fast",
+          label: "Fast",
+          match: { tags: ["fast"] },
+          bonuses: [
+            {
+              pieces: 1,
+              label: "+1 armour",
+              modifiers: [{ stat: "armour", value: 1 }],
+            },
+          ],
+        },
+      },
+    };
+    const totals = setTotals(tagged, [
+      resolveItem(tagged, item(1, []))!,
+      resolveItem(tagged, item(2, [], undefined, "bow"))!,
+    ]);
+    expect(totals.progress[0]!.pieces).toBe(1);
+    expect(totals.modifiers).toEqual([{ stat: "armour", value: 1 }]);
+  });
+
+  it("sources a subtype set's stacking rows under the set", () => {
+    const totals = setTotals(subtypeCatalog, [
+      resolveItem(subtypeCatalog, item(1, []))!,
+      resolveItem(subtypeCatalog, item(2, []))!,
+      resolveItem(subtypeCatalog, item(3, []))!,
+    ]);
+    expect(totals.progress[0]!.pieces).toBe(3);
+    expect(totals.mechanics).toEqual([
+      {
+        kind: "momentum",
+        perStackPct: 3,
+        maxStacks: 5,
+        durationMs: 6000,
+        source: "set:bladed",
+      },
+    ]);
+  });
+
+  it("adds subtype-set stats into the summed gear", () => {
+    const stats = sumItemStats(subtypeCatalog, [
+      resolveItem(subtypeCatalog, item(1, []))!,
+      resolveItem(subtypeCatalog, item(2, []))!,
+    ]);
+    expect(stats.flat.armour).toBeGreaterThanOrEqual(4);
+  });
+
+  it("lists a subtype set among the focused item's own lines", () => {
+    const blade = resolveItem(subtypeCatalog, item(1, []))!;
+    const lines = setProgressLines(subtypeCatalog, [blade], blade);
+    expect(lines[0]).toContain("Blade 1/3");
+  });
+
+  it("counts an item in every subtype set it matches", () => {
+    const overlapping: GearCatalog = {
+      ...subtypeCatalog,
+      subtypeSets: {
+        family: {
+          id: "family",
+          label: "A",
+          match: { family: "sword" },
+          bonuses: [],
+        },
+        list: {
+          id: "list",
+          label: "B",
+          match: { subtypes: ["sword"] },
+          bonuses: [],
+        },
+      },
+    };
+    const totals = setTotals(overlapping, [
+      resolveItem(overlapping, item(1, []))!,
+    ]);
+    expect(totals.progress.map((p) => [p.id, p.pieces])).toEqual([
+      ["family", 1],
+      ["list", 1],
+    ]);
+  });
+
+  it("ignores jewellery, which has no subtype", () => {
+    const totals = setTotals(subtypeCatalog, [
+      resolveItem(subtypeCatalog, item(1, [], undefined, "band"))!,
+    ]);
+    expect(totals.progress).toEqual([]);
   });
 });
 

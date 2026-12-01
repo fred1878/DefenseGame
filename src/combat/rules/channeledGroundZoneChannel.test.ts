@@ -22,7 +22,7 @@ function channeledGroundDef(baseDamage: number): SpellDefinition {
     blastRadiusWu: 80,
     iconFile: "blizzard.png",
     targetMode: "ground",
-    damageFlavor: "frost",
+    damageType: "frost",
   };
 }
 

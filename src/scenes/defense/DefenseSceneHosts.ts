@@ -40,6 +40,8 @@ export function defenseNightEndContext(
     safe: run.safe,
     markNightEnded: () => {
       run.nightEnded = true;
+      // The risen dead fall with the night: no more swings, shots or ally kills.
+      run.allies?.killAll();
       h.topHud.setVisible(false);
     },
     setEndlessSelectionsNull: () => {
@@ -87,13 +89,17 @@ export function defenseEnemySpawnerHost(
       onFocusEnemy: (id) => run.targeting.setFocusEnemy(id),
     },
     maskWorldObject: (go) => h.registerWorldDraw(go),
-    notifyDamaged: (enemy, amount, flavor, source, crit) => {
-      if (isE2EEnabled()) recordCombatDamage(flavor, amount, source);
+    notifyDamaged: (enemy, amount, hit, crit) => {
+      // The E2E tally groups by the spell that dealt it, or by what kind of hit
+      // it was; this is diagnostics only and never feeds a rule.
+      if (isE2EEnabled()) {
+        recordCombatDamage(hit.type, amount, hit.sourceId ?? hit.cause);
+      }
       h.damageNumbers.floatFromSource(
         enemy.damageable.id,
         enemy.sprite,
         amount,
-        { flavor },
+        { damageType: hit.type },
         crit,
       );
     },

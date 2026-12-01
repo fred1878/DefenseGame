@@ -101,7 +101,7 @@ export function bombBlastSpellDef(def: ConsumableDef): SpellDefinition | null {
     baseDamage: b.damage,
     blastRadiusWu: b.radiusWu,
     blastKnockbackWu: b.knockbackWu,
-    damageFlavor: b.flavor,
+    damageType: b.damageType,
     onHit,
     iconFile: "",
   };
@@ -116,5 +116,7 @@ export function consumableEffectLine(def: ConsumableDef): string {
   if (b.dotDps) extras.push(`burn ${b.dotDps}/s`);
   if (b.slowPct) extras.push(`slow ${b.slowPct}%`);
   if (b.stunMs) extras.push(`stun ${Math.round(b.stunMs / 100) / 10}s`);
-  return [`${b.damage} ${b.flavor} damage in an area`, ...extras].join(", ");
+  return [`${b.damage} ${b.damageType} damage in an area`, ...extras].join(
+    ", ",
+  );
 }

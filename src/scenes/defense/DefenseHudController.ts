@@ -60,9 +60,11 @@ import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
 import {
   createDefenseHudActionButtons,
   DEFENSE_CONSUMABLE_BUTTON,
-  defenseActionRowX,
+  defenseActionRowPosition,
+  defenseReviveButtonX,
   publishHudDebug,
 } from "./DefenseHudButtons";
+import { AllyReviveButton } from "../../ui/hud/AllyReviveButton";
 
 export type DefenseHudControllerDeps = {
   scene: Phaser.Scene;
@@ -83,6 +85,8 @@ export type DefenseHudControllerDeps = {
   onUseBomb: () => void;
   /** Gear-granted active ability tapped (one button per ability). */
   onUseActive: (abilityId: string) => void;
+  /** Gravecall's revive charge tapped. */
+  onRevive?: (() => void) | undefined;
   getAutoAttackEnabled: () => boolean;
   setAutoAttackEnabled: (on: boolean) => void;
 };
@@ -103,6 +107,8 @@ export type DefenseHudBuild = {
   bombBtn: TouchButtonHandle;
   /** Present only while the equipped gear grants an active ability. */
   activeAbilityBtns: ActiveAbilityButton[];
+  /** Present only while Gravecall is learned. */
+  reviveBtn: AllyReviveButton | null;
   leaveEndlessBtn: TouchButtonHandle | null;
   minimap: DefenseMinimap;
   minimapLayout: ReturnType<typeof defenseMinimapLayout>;
@@ -334,12 +340,14 @@ function buildDefenseHudController(
   );
 
   // One button per gear ability: two actives get two independent buttons.
+  const actionRowY = combatDebugButtonPosition(scene, safe).y;
   const activeAbilities = gearActiveAbilities();
   const activeAbilityBtns = activeAbilities.map((ability, i) => {
+    const slot = defenseActionRowPosition(scene, safe, 2 + i, actionRowY);
     const btn = new ActiveAbilityButton(
       scene,
-      defenseActionRowX(safe, 2 + i),
-      combatDebugButtonPosition(scene, safe).y,
+      slot.x,
+      slot.y,
       ability.name,
       () => deps.onUseActive(ability.id),
       activeAbilities.length === 1
@@ -352,6 +360,20 @@ function buildDefenseHudController(
     uiBlockers.push(btn.container);
     return btn;
   });
+
+  // Gravecall's charge is pinned to the right corner, out of the wrapping row.
+  const reviveBtn = deps.onRevive
+    ? new AllyReviveButton(
+        scene,
+        defenseReviveButtonX(scene, safe),
+        actionRowY,
+        deps.onRevive,
+      )
+    : null;
+  if (reviveBtn) {
+    registerUi(reviveBtn.btn.container);
+    uiBlockers.push(reviveBtn.btn.container);
+  }
 
   const minimap = new DefenseMinimap(scene, registerUi);
   const minimapLayout = defenseMinimapLayout(scene, safe);
@@ -397,6 +419,7 @@ function buildDefenseHudController(
     topHud.setVisible(visible);
     debugBtn.container.setVisible(visible);
     for (const btn of activeAbilityBtns) btn.setVisible(visible);
+    reviveBtn?.setChromeVisible(visible);
     if (!visible) {
       potionBtn.container.setVisible(false);
       bombBtn.container.setVisible(false);
@@ -431,6 +454,7 @@ function buildDefenseHudController(
     potionBtn,
     bombBtn,
     activeAbilityBtns,
+    reviveBtn,
     leaveEndlessBtn,
     minimap,
     minimapLayout,

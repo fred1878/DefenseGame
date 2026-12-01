@@ -1,7 +1,9 @@
 import {
-  DAMAGE_FLAVORS,
-  type DamageFlavor,
-} from "../../combat/rules/DamageSystem";
+  DAMAGE_CLASSES,
+  DAMAGE_TYPES,
+  type DamageClass,
+} from "../../combat/rules/damageTypes";
+import type { DamageType } from "../../combat/rules/DamageSystem";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import {
   AFFIX_CONDITION_KINDS,
@@ -39,6 +41,8 @@ import {
   type StatModifier,
   type SubtypeDef,
   type SubtypeId,
+  type SubtypeSetDef,
+  type SubtypeSetMatch,
   type SubtypeSlot,
   type TraitEffects,
   type UniqueDef,
@@ -136,6 +140,7 @@ export const ITEMS_SUBTYPE_DOC_KEYS = [
   "slot",
   "family",
   "tags",
+  "damageType",
   "implicit",
 ] as const;
 export const ITEMS_MELEE_BOOT_KEYS = [
@@ -193,10 +198,12 @@ export const ITEMS_TRAIT_DOC_KEYS = [
   "traitChanceByRarity",
 ] as const;
 
-/** Documented `items.json` family / authored-set fields. */
+/** Documented `items.json` family / set fields. */
 export const ITEMS_SET_DOC_KEYS = [
   "families",
   "sets",
+  "subtypeSets",
+  "match",
   "bonuses",
   "pieces",
   "members",
@@ -220,17 +227,18 @@ export const ITEMS_MODIFIER_BOOT_KEYS = [
   "stat",
   "value",
   "element",
+  "class",
   "spell",
   "kind",
-  "flavor",
+  "damageType",
   "chancePct",
   "dps",
   "ms",
   "slowPct",
 ] as const;
 
-export function requireFlavor(value: unknown, path: string): DamageFlavor {
-  return requireOneOf(value, DAMAGE_FLAVORS, path);
+export function requireDamageType(value: unknown, path: string): DamageType {
+  return requireOneOf(value, DAMAGE_TYPES, path);
 }
 
 /** Parse `#rrggbb` to 0xRRGGBB. */
@@ -251,7 +259,18 @@ export function normalizeStatModifier(
   if (stat === "elementDamagePct") {
     return {
       stat,
-      element: requireFlavor(row.element, `${path}.element`),
+      element: requireDamageType(row.element, `${path}.element`),
+      value,
+    };
+  }
+  if (stat === "classDamagePct") {
+    return {
+      stat,
+      class: requireOneOf<DamageClass>(
+        row.class,
+        DAMAGE_CLASSES,
+        `${path}.class`,
+      ),
       value,
     };
   }
@@ -271,7 +290,7 @@ export function normalizeOnHitProc(raw: unknown, path: string): OnHitProc {
   if (kind === "dot") {
     return {
       kind,
-      flavor: requireFlavor(row.flavor, `${path}.flavor`),
+      damageType: requireDamageType(row.damageType, `${path}.damageType`),
       chancePct,
       dps: requireFiniteNumber(row.dps, `${path}.dps`),
       ms: requireFiniteNumber(row.ms, `${path}.ms`),
@@ -415,6 +434,11 @@ function normalizeSubtypes(raw: unknown): Record<SubtypeId, SubtypeDef> {
           : requireArray(row.tags, `${path}.tags`).map((t, i) =>
               requireString(t, `${path}.tags[${i}]`),
             ),
+      ...(row.damageType === undefined
+        ? {}
+        : {
+            damageType: requireDamageType(row.damageType, `${path}.damageType`),
+          }),
       ...(row.implicit === undefined
         ? {}
         : { implicit: normalizeImplicit(row.implicit, `${path}.implicit`) }),
@@ -462,10 +486,9 @@ function normalizeBase(
   } else if (type === "rangedWeapon") {
     base.ranged = normalizeRanged(row.ranged, `${path}.ranged`);
   }
-  // Weapons may name a subtype or fall back to their animation `style` (which
-  // is the subtype id today, so the data only had to name the armour pieces).
-  const style = base.melee?.style ?? base.ranged?.style;
-  const declared = row.subtype ?? style;
+  // Every weapon and armour base names its subtype; jewellery has none. The
+  // animation `style` is presentation only and never stands in for it.
+  const declared = row.subtype;
   const wanted = subtypeSlotFor(type);
   if (declared === undefined) {
     if (wanted) {
@@ -490,6 +513,11 @@ function normalizeBase(
     );
   }
   base.subtype = subtype;
+  // A weapon's hit type is its subtype's damage type; every weapon subtype
+  // authors one, and an unauthored one falls back to `impact`.
+  const damageType = subtypes[subtype].damageType ?? "impact";
+  if (base.melee) base.melee.damageType = damageType;
+  if (base.ranged) base.ranged.damageType = damageType;
   return base;
 }
 
@@ -595,7 +623,7 @@ function normalizeAffixEffect(
     if (proc === "dot") {
       return {
         proc,
-        flavor: requireFlavor(row.flavor, `${path}.flavor`),
+        damageType: requireDamageType(row.damageType, `${path}.damageType`),
         chancePct,
         ms: requireFiniteNumber(row.ms, `${path}.ms`),
       };
@@ -608,7 +636,17 @@ function normalizeAffixEffect(
   if (row.stat === "elementDamagePct") {
     return {
       stat: row.stat,
-      element: requireFlavor(row.element, `${path}.element`),
+      element: requireDamageType(row.element, `${path}.element`),
+    };
+  }
+  if (row.stat === "classDamagePct") {
+    return {
+      stat: row.stat,
+      class: requireOneOf<DamageClass>(
+        row.class,
+        DAMAGE_CLASSES,
+        `${path}.class`,
+      ),
     };
   }
   if (row.stat === "spellDamagePct" || row.stat === "spellCooldownPct") {
@@ -1044,6 +1082,130 @@ function normalizeSets(raw: unknown): Record<string, SetDef> {
   });
 }
 
+/** `match.subtypes`: known ids, at least one. */
+function matchSubtypeIds(raw: unknown, path: string): SubtypeId[] {
+  const list = requireArray(raw, `${path}.subtypes`).map((v, i) =>
+    requireOneOf<SubtypeId>(v, SUBTYPE_IDS, `${path}.subtypes[${i}]`),
+  );
+  if (list.length === 0) {
+    throw new ConfigLoadError(`${path}.subtypes: needs at least one subtype`);
+  }
+  return list;
+}
+
+/** `match.family`: a family that some subtype already uses. */
+function matchSubtypeFamily(
+  raw: unknown,
+  path: string,
+  known: ReadonlySet<string>,
+): string {
+  const family = requireString(raw, `${path}.family`);
+  if (!known.has(family)) {
+    throw new ConfigLoadError(
+      `${path}.family: unknown subtype family "${family}"`,
+    );
+  }
+  return family;
+}
+
+/** `match.tags`: known tags, at least one. */
+function matchSubtypeTags(
+  raw: unknown,
+  path: string,
+  known: ReadonlySet<string>,
+): string[] {
+  const list = requireArray(raw, `${path}.tags`).map((v, i) => {
+    const tag = requireString(v, `${path}.tags[${i}]`);
+    if (!known.has(tag)) {
+      throw new ConfigLoadError(
+        `${path}.tags[${i}]: unknown subtype tag "${tag}"`,
+      );
+    }
+    return tag;
+  });
+  if (list.length === 0) {
+    throw new ConfigLoadError(`${path}.tags: needs at least one tag`);
+  }
+  return list;
+}
+
+/** Any-of membership rule: subtype ids, a subtype family, subtype tags. */
+function normalizeSubtypeMatch(
+  raw: unknown,
+  path: string,
+  subtypes: Record<SubtypeId, SubtypeDef>,
+): SubtypeSetMatch {
+  const row = requireRecord(raw, path);
+  const match: SubtypeSetMatch = {};
+  if (row.subtypes !== undefined) {
+    match.subtypes = matchSubtypeIds(row.subtypes, path);
+  }
+  if (row.family !== undefined) {
+    match.family = matchSubtypeFamily(
+      row.family,
+      path,
+      new Set(Object.values(subtypes).map((s) => s.family)),
+    );
+  }
+  if (row.tags !== undefined) {
+    match.tags = matchSubtypeTags(
+      row.tags,
+      path,
+      new Set(Object.values(subtypes).flatMap((s) => s.tags)),
+    );
+  }
+  if (!match.subtypes && !match.family && !match.tags) {
+    throw new ConfigLoadError(`${path}: name subtypes, a family or tags`);
+  }
+  return match;
+}
+
+/**
+ * A family, an authored set and a subtype set share the `set:<id>` mechanic
+ * source, so an id may belong to only one of them: a collision would silently
+ * pool two different sets' rows.
+ */
+function assertUniqueSetIds(
+  families: Record<string, FamilyDef>,
+  sets: Record<string, SetDef>,
+  subtypeSets: Record<string, SubtypeSetDef>,
+): void {
+  const owners = new Map<string, string>();
+  const groups: Array<[string, string, readonly string[]]> = [
+    ["families", "family", Object.keys(families)],
+    ["sets", "authored set", Object.keys(sets)],
+    ["subtypeSets", "subtype set", Object.keys(subtypeSets)],
+  ];
+  for (const [kind, label, ids] of groups) {
+    for (const id of ids) {
+      const owner = owners.get(id);
+      if (owner) {
+        throw new ConfigLoadError(
+          `items.${kind}.${id}: id is already used by a ${owner}`,
+        );
+      }
+      owners.set(id, label);
+    }
+  }
+}
+
+function normalizeSubtypeSets(
+  raw: unknown,
+  subtypes: Record<SubtypeId, SubtypeDef>,
+): Record<string, SubtypeSetDef> {
+  if (raw === undefined) return {};
+  return mapRecord(raw, "items.subtypeSets", (id, value) => {
+    const path = `items.subtypeSets.${id}`;
+    const row = requireRecord(value, path);
+    return {
+      id,
+      label: requireString(row.label, `${path}.label`),
+      match: normalizeSubtypeMatch(row.match, `${path}.match`, subtypes),
+      bonuses: normalizeSetBonuses(row.bonuses, `${path}.bonuses`),
+    };
+  });
+}
+
 function normalizeUniqueChance(
   raw: unknown,
 ): GearCatalog["uniqueChanceByRarity"] {
@@ -1184,6 +1346,8 @@ export function normalizeItems(raw: unknown): GearCatalog {
   );
   const families = normalizeFamilies(root.families);
   const sets = normalizeSets(root.sets);
+  const subtypeSets = normalizeSubtypeSets(root.subtypeSets, subtypes);
+  assertUniqueSetIds(families, sets, subtypeSets);
   const traits = normalizeTraits(root.traits);
   // References are validated both ways, so a typo'd family or set is a boot
   // error instead of a bonus that silently never fires.
@@ -1258,6 +1422,7 @@ export function normalizeItems(raw: unknown): GearCatalog {
     subtypes,
     families,
     sets,
+    subtypeSets,
     traits,
     bases,
     affixes,

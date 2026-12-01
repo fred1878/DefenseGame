@@ -1,5 +1,5 @@
 import { SPELL_BAR } from "../config/spellBar";
-import type { DamageFlavor } from "../combat/rules/DamageSystem";
+import type { DamageType } from "../combat/rules/DamageSystem";
 import type { SpellTargetMode } from "./spellTargeting";
 import bundledSpells from "../../public/data/spells.json";
 
@@ -98,7 +98,7 @@ export type SpellDefinition = {
   projectileFile?: string;
   blastTextureKey?: string;
   blastFile?: string;
-  damageFlavor?: DamageFlavor;
+  damageType?: DamageType;
 };
 
 type SpellsJson = { spells: SpellDefinition[] };
@@ -142,6 +142,19 @@ export function requireSpellNumber(
     throw new Error(`spells.json: spell ${def.id} is missing ${field}`);
   }
   return v;
+}
+
+/**
+ * A spell's authored damage type. Boot validation requires `damageType` on
+ * every damaging row; throwing here instead of defaulting keeps a row that
+ * skipped validation from quietly dealing fire.
+ */
+export function requireSpellDamageType(def: SpellDefinition): DamageType {
+  const type = def.damageType;
+  if (type === undefined) {
+    throw new Error(`spells.json: spell ${def.id} is missing damageType`);
+  }
+  return type;
 }
 
 export function spellById(id: SpellId): SpellDefinition | undefined {

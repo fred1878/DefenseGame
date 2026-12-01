@@ -349,6 +349,15 @@ behaviour-only kits are still unwritten in the game
 ([TALENT_KITS.md](./TALENT_KITS.md)); Wager's coin is priced, but as expected
 uptime, so a swingy build reads a little better here than it plays.
 
+Bone Choir's rebuild prices its stats like any other tree (spell power, frost,
+spell vamp, the ally stats), but **the risen roster is not modelled yet**. The
+zombie and wraith add damage and a second body's worth of effective HP, and
+spell vamp turns spell damage into sustain; neither has a term in
+`sim/economy/power.ts`. The four profiles that spend in that tree
+(`spell-caster`, `fire-caster`, `frost-caster`, `lightning-caster`) therefore
+read a little weaker here than they play, and their bands need a refit with
+`sim.yml` (`strategy=all`) once the minion and spell-vamp terms land.
+
 ### Unique-item mechanics and actives
 
 Uniques with a mechanic or an active (`items.json` `mechanics` / `active`,
@@ -441,8 +450,8 @@ advanced. `report` and `fit` rate every save with `playerPower` on its gear,
 talent stats and talent abilities — the same call the economy sim makes — so a
 behaviour-only talent (Ignite, Powder Keg, Wide Arc) moves the prediction too;
 the save's bar is the model's default one, not the `--bars` variant.
-Each fight also records the game's damage tally by flavour
-(physical = weapon; elements = spells, procs, bombs), the same damage by
+Each fight also records the game's damage tally by damage type
+(`impact` = weapon; elements = spells, procs, bombs), the same damage by
 source (`bySource`: a spell id, its DoTs included; `melee` / `ranged`
 weapon hits; `proc` for gear DoTs; bombs under their own id), the casts
 started per spell, the HP the player regained, the hits that landed on the

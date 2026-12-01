@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyDamage, type Damageable } from "../combat/rules/DamageSystem";
+import {
+  applyDamage,
+  enemyHit,
+  type Damageable,
+} from "../combat/rules/DamageSystem";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import {
   noteTalentDeathRefused,
@@ -310,14 +314,20 @@ describe("de-sync and stolen frame", () => {
       reflectHit: (id, amount, stunMs) => reflected.push([id, amount, stunMs]),
     });
     const player = makePlayer(50, 50);
-    applyDamage(player, 12, "physical", undefined, "e1");
+    applyDamage(
+      player,
+      enemyHit(12, "impact", "weapon", "melee", { attackerId: "e1" }),
+    );
     expect(player.hp).toBe(50);
     expect(reflected).toEqual([["e1", 12, 2000]]);
   });
 
   it("takes the hit normally without the talent", () => {
     const player = makePlayer(50, 50);
-    applyDamage(player, 12, "physical", undefined, "e1");
+    applyDamage(
+      player,
+      enemyHit(12, "impact", "weapon", "melee", { attackerId: "e1" }),
+    );
     expect(player.hp).toBe(38);
   });
 });
