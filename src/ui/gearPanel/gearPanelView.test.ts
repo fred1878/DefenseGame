@@ -134,7 +134,9 @@ describe("gearPanelView", () => {
       }),
     );
     const rl = itemDetailLines(catalog, ring);
-    expect(rl.map((l) => l.icon)).toEqual(["sparkles", "sparkles", "shield"]);
+    // The built-in stats lead as one iconless, dimmed row.
+    expect(rl.map((l) => l.icon)).toEqual([undefined, "sparkles", "shield"]);
+    expect(rl[0]!.color).toBe(rl[0]!.iconColor);
     expect(rl[1]!.iconColor).toBe("#A78BFA");
     // Two top-band affixes on one item: the tile and name glow.
     expect(itemTile(ring).glow).toBe(true);
@@ -145,13 +147,16 @@ describe("gearPanelView", () => {
         uniqueId: "flamebrand",
       }),
     );
+    // One built-in row plus the unique's proc: nothing is tagged with an affix.
     expect(itemDetailLines(catalog, unique).map((l) => l.tag)).toEqual([
       "",
       "",
-      "",
     ]);
+    // A base's own elemental stat joins the iconless built-in row.
     const idol = r(owned(4, "idol", { itemLevel: 4 }));
-    expect(itemDetailLines(catalog, idol)[0]!.icon).toBe("flame");
+    const idolLines = itemDetailLines(catalog, idol);
+    expect(idolLines[0]!.icon).toBeUndefined();
+    expect(idolLines[0]!.text).toBe("+20% Fire damage");
   });
 
   it("marks rolled card stats apart from base stats", () => {

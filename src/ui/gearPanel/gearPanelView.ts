@@ -169,10 +169,15 @@ export function consumableTypeLabel(def: ConsumableDef): string {
 export type DetailSegment = { text: string; value?: boolean };
 
 export type DetailLine = {
-  icon: UiIconName;
+  /** Gutter icon; the implicit summary leaves it out and reads iconless. */
+  icon?: UiIconName;
   text: string;
   /** Icon tint: element colour for elemental stats and procs, else body text. */
   iconColor: string;
+  /** Body colour override, for a row de-emphasised against the affixes. */
+  color?: string;
+  /** Font size override in px (default 14). */
+  size?: number;
   /** Line split so its rolled number can take the band colour. */
   segments?: DetailSegment[];
   /** Band colour of the rolled number (random affixes only). */
@@ -363,15 +368,33 @@ export function setProgressDetailLines(
   );
 }
 
+/**
+ * The item's built-in stats — its rolled implicit and its base modifiers — as
+ * one iconless, dimmed row at the top of the card. They read as a subtitle:
+ * the affixes, procs and traits below are what the roll actually gave you.
+ */
+export function inherentDetailLine(r: ResolvedItem): DetailLine | null {
+  const implicit = implicitDetailLine(r);
+  const base = r.modifiers
+    .slice(r.implicit ? 1 : 0, traitModifierStart(r))
+    .map((m) => modifierLabel(m));
+  const parts = [...(implicit ? [implicit.text] : []), ...base];
+  if (parts.length === 0) return null;
+  return {
+    text: parts.join(" · "),
+    iconColor: DG_THEME.textSecondary,
+    color: DG_THEME.textSecondary,
+    size: 12,
+    tag: "",
+  };
+}
+
 export function itemDetailLines(
   catalog: GearCatalog,
   r: ResolvedItem,
 ): DetailLine[] {
-  const lines: DetailLine[] = r.modifiers
-    .slice(r.implicit ? 1 : 0, traitModifierStart(r))
-    .map((m) => modifierLine(m, ""));
-  const implicit = implicitDetailLine(r);
-  if (implicit) lines.unshift(implicit);
+  const inherent = inherentDetailLine(r);
+  const lines: DetailLine[] = inherent ? [inherent] : [];
   for (const p of r.unique?.procs ?? []) lines.push(procLine(p, ""));
   lines.push(...itemEffectLines(r));
   lines.push(...traitDetailLines(r));

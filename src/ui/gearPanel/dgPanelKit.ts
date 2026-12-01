@@ -99,6 +99,8 @@ export type Tile = {
   tap: Tap | null;
   /** `i` badge corner tap (bag cells / equipment slots); null when unused. */
   infoTap: Tap | null;
+  /** Shift the tile (the detail card grows under its own title block). */
+  move(x: number, y: number): void;
   show(
     view: TileView | null,
     opts?: {
@@ -380,12 +382,15 @@ export class DgKit {
    * when selected, and an optional `i` badge in the corner (`onInfo`).
    */
   tile(
-    x: number,
-    y: number,
+    x0: number,
+    y0: number,
     size: number,
     onTap: (() => void) | null,
     opts: { onInfo?: (() => void) | null } = {},
   ): Tile {
+    // Mutable so the tile can be moved (and repainted) with its card.
+    let x = x0;
+    let y = y0;
     const ring = this.scene.add.graphics({ x: 0, y: 0 });
     this.root.add(ring);
     const box = this.box(x, y, size, size, {
@@ -444,6 +449,8 @@ export class DgKit {
     let visible = true;
     let hasBadge = false;
     let infoOn = false;
+    let lastView: Parameters<Tile["show"]>[0] = null;
+    let lastOpts: Parameters<Tile["show"]>[1] = {};
     const paintInfo = () => {
       const on = visible && infoOn;
       infoBox.g.setVisible(on);
@@ -459,6 +466,8 @@ export class DgKit {
       tap,
       infoTap,
       show: (view, opts = {}) => {
+        lastView = view;
+        lastOpts = opts;
         const empty = view === null;
         box.paint({
           fill: DG_THEME.bgSlot,
@@ -498,6 +507,21 @@ export class DgKit {
           ring.lineStyle(1, PALETTE.white, 0.7);
           ring.strokeRoundedRect(x - 7, y - 7, size + 14, size + 14, 12);
         }
+      },
+      move: (nx, ny) => {
+        x = nx;
+        y = ny;
+        box.move(x, y);
+        icon?.setPosition(x + size / 2, y + size / 2);
+        badgeBox.move(x + size - bw - 4, y + size - bh - 4);
+        badge.setPosition(x + size - 4 - bw / 2, y + size - 4 - bh / 2);
+        const infoX = x + size - infoD - 3;
+        const infoY = y + 3;
+        infoBox.move(infoX, infoY, infoD, infoD);
+        infoGlyph.setPosition(infoX + infoD / 2, infoY + infoD / 2);
+        infoTap?.move(infoX - 2, infoY - 2, infoD + 4, infoD + 4);
+        // The rarity wash and rings are drawn from `x`/`y`: repaint them.
+        tile.show(lastView, lastOpts);
       },
       setVisible: (on) => {
         visible = on;

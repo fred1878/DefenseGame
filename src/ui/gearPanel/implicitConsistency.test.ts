@@ -79,10 +79,14 @@ describe("the implicit reads the same in every panel", () => {
   it("is one gold-tagged line built by the shared helper", () => {
     const line = implicitDetailLine(r)!;
     expect(line).toMatchObject({ tag: "Implicit", text: "+2 Armour" });
-    expect(itemDetailLines(catalog, r)[0]).toMatchObject({
-      tag: "Implicit",
-      text: "+2 Armour",
-    });
+  });
+
+  it("joins the built-in stats as one iconless, dimmed top row", () => {
+    const [inherent] = itemDetailLines(catalog, r);
+    expect(inherent!.icon).toBeUndefined();
+    expect(inherent!.tag).toBe("");
+    expect(inherent!.text.startsWith("+2 Armour")).toBe(true);
+    expect(inherent!.color).toBeDefined();
   });
 
   it("leads the shop buy lines", () => {
@@ -107,7 +111,8 @@ describe("the implicit reads the same in every panel", () => {
     };
     const key = shopCards(ctx, save, buy())[0]!.key;
     const d = shopDetail(ctx, save, buy({ selectedOffer: key }));
-    expect(d.lines[0]).toMatchObject({ tag: "Implicit", text: "+2 Armour" });
+    expect(d.lines[0]!.text.startsWith("+2 Armour")).toBe(true);
+    expect(d.lines[0]!.icon).toBeUndefined();
   });
 
   it("has its own heading in the expanded info card", () => {
@@ -150,9 +155,8 @@ describe("the implicit reads the same in every panel", () => {
       ...createGearPanelState("bag"),
       selectedUid: 1,
     });
-    expect(view.detail?.lines[0]).toMatchObject({
-      tag: "Implicit",
-      text: "+2 Armour",
-    });
+    const inherent = view.detail?.lines[0];
+    expect(inherent?.text.startsWith("+2 Armour")).toBe(true);
+    expect(inherent?.icon).toBeUndefined();
   });
 });

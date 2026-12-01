@@ -235,8 +235,13 @@ export class InventoryPanel {
       this.tiles.push(cell);
     }
 
-    this.detail = createDetailBox(kit, 836, 1108, (view) =>
-      this.itemInfo.open(view),
+    // The card grows up to just under the bag grid when an item needs room.
+    this.detail = createDetailBox(
+      kit,
+      836,
+      1108,
+      (view) => this.itemInfo.open(view),
+      756,
     );
     this.actionBar = createActionBar(kit, 1120, 48, (id) => this.onAction(id));
     this.footnote = kit.text(270, 1184, "", {

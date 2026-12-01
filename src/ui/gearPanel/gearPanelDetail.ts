@@ -26,32 +26,37 @@ const DETAIL_ROWS = 8;
 /** Row pitch for the detail lines: roomy by default, tighter when a roll is wide. */
 const LINE_PITCH = 22;
 const LINE_MIN_PITCH = 16;
-/** Room kept under the lines for the compare title and its first rows. */
-const COMPARE_RESERVE = 46;
 /**
- * Room a wide roll leaves for the compare block when it can spare it: divider,
- * title and three rows, so a nine-line epic still reads as a table instead of
- * collapsing to a single leftover row.
+ * Fewest item lines the card keeps when it cannot hold the whole roll and the
+ * whole table together; the rest of the roll moves to the expanded card.
  */
-const COMPARE_TABLE_RESERVE = 96;
-/**
- * The least a compare table can be: divider, title and two rows. A card too
- * short for the three-row block (the bag's 272 px box) settles for this.
- */
-const COMPARE_TWO_ROWS = 64;
-/**
- * Fewest item lines a wide roll keeps when the card is too short for both it
- * and a readable table. Below this the roll is the item's identity and the
- * table gives way instead.
- */
-const DETAIL_MIN_LINES = 5;
+const DETAIL_MIN_LINES = 4;
 /** Height of the "+N more in the expanded card" note a trimmed roll spends. */
 const COMPARE_NOTE = 24;
-/** Gaps around the compare title, in px: tight so the rows above the card's
- * bottom edge are the table's, not the spacing's. */
+/** Gaps around the compare title, in px. */
 const CMP_DIVIDER_GAP = 2;
 const CMP_TITLE_GAP = 14;
 const CMP_ROWS_GAP = 20;
+/** Row step of the compare table; the text is ~9 px either side of its line. */
+const CMP_ROW_PITCH = 22;
+const CMP_ROW_HALF = 9;
+/** Bottom padding of the card, under its last row or stat line. */
+const CARD_PAD = 14;
+/** Title block above the first stat line, with and without an item tile. */
+const HEADER_TILE = 90;
+const HEADER_PLAIN = 74;
+
+/** Room the compare block needs under the last stat line: divider to bottom. */
+function compareBlock(rows: number): number {
+  return (
+    CMP_DIVIDER_GAP +
+    CMP_TITLE_GAP +
+    CMP_ROWS_GAP +
+    CMP_ROW_PITCH * (rows - 1) +
+    CMP_ROW_HALF +
+    CARD_PAD
+  );
+}
 
 /** Right edge of the detail card's content column. */
 const DETAIL_RIGHT = 508;
@@ -86,47 +91,24 @@ export type DetailLineFit = {
 };
 
 /**
- * How many of an item's text lines fit above the compare block. A five-affix
- * epic (or a plate base plus five affixes) is eight lines, which needs the
- * tighter pitch; the compare rows give up their room first, never the item.
- *
- * A wide roll on a short card cannot have both: the bag box holds nine lines
- * at 16 px (144 px of 168) but a two-row table needs 88 more once the "+N more"
- * note is counted. There the tail is trimmed to DETAIL_MIN_LINES so the table
- * keeps two rows instead of collapsing to one leftover row. Where even that
- * will not fit, the lines win the space.
+ * How many of an item's text lines fit in `area` — the room between the title
+ * block and the compare table (or the card's bottom when it has none). Roomy
+ * pitch while the roll allows it, tighter once it is wide, and only trimmed
+ * (spending a note line) when even the tight pitch will not fit.
  */
 export function fitDetailLines(count: number, area: number): DetailLineFit {
   const cap = Math.min(count, DETAIL_LINES);
   if (cap <= 0) return { pitch: LINE_PITCH, shown: 0 };
-  // Six lines read better at the roomy pitch; anything wider earns its space,
-  // but a roll that still fits at the tightest pitch leaves the compare block
-  // a whole table.
-  let shown = cap;
-  let reserve = COMPARE_RESERVE;
-  if (cap > 6) {
-    const tight = cap * LINE_MIN_PITCH;
-    if (tight + COMPARE_TABLE_RESERVE <= area) {
-      reserve = COMPARE_TABLE_RESERVE;
-    } else if (tight + COMPARE_TWO_ROWS <= area) {
-      reserve = COMPARE_TWO_ROWS;
-    } else {
-      // The roll gets trimmed, so the card also spends a line on "+N more …";
-      // the two-row table has to fit under both.
-      const room = Math.floor(
-        (area - COMPARE_TWO_ROWS - COMPARE_NOTE) / LINE_MIN_PITCH,
-      );
-      shown = Math.max(DETAIL_MIN_LINES, Math.min(cap, room));
-      const needed = COMPARE_TWO_ROWS + COMPARE_NOTE;
-      reserve = shown * LINE_MIN_PITCH + needed <= area ? needed : 0;
-    }
+  if (cap * LINE_PITCH <= area) return { pitch: LINE_PITCH, shown: cap };
+  if (cap * LINE_MIN_PITCH <= area) {
+    return { pitch: Math.floor(area / cap), shown: cap };
   }
-  const usable = Math.max(0, area - reserve);
-  const pitch = Math.max(
-    LINE_MIN_PITCH,
-    Math.min(LINE_PITCH, Math.floor(usable / shown)),
-  );
-  return { pitch, shown: Math.min(shown, Math.floor(usable / pitch)) };
+  // A trimmed roll says where the rest went, so it spends a note line too.
+  const room = Math.max(0, area - COMPARE_NOTE);
+  return {
+    pitch: LINE_MIN_PITCH,
+    shown: Math.min(cap, Math.floor(room / LINE_MIN_PITCH)),
+  };
 }
 
 type DetailLineSlot = {
@@ -153,27 +135,46 @@ type DetailContent = {
   info: Phaser.GameObjects.Text;
 };
 
+/** What the card will look like for one item: where it sits and what it keeps. */
+export type CardPlan = {
+  /** Card top, above `baseTop` when the card has to grow for its content. */
+  top: number;
+  /** Stat lines that fit under the title block. */
+  lines: DetailLineFit;
+  /** Compare rows the table shows; all of them whenever the card can hold them. */
+  rows: number;
+};
+
 /** Always there: the card frame, its title area and the idle hint. */
 type DetailParts = {
   kit: DgKit;
   top: number;
+  /** Top the card sits at when it needs no extra room. */
+  baseTop: number;
+  /** Highest the card may grow to: the room above it in the panel. */
+  minTop: number;
   bottom: number;
   panel: Box;
   tile: Tile;
   name: Phaser.GameObjects.Text;
   subline: Phaser.GameObjects.Text;
+  infoBox: Box | null;
+  infoGlyph: Phaser.GameObjects.Text | null;
+  infoTap: Tap | null;
   content: DetailContent | null;
 };
 
 /**
  * Detail + compare box (`top`..`bottom`): tile, name, subline, stat lines,
- * then "COMPARED WITH EQUIPPED" rows; flows top-down and drops what doesn't fit.
+ * then "COMPARED WITH EQUIPPED" rows. The card keeps its base top for a short
+ * item and grows up to `minTop` when an item has more to say.
  */
 export function createDetailBox(
   kit: DgKit,
   top: number,
   bottom: number,
   onInfo: ((view: ItemInfoView) => void) | null = null,
+  minTop = top,
 ): DetailBox {
   const panel = kit.box(16, top, DETAIL_RIGHT, bottom - top, {
     fill: DG_THEME.bgPanel,
@@ -216,11 +217,16 @@ export function createDetailBox(
   const card: DetailParts = {
     kit,
     top,
+    baseTop: top,
+    minTop,
     bottom,
     panel,
     tile,
     name,
     subline,
+    infoBox,
+    infoGlyph,
+    infoTap,
     content: null,
   };
 
@@ -232,10 +238,71 @@ export function createDetailBox(
       infoBox.g.setVisible(showInfo);
       infoGlyph.setVisible(showInfo);
       infoTap?.setEnabled(showInfo);
+      const plan = d
+        ? planCard({
+            baseTop: card.baseTop,
+            minTop: card.minTop,
+            bottom: card.bottom,
+            header: d.tile ? HEADER_TILE : HEADER_PLAIN,
+            lineCount: d.lines.length,
+            rowCount: d.rows.length,
+            hasTable: !!d.compareTitle,
+          })
+        : null;
+      setCardTop(card, plan?.top ?? card.baseTop);
       resetCard(card, d, hint);
-      if (d) paintCard(card, d, showInfo);
+      if (d && plan) paintCard(card, d, showInfo, plan);
     },
   };
+}
+
+/**
+ * Grow the card upward for an item whose roll and table need more room, then
+ * decide how much of each it keeps. The compare table keeps every row as long
+ * as the grown card can still hold DETAIL_MIN_LINES of the roll; only then
+ * does it give up its last rows, so a wide roll never costs the card a row it
+ * could have shown.
+ */
+export function planCard(input: {
+  baseTop: number;
+  minTop: number;
+  bottom: number;
+  header: number;
+  lineCount: number;
+  rowCount: number;
+  hasTable: boolean;
+}): CardPlan {
+  const cap = Math.min(input.lineCount, DETAIL_LINES);
+  const table = input.hasTable ? compareBlock(input.rowCount) : 0;
+  const full = input.header + cap * LINE_MIN_PITCH + table + CARD_PAD;
+  const top = Math.max(
+    input.minTop,
+    Math.min(input.baseTop, input.bottom - full),
+  );
+  const area = input.bottom - CARD_PAD - (top + input.header);
+  // What the roll needs before the table may take the rest: every line it can
+  // keep at the tight pitch, plus the note when some are trimmed.
+  const floorLines = Math.min(cap, DETAIL_MIN_LINES);
+  const rollFloor =
+    floorLines * LINE_MIN_PITCH + (cap > floorLines ? COMPARE_NOTE : 0);
+  let rows = input.hasTable ? input.rowCount : 0;
+  while (rows > 0 && area - compareBlock(rows) < rollFloor) rows--;
+  const lines = fitDetailLines(
+    input.lineCount,
+    area - (rows ? compareBlock(rows) : 0),
+  );
+  return { top, lines, rows };
+}
+
+/** Move the frame and its title block to the top the plan settled on. */
+function setCardTop(card: DetailParts, top: number): void {
+  if (card.top === top) return;
+  card.top = top;
+  card.panel.move(16, top, DETAIL_RIGHT, card.bottom - top);
+  card.tile.move(TEXT_X, top + 16);
+  card.infoBox?.move(DETAIL_RIGHT - 34, top + 14, 22, 22);
+  card.infoGlyph?.setPosition(DETAIL_RIGHT - 23, top + 25);
+  card.infoTap?.move(DETAIL_RIGHT - 36, top + 12, 26, 26);
 }
 
 /** Build the card's slots once, the first time there is an item to show. */
@@ -325,7 +392,12 @@ function resetCard(
 }
 
 /** Paint one item: panel tint, name, then lines, info and compare rows. */
-function paintCard(card: DetailParts, d: DetailView, showInfo: boolean): void {
+function paintCard(
+  card: DetailParts,
+  d: DetailView,
+  showInfo: boolean,
+  plan: CardPlan,
+): void {
   const { kit, top, panel, name, subline } = card;
   const content = ensureContent(card);
   const textX = d.tile ? NAME_X : TEXT_X;
@@ -341,18 +413,16 @@ function paintCard(card: DetailParts, d: DetailView, showInfo: boolean): void {
   const nameRight = DETAIL_RIGHT - textX - (showInfo ? 46 : 16);
   fitText(name, d.name, nameRight);
   fitText(subline, d.subline, nameRight);
-  const limit = card.bottom - 14;
+  const limit = card.bottom - CARD_PAD;
   // The lines start under the title block, with or without a tile beside it.
-  let y = d.tile ? top + 90 : top + 74;
-  // The item's own lines win the space; the compare block takes what is left.
-  const lineFit = fitDetailLines(d.lines.length, limit - y);
-  y = layoutStatLines(kit, content.lines, d.lines, y, lineFit);
+  let y = d.tile ? top + HEADER_TILE : top + HEADER_PLAIN;
+  y = layoutStatLines(kit, content.lines, d.lines, y, plan.lines);
   // A roll too wide for the box says so instead of dropping lines silently.
-  const hidden = d.lines.length - lineFit.shown;
+  const hidden = d.lines.length - plan.lines.shown;
   const notes =
     hidden > 0 ? [...d.info, `+${hidden} more in the expanded card`] : d.info;
   y = layoutInfoBlock(content.info, notes, y);
-  if (!d.compareTitle || y + 40 > limit) return;
+  if (!d.compareTitle || plan.rows === 0) return;
   layoutCompareRows({
     rows: content.rows,
     detail: d,
@@ -361,6 +431,7 @@ function paintCard(card: DetailParts, d: DetailView, showInfo: boolean): void {
     against: content.against,
     y: y + CMP_DIVIDER_GAP,
     limit,
+    shown: plan.rows,
   });
 }
 
@@ -391,11 +462,17 @@ function layoutStatLines(
   let y = startY;
   lines.slice(0, fit.shown).forEach((line, i) => {
     const slot = slots[i]!;
-    slot.icon?.setPosition(STAT_ICON_X, y).setVisible(true);
-    kit.setIcon(slot.icon, line.icon, STAT_ICON_SIZE);
-    slot.icon?.setTint(hexToInt(line.iconColor));
-    // Absolute right edges: the text may run right up to the tag's column.
-    const right = line.tag ? 342 : 432;
+    // An iconless row (the implicit summary) leaves the gutter empty.
+    if (line.icon) {
+      slot.icon?.setPosition(STAT_ICON_X, y).setVisible(true);
+      kit.setIcon(slot.icon, line.icon, STAT_ICON_SIZE);
+      slot.icon?.setTint(hexToInt(line.iconColor));
+    } else {
+      slot.icon?.setVisible(false);
+    }
+    // Absolute right edges: only a tagged line has to stop before the tag.
+    const right = line.tag ? 342 : DETAIL_RIGHT;
+    for (const t of slot.runs) t.setFontSize(line.size ?? 14);
     layoutStatRuns(line, slot, right, y);
     slot.tag
       .setPosition(DETAIL_RIGHT, y)
@@ -422,9 +499,10 @@ function layoutStatRuns(
     if (px >= right) break;
     t.setPosition(px, y)
       .setColor(
-        seg.value
-          ? (line.valueColor ?? DG_THEME.textPrimary)
-          : DG_THEME.textPrimary,
+        line.color ??
+          (seg.value
+            ? (line.valueColor ?? DG_THEME.textPrimary)
+            : DG_THEME.textPrimary),
       )
       .setFontStyle(style)
       .setVisible(true);
@@ -467,7 +545,7 @@ function layoutInfoBlock(
   return y + (info.height || lines.length * 20) + 4;
 }
 
-/** Divider, "compared with" title and the fitted compare rows. */
+/** Divider, "compared with" title and the compare rows the plan kept. */
 function layoutCompareRows(input: {
   rows: readonly CompareRowSlot[];
   detail: DetailView;
@@ -476,6 +554,8 @@ function layoutCompareRows(input: {
   against: Phaser.GameObjects.Text;
   y: number;
   limit: number;
+  /** Rows to draw: all of them unless the card ran out of room. */
+  shown: number;
 }): void {
   const { rows, detail, divider, cmpTitle, against } = input;
   let y = input.y;
@@ -495,25 +575,25 @@ function layoutCompareRows(input: {
     rows[0]!.label.setVisible(true);
     return;
   }
-  const fit = Math.max(
-    1,
-    Math.min(DETAIL_ROWS, Math.floor((input.limit - y + 12) / 20)),
+  fitCompareRows(detail.rows, Math.min(DETAIL_ROWS, input.shown)).forEach(
+    (row, i) => {
+      const slot = rows[i]!;
+      const color = row.better
+        ? DG_THEME.statePositive
+        : DG_THEME.stateNegative;
+      slot.label.setPosition(TEXT_X, y).setText(row.label).setVisible(true);
+      slot.from.setPosition(372, y).setText(`${row.from} →`).setVisible(true);
+      slot.to
+        .setPosition(440, y)
+        .setText(row.to)
+        .setColor(color)
+        .setVisible(true);
+      slot.delta
+        .setPosition(DETAIL_RIGHT, y)
+        .setText(row.delta)
+        .setColor(color)
+        .setVisible(true);
+      y += CMP_ROW_PITCH;
+    },
   );
-  fitCompareRows(detail.rows, fit).forEach((row, i) => {
-    const slot = rows[i]!;
-    const color = row.better ? DG_THEME.statePositive : DG_THEME.stateNegative;
-    slot.label.setPosition(TEXT_X, y).setText(row.label).setVisible(true);
-    slot.from.setPosition(372, y).setText(`${row.from} →`).setVisible(true);
-    slot.to
-      .setPosition(440, y)
-      .setText(row.to)
-      .setColor(color)
-      .setVisible(true);
-    slot.delta
-      .setPosition(DETAIL_RIGHT, y)
-      .setText(row.delta)
-      .setColor(color)
-      .setVisible(true);
-    y += 22;
-  });
 }

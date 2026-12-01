@@ -1,56 +1,79 @@
 import { describe, expect, it } from "vitest";
-import { fitCompareRows, fitDetailLines } from "./gearPanelDetail";
+import { fitCompareRows, fitDetailLines, planCard } from "./gearPanelDetail";
 
-// Detail-box heights in the panels: the bag box is the tight one. Lines start
-// 90 px under the card's top when an item has a tile.
-const BAG_AREA = 1108 - 14 - (836 + 90); // 168px for lines + compare
-const SHOP_AREA = 1086 - 14 - (742 + 90); // 240px
+// Detail-box geometry of the two panels, lines start 90 px under the card top.
+const BAG = { baseTop: 836, minTop: 756, bottom: 1108, header: 90 };
+const SHOP = { baseTop: 742, minTop: 680, bottom: 1086, header: 90 };
 
 describe("detail line fit", () => {
   it("keeps the roomy pitch for a short roll", () => {
-    const fit = fitDetailLines(4, BAG_AREA);
-    expect(fit.pitch).toBe(22);
-    expect(fit.shown).toBe(4);
+    expect(fitDetailLines(4, 168)).toEqual({ pitch: 22, shown: 4 });
   });
 
-  it("trims a wide roll in the bag box to keep a two-row table", () => {
-    // plate_cuirass: armour, max HP, move speed, then five affixes. Nine lines
-    // at 16 px leave 24 px, so the tail gives way: five lines, the "+N more"
-    // note, then a table with two rows under it.
-    for (const count of [7, 8, 9, 10]) {
-      const fit = fitDetailLines(count, BAG_AREA);
-      expect(fit.shown).toBe(5);
-      expect(fit.pitch).toBeGreaterThanOrEqual(16);
-      expect(BAG_AREA - fit.shown * fit.pitch).toBeGreaterThanOrEqual(88);
-    }
+  it("tightens the pitch before it drops a line", () => {
+    expect(fitDetailLines(9, 168)).toEqual({ pitch: 18, shown: 9 });
   });
 
-  it("fits ten lines in the taller shop box", () => {
-    const fit = fitDetailLines(10, SHOP_AREA);
-    expect(fit.shown).toBe(10);
-    expect(fit.pitch).toBeGreaterThanOrEqual(16);
-  });
-
-  it("reports the lines it cannot draw instead of overrunning", () => {
-    const fit = fitDetailLines(20, BAG_AREA);
-    expect(fit.shown).toBeLessThan(20);
-    expect(fit.shown * fit.pitch).toBeLessThanOrEqual(BAG_AREA);
+  it("trims the tail and spends a note line when nothing else fits", () => {
+    // 120 px: 24 goes to "+N more in the expanded card", 96 holds six lines.
+    expect(fitDetailLines(10, 120)).toEqual({ pitch: 16, shown: 6 });
   });
 
   it("is stable for an empty line list", () => {
-    expect(fitDetailLines(0, BAG_AREA)).toEqual({ pitch: 22, shown: 0 });
+    expect(fitDetailLines(0, 120)).toEqual({ pitch: 22, shown: 0 });
+  });
+});
+
+describe("card plan", () => {
+  it("grows the shop card and keeps every compare row", () => {
+    // A nine-line epic reads as six lines once its built-in stats are one row;
+    // eight compare rows still cannot fit where the card starts, so it grows.
+    const plan = planCard({
+      ...SHOP,
+      lineCount: 6,
+      rowCount: 8,
+      hasTable: true,
+    });
+    expect(plan.rows).toBe(8);
+    expect(plan.top).toBe(680);
+    expect(plan.lines.shown).toBe(4);
   });
 
-  it("leaves a nine-line shop roll room for a three-row table", () => {
-    const fit = fitDetailLines(9, SHOP_AREA);
-    expect(fit.shown).toBe(9);
-    expect(SHOP_AREA - fit.shown * fit.pitch).toBeGreaterThanOrEqual(96);
+  it("keeps the short card top when the whole roll and table fit", () => {
+    const plan = planCard({
+      ...SHOP,
+      lineCount: 5,
+      rowCount: 4,
+      hasTable: true,
+    });
+    expect(plan).toEqual({
+      top: 742,
+      rows: 4,
+      lines: { pitch: 22, shown: 5 },
+    });
   });
 
-  it("gives a ten-line shop roll a two-row table rather than one row", () => {
-    const fit = fitDetailLines(10, SHOP_AREA);
-    expect(fit.shown).toBe(10);
-    expect(SHOP_AREA - fit.shown * fit.pitch).toBeGreaterThanOrEqual(64);
+  it("grows the bag card and only gives rows up at the line floor", () => {
+    const plan = planCard({
+      ...BAG,
+      lineCount: 6,
+      rowCount: 8,
+      hasTable: true,
+    });
+    expect(plan.top).toBe(756);
+    expect(plan.rows).toBe(5);
+    expect(plan.lines).toEqual({ pitch: 16, shown: 6 });
+  });
+
+  it("has no table for an item the shop does not compare", () => {
+    const plan = planCard({
+      ...BAG,
+      lineCount: 3,
+      rowCount: 0,
+      hasTable: false,
+    });
+    expect(plan.rows).toBe(0);
+    expect(plan.lines).toEqual({ pitch: 22, shown: 3 });
   });
 });
 

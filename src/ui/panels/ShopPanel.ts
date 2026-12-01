@@ -216,8 +216,14 @@ export class ShopPanel {
         ),
       );
     }
-    this.detail = createDetailBox(kit, DETAIL_TOP, DETAIL_BOTTOM, (view) =>
-      this.itemInfo.open(view),
+    // The card grows up to just under the "more stock soon" line when an item
+    // needs room for its whole roll and compare table.
+    this.detail = createDetailBox(
+      kit,
+      DETAIL_TOP,
+      DETAIL_BOTTOM,
+      (view) => this.itemInfo.open(view),
+      680,
     );
     this.actionBar = createActionBar(kit, ACTION_Y, 50, (id) =>
       this.onAction(id),
