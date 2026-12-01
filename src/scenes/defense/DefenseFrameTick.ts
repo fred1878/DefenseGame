@@ -27,6 +27,7 @@ import type { AllyInstance } from "../../entities/Ally";
 import type { Damageable } from "../../combat/rules/DamageSystem";
 import { tickDefenseSpellWorld } from "./DefenseSpellWorldTick";
 import { tickCrushingBlows } from "./talentWeaponHits";
+import { syncWallBandDamage } from "./WallBandArt";
 import type { EnemyTarget } from "./DefenseEnemyTargets";
 import {
   coinHeadsBuffPct,
@@ -283,6 +284,10 @@ export function tickDefenseWorld(
   );
   run.wallHp = enemyTick.wallHp;
   run.playerInvulnMs = enemyTick.playerInvulnMs;
+  syncWallBandDamage(
+    run.wallBand,
+    run.wallHpStart > 0 ? run.wallHp / run.wallHpStart : 1,
+  );
   run.enemyProjectiles = enemyTick.enemyProjectiles;
   // Bodies thrown by a Crushing Blow hurt what they reach as they fly.
   tickCrushingBlows({

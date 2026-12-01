@@ -31,7 +31,8 @@
  *   --menus a,b            subset of endless,wavePlanner,trader,blacksmith
  *   --early                also open Endless / Wave Planner before the Town
  *                          prefetch settles (a player who taps straight away)
- *   --cpuprofile           write a .cpuprofile per cold open of run 1
+ *   --cpuprofile           write a .cpuprofile per open of run 1 (early,
+ *                          cold and warm)
  *   --gate                 exit 1 when the build regresses past the thresholds
  *   --work-regress <f>     allowed growth in newText / texUpload (default 0.10)
  *   --time-regress <f>     allowed growth in tap→frame median (default 0.30)
@@ -343,6 +344,10 @@ function summarise(runs) {
     s.worstMeasureText = r1(wfm("measureText"));
     s.worstFillText = r1(wfm("fillText"));
     s.worstLongestTaskMs = r1(wfm("longestTaskMs"));
+    s.worstDrawCalls = r1(wfm("drawCalls"));
+    s.worstFbCreate = r1(wfm("fbCreate"));
+    s.worstFbAttach = r1(wfm("fbAttach"));
+    s.worstShaderLink = r1(wfm("shaderLink"));
     s.worstReadyBefore = wf.filter((w) => w.readyBefore).length;
     s.worstReadyDuring = wf.filter((w) => w.readyDuring).length;
     summary[k] = s;
@@ -397,15 +402,16 @@ function worstFrameSection(label, summary) {
     "",
     "The widest gap between animation frames, from the tap until 500 ms after the panel is up.",
     "`image` uploads are prefetched assets (`<img>` / ImageBitmap sources); `canvas` uploads are",
-    "panel labels rasterised at DPR; `px` is the pixels uploaded. `panel up` counts runs where the",
-    "panel already reported its targets when the gap started, `ready in gap` runs where it became",
-    "ready inside the gap (so the gap contains the panel build).",
+    "panel labels rasterised at DPR; `px` is the pixels uploaded. `draws` / `fb new` / `shaders`",
+    "are the GL draw calls, framebuffer allocations and shader links inside the gap, i.e. what the",
+    "frame itself did. `panel up` counts runs where the panel already reported its targets when the",
+    "gap started, `ready in gap` runs where it became ready inside the gap (the gap holds the build).",
     "",
-    "| menu:phase | worst frame ms | at ms from tap | image uploads | canvas uploads | px uploaded | measureText | fillText | longest task ms | panel up | ready in gap |",
-    "|---|---|---|---|---|---|---|---|---|---|---|",
+    "| menu:phase | worst frame ms | at ms from tap | image uploads | canvas uploads | px uploaded | measureText | fillText | draws | fb new | shaders | longest task ms | panel up | ready in gap |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ...rows.map(
       ([k, s]) =>
-        `| ${k} | ${s.worstFrameMs} | ${s.worstStartMs}–${s.worstEndMs} | ${s.worstUploadImage} | ${s.worstUploadCanvas} | ${s.worstUploadPx} | ${s.worstMeasureText} | ${s.worstFillText} | ${s.worstLongestTaskMs} | ${s.worstReadyBefore}/${s.n} | ${s.worstReadyDuring}/${s.n} |`,
+        `| ${k} | ${s.worstFrameMs} | ${s.worstStartMs}–${s.worstEndMs} | ${s.worstUploadImage} | ${s.worstUploadCanvas} | ${s.worstUploadPx} | ${s.worstMeasureText} | ${s.worstFillText} | ${s.worstDrawCalls} | ${s.worstFbCreate} | ${s.worstShaderLink} | ${s.worstLongestTaskMs} | ${s.worstReadyBefore}/${s.n} | ${s.worstReadyDuring}/${s.n} |`,
     ),
     "",
   ].join("\n");

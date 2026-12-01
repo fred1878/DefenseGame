@@ -273,6 +273,26 @@ export const UI_TEXTURE = {
   panelTall: "ui_hud_panel_tall",
 } as const;
 
+/**
+ * North settlement wall band (`public/assets/structures/`). 32×32 orthogonal
+ * cobble wall segments: a lit top face over a stone block front, drawn in the
+ * same 3/4 view as the rest of the world instead of a flat wall texture. Tiles
+ * horizontally. `stoneB` is the same segment with its cobble courses shifted, so
+ * the two can be mixed along the band and one tile does not repeat across the
+ * field. CC0 — Dungeon Crawl Stone Soup textures orthogonally re-rendered by
+ * LukeMS; "desolation" wall tileset
+ * (opengameart.org/content/2d-dungeon-walls-set-32px).
+ */
+export const WALL_BAND_TEXTURE = {
+  stone: "wall_band_stone",
+  stoneB: "wall_band_stone_b",
+} as const;
+
+export const WALL_BAND_ASSETS = [
+  { key: WALL_BAND_TEXTURE.stone, file: "wall_band_stone.png" },
+  { key: WALL_BAND_TEXTURE.stoneB, file: "wall_band_stone_b.png" },
+] as const;
+
 export const UI_ASSET_ROOT = "assets/ui/gothic";
 
 /** Gothic defense field obstacles (`public/assets/sprites/obstacles/`). */

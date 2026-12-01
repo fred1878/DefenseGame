@@ -1,5 +1,4 @@
 import { defenseObstaclePlacements } from "../../config/defense";
-import { PALETTE } from "../../ui/theme/uiPalette";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import { recordPlayerHealed, recordPlayerHit } from "../../e2e/combatTally";
@@ -33,6 +32,7 @@ import {
   setDefenseWorldLayerTarget,
 } from "../../world/defenseWorldAddHook";
 import { configureDefenseObstacleArt } from "../../world/defenseObstacleSprite";
+import { createWallBand, type WallBand } from "./WallBandArt";
 import { defensePlayerStart } from "../../world/defenseSpawns";
 import {
   defensePlayAreaLayout,
@@ -52,6 +52,8 @@ export type DefenseWorldBootstrapResult = {
   registerWorldDraw: (go: Phaser.GameObjects.GameObject) => void;
   registerUiDraw: (go: Phaser.GameObjects.GameObject) => void;
   damageNumbers: DamageNumberFx;
+  /** Cobblestone wall band that cracks as `run.wallHp` drops (null in endless). */
+  wallBand: WallBand | null;
 };
 
 export type DefenseWorldBootstrapInput = {
@@ -114,17 +116,20 @@ export function bootstrapDefenseWorld(
   registerWorld(decorLayer);
   registerWorld(player.sprite);
 
+  let wallBand: WallBand | null = null;
   if (!endless) {
-    const wall = scene.add
-      .rectangle(
-        0,
-        -halfH + 20,
-        halfW * 2,
-        worldUnit(40, scene.registry),
-        PALETTE.zinc600,
-      )
-      .setOrigin(0.5, 0);
-    registerWorld(wall);
+    // Runs from the field edge to the old 40 px face: the extra 20 px of
+    // backdrop near doubles the masonry scale, so cracks read at gameplay zoom.
+    const wallTop = -halfH;
+    const bandHeight = worldUnit(60, scene.registry);
+    wallBand = createWallBand({
+      scene,
+      leftX: -halfW,
+      topY: wallTop,
+      width: halfW * 2,
+      tileSize: bandHeight,
+      registerWorldDraw: registerWorld,
+    });
   }
 
   const obstacleGroup = scene.physics.add.staticGroup();
@@ -176,6 +181,7 @@ export function bootstrapDefenseWorld(
     registerWorldDraw: registerWorld,
     registerUiDraw: registerUi,
     damageNumbers,
+    wallBand,
   };
 }
 
