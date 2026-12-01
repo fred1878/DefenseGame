@@ -294,6 +294,54 @@ cached panel should need neither `measureText` nor a texture upload; (3) extend
 keep-alive to the Haunted Well / Plague Clinic panels, which currently rebuild;
 (4) gate or prewarm the early-open path, the largest single number on the board.
 
+### Second reading, after the label fix (1 Dec 2026)
+
+`main` @ `ac550a72`, same protocol, [run
+46628294005](https://github.com/fred1878/DefenseGame/actions/runs/46628294005).
+The panel kit now remembers the last colour / weight / glow per Text and skips
+identical writes, so a repaint of unchanged content does not re-render a canvas.
+
+| menu:phase | tap→frame ms | longest task | new Text | tex uploads | measureText |
+|---|---:|---:|---:|---:|---:|
+| trader:cold | 1744.8 | 336 | 174 | 787 | 638 |
+| trader:warm | **1381.4** | 330 | 0 | **98** | **98** |
+| blacksmith:cold | 1881 | 333 | 132 | 554 | 466 |
+| blacksmith:warm | 1713.2 | 338 | 0 | **3** | **3** |
+| endless:warm | 1760.2 | 335 | −171 | 593 | 411 |
+| wavePlanner:warm | 1784.6 | 334 | −171 | 681 | 623 |
+
+The shop reopen's label work is largely gone: blacksmith **74 → 3** texts
+re-measured and re-uploaded, trader **158 → 98**. The 60 that went are exactly
+the card price / name / meta colour writes. The trader's residual 98 is not a
+write our code makes any more — the fake-scene harness shows a reopen changing
+zero label values and zero style writes — so it is Phaser re-rendering ~98 texts
+for a reason not yet identified; that is the open thread on this row.
+
+Tap→frame did not move on this runner (trader 1420 → 1381 ms, blacksmith
+1425 → 1713 ms, inside run-to-run noise), which the profiles explain below.
+
+### What the profiles name
+
+Run 1 now records a V8 profile of each menu's cold *and* warm open, and the
+report prints the top self-time functions of each. The ~335 ms long task every
+open pays is **not our JavaScript**:
+
+* `(program)` — samples V8 cannot attribute to JS, i.e. native work — is 94–98 %
+  of every profiled open, cold and warm alike.
+* The largest named entry is `texImage2D` (27–92 ms), the canvas-to-texture
+  upload; `measureText` shows up at 1 % or less (6–63 ms) and `updateText` at
+  0–1 % (10–13 ms).
+* The remaining JS (Phaser's `save`, `e.exports`, `syncFont`, `initialize`) is
+  single-digit milliseconds per function.
+
+So on this runner the constant task is texture rasterisation and upload through
+SwiftShader's software WebGL — a CI artifact in absolute terms, since a real GPU
+does that off-thread. It also sets the priority: cutting object and text counts
+(what the shop work does) shrinks the *named* JS and the counters, but cannot
+move these tap→frame medians much, because the time is not in JS. The levers
+that would are fewer pixels drawn per open (Town still renders behind the panel)
+and less to upload, not less JavaScript.
+
 ## Caveats
 
 * CI and this box render WebGL with SwiftShader (CPU), which inflates GPU-side
