@@ -582,6 +582,41 @@ open is 263 ms (Endless) and 623 ms (Wave Planner) faster, so unlike the shops
 the roster panels had enough re-rasterising to move the wall clock, not only
 the counters.
 
+**Early roster opens (1 Dec 2026).** The audit's `--early` rows tap the Haunted
+Well and Plague Clinic straight after Town boots, while its background prefetch
+is still running. Those opens used to gate on `ensureTownReachableReady` — the
+whole prefetch: every SFX decode, all spell, gear and talent icons, all combat
+sprites and FX, the defense data and the Defense/DebugMenu chunks. The rosters
+draw none of that. They use the Town boot art (UI parts and fonts) and the
+enemy/wave catalogs, so they now wait only on `ensureRosterDataReady` (the
+defense data JSON), and the prefetch warms the two setup-scene chunks instead.
+A load that lands after the scene was dismissed no longer mounts a panel into
+it (`showPanel` checks the scene is still alive).
+
+What is left is the prefetch's own work: the panel is up ~1.3 s after the tap,
+but the first frame waits behind an in-flight texture batch (`worst frame ms`),
+and that is the same ~350 ms native canvas → texture task every open pays. The
+scan cannot be made shorter from the panel side without pausing Town's loader
+at tap time, which would freeze Town ~1 s before the panel appears.
+
+Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs, `--early`), median per
+open, run `46654886291` (head `346acfd9`, before) → run `46692420197` (head
+`0e6012e1`):
+
+| menu:phase | tap→frame | tex uploads | measureText | prefetch done at tap |
+|---|---|---|---|---|
+| endless:early | 5006 → **2408 ms** | 1067 → 595 | 411 → 411 | no → no |
+| wavePlanner:early | 3334 → **2028 ms** | 681 → 681 | 623 → 623 | no → no |
+| endless:warm | 1834 → 1629 ms | 593 → 0 | 411 → 0 | yes → yes |
+| endless:cold | 1581 → 1930 ms | 593 → 0 | 411 → 0 | yes → yes |
+
+The uploads left in the early row are the panel's own labels (595 / 681). The
+tap no longer waits for the prefetch, but it still starts before it; what the
+early open saves is the queueing time, not the prefetch's frames. The one row
+that got worse is `endless:cold`: it is the first open after the prefetch
+settles, whose tail now starts a few seconds later because the early panels
+paused Town's loader. It costs ~350 ms more, and the early open saves ~2.6 s.
+
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most
 of the tap→frame time above — are absent. Its text counts therefore run far
