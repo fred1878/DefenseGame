@@ -221,8 +221,8 @@
       {
         "atMs": 0,
         "enemyId": "grunt_t2",
-        "count": 8,
-        "intervalMs": 630
+        "count": 5,
+        "intervalMs": 1100
       },
       {
         "atMs": 2600,
@@ -263,13 +263,13 @@
       {
         "atMs": 3600,
         "enemyId": "arrow_rain_archer_t2",
-        "count": 2,
+        "count": 1,
         "intervalMs": 2100
       },
       {
         "atMs": 5600,
         "enemyId": "javelineer_t2",
-        "count": 2,
+        "count": 1,
         "intervalMs": 2100
       },
       {
@@ -286,8 +286,8 @@
       {
         "atMs": 0,
         "enemyId": "grunt_t2",
-        "count": 11,
-        "intervalMs": 650
+        "count": 7,
+        "intervalMs": 1080
       },
       {
         "atMs": 2200,
@@ -310,8 +310,8 @@
       {
         "atMs": 2800,
         "enemyId": "bruiser_t2",
-        "count": 3,
-        "intervalMs": 1000
+        "count": 2,
+        "intervalMs": 2000
       },
       {
         "atMs": 3000,
@@ -345,14 +345,14 @@
       {
         "atMs": 0,
         "enemyId": "grunt_t2",
-        "count": 13,
-        "intervalMs": 580
+        "count": 10,
+        "intervalMs": 770
       },
       {
         "atMs": 2000,
         "enemyId": "fast_sapper_t2",
-        "count": 3,
-        "intervalMs": 750
+        "count": 2,
+        "intervalMs": 1500
       },
       {
         "atMs": 2400,
@@ -369,8 +369,8 @@
       {
         "atMs": 2600,
         "enemyId": "bruiser_t2",
-        "count": 3,
-        "intervalMs": 950
+        "count": 2,
+        "intervalMs": 1900
       },
       {
         "atMs": 2800,
@@ -387,8 +387,8 @@
       {
         "atMs": 3000,
         "enemyId": "arrow_rain_archer_t2",
-        "count": 3,
-        "intervalMs": 1430
+        "count": 2,
+        "intervalMs": 2860
       },
       {
         "atMs": 4500,
@@ -404,14 +404,14 @@
       {
         "atMs": 0,
         "enemyId": "grunt_t2",
-        "count": 15,
-        "intervalMs": 530
+        "count": 12,
+        "intervalMs": 670
       },
       {
         "atMs": 1800,
         "enemyId": "fast_sapper_t2",
-        "count": 3,
-        "intervalMs": 720
+        "count": 2,
+        "intervalMs": 1440
       },
       {
         "atMs": 2200,
@@ -428,8 +428,8 @@
       {
         "atMs": 2500,
         "enemyId": "bruiser_t2",
-        "count": 3,
-        "intervalMs": 920
+        "count": 2,
+        "intervalMs": 1840
       },
       {
         "atMs": 2600,
@@ -446,20 +446,20 @@
       {
         "atMs": 2800,
         "enemyId": "arrow_rain_archer_t2",
-        "count": 3,
-        "intervalMs": 1380
+        "count": 2,
+        "intervalMs": 2760
       },
       {
         "atMs": 4200,
         "enemyId": "javelineer_t2",
-        "count": 3,
-        "intervalMs": 1280
+        "count": 2,
+        "intervalMs": 2560
       },
       {
         "atMs": 6200,
         "enemyId": "grunt_t2",
-        "count": 3,
-        "intervalMs": 800
+        "count": 2,
+        "intervalMs": 1600
       }
     ]
   },

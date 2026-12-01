@@ -923,11 +923,10 @@ the tier-2 body of every line instead — `grunt` → `grunt_t2` is ×1.36 HP an
 
 Ranged share moves ≤1.3 points (8–13% on every night) and siege share ≤1
 point. Raw HP falls 1–10% (night 8: 2,854 → 2,823; night 5: 1,731 → 1,554)
-because the priced challenge trades HP against damage: the budget is what is
-held, not the HP line. Nights 1–4 never had a multiplier and read the same.
+because the priced challenge trades HP against damage: the budget is what is held, not the HP line. Nights 1–4 never had a multiplier and read the same.
 This is an authoring change, not a measured one — the next `mode=fights` run
 is the arbiter, and `docs/sim-baselines/economy.json` is stale until the bands
-are re-recorded.
+are re-recorded. Nights 7–10 were cut again on 1 December — see *Re-author, nights 7–10* below.
 
 ### The tier-2 price: what the replay measured (30 November 2026)
 
@@ -947,9 +946,9 @@ same spawn schedule, for the same reward. The two runs differ in one thing:
 | 12 | 54 → 43 | 4,655 → 4,600 | 561 → 519 | 609 → 610 | 78 → 79% |
 
 Fewer, individually heavier bodies at a *lower* HP and damage total is the
-harder night, by 25–34 points at nights 7–10. The tiered nights price 0.99–1.01×
-their factored twins, so the ladder records the budget and none of the
-difficulty. That is the finding, and it is worth more unpatched than patched:
+harder night, by 25–34 points at nights 7–10. Before the cut below, the tiered
+nights priced 0.99–1.01× their factored twins, so the ladder recorded the budget
+and none of the difficulty. That is the finding, and it is worth more unpatched than patched:
 the price is the reference per-body challenge ratings, night budgets and `/gold`
 are authored against, and a fudge inside it would stop it saying what it
 measured.
@@ -1013,10 +1012,7 @@ What the ladder does record, and all it should:
 `node scripts/enemy-challenge.mjs --sweep` regenerates the twins, the order and
 the exponent table from the committed fight report and the factored waves.
 
-The remedy is authoring or the power model, not the price: re-author the counts
-toward the measured win rate, or put a composition term where
-`rangedDamageShare` already lives in `nightPressure`, where `fit` can search it
-against fights.
+The remedy is authoring or the power model, not the price.
 
 What this did not do: change any `challengeRating` in `enemies.json`, or a
 night's counts or reward. The Δ column still answers "which tier-2 rows are
@@ -1024,6 +1020,50 @@ under-authored against their own class" (grunt_t2 −0.4, sentry_archer_t2 −5.
 reaver_t2 −35.0); re-pricing those, or re-authoring the counts toward the
 measured win rate, is the next pass and would need its own `mode=fights` run.
 `docs/sim-baselines/economy.json` is stale until the bands are re-recorded.
+
+### Re-author, nights 7–10 (1 December 2026)
+
+Nights 7–10 came down by 20–24% of their priced budget — the authoring half of
+that remedy, with the power model left alone. The rule was to scale every group
+by 0.8 and round, never below one body per group, with the grunt line absorbing
+the rounding and each group's spawn span held (`intervalMs` recomputed from the
+old count, so the groups arrive over the same window). Night 7's cut is spread
+rather than taken off the opening line alone: grunts 8 → 5, one javelineer and
+one archer. No reward, `atMs`, tier or specialist type changed.
+
+| night | bodies | challenge | /gold | measured win, before |
+|---|---|---|---|---|
+| 7 | 22 → 17 | 303 → 241 (−20%) | 3.03 → 2.41 | 63% |
+| 8 | 26 → 21 | 387 → 295 (−24%) | 3.37 → 2.56 | 59% |
+| 9 | 31 → 25 | 441 → 350 (−21%) | 3.39 → 2.69 | 69% |
+| 10 | 38 → 30 | 550 → 436 (−21%) | 3.24 → 2.56 | 68% |
+
+The cut is sized from the only measured exchange rate in the tree — the tier-2
+swap itself moved 20–26% of the bodies for 25–34 points at constant price — so
+taking back about a fifth of the budget is the first cut aimed at the ~85% the
+campaign treats as comfortable. It is a first cut and nothing more: the ladder
+has no validated points-per-percent slope, which is the same reason it has no
+concentration term. If the replay lands above 90%, give the budget back; if it
+is still under 75%, this was not enough.
+
+What it does to the ladder: nights 7–10 now read **2.41–2.69** per gold against
+3.05–3.43 at nights 6, 11 and 12 and 4.71 at night 5. That dip is the cut made
+visible — those nights buy the player less challenge per gold than their
+neighbours, which is what "easier" looks like on this ladder.
+
+The two cuts are not the same shape. Night 8 takes its reduction off the cheap
+line, so its price per body falls 14.9 → 14.0, the direction the measurement
+says is easier. Night 7's spread cut reads 14.2 where 13.8 was, because a
+javelineer and an archer are dearer bodies than a grunt; what it buys instead is
+a night that is still itself — the opening grunt line is 5 of its original 8
+rather than half of them, and every specialist type is still on the field. Which
+of the two reads as "same difficulty" is what the replay is for. In both, the
+absolute wall and ranged pressure fall only as far as the counts do.
+
+The run that checks it is `sim.yml` with `mode=fight-model`, `task=report`,
+`nights=7,8,9,10`: 81 fights a night across the 27 strategies. Read it against
+the 63 / 59 / 69 / 68% baseline above, not against the 93% factored waves.
+
 
 ### Composition in the power model
 

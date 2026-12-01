@@ -12,10 +12,10 @@ Counts below are per-night totals (grunt groups summed). Nights **1–2** are a 
 | 4 | 55 | 6× grunt, 8× skirmisher; bruiser, siege, sentry, archer |
 | 5 | 70 | 26 tier-2 bodies: 8× grunt, 8× skirmisher; sapper×2, siege, charger×2; archer×3, javelineer, reaver |
 | 6 | 85 | 21 tier-2 bodies: 10× grunt, 2 bruisers; sapper×3, siege, charger, lobber×2; archer×2 |
-| 7 | 100 | 22 tier-2 bodies: 10× grunt, 2 bruisers; all five specialists; archer×2, javelineer×2 |
-| 8 | 115 | 26 tier-2 bodies: 11× grunt, 3 bruisers; siege×2, charger×2; lobber, ward; ranged mix |
-| 9 | 130 | 31 tier-2 bodies: 13× grunt, 3 bruisers; sapper×3, siege×2, charger×2, lobber×2, ward |
-| 10 | 170 | 38 tier-2 bodies: 18× grunt, 3 bruisers; full specialist ramp + grunt reinforcement |
+| 7 | 100 | 17 tier-2 bodies: 7× grunt, 2 bruisers; all five specialists; archer, javelineer |
+| 8 | 115 | 21 tier-2 bodies: 7× grunt, 2 bruisers; siege×2, charger×2; lobber, ward; ranged mix |
+| 9 | 130 | 25 tier-2 bodies: 10× grunt, 2 bruisers; sapper×2, siege×2, charger×2, lobber×2, ward; archer×2, javelineer×2 |
+| 10 | 170 | 30 tier-2 bodies: 14× grunt, 2 bruisers; specialist ramp + 2× grunt reinforcement |
 | 11 | 175 | 42 tier-2 bodies: 16× grunt, 4 bruisers; specialist counts peak before milestone |
 | 12 | 200 | Milestone: 43 tier-2 bodies: 14× grunt, 5 bruisers, 4 archers, 5 javelineers; 3 siege, 3 charger, 3 lobber, 2 ward, 4 sapper |
 | 13 | 215 | 63 enemies, 7,266 HP: night-12 mix + 6 skirmishers, reaver; HP ×1.42, damage ×1.69; 1 elite bruiser |
@@ -38,7 +38,10 @@ tier rows are HP-heavy (HP ×1.18–1.49, damage ×1.0–1.50 on eleven of the t
 (`challenge × (anchor / bodies)^p`) was tried next and also dropped: no exponent in 0.3–0.8
 reorders the nights toward the measured order, and the value that could breaks nights 13–20. The
 ladder therefore records the budget, not the difficulty — the tiered nights price 0.99–1.01×
-their factored twins — which is the finding; re-authoring the counts is the next pass. The power model reads the new nights closely (predicted 64%, real 72%);
+their factored twins — which is the finding. Nights 7–10 were then thinned by 21–24% of their priced
+budget (22/26/31/38 bodies down to 17/21/25/30, `/gold` 2.41–2.69), and the run that checks
+it is `sim.yml` `mode=fight-model`, `task=report`, `nights=7,8,9,10`;
+[ECONOMY_SIM.md](./ECONOMY_SIM.md) has the detail. The power model reads the new nights closely (predicted 64%, real 72%);
 numbers and residuals in [sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md)
 and the pricing in [ECONOMY_SIM.md](./ECONOMY_SIM.md).
 
