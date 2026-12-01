@@ -31,11 +31,13 @@ Counts below are per-night totals (grunt groups summed). Nights **1–2** are a 
 fights: 27 strategies, p10/p50/p90 saves, seed 1) and the win rate per night is 75 / 90 / 63 /
 59 / 69 / 68 / 70 / 79% for nights 5–12. Holding the priced challenge constant did **not** hold
 difficulty: the factored waves won 93 / 93 / 94 / 94 / 83 / 78% on nights 7–12, so the tier-2
-bodies are some 25 points harder at nights 7–10 — a tier-2 body carries 1.36× the HP but 1.75×
-the damage. The price now weights damage over HP (`cost^0.4 · pressure^0.6`), which lifts the
-light tier-2 bodies ~3–11% and drops the HP-heavy ones, but leaves each night's total within 4%
-of where it was: the gap is the night's concentration, not the axis split, and re-authoring the
-counts is the next pass. The power model reads the new nights closely (predicted 64%, real 72%);
+bodies are some 25 points harder at nights 7–10 — with fewer bodies, and *less* total HP and
+damage than the waves they replaced. A damage-weighted price was tried for that and dropped: the
+tier rows are HP-heavy (HP ×1.18–1.49, damage ×1.0–1.50 on eleven of the twelve, 1.75 on
+`grunt_t2`), so it pushed the four nights that got harder down 2–4%. The price charges for the
+concentration instead — `(30 / bodies)^0.5`, so nights 5–8 carry ×1.07–1.20 and 10–12 ×0.84–0.89,
++12–16% over their factored twins — which prices the swap's average cost but not which nights
+paid it (night 6 fields 21 bodies and wins 90%). Re-authoring the counts is the next pass. The power model reads the new nights closely (predicted 64%, real 72%);
 numbers and residuals in [sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md)
 and the pricing in [ECONOMY_SIM.md](./ECONOMY_SIM.md).
 

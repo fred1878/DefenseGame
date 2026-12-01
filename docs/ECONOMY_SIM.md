@@ -903,46 +903,91 @@ This is an authoring change, not a measured one — the next `mode=fights` run
 is the arbiter, and `docs/sim-baselines/economy.json` is stale until the bands
 are re-recorded.
 
-### Pricing the tier-2 damage (30 November 2026)
+### The tier-2 price: split dropped, concentration priced (30 November 2026)
 
 The real-fight replay of nights 5–12 (648 fixed-step fights, see
 [sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md))
-settled that swap: nights 7–10 win 63 / 59 / 69 / 68% where the factored waves
-won 93 / 93 / 94 / 94% at the same priced challenge. Part of that is the axis
-split. `challenge = sqrt(cost · pressure)` charged a body that went ×1.36 HP
-but ×1.75 damage as ×1.6 worth of body, so the price is now
-`cost^0.4 · pressure^0.6` (`COST_SHARE` / `PRESSURE_SHARE` in
-`scripts/enemy-challenge.mjs`): the grunt still scores 10, and damage — the
-axis that ends a run — buys 0.6 of the price.
+settled where the price is wrong. Nights 7–10 win 63 / 59 / 69 / 68% where the
+factored waves won 93 / 93 / 94 / 94% — at the same priced challenge, on the
+same spawn schedule, for the same reward. The two runs differ in one thing:
 
-Per body the light tier-2 line rises and the heavies fall, because most of a
-heavy's growth was HP:
+| night | bodies | total HP | total damage | challenge | real win |
+|---|---|---|---|---|---|
+| 7 | 29 → 22 | 2,142 → 2,065 | 270 → 263 | 300 → 303 | 93 → 63% |
+| 8 | 35 → 26 | 2,854 → 2,823 | 341 → 323 | 388 → 387 | 93 → 59% |
+| 9 | 41 → 31 | 3,182 → 3,111 | 391 → 370 | 441 → 441 | 94 → 69% |
+| 10 | 51 → 38 | 3,860 → 3,704 | 495 → 472 | 554 → 550 | 94 → 68% |
+| 11 | 54 → 42 | 4,315 → 4,290 | 542 → 515 | 596 → 600 | 83 → 70% |
+| 12 | 54 → 43 | 4,655 → 4,600 | 561 → 519 | 609 → 610 | 78 → 79% |
 
-| body | 0.5 / 0.5 | 0.4 / 0.6 |
-|---|---|---|
-| grunt_t2 | 16.05 | 16.58 |
-| skirmisher_t2 | 12.19 | 13.52 |
-| reaver_t2 | 20.58 | 21.64 |
-| javelineer_t2 | 7.45 | 7.83 |
-| bruiser_t2 | 28.10 | 23.47 |
-| ward_t2 | 16.81 | 15.47 |
-| slow_siege_t2 | 16.58 | 15.33 |
+Fewer, individually heavier bodies at a *lower* HP and damage total is the
+harder night, by 25–34 points at nights 7–10.
 
-At night level the split is close to a wash — 5: 330 → 343 (+4%), then 291 →
-285, 303 → 297, 387 → 374, 441 → 428, 550 → 539, 600 → 582, 610 → 586 (−2 to
-−4%) — and that is the finding worth keeping. The tier-2 nights are not
-under-priced because damage was weighted wrong; they are under-priced because
-**fewer, heavier bodies are harder than the same priced challenge spread over
-more of them**: the price is linear in the count and the difficulty is not. The
-`/gold` ladder in [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) moved with the new
-split (monotone, ~2–4% lower on 6–20) and the campaign's gold was authored
-against the old numbers.
+**The axis split is dropped.** `cost^0.4 · pressure^0.6` was in the tree for a
+day and the measurements do not support it. It was written against "a tier-2
+body carries 1.36× the HP but 1.75× the damage"; on the authored rows only
+`grunt_t2` reaches 1.75×, and the line is HP-heavy — HP ×1.18–1.49 across all
+twelve tier-2 rows, damage ×1.0–1.50 on eleven of them. Weighting damage harder
+therefore lowers the price of exactly the bodies that got heavier:
+
+| body | cost | press | even | 0.4 / 0.6 | Δ |
+|---|---|---|---|---|---|
+| grunt_t2 | 13.64 | 18.88 | 16.05 | 16.58 | +3.3% |
+| skirmisher_t2 | 7.27 | 20.43 | 12.19 | 13.51 | +10.9% |
+| reaver_t2 | 16.00 | 26.46 | 20.58 | 21.64 | +5.1% |
+| javelineer_t2 | 5.82 | 9.54 | 7.45 | 7.83 | +5.1% |
+| slow_siege_t2 | 24.55 | 11.20 | 16.58 | 15.33 | −7.5% |
+| ward_t2 | 25.45 | 11.10 | 16.81 | 15.47 | −8.0% |
+| bruiser_t2 | 69.09 | 11.43 | 28.10 | 23.47 | −16.5% |
+
+At night level it moves the four nights that got *harder* the wrong way — 5–12:
+330 → 343, then 291 → 285, 303 → 297, 387 → 374, 441 → 428, 550 → 539, 600 →
+582, 610 → 586, which is −2 to −4% on nights 7–12. There is also nothing to
+calibrate it against: the counts were authored at 0.5 / 0.5, so both runs sit at
+equal price by construction and the pair carries no axis information at all.
+`challenge` is `sqrt(cost · pressure)` again; the finding below is what the day
+bought.
+
+**The concentration is priced.** The sum is linear in the body count and the
+measured difficulty is not: the swap cut bodies 20–26% on every night and cost
+25–34 points where it was felt. A night's price is now its summed body price
+times `(30 / bodies)^0.5` — the quadratic-mean ratio rather than the sum,
+anchored at a mid-campaign body count (`BODIES_REF`, `CONCENTRATION_EXP`) — so
+the same budget in fewer, heavier bodies costs more.
+[ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) shows it per night as `conc`,
+`priced` and `/gold`:
+
+| night | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|
+| bodies | 26 | 21 | 22 | 26 | 31 | 38 | 42 | 43 |
+| challenge | 330 | 291 | 303 | 387 | 441 | 550 | 600 | 610 |
+| conc | ×1.07 | ×1.20 | ×1.17 | ×1.07 | ×0.98 | ×0.89 | ×0.85 | ×0.84 |
+| priced | 354 | 348 | 354 | 416 | 433 | 489 | 507 | 510 |
+| /gold | 5.06 | 4.10 | 3.54 | 3.62 | 3.33 | 2.88 | 2.90 | 2.55 |
+
+Against their factored twins the tiered nights now price +15 / +16 / +15 / +16 /
++13 / +12% on nights 7–12: the swap's average cost, paid on every night.
+
+What it does not do is reproduce *which* nights paid it, and that is worth
+stating rather than hiding. The measured cost was not uniform — 25–34 points at
+7–10, 0–13 at 11–12 — while the count cut was 20–26% everywhere, so the
+exponent is a shape, not a fit: the two runs moved price and count together,
+which leaves one degree of freedom and no way to separate the level from the
+slope. The counter-example is night 6 — 21 bodies, the fewest of the run, and a
+90% win rate — which `conc` calls the second-hardest night of the campaign. The
+measured curve is non-monotone (75 / 90 / 63 / 59 / 69 / 68 / 70 / 79%), and no
+smooth term in count, HP or damage follows it, so the price carries the level of
+the swap and the next `mode=fights` run has to settle the shape. The `/gold`
+line is the part that improved: the straight sum read 3.0–4.7 across nights
+5–12 with nights 10–12 cheapest; with the concentration charged it reads
+2.55–5.06 and 10–12 are still the cheap end — where the replay found the wins.
 
 What this did not do: change any `challengeRating` in `enemies.json`, or a
-night's counts or reward. The Δ column now answers "which tier-2 rows are
-under-authored against their own class" (grunt_t2 −1.2, sentry_archer_t2 −6.8,
-reaver_t2 −41.1); re-pricing those, or re-authoring the counts toward the
+night's counts or reward. The Δ column still answers "which tier-2 rows are
+under-authored against their own class" (grunt_t2 −0.4, sentry_archer_t2 −5.4,
+reaver_t2 −35.0); re-pricing those, or re-authoring the counts toward the
 measured win rate, is the next pass and would need its own `mode=fights` run.
+`docs/sim-baselines/economy.json` is stale until the bands are re-recorded.
 
 ### Composition in the power model
 
