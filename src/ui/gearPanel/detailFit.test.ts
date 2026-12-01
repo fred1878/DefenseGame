@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { fitCompareRows, fitDetailLines } from "./gearPanelDetail";
 
-// Detail-box heights in the panels: the bag box is the tight one.
-const BAG_AREA = 1108 - 14 - (836 + 68); // 190px for lines + compare
-const SHOP_AREA = 1086 - 14 - (742 + 68); // 262px
+// Detail-box heights in the panels: the bag box is the tight one. Lines start
+// 90 px under the card's top when an item has a tile.
+const BAG_AREA = 1108 - 14 - (836 + 90); // 168px for lines + compare
+const SHOP_AREA = 1086 - 14 - (742 + 90); // 240px
 
 describe("detail line fit", () => {
   it("keeps the roomy pitch for a short roll", () => {
@@ -12,12 +13,16 @@ describe("detail line fit", () => {
     expect(fit.shown).toBe(4);
   });
 
-  it("fits a five-affix epic with its three base rows in the bag box", () => {
-    // plate_cuirass: armour, max HP, move speed, then five affixes.
-    const fit = fitDetailLines(8, BAG_AREA);
-    expect(fit.shown).toBe(8);
-    expect(fit.pitch).toBeLessThanOrEqual(22);
-    expect(fit.pitch).toBeGreaterThanOrEqual(16);
+  it("trims a wide roll in the bag box to keep a two-row table", () => {
+    // plate_cuirass: armour, max HP, move speed, then five affixes. Nine lines
+    // at 16 px leave 24 px, so the tail gives way: five lines, the "+N more"
+    // note, then a table with two rows under it.
+    for (const count of [7, 8, 9, 10]) {
+      const fit = fitDetailLines(count, BAG_AREA);
+      expect(fit.shown).toBe(5);
+      expect(fit.pitch).toBeGreaterThanOrEqual(16);
+      expect(BAG_AREA - fit.shown * fit.pitch).toBeGreaterThanOrEqual(88);
+    }
   });
 
   it("fits ten lines in the taller shop box", () => {
@@ -40,6 +45,12 @@ describe("detail line fit", () => {
     const fit = fitDetailLines(9, SHOP_AREA);
     expect(fit.shown).toBe(9);
     expect(SHOP_AREA - fit.shown * fit.pitch).toBeGreaterThanOrEqual(96);
+  });
+
+  it("gives a ten-line shop roll a two-row table rather than one row", () => {
+    const fit = fitDetailLines(10, SHOP_AREA);
+    expect(fit.shown).toBe(10);
+    expect(SHOP_AREA - fit.shown * fit.pitch).toBeGreaterThanOrEqual(64);
   });
 });
 

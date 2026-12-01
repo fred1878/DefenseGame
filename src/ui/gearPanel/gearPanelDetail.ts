@@ -34,6 +34,19 @@ const COMPARE_RESERVE = 46;
  * collapsing to a single leftover row.
  */
 const COMPARE_TABLE_RESERVE = 96;
+/**
+ * The least a compare table can be: divider, title and two rows. A card too
+ * short for the three-row block (the bag's 272 px box) settles for this.
+ */
+const COMPARE_TWO_ROWS = 64;
+/**
+ * Fewest item lines a wide roll keeps when the card is too short for both it
+ * and a readable table. Below this the roll is the item's identity and the
+ * table gives way instead.
+ */
+const DETAIL_MIN_LINES = 5;
+/** Height of the "+N more in the expanded card" note a trimmed roll spends. */
+const COMPARE_NOTE = 24;
 /** Gaps around the compare title, in px: tight so the rows above the card's
  * bottom edge are the table's, not the spacing's. */
 const CMP_DIVIDER_GAP = 2;
@@ -76,25 +89,44 @@ export type DetailLineFit = {
  * How many of an item's text lines fit above the compare block. A five-affix
  * epic (or a plate base plus five affixes) is eight lines, which needs the
  * tighter pitch; the compare rows give up their room first, never the item.
+ *
+ * A wide roll on a short card cannot have both: the bag box holds nine lines
+ * at 16 px (144 px of 168) but a two-row table needs 88 more once the "+N more"
+ * note is counted. There the tail is trimmed to DETAIL_MIN_LINES so the table
+ * keeps two rows instead of collapsing to one leftover row. Where even that
+ * will not fit, the lines win the space.
  */
 export function fitDetailLines(count: number, area: number): DetailLineFit {
   const cap = Math.min(count, DETAIL_LINES);
   if (cap <= 0) return { pitch: LINE_PITCH, shown: 0 };
   // Six lines read better at the roomy pitch; anything wider earns its space,
   // but a roll that still fits at the tightest pitch leaves the compare block
-  // a whole table. If it cannot, the item's lines win and the table shrinks.
-  const reserve =
-    cap <= 6
-      ? COMPARE_RESERVE
-      : cap * LINE_MIN_PITCH + COMPARE_TABLE_RESERVE <= area
-        ? COMPARE_TABLE_RESERVE
-        : 0;
+  // a whole table.
+  let shown = cap;
+  let reserve = COMPARE_RESERVE;
+  if (cap > 6) {
+    const tight = cap * LINE_MIN_PITCH;
+    if (tight + COMPARE_TABLE_RESERVE <= area) {
+      reserve = COMPARE_TABLE_RESERVE;
+    } else if (tight + COMPARE_TWO_ROWS <= area) {
+      reserve = COMPARE_TWO_ROWS;
+    } else {
+      // The roll gets trimmed, so the card also spends a line on "+N more …";
+      // the two-row table has to fit under both.
+      const room = Math.floor(
+        (area - COMPARE_TWO_ROWS - COMPARE_NOTE) / LINE_MIN_PITCH,
+      );
+      shown = Math.max(DETAIL_MIN_LINES, Math.min(cap, room));
+      const needed = COMPARE_TWO_ROWS + COMPARE_NOTE;
+      reserve = shown * LINE_MIN_PITCH + needed <= area ? needed : 0;
+    }
+  }
   const usable = Math.max(0, area - reserve);
   const pitch = Math.max(
     LINE_MIN_PITCH,
-    Math.min(LINE_PITCH, Math.floor(usable / cap)),
+    Math.min(LINE_PITCH, Math.floor(usable / shown)),
   );
-  return { pitch, shown: Math.min(cap, Math.floor(usable / pitch)) };
+  return { pitch, shown: Math.min(shown, Math.floor(usable / pitch)) };
 }
 
 type DetailLineSlot = {
