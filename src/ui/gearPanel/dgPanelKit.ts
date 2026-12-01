@@ -664,7 +664,8 @@ export class DgKit {
             p.box.g.fillStyle(hexToInt(DG_THEME.accentGoldBright), 1);
             p.box.g.fillRect(p.x, 156, w, 2);
           }
-          p.label.setColor(
+          setTextColor(
+            p.label,
             on ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
           );
           p.icon?.setAlpha(on ? 1 : 0.55);
@@ -752,11 +753,46 @@ export class DgKit {
  * `color` (the item's rarity colour; `on` false clears it). Pixel text
  * shadow, so it works in every renderer.
  */
+type PaintedText = { color?: string; fontStyle?: string; glow?: string };
+
+/**
+ * What the helpers below last wrote to each Text. `setColor`, `setFontStyle`
+ * and `setShadow` each re-render the text's canvas — a full measureText plus a
+ * texture upload — even when the value is unchanged, and a warm panel repaint
+ * walks every label it painted on the way out. Remembering the last value
+ * makes repainting unchanged content free.
+ */
+const paintedText = new WeakMap<Phaser.GameObjects.Text, PaintedText>();
+
+/** Recolour a Text, skipping the canvas re-render when it is already that colour. */
+export function setTextColor(t: Phaser.GameObjects.Text, color: string): void {
+  const painted = paintedText.get(t) ?? {};
+  if (painted.color === color) return;
+  paintedText.set(t, { ...painted, color });
+  t.setColor(color);
+}
+
+/** Re-weight a Text, skipping the re-render when the weight already matches. */
+export function setTextFontStyle(
+  t: Phaser.GameObjects.Text,
+  fontStyle: string,
+): void {
+  const painted = paintedText.get(t) ?? {};
+  if (painted.fontStyle === fontStyle) return;
+  paintedText.set(t, { ...painted, fontStyle });
+  t.setFontStyle(fontStyle);
+}
+
+/** Glow a Text, skipping the re-render when the glow already matches. */
 export function setTextGlow(
   t: Phaser.GameObjects.Text,
   color: string,
   on: boolean,
 ): void {
+  const glow = on ? color : "";
+  const painted = paintedText.get(t) ?? {};
+  if (painted.glow === glow) return;
+  paintedText.set(t, { ...painted, glow });
   if (on) {
     t.setShadow(0, 0, color, 10, false, true);
   } else {
@@ -824,10 +860,9 @@ export function layoutRuns(
       t.setVisible(false);
       continue;
     }
-    t.setPosition(px, y)
-      .setColor(part.color ?? baseColor)
-      .setFontStyle(part.bold ? "bold" : "normal")
-      .setVisible(true);
+    t.setPosition(px, y).setVisible(true);
+    setTextColor(t, part.color ?? baseColor);
+    setTextFontStyle(t, part.bold ? "bold" : "normal");
     fitText(t, part.text, right - px);
     px += t.width || 0;
     // A trimmed run ends in "…", so nothing after it can fit either.

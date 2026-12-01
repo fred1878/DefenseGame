@@ -17,6 +17,7 @@ import { DG_THEME } from "../theme/dgTheme";
 import {
   DgKit,
   fitText,
+  setTextColor,
   setTextGlow,
   statLine,
   type Box,
@@ -182,15 +183,16 @@ export function createCard(
       );
       tile.show(v.tile, { dim: v.locked });
       tile.icon?.setVisible(!v.locked);
-      price.setText(v.price).setColor(v.priceColor);
+      price.setText(v.price);
+      setTextColor(price, v.priceColor);
       const pw = price.width || 0;
       coin
         ?.setPosition(x + CARD_W - 10 - pw - 10, y + 19)
         .setAlpha(v.locked ? 0.5 : 1);
-      name.setColor(v.nameColor);
+      setTextColor(name, v.nameColor);
       setTextGlow(name, v.tile.color, !!v.glow);
       fitText(name, v.name, CARD_W - 72 - pw - 30);
-      meta.setColor(v.metaColor);
+      setTextColor(meta, v.metaColor);
       fitText(meta, v.meta, CARD_W - 82);
       // Stat line: every stat, measured left to right and trimmed once full.
       stats.layout(
