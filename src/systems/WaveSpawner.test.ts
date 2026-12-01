@@ -169,6 +169,8 @@ describe("wave hpMul helpers", () => {
     expect(scaledEnemyDef(grunt, 1)).toBe(grunt);
     expect(scaledEnemyDef(grunt, 0.01).hp).toBe(1);
     expect(scaledEnemyDef(grunt, eliteHpMul()).displayName).toBe("Elite Grunt");
+    expect(scaledEnemyDef(grunt, eliteHpMul()).elite).toBe(true);
+    expect(scaledEnemyDef(grunt, eliteHpMul() - 0.01).elite).toBeUndefined();
     expect(grunt.hp).toBe(10);
   });
 });

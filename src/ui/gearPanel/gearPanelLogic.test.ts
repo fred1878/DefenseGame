@@ -206,6 +206,63 @@ describe("gearPanelLogic reducer", () => {
     });
   });
 
+  it("sells every bag item at once and keeps the worn gear", () => {
+    const save = panelSave(
+      1,
+      0,
+      [owned(1, "cap"), owned(2, "cap"), owned(3, "band")],
+      { helm: 1 },
+    );
+    const r = reduceGearPanel(ctx, save, createGearPanelState(), {
+      type: "sellAll",
+    });
+    expect(r.save.gold).toBe(sellValue(10, 30) + sellValue(30, 30));
+    expect(r.save.gear.items.map((i) => i.uid)).toEqual([1]);
+    expect(r.save.gear.equipped.helm).toBe(1);
+    expect(r.state).toMatchObject({
+      selectedUid: null,
+      status: "Sold 2 items for 12g",
+    });
+    // An empty bag sells nothing and leaves the save untouched.
+    const bare = panelSave(1, 0, [owned(1, "cap")], { helm: 1 });
+    expect(
+      reduceGearPanel(ctx, bare, createGearPanelState(), { type: "sellAll" })
+        .save,
+    ).toBe(bare);
+  });
+
+  it("sells only the bag items the active filter shows", () => {
+    const save = panelSave(
+      1,
+      0,
+      [owned(1, "cap"), owned(2, "cap"), owned(3, "band")],
+      { helm: 1 },
+    );
+    const r = reduceGearPanel(
+      ctx,
+      save,
+      { ...createGearPanelState(), filter: "armour" },
+      { type: "sellAll" },
+    );
+    // Uid 1 is worn, so only the spare cap (uid 2) is in the sell tab.
+    expect(r.save.gold).toBe(sellValue(10, 30));
+    expect(r.save.gear.items.map((i) => i.uid)).toEqual([1, 3]);
+    expect(r.save.gear.equipped.helm).toBe(1);
+    expect(r.state).toMatchObject({
+      selectedUid: null,
+      status: "Sold 1 item for 3g",
+    });
+    // No bag item matches the filter: nothing is sold.
+    expect(
+      reduceGearPanel(
+        ctx,
+        save,
+        { ...createGearPanelState(), filter: "weapons" },
+        { type: "sellAll" },
+      ).save,
+    ).toBe(save);
+  });
+
   it("blocks unequip into a full bag", () => {
     const save = panelSave(
       1,

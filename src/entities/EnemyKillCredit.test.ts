@@ -39,8 +39,17 @@ function expectCredit(credited: boolean): void {
   expect(killHooks.gearKilled).toHaveBeenCalledTimes(calls);
   expect(killHooks.talentKilled).toHaveBeenCalledTimes(calls);
   if (credited) {
-    // The scene clock is what both hooks are stamped with.
-    expect(killHooks.gearKilled).toHaveBeenCalledWith(0);
+    // The scene clock is what both hooks are stamped with; gear also receives
+    // the victim's id, position and max HP for kill-detonation gear.
+    expect(killHooks.gearKilled).toHaveBeenCalledWith(
+      0,
+      expect.objectContaining({
+        id: expect.any(String),
+        x: expect.any(Number),
+        y: expect.any(Number),
+        maxHp: expect.any(Number),
+      }),
+    );
     expect(killHooks.talentKilled).toHaveBeenCalledWith(0);
   }
 }

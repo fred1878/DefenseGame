@@ -53,18 +53,30 @@ const sell = (o: Partial<GearPanelState> = {}) => buy({ tab: "bag", ...o });
 describe("shopPanelView", () => {
   it("builds the header and tab counts from the save", () => {
     const s = panelSave(4, 321, [owned(1, "iron_sword")]);
-    expect(shopHeader(smith, s)).toMatchObject({
+    expect(shopHeader(smith, s, buy())).toMatchObject({
       title: panelShops.blacksmith.title,
       subtitle: `Night 4 · Level 0/${smithMax}`,
       gold: "321g",
       sellCount: "1 in bag",
     });
-    expect(shopHeader(trader, s).subtitle).toBe(
+    expect(shopHeader(trader, s, buy()).subtitle).toBe(
       `Night 4 · Level 0/${traderMax} · New stock every night`,
     );
-    expect(shopHeader(shopPanelCtx("blacksmith"), s).subtitle).toMatch(
+    expect(shopHeader(shopPanelCtx("blacksmith"), s, buy()).subtitle).toMatch(
       /^Night 4 · Level 0\/0$/,
     );
+    // The Sell badge counts what the active filter chip shows.
+    const bag = panelSave(4, 321, [
+      owned(1, "iron_sword"),
+      owned(2, "leather_cap"),
+    ]);
+    expect(shopHeader(smith, bag, sell()).sellCount).toBe("2 in bag");
+    expect(shopHeader(smith, bag, sell({ filter: "armour" })).sellCount).toBe(
+      "1 in bag",
+    );
+    expect(
+      shopHeader(smith, bag, sell({ filter: "jewellery" })).sellCount,
+    ).toBe("0 in bag");
   });
 
   it("shows chips only for categories in stock", () => {
@@ -282,11 +294,37 @@ describe("shopPanelView", () => {
     expect(shopActions(smith, s, sell()).map((x) => x.enabled)).toEqual([
       false,
       false,
+      false,
     ]);
+    expect(shopActions(smith, s, sell())[2]).toMatchObject({
+      id: "sellAll",
+      label: "Sell all",
+      enabled: false,
+    });
     const bag = panelSave(1, 0, [owned(2, "iron_sword")]);
     expect(shopActions(smith, bag, sell({ selectedUid: 2 }))[0]!.label).toMatch(
       /^Sell · \d+g$/,
     );
+    // The whole bag's value, whether or not one item is selected.
+    expect(shopActions(smith, bag, sell())[2]).toMatchObject({
+      id: "sellAll",
+      label: expect.stringMatching(/^Sell all · \d+g$/),
+      enabled: true,
+    });
+    // "Sell all" counts only the bag items the active filter shows.
+    const mixed = panelSave(1, 0, [
+      owned(2, "iron_sword"),
+      owned(3, "leather_cap"),
+    ]);
+    const total = (a: { label: string }) =>
+      Number(/(\d+)g/.exec(a.label)?.[1] ?? 0);
+    const everything = shopActions(smith, mixed, sell())[2]!;
+    const weapons = shopActions(smith, mixed, sell({ filter: "weapons" }))[2]!;
+    expect(total(weapons)).toBeGreaterThan(0);
+    expect(total(weapons)).toBeLessThan(total(everything));
+    expect(
+      shopActions(smith, mixed, sell({ filter: "jewellery" }))[2],
+    ).toMatchObject({ id: "sellAll", label: "Sell all", enabled: false });
   });
 
   it("treats shop offers as affordable when debug infinite gold is on", () => {
@@ -300,11 +338,13 @@ describe("shopPanelView", () => {
     expect(actions[0]!.enabled).toBe(true);
   });
 
-  it("shows the status or a sell-back hint under the bar", () => {
+  it("shows the status or a hint under the bar", () => {
     expect(shopFootnote(smith, buy()).text).toBe(
-      `Bought gear goes to your bag. Sell back for ${panelLoot.sellBackPct}%.`,
+      "Bought gear goes to your bag.",
     );
-    expect(shopFootnote(smith, sell()).text).toMatch(/sell for \d+%/);
+    // The sell-back rate already sits next to the bag count in the heading, so
+    // the footnote does not repeat it.
+    expect(shopFootnote(smith, sell()).text).toBe("");
     expect(shopFootnote(smith, buy({ status: "Bought X" }))).toEqual({
       text: "Bought X",
       color: DG_THEME.accentGoldBright,

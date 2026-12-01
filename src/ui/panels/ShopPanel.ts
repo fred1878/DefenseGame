@@ -75,6 +75,8 @@ type Chip = {
  * Blacksmith / Trader overlay (DG Theme): Buy / Sell tabs, filter chips, a
  * 2-column card grid with "Coming soon" stock, detail + compare and one
  * bottom action bar. Upgrade / reroll show in the bar when nothing is selected.
+ * The Sell tab's "Sell all" sells what the active filter shows at the usual
+ * sell-back rate.
  */
 export class ShopPanel {
   private readonly kit: DgKit;
@@ -118,7 +120,7 @@ export class ShopPanel {
     const kit = this.kit;
 
     const head = kit.header(
-      shopHeader(ctx, getSave()).title,
+      shopHeader(ctx, getSave(), this.state).title,
       () => this.close(),
       ctx.shop.id === "blacksmith" ? "hammer" : "coins",
     );
@@ -225,8 +227,12 @@ export class ShopPanel {
       (view) => this.itemInfo.open(view),
       GRID_TOP - 24,
     );
-    this.actionBar = createActionBar(kit, ACTION_Y, 50, (id) =>
-      this.onAction(id),
+    this.actionBar = createActionBar(
+      kit,
+      ACTION_Y,
+      50,
+      (id) => this.onAction(id),
+      3,
     );
     this.footnote = kit.text(270, 1172, "", {
       size: 12,
@@ -246,6 +252,7 @@ export class ShopPanel {
       buy: { type: "buy" },
       buyEquip: { type: "buyEquip" },
       sell: { type: "sell" },
+      sellAll: { type: "sellAll" },
       equip: { type: "equip" },
       unequip: { type: "unequip" },
       upgrade: { type: "upgradeShop" },
@@ -275,7 +282,7 @@ export class ShopPanel {
     const save = this.getSave();
     const ctx = this.ctx;
     const st = this.state;
-    const head = shopHeader(ctx, save);
+    const head = shopHeader(ctx, save, st);
     // Shrink rather than trim: the trader's line ends in "New stock every
     // night" and the tail is the part worth keeping.
     fitTextShrinking(this.subtitle, head.subtitle, 244);

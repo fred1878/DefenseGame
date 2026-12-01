@@ -441,30 +441,39 @@ Top level:
 | `rarities` | Object keyed by `common`, `magic`, `rare`, `epic`, `legendary` (all five required). |
 | `bases` | Object keyed by base id: the item types players can own (weapons, armour, rings, trinkets). |
 | `affixes` | Object keyed by affix id: random prefix / suffix pool rolled onto magic, rare and epic items. |
-| `uniques` | Object keyed by unique id: authored items at each rarity above common, with fixed stats, procs, optional `mechanics` (thorns, aegis, spell echo, execute, momentum, wallbond, flurry, kill heal, kill refund) and an optional active-ability `active` row. |
+| `uniques` | Object keyed by unique id: authored items at each rarity above common, with fixed stats, procs, optional `mechanics` (thorns, aegis, spell echo, execute, momentum, wallbond, flurry, kill heal, kill refund, condition damage, thermal shock, stormchain, riposte, soulflare, arc aura) and an optional active-ability `active` row. |
 
 `uniques.*.mechanics` rows — one row per flag; every number is the authored absolute value (no percentage of a base), parsed by `normalizeGearMechanic` and folded per kind by `mergeMechanics` (stacking rules: [ITEMS.md](./ITEMS.md) §9). Not boot-required: a unique may omit `mechanics` entirely.
 
 | Field | Kinds | Meaning |
 |-------|-------|---------|
-| `kind` | every row | Which flag the row is: `thorns`, `aegis`, `spellEcho`, `execute`, `momentum`, `wallbond`, `flurry`, `killHeal`, `killRefund` or `conditionDamage`. |
+| `kind` | every row | Which flag the row is: `thorns`, `aegis`, `spellEcho`, `execute`, `momentum`, `wallbond`, `flurry`, `killHeal`, `killRefund`, `conditionDamage`, `thermalShock`, `stormchain`, `riposte`, `soulflare` or `arcAura`. |
 | `condition` | `conditionDamage` | State the row reads before it pays out: `{ kind: belowHpPct, pct }`, `{ kind: aboveHpPct, pct }`, `{ kind: targetBelowHpPct, pct }`, `{ kind: nearWall }` or `{ kind: awayFromWall }`. Evaluated at the damage choke point with live player HP, the target's HP and the scene's wall proximity. |
 | `pct` | `conditionDamage` | Threshold percent for an HP condition (inclusive: at 30% HP a `belowHpPct` 30 row is active). Not used by the wall conditions. |
 | `flat` | `thorns` | Damage reflected to a melee attacker that hits the player, in HP. |
-| `cooldownMs` | `aegis` | Milliseconds each spent charge takes to regenerate; charges queue, so a shortfall refills one per interval. Must be greater than 0. |
-| `charges` | `aegis` | Optional hits the shield starts with, each on its own recharge timer; positive integer, defaults to 1. |
+| `cooldownMs` | `aegis`, `thermalShock`, `soulflare` | Aegis: milliseconds each spent charge takes to regenerate; charges queue, so a shortfall refills one per interval. Thermal shock / soulflare: per-enemy (or global) cooldown before that reaction may fire again. Must be greater than 0. |
+| `charges` | `aegis`, `riposte` | Aegis: optional hits the shield starts with (defaults to 1). Riposte: most counters the item banks; both are positive integers. |
 | `chancePct` | `spellEcho` | Percent chance that a cast spell resolves a second time. |
 | `powerPct` | `spellEcho` | Power of the repeated cast, as a percent of the original. |
 | `belowPct` | `execute` | Enemy health percent at or below which the damage bonus applies. |
-| `bonusPct` | `execute` | Extra damage percent against enemies inside that health window. |
+| `bonusPct` | `execute`, `thermalShock`, `riposte` | Extra damage percent: execute uses it inside the health window, thermal shock on a reacting hit (or, with `buffMs`, on every hit inside that window), riposte on the weapon hit that spends a counter. |
 | `perStackPct` | `momentum`, `flurry` | Attack-speed percent granted by each stack of the buff. |
 | `maxStacks` | `momentum`, `flurry` | Most stacks the buff holds before it stops growing. |
-| `durationMs` | `momentum`, `flurry` | Milliseconds a stack lasts before it decays away. |
+| `durationMs` | `momentum`, `flurry`, `riposte` | Milliseconds a stack or a banked riposte counter lasts before it decays away. |
 | `rangeWu` | `wallbond` | Distance from the wall band that still counts as "near the wall", in WU. |
 | `damagePct` | `wallbond` | Extra damage percent while the player is near the wall. |
 | `healPct` | `killHeal` | Percent of max HP healed to the player when an enemy dies. |
 | `damagePct` | `conditionDamage` | Extra damage percent while the condition holds; rows with the same condition add, different conditions stay separate. |
 | `ms` | `killRefund` | Milliseconds taken off every active-ability cooldown when an enemy dies. |
+| `damageType` | `thermalShock`, `stormchain`, `soulflare`, `arcAura` | Damage type the reaction, arc, detonation or aura deals. Thermal shock also picks its side: `fire` reacts to a chilled target, `frost` to a burning one. |
+| `damage` | `stormchain`, `arcAura` | Damage each chain arc or aura pulse deals to one enemy, in HP. |
+| `everyHits` | `stormchain` | Weapon hits the meter counts before it arcs; positive integer. |
+| `jumps` | `stormchain` | Most enemies one arc hits, nearest first; positive integer. |
+| `stunMs` | `thermalShock` | Milliseconds the reacted enemy is stunned for. |
+| `buffMs` | `thermalShock` | Optional. When set, the reaction does not boost the hit that triggered it: it opens a window of `bonusPct` extra damage on every hit the player lands for this many milliseconds. Must be greater than 0. |
+| `radiusWu` | `soulflare`, `arcAura` | Radius the detonation or aura reaches, in WU. |
+| `damagePctMaxHp` | `soulflare` | Detonation damage as a percent of the killed enemy's max HP. |
+| `intervalMs` | `arcAura` | Milliseconds between aura pulses while equipped; must be greater than 0, since a zero interval would pulse every frame. |
 
 `generation`:
 

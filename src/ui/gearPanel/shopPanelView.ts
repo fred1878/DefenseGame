@@ -28,6 +28,7 @@ import {
   GEAR_FILTERS,
   listEntries,
   bagEntries,
+  filteredBagEntries,
   shopEntries,
   type GearFilter,
   type GearPanelContext,
@@ -125,6 +126,7 @@ export type ShopHeaderView = {
 export function shopHeader(
   ctx: GearPanelContext,
   save: SaveGame,
+  state: GearPanelState,
 ): ShopHeaderView {
   const shop = ctx.shop!;
   const info = shopUpgradeInfo(ctx, save);
@@ -136,7 +138,9 @@ export function shopHeader(
     subtitle: parts.join(" · "),
     gold: `${save.gold}g`,
     buyCount: String(shopEntries(ctx, save).length),
-    sellCount: `${bagItems(save.gear).length} in bag`,
+    // The Sell badge follows the active filter chip, like the list and the
+    // "Sell all" total beside it.
+    sellCount: `${filteredBagEntries(ctx, save, state.filter).length} in bag`,
   };
 }
 
@@ -497,6 +501,7 @@ export type ActionView = {
     | "buy"
     | "buyEquip"
     | "sell"
+    | "sellAll"
     | "equip"
     | "unequip"
     | "upgrade"
@@ -508,34 +513,51 @@ export type ActionView = {
   enabled: boolean;
 };
 
-/** Bottom action bar for the shop panel (1–2 buttons). */
+/**
+ * Sell tab: sell / equip the selected bag item, plus one "Sell all" that
+ * sells every bag item the active filter shows (worn gear is never in it) at
+ * the usual sell-back rate.
+ */
+function bagActions(
+  ctx: GearPanelContext,
+  save: SaveGame,
+  state: GearPanelState,
+): ActionView[] {
+  const entry = bagEntries(ctx, save).find((e) => e.key === state.selectedUid);
+  const shown = filteredBagEntries(ctx, save, state.filter);
+  const total = shown.reduce((n, e) => n + (e.price ?? 0), 0);
+  return [
+    {
+      id: "sell",
+      label: entry?.price != null ? `Sell · ${entry.price}g` : "Sell",
+      icon: "coins",
+      style: "sell",
+      enabled: !!entry,
+    },
+    {
+      id: "equip",
+      label: "Equip",
+      icon: "arrowUp",
+      style: "equip",
+      enabled: !!entry,
+    },
+    {
+      id: "sellAll",
+      label: shown.length > 0 ? `Sell all · ${total}g` : "Sell all",
+      icon: "coins",
+      style: "sell",
+      enabled: shown.length > 0,
+    },
+  ];
+}
+
+/** Bottom action bar for the shop panel (1–3 buttons). */
 export function shopActions(
   ctx: GearPanelContext,
   save: SaveGame,
   state: GearPanelState,
 ): ActionView[] {
-  if (state.tab === "bag") {
-    const entry =
-      state.selectedUid === null
-        ? undefined
-        : bagEntries(ctx, save).find((e) => e.key === state.selectedUid);
-    return [
-      {
-        id: "sell",
-        label: entry?.price != null ? `Sell · ${entry.price}g` : "Sell",
-        icon: "coins",
-        style: "sell",
-        enabled: !!entry,
-      },
-      {
-        id: "equip",
-        label: "Equip",
-        icon: "arrowUp",
-        style: "equip",
-        enabled: !!entry,
-      },
-    ];
-  }
+  if (state.tab === "bag") return bagActions(ctx, save, state);
   const policy = shopEconomyPolicy(ctx);
   const entry =
     state.selectedOffer === null
@@ -588,26 +610,26 @@ export function shopActions(
   ];
 }
 
-/** Line under the action bar: the last status message, else a hint. */
+/**
+ * Line under the action bar: the last status message, else a hint. The
+ * sell-back rate is not repeated here: the heading already shows it next to
+ * the item count.
+ */
 export function shopFootnote(
   ctx: GearPanelContext,
   state: GearPanelState,
 ): { text: string; color: string } {
   if (state.status)
     return { text: state.status, color: DG_THEME.accentGoldBright };
-  const pct = ctx.loot.sellBackPct;
   if (state.tab === "requests" && ctx.shop) {
     const pays = ctx.shop.ctx.shops.trader.requests.payoutPct;
     return {
-      text: `Requests pay ${pays}% (normal selling pays ${pct}%).`,
+      text: `Requests pay ${pays}%.`,
       color: DG_THEME.textSecondary,
     };
   }
   return {
-    text:
-      state.tab === "shop"
-        ? `Bought gear goes to your bag. Sell back for ${pct}%.`
-        : `Items sell for ${pct}% of their value.`,
+    text: state.tab === "shop" ? "Bought gear goes to your bag." : "",
     color: DG_THEME.textSecondary,
   };
 }

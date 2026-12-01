@@ -290,6 +290,46 @@ export type GearMechanicPower = {
 };
 
 /**
+ * Rough damage multiplier for the reaction / trigger mechanics, so a statless
+ * unique is not priced at zero. The uptimes are deliberately blunt: thermal
+ * shock fires on about a third of hits, a riposte counter is spent a quarter
+ * of the time, and the chain / detonation / aura rows are priced against a
+ * 40-DPS weapon baseline. Only relative ordering matters to the sim.
+ */
+function reactionMechanicPower(mechanics: readonly GearMechanic[]): number {
+  let mult = 1;
+  for (const m of mechanics) {
+    switch (m.kind) {
+      case "thermalShock":
+        // A held window counts for its share of the reaction cooldown; a
+        // hit-only reaction is priced at about a third of the hits.
+        mult *=
+          1 +
+          (m.bonusPct / 100) *
+            (m.buffMs === undefined
+              ? 0.35
+              : Math.min(1, m.buffMs / m.cooldownMs));
+        break;
+      case "stormchain":
+        mult *= 1 + (m.damage * m.jumps) / (m.everyHits * 40);
+        break;
+      case "riposte":
+        mult *= 1 + (m.bonusPct / 100) * 0.25;
+        break;
+      case "soulflare":
+        mult *= 1 + (m.damagePctMaxHp / 100) * 0.15;
+        break;
+      case "arcAura":
+        mult *= 1 + m.damage / (m.intervalMs / 1000) / 40;
+        break;
+      default:
+        break;
+    }
+  }
+  return mult;
+}
+
+/**
  * Price the merged gear mechanics and actives. Execute adds `bonusPct` to the
  * last `belowPct` of each enemy's health, so a kill takes (1 − b) + b ÷ (1 + k)
  * of the damage. Wallbond counts for the model's `nearWallShare` of the fight.
@@ -359,6 +399,7 @@ export function gearMechanicPower(
       }
     }
   }
+  out.damageMult *= reactionMechanicPower(mechanics);
   for (const a of actives) {
     const e = a.effect;
     if (e.kind !== "rally" || a.cooldownMs <= 0) continue;
