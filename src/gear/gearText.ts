@@ -62,14 +62,10 @@ export const FLAT_STAT_LABELS: Record<
 
 /**
  * Stats where a positive roll is a good thing but reads as a smaller number.
- *
- * The convention, shared by the item lines, the compare table and the info
- * tooltip: a roll that cuts the labelled number is printed negated (9% sooner
- * cooldown reads "−9% cooldown") and the arrow / colour say whether that
- * helps, so the sign always follows the number on screen rather than the
- * stored roll. The compare table and the tooltip apply it by passing
- * `sign: -1` with `lowerIsBetter`; a stat whose value simply grows (armour
- * damage reduction) prints as it is.
+ * The sign follows the number on screen (9% sooner cooldown reads "−9%
+ * cooldown") and the arrow / colour say whether it helps; the compare table and
+ * the tooltip apply the same rule through `reduced`. A stat whose value simply
+ * grows (armour damage reduction) prints as it is.
  */
 const REDUCED_STATS: ReadonlySet<FlatStatId> = new Set([
   "cooldownPct",
@@ -423,27 +419,28 @@ const MEASURES: Measure[] = [
 ];
 
 /**
- * Diffs for the per-element / per-spell stat maps. `sign` flips a stat that is
- * stored as a reduction (cooldown) so the tooltip reads exactly like the item
- * line and the compare table: −9% cooldown, a drop that helps the player.
+ * Diffs for the per-element / per-spell stat maps. `reduced` marks a stat stored
+ * as a reduction (cooldown): it reads negated and lower is better, so the
+ * tooltip says −9% cooldown for a drop that helps, like the item line and the
+ * compare table.
  */
 function keyedDiffs(
   before: Record<string, number>,
   after: Record<string, number>,
   label: (key: string) => string,
-  sign = 1,
-  lowerIsBetter = false,
+  reduced = false,
 ): StatDiff[] {
+  const sign = reduced ? -1 : 1;
   const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
   const out: StatDiff[] = [];
   for (const k of [...keys].sort()) {
-    const delta = round2(((after[k] ?? 0) - (before[k] ?? 0)) * sign);
-    if (Math.abs(delta) < 0.05) continue;
+    const change = ((after[k] ?? 0) - (before[k] ?? 0)) * sign;
+    if (Math.abs(change) < 0.05) continue;
     out.push({
       label: label(k),
-      delta,
-      text: `${signed(delta)}% ${label(k)}`,
-      better: lowerIsBetter ? delta < 0 : delta > 0,
+      delta: change,
+      text: `${signed(change)}% ${label(k)}`,
+      better: reduced ? change < 0 : change > 0,
     });
   }
   return out;
@@ -485,13 +482,11 @@ export function diffGear(
       sa.spellDamagePct,
       (k) => `${spellLabel(k)} damage`,
     ),
-    // Cooldown is stored as a reduction: 9 means 9% shorter, so it reads (and
-    // scores) as −9% cooldown — a drop that helps, not a rise.
+    // A positive cooldown roll is 9% shorter: it reads −9% and a drop helps.
     ...keyedDiffs(
       sb.spellCooldownPct,
       sa.spellCooldownPct,
       (k) => `${spellLabel(k)} cooldown`,
-      -1,
       true,
     ),
   );

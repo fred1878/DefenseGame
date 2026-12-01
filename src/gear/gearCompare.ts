@@ -90,14 +90,14 @@ const MEASURES: Measure[] = [
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Rounded number with trailing zeros dropped (6.37, 6, 0.25). */
+/**
+ * Rounded number with trailing zeros dropped (6.37, 6, 0.25). A bare value (no
+ * "+"), but a reduction row's drop uses the minus glyph the item lines and the
+ * info tooltip print.
+ */
 function fmt(v: number, digits = 0, suffix = ""): string {
-  const f = 10 ** digits;
-  const r = Math.round(v * f) / f;
-  const n = Object.is(r, -0) ? 0 : r;
-  // A bare value (no "+"), but a reduction row's drop keeps the same minus
-  // glyph the item lines and the info tooltip use.
-  return `${n < 0 ? MINUS : ""}${Math.abs(n)}${suffix}`;
+  const r = Math.round(v * 10 ** digits) / 10 ** digits;
+  return `${r < 0 ? MINUS : ""}${Math.abs(r)}${suffix}`;
 }
 
 function row(
@@ -123,17 +123,17 @@ function row(
 }
 
 /**
- * Rows for the per-element / per-spell stat maps. `sign` flips a stat that is
- * stored as a reduction (cooldown) so the row reads like the item line and the
- * tooltip: −9% cooldown, a drop that helps the player.
+ * Rows for the per-element / per-spell stat maps. `reduced` marks a stat stored
+ * as a reduction (cooldown): it reads negated and lower is better, so −9%
+ * cooldown is a drop that helps the player.
  */
 function keyedRows(
   before: Record<string, number | undefined>,
   after: Record<string, number | undefined>,
   label: (k: string) => string,
-  sign = 1,
-  lowerIsBetter = false,
+  reduced = false,
 ): CompareRow[] {
+  const sign = reduced ? -1 : 1;
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];
   return keys
     .sort()
@@ -144,7 +144,7 @@ function keyedRows(
         (after[k] ?? 0) * sign,
         2,
         "%",
-        lowerIsBetter,
+        reduced,
       ),
     )
     .filter((r): r is CompareRow => r !== null);
@@ -184,13 +184,11 @@ export function compareGear(
       sa.spellDamagePct,
       (k) => `${spellLabel(k)} damage`,
     ),
-    // Cooldown is stored as a reduction: 9 means 9% shorter, so it reads (and
-    // scores) as −9% cooldown — a drop that helps, not a red rise.
+    // A positive cooldown roll is 9% shorter: it reads −9% and a drop helps.
     ...keyedRows(
       sb.spellCooldownPct,
       sa.spellCooldownPct,
       (k) => `${spellLabel(k)} cooldown`,
-      -1,
       true,
     ),
   );
