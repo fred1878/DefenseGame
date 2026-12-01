@@ -562,6 +562,26 @@ dismisses once) and a real-Phaser close → reopen of both buildings in
 `TownSceneFlows.scene.test.ts`, which asserts the setup scene's object count is
 unchanged and that the reopen does zero `updateText` / `measureText` work.
 
+Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs, with `--early`), median
+per open, run `46654886291` (head `346acfd9`) → run `46669120652` (head
+`da7af932`, this change):
+
+| menu:phase | tap→frame | tex uploads | measureText |
+|---|---|---|---|
+| endless:early (first build) | 5061 → 5006 ms | 1065 → 1067 | 411 → 411 |
+| endless:cold | 1768 → 1581 ms | 593 → **0** | 411 → **0** |
+| endless:warm | 1834 → 1571 ms | 593 → **0** | 411 → **0** |
+| wavePlanner:early (first build) | 3368 → 3368 ms | 681 → 681 | 623 → 623 |
+| wavePlanner:cold | 2094 → 1572 ms | 681 → **0** | 623 → **0** |
+| wavePlanner:warm | 2203 → 1580 ms | 681 → **0** | 623 → **0** |
+
+The first build is unchanged; every later open now measures and uploads
+nothing. Because the workflow opens the two roster menus early, their "cold"
+row is already a keep-alive reopen — that is why it dropped too. The warm
+open is 263 ms (Endless) and 623 ms (Wave Planner) faster, so unlike the shops
+the roster panels had enough re-rasterising to move the wall clock, not only
+the counters.
+
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most
 of the tap→frame time above — are absent. Its text counts therefore run far
