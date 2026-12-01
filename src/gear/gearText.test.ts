@@ -79,7 +79,7 @@ describe("gearText labels", () => {
     expect(
       procLabel({
         kind: "dot",
-        flavor: "fire",
+        damageType: "fire",
         chancePct: 20,
         dps: 4,
         ms: 3000,
@@ -88,7 +88,7 @@ describe("gearText labels", () => {
     expect(
       procLabel({
         kind: "dot",
-        flavor: "frost",
+        damageType: "frost",
         chancePct: 5,
         dps: 1.25,
         ms: 500,
@@ -104,7 +104,7 @@ describe("gearText labels", () => {
     expect(
       procCardParts({
         kind: "dot",
-        flavor: "fire",
+        damageType: "fire",
         chancePct: 20,
         dps: 4,
         ms: 3000,

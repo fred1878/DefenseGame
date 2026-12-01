@@ -349,6 +349,15 @@ behaviour-only kits are still unwritten in the game
 ([TALENT_KITS.md](./TALENT_KITS.md)); Wager's coin is priced, but as expected
 uptime, so a swingy build reads a little better here than it plays.
 
+Bone Choir's rebuild prices its stats like any other tree (spell power, frost,
+spell vamp, the ally stats), but **the risen roster is not modelled yet**. The
+zombie and wraith add damage and a second body's worth of effective HP, and
+spell vamp turns spell damage into sustain; neither has a term in
+`sim/economy/power.ts`. The four profiles that spend in that tree
+(`spell-caster`, `fire-caster`, `frost-caster`, `lightning-caster`) therefore
+read a little weaker here than they play, and their bands need a refit with
+`sim.yml` (`strategy=all`) once the minion and spell-vamp terms land.
+
 ### Unique-item mechanics and actives
 
 Uniques with a mechanic or an active (`items.json` `mechanics` / `active`,

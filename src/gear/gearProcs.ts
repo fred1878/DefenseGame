@@ -31,7 +31,8 @@ export function applyWeaponHitEffects(opts: {
         opts.enemyId,
         proc.dps * dotDamageMult(),
         proc.ms,
-        proc.flavor,
+        proc.damageType,
+        "proc",
         "proc",
       );
     } else if (proc.kind === "slow") {

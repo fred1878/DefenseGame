@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyDamage,
+  playerWeaponHit,
   type Damageable,
   setDamageDealtModifier,
-  STRUCTURE_DAMAGE_SOURCE,
+  structureHit,
 } from "./DamageSystem";
 
 function enemy(): Damageable {
@@ -23,10 +24,8 @@ describe("structure damage source", () => {
     applyEffectivePlayerTuning({ ...basePlayerTuning(), critChancePct: 100 });
     const crit = enemy();
     const plain = enemy();
-    const onCrit = vi.fn();
-    crit.onDamaged = onCrit;
-    applyDamage(crit, 10, "physical", "melee");
-    applyDamage(plain, 10, "physical", STRUCTURE_DAMAGE_SOURCE);
+    applyDamage(crit, playerWeaponHit(10, "impact", "melee"));
+    applyDamage(plain, structureHit(10, "impact", "instant"));
     expect(crit.hp).toBeLessThan(plain.hp);
     expect(plain.hp).toBe(90);
     applyEffectivePlayerTuning(basePlayerTuning());

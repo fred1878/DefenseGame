@@ -66,6 +66,12 @@ const MEASURES: Measure[] = [
     suffix: "%",
   },
   {
+    label: "Physical damage",
+    value: ({ s }) => s.flat.damagePct,
+    digits: 2,
+    suffix: "%",
+  },
+  {
     label: "Move speed",
     value: ({ s }) => s.flat.moveSpeedPct,
     digits: 2,
@@ -159,6 +165,11 @@ export function compareGear(
     ...keyedRows(
       sb.elementDamagePct,
       sa.elementDamagePct,
+      (k) => `${capitalize(k)} damage`,
+    ),
+    ...keyedRows(
+      sb.classDamagePct,
+      sa.classDamagePct,
       (k) => `${capitalize(k)} damage`,
     ),
     ...keyedRows(

@@ -8,7 +8,12 @@ import {
   type SpellId,
 } from "../../content/spells";
 import { spellCastMs } from "../../content/spellTargeting";
-import { applyGearLoadout, gearSpellDamageMult } from "../../gear/gearRuntime";
+import {
+  applyGearLoadout,
+  gearDamageTypeMult,
+  gearSpellDamageMult,
+  gearWeaponDamageType,
+} from "../../gear/gearRuntime";
 import type {
   ActiveAbilityDef,
   GearCatalog,
@@ -578,7 +583,11 @@ function spellBarPower(
       stillDps: dmg * (still.get(id) ?? 0),
       movingDps: dmg * (move.get(id) ?? 0),
       areaWu2: spellAreaWu2(def) * (controls ? controlRadiusMult ** 2 : 1),
-      mult: gearSpellDamageMult(def),
+      // The hit itself takes the element / general-physical bonus, so the
+      // model prices it alongside the cast multiplier.
+      mult:
+        gearSpellDamageMult(def) *
+        (def.damageType ? gearDamageTypeMult(def.damageType, "spell") : 1),
     });
   }
   return { spells, slow, stun, knockback };
@@ -721,8 +730,19 @@ export function playerPower(
   const heavyBlowMult = heavy
     ? 1 + (heavy.chancePct / 100) * (heavy.multiplier - 1)
     : 1;
-  const meleeDps = (t.meleeDamage * heavyBlowMult) / meleeCycle;
-  const rangedDps = t.rangedDamage / rangedCycle;
+  // A weapon hit takes its subtype's damage type and the weapon-damage class
+  // stat (`gearDamageTypeMult`); price that with the weapon DPS, not the cast
+  // multiplier.
+  const meleeTypeMult = gearDamageTypeMult(
+    gearWeaponDamageType("melee"),
+    "weapon",
+  );
+  const rangedTypeMult = gearDamageTypeMult(
+    gearWeaponDamageType("ranged"),
+    "weapon",
+  );
+  const meleeDps = (t.meleeDamage * heavyBlowMult * meleeTypeMult) / meleeCycle;
+  const rangedDps = (t.rangedDamage * rangedTypeMult) / rangedCycle;
   const meleeBest = meleeDps >= rangedDps;
   const hitsPerSec = 1 / (meleeBest ? meleeCycle : rangedCycle);
   const procs = expectedProcs(stats, hitsPerSec);
@@ -821,11 +841,9 @@ export function playerPower(
   // Powder Keg drops on any crit: its blast is fire and a blast, so it takes
   // spell, fire and blast gear (and bomb damage).
   const keg = abilities.powderKeg;
-  const kegMult = gearSpellDamageMult({
-    id: "powder_keg",
-    damageFlavor: "fire",
-    mechanicType: "blast",
-  });
+  const kegMult =
+    gearSpellDamageMult({ id: "powder_keg", mechanicType: "blast" }) *
+    gearDamageTypeMult("fire", "talent");
   const kegDps = keg
     ? critEventsPerSec * keg.damage * kegMult * bombDamageMult
     : 0;

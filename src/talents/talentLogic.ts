@@ -464,6 +464,43 @@ export type TalentAbilities = {
   doubleCrit: { bonusPct: number } | null;
   /** Every hit taken rolls crit, halving it; a lethal roll survives (Fate's Favour). */
   fateRoll: { wardMs: number } | null;
+  /** Zombies the night raises (Grave Gift, Gravecall). */
+  zombies: number;
+  /** Wraiths the night raises (Spirit Caller, Deathless Vow). */
+  wraiths: number;
+  /** Extra lifesteal only the wraiths get (Deathless Vow). */
+  wraithLifeStealPct: number;
+  /** Gravecall's revive charge, if the node is learned. */
+  zombieRevive: {
+    kills: number;
+    allyKillsCount: number;
+    reductionPerRank: number;
+  } | null;
+  /** Cold Hands: melee ally hits slow inside the frost window. */
+  allyOnHitSlow: { slowPct: number; ms: number; windowMs: number } | null;
+  /** Requiem: spell vamp granted by each ally hit. */
+  allySpellVamp: { pct: number; ms: number } | null;
+  /** Choir Initiate: max HP per summon. */
+  summonMaxHp: number;
+  /** Chorus Master: attack speed per ally currently summoned. */
+  chorusSpeed: { pctPerAlly: number } | null;
+  /** Necrotic Bloom: share of a frost spell's damage repeated as shadow. */
+  frostShadowRiderPct: number;
+  /** Grave Pact: the window an ally's death opens. */
+  gravePact: {
+    healPct: number;
+    ms: number;
+    damageTakenMult: number;
+  } | null;
+  /** Deathless: Shadowform's length, spell damage and twin bolts. */
+  deathlessShadowform: {
+    durationMs: number;
+    spellDamagePct: number;
+    shadowDamagePct: number;
+    boltPowerPct: number;
+  } | null;
+  /** Deathless Vow: share of wraith damage the player heals. */
+  allyDamageHealPct: number;
 };
 
 /** Nothing learned: every behaviour off. */
@@ -513,6 +550,18 @@ export function emptyAbilities(): TalentAbilities {
     critDamageAtLowHp: null,
     doubleCrit: null,
     fateRoll: null,
+    zombies: 0,
+    wraiths: 0,
+    wraithLifeStealPct: 0,
+    zombieRevive: null,
+    allyOnHitSlow: null,
+    allySpellVamp: null,
+    summonMaxHp: 0,
+    chorusSpeed: null,
+    frostShadowRiderPct: 0,
+    gravePact: null,
+    deathlessShadowform: null,
+    allyDamageHealPct: 0,
   };
 }
 
@@ -568,6 +617,12 @@ export function abilityAtRank(
       return { ...ability, maxPct: ability.maxPct * rank };
     case "slowStrength":
       return { ...ability, pctPerRank: ability.pctPerRank * rank };
+    case "zombieRevive":
+      return { ...ability, reductionPerRank: ability.reductionPerRank * rank };
+    case "chorusSpeed":
+      return { ...ability, pctPerAlly: ability.pctPerAlly * rank };
+    case "frostShadowRider":
+      return { ...ability, pct: ability.pct * rank };
     default:
       return ability;
   }
@@ -591,6 +646,63 @@ export function nodeEffectAt(node: TalentNodeDef, rank: number): TalentEffect {
 /** Tree behaviours with combat state; true when `a` was one of them. */
 function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
   switch (a.kind) {
+    case "risenZombie":
+      out.zombies += a.count;
+      return true;
+    case "risenWraith":
+      out.wraiths += a.count;
+      out.wraithLifeStealPct += a.lifeStealPct ?? 0;
+      return true;
+    case "zombieRevive":
+      out.zombieRevive = {
+        kills: a.kills,
+        allyKillsCount: a.allyKillsCount,
+        reductionPerRank:
+          (out.zombieRevive?.reductionPerRank ?? 0) + a.reductionPerRank,
+      };
+      return true;
+    case "allyOnHitSlow":
+      out.allyOnHitSlow = {
+        slowPct: a.slowPct,
+        ms: a.ms,
+        windowMs: a.windowMs,
+      };
+      return true;
+    case "spellVampOnAllyHit":
+      out.allySpellVamp = {
+        pct: (out.allySpellVamp?.pct ?? 0) + a.pct,
+        ms: Math.max(out.allySpellVamp?.ms ?? 0, a.ms),
+      };
+      return true;
+    case "summonMaxHp":
+      out.summonMaxHp += a.hp;
+      return true;
+    case "chorusSpeed":
+      out.chorusSpeed = {
+        pctPerAlly: (out.chorusSpeed?.pctPerAlly ?? 0) + a.pctPerAlly,
+      };
+      return true;
+    case "frostShadowRider":
+      out.frostShadowRiderPct += a.pct;
+      return true;
+    case "gravePact":
+      out.gravePact = {
+        healPct: a.healPct,
+        ms: a.ms,
+        damageTakenMult: a.damageTakenMult,
+      };
+      return true;
+    case "deathlessShadowform":
+      out.deathlessShadowform = {
+        durationMs: a.durationMs,
+        spellDamagePct: a.spellDamagePct,
+        shadowDamagePct: a.shadowDamagePct,
+        boltPowerPct: a.boltPowerPct,
+      };
+      return true;
+    case "allyDamageHeal":
+      out.allyDamageHealPct += a.healPct;
+      return true;
     case "stillness":
       out.stillness = {
         rampMs: a.rampMs,
