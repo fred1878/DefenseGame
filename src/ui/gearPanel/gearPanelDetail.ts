@@ -155,6 +155,8 @@ type DetailParts = {
   growTop: number;
   bottom: number;
   panel: Box;
+  /** Swallows taps on the card so the grid it covers never takes them. */
+  blockTap: Tap;
   tile: Tile;
   name: Phaser.GameObjects.Text;
   subline: Phaser.GameObjects.Text;
@@ -187,6 +189,13 @@ export function createDetailBox(
     strokeWidth: 1.5,
     radius: 14,
     frame: "dark",
+  });
+  // The card may grow over the panel's grid, so its own area swallows taps: a
+  // press on the card must never select the item behind it. The scene hands
+  // events to the newest zone first, so this is created before the corner
+  // buttons — they still win over it, and stop propagation themselves.
+  const blockTap = kit.tap(16, top, DETAIL_RIGHT, bottom - top, (event) => {
+    event?.stopPropagation?.();
   });
   const tile = kit.tile(TEXT_X, top + 16, 60, null);
   const name = kit.text(NAME_X, top + 15, "", { size: 24, title: true });
@@ -246,6 +255,7 @@ export function createDetailBox(
     growTop,
     bottom,
     panel,
+    blockTap,
     tile,
     name,
     subline,
@@ -349,6 +359,7 @@ function setCardTop(card: DetailParts, top: number): void {
   if (card.top === top) return;
   card.top = top;
   card.panel.move(16, top, DETAIL_RIGHT, card.bottom - top);
+  card.blockTap.move(16, top, DETAIL_RIGHT, card.bottom - top);
   card.tile.move(TEXT_X, top + 16);
   card.infoBox?.move(DETAIL_RIGHT - 34, top + 14, 22, 22);
   card.infoGlyph?.setPosition(DETAIL_RIGHT - 23, top + 25);
