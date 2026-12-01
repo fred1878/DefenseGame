@@ -63,6 +63,8 @@ export class TownOverlays {
   spellSortPanel: SpellBarSortPanel | null = null;
   saveMenuPanel: SaveMenuPanel | null = null;
   gearPanel: ShopPanel | InventoryPanel | null = null;
+  /** Closed shop panels, kept built so reopening costs a refresh. */
+  private readonly shopPanels = new Map<ShopId, ShopPanel>();
   talentPanel: TalentPanel | null = null;
   traitwrightPanel: TraitwrightPanel | null = null;
   private defenseLoadingOverlay: TownDefenseLoadingOverlay | null = null;
@@ -157,8 +159,31 @@ export class TownOverlays {
       const stocked = ensureShopStock(before, ctx.shop.ctx, rng);
       if (stocked !== before) this.host.onGearChanged(stocked);
     }
-    const Panel = shop ? ShopPanel : InventoryPanel;
-    this.gearPanel = new Panel(
+    if (shop) {
+      // Kept alive between opens: `close()` only suspends the panel, so this
+      // is a refresh instead of a full rebuild of every card and text.
+      const cached = this.shopPanels.get(shop);
+      if (cached) {
+        this.gearPanel = cached;
+        cached.reopen();
+        return;
+      }
+    }
+    if (shop) {
+      const panel = new ShopPanel(
+        this.scene,
+        () => this.host.getSave(),
+        (save) => this.host.onGearChanged(save),
+        () => {
+          this.gearPanel = null;
+        },
+        ctx,
+      );
+      this.shopPanels.set(shop, panel);
+      this.gearPanel = panel;
+      return;
+    }
+    this.gearPanel = new InventoryPanel(
       this.scene,
       () => this.host.getSave(),
       (save) => this.host.onGearChanged(save),
@@ -216,6 +241,8 @@ export class TownOverlays {
   }
 
   teardown(): void {
+    for (const panel of this.shopPanels.values()) panel.destroy();
+    this.shopPanels.clear();
     this.gearPanel?.destroy();
     this.gearPanel = null;
     this.talentPanel?.destroy();

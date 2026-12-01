@@ -105,6 +105,7 @@ export function requestDetail(
       ? undefined
       : traderRequests(ctx, save)[state.selectedOffer];
   if (!request) {
+    d.idle = true;
     d.name = "Trader wants";
     d.subline = "Tap a request to see what you could sell.";
     d.info = [

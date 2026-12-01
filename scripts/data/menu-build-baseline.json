@@ -1,45 +1,45 @@
 [
   {
-    "menu": "bag",
-    "from": "Gear header",
-    "medianMs": 3.68,
-    "minMs": 3.06,
-    "objects": 477,
-    "texts": 199,
-    "icons": 0
-  },
-  {
-    "menu": "blacksmith",
-    "from": "Moon Brazier",
-    "medianMs": 3.41,
-    "minMs": 3.15,
-    "objects": 386,
-    "texts": 202,
-    "icons": 0
-  },
-  {
-    "menu": "trader",
-    "from": "Market Stall",
-    "medianMs": 3.26,
-    "minMs": 2.54,
-    "objects": 385,
-    "texts": 199,
-    "icons": 0
-  },
-  {
     "menu": "endlessLate",
     "from": "Haunted Well",
-    "medianMs": 2.86,
-    "minMs": 2.32,
+    "medianMs": 10.51,
+    "minMs": 6.39,
     "objects": 197,
     "texts": 87,
     "icons": 0
   },
   {
+    "menu": "bag",
+    "from": "Gear header",
+    "medianMs": 3.24,
+    "minMs": 2.87,
+    "objects": 389,
+    "texts": 118,
+    "icons": 0
+  },
+  {
+    "menu": "trader",
+    "from": "Market Stall",
+    "medianMs": 3,
+    "minMs": 2.75,
+    "objects": 297,
+    "texts": 118,
+    "icons": 0
+  },
+  {
+    "menu": "blacksmith",
+    "from": "Moon Brazier",
+    "medianMs": 2.88,
+    "minMs": 2.37,
+    "objects": 298,
+    "texts": 121,
+    "icons": 0
+  },
+  {
     "menu": "wavePlannerLate",
     "from": "Plague Clinic",
-    "medianMs": 2.46,
-    "minMs": 2.18,
+    "medianMs": 2.58,
+    "minMs": 2.14,
     "objects": 308,
     "texts": 87,
     "icons": 0
@@ -47,8 +47,8 @@
   {
     "menu": "talents",
     "from": "Talent header",
-    "medianMs": 2.17,
-    "minMs": 2.09,
+    "medianMs": 2.36,
+    "minMs": 2.24,
     "objects": 122,
     "texts": 66,
     "icons": 18
@@ -56,8 +56,8 @@
   {
     "menu": "wavePlanner",
     "from": "Plague Clinic",
-    "medianMs": 2.1,
-    "minMs": 1.54,
+    "medianMs": 2.11,
+    "minMs": 1.68,
     "objects": 164,
     "texts": 47,
     "icons": 0
@@ -65,8 +65,8 @@
   {
     "menu": "endless",
     "from": "Haunted Well",
-    "medianMs": 1.22,
-    "minMs": 1.1,
+    "medianMs": 1.4,
+    "minMs": 1.24,
     "objects": 109,
     "texts": 47,
     "icons": 0

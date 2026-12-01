@@ -3,7 +3,7 @@ import { playUiSfx } from "../../audio/uiSfx";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
-import type { ModalInputLease } from "../../input/modalBackdrop";
+import type { ModalPanel } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
 import {
   fitGoldText,
@@ -75,9 +75,8 @@ type Chip = {
  * bottom action bar. Upgrade / reroll show in the bar when nothing is selected.
  */
 export class ShopPanel {
-  private readonly root: Phaser.GameObjects.Container;
   private readonly kit: DgKit;
-  private readonly lease: ModalInputLease;
+  private readonly modal: ModalPanel;
   private readonly subtitle: Phaser.GameObjects.Text;
   private readonly goldText: Phaser.GameObjects.Text;
   private readonly closeTap: Tap;
@@ -98,6 +97,8 @@ export class ShopPanel {
   private state: GearPanelState;
   private perPage = 12;
   private tornDown = false;
+  /** Closed but kept built; `reopen()` shows it again without rebuilding. */
+  private closed = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -110,14 +111,13 @@ export class ShopPanel {
     this.state = createGearPanelState("shop");
     const o = createOverlayRoot(scene);
     playUiSfx(scene, "panelOpen");
-    this.root = o.root;
     this.kit = o.kit;
-    this.lease = o.lease;
+    this.modal = o.modal;
     const kit = this.kit;
 
     const head = kit.header(
       shopHeader(ctx, getSave()).title,
-      () => this.destroy(),
+      () => this.close(),
       ctx.shop.id === "blacksmith" ? "hammer" : "coins",
     );
     this.subtitle = head.subtitle;
@@ -359,9 +359,15 @@ export class ShopPanel {
       card.show(showSoon ? (locked[i] ?? null) : null);
     });
 
+    // An idle card has no item to paint, so it stays unbuilt: the panel passes
+    // null and shows its hint instead of creating ~90 slots for text nobody
+    // reads. Selected items still build the content on first selection.
+    const detail = wants
+      ? requestDetail(ctx, save, st)
+      : shopDetail(ctx, save, st);
     this.detail.show(
-      wants ? requestDetail(ctx, save, st) : shopDetail(ctx, save, st),
-      "",
+      detail.idle ? null : detail,
+      detail.idle ? detail.subline : "",
     );
     this.actionBar.show(
       wants ? requestActions(ctx, save, st) : shopActions(ctx, save, st),
@@ -370,17 +376,48 @@ export class ShopPanel {
     this.footnote.setText(foot.text).setColor(foot.color);
   }
 
-  destroy(): void {
-    if (this.tornDown) return;
-    this.tornDown = true;
+  /** True while the panel is on screen (closed panels stay built for reuse). */
+  get isOpen(): boolean {
+    return !this.closed && !this.tornDown;
+  }
+
+  /**
+   * Close without destroying: hide the overlay, release the modal input and
+   * keep every built object, so `reopen()` costs one refresh instead of a
+   * rebuild (the warm open the benchmark measures).
+   */
+  close(): void {
+    if (this.tornDown || this.closed) return;
+    this.closed = true;
     playUiSfx(this.kit.scene, "panelClose");
-    this.itemInfo.destroy();
-    this.lease.release();
-    if (this.root.active) this.root.destroy();
+    this.itemInfo.close();
+    this.modal.suspend();
     this.onDismiss?.();
   }
 
+  /** Show a closed panel again on the current save (tab, filter and page kept). */
+  reopen(): void {
+    if (this.tornDown) throw new Error("ShopPanel.reopen after destroy");
+    if (!this.closed) return;
+    this.closed = false;
+    this.modal.resume();
+    playUiSfx(this.kit.scene, "panelOpen");
+    this.refresh();
+  }
+
+  destroy(): void {
+    if (this.tornDown) return;
+    const wasOpen = !this.closed;
+    this.tornDown = true;
+    this.itemInfo.destroy();
+    this.modal.close();
+    if (wasOpen) this.onDismiss?.();
+  }
+
   e2eTapTargets(): E2eTapTargets {
+    // A closed panel keeps its objects but is not on screen: report nothing, so
+    // a stale id cannot be tapped from Town.
+    if (!this.isOpen) return {};
     const out: E2eTapTargets = {};
     const add = (id: string, t: Tap) =>
       addTapTarget(out, id, t, { requireVisible: true });

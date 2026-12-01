@@ -263,9 +263,9 @@ they are the regression signal rather than the milliseconds.
 
 | rank | menu | opens from | median | objects | texts | icons |
 |---|---|---|---|---|---|---|
-| 1 | bag | Gear header | 4.5 ms | 477 | 199 | 0 |
-| 2 | trader | Market Stall | 4.1 ms | 385 | 199 | 0 |
-| 3 | blacksmith | Moon Brazier | 3.8 ms | 386 | 202 | 0 |
+| 1 | bag | Gear header | 3.2 ms | 389 | 118 | 0 |
+| 2 | trader | Market Stall | 3.0 ms | 297 | 118 | 0 |
+| 3 | blacksmith | Moon Brazier | 2.9 ms | 298 | 121 | 0 |
 | 4 | wave planner | Plague Clinic | 1.25 ms | 164 | 47 | 0 |
 | 5 | talents | Talent header | 1.9 ms | 122 | 66 | 18 |
 | 6 | endless | Haunted Well | 1.05 ms | 109 | 47 | 0 |
@@ -318,6 +318,29 @@ with Endless) and 212 → 164 objects, median build 1.43 → 1.25 ms, with the
 rendered menu unchanged (nothing that was hidden before is drawn now). Endless's
 object count moved 93 → 109 in the same run because the art fixture is now
 loaded rather than because its code changed.
+
+**Measured change (shop menus, 1 Dec 2026).** Two changes, both about not
+building what the player is not looking at:
+
+* The detail card builds its slots (10 stat lines × 4, 6 pills × 3, 8 compare
+  rows × 4, divider, compare title and info paragraph — about 90 objects) on
+  the first *item* it shows. An idle card now paints only its frame, title area
+  and hint. The accepted cost: the idle card no longer prints the shop-info
+  paragraph ("Stock changes after every night", upgrade status) until something
+  is selected; the hint under the title is unchanged.
+* Shop panels are kept alive between opens. Closing suspends the modal (release
+  the input lease, restore the world occlusion, hide the root) instead of
+  destroying it; Town keeps one `ShopPanel` per shop and reopens it with a
+  refresh, so a second open costs a refresh rather than a rebuild. Scene
+  teardown still destroys them.
+
+Same fixture, before → after: trader **385 → 297 objects, 199 → 118 texts**
+(−23 % / −41 %), blacksmith 386 → 298 / 202 → 121, and the bag
+(InventoryPanel shares the detail card) 477 → 389 / 199 → 118. Covered by
+`ShopPanel.test.ts` (idle card has no slots, reuse across close/reopen, no
+reopen after destroy), `modalBackdrop.openModalPanel.test.ts`
+(suspend/resume lease and occlusion) and a real-Phaser close→reopen in
+`TownSceneFlows.scene.test.ts` that asserts the scene graph does not grow.
 
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most

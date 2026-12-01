@@ -11,6 +11,7 @@ import {
 import {
   openModalPanel,
   type ModalInputLease,
+  type ModalPanel,
 } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
 import {
@@ -32,6 +33,8 @@ export type OverlayRoot = {
   root: Phaser.GameObjects.Container;
   kit: DgKit;
   lease: ModalInputLease;
+  /** The modal shell: `suspend`/`resume` for a panel kept alive between opens. */
+  modal: ModalPanel;
 };
 
 /**
@@ -58,7 +61,7 @@ export function createOverlayRoot(
   grad.fillGradientStyle(0x0f0c0a, 0x0f0c0a, 0x0a0807, 0x0a0807, 1);
   grad.fillRect(0, GAME.height * 0.45, GAME.width, GAME.height * 0.55);
   root.add(grad);
-  return { root, kit: new DgKit(scene, root), lease };
+  return { root, kit: new DgKit(scene, root), lease, modal };
 }
 
 export type Card = {

@@ -2,6 +2,10 @@
  * Detail + compare box of the Blacksmith / Trader and Inventory overlays:
  * tile, name, subline, stat lines, pills, info text and the compare rows.
  * Kept apart from `gearPanelChrome` so neither module grows past its job.
+ *
+ * The card's slots are built on the first item it is asked to paint. An idle
+ * card (nothing selected) only owns its panel, tile, name and hint, so opening
+ * a shop does not pay for ten stat lines, six pills and eight compare rows.
  */
 import type Phaser from "phaser";
 import { DG_ICON_TINT, DG_THEME, hexToInt } from "../theme/dgTheme";
@@ -79,7 +83,18 @@ type CompareRowSlot = {
   delta: Phaser.GameObjects.Text;
 };
 
-/** Every object of the card, so `show` only has to pick what to paint. */
+/** The lazily built half of the card: everything an item needs to be painted. */
+type DetailContent = {
+  pillSlots: readonly PillSlot[];
+  lines: readonly DetailLineSlot[];
+  rows: readonly CompareRowSlot[];
+  divider: Box;
+  cmpTitle: Phaser.GameObjects.Text;
+  against: Phaser.GameObjects.Text;
+  info: Phaser.GameObjects.Text;
+};
+
+/** Always there: the card frame, its title area and the idle hint. */
 type DetailParts = {
   kit: DgKit;
   top: number;
@@ -88,13 +103,7 @@ type DetailParts = {
   tile: Tile;
   name: Phaser.GameObjects.Text;
   subline: Phaser.GameObjects.Text;
-  pillSlots: readonly PillSlot[];
-  lines: readonly DetailLineSlot[];
-  rows: readonly CompareRowSlot[];
-  divider: Box;
-  cmpTitle: Phaser.GameObjects.Text;
-  against: Phaser.GameObjects.Text;
-  info: Phaser.GameObjects.Text;
+  content: DetailContent | null;
 };
 
 /**
@@ -120,6 +129,60 @@ export function createDetailBox(
     size: 12,
     color: DG_THEME.textSecondary,
   });
+  // Expanded-info button in the top-right corner of the detail card.
+  const infoBox = kit.box(DETAIL_RIGHT - 34, top + 14, 22, 22, {
+    fill: DG_THEME.bgSlot,
+    stroke: DG_THEME.borderSteel,
+    strokeWidth: 1,
+    radius: 11,
+  });
+  const infoGlyph = kit.text(DETAIL_RIGHT - 23, top + 25, "i", {
+    size: 12,
+    title: true,
+    bold: true,
+    color: DG_THEME.accentGold,
+    originX: 0.5,
+    originY: 0.5,
+  });
+  infoBox.g.setVisible(false);
+  infoGlyph.setVisible(false);
+  let currentInfo: ItemInfoView | null = null;
+  const infoTap = onInfo
+    ? kit.tap(DETAIL_RIGHT - 36, top + 12, 26, 26, (event) => {
+        event?.stopPropagation?.();
+        if (currentInfo) onInfo(currentInfo);
+      })
+    : null;
+  infoTap?.setEnabled(false);
+  const card: DetailParts = {
+    kit,
+    top,
+    bottom,
+    panel,
+    tile,
+    name,
+    subline,
+    content: null,
+  };
+
+  return {
+    infoTap,
+    show: (d, hint) => {
+      currentInfo = d?.infoView ?? null;
+      const showInfo = !!currentInfo && !!onInfo;
+      infoBox.g.setVisible(showInfo);
+      infoGlyph.setVisible(showInfo);
+      infoTap?.setEnabled(showInfo);
+      resetCard(card, d, hint);
+      if (d) paintCard(card, d, showInfo);
+    },
+  };
+}
+
+/** Build the card's slots once, the first time there is an item to show. */
+function ensureContent(card: DetailParts): DetailContent {
+  if (card.content) return card.content;
+  const { kit } = card;
   const lines: DetailLineSlot[] = Array.from({ length: DETAIL_LINES }, () => ({
     icon: kit.icon(42, 0, "star", 16),
     runs: Array.from({ length: 3 }, () =>
@@ -153,31 +216,6 @@ export function createDetailBox(
     fill: DG_THEME.borderIron,
     radius: 0,
   });
-  // Expanded-info button in the top-right corner of the detail card.
-  const infoBox = kit.box(DETAIL_RIGHT - 34, top + 14, 22, 22, {
-    fill: DG_THEME.bgSlot,
-    stroke: DG_THEME.borderSteel,
-    strokeWidth: 1,
-    radius: 11,
-  });
-  const infoGlyph = kit.text(DETAIL_RIGHT - 23, top + 25, "i", {
-    size: 12,
-    title: true,
-    bold: true,
-    color: DG_THEME.accentGold,
-    originX: 0.5,
-    originY: 0.5,
-  });
-  infoBox.g.setVisible(false);
-  infoGlyph.setVisible(false);
-  let currentInfo: ItemInfoView | null = null;
-  const infoTap = onInfo
-    ? kit.tap(DETAIL_RIGHT - 36, top + 12, 26, 26, (event) => {
-        event?.stopPropagation?.();
-        if (currentInfo) onInfo(currentInfo);
-      })
-    : null;
-  infoTap?.setEnabled(false);
   const cmpTitle = kit
     .text(32, 0, "", {
       size: 12,
@@ -216,36 +254,8 @@ export function createDetailBox(
       originY: 0.5,
     }),
   }));
-
-  const card: DetailParts = {
-    kit,
-    top,
-    bottom,
-    panel,
-    tile,
-    name,
-    subline,
-    pillSlots,
-    lines,
-    rows,
-    divider,
-    cmpTitle,
-    against,
-    info,
-  };
-
-  return {
-    infoTap,
-    show: (d, hint) => {
-      currentInfo = d?.infoView ?? null;
-      const showInfo = !!currentInfo && !!onInfo;
-      infoBox.g.setVisible(showInfo);
-      infoGlyph.setVisible(showInfo);
-      infoTap?.setEnabled(showInfo);
-      resetCard(card, d, hint);
-      if (d) paintCard(card, d, showInfo);
-    },
-  };
+  card.content = { pillSlots, lines, rows, divider, cmpTitle, against, info };
+  return card.content;
 }
 
 /** Hide the previous item, place the title, or show the empty hint. */
@@ -255,15 +265,7 @@ function resetCard(
   hint: string,
 ): void {
   const { tile, name, subline, top } = card;
-  hideDetailContent(
-    card.pillSlots,
-    card.lines,
-    card.rows,
-    card.divider,
-    card.cmpTitle,
-    card.against,
-    card.info,
-  );
+  if (card.content) hideDetailContent(card.content);
   tile.setVisible(!!d?.tile);
   if (d?.tile) tile.show(d.tile);
   const textX = d?.tile ? 106 : 32;
@@ -276,7 +278,8 @@ function resetCard(
 
 /** Paint one item: panel tint, name, then pills, lines, info and compare rows. */
 function paintCard(card: DetailParts, d: DetailView, showInfo: boolean): void {
-  const { kit, top, panel, name, subline, info } = card;
+  const { kit, top, panel, name, subline } = card;
+  const content = ensureContent(card);
   const textX = d.tile ? 106 : 32;
   panel.paint({
     fill: DG_THEME.bgPanel,
@@ -293,57 +296,49 @@ function paintCard(card: DetailParts, d: DetailView, showInfo: boolean): void {
   const limit = card.bottom - 14;
   const contentTop = top + (d.tile ? 68 : 52);
   let y = d.pills?.length
-    ? layoutPills(kit, card.pillSlots, d.pills, textX, contentTop, limit)
+    ? layoutPills(kit, content.pillSlots, d.pills, textX, contentTop, limit)
     : d.tile
       ? top + 90
       : top + 74;
   // The item's own lines win the space; the compare block takes what is left.
   const lineFit = fitDetailLines(d.lines.length, limit - y);
-  y = layoutStatLines(kit, card.lines, d.lines, y, lineFit);
+  y = layoutStatLines(kit, content.lines, d.lines, y, lineFit);
   // A roll too wide for the box says so instead of dropping lines silently.
   const hidden = d.lines.length - lineFit.shown;
   const notes =
     hidden > 0 ? [...d.info, `+${hidden} more in the expanded card`] : d.info;
-  y = layoutInfoBlock(info, notes, y);
+  y = layoutInfoBlock(content.info, notes, y);
   if (!d.compareTitle || y + 40 > limit) return;
   layoutCompareRows({
-    rows: card.rows,
+    rows: content.rows,
     detail: d,
-    divider: card.divider,
-    cmpTitle: card.cmpTitle,
-    against: card.against,
+    divider: content.divider,
+    cmpTitle: content.cmpTitle,
+    against: content.against,
     y: y + 4,
     limit,
   });
 }
 
 /** Hide every optional part before the next `show` (the card is reused). */
-function hideDetailContent(
-  pillSlots: readonly PillSlot[],
-  lines: readonly DetailLineSlot[],
-  rows: readonly CompareRowSlot[],
-  divider: Box,
-  cmpTitle: Phaser.GameObjects.Text,
-  against: Phaser.GameObjects.Text,
-  info: Phaser.GameObjects.Text,
-): void {
-  for (const p of pillSlots) {
+function hideDetailContent(content: DetailContent): void {
+  for (const p of content.pillSlots) {
     p.bg.g.setVisible(false);
     p.icon?.setVisible(false);
     p.text.setVisible(false);
   }
-  for (const l of lines) {
+  for (const l of content.lines) {
     l.icon?.setVisible(false);
     for (const t of l.runs) t.setVisible(false);
     l.tag.setVisible(false);
   }
-  for (const r of rows) {
+  for (const r of content.rows) {
     for (const t of [r.label, r.from, r.to, r.delta]) t.setVisible(false);
   }
-  divider.g.setVisible(false);
-  cmpTitle.setVisible(false);
-  against.setVisible(false);
-  info.setVisible(false);
+  content.divider.g.setVisible(false);
+  content.cmpTitle.setVisible(false);
+  content.against.setVisible(false);
+  content.info.setVisible(false);
 }
 
 /** Pills wrap at the card's right edge; returns the y after the pill block. */
