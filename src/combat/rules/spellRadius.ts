@@ -1,17 +1,21 @@
 import type { SpellDefinition } from "../../content/spells";
-import { talentSlowAoeRadiusMult } from "./talentHooks";
+import { talentAoeRadiusMult } from "./talentHooks";
 
-/** Whether this spell's area also applies a slow (Winds of Change widens it). */
-export function spellSlowsInArea(def: SpellDefinition): boolean {
-  return (def.onHit?.slowPct ?? 0) > 0;
+/**
+ * Authored blast radius in WU, widened by talents that grow the player's
+ * areas. Winds of Change widens every area spell, not only the ones that
+ * apply a slow. Every damage, telegraph and FX site measures a blast through
+ * this, so the ring the player sees is the area that actually resolves.
+ */
+export function spellBlastRadiusWu(def: SpellDefinition): number {
+  return (def.blastRadiusWu ?? 0) * talentAoeRadiusMult();
 }
 
 /**
- * Authored blast radius in WU, widened by talents that grow slowing areas.
- * Every damage, telegraph and FX site measures a blast through this, so the
- * ring the player sees is the area that actually applies the slow.
+ * Authored cone range in WU, widened the same way a blast is. A cone is an
+ * area the player casts, so Winds of Change reaches it (Cone of Cold, Cone of
+ * Fire) and the FX is drawn at the widened reach.
  */
-export function spellBlastRadiusWu(def: SpellDefinition): number {
-  const base = def.blastRadiusWu ?? 0;
-  return spellSlowsInArea(def) ? base * talentSlowAoeRadiusMult() : base;
+export function spellConeRangeWu(def: SpellDefinition): number {
+  return (def.coneRangeWu ?? 0) * talentAoeRadiusMult();
 }

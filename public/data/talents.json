@@ -1448,8 +1448,6 @@
           "maxRank": 2,
           "description": "You move while the world dawdles.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "movingSpeed",
@@ -1490,8 +1488,6 @@
           "maxRank": 3,
           "description": "Stand in it and the moment holds.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "stunDurationDouble",
@@ -1509,8 +1505,6 @@
           "maxRank": 3,
           "description": "Their rhythm is not yours.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "dodgeHit",
@@ -1549,12 +1543,17 @@
                 "value": 10
               }
             ],
-            "procs": []
+            "abilities": [
+              {
+                "kind": "channelGuard",
+                "damageTakenMult": 0.5
+              }
+            ]
           },
           "requires": [
             {
               "node": "sand",
-              "minRank": 1
+              "minRank": 2
             }
           ]
         },
@@ -1567,8 +1566,6 @@
           "maxRank": 1,
           "description": "The clock stutters and every spell comes back.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "cooldownReset",
@@ -1592,7 +1589,6 @@
                 "value": 8
               }
             ],
-            "procs": [],
             "abilities": [
               {
                 "kind": "enemyPhase"
@@ -1605,19 +1601,16 @@
           "name": "Echo Step",
           "icon": "link",
           "station": 3,
-          "maxRank": 1,
+          "maxRank": 2,
           "description": "You leave your steps behind, and they hold.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "slowTrail",
                 "dropMs": 250,
-                "lifeMs": 1500,
+                "lifeMs": 1000,
                 "radiusWu": 26,
-                "slowPct": 25,
-                "ms": 600
+                "slowPct": 30
               }
             ]
           }
@@ -1630,8 +1623,6 @@
           "maxRank": 3,
           "description": "Everything that slows now slows a little more.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "slowStrength",
@@ -1695,7 +1686,7 @@
           "requires": [
             {
               "node": "time_well",
-              "minRank": 2
+              "minRank": 3
             }
           ]
         },
@@ -1707,8 +1698,6 @@
           "maxRank": 2,
           "description": "The right moment pays its debt.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "lineStun",
@@ -1734,8 +1723,6 @@
           "maxRank": 1,
           "description": "One frame, taken back.",
           "perRank": {
-            "modifiers": [],
-            "procs": [],
             "abilities": [
               {
                 "kind": "reflectIgnoredHit",
@@ -1776,7 +1763,13 @@
                 "wardMs": 1000
               }
             ]
-          }
+          },
+          "requires": [
+            {
+              "node": "second_chance",
+              "minRank": 1
+            }
+          ]
         },
         {
           "id": "stopped_clock",
@@ -1818,7 +1811,12 @@
                 "value": 5
               }
             ],
-            "procs": []
+            "abilities": [
+              {
+                "kind": "castGuard",
+                "pctPerRank": 10
+              }
+            ]
           }
         }
       ]
@@ -2330,16 +2328,18 @@
       "nodes": [
         {
           "id": "thick_hide",
-          "name": "Thick Hide",
+          "name": "Adaptive Armor",
           "icon": "shield",
           "station": 1,
           "maxRank": 3,
-          "description": "Take it and keep standing.",
+          "description": "The plate learns the blow.",
           "perRank": {
-            "modifiers": [
+            "abilities": [
               {
-                "stat": "armour",
-                "value": 3
+                "kind": "armourStacks",
+                "armourPerRank": 3,
+                "maxStacks": 3,
+                "ms": 5000
               }
             ]
           },
@@ -2391,6 +2391,15 @@
               {
                 "stat": "flatDamageReduction",
                 "value": 1
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "gritStacks",
+                "perStack": 0.2,
+                "maxStacks": 3,
+                "windowMs": 2000,
+                "holdMs": 4000
               }
             ]
           },
@@ -2460,6 +2469,14 @@
                 "stat": "damagePct",
                 "value": 6
               }
+            ],
+            "abilities": [
+              {
+                "kind": "cornered",
+                "hpPct": 35,
+                "damagePct": 10,
+                "flatReduction": 1
+              }
             ]
           },
           "requires": [],
@@ -2477,6 +2494,13 @@
               {
                 "stat": "flatDamageReduction",
                 "value": 2
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "lowHpReduction",
+                "maxBonus": 3,
+                "fromHpPct": 50
               }
             ]
           },
@@ -2534,6 +2558,12 @@
               {
                 "stat": "flatDamageReduction",
                 "value": 1
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "plantedGuard",
+                "meleeMult": 0.85
               }
             ]
           },
@@ -2631,6 +2661,13 @@
                 "stat": "flatDamageReduction",
                 "value": 2
               }
+            ],
+            "abilities": [
+              {
+                "kind": "refuseDeath",
+                "hpFloor": 1,
+                "wardMs": 1000
+              }
             ]
           },
           "requires": [],
@@ -2674,6 +2711,14 @@
               {
                 "stat": "maxHp",
                 "value": 4
+              }
+            ],
+            "abilities": [
+              {
+                "kind": "holdTheLine",
+                "stepMs": 500,
+                "decayMs": 250,
+                "maxSteps": 1
               }
             ]
           },

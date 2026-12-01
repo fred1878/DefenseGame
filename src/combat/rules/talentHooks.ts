@@ -65,14 +65,20 @@ export type TalentHooks = {
   playerWarding: () => boolean;
   /** Multiplier on the player's flat damage reduction (Still Field). */
   flatReductionMult: () => number;
+  /** Flat reduction talents add on top (Hold the Line, Grit, Unbowed, Last Stand). */
+  flatReductionBonus: () => number;
+  /** Multiplier on melee hits taken while planted (Shieldwall). */
+  meleeHitMult: () => number;
+  /** A hit taken landed; Grit banks a stack. */
+  onPlayerHitTaken: () => void;
   /** Multiplier on damage taken after armour and flat reduction (Grave Pact). */
   incomingDamageMult: () => number;
   /** Share of a frost spell's damage repeated as shadow (Necrotic Bloom). */
   frostShadowRiderPct: () => number;
   /** Multiplier on every slow the player applies (Winds of Change). */
   slowStrengthMult: () => number;
-  /** Multiplier on the radius of the player's slowing blasts. */
-  slowAoeRadiusMult: () => number;
+  /** Multiplier on the radius of every area the player casts. */
+  aoeRadiusMult: () => number;
   /** Stun duration after a possible doubling roll (Time Well). */
   stunDurationMs: (ms: number) => number;
   /** Whether a hit taken deals no damage (De-sync). */
@@ -103,10 +109,13 @@ const NO_HOOKS: TalentHooks = {
   onDeathRefused: () => undefined,
   playerWarding: () => false,
   flatReductionMult: () => 1,
+  flatReductionBonus: () => 0,
+  meleeHitMult: () => 1,
+  onPlayerHitTaken: () => undefined,
   incomingDamageMult: () => 1,
   frostShadowRiderPct: () => 0,
   slowStrengthMult: () => 1,
-  slowAoeRadiusMult: () => 1,
+  aoeRadiusMult: () => 1,
   stunDurationMs: (ms) => ms,
   dodgePlayerHit: () => false,
   onPlayerHitIgnored: () => undefined,
@@ -226,6 +235,21 @@ export function talentFlatReductionMult(): number {
   return hooks.flatReductionMult();
 }
 
+/** Flat reduction talents add after the gear total (Hold the Line, Grit, Unbowed). */
+export function talentFlatReductionBonus(): number {
+  return hooks.flatReductionBonus();
+}
+
+/** Multiplier on a melee hit taken while planted (Shieldwall). */
+export function talentMeleeHitMult(): number {
+  return hooks.meleeHitMult();
+}
+
+/** A hit taken landed; bank a Grit stack. */
+export function noteTalentPlayerHitTaken(): void {
+  hooks.onPlayerHitTaken();
+}
+
 /** Multiplier on damage taken after armour and flat reduction (Grave Pact). */
 export function talentIncomingDamageMult(): number {
   return hooks.incomingDamageMult();
@@ -241,9 +265,9 @@ export function talentSlowStrengthMult(): number {
   return hooks.slowStrengthMult();
 }
 
-/** Multiplier on the radius of the player's slowing blasts. */
-export function talentSlowAoeRadiusMult(): number {
-  return hooks.slowAoeRadiusMult();
+/** Multiplier on the radius of every area the player casts. */
+export function talentAoeRadiusMult(): number {
+  return hooks.aoeRadiusMult();
 }
 
 /** Stun duration after the doubling roll. */

@@ -198,10 +198,10 @@ Rewind capstone.
 | Station | Nodes |
 |---------|-------|
 | I | **Slowglass** 2: 30% chance to slow 20% for 0.8 s · **Long Second** 2: 10% chance to stun 1.2 s · **Sands of Time** 2: +1–10% move speed while moving, max after 4 s (20% at rank 2) · **Sandglass** 2: −4% spell cooldowns *(needs Slowglass 2/2)* |
-| II | **Time Well** 3: 10% chance a stun lasts twice as long · **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP *(needs Sands of Time)* |
-| III | **Stutter** 1: every 12 s every cooldown resets · **Drift** 1: +8% move speed and you pass through enemies — those two are pick-one · **Echo Step** 1: moving leaves a 26 WU trail that slows 25% · **Winds of Change** 3: +3% slow strength and +30% radius on every slowing blast |
-| IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Still Field** 2: +1 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 2/3)* · **Kairos' Due** 2: 10% chance to stun 0.5 s and stun a 35 × 200 WU line behind the target *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* |
-| V | **Rewind** 1: +15 max HP, +2 damage reduction — the first lethal blow of the night returns the last 3 s of health then wards 1 s · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 260 px stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns |
+| II | **Time Well** 3: 10% chance a stun lasts twice as long · **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP, and 50% less damage after mitigation while channelling a spell *(needs Sands of Time 2/2)* |
+| III | **Stutter** 1: every 12 s every cooldown resets · **Drift** 1: +8% move speed and you pass through enemies — those two are pick-one · **Echo Step** 2: moving leaves a 26 WU trail that slows 30% for 1 s (60% for 2 s at 2/2) · **Winds of Change** 3: +3% slow strength and +30% radius on every area you cast — blasts, cones and the Echo Step trail |
+| IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Still Field** 2: +1 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 3/3)* · **Kairos' Due** 2: 10% chance to stun 0.5 s and stun a 35 × 200 WU line behind the target *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* |
+| V | **Rewind** 1: +15 max HP, +2 damage reduction — the first lethal blow of the night returns the last 3 s of health then wards 1 s *(needs Second Chance, whose guard it supersedes)* · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns, and 10% damage reduction after mitigation during a spell’s cast windup |
 
 Attunement: I +4% move speed · II −3% spell cooldowns · III 12% chance to slow 20% for 1 s.
 
@@ -218,10 +218,13 @@ player ↔ enemy collider for the night. Echo Step drops a slowing dot every
 250 ms while moving; each lives 1.5 s. Winds of Change multiplies the slow
 percentage in the same status map every slow passes through, and widens every
 blast that carries a slow (blizzard and the Echo Step trail), with one shared
-radius helper so damage, telegraph and FX agree. Second Chance and Rewind share one refused-death charge a
-night: the killing blow is stopped at the HP floor, the ward starts, and
-Rewind then raises health to its sample from 3 s ago (health only, never
-lower). Still Field doubles the flat reduction the gear resolver applies
+radius helper so damage, telegraph and FX agree. Rewind needs Second Chance and supersedes its guard: the
+pair still spends one refused-death charge a night, so the killing blow is
+stopped at the HP floor, Rewind's ward starts, and health rises to its sample
+from 3 s ago (health only, never lower). Second Chance's own shorter guard
+adds nothing once Rewind is learned. Still Hour and Due Time both cut damage
+after mitigation, from the cast phase the scene reports: Still Hour only while
+a channel runs, Due Time only during the cast windup (`castMs`), 10% a rank. Still Field doubles the flat reduction the gear resolver applies
 while the player stands still. The values are drafts;
 [TALENT_KITS.md](./TALENT_KITS.md) keeps the list.
 
@@ -282,15 +285,19 @@ see what the coin is doing without a text per crit. The values are drafts;
 
 The tank tree. It is the only place besides Blade's Ironclad that pays flat
 damage reduction, and it stacks it: Grit, Shieldwall and the capstones all
-add to the per-hit subtraction that lands after armour.
+add to the per-hit subtraction that lands after armour. The kit pays that
+reduction out for standing ground and taking hits: Adaptive Armor grows
+armour as you are hit, Hold the Line plants a ramp, Grit banks stakes from hits taken, Unbowed scales as health falls, Last
+Stand pays while cornered, Shieldwall softens melee while planted, and Cheat
+Death is the shared refuse-death guard Kairos' Second Chance and Rewind spend.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Thick Hide** 3: +3 armour · **Endure** 2: +8 max HP · **Second Wind** 1: +1 damage reduction |
-| II | **Grit** 3: +1 damage reduction · **Iron Stomach** 2: +1% lifesteal · **Steady** 2: +4% move speed · **Tough** 1: +6 max HP |
-| III | **Last Stand** 1: +6% damage · **Unbowed** 1: +2 damage reduction — those two are pick-one · **Bulwark Stance** 2: +4 armour |
-| IV | **Regrowth** 2: +6 max HP *(needs Endure 2/2)* · **Shieldwall** 2: +1 damage reduction *(needs Second Wind)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Stubborn** 1: +8 armour *(needs Thick Hide 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* |
-| V | **Cheat Death** 1: +8 max HP, +2 damage reduction · **Undying Will** 1: +6 armour, +1 damage reduction — pick one · **Hold the Line** 3: +3 armour, +4 max HP |
+| I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks, each hit refreshing the window · **Endure** 2: +8 max HP · **Second Wind** 1: +1 damage reduction |
+| II | **Grit** 3: +1 damage reduction; a hit taken adds +0.2 per rank (to +3 stacks, held 4 s) · **Iron Stomach** 2: +1% lifesteal · **Steady** 2: +4% move speed · **Tough** 1: +6 max HP |
+| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +1 reduction · **Unbowed** 1: +2 damage reduction, rising to +5 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +4 armour |
+| IV | **Regrowth** 2: +6 max HP *(needs Endure 2/2)* · **Shieldwall** 2: +1 damage reduction; while Hold the Line is at its cap a melee hit lands 15% softer *(needs Second Wind)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Stubborn** 1: +8 armour *(needs Thick Hide 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* |
+| V | **Cheat Death** 1: +8 max HP, +2 damage reduction; the first lethal blow leaves 1 HP and wards 1 s — the shared refuse-death charge · **Undying Will** 1: +6 armour, +1 damage reduction — pick one · **Hold the Line** 3: +3 armour, +4 max HP; +1 reduction per 0.5 s planted (to +3), one step decaying every 0.25 s you move |
 
 Attunement: I +4 armour · II +10 max HP · III +1 damage reduction.
 

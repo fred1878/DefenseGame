@@ -17,7 +17,7 @@ Each boot-required field must appear in that file's `## *.json` section as eithe
 |-------|---------|
 | **px** | Phaser world pixels at the 540×1200 design resolution (arcade physics, ranges, speeds). |
 | **ms** | Milliseconds (windup, channel, cooldown, invulnerability). |
-| **WU** | World units: authored distances that scale with debug **World scale** via `worldUnit()` (same numeric baseline as layout at default 2× sprite scale). |
+| **WU** | World units: authored distances that scale with debug **World scale** via `worldUnit()` (same numeric baseline as layout at default 2× sprite scale, where one WU is one screen pixel). |
 | **deg** | Degrees (arc sweep). |
 | **dimensionless** | Multipliers, ratios, counts, gold, levels (no physical unit). |
 
@@ -858,12 +858,12 @@ Each ability entry (`abilities[]`):
 
 | Field | Meaning |
 |-------|---------|
-| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`, `risenZombie`, `risenWraith`, `zombieRevive`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`, `chorusSpeed`, `frostShadowRider`, `gravePact`, `deathlessShadowform`, `allyDamageHeal`. Unknown kinds fail the load. |
+| `kind` | One of `wideArcStacks`, `sweepingStrikes`, `riposte`, `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`, `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, `rewind`, `refuseDeath`, `stillField`, `timeStop`, `movingSpeed`, `cooldownReset`, `enemyPhase`, `dodgeHit`, `reflectIgnoredHit`, `stunDurationDouble`, `slowTrail`, `slowStrength`, `lineStun`, `critReroll`, `coinFlip`, `coinBias`, `coinDouble`, `coinGold`, `coinHeadsHaste`, `sureCrit`, `critWeaponDamage`, `snakeEyes`, `luckySeven`, `critDamageAtLowHp`, `doubleCrit`, `fateRoll`, `risenZombie`, `risenWraith`, `zombieRevive`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`, `chorusSpeed`, `frostShadowRider`, `gravePact`, `deathlessShadowform`, `allyDamageHeal`, `channelGuard`, `castGuard`, `holdTheLine`, `lowHpReduction`, `gritStacks`, `cornered`, `plantedGuard`, `armourStacks`. Unknown kinds fail the load. |
 | `pctPerStack` | `wideArcStacks`: melee damage percent each enemy hit adds for `ms`. `flurryStacks`: attack speed percent each melee hit adds for `ms`. `momentumStacks`: attack speed percent each kill adds for `ms`. Both stack kinds multiply by the rank. |
-| `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: most stacks that can be held at once (integer ≥ 1). |
-| `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: how long each stack lives before it expires; `slowTrail`: how long the slow from a trail dot lasts. |
+| `maxStacks` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: most stacks that can be held at once (integer ≥ 1); `gritStacks`: most stacks Grit banks. |
+| `ms` | `wideArcStacks` / `flurryStacks` / `momentumStacks`: how long each stack lives before it expires. |
 | `chancePct` | `sweepingStrikes` / `heavyBlow`: percent chance per melee hit; `spellEcho`: percent chance per cast; `dodgeHit`: percent chance a hit taken deals no damage; `stunDurationDouble`: percent chance a stun doubles; `lineStun`: percent chance a weapon hit stuns in a line. Multiplied by the node's rank. |
-| `windowMs` | `riposte`: how long after being hit the answer may land; `rewind`: how far back the restored health is sampled. |
+| `windowMs` | `riposte`: how long after being hit the answer may land; `rewind`: how far back the restored health is sampled; `gritStacks`: how recently a hit taken must have landed to add a stack. |
 | `cooldownMs` | `riposte`: time before another hit can open a new window (from the hit taken); `timeStop`: time between stop pulses; `cooldownReset`: time between full spell-cooldown resets. |
 | `stunMs` | `riposte`: stun applied by the answer; `timeStop`: how long nearby enemies and their shots stop; `reflectIgnoredHit`: stun on the attacker a reflected hit punishes; `lineStun`: stun on the target and the line behind it. |
 | `invulnMs` | `riposteWard`: invulnerability granted when a riposte lands. |
@@ -901,7 +901,7 @@ Each ability entry (`abilities[]`):
 | `hp` | `summonMaxHp`: max HP one summon adds to the player (Choir Initiate). |
 | `pctPerAlly` | `chorusSpeed`: player attack speed per living ally, per rank. |
 | `healPct` | `gravePact`: share of max HP healed over its window; `allyDamageHeal`: share of wraith damage the player heals. |
-| `damageTakenMult` | `gravePact`: multiplier on damage taken while the window is open (0.5 = half). |
+| `damageTakenMult` | `gravePact`: multiplier on damage taken while the window is open (0.5 = half); `channelGuard`: multiplier on damage taken while a spell channel runs, after mitigation (0.5 = half). |
 | `durationMs` | `deathlessShadowform`: how long Shadowform lasts while the node is learned. |
 | `spellDamagePct` | `deathlessShadowform`: spell damage while Shadowform is up. |
 | `shadowDamagePct` | `deathlessShadowform`: extra shadow spell damage while Shadowform is up. |
@@ -912,10 +912,22 @@ Each ability entry (`abilities[]`):
 | `dropMs` | `slowTrail`: how often a moving player leaves another trail dot. |
 | `lifeMs` | `slowTrail`: how long each dot stays on the ground. |
 | `slowPct` | `slowTrail`: movement slow applied to enemies standing in a dot, before slow strength. |
-| `pctPerRank` | `slowStrength`: extra slow percent per rank; every slow the player applies is multiplied by 1 + this / 100. |
+| `pctPerRank` | `slowStrength`: extra slow percent per rank; every slow the player applies is multiplied by 1 + this / 100. `castGuard`: mitigation percent per rank while a spell's cast windup runs. |
 | `aoeRadiusPct` | `slowStrength`: extra radius on the player's slowing areas (30 = 30% wider). |
 | `widthWu` | `lineStun`: full width of the line behind the stunned target. |
 | `lengthWu` | `lineStun`: how far behind the stunned target the line reaches. |
+| `stepMs` | `holdTheLine`: how long the player stays planted for each extra step of flat reduction. |
+| `decayMs` | `holdTheLine`: how long moving takes to shed one planted step. |
+| `maxSteps` | `holdTheLine`: most planted steps; multiplied by the node's rank. |
+| `maxBonus` | `lowHpReduction`: flat reduction reached at 0 HP. |
+| `fromHpPct` | `lowHpReduction`: health percentage where the scaling starts (50 = nothing above half health). |
+| `perStack` | `gritStacks`: flat reduction each banked hit taken adds; multiplied by the node's rank. |
+| `holdMs` | `gritStacks`: how long a stack survives after the last hit taken. |
+| `hpPct` | `cornered`: health percentage below which the bonuses apply (35 = below 35% HP). |
+| `damagePct` | `cornered`: extra damage while cornered. |
+| `flatReduction` | `cornered`: flat reduction while cornered. |
+| `armourPerRank` | `armourStacks`: armour each banked stack adds; multiplied by the node's rank. |
+| `meleeMult` | `plantedGuard`: multiplier on melee hits taken while Hold the Line is at its cap (0.85 = 15% softer). |
 
 Each requirement:
 
