@@ -259,6 +259,7 @@ export class DefenseScene extends Phaser.Scene {
     this.run.projectiles = [];
     this.run.enemyProjectiles = [];
     this.run.enemies = [];
+    this.run.wallBand = null;
   };
   /** Per-run state + scene services, shared by reference with the defense helpers. */
   readonly run: DefenseRunState = new DefenseRunState(this, {
@@ -423,6 +424,7 @@ export class DefenseScene extends Phaser.Scene {
       endless,
     });
     this.run.player = world.player;
+    this.run.wallBand = world.wallBand;
     setTalentPlayer(world.player.damageable);
     setTalentSceneHooks({
       controlStatus: (id) => ({

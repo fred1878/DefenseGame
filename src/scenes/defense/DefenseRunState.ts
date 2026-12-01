@@ -12,6 +12,7 @@ import type { SpellGroundZone } from "../../combat/rules/spellGroundZone";
 import type { SpellEnemyTarget } from "../../combat/rules/SpellEffects";
 import type { DefenseObstacleRect } from "../../config/defense";
 import type { DefenseStructures } from "./DefenseStructures";
+import type { WallBand } from "./WallBandArt";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { FocusTapFlash } from "../../debug/TouchInputDebugDraw";
@@ -107,6 +108,8 @@ export class DefenseRunState
   enemyPathGoals = new Map<string, EnemyPathGoal>();
   wallHp = 0;
   wallHpStart = 0;
+  /** Cobblestone band drawn at the north edge; null in endless mode. */
+  wallBand: WallBand | null = null;
   playerInvulnMs = 0;
   autoAttackEnabled = true;
   focusTapFlash: FocusTapFlash | null = null;

@@ -11,6 +11,7 @@ import {
   ENEMY_SPRITE_ASSETS,
   PLAYER_TEXTURE,
   UI_ASSETS,
+  WALL_BAND_ASSETS,
 } from "../../content/assets";
 import {
   TOWN_ISO_ATLAS,
@@ -71,6 +72,7 @@ export function allPixelArtTextureKeys(): readonly string[] {
     ...GROUND_TILE_ASSETS.map((a) => a.key),
     ...GROUND_DECOR_ASSETS.map((a) => a.key),
     ...DEFENSE_OBSTACLE_ASSETS.map((a) => a.key),
+    ...WALL_BAND_ASSETS.map((a) => a.key),
     ...UI_ASSETS.map((a) => a.key),
     ...UI_PART_ASSETS.map((a) => a.key),
     TOWN_ISO_ATLAS.ground,
