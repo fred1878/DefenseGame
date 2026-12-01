@@ -929,12 +929,12 @@ This is an authoring change, not a measured one — the next `mode=fights` run
 is the arbiter, and `docs/sim-baselines/economy.json` is stale until the bands
 are re-recorded.
 
-### The tier-2 price: split dropped, concentration priced (30 November 2026)
+### The tier-2 price: what the replay measured (30 November 2026)
 
 The real-fight replay of nights 5–12 (648 fixed-step fights, see
 [sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md))
-settled where the price is wrong. Nights 7–10 win 63 / 59 / 69 / 68% where the
-factored waves won 93 / 93 / 94 / 94% — at the same priced challenge, on the
+settled something the price cannot say. Nights 7–10 win 63 / 59 / 69 / 68% where
+the factored waves won 93 / 93 / 94 / 94% — at the same priced challenge, on the
 same spawn schedule, for the same reward. The two runs differ in one thing:
 
 | night | bodies | total HP | total damage | challenge | real win |
@@ -947,7 +947,12 @@ same spawn schedule, for the same reward. The two runs differ in one thing:
 | 12 | 54 → 43 | 4,655 → 4,600 | 561 → 519 | 609 → 610 | 78 → 79% |
 
 Fewer, individually heavier bodies at a *lower* HP and damage total is the
-harder night, by 25–34 points at nights 7–10.
+harder night, by 25–34 points at nights 7–10. The tiered nights price 0.99–1.01×
+their factored twins, so the ladder records the budget and none of the
+difficulty. That is the finding, and it is worth more unpatched than patched:
+the price is the reference per-body challenge ratings, night budgets and `/gold`
+are authored against, and a fudge inside it would stop it saying what it
+measured.
 
 **The axis split is dropped.** `cost^0.4 · pressure^0.6` was in the tree for a
 day and the measurements do not support it. It was written against "a tier-2
@@ -971,80 +976,47 @@ At night level it moves the four nights that got *harder* the wrong way — 5–
 582, 610 → 586, which is −2 to −4% on nights 7–12. There is also nothing to
 calibrate it against: the counts were authored at 0.5 / 0.5, so both runs sit at
 equal price by construction and the pair carries no axis information at all.
-`challenge` is `sqrt(cost · pressure)` again; the finding below is what the day
-bought.
+`challenge` is `sqrt(cost · pressure)` again.
 
-**The concentration is priced.** The sum is linear in the body count and the
-measured difficulty is not: the swap cut bodies 20–26% on every night and cost
-25–34 points where it was felt. A night's price is now its summed body price
-times `(30 / bodies)^0.5` — the quadratic-mean ratio rather than the sum,
-anchored at a mid-campaign body count (`BODIES_REF`, `CONCENTRATION_EXP`) — so
-the same budget in fewer, heavier bodies costs more.
-[ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) shows it per night as `conc`,
-`priced` and `/gold`:
+**No concentration term either.** The obvious repair — charge for the count,
+`challenge × (anchor / bodies)^p` with the anchor at the measured nights'
+geometric-mean body count (30.05) — was built, swept and removed. It does not
+track the replay at any exponent:
+
+| p | ρ(challenge, win) | order, nights 5–12 |
+|---|---|---|
+| 0 (the ladder) | +0.02 | 6 < 7 < 5 < 8 < 9 < 10 < 11 < 12 |
+| 0.3 | +0.02 | 6 < 7 < 5 < 8 < 9 < 10 < 11 < 12 |
+| 0.5 | +0.02 | 6 < 7 < 5 < 8 < 9 < 10 < 11 < 12 |
+| 0.6 | −0.02 | 5 < 6 < 7 < 8 < 9 < 10 < 11 < 12 |
+| 0.8 | −0.14 | 5 < 6 < 7 < 9 < 8 < 10 < 12 < 11 |
+
+The four hard nights stay the cheap end at every value — night 7 is second
+cheapest of 5–12 throughout. The exponent that would put night 7 above night 12
+is ≥ 1.1, and at 1.1 the ladder says the finale is the cheapest night of the
+campaign: night 20 ÷ night 5 falls to 1.29 against a reward ratio of 5.1, and
+night 20's `/gold` drops to 1.39 from 12.6. A term that cannot price the order,
+and wrecks the late ladder when pushed hard enough to try, is not a price — it is
+an uncalibrated multiplier inside a reference number. The measured curve is
+non-monotone (75 / 90 / 63 / 59 / 69 / 68 / 70 / 79%), so no smooth function of
+count, HP or damage follows it: night 6 has the fewest bodies of the run and
+wins 90%.
+
+What the ladder does record, and all it should:
 
 | night | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 |---|---|---|---|---|---|---|---|---|
 | bodies | 26 | 21 | 22 | 26 | 31 | 38 | 42 | 43 |
 | challenge | 330 | 291 | 303 | 387 | 441 | 550 | 600 | 610 |
-| conc | ×1.07 | ×1.20 | ×1.17 | ×1.07 | ×0.98 | ×0.89 | ×0.85 | ×0.84 |
-| priced | 354 | 348 | 354 | 416 | 433 | 489 | 507 | 510 |
-| /gold | 5.06 | 4.10 | 3.54 | 3.62 | 3.33 | 2.88 | 2.90 | 2.55 |
+| /gold | 4.71 | 3.43 | 3.03 | 3.37 | 3.39 | 3.24 | 3.43 | 3.05 |
 
-Against their factored twins the tiered nights now price +16 / +16 / +15 / +15 /
-+14 / +12% on nights 7–12: the swap's average cost, paid on every night.
+`node scripts/enemy-challenge.mjs --sweep` regenerates the twins, the order and
+the exponent table from the committed fight report and the factored waves.
 
-What it does not do is reproduce *which* nights paid it, and that is worth
-stating rather than hiding. The measured cost was not uniform — 25–34 points at
-7–10, 0–13 at 11–12 — while the count cut was 20–26% everywhere, so the
-exponent is a shape, not a fit: the two runs moved price and count together,
-which leaves one degree of freedom and no way to separate the level from the
-slope. The largest multiplier of the run is night 6 (×1.20, for its 21 bodies)
-and it is also the easiest night at 90%; night 7 prices third-cheapest and
-measures 63%. The measured curve is non-monotone (75 / 90 / 63 / 59 / 69 / 68 /
-70 / 79%), and no smooth term in count, HP or damage follows it, so the price
-carries the level of the swap and the next `mode=fights` run has to settle the
-shape. The `/gold`
-line is the part that improved: the straight sum read 3.0–4.7 across nights
-5–12 and its bottom two were nights 7 and 12 (3.03, 3.05) against a measured
-63% and 79%; charged for concentration it reads 2.55–5.06 and its bottom three
-are 10–12 (2.88, 2.90, 2.55), the end of the ladder that measures easiest
-(70% and 79% at nights 11–12). Night 7 still reads mid (3.54) at 63%.
-
-**Sensitivity of the term (1 December 2026).** Both knobs were swept over the
-ladder, nights 1–20, `BODIES_REF` 20–40 and the exponent 0.3–0.8. Re-derive
-these numbers with `node scripts/enemy-challenge.mjs --sweep`, which reads the
-measured wins from [fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md)
-and the factored baseline from `b27a3d75`:
-
-- `BODIES_REF` is a pure scale — `priced = REF^exp · Σ challenge · bodies^−exp`
-  — so the night ordering and the `/gold` ordering are identical at 20 through
-  40; only the level moves (×0.82 at 20, ×1.15 at 40). It is not a tuning
-  parameter. 30 is the scale-preserving anchor: the geometric mean of the
-  nights 5–12 body count is 30.05, and the campaign's `/gold` geometric mean
-  lands where the straight sum left it (3.42 against 3.43).
-- The exponent sets the level: the tiered nights price +7–10% over their
-  factored twins at 0.3 and +20–29% at 0.8. The spread across the six pairs is
-  3 points at 0.3, 5 at 0.5 and 9 at 0.8, so "nearly uniform, paid on every
-  night" survives the whole range but loosens at the top.
-- Ordering is stable: from 0.3 to 0.8 only near-ties move — nights 5–7 at the
-  cheap end and 11/12 at the top. The ladder's shape is the reward curve, not
-  the term.
-- Agreement with the replay holds at *no* value: Spearman against the measured
-  night wins is +0.02 from 0.3 to 0.5, −0.02 at 0.6, −0.07 at 0.7 and −0.14 at
-  0.8.
-  That is the strength of the negative claim above rather than a weakness of
-  the sweep: the term prices the swap's level, and the night order stays
-  unmodelled at every exponent.
-- The ladder argues for 0.5 on its own terms: `/gold` spread over nights 1–20
-  is smallest there (max/min 1.99, CV 0.18) and degrades either side (2.14 at
-  0.4, 2.18 at 0.6, 3.51 at 0.8), because nights 13–20 carry 77–223 bodies and
-  `(30 / N)^exp` crushes them as the exponent rises.
-
-So keep the exponent in 0.4–0.6 and leave `BODIES_REF` at 30. Re-anchoring is
-available if the absolute ladder ever has to move as a whole — `BODIES_REF` is
-exactly that knob and nothing else — but it cannot fix the ordering, which no
-value of either knob fixes.
+The remedy is authoring or the power model, not the price: re-author the counts
+toward the measured win rate, or put a composition term where
+`rangedDamageShare` already lives in `nightPressure`, where `fit` can search it
+against fights.
 
 What this did not do: change any `challengeRating` in `enemies.json`, or a
 night's counts or reward. The Δ column still answers "which tier-2 rows are

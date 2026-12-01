@@ -107,33 +107,31 @@ tier rows (`grunt_t2`, `grunt_t3`), so each night's curve is the sum of the bodi
 
 The sum is linear in the body count, and measured difficulty is not: nights 5–12 re-authored
 onto tier-2 bodies at their old challenge with ~24% fewer bodies lost 25–34 points of win rate
-at nights 7–10 (648 real fights, 30 Nov 2026). `conc` prices that — `(30 / bodies)^0.5`, the
-quadratic-mean ratio rather than the sum — and `priced` is the challenge times it: the same
-budget in fewer, heavier bodies costs more. The exponent is a shape, not a fit; the pair moved
-price and count together, so it reproduces the swap's average cost, not which nights paid it
-(the largest multiplier of the run, night 6 at ×1.20, is also its easiest
-night at 90%). `/gold` divides `priced` by the reward: the tuning target when
-re-authoring composition.
+at nights 7–10, with *less* total HP and damage (648 real fights, 30 Nov 2026). The ladder
+records the budget, not the difficulty, and it charges nothing for the count: no exponent
+`(anchor / bodies)^p` with `p` in 0.3–0.8 reorders the nights toward the measured order, and
+the value large enough to try breaks nights 13–20. `--sweep` prints that evidence. `/gold` is
+challenge ÷ reward: the tuning target when re-authoring composition.
 
-| night | bodies | challenge | conc | priced | /gold | ranged % | siege % | top contributor | reward |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | 4 | 40 | ×2.74 | 110 | 4.38 | 0% | 0% | grunt 100% | 25 |
-| 2 | 7 | 70 | ×2.07 | 144 | 4.51 | 0% | 0% | grunt 57% | 32 |
-| 3 | 17 | 150 | ×1.33 | 199 | 4.98 | 11% | 0% | skirmisher 40% | 40 |
-| 4 | 19 | 189 | ×1.26 | 237 | 4.31 | 7% | 7% | skirmisher 42% | 55 |
-| 5 | 26 | 330 | ×1.07 | 354 | 5.06 | 12% | 9% | grunt_t2 39% | 70 |
-| 6 | 21 | 291 | ×1.2 | 348 | 4.1 | 8% | 13% | grunt_t2 55% | 85 |
-| 7 | 22 | 303 | ×1.17 | 354 | 3.54 | 10% | 10% | grunt_t2 53% | 100 |
-| 8 | 26 | 387 | ×1.07 | 416 | 3.62 | 8% | 13% | grunt_t2 46% | 115 |
-| 9 | 31 | 441 | ×0.98 | 433 | 3.33 | 10% | 13% | grunt_t2 47% | 130 |
-| 10 | 38 | 550 | ×0.89 | 489 | 2.88 | 9% | 11% | grunt_t2 53% | 170 |
-| 11 | 42 | 600 | ×0.85 | 507 | 2.9 | 11% | 14% | grunt_t2 43% | 175 |
-| 12 | 43 | 610 | ×0.84 | 510 | 2.55 | 13% | 14% | grunt_t2 37% | 200 |
-| 13 | 77 | 1157 | ×0.62 | 722 | 3.36 | 11% | 10% | grunt_t2 33% | 215 |
-| 14 | 83 | 1284 | ×0.6 | 772 | 3.36 | 13% | 9% | grunt_t2 33% | 230 |
-| 15 | 98 | 1545 | ×0.55 | 855 | 3.49 | 12% | 11% | grunt_t2 29% | 245 |
-| 16 | 110 | 1852 | ×0.52 | 967 | 3.72 | 14% | 10% | grunt_t2 28% | 260 |
-| 17 | 114 | 2180 | ×0.51 | 1118 | 3.99 | 12% | 10% | grunt_t3 27% | 280 |
-| 18 | 147 | 2868 | ×0.45 | 1296 | 4.32 | 13% | 14% | bruiser_t3 26% | 300 |
-| 19 | 174 | 3410 | ×0.42 | 1416 | 4.42 | 12% | 14% | bruiser_t3 25% | 320 |
-| 20 | 223 | 4539 | ×0.37 | 1665 | 4.62 | 11% | 14% | bruiser_t3 30% | 360 |
+| night | bodies | challenge | /gold | ranged % | siege % | top contributor | reward |
+|---|---|---|---|---|---|---|---|
+| 1 | 4 | 40 | 1.6 | 0% | 0% | grunt 100% | 25 |
+| 2 | 7 | 70 | 2.18 | 0% | 0% | grunt 57% | 32 |
+| 3 | 17 | 150 | 3.75 | 11% | 0% | skirmisher 40% | 40 |
+| 4 | 19 | 189 | 3.43 | 7% | 7% | skirmisher 42% | 55 |
+| 5 | 26 | 330 | 4.71 | 12% | 9% | grunt_t2 39% | 70 |
+| 6 | 21 | 291 | 3.43 | 8% | 13% | grunt_t2 55% | 85 |
+| 7 | 22 | 303 | 3.03 | 10% | 10% | grunt_t2 53% | 100 |
+| 8 | 26 | 387 | 3.37 | 8% | 13% | grunt_t2 46% | 115 |
+| 9 | 31 | 441 | 3.39 | 10% | 13% | grunt_t2 47% | 130 |
+| 10 | 38 | 550 | 3.24 | 9% | 11% | grunt_t2 53% | 170 |
+| 11 | 42 | 600 | 3.43 | 11% | 14% | grunt_t2 43% | 175 |
+| 12 | 43 | 610 | 3.05 | 13% | 14% | grunt_t2 37% | 200 |
+| 13 | 77 | 1157 | 5.38 | 11% | 10% | grunt_t2 33% | 215 |
+| 14 | 83 | 1284 | 5.58 | 13% | 9% | grunt_t2 33% | 230 |
+| 15 | 98 | 1545 | 6.3 | 12% | 11% | grunt_t2 29% | 245 |
+| 16 | 110 | 1852 | 7.12 | 14% | 10% | grunt_t2 28% | 260 |
+| 17 | 114 | 2180 | 7.79 | 12% | 10% | grunt_t3 27% | 280 |
+| 18 | 147 | 2868 | 9.56 | 13% | 14% | bruiser_t3 26% | 300 |
+| 19 | 174 | 3410 | 10.66 | 12% | 14% | bruiser_t3 25% | 320 |
+| 20 | 223 | 4539 | 12.61 | 11% | 14% | bruiser_t3 30% | 360 |

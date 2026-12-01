@@ -34,10 +34,11 @@ difficulty: the factored waves won 93 / 93 / 94 / 94 / 83 / 78% on nights 7–12
 bodies are some 25 points harder at nights 7–10 — with fewer bodies, and *less* total HP and
 damage than the waves they replaced. A damage-weighted price was tried for that and dropped: the
 tier rows are HP-heavy (HP ×1.18–1.49, damage ×1.0–1.50 on eleven of the twelve, 1.75 on
-`grunt_t2`), so it pushed the four nights that got harder down 2–4%. The price charges for the
-concentration instead — `(30 / bodies)^0.5`, so nights 5–8 carry ×1.07–1.20 and 10–12 ×0.84–0.89,
-+12–16% over their factored twins — which prices the swap's average cost but not which nights
-paid it (night 6 fields 21 bodies and wins 90%). Re-authoring the counts is the next pass. The power model reads the new nights closely (predicted 64%, real 72%);
+`grunt_t2`), so it pushed the four nights that got harder down 2–4%. A count term
+(`challenge × (anchor / bodies)^p`) was tried next and also dropped: no exponent in 0.3–0.8
+reorders the nights toward the measured order, and the value that could breaks nights 13–20. The
+ladder therefore records the budget, not the difficulty — the tiered nights price 0.99–1.01×
+their factored twins — which is the finding; re-authoring the counts is the next pass. The power model reads the new nights closely (predicted 64%, real 72%);
 numbers and residuals in [sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md)
 and the pricing in [ECONOMY_SIM.md](./ECONOMY_SIM.md).
 
