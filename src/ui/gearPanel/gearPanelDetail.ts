@@ -203,23 +203,6 @@ export function createDetailBox(
     size: 12,
     color: DG_THEME.textSecondary,
   });
-  // Expanded-info button in the top-right corner of the detail card.
-  const infoBox = kit.box(DETAIL_RIGHT - 34, top + 14, 22, 22, {
-    fill: DG_THEME.bgSlot,
-    stroke: DG_THEME.borderSteel,
-    strokeWidth: 1,
-    radius: 11,
-  });
-  const infoGlyph = kit.text(DETAIL_RIGHT - 23, top + 25, "i", {
-    size: 12,
-    title: true,
-    bold: true,
-    color: DG_THEME.accentGold,
-    originX: 0.5,
-    originY: 0.5,
-  });
-  infoBox.g.setVisible(false);
-  infoGlyph.setVisible(false);
   let currentInfo: ItemInfoView | null = null;
   const infoTap = onInfo
     ? kit.tap(DETAIL_RIGHT - 36, top + 12, 26, 26, (event) => {
@@ -228,23 +211,6 @@ export function createDetailBox(
       })
     : null;
   infoTap?.setEnabled(false);
-  // Minimise button: the card may cover the panel's content to show a whole
-  // table, and this is how a player gets at that content again.
-  const shrinkBox = kit.box(DETAIL_RIGHT - 64, top + 14, 22, 22, {
-    fill: DG_THEME.bgSlot,
-    stroke: DG_THEME.borderSteel,
-    strokeWidth: 1,
-    radius: 11,
-  });
-  const shrinkGlyph = kit.text(DETAIL_RIGHT - 53, top + 25, "–", {
-    size: 13,
-    bold: true,
-    color: DG_THEME.accentGoldBright,
-    originX: 0.5,
-    originY: 0.5,
-  });
-  shrinkBox.g.setVisible(false);
-  shrinkGlyph.setVisible(false);
   let shrunk = false;
   let shown: DetailView | null = null;
   let shownHint = "";
@@ -259,39 +225,92 @@ export function createDetailBox(
     tile,
     name,
     subline,
-    infoBox,
-    infoGlyph,
+    infoBox: null,
+    infoGlyph: null,
     infoTap,
-    shrinkBox,
-    shrinkGlyph,
+    shrinkBox: null,
+    shrinkGlyph: null,
     shrinkTap: null,
     content: null,
+  };
+  // Expanded-info and minimise buttons in the card's top-right corner. Their
+  // frames and glyphs are built when an item first earns them: an idle card
+  // used to pay for a Text and two boxes that never reached a pixel. The taps
+  // stay (they carry the e2e ids and the hit order) but disabled. Both live on
+  // `card`, so `setCardTop` moves them with the rest of the card.
+  const ensureInfoButton = (atTop: number): void => {
+    if (card.infoGlyph) return;
+    card.infoBox = kit.box(DETAIL_RIGHT - 34, atTop + 14, 22, 22, {
+      fill: DG_THEME.bgSlot,
+      stroke: DG_THEME.borderSteel,
+      strokeWidth: 1,
+      radius: 11,
+    });
+    card.infoGlyph = kit.text(DETAIL_RIGHT - 23, atTop + 25, "i", {
+      size: 12,
+      title: true,
+      bold: true,
+      color: DG_THEME.accentGold,
+      originX: 0.5,
+      originY: 0.5,
+    });
+  };
+  // Minimise button: the card may cover the panel's content to show a whole
+  // table, and this is how a player gets at that content again.
+  const ensureShrinkButton = (atTop: number): void => {
+    if (card.shrinkGlyph) return;
+    card.shrinkBox = kit.box(DETAIL_RIGHT - 64, atTop + 14, 22, 22, {
+      fill: DG_THEME.bgSlot,
+      stroke: DG_THEME.borderSteel,
+      strokeWidth: 1,
+      radius: 11,
+    });
+    card.shrinkGlyph = kit.text(DETAIL_RIGHT - 53, atTop + 25, "–", {
+      size: 13,
+      bold: true,
+      color: DG_THEME.accentGoldBright,
+      originX: 0.5,
+      originY: 0.5,
+    });
+  };
+  /** The card's plan for this view; `atBaseTop` asks for the un-grown height. */
+  const planFor = (d: DetailView | null, atBaseTop: boolean) =>
+    d
+      ? planCard({
+          baseTop: card.baseTop,
+          growTop: atBaseTop ? card.baseTop : card.growTop,
+          bottom: card.bottom,
+          header: d.tile ? HEADER_TILE : HEADER_PLAIN,
+          lineCount: d.lines.length,
+          rowCount: d.rows.length,
+          hasTable: !!d.compareTitle,
+        })
+      : null;
+  /** Corner buttons: built on first need, then kept in sync with the card. */
+  const paintCorners = (
+    atTop: number,
+    showInfo: boolean,
+    canShrink: boolean,
+  ): void => {
+    if (showInfo) ensureInfoButton(atTop);
+    if (canShrink) ensureShrinkButton(atTop);
+    card.infoBox?.g.setVisible(showInfo);
+    card.infoGlyph?.setVisible(showInfo);
+    card.infoTap?.setEnabled(showInfo);
+    card.shrinkBox?.g.setVisible(canShrink);
+    card.shrinkGlyph?.setText(shrunk ? "+" : "–").setVisible(canShrink);
+    card.shrinkTap?.setEnabled(canShrink);
   };
   const repaint = (): void => {
     const d = shown;
     currentInfo = d?.infoView ?? null;
     const showInfo = !!currentInfo && !!onInfo;
-    infoBox.g.setVisible(showInfo);
-    infoGlyph.setVisible(showInfo);
-    infoTap?.setEnabled(showInfo);
-    const base = d && {
-      baseTop: card.baseTop,
-      growTop: card.growTop,
-      bottom: card.bottom,
-      header: d.tile ? HEADER_TILE : HEADER_PLAIN,
-      lineCount: d.lines.length,
-      rowCount: d.rows.length,
-      hasTable: !!d.compareTitle,
-    };
-    const open = base ? planCard(base) : null;
-    const shut = base ? planCard({ ...base, growTop: base.baseTop }) : null;
+    const open = planFor(d, false);
     // The button only earns its place when growing actually shows more.
     const canShrink = !!open && open.top < card.baseTop;
-    shrinkBox.g.setVisible(canShrink);
-    shrinkGlyph.setText(shrunk ? "+" : "–").setVisible(canShrink);
-    card.shrinkTap?.setEnabled(canShrink);
-    const plan = shrunk ? shut : open;
+    const plan = shrunk ? planFor(d, true) : open;
     setCardTop(card, plan?.top ?? card.baseTop);
+    paintCorners(card.top, showInfo, canShrink);
     resetCard(card, d, shownHint);
     if (d && plan) paintCard(card, d, showInfo, canShrink, plan);
   };

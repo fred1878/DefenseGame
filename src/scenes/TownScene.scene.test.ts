@@ -3,6 +3,7 @@ import Phaser from "phaser";
 import type { TownScene } from "./TownScene";
 import { getSave } from "../core/registryKeys";
 import { TOWN_ISO_ATLAS } from "../content/townIsoAssets";
+import { TOWN_NIGHT_COUNTER } from "../ui/hud/townHudLayout";
 import { blocksBaseLayerInput } from "../input/inputModality";
 import type { HeadlessGame } from "../test/scene/phaserHarness";
 import type { StaticServer } from "../test/scene/staticServer";
@@ -57,15 +58,16 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
     expect(src.height).toBeGreaterThan(0);
   });
 
-  it("header: night plate, wall / build status, all inside the top bar's framed box", () => {
+  it("header: night sigil, wall / build status, all inside the top bar's framed box", () => {
     const headerTexts = town.children.list.filter(
       (o): o is Phaser.GameObjects.Text =>
         o instanceof Phaser.GameObjects.Text && o.depth > 150 && o.y < 164,
     );
     const byText = (t: string) => headerTexts.find((o) => o.text === t);
-    expect(byText("Night")).toBeDefined();
     expect(byText("1")).toBeDefined();
-    expect(byText("Town — Day")).toBeDefined();
+    // No title line and no NIGHT label: the round counter is the only readout.
+    expect(byText("Town — Day")).toBeUndefined();
+    expect(byText("NIGHT")).toBeUndefined();
     expect(internals.statusText.text).toContain("Wall L");
     expect(internals.statusText.text).not.toMatch(/Night|Gold/);
     // Framed box of the 164 px bar: x 23-515, y 20-129.
@@ -77,14 +79,21 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
       expect(b.top, t.text).toBeGreaterThanOrEqual(20);
       expect(b.bottom, t.text).toBeLessThanOrEqual(129);
     }
-    // "Night" and the number sit centred on the plate (x 34, width 136), 4 px
-    // below the plate body's geometric centre.
-    const label = byText("Night") as Phaser.GameObjects.Text;
+    // Round counter: badge and numeral both on the framed box's centre.
     const num = byText("1") as Phaser.GameObjects.Text;
-    const mid = (label.getBounds().left + num.getBounds().right) / 2;
-    expect(Math.abs(mid - (34 + 136 / 2))).toBeLessThanOrEqual(2);
-    expect(label.y).toBe(70 + 15 + (46 - 21) / 2 + 4);
-    expect(num.y).toBe(label.y);
+    const badge = town.children.list.find(
+      (o) =>
+        (o as { radius?: number }).radius === TOWN_NIGHT_COUNTER.radius &&
+        o.y < 164,
+    );
+    expect(badge).toBeDefined();
+    expect(badge!.x).toBe(TOWN_NIGHT_COUNTER.centerX);
+    expect(badge!.y).toBe(TOWN_NIGHT_COUNTER.centerY);
+    expect(num.y).toBe(TOWN_NIGHT_COUNTER.centerY);
+    const numMid = (num.getBounds().left + num.getBounds().right) / 2;
+    expect(Math.abs(numMid - TOWN_NIGHT_COUNTER.centerX)).toBeLessThanOrEqual(
+      1,
+    );
   });
 
   it("menu buttons: no reset save; icon buttons keep a vector frame on Canvas", () => {

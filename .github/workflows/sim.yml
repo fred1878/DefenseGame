@@ -224,7 +224,7 @@ jobs:
   fights:
     if: inputs.mode == 'fight-model'
     runs-on: ubuntu-24.04
-    # A full replay (27 strategies, nights 7-20, 150 campaigns each) is about
+    # A full replay (30 strategies, nights 7-20, 150 campaigns each) is about
     # 100 minutes on a 4-vCPU runner; the fights are CPU-bound fixed steps.
     timeout-minutes: 300
     steps:
@@ -256,7 +256,7 @@ jobs:
         run: npm run build:e2e
 
       - name: Play the real fights
-        # The refit's sample: all 27 strategies, p10/p50/p90 starting saves,
+        # The refit's sample: all 30 strategies, p10/p50/p90 starting saves,
         # 150 campaigns per strategy, fixed-step fights. `nights` defaults to
         # the whole campaign span the refit scores on.
         env:

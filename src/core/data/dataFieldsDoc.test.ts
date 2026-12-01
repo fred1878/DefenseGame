@@ -26,6 +26,37 @@ describe("DATA_FIELDS.md", () => {
     expect(doc).toMatch(/- `autoAttackMeleeRange` —/);
   });
 
+  it("documents every ability kind shipped in talents.json", () => {
+    const section = sections.get("talents.json")!;
+    const kindRow = section
+      .split("\n")
+      .find((line) => line.startsWith("| `kind` |"));
+    expect(kindRow, "talents.json: no `kind` row").toBeDefined();
+    const documented = new Set(
+      [...kindRow!.matchAll(/`([a-zA-Z]+)`/g)].map((m) => m[1]),
+    );
+    const shipped = JSON.parse(
+      readFileSync(
+        path.join(process.cwd(), "public/data/talents.json"),
+        "utf8",
+      ),
+    ) as {
+      trees: Array<{
+        nodes: Array<{ perRank?: { abilities?: Array<{ kind: string }> } }>;
+      }>;
+    };
+    const kinds = new Set<string>();
+    for (const tree of shipped.trees) {
+      for (const node of tree.nodes) {
+        for (const ability of node.perRank?.abilities ?? []) {
+          kinds.add(ability.kind);
+        }
+      }
+    }
+    const missing = [...kinds].filter((kind) => !documented.has(kind));
+    expect(missing, "talents.json: add the kind to the `kind` row").toEqual([]);
+  });
+
   it("links TypeScript modules in each shipped json section", () => {
     for (const file of shippedJsonSectionFiles()) {
       const section = sections.get(file);

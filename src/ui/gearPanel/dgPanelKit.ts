@@ -94,8 +94,9 @@ export type Tile = {
   box: Box;
   ring: Phaser.GameObjects.Graphics;
   icon: Phaser.GameObjects.Image | null;
-  badgeBox: Box;
-  badge: Phaser.GameObjects.Text;
+  /** Built the first time a view carries a badge (null while unused). */
+  readonly badgeBox: Box | null;
+  readonly badge: Phaser.GameObjects.Text | null;
   tap: Tap | null;
   /** `i` badge corner tap (bag cells / equipment slots); null when unused. */
   infoTap: Tap | null;
@@ -249,10 +250,11 @@ export class DgKit {
    * Redraw title texts when Pixelify Sans finishes loading (first open on a cold
    * cache), then run `onReady` so the panel can re-fit widths.
    */
-  whenTitleFontReady(onReady: () => void): void {
+  /** Title texts of a sub-kit (a lazily built layer) share this hook. */
+  whenTitleFontReady(onReady: () => void, also: readonly DgKit[] = []): void {
     rerenderTextsWhenFontReady(
       `700 16px "${DAMAGE_NUMBER_FONT_FAMILY}"`,
-      () => this.titleTexts,
+      () => [this, ...also].flatMap((k) => k.titleTexts),
       onReady,
     );
   }
@@ -407,62 +409,81 @@ export class DgKit {
     const icon = this.icon(x + size / 2, y + size / 2, "sparkles", iconPx);
     const bw = Math.round(size * 0.42);
     const bh = Math.round(size * 0.26);
-    const badgeBox = this.box(x + size - bw - 4, y + size - bh - 4, bw, bh, {
-      fill: PALETTE_CSS.black,
-      fillAlpha: 0.7,
-      radius: 4,
-    });
-    const badge = this.text(x + size - 4 - bw / 2, y + size - 4 - bh / 2, "", {
-      size: Math.max(10, Math.round(size * 0.19)),
-      bold: true,
-      originX: 0.5,
-      originY: 0.5,
-    });
+    let visible = true;
+    let hasBadge = false;
+    let infoOn = false;
+    // Most tiles never show a level badge or an info badge (empty bag cells,
+    // and card tiles, which pass no `onInfo`). Built on first use: a hidden
+    // Text still pays for its canvas texture and its glyph layout.
+    let badgeBox: Box | null = null;
+    let badge: Phaser.GameObjects.Text | null = null;
+    const ensureBadge = (): void => {
+      if (!hasBadge || badge) return;
+      badgeBox = this.box(x + size - bw - 4, y + size - bh - 4, bw, bh, {
+        fill: PALETTE_CSS.black,
+        fillAlpha: 0.7,
+        radius: 4,
+      });
+      badge = this.text(x + size - 4 - bw / 2, y + size - 4 - bh / 2, "", {
+        size: Math.max(10, Math.round(size * 0.19)),
+        bold: true,
+        originX: 0.5,
+        originY: 0.5,
+      });
+    };
     // The info badge overlaps the tile's own tap area and input takes the first
     // hit zone on the list, so its zone is created before the tile's.
     const infoD = Math.max(17, Math.round(size * 0.3));
-    const infoX = x + size - infoD - 3;
-    const infoY = y + 3;
     const onInfo = opts.onInfo ?? null;
     const infoTap = onInfo
-      ? this.tap(infoX - 2, infoY - 2, infoD + 4, infoD + 4, (event) => {
+      ? this.tap(x + size - infoD - 5, y + 1, infoD + 4, infoD + 4, (event) => {
           // Sits inside the tile's own tap: only one of them should act.
           event?.stopPropagation?.();
           onInfo();
         })
       : null;
     const tap = onTap ? this.tap(x, y, size, size, onTap) : null;
-    const infoBox = this.box(infoX, infoY, infoD, infoD, {
-      fill: DG_THEME.bgPanel,
-      stroke: DG_THEME.accentGold,
-      strokeWidth: 1.5,
-      radius: infoD / 2,
-    });
-    // UI font (not the pixel title font): a small title glyph turns to mush.
-    const infoGlyph = this.text(infoX + infoD / 2, infoY + infoD / 2, "i", {
-      size: Math.max(11, Math.round(infoD * 0.62)),
-      bold: true,
-      color: DG_THEME.accentGoldBright,
-      originX: 0.5,
-      originY: 0.5,
-    });
-    let visible = true;
-    let hasBadge = false;
-    let infoOn = false;
+    let infoBox: Box | null = null;
+    let infoGlyph: Phaser.GameObjects.Text | null = null;
+    const ensureInfo = (): void => {
+      if (infoGlyph) return;
+      const infoX = x + size - infoD - 3;
+      const infoY = y + 3;
+      infoBox = this.box(infoX, infoY, infoD, infoD, {
+        fill: DG_THEME.bgPanel,
+        stroke: DG_THEME.accentGold,
+        strokeWidth: 1.5,
+        radius: infoD / 2,
+      });
+      // UI font (not the pixel title font): a small title glyph turns to mush.
+      infoGlyph = this.text(infoX + infoD / 2, infoY + infoD / 2, "i", {
+        size: Math.max(11, Math.round(infoD * 0.62)),
+        bold: true,
+        color: DG_THEME.accentGoldBright,
+        originX: 0.5,
+        originY: 0.5,
+      });
+    };
     let lastView: Parameters<Tile["show"]>[0] = null;
     let lastOpts: Parameters<Tile["show"]>[1] = {};
     const paintInfo = () => {
       const on = visible && infoOn;
-      infoBox.g.setVisible(on);
-      infoGlyph.setVisible(on);
+      if (on) ensureInfo();
+      infoBox?.g.setVisible(on);
+      infoGlyph?.setVisible(on);
       infoTap?.setEnabled(on);
     };
     const tile: Tile = {
       box,
       ring,
       icon,
-      badgeBox,
-      badge,
+      // Live reads: both are built on the first view that needs them.
+      get badgeBox() {
+        return badgeBox;
+      },
+      get badge() {
+        return badge;
+      },
       tap,
       infoTap,
       show: (view, opts = {}) => {
@@ -497,9 +518,10 @@ export class DgKit {
         this.setIcon(icon, iconName, iconPx);
         icon?.setAlpha(empty ? 0.16 : opts.dim ? 0.3 : 1);
         hasBadge = !!view?.badge;
-        badge.setText(view?.badge ?? "");
-        badgeBox.g.setVisible(visible && hasBadge);
-        badge.setVisible(visible && hasBadge);
+        ensureBadge();
+        badge?.setText(view?.badge ?? "");
+        badgeBox?.g.setVisible(visible && hasBadge);
+        badge?.setVisible(visible && hasBadge);
         ring.clear();
         if (opts.selected) {
           ring.lineStyle(2, PALETTE.white, 1);
@@ -513,12 +535,12 @@ export class DgKit {
         y = ny;
         box.move(x, y);
         icon?.setPosition(x + size / 2, y + size / 2);
-        badgeBox.move(x + size - bw - 4, y + size - bh - 4);
-        badge.setPosition(x + size - 4 - bw / 2, y + size - 4 - bh / 2);
+        badgeBox?.move(x + size - bw - 4, y + size - bh - 4);
+        badge?.setPosition(x + size - 4 - bw / 2, y + size - 4 - bh / 2);
         const infoX = x + size - infoD - 3;
         const infoY = y + 3;
-        infoBox.move(infoX, infoY, infoD, infoD);
-        infoGlyph.setPosition(infoX + infoD / 2, infoY + infoD / 2);
+        infoBox?.move(infoX, infoY, infoD, infoD);
+        infoGlyph?.setPosition(infoX + infoD / 2, infoY + infoD / 2);
         infoTap?.move(infoX - 2, infoY - 2, infoD + 4, infoD + 4);
         // The rarity wash and rings are drawn from `x`/`y`: repaint them.
         tile.show(lastView, lastOpts);
@@ -529,8 +551,10 @@ export class DgKit {
         rarity.setVisible(on);
         ring.setVisible(on);
         icon?.setVisible(on);
-        badgeBox.g.setVisible(on && hasBadge);
-        badge.setVisible(on && hasBadge);
+        if (hasBadge) {
+          badgeBox?.g.setVisible(on);
+          badge?.setVisible(on);
+        }
         tap?.setEnabled(on);
         paintInfo();
       },

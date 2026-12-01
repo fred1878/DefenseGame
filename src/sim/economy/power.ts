@@ -10,6 +10,7 @@ import {
 import { spellCastMs } from "../../content/spellTargeting";
 import {
   applyGearLoadout,
+  gearArmourIsAllMail,
   gearDamageTypeMult,
   gearSpellDamageMult,
   gearWeaponDamageType,
@@ -126,6 +127,25 @@ export type PowerModel = {
    * to answer). Signed on purpose: the fit decides which way the mix runs.
    */
   rangedThreat: number;
+  /**
+   * Share of a full stack buff (Adaptive Armor, Grit) assumed to be up over a
+   * fight. A ramp that needs hits is not worth its cap on average.
+   */
+  talentStackShare: number;
+  /**
+   * Share of a fight spent below a low-HP threshold (Unbowed, Last Stand,
+   * Undying Will). The tree reads these on a curve, not at their cap.
+   */
+  lowHpShare: number;
+  /** Share of a fight the player is unhit long enough for Regenerate. */
+  outOfCombatShare: number;
+  /** Share of the fight Hold the Line is assumed planted at its cap. */
+  holdLineUptime: number;
+  /**
+   * Share of incoming damage that is an enemy crit's bonus over a plain hit
+   * (Stubborn turns a crit back into that plain hit).
+   */
+  enemyCritDamageShare: number;
 };
 
 export const DEFAULT_POWER_MODEL: PowerModel = {
@@ -157,6 +177,14 @@ export const DEFAULT_POWER_MODEL: PowerModel = {
   // knob off zero, so 0 is unidentified, not a measurement. `fit` searches
   // 0 from the interior of its grid now that the sign matters.
   rangedThreat: 0,
+  // Survivor pricing. None of these were scored by the 30 Nov 2026 refit:
+  // they are read-model assumptions, not measurements, and should be fitted
+  // once a tank profile is in the sim's strategies.
+  talentStackShare: 0.5,
+  lowHpShare: 0.2,
+  outOfCombatShare: 0.3,
+  holdLineUptime: 0.5,
+  enemyCritDamageShare: 0.1,
 };
 
 /** One damaging spell on the bar, as the game's auto-cast rotation uses it. */
@@ -227,8 +255,14 @@ export type PlayerPower = {
   armour: number;
   /** Fraction of damage removed by armour (0..max). */
   damageReduction: number;
-  /** maxHp / (1 − reduction) (dodge included). */
+  /** maxHp / (1 − reduction), plus the winds' HP and dodge. */
   ehp: number;
+  /** HP the threshold heals give back over a night (already inside `ehp`). */
+  windHp: number;
+  /** Damage of one melee weapon hit, for per-hit procs (Thunderous Rebuke). */
+  meleeHitDamage: number;
+  /** Every armour slot holds mail (Shieldwall's gate). */
+  allMailArmour: boolean;
   attackSpeedPct: number;
   spellPowerPct: number;
   lifestealPct: number;
@@ -766,6 +800,135 @@ function critBonusDps(opts: {
   return out;
 }
 
+/**
+ * Every heal the player receives is multiplied by Iron Stomach, so this is the
+ * one place the Survivor pricing reads it.
+ */
+function healReceivedMult(abilities: TalentAbilities): number {
+  return 1 + (abilities.healingReceived?.pct ?? 0) / 100;
+}
+
+/** Live armour the Survivor talents add on top of the gear total. */
+function survivorArmour(
+  abilities: TalentAbilities,
+  weaponSlashes: boolean,
+  model: PowerModel,
+): number {
+  const stacks = abilities.armourStacks;
+  const slashing = abilities.slashingArmour;
+  // Adaptive Armor's stacks are priced at the share of a fight they are up.
+  const stackArmour = stacks
+    ? stacks.armourPerRank * stacks.maxStacks * model.talentStackShare
+    : 0;
+  const slashArmour = slashing && weaponSlashes ? slashing.armour : 0;
+  return stackArmour + slashArmour;
+}
+
+/**
+ * Flat reduction the Survivor talents add after gear: hits taken (Grit),
+ * planted time (Hold the Line) and low health (Unbowed, Last Stand), each at
+ * the share of a fight the model assumes it holds.
+ */
+function survivorFlatReduction(
+  abilities: TalentAbilities,
+  model: PowerModel,
+): number {
+  const grit = abilities.gritStacks;
+  const hold = abilities.holdTheLine;
+  const low = abilities.lowHpReduction;
+  const cornered = abilities.cornered;
+  return (
+    (grit ? grit.perStack * grit.maxStacks * model.talentStackShare : 0) +
+    (hold ? hold.maxSteps * model.holdLineUptime : 0) +
+    (low ? low.maxBonus * model.lowHpShare : 0) +
+    (cornered ? cornered.flatReduction * model.lowHpShare : 0)
+  );
+}
+
+/** HP the threshold heals give back over a night, Iron Stomach included. */
+function survivorWindHp(maxHp: number, abilities: TalentAbilities): number {
+  const healPct = abilities.windHeals.reduce((sum, w) => sum + w.healPct, 0);
+  return (maxHp * healPct * healReceivedMult(abilities)) / 100;
+}
+
+/** All-damage multiplier from low-health talents (Last Stand). */
+function survivorOffenceMult(
+  abilities: TalentAbilities,
+  model: PowerModel,
+): number {
+  const cornered = abilities.cornered;
+  return cornered ? 1 + (cornered.damagePct / 100) * model.lowHpShare : 1;
+}
+
+/**
+ * Heals a night pays in effective HP: Regenerate's out-of-combat ticks plus
+ * Nine Lives' hit buffer (the arming hit and the hits it ignores).
+ */
+function survivorHealHp(args: {
+  power: PlayerPower;
+  killSec: number;
+  fightSec: number;
+  count: number;
+  threatDamage: number;
+  model: PowerModel;
+}): number {
+  const { power, killSec, fightSec, count, threatDamage, model } = args;
+  const mult = healReceivedMult(power.abilities);
+  const uptime = Math.min(killSec, fightSec);
+  const regen = power.abilities.outOfCombatRegen;
+  const regenHp = regen
+    ? power.maxHp *
+      (regen.hpPctPerSec / 100) *
+      uptime *
+      model.outOfCombatShare *
+      mult
+    : 0;
+  const lives = power.abilities.nineLives;
+  const averageHit = (threatDamage * model.threatScale) / count;
+  const livesHp = lives ? (1 + lives.hits) * averageHit : 0;
+  return regenHp + livesHp;
+}
+
+/** DPS Thunderous Rebuke adds: one shockwave per `hits` the night lands. */
+function rebukeDps(
+  power: PlayerPower,
+  landed: number,
+  alive: number,
+  crowdScale: number,
+  fightSec: number,
+  model: PowerModel,
+): number {
+  const rebuke = power.abilities.thunderousRebuke;
+  if (!rebuke || landed <= 0) return 0;
+  const perWave =
+    (power.meleeHitDamage * rebuke.weaponDamagePct) / 100 +
+    (power.maxHp * rebuke.maxHpPct) / 100;
+  const area = Math.PI * rebuke.radiusWu ** 2;
+  const bodies = 1 + (alive - 1) * crowdScale;
+  return (
+    ((landed / rebuke.hits) * perWave * crowdTargets(bodies, area, model)) /
+    fightSec
+  );
+}
+
+/** Incoming-damage multiplier: Stubborn's crit suppression and Shieldwall. */
+function survivorIncomingMult(
+  power: PlayerPower,
+  rangedShare: number,
+  model: PowerModel,
+): number {
+  const crit = power.abilities.critIgnore;
+  const critMult = crit
+    ? 1 - (crit.chancePct / 100) * model.enemyCritDamageShare
+    : 1;
+  const guard = power.abilities.mailRangedGuard;
+  const guardShare =
+    guard && power.allMailArmour
+      ? Math.min(1, Math.max(0, (rangedShare * guard.reductionPct) / 100))
+      : 0;
+  return critMult * (1 - guardShare);
+}
+
 export function playerPower(
   catalog: GearCatalog,
   gear: SaveGear,
@@ -776,6 +939,7 @@ export function playerPower(
   slots: readonly SpellId[] = createDefaultSpellBarSlots(),
 ): PlayerPower {
   const stats = applyGearLoadout(gear, catalog, bonus);
+  const allMailArmour = gearArmourIsAllMail();
   const gm = gearMechanicPower(stats.mechanics, stats.actives, model);
   const { flurryPct, momentumPct } = stackSpeedPcts(abilities, gm);
   const withStacks = (extraPct: number) => {
@@ -823,8 +987,19 @@ export function playerPower(
     gearWeaponDamageType("ranged"),
     "weapon",
   );
-  const meleeDps = (t.meleeDamage * heavyBlowMult * meleeTypeMult) / meleeCycle;
-  const rangedDps = (t.rangedDamage * rangedTypeMult) / rangedCycle;
+  // Last Stand's condition pays every damage source; Undying Will pays melee
+  // swings only, so it stays out of `meleeHitDamage` (per-hit procs such as
+  // Thunderous Rebuke read that).
+  const offenceMult = survivorOffenceMult(abilities, model);
+  const lowMeleeMult = abilities.lowHpMeleeDamage
+    ? 1 + (abilities.lowHpMeleeDamage.maxBonusPct * model.lowHpShare) / 100
+    : 1;
+  const meleeHitDamage = t.meleeDamage * offenceMult;
+  const meleeDps =
+    (meleeHitDamage * lowMeleeMult * heavyBlowMult * meleeTypeMult) /
+    meleeCycle;
+  const rangedDps =
+    (t.rangedDamage * offenceMult * rangedTypeMult) / rangedCycle;
   const meleeBest = meleeDps >= rangedDps;
   const hitsPerSec = 1 / (meleeBest ? meleeCycle : rangedCycle);
   const procs = expectedProcs(stats, hitsPerSec);
@@ -868,20 +1043,36 @@ export function playerPower(
   const spellDps =
     spells.reduce((a, s) => a + spellDpsFor(s, model), 0) *
     echoMult *
-    stillnessMult;
-  const damageReduction = armourReduction(catalog, stats.flat.armour);
+    stillnessMult *
+    offenceMult;
+  // Adaptive Armor's stacks and Bulwark Stance's slashing armour land as live
+  // armour on top of the gear total; the stacks are priced at their average.
+  const weaponSlashes = gearWeaponDamageType("melee") === "slashing";
+  const talentArmour = survivorArmour(abilities, weaponSlashes, model);
+  const damageReduction = armourReduction(
+    catalog,
+    stats.flat.armour + talentArmour,
+  );
   // A dodged hit deals nothing, so it multiplies effective HP. Reflection of
   // that hit needs the night's damage, so it is priced in `nightPressure`.
   const dodgePct = abilities.dodge
     ? Math.min(100, Math.max(0, abilities.dodge.chancePct))
     : 0;
-  const ehp = t.maxHp / (1 - damageReduction) / (1 - dodgePct / 100);
+  // Every wind pays its share of max HP once a night, Iron Stomach included.
+  const windHp = survivorWindHp(t.maxHp, abilities);
+  const ehp = (t.maxHp + windHp) / (1 - damageReduction) / (1 - dodgePct / 100);
   // Still Field multiplies flat mitigation while the player has stood still;
   // the model's still share is the standing time it can count on.
   const stillField = abilities.stillField;
+  // Survivor's flat reduction arrives from hits taken, planted time and low
+  // health; the helper prices each at its assumed share of a fight.
+  const talentFlat = survivorFlatReduction(abilities, model);
   const flatDamageReduction =
     stats.flat.flatDamageReduction *
-    (stillField ? 1 + (stillField.multiplier - 1) * model.castStillShare : 1);
+      (stillField
+        ? 1 + (stillField.multiplier - 1) * model.castStillShare
+        : 1) +
+    talentFlat;
   const ccUptime = crowdControlUptime(
     abilities,
     {
@@ -953,9 +1144,12 @@ export function playerPower(
     damageVsControlMult: 1 + (abilities.damageVsControlPct / 100) * ccUptime,
     bonusDps,
     maxHp: t.maxHp,
-    armour: stats.flat.armour,
+    armour: stats.flat.armour + talentArmour,
     damageReduction,
     ehp,
+    windHp,
+    meleeHitDamage,
+    allMailArmour,
     // Stacks of the weapon this build actually swings (flurry is melee only).
     attackSpeedPct:
       stats.flat.attackSpeedPct + momentumPct + (meleeBest ? flurryPct : 0),
@@ -1154,7 +1348,23 @@ export function nightPressure(
     if (!sweep || extra <= 0) return 1;
     return 1 + (sweep.chancePct / 100) * Math.min(1, extra);
   };
-  const dpsAt = (alive: number) => {
+  // Bomb knockback (Fuse Cutter, bomb-knockback gear) pushes the blast's
+  // targets back `d` wu; they spend `d / knockbackSpeedWu` seconds walking in
+  // again, which is control uptime on top of the bar's slows and stuns.
+  const bombControlUptime = Math.min(
+    1,
+    ((boost.bombKnockbackWu ?? 0) * power.bombKnockbackMult) /
+      model.knockbackSpeedWu /
+      fightSec,
+  );
+  const cc = Math.max(
+    0,
+    1 - model.crowdControl * Math.min(1, power.ccUptime + bombControlUptime),
+  );
+  // Faster movement slips some hits: the same effect as taking less damage
+  // (the knob is the share of damage a 100% speed bonus avoids).
+  const moveAvoid = 1 + (power.moveSpeedPct / 100) * model.moveSpeedAvoidance;
+  const dpsAt = (alive: number, killSec: number) => {
     const extra = meleeExtra(alive);
     // `weaponCrowd` damps the extra enemies a swing kills (knockback scatters
     // packs, fitted to real fights); the talent multipliers below price the
@@ -1190,6 +1400,11 @@ export function nightPressure(
       (bombDamage * crowdTargets(crowdAlive(alive), bombArea, model)) /
       fightSec;
     const structures = (boost.structureDamage ?? 0) / fightSec;
+    // Enemies that die fast hit less often, so Rebuke's wave count follows the
+    // same kill time the rest of this estimate uses.
+    const exposure = (killSec / fightSec) ** model.exposure;
+    const landed = (hitsTaken * exposure * cc) / moveAvoid;
+    const rebuke = rebukeDps(power, landed, alive, crowdScale, fightSec, model);
     return {
       wt,
       dps:
@@ -1200,45 +1415,40 @@ export function nightPressure(
           power.gear.damageMult +
         reflectedDps +
         thornsDps +
-        structures,
+        structures +
+        rebuke,
     };
   };
   // Fixed point: more enemies alive → area attacks hit more → faster kills
   // → fewer alive. Kill time vs spawn window gives the share alive at once.
   let alive = count;
-  let cur = dpsAt(alive);
+  // Start from a full-length fight (so the exposure term starts at 1), then
+  // let kill time and crowd size settle together.
+  let cur = dpsAt(alive, fightSec);
   for (let i = 0; i < 6; i++) {
     const killSec = night.totalHp / Math.max(1e-6, cur.dps);
     alive = Math.max(1, (count * killSec) / (night.spawnSpanSec + killSec));
-    cur = dpsAt(alive);
+    cur = dpsAt(alive, killSec);
   }
-  const killSec = night.totalHp / Math.max(1e-6, cur.dps);
+  let killSec = night.totalHp / Math.max(1e-6, cur.dps);
+  cur = dpsAt(alive, killSec);
+  killSec = night.totalHp / Math.max(1e-6, cur.dps);
   // Enemies that die fast hit less often: scale incoming damage by kill time.
   const exposure = (killSec / fightSec) ** model.exposure;
-  // Bomb knockback (Fuse Cutter, bomb-knockback gear) pushes the blast's
-  // targets back `d` wu; they spend `d / knockbackSpeedWu` seconds walking in
-  // again, which is control uptime on top of the bar's slows and stuns.
-  const bombControlUptime = Math.min(
-    1,
-    ((boost.bombKnockbackWu ?? 0) * power.bombKnockbackMult) /
-      model.knockbackSpeedWu /
-      fightSec,
-  );
-  const cc = Math.max(
-    0,
-    1 - model.crowdControl * Math.min(1, power.ccUptime + bombControlUptime),
-  );
   // Lifesteal heals a share of weapon damage dealt (all targets) over the
   // fight; low-health talents raise the rate across a typical fight.
   const hangOn = power.abilities.hangOn;
   const lifestealScale = hangOn ? 1 + 0.35 * (hangOn.maxMultiplier - 1) : 1;
+  // Every heal the player receives is multiplied by Iron Stomach.
+  const healingMult = healReceivedMult(power.abilities);
   const sustain =
     (power.lifestealPct / 100) *
     lifestealScale *
     weaponHit *
     cur.wt *
     Math.min(killSec, fightSec) *
-    model.lifestealUptime;
+    model.lifestealUptime *
+    healingMult;
   // Second Chance / Rewind survive a killing blow: one extra life (Rewind
   // gives back the last seconds of HP), plus the damage Second Chance's short
   // ward absorbs. Both are priced in HP on top of ordinary effective HP.
@@ -1253,17 +1463,28 @@ export function nightPressure(
   const activeHealHp =
     power.maxHp *
     (power.gear.healPctPerSec / 100) *
-    Math.min(killSec, fightSec);
+    Math.min(killSec, fightSec) *
+    healingMult;
+  // Regenerate and Nine Lives pay in effective HP on top of the pool.
   const ehp =
-    power.ehp + boost.healHp + sustain + rewindHp + refuseHp + activeHealHp;
+    power.ehp +
+    boost.healHp +
+    sustain +
+    rewindHp +
+    refuseHp +
+    activeHealHp +
+    survivorHealHp({
+      power,
+      killSec,
+      fightSec,
+      count,
+      threatDamage,
+      model,
+    });
   const ratio = (have: number, need: number) => (need > 0 ? have / need : 10);
-  const offenceRatio = ratio(cur.dps, requiredDps);
   // Flat mitigation (Ironclad) comes off each hit after armour. A night lands at
   // least one hit per enemy, so that is the floor this prices; more hits would
   // only make it worth more.
-  // Faster movement slips some hits: the same effect as taking less damage
-  // (the knob is the share of damage a 100% speed bonus avoids).
-  const moveAvoid = 1 + (power.moveSpeedPct / 100) * model.moveSpeedAvoidance;
   // Aegis ignores `charges` hits per cooldown, up to the hits the night lands.
   const landed = (hitsTaken * exposure * cc) / moveAvoid;
   const aegisBlocks =
@@ -1277,9 +1498,13 @@ export function nightPressure(
         )
       : 0;
   const aegisShare = landed > 0 ? aegisBlocks / landed : 0;
+  // Stubborn and Shieldwall turn part of the night's damage back; Rebuke is
+  // already inside `cur.dps` (it rides the fixed point above).
+  const offenceRatio = ratio(cur.dps, requiredDps);
   const incoming =
     ((threatDamage * model.threatScale * exposure * cc) / moveAvoid) *
-    (1 - aegisShare);
+    (1 - aegisShare) *
+    survivorIncomingMult(power, rangedShare, model);
   const flatSaved = power.flatDamageReduction * count * exposure;
   const defenceRatio = ratio(ehp, Math.max(0, incoming - flatSaved));
   const wallRatio = ratio(

@@ -45,7 +45,8 @@ describe("normalizeTalents", () => {
         2,
       );
       expect(capstones.length).toBeGreaterThanOrEqual(2);
-      expect(capstones.length).toBeLessThanOrEqual(3);
+      // Survivor's winds and Nine Lives also sit at station V (five nodes).
+      expect(capstones.length).toBeLessThanOrEqual(5);
     }
     // One pact for every pair of the seven trees.
     expect(cat.pacts).toHaveLength(21);

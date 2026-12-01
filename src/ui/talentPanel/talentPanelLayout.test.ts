@@ -79,6 +79,77 @@ describe("talent board layout", () => {
     }
   });
 
+  it("keeps Survivor's rows five orbs wide at most and clear of each other", () => {
+    const cat = getTalentCatalog();
+    const lay = layoutTalentBoard(cat, 540, 1200);
+    const survivor = cat.trees.find((t) => t.id === "survivor")!;
+    const ids = new Set(survivor.nodes.map((n) => n.id));
+    // No node is dropped by the grid, which would silently hide a vigil.
+    expect(lay.nodes.filter((n) => ids.has(n.id))).toHaveLength(
+      survivor.nodes.length,
+    );
+    const countAt = (station: number) =>
+      survivor.nodes.filter((n) => n.station === station).length;
+    for (const station of [1, 2, 3, 4, 5]) {
+      expect(countAt(station)).toBeLessThanOrEqual(5);
+      const row = lay.nodes
+        .filter((n) => n.station === station && ids.has(n.id))
+        .map((n) => n.x)
+        .sort((a, b) => a - b);
+      expect(row).toHaveLength(countAt(station));
+      for (let i = 1; i < row.length; i++) {
+        expect(row[i]! - row[i - 1]!).toBeGreaterThanOrEqual(
+          TALENT_LAYOUT.orbR * 2,
+        );
+      }
+    }
+  });
+
+  it("keeps every tree's rows clear, not just Blade's", () => {
+    const cat = getTalentCatalog();
+    const lay = layoutTalentBoard(cat, 540, 1200);
+    for (const tree of cat.trees.filter((t) => t.nodes.length > 0)) {
+      const ids = new Set(tree.nodes.map((n) => n.id));
+      for (const station of new Set(tree.nodes.map((n) => n.station))) {
+        // Five orbs is the widest row the board is designed for.
+        expect(
+          tree.nodes.filter((n) => n.station === station).length,
+        ).toBeLessThanOrEqual(5);
+        const row = lay.nodes
+          .filter((n) => n.station === station && ids.has(n.id))
+          .map((n) => n.x)
+          .sort((a, b) => a - b);
+        for (let i = 1; i < row.length; i++) {
+          expect(row[i]! - row[i - 1]!).toBeGreaterThanOrEqual(
+            TALENT_LAYOUT.orbR * 2,
+          );
+        }
+      }
+    }
+  });
+
+  it("draws Survivor's wind ladder and its same-row link", () => {
+    const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const pairs = lay.connectors.map((c) => `${c.parentId}>${c.childId}`);
+    for (const pair of [
+      "thick_hide>second_wind",
+      "second_wind>third_wind",
+      "third_wind>fourth_wind",
+      "fourth_wind>fifth_wind",
+      "fifth_wind>sixth_wind",
+      "sixth_wind>nine_lives",
+      "bulwark_stance>shieldwall",
+      "unbowed>undying_will",
+    ]) {
+      expect(pairs).toContain(pair);
+    }
+    // Thick Hide gates Second Wind on the same row, so that link runs sideways.
+    const sideways = lay.connectors.find(
+      (c) => c.parentId === "thick_hide" && c.childId === "second_wind",
+    )!;
+    expect(sideways.points).toHaveLength(2);
+  });
+
   it("centres every tree as a block on the board", () => {
     const lay = layoutTalentBoard(getTalentCatalog(), 540, 1200);
     // The station gutter sits left of the orbs, so it is not part of the block.

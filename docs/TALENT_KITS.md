@@ -10,7 +10,7 @@ shipped.
 
 | Area | State |
 |------|-------|
-| Trees | Seven in `public/data/talents.json`: Blade 18 nodes, Destruction 18, Bone Choir 20, Kairos 19, Wager 19, Survivor 18, Defender 10. Sorcery and Marksman are gone |
+| Trees | Seven in `public/data/talents.json`: Blade 18 nodes, Destruction 18, Bone Choir 20, Kairos 19, Wager 19, Survivor 23, Defender 10. Sorcery and Marksman are gone |
 | Defender | Holds the ten ranged nodes from the retired Marksman tree (same ids, pick-one groups renamed `defender_*`) until its own kit is written. The empty-tree stub path stays in the panel and the normalizer for a future tree with no nodes |
 | Destruction | New tree in Marksman's slot: spell power, element damage, crit and cooldowns. Bombs now blast through `gearSpellDamageMult`, so spell power and element damage lift the flasks too — the one behaviour change beyond data this pass |
 | Kairos | Slow and stun procs plus the clock: a short HP history, one shared refused-death charge (Second Chance, which Rewind requires and supersedes), a still-time multiplier on flat reduction, and Stopped Clock freezing nearby enemies and their shots on a timer. Values are the drafts below |
@@ -29,9 +29,8 @@ shared with gear. Kairos: the refused-death guard with Rewind's HP history,
 Still Field's still-time reduction, and Stopped Clock's enemy/shot freeze.
 Wager: the wager coin (heads pays, tails cuts, both scaled by the build's
 crit) with Loaded Dice' and House Odds' crit reroll, Oddsmaker's double roll,
-Sharp Edge, Lucky 7 and The Twenty-First's certain crit. Survivor and Defender
-are stats and procs only for now; Bone Choir's rebuild is planned in its
-section below.
+Sharp Edge, Lucky 7 and The Twenty-First's certain crit. Survivor's kit is in (23 nodes, values are
+drafts). Defender still holds stats and procs only.
 
 **Ground rule for the kit pass:** outside Destruction, a node keeps its id,
 name, station, rank count and chains. Destruction was rebuilt from scratch in
@@ -513,112 +512,109 @@ all.
   player's next hit, not for the DoT's.
 
 
-## Survivor — the tank wage (shipped, values are drafts)
+## Survivor — the tank wage (shipped, rebuilt to 23 nodes)
 
-**Shipped.** The nodes carry the kit below in `talents.json` and the engine
-surfaces exist; every number is still a draft. The design questions further
-down were answered with the recommended default and recorded there.
+**Shipped.** Every number below is a draft. The tree was rebuilt after its
+first pass: Thick Hide became Adaptive Armor, Second Wind became the first of
+five threshold heals, six stat nodes were replaced with behaviours, and two new
+nodes (Nine Lives, Sixth Wind) were added at station V.
 
-**Proposed identity:** flat damage reduction is Survivor's currency, and the
-kit pays it out for standing ground and absorbing hits rather than for damage
-dealt. The tree has no crit, no spell power and no allies; it wins by not dying
+**Identity:** mitigation and recovery paid out for enduring, not for damage
+dealt. Survivor has no crit, no spell power and no allies; it wins by not dying
 while the night runs out. Blade pays for aggression, Kairos for tempo, Bone
 Choir for bodies, Wager for risk — Survivor pays a wage for endurance.
 
-**Shape: behaviour-only, no data migration.** Unlike Destruction and Bone
-Choir, this pass keeps all 18 ids, names, stations, rank counts (18 nodes / 32
-ranks) and chains exactly as shipped, and only adds `abilities` to nodes that
-held stats alone. `TALENTS.md`'s Survivor table carries the kit text.
+**Shape: 23 nodes / 36 ranks.** All ids that already shipped are kept
+(`thick_hide` is still Adaptive Armor, `cheat_death` is Thunderous Rebuke,
+`regrowth` is Regenerate) so saves and chains hold; only names, text and
+effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 
-### What the nodes would do
+### What the nodes do
 
-| Station | Node | Ranks | Now | Kit added |
-|---------|------|-------|-----|-----------|
-| I | **Adaptive Armor** | 3 | a hit taken adds +3 armour per rank for 5 s, to 3 stacks, each hit refreshing it | Adaptive Armor: the armour is live during the fight, so it is pushed into the gear resolver each frame |
-| I | **Endure** | 2 | +8 max HP | None |
-| I | **Second Wind** | 1 | +1 flat reduction | None |
-| II | **Grit** | 3 | +1 flat reduction | **Stake:** each hit taken within 2 s adds +0.6 flat reduction at rank 3 (0.2 per rank), to +3 stacks; stacks fall away 4 s after the last hit taken |
-| II | **Iron Stomach** | 2 | +1% lifesteal | None |
-| II | **Steady** | 2 | +4% move speed | None |
-| II | **Tough** | 1 | +6 max HP | None |
-| III | **Last Stand** | 1 | +6% damage | **Cornered:** below 35% HP, another +10% damage and +1 flat reduction (pick-one against Unbowed) |
-| III | **Unbowed** | 1 | +2 flat reduction | **Falling scale:** flat reduction rises by up to +3 as health falls from 50% to 0 (pick-one against Last Stand) |
-| III | **Bulwark Stance** | 2 | +4 armour | None |
-| IV | **Regrowth** | 2 | +6 max HP | None |
-| IV | **Shieldwall** | 2 | +1 flat reduction | **Planted:** while Hold the Line is at full ramp, a melee hit that lands on you deals 15% less |
-| IV | **Survivor's Instinct** | 2 | +4% move speed | None |
-| IV | **Stubborn** | 1 | +8 armour | None |
-| IV | **Iron Grit** | 2 | +1% lifesteal, +2 armour | None |
-| V | **Cheat Death** | 1 | +8 max HP, +2 flat reduction | **The guard:** the first lethal blow of the night leaves 1 HP and wards 1 s — the shared refuse-death charge, one a night with Kairos' Second Chance and Rewind (pick-one against Undying Will) |
-| V | **Undying Will** | 1 | +6 armour, +1 flat reduction | None — the stat side of the pick-one, and the one that keeps working after the guard is spent |
-| V | **Hold the Line** | 3 | +3 armour, +4 max HP | **Planted ground:** +1 flat reduction per 0.5 s standing still, +1 per rank (max +3 at rank 3); one step of it decays every 0.25 s once you move |
+| Station | Node | Ranks | Effect |
+|---------|------|-------|--------|
+| I | **Adaptive Armor** | 3 | a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3), each hit refreshing |
+| I | **Endure** | 2 | +8 max HP |
+| I | **Second Wind** | 1 | at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
+| II | **Grit** | 3 | no base reduction; each hit taken adds +0.75 per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapsing 6 s after its hit |
+| II | **Iron Stomach** | 2 | +10% healing received per rank, from any source |
+| II | **Steady** | 2 | +5% move speed |
+| II | **Tough** | 1 | +6% max HP |
+| II | **Third Wind** | 1 | at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
+| III | **Last Stand** | 1 | +6% damage; below 35% HP another +10% damage and +1 reduction (pick-one) |
+| III | **Unbowed** | 1 | +2 reduction, rising to +5 as health falls 50% → 0 (pick-one) |
+| III | **Bulwark Stance** | 2 | +7 armour per rank while the melee weapon deals slashing damage |
+| III | **Stubborn** | 1 | 25% chance to ignore an enemy crit; no prerequisite |
+| III | **Fourth Wind** | 1 | at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
+| IV | **Regenerate** | 2 | +1% max HP a second per rank, once unhit for 3 s |
+| IV | **Shieldwall** | 1 | ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* |
+| IV | **Survivor's Instinct** | 2 | +4% move speed |
+| IV | **Iron Grit** | 2 | +1% lifesteal, +2 armour |
+| IV | **Fifth Wind** | 1 | at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
+| V | **Thunderous Rebuke** | 1 | every 5 hits taken, a lightning shockwave for 200% weapon damage plus 15% max HP in a 140 WU radius, 70 WU knockback (pick-one) |
+| V | **Undying Will** | 1 | +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* (pick-one) |
+| V | **Hold the Line** | 3 | +3 armour, +4 max HP; +1 reduction per 0.5 s planted, one step shed per 0.25 s moving, cap +1 per rank |
+| V | **Sixth Wind** | 1 | at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* |
+| V | **Nine Lives** | 1 | at 1 HP, survive the hit and ignore the next 8 hits taken; a hit that would deal damage spends a charge (no size floor) *(needs Sixth Wind)* |
 
-Chains and pick-one pairs stay exactly as shipped: Last Stand / Unbowed at III,
-Cheat Death / Undying Will at V. Stations still hold I 3, II 4, III 3, IV 5, V 3.
+Chains: Second → Third → Fourth → Fifth → Sixth → Nine Lives. Pick-one pairs
+stay Last Stand / Unbowed at III and Thunderous Rebuke / Undying Will at V, so
+Undying Will costs the Unbowed half of the III pair. Stations hold I 3, II 5,
+III 5, IV 5, V 5, so no row is wider than five orbs.
 
-Attunement stays as written: I +4 armour, II +10 max HP, III +1 flat reduction.
+Attunement is unchanged: I +4 armour, II +10 max HP, III +1 flat reduction.
 
-Design notes on the shape:
+### Engine surfaces
 
-- **Stats-only nodes are deliberate.** Eleven of the eighteen nodes keep their
-  shipped stat lines; Survivor's problem is not a lack of behaviours but that
-  the behaviours it has are invisible. Three of its stat lines (Grit,
-  Unbowed, Hold the Line) already pay the same currency, so the kit attaches
-  to those rather than inventing a second economy.
-- **Nothing here needs a new damage type, entity or HUD slot.** The guard
-  reuses Kairos' refusal charge, the scaling reads at the flat-reduction site,
-  and the planted ramp is the only per-frame state.
+- **Live armour** — `armourStacks` (Adaptive Armor) and `slashingArmour`
+  (Bulwark Stance) both need armour *during* the fight, so the scene pushes
+  `talentLiveArmour()` into the gear resolver each frame and the resolver
+  re-derives its armour damage-taken multiplier. `gearMeleeDamageType()` gates
+  Bulwark on a slashing weapon.
+- **`windHeal`** — `{ hpPct, healPct, ms }`, one per node, all collected into
+  `windHeals`. `talentNightTick()` fires each once per night when HP crosses
+  its threshold and pays the heal out over its own duration. The ticks go
+  through `applyHealAmount`, so Iron Stomach multiplies them.
+- **`healingReceived`** — multiplied into `applyHealAmount` for the player
+  only, which is the one choke point every heal uses: potions, channelled
+  heals, spell heals, lifesteal and spell vamp.
+- **`outOfCombatRegen`** — `{ hpPctPerSec, delayMs }`, ticked from
+  `talentNightTick()`; `DamageSystem` reports every landed hit, so the timer is
+  exact.
+- **`mailRangedGuard`** — the resolver already tells melee from ranged by the
+  attacker id, so the guard multiplies only the ranged branch, and
+  `gearArmourIsAllMail()` reads the five armour slots at loadout time.
+- **`critIgnore`** — `rollEnemyCrit` re-rolls a landed crit as a plain hit.
+- **`thunderousRebuke`** — `{ hits, weaponDamagePct, knockbackWu, radiusWu }`;
+  the hit-taken report counts to five and asks the scene for the shockwave,
+  which damages and knocks back everything in radius.
+- **`lowHpMeleeDamage`** — `{ maxBonusPct, fromHpPct }`, applied in
+  `DamageSystem` to player-dealt melee weapon hits only.
+- **`nineLives`** — armed at 1 HP by the frame tick, or by the first lethal hit
+  (survived at 1 HP). Each hit then costs one charge instead of HP. It sits
+  *after* the ward and refusal guards, so a ward absorbs hits without spending
+  charges; when the charges run out the next hit kills.
+- **`gritStacks`** — `{ perStack, maxStacks, holdMs }`. The old `windowMs` was
+  removed: it could never bind before `holdMs`.
+- **`plantedGuard`** (removed) — Shieldwall no longer reads Hold the Line.
 
-### New engine surfaces (five, one reused)
+### Sim, pacts and open questions
 
-- **`refuseDeath` — reused, not new.** Cheat Death becomes a data author of the
-  ability Kairos' Second Chance already uses: `talentCombat.refuseLethal()`
-  spends the one `refusalUsed` charge a night and `deathRefused()` applies the
-  ward. Learning both trees therefore still refuses **one** lethal blow.
-- **`holdTheLine`** (new ability): `{ stepMs, maxSteps, decayMs }`. The scene
-  already tracks how long the player has stood still for Kairos' Still Field
-  and for the spell bar's stillness ramp; this reads the same clock and feeds
-  `flatReductionMult()`, so Hold the Line, Still Field and Ironclad all arrive
-  at the one subtraction that lands after armour.
-- **`lowHpReduction`** (new ability): `{ maxBonus, fromHpPct }`, added to the
-  flat-reduction sum as health falls — Unbowed's scaling, and Last Stand's
-  fixed +1 while cornered.
-- **`gritStacks`** (new ability): `{ perStack, maxStacks, windowMs, holdMs }`,
-  banked by `DamageSystem` reporting each hit that lands on the player.
-- **`armourStacks`** (new ability): `{ armourPerRank, maxStacks, ms }`, banked
-  by the same hit-taken report as Grit and pushed into the gear resolver's
-  live armour each frame.
-- **`cornered`** (new ability): `{ hpPct, damagePct, flatReduction }`, read by
-  the player-dealt multiplier and the flat-reduction sum while health is low.
-- **`plantedGuard`** (new ability): `{ meleeMult }`, applied in the gear
-  resolver only when the hit carries a melee attacker id and Hold the Line is
-  at its cap.
+`power.ts` now prices all of it: Adaptive Armor and Bulwark Stance as live
+armour, the winds and Iron Stomach as healing, Grit / Hold the Line / Unbowed /
+Last Stand / Regenerate as effective HP, Nine Lives as a hit buffer, Stubborn
+and Shieldwall as reduced incoming damage, and Thunderous Rebuke as damage off
+hits taken. The stack and low-HP shares it assumes are `PowerModel` knobs with
+documented defaults, not fitted values. Pacts are untouched (Survivor's six
+pairings do not move).
 
-Both flat-reduction paths meet at `talentFlatReductionBonus()`: the gear
-resolver subtracts the gear total times Still Field's multiplier and then this
-additive bonus, so Survivor's nodes stack with armour and with each other.
-
-### Sim and pacts
-
-`power.ts` already prices flat reduction and already reads
-`power.abilities.refuseDeath`, so the guard needs no new pricing. The other two
-need assumptions the model does not have today: planted uptime for Hold the
-Line (a default of 50% of a fight) and a health curve for the low-HP scaling
-(the model prices the player at full health). Both should be profile fields so
-a tank profile can be measured honestly rather than guessed.
-
-Pacts are untouched: Survivor's six pairings already exist and are gated
-against ids that this draft does not move.
-
-### Questions before implementation
-
-| Question | Why it matters |
-|----------|----------------|
-| Does Cheat Death share the single refusal charge with Kairos' Second Chance and Rewind? | **Yes** — it authors the same `refuseDeath`, so crossing the trees still refuses one blow a night |
-| Is 1 HP + 1 s ward the right guard, when Second Chance is 1 HP + 0.8 s and Rewind is 15 HP + 1 s? | **Shipped as 1 HP + 1 s** — the longest ward without Rewind's health restore |
-| Is standing still being paid twice, with Hold the Line and Kairos' Still Field both rewarding it? | **Accepted for now** — the cross-tree build pays for it in points; revisit if the tank/spell hybrid out-measures both |
-| Should Unbowed's falling scale stack with Undying Will's flat +1? | **It stacks** — Unbowed's scale is a replacement for Last Stand's damage, and Undying Will is the stat side of a different pick-one |
-| Does Regrowth need a behaviour (out-of-combat regeneration) or is the stat enough? | **Stat only for now** — unmodelled by the sim, so it stays out until it can be priced |
+| Question | Answer |
+|----------|--------|
+| Radius of Thunderous Rebuke's shockwave? | 140 WU, with 70 WU of knockback (short enough that a melee target stays in swing range) |
+| Do the winds stack, and can each fire more than once a night? | They stack; each fires once, keyed by its threshold, and a multi-threshold burst staggers them 1.2 s apart |
+| Does Nine Lives spend the refusal charge? | No — it is a separate buffer, so a ward and Nine Lives can both save the player. Every hit that would deal damage spends one; sub-1 chip ticks are left to land, so the buffer cannot become permanent immunity |
+| Does Undying Will stack with Last Stand? | Only through Unbowed: Undying Will requires it, so the III pick is forced |
+| Ranks of the rewritten fixed-effect nodes | 1 each (Shieldwall dropped from 2), one rank per wind and for Nine Lives |
 
 ## Defender — after Survivor
 
