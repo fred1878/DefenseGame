@@ -181,11 +181,6 @@ export type DetailLine = {
   tag: string;
 };
 
-export type DetailPill = {
-  icon: UiIconName;
-  text: string;
-};
-
 const FLAVOR_ICON: Record<string, UiIconName> = {
   fire: "flame",
   frost: "snowflake",
@@ -253,17 +248,6 @@ export function traitModifierStart(r: ResolvedItem): number {
   return r.baseModifierCount - r.traitModifierCount;
 }
 
-/** Base stat chips for shop-style detail (armour, HP, etc.). */
-export function itemStatPills(r: ResolvedItem): DetailPill[] {
-  // The implicit is its own tagged line in every panel and a trait's stats
-  // carry the trait's name, so neither is a chip.
-  const from = r.implicit ? 1 : 0;
-  return r.modifiers.slice(from, traitModifierStart(r)).map((m) => {
-    const line = modifierLine(m, "");
-    return { icon: line.icon, text: line.text };
-  });
-}
-
 /** A trait with no plain stats (generation rules or a mechanic), as one line. */
 function traitEffectLine(trait: ItemTraitDef): DetailLine {
   return {
@@ -289,7 +273,7 @@ export function implicitDetailLine(r: ResolvedItem): DetailLine | null {
 
 /**
  * Gear-mechanic and active-ability lines for an item (its unique effects, not
- * its stats). Shown in the detail panel and next to the stat pills in shops.
+ * its stats). Shown in the detail box of every gear panel.
  */
 export function itemEffectLines(r: ResolvedItem): DetailLine[] {
   const lines: DetailLine[] = (r.unique?.mechanics ?? []).map((m) => ({

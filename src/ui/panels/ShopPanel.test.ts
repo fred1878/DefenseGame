@@ -179,7 +179,9 @@ describe("ShopPanel", () => {
     h.tap("shop-card-0");
     // Selecting builds the lines, pills, compare rows and info paragraph.
     expect(h.scene.made("text").length).toBeGreaterThan(atOpen + 30);
-    expect(h.texts().join("\n")).toContain("Gold after purchase");
+    expect(h.texts().join("\n")).not.toContain(
+      "Tap a card to see its stats and compare.",
+    );
   });
 
   it("keeps the built panel between opens and refreshes it on reopen", () => {

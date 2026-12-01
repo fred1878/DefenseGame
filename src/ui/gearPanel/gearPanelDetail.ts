@@ -1,14 +1,14 @@
 /**
  * Detail + compare box of the Blacksmith / Trader and Inventory overlays:
- * tile, name, subline, stat lines, pills, info text and the compare rows.
+ * tile, name, subline, stat lines, info text and the compare rows.
  * Kept apart from `gearPanelChrome` so neither module grows past its job.
  *
  * The card's slots are built on the first item it is asked to paint. An idle
  * card (nothing selected) only owns its panel, tile, name and hint, so opening
- * a shop does not pay for ten stat lines, six pills and eight compare rows.
+ * a shop does not pay for ten stat lines and eight compare rows.
  */
 import type Phaser from "phaser";
-import { DG_ICON_TINT, DG_THEME, hexToInt } from "../theme/dgTheme";
+import { DG_THEME, hexToInt } from "../theme/dgTheme";
 import {
   type DgKit,
   fitText,
@@ -22,7 +22,6 @@ import type { DetailView } from "./shopPanelView";
 
 const DETAIL_LINES = 10;
 const DETAIL_ROWS = 8;
-const DETAIL_PILLS = 6;
 /** Row pitch for the detail lines: roomy by default, tighter when a roll is wide. */
 const LINE_PITCH = 22;
 const LINE_MIN_PITCH = 16;
@@ -31,6 +30,22 @@ const COMPARE_RESERVE = 46;
 
 /** Right edge of the detail card's content column. */
 const DETAIL_RIGHT = 508;
+/**
+ * Left edge of the card's content column. Stat-line text starts here, in line
+ * with the tile, the compare rows and the info paragraph; the stat icon sits
+ * in the gutter to its left.
+ */
+const TEXT_X = 36;
+/** Content column width: the card's inner padding is 16 px on the right. */
+const TEXT_W = DETAIL_RIGHT - TEXT_X;
+/** Name/subline column, leaving 14 px beside the 60 px tile. */
+const NAME_X = TEXT_X + 74;
+/**
+ * Stat icon centre and size, in the padding gutter left of `TEXT_X`. Kept
+ * small so the glyph has air between the card's border and the line text.
+ */
+const STAT_ICON_X = 26;
+const STAT_ICON_SIZE = 10;
 
 export type DetailBox = {
   show(d: DetailView | null, hint: string): void;
@@ -63,12 +78,6 @@ export function fitDetailLines(count: number, area: number): DetailLineFit {
   return { pitch, shown: Math.min(cap, Math.floor(usable / pitch)) };
 }
 
-type PillSlot = {
-  bg: Box;
-  icon: Phaser.GameObjects.Image | null;
-  text: Phaser.GameObjects.Text;
-};
-
 type DetailLineSlot = {
   icon: Phaser.GameObjects.Image | null;
   /** Line runs: prefix, rolled value (band colour), suffix. */
@@ -85,7 +94,6 @@ type CompareRowSlot = {
 
 /** The lazily built half of the card: everything an item needs to be painted. */
 type DetailContent = {
-  pillSlots: readonly PillSlot[];
   lines: readonly DetailLineSlot[];
   rows: readonly CompareRowSlot[];
   divider: Box;
@@ -123,9 +131,9 @@ export function createDetailBox(
     radius: 14,
     frame: "dark",
   });
-  const tile = kit.tile(32, top + 16, 60, null);
-  const name = kit.text(106, top + 15, "", { size: 24, title: true });
-  const subline = kit.text(106, top + 46, "", {
+  const tile = kit.tile(TEXT_X, top + 16, 60, null);
+  const name = kit.text(NAME_X, top + 15, "", { size: 24, title: true });
+  const subline = kit.text(NAME_X, top + 46, "", {
     size: 12,
     color: DG_THEME.textSecondary,
   });
@@ -184,9 +192,9 @@ function ensureContent(card: DetailParts): DetailContent {
   if (card.content) return card.content;
   const { kit } = card;
   const lines: DetailLineSlot[] = Array.from({ length: DETAIL_LINES }, () => ({
-    icon: kit.icon(42, 0, "star", 16),
+    icon: kit.icon(STAT_ICON_X, 0, "star", STAT_ICON_SIZE),
     runs: Array.from({ length: 3 }, () =>
-      kit.text(52, 0, "", { size: 14, originY: 0.5 }),
+      kit.text(TEXT_X, 0, "", { size: 14, originY: 0.5 }),
     ),
     tag: kit.text(DETAIL_RIGHT, 0, "", {
       size: 12,
@@ -195,29 +203,18 @@ function ensureContent(card: DetailParts): DetailContent {
       originY: 0.5,
     }),
   }));
-  const pillSlots: PillSlot[] = Array.from({ length: DETAIL_PILLS }, () => ({
-    bg: kit.box(0, 0, 80, 24, {
-      fill: DG_THEME.bgRaised,
-      stroke: DG_THEME.borderIron,
-      strokeWidth: 1,
-      radius: 10,
-      frame: "plate",
-    }),
-    icon: kit.icon(0, 0, "star", 14),
-    text: kit.text(0, 0, "", { size: 12, bold: true, originY: 0.5 }),
-  }));
-  const info = kit.text(32, 0, "", {
+  const info = kit.text(TEXT_X, 0, "", {
     size: 13,
     color: DG_THEME.textSecondary,
-    wrap: 476,
+    wrap: TEXT_W,
     lineSpacing: 4,
   });
-  const divider = kit.box(32, 0, 476, 1, {
+  const divider = kit.box(TEXT_X, 0, TEXT_W, 1, {
     fill: DG_THEME.borderIron,
     radius: 0,
   });
   const cmpTitle = kit
-    .text(32, 0, "", {
+    .text(TEXT_X, 0, "", {
       size: 12,
       bold: true,
       color: DG_THEME.accentGold,
@@ -230,7 +227,7 @@ function ensureContent(card: DetailParts): DetailContent {
     originY: 0.5,
   });
   const rows: CompareRowSlot[] = Array.from({ length: DETAIL_ROWS }, () => ({
-    label: kit.text(32, 0, "", {
+    label: kit.text(TEXT_X, 0, "", {
       size: 14,
       color: DG_THEME.textSecondary,
       originY: 0.5,
@@ -254,7 +251,7 @@ function ensureContent(card: DetailParts): DetailContent {
       originY: 0.5,
     }),
   }));
-  card.content = { pillSlots, lines, rows, divider, cmpTitle, against, info };
+  card.content = { lines, rows, divider, cmpTitle, against, info };
   return card.content;
 }
 
@@ -268,19 +265,19 @@ function resetCard(
   if (card.content) hideDetailContent(card.content);
   tile.setVisible(!!d?.tile);
   if (d?.tile) tile.show(d.tile);
-  const textX = d?.tile ? 106 : 32;
+  const textX = d?.tile ? NAME_X : TEXT_X;
   name.setPosition(textX, top + 16);
   subline.setPosition(textX, top + 46);
   if (d) return;
   name.setText("");
-  fitText(subline, hint, 476);
+  fitText(subline, hint, DETAIL_RIGHT - textX);
 }
 
-/** Paint one item: panel tint, name, then pills, lines, info and compare rows. */
+/** Paint one item: panel tint, name, then lines, info and compare rows. */
 function paintCard(card: DetailParts, d: DetailView, showInfo: boolean): void {
   const { kit, top, panel, name, subline } = card;
   const content = ensureContent(card);
-  const textX = d.tile ? 106 : 32;
+  const textX = d.tile ? NAME_X : TEXT_X;
   panel.paint({
     fill: DG_THEME.bgPanel,
     stroke: d.borderColor ?? DG_THEME.accentGold,
@@ -294,12 +291,8 @@ function paintCard(card: DetailParts, d: DetailView, showInfo: boolean): void {
   fitText(name, d.name, nameRight);
   fitText(subline, d.subline, nameRight);
   const limit = card.bottom - 14;
-  const contentTop = top + (d.tile ? 68 : 52);
-  let y = d.pills?.length
-    ? layoutPills(kit, content.pillSlots, d.pills, textX, contentTop, limit)
-    : d.tile
-      ? top + 90
-      : top + 74;
+  // The lines start under the title block, with or without a tile beside it.
+  let y = d.tile ? top + 90 : top + 74;
   // The item's own lines win the space; the compare block takes what is left.
   const lineFit = fitDetailLines(d.lines.length, limit - y);
   y = layoutStatLines(kit, content.lines, d.lines, y, lineFit);
@@ -322,11 +315,6 @@ function paintCard(card: DetailParts, d: DetailView, showInfo: boolean): void {
 
 /** Hide every optional part before the next `show` (the card is reused). */
 function hideDetailContent(content: DetailContent): void {
-  for (const p of content.pillSlots) {
-    p.bg.g.setVisible(false);
-    p.icon?.setVisible(false);
-    p.text.setVisible(false);
-  }
   for (const l of content.lines) {
     l.icon?.setVisible(false);
     for (const t of l.runs) t.setVisible(false);
@@ -341,42 +329,6 @@ function hideDetailContent(content: DetailContent): void {
   content.info.setVisible(false);
 }
 
-/** Pills wrap at the card's right edge; returns the y after the pill block. */
-function layoutPills(
-  kit: DgKit,
-  slots: readonly PillSlot[],
-  pills: NonNullable<DetailView["pills"]>,
-  textX: number,
-  startY: number,
-  limit: number,
-): number {
-  let px = textX;
-  let pillRowY = startY;
-  for (let i = 0; i < Math.min(pills.length, DETAIL_PILLS); i++) {
-    const pill = pills[i]!;
-    const slot = slots[i]!;
-    const labelW = Math.min(132, Math.max(64, pill.text.length * 7 + 36));
-    if (px + labelW > DETAIL_RIGHT && px > textX) {
-      px = textX;
-      pillRowY += 28;
-    }
-    if (pillRowY + 14 > limit) break;
-    slot.bg.move(px, pillRowY - 12, labelW, 24);
-    slot.bg.g.setVisible(true);
-    slot.icon?.setPosition(px + 14, pillRowY).setVisible(true);
-    kit.setIcon(slot.icon, pill.icon, 14);
-    slot.icon?.setTint(hexToInt(DG_ICON_TINT));
-    slot.text
-      .setPosition(px + 26, pillRowY)
-      .setText(pill.text)
-      .setColor(DG_THEME.textPrimary)
-      .setVisible(true);
-    fitText(slot.text, pill.text, labelW - 30);
-    px += labelW + 8;
-  }
-  return pillRowY + 22;
-}
-
 /** Stat lines top-down at the pitch the fit allows. */
 function layoutStatLines(
   kit: DgKit,
@@ -388,10 +340,11 @@ function layoutStatLines(
   let y = startY;
   lines.slice(0, fit.shown).forEach((line, i) => {
     const slot = slots[i]!;
-    slot.icon?.setPosition(32, y).setVisible(true);
-    kit.setIcon(slot.icon, line.icon, 16);
+    slot.icon?.setPosition(STAT_ICON_X, y).setVisible(true);
+    kit.setIcon(slot.icon, line.icon, STAT_ICON_SIZE);
     slot.icon?.setTint(hexToInt(line.iconColor));
-    const right = 52 + (line.tag ? 290 : 380);
+    // Absolute right edges: the text may run right up to the tag's column.
+    const right = line.tag ? 342 : 432;
     layoutStatRuns(line, slot, right, y);
     slot.tag
       .setPosition(DETAIL_RIGHT, y)
@@ -411,7 +364,7 @@ function layoutStatRuns(
 ): void {
   const style = line.tag ? "bold" : "normal";
   const runs = line.segments ?? [{ text: line.text }];
-  let px = 52;
+  let px = TEXT_X;
   for (let ri = 0; ri < runs.length && ri < slot.runs.length; ri++) {
     const seg = runs[ri]!;
     const t = slot.runs[ri]!;
@@ -439,7 +392,7 @@ function layoutInfoBlock(
 ): number {
   if (lines.length === 0) return y;
   info
-    .setPosition(32, y - 6)
+    .setPosition(TEXT_X, y - 6)
     .setText(lines.join("\n"))
     .setVisible(true);
   return y + (info.height || lines.length * 20) + 4;
@@ -457,11 +410,11 @@ function layoutCompareRows(input: {
 }): void {
   const { rows, detail, divider, cmpTitle, against } = input;
   let y = input.y;
-  divider.move(32, y, 476, 1);
+  divider.move(TEXT_X, y, TEXT_W, 1);
   divider.g.setVisible(true);
   y += 16;
   cmpTitle
-    .setPosition(32, y)
+    .setPosition(TEXT_X, y)
     .setText(detail.compareTitle!.toUpperCase())
     .setVisible(true);
   against.setPosition(DETAIL_RIGHT, y).setColor(detail.againstColor);
@@ -469,7 +422,7 @@ function layoutCompareRows(input: {
   fitText(against, detail.against, 260);
   y += 22;
   if (detail.rows.length === 0) {
-    rows[0]!.label.setPosition(32, y).setText("No stat change");
+    rows[0]!.label.setPosition(TEXT_X, y).setText("No stat change");
     rows[0]!.label.setVisible(true);
     return;
   }
@@ -485,7 +438,7 @@ function layoutCompareRows(input: {
   shown.forEach((row, i) => {
     const slot = rows[i]!;
     const color = row.better ? DG_THEME.statePositive : DG_THEME.stateNegative;
-    slot.label.setPosition(32, y).setText(row.label).setVisible(true);
+    slot.label.setPosition(TEXT_X, y).setText(row.label).setVisible(true);
     slot.from.setPosition(372, y).setText(`${row.from} →`).setVisible(true);
     slot.to
       .setPosition(440, y)

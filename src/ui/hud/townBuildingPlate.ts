@@ -49,11 +49,11 @@ const PLATE_GROW = 20;
 /**
  * Crest centre above the anchor (its box is 40 x 20). The frame's top slice is 10 source px
  * at the plate's 2x scale and its first 6 rows are transparent, so the visible gold band
- * starts 12 px below the frame's top edge. The crest's bottom edge sinks 11 px, past the
+ * starts 12 px below the frame's top edge. The crest's bottom edge sinks 10 px, past the
  * band's middle, so its base is buried in the plate and reads as attached to it instead of
  * floating over the building behind it.
  */
-const CREST_Y = -PLATE_GROW + 12 - 10 + 11;
+const CREST_Y = -PLATE_GROW + 12 - 10 + 10;
 /** Plate face colours from the frame art: 1 source px of inner border / body at 2x. */
 const INNER_BORDER_RGB = 0x00032d;
 const INNER_FILL_RGB = 0x15202f;
