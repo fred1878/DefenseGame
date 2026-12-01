@@ -44,6 +44,7 @@ import {
   type SubtypeSetDef,
   type SubtypeSetMatch,
   type SubtypeSlot,
+  type ThermalShockElement,
   type TraitEffects,
   type UniqueDef,
   type WeaponKind,
@@ -115,6 +116,15 @@ export const ITEMS_MECHANIC_DOC_KEYS = [
   "durationMs",
   "rangeWu",
   "damagePct",
+  "damageType",
+  "damage",
+  "everyHits",
+  "jumps",
+  "stunMs",
+  "buffMs",
+  "radiusWu",
+  "damagePctMaxHp",
+  "intervalMs",
 ] as const;
 export const ITEMS_RARITY_BOOT_KEYS = [
   "label",
@@ -740,6 +750,11 @@ export const GEAR_MECHANIC_KINDS = [
   "killHeal",
   "killRefund",
   "conditionDamage",
+  "thermalShock",
+  "stormchain",
+  "riposte",
+  "soulflare",
+  "arcAura",
 ] as const;
 
 const num = (row: Record<string, unknown>, key: string, path: string) =>
@@ -759,18 +774,112 @@ function optionalPositiveInt(
   return n;
 }
 
+/** A positive number field (`cooldownMs`, `intervalMs`); 0 and negatives throw. */
+function requirePositive(
+  row: Record<string, unknown>,
+  key: string,
+  path: string,
+): number {
+  const n = num(row, key, path);
+  if (n <= 0) throw new ConfigLoadError(`${path}.${key} must be > 0`);
+  return n;
+}
+
+/** An optional positive number field (`thermalShock.buffMs`); absent stays absent. */
+function optionalPositive(
+  row: Record<string, unknown>,
+  key: string,
+  path: string,
+): number | undefined {
+  return row[key] === undefined ? undefined : requirePositive(row, key, path);
+}
+
+/** A positive integer field (`everyHits`, `jumps`); fractions and 0 throw. */
+function requirePositiveInt(
+  row: Record<string, unknown>,
+  key: string,
+  path: string,
+): number {
+  const n = num(row, key, path);
+  if (!Number.isInteger(n) || n < 1) {
+    throw new ConfigLoadError(`${path}.${key} must be a positive integer`);
+  }
+  return n;
+}
+
+/**
+ * The reaction / trigger mechanics, split from the stat-like kinds so the main
+ * row normalizer stays small. Returns null for a kind it does not own.
+ */
+function normalizeReactionMechanic(
+  row: Record<string, unknown>,
+  kind: string,
+  path: string,
+): GearMechanic | null {
+  switch (kind) {
+    case "thermalShock": {
+      const buffMs = optionalPositive(row, "buffMs", path);
+      return {
+        kind,
+        damageType: requireOneOf<ThermalShockElement>(
+          row.damageType,
+          ["fire", "frost"],
+          `${path}.damageType`,
+        ),
+        bonusPct: num(row, "bonusPct", path),
+        stunMs: num(row, "stunMs", path),
+        cooldownMs: requirePositive(row, "cooldownMs", path),
+        ...(buffMs === undefined ? {} : { buffMs }),
+      };
+    }
+    case "stormchain":
+      return {
+        kind,
+        everyHits: requirePositiveInt(row, "everyHits", path),
+        damage: num(row, "damage", path),
+        jumps: requirePositiveInt(row, "jumps", path),
+        rangeWu: num(row, "rangeWu", path),
+        damageType: requireDamageType(row.damageType, `${path}.damageType`),
+      };
+    case "riposte":
+      return {
+        kind,
+        charges: requirePositiveInt(row, "charges", path),
+        bonusPct: num(row, "bonusPct", path),
+        durationMs: num(row, "durationMs", path),
+      };
+    case "soulflare":
+      return {
+        kind,
+        damagePctMaxHp: num(row, "damagePctMaxHp", path),
+        radiusWu: num(row, "radiusWu", path),
+        damageType: requireDamageType(row.damageType, `${path}.damageType`),
+        cooldownMs: requirePositive(row, "cooldownMs", path),
+      };
+    case "arcAura":
+      return {
+        kind,
+        intervalMs: requirePositive(row, "intervalMs", path),
+        damage: num(row, "damage", path),
+        radiusWu: num(row, "radiusWu", path),
+        damageType: requireDamageType(row.damageType, `${path}.damageType`),
+      };
+    default:
+      return null;
+  }
+}
+
 /** One authored unique mechanic (`items.json` `uniques.*.mechanics[]`). */
 function normalizeGearMechanic(raw: unknown, path: string): GearMechanic {
   const row = requireRecord(raw, path);
   const kind = requireOneOf(row.kind, GEAR_MECHANIC_KINDS, `${path}.kind`);
+  const reaction = normalizeReactionMechanic(row, kind, path);
+  if (reaction) return reaction;
   switch (kind) {
     case "thorns":
       return { kind, flat: num(row, "flat", path) };
     case "aegis": {
-      const cooldownMs = num(row, "cooldownMs", path);
-      if (cooldownMs <= 0) {
-        throw new ConfigLoadError(`${path}.cooldownMs must be > 0`);
-      }
+      const cooldownMs = requirePositive(row, "cooldownMs", path);
       // Optional: an item can ignore more than one hit per recharge.
       const charges = optionalPositiveInt(row, "charges", path);
       return charges === undefined
@@ -825,6 +934,7 @@ function normalizeGearMechanic(raw: unknown, path: string): GearMechanic {
         damagePct: num(row, "damagePct", path),
       };
   }
+  throw new ConfigLoadError(`${path}.kind: unhandled mechanic "${kind}"`);
 }
 
 /** Active ability granted by a unique (`items.json` `uniques.*.active`). */

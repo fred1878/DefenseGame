@@ -264,6 +264,22 @@ export function mechanicLabel(m: GearMechanic): string {
       return `On kill: ${seconds(m.ms)} off active cooldowns`;
     case "conditionDamage":
       return `${signed(m.damagePct)}% damage ${conditionLabel(m.condition)}`;
+    case "thermalShock": {
+      const reaction = `${capitalize(m.damageType)} hit on a ${m.damageType === "fire" ? "chilled" : "burning"} enemy`;
+      const bonus =
+        m.buffMs === undefined
+          ? `${signed(m.bonusPct)}% damage`
+          : `${signed(m.bonusPct)}% damage for ${seconds(m.buffMs)}`;
+      return `${reaction}: ${bonus}, ${seconds(m.stunMs)} stun (once per ${seconds(m.cooldownMs)} per enemy)`;
+    }
+    case "stormchain":
+      return `Every ${m.everyHits} hits: ${round2(m.damage)} ${damageTypeLabel(m.damageType)} to ${m.jumps} enemies within ${round2(m.rangeWu)} wu`;
+    case "riposte":
+      return `When hit: bank a counter (max ${m.charges}) · next weapon hit ${signed(m.bonusPct)}% damage, ${seconds(m.durationMs)}`;
+    case "soulflare":
+      return `On kill: ${round2(m.damagePctMaxHp)}% of its max HP as ${damageTypeLabel(m.damageType)} within ${round2(m.radiusWu)} wu, once per ${seconds(m.cooldownMs)}`;
+    case "arcAura":
+      return `Every ${seconds(m.intervalMs)}: ${round2(m.damage)} ${damageTypeLabel(m.damageType)} to enemies within ${round2(m.radiusWu)} wu`;
   }
 }
 
@@ -328,6 +344,20 @@ export function mechanicCardLabel(m: GearMechanic): string {
       return `${seconds(m.ms)} off cooldowns on kill`;
     case "conditionDamage":
       return `${signed(m.damagePct)}% damage ${conditionLabel(m.condition)}`;
+    case "thermalShock": {
+      const target = m.damageType === "fire" ? "chilled" : "burning";
+      return m.buffMs === undefined
+        ? `${signed(m.bonusPct)}% vs ${target}`
+        : `${signed(m.bonusPct)}% for ${seconds(m.buffMs)} vs ${target}`;
+    }
+    case "stormchain":
+      return `Every ${m.everyHits} hits: chain ${round2(m.damage)}`;
+    case "riposte":
+      return `Counter ${signed(m.bonusPct)}% after a hit`;
+    case "soulflare":
+      return `${round2(m.damagePctMaxHp)}% max HP blast on kill`;
+    case "arcAura":
+      return `${round2(m.damage)} aura / ${seconds(m.intervalMs)}`;
   }
 }
 
