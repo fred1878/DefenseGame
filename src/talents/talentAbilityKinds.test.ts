@@ -31,6 +31,8 @@ const SAMPLES: TalentAbility[] = [
   { kind: "empoweredBomb", cooldownMs: 8000, multiplier: 2 },
   { kind: "rewind", windowMs: 3000, wardMs: 1000 },
   { kind: "refuseDeath", hpFloor: 1, wardMs: 1500 },
+  { kind: "channelGuard", damageTakenMult: 0.5 },
+  { kind: "castGuard", pctPerRank: 10 },
   { kind: "stillField", stillMs: 1000, multiplier: 2 },
   { kind: "timeStop", cooldownMs: 20000, radiusWu: 120, stunMs: 2000 },
   { kind: "movingSpeed", rampMs: 2000, minPct: 4, maxPct: 12 },
@@ -265,6 +267,8 @@ describe("talentAbilities (every kind)", () => {
       empoweredBomb: { cooldownMs: 8000, multiplier: 2 },
       rewind: { windowMs: 3000, wardMs: 1000 },
       refuseDeath: { hpFloor: 1, wardMs: 1500 },
+      channelGuard: { damageTakenMult: 0.5 },
+      castGuard: { pct: 10 },
       stillField: { stillMs: 1000, multiplier: 2 },
       timeStop: { cooldownMs: 20000, radiusWu: 120, stunMs: 2000 },
       movingSpeed: { rampMs: 2000, minPct: 4, maxPct: 12 },
@@ -326,6 +330,10 @@ describe("talentAbilities (every kind)", () => {
     expect(out.movingSpeed).toEqual({ rampMs: 2000, minPct: 4, maxPct: 24 });
     expect(out.slowStrength).toEqual({ pct: 10, aoeRadiusPct: 10 });
     expect(out.powderKeg).toEqual({ damage: 30, fuseMs: 1500, radiusWu: 60 });
+    // Due Time: each rank adds 10% mitigation.
+    expect(out.castGuard).toEqual({ pct: 20 });
+    // Still Hour's multiplier is flat, not per rank.
+    expect(out.channelGuard).toEqual({ damageTakenMult: 0.5 });
   });
 
   it("clamps the moving speed floor to its ceiling", () => {

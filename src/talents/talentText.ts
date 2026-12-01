@@ -116,6 +116,10 @@ export function abilityLine(ability: TalentAbility): string {
       return `A lethal blow is refused once a night: the last ${seconds(ability.windowMs)} of health comes back, then ${seconds(ability.wardMs)} of ward`;
     case "refuseDeath":
       return `The first lethal blow of the night leaves you at ${round1(ability.hpFloor)} HP with ${seconds(ability.wardMs)} of ward`;
+    case "channelGuard":
+      return `Takes ${round1((1 - ability.damageTakenMult) * 100)}% less damage after mitigation while channelling a spell`;
+    case "castGuard":
+      return `${round1(ability.pctPerRank)}% damage reduction after mitigation while casting a spell`;
     case "stillField":
       return `Standing still for ${seconds(ability.stillMs)} multiplies your flat damage reduction by ${round1(ability.multiplier)}`;
     case "timeStop":

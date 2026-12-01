@@ -412,6 +412,10 @@ export type TalentAbilities = {
   empoweredBomb: { cooldownMs: number; multiplier: number } | null;
   rewind: { windowMs: number; wardMs: number } | null;
   refuseDeath: { hpFloor: number; wardMs: number } | null;
+  /** Damage-taken multiplier while a spell channel is running (Still Hour). */
+  channelGuard: { damageTakenMult: number } | null;
+  /** Damage reduction while any spell cast runs (Due Time). */
+  castGuard: { pct: number } | null;
   stillField: { stillMs: number; multiplier: number } | null;
   timeStop: { cooldownMs: number; radiusWu: number; stunMs: number } | null;
   movingSpeed: { rampMs: number; minPct: number; maxPct: number } | null;
@@ -526,6 +530,8 @@ export function emptyAbilities(): TalentAbilities {
     empoweredBomb: null,
     rewind: null,
     refuseDeath: null,
+    channelGuard: null,
+    castGuard: null,
     stillField: null,
     timeStop: null,
     movingSpeed: null,
@@ -623,6 +629,7 @@ export function abilityAtRank(
         slowPct: ability.slowPct * rank,
       };
     case "slowStrength":
+    case "castGuard":
       return { ...ability, pctPerRank: ability.pctPerRank * rank };
     case "zombieRevive":
       return { ...ability, reductionPerRank: ability.reductionPerRank * rank };
@@ -751,6 +758,14 @@ function addStatefulAbility(out: TalentAbilities, a: TalentAbility): boolean {
     case "refuseDeath":
       out.refuseDeath = { hpFloor: a.hpFloor, wardMs: a.wardMs };
       return true;
+    case "channelGuard":
+      out.channelGuard = { damageTakenMult: a.damageTakenMult };
+      return true;
+    case "castGuard": {
+      const cur = out.castGuard;
+      out.castGuard = { pct: Math.max(cur?.pct ?? 0, a.pctPerRank) };
+      return true;
+    }
     case "stillField":
       out.stillField = { stillMs: a.stillMs, multiplier: a.multiplier };
       return true;

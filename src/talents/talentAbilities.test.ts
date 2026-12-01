@@ -102,6 +102,8 @@ describe("talentAbilities", () => {
       empoweredBomb: null,
       rewind: null,
       refuseDeath: null,
+      channelGuard: null,
+      castGuard: null,
       stillField: null,
       timeStop: null,
       movingSpeed: null,

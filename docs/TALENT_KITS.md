@@ -13,7 +13,7 @@ shipped.
 | Trees | Seven in `public/data/talents.json`: Blade 18 nodes, Destruction 18, Bone Choir 20, Kairos 19, Wager 19, Survivor 18, Defender 10. Sorcery and Marksman are gone |
 | Defender | Holds the ten ranged nodes from the retired Marksman tree (same ids, pick-one groups renamed `defender_*`) until its own kit is written. The empty-tree stub path stays in the panel and the normalizer for a future tree with no nodes |
 | Destruction | New tree in Marksman's slot: spell power, element damage, crit and cooldowns. Bombs now blast through `gearSpellDamageMult`, so spell power and element damage lift the flasks too — the one behaviour change beyond data this pass |
-| Kairos | Slow and stun procs plus the clock: a short HP history, one shared refused-death charge (Second Chance and Rewind), a still-time multiplier on flat reduction, and Stopped Clock freezing nearby enemies and their shots on a timer. Values are the drafts below |
+| Kairos | Slow and stun procs plus the clock: a short HP history, one shared refused-death charge (Second Chance, which Rewind requires and supersedes), a still-time multiplier on flat reduction, and Stopped Clock freezing nearby enemies and their shots on a timer. Values are the drafts below |
 | Pacts | All 21 pairs of the seven trees, same 4 / 8 / 12 ladder, drawn on the ring as 21 chords with gems on two staggered inner rings (0.72 / 0.42) so none covers a rim label |
 | Panel | Seven-chip bar with `fitText` (names still truncate at seven wide), node labels fitted to the gap to their nearest neighbour in the same row, `stubSheet()` kept for a tree that ships with no nodes |
 | Vocabulary | Every tree uses the shared stat/proc vocabulary; Destruction also uses its own abilities (`stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, chaining `spellEcho`), all implemented in `talentCombat`, `gearRuntime`, `DamageSystem` and `DefenseConsumables` |
@@ -70,7 +70,7 @@ No number in the kit has been agreed.
 | Time Well | II | 10% chance per rank that any stun the player applies lasts ×2 |
 | De-sync | II | 5% chance per rank that a hit taken deals no damage |
 | Borrowed Hour | II | +5% attack speed per rank |
-| Still Hour | II | +10% max HP (a new `maxHpPct` stat); needs Sands of Time |
+| Still Hour | II | +10% max HP (a new `maxHpPct` stat) and 50% less damage after mitigation while channelling a spell; needs Sands of Time 2/2 |
 | Stutter | III | Every 12 s every cooldown resets (spells, gear active, bomb and potion), with a shockwave at the player |
 | Drift | III | +8% move speed and the player ↔ enemy collider is turned off; pick-one against Stutter |
 | Echo Step | III, 2 ranks | Moving drops a 26 WU trail dot every 250 ms; each lives 1 s at rank 1 and 2 s at rank 2, slowing 30% then 60% |
@@ -79,9 +79,9 @@ No number in the kit has been agreed.
 | Still Field | IV | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 | Kairos' Due | IV | 10% chance per rank on a weapon hit: stun 0.5 s, and stun every enemy in a 35 WU wide, 200 WU long line behind the target |
 | Stolen Frame | IV | A hit De-sync ignored is returned to its attacker as magic damage for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
-| Rewind | V | +15 max HP, +2 flat reduction; the first lethal blow returns the last 3 s of health and wards 1 s |
+| Rewind | V | +15 max HP, +2 flat reduction; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night |
 | Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s; pick-one against Rewind |
-| Due Time | V | −5% spell cooldowns per rank |
+| Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation while casting a spell |
 
 Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 
@@ -93,6 +93,9 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 - **De-sync and Stolen Frame:** `DamageSystem` checks the dodge before any HP
   is lost and reports the ignored hit through `talentHooks`; the scene returns
   it with `gearSpellDamageMult()` and a stun.
+- **Still Hour and Due Time:** the scene reports the cast phase each frame
+  (`windup` / `channeling` / idle); both guards multiply into the same
+  after-mitigation step as Grave Pact.
 - **Stutter:** `SpellCastController.resetCooldowns()`, the gear active's
   `resetActiveCooldown()` and `DefenseConsumables.resetCooldowns()`, driven by
   a timer and shockwave in `DefenseScene`.
@@ -620,7 +623,7 @@ against the parked nodes. No design drafted yet.
 |----------|----------------|
 | The draft Rewind window (3 s) and whether it restores position | Position restore is the strongest part, but a snap-back can undo a deliberate dodge; the window itself is a feel question for play |
 | Does Stopped Clock freeze projectiles or only enemies? | Frozen projectiles are the memorable half, but they need a clock the projectile runtime reads |
-| Do Second Chance and Rewind share one charge when both are learned? | They are on different rows (IV and V), so a build can have both; two refusals per night may be too much |
+| Does a build with both Second Chance and Rewind bank two refusals? | No: Rewind requires Second Chance and supersedes its guard, so the pair is still one refusal a night (settled in this pass) |
 | Is Still Field's bonus worth adding when standing still already powers the spell bar? | It stacks two reasons onto one play pattern, which may over-reward standing |
 
 Every value named in these questions is a draft from the Kairos table above.

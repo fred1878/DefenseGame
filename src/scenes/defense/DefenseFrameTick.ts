@@ -33,6 +33,7 @@ import {
   meleeHitMultiplier,
   movingSpeedMult,
   notePlayerHit,
+  noteTalentCastPhase,
   noteTalentMovement,
   noteTalentShadowform,
   chorusAttackSpeedPct,
@@ -111,6 +112,8 @@ export function tickDefensePlayer(
   gearTick(h.scene.time.now);
   // Static Charge ramps while the stick is still; any push resets it.
   noteTalentMovement(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
+  // Still Hour and Due Time read the cast phase: channel vs windup vs idle.
+  noteTalentCastPhase(run.spellCaster.getCastPhase());
   // The House Always Wins: the coin's heads window hastes attack and movement.
   const coinHaste = coinHeadsBuffPct();
   gearSetTalentAttackSpeedPct(

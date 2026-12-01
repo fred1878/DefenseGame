@@ -359,6 +359,10 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
       return { kind, bonusPct: n("bonusPct") };
     case "fateRoll":
       return { kind, wardMs: whole("wardMs") };
+    case "channelGuard":
+      return { kind, damageTakenMult: n("damageTakenMult") };
+    case "castGuard":
+      return { kind, pctPerRank: n("pctPerRank") };
     case "risenZombie":
       return { kind, count: whole("count") };
     case "risenWraith":

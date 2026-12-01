@@ -1549,12 +1549,18 @@
                 "value": 10
               }
             ],
-            "procs": []
+            "procs": [],
+            "abilities": [
+              {
+                "kind": "channelGuard",
+                "damageTakenMult": 0.5
+              }
+            ]
           },
           "requires": [
             {
               "node": "sand",
-              "minRank": 1
+              "minRank": 2
             }
           ]
         },
@@ -1776,7 +1782,13 @@
                 "wardMs": 1000
               }
             ]
-          }
+          },
+          "requires": [
+            {
+              "node": "second_chance",
+              "minRank": 1
+            }
+          ]
         },
         {
           "id": "stopped_clock",
@@ -1818,7 +1830,13 @@
                 "value": 5
               }
             ],
-            "procs": []
+            "procs": [],
+            "abilities": [
+              {
+                "kind": "castGuard",
+                "pctPerRank": 10
+              }
+            ]
           }
         }
       ]

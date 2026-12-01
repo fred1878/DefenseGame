@@ -40,6 +40,8 @@ let stillSince = 0;
 let movingSince = -1;
 /** Refused-death charge spent this night (Second Chance and Rewind share it). */
 let refusalUsed = false;
+/** Spell cast phase the scene last reported (null = idle). */
+let castPhase: "windup" | "channeling" | null = null;
 /** Ward from a refused death; player hits are ignored until it ends. */
 let wardUntilMs = 0;
 /**
@@ -126,7 +128,7 @@ export function setTalentAbilities(next: TalentAbilities): void {
     dodgePlayerHit,
     onPlayerHitIgnored: reflectIgnoredHit,
     onWeaponHitTalent: lineStunOnHit,
-    incomingDamageMult: gravePactDamageTakenMult,
+    incomingDamageMult: damageTakenMult,
     frostShadowRiderPct: () => abilities.frostShadowRiderPct,
   });
 }
@@ -174,6 +176,13 @@ export function setTalentSceneHooks(next: TalentSceneHooks | null): void {
 }
 
 /** Scene hook: report whether the player moved this frame. */
+/** The scene reports the player's spell phase each frame (Still Hour, Due Time). */
+export function noteTalentCastPhase(
+  phase: "windup" | "channeling" | null,
+): void {
+  castPhase = phase;
+}
+
 export function noteTalentMovement(now: number, moving: boolean): void {
   nowMs = now;
   if (moving || stillSince <= 0) stillSince = now;
@@ -224,6 +233,7 @@ export function resetTalentCombat(): void {
   nowMs = 0;
   shadowformUp = false;
   refusalUsed = false;
+  castPhase = null;
   wardUntilMs = 0;
   coinHeadsUp = false;
   coinWindowUntil = 0;
@@ -468,6 +478,17 @@ function damageAgainstControlled(targetId: string): number {
 }
 
 /**
+ * The night's one refusal. Rewind supersedes Second Chance: a build that has
+ * both refuses through Rewind's payload, and Second Chance's guard adds
+ * nothing on top of it.
+ */
+function activeRefusal(): { hpFloor: number; wardMs: number } | null {
+  const rewind = abilities.rewind;
+  if (rewind) return { hpFloor: 1, wardMs: rewind.wardMs };
+  return abilities.refuseDeath;
+}
+
+/**
  * HP floor a lethal hit is refused at, or null when no charge is left.
  * Fate's Favour has to roll a crit first; the unconditional refusals
  * (Second Chance, Rewind) do not.
@@ -479,16 +500,16 @@ function refuseLethal(critChancePct: number): number | null {
     refusalUsed = true;
     return 1;
   }
-  if (!abilities.rewind && !abilities.refuseDeath) return null;
+  const refusal = activeRefusal();
+  if (!refusal) return null;
   refusalUsed = true;
-  return Math.max(1, abilities.refuseDeath?.hpFloor ?? 1);
+  return Math.max(1, refusal.hpFloor);
 }
 
 /** Payload of a refused death: the ward, then Rewind's health restore. */
 function deathRefused(): void {
   const wardMs = Math.max(
-    abilities.refuseDeath?.wardMs ?? 0,
-    abilities.rewind?.wardMs ?? 0,
+    activeRefusal()?.wardMs ?? 0,
     abilities.fateRoll?.wardMs ?? 0,
   );
   if (wardMs > 0) wardUntilMs = nowMs + wardMs;
@@ -502,6 +523,21 @@ function deathRefused(): void {
 
 function playerWarding(): boolean {
   return wardUntilMs > 0 && nowMs < wardUntilMs;
+}
+
+/**
+ * Every multiplier that lands on damage taken after armour and flat reduction
+ * (Grave Pact, Still Hour's channel guard, Due Time's cast guard).
+ */
+function damageTakenMult(): number {
+  let mult = gravePactDamageTakenMult();
+  if (castPhase === "channeling" && abilities.channelGuard) {
+    mult *= abilities.channelGuard.damageTakenMult;
+  }
+  if (castPhase && abilities.castGuard) {
+    mult *= Math.max(0, 1 - abilities.castGuard.pct / 100);
+  }
+  return mult;
 }
 
 function flatReductionMult(): number {

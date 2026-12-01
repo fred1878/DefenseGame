@@ -12,6 +12,7 @@ import {
   talentPlayerWarding,
   talentRefuseLethal,
   talentAoeRadiusMult,
+  talentIncomingDamageMult,
   talentSlowStrengthMult,
   talentSpellEcho,
   talentStunDurationMs,
@@ -24,6 +25,7 @@ import {
   movingSpeedMult,
   noteMeleeHit,
   notePlayerHit,
+  noteTalentCastPhase,
   noteTalentKill,
   noteTalentMovement,
   resetTalentCombat,
@@ -242,6 +244,49 @@ describe("refused death", () => {
     expect(player.hp).toBe(40);
     expect(talentPlayerWarding()).toBe(true);
     noteTalentMovement(5001, false);
+    expect(talentPlayerWarding()).toBe(false);
+  });
+});
+
+describe("casting guards", () => {
+  it("halves damage while channelling a spell, not during the windup", () => {
+    install({ channelGuard: { damageTakenMult: 0.5 } });
+    noteTalentCastPhase("windup");
+    expect(talentIncomingDamageMult()).toBe(1);
+    noteTalentCastPhase("channeling");
+    expect(talentIncomingDamageMult()).toBe(0.5);
+    noteTalentCastPhase(null);
+    expect(talentIncomingDamageMult()).toBe(1);
+  });
+
+  it("cuts damage while any cast runs for Due Time", () => {
+    install({ castGuard: { pct: 30 } });
+    noteTalentCastPhase("windup");
+    expect(talentIncomingDamageMult()).toBeCloseTo(0.7);
+    noteTalentCastPhase("channeling");
+    expect(talentIncomingDamageMult()).toBeCloseTo(0.7);
+    noteTalentCastPhase(null);
+    expect(talentIncomingDamageMult()).toBe(1);
+  });
+
+  it("stacks both guards while channelling", () => {
+    install({ channelGuard: { damageTakenMult: 0.5 }, castGuard: { pct: 20 } });
+    noteTalentCastPhase("channeling");
+    expect(talentIncomingDamageMult()).toBeCloseTo(0.4);
+  });
+
+  it("lets Rewind supersede Second Chance's guard", () => {
+    install({
+      rewind: { windowMs: 3000, wardMs: 1000 },
+      refuseDeath: { hpFloor: 1, wardMs: 1500 },
+    });
+    setTalentPlayer(makePlayer(10, 100));
+    expect(talentRefuseLethal()).toBe(1);
+    noteTalentDeathRefused();
+    noteTalentMovement(900, false);
+    expect(talentPlayerWarding()).toBe(true);
+    // Second Chance's longer 1.5 s ward would still be up here.
+    noteTalentMovement(1200, false);
     expect(talentPlayerWarding()).toBe(false);
   });
 });

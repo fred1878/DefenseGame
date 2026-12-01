@@ -100,6 +100,10 @@ export type TalentAbility =
   | { kind: "rewind"; windowMs: number; wardMs: number }
   /** A lethal hit is survived once a night at `hpFloor`, then a short ward. */
   | { kind: "refuseDeath"; hpFloor: number; wardMs: number }
+  /** Still Hour: less damage taken after mitigation while channelling. */
+  | { kind: "channelGuard"; damageTakenMult: number }
+  /** Due Time: less damage taken after mitigation while any cast runs. */
+  | { kind: "castGuard"; pctPerRank: number }
   /** Flat damage reduction is multiplied while the player has stood still. */
   | { kind: "stillField"; stillMs: number; multiplier: number }
   /** Every `cooldownMs` nearby enemies and their shots stop for `stunMs`. */

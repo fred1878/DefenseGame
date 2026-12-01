@@ -198,10 +198,10 @@ Rewind capstone.
 | Station | Nodes |
 |---------|-------|
 | I | **Slowglass** 2: 30% chance to slow 20% for 0.8 s · **Long Second** 2: 10% chance to stun 1.2 s · **Sands of Time** 2: +1–10% move speed while moving, max after 4 s (20% at rank 2) · **Sandglass** 2: −4% spell cooldowns *(needs Slowglass 2/2)* |
-| II | **Time Well** 3: 10% chance a stun lasts twice as long · **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP *(needs Sands of Time)* |
+| II | **Time Well** 3: 10% chance a stun lasts twice as long · **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP, and 50% less damage after mitigation while channelling a spell *(needs Sands of Time 2/2)* |
 | III | **Stutter** 1: every 12 s every cooldown resets · **Drift** 1: +8% move speed and you pass through enemies — those two are pick-one · **Echo Step** 2: moving leaves a 26 WU trail that slows 30% for 1 s (60% for 2 s at 2/2) · **Winds of Change** 3: +3% slow strength and +30% radius on every area you cast |
 | IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Still Field** 2: +1 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 3/3)* · **Kairos' Due** 2: 10% chance to stun 0.5 s and stun a 35 × 200 WU line behind the target *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* |
-| V | **Rewind** 1: +15 max HP, +2 damage reduction — the first lethal blow of the night returns the last 3 s of health then wards 1 s · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns |
+| V | **Rewind** 1: +15 max HP, +2 damage reduction — the first lethal blow of the night returns the last 3 s of health then wards 1 s *(needs Second Chance, whose guard it supersedes)* · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns, and 10% damage reduction after mitigation while casting a spell |
 
 Attunement: I +4% move speed · II −3% spell cooldowns · III 12% chance to slow 20% for 1 s.
 
@@ -218,10 +218,13 @@ player ↔ enemy collider for the night. Echo Step drops a slowing dot every
 250 ms while moving; each lives 1.5 s. Winds of Change multiplies the slow
 percentage in the same status map every slow passes through, and widens every
 blast that carries a slow (blizzard and the Echo Step trail), with one shared
-radius helper so damage, telegraph and FX agree. Second Chance and Rewind share one refused-death charge a
-night: the killing blow is stopped at the HP floor, the ward starts, and
-Rewind then raises health to its sample from 3 s ago (health only, never
-lower). Still Field doubles the flat reduction the gear resolver applies
+radius helper so damage, telegraph and FX agree. Rewind needs Second Chance and supersedes its guard: the
+pair still spends one refused-death charge a night, so the killing blow is
+stopped at the HP floor, Rewind's ward starts, and health rises to its sample
+from 3 s ago (health only, never lower). Second Chance's own shorter guard
+adds nothing once Rewind is learned. Still Hour and Due Time both cut damage
+after mitigation, from the cast phase the scene reports: Still Hour only while
+a channel is running, Due Time during the windup too, 10% a rank. Still Field doubles the flat reduction the gear resolver applies
 while the player stands still. The values are drafts;
 [TALENT_KITS.md](./TALENT_KITS.md) keeps the list.
 
