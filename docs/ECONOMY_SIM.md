@@ -1012,7 +1012,10 @@ are 10–12 (2.88, 2.90, 2.55), the end of the ladder that measures easiest
 (70% and 79% at nights 11–12). Night 7 still reads mid (3.54) at 63%.
 
 **Sensitivity of the term (1 December 2026).** Both knobs were swept over the
-ladder, nights 1–20, `BODIES_REF` 20–40 and the exponent 0.3–0.8:
+ladder, nights 1–20, `BODIES_REF` 20–40 and the exponent 0.3–0.8. Re-derive
+these numbers with `node scripts/enemy-challenge.mjs --sweep`, which reads the
+measured wins from [fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md)
+and the factored baseline from `b27a3d75`:
 
 - `BODIES_REF` is a pure scale — `priced = REF^exp · Σ challenge · bodies^−exp`
   — so the night ordering and the `/gold` ordering are identical at 20 through
@@ -1022,7 +1025,7 @@ ladder, nights 1–20, `BODIES_REF` 20–40 and the exponent 0.3–0.8:
   lands where the straight sum left it (3.42 against 3.43).
 - The exponent sets the level: the tiered nights price +7–10% over their
   factored twins at 0.3 and +20–29% at 0.8. The spread across the six pairs is
-  3 points at 0.3, 4 at 0.5 and 7 at 0.8, so "nearly uniform, paid on every
+  3 points at 0.3, 5 at 0.5 and 9 at 0.8, so "nearly uniform, paid on every
   night" survives the whole range but loosens at the top.
 - Ordering is stable: from 0.3 to 0.8 only near-ties move — nights 5–7 at the
   cheap end and 11/12 at the top. The ladder's shape is the reward curve, not

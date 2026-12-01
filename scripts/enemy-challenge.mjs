@@ -24,15 +24,22 @@
  *   node scripts/enemy-challenge.mjs           # melee and ranged tables
  *   node scripts/enemy-challenge.mjs --all     # one table, all bodies
  *   node scripts/enemy-challenge.mjs --waves   # + per-night composition budget
+ *   node scripts/enemy-challenge.mjs --sweep    # BODIES_REF × exponent sensitivity
  *   node scripts/enemy-challenge.mjs --doc     # rewrite docs/ENEMY_CHALLENGE.md
  *   node scripts/enemy-challenge.mjs --json    # machine readable
  */
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const ENEMIES_PATH = "public/data/enemies.json";
 const WAVES_PATH = "public/data/waves.json";
 const GAMEPLAY_PATH = "public/data/gameplay.json";
 const DOC_PATH = "docs/ENEMY_CHALLENGE.md";
+const FIGHT_REPORT_PATH = "docs/sim-baselines/fights-nights-5-12.md";
+/** The waves table from before nights 5–12 were re-authored onto tier-2 rows. */
+const FACTORED_WAVES_REV = "b27a3d75";
+const SWEEP_REFS = [20, 25, 30, 35, 40];
+const SWEEP_EXPONENTS = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
 
 const round = (value, digits = 2) => Number(value.toFixed(digits));
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
@@ -272,23 +279,10 @@ function printClass(rows, klass) {
   );
 }
 
-function nightTable(rows, waves, eliteHpMul) {
+/** Per-night body count, challenge and mix, before the concentration term. */
+function nightTotals(rows, waves, eliteHpMul) {
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const lines = toMarkdown(
-    [
-      "night",
-      "bodies",
-      "challenge",
-      "conc",
-      "priced",
-      "/gold",
-      "ranged %",
-      "siege %",
-      "top contributor",
-      "reward",
-    ],
-    [],
-  );
+  const totals = new Map();
   for (const night of Object.keys(waves)
     .map(Number)
     .sort((a, b) => a - b)) {
@@ -316,23 +310,262 @@ function nightTable(rows, waves, eliteHpMul) {
       if (row.class === "ranged") ranged += value;
       if (row.behavior === "wallSiege") siege += value;
     }
-    const concentration = (BODIES_REF / bodies) ** CONCENTRATION_EXP;
-    const priced = total * concentration;
-    const top = [...perEnemy.entries()].sort((a, b) => b[1] - a[1])[0];
+    totals.set(night, {
+      bodies,
+      total,
+      ranged,
+      siege,
+      perEnemy,
+      reward: entry.rewardGold,
+    });
+  }
+  return totals;
+}
+
+function nightTable(rows, waves, eliteHpMul) {
+  const lines = toMarkdown(
+    [
+      "night",
+      "bodies",
+      "challenge",
+      "conc",
+      "priced",
+      "/gold",
+      "ranged %",
+      "siege %",
+      "top contributor",
+      "reward",
+    ],
+    [],
+  );
+  for (const [night, row] of nightTotals(rows, waves, eliteHpMul)) {
+    const concentration = (BODIES_REF / row.bodies) ** CONCENTRATION_EXP;
+    const priced = row.total * concentration;
+    const top = [...row.perEnemy.entries()].sort((a, b) => b[1] - a[1])[0];
     lines.push(
-      `| ${night} | ${bodies} | ${round(total, 0)} | ×${round(concentration, 2)} | ${round(
+      `| ${night} | ${row.bodies} | ${round(row.total, 0)} | ×${round(concentration, 2)} | ${round(
         priced,
         0,
-      )} | ${round(priced / entry.rewardGold, 2)} | ${round(
-        (100 * ranged) / total,
+      )} | ${round(priced / row.reward, 2)} | ${round(
+        (100 * row.ranged) / row.total,
         0,
-      )}% | ${round((100 * siege) / total, 0)}% | ${top[0]} ${round(
-        (100 * top[1]) / total,
+      )}% | ${round((100 * row.siege) / row.total, 0)}% | ${top[0]} ${round(
+        (100 * top[1]) / row.total,
         0,
-      )}% | ${entry.rewardGold} |`,
+      )}% | ${row.reward} |`,
     );
   }
   return lines;
+}
+
+/** A night's price at a candidate anchor and exponent. */
+function pricedNight(night, ref, exponent) {
+  return night.total * (ref / night.bodies) ** exponent;
+}
+
+/** Rank correlation: does the ladder track anything the fights measured? */
+function spearman(left, right) {
+  const ranks = (values) => {
+    const order = [...values]
+      .map((value, index) => [value, index])
+      .sort((a, b) => a[0] - b[0]);
+    const out = Array.from({ length: values.length }, () => 0);
+    for (const [rank, [, index]] of order.entries()) out[index] = rank + 1;
+    return out;
+  };
+  const mean = (values) =>
+    values.reduce((sum, value) => sum + value, 0) / values.length;
+  const a = ranks(left);
+  const b = ranks(right);
+  const ma = mean(a);
+  const mb = mean(b);
+  let covariance = 0;
+  let spreadA = 0;
+  let spreadB = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    covariance += (a[i] - ma) * (b[i] - mb);
+    spreadA += (a[i] - ma) ** 2;
+    spreadB += (b[i] - mb) ** 2;
+  }
+  return covariance / Math.sqrt(spreadA * spreadB);
+}
+
+/** Measured night win rates, read from the table the fight harness writes. */
+function measuredWins(path) {
+  let text;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    throw new Error(`no fight report at ${path}: run npm run sim:fights -- report`);
+  }
+  const wins = new Map();
+  for (const line of text.split("\n")) {
+    // | night | fights | predicted % | real % | residual |
+    const cells = /^\|\s*(\d+)\s*\|\s*\d+\s*\|\s*\d+%\s*\|\s*(\d+)%\s*\|/.exec(
+      line,
+    );
+    if (cells && !wins.has(Number(cells[1])))
+      wins.set(Number(cells[1]), Number(cells[2]));
+  }
+  if (wins.size === 0) throw new Error(`${path} has no per-night win table`);
+  return wins;
+}
+
+/**
+ * `BODIES_REF` × exponent over the ladder. The numbers quoted in
+ * `docs/ECONOMY_SIM.md` under "Sensitivity of the term" come from here.
+ */
+function sweep(rows, waves, eliteHpMul) {
+  const now = nightTotals(rows, waves, eliteHpMul);
+  const wins = measuredWins(FIGHT_REPORT_PATH);
+  const measured = [...wins.keys()].sort((a, b) => a - b);
+  const gold = (totals, ref, exponent) =>
+    [...totals.values()].map(
+      (night) => pricedNight(night, ref, exponent) / night.reward,
+    );
+  const rho = (totals, ref, exponent) =>
+    spearman(
+      measured.map((night) => pricedNight(totals.get(night), ref, exponent)),
+      measured.map((night) => wins.get(night)),
+    );
+  const spread = (values) => Math.max(...values) / Math.min(...values);
+  const cv = (values) => {
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+    return (
+      Math.sqrt(
+        values.reduce((sum, value) => sum + (value - mean) ** 2, 0) /
+          values.length,
+      ) / mean
+    );
+  };
+  const order = (ref, exponent) =>
+    measured
+      .map((night) => [night, pricedNight(now.get(night), ref, exponent)])
+      .sort((a, b) => a[1] - b[1])
+      .map(([night]) => night)
+      .join(" < ");
+  let factored = null;
+  try {
+    factored = nightTotals(
+      rows,
+      JSON.parse(
+        execFileSync(
+          "git",
+          ["show", `${FACTORED_WAVES_REV}:public/data/waves.json`],
+          { encoding: "utf8" },
+        ),
+      ),
+      eliteHpMul,
+    );
+  } catch {
+    console.log(
+      `(no factored baseline: ${FACTORED_WAVES_REV} is not in this clone)\n`,
+    );
+  }
+  const twins = (ref, exponent) =>
+    measured
+      .filter((night) => factored?.has(night))
+      .map(
+        (night) =>
+          pricedNight(now.get(night), ref, exponent) /
+          pricedNight(factored.get(night), ref, exponent),
+      );
+  const pct = (value) =>
+    `${value >= 1 ? "+" : ""}${round((value - 1) * 100, 0)}%`;
+  const range = (values) =>
+    values.length === 0
+      ? "—"
+      : `${pct(Math.min(...values))} to ${pct(Math.max(...values))}`;
+  const twinNights = measured.filter((night) => factored?.has(night));
+
+  console.log(
+    `Measured night wins (${FIGHT_REPORT_PATH}): ${measured
+      .map((night) => `${night}: ${wins.get(night)}%`)
+      .join(", ")}\n`,
+  );
+
+  console.log("## BODIES_REF is a scale\n");
+  console.log(
+    "The price order and the rank correlation are the same in every row; only the level moves.\n",
+  );
+  console.log("| REF | priced, night 5 | level | ρ(priced, win) | /gold 1–20 | spread |");
+  console.log("|---|---|---|---|---|---|");
+  for (const ref of SWEEP_REFS) {
+    const values = gold(now, ref, CONCENTRATION_EXP);
+    console.log(
+      `| ${ref} | ${round(pricedNight(now.get(measured[0]), ref, CONCENTRATION_EXP), 0)} | ×${round((ref / BODIES_REF) ** CONCENTRATION_EXP, 2)} | ${round(rho(now, ref, CONCENTRATION_EXP), 2)} | ${round(Math.min(...values), 2)}–${round(Math.max(...values), 2)} | ${round(spread(values), 2)} |`,
+    );
+  }
+
+  const geo = (values) =>
+    Math.exp(
+      values.reduce((sum, value) => sum + Math.log(value), 0) / values.length,
+    );
+  const anchorCount = geo(measured.map((night) => now.get(night).bodies));
+  const liveGold = geo(
+    measured.map(
+      (night) =>
+        pricedNight(now.get(night), BODIES_REF, CONCENTRATION_EXP) /
+        now.get(night).reward,
+    ),
+  );
+  const factoredGold = factored
+    ? geo(
+        twinNights.map(
+          (night) => factored.get(night).total / factored.get(night).reward,
+        ),
+      )
+    : null;
+  console.log(
+    `\nAnchor: the measured nights' body count has a geometric mean of ${round(
+      anchorCount,
+      2,
+    )}, and \`/gold\` a geometric mean of ${round(
+      liveGold,
+      2,
+    )} at the live constants against ${
+      factoredGold === null ? "—" : round(factoredGold, 2)
+    } for the factored sum.\n`,
+  );
+
+  console.log("\n## The exponent sets the level, not the order\n");
+  console.log("| exponent | twins 5–12 | ρ(priced, win) | priced order, 5–12 | /gold 1–20 | spread | cv |");
+  console.log("|---|---|---|---|---|---|---|");
+  for (const exponent of SWEEP_EXPONENTS) {
+    const values = gold(now, BODIES_REF, exponent);
+    console.log(
+      `| ${exponent} | ${range(twins(BODIES_REF, exponent))} | ${round(rho(now, BODIES_REF, exponent), 2)} | ${order(BODIES_REF, exponent)} | ${round(Math.min(...values), 2)}–${round(Math.max(...values), 2)} | ${round(spread(values), 2)} | ${round(cv(values), 2)} |`,
+    );
+  }
+
+  console.log(`\n### Twins at the current constants (${BODIES_REF}, ${CONCENTRATION_EXP})\n`);
+  if (twinNights.length === 0) {
+    console.log("_unavailable: the factored baseline is not in this clone_\n");
+  } else {
+    const live = new Map(
+      twinNights.map((night) => [
+        night,
+        pricedNight(now.get(night), BODIES_REF, CONCENTRATION_EXP) /
+          pricedNight(factored.get(night), BODIES_REF, CONCENTRATION_EXP),
+      ]),
+    );
+    console.log(`| night | ${twinNights.join(" | ")} |`);
+    console.log(`|---|${twinNights.map(() => "---").join("|")}|`);
+    console.log(
+      `| tiered ÷ factored | ${twinNights.map((night) => round(live.get(night), 3)).join(" | ")} |`,
+    );
+  }
+
+  console.log("\n## /gold spread, nights 1–20\n");
+  console.log("Rows are identical down each column: REF is a scale.\n");
+  console.log(`| REF \\ exp | ${SWEEP_EXPONENTS.join(" | ")} |`);
+  console.log(`|---|${SWEEP_EXPONENTS.map(() => "---").join("|")}|`);
+  for (const ref of SWEEP_REFS) {
+    const row = SWEEP_EXPONENTS.map((exponent) =>
+      round(spread(gold(now, ref, exponent)), 2),
+    );
+    console.log(`| ${ref} | ${row.join(" | ")} |`);
+  }
 }
 
 const METHOD = [
@@ -447,6 +680,8 @@ if (variantsAt !== -1) {
   priceVariants(path, process.argv.includes("--write"));
 } else if (process.argv.includes("--json")) {
   console.log(JSON.stringify({ rows, waves }, null, 2));
+} else if (process.argv.includes("--sweep")) {
+  sweep(rows, waves, eliteHpMul);
 } else if (process.argv.includes("--doc")) {
   const doc = [
     "# Enemy challenge",
