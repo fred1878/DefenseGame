@@ -1,4 +1,4 @@
-import { DAMAGE_FLAVORS } from "../../combat/rules/DamageSystem";
+import { DAMAGE_TYPES } from "../../combat/rules/damageTypes";
 import type { SpellDefinition, SpellMechanicType } from "../../content/spells";
 import type { ShadowformMechanics } from "../../config/shadowformMechanics";
 import { ConfigLoadError, requireFiniteNumber } from "./configValidation";
@@ -101,13 +101,24 @@ function spellPath(spellId: string, index: number): string {
   return `spells[${index}].${spellId}`;
 }
 
-const DAMAGE_FLAVOR_SET = new Set<string>(DAMAGE_FLAVORS);
+const DAMAGE_TYPE_SET = new Set<string>(DAMAGE_TYPES);
 
-function validateSpellDamageFlavor(def: SpellDefinition, path: string): void {
-  if (def.damageFlavor === undefined) return;
-  if (!DAMAGE_FLAVOR_SET.has(def.damageFlavor)) {
+/**
+ * A damaging spell must name its type (see `docs/DAMAGE.md` §4.1); only rows
+ * whose mechanic cannot deal damage may omit it. There is no default type.
+ */
+function validateSpellDamageType(def: SpellDefinition, path: string): void {
+  if (def.damageType === undefined) {
+    if (DAMAGING_MECHANICS.has(def.mechanicType)) {
+      throw new ConfigLoadError(
+        `${path}.damageType is required on a damaging spell`,
+      );
+    }
+    return;
+  }
+  if (!DAMAGE_TYPE_SET.has(def.damageType)) {
     throw new ConfigLoadError(
-      `${path}.damageFlavor must be one of ${DAMAGE_FLAVORS.join(", ")}`,
+      `${path}.damageType must be one of ${DAMAGE_TYPES.join(", ")}`,
     );
   }
 }
@@ -337,7 +348,7 @@ export function normalizeSpellCatalog(
     if (!row.mechanicType || typeof row.mechanicType !== "string") {
       throw new ConfigLoadError(`Missing string at ${path}.mechanicType`);
     }
-    validateSpellDamageFlavor(row, path);
+    validateSpellDamageType(row, path);
     return validateSpellKnockbackFields(row, path);
   });
 }

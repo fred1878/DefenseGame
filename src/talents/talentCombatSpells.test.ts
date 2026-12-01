@@ -12,9 +12,18 @@ import {
   talentSpellDamageMult,
   talentStunDurationMs,
 } from "../combat/rules/talentHooks";
+import {
+  applyDamage,
+  playerReflectHit,
+  playerSpellHit,
+  playerTalentHit,
+  type Damageable,
+} from "../combat/rules/DamageSystem";
+import { applyEffectivePlayerTuning, basePlayerTuning } from "../config/player";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 import {
   noteTalentMovement,
+  noteTalentShadowform,
   resetTalentCombat,
   setTalentAbilities,
   setTalentSceneHooks,
@@ -107,6 +116,31 @@ describe("stillness", () => {
   });
 });
 
+describe("deathless shadowform", () => {
+  const deathless = {
+    durationMs: 50000,
+    spellDamagePct: 20,
+    shadowDamagePct: 100,
+    boltPowerPct: 100,
+  };
+
+  it("applies its spell and shadow bonuses only while Shadowform is up", () => {
+    install({ deathlessShadowform: deathless });
+    noteTalentShadowform(false);
+    expect(talentSpellDamageMult({ damageType: "fire" })).toBe(1);
+    noteTalentShadowform(true);
+    expect(talentSpellDamageMult({ damageType: "fire" })).toBeCloseTo(1.2);
+    expect(talentSpellDamageMult({ damageType: "shadow" })).toBeCloseTo(2.4);
+    noteTalentShadowform(false);
+    expect(talentSpellDamageMult({ damageType: "shadow" })).toBe(1);
+  });
+
+  it("does nothing without the node", () => {
+    noteTalentShadowform(true);
+    expect(talentSpellDamageMult({ damageType: "shadow" })).toBe(1);
+  });
+});
+
 describe("combustion and crit hooks", () => {
   it("builds crit chance and damage on non-crits and resets on a crit", () => {
     install({ combustion: { critChancePct: 2, critDamagePct: 5 } });
@@ -115,7 +149,7 @@ describe("combustion and crit hooks", () => {
     noteTalentNonCrit();
     expect(talentCritChanceBonusPct("e1")).toBe(6);
     expect(talentCritDamageBonusPct()).toBe(15);
-    noteTalentCrit("e1", "melee");
+    noteTalentCrit("e1", "weapon");
     expect(talentCritChanceBonusPct("e1")).toBe(0);
     expect(talentCritDamageBonusPct()).toBe(0);
   });
@@ -144,7 +178,7 @@ describe("combustion and crit hooks", () => {
   it("drops a powder keg on any crit", () => {
     install({ powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 } });
     const calls = hooks();
-    noteTalentCrit("e1", "melee");
+    noteTalentCrit("e1", "weapon");
     noteTalentCrit("e2");
     expect(calls.keg).toEqual(["e1", "e2"]);
     expect(calls.burn).toEqual([]);
@@ -153,11 +187,19 @@ describe("combustion and crit hooks", () => {
   it("burns only on spell crits", () => {
     install({ spellCritBurn: { dps: 4 } });
     const calls = hooks();
-    for (const source of ["melee", "ranged", "proc", "thorns", undefined]) {
-      noteTalentCrit("e1", source);
+    for (const cause of [
+      "weapon",
+      "proc",
+      "talent",
+      "thorns",
+      "reflect",
+      "structure",
+      undefined,
+    ] as const) {
+      noteTalentCrit("e1", cause);
     }
     expect(calls.burn).toEqual([]);
-    noteTalentCrit("e2", "fireball");
+    noteTalentCrit("e2", "spell");
     expect(calls.burn).toEqual([["e2", 4]]);
     expect(calls.keg).toEqual([]);
   });
@@ -167,7 +209,33 @@ describe("combustion and crit hooks", () => {
       powderKeg: { damage: 30, fuseMs: 1500, radiusWu: 60 },
       spellCritBurn: { dps: 4 },
     });
-    expect(() => noteTalentCrit("e1", "fireball")).not.toThrow();
+    expect(() => noteTalentCrit("e1", "spell")).not.toThrow();
+  });
+
+  it("ignites on a spell crit only, never a talent or reflect crit", () => {
+    install({ spellCritBurn: { dps: 4 } });
+    const calls = hooks();
+    const enemy = (id: string): Damageable => ({
+      id,
+      hp: 100,
+      maxHp: 100,
+      alive: true,
+      team: "enemy",
+    });
+    // Every hit carries the same spell id; only the cause may ignite.
+    const opts = { sourceId: "frost_bolt" };
+    applyEffectivePlayerTuning({ ...basePlayerTuning(), critChancePct: 100 });
+    try {
+      applyDamage(enemy("spell"), playerSpellHit(10, "frost", "instant", opts));
+      applyDamage(
+        enemy("talent"),
+        playerTalentHit(10, "frost", "instant", opts),
+      );
+      applyDamage(enemy("reflect"), playerReflectHit(10, "frost", opts));
+    } finally {
+      applyEffectivePlayerTuning(basePlayerTuning());
+    }
+    expect(calls.burn).toEqual([["spell", 4]]);
   });
 });
 

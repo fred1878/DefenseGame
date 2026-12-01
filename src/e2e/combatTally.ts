@@ -1,6 +1,6 @@
 /**
  * E2E-only damage tally for the real-fight harness (`npm run sim:fights`):
- * damage dealt to enemies by damage flavor (physical = weapons, elements =
+ * damage dealt to enemies by damage type (`impact` = weapons, elements =
  * spells, procs and bombs), so fights can be compared with the sim's power
  * model term by term.
  */
@@ -68,12 +68,12 @@ function add(into: CombatTally, key: string, amount: number): void {
 }
 
 export function recordCombatDamage(
-  flavor: string | undefined,
+  damageType: string | undefined,
   amount: number,
   source?: string,
 ) {
   if (!(amount > 0)) return;
-  add(tally, flavor || "physical", amount);
+  add(tally, damageType || "impact", amount);
   add(bySource, source || "other", amount);
 }
 

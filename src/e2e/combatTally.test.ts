@@ -12,7 +12,7 @@ import {
 describe("combatTally", () => {
   beforeEach(() => resetCombatTally());
 
-  it("sums damage and hits by flavor, physical by default", () => {
+  it("sums damage and hits by type, impact by default", () => {
     recordCombatDamage("fire", 10);
     recordCombatDamage("fire", 5);
     recordCombatDamage(undefined, 3);
@@ -21,7 +21,7 @@ describe("combatTally", () => {
     const t = combatTally();
     expect(t).toEqual({
       fire: { damage: 15, hits: 2 },
-      physical: { damage: 3, hits: 1 },
+      impact: { damage: 3, hits: 1 },
     });
     t.fire!.damage = 0;
     expect(combatTally().fire!.damage).toBe(15);
@@ -56,7 +56,7 @@ describe("combatTally", () => {
   it("sums damage by source, other by default", () => {
     recordCombatDamage("fire", 10, "fire_bolt");
     recordCombatDamage("fire", 4, "fire_bolt");
-    recordCombatDamage("physical", 7, "melee");
+    recordCombatDamage("impact", 7, "melee");
     recordCombatDamage("frost", 2);
     expect(castTally().bySource).toEqual({
       fire_bolt: { damage: 14, hits: 2 },

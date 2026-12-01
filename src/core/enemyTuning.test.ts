@@ -157,7 +157,7 @@ describe("resolveEnemyCombat", () => {
 });
 
 describe("normalizeEnemyRow", () => {
-  it("requires hp, speed, damage, weight, and combat", () => {
+  it("requires hp, speed, damage type, weight, and combat", () => {
     expect(() =>
       normalizeEnemyRow("grunt", {
         behavior: "meleeChaser",
@@ -165,6 +165,7 @@ describe("normalizeEnemyRow", () => {
         hp: 10,
         speedWu: 50,
         damage: 5,
+        damageType: "impact",
         bodyRadiusWu: 28,
         weight: 100,
         challengeRating: 1,
@@ -184,6 +185,7 @@ describe("normalizeEnemyRow", () => {
       hp: 1,
       speedWu: 1,
       damage: 1,
+      damageType: "impact",
       bodyRadiusWu: 14,
       weight: 100,
       challengeRating: 4,
@@ -201,6 +203,7 @@ describe("normalizeEnemyRow", () => {
       hp: 10,
       speedWu: 50,
       damage: 5,
+      damageType: "impact",
       bodyRadiusWu: 28,
       weight: 100,
       challengeRating: 1,
@@ -213,6 +216,7 @@ describe("normalizeEnemyRow", () => {
       hp: 10,
       speedWu: 50,
       damage: 20,
+      damageType: "impact",
       bodyRadiusWu: 21,
       weight: 100,
       challengeRating: 6,
@@ -234,6 +238,7 @@ describe("normalizeEnemyRow", () => {
       hp: 10,
       speedWu: 50,
       damage: 5,
+      damageType: "impact",
       bodyRadiusWu: 28,
       weight: 100,
       challengeRating: 1,

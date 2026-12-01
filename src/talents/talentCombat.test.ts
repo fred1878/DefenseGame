@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { applyDamage, type Damageable } from "../combat/rules/DamageSystem";
+import {
+  applyDamage,
+  enemyHit,
+  type Damageable,
+} from "../combat/rules/DamageSystem";
 import { EnemySpellStatusMap } from "../combat/rules/enemySpellStatus";
 import {
   noteTalentDeathRefused,
@@ -7,7 +11,11 @@ import {
   talentFlatReductionMult,
   talentPlayerWarding,
   talentRefuseLethal,
-  talentSlowAoeRadiusMult,
+  talentAoeRadiusMult,
+  talentDamageDealtMult,
+  talentFlatReductionBonus,
+  talentIncomingDamageMult,
+  talentMeleeHitMult,
   talentSlowStrengthMult,
   talentSpellEcho,
   talentStunDurationMs,
@@ -20,8 +28,11 @@ import {
   movingSpeedMult,
   noteMeleeHit,
   notePlayerHit,
+  noteTalentCastPhase,
   noteTalentKill,
+  noteTalentPlayerHitTaken,
   noteTalentMovement,
+  adaptiveArmourBonus,
   resetTalentCombat,
   setTalentAbilities,
   setTalentPlayer,
@@ -242,6 +253,134 @@ describe("refused death", () => {
   });
 });
 
+describe("survivor kit", () => {
+  it("ramps flat reduction while planted and decays it when moving", () => {
+    install({ holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 3 } });
+    noteTalentMovement(0, false);
+    noteTalentMovement(1500, false);
+    expect(talentFlatReductionBonus()).toBe(3);
+    noteTalentMovement(1750, true);
+    expect(talentFlatReductionBonus()).toBe(2);
+    noteTalentMovement(2250, true);
+    expect(talentFlatReductionBonus()).toBe(0);
+  });
+
+  it("scales Unbowed's reduction as health falls", () => {
+    install({ lowHpReduction: { maxBonus: 3, fromHpPct: 50 } });
+    const player = makePlayer(25, 100);
+    setTalentPlayer(player);
+    expect(talentFlatReductionBonus()).toBeCloseTo(1.5);
+    player.hp = 80;
+    expect(talentFlatReductionBonus()).toBe(0);
+  });
+
+  it("banks Grit stacks from hits taken", () => {
+    install({
+      gritStacks: { perStack: 0.5, maxStacks: 3, windowMs: 2000, holdMs: 4000 },
+    });
+    noteTalentMovement(1000, false);
+    noteTalentPlayerHitTaken();
+    noteTalentPlayerHitTaken();
+    expect(talentFlatReductionBonus()).toBe(1);
+    noteTalentMovement(6000, false);
+    expect(talentFlatReductionBonus()).toBe(0);
+  });
+
+  it("gives Last Stand damage and reduction while cornered", () => {
+    install({ cornered: { hpPct: 35, damagePct: 10, flatReduction: 1 } });
+    const player = makePlayer(30, 100);
+    setTalentPlayer(player);
+    expect(talentDamageDealtMult("e1")).toBeCloseTo(1.1);
+    expect(talentFlatReductionBonus()).toBe(1);
+    player.hp = 90;
+    expect(talentDamageDealtMult("e1")).toBe(1);
+    expect(talentFlatReductionBonus()).toBe(0);
+  });
+
+  it("softens melee only while Hold the Line is at its cap", () => {
+    install({
+      plantedGuard: { meleeMult: 0.85 },
+      holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 1 },
+    });
+    noteTalentMovement(0, false);
+    expect(talentMeleeHitMult()).toBe(1);
+    noteTalentMovement(600, false);
+    expect(talentMeleeHitMult()).toBe(0.85);
+  });
+
+  it("makes Cheat Death the shared refusal guard", () => {
+    install({ refuseDeath: { hpFloor: 1, wardMs: 1000 } });
+    expect(talentRefuseLethal()).toBe(1);
+    expect(talentRefuseLethal()).toBeNull();
+  });
+});
+
+describe("adaptive armor", () => {
+  it("banks a stack per hit, caps at three, and refreshes on each hit", () => {
+    install({ armourStacks: { armourPerRank: 3, maxStacks: 3, ms: 5000 } });
+    noteTalentMovement(1000, false);
+    noteTalentPlayerHitTaken();
+    expect(adaptiveArmourBonus()).toBe(3);
+    noteTalentPlayerHitTaken();
+    noteTalentPlayerHitTaken();
+    noteTalentPlayerHitTaken();
+    expect(adaptiveArmourBonus()).toBe(9);
+    // A hit at 5.5 s refreshes the window that would have ended at 6 s.
+    noteTalentMovement(5500, false);
+    noteTalentPlayerHitTaken();
+    noteTalentMovement(9000, false);
+    expect(adaptiveArmourBonus()).toBe(9);
+    noteTalentMovement(10500, false);
+    expect(adaptiveArmourBonus()).toBe(0);
+  });
+});
+
+describe("casting guards", () => {
+  it("halves damage while channelling a spell, not during the windup", () => {
+    install({ channelGuard: { damageTakenMult: 0.5 } });
+    noteTalentCastPhase("windup");
+    expect(talentIncomingDamageMult()).toBe(1);
+    noteTalentCastPhase("channeling");
+    expect(talentIncomingDamageMult()).toBe(0.5);
+    noteTalentCastPhase(null);
+    expect(talentIncomingDamageMult()).toBe(1);
+  });
+
+  it("cuts damage only during the cast windup for Due Time", () => {
+    install({ castGuard: { pct: 30 } });
+    noteTalentCastPhase("windup");
+    expect(talentIncomingDamageMult()).toBeCloseTo(0.7);
+    // The channel is Still Hour's half of the tree, not Due Time's.
+    noteTalentCastPhase("channeling");
+    expect(talentIncomingDamageMult()).toBe(1);
+    noteTalentCastPhase(null);
+    expect(talentIncomingDamageMult()).toBe(1);
+  });
+
+  it("applies one guard per phase when both are learned", () => {
+    install({ channelGuard: { damageTakenMult: 0.5 }, castGuard: { pct: 20 } });
+    noteTalentCastPhase("channeling");
+    expect(talentIncomingDamageMult()).toBe(0.5);
+    noteTalentCastPhase("windup");
+    expect(talentIncomingDamageMult()).toBeCloseTo(0.8);
+  });
+
+  it("lets Rewind supersede Second Chance's guard", () => {
+    install({
+      rewind: { windowMs: 3000, wardMs: 1000 },
+      refuseDeath: { hpFloor: 1, wardMs: 1500 },
+    });
+    setTalentPlayer(makePlayer(10, 100));
+    expect(talentRefuseLethal()).toBe(1);
+    noteTalentDeathRefused();
+    noteTalentMovement(900, false);
+    expect(talentPlayerWarding()).toBe(true);
+    // Second Chance's longer 1.5 s ward would still be up here.
+    noteTalentMovement(1200, false);
+    expect(talentPlayerWarding()).toBe(false);
+  });
+});
+
 describe("still field", () => {
   it("doubles flat reduction once the player has stood still long enough", () => {
     install({ stillField: { stillMs: 600, multiplier: 2 } });
@@ -310,14 +449,20 @@ describe("de-sync and stolen frame", () => {
       reflectHit: (id, amount, stunMs) => reflected.push([id, amount, stunMs]),
     });
     const player = makePlayer(50, 50);
-    applyDamage(player, 12, "physical", undefined, "e1");
+    applyDamage(
+      player,
+      enemyHit(12, "impact", "weapon", "melee", { attackerId: "e1" }),
+    );
     expect(player.hp).toBe(50);
     expect(reflected).toEqual([["e1", 12, 2000]]);
   });
 
   it("takes the hit normally without the talent", () => {
     const player = makePlayer(50, 50);
-    applyDamage(player, 12, "physical", undefined, "e1");
+    applyDamage(
+      player,
+      enemyHit(12, "impact", "weapon", "melee", { attackerId: "e1" }),
+    );
     expect(player.hp).toBe(38);
   });
 });
@@ -328,10 +473,10 @@ describe("time well and winds of change", () => {
     expect(talentStunDurationMs(500)).toBe(1000);
   });
 
-  it("strengthens slow and widens slowing areas", () => {
+  it("strengthens slow and widens every area", () => {
     install({ slowStrength: { pct: 9, aoeRadiusPct: 30 } });
     expect(talentSlowStrengthMult()).toBeCloseTo(1.09);
-    expect(talentSlowAoeRadiusMult()).toBeCloseTo(1.3);
+    expect(talentAoeRadiusMult()).toBeCloseTo(1.3);
     const status = new EnemySpellStatusMap();
     status.applySlow("e1", 0.2, 500);
     expect(status.moveSpeedMultiplier("e1")).toBeCloseTo(1 - 0.218);

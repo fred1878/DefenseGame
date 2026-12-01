@@ -2,10 +2,7 @@ import { tuning } from "../../tuning/gameTuning";
 import { playerTuning } from "../../config/player";
 import Phaser from "phaser";
 import type { Damageable } from "../../combat/rules/DamageSystem";
-import {
-  applyKitDamage,
-  MELEE_HIT_FLAVOR,
-} from "../../combat/rules/DamageSystem";
+import { applyKitDamage } from "../../combat/rules/DamageSystem";
 import { applySpellBlastAt } from "../../combat/rules/SpellEffects";
 import { applySpellOnHitEffects } from "../../combat/rules/spellOnHitEffects";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
@@ -18,6 +15,7 @@ import {
   updateEnemyProjectile,
   updateSpellProjectile,
   type EnemyProjectile,
+  type EnemyProjectileBody,
   type PlayerProjectile,
 } from "../../entities/Projectile";
 import type { EnemyInstance } from "../../entities/Enemy";
@@ -73,6 +71,7 @@ export type DefenseProjectileTickHost = {
   ) => void;
   endlessInfiniteHp?: boolean;
   findEnemyInstance?: (id: string) => EnemyInstance | undefined;
+  allyBodies?: () => EnemyProjectileBody[];
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void;
 };
 
@@ -184,7 +183,7 @@ function applyProjectileHit(
     host.enemySpellStatus,
     enemyId,
     def.onHit,
-    def.damageFlavor ?? "fire",
+    def.damageType ?? "fire",
     def.id,
   );
 }
@@ -254,9 +253,8 @@ function stepEnemyProjectile(
   if (p.pvfxFlightFx) {
     syncPvfxProjectileFx(p);
   }
-  const alive = updateEnemyProjectile(
-    p,
-    ctx.delta,
+  // The player's hurtbox plus any risen ally: a shot can catch either.
+  const shotBodies: readonly EnemyProjectileBody[] = [
     {
       x: ctx.px,
       y: ctx.py,
@@ -264,6 +262,12 @@ function stepEnemyProjectile(
       damageable: host.player.damageable,
       sprite: host.player.sprite,
     },
+    ...(host.allyBodies?.() ?? []),
+  ];
+  const alive = updateEnemyProjectile(
+    p,
+    ctx.delta,
+    shotBodies,
     host.wu(playerTuning().rangedKnockbackWu) *
       tuning("gameplay").combat.enemyProjectileKnockbackMul,
     playerIncomingDamageMult(),
@@ -302,7 +306,7 @@ function resolveEnemyDetonation(
     applyKitDamage(
       host.player.damageable,
       det.damage * scale * playerIncomingDamageMult(),
-      det.flavor ?? MELEE_HIT_FLAVOR,
+      det.damageType,
       det.attackerCrit,
     );
     host.onPlayerHit?.();

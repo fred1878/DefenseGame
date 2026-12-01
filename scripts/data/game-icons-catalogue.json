@@ -1,0 +1,5180 @@
+{
+  "source": "https://game-icons.net",
+  "licence": "CC BY 3.0",
+  "licenceUrl": "https://creativecommons.org/licenses/by/3.0/",
+  "note": "Search catalogue of game-icons.net silhouettes, harvested from the site tag pages. Each entry is a white-on-transparent 1x1 PNG at https://game-icons.net/icons/ffffff/transparent/1x1/<author>/<slug>.png; the site answers 403 to non-browser user agents. Pick a slug, then run: node scripts/assets/build-talent-icons.mjs --add <slug>",
+  "icons": [
+    {
+      "slug": "3d-glasses",
+      "author": "delapouite"
+    },
+    {
+      "slug": "3d-hammer",
+      "author": "delapouite"
+    },
+    {
+      "slug": "abdominal-armor",
+      "author": "delapouite"
+    },
+    {
+      "slug": "achilles-heel",
+      "author": "delapouite"
+    },
+    {
+      "slug": "acid-shield",
+      "author": "seregacthtuf"
+    },
+    {
+      "slug": "acorn",
+      "author": "lorc"
+    },
+    {
+      "slug": "aerodynamic-harpoon",
+      "author": "lorc"
+    },
+    {
+      "slug": "agave",
+      "author": "delapouite"
+    },
+    {
+      "slug": "air-force",
+      "author": "skoll"
+    },
+    {
+      "slug": "air-zigzag",
+      "author": "lorc"
+    },
+    {
+      "slug": "alarm-clock",
+      "author": "delapouite"
+    },
+    {
+      "slug": "algae",
+      "author": "delapouite"
+    },
+    {
+      "slug": "alien-fire",
+      "author": "lorc"
+    },
+    {
+      "slug": "alien-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "all-for-one",
+      "author": "lorc"
+    },
+    {
+      "slug": "all-seeing-eye",
+      "author": "delapouite"
+    },
+    {
+      "slug": "american-football-player",
+      "author": "delapouite"
+    },
+    {
+      "slug": "american-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "amputation",
+      "author": "skoll"
+    },
+    {
+      "slug": "ancient-sword",
+      "author": "delapouite"
+    },
+    {
+      "slug": "angry-eyes",
+      "author": "delapouite"
+    },
+    {
+      "slug": "animal-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "annexation",
+      "author": "cathelineau"
+    },
+    {
+      "slug": "antarctica",
+      "author": "delapouite"
+    },
+    {
+      "slug": "anticlockwise-rotation",
+      "author": "delapouite"
+    },
+    {
+      "slug": "anvil-impact",
+      "author": "lorc"
+    },
+    {
+      "slug": "archaeopteryx-fossil",
+      "author": "caro-asercion"
+    },
+    {
+      "slug": "archer",
+      "author": "delapouite"
+    },
+    {
+      "slug": "archery-target",
+      "author": "lorc"
+    },
+    {
+      "slug": "arcing-bolt",
+      "author": "lorc"
+    },
+    {
+      "slug": "arm-bandage",
+      "author": "delapouite"
+    },
+    {
+      "slug": "arm-sling",
+      "author": "delapouite"
+    },
+    {
+      "slug": "armadillo",
+      "author": "delapouite"
+    },
+    {
+      "slug": "armor-blueprint",
+      "author": "seregacthtuf"
+    },
+    {
+      "slug": "armor-cuisses",
+      "author": "delapouite"
+    },
+    {
+      "slug": "armor-downgrade",
+      "author": "delapouite"
+    },
+    {
+      "slug": "armor-punch",
+      "author": "delapouite"
+    },
+    {
+      "slug": "armor-upgrade",
+      "author": "delapouite"
+    },
+    {
+      "slug": "armor-vest",
+      "author": "lorc"
+    },
+    {
+      "slug": "armored-pants",
+      "author": "irongamer"
+    },
+    {
+      "slug": "armoured-shell",
+      "author": "lorc"
+    },
+    {
+      "slug": "arrow-cluster",
+      "author": "lorc"
+    },
+    {
+      "slug": "arrow-cursor",
+      "author": "delapouite"
+    },
+    {
+      "slug": "arrow-dunk",
+      "author": "lorc"
+    },
+    {
+      "slug": "arrow-flights",
+      "author": "lorc"
+    },
+    {
+      "slug": "arrow-scope",
+      "author": "lorc"
+    },
+    {
+      "slug": "arrow-wings",
+      "author": "delapouite"
+    },
+    {
+      "slug": "arrowed",
+      "author": "lorc"
+    },
+    {
+      "slug": "arrowhead",
+      "author": "lorc"
+    },
+    {
+      "slug": "arrows-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "arson",
+      "author": "lorc"
+    },
+    {
+      "slug": "artillery-shell",
+      "author": "quoting"
+    },
+    {
+      "slug": "assassin-pocket",
+      "author": "lorc"
+    },
+    {
+      "slug": "astrolabe",
+      "author": "caro-asercion"
+    },
+    {
+      "slug": "astronaut-helmet",
+      "author": "delapouite"
+    },
+    {
+      "slug": "attached-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "aubergine",
+      "author": "lorc"
+    },
+    {
+      "slug": "avoidance",
+      "author": "delapouite"
+    },
+    {
+      "slug": "axe-in-log",
+      "author": "delapouite"
+    },
+    {
+      "slug": "axe-in-stump",
+      "author": "lorc"
+    },
+    {
+      "slug": "axe-swing",
+      "author": "lorc"
+    },
+    {
+      "slug": "axe-sword",
+      "author": "delapouite"
+    },
+    {
+      "slug": "back-forth",
+      "author": "lorc"
+    },
+    {
+      "slug": "backbone-shell",
+      "author": "lorc"
+    },
+    {
+      "slug": "backward-time",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bad-breath",
+      "author": "delapouite"
+    },
+    {
+      "slug": "ball-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "ballerina-shoes",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bamboo",
+      "author": "delapouite"
+    },
+    {
+      "slug": "banana-peel",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bandage-roll",
+      "author": "lorc"
+    },
+    {
+      "slug": "bandaged",
+      "author": "lorc"
+    },
+    {
+      "slug": "barbed-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "barbed-spear",
+      "author": "lorc"
+    },
+    {
+      "slug": "barbute",
+      "author": "lorc"
+    },
+    {
+      "slug": "barefoot",
+      "author": "lorc"
+    },
+    {
+      "slug": "baseball-glove",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bat-blade",
+      "author": "lorc"
+    },
+    {
+      "slug": "bat-leth",
+      "author": "delapouite"
+    },
+    {
+      "slug": "battered-axe",
+      "author": "lorc"
+    },
+    {
+      "slug": "batteries",
+      "author": "lorc"
+    },
+    {
+      "slug": "battery-pack",
+      "author": "sbed"
+    },
+    {
+      "slug": "battery-pack-alt",
+      "author": "sbed"
+    },
+    {
+      "slug": "battle-axe",
+      "author": "lorc"
+    },
+    {
+      "slug": "battle-gear",
+      "author": "lorc"
+    },
+    {
+      "slug": "bayonet",
+      "author": "skoll"
+    },
+    {
+      "slug": "beanstalk",
+      "author": "lorc"
+    },
+    {
+      "slug": "beast-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "beech",
+      "author": "lorc"
+    },
+    {
+      "slug": "behold",
+      "author": "lorc"
+    },
+    {
+      "slug": "bell-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "bellows",
+      "author": "delapouite"
+    },
+    {
+      "slug": "belt-armor",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bestial-fangs",
+      "author": "lorc"
+    },
+    {
+      "slug": "beveled-star",
+      "author": "lorc"
+    },
+    {
+      "slug": "binoculars",
+      "author": "delapouite"
+    },
+    {
+      "slug": "biohazard",
+      "author": "lorc"
+    },
+    {
+      "slug": "black-hand-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "black-knight-helm",
+      "author": "delapouite"
+    },
+    {
+      "slug": "blacksmith",
+      "author": "delapouite"
+    },
+    {
+      "slug": "blade-bite",
+      "author": "lorc"
+    },
+    {
+      "slug": "blade-drag",
+      "author": "lorc"
+    },
+    {
+      "slug": "blade-fall",
+      "author": "lorc"
+    },
+    {
+      "slug": "blast",
+      "author": "sbed"
+    },
+    {
+      "slug": "blaster",
+      "author": "sbed"
+    },
+    {
+      "slug": "bleeding-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "bleeding-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "bleeding-wound",
+      "author": "lorc"
+    },
+    {
+      "slug": "blindfold",
+      "author": "delapouite"
+    },
+    {
+      "slug": "blood",
+      "author": "skoll"
+    },
+    {
+      "slug": "bloody-stash",
+      "author": "lorc"
+    },
+    {
+      "slug": "bloody-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "boar-tusks",
+      "author": "lorc"
+    },
+    {
+      "slug": "body-height",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bolt-bomb",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bolt-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "bolt-saw",
+      "author": "lorc"
+    },
+    {
+      "slug": "bolt-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "bolt-spell-cast",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bombing-run",
+      "author": "lorc"
+    },
+    {
+      "slug": "bone-gnawer",
+      "author": "lorc"
+    },
+    {
+      "slug": "bone-knife",
+      "author": "lorc"
+    },
+    {
+      "slug": "bone-mace",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bonsai-tree",
+      "author": "delapouite"
+    },
+    {
+      "slug": "book-storm",
+      "author": "lorc"
+    },
+    {
+      "slug": "boot-kick",
+      "author": "lorc"
+    },
+    {
+      "slug": "boot-prints",
+      "author": "lorc"
+    },
+    {
+      "slug": "boot-stomp",
+      "author": "lorc"
+    },
+    {
+      "slug": "boots",
+      "author": "lorc"
+    },
+    {
+      "slug": "bordered-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "bottled-bolt",
+      "author": "lorc"
+    },
+    {
+      "slug": "bottom-right-3d-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "bouncing-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "bow-arrow",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bowie-knife",
+      "author": "skoll"
+    },
+    {
+      "slug": "bowling-propulsion",
+      "author": "lorc"
+    },
+    {
+      "slug": "bowman",
+      "author": "lorc"
+    },
+    {
+      "slug": "box-cutter",
+      "author": "delapouite"
+    },
+    {
+      "slug": "box-unpacking",
+      "author": "delapouite"
+    },
+    {
+      "slug": "boxing-glove",
+      "author": "lorc"
+    },
+    {
+      "slug": "boxing-glove-surprise",
+      "author": "lorc"
+    },
+    {
+      "slug": "bracer",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bracers",
+      "author": "skoll"
+    },
+    {
+      "slug": "brain",
+      "author": "lorc"
+    },
+    {
+      "slug": "brain-dump",
+      "author": "delapouite"
+    },
+    {
+      "slug": "brain-freeze",
+      "author": "lorc"
+    },
+    {
+      "slug": "brainstorm",
+      "author": "lorc"
+    },
+    {
+      "slug": "branch-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "brasero",
+      "author": "delapouite"
+    },
+    {
+      "slug": "brass-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "brass-knuckles",
+      "author": "delapouite"
+    },
+    {
+      "slug": "breastplate",
+      "author": "lorc"
+    },
+    {
+      "slug": "bright-explosion",
+      "author": "lorc"
+    },
+    {
+      "slug": "broad-dagger",
+      "author": "lorc"
+    },
+    {
+      "slug": "broadhead-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "broadsword",
+      "author": "lorc"
+    },
+    {
+      "slug": "broken-arrow",
+      "author": "catsu"
+    },
+    {
+      "slug": "broken-axe",
+      "author": "delapouite"
+    },
+    {
+      "slug": "broken-bone",
+      "author": "lorc"
+    },
+    {
+      "slug": "broken-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "broken-heart-zone",
+      "author": "lorc"
+    },
+    {
+      "slug": "broken-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "broken-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "bubble-field",
+      "author": "lorc"
+    },
+    {
+      "slug": "bubbling-beam",
+      "author": "lorc"
+    },
+    {
+      "slug": "bud",
+      "author": "lorc"
+    },
+    {
+      "slug": "bulb",
+      "author": "lorc"
+    },
+    {
+      "slug": "bullet-impacts",
+      "author": "delapouite"
+    },
+    {
+      "slug": "bullseye",
+      "author": "skoll"
+    },
+    {
+      "slug": "bundle-grenade",
+      "author": "skoll"
+    },
+    {
+      "slug": "bunker-assault",
+      "author": "quoting"
+    },
+    {
+      "slug": "bunny-slippers",
+      "author": "caro-asercion"
+    },
+    {
+      "slug": "burn",
+      "author": "sbed"
+    },
+    {
+      "slug": "burning-blobs",
+      "author": "lorc"
+    },
+    {
+      "slug": "burning-book",
+      "author": "lorc"
+    },
+    {
+      "slug": "burning-dot",
+      "author": "lorc"
+    },
+    {
+      "slug": "burning-embers",
+      "author": "lorc"
+    },
+    {
+      "slug": "burning-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "burning-forest",
+      "author": "delapouite"
+    },
+    {
+      "slug": "burning-meteor",
+      "author": "lorc"
+    },
+    {
+      "slug": "burning-passion",
+      "author": "lorc"
+    },
+    {
+      "slug": "burning-round-shot",
+      "author": "lorc"
+    },
+    {
+      "slug": "burning-skull",
+      "author": "skoll"
+    },
+    {
+      "slug": "burning-tree",
+      "author": "lorc"
+    },
+    {
+      "slug": "butterfly-flower",
+      "author": "delapouite"
+    },
+    {
+      "slug": "butterfly-knife",
+      "author": "skoll"
+    },
+    {
+      "slug": "button-finger",
+      "author": "delapouite"
+    },
+    {
+      "slug": "buy-card",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cactus",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cactus-pot",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cactus-tap",
+      "author": "delapouite"
+    },
+    {
+      "slug": "calavera",
+      "author": "delapouite"
+    },
+    {
+      "slug": "caldera",
+      "author": "lorc"
+    },
+    {
+      "slug": "calendar",
+      "author": "delapouite"
+    },
+    {
+      "slug": "camargue-cross",
+      "author": "delapouite"
+    },
+    {
+      "slug": "camp-cooking-pot",
+      "author": "delapouite"
+    },
+    {
+      "slug": "campfire",
+      "author": "lorc"
+    },
+    {
+      "slug": "candle-flame",
+      "author": "lorc"
+    },
+    {
+      "slug": "candle-holder",
+      "author": "lorc"
+    },
+    {
+      "slug": "candle-light",
+      "author": "lorc"
+    },
+    {
+      "slug": "candle-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "candlebright",
+      "author": "lorc"
+    },
+    {
+      "slug": "candles",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cantua",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cape-armor",
+      "author": "delapouite"
+    },
+    {
+      "slug": "card-discard",
+      "author": "faithtoken"
+    },
+    {
+      "slug": "card-draw",
+      "author": "faithtoken"
+    },
+    {
+      "slug": "card-exchange",
+      "author": "delapouite"
+    },
+    {
+      "slug": "card-pickup",
+      "author": "quoting"
+    },
+    {
+      "slug": "card-play",
+      "author": "quoting"
+    },
+    {
+      "slug": "carnivorous-plant",
+      "author": "delapouite"
+    },
+    {
+      "slug": "carpet-bombing",
+      "author": "skoll"
+    },
+    {
+      "slug": "carrion",
+      "author": "lorc"
+    },
+    {
+      "slug": "carrot",
+      "author": "delapouite"
+    },
+    {
+      "slug": "catch",
+      "author": "darkzaitzev"
+    },
+    {
+      "slug": "celebration-fire",
+      "author": "lorc"
+    },
+    {
+      "slug": "centaur-heart",
+      "author": "delapouite"
+    },
+    {
+      "slug": "chain-lightning",
+      "author": "willdabeast"
+    },
+    {
+      "slug": "chain-mail",
+      "author": "willdabeast"
+    },
+    {
+      "slug": "chained-arrow-heads",
+      "author": "lorc"
+    },
+    {
+      "slug": "chained-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "chainsaw",
+      "author": "delapouite"
+    },
+    {
+      "slug": "chakram",
+      "author": "delapouite"
+    },
+    {
+      "slug": "chalk-outline-murder",
+      "author": "delapouite"
+    },
+    {
+      "slug": "charged-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "charm",
+      "author": "lorc"
+    },
+    {
+      "slug": "chart",
+      "author": "delapouite"
+    },
+    {
+      "slug": "checked-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "cheerful",
+      "author": "lorc"
+    },
+    {
+      "slug": "chelsea-boot",
+      "author": "delapouite"
+    },
+    {
+      "slug": "chemical-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "cherish",
+      "author": "delapouite"
+    },
+    {
+      "slug": "chest-armor",
+      "author": "delapouite"
+    },
+    {
+      "slug": "chestnut-leaf",
+      "author": "delapouite"
+    },
+    {
+      "slug": "chewed-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "chewed-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "chopped-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "cigar",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cigarette",
+      "author": "delapouite"
+    },
+    {
+      "slug": "circle-sparks",
+      "author": "lorc"
+    },
+    {
+      "slug": "circular-sawblade",
+      "author": "lorc"
+    },
+    {
+      "slug": "claw-hammer",
+      "author": "lorc"
+    },
+    {
+      "slug": "claymore-explosive",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cleaver",
+      "author": "delapouite"
+    },
+    {
+      "slug": "click",
+      "author": "skoll"
+    },
+    {
+      "slug": "cloak-dagger",
+      "author": "lorc"
+    },
+    {
+      "slug": "clock-tower",
+      "author": "caro-asercion"
+    },
+    {
+      "slug": "clockwise-rotation",
+      "author": "delapouite"
+    },
+    {
+      "slug": "clockwork",
+      "author": "lorc"
+    },
+    {
+      "slug": "closed-barbute",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cloud-download",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cloud-upload",
+      "author": "delapouite"
+    },
+    {
+      "slug": "clout",
+      "author": "lorc"
+    },
+    {
+      "slug": "clover",
+      "author": "lorc"
+    },
+    {
+      "slug": "cluster-bomb",
+      "author": "lorc"
+    },
+    {
+      "slug": "coffee-beans",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cogsplosion",
+      "author": "lorc"
+    },
+    {
+      "slug": "coiled-nail",
+      "author": "delapouite"
+    },
+    {
+      "slug": "coinflip",
+      "author": "caro-asercion"
+    },
+    {
+      "slug": "cold-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "comet-spark",
+      "author": "lorc"
+    },
+    {
+      "slug": "companion-cube",
+      "author": "delapouite"
+    },
+    {
+      "slug": "condylura-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "contract",
+      "author": "delapouite"
+    },
+    {
+      "slug": "convergence-target",
+      "author": "delapouite"
+    },
+    {
+      "slug": "converse-shoe",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cooking-glove",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cooler",
+      "author": "delapouite"
+    },
+    {
+      "slug": "coral",
+      "author": "delapouite"
+    },
+    {
+      "slug": "corn",
+      "author": "delapouite"
+    },
+    {
+      "slug": "corner-explosion",
+      "author": "lorc"
+    },
+    {
+      "slug": "cotton-flower",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cowboy-boot",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cracked-alien-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "cracked-ball-dunk",
+      "author": "lorc"
+    },
+    {
+      "slug": "cracked-saber",
+      "author": "lorc"
+    },
+    {
+      "slug": "cracked-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "crenulated-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "crescent-blade",
+      "author": "skoll"
+    },
+    {
+      "slug": "crested-helmet",
+      "author": "lorc"
+    },
+    {
+      "slug": "croc-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "croissants-pupil",
+      "author": "lorc"
+    },
+    {
+      "slug": "cross-mark",
+      "author": "lorc"
+    },
+    {
+      "slug": "cross-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "crossbow",
+      "author": "carl-olsen"
+    },
+    {
+      "slug": "crossed-axes",
+      "author": "lorc"
+    },
+    {
+      "slug": "crossed-bones",
+      "author": "lorc"
+    },
+    {
+      "slug": "crossed-sabres",
+      "author": "lorc"
+    },
+    {
+      "slug": "crossed-swords",
+      "author": "lorc"
+    },
+    {
+      "slug": "crosshair",
+      "author": "delapouite"
+    },
+    {
+      "slug": "crosshair-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "crowbar",
+      "author": "delapouite"
+    },
+    {
+      "slug": "crown-of-thorns",
+      "author": "lorc"
+    },
+    {
+      "slug": "crowned-explosion",
+      "author": "lorc"
+    },
+    {
+      "slug": "crowned-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "crowned-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "crystal-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "cubes",
+      "author": "lorc"
+    },
+    {
+      "slug": "cuckoo-clock",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cupidon-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "curled-leaf",
+      "author": "lorc"
+    },
+    {
+      "slug": "curling-stone",
+      "author": "delapouite"
+    },
+    {
+      "slug": "curling-vines",
+      "author": "lorc"
+    },
+    {
+      "slug": "curvy-knife",
+      "author": "lorc"
+    },
+    {
+      "slug": "cut-palm",
+      "author": "lorc"
+    },
+    {
+      "slug": "cyber-eye",
+      "author": "delapouite"
+    },
+    {
+      "slug": "cycle",
+      "author": "lorc"
+    },
+    {
+      "slug": "cyclops",
+      "author": "lorc"
+    },
+    {
+      "slug": "d10",
+      "author": "skoll"
+    },
+    {
+      "slug": "d12",
+      "author": "skoll"
+    },
+    {
+      "slug": "d4",
+      "author": "skoll"
+    },
+    {
+      "slug": "daemon-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "dagger-rose",
+      "author": "delapouite"
+    },
+    {
+      "slug": "daggers",
+      "author": "lorc"
+    },
+    {
+      "slug": "daisy",
+      "author": "lorc"
+    },
+    {
+      "slug": "dandelion-flower",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dark-squad",
+      "author": "lorc"
+    },
+    {
+      "slug": "dart",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dead-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "dead-head",
+      "author": "delapouite"
+    },
+    {
+      "slug": "deadly-strike",
+      "author": "lorc"
+    },
+    {
+      "slug": "death-juice",
+      "author": "darkzaitzev"
+    },
+    {
+      "slug": "death-note",
+      "author": "lorc"
+    },
+    {
+      "slug": "death-skull",
+      "author": "sbed"
+    },
+    {
+      "slug": "death-zone",
+      "author": "lorc"
+    },
+    {
+      "slug": "deathcab",
+      "author": "lorc"
+    },
+    {
+      "slug": "defibrilate",
+      "author": "lorc"
+    },
+    {
+      "slug": "demolish",
+      "author": "lorc"
+    },
+    {
+      "slug": "dervish-swords",
+      "author": "lorc"
+    },
+    {
+      "slug": "desert",
+      "author": "delapouite"
+    },
+    {
+      "slug": "desert-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "detonator",
+      "author": "delapouite"
+    },
+    {
+      "slug": "detour",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dew",
+      "author": "lorc"
+    },
+    {
+      "slug": "diablo-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "diagram",
+      "author": "lord-berandas"
+    },
+    {
+      "slug": "diamond-hilt",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-eight-faces-eight",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-fire",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-six-faces-five",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-six-faces-four",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-six-faces-one",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-six-faces-six",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-six-faces-three",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-six-faces-two",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-target",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-twenty-faces-one",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dice-twenty-faces-twenty",
+      "author": "delapouite"
+    },
+    {
+      "slug": "digital-trace",
+      "author": "spencerdub"
+    },
+    {
+      "slug": "dinosaur-bones",
+      "author": "lorc"
+    },
+    {
+      "slug": "direction-sign",
+      "author": "delapouite"
+    },
+    {
+      "slug": "disintegrate",
+      "author": "lorc"
+    },
+    {
+      "slug": "divergence",
+      "author": "lorc"
+    },
+    {
+      "slug": "divert",
+      "author": "lorc"
+    },
+    {
+      "slug": "diving-dagger",
+      "author": "lorc"
+    },
+    {
+      "slug": "dodge",
+      "author": "felbrigg"
+    },
+    {
+      "slug": "dog-bowl",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dorsal-scales",
+      "author": "lorc"
+    },
+    {
+      "slug": "double-shot",
+      "author": "lorc"
+    },
+    {
+      "slug": "dragon-breath",
+      "author": "lorc"
+    },
+    {
+      "slug": "dragon-head",
+      "author": "faithtoken"
+    },
+    {
+      "slug": "dragon-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dread-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "dripping-blade",
+      "author": "lorc"
+    },
+    {
+      "slug": "dripping-knife",
+      "author": "lorc"
+    },
+    {
+      "slug": "dripping-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "drop-weapon",
+      "author": "skoll"
+    },
+    {
+      "slug": "duration",
+      "author": "delapouite"
+    },
+    {
+      "slug": "dynamite",
+      "author": "delapouite"
+    },
+    {
+      "slug": "earth-crack",
+      "author": "lorc"
+    },
+    {
+      "slug": "edged-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "egg-defense",
+      "author": "lorc"
+    },
+    {
+      "slug": "egg-eye",
+      "author": "delapouite"
+    },
+    {
+      "slug": "elbow-pad",
+      "author": "delapouite"
+    },
+    {
+      "slug": "elderberry",
+      "author": "lorc"
+    },
+    {
+      "slug": "electric",
+      "author": "sbed"
+    },
+    {
+      "slug": "electric-whip",
+      "author": "lorc"
+    },
+    {
+      "slug": "electrical-crescent",
+      "author": "lorc"
+    },
+    {
+      "slug": "ember-shot",
+      "author": "lorc"
+    },
+    {
+      "slug": "embrassed-energy",
+      "author": "lorc"
+    },
+    {
+      "slug": "empty-hourglass",
+      "author": "lorc"
+    },
+    {
+      "slug": "encirclement",
+      "author": "delapouite"
+    },
+    {
+      "slug": "energise",
+      "author": "lorc"
+    },
+    {
+      "slug": "energy-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "energy-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "energy-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "engagement-ring",
+      "author": "lorc"
+    },
+    {
+      "slug": "eruption",
+      "author": "lorc"
+    },
+    {
+      "slug": "eternal-love",
+      "author": "delapouite"
+    },
+    {
+      "slug": "evil-bud",
+      "author": "lorc"
+    },
+    {
+      "slug": "evil-eyes",
+      "author": "skoll"
+    },
+    {
+      "slug": "evil-hand",
+      "author": "lorc"
+    },
+    {
+      "slug": "evil-love",
+      "author": "delapouite"
+    },
+    {
+      "slug": "evil-tower",
+      "author": "delapouite"
+    },
+    {
+      "slug": "expand",
+      "author": "delapouite"
+    },
+    {
+      "slug": "expander",
+      "author": "sbed"
+    },
+    {
+      "slug": "expense",
+      "author": "delapouite"
+    },
+    {
+      "slug": "exploding-planet",
+      "author": "delapouite"
+    },
+    {
+      "slug": "explosion-rays",
+      "author": "lorc"
+    },
+    {
+      "slug": "explosive-materials",
+      "author": "lorc"
+    },
+    {
+      "slug": "explosive-meeting",
+      "author": "lorc"
+    },
+    {
+      "slug": "extra-time",
+      "author": "delapouite"
+    },
+    {
+      "slug": "extra-vision",
+      "author": "delapouite"
+    },
+    {
+      "slug": "eye-of-horus",
+      "author": "delapouite"
+    },
+    {
+      "slug": "eye-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "eye-target",
+      "author": "delapouite"
+    },
+    {
+      "slug": "eyeball",
+      "author": "lorc"
+    },
+    {
+      "slug": "eyelashes",
+      "author": "delapouite"
+    },
+    {
+      "slug": "eyepatch",
+      "author": "delapouite"
+    },
+    {
+      "slug": "eyestalk",
+      "author": "lorc"
+    },
+    {
+      "slug": "fairy-wings",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fall-down",
+      "author": "sbed"
+    },
+    {
+      "slug": "falling-blob",
+      "author": "lorc"
+    },
+    {
+      "slug": "falling-bomb",
+      "author": "delapouite"
+    },
+    {
+      "slug": "falling-boulder",
+      "author": "lorc"
+    },
+    {
+      "slug": "falling-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "falling-leaf",
+      "author": "lorc"
+    },
+    {
+      "slug": "falling-ovoid",
+      "author": "lorc"
+    },
+    {
+      "slug": "fanged-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "fast-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "feather-wound",
+      "author": "lorc"
+    },
+    {
+      "slug": "female-legs",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fencer",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fern",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fertilizer-bag",
+      "author": "delapouite"
+    },
+    {
+      "slug": "finger-print",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fingernail",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fingers-crossed",
+      "author": "generalace135"
+    },
+    {
+      "slug": "fire",
+      "author": "sbed"
+    },
+    {
+      "slug": "fire-ace",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-axe",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-bomb",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-bottle",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-bowl",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-breath",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-dash",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-extinguisher",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fire-flower",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fire-gem",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fire-iris",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fire-punch",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-ray",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-ring",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-shrine",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fire-silhouette",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-spell-cast",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fire-tail",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-wave",
+      "author": "lorc"
+    },
+    {
+      "slug": "fire-zone",
+      "author": "lorc"
+    },
+    {
+      "slug": "fireball",
+      "author": "lorc"
+    },
+    {
+      "slug": "fireflake",
+      "author": "sbed"
+    },
+    {
+      "slug": "fireplace",
+      "author": "delapouite"
+    },
+    {
+      "slug": "firewall",
+      "author": "delapouite"
+    },
+    {
+      "slug": "firework-rocket",
+      "author": "lorc"
+    },
+    {
+      "slug": "fish-corpse",
+      "author": "lorc"
+    },
+    {
+      "slug": "fish-scales",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fish-smoking",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fishbone",
+      "author": "lorc"
+    },
+    {
+      "slug": "fission",
+      "author": "lorc"
+    },
+    {
+      "slug": "fist",
+      "author": "skoll"
+    },
+    {
+      "slug": "flag-objective",
+      "author": "delapouite"
+    },
+    {
+      "slug": "flake",
+      "author": "sbed"
+    },
+    {
+      "slug": "flame",
+      "author": "carl-olsen"
+    },
+    {
+      "slug": "flame-claws",
+      "author": "lorc"
+    },
+    {
+      "slug": "flame-spin",
+      "author": "lorc"
+    },
+    {
+      "slug": "flame-tunnel",
+      "author": "lorc"
+    },
+    {
+      "slug": "flamed-leaf",
+      "author": "lorc"
+    },
+    {
+      "slug": "flamer",
+      "author": "sbed"
+    },
+    {
+      "slug": "flamethrower",
+      "author": "delapouite"
+    },
+    {
+      "slug": "flamethrower-soldier",
+      "author": "delapouite"
+    },
+    {
+      "slug": "flaming-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "flaming-claw",
+      "author": "lorc"
+    },
+    {
+      "slug": "flaming-sheet",
+      "author": "lorc"
+    },
+    {
+      "slug": "flaming-trident",
+      "author": "lorc"
+    },
+    {
+      "slug": "flash-grenade",
+      "author": "lorc"
+    },
+    {
+      "slug": "flat-hammer",
+      "author": "lorc"
+    },
+    {
+      "slug": "flax",
+      "author": "delapouite"
+    },
+    {
+      "slug": "flint-spark",
+      "author": "delapouite"
+    },
+    {
+      "slug": "flip-flops",
+      "author": "delapouite"
+    },
+    {
+      "slug": "floating-tentacles",
+      "author": "delapouite"
+    },
+    {
+      "slug": "flower-pot",
+      "author": "lorc"
+    },
+    {
+      "slug": "flower-star",
+      "author": "delapouite"
+    },
+    {
+      "slug": "flowers",
+      "author": "lorc"
+    },
+    {
+      "slug": "fluffy-flame",
+      "author": "lorc"
+    },
+    {
+      "slug": "flying-dagger",
+      "author": "lorc"
+    },
+    {
+      "slug": "flying-target",
+      "author": "delapouite"
+    },
+    {
+      "slug": "foamy-disc",
+      "author": "lorc"
+    },
+    {
+      "slug": "focused-lightning",
+      "author": "lorc"
+    },
+    {
+      "slug": "fomorian",
+      "author": "cathelineau"
+    },
+    {
+      "slug": "foot-plaster",
+      "author": "delapouite"
+    },
+    {
+      "slug": "foot-trip",
+      "author": "lorc"
+    },
+    {
+      "slug": "footprint",
+      "author": "lorc"
+    },
+    {
+      "slug": "footsteps",
+      "author": "skoll"
+    },
+    {
+      "slug": "forearm",
+      "author": "delapouite"
+    },
+    {
+      "slug": "forward-sun",
+      "author": "faithtoken"
+    },
+    {
+      "slug": "fragmented-meteor",
+      "author": "lorc"
+    },
+    {
+      "slug": "fragmented-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "fragrance",
+      "author": "lorc"
+    },
+    {
+      "slug": "frayed-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "frostfire",
+      "author": "lorc"
+    },
+    {
+      "slug": "frozen-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "frozen-block",
+      "author": "lorc"
+    },
+    {
+      "slug": "frozen-body",
+      "author": "delapouite"
+    },
+    {
+      "slug": "frozen-orb",
+      "author": "lorc"
+    },
+    {
+      "slug": "frozen-ring",
+      "author": "delapouite"
+    },
+    {
+      "slug": "fruiting",
+      "author": "lorc"
+    },
+    {
+      "slug": "fulguro-punch",
+      "author": "lorc"
+    },
+    {
+      "slug": "fur-boot",
+      "author": "delapouite"
+    },
+    {
+      "slug": "furnace",
+      "author": "delapouite"
+    },
+    {
+      "slug": "garlic",
+      "author": "delapouite"
+    },
+    {
+      "slug": "gas-mask",
+      "author": "lorc"
+    },
+    {
+      "slug": "gas-stove",
+      "author": "delapouite"
+    },
+    {
+      "slug": "gauntlet",
+      "author": "delapouite"
+    },
+    {
+      "slug": "gavel",
+      "author": "lorc"
+    },
+    {
+      "slug": "gaze",
+      "author": "lorc"
+    },
+    {
+      "slug": "gear-hammer",
+      "author": "lorc"
+    },
+    {
+      "slug": "gift-of-knowledge",
+      "author": "lorc"
+    },
+    {
+      "slug": "gift-trap",
+      "author": "lorc"
+    },
+    {
+      "slug": "ginkgo-leaf",
+      "author": "delapouite"
+    },
+    {
+      "slug": "gladius",
+      "author": "skoll"
+    },
+    {
+      "slug": "glaive",
+      "author": "delapouite"
+    },
+    {
+      "slug": "glass-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "gloves",
+      "author": "delapouite"
+    },
+    {
+      "slug": "glowing-hands",
+      "author": "lorc"
+    },
+    {
+      "slug": "goo-explosion",
+      "author": "lorc"
+    },
+    {
+      "slug": "goo-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "gooey-eyed-sun",
+      "author": "lorc"
+    },
+    {
+      "slug": "gooey-impact",
+      "author": "lorc"
+    },
+    {
+      "slug": "gooey-molecule",
+      "author": "lorc"
+    },
+    {
+      "slug": "gooey-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "grab",
+      "author": "lorc"
+    },
+    {
+      "slug": "grain",
+      "author": "delapouite"
+    },
+    {
+      "slug": "grain-bundle",
+      "author": "delapouite"
+    },
+    {
+      "slug": "grasping-claws",
+      "author": "lorc"
+    },
+    {
+      "slug": "grass",
+      "author": "delapouite"
+    },
+    {
+      "slug": "grave-flowers",
+      "author": "delapouite"
+    },
+    {
+      "slug": "gravitation",
+      "author": "delapouite"
+    },
+    {
+      "slug": "greaves",
+      "author": "delapouite"
+    },
+    {
+      "slug": "green-power",
+      "author": "delapouite"
+    },
+    {
+      "slug": "greenhouse",
+      "author": "delapouite"
+    },
+    {
+      "slug": "grenade",
+      "author": "lorc"
+    },
+    {
+      "slug": "griffin-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "ground-sprout",
+      "author": "lorc"
+    },
+    {
+      "slug": "groundbreaker",
+      "author": "lorc"
+    },
+    {
+      "slug": "growth",
+      "author": "delapouite"
+    },
+    {
+      "slug": "guards",
+      "author": "delapouite"
+    },
+    {
+      "slug": "guillotine",
+      "author": "lorc"
+    },
+    {
+      "slug": "gun-rose",
+      "author": "delapouite"
+    },
+    {
+      "slug": "hair-strands",
+      "author": "delapouite"
+    },
+    {
+      "slug": "halberd",
+      "author": "lorc"
+    },
+    {
+      "slug": "halberd-shuriken",
+      "author": "lorc"
+    },
+    {
+      "slug": "half-body-crawling",
+      "author": "delapouite"
+    },
+    {
+      "slug": "half-dead",
+      "author": "delapouite"
+    },
+    {
+      "slug": "half-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "halt",
+      "author": "skoll"
+    },
+    {
+      "slug": "ham-shank",
+      "author": "skoll"
+    },
+    {
+      "slug": "hammer-drop",
+      "author": "lorc"
+    },
+    {
+      "slug": "hammer-nails",
+      "author": "lorc"
+    },
+    {
+      "slug": "hammer-sickle",
+      "author": "delapouite"
+    },
+    {
+      "slug": "hand",
+      "author": "sbed"
+    },
+    {
+      "slug": "hand-bandage",
+      "author": "delapouite"
+    },
+    {
+      "slug": "hand-grip",
+      "author": "delapouite"
+    },
+    {
+      "slug": "hand-of-god",
+      "author": "delapouite"
+    },
+    {
+      "slug": "hand-ok",
+      "author": "delapouite"
+    },
+    {
+      "slug": "hand-wing",
+      "author": "delapouite"
+    },
+    {
+      "slug": "handcuffed",
+      "author": "delapouite"
+    },
+    {
+      "slug": "handcuffs",
+      "author": "lorc"
+    },
+    {
+      "slug": "happy-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "harry-potter-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "hatchet",
+      "author": "delapouite"
+    },
+    {
+      "slug": "hatchets",
+      "author": "lorc"
+    },
+    {
+      "slug": "haunting",
+      "author": "lorc"
+    },
+    {
+      "slug": "hazmat-suit",
+      "author": "delapouite"
+    },
+    {
+      "slug": "head-shot",
+      "author": "sbed"
+    },
+    {
+      "slug": "headshot",
+      "author": "lorc"
+    },
+    {
+      "slug": "healing",
+      "author": "delapouite"
+    },
+    {
+      "slug": "healing-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "health-potion",
+      "author": "delapouite"
+    },
+    {
+      "slug": "heart-armor",
+      "author": "delapouite"
+    },
+    {
+      "slug": "heart-battery",
+      "author": "delapouite"
+    },
+    {
+      "slug": "heart-beats",
+      "author": "delapouite"
+    },
+    {
+      "slug": "heart-bottle",
+      "author": "lorc"
+    },
+    {
+      "slug": "heart-drop",
+      "author": "lorc"
+    },
+    {
+      "slug": "heart-earrings",
+      "author": "delapouite"
+    },
+    {
+      "slug": "heart-inside",
+      "author": "lorc"
+    },
+    {
+      "slug": "heart-key",
+      "author": "delapouite"
+    },
+    {
+      "slug": "heart-minus",
+      "author": "zeromancer"
+    },
+    {
+      "slug": "heart-necklace",
+      "author": "delapouite"
+    },
+    {
+      "slug": "heart-organ",
+      "author": "lorc"
+    },
+    {
+      "slug": "heart-plus",
+      "author": "zeromancer"
+    },
+    {
+      "slug": "heart-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "heart-stake",
+      "author": "delapouite"
+    },
+    {
+      "slug": "heart-tower",
+      "author": "lorc"
+    },
+    {
+      "slug": "heart-wings",
+      "author": "delapouite"
+    },
+    {
+      "slug": "heartburn",
+      "author": "lorc"
+    },
+    {
+      "slug": "hearts",
+      "author": "skoll"
+    },
+    {
+      "slug": "heat-haze",
+      "author": "lorc"
+    },
+    {
+      "slug": "heavy-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "heavy-fall",
+      "author": "lorc"
+    },
+    {
+      "slug": "heavy-helm",
+      "author": "lorc"
+    },
+    {
+      "slug": "heavy-lightning",
+      "author": "lorc"
+    },
+    {
+      "slug": "heavy-thorny-triskelion",
+      "author": "lorc"
+    },
+    {
+      "slug": "heavy-timer",
+      "author": "lorc"
+    },
+    {
+      "slug": "hemp",
+      "author": "delapouite"
+    },
+    {
+      "slug": "herbs-bundle",
+      "author": "delapouite"
+    },
+    {
+      "slug": "hidden",
+      "author": "lorc"
+    },
+    {
+      "slug": "hieroglyph-legs",
+      "author": "delapouite"
+    },
+    {
+      "slug": "high-five",
+      "author": "lorc"
+    },
+    {
+      "slug": "high-grass",
+      "author": "delapouite"
+    },
+    {
+      "slug": "high-heel",
+      "author": "delapouite"
+    },
+    {
+      "slug": "high-shot",
+      "author": "lorc"
+    },
+    {
+      "slug": "hockey",
+      "author": "delapouite"
+    },
+    {
+      "slug": "holy-hand-grenade",
+      "author": "delapouite"
+    },
+    {
+      "slug": "hops",
+      "author": "delapouite"
+    },
+    {
+      "slug": "horizontal-flip",
+      "author": "delapouite"
+    },
+    {
+      "slug": "horn-internal",
+      "author": "lorc"
+    },
+    {
+      "slug": "horned-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "hot-spices",
+      "author": "lorc"
+    },
+    {
+      "slug": "hot-surface",
+      "author": "sbed"
+    },
+    {
+      "slug": "hourglass",
+      "author": "lorc"
+    },
+    {
+      "slug": "human-target",
+      "author": "delapouite"
+    },
+    {
+      "slug": "hunter-eyes",
+      "author": "delapouite"
+    },
+    {
+      "slug": "hypersonic-bolt",
+      "author": "lorc"
+    },
+    {
+      "slug": "hypersonic-melon",
+      "author": "lorc"
+    },
+    {
+      "slug": "ice-bolt",
+      "author": "lorc"
+    },
+    {
+      "slug": "ice-bomb",
+      "author": "lorc"
+    },
+    {
+      "slug": "ice-cream-cone",
+      "author": "delapouite"
+    },
+    {
+      "slug": "ice-cube",
+      "author": "lorc"
+    },
+    {
+      "slug": "ice-cubes",
+      "author": "delapouite"
+    },
+    {
+      "slug": "ice-golem",
+      "author": "delapouite"
+    },
+    {
+      "slug": "ice-iris",
+      "author": "delapouite"
+    },
+    {
+      "slug": "ice-pop",
+      "author": "delapouite"
+    },
+    {
+      "slug": "ice-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "ice-skate",
+      "author": "delapouite"
+    },
+    {
+      "slug": "ice-spear",
+      "author": "lorc"
+    },
+    {
+      "slug": "ice-spell-cast",
+      "author": "delapouite"
+    },
+    {
+      "slug": "iceberg",
+      "author": "delapouite"
+    },
+    {
+      "slug": "icebergs",
+      "author": "lorc"
+    },
+    {
+      "slug": "iceland",
+      "author": "delapouite"
+    },
+    {
+      "slug": "icicles-aura",
+      "author": "lorc"
+    },
+    {
+      "slug": "icicles-fence",
+      "author": "lorc"
+    },
+    {
+      "slug": "ifrit",
+      "author": "lorc"
+    },
+    {
+      "slug": "igloo",
+      "author": "delapouite"
+    },
+    {
+      "slug": "imbricated-arrows",
+      "author": "lorc"
+    },
+    {
+      "slug": "impact-point",
+      "author": "lorc"
+    },
+    {
+      "slug": "implosion",
+      "author": "lorc"
+    },
+    {
+      "slug": "incoming-rocket",
+      "author": "lorc"
+    },
+    {
+      "slug": "inferno-bomb",
+      "author": "delapouite"
+    },
+    {
+      "slug": "infinity",
+      "author": "various-artists"
+    },
+    {
+      "slug": "ink-swirl",
+      "author": "lorc"
+    },
+    {
+      "slug": "interleaved-arrows",
+      "author": "lorc"
+    },
+    {
+      "slug": "internal-injury",
+      "author": "lorc"
+    },
+    {
+      "slug": "inverted-dice-1",
+      "author": "skoll"
+    },
+    {
+      "slug": "inverted-dice-2",
+      "author": "skoll"
+    },
+    {
+      "slug": "inverted-dice-3",
+      "author": "skoll"
+    },
+    {
+      "slug": "inverted-dice-4",
+      "author": "skoll"
+    },
+    {
+      "slug": "inverted-dice-5",
+      "author": "skoll"
+    },
+    {
+      "slug": "inverted-dice-6",
+      "author": "skoll"
+    },
+    {
+      "slug": "ion-cannon-blast",
+      "author": "lorc"
+    },
+    {
+      "slug": "james-bond-aperture",
+      "author": "lorc"
+    },
+    {
+      "slug": "jasmine",
+      "author": "delapouite"
+    },
+    {
+      "slug": "jawbone",
+      "author": "lorc"
+    },
+    {
+      "slug": "jellyfish",
+      "author": "lorc"
+    },
+    {
+      "slug": "jerrycan",
+      "author": "delapouite"
+    },
+    {
+      "slug": "join",
+      "author": "delapouite"
+    },
+    {
+      "slug": "joint",
+      "author": "skoll"
+    },
+    {
+      "slug": "katana",
+      "author": "delapouite"
+    },
+    {
+      "slug": "kevlar",
+      "author": "sbed"
+    },
+    {
+      "slug": "kevlar-vest",
+      "author": "skoll"
+    },
+    {
+      "slug": "kindle",
+      "author": "lorc"
+    },
+    {
+      "slug": "kitchen-knives",
+      "author": "lorc"
+    },
+    {
+      "slug": "knee-bandage",
+      "author": "delapouite"
+    },
+    {
+      "slug": "knee-cap",
+      "author": "delapouite"
+    },
+    {
+      "slug": "knee-pad",
+      "author": "delapouite"
+    },
+    {
+      "slug": "knife-fork",
+      "author": "lorc"
+    },
+    {
+      "slug": "knife-thrust",
+      "author": "lorc"
+    },
+    {
+      "slug": "knockout",
+      "author": "skoll"
+    },
+    {
+      "slug": "lamellar",
+      "author": "lorc"
+    },
+    {
+      "slug": "land-mine",
+      "author": "lorc"
+    },
+    {
+      "slug": "lantern-flame",
+      "author": "lorc"
+    },
+    {
+      "slug": "large-wound",
+      "author": "lorc"
+    },
+    {
+      "slug": "laser-sparks",
+      "author": "lorc"
+    },
+    {
+      "slug": "laurel-crown",
+      "author": "lorc"
+    },
+    {
+      "slug": "laurels",
+      "author": "lorc"
+    },
+    {
+      "slug": "lava",
+      "author": "sbed"
+    },
+    {
+      "slug": "layered-armor",
+      "author": "lorc"
+    },
+    {
+      "slug": "leaf-skeleton",
+      "author": "lorc"
+    },
+    {
+      "slug": "leaf-swirl",
+      "author": "lorc"
+    },
+    {
+      "slug": "leaky-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "leather-armor",
+      "author": "delapouite"
+    },
+    {
+      "slug": "leather-boot",
+      "author": "lorc"
+    },
+    {
+      "slug": "leather-vest",
+      "author": "lorc"
+    },
+    {
+      "slug": "leg",
+      "author": "delapouite"
+    },
+    {
+      "slug": "leg-armor",
+      "author": "delapouite"
+    },
+    {
+      "slug": "letter-bomb",
+      "author": "lorc"
+    },
+    {
+      "slug": "life-bar",
+      "author": "delapouite"
+    },
+    {
+      "slug": "life-in-the-balance",
+      "author": "lorc"
+    },
+    {
+      "slug": "life-support",
+      "author": "lorc"
+    },
+    {
+      "slug": "life-tap",
+      "author": "lorc"
+    },
+    {
+      "slug": "lift",
+      "author": "lorc"
+    },
+    {
+      "slug": "light-helm",
+      "author": "delapouite"
+    },
+    {
+      "slug": "light-sabers",
+      "author": "delapouite"
+    },
+    {
+      "slug": "light-thorny-triskelion",
+      "author": "lorc"
+    },
+    {
+      "slug": "lighter",
+      "author": "delapouite"
+    },
+    {
+      "slug": "lightning-arc",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-bow",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-branches",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-dissipation",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-dome",
+      "author": "delapouite"
+    },
+    {
+      "slug": "lightning-electron",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-flame",
+      "author": "delapouite"
+    },
+    {
+      "slug": "lightning-frequency",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-helix",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-saber",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-shadow",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-shout",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-slashes",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-spanner",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-storm",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-tear",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-tree",
+      "author": "lorc"
+    },
+    {
+      "slug": "lightning-trio",
+      "author": "lorc"
+    },
+    {
+      "slug": "lily-pads",
+      "author": "delapouite"
+    },
+    {
+      "slug": "linden-leaf",
+      "author": "lorc"
+    },
+    {
+      "slug": "lit-candelabra",
+      "author": "lorc"
+    },
+    {
+      "slug": "lob-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "lock-spy",
+      "author": "delapouite"
+    },
+    {
+      "slug": "locked-heart",
+      "author": "delapouite"
+    },
+    {
+      "slug": "loincloth",
+      "author": "delapouite"
+    },
+    {
+      "slug": "look-at",
+      "author": "delapouite"
+    },
+    {
+      "slug": "lorgnette",
+      "author": "delapouite"
+    },
+    {
+      "slug": "lost-limb",
+      "author": "quoting"
+    },
+    {
+      "slug": "lotus",
+      "author": "lorc"
+    },
+    {
+      "slug": "lotus-flower",
+      "author": "lorc"
+    },
+    {
+      "slug": "love-howl",
+      "author": "lorc"
+    },
+    {
+      "slug": "love-injection",
+      "author": "lorc"
+    },
+    {
+      "slug": "love-letter",
+      "author": "delapouite"
+    },
+    {
+      "slug": "love-mystery",
+      "author": "delapouite"
+    },
+    {
+      "slug": "love-song",
+      "author": "lorc"
+    },
+    {
+      "slug": "lovers",
+      "author": "delapouite"
+    },
+    {
+      "slug": "lucifer-cannon",
+      "author": "sbed"
+    },
+    {
+      "slug": "machete",
+      "author": "lorc"
+    },
+    {
+      "slug": "magic-axe",
+      "author": "delapouite"
+    },
+    {
+      "slug": "magic-palm",
+      "author": "lorc"
+    },
+    {
+      "slug": "magic-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "magic-swirl",
+      "author": "lorc"
+    },
+    {
+      "slug": "magnet-blast",
+      "author": "lorc"
+    },
+    {
+      "slug": "magnifying-glass",
+      "author": "lorc"
+    },
+    {
+      "slug": "mail-shirt",
+      "author": "lorc"
+    },
+    {
+      "slug": "mailed-fist",
+      "author": "lorc"
+    },
+    {
+      "slug": "maple-leaf",
+      "author": "lorc"
+    },
+    {
+      "slug": "marble-tap",
+      "author": "delapouite"
+    },
+    {
+      "slug": "marrow-drain",
+      "author": "lorc"
+    },
+    {
+      "slug": "marshmallows",
+      "author": "delapouite"
+    },
+    {
+      "slug": "master-of-arms",
+      "author": "lorc"
+    },
+    {
+      "slug": "match-head",
+      "author": "lorc"
+    },
+    {
+      "slug": "match-tip",
+      "author": "lorc"
+    },
+    {
+      "slug": "matchbox",
+      "author": "delapouite"
+    },
+    {
+      "slug": "maze-cornea",
+      "author": "lorc"
+    },
+    {
+      "slug": "meat",
+      "author": "lorc"
+    },
+    {
+      "slug": "meat-cleaver",
+      "author": "lorc"
+    },
+    {
+      "slug": "mechanical-arm",
+      "author": "lorc"
+    },
+    {
+      "slug": "medal-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "medicine-pills",
+      "author": "delapouite"
+    },
+    {
+      "slug": "melting-ice-cube",
+      "author": "delapouite"
+    },
+    {
+      "slug": "metal-boot",
+      "author": "delapouite"
+    },
+    {
+      "slug": "metal-hand",
+      "author": "lorc"
+    },
+    {
+      "slug": "metal-scales",
+      "author": "lorc"
+    },
+    {
+      "slug": "metal-skirt",
+      "author": "delapouite"
+    },
+    {
+      "slug": "meteor-impact",
+      "author": "lorc"
+    },
+    {
+      "slug": "metronome",
+      "author": "delapouite"
+    },
+    {
+      "slug": "middle-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "mine-explosion",
+      "author": "lorc"
+    },
+    {
+      "slug": "minefield",
+      "author": "skoll"
+    },
+    {
+      "slug": "mineral-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "misdirection",
+      "author": "delapouite"
+    },
+    {
+      "slug": "molecule",
+      "author": "lorc"
+    },
+    {
+      "slug": "molotov",
+      "author": "lorc"
+    },
+    {
+      "slug": "monster-grasp",
+      "author": "lorc"
+    },
+    {
+      "slug": "monstera-leaf",
+      "author": "delapouite"
+    },
+    {
+      "slug": "moon-claws",
+      "author": "lorc"
+    },
+    {
+      "slug": "morbid-humour",
+      "author": "lorc"
+    },
+    {
+      "slug": "morgue-feet",
+      "author": "delapouite"
+    },
+    {
+      "slug": "morph-ball",
+      "author": "delapouite"
+    },
+    {
+      "slug": "mountains",
+      "author": "lorc"
+    },
+    {
+      "slug": "mountaintop",
+      "author": "lorc"
+    },
+    {
+      "slug": "move",
+      "author": "delapouite"
+    },
+    {
+      "slug": "mucous-pillar",
+      "author": "lorc"
+    },
+    {
+      "slug": "multi-directions",
+      "author": "delapouite"
+    },
+    {
+      "slug": "multiple-targets",
+      "author": "delapouite"
+    },
+    {
+      "slug": "mushroom",
+      "author": "lorc"
+    },
+    {
+      "slug": "mushroom-cloud",
+      "author": "lorc"
+    },
+    {
+      "slug": "nailed-foot",
+      "author": "lorc"
+    },
+    {
+      "slug": "nailed-head",
+      "author": "lorc"
+    },
+    {
+      "slug": "neck-bite",
+      "author": "delapouite"
+    },
+    {
+      "slug": "nested-hearts",
+      "author": "delapouite"
+    },
+    {
+      "slug": "new-shoot",
+      "author": "lorc"
+    },
+    {
+      "slug": "night-vision",
+      "author": "delapouite"
+    },
+    {
+      "slug": "nuclear",
+      "author": "sbed"
+    },
+    {
+      "slug": "nuclear-bomb",
+      "author": "skoll"
+    },
+    {
+      "slug": "oak",
+      "author": "lorc"
+    },
+    {
+      "slug": "oak-leaf",
+      "author": "delapouite"
+    },
+    {
+      "slug": "oat",
+      "author": "lorc"
+    },
+    {
+      "slug": "octogonal-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "olive",
+      "author": "delapouite"
+    },
+    {
+      "slug": "on-sight",
+      "author": "darkzaitzev"
+    },
+    {
+      "slug": "on-target",
+      "author": "lorc"
+    },
+    {
+      "slug": "one-eyed",
+      "author": "lorc"
+    },
+    {
+      "slug": "open-palm",
+      "author": "skoll"
+    },
+    {
+      "slug": "open-wound",
+      "author": "lorc"
+    },
+    {
+      "slug": "opposite-hearts",
+      "author": "delapouite"
+    },
+    {
+      "slug": "orb-direction",
+      "author": "lorc"
+    },
+    {
+      "slug": "overhead",
+      "author": "felbrigg"
+    },
+    {
+      "slug": "palm",
+      "author": "lorc"
+    },
+    {
+      "slug": "palm-tree",
+      "author": "delapouite"
+    },
+    {
+      "slug": "paper",
+      "author": "john-redman"
+    },
+    {
+      "slug": "paper-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "paper-bomb",
+      "author": "lorc"
+    },
+    {
+      "slug": "papyrus",
+      "author": "delapouite"
+    },
+    {
+      "slug": "paranoia",
+      "author": "lorc"
+    },
+    {
+      "slug": "pauldrons",
+      "author": "skoll"
+    },
+    {
+      "slug": "paw-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "pay-money",
+      "author": "delapouite"
+    },
+    {
+      "slug": "peaks",
+      "author": "lorc"
+    },
+    {
+      "slug": "pelvis-bone",
+      "author": "delapouite"
+    },
+    {
+      "slug": "pendulum-swing",
+      "author": "delapouite"
+    },
+    {
+      "slug": "penguin",
+      "author": "delapouite"
+    },
+    {
+      "slug": "pentarrows-tornado",
+      "author": "lorc"
+    },
+    {
+      "slug": "person-in-blizzard",
+      "author": "lorc"
+    },
+    {
+      "slug": "perspective-dice-five",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-four",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-one",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-six",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-six-faces-five",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-six-faces-four",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-six-faces-one",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-six-faces-random",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-six-faces-six",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-six-faces-three",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-six-faces-two",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-three",
+      "author": "delapouite"
+    },
+    {
+      "slug": "perspective-dice-two",
+      "author": "delapouite"
+    },
+    {
+      "slug": "piece-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "pierced-body",
+      "author": "lorc"
+    },
+    {
+      "slug": "pierced-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "piercing-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "pill-drop",
+      "author": "lorc"
+    },
+    {
+      "slug": "pine-tree",
+      "author": "lorc"
+    },
+    {
+      "slug": "pirate-flag",
+      "author": "delapouite"
+    },
+    {
+      "slug": "pirate-hook",
+      "author": "delapouite"
+    },
+    {
+      "slug": "pirate-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "pistol-gun",
+      "author": "john-colburn"
+    },
+    {
+      "slug": "plain-arrow",
+      "author": "delapouite"
+    },
+    {
+      "slug": "plain-dagger",
+      "author": "lorc"
+    },
+    {
+      "slug": "plant-roots",
+      "author": "delapouite"
+    },
+    {
+      "slug": "plant-seed",
+      "author": "delapouite"
+    },
+    {
+      "slug": "plant-watering",
+      "author": "delapouite"
+    },
+    {
+      "slug": "plants-and-animals",
+      "author": "darkzaitzev"
+    },
+    {
+      "slug": "plasma-bolt",
+      "author": "lorc"
+    },
+    {
+      "slug": "plastron",
+      "author": "lorc"
+    },
+    {
+      "slug": "player-next",
+      "author": "delapouite"
+    },
+    {
+      "slug": "player-previous",
+      "author": "delapouite"
+    },
+    {
+      "slug": "player-time",
+      "author": "delapouite"
+    },
+    {
+      "slug": "pocket-bow",
+      "author": "lorc"
+    },
+    {
+      "slug": "pocket-watch",
+      "author": "skoll"
+    },
+    {
+      "slug": "pointing",
+      "author": "lorc"
+    },
+    {
+      "slug": "pointy-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "poison",
+      "author": "sbed"
+    },
+    {
+      "slug": "poison-bottle",
+      "author": "lorc"
+    },
+    {
+      "slug": "poison-cloud",
+      "author": "sbed"
+    },
+    {
+      "slug": "poison-gas",
+      "author": "lorc"
+    },
+    {
+      "slug": "poker-hand",
+      "author": "lorc"
+    },
+    {
+      "slug": "polar-bear",
+      "author": "cathelineau"
+    },
+    {
+      "slug": "police-badge",
+      "author": "andymeneely"
+    },
+    {
+      "slug": "police-target",
+      "author": "delapouite"
+    },
+    {
+      "slug": "pollen-dust",
+      "author": "lorc"
+    },
+    {
+      "slug": "poppy",
+      "author": "quoting"
+    },
+    {
+      "slug": "potion-of-madness",
+      "author": "starseeker"
+    },
+    {
+      "slug": "pounce",
+      "author": "sbed"
+    },
+    {
+      "slug": "power-lightning",
+      "author": "lorc"
+    },
+    {
+      "slug": "primitive-necklace",
+      "author": "delapouite"
+    },
+    {
+      "slug": "primitive-torch",
+      "author": "delapouite"
+    },
+    {
+      "slug": "profit",
+      "author": "lorc"
+    },
+    {
+      "slug": "progression",
+      "author": "delapouite"
+    },
+    {
+      "slug": "protection-glasses",
+      "author": "delapouite"
+    },
+    {
+      "slug": "pteruges",
+      "author": "skoll"
+    },
+    {
+      "slug": "pummeled",
+      "author": "lorc"
+    },
+    {
+      "slug": "pumpkin-mask",
+      "author": "lorc"
+    },
+    {
+      "slug": "punch",
+      "author": "lorc"
+    },
+    {
+      "slug": "punch-blast",
+      "author": "lorc"
+    },
+    {
+      "slug": "puppet",
+      "author": "lorc"
+    },
+    {
+      "slug": "pyre",
+      "author": "delapouite"
+    },
+    {
+      "slug": "pyromaniac",
+      "author": "lorc"
+    },
+    {
+      "slug": "quake-stomp",
+      "author": "lorc"
+    },
+    {
+      "slug": "quiver",
+      "author": "delapouite"
+    },
+    {
+      "slug": "radioactive",
+      "author": "lorc"
+    },
+    {
+      "slug": "ragged-wound",
+      "author": "lorc"
+    },
+    {
+      "slug": "raise-skeleton",
+      "author": "skoll"
+    },
+    {
+      "slug": "raise-zombie",
+      "author": "skoll"
+    },
+    {
+      "slug": "rally-the-troops",
+      "author": "lorc"
+    },
+    {
+      "slug": "rapidshare-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "razor",
+      "author": "delapouite"
+    },
+    {
+      "slug": "razor-blade",
+      "author": "lorc"
+    },
+    {
+      "slug": "reaper-scythe",
+      "author": "lorc"
+    },
+    {
+      "slug": "receive-money",
+      "author": "delapouite"
+    },
+    {
+      "slug": "recycle",
+      "author": "lorc"
+    },
+    {
+      "slug": "reed",
+      "author": "delapouite"
+    },
+    {
+      "slug": "relic-blade",
+      "author": "lorc"
+    },
+    {
+      "slug": "reticule",
+      "author": "lorc"
+    },
+    {
+      "slug": "return-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "revolt",
+      "author": "darkzaitzev"
+    },
+    {
+      "slug": "ribbon-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "ribcage",
+      "author": "lorc"
+    },
+    {
+      "slug": "ricochet",
+      "author": "caro-asercion"
+    },
+    {
+      "slug": "ring",
+      "author": "delapouite"
+    },
+    {
+      "slug": "ringed-beam",
+      "author": "lorc"
+    },
+    {
+      "slug": "riot-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "robber-hand",
+      "author": "darkzaitzev"
+    },
+    {
+      "slug": "rock",
+      "author": "john-redman"
+    },
+    {
+      "slug": "rogue",
+      "author": "lorc"
+    },
+    {
+      "slug": "roller-skate",
+      "author": "delapouite"
+    },
+    {
+      "slug": "rolling-bomb",
+      "author": "lorc"
+    },
+    {
+      "slug": "rolling-dice-cup",
+      "author": "delapouite"
+    },
+    {
+      "slug": "rolling-dices",
+      "author": "delapouite"
+    },
+    {
+      "slug": "roman-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "rosa-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "rose",
+      "author": "lorc"
+    },
+    {
+      "slug": "rough-wound",
+      "author": "lorc"
+    },
+    {
+      "slug": "round-knob",
+      "author": "delapouite"
+    },
+    {
+      "slug": "round-shield",
+      "author": "willdabeast"
+    },
+    {
+      "slug": "round-straw-bale",
+      "author": "delapouite"
+    },
+    {
+      "slug": "round-struck",
+      "author": "lorc"
+    },
+    {
+      "slug": "royal-love",
+      "author": "lorc"
+    },
+    {
+      "slug": "rubber-boot",
+      "author": "delapouite"
+    },
+    {
+      "slug": "rule-book",
+      "author": "delapouite"
+    },
+    {
+      "slug": "run",
+      "author": "lorc"
+    },
+    {
+      "slug": "rune-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "running-shoe",
+      "author": "delapouite"
+    },
+    {
+      "slug": "rusty-sword",
+      "author": "delapouite"
+    },
+    {
+      "slug": "saber-slash",
+      "author": "lorc"
+    },
+    {
+      "slug": "sabers-choc",
+      "author": "lorc"
+    },
+    {
+      "slug": "sacrificial-dagger",
+      "author": "lorc"
+    },
+    {
+      "slug": "sai",
+      "author": "delapouite"
+    },
+    {
+      "slug": "saiyan-suit",
+      "author": "delapouite"
+    },
+    {
+      "slug": "salamander",
+      "author": "lorc"
+    },
+    {
+      "slug": "sandal",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sands-of-time",
+      "author": "lorc"
+    },
+    {
+      "slug": "sauropod-skeleton",
+      "author": "caro-asercion"
+    },
+    {
+      "slug": "save-arrow",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sawed-off-shotgun",
+      "author": "delapouite"
+    },
+    {
+      "slug": "scabbard",
+      "author": "delapouite"
+    },
+    {
+      "slug": "scale-mail",
+      "author": "lorc"
+    },
+    {
+      "slug": "scalpel",
+      "author": "lorc"
+    },
+    {
+      "slug": "scalpel-strike",
+      "author": "lorc"
+    },
+    {
+      "slug": "scar-wound",
+      "author": "lorc"
+    },
+    {
+      "slug": "scissors",
+      "author": "lorc"
+    },
+    {
+      "slug": "scorpion-tail",
+      "author": "lorc"
+    },
+    {
+      "slug": "screen-impact",
+      "author": "lorc"
+    },
+    {
+      "slug": "scythe",
+      "author": "lorc"
+    },
+    {
+      "slug": "seedling",
+      "author": "delapouite"
+    },
+    {
+      "slug": "select",
+      "author": "sbed"
+    },
+    {
+      "slug": "self-love",
+      "author": "lorc"
+    },
+    {
+      "slug": "sell-card",
+      "author": "delapouite"
+    },
+    {
+      "slug": "semi-closed-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "severed-hand",
+      "author": "darkzaitzev"
+    },
+    {
+      "slug": "shadow-grasp",
+      "author": "lorc"
+    },
+    {
+      "slug": "shaking-hands",
+      "author": "delapouite"
+    },
+    {
+      "slug": "shambling-zombie",
+      "author": "delapouite"
+    },
+    {
+      "slug": "shamrock",
+      "author": "delapouite"
+    },
+    {
+      "slug": "shard-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "sharp-axe",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sharp-halberd",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sharped-teeth-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "shatter",
+      "author": "lorc"
+    },
+    {
+      "slug": "shattered-heart",
+      "author": "delapouite"
+    },
+    {
+      "slug": "shattered-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "sheikah-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "shield",
+      "author": "sbed"
+    },
+    {
+      "slug": "shield-bash",
+      "author": "delapouite"
+    },
+    {
+      "slug": "shield-bounces",
+      "author": "lorc"
+    },
+    {
+      "slug": "shield-disabled",
+      "author": "skoll"
+    },
+    {
+      "slug": "shield-echoes",
+      "author": "lorc"
+    },
+    {
+      "slug": "shield-impact",
+      "author": "delapouite"
+    },
+    {
+      "slug": "shield-opposition",
+      "author": "delapouite"
+    },
+    {
+      "slug": "shield-reflect",
+      "author": "lorc"
+    },
+    {
+      "slug": "shieldcomb",
+      "author": "lorc"
+    },
+    {
+      "slug": "shining-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "shining-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "shoulder-armor",
+      "author": "delapouite"
+    },
+    {
+      "slug": "shoulder-scales",
+      "author": "lorc"
+    },
+    {
+      "slug": "shut-rose",
+      "author": "lorc"
+    },
+    {
+      "slug": "sickle",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sideswipe",
+      "author": "felbrigg"
+    },
+    {
+      "slug": "sight-disabled",
+      "author": "skoll"
+    },
+    {
+      "slug": "sinusoidal-beam",
+      "author": "lorc"
+    },
+    {
+      "slug": "six-eyes",
+      "author": "lorc"
+    },
+    {
+      "slug": "skeletal-hand",
+      "author": "delapouite"
+    },
+    {
+      "slug": "skeleton",
+      "author": "skoll"
+    },
+    {
+      "slug": "skeleton-inside",
+      "author": "lorc"
+    },
+    {
+      "slug": "skeleton-key",
+      "author": "lorc"
+    },
+    {
+      "slug": "ski-boot",
+      "author": "delapouite"
+    },
+    {
+      "slug": "skull-bolt",
+      "author": "lorc"
+    },
+    {
+      "slug": "skull-crack",
+      "author": "lorc"
+    },
+    {
+      "slug": "skull-crossed-bones",
+      "author": "lorc"
+    },
+    {
+      "slug": "skull-in-jar",
+      "author": "lorc"
+    },
+    {
+      "slug": "skull-mask",
+      "author": "lorc"
+    },
+    {
+      "slug": "skull-ring",
+      "author": "lorc"
+    },
+    {
+      "slug": "skull-sabertooth",
+      "author": "darkzaitzev"
+    },
+    {
+      "slug": "skull-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "skull-signet",
+      "author": "lorc"
+    },
+    {
+      "slug": "skull-slices",
+      "author": "lorc"
+    },
+    {
+      "slug": "skull-staff",
+      "author": "delapouite"
+    },
+    {
+      "slug": "skull-with-syringe",
+      "author": "zajkonur"
+    },
+    {
+      "slug": "slalom",
+      "author": "delapouite"
+    },
+    {
+      "slug": "slap",
+      "author": "lorc"
+    },
+    {
+      "slug": "slashed-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "slicing-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "slippers",
+      "author": "delapouite"
+    },
+    {
+      "slug": "small-fire",
+      "author": "lorc"
+    },
+    {
+      "slug": "smash-arrows",
+      "author": "lorc"
+    },
+    {
+      "slug": "smitten",
+      "author": "lorc"
+    },
+    {
+      "slug": "smoke-bomb",
+      "author": "darkzaitzev"
+    },
+    {
+      "slug": "smoking-finger",
+      "author": "lorc"
+    },
+    {
+      "slug": "snail-eyes",
+      "author": "delapouite"
+    },
+    {
+      "slug": "snake-bite",
+      "author": "lorc"
+    },
+    {
+      "slug": "snatch",
+      "author": "lorc"
+    },
+    {
+      "slug": "snow-bottle",
+      "author": "lorc"
+    },
+    {
+      "slug": "snowboard",
+      "author": "delapouite"
+    },
+    {
+      "slug": "snowflake-1",
+      "author": "lorc"
+    },
+    {
+      "slug": "snowflake-2",
+      "author": "lorc"
+    },
+    {
+      "slug": "snowing",
+      "author": "lorc"
+    },
+    {
+      "slug": "snowman",
+      "author": "lorc"
+    },
+    {
+      "slug": "socks",
+      "author": "delapouite"
+    },
+    {
+      "slug": "solar-time",
+      "author": "delapouite"
+    },
+    {
+      "slug": "solid-leaf",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sonic-boom",
+      "author": "lorc"
+    },
+    {
+      "slug": "sonic-lightning",
+      "author": "lorc"
+    },
+    {
+      "slug": "sonic-shoes",
+      "author": "delapouite"
+    },
+    {
+      "slug": "space-suit",
+      "author": "lorc"
+    },
+    {
+      "slug": "spade-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "spark-spirit",
+      "author": "lorc"
+    },
+    {
+      "slug": "sparkling-sabre",
+      "author": "lorc"
+    },
+    {
+      "slug": "sparky-bomb",
+      "author": "lorc"
+    },
+    {
+      "slug": "spartan",
+      "author": "lorc"
+    },
+    {
+      "slug": "spartan-helmet",
+      "author": "delapouite"
+    },
+    {
+      "slug": "spatter",
+      "author": "lorc"
+    },
+    {
+      "slug": "spear-feather",
+      "author": "delapouite"
+    },
+    {
+      "slug": "spear-hook",
+      "author": "lorc"
+    },
+    {
+      "slug": "spearfishing",
+      "author": "delapouite"
+    },
+    {
+      "slug": "spears",
+      "author": "lorc"
+    },
+    {
+      "slug": "spectacle-lenses",
+      "author": "lorc"
+    },
+    {
+      "slug": "spectacles",
+      "author": "lorc"
+    },
+    {
+      "slug": "spider-eye",
+      "author": "delapouite"
+    },
+    {
+      "slug": "spiked-armor",
+      "author": "lorc"
+    },
+    {
+      "slug": "spiked-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "spiked-shoulder-armor",
+      "author": "delapouite"
+    },
+    {
+      "slug": "spiky-eclipse",
+      "author": "lorc"
+    },
+    {
+      "slug": "spiky-explosion",
+      "author": "lorc"
+    },
+    {
+      "slug": "spiky-field",
+      "author": "lorc"
+    },
+    {
+      "slug": "spill",
+      "author": "lorc"
+    },
+    {
+      "slug": "spinal-coil",
+      "author": "lorc"
+    },
+    {
+      "slug": "spine-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "spinning-blades",
+      "author": "lorc"
+    },
+    {
+      "slug": "spinning-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "spiral-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "spiral-bloom",
+      "author": "lorc"
+    },
+    {
+      "slug": "spiral-hilt",
+      "author": "delapouite"
+    },
+    {
+      "slug": "spiral-thrust",
+      "author": "lorc"
+    },
+    {
+      "slug": "split-arrows",
+      "author": "delapouite"
+    },
+    {
+      "slug": "split-body",
+      "author": "lorc"
+    },
+    {
+      "slug": "splurt",
+      "author": "lorc"
+    },
+    {
+      "slug": "spock-hand",
+      "author": "delapouite"
+    },
+    {
+      "slug": "spooky-house",
+      "author": "delapouite"
+    },
+    {
+      "slug": "spoted-flower",
+      "author": "lorc"
+    },
+    {
+      "slug": "spotted-arrowhead",
+      "author": "lorc"
+    },
+    {
+      "slug": "spotted-wound",
+      "author": "lorc"
+    },
+    {
+      "slug": "spray",
+      "author": "lorc"
+    },
+    {
+      "slug": "sprout",
+      "author": "lorc"
+    },
+    {
+      "slug": "sprout-disc",
+      "author": "lorc"
+    },
+    {
+      "slug": "spyglass",
+      "author": "lorc"
+    },
+    {
+      "slug": "squib",
+      "author": "lorc"
+    },
+    {
+      "slug": "stabbed-note",
+      "author": "delapouite"
+    },
+    {
+      "slug": "stake-hammer",
+      "author": "delapouite"
+    },
+    {
+      "slug": "stalactites",
+      "author": "delapouite"
+    },
+    {
+      "slug": "stalagtite",
+      "author": "lorc"
+    },
+    {
+      "slug": "star-pupil",
+      "author": "lorc"
+    },
+    {
+      "slug": "star-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "static",
+      "author": "lorc"
+    },
+    {
+      "slug": "static-waves",
+      "author": "lorc"
+    },
+    {
+      "slug": "steampunk-goggles",
+      "author": "delapouite"
+    },
+    {
+      "slug": "steel-claws",
+      "author": "skoll"
+    },
+    {
+      "slug": "steeltoe-boots",
+      "author": "lorc"
+    },
+    {
+      "slug": "stegosaurus-scales",
+      "author": "delapouite"
+    },
+    {
+      "slug": "stethoscope",
+      "author": "delapouite"
+    },
+    {
+      "slug": "stick-grenade",
+      "author": "skoll"
+    },
+    {
+      "slug": "sticking-plaster",
+      "author": "lorc"
+    },
+    {
+      "slug": "sticky-boot",
+      "author": "delapouite"
+    },
+    {
+      "slug": "stigmata",
+      "author": "lorc"
+    },
+    {
+      "slug": "stiletto",
+      "author": "skoll"
+    },
+    {
+      "slug": "stitched-wound",
+      "author": "lorc"
+    },
+    {
+      "slug": "stone-axe",
+      "author": "lorc"
+    },
+    {
+      "slug": "stone-crafting",
+      "author": "lorc"
+    },
+    {
+      "slug": "stone-spear",
+      "author": "lorc"
+    },
+    {
+      "slug": "stoned-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "stopwatch",
+      "author": "skoll"
+    },
+    {
+      "slug": "striking-arrows",
+      "author": "lorc"
+    },
+    {
+      "slug": "striking-balls",
+      "author": "lorc"
+    },
+    {
+      "slug": "striking-clamps",
+      "author": "lorc"
+    },
+    {
+      "slug": "striking-splinter",
+      "author": "lorc"
+    },
+    {
+      "slug": "striped-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "stun-grenade",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sugar-cane",
+      "author": "delapouite"
+    },
+    {
+      "slug": "suits",
+      "author": "lorc"
+    },
+    {
+      "slug": "summits",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sun-radiations",
+      "author": "lorc"
+    },
+    {
+      "slug": "sun-spear",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sundial",
+      "author": "lorc"
+    },
+    {
+      "slug": "sunflower",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sunglasses",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sunken-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "sunrise",
+      "author": "lorc"
+    },
+    {
+      "slug": "super-mushroom",
+      "author": "lorc"
+    },
+    {
+      "slug": "supersonic-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "supersonic-bullet",
+      "author": "lorc"
+    },
+    {
+      "slug": "surprised-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "surrounded-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "surrounded-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "sverd-i-fjell",
+      "author": "delapouite"
+    },
+    {
+      "slug": "swamp",
+      "author": "delapouite"
+    },
+    {
+      "slug": "swimfins",
+      "author": "delapouite"
+    },
+    {
+      "slug": "swirled-shell",
+      "author": "skoll"
+    },
+    {
+      "slug": "swiss-army-knife",
+      "author": "delapouite"
+    },
+    {
+      "slug": "switchblade",
+      "author": "skoll"
+    },
+    {
+      "slug": "sword-altar",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sword-array",
+      "author": "lorc"
+    },
+    {
+      "slug": "sword-brandish",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sword-break",
+      "author": "lorc"
+    },
+    {
+      "slug": "sword-clash",
+      "author": "lorc"
+    },
+    {
+      "slug": "sword-hilt",
+      "author": "lorc"
+    },
+    {
+      "slug": "sword-in-stone",
+      "author": "lorc"
+    },
+    {
+      "slug": "sword-mold",
+      "author": "delapouite"
+    },
+    {
+      "slug": "sword-slice",
+      "author": "lorc"
+    },
+    {
+      "slug": "sword-smithing",
+      "author": "lorc"
+    },
+    {
+      "slug": "sword-spade",
+      "author": "lorc"
+    },
+    {
+      "slug": "sword-spin",
+      "author": "lorc"
+    },
+    {
+      "slug": "sword-tie",
+      "author": "lorc"
+    },
+    {
+      "slug": "sword-wound",
+      "author": "lorc"
+    },
+    {
+      "slug": "swordman",
+      "author": "cathelineau"
+    },
+    {
+      "slug": "swords-emblem",
+      "author": "lorc"
+    },
+    {
+      "slug": "swords-power",
+      "author": "delapouite"
+    },
+    {
+      "slug": "swordwoman",
+      "author": "cathelineau"
+    },
+    {
+      "slug": "syringe",
+      "author": "lorc"
+    },
+    {
+      "slug": "t-rex-skull",
+      "author": "delapouite"
+    },
+    {
+      "slug": "tabi-boot",
+      "author": "darkzaitzev"
+    },
+    {
+      "slug": "take-my-money",
+      "author": "delapouite"
+    },
+    {
+      "slug": "tally-mark-5",
+      "author": "delapouite"
+    },
+    {
+      "slug": "target-arrows",
+      "author": "lorc"
+    },
+    {
+      "slug": "target-dummy",
+      "author": "lorc"
+    },
+    {
+      "slug": "target-laser",
+      "author": "sbed"
+    },
+    {
+      "slug": "target-poster",
+      "author": "delapouite"
+    },
+    {
+      "slug": "target-prize",
+      "author": "delapouite"
+    },
+    {
+      "slug": "target-shot",
+      "author": "lorc"
+    },
+    {
+      "slug": "targeted",
+      "author": "sbed"
+    },
+    {
+      "slug": "targeting",
+      "author": "lorc"
+    },
+    {
+      "slug": "tear-tracks",
+      "author": "lorc"
+    },
+    {
+      "slug": "tearing",
+      "author": "lorc"
+    },
+    {
+      "slug": "techno-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "telefrag",
+      "author": "sbed"
+    },
+    {
+      "slug": "teller-mine",
+      "author": "skoll"
+    },
+    {
+      "slug": "templar-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "templar-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "templar-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "temporary-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "tentacle-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "tentacles-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "tesla-coil",
+      "author": "lorc"
+    },
+    {
+      "slug": "tesla-turret",
+      "author": "lorc"
+    },
+    {
+      "slug": "test-tube-held",
+      "author": "caro-asercion"
+    },
+    {
+      "slug": "thermometer-cold",
+      "author": "delapouite"
+    },
+    {
+      "slug": "third-eye",
+      "author": "lorc"
+    },
+    {
+      "slug": "thor-fist",
+      "author": "lorc"
+    },
+    {
+      "slug": "thor-hammer",
+      "author": "delapouite"
+    },
+    {
+      "slug": "thorn-helix",
+      "author": "lorc"
+    },
+    {
+      "slug": "thorned-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "three-burning-balls",
+      "author": "lorc"
+    },
+    {
+      "slug": "three-leaves",
+      "author": "lorc"
+    },
+    {
+      "slug": "thrown-charcoal",
+      "author": "lorc"
+    },
+    {
+      "slug": "thrown-daggers",
+      "author": "lorc"
+    },
+    {
+      "slug": "thrown-knife",
+      "author": "lorc"
+    },
+    {
+      "slug": "thrown-spear",
+      "author": "lorc"
+    },
+    {
+      "slug": "thrust",
+      "author": "felbrigg"
+    },
+    {
+      "slug": "thrust-bend",
+      "author": "delapouite"
+    },
+    {
+      "slug": "thumb-down",
+      "author": "delapouite"
+    },
+    {
+      "slug": "thumb-up",
+      "author": "delapouite"
+    },
+    {
+      "slug": "thunder-blade",
+      "author": "lorc"
+    },
+    {
+      "slug": "thunder-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "thunder-struck",
+      "author": "lorc"
+    },
+    {
+      "slug": "thunderball",
+      "author": "lorc"
+    },
+    {
+      "slug": "time-bomb",
+      "author": "lorc"
+    },
+    {
+      "slug": "time-dynamite",
+      "author": "delapouite"
+    },
+    {
+      "slug": "time-synchronization",
+      "author": "delapouite"
+    },
+    {
+      "slug": "time-trap",
+      "author": "lorc"
+    },
+    {
+      "slug": "tired-eye",
+      "author": "delapouite"
+    },
+    {
+      "slug": "tomahawk",
+      "author": "delapouite"
+    },
+    {
+      "slug": "tooth",
+      "author": "lorc"
+    },
+    {
+      "slug": "torch",
+      "author": "delapouite"
+    },
+    {
+      "slug": "torpedo",
+      "author": "delapouite"
+    },
+    {
+      "slug": "toy-mallet",
+      "author": "delapouite"
+    },
+    {
+      "slug": "trade",
+      "author": "lorc"
+    },
+    {
+      "slug": "trample",
+      "author": "sbed"
+    },
+    {
+      "slug": "transfuse",
+      "author": "lorc"
+    },
+    {
+      "slug": "tread",
+      "author": "lorc"
+    },
+    {
+      "slug": "tree-branch",
+      "author": "lorc"
+    },
+    {
+      "slug": "tree-growth",
+      "author": "delapouite"
+    },
+    {
+      "slug": "trefoil-lily",
+      "author": "lorc"
+    },
+    {
+      "slug": "trefoil-shuriken",
+      "author": "lorc"
+    },
+    {
+      "slug": "trench-assault",
+      "author": "quoting"
+    },
+    {
+      "slug": "trench-body-armor",
+      "author": "skoll"
+    },
+    {
+      "slug": "trench-knife",
+      "author": "skoll"
+    },
+    {
+      "slug": "triangle-target",
+      "author": "delapouite"
+    },
+    {
+      "slug": "tribal-gear",
+      "author": "delapouite"
+    },
+    {
+      "slug": "tribal-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "trident-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "triple-skulls",
+      "author": "lorc"
+    },
+    {
+      "slug": "tripwire",
+      "author": "lorc"
+    },
+    {
+      "slug": "tron-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "truce",
+      "author": "delapouite"
+    },
+    {
+      "slug": "tumbleweed",
+      "author": "delapouite"
+    },
+    {
+      "slug": "twirly-flower",
+      "author": "lorc"
+    },
+    {
+      "slug": "two-handed-sword",
+      "author": "delapouite"
+    },
+    {
+      "slug": "umbrella-bayonet",
+      "author": "delapouite"
+    },
+    {
+      "slug": "uncertainty",
+      "author": "lorc"
+    },
+    {
+      "slug": "underhand",
+      "author": "felbrigg"
+    },
+    {
+      "slug": "unfriendly-fire",
+      "author": "lorc"
+    },
+    {
+      "slug": "unlit-bomb",
+      "author": "lorc"
+    },
+    {
+      "slug": "unstable-orb",
+      "author": "lorc"
+    },
+    {
+      "slug": "unstable-projectile",
+      "author": "lorc"
+    },
+    {
+      "slug": "up-card",
+      "author": "delapouite"
+    },
+    {
+      "slug": "upgrade",
+      "author": "delapouite"
+    },
+    {
+      "slug": "usable",
+      "author": "sbed"
+    },
+    {
+      "slug": "vanilla-flower",
+      "author": "lorc"
+    },
+    {
+      "slug": "velociraptor-tracks",
+      "author": "delapouite"
+    },
+    {
+      "slug": "venus-flytrap",
+      "author": "caro-asercion"
+    },
+    {
+      "slug": "vertical-flip",
+      "author": "delapouite"
+    },
+    {
+      "slug": "vibrating-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "viking-shield",
+      "author": "delapouite"
+    },
+    {
+      "slug": "vine-flower",
+      "author": "lorc"
+    },
+    {
+      "slug": "vine-leaf",
+      "author": "lorc"
+    },
+    {
+      "slug": "vine-whip",
+      "author": "lorc"
+    },
+    {
+      "slug": "vines",
+      "author": "delapouite"
+    },
+    {
+      "slug": "viola",
+      "author": "lorc"
+    },
+    {
+      "slug": "virtual-marker",
+      "author": "delapouite"
+    },
+    {
+      "slug": "virus",
+      "author": "lorc"
+    },
+    {
+      "slug": "visored-helm",
+      "author": "lorc"
+    },
+    {
+      "slug": "volcano",
+      "author": "lorc"
+    },
+    {
+      "slug": "vomiting",
+      "author": "lorc"
+    },
+    {
+      "slug": "walking-boot",
+      "author": "lorc"
+    },
+    {
+      "slug": "war-axe",
+      "author": "delapouite"
+    },
+    {
+      "slug": "warhammer",
+      "author": "delapouite"
+    },
+    {
+      "slug": "warlock-eye",
+      "author": "delapouite"
+    },
+    {
+      "slug": "wasp-sting",
+      "author": "lorc"
+    },
+    {
+      "slug": "watch",
+      "author": "delapouite"
+    },
+    {
+      "slug": "water-bolt",
+      "author": "lorc"
+    },
+    {
+      "slug": "water-recycling",
+      "author": "delapouite"
+    },
+    {
+      "slug": "water-splash",
+      "author": "lorc"
+    },
+    {
+      "slug": "wave-strike",
+      "author": "lorc"
+    },
+    {
+      "slug": "wavy-itinerary",
+      "author": "lorc"
+    },
+    {
+      "slug": "wheat",
+      "author": "lorc"
+    },
+    {
+      "slug": "wide-arrow-dunk",
+      "author": "lorc"
+    },
+    {
+      "slug": "wildfires",
+      "author": "lorc"
+    },
+    {
+      "slug": "william-tell",
+      "author": "lorc"
+    },
+    {
+      "slug": "william-tell-skull",
+      "author": "lorc"
+    },
+    {
+      "slug": "windy-stripes",
+      "author": "lorc"
+    },
+    {
+      "slug": "winged-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "winged-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "winged-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "wingfoot",
+      "author": "lorc"
+    },
+    {
+      "slug": "winter-gloves",
+      "author": "delapouite"
+    },
+    {
+      "slug": "winter-hat",
+      "author": "delapouite"
+    },
+    {
+      "slug": "wolverine-claws",
+      "author": "delapouite"
+    },
+    {
+      "slug": "wood-axe",
+      "author": "lorc"
+    },
+    {
+      "slug": "wood-stick",
+      "author": "delapouite"
+    },
+    {
+      "slug": "wooden-clogs",
+      "author": "delapouite"
+    },
+    {
+      "slug": "wooden-pegleg",
+      "author": "delapouite"
+    },
+    {
+      "slug": "worried-eyes",
+      "author": "lorc"
+    },
+    {
+      "slug": "wrapped-heart",
+      "author": "lorc"
+    },
+    {
+      "slug": "zebra-shield",
+      "author": "lorc"
+    },
+    {
+      "slug": "zeus-sword",
+      "author": "lorc"
+    },
+    {
+      "slug": "zig-arrow",
+      "author": "lorc"
+    },
+    {
+      "slug": "zigzag-leaf",
+      "author": "lorc"
+    }
+  ]
+}

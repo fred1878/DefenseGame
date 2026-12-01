@@ -74,6 +74,7 @@ export function mockEnemyInstance(
     id: "e",
     speedWu: 60,
     damage: 8,
+    damageType: "impact",
     weight: 100,
     textureKey: "enemy_grunt",
     cardinalFacing: "s",

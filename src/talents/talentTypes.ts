@@ -100,6 +100,38 @@ export type TalentAbility =
   | { kind: "rewind"; windowMs: number; wardMs: number }
   /** A lethal hit is survived once a night at `hpFloor`, then a short ward. */
   | { kind: "refuseDeath"; hpFloor: number; wardMs: number }
+  /** Still Hour: less damage taken after mitigation while channelling. */
+  | { kind: "channelGuard"; damageTakenMult: number }
+  /** Due Time: less damage taken after mitigation while any cast runs. */
+  | { kind: "castGuard"; pctPerRank: number }
+  /** Hold the Line: +1 flat reduction per step planted, +1 cap per rank. */
+  | { kind: "holdTheLine"; stepMs: number; decayMs: number; maxSteps: number }
+  /** Unbowed: flat reduction that rises as health falls. */
+  | { kind: "lowHpReduction"; maxBonus: number; fromHpPct: number }
+  /** Grit: flat reduction from hits taken in a row. */
+  | {
+      kind: "gritStacks";
+      perStack: number;
+      maxStacks: number;
+      windowMs: number;
+      holdMs: number;
+    }
+  /** Last Stand: damage and flat reduction below a health threshold. */
+  | {
+      kind: "cornered";
+      hpPct: number;
+      damagePct: number;
+      flatReduction: number;
+    }
+  /** Shieldwall: melee hits land softer while Hold the Line is at full ramp. */
+  | { kind: "plantedGuard"; meleeMult: number }
+  /** Adaptive Armor: armour from hits taken, refreshed by each new hit. */
+  | {
+      kind: "armourStacks";
+      armourPerRank: number;
+      maxStacks: number;
+      ms: number;
+    }
   /** Flat damage reduction is multiplied while the player has stood still. */
   | { kind: "stillField"; stillMs: number; multiplier: number }
   /** Every `cooldownMs` nearby enemies and their shots stop for `stunMs`. */
@@ -123,7 +155,6 @@ export type TalentAbility =
       lifeMs: number;
       radiusWu: number;
       slowPct: number;
-      ms: number;
     }
   /** Every slow applied is stronger, and slowing areas are wider. */
   | { kind: "slowStrength"; pctPerRank: number; aoeRadiusPct: number }
@@ -173,7 +204,48 @@ export type TalentAbility =
   /** Every hit rolls crit twice; a double crit adds `bonusPct`% damage. */
   | { kind: "doubleCrit"; bonusPct: number }
   /** Every hit taken rolls crit: half damage, and a lethal one is survived. */
-  | { kind: "fateRoll"; wardMs: number };
+  | { kind: "fateRoll"; wardMs: number }
+  /** Grave Gift / Gravecall: how many zombies the night raises. */
+  | { kind: "risenZombie"; count: number }
+  /** Spirit Caller / Deathless Vow: how many wraiths the night raises. */
+  | { kind: "risenWraith"; count: number; lifeStealPct?: number }
+  /**
+   * Gravecall's revive charge: `kills` enemy kills to recharge, ally killing
+   * blows count `allyKillsCount`, and `reductionPerRank` cuts the cost per rank.
+   */
+  | {
+      kind: "zombieRevive";
+      kills: number;
+      allyKillsCount: number;
+      reductionPerRank: number;
+    }
+  /** Cold Hands: melee ally hits slow while the player's frost window is up. */
+  | { kind: "allyOnHitSlow"; slowPct: number; ms: number; windowMs: number }
+  /** Requiem: each ally hit grants spell vamp for a short window. */
+  | { kind: "spellVampOnAllyHit"; pct: number; ms: number }
+  /** Choir Initiate: max HP per ally summoned this fight. */
+  | { kind: "summonMaxHp"; hp: number }
+  /** Chorus Master: attack speed per ally currently summoned. */
+  | { kind: "chorusSpeed"; pctPerAlly: number }
+  /** Necrotic Bloom: frost spells also deal this share of their damage as shadow. */
+  | { kind: "frostShadowRider"; pct: number }
+  /** Grave Pact: an ally death heals the player and halves incoming damage. */
+  | {
+      kind: "gravePact";
+      healPct: number;
+      ms: number;
+      damageTakenMult: number;
+    }
+  /** Deathless: Shadowform's length, spell damage and the twin bolts per cast. */
+  | {
+      kind: "deathlessShadowform";
+      durationMs: number;
+      spellDamagePct: number;
+      shadowDamagePct: number;
+      boltPowerPct: number;
+    }
+  /** Deathless Vow: the player heals for a share of the wraiths' damage. */
+  | { kind: "allyDamageHeal"; healPct: number };
 
 /** What one rank of a node, one attunement tier or one pact rank adds. */
 export type TalentEffect = {

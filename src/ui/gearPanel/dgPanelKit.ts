@@ -779,6 +779,31 @@ export class DgKit {
  */
 type PaintedText = { color?: string; fontStyle?: string; glow?: string };
 
+/** Blur (px) of the halo `setTextGlow` paints behind a name. */
+const GLOW_BLUR = 10;
+
+/**
+ * The parts of a Phaser `Text` read back here, as a structural type: the fake
+ * scene's stand-ins carry none of it, and a real Text carries all of it.
+ */
+type LiveText = {
+  context?: CanvasRenderingContext2D | null;
+  letterSpacing?: number;
+  padding?: { left?: number; right?: number } | null;
+  style?: {
+    color?: string;
+    fontStyle?: string;
+    fontSize?: string;
+    fontFamily?: string;
+    strokeThickness?: number;
+    wordWrap?: unknown;
+    shadowColor?: string;
+    shadowBlur?: number;
+    shadowStroke?: boolean;
+    shadowFill?: boolean;
+  } | null;
+};
+
 /**
  * What the helpers below last wrote to each Text. `setColor`, `setFontStyle`
  * and `setShadow` each re-render the text's canvas — a full measureText plus a
@@ -788,11 +813,51 @@ type PaintedText = { color?: string; fontStyle?: string; glow?: string };
  */
 const paintedText = new WeakMap<Phaser.GameObjects.Text, PaintedText>();
 
+/**
+ * The remembered style, minus any field the Text no longer matches. A direct
+ * `setColor` / `setFontStyle` / `setShadow` elsewhere overwrites the style
+ * without telling this cache, so a stale entry would make the next helper call
+ * skip a write the label still needs. Reading the live style back and
+ * forgetting what disagrees keeps every helper safe to mix with direct writes.
+ */
+function painted(t: Phaser.GameObjects.Text): PaintedText {
+  const known = paintedText.get(t) ?? {};
+  const style = (t as unknown as LiveText).style;
+  // The fake scene hands back a recording stub, not a style object: nothing to
+  // verify against, so trust what the helpers wrote.
+  if (!style || typeof style !== "object") return known;
+  const next: PaintedText = { ...known };
+  if (next.color !== undefined && style.color !== next.color) delete next.color;
+  if (next.fontStyle !== undefined && style.fontStyle !== next.fontStyle) {
+    delete next.fontStyle;
+  }
+  if (next.glow !== undefined && !glowMatches(style, next.glow)) {
+    delete next.glow;
+  }
+  return next;
+}
+
+/** True when `style` already carries exactly the shadow `setTextGlow` writes. */
+function glowMatches(
+  style: NonNullable<LiveText["style"]>,
+  glow: string,
+): boolean {
+  if (glow === "") {
+    return style.shadowBlur === 0 && !style.shadowStroke && !style.shadowFill;
+  }
+  return (
+    style.shadowColor === glow &&
+    style.shadowBlur === GLOW_BLUR &&
+    style.shadowFill === true &&
+    !style.shadowStroke
+  );
+}
+
 /** Recolour a Text, skipping the canvas re-render when it is already that colour. */
 export function setTextColor(t: Phaser.GameObjects.Text, color: string): void {
-  const painted = paintedText.get(t) ?? {};
-  if (painted.color === color) return;
-  paintedText.set(t, { ...painted, color });
+  const known = painted(t);
+  if (known.color === color) return;
+  paintedText.set(t, { ...known, color });
   t.setColor(color);
 }
 
@@ -801,9 +866,9 @@ export function setTextFontStyle(
   t: Phaser.GameObjects.Text,
   fontStyle: string,
 ): void {
-  const painted = paintedText.get(t) ?? {};
-  if (painted.fontStyle === fontStyle) return;
-  paintedText.set(t, { ...painted, fontStyle });
+  const known = painted(t);
+  if (known.fontStyle === fontStyle) return;
+  paintedText.set(t, { ...known, fontStyle });
   t.setFontStyle(fontStyle);
 }
 
@@ -814,11 +879,11 @@ export function setTextGlow(
   on: boolean,
 ): void {
   const glow = on ? color : "";
-  const painted = paintedText.get(t) ?? {};
-  if (painted.glow === glow) return;
-  paintedText.set(t, { ...painted, glow });
+  const known = painted(t);
+  if (known.glow === glow) return;
+  paintedText.set(t, { ...known, glow });
   if (on) {
-    t.setShadow(0, 0, color, 10, false, true);
+    t.setShadow(0, 0, color, GLOW_BLUR, false, true);
   } else {
     t.setShadow(0, 0, "#000000", 0, false, false);
   }
@@ -952,13 +1017,16 @@ export function fitTextShrinking(
 ): void {
   const startPx = Number.parseFloat(String(t.style.fontSize)) || 13;
   let px = startPx;
-  t.setFontSize(px);
-  t.setText(str);
-  while (px > minPx && (t.width || 0) > maxW) {
-    px -= 1;
-    t.setFontSize(px);
+  if (!fitUpToDate(t, str, maxW)) {
+    // Measure each step instead of rendering it: `setFontSize` re-rasterises too.
+    while (px > minPx) {
+      const w = lineWidthAt(t, str, px);
+      if (w === null || w <= maxW) break;
+      px -= 1;
+    }
+    if (px !== startPx) t.setFontSize(px);
   }
-  if ((t.width || 0) > maxW) fitText(t, str, maxW);
+  fitText(t, str, maxW);
 }
 
 /**
@@ -969,13 +1037,127 @@ export function fitGoldText(t: Phaser.GameObjects.Text, str: string): void {
   fitTextShrinking(t, str, 62, 12);
 }
 
-/** Trim `str` with "…" until the text fits `maxW` (no-op when width is unknown). */
+/**
+ * Width Phaser would give `str` on one line of `t`, measured on the Text's own
+ * canvas context instead of by rendering it. Null when the answer has to come
+ * from Phaser: multi-line or wrapped strings measure as their widest rendered
+ * line, and a stand-in object (the fake scene in unit tests) has no context.
+ */
+function lineWidth(t: Phaser.GameObjects.Text, str: string): number | null {
+  const style = (t as unknown as LiveText).style;
+  const px = Number.parseFloat(String(style?.fontSize)) || 13;
+  return lineWidthAt(t, str, px);
+}
+
+/** `lineWidth` at a given font size (`fitTextShrinking` measures its steps). */
+function lineWidthAt(
+  t: Phaser.GameObjects.Text,
+  str: string,
+  px: number,
+): number | null {
+  const text = t as unknown as LiveText;
+  const style = text.style;
+  const ctx = text.context;
+  if (!style?.fontFamily || !ctx || typeof ctx.measureText !== "function") {
+    return null;
+  }
+  if (style.wordWrap || str.includes("\n")) return null;
+  ctx.font = [style.fontStyle, `${px}px`, style.fontFamily].join(" ").trim();
+  // Mirrors Phaser's GetTextSize: stroke width plus the glyphs (per character
+  // when letter spacing is on), rounded up, plus the Text's padding.
+  const spacing = text.letterSpacing ?? 0;
+  let w = style.strokeThickness ?? 0;
+  if (spacing === 0) {
+    w += ctx.measureText(str).width;
+  } else {
+    for (let i = 0; i < str.length; i++) w += ctx.measureText(str[i]!).width;
+    w += spacing * Math.max(0, str.length - 1);
+  }
+  return Math.ceil(w) + (text.padding?.left ?? 0) + (text.padding?.right ?? 0);
+}
+
+/**
+ * The last label `fitText` produced for a Text, so fitting the same request
+ * again measures nothing. A warm panel reopen re-fits every card label; the
+ * answer cannot have changed unless the Text, its font or the request did,
+ * and all three are checked before trusting this.
+ */
+type FitMemo = { src: string; maxW: number; font: string; out: string };
+const fitMemo = new WeakMap<Phaser.GameObjects.Text, FitMemo>();
+
+/** The font Phaser draws a Text in (`"bold 15px Family"`); "" for a stand-in. */
+function fontOf(t: Phaser.GameObjects.Text): string {
+  const style = (t as unknown as LiveText).style;
+  if (!style?.fontFamily) return "";
+  return [style.fontStyle, style.fontSize, style.fontFamily].join(" ").trim();
+}
+
+/** True when `t` already shows the label `fitText` would produce for this request. */
+function fitUpToDate(
+  t: Phaser.GameObjects.Text,
+  str: string,
+  maxW: number,
+): boolean {
+  const memo = fitMemo.get(t);
+  return (
+    memo !== undefined &&
+    memo.src === str &&
+    memo.maxW === maxW &&
+    memo.font === fontOf(t) &&
+    t.text === memo.out
+  );
+}
+
+/**
+ * Trim `str` with "…" until the text fits `maxW` (no-op when width is unknown).
+ * The widest fitting prefix is found by measuring, then written once: `setText`
+ * re-rasterises and re-uploads the whole label, so trimming a character at a
+ * time re-renders it a dozen times — even when the label on screen already ends
+ * up identical, which is what a warm panel reopen was paying for.
+ */
 export function fitText(
   t: Phaser.GameObjects.Text,
   str: string,
   maxW: number,
 ): void {
-  t.setText(str);
+  if (fitUpToDate(t, str, maxW)) return;
+  const full = lineWidth(t, str);
+  if (full === null) {
+    t.setText(str);
+    trimByRendering(t, str, maxW);
+    // Phaser's own width answered this one; nothing worth remembering.
+    fitMemo.delete(t);
+    return;
+  }
+  const out = full <= maxW ? str : trimmedToWidth(t, str, maxW);
+  t.setText(out);
+  fitMemo.set(t, { src: str, maxW, font: fontOf(t), out });
+}
+
+/** The widest prefix of `str` that fits `maxW` with an "…" (at least one char). */
+function trimmedToWidth(
+  t: Phaser.GameObjects.Text,
+  str: string,
+  maxW: number,
+): string {
+  let lo = 1;
+  let hi = str.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    const candidate = `${str.slice(0, mid).trimEnd()}…`;
+    const w = lineWidth(t, candidate);
+    if (w !== null && w <= maxW) lo = mid;
+    else hi = mid - 1;
+  }
+  return `${str.slice(0, lo).trimEnd()}…`;
+}
+
+/** Fallback trim against Phaser's own width, for text that cannot be measured. */
+function trimByRendering(
+  t: Phaser.GameObjects.Text,
+  str: string,
+  maxW: number,
+): void {
   let s = str;
   while (s.length > 1 && (t.width || 0) > maxW) {
     s = s.slice(0, -1);

@@ -82,10 +82,10 @@ Destruction is new this pass: spell power and element damage that lift the
 spell bar and, because a bomb lands through the spell path, the flasks too.
 Kairos is now the control tree, built almost entirely from slows and stuns.
 Wager's kit is real now: Copper Coin flips on every crit and the payout scales
-with the build's crit chance and crit damage. Bone Choir and Survivor keep their stat
-skeletons while their kits (raising the dead, the tank wage) wait for a later
-pass; Defender holds the ten ranged nodes from the retired Marksman tree
-until its own kit is written. [TALENT_KITS.md](./TALENT_KITS.md) records what
+with the build's crit chance and crit damage. Bone Choir now ships its kit (the
+risen, spell vamp and shadow); Survivor keeps its stat skeleton while its kit
+(the tank wage) waits for a later pass, and Defender holds the ten ranged nodes
+from the retired Marksman tree until its own kit is written. [TALENT_KITS.md](./TALENT_KITS.md) records what
 this pass shipped and the node-by-node plan for those kits, Kairos first.
 
 ### Blade — melee, armour, sustain
@@ -147,20 +147,45 @@ echo (Cascade) rolls again after every repeat, with no depth limit. Each
 repeat lands 120ms after the previous one, so a chain spreads over time instead
 of stacking in a single frame.
 
-### Bone Choir — frost, spell power, borrowed strength
+### Bone Choir — frost, spell power, spell vamp and the risen
 
-The caster tree now: spell power and frost at I–II, a cooldown/lifesteal
-pick-one at III, one follow-up at IV for every opener, and three capstones.
+The caster tree trades lifesteal for a second body on the field: Grave Gift
+raises a zombie at night start, Spirit Caller a wraith, Gravecall a second
+zombie plus a revive charge on the bar, and Deathless Vow a second wraith.
+Every lifesteal line became spell vamp, so the tree is the spell-sustain tree
+and Blade keeps lifesteal.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Grave Touch** 2: +4% spell power · **Ossuary** 2: +5 armour · **Choir Initiate** 1: +6 max HP |
-| II | **Cold Hands** 2: +8% frost damage · **Marrow Gift** 2: +2% lifesteal · **Bone Armour** 2: +2 damage reduction · **Grave Gift** 1: +4 max HP |
-| III | **Dirge** 1: −5% spell cooldowns · **Requiem** 1: +4% lifesteal — those two are pick-one · **Chorus Master** 2: +4% attack speed |
-| IV | **Necrotic Bloom** 2: +8% frost damage *(needs Cold Hands 2/2)* · **Gravecall** 1: +6 armour *(needs Ossuary 2/2)* · **Bone Wall** 3: +1 damage reduction · **Deathless Vow** 1: +10 max HP *(needs Bone Armour 2/2)* · **Rite of Bones** 2: +5% damage *(needs Grave Touch 2/2)* |
-| V | **The Choir** 1: +10% damage, +8% frost damage · **Deathless** 1: +2 damage reduction, +8 max HP — pick one · **Kindred Bones** 3: +2% lifesteal, +2 armour |
+| I | **Grave Touch** 2: +4% spell power, allies +5% lifesteal · **Ossuary** 2: +5 armour, allies +20% of their own armour · **Choir Initiate** 1: +6 current and max HP for every ally summoned this fight · **Grave Gift** 1: +4 max HP, raises a zombie |
+| II | **Cold Hands** 2: +10% frost damage; for 5 s after a frost cast, melee allies' hits slow 40% for 2 s · **Marrow Gift** 2: +3% spell vamp · **Bone Armour** 2: +2 damage reduction, allies +1 · **Spirit Caller** 1: raises a wraith |
+| III | **Dirge** 1: −5% spell cooldowns, allies +10% attack speed and +5% lifesteal · **Requiem** 1: each ally hit grants 5% spell vamp for 2 s — pick one · **Chorus Master** 2: +4% attack speed per ally summoned · **Gravecall** 1: +6 armour, raises a second zombie and unlocks the revive charge *(needs Ossuary 2/2)* |
+| IV | **Necrotic Bloom** 2: +8% frost damage, frost spells also deal 50% / 100% of their damage as shadow *(needs Cold Hands 2/2)* · **Bone Wall** 3: +1 damage reduction, allies +5 armour and +5% max HP · **Deathless Vow** 1: +10 max HP, raises a second wraith with +5% lifesteal, you heal 30% of wraith damage *(needs Spirit Caller)* · **Rite of Bones** 3: +5% damage, allies +5% damage · **Grave Pact** 1: an ally's death heals 20% of your max HP over 4 s and halves damage taken for those 4 s |
+| V | **The Choir** 1: +10% damage, +20% frost damage, +20% attack speed; allies +20% attack speed and 20% of their melee damage as frost · **Deathless** 1: Shadowform lasts 50 s; while it is up, +20% spell damage and +100% shadow damage, and each cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest — pick one · **Kindred Bones** 3: +2% spell vamp; each rank cuts the revive charge by 5 kills |
 
 Attunement: I +4% spell power · II +6 max HP · III +5% frost damage.
+
+The zombie inherits half of your melee damage, attack speed, lifesteal and
+crit, read live every swing; its HP (50% of yours) and armour (50% of yours)
+are snapshotted at summon. The wraith takes the melee stats whole and has no
+armour of its own, so Ossuary's share of its own armour gives it nothing and
+only Bone Wall's flat points land. Enemies target the zombie with the same
+priority as the player — whichever is closer — while the wraith is never
+targeted and only takes damage from a hitbox it stands in (an enemy shot that
+flies through it still hits, like any other body). The zombie chases the closest enemy within
+220 WU of itself wherever the player is, and with nothing in reach walks back
+inside 120 WU of the player; the wraith follows the enemy you last damaged and
+returns when it drifts past 300 WU. Spell vamp heals on every spell hit,
+including DoT ticks, bombs and Necrotic Bloom's shadow rider; Requiem's windows
+are tracked per ally so two allies reach 10%. Grave Pact joins armour and flat
+reduction in the player-hit resolver, so its halving is the last multiplier.
+Gravecall's revive charge starts at 0 each night, banks +1 per kill and +2 per
+ally killing blow, and raises a zombie at the player only while fewer than two
+are alive. Choir Initiate's HP is night-only and stacks with every summon,
+revives included; the next night starts from the saved maximum again. The
+Choir's +20% attack speed reaches the zombies as well as you, and the zombie
+also inherits half of your own attack speed, so a Choir zombie swings at +30%
+while the wraith takes +40% — that stacking is intended, not a bug.
 
 ### Kairos — time, slows and stuns
 
@@ -173,10 +198,10 @@ Rewind capstone.
 | Station | Nodes |
 |---------|-------|
 | I | **Slowglass** 2: 30% chance to slow 20% for 0.8 s · **Long Second** 2: 10% chance to stun 1.2 s · **Sands of Time** 2: +1–10% move speed while moving, max after 4 s (20% at rank 2) · **Sandglass** 2: −4% spell cooldowns *(needs Slowglass 2/2)* |
-| II | **Time Well** 3: 10% chance a stun lasts twice as long · **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP *(needs Sands of Time)* |
-| III | **Stutter** 1: every 12 s every cooldown resets · **Drift** 1: +8% move speed and you pass through enemies — those two are pick-one · **Echo Step** 1: moving leaves a 26 WU trail that slows 25% · **Winds of Change** 3: +3% slow strength and +30% radius on every slowing blast |
-| IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Still Field** 2: +1 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 2/3)* · **Kairos' Due** 2: 10% chance to stun 0.5 s and stun a 35 × 200 WU line behind the target *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* |
-| V | **Rewind** 1: +15 max HP, +2 damage reduction — the first lethal blow of the night returns the last 3 s of health then wards 1 s · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 260 px stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns |
+| II | **Time Well** 3: 10% chance a stun lasts twice as long · **De-sync** 3: 5% chance a hit taken deals no damage · **Borrowed Hour** 2: +5% attack speed · **Still Hour** 1: +10% max HP, and 50% less damage after mitigation while channelling a spell *(needs Sands of Time 2/2)* |
+| III | **Stutter** 1: every 12 s every cooldown resets · **Drift** 1: +8% move speed and you pass through enemies — those two are pick-one · **Echo Step** 2: moving leaves a 26 WU trail that slows 30% for 1 s (60% for 2 s at 2/2) · **Winds of Change** 3: +3% slow strength and +30% radius on every area you cast — blasts, cones and the Echo Step trail |
+| IV | **Second Chance** 1: +12 max HP, the first lethal blow of the night leaves you at 1 HP with 0.8 s of ward *(needs Still Hour)* · **Still Field** 2: +1 damage reduction per rank, ×2 while you have stood still for 0.6 s *(needs Time Well 3/3)* · **Kairos' Due** 2: 10% chance to stun 0.5 s and stun a 35 × 200 WU line behind the target *(needs Long Second 2/2)* · **Stolen Frame** 1: a hit De-sync ignored is thrown back at its attacker, scaled by spell power, with a 2 s stun *(needs De-sync 3/3)* |
+| V | **Rewind** 1: +15 max HP, +2 damage reduction — the first lethal blow of the night returns the last 3 s of health then wards 1 s *(needs Second Chance, whose guard it supersedes)* · **Stopped Clock** 1: 25% chance to stun 0.7 s; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s — pick one · **Due Time** 3: −5% spell cooldowns, and 10% damage reduction after mitigation during a spell’s cast windup |
 
 Attunement: I +4% move speed · II −3% spell cooldowns · III 12% chance to slow 20% for 1 s.
 
@@ -193,10 +218,13 @@ player ↔ enemy collider for the night. Echo Step drops a slowing dot every
 250 ms while moving; each lives 1.5 s. Winds of Change multiplies the slow
 percentage in the same status map every slow passes through, and widens every
 blast that carries a slow (blizzard and the Echo Step trail), with one shared
-radius helper so damage, telegraph and FX agree. Second Chance and Rewind share one refused-death charge a
-night: the killing blow is stopped at the HP floor, the ward starts, and
-Rewind then raises health to its sample from 3 s ago (health only, never
-lower). Still Field doubles the flat reduction the gear resolver applies
+radius helper so damage, telegraph and FX agree. Rewind needs Second Chance and supersedes its guard: the
+pair still spends one refused-death charge a night, so the killing blow is
+stopped at the HP floor, Rewind's ward starts, and health rises to its sample
+from 3 s ago (health only, never lower). Second Chance's own shorter guard
+adds nothing once Rewind is learned. Still Hour and Due Time both cut damage
+after mitigation, from the cast phase the scene reports: Still Hour only while
+a channel runs, Due Time only during the cast windup (`castMs`), 10% a rank. Still Field doubles the flat reduction the gear resolver applies
 while the player stands still. The values are drafts;
 [TALENT_KITS.md](./TALENT_KITS.md) keeps the list.
 
@@ -257,15 +285,19 @@ see what the coin is doing without a text per crit. The values are drafts;
 
 The tank tree. It is the only place besides Blade's Ironclad that pays flat
 damage reduction, and it stacks it: Grit, Shieldwall and the capstones all
-add to the per-hit subtraction that lands after armour.
+add to the per-hit subtraction that lands after armour. The kit pays that
+reduction out for standing ground and taking hits: Adaptive Armor grows
+armour as you are hit, Hold the Line plants a ramp, Grit banks stakes from hits taken, Unbowed scales as health falls, Last
+Stand pays while cornered, Shieldwall softens melee while planted, and Cheat
+Death is the shared refuse-death guard Kairos' Second Chance and Rewind spend.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Thick Hide** 3: +3 armour · **Endure** 2: +8 max HP · **Second Wind** 1: +1 damage reduction |
-| II | **Grit** 3: +1 damage reduction · **Iron Stomach** 2: +1% lifesteal · **Steady** 2: +4% move speed · **Tough** 1: +6 max HP |
-| III | **Last Stand** 1: +6% damage · **Unbowed** 1: +2 damage reduction — those two are pick-one · **Bulwark Stance** 2: +4 armour |
-| IV | **Regrowth** 2: +6 max HP *(needs Endure 2/2)* · **Shieldwall** 2: +1 damage reduction *(needs Second Wind)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Stubborn** 1: +8 armour *(needs Thick Hide 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* |
-| V | **Cheat Death** 1: +8 max HP, +2 damage reduction · **Undying Will** 1: +6 armour, +1 damage reduction — pick one · **Hold the Line** 3: +3 armour, +4 max HP |
+| I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks, each hit refreshing the window · **Endure** 2: +8 max HP · **Second Wind** 1: +1 damage reduction |
+| II | **Grit** 3: +1 damage reduction; a hit taken adds +0.2 per rank (to +3 stacks, held 4 s) · **Iron Stomach** 2: +1% lifesteal · **Steady** 2: +4% move speed · **Tough** 1: +6 max HP |
+| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +1 reduction · **Unbowed** 1: +2 damage reduction, rising to +5 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +4 armour |
+| IV | **Regrowth** 2: +6 max HP *(needs Endure 2/2)* · **Shieldwall** 2: +1 damage reduction; while Hold the Line is at its cap a melee hit lands 15% softer *(needs Second Wind)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Stubborn** 1: +8 armour *(needs Thick Hide 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* |
+| V | **Cheat Death** 1: +8 max HP, +2 damage reduction; the first lethal blow leaves 1 HP and wards 1 s — the shared refuse-death charge · **Undying Will** 1: +6 armour, +1 damage reduction — pick one · **Hold the Line** 3: +3 armour, +4 max HP; +1 reduction per 0.5 s planted (to +3), one step decaying every 0.25 s you move |
 
 Attunement: I +4 armour · II +10 max HP · III +1 damage reduction.
 
@@ -285,7 +317,7 @@ drawn and gated as before.
 | Pact | Pair | R1 (4 each) | R2 (8 each) | R3 (12 each) |
 |------|------|-------------|-------------|--------------|
 | **Skirmisher** | Blade + Destruction | +4% attack speed | +3% spell power | +6% attack speed, +5% spell power |
-| **Bone Guard** | Blade + Bone Choir | +4 armour | +3% lifesteal, +8 max HP | +6 armour, +5% weapon damage |
+| **Bone Guard** | Blade + Bone Choir | +4 armour | +3% spell vamp, +8 max HP | +6 armour, +5% weapon damage |
 | **Second Cut** | Blade + Kairos | +5% attack speed | +6% weapon damage | +6% attack speed, −3% spell cooldowns |
 | **Gambler's Edge** | Blade + Wager | +4% crit chance | +10% crit damage | +5% crit chance, +3 melee damage |
 | **Hard to Kill** | Blade + Survivor | +10 max HP | +5 armour | +12 max HP, +3% lifesteal |
@@ -297,7 +329,7 @@ drawn and gated as before.
 | **Wall Watch** | Destruction + Defender | +4 armour | +4% spell power, +3 armour | +5% spell power, +4 armour |
 | **Grave Hour** | Bone Choir + Kairos | −4% spell cooldowns | +12% frost damage | −5% spell cooldowns, +6% spell power |
 | **Grave Gamble** | Bone Choir + Wager | +4% crit chance | +6% spell power, +8% crit damage | +5% crit chance, +10% frost damage |
-| **Undying Choir** | Bone Choir + Survivor | +10 max HP | +4% lifesteal | +12 max HP, +5 armour |
+| **Undying Choir** | Bone Choir + Survivor | +10 max HP | +4% spell vamp | +12 max HP, +5 armour |
 | **Bone Rampart** | Bone Choir + Defender | +4 armour | +1 damage reduction, +5% spell power | +6 armour, +8 max HP |
 | **Fate's Clock** | Kairos + Wager | +4% crit chance | −4% spell cooldowns, +8% crit damage | +6% crit chance, +5% attack speed |
 | **Borrowed Time** | Kairos + Survivor | +10 max HP | +1 damage reduction | +12 max HP, +6% move speed |

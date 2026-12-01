@@ -52,7 +52,7 @@ import {
 } from "./normalizeDamageNumbers";
 import {
   HIT_FLASH_BOOT_KEYS,
-  HIT_FLASH_FLAVOR_BOOT_KEYS,
+  HIT_FLASH_FAMILY_BOOT_KEYS,
 } from "./normalizeHitFlash";
 import {
   ITEMS_AFFIX_BOOT_KEYS,
@@ -120,7 +120,7 @@ export const BOOT_DOCUMENTED_KEYS_BY_FILE: Record<string, readonly string[]> = {
   "entity-physics.json": [...ENTITY_PHYSICS_BOOT_KEYS],
   "hit-flash.json": uniqueSorted([
     ...HIT_FLASH_BOOT_KEYS,
-    ...HIT_FLASH_FLAVOR_BOOT_KEYS,
+    ...HIT_FLASH_FAMILY_BOOT_KEYS,
   ]),
   "items.json": uniqueSorted([
     ...ITEMS_FILE_BOOT_KEYS,

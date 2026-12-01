@@ -1,4 +1,4 @@
-import { DAMAGE_FLAVORS } from "../../combat/rules/DamageSystem";
+import { DAMAGE_TYPES } from "../../combat/rules/damageTypes";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import {
   CONSUMABLE_KINDS,
@@ -30,7 +30,7 @@ export const CONSUMABLES_BOMB_BOOT_KEYS = [
   "throwMs",
   "radiusWu",
   "rangeWu",
-  "flavor",
+  "damageType",
   "knockbackWu",
   "projectile",
   "blast",
@@ -57,7 +57,11 @@ function normalizeBomb(raw: unknown, path: string): BombDef {
   >;
   const out: BombDef = {
     ...nums,
-    flavor: requireOneOf(row.flavor, DAMAGE_FLAVORS, `${path}.flavor`),
+    damageType: requireOneOf(
+      row.damageType,
+      DAMAGE_TYPES,
+      `${path}.damageType`,
+    ),
     projectile:
       COMBAT_FX_TEXTURE[
         requireOneOf(row.projectile, FX_NAMES, `${path}.projectile`)

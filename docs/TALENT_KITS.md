@@ -10,10 +10,10 @@ shipped.
 
 | Area | State |
 |------|-------|
-| Trees | Seven in `public/data/talents.json`: Blade 18 nodes, Destruction 18, Bone Choir 18, Kairos 18, Wager 19, Survivor 18, Defender 10. Sorcery and Marksman are gone |
+| Trees | Seven in `public/data/talents.json`: Blade 18 nodes, Destruction 18, Bone Choir 20, Kairos 19, Wager 19, Survivor 18, Defender 10. Sorcery and Marksman are gone |
 | Defender | Holds the ten ranged nodes from the retired Marksman tree (same ids, pick-one groups renamed `defender_*`) until its own kit is written. The empty-tree stub path stays in the panel and the normalizer for a future tree with no nodes |
 | Destruction | New tree in Marksman's slot: spell power, element damage, crit and cooldowns. Bombs now blast through `gearSpellDamageMult`, so spell power and element damage lift the flasks too — the one behaviour change beyond data this pass |
-| Kairos | Slow and stun procs plus the clock: a short HP history, one shared refused-death charge (Second Chance and Rewind), a still-time multiplier on flat reduction, and Stopped Clock freezing nearby enemies and their shots on a timer. Values are the drafts below |
+| Kairos | Slow and stun procs plus the clock: a short HP history, one shared refused-death charge (Second Chance, which Rewind requires and supersedes), a still-time multiplier on flat reduction, and Stopped Clock freezing nearby enemies and their shots on a timer. Values are the drafts below |
 | Pacts | All 21 pairs of the seven trees, same 4 / 8 / 12 ladder, drawn on the ring as 21 chords with gems on two staggered inner rings (0.72 / 0.42) so none covers a rim label |
 | Panel | Seven-chip bar with `fitText` (names still truncate at seven wide), node labels fitted to the gap to their nearest neighbour in the same row, `stubSheet()` kept for a tree that ships with no nodes |
 | Vocabulary | Every tree uses the shared stat/proc vocabulary; Destruction also uses its own abilities (`stillness`, `combustion`, `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`, `empoweredBomb`, chaining `spellEcho`), all implemented in `talentCombat`, `gearRuntime`, `DamageSystem` and `DefenseConsumables` |
@@ -29,13 +29,18 @@ shared with gear. Kairos: the refused-death guard with Rewind's HP history,
 Still Field's still-time reduction, and Stopped Clock's enemy/shot freeze.
 Wager: the wager coin (heads pays, tails cuts, both scaled by the build's
 crit) with Loaded Dice' and House Odds' crit reroll, Oddsmaker's double roll,
-Sharp Edge, Lucky 7 and The Twenty-First's certain crit. Bone Choir, Survivor
-and Defender are stats and procs only for now.
+Sharp Edge, Lucky 7 and The Twenty-First's certain crit. Survivor and Defender
+are stats and procs only for now; Bone Choir's rebuild is planned in its
+section below.
 
 **Ground rule for the kit pass:** outside Destruction, a node keeps its id,
 name, station, rank count and chains. Destruction was rebuilt from scratch in
 v3 (new ids, ranks and prerequisites) because nothing was shipped; a save with
 retired Destruction ids has that tree refunded by the normal load-time safety.
+Bone Choir is the second exception: its rebuild below moves two nodes between
+stations, changes three rank counts and two prerequisites, retires every
+lifesteal line and adds two nodes, so it ships as data v4 with a
+Bone-Choir-only refund migration.
 The Wager review pass moved Sharp Edge to station IV and Roulette to II, raised
 Loaded Deck to five ranks and added Lucky 7; its table in `TALENTS.md` is the
 current source.
@@ -65,18 +70,18 @@ No number in the kit has been agreed.
 | Time Well | II | 10% chance per rank that any stun the player applies lasts ×2 |
 | De-sync | II | 5% chance per rank that a hit taken deals no damage |
 | Borrowed Hour | II | +5% attack speed per rank |
-| Still Hour | II | +10% max HP (a new `maxHpPct` stat); needs Sands of Time |
+| Still Hour | II | +10% max HP (a new `maxHpPct` stat) and 50% less damage after mitigation while channelling a spell; needs Sands of Time 2/2 |
 | Stutter | III | Every 12 s every cooldown resets (spells, gear active, bomb and potion), with a shockwave at the player |
 | Drift | III | +8% move speed and the player ↔ enemy collider is turned off; pick-one against Stutter |
-| Echo Step | III | Moving drops a 26 WU trail dot every 250 ms; each lives 1.5 s and slows 25% for 0.6 s |
-| Winds of Change | III | +3% slow strength per rank and +30% radius on every blast that carries a slow |
+| Echo Step | III, 2 ranks | Moving drops a 26 WU trail dot every 250 ms; each lives 1 s at rank 1 and 2 s at rank 2, slowing 30% then 60% |
+| Winds of Change | III | +3% slow strength per rank and +30% radius on every area you cast, whether or not it slows (blizzard, cones and the trail included) |
 | Second Chance | IV | +12 max HP; first lethal blow of the night leaves 1 HP and 0.8 s ward; needs Still Hour |
-| Still Field | IV | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 2/3 |
+| Still Field | IV | +1 flat damage reduction per rank; ×2 after 0.6 s standing still; needs Time Well 3/3 |
 | Kairos' Due | IV | 10% chance per rank on a weapon hit: stun 0.5 s, and stun every enemy in a 35 WU wide, 200 WU long line behind the target |
-| Stolen Frame | IV | A hit De-sync ignored is returned to its attacker for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
-| Rewind | V | +15 max HP, +2 flat reduction; the first lethal blow returns the last 3 s of health and wards 1 s |
-| Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 260 px stop for 0.7 s; pick-one against Rewind |
-| Due Time | V | −5% spell cooldowns per rank |
+| Stolen Frame | IV | A hit De-sync ignored is returned to its attacker as magic damage for the hit's damage (scaled by spell power) plus a 2 s stun; needs De-sync 3/3 |
+| Rewind | V | +15 max HP, +2 flat reduction; the first lethal blow returns the last 3 s of health and wards 1 s; needs Second Chance and supersedes its guard, so the pair spends one refusal a night |
+| Stopped Clock | V | 25% stun 0.7 s proc; every 10 s enemies and shots within 130 WU (130 px at the default world scale) stop for 0.7 s; pick-one against Rewind |
+| Due Time | V | −5% spell cooldowns per rank, and 10% damage reduction per rank after mitigation during the cast windup (`castMs`) |
 
 Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 
@@ -88,6 +93,9 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 - **De-sync and Stolen Frame:** `DamageSystem` checks the dodge before any HP
   is lost and reports the ignored hit through `talentHooks`; the scene returns
   it with `gearSpellDamageMult()` and a stun.
+- **Still Hour and Due Time:** the scene reports the cast phase each frame
+  (`windup` / `channeling` / idle); Still Hour reads the channel, Due Time the
+  windup, and both multiply into the same after-mitigation step as Grave Pact.
 - **Stutter:** `SpellCastController.resetCooldowns()`, the gear active's
   `resetActiveCooldown()` and `DefenseConsumables.resetCooldowns()`, driven by
   a timer and shockwave in `DefenseScene`.
@@ -104,9 +112,9 @@ Attunement: I +4% move speed, II −3% cooldowns, III a 12% slow 20% / 1 s proc.
 
 ### Still open
 
-- Winds of Change widens a blast only when the spell itself applies a slow in
-  its area; slows delivered by a separate zone or cone keep their authored
-  radius.
+- Winds of Change now widens every spell area, not only the ones that slow
+  (it used to gate on the spell applying a slow in its area). The Echo Step
+  trail is the one non-spell area it also widens.
 - Slowglass's slow duration stacking with other slows is still just
   longest-wins in the status map, not a Kairos-specific rule.
 - None of these behaviours is priced by the economy model, so `power.ts` reads
@@ -239,22 +247,384 @@ Attunement: I +3% crit chance, II +8% crit damage, III +4% damage (unchanged).
   refresh gate and uptime), so a swingy Wager build reads slightly better here
   than it plays; the runtime's live re-pricing is not modelled.
 
-## Bone Choir, Survivor — after Wager
+## Bone Choir — raising the dead
 
-Sketches only; each already has the stat skeleton in `talents.json`.
+**Shipped rebuild.** The tree used to be eighteen stat nodes with no behaviour.
+This pass changes ids' stations, ranks and chains, adds two nodes and two new
+engine surfaces (spell vamp, shadow damage), so the data was rebuilt like
+Destruction's rather than extended. No save migration ships: the owner deletes
+old saves by hand, and the load-time safety still refunds a tree whose ranks no
+longer fit.
 
-- **Bone Choir** — raising allies. The tree's frost/spell nodes stay; the kit
-  adds the minion side: Grave Gift and Deathless Vow become the nodes that
-  bring a risen ally up, Kindred Bones and The Choir the ones that make the
-  ally hit harder. Needs a small allied-entity runtime (spawn, follow, attack,
-  expire) that the defense scene can own, and a cap on how many are up.
-- **Survivor** — the tank wage. Flat reduction already stacks (Grit, Shieldwall,
-  capstones). The kit adds the thing the reduction is paid for: Cheat Death
-  becomes the shared refuse-death guard, and Hold the Line converts standing
-  ground into damage reduction that decays when the player retreats.
-- **Defender** — holds the ten old Marksman nodes for now, so a ranged build
-  has somewhere to spend. Its own kit replaces them; its six pacts are already
-  drawn and gated against the parked nodes.
+**Approved identity: spell vamp, not lifesteal.** Bone Choir stops being a
+second lifesteal tree and becomes the tree that trades spell damage for a
+second body on the field. Every lifesteal line becomes spell vamp — Marrow
+Gift, Requiem, Kindred Bones — and the tree's subtitle changes from
+"frost, spell power, borrowed strength" to "frost, spell power, spell vamp and
+the risen". Lifesteal stays Blade's and gear's.
+
+**Approved shape:** Grave Gift at station I raises a zombie; Spirit Caller (new,
+station II) raises a wraith; Gravecall (now station III) raises a second zombie
+and puts a revive charge on the bar; Deathless Vow raises the second wraith;
+Kindred Bones and The Choir carry the ally scaling. The rebuild takes the tree
+from 18 nodes / 30 ranks to **20 nodes / 33 ranks**.
+
+### What the nodes would do
+
+| Station | Node | Ranks | Kit |
+|---------|------|-------|-----|
+| I | **Grave Touch** | 2 | +4% spell power per rank; allies gain +5% lifesteal per rank |
+| I | **Ossuary** | 2 | +5 armour per rank; allies gain +20% of their own armour per rank (a wraith has none of its own) |
+| I | **Choir Initiate** | 1 | +6 max HP per ally summoned this fight, counting every summon including a re-summon |
+| I | **Grave Gift** | 1 | +4 max HP; **raises the zombie at night start**. Moved here from II |
+| II | **Cold Hands** | 2 | +10% frost damage per rank (up from 8%); for 5 s after you cast a frost spell, melee allies' hits slow 40% |
+| II | **Marrow Gift** | 2 | +3% spell vamp per rank (was +2% lifesteal) |
+| II | **Bone Armour** | 2 | +2 flat damage reduction per rank; allies gain 1 flat damage reduction |
+| II | **Spirit Caller** | 1 | **New.** Raises the wraith at night start |
+| III | **Dirge** | 1 | −5% spell cooldowns; allies +10% attack speed and +5% lifesteal |
+| III | **Requiem** | 1 | Each ally hit grants you 5% spell vamp for 2 s; each ally grants it separately, so two allies reach 10% |
+| III | **Chorus Master** | 2 | +4% attack speed per ally currently summoned, per rank |
+| III | **Gravecall** | 1 | +6 armour; raises a second zombie. Moved here from IV *(needs Ossuary 2/2)*. Also unlocks **Gravecall**, the revive charge on the bar |
+| IV | **Necrotic Bloom** | 2 | +8% frost damage per rank; your frost spells also deal 50% / 100% of their damage as **shadow** *(needs Cold Hands 2/2)* |
+| IV | **Bone Wall** | 3 | +1 flat damage reduction per rank; allies gain +5 armour and +5% max HP per rank |
+| IV | **Deathless Vow** | 1 | +10 max HP; raises the second wraith; wraiths gain +5% lifesteal and you heal for 30% of the damage they deal *(needs Spirit Caller)* |
+| IV | **Rite of Bones** | 3 | +5% damage per rank; allies gain +5% damage. No prerequisite, third rank new *(was 2 ranks, needed Grave Touch 2/2)* |
+| IV | **Grave Pact** | 1 | **New.** When an ally dies, regain 20% of your max HP over 4 s and take half damage for those 4 s; the halving lands after armour and flat reduction |
+| V | **The Choir** | 1 | +10% damage, +20% frost damage, +20% attack speed, and the attack speed applies to allies too; allies deal an extra 20% of their melee damage as a separate frost hit. Pick-one against Deathless |
+| V | **Deathless** | 1 | Shadowform lasts 50 s; while it is up it grants +20% spell damage and +100% shadow spell damage, and each spell you cast also throws a fireball at the nearest enemy and a shadow bolt at the second nearest, both at the fireball's damage, ignoring terrain and line of sight. Pick-one against The Choir |
+| V | **Kindred Bones** | 3 | +2% spell vamp per rank, no armour any more; each rank cuts the zombie revive's kill requirement by 5 |
+
+Attunement stays frost/spell-power flavoured: I +4% spell power, II +6 max HP,
+III +5% frost damage.
+
+Chains: Necrotic Bloom ← Cold Hands 2/2, Gravecall ← Ossuary 2/2, Deathless
+Vow ← Spirit Caller (replacing Bone Armour 2/2), Rite of Bones none, Grave Pact
+none. The pick-one pairs stay: Dirge / Requiem at III and The Choir / Deathless
+at V. Stations now hold I 4, II 4, III 4, IV 5, V 3.
+
+### The two allies
+
+Both are new entities under one controller. Neither is a second player: they
+walk, pick a target and swing, and the player's dodge, ward, crit and weapon
+hooks stay off their path.
+
+| Property | Zombie | Wraith |
+|----------|--------|--------|
+| Raised by | Grave Gift (1); Gravecall adds a second | Spirit Caller (1); Deathless Vow adds a second |
+| Max HP | 50% of the player's max HP | 30% of the player's max HP |
+| Armour | 50% of the player's armour | None of its own; only talent armour |
+| Melee stats | 50% of the player's — damage, attack speed, lifesteal, crit chance and crit damage are read live each swing; HP and armour are snapshotted at summon; timings, reach and arc cloned | 100% of the player's, same live/snapshot split |
+| Move speed | The player's | The player's |
+| Talent buffs | Spell vamp tree's armour, flat reduction, max-HP%, damage, attack speed, lifesteal, frost rider | Same, plus the wraith-specific Deathless Vow lines |
+| Enemies target it? | Yes — same priority as the player, whichever is closer | No |
+| Can be hit? | Yes, by anything aimed at a body | Only by a hitbox it happens to stand in — a melee swing's arc, an area blast or a shot flying through it; no shot picks it as a target |
+| Collides? | No collider, but it is solid ground traffic: it paths the nav grid like an enemy, around rocks and standing structures, and only the map edge clamps it | Nothing; it passes through everything but cannot leave the map |
+| Position rule | Chases the closest enemy within 220 WU of itself, wherever the player is; with nothing in reach it walks back to within 120 WU of the player | More than 300 WU away it walks straight to the player until within 46 WU; otherwise it fights |
+| Target choice | Closest living enemy within 220 WU | The enemy the player most recently damaged, held until it dies; retargets when the player damages another |
+| Death | Dies once, no respawn except the Gravecall charge | Can die; Deathless Vow's second wraith is a second body, not a re-raise |
+| Raised at | Night start | Night start |
+
+Zombie target priority is literal: its 220 WU aggro radius is measured from
+its own body, not from the player, so it will chase a stand-off shooter that
+the hero has walked away from. The 120 WU player ring is a leash of last
+resort: once nothing is in reach it walks back inside it. The wraith is the
+opposite: it follows the player's damage rather than proximity, which is why
+enemies cannot target it.
+
+Both swing through `DamageSystem` with a new **ally** attacker source, so
+damage numbers and kill credit share one path. Ally hits do not feed
+`gearProcs`, Kairos' on-hit procs, Wager's coin or Blade's flurry — those are
+the player's weapon. Ally kills advance the wave and pay gold but credit no
+player talent or kill-triggered gear (Bloodthirsty's HP, Blood Fury's momentum,
+kill heals and cooldown refunds): the death reports its killer and the ally
+path skips them. Gravecall's revive charge is the one exception, and counts an
+ally killing blow `allyKillsCount` (2). Both bodies die at night end, so they
+cannot bank kills or swings past the result screen. Allies do crit, with their
+own inherited chance and
+damage (see the table above); the crit is rolled by the ally, not by
+`DamageSystem`'s player roll.
+
+### New engine surfaces
+
+- **Spell vamp.** A new `spellVampPct` stat: heal the player for that share of
+  spell damage dealt, on the same tick the damage lands, capped at missing HP.
+  It reads the same spell-damage path as spell power, so the bar, bombs and
+  Necrotic Bloom's shadow rider all feed it. DoT ticks heal on each tick. A
+  gear proc counts by its damage class: a magic proc pays spell vamp, an
+  `impact` (physical) proc pays lifesteal. Stolen Frame's return is `arcane`,
+  so it pays spell vamp. Weapon hits pay lifesteal as they always did; thorns
+  is `impact` and pays lifesteal too, while structure damage and ally swings
+  pay the player nothing.
+- **Shadow damage.** A damage type with its own `hit-flash.json` entry and
+  `damage-numbers.json` style. Frost spells with Necrotic Bloom deal a second,
+  separately coloured hit; Deathless' shadow bolt is a plain shadow hit.
+  `elementDamagePct:shadow` is legal in talents and gear.
+- **Arcane damage.** The seventh type, first used by Stolen Frame's reflect:
+  its own hit-flash and damage-number entries, and `elementDamagePct:arcane`.
+- **The revive charge.** A HUD action pinned to the right corner of the action
+  row (gear actives wrap before it), not a spell slot: 0/50 kills at night
+  start, +1 per enemy the player kills, +2 when an ally lands the killing blow
+  (`allyKillsCount`), −5 per Kindred Bones rank. Pressing it with fewer than two
+  zombies alive raises one at the player; with two alive it does nothing and
+  keeps its charge. It starts at 0 every night — no charge carries over (review
+  decision).
+- **Grave Pact.** A last-multiplier hook on incoming damage, applied after
+  armour and flat reduction (the `gearRuntime` player-hit resolver), plus a
+  heal-over-time on the player. One window at a time; a second ally dying
+  refreshes it rather than stacking.
+
+### The art
+
+Both packs are 3/4 top-down pixel art and both are free for commercial use
+with a credit line; the zombie pack is the one the game's 64×64 4-dir sheets
+already match.
+
+- **Zombie — "[LPC] Zombie" by Benjamin K. Smith** (OpenGameArt,
+  <https://opengameart.org/content/lpc-zombie>), CC-BY-SA 3.0 / GPL 3.0. LPC
+  base 64×64, four directions, walk / swing / thrust / cast / hurt frames, plus
+  optional damage overlays. Attribution is required and goes in `CREDITS.md`.
+- **Wraith — "Animated Filthy Ectoplasm"** (OpenGameArt,
+  <https://opengameart.org/content/animated-filthy-ectoplasm>), original by
+  Winternaut, animation by Tuomo Untinen, LPC-compatible 32×64 sheet. Reads as
+  a hooded spectral body at field scale. If its licence turns out to be
+  share-alike in a way the project will not accept, the fallback is
+  Calciumtrice's "Ghost" (CC-BY 3.0), which is a different perspective but
+  reads correctly at 64 px.
+
+Both load through the existing enemy-art path (`src/content/assets.ts`
+`ENEMY_SPRITE_ASSETS` sets the shape: one 64×64 PNG per direction, nearest
+filter in Boot), so no new loader is needed. Add `ALLY_SPRITE_IDS`, a
+`ALLY_SPRITE_ASSETS` list and `SPRITE_DISPLAY.ally`.
+
+### Where the behaviours live
+
+- **`talentTypes.ts` / `normalizeTalents.ts`:** new kinds — `risenZombie`,
+  `risenWraith`, `allyArmour`, `allyMaxHpPct`, `allyFlatReduction`,
+  `allyLifeSteal`, `allyDamagePct`, `allyAttackSpeed`, `allyFrostRider`,
+  `allyKillHeal`, `allyOnHitSlow`, `spellVampOnAllyHit`, `summonMaxHp`,
+  `spellVampPct` (stat), `shadowRider`, `zombieRevive`, `gravePact`,
+  `deathlessShadowform`. Unknown kinds fail the load, so schema, data and
+  `TALENTS.md` ship in one change.
+- **`talentLogic.ts`:** `talentAllies()` derives the night's roster — how many
+  zombies, how many wraiths, each body's share of the player's stats and which
+  ally buffs apply — and the ability kinds fold into `TalentAbilities` through
+  `abilityAtRank` / `addAbility`.
+- **`src/entities/Ally.ts`:** one factory, `kind: "zombie" | "wraith"`, owning
+  the sprite, HP, swing spec and nav state. Its Arcade body is inert
+  (`moves = false`, no collider), so movement is manual: the zombie follows an
+  A* path around rocks and standing structures, the wraith flies straight
+  through them.
+- **`src/scenes/defense/DefenseAllies.ts`:** roster, spawn at night start,
+  frame tick, targeting, zombie path following (replans on `enemy-ai.json`'s
+  pathing cadence), deaths, the revive charge, cleanup on reset and night end.
+  The scene owns it and `DefenseFrameTick` ticks it; scene setup rebuilds it
+  each night.
+- **`DefenseEnemyTargets` / `DefenseEnemyTick` / `ai/behaviors/*`:** enemies
+  pick the closer of the player and a targetable zombie, then a landed melee
+  swing catches every body in its arc through the normal hitbox test — the
+  wraith is not targeted, but it is not immune to a swing either.
+- **`DefenseProjectileTick`:** an enemy shot is aimed at the player or a
+  targetable zombie but hits whichever body its path reaches first, so a
+  wraith that crosses the shot can intercept it by accident; a blast (the
+  lobber) damages every body inside its radius.
+- **`DamageSystem`:** an `ally` attacker source and `team` value, no crit, kill
+  credit tagged with its source so the revive charge and player-only talents
+  can tell the difference. Spell vamp hooks the player's spell damage here.
+- **`gearRuntime`:** Grave Pact's halving goes in the player-hit resolver after
+  armour and flat reduction.
+- **`DefenseSpellResolve` / `shadowform`:** Deathless raises Shadowform's
+  duration, adds the two extra projectiles on each cast, and applies the +20%
+  spell / +100% shadow multipliers only while Shadowform is up.
+- **Docs in the same change:** `TALENTS.md` (the whole Bone Choir table, the
+  two lifesteal pact rows, the tree subtitle), `DATA_FIELDS.md` (new ability
+  kinds, `spellVampPct`, `shadow` flavor), `ECONOMY_SIM.md` (the minion and
+  spell-vamp terms), `CREDITS.md` (both packs).
+
+### Data migration
+
+None, by review decision: the owner deletes old saves by hand. The data still
+changed shape (Grave Gift moved to I, Gravecall to III, Spirit Caller and Grave
+Pact added, ranks and lifesteal lines changed), and `SAVE_VERSION` stays at 3.
+The existing load-time safety still refunds a tree whose saved ranks no longer
+fit the new nodes.
+
+### Sim and pacts
+
+Four profiles spend in Bone Choir — `spell-caster`, `fire-caster`,
+`frost-caster` and `lightning-caster`. `power.ts` needs a minion term (each
+ally as a share of player DPS, up all night) and a spell-vamp term (healing
+priced as effective HP), or those four bands drift when the kit lands. Refit
+with `sim.yml` (`strategy=all`) after implementation, not before.
+
+Pacts: Bone Guard's second rank (+3% lifesteal) and Undying Choir's second
+rank (+4% lifesteal) become spell vamp to match the tree. Grave Fire, Grave
+Hour, Grave Gamble and Bone Rampart are unaffected. Bone Guard, Undying Choir
+and Bone Rampart still push this tree at the tank role, which the ally kit now
+partly answers.
+
+### Questions before implementation
+
+**Answered, and confirmed in a browser playtest:** all drafts approved except 4
+(Ossuary is a share of the ally's own armour, so a 0-armour wraith gets nothing
+from it), 6 (Grave Pact lasts 4 s), 9 (Kindred Bones takes the revive cost to
+35 kills, floor 5), 12 (The Choir's attack speed reaches allies, its frost is a
+separate hit, and the zombie's inherited 50% stacks with the node's +20%), 14
+(half of the player's damage, attack speed, lifesteal and crit, read live; HP
+and armour snapshotted), 15 (the revive charge starts at 0 each night) and 17
+(no save migration). Choir Initiate's +6 lands on current and max HP for every
+summon, revives included, and resets each night.
+
+Each row carries the draft the plan assumes; answering "drafts" accepts them
+all.
+
+| # | Question | Draft |
+|---|----------|-------|
+| 1 | Does spell vamp heal off every spell hit, including DoT ticks, bombs and Necrotic Bloom's shadow rider? Is Marrow Gift 3% per rank (6% at 2/2)? | Yes to the first; 3% per rank |
+| 2 | Grave Touch's "lifelink" for allies: does it heal the ally or the player, and is it 5% per rank? | Heals the ally; 5% per rank (10% at 2/2) |
+| 3 | Cold Hands: is the 5 s a buff window after any frost cast, and how long does the 40% slow last? Does the wraith count as a melee ally? | 5 s window, 2 s slow, wraith counts |
+| 4 | Ossuary's ally +20/40% armour: a share of the ally's own armour (nothing for a 0-armour wraith) or of the player's armour? | **Decided: share of the ally's own armour.** The wraith gets nothing from it; Bone Wall is its only armour source. Accepted as intended |
+| 5 | Choir Initiate's +6 HP: do the night-start summons count, and does every re-summon stack for the rest of the night? | **Decided: yes.** +6 current and max HP per summon, revives included, stacks, resets each night |
+| 6 | Grave Pact: duration of the heal and the halving ("over rs" in the brief), does a second ally death refresh it, and do wraith deaths trigger it? | 3 s, refreshes, yes |
+| 7 | Chorus Master: 4% per rank per ally (8% per ally at 2/2), on the player only? | Yes |
+| 8 | Rite of Bones: allies +5% damage per rank, so +15% at 3/3, with no prerequisite? | Yes |
+| 9 | Kindred Bones: 2% spell vamp per rank (6% at 3/3) and the revive cost 50 → 35? | Yes |
+| 10 | Necrotic Bloom's shadow hit: a separate number and a separate hit that can feed spell vamp, or folded into the frost hit? | Separate shadow hit, feeds spell vamp |
+| 11 | Deathless' fireball/shadow bolt: only while Shadowform is up, and do they count as spells for spell vamp? Is +100% shadow a flat stat? | Yes; the twin bolts, the +20% spell and the +100% shadow all apply only while Shadowform is up |
+| 12 | The Choir's +20% attack speed: player only or allies too? Is the frost rider a separate 20% hit? | **Decided: allies too, separate frost hit.** A zombie therefore swings at +30% (node + inherited half) and a wraith at +40%; the double benefit is intended |
+| 13 | Wraith: does "hold this target" override the 300 WU leash, and what does it do before the player has damaged anything? | Leash wins; follows the player when it has no target |
+| 14 | Zombie's "half melee combat stats": damage only at 50%, with timings, reach and arc cloned? Are HP and armour snapshotted at summon? | Damage 50%, rest cloned; snapshot HP/armour, read damage live |
+| 15 | Revive charge: a run resource that carries between nights, hidden until Gravecall, and does it floor at 35 kills? | **Decided:** starts at 0 every night (no carry-over), hidden until Gravecall, floor 5 kills per rank-off |
+| 16 | Art: the zombie pack is CC-BY-SA 3.0 (share-alike) — acceptable with a `CREDITS.md` line? | Yes |
+| 17 | Saves: `SAVE_VERSION` 4 with a Bone-Choir-only refund, every other tree kept? | Yes |
+
+### Still open
+
+- The Choir / Deathless pick-one now decides between ally scaling and the
+  Shadowform capstone, so an ally build that wants Shadowform gives up The
+  Choir's frost rider and attack speed. Accepted; watch whether it reads as a
+  trap at V.
+- Two zombies, two wraiths, the trail and the shot FX on a 540-wide portrait is
+  a lot. The ally cap (2 + 2) is the lever.
+- Spell vamp has no visible feedback: there is a heal number but nothing on the
+  spell hit that says the heal came from it. One tinted "+" on the player per
+  spell is the cheapest read.
+- The wraith's "hold the target the player damaged" rule needs a target that
+  dies to a DoT two seconds later; the retarget rule is written for the
+  player's next hit, not for the DoT's.
+
+
+## Survivor — the tank wage (shipped, values are drafts)
+
+**Shipped.** The nodes carry the kit below in `talents.json` and the engine
+surfaces exist; every number is still a draft. The design questions further
+down were answered with the recommended default and recorded there.
+
+**Proposed identity:** flat damage reduction is Survivor's currency, and the
+kit pays it out for standing ground and absorbing hits rather than for damage
+dealt. The tree has no crit, no spell power and no allies; it wins by not dying
+while the night runs out. Blade pays for aggression, Kairos for tempo, Bone
+Choir for bodies, Wager for risk — Survivor pays a wage for endurance.
+
+**Shape: behaviour-only, no data migration.** Unlike Destruction and Bone
+Choir, this pass keeps all 18 ids, names, stations, rank counts (18 nodes / 32
+ranks) and chains exactly as shipped, and only adds `abilities` to nodes that
+held stats alone. `TALENTS.md`'s Survivor table carries the kit text.
+
+### What the nodes would do
+
+| Station | Node | Ranks | Now | Kit added |
+|---------|------|-------|-----|-----------|
+| I | **Adaptive Armor** | 3 | a hit taken adds +3 armour per rank for 5 s, to 3 stacks, each hit refreshing it | Adaptive Armor: the armour is live during the fight, so it is pushed into the gear resolver each frame |
+| I | **Endure** | 2 | +8 max HP | None |
+| I | **Second Wind** | 1 | +1 flat reduction | None |
+| II | **Grit** | 3 | +1 flat reduction | **Stake:** each hit taken within 2 s adds +0.6 flat reduction at rank 3 (0.2 per rank), to +3 stacks; stacks fall away 4 s after the last hit taken |
+| II | **Iron Stomach** | 2 | +1% lifesteal | None |
+| II | **Steady** | 2 | +4% move speed | None |
+| II | **Tough** | 1 | +6 max HP | None |
+| III | **Last Stand** | 1 | +6% damage | **Cornered:** below 35% HP, another +10% damage and +1 flat reduction (pick-one against Unbowed) |
+| III | **Unbowed** | 1 | +2 flat reduction | **Falling scale:** flat reduction rises by up to +3 as health falls from 50% to 0 (pick-one against Last Stand) |
+| III | **Bulwark Stance** | 2 | +4 armour | None |
+| IV | **Regrowth** | 2 | +6 max HP | None |
+| IV | **Shieldwall** | 2 | +1 flat reduction | **Planted:** while Hold the Line is at full ramp, a melee hit that lands on you deals 15% less |
+| IV | **Survivor's Instinct** | 2 | +4% move speed | None |
+| IV | **Stubborn** | 1 | +8 armour | None |
+| IV | **Iron Grit** | 2 | +1% lifesteal, +2 armour | None |
+| V | **Cheat Death** | 1 | +8 max HP, +2 flat reduction | **The guard:** the first lethal blow of the night leaves 1 HP and wards 1 s — the shared refuse-death charge, one a night with Kairos' Second Chance and Rewind (pick-one against Undying Will) |
+| V | **Undying Will** | 1 | +6 armour, +1 flat reduction | None — the stat side of the pick-one, and the one that keeps working after the guard is spent |
+| V | **Hold the Line** | 3 | +3 armour, +4 max HP | **Planted ground:** +1 flat reduction per 0.5 s standing still, +1 per rank (max +3 at rank 3); one step of it decays every 0.25 s once you move |
+
+Chains and pick-one pairs stay exactly as shipped: Last Stand / Unbowed at III,
+Cheat Death / Undying Will at V. Stations still hold I 3, II 4, III 3, IV 5, V 3.
+
+Attunement stays as written: I +4 armour, II +10 max HP, III +1 flat reduction.
+
+Design notes on the shape:
+
+- **Stats-only nodes are deliberate.** Eleven of the eighteen nodes keep their
+  shipped stat lines; Survivor's problem is not a lack of behaviours but that
+  the behaviours it has are invisible. Three of its stat lines (Grit,
+  Unbowed, Hold the Line) already pay the same currency, so the kit attaches
+  to those rather than inventing a second economy.
+- **Nothing here needs a new damage type, entity or HUD slot.** The guard
+  reuses Kairos' refusal charge, the scaling reads at the flat-reduction site,
+  and the planted ramp is the only per-frame state.
+
+### New engine surfaces (five, one reused)
+
+- **`refuseDeath` — reused, not new.** Cheat Death becomes a data author of the
+  ability Kairos' Second Chance already uses: `talentCombat.refuseLethal()`
+  spends the one `refusalUsed` charge a night and `deathRefused()` applies the
+  ward. Learning both trees therefore still refuses **one** lethal blow.
+- **`holdTheLine`** (new ability): `{ stepMs, maxSteps, decayMs }`. The scene
+  already tracks how long the player has stood still for Kairos' Still Field
+  and for the spell bar's stillness ramp; this reads the same clock and feeds
+  `flatReductionMult()`, so Hold the Line, Still Field and Ironclad all arrive
+  at the one subtraction that lands after armour.
+- **`lowHpReduction`** (new ability): `{ maxBonus, fromHpPct }`, added to the
+  flat-reduction sum as health falls — Unbowed's scaling, and Last Stand's
+  fixed +1 while cornered.
+- **`gritStacks`** (new ability): `{ perStack, maxStacks, windowMs, holdMs }`,
+  banked by `DamageSystem` reporting each hit that lands on the player.
+- **`armourStacks`** (new ability): `{ armourPerRank, maxStacks, ms }`, banked
+  by the same hit-taken report as Grit and pushed into the gear resolver's
+  live armour each frame.
+- **`cornered`** (new ability): `{ hpPct, damagePct, flatReduction }`, read by
+  the player-dealt multiplier and the flat-reduction sum while health is low.
+- **`plantedGuard`** (new ability): `{ meleeMult }`, applied in the gear
+  resolver only when the hit carries a melee attacker id and Hold the Line is
+  at its cap.
+
+Both flat-reduction paths meet at `talentFlatReductionBonus()`: the gear
+resolver subtracts the gear total times Still Field's multiplier and then this
+additive bonus, so Survivor's nodes stack with armour and with each other.
+
+### Sim and pacts
+
+`power.ts` already prices flat reduction and already reads
+`power.abilities.refuseDeath`, so the guard needs no new pricing. The other two
+need assumptions the model does not have today: planted uptime for Hold the
+Line (a default of 50% of a fight) and a health curve for the low-HP scaling
+(the model prices the player at full health). Both should be profile fields so
+a tank profile can be measured honestly rather than guessed.
+
+Pacts are untouched: Survivor's six pairings already exist and are gated
+against ids that this draft does not move.
+
+### Questions before implementation
+
+| Question | Why it matters |
+|----------|----------------|
+| Does Cheat Death share the single refusal charge with Kairos' Second Chance and Rewind? | **Yes** — it authors the same `refuseDeath`, so crossing the trees still refuses one blow a night |
+| Is 1 HP + 1 s ward the right guard, when Second Chance is 1 HP + 0.8 s and Rewind is 15 HP + 1 s? | **Shipped as 1 HP + 1 s** — the longest ward without Rewind's health restore |
+| Is standing still being paid twice, with Hold the Line and Kairos' Still Field both rewarding it? | **Accepted for now** — the cross-tree build pays for it in points; revisit if the tank/spell hybrid out-measures both |
+| Should Unbowed's falling scale stack with Undying Will's flat +1? | **It stacks** — Unbowed's scale is a replacement for Last Stand's damage, and Undying Will is the stat side of a different pick-one |
+| Does Regrowth need a behaviour (out-of-combat regeneration) or is the stat enough? | **Stat only for now** — unmodelled by the sim, so it stays out until it can be priced |
+
+## Defender — after Survivor
+
+Holds the ten old Marksman nodes for now, so a ranged build has somewhere to
+spend. Its own kit replaces them; its six pacts are already drawn and gated
+against the parked nodes. No design drafted yet.
 
 ## Open questions for the kit pass
 
@@ -262,7 +632,7 @@ Sketches only; each already has the stat skeleton in `talents.json`.
 |----------|----------------|
 | The draft Rewind window (3 s) and whether it restores position | Position restore is the strongest part, but a snap-back can undo a deliberate dodge; the window itself is a feel question for play |
 | Does Stopped Clock freeze projectiles or only enemies? | Frozen projectiles are the memorable half, but they need a clock the projectile runtime reads |
-| Do Second Chance and Rewind share one charge when both are learned? | They are on different rows (IV and V), so a build can have both; two refusals per night may be too much |
+| Does a build with both Second Chance and Rewind bank two refusals? | No: Rewind requires Second Chance and supersedes its guard, so the pair is still one refusal a night (settled in this pass) |
 | Is Still Field's bonus worth adding when standing still already powers the spell bar? | It stacks two reasons onto one play pattern, which may over-reward standing |
 
-Every value named in these questions is a draft from the table above.
+Every value named in these questions is a draft from the Kairos table above.

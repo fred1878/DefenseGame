@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { segmentFirstCircleHitT } from "../combat/rules/Hitbox";
 import type { Damageable } from "../combat/rules/DamageSystem";
-import { applyDamage } from "../combat/rules/DamageSystem";
+import { applyDamage, worldHit } from "../combat/rules/DamageSystem";
 import { updateProjectile, type PlayerProjectile } from "./Projectile";
 
 describe("segmentFirstCircleHitT", () => {
@@ -50,7 +50,7 @@ describe("updateProjectile", () => {
         setRotation: vi.fn(),
       } as unknown as Phaser.Physics.Arcade.Sprite,
       damage: 5,
-      damageFlavor: "physical",
+      damageType: "impact",
       maxTravel: 200,
       traveled: 0,
       prevX: 0,
@@ -119,7 +119,7 @@ describe("updateProjectile", () => {
         setRotation: vi.fn(),
       } as unknown as Phaser.Physics.Arcade.Sprite,
       damage: 5,
-      damageFlavor: "physical",
+      damageType: "impact",
       maxTravel: 200,
       traveled: 0,
       prevX: 0,
@@ -149,7 +149,7 @@ describe("updateProjectile", () => {
     expect(projectile.pendingDetonation).toBeDefined();
   });
 
-  it("applies fire flavor through applyDamage", () => {
+  it("applies fire type through applyDamage", () => {
     const onDamaged = vi.fn();
     const damageable: Damageable = {
       id: "e1",
@@ -159,7 +159,10 @@ describe("updateProjectile", () => {
       team: "enemy",
       onDamaged,
     };
-    applyDamage(damageable, 3, "fire");
-    expect(onDamaged).toHaveBeenCalledWith(3, "fire");
+    applyDamage(damageable, worldHit(3, "fire", "instant"));
+    expect(onDamaged).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ type: "fire" }),
+    );
   });
 });

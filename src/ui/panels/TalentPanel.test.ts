@@ -7,7 +7,7 @@ import { talentFixture } from "../../test/talentFixture";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { isTalentPanelArtKey, TalentPanel } from "./TalentPanel";
-import { talentIconKey } from "../talentPanel/talentIcons";
+import { TALENT_ICON_SHEET } from "../talentPanel/talentIcons";
 
 type Internals = {
   learnBtn: { container: FakeGameObject };
@@ -214,19 +214,17 @@ describe("TalentPanel", () => {
     expect(p.panel.viewName()).toBe("tree");
   });
 
-  it("adds icons once their textures load", () => {
+  it("repaints once the talent icon strip loads", () => {
     const p = openPanel({}, { textures: [] });
-    expect(p.added).toContain(talentIconKey("sword"));
-    expect(talentIconKey("nope")).toBe("talent_icon_star");
     // Text objects register their own canvas textures: those must not repaint.
     p.listeners.get("addtexture")?.("2f0c7a1e-5b0d-4c3e-9a51-0e1f2a3b4c5d");
     expect(p.scene.time.delayedCall).not.toHaveBeenCalled();
-    p.listeners.get("addtexture")?.(talentIconKey("sword"));
+    p.listeners.get("addtexture")?.(TALENT_ICON_SHEET.key);
     expect(p.scene.time.delayedCall).toHaveBeenCalledOnce();
   });
 
   it("only icon, UI-part and UI-icon textures count as panel art", () => {
-    expect(isTalentPanelArtKey("talent_icon_star")).toBe(true);
+    expect(isTalentPanelArtKey(TALENT_ICON_SHEET.key)).toBe(true);
     expect(isTalentPanelArtKey("uipart_da-btn")).toBe(true);
     expect(isTalentPanelArtKey("ui_icons_24")).toBe(true);
     expect(isTalentPanelArtKey("9e8e3ba9-2510-4119-bcdb-7331d8dbe66c")).toBe(

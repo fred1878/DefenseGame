@@ -139,6 +139,8 @@ export type DefenseSpellDirectorHost = {
   ) => void;
   nextProjectileId: () => string;
   filterDeadEnemies: () => void;
+  /** A frost spell resolved: Cold Hands' melee window opens. */
+  noteAllyFrostCast?: (() => void) | undefined;
   timeNow: () => number;
   delayedCall: (ms: number, fn: () => void) => void;
   maskWorldObject?: (go: Phaser.GameObjects.GameObject) => void;
@@ -448,7 +450,10 @@ export class DefenseSpellDirector {
     );
   }
 
-  /** Gear spell power (plus element / named-spell bonus when `def` is known). */
+  /**
+   * Spell power, named-spell and blast bonus, plus the talent ramp. Element
+   * and general-physical bonuses ride the hit (see `gearDamageTypeMult`).
+   */
   spellDamageMult(def?: SpellDefinition): number {
     return gearSpellDamageMult(def);
   }

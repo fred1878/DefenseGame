@@ -26,7 +26,7 @@ function instantNova(partial: Partial<SpellDefinition> = {}): SpellDefinition {
     baseDamage: 42,
     blastRadiusWu: 100,
     iconFile: "fire_nova.png",
-    damageFlavor: "fire",
+    damageType: "fire",
     centerOnCaster: true,
     blastKnockbackWu: 0,
     ...partial,

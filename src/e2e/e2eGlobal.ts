@@ -57,7 +57,7 @@ export type DefenseGameE2EApi = {
   setAttackMode(mode: import("../config").AttackMode): void;
   /** Living enemies' world positions and HP (win-model validation bot). */
   getLivingEnemyPositions(): Array<{ x: number; y: number; hp: number }>;
-  /** Damage dealt to enemies by flavor since the last reset (real-fight harness). */
+  /** Damage dealt to enemies by damage type since the last reset (real-fight harness). */
   getCombatTally(): import("./combatTally").CombatTally;
   /** Spell casts started and HP healed since the last reset (real-fight harness). */
   getCastTally(): import("./combatTally").CastTally;

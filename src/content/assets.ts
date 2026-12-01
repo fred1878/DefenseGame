@@ -41,6 +41,22 @@ export const ENEMY_SPRITE_ASSETS = ENEMY_SPRITE_IDS.flatMap((enemyId) =>
   })),
 );
 
+/** Bone Choir's risen allies (`public/assets/sprites/allies/<kind>/<card>.png`). */
+export const ALLY_SPRITE_IDS = ["zombie", "wraith"] as const;
+
+export const allyTextureKey = (
+  kind: (typeof ALLY_SPRITE_IDS)[number],
+  card: PlayerCardinal,
+): string => `ally_${kind}_${card}`;
+
+export const ALLY_SPRITE_ASSETS = ALLY_SPRITE_IDS.flatMap((kind) =>
+  ENEMY_CARDINALS.map((card) => ({
+    key: allyTextureKey(kind, card),
+    file: `${card}.png`,
+    kind,
+  })),
+);
+
 /** Combat ground fill (`tile_00.png` — `ground-sparse-grass-night` wang_15). */
 export const GROUND_TILE_TEXTURE = "ground_0";
 
@@ -196,6 +212,7 @@ export const spellIconTextureKey = (spellId: string): string =>
 export const SPRITE_DISPLAY = {
   player: 64,
   enemy: 64,
+  ally: 64,
   fireBolt: 16,
   stoneThrow: 16,
   /** World display px; +40% vs 68px baseline. */

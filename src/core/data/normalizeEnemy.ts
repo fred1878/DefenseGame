@@ -2,6 +2,7 @@ import {
   ConfigLoadError,
   optionalFiniteNumber,
   requireFiniteNumber,
+  requireOneOf,
 } from "./configValidation";
 import {
   MELEE_CHASE_STANDOFF_BEHAVIORS,
@@ -10,12 +11,14 @@ import {
 } from "../enemyTuning";
 import type { EnemyDef } from "./DataStore";
 import { ENEMY_BEHAVIOR_IDS, isEnemyBehaviorId } from "../enemyBehaviorIds";
+import { DAMAGE_TYPES } from "../../combat/rules/damageTypes";
 
 /** Boot-required top-level keys on each `enemies.json` row (see `DATA_FIELDS.md`). */
 export const ENEMY_ROW_BOOT_KEYS = [
   "hp",
   "speedWu",
   "damage",
+  "damageType",
   "bodyRadiusWu",
   "weight",
   "challengeRating",
@@ -34,6 +37,7 @@ export type EnemyDefInput = {
   hp?: number;
   speedWu?: number;
   damage?: number;
+  damageType?: string;
   bodyRadiusWu?: number;
   weight?: number;
   challengeRating?: number;
@@ -108,6 +112,11 @@ export function normalizeEnemyRow(id: string, raw: EnemyDefInput): EnemyDef {
     hp: requireFiniteNumber(raw.hp, `${path}.hp`),
     speedWu: requireFiniteNumber(raw.speedWu, `${path}.speedWu`),
     damage: requireFiniteNumber(raw.damage, `${path}.damage`),
+    damageType: requireOneOf(
+      raw.damageType,
+      DAMAGE_TYPES,
+      `${path}.damageType`,
+    ),
     bodyRadiusWu: requireFiniteNumber(raw.bodyRadiusWu, `${path}.bodyRadiusWu`),
     weight: requireFiniteNumber(raw.weight, `${path}.weight`),
     challengeRating,

@@ -1,8 +1,13 @@
 import { tuning } from "../../tuning/gameTuning";
 import {
   applyDamage,
+  playerProcHit,
+  playerSpellHit,
+  playerTalentHit,
+  type DamageCause,
+  type DamageHit,
   type Damageable,
-  type DamageFlavor,
+  type DamageType,
 } from "./DamageSystem";
 import { talentSlowStrengthMult, talentStunDurationMs } from "./talentHooks";
 
@@ -13,7 +18,8 @@ export type EnemySpellStatus = {
   slowRemainingMs: number;
   dotDps: number;
   dotRemainingMs: number;
-  dotFlavor: DamageFlavor;
+  dotDamageType: DamageType;
+  dotCause: DamageCause;
   /** Who applied the strongest running DoT (see applyDot). */
   dotSource?: string | undefined;
   dotTickAccumMs: number;
@@ -37,7 +43,8 @@ export class EnemySpellStatusMap {
         slowRemainingMs: 0,
         dotDps: 0,
         dotRemainingMs: 0,
-        dotFlavor: "physical",
+        dotDamageType: "impact",
+        dotCause: "spell",
         dotTickAccumMs: 0,
       };
       this.byEnemyId.set(enemyId, s);
@@ -74,18 +81,28 @@ export class EnemySpellStatusMap {
     s.slowRemainingMs = Math.max(durationMs, s.slowRemainingMs);
   }
 
+  /**
+   * Apply one DoT. The strongest DoT owns the tick: its DPS, source, type and
+   * cause move together, so a weaker proc or talent DoT landing later can only
+   * extend the window, never retype the surviving ticks (which would flip
+   * lifesteal to spell vamp) or take their attribution.
+   */
   applyDot(
     enemyId: string,
     dotDps: number,
     durationMs: number,
-    flavor: DamageFlavor,
+    damageType: DamageType,
     source?: string,
+    cause: DamageCause = "spell",
   ): void {
     const s = this.ensure(enemyId);
-    if (dotDps >= s.dotDps) s.dotSource = source;
+    if (dotDps >= s.dotDps) {
+      s.dotSource = source;
+      s.dotDamageType = damageType;
+      s.dotCause = cause;
+    }
     s.dotDps = Math.max(dotDps, s.dotDps);
     s.dotRemainingMs = Math.max(durationMs, s.dotRemainingMs);
-    s.dotFlavor = flavor;
   }
 
   isRooted(enemyId: string): boolean {
@@ -117,8 +134,9 @@ export class EnemySpellStatusMap {
     applyDotDamage?: (
       enemyId: string,
       amount: number,
-      flavor: DamageFlavor,
+      damageType: DamageType,
       source?: string,
+      cause?: DamageCause,
     ) => void,
   ): void {
     for (const [id, status] of this.byEnemyId) {
@@ -134,7 +152,13 @@ export class EnemySpellStatusMap {
         while (status.dotTickAccumMs >= tickMs) {
           status.dotTickAccumMs -= tickMs;
           const amt = status.dotDps * (tickMs / 1000);
-          applyDotDamage(id, amt, status.dotFlavor, status.dotSource);
+          applyDotDamage(
+            id,
+            amt,
+            status.dotDamageType,
+            status.dotSource,
+            status.dotCause,
+          );
         }
         if (status.dotRemainingMs <= 0) {
           status.dotDps = 0;
@@ -159,9 +183,24 @@ export class EnemySpellStatusMap {
     if (!s || s.dotDps <= 0) return;
     applyDamage(
       damageable,
-      s.dotDps * (dotTickMs() / 1000),
-      s.dotFlavor,
-      s.dotSource,
+      playerSpellHit(s.dotDps * (dotTickMs() / 1000), s.dotDamageType, "dot", {
+        sourceId: s.dotSource,
+      }),
     );
   }
+}
+
+/** One DoT tick as a player hit carrying the cause that applied it. */
+export function dotDamageHit(
+  amount: number,
+  damageType: DamageType,
+  source: string | undefined,
+  cause: DamageCause,
+): DamageHit {
+  if (cause === "proc")
+    return playerProcHit(amount, damageType, "dot", { sourceId: source });
+  if (cause === "talent") {
+    return playerTalentHit(amount, damageType, "dot", { sourceId: source });
+  }
+  return playerSpellHit(amount, damageType, "dot", { sourceId: source });
 }

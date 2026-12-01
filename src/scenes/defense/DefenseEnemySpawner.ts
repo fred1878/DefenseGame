@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { flashSpriteTint } from "../../combat/fx/HitFlash";
-import type { DamageFlavor } from "../../combat/rules/DamageSystem";
+import type { DamageHit } from "../../combat/rules/DamageSystem";
 import { destroyArrowRainTelegraph } from "../../combat/fx/ArrowRainTelegraph";
 import type { DataStore, EnemyDef } from "../../core/data/DataStore";
 import {
@@ -29,8 +29,7 @@ export type DefenseEnemySpawnerHost = {
   notifyDamaged?: (
     enemy: EnemyInstance,
     amount: number,
-    flavor: DamageFlavor,
-    source?: string,
+    hit: DamageHit,
     crit?: boolean,
   ) => void;
 };
@@ -169,9 +168,9 @@ export function spawnDefenseEnemyAt(
     enemy = spawnEnemy(host.scene, id, x, y, spawnDef, defId, onDeath, onTap);
   }
 
-  enemy.damageable.onDamaged = (amount, flavor, source, crit) => {
-    flashSpriteTint(host.scene, enemy.sprite, flavor);
-    host.notifyDamaged?.(enemy, amount, flavor, source, crit);
+  enemy.damageable.onDamaged = (amount, hit, crit) => {
+    flashSpriteTint(host.scene, enemy.sprite, hit.type);
+    host.notifyDamaged?.(enemy, amount, hit, crit);
   };
   host.enemyGroup.add(enemy.sprite);
   host.maskWorldObject?.(enemy.sprite);

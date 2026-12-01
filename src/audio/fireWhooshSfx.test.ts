@@ -79,7 +79,7 @@ describe("spellPlaysFireWhooshOnChannelLinger leftover branches", () => {
       name: "Fire Bolt",
       mechanicType: "projectile",
       castableInDefense: true,
-      damageFlavor: "fire",
+      damageType: "fire",
     } as SpellDefinition;
     expect(spellPlaysFireWhooshOnChannelLinger(fire)).toBe(false);
   });

@@ -20,7 +20,7 @@ function channeledConeDef(): SpellDefinition {
     channelTickMs: 250,
     baseDamage: 8,
     iconFile: "cone_of_fire.png",
-    damageFlavor: "fire",
+    damageType: "fire",
     coneRangeWu: 180,
   };
 }
