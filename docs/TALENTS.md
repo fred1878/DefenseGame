@@ -291,7 +291,7 @@ is the busiest tree in the game and the one that most needs a feel pass.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks, each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 8 s *(needs Adaptive Armor 3/3)* |
+| I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3 and full), each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 8 s *(needs Adaptive Armor 3/3)* |
 | II | **Grit** 3: a hit taken adds +0.5 damage reduction per rank, to 4 stacks, gone 4 s after the last hit · **Iron Stomach** 2: +10% healing received from every source · **Steady** 2: +5% move speed · **Tough** 1: +6% max HP · **Third Wind** 1: at 20% HP, heal 25% over 10 s *(needs Second Wind)* |
 | III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +1 reduction · **Unbowed** 1: +2 damage reduction, rising to +5 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +7 armour while the melee weapon deals slashing damage · **Fourth Wind** 1: at 30% HP, heal 30% over 12 s *(needs Third Wind)* |
 | IV | **Stubborn** 1: 25% chance to ignore an enemy crit · **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 14 s *(needs Fourth Wind)* |

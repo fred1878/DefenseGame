@@ -347,6 +347,15 @@ describe("adaptive armor", () => {
     noteTalentMovement(10500, false);
     expect(adaptiveArmourBonus()).toBe(0);
   });
+
+  it("reaches 27 armour at rank 3 with three stacks", () => {
+    install({ armourStacks: { armourPerRank: 9, maxStacks: 3, ms: 5000 } });
+    noteTalentMovement(1000, false);
+    noteTalentPlayerHitTaken();
+    noteTalentPlayerHitTaken();
+    noteTalentPlayerHitTaken();
+    expect(adaptiveArmourBonus()).toBe(27);
+  });
 });
 
 describe("winds and regeneration", () => {

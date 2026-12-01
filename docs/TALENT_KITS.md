@@ -533,7 +533,7 @@ effects changed. Two new ids: `sixth_wind` and `nine_lives`.
 
 | Station | Node | Ranks | Effect |
 |---------|------|-------|--------|
-| I | **Adaptive Armor** | 3 | a hit taken adds +3 armour per rank for 5 s, to 3 stacks, each hit refreshing |
+| I | **Adaptive Armor** | 3 | a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3), each hit refreshing |
 | I | **Endure** | 2 | +8 max HP |
 | I | **Second Wind** | 1 | at 10% HP, heal 20% of max HP over 8 s *(needs Adaptive Armor 3/3)* |
 | II | **Grit** | 3 | no base reduction; each hit taken adds +0.5 per rank, to 4 stacks, held 4 s |

@@ -125,7 +125,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "cornered":
       return `Below ${round1(ability.hpPct)}% HP: +${round1(ability.damagePct)}% damage and +${round1(ability.flatReduction)} flat reduction`;
     case "armourStacks":
-      return `A hit taken adds +${round1(ability.armourPerRank)} armour for ${seconds(ability.ms)}, to +${ability.maxStacks} stacks, each hit refreshing it`;
+      return `A hit taken adds +${round1(ability.armourPerRank)} armour for ${seconds(ability.ms)}, to +${ability.maxStacks} stacks (+${round1(ability.armourPerRank * ability.maxStacks)} armour at full), each hit refreshing it`;
     case "windHeal":
       return `At ${round1(ability.hpPct)}% HP, heal ${round1(ability.healPct)}% of max HP over ${seconds(ability.ms)}`;
     case "healingReceived":

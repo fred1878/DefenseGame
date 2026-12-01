@@ -376,6 +376,13 @@ describe("talentAbilities (every kind)", () => {
     expect(out.gritStacks?.perStack).toBeCloseTo(0.5);
     // Adaptive Armor pays 3 armour a stack per rank (+6 at 2/3).
     expect(out.armourStacks?.armourPerRank).toBe(6);
+    // At 3/3 it is 9 a stack, so three stacks cap at +27.
+    expect(abilityAtRank(byKind("armourStacks"), 3)).toEqual({
+      kind: "armourStacks",
+      armourPerRank: 9,
+      maxStacks: 3,
+      ms: 5000,
+    });
     // Iron Stomach, Bulwark Stance and Regenerate scale by rank too.
     expect(out.healingReceived?.pct).toBe(20);
     expect(out.slashingArmour?.armour).toBe(14);
