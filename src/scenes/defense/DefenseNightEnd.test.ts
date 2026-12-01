@@ -117,6 +117,23 @@ describe("transitionDefenseToTown", () => {
     expect(start).toHaveBeenCalledWith("Town");
   });
 
+  it("leaves a scene that is not the Defense run alone", () => {
+    const { scene, start, delayedCalls } = mockScene();
+    (scene.scene as unknown as { key: string }).key = "Town";
+    transitionDefenseToTown(scene);
+    delayedCalls[0]!();
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("does not restart a Defense scene that already shut down", () => {
+    const { scene, start, postStepHandlers } = mockScene({
+      defenseActive: false,
+    });
+    transitionDefenseToTown(scene);
+    postStepHandlers[0]!();
+    expect(start).not.toHaveBeenCalled();
+  });
+
   it("starts Town from a paused Defense host via POST_STEP", () => {
     const { scene, start, scheduled, postStepHandlers, registry } = mockScene({
       defenseActive: false,
