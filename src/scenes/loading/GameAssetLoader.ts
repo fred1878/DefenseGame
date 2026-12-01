@@ -110,8 +110,8 @@ export function queueMinimalTownBootAssets(
   queueDigitFont(loader, `${DIGIT_FONT_PATH}${fontQ}`);
 }
 
-/** Post–Town-ready: HUD art, spell icons, all SFX (prefetch). */
-export function queueTownFluffAssets(
+/** Post–Town-ready icons: HUD art, spell icons, gear / talent icons. */
+export function queueTownIconAssets(
   loader: Phaser.Loader.LoaderPlugin,
   baseUrl: string,
 ): void {
@@ -128,6 +128,19 @@ export function queueTownFluffAssets(
   queueUiIcons(loader);
   // Talent tree: its own silhouettes, chosen per talent.
   queueTalentIcons(loader);
+}
+
+/**
+ * SFX decode, the heaviest CPU of the prefetch. Town plays none of it: a roster
+ * panel is opened from Town, and only starting a run needs the clips. Queued as
+ * its own batch after the icons so the early-open frames are not sharing the
+ * thread with audio decode (docs/MENU_PERF.md, "Early roster opens").
+ */
+export function queueSfxAssets(
+  loader: Phaser.Loader.LoaderPlugin,
+  baseUrl: string,
+): void {
+  loader.setBaseURL(baseUrl);
   for (const { key, file } of SFX_ASSETS) {
     loader.audio(key, `${SFX_ASSET_ROOT}/${file}`);
   }
@@ -241,9 +254,14 @@ export function ensureTownFluffLoaded(scene: Phaser.Scene): Promise<void> {
   }
   if (townFluffPromise) return townFluffPromise;
   const base = import.meta.env.BASE_URL;
+  // Two batches: icons (what the HUD pops first) then the SFX decode, so the
+  // audio work lands after the first frames instead of inside them.
   townFluffPromise = runQueuedLoader(scene, (loader) =>
-    queueTownFluffAssets(loader, base),
+    queueTownIconAssets(loader, base),
   )
+    .then(() =>
+      runQueuedLoader(scene, (loader) => queueSfxAssets(loader, base)),
+    )
     .then(() => {
       scene.game.registry.set(TOWN_FLUFF_READY_KEY, true);
     })
