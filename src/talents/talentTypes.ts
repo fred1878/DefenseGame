@@ -104,6 +104,27 @@ export type TalentAbility =
   | { kind: "channelGuard"; damageTakenMult: number }
   /** Due Time: less damage taken after mitigation while any cast runs. */
   | { kind: "castGuard"; pctPerRank: number }
+  /** Hold the Line: +1 flat reduction per step planted, +1 cap per rank. */
+  | { kind: "holdTheLine"; stepMs: number; decayMs: number; maxSteps: number }
+  /** Unbowed: flat reduction that rises as health falls. */
+  | { kind: "lowHpReduction"; maxBonus: number; fromHpPct: number }
+  /** Grit: flat reduction from hits taken in a row. */
+  | {
+      kind: "gritStacks";
+      perStack: number;
+      maxStacks: number;
+      windowMs: number;
+      holdMs: number;
+    }
+  /** Last Stand: damage and flat reduction below a health threshold. */
+  | {
+      kind: "cornered";
+      hpPct: number;
+      damagePct: number;
+      flatReduction: number;
+    }
+  /** Shieldwall: melee hits land softer while Hold the Line is at full ramp. */
+  | { kind: "plantedGuard"; meleeMult: number }
   /** Flat damage reduction is multiplied while the player has stood still. */
   | { kind: "stillField"; stillMs: number; multiplier: number }
   /** Every `cooldownMs` nearby enemies and their shots stop for `stunMs`. */

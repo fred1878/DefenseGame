@@ -103,6 +103,18 @@ export const TALENTS_ABILITY_BOOT_KEYS = [
   "hp",
   "healPct",
   "damageTakenMult",
+  "stepMs",
+  "decayMs",
+  "maxSteps",
+  "maxBonus",
+  "fromHpPct",
+  "perStack",
+  "maxStacks",
+  "holdMs",
+  "hpPct",
+  "damagePct",
+  "flatReduction",
+  "meleeMult",
   "durationMs",
   "spellDamagePct",
   "shadowDamagePct",
@@ -358,6 +370,36 @@ function normalizeAbility(raw: unknown, path: string): TalentAbility {
       return { kind, bonusPct: n("bonusPct") };
     case "fateRoll":
       return { kind, wardMs: whole("wardMs") };
+    case "holdTheLine":
+      return {
+        kind,
+        stepMs: whole("stepMs"),
+        decayMs: whole("decayMs"),
+        maxSteps: whole("maxSteps"),
+      };
+    case "lowHpReduction":
+      return {
+        kind,
+        maxBonus: n("maxBonus"),
+        fromHpPct: n("fromHpPct"),
+      };
+    case "gritStacks":
+      return {
+        kind,
+        perStack: n("perStack"),
+        maxStacks: whole("maxStacks"),
+        windowMs: whole("windowMs"),
+        holdMs: whole("holdMs"),
+      };
+    case "cornered":
+      return {
+        kind,
+        hpPct: n("hpPct"),
+        damagePct: n("damagePct"),
+        flatReduction: n("flatReduction"),
+      };
+    case "plantedGuard":
+      return { kind, meleeMult: n("meleeMult") };
     case "channelGuard":
       return { kind, damageTakenMult: n("damageTakenMult") };
     case "castGuard":

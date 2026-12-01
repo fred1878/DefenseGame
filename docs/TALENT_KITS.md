@@ -513,11 +513,11 @@ all.
   player's next hit, not for the DoT's.
 
 
-## Survivor — the tank wage (draft for review)
+## Survivor — the tank wage (shipped, values are drafts)
 
-**Draft, nothing shipped.** No value here has been agreed and neither
-`talents.json` nor the engine has changed. The section exists so the tree can
-be reviewed as a design before it costs a data version or a migration.
+**Shipped.** The nodes carry the kit below in `talents.json` and the engine
+surfaces exist; every number is still a draft. The design questions further
+down were answered with the recommended default and recorded there.
 
 **Proposed identity:** flat damage reduction is Survivor's currency, and the
 kit pays it out for standing ground and absorbing hits rather than for damage
@@ -525,12 +525,10 @@ dealt. The tree has no crit, no spell power and no allies; it wins by not dying
 while the night runs out. Blade pays for aggression, Kairos for tempo, Bone
 Choir for bodies, Wager for risk — Survivor pays a wage for endurance.
 
-**Proposed shape: behaviour-only, no data migration.** Unlike Destruction and
-Bone Choir, this pass keeps all 18 ids, names, stations, rank counts (18 nodes /
-32 ranks) and chains exactly as shipped, and only adds `abilities` to nodes
-that currently hold stats alone. `TALENTS.md`'s Survivor table gains the kit
-text in the same change once the numbers are approved; until then it stays as
-written.
+**Shape: behaviour-only, no data migration.** Unlike Destruction and Bone
+Choir, this pass keeps all 18 ids, names, stations, rank counts (18 nodes / 32
+ranks) and chains exactly as shipped, and only adds `abilities` to nodes that
+held stats alone. `TALENTS.md`'s Survivor table carries the kit text.
 
 ### What the nodes would do
 
@@ -571,7 +569,7 @@ Design notes on the shape:
   reuses Kairos' refusal charge, the scaling reads at the flat-reduction site,
   and the planted ramp is the only per-frame state.
 
-### New engine surfaces (three, one reused)
+### New engine surfaces (five, one reused)
 
 - **`refuseDeath` — reused, not new.** Cheat Death becomes a data author of the
   ability Kairos' Second Chance already uses: `talentCombat.refuseLethal()`
@@ -586,8 +584,16 @@ Design notes on the shape:
   flat-reduction sum as health falls — Unbowed's scaling, and Last Stand's
   fixed +1 while cornered.
 - **`gritStacks`** (new ability): `{ perStack, maxStacks, windowMs, holdMs }`,
-  fed by the existing hit-taken path that already reports refused hits and
-  De-sync dodges.
+  banked by `DamageSystem` reporting each hit that lands on the player.
+- **`cornered`** (new ability): `{ hpPct, damagePct, flatReduction }`, read by
+  the player-dealt multiplier and the flat-reduction sum while health is low.
+- **`plantedGuard`** (new ability): `{ meleeMult }`, applied in the gear
+  resolver only when the hit carries a melee attacker id and Hold the Line is
+  at its cap.
+
+Both flat-reduction paths meet at `talentFlatReductionBonus()`: the gear
+resolver subtracts the gear total times Still Field's multiplier and then this
+additive bonus, so Survivor's nodes stack with armour and with each other.
 
 ### Sim and pacts
 
@@ -605,11 +611,11 @@ against ids that this draft does not move.
 
 | Question | Why it matters |
 |----------|----------------|
-| Does Cheat Death share the single refusal charge with Kairos' Second Chance and Rewind? | The code path already shares it; making Survivor's guard separate would need a second charge and could hand a build two refusals a night |
-| Is 1 HP + 1 s ward the right guard, when Second Chance is 1 HP + 0.8 s and Rewind is 15 HP + 1 s? | Survivor is the "should not die" tree, so its guard may deserve the longer ward, but a free 15 HP is Kairos' capstone identity |
-| Is standing still being paid twice, with Hold the Line and Kairos' Still Field both rewarding it? | A build that crosses both trees would be rewarded twice for one play pattern — the same worry the Kairos open questions raise |
-| Should Unbowed's falling scale stack with Undying Will's flat +1? | If it does, the pick-one's "safe" side plus the scaling side becomes the strictly better build |
-| Does Regrowth need a behaviour (out-of-combat regeneration) or is the stat enough? | The tree currently has no sustain outside lifesteal, and a tank tree with no recovery between waves may play worse than it measures |
+| Does Cheat Death share the single refusal charge with Kairos' Second Chance and Rewind? | **Yes** — it authors the same `refuseDeath`, so crossing the trees still refuses one blow a night |
+| Is 1 HP + 1 s ward the right guard, when Second Chance is 1 HP + 0.8 s and Rewind is 15 HP + 1 s? | **Shipped as 1 HP + 1 s** — the longest ward without Rewind's health restore |
+| Is standing still being paid twice, with Hold the Line and Kairos' Still Field both rewarding it? | **Accepted for now** — the cross-tree build pays for it in points; revisit if the tank/spell hybrid out-measures both |
+| Should Unbowed's falling scale stack with Undying Will's flat +1? | **It stacks** — Unbowed's scale is a replacement for Last Stand's damage, and Undying Will is the stat side of a different pick-one |
+| Does Regrowth need a behaviour (out-of-combat regeneration) or is the stat enough? | **Stat only for now** — unmodelled by the sim, so it stays out until it can be priced |
 
 ## Defender — after Survivor
 

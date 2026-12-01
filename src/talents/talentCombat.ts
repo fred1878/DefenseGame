@@ -42,6 +42,12 @@ let movingSince = -1;
 let refusalUsed = false;
 /** Spell cast phase the scene last reported (null = idle). */
 let castPhase: "windup" | "channeling" | null = null;
+/** Hold the Line's planted steps and the clock they decay on. */
+let holdSteps = 0;
+let holdAt = 0;
+let holdCarryMs = 0;
+/** When each hit taken landed, for Grit's stacks. */
+const hitTakenAt: number[] = [];
 /** Ward from a refused death; player hits are ignored until it ends. */
 let wardUntilMs = 0;
 /**
@@ -129,6 +135,9 @@ export function setTalentAbilities(next: TalentAbilities): void {
     onPlayerHitIgnored: reflectIgnoredHit,
     onWeaponHitTalent: lineStunOnHit,
     incomingDamageMult: damageTakenMult,
+    flatReductionBonus,
+    meleeHitMult,
+    onPlayerHitTaken: noteTalentPlayerHitTaken,
     frostShadowRiderPct: () => abilities.frostShadowRiderPct,
   });
 }
@@ -175,7 +184,6 @@ export function setTalentSceneHooks(next: TalentSceneHooks | null): void {
   sceneHooks = next;
 }
 
-/** Scene hook: report whether the player moved this frame. */
 /** The scene reports the player's spell phase each frame (Still Hour, Due Time). */
 export function noteTalentCastPhase(
   phase: "windup" | "channeling" | null,
@@ -185,6 +193,7 @@ export function noteTalentCastPhase(
 
 export function noteTalentMovement(now: number, moving: boolean): void {
   nowMs = now;
+  updateHoldSteps(now, moving);
   if (moving || stillSince <= 0) stillSince = now;
   if (moving) {
     if (movingSince < 0) movingSince = now;
@@ -192,6 +201,108 @@ export function noteTalentMovement(now: number, moving: boolean): void {
     movingSince = -1;
   }
   sampleHp(now);
+}
+
+/** Hold the Line: one step per `stepMs` planted, one lost per `decayMs` moving. */
+function updateHoldSteps(now: number, moving: boolean): void {
+  const line = abilities.holdTheLine;
+  const dt = holdAt > 0 ? Math.max(0, now - holdAt) : 0;
+  holdAt = now;
+  if (!line) {
+    holdSteps = 0;
+    holdCarryMs = 0;
+    return;
+  }
+  if (!moving) {
+    holdCarryMs = 0;
+    const planted = Math.max(0, now - stillSince);
+    holdSteps = Math.min(line.maxSteps, Math.floor(planted / line.stepMs));
+    return;
+  }
+  holdCarryMs += dt;
+  const drop = Math.floor(holdCarryMs / line.decayMs);
+  if (drop > 0) {
+    holdSteps = Math.max(0, holdSteps - drop);
+    holdCarryMs -= drop * line.decayMs;
+  }
+}
+
+/** Player health as a percentage, or null when there is no player body. */
+function playerHpPct(): number | null {
+  const player = playerRef;
+  if (!player || player.maxHp <= 0) return null;
+  return (player.hp / player.maxHp) * 100;
+}
+
+/** Grit's banked stacks: hits taken inside the window, dropped after the hold. */
+function gritStacks(): number {
+  const grit = abilities.gritStacks;
+  if (!grit) return 0;
+  while (hitTakenAt.length > 0 && nowMs - hitTakenAt[0]! > grit.holdMs) {
+    hitTakenAt.shift();
+  }
+  const recent = hitTakenAt.filter(
+    (at) => nowMs - at <= Math.max(grit.windowMs, grit.holdMs),
+  ).length;
+  return Math.min(grit.maxStacks, recent);
+}
+
+/** Scene hook: a hit taken landed (Grit banks one stack). */
+export function noteTalentPlayerHitTaken(): void {
+  if (!abilities.gritStacks) return;
+  hitTakenAt.push(nowMs);
+  const keep = Math.max(
+    abilities.gritStacks.windowMs,
+    abilities.gritStacks.holdMs,
+  );
+  while (hitTakenAt.length > 0 && nowMs - hitTakenAt[0]! > keep) {
+    hitTakenAt.shift();
+  }
+}
+
+/** Flat reduction from the Survivor pieces, added after the gear total. */
+function flatReductionBonus(): number {
+  const ctx = talentFlatReductionContext();
+  return ctx.holdSteps + ctx.lowHp + ctx.cornered + ctx.grit;
+}
+
+function talentFlatReductionContext(): {
+  holdSteps: number;
+  lowHp: number;
+  cornered: number;
+  grit: number;
+} {
+  const line = abilities.holdTheLine;
+  const low = abilities.lowHpReduction;
+  const cornered = abilities.cornered;
+  const grit = abilities.gritStacks;
+  const hpPct = playerHpPct();
+  let lowHp = 0;
+  if (low && hpPct !== null && low.fromHpPct > 0) {
+    const fall = Math.max(
+      0,
+      Math.min(1, (low.fromHpPct - hpPct) / low.fromHpPct),
+    );
+    lowHp = low.maxBonus * fall;
+  }
+  const corneredBonus =
+    cornered && hpPct !== null && hpPct <= cornered.hpPct
+      ? cornered.flatReduction
+      : 0;
+  return {
+    holdSteps: line ? holdSteps : 0,
+    lowHp,
+    cornered: corneredBonus,
+    grit: grit ? grit.perStack * gritStacks() : 0,
+  };
+}
+
+/** Shieldwall: melee lands softer while Hold the Line is at its full ramp. */
+function meleeHitMult(): number {
+  const guard = abilities.plantedGuard;
+  const line = abilities.holdTheLine;
+  if (!guard || !line || holdSteps < line.maxSteps) return 1;
+  return guard.meleeMult;
 }
 
 /** Scene hook: Shadowform is up this frame (Deathless's bonuses need it). */
@@ -234,6 +345,10 @@ export function resetTalentCombat(): void {
   shadowformUp = false;
   refusalUsed = false;
   castPhase = null;
+  holdSteps = 0;
+  holdAt = 0;
+  holdCarryMs = 0;
+  hitTakenAt.length = 0;
   wardUntilMs = 0;
   coinHeadsUp = false;
   coinWindowUntil = 0;
@@ -474,7 +589,15 @@ function noteNonCrit(): void {
 function damageAgainstControlled(targetId: string): number {
   const pct = abilities.damageVsControlPct;
   const control = pct > 0 && isControlled(targetId) ? 1 + pct / 100 : 1;
-  return control * coinDamageMult();
+  return control * coinDamageMult() * corneredDamageMult();
+}
+
+/** Last Stand: more damage while cornered. */
+function corneredDamageMult(): number {
+  const cornered = abilities.cornered;
+  const hpPct = playerHpPct();
+  if (!cornered || hpPct === null || hpPct > cornered.hpPct) return 1;
+  return 1 + cornered.damagePct / 100;
 }
 
 /**

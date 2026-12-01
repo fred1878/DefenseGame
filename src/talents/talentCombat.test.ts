@@ -12,7 +12,10 @@ import {
   talentPlayerWarding,
   talentRefuseLethal,
   talentAoeRadiusMult,
+  talentDamageDealtMult,
+  talentFlatReductionBonus,
   talentIncomingDamageMult,
+  talentMeleeHitMult,
   talentSlowStrengthMult,
   talentSpellEcho,
   talentStunDurationMs,
@@ -27,6 +30,7 @@ import {
   notePlayerHit,
   noteTalentCastPhase,
   noteTalentKill,
+  noteTalentPlayerHitTaken,
   noteTalentMovement,
   resetTalentCombat,
   setTalentAbilities,
@@ -245,6 +249,68 @@ describe("refused death", () => {
     expect(talentPlayerWarding()).toBe(true);
     noteTalentMovement(5001, false);
     expect(talentPlayerWarding()).toBe(false);
+  });
+});
+
+describe("survivor kit", () => {
+  it("ramps flat reduction while planted and decays it when moving", () => {
+    install({ holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 3 } });
+    noteTalentMovement(0, false);
+    noteTalentMovement(1500, false);
+    expect(talentFlatReductionBonus()).toBe(3);
+    noteTalentMovement(1750, true);
+    expect(talentFlatReductionBonus()).toBe(2);
+    noteTalentMovement(2250, true);
+    expect(talentFlatReductionBonus()).toBe(0);
+  });
+
+  it("scales Unbowed's reduction as health falls", () => {
+    install({ lowHpReduction: { maxBonus: 3, fromHpPct: 50 } });
+    const player = makePlayer(25, 100);
+    setTalentPlayer(player);
+    expect(talentFlatReductionBonus()).toBeCloseTo(1.5);
+    player.hp = 80;
+    expect(talentFlatReductionBonus()).toBe(0);
+  });
+
+  it("banks Grit stacks from hits taken", () => {
+    install({
+      gritStacks: { perStack: 0.5, maxStacks: 3, windowMs: 2000, holdMs: 4000 },
+    });
+    noteTalentMovement(1000, false);
+    noteTalentPlayerHitTaken();
+    noteTalentPlayerHitTaken();
+    expect(talentFlatReductionBonus()).toBe(1);
+    noteTalentMovement(6000, false);
+    expect(talentFlatReductionBonus()).toBe(0);
+  });
+
+  it("gives Last Stand damage and reduction while cornered", () => {
+    install({ cornered: { hpPct: 35, damagePct: 10, flatReduction: 1 } });
+    const player = makePlayer(30, 100);
+    setTalentPlayer(player);
+    expect(talentDamageDealtMult("e1")).toBeCloseTo(1.1);
+    expect(talentFlatReductionBonus()).toBe(1);
+    player.hp = 90;
+    expect(talentDamageDealtMult("e1")).toBe(1);
+    expect(talentFlatReductionBonus()).toBe(0);
+  });
+
+  it("softens melee only while Hold the Line is at its cap", () => {
+    install({
+      plantedGuard: { meleeMult: 0.85 },
+      holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 1 },
+    });
+    noteTalentMovement(0, false);
+    expect(talentMeleeHitMult()).toBe(1);
+    noteTalentMovement(600, false);
+    expect(talentMeleeHitMult()).toBe(0.85);
+  });
+
+  it("makes Cheat Death the shared refusal guard", () => {
+    install({ refuseDeath: { hpFloor: 1, wardMs: 1000 } });
+    expect(talentRefuseLethal()).toBe(1);
+    expect(talentRefuseLethal()).toBeNull();
   });
 });
 

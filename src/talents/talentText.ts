@@ -116,6 +116,16 @@ export function abilityLine(ability: TalentAbility): string {
       return `A lethal blow is refused once a night: the last ${seconds(ability.windowMs)} of health comes back, then ${seconds(ability.wardMs)} of ward`;
     case "refuseDeath":
       return `The first lethal blow of the night leaves you at ${round1(ability.hpFloor)} HP with ${seconds(ability.wardMs)} of ward`;
+    case "holdTheLine":
+      return `+1 flat reduction every ${seconds(ability.stepMs)} planted (to +${ability.maxSteps}); one step decays every ${seconds(ability.decayMs)} moving`;
+    case "lowHpReduction":
+      return `+${round1(ability.maxBonus)} flat reduction as health falls from ${round1(ability.fromHpPct)}% to 0`;
+    case "gritStacks":
+      return `A hit taken adds +${round1(ability.perStack)} flat reduction to +${ability.maxStacks} stacks, held ${seconds(ability.holdMs)}`;
+    case "cornered":
+      return `Below ${round1(ability.hpPct)}% HP: +${round1(ability.damagePct)}% damage and +${round1(ability.flatReduction)} flat reduction`;
+    case "plantedGuard":
+      return `Melee hits land ${round1((1 - ability.meleeMult) * 100)}% softer while Hold the Line is at its cap`;
     case "channelGuard":
       return `Takes ${round1((1 - ability.damageTakenMult) * 100)}% less damage after mitigation while channelling a spell`;
     case "castGuard":

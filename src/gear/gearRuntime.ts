@@ -13,7 +13,9 @@ import { setDotDamageMult } from "../combat/rules/dotDamage";
 import { damageClass } from "../combat/rules/damageTypes";
 import {
   talentFlatReductionMult,
+  talentFlatReductionBonus,
   talentIncomingDamageMult,
+  talentMeleeHitMult,
   talentSpellDamageMult,
   talentSpellEcho,
 } from "../combat/rules/talentHooks";
@@ -169,14 +171,20 @@ function installCombatHooks(): void {
     }
     // Flat mitigation lands after armour: the amount here is already reduced.
     if (hit.blocked) return { damage: 0, blocked: true };
+    // Melee swings carry an attacker id; shots and splash do not.
+    const melee = Boolean(meleeAttackerId);
     return {
-      // Grave Pact halves what is left after armour and flat reduction.
+      // Grave Pact halves what is left after armour and flat reduction, and
+      // the Survivor talents add flat reduction on top of the gear total.
       damage:
         Math.max(
           0,
           amount -
-            runtime.stats.flat.flatDamageReduction * talentFlatReductionMult(),
-        ) * talentIncomingDamageMult(),
+            runtime.stats.flat.flatDamageReduction * talentFlatReductionMult() -
+            talentFlatReductionBonus(),
+        ) *
+        talentIncomingDamageMult() *
+        (melee ? talentMeleeHitMult() : 1),
       blocked: false,
     };
   });

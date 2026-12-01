@@ -32,6 +32,17 @@ const SAMPLES: TalentAbility[] = [
   { kind: "rewind", windowMs: 3000, wardMs: 1000 },
   { kind: "refuseDeath", hpFloor: 1, wardMs: 1500 },
   { kind: "channelGuard", damageTakenMult: 0.5 },
+  { kind: "holdTheLine", stepMs: 500, decayMs: 250, maxSteps: 1 },
+  { kind: "lowHpReduction", maxBonus: 3, fromHpPct: 50 },
+  {
+    kind: "gritStacks",
+    perStack: 0.25,
+    maxStacks: 3,
+    windowMs: 2000,
+    holdMs: 4000,
+  },
+  { kind: "cornered", hpPct: 35, damagePct: 10, flatReduction: 1 },
+  { kind: "plantedGuard", meleeMult: 0.85 },
   { kind: "castGuard", pctPerRank: 10 },
   { kind: "stillField", stillMs: 1000, multiplier: 2 },
   { kind: "timeStop", cooldownMs: 20000, radiusWu: 120, stunMs: 2000 },
@@ -268,6 +279,16 @@ describe("talentAbilities (every kind)", () => {
       refuseDeath: { hpFloor: 1, wardMs: 1500 },
       channelGuard: { damageTakenMult: 0.5 },
       castGuard: { pct: 10 },
+      holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 1 },
+      lowHpReduction: { maxBonus: 3, fromHpPct: 50 },
+      gritStacks: {
+        perStack: 0.25,
+        maxStacks: 3,
+        windowMs: 2000,
+        holdMs: 4000,
+      },
+      cornered: { hpPct: 35, damagePct: 10, flatReduction: 1 },
+      plantedGuard: { meleeMult: 0.85 },
       stillField: { stillMs: 1000, multiplier: 2 },
       timeStop: { cooldownMs: 20000, radiusWu: 120, stunMs: 2000 },
       movingSpeed: { rampMs: 2000, minPct: 4, maxPct: 12 },
@@ -332,6 +353,9 @@ describe("talentAbilities (every kind)", () => {
     expect(out.castGuard).toEqual({ pct: 20 });
     // Still Hour's multiplier is flat, not per rank.
     expect(out.channelGuard).toEqual({ damageTakenMult: 0.5 });
+    // Hold the Line plants one step further per rank; Grit pays more a stack.
+    expect(out.holdTheLine).toEqual({ stepMs: 500, decayMs: 250, maxSteps: 2 });
+    expect(out.gritStacks?.perStack).toBeCloseTo(0.5);
   });
 
   it("clamps the moving speed floor to its ceiling", () => {
