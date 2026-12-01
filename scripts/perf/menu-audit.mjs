@@ -31,7 +31,8 @@
  *   --menus a,b            subset of endless,wavePlanner,trader,blacksmith
  *   --early                also open Endless / Wave Planner before the Town
  *                          prefetch settles (a player who taps straight away)
- *   --cpuprofile           write a .cpuprofile per cold open of run 1
+ *   --cpuprofile           write a .cpuprofile per open of run 1 (early,
+ *                          cold and warm)
  *   --gate                 exit 1 when the build regresses past the thresholds
  *   --work-regress <f>     allowed growth in newText / texUpload (default 0.10)
  *   --time-regress <f>     allowed growth in tap→frame median (default 0.30)

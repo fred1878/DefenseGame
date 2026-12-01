@@ -204,7 +204,7 @@ building on the canvas through the real input path, and records per open:
   only) and **worst frame** (rAF gap) from the tap to 500 ms after.
 * **Work counters** (deterministic): new `Text` objects, all new game objects,
   `texImage2D`/`texSubImage2D` calls, `measureText`, 2D `getContext`.
-* Optional `--cpuprofile` per cold open (open in DevTools → Performance).
+* Optional `--cpuprofile` per open of run 1 — early, cold and warm — (open in DevTools → Performance).
 
 **Protocol**
 
@@ -593,11 +593,10 @@ defense data JSON), and the prefetch warms the two setup-scene chunks instead.
 A load that lands after the scene was dismissed no longer mounts a panel into
 it (`showPanel` checks the scene is still alive).
 
-What is left is the prefetch's own work: the panel is up ~1.3 s after the tap,
-but the first frame waits behind an in-flight texture batch (`worst frame ms`),
-and that is the same ~350 ms native canvas → texture task every open pays. The
-scan cannot be made shorter from the panel side without pausing Town's loader
-at tap time, which would freeze Town ~1 s before the panel appears.
+What is left is not the prefetch's uploads: the panel is up ~1.3 s after the
+tap and the first frame after it is one ordinary frame of the game — see "What
+the worst frame is" below. The earlier reading that it "waits behind an
+in-flight texture batch" did not survive the counter attribution.
 
 Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs, `--early`), median per
 open, run `46654886291` (head `346acfd9`, before) → run `46692420197` (head
@@ -647,6 +646,56 @@ panel — only the stall-and-burst is gone. Read the cold row as back at
 baseline, not as a precise −280 ms: two shop warm rows with identical
 deterministic counters moved by ±330 ms between these same two runs, which is
 this runner's noise band.
+
+**What the worst frame is (1 Dec 2026).** The audit's `worstFrameMs` is the
+widest gap between animation frames; the probe now records what that gap spent
+and what it did not (`scripts/perf/menuProbe.js`): texture uploads classified
+by source — an `<img>`/ImageBitmap is a prefetched asset, a canvas is a panel
+label — plus `measureText` / `fillText`, GL draw calls, framebuffer allocations
+and shader links, and where the gap sits relative to the panel reporting ready.
+
+Measured `main` @ `79c1de59`, `menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs,
+[run 46720412866](https://github.com/fred1878/DefenseGame/actions/runs/46720412866),
+medians per open:
+
+| menu:phase | worst frame ms | starts at | image uploads | canvas uploads | measureText | draws | fb new | shaders | longest task |
+|---|---|---|---|---|---|---|---|---|---|
+| endless:early | 2167 | 1921 ms (ready) | 2 | 0 | 0 | 12 | 0 | 0 | 2142 |
+| endless:cold | 1667 | 1248 ms (ready) | 0 | 0 | 0 | 12 | 0 | 0 | 1654 |
+| wavePlanner:early | 2200 | 1811 ms (ready) | 0 | 0 | 0 | 14 | 0 | 0 | 2200 |
+| wavePlanner:cold | 1667 | 1205 ms (ready) | 0 | 0 | 0 | 14 | 0 | 0 | 1644 |
+
+The gap starts exactly when the panel reports ready and ends at the first frame
+that draws it. Inside it: the panel build's work is absent (no canvas upload,
+no `measureText`, no `fillText` — all 595 uploads / 411 measures / 135 `Text`
+are captured in the ready snapshot, before the gap), no framebuffer is
+allocated, no shader is linked, and the only uploads ever seen are 0–24
+prefetch images (0–1.9 MP). What it holds is one long task (≈ the gap) that
+issues the scene's 12 (endless) / 14 (wave planner) batched draw calls; the
+whole early open's GL work is those 12 draws plus 3 framebuffers, 2 shader
+links and 595 uploads, all of them before the gap. The V8 profile of an early
+open (run `46715290582`) is 96 % native (`(program)` 88 % + `texImage2D` 8 %;
+app JS single-digit ms).
+
+So the ~1.3–2.2 s worst frame is **one rendered frame of the game** at
+1620x3600 (540x1200 at DPR 3) under SwiftShader with CPU x4 — a raster-bound
+frame, the same 12/14 draws cold or warm. It is not the prefetch's texture
+uplooads, not the panel build and not data work. The early rows pay another
+~0.4–0.5 s for that same draw list: for the Haunted Well the prefetch is still
+loading images during it (`createObjectURL` appears in the early profile; 0–24
+prefetch uploads, 0–1.9 MP, are the only work the counters see in the gap),
+while the Plague Clinic's early open pays the same extra with the prefetch
+already finished and nothing in these counters differing from its cold row — so
+that remainder is not yet attributed. It is not uploads, text rasterisation,
+data, framebuffers or shaders.
+
+The consequence for the next fix: at DPR 3 this harness reports frame-bound
+numbers, so cuts to labels/objects move the build task and the upload counters
+but not this frame, and "early < 300 ms" is not reachable in this environment
+whatever the panel does. Target the frame instead — what a roster frame draws
+per pass (the list is clipped by a Phaser 4 mask filter, and the whole scene is
+rendered each frame) — and measure that at DPR 1 or on a real GPU, where the
+upload/build numbers are the honest signal.
 
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most
