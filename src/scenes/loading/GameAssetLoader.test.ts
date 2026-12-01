@@ -5,8 +5,10 @@ import {
   TOWN_FLUFF_READY_KEY,
   TOWN_REACHABLE_READY_KEY,
   ensureDefenseAssetsLoaded,
+  ensureRosterDataReady,
   ensureTownFluffLoaded,
   ensureTownReachableReady,
+  isRosterDataReady,
   queueDefenseBootAssets,
   queueMinimalTownBootAssets,
   queueTownFluffAssets,
@@ -184,6 +186,20 @@ describe("ensure asset loaders", () => {
     expect(defenseScene.game.registry.get(DEFENSE_ASSETS_READY_KEY)).toBe(true);
   });
 
+  it("roster readiness is the defense data alone, not the prefetch", async () => {
+    const store = {
+      defenseDataReady: false,
+      ensureDefenseDataLoaded: vi.fn(async () => {
+        (store as { defenseDataReady: boolean }).defenseDataReady = true;
+      }),
+    } as unknown as DataStore;
+
+    expect(isRosterDataReady(store)).toBe(false);
+    await ensureRosterDataReady(store);
+    expect(store.ensureDefenseDataLoaded).toHaveBeenCalledTimes(1);
+    expect(isRosterDataReady(store)).toBe(true);
+  });
+
   it("prefetching town-reachable ready loads remaining work and clears on error", async () => {
     const loader = fakeLoader(0);
     // Scenes count as registered so no lazy scene import is left running
@@ -191,6 +207,8 @@ describe("ensure asset loaders", () => {
     const registry: Record<string, unknown> = {
       "scene:Defense": true,
       "scene:DebugMenu": true,
+      "scene:TownEndlessSetup": true,
+      "scene:TownWavePlannerSetup": true,
     };
     const scene = fakeScene(loader, registry);
     const store = {

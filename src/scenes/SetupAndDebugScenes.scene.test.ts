@@ -90,7 +90,7 @@ describe("Setup scenes + DebugMenu (real Phaser)", () => {
     registerDefenseSceneE2eHostFactory(null);
   });
 
-  it("endless setup shows a loading skeleton until the roster data lands, and its close works", async () => {
+  it("endless setup shows a loading skeleton until the roster data lands; its close works and a late load mounts nothing", async () => {
     expect(ready()).toBe(false);
     town.e2eOpenEndlessPanel();
     const setup = await waitForScene<EndlessModeSetupScene>(h(), ENDLESS);
@@ -100,8 +100,18 @@ describe("Setup scenes + DebugMenu (real Phaser)", () => {
     h().tap(close.x, close.y);
     h().step(3);
     expect(h().game.scene.isActive(ENDLESS)).toBe(false);
+    // Dismissed from code while the data is still in flight (no close-button
+    // cancel flag): the load that lands afterwards must mount nothing.
+    town.e2eOpenEndlessPanel();
+    const late = await waitForScene<EndlessModeSetupScene>(h(), ENDLESS);
+    expect(late.e2eIsLoading()).toBe(true);
+    late.e2eDismiss();
+    h().step(3);
+    expect(h().game.scene.isActive(ENDLESS)).toBe(false);
     releaseRosterData();
     await h().stepUntil(ready, { maxFrames: 3000 });
+    expect(late.e2eIsOpen()).toBe(false);
+    expect(late.e2eGetUiTapTargets()).toEqual({});
   });
 
   it("endless panel: roster, selection, caps, infinite HP, scroll, touch debug, close", async () => {
