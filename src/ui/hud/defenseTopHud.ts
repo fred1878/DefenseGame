@@ -19,6 +19,10 @@ export type DefenseTopHudState = {
   slain: number;
   /** 0 when the run has no fixed spawn plan (endless / e2e). */
   spawnTotal: number;
+  /** Nine Lives' buffer: one pip per charge, under the hero bar. */
+  nineLives?: { armed: boolean; charges: number; max: number } | null;
+  /** Scene clock, so a wind heal can pulse the hero bar for a moment. */
+  now?: number;
 };
 
 export type DefenseTopHudLayout = {
@@ -129,6 +133,8 @@ export type DefenseTopHud = {
   layout: DefenseTopHudLayout;
   update: (s: DefenseTopHudState) => void;
   setVisible: (visible: boolean) => void;
+  /** Flash the hero bar for a moment (a wind heal landed). */
+  pulseHero: (now?: number) => void;
 };
 
 /** WoW-style night status bar inside the defense top band (Dark Ages / Gothic parts). */
@@ -269,6 +275,54 @@ export function createDefenseTopHud(
     "ed-heart",
   );
 
+  // A wind heal flashes the hero bar, so the heal reads as a refill rather
+  // than a number quietly ticking up.
+  const HERO_PULSE_MS = 320;
+  const heroGlow = keep(
+    scene.add
+      .rectangle(hero.innerX, L.barsY + 5, hero.innerW, L.barH - 10, 0xfff2c4)
+      .setOrigin(0, 0)
+      .setAlpha(0)
+      .setVisible(false),
+  );
+  let heroPulseAt: number | null = null;
+
+  // Nine Lives: one pip per charge, tucked under the hero bar and hidden until
+  // the buffer arms (the player reached 1 HP). Spent pips stay as dim sockets
+  // so the count reads as "3 of 8 left" rather than shrinking to nothing.
+  // Pips read as charges, not as a dotted rule: 14x6 blocks with a socket gap,
+  // centred under the hero bar and clear of the progress row below.
+  const NINE_LIVES_PIPS = 8;
+  const pipW = 14;
+  const pipH = 6;
+  const pipGap = 4;
+  const pipsW = NINE_LIVES_PIPS * pipW + (NINE_LIVES_PIPS - 1) * pipGap;
+  const pipsX = hero.innerX + Math.max(0, (hero.innerW - pipsW) / 2);
+  const pipY = Math.min(L.barsY + L.barH + 4, L.progressY - pipH - 4);
+  const nineLivesPips = Array.from({ length: NINE_LIVES_PIPS }, (_, i) =>
+    keep(
+      scene.add
+        .rectangle(
+          pipsX + pipW / 2 + i * (pipW + pipGap),
+          pipY,
+          pipW,
+          pipH,
+          0x4a3f35,
+        )
+        // A bezel keeps spent sockets readable as eight empty charges.
+        .setStrokeStyle(1, 0x2a221b, 1)
+        .setOrigin(0, 0.5)
+        .setVisible(false),
+    ),
+  );
+  let nineLivesSig = "";
+  /** Last charge state drawn, so a repaint can restore the pips. */
+  let nineLivesShown: NonNullable<DefenseTopHudState["nineLives"]> = {
+    armed: false,
+    charges: 0,
+    max: 0,
+  };
+
   // Night progress: [skull] killed [gem][track][gem] "17/29 spawned". The
   // track shows spawned in purple and, over it, enemies slain in red.
   const rowMidY = L.progressY + 7;
@@ -346,7 +400,46 @@ export function createDefenseTopHud(
     slain: "",
   };
 
+  /** Every pip from the last state drawn (also after a blanket show). */
+  const drawPips = () => {
+    const max = Math.min(
+      NINE_LIVES_PIPS,
+      nineLivesShown.armed ? nineLivesShown.max : 0,
+    );
+    for (let i = 0; i < NINE_LIVES_PIPS; i++) {
+      const pip = nineLivesPips[i]!;
+      const shownPip = i < max && hudShown;
+      pip.setVisible(shownPip);
+      if (shownPip) {
+        pip.setFillStyle(i < nineLivesShown.charges ? 0xe8c46a : 0x4a3f35, 1);
+      }
+    }
+  };
+
+  const updateNineLives = (lives: DefenseTopHudState["nineLives"]) => {
+    nineLivesShown = lives ?? { armed: false, charges: 0, max: 0 };
+    const sig = `${nineLivesShown.armed}|${nineLivesShown.charges}|${nineLivesShown.max}`;
+    if (sig === nineLivesSig) return;
+    nineLivesSig = sig;
+    drawPips();
+  };
+
+  const restorePips = drawPips;
+
+  const updateHeroPulse = (now: number) => {
+    if (heroPulseAt === null) return;
+    const t = (now - heroPulseAt) / HERO_PULSE_MS;
+    if (t >= 1) {
+      heroPulseAt = null;
+      heroGlow.setAlpha(0).setVisible(false);
+      return;
+    }
+    heroGlow.setVisible(hudShown).setAlpha(0.55 * (1 - Math.max(0, t)));
+  };
+
   const update = (s: DefenseTopHudState) => {
+    updateNineLives(s.nineLives);
+    updateHeroPulse(s.now ?? 0);
     if (s.title !== shown.title) {
       shown.title = s.title;
       title.setText(s.title);
@@ -393,6 +486,11 @@ export function createDefenseTopHud(
     roots,
     layout: L,
     update,
+    /** Flash the hero bar (a wind heal landed). */
+    pulseHero: (now = 0) => {
+      heroPulseAt = now;
+      if (hudShown) heroGlow.setVisible(true).setAlpha(0.55);
+    },
     setVisible: (visible) => {
       hudShown = visible;
       for (const r of roots) {
@@ -401,6 +499,10 @@ export function createDefenseTopHud(
         );
       }
       if (!visible) return;
+      // Pips are shown/hidden one by one, so the blanket show above left them
+      // all on: put them back to the state the last update drew.
+      restorePips();
+      if (heroPulseAt === null) heroGlow.setVisible(false);
       // A never-updated fill (width -1) keeps its default full-width look.
       for (const b of [wall, hero]) if (b.lastW === 0) b.fill.setVisible(false);
       if (progShown.spawned === 0) spawnedFill.setVisible(false);

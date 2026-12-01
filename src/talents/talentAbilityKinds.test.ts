@@ -34,16 +34,25 @@ const SAMPLES: TalentAbility[] = [
   { kind: "channelGuard", damageTakenMult: 0.5 },
   { kind: "holdTheLine", stepMs: 500, decayMs: 250, maxSteps: 1 },
   { kind: "lowHpReduction", maxBonus: 3, fromHpPct: 50 },
-  {
-    kind: "gritStacks",
-    perStack: 0.25,
-    maxStacks: 3,
-    windowMs: 2000,
-    holdMs: 4000,
-  },
+  { kind: "gritStacks", perStack: 0.25, maxStacks: 4, holdMs: 4000 },
   { kind: "cornered", hpPct: 35, damagePct: 10, flatReduction: 1 },
-  { kind: "plantedGuard", meleeMult: 0.85 },
   { kind: "armourStacks", armourPerRank: 3, maxStacks: 3, ms: 5000 },
+  { kind: "windHeal", hpPct: 10, healPct: 20, ms: 8000 },
+  { kind: "healingReceived", pct: 10 },
+  { kind: "slashingArmour", armour: 7 },
+  { kind: "outOfCombatRegen", hpPctPerSec: 1, delayMs: 3000 },
+  { kind: "mailRangedGuard", reductionPct: 25 },
+  { kind: "critIgnore", chancePct: 25 },
+  {
+    kind: "thunderousRebuke",
+    hits: 5,
+    weaponDamagePct: 200,
+    maxHpPct: 15,
+    knockbackWu: 70,
+    radiusWu: 140,
+  },
+  { kind: "lowHpMeleeDamage", maxBonusPct: 30, fromHpPct: 50 },
+  { kind: "nineLives", hits: 8 },
   { kind: "castGuard", pctPerRank: 10 },
   { kind: "stillField", stillMs: 1000, multiplier: 2 },
   { kind: "timeStop", cooldownMs: 20000, radiusWu: 120, stunMs: 2000 },
@@ -282,15 +291,24 @@ describe("talentAbilities (every kind)", () => {
       castGuard: { pct: 10 },
       holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 1 },
       lowHpReduction: { maxBonus: 3, fromHpPct: 50 },
-      gritStacks: {
-        perStack: 0.25,
-        maxStacks: 3,
-        windowMs: 2000,
-        holdMs: 4000,
-      },
+      gritStacks: { perStack: 0.25, maxStacks: 4, holdMs: 4000 },
       cornered: { hpPct: 35, damagePct: 10, flatReduction: 1 },
-      plantedGuard: { meleeMult: 0.85 },
       armourStacks: { armourPerRank: 3, maxStacks: 3, ms: 5000 },
+      windHeals: [{ hpPct: 10, healPct: 20, ms: 8000 }],
+      healingReceived: { pct: 10 },
+      slashingArmour: { armour: 7 },
+      outOfCombatRegen: { hpPctPerSec: 1, delayMs: 3000 },
+      mailRangedGuard: { reductionPct: 25 },
+      critIgnore: { chancePct: 25 },
+      thunderousRebuke: {
+        hits: 5,
+        weaponDamagePct: 200,
+        maxHpPct: 15,
+        knockbackWu: 70,
+        radiusWu: 140,
+      },
+      lowHpMeleeDamage: { maxBonusPct: 30, fromHpPct: 50 },
+      nineLives: { hits: 8 },
       stillField: { stillMs: 1000, multiplier: 2 },
       timeStop: { cooldownMs: 20000, radiusWu: 120, stunMs: 2000 },
       movingSpeed: { rampMs: 2000, minPct: 4, maxPct: 12 },
@@ -360,6 +378,19 @@ describe("talentAbilities (every kind)", () => {
     expect(out.gritStacks?.perStack).toBeCloseTo(0.5);
     // Adaptive Armor pays 3 armour a stack per rank (+6 at 2/3).
     expect(out.armourStacks?.armourPerRank).toBe(6);
+    // At 3/3 it is 9 a stack, so three stacks cap at +27.
+    expect(abilityAtRank(byKind("armourStacks"), 3)).toEqual({
+      kind: "armourStacks",
+      armourPerRank: 9,
+      maxStacks: 3,
+      ms: 5000,
+    });
+    // Iron Stomach, Bulwark Stance and Regenerate scale by rank too.
+    expect(out.healingReceived?.pct).toBe(20);
+    expect(out.slashingArmour?.armour).toBe(14);
+    expect(out.outOfCombatRegen?.hpPctPerSec).toBe(2);
+    // A wind's threshold, heal and duration are the node's own values.
+    expect(out.windHeals).toEqual([{ hpPct: 10, healPct: 20, ms: 8000 }]);
   });
 
   it("clamps the moving speed floor to its ceiling", () => {

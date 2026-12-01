@@ -20,6 +20,7 @@ import {
   townGearButtonPosition,
   townGrowthBarY,
   townLevelRowY,
+  townNightCounterLeft,
   townPursePosition,
   townStatusTextTopY,
   townStatusTextX,
@@ -45,11 +46,11 @@ const GOLD_TEXT = "#F2C75C";
 const PARCHMENT = "#E8DCC0";
 /** Secondary status lines (wall, build) beside the night plate. */
 const STATUS_DIM = "#B9AD95";
+/** Dim gold for the NIGHT label; the numeral takes the header's bright gold. */
+const NIGHT_LABEL = "#C9A45E";
 const NIGHT_NUMBER = "#F2C75C";
-/** Counter rim and its inner hairline ring. */
-const NIGHT_RIM = 0xa9803f;
-const NIGHT_RING = 0x6e5634;
-const NIGHT_FILL = 0x191410;
+/** Hairline divider between the text column and the moon. */
+const NIGHT_RULE = 0x6e5634;
 
 function hudText(
   scene: Phaser.Scene,
@@ -89,24 +90,45 @@ export type TownHud = {
 };
 
 /**
- * Night counter centred in the bar: a round badge in the plate's brown with a
- * gold rim and hairline ring, the night number sitting in the middle. Dropping
- * the icon and label keeps the number as the one thing to read.
+ * Night counter in the bar's centre: NIGHT over the number on the left, a
+ * hairline rule, and the moon to its right. The label column is measured and the
+ * group recentred when the pixel face lands, so it cannot drift off the box.
  */
 function createNightCounter(scene: Phaser.Scene): (night: number) => void {
   const C = TOWN_NIGHT_COUNTER;
-  scene.add
-    .circle(C.centerX, C.centerY, C.radius, NIGHT_FILL)
-    .setStrokeStyle(2, NIGHT_RIM)
-    .setDepth(HUD_DEPTH + 1);
-  scene.add
-    .circle(C.centerX, C.centerY, C.innerRadius)
-    .setStrokeStyle(1, NIGHT_RING)
-    .setDepth(HUD_DEPTH + 1);
-  const num = scene.add
-    .text(C.centerX, C.centerY, "", hudText(scene, C.numSize, NIGHT_NUMBER))
-    .setOrigin(0.5)
+  const label = scene.add
+    .text(0, C.labelY, "NIGHT", hudText(scene, C.labelSize, NIGHT_LABEL))
+    .setOrigin(0)
+    .setLetterSpacing(2)
     .setDepth(HUD_DEPTH + 2);
+  const num = scene.add
+    .text(0, C.numY, "", hudText(scene, C.numSize, NIGHT_NUMBER))
+    .setOrigin(0.5, 0)
+    .setDepth(HUD_DEPTH + 2);
+  const rule = scene.add
+    .rectangle(0, C.ruleY, C.ruleWidth, C.ruleH, NIGHT_RULE)
+    .setOrigin(0)
+    .setDepth(HUD_DEPTH + 1);
+  const moon = scene.add
+    .image(0, C.moonY, uiPartKey("ed-moon"))
+    .setOrigin(0)
+    .setDisplaySize(C.moonSize, C.moonSize)
+    .setDepth(HUD_DEPTH + 1);
+  /** Recentre from the label's current width, then hang the rule and moon off it. */
+  const layout = (): void => {
+    const left = townNightCounterLeft(label.width);
+    label.setX(left);
+    num.setX(left + label.width / 2);
+    rule.setX(left + label.width + C.gap);
+    moon.setX(rule.x + C.ruleWidth + C.gap);
+  };
+  layout();
+  // The pixel face lands after first paint: re-measure and re-centre once it has.
+  rerenderTextsWhenFontReady(
+    `700 ${C.labelSize}px "Pixelify Sans"`,
+    () => [label],
+    layout,
+  );
   let shown: number | null = null;
   return (night: number) => {
     if (night === shown) return;

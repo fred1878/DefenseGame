@@ -15,7 +15,7 @@ import {
   talentFlatReductionMult,
   talentFlatReductionBonus,
   talentIncomingDamageMult,
-  talentMeleeHitMult,
+  talentRangedHitMult,
   talentSpellDamageMult,
   talentSpellEcho,
 } from "../combat/rules/talentHooks";
@@ -58,6 +58,8 @@ type GearRuntime = {
   attackSpeedCapPct: number;
   /** Flurry / momentum / rally stacks, aegis and ability timers. */
   mechanics: GearMechanicsRuntime;
+  /** Every armour slot holds mail (Shieldwall's condition). */
+  armourAllMail: boolean;
   /** Latest frame timestamp (ms), advanced by `gearTick` / hit hooks. */
   now: number;
   /** Scene lookup for thorns retaliation by enemy id. */
@@ -70,6 +72,7 @@ function emptyRuntime(): GearRuntime {
   return {
     stats: emptyGearStats(),
     damageTakenMult: 1,
+    armourAllMail: false,
     cooldownCapPct: 99,
     attackSpeedCapPct: Number.POSITIVE_INFINITY,
     mechanics: new GearMechanicsRuntime(),
@@ -149,6 +152,21 @@ export function gearSetTalentAttackSpeedPct(pct: number): void {
   applyTuning();
 }
 
+/** Armour slots a full mail set has to fill. */
+const ARMOUR_SLOTS = ["helm", "chest", "hands", "legs", "boots"] as const;
+
+/** Whether every armour slot is filled with a mail base (Shieldwall). */
+function armourAllMail(gear: SaveGear, catalog: GearCatalog): boolean {
+  for (const slot of ARMOUR_SLOTS) {
+    const uid = gear.equipped[slot];
+    const item =
+      uid === undefined ? undefined : gear.items.find((i) => i.uid === uid);
+    const base = item ? catalog.bases[item.baseId] : undefined;
+    if (base?.subtype !== "mail") return false;
+  }
+  return true;
+}
+
 /** Set the live talent armour and re-apply its damage-taken multiplier. */
 export function gearSetTalentArmourBonus(armour: number): void {
   if (armour === talentArmourBonus) return;
@@ -216,7 +234,7 @@ function installCombatHooks(): void {
             talentFlatReductionBonus(),
         ) *
         talentIncomingDamageMult() *
-        (melee ? talentMeleeHitMult() : 1),
+        (melee ? 1 : talentRangedHitMult()),
       blocked: false,
     };
   });
@@ -270,6 +288,7 @@ export function applyGearLoadout(
     ...emptyRuntime(),
     stats,
     damageTakenMult: 1 - armourReduction(catalog, stats.flat.armour),
+    armourAllMail: armourAllMail(gear, catalog),
     cooldownCapPct: catalog.statCaps.spellCooldownPct ?? 99,
     attackSpeedCapPct:
       catalog.statCaps.attackSpeedPct ?? Number.POSITIVE_INFINITY,
@@ -584,6 +603,16 @@ export function gearWeaponProcs(): readonly OnHitProc[] {
 export function gearWeaponDamageType(kind: WeaponKind): DamageType {
   const profile = kind === "melee" ? runtime.stats.melee : runtime.stats.ranged;
   return profile?.damageType ?? "impact";
+}
+
+/** Whether every armour slot is mail (Shieldwall's condition). */
+export function gearArmourIsAllMail(): boolean {
+  return runtime.armourAllMail;
+}
+
+/** The melee weapon's damage type (slashing, piercing, bludgeoning). */
+export function gearMeleeDamageType(): DamageType {
+  return runtime.stats.melee?.damageType ?? "bludgeoning";
 }
 
 /** Ranged weapon shot sprite (texture key + optional tint), or null for the default stone. */
