@@ -27,7 +27,8 @@ import { WavePlannerPanel } from "./WavePlannerPanel";
  * same numbers on any machine — so they are the regression signal; the
  * millisecond columns are for ranking and for spotting a change in kind.
  */
-const enabled = process.env.PERF === "1";
+// The gate implies the benchmark, so a missing PERF in CI cannot skip it into a pass.
+const enabled = process.env.PERF === "1" || process.env.MENU_BENCH_GATE === "1";
 /** Baseline JSON to compare against (same shape the test prints). */
 const BASELINE = process.env.MENU_BENCH_BASELINE ?? "";
 /** Record the current numbers as the baseline instead of comparing. */
