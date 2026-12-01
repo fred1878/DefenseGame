@@ -6,26 +6,26 @@ Counts below are per-night totals (grunt groups summed). Nights **1–2** are a 
 
 | Night | rewardGold | Summary |
 |------:|-----------:|---------|
-| 1 | 25 | Intro, 4 bodies: 4× grunt |
-| 2 | 32 | 7 bodies: 4× grunt, 3× skirmisher |
-| 3 | 40 | 17 bodies: 5× grunt, 6× skirmisher; ward; sentry + arrow-rain archers |
-| 4 | 55 | 19 bodies: 6× grunt, 8× skirmisher; bruiser, siege, sentry, archer |
-| 5 | 70 | 26 tier-2 bodies: 8× grunt, 8× skirmisher; sapper×2, siege, charger×2; archer×3, javelineer, reaver |
-| 6 | 85 | 21 tier-2 bodies: 10× grunt, 2 bruisers; sapper×3, siege, charger, lobber×2; archer×2 |
-| 7 | 100 | 17 tier-2 bodies: 7× grunt, 2 bruisers; all five specialists; archer, javelineer |
-| 8 | 115 | 21 tier-2 bodies: 7× grunt, 2 bruisers; siege×2, charger×2; lobber, ward; ranged mix |
-| 9 | 130 | 25 tier-2 bodies: 10× grunt, 2 bruisers; sapper×2, siege×2, charger×2, lobber×2, ward; archer×2, javelineer×2 |
-| 10 | 170 | 30 tier-2 bodies: 14× grunt, 2 bruisers; specialist ramp + 2× grunt reinforcement |
-| 11 | 175 | 42 tier-2 bodies: 16× grunt, 4 bruisers; specialist counts peak before milestone |
-| 12 | 200 | Milestone: 43 tier-2 bodies: 14× grunt, 5 bruisers, 4 archers, 5 javelineers; 3 siege, 3 charger, 3 lobber, 2 ward, 4 sapper |
-| 13 | 215 | 63 enemies, 7,266 HP: night-12 mix + 6 skirmishers, reaver; HP ×1.42, damage ×1.69; 1 elite bruiser |
-| 14 | 230 | 69 enemies, 9,598 HP; HP ×1.69, damage ×1.96; 1 elite bruiser |
-| 15 | 245 | 74 enemies, 12,613 HP; HP ×1.87, damage ×2.25; elite bruisers ×2, elite charger |
-| 16 | 260 | 83 enemies, 16,063 HP; HP ×2.16, damage ×2.56; elite bruisers ×2, elite charger |
-| 17 | 280 | 85 enemies, 19,467 HP; HP ×2.47, damage ×2.98; elite bruisers ×2, chargers ×2, ward |
-| 18 | 300 | 97 enemies, 26,699 HP; HP ×2.79, damage ×3.33; elite bruisers ×3, chargers ×2, ward, siege ×2 |
-| 19 | 320 | 100 enemies, 33,091 HP; HP ×3.27, damage ×3.8; elite bruisers ×3, chargers ×3, wards ×2, siege ×3 |
-| 20 | 360 | Finale: 113 enemies, 50,618 HP in a 19 s spawn window; HP ×3.78, damage ×4.2; 6 elite bruisers (3 at ×9.8 HP), chargers ×3, wards ×2, siege ×4 |
+| 1 | 25 | Intro, 4 bodies, 220 HP: 4× grunt |
+| 2 | 32 | 7 bodies, 322 HP: 4× grunt, 3× skirmisher |
+| 3 | 40 | 17 bodies, 795 HP: 5× grunt, 6× skirmisher; ward; sentry + arrow-rain archers |
+| 4 | 55 | 19 bodies, 1,081 HP: 6× grunt, 8× skirmisher; bruiser, siege, sentry, archer |
+| 5 | 70 | 26 tier-2 bodies, 1,554 HP: 8× grunt, 8× skirmisher; sapper×2, siege, charger×2; archer×3, javelineer, reaver |
+| 6 | 85 | 21 tier-2 bodies, 1,997 HP: 10× grunt, 2 bruisers; sapper×3, siege, charger, lobber×2; archer×2 |
+| 7 | 100 | 17 tier-2 bodies, 1,760 HP: 7× grunt, 2 bruisers; all five specialists; archer, javelineer |
+| 8 | 115 | 21 tier-2 bodies, 2,143 HP: 7× grunt, 2 bruisers; siege×2, charger×2; lobber, ward; ranged mix |
+| 9 | 130 | 25 tier-2 bodies, 2,412 HP: 10× grunt, 2 bruisers; sapper×2, siege×2, charger×2, lobber×2, ward; archer×2, javelineer×2 |
+| 10 | 170 | 30 tier-2 bodies, 2,898 HP: 14× grunt, 2 bruisers; specialist ramp + 2× grunt reinforcement |
+| 11 | 175 | 42 tier-2 bodies, 4,290 HP: 16× grunt, 4 bruisers; specialist counts peak before milestone |
+| 12 | 200 | Milestone: 43 tier-2 bodies, 4,600 HP: 14× grunt, 5 bruisers, 4 archers, 5 javelineers; 3 siege, 3 charger, 3 lobber, 2 ward, 4 sapper |
+| 13 | 215 | 77 enemies, 8,475 HP: 68 tier-2 and 9 tier-3 bodies; 13.3 s spawn window |
+| 14 | 230 | 83 enemies, 9,284 HP: 73 tier-2 and 10 tier-3 bodies; 13.6 s spawn window |
+| 15 | 245 | 98 enemies, 11,713 HP: 84 tier-2 and 14 tier-3 bodies; 13.6 s spawn window |
+| 16 | 260 | 110 enemies, 14,471 HP: 65 tier-2 and 45 tier-3 bodies; 13.9 s spawn window |
+| 17 | 280 | 114 enemies, 17,353 HP: 0 tier-2 and 114 tier-3 bodies; 13.9 s spawn window |
+| 18 | 300 | 147 enemies, 23,559 HP: 0 tier-2 and 147 tier-3 bodies; 14.8 s spawn window |
+| 19 | 320 | 174 enemies, 28,098 HP: 0 tier-2 and 174 tier-3 bodies; 15.9 s spawn window |
+| 20 | 360 | 223 enemies, 39,698 HP: 0 tier-2 and 223 tier-3 bodies; 20.5 s spawn window |
 
 **Measured 30 November 2026.** The tier-2 waves were replayed in the real game (648 fixed-step
 fights: 27 strategies, p10/p50/p90 saves, seed 1) and the win rate per night is 75 / 90 / 63 /

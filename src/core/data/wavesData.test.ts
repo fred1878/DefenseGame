@@ -52,6 +52,16 @@ const groupSeats = nightNumbers.flatMap((night) =>
 const seatLabel = (seat: (typeof groupSeats)[number]): string =>
   `night ${seat.night} group ${seat.index} (${seat.group.enemyId})`;
 
+const hpIn = (night: number): number =>
+  Math.round(
+    (waves[String(night)]?.groups ?? []).reduce(
+      (total, group) =>
+        total +
+        ((enemies[group.enemyId] as { hp?: number })?.hp ?? 0) * group.count,
+      0,
+    ),
+  );
+
 const bodiesIn = (night: number): number =>
   (waves[String(night)]?.groups ?? []).reduce(
     (total, group) => total + group.count,
@@ -90,14 +100,23 @@ const docRows = (() => {
  * Reconcile the doc, then delete the night from this set — the "still stale"
  * test below fails on purpose the moment a listed night starts matching.
  */
-const UNRECONCILED_DOC_TOTALS = new Set([13, 14, 15, 16, 17, 18, 19, 20]);
+/** "8,475 HP" → 8475; anything else → undefined. */
+const documentedHp = (summary: string): number | undefined => {
+  const match = /([\d,]+)\s+HP\b/.exec(summary);
+  const digits = match?.[1]?.replace(/,/g, "");
+  return digits === undefined ? undefined : Number(digits);
+};
 
-/** "26 tier-2 bodies" or "63 enemies" → 26, 63; anything else → undefined. */
+/**
+ * "26 tier-2 bodies" or "63 enemies" → 26, 63; anything else → undefined. The
+ * first such phrase wins, because a row can also say "9 tier-3 bodies" later.
+ */
 const documentedBodies = (summary: string): number | undefined => {
-  const match =
-    /(\d+)\s+(?:tier-\d+\s+)?bodies\b/.exec(summary) ??
-    /(\d+)\s+enemies\b/.exec(summary);
-  const digits = match?.[1];
+  const first = [/(\d+)\s+(?:tier-\d+\s+)?bodies\b/, /(\d+)\s+enemies\b/]
+    .map((pattern) => pattern.exec(summary))
+    .filter((match): match is RegExpExecArray => match !== null)
+    .sort((a, b) => a.index - b.index)[0];
+  const digits = first?.[1];
   return digits === undefined ? undefined : Number(digits);
 };
 
@@ -206,7 +225,6 @@ describe("docs/WAVES.md", () => {
 
   it("matches every documented body total to waves.json", () => {
     for (const night of nightNumbers) {
-      if (UNRECONCILED_DOC_TOTALS.has(night)) continue;
       expect(
         documentedBodies(docRows.get(night)?.summary ?? ""),
         `night ${night} documented body total`,
@@ -214,12 +232,12 @@ describe("docs/WAVES.md", () => {
     }
   });
 
-  it("keeps the unreconciled rows honest until someone fixes them", () => {
-    for (const night of UNRECONCILED_DOC_TOTALS) {
+  it("matches every documented HP total to waves.json", () => {
+    for (const night of nightNumbers) {
       expect(
-        documentedBodies(docRows.get(night)?.summary ?? ""),
-        `night ${night} now matches the doc — delete it from UNRECONCILED_DOC_TOTALS`,
-      ).not.toBe(bodiesIn(night));
+        documentedHp(docRows.get(night)?.summary ?? ""),
+        `night ${night} documented HP total`,
+      ).toBe(hpIn(night));
     }
   });
 
