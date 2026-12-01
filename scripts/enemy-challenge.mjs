@@ -65,16 +65,9 @@ const PRESSURE_SHARE = 0.5;
  * reproduce which nights paid it (the largest multiplier of the run, night 6 at
  * ×1.20, is also its easiest night at 90%).
  *
- * Swept 1 Dec 2026 over the ladder, nights 1–20, `BODIES_REF` 20–40 and the
- * exponent 0.3–0.8: `BODIES_REF` is a pure scale (ordering and `/gold` ordering
- * identical across the range, level ×0.82 at 20 and ×1.15 at 40), so it is not a
- * tuning knob — 30 is the scale-preserving anchor, because the geometric mean of
- * the nights 5–12 body count is 30.05. The exponent does move the level (the
- * tiered nights price +7–10% over their factored twins at 0.3, +20–29% at 0.8)
- * but not the ordering, and the ladder argues for 0.5: `/gold` spread over nights
- * 1–20 is smallest there (max/min 1.99, cv 0.18) and degrades either side (2.18
- * at 0.6, 3.51 at 0.8) because nights 13–20 carry 77–223 bodies and
- * `(30 / N) ** exponent` crushes them as the exponent rises. Keep it in 0.4–0.6.
+ * Keep the exponent in 0.4–0.6. The sweep behind that bound, and why
+ * `BODIES_REF` is a scale rather than a knob, are in `docs/ECONOMY_SIM.md`,
+ * "Sensitivity of the term".
  */
 const BODIES_REF = 30;
 const CONCENTRATION_EXP = 0.5;
