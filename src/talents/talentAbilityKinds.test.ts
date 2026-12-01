@@ -31,6 +31,20 @@ const SAMPLES: TalentAbility[] = [
   { kind: "empoweredBomb", cooldownMs: 8000, multiplier: 2 },
   { kind: "rewind", windowMs: 3000, wardMs: 1000 },
   { kind: "refuseDeath", hpFloor: 1, wardMs: 1500 },
+  { kind: "channelGuard", damageTakenMult: 0.5 },
+  { kind: "holdTheLine", stepMs: 500, decayMs: 250, maxSteps: 1 },
+  { kind: "lowHpReduction", maxBonus: 3, fromHpPct: 50 },
+  {
+    kind: "gritStacks",
+    perStack: 0.25,
+    maxStacks: 3,
+    windowMs: 2000,
+    holdMs: 4000,
+  },
+  { kind: "cornered", hpPct: 35, damagePct: 10, flatReduction: 1 },
+  { kind: "plantedGuard", meleeMult: 0.85 },
+  { kind: "armourStacks", armourPerRank: 3, maxStacks: 3, ms: 5000 },
+  { kind: "castGuard", pctPerRank: 10 },
   { kind: "stillField", stillMs: 1000, multiplier: 2 },
   { kind: "timeStop", cooldownMs: 20000, radiusWu: 120, stunMs: 2000 },
   { kind: "movingSpeed", rampMs: 2000, minPct: 4, maxPct: 12 },
@@ -45,7 +59,6 @@ const SAMPLES: TalentAbility[] = [
     lifeMs: 2000,
     radiusWu: 30,
     slowPct: 25,
-    ms: 1000,
   },
   { kind: "slowStrength", pctPerRank: 5, aoeRadiusPct: 10 },
   { kind: "lineStun", chancePct: 10, stunMs: 600, widthWu: 20, lengthWu: 80 },
@@ -174,6 +187,12 @@ describe("abilityAtRank", () => {
       pctPerRank: 15,
       aoeRadiusPct: 10,
     });
+    // Echo Step: each rank doubles the dot's slow and its life.
+    expect(abilityAtRank(byKind("slowTrail"), 2)).toMatchObject({
+      slowPct: 50,
+      lifeMs: 4000,
+      dropMs: 250,
+    });
     expect(abilityAtRank(byKind("critReroll"), 2)).toEqual({
       kind: "critReroll",
       chancePct: 50,
@@ -259,6 +278,19 @@ describe("talentAbilities (every kind)", () => {
       empoweredBomb: { cooldownMs: 8000, multiplier: 2 },
       rewind: { windowMs: 3000, wardMs: 1000 },
       refuseDeath: { hpFloor: 1, wardMs: 1500 },
+      channelGuard: { damageTakenMult: 0.5 },
+      castGuard: { pct: 10 },
+      holdTheLine: { stepMs: 500, decayMs: 250, maxSteps: 1 },
+      lowHpReduction: { maxBonus: 3, fromHpPct: 50 },
+      gritStacks: {
+        perStack: 0.25,
+        maxStacks: 3,
+        windowMs: 2000,
+        holdMs: 4000,
+      },
+      cornered: { hpPct: 35, damagePct: 10, flatReduction: 1 },
+      plantedGuard: { meleeMult: 0.85 },
+      armourStacks: { armourPerRank: 3, maxStacks: 3, ms: 5000 },
       stillField: { stillMs: 1000, multiplier: 2 },
       timeStop: { cooldownMs: 20000, radiusWu: 120, stunMs: 2000 },
       movingSpeed: { rampMs: 2000, minPct: 4, maxPct: 12 },
@@ -272,7 +304,6 @@ describe("talentAbilities (every kind)", () => {
         lifeMs: 2000,
         radiusWu: 30,
         slowPct: 25,
-        ms: 1000,
       },
       slowStrength: { pct: 5, aoeRadiusPct: 10 },
       lineStun: { chancePct: 10, stunMs: 600, widthWu: 20, lengthWu: 80 },
@@ -320,6 +351,15 @@ describe("talentAbilities (every kind)", () => {
     expect(out.movingSpeed).toEqual({ rampMs: 2000, minPct: 4, maxPct: 24 });
     expect(out.slowStrength).toEqual({ pct: 10, aoeRadiusPct: 10 });
     expect(out.powderKeg).toEqual({ damage: 30, fuseMs: 1500, radiusWu: 60 });
+    // Due Time: each rank adds 10% mitigation.
+    expect(out.castGuard).toEqual({ pct: 20 });
+    // Still Hour's multiplier is flat, not per rank.
+    expect(out.channelGuard).toEqual({ damageTakenMult: 0.5 });
+    // Hold the Line plants one step further per rank; Grit pays more a stack.
+    expect(out.holdTheLine).toEqual({ stepMs: 500, decayMs: 250, maxSteps: 2 });
+    expect(out.gritStacks?.perStack).toBeCloseTo(0.5);
+    // Adaptive Armor pays 3 armour a stack per rank (+6 at 2/3).
+    expect(out.armourStacks?.armourPerRank).toBe(6);
   });
 
   it("clamps the moving speed floor to its ceiling", () => {

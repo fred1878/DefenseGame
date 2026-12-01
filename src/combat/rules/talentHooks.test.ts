@@ -6,7 +6,7 @@ import {
   talentFlatReductionMult,
   talentLightningKnockbackPct,
   talentRefuseLethal,
-  talentSlowAoeRadiusMult,
+  talentAoeRadiusMult,
 } from "./talentHooks";
 
 describe("talentHooks defaults", () => {
@@ -17,7 +17,7 @@ describe("talentHooks defaults", () => {
     expect(talentLightningKnockbackPct()).toBe(0);
     expect(talentRefuseLethal()).toBeNull();
     expect(talentFlatReductionMult()).toBe(1);
-    expect(talentSlowAoeRadiusMult()).toBe(1);
+    expect(talentAoeRadiusMult()).toBe(1);
     expect(() => {
       noteTalentDeathRefused();
       noteTalentHitIgnored(4, "enemy-1");

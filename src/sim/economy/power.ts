@@ -411,7 +411,7 @@ function crowdControlUptime(
   if (trail) {
     // A drop every `dropMs` while moving; a pursuer stays in the trail about
     // as long as the drops last, so control is continuous while it runs.
-    const continuous = Math.min(1, trail.ms / trail.dropMs);
+    const continuous = Math.min(1, trail.lifeMs / trail.dropMs);
     slow +=
       model.castMovingShare * continuous * (trail.slowPct / 100) * slowStrength;
   }

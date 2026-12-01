@@ -26,6 +26,7 @@ import {
   gearNoteEnemyKilled,
   gearNoteWeaponHit,
   gearRangedProjectile,
+  gearSetTalentArmourBonus,
   gearSetTalentAttackSpeedPct,
   gearSetWallProximity,
   gearSpellCooldownMul,
@@ -417,6 +418,15 @@ describe("gearRuntime", () => {
 
     gearTick(6001);
     expect(playerTuning().meleeWindupMs).toBeCloseTo(swing, 5);
+  });
+
+  it("takes live talent armour into the damage-taken multiplier", () => {
+    applyGearLoadout(RALLY_GEAR, RALLY_CATALOG);
+    const base = gearDamageTakenMult();
+    gearSetTalentArmourBonus(9);
+    expect(gearDamageTakenMult()).toBeLessThan(base);
+    gearSetTalentArmourBonus(0);
+    expect(gearDamageTakenMult()).toBeCloseTo(base);
   });
 
   it("adds non-stacking talent attack speed on top of the stacks", () => {

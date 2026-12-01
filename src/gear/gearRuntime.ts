@@ -13,7 +13,9 @@ import { setDotDamageMult } from "../combat/rules/dotDamage";
 import { damageClass } from "../combat/rules/damageTypes";
 import {
   talentFlatReductionMult,
+  talentFlatReductionBonus,
   talentIncomingDamageMult,
+  talentMeleeHitMult,
   talentSpellDamageMult,
   talentSpellEcho,
 } from "../combat/rules/talentHooks";
@@ -117,11 +119,25 @@ export function setTalentStackBuffs(defs: readonly StackBuffDef[]): void {
  */
 let talentAttackSpeedPct = 0;
 
+/**
+ * Armour from talents that is live during a fight (Adaptive Armor's stacks).
+ * The defense scene sets it each frame; 0 clears it.
+ */
+let talentArmourBonus = 0;
+
 /** Set the non-stacking talent attack speed and re-apply the player's timing. */
 export function gearSetTalentAttackSpeedPct(pct: number): void {
   if (pct === talentAttackSpeedPct) return;
   talentAttackSpeedPct = pct;
   applyTuning();
+}
+
+/** Set the live talent armour and re-apply its damage-taken multiplier. */
+export function gearSetTalentArmourBonus(armour: number): void {
+  if (armour === talentArmourBonus) return;
+  talentArmourBonus = armour;
+  runtime.damageTakenMult =
+    1 - armourReduction(getGearCatalog(), runtime.stats.flat.armour + armour);
 }
 
 /** Recompute player tuning from the equipped stats plus live stacks. */
@@ -169,14 +185,20 @@ function installCombatHooks(): void {
     }
     // Flat mitigation lands after armour: the amount here is already reduced.
     if (hit.blocked) return { damage: 0, blocked: true };
+    // Melee swings carry an attacker id; shots and splash do not.
+    const melee = Boolean(meleeAttackerId);
     return {
-      // Grave Pact halves what is left after armour and flat reduction.
+      // Grave Pact halves what is left after armour and flat reduction, and
+      // the Survivor talents add flat reduction on top of the gear total.
       damage:
         Math.max(
           0,
           amount -
-            runtime.stats.flat.flatDamageReduction * talentFlatReductionMult(),
-        ) * talentIncomingDamageMult(),
+            runtime.stats.flat.flatDamageReduction * talentFlatReductionMult() -
+            talentFlatReductionBonus(),
+        ) *
+        talentIncomingDamageMult() *
+        (melee ? talentMeleeHitMult() : 1),
       blocked: false,
     };
   });
@@ -219,6 +241,7 @@ export function applyGearLoadout(
   };
   runtime.mechanics.configure(stats.mechanics, stats.actives, talentStackBuffs);
   talentAttackSpeedPct = 0;
+  talentArmourBonus = 0;
   setDotDamageMult(1 + stats.flat.dotDamagePct / 100);
   applyTuning();
   installCombatHooks();

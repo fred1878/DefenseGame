@@ -450,7 +450,6 @@ describe("power", () => {
         lifeMs: 1500,
         radiusWu: 26,
         slowPct: 25,
-        ms: 600,
       },
       lineStun: { chancePct: 20, stunMs: 500, widthWu: 35, lengthWu: 200 },
     };

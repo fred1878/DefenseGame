@@ -45,7 +45,7 @@ import {
   resetAllyTalentState,
   setTalentPlayer,
   setTalentSceneHooks,
-  slowAoeRadiusMult,
+  aoeRadiusMult,
   summonMaxHpBonus,
   talentCombatAbilities,
   wagerCoinPct,
@@ -1005,7 +1005,7 @@ export class DefenseScene extends Phaser.Scene {
     const py = this.run.player.sprite.y;
     const body = this.run.player.sprite.body as Phaser.Physics.Arcade.Body;
     const moving = Math.hypot(body.velocity.x, body.velocity.y) > 1;
-    const radius = this.wu(trail.radiusWu) * slowAoeRadiusMult();
+    const radius = this.wu(trail.radiusWu) * aoeRadiusMult();
     if (moving && now >= this.nextTrailDropAt) {
       this.nextTrailDropAt = now + trail.dropMs;
       const sprite = this.add

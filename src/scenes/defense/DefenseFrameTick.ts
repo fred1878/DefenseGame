@@ -7,6 +7,7 @@ import {
 } from "../../combat/rules/shadowform";
 import { wallCombatPoint } from "../../ai/brainShared";
 import {
+  gearSetTalentArmourBonus,
   gearSetTalentAttackSpeedPct,
   gearSetWallProximity,
   gearTick,
@@ -33,8 +34,10 @@ import {
   meleeHitMultiplier,
   movingSpeedMult,
   notePlayerHit,
+  noteTalentCastPhase,
   noteTalentMovement,
   noteTalentShadowform,
+  adaptiveArmourBonus,
   chorusAttackSpeedPct,
 } from "../../talents/talentCombat";
 
@@ -111,12 +114,16 @@ export function tickDefensePlayer(
   gearTick(h.scene.time.now);
   // Static Charge ramps while the stick is still; any push resets it.
   noteTalentMovement(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
+  // Still Hour and Due Time read the cast phase: channel vs windup vs idle.
+  noteTalentCastPhase(run.spellCaster.getCastPhase());
   // The House Always Wins: the coin's heads window hastes attack and movement.
   const coinHaste = coinHeadsBuffPct();
   gearSetTalentAttackSpeedPct(
     coinHaste.attackSpeedPct +
       chorusAttackSpeedPct(run.allies?.aliveCount() ?? 0),
   );
+  // Adaptive Armor: the armour its banked stacks add this frame.
+  gearSetTalentArmourBonus(adaptiveArmourBonus());
   const wallbondWu = gearWallbondRangeWu();
   if (wallbondWu > 0) {
     const wall = wallCombatPoint(px, h.scene.registry);

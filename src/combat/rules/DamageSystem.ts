@@ -4,6 +4,7 @@ import type { EnemyCritStats } from "../../core/enemyTuning";
 import {
   noteTalentCrit,
   noteTalentDeathRefused,
+  noteTalentPlayerHitTaken,
   noteTalentHitIgnored,
   noteTalentNonCrit,
   talentCritChanceBonusPct,
@@ -360,6 +361,7 @@ function resolvePlayerHit(
   ) {
     return { damage: 0, stopped: true };
   }
+  if (dealt > 0) noteTalentPlayerHitTaken();
   return { damage: dealt, stopped: false };
 }
 
