@@ -15,6 +15,15 @@ import { InventoryPanel } from "./InventoryPanel";
 import { ShopPanel } from "./ShopPanel";
 import { TalentPanel } from "./TalentPanel";
 import { WavePlannerPanel } from "./WavePlannerPanel";
+import {
+  gateProblems,
+  lowerCounters,
+  type Counter,
+  type MenuWorkRow as Row,
+  parseBaseline,
+  serialiseBaseline,
+  WORK_REGRESS,
+} from "./menuBuildGate";
 
 /**
  * Town menu open cost, headless (no browser). Every menu builds its whole
@@ -31,10 +40,17 @@ import { WavePlannerPanel } from "./WavePlannerPanel";
 const enabled = process.env.PERF === "1" || process.env.MENU_BENCH_GATE === "1";
 /** Baseline JSON to compare against (same shape the test prints). */
 const BASELINE = process.env.MENU_BENCH_BASELINE ?? "";
-/** Record the current numbers as the baseline instead of comparing. */
-const WRITE = process.env.MENU_BENCH_WRITE === "1";
-/** Fail on more than this growth in a work counter (objects / texts / icons). */
-const WORK_REGRESS = 0.1;
+/**
+ * Record the current numbers as the baseline instead of comparing. `lower`
+ * merges downwards, so recording can only tighten the ceiling: a temporary
+ * regression cannot become the new baseline.
+ */
+const WRITE =
+  process.env.MENU_BENCH_WRITE === "1"
+    ? "1"
+    : process.env.MENU_BENCH_WRITE === "lower"
+      ? "lower"
+      : "";
 
 const RUNS = 7;
 const WARMUP = 2;
@@ -48,6 +64,22 @@ const ROSTER = [
   "skirmisher",
   "ward",
   "zealot",
+];
+/**
+ * Every rival unlocked: the roster panels build one row per enemy (collapsed
+ * groups included), so this is the late-game worst case the small save cannot
+ * show. Measured as its own menu id so both cases stay gated.
+ */
+const LATE_ROSTER = [
+  ...ROSTER,
+  "reaver",
+  "sentinel",
+  "hexer",
+  "warlock",
+  "brute",
+  "stalker",
+  "pyromancer",
+  "juggernaut",
 ];
 
 type MenuSpec = {
@@ -107,15 +139,15 @@ function shopMenu(id: "trader" | "blacksmith"): MenuSpec {
 /** Painted stepper art the shipped build has; without it a panel builds glyph-text fallbacks. */
 const STEPPER_ART = ["uipart_tr-step-less", "uipart_tr-step-more"];
 
-function endlessMenu(): MenuSpec {
+function endlessMenu(ids = ROSTER, menu = "endless"): MenuSpec {
   return {
-    menu: "endless",
+    menu,
     from: "Haunted Well",
     build: () => {
       const scene = fakeScene({ textures: STEPPER_ART });
       const panel = new EndlessModePanel(
         asScene(scene),
-        rosterStore(ROSTER),
+        rosterStore(ids),
         () => undefined,
         () => undefined,
       );
@@ -124,15 +156,15 @@ function endlessMenu(): MenuSpec {
   };
 }
 
-function wavePlannerMenu(): MenuSpec {
+function wavePlannerMenu(ids = ROSTER, menu = "wavePlanner"): MenuSpec {
   return {
-    menu: "wavePlanner",
+    menu,
     from: "Plague Clinic",
     build: () => {
       const scene = fakeScene({ textures: STEPPER_ART });
       const panel = new WavePlannerPanel(
         asScene(scene),
-        rosterStore(ROSTER),
+        rosterStore(ids),
         () => undefined,
         () => undefined,
       );
@@ -197,16 +229,6 @@ function talentsMenu(): MenuSpec {
   };
 }
 
-type Row = {
-  menu: string;
-  from: string;
-  medianMs: number;
-  minMs: number;
-  objects: number;
-  texts: number;
-  icons: number;
-};
-
 function measure(spec: MenuSpec): Row {
   for (let i = 0; i < WARMUP; i++) spec.build();
   const samples: number[] = [];
@@ -235,19 +257,21 @@ function measure(spec: MenuSpec): Row {
   };
 }
 
-type Counter = "objects" | "texts" | "icons";
-
 function readBaseline(): Map<string, Row> {
-  const base = new Map<string, Row>();
-  if (!BASELINE || WRITE) return base;
-  const saved = JSON.parse(readFileSync(BASELINE, "utf8")) as Row[];
-  for (const r of saved) base.set(r.menu, r);
-  return base;
+  if (!BASELINE) return new Map();
+  try {
+    return parseBaseline(readFileSync(BASELINE, "utf8"));
+  } catch {
+    // A missing file is a first record; a broken one must not read as "empty".
+    if (WRITE) return new Map();
+    throw new Error(`cannot read the menu-build baseline at ${BASELINE}`);
+  }
 }
 
-function recordBaseline(rows: Row[]): void {
+function recordBaseline(rows: Row[], base: Map<string, Row>): void {
   if (!BASELINE || !WRITE) return;
-  writeFileSync(BASELINE, `${JSON.stringify(rows, null, 2)}\n`);
+  const next = WRITE === "lower" ? lowerCounters(rows, base) : rows;
+  writeFileSync(BASELINE, serialiseBaseline(next));
   process.stdout.write(`\nmenu-build baseline written: ${BASELINE}\n`);
 }
 
@@ -302,28 +326,10 @@ function printTable(rows: Row[], base: Map<string, Row>): void {
   );
 }
 
-/** Every counter more than `WORK_REGRESS` above the baseline, named for the log. */
-function regressions(rows: Row[], base: Map<string, Row>): string[] {
-  const out: string[] = [];
-  for (const r of rows) {
-    const b = base.get(r.menu);
-    if (!b) continue;
-    for (const key of ["objects", "texts", "icons"] as const) {
-      if (r[key] <= b[key] * (1 + WORK_REGRESS)) continue;
-      const pct =
-        b[key] === 0
-          ? "new"
-          : `+${(((r[key] - b[key]) / b[key]) * 100).toFixed(0)}%`;
-      out.push(`${r.menu} ${key} ${b[key]} → ${r[key]} (${pct})`);
-    }
-  }
-  return out;
-}
-
 /**
  * CI's half of the benchmark: deterministic counters only, never milliseconds.
- * Fails on a menu that builds more than `WORK_REGRESS` over its baseline row, and
- * on a menu with no row at all (a new menu has to be recorded once).
+ * Fails on growth past `WORK_REGRESS`, on a menu with no baseline row, and on a
+ * baseline row that was not measured (so dropping a slow menu cannot pass).
  */
 function assertGate(rows: Row[], base: Map<string, Row>): void {
   if (process.env.MENU_BENCH_GATE !== "1") return;
@@ -334,12 +340,8 @@ function assertGate(rows: Row[], base: Map<string, Row>): void {
     throw new Error(`no baseline rows read from ${BASELINE}`);
   }
   expect(
-    rows.filter((r) => !base.has(r.menu)).map((r) => r.menu),
-    "a new menu needs a recorded baseline row (MENU_BENCH_WRITE=1)",
-  ).toEqual([]);
-  expect(
-    regressions(rows, base),
-    `a Town menu builds more work than its baseline allows (${WORK_REGRESS * 100}%): re-record with MENU_BENCH_WRITE=1 only if the extra objects are intended`,
+    gateProblems(rows, base),
+    `a Town menu builds more work than its baseline allows (${WORK_REGRESS * 100}%): re-record with MENU_BENCH_WRITE=1 only if the extra work is intended`,
   ).toEqual([]);
 }
 
@@ -350,13 +352,15 @@ describe.skipIf(!enabled)("Town menu build perf", () => {
       shopMenu("blacksmith"),
       endlessMenu(),
       wavePlannerMenu(),
+      endlessMenu(LATE_ROSTER, "endlessLate"),
+      wavePlannerMenu(LATE_ROSTER, "wavePlannerLate"),
       bagMenu(),
       talentsMenu(),
     ];
     const rows = specs.map(measure).sort((a, b) => b.medianMs - a.medianMs);
 
-    recordBaseline(rows);
     const base = readBaseline();
+    recordBaseline(rows, base);
     printTable(rows, base);
 
     // The table is the product; guard only that every menu was measured.

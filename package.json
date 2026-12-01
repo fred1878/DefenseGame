@@ -25,6 +25,7 @@
     "perf": "PERF=1 vitest run src/scenes/defense/DefenseEnemyTick.perf.test.ts src/scenes/defense/DefenseUiFrame.perf.scene.test.ts",
     "perf:menus": "node scripts/perf/menu-audit.mjs",
     "perf:menus:headless": "PERF=1 vitest run src/ui/panels/menuBuild.perf.test.ts",
+    "coverage:gaps": "node scripts/coverage-gaps.mjs",
     "perf:menus:check": "MENU_BENCH_BASELINE=scripts/data/menu-build-baseline.json MENU_BENCH_GATE=1 PERF=1 vitest run src/ui/panels/menuBuild.perf.test.ts",
     "verify": "npm run typecheck && npm run lint && npm run check:arch && npm run check:complexity && npm run test",
     "test:coverage": "vitest run --coverage",

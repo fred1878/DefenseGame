@@ -269,6 +269,15 @@ they are the regression signal rather than the milliseconds.
 | 4 | wave planner | Plague Clinic | 1.25 ms | 164 | 47 | 0 |
 | 5 | talents | Talent header | 1.9 ms | 122 | 66 | 18 |
 | 6 | endless | Haunted Well | 1.05 ms | 109 | 47 | 0 |
+| 7 | endless (late game) | Haunted Well | 2.86 ms | 197 | 87 | 0 |
+| 8 | wave planner (late game) | Plague Clinic | 2.46 ms | 308 | 87 | 0 |
+
+The two "late game" rows build the same panels against a 16-rival roster
+instead of 8. Roster panels build one row per enemy (collapsed groups
+included), so these are the worst case a small save cannot show: wave planner
+goes 164 → 308 objects and 47 → 87 texts and Endless 109 → 197 / 47 → 87. They
+are separate menu ids, so the gate covers them too and a change that only scales
+with row count cannot pass on the small save.
 
 Compare or re-record against the committed baseline
 (`scripts/data/menu-build-baseline.json`):
@@ -276,17 +285,28 @@ Compare or re-record against the committed baseline
 ```bash
 MENU_BENCH_BASELINE=scripts/data/menu-build-baseline.json npm run perf:menus:headless
 MENU_BENCH_BASELINE=scripts/data/menu-build-baseline.json MENU_BENCH_WRITE=1 npm run perf:menus:headless
+MENU_BENCH_BASELINE=scripts/data/menu-build-baseline.json MENU_BENCH_WRITE=lower npm run perf:menus:headless
 MENU_BENCH_BASELINE=scripts/data/menu-build-baseline.json MENU_BENCH_GATE=1 npm run perf:menus:headless
 ```
 
-The first prints Δ columns, the second rewrites the baseline, the third fails on
-more than 10 % growth in any counter. Each counter is the **max** over the seven
-builds, so run-to-run jitter cannot turn the gate red; a menu with no baseline
-row fails too, so a newly added menu is recorded once with `MENU_BENCH_WRITE=1`.
+The first prints Δ columns, the second rewrites the baseline, `MENU_BENCH_WRITE=lower`
+re-records taking the lower value of every counter (so recording can only tighten
+the ceiling and a temporary regression cannot become the new baseline), and the
+fourth fails on more than 10 % growth in any counter. Each counter is the **max**
+over the seven builds, so run-to-run jitter cannot turn the gate red; a menu with
+no baseline row fails too, so a newly added menu is recorded once with
+`MENU_BENCH_WRITE=1` — and a baseline row that was **not measured** fails as
+well, so deleting the slow menu from the list is not a way to pass. The
+comparison lives in `src/ui/panels/menuBuildGate.ts`, with its own tests
+(`menuBuildGate.test.ts`) for the threshold boundary, missing and unmeasured
+rows, and the lowering merge.
 
 CI runs the gate on every push as `npm run perf:menus:check` (the `verify` job,
 right after the coverage ratchet). It never asserts milliseconds — only the
-deterministic counters — and takes about a second. The table loads the painted stepper art
+deterministic counters — and takes about a second. The numbers the gate cannot
+see (Phaser text shaping, texture uploads, tap→frame) are the daily
+`.github/workflows/menu-perf-trend.yml` run at DPR 3: trend only, no gate, with
+the table in the job summary and the JSON kept 30 days. The table loads the painted stepper art
 (`uipart_tr-step-less` / `-more`) the shipped build ships, because a menu without
 it builds vector + glyph-text fallbacks instead.
 
