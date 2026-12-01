@@ -10,15 +10,16 @@ gap after recovery). Both axes are normalised to the grunt, then multiplied back
 ```
 cost      = 10 · hp / 55                  how hard it is to remove
 pressure  = 10 · dps / 8.33               how hard it hits while alive
-challenge = cost^0.4 · pressure^0.6        grunt = 10
+challenge = sqrt(cost · pressure)          grunt = 10
 ```
 
 - `cost` 10 = one grunt's worth of your damage budget; 20 = twice a grunt's HP.
 - `press` 10 = a grunt's damage rate (8.3 dps); 20 = twice as hard.
-- Damage buys 0.6 of the price and HP 0.4. Replayed on 30 Nov 2026, the tier-2 nights 5–12
-  held their old priced challenge under an even split while losing ~25 points of win rate at
-  nights 7–10: a tier-2 body carries 1.36× the HP but 1.75× the damage, so the night's incoming
-  damage rose ~19% while its price moved 8%. Damage is the axis that ends a run.
+- The axes weigh the same. A damage-heavy split (`cost^0.4 · pressure^0.6`) was tried on
+  30 Nov 2026 and dropped: the tier-2 swap is HP-heavy (hp ×1.18–1.49, damage ×1.0–1.75, only
+  `grunt_t2` at 1.75), and measured, the nights whose damage total *fell* are the ones that got
+  harder — weighting damage pushes their price down 2–4%. The counts were authored at 0.5 / 0.5,
+  so the measured pair at constant price carries no axis information either way.
 - `auth÷meas` is the role premium: what the authored CR pays for reach, speed and role that
   the mechanical price cannot see. Compare it inside a class only — a javelineer and a bruiser
   are not competing for the same CR slot.
@@ -38,51 +39,51 @@ buys time for the rest of the wave.
 
 | enemy | hp | perAct | swing | dps | cost | press | challenge | auth CR | auth÷meas | CR@class | Δ |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| grunt | 55 | 8 | 960ms | 8.33 | 10 | 10 | 10 | 10 | ×1 | 10.4 | -0.4 |
-| grunt_t2 | 75 | 14 | 890ms | 15.73 | 13.64 | 18.88 | 16.58 | 16 | ×0.97 | 17.2 | -1.2 |
-| grunt_t3 | 96 | 20.3 | 1220ms | 16.62 | 17.45 | 19.95 | 18.91 | 19 | ×1 | 19.7 | -0.7 |
-| bruiser | 299 | 14 | 1730ms | 8.09 | 54.36 | 9.71 | 19.34 | 26 | ×1.34 | 20.1 | +5.9 |
-| bruiser_t2 | 380 | 16 | 1680ms | 9.52 | 69.09 | 11.43 | 23.47 | 32 | ×1.36 | 24.4 | +7.6 |
-| bruiser_t3 | 520 | 20 | 1840ms | 10.87 | 94.55 | 13.05 | 28.81 | 40 | ×1.39 | 30 | +10 |
-| skirmisher | 34 | 7 | 530ms | 13.21 | 6.18 | 15.86 | 10.88 | 10 | ×0.92 | 11.3 | -1.3 |
-| skirmisher_t2 | 40 | 8 | 470ms | 17.02 | 7.27 | 20.43 | 13.52 | 13 | ×0.96 | 14.1 | -1.1 |
-| skirmisher_t3 | 46 | 9 | 390ms | 23.08 | 8.36 | 27.71 | 17.16 | 17 | ×0.99 | 17.8 | -0.8 |
-| slow_siege | 92 | 14 | 1540ms | 9.09 | 16.73 | 10.91 | 12.95 | 11 | ×0.85 | 13.5 | -2.5 |
-| slow_siege_t2 | 135 | 14 | 1500ms | 9.33 | 24.55 | 11.2 | 15.33 | 14 | ×0.91 | 15.9 | -1.9 |
-| slow_siege_t3 | 205 | 16 | 1550ms | 10.32 | 37.27 | 12.39 | 19.25 | 19 | ×0.99 | 20 | -1 |
-| fast_sapper | 39 | 6 | 860ms | 6.98 | 7.09 | 8.38 | 7.84 | 7 | ×0.89 | 8.2 | -1.2 |
-| fast_sapper_t2 | 46 | 6 | 815ms | 7.36 | 8.36 | 8.84 | 8.64 | 9 | ×1.04 | 9 | 0 |
-| fast_sapper_t3 | 55 | 7 | 785ms | 8.92 | 10 | 10.71 | 10.42 | 12 | ×1.15 | 10.8 | +1.2 |
-| charger | 85 | 13.2 | 1600ms | 8.24 | 15.45 | 9.89 | 11.82 | 18 | ×1.52 | 12.3 | +5.7 |
-| charger_t2 | 105 | 15.2 | 1300ms | 11.69 | 19.09 | 14.03 | 15.87 | 24 | ×1.51 | 16.5 | +7.5 |
-| charger_t3 | 140 | 17.8 | 1200ms | 14.86 | 25.45 | 17.84 | 20.57 | 31 | ×1.51 | 21.4 | +9.6 |
-| ward | 94 | 12 | 1770ms | 6.78 | 17.09 | 8.14 | 10.95 | 12 | ×1.1 | 11.4 | +0.6 |
-| ward_t2 | 140 | 16 | 1730ms | 9.25 | 25.45 | 11.1 | 15.47 | 17 | ×1.1 | 16.1 | +0.9 |
-| ward_t3 | 195 | 18 | 1600ms | 11.25 | 35.45 | 13.51 | 19.87 | 22 | ×1.11 | 20.7 | +1.3 |
+| grunt | 55 | 8 | 960ms | 8.33 | 10 | 10 | 10 | 10 | ×1 | 10.2 | -0.2 |
+| grunt_t2 | 75 | 14 | 890ms | 15.73 | 13.64 | 18.88 | 16.05 | 16 | ×1 | 16.4 | -0.4 |
+| grunt_t3 | 96 | 20.3 | 1220ms | 16.62 | 17.45 | 19.95 | 18.66 | 19 | ×1.02 | 19 | 0 |
+| bruiser | 299 | 14 | 1730ms | 8.09 | 54.36 | 9.71 | 22.98 | 26 | ×1.13 | 23.4 | +2.6 |
+| bruiser_t2 | 380 | 16 | 1680ms | 9.52 | 69.09 | 11.43 | 28.1 | 32 | ×1.14 | 28.7 | +3.3 |
+| bruiser_t3 | 520 | 20 | 1840ms | 10.87 | 94.55 | 13.05 | 35.12 | 40 | ×1.14 | 35.8 | +4.2 |
+| skirmisher | 34 | 7 | 530ms | 13.21 | 6.18 | 15.86 | 9.9 | 10 | ×1.01 | 10.1 | -0.1 |
+| skirmisher_t2 | 40 | 8 | 470ms | 17.02 | 7.27 | 20.43 | 12.19 | 13 | ×1.07 | 12.4 | +0.6 |
+| skirmisher_t3 | 46 | 9 | 390ms | 23.08 | 8.36 | 27.71 | 15.22 | 17 | ×1.12 | 15.5 | +1.5 |
+| slow_siege | 92 | 14 | 1540ms | 9.09 | 16.73 | 10.91 | 13.51 | 11 | ×0.81 | 13.8 | -2.8 |
+| slow_siege_t2 | 135 | 14 | 1500ms | 9.33 | 24.55 | 11.2 | 16.58 | 14 | ×0.84 | 16.9 | -2.9 |
+| slow_siege_t3 | 205 | 16 | 1550ms | 10.32 | 37.27 | 12.39 | 21.49 | 19 | ×0.88 | 21.9 | -2.9 |
+| fast_sapper | 39 | 6 | 860ms | 6.98 | 7.09 | 8.38 | 7.71 | 7 | ×0.91 | 7.9 | -0.9 |
+| fast_sapper_t2 | 46 | 6 | 815ms | 7.36 | 8.36 | 8.84 | 8.6 | 9 | ×1.05 | 8.8 | +0.2 |
+| fast_sapper_t3 | 55 | 7 | 785ms | 8.92 | 10 | 10.71 | 10.35 | 12 | ×1.16 | 10.6 | +1.4 |
+| charger | 85 | 13.2 | 1600ms | 8.24 | 15.45 | 9.89 | 12.36 | 18 | ×1.46 | 12.6 | +5.4 |
+| charger_t2 | 105 | 15.2 | 1300ms | 11.69 | 19.09 | 14.03 | 16.37 | 24 | ×1.47 | 16.7 | +7.3 |
+| charger_t3 | 140 | 17.8 | 1200ms | 14.86 | 25.45 | 17.84 | 21.31 | 31 | ×1.45 | 21.7 | +9.3 |
+| ward | 94 | 12 | 1770ms | 6.78 | 17.09 | 8.14 | 11.79 | 12 | ×1.02 | 12 | 0 |
+| ward_t2 | 140 | 16 | 1730ms | 9.25 | 25.45 | 11.1 | 16.81 | 17 | ×1.01 | 17.1 | -0.1 |
+| ward_t3 | 195 | 18 | 1600ms | 11.25 | 35.45 | 13.51 | 21.88 | 22 | ×1.01 | 22.3 | -0.3 |
 
-Median authored÷measured across melee bodies: ×1.04.
+Median authored÷measured across melee bodies: ×1.02.
 
 ## Ranged
 
 | enemy | hp | perAct | swing | dps | cost | press | challenge | auth CR | auth÷meas | CR@class | Δ |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| arrow_rain_archer | 40 | 8.8 | 4820ms | 1.83 | 7.27 | 2.2 | 3.55 | 15 | ×4.23 | 12.8 | +2.2 |
-| arrow_rain_archer_t2 | 48 | 18 | 4820ms | 3.73 | 8.73 | 4.48 | 5.85 | 23 | ×3.93 | 21.1 | +1.9 |
-| arrow_rain_archer_t3 | 56 | 27.3 | 4820ms | 5.66 | 10.18 | 6.79 | 7.99 | 32 | ×4.01 | 28.8 | +3.2 |
-| sentry_archer | 24 | 10 | 2610ms | 3.83 | 4.36 | 4.6 | 4.5 | 12 | ×2.67 | 16.2 | -4.2 |
-| sentry_archer_t2 | 30 | 15 | 2400ms | 6.25 | 5.45 | 7.5 | 6.6 | 17 | ×2.57 | 23.8 | -6.8 |
-| sentry_archer_t3 | 40 | 22 | 3000ms | 7.33 | 7.27 | 8.8 | 8.15 | 22 | ×2.7 | 29.4 | -7.4 |
-| javelineer | 26 | 9 | 1980ms | 4.55 | 4.73 | 5.46 | 5.16 | 19 | ×3.69 | 18.6 | +0.4 |
-| javelineer_t2 | 32 | 12 | 1510ms | 7.95 | 5.82 | 9.54 | 7.83 | 28 | ×3.58 | 28.3 | -0.3 |
-| javelineer_t3 | 38 | 15 | 1300ms | 11.54 | 6.91 | 13.85 | 10.49 | 38 | ×3.62 | 37.9 | +0.1 |
-| lobber | 32 | 10 | 4360ms | 2.29 | 5.82 | 2.75 | 3.71 | 14 | ×3.77 | 13.4 | +0.6 |
-| lobber_t2 | 38 | 14 | 4190ms | 3.34 | 6.91 | 4.01 | 4.98 | 18 | ×3.61 | 18 | 0 |
-| lobber_t3 | 46 | 19 | 4170ms | 4.56 | 8.36 | 5.47 | 6.49 | 25 | ×3.85 | 23.4 | +1.6 |
-| reaver | 70 | 46 | 2520ms | 18.25 | 12.73 | 21.91 | 17.63 | 30 | ×1.7 | 63.6 | -33.6 |
-| reaver_t2 | 88 | 53 | 2405ms | 22.04 | 16 | 26.46 | 21.64 | 37 | ×1.71 | 78.1 | -41.1 |
-| reaver_t3 | 110 | 81 | 2590ms | 31.27 | 20 | 37.54 | 29.18 | 50 | ×1.71 | 105.3 | -55.3 |
+| arrow_rain_archer | 40 | 8.8 | 4820ms | 1.83 | 7.27 | 2.2 | 4 | 15 | ×3.75 | 14 | +1 |
+| arrow_rain_archer_t2 | 48 | 18 | 4820ms | 3.73 | 8.73 | 4.48 | 6.25 | 23 | ×3.68 | 21.9 | +1.1 |
+| arrow_rain_archer_t3 | 56 | 27.3 | 4820ms | 5.66 | 10.18 | 6.79 | 8.32 | 32 | ×3.85 | 29.1 | +2.9 |
+| sentry_archer | 24 | 10 | 2610ms | 3.83 | 4.36 | 4.6 | 4.48 | 12 | ×2.68 | 15.7 | -3.7 |
+| sentry_archer_t2 | 30 | 15 | 2400ms | 6.25 | 5.45 | 7.5 | 6.4 | 17 | ×2.66 | 22.4 | -5.4 |
+| sentry_archer_t3 | 40 | 22 | 3000ms | 7.33 | 7.27 | 8.8 | 8 | 22 | ×2.75 | 28 | -6 |
+| javelineer | 26 | 9 | 1980ms | 4.55 | 4.73 | 5.46 | 5.08 | 19 | ×3.74 | 17.8 | +1.2 |
+| javelineer_t2 | 32 | 12 | 1510ms | 7.95 | 5.82 | 9.54 | 7.45 | 28 | ×3.76 | 26.1 | +1.9 |
+| javelineer_t3 | 38 | 15 | 1300ms | 11.54 | 6.91 | 13.85 | 9.78 | 38 | ×3.88 | 34.2 | +3.8 |
+| lobber | 32 | 10 | 4360ms | 2.29 | 5.82 | 2.75 | 4 | 14 | ×3.5 | 14 | 0 |
+| lobber_t2 | 38 | 14 | 4190ms | 3.34 | 6.91 | 4.01 | 5.26 | 18 | ×3.42 | 18.4 | -0.4 |
+| lobber_t3 | 46 | 19 | 4170ms | 4.56 | 8.36 | 5.47 | 6.77 | 25 | ×3.69 | 23.7 | +1.3 |
+| reaver | 70 | 46 | 2520ms | 18.25 | 12.73 | 21.91 | 16.7 | 30 | ×1.8 | 58.4 | -28.4 |
+| reaver_t2 | 88 | 53 | 2405ms | 22.04 | 16 | 26.46 | 20.58 | 37 | ×1.8 | 72 | -35 |
+| reaver_t3 | 110 | 81 | 2590ms | 31.27 | 20 | 37.54 | 27.4 | 50 | ×1.82 | 95.9 | -45.9 |
 
-Median authored÷measured across ranged bodies: ×3.61.
+Median authored÷measured across ranged bodies: ×3.5.
 
 ## Siege and wall damage
 
@@ -103,27 +104,35 @@ Median authored÷measured across ranged bodies: ×3.61.
 Total challenge of the authored wave beside the reward it pays. A group's price is scaled by
 its own optional `hpMul`/`damageMul`; no campaign night sets either — the ramp lives in the
 tier rows (`grunt_t2`, `grunt_t3`), so each night's curve is the sum of the bodies it spawns.
-`/gold` is the tuning target when re-authoring composition.
 
-| night | bodies | challenge | /gold | ranged % | siege % | top contributor | reward |
-|---|---|---|---|---|---|---|---|
-| 1 | 4 | 40 | 1.6 | 0% | 0% | grunt 100% | 25 |
-| 2 | 7 | 73 | 2.27 | 0% | 0% | grunt 55% | 32 |
-| 3 | 17 | 153 | 3.83 | 11% | 0% | skirmisher 43% | 40 |
-| 4 | 19 | 192 | 3.49 | 7% | 7% | skirmisher 45% | 55 |
-| 5 | 26 | 343 | 4.9 | 12% | 9% | grunt_t2 39% | 70 |
-| 6 | 21 | 285 | 3.35 | 8% | 14% | grunt_t2 58% | 85 |
-| 7 | 22 | 297 | 2.97 | 10% | 10% | grunt_t2 56% | 100 |
-| 8 | 26 | 374 | 3.26 | 8% | 13% | grunt_t2 49% | 115 |
-| 9 | 31 | 428 | 3.3 | 10% | 13% | grunt_t2 50% | 130 |
-| 10 | 38 | 539 | 3.17 | 9% | 10% | grunt_t2 55% | 170 |
-| 11 | 42 | 582 | 3.33 | 11% | 14% | grunt_t2 46% | 175 |
-| 12 | 43 | 586 | 2.93 | 13% | 14% | grunt_t2 40% | 200 |
-| 13 | 77 | 1126 | 5.24 | 12% | 10% | grunt_t2 35% | 215 |
-| 14 | 83 | 1253 | 5.45 | 13% | 9% | grunt_t2 34% | 230 |
-| 15 | 98 | 1494 | 6.1 | 13% | 11% | grunt_t2 31% | 245 |
-| 16 | 110 | 1787 | 6.87 | 15% | 10% | grunt_t2 30% | 260 |
-| 17 | 114 | 2090 | 7.46 | 13% | 10% | grunt_t3 28% | 280 |
-| 18 | 147 | 2732 | 9.11 | 14% | 13% | grunt_t3 26% | 300 |
-| 19 | 174 | 3242 | 10.13 | 14% | 14% | grunt_t3 24% | 320 |
-| 20 | 223 | 4270 | 11.86 | 13% | 14% | bruiser_t3 26% | 360 |
+The sum is linear in the body count, and measured difficulty is not: nights 5–12 re-authored
+onto tier-2 bodies at their old challenge with ~24% fewer bodies lost 25–34 points of win rate
+at nights 7–10 (648 real fights, 30 Nov 2026). `conc` prices that — `(30 / bodies)^0.5`, the
+quadratic-mean ratio rather than the sum — and `priced` is the challenge times it: the same
+budget in fewer, heavier bodies costs more. The exponent is a shape, not a fit; the pair moved
+price and count together, so it reproduces the swap's average cost, not which nights paid it
+(the replay's night 6 fields 21 bodies and wins 90%). `/gold` divides `priced` by the reward:
+the tuning target when re-authoring composition.
+
+| night | bodies | challenge | conc | priced | /gold | ranged % | siege % | top contributor | reward |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 4 | 40 | ×2.74 | 110 | 4.38 | 0% | 0% | grunt 100% | 25 |
+| 2 | 7 | 70 | ×2.07 | 144 | 4.51 | 0% | 0% | grunt 57% | 32 |
+| 3 | 17 | 150 | ×1.33 | 199 | 4.98 | 11% | 0% | skirmisher 40% | 40 |
+| 4 | 19 | 189 | ×1.26 | 237 | 4.31 | 7% | 7% | skirmisher 42% | 55 |
+| 5 | 26 | 330 | ×1.07 | 354 | 5.06 | 12% | 9% | grunt_t2 39% | 70 |
+| 6 | 21 | 291 | ×1.2 | 348 | 4.1 | 8% | 13% | grunt_t2 55% | 85 |
+| 7 | 22 | 303 | ×1.17 | 354 | 3.54 | 10% | 10% | grunt_t2 53% | 100 |
+| 8 | 26 | 387 | ×1.07 | 416 | 3.62 | 8% | 13% | grunt_t2 46% | 115 |
+| 9 | 31 | 441 | ×0.98 | 433 | 3.33 | 10% | 13% | grunt_t2 47% | 130 |
+| 10 | 38 | 550 | ×0.89 | 489 | 2.88 | 9% | 11% | grunt_t2 53% | 170 |
+| 11 | 42 | 600 | ×0.85 | 507 | 2.9 | 11% | 14% | grunt_t2 43% | 175 |
+| 12 | 43 | 610 | ×0.84 | 510 | 2.55 | 13% | 14% | grunt_t2 37% | 200 |
+| 13 | 77 | 1157 | ×0.62 | 722 | 3.36 | 11% | 10% | grunt_t2 33% | 215 |
+| 14 | 83 | 1284 | ×0.6 | 772 | 3.36 | 13% | 9% | grunt_t2 33% | 230 |
+| 15 | 98 | 1545 | ×0.55 | 855 | 3.49 | 12% | 11% | grunt_t2 29% | 245 |
+| 16 | 110 | 1852 | ×0.52 | 967 | 3.72 | 14% | 10% | grunt_t2 28% | 260 |
+| 17 | 114 | 2180 | ×0.51 | 1118 | 3.99 | 12% | 10% | grunt_t3 27% | 280 |
+| 18 | 147 | 2868 | ×0.45 | 1296 | 4.32 | 13% | 14% | bruiser_t3 26% | 300 |
+| 19 | 174 | 3410 | ×0.42 | 1416 | 4.42 | 12% | 14% | bruiser_t3 25% | 320 |
+| 20 | 223 | 4539 | ×0.37 | 1665 | 4.62 | 11% | 14% | bruiser_t3 30% | 360 |

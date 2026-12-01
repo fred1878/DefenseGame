@@ -38,16 +38,35 @@ const round = (value, digits = 2) => Number(value.toFixed(digits));
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
 /**
- * How the price splits between the two axes: `cost^0.4 · pressure^0.6`, so the
- * grunt still scores 10. Damage carries more than HP on purpose. Replayed in
- * the real game (30 Nov 2026), nights 5–12 held their old priced challenge
- * under an even 0.5 / 0.5 split while losing ~25 points of win rate at nights
- * 7–10: a tier-2 body carries 1.36× the HP but 1.75× the damage, so the night's
- * incoming damage rose ~19% while its price moved 8%. Damage is the axis that
- * ends a run, so it buys the larger share.
+ * The two axes weigh the same. A damage-heavy split (`cost^0.4 · pressure^0.6`)
+ * was tried on 30 Nov 2026 and dropped: measured, the tier-2 swap is HP-heavy
+ * (hp ×1.18–1.49, damage ×1.0–1.75, and only `grunt_t2` reaches 1.75), so
+ * weighting damage harder pushes the price *down* on exactly the nights the
+ * replay found 25–34 points harder. Nobody wrote the counts against either
+ * split's night total; they were authored at 0.5 / 0.5, so a measured pair at
+ * constant price says nothing about the split at all. The finding lives in
+ * `docs/ECONOMY_SIM.md`.
  */
-const COST_SHARE = 0.4;
-const PRESSURE_SHARE = 0.6;
+const COST_SHARE = 0.5;
+const PRESSURE_SHARE = 0.5;
+
+/**
+ * How a night's price responds to packing the same budget into fewer bodies.
+ * Measured (30 Nov 2026): nights 5–12 were re-authored onto tier-2 bodies at
+ * their old priced challenge with ~24% fewer bodies, and the replay lost 25–34
+ * points of win rate at nights 7–10 at that constant price — the sum is linear
+ * in the count, the difficulty is not. A night's price is therefore its summed
+ * body price times `(BODIES_REF / bodies) ** CONCENTRATION_EXP`.
+ *
+ * The exponent is the quadratic-mean ratio `1 − 1/p` at `p = 2`: a night priced
+ * as the square mean of its bodies rather than their sum, anchored at a
+ * mid-campaign body count. It is a shape, not a fit — both runs moved price and
+ * count together, so one exponent reproduces the swap's average cost and cannot
+ * reproduce which nights paid it (the replay's night 6 fields 21 bodies and
+ * wins 90%).
+ */
+const BODIES_REF = 30;
+const CONCENTRATION_EXP = 0.5;
 
 /** Seconds per attack: the cooldown is a gap after recovery, not part of it. */
 function swingSec(kit) {
@@ -256,6 +275,8 @@ function nightTable(rows, waves, eliteHpMul) {
       "night",
       "bodies",
       "challenge",
+      "conc",
+      "priced",
       "/gold",
       "ranged %",
       "siege %",
@@ -291,9 +312,14 @@ function nightTable(rows, waves, eliteHpMul) {
       if (row.class === "ranged") ranged += value;
       if (row.behavior === "wallSiege") siege += value;
     }
+    const concentration = (BODIES_REF / bodies) ** CONCENTRATION_EXP;
+    const priced = total * concentration;
     const top = [...perEnemy.entries()].sort((a, b) => b[1] - a[1])[0];
     lines.push(
-      `| ${night} | ${bodies} | ${round(total, 0)} | ${round(total / entry.rewardGold, 2)} | ${round(
+      `| ${night} | ${bodies} | ${round(total, 0)} | ×${round(concentration, 2)} | ${round(
+        priced,
+        0,
+      )} | ${round(priced / entry.rewardGold, 2)} | ${round(
         (100 * ranged) / total,
         0,
       )}% | ${round((100 * siege) / total, 0)}% | ${top[0]} ${round(
@@ -313,15 +339,16 @@ const METHOD = [
   "```",
   "cost      = 10 · hp / 55                  how hard it is to remove",
   "pressure  = 10 · dps / 8.33               how hard it hits while alive",
-  "challenge = cost^0.4 · pressure^0.6        grunt = 10",
+  "challenge = sqrt(cost · pressure)          grunt = 10",
   "```",
   "",
   "- `cost` 10 = one grunt's worth of your damage budget; 20 = twice a grunt's HP.",
   "- `press` 10 = a grunt's damage rate (8.3 dps); 20 = twice as hard.",
-  "- Damage buys 0.6 of the price and HP 0.4. Replayed on 30 Nov 2026, the tier-2 nights 5–12",
-  "  held their old priced challenge under an even split while losing ~25 points of win rate at",
-  "  nights 7–10: a tier-2 body carries 1.36× the HP but 1.75× the damage, so the night's incoming",
-  "  damage rose ~19% while its price moved 8%. Damage is the axis that ends a run.",
+  "- The axes weigh the same. A damage-heavy split (`cost^0.4 · pressure^0.6`) was tried on",
+  "  30 Nov 2026 and dropped: the tier-2 swap is HP-heavy (hp ×1.18–1.49, damage ×1.0–1.75, only",
+  "  `grunt_t2` at 1.75), and measured, the nights whose damage total *fell* are the ones that got",
+  "  harder — weighting damage pushes their price down 2–4%. The counts were authored at 0.5 / 0.5,",
+  "  so the measured pair at constant price carries no axis information either way.",
   "- `auth÷meas` is the role premium: what the authored CR pays for reach, speed and role that",
   "  the mechanical price cannot see. Compare it inside a class only — a javelineer and a bruiser",
   "  are not competing for the same CR slot.",
@@ -465,7 +492,15 @@ if (variantsAt !== -1) {
     "Total challenge of the authored wave beside the reward it pays. A group's price is scaled by",
     "its own optional `hpMul`/`damageMul`; no campaign night sets either — the ramp lives in the",
     "tier rows (`grunt_t2`, `grunt_t3`), so each night's curve is the sum of the bodies it spawns.",
-    "`/gold` is the tuning target when re-authoring composition.",
+    "",
+    "The sum is linear in the body count, and measured difficulty is not: nights 5–12 re-authored",
+    "onto tier-2 bodies at their old challenge with ~24% fewer bodies lost 25–34 points of win rate",
+    "at nights 7–10 (648 real fights, 30 Nov 2026). `conc` prices that — `(30 / bodies)^0.5`, the",
+    "quadratic-mean ratio rather than the sum — and `priced` is the challenge times it: the same",
+    "budget in fewer, heavier bodies costs more. The exponent is a shape, not a fit; the pair moved",
+    "price and count together, so it reproduces the swap's average cost, not which nights paid it",
+    "(the replay's night 6 fields 21 bodies and wins 90%). `/gold` divides `priced` by the reward:",
+    "the tuning target when re-authoring composition.",
     "",
     ...nightTable(rows, waves, eliteHpMul),
     "",
