@@ -9,6 +9,7 @@ import {
   DEFENSE_OBSTACLE_ASSETS,
   GROUND_DECOR_ASSETS,
   GROUND_TILE_ASSETS,
+  WALL_BAND_ASSETS,
   SPELL_ICON_ASSETS,
   SPELL_ICON_ROOT,
   UI_ASSET_ROOT,
@@ -54,7 +55,12 @@ import { queueUiIcons } from "../../ui/icons/uiIcons";
 import { queueTalentIcons } from "../../ui/talentPanel/talentIcons";
 import { configurePixelArtTextures } from "../../core/render/pixelArtTextures";
 import type { DataStore } from "../../core/data/DataStore";
-import { ensureDebugMenuScene, ensureDefenseScene } from "./lazyScenes";
+import {
+  ensureDebugMenuScene,
+  ensureDefenseScene,
+  ensureEndlessModeSetupScene,
+  ensureWavePlannerSetupScene,
+} from "./lazyScenes";
 import {
   DAMAGE_NUMBER_FONT_PATH,
   queueDamageNumberFont,
@@ -105,8 +111,8 @@ export function queueMinimalTownBootAssets(
   queueDigitFont(loader, `${DIGIT_FONT_PATH}${fontQ}`);
 }
 
-/** Post–Town-ready: HUD art, spell icons, all SFX (prefetch). */
-export function queueTownFluffAssets(
+/** Post–Town-ready icons: HUD art, spell icons, gear / talent icons. */
+export function queueTownIconAssets(
   loader: Phaser.Loader.LoaderPlugin,
   baseUrl: string,
 ): void {
@@ -123,6 +129,19 @@ export function queueTownFluffAssets(
   queueUiIcons(loader);
   // Talent tree: its own silhouettes, chosen per talent.
   queueTalentIcons(loader);
+}
+
+/**
+ * SFX decode, the heaviest CPU of the prefetch. Town plays none of it: a roster
+ * panel is opened from Town, and only starting a run needs the clips. Queued as
+ * its own batch after the icons so the early-open frames are not sharing the
+ * thread with audio decode (docs/MENU_PERF.md, "Early roster opens").
+ */
+export function queueSfxAssets(
+  loader: Phaser.Loader.LoaderPlugin,
+  baseUrl: string,
+): void {
+  loader.setBaseURL(baseUrl);
   for (const { key, file } of SFX_ASSETS) {
     loader.audio(key, `${SFX_ASSET_ROOT}/${file}`);
   }
@@ -149,6 +168,9 @@ export function queueDefenseBootAssets(
   }
   for (const { key, file } of GROUND_TILE_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/tilesets/ground/${file}`);
+  }
+  for (const { key, file } of WALL_BAND_ASSETS) {
+    loader.image(key, `${ASSET_ROOT}/structures/${file}`);
   }
   for (const { key, file } of GROUND_DECOR_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/tilesets/ground/decor/${file}`);
@@ -236,9 +258,14 @@ export function ensureTownFluffLoaded(scene: Phaser.Scene): Promise<void> {
   }
   if (townFluffPromise) return townFluffPromise;
   const base = import.meta.env.BASE_URL;
+  // Two batches: icons (what the HUD pops first) then the SFX decode, so the
+  // audio work lands after the first frames instead of inside them.
   townFluffPromise = runQueuedLoader(scene, (loader) =>
-    queueTownFluffAssets(loader, base),
+    queueTownIconAssets(loader, base),
   )
+    .then(() =>
+      runQueuedLoader(scene, (loader) => queueSfxAssets(loader, base)),
+    )
     .then(() => {
       scene.game.registry.set(TOWN_FLUFF_READY_KEY, true);
     })
@@ -281,6 +308,20 @@ export function isNightReady(game: Phaser.Game, store: DataStore): boolean {
   );
 }
 
+/**
+ * The Endless / Wave Planner rosters draw Town boot art (UI parts, fonts) and
+ * read the defense data catalogs; nothing else. Gating them on the whole
+ * prefetch made a tap before it settled wait for every SFX, icon and combat
+ * sprite (5 s / 3.3 s in the menu audit).
+ */
+export function isRosterDataReady(store: DataStore): boolean {
+  return store.defenseDataReady;
+}
+
+export function ensureRosterDataReady(store: DataStore): Promise<void> {
+  return store.ensureDefenseDataLoaded(import.meta.env.BASE_URL);
+}
+
 /** Everything launchable from Town: fluff, defense assets/data, Defense + DebugMenu chunks. */
 export function isTownReachableReady(
   game: Phaser.Game,
@@ -303,6 +344,10 @@ export function ensureTownReachableReady(
     store.ensureDefenseDataLoaded(base),
     ensureDefenseScene(scene.game),
     ensureDebugMenuScene(scene.game),
+    // Warm the roster chunks too, so a tap straight after Town boots does not
+    // also wait on a scene-module fetch.
+    ensureEndlessModeSetupScene(scene.game),
+    ensureWavePlannerSetupScene(scene.game),
   ])
     .then(() => {
       scene.game.registry.set(TOWN_REACHABLE_READY_KEY, true);

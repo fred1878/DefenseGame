@@ -12,6 +12,7 @@ import { isPointerOverInteractive } from "../../input/pointerOverInteractive";
 import type { ScreenRect } from "../../ui/layout/screenLayout";
 import {
   closeTownSetupScene,
+  pumpPausedTownPrefetch,
   sleepTownSetupScene,
 } from "./townSetupSceneLifecycle";
 
@@ -28,7 +29,10 @@ export abstract class TownRosterSetupScene<
   protected launchData!: LaunchData;
   protected touchDebug!: TouchInputDebugDraw;
   private fpsOverlay!: FpsDebugOverlay;
+  private town: Phaser.Scene | null = null;
   private started = false;
+  /** False once the scene shut down: a late data load must not mount a panel. */
+  private alive = false;
 
   init(data: LaunchData): void {
     this.launchData = data;
@@ -36,6 +40,8 @@ export abstract class TownRosterSetupScene<
   }
 
   create(): void {
+    this.alive = true;
+    this.town = this.scene.get("Town") ?? null;
     configureSceneInput(this);
     this.touchDebug = new TouchInputDebugDraw(this);
     this.fpsOverlay = new FpsDebugOverlay(this);
@@ -55,6 +61,8 @@ export abstract class TownRosterSetupScene<
     });
 
     this.events.on("shutdown", () => {
+      this.alive = false;
+      this.town = null;
       this.onSetupShutdown();
       this.panel?.destroy();
       this.panel = null;
@@ -78,7 +86,7 @@ export abstract class TownRosterSetupScene<
 
   /** Mount the panel once (no-op when one is open) and signal E2E readiness. */
   protected showPanel(create: () => Panel): void {
-    if (this.panel) return;
+    if (this.panel || !this.alive) return;
     this.panel = create();
     publishTownReadyForE2E();
   }
@@ -101,6 +109,7 @@ export abstract class TownRosterSetupScene<
   }
 
   override update(_time: number, delta: number): void {
+    if (this.town) pumpPausedTownPrefetch(this.town);
     this.fpsOverlay.tick(this.registry, delta, this.game);
     if (!showTouchInput(this.registry)) {
       this.touchDebug.clear();

@@ -6,7 +6,6 @@ import type { ItemInstance } from "../../gear/gearTypes";
 import {
   inventoryPanelCtx as plain,
   panelCatalog as catalog,
-  panelLoot,
   panelShopCtx,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
@@ -27,7 +26,6 @@ import { shopFootnote } from "./shopPanelView";
 const trader = shopPanelCtx("trader");
 const smith = shopPanelCtx("blacksmith");
 const payoutPct = panelShopCtx.shops.trader.requests.payoutPct;
-const sellBackPct = panelLoot.sellBackPct;
 
 const sword = (uid: number, rarity: ItemInstance["rarity"] = "common") => ({
   uid,
@@ -131,7 +129,7 @@ describe("requestPanelLogic", () => {
     expect(requestPayoutFor(trader, save(), 9)).toBeNull();
     expect(requestPayoutFor(plain, save(), 0)).toBeNull();
     expect(shopFootnote(trader, wants()).text).toBe(
-      `Requests pay ${payoutPct}% (normal selling pays ${sellBackPct}%).`,
+      `Requests pay ${payoutPct}%.`,
     );
   });
 

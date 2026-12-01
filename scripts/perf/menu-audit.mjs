@@ -31,7 +31,8 @@
  *   --menus a,b            subset of endless,wavePlanner,trader,blacksmith
  *   --early                also open Endless / Wave Planner before the Town
  *                          prefetch settles (a player who taps straight away)
- *   --cpuprofile           write a .cpuprofile per cold open of run 1
+ *   --cpuprofile           write a .cpuprofile per open of run 1 (early,
+ *                          cold and warm)
  *   --gate                 exit 1 when the build regresses past the thresholds
  *   --work-regress <f>     allowed growth in newText / texUpload (default 0.10)
  *   --time-regress <f>     allowed growth in tap→frame median (default 0.30)
@@ -246,14 +247,18 @@ async function bootTown(page, origin) {
   );
 }
 
-async function earlyOpens(page) {
+async function earlyOpens(page, { cdp, build, run } = {}) {
   const out = [];
   for (const menuId of ["endless", "wavePlanner"]) {
     if (!MENU_IDS.includes(menuId)) continue;
     const prefetchDone = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
     );
-    const r = await measureOpen(page, menuId);
+    // The early open is the one with the prefetch still running, so profile it
+    // too: it is where the worst frame lives.
+    const profileName =
+      CPU_PROFILE && run === 1 ? `${build.label}-${menuId}-early` : undefined;
+    const r = await measureOpen(page, menuId, { cdp, profileName });
     out.push({ menu: menuId, phase: "early", prefetchDone, ...r });
   }
   return out;
@@ -270,7 +275,7 @@ async function oneRun(browser, origin, build, run) {
   const cdp = await context.newCDPSession(page);
   if (CPU > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
   await bootTown(page, origin);
-  const opens = EARLY ? await earlyOpens(page) : [];
+  const opens = EARLY ? await earlyOpens(page, { cdp, build, run }) : [];
   await page.waitForFunction(
     () => window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
     null,
@@ -328,6 +333,23 @@ function summarise(runs) {
       worstFrameMs: r1(median(os.map((o) => o.worstFrameMs))),
     };
     for (const w of WORK_KEYS) s[w] = median(os.map((o) => o.work?.[w]));
+    // Attribution of the widest frame gap: what that one frame spent itself on.
+    const wf = os.map((o) => o.worstFrame).filter(Boolean);
+    const wfm = (key) => median(wf.map((w) => w[key]));
+    s.worstStartMs = r1(wfm("startMs"));
+    s.worstEndMs = r1(wfm("endMs"));
+    s.worstUploadImage = r1(wfm("texUploadImage"));
+    s.worstUploadCanvas = r1(wfm("texUploadCanvas"));
+    s.worstUploadPx = r1(wfm("texUploadPx"));
+    s.worstMeasureText = r1(wfm("measureText"));
+    s.worstFillText = r1(wfm("fillText"));
+    s.worstLongestTaskMs = r1(wfm("longestTaskMs"));
+    s.worstDrawCalls = r1(wfm("drawCalls"));
+    s.worstFbCreate = r1(wfm("fbCreate"));
+    s.worstFbAttach = r1(wfm("fbAttach"));
+    s.worstShaderLink = r1(wfm("shaderLink"));
+    s.worstReadyBefore = wf.filter((w) => w.readyBefore).length;
+    s.worstReadyDuring = wf.filter((w) => w.readyDuring).length;
     summary[k] = s;
   }
   return summary;
@@ -362,6 +384,36 @@ function profileSection(opens) {
     "### Where an open spends itself (V8 self time, profiled opens)",
     "",
     ...blocks,
+  ].join("\n");
+}
+
+/**
+ * What the widest frame gap spent. The summary table says how long it was; this
+ * says whether it was the prefetch's assets (`<img>` sources) or the panel's own
+ * labels (canvas sources), so the next fix targets the real cost.
+ */
+function worstFrameSection(label, summary) {
+  const rows = Object.entries(summary).filter(
+    ([, s]) => s.worstFrameMs != null && s.worstUploadImage != null,
+  );
+  if (!rows.length) return "";
+  return [
+    `#### ${label}: what the worst frame spends (medians)`,
+    "",
+    "The widest gap between animation frames, from the tap until 500 ms after the panel is up.",
+    "`image` uploads are prefetched assets (`<img>` / ImageBitmap sources); `canvas` uploads are",
+    "panel labels rasterised at DPR; `px` is the pixels uploaded. `draws` / `fb new` / `shaders`",
+    "are the GL draw calls, framebuffer allocations and shader links inside the gap, i.e. what the",
+    "frame itself did. `panel up` counts runs where the panel already reported its targets when the",
+    "gap started, `ready in gap` runs where it became ready inside the gap (the gap holds the build).",
+    "",
+    "| menu:phase | worst frame ms | at ms from tap | image uploads | canvas uploads | px uploaded | measureText | fillText | draws | fb new | shaders | longest task ms | panel up | ready in gap |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    ...rows.map(
+      ([k, s]) =>
+        `| ${k} | ${s.worstFrameMs} | ${s.worstStartMs}–${s.worstEndMs} | ${s.worstUploadImage} | ${s.worstUploadCanvas} | ${s.worstUploadPx} | ${s.worstMeasureText} | ${s.worstFillText} | ${s.worstDrawCalls} | ${s.worstFbCreate} | ${s.worstShaderLink} | ${s.worstLongestTaskMs} | ${s.worstReadyBefore}/${s.n} | ${s.worstReadyDuring}/${s.n} |`,
+    ),
+    "",
   ].join("\n");
 }
 
@@ -517,7 +569,8 @@ async function main() {
     `### Town menu open times — cpu x${CPU}, dpr ${DPR}, ${RUNS} run(s) per build`,
     "",
     ...BUILDS.map((b) => summaryTable(b.label, summaries[b.label])),
-  ];
+    ...BUILDS.map((b) => worstFrameSection(b.label, summaries[b.label])),
+  ].filter(Boolean);
   const opens = runs.flatMap((r) => r.opens);
   const taskNote = constantTaskNote(opens);
   if (taskNote) parts.push(taskNote);

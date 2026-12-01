@@ -44,9 +44,9 @@ describe("inventoryView", () => {
       ["equip", false, "Equip"],
       ["sell", false, "Sell"],
     ]);
-    expect(v.footnote.text).toBe(
-      `Tap a slot or bag item. Items sell for ${panelLoot.sellBackPct}% of their value.`,
-    );
+    // The sell-back rate is not repeated here; the Sell button labels carry
+    // the real sale value.
+    expect(v.footnote.text).toBe("Tap a slot or bag item.");
   });
 
   it("selects bag items with equip + real sell value", () => {

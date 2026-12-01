@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { talentFixture } from "../test/talentFixture";
 import { findTalent, type TalentLocation } from "./talentLogic";
+import type { SaveTalents, TalentAbility } from "./talentTypes";
 import {
   abilityLine,
   attunementLabel,
   effectLines,
+  formatModifierValue,
   lockLine,
   modifierLine,
   nodeEffectLines,
@@ -14,13 +16,62 @@ import {
   pactTag,
   rankLabel,
 } from "./talentText";
-import type { SaveTalents } from "./talentTypes";
 
 const cat = talentFixture();
 const loc = (id: string) => findTalent(cat, id)!;
 const empty: SaveTalents = { ranks: {}, earned: 9 };
 
 describe("talentText", () => {
+  it("labels class damage and prints a zero value", () => {
+    expect(
+      modifierLine({ stat: "classDamagePct", class: "physical", value: 12 }),
+    ).toBe("+12% Physical damage");
+    expect(formatModifierValue({ stat: "cooldownPct", value: 6 }, 0)).toBe(
+      "0%",
+    );
+    expect(formatModifierValue({ stat: "meleeDamage", value: 3 }, 0)).toBe("0");
+  });
+
+  it("reads a rise's count and lifesteal as written", () => {
+    expect(abilityLine({ kind: "risenZombie", count: 1 })).toBe(
+      "Raises a zombie at the start of the night",
+    );
+    expect(abilityLine({ kind: "risenZombie", count: 3 })).toBe(
+      "Raises 3 zombies at the start of the night",
+    );
+    expect(abilityLine({ kind: "risenWraith", count: 1 })).toBe(
+      "Raises a wraith at the start of the night",
+    );
+    expect(
+      abilityLine({ kind: "risenWraith", count: 2, lifeStealPct: 10 }),
+    ).toBe(
+      "Raises 2 wraiths at the start of the night · +10% wraith lifesteal",
+    );
+  });
+
+  it("prints an empty Lucky 7 ladder as a zero bonus", () => {
+    const lucky: TalentAbility = {
+      kind: "luckySeven",
+      every: 7,
+      pctByRank: [],
+    };
+    expect(abilityLine(lucky)).toBe("Every 7th crit deals +0% crit damage");
+  });
+
+  it("falls back to the raw id for a pact tree the catalog lost", () => {
+    const pact = cat.pacts[0]!;
+    expect(pactTag(cat, { ...pact, trees: ["a", "ghost"] })).toBe(
+      "PACT · ALPHA + GHOST",
+    );
+    expect(
+      pactGateLines(cat, empty, { ...pact, trees: ["ghost", "spirit"] }),
+    ).toEqual([
+      "R1 · 1 EACH · 1 + 1 TO GO",
+      "R2 · 2 EACH · 2 + 2 TO GO",
+      "R3 · 3 EACH · 3 + 3 TO GO",
+    ]);
+  });
+
   it("names ranks", () => {
     expect(attunementLabel(2)).toBe("ATTUNED 2/3");
     expect(rankLabel(empty, loc("a1"))).toBe("RANK 0 / 2");

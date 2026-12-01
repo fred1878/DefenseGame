@@ -232,30 +232,11 @@ export class NightLootSummaryPanel {
     statPlate(kit, sx(2), L.stats, "WALL");
     wallValue(kit, sx(2), L.stats, summary);
 
-    if (L.vigilY !== null && summary.vigilNote) {
-      kit.icon(
-        L.innerL + 10,
-        L.vigilY + 10,
-        "sparkles",
-        16,
-        DG_THEME.accentGoldBright,
-      );
-      kit.text(L.innerL + 24, L.vigilY + 10, summary.vigilNote, {
-        size: 12,
-        color: DG_THEME.accentGoldBright,
-        originY: 0.5,
-        wrap: L.innerW - 24,
-      });
-    }
-
     sectionLabel(kit, L.innerL, L.spoilsY, "SPOILS OF THE NIGHT");
-    const count = dropRows ? dropRows.length : fallbackRows.length;
     kit.text(
       L.innerL + L.innerW,
       L.spoilsY + 6,
-      count === 0
-        ? "0 drops"
-        : `${count} ${count === 1 ? "drop" : "drops"}${dropRows ? " · tap i to compare" : ""}`,
+      dropRows ? "tap i to compare" : "",
       { size: 11, color: DG_THEME.textMuted, originX: 1, originY: 0.5 },
     );
 
@@ -400,7 +381,7 @@ export class NightLootSummaryPanel {
     const stats = statLine(kit);
     const vx = x + 296;
     const verdict = hasUiPart(this.scene, VERDICT_PART.better)
-      ? this.scene.add.image(vx, y + 22, uiPartKey(VERDICT_PART.better))
+      ? this.scene.add.image(vx, y + 26, uiPartKey(VERDICT_PART.better))
       : null;
     if (verdict) kit.root.add(verdict);
     const verdictLabel = kit

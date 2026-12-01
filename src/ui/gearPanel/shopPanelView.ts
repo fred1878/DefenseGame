@@ -28,6 +28,7 @@ import {
   GEAR_FILTERS,
   listEntries,
   bagEntries,
+  filteredBagEntries,
   shopEntries,
   type GearFilter,
   type GearPanelContext,
@@ -41,16 +42,10 @@ import {
   consumableTile,
   consumableTypeLabel,
   draftItemCompare,
-  type DetailPill,
   itemDetailLines,
   setProgressDetailLines,
-  itemEffectLines,
-  implicitDetailLine,
   itemKeyStatParts,
   itemStatText,
-  itemRolledLines,
-  itemStatPills,
-  traitDetailLines,
   itemSubline,
   itemTile,
   itemTypeShort,
@@ -371,8 +366,6 @@ export type DetailView = {
   /** Halo behind the name: two or more top-5% affixes. */
   glow?: boolean;
   subline: string;
-  /** Compact stat chips (shop buy detail). */
-  pills: DetailPill[];
   /** Panel border / title accent (inventory rarity). */
   borderColor?: string;
   /** Stat lines (affixes / effects). */
@@ -397,7 +390,6 @@ export const emptyDetail = (): DetailView => ({
   name: "",
   nameColor: DG_THEME.textPrimary,
   subline: "",
-  pills: [],
   lines: [],
   compareTitle: "",
   against: "",
@@ -460,7 +452,6 @@ export function shopDetail(
       ? undefined
       : tabEntries(ctx, save, state).find((e) => e.key === key);
   if (!entry) return idleDetail(ctx, save, state);
-  const policy = shopEconomyPolicy(ctx);
   const d = emptyDetail();
   if (entry.kind === "consumable") {
     d.tile = consumableTile(entry.def, entry.count);
@@ -468,11 +459,6 @@ export function shopDetail(
     d.nameColor = CONSUMABLE_COLOR;
     d.subline = consumableSubline(entry.def);
     d.lines = consumableLines(save, entry.def);
-    d.compareTitle = "Purchase";
-    if (entry.price !== null) {
-      const delta = policy?.infiniteGold ? 0 : -entry.price;
-      d.rows = [goldAfterRow("Gold after purchase", save.gold, delta)];
-    }
     return d;
   }
   const r = entry.item;
@@ -484,24 +470,12 @@ export function shopDetail(
   d.infoView = itemInfoView(ctx.catalog, r, {
     sellBackPct: ctx.loot.sellBackPct,
   });
-  if (selling) {
-    d.lines = [
-      ...itemDetailLines(ctx.catalog, r),
-      ...setProgressDetailLines(ctx.catalog, save.gear, r),
-    ];
-  } else {
-    d.pills = itemStatPills(r);
-    const implicit = implicitDetailLine(r);
-    // Buying: the implicit and any trait read as their own lines like in the
-    // bag, base stats stay as pills, then rolled affixes and uniques.
-    d.lines = [
-      ...(implicit ? [implicit] : []),
-      ...traitDetailLines(r),
-      ...itemRolledLines(ctx.catalog, r),
-      ...itemEffectLines(r),
-      ...setProgressDetailLines(ctx.catalog, save.gear, r),
-    ];
-  }
+  // Buying reads exactly like selling, the bag and the inventory: the
+  // implicit, base stats, traits and rolled affixes as one line list.
+  d.lines = [
+    ...itemDetailLines(ctx.catalog, r),
+    ...setProgressDetailLines(ctx.catalog, save.gear, r),
+  ];
   const cmp = selling
     ? ownedItemCompare(ctx.catalog, save.gear, entry.key)
     : draftItemCompare(ctx.catalog, save.gear, r);
@@ -509,13 +483,10 @@ export function shopDetail(
   d.against = cmp.against;
   d.againstColor = cmp.againstColor;
   d.rows = [...cmp.rows];
-  if (entry.price !== null) {
-    const purchaseDelta = policy?.infiniteGold ? 0 : -entry.price;
-    d.rows.push(
-      selling
-        ? goldAfterRow("Gold after sale", save.gold, entry.price)
-        : goldAfterRow("Gold after purchase", save.gold, purchaseDelta),
-    );
+  // Buying adds no gold row: the card's price already says what it costs, and
+  // the compare table is for the item's stats. Selling still shows the sale.
+  if (selling && entry.price !== null) {
+    d.rows.push(goldAfterRow("Gold after sale", save.gold, entry.price));
   }
   return d;
 }
@@ -527,6 +498,7 @@ export type ActionView = {
     | "buy"
     | "buyEquip"
     | "sell"
+    | "sellAll"
     | "equip"
     | "unequip"
     | "upgrade"
@@ -538,34 +510,51 @@ export type ActionView = {
   enabled: boolean;
 };
 
-/** Bottom action bar for the shop panel (1–2 buttons). */
+/**
+ * Sell tab: sell / equip the selected bag item, plus one "Sell all" that
+ * sells every bag item the active filter shows (worn gear is never in it) at
+ * the usual sell-back rate.
+ */
+function bagActions(
+  ctx: GearPanelContext,
+  save: SaveGame,
+  state: GearPanelState,
+): ActionView[] {
+  const entry = bagEntries(ctx, save).find((e) => e.key === state.selectedUid);
+  const shown = filteredBagEntries(ctx, save, state.filter);
+  const total = shown.reduce((n, e) => n + (e.price ?? 0), 0);
+  return [
+    {
+      id: "sell",
+      label: entry?.price != null ? `Sell · ${entry.price}g` : "Sell",
+      icon: "coins",
+      style: "sell",
+      enabled: !!entry,
+    },
+    {
+      id: "equip",
+      label: "Equip",
+      icon: "arrowUp",
+      style: "equip",
+      enabled: !!entry,
+    },
+    {
+      id: "sellAll",
+      label: shown.length > 0 ? `Sell all · ${total}g` : "Sell all",
+      icon: "coins",
+      style: "sell",
+      enabled: shown.length > 0,
+    },
+  ];
+}
+
+/** Bottom action bar for the shop panel (1–3 buttons). */
 export function shopActions(
   ctx: GearPanelContext,
   save: SaveGame,
   state: GearPanelState,
 ): ActionView[] {
-  if (state.tab === "bag") {
-    const entry =
-      state.selectedUid === null
-        ? undefined
-        : bagEntries(ctx, save).find((e) => e.key === state.selectedUid);
-    return [
-      {
-        id: "sell",
-        label: entry?.price != null ? `Sell · ${entry.price}g` : "Sell",
-        icon: "coins",
-        style: "sell",
-        enabled: !!entry,
-      },
-      {
-        id: "equip",
-        label: "Equip",
-        icon: "arrowUp",
-        style: "equip",
-        enabled: !!entry,
-      },
-    ];
-  }
+  if (state.tab === "bag") return bagActions(ctx, save, state);
   const policy = shopEconomyPolicy(ctx);
   const entry =
     state.selectedOffer === null
@@ -618,26 +607,26 @@ export function shopActions(
   ];
 }
 
-/** Line under the action bar: the last status message, else a hint. */
+/**
+ * Line under the action bar: the last status message, else a hint. The
+ * sell-back rate is not repeated here: the heading already shows it next to
+ * the item count.
+ */
 export function shopFootnote(
   ctx: GearPanelContext,
   state: GearPanelState,
 ): { text: string; color: string } {
   if (state.status)
     return { text: state.status, color: DG_THEME.accentGoldBright };
-  const pct = ctx.loot.sellBackPct;
   if (state.tab === "requests" && ctx.shop) {
     const pays = ctx.shop.ctx.shops.trader.requests.payoutPct;
     return {
-      text: `Requests pay ${pays}% (normal selling pays ${pct}%).`,
+      text: `Requests pay ${pays}%.`,
       color: DG_THEME.textSecondary,
     };
   }
   return {
-    text:
-      state.tab === "shop"
-        ? `Bought gear goes to your bag. Sell back for ${pct}%.`
-        : `Items sell for ${pct}% of their value.`,
+    text: state.tab === "shop" ? "Bought gear goes to your bag." : "",
     color: DG_THEME.textSecondary,
   };
 }

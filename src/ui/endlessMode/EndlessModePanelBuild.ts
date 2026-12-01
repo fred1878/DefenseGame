@@ -56,8 +56,9 @@ export type EnemyRow = RosterGroupRow & {
   capPlus: UiRoundedRect;
   capMinusArt: Phaser.GameObjects.Image | null;
   capPlusArt: Phaser.GameObjects.Image | null;
-  capMinusGlyph: Phaser.GameObjects.Text;
-  capPlusGlyph: Phaser.GameObjects.Text;
+  /** `−` / `+` fallbacks; null while the painted stepper art draws the glyph. */
+  capMinusGlyph: Phaser.GameObjects.Text | null;
+  capPlusGlyph: Phaser.GameObjects.Text | null;
   capValue: Phaser.GameObjects.Text;
 };
 
@@ -254,30 +255,22 @@ function buildEndlessRow(
     geo.capBtnW,
     geo.capBtnH,
   );
-  const capMinusGlyph = scene.add
-    .text(
-      geo.capMinusX,
-      cy,
-      "−",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(16)}px`,
-        color: DG_THEME.textPrimary,
-      }),
-    )
-    .setOrigin(0.5)
-    .setVisible(!capMinusArt);
-  const capPlusGlyph = scene.add
-    .text(
-      geo.capPlusX,
-      cy,
-      "+",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(16)}px`,
-        color: DG_THEME.textPrimary,
-      }),
-    )
-    .setOrigin(0.5)
-    .setVisible(!capPlusArt);
+  // Painted art draws the glyph, so the Text fallback is not built at all: a
+  // hidden Text still costs its canvas, texture and upload on every open.
+  const capGlyphStyle = {
+    fontSize: `${scaleUiX(16)}px`,
+    color: DG_THEME.textPrimary,
+  };
+  const capMinusGlyph = capMinusArt
+    ? null
+    : scene.add
+        .text(geo.capMinusX, cy, "−", uiTextStyle(scene, capGlyphStyle))
+        .setOrigin(0.5);
+  const capPlusGlyph = capPlusArt
+    ? null
+    : scene.add
+        .text(geo.capPlusX, cy, "+", uiTextStyle(scene, capGlyphStyle))
+        .setOrigin(0.5);
   if (capMinusArt) capMinus.setVisible(false);
   if (capPlusArt) capPlus.setVisible(false);
   const capValue = scene.add

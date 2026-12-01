@@ -202,8 +202,10 @@ describe("shopPanelView", () => {
       s,
       buy({ selectedOffer: armourCard!.key }),
     );
-    expect(armDetail.pills.length).toBeGreaterThan(0);
-    expect(armDetail.lines).toHaveLength(0);
+    // Its base stats read as lines, the same as the bag and the inventory.
+    expect(armDetail.lines.some((l) => /Armour|Max HP/.test(l.text))).toBe(
+      true,
+    );
 
     const sword = cards.find((c) => c.meta.startsWith("Melee"))!;
     const d = shopDetail(smith, s, buy({ selectedOffer: sword.key }));
@@ -211,14 +213,15 @@ describe("shopPanelView", () => {
     expect(d.against).toBe(
       `${panelCatalog.bases.rusty_sword!.name} (${panelCatalog.rarities.common.label})`,
     );
-    const gold = d.rows.at(-1)!;
-    expect(gold).toMatchObject({ label: "Gold after purchase", from: "100g" });
+    // Buying shows no gold row; the card's price already covers it.
+    expect(d.rows.some((row) => row.label.includes("Gold"))).toBe(false);
     const potKey = cards.find(
       (c) => c.name === panelConsumables.items.minor_healing_potion!.name,
     )!.key;
     const pd = shopDetail(smith, s, buy({ selectedOffer: potKey }));
-    expect(pd.compareTitle).toBe("Purchase");
-    expect(pd.rows).toHaveLength(1);
+    // A consumable has nothing to compare, so it gets no table at all.
+    expect(pd.compareTitle).toBeFalsy();
+    expect(pd.rows).toHaveLength(0);
     const sd = shopDetail(smith, s, sell({ selectedUid: 1 }));
     // Equipped items aren't in the bag list, so selling them isn't offered.
     expect(sd.name).toBe(
@@ -279,11 +282,37 @@ describe("shopPanelView", () => {
     expect(shopActions(smith, s, sell()).map((x) => x.enabled)).toEqual([
       false,
       false,
+      false,
     ]);
+    expect(shopActions(smith, s, sell())[2]).toMatchObject({
+      id: "sellAll",
+      label: "Sell all",
+      enabled: false,
+    });
     const bag = panelSave(1, 0, [owned(2, "iron_sword")]);
     expect(shopActions(smith, bag, sell({ selectedUid: 2 }))[0]!.label).toMatch(
       /^Sell · \d+g$/,
     );
+    // The whole bag's value, whether or not one item is selected.
+    expect(shopActions(smith, bag, sell())[2]).toMatchObject({
+      id: "sellAll",
+      label: expect.stringMatching(/^Sell all · \d+g$/),
+      enabled: true,
+    });
+    // "Sell all" counts only the bag items the active filter shows.
+    const mixed = panelSave(1, 0, [
+      owned(2, "iron_sword"),
+      owned(3, "leather_cap"),
+    ]);
+    const total = (a: { label: string }) =>
+      Number(/(\d+)g/.exec(a.label)?.[1] ?? 0);
+    const everything = shopActions(smith, mixed, sell())[2]!;
+    const weapons = shopActions(smith, mixed, sell({ filter: "weapons" }))[2]!;
+    expect(total(weapons)).toBeGreaterThan(0);
+    expect(total(weapons)).toBeLessThan(total(everything));
+    expect(
+      shopActions(smith, mixed, sell({ filter: "jewellery" }))[2],
+    ).toMatchObject({ id: "sellAll", label: "Sell all", enabled: false });
   });
 
   it("treats shop offers as affordable when debug infinite gold is on", () => {
@@ -297,11 +326,13 @@ describe("shopPanelView", () => {
     expect(actions[0]!.enabled).toBe(true);
   });
 
-  it("shows the status or a sell-back hint under the bar", () => {
+  it("shows the status or a hint under the bar", () => {
     expect(shopFootnote(smith, buy()).text).toBe(
-      `Bought gear goes to your bag. Sell back for ${panelLoot.sellBackPct}%.`,
+      "Bought gear goes to your bag.",
     );
-    expect(shopFootnote(smith, sell()).text).toMatch(/sell for \d+%/);
+    // The sell-back rate already sits next to the bag count in the heading, so
+    // the footnote does not repeat it.
+    expect(shopFootnote(smith, sell()).text).toBe("");
     expect(shopFootnote(smith, buy({ status: "Bought X" }))).toEqual({
       text: "Bought X",
       color: DG_THEME.accentGoldBright,

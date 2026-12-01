@@ -89,6 +89,7 @@ export type GearPanelCommand =
   | { type: "equip" }
   | { type: "unequip" }
   | { type: "sell" }
+  | { type: "sellAll" }
   | { type: "tab"; tab: GearPanelTab }
   | { type: "selectOffer"; index: number | null }
   | { type: "buy" }
@@ -261,6 +262,15 @@ export function bagEntries(
   return out;
 }
 
+/** Bag entries the Sell tab lists under the active filter chip. */
+export function filteredBagEntries(
+  ctx: GearPanelContext,
+  save: SaveGame,
+  filter: GearFilter,
+): PanelEntry[] {
+  return bagEntries(ctx, save).filter((e) => entryMatches(e, filter));
+}
+
 function consumableDefs(ctx: GearPanelContext): ConsumableDef[] {
   return Object.values(
     (ctx.shop?.ctx.consumables ?? getConsumablesConfig()).items,
@@ -409,7 +419,7 @@ type NavCommand = Extract<
 >;
 type BagCommand = Extract<
   GearPanelCommand,
-  { type: "equip" | "unequip" | "sell" }
+  { type: "equip" | "unequip" | "sell" | "sellAll" }
 >;
 type ShopCommand = Extract<
   GearPanelCommand,
@@ -526,6 +536,31 @@ function reduceGearPanelBag(
           ...state,
           selectedUid: null,
           status: `Sold ${sel.name} for ${gold}g`,
+        }),
+      };
+    }
+    case "sellAll": {
+      // Only what the active filter shows, each at its single-sale price;
+      // worn gear stays worn.
+      const entries = filteredBagEntries(ctx, save, state.filter);
+      if (entries.length === 0) return { save, state };
+      const sold = new Set(entries.map((e) => e.key));
+      const gold = entries.reduce((n, e) => n + (e.price ?? 0), 0);
+      const next = {
+        ...save,
+        gold: save.gold + gold,
+        gear: {
+          ...save.gear,
+          items: save.gear.items.filter((i) => !sold.has(i.uid)),
+        },
+      };
+      const count = entries.length;
+      return {
+        save: next,
+        state: clamp(next, {
+          ...state,
+          selectedUid: null,
+          status: `Sold ${count} item${count === 1 ? "" : "s"} for ${gold}g`,
         }),
       };
     }
@@ -659,6 +694,7 @@ export function reduceGearPanel(
     case "equip":
     case "unequip":
     case "sell":
+    case "sellAll":
       return reduceGearPanelBag(frame, cmd);
     case "buy":
     case "buyEquip":

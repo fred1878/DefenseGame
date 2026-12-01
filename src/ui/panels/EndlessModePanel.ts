@@ -181,8 +181,8 @@ export class EndlessModePanel extends RosterPanelBase {
       row.capPlus.setAlpha(on ? 1 : 0.65);
       row.capMinusArt?.setAlpha(on ? 1 : 0.65);
       row.capPlusArt?.setAlpha(on ? 1 : 0.65);
-      row.capMinusGlyph.setAlpha(on ? 1 : 0.65);
-      row.capPlusGlyph.setAlpha(on ? 1 : 0.65);
+      row.capMinusGlyph?.setAlpha(on ? 1 : 0.65);
+      row.capPlusGlyph?.setAlpha(on ? 1 : 0.65);
       row.capValue.setAlpha(on ? 1 : 0.65);
     }
   }

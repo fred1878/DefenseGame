@@ -137,6 +137,7 @@ import {
 } from "./defense/DefenseWorldBootstrap";
 import type { DamageNumberFx } from "./defense/DamageNumberFx";
 import { syncDefenseEnemyNameplates } from "./defense/DefenseEnemyTick";
+import { spawnEnemySpawnFx } from "../combat/fx/ImpactDebrisFx";
 import { DefenseSpellDirector } from "./defense/DefenseSpellDirector";
 import { DefensePlayerCombat } from "./defense/DefensePlayerCombat";
 import {
@@ -296,6 +297,7 @@ export class DefenseScene extends Phaser.Scene {
     this.run.projectiles = [];
     this.run.enemyProjectiles = [];
     this.run.enemies = [];
+    this.run.wallBand = null;
   };
   /** Per-run state + scene services, shared by reference with the defense helpers. */
   readonly run: DefenseRunState = new DefenseRunState(this, {
@@ -460,6 +462,7 @@ export class DefenseScene extends Phaser.Scene {
       endless,
     });
     this.run.player = world.player;
+    this.run.wallBand = world.wallBand;
     setTalentPlayer(world.player.damageable);
     setTalentSceneHooks({
       controlStatus: (id) => ({
@@ -1333,6 +1336,8 @@ export class DefenseScene extends Phaser.Scene {
     hpOverride?: number,
   ): void {
     this.waveProgress.spawned += 1;
+    // Dust where the enemy steps on, so a spawn is visible before the sprite is.
+    spawnEnemySpawnFx(this, x, y, (go) => this.registerWorldDraw(go));
     spawnDefenseEnemyAt(this.enemySpawnerHost(), x, y, def, defId, hpOverride);
   }
 

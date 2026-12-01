@@ -126,7 +126,6 @@ function itemDetail(
       ...itemDetailLines(ctx.catalog, r),
       ...setProgressDetailLines(ctx.catalog, save.gear, r),
     ],
-    pills: [],
     borderColor: r.rarity.color,
     compareTitle: cmp.title,
     against: cmp.against,
@@ -153,7 +152,6 @@ function consumableDetail(
     name: entry.def.name,
     nameColor: CONSUMABLE_COLOR,
     subline: consumableSubline(entry.def),
-    pills: [],
     lines: consumableLines(save, entry.def),
     compareTitle: "",
     against: "",
@@ -241,7 +239,6 @@ export function inventoryView(
     },
   );
   const cap = ctx.loot.inventoryCapacity;
-  const pct = ctx.loot.sellBackPct;
   return {
     title: "Inventory",
     subtitle: `Night ${save.night} · ${bag}/${cap} items in bag`,
@@ -265,7 +262,7 @@ export function inventoryView(
       : {
           text: consumables
             ? "Buy potions and bombs from the trader or blacksmith; use them in combat."
-            : `Tap a slot or bag item. Items sell for ${pct}% of their value.`,
+            : "Tap a slot or bag item.",
           color: DG_THEME.textSecondary,
         },
   };

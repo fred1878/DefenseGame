@@ -63,7 +63,7 @@ Per menu:
     tile badge and `i` glyph (`DgKit.tile`, `dgPanelKit.ts` L410, L437).
   * **The detail box is built eagerly though nothing is selected on open**:
     `createDetailBox` (`src/ui/gearPanel/gearPanelDetail.ts` L104–) makes
-    `DETAIL_LINES` 10 × (3 runs + tag) + 6 pills + 8 compare rows × 4 ≈ 85 Text
+    `DETAIL_LINES` 10 × (3 runs + tag) + 8 compare rows × 4 ≈ 75 Text
     objects (65 ms of the trader open).
   * `refresh()` (L266–371) then `card.show`s every card: `price.setText` +
     `setColor`, `name.setColor` + `setTextGlow` (`setShadow`), `fitText` on name
@@ -204,7 +204,7 @@ building on the canvas through the real input path, and records per open:
   only) and **worst frame** (rAF gap) from the tap to 500 ms after.
 * **Work counters** (deterministic): new `Text` objects, all new game objects,
   `texImage2D`/`texSubImage2D` calls, `measureText`, 2D `getContext`.
-* Optional `--cpuprofile` per cold open (open in DevTools → Performance).
+* Optional `--cpuprofile` per open of run 1 — early, cold and warm — (open in DevTools → Performance).
 
 **Protocol**
 
@@ -561,6 +561,141 @@ and updates its label afterwards. Covered by `EndlessModePanel.test.ts` /
 dismisses once) and a real-Phaser close → reopen of both buildings in
 `TownSceneFlows.scene.test.ts`, which asserts the setup scene's object count is
 unchanged and that the reopen does zero `updateText` / `measureText` work.
+
+Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs, with `--early`), median
+per open, run `46654886291` (head `346acfd9`) → run `46669120652` (head
+`da7af932`, this change):
+
+| menu:phase | tap→frame | tex uploads | measureText |
+|---|---|---|---|
+| endless:early (first build) | 5061 → 5006 ms | 1065 → 1067 | 411 → 411 |
+| endless:cold | 1768 → 1581 ms | 593 → **0** | 411 → **0** |
+| endless:warm | 1834 → 1571 ms | 593 → **0** | 411 → **0** |
+| wavePlanner:early (first build) | 3368 → 3368 ms | 681 → 681 | 623 → 623 |
+| wavePlanner:cold | 2094 → 1572 ms | 681 → **0** | 623 → **0** |
+| wavePlanner:warm | 2203 → 1580 ms | 681 → **0** | 623 → **0** |
+
+The first build is unchanged; every later open now measures and uploads
+nothing. Because the workflow opens the two roster menus early, their "cold"
+row is already a keep-alive reopen — that is why it dropped too. The warm
+open is 263 ms (Endless) and 623 ms (Wave Planner) faster, so unlike the shops
+the roster panels had enough re-rasterising to move the wall clock, not only
+the counters.
+
+**Early roster opens (1 Dec 2026).** The audit's `--early` rows tap the Haunted
+Well and Plague Clinic straight after Town boots, while its background prefetch
+is still running. Those opens used to gate on `ensureTownReachableReady` — the
+whole prefetch: every SFX decode, all spell, gear and talent icons, all combat
+sprites and FX, the defense data and the Defense/DebugMenu chunks. The rosters
+draw none of that. They use the Town boot art (UI parts and fonts) and the
+enemy/wave catalogs, so they now wait only on `ensureRosterDataReady` (the
+defense data JSON), and the prefetch warms the two setup-scene chunks instead.
+A load that lands after the scene was dismissed no longer mounts a panel into
+it (`showPanel` checks the scene is still alive).
+
+What is left is not the prefetch's uploads: the panel is up ~1.3 s after the
+tap and the first frame after it is one ordinary frame of the game — see "What
+the worst frame is" below. The earlier reading that it "waits behind an
+in-flight texture batch" did not survive the counter attribution.
+
+Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs, `--early`), median per
+open, run `46654886291` (head `346acfd9`, before) → run `46692420197` (head
+`0e6012e1`):
+
+| menu:phase | tap→frame | tex uploads | measureText | prefetch done at tap |
+|---|---|---|---|---|
+| endless:early | 5006 → **2408 ms** | 1067 → 595 | 411 → 411 | no → no |
+| wavePlanner:early | 3334 → **2028 ms** | 681 → 681 | 623 → 623 | no → no |
+| endless:warm | 1834 → 1629 ms | 593 → 0 | 411 → 0 | yes → yes |
+| endless:cold | 1581 → 1930 ms | 593 → 0 | 411 → 0 | yes → yes |
+
+The uploads left in the early row are the panel's own labels (595 / 681). The
+tap no longer waits for the prefetch, but it still starts before it; what the
+early open saves is the queueing time, not the prefetch's frames. The one row
+that got worse is `endless:cold`: it is the first open after the prefetch
+settles, whose tail now starts a few seconds later because the early panels
+paused Town's loader. It costs ~350 ms more, and the early open saves ~2.6 s.
+
+**Keeping the prefetch running under the panel (1 Dec 2026).** A paused scene
+emits no `UPDATE`, and Phaser's loader refills its download queue from that
+event (`LoaderPlugin.start` binds `update` to `SceneEvents.UPDATE`). Pausing
+Town for a roster panel therefore stopped the prefetch after the batch already
+in flight: the rest of the queue burst into Town's frames right after the panel
+closed, which is the extra ~350 ms on the next `endless:cold`.
+`TownRosterSetupScene` now ticks the paused Town loader every frame
+(`pumpPausedTownPrefetch`), so the prefetch runs at the same pace whether or
+not a panel is open.
+
+Nightly (`menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs, `--early`), median per
+open, run `46692420197` (head `0e6012e1`, before) → run `46709215614` (head
+`4387b0d1`):
+
+| menu:phase | tap→frame | worst frame | tex uploads |
+|---|---|---|---|
+| endless:early | 2408 → 2407 ms | 1317 → 1300 | 595 → 595 |
+| wavePlanner:early | 2028 → 2004 ms | 1283 → 1300 | 681 → 681 |
+| endless:cold | 1930 → **1652 ms** | 917 → 917 | 0 → 0 |
+| wavePlanner:cold | 1618 → 1621 ms | 917 → 900 | 0 → 0 |
+
+The cold regression is gone: `endless:cold` is back at the level it had before
+the early panels opened ahead of the prefetch at all (1581 ms on `346acfd9`,
+1930 ms after, 1652 ms now). The early rows do not move: the prefetch's own
+texture batches still complete while the panel draws its first frame, so
+ticking the loader spreads the queue out rather than taking that work off the
+panel — only the stall-and-burst is gone. Read the cold row as back at
+baseline, not as a precise −280 ms: two shop warm rows with identical
+deterministic counters moved by ±330 ms between these same two runs, which is
+this runner's noise band.
+
+**What the worst frame is (1 Dec 2026).** The audit's `worstFrameMs` is the
+widest gap between animation frames; the probe now records what that gap spent
+and what it did not (`scripts/perf/menuProbe.js`): texture uploads classified
+by source — an `<img>`/ImageBitmap is a prefetched asset, a canvas is a panel
+label — plus `measureText` / `fillText`, GL draw calls, framebuffer allocations
+and shader links, and where the gap sits relative to the panel reporting ready.
+
+Measured `main` @ `79c1de59`, `menu-perf-trend.yml`, cpu x4, dpr 3, 5 runs,
+[run 46720412866](https://github.com/fred1878/DefenseGame/actions/runs/46720412866),
+medians per open:
+
+| menu:phase | worst frame ms | starts at | image uploads | canvas uploads | measureText | draws | fb new | shaders | longest task |
+|---|---|---|---|---|---|---|---|---|---|
+| endless:early | 2167 | 1921 ms (ready) | 2 | 0 | 0 | 12 | 0 | 0 | 2142 |
+| endless:cold | 1667 | 1248 ms (ready) | 0 | 0 | 0 | 12 | 0 | 0 | 1654 |
+| wavePlanner:early | 2200 | 1811 ms (ready) | 0 | 0 | 0 | 14 | 0 | 0 | 2200 |
+| wavePlanner:cold | 1667 | 1205 ms (ready) | 0 | 0 | 0 | 14 | 0 | 0 | 1644 |
+
+The gap starts exactly when the panel reports ready and ends at the first frame
+that draws it. Inside it: the panel build's work is absent (no canvas upload,
+no `measureText`, no `fillText` — all 595 uploads / 411 measures / 135 `Text`
+are captured in the ready snapshot, before the gap), no framebuffer is
+allocated, no shader is linked, and the only uploads ever seen are 0–24
+prefetch images (0–1.9 MP). What it holds is one long task (≈ the gap) that
+issues the scene's 12 (endless) / 14 (wave planner) batched draw calls; the
+whole early open's GL work is those 12 draws plus 3 framebuffers, 2 shader
+links and 595 uploads, all of them before the gap. The V8 profile of an early
+open (run `46715290582`) is 96 % native (`(program)` 88 % + `texImage2D` 8 %;
+app JS single-digit ms).
+
+So the ~1.3–2.2 s worst frame is **one rendered frame of the game** at
+1620x3600 (540x1200 at DPR 3) under SwiftShader with CPU x4 — a raster-bound
+frame, the same 12/14 draws cold or warm. It is not the prefetch's texture
+uplooads, not the panel build and not data work. The early rows pay another
+~0.4–0.5 s for that same draw list: for the Haunted Well the prefetch is still
+loading images during it (`createObjectURL` appears in the early profile; 0–24
+prefetch uploads, 0–1.9 MP, are the only work the counters see in the gap),
+while the Plague Clinic's early open pays the same extra with the prefetch
+already finished and nothing in these counters differing from its cold row — so
+that remainder is not yet attributed. It is not uploads, text rasterisation,
+data, framebuffers or shaders.
+
+The consequence for the next fix: at DPR 3 this harness reports frame-bound
+numbers, so cuts to labels/objects move the build task and the upload counters
+but not this frame, and "early < 300 ms" is not reachable in this environment
+whatever the panel does. Target the frame instead — what a roster frame draws
+per pass (the list is clipped by a Phaser 4 mask filter, and the whole scene is
+rendered each frame) — and measure that at DPR 1 or on a real GPU, where the
+upload/build numbers are the honest signal.
 
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most

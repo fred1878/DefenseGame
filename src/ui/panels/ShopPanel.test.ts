@@ -108,6 +108,25 @@ describe("ShopPanel", () => {
     h.tap("shop-card-0");
     h.tap("shop-equip");
     expect(h.save().gear.equipped.helm).toBeDefined();
+    // "Sell all" empties the bag but keeps the worn cap.
+    expect(h.ids()).toContain("shop-sellAll");
+    h.tap("shop-sellAll");
+    expect(h.save().gear.items).toHaveLength(1);
+    expect(h.texts().join("\n")).toMatch(/Sold 13 items for \d+g/);
+  });
+
+  it("sells only the filtered bag items from the sell tab", () => {
+    const h = open(
+      "blacksmith",
+      panelSave(1, 0, [owned(1, "iron_sword"), owned(2, "leather_cap")]),
+    );
+    h.tap("shop-tab-sell");
+    h.tap("shop-chip-armour");
+    expect(h.ids()).toContain("shop-sellAll");
+    h.tap("shop-sellAll");
+    // The sword stays: the "armour" chip was active.
+    expect(h.save().gear.items.map((i) => i.baseId)).toEqual(["iron_sword"]);
+    expect(h.texts().join("\n")).toMatch(/Sold 1 item for \d+g/);
   });
 
   it("runs the trader with reroll and sold-out stock, without icon textures", () => {
@@ -179,7 +198,9 @@ describe("ShopPanel", () => {
     h.tap("shop-card-0");
     // Selecting builds the lines, pills, compare rows and info paragraph.
     expect(h.scene.made("text").length).toBeGreaterThan(atOpen + 30);
-    expect(h.texts().join("\n")).toContain("Gold after purchase");
+    expect(h.texts().join("\n")).not.toContain(
+      "Tap a card to see its stats and compare.",
+    );
   });
 
   it("keeps the built panel between opens and refreshes it on reopen", () => {

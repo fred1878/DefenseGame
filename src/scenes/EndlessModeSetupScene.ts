@@ -1,8 +1,8 @@
 import type { DataStore } from "../core/data/DataStore";
 import type { ScreenRect } from "../ui/layout/screenLayout";
 import {
-  ensureTownReachableReady,
-  isTownReachableReady,
+  ensureRosterDataReady,
+  isRosterDataReady,
 } from "./loading/GameAssetLoader";
 import { EndlessModePanel } from "../ui/panels/EndlessModePanel";
 import { EndlessModePanelLoadingSkeleton } from "../ui/panels/EndlessModePanelLoadingSkeleton";
@@ -47,7 +47,7 @@ export class EndlessModeSetupScene extends TownRosterSetupScene<
       );
     };
 
-    if (isTownReachableReady(this.game, store)) {
+    if (isRosterDataReady(store)) {
       openPanel();
       return;
     }
@@ -57,7 +57,7 @@ export class EndlessModeSetupScene extends TownRosterSetupScene<
       this.loading = null;
       closeTownSetupScene(this);
     });
-    void ensureTownReachableReady(this, store)
+    void ensureRosterDataReady(store)
       .then(() => {
         if (cancelled) return;
         openPanel();
