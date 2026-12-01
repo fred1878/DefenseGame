@@ -31,8 +31,8 @@ const HEADER_RIGHT_X = 505;
 const TOWN_TITLE_Y = 44;
 /** Left inset of the header's text column (the bar's inner frame edge). */
 const TOWN_STATUS_X = 34;
-/** Top of the status lines: the two-line block is centred on the top row. */
-const TOWN_STATUS_TOP_Y = 27;
+/** Top of the status lines: the two-line block sits on the top row. */
+const TOWN_STATUS_TOP_Y = 24;
 
 /** Gold purse in the title row (right edge at x 505). */
 export const TOWN_PURSE = { width: 110, height: 32 } as const;
@@ -41,21 +41,33 @@ export const TOWN_HEADER_ICON = 32;
 const HEADER_ICON_GAP = 8;
 
 /**
- * Night counter: a round gold-rimmed badge holding the night number, centred on
- * the bar's framed box (x 23–515) below the status lines. No icon and no label —
- * the number alone is the counter, so there is no text to measure and no width
- * that can drift it off centre.
+ * Night counter centred on the bar's framed box (x 23–515): the NIGHT label over
+ * the night number on the left, a hairline rule, then the moon on the right. The
+ * label column is measured (`townNightCounterLeft`), so the pair stays centred
+ * when the pixel face replaces the fallback.
  */
 export const TOWN_NIGHT_COUNTER = {
   /** Centre of the bar's framed box (x 23–515). */
   centerX: 269,
-  centerY: 93,
-  radius: 23,
-  /** Inner hairline ring, 4 px inside the rim. */
-  innerRadius: 19,
-  /** Numeral size inside the badge. */
-  numSize: 26,
+  labelSize: 13,
+  numSize: 34,
+  moonSize: 28,
+  /** Label column to the rule, and rule to the moon. */
+  gap: 6,
+  ruleWidth: 1,
+  labelY: 63,
+  numY: 80,
+  ruleY: 78,
+  ruleH: 30,
+  moonY: 79,
 } as const;
+
+/** Left edge for a measured label width: column, rule, moon — wrapped on centre. */
+export function townNightCounterLeft(labelWidth: number): number {
+  const C = TOWN_NIGHT_COUNTER;
+  const width = labelWidth + C.gap + C.ruleWidth + C.gap + C.moonSize;
+  return Math.round(C.centerX - width / 2);
+}
 
 /** Bottom-bar menu buttons: gold slot + label plate (Talents, Gear), iron Debug cog. */
 export const TOWN_MENU_BUTTON = {

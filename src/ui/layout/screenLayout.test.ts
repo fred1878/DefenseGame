@@ -17,6 +17,7 @@ import {
   TOWN_PURSE,
   TOWN_TOP_BAR_H,
   townFullscreenButtonPosition,
+  townNightCounterLeft,
   townPursePosition,
   townStatusTextTopY,
   townStatusTextX,
@@ -213,12 +214,20 @@ describe("screenLayout", () => {
     expect(townStatusTextTopY() + 2 * 17).toBeLessThanOrEqual(
       townTitleY() + 17,
     );
-    // Night counter: a round badge centred on the box, clear of the status
-    // lines above and the bar's bottom rim.
+    // Night counter: the measured label column, rule and moon wrap the centre.
     const c = TOWN_NIGHT_COUNTER;
-    expect(c.centerX).toBe((box.left + box.right) / 2);
-    expect(c.centerY - c.radius).toBeGreaterThan(townStatusTextTopY() + 2 * 17);
-    expect(c.centerY + c.radius).toBeLessThan(box.bottom);
+    const tail = c.gap + c.ruleWidth + c.gap + c.moonSize;
+    for (const labelWidth of [40, 48, 60]) {
+      const left = townNightCounterLeft(labelWidth);
+      const right = left + labelWidth + tail;
+      expect(
+        Math.abs((left + right) / 2 - (box.left + box.right) / 2),
+      ).toBeLessThanOrEqual(1);
+      expect(left).toBeGreaterThan(box.left);
+      expect(right).toBeLessThan(box.right);
+    }
+    expect(c.labelY).toBeGreaterThan(townStatusTextTopY() + 2 * 17);
+    expect(c.numY + c.numSize * 1.3).toBeLessThan(box.bottom);
   });
 });
 
