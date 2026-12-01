@@ -92,14 +92,6 @@ const docRows = (() => {
   return rows;
 })();
 
-/**
- * Rows whose stated total does not match the shipped groups, so the parity test
- * below cannot hold them yet: WAVES.md reads 63 / 69 / 74 / 83 / 85 / 97 / 100 /
- * 113 enemies for nights 13–20 where `waves.json` fields 77 / 83 / 98 / 110 /
- * 114 / 147 / 174 / 223. Those rows date from before the late-campaign retune.
- * Reconcile the doc, then delete the night from this set — the "still stale"
- * test below fails on purpose the moment a listed night starts matching.
- */
 /** "8,475 HP" → 8475; anything else → undefined. */
 const documentedHp = (summary: string): number | undefined => {
   const match = /([\d,]+)\s+HP\b/.exec(summary);
