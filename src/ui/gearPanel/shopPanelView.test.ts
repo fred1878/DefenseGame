@@ -53,18 +53,30 @@ const sell = (o: Partial<GearPanelState> = {}) => buy({ tab: "bag", ...o });
 describe("shopPanelView", () => {
   it("builds the header and tab counts from the save", () => {
     const s = panelSave(4, 321, [owned(1, "iron_sword")]);
-    expect(shopHeader(smith, s)).toMatchObject({
+    expect(shopHeader(smith, s, buy())).toMatchObject({
       title: panelShops.blacksmith.title,
       subtitle: `Night 4 · Level 0/${smithMax}`,
       gold: "321g",
       sellCount: "1 in bag",
     });
-    expect(shopHeader(trader, s).subtitle).toBe(
+    expect(shopHeader(trader, s, buy()).subtitle).toBe(
       `Night 4 · Level 0/${traderMax} · New stock every night`,
     );
-    expect(shopHeader(shopPanelCtx("blacksmith"), s).subtitle).toMatch(
+    expect(shopHeader(shopPanelCtx("blacksmith"), s, buy()).subtitle).toMatch(
       /^Night 4 · Level 0\/0$/,
     );
+    // The Sell badge counts what the active filter chip shows.
+    const bag = panelSave(4, 321, [
+      owned(1, "iron_sword"),
+      owned(2, "leather_cap"),
+    ]);
+    expect(shopHeader(smith, bag, sell()).sellCount).toBe("2 in bag");
+    expect(shopHeader(smith, bag, sell({ filter: "armour" })).sellCount).toBe(
+      "1 in bag",
+    );
+    expect(
+      shopHeader(smith, bag, sell({ filter: "jewellery" })).sellCount,
+    ).toBe("0 in bag");
   });
 
   it("shows chips only for categories in stock", () => {

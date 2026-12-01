@@ -126,6 +126,7 @@ export type ShopHeaderView = {
 export function shopHeader(
   ctx: GearPanelContext,
   save: SaveGame,
+  state: GearPanelState,
 ): ShopHeaderView {
   const shop = ctx.shop!;
   const info = shopUpgradeInfo(ctx, save);
@@ -137,7 +138,9 @@ export function shopHeader(
     subtitle: parts.join(" · "),
     gold: `${save.gold}g`,
     buyCount: String(shopEntries(ctx, save).length),
-    sellCount: `${bagItems(save.gear).length} in bag`,
+    // The Sell badge follows the active filter chip, like the list and the
+    // "Sell all" total beside it.
+    sellCount: `${filteredBagEntries(ctx, save, state.filter).length} in bag`,
   };
 }
 
