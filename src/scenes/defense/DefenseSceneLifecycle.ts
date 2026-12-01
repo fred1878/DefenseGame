@@ -13,6 +13,8 @@ import {
   type PlayerProjectile,
 } from "../../entities/Projectile";
 import { destroyDefenseEnemyPool } from "./DefenseEnemySpawner";
+import { destroyImpactDebrisFx } from "../../combat/fx/ImpactDebrisFx";
+import { destroyEliteAura } from "./EliteEnemyFx";
 import { destroyEnemyNameplate } from "../../ui/hud/enemyNameplate";
 import {
   blocksBaseLayerInput,
@@ -73,9 +75,11 @@ export function destroyDefenseSceneObjects(d: DefenseSceneDisposables): void {
     releaseProjectileSprite(d.scene, p.sprite);
   destroyProjectilePool(d.scene);
   destroyMeleeFxPool(d.scene);
+  destroyImpactDebrisFx(d.scene);
   for (const e of d.enemies) {
     destroyArrowRainTelegraph(e.arrowRain?.telegraph);
     destroyArrowRainTelegraph(e.lobber?.telegraph);
+    destroyEliteAura(e);
     e.sprite.destroy();
     destroyEnemyNameplate(e.nameplate);
   }

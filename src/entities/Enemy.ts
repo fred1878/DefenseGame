@@ -110,6 +110,8 @@ export type EnemyInstance = {
   /** Residual slide from player hits; merged into velocity after AI intent. */
   knockbackVx: number;
   knockbackVy: number;
+  /** Elite ground aura (see `scenes/defense/EliteEnemyFx`); null/absent for normal enemies. */
+  eliteAura?: Phaser.GameObjects.Arc | null;
 };
 
 function defaultBehaviorExtra(

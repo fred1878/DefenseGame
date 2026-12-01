@@ -29,6 +29,7 @@ import { tickDefenseSpellWorld } from "./DefenseSpellWorldTick";
 import { tickCrushingBlows } from "./talentWeaponHits";
 import { syncWallBandDamage } from "./WallBandArt";
 import type { EnemyTarget } from "./DefenseEnemyTargets";
+import { spawnWallImpactFx } from "../../combat/fx/ImpactDebrisFx";
 import {
   coinHeadsBuffPct,
   crushingBlowKnockbackMul,
@@ -279,6 +280,8 @@ export function tickDefenseWorld(
       swingAllies: allyBodies,
       damageAlly: (id, amount, damageType) =>
         run.allies?.hurtAllyById(id, amount, damageType),
+      onWallImpact: (x, y, material) =>
+        spawnWallImpactFx(h.scene, x, y, material, h.registerWorldDraw),
     },
     delta,
   );

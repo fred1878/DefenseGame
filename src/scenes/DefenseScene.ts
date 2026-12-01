@@ -130,6 +130,7 @@ import {
 } from "./defense/DefenseWorldBootstrap";
 import type { DamageNumberFx } from "./defense/DamageNumberFx";
 import { syncDefenseEnemyNameplates } from "./defense/DefenseEnemyTick";
+import { spawnEnemySpawnFx } from "../combat/fx/ImpactDebrisFx";
 import { DefenseSpellDirector } from "./defense/DefenseSpellDirector";
 import { DefensePlayerCombat } from "./defense/DefensePlayerCombat";
 import {
@@ -1278,6 +1279,8 @@ export class DefenseScene extends Phaser.Scene {
     hpOverride?: number,
   ): void {
     this.waveProgress.spawned += 1;
+    // Dust where the enemy steps on, so a spawn is visible before the sprite is.
+    spawnEnemySpawnFx(this, x, y, (go) => this.registerWorldDraw(go));
     spawnDefenseEnemyAt(this.enemySpawnerHost(), x, y, def, defId, hpOverride);
   }
 

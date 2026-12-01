@@ -41,6 +41,8 @@ import {
   type BreachStructuresView,
   resolveBreachAttack,
 } from "./DefenseEnemyBreach";
+import type { ImpactMaterial } from "../../combat/fx/ImpactDebrisFx";
+import { syncEliteAura } from "./EliteEnemyFx";
 
 export type DefenseEnemyTickHost = {
   scene: Phaser.Scene;
@@ -68,6 +70,8 @@ export type DefenseEnemyTickHost = {
   endlessInfiniteHp?: boolean;
   /** An enemy hit the player (riposte window). */
   onPlayerHit?: () => void;
+  /** A wall / structure took a hit: impact point and what it is made of. */
+  onWallImpact?: (x: number, y: number, material: ImpactMaterial) => void;
   /** Living zombies: an enemy takes the closer of these and the player. */
   allies?: readonly EnemyAggroAlly[] | undefined;
   /** Every living body: a swing that lands also catches these in its arc. */
@@ -183,14 +187,19 @@ function wallHitHandler(
   host: DefenseEnemyTickHost,
   e: EnemyInstance,
   breachAttack: ReturnType<typeof resolveBreachAttack>,
+  impactAt: { x: number; y: number },
   subtractWallHp: (damage: number) => void,
 ): () => void {
   return () => {
     if (breachAttack) {
       host.structures?.damage(breachAttack.uid, breachAttack.hitDamage);
+      host.onWallImpact?.(breachAttack.x, breachAttack.y, "wood");
       return;
     }
-    subtractWallHp(e.combatTuning.wall.damage);
+    const wallDamage = e.combatTuning.wall.damage;
+    if (wallDamage <= 0) return;
+    subtractWallHp(wallDamage);
+    host.onWallImpact?.(impactAt.x, impactAt.y, "stone");
   };
 }
 
@@ -416,9 +425,15 @@ export function tickDefenseEnemies(
       combatTargetKind,
       aggro,
     );
-    const onWallHit = wallHitHandler(host, e, breachAttack, (wallDamage) => {
-      wallHp = Math.max(0, wallHp - wallDamage);
-    });
+    const onWallHit = wallHitHandler(
+      host,
+      e,
+      breachAttack,
+      attackTarget,
+      (wallDamage) => {
+        wallHp = Math.max(0, wallHp - wallDamage);
+      },
+    );
     const playerHit = enemyCombatTick(e.behavior)({
       scene: host.scene,
       enemy: e,
@@ -466,5 +481,6 @@ export function syncDefenseEnemyNameplates(
       enemySpriteSide,
       e.damageable,
     );
+    syncEliteAura(e);
   }
 }
