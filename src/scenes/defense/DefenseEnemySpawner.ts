@@ -9,6 +9,9 @@ import {
   type EnemyInstance,
 } from "../../entities/Enemy";
 import { cancelEnemyMeleeFxTimer } from "../../combat/fx/enemyMeleeFxSchedule";
+import { SPRITE_DISPLAY } from "../../content/assets";
+import { worldDisplayPx } from "../../config/worldScale";
+import { hideEliteAura, syncEliteEnemyLook } from "./EliteEnemyFx";
 import {
   destroyEnemyNameplate,
   stashEnemyNameplateForPool,
@@ -91,6 +94,7 @@ export function retireDefenseEnemy(
   if (enemy.arrowRain) enemy.arrowRain.telegraph = undefined;
   if (enemy.lobber) enemy.lobber.telegraph = undefined;
 
+  hideEliteAura(enemy);
   const body = enemy.sprite.body as Phaser.Physics.Arcade.Body | null;
   body?.stop();
   if (body) body.enable = false;
@@ -172,6 +176,14 @@ export function spawnDefenseEnemyAt(
     flashSpriteTint(host.scene, enemy.sprite, hit.type);
     host.notifyDamaged?.(enemy, amount, hit, crit);
   };
+  // Elites read as elite before their nameplate is read: bigger + amber aura.
+  syncEliteEnemyLook(
+    host.scene,
+    enemy,
+    spawnDef.elite === true,
+    worldDisplayPx(SPRITE_DISPLAY.enemy, host.scene.registry),
+    host.maskWorldObject,
+  );
   host.enemyGroup.add(enemy.sprite);
   host.maskWorldObject?.(enemy.sprite);
   host.maskWorldObject?.(enemy.nameplate.container);

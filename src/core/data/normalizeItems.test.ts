@@ -703,4 +703,186 @@ describe("normalizeItems defaulting and cross-checks", () => {
       { kind: "killRefund", ms: 400 },
     ]);
   });
+
+  it("reads the reaction / trigger mechanics from a unique", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.uniques.spark_band.mechanics = [
+          {
+            kind: "thermalShock",
+            damageType: "fire",
+            bonusPct: 25,
+            stunMs: 700,
+            cooldownMs: 6000,
+          },
+          {
+            kind: "stormchain",
+            everyHits: 4,
+            damage: 14,
+            jumps: 3,
+            rangeWu: 130,
+            damageType: "lightning",
+          },
+          { kind: "riposte", charges: 2, bonusPct: 60, durationMs: 4000 },
+          {
+            kind: "soulflare",
+            damagePctMaxHp: 25,
+            radiusWu: 120,
+            damageType: "fire",
+            cooldownMs: 4000,
+          },
+          {
+            kind: "arcAura",
+            intervalMs: 900,
+            damage: 12,
+            radiusWu: 160,
+            damageType: "lightning",
+          },
+        ];
+      }),
+    );
+    expect(c.uniques.spark_band?.mechanics.map((m) => m.kind)).toEqual([
+      "thermalShock",
+      "stormchain",
+      "riposte",
+      "soulflare",
+      "arcAura",
+    ]);
+  });
+
+  it("reads an optional thermal-shock buff window", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.uniques.spark_band.mechanics = [
+          {
+            kind: "thermalShock",
+            damageType: "fire",
+            bonusPct: 30,
+            stunMs: 700,
+            cooldownMs: 5000,
+            buffMs: 2000,
+          },
+        ];
+      }),
+    );
+    expect(c.uniques.spark_band?.mechanics[0]).toEqual({
+      kind: "thermalShock",
+      damageType: "fire",
+      bonusPct: 30,
+      stunMs: 700,
+      cooldownMs: 5000,
+      buffMs: 2000,
+    });
+  });
+
+  it("rejects a thermal shock element that has no opposite state", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.uniques.spark_band.mechanics = [
+            {
+              kind: "thermalShock",
+              damageType: "lightning",
+              bonusPct: 25,
+              stunMs: 700,
+              cooldownMs: 6000,
+            },
+          ];
+        }),
+      ),
+    ).toThrow(ConfigLoadError);
+  });
+
+  it("rejects non-positive stormchain and riposte counters", () => {
+    for (const mechanics of [
+      [
+        {
+          kind: "stormchain",
+          everyHits: 0,
+          damage: 10,
+          jumps: 2,
+          rangeWu: 100,
+          damageType: "lightning",
+        },
+      ],
+      [
+        {
+          kind: "stormchain",
+          everyHits: 2,
+          damage: 10,
+          jumps: 1.5,
+          rangeWu: 100,
+          damageType: "lightning",
+        },
+      ],
+      [{ kind: "riposte", charges: 0, bonusPct: 10, durationMs: 1000 }],
+    ]) {
+      expect(() =>
+        normalizeItems(
+          withPatch((raw) => {
+            raw.uniques.spark_band.mechanics = mechanics;
+          }),
+        ),
+      ).toThrow(ConfigLoadError);
+    }
+  });
+
+  it("rejects a non-positive cooldown on a timed reaction", () => {
+    for (const mechanics of [
+      [
+        {
+          kind: "thermalShock",
+          damageType: "fire",
+          bonusPct: 25,
+          stunMs: 700,
+          cooldownMs: 0,
+        },
+      ],
+      [
+        {
+          kind: "thermalShock",
+          damageType: "frost",
+          bonusPct: 25,
+          stunMs: 700,
+          cooldownMs: -1,
+        },
+      ],
+      [
+        {
+          kind: "thermalShock",
+          damageType: "fire",
+          bonusPct: 25,
+          stunMs: 700,
+          cooldownMs: 5000,
+          buffMs: 0,
+        },
+      ],
+      [
+        {
+          kind: "soulflare",
+          damagePctMaxHp: 25,
+          radiusWu: 120,
+          damageType: "fire",
+          cooldownMs: 0,
+        },
+      ],
+      [
+        {
+          kind: "arcAura",
+          intervalMs: 0,
+          damage: 5,
+          radiusWu: 100,
+          damageType: "lightning",
+        },
+      ],
+    ]) {
+      expect(() =>
+        normalizeItems(
+          withPatch((raw) => {
+            raw.uniques.spark_band.mechanics = mechanics;
+          }),
+        ),
+      ).toThrow(ConfigLoadError);
+    }
+  });
 });

@@ -10,10 +10,13 @@ import {
   matchesCondition,
   type ConditionContext,
 } from "./affixConditions";
+import type { DamageType } from "../combat/rules/DamageSystem";
 import type {
   ActiveAbilityDef,
   AffixCondition,
+  GearEffectHost,
   GearMechanic,
+  ThermalShockElement,
   WeaponKind,
 } from "./gearTypes";
 
@@ -99,8 +102,114 @@ function byKind<K extends GearMechanic["kind"]>(
 const maxOf = <T>(rows: readonly T[], key: keyof T): number =>
   Math.max(...rows.map((r) => Number(r[key])));
 
+const minOf = <T>(rows: readonly T[], key: keyof T): number =>
+  Math.min(...rows.map((r) => Number(r[key])));
+
 const sumOf = <T>(rows: readonly T[], key: keyof T): number =>
   rows.reduce((n, r) => n + Number(r[key]), 0);
+
+/** Thermal shock rows add per element: fire and frost reactions stay separate. */
+function mergeThermalShock(all: readonly GearMechanic[]): GearMechanic[] {
+  type Row = {
+    damageType: ThermalShockElement;
+    bonusPct: number;
+    stunMs: number;
+    cooldownMs: number;
+    buffMs?: number;
+  };
+  const groups = new Map<ThermalShockElement, Row>();
+  /** Longest window wins; a row without one keeps the other row's window. */
+  const longest = (a?: number, b?: number): number | undefined => {
+    if (a === undefined) return b;
+    if (b === undefined) return a;
+    return Math.max(a, b);
+  };
+  for (const m of byKind(all, "thermalShock")) {
+    const row = groups.get(m.damageType);
+    if (row) {
+      row.bonusPct += m.bonusPct;
+      row.stunMs = Math.max(row.stunMs, m.stunMs);
+      row.cooldownMs = Math.min(row.cooldownMs, m.cooldownMs);
+      const window = longest(row.buffMs, m.buffMs);
+      if (window !== undefined) row.buffMs = window;
+    } else {
+      groups.set(m.damageType, {
+        damageType: m.damageType,
+        bonusPct: m.bonusPct,
+        stunMs: m.stunMs,
+        cooldownMs: m.cooldownMs,
+        ...(m.buffMs === undefined ? {} : { buffMs: m.buffMs }),
+      });
+    }
+  }
+  return [...groups.values()].map((row) => ({
+    kind: "thermalShock" as const,
+    ...row,
+  }));
+}
+
+/** Stormchain rows add per damage type; fastest meter, widest reach, most jumps. */
+function mergeStormchain(all: readonly GearMechanic[]): GearMechanic[] {
+  const rows = byKind(all, "stormchain");
+  const types = new Set(rows.map((m) => m.damageType));
+  return [...types].map((damageType) => {
+    const group = rows.filter((m) => m.damageType === damageType);
+    return {
+      kind: "stormchain" as const,
+      damageType,
+      damage: sumOf(group, "damage"),
+      everyHits: minOf(group, "everyHits"),
+      jumps: maxOf(group, "jumps"),
+      rangeWu: maxOf(group, "rangeWu"),
+    };
+  });
+}
+
+/** Riposte rows pool charges and bonus; the longest window wins. */
+function mergeRiposte(all: readonly GearMechanic[]): GearMechanic[] {
+  const rows = byKind(all, "riposte");
+  if (rows.length === 0) return [];
+  return [
+    {
+      kind: "riposte",
+      charges: sumOf(rows, "charges"),
+      bonusPct: sumOf(rows, "bonusPct"),
+      durationMs: maxOf(rows, "durationMs"),
+    },
+  ];
+}
+
+/** Soulflare rows add their blast per element; shortest cooldown, widest radius. */
+function mergeSoulflare(all: readonly GearMechanic[]): GearMechanic[] {
+  const rows = byKind(all, "soulflare");
+  const types = new Set(rows.map((m) => m.damageType));
+  return [...types].map((damageType: DamageType) => {
+    const group = rows.filter((m) => m.damageType === damageType);
+    return {
+      kind: "soulflare" as const,
+      damageType,
+      damagePctMaxHp: sumOf(group, "damagePctMaxHp"),
+      radiusWu: maxOf(group, "radiusWu"),
+      cooldownMs: minOf(group, "cooldownMs"),
+    };
+  });
+}
+
+/** Arc-aura rows add damage per element; fastest pulse, widest reach. */
+function mergeArcAura(all: readonly GearMechanic[]): GearMechanic[] {
+  const rows = byKind(all, "arcAura");
+  const types = new Set(rows.map((m) => m.damageType));
+  return [...types].map((damageType: DamageType) => {
+    const group = rows.filter((m) => m.damageType === damageType);
+    return {
+      kind: "arcAura" as const,
+      damageType,
+      damage: sumOf(group, "damage"),
+      intervalMs: minOf(group, "intervalMs"),
+      radiusWu: maxOf(group, "radiusWu"),
+    };
+  });
+}
 
 /**
  * Fold the mechanics of every equipped item into one list. Instant effects add
@@ -217,6 +326,15 @@ export function mergeMechanics(all: readonly GearMechanic[]): GearMechanic[] {
     }
   }
 
+  // Reaction / trigger mechanics are one merged row per element.
+  out.push(
+    ...mergeThermalShock(all),
+    ...mergeStormchain(all),
+    ...mergeRiposte(all),
+    ...mergeSoulflare(all),
+    ...mergeArcAura(all),
+  );
+
   return out;
 }
 
@@ -253,6 +371,32 @@ export class GearMechanicsRuntime {
   private aegisRechargeAt = NEVER;
   private nearWall = false;
   private attackSpeedBonusPct = 0;
+  /** Scene surface for the reaction / trigger mechanics (null in tests). */
+  private host: GearEffectHost | null = null;
+  /** Weapon hits counted toward the next stormchain arc. */
+  private weaponHitCount = 0;
+  /** Banked riposte charges and when the window they opened closes. */
+  private riposteCharges = 0;
+  private riposteEndsAt = 0;
+  /** Next arc-aura pulse. */
+  private auraNextAt = 0;
+  /** When the next soulflare detonation is allowed. */
+  private soulflareReadyAt = 0;
+  /** Per-enemy cooldown of a thermal-shock reaction. */
+  private thermalReadyAt = new Map<string, number>();
+  /** Extra damage a fire reaction's window holds, and when that window ends. */
+  private thermalBuffPct = 0;
+  private thermalBuffEndsAt = 0;
+
+  /** Give the reaction mechanics a scene to read and act on (survives configure). */
+  setEffectHost(host: GearEffectHost | null): void {
+    this.host = host;
+  }
+
+  /** The scene surface the reaction mechanics use, if one is installed. */
+  get effectHost(): GearEffectHost | null {
+    return this.host;
+  }
 
   /**
    * Replace the equipped mechanics and reset every timer (run start).
@@ -311,6 +455,14 @@ export class GearMechanicsRuntime {
     this.aegisRechargeAt = NEVER;
     this.nearWall = false;
     this.attackSpeedBonusPct = 0;
+    this.weaponHitCount = 0;
+    this.riposteCharges = 0;
+    this.riposteEndsAt = 0;
+    this.auraNextAt = 0;
+    this.soulflareReadyAt = 0;
+    this.thermalReadyAt.clear();
+    this.thermalBuffPct = 0;
+    this.thermalBuffEndsAt = 0;
   }
 
   private find<K extends GearMechanic["kind"]>(
@@ -336,6 +488,7 @@ export class GearMechanicsRuntime {
     this.now = now;
     this.buffs.expire(now);
     this.refreshAegis(now);
+    this.pulseArcAura(now);
     return this.updateBonus();
   }
 
@@ -352,6 +505,73 @@ export class GearMechanicsRuntime {
       if (this.buffs.add(id, now)) added = true;
     }
     return added ? this.updateBonus() : false;
+  }
+
+  /**
+   * Count this weapon hit toward the stormchain meter. Returns the arc to
+   * resolve when the meter fills, then starts counting again from zero.
+   */
+  consumeStormchain(now: number): {
+    damage: number;
+    jumps: number;
+    rangeWu: number;
+    damageType: DamageType;
+  } | null {
+    const chain = this.find("stormchain");
+    if (!chain) return null;
+    this.now = now;
+    this.weaponHitCount += 1;
+    if (this.weaponHitCount < chain.everyHits) return null;
+    this.weaponHitCount = 0;
+    return {
+      damage: chain.damage,
+      jumps: chain.jumps,
+      rangeWu: chain.rangeWu,
+      damageType: chain.damageType,
+    };
+  }
+
+  /**
+   * Consume the kill-detonation window if it is ready, returning the blast the
+   * caller should land at the victim's position. One kill per cooldown.
+   */
+  consumeSoulflare(now: number): {
+    damagePctMaxHp: number;
+    radiusWu: number;
+    damageType: DamageType;
+  } | null {
+    const flare = this.find("soulflare");
+    if (!flare || now < this.soulflareReadyAt) return null;
+    this.soulflareReadyAt = now + flare.cooldownMs;
+    return {
+      damagePctMaxHp: flare.damagePctMaxHp,
+      radiusWu: flare.radiusWu,
+      damageType: flare.damageType,
+    };
+  }
+
+  /** Damage every enemy around the player when the aura's interval elapses. */
+  private pulseArcAura(now: number): void {
+    const aura = this.find("arcAura");
+    if (!aura || !this.host) return;
+    if (this.auraNextAt === 0) {
+      this.auraNextAt = now + aura.intervalMs;
+      return;
+    }
+    if (now < this.auraNextAt) return;
+    this.auraNextAt = now + aura.intervalMs;
+    const pos = this.host.playerPosition();
+    if (!pos) return;
+    const ids = this.host.enemiesNear(
+      pos.x,
+      pos.y,
+      aura.radiusWu,
+      Number.POSITIVE_INFINITY,
+    );
+    for (const id of ids)
+      this.host.damageEnemy(id, aura.damage, aura.damageType);
+    // Feedback is unconditional: an idle pulse still shows its reach.
+    this.host.showAuraPulse(pos.x, pos.y, aura.radiusWu, aura.damageType);
   }
 
   /**
@@ -400,6 +620,7 @@ export class GearMechanicsRuntime {
    * apply — it fires even when the hit is blocked.
    */
   playerHit(now: number): PlayerHitOutcome {
+    this.now = now;
     const aegis = this.find("aegis");
     this.refreshAegis(now);
     let blocked = false;
@@ -410,6 +631,12 @@ export class GearMechanicsRuntime {
       if (this.aegisRechargeAt === NEVER) {
         this.aegisRechargeAt = now + aegis.cooldownMs;
       }
+    }
+    // Riposte banks a counter-attack window on a hit taken (blocked counts).
+    const riposte = this.find("riposte");
+    if (riposte) {
+      this.riposteCharges = Math.min(riposte.charges, this.riposteCharges + 1);
+      this.riposteEndsAt = now + riposte.durationMs;
     }
     return { blocked, thorns: this.find("thorns")?.flat ?? 0 };
   }
@@ -473,6 +700,7 @@ export class GearMechanicsRuntime {
         mult *= 1 + m.damagePct / 100;
       }
     }
+    mult *= this.reactionMult(target, hit);
     const bond = this.find("wallbond");
     if (this.nearWall && bond) mult *= 1 + bond.damagePct / 100;
     const execute = this.find("execute");
@@ -482,6 +710,49 @@ export class GearMechanicsRuntime {
       target.hp / target.maxHp <= execute.belowPct / 100
     ) {
       mult *= 1 + execute.bonusPct / 100;
+    }
+    return mult;
+  }
+
+  /**
+   * The two hit-time reactions: thermal shock (a hit into the opposite element
+   * state) and riposte (a weapon hit spending a banked counter). Both only
+   * ever touch a hit the player dealt to an enemy. A thermal-shock row with a
+   * `buffMs` window holds its `bonusPct` on every hit for that long instead of
+   * boosting only the reacting hit: for fire that hit is usually a small DoT
+   * tick, so the number would otherwise go almost nowhere.
+   */
+  private reactionMult(target: Damageable, hit: DamageHit): number {
+    let mult =
+      this.now < this.thermalBuffEndsAt ? 1 + this.thermalBuffPct / 100 : 1;
+    const host = this.host;
+    for (const m of byKind(this.mechanics, "thermalShock")) {
+      if (!host || hit.cause === "thorns") continue;
+      if (hit.type !== m.damageType) continue;
+      if ((this.thermalReadyAt.get(target.id) ?? 0) > this.now) continue;
+      const reacts =
+        m.damageType === "fire"
+          ? host.isChilled(target.id)
+          : host.isBurning(target.id);
+      if (!reacts) continue;
+      host.applyStun(target.id, m.stunMs);
+      this.thermalReadyAt.set(target.id, this.now + m.cooldownMs);
+      if (m.buffMs === undefined) {
+        mult *= 1 + m.bonusPct / 100;
+      } else {
+        this.thermalBuffPct = m.bonusPct;
+        this.thermalBuffEndsAt = this.now + m.buffMs;
+      }
+    }
+    const riposte = this.find("riposte");
+    if (
+      riposte &&
+      hit.cause === "weapon" &&
+      this.riposteCharges > 0 &&
+      this.now <= this.riposteEndsAt
+    ) {
+      this.riposteCharges -= 1;
+      mult *= 1 + riposte.bonusPct / 100;
     }
     return mult;
   }

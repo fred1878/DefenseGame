@@ -123,6 +123,26 @@ export class EnemySpellStatusMap {
     return s !== undefined && s.slowRemainingMs > 0 && s.slowPct > 0;
   }
 
+  /** Chilled: slowed or rooted (the frost-side state thermal shock reads). */
+  isChilled(enemyId: string): boolean {
+    const s = this.byEnemyId.get(enemyId);
+    return (
+      s !== undefined &&
+      (s.rootRemainingMs > 0 || (s.slowRemainingMs > 0 && s.slowPct > 0))
+    );
+  }
+
+  /** Burning: a live fire damage-over-time tick (the fire-side reaction state). */
+  isBurning(enemyId: string): boolean {
+    const s = this.byEnemyId.get(enemyId);
+    return (
+      s !== undefined &&
+      s.dotRemainingMs > 0 &&
+      s.dotDps > 0 &&
+      s.dotDamageType === "fire"
+    );
+  }
+
   moveSpeedMultiplier(enemyId: string): number {
     const s = this.byEnemyId.get(enemyId);
     if (!s || s.slowRemainingMs <= 0) return 1;

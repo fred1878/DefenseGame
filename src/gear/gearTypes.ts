@@ -469,10 +469,117 @@ export type GearMechanic =
    * their `damagePct`; different conditions stay separate rows so each is
    * tested on its own (no "any two of them" pooling).
    */
-  | { kind: "conditionDamage"; condition: AffixCondition; damagePct: number };
+  | { kind: "conditionDamage"; condition: AffixCondition; damagePct: number }
+  /**
+   * Elemental reaction: a `damageType` hit on a target holding the opposite
+   * state (fire into chilled / frozen, frost into burning) deals `bonusPct`
+   * extra damage and stuns for `stunMs`, at most once per `cooldownMs` on the
+   * same enemy. The reaction is a composition of two existing elements, so
+   * the built-in spells and on-hit procs already set both states up. With
+   * `buffMs`, the reaction does not boost the hit that triggered it: it opens
+   * a window of `bonusPct` extra damage on every hit the player lands for
+   * `buffMs` (a fire reaction usually fires on a tiny DoT tick, so a buff is
+   * what makes its number felt).
+   */
+  | {
+      kind: "thermalShock";
+      damageType: ThermalShockElement;
+      bonusPct: number;
+      stunMs: number;
+      cooldownMs: number;
+      buffMs?: number;
+    }
+  /**
+   * Every `everyHits` weapon hits, arc `damage` of `damageType` to up to
+   * `jumps` enemies within `rangeWu` of the player. The first multi-target
+   * trigger gear owns; swings and shots both count toward the meter.
+   */
+  | {
+      kind: "stormchain";
+      everyHits: number;
+      damage: number;
+      jumps: number;
+      rangeWu: number;
+      damageType: DamageType;
+    }
+  /**
+   * Hit-taken trigger: taking a hit banks one charge (up to `charges`) for
+   * `durationMs`; the next weapon hit spends a charge for `bonusPct` extra
+   * damage. Turns defence into a counter-attack window.
+   */
+  | { kind: "riposte"; charges: number; bonusPct: number; durationMs: number }
+  /**
+   * Kill detonation: an enemy the player kills explodes for `damagePctMaxHp`
+   * of its own max HP, hitting enemies within `radiusWu`, at most once per
+   * `cooldownMs`. Kill-triggered area damage, not a stat.
+   */
+  | {
+      kind: "soulflare";
+      damagePctMaxHp: number;
+      radiusWu: number;
+      damageType: DamageType;
+      cooldownMs: number;
+    }
+  /**
+   * Timed aura: every `intervalMs` while equipped, damage every enemy within
+   * `radiusWu` of the player for `damage`. Passive area pressure that runs
+   * without a swing, a shot or a cast.
+   */
+  | {
+      kind: "arcAura";
+      intervalMs: number;
+      damage: number;
+      radiusWu: number;
+      damageType: DamageType;
+    };
+
+/** The two elements thermal shock pairs (fire into frost and frost into fire). */
+export type ThermalShockElement = "fire" | "frost";
 
 /** Which attack a stack behaviour counts: a melee swing or a ranged shot. */
 export type WeaponKind = "melee" | "ranged";
+
+/**
+ * The scene-side surface the reaction mechanics read and act on. Gear code
+ * never imports the scene: it asks this host for positions, nearby enemies,
+ * enemy states and a damage sink, and the defence scene supplies them.
+ */
+export type GearEffectHost = {
+  /** World position of the player, or null when there is no player. */
+  playerPosition(): { x: number; y: number } | null;
+  /** Living enemies within `radiusWu` of a point, nearest first. */
+  enemiesNear(
+    x: number,
+    y: number,
+    radiusWu: number,
+    limit: number,
+    excludeId?: string,
+  ): string[];
+  /** Land one player-proc hit on an enemy by id. */
+  damageEnemy(id: string, amount: number, damageType: DamageType): void;
+  /** The enemy is slowed or rooted (the chilled state thermal shock reads). */
+  isChilled(id: string): boolean;
+  /** The enemy is burning (a live fire damage-over-time tick). */
+  isBurning(id: string): boolean;
+  /** Stun an enemy for `ms` (thermal shock's payoff). */
+  applyStun(id: string, ms: number): void;
+  /** Draw a stormchain arc from the player through the enemies it hit. */
+  showArc(from: { x: number; y: number }, enemyIds: readonly string[]): void;
+  /** Draw one arc-aura pulse at the radius it damaged. */
+  showAuraPulse(
+    x: number,
+    y: number,
+    radiusWu: number,
+    damageType: DamageType,
+  ): void;
+  /** Draw a soulflare detonation at the victim, sized to its radius. */
+  showDetonation(
+    x: number,
+    y: number,
+    radiusWu: number,
+    damageType: DamageType,
+  ): void;
+};
 
 /** A tap-to-use ability granted while the item is equipped. */
 export type ActiveAbilityDef = {

@@ -1,5 +1,6 @@
 import {
   applyDamage,
+  playerProcHit,
   playerReflectHit,
   structureHit,
 } from "../combat/rules/DamageSystem";
@@ -20,14 +21,20 @@ import {
 import type { EnemyDef } from "../core/data/DataStore";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
+import { showChainLightningFx } from "../combat/fx/ChainLightningFx";
+import {
+  showGearAuraPulseFx,
+  showGearDetonationFx,
+} from "../combat/fx/GearReactionFx";
 import {
   gearActiveCooldownRemaining,
   gearBombDamageMult,
-  gearFlushThorns,
+  gearFlushDeferredHits,
   gearNoteWeaponHit,
   gearResetActiveCooldown,
   gearSpellDamageMult,
   gearUseActiveAbility,
+  setGearEffectHost,
   setGearEnemyLookup,
   setGearPlayerLookup,
   takeLifestealHeal,
@@ -130,6 +137,7 @@ import {
 } from "./defense/DefenseWorldBootstrap";
 import type { DamageNumberFx } from "./defense/DamageNumberFx";
 import { syncDefenseEnemyNameplates } from "./defense/DefenseEnemyTick";
+import { spawnEnemySpawnFx } from "../combat/fx/ImpactDebrisFx";
 import { DefenseSpellDirector } from "./defense/DefenseSpellDirector";
 import { DefensePlayerCombat } from "./defense/DefensePlayerCombat";
 import {
@@ -246,6 +254,7 @@ export class DefenseScene extends Phaser.Scene {
     clearInputModalities(this);
     setGearEnemyLookup(null);
     setGearPlayerLookup(null);
+    setGearEffectHost(null);
     // The ally sinks are module singletons: drop them with the run they point at.
     setPlayerDamagedEnemySink(null);
     clearSpellVampSink();
@@ -558,6 +567,55 @@ export class DefenseScene extends Phaser.Scene {
       (id) => this.run.enemies.find((e) => e.id === id)?.damageable,
     );
     setGearPlayerLookup(() => this.run.player?.damageable);
+    // Reaction mechanics (thermal shock, stormchain, soulflare, arc aura) read
+    // positions, enemy states and a damage sink through this host.
+    setGearEffectHost({
+      playerPosition: () =>
+        this.run.player
+          ? { x: this.run.player.sprite.x, y: this.run.player.sprite.y }
+          : null,
+      enemiesNear: (x, y, radiusWu, limit, excludeId) => {
+        const radius = this.wu(radiusWu);
+        return this.run.enemies
+          .filter((e) => e.damageable.alive && e.id !== excludeId)
+          .map((e) => ({
+            id: e.id,
+            distance: Math.hypot(e.sprite.x - x, e.sprite.y - y),
+          }))
+          .filter((e) => e.distance <= radius)
+          .sort((a, b) => a.distance - b.distance)
+          .slice(0, limit)
+          .map((e) => e.id);
+      },
+      damageEnemy: (id, amount, damageType) => {
+        const enemy = this.run.enemies.find((e) => e.id === id);
+        if (!enemy?.damageable.alive) return;
+        applyDamage(
+          enemy.damageable,
+          playerProcHit(amount, damageType, "instant", { sourceId: "gear" }),
+        );
+      },
+      isChilled: (id) => this.run.enemySpellStatus.isChilled(id),
+      isBurning: (id) => this.run.enemySpellStatus.isBurning(id),
+      applyStun: (id, ms) => this.run.enemySpellStatus.applyStun(id, ms),
+      showArc: (from, ids) => {
+        const hops = ids
+          .map((id) => this.run.enemies.find((e) => e.id === id))
+          .filter((e) => e !== undefined)
+          .map((e) => ({ x: e.sprite.x, y: e.sprite.y }));
+        showChainLightningFx(this, from, hops, (go) =>
+          this.registerWorldDraw(go),
+        );
+      },
+      showAuraPulse: (x, y, radiusWu, damageType) =>
+        showGearAuraPulseFx(this, x, y, this.wu(radiusWu), damageType, (go) =>
+          this.registerWorldDraw(go),
+        ),
+      showDetonation: (x, y, radiusWu, damageType) =>
+        showGearDetonationFx(this, x, y, this.wu(radiusWu), damageType, (go) =>
+          this.registerWorldDraw(go),
+        ),
+    });
     this.reviveBtn = hud.reviveBtn;
     // Bone Choir: raise the night's roster from the gear and talent state the
     // run already applied, and wire the two combat sinks the tree's identity
@@ -755,7 +813,7 @@ export class DefenseScene extends Phaser.Scene {
     // Thorns is queued by the hit resolver because that resolver runs inside the
     // enemy loop; land it now that the loop is done, so any kill it causes is
     // pruned below instead of freeing a pooled shell mid-iteration.
-    gearFlushThorns();
+    gearFlushDeferredHits();
 
     syncDefenseEnemyNameplates(this.run.enemies, this.registry);
     this.damageNumbers.update();
@@ -1278,6 +1336,8 @@ export class DefenseScene extends Phaser.Scene {
     hpOverride?: number,
   ): void {
     this.waveProgress.spawned += 1;
+    // Dust where the enemy steps on, so a spawn is visible before the sprite is.
+    spawnEnemySpawnFx(this, x, y, (go) => this.registerWorldDraw(go));
     spawnDefenseEnemyAt(this.enemySpawnerHost(), x, y, def, defId, hpOverride);
   }
 
