@@ -266,9 +266,9 @@ they are the regression signal rather than the milliseconds.
 | 1 | bag | Gear header | 4.5 ms | 477 | 199 | 0 |
 | 2 | trader | Market Stall | 4.1 ms | 385 | 199 | 0 |
 | 3 | blacksmith | Moon Brazier | 3.8 ms | 386 | 202 | 0 |
-| 4 | wave planner | Plague Clinic | 2.3 ms | 164 | 95 | 0 |
+| 4 | wave planner | Plague Clinic | 1.25 ms | 164 | 47 | 0 |
 | 5 | talents | Talent header | 1.9 ms | 122 | 66 | 18 |
-| 6 | endless | Haunted Well | 1.0 ms | 93 | 47 | 0 |
+| 6 | endless | Haunted Well | 1.05 ms | 109 | 47 | 0 |
 
 Compare or re-record against the committed baseline
 (`scripts/data/menu-build-baseline.json`):
@@ -280,7 +280,18 @@ MENU_BENCH_BASELINE=scripts/data/menu-build-baseline.json MENU_BENCH_GATE=1 npm 
 ```
 
 The first prints Δ columns, the second rewrites the baseline, the third fails on
-more than 10 % growth in any counter.
+more than 10 % growth in any counter. The table loads the painted stepper art
+(`uipart_tr-step-less` / `-more`) the shipped build ships, because a menu without
+it builds vector + glyph-text fallbacks instead.
+
+**Measured change (1 Dec 2026).** Wave Planner built the −/+ glyph `Text`
+fallbacks on every open even when the painted stepper art was present, then
+just hid them: six texts per roster row. It now builds them only when the art is
+missing, so on the same fixture it went from **95 to 47 texts** (−50 %, level
+with Endless) and 212 → 164 objects, median build 1.43 → 1.25 ms, with the
+rendered menu unchanged (nothing that was hidden before is drawn now). Endless's
+object count moved 93 → 109 in the same run because the art fixture is now
+loaded rather than because its code changed.
 
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most

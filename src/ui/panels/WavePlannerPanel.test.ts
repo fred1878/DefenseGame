@@ -283,7 +283,8 @@ describe("WavePlannerPanel accordion", () => {
     const r = row("grunt");
     expect(r.minusArt.count).not.toBeNull();
     expect(r.minus.count.last("setVisible")).toEqual([false]);
-    expect(r.minusGlyph.count.last("setVisible")).toEqual([false]);
+    // No glyph fallback text is built at all once the art is there.
+    expect(r.minusGlyph.count).toBeNull();
     r.plusArt.count!.emit("pointerup", {
       ...fakePointer(0, 0, 1),
       event: fakeEventData(),

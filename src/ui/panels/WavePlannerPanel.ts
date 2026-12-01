@@ -166,8 +166,8 @@ export class WavePlannerPanel extends RosterPanelBase {
         row.plus[key].setAlpha(alpha);
         row.minusArt[key]?.setAlpha(alpha);
         row.plusArt[key]?.setAlpha(alpha);
-        row.minusGlyph[key].setAlpha(alpha);
-        row.plusGlyph[key].setAlpha(alpha);
+        row.minusGlyph[key]?.setAlpha(alpha);
+        row.plusGlyph[key]?.setAlpha(alpha);
         row.values[key].setAlpha(alpha);
       }
     }

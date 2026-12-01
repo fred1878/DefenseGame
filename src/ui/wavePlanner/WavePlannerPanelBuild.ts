@@ -42,8 +42,8 @@ export type PlannerRow = RosterGroupRow & {
   plus: Record<NumField, ReturnType<typeof createUiRoundedRect>>;
   minusArt: Record<NumField, Phaser.GameObjects.Image | null>;
   plusArt: Record<NumField, Phaser.GameObjects.Image | null>;
-  minusGlyph: Record<NumField, Phaser.GameObjects.Text>;
-  plusGlyph: Record<NumField, Phaser.GameObjects.Text>;
+  minusGlyph: Record<NumField, Phaser.GameObjects.Text | null>;
+  plusGlyph: Record<NumField, Phaser.GameObjects.Text | null>;
   values: Record<NumField, Phaser.GameObjects.Text>;
 };
 
@@ -106,8 +106,8 @@ type StepperField = {
   plus: ReturnType<typeof createUiRoundedRect>;
   minusArt: Phaser.GameObjects.Image | null;
   plusArt: Phaser.GameObjects.Image | null;
-  minusGlyph: Phaser.GameObjects.Text;
-  plusGlyph: Phaser.GameObjects.Text;
+  minusGlyph: Phaser.GameObjects.Text | null;
+  plusGlyph: Phaser.GameObjects.Text | null;
   value: Phaser.GameObjects.Text;
 };
 
@@ -146,15 +146,14 @@ function buildStepperField(
     .setPosition(plusX, btnY)
     .setInteractive(hit, Phaser.Geom.Rectangle.Contains);
   // Painted stepper art (it carries its own glyph); the vector buttons and glyph
-  // text stay as the fallback until the part has loaded.
+  // text are only built as the fallback when the art is missing, so a menu open
+  // does not create six hidden texts per row it will never draw.
   const minusArt = addRosterStepperArt(scene, minusX, btnY, "less", btnW, btnH);
   const plusArt = addRosterStepperArt(scene, plusX, btnY, "more", btnW, btnH);
-  const minusGlyph = stepperGlyph(scene, minusX, btnY, "−");
-  const plusGlyph = stepperGlyph(scene, plusX, btnY, "+");
+  const minusGlyph = minusArt ? null : stepperGlyph(scene, minusX, btnY, "−");
+  const plusGlyph = plusArt ? null : stepperGlyph(scene, plusX, btnY, "+");
   if (minusArt) minus.setVisible(false);
   if (plusArt) plus.setVisible(false);
-  minusGlyph.setVisible(!minusArt);
-  plusGlyph.setVisible(!plusArt);
   const onMinus = (pointer: Phaser.Input.Pointer) => {
     pointer.event.stopPropagation();
     o.onBump(-1);

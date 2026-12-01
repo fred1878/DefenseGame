@@ -103,12 +103,15 @@ function shopMenu(id: "trader" | "blacksmith"): MenuSpec {
   };
 }
 
+/** Painted stepper art the shipped build has; without it a panel builds glyph-text fallbacks. */
+const STEPPER_ART = ["uipart_tr-step-less", "uipart_tr-step-more"];
+
 function endlessMenu(): MenuSpec {
   return {
     menu: "endless",
     from: "Haunted Well",
     build: () => {
-      const scene = fakeScene();
+      const scene = fakeScene({ textures: STEPPER_ART });
       const panel = new EndlessModePanel(
         asScene(scene),
         rosterStore(ROSTER),
@@ -125,7 +128,7 @@ function wavePlannerMenu(): MenuSpec {
     menu: "wavePlanner",
     from: "Plague Clinic",
     build: () => {
-      const scene = fakeScene();
+      const scene = fakeScene({ textures: STEPPER_ART });
       const panel = new WavePlannerPanel(
         asScene(scene),
         rosterStore(ROSTER),
