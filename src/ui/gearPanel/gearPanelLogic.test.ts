@@ -155,7 +155,16 @@ describe("gearPanelLogic reducer", () => {
       selectedUid: null,
     });
     expect(run({ type: "view", view: "consumables" }).view).toBe("consumables");
-    expect(run({ type: "tab", tab: "shop" }).tab).toBe("shop");
+    // A chip belongs to the tab it was tapped on: switching tabs resets it.
+    expect(run({ type: "tab", tab: "shop" })).toMatchObject({
+      tab: "shop",
+      filter: "all",
+    });
+    expect(run({ type: "filter", filter: "armour" }).filter).toBe("armour");
+    expect(run({ type: "tab", tab: "bag" })).toMatchObject({
+      tab: "bag",
+      filter: "all",
+    });
     expect(clampPage(ctx, save, { ...state, page: 9 }).page).toBe(0);
   });
 

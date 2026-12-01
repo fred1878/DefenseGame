@@ -97,6 +97,17 @@ export function affixRollRange(
     : undefined;
 }
 
+/**
+ * Value a tier range is graded against: the raw draw, never the stored value.
+ * The stored value carries the trait multiplier (`affixValueMul`) on top of
+ * `roundAffixRoll`, so it can sit above the tier's own maximum and would grade
+ * a roll better than the draw it came from. Items rolled before the record
+ * existed have no raw draw and fall back to the stored value.
+ */
+function drawnValue(rolled: RolledAffix): number {
+  return rolled.roll?.raw ?? rolled.value;
+}
+
 /** Band colour of one rolled affix value. */
 export function affixValueColor(
   catalog: GearCatalog,
@@ -104,7 +115,9 @@ export function affixValueColor(
   rolled: RolledAffix,
 ): string | undefined {
   const range = affixRollRange(catalog, itemLevel, rolled);
-  return range ? affixRollColor(rolled.value, range.min, range.max) : undefined;
+  return range
+    ? affixRollColor(drawnValue(rolled), range.min, range.max)
+    : undefined;
 }
 
 /** Rolled affixes of `item` in the perfect top 5% (the glow). */
@@ -112,7 +125,7 @@ function perfectAffixCount(catalog: GearCatalog, item: ItemInstance): number {
   let count = 0;
   for (const rolled of item.affixes) {
     const range = affixRollRange(catalog, item.itemLevel, rolled);
-    if (range && isPerfectAffixRoll(rolled.value, range.min, range.max)) {
+    if (range && isPerfectAffixRoll(drawnValue(rolled), range.min, range.max)) {
       count += 1;
     }
   }

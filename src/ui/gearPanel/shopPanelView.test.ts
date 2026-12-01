@@ -65,7 +65,8 @@ describe("shopPanelView", () => {
     expect(shopHeader(shopPanelCtx("blacksmith"), s, buy()).subtitle).toMatch(
       /^Night 4 · Level 0\/0$/,
     );
-    // The Sell badge counts what the active filter chip shows.
+    // On the Sell tab the Sell badge counts the filtered list, like the cards
+    // and the "Sell all" total beside it.
     const bag = panelSave(4, 321, [
       owned(1, "iron_sword"),
       owned(2, "leather_cap"),
@@ -77,6 +78,24 @@ describe("shopPanelView", () => {
     expect(
       shopHeader(smith, bag, sell({ filter: "jewellery" })).sellCount,
     ).toBe("0 in bag");
+    // A Buy chip filters the stock, not the bag: switching to Sell opens on
+    // All, so the Sell badge still counts the whole bag.
+    expect(shopHeader(smith, bag, buy({ filter: "armour" })).sellCount).toBe(
+      "2 in bag",
+    );
+    // Each badge counts its own tab while it is open, and the whole list of
+    // the other tab, which reopens unfiltered.
+    const stock = panelSave(4, 321);
+    const armourStock = shopHeader(smith, stock, buy({ filter: "armour" }));
+    expect(armourStock.buyCount).toBe(
+      String(shopCards(smith, stock, buy({ filter: "armour" })).length),
+    );
+    expect(Number(armourStock.buyCount)).toBeLessThan(
+      Number(shopHeader(smith, stock, buy()).buyCount),
+    );
+    expect(shopHeader(smith, stock, sell({ filter: "armour" })).buyCount).toBe(
+      shopHeader(smith, stock, buy()).buyCount,
+    );
   });
 
   it("shows chips only for categories in stock", () => {

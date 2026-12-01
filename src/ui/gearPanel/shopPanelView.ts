@@ -133,14 +133,20 @@ export function shopHeader(
   const parts = [`Night ${save.night}`];
   if (info) parts.push(`Level ${info.level}/${info.maxLevel}`);
   if (shop.id === "trader") parts.push("New stock every night");
+  // A chip filters the tab it was tapped on, and switching tabs starts the new
+  // one on All. So each badge counts its own tab's current list, and the whole
+  // list of the other tab, which reopens unfiltered.
+  const filterOn = (tab: "shop" | "bag"): GearFilter =>
+    state.tab === tab ? state.filter : "all";
   return {
     title: shopTitle(shop.ctx, shop.id),
     subtitle: parts.join(" · "),
     gold: `${save.gold}g`,
-    buyCount: String(shopEntries(ctx, save).length),
-    // The Sell badge follows the active filter chip, like the list and the
-    // "Sell all" total beside it.
-    sellCount: `${filteredBagEntries(ctx, save, state.filter).length} in bag`,
+    buyCount: String(
+      shopEntries(ctx, save).filter((e) => entryMatches(e, filterOn("shop")))
+        .length,
+    ),
+    sellCount: `${filteredBagEntries(ctx, save, filterOn("bag")).length} in bag`,
   };
 }
 

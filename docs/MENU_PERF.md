@@ -729,6 +729,35 @@ per pass (the list is clipped by a Phaser 4 mask filter, and the whole scene is
 rendered each frame) — and measure that at DPR 1 or on a real GPU, where the
 upload/build numbers are the honest signal.
 
+**The hidden shop-card `i` badges (1 Dec 2026).** Every shop open built an
+"expanded info" frame and `i` glyph for all 12 stock cards and the coming-soon
+row, then hid them whenever the card showed nothing or a consumable: 24 objects
+and 12 texts on the sold-out trader, 22 / 11 on the blacksmith. Both are now
+built by the first card view that has `info` to show, and re-inserted at the
+card's own z position (`Container.moveTo` after its `meta` text) so the detail
+card that grows up over the grid still draws above them. That ordering trap
+also existed in the tile badges from the earlier glyph cut — created lazily
+during `refresh`, they landed above the detail card — and is fixed the same
+way. Same fixture (`perf:menus:headless`, `perf:menus:check`):
+
+| menu | objects | texts |
+|---|---|---|
+| trader | 221 → **197** | 80 → **68** |
+| blacksmith | 248 → **226** | 94 → **83** |
+| bag | 257 | 51 |
+
+With the earlier tile/detail-card cut the audit-era rows have come down from
+bag 389/118, trader 297/118 and blacksmith 298/121 to 257/51, 197/68 and
+226/83; `objectsPerReopen` stays 0. The rendered menu is unchanged: a structural
+probe compared every visible object of six shop/bag states (trader, blacksmith,
+blacksmith selected, its info overlay open, bag, bag selected) in render order —
+geometry, alpha, size, origin, texture, text and graphics draw ops — against the
+build before any of these glyph cuts, and all six matched. Covered by
+`gearPanelChrome.test.ts` (the badge is built only for an item with info, never
+on a card without an info handler, and stays below objects created after the
+card) and a tile case in `dgPanelKit.test.ts`; both ordering assertions fail if
+the re-insertion is removed.
+
 **What it does not see.** It times JS panel construction only: `fakeScene`
 creates no canvases, so Phaser `Text` shaping, texture upload and render — most
 of the tap→frame time above — are absent. Its text counts therefore run far

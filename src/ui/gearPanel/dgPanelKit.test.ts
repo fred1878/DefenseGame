@@ -176,6 +176,18 @@ describe("DgKit controls", () => {
     expect(tile.badge!.visible).toBe(false);
   });
 
+  it("keeps lazily built badges under the objects created after the tile", () => {
+    const { kit, scene } = makeKit();
+    const tile = kit.tile(40, 300, 64, null, { onInfo: () => undefined });
+    // Stands in for the panel chrome (the detail card) built after the grid.
+    const marker = kit.box(0, 0, 1, 1, { fill: "#000000" });
+    tile.show({ icon: "sword", color: "#ff8800", badge: "3" }, { info: true });
+    const info = scene.made("text").find((t) => t.args[2] === "i")!;
+    const end = kit.root.getIndex(marker.g);
+    expect(kit.root.getIndex(tile.badge!)).toBeLessThan(end);
+    expect(kit.root.getIndex(info)).toBeLessThan(end);
+  });
+
   it("falls back to vector art when the panel textures are missing", () => {
     const onClose = vi.fn();
     const { kit } = makeKit(false);

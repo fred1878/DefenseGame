@@ -5,6 +5,7 @@ const state = vi.hoisted(() => ({
   taps: {} as Record<string, () => void>,
   dims: {} as Record<string, boolean | undefined>,
   toggle: vi.fn(),
+  fontReady: [] as Array<() => void>,
 }));
 
 vi.mock("../../ui/layout/fullscreen", () => ({
@@ -29,6 +30,17 @@ vi.mock("./townMenuButtons", () => ({
     },
   ),
 }));
+vi.mock("../../ui/layout/uiTextStyle", () => ({
+  uiTextStyle: (_s: unknown, style: Record<string, unknown>) => style,
+  rerenderTextsWhenFontReady: (
+    _font: string,
+    _texts: () => readonly unknown[],
+    onReady?: () => void,
+  ) => {
+    if (onReady) state.fontReady.push(onReady);
+  },
+}));
+
 /** Chainable stub: any method returns the stub; `text` / `width` are tracked. */
 function chain(init: Record<string, unknown> = {}): Record<string, unknown> {
   const target: Record<string, unknown> = { width: 20, x: 0, ...init };
@@ -58,11 +70,15 @@ import {
   createTownHeaderButtons,
   formatTownStatus,
 } from "./TownHeader";
-import { TOWN_NIGHT_COUNTER } from "../../ui/hud/townHudLayout";
+import {
+  TOWN_NIGHT_COUNTER,
+  townNightCounterLeft,
+} from "../../ui/hud/townHudLayout";
+import { uiPartKey } from "../../content/uiParts";
 
 function fakeScene() {
   const texts: Record<string, unknown>[] = [];
-  const circles: unknown[] = [];
+  const images: Record<string, unknown>[] = [];
   const rects: unknown[] = [];
   const scene = {
     registry: { get: () => undefined },
@@ -71,14 +87,13 @@ function fakeScene() {
     scale: {},
     add: {
       nineslice: () => chain(),
-      image: () => chain(),
+      image: (x: number, y: number, key: string) => {
+        const i = chain({ x, y, key });
+        images.push(i);
+        return i;
+      },
       graphics: () => chain(),
       container: () => chain(),
-      circle: (x: number, y: number, radius: number) => {
-        const c = chain({ x, y, radius });
-        circles.push(c);
-        return c;
-      },
       rectangle: () => {
         const r = chain();
         rects.push(r);
@@ -91,7 +106,7 @@ function fakeScene() {
       },
     },
   };
-  return { scene: scene as unknown as Phaser.Scene, texts, circles, rects };
+  return { scene: scene as unknown as Phaser.Scene, texts, images, rects };
 }
 
 const growth = {
@@ -106,26 +121,44 @@ describe("TownHeader", () => {
     state.frames = true;
     state.taps = {};
     state.toggle.mockReset();
+    state.fontReady = [];
   });
 
-  it("draws the night as a round counter centred in the bar", () => {
-    const { scene, texts, circles } = fakeScene();
+  it("puts the NIGHT column left of the moon and re-centres when the font lands", () => {
+    const { scene, texts, images } = fakeScene();
     const hud = createTownHeader(scene);
     const save = { night: 7, gold: 120 } as never;
     hud.update(save, growth);
-    // Two arcs on the box centre: the badge and its inner hairline ring.
-    expect(circles).toHaveLength(2);
-    const [badge, ring] = circles as Record<string, unknown>[];
-    expect(badge?.x).toBe(TOWN_NIGHT_COUNTER.centerX);
-    expect(badge?.y).toBe(TOWN_NIGHT_COUNTER.centerY);
-    expect(badge?.radius).toBe(TOWN_NIGHT_COUNTER.radius);
-    expect(ring?.radius).toBe(TOWN_NIGHT_COUNTER.innerRadius);
+    const label = texts.find((t) => t.text === "NIGHT") as Record<
+      string,
+      unknown
+    >;
     const num = texts.find((t) => t.text === "7") as Record<string, unknown>;
+    const moon = images.find((i) => i.key === uiPartKey("ed-moon"));
+    expect(label).toBeDefined();
     expect(num).toBeDefined();
-    expect(num?.x).toBe(TOWN_NIGHT_COUNTER.centerX);
-    expect(num?.y).toBe(TOWN_NIGHT_COUNTER.centerY);
-    // No icon and no label: the number is the whole counter.
-    expect(texts.some((t) => t.text === "NIGHT")).toBe(false);
+    expect(moon).toBeDefined();
+    const C = TOWN_NIGHT_COUNTER;
+    expect(label.y).toBe(C.labelY);
+    expect(num.y).toBe(C.numY);
+    // Measured left edge; the number centres under it and the moon follows.
+    expect(label.x).toBe(townNightCounterLeft(label.width as number));
+    expect(num.x).toBe((label.x as number) + (label.width as number) / 2);
+    expect(moon?.x).toBe(
+      (label.x as number) +
+        (label.width as number) +
+        C.gap +
+        C.ruleWidth +
+        C.gap,
+    );
+    // A wider label (the pixel face replacing the fallback) re-lays it out.
+    label.width = 74;
+    for (const ready of state.fontReady) ready();
+    expect(label.x).toBe(townNightCounterLeft(74));
+    expect(num.x).toBe((label.x as number) + 37);
+    expect(moon?.x).toBe(
+      (label.x as number) + 74 + C.gap + C.ruleWidth + C.gap,
+    );
     const gold = texts.find((t) => t.text === "120") as Record<string, unknown>;
     hud.update(
       { night: 12, gold: 5 } as never,
