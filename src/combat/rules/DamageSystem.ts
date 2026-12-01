@@ -13,8 +13,12 @@ import {
   talentDamageDealtMult,
   talentDodgePlayerHit,
   talentDoubleCritBonusPct,
+  talentIgnoreEnemyCrit,
   talentIncomingHitDamage,
+  talentMeleeDamageMult,
   talentNegatePlayerHit,
+  talentNineLivesAbsorb,
+  talentNineLivesSave,
   talentPlayerWarding,
   talentRefuseLethal,
   talentWeaponFlatDamage,
@@ -235,7 +239,9 @@ function rollEnemyCrit(
 ): boolean {
   if (target.team !== "player") return false;
   if (!attackerCrit || attackerCrit.critChancePct <= 0) return false;
-  return gameplayRandom() * 100 < attackerCrit.critChancePct;
+  if (gameplayRandom() * 100 >= attackerCrit.critChancePct) return false;
+  // Stubborn turns a landed crit back into a plain hit.
+  return !talentIgnoreEnemyCrit();
 }
 
 /** A landed enemy crit scales the hit by that kit's `critDamagePct`. */
@@ -301,11 +307,20 @@ function guardPlayerHit(
     return true;
   }
   if (talentPlayerWarding()) return true;
+  // Nine Lives: an armed charge ignores the hit outright.
+  if (talentNineLivesAbsorb(dealt)) return true;
   // Snake Eyes: an enemy crit is rolled against the player's own crit chance.
   if (talentNegatePlayerHit(critChancePct, incomingCrit)) return true;
   if (dealt < target.hp) return false;
   const floor = talentRefuseLethal(critChancePct);
-  if (floor === null) return false;
+  if (floor === null) {
+    // Nine Lives: the first lethal hit is survived at 1 HP and arms the rest.
+    if (!talentNineLivesSave()) return false;
+    const applied = Math.max(0, target.hp - 1);
+    target.hp = 1;
+    target.onDamaged?.(applied, hit);
+    return true;
+  }
   const applied = Math.max(0, target.hp - floor);
   target.hp = Math.max(floor, target.hp - applied);
   target.onDamaged?.(applied, hit);
@@ -322,6 +337,22 @@ function talentScaledDamage(target: Damageable, dealt: number): number {
   if (target.team !== "enemy") return dealt;
   const scaled = dealt * talentDamageDealtMult(target.id);
   return dealt > 0 && scaled < 1 ? 1 : scaled;
+}
+
+/** Undying Will: extra melee damage the player deals, never shots or spells. */
+function meleeDamageScaled(
+  target: Damageable,
+  hit: DamageHit,
+  dealt: number,
+): number {
+  if (
+    target.team !== "enemy" ||
+    hit.origin !== "player" ||
+    hit.delivery !== "melee"
+  ) {
+    return dealt;
+  }
+  return dealt * talentMeleeDamageMult();
 }
 
 /** A risen ally's own armour and flat reduction, snapshotted at summon. */
@@ -442,6 +473,7 @@ export function applyDamage(target: Damageable, hit: DamageHit): void {
     dealt += talentWeaponFlatDamage(playerTuning().critChancePct);
   }
   if (!fromAlly) dealt = talentScaledDamage(target, dealt);
+  dealt = meleeDamageScaled(target, hit, dealt);
   dealt = mitigateAllyHit(target, dealt);
   if (dealt <= 0) return;
   if (target.team === "player") {

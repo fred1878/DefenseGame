@@ -92,6 +92,9 @@ export const STRATEGY_IDS = [
   "destruction",
   "wager",
   "survivor",
+  "survivor-gear",
+  "survivor-walls",
+  "survivor-caster",
   "tank",
   "sustain",
   "wall-turtle",
@@ -210,7 +213,12 @@ export const STRATEGY_LABELS: Record<AnyStrategyId, string> = {
     "Balanced, spending talent points in Destruction (fire and blasts)",
   wager: "Balanced, spending talent points in Wager (crits and the coin)",
   survivor:
-    "Balanced, spending talent points in Survivor; gear picks favour effective HP",
+    "Balanced, spending talent points in Survivor; gear and talents scored by the night's defence ratio",
+  "survivor-gear": "Survivor, gear first; scored by the night's defence ratio",
+  "survivor-walls":
+    "Survivor, walls first; scored by the night's defence ratio",
+  "survivor-caster":
+    "Survivor on a frost bar, scored by the night's defence ratio",
   tank: "Balanced, but gear picks favour effective HP (armour, HP)",
   sustain: "Balanced, but gear picks favour lifesteal",
   "wall-turtle": "Walls first, then armour/HP gear",
@@ -299,7 +307,7 @@ type SpendPlan =
   | "reroller"
   | "hybrid";
 
-type Profile = {
+export type Profile = {
   plan: SpendPlan;
   /** Gear focus metric; gear score = power ratio × (metric / metric with no gear). */
   focus?: (p: PlayerPower, pressure: NightPressure) => number;
@@ -419,6 +427,16 @@ export function profileBarSlots(
   return autoCastOrder(fits);
 }
 
+/**
+ * Score for the tank profiles: the night's defence ratio, which counts flat
+ * mitigation (Grit, Hold the Line, Unbowed, Last Stand) as well as effective
+ * HP. Scoring on `ehp` alone left those nodes invisible — flat reduction never
+ * enters `ehp` — so a Survivor node that only adds mitigation scored as a tie
+ * and talent points were spent on whatever came first.
+ */
+export const defenceFocus = (_p: PlayerPower, pressure: NightPressure) =>
+  pressure.defenceRatio;
+
 const BASE_PROFILES: Record<StrategyId, Profile> = {
   "walls-first": { plan: "walls-first", spareToShops: true },
   "gear-first": { plan: "gear-first", spareToShops: true },
@@ -497,12 +515,35 @@ const BASE_PROFILES: Record<StrategyId, Profile> = {
     spareToShops: true,
     talentBranches: ["wager"],
   },
-  // Survivor is armour, HP and flat mitigation: a tank that spends there.
+  // Survivor is armour, HP and flat mitigation: a tank that spends there, and
+  // is scored on the night's defence ratio so every mitigation node counts.
   survivor: {
     plan: "balanced",
-    focus: (p) => p.ehp,
+    focus: defenceFocus,
     spareToShops: true,
     talentBranches: ["survivor"],
+  },
+  // The refit's defence variation: the same tank on three spend plans, so the
+  // sample has nights won by armour, flat mitigation and healing as well as by
+  // damage, and the power-ratio exponents can be identified.
+  "survivor-gear": {
+    plan: "gear-first",
+    focus: defenceFocus,
+    spareToShops: true,
+    talentBranches: ["survivor"],
+  },
+  "survivor-walls": {
+    plan: "walls-first",
+    focus: defenceFocus,
+    spareToShops: true,
+    talentBranches: ["survivor"],
+  },
+  "survivor-caster": {
+    plan: "balanced",
+    focus: defenceFocus,
+    spareToShops: true,
+    talentBranches: ["survivor"],
+    bar: FROST_BAR,
   },
   tank: {
     plan: "balanced",
@@ -758,7 +799,7 @@ const ORDER_PROFILES: Record<OrderSweepId, Profile> = {
   ),
 };
 
-const PROFILES: Record<AnyStrategyId, Profile> = {
+export const PROFILES: Record<AnyStrategyId, Profile> = {
   ...BASE_PROFILES,
   ...SWEEP_PROFILES,
   ...ORDER_PROFILES,

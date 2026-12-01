@@ -10,8 +10,8 @@ import {
   fitTextShrinking,
   setTextColor,
   setTextFontStyle,
+  DgKit,
   type Box,
-  type DgKit,
   type Tap,
 } from "../gearPanel/dgPanelKit";
 import {
@@ -93,7 +93,10 @@ export class ShopPanel {
   private readonly soonLabel: ReturnType<DgKit["section"]>;
   private readonly pager: ReturnType<DgKit["pager"]>;
   private readonly cards: Card[] = [];
+  /** "Coming soon" cards, built the first time locked stock is shown. */
   private readonly locked: Card[] = [];
+  private readonly lockedKit: DgKit;
+  private readonly lockedLayer: Phaser.GameObjects.Container;
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
   private readonly footnote: Phaser.GameObjects.Text;
@@ -183,9 +186,6 @@ export class ShopPanel {
     );
 
     // The cards' `i` button opens the item's expanded info card.
-    const openCardInfo = (view: ShopCardView) => {
-      if (view.info) this.itemInfo.open(view.info);
-    };
     for (let i = 0; i < 12; i++) {
       const x = COLS_X[i % 2]!;
       const y = GRID_TOP + Math.floor(i / 2) * ROW_PITCH;
@@ -202,22 +202,17 @@ export class ShopPanel {
                 : { type: "selectOffer", index: card.key },
             );
           },
-          openCardInfo,
+          this.openCardInfo,
         ),
       );
     }
     this.soonLabel = kit.section(GRID_TOP + 5 * ROW_PITCH + 12);
-    for (let i = 0; i < 2; i++) {
-      this.locked.push(
-        createCard(
-          kit,
-          COLS_X[i]!,
-          GRID_TOP + 5 * ROW_PITCH + 28,
-          null,
-          openCardInfo,
-        ),
-      );
-    }
+    // Locked stock is rare (the trader never has any), so its cards are built
+    // on first use. The layer keeps them under the detail card, which can grow
+    // up over this row.
+    this.lockedLayer = scene.add.container(0, 0);
+    kit.root.add(this.lockedLayer);
+    this.lockedKit = new DgKit(scene, this.lockedLayer);
     // A wide item's card may cover the stock grid to show all of its compare
     // rows; its minimise button gives the grid back.
     this.detail = createDetailBox(
@@ -244,7 +239,27 @@ export class ShopPanel {
     this.refresh();
     kit.whenTitleFontReady(() => {
       if (!this.tornDown) this.refresh();
-    });
+    }, [this.lockedKit]);
+  }
+
+  private readonly openCardInfo = (view: ShopCardView): void => {
+    if (view.info) this.itemInfo.open(view.info);
+  };
+
+  /** Build "Coming soon" cards up to `count` (0 while no stock is locked). */
+  private ensureLockedCards(count: number): void {
+    while (this.locked.length < count) {
+      const i = this.locked.length;
+      this.locked.push(
+        createCard(
+          this.lockedKit,
+          COLS_X[i]!,
+          GRID_TOP + 5 * ROW_PITCH + 28,
+          null,
+          this.openCardInfo,
+        ),
+      );
+    }
   }
 
   private onAction(id: ActionView["id"]): void {
@@ -369,6 +384,7 @@ export class ShopPanel {
     }
 
     const showSoon = locked.length > 0;
+    this.ensureLockedCards(locked.length);
     this.soonLabel.left.setText(showSoon ? sec.soon.left.toUpperCase() : "");
     this.soonLabel.right.setText(showSoon ? sec.soon.right : "");
     this.locked.forEach((card, i) => {

@@ -237,6 +237,97 @@ describe("power", () => {
     ).toBeGreaterThan(nightPressure(plain, night, 100, CC_MODEL).defenceRatio);
   });
 
+  it("prices Survivor's armour, winds, hit buffer and rebuke", () => {
+    const withAbilities = (abilities: TalentAbilities) =>
+      playerPower(
+        data.catalog,
+        createEmptyGear(),
+        DEFAULT_POWER_MODEL,
+        undefined,
+        abilities,
+      );
+    const base = withAbilities(emptyAbilities());
+    const survivor = withAbilities({
+      ...emptyAbilities(),
+      armourStacks: { armourPerRank: 9, maxStacks: 3, ms: 6000 },
+      gritStacks: { perStack: 0.75, maxStacks: 4, holdMs: 6000 },
+      windHeals: [{ hpPct: 10, healPct: 20, ms: 4000 }],
+      healingReceived: { pct: 10 },
+      nineLives: { hits: 8 },
+      thunderousRebuke: {
+        hits: 5,
+        weaponDamagePct: 200,
+        maxHpPct: 15,
+        knockbackWu: 70,
+        radiusWu: 140,
+      },
+    });
+    // Adaptive Armor is live armour: 9 a rank × 3 stacks, half up on average.
+    expect(survivor.armour).toBeCloseTo(base.armour + 13.5, 5);
+    // A wind is max-HP healing, and Iron Stomach multiplies it.
+    expect(survivor.windHp).toBeCloseTo(survivor.maxHp * 0.2 * 1.1, 5);
+    expect(survivor.ehp).toBeGreaterThan(base.ehp * 1.2);
+    expect(survivor.flatDamageReduction).toBeGreaterThan(
+      base.flatDamageReduction,
+    );
+    const plainNight = nightPressure(base, night, 100);
+    const tankNight = nightPressure(survivor, night, 100);
+    expect(tankNight.defenceRatio).toBeGreaterThan(
+      plainNight.defenceRatio * 1.3,
+    );
+    // Rebuke turns hits taken into damage, so a tank night kills faster.
+    expect(tankNight.offenceRatio).toBeGreaterThan(plainNight.offenceRatio);
+    // Shieldwall only turns away damage in a full mail set.
+    const guardOnly = withAbilities({
+      ...emptyAbilities(),
+      mailRangedGuard: { reductionPct: 25 },
+    });
+    expect(nightPressure(guardOnly, night, 100).defenceRatio).toBeCloseTo(
+      nightPressure(withAbilities(emptyAbilities()), night, 100).defenceRatio,
+      6,
+    );
+  });
+
+  it("prices Last Stand's damage and keeps Undying Will out of Rebuke", () => {
+    const withAbilities = (abilities: TalentAbilities) =>
+      playerPower(
+        data.catalog,
+        createEmptyGear(),
+        DEFAULT_POWER_MODEL,
+        undefined,
+        abilities,
+      );
+    const base = withAbilities(emptyAbilities());
+    const cornered = withAbilities({
+      ...emptyAbilities(),
+      cornered: { hpPct: 35, damagePct: 40, flatReduction: 0 },
+    });
+    // 40% at the low-HP share of a fight (20%) is +8% on every damage source.
+    const lowHpMult = 1 + 0.4 * DEFAULT_POWER_MODEL.lowHpShare;
+    expect(cornered.meleeDps).toBeCloseTo(base.meleeDps * lowHpMult, 6);
+    expect(cornered.spellDps).toBeCloseTo(base.spellDps * lowHpMult, 6);
+
+    const rebuke = {
+      hits: 5,
+      weaponDamagePct: 200,
+      maxHpPct: 15,
+      knockbackWu: 70,
+      radiusWu: 140,
+    };
+    const plain = withAbilities({
+      ...emptyAbilities(),
+      thunderousRebuke: rebuke,
+    });
+    const undying = withAbilities({
+      ...emptyAbilities(),
+      thunderousRebuke: rebuke,
+      lowHpMeleeDamage: { maxBonusPct: 30, fromHpPct: 50 },
+    });
+    // Undying Will pays melee swings, not the shockwave's per-hit damage.
+    expect(undying.meleeHitDamage).toBeCloseTo(plain.meleeHitDamage, 6);
+    expect(undying.meleeDps).toBeGreaterThan(plain.meleeDps);
+  });
+
   it("uses the ranged weapon's procs when ranged is stronger", () => {
     const gear = gearWith(
       [

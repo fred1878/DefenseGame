@@ -129,6 +129,26 @@ describe("ShopPanel", () => {
     expect(h.texts().join("\n")).toMatch(/Sold 1 item for \d+g/);
   });
 
+  it("starts each tab on the whole list, not the other tab's chip", () => {
+    const h = open(
+      "blacksmith",
+      panelSave(1, 0, [owned(1, "iron_sword"), owned(2, "leather_cap")]),
+    );
+    // A Buy chip narrows the stock, not the bag: the Sell badge stays whole.
+    h.tap("shop-chip-armour");
+    expect(h.texts().join("\n")).not.toMatch(/Sword/);
+    expect(h.texts()).toContain("2 in bag");
+    // Opening Sell starts on All, so both bag items are listed again.
+    h.tap("shop-tab-sell");
+    expect(h.texts().join("\n")).toMatch(/Iron Sword/);
+    expect(h.texts().join("\n")).toMatch(/Leather Cap/);
+    expect(h.texts()).toContain("2 in bag");
+    // A Sell chip then narrows the badge with the list, as before.
+    h.tap("shop-chip-armour");
+    expect(h.texts().join("\n")).not.toMatch(/Sword/);
+    expect(h.texts()).toContain("1 in bag");
+  });
+
   it("runs the trader with reroll and sold-out stock, without icon textures", () => {
     const s = panelSave(2, 5000);
     s.buildings.trader = 1;

@@ -82,10 +82,10 @@ Destruction is new this pass: spell power and element damage that lift the
 spell bar and, because a bomb lands through the spell path, the flasks too.
 Kairos is now the control tree, built almost entirely from slows and stuns.
 Wager's kit is real now: Copper Coin flips on every crit and the payout scales
-with the build's crit chance and crit damage. Bone Choir now ships its kit (the
-risen, spell vamp and shadow); Survivor keeps its stat skeleton while its kit
-(the tank wage) waits for a later pass, and Defender holds the ten ranged nodes
-from the retired Marksman tree until its own kit is written. [TALENT_KITS.md](./TALENT_KITS.md) records what
+with the build's crit chance and crit damage. Bone Choir ships its kit (the
+risen, spell vamp and shadow) and Survivor ships the tank wage described below;
+Defender holds the ten ranged nodes from the retired Marksman tree until its
+own kit is written. [TALENT_KITS.md](./TALENT_KITS.md) records what
 this pass shipped and the node-by-node plan for those kits, Kairos first.
 
 ### Blade — melee, armour, sustain
@@ -281,23 +281,30 @@ lethal refusal only fires when the crit roll lands. The scene keeps one
 see what the coin is doing without a text per crit. The values are drafts;
 [TALENT_KITS.md](./TALENT_KITS.md) keeps the list.
 
-### Survivor — armour, health, flat reduction
+### Survivor — armour, health, healing
 
-The tank tree. It is the only place besides Blade's Ironclad that pays flat
-damage reduction, and it stacks it: Grit, Shieldwall and the capstones all
-add to the per-hit subtraction that lands after armour. The kit pays that
-reduction out for standing ground and taking hits: Adaptive Armor grows
-armour as you are hit, Hold the Line plants a ramp, Grit banks stakes from hits taken, Unbowed scales as health falls, Last
-Stand pays while cornered, Shieldwall softens melee while planted, and Cheat
-Death is the shared refuse-death guard Kairos' Second Chance and Rewind spend.
+The tank tree. Its currency is mitigation and recovery rather than damage
+dealt: live armour while the fight is on you, flat reduction paid after
+armour, threshold heals that buy back a mistake, and one very large buffer
+against dying at all. Twelve of its twenty-three nodes hold a behaviour, so it
+is the busiest tree in the game and the one that most needs a feel pass.
 
 | Station | Nodes |
 |---------|-------|
-| I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks, each hit refreshing the window · **Endure** 2: +8 max HP · **Second Wind** 1: +1 damage reduction |
-| II | **Grit** 3: +1 damage reduction; a hit taken adds +0.2 per rank (to +3 stacks, held 4 s) · **Iron Stomach** 2: +1% lifesteal · **Steady** 2: +4% move speed · **Tough** 1: +6 max HP |
-| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +1 reduction · **Unbowed** 1: +2 damage reduction, rising to +5 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +4 armour |
-| IV | **Regrowth** 2: +6 max HP *(needs Endure 2/2)* · **Shieldwall** 2: +1 damage reduction; while Hold the Line is at its cap a melee hit lands 15% softer *(needs Second Wind)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Stubborn** 1: +8 armour *(needs Thick Hide 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* |
-| V | **Cheat Death** 1: +8 max HP, +2 damage reduction; the first lethal blow leaves 1 HP and wards 1 s — the shared refuse-death charge · **Undying Will** 1: +6 armour, +1 damage reduction — pick one · **Hold the Line** 3: +3 armour, +4 max HP; +1 reduction per 0.5 s planted (to +3), one step decaying every 0.25 s you move |
+| I | **Adaptive Armor** 3: a hit taken adds +3 armour per rank for 5 s, to 3 stacks (27 armour at 3/3 and full), each hit refreshing it · **Endure** 2: +8 max HP · **Second Wind** 1: at 10% HP, heal 20% of max HP over 4 s *(needs Adaptive Armor 3/3)* |
+| II | **Grit** 3: a hit taken adds +0.75 damage reduction per rank, to 4 stacks (3 at 1/3, 9 at 3/3), each stack lapses 6 s after the hit that banked it · **Iron Stomach** 2: +10% healing received from every source · **Steady** 2: +5% move speed · **Tough** 1: +6% max HP · **Third Wind** 1: at 20% HP, heal 25% over 5 s *(needs Second Wind)* |
+| III | **Last Stand** 1: +6% damage; below 35% HP another +10% damage and +1 reduction · **Unbowed** 1: +2 damage reduction, rising to +5 as health falls from 50% to 0 — those two are pick-one · **Bulwark Stance** 2: +7 armour while the melee weapon deals slashing damage · **Stubborn** 1: 25% chance to ignore an enemy crit · **Fourth Wind** 1: at 30% HP, heal 30% over 6 s *(needs Third Wind)* |
+| IV | **Regenerate** 2: +1% max HP a second, once unhit for 3 s *(needs Endure 2/2)* · **Shieldwall** 1: ranged hits deal 25% less while every armour slot is mail *(needs Bulwark Stance)* · **Survivor's Instinct** 2: +4% move speed *(needs Steady 2/2)* · **Iron Grit** 2: +1% lifesteal, +2 armour *(needs Iron Stomach 2/2)* · **Fifth Wind** 1: at 40% HP, heal 35% over 7 s *(needs Fourth Wind)* |
+| V | **Thunderous Rebuke** 1: every 5 hits taken, a lightning shockwave centred on the player for 200% weapon damage plus 15% of max HP in a 140 WU radius, knocking enemies back 70 WU · **Undying Will** 1: +30% melee damage, rising from 50% HP to 0 *(needs Unbowed)* — pick one · **Hold the Line** 3: +3 armour, +4 max HP; +1 reduction per 0.5 s planted (to +3), one step decaying every 0.25 s you move · **Sixth Wind** 1: at 50% HP, heal 40% over 8 s *(needs Fifth Wind)* · **Nine Lives** 1: at 1 HP the player survives the hit and ignores the next 8 hits taken; any hit that would deal damage spends one, with no size floor *(needs Sixth Wind)* |
+
+The five winds are one chain and stack: each fires once a night when its own
+threshold is crossed, and their heals overlap. Each pays 5% of max HP a second
+for four to eight seconds; a burst that crosses several thresholds starts them
+1.2 s apart instead of all at once, so the cascade is readable rather than a
+single frame of full health. Nine Lives is
+not a refusal — it does not spend the one charge Kairos' Second Chance and
+Rewind share, so a ward that saves the player leaves its eight hits untouched
+until the guard ends.
 
 Attunement: I +4 armour · II +10 max HP · III +1 damage reduction.
 

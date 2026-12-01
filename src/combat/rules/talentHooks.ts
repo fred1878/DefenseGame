@@ -67,8 +67,18 @@ export type TalentHooks = {
   flatReductionMult: () => number;
   /** Flat reduction talents add on top (Hold the Line, Grit, Unbowed, Last Stand). */
   flatReductionBonus: () => number;
-  /** Multiplier on melee hits taken while planted (Shieldwall). */
-  meleeHitMult: () => number;
+  /** Multiplier on healing the player receives (Iron Stomach). */
+  healingReceivedMult: () => number;
+  /** Multiplier on ranged hits taken while every armour slot is mail (Shieldwall). */
+  rangedHitMult: () => number;
+  /** Multiplier on melee damage the player deals (Undying Will). */
+  meleeDamageMult: () => number;
+  /** Whether an enemy crit is ignored outright (Stubborn). */
+  ignoreEnemyCrit: () => boolean;
+  /** A hit that would deal `dealt` damage is ignored while charges remain. */
+  nineLivesAbsorb: (dealt: number) => boolean;
+  /** A lethal hit is survived once and arms Nine Lives. */
+  nineLivesSave: () => boolean;
   /** A hit taken landed; Grit banks a stack. */
   onPlayerHitTaken: () => void;
   /** Multiplier on damage taken after armour and flat reduction (Grave Pact). */
@@ -110,7 +120,12 @@ const NO_HOOKS: TalentHooks = {
   playerWarding: () => false,
   flatReductionMult: () => 1,
   flatReductionBonus: () => 0,
-  meleeHitMult: () => 1,
+  healingReceivedMult: () => 1,
+  rangedHitMult: () => 1,
+  meleeDamageMult: () => 1,
+  ignoreEnemyCrit: () => false,
+  nineLivesAbsorb: () => false,
+  nineLivesSave: () => false,
   onPlayerHitTaken: () => undefined,
   incomingDamageMult: () => 1,
   frostShadowRiderPct: () => 0,
@@ -240,9 +255,34 @@ export function talentFlatReductionBonus(): number {
   return hooks.flatReductionBonus();
 }
 
-/** Multiplier on a melee hit taken while planted (Shieldwall). */
-export function talentMeleeHitMult(): number {
-  return hooks.meleeHitMult();
+/** Multiplier on healing the player receives (Iron Stomach). */
+export function talentHealingReceivedMult(): number {
+  return hooks.healingReceivedMult();
+}
+
+/** Multiplier on a ranged hit taken while every armour slot is mail. */
+export function talentRangedHitMult(): number {
+  return hooks.rangedHitMult();
+}
+
+/** Multiplier on melee damage the player deals (Undying Will). */
+export function talentMeleeDamageMult(): number {
+  return hooks.meleeDamageMult();
+}
+
+/** Whether an enemy crit is ignored outright (Stubborn). */
+export function talentIgnoreEnemyCrit(): boolean {
+  return hooks.ignoreEnemyCrit();
+}
+
+/** Whether Nine Lives ignores this hit. */
+export function talentNineLivesAbsorb(dealt: number): boolean {
+  return hooks.nineLivesAbsorb(dealt);
+}
+
+/** Whether a lethal hit is survived by Nine Lives arming. */
+export function talentNineLivesSave(): boolean {
+  return hooks.nineLivesSave();
 }
 
 /** A hit taken landed; bank a Grit stack. */
