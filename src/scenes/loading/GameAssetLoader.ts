@@ -51,6 +51,7 @@ import {
   STRUCTURE_SHEET_ASSETS,
 } from "../../content/structureAssets";
 import { queueUiIcons } from "../../ui/icons/uiIcons";
+import { queueTalentIcons } from "../../ui/talentPanel/talentIcons";
 import { configurePixelArtTextures } from "../../core/render/pixelArtTextures";
 import type { DataStore } from "../../core/data/DataStore";
 import { ensureDebugMenuScene, ensureDefenseScene } from "./lazyScenes";
@@ -120,6 +121,8 @@ export function queueTownFluffAssets(
   }
   // Gear / shop panels: line icons.
   queueUiIcons(loader);
+  // Talent tree: its own silhouettes, chosen per talent.
+  queueTalentIcons(loader);
   for (const { key, file } of SFX_ASSETS) {
     loader.audio(key, `${SFX_ASSET_ROOT}/${file}`);
   }

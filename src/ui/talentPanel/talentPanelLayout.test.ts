@@ -6,6 +6,7 @@ import { talentFixture } from "../../test/talentFixture";
 import {
   layoutPactRing,
   layoutTalentBoard,
+  rowLabelWidths,
   TALENT_LAYOUT,
 } from "./talentPanelLayout";
 
@@ -51,10 +52,12 @@ describe("talent board layout", () => {
       ["counterguard", "riposte"],
       ["ironclad", "iron_hide"],
     ];
+    // One column normally; a full station row can push a chain one further.
+    const xs = [...new Set(lay.nodes.map((n) => n.x))].sort((a, b) => a - b);
+    const step = Math.min(...xs.slice(1).map((x, i) => x - xs[i]!));
     for (const [child, parent] of chains) {
-      // One column normally; a full station row can push a chain one further.
       expect(Math.abs(at(child).x - at(parent).x)).toBeLessThanOrEqual(
-        TALENT_LAYOUT.nodeStep * 2,
+        step * 2,
       );
     }
   });
@@ -127,6 +130,27 @@ describe("talent board layout", () => {
     ]);
     const empty = { ...fixture, trees: [], pacts: [] };
     expect(layoutTalentBoard(empty, 540, 1200).nodes).toEqual([]);
+  });
+});
+
+describe("node name widths", () => {
+  it("keeps a name whole while its neighbours leave it room", () => {
+    const widths = rowLabelWidths([
+      { x: 76, w: 40 },
+      { x: 180, w: 60 },
+      { x: 285, w: 96 },
+    ]);
+    expect(widths).toEqual([40, 60, 96]);
+  });
+
+  it("makes the longer of two names give way when their halves meet", () => {
+    // Orbs 104 apart, 4 px of air between the names: 100 px each at most.
+    const widths = rowLabelWidths([
+      { x: 76, w: 120 },
+      { x: 180, w: 100 },
+    ]);
+    expect(widths[0]).toBeCloseTo(100, 5);
+    expect(widths[1]).toBeCloseTo(100, 5);
   });
 });
 

@@ -10,9 +10,12 @@ import {
 import {
   debugButtonPosition,
   TOWN_BOTTOM_BAR_H,
+  TOWN_BOTTOM_BAR_TOP_CAP,
   TOWN_MENU_BUTTON,
   townBottomWellBottom,
   townGearButtonPosition,
+  townGrowthBarY,
+  townLevelRowY,
   townTalentsButtonPosition,
 } from "./townHudLayout";
 
@@ -49,18 +52,30 @@ describe("hud layout positions", () => {
     expect(debug.x).toBeLessThan(talents.x);
     expect(talents.x).toBeLessThan(gear.x);
 
-    // Sit inside the bottom bar's framed well, above the inner silver rail,
-    // and below the town-level growth bar (bottomY + 40 + 16 + 12).
+    // The art ends a 4 px gap above the well's inner silver rail, and the art's
+    // top edge stays clear of the town-level growth bar.
     const wellBottom = townBottomWellBottom(GAME.height);
     expect(wellBottom).toBe(GAME.height - 18);
-    expect(gearBottom).toBe(1180);
-    expect(gearBottom).toBeLessThanOrEqual(wellBottom);
-    const growthBarBottom = GAME.height - TOWN_BOTTOM_BAR_H + 40 + 16 + 12;
+    expect(wellBottom - gearBottom).toBe(TOWN_MENU_BUTTON.wellGap);
+    const growthBarBottom = townGrowthBarY(GAME.height) + 12;
     expect(talents.y - height / 2).toBeGreaterThanOrEqual(growthBarBottom);
     // 4 px after the well's inner vertical trim (x 22).
     expect(debug.x - debugSize / 2).toBe(27);
     // 4 px before the matching right trim (x 516–517); plate art ends 1 px inside the hit box.
     expect(gear.x + gearWidth / 2).toBe(GAME.width - 28);
+  });
+
+  it("keeps the town level line and growth bar inside the bottom bar", () => {
+    // The bar's ornamental top cap is not content space: the level line's text
+    // box (27 px around an 18 px line) starts below it, and the growth bar sits
+    // under the line but above the menu buttons.
+    const innerTop = GAME.height - TOWN_BOTTOM_BAR_H + TOWN_BOTTOM_BAR_TOP_CAP;
+    const lvY = townLevelRowY(GAME.height);
+    expect(lvY - 27 / 2).toBeGreaterThan(innerTop);
+    expect(townGrowthBarY(GAME.height)).toBeGreaterThan(lvY + 27 / 2);
+    expect(townGrowthBarY(GAME.height) + 12).toBeLessThan(
+      townGearButtonPosition(scene, safe).y - TOWN_MENU_BUTTON.height / 2,
+    );
   });
 
   it("places the combat debug button from chrome", () => {

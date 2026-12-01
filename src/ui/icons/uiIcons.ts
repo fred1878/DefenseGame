@@ -1,6 +1,7 @@
-import Phaser from "phaser";
+import type Phaser from "phaser";
 import type { ConsumableDef } from "../../gear/consumableTypes";
 import type { EquipSlot, ItemType } from "../../gear/gearTypes";
+import { stripFrame } from "./stripFrames";
 
 /**
  * Panel line icons, frame order of `public/assets/ui/icons/ui-icons-{24,48}.png`
@@ -94,16 +95,5 @@ export function uiIconFrame(
   icon: UiIconName,
   px: number,
 ): { key: string; frame: string } | null {
-  const sheet = iconSheetFor(px);
-  if (!scene.textures.exists(sheet.key)) return null;
-  const tex = scene.textures.get(sheet.key);
-  if (!tex.has(icon)) {
-    UI_ICON_NAMES.forEach((name, i) => {
-      if (!tex.has(name)) {
-        tex.add(name, 0, i * sheet.size, 0, sheet.size, sheet.size);
-      }
-    });
-    tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
-  }
-  return { key: sheet.key, frame: icon };
+  return stripFrame(scene, iconSheetFor(px), UI_ICON_NAMES, icon);
 }

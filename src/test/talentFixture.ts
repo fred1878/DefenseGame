@@ -23,7 +23,7 @@ export function talentFixtureRaw(): Record<string, unknown> {
       {
         id: "a",
         name: "Alpha",
-        icon: "sword",
+        icon: "crossed-swords",
         attunement: [
           { modifiers: [{ stat: "armour", value: 2 }] },
           { modifiers: [{ stat: "maxHp", value: 4 }] },
@@ -33,7 +33,7 @@ export function talentFixtureRaw(): Record<string, unknown> {
           {
             id: "a1",
             name: "A One",
-            icon: "sword",
+            icon: "crossed-swords",
             station: 1,
             maxRank: 2,
             description: "Hit harder.",
@@ -42,7 +42,7 @@ export function talentFixtureRaw(): Record<string, unknown> {
           {
             id: "a2x",
             name: "A Two X",
-            icon: "wind",
+            icon: "windy-stripes",
             station: 2,
             group: "a2",
             maxRank: 1,
@@ -53,7 +53,7 @@ export function talentFixtureRaw(): Record<string, unknown> {
           {
             id: "a2y",
             name: "A Two Y",
-            icon: "shield",
+            icon: "scale-mail",
             station: 2,
             group: "a2",
             maxRank: 1,
@@ -66,7 +66,7 @@ export function talentFixtureRaw(): Record<string, unknown> {
           {
             id: "a3",
             name: "A Three",
-            icon: "star",
+            icon: "triple-skulls",
             station: 3,
             maxRank: 2,
             description: "Tough.",
@@ -82,7 +82,7 @@ export function talentFixtureRaw(): Record<string, unknown> {
       {
         id: "b",
         name: "Beta",
-        icon: "bow",
+        icon: "bow-arrow",
         attunement: [
           { modifiers: [{ stat: "rangedDamage", value: 1 }] },
           { modifiers: [{ stat: "attackSpeedPct", value: 2 }] },
@@ -92,7 +92,7 @@ export function talentFixtureRaw(): Record<string, unknown> {
           {
             id: "b1",
             name: "B One",
-            icon: "bow",
+            icon: "bow-arrow",
             station: 1,
             maxRank: 2,
             description: "Fire!",
@@ -106,7 +106,7 @@ export function talentFixtureRaw(): Record<string, unknown> {
           {
             id: "b2",
             name: "B Two",
-            icon: "target",
+            icon: "crosshair",
             station: 2,
             maxRank: 1,
             description: "No chain listed.",
@@ -119,7 +119,7 @@ export function talentFixtureRaw(): Record<string, unknown> {
       {
         id: "p1",
         name: "Pact One",
-        icon: "link",
+        icon: "chained-heart",
         trees: ["a", "b"],
         ranks: [
           { modifiers: [{ stat: "attackSpeedPct", value: 4 }] },
