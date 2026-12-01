@@ -507,6 +507,11 @@ describe("TownOverlays teardown and e2e targets", () => {
       "spellSort-close": { x: 1, y: 2 },
       "talent-close": { x: 1, y: 2 },
     });
+
+    // The Traitwright is a gear panel too: its tabs must be tappable in e2e.
+    overlays.openTraitwrightPanel();
+    overlays.collectE2eTapTargets(out);
+    expect(out["traitwright-close"]).toEqual({ x: 1, y: 2 });
   });
 
   it("has no touch-debug rects of its own", () => {

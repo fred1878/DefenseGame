@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { talentFixture } from "../test/talentFixture";
 import {
+  abilityAtRank,
+  attunementEffect,
   attunementOf,
   attunementThreshold,
   attunementTier,
@@ -25,13 +27,14 @@ import {
   romanNumeral,
   rowGate,
   rowUnlocked,
+  talentAbilities,
   talentBonus,
   talentEffectAt,
   talentParents,
   talentsLegal,
   treePointsSpent,
 } from "./talentLogic";
-import type { SaveTalents } from "./talentTypes";
+import type { SaveTalents, TalentCatalog } from "./talentTypes";
 
 const cat = talentFixture();
 const loc = (id: string) => findTalent(cat, id)!;
@@ -41,6 +44,62 @@ const alpha = cat.trees[0]!;
 const beta = cat.trees[1]!;
 
 describe("talentLogic", () => {
+  it("reads attunement below tier 1 and past the last tier as nothing", () => {
+    expect(attunementEffect(alpha, 0)).toEqual({ modifiers: [], procs: [] });
+    expect(attunementEffect(alpha, 9)).toEqual({ modifiers: [], procs: [] });
+  });
+
+  it("drops a required parent the catalog no longer has", () => {
+    expect(
+      talentParents(cat, {
+        ...loc("a2x").node,
+        requires: [{ node: "ghost", minRank: 1 }],
+      }),
+    ).toEqual([]);
+  });
+
+  it("clamps Lucky 7 to the last bonus the node lists", () => {
+    expect(
+      abilityAtRank({ kind: "luckySeven", every: 7, pctByRank: [] }, 2),
+    ).toEqual({ kind: "luckySeven", every: 7, pctByRank: [0] });
+  });
+
+  it("earns no pact rank from spend in trees that do not exist", () => {
+    const ghost = {
+      ...cat.pacts[0]!,
+      trees: ["ghost", "spirit"] as [string, string],
+    };
+    expect(pactRank(cat, { ranks: { a1: 2 }, earned: 9 }, ghost)).toBe(0);
+  });
+
+  it("reads a node's behaviours, with no lifesteal unless it says so", () => {
+    const raisesOnly: TalentCatalog = {
+      config: cat.config,
+      trees: [
+        {
+          ...alpha,
+          nodes: [
+            {
+              ...loc("a1").node,
+              perRank: {
+                modifiers: [],
+                procs: [],
+                abilities: [{ kind: "risenWraith", count: 1 }],
+              },
+            },
+          ],
+        },
+      ],
+      pacts: [],
+    };
+    const abilities = talentAbilities(raisesOnly, {
+      ranks: { a1: 1 },
+      earned: 1,
+    });
+    expect(abilities.wraiths).toBe(1);
+    expect(abilities.wraithLifeStealPct).toBe(0);
+  });
+
   it("starts with the configured vigils and nothing learned", () => {
     const t = createEmptyTalents(cat);
     expect(t).toEqual({ ranks: {}, earned: 1 });
