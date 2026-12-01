@@ -172,6 +172,43 @@ describe("spellGroundZone channeled damage", () => {
     expect(amounts).toEqual([20]);
   });
 
+  it("delivers the burst as a blast and later ticks as linger ticks", () => {
+    const def = { ...channeledGroundDef(40), burstDamage: 20 };
+    const damageable: Damageable = {
+      id: "e1",
+      hp: 500,
+      maxHp: 500,
+      alive: true,
+      team: "enemy",
+    };
+    const deliveries: string[] = [];
+    damageable.onDamaged = (_amount, hit) => deliveries.push(hit.delivery);
+    const enemy: EnemyHitTarget & { damageable: Damageable; id: string } = {
+      id: "e1",
+      x: 0,
+      y: 0,
+      radius: 16,
+      damageable,
+    };
+    const zone = spawnGroundZone(mockScene(), def, 0, 0, 1, 0, {
+      durationMs: def.channelMs,
+      includeBurst: true,
+    });
+    // One pass: the zone bursts once and then lands its first channel tick.
+    tickSpellGroundZones(
+      mockScene(),
+      [zone],
+      zone.tickEveryMs,
+      zone.tickEveryMs,
+      [enemy],
+      new EnemySpellStatusMap(),
+      1,
+    );
+    expect(deliveries[0]).toBe("blast");
+    expect(deliveries.slice(1).every((d) => d === "lingerTick")).toBe(true);
+    expect(deliveries.length).toBeGreaterThan(1);
+  });
+
   it("throws when a zone is spawned without a blast radius", () => {
     const def = { ...channeledGroundDef(10) };
     delete (def as { blastRadiusWu?: number }).blastRadiusWu;
