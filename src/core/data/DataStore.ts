@@ -74,6 +74,8 @@ export type EnemyDef = {
   textureKey: string;
   displayName: string;
   bodyRadiusWu: number;
+  /** Set on a wave-group copy at or above `waves.eliteHpMul` (elite look + aura). */
+  elite?: boolean;
   /** Nav cells of detour accepted before bashing a structure (breach AI); default `structures.json` breach block. */
   breachDetourCells?: number;
   /** Multiplier on `combat.wall.damage` against structures; default `structures.json` breach block. */

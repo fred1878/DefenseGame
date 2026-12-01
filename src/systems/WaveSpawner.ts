@@ -52,7 +52,8 @@ function scaleDamageFields<T>(value: T, mul: number): T {
 
 /**
  * Enemy def with a group's HP and damage multipliers applied (same object at
- * 1× / 1×). HP ≥ `eliteHpMul()` adds the "Elite" nameplate prefix.
+ * 1× / 1×). HP ≥ `eliteHpMul()` adds the "Elite" nameplate prefix and the
+ * `elite` flag that drives the aura and size in `EliteEnemyFx`.
  */
 export function scaledEnemyDef(
   def: EnemyDef,
@@ -60,11 +61,12 @@ export function scaledEnemyDef(
   damageMul = 1,
 ): EnemyDef {
   if (hpMul === 1 && damageMul === 1) return def;
+  const elite = hpMul >= eliteHpMul();
   const scaled: EnemyDef = {
     ...def,
     hp: Math.max(1, Math.round(def.hp * hpMul)),
-    displayName:
-      hpMul >= eliteHpMul() ? `Elite ${def.displayName}` : def.displayName,
+    displayName: elite ? `Elite ${def.displayName}` : def.displayName,
+    ...(elite ? { elite: true } : {}),
   };
   if (damageMul === 1) return scaled;
   return {

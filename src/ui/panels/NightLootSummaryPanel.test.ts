@@ -338,22 +338,6 @@ describe("layoutNightLootSummary", () => {
     expect(noted.button.y).toBeGreaterThan(plain.button.y);
   });
 
-  it("reserves a line for the vigil a night paid", () => {
-    const plain = layoutNightLootSummary(summaryWon(), { rows: 2 });
-    const paid = layoutNightLootSummary(
-      {
-        ...summaryWon(),
-        vigilsEarned: 1,
-        vigilNote: "+1 vigil · spend it in Talents",
-      },
-      { rows: 2 },
-    );
-    expect(plain.vigilY).toBeNull();
-    expect(paid.vigilY).not.toBeNull();
-    expect(paid.spoilsY).toBeGreaterThan(paid.vigilY ?? 0);
-    expect(paid.button.y).toBeGreaterThan(plain.button.y);
-  });
-
   it("uses the empty-loot box and Tips on a lost night", () => {
     const L = layoutNightLootSummary(summaryLostEmpty(), { rows: 0, tips: 2 });
     expect(L.emptyY).not.toBeNull();

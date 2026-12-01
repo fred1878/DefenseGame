@@ -46,8 +46,6 @@ export type NightLootSummary = {
   structureNote: string | null;
   /** Vigils this night added to the talent purse (0 on a night that pays none). */
   vigilsEarned: number;
-  /** "+1 vigil · spend it in Talents", or null when no vigil was earned. */
-  vigilNote: string | null;
 };
 
 /** Gold paid for a campaign night (full reward on a win, `loot.lostNightGoldPct` on a loss). */
@@ -163,10 +161,6 @@ export function assembleNightLootSummary(
     wallFill: wallHpBarFill(wallRatio),
     structureNote: input.structureNote ?? null,
     vigilsEarned: vigils,
-    vigilNote:
-      vigils > 0
-        ? `+${vigils} ${vigils === 1 ? "vigil" : "vigils"} · spend ${vigils === 1 ? "it" : "them"} in Talents`
-        : null,
   };
 }
 
@@ -234,8 +228,7 @@ export function resolveCampaignNightEnd(
     loot,
   );
   const next: SaveGame = { ...applied.save, townWallHp: finalWallHp };
-  // A won night pays a vigil; say so on the summary instead of letting the
-  // talent purse grow silently.
+  // A won night pays a vigil into the talent purse.
   const vigilsEarned = Math.max(
     0,
     next.talents.earned - input.save.talents.earned,

@@ -16,6 +16,7 @@
  * | 12 | player attack / spell cone FX |
  * | 18–19 | player cast bar (world) |
  * | 20 | enemy nameplate + HP bar |
+ * | 20.5 | wall / structure hit impact (flash + debris) |
  * | 21 | floating damage numbers |
  */
 export const DEFENSE_RENDER_DEPTH = {
@@ -32,6 +33,12 @@ export const DEFENSE_RENDER_DEPTH = {
   enemy: 5,
   projectile: 7,
   enemyCombatFx: 8,
+  /**
+   * Wall / structure impact flash and material debris. Above the enemy
+   * nameplates on purpose: attackers stand at the wall, so their plates sit
+   * exactly on the impact point and hid the whole effect.
+   */
+  impactFx: 20.5,
   playerCombatFx: 12,
   castBarBg: 18,
   castBarFill: 19,

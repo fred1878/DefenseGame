@@ -16,6 +16,7 @@ import { DefenseAllies, type DefenseAlliesHost } from "./DefenseAllies";
 
 const state = vi.hoisted(() => ({
   los: true,
+  blocked: false,
   armourReduction: 0.2,
   source: {
     maxHp: 100,
@@ -60,7 +61,8 @@ vi.mock("../../ai/brainShared", async (importOriginal) => {
       goalX: number,
       goalY: number,
     ) => {
-      nav.path = [{ x: goalX, y: goalY }];
+      // A blocked alley plans nothing, so the ally walks straight at the goal.
+      nav.path = state.blocked ? [] : [{ x: goalX, y: goalY }];
       nav.pathIndex = 0;
     },
   };
@@ -153,6 +155,7 @@ beforeEach(() => {
   resetAllyTalentState();
   setTalentAbilities(emptyAbilities());
   state.los = true;
+  state.blocked = false;
   state.armourReduction = 0.2;
   state.source = {
     ...state.source,
@@ -505,6 +508,70 @@ describe("roster bookkeeping", () => {
     expect(allies.aliveCount()).toBe(0);
     // The serial restarts with the night, so ids stay short.
     expect(allies.summon("wraith", 0, 0).id).toBe("ally_wraith_0");
+  });
+});
+
+describe("chase and phase bookkeeping", () => {
+  it("skips corpses when picking what to chase", () => {
+    const { allies, enemies } = setUp();
+    allies.summon("zombie", 100, 100);
+    const corpse = makeEnemy("dead", 105, 100);
+    corpse.damageable.alive = false;
+    const live = makeEnemy("live", 200, 100);
+    enemies.push(corpse, live);
+    for (let t = 0; t < 80 && live.damageable.hp === 100; t++) allies.tick(50);
+    expect(live.damageable.hp).toBeLessThan(100);
+  });
+
+  it("cycles windup, active, recovery and back to idle", () => {
+    const { allies, enemies } = setUp();
+    const zombie = allies.summon("zombie", 100, 100);
+    enemies.push(makeEnemy("e1", 120, 100, 5000));
+    const phases = new Set<string>([zombie.phase]);
+    for (let t = 0; t < 400; t++) {
+      allies.tick(50);
+      phases.add(zombie.phase);
+    }
+    expect([...phases].sort()).toEqual([
+      "active",
+      "idle",
+      "recovery",
+      "windup",
+    ]);
+  });
+
+  it("walks straight at the goal when the plan has no waypoints", () => {
+    state.blocked = true;
+    const { allies } = setUp();
+    const zombie = allies.summon("zombie", 100, 100);
+    allies.tick(16);
+    const x = zombie.sprite.x;
+    allies.tick(16);
+    expect(zombie.sprite.x).toBeGreaterThan(x);
+  });
+});
+
+describe("holds and lifesteal edges", () => {
+  it("walks to the player when it has nothing to hold", () => {
+    const { allies, player } = setUp();
+    const wraith = allies.summon("wraith", player.x + 10, player.y);
+    allies.tick(50);
+    expect(wraith.holdId).toBeNull();
+  });
+
+  it("banks a lifesteal until it is a whole point", () => {
+    state.source = { ...state.source, allyLifeStealPct: 1 };
+    const { allies, enemies } = setUp();
+    const wraith = allies.summon("wraith", 500, 500);
+    wraith.damageable.hp = 1;
+    const enemy = makeEnemy("e1", 520, 500, 5000);
+    enemies.push(enemy);
+    wraith.holdId = "e1";
+    for (let t = 0; t < 60 && enemy.damageable.hp === 5000; t++)
+      allies.tick(50);
+    // 10 damage at 1% banks 0.1 HP, so nothing is added yet.
+    expect(wraith.damageable.hp).toBe(1);
+    expect(wraith.lifeStealCarry).toBeGreaterThan(0);
   });
 });
 
