@@ -107,7 +107,7 @@ jobs:
       - run: npm run typecheck
       - name: Lint (Biome)
         run: npm run lint
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -134,7 +134,7 @@ jobs:
         run: npm run perf:menus:check
       - name: Upload scene snapshots (real Phaser canvas renders)
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: scene-snapshots
           path: scene-snapshots/
@@ -142,7 +142,7 @@ jobs:
           retention-days: 14
       - name: Upload coverage report
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: vitest-coverage
           path: coverage/
@@ -162,7 +162,7 @@ jobs:
           VITE_BASE: /
       - name: Upload e2e dist
         if: needs.changes.outputs.run_e2e == 'true'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: dist-e2e
           path: dist/
@@ -201,7 +201,7 @@ jobs:
 
       - name: Download e2e dist from verify
         if: needs.changes.outputs.run_e2e == 'true'
-        uses: actions/download-artifact@v5
+        uses: actions/download-artifact@v7
         with:
           name: dist-e2e
           path: dist/
@@ -235,7 +235,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure() && needs.changes.outputs.run_e2e == 'true'
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ steps.report.outputs.name }}
           path: playwright-report/

@@ -83,6 +83,8 @@ export type TextOpts = {
   lineSpacing?: number;
   /** Extra px between glyphs (section labels only). */
   letterSpacing?: number;
+  /** Keep a canvas Text: a pixel shadow cannot be drawn from the atlas. */
+  glow?: boolean;
 };
 
 export type Tap = {

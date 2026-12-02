@@ -62,7 +62,8 @@ export function townBuildingPlateInfo(
     const open = save.night >= unlock;
     return {
       ...info,
-      action: open ? `Build · ${cost ?? "?"}g` : `Night ${unlock}`,
+      action: open ? "Build" : `Night ${unlock}`,
+      cost: open ? `${cost ?? "?"}g` : null,
       locked: true,
       upgradeReady: false,
     };

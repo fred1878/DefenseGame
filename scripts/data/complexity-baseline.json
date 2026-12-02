@@ -30,10 +30,6 @@
       "count": 1,
       "max": 24
     },
-    "src/combat/rules/DamageSystem.ts": {
-      "count": 1,
-      "max": 21
-    },
     "src/combat/rules/SpellCastController.ts": {
       "count": 1,
       "max": 21

@@ -3,7 +3,7 @@ import { gearFixture } from "../test/gearFixture";
 import { AFFIX_ROLL_COLORS } from "./affixQuality";
 import { itemInfoView } from "./itemInfo";
 import { affixRollRange, affixValueColor, resolveItem } from "./itemStats";
-import type { ItemInstance } from "./gearTypes";
+import type { AffixDef, ItemInstance } from "./gearTypes";
 
 const catalog = gearFixture();
 
@@ -55,6 +55,46 @@ describe("itemInfoView", () => {
     expect(field(view, "Base data", "base.price").value).toBe("10g");
     expect(field(view, "Base data", "base.minItemLevel").value).toBe("1");
     expect(field(view, "Value", "sell (30%)").value).toBe("3g");
+  });
+
+  it("shows a resolved split in the gameplay numbers", () => {
+    const gain: AffixDef = {
+      id: "of_kindling",
+      label: "of Kindling",
+      position: "suffix",
+      types: ["meleeWeapon"],
+      weight: 1,
+      pool: "mechanic",
+      trigger: "hit",
+      effect: {
+        split: "gain",
+        from: "physical",
+        to: "fire",
+        scope: "weapon",
+        splashPct: 50,
+        radiusWu: 150,
+      },
+      tiers: [{ minItemLevel: 1, min: 10, max: 20 }],
+    };
+    const splitCatalog = {
+      ...catalog,
+      affixes: { ...catalog.affixes, of_kindling: gain },
+    };
+    const r = resolveItem(
+      splitCatalog,
+      inst(1, "blade", {
+        rarity: "magic",
+        affixes: [{ id: "of_kindling", value: 20 }],
+      }),
+    )!;
+    const fieldRow = field(
+      itemInfoView(splitCatalog, r),
+      "Gameplay numbers",
+      "gain:fire",
+    );
+    expect(fieldRow.value).toBe(
+      "20% · 20% of physical damage added as fire on weapon hits · splash 50% within 150 wu",
+    );
   });
 
   it("derives groups, tags and elements at runtime", () => {

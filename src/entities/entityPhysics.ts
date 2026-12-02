@@ -81,14 +81,23 @@ export function maxNavObstacleClearancePx(): number {
   return tuning("entityPhysics").staticObstacleNavClearanceWu;
 }
 
-/** Centers a circle body on the sprite anchor after {@link Phaser.GameObjects.Components.DisplaySize#setDisplaySize}. */
+/**
+ * Centers a circle body on the sprite anchor after {@link Phaser.GameObjects.Components.DisplaySize#setDisplaySize}.
+ *
+ * Arcade scales a body with its sprite (`Body.setCircle` multiplies the radius
+ * by the sprite scale), so the world radius has to come back into source art
+ * px first: an animated enemy draws a large sheet cell at a small field size,
+ * and passing the world radius straight through would give it a body
+ * `cell / displaySize` times too wide.
+ */
 export function applyArcadeCircleCollider(
   sprite: Phaser.Physics.Arcade.Sprite,
   circleRadius: number,
 ): void {
-  const offsetX = sprite.displayWidth / 2 - circleRadius;
-  const offsetY = sprite.displayHeight / 2 - circleRadius;
-  sprite.setCircle(circleRadius, offsetX, offsetY);
+  const radius = circleRadius / (sprite.scaleX || 1);
+  const offsetX = sprite.displayOriginX - radius;
+  const offsetY = sprite.displayOriginY - radius;
+  sprite.setCircle(radius, offsetX, offsetY);
 }
 
 export type DefensePlayBounds = {

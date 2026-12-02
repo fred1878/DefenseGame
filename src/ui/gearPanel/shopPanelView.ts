@@ -75,6 +75,8 @@ export type ShopCardView = {
   priceColor: string;
   selected: boolean;
   locked: boolean;
+  /** Expanded info card (items only; null for consumables). */
+  info?: ItemInfoView | null;
 };
 
 const FILTER_LABELS: Record<GearFilter, string> = {
@@ -194,6 +196,7 @@ function entryCard(
     name: r.name,
     nameColor: r.rarity.color,
     ...(perfectAffixGlow(r) ? { glow: true } : {}),
+    // The tile badge already shows the item level; the row keeps type and stock.
     meta: `${itemTypeShort(r.base.type)}${left}`,
     metaColor: DG_THEME.textSecondary,
     stat: statParts.map((p) => p.text).join(""),
@@ -202,6 +205,7 @@ function entryCard(
     priceColor,
     selected,
     locked: false,
+    info: itemInfoView(catalog, r),
   };
 }
 
@@ -309,6 +313,9 @@ export function lockedCards(
         name: r.name,
         nameColor: DG_THEME.textMuted,
         stat: itemStatText(ctx.catalog, r),
+        info: itemInfoView(ctx.catalog, r, {
+          sellBackPct: ctx.loot.sellBackPct,
+        }),
       });
     });
   return out.slice(0, max);

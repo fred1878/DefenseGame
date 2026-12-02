@@ -34,6 +34,9 @@ import { rerenderTextsWhenFontReady } from "../../ui/layout/uiTextStyle";
 import { TOWN_STAGE_NAMES } from "../../config/townGrowth";
 import { TOWN_ISO_TEXTURE } from "../../content/townIsoAssets";
 import { uiPartKey } from "../../content/uiParts";
+import { uiIconFrame } from "../../ui/icons/uiIcons";
+import { fitTextShrinking } from "../../ui/gearPanel/dgPanelKit";
+import { DG_THEME, hexToInt } from "../../ui/theme/dgTheme";
 import type { TownGrowthView } from "../../world/townIso/townGrowth";
 import {
   createTownIconButton,
@@ -51,6 +54,26 @@ const NIGHT_LABEL = "#C9A45E";
 const NIGHT_NUMBER = "#F2C75C";
 /** Hairline divider between the text column and the moon. */
 const NIGHT_RULE = 0x6e5634;
+/**
+ * Purse number: shrinks from 20 px down to 10 px before the coin, which keeps a
+ * 9-digit purse whole (only absurd amounts trim to "…").
+ */
+const PURSE_GOLD_PX = 20;
+const PURSE_GOLD_MIN_PX = 10;
+/** Coin centre 20 px into the 110 px purse plate; the number keeps 5 px off it. */
+const PURSE_COIN_X = 20;
+const PURSE_COIN_PX = 18;
+/** Right inset of the number inside the plate. */
+const PURSE_TEXT_R = 12;
+/** Widest number that clears the coin: 64 px at the shipped plate size. */
+const PURSE_GOLD_MAX_W =
+  TOWN_PURSE.width - (PURSE_COIN_X + PURSE_COIN_PX / 2 + 5) - PURSE_TEXT_R;
+/** One status line (13 px text with lineSpacing 1). */
+const STATUS_LINE_H = 17;
+/** Wall-cost cluster: gap after "— next", 12 px coin, gap to the amount. */
+const STATUS_COST_GAP = 4;
+const STATUS_COIN_PX = 12;
+const STATUS_AMOUNT_GAP = 2;
 
 function hudText(
   scene: Phaser.Scene,
@@ -83,10 +106,14 @@ function addHudBar(
 }
 
 export type TownHud = {
-  /** Wall / build lines in the header's left column (also shows transient tap messages). */
+  /** Wall line in the header's left column (its cost hangs off it as a coin + amount). */
   statusText: Phaser.GameObjects.Text;
   /** Night counter, gold purse, town level / growth bar. Town level is a placeholder (config/townGrowth.ts). */
   update: (save: SaveGame, growth: TownGrowthView) => void;
+  /** Wall + cost and build lines from the save (also restores them after a message). */
+  showStatus: (save: SaveGame, store: DataStore) => void;
+  /** Transient tap message in place of the status block. */
+  showMessage: (message: string) => void;
 };
 
 /**
@@ -157,34 +184,86 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
 
   const setNight = createNightCounter(scene);
 
+  const statusX = townStatusTextX();
+  const statusTop = townStatusTextTopY();
+  const statusStyle = () =>
+    uiTextStyle(scene, {
+      fontSize: "13px",
+      color: STATUS_DIM,
+      stroke: "#0b0908",
+      strokeThickness: 3,
+      lineSpacing: 1,
+      wordWrap: { width: townStatusWrapWidth() },
+    });
   const statusText = scene.add
-    .text(
-      townStatusTextX(),
-      townStatusTextTopY(),
-      "",
-      uiTextStyle(scene, {
-        fontSize: "13px",
-        color: STATUS_DIM,
-        stroke: "#0b0908",
-        strokeThickness: 3,
-        lineSpacing: 1,
-        wordWrap: { width: townStatusWrapWidth() },
-      }),
-    )
+    .text(statusX, statusTop, "", statusStyle())
     .setOrigin(0, 0)
     .setDepth(HUD_DEPTH + 1);
+  const buildText = scene.add
+    .text(statusX, statusTop + STATUS_LINE_H, "", statusStyle())
+    .setOrigin(0, 0)
+    .setDepth(HUD_DEPTH + 1);
+  // The wall's "— next" cost is its own amount with the gold coin between, so the
+  // currency reads like every other gold label in the game.
+  const costText = scene.add
+    .text(0, statusTop, "", statusStyle())
+    .setOrigin(0, 0)
+    .setDepth(HUD_DEPTH + 1);
+  const costFrame = uiIconFrame(scene, "coins", STATUS_COIN_PX);
+  const costIcon = costFrame
+    ? scene.add
+        .image(0, statusTop + STATUS_LINE_H / 2, costFrame.key, costFrame.frame)
+        .setDisplaySize(STATUS_COIN_PX, STATUS_COIN_PX)
+        .setTint(hexToInt(DG_THEME.accentGold))
+        .setDepth(HUD_DEPTH + 2)
+    : null;
+  /** Amount hangs off the wall line: [— next] 4 px [coin 12] 2 px [100g]. */
+  const layoutStatusCost = (): void => {
+    const x = statusText.x + statusText.width + STATUS_COST_GAP;
+    costIcon?.setX(x + STATUS_COIN_PX / 2);
+    costText.setX(x + STATUS_COIN_PX + STATUS_AMOUNT_GAP);
+  };
+  const setCostVisible = (visible: boolean): void => {
+    costText.setVisible(visible);
+    costIcon?.setVisible(visible);
+  };
+  const showStatus = (save: SaveGame, store: DataStore): void => {
+    const view = townStatusView(save, store);
+    statusText.setText(view.wall);
+    buildText.setText(view.build).setVisible(true);
+    costText.setText(view.cost ?? "");
+    setCostVisible(view.cost !== null);
+    layoutStatusCost();
+  };
+  /** Transient tap message in place of the status block; the next showStatus restores it. */
+  const showMessage = (message: string): void => {
+    statusText.setText(message);
+    buildText.setVisible(false);
+    setCostVisible(false);
+  };
 
   const purse = townPursePosition();
   const goldW = TOWN_PURSE.width;
   const goldH = TOWN_PURSE.height;
   const goldPill = addUiFrame(scene, "plate", purse.x, purse.y, goldW, goldH);
   goldPill?.setDepth(HUD_DEPTH + 1);
-  scene.add
-    .image(purse.x + 16, titleY, uiPartKey("da-gem-gold"))
-    .setDisplaySize(16, 15)
-    .setDepth(HUD_DEPTH + 2);
+  // Same `coins` icon as the trader / blacksmith gold pill (accentGold tint), so the
+  // purse reads as the same currency everywhere. It ships with the town boot assets.
+  const purseFrame = uiIconFrame(scene, "coins", PURSE_COIN_PX);
+  if (purseFrame) {
+    scene.add
+      .image(purse.x + PURSE_COIN_X, titleY, purseFrame.key, purseFrame.frame)
+      .setDisplaySize(PURSE_COIN_PX, PURSE_COIN_PX)
+      .setTint(hexToInt(DG_THEME.accentGold))
+      .setDepth(HUD_DEPTH + 2);
+  }
   const goldText = scene.add
-    .text(purse.x + goldW - 12, titleY, "0", hudText(scene, 20, "#FBBF24"))
+    .text(
+      purse.x + goldW - PURSE_TEXT_R,
+      titleY,
+      "0",
+      hudText(scene, PURSE_GOLD_PX, "#FBBF24"),
+    )
     .setOrigin(1, 0.5)
     .setDepth(HUD_DEPTH + 2);
 
@@ -218,7 +297,15 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
     setNight(save.night);
     if (save.gold !== shownGold) {
       shownGold = save.gold;
-      goldText.setText(String(save.gold));
+      // A big purse shrinks rather than running under the coin; resetting the size
+      // first lets it grow back once gold is spent.
+      goldText.setFontSize(PURSE_GOLD_PX);
+      fitTextShrinking(
+        goldText,
+        String(save.gold),
+        PURSE_GOLD_MAX_W,
+        PURSE_GOLD_MIN_PX,
+      );
     }
     const growthKey = `${growth.townLevel}|${growth.stage}|${growth.nextStageTownLevel}|${growth.progress}`;
     if (growthKey === shownGrowth) return;
@@ -237,11 +324,14 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
 
   rerenderTextsWhenFontReady(
     '700 24px "Pixelify Sans"',
-    () => [statusText, goldText, lvText, hintText],
-    () => hintText.setX(lvText.x + lvText.width + 10),
+    () => [statusText, goldText, lvText, hintText, buildText, costText],
+    () => {
+      hintText.setX(lvText.x + lvText.width + 10);
+      layoutStatusCost();
+    },
   );
 
-  return { statusText, update };
+  return { statusText, update, showStatus, showMessage };
 }
 
 export type TownHeaderButtons = {
@@ -343,8 +433,20 @@ export function createTownHeaderButtons(
   };
 }
 
-/** Status block text: wall and build id lines (night is on its plate, gold in the purse). */
-export function formatTownStatus(save: SaveGame, store: DataStore): string {
+/** Split of the status block so the wall's cost can carry the gold coin. */
+export type TownStatusView = {
+  /** Wall line, ending in "— next" only when there is an upgrade to price. */
+  wall: string;
+  /** The upgrade's gold, e.g. "100g"; null at max level. */
+  cost: string | null;
+  build: string;
+};
+
+/** Status block parts: wall (+ its cost) and build id (night is on its plate, gold in the purse). */
+export function townStatusView(
+  save: SaveGame,
+  store: DataStore,
+): TownStatusView {
   const wall = save.buildings.wall ?? 0;
   const wallDef = store.buildings.wall;
   const wallCost =
@@ -354,8 +456,10 @@ export function formatTownStatus(save: SaveGame, store: DataStore): string {
     typeof window !== "undefined"
       ? new URL(window.location.href).searchParams.get("b")
       : null;
-  return [
-    `Wall L${wall} (HP ${save.townWallHp}/${save.townWallHpMax})${wallCost !== undefined ? ` — next ${wallCost}g` : ""}`,
-    townBuildIdLine(embedded, urlB),
-  ].join("\n");
+  const wallLine = `Wall L${wall} (HP ${save.townWallHp}/${save.townWallHpMax})`;
+  return {
+    wall: wallCost !== undefined ? `${wallLine} — next` : wallLine,
+    cost: wallCost !== undefined ? `${wallCost}g` : null,
+    build: townBuildIdLine(embedded, urlB),
+  };
 }

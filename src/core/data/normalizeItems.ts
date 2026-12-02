@@ -1,6 +1,7 @@
 import {
   DAMAGE_CLASSES,
   DAMAGE_TYPES,
+  damageClass,
   type DamageClass,
 } from "../../combat/rules/damageTypes";
 import type { DamageType } from "../../combat/rules/DamageSystem";
@@ -11,7 +12,9 @@ import {
   AFFIX_TRIGGERS,
   FLAT_STAT_IDS,
   ITEM_TYPES,
+  RAMP_SOURCES,
   RARITY_IDS,
+  RIDER_CONDITIONS,
   SUBTYPE_IDS,
   SUBTYPE_SLOTS,
   type ActiveAbilityDef,
@@ -19,9 +22,13 @@ import {
   type AffixCondition,
   type AffixEffect,
   type AffixMechanic,
+  type AffixParam,
   type AffixPool,
+  type AffixRamp,
   type AffixPoolRules,
+  type AffixRider,
   type AffixTier,
+  type AffixTierBand,
   type AffixTrigger,
   type FlatStatId,
   type GearCatalog,
@@ -32,6 +39,10 @@ import {
   type MeleeWeaponProfile,
   type OnHitProc,
   type RangedWeaponProfile,
+  type RiderArgKey,
+  type RampSource,
+  type RiderArgs,
+  type RiderCondition,
   type FamilyDef,
   type ItemTraitDef,
   type RarityDef,
@@ -51,6 +62,7 @@ import {
 } from "../../gear/gearTypes";
 import {
   ConfigLoadError,
+  optionalFiniteNumber,
   requireFiniteNumber,
   requireNumberFields,
   requireRecord,
@@ -190,6 +202,34 @@ export const ITEMS_AFFIX_BOOT_KEYS = [
   "mechanic",
   "requires",
   "family",
+] as const;
+/** Documented (optional) `items.json` affix window / tier-name fields. */
+export const ITEMS_AFFIX_WINDOW_DOC_KEYS = [
+  "maxItemLevel",
+  "tierBands",
+  "from",
+] as const;
+/** Documented `items.json` affix conversion / gain split fields. */
+export const ITEMS_AFFIX_SPLIT_DOC_KEYS = [
+  "split",
+  "scope",
+  "to",
+  "splashPct",
+  "radiusWu",
+] as const;
+/** Documented `items.json` conditional rider fields. */
+export const ITEMS_AFFIX_RIDER_DOC_KEYS = [
+  "rider",
+  "condition",
+  "args",
+] as const;
+/** Documented `items.json` stat ramp fields. */
+export const ITEMS_AFFIX_RAMP_DOC_KEYS = [
+  "ramp",
+  "source",
+  "perStack",
+  "maxStacks",
+  "decayMs",
 ] as const;
 /** Documented `items.json` trait fields. */
 export const ITEMS_TRAIT_DOC_KEYS = [
@@ -585,9 +625,12 @@ function normalizeAffixMechanic(
         condition: normalizeAffixCondition(row.condition, `${path}.condition`),
       };
     case "execute":
-      return { kind, belowPct: num(row, "belowPct", path) };
+      return {
+        kind,
+        belowPct: param(row, "belowPct", path, { maxPct: true }),
+      };
     case "wallbond":
-      return { kind, rangeWu: num(row, "rangeWu", path) };
+      return { kind, rangeWu: param(row, "rangeWu", path, { min: 0 }) };
     case "flurry":
       return {
         kind,
@@ -596,16 +639,80 @@ function normalizeAffixMechanic(
           ["melee", "ranged"],
           `${path}.weapon`,
         ),
-        maxStacks: num(row, "maxStacks", path),
-        durationMs: num(row, "durationMs", path),
+        maxStacks: param(row, "maxStacks", path, { min: 1 }),
+        durationMs: param(row, "durationMs", path, { min: 0 }),
       };
     case "momentum":
       return {
         kind,
-        maxStacks: num(row, "maxStacks", path),
-        durationMs: num(row, "durationMs", path),
+        maxStacks: param(row, "maxStacks", path, { min: 1 }),
+        durationMs: param(row, "durationMs", path, { min: 0 }),
       };
   }
+}
+
+/**
+ * `items.json` affix `effect.split`: conversion or gain. `convert` moves a
+ * slice of physical damage into an element; `gain` copies it and adds the
+ * element on top. The rolled tier value is the share, so no `pct` is authored
+ * here. Only `physical` can be the source (the class shorthand) and only an
+ * element can be the destination.
+ */
+function normalizeAffixSplit(
+  row: Record<string, unknown>,
+  path: string,
+): AffixEffect {
+  const kind = requireOneOf(
+    row.split,
+    ["convert", "gain"] as const,
+    `${path}.split`,
+  );
+  const from = requireOneOf(row.from, ["physical"] as const, `${path}.from`);
+  const to = requireDamageType(row.to, `${path}.to`);
+  if (damageClass(to) !== "magic") {
+    throw new ConfigLoadError(
+      `${path}.to: a split needs an elemental (magic) damage type`,
+    );
+  }
+  if (kind === "convert") {
+    if (
+      row.scope !== undefined ||
+      row.splashPct !== undefined ||
+      row.radiusWu !== undefined
+    ) {
+      throw new ConfigLoadError(
+        `${path}: a convert row takes no scope, splashPct or radiusWu`,
+      );
+    }
+    return { split: "convert", from, to };
+  }
+  const scope =
+    row.scope === undefined
+      ? "any"
+      : requireOneOf(row.scope, ["weapon", "any"] as const, `${path}.scope`);
+  const splashPct =
+    row.splashPct === undefined
+      ? undefined
+      : requireFiniteNumber(row.splashPct, `${path}.splashPct`);
+  const radiusWu =
+    row.radiusWu === undefined
+      ? undefined
+      : requireFiniteNumber(row.radiusWu, `${path}.radiusWu`);
+  if ((splashPct === undefined) !== (radiusWu === undefined)) {
+    throw new ConfigLoadError(
+      `${path}: splashPct and radiusWu are authored together`,
+    );
+  }
+  if (splashPct !== undefined && (splashPct < 0 || splashPct > 100)) {
+    throw new ConfigLoadError(`${path}.splashPct must be 0–100`);
+  }
+  if (radiusWu !== undefined && radiusWu <= 0) {
+    throw new ConfigLoadError(`${path}.radiusWu must be > 0`);
+  }
+  if (splashPct !== undefined && radiusWu !== undefined) {
+    return { split: "gain", from, to, scope, splashPct, radiusWu };
+  }
+  return { split: "gain", from, to, scope };
 }
 
 function normalizeAffixEffect(
@@ -614,6 +721,13 @@ function normalizeAffixEffect(
   trigger: AffixTrigger,
 ): AffixEffect {
   const row = requireRecord(raw, path);
+  if (row.rider !== undefined && row.stat === undefined) {
+    throw new ConfigLoadError(`${path}.rider is only valid on stat effects`);
+  }
+  if (row.ramp !== undefined && row.stat === undefined) {
+    throw new ConfigLoadError(`${path}.ramp is only valid on stat effects`);
+  }
+  if (row.split !== undefined) return normalizeAffixSplit(row, path);
   if (row.mechanic !== undefined) {
     return {
       mechanic: normalizeAffixMechanic(
@@ -629,24 +743,45 @@ function normalizeAffixEffect(
       ["dot", "slow", "stun"],
       `${path}.proc`,
     );
-    const chancePct = requireFiniteNumber(row.chancePct, `${path}.chancePct`);
+    const chancePct = param(row, "chancePct", path, { maxPct: true });
     if (proc === "dot") {
       return {
         proc,
         damageType: requireDamageType(row.damageType, `${path}.damageType`),
         chancePct,
-        ms: requireFiniteNumber(row.ms, `${path}.ms`),
+        ms: param(row, "ms", path, { min: 0 }),
       };
     }
     if (proc === "slow") {
-      return { proc, chancePct, ms: requireFiniteNumber(row.ms, `${path}.ms`) };
+      return { proc, chancePct, ms: param(row, "ms", path, { min: 0 }) };
     }
     return { proc, chancePct };
   }
+  return normalizeStatEffect(row, path);
+}
+
+/** The stat half of an effect, including its optional rider and ramp. */
+function normalizeStatEffect(
+  row: Record<string, unknown>,
+  path: string,
+): AffixEffect {
+  const rider =
+    row.rider === undefined
+      ? undefined
+      : normalizeRider(row.rider, `${path}.rider`);
+  const ramp =
+    row.ramp === undefined
+      ? undefined
+      : normalizeRamp(row.ramp, `${path}.ramp`);
+  const extras = {
+    ...(rider ? { rider } : {}),
+    ...(ramp ? { ramp } : {}),
+  };
   if (row.stat === "elementDamagePct") {
     return {
       stat: row.stat,
       element: requireDamageType(row.element, `${path}.element`),
+      ...extras,
     };
   }
   if (row.stat === "classDamagePct") {
@@ -657,6 +792,7 @@ function normalizeAffixEffect(
         DAMAGE_CLASSES,
         `${path}.class`,
       ),
+      ...extras,
     };
   }
   if (row.stat === "spellDamagePct" || row.stat === "spellCooldownPct") {
@@ -666,11 +802,143 @@ function normalizeAffixEffect(
     if (spells.length === 0) {
       throw new ConfigLoadError(`${path}.spells must not be empty`);
     }
-    return { stat: row.stat, spells };
+    return { stat: row.stat, spells, ...extras };
   }
   return {
     stat: requireOneOf<FlatStatId>(row.stat, FLAT_STAT_IDS, `${path}.stat`),
+    ...extras,
   };
+}
+
+/**
+ * A ramp block: one closed-set event source, plus its per-stack, stack-cap and
+ * decay bands. Generation 1 rows carry no ramp.
+ */
+function normalizeRamp(raw: unknown, path: string): AffixRamp {
+  const row = requireRecord(raw, path);
+  const ramp = {
+    source: requireOneOf<RampSource>(
+      row.source,
+      RAMP_SOURCES,
+      `${path}.source`,
+    ),
+    perStack: param(row, "perStack", path, { min: 0 }),
+    maxStacks: param(row, "maxStacks", path, { min: 1 }),
+    decayMs: param(row, "decayMs", path, { min: 1 }),
+  };
+  // Stack counts and millisecond windows are whole numbers, in a band or not.
+  for (const key of ["perStack", "maxStacks", "decayMs"] as const) {
+    const value = ramp[key];
+    const ends = typeof value === "number" ? [value] : [value.min, value.max];
+    if (!ends.every(Number.isInteger)) {
+      throw new ConfigLoadError(`${path}.${key} must be whole numbers`);
+    }
+  }
+  return ramp;
+}
+
+/** The argument keys each condition requires, and only those. */
+const RIDER_ARGS_BY_CONDITION: Record<RiderCondition, readonly RiderArgKey[]> =
+  {
+    whileBelowHpPct: ["pct"],
+    whileAboveHpPct: ["pct"],
+    vsBelowHpPct: ["pct"],
+    vsAboveHpPct: ["pct"],
+    whileStationaryMs: ["ms"],
+    whileMoving: [],
+    afterMissMs: ["ms"],
+    afterHitTakenMs: ["ms"],
+    afterDodgeMs: ["ms"],
+    afterKillMs: ["ms"],
+    noDamageTakenMs: ["ms"],
+    outOfCombatMs: ["ms"],
+    atRangeMin: ["wu"],
+    nearbyEnemiesMin: ["n"],
+    vsArmourAbove: ["value"],
+    vsShielded: [],
+    atFullResource: [],
+  };
+
+/**
+ * A rider block: a closed-set condition, exactly its own args (each a number or
+ * a band) and the rider's own band. Generation 1 rows carry no rider; nothing
+ * here is persisted except the rolled numbers.
+ */
+function normalizeRider(raw: unknown, path: string): AffixRider {
+  const row = requireRecord(raw, path);
+  const condition = requireOneOf<RiderCondition>(
+    row.condition,
+    RIDER_CONDITIONS,
+    `${path}.condition`,
+  );
+  const allowed = RIDER_ARGS_BY_CONDITION[condition];
+  const rawArgs =
+    row.args === undefined ? {} : requireRecord(row.args, `${path}.args`);
+  for (const key of Object.keys(rawArgs)) {
+    if (!(allowed as readonly string[]).includes(key)) {
+      throw new ConfigLoadError(
+        `${path}.args.${key} is not an argument of ${condition}`,
+      );
+    }
+  }
+  const args: RiderArgs = {};
+  for (const key of allowed) {
+    if (rawArgs[key] === undefined) {
+      throw new ConfigLoadError(
+        `${path}.args.${key} is required for ${condition}`,
+      );
+    }
+    args[key] = param(rawArgs, key, `${path}.args`, {
+      min: 0,
+      maxPct: key === "pct",
+    });
+  }
+  return {
+    condition,
+    ...(allowed.length ? { args } : {}),
+    value: param(row, "value", path, { min: 0 }),
+  };
+}
+
+/**
+ * `items.json` affix `tierBands`: names for runs of tiers, keyed by the 1-based
+ * tier index so a band follows the ladder when tiers are re-spaced. The first
+ * band must start at tier 1 and bands must ascend; any tier past the last
+ * `from` keeps the last name.
+ */
+function normalizeTierBands(
+  raw: unknown,
+  path: string,
+  tierCount: number,
+): AffixTierBand[] | undefined {
+  if (raw === undefined) return undefined;
+  const bands = requireArray(raw, path).map((entry, i) => {
+    const at = `${path}[${i}]`;
+    const row = requireRecord(entry, at);
+    return {
+      from: requirePositiveInt(row, "from", at),
+      name: requireString(row.name, `${at}.name`),
+    };
+  });
+  if (bands[0]!.from !== 1) {
+    throw new ConfigLoadError(
+      `${path}[0].from must be 1 (bands name tiers in order)`,
+    );
+  }
+  for (let i = 1; i < bands.length; i++) {
+    if (bands[i]!.from <= bands[i - 1]!.from) {
+      throw new ConfigLoadError(
+        `${path}[${i}].from must be greater than the band before it`,
+      );
+    }
+  }
+  const last = bands[bands.length - 1]!;
+  if (last.from > tierCount) {
+    throw new ConfigLoadError(
+      `${path}[${bands.length - 1}].from is past the last tier (${tierCount})`,
+    );
+  }
+  return bands;
 }
 
 function normalizeAffix(id: string, raw: unknown): AffixDef {
@@ -688,6 +956,23 @@ function normalizeAffix(id: string, raw: unknown): AffixDef {
     throw new ConfigLoadError(`${path}.tiers must not be empty`);
   }
   tiers.sort((a, b) => a.minItemLevel - b.minItemLevel);
+  // Rolling window, not a resolution rule: past `maxItemLevel` the affix stops
+  // being pickable, while `affixTierFor` still answers for saved items.
+  const maxItemLevel = optionalFiniteNumber(
+    row.maxItemLevel,
+    `${path}.maxItemLevel`,
+  );
+  const lastTierStart = tiers[tiers.length - 1]!.minItemLevel;
+  if (maxItemLevel !== undefined && !(maxItemLevel > lastTierStart)) {
+    throw new ConfigLoadError(
+      `${path}.maxItemLevel must be greater than the last tier's minItemLevel (${lastTierStart})`,
+    );
+  }
+  const tierBands = normalizeTierBands(
+    row.tierBands,
+    `${path}.tierBands`,
+    tiers.length,
+  );
   const pool =
     row.pool === undefined
       ? "stat"
@@ -734,6 +1019,8 @@ function normalizeAffix(id: string, raw: unknown): AffixDef {
       ? {}
       : { family: requireString(row.family, `${path}.family`) }),
     tiers,
+    ...(maxItemLevel === undefined ? {} : { maxItemLevel }),
+    ...(tierBands === undefined ? {} : { tierBands }),
     effect: normalizeAffixEffect(row.effect, `${path}.effect`, trigger),
   };
 }
@@ -759,6 +1046,46 @@ export const GEAR_MECHANIC_KINDS = [
 
 const num = (row: Record<string, unknown>, key: string, path: string) =>
   requireFiniteNumber(row[key], `${path}.${key}`);
+
+/** Checked value of one affix param, band end or plain number. */
+function paramValue(
+  value: unknown,
+  at: string,
+  opts: { maxPct?: boolean; min?: number },
+): number {
+  const n = requireFiniteNumber(value, at);
+  if (opts.maxPct && (n < 0 || n > 100)) {
+    throw new ConfigLoadError(`${at} must be 0–100`);
+  }
+  if (opts.min !== undefined && n < opts.min) {
+    throw new ConfigLoadError(`${at} must be >= ${opts.min}`);
+  }
+  return n;
+}
+
+/**
+ * An affix effect param: a plain number, or a `{ min, max }` band that rolls
+ * once per item (whole numbers only, inclusive both ends). The rolled value is
+ * saved on the affix roll; items from before bands existed use the midpoint.
+ */
+function param(
+  row: Record<string, unknown>,
+  key: string,
+  path: string,
+  opts: { maxPct?: boolean; min?: number } = {},
+): AffixParam {
+  const at = `${path}.${key}`;
+  const raw = row[key];
+  if (typeof raw === "number") return paramValue(raw, at, opts);
+  const band = requireRecord(raw, at);
+  const min = paramValue(band.min, `${at}.min`, opts);
+  const max = paramValue(band.max, `${at}.max`, opts);
+  if (!Number.isInteger(min) || !Number.isInteger(max)) {
+    throw new ConfigLoadError(`${at}: band ends must be whole numbers`);
+  }
+  if (min > max) throw new ConfigLoadError(`${at}.max must be >= min`);
+  return { min, max };
+}
 
 /** Optional positive integer (`aegis.charges`); authored 0, fractions or junk throw. */
 function optionalPositiveInt(
@@ -980,12 +1307,26 @@ function normalizeUnique(
   if (rarity === "common") {
     throw new ConfigLoadError(`${path}.rarity: uniques start at magic`);
   }
+  const itemLevel = requireFiniteNumber(row.itemLevel, `${path}.itemLevel`);
+  // Every unique drops inside a band: it appears at `itemLevel` and stops at
+  // `maxItemLevel` (exclusive), so early uniques leave the pool instead of
+  // competing with the ones authored for the current stretch of the campaign.
+  const maxItemLevel = requireFiniteNumber(
+    row.maxItemLevel,
+    `${path}.maxItemLevel`,
+  );
+  if (!(maxItemLevel > itemLevel)) {
+    throw new ConfigLoadError(
+      `${path}.maxItemLevel must be greater than itemLevel (${itemLevel})`,
+    );
+  }
   return {
     id,
     name: requireString(row.name, `${path}.name`),
     rarity,
     baseId,
-    itemLevel: requireFiniteNumber(row.itemLevel, `${path}.itemLevel`),
+    itemLevel,
+    maxItemLevel,
     price: requireFiniteNumber(row.price, `${path}.price`),
     modifiers: normalizeModifierList(row.modifiers, `${path}.modifiers`),
     procs: requireArray(row.procs, `${path}.procs`).map((p, i) =>

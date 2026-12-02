@@ -75,7 +75,7 @@ jobs:
 
       - name: Upload trend results
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: menu-performance-trend
           path: ${{ env.RESULTS }}/

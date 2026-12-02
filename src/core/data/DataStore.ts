@@ -80,6 +80,11 @@ export type EnemyDef = {
   breachDetourCells?: number;
   /** Multiplier on `combat.wall.damage` against structures; default `structures.json` breach block. */
   structureDamageMul?: number;
+  /**
+   * Art is a free stand-in for the final sprite (see CREDITS.md). Presentation
+   * only: gameplay reads nothing from it.
+   */
+  placeholderArt?: boolean;
   combat: EnemyCombatPartial;
 };
 

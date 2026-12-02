@@ -55,6 +55,12 @@ export type DamageHit = {
   attackerId?: string;
   /** The attacking kit's crit stats; player-dealt hits never crit here. */
   attackerCrit?: EnemyCritStats;
+  /**
+   * This hit was spawned by a conversion / gain row. It is already scaled and
+   * typed, so it skips the gear modifier, talents, the crit roll, the split
+   * hooks and the on-type riders: a split is one step deep, never a chain.
+   */
+  gain?: true;
 };
 
 type HitOptions = { sourceId?: string | undefined };
@@ -215,8 +221,30 @@ export type PlayerHitResolver = (
   meleeAttackerId?: string,
 ) => { damage: number; blocked?: boolean };
 
+/**
+ * One hit the player's gear splits off its physical damage. `convert` slices
+ * are **moved** (taken out of the physical hit), `gain` hits are **copied**
+ * (the physical hit keeps every point). Amounts are already scaled by the
+ * element's own bonus, so `applyDamage` only has to land them.
+ */
+export type DamageSplitPlan = {
+  converts: Array<{ type: DamageType; pct: number }>;
+  gains: Array<{ type: DamageType; amount: number }>;
+};
+
+/**
+ * Reads the equipped conversion / gain rows for one physical hit. Only called
+ * for player hits that deal physical damage and were not spawned by a split.
+ */
+export type DamageSplitResolver = (
+  target: Damageable,
+  hit: DamageHit,
+  physicalAmount: number,
+) => DamageSplitPlan | null;
+
 let damageDealtModifier: DamageDealtModifier | null = null;
 let playerHitResolver: PlayerHitResolver | null = null;
+let damageSplitResolver: DamageSplitResolver | null = null;
 
 /**
  * Everything the player deals to an enemy can crit: swings, shots, spells and
@@ -288,6 +316,11 @@ export function setDamageDealtModifier(next: DamageDealtModifier | null): void {
 /** Install / clear the hit-on-player resolver (gear runtime sets it). */
 export function setPlayerHitResolver(next: PlayerHitResolver | null): void {
   playerHitResolver = next;
+}
+
+/** Install / clear the conversion / gain resolver (gear runtime sets it). */
+export function setDamageSplitResolver(next: DamageSplitResolver | null): void {
+  damageSplitResolver = next;
 }
 
 /**
@@ -411,10 +444,18 @@ function noteEnemyHit(target: Damageable, hit: DamageHit, dealt: number): void {
   // Weapon hits pay their lifesteal in `gearProcs`, alongside the on-hit proc
   // roll, so they do not feed a sink here. Everything else the player lands
   // (spell, proc, talent, reflect, thorns) pays by its derived class.
-  if (hit.origin === "player" && hit.cause !== "weapon") {
+  // A split hit is typed, so it routes by its own class even off a weapon: a
+  // fire gain pays spell vamp while the swing's lifesteal stays on the swing.
+  if (
+    hit.origin === "player" &&
+    (hit.cause !== "weapon" || hit.gain === true)
+  ) {
     if (damageClass(hit.type) === "physical") applyLifeStealFromHit(dealt);
     else applySpellVampFromHit(dealt);
   }
+  // A split hit is one step deep: it pays its class's sustain but never feeds
+  // an on-type rider, so a frost gain cannot chain a shadow rider.
+  if (hit.gain === true) return;
   if (hit.cause !== "spell" || hit.type !== "frost" || !target.alive) return;
   const riderPct = talentFrostShadowRiderPct();
   if (riderPct > 0) {
@@ -447,6 +488,116 @@ export function applyKitDamage(
 }
 
 /**
+ * Gear conversion / gain rows for one hit. Conversion slices come out of
+ * `dealt`; gains ride on top as extra hits. Returns null when no row applies.
+ */
+function resolveSplitHits(
+  target: Damageable,
+  hit: DamageHit,
+  dealt: number,
+  gainMult: number,
+): {
+  dealt: number;
+  extra: Array<{ type: DamageType; amount: number }>;
+} | null {
+  if (
+    hit.gain === true ||
+    hit.origin !== "player" ||
+    !damageSplitResolver ||
+    damageClass(hit.type) !== "physical"
+  ) {
+    return null;
+  }
+  const plan = damageSplitResolver(target, hit, hit.amount);
+  if (!plan) return null;
+  const extra: Array<{ type: DamageType; amount: number }> = [];
+  let remaining = dealt;
+  // The planner already caps the converted share; these are final slices.
+  for (const convert of plan.converts) {
+    const slice = (remaining * convert.pct) / 100;
+    if (slice <= 0) continue;
+    remaining -= slice;
+    extra.push({ type: convert.type, amount: slice });
+  }
+  // A gain is the same swing, so it inherits the parent's crit result.
+  extra.push(...plan.gains.map((g) => ({ ...g, amount: g.amount * gainMult })));
+  return { dealt: remaining, extra };
+}
+
+/**
+ * Land the split hits after the physical one. A physical killing blow leaves
+ * nothing for the elemental overkill to hit, so it is simply spent.
+ */
+function landSplitHits(
+  target: Damageable,
+  hit: DamageHit,
+  extra: readonly { type: DamageType; amount: number }[],
+): void {
+  if (!target.alive) return;
+  for (const out of extra) {
+    applyDamage(target, {
+      ...hit,
+      type: out.type,
+      amount: out.amount,
+      gain: true,
+    });
+  }
+}
+
+/**
+ * Player-dealt damage before crit and conversion: the gear modifier
+ * (execute / wallbond), Sharp Edge, the talents and melee scaling, then ally
+ * mitigation. Allies and split hits are finished numbers, so they pass through.
+ */
+function playerHitAmount(
+  target: Damageable,
+  hit: DamageHit,
+  fromAlly: boolean,
+  fromSplit: boolean,
+): number {
+  let dealt =
+    fromAlly || fromSplit || !damageDealtModifier
+      ? hit.amount
+      : damageDealtModifier(target, hit);
+  if (
+    target.team === "enemy" &&
+    hit.origin === "player" &&
+    hit.cause === "weapon"
+  ) {
+    // Sharp Edge: flat weapon damage bought by the player's crit chance.
+    dealt += talentWeaponFlatDamage(playerTuning().critChancePct);
+  }
+  if (!fromAlly && !fromSplit) dealt = talentScaledDamage(target, dealt);
+  if (!fromSplit) dealt = meleeDamageScaled(target, hit, dealt);
+  return mitigateAllyHit(target, dealt);
+}
+
+/** Scale one hit by its crit result and report it to the talent hooks. */
+function applyCrit(
+  target: Damageable,
+  hit: DamageHit,
+  dealt: number,
+  roll: CritRoll,
+): number {
+  if (!roll.crit) {
+    // A split hit never rolled: it must not feed the non-crit pity counters.
+    if (hit.gain !== true && target.team === "enemy" && hitCansCrit(hit)) {
+      noteTalentNonCrit();
+    }
+    return dealt;
+  }
+  // Read the bonus before reporting the crit, so the crit that spends
+  // Combustion's stacks still gets their damage.
+  const critDamagePct =
+    playerTuning().critDamagePct + talentCritDamageBonusPct();
+  let scaled = dealt * (1 + critDamagePct / 100);
+  // Oddsmaker: a double crit adds a share of the crit's own damage.
+  if (roll.double) scaled *= 1 + talentDoubleCritBonusPct() / 100;
+  noteTalentCrit(target.id, hit.cause, roll.chancePct, critDamagePct);
+  return scaled;
+}
+
+/**
  * Apply one damage instance. Player-dealt damage passes through the gear
  * modifier (execute / wallbond); hits on the player pass through the resolver
  * (aegis) before any HP is lost. `attackerId` lets the resolver find who to
@@ -459,22 +610,9 @@ export function applyDamage(target: Damageable, hit: DamageHit): void {
   // no player crit roll and no player on-crit hooks. Its crit is rolled by the
   // ally, which hands over the finished number.
   const fromAlly = hit.origin === "ally";
-  let dealt =
-    fromAlly || !damageDealtModifier
-      ? hit.amount
-      : damageDealtModifier(target, hit);
+  const fromSplit = hit.gain === true;
+  let dealt = playerHitAmount(target, hit, fromAlly, fromSplit);
   const enemyCrit = rollEnemyCrit(target, hit.attackerCrit);
-  if (
-    target.team === "enemy" &&
-    hit.origin === "player" &&
-    hit.cause === "weapon"
-  ) {
-    // Sharp Edge: flat weapon damage bought by the player's crit chance.
-    dealt += talentWeaponFlatDamage(playerTuning().critChancePct);
-  }
-  if (!fromAlly) dealt = talentScaledDamage(target, dealt);
-  dealt = meleeDamageScaled(target, hit, dealt);
-  dealt = mitigateAllyHit(target, dealt);
   if (dealt <= 0) return;
   if (target.team === "player") {
     const incoming = resolvePlayerHit(target, dealt, hit, enemyCrit);
@@ -482,19 +620,15 @@ export function applyDamage(target: Damageable, hit: DamageHit): void {
     dealt = incoming.damage;
   }
   if (dealt <= 0) return;
-  const roll = fromAlly ? NO_CRIT : rollCrit(target, hit);
-  if (roll.crit) {
-    // Read the bonus before reporting the crit, so the crit that spends
-    // Combustion's stacks still gets their damage.
-    const critDamagePct =
-      playerTuning().critDamagePct + talentCritDamageBonusPct();
-    dealt *= 1 + critDamagePct / 100;
-    // Oddsmaker: a double crit adds a share of the crit's own damage.
-    if (roll.double) dealt *= 1 + talentDoubleCritBonusPct() / 100;
-    noteTalentCrit(target.id, hit.cause, roll.chancePct, critDamagePct);
-  } else if (target.team === "enemy" && hitCansCrit(hit)) {
-    noteTalentNonCrit();
-  }
+  const beforeCrit = dealt;
+  const roll = fromAlly || fromSplit ? NO_CRIT : rollCrit(target, hit);
+  dealt = applyCrit(target, hit, dealt, roll);
+  // Conversion moves a slice out of the physical hit before HP is lost, so the
+  // total a conversion deals is unchanged. Gains are copies: they land on top,
+  // scaled by the parent's crit but not by the physical hit's own bonuses.
+  const critMult = beforeCrit > 0 ? dealt / beforeCrit : 1;
+  const split = resolveSplitHits(target, hit, dealt, critMult);
+  if (split) dealt = split.dealt;
   target.hp = Math.max(0, target.hp - dealt);
   if (roll.crit) target.onDamaged?.(dealt, hit, true);
   else target.onDamaged?.(dealt, hit);
@@ -505,4 +639,5 @@ export function applyDamage(target: Damageable, hit: DamageHit): void {
   // After the hit has landed (and any death is reported), so the shadow rider
   // cannot kill a target twice or count its death twice.
   noteEnemyHit(target, hit, dealt);
+  if (split) landSplitHits(target, hit, split.extra);
 }

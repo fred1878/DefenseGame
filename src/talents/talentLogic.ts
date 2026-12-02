@@ -1194,12 +1194,6 @@ export function talentBonus(
   return { modifiers, procs };
 }
 
-/**
- * Repair a loaded talent block: drop unknown ids, clamp ranks, replay the tree
- * station by station, and refund every vigil when the saved ranks no longer fit
- * the rules (data changed). Saves from before talents existed get points for the
- * nights already won.
- */
 /** Vigils earned: the saved total, or a credit for nights already won. */
 function savedEarned(
   raw: Partial<SaveTalents> | null,
@@ -1294,6 +1288,13 @@ export function talentsLegal(
   );
 }
 
+/**
+ * Repair a loaded talent block: drop unknown ids, clamp ranks, then replay the
+ * tree station by station. The replay keeps every saved rank the rules still
+ * allow and skips the rest, so a rank orphaned by a data edit is refunded on its
+ * own instead of clearing the whole build. Saves from before talents existed get
+ * points for the nights already won.
+ */
 export function normalizeSaveTalents(
   raw: unknown,
   catalog: TalentCatalog,
@@ -1303,9 +1304,5 @@ export function normalizeSaveTalents(
     raw && typeof raw === "object" ? (raw as Partial<SaveTalents>) : null;
   const earned = savedEarned(saved, catalog, nightsWon);
   const wanted = savedRanks(saved, catalog);
-  const rebuilt = replayStations(catalog, wanted, earned);
-  const valid = Object.entries(wanted).every(
-    ([id, rank]) => talentRank(rebuilt, id) === rank,
-  );
-  return valid ? rebuilt : { ranks: {}, earned };
+  return replayStations(catalog, wanted, earned);
 }

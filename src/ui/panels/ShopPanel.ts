@@ -47,6 +47,7 @@ import {
   shopHeader,
   shopSections,
   type ActionView,
+  type ShopCardView,
 } from "../gearPanel/shopPanelView";
 
 const GRID_TOP = 242;
@@ -222,6 +223,11 @@ export class ShopPanel {
     );
   };
 
+  /** The card's `i` button opens the item's expanded info card. */
+  private readonly openCardInfo = (view: ShopCardView): void => {
+    if (view.info) this.itemInfo.open(view.info);
+  };
+
   /**
    * Build the grid's card slots up to `count`, the items the current page
    * actually shows, so a nine-item shop does not pay for twelve cards' worth of
@@ -236,6 +242,7 @@ export class ShopPanel {
           COLS_X[i % 2]!,
           GRID_TOP + Math.floor(i / 2) * ROW_PITCH,
           this.onCardTap,
+          { onInfo: this.openCardInfo },
         ),
       );
     }

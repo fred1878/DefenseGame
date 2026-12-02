@@ -674,7 +674,11 @@ function bitmapLabel(
     setFontStyle: (next) => {
       const wantBold = next === "bold";
       if (wantBold === bold) return label;
-      const weight = { size: style.size, bold: wantBold, title: style.title };
+      const weight = {
+        size: style.size,
+        bold: wantBold,
+        ...(style.title ? { title: true } : {}),
+      };
       const nextMetrics = ensureCardLabelFont(scene, weight);
       if (!nextMetrics) return label;
       metrics = nextMetrics;
@@ -785,8 +789,8 @@ export function createCardLabel(
       color: style.color,
       ...(style.bold ? { bold: true } : {}),
       ...(style.title ? { title: true } : {}),
-      originX: style.originX,
-      originY: style.originY,
+      ...(style.originX !== undefined ? { originX: style.originX } : {}),
+      ...(style.originY !== undefined ? { originY: style.originY } : {}),
       ...(style.letterSpacing ? { letterSpacing: style.letterSpacing } : {}),
     }),
   );

@@ -161,9 +161,18 @@ export function bootstrapDefenseWorld(
   const playerInvulnMs = playerTuning().nightSpawnInvulnMs;
   scene.physics.add.collider(player.sprite, obstacleGroup);
   const enemyGroup = scene.physics.add.group();
+  // The crowd may press on the hero but must never shove it: run enemy
+  // separation with the player body marked immovable so only the enemy is
+  // moved out. Player.setVelocityFromStick clears the flag every frame.
+  const playerBody = player.sprite.body as Phaser.Physics.Arcade.Body;
   const playerEnemyCollider = scene.physics.add.collider(
     player.sprite,
     enemyGroup,
+    undefined,
+    () => {
+      playerBody.immovable = true;
+      return true;
+    },
   );
   scene.physics.add.collider(enemyGroup, enemyGroup);
   scene.physics.add.collider(enemyGroup, obstacleGroup);

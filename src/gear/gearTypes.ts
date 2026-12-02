@@ -256,36 +256,207 @@ export type ItemBase = {
 export type AffixTier = { minItemLevel: number; min: number; max: number };
 
 /**
+ * A named run of an affix's tiers: `from` is the 1-based index of the first
+ * tier it names, and it keeps that name until the next band starts. One affix
+ * therefore reads as several names (`Sturdy` → `Solid` → `Impenetrable`) as
+ * the tiers climb, without the item losing which affix it rolled.
+ */
+export type AffixTierBand = { from: number; name: string };
+
+/**
+ * A band a param may roll in: resolved once at roll time and saved on the
+ * affix roll, so the item keeps the number it rolled even after a rebalance.
+ */
+export type BandValue = { min: number; max: number };
+
+/** An authored effect param: a fixed number, or a band that rolls per item. */
+export type AffixParam = number | BandValue;
+
+/**
  * Mechanics an affix can roll. Only the magnitude is rolled (the affix's tier
  * value): everything else is authored here, so the info card and the combat
- * hooks read one row either way. `killHeal` / `killRefund` fill `healPct` /
- * `ms` and must be authored with `trigger: "kill"`.
+ * hooks read one row either way. A fixed field may be a {@link BandValue}
+ * instead of a number, in which case each item rolls its own value.
+ * `killHeal` / `killRefund` fill `healPct` / `ms` and must be authored with
+ * `trigger: "kill"`.
  */
 export type AffixMechanic =
   | { kind: "thorns" }
-  | { kind: "execute"; belowPct: number }
-  | { kind: "wallbond"; rangeWu: number }
+  | { kind: "execute"; belowPct: AffixParam }
+  | { kind: "wallbond"; rangeWu: AffixParam }
   | {
       kind: "flurry";
       weapon: WeaponKind;
-      maxStacks: number;
-      durationMs: number;
+      maxStacks: AffixParam;
+      durationMs: AffixParam;
     }
-  | { kind: "momentum"; maxStacks: number; durationMs: number }
+  | { kind: "momentum"; maxStacks: AffixParam; durationMs: AffixParam }
   | { kind: "killHeal" }
   | { kind: "killRefund" }
   | { kind: "conditionDamage"; condition: AffixCondition };
 
+/**
+ * Damage an affix moves into an element. `convert` **moves** a slice out of
+ * physical damage; `gain` **copies** it — the hit keeps every point of
+ * physical damage and a second elemental hit lands on the same target. The
+ * rolled tier value is the share in percent, so a conversion row reads
+ * `{ split: "convert", … }` with no extra param to resolve.
+ */
+export type AffixSplitEffect =
+  | { split: "convert"; from: "physical"; to: DamageType }
+  | {
+      split: "gain";
+      from: "physical";
+      to: DamageType;
+      /** `weapon`: weapon-caused hits only; `any`: every physical hit. */
+      scope: "weapon" | "any";
+      /** Generation 3: share of the gain that splashes to a nearby enemy. */
+      splashPct?: number;
+      /** Radius of the splash, in world units. Required with `splashPct`. */
+      radiusWu?: number;
+    };
+
+/** A resolved split row on an item: the rolled share and its scope. */
+export type AffixDamageSplit = {
+  kind: "convert" | "gain";
+  to: DamageType;
+  /** Rolled share of the hit's physical damage, percent (0–100). */
+  pct: number;
+  /** Gain only: which hits copy. Conversion always takes every physical hit. */
+  scope?: "weapon" | "any";
+  splashPct?: number;
+  radiusWu?: number;
+};
+
+/**
+ * The closed condition vocabulary a rider may read. A condition's numeric
+ * arguments are band-valued and roll per item, so two copies of one affix can
+ * pay out under different thresholds.
+ */
+export type RiderCondition =
+  | "whileBelowHpPct"
+  | "whileAboveHpPct"
+  | "vsBelowHpPct"
+  | "vsAboveHpPct"
+  | "whileStationaryMs"
+  | "whileMoving"
+  | "afterMissMs"
+  | "afterHitTakenMs"
+  | "afterDodgeMs"
+  | "afterKillMs"
+  | "noDamageTakenMs"
+  | "outOfCombatMs"
+  | "atRangeMin"
+  | "nearbyEnemiesMin"
+  | "vsArmourAbove"
+  | "vsShielded"
+  | "atFullResource";
+
+export const RIDER_CONDITIONS = [
+  "whileBelowHpPct",
+  "whileAboveHpPct",
+  "vsBelowHpPct",
+  "vsAboveHpPct",
+  "whileStationaryMs",
+  "whileMoving",
+  "afterMissMs",
+  "afterHitTakenMs",
+  "afterDodgeMs",
+  "afterKillMs",
+  "noDamageTakenMs",
+  "outOfCombatMs",
+  "atRangeMin",
+  "nearbyEnemiesMin",
+  "vsArmourAbove",
+  "vsShielded",
+  "atFullResource",
+] as const satisfies readonly RiderCondition[];
+
+/** The argument keys a condition may carry, in a fixed order for RNG draws. */
+export const RIDER_ARG_KEYS = ["pct", "ms", "wu", "n", "value"] as const;
+export type RiderArgKey = (typeof RIDER_ARG_KEYS)[number];
+export type RiderArgs = Partial<Record<RiderArgKey, AffixParam>>;
+
+/**
+ * An optional conditional block on a stat effect: the base stat is always on
+ * and the rider pays a second band while its condition holds. Generation 1 has
+ * no rider; one rider per effect, never two.
+ */
+export type AffixRider = {
+  condition: RiderCondition;
+  args?: RiderArgs;
+  value: AffixParam;
+};
+
+/** A resolved rider: the rolled condition arguments and the bonus it adds. */
+export type AffixRiderState = {
+  condition: RiderCondition;
+  args: Partial<Record<RiderArgKey, number>>;
+  modifier: StatModifier;
+};
+
+/** What feeds a ramp's stacks. Closed set, one source per ramp. */
+export const RAMP_SOURCES = [
+  "consecutiveHit",
+  "skillUsed",
+  "hitTaken",
+] as const;
+export type RampSource = (typeof RAMP_SOURCES)[number];
+
+/**
+ * A ramp turns a flat stat into an in-fight build-up: the base stat is always
+ * on, and every qualifying event adds `perStack` up to `maxStacks`. One ramp
+ * per effect, never two. Generation 1 rows carry none.
+ */
+export type AffixRamp = {
+  source: RampSource;
+  perStack: AffixParam;
+  maxStacks: AffixParam;
+  decayMs: AffixParam;
+};
+
+/** A resolved ramp, with its rolled bands and the stat it adds per stack. */
+export type AffixRampState = {
+  /** Item uid + affix id; the stack identity, so two items never pool. */
+  key: string;
+  source: RampSource;
+  perStack: number;
+  maxStacks: number;
+  decayMs: number;
+  modifier: StatModifier;
+};
+
 /** Template for what an affix adds; the rolled value fills `value` (or the proc's power). */
 export type AffixEffect =
-  | { stat: FlatStatId }
-  | { stat: "elementDamagePct"; element: DamageType }
-  | { stat: "classDamagePct"; class: DamageClass }
-  | { stat: "spellDamagePct" | "spellCooldownPct"; spells: string[] }
-  | { proc: "dot"; damageType: DamageType; chancePct: number; ms: number }
-  | { proc: "slow"; chancePct: number; ms: number }
-  | { proc: "stun"; chancePct: number }
-  | { mechanic: AffixMechanic };
+  | { stat: FlatStatId; rider?: AffixRider; ramp?: AffixRamp }
+  | {
+      stat: "elementDamagePct";
+      element: DamageType;
+      rider?: AffixRider;
+      ramp?: AffixRamp;
+    }
+  | {
+      stat: "classDamagePct";
+      class: DamageClass;
+      rider?: AffixRider;
+      ramp?: AffixRamp;
+    }
+  | {
+      stat: "spellDamagePct" | "spellCooldownPct";
+      spells: string[];
+      rider?: AffixRider;
+      ramp?: AffixRamp;
+    }
+  | {
+      proc: "dot";
+      damageType: DamageType;
+      chancePct: AffixParam;
+      ms: AffixParam;
+    }
+  | { proc: "slow"; chancePct: AffixParam; ms: AffixParam }
+  | { proc: "stun"; chancePct: AffixParam }
+  | { mechanic: AffixMechanic }
+  | AffixSplitEffect;
 
 export type AffixDef = {
   id: string;
@@ -302,6 +473,14 @@ export type AffixDef = {
   /** Pseudo-set the affix belongs to; the family row holds its bonuses. */
   family?: string;
   tiers: AffixTier[];
+  /**
+   * Item level at which the affix stops rolling (exclusive). A generation
+   * filter only: an item that already carries the affix keeps its saved tier.
+   * Omitted means the affix never retires.
+   */
+  maxItemLevel?: number;
+  /** Display names for runs of tiers; item names use the rolled tier's band. */
+  tierBands?: AffixTierBand[];
   effect: AffixEffect;
 };
 
@@ -604,6 +783,12 @@ export type UniqueDef = {
   baseId: string;
   /** Lowest roll level at which this unique can appear. */
   itemLevel: number;
+  /**
+   * Item level at which this unique stops rolling (exclusive). Required on
+   * every unique so old ones leave the pool instead of competing with the
+   * ones authored for the current stretch of the campaign.
+   */
+  maxItemLevel: number;
   price: number;
   modifiers: StatModifier[];
   procs: OnHitProc[];
@@ -697,6 +882,13 @@ export type RolledAffix = {
   spell?: string;
   /** Roll provenance; absent on items rolled before it was recorded. */
   roll?: AffixRoll;
+  /**
+   * Band params resolved at roll time, keyed by their field name (`chancePct`,
+   * `ms`, `belowPct`, `rangeWu`, `maxStacks`, `durationMs`). Absent when the
+   * affix authors no bands, and on items rolled before bands existed; stat
+   * resolution then falls back to the band midpoint.
+   */
+  params?: Record<string, number>;
 };
 
 /** Owned item as stored in the save; stats are resolved from the catalog at runtime. */

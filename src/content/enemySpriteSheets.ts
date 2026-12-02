@@ -1,0 +1,257 @@
+import type Phaser from "phaser";
+import { enemyTextureKey, SPRITE_DISPLAY, type PlayerCardinal } from "./assets";
+
+/**
+ * Animated placeholder enemy art. Each clip is one packed sheet whose rows are
+ * `n, e, s, w` (see `scripts/assets/pack-enemy-placeholder-sheets.py`), so a
+ * facing is a row index and a clip is a column range. Packs that only draw one
+ * direction are mirrored into the other rows by that script.
+ *
+ * A sheet is looked up by texture key, so the tier rows that reuse their base
+ * line's key (`grunt_t2`, `grunt_t3`) animate too. Frame count and cell size
+ * come from the packed PNG, so the catalog cannot drift from the art.
+ */
+
+/** Clip names, in registration order. */
+const ENEMY_ANIM_CLIPS = ["idle", "walk", "attack"] as const;
+
+type EnemyAnimClip = (typeof ENEMY_ANIM_CLIPS)[number];
+
+type EnemySpriteSheet = {
+  /** Enemy id: texture key `enemy_<id>`, art under `assets/sprites/enemies/<id>/`. */
+  id: string;
+  /** Square cell size in source art px. */
+  cell: number;
+  /**
+   * Field size, in the units of `SPRITE_DISPLAY.enemy`: sized so the art inside
+   * the cell reads at the size of the 64 wu static art it replaces.
+   */
+  displaySize: number;
+  /** Frames per second per clip. `idle` and `walk` are required; `attack` is optional. */
+  clips: { idle: number; walk: number; attack?: number };
+};
+
+/** Packed row order, top to bottom: the index is the sheet row. */
+const ENEMY_ANIM_ROWS = ["n", "e", "s", "w"] as const;
+
+const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = [
+  {
+    // Admurin "Monster Pack Skeletons" (CC-BY 4.0): no attack art.
+    id: "grunt",
+    cell: 128,
+    displaySize: 231,
+    clips: { idle: 5, walk: 8 },
+  },
+  {
+    // Calciumtrice "4 Direction Animated Warrior" (CC-BY 4.0): the ward's slow
+    // armoured guard. 49 wu/s over an 8-frame walk: 7 fps keeps the stride with
+    // the ground covered.
+    id: "ward",
+    cell: 64,
+    displaySize: 111,
+    clips: { idle: 6, walk: 7, attack: 14 },
+  },
+  {
+    // Gothul "Complete 32x32 RPG Combat Pack" (OGA-BY 4.0). Single direction:
+    // the packer mirrors `e` and reuses it front/back.
+    id: "fast_sapper",
+    cell: 32,
+    displaySize: 86,
+    clips: { idle: 5, walk: 10, attack: 14 },
+  },
+  {
+    // CraftPix "Vampire 4-direction Pixel Sprite" (OGA-BY 3.0): the skirmisher's
+    // stalker. 128 wu/s over a 6-frame walk: 12 fps keeps the stride with the
+    // ground covered. The sheet's drop shadow is baked in (`_full` layers).
+    id: "skirmisher",
+    cell: 64,
+    displaySize: 137,
+    clips: { idle: 5, walk: 12, attack: 14 },
+  },
+  {
+    // Admurin "Enemy Galore I" golem (CC-BY 4.0): the heavy bruiser. Drawn facing
+    // right, so the packer mirrors it for `w` and reuses it for `n`/`s`.
+    // 4 frames at 46 wu/s is a deliberate lurch: 4 fps reads heavy, not fast.
+    id: "bruiser",
+    cell: 64,
+    displaySize: 130,
+    clips: { idle: 4, walk: 4, attack: 10 },
+  },
+  {
+    // Admurin "Monster Pack Bovine" boar (CC-BY 4.0): the charger's lowered-head
+    // lunge. A pig lies flat in its cell (a quarter as tall as it is long), so
+    // its display size is set off the drawn length, not the height.
+    id: "charger",
+    cell: 128,
+    displaySize: 221,
+    clips: { idle: 5, walk: 9, attack: 8 },
+  },
+  {
+    // Admurin "Monster Pack Skeletons" witch doctor (CC-BY 4.0): the lobber.
+    // The pack has no attack clip, so its flask toss (`Skill`) is the attack.
+    id: "lobber",
+    cell: 128,
+    displaySize: 234,
+    clips: { idle: 5, walk: 6, attack: 8 },
+  },
+  {
+    // Admurin "Pixel Art Bosses" Gollux (CC-BY 4.0): the slow siege, 60 px of
+    // rock filling its cell. Drawn facing right, mirrored for `w`; 27 wu/s at
+    // 8 fps for the walk, and a 17-frame swing that lands on its 1 s attack.
+    id: "slow_siege",
+    cell: 128,
+    displaySize: 126,
+    clips: { idle: 5, walk: 8, attack: 16 },
+  },
+  {
+    // CraftPix "4-Direction Vampire Pixel Pack 2" (OGA-BY 3.0): the reaver's
+    // grave revenant, the same 64 px family as the skirmisher's stalker.
+    // 107 wu/s over a 6-frame walk: 12 fps keeps the stride with the ground.
+    id: "reaver",
+    cell: 64,
+    displaySize: 128,
+    clips: { idle: 4, walk: 12, attack: 14 },
+  },
+  {
+    // wulax "[LPC] Medieval fantasy character sprites" (OGA-BY 3.0): the
+    // javelineer's leather raider, spear thrust. LPC packs one transparent
+    // layer per body part and clip and has no idle, so the packer composites
+    // body, gear and weapon and holds a ready thrust frame as the idle. Only
+    // the attack clip carries a weapon: the pack draws none on its walk.
+    id: "javelineer",
+    cell: 64,
+    displaySize: 72,
+    clips: { idle: 1, walk: 12, attack: 9 },
+  },
+  {
+    // wulax LPC plate-armoured archer: the sentry's bow draw. 40 wu/s over a
+    // 9-frame walk: 6 fps keeps the stride with the ground covered.
+    id: "sentry_archer",
+    cell: 64,
+    displaySize: 80,
+    clips: { idle: 1, walk: 6, attack: 12 },
+  },
+  {
+    // wulax LPC skeleton archer (expansion pack 0.04 bow): the arrow-rain
+    // archer. Its 13-frame draw at 12 fps lands on the 900 ms windup.
+    id: "arrow_rain_archer",
+    cell: 64,
+    displaySize: 85,
+    clips: { idle: 1, walk: 6, attack: 12 },
+  },
+];
+
+const sheetTextureKey = (
+  sheet: EnemySpriteSheet,
+  clip: EnemyAnimClip,
+): string => `enemy_${sheet.id}_${clip}`;
+
+const enemyAnimKey = (
+  sheet: EnemySpriteSheet,
+  clip: EnemyAnimClip,
+  card: PlayerCardinal,
+): string => `${sheetTextureKey(sheet, clip)}_${card}`;
+
+const SHEETS_BY_TEXTURE_KEY = new Map(
+  ENEMY_SPRITE_SHEETS.map((sheet) => [`enemy_${sheet.id}`, sheet]),
+);
+
+export function enemySpriteSheetFor(
+  textureKey: string,
+): EnemySpriteSheet | undefined {
+  return SHEETS_BY_TEXTURE_KEY.get(textureKey);
+}
+
+/** One spritesheet per enemy clip, queued by the loader and filtered nearest. */
+export const ENEMY_SPRITE_SHEET_ASSETS = ENEMY_SPRITE_SHEETS.flatMap((sheet) =>
+  ENEMY_ANIM_CLIPS.filter((clip) => sheet.clips[clip] !== undefined).map(
+    (clip) => ({
+      key: sheetTextureKey(sheet, clip),
+      file: `${sheet.id}/${clip}.png`,
+      frameWidth: sheet.cell,
+      frameHeight: sheet.cell,
+    }),
+  ),
+);
+
+/** Movement speed (wu/s) above which the walk cycle plays instead of idle. */
+export const ENEMY_ANIM_MOVE_MIN_SPEED_WU = 6;
+
+/**
+ * Texture a spawn starts on: the sheet's idle clip, else the static art (every
+ * spawn faces south first).
+ */
+export function enemySpriteTexture(textureKey: string): string {
+  const sheet = enemySpriteSheetFor(textureKey);
+  return sheet
+    ? sheetTextureKey(sheet, "idle")
+    : enemyTextureKey(textureKey, "s");
+}
+
+/** Field size (source px, before world scaling) for an enemy texture key. */
+export function enemySpriteDisplaySize(textureKey: string): number {
+  return enemySpriteSheetFor(textureKey)?.displaySize ?? SPRITE_DISPLAY.enemy;
+}
+
+/** Play the clip for a facing; a pack without attack art keeps walking. */
+export function playEnemyAnim(
+  sprite: Phaser.GameObjects.Sprite,
+  sheet: EnemySpriteSheet,
+  clip: EnemyAnimClip,
+  card: PlayerCardinal,
+): void {
+  const key = enemyAnimKey(sheet, sheet.clips[clip] ? clip : "walk", card);
+  // A pooled or destroyed sprite has no scene; nothing to play on.
+  if (!sprite.scene?.anims.exists(key)) return;
+  sprite.play(key, true);
+}
+
+/** Frames in a loaded clip sheet; 0 when the texture never loaded. */
+function clipFrameCount(
+  scene: Phaser.Scene,
+  texture: string,
+  cell: number,
+): number {
+  if (!scene.textures.exists(texture)) return 0;
+  const image = scene.textures.get(texture).getSourceImage();
+  return Math.floor(image.width / cell);
+}
+
+/** One clip's four facing rows, in sheet order; existing animations are kept. */
+function registerClipRows(
+  scene: Phaser.Scene,
+  sheet: EnemySpriteSheet,
+  clip: EnemyAnimClip,
+  texture: string,
+  frameRate: number,
+  frames: number,
+): void {
+  for (const [row, card] of ENEMY_ANIM_ROWS.entries()) {
+    const key = enemyAnimKey(sheet, clip, card);
+    if (scene.anims.exists(key)) continue;
+    const start = row * frames;
+    scene.anims.create({
+      key,
+      frames: scene.anims.generateFrameNumbers(texture, {
+        start,
+        end: start + frames - 1,
+      }),
+      frameRate,
+      repeat: clip === "attack" ? 0 : -1,
+    });
+  }
+}
+
+/** Register `<textureKey>_<clip>_<cardinal>` once per scene; skips unloaded sheets. */
+export function registerEnemySpriteSheetAnimations(scene: Phaser.Scene): void {
+  for (const sheet of ENEMY_SPRITE_SHEETS) {
+    for (const clip of ENEMY_ANIM_CLIPS) {
+      const frameRate = sheet.clips[clip];
+      if (frameRate === undefined) continue;
+      const texture = sheetTextureKey(sheet, clip);
+      const frames = clipFrameCount(scene, texture, sheet.cell);
+      if (frames === 0) continue;
+      registerClipRows(scene, sheet, clip, texture, frameRate, frames);
+    }
+  }
+}
