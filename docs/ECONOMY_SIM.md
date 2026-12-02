@@ -43,10 +43,12 @@ Output goes to `sim-output/` (gitignored):
 
 A run costs roughly linearly in `runs × strategies × nights`. Power, score and
 talent effects are memoised per gear / talent object, so the same candidate
-loadout is only rated once per night; 60 runs over 20 nights took about 290
+loadout is only rated once per night; 60 runs over 20 nights took about 270
 seconds with `--jobs 4` on the 27-strategy roster of the 29 Nov 2026 refit
-(runs replay many more lost nights than before), so the current 30 strategies
-run roughly a tenth longer, and one thread takes about three times that
+(runs replay many more lost nights than before) and take about 186 s on the
+current 30-strategy roster, whose easier nights 7–10 mean fewer lost-night
+replays (mean nights played 39.4 → 36.7), and one thread takes about three
+times that
 (strategies are pulled from one shared queue, so workers stay busy even though
 `ranged` takes twice as long as `saver`). Run a single strategy for a quick
 check, and send big sweeps to `sim.yml` rather than an agent container.
@@ -839,11 +841,14 @@ roster at the time:
 
 Mean finish 80.2% → 88.2%, mean losses p50 29.3 → 24.1, median final power
 ratio 0.317 → 0.514, mean nights played 49 → 44. Night 20 used to sit below
-the 1.0 threshold at every tier (power ratio p90 0.67); now its tiers straddle
-it (p10 0.29, p90 1.09), so the top save can win it and the bottom still
-cannot — that is the wealth sensitivity the flat ends were hiding. Nights 8
-and 10 are the low point of the early ramp (53% each) and night 12 is still
-soft (69%). These are model numbers: it over-predicts nights 14–20 by ~10–15
+the 1.0 threshold at every tier (power ratio p90 0.67); on this curve its tiers
+straddled it (p10 0.29, p90 1.09), so the top save could win it and the bottom
+still could not — that is the wealth sensitivity the flat ends were hiding.
+The late re-authoring has since taken that back: on the 2 December 2026 run
+(60 runs × 30 strategies, seed 1) night 20 reads p10 0.41, p50 0.62, p90 0.97,
+so no tier clears 1.0 and even the p90 save wins it about half the time.
+Nights 8 and 10 are the low point of the early ramp (53% each) and night 12 is
+still soft (69%). These are model numbers: it over-predicts nights 14–20 by ~10–15
 points, so re-check with `mode=fights` before shipping the curve.
 
 ### Composition re-author (30 November 2026, early hours)
@@ -880,15 +885,25 @@ composition:
 | night | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
 |---|---|---|---|---|---|---|---|---|
 | factored | 50 | 53 | 47 | 57 | 55 | 47 | 47 | 34 |
-| tiered | 53 | 56 | 50 | 61 | 55 | 46 | 42 | 37 |
+| tiered, 30 Nov | 53 | 56 | 50 | 61 | 55 | 46 | 42 | 37 |
+| tiered, 2 Dec | 54 | 55 | 50 | 49 | 48 | 43 | 42 | 38 |
 
-Nights 1–12 are untouched and read the same. The ladder lands within ~5 points
-everywhere, so the priced budget did hold while the body count nearly doubled:
-night 20 fields 223 bodies, but each is ~60% of the hp of the ×2.95 scaled
-grunt it replaces. Night 19 is now the spike (42%, flagged too hard, p50 power
-ratio 0.74) while 20 holds 37%: shave 19 or add to 20 before reading the top
-of the curve. `mode=fights` is still the arbiter for the late nights, and
-`docs/sim-baselines/economy.json` is stale until the bands are re-recorded.
+Nights 1–12 are untouched and read the same. On the 30 November pair the ladder
+lands within ~5 points everywhere, so the priced budget did hold while the body
+count nearly doubled: night 20 fields 223 bodies, but each is ~60% of the hp of
+the ×2.95 scaled grunt it replaces.
+
+The 30 November tiered row was measured before `a5fb3159` refitted the power
+model and nights 5–12 were re-authored later that day; the 13–20 waves
+themselves did not change again. Re-read on the 2 December run (60 runs × 30 strategies, seed 1) on the
+same waves, nights 16 and 17 are 49 and 48 — 12 and 7 points below the cells
+above — while 13–15 and 18–20 stay within 3. There is no single spike left to
+shave: nights 16–20 are all flagged too hard and decline smoothly
+(49 / 48 / 43 / 42 / 38), night 19 at 42% (p50 power ratio 0.73, against 0.74
+above) and 20 the low point at 38%. If the top of the curve needs work it is
+the whole 16–20 block, not one night. `mode=fights` is still the arbiter for
+the late nights, and `docs/sim-baselines/economy.json` is stale until the bands
+are re-recorded.
 
 ### Composition re-author, nights 5–12 (30 November 2026)
 
