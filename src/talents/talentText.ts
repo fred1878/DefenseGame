@@ -269,6 +269,28 @@ export function lockLine(
   return lockReason(catalog, talents, loc) ?? "";
 }
 
+/**
+ * The chain a node sits behind, with each prerequisite's rank against the rank
+ * it needs: "Needs Fifth Wind 1/1". Survivor's station V is a five-node wind
+ * chain into Nine Lives, so the price of the capstone should read on the card
+ * before the points are spent, not only as a lock reason.
+ */
+export function requirementLine(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  loc: TalentLocation,
+): string {
+  const reqs = loc.node.requires ?? [];
+  if (reqs.length === 0) return "";
+  const nodes = catalog.trees.flatMap((tree) => tree.nodes);
+  const parts = reqs.map((req) => {
+    const node = nodes.find((n) => n.id === req.node);
+    return `${node?.name ?? req.node} ${talentRank(talents, req.node)}/${req.minRank}`;
+  });
+  const unmet = reqs.some((req) => talentRank(talents, req.node) < req.minRank);
+  return `${unmet ? "Needs" : "After"} ${parts.join(" · ")}`;
+}
+
 /** "PACT · BLADE + HEX". */
 export function pactTag(catalog: TalentCatalog, pact: TalentPactDef): string {
   const names = pact.trees.map(
