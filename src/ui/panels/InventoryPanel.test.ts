@@ -63,6 +63,30 @@ describe("InventoryPanel", () => {
     expect(h.onDismiss).toHaveBeenCalledTimes(1);
   });
 
+  it("closes without tearing down, and reopens on the current save", () => {
+    const h = open(panelSave(1, 0, [owned(1, "leather_cap")]));
+    const built = h.scene.created.length;
+
+    h.tap("inv-close");
+    // A closed panel keeps every object but reports no tap targets.
+    expect(h.ids()).toEqual([]);
+    expect(h.scene.created).toHaveLength(built);
+    expect(h.onDismiss).toHaveBeenCalledTimes(1);
+
+    // Town applies a change while it is closed; reopening refreshes from it.
+    h.onChange(panelSave(2, 500));
+    h.panel.reopen();
+    expect(h.scene.created).toHaveLength(built);
+    expect(h.ids()).toContain("inv-close");
+    expect(h.texts().join("\n")).toContain("Night 2");
+    expect(h.onDismiss).toHaveBeenCalledTimes(1);
+
+    // Destroying the kept panel dismisses once more and drops its targets.
+    h.panel.destroy();
+    expect(h.onDismiss).toHaveBeenCalledTimes(2);
+    expect(h.ids()).toEqual([]);
+  });
+
   it("pages a full bag and lists consumables, without icon textures", () => {
     const items = Array.from({ length: 25 }, (_, i) =>
       owned(i + 1, "leather_cap"),

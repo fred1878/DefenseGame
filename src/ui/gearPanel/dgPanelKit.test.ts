@@ -140,12 +140,12 @@ describe("DgKit controls", () => {
     tile.show(view, { selected: true });
     fake(tile.tap!.zone).emit("pointerup");
     expect(onTile).toHaveBeenCalledTimes(1);
-    expect(fake(tile.badge).last("setText")).toEqual(["3"]);
+    expect(fake(tile.badge!.obj).last("setText")).toEqual(["3"]);
 
     tile.show(null, { emptyIcon: "lock", dim: true });
     tile.setVisible(false);
     tile.setVisible(true);
-    expect(fake(tile.badge).last("setText")).toEqual([""]);
+    expect(fake(tile.badge!.obj).last("setText")).toEqual([""]);
   });
 
   it("builds a tile's level and info badges only when a view needs one", () => {
@@ -160,7 +160,7 @@ describe("DgKit controls", () => {
     expect(glyphs()).toHaveLength(0);
     // A badge is built when one is actually drawn, and so is the info glyph.
     tile.show({ icon: "sword", color: "#ff8800", badge: "3" }, { info: true });
-    expect(fake(tile.badge!).last("setText")).toEqual(["3"]);
+    expect(fake(tile.badge!.obj).last("setText")).toEqual(["3"]);
     expect(glyphs()).toHaveLength(1);
   });
 
@@ -169,11 +169,25 @@ describe("DgKit controls", () => {
     const tile = kit.tile(40, 300, 64, null);
     tile.show({ icon: "sword", color: "#ff8800", badge: "3" });
     tile.show(null);
-    expect(tile.badge!.visible).toBe(false);
+    expect(tile.badge!.obj.visible).toBe(false);
     // `setVisible` only touches a badge the current view draws.
     tile.setVisible(false);
     tile.setVisible(true);
-    expect(tile.badge!.visible).toBe(false);
+    expect(tile.badge!.obj.visible).toBe(false);
+  });
+
+  it("keeps lazily built badges under the objects created after the tile", () => {
+    const { kit, scene } = makeKit();
+    const tile = kit.tile(40, 300, 64, null, { onInfo: () => undefined });
+    // Stands in for the panel chrome (the detail card) built after the grid.
+    const marker = kit.box(0, 0, 1, 1, { fill: "#000000" });
+    tile.show({ icon: "sword", color: "#ff8800", badge: "3" }, { info: true });
+    const info = scene.made("text").find((t) => t.args[2] === "i")!;
+    const end = kit.root.getIndex(marker.g);
+    expect(kit.root.getIndex(tile.badge!.obj)).toBeLessThan(end);
+    expect(
+      kit.root.getIndex(info as unknown as Phaser.GameObjects.GameObject),
+    ).toBeLessThan(end);
   });
 
   it("falls back to vector art when the panel textures are missing", () => {

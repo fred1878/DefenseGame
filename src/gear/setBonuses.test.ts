@@ -11,7 +11,7 @@ import type {
   UniqueDef,
 } from "./gearTypes";
 import { resolveItem, sumItemStats } from "./itemStats";
-import { setProgressLabel, setProgressLines, setTotals } from "./setBonuses";
+import { setProgressDetails, setProgressLabel, setTotals } from "./setBonuses";
 
 const frostAffix = (id: string): AffixDef => ({
   id,
@@ -62,6 +62,7 @@ const northPlate: UniqueDef = {
   rarity: "rare",
   baseId: "cap",
   itemLevel: 1,
+  maxItemLevel: 6,
   price: 10,
   modifiers: [],
   procs: [],
@@ -106,7 +107,7 @@ describe("set totals", () => {
     expect(totals.modifiers).toEqual([{ stat: "armour", value: 5 }]);
     // The 3-piece mechanic is not live yet.
     expect(totals.mechanics).toEqual([]);
-    expect(totals.progress[0]!.next?.pieces).toBe(3);
+    expect(totals.progress[0]!.bonuses.map((b) => b.pieces)).toEqual([2, 3]);
   });
 
   it("grants the three-piece mechanic across items", () => {
@@ -116,7 +117,6 @@ describe("set totals", () => {
     ];
     const totals = setTotals(catalog, items);
     expect(totals.progress[0]!.pieces).toBe(3);
-    expect(totals.progress[0]!.next).toBeNull();
     expect(totals.mechanics).toEqual([{ kind: "thorns", flat: 3 }]);
   });
 
@@ -288,10 +288,31 @@ describe("subtype sets", () => {
     expect(stats.flat.armour).toBeGreaterThanOrEqual(4);
   });
 
-  it("lists a subtype set among the focused item's own lines", () => {
+  it("lists only the focused item's own sets", () => {
     const blade = resolveItem(subtypeCatalog, item(1, []))!;
-    const lines = setProgressLines(subtypeCatalog, [blade], blade);
-    expect(lines[0]).toContain("Blade 1/3");
+    const bow = resolveItem(subtypeCatalog, item(2, [], undefined, "bow"))!;
+    const details = setProgressDetails(subtypeCatalog, [blade, bow], blade);
+    expect(details.map((d) => d.label)).toEqual(["Blade 1/3"]);
+    expect(details[0]!.bonuses).toEqual([
+      { text: "2 pieces · +4 armour", met: false },
+      { text: "3 pieces · attack speed per kill", met: false },
+    ]);
+    expect(details[0]!.complete).toBe(false);
+  });
+
+  it("marks the thresholds the equipped pieces have reached", () => {
+    const blade = resolveItem(subtypeCatalog, item(1, []))!;
+    const details = setProgressDetails(subtypeCatalog, [blade], blade);
+    expect(details[0]!.bonuses.map((b) => b.met)).toEqual([false, false]);
+    const pair = [blade, resolveItem(subtypeCatalog, item(2, []))!];
+    expect(
+      setProgressDetails(subtypeCatalog, pair, blade)[0]!.bonuses.map(
+        (b) => b.met,
+      ),
+    ).toEqual([true, false]);
+    expect(setProgressDetails(subtypeCatalog, pair, blade)[0]!.complete).toBe(
+      false,
+    );
   });
 
   it("counts an item in every subtype set it matches", () => {
@@ -336,11 +357,24 @@ describe("set text", () => {
     expect(setProgressLabel(progress)).toBe("Frostbound 1/3");
   });
 
-  it("lists the focused item's own family first", () => {
+  it("leaves other equipped sets off an item that is not in them", () => {
     const north = resolveItem(catalog, item(1, [], "north_plate"))!;
     const frost = resolveItem(catalog, item(2, ["frost_a"]))!;
-    const lines = setProgressLines(catalog, [north, frost], frost);
-    expect(lines[0]).toContain("Frostbound 1/3");
-    expect(lines[1]).toContain("Wall of the North 1/1");
+    expect(
+      setProgressDetails(catalog, [north, frost], frost).map((d) => d.label),
+    ).toEqual(["Frostbound 1/3"]);
+    expect(
+      setProgressDetails(catalog, [north, frost], north).map((d) => d.label),
+    ).toEqual(["Wall of the North 1/1"]);
+  });
+
+  it("counts pieces no higher than the top threshold", () => {
+    const four = [1, 2, 3, 4].map(
+      (uid) => resolveItem(subtypeCatalog, item(uid, []))!,
+    );
+    const details = setProgressDetails(subtypeCatalog, four, four[0]!);
+    expect(details[0]!.label).toBe("Blade 3/3");
+    expect(details[0]!.complete).toBe(true);
+    expect(details[0]!.bonuses.every((b) => b.met)).toBe(true);
   });
 });

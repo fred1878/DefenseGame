@@ -37,6 +37,10 @@ import {
   registerCombatPvfxAnimations,
 } from "../../content/combatPvfxAssets";
 import {
+  ENEMY_SPRITE_SHEET_ASSETS,
+  registerEnemySpriteSheetAnimations,
+} from "../../content/enemySpriteSheets";
+import {
   MELEE_FX_ASSETS,
   MELEE_FX_ROOT,
   registerMeleeFxAnimations,
@@ -95,6 +99,9 @@ export function queueMinimalTownBootAssets(
   for (const { key, file } of UI_PART_ASSETS) {
     loader.image(key, `${UI_PART_ROOT}/${file}`);
   }
+  // Panel line icons: the town HUD draws the `coins` frame in its purse, status
+  // cost and plate cost, so the strip has to exist before those bake.
+  queueUiIcons(loader);
   // Pixelify Sans + Departure Mono digits before the Town HUD and name plates rasterise.
   for (const { key, file } of STRUCTURE_IMAGE_ASSETS) {
     loader.image(key, `${STRUCTURE_ASSET_ROOT}/${file}`);
@@ -111,7 +118,7 @@ export function queueMinimalTownBootAssets(
   queueDigitFont(loader, `${DIGIT_FONT_PATH}${fontQ}`);
 }
 
-/** Post–Town-ready icons: HUD art, spell icons, gear / talent icons. */
+/** Post–Town-ready icons: HUD art, spell icons, talent icons. */
 export function queueTownIconAssets(
   loader: Phaser.Loader.LoaderPlugin,
   baseUrl: string,
@@ -125,8 +132,6 @@ export function queueTownIconAssets(
   for (const { key, file } of UI_ASSETS) {
     loader.image(key, `${UI_ASSET_ROOT}/${file}`);
   }
-  // Gear / shop panels: line icons.
-  queueUiIcons(loader);
   // Talent tree: its own silhouettes, chosen per talent.
   queueTalentIcons(loader);
 }
@@ -162,6 +167,17 @@ export function queueDefenseBootAssets(
   }
   for (const { key, file, kind } of ALLY_SPRITE_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/sprites/allies/${kind}/${file}`);
+  }
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of ENEMY_SPRITE_SHEET_ASSETS) {
+    loader.spritesheet(key, `${ASSET_ROOT}/sprites/enemies/${file}`, {
+      frameWidth,
+      frameHeight,
+    });
   }
   for (const { key, file } of DEFENSE_OBSTACLE_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/sprites/obstacles/${file}`);
@@ -219,6 +235,7 @@ export function queueDefenseBootAssets(
 }
 
 function afterDefenseAssetsLoaded(scene: Phaser.Scene): void {
+  registerEnemySpriteSheetAnimations(scene);
   registerHolyFxAnimations(scene);
   registerIceFxAnimations(scene);
   registerCombatPvfxAnimations(scene);

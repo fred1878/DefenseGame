@@ -175,6 +175,7 @@ function panelItemsRaw(): Record<string, unknown> {
         rarity: "legendary",
         baseId: "steel_sword",
         itemLevel: 8,
+        maxItemLevel: 13,
         price: 400,
         procs: [],
         note: "The blade holds yesterday's fire.",

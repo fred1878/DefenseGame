@@ -1,4 +1,8 @@
-import { gearSpellDamageMult, gearSpellEchoRoll } from "../../gear/gearRuntime";
+import {
+  gearNoteSkillUsed,
+  gearSpellDamageMult,
+  gearSpellEchoRoll,
+} from "../../gear/gearRuntime";
 import { dotDamageMult } from "../../combat/rules/dotDamage";
 import type Phaser from "phaser";
 import { recordSpellCast } from "../../e2e/combatTally";
@@ -363,6 +367,8 @@ export class DefenseSpellDirector {
       stickY,
     );
     if (begun === false) return;
+    const now = this.host.scene.time?.now;
+    if (now !== undefined) gearNoteSkillUsed(now);
     if (isE2EEnabled()) recordSpellCast(spellId);
     this.host.channelAreaStarted = false;
     this.channelTicks.reset();

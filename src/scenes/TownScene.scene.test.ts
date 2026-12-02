@@ -15,7 +15,7 @@ type TownInternals = {
   debugButton: { container: Phaser.GameObjects.Container };
   gearButton: { container: Phaser.GameObjects.Container };
   fullscreenButton: { container: Phaser.GameObjects.Container };
-  statusText: Phaser.GameObjects.Text;
+  hud: { statusText: Phaser.GameObjects.Text };
 };
 
 function textsUnder(obj: Phaser.GameObjects.GameObject): string[] {
@@ -44,7 +44,7 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
 
   it("boots Boot -> Town with shipped data and textures over HTTP", () => {
     expect(h.game.scene.isActive("Boot")).toBe(false);
-    expect(internals.statusText.text).toContain("Wall L0");
+    expect(internals.hud.statusText.text).toContain("Wall L0");
     expect(server.requests).toContain("/data/town_buildings.json");
     // A real texture decoded by the loader (not Phaser's __MISSING).
     const keys = h.game.textures.getTextureKeys();
@@ -69,8 +69,8 @@ describe("TownScene (real Phaser, jsdom + canvas)", () => {
     expect(byText("1")).toBeDefined();
     // No title line: the NIGHT column and its moon are the night readout.
     expect(byText("Town — Day")).toBeUndefined();
-    expect(internals.statusText.text).toContain("Wall L");
-    expect(internals.statusText.text).not.toMatch(/Night|Gold/);
+    expect(internals.hud.statusText.text).toContain("Wall L");
+    expect(internals.hud.statusText.text).not.toMatch(/Night|Gold/);
     // Framed box of the 164 px bar: x 23-515, y 20-129.
     for (const t of headerTexts) {
       if (!t.text) continue;

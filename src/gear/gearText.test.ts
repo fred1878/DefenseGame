@@ -16,17 +16,26 @@ import {
   nightDropLines,
   procCardParts,
   procLabel,
+  rampLabel,
+  riderConditionLabel,
   spellLabel,
+  splitCardParts,
+  splitDetailLabel,
   weaponLine,
 } from "./gearText";
 import { effectivePlayerTuning, gearStatsFor, resolveItem } from "./itemStats";
 import type {
   ActiveAbilityDef,
   AffixCondition,
+  AffixDamageSplit,
+  AffixRampState,
+  AffixRiderState,
   GearMechanic,
   ItemInstance,
+  RiderCondition,
   SaveGear,
 } from "./gearTypes";
+import { RIDER_CONDITIONS } from "./gearTypes";
 
 const catalog = gearFixture();
 
@@ -50,6 +59,44 @@ describe("gearText labels", () => {
     );
     expect(mechanicLabel({ kind: "aegis", cooldownMs: 8000, charges: 3 })).toBe(
       "First 3 hits taken ignored · one back every 8s",
+    );
+  });
+
+  it("writes ramp tooltips as complete sentences", () => {
+    const ramp = (overrides: Partial<AffixRampState> = {}): AffixRampState => ({
+      key: "1:ramp",
+      source: "hitTaken",
+      perStack: 5,
+      maxStacks: 4,
+      decayMs: 4250,
+      modifier: { stat: "damagePct", value: 5 },
+      ...overrides,
+    });
+
+    expect(rampLabel(ramp())).toBe(
+      "+5% Weapon damage per hit taken (up to 4 stacks; all expire after 4.25s without taking a hit)",
+    );
+    expect(
+      rampLabel(
+        ramp({
+          source: "consecutiveHit",
+          decayMs: 1800,
+          modifier: { stat: "attackSpeedPct", value: 3 },
+        }),
+      ),
+    ).toBe(
+      "+3% Attack speed per consecutive hit (up to 4 stacks; all expire after 1.8s without a hit)",
+    );
+    expect(
+      rampLabel(
+        ramp({
+          source: "skillUsed",
+          decayMs: 6500,
+          modifier: { stat: "spellCooldownPct", spell: "meteor", value: 5 },
+        }),
+      ),
+    ).toBe(
+      "−5% Meteor cooldown per skill cast (up to 4 stacks; all expire after 6.5s without a cast)",
     );
   });
 
@@ -317,6 +364,56 @@ describe("gearText labels", () => {
     );
   });
 
+  it("words the chain, counter, blast and aura mechanics", () => {
+    const stormchain: GearMechanic = {
+      kind: "stormchain",
+      everyHits: 5,
+      damage: 8,
+      jumps: 3,
+      rangeWu: 150,
+      damageType: "lightning",
+    };
+    expect(mechanicLabel(stormchain)).toBe(
+      "Every 5 hits: 8 Lightning to 3 enemies within 150 wu",
+    );
+    expect(mechanicCardLabel(stormchain)).toBe("Every 5 hits: chain 8");
+
+    const riposte: GearMechanic = {
+      kind: "riposte",
+      charges: 3,
+      bonusPct: 25,
+      durationMs: 4000,
+    };
+    expect(mechanicLabel(riposte)).toBe(
+      "When hit: bank a counter (max 3) · next weapon hit +25% damage, 4s",
+    );
+    expect(mechanicCardLabel(riposte)).toBe("Counter +25% after a hit");
+
+    const soulflare: GearMechanic = {
+      kind: "soulflare",
+      damagePctMaxHp: 30,
+      radiusWu: 100,
+      damageType: "fire",
+      cooldownMs: 6000,
+    };
+    expect(mechanicLabel(soulflare)).toBe(
+      "On kill: 30% of its max HP as Fire within 100 wu, once per 6s",
+    );
+    expect(mechanicCardLabel(soulflare)).toBe("30% max HP blast on kill");
+
+    const arcAura: GearMechanic = {
+      kind: "arcAura",
+      intervalMs: 2000,
+      damage: 4,
+      radiusWu: 90,
+      damageType: "lightning",
+    };
+    expect(mechanicLabel(arcAura)).toBe(
+      "Every 2s: 4 Lightning to enemies within 90 wu",
+    );
+    expect(mechanicCardLabel(arcAura)).toBe("4 aura / 2s");
+  });
+
   it("writes the active ability line", () => {
     const rally: ActiveAbilityDef = {
       id: "rally",
@@ -453,6 +550,87 @@ describe("nightDropLines", () => {
       "…and 1 more",
       "Bag full — extra loot sold for 7g",
     ]);
+  });
+});
+
+describe("split labels", () => {
+  it("words a gain with its weapon scope and splash, and a conversion plainly", () => {
+    const gain: AffixDamageSplit = {
+      kind: "gain",
+      to: "fire",
+      pct: 20,
+      scope: "weapon",
+      splashPct: 50,
+      radiusWu: 150,
+    };
+    expect(splitCardParts(gain)).toEqual({
+      before: "Gain ",
+      value: "20%",
+      after: " Fire",
+    });
+    expect(splitDetailLabel(gain)).toBe(
+      "20% of physical damage added as fire on weapon hits · splash 50% within 150 wu",
+    );
+    const convert: AffixDamageSplit = { kind: "convert", to: "water", pct: 30 };
+    expect(splitCardParts(convert)).toEqual({
+      before: "Convert ",
+      value: "30%",
+      after: " Water",
+    });
+    expect(splitDetailLabel(convert)).toBe(
+      "30% of physical damage becomes water",
+    );
+    expect(
+      splitDetailLabel({ kind: "gain", to: "fire", pct: 20, scope: "any" }),
+    ).toBe("20% of physical damage added as fire");
+  });
+});
+
+describe("riderConditionLabel", () => {
+  it("reads every condition with its rolled args", () => {
+    const cases: [RiderCondition, AffixRiderState["args"], string][] = [
+      ["whileBelowHpPct", { pct: 50 }, "while below 50% HP"],
+      ["whileAboveHpPct", { pct: 80 }, "while above 80% HP"],
+      ["vsBelowHpPct", { pct: 30 }, "vs targets below 30% HP"],
+      ["vsAboveHpPct", { pct: 70 }, "vs targets above 70% HP"],
+      ["whileStationaryMs", { ms: 1250 }, "while stationary 1.25s"],
+      ["whileMoving", {}, "while moving"],
+      ["afterMissMs", { ms: 2000 }, "within 2s of a miss"],
+      ["afterHitTakenMs", { ms: 3000 }, "within 3s of taking a hit"],
+      ["afterDodgeMs", { ms: 1500 }, "within 1.5s of a dodge"],
+      ["afterKillMs", { ms: 4000 }, "within 4s of a kill"],
+      ["noDamageTakenMs", { ms: 5000 }, "after 5s without damage"],
+      ["outOfCombatMs", { ms: 6000 }, "out of combat 6s"],
+      ["atRangeMin", { wu: 120 }, "at 120+ wu"],
+      ["nearbyEnemiesMin", { n: 3 }, "with 3+ nearby enemies"],
+      ["vsArmourAbove", { value: 25 }, "vs armour > 25"],
+      ["vsShielded", {}, "vs shielded"],
+      ["atFullResource", {}, "at full resource"],
+    ];
+    for (const [condition, args, text] of cases) {
+      expect(riderConditionLabel(condition, args)).toBe(text);
+    }
+    // Every authored condition is worded; none falls through the switch.
+    expect(new Set(cases.map(([condition]) => condition)).size).toBe(
+      RIDER_CONDITIONS.length,
+    );
+  });
+
+  it("falls back to zero when a condition carries no rolled args", () => {
+    for (const condition of RIDER_CONDITIONS) {
+      expect(riderConditionLabel(condition, {})).toBeTypeOf("string");
+    }
+    expect(riderConditionLabel("whileBelowHpPct", {})).toBe(
+      "while below 0% HP",
+    );
+    expect(riderConditionLabel("whileStationaryMs", {})).toBe(
+      "while stationary 0s",
+    );
+    expect(riderConditionLabel("atRangeMin", {})).toBe("at 0+ wu");
+    expect(riderConditionLabel("nearbyEnemiesMin", {})).toBe(
+      "with 0+ nearby enemies",
+    );
+    expect(riderConditionLabel("vsArmourAbove", {})).toBe("vs armour > 0");
   });
 });
 

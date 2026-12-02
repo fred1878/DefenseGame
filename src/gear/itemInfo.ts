@@ -16,7 +16,10 @@ import {
   mechanicLabel,
   modifierLabel,
   procLabel,
+  rampLabel,
+  riderLabel,
   round2,
+  splitDetailLabel,
   spellLabel,
   traitEffectSummary,
 } from "./gearText";
@@ -25,6 +28,7 @@ import { affixRollRange, type ResolvedItem } from "./itemStats";
 import type {
   AffixDef,
   AffixEffect,
+  AffixSplitEffect,
   GearCatalog,
   GearMechanic,
   ItemType,
@@ -82,20 +86,47 @@ function statUnit(m: StatModifier): string {
   return FLAT_STAT_LABELS[m.stat].pct ? "%" : "";
 }
 
+/** A fixed number, or a rolled band read as `min–max`. */
+function paramText(value: unknown): string {
+  if (typeof value === "number") return num(value);
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && "min" in value && "max" in value) {
+    const band = value as { min: number; max: number };
+    return `${num(band.min)}–${num(band.max)}`;
+  }
+  return String(value);
+}
+
+/** Conversion / gain template: what moves or copies into which element. */
+function splitText(effect: AffixSplitEffect): string {
+  const parts = [`split: ${effect.split}`, `${effect.from} → ${effect.to}`];
+  if (effect.split === "convert") return parts.join(" · ");
+  parts.push(effect.scope);
+  if (effect.splashPct !== undefined) {
+    parts.push(`splash ${num(effect.splashPct)}%`);
+  }
+  if (effect.radiusWu !== undefined) parts.push(`@${num(effect.radiusWu)}`);
+  return parts.join(" · ");
+}
+
 /** Plain description of an affix template (`stat: armour`, `proc: dot fire`). */
 function effectText(effect: AffixEffect): string {
+  if ("split" in effect) return splitText(effect);
   if ("mechanic" in effect) {
     const m = effect.mechanic;
     const rest = Object.entries(m)
       .filter(([k]) => k !== "kind")
-      .map(([k, v]) => `${k}: ${typeof v === "number" ? num(v) : String(v)}`)
+      .map(([k, v]) => `${k}: ${paramText(v)}`)
       .join(" · ");
     return [`mechanic: ${m.kind}`, rest].filter(Boolean).join(" · ");
   }
   if ("proc" in effect) {
-    const parts = [`proc: ${effect.proc}`, `${num(effect.chancePct)}% chance`];
+    const parts = [
+      `proc: ${effect.proc}`,
+      `${paramText(effect.chancePct)}% chance`,
+    ];
     if (effect.proc === "dot") parts.push(damageTypeLabel(effect.damageType));
-    if ("ms" in effect) parts.push(`${num(effect.ms)} ms`);
+    if ("ms" in effect) parts.push(`${paramText(effect.ms)} ms`);
     return parts.join(" · ");
   }
   if (effect.stat === "elementDamagePct") {
@@ -222,6 +253,24 @@ function gameplayFields(r: ResolvedItem): ItemInfoField[] {
     fields.push({
       label: `mechanic:${m.kind}`,
       value: `${mechanicText(m)} · ${mechanicLabel(m)}`,
+    });
+  }
+  for (const s of r.splits) {
+    fields.push({
+      label: `${s.kind}:${s.to}`,
+      value: `${num(s.pct)}% · ${splitDetailLabel(s)}`,
+    });
+  }
+  for (const rider of r.riders) {
+    fields.push({
+      label: `rider:${rider.condition}`,
+      value: riderLabel(rider),
+    });
+  }
+  for (const ramp of r.ramps) {
+    fields.push({
+      label: `ramp:${ramp.source}`,
+      value: rampLabel(ramp),
     });
   }
   if (r.active) {

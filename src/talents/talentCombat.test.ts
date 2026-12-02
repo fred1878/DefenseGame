@@ -24,9 +24,11 @@ import {
   talentSpellEcho,
   talentStunDurationMs,
 } from "../combat/rules/talentHooks";
+import { configureRamps, noteRampEvent, rampTick } from "../gear/affixRamps";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 import {
   drainTalentHudEvents,
+  gearRampBuffViews,
   holdTheLineRing,
   nineLivesState,
   talentBuffViews,
@@ -60,7 +62,10 @@ const never = () => 1;
 
 // The shared vitest project runs every file in one module graph, so leave no
 // armed talent behind for the next file's damage maths.
-afterEach(() => resetTalentCombat());
+afterEach(() => {
+  resetTalentCombat();
+  configureRamps([]);
+});
 
 beforeEach(() => {
   resetTalentCombat();
@@ -261,6 +266,10 @@ describe("refused death", () => {
 
     expect(player.hp).toBe(40);
     expect(talentPlayerWarding()).toBe(true);
+    // The plate explains the ward from the refusal that paid it.
+    expect(talentBuffViews().find((v) => v.id === "ward")?.detail).toBe(
+      "A lethal blow is refused once a night: the last 3 s of health comes back, then 1 s of ward",
+    );
     noteTalentMovement(5001, false);
     expect(talentPlayerWarding()).toBe(false);
   });
@@ -685,6 +694,12 @@ describe("hud state", () => {
       current: 1,
       max: 5,
     });
+    // The description is the talent card's own line, worded and numbered from
+    // the installed talent, so a rebalance cannot leave the plate stale.
+    expect(byId.get("grit")?.detail).toBe(
+      "A hit taken adds +1 flat reduction to +4 stacks, held 6 s",
+    );
+    expect(byId.get("armourStacks")?.detail).toContain("+3 armour");
   });
 
   it("drops a lapsed buff instead of showing a zero-second entry", () => {
@@ -701,6 +716,35 @@ describe("hud state", () => {
     ]);
     noteTalentMovement(2000, false);
     expect(talentBuffViews()).toEqual([]);
+  });
+
+  it("reports a gear ramp's stacks and decay clock", () => {
+    configureRamps([
+      {
+        key: "1:of_haste",
+        source: "consecutiveHit",
+        perStack: 2,
+        maxStacks: 4,
+        decayMs: 1500,
+        modifier: { stat: "attackSpeedPct", value: 2 },
+      },
+    ]);
+    noteRampEvent("consecutiveHit", 1000);
+    const view = gearRampBuffViews(1300)[0]!;
+    expect(view).toMatchObject({
+      id: "1:of_haste",
+      label: "Haste",
+      stacks: 1,
+      remainingMs: 1200,
+      durationMs: 1500,
+    });
+    // The HUD shows the current count only; the cap stays in the tooltip.
+    expect(view.stacksMax).toBeUndefined();
+    expect(view.detail).toContain("up to 4 stacks");
+    expect(view.detail).toContain("1.5s without a hit");
+
+    rampTick(2500);
+    expect(gearRampBuffViews(2500)).toEqual([]);
   });
 
   it("reports the Nine Lives buffer for the pips", () => {

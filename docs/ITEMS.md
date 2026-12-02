@@ -328,8 +328,13 @@ summed — nothing about a set is stored in the save.
   never bypass a cap, and its mechanics merge with the same `mergeMechanics`
   path as item rows. Stacking rows are sourced `set:<id>`, so a set stacks once
   rather than once per piece.
-- **Text.** The item detail lists `Frostbound 2/3 · next: …` for active families,
-  authored sets and subtype sets, the focused item's own first.
+- **Text.** The item detail lists the families, authored sets and subtype sets
+  the focused item itself belongs to — its own affix families, its `setId` and
+  its base's subtype set — as a `Light 3/3` headline plus one row per threshold
+  (`2 pieces · +4% move speed`). A finished set's headline is gold, an
+  incomplete one's is dim; earned rows are gold and pending rows dim. The count
+  stops at the top threshold, so four Light pieces still read `Light 3/3`, and
+  an item outside a set never shows that set's line.
 
 ## 5. Stat caps
 

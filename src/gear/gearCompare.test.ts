@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { gearFixture } from "../test/gearFixture";
 import { compareGear, goldAfterRow } from "./gearCompare";
 import { equipItem } from "./inventory";
-import type { ItemInstance, SaveGear } from "./gearTypes";
+import type {
+  AffixDef,
+  GearCatalog,
+  ItemInstance,
+  SaveGear,
+} from "./gearTypes";
 
 const catalog = gearFixture();
 
@@ -42,6 +47,36 @@ describe("compareGear", () => {
     });
     expect(byLabel["Max HP"]?.delta).toBe("▲5");
     expect(compareGear(catalog, g, g)).toEqual([]);
+  });
+
+  it("lists conversion and gain rows against the equipped gear", () => {
+    const splitAffix: AffixDef = {
+      id: "of_kindling",
+      label: "of Kindling",
+      position: "suffix",
+      types: ["meleeWeapon"],
+      weight: 1,
+      pool: "stat",
+      trigger: "hit",
+      tiers: [{ minItemLevel: 1, min: 10, max: 20 }],
+      effect: { split: "gain", from: "physical", to: "fire", scope: "weapon" },
+    };
+    const splitCatalog: GearCatalog = {
+      ...catalog,
+      affixes: { ...catalog.affixes, of_kindling: splitAffix },
+    };
+    const blade = item(1, "blade", {
+      rarity: "magic",
+      affixes: [{ id: "of_kindling", value: 20 }],
+    });
+    const g = gear([blade]);
+    const rows = compareGear(splitCatalog, g, equipItem(splitCatalog, g, 1));
+    expect(rows.find((r) => r.label === "Fire gain")).toMatchObject({
+      from: "0%",
+      to: "20%",
+      delta: "▲20%",
+      better: true,
+    });
   });
 
   it("shows weapon DPS, keyed element / spell rows and worse changes", () => {

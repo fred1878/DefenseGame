@@ -15,6 +15,7 @@ import {
   pactRankLabel,
   pactTag,
   rankLabel,
+  requirementLine,
 } from "./talentText";
 
 const cat = talentFixture();
@@ -70,6 +71,14 @@ describe("talentText", () => {
       "R2 · 2 EACH · 2 + 2 TO GO",
       "R3 · 3 EACH · 3 + 3 TO GO",
     ]);
+  });
+
+  it("shows the chain a node sits behind, met or not", () => {
+    expect(requirementLine(cat, empty, loc("a2y"))).toBe("Needs A One 0/1");
+    expect(
+      requirementLine(cat, { ranks: { a1: 1 }, earned: 9 }, loc("a2y")),
+    ).toBe("After A One 1/1");
+    expect(requirementLine(cat, empty, loc("a1"))).toBe("");
   });
 
   it("names ranks", () => {

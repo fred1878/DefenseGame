@@ -24,6 +24,7 @@ import type { FortifyScene } from "../scenes/FortifyScene";
 import type { StructureTypeId } from "../structures/structureTypes";
 import { activeTownUiHost, activeEndlessSetupScene } from "./townUiHost";
 import { getE2EState, publishE2E, type DefenseGameE2EApi } from "./e2eGlobal";
+import { E2E_WALL_HP_OVERRIDE_KEY } from "./wallHpOverride";
 import { castTally, combatTally, resetCombatTally } from "./combatTally";
 import { startFixedStep, stepGame, stopFixedStep } from "./fixedStep";
 import { peekDataStore, peekSave, setSave } from "../core/registryKeys";
@@ -246,6 +247,19 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     },
     getDefenseWallHp() {
       return activeDefenseE2e(game)?.wallHp() ?? 0;
+    },
+    setDefenseWallHp(hp: number) {
+      const next = Math.max(0, Math.floor(hp));
+      // One owner for the registry key: the live scene when there is one,
+      // otherwise the API seeds it for the next night start.
+      const defense = activeDefenseE2e(game);
+      if (defense) defense.setWallHp(next);
+      else game.registry.set(E2E_WALL_HP_OVERRIDE_KEY, next);
+    },
+    clearDefenseWallHpOverride() {
+      const defense = activeDefenseE2e(game);
+      if (defense) defense.clearWallHpOverride();
+      else game.registry.remove(E2E_WALL_HP_OVERRIDE_KEY);
     },
     e2eBottomChromeTextureKey() {
       return activeDefenseE2e(game)?.bottomChromeTextureKey() ?? null;

@@ -49,6 +49,11 @@ export type TownOverlaysHost = {
   onStartNewSaveSlot(slotIndex: number): void;
   /** Persist gear / gold / talent changes from the Gear and Talents panels. */
   onGearChanged(save: SaveGame): void;
+  /**
+   * Persist a shop stock refill, which changes only `save.shops`. Kept apart
+   * from `onGearChanged` so Town can skip the loadout and town re-bake.
+   */
+  onShopStockChanged(save: SaveGame): void;
   /** Persist a Fortify change (layout, gold, Yard level). */
   onFortifyChanged(save: SaveGame): void;
   /** Fortify closed: refresh Town from the (possibly changed) save. */
@@ -65,6 +70,8 @@ export class TownOverlays {
   gearPanel: ShopPanel | InventoryPanel | null = null;
   /** Closed shop panels, kept built so reopening costs a refresh. */
   private readonly shopPanels = new Map<ShopId, ShopPanel>();
+  /** The closed Inventory panel, kept built for the same reason. */
+  private inventoryPanel: InventoryPanel | null = null;
   talentPanel: TalentPanel | null = null;
   traitwrightPanel: TraitwrightPanel | null = null;
   private defenseLoadingOverlay: TownDefenseLoadingOverlay | null = null;
@@ -140,6 +147,14 @@ export class TownOverlays {
   /** Inventory (town Gear button), or a shop (trader / blacksmith) with Buy + Sell tabs. */
   openGearPanel(shop?: ShopId): void {
     if (this.gearPanel) return;
+    // Both kinds of gear panel are kept alive between opens: `close()` only
+    // suspends one, so a reopen is a refresh instead of a rebuild of every card
+    // and text.
+    if (!shop && this.inventoryPanel) {
+      this.gearPanel = this.inventoryPanel;
+      this.inventoryPanel.reopen();
+      return;
+    }
     const catalog = getGearCatalog();
     const ctx: GearPanelContext = {
       catalog,
@@ -157,20 +172,15 @@ export class TownOverlays {
       };
       const before = this.host.getSave();
       const stocked = ensureShopStock(before, ctx.shop.ctx, rng);
-      if (stocked !== before) this.host.onGearChanged(stocked);
-    }
-    if (shop) {
-      // Kept alive between opens: `close()` only suspends the panel, so this
-      // is a refresh instead of a full rebuild of every card and text.
+      if (stocked !== before) this.host.onShopStockChanged(stocked);
+
       const cached = this.shopPanels.get(shop);
       if (cached) {
         this.gearPanel = cached;
         cached.reopen();
         return;
       }
-    }
-    if (shop) {
-      const panel = new ShopPanel(
+      const shopPanel = new ShopPanel(
         this.scene,
         () => this.host.getSave(),
         (save) => this.host.onGearChanged(save),
@@ -179,11 +189,11 @@ export class TownOverlays {
         },
         ctx,
       );
-      this.shopPanels.set(shop, panel);
-      this.gearPanel = panel;
+      this.shopPanels.set(shop, shopPanel);
+      this.gearPanel = shopPanel;
       return;
     }
-    this.gearPanel = new InventoryPanel(
+    const inventory = new InventoryPanel(
       this.scene,
       () => this.host.getSave(),
       (save) => this.host.onGearChanged(save),
@@ -192,6 +202,8 @@ export class TownOverlays {
       },
       ctx,
     );
+    this.inventoryPanel = inventory;
+    this.gearPanel = inventory;
   }
 
   /** Talent tree; learn / reset persist through `onGearChanged` (stats re-apply). */
@@ -243,6 +255,8 @@ export class TownOverlays {
   teardown(): void {
     for (const panel of this.shopPanels.values()) panel.destroy();
     this.shopPanels.clear();
+    this.inventoryPanel?.destroy();
+    this.inventoryPanel = null;
     this.gearPanel?.destroy();
     this.gearPanel = null;
     this.talentPanel?.destroy();

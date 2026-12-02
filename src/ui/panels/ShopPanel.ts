@@ -5,15 +5,8 @@ import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { ModalPanel } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
-import {
-  fitGoldText,
-  fitTextShrinking,
-  setTextColor,
-  setTextFontStyle,
-  DgKit,
-  type Box,
-  type Tap,
-} from "../gearPanel/dgPanelKit";
+import type { CardLabel } from "../gearPanel/cardLabelAtlas";
+import { DgKit, type Box, type Tap } from "../gearPanel/dgPanelKit";
 import {
   createActionBar,
   createCard,
@@ -67,7 +60,7 @@ const ACTION_Y = 1100;
 type Chip = {
   id: GearFilter | null;
   box: ReturnType<DgKit["box"]>;
-  label: Phaser.GameObjects.Text;
+  label: CardLabel;
   tap: Tap;
 };
 
@@ -81,8 +74,8 @@ type Chip = {
 export class ShopPanel {
   private readonly kit: DgKit;
   private readonly modal: ModalPanel;
-  private readonly subtitle: Phaser.GameObjects.Text;
-  private readonly goldText: Phaser.GameObjects.Text;
+  private readonly subtitle: CardLabel;
+  private readonly goldText: CardLabel;
   private readonly closeTap: Tap;
   private readonly tabs: ReturnType<DgKit["tabs"]>;
   private readonly chips: Chip[] = [];
@@ -99,7 +92,7 @@ export class ShopPanel {
   private readonly lockedLayer: Phaser.GameObjects.Container;
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
-  private readonly footnote: Phaser.GameObjects.Text;
+  private readonly footnote: CardLabel;
   private readonly itemInfo: ItemInfoOverlay;
   private state: GearPanelState;
   private perPage = 12;
@@ -158,7 +151,7 @@ export class ShopPanel {
         fill: DG_THEME.bgRaised,
         radius: 16,
       });
-      const label = kit.text(28, 192, "", { size: 13, originY: 0.5 });
+      const label = kit.label(28, 192, "", { size: 13, originY: 0.5 });
       const chip: Chip = {
         id: null,
         box,
@@ -185,27 +178,6 @@ export class ShopPanel {
       this.dispatch({ type: "page", delta }),
     );
 
-    // The cards' `i` button opens the item's expanded info card.
-    for (let i = 0; i < 12; i++) {
-      const x = COLS_X[i % 2]!;
-      const y = GRID_TOP + Math.floor(i / 2) * ROW_PITCH;
-      this.cards.push(
-        createCard(
-          kit,
-          x,
-          y,
-          (card) => {
-            if (card.key === null) return;
-            this.dispatch(
-              this.state.tab === "bag"
-                ? { type: "select", uid: card.key }
-                : { type: "selectOffer", index: card.key },
-            );
-          },
-          this.openCardInfo,
-        ),
-      );
-    }
     this.soonLabel = kit.section(GRID_TOP + 5 * ROW_PITCH + 12);
     // Locked stock is rare (the trader never has any), so its cards are built
     // on first use. The layer keeps them under the detail card, which can grow
@@ -229,7 +201,7 @@ export class ShopPanel {
       (id) => this.onAction(id),
       3,
     );
-    this.footnote = kit.text(270, 1172, "", {
+    this.footnote = kit.label(270, 1172, "", {
       size: 12,
       color: DG_THEME.textSecondary,
       originX: 0.5,
@@ -242,9 +214,39 @@ export class ShopPanel {
     }, [this.lockedKit]);
   }
 
+  private readonly onCardTap = (card: Card): void => {
+    if (card.key === null) return;
+    this.dispatch(
+      this.state.tab === "bag"
+        ? { type: "select", uid: card.key }
+        : { type: "selectOffer", index: card.key },
+    );
+  };
+
+  /** The card's `i` button opens the item's expanded info card. */
   private readonly openCardInfo = (view: ShopCardView): void => {
     if (view.info) this.itemInfo.open(view.info);
   };
+
+  /**
+   * Build the grid's card slots up to `count`, the items the current page
+   * actually shows, so a nine-item shop does not pay for twelve cards' worth of
+   * boxes and labels. A card keeps its grid position by index.
+   */
+  private ensureCards(count: number): void {
+    while (this.cards.length < count) {
+      const i = this.cards.length;
+      this.cards.push(
+        createCard(
+          this.kit,
+          COLS_X[i % 2]!,
+          GRID_TOP + Math.floor(i / 2) * ROW_PITCH,
+          this.onCardTap,
+          { onInfo: this.openCardInfo },
+        ),
+      );
+    }
+  }
 
   /** Build "Coming soon" cards up to `count` (0 while no stock is locked). */
   private ensureLockedCards(count: number): void {
@@ -256,7 +258,9 @@ export class ShopPanel {
           COLS_X[i]!,
           GRID_TOP + 5 * ROW_PITCH + 28,
           null,
-          this.openCardInfo,
+          {
+            lock: true,
+          },
         ),
       );
     }
@@ -300,8 +304,8 @@ export class ShopPanel {
     const head = shopHeader(ctx, save, st);
     // Shrink rather than trim: the trader's line ends in "New stock every
     // night" and the tail is the part worth keeping.
-    fitTextShrinking(this.subtitle, head.subtitle, 244);
-    fitGoldText(this.goldText, head.gold);
+    this.subtitle.shrink(head.subtitle, 244);
+    this.goldText.shrink(head.gold, 62, 12);
     const wants = st.tab === "requests";
     this.tabs.set(st.tab === "shop" ? 0 : wants ? 2 : 1, [
       head.buyCount,
@@ -324,12 +328,11 @@ export class ShopPanel {
       chip.tap.setEnabled(on);
       if (!v) return;
       chip.label.setText(v.label);
-      setTextColor(
-        chip.label,
+      chip.label.setColor(
         v.active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
       );
-      setTextFontStyle(chip.label, v.active ? "bold" : "normal");
-      const w = (chip.label.width || 0) + 26;
+      chip.label.setFontStyle(v.active ? "bold" : "normal");
+      const w = chip.label.width() + 26;
       chip.box.move(cx, 176, w, 32);
       chip.box.paint(
         v.active
@@ -352,8 +355,11 @@ export class ShopPanel {
     const pages = pageCount(all.length, this.perPage);
     const page = Math.min(st.page, pages - 1);
     const shown = visibleRows(all, page, this.perPage);
+    this.ensureCards(shown.length);
     this.cards.forEach((card, i) => {
-      card.show(i < this.perPage ? (shown[i] ?? null) : null);
+      // Slots built for a larger page (before "Coming soon" took a row) are
+      // hidden here, since `shown` has nothing for them.
+      card.show(shown[i] ?? null);
     });
 
     const sec = wants
@@ -397,7 +403,7 @@ export class ShopPanel {
     );
     const foot = shopFootnote(ctx, st);
     this.footnote.setText(foot.text);
-    setTextColor(this.footnote, foot.color);
+    this.footnote.setColor(foot.color);
   }
 
   /**
@@ -472,9 +478,6 @@ export class ShopPanel {
     }
     this.cards.forEach((card, i) => {
       if (card.key !== null && card.tap) add(`shop-card-${i}`, card.tap);
-      if (card.key !== null && card.infoTap) {
-        add(`shop-card-info-${i}`, card.infoTap);
-      }
     });
     if (this.detail.infoTap) add("shop-item-info", this.detail.infoTap);
     this.actionBar.buttons.forEach((b, i) => {

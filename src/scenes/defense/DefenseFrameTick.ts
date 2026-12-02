@@ -7,6 +7,7 @@ import {
 } from "../../combat/rules/shadowform";
 import { wallCombatPoint } from "../../ai/brainShared";
 import {
+  gearNotePlayerMotion,
   gearSetTalentArmourBonus,
   gearSetTalentAttackSpeedPct,
   gearSetWallProximity,
@@ -14,6 +15,7 @@ import {
   gearWallbondRangeWu,
 } from "../../gear/gearRuntime";
 import { playerBodyRadiusPx } from "../../entities/entityPhysics";
+import { e2eWallHpOverride } from "../../e2e/wallHpOverride";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { NavGrid } from "../../pathfinding/grid";
 import type { DefenseRunState } from "./DefenseRunState";
@@ -92,6 +94,10 @@ export function tickDefensePlayer(
   delta: number,
 ): { px: number; py: number } {
   const { run } = h;
+  // Enemy separation marks the body immovable (see the player/enemy collider
+  // in DefenseWorldBootstrap); reset it before this frame's movement work, so
+  // the flag never outlives the frame that set it.
+  (run.player.sprite.body as Phaser.Physics.Arcade.Body).immovable = false;
   run.spellCaster.tickCooldowns(delta);
   syncShadowformRuntime(run.player, run.shadowformEndsAt, h.scene.time.now);
   noteTalentShadowform(
@@ -112,6 +118,9 @@ export function tickDefensePlayer(
     return { px, py };
   }
   const dir = run.stick.getDirection();
+  // Defensive riders read the stick, not the body: a channel or a locked aim
+  // can zero velocity while the wearer is still trying to move.
+  gearNotePlayerMotion(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
   // Flurry / momentum stacks decay with time inside the gear runtime, which
   // re-applies the player's attack speed when the total changes.
   gearTick(h.scene.time.now);
@@ -288,7 +297,12 @@ export function tickDefenseWorld(
     },
     delta,
   );
-  run.wallHp = enemyTick.wallHp;
+  // E2E wall HP pin: keep the floor even as enemy hits land on the wall.
+  const e2eWallHp = e2eWallHpOverride(h.scene.registry);
+  run.wallHp =
+    e2eWallHp === null
+      ? enemyTick.wallHp
+      : Math.max(enemyTick.wallHp, e2eWallHp);
   run.playerInvulnMs = enemyTick.playerInvulnMs;
   syncWallBandDamage(
     run.wallBand,

@@ -38,8 +38,28 @@ export type ItemInfoOverlay = {
   destroy(): void;
 };
 
-/** Build the (hidden) overlay; it is shown with `open` and hidden with `close`. */
+/**
+ * The expanded-info card, built on the first `open` and then kept hidden
+ * between uses. A panel that never shows one therefore pays for nothing: the
+ * card's frame, labels and tap zones are a full overlay's worth of textures.
+ */
 export function createItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
+  let built: ItemInfoOverlay | null = null;
+  return {
+    open: (view) => {
+      built ??= buildItemInfoOverlay(scene);
+      built.open(view);
+    },
+    close: () => built?.close(),
+    destroy: () => {
+      built?.destroy();
+      built = null;
+    },
+  };
+}
+
+/** Build the (hidden) overlay; it is shown with `open` and hidden with `close`. */
+function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
   const root = scene.add
     .container(0, 0)
     .setDepth(DEPTH)

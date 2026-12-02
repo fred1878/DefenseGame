@@ -124,9 +124,11 @@ describe("shopPanelView", () => {
     const pot = cards.find(
       (c) => c.name === panelConsumables.items.minor_healing_potion!.name,
     )!;
-    expect(pot.meta).toMatch(/^Potion · 1 owned$/);
+    // The meta line names the type; the owned count is the tile's badge.
+    expect(pot.meta).toBe("Potion");
+    expect(pot.tile.badge).toBe("×1");
     expect(pot.priceColor).toBe(DG_THEME.accentGoldBright);
-    // Trader limited rows show what's left; sold-out / unknown rows grey out.
+    // Sold-out / unknown rows grey out.
     s.shops.trader = [
       { kind: "consumable", id: "fire_bomb", qty: 2 },
       { kind: "consumable", id: "frost_bomb", qty: 0 },
@@ -142,11 +144,13 @@ describe("shopPanelView", () => {
       },
     ];
     const tc = shopCards(trader, s, buy());
+    // Type and stock left stay on the card; the item level is its tile badge.
     expect(tc.map((c) => c.meta)).toEqual([
-      "Helm · ilvl 3 · 1 left",
-      "Bomb · 0 owned · 2 left",
-      "Bomb · 0 owned",
+      "Helm · 1 left",
+      "Bomb · 2 left",
+      "Bomb",
     ]);
+    expect(tc.map((c) => c.tile.badge)).toEqual(["3", "", ""]);
     expect(tc[2]!.price).toBe("Sold out");
     expect(tc[2]!.priceColor).toBe(DG_THEME.textMuted);
     // Sell tab lists the bag at sell value.
@@ -238,7 +242,8 @@ describe("shopPanelView", () => {
       true,
     );
 
-    const sword = cards.find((c) => c.meta.startsWith("Melee"))!;
+    const sword = cards.find((c) => !c.locked && c.stat.includes("dmg"))!;
+    expect(sword).toBeDefined();
     const d = shopDetail(smith, s, buy({ selectedOffer: sword.key }));
     expect(d.compareTitle).toBe("Compared with equipped");
     expect(d.against).toBe(

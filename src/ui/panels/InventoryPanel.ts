@@ -5,15 +5,10 @@ import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { SLOT_LABELS } from "../../gear/gearText";
 import { EQUIP_SLOTS, type EquipSlot } from "../../gear/gearTypes";
-import type { ModalInputLease } from "../../input/modalBackdrop";
+import type { ModalPanel } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
-import {
-  fitGoldText,
-  fitTextShrinking,
-  type DgKit,
-  type Tap,
-  type Tile,
-} from "../gearPanel/dgPanelKit";
+import type { DgKit, Tap, Tile } from "../gearPanel/dgPanelKit";
+import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
   createActionBar,
   createDetailBox,
@@ -87,11 +82,10 @@ type BagCell = {
  * Equip / Sell and Gear / Consumables tabs.
  */
 export class InventoryPanel {
-  private readonly root: Phaser.GameObjects.Container;
   private readonly kit: DgKit;
-  private readonly lease: ModalInputLease;
-  private readonly subtitle: Phaser.GameObjects.Text;
-  private readonly goldText: Phaser.GameObjects.Text;
+  private readonly modal: ModalPanel;
+  private readonly subtitle: CardLabel;
+  private readonly goldText: CardLabel;
   private readonly closeTap: Tap;
   private readonly tabs: ReturnType<DgKit["tabs"]>;
   /** Equipment slots, each with its own `i` badge (opens that item's info). */
@@ -113,6 +107,8 @@ export class InventoryPanel {
   private readonly itemInfo: ItemInfoOverlay;
   private state: GearPanelState = createGearPanelState("bag");
   private tornDown = false;
+  /** Closed but kept built; `reopen()` shows it again without rebuilding. */
+  private closed = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -123,12 +119,11 @@ export class InventoryPanel {
   ) {
     const o = createOverlayRoot(scene);
     playUiSfx(scene, "panelOpen");
-    this.root = o.root;
     this.kit = o.kit;
-    this.lease = o.lease;
+    this.modal = o.modal;
     const kit = this.kit;
 
-    const head = kit.header("Inventory", () => this.destroy(), "user");
+    const head = kit.header("Inventory", () => this.close(), "user");
     this.subtitle = head.subtitle;
     this.goldText = head.gold;
     this.closeTap = head.close;
@@ -304,8 +299,8 @@ export class InventoryPanel {
   private refresh(): void {
     const v = inventoryView(this.ctx, this.getSave(), this.state);
     // Same 244px gap before the gold pill as the shop header.
-    fitTextShrinking(this.subtitle, v.subtitle, 244);
-    fitGoldText(this.goldText, v.gold);
+    this.subtitle.shrink(v.subtitle, 244);
+    this.goldText.shrink(v.gold, 62, 12);
     this.tabs.set(this.state.view === "gear" ? 0 : 1, [
       v.gearCount,
       v.consumableCount,
@@ -349,17 +344,48 @@ export class InventoryPanel {
     this.footnote.setText(v.footnote.text).setColor(v.footnote.color);
   }
 
-  destroy(): void {
-    if (this.tornDown) return;
-    this.tornDown = true;
+  /** True while the panel is on screen (closed panels stay built for reuse). */
+  get isOpen(): boolean {
+    return !this.closed && !this.tornDown;
+  }
+
+  /**
+   * Close without destroying: hide the overlay, release the modal input and
+   * keep every built object, so `reopen()` costs one refresh instead of a
+   * rebuild.
+   */
+  close(): void {
+    if (this.tornDown || this.closed) return;
+    this.closed = true;
     playUiSfx(this.kit.scene, "panelClose");
-    this.itemInfo.destroy();
-    this.lease.release();
-    if (this.root.active) this.root.destroy();
+    this.itemInfo.close();
+    this.modal.suspend();
     this.onDismiss?.();
   }
 
+  /** Show a closed panel again on the current save (tab, page and sort kept). */
+  reopen(): void {
+    if (this.tornDown) throw new Error("InventoryPanel.reopen after destroy");
+    if (!this.closed) return;
+    this.closed = false;
+    this.modal.resume();
+    playUiSfx(this.kit.scene, "panelOpen");
+    this.refresh();
+  }
+
+  destroy(): void {
+    if (this.tornDown) return;
+    const wasOpen = !this.closed;
+    this.tornDown = true;
+    this.itemInfo.destroy();
+    this.modal.close();
+    if (wasOpen) this.onDismiss?.();
+  }
+
   e2eTapTargets(): E2eTapTargets {
+    // A closed panel keeps its objects but is not on screen: report nothing, so
+    // a stale id cannot be tapped from Town.
+    if (!this.isOpen) return {};
     const out: E2eTapTargets = {};
     const add = (id: string, t: Tap | null) => addTapTarget(out, id, t);
     add("inv-close", this.closeTap);

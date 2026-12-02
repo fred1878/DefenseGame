@@ -6,10 +6,15 @@ import type {
 } from "../combat/rules/DamageSystem";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setTalentHooks } from "../combat/rules/talentHooks";
-import { applyHealAmount } from "../combat/rules/SpellEffects";
+import { applyHealAmount } from "../combat/rules/healAmount";
 import { playerTuning } from "../config/player";
 import { gearArmourIsAllMail, gearMeleeDamageType } from "../gear/gearRuntime";
+import { liveRamps, type LiveRamp } from "../gear/affixRamps";
+import { rampLabel } from "../gear/gearText";
+import type { StatModifier } from "../gear/gearTypes";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
+import { abilityLine } from "./talentText";
+import type { TalentAbility } from "./talentTypes";
 
 /**
  * Combat state for the talent behaviours a flat stat cannot express: wide-arc
@@ -534,6 +539,16 @@ export function holdTheLineRing(): number | null {
   return Math.min(1, Math.max(0, filled));
 }
 
+/** The refusal that paid a ward: Rewind, Second Chance, or Fate's Favour. */
+function wardSource(): TalentAbility | null {
+  const rewind = abilities.rewind;
+  if (rewind) return { kind: "rewind", ...rewind };
+  const secondChance = abilities.refuseDeath;
+  if (secondChance) return { kind: "refuseDeath", ...secondChance };
+  const fate = abilities.fateRoll;
+  return fate ? { kind: "fateRoll", ...fate } : null;
+}
+
 function armourBuffView(): TalentBuffView | null {
   const armour = abilities.armourStacks;
   if (!armour) return null;
@@ -545,8 +560,9 @@ function armourBuffView(): TalentBuffView | null {
     id: "armourStacks",
     label: "Adaptive Armor",
     icon: { sheet: "talent", name: "armadillo" },
-    detail:
-      "Every hit you take banks a stack of armour. The stacks fade once nothing has landed for a few seconds.",
+    // Worded and numbered by the talent card's own helper: a rebalance cannot
+    // leave the strip quoting the old numbers.
+    detail: abilityLine({ kind: "armourStacks", ...armour }),
     stacks,
     stacksMax: armour.maxStacks,
     remainingMs: remaining,
@@ -564,8 +580,7 @@ function gritBuffView(): TalentBuffView | null {
     id: "grit",
     label: "Grit",
     icon: { sheet: "spell", key: "spell_icon_rend" },
-    detail:
-      "Every hit you take banks a little damage reduction. The stacks lapse when the hits stop.",
+    detail: abilityLine({ kind: "gritStacks", ...grit }),
     stacks,
     stacksMax: grit.maxStacks,
     remainingMs: Math.max(0, grit.holdMs - (nowMs - newest)),
@@ -580,8 +595,7 @@ function holdLineBuffView(): TalentBuffView | null {
     id: "holdTheLine",
     label: "Hold the Line",
     icon: { sheet: "talent", name: "spears" },
-    detail:
-      "Stand still to plant your line; moving drains the steps you have banked.",
+    detail: abilityLine({ kind: "holdTheLine", ...line }),
     stacks: holdSteps,
     stacksMax: line.maxSteps,
   };
@@ -594,19 +608,21 @@ function rebukeBuffView(): TalentBuffView | null {
     id: "thunderousRebuke",
     label: "Thunderous Rebuke",
     icon: { sheet: "spell", key: "spell_icon_chain_lightning" },
-    detail:
-      "Every hit you take charges the counter. When it fills, a shockwave answers for you.",
+    detail: abilityLine({ kind: "thunderousRebuke", ...rebuke }),
     counter: { current: rebukeHits, max: rebuke.hits },
   };
 }
 
 function wardBuffView(): TalentBuffView | null {
   if (wardUntilMs <= nowMs) return null;
+  const source = wardSource();
   return {
     id: "ward",
     label: "Ward",
     icon: { sheet: "talent", name: "templar-shield", tint: 0xf2c96b },
-    detail: "A refused death leaves you untouchable until the ward runs out.",
+    // A ward only exists because a refusal fired, so the source is there in
+    // play; no source means no description rather than a stale sentence.
+    detail: source ? abilityLine(source) : "",
     remainingMs: wardUntilMs - nowMs,
   };
 }
@@ -618,8 +634,7 @@ function coinBuffView(): TalentBuffView | null {
     id: "coin",
     label: coinHeadsUp ? "Coin: heads" : "Coin: tails",
     icon: { sheet: "talent", name: "coinflip", tint: 0xe8c46a },
-    detail:
-      "Heads pays gold while it shows; tails turns the wager against you until the window closes.",
+    detail: abilityLine({ kind: "coinFlip", ...coin }),
     remainingMs: coinWindowUntil - nowMs,
     durationMs: coinHeadsUp ? coin.payoutMs : coin.penaltyMs,
   };
@@ -640,6 +655,63 @@ export function talentBuffViews(): TalentBuffView[] {
     wardBuffView(),
     coinBuffView(),
   ].filter((view): view is TalentBuffView => view !== null);
+}
+
+/** A ramp's HUD title and icon, keyed by the stat it raises. */
+function rampBuffLook(stat: StatModifier["stat"]): {
+  label: string;
+  icon: TalentBuffIcon;
+} {
+  switch (stat) {
+    case "attackSpeedPct":
+      return {
+        label: "Haste",
+        icon: { sheet: "talent", name: "windy-stripes" },
+      };
+    case "spellDamagePct":
+      return {
+        label: "Mastery",
+        icon: { sheet: "talent", name: "magic-swirl" },
+      };
+    case "spellCooldownPct":
+      return {
+        label: "Quickening",
+        icon: { sheet: "talent", name: "hourglass" },
+      };
+    case "damagePct":
+      return {
+        label: "Reprisal",
+        icon: { sheet: "talent", name: "bloody-sword" },
+      };
+    default:
+      return {
+        label: "Ramp",
+        icon: { sheet: "talent", name: "crossed-swords" },
+      };
+  }
+}
+
+/** One HUD row per live gear ramp: current stacks and the decay clock. */
+function rampBuffView(ramp: LiveRamp, now: number): TalentBuffView | null {
+  const remainingMs = ramp.decayMs - Math.max(0, now - ramp.lastAt);
+  if (remainingMs <= 0 || ramp.stacks <= 0) return null;
+  const look = rampBuffLook(ramp.modifier.stat);
+  return {
+    id: ramp.key,
+    label: look.label,
+    icon: look.icon,
+    stacks: ramp.stacks,
+    remainingMs,
+    durationMs: ramp.decayMs,
+    detail: rampLabel(ramp),
+  };
+}
+
+/** Gear ramp stacks for the HUD strip, in the equipped ramp order. */
+export function gearRampBuffViews(now: number): TalentBuffView[] {
+  return liveRamps()
+    .map((ramp) => rampBuffView(ramp, now))
+    .filter((view): view is TalentBuffView => view !== null);
 }
 
 /**

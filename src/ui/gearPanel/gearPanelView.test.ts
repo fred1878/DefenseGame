@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { AFFIX_ROLL_COLORS } from "../../gear/affixQuality";
 import type { ConsumableDef } from "../../gear/consumableTypes";
-import type { GearCatalog } from "../../gear/gearTypes";
+import type { AffixDef, GearCatalog, SetBonus } from "../../gear/gearTypes";
 import { resolveItem } from "../../gear/itemStats";
+import { equipDiff } from "../../gear/gearText";
 import { gearFixture } from "../../test/gearFixture";
 import { owned, panelCatalog, panelSave } from "../../test/gearPanelFixture";
 import { DG_THEME } from "../theme/dgTheme";
@@ -317,6 +318,100 @@ describe("gearPanelView", () => {
     expect(rows.find((x) => x.label === "Move speed")?.value).toBe("+10%");
   });
 
+  it("reads split affixes on the card, detail box, tooltip and sheet", () => {
+    const def = (
+      id: string,
+      label: string,
+      effect: AffixDef["effect"],
+      min: number,
+      max: number,
+    ): AffixDef => ({
+      id,
+      label,
+      position: "suffix",
+      types: ["meleeWeapon"],
+      weight: 1,
+      pool: "stat",
+      trigger: "hit",
+      tiers: [{ minItemLevel: 1, min, max }],
+      effect,
+    });
+    const splitCatalog: GearCatalog = {
+      ...catalog,
+      affixes: {
+        ...catalog.affixes,
+        of_kindling: def(
+          "of_kindling",
+          "of Kindling",
+          {
+            split: "gain",
+            from: "physical",
+            to: "fire",
+            scope: "weapon",
+            splashPct: 50,
+            radiusWu: 150,
+          },
+          10,
+          20,
+        ),
+        of_tides: def(
+          "of_tides",
+          "of Tides",
+          { split: "convert", from: "physical", to: "water" },
+          10,
+          30,
+        ),
+      },
+    };
+    const blade = owned(1, "blade", {
+      rarity: "magic",
+      affixes: [
+        { id: "of_kindling", value: 20 },
+        { id: "of_tides", value: 30 },
+      ],
+    });
+    const item = resolveItem(splitCatalog, blade)!;
+    expect(itemStatText(splitCatalog, item)).toBe(
+      "20 dmg · Gain 20% Fire · Convert 30% Water",
+    );
+    const lines = itemDetailLines(splitCatalog, item).filter((l) => l.tag);
+    expect(lines.map((l) => [l.icon, l.text, l.tag])).toEqual([
+      [
+        "flame",
+        "20% of physical damage added as fire on weapon hits · splash 50% within 150 wu",
+        "of Kindling",
+      ],
+      ["droplet", "30% of physical damage becomes water", "of Tides"],
+    ]);
+    expect(lines[0]!.segments).toEqual([
+      { text: "20%", value: true },
+      {
+        text: " of physical damage added as fire on weapon hits · splash 50% within 150 wu",
+      },
+    ]);
+    const sheet = totalStatRows(
+      splitCatalog,
+      { items: [blade], equipped: { meleeWeapon: 1 }, nextUid: 2 },
+      20,
+    );
+    const by = Object.fromEntries(sheet.map((row) => [row.label, row.value]));
+    expect(by["Fire gain"]).toBe("20% of physical");
+    expect(by["Water conversion"]).toBe("30% of physical");
+    const diff = equipDiff(
+      splitCatalog,
+      { items: [blade], equipped: {}, nextUid: 2 },
+      1,
+    );
+    expect(diff.find((d) => d.label === "Fire gain")).toMatchObject({
+      text: "+20% Fire gain",
+      better: true,
+    });
+    expect(diff.find((d) => d.label === "Water conversion")).toMatchObject({
+      text: "+30% Water conversion",
+      better: true,
+    });
+  });
+
   it("totals stats with optional extras, capped to the list size", () => {
     const empty = totalStatRows(catalog, {
       items: [],
@@ -366,32 +461,62 @@ describe("gearPanelView", () => {
 });
 
 describe("set progress lines", () => {
-  it("shows a subtype set's progress in the detail box", () => {
-    const withSets: GearCatalog = {
-      ...panelCatalog,
-      subtypeSets: {
-        mail: {
-          id: "mail",
-          label: "Mail",
-          match: { family: "mail" },
-          bonuses: [
-            {
-              pieces: 1,
-              label: "+8 armour",
-              modifiers: [{ stat: "armour", value: 8 }],
-            },
-          ],
-        },
+  const armourBonus: SetBonus = {
+    pieces: 1,
+    label: "+8 armour",
+    modifiers: [{ stat: "armour", value: 8 }],
+  };
+  const mailCatalog = (bonuses: SetBonus[]): GearCatalog => ({
+    ...panelCatalog,
+    subtypeSets: {
+      mail: {
+        id: "mail",
+        label: "Mail",
+        match: { family: "mail" },
+        bonuses,
       },
-    };
-    const helm = owned(1, "iron_helm");
-    const save = panelSave(1, 5000, [helm], { helm: 1 });
-    const lines = setProgressDetailLines(
-      withSets,
+    },
+  });
+  const linesFor = (catalog: GearCatalog, item: ReturnType<typeof owned>) => {
+    const save = panelSave(1, 5000, [item], { helm: 1 });
+    return setProgressDetailLines(
+      catalog,
       save.gear,
-      resolveItem(withSets, helm)!,
+      resolveItem(catalog, item)!,
     );
-    expect(lines.map((line) => line.text)).toEqual(["Mail 1/1"]);
+  };
+
+  it("dims an incomplete set and colours the rows it has earned", () => {
+    const withSets = mailCatalog([
+      armourBonus,
+      {
+        pieces: 2,
+        label: "+10 max HP",
+        modifiers: [{ stat: "maxHp", value: 10 }],
+      },
+    ]);
+    const lines = linesFor(withSets, owned(1, "iron_helm"));
+    expect(lines.map((line) => line.text)).toEqual([
+      "Mail 1/2",
+      "1 piece · +8 armour",
+      "2 pieces · +10 max HP",
+    ]);
     expect(lines[0]!.icon).toBe("star");
+    // Incomplete: a dim headline, the earned row gold, the pending row dim.
+    expect(lines[0]!.color).toBe(DG_THEME.textSecondary);
+    expect(lines[1]!.color).toBe(DG_THEME.accentGoldBright);
+    expect(lines[1]!.size).toBe(12);
+    expect(lines[2]!.color).toBe(DG_THEME.textMuted);
+  });
+
+  it("colours a completed set gold", () => {
+    const lines = linesFor(mailCatalog([armourBonus]), owned(1, "iron_helm"));
+    expect(lines[0]!.text).toBe("Mail 1/1");
+    expect(lines[0]!.color).toBe(DG_THEME.accentGold);
+  });
+
+  it("shows no set lines on an item outside the set", () => {
+    const withSets = mailCatalog([armourBonus]);
+    expect(linesFor(withSets, owned(2, "iron_sword"))).toEqual([]);
   });
 });

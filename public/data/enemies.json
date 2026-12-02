@@ -6,6 +6,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_grunt",
+    "placeholderArt": true,
     "displayName": "Grunt",
     "breachDetourCells": 30,
     "combat": {
@@ -41,7 +42,7 @@
     },
     "weight": 100,
     "challengeRating": 10,
-    "bodyRadiusWu": 28
+    "bodyRadiusWu": 24
   },
   "grunt_t2": {
     "hp": 75,
@@ -49,7 +50,8 @@
     "damage": 14,
     "damageType": "impact",
     "behavior": "meleeChaser",
-    "textureKey": "enemy_grunt",
+    "textureKey": "enemy_grunt_t2",
+    "placeholderArt": true,
     "displayName": "Grunt Veteran",
     "breachDetourCells": 30,
     "combat": {
@@ -85,7 +87,7 @@
     },
     "weight": 110,
     "challengeRating": 16,
-    "bodyRadiusWu": 28
+    "bodyRadiusWu": 24
   },
   "grunt_t3": {
     "hp": 96,
@@ -93,7 +95,8 @@
     "damage": 20,
     "damageType": "impact",
     "behavior": "charger",
-    "textureKey": "enemy_grunt",
+    "textureKey": "enemy_grunt_t3",
+    "placeholderArt": true,
     "displayName": "Grunt Champion",
     "breachDetourCells": 30,
     "combat": {
@@ -141,7 +144,7 @@
     },
     "weight": 130,
     "challengeRating": 19,
-    "bodyRadiusWu": 30
+    "bodyRadiusWu": 26
   },
   "bruiser": {
     "hp": 299,
@@ -150,6 +153,7 @@
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser",
+    "placeholderArt": true,
     "displayName": "Bruiser",
     "breachDetourCells": 20,
     "combat": {
@@ -185,7 +189,7 @@
     },
     "weight": 170,
     "challengeRating": 26,
-    "bodyRadiusWu": 32
+    "bodyRadiusWu": 28
   },
   "bruiser_t2": {
     "hp": 380,
@@ -193,7 +197,8 @@
     "damage": 16,
     "damageType": "impact",
     "behavior": "bruiser",
-    "textureKey": "enemy_bruiser",
+    "textureKey": "enemy_bruiser_t2",
+    "placeholderArt": true,
     "displayName": "Bruiser Vanguard",
     "breachDetourCells": 20,
     "combat": {
@@ -229,7 +234,7 @@
     },
     "weight": 220,
     "challengeRating": 32,
-    "bodyRadiusWu": 34
+    "bodyRadiusWu": 30
   },
   "bruiser_t3": {
     "hp": 520,
@@ -237,7 +242,8 @@
     "damage": 20,
     "damageType": "impact",
     "behavior": "bruiser",
-    "textureKey": "enemy_bruiser",
+    "textureKey": "enemy_bruiser_t3",
+    "placeholderArt": true,
     "displayName": "Bruiser Colossus",
     "breachDetourCells": 18,
     "combat": {
@@ -273,7 +279,7 @@
     },
     "weight": 260,
     "challengeRating": 40,
-    "bodyRadiusWu": 38
+    "bodyRadiusWu": 34
   },
   "arrow_rain_archer": {
     "hp": 40,
@@ -282,6 +288,7 @@
     "damageType": "impact",
     "behavior": "arrowRainArcher",
     "textureKey": "enemy_arrow_rain_archer",
+    "placeholderArt": true,
     "displayName": "Arrow Rain Archer",
     "breachDetourCells": 60,
     "combat": {
@@ -322,7 +329,8 @@
     "damage": 4,
     "damageType": "impact",
     "behavior": "arrowRainArcher",
-    "textureKey": "enemy_arrow_rain_archer",
+    "textureKey": "enemy_arrow_rain_archer_t2",
+    "placeholderArt": true,
     "displayName": "Arrow Storm Archer",
     "breachDetourCells": 60,
     "combat": {
@@ -363,7 +371,8 @@
     "damage": 4,
     "damageType": "impact",
     "behavior": "arrowRainArcher",
-    "textureKey": "enemy_arrow_rain_archer",
+    "textureKey": "enemy_arrow_rain_archer_t3",
+    "placeholderArt": true,
     "displayName": "Arrow Tempest Archer",
     "breachDetourCells": 60,
     "combat": {
@@ -405,6 +414,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_skirmisher",
+    "placeholderArt": true,
     "displayName": "Skirmisher",
     "breachDetourCells": 40,
     "combat": {
@@ -440,7 +450,7 @@
     },
     "weight": 70,
     "challengeRating": 10,
-    "bodyRadiusWu": 21
+    "bodyRadiusWu": 27
   },
   "skirmisher_t2": {
     "hp": 40,
@@ -448,7 +458,8 @@
     "damage": 8,
     "damageType": "impact",
     "behavior": "meleeChaser",
-    "textureKey": "enemy_skirmisher",
+    "textureKey": "enemy_skirmisher_t2",
+    "placeholderArt": true,
     "displayName": "Skirmisher Elite",
     "breachDetourCells": 40,
     "combat": {
@@ -484,7 +495,7 @@
     },
     "weight": 70,
     "challengeRating": 13,
-    "bodyRadiusWu": 21
+    "bodyRadiusWu": 27
   },
   "skirmisher_t3": {
     "hp": 46,
@@ -492,7 +503,8 @@
     "damage": 9,
     "damageType": "impact",
     "behavior": "meleeChaser",
-    "textureKey": "enemy_skirmisher",
+    "textureKey": "enemy_skirmisher_t3",
+    "placeholderArt": true,
     "displayName": "Skirmisher Duelist",
     "breachDetourCells": 40,
     "combat": {
@@ -528,7 +540,7 @@
     },
     "weight": 70,
     "challengeRating": 17,
-    "bodyRadiusWu": 21
+    "bodyRadiusWu": 27
   },
   "sentry_archer": {
     "hp": 24,
@@ -537,6 +549,7 @@
     "damageType": "impact",
     "behavior": "stationaryRanged",
     "textureKey": "enemy_sentry_archer",
+    "placeholderArt": true,
     "displayName": "Sentry Archer",
     "breachDetourCells": 60,
     "combat": {
@@ -575,7 +588,8 @@
     "damage": 15,
     "damageType": "impact",
     "behavior": "stationaryRanged",
-    "textureKey": "enemy_sentry_archer",
+    "textureKey": "enemy_sentry_archer_t2",
+    "placeholderArt": true,
     "displayName": "Sentry Marksman",
     "breachDetourCells": 60,
     "combat": {
@@ -614,7 +628,8 @@
     "damage": 22,
     "damageType": "impact",
     "behavior": "stationaryRanged",
-    "textureKey": "enemy_sentry_archer",
+    "textureKey": "enemy_sentry_archer_t3",
+    "placeholderArt": true,
     "displayName": "Sentry Bombardier",
     "breachDetourCells": 60,
     "combat": {
@@ -654,6 +669,7 @@
     "damageType": "impact",
     "behavior": "javelineer",
     "textureKey": "enemy_javelineer",
+    "placeholderArt": true,
     "displayName": "Javelineer",
     "breachDetourCells": 50,
     "combat": {
@@ -694,7 +710,8 @@
     "damage": 12,
     "damageType": "impact",
     "behavior": "javelineer",
-    "textureKey": "enemy_javelineer",
+    "textureKey": "enemy_javelineer_t2",
+    "placeholderArt": true,
     "displayName": "Javelin Veteran",
     "breachDetourCells": 50,
     "combat": {
@@ -735,7 +752,8 @@
     "damage": 15,
     "damageType": "impact",
     "behavior": "javelineer",
-    "textureKey": "enemy_javelineer",
+    "textureKey": "enemy_javelineer_t3",
+    "placeholderArt": true,
     "displayName": "Javelin Champion",
     "breachDetourCells": 50,
     "combat": {
@@ -777,6 +795,7 @@
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_slow_siege",
+    "placeholderArt": true,
     "displayName": "Slow Siege",
     "breachDetourCells": 6,
     "structureDamageMul": 6,
@@ -824,7 +843,8 @@
     "damage": 14,
     "damageType": "impact",
     "behavior": "wallSiege",
-    "textureKey": "enemy_slow_siege",
+    "textureKey": "enemy_slow_siege_t2",
+    "placeholderArt": true,
     "displayName": "Siege Ram",
     "breachDetourCells": 5,
     "structureDamageMul": 7,
@@ -872,7 +892,8 @@
     "damage": 16,
     "damageType": "impact",
     "behavior": "wallSiege",
-    "textureKey": "enemy_slow_siege",
+    "textureKey": "enemy_slow_siege_t3",
+    "placeholderArt": true,
     "displayName": "Siege Tower",
     "breachDetourCells": 4,
     "structureDamageMul": 8,
@@ -921,6 +942,7 @@
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper",
+    "placeholderArt": true,
     "displayName": "Fast Sapper",
     "breachDetourCells": 4,
     "structureDamageMul": 6,
@@ -968,7 +990,8 @@
     "damage": 6,
     "damageType": "impact",
     "behavior": "wallSiege",
-    "textureKey": "enemy_fast_sapper",
+    "textureKey": "enemy_fast_sapper_t2",
+    "placeholderArt": true,
     "displayName": "Sapper Breaker",
     "breachDetourCells": 4,
     "structureDamageMul": 7,
@@ -1016,7 +1039,8 @@
     "damage": 7,
     "damageType": "impact",
     "behavior": "wallSiege",
-    "textureKey": "enemy_fast_sapper",
+    "textureKey": "enemy_fast_sapper_t3",
+    "placeholderArt": true,
     "displayName": "Sapper Demolisher",
     "breachDetourCells": 3,
     "structureDamageMul": 9,
@@ -1065,6 +1089,7 @@
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_charger",
+    "placeholderArt": true,
     "displayName": "Charger",
     "breachDetourCells": 14,
     "combat": {
@@ -1120,7 +1145,8 @@
     "damage": 14,
     "damageType": "impact",
     "behavior": "charger",
-    "textureKey": "enemy_charger",
+    "textureKey": "enemy_charger_t2",
+    "placeholderArt": true,
     "displayName": "Charger Ravager",
     "breachDetourCells": 14,
     "combat": {
@@ -1176,7 +1202,8 @@
     "damage": 17,
     "damageType": "impact",
     "behavior": "charger",
-    "textureKey": "enemy_charger",
+    "textureKey": "enemy_charger_t3",
+    "placeholderArt": true,
     "displayName": "Charger Juggernaut",
     "breachDetourCells": 12,
     "combat": {
@@ -1233,6 +1260,7 @@
     "damageType": "impact",
     "behavior": "lobber",
     "textureKey": "enemy_lobber",
+    "placeholderArt": true,
     "displayName": "Lobber",
     "breachDetourCells": 55,
     "combat": {
@@ -1274,7 +1302,8 @@
     "damage": 9,
     "damageType": "impact",
     "behavior": "lobber",
-    "textureKey": "enemy_lobber",
+    "textureKey": "enemy_lobber_t2",
+    "placeholderArt": true,
     "displayName": "Lobber Mortar",
     "breachDetourCells": 55,
     "combat": {
@@ -1316,7 +1345,8 @@
     "damage": 10,
     "damageType": "impact",
     "behavior": "lobber",
-    "textureKey": "enemy_lobber",
+    "textureKey": "enemy_lobber_t3",
+    "placeholderArt": true,
     "displayName": "Lobber Siege Mortar",
     "breachDetourCells": 55,
     "combat": {
@@ -1359,6 +1389,7 @@
     "damageType": "impact",
     "behavior": "rangedHybrid",
     "textureKey": "enemy_reaver",
+    "placeholderArt": true,
     "displayName": "Reaver",
     "breachDetourCells": 70,
     "combat": {
@@ -1427,7 +1458,8 @@
     "damage": 14,
     "damageType": "impact",
     "behavior": "rangedHybrid",
-    "textureKey": "enemy_reaver",
+    "textureKey": "enemy_reaver_t2",
+    "placeholderArt": true,
     "displayName": "Reaver Marauder",
     "breachDetourCells": 70,
     "combat": {
@@ -1496,7 +1528,8 @@
     "damage": 17,
     "damageType": "impact",
     "behavior": "rangedHybrid",
-    "textureKey": "enemy_reaver",
+    "textureKey": "enemy_reaver_t3",
+    "placeholderArt": true,
     "displayName": "Reaver Warlord",
     "breachDetourCells": 70,
     "combat": {
@@ -1566,6 +1599,7 @@
     "damageType": "impact",
     "behavior": "ward",
     "textureKey": "enemy_ward",
+    "placeholderArt": true,
     "displayName": "Ward",
     "breachDetourCells": 45,
     "combat": {
@@ -1611,7 +1645,7 @@
     },
     "weight": 300,
     "challengeRating": 12,
-    "bodyRadiusWu": 21
+    "bodyRadiusWu": 27
   },
   "ward_t2": {
     "hp": 140,
@@ -1619,7 +1653,8 @@
     "damage": 16,
     "damageType": "impact",
     "behavior": "ward",
-    "textureKey": "enemy_ward",
+    "textureKey": "enemy_ward_t2",
+    "placeholderArt": true,
     "displayName": "Ward Sentinel",
     "breachDetourCells": 45,
     "combat": {
@@ -1665,7 +1700,7 @@
     },
     "weight": 320,
     "challengeRating": 17,
-    "bodyRadiusWu": 22
+    "bodyRadiusWu": 28
   },
   "ward_t3": {
     "hp": 195,
@@ -1673,7 +1708,8 @@
     "damage": 18,
     "damageType": "impact",
     "behavior": "ward",
-    "textureKey": "enemy_ward",
+    "textureKey": "enemy_ward_t3",
+    "placeholderArt": true,
     "displayName": "Ward Bastion",
     "breachDetourCells": 45,
     "combat": {
@@ -1719,6 +1755,6 @@
     },
     "weight": 380,
     "challengeRating": 22,
-    "bodyRadiusWu": 24
+    "bodyRadiusWu": 30
   }
 }

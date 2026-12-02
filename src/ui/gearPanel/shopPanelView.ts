@@ -10,7 +10,6 @@ import { goldAfterRow, type CompareRow } from "../../gear/gearCompare";
 import { bagItems } from "../../gear/inventory";
 import { createBaseItem } from "../../gear/itemGen";
 import { resolveItem } from "../../gear/itemStats";
-import { displayItemLevel } from "../../gear/gearText";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
 import type { GearCatalog } from "../../gear/gearTypes";
 import {
@@ -157,7 +156,6 @@ function entryCard(
   selling: boolean,
   catalog: GearCatalog,
   policy?: EconomyPolicy,
-  sellBackPct?: number,
 ): ShopCardView {
   const price = entry.price;
   const soldOut = entry.qty === 0;
@@ -170,6 +168,8 @@ function entryCard(
       : unaffordable
         ? DG_THEME.stateNegative
         : DG_THEME.accentGoldBright;
+  // The meta line carries the type and what is left; the item level is the
+  // tile's badge, so the line stays short enough to read beside the price.
   const left =
     entry.qty !== null && entry.qty > 0 ? ` · ${entry.qty} left` : "";
   if (entry.kind === "consumable") {
@@ -178,7 +178,8 @@ function entryCard(
       tile: consumableTile(entry.def, entry.count),
       name: entry.def.name,
       nameColor: CONSUMABLE_COLOR,
-      meta: `${consumableTypeLabel(entry.def)} · ${entry.count} owned${left}`,
+      // The owned count is the tile's badge; the line keeps type and stock.
+      meta: `${consumableTypeLabel(entry.def)}${left}`,
       metaColor: DG_THEME.textSecondary,
       stat: consumableEffectLine(entry.def),
       price: priceText,
@@ -195,7 +196,8 @@ function entryCard(
     name: r.name,
     nameColor: r.rarity.color,
     ...(perfectAffixGlow(r) ? { glow: true } : {}),
-    meta: `${itemTypeShort(r.base.type)} · ilvl ${displayItemLevel(r)}${left}`,
+    // The tile badge already shows the item level; the row keeps type and stock.
+    meta: `${itemTypeShort(r.base.type)}${left}`,
     metaColor: DG_THEME.textSecondary,
     stat: statParts.map((p) => p.text).join(""),
     statParts,
@@ -203,11 +205,7 @@ function entryCard(
     priceColor,
     selected,
     locked: false,
-    info: itemInfoView(
-      catalog,
-      r,
-      sellBackPct === undefined ? {} : { sellBackPct },
-    ),
+    info: itemInfoView(catalog, r),
   };
 }
 
@@ -221,15 +219,7 @@ export function shopCards(
   const selectedKey = selling ? state.selectedUid : state.selectedOffer;
   const policy = shopEconomyPolicy(ctx);
   return listEntries(ctx, save, state).map((e) =>
-    entryCard(
-      e,
-      save,
-      e.key === selectedKey,
-      selling,
-      ctx.catalog,
-      policy,
-      ctx.loot.sellBackPct,
-    ),
+    entryCard(e, save, e.key === selectedKey, selling, ctx.catalog, policy),
   );
 }
 

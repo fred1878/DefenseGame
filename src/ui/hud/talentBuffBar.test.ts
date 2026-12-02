@@ -5,8 +5,10 @@ import {
   BUFF_TILE_PX,
   buffDurationText,
   buffStackText,
+  buffStatusText,
   createTalentBuffBar,
   sortedBuffEntries,
+  stripEntries,
   talentBuffBarLayout,
   type TalentBuffEntry,
 } from "./talentBuffBar";
@@ -75,7 +77,7 @@ describe("talentBuffBar", () => {
     expect(buffDurationText(entry("c", { remainingMs: 0 }))).toBe("");
   });
 
-  it("draws 33 px tiles at the top-left with no plate and no backing", () => {
+  it("draws 33 px tiles at the top-left without a separate plate object", () => {
     const scene = fakeScene({ textures: ["talent_icons_48"] });
     const bar = createTalentBuffBar(asScene(scene), () => ({
       left: 20,
@@ -84,7 +86,8 @@ describe("talentBuffBar", () => {
     expect(bar.layout).toMatchObject({ left: 20, top: 100, tile: 33 });
     bar.update([entry("holdTheLine"), entry("grit", { remainingMs: 6000 })]);
 
-    // No chip behind the art: nothing is filled, and the tooltip waits unopened.
+    // The black rounded backing is baked into the icon texture, not a chip
+    // object behind the art.
     expect(
       (scene.made("graphics") as FakeGameObject[]).flatMap((g) =>
         g.callsTo("fillRoundedRect"),
@@ -122,8 +125,8 @@ describe("talentBuffBar", () => {
       Number(image.last("setDepth")?.[0]),
     );
     const seconds = shownText(scene, "5")[0]!;
-    // Centred under the tile, two pixels below it.
-    expect(seconds.last("setPosition")).toEqual([36.5, 135]);
+    // Centred under the tile, in the gap below it.
+    expect(seconds.last("setPosition")).toEqual([36.5, 136]);
 
     // A persistent buff has nothing to count down.
     const hold = createTalentBuffBar(asScene(scene), () => ({
@@ -155,6 +158,76 @@ describe("talentBuffBar", () => {
     const tints = images.map((i) => i.last("setTint")?.[0]);
     // The spell art keeps its own colour; the shield is gold.
     expect(tints).toContain(0xf2c96b);
+  });
+
+  it("writes the live numbers as count over maximum, then the seconds", () => {
+    expect(buffStatusText(entry("a"))).toBe("");
+    expect(buffStatusText(entry("b", { stacks: 3, stacksMax: 8 }))).toBe("3/8");
+    expect(
+      buffStatusText(entry("c", { counter: { current: 2, max: 5 } })),
+    ).toBe("2/5");
+    expect(
+      buffStatusText(
+        entry("d", { stacks: 1.5, stacksMax: 3, remainingMs: 4200 }),
+      ),
+    ).toBe("1.5/3 · 5s");
+    expect(buffStatusText(entry("e", { remainingMs: 4200 }))).toBe("5s");
+  });
+
+  it("keeps two buffs in place while they are within half a second", () => {
+    const order = (a: number, b: number) =>
+      sortedBuffEntries([
+        entry("grit", { remainingMs: a }),
+        entry("ward", { remainingMs: b }),
+      ]).map((e) => e.id);
+    // A 200 ms gap is not worth moving a tile out from under a finger for…
+    expect(order(2900, 2700)).toEqual(["grit", "ward"]);
+    // …but once they are a bucket apart the more urgent buff takes the slot.
+    expect(order(2900, 2300)).toEqual(["ward", "grit"]);
+  });
+
+  it("stands the buffs past the strip's width in on the last tile", () => {
+    const entries = Array.from({ length: 9 }, (_, i) =>
+      entry(`b${i}`, { label: `Buff ${i}` }),
+    );
+    const strip = stripEntries(entries, 8);
+    expect(strip).toHaveLength(8);
+    expect(strip.slice(0, 7).map((e) => e.id)).toEqual([
+      "b0",
+      "b1",
+      "b2",
+      "b3",
+      "b4",
+      "b5",
+      "b6",
+    ]);
+    // The stand-in names what it swallowed, so it can be tapped and read.
+    expect(strip[7]!.label).toBe("+2 more buffs");
+    expect(strip[7]!.icon).toBe(undefined);
+    expect(strip[7]!.detail).toBe("Buff 7 · Buff 8");
+  });
+
+  it("draws and opens the overflow tile when the strip is full", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const bar = createTalentBuffBar(asScene(scene), () => ({
+      left: 20,
+      top: 100,
+    }));
+    bar.update(
+      Array.from({ length: 9 }, (_, i) =>
+        entry(`b${i}`, { label: `Buff ${i}` }),
+      ),
+    );
+    // Seven buffs keep their art; the eighth tile is the stand-in.
+    expect(scene.made("image")).toHaveLength(7);
+    expect(shownText(scene, "+")).toHaveLength(1);
+    const zones = scene.made("zone") as FakeGameObject[];
+    zones[7]!.emit("pointerdown");
+    expect(shownText(scene, "+2 more buffs")).toHaveLength(1);
+    // The plate's own tap opens the list of what it swallowed (the tooltip's
+    // zone is the one made after the strip's eight tiles).
+    zones[8]!.emit("pointerdown");
+    expect(shownText(scene, "Buff 7 · Buff 8")).toHaveLength(1);
   });
 
   it("opens a buff's tooltip on its tile and dismisses it on a tap elsewhere", () => {
@@ -241,7 +314,9 @@ describe("talentBuffBar", () => {
       left: 20,
       top: 100,
     }));
-    const zones = scene.made("zone") as FakeGameObject[];
+    // The plate hangs off the same scene; the strip's own tiles are the first
+    // eight zones it makes.
+    const zones = (scene.made("zone") as FakeGameObject[]).slice(0, 8);
     // No buffs yet: no invisible hand-cursor hotspot over the play area.
     expect(zones.every((z) => !z.visible)).toBe(true);
     bar.update([entry("grit", { remainingMs: 6000 })]);
@@ -279,7 +354,7 @@ describe("talentBuffBar", () => {
     expect(shown()).toBe(false);
   });
 
-  it("bakes a rounded copy of the art, so no mask filter is needed", () => {
+  it("bakes a rounded black tile behind the art, so no mask filter is needed", () => {
     const scene = fakeScene({ textures: ["talent_icons_48"] });
     const frame = { width: 48, cutX: 48, cutY: 0, source: { image: {} } };
     const baked = new Set<string>();
@@ -304,6 +379,8 @@ describe("talentBuffBar", () => {
       quadraticCurveTo: vi.fn(),
       closePath: vi.fn(),
       clip: vi.fn(),
+      fill: vi.fn(),
+      fillStyle: "",
       drawImage: vi.fn(),
     };
     const canvas = { width: 0, height: 0, getContext: () => ctx };
@@ -325,6 +402,8 @@ describe("talentBuffBar", () => {
       canvas,
     );
     expect(canvas.width).toBe(48);
+    expect(ctx.fill).toHaveBeenCalledOnce();
+    expect(ctx.fillStyle).toBe("#0c0a09");
     expect(ctx.drawImage).toHaveBeenCalledWith({}, 48, 0, 48, 48, 0, 0, 48, 48);
     const image = (scene.made("image") as FakeGameObject[])[0]!;
     expect(image.args[2]).toBe("buff_round_talent_icons_48:templar-shield");
