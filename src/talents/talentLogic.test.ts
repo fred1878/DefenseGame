@@ -306,13 +306,21 @@ describe("talentLogic", () => {
       expect(t).toEqual({ earned: 7, ranks: { a1: 2, b1: 1, a2x: 1 } });
     });
 
-    it("refunds the whole tree when saved ranks break the rules", () => {
+    it("refunds only the ranks that no longer fit", () => {
+      // a2y clashes with a2x in the pick-one group: keep a2x, refund a2y.
       const conflict = normalizeSaveTalents(
         { earned: 9, ranks: { a1: 1, b1: 1, a2x: 1, a2y: 1 } },
         cat,
         0,
       );
-      expect(conflict).toEqual({ earned: 9, ranks: {} });
+      expect(conflict).toEqual({ earned: 9, ranks: { a1: 1, b1: 1, a2x: 1 } });
+      // A rank whose parent is gone is dropped; unrelated ranks stay.
+      expect(
+        normalizeSaveTalents({ earned: 9, ranks: { b1: 1, a2y: 1 } }, cat, 0),
+      ).toEqual({ earned: 9, ranks: { b1: 1 } });
+      // Repairing the repaired save changes nothing, so a load cannot keep
+      // trimming a build over several sessions.
+      expect(normalizeSaveTalents(conflict, cat, 0)).toEqual(conflict);
       expect(
         normalizeSaveTalents({ earned: Number.NaN, ranks: null }, cat, 1),
       ).toEqual({ earned: 3, ranks: {} });

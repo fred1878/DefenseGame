@@ -6,6 +6,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_grunt",
+    "placeholderArt": true,
     "displayName": "Grunt",
     "breachDetourCells": 30,
     "combat": {
@@ -41,7 +42,7 @@
     },
     "weight": 100,
     "challengeRating": 10,
-    "bodyRadiusWu": 28
+    "bodyRadiusWu": 24
   },
   "grunt_t2": {
     "hp": 75,
@@ -50,6 +51,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_grunt",
+    "placeholderArt": true,
     "displayName": "Grunt Veteran",
     "breachDetourCells": 30,
     "combat": {
@@ -85,7 +87,7 @@
     },
     "weight": 110,
     "challengeRating": 16,
-    "bodyRadiusWu": 28
+    "bodyRadiusWu": 24
   },
   "grunt_t3": {
     "hp": 96,
@@ -94,6 +96,7 @@
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_grunt",
+    "placeholderArt": true,
     "displayName": "Grunt Champion",
     "breachDetourCells": 30,
     "combat": {
@@ -141,7 +144,7 @@
     },
     "weight": 130,
     "challengeRating": 19,
-    "bodyRadiusWu": 30
+    "bodyRadiusWu": 26
   },
   "bruiser": {
     "hp": 299,
@@ -150,6 +153,7 @@
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser",
+    "placeholderArt": true,
     "displayName": "Bruiser",
     "breachDetourCells": 20,
     "combat": {
@@ -185,7 +189,7 @@
     },
     "weight": 170,
     "challengeRating": 26,
-    "bodyRadiusWu": 32
+    "bodyRadiusWu": 28
   },
   "bruiser_t2": {
     "hp": 380,
@@ -194,6 +198,7 @@
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser",
+    "placeholderArt": true,
     "displayName": "Bruiser Vanguard",
     "breachDetourCells": 20,
     "combat": {
@@ -229,7 +234,7 @@
     },
     "weight": 220,
     "challengeRating": 32,
-    "bodyRadiusWu": 34
+    "bodyRadiusWu": 30
   },
   "bruiser_t3": {
     "hp": 520,
@@ -238,6 +243,7 @@
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser",
+    "placeholderArt": true,
     "displayName": "Bruiser Colossus",
     "breachDetourCells": 18,
     "combat": {
@@ -273,7 +279,7 @@
     },
     "weight": 260,
     "challengeRating": 40,
-    "bodyRadiusWu": 38
+    "bodyRadiusWu": 34
   },
   "arrow_rain_archer": {
     "hp": 40,
@@ -405,6 +411,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_skirmisher",
+    "placeholderArt": true,
     "displayName": "Skirmisher",
     "breachDetourCells": 40,
     "combat": {
@@ -440,7 +447,7 @@
     },
     "weight": 70,
     "challengeRating": 10,
-    "bodyRadiusWu": 21
+    "bodyRadiusWu": 27
   },
   "skirmisher_t2": {
     "hp": 40,
@@ -449,6 +456,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_skirmisher",
+    "placeholderArt": true,
     "displayName": "Skirmisher Elite",
     "breachDetourCells": 40,
     "combat": {
@@ -484,7 +492,7 @@
     },
     "weight": 70,
     "challengeRating": 13,
-    "bodyRadiusWu": 21
+    "bodyRadiusWu": 27
   },
   "skirmisher_t3": {
     "hp": 46,
@@ -493,6 +501,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_skirmisher",
+    "placeholderArt": true,
     "displayName": "Skirmisher Duelist",
     "breachDetourCells": 40,
     "combat": {
@@ -528,7 +537,7 @@
     },
     "weight": 70,
     "challengeRating": 17,
-    "bodyRadiusWu": 21
+    "bodyRadiusWu": 27
   },
   "sentry_archer": {
     "hp": 24,
@@ -921,6 +930,7 @@
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper",
+    "placeholderArt": true,
     "displayName": "Fast Sapper",
     "breachDetourCells": 4,
     "structureDamageMul": 6,
@@ -969,6 +979,7 @@
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper",
+    "placeholderArt": true,
     "displayName": "Sapper Breaker",
     "breachDetourCells": 4,
     "structureDamageMul": 7,
@@ -1017,6 +1028,7 @@
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper",
+    "placeholderArt": true,
     "displayName": "Sapper Demolisher",
     "breachDetourCells": 3,
     "structureDamageMul": 9,
@@ -1566,6 +1578,7 @@
     "damageType": "impact",
     "behavior": "ward",
     "textureKey": "enemy_ward",
+    "placeholderArt": true,
     "displayName": "Ward",
     "breachDetourCells": 45,
     "combat": {
@@ -1611,7 +1624,7 @@
     },
     "weight": 300,
     "challengeRating": 12,
-    "bodyRadiusWu": 21
+    "bodyRadiusWu": 27
   },
   "ward_t2": {
     "hp": 140,
@@ -1620,6 +1633,7 @@
     "damageType": "impact",
     "behavior": "ward",
     "textureKey": "enemy_ward",
+    "placeholderArt": true,
     "displayName": "Ward Sentinel",
     "breachDetourCells": 45,
     "combat": {
@@ -1665,7 +1679,7 @@
     },
     "weight": 320,
     "challengeRating": 17,
-    "bodyRadiusWu": 22
+    "bodyRadiusWu": 28
   },
   "ward_t3": {
     "hp": 195,
@@ -1674,6 +1688,7 @@
     "damageType": "impact",
     "behavior": "ward",
     "textureKey": "enemy_ward",
+    "placeholderArt": true,
     "displayName": "Ward Bastion",
     "breachDetourCells": 45,
     "combat": {
@@ -1719,6 +1734,6 @@
     },
     "weight": 380,
     "challengeRating": 22,
-    "bodyRadiusWu": 24
+    "bodyRadiusWu": 30
   }
 }

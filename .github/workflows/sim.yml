@@ -214,7 +214,7 @@ jobs:
 
       - name: Upload economy sim report
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: economy-sim
           path: sim-output/
@@ -393,7 +393,7 @@ jobs:
 
       - name: Upload the fight run
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: fight-model-${{ inputs.task }}
           path: sim-output/

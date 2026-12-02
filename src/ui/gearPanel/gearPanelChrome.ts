@@ -84,6 +84,14 @@ export type Card = {
 
 export const CARD_W = 246;
 export const CARD_H = 70;
+/** Baseline of the title row: the name, the price and its coin all centre here. */
+const TITLE_ROW_Y = 19;
+/** Right padding shared by the price and the two text rows below it. */
+const CARD_PAD_R = 10;
+/** Gap between the price's left edge and the coin icon. */
+const COIN_GAP = 10;
+/** Extra room the corner `i` badge needs on the stat and meta rows. */
+const BADGE_PAD = 40;
 
 export function createCard(
   kit: DgKit,
@@ -101,15 +109,18 @@ export function createCard(
   const tile = kit.tile(x + 8, y + 8, 54, null);
   const lock = kit.icon(x + 35, y + 35, "lock", 30, DG_THEME.textMuted);
   const name = kit.text(x + 72, y + 9, "", { size: 15, bold: true });
-  const price = kit.text(x + CARD_W - 10, y + 30, "", {
+  // Price shares the name row, centred on the coin icon and directly beside it,
+  // so the meta and stat rows below are clear of it.
+  const price = kit.text(x + CARD_W - CARD_PAD_R, y + TITLE_ROW_Y, "", {
     size: 16,
     title: true,
     color: DG_THEME.accentGoldBright,
     originX: 1,
+    originY: 0.5,
   });
   const coin = kit.icon(
     x + CARD_W - 60,
-    y + 19,
+    y + TITLE_ROW_Y,
     "coins",
     14,
     DG_THEME.accentGold,
@@ -201,19 +212,21 @@ export function createCard(
       setTextColor(price, v.priceColor);
       const pw = price.width || 0;
       coin
-        ?.setPosition(x + CARD_W - 10 - pw - 10, y + 19)
+        ?.setPosition(x + CARD_W - CARD_PAD_R - pw - COIN_GAP, y + TITLE_ROW_Y)
         .setAlpha(v.locked ? 0.5 : 1);
       setTextColor(name, v.nameColor);
       setTextGlow(name, v.tile.color, !!v.glow);
       fitText(name, v.name, CARD_W - 72 - pw - 30);
+      // Meta and stats share one right edge, clear of the corner badge.
+      const textRight = x + CARD_W - (showInfo ? BADGE_PAD : CARD_PAD_R + 4);
       setTextColor(meta, v.metaColor);
-      fitText(meta, v.meta, CARD_W - 82);
+      fitText(meta, v.meta, textRight - (x + 72));
       // Stat line: every stat, measured left to right and trimmed once full.
       stats.layout(
         v.statParts ?? [{ text: v.stat }],
         x + 72,
         y + 48,
-        x + CARD_W - (showInfo ? 32 : 10),
+        textRight,
         DG_THEME.textSecondary,
       );
     },

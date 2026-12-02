@@ -3,7 +3,7 @@
  * CREDITS.md): `da-*` Dark Ages UI (Hypnobius), `gp-*` Gothic Pixel UI (AbyssOwl,
  * credit required), `ed-*` Edinnu UI (rowdy41), `tr-*` Tiny RPG Mana Soul GUI (tiopalada,
  * CC0, recoloured to the Dark Ages palette). Only the cut pieces used ship. `dg-*` are
- * DefenseGame originals (red close button, coin, compare arrows, info "i", enemy and slain counters,
+ * DefenseGame originals (red close button, compare arrows, info "i", enemy and slain counters,
  * town menu icons: gear helm, talent tree, fullscreen, debug cog, update).
  */
 export const UI_PART_ROOT = "assets/ui/itch";
@@ -37,7 +37,6 @@ export const UI_PART_FILES = [
   "ed-heart",
   "ed-moon",
   "dg-close-red",
-  "dg-coin",
   "dg-v-up",
   "dg-v-down",
   "dg-v-same",

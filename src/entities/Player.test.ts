@@ -82,8 +82,8 @@ describe("Player melee swing hitbox", () => {
     player.setVelocityFromStick(0, 1, 200);
     expect(player.getFacingAngle()).toBeCloseTo(Math.PI / 2);
 
-    const east = mockEnemyAt(60, 0);
-    const south = mockEnemyAt(0, 60);
+    const east = mockEnemyAt(40, 0);
+    const south = mockEnemyAt(0, 40);
     const onDamaged = vi.fn();
     east.damageable.onDamaged = onDamaged;
     const onHit = vi.fn();

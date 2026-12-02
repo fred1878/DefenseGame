@@ -198,7 +198,7 @@ function roundedIconTexture(
   scene: Phaser.Scene,
   key: string,
   frame?: string,
-): { key: string; frame?: string } {
+): { key: string; frame?: string | undefined } {
   const cell = frame
     ? scene.textures.get(key)?.get?.(frame)
     : scene.textures.get(key)?.get?.();

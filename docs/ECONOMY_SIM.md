@@ -43,9 +43,10 @@ Output goes to `sim-output/` (gitignored):
 
 A run costs roughly linearly in `runs × strategies × nights`. Power, score and
 talent effects are memoised per gear / talent object, so the same candidate
-loadout is only rated once per night; 60 runs × 27 strategies over 20 nights
-takes about 290 seconds with `--jobs 4` on the 29 Nov 2026 refit (runs replay
-many more lost nights than before), and roughly three times that on one thread
+loadout is only rated once per night; 60 runs over 20 nights took about 290
+seconds with `--jobs 4` on the 27-strategy roster of the 29 Nov 2026 refit
+(runs replay many more lost nights than before), so the current 30 strategies
+run roughly a tenth longer, and one thread takes about three times that
 (strategies are pulled from one shared queue, so workers stay busy even though
 `ranged` takes twice as long as `saver`). Run a single strategy for a quick
 check, and send big sweeps to `sim.yml` rather than an agent container.
@@ -115,6 +116,10 @@ Per night attempt:
 
 ### Strategies
 
+The roster is 30 strategies (`STRATEGY_IDS` in `src/sim/economy/simulate.ts`);
+`--strategy all` plays all of them. The Kairos and tree-order sweeps below are
+opt-in and are not in that count.
+
 Spending plans:
 
 - **walls-first** – buy every wall level it can, then gear.
@@ -174,8 +179,16 @@ Mixed / deeper agents:
   only on bombs a build has.
 - **wager** – balanced spending, every talent point in Wager: crit chance and
   damage, the rerolled crits and the coin.
-- **survivor** – balanced spending, gear scored by effective HP, every talent
-  point in Survivor (armour, HP, flat mitigation).
+- **survivor** – balanced spending, every talent point in Survivor (armour,
+  HP, flat mitigation), gear and talents scored by the night's **defence
+  ratio** rather than effective HP, so flat reduction (Grit, Hold the Line,
+  Unbowed, Last Stand) counts instead of scoring as a tie.
+- **survivor-gear**, **survivor-walls** – the same tank on gear-first and
+  walls-first spending: a defence build that pours gold into armour versus one
+  that pours it into walls, which is what separates defence from wall weight
+  in a refit.
+- **survivor-caster** – the same tank on a frost bar, so defence variation is
+  measured against a different damage profile instead of one melee build.
 - **hybrid** – walls to level 5, then best-upgrade-per-gold, then shop levels
   and trader rerolls (a mix of the wall, gear and shop plans).
 
@@ -268,9 +281,11 @@ strategies' bands are unchanged by structures.
 Talent points come in as they do in the game (`public/data/talents.json`).
 In each town phase (and at the start of a run), every strategy spends all
 its points one rank at a time. Each rank goes to the learnable talent that
-raises its gear score the most. melee-dps, tank, sustain and wall-turtle stay
-in Blade first, ranged in Defender (which holds the old Marksman nodes), and
-spell-caster in Bone Choir. A strategy with no branch of its own spends in the
+raises its gear score the most — for the Survivor profiles that score is the
+night's defence ratio, so a node that only adds flat mitigation still beats a
+node that adds nothing. melee-dps, tank, sustain and wall-turtle stay
+in Blade first, ranged in Defender (which holds the old Marksman nodes),
+spell-caster in Bone Choir, and the four Survivor profiles in Survivor. A strategy with no branch of its own spends in the
 two core trees (Blade and Defender); the rest are opt-in through a profile's
 `talentBranches`. Talent bonuses
 feed the same power model as gear, and `cooldownPct` divides into spell DPS.
@@ -606,7 +621,8 @@ does, and if the data wants wall help it moves the coefficient up instead).
 
 After the talent rework, crits, 69 uniques and the enemy changes, the
 previous defaults no longer matched real fights. 1134 fixed-step fights (all
-27 strategies, nights 7–20, p10/p50/p90 saves, normal bot, auto attack on)
+27 strategies on the roster then — it now carries 30, the three Survivor tank
+profiles included — nights 7–20, p10/p50/p90 saves, normal bot, auto attack on)
 were won 525 times (46%); the old defaults predicted 90% (log loss 1.551,
 Brier 0.425, worse than always guessing the base rate, 0.690). The knobs
 were refitted on nights 13–20 (648 fights) and scored on nights 7–12 (486):
@@ -813,7 +829,8 @@ the fixed-seed bands (`--write-bands`) once a curve is accepted: a deliberate
 rebalance is supposed to show up as drift.
 
 Measured on the Economy sim workflow (60 runs per strategy, seed 1,
-4 jobs, 182 s), the model's own win chance, p50 over the 27 strategies:
+4 jobs, 182 s), the model's own win chance, p50 over the 27 strategies on the
+roster at the time:
 
 | night | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|

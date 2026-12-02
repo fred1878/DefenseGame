@@ -6,7 +6,8 @@ import { createCard } from "./gearPanelChrome";
 import type { ShopCardView } from "./shopPanelView";
 
 function makeCard(onInfo = true) {
-  const scene = fakeScene();
+  // The coin icon needs its strip loaded, or `kit.icon` skips the image.
+  const scene = fakeScene({ textures: ["ui_icons_24"] });
   const root = (
     scene.add as unknown as {
       container: (...args: unknown[]) => unknown;
@@ -41,6 +42,18 @@ const view = (info: boolean): ShopCardView => ({
 });
 
 describe("createCard", () => {
+  it("centres the price on the coin and keeps the coin beside it", () => {
+    const { card } = makeCard();
+    card.show({ ...view(true), price: "120g" });
+    const coin = card.coin;
+    expect(coin).not.toBeNull();
+    // One title row: the amount and its icon share a centre line.
+    expect(card.price.y).toBe(coin!.y);
+    expect(card.price.y).toBe(40 + 19);
+    // Icon sits one gap left of the amount, never above it.
+    expect(coin!.x).toBe(card.price.x - (card.price.width || 0) - 10);
+  });
+
   it("builds the corner `i` badge only for an item that has info", () => {
     const { card, glyphs } = makeCard();
     // Sold-out and consumable cards draw no badge and build none.
@@ -73,7 +86,9 @@ describe("createCard", () => {
   it("keeps a lazily built badge under the objects created after the card", () => {
     const { card, glyphs, root, marker } = makeCard();
     card.show(view(true));
-    const at = root.getIndex(glyphs()[0]!);
+    const at = root.getIndex(
+      glyphs()[0]! as unknown as Phaser.GameObjects.GameObject,
+    );
     expect(at).toBeGreaterThanOrEqual(0);
     expect(at).toBeLessThan(root.getIndex(marker.g));
   });
