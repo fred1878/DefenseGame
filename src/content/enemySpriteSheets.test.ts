@@ -75,9 +75,7 @@ describe("enemy sprite sheet catalog", () => {
 
   it("sizes a spawn by its sheet, else by the static default", () => {
     expect(enemySpriteDisplaySize("enemy_bruiser")).toBe(130);
-    expect(enemySpriteDisplaySize("enemy_unknown")).toBe(
-      SPRITE_DISPLAY.enemy,
-    );
+    expect(enemySpriteDisplaySize("enemy_unknown")).toBe(SPRITE_DISPLAY.enemy);
   });
 
   it("starts a spawn on the idle clip, else on static south art", () => {

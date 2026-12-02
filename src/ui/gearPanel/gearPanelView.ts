@@ -56,6 +56,7 @@ import type {
   ItemTraitDef,
   ItemType,
   OnHitProc,
+  RolledAffix,
   SaveGear,
   StatBonus,
   StatModifier,
@@ -127,6 +128,34 @@ function procRun(p: OnHitProc, color: string | undefined): StatEntry {
 }
 
 /**
+ * Card runs for one rolled affix: its stat, rider, ramp, proc, split or
+ * mechanic, all in the affix's roll quality colour. An affix the catalog no
+ * longer carries draws nothing.
+ */
+function rolledAffixEntries(
+  catalog: GearCatalog,
+  r: ResolvedItem,
+  rolled: RolledAffix,
+): StatEntry[] {
+  const def = catalog.affixes[rolled.id];
+  if (!def) return [];
+  const c = affixContribution(def, rolled);
+  const color = affixValueColor(catalog, r.item.itemLevel, rolled);
+  const entries: StatEntry[] = [];
+  if (c.modifier) {
+    entries.push(rolledModifierRun(modifierLabel(c.modifier), color));
+  }
+  if (c.rider) entries.push(rolledModifierRun(riderLabel(c.rider), color));
+  if (c.ramp) entries.push(rolledModifierRun(rampLabel(c.ramp), color));
+  if (c.proc) entries.push(procRun(c.proc, color));
+  if (c.split) entries.push(partsRun(splitCardParts(c.split), color));
+  if (c.mechanic) {
+    entries.push(rolledModifierRun(mechanicCardLabel(c.mechanic), color));
+  }
+  return entries;
+}
+
+/**
  * Card stat line: every stat the item has, each split into coloured runs. A
  * weapon leads with its damage (its swing timing is in the subline), then its
  * stats and rolled affixes, so a well-rolled weapon reads as one next to
@@ -151,20 +180,7 @@ export function itemKeyStatParts(
     entries.push(procRun(p, undefined));
   }
   for (const rolled of r.item.affixes) {
-    const def = catalog.affixes[rolled.id];
-    if (!def) continue;
-    const c = affixContribution(def, rolled);
-    const color = affixValueColor(catalog, r.item.itemLevel, rolled);
-    if (c.modifier) {
-      entries.push(rolledModifierRun(modifierLabel(c.modifier), color));
-    }
-    if (c.rider) entries.push(rolledModifierRun(riderLabel(c.rider), color));
-    if (c.ramp) entries.push(rolledModifierRun(rampLabel(c.ramp), color));
-    if (c.proc) entries.push(procRun(c.proc, color));
-    if (c.split) entries.push(partsRun(splitCardParts(c.split), color));
-    if (c.mechanic) {
-      entries.push(rolledModifierRun(mechanicCardLabel(c.mechanic), color));
-    }
+    entries.push(...rolledAffixEntries(catalog, r, rolled));
   }
   if (entries.length === 0) return [{ text: "No bonuses" }];
   const parts: StatPart[] = [];

@@ -207,6 +207,29 @@ function asBand(param: AffixParam): BandValue | undefined {
 }
 
 /**
+ * Rider and ramp bands of a stat effect, in their fixed field order. Rider
+ * fields draw after the effect's own bands, so a given seed still produces the
+ * same item after this feature lands; ramp fields follow.
+ */
+function statEffectBands(
+  e: Extract<AffixDef["effect"], { stat: unknown }>,
+  add: (key: string, param: AffixParam) => void,
+): void {
+  if (e.rider) {
+    add("rider.value", e.rider.value);
+    for (const key of RIDER_ARG_KEYS) {
+      const p = e.rider.args?.[key];
+      if (p !== undefined) add(`rider.args.${key}`, p);
+    }
+  }
+  if (e.ramp) {
+    add("ramp.perStack", e.ramp.perStack);
+    add("ramp.maxStacks", e.ramp.maxStacks);
+    add("ramp.decayMs", e.ramp.decayMs);
+  }
+}
+
+/**
  * The band params one effect authors, in a fixed field order. Only bands are
  * listed: a plain number never draws, so adding a band is the only thing that
  * changes an item's RNG sequence.
@@ -230,21 +253,7 @@ function bandParams(def: AffixDef): Array<[string, BandValue]> {
       add("durationMs", m.durationMs);
     }
   } else if ("stat" in e) {
-    // Rider fields draw after the effect's own bands, in a fixed order, so a
-    // given seed still produces the same item after this feature lands. Ramp
-    // fields follow, in their own fixed order.
-    if (e.rider) {
-      add("rider.value", e.rider.value);
-      for (const key of RIDER_ARG_KEYS) {
-        const p = e.rider.args?.[key];
-        if (p !== undefined) add(`rider.args.${key}`, p);
-      }
-    }
-    if (e.ramp) {
-      add("ramp.perStack", e.ramp.perStack);
-      add("ramp.maxStacks", e.ramp.maxStacks);
-      add("ramp.decayMs", e.ramp.decayMs);
-    }
+    statEffectBands(e, add);
   }
   return out;
 }

@@ -17,6 +17,7 @@ import {
   procCardParts,
   procLabel,
   rampLabel,
+  riderConditionLabel,
   spellLabel,
   splitCardParts,
   splitDetailLabel,
@@ -28,10 +29,13 @@ import type {
   AffixCondition,
   AffixDamageSplit,
   AffixRampState,
+  AffixRiderState,
   GearMechanic,
   ItemInstance,
+  RiderCondition,
   SaveGear,
 } from "./gearTypes";
+import { RIDER_CONDITIONS } from "./gearTypes";
 
 const catalog = gearFixture();
 
@@ -360,6 +364,56 @@ describe("gearText labels", () => {
     );
   });
 
+  it("words the chain, counter, blast and aura mechanics", () => {
+    const stormchain: GearMechanic = {
+      kind: "stormchain",
+      everyHits: 5,
+      damage: 8,
+      jumps: 3,
+      rangeWu: 150,
+      damageType: "lightning",
+    };
+    expect(mechanicLabel(stormchain)).toBe(
+      "Every 5 hits: 8 Lightning to 3 enemies within 150 wu",
+    );
+    expect(mechanicCardLabel(stormchain)).toBe("Every 5 hits: chain 8");
+
+    const riposte: GearMechanic = {
+      kind: "riposte",
+      charges: 3,
+      bonusPct: 25,
+      durationMs: 4000,
+    };
+    expect(mechanicLabel(riposte)).toBe(
+      "When hit: bank a counter (max 3) · next weapon hit +25% damage, 4s",
+    );
+    expect(mechanicCardLabel(riposte)).toBe("Counter +25% after a hit");
+
+    const soulflare: GearMechanic = {
+      kind: "soulflare",
+      damagePctMaxHp: 30,
+      radiusWu: 100,
+      damageType: "fire",
+      cooldownMs: 6000,
+    };
+    expect(mechanicLabel(soulflare)).toBe(
+      "On kill: 30% of its max HP as Fire within 100 wu, once per 6s",
+    );
+    expect(mechanicCardLabel(soulflare)).toBe("30% max HP blast on kill");
+
+    const arcAura: GearMechanic = {
+      kind: "arcAura",
+      intervalMs: 2000,
+      damage: 4,
+      radiusWu: 90,
+      damageType: "lightning",
+    };
+    expect(mechanicLabel(arcAura)).toBe(
+      "Every 2s: 4 Lightning to enemies within 90 wu",
+    );
+    expect(mechanicCardLabel(arcAura)).toBe("4 aura / 2s");
+  });
+
   it("writes the active ability line", () => {
     const rally: ActiveAbilityDef = {
       id: "rally",
@@ -529,6 +583,54 @@ describe("split labels", () => {
     expect(
       splitDetailLabel({ kind: "gain", to: "fire", pct: 20, scope: "any" }),
     ).toBe("20% of physical damage added as fire");
+  });
+});
+
+describe("riderConditionLabel", () => {
+  it("reads every condition with its rolled args", () => {
+    const cases: [RiderCondition, AffixRiderState["args"], string][] = [
+      ["whileBelowHpPct", { pct: 50 }, "while below 50% HP"],
+      ["whileAboveHpPct", { pct: 80 }, "while above 80% HP"],
+      ["vsBelowHpPct", { pct: 30 }, "vs targets below 30% HP"],
+      ["vsAboveHpPct", { pct: 70 }, "vs targets above 70% HP"],
+      ["whileStationaryMs", { ms: 1250 }, "while stationary 1.25s"],
+      ["whileMoving", {}, "while moving"],
+      ["afterMissMs", { ms: 2000 }, "within 2s of a miss"],
+      ["afterHitTakenMs", { ms: 3000 }, "within 3s of taking a hit"],
+      ["afterDodgeMs", { ms: 1500 }, "within 1.5s of a dodge"],
+      ["afterKillMs", { ms: 4000 }, "within 4s of a kill"],
+      ["noDamageTakenMs", { ms: 5000 }, "after 5s without damage"],
+      ["outOfCombatMs", { ms: 6000 }, "out of combat 6s"],
+      ["atRangeMin", { wu: 120 }, "at 120+ wu"],
+      ["nearbyEnemiesMin", { n: 3 }, "with 3+ nearby enemies"],
+      ["vsArmourAbove", { value: 25 }, "vs armour > 25"],
+      ["vsShielded", {}, "vs shielded"],
+      ["atFullResource", {}, "at full resource"],
+    ];
+    for (const [condition, args, text] of cases) {
+      expect(riderConditionLabel(condition, args)).toBe(text);
+    }
+    // Every authored condition is worded; none falls through the switch.
+    expect(new Set(cases.map(([condition]) => condition)).size).toBe(
+      RIDER_CONDITIONS.length,
+    );
+  });
+
+  it("falls back to zero when a condition carries no rolled args", () => {
+    for (const condition of RIDER_CONDITIONS) {
+      expect(riderConditionLabel(condition, {})).toBeTypeOf("string");
+    }
+    expect(riderConditionLabel("whileBelowHpPct", {})).toBe(
+      "while below 0% HP",
+    );
+    expect(riderConditionLabel("whileStationaryMs", {})).toBe(
+      "while stationary 0s",
+    );
+    expect(riderConditionLabel("atRangeMin", {})).toBe("at 0+ wu");
+    expect(riderConditionLabel("nearbyEnemiesMin", {})).toBe(
+      "with 0+ nearby enemies",
+    );
+    expect(riderConditionLabel("vsArmourAbove", {})).toBe("vs armour > 0");
   });
 });
 
