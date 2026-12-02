@@ -391,12 +391,8 @@ type CardFontMetrics = {
   size: number;
   /** Advance per character code, in atlas pixels (0 when the atlas lacks it). */
   advances: Map<number, number>;
-  /** The same advances unrounded: a pair adjustment is measured from these. */
-  raw: Map<number, number>;
-  /** Pair adjustment, `first → next`, in atlas pixels. */
-  pairs: Map<number, Map<number, number>>;
-  /** The font data whose `kerning` table mirrors `pairs` for Phaser. */
-  fontData?: FontData;
+  /** The font data whose `kerning` table holds the pair adjustments. */
+  fontData: FontData;
   /** Measure `first`+`next` at the atlas size; absent for a registered atlas. */
   measurePair?: (first: number, next: number) => number;
 };
@@ -431,6 +427,58 @@ function cssFont(px: number, style: CardLabelStyle): string {
 /** Faces already asked for, so a cold panel asks `document.fonts` once each. */
 const loadingFaces = new Set<string>();
 
+function unquoteFamily(family: string): string {
+  return family
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .trim();
+}
+
+/** The named families of a CSS font shorthand (`700 26px "DG Digits", …`). */
+function webFamilies(font: string): string[] {
+  const after = /\d+(?:\.\d+)?px\s+(.+)$/.exec(font)?.[1] ?? "";
+  return after
+    .split(",")
+    .map(unquoteFamily)
+    .filter((f) => f !== "");
+}
+
+type FaceLike = { family: string; status: string };
+
+/**
+ * True when the faces `font`'s stack draws with have loaded.
+ *
+ * `document.fonts.check(font)` answers false for the whole stack while any
+ * face registered under one of its families is in error, and the scene's font
+ * loader registers a second "Pixelify Sans" whose load fails: that broken
+ * twin would keep the atlas from ever baking. Reading the face set itself
+ * ignores the twin and only waits for the faces that draw. A family with no
+ * registered face is a local one (always drawable), and only families that are
+ * registered have to be loaded.
+ */
+function facesReady(fonts: FontFaceSet, font: string): boolean {
+  // A stand-in face set that cannot be iterated only offers the shorthand check.
+  if (
+    typeof (fonts as Partial<Iterable<FaceLike>>)[Symbol.iterator] !==
+    "function"
+  ) {
+    return fonts.check(font);
+  }
+  const declared = new Set(webFamilies(font));
+  const registered = new Set<string>();
+  const loaded = new Set<string>();
+  for (const face of fonts as FontFaceSet & Iterable<FaceLike>) {
+    const family = unquoteFamily(face.family);
+    if (!declared.has(family)) continue;
+    registered.add(family);
+    if (face.status === "loaded") loaded.add(family);
+  }
+  for (const family of registered) {
+    if (!loaded.has(family)) return false;
+  }
+  return true;
+}
+
 /**
  * True when `font` (a CSS shorthand) can be drawn. Headless (no
  * `document.fonts`) and browsers without the Font Loading API bake straight
@@ -440,7 +488,7 @@ const loadingFaces = new Set<string>();
 function atlasFaceReady(font: string): boolean {
   const fonts = typeof document !== "undefined" ? document.fonts : undefined;
   if (!fonts?.check || !fonts?.load) return true;
-  if (fonts.check(font)) return true;
+  if (facesReady(fonts, font)) return true;
   if (!loadingFaces.has(font)) {
     loadingFaces.add(font);
     void fonts
@@ -501,15 +549,20 @@ function setPair(
   next: number,
   adjust: number,
 ): void {
-  let row = metrics.pairs.get(first);
-  if (!row) {
-    row = new Map();
-    metrics.pairs.set(first, row);
-  }
-  row.set(next, adjust);
   // Phaser reads the adjustment off the second glyph: chars[next].kerning[first].
-  const kern = metrics.fontData?.chars?.[next]?.kerning;
-  if (kern) kern[first] = adjust;
+  const glyph = metrics.fontData.chars?.[next];
+  if (!glyph) return;
+  glyph.kerning ??= {};
+  glyph.kerning[first] = adjust;
+}
+
+/** The measured `first` → `next` adjustment, or undefined before it is measured. */
+function pairAdjust(
+  metrics: CardFontMetrics,
+  first: number,
+  next: number,
+): number | undefined {
+  return metrics.fontData.chars?.[next]?.kerning?.[first];
 }
 
 /** Measure (and remember) every pair `str` lays out that is still unknown. */
@@ -522,7 +575,7 @@ function ensurePairs(metrics: CardFontMetrics, str: string): void {
     // A glyph the atlas skips is not drawn, so it has no pair to adjust.
     if (
       first >= 0 &&
-      metrics.pairs.get(first)?.has(next) !== true &&
+      pairAdjust(metrics, first, next) === undefined &&
       metrics.advances.has(first) &&
       metrics.advances.has(next)
     ) {
@@ -549,20 +602,12 @@ function metricsFromCache(
   for (const [code, glyph] of Object.entries(data.chars)) {
     advances.set(Number(code), glyph.xAdvance ?? 0);
   }
+  // Kerning already in the font data (this module writes it as it measures).
   const metrics: CardFontMetrics = {
     size: data.size,
     advances,
-    raw: new Map(),
-    pairs: new Map(),
     fontData: data,
   };
-  // Kerning already in the font data (this module writes it as it measures).
-  for (const [code, glyph] of Object.entries(data.chars)) {
-    const next = Number(code);
-    for (const [first, adjust] of Object.entries(glyph.kerning ?? {})) {
-      setPair(metrics, Number(first), next, adjust);
-    }
-  }
   metricsByFontData.set(data, metrics);
   return metrics;
 }
@@ -625,11 +670,12 @@ function ensureCardLabelFont(
   // The parser's shape is `chars: Record<number, unknown>`: widen it once here,
   // where the glyph records are known to carry `xAdvance` and `kerning`.
   const data = plateFontData(key, layout) as unknown as FontData;
-  // Registered before the cache can answer: these metrics keep the unrounded
-  // advances and the measuring context, which the rounded font data loses.
-  metricsByFontData.set(data, bakedMetrics(layout, atlasPx, probe, font, data));
+  // Registered before the cache can answer: these metrics keep the measuring
+  // context and the unrounded advances a pair adjustment is measured from.
+  const metrics = bakedMetrics(layout, atlasPx, probe, font, data);
+  metricsByFontData.set(data, metrics);
   s.cache?.bitmapFont?.add?.(key, { data, texture: key, frame: null });
-  return metricsFromCache(s, key);
+  return metrics;
 }
 
 /**
@@ -652,8 +698,6 @@ function bakedMetrics(
   return {
     size,
     advances,
-    raw,
-    pairs: new Map(),
     fontData: data,
     measurePair: (first, next) => {
       const a = raw.get(first);
@@ -683,7 +727,7 @@ function metricsWidth(
   for (const ch of str) {
     const code = ch.charCodeAt(0);
     w += metrics.advances.get(code) ?? 0;
-    if (first >= 0) w += metrics.pairs.get(first)?.get(code) ?? 0;
+    if (first >= 0) w += pairAdjust(metrics, first, code) ?? 0;
     first = code;
     n++;
   }

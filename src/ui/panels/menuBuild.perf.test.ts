@@ -111,12 +111,16 @@ function countBuild(
   icons = 0,
 ): BuildCounters {
   panel.destroy();
+  let texts = 0;
+  let labels = 0;
+  for (const go of scene.created) {
+    if (go.kind === "text") texts++;
+    if (go.kind === "text" || go.kind === "bitmapText") labels++;
+  }
   return {
     objects: scene.created.length,
-    texts: scene.created.filter((go) => go.kind === "text").length,
-    labels: scene.created.filter(
-      (go) => go.kind === "text" || go.kind === "bitmapText",
-    ).length,
+    texts,
+    labels,
     textures: scene.textureBakes.length,
     icons,
     panel,

@@ -57,9 +57,13 @@ describe("cardFontKey", () => {
 /**
  * A document whose 2D canvas measures one em per glyph and 1.7 em for "Vo",
  * so the font it stands for has a real pair adjustment (−5 px at 16 px).
- * `ready` is what `document.fonts.check` answers.
+ * `ready` is what `document.fonts.check` answers; `faces` makes the set
+ * iterable, as a browser's is.
  */
-function installFakeDocument(ready = true) {
+function installFakeDocument(
+  ready = true,
+  faces?: ReadonlyArray<{ family: string; status: string }>,
+) {
   const g = globalThis as { document?: unknown };
   const before = g.document;
   const state = { ready };
@@ -87,6 +91,13 @@ function installFakeDocument(ready = true) {
         loads.push(font);
         return Promise.resolve([]);
       },
+      ...(faces
+        ? {
+            [Symbol.iterator]: function* () {
+              yield* faces;
+            },
+          }
+        : {}),
     },
     createElement: () => ({ width: 0, height: 0, getContext: () => ctx }),
   };
@@ -140,6 +151,41 @@ describe("atlas bake", () => {
       const after = createCardLabel(kit, 0, 0, "Sword", NAME);
       expect(after.bitmap).toBe(true);
       expect(scene.textureBakes).toEqual([cardFontKey(NAME)]);
+    } finally {
+      doc.restore();
+    }
+  });
+
+  it("bakes when a failed duplicate face poisons document.fonts.check", () => {
+    // The scene's font loader registers a second "Pixelify Sans" that never
+    // loads; check() answers false for the whole stack because of it, while the
+    // faces that actually draw are loaded.
+    const doc = installFakeDocument(false, [
+      { family: '"DG Digits"', status: "loaded" },
+      { family: '"Pixelify Sans"', status: "loaded" },
+      { family: "Pixelify Sans", status: "error" },
+    ]);
+    try {
+      const { scene, kit } = makeKit();
+      const label = createCardLabel(kit, 0, 0, "Sword", NAME);
+      expect(label.bitmap).toBe(true);
+      expect(scene.textureBakes).toEqual([cardFontKey(NAME)]);
+    } finally {
+      doc.restore();
+    }
+  });
+
+  it("waits while a declared face is still loading", () => {
+    const doc = installFakeDocument(false, [
+      { family: '"DG Digits"', status: "loaded" },
+      { family: '"Pixelify Sans"', status: "loading" },
+    ]);
+    try {
+      const { scene, kit } = makeKit();
+      const label = createCardLabel(kit, 0, 0, "Sword", NAME);
+      expect(label.bitmap).toBe(false);
+      expect(scene.textureBakes).toEqual([]);
+      expect(doc.loads).toHaveLength(1);
     } finally {
       doc.restore();
     }
