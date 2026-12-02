@@ -63,6 +63,83 @@ describe("normalizeItems", () => {
     expect(c.uniques.flamebrand!.procs[0]!.kind).toBe("dot");
   });
 
+  it("reads an affix window and its tier names", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.affixes.tough.maxItemLevel = 10;
+        raw.affixes.tough.tierBands = [
+          { from: 1, name: "Snug" },
+          { from: 2, name: "Ironclad" },
+        ];
+      }),
+    );
+    expect(c.affixes.tough!.maxItemLevel).toBe(10);
+    expect(c.affixes.tough!.tierBands).toEqual([
+      { from: 1, name: "Snug" },
+      { from: 2, name: "Ironclad" },
+    ]);
+    // Both are optional: an affix without them never retires and keeps its label.
+    expect(normalizeItems(gearFixtureRaw()).affixes.hot!.maxItemLevel).toBe(
+      undefined,
+    );
+  });
+
+  it("rejects an affix window or band that cannot address the tiers", () => {
+    // `tough`'s last tier starts at ilvl 4, so its window must open past it.
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.affixes.tough.maxItemLevel = 4;
+        }),
+      ),
+    ).toThrow(/maxItemLevel must be greater than the last tier/);
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.affixes.tough.tierBands = [{ from: 2, name: "Late" }];
+        }),
+      ),
+    ).toThrow(/from must be 1/);
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.affixes.tough.tierBands = [
+            { from: 1, name: "A" },
+            { from: 1, name: "B" },
+          ];
+        }),
+      ),
+    ).toThrow(/greater than the band before it/);
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          // Past the last tier: `tough` has two, so tier 3 names nothing.
+          raw.affixes.tough.tierBands = [
+            { from: 1, name: "A" },
+            { from: 3, name: "Late" },
+          ];
+        }),
+      ),
+    ).toThrow(/past the last tier/);
+  });
+
+  it("requires every unique to author its drop band", () => {
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          delete raw.uniques.spark_band.maxItemLevel;
+        }),
+      ),
+    ).toThrow(/maxItemLevel/);
+    expect(() =>
+      normalizeItems(
+        withPatch((raw) => {
+          raw.uniques.spark_band.maxItemLevel = 1;
+        }),
+      ),
+    ).toThrow(/maxItemLevel must be greater than itemLevel/);
+  });
+
   it("gives each weapon its subtype's damage type", () => {
     const c = normalizeItems(
       withPatch((r) => {
@@ -883,6 +960,117 @@ describe("normalizeItems defaulting and cross-checks", () => {
           }),
         ),
       ).toThrow(ConfigLoadError);
+    }
+  });
+
+  it("reads band params and gain / convert split rows", () => {
+    const c = normalizeItems(
+      withPatch((raw) => {
+        raw.affixes.of_burning.effect.chancePct = { min: 18, max: 22 };
+        raw.affixes.of_burning.effect.ms = { min: 2000, max: 3000 };
+        raw.affixes.brand = {
+          label: "Brand",
+          position: "suffix",
+          types: ["meleeWeapon"],
+          weight: 4,
+          effect: {
+            split: "gain",
+            from: "physical",
+            to: "fire",
+            scope: "any",
+            splashPct: 50,
+            radiusWu: 150,
+          },
+          tiers: [{ minItemLevel: 1, min: 20, max: 20 }],
+        };
+        raw.affixes.ember = {
+          ...raw.affixes.brand,
+          label: "Ember",
+          effect: { split: "convert", from: "physical", to: "fire" },
+        };
+      }),
+    );
+    expect(c.affixes.of_burning!.effect).toEqual({
+      proc: "dot",
+      damageType: "fire",
+      chancePct: { min: 18, max: 22 },
+      ms: { min: 2000, max: 3000 },
+    });
+    expect(c.affixes.brand!.effect).toEqual({
+      split: "gain",
+      from: "physical",
+      to: "fire",
+      scope: "any",
+      splashPct: 50,
+      radiusWu: 150,
+    });
+    expect(c.affixes.ember!.effect).toEqual({
+      split: "convert",
+      from: "physical",
+      to: "fire",
+    });
+  });
+
+  it("rejects malformed band params and split rows", () => {
+    const withSplit = (effect: unknown): Record<string, unknown> =>
+      withPatch((raw) => {
+        raw.affixes.brand = {
+          label: "Brand",
+          position: "suffix",
+          types: ["meleeWeapon"],
+          weight: 4,
+          effect,
+          tiers: [{ minItemLevel: 1, min: 20, max: 20 }],
+        };
+      });
+    const cases: Array<[string, Record<string, unknown>]> = [
+      [
+        "band min above max",
+        withPatch((raw) => {
+          raw.affixes.of_burning.effect.chancePct = { min: 30, max: 20 };
+        }),
+      ],
+      [
+        "fractional band end",
+        withPatch((raw) => {
+          raw.affixes.of_burning.effect.chancePct = { min: 18.5, max: 22 };
+        }),
+      ],
+      [
+        "percent band over 100",
+        withPatch((raw) => {
+          raw.affixes.of_burning.effect.chancePct = { min: 90, max: 120 };
+        }),
+      ],
+      [
+        "physical destination",
+        withSplit({ split: "gain", from: "physical", to: "impact" }),
+      ],
+      [
+        "convert with scope",
+        withSplit({
+          split: "convert",
+          from: "physical",
+          to: "fire",
+          scope: "any",
+        }),
+      ],
+      [
+        "splash without radius",
+        withSplit({
+          split: "gain",
+          from: "physical",
+          to: "fire",
+          splashPct: 50,
+        }),
+      ],
+      [
+        "unknown split kind",
+        withSplit({ split: "move", from: "physical", to: "fire" }),
+      ],
+    ];
+    for (const [label, raw] of cases) {
+      expect(() => normalizeItems(raw), label).toThrow(ConfigLoadError);
     }
   });
 });

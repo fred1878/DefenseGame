@@ -4,6 +4,8 @@ import { uiPartKey } from "../../content/uiParts";
 import { bindContainerPress } from "../touch/touchButton";
 import { addUiFrame, layoutUiFrame } from "../layout/uiFrame";
 import { rerenderTextsWhenFontReady, uiTextStyle } from "../layout/uiTextStyle";
+import { uiIconFrame } from "../icons/uiIcons";
+import { DG_THEME, hexToInt } from "../theme/dgTheme";
 
 /** What a town name plate shows: name, level pips + "Lv x/y", the tap action. */
 export type TownPlateInfo = {
@@ -12,6 +14,8 @@ export type TownPlateInfo = {
   level?: number;
   maxLevel?: number;
   action: string;
+  /** Gold amount drawn after the action, behind the coin icon ("30g"). */
+  cost?: string | null;
   /** Green arrow badge: the next upgrade is affordable. */
   upgradeReady?: boolean;
   /** Grey plate with a lock (empty plot). */
@@ -65,6 +69,10 @@ const NAME_Y = 1;
 const ROW_OFFSET = 21;
 const LOCKED_NAME_Y = 5;
 const LOCKED_ROW_Y = 21;
+/** Action cost: gap to the coin, coin size, gap to the amount. */
+const COST_GAP = 6;
+const COST_COIN_PX = 12;
+const COST_AMOUNT_GAP = 2;
 
 /**
  * The frame's first body row is a scalloped ribbon in the source art and the row under it
@@ -172,11 +180,27 @@ export function createTownPlate(
     outlined(scene, ROW_PX, COLOR.action),
   );
   action.setOrigin(0, 0);
+  const costText = scene.add.text(
+    0,
+    0,
+    "",
+    outlined(scene, ROW_PX, COLOR.action),
+  );
+  costText.setOrigin(0, 0);
+  const costFrame = uiIconFrame(scene, "coins", COST_COIN_PX);
+  const costIcon = costFrame
+    ? scene.add
+        .image(0, 0, costFrame.key, costFrame.frame)
+        .setDisplaySize(COST_COIN_PX, COST_COIN_PX)
+        .setTint(hexToInt(DG_THEME.accentGold))
+    : null;
   const pips: Phaser.GameObjects.Image[] = [];
   const lock = scene.add.graphics();
   const badge = scene.add.graphics();
   const innerTop = scene.add.graphics();
   container.add([crest, name, lv, action, lock, badge, innerTop]);
+  container.add(costText);
+  if (costIcon) container.add(costIcon);
 
   let current = info;
   let width = 0;
@@ -188,7 +212,11 @@ export function createTownPlate(
     for (const child of container.list) {
       (child as Phaser.GameObjects.Image).setVisible(!baked);
     }
-    if (!baked) crest.setVisible(current.locked !== true);
+    if (!baked) {
+      crest.setVisible(current.locked !== true);
+      costText.setVisible(current.cost != null);
+      costIcon?.setVisible(current.cost != null);
+    }
   };
 
   const ensureFrame = (locked: boolean): void => {
@@ -240,6 +268,12 @@ export function createTownPlate(
     lv.setPosition(cx, rowY);
     if (lvW > 0) cx += lvW + 6;
     action.setPosition(cx, rowY);
+    if (current.cost) {
+      cx += action.width + COST_GAP;
+      costIcon?.setPosition(cx + COST_COIN_PX / 2, rowY + 7);
+      if (costIcon) cx += COST_COIN_PX + COST_AMOUNT_GAP;
+      costText.setPosition(cx, rowY);
+    }
   };
 
   /** Upgrade badge, horizontal clamp inside the canvas and the tap area. */
@@ -256,6 +290,14 @@ export function createTownPlate(
     hit?.setTo?.(-width / 2, top, width, height - top);
   };
 
+  /** Width the action's coin + amount add to its one part of the row. */
+  const costW = (): number =>
+    current.cost
+      ? COST_GAP +
+        (costIcon ? COST_COIN_PX + COST_AMOUNT_GAP : 0) +
+        costText.width
+      : 0;
+
   const layout = (): void => {
     const locked = current.locked === true;
     height = locked ? LOCKED_H : PLATE_H;
@@ -263,7 +305,12 @@ export function createTownPlate(
     const ps = pipSize(max);
     const pipW = max > 0 ? max * ps.w + (max - 1) * ps.gap : 0;
     const lvW = lv.text ? lv.width : 0;
-    const rowW = plateRowWidth([pipW, locked ? 10 : 0, lvW, action.width]);
+    const rowW = plateRowWidth([
+      pipW,
+      locked ? 10 : 0,
+      lvW,
+      action.width + costW(),
+    ]);
     width = Math.max(name.width, rowW) + PAD_X * 2;
     ensureFrame(locked);
     const frameId = locked ? "townPlateLocked" : "townPlate";
@@ -286,6 +333,8 @@ export function createTownPlate(
     name.setColor(locked ? COLOR.lockedName : COLOR.name);
     action.setText(next.action);
     action.setColor(locked ? COLOR.lockedAction : COLOR.action);
+    costText.setText(next.cost ?? "");
+    costText.setColor(locked ? COLOR.lockedAction : COLOR.action);
     const max = next.maxLevel ?? 0;
     lv.setText(max > 0 ? `Lv ${next.level ?? 0}/${max}` : "");
     for (const p of pips) p.destroy();
@@ -305,7 +354,7 @@ export function createTownPlate(
   update(info);
   rerenderTextsWhenFontReady(
     `700 ${NAME_PX}px "Pixelify Sans"`,
-    () => [name, lv, action],
+    () => [name, lv, action, costText],
     () => {
       fontRenders++;
       layout();

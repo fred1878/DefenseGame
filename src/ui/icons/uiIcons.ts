@@ -79,7 +79,7 @@ export function iconSheetFor(px: number): (typeof UI_ICON_SHEETS)[number] {
   return px <= 24 ? UI_ICON_SHEETS[0] : UI_ICON_SHEETS[1];
 }
 
-/** Queue both icon strips (town fluff). */
+/** Queue both icon strips (town boot: the HUD's gold coins draw in the first frame). */
 export function queueUiIcons(loader: Phaser.Loader.LoaderPlugin): void {
   for (const s of UI_ICON_SHEETS) {
     loader.image(s.key, `${UI_ICON_ROOT}/${s.file}`);

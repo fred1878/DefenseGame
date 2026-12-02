@@ -26,16 +26,28 @@ Only the sprites the town draws ship, packed into the atlases in `public/assets/
 
 Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small, smoke-puff*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
 
-## Structure art (Fortify walls, traps and turrets)
-
-Sprites in `public/assets/structures/` come from the **Pixor library** ([pixor.art/library](https://pixor.art/library/)), CC0 1.0 (public domain): *woodpile, fence-stone, castle-wall, ruined-wall, rubble-pile, crate-broken, spike-trap, puddle, barrel, ballista, explosion, spark-burst, fire-small, smoke-puff*. They are recoloured and re-cut for this game (palette-mapped to the field palette by `scripts/assets/build-structure-art.py` from the cut originals in `scripts/assets/structures/`, with the CC0 notice in `LICENSE-pixor-CC0.txt`). Credit is not required; "Made with Pixor" is given with thanks. None of the AI-training or redistribution limits of the town packs apply to these files.
-
 ## Risen allies (Bone Choir)
 
 One 64×64 frame per direction ships in `public/assets/sprites/allies/`; the source sheets are not redistributed.
 
 - **Zombie — "[LPC] Zombie" by Benjamin K. Smith** ([opengameart.org/content/lpc-zombie](https://opengameart.org/content/lpc-zombie)), CC-BY-SA 3.0 / GPL 3.0. Walk-cycle frames cut from the LPC universal sheet (`Zombie.png`, 832×1344, 64×64 cells) into the game's four direction keys. Attribution and share-alike apply: the cut frames stay under CC-BY-SA 3.0.
 - **Wraith — "Animated Filthy Ectoplasm"** ([opengameart.org/content/animated-filthy-ectoplasm](https://opengameart.org/content/animated-filthy-ectoplasm)), CC0 1.0. One frame per direction cut from the 96×256 four-row sheet and letterboxed into 64×64; the runtime tints it violet.
+
+## Enemy placeholder animation art
+
+Prototype-only stand-ins for twelve enemies, marked `placeholderArt: true` on their rows in `public/data/enemies.json`. The source packs are not redistributed: `scripts/assets/pack-enemy-placeholder-sheets.py` cuts the frames they ship into game-sized sheets (rows `n, e, s, w`) under `public/assets/sprites/enemies/<enemy>/`.
+
+- **Calciumtrice** ([OpenGameArt](https://opengameart.org/content/4-direction-animated-warrior)), *4 Direction Animated Warrior*, **CC-BY 4.0**: `ward/{idle,walk,attack}.png` (idle / move / sword attack, 4 directions, 64 px cells; the ward guard). "Animated Warrior by Calciumtrice, usable under Creative Commons Attribution 4.0 license."
+- **Admurin** ([OpenGameArt](https://opengameart.org/content/monster-pack-skeletons)), *Monster Pack Skeletons*, **CC-BY 4.0**: `grunt/*.png` (skeleton idle / move, 4 directions, 128 px cells). No attack sheet in the pack, so the grunt fights with its walk cycle. From the same pack, `lobber/*.png` (witch doctor idle / move / skill, 128 px cells): its flask-tossing skill is the lobber's attack.
+- **Gothul** ([OpenGameArt](https://opengameart.org/content/complete-32x32-rpg-combat-pack)), *Complete 32x32 RPG Combat Pack*, **OGA-BY 4.0**: `fast_sapper/*.png` (goblin idle / walk / attack, 32 px cells). Single-direction art drawn facing left: the packer mirrors it for `e` and reuses it for `n`/`s`.
+- **CraftPix.net** ([OpenGameArt](https://opengameart.org/content/vampire-4-direction-pixel-sprite)), *Vampire 4-direction Pixel Sprite*, **OGA-BY 3.0**: `skirmisher/*.png` (idle / walk / attack, 4 directions, 64 px cells). The pack's baked drop shadow is kept with the chibi art so it still sits on the ground.
+- **Admurin** ([OpenGameArt](https://opengameart.org/content/enemy-galore-i)), *Enemy Galore I*, **CC-BY 4.0**: `bruiser/*.png` (golem idle / run / attack, 64 px cells). Drawn facing right (the pack's convention: its rat and crab also face right), so the packer uses the drawn profile for `e`, mirrors it for `w`, and reuses it for `n`/`s`.
+- **Admurin** ([OpenGameArt](https://opengameart.org/content/monster-pack-bovine-0)), *Monster Pack Bovine*, **CC-BY 4.0**: `charger/*.png` (boar idle / move / attack, 4 directions, 128 px cells). The boar lies flat in its cell, so its field size is set from the drawn length rather than its height.
+- **Admurin** ([OpenGameArt](https://opengameart.org/content/pixel-art-bosses)), *Pixel Art Bosses*, **CC-BY 4.0**: `slow_siege/*.png` (Gollux idle / move / attack A, 128 px cells). Single-direction art drawn facing right, so the packer mirrors it for `w` and reuses it for `n`/`s`; only Gollux ships, not the pack's other bosses.
+- **CraftPix.net** ([OpenGameArt](https://opengameart.org/content/4-direction-vampire-pixel-pack-2)), *4-Direction Vampire Pixel Pack 2*, **OGA-BY 3.0**: `reaver/*.png` (idle / walk / attack, 4 directions, 64 px cells, `_full` layers so the baked drop shadow is kept). The same pack family as the skirmisher's stalker.
+- **wulax** ([OpenGameArt](https://opengameart.org/content/lpc-medieval-fantasy-character-sprites)), *[LPC] Medieval fantasy character sprites* plus expansion pack 0.04, **OGA-BY 3.0** (also offered as CC-BY-SA 3.0 / GPL 3.0; the share-alike never applied to the game's own code or unmodified art): `javelineer/*.png` (leather raider, spear thrust), `sentry_archer/*.png` (plate-armoured archer, bow draw) and `arrow_rain_archer/*.png` (skeleton archer, expansion bow and quiver), 4 directions, 64 px cells, plus the 9-frame walk cycle each. LPC ships one transparent layer per body part and per clip, so the packer composites body, gear and weapon layers; the pack has no idle clip, so the stand pose that opens its walk sheet is held as the idle, and only the attack clip carries a weapon because the pack draws none on its walk.
+
+These are placeholders for fidelity, not final art: replace the sheets and delete the matching `placeholderArt` keys when real sprites ship.
 
 ## Sound effects
 

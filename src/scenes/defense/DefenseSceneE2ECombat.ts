@@ -9,6 +9,7 @@ import {
   worldHit,
 } from "../../combat/rules/DamageSystem";
 import { setShowHitboxes } from "../../debug/DebugState";
+import { E2E_WALL_HP_OVERRIDE_KEY } from "../../e2e/wallHpOverride";
 import { showEnemyMeleeSwipe } from "../../combat/fx/MeleeSwipeFx";
 import {
   enemyMeleeFxSpec,
@@ -143,6 +144,27 @@ export function defenseSceneE2eLivingEnemyDefIds(
 
 export function defenseSceneE2eWallHp(scene: DefenseSceneE2eDelegate): number {
   return Math.max(0, Math.floor(scene.run.wallHp));
+}
+
+/**
+ * Pin the wall HP for this run: the value goes into the registry (so the next
+ * night start keeps it) and onto the live run, and the frame tick floors it.
+ */
+export function defenseSceneE2eSetWallHp(
+  scene: DefenseSceneE2eDelegate,
+  hp: number,
+): void {
+  const next = Math.max(0, Math.floor(hp));
+  scene.registry.set(E2E_WALL_HP_OVERRIDE_KEY, next);
+  scene.run.wallHp = next;
+  scene.run.wallHpStart = next;
+}
+
+/** Drop the wall HP pin so enemy wall damage counts again. */
+export function defenseSceneE2eClearWallHpOverride(
+  scene: DefenseSceneE2eDelegate,
+): void {
+  scene.registry.remove(E2E_WALL_HP_OVERRIDE_KEY);
 }
 
 export function defenseSceneE2eTapMelee(scene: DefenseSceneE2eDelegate): void {

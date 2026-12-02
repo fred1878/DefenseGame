@@ -90,6 +90,10 @@ describe("entityPhysics", () => {
     const sprite = {
       displayWidth: 64,
       displayHeight: 64,
+      scaleX: 1,
+      scaleY: 1,
+      displayOriginX: 32,
+      displayOriginY: 32,
       setCircle: vi.fn(),
       setBounce: vi.fn(),
       setCollideWorldBounds: vi.fn(),
@@ -103,6 +107,34 @@ describe("entityPhysics", () => {
     expect(body.setFriction).toHaveBeenCalledWith(0, 0);
     expect(body.pushable).toBe(false);
     expect(sprite.setCollideWorldBounds).toHaveBeenCalledWith(true);
+  });
+
+  it("keeps the authored world radius when the sprite is scaled", () => {
+    // An animated enemy's sheet cell is bigger than its field size; Arcade
+    // scales a body with its sprite, so the radius must shrink to match.
+    const scale = 231 / 128;
+    const body = { pushable: true, setFriction: vi.fn() };
+    const sprite = {
+      displayWidth: 231,
+      displayHeight: 231,
+      scaleX: scale,
+      scaleY: scale,
+      displayOriginX: 64,
+      displayOriginY: 64,
+      setCircle: vi.fn(),
+      setBounce: vi.fn(),
+      body,
+    } as unknown as Phaser.Physics.Arcade.Sprite;
+
+    tuneArcadeDynamicBody(sprite, 14);
+
+    const calls = (
+      sprite.setCircle as unknown as { mock: { calls: number[][] } }
+    ).mock.calls;
+    const [radius, offsetX] = calls[0]!;
+    expect(radius! * scale).toBeCloseTo(14);
+    // The body's left edge lands one world radius left of the anchor.
+    expect((offsetX! - 64) * scale).toBeCloseTo(-14);
   });
 });
 
@@ -121,6 +153,10 @@ describe("entityPhysics leftover branches", () => {
     const sprite = {
       displayWidth: 64,
       displayHeight: 64,
+      scaleX: 1,
+      scaleY: 1,
+      displayOriginX: 32,
+      displayOriginY: 32,
       setCircle: vi.fn(),
       setBounce: vi.fn(),
       setCollideWorldBounds: vi.fn(),

@@ -30,6 +30,8 @@ function mockHost() {
         cfg.onComplete?.();
       }),
     },
+    // No enemy animations registered: a sheeted spawn skips `play`.
+    anims: { exists: () => false },
     physics: {
       add: {
         sprite: vi.fn(() => {

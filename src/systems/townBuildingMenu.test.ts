@@ -454,9 +454,9 @@ describe("shop upgrades", () => {
 
     it("builds level 1 for the listed price once unlocked", () => {
       const save = at(unlock, 100);
-      expect(townBuildingPlateInfo(yardStore, save, yardDef).action).toBe(
-        "Build · 30g",
-      );
+      const plate = townBuildingPlateInfo(yardStore, save, yardDef);
+      expect(plate.action).toBe("Build");
+      expect(plate.cost).toBe("30g");
       const { save: next, result } = handleTownBuildingTap(
         yardStore,
         save,

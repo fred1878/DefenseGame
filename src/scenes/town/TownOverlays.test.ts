@@ -165,6 +165,7 @@ function makeHost(save: SaveGame) {
     onLoadSaveSlot: vi.fn(),
     onStartNewSaveSlot: vi.fn(),
     onGearChanged: vi.fn(),
+    onShopStockChanged: vi.fn(),
     onFortifyChanged: vi.fn(),
     onFortifyClosed: vi.fn(),
   };
@@ -344,8 +345,9 @@ describe("TownOverlays panels", () => {
     const { overlays, spies } = setUp();
     overlays.openGearPanel("blacksmith");
     expect(state.created.map((c) => c.kind)).toEqual(["shop"]);
-    // Stocking wrote a new save through the gear-change callback.
-    expect(spies.onGearChanged).toHaveBeenCalledTimes(1);
+    // A refill is persisted on its own path, not as a gear change.
+    expect(spies.onShopStockChanged).toHaveBeenCalledTimes(1);
+    expect(spies.onGearChanged).not.toHaveBeenCalled();
 
     const panel = lastPanel("shop") as Panel & { reopened: number };
     // ShopPanel(scene, getSave, onGearChanged, onClose, ctx).
@@ -369,6 +371,29 @@ describe("TownOverlays panels", () => {
     const { overlays, spies } = setUp();
     overlays.openGearPanel("trader");
     expect(spies.onGearChanged).not.toHaveBeenCalled();
+    expect(spies.onShopStockChanged).not.toHaveBeenCalled();
+  });
+
+  it("reuses the inventory panel after closing it, rebuilding nothing", () => {
+    const { overlays } = setUp();
+    overlays.openGearPanel();
+    const panel = lastPanel("inventory");
+    const [, , , onClose] = panel.args as unknown as [
+      unknown,
+      () => SaveGame,
+      (save: SaveGame) => void,
+      () => void,
+      unknown,
+    ];
+
+    onClose();
+    expect(overlays.gearPanel).toBeNull();
+
+    overlays.openGearPanel();
+    // The kept panel is shown again: no second InventoryPanel is constructed.
+    expect(state.created).toHaveLength(1);
+    expect(panel.reopened).toBe(1);
+    expect(overlays.gearPanel).toBe(panel as never);
   });
 
   it("builds the talent tree and the Traitwright's Hall once each", () => {
@@ -481,6 +506,7 @@ describe("TownOverlays teardown and e2e targets", () => {
     for (const kind of [
       "spellSort",
       "saveMenu",
+      "inventory",
       "shop",
       "talent",
       "traitwright",

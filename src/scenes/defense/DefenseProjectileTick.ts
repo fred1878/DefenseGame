@@ -7,6 +7,7 @@ import { applySpellBlastAt } from "../../combat/rules/SpellEffects";
 import { applySpellOnHitEffects } from "../../combat/rules/spellOnHitEffects";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { playerIncomingDamageMult } from "../../combat/rules/shadowformRuntime";
+import { gearNoteWeaponMiss } from "../../gear/gearRuntime";
 import { spellById } from "../../content/spells";
 import { spellProjectileDirectKnockback } from "../../combat/rules/spellKnockback";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
@@ -164,6 +165,16 @@ function stepPlayerProjectile(
   }
   if (result.hitEnemyId) applyProjectileHit(host, p, result.hitEnemyId);
   if (result.detonation) detonatePlayerProjectile(host, p, result.detonation);
+  // A weapon shot that reaches max travel without touching anything breaks the
+  // consecutive-hit chain; turret bolts and spell projectiles are not weapons.
+  if (
+    !result.alive &&
+    !result.hitEnemyId &&
+    !p.spellId &&
+    !p.sourceStructureId
+  ) {
+    gearNoteWeaponMiss(host.scene.time.now);
+  }
   return result.alive;
 }
 

@@ -37,7 +37,9 @@ export class TalentHudFx {
   private readonly callouts: ActiveCallout[] = [];
   private readonly pool: Phaser.GameObjects.Text[] = [];
   private readonly scene: Phaser.Scene;
-  private readonly registerWorld?: (go: Phaser.GameObjects.GameObject) => void;
+  private readonly registerWorld:
+    | ((go: Phaser.GameObjects.GameObject) => void)
+    | undefined;
   private ringKey = "";
   /** When the saved beat started; null while it is not running. */
   private beatAt: number | null = null;

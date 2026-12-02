@@ -79,6 +79,12 @@ async function start(): Promise<void> {
       // Text stays sharp because hiDpiCanvas renders it 1:1 with the backing
       // store and image quads snap to whole backing pixels.
       antialias: false,
+      // `antialias` alone does not turn off MSAA on the canvas: Phaser's context
+      // attribute (`antialiasGL`) defaults to true, so the framebuffer was still
+      // multisampled. Pixel art gains nothing from it, and resolving it every
+      // frame is the single most expensive thing about presenting the canvas
+      // (measured: ~2x the frame time on a GPU that is otherwise idle).
+      antialiasGL: false,
       preserveDrawingBuffer: e2eBuild,
       renderNodes: quadBatchRenderNodes() as never,
     },

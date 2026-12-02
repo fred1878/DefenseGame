@@ -103,8 +103,9 @@ describe("TownScene flows (real Phaser)", () => {
     tapTown(h(), town, "town-building-town_special_witchlight_beacon");
     h().step(2);
     expect(getSave(town.registry).gold).toBeLessThan(gold0);
-    const status = (town as unknown as { statusText: Phaser.GameObjects.Text })
-      .statusText;
+    const status = (
+      town as unknown as { hud: { statusText: Phaser.GameObjects.Text } }
+    ).hud.statusText;
     const flashed = status.text;
     h().step(60 * 10);
     expect(status.text).not.toBe(flashed);

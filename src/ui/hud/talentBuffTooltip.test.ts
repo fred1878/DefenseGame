@@ -15,7 +15,7 @@ const make = () => {
   const scene = fakeScene();
   const registered: FakeGameObject[] = [];
   const tooltip = createTalentBuffTooltip(asScene(scene), 300, (go) =>
-    registered.push(go as FakeGameObject),
+    registered.push(go as unknown as FakeGameObject),
   );
   const texts = () => scene.made("text") as FakeGameObject[];
   const written = (value: string) =>

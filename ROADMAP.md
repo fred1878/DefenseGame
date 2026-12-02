@@ -175,7 +175,7 @@ Leave town during the day, then bring the proceeds back for the night's defense.
 | Pause menu (player-facing) | M | No | Not only debug overlay |
 | Tutorial | L | No | First night guidance |
 | Audio / music | L | Partial | SFX for melee, fire and coins (`src/audio/`); no music, settings or volume yet |
-| Walk-cycle animations | L | No | Static facing sprites only |
+| Walk-cycle animations | L | Partial | Five enemy lines animate (grunt, ward, fast_sapper, skirmisher, bruiser) as `placeholderArt`; the rest still use static facings |
 
 ---
 

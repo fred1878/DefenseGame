@@ -34,6 +34,7 @@ const CATALOG: GearCatalog = (() => {
     rarity: "legendary",
     baseId: "blade",
     itemLevel: 6,
+    maxItemLevel: 12,
     price: 300,
     modifiers: [],
     procs: [],
