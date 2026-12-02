@@ -26,7 +26,7 @@ function textOf(t: FakeGameObject): string {
 
 /** Text still alive in a container (`clearLayer` destroys children). */
 function liveTexts(layer: FakeGameObject): string[] {
-  const kids = (layer as { list: FakeGameObject[] }).list;
+  const kids = (layer as unknown as { list: FakeGameObject[] }).list;
   return kids.filter((c) => !c.destroyed).map(textOf);
 }
 

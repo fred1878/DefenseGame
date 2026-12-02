@@ -131,7 +131,7 @@ describe("createCard", () => {
   it("keeps lazily built stat runs under the objects created after the card", () => {
     const { card, root, marker, label } = makeCard();
     card.show(view({ stat: "12 damage" }));
-    const run = label("12 damage")!;
+    const run = label("12 damage")! as unknown as Phaser.GameObjects.GameObject;
     expect(root.getIndex(run)).toBeGreaterThanOrEqual(0);
     expect(root.getIndex(run)).toBeLessThan(root.getIndex(marker.g));
   });

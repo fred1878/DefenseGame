@@ -435,7 +435,7 @@ type AtlasScene = {
       ) => void;
     } | null;
   };
-  registry?: { get: (key: string) => unknown };
+  registry: { get: (key: string) => unknown };
 };
 
 type FontData = {
@@ -674,11 +674,7 @@ function bitmapLabel(
     setFontStyle: (next) => {
       const wantBold = next === "bold";
       if (wantBold === bold) return label;
-      const weight = {
-        size: style.size,
-        bold: wantBold,
-        ...(style.title ? { title: true } : {}),
-      };
+      const weight = { ...style, bold: wantBold };
       const nextMetrics = ensureCardLabelFont(scene, weight);
       if (!nextMetrics) return label;
       metrics = nextMetrics;

@@ -46,7 +46,7 @@ function registerFont(scene: ReturnType<typeof fakeScene>, key: string) {
 describe("cardFontKey", () => {
   it("separates face and weight, sharing one atlas per size", () => {
     // Size and colour are not part of the key: one atlas per face and weight.
-    const small = { size: 12, color: "#ffffff" };
+    const small = { size: 12, color: "#ffffff", bold: false };
     const bigTitle = { size: 16, title: true, color: "#ffffff" };
     expect(cardFontKey(NAME)).toBe("dg-card-u-b");
     expect(cardFontKey(small)).toBe("dg-card-u-n");
