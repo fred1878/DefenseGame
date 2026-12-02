@@ -46,6 +46,10 @@ npm run sim:bands        # fixed-seed balance drift, opt-in only (never a gate)
 
 Use `verify` after ordinary edits. Run Playwright or `test:coverage` only for e2e or coverage work, or a merge-ready PR. CI: [TESTING.md](./TESTING.md), [CI_RELEASES.md](./CI_RELEASES.md). Node 24 (`.nvmrc`).
 
+**Land changes through a PR.** `main` requires a pull request with green `verify` + `e2e` checks and an up-to-date branch; direct pushes are blocked, and the full gate (knip, atlas check, coverage, menu counters, build) runs on GitHub runners — keep the lean install locally (see [CI_RELEASES.md](./CI_RELEASES.md)).
+
+**Refresh the base before branching.** `git fetch origin main` updates only `FETCH_HEAD`, so `origin/main` can be days stale and a branch cut from it starts behind the real `main`. Use `git fetch origin main:refs/remotes/origin/main`, then `git switch -c <branch> origin/main`; `git rev-parse --short origin/main FETCH_HEAD` should print the same commit.
+
 **The economy sim is opt-in.** Nothing schedules it (only the hand-dispatched `sim.yml` runs it): do not run `test:sim` or any `sim:*` script unless the user explicitly asks for a sim run.
 
 ## Repository layout

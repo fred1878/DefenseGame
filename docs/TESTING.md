@@ -47,7 +47,7 @@ Wall-clock time is roughly **verify + e2e** when e2e runs (e2e waits for verify)
 
 **Job failure:** a failure in `verify` skips a real e2e run (`e2e` needs `verify`). A failure leaves the workflow at conclusion **failure**, not self-cancelled. PR pushes use workflow **concurrency** (`cancel-in-progress`) to drop superseded runs on the same PR.
 
-Local inner loop: `npm run verify` (typecheck + Vitest). Before a merge-ready PR, also `npm run build`, and when gameplay paths change `npm run build:e2e && npm run test:e2e`.
+Local inner loop: `npm run verify` (typecheck + Vitest). The full gate (`knip`, the town atlas check, coverage, the menu counters, the build) runs on **GitHub runners in the PR's `verify` job** — `main` only accepts PRs with green `verify` and `e2e`, so a lean local run plus that PR check is the expected loop. Before a merge-ready PR you can still run `npm run build` locally, and when gameplay paths change `npm run build:e2e && npm run test:e2e`.
 
 ## E2E gate
 

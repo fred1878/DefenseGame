@@ -32,7 +32,6 @@ import type { ActionStyle } from "./shopPanelView";
 import {
   createCardLabel,
   createLabel,
-  fitGoldText,
   fitText,
   fitTextShrinking,
   rememberFreshPaint,
@@ -45,7 +44,6 @@ import {
 
 // Re-exported so the panels keep importing their text helpers from the kit.
 export {
-  fitGoldText,
   fitText,
   fitTextShrinking,
   setTextColor,
@@ -915,7 +913,7 @@ export class DgKit {
   }
 
   /** Current-gold pill in the header (shared by Blacksmith, Trader and Inventory). */
-  private goldPill(): Phaser.GameObjects.Text {
+  private goldPill(): CardLabel {
     this.box(350, 38, 110, 44, {
       fill: DG_THEME.bgSlot,
       stroke: DG_THEME.accentGold,

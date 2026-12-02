@@ -20,6 +20,23 @@ npm run check:coverage    # new-module floor: a new src/** module needs 80%+ lin
 
 Anything that adds or changes `src/**` should run `test:coverage` before pushing: new modules count toward the global floors even when nothing imports them, and a test can be green in CI for a reason (or skip) that a local run does not reproduce.
 
+## Landing changes: open a PR
+
+`main` is protected by a ruleset: a pull request is required, **`verify`** and **`e2e`** must be green, and the branch must be up to date. Direct pushes to `main` (including from agents) are rejected. Keep the lean install above — the full gate runs on the PR.
+
+**Refresh `main` first.** `git fetch origin main` writes only `.git/FETCH_HEAD` — it does not move `origin/main`, so a branch cut from `origin/main` can start days behind the real `main` and every diff and merge looks wrong. Fetch into the remote-tracking ref explicitly (this works whether or not the clone has a fetch refspec):
+
+```bash
+git fetch origin main:refs/remotes/origin/main
+git rev-parse --short origin/main FETCH_HEAD   # same commit: origin/main is current
+git switch -c <branch> origin/main
+# ... commit ...
+npm run test:coverage && npm run check:coverage   # when src/** changes
+git push -u origin <branch>                      # then open a PR into main
+```
+
+Everything the lean tree cannot run or check (`knip`, the town atlas packer, the menu build counters, the production build, the real-Phaser coverage of `*.scene.test.ts`) runs in the PR's `verify` job. Do not push a merge commit to `main`; merge the PR instead so those checks gate it. See [docs/CI_RELEASES.md](./docs/CI_RELEASES.md).
+
 Read **[docs/AGENTS.md](./docs/AGENTS.md)** for architecture, data formats, and implementation order.
 
 Release and CI: **[docs/CI_RELEASES.md](./docs/CI_RELEASES.md)**.

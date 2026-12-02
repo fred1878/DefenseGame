@@ -7,9 +7,11 @@ import { enemyTextureKey, SPRITE_DISPLAY, type PlayerCardinal } from "./assets";
  * facing is a row index and a clip is a column range. Packs that only draw one
  * direction are mirrored into the other rows by that script.
  *
- * A sheet is looked up by texture key, so the tier rows that reuse their base
- * line's key (`grunt_t2`, `grunt_t3`) animate too. Frame count and cell size
- * come from the packed PNG, so the catalog cannot drift from the art.
+ * A sheet is looked up by texture key. Every archetype expands into its three
+ * tiers (`grunt`, `grunt_t2`, `grunt_t3`), each with its own key and its own
+ * packed sheet: the higher tiers are palette swaps of the tier-1 art, derived
+ * by `scripts/assets/pack-enemy-placeholder-sheets.py --tiers`. Frame count and
+ * cell size come from the packed PNG, so the catalog cannot drift from the art.
  */
 
 /** Clip names, in registration order. */
@@ -34,7 +36,11 @@ type EnemySpriteSheet = {
 /** Packed row order, top to bottom: the index is the sheet row. */
 const ENEMY_ANIM_ROWS = ["n", "e", "s", "w"] as const;
 
-const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = [
+/** Tier suffixes: the base line plus the two higher tiers, in art order. */
+const ENEMY_TIER_SUFFIXES = ["", "_t2", "_t3"] as const;
+
+/** One entry per archetype; every tier reuses its cell, clip rates and size. */
+const ENEMY_BASE_ART: readonly EnemySpriteSheet[] = [
   {
     // Admurin "Monster Pack Skeletons" (CC-BY 4.0): no attack art.
     id: "grunt",
@@ -143,6 +149,12 @@ const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = [
     clips: { idle: 1, walk: 6, attack: 12 },
   },
 ];
+
+/** Every archetype across its three tiers: only the colours differ. */
+const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = ENEMY_BASE_ART.flatMap(
+  (art) =>
+    ENEMY_TIER_SUFFIXES.map((tier) => ({ ...art, id: `${art.id}${tier}` })),
+);
 
 const sheetTextureKey = (
   sheet: EnemySpriteSheet,

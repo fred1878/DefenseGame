@@ -185,7 +185,7 @@ describe("DgKit controls", () => {
     tile.show({ icon: "sword", color: "#ff8800", badge: "3" }, { info: true });
     const info = scene.made("text").find((t) => t.args[2] === "i")!;
     const end = kit.root.getIndex(marker.g);
-    expect(kit.root.getIndex(tile.badge!)).toBeLessThan(end);
+    expect(kit.root.getIndex(tile.badge!.obj)).toBeLessThan(end);
     expect(
       kit.root.getIndex(info as unknown as Phaser.GameObjects.GameObject),
     ).toBeLessThan(end);

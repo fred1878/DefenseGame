@@ -28,7 +28,7 @@ Tagged releases (`v*.*.*`) also deploy the same way and add an optional zip on t
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `ci.yml` | Push/PR to `main` | `verify` always, then conditional `e2e` (e2e needs verify; path filter on PR; on `main` only after conflict-resolution merge) |
+| `ci.yml` | PR to `main` (**the gate**) and push to `main` (post-merge check) | `verify` always, then conditional `e2e` (e2e needs verify; path filter on PR; on `main` only after conflict-resolution merge) |
 
 **CI dependency caching:** `setup-node` caches **npm** (`~/.npm`) in both jobs. The **e2e** job also caches Playwright **browser binaries** under `~/.cache/ms-playwright`, keyed by runner OS plus `package-lock.json` (so the resolved `@playwright/test` version). `npx playwright install --with-deps chromium` still runs each time; on a cache hit it skips re-downloading browsers.
 | `pages.yml` | Push to `main` | Publish playable site |
@@ -47,9 +47,14 @@ The `verify` job also writes the coverage table — the four gated metrics, thei
 
 ## Day-to-day development
 
-1. Branch from `main` (cloud agents: `cursor/<name>-ee24`).
-2. Open PR → **CI** runs **verify** always; **e2e** when gameplay paths change (see `docs/TESTING.md`).
-3. Merge to `main` → **Pages** updates the public link within a few minutes.
+**PRs are the CI gate.** `main` has a ruleset (**PR gate for main**) that requires a pull request, a green **`verify`** check and a green **`e2e`** check, plus an up-to-date branch; direct pushes, force pushes and branch deletion are blocked. The heavy work — the full toolchain, `knip`, the town atlas check, coverage, the menu counters and the production build — runs on GitHub runners, so a **lean local tree is expected** (`npm run setup -- --with-tsc-biome --with-coverage`).
+
+1. Refresh and branch from `main`, commit there: `git fetch origin main:refs/remotes/origin/main` then `git switch -c <branch> origin/main`. A plain `git fetch origin main` updates only `FETCH_HEAD`, so `origin/main` stays stale and a branch cut from it starts behind the real `main`. Never commit or push on `main`.
+2. Push the branch and open a PR into `main`.
+3. Let **`verify`** run on the PR head; **`e2e`** also runs when gameplay paths change (see `docs/TESTING.md`). A red check means fix on the branch and push again — the ruleset will not merge it.
+4. Merge the PR. The post-merge `ci.yml` run and **Pages** then update the public link within a few minutes.
+
+Because the branch must be up to date, GitHub re-runs the checks when `main` moves. That is what catches a PR that merges cleanly but breaks the merged tree (two green branches with a semantic conflict) before it lands.
 
 ---
 

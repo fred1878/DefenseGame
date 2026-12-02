@@ -115,7 +115,9 @@ npm run build:e2e    # build with VITE_E2E hooks
 npm run test:e2e     # Playwright (run build:e2e first)
 ```
 
-**CI parity (agents):** `npm run verify && npm run build`
+**CI gate (agents):** `main` only accepts PRs with green **`verify`** and **`e2e`** checks, run on GitHub runners. Locally `npm run verify` is the inner loop; the lean install above is all you need.
+
+**Refresh `main` before branching:** `git fetch origin main:refs/remotes/origin/main` then `git switch -c <branch> origin/main`. Plain `git fetch origin main` updates only `FETCH_HEAD`, so `origin/main` goes stale and new work starts behind the real `main`.
 
 ---
 
@@ -187,7 +189,7 @@ Edit these JSON files to change gameplay numbers. Boot fetches them at runtime; 
 
 | Workflow | Trigger | What runs |
 |----------|---------|-----------|
-| `ci.yml` | Push/PR to `main` | **verify** (typecheck, Biome lint, knip, Vitest coverage, build), then conditional **e2e** (Playwright) |
+| `ci.yml` | PR to `main` (required check) / push to `main` | **verify** (typecheck, Biome lint, knip, Vitest coverage, build), then conditional **e2e** (Playwright) |
 | `pages.yml` | Push to `main` | Publish `dist/` to GitHub Pages |
 | `release.yml` | Tag `v*.*.*` | Pages deploy + GitHub Release notes + optional zip |
 
