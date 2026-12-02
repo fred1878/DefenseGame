@@ -8,7 +8,8 @@ import type Phaser from "phaser";
 import { GAME } from "../../config";
 import type { ItemInfoView } from "../../gear/itemInfo";
 import { DG_THEME } from "../theme/dgTheme";
-import { DgKit, fitText, type TapEvent } from "./dgPanelKit";
+import type { CardLabel } from "./cardLabelAtlas";
+import { DgKit, type TapEvent } from "./dgPanelKit";
 
 /* Covers the whole gear panel (header and action bar included), so the card
  * reads as one modal with a single close button. */
@@ -85,11 +86,11 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
     radius: 14,
     frame: "dark",
   });
-  const title = kit.text(PANEL_X + PAD, PANEL_Y + 20, "", {
+  const title = kit.label(PANEL_X + PAD, PANEL_Y + 20, "", {
     size: 22,
     title: true,
   });
-  const subtitle = kit.text(PANEL_X + PAD, PANEL_Y + 52, "", {
+  const subtitle = kit.label(PANEL_X + PAD, PANEL_Y + 52, "", {
     size: 12,
     color: DG_THEME.textSecondary,
   });
@@ -105,7 +106,7 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
     radius: 10,
     frame: "btn",
   });
-  const closeGlyph = kit.text(PANEL_X + PANEL_W - 31, PANEL_Y + 32, "×", {
+  const closeGlyph = kit.label(PANEL_X + PANEL_W - 31, PANEL_Y + 32, "×", {
     size: 20,
     bold: true,
     color: DG_THEME.textPrimary,
@@ -124,7 +125,7 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
       radius: 6,
     },
   );
-  const prevGlyph = kit.text(
+  const prevGlyph = kit.label(
     PANEL_X + PANEL_W - 92,
     PANEL_Y + PANEL_H - 29,
     "‹",
@@ -147,7 +148,7 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
       radius: 6,
     },
   );
-  const nextGlyph = kit.text(
+  const nextGlyph = kit.label(
     PANEL_X + PANEL_W - 54,
     PANEL_Y + PANEL_H - 29,
     "›",
@@ -159,7 +160,7 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
       originY: 0.5,
     },
   );
-  const pageLabel = kit.text(
+  const pageLabel = kit.label(
     PANEL_X + PANEL_W - 128,
     PANEL_Y + PANEL_H - 29,
     "",
@@ -174,7 +175,8 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
   let view: ItemInfoView | null = null;
   let page = 0;
   let pagesCache: Line[][] = [];
-  let bodyTexts: Phaser.GameObjects.Text[] = [];
+  /** Body labels of the page on screen, destroyed with it. */
+  let bodyTexts: CardLabel[] = [];
 
   /**
    * Split the sections into pages, keeping each section whole where it fits so
@@ -209,7 +211,7 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
   };
 
   const clearBody = () => {
-    for (const t of bodyTexts) t.destroy();
+    for (const t of bodyTexts) t.obj.destroy();
     bodyTexts = [];
   };
 
@@ -222,27 +224,26 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
     let y = BODY_TOP;
     for (const line of slice) {
       if (line.kind === "section") {
-        const t = kit
-          .text(PANEL_X + PAD, y, line.text.toUpperCase(), {
-            size: 11,
-            bold: true,
-            color: DG_THEME.accentGold,
-            originY: 0,
-          })
-          .setLetterSpacing(1.5);
+        const t = kit.label(PANEL_X + PAD, y, line.text.toUpperCase(), {
+          size: 11,
+          bold: true,
+          color: DG_THEME.accentGold,
+          originY: 0,
+          letterSpacing: 1.5,
+        });
         bodyTexts.push(t);
       } else if (line.kind === "row") {
-        const label = kit.text(PANEL_X + PAD, y, "", {
+        const label = kit.label(PANEL_X + PAD, y, "", {
           size: 12,
           color: DG_THEME.textSecondary,
         });
-        fitText(label, line.label, LABEL_W);
-        const value = kit.text(PANEL_X + PANEL_W - PAD, y, "", {
+        label.fit(line.label, LABEL_W);
+        const value = kit.label(PANEL_X + PANEL_W - PAD, y, "", {
           size: 12,
           color: DG_THEME.textPrimary,
           originX: 1,
         });
-        fitText(value, line.value, VALUE_W);
+        value.fit(line.value, VALUE_W);
         bodyTexts.push(label, value);
       }
       y += LINE_H;
@@ -343,9 +344,9 @@ function buildItemInfoOverlay(scene: Phaser.Scene): ItemInfoOverlay {
       frame: "dark",
     });
     title.setText(next.title).setColor(next.color);
-    fitText(title, next.title, PANEL_W - PAD * 2 - 80);
+    title.fit(next.title, PANEL_W - PAD * 2 - 80);
     subtitle.setText(next.subtitle);
-    fitText(subtitle, next.subtitle, PANEL_W - PAD * 2 - 80);
+    subtitle.fit(next.subtitle, PANEL_W - PAD * 2 - 80);
     closeBox.paint({
       fill: DG_THEME.buttonNeutral,
       stroke: DG_THEME.borderSteel,

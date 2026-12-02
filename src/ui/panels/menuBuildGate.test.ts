@@ -13,8 +13,19 @@ function row(
   objects: number,
   texts: number,
   icons = 0,
+  extra: { labels?: number; textures?: number } = {},
 ): MenuWorkRow {
-  return { menu, from: "test", medianMs: 1, minMs: 1, objects, texts, icons };
+  return {
+    menu,
+    from: "test",
+    medianMs: 1,
+    minMs: 1,
+    objects,
+    texts,
+    labels: extra.labels ?? texts,
+    textures: extra.textures ?? 0,
+    icons,
+  };
 }
 
 function atLimit(value: number): number {
@@ -53,11 +64,32 @@ describe("menu build gate", () => {
     ]);
   });
 
+  it("gates the label budget even when the canvas texts shrink", () => {
+    const base = parseBaseline(serialiseBaseline([row("trader", 70, 26)]));
+    // The same labels moved onto the atlas: `texts` drops, `labels` does not.
+    const problems = gateProblems(
+      [row("trader", 70, 0, 0, { labels: 40 })],
+      base,
+    );
+    expect(problems).toEqual(["trader labels 26 → 40 (+54%)"]);
+  });
+
+  it("gates the atlas bakes a build pays for", () => {
+    const base = parseBaseline(serialiseBaseline([row("trader", 70, 0)]));
+    expect(
+      gateProblems([row("trader", 70, 0, 0, { textures: 12 })], base),
+    ).toEqual(["trader textures 0 → 12 (new)"]);
+  });
+
   it("names every grown counter, including icons", () => {
     const base = parseBaseline(
       serialiseBaseline([row("talents", 122, 66, 18)]),
     );
-    const problems = gateProblems([row("talents", 122, 80, 18)], base);
+    // `labels` held: this is a canvas-text regression, not more labels.
+    const problems = gateProblems(
+      [row("talents", 122, 80, 18, { labels: 66 })],
+      base,
+    );
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(/^talents texts 66 → 80 \(\+21%\)$/);
   });

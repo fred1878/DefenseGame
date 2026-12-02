@@ -298,6 +298,12 @@ export function fakeScene(
     audio?: string[];
     width?: number;
     height?: number;
+    /**
+     * Give the scene a bitmap font cache so label atlases can register. Opt-in:
+     * `plateLabels` reads that cache as "this build has BitmapText" and would
+     * bake one, which needs a canvas (install a fake `document` as well).
+     */
+    bitmapFont?: boolean;
   } = {},
 ) {
   const created: FakeGameObject[] = [];
@@ -306,6 +312,9 @@ export function fakeScene(
   const textures = new Set(opts.textures ?? []);
   const anims = new Set(opts.anims ?? []);
   const audio = new Set(opts.audio ?? []);
+  /** Canvas textures a build baked (label atlases), in bake order. */
+  const textureBakes: string[] = [];
+  const bitmapFonts = new Map<string, unknown>();
   const factory = (
     prefix: string,
   ): Record<string, (...args: unknown[]) => FakeGameObject> =>
@@ -342,6 +351,8 @@ export function fakeScene(
     created,
     tweenConfigs,
     delayed,
+    /** Keys of the canvas textures `textures.addCanvas` was asked for. */
+    textureBakes,
     /** Created objects of one kind, oldest first. */
     made: (kind: string) => created.filter((g) => g.kind === kind),
     tweens: {
@@ -361,6 +372,12 @@ export function fakeScene(
     textures: {
       exists: (key: string) => textures.has(key),
       get: (key: string) => fakeGameObject("texture", [key]),
+      /** Atlas bake: records the key and returns a texture whose `add` records frames. */
+      addCanvas: (key: string, canvas: unknown) => {
+        textureBakes.push(key);
+        textures.add(key);
+        return fakeGameObject("texture", [key, canvas]);
+      },
     },
     anims: {
       exists: (key: string) => anims.has(key),
@@ -397,7 +414,24 @@ export function fakeScene(
       },
     },
     scale: { width: opts.width ?? 540, height: opts.height ?? 1200 },
-    cache: { audio: { exists: (key: string) => audio.has(key) } },
+    cache: {
+      audio: { exists: (key: string) => audio.has(key) },
+      ...(opts.bitmapFont
+        ? {
+            /** Bitmap font cache: a label atlas registers its data here. */
+            bitmapFont: {
+              exists: (key: string) => bitmapFonts.has(key),
+              get: (key: string) => bitmapFonts.get(key),
+              add: (key: string, data: unknown) => {
+                bitmapFonts.set(key, data);
+              },
+              remove: (key: string) => {
+                bitmapFonts.delete(key);
+              },
+            },
+          }
+        : {}),
+    },
     sound: { play: vi.fn() },
     /** Scene input: an emitter plus a stubbed `hitTestPointer`. */
     input: Object.assign(new FakeEmitter(), {

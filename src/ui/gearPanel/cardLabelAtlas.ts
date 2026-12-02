@@ -17,19 +17,30 @@
  * read back from the object: its own width is inflated until it has drawn a
  * frame, which would trim names that fit and place the coin over the name.
  *
- * No kerning (BitmapText advances glyph by glyph), so a glyph pair can sit a
- * pixel apart from the canvas label it replaces: visual sign-off needed (see
- * docs/PERF_AUDIT.md #8, which did this for the nameplates). A name that needs
- * the top-5% affix halo keeps a canvas Text, since only a canvas shadow can
- * draw it: `createLabel` returns null for `glow` and the caller falls back.
+ * Kerning: a BitmapText advances glyph by glyph, so the atlas carries a pair
+ * adjustment measured from the same font — lazily, for the pairs a label
+ * actually shows — and written into the font data's `kerning` table, which is
+ * what Phaser's layout applies. The widths below add that table too, so a
+ * fitted label and the glyphs it draws agree. A name that needs the top-5%
+ * affix halo keeps a canvas Text, since only a canvas shadow can draw it:
+ * `createLabel` returns null for `glow` and the caller falls back.
+ *
+ * The atlas is baked only after the web font it draws has loaded: baked
+ * earlier, it would keep the fallback face and its advances for the life of
+ * the panel. Until then `ensureCardLabelFont` returns null and the labels stay
+ * canvas Texts, which re-render when the face arrives, and the next build
+ * bakes the atlas for real.
  */
 import type Phaser from "phaser";
 import { uiTextResolution } from "../../core/render/displayScale";
-import { layoutPlateFont, plateFontData } from "../hud/plateBitmapFont";
+import {
+  layoutPlateFont,
+  type PlateFontLayout,
+  plateFontData,
+} from "../hud/plateBitmapFont";
 import { UI_FONT_FAMILY } from "../layout/uiTextStyle";
 import { DG_TITLE_FONT, hexToInt } from "../theme/dgTheme";
 import type { DgKit } from "./dgPanelKit";
-import type { StatPart } from "./gearPanelView";
 
 /**
  * Paint and fit helpers for labels that are canvas `Text`s: colour, weight and
@@ -182,7 +193,7 @@ export function fitTextShrinking(
   str: string,
   maxW: number,
   minPx = 10,
-): void {
+): string {
   const startPx = Number.parseFloat(String(t.style.fontSize)) || 13;
   let px = startPx;
   if (!fitUpToDate(t, str, maxW)) {
@@ -194,7 +205,7 @@ export function fitTextShrinking(
     }
     if (px !== startPx) t.setFontSize(px);
   }
-  fitText(t, str, maxW);
+  return fitText(t, str, maxW);
 }
 
 /**
@@ -279,19 +290,20 @@ export function fitText(
   t: Phaser.GameObjects.Text,
   str: string,
   maxW: number,
-): void {
-  if (fitUpToDate(t, str, maxW)) return;
+): string {
+  if (fitUpToDate(t, str, maxW)) return fitMemo.get(t)!.out;
   const full = lineWidth(t, str);
   if (full === null) {
     t.setText(str);
-    trimByRendering(t, str, maxW);
+    const out = trimByRendering(t, str, maxW);
     // Phaser's own width answered this one; nothing worth remembering.
     fitMemo.delete(t);
-    return;
+    return out;
   }
   const out = full <= maxW ? str : trimmedToWidth(t, str, maxW);
   t.setText(out);
   fitMemo.set(t, { src: str, maxW, font: fontOf(t), out });
+  return out;
 }
 
 /** The widest prefix of `str` that fits `maxW` with an "…" (at least one char). */
@@ -317,12 +329,15 @@ function trimByRendering(
   t: Phaser.GameObjects.Text,
   str: string,
   maxW: number,
-): void {
+): string {
   let s = str;
+  let out = str;
   while (s.length > 1 && (t.width || 0) > maxW) {
     s = s.slice(0, -1);
-    t.setText(`${s.trimEnd()}…`);
+    out = `${s.trimEnd()}…`;
+    t.setText(out);
   }
+  return out;
 }
 
 type CardLabelStyle = {
@@ -344,6 +359,8 @@ type CardLabelStyle = {
 export type CardLabel = {
   readonly obj: Phaser.GameObjects.Text | Phaser.GameObjects.BitmapText;
   readonly bitmap: boolean;
+  /** The string the label shows, tracked rather than read back from an object. */
+  readonly text: string;
   width(): number;
   setText(str: string): CardLabel;
   setColor(color: string): CardLabel;
@@ -374,6 +391,14 @@ type CardFontMetrics = {
   size: number;
   /** Advance per character code, in atlas pixels (0 when the atlas lacks it). */
   advances: Map<number, number>;
+  /** The same advances unrounded: a pair adjustment is measured from these. */
+  raw: Map<number, number>;
+  /** Pair adjustment, `first → next`, in atlas pixels. */
+  pairs: Map<number, Map<number, number>>;
+  /** The font data whose `kerning` table mirrors `pairs` for Phaser. */
+  fontData?: FontData;
+  /** Measure `first`+`next` at the atlas size; absent for a registered atlas. */
+  measurePair?: (first: number, next: number) => number;
 };
 
 /**
@@ -401,6 +426,29 @@ function faceBase(style: CardLabelStyle): number {
 function cssFont(px: number, style: CardLabelStyle): string {
   const weight = style.bold || style.title ? "bold " : "";
   return `${weight}${px}px ${style.title ? DG_TITLE_FONT : UI_FONT_FAMILY}`;
+}
+
+/** Faces already asked for, so a cold panel asks `document.fonts` once each. */
+const loadingFaces = new Set<string>();
+
+/**
+ * True when `font` (a CSS shorthand) can be drawn. Headless (no
+ * `document.fonts`) and browsers without the Font Loading API bake straight
+ * away: there is nothing to wait for. Otherwise the first call starts the load
+ * and the bake waits for it; a failed load is retried on the next build.
+ */
+function atlasFaceReady(font: string): boolean {
+  const fonts = typeof document !== "undefined" ? document.fonts : undefined;
+  if (!fonts?.check || !fonts?.load) return true;
+  if (fonts.check(font)) return true;
+  if (!loadingFaces.has(font)) {
+    loadingFaces.add(font);
+    void fonts
+      .load(font)
+      .catch(() => undefined)
+      .finally(() => loadingFaces.delete(font));
+  }
+  return false;
 }
 
 type AtlasScene = {
@@ -432,8 +480,57 @@ type AtlasScene = {
 
 type FontData = {
   size?: number;
-  chars?: Record<number, { xAdvance?: number }>;
+  chars?: Record<
+    number,
+    { xAdvance?: number; kerning?: Record<number, number> }
+  >;
 };
+
+/**
+ * Metrics per registered font data object. Every label asks for its face's
+ * metrics, so rebuilding this ~100-entry map per label (86 of them in a
+ * blacksmith open) was pure waste: one bake produces one font data object, and
+ * that object is the right key for everything computed from it.
+ */
+const metricsByFontData = new WeakMap<object, CardFontMetrics>();
+
+/** Record `adjust` for the pair `first` → `next`, where Phaser reads it too. */
+function setPair(
+  metrics: CardFontMetrics,
+  first: number,
+  next: number,
+  adjust: number,
+): void {
+  let row = metrics.pairs.get(first);
+  if (!row) {
+    row = new Map();
+    metrics.pairs.set(first, row);
+  }
+  row.set(next, adjust);
+  // Phaser reads the adjustment off the second glyph: chars[next].kerning[first].
+  const kern = metrics.fontData?.chars?.[next]?.kerning;
+  if (kern) kern[first] = adjust;
+}
+
+/** Measure (and remember) every pair `str` lays out that is still unknown. */
+function ensurePairs(metrics: CardFontMetrics, str: string): void {
+  const adjust = metrics.measurePair;
+  if (!adjust) return;
+  let first = -1;
+  for (let i = 0; i < str.length; i++) {
+    const next = str.charCodeAt(i);
+    // A glyph the atlas skips is not drawn, so it has no pair to adjust.
+    if (
+      first >= 0 &&
+      metrics.pairs.get(first)?.has(next) !== true &&
+      metrics.advances.has(first) &&
+      metrics.advances.has(next)
+    ) {
+      setPair(metrics, first, next, adjust(first, next));
+    }
+    first = next;
+  }
+}
 
 /** Metrics from a font already registered in the scene's cache (no canvas). */
 function metricsFromCache(
@@ -446,11 +543,28 @@ function metricsFromCache(
     | undefined;
   const data = (entry as { data?: FontData })?.data ?? (entry as FontData);
   if (!data?.chars || !data.size) return null;
+  const known = metricsByFontData.get(data);
+  if (known) return known;
   const advances = new Map<number, number>();
   for (const [code, glyph] of Object.entries(data.chars)) {
     advances.set(Number(code), glyph.xAdvance ?? 0);
   }
-  return { size: data.size, advances };
+  const metrics: CardFontMetrics = {
+    size: data.size,
+    advances,
+    raw: new Map(),
+    pairs: new Map(),
+    fontData: data,
+  };
+  // Kerning already in the font data (this module writes it as it measures).
+  for (const [code, glyph] of Object.entries(data.chars)) {
+    const next = Number(code);
+    for (const [first, adjust] of Object.entries(glyph.kerning ?? {})) {
+      setPair(metrics, Number(first), next, adjust);
+    }
+  }
+  metricsByFontData.set(data, metrics);
+  return metrics;
 }
 
 /**
@@ -472,6 +586,9 @@ function ensureCardLabelFont(
   const res = uiTextResolution(s);
   const atlasPx = Math.round(Math.max(style.size, faceBase(style)) * res);
   const font = cssFont(atlasPx, style);
+  // Not baked yet: the glyphs and advances would be the fallback face's, and
+  // they would outlive the font's arrival. The caller draws a canvas Text.
+  if (!atlasFaceReady(font)) return null;
   const probe = document.createElement("canvas").getContext("2d");
   if (!probe) return null;
   probe.font = font;
@@ -505,25 +622,69 @@ function ensureCardLabelFont(
       texture.add?.(String.fromCharCode(g.code), 0, g.x, g.y, g.w, g.h);
     }
   }
-  s.cache?.bitmapFont?.add?.(key, {
-    data: plateFontData(key, layout),
-    texture: key,
-    frame: null,
-  });
+  // The parser's shape is `chars: Record<number, unknown>`: widen it once here,
+  // where the glyph records are known to carry `xAdvance` and `kerning`.
+  const data = plateFontData(key, layout) as unknown as FontData;
+  // Registered before the cache can answer: these metrics keep the unrounded
+  // advances and the measuring context, which the rounded font data loses.
+  metricsByFontData.set(data, bakedMetrics(layout, atlasPx, probe, font, data));
+  s.cache?.bitmapFont?.add?.(key, { data, texture: key, frame: null });
   return metricsFromCache(s, key);
 }
 
-/** Width BitmapText lays `str` out at: atlas advances times the scale. */
+/**
+ * Metrics from a fresh bake: rounded advances (what Phaser lays out with) and
+ * the raw ones a pair adjustment has to be measured against.
+ */
+function bakedMetrics(
+  layout: PlateFontLayout,
+  size: number,
+  probe: CanvasRenderingContext2D,
+  font: string,
+  data: FontData,
+): CardFontMetrics {
+  const advances = new Map<number, number>();
+  const raw = new Map<number, number>();
+  for (const g of layout.glyphs) {
+    advances.set(g.code, Math.round(g.advance));
+    raw.set(g.code, g.advance);
+  }
+  return {
+    size,
+    advances,
+    raw,
+    pairs: new Map(),
+    fontData: data,
+    measurePair: (first, next) => {
+      const a = raw.get(first);
+      const b = raw.get(next);
+      if (a === undefined || b === undefined) return 0;
+      probe.font = font;
+      const pair = `${String.fromCharCode(first)}${String.fromCharCode(next)}`;
+      return Math.round(probe.measureText(pair).width - a - b);
+    },
+  };
+}
+
+/**
+ * Width BitmapText lays `str` out at: atlas advances and pair adjustments,
+ * scaled, plus the label's letter spacing.
+ */
 function metricsWidth(
   metrics: CardFontMetrics,
   str: string,
   size: number,
   letterSpacing = 0,
 ): number {
+  ensurePairs(metrics, str);
   let w = 0;
   let n = 0;
+  let first = -1;
   for (const ch of str) {
-    w += metrics.advances.get(ch.charCodeAt(0)) ?? 0;
+    const code = ch.charCodeAt(0);
+    w += metrics.advances.get(code) ?? 0;
+    if (first >= 0) w += metrics.pairs.get(first)?.get(code) ?? 0;
+    first = code;
     n++;
   }
   return (w * size) / metrics.size + letterSpacing * Math.max(0, n - 1);
@@ -536,11 +697,18 @@ type BitmapParts = {
 
 /** A canvas Text behind the calls the panels make on labels. */
 export function textLabel(t: Phaser.GameObjects.Text): CardLabel {
+  // Tracked like a bitmap label's: a fitted line has to report what it shows,
+  // and a stand-in Text (the fake scene) has nothing to read back.
+  const shown = { current: typeof t.text === "string" ? t.text : "" };
   const label: CardLabel = {
     obj: t,
     bitmap: false,
+    get text() {
+      return shown.current;
+    },
     width: () => t.width,
     setText: (str) => {
+      shown.current = str;
       t.setText(str);
       return label;
     },
@@ -573,11 +741,11 @@ export function textLabel(t: Phaser.GameObjects.Text): CardLabel {
       return label;
     },
     fit: (str, maxW) => {
-      fitText(t, str, maxW);
+      shown.current = fitText(t, str, maxW);
       return label;
     },
     shrink: (str, maxW, minPx) => {
-      fitTextShrinking(t, str, maxW, minPx);
+      shown.current = fitTextShrinking(t, str, maxW, minPx);
       return label;
     },
   };
@@ -644,11 +812,16 @@ function bitmapLabel(
   const put = (next: string): void => {
     if (shown.current === next) return;
     shown.current = next;
+    // Phaser lays the string out with the kerning table, so fill it first.
+    ensurePairs(metrics, next);
     parts.setText?.(next);
   };
   const label: CardLabel = {
     obj: b,
     bitmap: true,
+    get text() {
+      return shown.current;
+    },
     // Measured, not read back: BitmapText.width is inflated until it drew.
     width: () => metricsWidth(metrics, shown.current, fontSize, spacing),
     setText: (next) => {
@@ -666,11 +839,13 @@ function bitmapLabel(
     setFontStyle: (next) => {
       const wantBold = next === "bold";
       if (wantBold === bold) return label;
-      const weight = { ...style, bold: wantBold };
+      // The same face and size at the other weight: another atlas, same label.
+      const weight: CardLabelStyle = { ...style, bold: wantBold };
       const nextMetrics = ensureCardLabelFont(scene, weight);
       if (!nextMetrics) return label;
       metrics = nextMetrics;
       bold = wantBold;
+      ensurePairs(metrics, shown.current);
       extras.setFont?.(cardFontKey(weight), fontSize);
       return label;
     },
@@ -739,6 +914,8 @@ export function createLabel(
   if (style.glow) return null;
   const metrics = ensureCardLabelFont(kit.scene, style);
   if (metrics === null) return null;
+  // The BitmapText lays the string out as it is created: the table first.
+  ensurePairs(metrics, str);
   const label = (kit.scene as unknown as BitmapFactory).add.bitmapText(
     x,
     y,
@@ -782,97 +959,4 @@ export function createCardLabel(
       ...(style.letterSpacing ? { letterSpacing: style.letterSpacing } : {}),
     }),
   );
-}
-
-/** A card stat line whose runs are `CardLabel`s. */
-type CardStatLine = {
-  /** Runs created so far (hidden ones included). */
-  readonly runs: readonly CardLabel[];
-  hide(): void;
-  layout(
-    parts: readonly StatPart[],
-    x: number,
-    y: number,
-    right: number,
-    baseColor: string,
-  ): void;
-};
-
-/**
- * The card stat line of `statLine` (dgPanelKit), with bitmap runs: a run is
- * built with the text, colour and weight of the part it shows, and only while
- * the line still has room.
- */
-export function cardStatLine(
-  kit: DgKit,
-  size = 12,
-  after?: Phaser.GameObjects.GameObject,
-): CardStatLine {
-  const runs: CardLabel[] = [];
-  return {
-    runs,
-    hide: () => {
-      for (const t of runs) t.setVisible(false);
-    },
-    layout: (parts, x, y, right, baseColor) => {
-      const grow = (): void => {
-        const part = parts[runs.length]!;
-        const t = createCardLabel(kit, x, y, part.text, {
-          size,
-          color: part.color ?? baseColor,
-          ...(part.bold ? { bold: true } : {}),
-        });
-        if (after) {
-          const prev = runs[runs.length - 1]?.obj ?? after;
-          kit.root.moveTo(t.obj, kit.root.getIndex(prev) + 1);
-        }
-        runs.push(t);
-      };
-      // Grow only while the line still has room: a part that starts at the
-      // right edge would be measured, trimmed and hidden for nothing.
-      for (;;) {
-        layoutCardRuns(runs, parts, x, y, right, baseColor);
-        if (runs.length >= parts.length) return;
-        const last = runs[runs.length - 1];
-        if (last && (!last.obj.visible || last.obj.x + last.width() >= right)) {
-          return;
-        }
-        grow();
-      }
-    },
-  };
-}
-
-/** `layoutRuns` (dgPanelKit) for bitmap runs: same trim and hide behaviour. */
-function layoutCardRuns(
-  runs: readonly CardLabel[],
-  parts: readonly StatPart[],
-  x: number,
-  y: number,
-  right: number,
-  baseColor: string,
-): void {
-  let px = x;
-  let cut = false;
-  for (let i = 0; i < runs.length; i++) {
-    const t = runs[i]!;
-    const part = parts[i];
-    if (!part || cut || px >= right) {
-      t.setVisible(false);
-      continue;
-    }
-    t.setPosition(px, y).setVisible(true);
-    t.setColor(part.color ?? baseColor);
-    t.fit(part.text, right - px);
-    px += t.width();
-    // A trimmed run ends in "…", so nothing after it can fit either.
-    cut = t.obj.text !== part.text;
-  }
-  // A separator whose stat did not fit would dangle at the end of the line.
-  for (let i = runs.length - 1; i >= 0; i--) {
-    const t = runs[i]!;
-    if (!t.obj.visible) continue;
-    if (/^[\s·]+$/.test(t.obj.text)) t.setVisible(false);
-    break;
-  }
 }

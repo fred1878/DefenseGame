@@ -12,6 +12,7 @@ import {
 } from "../touch/touchButton";
 import { frameTouchButton, hasUiPart } from "../layout/uiFrame";
 import { DgKit, fitText, setTextGlow, statLine } from "../gearPanel/dgPanelKit";
+import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
   nightDropCompare,
   nightDropRows,
@@ -233,7 +234,7 @@ export class NightLootSummaryPanel {
     wallValue(kit, sx(2), L.stats, summary);
 
     sectionLabel(kit, L.innerL, L.spoilsY, "SPOILS OF THE NIGHT");
-    kit.text(
+    kit.label(
       L.innerL + L.innerW,
       L.spoilsY + 6,
       dropRows ? "tap i to compare" : "",
@@ -248,7 +249,7 @@ export class NightLootSummaryPanel {
         frame: "dark",
       });
       kit.icon(L.innerL + 34, L.emptyY + 28, "lock", 24, DG_THEME.textMuted);
-      kit.text(
+      kit.label(
         L.innerL + 62,
         L.emptyY + 28,
         summary.emptyLootText ?? "No loot this night.",
@@ -271,7 +272,7 @@ export class NightLootSummaryPanel {
           radius: 8,
           frame: "dark",
         });
-        kit.text(L.innerL + 16, y + L.rows.h / 2, `• ${item.name}`, {
+        kit.label(L.innerL + 16, y + L.rows.h / 2, `• ${item.name}`, {
           size: 16,
           color: item.color,
           originY: 0.5,
@@ -331,7 +332,7 @@ export class NightLootSummaryPanel {
     );
     frameTouchButton(scene, returnBtn.container, "btn", L.button.w, L.button.h);
     returnBtn.container.setData("testid", "defense-return-to-town");
-    kit.text(L.centerX, L.hintY, "Enter or Space", {
+    kit.label(L.centerX, L.hintY, "Enter or Space", {
       size: 11,
       color: DG_THEME.textMuted,
       originX: 0.5,
@@ -367,31 +368,32 @@ export class NightLootSummaryPanel {
       halo.lineStyle(2, glow, 0.45).strokeRoundedRect(x + 7, y + 7, 50, 50, 7);
     }
     kit.icon(x + 32, y + 32, row.tile.icon, 28);
+    // A glowing name needs the canvas pixel halo, which only a Text can draw.
     const name = kit.text(x + 66, y + 9, "", {
       size: 15,
       title: true,
       color: row.color,
     });
-    const sub = kit.text(x + 66, y + 29, "", {
+    const sub: CardLabel = kit.label(x + 66, y + 29, "", {
       size: 11,
       color: DG_THEME.textMuted,
     });
     // Stat line: runs grow to fit the item, so a long unique never loses a
-    // stat to a fixed pool; what does not fit is trimmed with "…".
-    const stats = statLine(kit, 12, sub);
+    // stat to a fixed pool; what does not fit keeps its readable head and the
+    // line ends in "…".
+    const stats = statLine(kit, 12, sub.obj);
     const vx = x + 296;
     const verdict = hasUiPart(this.scene, VERDICT_PART.better)
       ? this.scene.add.image(vx, y + 26, uiPartKey(VERDICT_PART.better))
       : null;
     if (verdict) kit.root.add(verdict);
-    const verdictLabel = kit
-      .text(vx, y + 53, "", {
-        size: 10,
-        bold: true,
-        originX: 0.5,
-        originY: 0.5,
-      })
-      .setLetterSpacing(1);
+    const verdictLabel: CardLabel = kit.label(vx, y + 53, "", {
+      size: 10,
+      bold: true,
+      originX: 0.5,
+      originY: 0.5,
+      letterSpacing: 1,
+    });
     // "i" compare button: dark disc, gold ring, pixel "i".
     const ix = x + 344;
     const ring = this.scene.add.graphics();
@@ -407,7 +409,7 @@ export class NightLootSummaryPanel {
           .setDisplaySize(10, 24),
       );
     } else {
-      kit.text(ix, y + 32, "i", {
+      kit.label(ix, y + 32, "i", {
         size: 18,
         title: true,
         color: DG_THEME.accentGold,
@@ -524,29 +526,27 @@ export class NightLootSummaryPanel {
     if (pinned) kit.tap(x, top, w, h, () => {});
     const lx = x + 120;
     const rx = x + w - 120;
-    kit
-      .text(lx, top + 22, cmp.title.toUpperCase(), {
-        size: 10,
-        bold: true,
-        color: DG_THEME.accentGold,
-        originX: 0.5,
-      })
-      .setLetterSpacing(1);
-    kit
-      .text(rx, top + 22, row.equipped ? "WORN NOW" : "NEW DROP", {
-        size: 10,
-        bold: true,
-        color: DG_THEME.accentGold,
-        originX: 0.5,
-      })
-      .setLetterSpacing(1);
-    const against = kit.text(lx, top + 42, cmp.against, {
+    kit.label(lx, top + 22, cmp.title.toUpperCase(), {
+      size: 10,
+      bold: true,
+      color: DG_THEME.accentGold,
+      originX: 0.5,
+      letterSpacing: 1,
+    });
+    kit.label(rx, top + 22, row.equipped ? "WORN NOW" : "NEW DROP", {
+      size: 10,
+      bold: true,
+      color: DG_THEME.accentGold,
+      originX: 0.5,
+      letterSpacing: 1,
+    });
+    const against = kit.label(lx, top + 42, cmp.against, {
       size: 14,
       title: true,
       color: cmp.againstColor,
       originX: 0.5,
     });
-    fitText(against, cmp.against, 200);
+    against.fit(cmp.against, 200);
     const mine = kit.text(rx, top + 42, row.name, {
       size: 14,
       title: true,
@@ -555,7 +555,7 @@ export class NightLootSummaryPanel {
     });
     setTextGlow(mine, row.color, row.glow);
     fitText(mine, row.name, 200);
-    kit.text(x + w / 2, top + 44, "vs", {
+    kit.label(x + w / 2, top + 44, "vs", {
       size: 12,
       color: DG_THEME.textMuted,
       originX: 0.5,
@@ -573,7 +573,7 @@ export class NightLootSummaryPanel {
       ["NEW", col.next, 1],
       ["CHANGE", col.change, 1],
     ] as const) {
-      kit.text(cx, y, text, {
+      kit.label(cx, y, text, {
         size: 10,
         bold: true,
         color: DG_THEME.accentGold,
@@ -582,7 +582,7 @@ export class NightLootSummaryPanel {
     }
     y += 22;
     if (shown.length === 0) {
-      kit.text(col.label, y, "No stat changes.", {
+      kit.label(col.label, y, "No stat changes.", {
         size: 13,
         color: DG_THEME.textSecondary,
       });
@@ -590,17 +590,17 @@ export class NightLootSummaryPanel {
     }
     for (const r of shown) {
       const c = r.better ? DG_THEME.statePositive : DG_THEME.stateNegative;
-      kit.text(col.label, y, r.label, {
+      kit.label(col.label, y, r.label, {
         size: 13,
         color: DG_THEME.textPrimary,
       });
-      kit.text(col.now, y, r.from, {
+      kit.label(col.now, y, r.from, {
         size: 13,
         color: DG_THEME.textSecondary,
         originX: 1,
       });
-      kit.text(col.next, y, r.to, { size: 13, color: c, originX: 1 });
-      kit.text(col.change, y, r.delta, { size: 13, color: c, originX: 1 });
+      kit.label(col.next, y, r.to, { size: 13, color: c, originX: 1 });
+      kit.label(col.change, y, r.delta, { size: 13, color: c, originX: 1 });
       y += 24;
     }
     y += 8;

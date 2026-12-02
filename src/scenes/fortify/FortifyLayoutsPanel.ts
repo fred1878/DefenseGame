@@ -79,6 +79,7 @@ export class FortifyLayoutsPanel {
     this.head = kit.header("Layouts", () => handlers.onClose(), "sort", {
       pill: false,
     });
+    // Canvas: a wrapped, centre-aligned message line.
     this.message = kit.text(width / 2, 126, "", {
       size: 13,
       color: DG_THEME.textSecondary,
@@ -162,27 +163,26 @@ export class FortifyLayoutsPanel {
         frame: "dark",
       });
       this.drawThumb(thumb, PAD + 14, y + ROW_H / 2, row);
-      kit.text(PAD + 52, y + 12, row.name, {
+      kit.label(PAD + 52, y + 12, row.name, {
         size: 16,
         bold: true,
         color: selected ? DG_THEME.accentGoldBright : DG_THEME.textPrimary,
       });
-      kit.text(
+      kit.label(
         PAD + 52,
         y + 38,
         `${row.count} structure${row.count === 1 ? "" : "s"}`,
         { size: 13, color: DG_THEME.textSecondary },
       );
       if (row.id === view.activeId) {
-        kit
-          .text(GAME.width - PAD - 18, y + ROW_H / 2, "OPEN", {
-            size: 12,
-            bold: true,
-            color: DG_THEME.statePositive,
-            originX: 1,
-            originY: 0.5,
-          })
-          .setLetterSpacing(1.5);
+        kit.label(GAME.width - PAD - 18, y + ROW_H / 2, "OPEN", {
+          size: 12,
+          bold: true,
+          color: DG_THEME.statePositive,
+          originX: 1,
+          originY: 0.5,
+          letterSpacing: 1.5,
+        });
       }
       const tap = kit.tap(PAD, y, GAME.width - 2 * PAD, ROW_H, () =>
         this.handlers.onSelect(row.id),

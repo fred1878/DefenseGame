@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import { textLabel } from "./cardLabelAtlas";
 import {
   DgKit,
   fitText,
@@ -230,7 +231,7 @@ describe("DgKit helpers", () => {
     const runs = [0, 1, 2].map(() => fake(addText(0, 0, "", {})));
     for (const [i, t] of runs.entries()) t.text = ["20 dmg", " · ", "extra"][i];
     layoutRuns(
-      runs as unknown as Phaser.GameObjects.Text[],
+      runs.map((t) => textLabel(t as unknown as Phaser.GameObjects.Text)),
       [{ text: "20 dmg" }, { text: " · " }],
       0,
       0,
@@ -276,6 +277,8 @@ function statText(str: string) {
 
 function statKit() {
   return {
+    // No scene: `createCardLabel` falls back to this canvas stand-in.
+    scene: {},
     text: (_x: number, _y: number, str: string) => statText(str),
   } as unknown as DgKit;
 }
@@ -286,18 +289,46 @@ describe("statLine", () => {
     const parts = Array.from({ length: 13 }, (_, i) => ({ text: `s${i} ` }));
     line.layout(parts, 0, 0, 10_000, "#ffffff");
     expect(line.runs).toHaveLength(13);
-    expect(line.runs.every((r) => r.visible)).toBe(true);
+    expect(line.runs.every((r) => r.obj.visible)).toBe(true);
     expect(line.runs.map((r) => r.text)).toEqual(parts.map((p) => p.text));
   });
 
-  it("marks a line that does not fit with an ellipsis instead of hiding it", () => {
+  it("keeps the readable head of the stat it ran out of room for", () => {
     const line = statLine(statKit());
-    const parts = [{ text: "aaaa" }, { text: "bbbb" }, { text: "cccc" }];
-    line.layout(parts, 0, 0, 40, "#ffffff");
-    expect(line.runs[0]!.text).toBe("aaaa");
-    expect(line.runs[1]!.text.endsWith("…")).toBe(true);
-    // Everything after the trimmed run is hidden (nothing can fit past it).
-    expect(line.runs[2]!.visible).toBe(false);
+    const parts = [
+      { text: "+5 Armour" },
+      { text: " · " },
+      { text: "+10 Max HP" },
+    ];
+    // 54 px of armour, 18 of separator, then 48 px of the next stat.
+    line.layout(parts, 0, 0, 120, "#ffffff");
+    expect(line.runs[0]!.text).toBe("+5 Armour");
+    expect(line.runs[1]!.text).toBe(" · ");
+    // Its value and whole first word, cut before the tail of the stat.
+    expect(line.runs[2]!.text).toBe("+10 Max…");
+  });
+
+  it("leaves only the ellipsis when the head of the stat would not read", () => {
+    const line = statLine(statKit());
+    const parts = [
+      { text: "+5 Armour" },
+      { text: " · " },
+      { text: "+10 Max HP" },
+    ];
+    // 42 px of "+10 Max HP" trims to "+10 Ma…": half a word says nothing.
+    line.layout(parts, 0, 0, 114, "#ffffff");
+    expect(line.runs[2]!.text).toBe("…");
+    expect(line.runs[2]!.obj.visible).toBe(true);
+  });
+
+  it("marks a full line with a spaced ellipsis when the next stat has no room", () => {
+    const line = statLine(statKit());
+    line.layout([{ text: "aaaa" }, { text: "bbbb" }], 0, 0, 24, "#ffffff");
+    // "aaaa" fills the line exactly, so "bbbb" never starts: its slot says so,
+    // with the space a separator would have taken so it cannot read as "aaaa…".
+    expect(line.runs[1]!.text).toBe(" …");
+    expect(line.runs[1]!.obj.visible).toBe(true);
+    expect(line.runs[1]!.obj.x).toBe(24);
   });
 
   it("never ends the line on a separator", () => {
@@ -309,7 +340,7 @@ describe("statLine", () => {
       30,
       "#ffffff",
     );
-    const last = line.runs.filter((r) => r.visible).at(-1)!;
+    const last = line.runs.filter((r) => r.obj.visible).at(-1)!;
     expect(last.text).not.toMatch(/^[\s·]+$/);
   });
 
@@ -317,7 +348,7 @@ describe("statLine", () => {
     const line = statLine(statKit());
     line.layout([{ text: "aaaa" }], 0, 0, 100, "#ffffff");
     line.hide();
-    expect(line.runs.every((r) => !r.visible)).toBe(true);
+    expect(line.runs.every((r) => !r.obj.visible)).toBe(true);
   });
 });
 

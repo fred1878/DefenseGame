@@ -90,20 +90,20 @@ export class InventoryPanel {
   private readonly tabs: ReturnType<DgKit["tabs"]>;
   /** Equipment slots, each with its own `i` badge (opens that item's info). */
   private readonly slots: SlotCell[] = [];
-  private readonly heroCaption: Phaser.GameObjects.Text;
+  private readonly heroCaption: CardLabel;
   private readonly statRows: {
-    label: Phaser.GameObjects.Text;
-    value: Phaser.GameObjects.Text;
+    label: CardLabel;
+    value: CardLabel;
   }[] = [];
   private readonly bagLabel: ReturnType<DgKit["section"]>;
-  private readonly sortText: Phaser.GameObjects.Text;
+  private readonly sortText: CardLabel;
   private readonly sortTap: Tap;
   private readonly pager: ReturnType<DgKit["pager"]>;
   /** Bag cells, each with its own `i` badge. */
   private readonly tiles: BagCell[] = [];
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
-  private readonly footnote: Phaser.GameObjects.Text;
+  private readonly footnote: CardLabel;
   private readonly itemInfo: ItemInfoOverlay;
   private state: GearPanelState = createGearPanelState("bag");
   private tornDown = false;
@@ -153,7 +153,7 @@ export class InventoryPanel {
       radius: 10,
     });
     kit.icon(270, 230, "user", 40, DG_THEME.textSecondary);
-    this.heroCaption = kit.text(270, 272, "", {
+    this.heroCaption = kit.label(270, 272, "", {
       size: 12,
       bold: true,
       color: DG_THEME.accentGoldBright,
@@ -163,12 +163,12 @@ export class InventoryPanel {
     for (let i = 0; i < STAT_ROWS; i++) {
       const y = 308 + i * 20;
       this.statRows.push({
-        label: kit.text(104, y, "", {
+        label: kit.label(104, y, "", {
           size: 14,
           color: DG_THEME.textSecondary,
           originY: 0.5,
         }),
-        value: kit.text(436, y, "", {
+        value: kit.label(436, y, "", {
           size: 14,
           bold: true,
           originX: 1,
@@ -196,16 +196,19 @@ export class InventoryPanel {
         infoView: null,
       };
       this.slots.push(cell);
-      kit
-        .text(p.x + SLOT_TILE / 2, p.y + SLOT_TILE + 9, "", {
+      kit.label(
+        p.x + SLOT_TILE / 2,
+        p.y + SLOT_TILE + 9,
+        SLOT_LABELS[slot].toUpperCase(),
+        {
           size: 12,
           bold: true,
           color: DG_THEME.textSecondary,
           originX: 0.5,
           originY: 0.5,
-        })
-        .setLetterSpacing(1)
-        .setText(SLOT_LABELS[slot].toUpperCase());
+          letterSpacing: 1,
+        },
+      );
     }
 
     // Bag.
@@ -217,7 +220,7 @@ export class InventoryPanel {
       frame: "btn",
     });
     kit.icon(446, 586, "sort", 16);
-    this.sortText = kit.text(458, 586, "", { size: 13, originY: 0.5 });
+    this.sortText = kit.label(458, 586, "", { size: 13, originY: 0.5 });
     this.sortTap = kit.tap(424, 566, 104, 40, () =>
       this.dispatch({ type: "sort" }),
     );
@@ -249,7 +252,7 @@ export class InventoryPanel {
       BAG_TOP - 24,
     );
     this.actionBar = createActionBar(kit, 1120, 48, (id) => this.onAction(id));
-    this.footnote = kit.text(270, 1184, "", {
+    this.footnote = kit.label(270, 1184, "", {
       size: 12,
       color: DG_THEME.textSecondary,
       originX: 0.5,
