@@ -10,6 +10,7 @@ import {
   attunementLabel,
   effectLines,
   lockLine,
+  requirementLine,
   nodeEffectLines,
   nodeTag,
   pactGateLines,
@@ -151,6 +152,9 @@ export class TalentPanel {
   private readonly navLayer: Phaser.GameObjects.Container;
   /** The attunement box under the node card: a bar plus one column per tier. */
   private readonly attuneLayer: Phaser.GameObjects.Container;
+  /** Hover chain preview: floats over the board beside the node under the pointer. */
+  private readonly hoverLayer: Phaser.GameObjects.Container;
+  private hoverNodeId: string | null = null;
   private readonly boardBottom: number;
   private readonly headerPill: Phaser.GameObjects.Text;
   /** The vigil strip: remaining · spent · the tree's attunement tier. */
@@ -209,6 +213,7 @@ export class TalentPanel {
     scene.input.on("pointerdown", this.onPointerDown);
     scene.input.on("pointerup", this.onPointerUp);
     scene.input.on("pointercancel", this.onPointerCancel);
+    scene.input.on("pointermove", this.onPointerMove);
     playUiSfx(scene, "panelOpen");
 
     this.chrome = scene.add.graphics();
@@ -219,6 +224,7 @@ export class TalentPanel {
     this.sheetLayer = scene.add.container(0, 0);
     this.navLayer = scene.add.container(0, 0);
     this.attuneLayer = scene.add.container(0, 0);
+    this.hoverLayer = scene.add.container(0, 0);
     this.root.add([
       this.chrome,
       this.frameLayer,
@@ -228,6 +234,7 @@ export class TalentPanel {
       this.navLayer,
       this.sheetLayer,
       this.attuneLayer,
+      this.hoverLayer,
     ]);
     this.boardBottom = layoutTalentBoard(
       catalog,
@@ -471,6 +478,65 @@ export class TalentPanel {
     this.lastNodeTapId = null;
     this.lastNodeTapAt = 0;
   };
+
+  /**
+   * Hovering a node floats the same requirement line the card shows ("Needs
+   * Fifth Wind 1/1"), so the price of reaching it reads before a tap spends
+   * the point.
+   */
+  private readonly onPointerMove = (pointer: Phaser.Input.Pointer): void => {
+    if (this.tornDown) return;
+    const id = this.tapAt(pointer.x, pointer.y);
+    if (!id?.startsWith("node-")) {
+      this.hideHoverPreview();
+      return;
+    }
+    this.showHoverPreview(id.slice("node-".length));
+  };
+
+  private showHoverPreview(nodeId: string): void {
+    if (this.hoverNodeId === nodeId) return;
+    const loc = findTalent(this.catalog, nodeId);
+    const tap = this.taps.get(`node-${nodeId}`);
+    this.clearLayer(this.hoverLayer);
+    this.hoverNodeId = nodeId;
+    if (!loc || !tap) return;
+    const line = requirementLine(this.catalog, this.talents(), loc);
+    if (!line) return;
+    // The plate goes in first so it stays behind the text it measures.
+    const plate = this.scene.add.graphics();
+    this.hoverLayer.add(plate);
+    const label = this.layerText(
+      this.hoverLayer,
+      0,
+      0,
+      line,
+      11,
+      line.startsWith("Needs") ? DG.goldText : DG.textMuted,
+    );
+    const pad = 8;
+    const width = label.width + pad * 2;
+    const height = label.height + pad * 2;
+    const x = Math.max(
+      L.pad,
+      Math.min(GAME.width - L.pad - width, tap.x - width / 2),
+    );
+    // Above the orb, or below it when there is no room under the header.
+    let y = tap.y - tap.h / 2 - height - 6;
+    if (y < L.boardY - 8) y = tap.y + tap.h / 2 + 6;
+    plate
+      .fillStyle(DG.abyss, 0.95)
+      .fillRoundedRect(x, y, width, height, 6)
+      .lineStyle(1, DG.gold, 0.9)
+      .strokeRoundedRect(x, y, width, height, 6);
+    label.setPosition(x + pad, y + pad);
+  }
+
+  private hideHoverPreview(): void {
+    if (this.hoverNodeId === null) return;
+    this.hoverNodeId = null;
+    this.clearLayer(this.hoverLayer);
+  }
 
   /** Nine-slice frame into `layer`; false when the part has not loaded. */
   private frame(
@@ -1101,6 +1167,20 @@ export class TalentPanel {
       this.layerText(this.sheetLayer, left, y + 6, lock, 11, DG.goldText);
       y += 30;
     }
+    // The chain, always: a met prerequisite reads "After Fifth Wind 1/1" so the
+    // capstone's price is on the card, not only in a lock reason.
+    const chain = requirementLine(this.catalog, talents, loc);
+    if (chain) {
+      this.layerText(
+        this.sheetLayer,
+        left,
+        y + 4,
+        chain,
+        11,
+        chain.startsWith("Needs") ? DG.goldText : DG.textMuted,
+      );
+      y += 22;
+    }
     // Description is flavour: it stays only when the card has room left, so a
     // node's real effects always win the space. Measured, not guessed, because
     // it wraps: whatever does not fit inside the card is dropped.
@@ -1391,6 +1471,9 @@ export class TalentPanel {
 
   private refresh(): void {
     if (this.tornDown) return;
+    // A repaint rebuilds the node taps, so a preview from the old board can be
+    // pointing at a node that is no longer there.
+    this.hideHoverPreview();
     const talents = this.talents();
     const free = pointsAvailable(
       talents,
@@ -1450,6 +1533,8 @@ export class TalentPanel {
     this.scene.input.off("pointerdown", this.onPointerDown);
     this.scene.input.off("pointerup", this.onPointerUp);
     this.scene.input.off("pointercancel", this.onPointerCancel);
+    this.scene.input.off("pointermove", this.onPointerMove);
+    this.hideHoverPreview();
     this.scene.textures.off("addtexture", this.onTextureAdded);
     this.modal.close();
     this.onDismiss?.();

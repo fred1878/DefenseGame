@@ -77,6 +77,31 @@ describe("TalentPanel", () => {
     vi.unstubAllGlobals();
   });
 
+  it("previews a node's requirement line on hover", () => {
+    const p = openPanel();
+    const target = p.panel.e2eTapTargets()["talents-node-a2y"]!;
+    const before = p.scene.made("text").length;
+    p.scene.input.emit("pointermove", fakePointer(target.x, target.y));
+    const hoverTexts = p.scene.made("text").slice(before).map(textOf);
+    expect(hoverTexts).toContain("Needs A One 0/1");
+    // Hovering the same node again does not rebuild the preview.
+    const shown = p.scene.made("text").length;
+    p.scene.input.emit("pointermove", fakePointer(target.x, target.y + 2));
+    expect(p.scene.made("text")).toHaveLength(shown);
+    // Off the node clears it.
+    const created = p.scene.made("text").slice(before) as FakeGameObject[];
+    p.scene.input.emit("pointermove", fakePointer(2, 2));
+    expect(created.every((t) => t.destroyed)).toBe(true);
+  });
+
+  it("does not preview a node with no prerequisites", () => {
+    const p = openPanel();
+    const target = p.panel.e2eTapTargets()["talents-node-a1"]!;
+    const before = p.scene.made("text").length;
+    p.scene.input.emit("pointermove", fakePointer(target.x, target.y));
+    expect(p.scene.made("text")).toHaveLength(before);
+  });
+
   it("opens on a tree and its first station-I node", () => {
     const p = openPanel();
     expect(p.panel.selectedTree()).toBe("a");

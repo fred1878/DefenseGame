@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { AFFIX_ROLL_COLORS } from "../../gear/affixQuality";
 import type { ConsumableDef } from "../../gear/consumableTypes";
-import type { GearCatalog } from "../../gear/gearTypes";
+import type { GearCatalog, SetBonus } from "../../gear/gearTypes";
 import { resolveItem } from "../../gear/itemStats";
 import { gearFixture } from "../../test/gearFixture";
 import { owned, panelCatalog, panelSave } from "../../test/gearPanelFixture";
@@ -366,32 +366,62 @@ describe("gearPanelView", () => {
 });
 
 describe("set progress lines", () => {
-  it("shows a subtype set's progress in the detail box", () => {
-    const withSets: GearCatalog = {
-      ...panelCatalog,
-      subtypeSets: {
-        mail: {
-          id: "mail",
-          label: "Mail",
-          match: { family: "mail" },
-          bonuses: [
-            {
-              pieces: 1,
-              label: "+8 armour",
-              modifiers: [{ stat: "armour", value: 8 }],
-            },
-          ],
-        },
+  const armourBonus: SetBonus = {
+    pieces: 1,
+    label: "+8 armour",
+    modifiers: [{ stat: "armour", value: 8 }],
+  };
+  const mailCatalog = (bonuses: SetBonus[]): GearCatalog => ({
+    ...panelCatalog,
+    subtypeSets: {
+      mail: {
+        id: "mail",
+        label: "Mail",
+        match: { family: "mail" },
+        bonuses,
       },
-    };
-    const helm = owned(1, "iron_helm");
-    const save = panelSave(1, 5000, [helm], { helm: 1 });
-    const lines = setProgressDetailLines(
-      withSets,
+    },
+  });
+  const linesFor = (catalog: GearCatalog, item: ReturnType<typeof owned>) => {
+    const save = panelSave(1, 5000, [item], { helm: 1 });
+    return setProgressDetailLines(
+      catalog,
       save.gear,
-      resolveItem(withSets, helm)!,
+      resolveItem(catalog, item)!,
     );
-    expect(lines.map((line) => line.text)).toEqual(["Mail 1/1"]);
+  };
+
+  it("dims an incomplete set and colours the rows it has earned", () => {
+    const withSets = mailCatalog([
+      armourBonus,
+      {
+        pieces: 2,
+        label: "+10 max HP",
+        modifiers: [{ stat: "maxHp", value: 10 }],
+      },
+    ]);
+    const lines = linesFor(withSets, owned(1, "iron_helm"));
+    expect(lines.map((line) => line.text)).toEqual([
+      "Mail 1/2",
+      "1 piece · +8 armour",
+      "2 pieces · +10 max HP",
+    ]);
     expect(lines[0]!.icon).toBe("star");
+    // Incomplete: a dim headline, the earned row gold, the pending row dim.
+    expect(lines[0]!.color).toBe(DG_THEME.textSecondary);
+    expect(lines[1]!.color).toBe(DG_THEME.accentGoldBright);
+    expect(lines[1]!.size).toBe(12);
+    expect(lines[2]!.color).toBe(DG_THEME.textMuted);
+  });
+
+  it("colours a completed set gold", () => {
+    const lines = linesFor(mailCatalog([armourBonus]), owned(1, "iron_helm"));
+    expect(lines[0]!.text).toBe("Mail 1/1");
+    expect(lines[0]!.color).toBe(DG_THEME.accentGold);
+  });
+
+  it("shows no set lines on an item outside the set", () => {
+    const withSets = mailCatalog([armourBonus]);
+    expect(linesFor(withSets, owned(2, "iron_sword"))).toEqual([]);
   });
 });

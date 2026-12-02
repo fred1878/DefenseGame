@@ -449,7 +449,7 @@ export class DgKit {
       : null;
     const tap = onTap ? this.tap(x, y, size, size, onTap) : null;
     // The `i` badge sits after the tile's own taps, as it did when eager.
-    const infoAnchor = tap ?? badgeAnchor;
+    const infoAnchor: Phaser.GameObjects.GameObject = tap?.zone ?? badgeAnchor;
     let infoBox: Box | null = null;
     let infoGlyph: Phaser.GameObjects.Text | null = null;
     const ensureInfo = (): void => {
