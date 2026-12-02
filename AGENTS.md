@@ -22,10 +22,14 @@ Anything that adds or changes `src/**` should run `test:coverage` before pushing
 
 ## Landing changes: open a PR
 
-`main` is protected by a ruleset: a pull request is required, **`verify`** and **`e2e`** must be green, and the branch must be up to date. Direct pushes to `main` (including from agents) are rejected. Keep the lean install above — the full gate runs on the PR:
+`main` is protected by a ruleset: a pull request is required, **`verify`** and **`e2e`** must be green, and the branch must be up to date. Direct pushes to `main` (including from agents) are rejected. Keep the lean install above — the full gate runs on the PR.
+
+**Refresh `main` first.** `git fetch origin main` writes only `.git/FETCH_HEAD` — it does not move `origin/main`, so a branch cut from `origin/main` can start days behind the real `main` and every diff and merge looks wrong. Fetch into the remote-tracking ref explicitly (this works whether or not the clone has a fetch refspec):
 
 ```bash
-git switch -c <branch>
+git fetch origin main:refs/remotes/origin/main
+git rev-parse --short origin/main FETCH_HEAD   # same commit: origin/main is current
+git switch -c <branch> origin/main
 # ... commit ...
 npm run test:coverage && npm run check:coverage   # when src/** changes
 git push -u origin <branch>                      # then open a PR into main

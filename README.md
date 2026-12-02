@@ -117,6 +117,8 @@ npm run test:e2e     # Playwright (run build:e2e first)
 
 **CI gate (agents):** `main` only accepts PRs with green **`verify`** and **`e2e`** checks, run on GitHub runners. Locally `npm run verify` is the inner loop; the lean install above is all you need.
 
+**Refresh `main` before branching:** `git fetch origin main:refs/remotes/origin/main` then `git switch -c <branch> origin/main`. Plain `git fetch origin main` updates only `FETCH_HEAD`, so `origin/main` goes stale and new work starts behind the real `main`.
+
 ---
 
 ## Project structure

@@ -38,3 +38,5 @@ CI's `verify` job gates on `npm run test:coverage` (thresholds in `vitest.config
 ## Land changes through a PR
 
 `main` requires a pull request with green **`verify`** + **`e2e`** checks and an up-to-date branch; direct pushes are blocked. Push your branch and open a PR — the full toolchain above runs on GitHub runners, so the lean install stays sufficient locally.
+
+Refresh `main` before branching: `git fetch origin main:refs/remotes/origin/main`, then `git switch -c <branch> origin/main`. Plain `git fetch origin main` writes only `.git/FETCH_HEAD` and leaves `origin/main` stale, so diffs and merge bases come out wrong.
