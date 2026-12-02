@@ -11,6 +11,12 @@ game-sized sheets are committed under `public/assets/sprites/enemies/`. Point
     <src>/goblin/Enemy_Goblin_{Idle,Walk,Attack}_NN.png  # CC0/CC-BY (see CREDITS)
     <src>/vampires1/{Idle,Walk,Attack}/Vampires1_<clip>_full.png  # CraftPix, OGA-BY 3.0
     <src>/golem/Golem_{IdleA,Run,AttackA}.png                     # Admurin, CC-BY 4.0
+    <src>/bovine/Monster Pack 21 (Bovine)/Spritesheets/Updated Boar/Boar_{Idle,Move,Attack}.png
+    <src>/skeleton/Monster Pack 40 (Skeletons)/Spritesheets/Witch Doctor/Witch_Doctor_{Idle,Move,Skill}.png
+    <src>/gollux/Gollux/gollux_{idle,move,attack_A}.png            # Admurin, CC-BY 4.0
+    <src>/vampire2/{Idle,Walk,Attack}/Vampires2_<clip>_full.png   # CraftPix, OGA-BY 3.0
+    <src>/lpc/entry/lpc_entry/png/{walkcycle,thrust,bow}/*.png     # wulax, OGA-BY 3.0
+    <src>/lpc/expansion/expansion_pack-0.04/png/64x64/bow/*.png
 
 Every output sheet is rows `n, e, s, w` (top to bottom) of `--cell` px squares,
 one file per clip, so `src/content/enemySpriteSheets.ts` can slice it without
@@ -340,12 +346,247 @@ def pack_fast_sapper(src: Path) -> None:
     pack(clips, cell, OUT / "fast_sapper")
 
 
+# --- Admurin top-down monster packs ---------------------------------------
+
+# Newer Admurin top-down sheets draw four rows, top to bottom: front (`s`),
+# left profile (`w`), right profile (`e`) and back (`n`). The older skeleton
+# sheet orders them differently, hence `pack_grunt`'s own row map.
+ADMURIN_ROWS = {"s": 0, "w": 1, "e": 2, "n": 3}
+
+
+def admurin_clip(sheet: Image, cell: int) -> list[list[bytes]]:
+    """`n, e, s, w` frame blocks from an Admurin top-down sheet."""
+    limit = sheet.w // cell
+    frames = min(sheet.row_frames(row, cell, limit) for row in ADMURIN_ROWS.values())
+    return [
+        [sheet.cell(col, ADMURIN_ROWS[cardinal], cell) for col in range(frames)]
+        for cardinal in CARDINALS
+    ]
+
+
+def pack_charger(src: Path) -> None:
+    """Admurin bovine boar (Monster Pack 21): the beast that lowers its head."""
+    cell = 128
+    boar = src / "bovine" / "Monster Pack 21 (Bovine)" / "Spritesheets" / "Updated Boar"
+    clips = {
+        clip: admurin_clip(Image(boar / f"Boar_{name}.png"), cell)
+        for clip, name in (("idle", "Idle"), ("walk", "Move"), ("attack", "Attack"))
+    }
+    pack(clips, cell, OUT / "charger")
+
+
+def pack_lobber(src: Path) -> None:
+    """Admurin witch doctor (Monster Pack 40): its skill tosses the flask."""
+    cell = 128
+    folder = src / "skeleton" / "Monster Pack 40 (Skeletons)" / "Spritesheets" / "Witch Doctor"
+    clips = {
+        clip: admurin_clip(Image(folder / f"Witch_Doctor_{name}.png"), cell)
+        for clip, name in (("idle", "Idle"), ("walk", "Move"), ("attack", "Skill"))
+    }
+    pack(clips, cell, OUT / "lobber")
+
+
+def drawn_columns(sheet: Image, cell: int) -> list[int]:
+    """Grid columns holding art, in order (exports pad frames unevenly)."""
+    return [
+        col
+        for col in range(sheet.w // cell)
+        if not sheet.cell_is_empty(col, 0, cell)
+    ]
+
+
+def pack_slow_siege(src: Path) -> None:
+    """Admurin Gollux (Pixel Art Bosses): 64 px of rock, drawn facing right.
+
+    Gollux is single-direction like the golem, so the drawn profile serves `e`,
+    the mirrored one `w`, and `n`/`s` reuse the drawn profile. Its move and
+    attack strips pad every frame to three 128 px columns (art in the middle
+    one), where the idle strip packs them side by side, so those two clips are
+    cut from the drawn columns instead of a leading run of cells.
+    """
+    cell = 128
+    folder = src / "gollux" / "Gollux"
+    clips: dict[str, list[list[bytes]]] = {}
+    for clip, name in (
+        ("idle", "gollux_idle.png"),
+        ("walk", "gollux_move.png"),
+        ("attack", "gollux_attack_A.png"),
+    ):
+        sheet = Image(folder / name)
+        drawn = [sheet.cell(col, 0, cell) for col in drawn_columns(sheet, cell)]
+        clips[clip] = [drawn, drawn, drawn, [mirror(frame, cell) for frame in drawn]]
+    pack(clips, cell, OUT / "slow_siege")
+
+
+# --- wulax LPC modular character sheets -----------------------------------
+
+# LPC's universal sheet order, top row first: up, left, down, right. Its art is
+# shipped as one transparent layer per body part and clip, all on the same
+# 64 px grid, so a character is a list of layers composited bottom to top.
+LPC_ROWS = {"n": 0, "w": 1, "s": 2, "e": 3}
+
+
+def composite(layers: list[list[bytes]], cell: int) -> list[bytes]:
+    """Straight alpha-over of same-size cell blocks, first layer at the bottom."""
+    out = bytearray(cell * 4 * cell)
+    for block in layers:
+        for y in range(cell):
+            source = block[y]
+            base = y * cell * 4
+            for x in range(cell):
+                i = x * 4
+                alpha = source[i + 3]
+                if alpha == 0:
+                    continue
+                o = base + i
+                if alpha == 255:
+                    out[o : o + 4] = source[i : i + 4]
+                    continue
+                under = out[o + 3]
+                keep = under * (255 - alpha) // 255
+                out_alpha = alpha + keep
+                if out_alpha == 0:
+                    continue
+                for channel in range(3):
+                    out[o + channel] = (
+                        source[i + channel] * alpha + out[o + channel] * keep
+                    ) // out_alpha
+                out[o + 3] = out_alpha
+    return [bytes(out[y * cell * 4 : (y + 1) * cell * 4]) for y in range(cell)]
+
+
+def lpc_clip(
+    folder: Path, layers: tuple[str, ...], cell: int
+) -> list[list[bytes]]:
+    """`n, e, s, w` frames from an LPC folder, layers composited per frame."""
+    images = [Image(folder / f"{name}.png") for name in layers]
+    columns = images[0].w // cell
+    return [
+        [
+            composite(
+                [image.cell(col, LPC_ROWS[cardinal], cell) for image in images], cell
+            )
+            for col in range(columns)
+        ]
+        for cardinal in CARDINALS
+    ]
+
+
+def lpc_actor(
+    name: str, clips: dict[str, list[list[bytes]]], cell: int, idle_frame: int
+) -> None:
+    """LPC has no idle clip: hold one neutral frame of the attack cycle instead."""
+    clips["idle"] = [frames[idle_frame : idle_frame + 1] for frames in clips["attack"]]
+    pack(clips, cell, OUT / name)
+
+
+def pack_javelineer(src: Path) -> None:
+    """wulax LPC leather raider with the spear thrust: 64 px cells, 4 directions."""
+    cell = 64
+    entry = src / "lpc" / "entry" / "lpc_entry" / "png"
+    gear = (
+        "LEGS_pants_greenish",
+        "FEET_shoes_brown",
+        "TORSO_leather_armor_torso",
+        "TORSO_leather_armor_bracers",
+        "HEAD_leather_armor_hat",
+    )
+    clips = {
+        "walk": lpc_clip(entry / "walkcycle", ("BODY_male", *gear), cell),
+        "attack": lpc_clip(
+            entry / "thrust", ("BODY_animation", *gear, "WEAPON_spear"), cell
+        ),
+    }
+    lpc_actor("javelineer", clips, cell, idle_frame=0)
+
+
+def pack_sentry_archer(src: Path) -> None:
+    """wulax LPC plate-armoured archer, the bow draw: 64 px cells, 4 directions."""
+    cell = 64
+    entry = src / "lpc" / "entry" / "lpc_entry" / "png"
+    gear = (
+        "LEGS_plate_armor_pants",
+        "FEET_plate_armor_shoes",
+        "TORSO_plate_armor_torso",
+        "TORSO_plate_armor_arms_shoulders",
+        "HANDS_plate_armor_gloves",
+        "HEAD_plate_armor_helmet",
+    )
+    clips = {
+        "walk": lpc_clip(entry / "walkcycle", ("BODY_male", *gear), cell),
+        "attack": lpc_clip(
+            entry / "bow", ("BODY_animation", *gear, "WEAPON_bow", "WEAPON_arrow"), cell
+        ),
+    }
+    lpc_actor("sentry_archer", clips, cell, idle_frame=0)
+
+
+def pack_arrow_rain_archer(src: Path) -> None:
+    """wulax LPC skeleton archer (the expansion pack's bow), 64 px cells.
+
+    The expansion only ships the skeleton body and its quiver, so the bow and
+    arrow layers come from the base pack's bow folder: same sheet grid, so they
+    line up on the skeleton's draw.
+    """
+    cell = 64
+    lpc = src / "lpc"
+    entry = lpc / "entry" / "lpc_entry" / "png"
+    expansion = lpc / "expansion" / "expansion_pack-0.04" / "png" / "64x64"
+    clips = {
+        "walk": lpc_clip(
+            entry / "walkcycle", ("BEHIND_quiver", "BODY_skeleton"), cell
+        ),
+    }
+    # The skeleton's bow draw needs its body under the weapons, but the weapons
+    # live in the base pack's folder, so composite both folders.
+    bow_layers = [
+        Image(expansion / "bow" / "BEHIND_quiver.png"),
+        Image(expansion / "bow" / "BODY_skeleton.png"),
+        Image(entry / "bow" / "WEAPON_bow.png"),
+        Image(entry / "bow" / "WEAPON_arrow.png"),
+    ]
+    clips["attack"] = [
+        [
+            composite(
+                [image.cell(col, LPC_ROWS[cardinal], cell) for image in bow_layers],
+                cell,
+            )
+            for col in range(bow_layers[0].w // cell)
+        ]
+        for cardinal in CARDINALS
+    ]
+    lpc_actor("arrow_rain_archer", clips, cell, idle_frame=0)
+
+
+def pack_reaver(src: Path) -> None:
+    """CraftPix vampire pack 2, the reaver: 64 px cells, rows per facing."""
+    cell = 64
+    clips = {
+        clip: craftpix_clip(
+            Image(src / "vampire2" / folder / f"Vampires2_{name}_full.png"), cell
+        )
+        for clip, folder, name in (
+            ("idle", "Idle", "Idle"),
+            ("walk", "Walk", "Walk"),
+            ("attack", "Attack", "Attack"),
+        )
+    }
+    pack(clips, cell, OUT / "reaver")
+
+
 PACKERS = {
     "grunt": pack_grunt,
     "ward": pack_ward,
     "fast_sapper": pack_fast_sapper,
     "skirmisher": pack_skirmisher,
     "bruiser": pack_bruiser,
+    "charger": pack_charger,
+    "lobber": pack_lobber,
+    "slow_siege": pack_slow_siege,
+    "reaver": pack_reaver,
+    "javelineer": pack_javelineer,
+    "sentry_archer": pack_sentry_archer,
+    "arrow_rain_archer": pack_arrow_rain_archer,
 }
 
 

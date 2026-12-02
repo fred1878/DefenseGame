@@ -77,6 +77,68 @@ const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = [
     displaySize: 130,
     clips: { idle: 4, walk: 4, attack: 10 },
   },
+  {
+    // Admurin "Monster Pack Bovine" boar (CC-BY 4.0): the charger's lowered-head
+    // lunge. A pig lies flat in its cell (a quarter as tall as it is long), so
+    // its display size is set off the drawn length, not the height.
+    id: "charger",
+    cell: 128,
+    displaySize: 221,
+    clips: { idle: 5, walk: 9, attack: 8 },
+  },
+  {
+    // Admurin "Monster Pack Skeletons" witch doctor (CC-BY 4.0): the lobber.
+    // The pack has no attack clip, so its flask toss (`Skill`) is the attack.
+    id: "lobber",
+    cell: 128,
+    displaySize: 234,
+    clips: { idle: 5, walk: 6, attack: 8 },
+  },
+  {
+    // Admurin "Pixel Art Bosses" Gollux (CC-BY 4.0): the slow siege, 60 px of
+    // rock filling its cell. Drawn facing right, mirrored for `w`; 27 wu/s at
+    // 8 fps for the walk, and a 17-frame swing that lands on its 1 s attack.
+    id: "slow_siege",
+    cell: 128,
+    displaySize: 126,
+    clips: { idle: 5, walk: 8, attack: 16 },
+  },
+  {
+    // CraftPix "4-Direction Vampire Pixel Pack 2" (OGA-BY 3.0): the reaver's
+    // grave revenant, the same 64 px family as the skirmisher's stalker.
+    // 107 wu/s over a 6-frame walk: 12 fps keeps the stride with the ground.
+    id: "reaver",
+    cell: 64,
+    displaySize: 128,
+    clips: { idle: 4, walk: 12, attack: 14 },
+  },
+  {
+    // wulax "[LPC] Medieval fantasy character sprites" (OGA-BY 3.0): the
+    // javelineer's leather raider, spear thrust. LPC packs one transparent
+    // layer per body part and clip and has no idle, so the packer composites
+    // body, gear and weapon and holds a ready thrust frame as the idle. Only
+    // the attack clip carries a weapon: the pack draws none on its walk.
+    id: "javelineer",
+    cell: 64,
+    displaySize: 72,
+    clips: { idle: 1, walk: 12, attack: 9 },
+  },
+  {
+    // wulax LPC plate-armoured archer: the sentry's bow draw. 40 wu/s over a
+    // 9-frame walk: 6 fps keeps the stride with the ground covered.
+    id: "sentry_archer",
+    cell: 64,
+    displaySize: 80,
+    clips: { idle: 1, walk: 6, attack: 12 },
+  },
+  {
+    // wulax LPC skeleton archer (expansion pack 0.04 bow): the arrow-rain
+    // archer. Its 13-frame draw at 12 fps lands on the 900 ms windup.
+    id: "arrow_rain_archer",
+    cell: 64,
+    displaySize: 85,
+    clips: { idle: 1, walk: 6, attack: 12 },
+  },
 ];
 
 const sheetTextureKey = (

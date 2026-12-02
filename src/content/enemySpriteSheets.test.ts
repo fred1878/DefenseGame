@@ -69,19 +69,25 @@ describe("enemy sprite sheet catalog", () => {
     // Tier rows reuse their base line's texture key, so one lookup serves all.
     expect(enemySpriteSheetFor("enemy_grunt")?.cell).toBe(128);
     expect(enemySpriteSheetFor("enemy_bruiser")?.displaySize).toBe(130);
-    expect(enemySpriteSheetFor("enemy_reaver")).toBeUndefined();
+    expect(enemySpriteSheetFor("enemy_javelineer")?.cell).toBe(64);
+    expect(enemySpriteSheetFor("enemy_unknown")).toBeUndefined();
   });
 
   it("sizes a spawn by its sheet, else by the static default", () => {
     expect(enemySpriteDisplaySize("enemy_bruiser")).toBe(130);
-    expect(enemySpriteDisplaySize("enemy_reaver")).toBe(SPRITE_DISPLAY.enemy);
+    expect(enemySpriteDisplaySize("enemy_unknown")).toBe(
+      SPRITE_DISPLAY.enemy,
+    );
   });
 
   it("starts a spawn on the idle clip, else on static south art", () => {
     expect(enemySpriteTexture("enemy_skirmisher")).toBe(
       "enemy_skirmisher_idle",
     );
-    expect(enemySpriteTexture("enemy_reaver")).toBe("enemy_reaver_s");
+    expect(enemySpriteTexture("enemy_javelineer")).toBe(
+      "enemy_javelineer_idle",
+    );
+    expect(enemySpriteTexture("enemy_unknown")).toBe("enemy_unknown_s");
   });
 });
 
