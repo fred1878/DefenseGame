@@ -16,10 +16,18 @@ type Internals = {
   statusText: FakeGameObject;
   selectNode(id: string): void;
   toggleView(): void;
+  hoverNodeId: string | null;
+  hoverLayer: FakeGameObject;
 };
 
 function textOf(t: FakeGameObject): string {
   return String(t.last("setText")?.[0] ?? t.args[2] ?? "");
+}
+
+/** Text still alive in a container (`clearLayer` destroys children). */
+function liveTexts(layer: FakeGameObject): string[] {
+  const kids = (layer as { list: FakeGameObject[] }).list;
+  return kids.filter((c) => !c.destroyed).map(textOf);
 }
 
 function openPanel(
@@ -100,6 +108,25 @@ describe("TalentPanel", () => {
     const before = p.scene.made("text").length;
     p.scene.input.emit("pointermove", fakePointer(target.x, target.y));
     expect(p.scene.made("text")).toHaveLength(before);
+  });
+
+  it("keeps the preview after the finger lifts and drops it on a tap elsewhere", () => {
+    const p = openPanel();
+    const target = p.panel.e2eTapTargets()["talents-node-a2y"]!;
+    // Touch: press the node, drag across it, lift.
+    p.scene.input.emit("pointerdown", fakePointer(target.x, target.y));
+    p.scene.input.emit("pointermove", fakePointer(target.x + 2, target.y));
+    expect(p.ui.hoverNodeId).toBe("a2y");
+    p.scene.input.emit("pointerup", fakePointer(target.x + 2, target.y));
+    // The tap repaints the board; the preview is redrawn over it, not just
+    // remembered as an id pointing into the old board.
+    expect(p.ui.hoverNodeId).toBe("a2y");
+    expect(liveTexts(p.ui.hoverLayer)).toContain("Needs A One 0/1");
+    // A tap on empty space is what puts it away.
+    p.scene.input.emit("pointerdown", fakePointer(2, 2));
+    p.scene.input.emit("pointerup", fakePointer(2, 2));
+    expect(p.ui.hoverNodeId).toBe(null);
+    expect(liveTexts(p.ui.hoverLayer)).toEqual([]);
   });
 
   it("opens on a tree and its first station-I node", () => {

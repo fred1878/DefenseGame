@@ -439,6 +439,8 @@ export class TalentPanel {
   private readonly onPointerDown = (pointer: Phaser.Input.Pointer): void => {
     this.pressedTapId = this.tornDown ? null : this.tapAt(pointer.x, pointer.y);
     this.pressedPointerId = this.pressedTapId === null ? null : pointer.id;
+    // A press off a node is a tap elsewhere: it puts the hover preview away.
+    if (!this.pressedTapId?.startsWith("node-")) this.hideHoverPreview();
   };
 
   private readonly onPointerUp = (pointer: Phaser.Input.Pointer): void => {
@@ -465,12 +467,25 @@ export class TalentPanel {
       this.lastNodeTapAt = 0;
       this.taps.get(pressedTap)?.onTap();
       this.learn();
+      this.followNodeTap(pressedTap);
       return;
     }
     this.lastNodeTapId = nodeTap ? pressedTap : null;
     this.lastNodeTapAt = nodeTap ? now : 0;
     this.taps.get(pressedTap)?.onTap();
+    this.followNodeTap(pressedTap);
   };
+
+  /**
+   * The tap repainted the board, which dropped the preview. A touch has no
+   * hover to bring it back, so keep it on the node that was tapped: it is the
+   * only way to read a chain without spending, and the next tap elsewhere puts
+   * it away again.
+   */
+  private followNodeTap(tapId: string): void {
+    if (!tapId.startsWith("node-")) return;
+    this.showHoverPreview(tapId.slice("node-".length));
+  }
 
   private readonly onPointerCancel = (): void => {
     this.pressedTapId = null;
