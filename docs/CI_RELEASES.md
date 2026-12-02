@@ -28,7 +28,7 @@ Tagged releases (`v*.*.*`) also deploy the same way and add an optional zip on t
 
 | Workflow | Trigger | Purpose |
 |----------|---------|---------|
-| `ci.yml` | PR to `main` (**the gate**) and push to `main` (post-merge check) | `verify` always, then conditional `e2e` (e2e needs verify; path filter on PR; on `main` only after conflict-resolution merge) |
+| `ci.yml` | PR to `main` (**the gate**) and push to `main` (post-merge check) | `verify` and a small `static` (typecheck + lint) always; conditional `e2e` shards need only `static`, so they run alongside `verify` and build their own `dist` (path filter on PR; on `main` only after conflict-resolution merge) |
 
 **CI dependency caching:** `setup-node` caches **npm** (`~/.npm`) in both jobs. The **e2e** job also caches Playwright **browser binaries** under `~/.cache/ms-playwright`, keyed by runner OS plus `package-lock.json` (so the resolved `@playwright/test` version). `npx playwright install --with-deps chromium` still runs each time; on a cache hit it skips re-downloading browsers.
 | `pages.yml` | Push to `main` | Publish playable site |
@@ -39,7 +39,7 @@ Tagged releases (`v*.*.*`) also deploy the same way and add an optional zip on t
 `python scripts/build-town-iso-assets.py --check`, which fails when the committed lit atlas differs
 from a fresh `--add` build (see [TOWN_ART.md](./TOWN_ART.md)).
 
-The `verify` job also writes the coverage table — the four gated metrics, their floors and any breach — into the run's **job summary** (`scripts/coverage-job-summary.mjs`), so a red `test:coverage` is diagnosable without opening the job log. CI uploads Actions artifacts: **`vitest-coverage`** (from `verify`), **`economy-sim`** (only from a hand-dispatched `sim.yml` run, retained 14 days), **`dist-e2e`** (when e2e will run, retained 1 day), and **`playwright-report`** (on e2e failure, retained 7 days). Hosting is **Pages**.
+The `verify` job also writes the coverage table — the four gated metrics, their floors and any breach — into the run's **job summary** (`scripts/coverage-job-summary.mjs`), so a red `test:coverage` is diagnosable without opening the job log. CI uploads Actions artifacts: **`vitest-coverage`** (from `verify`), **`economy-sim`** (only from a hand-dispatched `sim.yml` run, retained 14 days) and **`playwright-report`** (on e2e failure, retained 7 days). Hosting is **Pages**.
 
 **The economy sim is not a CI gate.** Nothing runs it on push or on a schedule, and `npm run verify` never touches it. When a sim run is explicitly requested, either run it locally or dispatch **`sim.yml`** (Actions → *Simulation sweeps* → *Run workflow*, mode `economy`) and download the `economy-sim` artifact — the workflow exists because a full sweep can exhaust an agent container (see [ECONOMY_SIM.md](./ECONOMY_SIM.md)).
 
