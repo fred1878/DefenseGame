@@ -181,7 +181,10 @@ export function spawnDefenseEnemyAt(
     host.scene,
     enemy,
     spawnDef.elite === true,
-    worldDisplayPx(enemySpriteDisplaySize(spawnDef.textureKey), host.scene.registry),
+    worldDisplayPx(
+      enemySpriteDisplaySize(spawnDef.textureKey),
+      host.scene.registry,
+    ),
     host.maskWorldObject,
   );
   host.enemyGroup.add(enemy.sprite);

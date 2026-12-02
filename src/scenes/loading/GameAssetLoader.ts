@@ -167,7 +167,12 @@ export function queueDefenseBootAssets(
   for (const { key, file, kind } of ALLY_SPRITE_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/sprites/allies/${kind}/${file}`);
   }
-  for (const { key, file, frameWidth, frameHeight } of ENEMY_SPRITE_SHEET_ASSETS) {
+  for (const {
+    key,
+    file,
+    frameWidth,
+    frameHeight,
+  } of ENEMY_SPRITE_SHEET_ASSETS) {
     loader.spritesheet(key, `${ASSET_ROOT}/sprites/enemies/${file}`, {
       frameWidth,
       frameHeight,

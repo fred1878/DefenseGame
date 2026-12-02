@@ -22,7 +22,9 @@ function sceneWith(widths: Record<string, number>) {
   const scene = {
     textures: {
       exists: (key: string) => key in widths,
-      get: (key: string) => ({ getSourceImage: () => ({ width: widths[key] }) }),
+      get: (key: string) => ({
+        getSourceImage: () => ({ width: widths[key] }),
+      }),
     },
     anims: {
       exists: (key: string) => created.some((entry) => entry.key === key),
@@ -76,7 +78,9 @@ describe("enemy sprite sheet catalog", () => {
   });
 
   it("starts a spawn on the idle clip, else on static south art", () => {
-    expect(enemySpriteTexture("enemy_skirmisher")).toBe("enemy_skirmisher_idle");
+    expect(enemySpriteTexture("enemy_skirmisher")).toBe(
+      "enemy_skirmisher_idle",
+    );
     expect(enemySpriteTexture("enemy_reaver")).toBe("enemy_reaver_s");
   });
 });

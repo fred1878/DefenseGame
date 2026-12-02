@@ -79,8 +79,10 @@ const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = [
   },
 ];
 
-const sheetTextureKey = (sheet: EnemySpriteSheet, clip: EnemyAnimClip): string =>
-  `enemy_${sheet.id}_${clip}`;
+const sheetTextureKey = (
+  sheet: EnemySpriteSheet,
+  clip: EnemyAnimClip,
+): string => `enemy_${sheet.id}_${clip}`;
 
 const enemyAnimKey = (
   sheet: EnemySpriteSheet,
@@ -119,7 +121,9 @@ export const ENEMY_ANIM_MOVE_MIN_SPEED_WU = 6;
  */
 export function enemySpriteTexture(textureKey: string): string {
   const sheet = enemySpriteSheetFor(textureKey);
-  return sheet ? sheetTextureKey(sheet, "idle") : enemyTextureKey(textureKey, "s");
+  return sheet
+    ? sheetTextureKey(sheet, "idle")
+    : enemyTextureKey(textureKey, "s");
 }
 
 /** Field size (source px, before world scaling) for an enemy texture key. */
