@@ -97,6 +97,78 @@
     },
     "reading": "Construction is cheap per Graphics/NineSlice/Rectangle (~2.5 ms for all 127 of them); a Text costs ~0.6 ms to build and ~0.2 ms to rasterise, so the win came from not building stat-line runs that cannot fit (40 fewer Texts on the page), not from the graphics. Headless gate: bag 239 -> 206 objects (-14%), blacksmith 113 -> 110, trader 71 -> 70. Tap->frame stays ~280-300 ms in both states because the software rasteriser, not the build, sets that floor."
   },
+  "labelAtlas": {
+    "prototype": "src/ui/gearPanel/cardLabelAtlas.ts, used by createCard for the name, meta, price and stat runs; glyphs baked white once per face/size/weight at the render resolution and tinted per label; canvas Text kept for glow names and headless tests.",
+    "environment": "cloud browser, renderResolution 1.567 (atlas 24 px for a 15 px label), canvas 423x940 css, save {gold: 5000, night: 3}",
+    "perTraderOpen": {
+      "before": { "textObjects": 73, "textConstructionMs": 36.3, "tapToFrameMs": 71 },
+      "after": {
+        "textObjects": 32,
+        "textConstructionMs": [15.3, 16.2],
+        "bitmapTextObjects": 41,
+        "bitmapTextConstructionMs": [1.1, 0.9],
+        "tapToFrameMs": [64, 72]
+      },
+      "cardLabelsOnly": { "beforeMs": "~20 (41 of the 73 labels at ~0.50 ms each)", "afterMs": "~1.0" },
+      "reading": "Construction per open fell from 36.3 to ~16.5-17.3 ms, the target being below the recorded 42.7 ms; tap-to-frame barely moves because the cloud browser's present path dominates it. The 32 remaining Texts are the header, tabs, section heading, detail card, footer and upgrade button."
+    },
+    "fixture60Labels": {
+      "warm": true,
+      "canvasTextMs": 6.7,
+      "bitmapTextMs": 0.9,
+      "perLabelMs": { "text": 0.112, "bitmap": 0.015 }
+    },
+    "gotchas": [
+      "BitmapText.width is inflated until the object has drawn a frame, so widths are summed from the atlas xAdvance instead (<size>/<atlas size>); this also keeps names from trimming early and the coin from landing on the name.",
+      "The printable-ASCII charset dropped `·` (meta separator) and `…` (trim mark): both are in the charset now, and an unknown glyph advances 0.",
+      "No kerning: a glyph pair can sit a pixel closer than the canvas Text it replaces, so this needs visual sign-off (docs/PERF_AUDIT.md #8).",
+      "A name that needs the top-5% affix halo stays a canvas Text (only a canvas shadow can draw it)."
+    ],
+    "alsoFixed": "The coin sat at y + 19, on the name's row, since the price moved to the stat row; it now sits on the price's row so the ring does not land on a long name."
+  },
+  "allTraderLabels": {
+    "what": "The 32 canvas Texts a trader or blacksmith open still built after the card prototype — header title/subtitle/gold, the Buy/Sell/Wants labels and counts, five filter chips, two section headings, the pager glyphs, the detail card's name/subline, three action buttons and the footer, plus the six per-card level badges — now come from the same atlas.",
+    "prototype": "src/ui/gearPanel/cardLabelAtlas.ts `createLabel` (shared by createCardLabel) + `DgKit.label`; one atlas per face/weight (UI normal, UI bold, title), baked once at that face's largest size and drawn scaled per label; card, panel and detail labels all use them.",
+    "environment": "cloud browser, devicePixelRatio 2, canvas 423x940 css, save {gold: 5000, night: 3}, cold first open after boot",
+    "perTraderOpen": {
+      "before": { "canvasTexts": 32, "canvasTextConstructionMs": 24.7, "bitmapTexts": 41, "bitmapTextConstructionMs": 1.6 },
+      "after": {
+        "canvasTexts": 0,
+        "bitmapTexts": 73,
+        "bitmapTextConstructionMs": [1.6, 3.7],
+        "warmReopenLabelObjects": 0
+      }
+    },
+    "firstOpenAtlasBake": {
+      "atlases": 3,
+      "measureText": [309, "10.4-15.1 ms"],
+      "fillText": [306, "2.4-2.6 ms"],
+      "textureUpload": [8, "10.8-11.5 ms (the open's uploads, one per atlas among them)"],
+      "totalLabelWorkMs": [27.3, 30.8],
+      "note": "One shared atlas per face/weight rather than per size keeps the bake at three atlases (the size-keyed attempt paid ~75 ms for nine, worse than the 24.7 ms of Texts it replaced). A warm reopen of the kept panel builds no labels at all."
+    },
+    "blacksmith": {
+      "perOpen": {
+        "before": { "canvasTexts": 36, "note": "24 panel labels + 12 per-card level badges (trader: 26 + 6 = 32); the trader's measured 24.7 ms for 32 Texts is ~26-29 ms for 36" },
+        "after": { "canvasTexts": 0, "bitmapTexts": 86, "bitmapTextConstructionMs": [1.2, 3.7], "warmReopenLabelObjects": 0 }
+      },
+      "firstOpen": {
+        "atlases": "the same three face/weight atlases as the trader open; a blacksmith open after a trader open pays no bake",
+        "labelWorkMs": 24.1,
+        "breakdown": { "measureText": [309, 10.8], "fillText": [306, 2.2], "uploads": [8, 9.9], "note": "texImage2D counts the open's uploads, one per atlas among them" },
+        "tapToTargetsMs": 392
+      },
+      "note": "Blacksmith has 12 cards (trader 9) and two tabs (no Wants), so its old open built ~36 Texts; its panel labels are the same shared ones, so nothing blacksmith-specific is canvas Text at open. Locked card names, section headings and the upgrade cost are tinted bitmap labels."
+    },
+    "screenshots": ["trader-bitmap-all.png", "trader-detail-labels.png", "blacksmith-bitmap-all.png", "blacksmith-detail-labels.png"],
+    "stillCanvas": "The detail card's lazy content (stat-line runs, compare rows and the wrapped info paragraph) is still canvas Text and is only built when a card is selected, so a trader open never pays it; the item-info overlay is built on first use too. Wrapped text and the affix glow stay canvas Text.",
+    "gotchas": [
+      "A shared atlas is baked at the face's largest size (title 32, UI bold 18, UI normal 13) and smaller labels draw it scaled down, so no label ever upscales the glyphs.",
+      "`cardFontKey` no longer carries the size: tests that assert the key now expect `dg-card-u-b`, `dg-card-u-n` and `dg-card-t`.",
+      "`Tile.badge` is a `CardLabel`, so tests reach the object via `.obj` (`fake(tile.badge.obj).last(...)`), and the badge keeps its draw order under the tile's parts.",
+      "Section labels keep their 1.5 px letter spacing (BitmapText#setLetterSpacing), and chips switch weight by swapping to the bold atlas at the same size."
+    ]
+  },
   "presentPath": {
     "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2) - a real GPU, not a software rasteriser",
     "gpuIsIdle": "gl.finish() after a frame = 0 ms; with the canvas detached from the DOM the loop runs at 17 ms/frame",

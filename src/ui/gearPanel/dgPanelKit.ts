@@ -29,6 +29,28 @@ import {
 } from "../theme/dgTheme";
 import type { StatPart, TileView } from "./gearPanelView";
 import type { ActionStyle } from "./shopPanelView";
+import {
+  createLabel,
+  fitGoldText,
+  fitText,
+  fitTextShrinking,
+  rememberFreshPaint,
+  setTextColor,
+  setTextFontStyle,
+  setTextGlow,
+  textLabel,
+  type CardLabel,
+} from "./cardLabelAtlas";
+
+// Re-exported so the panels keep importing their text helpers from the kit.
+export {
+  fitGoldText,
+  fitText,
+  fitTextShrinking,
+  setTextColor,
+  setTextFontStyle,
+  setTextGlow,
+};
 
 export type BoxStyle = {
   fill: string;
@@ -59,6 +81,8 @@ export type TextOpts = {
   originY?: number;
   wrap?: number;
   lineSpacing?: number;
+  /** Extra px between glyphs (section labels only). */
+  letterSpacing?: number;
 };
 
 export type Tap = {
@@ -74,7 +98,7 @@ export type TapEvent = { stopPropagation?: () => void };
 
 export type Button = {
   box: Box;
-  label: Phaser.GameObjects.Text;
+  label: CardLabel;
   icon: Phaser.GameObjects.Image | null;
   tap: Tap;
   enabled: boolean;
@@ -97,7 +121,7 @@ export type Tile = {
   icon: Phaser.GameObjects.Image | null;
   /** Built the first time a view carries a badge (null while unused). */
   readonly badgeBox: Box | null;
-  readonly badge: Phaser.GameObjects.Text | null;
+  readonly badge: CardLabel | null;
   tap: Tap | null;
   /** `i` badge corner tap (bag cells / equipment slots); null when unused. */
   infoTap: Tap | null;
@@ -129,6 +153,150 @@ const BUTTON_FILL: Record<ActionStyle, string> = {
   sell: DG_THEME.buttonSell,
   neutral: DG_THEME.buttonNeutral,
 };
+
+type ButtonSetOpts = Parameters<Button["set"]>[0];
+
+/** Move the button box (and its tap zone) when `set` changes x / w. */
+function moveButton(box: Box, btn: Button, o: ButtonSetOpts): void {
+  if (o.x === undefined && o.w === undefined) return;
+  box.move(o.x ?? box.x, box.y, o.w ?? box.w, box.h);
+  btn.tap.move(box.x, box.y, box.w, box.h);
+}
+
+/** Icon sits left of the label; together they are centred. */
+function layoutButtonContent(
+  box: Box,
+  text: CardLabel,
+  iconImg: Phaser.GameObjects.Image | null,
+  icon: UiIconName | null,
+): void {
+  const labelW = text.width();
+  const iconW = icon && iconImg ? 28 : 0;
+  const cx = box.x + box.w / 2;
+  text.setPosition(cx + iconW / 2, box.y + box.h / 2);
+  iconImg?.setPosition(cx - labelW / 2 - iconW / 2 + 4, box.y + box.h / 2);
+}
+
+/** Visibility / pressability pass for the box, label and icon. */
+function paintButtonVisibility(
+  box: Box,
+  text: CardLabel,
+  iconImg: Phaser.GameObjects.Image | null,
+  btn: Button,
+  hasIcon: boolean,
+): void {
+  const alpha = btn.enabled ? 1 : 0.4;
+  box.g.setVisible(btn.visible).setAlpha(alpha);
+  text.setVisible(btn.visible).setAlpha(alpha);
+  iconImg?.setVisible(btn.visible && hasIcon).setAlpha(alpha);
+  btn.tap.setEnabled(btn.visible && btn.enabled);
+}
+
+/**
+ * A card / night-drop row stat line. Its text runs are created on demand, so
+ * every part of `itemKeyStatParts` gets laid out and nothing is dropped by a
+ * fixed pool; `layoutRuns` still trims what does not fit and marks the cut
+ * with "…".
+ */
+export type StatLine = {
+  /** Runs created so far (hidden ones included). */
+  readonly runs: readonly Phaser.GameObjects.Text[];
+  /** Hide every run (empty card slot / no item). */
+  hide(): void;
+  /** Place `parts` left to right from `x`, ending at `right`. */
+  layout(
+    parts: readonly StatPart[],
+    x: number,
+    y: number,
+    right: number,
+    baseColor: string,
+  ): void;
+};
+
+/**
+ * An empty stat line for one card or night-drop row. `after` is the last object
+ * of the row it belongs to: runs are built on first layout, so each one is put
+ * back behind whatever the panel built later instead of on top of it.
+ */
+export function statLine(
+  kit: DgKit,
+  size = 12,
+  after?: Phaser.GameObjects.GameObject,
+): StatLine {
+  const runs: Phaser.GameObjects.Text[] = [];
+  return {
+    runs,
+    hide: () => {
+      for (const t of runs) t.setVisible(false);
+    },
+    layout: (parts, x, y, right, baseColor) => {
+      // Built with the text, colour and weight of the part it lays out: a
+      // fresh label painted in place costs no extra canvas re-render.
+      const grow = (): void => {
+        const part = parts[runs.length]!;
+        const t = kit.text(x, y, part.text, {
+          size,
+          color: part.color ?? baseColor,
+          ...(part.bold ? { bold: true } : {}),
+        });
+        if (after) {
+          const prev = runs[runs.length - 1] ?? after;
+          kit.root.moveTo(t, kit.root.getIndex(prev) + 1);
+        }
+        runs.push(t);
+      };
+      // Grow only while the line still has room. A part that starts at the
+      // right edge would be measured, trimmed and hidden — a whole label, its
+      // canvas and its texture paid for nothing.
+      for (;;) {
+        layoutRuns(runs, parts, x, y, right, baseColor);
+        if (runs.length >= parts.length) return;
+        const last = runs[runs.length - 1];
+        if (last && (!last.visible || last.x + last.width >= right)) return;
+        grow();
+      }
+    },
+  };
+}
+
+/**
+ * Lay a one-line stat entry (card / night-drop row) out left to right, trimming
+ * the run that no longer fits and hiding the ones after it. Plain runs fall
+ * back to `baseColor`; rolled runs keep their own colour and boldness.
+ */
+export function layoutRuns(
+  runs: readonly Phaser.GameObjects.Text[],
+  parts: readonly StatPart[],
+  x: number,
+  y: number,
+  right: number,
+  baseColor: string,
+): void {
+  let px = x;
+  let cut = false;
+  for (let i = 0; i < runs.length; i++) {
+    const t = runs[i]!;
+    const part = parts[i];
+    if (!part || cut || px >= right) {
+      t.setVisible(false);
+      continue;
+    }
+    t.setPosition(px, y).setVisible(true);
+    setTextColor(t, part.color ?? baseColor);
+    setTextFontStyle(t, part.bold ? "bold" : "normal");
+    fitText(t, part.text, right - px);
+    px += t.width || 0;
+    // A trimmed run ends in "…", so nothing after it can fit either.
+    cut = t.text !== part.text;
+  }
+  // A separator whose stat did not fit would dangle at the end of the line.
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const t = runs[i]!;
+    if (!t.visible) continue;
+    if (/^[\s·]+$/.test(t.text)) t.setVisible(false);
+    break;
+  }
+}
 
 export class DgKit {
   /** Pixelify title texts, re-rendered once the web font loads. */
@@ -245,7 +413,30 @@ export class DgKit {
     this.root.add(t);
     if (o.title) this.titleTexts.push(t);
     rememberFreshPaint(t, style);
+    if (o.letterSpacing) t.setLetterSpacing(o.letterSpacing);
     return t;
+  }
+
+  /**
+   * A one-line label: a BitmapText from the shared white atlas when the scene
+   * can bake one (one texture per face/size/weight for the whole panel), else
+   * the canvas Text `text` would build. `wrap` and `glow` need a canvas (a
+   * wrapped line and a pixel shadow), so those always stay Texts.
+   */
+  label(x: number, y: number, str: string, o: TextOpts): CardLabel {
+    if (!o.glow && !o.wrap) {
+      const label = createLabel(this, x, y, str, {
+        size: o.size,
+        color: o.color ?? DG_THEME.textPrimary,
+        ...(o.bold ? { bold: true } : {}),
+        ...(o.title ? { title: true } : {}),
+        ...(o.letterSpacing ? { letterSpacing: o.letterSpacing } : {}),
+        ...(o.originX !== undefined ? { originX: o.originX } : {}),
+        ...(o.originY !== undefined ? { originY: o.originY } : {}),
+      });
+      if (label) return label;
+    }
+    return textLabel(this.text(x, y, str, o));
   }
 
   /**
@@ -349,7 +540,7 @@ export class DgKit {
     });
     const box = this.box(x, y, w, h, paintBox(style));
     const iconImg = this.icon(x + w / 2, y + h / 2, icon ?? "coins", 20);
-    const text = this.text(x + w / 2, y + h / 2, label, {
+    const text = this.label(x + w / 2, y + h / 2, label, {
       size: opts.size ?? 16,
       title: true,
       originX: 0.5,
@@ -418,7 +609,7 @@ export class DgKit {
     // and card tiles, which pass no `onInfo`). Built on first use: a hidden
     // Text still pays for its canvas texture and its glyph layout.
     let badgeBox: Box | null = null;
-    let badge: Phaser.GameObjects.Text | null = null;
+    let badge: CardLabel | null = null;
     // Where the badge belongs in draw order: with the tile's own parts, not on
     // top of whatever the panel added later (the detail card grows over the grid).
     const badgeAnchor = icon ?? ring;
@@ -429,14 +620,14 @@ export class DgKit {
         fillAlpha: 0.7,
         radius: 4,
       });
-      badge = this.text(x + size - 4 - bw / 2, y + size - 4 - bh / 2, "", {
+      badge = this.label(x + size - 4 - bw / 2, y + size - 4 - bh / 2, "", {
         size: Math.max(10, Math.round(size * 0.19)),
         bold: true,
         originX: 0.5,
         originY: 0.5,
       });
       this.root.moveTo(badgeBox.g, this.root.getIndex(badgeAnchor) + 1);
-      this.root.moveTo(badge, this.root.getIndex(badgeBox.g) + 1);
+      this.root.moveTo(badge.obj, this.root.getIndex(badgeBox.g) + 1);
     };
     // The info badge overlaps the tile's own tap area and input takes the first
     // hit zone on the list, so its zone is created before the tile's.
@@ -606,9 +797,9 @@ export class DgKit {
     emblem: UiIconName,
     opts: { pill?: boolean } = {},
   ): {
-    title: Phaser.GameObjects.Text;
-    subtitle: Phaser.GameObjects.Text;
-    gold: Phaser.GameObjects.Text;
+    title: CardLabel;
+    subtitle: CardLabel;
+    gold: CardLabel;
     close: Tap;
   } {
     this.box(16, 20, 508, 80, {
@@ -619,10 +810,10 @@ export class DgKit {
       frame: "ornate",
     });
     this.drawEmblem(58, 60, emblem);
-    const titleText = this.text(96, 28, title, { size: 32, title: true });
+    const titleText = this.label(96, 28, title, { size: 32, title: true });
     // Secondary rather than muted: the line sits on the dark header card and
     // was reading as barely-there at 13px.
-    const subtitle = this.text(97, 72, "", {
+    const subtitle = this.label(97, 72, "", {
       size: 13,
       color: DG_THEME.textSecondary,
     });
@@ -634,8 +825,8 @@ export class DgKit {
   }
 
   /** Header without a gold pill: a hidden text keeps the return shape. */
-  private noGold(): Phaser.GameObjects.Text {
-    return this.text(0, 0, "", { size: 1 }).setVisible(false);
+  private noGold(): CardLabel {
+    return textLabel(this.text(0, 0, "", { size: 1 }).setVisible(false));
   }
 
   /** Current-gold pill in the header (shared by Blacksmith, Trader and Inventory). */
@@ -648,7 +839,7 @@ export class DgKit {
       frame: "dark",
     });
     this.icon(370, 60, "coins", 20, DG_THEME.accentGold);
-    return this.text(385, 60, "", {
+    return this.label(385, 60, "", {
       size: 22,
       title: true,
       color: DG_THEME.accentGoldBright,
@@ -693,12 +884,12 @@ export class DgKit {
       const x = 20 + i * (w + 4);
       const box = this.box(x, 116, w, 42, { fill: DG_THEME.bgSlot, radius: 9 });
       const icon = this.icon(x + w / 2 - 40, 137, d.icon, 18);
-      const label = this.text(x + w / 2 - 26, 137, d.label, {
+      const label = this.label(x + w / 2 - 26, 137, d.label, {
         size: 16,
         title: true,
         originY: 0.5,
       });
-      const count = this.text(x + w / 2, 138, "", {
+      const count = this.label(x + w / 2, 138, "", {
         size: 12,
         color: DG_THEME.textSecondary,
         originY: 0.5,
@@ -721,15 +912,14 @@ export class DgKit {
             p.box.g.fillStyle(hexToInt(DG_THEME.accentGoldBright), 1);
             p.box.g.fillRect(p.x, 156, w, 2);
           }
-          setTextColor(
-            p.label,
+          p.label.setColor(
             on ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
           );
           p.icon?.setAlpha(on ? 1 : 0.55);
           p.count.setText(counts[i] ?? "");
           // Centre icon + label + count as one group.
-          const lw = p.label.width || 0;
-          const cw = p.count.width || 0;
+          const lw = p.label.width();
+          const cw = p.count.width();
           const total = 26 + lw + (cw ? 8 + cw : 0);
           const left = p.x + w / 2 - total / 2;
           p.icon?.setPosition(left + 9, 137);
@@ -754,7 +944,7 @@ export class DgKit {
         radius: 6,
         frame: "btn",
       });
-      const t = this.text(x, y - 1, glyph, {
+      const t = this.label(x, y - 1, glyph, {
         size: 18,
         bold: true,
         color: DG_THEME.accentGold,
@@ -784,462 +974,21 @@ export class DgKit {
   }
 
   /** Small uppercase gold section label + optional muted right text. */
-  section(y: number): {
-    left: Phaser.GameObjects.Text;
-    right: Phaser.GameObjects.Text;
-  } {
+  section(y: number): { left: CardLabel; right: CardLabel } {
     return {
-      left: this.text(16, y, "", {
+      left: this.label(16, y, "", {
         size: 12,
         bold: true,
         color: DG_THEME.accentGold,
         originY: 0.5,
-      }).setLetterSpacing(1.5),
-      right: this.text(524, y, "", {
+        letterSpacing: 1.5,
+      }),
+      right: this.label(524, y, "", {
         size: 12,
         color: DG_THEME.textSecondary,
         originX: 1,
         originY: 0.5,
       }),
     };
-  }
-}
-
-/**
- * Halo behind an item name whose item rolled two or more top-5% affixes, in
- * `color` (the item's rarity colour; `on` false clears it). Pixel text
- * shadow, so it works in every renderer.
- */
-type PaintedText = { color?: string; fontStyle?: string; glow?: string };
-
-/** Blur (px) of the halo `setTextGlow` paints behind a name. */
-const GLOW_BLUR = 10;
-
-/**
- * The parts of a Phaser `Text` read back here, as a structural type: the fake
- * scene's stand-ins carry none of it, and a real Text carries all of it.
- */
-type LiveText = {
-  context?: CanvasRenderingContext2D | null;
-  letterSpacing?: number;
-  padding?: { left?: number; right?: number } | null;
-  style?: {
-    color?: string;
-    fontStyle?: string;
-    fontSize?: string;
-    fontFamily?: string;
-    strokeThickness?: number;
-    wordWrap?: unknown;
-    shadowColor?: string;
-    shadowBlur?: number;
-    shadowStroke?: boolean;
-    shadowFill?: boolean;
-  } | null;
-};
-
-/**
- * What the helpers below last wrote to each Text. `setColor`, `setFontStyle`
- * and `setShadow` each re-render the text's canvas — a full measureText plus a
- * texture upload — even when the value is unchanged, and a warm panel repaint
- * walks every label it painted on the way out. Remembering the last value
- * makes repainting unchanged content free.
- */
-const paintedText = new WeakMap<Phaser.GameObjects.Text, PaintedText>();
-
-/**
- * A Text is born with its style already applied, so the style it was created
- * with is the style it shows. Remembering it here lets a label built in its
- * final style skip the recolour and re-weight a caller would otherwise do on
- * the very next line; `painted` still verifies both against the live style.
- */
-function rememberFreshPaint(
-  t: Phaser.GameObjects.Text,
-  style: Phaser.Types.GameObjects.Text.TextStyle,
-): void {
-  paintedText.set(t, {
-    color: style.color as string,
-    fontStyle: style.fontStyle as string,
-    glow: "",
-  });
-}
-
-/**
- * The remembered style, minus any field the Text no longer matches. A direct
- * `setColor` / `setFontStyle` / `setShadow` elsewhere overwrites the style
- * without telling this cache, so a stale entry would make the next helper call
- * skip a write the label still needs. Reading the live style back and
- * forgetting what disagrees keeps every helper safe to mix with direct writes.
- */
-function painted(t: Phaser.GameObjects.Text): PaintedText {
-  const known = paintedText.get(t) ?? {};
-  const style = (t as unknown as LiveText).style;
-  // The fake scene hands back a recording stub, not a style object: nothing to
-  // verify against, so trust what the helpers wrote.
-  if (!style || typeof style !== "object") return known;
-  const next: PaintedText = { ...known };
-  if (next.color !== undefined && style.color !== next.color) delete next.color;
-  if (next.fontStyle !== undefined && style.fontStyle !== next.fontStyle) {
-    delete next.fontStyle;
-  }
-  if (next.glow !== undefined && !glowMatches(style, next.glow)) {
-    delete next.glow;
-  }
-  return next;
-}
-
-/** True when `style` already carries exactly the shadow `setTextGlow` writes. */
-function glowMatches(
-  style: NonNullable<LiveText["style"]>,
-  glow: string,
-): boolean {
-  if (glow === "") {
-    return style.shadowBlur === 0 && !style.shadowStroke && !style.shadowFill;
-  }
-  return (
-    style.shadowColor === glow &&
-    style.shadowBlur === GLOW_BLUR &&
-    style.shadowFill === true &&
-    !style.shadowStroke
-  );
-}
-
-/** Recolour a Text, skipping the canvas re-render when it is already that colour. */
-export function setTextColor(t: Phaser.GameObjects.Text, color: string): void {
-  const known = painted(t);
-  if (known.color === color) return;
-  paintedText.set(t, { ...known, color });
-  t.setColor(color);
-}
-
-/** Re-weight a Text, skipping the re-render when the weight already matches. */
-export function setTextFontStyle(
-  t: Phaser.GameObjects.Text,
-  fontStyle: string,
-): void {
-  const known = painted(t);
-  if (known.fontStyle === fontStyle) return;
-  paintedText.set(t, { ...known, fontStyle });
-  t.setFontStyle(fontStyle);
-}
-
-/** Glow a Text, skipping the re-render when the glow already matches. */
-export function setTextGlow(
-  t: Phaser.GameObjects.Text,
-  color: string,
-  on: boolean,
-): void {
-  const glow = on ? color : "";
-  const known = painted(t);
-  if (known.glow === glow) return;
-  paintedText.set(t, { ...known, glow });
-  if (on) {
-    t.setShadow(0, 0, color, GLOW_BLUR, false, true);
-  } else {
-    t.setShadow(0, 0, "#000000", 0, false, false);
-  }
-}
-
-/**
- * A card / night-drop row stat line. Its text runs are created on demand, so
- * every part of `itemKeyStatParts` gets laid out and nothing is dropped by a
- * fixed pool; `layoutRuns` still trims what does not fit and marks the cut
- * with "…".
- */
-export type StatLine = {
-  /** Runs created so far (hidden ones included). */
-  readonly runs: readonly Phaser.GameObjects.Text[];
-  /** Hide every run (empty card slot / no item). */
-  hide(): void;
-  /** Place `parts` left to right from `x`, ending at `right`. */
-  layout(
-    parts: readonly StatPart[],
-    x: number,
-    y: number,
-    right: number,
-    baseColor: string,
-  ): void;
-};
-
-/**
- * An empty stat line for one card or night-drop row. `after` is the last object
- * of the row it belongs to: runs are built on first layout, so each one is put
- * back behind whatever the panel built later instead of on top of it.
- */
-export function statLine(
-  kit: DgKit,
-  size = 12,
-  after?: Phaser.GameObjects.GameObject,
-): StatLine {
-  const runs: Phaser.GameObjects.Text[] = [];
-  return {
-    runs,
-    hide: () => {
-      for (const t of runs) t.setVisible(false);
-    },
-    layout: (parts, x, y, right, baseColor) => {
-      // Built with the text, colour and weight of the part it lays out: a
-      // fresh label painted in place costs no extra canvas re-render.
-      const grow = (): void => {
-        const part = parts[runs.length]!;
-        const t = kit.text(x, y, part.text, {
-          size,
-          color: part.color ?? baseColor,
-          ...(part.bold ? { bold: true } : {}),
-        });
-        if (after) {
-          const prev = runs[runs.length - 1] ?? after;
-          kit.root.moveTo(t, kit.root.getIndex(prev) + 1);
-        }
-        runs.push(t);
-      };
-      // Grow only while the line still has room. A part that starts at the
-      // right edge would be measured, trimmed and hidden — a whole label, its
-      // canvas and its texture paid for nothing.
-      for (;;) {
-        layoutRuns(runs, parts, x, y, right, baseColor);
-        if (runs.length >= parts.length) return;
-        const last = runs[runs.length - 1];
-        if (last && (!last.visible || last.x + last.width >= right)) return;
-        grow();
-      }
-    },
-  };
-}
-
-/**
- * Lay a one-line stat entry (card / night-drop row) out left to right, trimming
- * the run that no longer fits and hiding the ones after it. Plain runs fall
- * back to `baseColor`; rolled runs keep their own colour and boldness.
- */
-export function layoutRuns(
-  runs: readonly Phaser.GameObjects.Text[],
-  parts: readonly StatPart[],
-  x: number,
-  y: number,
-  right: number,
-  baseColor: string,
-): void {
-  let px = x;
-  let cut = false;
-  for (let i = 0; i < runs.length; i++) {
-    const t = runs[i]!;
-    const part = parts[i];
-    if (!part || cut || px >= right) {
-      t.setVisible(false);
-      continue;
-    }
-    t.setPosition(px, y).setVisible(true);
-    setTextColor(t, part.color ?? baseColor);
-    setTextFontStyle(t, part.bold ? "bold" : "normal");
-    fitText(t, part.text, right - px);
-    px += t.width || 0;
-    // A trimmed run ends in "…", so nothing after it can fit either.
-    cut = t.text !== part.text;
-  }
-  // A separator whose stat did not fit would dangle at the end of the line.
-  for (let i = runs.length - 1; i >= 0; i--) {
-    const t = runs[i]!;
-    if (!t.visible) continue;
-    if (/^[\s·]+$/.test(t.text)) t.setVisible(false);
-    break;
-  }
-}
-
-type ButtonSetOpts = Parameters<Button["set"]>[0];
-
-/** Move the button box (and its tap zone) when `set` changes x / w. */
-function moveButton(box: Box, btn: Button, o: ButtonSetOpts): void {
-  if (o.x === undefined && o.w === undefined) return;
-  box.move(o.x ?? box.x, box.y, o.w ?? box.w, box.h);
-  btn.tap.move(box.x, box.y, box.w, box.h);
-}
-
-/** Icon sits left of the label; together they are centred. */
-function layoutButtonContent(
-  box: Box,
-  text: Phaser.GameObjects.Text,
-  iconImg: Phaser.GameObjects.Image | null,
-  icon: UiIconName | null,
-): void {
-  const labelW = text.width || 0;
-  const iconW = icon && iconImg ? 28 : 0;
-  const cx = box.x + box.w / 2;
-  text.setPosition(cx + iconW / 2, box.y + box.h / 2);
-  iconImg?.setPosition(cx - labelW / 2 - iconW / 2 + 4, box.y + box.h / 2);
-}
-
-/** Visibility / pressability pass for the box, label and icon. */
-function paintButtonVisibility(
-  box: Box,
-  text: Phaser.GameObjects.Text,
-  iconImg: Phaser.GameObjects.Image | null,
-  btn: Button,
-  hasIcon: boolean,
-): void {
-  const alpha = btn.enabled ? 1 : 0.4;
-  box.g.setVisible(btn.visible).setAlpha(alpha);
-  text.setVisible(btn.visible).setAlpha(alpha);
-  iconImg?.setVisible(btn.visible && hasIcon).setAlpha(alpha);
-  btn.tap.setEnabled(btn.visible && btn.enabled);
-}
-
-/**
- * Set `str` and, when it is too wide, shrink the font a pixel at a time down to
- * `minPx` so the whole line still reads (long header subtitles). Falls back to
- * `fitText`'s ellipsis only if it cannot fit even at `minPx`.
- */
-export function fitTextShrinking(
-  t: Phaser.GameObjects.Text,
-  str: string,
-  maxW: number,
-  minPx = 10,
-): void {
-  const startPx = Number.parseFloat(String(t.style.fontSize)) || 13;
-  let px = startPx;
-  if (!fitUpToDate(t, str, maxW)) {
-    // Measure each step instead of rendering it: `setFontSize` re-rasterises too.
-    while (px > minPx) {
-      const w = lineWidthAt(t, str, px);
-      if (w === null || w <= maxW) break;
-      px -= 1;
-    }
-    if (px !== startPx) t.setFontSize(px);
-  }
-  fitText(t, str, maxW);
-}
-
-/**
- * Gold pill value: shrinks so a big purse ("99999g") stays inside the pill
- * instead of spilling over its right edge and the close button.
- */
-export function fitGoldText(t: Phaser.GameObjects.Text, str: string): void {
-  fitTextShrinking(t, str, 62, 12);
-}
-
-/**
- * Width Phaser would give `str` on one line of `t`, measured on the Text's own
- * canvas context instead of by rendering it. Null when the answer has to come
- * from Phaser: multi-line or wrapped strings measure as their widest rendered
- * line, and a stand-in object (the fake scene in unit tests) has no context.
- */
-function lineWidth(t: Phaser.GameObjects.Text, str: string): number | null {
-  const style = (t as unknown as LiveText).style;
-  const px = Number.parseFloat(String(style?.fontSize)) || 13;
-  return lineWidthAt(t, str, px);
-}
-
-/** `lineWidth` at a given font size (`fitTextShrinking` measures its steps). */
-function lineWidthAt(
-  t: Phaser.GameObjects.Text,
-  str: string,
-  px: number,
-): number | null {
-  const text = t as unknown as LiveText;
-  const style = text.style;
-  const ctx = text.context;
-  if (!style?.fontFamily || !ctx || typeof ctx.measureText !== "function") {
-    return null;
-  }
-  if (style.wordWrap || str.includes("\n")) return null;
-  ctx.font = [style.fontStyle, `${px}px`, style.fontFamily].join(" ").trim();
-  // Mirrors Phaser's GetTextSize: stroke width plus the glyphs (per character
-  // when letter spacing is on), rounded up, plus the Text's padding.
-  const spacing = text.letterSpacing ?? 0;
-  let w = style.strokeThickness ?? 0;
-  if (spacing === 0) {
-    w += ctx.measureText(str).width;
-  } else {
-    for (let i = 0; i < str.length; i++) w += ctx.measureText(str[i]!).width;
-    w += spacing * Math.max(0, str.length - 1);
-  }
-  return Math.ceil(w) + (text.padding?.left ?? 0) + (text.padding?.right ?? 0);
-}
-
-/**
- * The last label `fitText` produced for a Text, so fitting the same request
- * again measures nothing. A warm panel reopen re-fits every card label; the
- * answer cannot have changed unless the Text, its font or the request did,
- * and all three are checked before trusting this.
- */
-type FitMemo = { src: string; maxW: number; font: string; out: string };
-const fitMemo = new WeakMap<Phaser.GameObjects.Text, FitMemo>();
-
-/** The font Phaser draws a Text in (`"bold 15px Family"`); "" for a stand-in. */
-function fontOf(t: Phaser.GameObjects.Text): string {
-  const style = (t as unknown as LiveText).style;
-  if (!style?.fontFamily) return "";
-  return [style.fontStyle, style.fontSize, style.fontFamily].join(" ").trim();
-}
-
-/** True when `t` already shows the label `fitText` would produce for this request. */
-function fitUpToDate(
-  t: Phaser.GameObjects.Text,
-  str: string,
-  maxW: number,
-): boolean {
-  const memo = fitMemo.get(t);
-  return (
-    memo !== undefined &&
-    memo.src === str &&
-    memo.maxW === maxW &&
-    memo.font === fontOf(t) &&
-    t.text === memo.out
-  );
-}
-
-/**
- * Trim `str` with "…" until the text fits `maxW` (no-op when width is unknown).
- * The widest fitting prefix is found by measuring, then written once: `setText`
- * re-rasterises and re-uploads the whole label, so trimming a character at a
- * time re-renders it a dozen times — even when the label on screen already ends
- * up identical, which is what a warm panel reopen was paying for.
- */
-export function fitText(
-  t: Phaser.GameObjects.Text,
-  str: string,
-  maxW: number,
-): void {
-  if (fitUpToDate(t, str, maxW)) return;
-  const full = lineWidth(t, str);
-  if (full === null) {
-    t.setText(str);
-    trimByRendering(t, str, maxW);
-    // Phaser's own width answered this one; nothing worth remembering.
-    fitMemo.delete(t);
-    return;
-  }
-  const out = full <= maxW ? str : trimmedToWidth(t, str, maxW);
-  t.setText(out);
-  fitMemo.set(t, { src: str, maxW, font: fontOf(t), out });
-}
-
-/** The widest prefix of `str` that fits `maxW` with an "…" (at least one char). */
-function trimmedToWidth(
-  t: Phaser.GameObjects.Text,
-  str: string,
-  maxW: number,
-): string {
-  let lo = 1;
-  let hi = str.length;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    const candidate = `${str.slice(0, mid).trimEnd()}…`;
-    const w = lineWidth(t, candidate);
-    if (w !== null && w <= maxW) lo = mid;
-    else hi = mid - 1;
-  }
-  return `${str.slice(0, lo).trimEnd()}…`;
-}
-
-/** Fallback trim against Phaser's own width, for text that cannot be measured. */
-function trimByRendering(
-  t: Phaser.GameObjects.Text,
-  str: string,
-  maxW: number,
-): void {
-  let s = str;
-  while (s.length > 1 && (t.width || 0) > maxW) {
-    s = s.slice(0, -1);
-    t.setText(`${s.trimEnd()}…`);
   }
 }

@@ -5,15 +5,8 @@ import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { ModalPanel } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
-import {
-  fitGoldText,
-  fitTextShrinking,
-  setTextColor,
-  setTextFontStyle,
-  DgKit,
-  type Box,
-  type Tap,
-} from "../gearPanel/dgPanelKit";
+import type { CardLabel } from "../gearPanel/cardLabelAtlas";
+import { DgKit, type Box, type Tap } from "../gearPanel/dgPanelKit";
 import {
   createActionBar,
   createCard,
@@ -66,7 +59,7 @@ const ACTION_Y = 1100;
 type Chip = {
   id: GearFilter | null;
   box: ReturnType<DgKit["box"]>;
-  label: Phaser.GameObjects.Text;
+  label: CardLabel;
   tap: Tap;
 };
 
@@ -80,8 +73,8 @@ type Chip = {
 export class ShopPanel {
   private readonly kit: DgKit;
   private readonly modal: ModalPanel;
-  private readonly subtitle: Phaser.GameObjects.Text;
-  private readonly goldText: Phaser.GameObjects.Text;
+  private readonly subtitle: CardLabel;
+  private readonly goldText: CardLabel;
   private readonly closeTap: Tap;
   private readonly tabs: ReturnType<DgKit["tabs"]>;
   private readonly chips: Chip[] = [];
@@ -98,7 +91,7 @@ export class ShopPanel {
   private readonly lockedLayer: Phaser.GameObjects.Container;
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
-  private readonly footnote: Phaser.GameObjects.Text;
+  private readonly footnote: CardLabel;
   private readonly itemInfo: ItemInfoOverlay;
   private state: GearPanelState;
   private perPage = 12;
@@ -157,7 +150,7 @@ export class ShopPanel {
         fill: DG_THEME.bgRaised,
         radius: 16,
       });
-      const label = kit.text(28, 192, "", { size: 13, originY: 0.5 });
+      const label = kit.label(28, 192, "", { size: 13, originY: 0.5 });
       const chip: Chip = {
         id: null,
         box,
@@ -207,7 +200,7 @@ export class ShopPanel {
       (id) => this.onAction(id),
       3,
     );
-    this.footnote = kit.text(270, 1172, "", {
+    this.footnote = kit.label(270, 1172, "", {
       size: 12,
       color: DG_THEME.textSecondary,
       originX: 0.5,
@@ -304,8 +297,8 @@ export class ShopPanel {
     const head = shopHeader(ctx, save, st);
     // Shrink rather than trim: the trader's line ends in "New stock every
     // night" and the tail is the part worth keeping.
-    fitTextShrinking(this.subtitle, head.subtitle, 244);
-    fitGoldText(this.goldText, head.gold);
+    this.subtitle.shrink(head.subtitle, 244);
+    this.goldText.shrink(head.gold, 62, 12);
     const wants = st.tab === "requests";
     this.tabs.set(st.tab === "shop" ? 0 : wants ? 2 : 1, [
       head.buyCount,
@@ -328,12 +321,11 @@ export class ShopPanel {
       chip.tap.setEnabled(on);
       if (!v) return;
       chip.label.setText(v.label);
-      setTextColor(
-        chip.label,
+      chip.label.setColor(
         v.active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
       );
-      setTextFontStyle(chip.label, v.active ? "bold" : "normal");
-      const w = (chip.label.width || 0) + 26;
+      chip.label.setFontStyle(v.active ? "bold" : "normal");
+      const w = chip.label.width() + 26;
       chip.box.move(cx, 176, w, 32);
       chip.box.paint(
         v.active
@@ -404,7 +396,7 @@ export class ShopPanel {
     );
     const foot = shopFootnote(ctx, st);
     this.footnote.setText(foot.text);
-    setTextColor(this.footnote, foot.color);
+    this.footnote.setColor(foot.color);
   }
 
   /**

@@ -12,7 +12,6 @@ import { DG_THEME, hexToInt } from "../theme/dgTheme";
 import {
   type DgKit,
   fitText,
-  setTextGlow,
   type Box,
   type Tap,
   type Tile,
@@ -20,6 +19,7 @@ import {
 import type { ItemInfoView } from "../../gear/itemInfo";
 import type { CompareRow } from "../../gear/gearCompare";
 import type { DetailView } from "./shopPanelView";
+import { type CardLabel, textLabel } from "./cardLabelAtlas";
 
 const DETAIL_LINES = 10;
 const DETAIL_ROWS = 8;
@@ -158,8 +158,8 @@ type DetailParts = {
   /** Swallows taps on the card so the grid it covers never takes them. */
   blockTap: Tap;
   tile: Tile;
-  name: Phaser.GameObjects.Text;
-  subline: Phaser.GameObjects.Text;
+  name: CardLabel;
+  subline: CardLabel;
   infoBox: Box | null;
   infoGlyph: Phaser.GameObjects.Text | null;
   infoTap: Tap | null;
@@ -198,8 +198,10 @@ export function createDetailBox(
     event?.stopPropagation?.();
   });
   const tile = kit.tile(TEXT_X, top + 16, 60, null);
-  const name = kit.text(NAME_X, top + 15, "", { size: 24, title: true });
-  const subline = kit.text(NAME_X, top + 46, "", {
+  // Bitmap labels from the shared atlas: the card no longer uploads a texture
+  // per name/subline, and the empty card still paints them for nothing.
+  const name = kit.label(NAME_X, top + 15, "", { size: 24, title: true });
+  const subline = kit.label(NAME_X, top + 46, "", {
     size: 12,
     color: DG_THEME.textSecondary,
   });
@@ -471,7 +473,21 @@ function resetCard(
   subline.setPosition(textX, top + 46);
   if (d) return;
   name.setText("");
-  fitText(subline, hint, DETAIL_RIGHT - textX);
+  subline.fit(hint, DETAIL_RIGHT - textX);
+}
+
+/**
+ * The card name: the atlas label normally, replaced by a canvas Text the first
+ * time an item needs the top-5% affix halo (only a canvas shadow can draw it).
+ */
+function ensureName(card: DetailParts, glow: boolean): CardLabel {
+  if (!glow || !card.name.bitmap) return card.name;
+  const { kit } = card;
+  const x = card.name.obj.x;
+  const y = card.name.obj.y;
+  card.name.obj.setVisible(false);
+  card.name = textLabel(kit.text(x, y, "", { size: 24, title: true }));
+  return card.name;
 }
 
 /** Paint one item: panel tint, name, then lines, info and compare rows. */
@@ -482,7 +498,9 @@ function paintCard(
   showShrink: boolean,
   plan: CardPlan,
 ): void {
-  const { kit, top, panel, name, subline } = card;
+  const { kit, top, panel, subline } = card;
+  // A glowing name stays a canvas Text; the atlas label otherwise.
+  const name = ensureName(card, !!d.glow);
   const content = ensureContent(card);
   const textX = d.tile ? NAME_X : TEXT_X;
   panel.paint({
@@ -492,13 +510,12 @@ function paintCard(
     radius: 14,
     frame: "dark",
   });
-  name.setColor(d.nameColor);
-  setTextGlow(name, d.nameColor, !!d.glow);
+  name.setColor(d.nameColor).setGlow(d.nameColor, !!d.glow);
   // Each corner button takes 30 px of the title row, plus the card's padding.
   const buttons = (showInfo ? 30 : 0) + (showShrink ? 30 : 0);
   const nameRight = DETAIL_RIGHT - textX - buttons - 16;
-  fitText(name, d.name, nameRight);
-  fitText(subline, d.subline, nameRight);
+  name.fit(d.name, nameRight);
+  subline.fit(d.subline, nameRight);
   const limit = card.bottom - CARD_PAD;
   // The lines start under the title block, with or without a tile beside it.
   let y = d.tile ? top + HEADER_TILE : top + HEADER_PLAIN;

@@ -7,13 +7,8 @@ import { SLOT_LABELS } from "../../gear/gearText";
 import { EQUIP_SLOTS, type EquipSlot } from "../../gear/gearTypes";
 import type { ModalPanel } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
-import {
-  fitGoldText,
-  fitTextShrinking,
-  type DgKit,
-  type Tap,
-  type Tile,
-} from "../gearPanel/dgPanelKit";
+import type { DgKit, Tap, Tile } from "../gearPanel/dgPanelKit";
+import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
   createActionBar,
   createDetailBox,
@@ -89,8 +84,8 @@ type BagCell = {
 export class InventoryPanel {
   private readonly kit: DgKit;
   private readonly modal: ModalPanel;
-  private readonly subtitle: Phaser.GameObjects.Text;
-  private readonly goldText: Phaser.GameObjects.Text;
+  private readonly subtitle: CardLabel;
+  private readonly goldText: CardLabel;
   private readonly closeTap: Tap;
   private readonly tabs: ReturnType<DgKit["tabs"]>;
   /** Equipment slots, each with its own `i` badge (opens that item's info). */
@@ -304,8 +299,8 @@ export class InventoryPanel {
   private refresh(): void {
     const v = inventoryView(this.ctx, this.getSave(), this.state);
     // Same 244px gap before the gold pill as the shop header.
-    fitTextShrinking(this.subtitle, v.subtitle, 244);
-    fitGoldText(this.goldText, v.gold);
+    this.subtitle.shrink(v.subtitle, 244);
+    this.goldText.shrink(v.gold, 62, 12);
     this.tabs.set(this.state.view === "gear" ? 0 : 1, [
       v.gearCount,
       v.consumableCount,

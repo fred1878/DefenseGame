@@ -15,14 +15,11 @@ import {
 } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
 import {
-  DgKit,
-  fitText,
-  setTextColor,
-  setTextGlow,
-  statLine,
-  type Button,
-  type Tap,
-} from "./dgPanelKit";
+  cardStatLine,
+  createCardLabel,
+  type CardLabel,
+} from "./cardLabelAtlas";
+import { DgKit, type Button, type Tap } from "./dgPanelKit";
 import type { ActionView, ShopCardView } from "./shopPanelView";
 
 export { createDetailBox, type DetailBox } from "./gearPanelDetail";
@@ -104,27 +101,91 @@ export function createCard(
   /** Stat line: runs grow to fit the item, so no stat is dropped by a pool. */
   // Anchored to the tile's ring, the first object of the card: a run built on
   // the first show still draws under whatever the panel built after the card.
-  const stats = statLine(kit, 12, tile.ring);
-  let name: Phaser.GameObjects.Text | null = null;
-  let price: Phaser.GameObjects.Text | null = null;
+  const stats = cardStatLine(kit, 12, tile.ring);
+  let name: CardLabel | null = null;
+  let price: CardLabel | null = null;
   let coin: Phaser.GameObjects.Image | null = null;
-  let meta: Phaser.GameObjects.Text | null = null;
+  let meta: CardLabel | null = null;
 
-  /** Build the item's labels with the first view's text and colours. */
+  /**
+   * Build the item's labels with the first view's text and colours. They are
+   * bitmap labels from the shared atlas when the scene can bake one, which is
+   * what keeps a trader open from uploading a texture per label.
+   */
   const ensureLabels = (v: ShopCardView): void => {
     if (name) return;
-    name = kit.text(x + 72, y + 9, v.name, {
+    name = createCardLabel(kit, x + 72, y + 9, v.name, {
       size: 15,
       bold: true,
       color: v.nameColor,
+      glow: v.glow,
     });
-    price = kit.text(x + CARD_W - 10, y + 30, v.price, {
+    price = createCardLabel(kit, x + CARD_W - 10, y + 30, v.price, {
       size: 16,
       title: true,
       color: v.priceColor,
       originX: 1,
     });
-    coin = kit.icon(x + CARD_W - 60, y + 19, "coins", 14, DG_THEME.accentGold);
+    // On the price's row: above it the ring lands on the name.
+    coin = kit.icon(x + CARD_W - 60, y + 38, "coins", 14, DG_THEME.accentGold);
+  };
+
+  /** Selected / locked frame of the card. */
+  const paintFrame = (v: ShopCardView): void => {
+    box.paint(
+      v.selected
+        ? {
+            fill: DG_THEME.bgSelected,
+            stroke: DG_THEME.accentGoldBright,
+            strokeWidth: 2,
+            radius: 10,
+            frame: "ornate",
+          }
+        : {
+            fill: v.locked ? DG_THEME.bgSlot : DG_THEME.bgRaised,
+            stroke: DG_THEME.borderIron,
+            radius: 10,
+            frame: "dark",
+          },
+    );
+  };
+
+  /** Name + price on the card; returns the price's width for the rows below. */
+  const paintNamePrice = (v: ShopCardView): number => {
+    if (!name || !price) return 0;
+    // A bitmap label is tinted and re-laid out for a new price, not
+    // re-rasterised and re-uploaded like a canvas Text.
+    price.setText(v.price);
+    price.setColor(v.priceColor);
+    price.setVisible(true);
+    const pw = price.width();
+    coin
+      ?.setVisible(true)
+      .setPosition(x + CARD_W - 10 - pw - 10, y + 38)
+      .setAlpha(v.locked ? 0.5 : 1);
+    name.setVisible(true);
+    name.setColor(v.nameColor);
+    // The price sits on the stat row now, so the name has the full width.
+    name.fit(v.name, CARD_W - 82);
+    return pw;
+  };
+
+  /**
+   * The meta line shares its row with the price, so it stops short of it; a
+   * card without one runs its stats straight under the name.
+   */
+  const paintMeta = (v: ShopCardView, pw: number): void => {
+    if (!v.meta) return;
+    if (!meta) {
+      meta = createCardLabel(kit, x + 72, y + 31, v.meta, {
+        size: 12,
+        color: v.metaColor,
+      });
+    }
+    meta.setText(v.meta);
+    meta.setColor(v.metaColor);
+    meta.setVisible(true);
+    meta.fit(v.meta, CARD_W - 82 - pw - 8);
   };
 
   const card: Card = {
@@ -145,54 +206,11 @@ export function createCard(
       meta?.setVisible(false);
       if (!v) return;
       ensureLabels(v);
-
-      box.paint(
-        v.selected
-          ? {
-              fill: DG_THEME.bgSelected,
-              stroke: DG_THEME.accentGoldBright,
-              strokeWidth: 2,
-              radius: 10,
-              frame: "ornate",
-            }
-          : {
-              fill: v.locked ? DG_THEME.bgSlot : DG_THEME.bgRaised,
-              stroke: DG_THEME.borderIron,
-              radius: 10,
-              frame: "dark",
-            },
-      );
+      paintFrame(v);
       tile.show(v.tile, { dim: v.locked });
       tile.icon?.setVisible(!v.locked);
-      const label = name!;
-      const cost = price!;
-      cost.setText(v.price).setVisible(true);
-      setTextColor(cost, v.priceColor);
-      const pw = cost.width || 0;
-      coin
-        ?.setVisible(true)
-        .setPosition(x + CARD_W - 10 - pw - 10, y + 19)
-        .setAlpha(v.locked ? 0.5 : 1);
-      label.setVisible(true);
-      setTextColor(label, v.nameColor);
-      setTextGlow(label, v.tile.color, !!v.glow);
-      // The price sits on the stat row now, so the name has the full width.
-      fitText(label, v.name, CARD_W - 82);
-      // The meta line shares its row with the price, so it stops short of it;
-      // a card without one runs its stats straight under the name.
-      if (v.meta) {
-        if (meta) {
-          meta.setText(v.meta);
-          setTextColor(meta, v.metaColor);
-        } else {
-          meta = kit.text(x + 72, y + 31, v.meta, {
-            size: 12,
-            color: v.metaColor,
-          });
-        }
-        meta.setVisible(true);
-        fitText(meta, v.meta, CARD_W - 82 - pw - 8);
-      }
+      const pw = paintNamePrice(v);
+      paintMeta(v, pw);
       // Without a meta line the stats run beside the price, so they stop short
       // of it; a locked card keeps the full row under its unlock line.
       stats.layout(

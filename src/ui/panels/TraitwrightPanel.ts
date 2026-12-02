@@ -6,15 +6,14 @@ import { imprintTrait, salvageTrait } from "../../gear/traitSmith";
 import type { ModalInputLease } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
 import {
-  fitGoldText,
   fitText,
-  fitTextShrinking,
   type Box,
   type Button,
   type DgKit,
   type Tap,
   type Tile,
 } from "../gearPanel/dgPanelKit";
+import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
   createDetailBox,
   createOverlayRoot,
@@ -75,8 +74,8 @@ export class TraitwrightPanel {
   private readonly root: Phaser.GameObjects.Container;
   private readonly kit: DgKit;
   private readonly lease: ModalInputLease;
-  private readonly subtitle: Phaser.GameObjects.Text;
-  private readonly goldText: Phaser.GameObjects.Text;
+  private readonly subtitle: CardLabel;
+  private readonly goldText: CardLabel;
   private readonly closeTap: Tap;
   private readonly bagLabel: ReturnType<DgKit["section"]>;
   private readonly pager: ReturnType<DgKit["pager"]>;
@@ -276,8 +275,8 @@ export class TraitwrightPanel {
   private refresh(): void {
     const v = traitwrightView(this.catalog, this.getSave(), this.state);
     // Same 244px gap before the gold pill as the shop header.
-    fitTextShrinking(this.subtitle, v.subtitle, 244);
-    fitGoldText(this.goldText, v.gold);
+    this.subtitle.shrink(v.subtitle, 244);
+    this.goldText.shrink(v.gold, 62, 12);
     this.bagLabel.left.setText(v.bagLabel.toUpperCase());
     this.pager.set(v.page, v.pages);
     this.sortText.setText(v.sortLabel);

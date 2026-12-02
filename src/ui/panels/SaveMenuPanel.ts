@@ -15,13 +15,8 @@ import {
 import { INPUT_MODALITY } from "../../input/inputModality";
 import type { ModalInputLease } from "../../input/modalBackdrop";
 import { createOverlayRoot } from "../gearPanel/gearPanelChrome";
-import {
-  fitText,
-  type Box,
-  type Button,
-  type DgKit,
-  type Tap,
-} from "../gearPanel/dgPanelKit";
+import type { Box, Button, DgKit, Tap } from "../gearPanel/dgPanelKit";
+import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
   applyDeleteResult,
   applyWriteResult,
@@ -74,7 +69,7 @@ export class SaveMenuPanel {
   private readonly kit: DgKit;
   private readonly lease: ModalInputLease;
   private readonly root: Phaser.GameObjects.Container;
-  private readonly subtitle: Phaser.GameObjects.Text;
+  private readonly subtitle: CardLabel;
   private readonly closeTap: Tap;
   private readonly slotsLabel: ReturnType<DgKit["section"]>;
   private readonly rows: SlotRow[] = [];
@@ -309,8 +304,7 @@ export class SaveMenuPanel {
     }
     const used = this.state.slots.filter((s) => !s.empty).length;
     this.slotsLabel.right.setText(`${used} / ${this.state.slots.length} used`);
-    fitText(
-      this.subtitle,
+    this.subtitle.fit(
       "Your run autosaves into the slot you start or load.",
       404,
     );
