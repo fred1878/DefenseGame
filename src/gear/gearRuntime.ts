@@ -6,8 +6,19 @@ import type {
 } from "../combat/rules/DamageSystem";
 import {
   setDamageDealtModifier,
+  setDamageSplitResolver,
   setPlayerHitResolver,
 } from "../combat/rules/DamageSystem";
+import {
+  activeRampModifiers,
+  clearRampSource,
+  configureRamps,
+  noteRampEvent,
+  rampTick,
+  resetRamps,
+} from "./affixRamps";
+import { applyActiveRiders, type CombatContext } from "./affixRiders";
+import { planAffixSplits } from "./affixSplits";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setDotDamageMult } from "../combat/rules/dotDamage";
 import { damageClass } from "../combat/rules/damageTypes";
@@ -35,9 +46,11 @@ import type {
   ActiveAbilityDef,
   GearCatalog,
   GearEffectHost,
+  FlatStatId,
   OnHitProc,
   SaveGear,
   StatBonus,
+  StatModifier,
   WeaponKind,
 } from "./gearTypes";
 import {
@@ -51,7 +64,14 @@ import {
 /** Combat-time view of the equipped gear (set by `applyGearLoadout`). */
 type GearRuntime = {
   stats: GearStats;
-  damageTakenMult: number;
+  /** ms timestamp of the last hit the player took, for `afterHitTakenMs`. */
+  lastPlayerHitAt: number | undefined;
+  /** ms timestamp the wearer last moved, for `whileStationaryMs`. */
+  lastPlayerMoveAt: number;
+  /** Whether the wearer moved this tick, for `whileMoving`. */
+  playerMoving: boolean;
+  /** The live max-HP pool is currently larger than the gear's base max. */
+  liveMaxHpApplied: boolean;
   /** Max total cooldown reduction percent (`statCaps.spellCooldownPct`). */
   cooldownCapPct: number;
   /** Cap for stacked attack speed (`statCaps.attackSpeedPct`; Infinity when uncapped). */
@@ -71,7 +91,10 @@ type GearRuntime = {
 function emptyRuntime(): GearRuntime {
   return {
     stats: emptyGearStats(),
-    damageTakenMult: 1,
+    lastPlayerHitAt: undefined,
+    lastPlayerMoveAt: 0,
+    playerMoving: false,
+    liveMaxHpApplied: false,
     armourAllMail: false,
     cooldownCapPct: 99,
     attackSpeedCapPct: Number.POSITIVE_INFINITY,
@@ -111,10 +134,12 @@ let pendingDetonations: {
 /** Back to "no gear" combat hooks (test setup; runs share module state). */
 export function resetGearRuntime(): void {
   runtime = emptyRuntime();
+  configureRamps([]);
   runtime.mechanics.configure([], [], []);
   talentStackBuffs = [];
   setDamageDealtModifier(null);
   setPlayerHitResolver(null);
+  setDamageSplitResolver(null);
   lifestealCarry = 0;
   pendingThorns = [];
   pendingDetonations = [];
@@ -167,12 +192,19 @@ function armourAllMail(gear: SaveGear, catalog: GearCatalog): boolean {
   return true;
 }
 
-/** Set the live talent armour and re-apply its damage-taken multiplier. */
+/** Set the live talent armour; the next damage-taken read includes it. */
 export function gearSetTalentArmourBonus(armour: number): void {
   if (armour === talentArmourBonus) return;
   talentArmourBonus = armour;
-  runtime.damageTakenMult =
-    1 - armourReduction(getGearCatalog(), runtime.stats.flat.armour + armour);
+}
+
+/** Current value of one flat stat from live ramp stacks. */
+function rampValue(stat: FlatStatId): number {
+  let value = 0;
+  for (const m of activeRampModifiers()) {
+    if (m.stat === stat) value += m.value;
+  }
+  return value;
 }
 
 /** Recompute player tuning from the equipped stats plus live stacks. */
@@ -182,7 +214,8 @@ function applyTuning(): void {
     runtime.attackSpeedCapPct,
     stats.flat.attackSpeedPct +
       runtime.mechanics.attackSpeedBonus +
-      talentAttackSpeedPct,
+      talentAttackSpeedPct +
+      rampValue("attackSpeedPct"),
   );
   applyEffectivePlayerTuning(
     effectivePlayerTuning(basePlayerTuning(), {
@@ -200,10 +233,25 @@ function installCombatHooks(): void {
     const player = runtime.playerLookup?.();
     const playerHpPct =
       player && player.maxHp > 0 ? (player.hp / player.maxHp) * 100 : undefined;
+    // Conditional riders are the live half of a stat row: itemStats emits them
+    // as data, and only this pass decides whether they pay out. Damage-type
+    // riders land here; defence riders read the same API in the damage-taken
+    // path, where the wearer's stationary / recent-hit state is known.
+    const activeRiders = applyActiveRiders(runtime.stats.riders, {
+      playerHpPct,
+      targetHpPct:
+        target.maxHp > 0 ? (target.hp / target.maxHp) * 100 : undefined,
+    });
+    const riderMult =
+      hit.origin === "player"
+        ? riderDamageMult(activeRiders, hit.type, hit.cause)
+        : 1;
     // Element and class bonuses land here, once per instance: no hit can take
     // them twice. Enemy, ally and structure hits carry their own numbers.
     const typeMult =
-      hit.origin === "player" ? gearDamageTypeMult(hit.type, hit.cause) : 1;
+      hit.origin === "player"
+        ? gearDamageTypeMult(hit.type, hit.cause) * riderMult
+        : 1;
     return Math.max(
       0,
       hit.amount *
@@ -211,7 +259,41 @@ function installCombatHooks(): void {
         typeMult,
     );
   });
+  setDamageSplitResolver((target, hit, physicalAmount) => {
+    const plan = planAffixSplits(
+      runtime.stats.splits,
+      hit.cause,
+      physicalAmount,
+      (type) => gearDamageTypeMult(type, hit.cause),
+    );
+    if (!plan) return null;
+    // Generation-3 splash: the copy also lands on the nearest other enemy.
+    const host = runtime.mechanics.effectHost;
+    const origin = host?.playerPosition();
+    if (host && origin) {
+      for (const splash of plan.splashes) {
+        const [victim] = host.enemiesNear(
+          origin.x,
+          origin.y,
+          splash.radiusWu,
+          1,
+          target.id,
+        );
+        if (victim) host.damageEnemy(victim, splash.amount, splash.type);
+      }
+    }
+    return { converts: plan.converts, gains: plan.gains };
+  });
   setPlayerHitResolver((amount, meleeAttackerId) => {
+    // Defensive riders read the same context as the damage-dealt pass; the
+    // max-HP rider has already grown the pool (fraction-preserving) so this
+    // hit is taken against the live maximum.
+    syncLiveMaxHp();
+    const defence = gearDefenceStats();
+    // Mark after the read: this hit's mitigation sees the previous hit's
+    // window, and the next hit sees this one.
+    notePlayerHitTaken();
+    if (noteRampEvent("hitTaken", runtime.now)) applyTuning();
     const hit = runtime.mechanics.playerHit(runtime.now);
     // Thorns is melee-only: shots and splash never pass an attacker id. Queue it
     // rather than hit back from inside the enemy loop; `gearFlushDeferredHits`
@@ -230,7 +312,7 @@ function installCombatHooks(): void {
         Math.max(
           0,
           amount -
-            runtime.stats.flat.flatDamageReduction * talentFlatReductionMult() -
+            defence.flatReduction * talentFlatReductionMult() -
             talentFlatReductionBonus(),
         ) *
         talentIncomingDamageMult() *
@@ -284,10 +366,10 @@ export function applyGearLoadout(
 ): GearStats {
   const stats = gearStatsFor(catalog, gear, bonus);
   const effectHost = runtime.mechanics.effectHost;
+  const hadLiveMaxHp = runtime.liveMaxHpApplied;
   runtime = {
     ...emptyRuntime(),
     stats,
-    damageTakenMult: 1 - armourReduction(catalog, stats.flat.armour),
     armourAllMail: armourAllMail(gear, catalog),
     cooldownCapPct: catalog.statCaps.spellCooldownPct ?? 99,
     attackSpeedCapPct:
@@ -295,12 +377,15 @@ export function applyGearLoadout(
     enemyLookup: runtime.enemyLookup,
     playerLookup: runtime.playerLookup,
   };
+  runtime.liveMaxHpApplied = hadLiveMaxHp;
   runtime.mechanics.setEffectHost(effectHost);
   runtime.mechanics.configure(stats.mechanics, stats.actives, talentStackBuffs);
+  configureRamps(stats.ramps);
   talentAttackSpeedPct = 0;
   talentArmourBonus = 0;
   setDotDamageMult(1 + stats.flat.dotDamagePct / 100);
   applyTuning();
+  syncLiveMaxHp();
   installCombatHooks();
   lifestealCarry = 0;
   pendingThorns = [];
@@ -340,7 +425,11 @@ export function setGearEffectHost(host: GearEffectHost | null): void {
 /** Frame tick: advance stack / aegis / ability timers and re-apply attack speed. */
 export function gearTick(now: number): void {
   runtime.now = now;
-  if (runtime.mechanics.tick(now)) applyTuning();
+  syncLiveMaxHp();
+  // Death ends the fight's build-up; the next loadout/zone also clears it.
+  const player = runtime.playerLookup?.();
+  if (player && !player.alive && resetRamps()) applyTuning();
+  if (rampTick(now) || runtime.mechanics.tick(now)) applyTuning();
 }
 
 /**
@@ -349,7 +438,8 @@ export function gearTick(now: number): void {
  */
 export function gearNoteWeaponHit(now: number, weapon: WeaponKind): void {
   runtime.now = now;
-  if (runtime.mechanics.weaponHit(now, weapon)) applyTuning();
+  const ramped = noteRampEvent("consecutiveHit", now);
+  if (runtime.mechanics.weaponHit(now, weapon) || ramped) applyTuning();
   const chain = runtime.mechanics.consumeStormchain(now);
   if (!chain) return;
   const host = runtime.mechanics.effectHost;
@@ -398,6 +488,21 @@ export function gearNoteEnemyKilled(
   player.hp += healed;
   player.onHealed?.(healed);
   return healed;
+}
+
+/**
+ * A weapon swing / shot missed: a consecutive-hit ramp drops every stack, not
+ * just one, because the chain itself is broken.
+ */
+export function gearNoteWeaponMiss(now: number): void {
+  runtime.now = now;
+  if (clearRampSource("consecutiveHit")) applyTuning();
+}
+
+/** A spell cast was accepted: `skillUsed` ramps gain a stack. */
+export function gearNoteSkillUsed(now: number): void {
+  runtime.now = now;
+  if (noteRampEvent("skillUsed", now)) applyTuning();
 }
 
 /** Wallbond proximity, set each frame by the defense scene. */
@@ -516,9 +621,118 @@ export function gearArmourReduction(armour: number): number {
   return armourReduction(getGearCatalog(), armour);
 }
 
+/**
+ * The wearer's live defensive stats: base gear plus every conditional rider
+ * whose condition holds in `ctx`. The damage-taken pass reads this for armour
+ * and flat reduction; the max-HP part drives `syncLiveMaxHp`.
+ */
+export type GearDefence = {
+  /** Multiplier after armour (1 = no reduction). */
+  damageTakenMult: number;
+  /** Flat damage removed after armour. */
+  flatReduction: number;
+  /** Extra max HP from active riders, before the live pool is synced. */
+  maxHpBonus: number;
+};
+
+/** Live state of the wearer, as far as the hit path knows it. */
+function livePlayerContext(): CombatContext {
+  const player = runtime.playerLookup?.();
+  return {
+    playerHpPct:
+      player && player.maxHp > 0 ? (player.hp / player.maxHp) * 100 : undefined,
+    sinceHitTakenMs:
+      runtime.lastPlayerHitAt === undefined
+        ? undefined
+        : Math.max(0, runtime.now - runtime.lastPlayerHitAt),
+    moving: runtime.playerMoving,
+    stationaryMs: Math.max(0, runtime.now - runtime.lastPlayerMoveAt),
+  };
+}
+
+/** Feed the wearer's movement so `whileMoving` / `whileStationaryMs` riders can hold. */
+export function gearNotePlayerMotion(now: number, moving: boolean): void {
+  runtime.now = now;
+  runtime.playerMoving = moving;
+  if (moving) runtime.lastPlayerMoveAt = now;
+}
+
+/** Mark that the player just took a hit, so `afterHitTakenMs` can hold. */
+function notePlayerHitTaken(): void {
+  runtime.lastPlayerHitAt = runtime.now;
+}
+
+export function gearDefenceStats(
+  ctx: CombatContext = livePlayerContext(),
+): GearDefence {
+  const f = runtime.stats.flat;
+  let armour = f.armour + talentArmourBonus;
+  let armourPct = 0;
+  let flatReduction = f.flatDamageReduction;
+  let maxHp = 0;
+  let maxHpPct = 0;
+  for (const mod of applyActiveRiders(runtime.stats.riders, ctx)) {
+    switch (mod.stat) {
+      case "armour":
+        armour += mod.value;
+        break;
+      case "armourPct":
+        armourPct += mod.value;
+        break;
+      case "flatDamageReduction":
+        flatReduction += mod.value;
+        break;
+      case "maxHp":
+        maxHp += mod.value;
+        break;
+      case "maxHpPct":
+        maxHpPct += mod.value;
+        break;
+    }
+  }
+  armour = Math.max(0, armour * Math.max(0, 1 + armourPct / 100));
+  // Same shape as `effectivePlayerTuning`: flat max HP first, then the combined
+  // percent (base gear percent plus active rider percent).
+  const liveMaxHp = Math.max(
+    1,
+    Math.round(
+      (basePlayerTuning().maxHp + f.maxHp + maxHp) *
+        Math.max(0, 1 + (f.maxHpPct + maxHpPct) / 100),
+    ),
+  );
+  return {
+    damageTakenMult: 1 - armourReduction(getGearCatalog(), armour),
+    flatReduction: Math.max(0, flatReduction),
+    maxHpBonus: liveMaxHp - playerTuning().maxHp,
+  };
+}
+
+/**
+ * Grow or shrink the player's live maximum while a max-HP rider is active,
+ * preserving the current HP fraction so a threshold condition cannot flicker
+ * (gaining max HP must not push the wearer back above the threshold that
+ * granted it). Runs on the frame tick and in the damage-taken path.
+ */
+function syncLiveMaxHp(ctx: CombatContext = livePlayerContext()): void {
+  const player = runtime.playerLookup?.();
+  if (!player) return;
+  const hasRider = runtime.stats.riders.some(
+    (r) => r.modifier.stat === "maxHp" || r.modifier.stat === "maxHpPct",
+  );
+  if (!hasRider && !runtime.liveMaxHpApplied) return;
+  const base = playerTuning().maxHp;
+  const desired = Math.max(1, base + gearDefenceStats(ctx).maxHpBonus);
+  runtime.liveMaxHpApplied = desired !== base;
+  if (Math.abs(player.maxHp - desired) < 0.001) return;
+  const fraction = player.maxHp > 0 ? player.hp / player.maxHp : 1;
+  player.maxHp = desired;
+  player.hp = Math.min(desired, Math.max(0, fraction * desired));
+  player.alive = player.hp > 0;
+}
+
 /** Incoming damage multiplier from armour (1 = no reduction). */
-export function gearDamageTakenMult(): number {
-  return runtime.damageTakenMult;
+export function gearDamageTakenMult(ctx?: CombatContext): number {
+  return gearDefenceStats(ctx).damageTakenMult;
 }
 
 /**
@@ -534,10 +748,49 @@ export function gearDamageTypeMult(
 ): number {
   const s = runtime.stats;
   const cls = damageClass(type);
-  const pct =
+  let pct =
     (s.elementDamagePct[type] ?? 0) +
     (cls === "physical" ? s.flat.damagePct : 0) +
     (cause === "weapon" ? (s.classDamagePct[cls] ?? 0) : 0);
+  for (const m of activeRampModifiers()) {
+    if (m.stat === "elementDamagePct" && m.element === type) pct += m.value;
+    else if (
+      m.stat === "classDamagePct" &&
+      cause === "weapon" &&
+      m.class === cls
+    ) {
+      pct += m.value;
+    } else if (m.stat === "damagePct" && cls === "physical") {
+      pct += m.value;
+    }
+  }
+  return Math.max(0, 1 + pct / 100);
+}
+
+/**
+ * Active rider bonuses that scale this hit, folded the same way the static
+ * element / class multipliers are: physical damagePct only on physical hits,
+ * element rows on their own type, class rows on weapon hits.
+ */
+function riderDamageMult(
+  riders: readonly StatModifier[],
+  type: DamageType,
+  cause: DamageCause,
+): number {
+  const cls = damageClass(type);
+  let pct = 0;
+  for (const m of riders) {
+    if (m.stat === "elementDamagePct" && m.element === type) pct += m.value;
+    else if (
+      m.stat === "classDamagePct" &&
+      cause === "weapon" &&
+      m.class === cls
+    ) {
+      pct += m.value;
+    } else if (m.stat === "damagePct" && cls === "physical") {
+      pct += m.value;
+    }
+  }
   return Math.max(0, 1 + pct / 100);
 }
 
@@ -552,7 +805,15 @@ export function gearSpellDamageMult(def?: {
 }): number {
   const s = runtime.stats;
   let mult = 1 + s.flat.spellPowerPct / 100;
-  if (def) mult *= 1 + (s.spellDamagePct[def.id] ?? 0) / 100;
+  if (def) {
+    let spellPct = s.spellDamagePct[def.id] ?? 0;
+    for (const m of activeRampModifiers()) {
+      if (m.stat === "spellDamagePct" && m.spell === def.id) {
+        spellPct += m.value;
+      }
+    }
+    mult *= 1 + spellPct / 100;
+  }
   if (def?.mechanicType === "blast") {
     mult *= 1 + s.flat.blastDamagePct / 100;
   }
@@ -588,9 +849,16 @@ export function gearBombKnockbackMult(): number {
 /** Cooldown multiplier for a spell (0.8 = 20% shorter); named + global, capped. */
 export function gearSpellCooldownMul(spellId: string): number {
   const s = runtime.stats;
+  let rampPct = 0;
+  for (const m of activeRampModifiers()) {
+    if (m.stat === "cooldownPct") rampPct += m.value;
+    else if (m.stat === "spellCooldownPct" && m.spell === spellId) {
+      rampPct += m.value;
+    }
+  }
   const pct = Math.min(
     runtime.cooldownCapPct,
-    (s.spellCooldownPct[spellId] ?? 0) + s.flat.cooldownPct,
+    (s.spellCooldownPct[spellId] ?? 0) + s.flat.cooldownPct + rampPct,
   );
   return Math.max(0, 1 - pct / 100);
 }

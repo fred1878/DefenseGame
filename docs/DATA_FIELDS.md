@@ -585,13 +585,31 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 | `pool` | Optional roll pool: `stat` (default) or `mechanic`. Pools carry the per-rarity weight multipliers and caps in `generation.pools`. |
 | `family` | Optional family id (pseudo-set). Pieces are counted across equipped items whenever stats are summed, so nothing is stored in the save. |
 | `trigger` | Optional event that fires the effect: `hit` (default, weapon hits) or `kill`. A `kill` trigger must carry a kill mechanic and a `hit` trigger must not (boot rejects the mismatch). |
-| `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat: classDamagePct, class }`, `{ stat, spells }`, `{ proc, … }` or `{ mechanic }`. |
-| `mechanic` | Mechanic-keyed affixes: a kind string (`thorns`, `killHeal`, `killRefund`) or a row `{ kind, … }` for `execute` (`belowPct`), `wallbond` (`rangeWu`), `flurry` (`weapon`, `maxStacks`, `durationMs`) and `momentum` (`maxStacks`, `durationMs`). The rolled value fills the magnitude: `flat`, `bonusPct`, `damagePct`, `perStackPct`, `healPct` or `ms`. |
+| `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat: classDamagePct, class }`, `{ stat, spells }`, `{ proc, … }`, `{ mechanic }` or `{ split, … }`. |
+| `mechanic` | Mechanic-keyed affixes: a kind string (`thorns`, `killHeal`, `killRefund`) or a row `{ kind, … }` for `execute` (`belowPct`), `wallbond` (`rangeWu`), `flurry` (`weapon`, `maxStacks`, `durationMs`) and `momentum` (`maxStacks`, `durationMs`). The rolled value fills the magnitude: `flat`, `bonusPct`, `damagePct`, `perStackPct`, `healPct` or `ms`. Each named field may itself be a band. |
 | `tiers` | Array of `{ minItemLevel, min, max }`; the highest unlocked tier rolls a value in [min, max], kept to 2 decimal places. |
+| `maxItemLevel` | Item level at which the affix stops rolling (exclusive: a 1–9 window writes 10); items that already carry the affix keep their saved tier. Required on every unique, where it ends that unique's drop band. |
+| `tierBands` | Optional array of `{ from, name }`: the tiers from `from` until the next band display that name in item names, so one affix climbs through several names. |
+| `from` | 1-based index into `tiers` where a `tierBands` name starts; the first band starts at 1 and bands ascend. Also the source class of a `split` row, which is always `physical`. |
 | `min` | Lowest rolled value of a tier (stat value, or the proc's power: dot dps, slowPct, stun ms). |
 | `max` | Highest rolled value of a tier (inclusive). |
 | `proc` | Effect kind for on-hit affixes: dot, slow or stun (the rolled value fills dps, slowPct or ms). |
 | `spells` | For spellDamagePct / spellCooldownPct effects: spell ids, one picked at roll time. |
+| `split` | Conversion (`convert`) or gain (`gain`) effect. Convert moves a slice of the hit's physical damage into `to` (total unchanged); gain copies that slice and adds it on top, so the physical hit keeps every point. The rolled tier value is the share in percent. |
+| `to` | Damage type a split lands as: an elemental (magic) type — fire, frost, lightning, water, shadow or arcane. |
+| `scope` | Gain rows only: `weapon` fires on weapon-caused hits and `any` (the default) on every physical hit. Convert rows take no scope. |
+| `splashPct` | Gain rows only, generation 3: share of the gain that also lands on the nearest other enemy. Authored together with `radiusWu`. |
+| `radiusWu` | Gain rows only: splash radius in WU. Authored together with `splashPct`. |
+| `rider` | Optional conditional bonus on a stat effect: the base stat is always on, and the rider pays its own `value` only while the condition holds. `{ condition, args, value }`; one rider per effect, generation 1 rows carry none. |
+| `condition` | Rider condition, a closed set: `whileBelowHpPct`, `whileAboveHpPct`, `vsBelowHpPct`, `vsAboveHpPct`, `whileStationaryMs`, `whileMoving`, `afterMissMs`, `afterHitTakenMs`, `afterDodgeMs`, `afterKillMs`, `noDamageTakenMs`, `outOfCombatMs`, `atRangeMin`, `nearbyEnemiesMin`, `vsArmourAbove`, `vsShielded` or `atFullResource`. |
+| `args` | Rider arguments required by its condition, and only those: `pct` (HP thresholds), `ms` (time windows), `wu` (range), `n` (nearby enemies) or `value` (target armour). Each may be a `{ min, max }` band. |
+| `ramp` | Optional build-up on a stat effect: the base stat is always on, and every qualifying event adds `perStack` up to `maxStacks`, decaying after `decayMs`. `{ source, perStack, maxStacks, decayMs }`; one ramp per effect, generation 1 rows carry none. |
+| `source` | Ramp event source, a closed set: `consecutiveHit`, `skillUsed` or `hitTaken`. |
+| `perStack` | Ramp only: stat value added by each stack; may be a band. |
+| `maxStacks` | Ramp only: most stacks the ramp can hold; may be a band. |
+| `decayMs` | Ramp only: milliseconds without a qualifying event before the whole stack set drops; may be a band. |
+
+Any numeric effect field above (`chancePct`, `ms`, `belowPct`, `rangeWu`, `maxStacks`, `durationMs`) may be a band `{ "min": n, "max": n }` instead of a number. Each item rolls one whole number from the band when it drops and keeps it, so two copies of the same affix can trigger at different rates; items saved before bands existed read the band midpoint. A rider's `value` and its `args`, and a ramp's `perStack`, `maxStacks` and `decayMs`, follow the same rule and roll in that order after the effect's own bands.
 
 Each unique (`name`, `price`, `modifiers` are also used here):
 
@@ -600,6 +618,7 @@ Each unique (`name`, `price`, `modifiers` are also used here):
 | `rarity` | Rarity of the unique: magic, rare, epic or legendary (common is rejected at load). |
 | `baseId` | Base item this unique is built on (sets its type and weapon profile). |
 | `itemLevel` | Lowest roll level the unique appears at; the item keeps the rolled level (never below this). |
+| `maxItemLevel` | Item level at which the unique stops rolling (exclusive, six-wide band by default in the authored data); required, and must be above `itemLevel`. |
 | `procs` | Array of on-hit procs (see Modifiers below); empty array for none. |
 | `setId` | Optional authored set id. The unique counts as one piece of that set while equipped; the set's `members` must list it. |
 | `note` | Short flavour line shown in the item detail. |

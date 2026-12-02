@@ -62,6 +62,7 @@ const northPlate: UniqueDef = {
   rarity: "rare",
   baseId: "cap",
   itemLevel: 1,
+  maxItemLevel: 6,
   price: 10,
   modifiers: [],
   procs: [],

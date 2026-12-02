@@ -3,9 +3,17 @@ import type { DamageClass } from "../combat/rules/damageTypes";
 import type { PlayerTuning } from "../config/player";
 import {
   FLAT_STAT_IDS,
+  RIDER_ARG_KEYS,
   type ActiveAbilityDef,
+  type AffixDamageSplit,
   type AffixDef,
   type AffixMechanic,
+  type AffixParam,
+  type AffixRamp,
+  type AffixRampState,
+  type AffixRider,
+  type AffixRiderState,
+  type AffixSplitEffect,
   type FlatStatId,
   type GearCatalog,
   type GearMechanic,
@@ -25,7 +33,7 @@ import {
 import { affixRollColor, isPerfectAffixRoll } from "./affixQuality";
 import { mergeMechanics, withMechanicSource } from "./gearMechanics";
 import { setTotals } from "./setBonuses";
-import { affixTierFor } from "./itemGen";
+import { affixTierFor, affixTierName } from "./itemGen";
 
 export type ResolvedItem = {
   item: ItemInstance;
@@ -51,6 +59,12 @@ export type ResolvedItem = {
   procs: OnHitProc[];
   /** Gear mechanics this item grants (uniques only). */
   mechanics: GearMechanic[];
+  /** Conversion / gain rows this item grants, with their rolled share. */
+  splits: AffixDamageSplit[];
+  /** Conditional stat riders this item grants, base stat excluded. */
+  riders: AffixRiderState[];
+  /** Stat ramps this item grants; stacks are runtime-only. */
+  ramps: AffixRampState[];
   /** Active ability this item grants, or null. */
   active: ActiveAbilityDef | null;
   /** Rolled affixes in the perfect top 5% (two or more = glow). */
@@ -67,6 +81,12 @@ export type GearStats = {
   procs: OnHitProc[];
   /** Equipped mechanics, merged (see `mergeMechanics`). */
   mechanics: GearMechanic[];
+  /** Conversion / gain rows, one per equipped affix that authors one. */
+  splits: AffixDamageSplit[];
+  /** Conditional stat riders, kept out of the static totals on purpose. */
+  riders: AffixRiderState[];
+  /** Stat ramps, kept out of the static totals until their stacks build. */
+  ramps: AffixRampState[];
   /** Every distinct active ability the gear grants (deduplicated by id). */
   actives: ActiveAbilityDef[];
   melee: MeleeWeaponProfile | null;
@@ -108,6 +128,22 @@ function drawnValue(rolled: RolledAffix): number {
   return rolled.roll?.raw ?? rolled.value;
 }
 
+/**
+ * A resolved effect param: the number rolled onto the item, or the band's
+ * midpoint when the item predates band params (old saves and crafted
+ * fixtures). Plain numbers pass through untouched.
+ */
+function resolvedParam(
+  param: AffixParam,
+  rolled: RolledAffix | undefined,
+  key: string,
+): number {
+  if (typeof param === "number") return param;
+  const stored = rolled?.params?.[key];
+  if (stored !== undefined) return stored;
+  return Math.round((param.min + param.max) / 2);
+}
+
 /** Band colour of one rolled affix value. */
 export function affixValueColor(
   catalog: GearCatalog,
@@ -132,29 +168,58 @@ function perfectAffixCount(catalog: GearCatalog, item: ItemInstance): number {
   return count;
 }
 
+/** A conversion / gain row with its rolled share and scope. */
+function splitContribution(
+  e: AffixSplitEffect,
+  value: number,
+): AffixDamageSplit {
+  const pct = Math.max(0, Math.min(100, value));
+  if (e.split === "convert") return { kind: "convert", to: e.to, pct };
+  return {
+    kind: "gain",
+    to: e.to,
+    pct,
+    scope: e.scope,
+    ...(e.splashPct === undefined ? {} : { splashPct: e.splashPct }),
+    ...(e.radiusWu === undefined ? {} : { radiusWu: e.radiusWu }),
+  };
+}
+
 /** One rolled affix mechanic, with the rolled value filling its magnitude. */
-function affixMechanic(m: AffixMechanic, value: number): GearMechanic {
+function affixMechanic(
+  m: AffixMechanic,
+  value: number,
+  rolled: RolledAffix,
+): GearMechanic {
   switch (m.kind) {
     case "thorns":
       return { kind: "thorns", flat: value };
     case "execute":
-      return { kind: "execute", belowPct: m.belowPct, bonusPct: value };
+      return {
+        kind: "execute",
+        belowPct: resolvedParam(m.belowPct, rolled, "belowPct"),
+        bonusPct: value,
+      };
     case "wallbond":
-      return { kind: "wallbond", rangeWu: m.rangeWu, damagePct: value };
+      return {
+        kind: "wallbond",
+        rangeWu: resolvedParam(m.rangeWu, rolled, "rangeWu"),
+        damagePct: value,
+      };
     case "flurry":
       return {
         kind: "flurry",
         weapon: m.weapon,
         perStackPct: value,
-        maxStacks: m.maxStacks,
-        durationMs: m.durationMs,
+        maxStacks: resolvedParam(m.maxStacks, rolled, "maxStacks"),
+        durationMs: resolvedParam(m.durationMs, rolled, "durationMs"),
       };
     case "momentum":
       return {
         kind: "momentum",
         perStackPct: value,
-        maxStacks: m.maxStacks,
-        durationMs: m.durationMs,
+        maxStacks: resolvedParam(m.maxStacks, rolled, "maxStacks"),
+        durationMs: resolvedParam(m.durationMs, rolled, "durationMs"),
       };
     case "killHeal":
       return { kind: "killHeal", healPct: value };
@@ -169,15 +234,24 @@ function affixMechanic(m: AffixMechanic, value: number): GearMechanic {
   }
 }
 
-/** What one rolled affix adds (a stat modifier, an on-hit proc or a mechanic). */
+/** What one rolled affix adds (a stat modifier, an on-hit proc, a mechanic or a split). */
 export function affixContribution(
   def: AffixDef,
   rolled: RolledAffix,
-): { modifier?: StatModifier; proc?: OnHitProc; mechanic?: GearMechanic } {
+  rampKey = "",
+): {
+  modifier?: StatModifier;
+  rider?: AffixRiderState;
+  ramp?: AffixRampState;
+  proc?: OnHitProc;
+  mechanic?: GearMechanic;
+  split?: AffixDamageSplit;
+} {
   const e = def.effect;
   const value = rolled.value;
+  if ("split" in e) return { split: splitContribution(e, value) };
   if ("mechanic" in e) {
-    return { mechanic: affixMechanic(e.mechanic, value) };
+    return { mechanic: affixMechanic(e.mechanic, value, rolled) };
   }
   if ("proc" in e) {
     if (e.proc === "dot") {
@@ -185,9 +259,9 @@ export function affixContribution(
         proc: {
           kind: "dot",
           damageType: e.damageType,
-          chancePct: e.chancePct,
+          chancePct: resolvedParam(e.chancePct, rolled, "chancePct"),
           dps: value,
-          ms: e.ms,
+          ms: resolvedParam(e.ms, rolled, "ms"),
         },
       };
     }
@@ -195,25 +269,91 @@ export function affixContribution(
       return {
         proc: {
           kind: "slow",
-          chancePct: e.chancePct,
+          chancePct: resolvedParam(e.chancePct, rolled, "chancePct"),
           slowPct: value,
-          ms: e.ms,
+          ms: resolvedParam(e.ms, rolled, "ms"),
         },
       };
     }
-    return { proc: { kind: "stun", chancePct: e.chancePct, ms: value } };
+    return {
+      proc: {
+        kind: "stun",
+        chancePct: resolvedParam(e.chancePct, rolled, "chancePct"),
+        ms: value,
+      },
+    };
   }
+  let modifier: StatModifier;
   if (e.stat === "elementDamagePct") {
-    return { modifier: { stat: e.stat, element: e.element, value } };
-  }
-  if (e.stat === "classDamagePct") {
-    return { modifier: { stat: e.stat, class: e.class, value } };
-  }
-  if (e.stat === "spellDamagePct" || e.stat === "spellCooldownPct") {
+    modifier = { stat: e.stat, element: e.element, value };
+  } else if (e.stat === "classDamagePct") {
+    modifier = { stat: e.stat, class: e.class, value };
+  } else if (e.stat === "spellDamagePct" || e.stat === "spellCooldownPct") {
     const spell = rolled.spell ?? e.spells[0]!;
-    return { modifier: { stat: e.stat, spell, value } };
+    modifier = { stat: e.stat, spell, value };
+  } else {
+    modifier = { stat: e.stat, value };
   }
-  return { modifier: { stat: e.stat, value } };
+  return {
+    modifier,
+    ...(e.rider ? { rider: riderContribution(e.rider, rolled, modifier) } : {}),
+    ...(e.ramp
+      ? { ramp: rampContribution(e.ramp, rolled, modifier, rampKey) }
+      : {}),
+  };
+}
+
+/** The same stat at another value (base stat, rider or ramp). */
+function withValue(base: StatModifier, value: number): StatModifier {
+  if (base.stat === "elementDamagePct") {
+    return { stat: base.stat, element: base.element, value };
+  }
+  if (base.stat === "classDamagePct") {
+    return { stat: base.stat, class: base.class, value };
+  }
+  if (base.stat === "spellDamagePct" || base.stat === "spellCooldownPct") {
+    return { stat: base.stat, spell: base.spell, value };
+  }
+  return { stat: base.stat, value };
+}
+
+/** A resolved ramp: rolled bands plus its per-stack stat modifier. */
+function rampContribution(
+  ramp: AffixRamp,
+  rolled: RolledAffix,
+  base: StatModifier,
+  key: string,
+): AffixRampState {
+  const perStack = resolvedParam(ramp.perStack, rolled, "ramp.perStack");
+  return {
+    key,
+    source: ramp.source,
+    perStack,
+    maxStacks: resolvedParam(ramp.maxStacks, rolled, "ramp.maxStacks"),
+    decayMs: resolvedParam(ramp.decayMs, rolled, "ramp.decayMs"),
+    modifier: withValue(base, perStack),
+  };
+}
+
+/** A resolved rider: rolled args, plus the same stat at the rider's band. */
+function riderContribution(
+  rider: AffixRider,
+  rolled: RolledAffix,
+  base: StatModifier,
+): AffixRiderState {
+  const args: AffixRiderState["args"] = {};
+  for (const key of RIDER_ARG_KEYS) {
+    const p = rider.args?.[key];
+    if (p !== undefined) {
+      args[key] = resolvedParam(p, rolled, `rider.args.${key}`);
+    }
+  }
+  const value = resolvedParam(rider.value, rolled, "rider.value");
+  return {
+    condition: rider.condition,
+    args,
+    modifier: withValue(base, value),
+  };
 }
 
 export function itemPrice(
@@ -279,12 +419,18 @@ function resolveItemUncached(
   const modifiers = [...baseModifiers];
   const procs = [...(unique?.procs ?? [])];
   const mechanics = [...(unique?.mechanics ?? []), ...trait.mechanics];
+  const splits: AffixDamageSplit[] = [];
+  const riders: AffixRiderState[] = [];
+  const ramps: AffixRampState[] = [];
   const { prefix, suffix } = applyAffixes(
     catalog,
     item,
     modifiers,
     procs,
     mechanics,
+    splits,
+    riders,
+    ramps,
   );
   const name =
     unique?.name ??
@@ -306,6 +452,9 @@ function resolveItemUncached(
     ...(implicit ? { implicit } : {}),
     procs,
     mechanics,
+    splits,
+    riders,
+    ramps,
     active: unique?.active ?? null,
     perfectAffixRolls,
     price: itemPrice(catalog, base, rarity, item.itemLevel, unique),
@@ -319,18 +468,27 @@ function applyAffixes(
   modifiers: StatModifier[],
   procs: OnHitProc[],
   mechanics: GearMechanic[],
+  splits: AffixDamageSplit[],
+  riders: AffixRiderState[],
+  ramps: AffixRampState[],
 ): { prefix: string | undefined; suffix: string | undefined } {
   let prefix: string | undefined;
   let suffix: string | undefined;
   for (const rolled of item.affixes) {
     const def = catalog.affixes[rolled.id];
     if (!def) continue;
-    const c = affixContribution(def, rolled);
+    const c = affixContribution(def, rolled, `${item.uid}:${rolled.id}`);
     if (c.modifier) modifiers.push(c.modifier);
     if (c.proc) procs.push(c.proc);
     if (c.mechanic) mechanics.push(c.mechanic);
-    if (def.position === "prefix") prefix ??= def.label;
-    else suffix ??= def.label;
+    if (c.split) splits.push(c.split);
+    if (c.rider) riders.push(c.rider);
+    if (c.ramp) ramps.push(c.ramp);
+    // The rolled tier's band name is what the item is called (`Solid Blade`);
+    // the affix's own label stays the identity when no band or roll is saved.
+    const name = affixTierName(def, rolled.roll?.tier) ?? def.label;
+    if (def.position === "prefix") prefix ??= name;
+    else suffix ??= name;
   }
   return { prefix, suffix };
 }
@@ -382,6 +540,9 @@ export function emptyGearStats(): GearStats {
     spellCooldownPct: {},
     procs: [],
     mechanics: [],
+    splits: [],
+    riders: [],
+    ramps: [],
     actives: [],
     melee: null,
     ranged: null,
@@ -421,6 +582,9 @@ export function sumItemStats(
     for (const m of r.mechanics) {
       rawMechanics.push(withMechanicSource(m, String(r.item.uid)));
     }
+    stats.splits.push(...r.splits);
+    stats.riders.push(...r.riders);
+    stats.ramps.push(...r.ramps);
     const active = r.active;
     if (active && !stats.actives.some((a) => a.id === active.id)) {
       stats.actives.push(active);

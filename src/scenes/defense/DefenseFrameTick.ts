@@ -7,6 +7,7 @@ import {
 } from "../../combat/rules/shadowform";
 import { wallCombatPoint } from "../../ai/brainShared";
 import {
+  gearNotePlayerMotion,
   gearSetTalentArmourBonus,
   gearSetTalentAttackSpeedPct,
   gearSetWallProximity,
@@ -112,6 +113,9 @@ export function tickDefensePlayer(
     return { px, py };
   }
   const dir = run.stick.getDirection();
+  // Defensive riders read the stick, not the body: a channel or a locked aim
+  // can zero velocity while the wearer is still trying to move.
+  gearNotePlayerMotion(h.scene.time.now, Math.hypot(dir.x, dir.y) > 0.01);
   // Flurry / momentum stacks decay with time inside the gear runtime, which
   // re-applies the player's attack speed when the total changes.
   gearTick(h.scene.time.now);

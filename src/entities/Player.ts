@@ -10,7 +10,7 @@ import { worldDisplayPx, worldUnit } from "../config/worldScale";
 import { arcHitboxHitsTarget } from "../combat/rules/Hitbox";
 import type { Damageable } from "../combat/rules/DamageSystem";
 import { applyDamage, playerWeaponHit } from "../combat/rules/DamageSystem";
-import { gearWeaponDamageType } from "../gear/gearRuntime";
+import { gearNoteWeaponMiss, gearWeaponDamageType } from "../gear/gearRuntime";
 import { reapplySpriteHitFlashIfActive } from "../combat/fx/HitFlash";
 import { applyEnemyKnockbackFrom } from "../combat/rules/enemyKnockback";
 import type { EnemyInstance } from "./Enemy";
@@ -202,6 +202,11 @@ export class Player {
       this.phaseElapsed = 0;
       if (isRanged) this.rangedShotPending = true;
     } else if (this.attackPhase === "active" && this.phaseElapsed >= active) {
+      // A melee swing that never touched an enemy breaks the consecutive-hit
+      // chain. Ranged shots report their own miss when the projectile expires.
+      if (this.strikeMode() === "melee" && this.hitEnemyIds.size === 0) {
+        gearNoteWeaponMiss(this.sprite.scene.time.now);
+      }
       this.attackPhase = "recovery";
       this.phaseElapsed = 0;
     } else if (

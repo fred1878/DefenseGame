@@ -16,13 +16,18 @@ import {
   nightDropLines,
   procCardParts,
   procLabel,
+  rampLabel,
   spellLabel,
+  splitCardParts,
+  splitDetailLabel,
   weaponLine,
 } from "./gearText";
 import { effectivePlayerTuning, gearStatsFor, resolveItem } from "./itemStats";
 import type {
   ActiveAbilityDef,
   AffixCondition,
+  AffixDamageSplit,
+  AffixRampState,
   GearMechanic,
   ItemInstance,
   SaveGear,
@@ -50,6 +55,44 @@ describe("gearText labels", () => {
     );
     expect(mechanicLabel({ kind: "aegis", cooldownMs: 8000, charges: 3 })).toBe(
       "First 3 hits taken ignored · one back every 8s",
+    );
+  });
+
+  it("writes ramp tooltips as complete sentences", () => {
+    const ramp = (overrides: Partial<AffixRampState> = {}): AffixRampState => ({
+      key: "1:ramp",
+      source: "hitTaken",
+      perStack: 5,
+      maxStacks: 4,
+      decayMs: 4250,
+      modifier: { stat: "damagePct", value: 5 },
+      ...overrides,
+    });
+
+    expect(rampLabel(ramp())).toBe(
+      "+5% Weapon damage per hit taken (up to 4 stacks; all expire after 4.25s without taking a hit)",
+    );
+    expect(
+      rampLabel(
+        ramp({
+          source: "consecutiveHit",
+          decayMs: 1800,
+          modifier: { stat: "attackSpeedPct", value: 3 },
+        }),
+      ),
+    ).toBe(
+      "+3% Attack speed per consecutive hit (up to 4 stacks; all expire after 1.8s without a hit)",
+    );
+    expect(
+      rampLabel(
+        ramp({
+          source: "skillUsed",
+          decayMs: 6500,
+          modifier: { stat: "spellCooldownPct", spell: "meteor", value: 5 },
+        }),
+      ),
+    ).toBe(
+      "−5% Meteor cooldown per skill cast (up to 4 stacks; all expire after 6.5s without a cast)",
     );
   });
 
@@ -453,6 +496,39 @@ describe("nightDropLines", () => {
       "…and 1 more",
       "Bag full — extra loot sold for 7g",
     ]);
+  });
+});
+
+describe("split labels", () => {
+  it("words a gain with its weapon scope and splash, and a conversion plainly", () => {
+    const gain: AffixDamageSplit = {
+      kind: "gain",
+      to: "fire",
+      pct: 20,
+      scope: "weapon",
+      splashPct: 50,
+      radiusWu: 150,
+    };
+    expect(splitCardParts(gain)).toEqual({
+      before: "Gain ",
+      value: "20%",
+      after: " Fire",
+    });
+    expect(splitDetailLabel(gain)).toBe(
+      "20% of physical damage added as fire on weapon hits · splash 50% within 150 wu",
+    );
+    const convert: AffixDamageSplit = { kind: "convert", to: "water", pct: 30 };
+    expect(splitCardParts(convert)).toEqual({
+      before: "Convert ",
+      value: "30%",
+      after: " Water",
+    });
+    expect(splitDetailLabel(convert)).toBe(
+      "30% of physical damage becomes water",
+    );
+    expect(
+      splitDetailLabel({ kind: "gain", to: "fire", pct: 20, scope: "any" }),
+    ).toBe("20% of physical damage added as fire");
   });
 });
 

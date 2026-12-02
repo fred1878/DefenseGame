@@ -17,9 +17,18 @@ import {
   mechanicCardLabel,
   mechanicLabel,
   modifierLabel,
+  modifierStatLabel,
+  modifierValue,
   procCardParts,
   procLabel,
   procLabelParts,
+  rampLabel,
+  riderConditionLabel,
+  riderLabel,
+  splitCardParts,
+  splitDetailLabel,
+  splitDetailParts,
+  splitStatLabel,
   traitEffectSummary,
 } from "../../gear/gearText";
 import {
@@ -37,9 +46,11 @@ import {
   equippedItems,
   gearStatsFor,
   resolveItem,
+  type GearStats,
   type ResolvedItem,
 } from "../../gear/itemStats";
 import type {
+  AffixDamageSplit,
   EquipSlot,
   GearCatalog,
   ItemTraitDef,
@@ -98,14 +109,21 @@ function rolledModifierRun(text: string, color: string | undefined): StatEntry {
   ];
 }
 
-/** Rolled proc runs: only the rolled number takes the roll colour. */
-function procRun(p: OnHitProc, color: string | undefined): StatEntry {
-  const s = procCardParts(p);
+/** Card runs around a rolled number: only the number takes the roll colour. */
+function partsRun(
+  parts: { before: string; value: string; after: string },
+  color: string | undefined,
+): StatEntry {
   return [
-    ...(s.before ? [{ text: s.before }] : []),
-    { text: s.value, bold: !!color, ...(color ? { color } : {}) },
-    ...(s.after ? [{ text: s.after }] : []),
+    ...(parts.before ? [{ text: parts.before }] : []),
+    { text: parts.value, bold: !!color, ...(color ? { color } : {}) },
+    ...(parts.after ? [{ text: parts.after }] : []),
   ];
+}
+
+/** Rolled proc runs, using the compact card wording. */
+function procRun(p: OnHitProc, color: string | undefined): StatEntry {
+  return partsRun(procCardParts(p), color);
 }
 
 /**
@@ -140,7 +158,10 @@ export function itemKeyStatParts(
     if (c.modifier) {
       entries.push(rolledModifierRun(modifierLabel(c.modifier), color));
     }
+    if (c.rider) entries.push(rolledModifierRun(riderLabel(c.rider), color));
+    if (c.ramp) entries.push(rolledModifierRun(rampLabel(c.ramp), color));
     if (c.proc) entries.push(procRun(c.proc, color));
+    if (c.split) entries.push(partsRun(splitCardParts(c.split), color));
     if (c.mechanic) {
       entries.push(rolledModifierRun(mechanicCardLabel(c.mechanic), color));
     }
@@ -299,6 +320,50 @@ export function itemEffectLines(r: ResolvedItem): DetailLine[] {
   return lines;
 }
 
+/** A conversion / gain row, with its rolled share taking the band colour. */
+function splitLine(
+  split: AffixDamageSplit,
+  tag: string,
+  valueColor: string | undefined,
+): DetailLine {
+  const parts = splitDetailParts(split);
+  return {
+    icon: FLAVOR_ICON[split.to] ?? "star",
+    text: splitDetailLabel(split),
+    iconColor: FLAVOR_TINT[split.to] ?? DG_THEME.textPrimary,
+    tag,
+    ...(valueColor
+      ? {
+          valueColor,
+          segments: [
+            { text: parts.value, value: true },
+            { text: ` ${parts.rest}` },
+          ],
+        }
+      : {}),
+  };
+}
+
+/** A proc row, with its rolled number split out for the band colour. */
+function procDetailLine(
+  p: OnHitProc,
+  tag: string,
+  valueColor: string | undefined,
+): DetailLine {
+  const line = procLine(p, tag);
+  if (!valueColor) return line;
+  const parts = procLabelParts(p);
+  return {
+    ...line,
+    valueColor,
+    segments: [
+      ...(parts.before ? [{ text: parts.before }] : []),
+      { text: parts.value, value: true },
+      ...(parts.after ? [{ text: parts.after }] : []),
+    ],
+  };
+}
+
 /** Stat and proc lines from an item's affixes, with their roll-quality colours. */
 export function itemRolledLines(
   catalog: GearCatalog,
@@ -313,6 +378,23 @@ export function itemRolledLines(
     if (c.modifier) {
       lines.push(rolledLine(modifierLine(c.modifier, def.label), valueColor));
     }
+    if (c.rider) {
+      lines.push({
+        icon: "star",
+        text: riderLabel(c.rider),
+        iconColor: DG_THEME.accentGold,
+        tag: def.label,
+      });
+    }
+    if (c.ramp) {
+      lines.push({
+        icon: "star",
+        text: rampLabel(c.ramp),
+        iconColor: DG_THEME.accentGold,
+        tag: def.label,
+      });
+    }
+    if (c.split) lines.push(splitLine(c.split, def.label, valueColor));
     if (c.mechanic) {
       lines.push({
         icon: "star",
@@ -321,16 +403,7 @@ export function itemRolledLines(
         tag: def.label,
       });
     }
-    if (c.proc) {
-      const parts = procLabelParts(c.proc);
-      const segments: DetailSegment[] = [
-        ...(parts.before ? [{ text: parts.before }] : []),
-        { text: parts.value, value: true },
-        ...(parts.after ? [{ text: parts.after }] : []),
-      ];
-      const line = procLine(c.proc, def.label);
-      lines.push(valueColor ? { ...line, segments, valueColor } : line);
-    }
+    if (c.proc) lines.push(procDetailLine(c.proc, def.label, valueColor));
   }
   return lines;
 }
@@ -590,6 +663,52 @@ export type StatRow = { label: string; value: string };
 const signedPct = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(round2(v))}%`;
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
+/**
+ * Sheet rows for converted / gained shares, summed per element and kind so two
+ * gain affixes of the same element add up instead of printing twice.
+ */
+function splitStatRows(splits: readonly AffixDamageSplit[]): StatRow[] {
+  const totals = new Map<string, number>();
+  for (const split of splits) {
+    const key = `${split.kind}:${split.to}`;
+    totals.set(key, (totals.get(key) ?? 0) + split.pct);
+  }
+  const rows: StatRow[] = [];
+  for (const [key, pct] of totals) {
+    const [kind = "gain", element = ""] = key.split(":") as [
+      AffixDamageSplit["kind"],
+      string,
+    ];
+    rows.push({
+      label: splitStatLabel(kind, element),
+      value: `${round2(pct)}% of physical`,
+    });
+  }
+  return rows;
+}
+
+/**
+ * Conditional riders as their own sheet rows, keeping the static stat honest:
+ * `Armour (while below 50% HP)  +12%` sits next to the always-on total.
+ */
+function riderStatRows(riders: GearStats["riders"]): StatRow[] {
+  return riders.map((rider) => ({
+    label: `${modifierStatLabel(rider.modifier)} (${riderConditionLabel(
+      rider.condition,
+      rider.args,
+    )})`,
+    value: modifierValue(rider.modifier),
+  }));
+}
+
+/** Ramp definitions as their own sheet rows, one per stack. */
+function rampStatRows(ramps: GearStats["ramps"]): StatRow[] {
+  return ramps.map((ramp) => ({
+    label: `${modifierStatLabel(ramp.modifier)} per stack (max ${ramp.maxStacks})`,
+    value: modifierValue(ramp.modifier),
+  }));
+}
+
 /** Total stats with the equipped gear plus any talent bonus (Inventory hero panel). */
 export function totalStatRows(
   catalog: GearCatalog,
@@ -613,6 +732,9 @@ export function totalStatRows(
     if (v)
       extra.push({ label: `${capitalize(el)} damage`, value: signedPct(v) });
   }
+  extra.push(...splitStatRows(s.splits));
+  extra.push(...riderStatRows(s.riders));
+  extra.push(...rampStatRows(s.ramps));
   if (f.moveSpeedPct) {
     extra.push({ label: "Move speed", value: signedPct(f.moveSpeedPct) });
   }

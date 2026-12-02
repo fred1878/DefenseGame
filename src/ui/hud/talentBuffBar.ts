@@ -8,11 +8,11 @@ import {
 } from "./talentBuffTooltip";
 
 /**
- * Talent buffs over the play area's top-left corner: one icon per live buff,
- * clipped to a rounded square instead of sitting on a plate, the current stacks
- * in the corner of the tile and the whole seconds left underneath as a bare
- * number. The state lives in `talents/talentCombat.ts`; this module only draws
- * what it is handed, so the geometry and the text format are unit-testable.
+ * Talent buffs over the play area's top-left corner: one icon per live buff on
+ * a black rounded tile, the current stacks in the corner and the whole seconds
+ * left underneath as a bare number. The state lives in
+ * `talents/talentCombat.ts`; this module only draws what it is handed, so the
+ * geometry and the text format are unit-testable.
  */
 export type TalentBuffIcon =
   /** White silhouette from the talent strip (`talent-icons-48.png`), tinted. */
@@ -63,6 +63,8 @@ const DURATION_FONT_PX = 16;
 const STACK_COLOR = "#f2c96b";
 const DURATION_COLOR = "#faf3e4";
 const DURATION_STROKE = "#1c1714";
+/** Near-black rounded backing baked behind every buff icon. */
+const BUFF_TILE_FILL = "#0c0a09";
 
 export function talentBuffBarLayout(
   bounds: TalentBuffBarBounds,
@@ -126,7 +128,7 @@ function roundedIconTexture(
   scene: Phaser.Scene,
   key: string,
   frame?: string,
-): { key: string; frame?: string } {
+): { key: string; frame?: string | undefined } {
   const cell = frame
     ? scene.textures.get(key)?.get?.(frame)
     : scene.textures.get(key)?.get?.();
@@ -158,6 +160,8 @@ function roundedIconTexture(
     ctx.quadraticCurveTo(0, 0, r, 0);
     ctx.closePath();
     ctx.clip();
+    ctx.fillStyle = BUFF_TILE_FILL;
+    ctx.fill();
     ctx.drawImage(
       image,
       cell.cutX ?? 0,

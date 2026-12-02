@@ -1,5 +1,7 @@
 import { playerTuning } from "../config/player";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { configureRamps, noteRampEvent, rampStacks } from "../gear/affixRamps";
+import type { AffixRampState } from "../gear/gearTypes";
 import type { EnemyInstance } from "./Enemy";
 import { Player } from "./Player";
 
@@ -17,7 +19,10 @@ function mockPlayer(hpMax = 100): Player {
     setCollideWorldBounds: vi.fn(),
     texture: { key: "player_s" },
     setTexture: vi.fn(),
-    scene: { registry: new Map([["worldPixelScale", 1]]) },
+    scene: {
+      registry: new Map([["worldPixelScale", 1]]),
+      time: { now: 1000 },
+    },
   };
   const scene = {
     physics: { add: { sprite: vi.fn(() => sprite) } },
@@ -166,6 +171,45 @@ describe("Player attack mode and phases", () => {
     player.updateAttack(playerTuning().meleeRecoveryMs);
     expect(player.attackPhaseNow).toBe("idle");
     expect(player.meleeHitboxFacingRad()).toBe(player.getFacingAngle());
+  });
+});
+
+describe("Player weapon misses", () => {
+  const ramp: AffixRampState = {
+    key: "1:of_haste",
+    source: "consecutiveHit",
+    perStack: 2,
+    maxStacks: 4,
+    decayMs: 1500,
+    modifier: { stat: "attackSpeedPct", value: 2 },
+  };
+
+  afterEach(() => configureRamps([]));
+
+  it("clears consecutive-hit stacks when a melee swing hits nothing", () => {
+    configureRamps([ramp]);
+    noteRampEvent("consecutiveHit", 1000);
+    expect(rampStacks()).toHaveLength(1);
+
+    const player = mockPlayer();
+    player.tryStartAttack("melee");
+    player.updateAttack(playerTuning().meleeWindupMs);
+    player.updateAttack(playerTuning().meleeActiveMs);
+
+    expect(rampStacks()).toEqual([]);
+  });
+
+  it("keeps stacks when the swing connects", () => {
+    configureRamps([ramp]);
+    noteRampEvent("consecutiveHit", 1000);
+    const player = mockPlayer();
+    player.faceToward(100, 0);
+    player.tryStartAttack("melee");
+    player.updateAttack(playerTuning().meleeWindupMs);
+    player.damageEnemiesInArc([mockEnemyAt(40, 0)], 10, 0);
+    player.updateAttack(playerTuning().meleeActiveMs);
+
+    expect(rampStacks()).toHaveLength(1);
   });
 });
 

@@ -75,7 +75,7 @@ describe("talentBuffBar", () => {
     expect(buffDurationText(entry("c", { remainingMs: 0 }))).toBe("");
   });
 
-  it("draws 33 px tiles at the top-left with no plate and no backing", () => {
+  it("draws 33 px tiles at the top-left without a separate plate object", () => {
     const scene = fakeScene({ textures: ["talent_icons_48"] });
     const bar = createTalentBuffBar(asScene(scene), () => ({
       left: 20,
@@ -84,7 +84,8 @@ describe("talentBuffBar", () => {
     expect(bar.layout).toMatchObject({ left: 20, top: 100, tile: 33 });
     bar.update([entry("holdTheLine"), entry("grit", { remainingMs: 6000 })]);
 
-    // No chip behind the art: nothing is filled, and the tooltip waits unopened.
+    // The black rounded backing is baked into the icon texture, not a chip
+    // object behind the art.
     expect(
       (scene.made("graphics") as FakeGameObject[]).flatMap((g) =>
         g.callsTo("fillRoundedRect"),
@@ -279,7 +280,7 @@ describe("talentBuffBar", () => {
     expect(shown()).toBe(false);
   });
 
-  it("bakes a rounded copy of the art, so no mask filter is needed", () => {
+  it("bakes a rounded black tile behind the art, so no mask filter is needed", () => {
     const scene = fakeScene({ textures: ["talent_icons_48"] });
     const frame = { width: 48, cutX: 48, cutY: 0, source: { image: {} } };
     const baked = new Set<string>();
@@ -304,6 +305,8 @@ describe("talentBuffBar", () => {
       quadraticCurveTo: vi.fn(),
       closePath: vi.fn(),
       clip: vi.fn(),
+      fill: vi.fn(),
+      fillStyle: "",
       drawImage: vi.fn(),
     };
     const canvas = { width: 0, height: 0, getContext: () => ctx };
@@ -325,6 +328,8 @@ describe("talentBuffBar", () => {
       canvas,
     );
     expect(canvas.width).toBe(48);
+    expect(ctx.fill).toHaveBeenCalledOnce();
+    expect(ctx.fillStyle).toBe("#0c0a09");
     expect(ctx.drawImage).toHaveBeenCalledWith({}, 48, 0, 48, 48, 0, 0, 48, 48);
     const image = (scene.made("image") as FakeGameObject[])[0]!;
     expect(image.args[2]).toBe("buff_round_talent_icons_48:templar-shield");

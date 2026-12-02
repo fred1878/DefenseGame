@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import type { PlayerTuning } from "../config/player";
 import { gearFixture } from "../test/gearFixture";
 import { AFFIX_ROLL_COLORS } from "./affixQuality";
-import type { GearCatalog, ItemInstance, SaveGear } from "./gearTypes";
+import type {
+  AffixDef,
+  GearCatalog,
+  ItemInstance,
+  SaveGear,
+} from "./gearTypes";
 import {
   affixValueColor,
   armourReduction,
@@ -103,6 +108,39 @@ describe("resolveItem", () => {
       }),
     )!;
     expect(boosted.perfectAffixRolls).toBe(0);
+  });
+
+  it("names an item from the band of the tier it rolled", () => {
+    const banded: GearCatalog = {
+      ...catalog,
+      affixes: {
+        ...catalog.affixes,
+        tough: {
+          ...catalog.affixes.tough!,
+          tierBands: [
+            { from: 1, name: "Snug" },
+            { from: 2, name: "Ironclad" },
+          ],
+        },
+      },
+    };
+    const rolled = item({
+      uid: 12,
+      baseId: "cap",
+      rarity: "magic",
+      affixes: [
+        { id: "tough", value: 5, roll: { raw: 5, min: 5, max: 5, tier: 4 } },
+      ],
+    });
+    expect(resolveItem(banded, rolled)!.name).toBe("Ironclad Cap");
+    // A save from before the roll record keeps the affix's own label.
+    const legacy = item({
+      uid: 13,
+      baseId: "cap",
+      rarity: "magic",
+      affixes: [{ id: "tough", value: 1 }],
+    });
+    expect(resolveItem(banded, legacy)!.name).toBe("Tough Cap");
   });
 
   it("names magic items from their first prefix and suffix", () => {
@@ -523,5 +561,47 @@ describe("effectivePlayerTuning", () => {
     expect(t.maxHp).toBe(1);
     expect(t.meleeFxStartMs).toBeCloseTo(0);
     expect(t.meleeFxDurationMs).toBeUndefined();
+  });
+
+  it("reads rolled band params and falls back to the band midpoint", () => {
+    const banded: AffixDef = {
+      ...catalog.affixes.of_burning!,
+      id: "banded",
+      effect: {
+        proc: "dot",
+        damageType: "fire",
+        chancePct: { min: 18, max: 22 },
+        ms: { min: 2000, max: 3000 },
+      },
+    };
+    const withBand: GearCatalog = {
+      ...catalog,
+      affixes: { ...catalog.affixes, banded },
+    };
+    const rolled = resolveItem(
+      withBand,
+      item({
+        uid: 1,
+        baseId: "blade",
+        affixes: [
+          { id: "banded", value: 4, params: { chancePct: 21, ms: 2600 } },
+        ],
+      }),
+    )!;
+    expect(rolled.procs[0]).toMatchObject({
+      kind: "dot",
+      chancePct: 21,
+      ms: 2600,
+    });
+    // An item rolled before bands existed reads the midpoint, never RNG.
+    const legacy = resolveItem(
+      withBand,
+      item({
+        uid: 2,
+        baseId: "blade",
+        affixes: [{ id: "banded", value: 4 }],
+      }),
+    )!;
+    expect(legacy.procs[0]).toMatchObject({ chancePct: 20, ms: 2500 });
   });
 });

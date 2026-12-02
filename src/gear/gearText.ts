@@ -15,6 +15,9 @@ import {
 import type {
   ActiveAbilityDef,
   AffixCondition,
+  AffixDamageSplit,
+  AffixRampState,
+  AffixRiderState,
   EquipSlot,
   FlatStatId,
   GearCatalog,
@@ -22,6 +25,7 @@ import type {
   ItemTraitDef,
   ItemType,
   OnHitProc,
+  RiderCondition,
   SaveGear,
   StatModifier,
 } from "./gearTypes";
@@ -132,22 +136,117 @@ export const MINUS = "−";
 
 const signed = (v: number) => `${v >= 0 ? "+" : MINUS}${Math.abs(round2(v))}`;
 
-export function modifierLabel(m: StatModifier): string {
-  if (m.stat === "elementDamagePct") {
-    return `${signed(m.value)}% ${capitalize(m.element)} damage`;
+/** What a modifier adds, without repeating its stat name. */
+export function modifierValue(m: StatModifier): string {
+  if (m.stat === "elementDamagePct" || m.stat === "classDamagePct") {
+    return `${signed(m.value)}%`;
   }
-  if (m.stat === "classDamagePct") {
-    return `${signed(m.value)}% ${capitalize(m.class)} damage`;
-  }
-  if (m.stat === "spellDamagePct") {
-    return `${signed(m.value)}% ${spellLabel(m.spell)} damage`;
-  }
-  if (m.stat === "spellCooldownPct") {
-    return `${signed(-m.value)}% ${spellLabel(m.spell)} cooldown`;
-  }
+  if (m.stat === "spellDamagePct") return `${signed(m.value)}%`;
+  if (m.stat === "spellCooldownPct") return `${signed(-m.value)}%`;
   const meta = FLAT_STAT_LABELS[m.stat];
   const shown = REDUCED_STATS.has(m.stat) ? -m.value : m.value;
-  return `${signed(shown)}${meta.pct ? "%" : ""} ${meta.label}`;
+  return `${signed(shown)}${meta.pct ? "%" : ""}`;
+}
+
+/** The stat a modifier names, for row labels and rider text. */
+export function modifierStatLabel(m: StatModifier): string {
+  if (m.stat === "elementDamagePct") {
+    return `${capitalize(m.element)} damage`;
+  }
+  if (m.stat === "classDamagePct") {
+    return `${capitalize(m.class)} damage`;
+  }
+  if (m.stat === "spellDamagePct") return `${spellLabel(m.spell)} damage`;
+  if (m.stat === "spellCooldownPct") return `${spellLabel(m.spell)} cooldown`;
+  return FLAT_STAT_LABELS[m.stat].label;
+}
+
+export function modifierLabel(m: StatModifier): string {
+  return `${modifierValue(m)} ${modifierStatLabel(m)}`;
+}
+
+/**
+ * Readable wording for a rider condition, e.g. "while below 50% HP" or
+ * "within 3s of taking a hit". Shared by the card, detail box and sheet.
+ */
+export function riderConditionLabel(
+  condition: RiderCondition,
+  args: AffixRiderState["args"],
+): string {
+  switch (condition) {
+    case "whileBelowHpPct":
+      return `while below ${round2(args.pct ?? 0)}% HP`;
+    case "whileAboveHpPct":
+      return `while above ${round2(args.pct ?? 0)}% HP`;
+    case "vsBelowHpPct":
+      return `vs targets below ${round2(args.pct ?? 0)}% HP`;
+    case "vsAboveHpPct":
+      return `vs targets above ${round2(args.pct ?? 0)}% HP`;
+    case "whileStationaryMs":
+      return `while stationary ${seconds(args.ms ?? 0)}`;
+    case "whileMoving":
+      return "while moving";
+    case "afterMissMs":
+      return `within ${seconds(args.ms ?? 0)} of a miss`;
+    case "afterHitTakenMs":
+      return `within ${seconds(args.ms ?? 0)} of taking a hit`;
+    case "afterDodgeMs":
+      return `within ${seconds(args.ms ?? 0)} of a dodge`;
+    case "afterKillMs":
+      return `within ${seconds(args.ms ?? 0)} of a kill`;
+    case "noDamageTakenMs":
+      return `after ${seconds(args.ms ?? 0)} without damage`;
+    case "outOfCombatMs":
+      return `out of combat ${seconds(args.ms ?? 0)}`;
+    case "atRangeMin":
+      return `at ${round2(args.wu ?? 0)}+ wu`;
+    case "nearbyEnemiesMin":
+      return `with ${round2(args.n ?? 0)}+ nearby enemies`;
+    case "vsArmourAbove":
+      return `vs armour > ${round2(args.value ?? 0)}`;
+    case "vsShielded":
+      return "vs shielded";
+    case "atFullResource":
+      return "at full resource";
+  }
+}
+
+/** One rider as a tooltip line: `+12% Armour while stationary 1s`. */
+export function riderLabel(rider: AffixRiderState): string {
+  return `${modifierLabel(rider.modifier)} ${riderConditionLabel(rider.condition, rider.args)}`;
+}
+
+/** What builds a ramp's stacks, in card wording. */
+export function rampSourceLabel(source: AffixRampState["source"]): string {
+  switch (source) {
+    case "consecutiveHit":
+      return "consecutive hit";
+    case "skillUsed":
+      return "skill cast";
+    case "hitTaken":
+      return "hit taken";
+  }
+}
+
+/** The event an expired ramp is waiting for. */
+function rampExpiryLabel(source: AffixRampState["source"]): string {
+  switch (source) {
+    case "consecutiveHit":
+      return "a hit";
+    case "skillUsed":
+      return "a cast";
+    case "hitTaken":
+      return "taking a hit";
+  }
+}
+
+/**
+ * One ramp as a tooltip line: `+2% Attack speed per consecutive hit (up to 4
+ * stacks; all expire after 1.5s without a hit)`.
+ */
+export function rampLabel(ramp: AffixRampState): string {
+  const stacks = ramp.maxStacks === 1 ? "stack" : "stacks";
+  return `${modifierLabel(ramp.modifier)} per ${rampSourceLabel(ramp.source)} (up to ${ramp.maxStacks} ${stacks}; all expire after ${seconds(ramp.decayMs)} without ${rampExpiryLabel(ramp.source)})`;
 }
 
 const seconds = (ms: number) => `${round2(ms / 1000)}s`;
@@ -187,6 +286,56 @@ export function procLabelParts(p: OnHitProc): {
 export function procLabel(p: OnHitProc): string {
   const s = procLabelParts(p);
   return `${s.before}${s.value}${s.after}`;
+}
+
+/** Short stat name for a split row: `Fire gain`, `Water conversion`. */
+export function splitStatLabel(
+  kind: AffixDamageSplit["kind"],
+  element: string,
+): string {
+  return `${capitalize(element)} ${kind === "gain" ? "gain" : "conversion"}`;
+}
+
+/** Card wording for a conversion / gain row, split around its rolled share. */
+export function splitCardParts(s: AffixDamageSplit): {
+  before: string;
+  value: string;
+  after: string;
+} {
+  return {
+    before: s.kind === "gain" ? "Gain " : "Convert ",
+    value: `${round2(s.pct)}%`,
+    after: ` ${capitalize(s.to)}`,
+  };
+}
+
+/**
+ * Detail wording split around the rolled share, so the box can colour it:
+ * the share of a physical hit copied (gain) or moved (convert), plus the
+ * generation-1 weapon scope and the gen-3 splash.
+ */
+export function splitDetailParts(s: AffixDamageSplit): {
+  value: string;
+  rest: string;
+} {
+  const value = `${round2(s.pct)}%`;
+  if (s.kind === "convert") {
+    return { value, rest: `of physical damage becomes ${s.to}` };
+  }
+  const scope = s.scope === "weapon" ? " on weapon hits" : "";
+  const splash =
+    s.splashPct !== undefined && s.radiusWu !== undefined
+      ? ` · splash ${round2(s.splashPct)}% within ${s.radiusWu} wu`
+      : "";
+  return {
+    value,
+    rest: `of physical damage added as ${s.to}${scope}${splash}`,
+  };
+}
+
+export function splitDetailLabel(s: AffixDamageSplit): string {
+  const p = splitDetailParts(s);
+  return `${p.value} ${p.rest}`;
 }
 
 /**
@@ -492,6 +641,40 @@ function keyedDiffs(
   return out;
 }
 
+/** Per-element changes to the converted / gained shares, for the compare tooltip. */
+function splitDiffs(
+  before: readonly AffixDamageSplit[],
+  after: readonly AffixDamageSplit[],
+): StatDiff[] {
+  const totals = (rows: readonly AffixDamageSplit[]) => {
+    const out = new Map<string, number>();
+    for (const row of rows) {
+      const key = `${row.kind}:${row.to}`;
+      out.set(key, (out.get(key) ?? 0) + row.pct);
+    }
+    return out;
+  };
+  const b = totals(before);
+  const a = totals(after);
+  const out: StatDiff[] = [];
+  for (const key of [...new Set([...a.keys(), ...b.keys()])].sort()) {
+    const delta = (a.get(key) ?? 0) - (b.get(key) ?? 0);
+    if (Math.abs(delta) < 0.05) continue;
+    const [kind = "gain", element = ""] = key.split(":") as [
+      AffixDamageSplit["kind"],
+      string,
+    ];
+    const label = splitStatLabel(kind, element);
+    out.push({
+      label,
+      delta,
+      text: `${signed(delta)}% ${label}`,
+      better: delta > 0,
+    });
+  }
+  return out;
+}
+
 /** Stat changes from going `before` → `after` gear (what the compare tooltip lists). */
 export function diffGear(
   catalog: GearCatalog,
@@ -540,6 +723,7 @@ export function diffGear(
       (k) => `${spellLabel(k)} cooldown`,
       true,
     ),
+    ...splitDiffs(sb.splits, sa.splits),
   );
   return out;
 }
