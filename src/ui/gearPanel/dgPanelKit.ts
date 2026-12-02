@@ -31,7 +31,6 @@ import type { StatPart, TileView } from "./gearPanelView";
 import type { ActionStyle } from "./shopPanelView";
 import {
   createLabel,
-  fitGoldText,
   fitText,
   fitTextShrinking,
   rememberFreshPaint,
@@ -44,7 +43,6 @@ import {
 
 // Re-exported so the panels keep importing their text helpers from the kit.
 export {
-  fitGoldText,
   fitText,
   fitTextShrinking,
   setTextColor,

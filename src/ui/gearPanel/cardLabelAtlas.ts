@@ -198,14 +198,6 @@ export function fitTextShrinking(
 }
 
 /**
- * Gold pill value: shrinks so a big purse ("99999g") stays inside the pill
- * instead of spilling over its right edge and the close button.
- */
-export function fitGoldText(t: Phaser.GameObjects.Text, str: string): void {
-  fitTextShrinking(t, str, 62, 12);
-}
-
-/**
  * Width Phaser would give `str` on one line of `t`, measured on the Text's own
  * canvas context instead of by rendering it. Null when the answer has to come
  * from Phaser: multi-line or wrapped strings measure as their widest rendered
