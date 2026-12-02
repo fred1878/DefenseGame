@@ -79,8 +79,10 @@ const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = [
   },
 ];
 
-const sheetTextureKey = (sheet: EnemySpriteSheet, clip: EnemyAnimClip): string =>
-  `enemy_${sheet.id}_${clip}`;
+const sheetTextureKey = (
+  sheet: EnemySpriteSheet,
+  clip: EnemyAnimClip,
+): string => `enemy_${sheet.id}_${clip}`;
 
 const enemyAnimKey = (
   sheet: EnemySpriteSheet,
@@ -119,7 +121,9 @@ export const ENEMY_ANIM_MOVE_MIN_SPEED_WU = 6;
  */
 export function enemySpriteTexture(textureKey: string): string {
   const sheet = enemySpriteSheetFor(textureKey);
-  return sheet ? sheetTextureKey(sheet, "idle") : enemyTextureKey(textureKey, "s");
+  return sheet
+    ? sheetTextureKey(sheet, "idle")
+    : enemyTextureKey(textureKey, "s");
 }
 
 /** Field size (source px, before world scaling) for an enemy texture key. */
@@ -140,6 +144,42 @@ export function playEnemyAnim(
   sprite.play(key, true);
 }
 
+/** Frames in a loaded clip sheet; 0 when the texture never loaded. */
+function clipFrameCount(
+  scene: Phaser.Scene,
+  texture: string,
+  cell: number,
+): number {
+  if (!scene.textures.exists(texture)) return 0;
+  const image = scene.textures.get(texture).getSourceImage();
+  return Math.floor(image.width / cell);
+}
+
+/** One clip's four facing rows, in sheet order; existing animations are kept. */
+function registerClipRows(
+  scene: Phaser.Scene,
+  sheet: EnemySpriteSheet,
+  clip: EnemyAnimClip,
+  texture: string,
+  frameRate: number,
+  frames: number,
+): void {
+  for (const [row, card] of ENEMY_ANIM_ROWS.entries()) {
+    const key = enemyAnimKey(sheet, clip, card);
+    if (scene.anims.exists(key)) continue;
+    const start = row * frames;
+    scene.anims.create({
+      key,
+      frames: scene.anims.generateFrameNumbers(texture, {
+        start,
+        end: start + frames - 1,
+      }),
+      frameRate,
+      repeat: clip === "attack" ? 0 : -1,
+    });
+  }
+}
+
 /** Register `<textureKey>_<clip>_<cardinal>` once per scene; skips unloaded sheets. */
 export function registerEnemySpriteSheetAnimations(scene: Phaser.Scene): void {
   for (const sheet of ENEMY_SPRITE_SHEETS) {
@@ -147,24 +187,9 @@ export function registerEnemySpriteSheetAnimations(scene: Phaser.Scene): void {
       const frameRate = sheet.clips[clip];
       if (frameRate === undefined) continue;
       const texture = sheetTextureKey(sheet, clip);
-      if (!scene.textures.exists(texture)) continue;
-      const frames = Math.floor(
-        scene.textures.get(texture).getSourceImage().width / sheet.cell,
-      );
-      for (const [row, card] of ENEMY_ANIM_ROWS.entries()) {
-        const key = enemyAnimKey(sheet, clip, card);
-        if (scene.anims.exists(key)) continue;
-        const start = row * frames;
-        scene.anims.create({
-          key,
-          frames: scene.anims.generateFrameNumbers(texture, {
-            start,
-            end: start + frames - 1,
-          }),
-          frameRate,
-          repeat: clip === "attack" ? 0 : -1,
-        });
-      }
+      const frames = clipFrameCount(scene, texture, sheet.cell);
+      if (frames === 0) continue;
+      registerClipRows(scene, sheet, clip, texture, frameRate, frames);
     }
   }
 }
