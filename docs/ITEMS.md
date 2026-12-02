@@ -210,8 +210,10 @@ this pass.
   stats are bold and base stats are plain, so the two read differently at a
   glance. Cards and the night-end rows grow their stat line to fit the item
   (nothing is dropped by a fixed number of slots) and use the short proc
-  wording ("Burn 4/s") so the rolled number survives the line; what still does
-  not fit is trimmed with "…". The detail box spells procs out in full
+  wording ("Burn 4/s") so the rolled number survives the line; a stat that
+  still does not fit keeps the head of itself that reads (its value and a whole
+  word, "+10 Max…") and the line ends in "…", so a card never looks like it
+  holds the whole item. The detail box spells procs out in full
   ("10% on hit: Burn 4/s for 3s").
 - **Top 5% rounding.** A roll in the top 5% (the perfect band) is rounded up to
   the tier's maximum, so a perfect roll always reads as its best value. Every

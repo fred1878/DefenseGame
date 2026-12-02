@@ -379,7 +379,8 @@ export class NightLootSummaryPanel {
       color: DG_THEME.textMuted,
     });
     // Stat line: runs grow to fit the item, so a long unique never loses a
-    // stat to a fixed pool; what does not fit is trimmed with "…".
+    // stat to a fixed pool; what does not fit keeps its readable head and the
+    // line ends in "…".
     const stats = statLine(kit, 12, sub.obj);
     const vx = x + 296;
     const verdict = hasUiPart(this.scene, VERDICT_PART.better)

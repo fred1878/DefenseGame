@@ -272,7 +272,8 @@ export function createCard(
       const textRight = x + CARD_W - (showInfo ? BADGE_PAD : CARD_PAD_R + 4);
       paintNamePrice(v);
       paintMeta(v, textRight);
-      // Stat line: every stat, measured left to right and trimmed once full.
+      // Stat line: every stat, measured left to right; once it is full the
+      // next one keeps its readable head and the line ends in "…".
       stats.layout(
         v.statParts ?? [{ text: v.stat }],
         x + 72,

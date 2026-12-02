@@ -193,7 +193,7 @@ export function fitTextShrinking(
   str: string,
   maxW: number,
   minPx = 10,
-): void {
+): string {
   const startPx = Number.parseFloat(String(t.style.fontSize)) || 13;
   let px = startPx;
   if (!fitUpToDate(t, str, maxW)) {
@@ -205,7 +205,7 @@ export function fitTextShrinking(
     }
     if (px !== startPx) t.setFontSize(px);
   }
-  fitText(t, str, maxW);
+  return fitText(t, str, maxW);
 }
 
 /**
@@ -298,19 +298,20 @@ export function fitText(
   t: Phaser.GameObjects.Text,
   str: string,
   maxW: number,
-): void {
-  if (fitUpToDate(t, str, maxW)) return;
+): string {
+  if (fitUpToDate(t, str, maxW)) return fitMemo.get(t)!.out;
   const full = lineWidth(t, str);
   if (full === null) {
     t.setText(str);
-    trimByRendering(t, str, maxW);
+    const out = trimByRendering(t, str, maxW);
     // Phaser's own width answered this one; nothing worth remembering.
     fitMemo.delete(t);
-    return;
+    return out;
   }
   const out = full <= maxW ? str : trimmedToWidth(t, str, maxW);
   t.setText(out);
   fitMemo.set(t, { src: str, maxW, font: fontOf(t), out });
+  return out;
 }
 
 /** The widest prefix of `str` that fits `maxW` with an "…" (at least one char). */
@@ -336,12 +337,15 @@ function trimByRendering(
   t: Phaser.GameObjects.Text,
   str: string,
   maxW: number,
-): void {
+): string {
   let s = str;
+  let out = str;
   while (s.length > 1 && (t.width || 0) > maxW) {
     s = s.slice(0, -1);
-    t.setText(`${s.trimEnd()}…`);
+    out = `${s.trimEnd()}…`;
+    t.setText(out);
   }
+  return out;
 }
 
 type CardLabelStyle = {
@@ -701,14 +705,18 @@ type BitmapParts = {
 
 /** A canvas Text behind the calls the panels make on labels. */
 export function textLabel(t: Phaser.GameObjects.Text): CardLabel {
+  // Tracked like a bitmap label's: a fitted line has to report what it shows,
+  // and a stand-in Text (the fake scene) has nothing to read back.
+  const shown = { current: typeof t.text === "string" ? t.text : "" };
   const label: CardLabel = {
     obj: t,
     bitmap: false,
     get text() {
-      return t.text;
+      return shown.current;
     },
     width: () => t.width,
     setText: (str) => {
+      shown.current = str;
       t.setText(str);
       return label;
     },
@@ -741,11 +749,11 @@ export function textLabel(t: Phaser.GameObjects.Text): CardLabel {
       return label;
     },
     fit: (str, maxW) => {
-      fitText(t, str, maxW);
+      shown.current = fitText(t, str, maxW);
       return label;
     },
     shrink: (str, maxW, minPx) => {
-      fitTextShrinking(t, str, maxW, minPx);
+      shown.current = fitTextShrinking(t, str, maxW, minPx);
       return label;
     },
   };

@@ -199,7 +199,8 @@ function paintButtonVisibility(
  * A card / night-drop row stat line. Its runs are labels from the shared atlas
  * (canvas Texts where a scene cannot draw one), created on demand, so every
  * part of `itemKeyStatParts` gets laid out and nothing is dropped by a fixed
- * pool; `layoutRuns` still trims what does not fit and marks the cut with "…".
+ * pool; the part that no longer fits keeps the start of itself that still reads
+ * and ends the line with "…", so a cut line never looks like the whole item.
  */
 export type StatLine = {
   /** Runs created so far (hidden ones included). */
@@ -215,6 +216,67 @@ export type StatLine = {
     baseColor: string,
   ): void;
 };
+
+/** How a card line separates its stats; a trailing one is hidden. */
+const SEPARATOR = /^[\s·]+$/;
+
+/**
+ * The words of `full` the label still shows whole: a trim cuts the glyph run, so
+ * the last word on screen is usually a fragment of the full one.
+ */
+function wholeWords(text: string, full: string): string[] {
+  const shown = text.replace(/…$/, "").trimEnd().split(" ");
+  const words = full.split(" ");
+  let n = 0;
+  while (n < shown.length && shown[n] === words[n]) n++;
+  return words.slice(0, n);
+}
+
+/**
+ * End the line on the stat it ran out of room for: its readable head, the value
+ * and at least one whole word ("+10 Max…") but never half a word ("+10 Ma…"),
+ * or a bare "…" when the room left cannot show even that — a fragment that
+ * reads as nothing says less than the marker on its own.
+ */
+function endCut(
+  runs: readonly CardLabel[],
+  parts: readonly StatPart[],
+  cursor: number,
+  y: number,
+): void {
+  const t = runs[runs.length - 1]!;
+  const part = parts[runs.length - 1]!;
+  // No room left after the last stat: the marker follows it like a separator,
+  // so it cannot be read as that stat going on.
+  if (!t.obj.visible) {
+    t.setText(" …").setVisible(true).setPosition(cursor, y);
+    return;
+  }
+  const kept = wholeWords(t.text, part.text);
+  t.setText(kept.length > 1 ? `${kept.join(" ")}…` : "…");
+}
+
+/**
+ * What a laid-out line does next: fill it further, finish, or mark a cut. A
+ * hidden separator still has the stat it separates to come; a hidden stat is
+ * the line's cut unless it was the last thing asked for.
+ */
+function lineStep(
+  last: CardLabel | undefined,
+  part: StatPart | undefined,
+  more: boolean,
+): "fill" | "end" | "cut" {
+  // Nothing built yet: the first pass has to make a run to lay out.
+  if (!last) return more ? "fill" : "end";
+  if (!part) return "end";
+  if (!last.obj.visible) {
+    if (!SEPARATOR.test(part.text)) return "cut";
+    return more ? "fill" : "end";
+  }
+  // Room ran out inside the stat when it does not show what it asked for.
+  if (last.text !== part.text) return "cut";
+  return more ? "fill" : "end";
+}
 
 /**
  * An empty stat line for one card or night-drop row. `after` is the last object
@@ -248,17 +310,22 @@ export function statLine(
         }
         runs.push(t);
       };
-      // Grow only while the line still has room. A part that starts at the
-      // right edge would be measured, trimmed and hidden — a whole label, its
-      // canvas and its texture paid for nothing.
+      // One run per part until the line is full. The part it ran out of room
+      // for keeps as much of itself as still reads and ends the line, so a card
+      // says it holds more stats instead of quietly leaving them off.
       for (;;) {
-        layoutRuns(runs, parts, x, y, right, baseColor);
-        if (runs.length >= parts.length) return;
-        const last = runs[runs.length - 1];
-        if (last && (!last.obj.visible || last.obj.x + last.width() >= right)) {
-          return;
+        const cursor = layoutRuns(runs, parts, x, y, right, baseColor);
+        const step = lineStep(
+          runs[runs.length - 1],
+          parts[runs.length - 1],
+          runs.length < parts.length,
+        );
+        if (step === "fill") {
+          grow();
+          continue;
         }
-        grow();
+        if (step === "cut") endCut(runs, parts, cursor, y);
+        return;
       }
     },
   };
@@ -267,7 +334,8 @@ export function statLine(
 /**
  * Lay a one-line stat entry (card / night-drop row) out left to right, trimming
  * the run that no longer fits and hiding the ones after it. Plain runs fall
- * back to `baseColor`; rolled runs keep their own colour and boldness.
+ * back to `baseColor`; rolled runs keep their own colour and boldness. Returns
+ * the right edge of the last run it showed.
  */
 export function layoutRuns(
   runs: readonly CardLabel[],
@@ -276,7 +344,7 @@ export function layoutRuns(
   y: number,
   right: number,
   baseColor: string,
-): void {
+): number {
   let px = x;
   let cut = false;
   for (let i = 0; i < runs.length; i++) {
@@ -298,9 +366,10 @@ export function layoutRuns(
   for (let i = runs.length - 1; i >= 0; i--) {
     const t = runs[i]!;
     if (!t.obj.visible) continue;
-    if (/^[\s·]+$/.test(t.text)) t.setVisible(false);
+    if (SEPARATOR.test(t.text)) t.setVisible(false);
     break;
   }
+  return px;
 }
 
 export class DgKit {
