@@ -923,10 +923,12 @@ the tier-2 body of every line instead — `grunt` → `grunt_t2` is ×1.36 HP an
 
 Ranged share moves ≤1.3 points (8–13% on every night) and siege share ≤1
 point. Raw HP falls 1–10% (night 8: 2,854 → 2,823; night 5: 1,731 → 1,554)
-because the priced challenge trades HP against damage: the budget is what is held, not the HP line. Nights 1–4 never had a multiplier and read the same.
+because the priced challenge trades HP against damage: the budget is what is
+held, not the HP line. Nights 1–4 never had a multiplier and read the same.
 This is an authoring change, not a measured one — the next `mode=fights` run
 is the arbiter, and `docs/sim-baselines/economy.json` is stale until the bands
-are re-recorded. Nights 7–10 were cut again on 1 December — see *Re-author, nights 7–10* below.
+are re-recorded. Nights 7–10 were cut again on 1 December — see
+*Re-author, nights 7–10* below.
 
 ### The tier-2 price: what the replay measured (30 November 2026)
 
@@ -948,10 +950,10 @@ same spawn schedule, for the same reward. The two runs differ in one thing:
 Fewer, individually heavier bodies at a *lower* HP and damage total is the
 harder night, by 25–34 points at nights 7–10. Before the cut below, the tiered
 nights priced 0.99–1.01× their factored twins, so the ladder recorded the budget
-and none of the difficulty. That is the finding, and it is worth more unpatched than patched:
-the price is the reference per-body challenge ratings, night budgets and `/gold`
-are authored against, and a fudge inside it would stop it saying what it
-measured.
+and none of the difficulty. That is the finding, and it is worth more unpatched
+than patched: the price is the reference per-body challenge ratings, night
+budgets and `/gold` are authored against, and a fudge inside it would stop it
+saying what it measured.
 
 **The axis split is dropped.** `cost^0.4 · pressure^0.6` was in the tree for a
 day and the measurements do not support it. It was written against "a tier-2
@@ -1061,9 +1063,9 @@ of the two reads as "same difficulty" is what the replay is for. In both, the
 absolute wall and ranged pressure fall only as far as the counts do.
 
 The run that checks it is `sim.yml` with `mode=fight-model`, `task=report`,
-`nights=7,8,9,10`: 81 fights a night across the 27 strategies. Read it against
-the 63 / 59 / 69 / 68% baseline above, not against the 93% factored waves.
-
+`nights=7,8,9,10`: 90 fights a night, 30 strategies on p10/p50/p90 saves. Read
+it against the 63 / 59 / 69 / 68% baseline above, not against the 93% factored
+waves.
 
 ### Composition in the power model
 
