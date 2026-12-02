@@ -6,7 +6,7 @@ import type {
 } from "../combat/rules/DamageSystem";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setTalentHooks } from "../combat/rules/talentHooks";
-import { applyHealAmount } from "../combat/rules/SpellEffects";
+import { applyHealAmount } from "../combat/rules/healAmount";
 import { playerTuning } from "../config/player";
 import { gearArmourIsAllMail, gearMeleeDamageType } from "../gear/gearRuntime";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
