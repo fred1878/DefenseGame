@@ -36,6 +36,8 @@ const E2E_METHODS = [
   "setAutoAttackEnabled",
   "useReadyGearActives",
   "wallHp",
+  "setWallHp",
+  "clearWallHpOverride",
   "bottomChromeTextureKey",
   "setSpawnPlanComplete",
   "setPlayerPosition",
@@ -258,6 +260,9 @@ function makeGame(opts: {
       set: (key: string, value: unknown) => {
         registry.set(key, value);
       },
+      remove: (key: string) => {
+        registry.delete(key);
+      },
     },
     textures: {
       exists: (key: string) => key in textures,
@@ -366,6 +371,11 @@ describe("buildApi", () => {
     api.setAutoAttackEnabled(false);
     expect(api.useReadyGearActives()).toEqual([]);
     expect(api.getDefenseWallHp()).toBe(0);
+    api.setDefenseWallHp(2_000);
+    expect(game.defenseMethods.setWallHp).not.toHaveBeenCalled();
+    expect(game.registryMap.get("e2eWallHpOverride")).toBe(2_000);
+    api.clearDefenseWallHpOverride();
+    expect(game.registryMap.has("e2eWallHpOverride")).toBe(false);
     expect(api.e2eBottomChromeTextureKey()).toBeNull();
     expect(api.getPlayerPosition()).toEqual({ x: 0, y: 0 });
     expect(api.getPlayerBodyRadius()).toBe(0);
@@ -488,6 +498,13 @@ describe("buildApi", () => {
     );
     expect(api.useReadyGearActives()).toEqual(["rally"]);
     expect(api.getDefenseWallHp()).toBe(80);
+    api.setDefenseWallHp(2_000);
+    expect(game.defenseMethods.setWallHp).toHaveBeenCalledWith(2_000);
+    // The live scene owns the registry key; the API only seeds it with no run.
+    expect(game.registryMap.has("e2eWallHpOverride")).toBe(false);
+    api.clearDefenseWallHpOverride();
+    expect(game.defenseMethods.clearWallHpOverride).toHaveBeenCalledOnce();
+    expect(game.registryMap.has("e2eWallHpOverride")).toBe(false);
     expect(api.e2eBottomChromeTextureKey()).toBe("chrome");
     expect(api.getPlayerPosition()).toEqual({ x: 10, y: 20 });
     expect(api.getPlayerBodyRadius()).toBe(14);

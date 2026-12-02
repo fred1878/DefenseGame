@@ -118,6 +118,7 @@ import type {
   defenseMinimapLayout,
 } from "../ui/hud/defenseMinimap";
 import { isE2EEnabled } from "../e2e/e2eMode";
+import { e2eWallHpOverride } from "../e2e/wallHpOverride";
 import type { DefenseSceneE2eHost } from "./defense/DefenseSceneE2EHost";
 import { createRegisteredDefenseSceneE2eHost } from "./defense/defenseSceneE2eHook";
 import { DefenseRunState } from "./defense/DefenseRunState";
@@ -449,6 +450,12 @@ export class DefenseScene extends Phaser.Scene {
     });
     this.run.wallHp = Math.max(0, this.run.save.townWallHp);
     this.run.wallHpStart = this.run.wallHp;
+    // E2E wall HP pin: a capture of a settled crowd needs a wall that holds.
+    const e2eWallHp = e2eWallHpOverride(this.registry);
+    if (e2eWallHp !== null) {
+      this.run.wallHp = Math.max(this.run.wallHp, e2eWallHp);
+      this.run.wallHpStart = this.run.wallHp;
+    }
     const store = getDataStore(this.registry);
     const setup = resolveDefenseRunSetup(
       this.registry,
