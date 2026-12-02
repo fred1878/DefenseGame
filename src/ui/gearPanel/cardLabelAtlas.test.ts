@@ -5,7 +5,7 @@ import { cardFontKey, createCardLabel } from "./cardLabelAtlas";
 import { DgKit } from "./dgPanelKit";
 
 function makeKit() {
-  const scene = fakeScene();
+  const scene = fakeScene({ bitmapFont: true });
   const root = (
     scene.add as unknown as {
       container: (...args: unknown[]) => unknown;
@@ -46,13 +46,112 @@ function registerFont(scene: ReturnType<typeof fakeScene>, key: string) {
 describe("cardFontKey", () => {
   it("separates face and weight, sharing one atlas per size", () => {
     // Size and colour are not part of the key: one atlas per face and weight.
-    const small = { size: 12, color: "#ffffff" };
+    const small = { size: 12, color: "#ffffff", bold: false };
     const bigTitle = { size: 16, title: true, color: "#ffffff" };
     expect(cardFontKey(NAME)).toBe("dg-card-u-b");
     expect(cardFontKey(small)).toBe("dg-card-u-n");
     expect(cardFontKey(bigTitle)).toBe("dg-card-t");
   });
 });
+
+/**
+ * A document whose 2D canvas measures one em per glyph and 1.7 em for "Vo",
+ * so the font it stands for has a real pair adjustment (−5 px at 16 px).
+ * `ready` is what `document.fonts.check` answers.
+ */
+function installFakeDocument(ready = true) {
+  const g = globalThis as { document?: unknown };
+  const before = g.document;
+  const state = { ready };
+  const loads: string[] = [];
+  const px = (font: string) =>
+    Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? 16);
+  const ctx = {
+    font: "",
+    fillStyle: "",
+    textBaseline: "",
+    fillText: () => undefined,
+    measureText: (s: string) => {
+      const em = s === "Vo" ? 1.7 : [...s].length;
+      return {
+        width: em * px(ctx.font),
+        fontBoundingBoxAscent: px(ctx.font) * 0.8,
+        fontBoundingBoxDescent: px(ctx.font) * 0.2,
+      };
+    },
+  };
+  g.document = {
+    fonts: {
+      check: () => state.ready,
+      load: (font: string) => {
+        loads.push(font);
+        return Promise.resolve([]);
+      },
+    },
+    createElement: () => ({ width: 0, height: 0, getContext: () => ctx }),
+  };
+  return {
+    loads,
+    setReady: (on: boolean) => {
+      state.ready = on;
+    },
+    restore: () => {
+      if (before === undefined) delete g.document;
+      else g.document = before;
+    },
+  };
+}
+
+describe("atlas bake", () => {
+  it("bakes one atlas per face, with the font's pair adjustments", () => {
+    const doc = installFakeDocument();
+    try {
+      const { scene, kit } = makeKit();
+      const style = { size: 16, color: "#ffffff", bold: false } as const;
+      const label = createCardLabel(kit, 0, 0, "Vo", style);
+      expect(label.bitmap).toBe(true);
+      // One em per glyph, minus the font's 5 px pair adjustment.
+      expect(label.width()).toBeCloseTo(27, 6);
+      const font = (
+        scene.cache as unknown as {
+          bitmapFont: { get: (key: string) => { data: FakeFontData } };
+        }
+      ).bitmapFont.get(cardFontKey(style));
+      // Phaser reads the adjustment off the second glyph.
+      expect(font.data.chars[111]!.kerning![86]).toBe(-5);
+
+      createCardLabel(kit, 0, 0, "Vo", style);
+      expect(scene.textureBakes).toEqual([cardFontKey(style)]);
+    } finally {
+      doc.restore();
+    }
+  });
+
+  it("draws canvas labels instead of baking before the webfont loads", () => {
+    const doc = installFakeDocument(false);
+    try {
+      const { scene, kit } = makeKit();
+      const early = createCardLabel(kit, 0, 0, "Sword", NAME);
+      expect(early.bitmap).toBe(false);
+      expect(scene.textureBakes).toEqual([]);
+      expect(doc.loads).toHaveLength(1);
+
+      doc.setReady(true);
+      const after = createCardLabel(kit, 0, 0, "Sword", NAME);
+      expect(after.bitmap).toBe(true);
+      expect(scene.textureBakes).toEqual([cardFontKey(NAME)]);
+    } finally {
+      doc.restore();
+    }
+  });
+});
+
+type FakeFontData = {
+  chars: Record<
+    number,
+    { xAdvance?: number; kerning?: Record<number, number> }
+  >;
+};
 
 describe("createCardLabel", () => {
   it("stays a canvas Text when no atlas is registered for the scene", () => {

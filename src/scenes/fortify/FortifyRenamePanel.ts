@@ -67,13 +67,15 @@ export class FortifyRenamePanel {
       radius: 12,
       frame: "dark",
     });
+    // Canvas: a free-text field (a hardware keyboard can type any character,
+    // and the atlas only carries the panel's own glyph set).
     this.field = kit.text(PAD + 22, FIELD_Y + 36, "", {
       size: 24,
       title: true,
       color: DG_THEME.textPrimary,
       originY: 0.5,
     });
-    kit.text(width - PAD - 20, FIELD_Y + 62, `${maxLen} max`, {
+    kit.label(width - PAD - 20, FIELD_Y + 62, `${maxLen} max`, {
       size: 11,
       color: DG_THEME.textMuted,
       originX: 1,
@@ -191,7 +193,7 @@ export class FortifyRenamePanel {
           radius: 8,
           frame: "btn",
         });
-        kit.text(x + w / 2, y + KEY_H / 2, label, {
+        kit.label(x + w / 2, y + KEY_H / 2, label, {
           size: 20,
           title: true,
           originX: 0.5,

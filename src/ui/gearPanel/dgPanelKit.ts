@@ -30,6 +30,7 @@ import {
 import type { StatPart, TileView } from "./gearPanelView";
 import type { ActionStyle } from "./shopPanelView";
 import {
+  createCardLabel,
   createLabel,
   fitGoldText,
   fitText,
@@ -195,14 +196,14 @@ function paintButtonVisibility(
 }
 
 /**
- * A card / night-drop row stat line. Its text runs are created on demand, so
- * every part of `itemKeyStatParts` gets laid out and nothing is dropped by a
- * fixed pool; `layoutRuns` still trims what does not fit and marks the cut
- * with "…".
+ * A card / night-drop row stat line. Its runs are labels from the shared atlas
+ * (canvas Texts where a scene cannot draw one), created on demand, so every
+ * part of `itemKeyStatParts` gets laid out and nothing is dropped by a fixed
+ * pool; `layoutRuns` still trims what does not fit and marks the cut with "…".
  */
 export type StatLine = {
   /** Runs created so far (hidden ones included). */
-  readonly runs: readonly Phaser.GameObjects.Text[];
+  readonly runs: readonly CardLabel[];
   /** Hide every run (empty card slot / no item). */
   hide(): void;
   /** Place `parts` left to right from `x`, ending at `right`. */
@@ -225,7 +226,7 @@ export function statLine(
   size = 12,
   after?: Phaser.GameObjects.GameObject,
 ): StatLine {
-  const runs: Phaser.GameObjects.Text[] = [];
+  const runs: CardLabel[] = [];
   return {
     runs,
     hide: () => {
@@ -236,14 +237,14 @@ export function statLine(
       // fresh label painted in place costs no extra canvas re-render.
       const grow = (): void => {
         const part = parts[runs.length]!;
-        const t = kit.text(x, y, part.text, {
+        const t = createCardLabel(kit, x, y, part.text, {
           size,
           color: part.color ?? baseColor,
           ...(part.bold ? { bold: true } : {}),
         });
         if (after) {
-          const prev = runs[runs.length - 1] ?? after;
-          kit.root.moveTo(t, kit.root.getIndex(prev) + 1);
+          const prev = runs[runs.length - 1]?.obj ?? after;
+          kit.root.moveTo(t.obj, kit.root.getIndex(prev) + 1);
         }
         runs.push(t);
       };
@@ -254,7 +255,9 @@ export function statLine(
         layoutRuns(runs, parts, x, y, right, baseColor);
         if (runs.length >= parts.length) return;
         const last = runs[runs.length - 1];
-        if (last && (!last.visible || last.x + last.width >= right)) return;
+        if (last && (!last.obj.visible || last.obj.x + last.width() >= right)) {
+          return;
+        }
         grow();
       }
     },
@@ -267,7 +270,7 @@ export function statLine(
  * back to `baseColor`; rolled runs keep their own colour and boldness.
  */
 export function layoutRuns(
-  runs: readonly Phaser.GameObjects.Text[],
+  runs: readonly CardLabel[],
   parts: readonly StatPart[],
   x: number,
   y: number,
@@ -284,25 +287,25 @@ export function layoutRuns(
       continue;
     }
     t.setPosition(px, y).setVisible(true);
-    setTextColor(t, part.color ?? baseColor);
-    setTextFontStyle(t, part.bold ? "bold" : "normal");
-    fitText(t, part.text, right - px);
-    px += t.width || 0;
+    t.setColor(part.color ?? baseColor);
+    t.setFontStyle(part.bold ? "bold" : "normal");
+    t.fit(part.text, right - px);
+    px += t.width();
     // A trimmed run ends in "…", so nothing after it can fit either.
     cut = t.text !== part.text;
   }
   // A separator whose stat did not fit would dangle at the end of the line.
   for (let i = runs.length - 1; i >= 0; i--) {
     const t = runs[i]!;
-    if (!t.visible) continue;
+    if (!t.obj.visible) continue;
     if (/^[\s·]+$/.test(t.text)) t.setVisible(false);
     break;
   }
 }
 
 export class DgKit {
-  /** Pixelify title texts, re-rendered once the web font loads. */
-  private readonly titleTexts: Phaser.GameObjects.Text[] = [];
+  /** Texts drawing a web font, re-rendered once that face has loaded. */
+  private readonly fontTexts: Phaser.GameObjects.Text[] = [];
 
   constructor(
     readonly scene: Phaser.Scene,
@@ -395,6 +398,11 @@ export class DgKit {
     return box;
   }
 
+  /**
+   * A canvas Text: the escape hatch for what a BitmapText cannot do (wrapped
+   * lines, a pixel shadow, align/stroke/font-size calls, an editable field).
+   * Every other label goes through `label`, which draws from the shared atlas.
+   */
   text(
     x: number,
     y: number,
@@ -413,17 +421,18 @@ export class DgKit {
       .text(x, y, str, uiTextStyle(this.scene, style))
       .setOrigin(o.originX ?? 0, o.originY ?? 0);
     this.root.add(t);
-    if (o.title) this.titleTexts.push(t);
+    if (o.title) this.fontTexts.push(t);
     rememberFreshPaint(t, style);
     if (o.letterSpacing) t.setLetterSpacing(o.letterSpacing);
     return t;
   }
 
   /**
-   * A one-line label: a BitmapText from the shared white atlas when the scene
-   * can bake one (one texture per face/size/weight for the whole panel), else
-   * the canvas Text `text` would build. `wrap` and `glow` need a canvas (a
-   * wrapped line and a pixel shadow), so those always stay Texts.
+   * The default text call: a BitmapText from the shared white atlas when the
+   * scene can bake one (one texture per face/size/weight for the whole panel),
+   * else the canvas Text `text` would build. `wrap` and `glow` need a canvas (a
+   * wrapped line and a pixel shadow), so those always stay Texts — as do the
+   * labels of a cold open, until the webfont is there to bake from.
    */
   label(x: number, y: number, str: string, o: TextOpts): CardLabel {
     if (!o.glow && !o.wrap) {
@@ -438,18 +447,23 @@ export class DgKit {
       });
       if (label) return label;
     }
-    return textLabel(this.text(x, y, str, o));
+    const t = this.text(x, y, str, o);
+    // A fallback before the face loads must redraw itself once it arrives;
+    // titles are already on the list (pushed by `text`).
+    if (!o.title) this.fontTexts.push(t);
+    return textLabel(t);
   }
 
   /**
-   * Redraw title texts when Pixelify Sans finishes loading (first open on a cold
-   * cache), then run `onReady` so the panel can re-fit widths.
+   * Redraw the canvas Texts that need a web font once it has loaded (first open
+   * on a cold cache), then run `onReady` so the panel can re-fit widths and its
+   * next build can bake label atlases from the real face.
    */
-  /** Title texts of a sub-kit (a lazily built layer) share this hook. */
+  /** Texts of a sub-kit (a lazily built layer) share this hook. */
   whenTitleFontReady(onReady: () => void, also: readonly DgKit[] = []): void {
     rerenderTextsWhenFontReady(
       `700 16px "${DAMAGE_NUMBER_FONT_FAMILY}"`,
-      () => [this, ...also].flatMap((k) => k.titleTexts),
+      () => [this, ...also].flatMap((k) => k.fontTexts),
       onReady,
     );
   }

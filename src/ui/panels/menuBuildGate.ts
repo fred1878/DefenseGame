@@ -3,7 +3,8 @@
  *
  * Kept pure and apart from the benchmark so CI's gate can be tested without
  * building a menu: it only ever looks at the deterministic work counters
- * (`objects` / `texts` / `icons`), never at the millisecond columns.
+ * (`objects` / `texts` / `labels` / `textures` / `icons`), never at the
+ * millisecond columns.
  */
 
 /** One measured menu, as printed and as recorded in the baseline file. */
@@ -13,11 +14,16 @@ export type MenuWorkRow = {
   medianMs: number;
   minMs: number;
   objects: number;
+  /** Canvas Texts only. */
   texts: number;
+  /** Every label, canvas Text and BitmapText alike: the budget that matters. */
+  labels: number;
+  /** Canvas textures the build baked (the label atlases: one per face). */
+  textures: number;
   icons: number;
 };
 
-export type Counter = "objects" | "texts" | "icons";
+export type Counter = "objects" | "texts" | "labels" | "textures" | "icons";
 
 /**
  * Allowed growth over the baseline, as a fraction. Deterministic counters do
@@ -25,7 +31,13 @@ export type Counter = "objects" | "texts" | "icons";
  */
 export const WORK_REGRESS = 0.1;
 
-const COUNTERS: readonly Counter[] = ["objects", "texts", "icons"];
+const COUNTERS: readonly Counter[] = [
+  "objects",
+  "texts",
+  "labels",
+  "textures",
+  "icons",
+];
 
 /** Baseline file → rows keyed by menu id. Tolerates a file that is not an array. */
 export function parseBaseline(text: string): Map<string, MenuWorkRow> {
@@ -99,6 +111,8 @@ export function gateProblems(
       continue;
     }
     for (const key of COUNTERS) {
+      // A baseline recorded before a counter existed has no ceiling for it
+      // (undefined compares false): re-record to start gating it.
       if (row[key] > b[key] * (1 + WORK_REGRESS)) {
         problems.push(`${row.menu} ${key} ${growth(b[key], row[key])}`);
       }

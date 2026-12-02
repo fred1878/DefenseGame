@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { createNewSave } from "../../core/save/GameState";
 import {
@@ -82,33 +82,42 @@ const LATE_ROSTER = [
   "juggernaut",
 ];
 
+type BuildCounters = {
+  objects: number;
+  texts: number;
+  labels: number;
+  textures: number;
+  icons: number;
+  panel: { destroy(): void };
+};
+
 type MenuSpec = {
   /** Menu as the player knows it (matches the ids in scripts/perf/menu-audit.mjs). */
   menu: string;
   /** Building it opens from, for readers of the table. */
   from: string;
-  build: () => {
-    objects: number;
-    texts: number;
-    icons: number;
-    panel: { destroy(): void };
-  };
+  build: () => BuildCounters;
 };
 
+/**
+ * Deterministic work of one build. `labels` counts Texts and BitmapTexts alike,
+ * so moving a label onto the atlas cannot look like a saving, and `textures`
+ * counts the canvas textures baked (one per atlas face: a panel that baked one
+ * per label would show up here).
+ */
 function countBuild(
   scene: ReturnType<typeof fakeScene>,
   panel: { destroy(): void },
   icons = 0,
-): {
-  objects: number;
-  texts: number;
-  icons: number;
-  panel: { destroy(): void };
-} {
+): BuildCounters {
   panel.destroy();
   return {
     objects: scene.created.length,
     texts: scene.created.filter((go) => go.kind === "text").length,
+    labels: scene.created.filter(
+      (go) => go.kind === "text" || go.kind === "bitmapText",
+    ).length,
+    textures: scene.textureBakes.length,
     icons,
     panel,
   };
@@ -121,7 +130,7 @@ function shopMenu(id: "trader" | "blacksmith"): MenuSpec {
     build: () => {
       const saved = panelSave(1, 5000);
       let save: SaveGame = saved;
-      const scene = fakeScene();
+      const scene = fakeScene({ bitmapFont: true });
       const panel = new ShopPanel(
         asScene(scene),
         () => save,
@@ -144,7 +153,7 @@ function endlessMenu(ids = ROSTER, menu = "endless"): MenuSpec {
     menu,
     from: "Haunted Well",
     build: () => {
-      const scene = fakeScene({ textures: STEPPER_ART });
+      const scene = fakeScene({ textures: STEPPER_ART, bitmapFont: true });
       const panel = new EndlessModePanel(
         asScene(scene),
         rosterStore(ids),
@@ -161,7 +170,7 @@ function wavePlannerMenu(ids = ROSTER, menu = "wavePlanner"): MenuSpec {
     menu,
     from: "Plague Clinic",
     build: () => {
-      const scene = fakeScene({ textures: STEPPER_ART });
+      const scene = fakeScene({ textures: STEPPER_ART, bitmapFont: true });
       const panel = new WavePlannerPanel(
         asScene(scene),
         rosterStore(ids),
@@ -180,7 +189,7 @@ function bagMenu(): MenuSpec {
     build: () => {
       const saved = panelSave(2, 400);
       let save: SaveGame = saved;
-      const scene = fakeScene();
+      const scene = fakeScene({ bitmapFont: true });
       const panel = new InventoryPanel(
         asScene(scene),
         () => save,
@@ -205,7 +214,7 @@ function talentsMenu(): MenuSpec {
         talents: { ranks: {}, earned: 4 },
         gold: 100,
       };
-      const scene = fakeScene();
+      const scene = fakeScene({ bitmapFont: true });
       // Talent icons are baked into textures on first open — count them.
       let icons = 0;
       Object.assign(scene.textures, {
@@ -232,7 +241,7 @@ function talentsMenu(): MenuSpec {
 function measure(spec: MenuSpec): Row {
   for (let i = 0; i < WARMUP; i++) spec.build();
   const samples: number[] = [];
-  let work = { objects: 0, texts: 0, icons: 0 };
+  let work = { objects: 0, texts: 0, labels: 0, textures: 0, icons: 0 };
   for (let i = 0; i < RUNS; i++) {
     const t0 = performance.now();
     const built = spec.build();
@@ -242,6 +251,8 @@ function measure(spec: MenuSpec): Row {
     work = {
       objects: Math.max(work.objects, built.objects),
       texts: Math.max(work.texts, built.texts),
+      labels: Math.max(work.labels, built.labels),
+      textures: Math.max(work.textures, built.textures),
       icons: Math.max(work.icons, built.icons),
     };
   }
@@ -253,6 +264,8 @@ function measure(spec: MenuSpec): Row {
     minMs: Number(samples[0]!.toFixed(2)),
     objects: work.objects,
     texts: work.texts,
+    labels: work.labels,
+    textures: work.textures,
     icons: work.icons,
   };
 }
@@ -279,6 +292,8 @@ function deltaText(r: Row, key: Counter, base: Map<string, Row>): string {
   const b = base.get(r.menu);
   if (!b) return "new";
   const was = b[key];
+  // A row recorded before the counter existed has nothing to compare with.
+  if (typeof was !== "number") return "—";
   if (was === 0) return r[key] === 0 ? "0%" : "+∞";
   const pct = ((r[key] - was) / was) * 100;
   return `${pct >= 0 ? "+" : ""}${pct.toFixed(0)}%`;
@@ -294,8 +309,10 @@ function printTable(rows: Row[], base: Map<string, Row>): void {
     "min",
     "objects",
     "texts",
+    "labels",
+    "tex",
     "icons",
-    ...(compared ? ["Δobj", "Δtxt"] : []),
+    ...(compared ? ["Δobj", "Δlbl", "Δtex"] : []),
   ];
   const table = rows.map((r, i) => [
     String(i + 1),
@@ -305,9 +322,15 @@ function printTable(rows: Row[], base: Map<string, Row>): void {
     `${r.minMs}ms`,
     String(r.objects),
     String(r.texts),
+    String(r.labels),
+    String(r.textures),
     String(r.icons),
     ...(compared
-      ? [deltaText(r, "objects", base), deltaText(r, "texts", base)]
+      ? [
+          deltaText(r, "objects", base),
+          deltaText(r, "labels", base),
+          deltaText(r, "textures", base),
+        ]
       : []),
   ]);
   const width = head.map((h, c) =>
@@ -362,7 +385,7 @@ function median(samples: readonly number[]): number {
 /** A shop panel the way Town opens it: fresh scene, fresh save, fresh panel. */
 function buildShopPanel(id: "trader" | "blacksmith") {
   let save: SaveGame = panelSave(1, 5000);
-  const scene = fakeScene();
+  const scene = fakeScene({ bitmapFont: true });
   const panel = new ShopPanel(
     asScene(scene),
     () => save,
@@ -459,7 +482,52 @@ function printReopen(rows: readonly ReopenRow[]): void {
   );
 }
 
+/**
+ * A 2D context stand-in for the label atlases. The node test environment has
+ * no canvas and the atlas refuses to bake without one, so without this the
+ * benchmark would only ever see canvas Texts. Each glyph measures as a fixed
+ * fraction of the font size: the bake still runs for real (layout, texture,
+ * font data, advances) and the counters stay deterministic. Real text shaping
+ * is what `perf:menus` (Playwright) measures.
+ */
+function installFakeTextCanvas(): () => void {
+  const g = globalThis as { document?: unknown };
+  const before = g.document;
+  const ctx = {
+    font: "",
+    fillStyle: "",
+    textBaseline: "",
+    fillText: () => undefined,
+    measureText: (s: string) => {
+      const px = Number(/(\d+(?:\.\d+)?)px/.exec(ctx.font)?.[1] ?? 16);
+      let em = 0;
+      for (const ch of s) em += /\d/.test(ch) ? 0.6 : ch === " " ? 0.3 : 0.55;
+      return {
+        width: em * px,
+        fontBoundingBoxAscent: px * 0.8,
+        fontBoundingBoxDescent: px * 0.2,
+      };
+    },
+  };
+  const canvas = () => ({ width: 0, height: 0, getContext: () => ctx });
+  g.document = {
+    // A loaded face: the atlas bakes instead of waiting for the font.
+    fonts: { check: () => true, load: async () => [] },
+    createElement: (tag: string) => (tag === "canvas" ? canvas() : {}),
+  };
+  return () => {
+    if (before === undefined) delete g.document;
+    else g.document = before;
+  };
+}
+
 describe.skipIf(!enabled)("Town menu build perf", () => {
+  let restoreCanvas: () => void = () => undefined;
+  beforeAll(() => {
+    restoreCanvas = installFakeTextCanvas();
+  });
+  afterAll(() => restoreCanvas());
+
   it("ranks every Town menu by headless open cost", () => {
     const specs = [
       shopMenu("trader"),

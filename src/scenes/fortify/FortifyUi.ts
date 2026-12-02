@@ -6,6 +6,7 @@ import type {
   StructuresConfig,
 } from "../../structures/structureTypes";
 import { DgKit, type Button, type Tap } from "../../ui/gearPanel/dgPanelKit";
+import type { CardLabel } from "../../ui/gearPanel/cardLabelAtlas";
 import { BAR_AMBER, drawDarkAgesBar } from "../../ui/hud/darkAgesBar";
 import { DG_THEME, hexToInt } from "../../ui/theme/dgTheme";
 
@@ -111,8 +112,8 @@ export class FortifyUi {
   private paletteKit: DgKit;
   private paletteCards: PaletteCard[] = [];
   private readonly cardBox: ReturnType<DgKit["box"]>;
-  private readonly cardTitle: Phaser.GameObjects.Text;
-  private readonly cardDetail: Phaser.GameObjects.Text;
+  private readonly cardTitle: CardLabel;
+  private readonly cardDetail: CardLabel;
   private readonly cardBar: Phaser.GameObjects.Graphics;
   private readonly sellBtn: Button;
   private readonly moveBtn: Button;
@@ -177,6 +178,7 @@ export class FortifyUi {
       () => handlers.onUpgradeYard(),
       { size: 14 },
     );
+    // Canvas: a wrapped, centre-aligned hint line (no wrap or align on a BitmapText).
     this.hintText = kit.text(GAME.width / 2, fy + 66, "", {
       size: 13,
       color: DG_THEME.textSecondary,
@@ -197,12 +199,12 @@ export class FortifyUi {
       radius: 10,
       frame: "dark",
     });
-    this.cardTitle = kit.text(PAD + 18, cy + 11, "", {
+    this.cardTitle = kit.label(PAD + 18, cy + 11, "", {
       size: 18,
       title: true,
       color: DG_THEME.accentGoldBright,
     });
-    this.cardDetail = kit.text(PAD + 18, cy + 37, "", {
+    this.cardDetail = kit.label(PAD + 18, cy + 37, "", {
       size: 13,
       color: DG_THEME.textSecondary,
     });
@@ -475,9 +477,9 @@ export class FortifyUi {
         frame: "dark",
       });
       this.cardArt(kit, entry.typeId, x + 30, y + CARD_H / 2);
-      kit.text(x + 58, y + 12, def.label, { size: 14, bold: true });
+      kit.label(x + 58, y + 12, def.label, { size: 14, bold: true });
       if (view.sandbox) {
-        kit.text(x + 58, y + 34, "free", {
+        kit.label(x + 58, y + 34, "free", {
           size: 13,
           color: DG_THEME.textSecondary,
         });
@@ -489,7 +491,7 @@ export class FortifyUi {
           16,
           afford ? DG_THEME.accentGold : DG_THEME.stateNegative,
         );
-        kit.text(x + 80, y + 42, `${entry.cost}g`, {
+        kit.label(x + 80, y + 42, `${entry.cost}g`, {
           size: 14,
           bold: true,
           color: afford ? DG_THEME.accentGoldBright : DG_THEME.stateNegative,

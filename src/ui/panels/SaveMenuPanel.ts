@@ -42,11 +42,12 @@ type SlotRow = {
   index: number;
   bg: Box;
   plate: Box;
-  number: Phaser.GameObjects.Text;
-  title: Phaser.GameObjects.Text;
+  number: CardLabel;
+  title: CardLabel;
+  /** Canvas Text: the meta line sets its own line spacing. */
   meta: Phaser.GameObjects.Text;
   badgeBox: Box;
-  badge: Phaser.GameObjects.Text;
+  badge: CardLabel;
   tap: Tap;
 };
 
@@ -135,7 +136,7 @@ export class SaveMenuPanel {
           frame: "slot",
         },
       );
-      const number = kit.text(
+      const number = kit.label(
         x + l.rowPlateInsetX + l.rowPlateSize / 2,
         cy,
         String(slot.index + 1),
@@ -148,11 +149,12 @@ export class SaveMenuPanel {
         },
       );
       const textX = x + l.rowTextInsetX;
-      const title = kit.text(textX, cy + l.rowTitleOffsetY, slot.name, {
+      const title = kit.label(textX, cy + l.rowTitleOffsetY, slot.name, {
         size: l.rowTitleFontPx,
         title: true,
         originY: 0.5,
       });
+      // Canvas Text: a multi-line meta block sets its own line spacing.
       const meta = kit.text(textX, cy + l.rowMetaOffsetY, "", {
         size: l.rowMetaFontPx,
         color: DG_THEME.textSecondary,
@@ -170,20 +172,19 @@ export class SaveMenuPanel {
           radius: l.rowBadgeH / 2,
         },
       );
-      const badge = kit
-        .text(
-          badgeX + l.rowBadgeW / 2,
-          cy + l.rowBadgeOffsetY,
-          LIVE_SLOT_BADGE,
-          {
-            size: l.rowBadgeFontPx,
-            bold: true,
-            color: DG_THEME.bgAbyss,
-            originX: 0.5,
-            originY: 0.5,
-          },
-        )
-        .setLetterSpacing(1);
+      const badge = kit.label(
+        badgeX + l.rowBadgeW / 2,
+        cy + l.rowBadgeOffsetY,
+        LIVE_SLOT_BADGE,
+        {
+          size: l.rowBadgeFontPx,
+          bold: true,
+          color: DG_THEME.bgAbyss,
+          originX: 0.5,
+          originY: 0.5,
+          letterSpacing: 1,
+        },
+      );
       const tap = kit.tap(x, cy - l.rowH / 2, l.rowW, l.rowH, () =>
         this.dispatch({ type: "select", index: slot.index }),
       );
@@ -200,6 +201,7 @@ export class SaveMenuPanel {
       });
     }
 
+    // Canvas Text: the prompt wraps and is centre-aligned.
     this.promptText = kit
       .text(GAME.width / 2, l.promptY, "", {
         size: l.promptFontPx,
@@ -209,6 +211,7 @@ export class SaveMenuPanel {
         wrap: l.promptWrapW,
       })
       .setAlign("center");
+    // Canvas Text: the hint wraps and is centre-aligned.
     kit
       .text(
         GAME.width / 2,

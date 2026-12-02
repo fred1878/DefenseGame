@@ -1,74 +1,90 @@
 [
   {
-    "menu": "wavePlannerLate",
-    "from": "Plague Clinic",
-    "medianMs": 2.78,
-    "minMs": 2.09,
-    "objects": 308,
-    "texts": 87,
-    "icons": 0
-  },
-  {
-    "menu": "talents",
-    "from": "Talent header",
-    "medianMs": 2.42,
-    "minMs": 2.06,
-    "objects": 122,
-    "texts": 66,
-    "icons": 0
-  },
-  {
     "menu": "bag",
     "from": "Gear header",
-    "medianMs": 1.78,
-    "minMs": 1.53,
+    "medianMs": 3.44,
+    "minMs": 2.98,
     "objects": 206,
-    "texts": 45,
+    "texts": 0,
+    "labels": 45,
+    "textures": 3,
     "icons": 0
   },
   {
-    "menu": "blacksmith",
-    "from": "Moon Brazier",
-    "medianMs": 1.72,
-    "minMs": 1.58,
-    "objects": 110,
-    "texts": 44,
-    "icons": 0
-  },
-  {
-    "menu": "endlessLate",
-    "from": "Haunted Well",
-    "medianMs": 1.67,
-    "minMs": 1.49,
-    "objects": 165,
-    "texts": 55,
-    "icons": 0
-  },
-  {
-    "menu": "wavePlanner",
+    "menu": "wavePlannerLate",
     "from": "Plague Clinic",
-    "medianMs": 1.66,
-    "minMs": 1.32,
-    "objects": 164,
-    "texts": 47,
+    "medianMs": 3.38,
+    "minMs": 2.52,
+    "objects": 308,
+    "texts": 87,
+    "labels": 87,
+    "textures": 0,
     "icons": 0
   },
   {
     "menu": "trader",
     "from": "Market Stall",
-    "medianMs": 1.27,
-    "minMs": 1.09,
+    "medianMs": 3.33,
+    "minMs": 2.23,
     "objects": 70,
-    "texts": 26,
+    "texts": 0,
+    "labels": 26,
+    "textures": 3,
+    "icons": 0
+  },
+  {
+    "menu": "talents",
+    "from": "Talent header",
+    "medianMs": 2.55,
+    "minMs": 2.43,
+    "objects": 123,
+    "texts": 66,
+    "labels": 66,
+    "textures": 0,
+    "icons": 0
+  },
+  {
+    "menu": "blacksmith",
+    "from": "Moon Brazier",
+    "medianMs": 2.48,
+    "minMs": 2.34,
+    "objects": 117,
+    "texts": 0,
+    "labels": 49,
+    "textures": 3,
+    "icons": 0
+  },
+  {
+    "menu": "endlessLate",
+    "from": "Haunted Well",
+    "medianMs": 2.36,
+    "minMs": 1.8,
+    "objects": 165,
+    "texts": 55,
+    "labels": 55,
+    "textures": 0,
+    "icons": 0
+  },
+  {
+    "menu": "wavePlanner",
+    "from": "Plague Clinic",
+    "medianMs": 2.29,
+    "minMs": 1.87,
+    "objects": 164,
+    "texts": 47,
+    "labels": 47,
+    "textures": 0,
     "icons": 0
   },
   {
     "menu": "endless",
     "from": "Haunted Well",
-    "medianMs": 1.02,
-    "minMs": 0.88,
+    "medianMs": 1.53,
+    "minMs": 1.48,
     "objects": 93,
     "texts": 31,
+    "labels": 31,
+    "textures": 0,
     "icons": 0
   }
 ]

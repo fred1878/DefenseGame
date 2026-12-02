@@ -442,27 +442,42 @@ JavaScript.
 `npm run perf:menus:headless` (`src/ui/panels/menuBuild.perf.test.ts`, `PERF=1`)
 builds every Town menu on the fake scene and ranks construction cost, so a
 change can be judged on a box without Playwright. It runs 2 warm-ups then 7
-builds per menu and prints the median; `objects` / `texts` / `icons` are
-deterministic counters (same build and save → same numbers on any machine), so
-they are the regression signal rather than the milliseconds.
+builds per menu and prints the median; `objects` / `texts` / `labels` /
+`textures` / `icons` are deterministic counters (same build and save → same
+numbers on any machine), so they are the regression signal rather than the
+milliseconds. `labels` counts canvas Texts and BitmapTexts alike, so moving a
+label onto the shared glyph atlas cannot look like a saving, and `textures`
+counts the canvas textures a build baked (the label atlases: one per face, so a
+panel that baked one per label shows up here).
 
-| rank | menu | opens from | median | objects | texts | icons |
-|---|---|---|---|---|---|---|
-| 1 | bag | Gear header | 3.2 ms | 389 | 118 | 0 |
-| 2 | trader | Market Stall | 3.0 ms | 297 | 118 | 0 |
-| 3 | blacksmith | Moon Brazier | 2.9 ms | 298 | 121 | 0 |
-| 4 | wave planner | Plague Clinic | 1.25 ms | 164 | 47 | 0 |
-| 5 | talents | Talent header | 1.9 ms | 122 | 66 | 18 |
-| 6 | endless | Haunted Well | 1.05 ms | 109 | 47 | 0 |
-| 7 | endless (late game) | Haunted Well | 2.86 ms | 197 | 87 | 0 |
-| 8 | wave planner (late game) | Plague Clinic | 2.46 ms | 308 | 87 | 0 |
+The benchmark installs a stand-in 2D canvas, otherwise no atlas could bake in
+node and every label would be a canvas Text: each glyph measures as a fixed
+fraction of the font size, so the bake still runs for real (layout, texture,
+font data, advances) while the numbers stay deterministic. That stand-in also
+charges the bake to the shop rows' millisecond column; real shaping is
+`perf:menus`' job.
+
+| rank | menu | opens from | median | objects | texts | labels | tex | icons |
+|---|---|---|---|---|---|---|---|---|
+| 1 | bag | Gear header | 3.44 ms | 206 | 0 | 45 | 3 | 0 |
+| 2 | wave planner (late game) | Plague Clinic | 3.38 ms | 308 | 87 | 87 | 0 | 0 |
+| 3 | trader | Market Stall | 3.33 ms | 70 | 0 | 26 | 3 | 0 |
+| 4 | talents | Talent header | 2.55 ms | 123 | 66 | 66 | 0 | 0 |
+| 5 | blacksmith | Moon Brazier | 2.48 ms | 117 | 0 | 49 | 3 | 0 |
+| 6 | endless (late game) | Haunted Well | 2.36 ms | 165 | 55 | 55 | 0 | 0 |
+| 7 | wave planner | Plague Clinic | 2.29 ms | 164 | 47 | 47 | 0 | 0 |
+| 8 | endless | Haunted Well | 1.53 ms | 93 | 31 | 31 | 0 | 0 |
 
 The two "late game" rows build the same panels against a 16-rival roster
 instead of 8. Roster panels build one row per enemy (collapsed groups
 included), so these are the worst case a small save cannot show: wave planner
-goes 164 → 308 objects and 47 → 87 texts and Endless 109 → 197 / 47 → 87. They
+goes 164 → 308 objects and 47 → 87 labels and Endless 93 → 165 / 31 → 55. They
 are separate menu ids, so the gate covers them too and a change that only scales
 with row count cannot pass on the small save.
+
+Shop and bag rows show `texts: 0` and three `textures`: every label there draws
+from a baked atlas. The roster and talent rows still build canvas Texts (their
+panels have not moved onto `kit.label`).
 
 Compare or re-record against the committed baseline
 (`scripts/data/menu-build-baseline.json`):

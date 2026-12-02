@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import { textLabel } from "./cardLabelAtlas";
 import {
   DgKit,
   fitText,
@@ -230,7 +231,7 @@ describe("DgKit helpers", () => {
     const runs = [0, 1, 2].map(() => fake(addText(0, 0, "", {})));
     for (const [i, t] of runs.entries()) t.text = ["20 dmg", " · ", "extra"][i];
     layoutRuns(
-      runs as unknown as Phaser.GameObjects.Text[],
+      runs.map((t) => textLabel(t as unknown as Phaser.GameObjects.Text)),
       [{ text: "20 dmg" }, { text: " · " }],
       0,
       0,
@@ -276,6 +277,8 @@ function statText(str: string) {
 
 function statKit() {
   return {
+    // No scene: `createCardLabel` falls back to this canvas stand-in.
+    scene: {},
     text: (_x: number, _y: number, str: string) => statText(str),
   } as unknown as DgKit;
 }
@@ -286,7 +289,7 @@ describe("statLine", () => {
     const parts = Array.from({ length: 13 }, (_, i) => ({ text: `s${i} ` }));
     line.layout(parts, 0, 0, 10_000, "#ffffff");
     expect(line.runs).toHaveLength(13);
-    expect(line.runs.every((r) => r.visible)).toBe(true);
+    expect(line.runs.every((r) => r.obj.visible)).toBe(true);
     expect(line.runs.map((r) => r.text)).toEqual(parts.map((p) => p.text));
   });
 
@@ -297,7 +300,7 @@ describe("statLine", () => {
     expect(line.runs[0]!.text).toBe("aaaa");
     expect(line.runs[1]!.text.endsWith("…")).toBe(true);
     // Everything after the trimmed run is hidden (nothing can fit past it).
-    expect(line.runs[2]!.visible).toBe(false);
+    expect(line.runs[2]!.obj.visible).toBe(false);
   });
 
   it("never ends the line on a separator", () => {
@@ -309,7 +312,7 @@ describe("statLine", () => {
       30,
       "#ffffff",
     );
-    const last = line.runs.filter((r) => r.visible).at(-1)!;
+    const last = line.runs.filter((r) => r.obj.visible).at(-1)!;
     expect(last.text).not.toMatch(/^[\s·]+$/);
   });
 
@@ -317,7 +320,7 @@ describe("statLine", () => {
     const line = statLine(statKit());
     line.layout([{ text: "aaaa" }], 0, 0, 100, "#ffffff");
     line.hide();
-    expect(line.runs.every((r) => !r.visible)).toBe(true);
+    expect(line.runs.every((r) => !r.obj.visible)).toBe(true);
   });
 });
 

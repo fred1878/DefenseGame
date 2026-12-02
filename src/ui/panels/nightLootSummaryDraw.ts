@@ -11,6 +11,7 @@ import {
   type StatLine,
   type Tap,
 } from "../gearPanel/dgPanelKit";
+import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
   VERDICT_LABEL,
   VERDICT_PART,
@@ -41,8 +42,9 @@ export const VERDICT_LINE: Record<DropVerdict, string> = {
 export type DropRowView = {
   uid: number;
   box: ReturnType<DgKit["box"]>;
+  /** A canvas Text: a glowing name needs the pixel halo only Text can draw. */
   name: Phaser.GameObjects.Text;
-  sub: Phaser.GameObjects.Text;
+  sub: CardLabel;
   /** Stat line plus where it is laid out. */
   stat: {
     line: StatLine;
@@ -51,7 +53,7 @@ export type DropRowView = {
     right: number;
   };
   verdict: Phaser.GameObjects.Image | null;
-  verdictLabel: Phaser.GameObjects.Text;
+  verdictLabel: CardLabel;
   info: Tap;
   equip: Button;
 };
@@ -59,7 +61,7 @@ export type DropRowView = {
 export function paintDropRow(view: DropRowView, row: NightDropRow): void {
   setTextGlow(view.name, row.color, row.glow);
   fitText(view.name, row.name, ROW_NAME_W);
-  fitText(view.sub, row.sub, ROW_NAME_W);
+  view.sub.fit(row.sub, ROW_NAME_W);
   view.stat.line.layout(
     row.statParts,
     view.stat.x,
@@ -130,14 +132,13 @@ export function sectionLabel(
   y: number,
   text: string,
 ): void {
-  kit
-    .text(x, y + 6, text, {
-      size: 11,
-      bold: true,
-      color: DG_THEME.accentGold,
-      originY: 0.5,
-    })
-    .setLetterSpacing(1.5);
+  kit.label(x, y + 6, text, {
+    size: 11,
+    bold: true,
+    color: DG_THEME.accentGold,
+    originY: 0.5,
+    letterSpacing: 1.5,
+  });
 }
 
 export function statPlate(
@@ -152,14 +153,13 @@ export function statPlate(
     radius: 6,
     frame: "dark",
   });
-  kit
-    .text(x + 12, s.y + 14, label, {
-      size: 10,
-      bold: true,
-      color: DG_THEME.accentGold,
-      originY: 0.5,
-    })
-    .setLetterSpacing(1);
+  kit.label(x + 12, s.y + 14, label, {
+    size: 10,
+    bold: true,
+    color: DG_THEME.accentGold,
+    originY: 0.5,
+    letterSpacing: 1,
+  });
 }
 
 export function coinValue(
@@ -196,7 +196,7 @@ export function wallValue(
       originY: 0.5,
     })
     .setStroke("#000000", 3);
-  kit.text(x + 16 + hp.width, s.y + 40, `/ ${summary.wallHpMax} HP`, {
+  kit.label(x + 16 + hp.width, s.y + 40, `/ ${summary.wallHpMax} HP`, {
     size: 11,
     color: DG_THEME.textSecondary,
     originY: 0.5,
@@ -234,16 +234,16 @@ export function tipRow(
   );
   kit.root.add(g);
   kit.icon(x + 30, y + TIP_H / 2, tip.icon, 18, DG_THEME.accentGoldBright);
-  kit.text(x + 58, y + 12, tip.title, {
+  kit.label(x + 58, y + 12, tip.title, {
     size: 15,
     title: true,
     color: DG_THEME.textPrimary,
   });
-  const body = kit.text(x + 58, y + 33, "", {
+  const body = kit.label(x + 58, y + 33, "", {
     size: 11,
     color: DG_THEME.textSecondary,
   });
-  fitText(body, tip.body, w - 70);
+  body.fit(tip.body, w - 70);
 }
 
 /** Bind Enter / Space to the return action; returns the unbind. */

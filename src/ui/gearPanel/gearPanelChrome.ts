@@ -14,12 +14,8 @@ import {
   type ModalPanel,
 } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
-import {
-  cardStatLine,
-  createCardLabel,
-  type CardLabel,
-} from "./cardLabelAtlas";
-import { DgKit, type Box, type Button, type Tap } from "./dgPanelKit";
+import { createCardLabel, type CardLabel } from "./cardLabelAtlas";
+import { DgKit, statLine, type Box, type Button, type Tap } from "./dgPanelKit";
 import type { ActionView, ShopCardView } from "./shopPanelView";
 
 export { createDetailBox, type DetailBox } from "./gearPanelDetail";
@@ -117,7 +113,7 @@ export function createCard(
   /** Stat line: runs grow to fit the item, so no stat is dropped by a pool. */
   // Anchored to the tile's ring, the first object of the card: a run built on
   // the first show still draws under whatever the panel built after the card.
-  const stats = cardStatLine(kit, 12, tile.ring);
+  const stats = statLine(kit, 12, tile.ring);
   let name: CardLabel | null = null;
   let price: CardLabel | null = null;
   let coin: Phaser.GameObjects.Image | null = null;

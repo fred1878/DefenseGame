@@ -5,14 +5,7 @@ import type { GearCatalog } from "../../gear/gearTypes";
 import { imprintTrait, salvageTrait } from "../../gear/traitSmith";
 import type { ModalInputLease } from "../../input/modalBackdrop";
 import { DG_THEME } from "../theme/dgTheme";
-import {
-  fitText,
-  type Box,
-  type Button,
-  type DgKit,
-  type Tap,
-  type Tile,
-} from "../gearPanel/dgPanelKit";
+import type { Box, Button, DgKit, Tap, Tile } from "../gearPanel/dgPanelKit";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
   createDetailBox,
@@ -55,7 +48,7 @@ const ACTION_Y = 920;
 type ChipCell = {
   id: string | null;
   box: Box;
-  label: Phaser.GameObjects.Text;
+  label: CardLabel;
   tap: Tap;
 };
 
@@ -79,7 +72,7 @@ export class TraitwrightPanel {
   private readonly closeTap: Tap;
   private readonly bagLabel: ReturnType<DgKit["section"]>;
   private readonly pager: ReturnType<DgKit["pager"]>;
-  private readonly sortText: Phaser.GameObjects.Text;
+  private readonly sortText: CardLabel;
   private readonly sortTap: Tap;
   private readonly tiles: TileCell[] = [];
   private readonly chipLabel: ReturnType<DgKit["section"]>;
@@ -127,7 +120,7 @@ export class TraitwrightPanel {
       frame: "btn",
     });
     kit.icon(SORT_X + 18, SORT_Y + SORT_H / 2, "sort", 16);
-    this.sortText = kit.text(SORT_X + 30, SORT_Y + SORT_H / 2, "", {
+    this.sortText = kit.label(SORT_X + 30, SORT_Y + SORT_H / 2, "", {
       size: 13,
       originY: 0.5,
     });
@@ -171,7 +164,7 @@ export class TraitwrightPanel {
           stroke: DG_THEME.borderIron,
           radius: 12,
         }),
-        label: kit.text(x + CHIP_W / 2, y + CHIP_H / 2, "", {
+        label: kit.label(x + CHIP_W / 2, y + CHIP_H / 2, "", {
           size: 12,
           bold: true,
           originX: 0.5,
@@ -207,6 +200,7 @@ export class TraitwrightPanel {
       "sparkles",
       () => this.onImprint(),
     );
+    // Canvas Text: the footnote wraps, which only a canvas Text lays out.
     this.footnote = kit.text(270, 986, "", {
       size: 12,
       color: DG_THEME.textSecondary,
@@ -317,7 +311,7 @@ export class TraitwrightPanel {
       chip.label
         .setText(c.label)
         .setColor(c.selected ? DG_THEME.bgPanel : DG_THEME.textPrimary);
-      fitText(chip.label, c.label, CHIP_W - 10);
+      chip.label.fit(c.label, CHIP_W - 10);
     });
 
     this.detail.show(v.detail, "Pick a bag item to work on.");

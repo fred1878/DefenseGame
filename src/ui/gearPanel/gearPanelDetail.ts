@@ -113,16 +113,20 @@ export function fitDetailLines(count: number, area: number): DetailLineFit {
 
 type DetailLineSlot = {
   icon: Phaser.GameObjects.Image | null;
-  /** Line runs: prefix, rolled value (band colour), suffix. */
+  /**
+   * Line runs: prefix, rolled value (band colour), suffix. Canvas Texts: a line
+   * can ask for a smaller size than its neighbours (`setFontSize`), which the
+   * atlas label does not offer.
+   */
   runs: Phaser.GameObjects.Text[];
-  tag: Phaser.GameObjects.Text;
+  tag: CardLabel;
 };
 
 type CompareRowSlot = {
-  label: Phaser.GameObjects.Text;
-  from: Phaser.GameObjects.Text;
-  to: Phaser.GameObjects.Text;
-  delta: Phaser.GameObjects.Text;
+  label: CardLabel;
+  from: CardLabel;
+  to: CardLabel;
+  delta: CardLabel;
 };
 
 /** The lazily built half of the card: everything an item needs to be painted. */
@@ -130,8 +134,9 @@ type DetailContent = {
   lines: readonly DetailLineSlot[];
   rows: readonly CompareRowSlot[];
   divider: Box;
-  cmpTitle: Phaser.GameObjects.Text;
-  against: Phaser.GameObjects.Text;
+  cmpTitle: CardLabel;
+  against: CardLabel;
+  /** Wrapped paragraph: a canvas Text, the atlas draws one line. */
   info: Phaser.GameObjects.Text;
 };
 
@@ -161,11 +166,11 @@ type DetailParts = {
   name: CardLabel;
   subline: CardLabel;
   infoBox: Box | null;
-  infoGlyph: Phaser.GameObjects.Text | null;
+  infoGlyph: CardLabel | null;
   infoTap: Tap | null;
   /** Minimise / expand button, left of the info button. */
   shrinkBox: Box | null;
-  shrinkGlyph: Phaser.GameObjects.Text | null;
+  shrinkGlyph: CardLabel | null;
   shrinkTap: Tap | null;
   content: DetailContent | null;
 };
@@ -248,7 +253,7 @@ export function createDetailBox(
       strokeWidth: 1,
       radius: 11,
     });
-    card.infoGlyph = kit.text(DETAIL_RIGHT - 23, atTop + 25, "i", {
+    card.infoGlyph = kit.label(DETAIL_RIGHT - 23, atTop + 25, "i", {
       size: 12,
       title: true,
       bold: true,
@@ -267,7 +272,7 @@ export function createDetailBox(
       strokeWidth: 1,
       radius: 11,
     });
-    card.shrinkGlyph = kit.text(DETAIL_RIGHT - 53, atTop + 25, "–", {
+    card.shrinkGlyph = kit.label(DETAIL_RIGHT - 53, atTop + 25, "–", {
       size: 13,
       bold: true,
       color: DG_THEME.accentGoldBright,
@@ -396,16 +401,18 @@ function ensureContent(card: DetailParts): DetailContent {
   const { kit } = card;
   const lines: DetailLineSlot[] = Array.from({ length: DETAIL_LINES }, () => ({
     icon: kit.icon(STAT_ICON_X, 0, "star", STAT_ICON_SIZE),
+    // Canvas Texts: a line can ask for a smaller size than its neighbours.
     runs: Array.from({ length: 3 }, () =>
       kit.text(TEXT_X, 0, "", { size: 14, originY: 0.5 }),
     ),
-    tag: kit.text(DETAIL_RIGHT, 0, "", {
+    tag: kit.label(DETAIL_RIGHT, 0, "", {
       size: 12,
       color: DG_THEME.textSecondary,
       originX: 1,
       originY: 0.5,
     }),
   }));
+  // Wrapped paragraph: the atlas draws one line, so this one stays a Text.
   const info = kit.text(TEXT_X, 0, "", {
     size: 13,
     color: DG_THEME.textSecondary,
@@ -416,38 +423,37 @@ function ensureContent(card: DetailParts): DetailContent {
     fill: DG_THEME.borderIron,
     radius: 0,
   });
-  const cmpTitle = kit
-    .text(TEXT_X, 0, "", {
-      size: 12,
-      bold: true,
-      color: DG_THEME.accentGold,
-      originY: 0.5,
-    })
-    .setLetterSpacing(1.5);
-  const against = kit.text(DETAIL_RIGHT, 0, "", {
+  const cmpTitle = kit.label(TEXT_X, 0, "", {
+    size: 12,
+    bold: true,
+    color: DG_THEME.accentGold,
+    originY: 0.5,
+    letterSpacing: 1.5,
+  });
+  const against = kit.label(DETAIL_RIGHT, 0, "", {
     size: 12,
     originX: 1,
     originY: 0.5,
   });
   const rows: CompareRowSlot[] = Array.from({ length: DETAIL_ROWS }, () => ({
-    label: kit.text(TEXT_X, 0, "", {
+    label: kit.label(TEXT_X, 0, "", {
       size: 14,
       color: DG_THEME.textSecondary,
       originY: 0.5,
     }),
-    from: kit.text(370, 0, "", {
+    from: kit.label(370, 0, "", {
       size: 14,
       color: DG_THEME.textMuted,
       originX: 1,
       originY: 0.5,
     }),
-    to: kit.text(438, 0, "", {
+    to: kit.label(438, 0, "", {
       size: 14,
       bold: true,
       originX: 1,
       originY: 0.5,
     }),
-    delta: kit.text(DETAIL_RIGHT, 0, "", {
+    delta: kit.label(DETAIL_RIGHT, 0, "", {
       size: 13,
       bold: true,
       originX: 1,
@@ -653,8 +659,8 @@ function layoutCompareRows(input: {
   rows: readonly CompareRowSlot[];
   detail: DetailView;
   divider: Box;
-  cmpTitle: Phaser.GameObjects.Text;
-  against: Phaser.GameObjects.Text;
+  cmpTitle: CardLabel;
+  against: CardLabel;
   y: number;
   limit: number;
   /** Rows to draw: all of them unless the card ran out of room. */
@@ -671,7 +677,7 @@ function layoutCompareRows(input: {
     .setVisible(true);
   against.setPosition(DETAIL_RIGHT, y).setColor(detail.againstColor);
   against.setVisible(true);
-  fitText(against, detail.against, 260);
+  against.fit(detail.against, 260);
   y += CMP_ROWS_GAP;
   if (detail.rows.length === 0) {
     rows[0]!.label.setPosition(TEXT_X, y).setText("No stat change");
