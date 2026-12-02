@@ -65,9 +65,10 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   fed only by shots. See
   [DATA_FIELDS.md](./DATA_FIELDS.md#talentsjson).
 - **Safety on load.** Saved ranks are dropped when their id is unknown, clamped
-  to `maxRank`, then replayed station by station against the current tree. If
-  any rank no longer fits (removed node, lowered `maxRank`, broken chain or
-  pick-one clash), the whole tree is refunded, so vigils are never lost.
+  to `maxRank`, then replayed station by station against the current tree. A
+  rank that no longer fits (removed node, lowered `maxRank`, broken chain or
+  pick-one clash) is refunded on its own and the rest of the build stays, so an
+  edit costs vigils instead of the whole tree — and vigils are never lost.
 
 ## Current content
 
