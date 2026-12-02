@@ -151,10 +151,10 @@ const ENEMY_BASE_ART: readonly EnemySpriteSheet[] = [
 ];
 
 /** Every archetype across its three tiers: only the colours differ. */
-const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] =
-  ENEMY_BASE_ART.flatMap((art) =>
+const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = ENEMY_BASE_ART.flatMap(
+  (art) =>
     ENEMY_TIER_SUFFIXES.map((tier) => ({ ...art, id: `${art.id}${tier}` })),
-  );
+);
 
 const sheetTextureKey = (
   sheet: EnemySpriteSheet,
