@@ -6,6 +6,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_grunt",
+    "placeholderArt": true,
     "displayName": "Grunt",
     "breachDetourCells": 30,
     "combat": {
@@ -50,6 +51,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_grunt",
+    "placeholderArt": true,
     "displayName": "Grunt Veteran",
     "breachDetourCells": 30,
     "combat": {
@@ -94,6 +96,7 @@
     "damageType": "impact",
     "behavior": "charger",
     "textureKey": "enemy_grunt",
+    "placeholderArt": true,
     "displayName": "Grunt Champion",
     "breachDetourCells": 30,
     "combat": {
@@ -150,6 +153,7 @@
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser",
+    "placeholderArt": true,
     "displayName": "Bruiser",
     "breachDetourCells": 20,
     "combat": {
@@ -194,6 +198,7 @@
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser",
+    "placeholderArt": true,
     "displayName": "Bruiser Vanguard",
     "breachDetourCells": 20,
     "combat": {
@@ -238,6 +243,7 @@
     "damageType": "impact",
     "behavior": "bruiser",
     "textureKey": "enemy_bruiser",
+    "placeholderArt": true,
     "displayName": "Bruiser Colossus",
     "breachDetourCells": 18,
     "combat": {
@@ -405,6 +411,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_skirmisher",
+    "placeholderArt": true,
     "displayName": "Skirmisher",
     "breachDetourCells": 40,
     "combat": {
@@ -449,6 +456,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_skirmisher",
+    "placeholderArt": true,
     "displayName": "Skirmisher Elite",
     "breachDetourCells": 40,
     "combat": {
@@ -493,6 +501,7 @@
     "damageType": "impact",
     "behavior": "meleeChaser",
     "textureKey": "enemy_skirmisher",
+    "placeholderArt": true,
     "displayName": "Skirmisher Duelist",
     "breachDetourCells": 40,
     "combat": {
@@ -921,6 +930,7 @@
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper",
+    "placeholderArt": true,
     "displayName": "Fast Sapper",
     "breachDetourCells": 4,
     "structureDamageMul": 6,
@@ -969,6 +979,7 @@
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper",
+    "placeholderArt": true,
     "displayName": "Sapper Breaker",
     "breachDetourCells": 4,
     "structureDamageMul": 7,
@@ -1017,6 +1028,7 @@
     "damageType": "impact",
     "behavior": "wallSiege",
     "textureKey": "enemy_fast_sapper",
+    "placeholderArt": true,
     "displayName": "Sapper Demolisher",
     "breachDetourCells": 3,
     "structureDamageMul": 9,
@@ -1566,6 +1578,7 @@
     "damageType": "impact",
     "behavior": "ward",
     "textureKey": "enemy_ward",
+    "placeholderArt": true,
     "displayName": "Ward",
     "breachDetourCells": 45,
     "combat": {
@@ -1620,6 +1633,7 @@
     "damageType": "impact",
     "behavior": "ward",
     "textureKey": "enemy_ward",
+    "placeholderArt": true,
     "displayName": "Ward Sentinel",
     "breachDetourCells": 45,
     "combat": {
@@ -1674,6 +1688,7 @@
     "damageType": "impact",
     "behavior": "ward",
     "textureKey": "enemy_ward",
+    "placeholderArt": true,
     "displayName": "Ward Bastion",
     "breachDetourCells": 45,
     "combat": {

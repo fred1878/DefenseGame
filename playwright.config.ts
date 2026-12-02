@@ -4,6 +4,12 @@ import { defineConfig, devices } from "@playwright/test";
 const previewHost = process.env.E2E_HOST ?? "127.0.0.1";
 const previewPort = process.env.E2E_PORT ?? "4173";
 const baseURL = `http://${previewHost}:${previewPort}`;
+/**
+ * A real Chromium would play the game's SFX out of the host's speakers for
+ * every spec, which is noise in CI and at the desk. Mute the tab by default; a
+ * spec that has to hear the audio opts back in with `E2E_SOUND=1`.
+ */
+const MUTE_AUDIO = process.env.E2E_SOUND !== "1";
 
 /**
  * Worker defaults come from the worker/shard benchmark in docs/TESTING.md:
@@ -34,6 +40,7 @@ export default defineConfig({
   timeout: 90_000,
   use: {
     baseURL,
+    ...(MUTE_AUDIO ? { launchOptions: { args: ["--mute-audio"] } } : {}),
     trace: process.env.CI ? "on-first-retry" : "retain-on-failure",
     screenshot: "only-on-failure",
     viewport: { width: 540, height: 1200 },

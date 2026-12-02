@@ -9,7 +9,7 @@ import {
   type EnemyInstance,
 } from "../../entities/Enemy";
 import { cancelEnemyMeleeFxTimer } from "../../combat/fx/enemyMeleeFxSchedule";
-import { SPRITE_DISPLAY } from "../../content/assets";
+import { enemySpriteDisplaySize } from "../../content/enemySpriteSheets";
 import { worldDisplayPx } from "../../config/worldScale";
 import { hideEliteAura, syncEliteEnemyLook } from "./EliteEnemyFx";
 import {
@@ -181,7 +181,7 @@ export function spawnDefenseEnemyAt(
     host.scene,
     enemy,
     spawnDef.elite === true,
-    worldDisplayPx(SPRITE_DISPLAY.enemy, host.scene.registry),
+    worldDisplayPx(enemySpriteDisplaySize(spawnDef.textureKey), host.scene.registry),
     host.maskWorldObject,
   );
   host.enemyGroup.add(enemy.sprite);
