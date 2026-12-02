@@ -143,7 +143,7 @@ describe("shopPanelView", () => {
     ];
     const tc = shopCards(trader, s, buy());
     expect(tc.map((c) => c.meta)).toEqual([
-      "Helm · ilvl 3 · 1 left",
+      "Helm · 1 left",
       "Bomb · 0 owned · 2 left",
       "Bomb · 0 owned",
     ]);

@@ -68,7 +68,6 @@ import { markE2EAssetsLoaded } from "../e2e/e2eAssets";
 import {
   createTownHeader,
   createTownHeaderButtons,
-  formatTownStatus,
   type TownHud,
 } from "./town/TownHeader";
 import { TownOverlays } from "./town/TownOverlays";
@@ -85,7 +84,6 @@ import { createSaveFailureNotice } from "../ui/panels/SaveFailureNotice";
 
 export class TownScene extends Phaser.Scene {
   private save!: SaveGame;
-  private statusText!: Phaser.GameObjects.Text;
   private hud!: TownHud;
   private world!: TownIsoWorld;
   private debugButton!: ReturnType<typeof createTouchButton>;
@@ -141,7 +139,7 @@ export class TownScene extends Phaser.Scene {
     applySaveLoadout(this.save);
 
     this.hud = createTownHeader(this);
-    this.statusText = this.hud.statusText;
+    this.hud.showStatus(this.save, store);
     this.world = new TownIsoWorld(this);
     const growth = townGrowthView(this.save.buildings);
     this.world.build(growth.stage, growth.nextStageTownLevel);
@@ -516,7 +514,7 @@ export class TownScene extends Phaser.Scene {
   }
 
   private flashTransientStatus(message: string, store: DataStore): void {
-    this.statusText.setText(message);
+    this.hud.showMessage(message);
     if (this.statusFlashEvent) {
       this.statusFlashEvent.remove(false);
     }
@@ -530,7 +528,7 @@ export class TownScene extends Phaser.Scene {
   }
 
   private refreshStatus(store: DataStore): void {
-    this.statusText.setText(formatTownStatus(this.save, store));
+    this.hud.showStatus(this.save, store);
     this.refreshBuildingOverlays(store);
   }
 }

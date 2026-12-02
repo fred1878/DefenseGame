@@ -10,7 +10,6 @@ import { goldAfterRow, type CompareRow } from "../../gear/gearCompare";
 import { bagItems } from "../../gear/inventory";
 import { createBaseItem } from "../../gear/itemGen";
 import { resolveItem } from "../../gear/itemStats";
-import { displayItemLevel } from "../../gear/gearText";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
 import type { GearCatalog } from "../../gear/gearTypes";
 import {
@@ -195,7 +194,8 @@ function entryCard(
     name: r.name,
     nameColor: r.rarity.color,
     ...(perfectAffixGlow(r) ? { glow: true } : {}),
-    meta: `${itemTypeShort(r.base.type)} · ilvl ${displayItemLevel(r)}${left}`,
+    // The tile badge already shows the item level; the row keeps type and stock.
+    meta: `${itemTypeShort(r.base.type)}${left}`,
     metaColor: DG_THEME.textSecondary,
     stat: statParts.map((p) => p.text).join(""),
     statParts,

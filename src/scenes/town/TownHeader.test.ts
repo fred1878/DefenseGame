@@ -68,7 +68,7 @@ function chain(init: Record<string, unknown> = {}): Record<string, unknown> {
 import {
   createTownHeader,
   createTownHeaderButtons,
-  formatTownStatus,
+  townStatusView,
 } from "./TownHeader";
 import {
   TOWN_NIGHT_COUNTER,
@@ -82,7 +82,14 @@ function fakeScene() {
   const rects: unknown[] = [];
   const scene = {
     registry: { get: () => undefined },
-    textures: { exists: () => true },
+    textures: {
+      exists: () => true,
+      get: () => ({
+        has: () => true,
+        add: () => undefined,
+        setFilter: () => undefined,
+      }),
+    },
     cameras: { main: chain() },
     scale: {},
     add: {
@@ -209,7 +216,7 @@ describe("TownHeader", () => {
     expect(state.dims["dg-fullscreen"]).toBe(true);
   });
 
-  it("formatTownStatus keeps wall and build lines only", () => {
+  it("townStatusView keeps the wall line, its cost and the build id apart", () => {
     const store = {
       buildings: { wall: { maxLevel: 3, costByLevel: [50, 100, 200] } },
     } as never;
@@ -220,9 +227,76 @@ describe("TownHeader", () => {
       townWallHp: 80,
       townWallHpMax: 120,
     } as never;
-    const text = formatTownStatus(save, store);
-    expect(text).toContain("Wall L1 (HP 80/120) — next 100g");
-    expect(text).not.toMatch(/Night|Gold/);
-    expect(text.split("\n")).toHaveLength(2);
+    const view = townStatusView(save, store);
+    expect(view.wall).toBe("Wall L1 (HP 80/120) — next");
+    expect(view.cost).toBe("100g");
+    expect(`${view.wall} ${view.cost} ${view.build}`).not.toMatch(/Night|Gold/);
+  });
+
+  it("paints the wall cost as its own amount after the wall line", () => {
+    const { scene, texts } = fakeScene();
+    const hud = createTownHeader(scene);
+    const store = {
+      buildings: { wall: { maxLevel: 3, costByLevel: [50, 100, 200] } },
+    } as never;
+    const save = {
+      night: 1,
+      gold: 0,
+      buildings: { wall: 1 },
+      townWallHp: 80,
+      townWallHpMax: 120,
+    } as never;
+    hud.showStatus(save, store);
+    const wall = texts.find(
+      (t) => t.text === "Wall L1 (HP 80/120) — next",
+    ) as Record<string, unknown>;
+    const amount = texts.find((t) => t.text === "100g") as Record<
+      string,
+      unknown
+    >;
+    expect(wall).toBeDefined();
+    expect(amount).toBeDefined();
+    // The amount starts past the wall line: the coin sits in that gap.
+    expect(amount.x as number).toBeGreaterThan(
+      (wall.x as number) + (wall.width as number),
+    );
+
+    // A message takes the block over; the next showStatus brings it back.
+    hud.showMessage("Need 100g (have 10g)");
+    expect(texts.some((t) => t.text === "Need 100g (have 10g)")).toBe(true);
+    hud.showStatus(save, store);
+    expect(texts.some((t) => t.text === "100g")).toBe(true);
+  });
+
+  it("keeps a max-level wall's line free of a cost", () => {
+    const { scene, texts } = fakeScene();
+    const hud = createTownHeader(scene);
+    const store = {
+      buildings: { wall: { maxLevel: 2, costByLevel: [50, 100] } },
+    } as never;
+    hud.showStatus(
+      {
+        night: 1,
+        gold: 0,
+        buildings: { wall: 2 },
+        townWallHp: 80,
+        townWallHpMax: 120,
+      } as never,
+      store,
+    );
+    expect(texts.some((t) => t.text === "Wall L2 (HP 80/120)")).toBe(true);
+    expect(texts.some((t) => String(t.text).endsWith("g"))).toBe(false);
+  });
+
+  it("shrinks a big purse number so it cannot run under the coin", () => {
+    const { scene, texts } = fakeScene();
+    const hud = createTownHeader(scene);
+    hud.update({ night: 1, gold: 123456789 } as never, growth);
+    const trimmed = texts.find((t) => String(t.text).endsWith("…"));
+    expect(trimmed).toBeDefined();
+    expect(trimmed?.width as number).toBeLessThanOrEqual(64);
+    // Spending the gold lets the number grow back to its full size.
+    hud.update({ night: 1, gold: 5 } as never, growth);
+    expect(texts.some((t) => t.text === "5")).toBe(true);
   });
 });

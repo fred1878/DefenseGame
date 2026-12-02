@@ -20,7 +20,6 @@ import {
 } from "../gearPanel/nightDropView";
 import { DG_THEME, hexToInt } from "../theme/dgTheme";
 import type { UiIconName } from "../icons/uiIcons";
-import { hasUiPart } from "../layout/uiFrame";
 import { ROW_NAME_W, TIP_H } from "./nightLootSummaryLayout";
 
 export const VERDICT_COLOR: Record<DropVerdict, string> = {
@@ -171,15 +170,8 @@ export function coinValue(
   color: string,
 ): void {
   const cy = s.y + 46;
-  if (hasUiPart(kit.scene, "dg-coin")) {
-    kit.root.add(
-      kit.scene.add
-        .image(x + 22, cy, uiPartKey("dg-coin"))
-        .setDisplaySize(21, 20),
-    );
-  } else {
-    kit.icon(x + 22, cy, "coins", 18, DG_THEME.accentGold);
-  }
+  // The same gold icon as the trader / blacksmith gold pill and item prices.
+  kit.icon(x + 22, cy, "coins", 20, DG_THEME.accentGold);
   kit
     .text(x + 38, cy, value, {
       size: 24,

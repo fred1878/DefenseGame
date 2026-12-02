@@ -71,6 +71,24 @@ describe("town name plate", () => {
     expect(c.last("setY")).toEqual([50]);
   });
 
+  it("puts the coin between the action and its gold cost", () => {
+    const scene = fakeScene({ textures: [...parts, "ui_icons_24"] });
+    createTownPlate(
+      asScene(scene),
+      200,
+      300,
+      { name: "Empty plot", action: "Build", cost: "30g", locked: true },
+      20,
+    );
+    const texts = scene.made("text").map((t) => t.last("setText")?.[0]);
+    expect(texts).toContain("Build");
+    expect(texts).toContain("30g");
+    const coins = scene
+      .made("image")
+      .filter((i) => i.args[2] === "ui_icons_24");
+    expect(coins).toHaveLength(1);
+  });
+
   it("hides its parts while baked and reports a key that tracks content", () => {
     const scene = fakeScene({ textures: parts });
     const plate = createTownPlate(
