@@ -34,3 +34,7 @@ npm run test:coverage # CI's gate; needs --with-coverage above
 ```
 
 CI's `verify` job gates on `npm run test:coverage` (thresholds in `vitest.config.ts`), not `npm test`. Playwright, knip and `build:phaser` need the full toolchain (~700 MB). Agents and small VMs do not install it. On a big machine only: `DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`. GitHub Actions runs `npm ci --include=dev`.
+
+## Land changes through a PR
+
+`main` requires a pull request with green **`verify`** + **`e2e`** checks and an up-to-date branch; direct pushes are blocked. Push your branch and open a PR — the full toolchain above runs on GitHub runners, so the lean install stays sufficient locally.
