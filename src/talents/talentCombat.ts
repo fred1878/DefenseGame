@@ -9,6 +9,9 @@ import { setTalentHooks } from "../combat/rules/talentHooks";
 import { applyHealAmount } from "../combat/rules/healAmount";
 import { playerTuning } from "../config/player";
 import { gearArmourIsAllMail, gearMeleeDamageType } from "../gear/gearRuntime";
+import { liveRamps, type LiveRamp } from "../gear/affixRamps";
+import { rampLabel } from "../gear/gearText";
+import type { StatModifier } from "../gear/gearTypes";
 import { emptyAbilities, type TalentAbilities } from "./talentLogic";
 import { abilityLine } from "./talentText";
 import type { TalentAbility } from "./talentTypes";
@@ -652,6 +655,63 @@ export function talentBuffViews(): TalentBuffView[] {
     wardBuffView(),
     coinBuffView(),
   ].filter((view): view is TalentBuffView => view !== null);
+}
+
+/** A ramp's HUD title and icon, keyed by the stat it raises. */
+function rampBuffLook(stat: StatModifier["stat"]): {
+  label: string;
+  icon: TalentBuffIcon;
+} {
+  switch (stat) {
+    case "attackSpeedPct":
+      return {
+        label: "Haste",
+        icon: { sheet: "talent", name: "windy-stripes" },
+      };
+    case "spellDamagePct":
+      return {
+        label: "Mastery",
+        icon: { sheet: "talent", name: "magic-swirl" },
+      };
+    case "spellCooldownPct":
+      return {
+        label: "Quickening",
+        icon: { sheet: "talent", name: "hourglass" },
+      };
+    case "damagePct":
+      return {
+        label: "Reprisal",
+        icon: { sheet: "talent", name: "bloody-sword" },
+      };
+    default:
+      return {
+        label: "Ramp",
+        icon: { sheet: "talent", name: "crossed-swords" },
+      };
+  }
+}
+
+/** One HUD row per live gear ramp: current stacks and the decay clock. */
+function rampBuffView(ramp: LiveRamp, now: number): TalentBuffView | null {
+  const remainingMs = ramp.decayMs - Math.max(0, now - ramp.lastAt);
+  if (remainingMs <= 0 || ramp.stacks <= 0) return null;
+  const look = rampBuffLook(ramp.modifier.stat);
+  return {
+    id: ramp.key,
+    label: look.label,
+    icon: look.icon,
+    stacks: ramp.stacks,
+    remainingMs,
+    durationMs: ramp.decayMs,
+    detail: rampLabel(ramp),
+  };
+}
+
+/** Gear ramp stacks for the HUD strip, in the equipped ramp order. */
+export function gearRampBuffViews(now: number): TalentBuffView[] {
+  return liveRamps()
+    .map((ramp) => rampBuffView(ramp, now))
+    .filter((view): view is TalentBuffView => view !== null);
 }
 
 /**

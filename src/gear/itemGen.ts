@@ -1,7 +1,9 @@
 import { roundAffixRoll } from "./affixQuality";
 import type {
   AffixDef,
+  AffixParam,
   AffixPool,
+  BandValue,
   EquipSlot,
   GearCatalog,
   ItemBase,
@@ -11,7 +13,7 @@ import type {
   RarityId,
   RolledAffix,
 } from "./gearTypes";
-import { RARITY_IDS } from "./gearTypes";
+import { RARITY_IDS, RIDER_ARG_KEYS } from "./gearTypes";
 import { pickWeighted, randInt, type Rng } from "../core/rng";
 import { rollTrait, traitGenerationEffects } from "./traits";
 
@@ -43,6 +45,41 @@ export function affixTierFor(
   return best;
 }
 
+/**
+ * True when a roll at `itemLevel` may pick this affix: a tier is unlocked and
+ * the affix's window (its `maxItemLevel`, exclusive) has not closed. Generation
+ * only — `affixTierFor` still resolves the tier of an item that already
+ * carries an affix that has since retired.
+ */
+export function affixRollableAt(affix: AffixDef, itemLevel: number): boolean {
+  if (affixTierFor(affix, itemLevel) === undefined) return false;
+  return affix.maxItemLevel === undefined || itemLevel < affix.maxItemLevel;
+}
+
+/**
+ * Display name of the tier band the rolled tier sits in, when the affix authors
+ * `tierBands`. `tierMinItemLevel` is the tier's `minItemLevel` as saved on the
+ * roll; an unknown tier (or an item saved before the roll record existed) has
+ * no band name and callers fall back to the affix's own `label`.
+ */
+export function affixTierName(
+  affix: AffixDef,
+  tierMinItemLevel: number | undefined,
+): string | undefined {
+  if (tierMinItemLevel === undefined || !affix.tierBands) return undefined;
+  const index = affix.tiers.findIndex(
+    (tier) => tier.minItemLevel === tierMinItemLevel,
+  );
+  if (index < 0) return undefined;
+  const tierNumber = index + 1;
+  let name: string | undefined;
+  for (const band of affix.tierBands) {
+    if (band.from > tierNumber) break;
+    name = band.name;
+  }
+  return name;
+}
+
 /** Uniques of `rarity` whose roll level is reached and whose base fits `types`. */
 function eligibleUniques(
   catalog: GearCatalog,
@@ -53,6 +90,9 @@ function eligibleUniques(
   return Object.values(catalog.uniques).filter((u) => {
     if (u.rarity !== rarity) return false;
     if (u.itemLevel > itemLevel) return false;
+    // Bands, not widening: a unique that has aged out stops rolling rather
+    // than being replaced by the nearest one still in date.
+    if (itemLevel >= u.maxItemLevel) return false;
     const base = catalog.bases[u.baseId];
     return !!base && (!types || types.includes(base.type));
   });
@@ -161,6 +201,73 @@ function rollUniqueFor(
   );
 }
 
+/** A param that rolls per item, or undefined when the field is a plain number. */
+function asBand(param: AffixParam): BandValue | undefined {
+  return typeof param === "number" ? undefined : param;
+}
+
+/**
+ * The band params one effect authors, in a fixed field order. Only bands are
+ * listed: a plain number never draws, so adding a band is the only thing that
+ * changes an item's RNG sequence.
+ */
+function bandParams(def: AffixDef): Array<[string, BandValue]> {
+  const e = def.effect;
+  const out: Array<[string, BandValue]> = [];
+  const add = (key: string, param: AffixParam) => {
+    const band = asBand(param);
+    if (band) out.push([key, band]);
+  };
+  if ("proc" in e) {
+    add("chancePct", e.chancePct);
+    if ("ms" in e) add("ms", e.ms);
+  } else if ("mechanic" in e) {
+    const m = e.mechanic;
+    if (m.kind === "execute") add("belowPct", m.belowPct);
+    else if (m.kind === "wallbond") add("rangeWu", m.rangeWu);
+    else if (m.kind === "flurry" || m.kind === "momentum") {
+      add("maxStacks", m.maxStacks);
+      add("durationMs", m.durationMs);
+    }
+  } else if ("stat" in e) {
+    // Rider fields draw after the effect's own bands, in a fixed order, so a
+    // given seed still produces the same item after this feature lands. Ramp
+    // fields follow, in their own fixed order.
+    if (e.rider) {
+      add("rider.value", e.rider.value);
+      for (const key of RIDER_ARG_KEYS) {
+        const p = e.rider.args?.[key];
+        if (p !== undefined) add(`rider.args.${key}`, p);
+      }
+    }
+    if (e.ramp) {
+      add("ramp.perStack", e.ramp.perStack);
+      add("ramp.maxStacks", e.ramp.maxStacks);
+      add("ramp.decayMs", e.ramp.decayMs);
+    }
+  }
+  return out;
+}
+
+/**
+ * Resolve every band param of `def` from the same seeded RNG, in field order.
+ * Returns undefined when the effect authors no bands, so plain-number rows keep
+ * their exact previous draw sequence. The resolved numbers are persisted on the
+ * roll: the item keeps what it rolled, and `itemStats` stays RNG-free.
+ */
+export function resolveAffixParams(
+  def: AffixDef,
+  rng: Rng,
+): Record<string, number> | undefined {
+  const bands = bandParams(def);
+  if (bands.length === 0) return undefined;
+  const params: Record<string, number> = {};
+  for (const [key, band] of bands) {
+    params[key] = randInt(rng, band.min, band.max);
+  }
+  return params;
+}
+
 /**
  * Uniform value in `[min, max]` (inclusive), kept to 2 decimal places so a roll
  * keeps its precision instead of collapsing to a whole percent.
@@ -190,7 +297,7 @@ function rollAffixes(
   const pool = Object.values(catalog.affixes).filter(
     (a) =>
       a.types.includes(type) &&
-      affixTierFor(a, itemLevel) &&
+      affixRollableAt(a, itemLevel) &&
       !banned(a) &&
       (!a.requires?.subtypes ||
         (subtype !== undefined && a.requires.subtypes.includes(subtype))),
@@ -231,6 +338,8 @@ function rollAffixes(
       const spells = affix.effect.spells;
       rolled.spell = spells[randInt(rng, 0, spells.length - 1)]!;
     }
+    const params = resolveAffixParams(affix, rng);
+    if (params) rolled.params = params;
     out.push(rolled);
   }
   return out;

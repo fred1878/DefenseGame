@@ -3,6 +3,12 @@ import { afterEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { Damageable } from "../../combat/rules/DamageSystem";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import { playerTuning } from "../../config/player";
+import {
+  configureRamps,
+  noteRampEvent,
+  rampStacks,
+} from "../../gear/affixRamps";
+import type { AffixRampState } from "../../gear/gearTypes";
 import { setSpellCatalog } from "../../content/spells";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { Player } from "../../entities/Player";
@@ -255,6 +261,42 @@ describe("tickDefenseProjectiles enemy shots", () => {
     tickDefenseProjectiles(host, 16);
 
     expect(host.flashNova).not.toHaveBeenCalled();
+  });
+});
+
+describe("tickDefenseProjectiles weapon miss", () => {
+  const ramp: AffixRampState = {
+    key: "1:of_haste",
+    source: "consecutiveHit",
+    perStack: 2,
+    maxStacks: 4,
+    decayMs: 1500,
+    modifier: { stat: "attackSpeedPct", value: 2 },
+  };
+
+  afterEach(() => configureRamps([]));
+
+  it("clears consecutive-hit stacks when a weapon shot expires", () => {
+    configureRamps([ramp]);
+    noteRampEvent("consecutiveHit", 1000);
+    expect(rampStacks()).toHaveLength(1);
+
+    const { sprite } = shotSprite(vi.fn(), 100, 0);
+    const shot: PlayerProjectile = {
+      id: "p0",
+      sprite,
+      damage: 12,
+      damageType: "impact",
+      maxTravel: 10,
+      traveled: 10,
+      prevX: 0,
+      prevY: 0,
+    };
+    const host = makeHost([], { projectiles: [shot] }, { x: 1000, y: 1000 });
+
+    tickDefenseProjectiles(host, 16);
+
+    expect(rampStacks()).toEqual([]);
   });
 });
 

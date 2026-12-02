@@ -20,9 +20,12 @@ import {
   applyGearLoadout,
   gearActiveAbilities,
   gearActiveCooldownRemaining,
+  gearArmourReduction,
   gearDamageTakenMult,
   gearDamageTypeMult,
+  gearDefenceStats,
   gearFlushDeferredHits,
+  gearNotePlayerMotion,
   gearNoteEnemyKilled,
   gearNoteWeaponHit,
   gearRangedProjectile,
@@ -101,6 +104,7 @@ const RALLY_CATALOG: GearCatalog = {
       rarity: "legendary",
       baseId: "blade",
       itemLevel: 6,
+      maxItemLevel: 11,
       price: 300,
       modifiers: [],
       procs: [],
@@ -135,6 +139,7 @@ const RALLY_CATALOG: GearCatalog = {
       rarity: "legendary",
       baseId: "band",
       itemLevel: 6,
+      maxItemLevel: 11,
       price: 300,
       modifiers: [],
       procs: [],
@@ -199,6 +204,7 @@ const REACTION_CATALOG: GearCatalog = {
       rarity: "legendary",
       baseId: "blade",
       itemLevel: 6,
+      maxItemLevel: 11,
       price: 300,
       modifiers: [],
       procs: [],
@@ -541,6 +547,7 @@ describe("gearRuntime", () => {
       rarity: "legendary",
       baseId: "cap",
       itemLevel: 5,
+      maxItemLevel: 10,
       price: 200,
       modifiers: [],
       procs: [],
@@ -616,6 +623,7 @@ describe("kill heal", () => {
         rarity: "legendary",
         baseId: "band",
         itemLevel: 1,
+        maxItemLevel: 6,
         price: 100,
         modifiers: [],
         procs: [],
@@ -656,6 +664,189 @@ describe("kill heal", () => {
   it("has nothing to heal without a player lookup", () => {
     applyGearLoadout(KILL_GEAR, KILL_CATALOG);
     expect(gearNoteEnemyKilled(1000)).toBe(0);
+  });
+});
+
+const RIDER_CATALOG: GearCatalog = (() => {
+  const raw = gearFixtureRaw();
+  const affixes = raw.affixes as Record<string, unknown>;
+  affixes.guard_rider = {
+    label: "Guarded",
+    position: "prefix",
+    types: ["helm"],
+    weight: 1,
+    effect: {
+      stat: "armour",
+      rider: { condition: "whileBelowHpPct", args: { pct: 50 }, value: 60 },
+    },
+    tiers: [{ minItemLevel: 1, min: 5, max: 5 }],
+  };
+  affixes.flat_rider = {
+    label: "Staunch",
+    position: "suffix",
+    types: ["helm"],
+    weight: 1,
+    effect: {
+      stat: "flatDamageReduction",
+      rider: { condition: "whileBelowHpPct", args: { pct: 50 }, value: 4 },
+    },
+    tiers: [{ minItemLevel: 1, min: 0, max: 0 }],
+  };
+  affixes.vigour_rider = {
+    label: "Vigour",
+    position: "suffix",
+    types: ["helm"],
+    weight: 1,
+    effect: {
+      stat: "maxHp",
+      rider: { condition: "whileBelowHpPct", args: { pct: 50 }, value: 40 },
+    },
+    tiers: [{ minItemLevel: 1, min: 0, max: 0 }],
+  };
+  affixes.plated_rider = {
+    label: "Plated",
+    position: "prefix",
+    types: ["helm"],
+    weight: 1,
+    effect: {
+      stat: "armourPct",
+      rider: { condition: "whileStationaryMs", args: { ms: 1000 }, value: 20 },
+    },
+    tiers: [{ minItemLevel: 1, min: 0, max: 0 }],
+  };
+  affixes.vital_rider = {
+    label: "Vital Rider",
+    position: "suffix",
+    types: ["helm"],
+    weight: 1,
+    effect: {
+      stat: "maxHpPct",
+      rider: { condition: "whileBelowHpPct", args: { pct: 50 }, value: 10 },
+    },
+    tiers: [{ minItemLevel: 1, min: 0, max: 0 }],
+  };
+  return normalizeItems(raw);
+})();
+
+const RIDER_GEAR = gearOf(
+  [
+    {
+      baseId: "cap",
+      rarity: "rare",
+      itemLevel: 1,
+      affixes: [
+        { id: "guard_rider", value: 5 },
+        { id: "flat_rider", value: 0 },
+        { id: "vigour_rider", value: 0 },
+      ],
+    },
+  ],
+  ["helm"],
+);
+
+const MOTION_GEAR = gearOf(
+  [
+    {
+      baseId: "cap",
+      rarity: "magic",
+      itemLevel: 1,
+      affixes: [{ id: "plated_rider", value: 0 }],
+    },
+  ],
+  ["helm"],
+);
+
+const VITAL_GEAR = gearOf(
+  [
+    {
+      baseId: "cap",
+      rarity: "magic",
+      itemLevel: 1,
+      affixes: [{ id: "vital_rider", value: 0 }],
+    },
+  ],
+  ["helm"],
+);
+
+describe("defensive riders", () => {
+  afterEach(() => {
+    applyGearLoadout(createEmptyGear(), catalog);
+    setGearPlayerLookup(null);
+  });
+
+  it("adds armour and flat reduction only while the wearer is hurt", () => {
+    applyGearLoadout(RIDER_GEAR, RIDER_CATALOG);
+    const player = damageable(40);
+    setGearPlayerLookup(() => player);
+    gearTick(1000);
+
+    const active = gearDefenceStats();
+    expect(active.damageTakenMult).toBeCloseTo(
+      1 - gearArmourReduction(10 + 5 + 60),
+    );
+    expect(active.flatReduction).toBe(4);
+    expect(gearDamageTakenMult()).toBe(active.damageTakenMult);
+
+    player.hp = 80;
+    gearTick(2000);
+    expect(gearDamageTakenMult()).toBeCloseTo(1 - gearArmourReduction(15));
+    expect(gearDefenceStats().flatReduction).toBe(0);
+  });
+
+  it("applies a percent max-HP rider to the live pool", () => {
+    applyGearLoadout(VITAL_GEAR, RIDER_CATALOG);
+    const baseMax = playerTuning().maxHp;
+    const player = damageable(40);
+    player.maxHp = baseMax;
+    setGearPlayerLookup(() => player);
+    gearTick(1000);
+    expect(player.maxHp).toBeGreaterThan(baseMax);
+    expect(player.hp / player.maxHp).toBeCloseTo(40 / baseMax);
+
+    player.hp = player.maxHp;
+    gearTick(2000);
+    expect(player.maxHp).toBeCloseTo(baseMax);
+  });
+
+  it("reads movement state for stationary armour riders", () => {
+    applyGearLoadout(MOTION_GEAR, RIDER_CATALOG);
+    const player = damageable(80);
+    setGearPlayerLookup(() => player);
+    gearNotePlayerMotion(1000, false);
+    gearTick(2500);
+    expect(gearDamageTakenMult()).toBeCloseTo(1 - gearArmourReduction(12));
+
+    gearNotePlayerMotion(3000, true);
+    gearTick(3000);
+    expect(gearDamageTakenMult()).toBeCloseTo(1 - gearArmourReduction(10));
+  });
+
+  it("removes the rider's flat reduction in the damage-taken path", () => {
+    applyGearLoadout(RIDER_GEAR, RIDER_CATALOG);
+    const player = damageable(40);
+    setGearPlayerLookup(() => player);
+    gearTick(1000);
+
+    const before = player.hp;
+    applyDamage(player, enemyHit(50, "impact", "weapon", "melee"));
+    expect(player.hp).toBeCloseTo(before - (50 - 4));
+  });
+
+  it("grows the live max HP while the rider holds, keeping the HP fraction", () => {
+    applyGearLoadout(RIDER_GEAR, RIDER_CATALOG);
+    const baseMax = playerTuning().maxHp;
+    const player = damageable(40);
+    player.maxHp = baseMax;
+    setGearPlayerLookup(() => player);
+    gearTick(1000);
+
+    expect(player.maxHp).toBeCloseTo(baseMax + 40);
+    expect(player.hp / player.maxHp).toBeCloseTo(40 / baseMax);
+
+    player.hp = player.maxHp;
+    gearTick(2000);
+    expect(player.maxHp).toBeCloseTo(baseMax);
+    expect(player.hp).toBeCloseTo(baseMax);
   });
 });
 

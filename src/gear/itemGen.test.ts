@@ -2,16 +2,20 @@ import { describe, expect, it } from "vitest";
 import { gearFixture } from "../test/gearFixture";
 import type { GearCatalog, RarityId } from "./gearTypes";
 import {
+  affixRollableAt,
   affixTierFor,
+  affixTierName,
   basePickWeight,
   createBaseItem,
   createUniqueItem,
   equipSlotsForType,
+  resolveAffixParams,
   rollItem,
   rollRarity,
   uniqueChanceFor,
 } from "./itemGen";
 import { createRng } from "../core/rng";
+import type { AffixDef } from "./gearTypes";
 
 const catalog = gearFixture();
 
@@ -43,6 +47,46 @@ describe("itemGen", () => {
       expect(affixTierFor(affix, 4)?.minItemLevel).toBe(4);
       expect(affixTierFor(affix, 9)?.minItemLevel).toBe(4);
     }
+  });
+
+  it("stops rolling an affix once its window closes, and still resolves its tier", () => {
+    const tough = catalog.affixes.tough!;
+    const windowed = { ...tough, maxItemLevel: 10 };
+    expect(affixRollableAt(tough, 23)).toBe(true); // no window authored
+    expect(affixRollableAt(windowed, 9)).toBe(true);
+    expect(affixRollableAt(windowed, 10)).toBe(false);
+    // Generation only: an item that already carries it keeps its tier.
+    expect(affixTierFor(windowed, 10)?.minItemLevel).toBe(4);
+  });
+
+  it("names a rolled tier from its band", () => {
+    const tough = catalog.affixes.tough!; // tiers at ilvl 1 and 4
+    const banded = {
+      ...tough,
+      tierBands: [
+        { from: 1, name: "Snug" },
+        { from: 2, name: "Ironclad" },
+      ],
+    };
+    expect(affixTierName(banded, 1)).toBe("Snug");
+    expect(affixTierName(banded, 4)).toBe("Ironclad");
+    expect(affixTierName(banded, 7)).toBeUndefined(); // not one of its tiers
+    expect(affixTierName(banded, undefined)).toBeUndefined(); // no saved roll
+    expect(affixTierName(tough, 1)).toBeUndefined(); // no bands authored
+  });
+
+  it("drops uniques that have aged out of their band", () => {
+    const rng = createRng(11);
+    // Flamebrand's bands run 6..10 (its `maxItemLevel` is 11).
+    expect(
+      rollItem(catalog, rng, { itemLevel: 10, rarity: "legendary" })?.uniqueId,
+    ).toBe("flamebrand");
+    const agedOut = rollItem(catalog, rng, {
+      itemLevel: 11,
+      rarity: "legendary",
+    })!;
+    expect(agedOut.uniqueId).toBeUndefined();
+    expect(agedOut.rarity).toBe("legendary");
   });
 
   it("gates rarities by item level and weight", () => {
@@ -129,21 +173,23 @@ describe("itemGen", () => {
         legendary: 100,
       },
     };
-    const rolled = (rarity: RarityId) =>
-      rollItem(all, createRng(8), { itemLevel: 12, rarity })!;
-    expect(rolled("magic")).toMatchObject({
+    // Every fixture unique is inside a six-wide band, so each rarity needs a
+    // level inside its own unique's band to reach it.
+    const rolled = (rarity: RarityId, itemLevel: number) =>
+      rollItem(all, createRng(8), { itemLevel, rarity })!;
+    expect(rolled("magic", 3)).toMatchObject({
       uniqueId: "spark_band",
       rarity: "magic",
     });
-    expect(rolled("rare")).toMatchObject({
+    expect(rolled("rare", 5)).toMatchObject({
       uniqueId: "warden_idol",
       rarity: "rare",
     });
-    expect(rolled("epic")).toMatchObject({
+    expect(rolled("epic", 7)).toMatchObject({
       uniqueId: "prism_cap",
       rarity: "epic",
     });
-    expect(rolled("legendary")).toMatchObject({
+    expect(rolled("legendary", 8)).toMatchObject({
       uniqueId: "flamebrand",
       rarity: "legendary",
     });
@@ -498,5 +544,51 @@ describe("itemGen", () => {
       // cap (ilvl 1) is 8 stale and gone; idol (ilvl 4) is the only base left.
       expect(item.baseId).toBe("idol");
     }
+  });
+
+  it("resolves band params from the seeded RNG, and leaves plain params draw-free", () => {
+    const plain = catalog.affixes.of_burning!;
+    const banded: AffixDef = {
+      ...plain,
+      effect: {
+        proc: "dot",
+        damageType: "fire",
+        chancePct: { min: 18, max: 22 },
+        ms: { min: 2000, max: 3000 },
+      },
+    };
+    const first = resolveAffixParams(banded, createRng(5))!;
+    const second = resolveAffixParams(banded, createRng(5))!;
+    expect(first).toEqual(second);
+    expect(first.chancePct).toBeGreaterThanOrEqual(18);
+    expect(first.chancePct).toBeLessThanOrEqual(22);
+    expect(first.ms).toBeGreaterThanOrEqual(2000);
+    expect(first.ms).toBeLessThanOrEqual(3000);
+    expect(Number.isInteger(first.chancePct)).toBe(true);
+    expect(resolveAffixParams(plain, createRng(5))).toBeUndefined();
+  });
+
+  it("persists the rolled band params on the rolled affix", () => {
+    const banded: AffixDef = {
+      ...catalog.affixes.of_burning!,
+      effect: {
+        proc: "dot",
+        damageType: "fire",
+        chancePct: { min: 18, max: 22 },
+        ms: { min: 2000, max: 3000 },
+      },
+    };
+    const withBand: GearCatalog = { ...catalog, affixes: { banded } };
+    const item = rollItem(withBand, createRng(3), {
+      itemLevel: 1,
+      rarity: "magic",
+      types: ["meleeWeapon"],
+    })!;
+    expect(item.affixes).toHaveLength(1);
+    const params = item.affixes[0]!.params!;
+    expect(params.chancePct).toBeGreaterThanOrEqual(18);
+    expect(params.chancePct).toBeLessThanOrEqual(22);
+    expect(params.ms).toBeGreaterThanOrEqual(2000);
+    expect(params.ms).toBeLessThanOrEqual(3000);
   });
 });

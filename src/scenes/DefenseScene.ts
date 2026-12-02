@@ -59,6 +59,7 @@ import {
   setTalentSceneHooks,
   aoeRadiusMult,
   summonMaxHpBonus,
+  gearRampBuffViews,
   talentBuffViews,
   talentCombatAbilities,
   wagerCoinPct,
@@ -929,9 +930,12 @@ export class DefenseScene extends Phaser.Scene {
     this.refreshTalentBuffs();
   }
 
-  /** Talent buff strip: stacks, hit counters and the seconds left. */
+  /** Buff strip: talent and gear-ramp stacks, caps and seconds left. */
   private refreshTalentBuffs(): void {
-    this.talentBuffBar?.update(talentBuffViews());
+    this.talentBuffBar?.update([
+      ...talentBuffViews(),
+      ...gearRampBuffViews(this.time.now),
+    ]);
   }
 
   /**

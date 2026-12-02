@@ -1,12 +1,12 @@
 import { basePlayerTuning, type PlayerTuning } from "../config/player";
-import { MINUS, spellLabel } from "./gearText";
+import { MINUS, spellLabel, splitStatLabel } from "./gearText";
 import {
   armourReduction,
   effectivePlayerTuning,
   gearStatsFor,
   type GearStats,
 } from "./itemStats";
-import type { GearCatalog, SaveGear } from "./gearTypes";
+import type { AffixDamageSplit, GearCatalog, SaveGear } from "./gearTypes";
 
 /** One "From → To" compare row (Blacksmith / Inventory detail panels). */
 export type CompareRow = {
@@ -156,6 +156,31 @@ function keyedRows(
     .filter((r): r is CompareRow => r !== null);
 }
 
+/** Converted / gained shares summed per element and kind, for the keyed rows. */
+function splitTotals(
+  splits: readonly AffixDamageSplit[],
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of splits) {
+    const key = `${s.kind}:${s.to}`;
+    out[key] = (out[key] ?? 0) + s.pct;
+  }
+  return out;
+}
+
+function splitRows(
+  before: readonly AffixDamageSplit[],
+  after: readonly AffixDamageSplit[],
+): CompareRow[] {
+  return keyedRows(splitTotals(before), splitTotals(after), (key) => {
+    const [kind = "gain", element = ""] = key.split(":") as [
+      AffixDamageSplit["kind"],
+      string,
+    ];
+    return splitStatLabel(kind, element);
+  });
+}
+
 /** Absolute before/after rows for every stat that changes going `before` → `after`. */
 export function compareGear(
   catalog: GearCatalog,
@@ -202,6 +227,7 @@ export function compareGear(
       (k) => `${spellLabel(k)} cooldown`,
       true,
     ),
+    ...splitRows(sb.splits, sa.splits),
   );
   return out;
 }
