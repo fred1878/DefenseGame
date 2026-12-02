@@ -38,6 +38,8 @@ const DOC_PATH = "docs/ENEMY_CHALLENGE.md";
 const FIGHT_REPORT_PATH = "docs/sim-baselines/fights-nights-5-12.md";
 /** The waves table from before nights 5–12 were re-authored onto tier-2 rows. */
 const FACTORED_WAVES_REV = "b27a3d75";
+/** The waves table the nights 5–12 report was recorded against. */
+const REPORT_WAVES_REV = "69fcbcfe";
 /** Trial exponents for `--sweep`; the price does not use them. */
 const EXPONENT_TRIAL = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8];
 
@@ -378,6 +380,20 @@ function measuredWins(path) {
   return wins;
 }
 
+/** The `waves.json` at `rev`, or null when this clone does not carry it. */
+function wavesAtRev(rev) {
+  try {
+    const json = execFileSync(
+      "git",
+      ["show", `${rev}:public/data/waves.json`],
+      { encoding: "utf8" },
+    );
+    return JSON.parse(json);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The evidence behind the night-curve paragraph: the swap at the ladder's own
  * price, the ladder against the measured wins, and that no count exponent
@@ -385,7 +401,10 @@ function measuredWins(path) {
  * ladder itself charges the plain sum of body prices.
  */
 function sweep(rows, waves, eliteHpMul) {
-  const now = nightTotals(rows, waves, eliteHpMul);
+  // The wins come from the report, so the prices must be the waves it fought:
+  // pricing them against a later re-author compares two different ladders.
+  const swapWaves = wavesAtRev(REPORT_WAVES_REV) ?? waves;
+  const now = nightTotals(rows, swapWaves, eliteHpMul);
   const wins = measuredWins(FIGHT_REPORT_PATH);
   const measured = [...wins.keys()].sort((a, b) => a - b);
   const won = measured.map((night) => wins.get(night));
@@ -407,24 +426,14 @@ function sweep(rows, waves, eliteHpMul) {
       .join(", ")}\n`,
   );
 
-  let factored = null;
-  try {
-    factored = nightTotals(
-      rows,
-      JSON.parse(
-        execFileSync(
-          "git",
-          ["show", `${FACTORED_WAVES_REV}:public/data/waves.json`],
-          { encoding: "utf8" },
-        ),
-      ),
-      eliteHpMul,
-    );
-  } catch {
+  const factoredWaves = wavesAtRev(FACTORED_WAVES_REV);
+  const factored = factoredWaves
+    ? nightTotals(rows, factoredWaves, eliteHpMul)
+    : null;
+  if (!factored)
     console.log(
       `_no factored baseline: ${FACTORED_WAVES_REV} is not in this clone_\n`,
     );
-  }
 
   console.log("## The swap at the ladder's own price\n");
   if (factored) {

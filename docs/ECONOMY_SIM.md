@@ -993,8 +993,8 @@ track the replay at any exponent:
 | 0.8 | −0.14 | 5 < 6 < 7 < 9 < 8 < 10 < 12 < 11 |
 
 The four hard nights stay the cheap end at every value — night 7 is second
-cheapest of 5–12 throughout. The exponent that would put night 7 above night 12
-is ≥ 1.1, and at 1.1 the ladder says the finale is the cheapest night of the
+cheapest of 5–12 up to `p` 0.5 and third at 0.6–0.8. The exponent that would put
+night 7 above night 12 is ≥ 1.1, and at 1.1 the ladder says the finale is the
 campaign: night 20 ÷ night 5 falls to 1.29 against a reward ratio of 5.1, and
 night 20's `/gold` drops to 1.39 from 12.6. A term that cannot price the order,
 and wrecks the late ladder when pushed hard enough to try, is not a price — it is
@@ -1012,7 +1012,8 @@ What the ladder does record, and all it should:
 | /gold | 4.71 | 3.43 | 3.03 | 3.37 | 3.39 | 3.24 | 3.43 | 3.05 |
 
 `node scripts/enemy-challenge.mjs --sweep` regenerates the twins, the order and
-the exponent table from the committed fight report and the factored waves.
+the exponent table from the committed fight report, the waves it fought and the
+factored waves.
 
 The remedy is authoring or the power model, not the price.
 
