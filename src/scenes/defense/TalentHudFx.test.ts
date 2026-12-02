@@ -9,8 +9,8 @@ const make = () => {
   const world: FakeGameObject[] = [];
   const fx = new TalentHudFx(
     asScene(scene),
-    (go) => ui.push(go as FakeGameObject),
-    (go) => world.push(go as FakeGameObject),
+    (go) => ui.push(go as unknown as FakeGameObject),
+    (go) => world.push(go as unknown as FakeGameObject),
   );
   return { scene, ui, world, fx };
 };

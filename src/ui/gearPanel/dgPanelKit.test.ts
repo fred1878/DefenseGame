@@ -185,7 +185,9 @@ describe("DgKit controls", () => {
     const info = scene.made("text").find((t) => t.args[2] === "i")!;
     const end = kit.root.getIndex(marker.g);
     expect(kit.root.getIndex(tile.badge!)).toBeLessThan(end);
-    expect(kit.root.getIndex(info)).toBeLessThan(end);
+    expect(
+      kit.root.getIndex(info as unknown as Phaser.GameObjects.GameObject),
+    ).toBeLessThan(end);
   });
 
   it("falls back to vector art when the panel textures are missing", () => {

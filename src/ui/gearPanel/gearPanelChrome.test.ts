@@ -73,7 +73,9 @@ describe("createCard", () => {
   it("keeps a lazily built badge under the objects created after the card", () => {
     const { card, glyphs, root, marker } = makeCard();
     card.show(view(true));
-    const at = root.getIndex(glyphs()[0]!);
+    const at = root.getIndex(
+      glyphs()[0]! as unknown as Phaser.GameObjects.GameObject,
+    );
     expect(at).toBeGreaterThanOrEqual(0);
     expect(at).toBeLessThan(root.getIndex(marker.g));
   });
