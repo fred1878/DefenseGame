@@ -472,11 +472,13 @@ def lpc_clip(
     ]
 
 
-def lpc_actor(
-    name: str, clips: dict[str, list[list[bytes]]], cell: int, idle_frame: int
-) -> None:
-    """LPC has no idle clip: hold one neutral frame of the attack cycle instead."""
-    clips["idle"] = [frames[idle_frame : idle_frame + 1] for frames in clips["attack"]]
+def lpc_actor(name: str, clips: dict[str, list[list[bytes]]], cell: int) -> None:
+    """LPC has no idle clip: hold the stand pose that opens its walk sheet.
+
+    The pack's README calls walk frame 1 "Stand/idle"; frames of the attack
+    clips are all mid-move and read as a facing of their own at game size.
+    """
+    clips["idle"] = [frames[:1] for frames in clips["walk"]]
     pack(clips, cell, OUT / name)
 
 
@@ -497,7 +499,7 @@ def pack_javelineer(src: Path) -> None:
             entry / "thrust", ("BODY_animation", *gear, "WEAPON_spear"), cell
         ),
     }
-    lpc_actor("javelineer", clips, cell, idle_frame=0)
+    lpc_actor("javelineer", clips, cell)
 
 
 def pack_sentry_archer(src: Path) -> None:
@@ -518,7 +520,7 @@ def pack_sentry_archer(src: Path) -> None:
             entry / "bow", ("BODY_animation", *gear, "WEAPON_bow", "WEAPON_arrow"), cell
         ),
     }
-    lpc_actor("sentry_archer", clips, cell, idle_frame=0)
+    lpc_actor("sentry_archer", clips, cell)
 
 
 def pack_arrow_rain_archer(src: Path) -> None:
@@ -555,7 +557,7 @@ def pack_arrow_rain_archer(src: Path) -> None:
         ]
         for cardinal in CARDINALS
     ]
-    lpc_actor("arrow_rain_archer", clips, cell, idle_frame=0)
+    lpc_actor("arrow_rain_archer", clips, cell)
 
 
 def pack_reaver(src: Path) -> None:

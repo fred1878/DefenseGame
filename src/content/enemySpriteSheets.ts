@@ -116,8 +116,9 @@ const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = [
     // wulax "[LPC] Medieval fantasy character sprites" (OGA-BY 3.0): the
     // javelineer's leather raider, spear thrust. LPC packs one transparent
     // layer per body part and clip and has no idle, so the packer composites
-    // body, gear and weapon and holds a ready thrust frame as the idle. Only
-    // the attack clip carries a weapon: the pack draws none on its walk.
+    // body, gear and weapon and holds the stand pose that opens the walk sheet
+    // (a thrust frame is mid-move and reads as another facing at game size).
+    // Only the attack clip carries a weapon: the pack draws none on its walk.
     id: "javelineer",
     cell: 64,
     displaySize: 72,
@@ -125,7 +126,8 @@ const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = [
   },
   {
     // wulax LPC plate-armoured archer: the sentry's bow draw. 40 wu/s over a
-    // 9-frame walk: 6 fps keeps the stride with the ground covered.
+    // 9-frame walk: 6 fps keeps the stride with the ground covered. Its idle is
+    // the walk sheet's stand pose, which keeps each facing readable.
     id: "sentry_archer",
     cell: 64,
     displaySize: 80,
@@ -133,7 +135,8 @@ const ENEMY_SPRITE_SHEETS: readonly EnemySpriteSheet[] = [
   },
   {
     // wulax LPC skeleton archer (expansion pack 0.04 bow): the arrow-rain
-    // archer. Its 13-frame draw at 12 fps lands on the 900 ms windup.
+    // archer. Its 13-frame draw at 12 fps lands on the 900 ms windup; its idle
+    // is the skeleton walk sheet's stand pose.
     id: "arrow_rain_archer",
     cell: 64,
     displaySize: 85,
