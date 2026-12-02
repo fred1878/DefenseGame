@@ -76,6 +76,9 @@ Save in e2e mode uses `localStorage` key **`defensegame-e2e-save`** (cleared in 
 - `startNight()`, `setStick(dx, dy, ms?)`, `clearStick()`
 - `tapMelee()`, `tapRanged()`, `castSpell(slot)`
 - `getSave()` / `setSave(partial)`
+- `setDefenseWallHp(hp)` / `clearDefenseWallHpOverride()` — wall HP pin that
+  survives the night start (the frame tick keeps it from dropping), for
+  captures of a settled crowd against a wall that holds
 - `spawnTestEnemy()`, `setGodMode()`, `damagePlayer()`, `killAllEnemies()`, `forceWinNight()`
 - `textureLoaded(key)`, `getAttackPhase()`, `getProjectileCount()`, `sampleFps(seconds?)`
 - `getUiTapTargets()` / `isUiButtonPressed(testId)` — canvas tap centers and press-scale state

@@ -88,6 +88,13 @@ export type DefenseGameE2EApi = {
   /** Use every ready gear active (e.g. Rally); returns the ids used. */
   useReadyGearActives(): string[];
   getDefenseWallHp(): number;
+  /**
+   * Floor the wall HP so a night cannot breach it; the floor survives the
+   * night start (kept in the registry) until {@link clearDefenseWallHpOverride}.
+   */
+  setDefenseWallHp(hp: number): void;
+  /** Drop the wall HP floor so enemy wall damage counts again. */
+  clearDefenseWallHpOverride(): void;
   setSpawnPlanComplete(complete?: boolean): void;
   e2eBottomChromeTextureKey(): string | null;
   setPlayerPosition(x: number, y: number): void;
