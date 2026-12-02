@@ -116,6 +116,7 @@ export class TownScene extends Phaser.Scene {
     onLoadSaveSlot: (save, slotIndex) => this.applyLoadedSave(save, slotIndex),
     onStartNewSaveSlot: (slotIndex) => this.startNewSave(slotIndex),
     onGearChanged: (save) => this.applyGearChange(save),
+    onShopStockChanged: (save) => this.applyShopStockChange(save),
     onFortifyChanged: (save) => this.applyFortifyChange(save),
     onFortifyClosed: () => this.refreshStatus(getDataStore(this.registry)),
   });
@@ -343,6 +344,17 @@ export class TownScene extends Phaser.Scene {
     this.setTalentVigils?.(
       pointsAvailable(this.save.talents, debugEconomyPolicy(this.registry)),
     );
+  }
+
+  /**
+   * A shop refilled its stock: only `save.shops` changed, so persist the save
+   * without the gear/loadout work or the town re-bake `applyGearChange` runs —
+   * that refresh used to sit on the first shop open of every night.
+   */
+  private applyShopStockChange(save: SaveGame): void {
+    this.save = save;
+    saveProgress(this.save);
+    setSave(this.registry, this.save);
   }
 
   /** Make the slot the live run (autosaves now go there) and restart Town. */

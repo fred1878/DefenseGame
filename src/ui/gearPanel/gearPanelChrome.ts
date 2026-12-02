@@ -20,11 +20,8 @@ import {
   setTextColor,
   setTextGlow,
   statLine,
-  type Box,
   type Button,
-  type StatLine,
   type Tap,
-  type Tile,
 } from "./dgPanelKit";
 import type { ActionView, ShopCardView } from "./shopPanelView";
 
@@ -66,31 +63,29 @@ export function createOverlayRoot(
 }
 
 export type Card = {
-  box: Box;
-  tile: Tile;
-  name: Phaser.GameObjects.Text;
-  price: Phaser.GameObjects.Text;
-  coin: Phaser.GameObjects.Image | null;
-  meta: Phaser.GameObjects.Text;
-  /** Stat line runs, created on demand and laid out left to right. */
-  statLine: StatLine;
-  lock: Phaser.GameObjects.Image | null;
-  tap: Tap | null;
-  /** Opens the expanded info card; null when the card has no item info. */
-  infoTap: Tap | null;
+  /** Offer index / bag uid, or null while the slot shows nothing. */
   key: number | null;
+  tap: Tap | null;
   show(view: ShopCardView | null): void;
 };
 
 export const CARD_W = 246;
 export const CARD_H = 70;
 
+/**
+ * One grid card. The frame, tile and tap are built up front — a slot needs
+ * them whether or not the page fills it — while the item's labels are built by
+ * the first view that fills it, so each is created with the text and colour it
+ * shows. A canvas Text costs three texture uploads to create whatever it holds
+ * and more to restyle afterwards, so a label created empty and painted later
+ * pays twice.
+ */
 export function createCard(
   kit: DgKit,
   x: number,
   y: number,
   onTap: ((card: Card) => void) | null,
-  onInfo: ((view: ShopCardView) => void) | null = null,
+  opts: { lock?: boolean } = {},
 ): Card {
   const box = kit.box(x, y, CARD_W, CARD_H, {
     fill: DG_THEME.bgRaised,
@@ -99,86 +94,58 @@ export function createCard(
     frame: "dark",
   });
   const tile = kit.tile(x + 8, y + 8, 54, null);
-  const lock = kit.icon(x + 35, y + 35, "lock", 30, DG_THEME.textMuted);
-  const name = kit.text(x + 72, y + 9, "", { size: 15, bold: true });
-  const price = kit.text(x + CARD_W - 10, y + 30, "", {
-    size: 16,
-    title: true,
-    color: DG_THEME.accentGoldBright,
-    originX: 1,
-  });
-  const coin = kit.icon(
-    x + CARD_W - 60,
-    y + 19,
-    "coins",
-    14,
-    DG_THEME.accentGold,
-  );
-  const meta = kit.text(x + 72, y + 31, "", {
-    size: 12,
-    color: DG_THEME.textSecondary,
-  });
+  // Only the "Coming soon" layer shows a lock, so a stock card never builds
+  // the image; a card that starts showing one builds it then.
+  let lock: Phaser.GameObjects.Image | null = null;
+  const ensureLock = (): void => {
+    lock ??= kit.icon(x + 35, y + 35, "lock", 30, DG_THEME.textMuted);
+  };
+  if (opts.lock) ensureLock();
   /** Stat line: runs grow to fit the item, so no stat is dropped by a pool. */
-  const stats = statLine(kit, 12, meta);
-  // Expanded-info button: bottom-right corner, above the card's own tap target.
-  // Most cards never show one (sold-out stock, consumables, hidden cards), so
-  // both are built the first time a card holds an item with info.
-  let infoBox: Box | null = null;
-  let infoGlyph: Phaser.GameObjects.Text | null = null;
-  const ensureInfo = (): void => {
-    if (infoGlyph) return;
-    infoBox = kit.box(x + CARD_W - 26, y + CARD_H - 26, 18, 18, {
-      fill: DG_THEME.bgSlot,
-      stroke: DG_THEME.borderSteel,
-      strokeWidth: 1,
-      radius: 9,
-    });
-    infoGlyph = kit.text(x + CARD_W - 17, y + CARD_H - 16, "i", {
-      size: 11,
-      title: true,
+  // Anchored to the tile's ring, the first object of the card: a run built on
+  // the first show still draws under whatever the panel built after the card.
+  const stats = statLine(kit, 12, tile.ring);
+  let name: Phaser.GameObjects.Text | null = null;
+  let price: Phaser.GameObjects.Text | null = null;
+  let coin: Phaser.GameObjects.Image | null = null;
+  let meta: Phaser.GameObjects.Text | null = null;
+
+  /** Build the item's labels with the first view's text and colours. */
+  const ensureLabels = (v: ShopCardView): void => {
+    if (name) return;
+    name = kit.text(x + 72, y + 9, v.name, {
+      size: 15,
       bold: true,
-      color: DG_THEME.accentGold,
-      originX: 0.5,
-      originY: 0.5,
+      color: v.nameColor,
     });
-    // Keep the card's z position: built last, it would draw over the detail
-    // card that grows up across the grid.
-    kit.root.moveTo(infoBox.g, kit.root.getIndex(meta) + 1);
-    kit.root.moveTo(infoGlyph, kit.root.getIndex(infoBox.g) + 1);
+    price = kit.text(x + CARD_W - 10, y + 30, v.price, {
+      size: 16,
+      title: true,
+      color: v.priceColor,
+      originX: 1,
+    });
+    coin = kit.icon(x + CARD_W - 60, y + 19, "coins", 14, DG_THEME.accentGold);
   };
-  let current: ShopCardView | null = null;
-  let infoTap: Tap | null = null;
-  /** Built on the first view that has info to show, then kept in sync. */
-  const paintInfo = (showInfo: boolean): void => {
-    if (showInfo) ensureInfo();
-    infoBox?.g.setVisible(showInfo);
-    infoGlyph?.setVisible(showInfo);
-    infoTap?.setEnabled(showInfo);
-  };
+
   const card: Card = {
-    box,
-    tile,
-    name,
-    price,
-    coin,
-    meta,
-    statLine: stats,
-    lock,
-    tap: null,
-    infoTap: null,
     key: null,
+    tap: null,
     show: (v) => {
       const on = v !== null;
-      current = v;
       card.key = v?.key ?? null;
-      for (const go of [box.g, name, price, coin, meta]) go?.setVisible(on);
-      stats.hide();
+      box.g.setVisible(on);
       tile.setVisible(on);
+      if (v?.locked) ensureLock();
       lock?.setVisible(on && !!v?.locked);
       card.tap?.setEnabled(on && !v?.locked);
-      const showInfo = on && !!v?.info && !!onInfo;
-      paintInfo(showInfo);
+      stats.hide();
+      name?.setVisible(false);
+      price?.setVisible(false);
+      coin?.setVisible(false);
+      meta?.setVisible(false);
       if (!v) return;
+      ensureLabels(v);
+
       box.paint(
         v.selected
           ? {
@@ -197,35 +164,46 @@ export function createCard(
       );
       tile.show(v.tile, { dim: v.locked });
       tile.icon?.setVisible(!v.locked);
-      price.setText(v.price);
-      setTextColor(price, v.priceColor);
-      const pw = price.width || 0;
+      const label = name!;
+      const cost = price!;
+      cost.setText(v.price).setVisible(true);
+      setTextColor(cost, v.priceColor);
+      const pw = cost.width || 0;
       coin
-        ?.setPosition(x + CARD_W - 10 - pw - 10, y + 19)
+        ?.setVisible(true)
+        .setPosition(x + CARD_W - 10 - pw - 10, y + 19)
         .setAlpha(v.locked ? 0.5 : 1);
-      setTextColor(name, v.nameColor);
-      setTextGlow(name, v.tile.color, !!v.glow);
-      fitText(name, v.name, CARD_W - 72 - pw - 30);
-      setTextColor(meta, v.metaColor);
-      fitText(meta, v.meta, CARD_W - 82);
-      // Stat line: every stat, measured left to right and trimmed once full.
+      label.setVisible(true);
+      setTextColor(label, v.nameColor);
+      setTextGlow(label, v.tile.color, !!v.glow);
+      // The price sits on the stat row now, so the name has the full width.
+      fitText(label, v.name, CARD_W - 82);
+      // The meta line shares its row with the price, so it stops short of it;
+      // a card without one runs its stats straight under the name.
+      if (v.meta) {
+        if (meta) {
+          meta.setText(v.meta);
+          setTextColor(meta, v.metaColor);
+        } else {
+          meta = kit.text(x + 72, y + 31, v.meta, {
+            size: 12,
+            color: v.metaColor,
+          });
+        }
+        meta.setVisible(true);
+        fitText(meta, v.meta, CARD_W - 82 - pw - 8);
+      }
+      // Without a meta line the stats run beside the price, so they stop short
+      // of it; a locked card keeps the full row under its unlock line.
       stats.layout(
         v.statParts ?? [{ text: v.stat }],
         x + 72,
-        y + 48,
-        x + CARD_W - (showInfo ? 32 : 10),
+        v.meta ? y + 48 : y + 36,
+        x + CARD_W - 10 - (v.meta ? 0 : pw + 8),
         DG_THEME.textSecondary,
       );
     },
   };
-  if (onInfo) {
-    infoTap = kit.tap(x + CARD_W - 28, y + CARD_H - 28, 22, 22, (event) => {
-      // Sits inside the card's own tap: only one of them should act.
-      event?.stopPropagation?.();
-      if (current?.info) onInfo(current);
-    });
-    card.infoTap = infoTap;
-  }
   if (onTap) card.tap = kit.tap(x, y, CARD_W, CARD_H, () => onTap(card));
   card.show(null);
   return card;

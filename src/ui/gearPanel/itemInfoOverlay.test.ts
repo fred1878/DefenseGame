@@ -27,6 +27,9 @@ function longView(): ItemInfoView {
 function setup() {
   const scene = fakeScene();
   const overlay = createItemInfoOverlay(asScene(scene));
+  // The card is built on its first open, so build it before reading its parts.
+  overlay.open({ title: "", subtitle: "", color: "#ffffff", sections: [] });
+  overlay.close();
   // The last five rectangles are the tap zones, in creation order.
   const [backdrop, block, close, prev, next] = scene
     .made("rectangle")
@@ -58,6 +61,16 @@ const tap = (zone: FakeGameObject | undefined) => {
 };
 
 describe("item info overlay", () => {
+  it("builds nothing until the first open", () => {
+    const scene = fakeScene();
+    const overlay = createItemInfoOverlay(asScene(scene));
+    // A panel that never shows a card pays for no objects at all.
+    expect(scene.created).toHaveLength(0);
+    overlay.close();
+    overlay.destroy();
+    expect(scene.created).toHaveLength(0);
+  });
+
   it("starts hidden with its tap zones disarmed", () => {
     const { root, close } = setup();
     expect(root.visible).toBe(false);

@@ -54,7 +54,6 @@ import {
   shopHeader,
   shopSections,
   type ActionView,
-  type ShopCardView,
 } from "../gearPanel/shopPanelView";
 
 const GRID_TOP = 242;
@@ -185,27 +184,6 @@ export class ShopPanel {
       this.dispatch({ type: "page", delta }),
     );
 
-    // The cards' `i` button opens the item's expanded info card.
-    for (let i = 0; i < 12; i++) {
-      const x = COLS_X[i % 2]!;
-      const y = GRID_TOP + Math.floor(i / 2) * ROW_PITCH;
-      this.cards.push(
-        createCard(
-          kit,
-          x,
-          y,
-          (card) => {
-            if (card.key === null) return;
-            this.dispatch(
-              this.state.tab === "bag"
-                ? { type: "select", uid: card.key }
-                : { type: "selectOffer", index: card.key },
-            );
-          },
-          this.openCardInfo,
-        ),
-      );
-    }
     this.soonLabel = kit.section(GRID_TOP + 5 * ROW_PITCH + 12);
     // Locked stock is rare (the trader never has any), so its cards are built
     // on first use. The layer keeps them under the detail card, which can grow
@@ -242,9 +220,33 @@ export class ShopPanel {
     }, [this.lockedKit]);
   }
 
-  private readonly openCardInfo = (view: ShopCardView): void => {
-    if (view.info) this.itemInfo.open(view.info);
+  private readonly onCardTap = (card: Card): void => {
+    if (card.key === null) return;
+    this.dispatch(
+      this.state.tab === "bag"
+        ? { type: "select", uid: card.key }
+        : { type: "selectOffer", index: card.key },
+    );
   };
+
+  /**
+   * Build the grid's card slots up to `count`, the items the current page
+   * actually shows, so a nine-item shop does not pay for twelve cards' worth of
+   * boxes and labels. A card keeps its grid position by index.
+   */
+  private ensureCards(count: number): void {
+    while (this.cards.length < count) {
+      const i = this.cards.length;
+      this.cards.push(
+        createCard(
+          this.kit,
+          COLS_X[i % 2]!,
+          GRID_TOP + Math.floor(i / 2) * ROW_PITCH,
+          this.onCardTap,
+        ),
+      );
+    }
+  }
 
   /** Build "Coming soon" cards up to `count` (0 while no stock is locked). */
   private ensureLockedCards(count: number): void {
@@ -256,7 +258,9 @@ export class ShopPanel {
           COLS_X[i]!,
           GRID_TOP + 5 * ROW_PITCH + 28,
           null,
-          this.openCardInfo,
+          {
+            lock: true,
+          },
         ),
       );
     }
@@ -352,8 +356,11 @@ export class ShopPanel {
     const pages = pageCount(all.length, this.perPage);
     const page = Math.min(st.page, pages - 1);
     const shown = visibleRows(all, page, this.perPage);
+    this.ensureCards(shown.length);
     this.cards.forEach((card, i) => {
-      card.show(i < this.perPage ? (shown[i] ?? null) : null);
+      // Slots built for a larger page (before "Coming soon" took a row) are
+      // hidden here, since `shown` has nothing for them.
+      card.show(shown[i] ?? null);
     });
 
     const sec = wants
@@ -472,9 +479,6 @@ export class ShopPanel {
     }
     this.cards.forEach((card, i) => {
       if (card.key !== null && card.tap) add(`shop-card-${i}`, card.tap);
-      if (card.key !== null && card.infoTap) {
-        add(`shop-card-info-${i}`, card.infoTap);
-      }
     });
     if (this.detail.infoTap) add("shop-item-info", this.detail.infoTap);
     this.actionBar.buttons.forEach((b, i) => {

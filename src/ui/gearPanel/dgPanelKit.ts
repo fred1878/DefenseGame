@@ -92,6 +92,7 @@ export type Button = {
 
 export type Tile = {
   box: Box;
+  /** Every ring the tile draws: rarity wash, its glow, the selection rings. */
   ring: Phaser.GameObjects.Graphics;
   icon: Phaser.GameObjects.Image | null;
   /** Built the first time a view carries a badge (null while unused). */
@@ -243,6 +244,7 @@ export class DgKit {
       .setOrigin(o.originX ?? 0, o.originY ?? 0);
     this.root.add(t);
     if (o.title) this.titleTexts.push(t);
+    rememberFreshPaint(t, style);
     return t;
   }
 
@@ -393,8 +395,6 @@ export class DgKit {
     // Mutable so the tile can be moved (and repainted) with its card.
     let x = x0;
     let y = y0;
-    const ring = this.scene.add.graphics({ x: 0, y: 0 });
-    this.root.add(ring);
     const box = this.box(x, y, size, size, {
       fill: DG_THEME.bgSlot,
       stroke: DG_THEME.borderIron,
@@ -402,9 +402,11 @@ export class DgKit {
       radius: 8,
       frame: "slot",
     });
-    // Rarity line inside the slot frame (mockup: inset rarity ring + soft glow).
-    const rarity = this.scene.add.graphics({ x: 0, y: 0 });
-    this.root.add(rarity);
+    // One Graphics for every ring the tile draws — the rarity wash, its glow
+    // and the selection rings — instead of one per kind. It sits above the
+    // slot's fill so the wash reads.
+    const ring = this.scene.add.graphics({ x: 0, y: 0 });
+    this.root.add(ring);
     const iconPx = Math.round(size * 0.56);
     const icon = this.icon(x + size / 2, y + size / 2, "sparkles", iconPx);
     const bw = Math.round(size * 0.42);
@@ -419,7 +421,7 @@ export class DgKit {
     let badge: Phaser.GameObjects.Text | null = null;
     // Where the badge belongs in draw order: with the tile's own parts, not on
     // top of whatever the panel added later (the detail card grows over the grid).
-    const badgeAnchor = icon ?? rarity;
+    const badgeAnchor = icon ?? ring;
     const ensureBadge = (): void => {
       if (!hasBadge || badge) return;
       badgeBox = this.box(x + size - bw - 4, y + size - bh - 4, bw, bh, {
@@ -506,20 +508,20 @@ export class DgKit {
           radius: 8,
           frame: "slot",
         });
-        rarity.clear();
+        ring.clear();
         if (!empty) {
           const c = hexToInt(view.color);
-          rarity.fillStyle(c, 0.06);
-          rarity.fillRect(x + 7, y + 7, size - 14, size - 14);
-          rarity.lineStyle(2, c, 1);
-          rarity.strokeRect(x + 7, y + 7, size - 14, size - 14);
+          ring.fillStyle(c, 0.06);
+          ring.fillRect(x + 7, y + 7, size - 14, size - 14);
+          ring.lineStyle(2, c, 1);
+          ring.strokeRect(x + 7, y + 7, size - 14, size - 14);
         }
         if (view?.glow) {
           const glow = hexToInt(view.color);
-          rarity.lineStyle(4, glow, 0.16);
-          rarity.strokeRoundedRect(x - 4, y - 4, size + 8, size + 8, 12);
-          rarity.lineStyle(2, glow, 0.45);
-          rarity.strokeRoundedRect(x - 1, y - 1, size + 2, size + 2, 9);
+          ring.lineStyle(4, glow, 0.16);
+          ring.strokeRoundedRect(x - 4, y - 4, size + 8, size + 8, 12);
+          ring.lineStyle(2, glow, 0.45);
+          ring.strokeRoundedRect(x - 1, y - 1, size + 2, size + 2, 9);
         }
         infoOn = !empty && !!opts.info;
         paintInfo();
@@ -531,7 +533,6 @@ export class DgKit {
         badge?.setText(view?.badge ?? "");
         badgeBox?.g.setVisible(visible && hasBadge);
         badge?.setVisible(visible && hasBadge);
-        ring.clear();
         if (opts.selected) {
           ring.lineStyle(2, PALETTE.white, 1);
           ring.strokeRoundedRect(x - 3, y - 3, size + 6, size + 6, 10);
@@ -557,7 +558,6 @@ export class DgKit {
       setVisible: (on) => {
         visible = on;
         box.g.setVisible(on);
-        rarity.setVisible(on);
         ring.setVisible(on);
         icon?.setVisible(on);
         if (hasBadge) {
@@ -847,6 +847,23 @@ type LiveText = {
 const paintedText = new WeakMap<Phaser.GameObjects.Text, PaintedText>();
 
 /**
+ * A Text is born with its style already applied, so the style it was created
+ * with is the style it shows. Remembering it here lets a label built in its
+ * final style skip the recolour and re-weight a caller would otherwise do on
+ * the very next line; `painted` still verifies both against the live style.
+ */
+function rememberFreshPaint(
+  t: Phaser.GameObjects.Text,
+  style: Phaser.Types.GameObjects.Text.TextStyle,
+): void {
+  paintedText.set(t, {
+    color: style.color as string,
+    fontStyle: style.fontStyle as string,
+    glow: "",
+  });
+}
+
+/**
  * The remembered style, minus any field the Text no longer matches. A direct
  * `setColor` / `setFontStyle` / `setShadow` elsewhere overwrites the style
  * without telling this cache, so a stale entry would make the next helper call
@@ -960,15 +977,31 @@ export function statLine(
       for (const t of runs) t.setVisible(false);
     },
     layout: (parts, x, y, right, baseColor) => {
-      while (runs.length < parts.length) {
-        const t = kit.text(x, y, "", { size, color: baseColor });
+      // Built with the text, colour and weight of the part it lays out: a
+      // fresh label painted in place costs no extra canvas re-render.
+      const grow = (): void => {
+        const part = parts[runs.length]!;
+        const t = kit.text(x, y, part.text, {
+          size,
+          color: part.color ?? baseColor,
+          ...(part.bold ? { bold: true } : {}),
+        });
         if (after) {
           const prev = runs[runs.length - 1] ?? after;
           kit.root.moveTo(t, kit.root.getIndex(prev) + 1);
         }
         runs.push(t);
+      };
+      // Grow only while the line still has room. A part that starts at the
+      // right edge would be measured, trimmed and hidden — a whole label, its
+      // canvas and its texture paid for nothing.
+      for (;;) {
+        layoutRuns(runs, parts, x, y, right, baseColor);
+        if (runs.length >= parts.length) return;
+        const last = runs[runs.length - 1];
+        if (last && (!last.visible || last.x + last.width >= right)) return;
+        grow();
       }
-      layoutRuns(runs, parts, x, y, right, baseColor);
     },
   };
 }

@@ -1,0 +1,124 @@
+{
+  "date": "2026-12-02",
+  "what": "Town menu open: where the open time goes, after the card meta line and corner `i` badge were dropped and card labels are built in their final style (one pass).",
+  "environment": {
+    "renderer": "SwiftShader (software WebGL), cloud browser",
+    "devicePixelRatio": 2,
+    "canvasCss": "401x892",
+    "gameSize": "540x1200",
+    "page": "/?e2e=1, save {gold: 5000, night: 3}",
+    "method": "window = pointerdown -> first rAF that shows the panel; game.events poststep marks the end of that frame's JS. In-page wrappers around Text#updateText, texImage2D/texSubImage2D, measureText, fillText and drawElements/drawArrays time each call with performance.now()."
+  },
+  "openBreakdown": [
+    {
+      "menu": "trader",
+      "openedFrom": "town_market_stall",
+      "tapToFrameMs": 284,
+      "jsWindowMs": 80,
+      "textRenderMs": 29.2,
+      "textRenders": 149,
+      "otherJsMs": 50.8,
+      "rasterAndPresentMs": 204,
+      "frameMsTownOnly": 150,
+      "frameMsPanelOpen": 217,
+      "panelTexts": 78,
+      "calls": { "measureText": 356, "fillText": 159, "textureUpload": 411, "draw": 14 },
+      "callMs": { "measureText": 24.8, "fillText": 0.8, "textureUpload": 38.2, "draw": 0.1 }
+    },
+    {
+      "menu": "blacksmith",
+      "openedFrom": "town_special_moon_brazier",
+      "tapToFrameMs": 293,
+      "jsWindowMs": 77,
+      "textRenderMs": 28.3,
+      "textRenders": 118,
+      "otherJsMs": 48.7,
+      "rasterAndPresentMs": 216,
+      "frameMsTownOnly": 150,
+      "frameMsPanelOpen": 217,
+      "panelTexts": 65,
+      "calls": { "measureText": 284, "fillText": 136, "textureUpload": 276, "draw": 16 },
+      "callMs": { "measureText": 31.1, "fillText": 0.9, "textureUpload": 9.1, "draw": 0 }
+    },
+    {
+      "menu": "gear",
+      "openedFrom": "town-gear (inventory panel)",
+      "tapToFrameMs": 272,
+      "jsWindowMs": 63,
+      "textRenderMs": 19.3,
+      "textRenders": 93,
+      "otherJsMs": 43.7,
+      "rasterAndPresentMs": 209,
+      "frameMsTownOnly": 150,
+      "frameMsPanelOpen": 217,
+      "panelTexts": 43,
+      "calls": { "measureText": 257, "fillText": 136, "textureUpload": 239, "draw": 10 },
+      "callMs": { "measureText": 17.6, "fillText": 0.5, "textureUpload": 31.8, "draw": 0 }
+    }
+  ],
+  "reading": {
+    "raster": "A tap waits for the next frame, and SwiftShader needs 150 ms/frame in town and 217 ms with a panel up: 200+ ms of every open is software raster and present, outside JS.",
+    "js": "The JS window is 63-80 ms. Inside it, canvas text rasterisation (Phaser Text#updateText: measure, fill, upload) is 19-29 ms across 93-149 renders; the remaining 44-51 ms is scene object construction (Graphics, NineSlice, Image, Container, our view building) plus input and GC.",
+    "uploads": "Upload timing swings between runs (9-38 ms for the same menu) because SwiftShader's copy contends with the raster thread; the call counts are stable."
+  },
+  "labelBuild": {
+    "fixture": "60 labels, \"Precise Rusty Sword\", 15px bold, 5 colours",
+    "oldPattern": { "ms": 43.5, "uploadsPerLabel": 6, "measureTextPerLabel": 6, "fillTextPerLabel": 4 },
+    "onePass": { "ms": 22.3, "uploadsPerLabel": 3, "measureTextPerLabel": 2, "fillTextPerLabel": 1 },
+    "perTextOperation": {
+      "create": { "uploads": 3, "measureText": 2, "fillText": 1 },
+      "setColorChanged": { "uploads": 1, "measureText": 1, "fillText": 1 },
+      "setColorUnchanged": { "uploads": 1, "measureText": 1, "fillText": 1 },
+      "setFontStyleUnchanged": { "uploads": 0 },
+      "setTextChanged": { "uploads": 1, "measureText": 1, "fillText": 1 },
+      "setTextUnchanged": { "uploads": 0 },
+      "setFontSizeUnchanged": { "uploads": 0 }
+    },
+    "note": "setText and setFontStyle are free when the value is unchanged; setColor always re-renders the canvas, which is why the label cache in dgPanelKit skips it."
+  },
+  "labelsRemoved": {
+    "traderPage": { "before": 81, "after": 78 },
+    "removed": "the item level from the meta line (it stays on the tile badge) and the corner `i` badge per item card, plus the itemInfoView built for every card on every refresh",
+    "kept": "a meta line with type and stock left (\"Melee · 1 left\", \"Potion · 2 left\"), the \"Unlocks night N\" line on Coming soon cards, and the info card on the detail card's `i`"
+  },
+  "cardObjects": {
+    "inventoryPerCard": {
+      "before": "card box Graphics + NineSlice (2), tile ring Graphics (1), tile box Graphics + NineSlice (2), tile rarity Graphics (1), icon Image (1), badge Box + Text (2), coin Image (1), tap Rectangle (1), lock Image (1) = 12 objects",
+      "after": "card box (2), tile box (2), one shared tile ring Graphics (1), icon (1), badge Box + Text (2), coin (1), tap (1), lock built only on a layer that shows one (0 on stock) = 10 objects, and 2-4 fewer Texts per card"
+    },
+    "constructorCost": { "graphics": 0.017, "nineslice": 0.028, "rectangle": 0.011, "image": 0.005, "text": 0.59, "unit": "ms per object, trader page" },
+    "traderPageBeforeAfter": {
+      "objects": [243, 193],
+      "graphics": [65, 55],
+      "texts": [113, 73],
+      "textConstructionMs": [66.5, 42.7],
+      "textRenderMs": [29.2, 22.2],
+      "textWorkMs": [95.7, 64.9]
+    },
+    "reading": "Construction is cheap per Graphics/NineSlice/Rectangle (~2.5 ms for all 127 of them); a Text costs ~0.6 ms to build and ~0.2 ms to rasterise, so the win came from not building stat-line runs that cannot fit (40 fewer Texts on the page), not from the graphics. Headless gate: bag 239 -> 206 objects (-14%), blacksmith 113 -> 110, trader 71 -> 70. Tap->frame stays ~280-300 ms in both states because the software rasteriser, not the build, sets that floor."
+  },
+  "presentPath": {
+    "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M2) - a real GPU, not a software rasteriser",
+    "gpuIsIdle": "gl.finish() after a frame = 0 ms; with the canvas detached from the DOM the loop runs at 17 ms/frame",
+    "presentScalesWithDisplayedPixels": {
+      "detached": 17,
+      "270x600 render target": 33,
+      "401x892 css from 802x1784 backing": 116,
+      "802x1784 css (1:1)": 314,
+      "image-rendering auto instead of pixelated": 86,
+      "unit": "ms per frame, town scene"
+    },
+    "cause": "The cloud browser captures and encodes the displayed canvas every frame (its console logs GPU stalls on ReadPixels); that cost scales with displayed area and is not present on a real device.",
+    "fixThatDidLand": "render.antialiasGL: false. render.antialias alone leaves the canvas multisampled (Phaser's antialiasGL context attribute defaults to true), and resolving MSAA every frame was the biggest single cost.",
+    "afterAntialiasGL": {
+      "townFrameMs": [117, 67],
+      "panelFrameMs": [183, 117],
+      "traderTapToFrameMs": [284, "55-67"],
+      "contextAntialias": [true, false]
+    }
+  },
+  "caveats": [
+    "Absolute tap->frame varies run to run by about +-20 ms; the JS window and the per-call counters are stable.",
+    "Frame times come from software WebGL; a GPU-backed device will split differently, which is why the runner keeps its own baseline."
+  ]
+}
