@@ -55,7 +55,7 @@ import {
   type UiIconName,
 } from "../icons/uiIcons";
 import { DG_THEME } from "../theme/dgTheme";
-import { setProgressLines } from "../../gear/setBonuses";
+import { setProgressDetails } from "../../gear/setBonuses";
 
 /** Name colour for potions / bombs (no rarity). */
 export const CONSUMABLE_COLOR = PALETTE_CSS.amber200;
@@ -349,24 +349,46 @@ function rolledLine(
   };
 }
 
-/** Stat / affix / proc lines for an item, tagged with the affix that gave them. */
 /**
- * Family / authored-set progress for the detail box: `Frostbound 2/3`, the
- * focused item's own first. Derived from the equipped gear, never stored.
+ * Family / authored-set / subtype-set progress for the detail box, scoped to
+ * the sets the item itself belongs to: its headline `Light 3/3` line plus one
+ * row per threshold, so the bonus is readable where the progress is. A complete
+ * set is gold; an incomplete one is dim, as are the rows it has not earned yet,
+ * so a partial set cannot be mistaken for a finished one. Derived from the
+ * equipped gear, never stored.
  */
 export function setProgressDetailLines(
   catalog: GearCatalog,
   gear: SaveGear,
   focus: ResolvedItem,
 ): DetailLine[] {
-  return setProgressLines(catalog, equippedItems(catalog, gear), focus).map(
-    (text) => ({
-      icon: "star" as const,
-      text,
-      iconColor: DG_THEME.accentGold,
+  const lines: DetailLine[] = [];
+  for (const set of setProgressDetails(
+    catalog,
+    equippedItems(catalog, gear),
+    focus,
+  )) {
+    const headline = set.complete
+      ? DG_THEME.accentGold
+      : DG_THEME.textSecondary;
+    lines.push({
+      icon: "star",
+      text: set.label,
+      iconColor: headline,
+      color: headline,
       tag: "",
-    }),
-  );
+    });
+    for (const bonus of set.bonuses) {
+      lines.push({
+        text: bonus.text,
+        iconColor: DG_THEME.textSecondary,
+        color: bonus.met ? DG_THEME.accentGoldBright : DG_THEME.textMuted,
+        size: 12,
+        tag: "",
+      });
+    }
+  }
+  return lines;
 }
 
 /**

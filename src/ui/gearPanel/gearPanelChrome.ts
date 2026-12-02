@@ -119,7 +119,7 @@ export function createCard(
     color: DG_THEME.textSecondary,
   });
   /** Stat line: runs grow to fit the item, so no stat is dropped by a pool. */
-  const stats = statLine(kit);
+  const stats = statLine(kit, 12, meta);
   // Expanded-info button: bottom-right corner, above the card's own tap target.
   // Most cards never show one (sold-out stock, consumables, hidden cards), so
   // both are built the first time a card holds an item with info.

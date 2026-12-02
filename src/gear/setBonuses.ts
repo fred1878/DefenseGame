@@ -37,8 +37,6 @@ export type SetProgress = {
   pieces: number;
   /** Every threshold the family / set defines, sorted by `pieces`. */
   bonuses: SetBonus[];
-  /** The bonus the next piece unlocks, or null when every threshold is met. */
-  next: SetBonus | null;
 };
 
 export type SetTotals = {
@@ -99,6 +97,25 @@ function matchingSubtypeSetIds(catalog: GearCatalog, baseId: string): string[] {
     .map(([id]) => id);
 }
 
+/** `family:<id>` / `set:<id>` / `subtype:<id>`, so ids never collide. */
+function setKey(progress: SetProgress): string {
+  return `${progress.kind}:${progress.id}`;
+}
+
+/** The family / authored set / subtype sets the item itself belongs to. */
+function ownSetKeys(catalog: GearCatalog, focus: SetPiece): Set<string> {
+  const own = new Set<string>();
+  for (const rolled of focus.item.affixes) {
+    const family = catalog.affixes[rolled.id]?.family;
+    if (family) own.add(`family:${family}`);
+  }
+  if (focus.unique?.setId) own.add(`set:${focus.unique.setId}`);
+  for (const id of matchingSubtypeSetIds(catalog, focus.item.baseId)) {
+    own.add(`subtype:${id}`);
+  }
+  return own;
+}
+
 function progressFor(
   kind: SetProgress["kind"],
   id: string,
@@ -106,8 +123,7 @@ function progressFor(
   pieces: number,
   bonuses: readonly SetBonus[],
 ): SetProgress {
-  const next = bonuses.find((b) => b.pieces > pieces) ?? null;
-  return { kind, id, label, pieces, bonuses: [...bonuses], next };
+  return { kind, id, label, pieces, bonuses: [...bonuses] };
 }
 
 /** Families, sets and subtype sets with a piece equipped, plus their totals. */
@@ -155,44 +171,53 @@ function withSetSource(mechanic: GearMechanic, source: string): GearMechanic {
     : mechanic;
 }
 
-/** `Frostbound 2/3`, or the set's own progress label. */
+/**
+ * `Frostbound 2/3`, or the set's own progress label. Counted pieces stop at the
+ * top threshold, so a fourth Light piece still reads `Light 3/3` (there is no
+ * fourth bonus to earn, and the raw count would only look like an error).
+ */
 export function setProgressLabel(progress: SetProgress): string {
   const top = progress.bonuses[progress.bonuses.length - 1];
   const target = top ? top.pieces : progress.pieces;
-  return `${progress.label} ${progress.pieces}/${target}`;
+  return `${progress.label} ${Math.min(progress.pieces, target)}/${target}`;
 }
 
+/** One set on the focused item, with every threshold spelled out. */
+export type SetProgressDetail = {
+  /** `Light 3/3`, counted no higher than the top threshold. */
+  label: string;
+  /** True once every threshold is met; the panel dims an incomplete set. */
+  complete: boolean;
+  /** `2 pieces · +4% move speed`, `met` once that bonus is live. */
+  bonuses: { text: string; met: boolean }[];
+};
+
 /**
- * Progress lines for the item detail: the focused item's own family / set /
- * subtype set first, then every other active one. Empty when nothing equipped
- * belongs to a threshold system.
+ * Progress for the item detail, scoped to the sets the focused item belongs to:
+ * its own family (from its affixes), its authored set, and its subtype set.
+ * Items equipped for other sets never add their lines to this item's detail.
+ * Empty when the item belongs to no threshold system.
  */
-export function setProgressLines(
+export function setProgressDetails(
   catalog: GearCatalog,
   items: readonly SetPiece[],
-  focus?: SetPiece,
-): string[] {
-  const totals = setTotals(catalog, items);
-  const own = new Set<string>();
-  if (focus) {
-    for (const rolled of focus.item.affixes) {
-      const family = catalog.affixes[rolled.id]?.family;
-      if (family) own.add(`family:${family}`);
-    }
-    if (focus.unique?.setId) own.add(`set:${focus.unique.setId}`);
-    for (const id of matchingSubtypeSetIds(catalog, focus.item.baseId)) {
-      own.add(`subtype:${id}`);
-    }
-  }
-  const sorted = [...totals.progress].sort((a, b) => {
-    const aOwn = own.has(`${a.kind}:${a.id}`) ? 0 : 1;
-    const bOwn = own.has(`${b.kind}:${b.id}`) ? 0 : 1;
-    return aOwn - bOwn;
-  });
-  return sorted.map((p) => {
-    const line = setProgressLabel(p);
-    return p.next
-      ? `${line} · next: ${p.next.label ?? `${p.next.pieces} pieces`}`
-      : line;
-  });
+  focus: SetPiece,
+): SetProgressDetail[] {
+  const own = ownSetKeys(catalog, focus);
+  return setTotals(catalog, items)
+    .progress.filter((p) => own.has(setKey(p)))
+    .map((p) => {
+      const bonuses = p.bonuses.map((b) => {
+        const count = `${b.pieces} ${b.pieces === 1 ? "piece" : "pieces"}`;
+        return {
+          text: b.label ? `${count} · ${b.label}` : count,
+          met: b.pieces <= p.pieces,
+        };
+      });
+      return {
+        label: setProgressLabel(p),
+        complete: bonuses.every((b) => b.met),
+        bonuses,
+      };
+    });
 }
