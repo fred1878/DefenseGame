@@ -54,10 +54,15 @@ describe("enemy sprite sheet catalog", () => {
 
     expect(keys).toContain("enemy_grunt_idle");
     expect(keys).toContain("enemy_bruiser_attack");
-    // The skeleton pack has no attack art.
+    // Every tier has its own sheets, palette swaps of the base line.
+    expect(keys).toContain("enemy_grunt_t2_idle");
+    expect(keys).toContain("enemy_skirmisher_t3_attack");
+    // The skeleton pack has no attack art, so its tiers have none either.
     expect(keys).not.toContain("enemy_grunt_attack");
+    expect(keys).not.toContain("enemy_grunt_t2_attack");
     for (const asset of ENEMY_SPRITE_SHEET_ASSETS) {
-      expect(asset.file).toMatch(/^[a-z_]+\/(idle|walk|attack)\.png$/);
+      // Tier ids carry a digit suffix (`grunt_t2`).
+      expect(asset.file).toMatch(/^[a-z0-9_]+\/(idle|walk|attack)\.png$/);
       expect(`enemy_${asset.file.replace("/", "_").replace(".png", "")}`).toBe(
         asset.key,
       );
@@ -66,8 +71,10 @@ describe("enemy sprite sheet catalog", () => {
   });
 
   it("resolves a sheet by the enemy texture key, including tier rows", () => {
-    // Tier rows reuse their base line's texture key, so one lookup serves all.
+    // Tier rows carry their own key, pointing at their own palette-swapped art.
     expect(enemySpriteSheetFor("enemy_grunt")?.cell).toBe(128);
+    expect(enemySpriteSheetFor("enemy_grunt_t2")?.cell).toBe(128);
+    expect(enemySpriteSheetFor("enemy_grunt_t3")?.displaySize).toBe(231);
     expect(enemySpriteSheetFor("enemy_bruiser")?.displaySize).toBe(130);
     expect(enemySpriteSheetFor("enemy_javelineer")?.cell).toBe(64);
     expect(enemySpriteSheetFor("enemy_unknown")).toBeUndefined();
