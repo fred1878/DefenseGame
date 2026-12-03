@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { scaleUiY } from "../../config/uiScale";
 import type { SafeInsets } from "../layout/screenLayoutCore";
 
 /**
@@ -11,10 +12,10 @@ import type { SafeInsets } from "../layout/screenLayoutCore";
 /** Gothic top bar height; its framed box spans y 20–129 at this height. */
 export const TOWN_TOP_BAR_H = 164;
 /**
- * Gothic bottom bar height (flush to the screen bottom). The art is a 222 px
- * nineslice drawn at this height (34 px top cap, 16 px bottom cap). The inner
- * silver rail of the button well sits 18 px above the screen bottom (y 1182
- * on a 1200 px canvas).
+ * Gothic bottom bar height; its bottom edge rides above the safe-area inset. The
+ * art is a 222 px nineslice drawn at this height (34 px top cap, 16 px bottom
+ * cap). The inner silver rail of the button well sits 18 px above the bar's
+ * bottom edge (y 1182 on a 1200 px canvas at rest).
  */
 export const TOWN_BOTTOM_BAR_H = 148;
 /**
@@ -22,10 +23,6 @@ export const TOWN_BOTTOM_BAR_H = 148;
  * below it, not under the frame's outer edge.
  */
 export const TOWN_BOTTOM_BAR_TOP_CAP = 34;
-/** Nineslice bottom cap of the town bottom bar (see addHudBar). */
-export const TOWN_BOTTOM_BAR_CAP = 16;
-/** Inner silver rail of the button well, above the bottom cap. */
-export const TOWN_BOTTOM_WELL_RAIL = 2;
 /** Inner padding from the top bar frame's right edge (x 515) to the purse. */
 const HEADER_RIGHT_X = 505;
 const TOWN_TITLE_Y = 44;
@@ -71,6 +68,7 @@ export function townNightCounterLeft(labelWidth: number): number {
 
 /** Bottom-bar menu buttons: gold slot + label plate (Talents, Gear), iron Debug cog. */
 export const TOWN_MENU_BUTTON = {
+  /** Menu-button box; the art fills it, so its bottom edge is the row baseline. */
   height: 48,
   slot: 48,
   gearWidth: 116,
@@ -78,8 +76,6 @@ export const TOWN_MENU_BUTTON = {
   gap: 12,
   // 4 px before the well's inner vertical trim (x 516–517); visual plate ends 1 px inside the hit box.
   rightInset: 28,
-  // Shared baseline: the button art ends this far above the well's inner rail.
-  wellGap: 4,
   debugSize: 40,
   // 4 px after the well's inner vertical trim (x 21–22).
   debugLeftInset: 27,
@@ -126,31 +122,82 @@ export function townFullscreenButtonPosition(): { x: number; y: number } {
   };
 }
 
-/** Inner bottom of the bottom-bar button well (silver rail, above the cap). */
-export function townBottomWellBottom(sceneHeight: number): number {
-  return sceneHeight - TOWN_BOTTOM_BAR_CAP - TOWN_BOTTOM_WELL_RAIL;
+/**
+ * Bottom safe-area inset (home indicator) in canvas px: `readSafeInsets` reports
+ * CSS px, and the town bar is laid out on the 540-wide canvas grid, so convert
+ * with `scaleUiY`. The bar and its contents then move up as one unit instead of
+ * the buttons lifting out of the bar.
+ */
+export function townBottomInset(safe: SafeInsets): number {
+  return Math.max(0, scaleUiY(safe.bottom));
 }
 
-function menuRowCenterY(scene: Phaser.Scene, safe: SafeInsets): number {
+/** Top edge of the gothic bottom bar: its 148 px art rides above the safe-area inset. */
+export function townBottomBarTop(
+  sceneHeight: number,
+  safe: SafeInsets,
+): number {
+  return sceneHeight - townBottomInset(safe) - TOWN_BOTTOM_BAR_H;
+}
+
+/**
+ * The bottom row's one anchor: the bottom edge of the Debug / Talents / Gear art,
+ * 22 px above the bar's bottom edge (16 px art cap, 2 px silver rail, 4 px of
+ * air). Nothing else feeds the row's Y: each button hangs off this baseline by
+ * its own height, so a taller box grows upward instead of lifting the row, and
+ * only a change to the bar art's well moves this number.
+ */
+const TOWN_MENU_ROW_BASELINE_ABOVE_BOTTOM = 22;
+
+/** Bottom edge of the bottom row's button art (the row's single vertical input). */
+export function townMenuRowBaseline(
+  sceneHeight: number,
+  safe: SafeInsets,
+): number {
   return (
-    townBottomWellBottom(scene.scale.height) -
-    TOWN_MENU_BUTTON.wellGap -
-    TOWN_MENU_BUTTON.height / 2 -
-    safe.bottom
+    sceneHeight - townBottomInset(safe) - TOWN_MENU_ROW_BASELINE_ABOVE_BOTTOM
   );
+}
+
+/** Centre of a button whose art bottom rests on the row baseline. */
+function rowCenterY(
+  sceneHeight: number,
+  safe: SafeInsets,
+  boxHeight: number,
+): number {
+  return townMenuRowBaseline(sceneHeight, safe) - boxHeight / 2;
+}
+
+/**
+ * Horizontal content column of the bottom bar: the art's dark panel interior,
+ * inside the silver side trim (x 21–22 / 514–517 on a 540 px bar). The town
+ * level line and the growth bar share the menu row's insets, so the text starts
+ * over the Debug cog and the bar ends over the Gear plate instead of running
+ * across the frame's side ornaments.
+ */
+export function townBottomContentLeft(safe: SafeInsets): number {
+  return safe.left + TOWN_MENU_BUTTON.debugLeftInset;
+}
+
+/** Right edge of that column, where the growth bar ends under the Gear plate. */
+export function townBottomContentRight(
+  sceneWidth: number,
+  safe: SafeInsets,
+): number {
+  return sceneWidth - safe.right - TOWN_MENU_BUTTON.rightInset;
 }
 
 /**
  * Town level line centre: half the 27 px box an 18 px line draws puts its top
  * 1.5 px inside the bar's cap, so the text no longer runs over the ornament.
  */
-export function townLevelRowY(sceneHeight: number): number {
-  return sceneHeight - TOWN_BOTTOM_BAR_H + TOWN_BOTTOM_BAR_TOP_CAP + 15;
+export function townLevelRowY(sceneHeight: number, safe: SafeInsets): number {
+  return townBottomBarTop(sceneHeight, safe) + TOWN_BOTTOM_BAR_TOP_CAP + 15;
 }
 
 /** Growth bar top: under that text box, leaving 2 px to the menu buttons. */
-export function townGrowthBarY(sceneHeight: number): number {
-  return townLevelRowY(sceneHeight) + 15;
+export function townGrowthBarY(sceneHeight: number, safe: SafeInsets): number {
+  return townLevelRowY(sceneHeight, safe) + 15;
 }
 
 /**
@@ -162,13 +209,8 @@ export function debugButtonPosition(
   safe: SafeInsets,
 ): { x: number; y: number } {
   return {
-    x:
-      safe.left +
-      TOWN_MENU_BUTTON.debugLeftInset +
-      TOWN_MENU_BUTTON.debugSize / 2,
-    y:
-      menuRowCenterY(scene, safe) +
-      (TOWN_MENU_BUTTON.height - TOWN_MENU_BUTTON.debugSize) / 2,
+    x: townBottomContentLeft(safe) + TOWN_MENU_BUTTON.debugSize / 2,
+    y: rowCenterY(scene.scale.height, safe, TOWN_MENU_BUTTON.debugSize),
   };
 }
 
@@ -179,11 +221,9 @@ export function townGearButtonPosition(
 ): { x: number; y: number } {
   return {
     x:
-      scene.scale.width -
-      safe.right -
-      TOWN_MENU_BUTTON.rightInset -
+      townBottomContentRight(scene.scale.width, safe) -
       TOWN_MENU_BUTTON.gearWidth / 2,
-    y: menuRowCenterY(scene, safe),
+    y: rowCenterY(scene.scale.height, safe, TOWN_MENU_BUTTON.height),
   };
 }
 
@@ -196,6 +236,6 @@ export function townTalentsButtonPosition(
   const gearLeft = gear.x - TOWN_MENU_BUTTON.gearWidth / 2;
   return {
     x: gearLeft - TOWN_MENU_BUTTON.gap - TOWN_MENU_BUTTON.talentsWidth / 2,
-    y: gear.y,
+    y: rowCenterY(scene.scale.height, safe, TOWN_MENU_BUTTON.height),
   };
 }
