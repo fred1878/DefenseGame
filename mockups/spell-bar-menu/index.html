@@ -1,0 +1,1413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Spell Bar (mockup)</title>
+<link rel="icon" href="data:," />
+<style>
+  @font-face {
+    font-family: "Pixelify Sans";
+    src: url("assets/fonts/PixelifySans-Variable.woff2") format("woff2");
+    font-weight: 400 700;
+    font-display: swap;
+  }
+  /* Digits and % only, exactly like the game: words fall through to Pixelify. */
+  @font-face {
+    font-family: "DG Digits";
+    src: url("assets/fonts/DepartureMono-Regular.woff2") format("woff2");
+    font-weight: 400 700;
+    font-display: swap;
+    unicode-range: U+0030-0039, U+0025;
+  }
+  :root {
+    --font: "DG Digits", "Pixelify Sans", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+  button { font-family: inherit; color: inherit; }
+
+  .stage { position: fixed; inset: 0; }
+  .phone {
+    width: 540px;
+    height: 1200px;
+    transform-origin: center center;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    display: flex;
+    flex-direction: column;
+    image-rendering: pixelated;
+    --pad: 18px;
+  }
+  .phone::after {
+    content: "";
+    position: absolute; inset: 0;
+    pointer-events: none;
+  }
+
+  header.hdr {
+    padding: 16px var(--pad) 12px;
+    display: flex;
+    align-items: flex-start;
+    flex: 0 0 auto;
+  }
+  h1 {
+    margin: 4px 0 0;
+    font-size: 30px;
+    line-height: 1;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    color: var(--text);
+  }
+
+  .pages {
+    padding: 12px var(--pad) 0;
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    flex: 0 0 auto;
+    position: relative;
+  }
+  .page-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    border: 8px solid transparent;
+    border-radius: 0;
+    padding: 4px 5px 3px;
+    image-rendering: pixelated;
+    cursor: pointer;
+    text-align: left;
+    display: grid;
+    gap: 2px;
+    position: relative;
+    touch-action: manipulation;
+    transition: filter 120ms ease, transform 120ms ease;
+  }
+  .page-tab .num { font-size: 9px; letter-spacing: 0.2em; color: var(--text-3); }
+  .page-tab .nm { font-size: 15px; font-weight: 700; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .page-tab.active .nm { color: var(--gold-bright); }
+  .page-tab.active .num { color: var(--gold); }
+
+  main.body {
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 var(--pad) 10px;
+    flex: 1 1 auto;
+    scrollbar-width: thin;
+    position: relative;
+    z-index: 1;
+  }
+  main.body::-webkit-scrollbar { width: 6px; }
+
+  .section-label {
+    margin: 14px 0 8px;
+    font-size: 9px; letter-spacing: 0.22em; text-transform: uppercase;
+    color: var(--text-3);
+  }
+  /* Double-tap a page tab to rename it: the name line becomes this input. */
+  .page-name-input {
+    position: absolute; z-index: 5; min-width: 0;
+    font-family: inherit; font-size: 15px; font-weight: 700; line-height: 1.1;
+    letter-spacing: 0; text-transform: none;
+    color: var(--text); background: var(--bg-slot);
+    border: 1px solid var(--gold); border-radius: 2px; padding: 0 3px;
+  }
+  .known-spells { margin-top: 16px; }
+
+  /* ---------- spell bar ---------- */
+  .bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    justify-items: center;
+    gap: 8px;
+    margin-top: 12px;
+    padding: 10px;
+    border: 8px solid transparent;
+    image-rendering: pixelated;
+  }
+  /* Wrapper holds the square and the press feedback, so the slot button and
+   * its auto-cast toggle can be siblings instead of nested buttons. */
+  .slot-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 88px;
+    aspect-ratio: 1;
+    transition: transform 100ms ease;
+  }
+  .slot-wrap:active { transform: scale(0.94); }
+  .slot {
+    position: absolute;
+    inset: 0;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    border-radius: 3px;
+  }
+  .slot .frame {
+    position: absolute; inset: 0;
+    image-rendering: pixelated;
+  }
+  .slot .icon { width: 70%; height: 70%; object-fit: contain; image-rendering: pixelated; position: relative; z-index: 1; filter: drop-shadow(0 1px 0 #000); }
+  .slot .idx {
+    position: absolute; left: 5px; bottom: 3px; z-index: 2;
+    font-size: 10px;
+  }
+  .slot-wrap .auto {
+    position: absolute; top: 2px; right: 3px; z-index: 3;
+    font-size: 9px; line-height: 1; letter-spacing: 0.06em;
+    border: 0; background: transparent; padding: 3px 4px; cursor: pointer;
+    min-width: 17px; min-height: 17px;
+    opacity: 0.35;
+  }
+  .slot-wrap .auto[aria-pressed="true"] { opacity: 1; }
+  .slot:focus-visible,
+  .page-tab:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
+  .slot.empty .icon { display: none; }
+  .slot.empty::after {
+    content: "+"; position: relative; z-index: 1;
+    font-size: 20px;
+  }
+
+  /* ---------- detail card ---------- */
+  .card {
+    margin-top: 12px;
+    border: 8px solid transparent;
+    padding: 11px;
+    image-rendering: pixelated;
+  }
+  .card-head { display: flex; gap: 12px; align-items: flex-start; }
+  .card-icon {
+    width: 54px; height: 54px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    image-rendering: pixelated;
+  }
+  .card-icon img { width: 42px; height: 42px; image-rendering: pixelated; }
+  .card-title { min-width: 0; flex: 1 1 auto; }
+  .card-title .name { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.05; color: var(--text); }
+  .btn.clear {
+    margin-left: auto; flex: 0 0 auto;
+    padding: 5px 8px; font-size: 9px; letter-spacing: 0.08em;
+  }
+  /* Pills sit under the name inside .card-title, so the two lines fill the
+   * icon's height instead of taking a row of their own. */
+  .card .sub { margin-top: 7px; display: flex; gap: 5px; align-items: center; }
+  .pill {
+    flex: 0 0 auto; white-space: nowrap;
+    font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase;
+    border: 1px solid currentColor; border-radius: 0;
+    padding: 2px 6px 3px; color: var(--text-2); opacity: 0.9;
+  }
+  .pill.fire { color: var(--school-fire); }
+  .pill.frost { color: var(--school-frost); }
+  .pill.lightning { color: var(--school-lightning); }
+  .pill.water { color: var(--school-water); }
+  .pill.physical { color: var(--school-physical); }
+  .pill.auto-on { color: var(--gold-bright); }
+  .desc { margin: 10px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--text-2); }
+
+  .stat-table { margin-top: 12px; width: 100%; border-collapse: collapse; }
+  .stat-table th {
+    font-size: 8.5px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: var(--text-3); font-weight: 400; text-align: right;
+    padding: 0 0 6px; border-bottom: 1px solid var(--border-iron);
+  }
+  .stat-table th:first-child { text-align: left; }
+  .stat-table th.talenth { color: var(--arcane); }
+  .stat-table th.totalh { color: var(--gold); }
+  .stat-table td {
+    padding: 6px 0; font-size: 12px; text-align: right;
+    border-bottom: 1px solid rgba(61, 52, 44, 0.45);
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-table tr:last-child td { border-bottom: 0; }
+  .stat-table td:first-child { text-align: left; color: var(--text-2); }
+  .stat-table td.talent { color: var(--arcane); }
+  .stat-table td.total { font-weight: 700; }
+  .stat-table td.base { color: var(--text); }
+
+  .tags {
+    display: flex; gap: 5px; margin-top: 12px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .tags::-webkit-scrollbar { display: none; }
+  .tag {
+    flex: 0 0 auto; white-space: nowrap;
+    font-size: 10px;
+    border: 1px solid transparent;
+    border-radius: 2px; padding: 3px 7px 4px;
+  }
+  .tag b { color: var(--gold); font-weight: 400; }
+
+  /* ---------- known-spells school filter ---------- */
+  .school-tabs {
+    display: flex; gap: 5px; margin: 0 0 6px;
+    overflow-x: auto; scrollbar-width: none;
+  }
+  .school-tabs::-webkit-scrollbar { display: none; }
+  .school-tab { cursor: pointer; line-height: 1.2; }
+
+  /* ---------- contributors: one box, gear | talents ---------- */
+  .build {
+    margin-top: 12px;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+    border: 8px solid transparent;
+    image-rendering: pixelated;
+    padding: 2px 2px 4px;
+  }
+  .build[hidden] { display: none; }
+  .build.single { grid-template-columns: 1fr; }
+  .build-col { min-width: 0; padding: 2px 8px; }
+  .build-col + .build-col { border-left: 1px solid transparent; }
+  .build-col h3 {
+    margin: 0 0 4px; font-size: 9px; letter-spacing: 0.18em; text-transform: uppercase;
+    color: var(--text-3); font-weight: 400;
+  }
+  .build-total { font-size: 9.5px; color: var(--gold); margin: 0 0 4px; line-height: 1.35; }
+  .build-row {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px;
+    padding: 3px 0;
+  }
+  .build-row + .build-row { border-top: 1px solid transparent; }
+  .build-row .dot { width: 5px; height: 5px; border-radius: 50%; flex: 0 0 auto; align-self: center; }
+  .build-row .src { color: var(--text); font-size: 10px; line-height: 1.25; white-space: nowrap; }
+  .build-row .val { color: var(--positive); font-size: 9.5px; line-height: 1.3; }
+
+  /* ---------- pool ---------- */
+  .pool {
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px;
+    padding: 4px;
+    border: 8px solid transparent;
+    image-rendering: pixelated;
+  }
+  .pool-btn {
+    background: transparent; border: 1px solid transparent; border-radius: 2px;
+    padding: 3px 1px 2px; cursor: pointer;
+    display: grid; justify-items: center; gap: 2px;
+    transition: background 100ms ease, border-color 100ms ease;
+  }
+  .pool-btn img { width: 34px; height: 34px; image-rendering: pixelated; filter: saturate(0.95); }
+  .pool-btn span { font-size: 7.5px; color: var(--text-3); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pool-btn.used img { outline: 1px solid transparent; outline-offset: 1px; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    line-height: 1;
+    border: 10px solid transparent;
+    border-radius: 0;
+    padding: 2px 6px;
+    font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--text-2); cursor: pointer;
+    image-rendering: pixelated;
+    transition: filter 100ms ease, transform 100ms ease;
+  }
+  .btn:active { transform: translateY(1px); }
+
+  .note { font-size: 9.5px; color: #7d7264; text-align: center; padding: 4px 0 12px; line-height: 1.5; }
+  .note .live { color: var(--text-2); }
+
+  .loading, .error { padding: 28px 14px; font-size: 12px; line-height: 1.6; color: var(--text-2); }
+  .error { color: var(--negative); }
+  .error code { color: var(--gold); font-size: 11px; }
+  .error small { display: block; margin-top: 8px; color: var(--text-3); font-size: 10px; }
+
+  /* ---------- mobile: board at 1:1, the document scrolls ---------- */
+  body.mobile {
+    height: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-text-size-adjust: 100%;
+  }
+  body.mobile .stage { position: static; }
+  body.mobile .phone {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: 100%;
+    max-width: 540px;
+    height: auto;
+    min-height: 100dvh;
+    margin: 0 auto;
+    transform: none !important;
+    filter: none;
+    box-shadow: 0 0 32px rgba(0, 0, 0, 0.7);
+    --pad: 14px;
+  }
+  body.mobile main.body {
+    overflow: visible;
+    flex: 0 0 auto;
+    padding-bottom: 16px;
+  }
+  body.mobile h1 { font-size: 24px; }
+  body.mobile .hdr { padding: 7px var(--pad) 5px; }
+  body.mobile .pages { padding-top: 4px; }
+  body.mobile .page-tab { min-height: 42px; }
+  body.mobile .bar { margin-top: 8px; padding: 6px; }
+  body.mobile .slot-wrap { max-width: none; }
+  body.mobile .slot-wrap .auto { min-width: 24px; min-height: 24px; font-size: 10px; padding: 5px 6px; }
+  body.mobile .section-label { font-size: 10px; margin: 6px 0 4px; color: var(--text-2); }
+  body.mobile .known-spells { margin-top: 8px; }
+  body.mobile .card { margin-top: 6px; padding: 7px; }
+  body.mobile .card-icon { width: 46px; height: 46px; }
+  body.mobile .card-icon img { width: 36px; height: 36px; }
+  body.mobile .card .sub { margin-top: 4px; gap: 4px; }
+  body.mobile .pill { font-size: 8.5px; padding: 2px 5px 3px; }
+  body.mobile .desc { margin-top: 5px; line-height: 1.42; }
+  body.mobile .stat-table { margin-top: 8px; }
+  body.mobile .stat-table th { letter-spacing: 0.04em; padding-left: 5px; padding-bottom: 4px; }
+  body.mobile .stat-table th:first-child { padding-left: 0; }
+  body.mobile .stat-table td { padding: 4px 0 4px 5px; }
+  body.mobile .stat-table td:first-child { padding-left: 0; }
+  body.mobile .tags { margin-top: 6px; }
+  body.mobile .school-tabs { gap: 4px; margin-bottom: 5px; }
+  body.mobile .tag { font-size: 10.5px; padding: 2px 6px 3px; }
+  body.mobile .build { margin-top: 6px; }
+  body.mobile .build-col { padding: 0 7px 2px; }
+  body.mobile .build-col h3 { margin-bottom: 3px; }
+  body.mobile .build-total { margin-bottom: 2px; }
+  body.mobile .build-row { padding: 1px 0; }
+  body.mobile .pool { grid-template-columns: repeat(4, 1fr); gap: 3px; padding: 5px; }
+  body.mobile .pool-btn { padding: 2px 1px; gap: 1px; }
+  body.mobile .pool-btn img { width: 36px; height: 36px; }
+  body.mobile .pool-btn span { font-size: 9.5px; }
+  body.mobile .btn { padding: 2px 8px; font-size: 12px; min-height: 42px; }
+  body.mobile .note { font-size: 10px; }
+
+  /* ---------------------------------------------------------------------
+   * Parchment pack: the mockup's only theme. Art: "Parchment GUI" by
+   * zwonky (OpenGameArt, CC0) — cut to 9-slice panels and slot corners in
+   * assets/ui/parchment/, then baked once more for the aged paper palette.
+   * ------------------------------------------------------------------ */
+  body.aged .phone {
+    background:
+      radial-gradient(85% 45% at 50% 0%, rgba(250, 244, 224, 0.3) 0%, transparent 70%),
+      var(--paper);
+    filter: drop-shadow(0 22px 38px rgba(20, 10, 8, 0.5));
+  }
+  body.aged .phone::after {
+    background:
+      radial-gradient(90% 40% at 50% 0%, rgba(250, 244, 224, 0.2), transparent 72%),
+      radial-gradient(75% 60% at 50% 100%, rgba(120, 88, 62, 0.12), transparent 76%);
+  }
+
+  body.aged .page-tab {
+    background: var(--paper-2);
+    border-image: var(--p-paper-img) 4 / 8px stretch;
+  }
+  body.aged .page-tab:hover { filter: brightness(0.96); }
+  body.aged .page-tab.active {
+    background: #e3d29a;
+    box-shadow: inset 0 0 0 2px rgba(90, 70, 65, 0.2);
+  }
+
+  body.aged main.body {
+    scrollbar-color: var(--paper-3) transparent;
+  }
+  body.aged main.body::-webkit-scrollbar-thumb { background: var(--paper-3); }
+
+  body.aged .slot .frame {
+    border: 10px solid transparent;
+    border-image: var(--p-frame) 10 fill / 10px stretch;
+  }
+  body.aged .slot.empty .frame { opacity: 0.55; }
+  body.aged .slot.sel .frame {
+    filter: drop-shadow(0 0 7px rgba(107, 63, 63, 0.55));
+  }
+  body.aged .slot.sel {
+    box-shadow: 0 0 14px 3px rgba(107, 63, 63, 0.4);
+  }
+  body.aged .slot.sel:not(.empty)::after {
+    content: ""; position: absolute; right: 4px; bottom: 4px; z-index: 3;
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--wax);
+    box-shadow: 0 0 0 2px rgba(247, 233, 207, 0.8), 0 0 5px rgba(0, 0, 0, 0.3);
+  }
+  body.aged .slot .idx { color: var(--text-2); }
+  body.aged .slot-wrap .auto { color: var(--wax); }
+  body.aged .slot.empty::after { color: var(--paper-3); }
+
+  body.aged .card {
+    border-image: var(--p-paper-img) 4 / 8px stretch;
+  }
+  body.aged .card-icon {
+    background-color: var(--icon-bg);
+    background-image: var(--p-frame-sel);
+    background-position: center;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+  }
+  body.aged .stat-table th { border-bottom-color: var(--scroll-rule); }
+  body.aged .stat-table th.gearh { color: var(--school-frost); }
+  body.aged .stat-table td { border-bottom-color: rgba(115, 62, 57, 0.22); }
+  body.aged .stat-table td.gear { color: var(--school-frost); }
+  body.aged .stat-table td.total { color: var(--wax); }
+  body.aged .tag {
+    background: rgba(248, 242, 227, 0.5);
+    border-color: var(--paper-3);
+    color: var(--text-2);
+  }
+  body.aged .school-tab.active {
+    color: var(--wax);
+    border-color: var(--wax);
+    background: #e3d29a;
+  }
+  body.aged .build {
+    border-image: var(--p-paper-img) 4 / 8px stretch;
+  }
+
+  body.aged .pool {
+    border-image: var(--p-paper-img) 4 / 8px stretch;
+  }
+  body.aged .pool-btn:hover { background: rgba(248, 242, 227, 0.5); border-color: var(--paper-3); }
+  body.aged .pool-btn.used img { outline-color: rgba(162, 38, 51, 0.7); }
+  body.aged .pool-btn.used span { color: var(--wax); }
+
+  body.aged .btn {
+    background: var(--paper-2);
+    border-image: var(--p-paper-img) 4 / 8px stretch;
+  }
+  body.aged .btn:hover { filter: brightness(0.94); }
+
+  body.aged.mobile .pool-btn span,
+  body.aged.mobile .note { color: var(--text-3); }
+
+  /* ---------------------------------------------------------------------
+   * Aged-paper palette: every Arne16 colour pulled toward sepia vellum.
+   * border-image cannot be filtered, so the paper pieces are baked once more
+   * (parch-*-aged.png) with the same desaturation curve.
+   * ------------------------------------------------------------------ */
+  body.aged {
+    --bg-slot: #e3d29a;
+    --border-iron: #a58871;
+    --gold: #5a443c;
+    --gold-bright: #7d3b3d;
+    --text: #332a2b;
+    --text-2: #463a37;
+    --text-3: #6a5a52;
+    --positive: #3f5b48;
+    --negative: #7d3b3d;
+    --arcane: #5b4a5e;
+    --school-fire: #7d3b3d;
+    --school-frost: #3b5b78;
+    --school-lightning: #6a5630;
+    --school-water: #3c6172;
+    --school-physical: #55595e;
+    --paper: #dfcdab;
+    --paper-2: #c4a685;
+    --paper-3: #a58871;
+    --wax: #6b3f3f;
+    --scroll-rule: rgba(90, 70, 65, 0.34);
+    --p-paper-img: url("assets/ui/parchment/parch-paper-aged.png");
+    --p-frame: url("assets/ui/parchment/parch-slot-frame-aged.png");
+    --p-frame-sel: url("assets/ui/parchment/parch-slot-frame-sel-aged.png");
+    --icon-bg: #c4a685;
+    background: radial-gradient(120% 80% at 50% 0%, #332925 0%, #1c1717 55%, #110e0e 100%);
+  }
+  body.aged h1 { text-shadow: 0 2px 0 rgba(247, 240, 222, 0.6); }
+  /* The paper border has transparent torn notches, so every surface it wraps
+   * has to sit on the aged paper's own centre tone; a lighter fill shows
+   * through those notches as un-aged page. */
+  body.aged .bar,
+  body.aged .card,
+  body.aged .build,
+  body.aged .pool { background: #e3d29a; }
+  body.aged .bar {
+    border-image: var(--p-paper-img) 4 / 8px stretch;
+  }
+  body.aged .build-col + .build-col { border-left-color: rgba(90, 70, 65, 0.28); }
+  body.aged .build-row + .build-row { border-top-color: rgba(90, 70, 65, 0.22); }
+  body.aged .slot .idx,
+  body.aged .slot-wrap .auto { text-shadow: 0 1px 0 rgba(247, 240, 222, 0.65); }
+  body.aged .stat-table td.dash { color: #7d6c5c; }
+</style>
+</head>
+<body class="aged">
+<div class="stage">
+  <div class="phone" id="phone">
+    <header class="hdr">
+      <h1>Spell Bar</h1>
+    </header>
+
+    <nav class="pages" id="pages" aria-label="Loadout pages"></nav>
+
+    <main class="body">
+      <div class="bar" id="bar" role="group" aria-label="Spell bar slots"></div>
+
+      <div class="card" id="detail"></div>
+      <div class="build" id="build" hidden></div>
+
+      <div class="section-label known-spells">
+        <span>Known spells</span>
+      </div>
+      <div class="school-tabs" id="school-tabs" role="tablist" aria-label="Filter known spells by school"></div>
+      <div class="pool" id="pool"></div>
+      <p class="note" id="data-stamp">Loading game data…</p>
+    </main>
+  </div>
+</div>
+
+<script type="module">
+/* -------------------------------------------------------------------------
+ * Spell bar town menu mockup.
+ *
+ * Everything numeric comes from the shipped game data at runtime:
+ *   public/data/spells.json   spell numbers + mechanics
+ *   public/data/items.json    the equipped sample gear
+ *   public/data/talents.json  the learned sample talents
+ * Only the loadout *choice* (which ids, which ranks) and layout live here.
+ * ---------------------------------------------------------------------- */
+
+const STORE_KEY = "dg.spellbar.mockup.v1";
+/** Mirror of DEFENSE_SPELL_BAR.slotCount (src/config/spellBar.ts). */
+const SLOT_COUNT = 8;
+const AUTO_AT = [1, 3, 7];
+
+/**
+ * The sample build this mockup shows: a rules-legal night-6 character
+ * (night 6, attunement I). Ids and ranks only — every number is read
+ * from items.json / talents.json at runtime.
+ */
+const LOADOUT = {
+  gear: ["cinder_blade", "firefly_locket", "silver_ring", "apprentices_ring"],
+  talents: [
+    { tree: "destruction", node: "volatile_mix", rank: 2 },
+    { tree: "destruction", node: "overcharge", rank: 3 },
+    { tree: "destruction", node: "sure_grip", rank: 1 },
+  ],
+  attunement: [{ tree: "destruction", tier: 1 }],
+};
+
+const DEFAULT_PAGES = [
+  { numeral: "I", name: "Ember", slots: ["fire_bolt", "fire_nova", "fire_blast", "flamestrike", "meteor", "combustion", "arc_bomb", "heal"] },
+  { numeral: "II", name: "Rime", slots: ["ice_bolt", "cone_of_cold", "blizzard", "frost_nova", "deep_freeze", "ice_wall", "flash_heal", "blink"] },
+  { numeral: "III", name: "Storm", slots: ["lightning_bolt", "chain_lightning", "water_bolt", "swing", "rend", "shadowform", "heal", "blink"] },
+];
+
+const DATA_FILES = ["spells.json", "items.json", "talents.json"];
+const DATA_ROOTS = ["./data/", "../../public/data/"];
+
+const MECHANIC_LABEL = {
+  projectile: "Projectile",
+  tracking_projectile: "Homing",
+  projectile_aoe: "Lobbed blast",
+  blast: "Blast",
+  heal: "Heal",
+  swing: "Melee arc",
+  tracking_swing: "Melee arc",
+  cone: "Cone",
+  channeled_cone: "Channel · cone",
+  channeled: "Channel",
+  ice_wall: "Wall",
+  buff: "Buff",
+  instant_targeted: "Targeted",
+  blink: "Movement",
+};
+
+/**
+ * Known-spells filter groups. Impact ("physical") spells have no school, so
+ * they get no chip and show up under All with the rest.
+ */
+const SCHOOL_LABEL = { all: "All", fire: "Fire", frost: "Frost", lightning: "Lightning", water: "Water", heal: "Healing" };
+const SCHOOL_ORDER = ["fire", "frost", "lightning", "water", "heal"];
+const schoolOf = (spell) => spell.damageType ?? "heal";
+
+const STAT_LABEL = {
+  spellPowerPct: "Spell power",
+  cooldownPct: "Cooldown",
+  blastDamagePct: "Blast damage",
+  dotDamagePct: "Damage over time",
+  critChancePct: "Crit chance",
+  critDamagePct: "Crit damage",
+  maxHp: "Max HP",
+  maxHpPct: "Max HP",
+  armour: "Armour",
+  armourPct: "Armour",
+  damagePct: "Damage",
+  meleeDamage: "Melee damage",
+  rangedDamage: "Ranged damage",
+  lifestealPct: "Lifesteal",
+  moveSpeedPct: "Move speed",
+  flatDamageReduction: "Flat reduction",
+  attackSpeedPct: "Attack speed",
+  knockbackPct: "Knockback",
+  projectileSpeedPct: "Projectile speed",
+  spellVampPct: "Spell vamp",
+  allyDamagePct: "Ally damage",
+  bombDamagePct: "Bomb damage",
+  bombRangePct: "Bomb range",
+  bombRadiusPct: "Bomb radius",
+  bombKnockbackPct: "Bomb knockback",
+};
+
+/* ------------------------------ state ------------------------------- */
+let DATA = null;            // parsed JSON + derived lookups
+let gearStats = null;       // aggregate of the equipped sample gear
+let talentStats = null;     // aggregate of the learned sample talents
+let state = null;           // pages
+let pageIndex = 0;
+let selectedSlot = 0;
+let poolSchool = "all";
+let lastTabTap = { index: -1, at: 0 };
+
+const $ = (id) => document.getElementById(id);
+const num = (v) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const fmt = (v, digits = 1) => {
+  if (!Number.isFinite(v)) return "—";
+  return String(Number(v.toFixed(digits)));
+};
+const signed = (v, digits = 1) => {
+  const n = Number(v.toFixed(digits));
+  if (n === 0) return "—";
+  return (n > 0 ? "+" : "−") + fmt(Math.abs(n), digits);
+};
+const secs = (ms, digits = 2) => `${fmt(num(ms) / 1000, digits)}s`;
+const pct = (v) => `${fmt(v, 0)}%`;
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const roman = (n) => ["I", "II", "III", "IV", "V"][n - 1] ?? String(n);
+
+/* --------------------------- data loading --------------------------- */
+async function loadData() {
+  const failures = [];
+  for (const root of DATA_ROOTS) {
+    const base = new URL(root, location.href);
+    try {
+      const loaded = await Promise.all(
+        DATA_FILES.map(async (name) => {
+          const res = await fetch(new URL(name, base), {
+            cache: "no-store",
+            signal: typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(8000) : undefined,
+          });
+          if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
+          try {
+            return { name, res, json: await res.json() };
+          } catch {
+            throw new Error(`${name}: invalid JSON`);
+          }
+        }),
+      );
+      const byName = Object.fromEntries(loaded.map((f) => [f.name, f.json]));
+      const mtimes = loaded
+        .map((f) => f.res.headers.get("last-modified"))
+        .filter(Boolean)
+        .map((d) => new Date(d))
+        .filter((d) => !Number.isNaN(d.getTime()));
+      return {
+        spells: byName["spells.json"],
+        items: byName["items.json"],
+        talents: byName["talents.json"],
+        lastModified: mtimes.length ? new Date(Math.max(...mtimes)) : null,
+      };
+    } catch (err) {
+      failures.push(`${root}: ${err.message}`);
+    }
+  }
+  throw new Error(failures.join("\n"));
+}
+
+function validate(data) {
+  const spells = data.spells?.spells;
+  if (!Array.isArray(spells) || spells.length === 0) throw new Error("spells.json has no spells[]");
+  for (const s of spells) {
+    if (typeof s.id !== "string" || typeof s.name !== "string") {
+      throw new Error("spells.json row without id/name");
+    }
+  }
+  if (!data.items?.bases) throw new Error("items.json has no bases");
+  if (!Array.isArray(data.talents?.trees)) throw new Error("talents.json has no trees[]");
+  return spells;
+}
+
+function itemById(id) {
+  const unique = DATA.items.uniques?.[id];
+  if (unique) {
+    if (!DATA.items.bases?.[unique.baseId]) {
+      throw new Error(`unique ${id} points at missing base ${unique.baseId}`);
+    }
+    return { id, name: unique.name, rarity: unique.rarity, modifiers: unique.modifiers ?? [] };
+  }
+  const base = DATA.items.bases?.[id];
+  if (!base) throw new Error(`unknown gear id ${id}`);
+  return { id, name: base.name, rarity: "common", modifiers: base.modifiers ?? [] };
+}
+
+function talentById(treeId, nodeId) {
+  const tree = DATA.talents.trees.find((t) => t.id === treeId);
+  if (!tree) throw new Error(`unknown talent tree ${treeId}`);
+  const node = (tree.nodes ?? []).find((n) => n.id === nodeId);
+  if (!node) throw new Error(`unknown talent node ${treeId}/${nodeId}`);
+  return node;
+}
+
+function emptyStats() {
+  return {
+    spellPower: 0,
+    cooldown: 0,
+    blast: 0,
+    elements: {},
+    spellDamage: {},
+    spellCooldown: {},
+  };
+}
+
+function addModifiers(bucket, modifiers, times = 1) {
+  for (const m of modifiers ?? []) {
+    if (!m || typeof m.stat !== "string" || typeof m.value !== "number") continue;
+    const v = m.value * times;
+    switch (m.stat) {
+      case "spellPowerPct": bucket.spellPower += v; break;
+      case "cooldownPct": bucket.cooldown += v; break;
+      case "blastDamagePct": bucket.blast += v; break;
+      case "elementDamagePct":
+        if (m.element) bucket.elements[m.element] = num(bucket.elements[m.element]) + v;
+        break;
+      case "spellDamagePct":
+        if (m.spell) bucket.spellDamage[m.spell] = num(bucket.spellDamage[m.spell]) + v;
+        break;
+      case "spellCooldownPct":
+        if (m.spell) bucket.spellCooldown[m.spell] = num(bucket.spellCooldown[m.spell]) + v;
+        break;
+      default: break; // only the stats summed above move a spell
+    }
+  }
+}
+
+function resolveLoadout() {
+  const gear = LOADOUT.gear.map((id) => itemById(id));
+
+  const talents = LOADOUT.talents.map((entry) => {
+    const node = talentById(entry.tree, entry.node);
+    const maxRank = num(node.maxRank) || 1;
+    const rank = Math.min(Math.max(1, num(entry.rank)), maxRank);
+    return { node, rank, label: `${node.name} ${roman(rank)}` };
+  });
+
+  const attunement = LOADOUT.attunement.map((entry) => {
+    const tree = DATA.talents.trees.find((t) => t.id === entry.tree);
+    if (!tree) throw new Error(`unknown talent tree ${entry.tree}`);
+    const tier = (tree.attunement ?? [])[entry.tier - 1];
+    if (!tier) throw new Error(`tree ${entry.tree} has no attunement ${entry.tier}`);
+    return { label: `${tree.name} attunement ${roman(entry.tier)}`, modifiers: tier.modifiers ?? [] };
+  });
+
+  gearStats = emptyStats();
+  for (const item of gear) addModifiers(gearStats, item.modifiers);
+
+  talentStats = emptyStats();
+  for (const t of talents) addModifiers(talentStats, t.node.perRank?.modifiers, t.rank);
+  for (const a of attunement) addModifiers(talentStats, a.modifiers);
+
+  return { gear, talents, attunement };
+}
+
+/* ----------------------------- numbers ------------------------------ */
+const iconSrc = (spell) => `assets/icons/${spell.iconFile ?? `${spell.id}.png`}`;
+
+function dotTotal(spell) {
+  const dps = num(spell.onHit?.dotDps);
+  const ms = num(spell.onHit?.dotMs);
+  return dps > 0 && ms > 0 ? (dps * ms) / 1000 : 0;
+}
+
+/** Damage/heal split: gear step, then talent step; both multiply like the game. */
+function damageRow(spell, base) {
+  const type = spell.damageType;
+  const gearElement = num(gearStats.elements[type]);
+  const talentElement = num(talentStats.elements[type]);
+  const gearNamed = num(gearStats.spellDamage[spell.id]);
+  const talentNamed = num(talentStats.spellDamage[spell.id]);
+  const isBlast = spell.mechanicType === "blast";
+  const gearBlast = isBlast ? gearStats.blast : 0;
+  const talentBlast = isBlast ? talentStats.blast : 0;
+
+  const gearMult =
+    (1 + gearStats.spellPower / 100) *
+    (1 + gearNamed / 100) *
+    (1 + gearBlast / 100) *
+    (1 + gearElement / 100);
+  const totalMult =
+    (1 + (gearStats.spellPower + talentStats.spellPower) / 100) *
+    (1 + (gearNamed + talentNamed) / 100) *
+    (1 + (gearBlast + talentBlast) / 100) *
+    (1 + (gearElement + talentElement) / 100);
+
+  const afterGear = base * gearMult;
+  return { base, gear: afterGear - base, talent: base * totalMult - afterGear, total: base * totalMult };
+}
+
+function cooldownRow(spell) {
+  const base = num(spell.cooldownMs) / 1000;
+  if (base <= 0) return null;
+  const gearPct = gearStats.cooldown + num(gearStats.spellCooldown[spell.id]);
+  const talentPct = talentStats.cooldown + num(talentStats.spellCooldown[spell.id]);
+  const capPct = num(DATA.items.statCaps?.spellCooldownPct) || 99;
+  const gearAfter = base * (1 - Math.min(capPct, gearPct) / 100);
+  const total = base * (1 - Math.min(capPct, gearPct + talentPct) / 100);
+  return { base, gear: gearAfter - base, talent: total - gearAfter, total };
+}
+
+/* --------------------------- descriptions --------------------------- */
+function describe(spell) {
+  const type = spell.damageType ?? "impact";
+  const baseDamage = num(spell.baseDamage);
+  const damage = baseDamage > 0 ? damageRow(spell, baseDamage).total : 0;
+  const dotBase = dotTotal(spell);
+  const dot = dotBase > 0 ? damageRow(spell, dotBase).total : 0;
+  const out = [];
+
+  if (damage > 0) {
+    let scope = "";
+    const cone = spell.mechanicType === "cone" || spell.mechanicType === "channeled_cone";
+    if (spell.mechanicType === "blast") scope = ` in a ${num(spell.blastRadiusWu)} radius`;
+    else if (spell.mechanicType === "channeled" || spell.mechanicType === "channeled_cone") {
+      scope = cone ? ` in a ${num(spell.coneArcDeg)}° cone, each tick` : " each tick";
+    } else if (cone) scope = ` in a ${num(spell.coneArcDeg)}° cone`;
+    out.push(`Deals ${fmt(damage)} ${type} damage${scope}.`);
+  } else if (num(spell.healAmount) > 0) {
+    out.push(`Heals ${fmt(spell.healAmount)}.`);
+  }
+
+  const extras = [];
+  if (dot > 0) {
+    const verb = { fire: "Burns", frost: "Chills", lightning: "Arcs", shadow: "Withers", water: "Soaks" }[type] ?? "Bleeds";
+    extras.push(`${verb.toLowerCase()} ${fmt(dot)}/s for ${secs(spell.onHit.dotMs, 1)}`);
+  }
+  if (spell.onHit?.slowPct) extras.push(`slows ${pct(spell.onHit.slowPct * 100)} for ${secs(spell.onHit.slowMs, 1)}`);
+  if (spell.onHit?.rootMs) extras.push(`roots for ${secs(spell.onHit.rootMs, 1)}`);
+  if (spell.onHit?.stunMs) extras.push(`stuns for ${secs(spell.onHit.stunMs, 1)}`);
+  if (num(spell.chainLightningHops)) extras.push(`chains ${spell.chainLightningHops} more times`);
+  if (extras.length) out.push(`${cap(extras.join(", "))}.`);
+
+  if (spell.mechanicType === "ice_wall") {
+    out.push(`Raises a wall ${num(spell.iceWallDistanceWu)} paces ahead for ${secs(spell.iceWallDurationMs, 0)}.`);
+  }
+  if (spell.mechanicType === "blink") out.push(`Blinks ${num(spell.blinkDistanceWu)} paces.`);
+  if (num(spell.shadowformDurationMs)) {
+    out.push(
+      `For ${secs(spell.shadowformDurationMs, 0)}: speed ×${fmt(spell.shadowformMoveSpeedMult, 2)}, ` +
+      `damage taken ×${fmt(spell.shadowformDamageTakenMult, 2)}, aggro ×${fmt(spell.shadowformAggroRadiusMult, 2)}.`,
+    );
+  }
+  return out.join(" ") || "Utility spell.";
+}
+
+function tagsFor(spell) {
+  const tags = [];
+  const add = (label, value, unit = "") => {
+    if (value === undefined || value === null || Number.isNaN(value)) return;
+    tags.push(value === "" ? label : `<b>${value}${unit}</b> ${label}`);
+  };
+  if (num(spell.castMs)) add("cast", fmt(spell.castMs / 1000, 2), "s");
+  if (num(spell.channelMs)) add("channel", fmt(spell.channelMs / 1000, 2), "s");
+  if (num(spell.channelTickMs)) add("tick", fmt(spell.channelTickMs / 1000, 2), "s");
+  if (num(spell.lingerMs)) add("linger", fmt(spell.lingerMs / 1000, 1), "s");
+  if (num(spell.blastRadiusWu)) add("radius", spell.blastRadiusWu);
+  if (num(spell.coneRangeWu)) add("cone range", spell.coneRangeWu);
+  if (num(spell.coneArcDeg)) add("arc", spell.coneArcDeg, "°");
+  if (num(spell.swingRangeWu)) add("reach", spell.swingRangeWu);
+  if (num(spell.swingArcDeg)) add("swing arc", spell.swingArcDeg, "°");
+  if (num(spell.projectileMaxTravelWu)) add("range", spell.projectileMaxTravelWu);
+  if (num(spell.groundTargetMaxRangeWu)) add("cast range", spell.groundTargetMaxRangeWu);
+  if (num(spell.knockbackWu)) add("knockback", spell.knockbackWu);
+  if (num(spell.blastKnockbackWu)) add("blast knockback", spell.blastKnockbackWu);
+  if (num(spell.burstDamage)) add("burst", spell.burstDamage);
+  if (num(spell.iceWallDurationMs)) add("wall", fmt(spell.iceWallDurationMs / 1000, 0), "s");
+  if (num(spell.blinkDistanceWu)) add("blink", spell.blinkDistanceWu);
+  if (spell.requireEnemyTarget) add("needs a target", "");
+  if (spell.targetMode === "ground") add("ground target", "");
+  if (spell.centerOnCaster) add("on the caster", "");
+  return tags.map((t) => `<span class="tag">${t}</span>`).join("");
+}
+
+/* ----------------------------- rendering ---------------------------- */
+function page() { return state.pages[pageIndex]; }
+
+function buildPages(spells) {
+  const valid = (id) => (typeof id === "string" && spells.some((s) => s.id === id) ? id : "");
+  const pad = (slots) => {
+    const out = slots.slice(0, SLOT_COUNT).map(valid);
+    while (out.length < SLOT_COUNT) out.push("");
+    return out;
+  };
+  const defaults = DEFAULT_PAGES.map((p) => ({
+    ...p,
+    slots: pad(p.slots),
+    auto: Array.from({ length: SLOT_COUNT }, (_, i) => AUTO_AT.includes(i + 1)),
+  }));
+
+  let stored = null;
+  try {
+    stored = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null");
+  } catch { stored = null; }
+
+  const pages = defaults.map((base, i) => {
+    const saved = Array.isArray(stored?.pages) ? stored.pages[i] : null;
+    if (!saved || !Array.isArray(saved.slots)) return base;
+    return {
+      ...base,
+      name: typeof saved.name === "string" && saved.name.trim() ? saved.name.trim().slice(0, 20) : base.name,
+      slots: pad(saved.slots),
+      auto: base.auto.map((_, s) => Boolean(saved.auto?.[s])),
+    };
+  });
+  return pages;
+}
+
+function renderPages() {
+  const nav = $("pages");
+  nav.innerHTML = "";
+  state.pages.forEach((p, i) => {
+    const btn = document.createElement("button");
+    btn.className = "page-tab" + (i === pageIndex ? " active" : "");
+    btn.setAttribute("aria-current", i === pageIndex ? "page" : "false");
+    btn.innerHTML =
+      `<span class="num">Page ${p.numeral}</span>` +
+      `<span class="nm">${p.name}</span>`;
+    btn.title = "Double-tap to rename";
+    btn.addEventListener("click", () => {
+      const now = performance.now();
+      const twice = lastTabTap.index === i && now - lastTabTap.at < 400;
+      lastTabTap = { index: i, at: now };
+      if (twice) { beginRenamePage(i); return; }
+      if (i === pageIndex) return;
+      pageIndex = i;
+      selectedSlot = Math.max(0, page().slots.findIndex(Boolean));
+      renderAll();
+    });
+    nav.appendChild(btn);
+  });
+}
+
+function renderBar() {
+  const bar = $("bar");
+  bar.innerHTML = "";
+  page().slots.forEach((id, i) => {
+    const spell = id ? DATA.spellsById.get(id) : null;
+    const wrap = document.createElement("div");
+    wrap.className = "slot-wrap";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "slot" + (selectedSlot === i ? " sel" : "") + (spell ? "" : " empty");
+    btn.setAttribute("aria-label", spell ? `Slot ${i + 1}: ${spell.name}` : `Slot ${i + 1}: empty`);
+    btn.innerHTML =
+      `<span class="frame"></span>` +
+      (spell
+        ? `<img class="icon" src="${iconSrc(spell)}" alt="" onerror="this.style.visibility='hidden'" />`
+        : "") +
+      `<span class="idx">${i + 1}</span>`;
+    btn.addEventListener("click", () => {
+      selectedSlot = i;
+      renderAll();
+    });
+
+    const auto = document.createElement("button");
+    auto.type = "button";
+    auto.className = "auto";
+    auto.textContent = "A";
+    auto.setAttribute("aria-pressed", String(Boolean(page().auto[i])));
+    auto.setAttribute("aria-label", `Auto-cast slot ${i + 1}`);
+    auto.addEventListener("click", () => {
+      page().auto[i] = !page().auto[i];
+      selectedSlot = i;
+      renderAll();
+    });
+    wrap.append(btn, auto);
+    bar.appendChild(wrap);
+  });
+}
+
+function statTable(spell) {
+  const rows = [];
+  const dmg = num(spell.baseDamage);
+  if (dmg > 0) rows.push({ label: "Damage per hit", row: damageRow(spell, dmg), unit: "" });
+  if (num(spell.healAmount) > 0) {
+    // applyChanneledHeal uses the raw healAmount: spell power does not touch heals.
+    rows.push({ label: "Healing", row: { base: spell.healAmount, gear: 0, talent: 0, total: spell.healAmount }, unit: "" });
+  }
+  const dot = dotTotal(spell);
+  if (dot > 0) rows.push({ label: "Damage over time", row: damageRow(spell, dot), unit: "" });
+  if (num(spell.burstDamage) > 0 && typeof spell.burstBlastDamageScale === "number") {
+    rows.push({
+      label: `Splash burst (${fmt(spell.burstBlastDamageScale * 100, 0)}%)`,
+      row: damageRow(spell, spell.burstDamage * spell.burstBlastDamageScale),
+      unit: "",
+    });
+  }
+  const cd = cooldownRow(spell);
+  if (cd) rows.push({ label: "Cooldown", row: cd, unit: "s" });
+
+  const body = rows
+    .map(({ label, row, unit }) => {
+      const cellNow = (v, cls) => {
+        if (v === null || v === undefined) return `<td class="dash">—</td>`;
+        if (cls === "gear" || cls === "talent") {
+          return v === 0 ? `<td class="dash">—</td>` : `<td class="${cls}">${signed(v)}${unit}</td>`;
+        }
+        return `<td class="${cls}">${fmt(v, 2)}${unit}</td>`;
+      };
+      return (
+        `<tr><td>${label}</td>` +
+        cellNow(row.base, "base") +
+        cellNow(row.gear, "gear") +
+        cellNow(row.talent, "talent") +
+        cellNow(row.total, "total") +
+        `</tr>`
+      );
+    })
+    .join("");
+
+  return (
+    `<table class="stat-table">` +
+    `<thead><tr><th>Stat</th><th>Base</th><th class="gearh">Gear</th><th class="talenth">Talents</th><th class="totalh">Total</th></tr></thead>` +
+    `<tbody>${body}</tbody></table>`
+  );
+}
+
+function renderDetail() {
+  const id = page().slots[selectedSlot];
+  const spell = id ? DATA.spellsById.get(id) ?? null : null;
+  const detail = $("detail");
+  if (!spell) {
+    detail.innerHTML = `<div class="desc">No spell bound to slot ${selectedSlot + 1}. Pick one from the known spells below.</div>`;
+    return;
+  }
+  const tags = tagsFor(spell);
+  const school = spell.damageType === "impact" || !spell.damageType ? "physical" : spell.damageType;
+  detail.innerHTML =
+    `<div class="card-head">` +
+      `<div class="card-icon"><img src="${iconSrc(spell)}" alt="" /></div>` +
+      `<div class="card-title">` +
+        `<h2 class="name">${spell.name}</h2>` +
+        `<div class="sub">` +
+          `<span class="pill ${school}">${cap(school)}</span>` +
+          `<span class="pill">${MECHANIC_LABEL[spell.mechanicType] ?? spell.mechanicType}</span>` +
+          (page().auto[selectedSlot] ? `<span class="pill auto-on">Auto-cast</span>` : "") +
+        `</div>` +
+      `</div>` +
+      `<button type="button" class="btn clear" data-clear aria-label="Clear slot ${selectedSlot + 1}">Clear</button>` +
+    `</div>` +
+    `<p class="desc">${describe(spell)}</p>` +
+    statTable(spell) +
+    (tags ? `<div class="tags">${tags}</div>` : "");
+}
+
+function statAppliesTo(m, spell) {
+  if (!m || typeof m.stat !== "string") return false;
+  const damaging = num(spell.baseDamage) > 0 || dotTotal(spell) > 0;
+  switch (m.stat) {
+    case "spellPowerPct": return damaging;
+    case "blastDamagePct": return damaging && spell.mechanicType === "blast";
+    case "elementDamagePct": return damaging && m.element === spell.damageType;
+    case "spellDamagePct": return damaging && m.spell === spell.id;
+    case "cooldownPct": return num(spell.cooldownMs) > 0;
+    case "spellCooldownPct": return num(spell.cooldownMs) > 0 && m.spell === spell.id;
+    case "critChancePct":
+    case "critDamagePct": return damaging;
+    default: return false;
+  }
+}
+
+function modifierText(m) {
+  if (m.stat === "cooldownPct" || m.stat === "spellCooldownPct") {
+    const value = `${m.value >= 0 ? "−" : "+"}${fmt(Math.abs(m.value), 0)}%`;
+    if (m.stat === "spellCooldownPct") return `${cap(m.spell ?? "spell")} cooldown ${value}`;
+    return `Cooldown ${value}`;
+  }
+  const isPercent = /Pct$/.test(m.stat);
+  const value = isPercent ? `${signed(m.value, 0)}%` : `${signed(m.value, 0)}`;
+  if (m.stat === "elementDamagePct") return `${cap(m.element ?? "element")} damage ${value}`;
+  if (m.stat === "spellDamagePct") return `${cap(m.spell ?? "spell")} damage ${value}`;
+  return `${STAT_LABEL[m.stat] ?? m.stat} ${value}`;
+}
+
+/** Aggregate line for one contributor column, limited to the selected spell. */
+function buildTotals(stats, spell) {
+  const damaging = num(spell.baseDamage) > 0 || dotTotal(spell) > 0;
+  const parts = [];
+  if (damaging) {
+    if (stats.spellPower) parts.push(`Spell power +${fmt(stats.spellPower, 0)}%`);
+    if (spell.mechanicType === "blast" && stats.blast) parts.push(`Blast +${fmt(stats.blast, 0)}%`);
+    const element = num(stats.elements[spell.damageType]);
+    if (element) parts.push(`${cap(spell.damageType ?? "element")} +${fmt(element, 0)}%`);
+    const named = num(stats.spellDamage[spell.id]);
+    if (named) parts.push(`${spell.name} +${fmt(named, 0)}%`);
+  }
+  if (num(spell.cooldownMs) > 0) {
+    const cooldown = stats.cooldown + num(stats.spellCooldown[spell.id]);
+    if (cooldown) parts.push(`Cooldown −${fmt(cooldown, 0)}%`);
+  }
+  return parts;
+}
+
+function contributorRows(entries, spell) {
+  return entries.flatMap((entry) => {
+    const mods = (entry.modifiers ?? []).filter((m) => statAppliesTo(m, spell));
+    if (mods.length === 0) return [];
+    return [{
+      name: entry.name,
+      color: entry.color,
+      text: mods.map(modifierText).join(" · "),
+    }];
+  });
+}
+
+function renderBuild(loadout) {
+  const id = page().slots[selectedSlot];
+  const spell = id ? DATA.spellsById.get(id) : null;
+  const box = $("build");
+  if (!spell) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+
+  const gearEntries = loadout.gear.map((item) => ({
+    name: item.name,
+    color: rarityColor(item.rarity),
+    modifiers: item.modifiers,
+  }));
+  const talentEntries = loadout.talents.map((t, i) => ({
+    name: t.label,
+    color: talentColor(i),
+    modifiers: (t.node.perRank?.modifiers ?? []).map((m) => ({ ...m, value: m.value * t.rank })),
+  })).concat(loadout.attunement.map((a) => ({
+    name: a.label,
+    color: "var(--gold)",
+    modifiers: a.modifiers,
+  })));
+
+  const gearRows = contributorRows(gearEntries, spell);
+  const talentRows = contributorRows(talentEntries, spell);
+
+  const col = (title, totals, rows) => {
+    if (rows.length === 0) return "";
+    return `<div class="build-col"><h3>${title}</h3>` +
+      (totals.length ? `<div class="build-total">${totals.join(" · ")}</div>` : "") +
+      rows.map((row) =>
+        `<div class="build-row"><span class="dot" style="background:${row.color}"></span>` +
+        `<span class="src">${row.name}</span><span class="val">${row.text}</span></div>`).join("") +
+      `</div>`;
+  };
+  const columns = [
+    col("Gear", buildTotals(gearStats, spell), gearRows),
+    col("Talents", buildTotals(talentStats, spell), talentRows),
+  ].filter(Boolean);
+  if (columns.length === 0) {
+    box.hidden = true;
+    box.innerHTML = "";
+    return;
+  }
+  box.hidden = false;
+  box.classList.toggle("single", columns.length === 1);
+  box.innerHTML = columns.join("");
+}
+
+function rarityColor(rarity) {
+  return DATA.items.rarities?.[rarity]?.color ?? "var(--text-3)";
+}
+function talentColor(i) {
+  return ["var(--arcane)", "var(--school-fire)", "var(--school-frost)"][i % 3];
+}
+
+function renderSchoolTabs() {
+  const nav = $("school-tabs");
+  const present = new Set(DATA.spellList.map(schoolOf));
+  if (poolSchool !== "all" && !present.has(poolSchool)) poolSchool = "all";
+  nav.innerHTML = "";
+  for (const key of ["all", ...SCHOOL_ORDER.filter((s) => present.has(s))]) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "tag school-tab" + (poolSchool === key ? " active" : "");
+    btn.setAttribute("role", "tab");
+    btn.setAttribute("aria-selected", String(poolSchool === key));
+    btn.textContent = SCHOOL_LABEL[key] ?? cap(key);
+    btn.addEventListener("click", () => {
+      poolSchool = key;
+      renderSchoolTabs();
+      renderPool();
+    });
+    nav.appendChild(btn);
+  }
+}
+
+function renderPool() {
+  const pool = $("pool");
+  pool.innerHTML = "";
+  const onPage = new Set(page().slots.filter(Boolean));
+  for (const spell of DATA.spellList.filter((s) => poolSchool === "all" || schoolOf(s) === poolSchool)) {
+    const btn = document.createElement("button");
+    btn.className = "pool-btn" + (onPage.has(spell.id) ? " used" : "");
+    btn.title = `${spell.name} — ${describe(spell)}`;
+    btn.innerHTML =
+      `<img src="${iconSrc(spell)}" alt="" onerror="this.style.visibility='hidden'" />` +
+      `<span>${spell.name}</span>`;
+    btn.addEventListener("click", () => {
+      page().slots[selectedSlot] = spell.id;
+      renderAll();
+      $("detail").scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+    pool.appendChild(btn);
+  }
+}
+
+function renderDataStamp() {
+  const files = DATA_FILES.map((f) => f.replace(".json", "")).join(" · ");
+  const when = DATA.lastModified
+    ? DATA.lastModified.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
+    : "loaded " + new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  $("data-stamp").innerHTML =
+    `Live game data: <span class="live">${files}</span> · ${when}<br />` +
+    `Every page saves to this browser as you edit · loadout ids are sample choices, numbers are read from the JSON`;
+}
+
+/**
+ * The savegame: every edit lands in localStorage straight away, so the mockup
+ * has no Save/Revert bar. A blocked store (private mode) just stops the
+ * remembering, it does not stop the page.
+ */
+function saveGame() {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  } catch { /* nothing to do: this visit still edits fine */ }
+}
+
+function renderAll() {
+  renderPages();
+  renderBar();
+  renderDetail();
+  renderBuild(DATA.loadout);
+  renderSchoolTabs();
+  renderPool();
+  saveGame();
+}
+
+/* ------------------------------- boot ------------------------------- */
+function showLoading() {
+  $("detail").innerHTML = `<div class="loading">Loading spells, items and talents from the game data…</div>`;
+  $("pool").innerHTML = "";
+  $("build").innerHTML = "";
+}
+
+function showError(err) {
+  $("detail").innerHTML =
+    `<div class="error">Could not load the game's JSON.<br /><small>${String(err.message ?? err)
+      .split("\n")
+      .map((line) => line.replaceAll("<", "&lt;"))
+      .join("<br />")}</small>` +
+    `<small>Serve the mockup with <code>node mockups/spell-bar-menu/server.mjs</code> ` +
+    `so <code>/data/*.json</code> maps to <code>public/data/</code>.</small></div>`;
+  $("data-stamp").textContent = "Data unavailable";
+}
+
+async function boot() {
+  showLoading();
+  try {
+    DATA = await loadData();
+    const spellList = validate(DATA);
+    DATA.spellList = spellList;
+    DATA.spellsById = new Map(spellList.map((s) => [s.id, s]));
+    DATA.loadout = resolveLoadout();
+
+    state = { pages: buildPages(spellList) };
+    selectedSlot = Math.max(0, state.pages[0].slots.findIndex(Boolean));
+    renderAll();
+    renderDataStamp();
+  } catch (err) {
+    console.error(err);
+    showError(err);
+  }
+}
+
+/**
+ * Double-tap rename: the tab's name line becomes an input in place. Geometry
+ * comes from offsets, not rects, so the scaled desktop board lines up too.
+ */
+function beginRenamePage(index) {
+  if (!state || document.querySelector(".page-name-input")) return;
+  const nav = $("pages");
+  const tab = nav.querySelectorAll(".page-tab")[index];
+  const name = tab?.querySelector(".nm");
+  if (!name) return;
+  const input = document.createElement("input");
+  input.type = "text";
+  input.className = "page-name-input";
+  input.value = state.pages[index].name;
+  input.maxLength = 20;
+  input.setAttribute("aria-label", `Rename page ${state.pages[index].numeral}`);
+  // Rects are scaled on the desktop board; divide by that scale to get layout px.
+  const navRect = nav.getBoundingClientRect();
+  const nameRect = name.getBoundingClientRect();
+  const scale = navRect.width ? nav.offsetWidth / navRect.width : 1;
+  input.style.left = `${(nameRect.left - navRect.left) * scale}px`;
+  input.style.top = `${(nameRect.top - navRect.top) * scale}px`;
+  input.style.width = `${nameRect.width * scale}px`;
+  input.style.height = `${nameRect.height * scale}px`;
+  nav.appendChild(input);
+  input.focus();
+  input.select();
+  let closed = false;
+  const close = (commit) => {
+    if (closed) return;
+    closed = true;
+    const next = commit ? input.value.trim().slice(0, 20) : "";
+    if (next) state.pages[index].name = next;
+    renderAll();
+  };
+  input.addEventListener("keydown", (ev) => {
+    if (ev.key === "Enter") { ev.preventDefault(); close(true); }
+    else if (ev.key === "Escape") { ev.preventDefault(); close(false); }
+  });
+  input.addEventListener("blur", () => close(true));
+}
+
+$("detail").addEventListener("click", (ev) => {
+  if (!state || !ev.target.closest("[data-clear]")) return;
+  page().slots[selectedSlot] = "";
+  renderAll();
+});
+
+/*
+ * Two presentations:
+ *  - desktop/panel: the 540×1200 board scaled down to fit the viewport
+ *  - mobile (or ?view=mobile): the board at 1:1, the document scrolls
+ * ?view=desktop forces the scaled board, e.g. for a design review on a phone.
+ */
+const MOBILE_MQ = matchMedia("(max-width: 640px)");
+
+function viewMode() {
+  const forced = new URLSearchParams(location.search).get("view");
+  if (forced === "mobile") return "mobile";
+  if (forced === "desktop") return "desktop";
+  return MOBILE_MQ.matches ? "mobile" : "desktop";
+}
+
+function fit() {
+  const scale = Math.min(1, (innerWidth - 24) / 540, (innerHeight - 24) / 1200);
+  $("phone").style.transform = `translate(-50%, -50%) scale(${scale})`;
+}
+
+function applyView() {
+  const mobile = viewMode() === "mobile";
+  document.body.classList.toggle("mobile", mobile);
+  if (mobile) $("phone").style.transform = "";
+  else fit();
+}
+
+addEventListener("resize", applyView);
+MOBILE_MQ.addEventListener("change", applyView);
+applyView();
+boot();
+</script>
+</body>
+</html>
