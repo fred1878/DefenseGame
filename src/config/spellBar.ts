@@ -26,9 +26,14 @@ const TOWN_SORT_BAR_SCALE = HUD_SPELL_BAR_2X_SCALE;
  * Bar grid top is below the wrapped hint so 2× slots do not cover instruction copy.
  */
 export const TOWN_SPELL_SORT_PANEL = {
-  titleY: 64,
-  hintY: 98,
-  barGridTopY: 200,
+  titleY: 58,
+  /** Loadout page tabs between the title and the wrapped hint. */
+  pageTabsY: 96,
+  pageTabHeightPx: 32,
+  pageTabSideMarginPx: 18,
+  pageTabGapPx: 6,
+  hintY: 118,
+  barGridTopY: 206,
   poolHeaderToGridGapY: 24,
   doneBelowPoolGapY: 28,
   /** Side-by-side footer: Clear all + Done. */

@@ -205,12 +205,12 @@ describe("TownOverlays spell sorting", () => {
     const { overlays, spies } = setUp();
     overlays.openSpellSortPanel();
     const panel = lastPanel("spellSort");
-    expect(panel.args[1]).toEqual([1, 2]);
+    expect(panel.args[1]).toEqual(SAVE.spellBar);
     // A second tap while it is open builds nothing new.
     overlays.openSpellSortPanel();
     expect(state.created).toHaveLength(1);
 
-    (panel.args[3] as (r: SaveGame["spellBar"]) => void)(SAVE.spellBar);
+    (panel.args[2] as (r: SaveGame["spellBar"]) => void)(SAVE.spellBar);
     expect(spies.onSpellBarSorted).toHaveBeenCalledWith(SAVE.spellBar);
     expect(overlays.spellSortPanel).toBeNull();
   });

@@ -207,17 +207,27 @@
     else if (type === "enum") control = `<select class="select-input" data-dirty-input data-path="${esc(full)}">${(options || []).map((o) => `<option${o === value ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
     else if (type === "text") control = `<input class="text-input" value="${esc(value)}" data-dirty-input data-path="${esc(full)}">`;
     else if (type === "chips") control = `<div class="chips">${(value || []).map((v) => `<span class="chip tiny">${esc(v)}</span>`).join("") || `<span class="k">—</span>`}</div>`;
+    // A list of numbers is editable in place: one box per slot, keyed by its index.
+    else if (type === "numbers") control = `<div class="num-array">${(value || []).map((v, i) => `<label class="num-cell">
+        <span>${esc(arraySlotLabel(key, i))}</span>
+        <input type="number" value="${fmt(v)}" step="${Number.isInteger(v) ? 1 : 0.1}" data-dirty-input data-path="${esc(`${full}.${i}`)}">
+      </label>`).join("")}</div>`;
     else control = stepper(value, step ?? (Number.isInteger(value) ? 1 : 0.1), full);
     const u = unit ?? unitFor(key);
-    return `<div class="field${type === "chips" ? " wide" : ""}">
+    return `<div class="field${type === "chips" || type === "numbers" ? " wide" : ""}">
       <div class="field-label"><span class="name">${esc(label ?? human(key))}</span>${u ? `<span class="unit">${esc(u)}</span>` : ""}</div>
       ${control}
       <div class="field-key">${esc(key)}</div>
       ${hint ? `<div class="field-note">${esc(hint)}</div>` : ""}
     </div>`;
   }
+  /** Slot captions for a numeric list: yard-level tables read L1…, everything else 1… */
+  const arraySlotLabel = (key, i) => (/ByYardLevel$/.test(key) ? `L${i + 1}` : `#${i + 1}`);
+  const isNumberArray = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "number");
+  const arrayField = (key, value, base = PATH) =>
+    field({ key, value, type: isNumberArray(value) ? "numbers" : "chips", path: pathOf(key, base) });
   function autoField(key, value, base = PATH) {
-    if (Array.isArray(value)) return field({ key, value, type: "chips", path: pathOf(key, base) });
+    if (Array.isArray(value)) return arrayField(key, value, base);
     if (typeof value === "boolean") return field({ key, value, type: "bool", path: pathOf(key, base) });
     if (typeof value === "number") return field({ key, value, path: pathOf(key, base) });
     return field({ key, value, type: "text", path: pathOf(key, base) });
@@ -1209,7 +1219,7 @@
       const entries = Object.entries(data[k]);
       const body = [
         ...entries.filter(([, v]) => isScalar(v)).map(([ik, iv]) => autoField(ik, iv, [k])),
-        ...entries.filter(([, v]) => Array.isArray(v)).map(([ik, iv]) => field({ key: ik, value: iv, type: "chips", path: pathOf(ik, [k]) })),
+        ...entries.filter(([, v]) => Array.isArray(v)).map(([ik, iv]) => arrayField(ik, iv, [k])),
         ...entries.filter(([, v]) => isGroup(v)).map(([ik, iv]) => `<div class="subhead">${esc(human(ik))}</div>${rowsOf(iv, [], [k, ik])}`),
       ].join("");
       return card(k, body, `${entries.length} fields`);
@@ -1219,7 +1229,7 @@
       + `<div class="settings-grid">
         ${scalars.length ? card("Global", scalars.map((k) => autoField(k, data[k])).join(""), `${scalars.length} fields`) : ""}
         ${groupCards}
-        ${arrays.length ? card("Lists", arrays.map((k) => field({ key: k, value: data[k], type: "chips" })).join(""), "read-only here") : ""}
+        ${arrays.length ? card("Lists", arrays.map((k) => arrayField(k, data[k])).join(""), "one box per slot") : ""}
         ${p.link ? card("Cross-links", `${note(p.link.note)}<button class="btn" data-act="page" data-page="${p.link.page}">${esc(p.link.label)}</button>`, "shared") : ""}
       </div>`;
   }

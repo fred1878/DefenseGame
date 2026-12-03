@@ -22,7 +22,7 @@ describe("spellBarSortE2e leftover branches", () => {
       .mockReturnValue(null);
     const clearAllBtn = { container: {} };
     expect(
-      spellBarSortE2eTapTargets([slot], [chip], clearAllBtn as never),
+      spellBarSortE2eTapTargets([slot], [chip], [], clearAllBtn as never),
     ).toEqual({});
     expect(spellBarSortE2eSlotHitRects([slot])).toEqual([]);
     rect.mockRestore();
@@ -32,10 +32,28 @@ describe("spellBarSortE2e leftover branches", () => {
     const rect = vi
       .spyOn(touchButton, "interactiveObjectScreenRect")
       .mockReturnValue({ x: 0, y: 0, width: 10, height: 10 });
-    const out = spellBarSortE2eTapTargets([slot], [chip], null);
+    const out = spellBarSortE2eTapTargets([slot], [chip], [], null);
     expect(out["spell-sort-slot-0"]).toEqual({ x: 5, y: 5 });
     expect(out["spell-sort-pool-fire_bolt"]).toEqual({ x: 5, y: 5 });
     expect(out["spell-sort-clear-all"]).toBeUndefined();
+    rect.mockRestore();
+  });
+
+  it("adds one target per loadout page tab", () => {
+    const rect = vi
+      .spyOn(touchButton, "interactiveObjectScreenRect")
+      .mockReturnValue({ x: 0, y: 0, width: 10, height: 10 });
+    const out = spellBarSortE2eTapTargets(
+      [],
+      [],
+      [
+        { index: 0, frame },
+        { index: 1, frame },
+      ],
+      null,
+    );
+    expect(out["spell-sort-page-0"]).toEqual({ x: 5, y: 5 });
+    expect(out["spell-sort-page-1"]).toEqual({ x: 5, y: 5 });
     rect.mockRestore();
   });
 });

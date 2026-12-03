@@ -98,8 +98,7 @@ export class TownOverlays {
     const save = this.host.getSave();
     this.spellSortPanel = new SpellBarSortPanel(
       this.scene,
-      save.spellBar.slots,
-      save.spellBar.autoCastSpellIds,
+      save.spellBar,
       (result) => {
         this.host.onSpellBarSorted(result);
         this.spellSortPanel = null;
