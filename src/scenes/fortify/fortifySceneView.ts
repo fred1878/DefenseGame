@@ -70,7 +70,7 @@ export function fortifyCardView(
     detail: cardDetail(sel, def, stats),
     refund: sandbox ? 0 : ctl.sellRefund(),
     hpRatio: sel.ruined === true ? null : hpBarRatio(sel, def, stats),
-    moving: ctl.movingUid !== null,
+    repairCost: sandbox ? 0 : ctl.selectedRepairCost(),
     rebuildCost: ctl.rebuildCost(),
     upgrade: upgradeView(ctl.upgradeQuote()),
   };
