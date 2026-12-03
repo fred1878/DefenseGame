@@ -23,6 +23,14 @@ enforces — damage above 0, challenge rating 0 or more, a known behaviour and d
 `combat.melee.meleeChaseStandoffWu` for melee chasers. Anything invalid outlines the field and
 blocks the commit; the header pill counts the problems.
 
+## Reopening a pull request
+
+Saving remembers the PR — repository, branch, number and the last check state — in the same
+browser. If the tab is discarded before the checks finish, reopening the app restores the stored
+token and shows a **PR #n** bar above the page; tapping it reopens the PR panel, which polls the
+checks again and enables Merge once they pass. The record is dropped after a merge, when the PR was
+closed unmerged, or when the app is pointed at another repository.
+
 ## Token
 
 Create a fine-grained token for `fred1878/DefenseGame` with:

@@ -232,6 +232,21 @@ body.device .app { width: 404px; height: 848px; max-width: 404px; min-height: 0;
 .statusbar .right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .statusbar .live { color: var(--gold); }
 
+/* -------------------------------------------------------- remembered pull request */
+.pr-resume {
+  flex: none; display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 7px 14px; border: 0; border-bottom: 1px solid var(--line);
+  background: #1c150c; color: var(--ink); font: 11px/1.3 var(--mono);
+  text-align: left; cursor: pointer;
+}
+.pr-resume[hidden] { display: none; }
+.pr-resume .pr-resume-label { color: var(--gold-bright); font-weight: 650; white-space: nowrap; }
+.pr-resume .pr-resume-branch { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-resume .pr-resume-state { margin-left: auto; color: var(--faint); white-space: nowrap; }
+.pr-resume.ok .pr-resume-state { color: var(--green); }
+.pr-resume.bad .pr-resume-state { color: var(--red); }
+.pr-resume .pr-resume-open { color: var(--gold); white-space: nowrap; }
+
 /* ---------------------------------------------------------------- page head */
 .page-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
 .page-title { font-size: 19px; font-weight: 650; letter-spacing: -0.01em; display: flex; align-items: center; gap: 9px; }

@@ -25,6 +25,7 @@ window.GH = (() => {
     return "https://api.github.com";
   })();
   const STORE_KEY = "config-studio.connection";
+  const PULL_KEY = "config-studio.pull";
   const DATA_DIR = "public/data";
   const CHECK_RUNS = "application/vnd.github+json";
 
@@ -49,6 +50,33 @@ window.GH = (() => {
       else localStorage.removeItem(STORE_KEY);
     } catch {
       /* private mode: keep the in-memory session only */
+    }
+  }
+
+  /** Remember the pull request this browser opened, so a discarded tab can still merge it. */
+  function rememberPull(record) {
+    try {
+      localStorage.setItem(PULL_KEY, JSON.stringify(record));
+    } catch {
+      /* private mode: the banner only lives in this tab */
+    }
+  }
+
+  function savedPull() {
+    try {
+      const raw = localStorage.getItem(PULL_KEY);
+      const pull = raw ? JSON.parse(raw) : null;
+      return pull?.owner && pull?.repo && pull?.number ? pull : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function forgetPull() {
+    try {
+      localStorage.removeItem(PULL_KEY);
+    } catch {
+      /* nothing stored */
     }
   }
 
@@ -194,7 +222,18 @@ window.GH = (() => {
     const failed = checks.some((c) => c.status === "completed" && !["success", "neutral", "skipped"].includes(c.conclusion));
     const pending = checks.some((c) => c.status !== "completed");
     const state = failed ? "failure" : pending ? "pending" : checks.length ? "success" : "none";
-    return { number: pull.number, url: pull.html_url, state, merged: pull.merged, mergeable: pull.mergeable, sha: pull.head.sha, checks };
+    return {
+      number: pull.number,
+      url: pull.html_url,
+      title: pull.title,
+      branch: pull.head.ref,
+      open: pull.state === "open",
+      state,
+      merged: pull.merged,
+      mergeable: pull.mergeable,
+      sha: pull.head.sha,
+      checks,
+    };
   }
 
   async function mergePull(number, sha) {
@@ -207,5 +246,8 @@ window.GH = (() => {
     return head.object.sha;
   }
 
-  return { isConnected, current, connect, disconnect, loadFiles, commitFiles, pullStatus, mergePull, baseHeadSha, GitHubError };
+  return {
+    isConnected, current, connect, disconnect, loadFiles, commitFiles, pullStatus, mergePull, baseHeadSha,
+    rememberPull, savedPull, forgetPull, GitHubError,
+  };
 })();
