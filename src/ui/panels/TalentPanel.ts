@@ -269,13 +269,13 @@ export class TalentPanel {
     );
     this.closeBtn = createTouchButton(
       scene,
-      GAME.width - L.pad - 20,
+      GAME.width - L.pad - L.headerCloseInset,
       midY,
       "",
       () => this.destroy(),
       {
-        width: 40,
-        height: 40,
+        width: L.headerCloseD,
+        height: L.headerCloseD,
         depth: 501,
         fontSize: "20px",
         fillColor: DG.neutral,
@@ -284,7 +284,7 @@ export class TalentPanel {
         activateOn: "pointerup",
       },
     );
-    skinRedCloseButton(scene, this.closeBtn.container, 44);
+    skinRedCloseButton(scene, this.closeBtn.container, L.headerCloseD);
     this.root.add(this.closeBtn.container);
 
     this.statusText = this.text(
@@ -619,7 +619,7 @@ export class TalentPanel {
       this.frameLayer.add(
         this.scene.add
           .image(L.pad + 30, midY, uiPartKey("gp-oval"))
-          .setDisplaySize(40, 48),
+          .setDisplaySize(L.headerEmblemW, L.headerEmblemH),
       );
     }
     this.layerIcon(

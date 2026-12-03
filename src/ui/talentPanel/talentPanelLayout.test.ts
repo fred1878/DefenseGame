@@ -237,6 +237,23 @@ describe("talent screen vertical rhythm", () => {
     );
   });
 
+  it("keeps the header emblem and red close inside the header card", () => {
+    const L = TALENT_LAYOUT;
+    const midY = L.headerY + L.headerH / 2;
+    const headTop = L.headerY;
+    const headBottom = L.headerY + L.headerH;
+    // The emblem's oval and the close's enamel frame both need air above and
+    // below them, not just room to squeeze in.
+    expect(midY - L.headerEmblemH / 2).toBeGreaterThanOrEqual(headTop + 4);
+    expect(midY + L.headerEmblemH / 2).toBeLessThanOrEqual(headBottom - 4);
+    expect(midY - L.headerCloseD / 2).toBeGreaterThanOrEqual(headTop + 4);
+    expect(midY + L.headerCloseD / 2).toBeLessThanOrEqual(headBottom - 4);
+    // The close sits inside the card's right border, and clear of the title.
+    const closeCx = 540 - L.pad - L.headerCloseInset;
+    expect(closeCx + L.headerCloseD / 2).toBeLessThanOrEqual(540 - L.pad);
+    expect(L.pad + 30 + L.headerEmblemW / 2).toBeLessThan(L.pad + 56);
+  });
+
   it("wraps names inside their column instead of over the next orb", () => {
     const L = TALENT_LAYOUT;
     const board = layoutTalentBoard(getTalentCatalog(), 540, 1200);
