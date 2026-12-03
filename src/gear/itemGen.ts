@@ -87,7 +87,11 @@ export function affixTierName(
  * tier must not fall back to it. Shared by the item title and every card that
  * tags an affix line, so the two can never disagree.
  */
-export function affixDisplayName(def: AffixDef, rolled: RolledAffix): string {
+export function affixDisplayName(
+  def: AffixDef | undefined,
+  rolled: RolledAffix,
+): string {
+  if (!def) return rolled.id;
   return affixTierName(def, rolled.roll?.tier) ?? def.label;
 }
 

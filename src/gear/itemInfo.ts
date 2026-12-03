@@ -379,7 +379,7 @@ function affixSections(
       });
     }
     return {
-      title: `Roll #${i + 1} · ${def ? affixDisplayName(def, rolled) : rolled.id}`,
+      title: `Roll #${i + 1} · ${affixDisplayName(def, rolled)}`,
       fields,
     };
   });
