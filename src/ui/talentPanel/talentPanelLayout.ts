@@ -24,6 +24,12 @@ export const TALENT_LAYOUT = {
   orbR: 30,
   /** Left gutter for the station numerals, so no orb can cover them. */
   stationGutter: 30,
+  /**
+   * Air between the outer orbs and the board frame's inner edge. A full row of
+   * five would otherwise reach the frame on both sides (the widest orb's glow
+   * even past it), so the column span tucks in by this much.
+   */
+  gridInset: 16,
   /** Pacts nav row under the board. */
   navY: 688,
   navH: 56,
@@ -96,8 +102,10 @@ function columnGrid(catalog: TalentCatalog, width: number): ColumnGrid {
   // gets the whole span, so a five-wide row splits the board into five equal
   // cells. A spare column used to squeeze those cells under a long name.
   const columns = widest;
-  const span = width - 2 * L.pad - 2 * L.orbR - L.stationGutter;
-  const minX = L.pad + L.orbR + L.stationGutter;
+  // Inset equally on both sides, so the grid still centres on the board.
+  const span =
+    width - 2 * L.pad - 2 * L.orbR - L.stationGutter - 2 * L.gridInset;
+  const minX = L.pad + L.orbR + L.stationGutter + L.gridInset;
   const step = columns > 1 ? span / (columns - 1) : 0;
   return {
     columns,
