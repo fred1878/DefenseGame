@@ -1,0 +1,2890 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blacksmith &amp; Trader — illuminated shop cards</title>
+<style>
+  /* ---------- faces (self-hosted, OFL) ---------- */
+  @font-face {
+    font-family: "Cinzel";
+    src: url("/mockups/assets/fonts/cinzel-400.woff2") format("woff2");
+    font-weight: 400 700;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "EB Garamond";
+    src: url("/mockups/assets/fonts/eb-garamond-400.woff2") format("woff2");
+    font-weight: 400 600;
+    font-style: normal;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "EB Garamond";
+    src: url("/mockups/assets/fonts/eb-garamond-400-italic.woff2") format("woff2");
+    font-weight: 400;
+    font-style: italic;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Pirata One";
+    src: url("/mockups/assets/fonts/pirata-one-400.woff2") format("woff2");
+    font-weight: 400;
+    font-display: block;
+  }
+
+  :root {
+    /* parchment & ink */
+    --parch: #e9d6b2;
+    --parch-hi: #f6e9c9;
+    --parch-lo: #d6c094;
+    --parch-band: #cdb488;
+    --ink: #2b2117;
+    --ink-soft: #4d3c29;
+    --ink-faint: #77613f;
+    --rule: #a8863f;
+    /* metals */
+    --gold: #b8892f;
+    --gold-hi: #e8c877;
+    --gold-lo: #6f501a;
+    /* leather */
+    --leather: #1b130d;
+    --leather-2: #120c08;
+    /* states */
+    --forest: #2c6b3a;
+    --wax: #8c2b24;
+    --violet: #5c3d86;
+    --steel: #4c4a45;
+    /* rarity ink on parchment */
+    --common: #5d5245;
+    --magic: #2f5aa8;
+    --rare: #8a6412;
+    --epic: #6b3d94;
+    --legendary: #a0491b;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background:
+      radial-gradient(1100px 700px at 50% -12%, #3c2a1a 0%, transparent 62%),
+      radial-gradient(900px 600px at 100% 100%, #2a1d12 0%, transparent 55%),
+      #0a0705;
+    font-family: "EB Garamond", Georgia, serif;
+    color: var(--ink);
+    padding: 34px 22px 60px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ---------- the manuscript page ---------- */
+  .sheet {
+    position: relative;
+    max-width: 1140px;
+    margin: 0 auto;
+    padding: 54px 62px 46px;
+    color: var(--ink);
+    background:
+      radial-gradient(ellipse at 18% -4%, #fdf3d8 0%, transparent 58%),
+      radial-gradient(ellipse at 88% 104%, #c7ab7c 0%, transparent 52%),
+      url("/mockups/assets/paper.jpg");
+    background-size: cover, cover, 620px;
+    background-color: var(--parch);
+    background-blend-mode: normal, multiply, multiply;
+    box-shadow:
+      0 40px 90px -34px #000,
+      inset 0 0 140px #ab8a4c44,
+      inset 0 0 0 1px #ffffff55;
+    border: 1px solid #8a6a2a88;
+    border-radius: 2px;
+  }
+  .sheet::before {
+    content: "";
+    position: absolute;
+    inset: 14px;
+    border: 1px solid #a8863f55;
+    border-radius: 1px;
+    pointer-events: none;
+  }
+  .sheet::after {
+    content: "";
+    position: absolute;
+    inset: 19px;
+    border: 1px solid #a8863f22;
+    pointer-events: none;
+  }
+
+  /* ---------- title block ---------- */
+  .crestline {
+    display: flex; align-items: center; justify-content: center; gap: 14px;
+    color: var(--rule);
+    margin-bottom: 10px;
+    white-space: nowrap;
+  }
+  .crestline .eyebrow { font-size: 10px; letter-spacing: 3.4px; }
+  .crestline .rule { flex: 0 0 90px; height: 1px; background: linear-gradient(90deg, transparent, var(--rule)); }
+  .crestline .rule.r { background: linear-gradient(90deg, var(--rule), transparent); }
+  .crestline .ic { color: var(--gold); }
+  .eyebrow {
+    font-family: "Cinzel", serif;
+    font-size: 10.5px;
+    letter-spacing: 4.5px;
+    text-transform: uppercase;
+    color: #7c5b1d;
+  }
+  h1 {
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    font-size: clamp(27px, 3.4vw, 41px);
+    line-height: 1.14;
+    letter-spacing: .4px;
+    text-align: center;
+    margin: 6px auto 6px;
+    max-width: 900px;
+    color: #3a2a17;
+    text-shadow: 0 1px 0 #fff4d6;
+  }
+  .subtitle {
+    text-align: center;
+    font-family: "EB Garamond", serif;
+    font-style: italic;
+    font-size: 16px;
+    color: #6d5735;
+    margin: 0 0 4px;
+  }
+  .flourish { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 12px 0 24px; color: var(--rule); }
+  .flourish .line { width: 140px; height: 1px; background: linear-gradient(90deg, transparent, #a8863f); }
+  .flourish .line.r { background: linear-gradient(90deg, #a8863f, transparent); }
+  .flourish .diamond { width: 7px; height: 7px; transform: rotate(45deg); background: var(--gold); box-shadow: 0 0 0 2px #e9d6b2, 0 0 0 3px #a8863f66; }
+
+  .lede {
+    font-size: 18px;
+    line-height: 1.62;
+    color: #3f3122;
+    max-width: 790px;
+    margin: 0 auto 8px;
+    text-align: justify;
+    hyphens: auto;
+  }
+  .lede::first-letter {
+    float: left;
+    font-family: "Pirata One", "Cinzel", serif;
+    font-size: 58px;
+    line-height: .82;
+    padding: 6px 10px 0 0;
+    color: #7a1f2b;
+    text-shadow: 0 1px 0 #d9b98a;
+  }
+  .lede b { color: #52341a; }
+
+  .goals {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px;
+    margin: 20px 0 0; padding: 0; list-style: none;
+  }
+  .goals li {
+    font-family: "Cinzel", serif;
+    font-size: 10px;
+    letter-spacing: 1.1px;
+    text-transform: uppercase;
+    color: #5b4525;
+    border: 1px solid #a8863f88;
+    background: linear-gradient(#f2e4c2, #e2cda4);
+    padding: 5px 11px 4px;
+    box-shadow: inset 0 1px 0 #fff8e0, 0 1px 0 #a8863f33;
+  }
+  .goals li::before { content: "✦"; color: #8c2b24; margin-right: 6px; font-size: 9px; }
+
+  /* ---------- sections ---------- */
+  section.block { margin-top: 46px; position: relative; }
+  .block-head { text-align: center; max-width: 780px; margin: 0 auto 4px; }
+  .block-head .kicker {
+    font-family: "Cinzel", serif;
+    font-size: 9.5px;
+    letter-spacing: 3.2px;
+    text-transform: uppercase;
+    color: #8a6a2a;
+  }
+  .block-head h2 {
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    font-size: 23px;
+    letter-spacing: .5px;
+    margin: 6px 0 8px;
+    color: #3a2a17;
+    text-shadow: 0 1px 0 #fff4d6;
+  }
+  .block-head p {
+    margin: 0;
+    font-size: 15.5px;
+    line-height: 1.6;
+    color: #4a3a28;
+    text-align: center;
+  }
+  .block-head p b { color: #52341a; }
+  .divider {
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    margin: 14px auto 22px; color: #a8863f; max-width: 320px;
+  }
+  .divider .line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #a8863f); }
+  .divider .line.r { background: linear-gradient(90deg, #a8863f, transparent); }
+  .divider .gem { width: 6px; height: 6px; transform: rotate(45deg); background: #8c2b24; }
+
+  .board-row {
+    display: flex; flex-wrap: wrap; gap: 26px;
+    align-items: flex-start; justify-content: center;
+    margin-top: 8px;
+  }
+
+  /* ---------- the phone slate ---------- */
+  .phone {
+    flex: 0 0 auto;
+    padding: 13px;
+    border-radius: 18px;
+    background:
+      linear-gradient(180deg, #3a2a1a, #1c140d 55%, #0f0a06);
+    border: 1px solid #6f501a;
+    box-shadow:
+      0 34px 60px -26px #000,
+      inset 0 1px 0 #e8c87755,
+      inset 0 0 0 1px #00000088;
+  }
+  .screen {
+    position: relative;
+    width: 540px; height: 1200px;
+    padding: 16px;
+    display: flex; flex-direction: column;
+    border-radius: 8px;
+    overflow: hidden;
+    color: var(--parch);
+    background:
+      radial-gradient(120% 90% at 50% -10%, #3b2a1b 0%, #1a120c 48%, #0d0906 100%),
+      url("/mockups/assets/leather.jpg");
+    background-size: cover, 420px;
+    background-blend-mode: normal, overlay;
+    box-shadow: inset 0 0 90px #000000cc, inset 0 0 0 1px #000000;
+  }
+  .screen::after {
+    content: "";
+    position: absolute; inset: 0;
+    pointer-events: none;
+    background: radial-gradient(120% 80% at 50% 0%, #ffd88a12, transparent 55%),
+      radial-gradient(120% 90% at 50% 110%, #000000aa, transparent 60%);
+  }
+
+  /* engraved icons */
+  .ic { display: inline-block; flex: 0 0 auto; fill: currentColor; vertical-align: -0.15em; }
+  .ic.up { transform: rotate(180deg); }
+
+  /* gilt corner brackets, reusable */
+  .gilt { position: relative; }
+  .gilt::before {
+    content: "";
+    position: absolute; inset: 3px;
+    pointer-events: none;
+    background:
+      linear-gradient(#c9a24a, #c9a24a) left top / 9px 1px no-repeat,
+      linear-gradient(#c9a24a, #c9a24a) left top / 1px 9px no-repeat,
+      linear-gradient(#c9a24a, #c9a24a) right top / 9px 1px no-repeat,
+      linear-gradient(#c9a24a, #c9a24a) right top / 1px 9px no-repeat,
+      linear-gradient(#c9a24a, #c9a24a) left bottom / 9px 1px no-repeat,
+      linear-gradient(#c9a24a, #c9a24a) left bottom / 1px 9px no-repeat,
+      linear-gradient(#c9a24a, #c9a24a) right bottom / 9px 1px no-repeat,
+      linear-gradient(#c9a24a, #c9a24a) right bottom / 1px 9px no-repeat;
+    opacity: .8;
+  }
+
+  /* ---------- shop header ---------- */
+  .phead {
+    position: relative;
+    height: 108px;
+    padding: 11px 13px 0;
+    background:
+      linear-gradient(180deg, #33251a, #1d150e 70%, #171009);
+    border: 1px solid #7d5a22;
+    border-radius: 3px;
+    box-shadow:
+      inset 0 1px 0 #f3d68e33,
+      inset 0 0 0 1px #00000066,
+      inset 0 -14px 22px -14px #000000aa;
+  }
+  .prow { display: flex; align-items: center; gap: 11px; height: 54px; }
+  .crest {
+    position: relative;
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    color: #f0d897;
+    background: radial-gradient(circle at 50% 32%, #59411f, #241a10 70%);
+    box-shadow:
+      inset 0 0 0 1px #c9a24a,
+      inset 0 0 0 3px #1a120b,
+      inset 0 0 0 4px #8a6a2a99,
+      0 1px 3px #000;
+    display: grid; place-items: center;
+  }
+  .ptitle {
+    font-family: "Pirata One", "Cinzel", serif;
+    font-size: 27px;
+    line-height: 1;
+    color: #f2d99b;
+    text-shadow: 0 1px 0 #000, 0 0 14px #d4a64a44;
+    letter-spacing: .6px;
+  }
+  .psub {
+    font-family: "Cinzel", serif;
+    font-size: 8.5px;
+    letter-spacing: 2.1px;
+    text-transform: uppercase;
+    color: #b39a6e;
+    margin-top: 5px;
+  }
+  .purse {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 6px;
+    height: 33px; padding: 0 12px;
+    border-radius: 2px;
+    border: 1px solid #c9a24a;
+    background: linear-gradient(180deg, #2c2410, #171208);
+    color: #f3d489;
+    font-family: "EB Garamond", serif;
+    font-weight: 600;
+    font-size: 15px;
+    box-shadow: inset 0 0 0 1px #00000088, inset 0 1px 0 #ffe6a033;
+    letter-spacing: .5px;
+  }
+  .purse .ic { color: #e8c877; }
+  .close {
+    width: 32px; height: 32px;
+    display: grid; place-items: center;
+    color: #e5b3a4;
+    border: 1px solid #7a2b22;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #4d1915, #2b0d0b);
+    box-shadow: inset 0 1px 0 #ff9c8a33;
+  }
+  .levelbar {
+    display: flex; align-items: center; gap: 8px;
+    height: 32px; margin-top: 7px;
+    border-top: 1px solid #6f501a66;
+    font-family: "Cinzel", serif;
+    font-size: 8.5px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: #b8a888;
+  }
+  .lv {
+    display: flex; align-items: center; gap: 4px;
+    color: #f0d897;
+    border: 1px solid #6f501a;
+    background: #241a0e;
+    padding: 3px 6px 2px;
+    white-space: nowrap;
+    letter-spacing: 1px;
+  }
+  .upbtns { margin-left: auto; display: flex; gap: 6px; }
+  .upbtn {
+    display: flex; align-items: center; gap: 4px;
+    height: 22px; padding: 0 7px;
+    border: 1px solid #8a6a2a;
+    background: linear-gradient(180deg, #3a2c13, #20180b);
+    color: #f0d897;
+    white-space: nowrap;
+    box-shadow: inset 0 1px 0 #ffe6a022;
+    font-family: inherit; font-size: inherit; letter-spacing: inherit; text-transform: inherit;
+  }
+  button.upbtn { cursor: pointer; border-color: #b08a4a; background: linear-gradient(180deg, #4a3818, #241a0b); }
+  button.upbtn:hover { border-color: #e0c07a; box-shadow: inset 0 1px 0 #ffe6a044, 0 0 0 1px #e0c07a33; }
+  .upbtn .chev { margin-left: 1px; color: #c9a356; font-family: serif; font-size: 12px; line-height: 1; }
+
+  /* ---------- upgrade sheet ---------- */
+  .modal { position: absolute; inset: 0; z-index: 30; display: none; }
+  .modal.open { display: block; }
+  .mscrim {
+    position: absolute; inset: 0;
+    background: radial-gradient(120% 90% at 50% 30%, #120b04cc, #060402f2);
+    backdrop-filter: blur(1.5px);
+  }
+  .msheet {
+    position: absolute; left: 26px; right: 26px; top: 50%;
+    transform: translateY(-50%);
+    padding: 18px 20px 16px;
+    border: 1px solid #7d5a22;
+    border-radius: 2px;
+    color: var(--ink);
+    background:
+      linear-gradient(180deg, #ffffff22, #00000000 40%, #7a5a2222),
+      url("/mockups/assets/paper.jpg");
+    background-size: cover, 320px;
+    background-color: var(--parch-hi);
+    background-blend-mode: soft-light, multiply;
+    box-shadow: 0 26px 50px -18px #000, inset 0 0 0 1px #fdf1d088, inset 0 0 30px #8a6a3a33;
+  }
+  .msheet::after {
+    content: ""; position: absolute; inset: 5px;
+    border: 1px solid #a8863f55; pointer-events: none;
+  }
+  .mhead { position: relative; display: flex; align-items: center; gap: 12px; }
+  .mseal {
+    width: 42px; height: 42px; border-radius: 50%;
+    display: grid; place-items: center;
+    color: #3a2c1a;
+    background: radial-gradient(circle at 50% 30%, #fdf2d4, #d9c296 72%, #c3a97b);
+    box-shadow:
+      inset 0 0 0 1px #8a6a2a, inset 0 0 0 4px #efe0bb, inset 0 0 0 5px #b08a4a88,
+      0 1px 2px #00000044;
+  }
+  .mkick { font-family: "Cinzel", serif; font-size: 8.5px; letter-spacing: 1.6px; text-transform: uppercase; color: #8a6a2a; }
+  .mtitle { font-family: "Pirata One", serif; font-size: 24px; line-height: 1; color: #2f2418; margin-top: 3px; }
+  .mclose {
+    margin-left: auto; width: 24px; height: 24px; border-radius: 50%;
+    display: grid; place-items: center;
+    border: 1px solid #7a1f2b;
+    background: radial-gradient(circle at 40% 30%, #a8372d, #6d1c17);
+    color: #ffe6d6;
+  }
+  .mcols {
+    display: flex; gap: 10px; margin-top: 14px; padding-bottom: 5px;
+    border-bottom: 1px solid #a8863f77;
+    font-family: "Cinzel", serif; font-size: 8.5px; letter-spacing: 1.2px; text-transform: uppercase;
+    color: #7a6440;
+  }
+  .mcols .mlabel { flex: 1; }
+  .mcols .mnow, .mcols .mnext { width: 128px; text-align: right; }
+  .mcols .mnext { color: #2f5e38; }
+  .mrow {
+    display: flex; align-items: baseline; gap: 10px;
+    padding: 6px 0;
+    border-bottom: 1px dotted #a8863f66;
+    font-family: "EB Garamond", serif; font-size: 14.5px; color: #33271a;
+  }
+  .mrow .mlabel { flex: 1; min-width: 0; }
+  .mrow .mnow { width: 128px; text-align: right; color: #7a6440; }
+  .mrow .mnext {
+    width: 128px; text-align: right; font-weight: 600; color: #2f2418;
+    display: flex; justify-content: flex-end; align-items: baseline; gap: 5px;
+  }
+  .mrow .mnext .ic { color: #2f5e38; }
+  .mbtns { display: flex; gap: 9px; margin-top: 12px; height: 46px; }
+  .mbtn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-family: "Cinzel", serif; font-weight: 700; font-size: 11.5px; letter-spacing: 1.4px;
+    text-transform: uppercase;
+    border-radius: 2px; cursor: pointer;
+  }
+  .mbtn.gold {
+    flex: 1; color: #241806; border: 1px solid #5c420f;
+    background: linear-gradient(180deg, #f2d488, #c39a3c 48%, #a37d26);
+    box-shadow: inset 0 1px 0 #fff6d0, inset 0 -3px 0 #7a5a17, 0 2px 0 #00000099;
+    text-shadow: 0 1px 0 #ffe9b3;
+  }
+  .mbtn.gold .amt { font-family: "EB Garamond", serif; font-weight: 600; font-size: 16px; letter-spacing: .3px; text-transform: none; }
+  .mbtn.ghost {
+    width: 132px; color: #5a4529; border: 1px solid #a8863f;
+    background: linear-gradient(180deg, #efe0bb, #d9c296);
+    box-shadow: inset 0 1px 0 #fff6dd;
+  }
+  /* maxed sheet: one value per row instead of current → next */
+  .mcols .mval, .mrow .mval { width: 128px; text-align: right; }
+  .mrow .mval {
+    display: flex; justify-content: flex-end; align-items: baseline; gap: 5px;
+    font-weight: 600; color: #2f2418;
+  }
+  .mrow .mval .ic { color: #2f5e38; }
+  .mbtn.gold.done {
+    background: linear-gradient(180deg, #e2cb9d, #b08a4a);
+    color: #3a2c1a; text-shadow: none;
+    box-shadow: inset 0 1px 0 #fff6d0, inset 0 -3px 0 #8a6a2a88, 0 2px 0 #00000066;
+    cursor: default;
+  }
+  .mbtn.gold.off {
+    background: linear-gradient(180deg, #d8c6a6, #b6a184);
+    color: #6d5735; text-shadow: none;
+    box-shadow: inset 0 1px 0 #fff6d066;
+    cursor: default;
+  }
+  button.upbtn.maxed {
+    border-color: #8a6a2a; color: #e8c877;
+    background: linear-gradient(180deg, #33270f, #1d1508);
+  }
+
+  /* ---------- tabs ---------- */
+  .tabs { display: flex; height: 42px; margin-top: 10px; gap: 4px; }
+  .tab {
+    position: relative;
+    flex: 1;
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    font-family: "Cinzel", serif;
+    font-size: 11px;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: #b7a486;
+    background: linear-gradient(180deg, #251b12, #170f09);
+    border: 1px solid #5a431f;
+    border-radius: 2px;
+    cursor: default;
+    padding: 0 6px;
+  }
+  .tab.on {
+    color: var(--ink);
+    background:
+      linear-gradient(180deg, #f4e6c4, #dcc79c);
+    border-color: #8a6a2a;
+    box-shadow: inset 0 0 14px #a8863f44, 0 1px 0 #00000055;
+    font-weight: 600;
+  }
+  .tab .count {
+    font-family: "EB Garamond", serif;
+    font-size: 10px;
+    letter-spacing: 0;
+    padding: 1px 5px;
+    border: 1px solid #8a6a2a88;
+    border-radius: 9px;
+    color: #8a6a2a;
+  }
+  .tab.on .count { color: #7a1f2b; border-color: #7a1f2b66; }
+
+  /* ---------- filters ---------- */
+  .chips { display: flex; align-items: center; gap: 6px; height: 30px; margin-top: 9px; }
+  .chip {
+    height: 28px; padding: 0 10px;
+    font-family: "Cinzel", serif;
+    font-size: 8.5px;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+    color: #b8a888;
+    border: 1px solid #4e3a1c;
+    border-radius: 1px;
+    background: linear-gradient(180deg, #241a11, #160f09);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .chip.on {
+    color: #fdf1d2;
+    border-color: #a8863f;
+    background: linear-gradient(180deg, #8c2b24, #5c1915);
+    box-shadow: inset 0 0 0 1px #00000055, inset 0 1px 0 #ff9c8a33;
+  }
+
+  .sect {
+    display: flex; align-items: center; justify-content: space-between;
+    height: 18px; margin-top: 11px;
+    font-family: "Cinzel", serif;
+    font-size: 9px;
+    letter-spacing: 2.6px;
+    text-transform: uppercase;
+    color: #d9b978;
+  }
+  .sect-l { display: flex; align-items: center; gap: 7px; }
+  .sect-l::before, .sect-l::after {
+    content: ""; width: 12px; height: 1px; background: #a8863f99;
+  }
+  .sect-r {
+    display: flex; align-items: center; gap: 9px;
+    font-family: "EB Garamond", serif;
+    font-size: 10.5px;
+    letter-spacing: .4px;
+    text-transform: none;
+    color: #8d7c62;
+  }
+  .sect-r b { color: #c9b187; font-weight: 600; }
+  .pager { color: #b8a888; }
+  .pager .chev { color: #d9b978; }
+
+  /* ---------- card grid: parchment slips ---------- */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(2, 246px);
+    grid-auto-rows: 118px;
+    gap: 8px 16px;
+    height: 496px;
+    margin-top: 8px;
+  }
+
+  .card {
+    position: relative;
+    width: 246px; height: 118px;
+    padding: 0;
+    text-align: left;
+    border: 1px solid #7d5a22;
+    border-radius: 2px;
+    color: var(--ink);
+    background:
+      linear-gradient(180deg, #ffffff22, #00000000 30%, #7a5a2222),
+      url("/mockups/assets/paper.jpg");
+    background-size: cover, 320px;
+    background-color: #e4d0a8;
+    background-blend-mode: soft-light, multiply;
+    box-shadow:
+      inset 0 0 0 1px #fdf1d088,
+      inset 0 0 22px #7a5a2255,
+      0 2px 5px #000000aa;
+    font-family: inherit;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .card::after {
+    content: "";
+    position: absolute; inset: 3px;
+    border: 1px solid #a8863f55;
+    pointer-events: none;
+  }
+  .card .gilt::before { opacity: .45; inset: 5px; }
+  .card:hover { box-shadow: inset 0 0 0 1px #fff6dd, inset 0 0 22px #8a6a3a55, 0 3px 8px #000000bb; }
+  .card.sel {
+    border-color: #e8c877;
+    box-shadow:
+      0 0 0 1px #6f501a,
+      0 0 20px #ffd77a66,
+      inset 0 0 0 1px #fff6dd,
+      inset 0 0 26px #a8863f55;
+  }
+  .card.islocked, .card.issold {
+    background-color: #cbb994;
+    filter: saturate(.55) brightness(.9);
+    border-color: #6b5a3a;
+  }
+  .card.issold .tile, .card.islocked .tile { opacity: .72; }
+  .card.issold .cname, .card.islocked .cname { color: #5f5140; }
+
+  .tile {
+    position: absolute; left: 8px; top: 8px;
+    width: 54px; height: 54px;
+    border-radius: 50%;
+    color: #3a2c1a;
+    background:
+      radial-gradient(circle at 50% 30%, #fdf2d4, #d9c296 72%, #c3a97b);
+    box-shadow:
+      inset 0 0 0 1px #8a6a2a,
+      inset 0 0 0 4px #efe0bb,
+      inset 0 0 0 5px #b08a4a88,
+      inset 0 6px 10px -6px #7a5a2255,
+      0 1px 2px #00000055;
+    display: grid; place-items: center;
+  }
+  .tile .ic { color: var(--rar); opacity: .92; filter: drop-shadow(0 1px 0 #ffffff66); }
+  .tile .lv {
+    position: absolute;
+    right: -3px; bottom: 1px;
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    font-size: 8.5px;
+    line-height: 14px;
+    letter-spacing: .2px;
+    padding: 0 4px;
+    border-radius: 1px;
+    border: 1px solid #e6cd93;
+    background: linear-gradient(180deg, #54401f, #291e10);
+    color: #fbeecb;
+    text-shadow: 0 1px 0 #000000aa;
+    box-shadow: 0 1px 3px #00000099, inset 0 1px 0 #ffffff2e;
+  }
+  .tile .mark { position: absolute; left: -4px; top: -6px; color: #a0491b; }
+
+  .cname {
+    position: absolute;
+    left: 70px; top: 6px;
+    width: 114px;
+    font-family: "EB Garamond", serif;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 17px;
+    color: #33261a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cname.long { font-size: 13px; }
+  .cname.xlong { font-size: 12px; letter-spacing: -.2px; }
+
+  /* A rolled name — prefix, base, suffix — runs past one line. Long slips take
+     two lines and the rows beneath tighten so the six-row shape holds. */
+  .card.n2 .cname {
+    top: 5px;
+    width: 116px;
+    font-size: 11.5px;
+    line-height: 13px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .card.n2 .cmeta { top: 32px; }
+  .card.n2 .cstats { top: 45px; height: 27px; line-height: 13.5px; }
+  .card.n2 .cflags { top: 73px; }
+  .card.n2 .ccmp { height: 24px; }
+  .cprice {
+    position: absolute;
+    right: 9px; top: 6px;
+    display: flex; align-items: center; gap: 4px;
+    font-family: "EB Garamond", serif;
+    font-weight: 600;
+    font-size: 15px;
+    line-height: 18px;
+    color: #6b4d14;
+    text-shadow: 0 1px 0 #fff3d0;
+  }
+  .cprice.short { color: #8c2b24; }
+  .cprice.muted { color: #6b5a3a; }
+  .cmeta {
+    position: absolute;
+    left: 70px; right: 9px; top: 26px;
+    font-size: 10.5px;
+    line-height: 12px;
+    color: var(--ink-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cmeta b {
+    font-family: "Cinzel", serif;
+    font-size: 8.5px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--rar);
+  }
+
+  /* Stat facts pack across the slip and wrap only when they run out of room,
+     so two short rolls share one row instead of each taking a line. */
+  .cstats {
+    position: absolute;
+    left: 70px; right: 9px; top: 41px;
+    height: 28px;
+    display: flex; flex-wrap: wrap; align-content: flex-start;
+    gap: 0 12px;
+    font-size: 11.5px;
+    line-height: 14px;
+    color: #35291c;
+    overflow: hidden;
+  }
+  .cstats > span { white-space: nowrap; }
+  .cstats .good { color: var(--forest); font-weight: 600; }
+  .cstats .hot { color: #a0491b; font-weight: 600; }
+
+  .cflags { position: absolute; left: 70px; right: 9px; top: 72px; display: flex; gap: 4px; overflow: hidden; }
+  .flag {
+    font-family: "Cinzel", serif;
+    font-size: 7.5px;
+    line-height: 12px;
+    letter-spacing: .9px;
+    text-transform: uppercase;
+    padding: 0 5px;
+    border-radius: 8px 3px 8px 3px;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    box-shadow: inset 0 0 0 1px #00000033, inset 0 1px 0 #ffffff44, 0 1px 1px #00000033;
+  }
+  .flag.gold { color: #fbe7b6; background: linear-gradient(180deg, #a8863f, #6f501a); }
+  .flag.violet { color: #e8ddff; background: linear-gradient(180deg, #6b4896, #422a63); }
+  .flag.rose { color: #ffe3d9; background: linear-gradient(180deg, #a8372d, #6d1c17); }
+  .flag.orange { color: #ffe6c9; background: linear-gradient(180deg, #b1601f, #7c3d0f); }
+  .flag.blue { color: #e2efff; background: linear-gradient(180deg, #38639c, #1e3a60); }
+
+  .ccmp {
+    position: absolute;
+    left: 8px; right: 9px; bottom: 6px;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 1px;
+    border-top: 1px solid #a8863f88;
+    background:
+      linear-gradient(180deg, #d8c399, #c9b184);
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 4px;
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 #fff3d066;
+  }
+  .ccmp-vs {
+    display: flex; align-items: center; gap: 4px;
+    font-family: "EB Garamond", serif;
+    font-style: italic;
+    font-size: 10.5px;
+    color: #5a4529;
+    max-width: 152px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ccmp-vs i { font-style: normal; font-weight: 600; color: #3c2d1c; }
+  .ccmp-d { display: flex; gap: 6px; white-space: nowrap; }
+  .d { font-family: "EB Garamond", serif; font-weight: 600; font-size: 10.5px; }
+  .d.up { color: var(--forest); }
+  .d.down { color: var(--wax); }
+  .d.flat { color: #6b5a3a; font-weight: 400; }
+
+  /* ---------- the forge: blued-steel slips ---------- */
+  /* The smith's stock is a plate, not paper: blued steel with a brass rim, the
+     leather grain hammered through it, and the forge's heat under the lower
+     edge. Same geometry and rows as the trader's parchment slip. */
+  .card[data-shop="blacksmith"] {
+    color: #ece1c9;
+    border-color: #8a6f3a;
+    background:
+      radial-gradient(110% 88% at 20% -10%, #6a6256 0%, #46413a 32%, #302c27 62%, #232019 100%),
+      linear-gradient(115deg, #ffffff12 0 16%, #00000000 42%),
+      radial-gradient(120% 74% at 66% 116%, #b3541c59, transparent 62%),
+      url("/mockups/assets/leather.jpg");
+    background-size: cover, cover, cover, 230px;
+    background-blend-mode: normal, normal, screen, soft-light;
+    background-color: #2b2722;
+    box-shadow:
+      inset 0 1px 0 #ffffff33,
+      inset 0 0 0 1px #000000b0,
+      inset 0 -16px 24px -16px #000000cc,
+      inset 0 0 30px #00000077,
+      0 2px 6px #000000cc;
+  }
+  .card[data-shop="blacksmith"]::after { border-color: #c9a24a3d; }
+  .card[data-shop="blacksmith"]:hover {
+    box-shadow:
+      inset 0 1px 0 #ffffff30,
+      inset 0 0 0 1px #000000b0,
+      0 0 0 1px #8a6a2a88,
+      0 4px 12px #000000dd;
+  }
+  .card[data-shop="blacksmith"].sel {
+    border-color: #e0a95c;
+    box-shadow:
+      0 0 0 1px #6f501a,
+      0 0 22px #d8691e66,
+      inset 0 0 0 1px #ffd9a04d,
+      inset 0 0 30px #a3420f55;
+  }
+  .card[data-shop="blacksmith"].islocked,
+  .card[data-shop="blacksmith"].issold {
+    border-color: #4d4234;
+    background-color: #232019;
+    filter: saturate(.45) brightness(.82);
+  }
+  .card[data-shop="blacksmith"].islocked .cname,
+  .card[data-shop="blacksmith"].issold .cname { color: #9d9078; }
+
+  .card[data-shop="blacksmith"] .tile {
+    color: #efcf92;
+    background: radial-gradient(circle at 50% 30%, #514a40, #26221d 68%, #17140f);
+    box-shadow:
+      inset 0 0 0 1px #8a6a2a,
+      inset 0 0 0 4px #1a1611,
+      inset 0 0 0 5px #c9a24a70,
+      inset 0 6px 10px -6px #000000cc,
+      0 1px 2px #000000aa;
+  }
+  .card[data-shop="blacksmith"] .tile .ic {
+    color: var(--rarl); opacity: 1;
+    filter: drop-shadow(0 1px 2px #000000aa);
+  }
+  .card[data-shop="blacksmith"] .tile .lv {
+    border-color: #c9a24a;
+    background: linear-gradient(180deg, #e2bf79, #a8863f);
+    color: #241806;
+    text-shadow: 0 1px 0 #ffe9b3;
+  }
+  .card[data-shop="blacksmith"] .tile .mark { color: #f0a262; }
+  .card[data-shop="blacksmith"] .cname { color: #f7eedb; text-shadow: 0 1px 0 #000000cc, 0 0 14px #ffbf6a1f; }
+  .card[data-shop="blacksmith"] .cprice { color: #f6d795; text-shadow: 0 1px 0 #000000cc; }
+  .card[data-shop="blacksmith"] .cprice.short { color: #ffa184; }
+  .card[data-shop="blacksmith"] .cprice.muted { color: #a2947c; }
+  .card[data-shop="blacksmith"] .cmeta { color: #c0b296; }
+  .card[data-shop="blacksmith"] .cmeta b { color: var(--rarl); }
+  .card[data-shop="blacksmith"] .cstats { color: #e7dcc4; }
+  .card[data-shop="blacksmith"] .cstats .good { color: #a6dcae; }
+  .card[data-shop="blacksmith"] .cstats .hot { color: #f6aa7c; }
+  .card[data-shop="blacksmith"] .ccmp {
+    border-top-color: #c9a24a99;
+    background: linear-gradient(180deg, #464b50, #30353a 58%, #262b2f);
+    box-shadow: inset 0 1px 0 #ffffff26, inset 0 -6px 10px -8px #000000cc;
+  }
+  .card[data-shop="blacksmith"] .ccmp-vs { color: #b3a894; }
+  .card[data-shop="blacksmith"] .ccmp-vs i { color: #f2e7cf; }
+  .card[data-shop="blacksmith"] .d.up { color: #a6dcae; }
+  .card[data-shop="blacksmith"] .d.down { color: #f79a77; }
+  .card[data-shop="blacksmith"] .d.flat { color: #a2947c; }
+
+  /* the forge floor behind the smith's stock */
+  #smithScreen {
+    background:
+      radial-gradient(110% 62% at 50% 60%, #a44a1744, transparent 66%),
+      radial-gradient(92% 44% at 50% -8%, #3d2c1b, transparent 70%),
+      radial-gradient(120% 90% at 50% -10%, #2c1f15 0%, #130d09 52%, #0a0705 100%),
+      url("/mockups/assets/leather.jpg");
+    background-size: cover, cover, cover, 420px;
+    background-blend-mode: normal, normal, normal, overlay;
+  }
+  #smithScreen::after {
+    background:
+      radial-gradient(120% 60% at 50% 62%, #ff7a2222, transparent 66%),
+      radial-gradient(120% 80% at 50% 0%, #ffd88a10, transparent 55%),
+      radial-gradient(120% 90% at 50% 110%, #00000088, transparent 60%);
+  }
+  /* the active tab is a brass plate at the forge, not a paper tab */
+  #smithScreen .tab.on {
+    color: #2a1a0b;
+    background: linear-gradient(180deg, #e8c075, #b3862f 62%, #8f6a22);
+    border-color: #5c420f;
+    box-shadow: inset 0 1px 0 #ffe9b3, inset 0 -3px 0 #6d4e12, 0 1px 0 #00000066;
+  }
+  #smithScreen .tab.on .count { color: #3a2408; border-color: #6d4e12aa; }
+
+  /* the smith's inspection sheet is a steel plate too, not paper */
+  #smithScreen .detail {
+    color: #e8dcc3;
+    border-color: #6f5a36;
+    background:
+      linear-gradient(180deg, #ffffff10, #00000000 30%, #00000044),
+      radial-gradient(130% 90% at 28% -6%, #4c5157, #2f343a 58%, #24282c 100%),
+      url("/mockups/assets/leather.jpg");
+    background-size: cover, cover, 300px;
+    background-blend-mode: normal, normal, overlay;
+    box-shadow: inset 0 0 0 1px #c9a24a33, inset 0 0 34px #00000088;
+  }
+  #smithScreen .detail > .wm { color: #e8c877; opacity: .055; }
+  #smithScreen .dtile {
+    color: #efcf92;
+    background: radial-gradient(circle at 50% 30%, #514a40, #26221d 68%, #17140f);
+    box-shadow:
+      inset 0 0 0 1px #8a6a2a,
+      inset 0 0 0 4px #1a1611,
+      inset 0 0 0 5px #c9a24a70,
+      0 1px 2px #000000aa;
+  }
+  #smithScreen .dtile .ic { color: var(--rarl); filter: drop-shadow(0 1px 2px #000000aa); }
+  #smithScreen .dtile .lv {
+    border-color: #c9a24a;
+    background: linear-gradient(180deg, #e2bf79, #a8863f);
+    color: #241806; text-shadow: 0 1px 0 #ffe9b3;
+  }
+  #smithScreen .dname { color: #f7eedb; text-shadow: 0 1px 0 #000000aa; }
+  #smithScreen .dsub { color: #b7a889; }
+  #smithScreen .rnd {
+    border-color: #8a6a2a; color: #e8c877;
+    background: linear-gradient(180deg, #3b342b, #241f19);
+    box-shadow: inset 0 1px 0 #ffffff1f;
+  }
+  #smithScreen .rnd.seal {
+    border-color: #7a1f2b;
+    background: radial-gradient(circle at 40% 30%, #a8372d, #6d1c17);
+    color: #ffe6d6;
+  }
+  #smithScreen .dline { color: #e6dbc4; }
+  #smithScreen .dline .ic { color: #d9b978; }
+  #smithScreen .dline .tag { color: #a08a63; }
+  #smithScreen .dbase { color: #a99d87; }
+  #smithScreen .dline .good { color: #a6dcae; }
+  #smithScreen .dcmp-head { color: #d9b978; border-bottom-color: #a8863f55; }
+  #smithScreen .dcmp-head span:last-child { color: #a99a80; }
+  #smithScreen .dcmp-head i { color: #f2e7cf; }
+  #smithScreen .dr .lab { color: #c0b296; }
+  #smithScreen .dr .dots { background: repeating-linear-gradient(90deg, #a8863f66 0 2px, transparent 2px 5px); }
+  #smithScreen .dr .to { color: #e6dbc4; }
+  #smithScreen .dr .delta.up { color: #a6dcae; }
+  #smithScreen .dr .delta.down { color: #f79a77; }
+  #smithScreen .dr .delta.flat { color: #a2947c; }
+  #smithScreen .dset { color: #c79cf0; }
+  #smithScreen .dset .ic { color: #b58be0; }
+
+  /* and so is its upgrade sheet */
+  #smithScreen .msheet {
+    color: #e8dcc3;
+    border-color: #8a6a2a;
+    background:
+      linear-gradient(180deg, #ffffff10, #00000000 32%, #00000044),
+      radial-gradient(130% 90% at 26% -8%, #4c5157, #2f343a 58%, #262a2e 100%),
+      url("/mockups/assets/leather.jpg");
+    background-size: cover, cover, 300px;
+    background-blend-mode: normal, normal, overlay;
+    box-shadow: 0 26px 50px -18px #000, inset 0 0 0 1px #c9a24a33, inset 0 0 30px #00000088;
+  }
+  #smithScreen .mseal {
+    color: #efcf92;
+    background: radial-gradient(circle at 50% 32%, #59411f, #241a10 70%);
+    box-shadow:
+      inset 0 0 0 1px #c9a24a, inset 0 0 0 3px #1a120b, inset 0 0 0 4px #8a6a2a99,
+      0 1px 3px #000;
+  }
+  #smithScreen .mkick { color: #b39a6e; }
+  #smithScreen .mtitle { color: #f7eedb; text-shadow: 0 1px 0 #000000aa; }
+  #smithScreen .mcols { color: #a08a63; border-bottom-color: #a8863f66; }
+  #smithScreen .mcols .mnext { color: #a6dcae; }
+  #smithScreen .mrow { color: #e6dbc4; border-bottom-color: #a8863f55; }
+  #smithScreen .mrow .mnow { color: #a2947c; }
+  #smithScreen .mrow .mnext { color: #f2e7cf; }
+  #smithScreen .mrow .mnext .ic, #smithScreen .mrow .mval .ic { color: #a6dcae; }
+  #smithScreen .mrow .mval { color: #f2e7cf; }
+  #smithScreen .mbtn.ghost {
+    color: #e0cba4; border-color: #8a6a2a;
+    background: linear-gradient(180deg, #3b342b, #241f19);
+    box-shadow: inset 0 1px 0 #ffffff1f;
+  }
+  #smithScreen .mbtn.gold.done {
+    color: #e8d6ae;
+    background: linear-gradient(180deg, #4a4237, #302a22);
+    box-shadow: inset 0 1px 0 #ffffff22, inset 0 -3px 0 #00000066;
+  }
+  #smithScreen .mbtn.gold.off {
+    color: #9a8b73;
+    background: linear-gradient(180deg, #3a342b, #2a241d);
+    box-shadow: inset 0 1px 0 #ffffff14;
+  }
+
+  /* ---------- detail sheet ---------- */
+  .detail {
+    flex: 1; min-height: 0;
+    margin-top: 8px;
+    padding: 12px 14px 12px;
+    border: 1px solid #7d5a22;
+    border-radius: 2px;
+    color: var(--ink);
+    background:
+      linear-gradient(180deg, #ffffff22, #00000000 40%, #7a5a2222),
+      url("/mockups/assets/paper.jpg");
+    background-size: cover, 320px;
+    background-color: var(--parch-hi);
+    background-blend-mode: soft-light, multiply;
+    box-shadow: inset 0 0 0 1px #fdf1d088, inset 0 0 26px #8a6a3a33;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+  .detail > .wm {
+    position: absolute;
+    left: 50%; top: 52%;
+    transform: translate(-50%, -50%);
+    color: #6b4d14;
+    opacity: .07;
+    pointer-events: none;
+  }
+  /* Grid so the name column can own the width up to the buttons, while the base
+     run below it reaches the far edge of the sheet instead of the narrow column. */
+  .dhead {
+    position: relative;
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    column-gap: 11px;
+    align-items: start;
+    min-height: 56px;
+  }
+  .dtile {
+    position: relative;
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    color: #3a2c1a;
+    background: radial-gradient(circle at 50% 30%, #fdf2d4, #d9c296 72%, #c3a97b);
+    box-shadow:
+      inset 0 0 0 1px #8a6a2a,
+      inset 0 0 0 4px #efe0bb,
+      inset 0 0 0 5px #b08a4a88,
+      0 1px 2px #00000044;
+    display: grid; place-items: center;
+  }
+  .dtile .ic { color: var(--rar); }
+  .dtile .lv {
+    position: absolute; right: -3px; bottom: 0;
+    font-family: "Cinzel", serif; font-weight: 700; font-size: 8.5px; line-height: 14px;
+    letter-spacing: .2px; padding: 0 4px;
+    border: 1px solid #e6cd93;
+    background: linear-gradient(180deg, #54401f, #291e10);
+    color: #fbeecb; text-shadow: 0 1px 0 #000000aa;
+    box-shadow: 0 1px 3px #00000099, inset 0 1px 0 #ffffff2e;
+  }
+  .dhead > .dtile { grid-column: 1; grid-row: 1 / span 3; }
+  .dhead > .dname { grid-column: 2; grid-row: 1; }
+  .dhead > .dsub { grid-column: 2; grid-row: 2; }
+  .dhead > .dbtns { grid-column: 3; grid-row: 1; }
+  .dhead > .dbase { grid-column: 2 / 4; grid-row: 3; }
+
+  .dname {
+    font-family: "EB Garamond", serif;
+    font-weight: 600;
+    font-size: 19px;
+    line-height: 21px;
+    color: #2f2418;
+  }
+  .dsub { font-family: "EB Garamond", serif; font-style: italic; font-size: 11.5px; color: #6d5735; margin-top: 3px; }
+  .dbtns { margin-left: auto; display: flex; gap: 6px; }
+  .rnd {
+    width: 21px; height: 21px;
+    border-radius: 50%;
+    border: 1px solid #7d5a22;
+    background: linear-gradient(180deg, #f2e2bd, #cbb385);
+    color: #5a4529;
+    display: grid; place-items: center;
+    font-size: 11px;
+  }
+  .rnd.seal { border-color: #7a1f2b; background: radial-gradient(circle at 40% 30%, #a8372d, #6d1c17); color: #ffe6d6; font-style: italic; }
+
+  .dlines { margin-top: 9px; display: flex; flex-direction: column; gap: 5px; }
+  .dline { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: #33271a; }
+  .dline .ic { color: var(--gold); opacity: .9; }
+  /* The implicit and the base rolls sit in the title block, under the rarity
+     line: no icons, no labels, just the facts, flowing onto a second row when
+     the column runs out, so the rolled lines below stay loud. */
+  .dbase {
+    margin-top: 5px;
+    display: flex; flex-wrap: wrap;
+    gap: 1px 14px;
+    font-size: 10.5px;
+    line-height: 15px;
+    color: #6a5b42;
+  }
+  .dbase .bf { white-space: nowrap; }
+  .dline .good { color: var(--forest); font-weight: 600; }
+  .dline .tag {
+    margin-left: auto;
+    font-family: "Cinzel", serif;
+    font-size: 7.5px;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+    color: #8a7048;
+  }
+
+  .dcmp { margin-top: auto; padding-top: 10px; }
+  .dcmp-head {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: "Cinzel", serif;
+    font-size: 8.5px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #8a6412;
+    padding-bottom: 5px;
+    border-bottom: 1px solid #a8863f66;
+  }
+  .dcmp-head span:last-child { letter-spacing: .4px; text-transform: none; font-family: "EB Garamond", serif; font-style: italic; font-size: 11px; color: #6d5735; }
+  .dcmp-head i { font-style: normal; font-weight: 600; color: #3c2d1c; }
+  .dr { display: flex; align-items: baseline; height: 20px; font-size: 12px; }
+  .dr .lab { color: #4d3c29; flex: 0 0 auto; }
+  .dr .dots {
+    flex: 1; margin: 0 6px; height: 1px; align-self: center;
+    background: repeating-linear-gradient(90deg, #a8863f88 0 2px, transparent 2px 5px);
+  }
+  .dr .to { color: #35291c; font-variant-numeric: tabular-nums; }
+  .dr .delta { width: 58px; text-align: right; font-weight: 600; }
+  .dr .delta.up { color: var(--forest); }
+  .dr .delta.down { color: var(--wax); }
+  .dr .delta.flat { color: #6b5a3a; font-weight: 400; }
+  .dset { margin-top: 8px; display: flex; align-items: center; gap: 7px; font-size: 12px; color: #4a2f6b; font-style: italic; }
+  .dset .ic { color: #6b3d94; }
+
+  /* ---------- actions ---------- */
+  .actions { display: flex; gap: 8px; height: 54px; margin-top: 12px; }
+  .btn {
+    height: 54px;
+    border-radius: 2px;
+    font-family: "Cinzel", serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    cursor: pointer;
+  }
+  .btn .amt {
+    font-family: "EB Garamond", serif;
+    font-weight: 600;
+    font-size: 17px;
+    letter-spacing: .3px;
+    text-transform: none;
+    margin-left: -2px;
+  }
+  .btn.buy {
+    flex: 1;
+    color: #241806;
+    border: 1px solid #5c420f;
+    background: linear-gradient(180deg, #f2d488, #c39a3c 48%, #a37d26);
+    box-shadow: inset 0 1px 0 #fff6d0, inset 0 -3px 0 #7a5a17, 0 2px 0 #00000099;
+    text-shadow: 0 1px 0 #ffe9b3;
+  }
+  .btn.equip {
+    width: 200px;
+    color: #f4f0d8;
+    border: 1px solid #1d4a2a;
+    background: linear-gradient(180deg, #4d8a5b, #2c6b3a 48%, #1f4f2a);
+    box-shadow: inset 0 1px 0 #b9e6c5, inset 0 -3px 0 #143a1e, 0 2px 0 #00000099;
+    text-shadow: 0 1px 0 #00000066;
+  }
+  .btn.off { filter: grayscale(.75) brightness(.62); cursor: default; }
+  .btn .ic { color: currentColor; }
+
+  /* ---------- notes column ---------- */
+  .notes {
+    flex: 1 1 330px;
+    min-width: 300px;
+    max-width: 440px;
+    padding: 20px 22px;
+    color: #46351f;
+    border: 1px solid #a8863f88;
+    background:
+      linear-gradient(180deg, #fffaf0aa, #00000000 30%),
+      url("/mockups/assets/paper.jpg");
+    background-size: cover, 480px;
+    background-color: #e3cfa6;
+    background-blend-mode: soft-light, multiply;
+    box-shadow: inset 0 0 0 1px #ffffff88, 0 10px 24px -18px #000;
+  }
+  .notes h3 {
+    font-family: "Cinzel", serif;
+    font-size: 13px;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    color: #6d4b12;
+    margin: 0 0 4px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .notes .sub {
+    font-family: "Cinzel", serif;
+    font-size: 8px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #8a7048;
+    margin: 0 0 13px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid #a8863f55;
+  }
+  .notes ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+  .notes li {
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #4a3925;
+    padding-left: 17px;
+    position: relative;
+  }
+  .notes li::before {
+    content: "◆";
+    position: absolute; left: 0; top: 0;
+    font-size: 8px;
+    color: #8c2b24;
+  }
+  .notes li b { color: #33261a; }
+  .notes .pin {
+    margin-top: 14px;
+    border-top: 1px solid #a8863f55;
+    padding-top: 11px;
+    font-style: italic;
+    font-size: 12.5px;
+    color: #6d5735;
+  }
+
+  /* ---------- before / after stage ---------- */
+  .stage {
+    display: flex; flex-wrap: wrap; gap: 18px;
+    padding: 18px;
+    border: 1px solid #6f501a;
+    background:
+      radial-gradient(120% 100% at 50% 0%, #3a2a1b, #1a120c 70%, #0f0a06),
+      url("/mockups/assets/leather.jpg");
+    background-size: cover, 380px;
+    background-blend-mode: normal, overlay;
+    box-shadow: inset 0 0 50px #000000cc, 0 14px 30px -22px #000;
+  }
+  .zoom { position: relative; flex: 0 0 auto; }
+  .zoom > .card, .zoom > .oldcard { transform: scale(1.35); transform-origin: top left; }
+  .zoom.z12 > .card { transform: scale(1.2); }
+  .zoom.z15 > .card, .zoom.z15 > .oldcard { transform: scale(1.5); }
+  .cap {
+    font-family: "Cinzel", serif;
+    font-size: 8.5px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #b39a6e;
+    margin-top: 2px;
+  }
+
+  .oldcard {
+    position: relative;
+    width: 246px; height: 70px;
+    border: 1px solid #4a3b28;
+    border-radius: 2px;
+    color: #e9dcc2;
+    background: linear-gradient(180deg, #2b2520, #1e1915);
+    overflow: hidden;
+  }
+  .oldcard .tile {
+    width: 52px; height: 52px; left: 9px; top: 9px;
+    background: #14110e;
+    box-shadow: inset 0 0 0 1px #4a3b28;
+    border-radius: 3px;
+  }
+  .oldcard .tile .ic { color: #cfc3a8; }
+  .oldcard .tile .lv {
+    background: #0f0c0a; color: #cfc3a8; border-color: #4a3b28;
+  }
+  .oldcard .cname { left: 72px; top: 7px; font-size: 15px; color: #efe3ca; width: 104px; }
+  .oldcard .cprice { top: 7px; color: #d9b978; text-shadow: none; }
+  .oldcard .cmeta { top: 28px; color: #9d8f79; width: 120px; }
+  /* The old slip's single stat line, kept for the before/after plate. */
+  .oldcard .cstat {
+    position: absolute;
+    left: 70px; right: 9px; top: 47px;
+    font-size: 12px;
+    line-height: 14px;
+    color: #cfc3a8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ---------- states ---------- */
+  .states { display: flex; flex-wrap: wrap; gap: 26px 30px; margin-top: 4px; align-items: flex-start; justify-content: center; }
+  .state { display: flex; flex-direction: column; gap: 5px; flex: 0 0 300px; }
+  .state .why {
+    font-size: 13px;
+    line-height: 1.45;
+    color: #5b4525;
+    max-width: 300px;
+    padding-left: 10px;
+    border-left: 2px solid #a8863f66;
+  }
+
+  /* ---------- anatomy ---------- */
+  .anatomy { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: start; }
+  .calls { position: relative; width: 340px; height: 178px; flex: 0 0 auto; }
+  .call {
+    position: absolute; left: 0; right: 0;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; color: #4a3925; white-space: nowrap;
+  }
+  .call .num {
+    width: 18px; height: 18px; flex: 0 0 auto;
+    display: grid; place-items: center;
+    font-family: "Cinzel", serif; font-size: 9px; font-weight: 600;
+    color: #fdf1d2; background: #8c2b24;
+    border-radius: 50%;
+    box-shadow: inset 0 1px 0 #ff9c8a55, 0 0 0 1px #5c1915;
+  }
+  .call .bar { flex: 1; height: 1px; background: repeating-linear-gradient(90deg, #a8863f99 0 2px, transparent 2px 6px); }
+  .call .txt { flex: 0 0 250px; overflow: hidden; text-overflow: ellipsis; }
+
+  /* ---------- implementation + provenance ---------- */
+  .impl { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+  .impl .item {
+    border: 1px solid #a8863f88;
+    background: linear-gradient(180deg, #f7ebcd, #e3cfa6);
+    padding: 15px 17px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: #4a3925;
+    box-shadow: inset 0 1px 0 #fff9e4;
+  }
+  .impl .item b {
+    display: block;
+    font-family: "Cinzel", serif;
+    font-size: 10px;
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: #6d4b12;
+    margin-bottom: 6px;
+  }
+  code {
+    font-family: "EB Garamond", serif;
+    font-size: 12.5px;
+    color: #7a1f2b;
+    background: #d8c399;
+    border: 1px solid #a8863f66;
+    padding: 0 4px;
+  }
+
+  .datanote {
+    margin: 0 0 20px; padding: 9px 12px;
+    border: 1px solid #8c2b24; border-radius: 1px;
+    background: linear-gradient(180deg, #f0d6bd, #e4c4a6);
+    color: #6d1c17; font-size: 12.5px; line-height: 1.55;
+  }
+  .datanote .ic { color: #8c2b24; vertical-align: -2px; }
+
+  .colophon {
+    margin-top: 42px;
+    padding-top: 16px;
+    border-top: 1px solid #a8863f66;
+    font-size: 11.5px;
+    line-height: 1.7;
+    color: #6d5735;
+    text-align: center;
+    font-style: italic;
+  }
+  .colophon a { color: #7a1f2b; }
+
+  @media (max-width: 980px) {
+    .phone { zoom: .86; }
+    .sheet { padding: 44px 34px 36px; }
+    .anatomy { grid-template-columns: 1fr; }
+    .calls { position: static; width: auto; height: auto; display: flex; flex-direction: column; gap: 8px; }
+    .call { position: static; white-space: normal; }
+    .call .bar { display: none; }
+    .call .txt { flex: 1 1 auto; white-space: normal; }
+  }
+  @media (max-width: 820px) { .phone { zoom: .72; } }
+  @media (max-width: 700px) { .sheet { padding: 34px 20px 28px; } .sheet::before, .sheet::after { display: none; } }
+  @media (max-width: 640px) { .phone { zoom: .6; } body { padding: 16px 10px 40px; } }
+
+  /* ======================= pixel skin ======================= */
+  /* The shop is a Phaser pixel-art screen: Pixelify Sans for UI, Departure Mono
+     for digits, flat fills, 2px frames and hard offset shadows. No radii, no
+     photographic textures, no soft glows. Geometry (positions, row pitches) is
+     untouched: only the face and the material change. */
+  @font-face {
+    font-family: "Pixelify";
+    src: url("/mockups/assets/fonts/PixelifySans-Variable.woff2") format("woff2");
+    font-weight: 300 700;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: "DGDigits";
+    src: url("/mockups/assets/fonts/DepartureMono-Regular.woff2") format("woff2");
+    font-display: swap;
+  }
+
+  .screen, .screen *, .card, .card * { font-family: "Pixelify", "Courier New", monospace !important; }
+  .screen, .screen *, .card, .card * { border-radius: 0 !important; background-image: none !important; text-shadow: none !important; }
+  /* The exhibit cards are the same card the screens draw, so they take the same
+     material; `.oldcard` is the "before" artifact and keeps its old look. */
+  .flag.gold { background-color: #8a6a2a; color: #fbe7b6; }
+  .flag.violet { background-color: #553a78; color: #e8ddff; }
+  .flag.rose { background-color: #8a2b23; color: #ffe3d9; }
+  .flag.orange { background-color: #95501a; color: #ffe6c9; }
+  .flag.blue { background-color: #2c5286; color: #e2efff; }
+
+  .screen { background-color: #e6d0a4; color: #2b2118; }
+  #smithScreen { background-color: #14110e; color: #f4ede1; }
+
+  /* ---- plates ---- */
+  .phead, .detail, .msheet {
+    background-color: #f4e6c6;
+    border: 2px solid #2b2118;
+    box-shadow: inset 0 0 0 2px #b08a4a, 0 2px 0 #00000033;
+  }
+  #smithScreen .phead, #smithScreen .detail, #smithScreen .msheet {
+    background-color: #262220;
+    border-color: #080605;
+    box-shadow: inset 0 0 0 2px #6f5a36, inset 0 0 0 3px #00000066, 0 2px 0 #000000aa;
+  }
+  .phead { box-shadow: inset 0 0 0 2px #b08a4a, 0 2px 0 #00000033; }
+
+  /* ---- header ---- */
+  .ptitle { font-weight: 700; font-size: 17px; letter-spacing: .5px; text-transform: none; }
+  .psub { font-size: 9px; letter-spacing: .3px; }
+  .purse, .cprice, .amt, .cproll, .dr .to, .dr .delta, .tab .count, .mnow, .mnext, .mval,
+  .tile .lv, .sect-r b, .cmeta b {
+    font-family: "DGDigits", "Pixelify", monospace !important;
+    font-variant-numeric: tabular-nums;
+  }
+  .purse { font-size: 12px; }
+  .close { border: 2px solid #7a1f2b; background-color: #9f1d2b; color: #ffe6d6; }
+
+  /* ---- belt / tabs / chips / section ---- */
+  .belt { border: 2px solid #2b2118; background-color: #e9d5aa; box-shadow: inset 0 0 0 1px #b08a4a; }
+  #smithScreen .belt { background-color: #221d19; border-color: #080605; box-shadow: inset 0 0 0 1px #6f5a36; }
+  .tabs { border: 2px solid #2b2118; background-color: #e2cba0; box-shadow: inset 0 0 0 2px #b08a4a; }
+  #smithScreen .tabs { background-color: #221d19; border-color: #080605; box-shadow: inset 0 0 0 2px #6f5a36; }
+  .tab { font-size: 9px; letter-spacing: .4px; text-transform: uppercase; color: #5b4a33; }
+  #smithScreen .tab { color: #b5aa9a; }
+  .tab.on { background-color: #fbf0d4; color: #2b2118; box-shadow: inset 0 -3px 0 #a8863f; }
+  #smithScreen .tab.on { background-color: #3a322b; color: #f4ede1; box-shadow: inset 0 -3px 0 #d4a64a; }
+  .chip {
+    font-size: 8px; letter-spacing: .5px; text-transform: uppercase;
+    border: 2px solid #2b2118; background-color: #e9d5aa; color: #5b4a33;
+  }
+  #smithScreen .chip { border-color: #080605; background-color: #221d19; color: #b5aa9a; }
+  .chip.on { background-color: #fbf0d4; color: #2b2118; box-shadow: inset 0 -2px 0 #a8863f; }
+  #smithScreen .chip.on { background-color: #3a322b; color: #f4ede1; box-shadow: inset 0 -2px 0 #d4a64a; }
+  .sect, .sect-l, .sect-r, .pager {
+    font-size: 8px; letter-spacing: 1px; text-transform: uppercase; font-weight: 700;
+  }
+  .sect-l, .sect-r b { color: #6d4a12; }
+  #smithScreen .sect-l, #smithScreen .sect-r b { color: #d4a64a; }
+
+  /* ---- cards ---- */
+  .card {
+    border: 2px solid #2b2118;
+    background-color: #f4e6c6;
+    box-shadow: inset 0 0 0 1px #c2a26a, 0 2px 0 #00000044;
+  }
+  .card[data-shop="blacksmith"] {
+    background-color: #2a2521;
+    border-color: #080605;
+    box-shadow: inset 0 0 0 1px #5d564e, 0 2px 0 #000000aa;
+  }
+  .card.sel { box-shadow: inset 0 0 0 2px #f0c96a, 0 0 0 1px #a8863f; }
+  .card.islocked, .card.issold { background-color: #d9c5a0; filter: none; }
+  .card[data-shop="blacksmith"].islocked,
+  .card[data-shop="blacksmith"].issold { background-color: #211d1a; }
+  .tile, .card .tile,
+  .card[data-shop="blacksmith"] .tile { background-color: #12100d; box-shadow: inset 0 0 0 2px #3d342c; }
+  .card[data-shop="trader"] .tile { background-color: #dcc59a; box-shadow: inset 0 0 0 2px #a8863f; }
+  .tile .lv { font-family: "DGDigits", monospace; font-size: 8px; border-radius: 0; }
+  .cname { font-size: 11.5px; }
+  .cname.long { font-size: 10.5px; }
+  .cname.xlong { font-size: 9.5px; letter-spacing: 0; }
+  .card.n2 .cname { font-size: 10px; }
+  .cprice { font-size: 11px; font-weight: 700; }
+  .cmeta { font-size: 9px; }
+  .cmeta b { font-size: 8px; letter-spacing: .6px; }
+  .cstats { font-size: 9.5px; }
+  .flag { font-size: 7px; letter-spacing: .5px; }
+  .ccmp-vs, .d { font-size: 9px; }
+  .ccmp { box-shadow: inset 0 1px 0 #ffffff22; }
+
+  /* ---- detail sheet ---- */
+  .dname { font-size: 15px; font-weight: 700; }
+  .dsub { font-size: 9px; letter-spacing: .2px; }
+  .dbase { font-size: 9.5px; }
+  .dline { font-size: 10.5px; }
+  .dline .tag { font-size: 7px; letter-spacing: .8px; }
+  .dcmp-head { font-size: 8px; letter-spacing: 1.2px; }
+  .dr { font-size: 10px; }
+  .dset { font-size: 9.5px; }
+
+  /* ---- buttons / sheet ---- */
+  .btn { border: 2px solid #2b2118; font-size: 9px; letter-spacing: .8px; }
+  .btn .amt { font-size: 12px; }
+  .msheet { border-width: 2px; }
+  .mtitle { font-size: 14px; font-weight: 700; }
+  .mkick, .mcols, .mlabel { font-size: 8px; letter-spacing: 1px; }
+  .mrow { font-size: 10px; }
+  .mnow, .mnext, .mval { font-size: 9px; }
+  .mbtn { font-size: 9px; letter-spacing: .6px; border-width: 2px; }
+
+  /* ---- ink: the pixel plates are flat, so the old texture-tuned colours wash
+     out. Each material states its own ink, and every light face gets a 1px
+     emboss instead of the old soft text shadow. ---- */
+  #smithScreen .ptitle, #smithScreen .dname, #smithScreen .mtitle { color: #f4ede1; text-shadow: 1px 1px 0 #000 !important; }
+  #smithScreen .psub, #smithScreen .dsub, #smithScreen .mkick { color: #c3b7a2; }
+  #smithScreen .purse { color: #f0d897; }
+  #smithScreen .levelbar { border-top: 2px solid #080605; }
+  #smithScreen .lv { color: #f0d897; background-color: #1b1714; border: 1px solid #6f5a36; }
+  #smithScreen .upbtn { color: #e8d7a8; background-color: #2f2925; border: 1px solid #6f5a36; }
+  #smithScreen .upbtn:hover { background-color: #3a322b; }
+  #smithScreen .sect-r span { color: #a2947e; }
+  #smithScreen .cmeta { color: #a89a84; }
+  #smithScreen .cstats { color: #e7dcc4; }
+  #smithScreen .dline { color: #e8dcc3; }
+  #smithScreen .dcmp-head { color: #d4a64a; }
+  #smithScreen .dr .lab { color: #c3b7a2; }
+
+  #traderScreen .ptitle, #traderScreen .dname, #traderScreen .mtitle { color: #3b2a14; text-shadow: 0 1px 0 #fff6dc !important; }
+  #traderScreen .psub, #traderScreen .mkick { color: #6d5b3f; }
+  #traderScreen .dsub { color: #5f4a2c; }
+  #traderScreen .purse { color: #3b2a14; background-color: #e7d1a2; border: 2px solid #a8863f; }
+  #traderScreen .levelbar { border-top: 2px solid #b08a4a; }
+  #traderScreen .lv { color: #f0d897; background-color: #3a2a16; border: 1px solid #a8863f; }
+  #traderScreen .upbtn { color: #3b2a14; background-color: #e7d1a2; border: 1px solid #a8863f; }
+  #traderScreen .upbtn:hover { background-color: #f3e2ba; }
+  #traderScreen .sect-r span { color: #6d5b3f; }
+  #traderScreen .cmeta { color: #6b5636; }
+  #traderScreen .cstats { color: #33261a; }
+  #traderScreen .dline { color: #2b2118; }
+  #traderScreen .dcmp-head { color: #7d5910; }
+  #traderScreen .dr .lab { color: #4d3c29; }
+
+  .chips .chip.on { background-color: #fbf0d4; color: #2b2118; box-shadow: inset 0 -2px 0 #a8863f; }
+  #smithScreen .chips .chip.on { background-color: #3a322b; color: #f4ede1; box-shadow: inset 0 -2px 0 #d4a64a; }
+
+  /* Small type needs more contrast once the photo texture is gone. */
+  #traderScreen .sect-r, #traderScreen .sect-r span { color: #6d5b3f; }
+  #traderScreen .dbase { color: #553f22; }
+  #traderScreen .dline .tag { color: #6d5735; }
+  #smithScreen .dline .tag { color: #c9b48a; }
+  #smithScreen .sect-r, #smithScreen .sect-r span { color: #b5aa9a; }
+  #smithScreen .card.islocked .cname, #smithScreen .card.issold .cname { color: #8d8478; }
+  #smithScreen .card.islocked .cstats, #smithScreen .card.issold .cstats { color: #9c9082; }
+
+  /* Pixel tags: flat chip, 1px frame, no glow. Shape and size are set at the
+     end of the sheet, where the rule outranks the blanket `border-radius: 0`. */
+  .cflags { gap: 3px; }
+
+  /* The crest is a framed 46px tile, not a medallion: dark face on both plates
+     so the gold glyph keeps its contrast on parchment. */
+  .crest { background-color: #3a2a16; box-shadow: inset 0 0 0 2px #a8863f, inset 0 0 0 4px #1a120b; color: #f0d897; }
+  .crest .ic { color: #f0d897; }
+
+  /* Flat action fills: the old gradients were the only thing separating the
+     label from its button, and the pixel skin drops every gradient. */
+  .btn.buy { background-color: #c08f3e; color: #241806; box-shadow: inset 0 0 0 1px #f0cd80, 0 2px 0 #00000055; }
+  .btn.buy .amt { color: #241806; }
+  .btn.equip { background-color: #1f6b3a; color: #f2fff5; box-shadow: inset 0 0 0 1px #5ecb86, 0 2px 0 #00000055; }
+  .btn.off { opacity: .45; }
+  .chips .chip.on, #smithScreen .chips .chip.on { background-color: #e2b45c; color: #2b2118; box-shadow: inset 0 -2px 0 #7a4a12; }
+
+  /* ---- tags: the old lozenge, sized so the row clears the compare divider ----
+     A 118px card runs name 6–23, meta 26–38, stats 41–69, tags 72–84 and the
+     compare strip 88–112. The strip gave back 2px so the tags stop landing on
+     its top rule, and the tag got its two round corners back: a straight
+     rectangle was the one shape the pixel pass got wrong. */
+  .flag {
+    display: inline-flex; align-items: center;
+    box-sizing: border-box;
+    height: 11px;
+    font-size: 6.5px; letter-spacing: .2px; line-height: 9px;
+    padding: 0 3px;
+    border: 1px solid currentColor;
+    border-radius: 4px 2px 4px 2px !important;
+  }
+  .cflags { top: 71px; }
+  .card.n2 .cflags { top: 73px; }
+  .ccmp, .card.n2 .ccmp { box-sizing: border-box; height: 22px; }
+
+  /* ================= the two materials ================= */
+  /* The pixel pass dropped the photo textures but kept a warm grey card for the
+     forge and near-white paper for the stall, so both shops read as the same
+     stock. Each shop now states one material — blued steel, oiled oak — both
+     mid-value, so neither the card nor the ground glares. */
+  #smithScreen::after, #traderScreen::after { background-image: none !important; }
+
+  /* ---- blacksmith: blued steel ---- */
+  #smithScreen { background-color: #131a1f; color: #e8eff4; }
+  #smithScreen .phead, #smithScreen .detail, #smithScreen .msheet {
+    background-color: #28323a;
+    border-color: #060a0d;
+    box-shadow: inset 0 0 0 2px #5f6f7a, inset 0 0 0 3px #0b1116, 0 2px 0 #000000aa;
+  }
+  #smithScreen .belt { background-color: #1b252b; border-color: #060a0d; box-shadow: inset 0 0 0 1px #4e5d68; }
+  #smithScreen .tabs { background-color: #1b252b; border-color: #060a0d; box-shadow: inset 0 0 0 2px #4e5d68; }
+  #smithScreen .tab { color: #a3b3bd; }
+  #smithScreen .tab.on { background-color: #3a4852; color: #f2f8fb; box-shadow: inset 0 -3px 0 #d4a64a; }
+  #smithScreen .chip { background-color: #1b252b; border-color: #060a0d; color: #a3b3bd; }
+  #smithScreen .chip.on, #smithScreen .chips .chip.on { background-color: #3a4852; color: #f2f8fb; box-shadow: inset 0 -2px 0 #d4a64a; }
+  #smithScreen .ptitle, #smithScreen .dname, #smithScreen .mtitle { color: #eef5f9; }
+  #smithScreen .psub, #smithScreen .dsub, #smithScreen .mkick { color: #a3b3bd; }
+  #smithScreen .cmeta { color: #9cafba; }
+  #smithScreen .cstats { color: #dbe7ee; }
+  #smithScreen .sect-r, #smithScreen .sect-r span { color: #a3b3bd; }
+  #smithScreen .pager { color: #a3b3bd; }
+  #smithScreen .purse { color: #f0d897; background-color: #1b252b; border: 2px solid #a8863f; box-shadow: inset 0 0 0 1px #0b1116; }
+  #smithScreen .lv { color: #f0d897; background-color: #101619; border: 1px solid #5c6e7a; }
+  #smithScreen .upbtn { color: #dbe7ee; background-color: #2a363e; border: 1px solid #5c6e7a; }
+  #smithScreen .upbtn:hover { background-color: #35434d; }
+  #smithScreen .levelbar { border-top: 2px solid #060a0d; }
+  #smithScreen .dbase { color: #a0b2bd; }
+  #smithScreen .dline { color: #dde8ee; }
+  #smithScreen .dline .tag { color: #9fb2bd; }
+  #smithScreen .dcmp-head { color: #d4a64a; }
+  #smithScreen .dr .lab { color: #a3b3bd; }
+  #smithScreen .dtile { background-color: #0d1216; box-shadow: inset 0 0 0 2px #44535d; }
+  .card[data-shop="blacksmith"] {
+    background-color: #2a343c;
+    border-color: #05090c;
+    box-shadow: inset 0 0 0 1px #5a6a75, 0 2px 0 #000000aa;
+  }
+  .card[data-shop="blacksmith"].islocked,
+  .card[data-shop="blacksmith"].issold { background-color: #1e272d; }
+  .card[data-shop="blacksmith"] .tile { background-color: #0d1216; box-shadow: inset 0 0 0 2px #44535d; }
+  .card[data-shop="blacksmith"] .cmeta { color: #9cafba; }
+  .card[data-shop="blacksmith"] .cstats { color: #dbe7ee; }
+  .card[data-shop="blacksmith"] .ccmp { background-color: #223037; border-top-color: #7f939f; }
+  .card[data-shop="blacksmith"] .ccmp-vs { color: #a3b3bd; }
+  .card[data-shop="blacksmith"] .ccmp-vs i { color: #eef5f9; }
+  .card[data-shop="blacksmith"] .d.flat { color: #9fb2bd; }
+  #smithScreen .card.islocked .cname, #smithScreen .card.issold .cname { color: #8a99a3; }
+  #smithScreen .card.islocked .cstats, #smithScreen .card.issold .cstats { color: #94a3ad; }
+
+  /* ---- trader: oiled oak, not paper ---- */
+  #traderScreen { background-color: #6f512f; color: #f4e4c6; }
+  #traderScreen .phead, #traderScreen .msheet {
+    background-color: #a88250;
+    border-color: #2a1a0c;
+    box-shadow: inset 0 0 0 2px #6d4a24, inset 0 0 0 3px #e0c29444, 0 2px 0 #00000066;
+  }
+  /* The item sheet is a card, not a plate: the same oak face, edge and rim as the
+     slips in the grid, so opening a card reads as that card made bigger. */
+  #traderScreen .detail {
+    background-color: #bd9a68;
+    border-color: #2a1a0c;
+    box-shadow: inset 0 0 0 1px #8a6438, 0 2px 0 #00000066;
+  }
+  /* On the lighter oak the sheet takes the card’s own inks — the same greens
+     and crimsons the grid uses — so its small type reads as well as a slip’s. */
+  #traderScreen .detail .dbase,
+  #traderScreen .detail .dsub { color: #3f2a12; }
+  #traderScreen .detail .dline .tag { color: #4a3118; }
+  #traderScreen .detail .dcmp-head,
+  #traderScreen .detail .dcmp-head span:last-child { color: #4a3118; }
+  #traderScreen .detail .dr .delta.up { color: #1d5a30; }
+  #traderScreen .detail .dr .delta.down { color: #7a1f19; }
+  #traderScreen .detail .dr .delta.flat { color: #4a3118; }
+  #traderScreen .belt { background-color: #7f5d36; border-color: #2a1a0c; box-shadow: inset 0 0 0 1px #a88250; }
+  #traderScreen .tabs { background-color: #7f5d36; border-color: #2a1a0c; box-shadow: inset 0 0 0 2px #a88250; }
+  #traderScreen .tab { color: #efdbb8; }
+  #traderScreen .tab.on { background-color: #c9a571; color: #2b1c0d; box-shadow: inset 0 -3px 0 #5c3b0d; }
+  #traderScreen .tab .count { color: #4a3118; border-color: #4a311855; }
+  #traderScreen .chip { background-color: #7f5d36; border-color: #2a1a0c; color: #efdbb8; }
+  #traderScreen .chip.on, #traderScreen .chips .chip.on { background-color: #c9a571; color: #2b1c0d; box-shadow: inset 0 -2px 0 #5c3b0d; }
+  #traderScreen .ptitle, #traderScreen .dname, #traderScreen .mtitle { color: #2a1a08; text-shadow: 0 1px 0 #e6cfae !important; }
+  #traderScreen .psub, #traderScreen .dsub, #traderScreen .mkick { color: #4a3118; }
+  #traderScreen .dbase { color: #4a3118; }
+  #traderScreen .cmeta { color: #4a3118; }
+  #traderScreen .cstats { color: #2b1c0d; }
+  #traderScreen .sect-l, #traderScreen .sect-r b { color: #f4d79a; }
+  #traderScreen .sect-r, #traderScreen .sect-r span { color: #e0c69c; }
+  #traderScreen .pager { color: #d9bf95; }
+  #traderScreen .purse { color: #f4d79a; background-color: #3a2610; border: 2px solid #7a5220; box-shadow: inset 0 0 0 1px #1f1408; }
+  #traderScreen .lv { color: #f4dca4; background-color: #3a2610; border: 1px solid #6d4a24; }
+  #traderScreen .upbtn { color: #2b1c0d; background-color: #c9a571; border: 1px solid #5c3f1f; }
+  #traderScreen .upbtn:hover { background-color: #dcba86; }
+  #traderScreen .levelbar { border-top: 2px solid #2a1a0c; }
+  #traderScreen .dline { color: #2b1c0d; }
+  #traderScreen .dline .tag { color: #5a3d1c; }
+  #traderScreen .dcmp-head { color: #5c3b0d; border-bottom-color: #6d4a2488; }
+  #traderScreen .dr .lab { color: #3a2711; }
+  #traderScreen .dtile { background-color: #d8bc8c; box-shadow: inset 0 0 0 2px #6d4a24, inset 0 0 0 3px #f0dcb4; }
+  #traderScreen .dtile .ic { color: color-mix(in srgb, var(--rar) 70%, #241608); }
+  .card[data-shop="trader"] {
+    background-color: #bd9a68;
+    border-color: #2a1a0c;
+    box-shadow: inset 0 0 0 1px #8a6438, 0 2px 0 #00000066;
+  }
+  .card[data-shop="trader"].islocked,
+  .card[data-shop="trader"].issold { background-color: #a2835a; }
+  .card[data-shop="trader"] .tile { background-color: #d8bc8c; box-shadow: inset 0 0 0 2px #6d4a24; }
+  .card[data-shop="trader"] .tile .ic { color: color-mix(in srgb, var(--rar) 70%, #241608); }
+  .card[data-shop="trader"] .cmeta b { color: color-mix(in srgb, var(--rar) 62%, #241608); }
+  .card[data-shop="trader"] .cprice { color: #4a3208; }
+  .card[data-shop="trader"] .cprice.short { color: #7d1f19; }
+  .card[data-shop="trader"] .ccmp { background-color: #a88250; border-top-color: #5c3f1f; }
+  .card[data-shop="trader"] .ccmp-vs { color: #4a3118; }
+  .card[data-shop="trader"] .ccmp-vs i { color: #2b1c0d; }
+  .card[data-shop="trader"] .d.up { color: #1d5a30; }
+  .card[data-shop="trader"] .d.down { color: #7a1f19; }
+  .card[data-shop="trader"] .d.flat { color: #4a3118; }
+
+  /* ================= the plate’s leaders ================= */
+  /* Six notes have to share 178px beside the card, so they sit on a fixed 28px
+     pitch — no two can touch — and a hairline elbow carries each one out to the
+     row it names. The elbow keeps the old dashed-rule language: same gold, same
+     2/4 dash, plus a red pip on the row it lands on. */
+  .calls { width: 372px; height: 178px; }
+  .call { left: 30px; height: 18px; z-index: 1; }
+  .call .txt { flex: 0 0 250px; }
+  .leads {
+    position: absolute; left: -28px; top: 0;
+    width: 400px; height: 178px;
+    overflow: visible; pointer-events: none; z-index: 0;
+  }
+  .leads path { fill: none; stroke: #a8863fcc; stroke-width: 1; stroke-dasharray: 2 4; }
+  .leads circle { fill: #8c2b24; opacity: .85; }
+
+  /* Stacked, the notes are a plain list again: no leaders to draw. */
+  @media (max-width: 980px) {
+    .calls { width: auto; height: auto; }
+    .call { height: auto; }
+    .call .txt { flex: 1 1 auto; }
+    .calls .leads { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="crestline">
+    <span class="rule"></span>
+    <svg class="ic" width="22" height="22" aria-hidden="true"><use href="/mockups/assets/fantasy-icons.svg#anvil"></use></svg>
+    <span class="eyebrow">A redesigned shop ledger</span>
+    <svg class="ic" width="22" height="22" aria-hidden="true"><use href="/mockups/assets/fantasy-icons.svg#scales"></use></svg>
+    <span class="rule r"></span>
+  </div>
+  <h1>Blacksmith &amp; Trader — the card that answers “should I buy this?”</h1>
+  <p class="subtitle">Blued steel and oiled-oak slips, chunky pixel type and flat tags, in place of a flat metal list</p>
+  <div class="flourish"><span class="line"></span><span class="diamond"></span><span class="line r"></span></div>
+
+  <p class="lede">
+    Today a shop card is 246×70 with a name, a price, “Weapon · 2 left” and one clipped stat line.
+    Everything that decides a purchase — <b>is it an upgrade, can I afford it, is it special</b> —
+    is behind a tap on the detail panel, one card at a time. This second pass keeps the answers of the first draft and
+    gives the shop a <b>pixel-ledger</b> skin: cards as oak slips or, at the smithy, blued-steel plates,
+    chunky pixel item marks, flat tag states, and hard-framed panels.
+  </p>
+  <ul class="goals">
+    <li>Upgrade delta on every card</li>
+    <li>Base implicit, tagged</li>
+    <li>Rarity · slot in words</li>
+    <li>Three stats, roll-quality inked</li>
+    <li>Masterwork / unique / set tags</li>
+    <li>Upgrade buys LV 3 / 3</li>
+  </ul>
+
+  <!-- ============ BEFORE ============ -->
+  <section class="block">
+    <div class="block-head">
+      <div class="kicker">Plate I · The present card</div>
+      <h2>What the card shows today</h2>
+      <p>The same Steel Helm at the current 246×70, beside the proposal at the same scale. The card is a label, not a
+        decision: the compare table that says whether the item beats what you wear only exists in the detail pane.</p>
+    </div>
+    <div class="divider"><span class="line"></span><span class="gem"></span><span class="line r"></span></div>
+    <div class="stage">
+      <div>
+        <div class="zoom z15" style="width: 369px; height: 105px" id="beforeCards"></div>
+        <div class="cap">Today · Steel Helm</div>
+      </div>
+      <div>
+        <div class="zoom z15" style="width: 369px; height: 177px" id="afterCards"></div>
+        <div class="cap">Proposed · same item, same grid</div>
+      </div>
+      <div class="notes" style="max-width: 300px; align-self: stretch">
+        <h3>Not on the card</h3>
+        <ul>
+          <li>Rarity <b>as a word</b> (only the name is tinted)</li>
+          <li>The slot it fills (“Weapon” only)</li>
+          <li>Affix count, affix names and roll quality</li>
+          <li><b>Delta vs equipped</b> — the reason to buy</li>
+          <li>Masterwork / unique / set state</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ BLACKSMITH ============ -->
+  <section class="block">
+    <div class="block-head">
+      <div class="kicker">Plate II · The forge</div>
+      <h2>Blacksmith — Moon Brazier</h2>
+      <p>Selected card: <b>Steel Helm</b>, a rare masterwork. The card carries the two numbers that matter at a glance —
+        +8 armour, +11 max HP over the equipped Iron Helm — and the price stands alone on the slip, with no second
+        gold figure to read past.
+        Locked catalogue rows sit in the same grid, dimmed, instead of a separate “Coming soon” section.</p>
+    </div>
+    <div class="divider"><span class="line"></span><span class="gem"></span><span class="line r"></span></div>
+    <div class="board-row">
+      <div class="phone"><div class="screen" id="smithScreen"></div></div>
+      <aside class="notes">
+        <h3>What changed on the card</h3>
+        <p class="sub">Blacksmith · Buy tab</p>
+        <ul>
+          <li><b>Delta line</b> at the foot of every item card: “vs Iron Helm ▲8 armour ▲11 hp”. Sold-out,
+            locked and consumable cards use the same band for their own state.</li>
+          <li><b>Price alone</b>: one gold figure, set in pixel digits. A price you can pay keeps the
+            brass ink; a price you cannot turns crimson, which is all the affordability cue the slip needs.</li>
+          <li><b>Nothing behind the rows</b>: the old embossed shop crest is gone from the slip, and so is the
+            corner info seal, so the rarity line, the stat row and the tags run to the right edge of the
+            slip. A rolled name that runs long — prefix, base, suffix — takes a second line instead of trailing
+            off in an ellipsis.
+            No helper sentence sits under the action bar: the card already carries the state, the price and the deltas.</li>
+          <li><b>Rarity · slot</b> with the rarity in capitals (“RARE · Helm”); the square tile keeps
+            the item mark and sets the item level in a dark corner tag.</li>
+          <li><b>Stat row that packs itself</b>: each rolled fact is one unbreakable group, so a weapon’s damage,
+            timing, reach and affix sit side by side (“28 dmg · 0.47s · 98 reach · +3% Crit”), and a magic piece
+            with four affixes fills the row and spills the rest onto a second one instead of stacking every fact
+            on its own line. Green ink still marks the top-band rolls, and flat tags carry Masterwork, traits,
+            uniques and set progress. The detail sheet keeps the base’s own <b>implicit</b> — “+1–2 Damage
+            reduction”, read from <code>items.json</code> — and the base rolls in the title block under the
+            rarity line: no icons, no labels, just the facts in a quiet run that flows onto a second row when the
+            column runs out, so the rolled lines below are what the eye lands on.</li>
+          <li><b>Shop level belt</b> keeps only <b>LV 2 / 3</b> and the Upgrade price, so the header stays quiet.
+            Pressing Upgrade opens a sheet that sets every benefit beside the value it becomes — “Buy prices
+            15% off → 20% off”, “Masterwork stock 2 a day → 3 a day” — and its confirm <b>buys the level</b>:
+            the gold leaves the purse, the belt reads <b>LV 3 / 3</b>, and the sheet returns as
+            <b>Fully upgraded</b> with one value per benefit. It ends on its two buttons — no closing
+            sentence, no gold-left figure. Every row is built from the level rows in
+            <code>shops.json</code> and priced from <code>buildings.json</code> <code>costByLevel</code>, so the
+            sheet cannot quote a benefit the build does not give.</li>
+          <li><b>Blued steel, not paper</b>: the smith’s slips are cool grey-blue plates edged in brass, so the
+            room reads as a smithy; the stall is warm oiled oak. Geometry and
+            rows are identical — only the material changes.</li>
+          <li><b>Locked stock inline</b>: “Unlocks night 13” in the delta band, 8 per page instead of 12 so
+            each slip has room for the extra lines.</li>
+        </ul>
+        <div class="pin">Click any card in the mockup to select it — the detail sheet and the action bar update.
+          The detail sheet keeps the compare table; the work is on the cards.</div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ TRADER ============ -->
+  <section class="block">
+    <div class="block-head">
+      <div class="kicker">Plate III · The stall</div>
+      <h2>Trader — Market Stall</h2>
+      <p>The same card on oak, with the trader’s own states: unique and set tags, and crimson deltas when stock is
+        worse than what you already wear. The selected Fiery Long Bow shows a hot affix the wares around it do not
+        have; no tag on the slip refers to anything but the item itself.</p>
+    </div>
+    <div class="divider"><span class="line"></span><span class="gem"></span><span class="line r"></span></div>
+    <div class="board-row">
+      <div class="phone"><div class="screen" id="traderScreen"></div></div>
+      <aside class="notes">
+        <h3>What the trader needs that the smith doesn’t</h3>
+        <p class="sub">Trader · Buy tab</p>
+        <ul>
+          <li><b>Downgrades read crimson</b>: the Iron Sword shows ▼7 dmg against the equipped Steel Sword.
+            Today both cards look equally buyable.</li>
+          <li><b>Rare pieces get their tag</b>: Warden Helm is a unique, Stonebound Plate is 1/3 of a set,
+            Emberbrand is a legendary unique you cannot afford — all three were tinted names only.</li>
+          <li><b>Reroll is permanent</b> in the header (18g) instead of moving into the action bar when
+            nothing is selected.</li>
+          <li><b>Consumables</b> carry effect, stack and “2 in your bag” in place of a lone heal line.</li>
+          <li>The same Upgrade sheet reads the stall’s own numbers — stock size, buy-price multiplier,
+            item-level ceiling, requests a night and the reroll price — instead of “8 items · better rarities”.
+            Confirming LV 3 leaves the stall at <b>9 items</b>, <b>+5% of value</b>, <b>4 requests</b> and a
+            <b>15g</b> reroll, straight from the level row.</li>
+        </ul>
+        <div class="pin">Wants tab keeps the same card, with the request’s rarity rule in the delta band
+          (“Rare+ · pays 385g”) and the payout in place of the price.</div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ STATES ============ -->
+  <section class="block">
+    <div class="block-head">
+      <div class="kicker">Plate IV · The tags</div>
+      <h2>One card, six states</h2>
+      <p>The same anatomy across both materials — the smith’s steel slips and the trader’s oak — for affordable,
+        unaffordable, unique, sold-out, locked and long-named stock. Only the marks and the ink change: no
+        second card type, no separate “Coming soon” layout.</p>
+    </div>
+    <div class="divider"><span class="line"></span><span class="gem"></span><span class="line r"></span></div>
+    <div class="states" id="states"></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head">
+      <div class="kicker">Plate V · The marks</div>
+      <h2>Card anatomy</h2>
+      <p>Rows top to bottom. Every row is a single line except the name, which takes a second line when a prefix and
+        a suffix push it past the card.</p>
+    </div>
+    <div class="divider"><span class="line"></span><span class="gem"></span><span class="line r"></span></div>
+    <div class="anatomy">
+      <div class="zoom" style="width: 332px; height: 159px" id="anatomyCard"></div>
+      <div class="calls" id="calls"></div>
+    </div>
+  </section>
+
+  <!-- ============ IMPL ============ -->
+  <section class="block">
+    <div class="block-head">
+      <div class="kicker">Plate VI · The work</div>
+      <h2>Scope, if this is accepted</h2>
+      <p>A view-model change, not a new panel: the data for every row already exists in
+        <code>ResolvedItem</code>, <code>save.gear</code> and the shop config.</p>
+    </div>
+    <div class="divider"><span class="line"></span><span class="gem"></span><span class="line r"></span></div>
+    <div class="impl">
+      <div class="item"><b>Card view model</b>
+        <code>shopPanelView.ts</code> · <code>ShopCardView</code> gains rarity/slot labels, affordability text,
+        a short compare delta list and a flag list; <code>entryCard()</code> already receives the catalog, save and policy.</div>
+      <div class="item"><b>Card chrome</b>
+        <code>CARD_H</code> 70 → 118 in <code>gearPanelChrome.ts</code>, plus three text rows and a delta band,
+        with no corner seal: the rows take the full width. Material is a per-shop theme — blued steel at the smith, oiled
+        oak at the trader — with one geometry and one set of rows.</div>
+      <div class="item"><b>Grid</b>
+        <code>ROW_PITCH</code> 78 → 126, <code>pageSize</code> 12 → 8 in <code>ShopPanel.ts</code>; the locked-card
+        layer and the “Coming soon” section fold into the grid.</div>
+      <div class="item"><b>Deltas</b>
+        Reuse <code>draftItemCompare()</code> / <code>compareGear()</code> per visible card (8 at most) and keep the
+        two biggest changes; the detail sheet keeps the full table.</div>
+      <div class="item"><b>Header</b>
+        Move upgrade and reroll out of <code>shopActions()</code> into the header. The Upgrade button opens a
+        current → next sheet built from the level rows in <code>shops.json</code> (the same rows
+        <code>shopUpgradeInfo()</code> reads today), priced from <code>buildings.json</code>
+        <code>costByLevel</code>. Confirming it writes the level and the gold through the existing upgrade
+        handler; at <code>level === maxLevel</code> the same sheet drops the next column and reads as fully
+        upgraded.</div>
+      <div class="item"><b>Implicit line</b>
+        <code>implicitDetailLine()</code> in <code>gearPanelView.ts</code> already prints the rolled base implicit
+        with an <b>Implicit</b> tag; the shop detail only has to print it in the title block, above the affix
+        list. This study
+        shows the subtype’s range from <code>items.json</code>, since its cards are fixtures.</div>
+      <div class="item"><b>Perf</b>
+        Trader open is measured at ~194 ms refresh (<code>docs/MENU_PERF.md</code>). 8 cards instead of 12 roughly
+        offsets the extra labels, but this needs a <code>menu-perf</code> run before landing.</div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><div class="kicker">Still to settle</div><h2>Open questions</h2></div>
+    <div class="divider"><span class="line"></span><span class="gem"></span><span class="line r"></span></div>
+    <div class="impl">
+      <div class="item"><b>Density</b> 8 cards per page buys ~48 px per card. Is a page of 8 acceptable, or should the
+        delta band collapse into a “compare” tag to keep 12?</div>
+      <div class="item"><b>Totals or deltas?</b> The band shows changes (▲8 armour). Absolute totals (“36 armour”)
+        would answer “is this a lot?” but repeat across six cards.</div>
+      <div class="item"><b>How far to take the skin?</b> Both shops now use the pixel face, with the smith on blued
+        steel and the trader on oiled oak, and both detail sheets follow their cards. The open call is how far the wood
+        should go — the flat oak tone it has now, or plank lines and grain.</div>
+    </div>
+  </section>
+
+  <div class="colophon">
+    Art &amp; type in this study — engraved icons by Lorc, Delapouite, Skoll and Sbed from
+    <a href="https://game-icons.net">game-icons.net</a> (CC BY 3.0); Cinzel, EB Garamond, Pirata One, Pixelify Sans
+    and Departure Mono (SIL Open Font License 1.1);     paper and leather scans from <a href="https://ambientcg.com">ambientCG</a> (CC0). Font notices are kept beside
+    the faces in <code>mockups/assets/fonts/</code>.
+  </div>
+</div>
+
+<script>
+  const SPRITE = "/mockups/assets/fantasy-icons.svg";
+  const icon = (name, size = 14, cls = "") =>
+    `<svg class="ic ${cls}" width="${size}" height="${size}" aria-hidden="true"><use href="${SPRITE}#${name}"></use></svg>`;
+
+  const RARITY = {
+    common:    { label: "Common",    color: "#5d5245", light: "#c8b79b" },
+    magic:     { label: "Magic",     color: "#2f5aa8", light: "#8db4f5" },
+    rare:      { label: "Rare",      color: "#8a6412", light: "#e6bf66" },
+    epic:      { label: "Epic",      color: "#6b3d94", light: "#c79cf0" },
+    legendary: { label: "Legendary", color: "#a0491b", light: "#f19a63" },
+  };
+
+  const FLAG_CLASS = { gold: "gold", violet: "violet", rose: "rose", orange: "orange", blue: "blue" };
+
+  /* ---------------- shop data ---------------- */
+  const shops = {
+    blacksmith: {
+      key: "blacksmith",
+      title: "Blacksmith",
+      sub: "Night 12 · Moon Brazier",
+      crest: "anvil",
+      gold: 412,
+      tabs: [
+        { label: "Buy", icon: "hammer", count: 8, on: true },
+        { label: "Sell", icon: "bag", count: 14 },
+      ],
+            levelN: 2,
+      section: { left: "Forge stock", right: "<b>8 items</b> · 6 unlocked", pager: "1 / 2" },
+      chips: ["All", "Weapons", "Armour", "Jewellery", "Consumables"],
+      items: [
+        {
+          id: "steel_helm", name: "Steel Helm", rarity: "rare", icon: "helm", base: "steel_helm",
+          tier: "Plate helm", ilvl: 9, price: 263,
+          stats: ["<span class='good'>+21</span> Armour", "<span class='good'>+26</span> Max HP", "+4% Crit"],
+          flags: [{ t: "Masterwork", k: "gold" }, { t: "Keen", k: "violet" }],
+          vs: "Iron Helm", deltas: [["up", "8 armour"], ["up", "11 hp"]],
+          sub: "Rare · Plate helm · Masterwork",
+          lines: [
+            { icon: "shield", text: "<span class='good'>+21</span> Armour", tag: "Sturdy" },
+            { icon: "heart", text: "<span class='good'>+26</span> Max HP", tag: "Vital" },
+            { icon: "target", text: "+4% Crit chance", tag: "Keen" },
+          ],
+          rows: [
+            ["Max HP", "129", "140", "▲11", "up"],
+            ["Armour", "28", "36", "▲8", "up"],
+            ["Damage reduction", "31.82%", "36.4%", "▲4.58%", "up"],
+          ],
+          vsFull: "Iron Helm (Rare)",
+        },
+        {
+          id: "chainmail", name: "Chainmail", rarity: "common", icon: "chest", base: "chainmail",
+          tier: "Mail chest", ilvl: 5, price: 92,
+          stats: ["+12 Armour", "+10 Max HP"],
+          flags: [],
+          vs: "Padded Vest", deltas: [["up", "7 armour"], ["up", "5 hp"]],
+          sub: "Common · Mail chest",
+          lines: [
+            { icon: "shield", text: "+12 Armour", tag: "Sturdy" },
+            { icon: "heart", text: "+10 Max HP", tag: "Vital" },
+          ],
+          rows: [
+            ["Armour", "28", "35", "▲7", "up"],
+            ["Max HP", "129", "134", "▲5", "up"],
+          ],
+          vsFull: "Padded Vest (Magic)",
+        },
+        {
+          id: "steel_sword", name: "Steel Sword", rarity: "common", icon: "sword", base: "steel_sword",
+          tier: "Sword", ilvl: 7, price: 119,
+          stats: ["28 dmg · 0.47s", "98 reach", "+3% Crit"],
+          flags: [],
+          vs: "Iron Sword", deltas: [["up", "7 dmg"], ["up", "3 reach"]],
+          sub: "Common · Sword",
+          lines: [
+            { icon: "sword", text: "28 melee damage", tag: "Base" },
+            { icon: "wind", text: "0.47s swing · 98 reach", tag: "Base" },
+            { icon: "target", text: "+3% Crit chance", tag: "Sword" },
+          ],
+          rows: [
+            ["Melee hit", "21", "28", "▲7", "up"],
+            ["Melee DPS", "20.2", "27", "▲6.8", "up"],
+            ["Melee reach", "96", "98", "▲2", "up"],
+          ],
+          vsFull: "Iron Sword (Common)",
+        },
+        {
+          id: "greaves_of_haste", name: "Sturdy Plated Greaves of Haste", rarity: "magic", icon: "legs",
+          base: "plated_greaves", tier: "Plate legs", ilvl: 11, price: 178,
+          stats: ["+18 Armour", "+9 Max HP", "+4% Crit", "+6% Attack speed"],
+          flags: [{ t: "Haste", k: "blue" }],
+          vs: "Chain Leggings", deltas: [["up", "18 armour"], ["up", "4% crit"]],
+          sub: "Magic · Plate legs",
+          lines: [
+            { icon: "shield", text: "+18 Armour", tag: "Sturdy" },
+            { icon: "heart", text: "+9 Max HP", tag: "Vital" },
+            { icon: "target", text: "+4% Crit chance", tag: "Keen" },
+            { icon: "wind", text: "+6% Attack speed", tag: "of Haste" },
+          ],
+          rows: [
+            ["Armour", "28", "46", "▲18", "up"],
+            ["Max HP", "129", "138", "▲9", "up"],
+            ["Crit chance", "4%", "8%", "▲4%", "up"],
+            ["Attack speed", "100%", "106%", "▲6%", "up"],
+          ],
+          vsFull: "Chain Leggings (Common)",
+        },
+        {
+          id: "gauntlets", name: "Iron Gauntlets", rarity: "common", icon: "gloves", base: "iron_gauntlets",
+          tier: "Mail gloves", ilvl: 5, price: 68,
+          stats: ["+6 Armour", "+2 Melee damage"],
+          flags: [],
+          vs: "Leather Gloves", deltas: [["up", "5 armour"], ["up", "2 dmg"]],
+          sub: "Common · Mail gloves",
+          lines: [
+            { icon: "shield", text: "+6 Armour", tag: "Sturdy" },
+            { icon: "sword", text: "+2 Melee damage", tag: "Sharp" },
+          ],
+          rows: [
+            ["Armour", "28", "33", "▲5", "up"],
+            ["Melee hit", "8", "10", "▲2", "up"],
+          ],
+          vsFull: "Leather Gloves (Common)",
+        },
+        {
+          id: "war_hammer", name: "War Hammer", rarity: "common", icon: "hammer", base: "war_hammer",
+          tier: "War hammer", ilvl: 4, price: 94,
+          stats: ["26 dmg · 0.55s", "+14% knockback"],
+          flags: [],
+          vs: "Iron Sword", deltas: [["up", "5 dmg"], ["down", "0.08s slower"]],
+          sub: "Common · War hammer",
+          lines: [
+            { icon: "sword", text: "26 melee damage", tag: "Base" },
+            { icon: "wind", text: "0.55s swing · 104 reach", tag: "Base" },
+            { icon: "wind", text: "+14% knockback", tag: "Hammer" },
+          ],
+          rows: [
+            ["Melee hit", "21", "26", "▲5", "up"],
+            ["Attack speed", "0.47s", "0.55s", "▼0.08", "down"],
+          ],
+          vsFull: "Iron Sword (Common)",
+        },
+        {
+          id: "great_axe", name: "Great Axe", rarity: "common", icon: "axe", base: "great_axe",
+          tier: "Great axe", ilvl: 14, price: 221, locked: 13,
+          stats: ["34 dmg · 0.62s", "110 reach", "heavy"],
+          flags: [],
+          sub: "Common · Great axe",
+          lines: [
+            { icon: "axe", text: "34 melee damage", tag: "Base" },
+            { icon: "wind", text: "0.62s swing · 110 reach", tag: "Base" },
+          ],
+          rows: [["Unlocks", "night 12", "night 13", "1 night", "flat"]],
+          vsFull: "Unlocked at night 13",
+        },
+        {
+          id: "arbalest", name: "Arbalest", rarity: "common", icon: "bow", base: "arbalest",
+          tier: "Crossbow", ilvl: 16, price: 289, locked: 15,
+          stats: ["38 dmg · 320 range", "0.9s reload"],
+          flags: [],
+          sub: "Common · Crossbow",
+          lines: [
+            { icon: "bow", text: "38 ranged damage", tag: "Base" },
+            { icon: "wind", text: "0.9s reload · 320 range", tag: "Base" },
+          ],
+          rows: [["Unlocks", "night 12", "night 15", "3 nights", "flat"]],
+          vsFull: "Unlocked at night 15",
+        },
+      ],
+    },
+
+    trader: {
+      key: "trader",
+      title: "Trader",
+      sub: "Night 12 · Market Stall",
+      crest: "scales",
+      gold: 412,
+      tabs: [
+        { label: "Buy", icon: "coinsgame", count: 8, on: true },
+        { label: "Sell", icon: "bag", count: 14 },
+        { label: "Wants", icon: "scroll", count: 3 },
+      ],
+      levelN: 2,
+      section: { left: "Today's stock", right: "<b>8 items</b> · new each night", pager: "" },
+      chips: ["All", "Weapons", "Armour", "Jewellery", "Consumables"],
+      items: [
+        {
+          id: "fiery_long_bow", name: "Fiery Long Bow", rarity: "magic", icon: "bow", base: "long_bow",
+          tier: "Long bow", ilvl: 10, price: 296,
+          stats: ["32 dmg · 0.52s", "<span class='hot'>+6% Fire</span>", "+2 ranged dmg"],
+          flags: [],
+          vs: "Short Bow", deltas: [["up", "6 dmg"], ["up", "22 range"]],
+          sub: "Magic · Long bow",
+          lines: [
+            { icon: "bow", text: "32 ranged damage", tag: "Base" },
+            { icon: "wind", text: "0.52s shot · 118 range", tag: "Base" },
+            { icon: "flame", text: "<span class='good'>+6%</span> Fire damage", tag: "Fiery" },
+            { icon: "sword", text: "+2 Ranged damage", tag: "Sharp" },
+          ],
+          rows: [
+            ["Ranged hit", "14", "20", "▲6", "up"],
+            ["Ranged DPS", "9.3", "12.1", "▲2.8", "up"],
+            ["Ranged range", "96", "118", "▲22", "up"],
+          ],
+          vsFull: "Short Bow (Magic)",
+        },
+        {
+          id: "vital_chainmail", name: "Vital Chainmail", rarity: "magic", icon: "chest", base: "chainmail",
+          tier: "Mail chest", ilvl: 9, price: 242,
+          stats: ["+12 Armour", "+16 Max HP"],
+          flags: [],
+          vs: "Padded Vest", deltas: [["up", "7 armour"], ["up", "11 hp"]],
+          sub: "Magic · Mail chest",
+          lines: [
+            { icon: "shield", text: "+12 Armour", tag: "Sturdy" },
+            { icon: "heart", text: "+16 Max HP", tag: "Vital" },
+          ],
+          rows: [
+            ["Armour", "28", "35", "▲7", "up"],
+            ["Max HP", "129", "140", "▲11", "up"],
+          ],
+          vsFull: "Padded Vest (Magic)",
+        },
+        {
+          id: "warden_helm", name: "Warden Helm", rarity: "rare", icon: "helm", base: "iron_helm",
+          tier: "Iron helm", ilvl: 4, price: 276, unique: true,
+          stats: ["+9 Armour", "+12 Max HP", "+4% Crit"],
+          flags: [{ t: "Unique", k: "orange" }],
+          vs: "Leather Cap", deltas: [["up", "6 armour"], ["up", "12 hp"]],
+          sub: "Rare unique · Iron helm",
+          lines: [
+            { icon: "shield", text: "+9 Armour", tag: "Base" },
+            { icon: "heart", text: "+12 Max HP", tag: "Unique" },
+            { icon: "target", text: "+4% Crit chance", tag: "Unique" },
+          ],
+          rows: [
+            ["Armour", "28", "34", "▲6", "up"],
+            ["Max HP", "129", "141", "▲12", "up"],
+            ["Crit chance", "4%", "8%", "▲4", "up"],
+          ],
+          vsFull: "Leather Cap (Common)",
+        },
+        {
+          id: "keen_ring", name: "Keen Ring", rarity: "rare", icon: "ring",
+          tier: "Ring", ilvl: 7, price: 141,
+          stats: ["+4% Crit chance", "+6 Max HP"],
+          flags: [],
+          vs: "Empty slot", deltas: [["up", "4% crit"], ["up", "6 hp"]],
+          sub: "Rare · Ring",
+          lines: [
+            { icon: "target", text: "+4% Crit chance", tag: "Keen" },
+            { icon: "heart", text: "+6 Max HP", tag: "Vital" },
+          ],
+          rows: [
+            ["Crit chance", "4%", "8%", "▲4", "up"],
+            ["Max HP", "129", "135", "▲6", "up"],
+          ],
+          vsFull: "Empty slot",
+        },
+        {
+          id: "emberbrand", name: "Emberbrand", rarity: "legendary", icon: "sword", base: "steel_sword",
+          tier: "Steel sword", ilvl: 8, price: 558, unique: true,
+          stats: ["44 dmg", "<span class='hot'>+18 Fire</span>", "Burn 6/s"],
+          flags: [{ t: "Unique", k: "orange" }, { t: "Legendary", k: "orange" }],
+          vs: "Steel Sword", deltas: [["up", "16 dmg"], ["up", "18% fire"]],
+          sub: "Legendary unique · Steel sword",
+          lines: [
+            { icon: "sword", text: "44 melee damage", tag: "Base" },
+            { icon: "flame", text: "+18% Fire damage", tag: "Unique" },
+            { icon: "flame", text: "Burn 6 dps for 3s on hit", tag: "Unique" },
+          ],
+          rows: [
+            ["Melee hit", "28", "44", "▲16", "up"],
+            ["Fire damage", "0%", "18%", "▲18", "up"],
+          ],
+          vsFull: "Steel Sword (Common)",
+        },
+        {
+          id: "iron_sword", name: "Iron Sword", rarity: "common", icon: "sword", base: "iron_sword",
+          tier: "Sword", ilvl: 4, price: 88,
+          stats: ["21 dmg · 0.47s", "93 reach"],
+          flags: [],
+          vs: "Steel Sword", deltas: [["down", "7 dmg"], ["down", "5 reach"]],
+          sub: "Common · Sword",
+          lines: [
+            { icon: "sword", text: "21 melee damage", tag: "Base" },
+            { icon: "wind", text: "0.47s swing · 93 reach", tag: "Base" },
+          ],
+          rows: [
+            ["Melee hit", "28", "21", "▼7", "down"],
+            ["Melee reach", "98", "93", "▼5", "down"],
+          ],
+          vsFull: "Steel Sword (Common)",
+        },
+        {
+          id: "stonebound_plate", name: "Stonebound Plate", rarity: "epic", icon: "chest",
+          tier: "Plate chest", ilvl: 9, price: 380,
+          stats: ["+22 Armour", "+18 Max HP", "+6% DR"],
+          flags: [{ t: "Set 1 / 3", k: "violet" }],
+          vs: "Padded Vest", deltas: [["up", "17 armour"], ["up", "13 hp"]],
+          sub: "Epic · Plate chest · Wall of the North",
+          lines: [
+            { icon: "shield", text: "+22 Armour", tag: "Sturdy" },
+            { icon: "heart", text: "+18 Max HP", tag: "Vital" },
+            { icon: "shield", text: "+6% Damage reduction", tag: "Warded" },
+          ],
+          set: "Wall of the North · 2 of 3 worn — this piece completes the 3-piece boon",
+          rows: [
+            ["Armour", "28", "50", "▲22", "up"],
+            ["Max HP", "129", "147", "▲18", "up"],
+            ["Damage reduction", "31.82%", "37.9%", "▲6.08%", "up"],
+          ],
+          vsFull: "Padded Vest (Magic)",
+        },
+        {
+          id: "healing_potion", name: "Minor Healing Potion", rarity: "common", icon: "potion",
+          tier: "Potion", ilvl: 0, badge: "×3", price: 28, qty: 3, owned: 2, consumable: true,
+          stats: ["Heals 50 HP", "Instant", "1.5s cooldown"],
+          flags: [],
+          bag: "2 in your bag",
+          sub: "Potion · ×3 in stock",
+          lines: [
+            { icon: "potion", text: "Heals 50 HP", tag: "Use" },
+            { icon: "wind", text: "1.5s cooldown", tag: "Use" },
+            { icon: "character", text: "2 in your bag", tag: "Max 5" },
+          ],
+          rows: [
+            ["Bag stacks", "2", "5", "▲3", "up"],
+          ],
+          vsFull: "Minor Healing Potion",
+        },
+      ],
+    },
+  };
+
+  /* ---------------- game config (public/data/*.json) ---------------- */
+  /* The level belt, the upgrade sheet and every item's implicit are read from the
+     game's own data, so this study cannot quote a benefit the build does not give. */
+  const DATA_DIR = "public/data/";
+  const config = { shops: null, buildings: null, items: null, error: "" };
+
+  async function loadConfig() {
+    const read = async (file) => {
+      const res = await fetch(DATA_DIR + file, { cache: "no-cache" });
+      if (!res.ok) throw new Error(`${file} \u2192 HTTP ${res.status}`);
+      return res.json();
+    };
+    const [shopsCfg, buildingsCfg, itemsCfg] = await Promise.all([
+      read("shops.json"),
+      read("buildings.json"),
+      read("items.json"),
+    ]);
+    config.shops = shopsCfg;
+    config.buildings = buildingsCfg;
+    config.items = itemsCfg;
+  }
+
+  const RARITY_ORDER = ["common", "magic", "rare", "epic", "legendary"];
+  const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  /** Shop settings at an upgrade level: level rows stack in order (gear/shops.ts). */
+  function shopAt(key, level) {
+    const base = config.shops?.[key];
+    if (!base) return null;
+    let at = base;
+    for (const row of base.levels.slice(0, level)) at = { ...at, ...row };
+    return at;
+  }
+
+  /** Upgrade levels the build defines: shops.json rows capped by buildings.json. */
+  function shopMax(key) {
+    if (!config.shops?.[key]) return 0;
+    return Math.min(config.shops[key].levels.length, config.buildings?.[key]?.maxLevel ?? 0);
+  }
+
+  /** Gold for the next level, or null at max (buildings.json costByLevel[level]). */
+  function upgradeCost(key, level) {
+    if (level >= shopMax(key)) return null;
+    return config.buildings?.[key]?.costByLevel?.[level] ?? null;
+  }
+
+  const pctOff = (mul) => (mul >= 100 ? "list price" : `${100 - mul}% off`);
+  const markup = (mul) => (mul <= 100 ? "list price" : `+${mul - 100}% of value`);
+  const plusLevel = (n) => (n > 0 ? `+${n}` : "no bonus");
+  const rarest = (weights) => {
+    const held = RARITY_ORDER.filter((r) => (weights?.[r] ?? 0) > 0);
+    return held.length ? RARITY[held[held.length - 1]].label : "\u2014";
+  };
+
+  /** [label, value at `level`, value at `level + 1`], straight from the shops.json rows. */
+  function levelRows(key, level) {
+    const now = shopAt(key, level);
+    const next = shopAt(key, level + 1);
+    if (!now || !next) return [];
+    if (key === "trader") {
+      const requests = (t) => (t.requestCount > 0 ? `${plural(t.requestCount, "request")} a night` : "none");
+      const reroll = (t) => (t.rerollCost > 0 ? `${t.rerollCost}g` : "not offered");
+      return [
+        ["Stock on the stall", plural(now.itemCount, "item"), plural(next.itemCount, "item")],
+        ["Price markup", markup(now.priceMulPct), markup(next.priceMulPct)],
+        ["Stock item level", plusLevel(now.maxItemLevelOffset), plusLevel(next.maxItemLevelOffset)],
+        ["Buy requests", requests(now), requests(next)],
+        ["Reroll price", reroll(now), reroll(next)],
+      ];
+    }
+    const nightly = (b) => (b.stockCount > 0 ? `${b.stockCount} a day` : "none");
+    const early = (b) =>
+      b.unlockNightsEarly > 0 ? `${plural(b.unlockNightsEarly, "night")} early` : "on the night";
+    return [
+      ["Buy prices", pctOff(now.priceMulPct), pctOff(next.priceMulPct)],
+      ["Masterwork stock", nightly(now), nightly(next)],
+      ["Masterwork item level", plusLevel(now.stockItemLevelOffset), plusLevel(next.stockItemLevelOffset)],
+      ["Catalogue opens", early(now), early(next)],
+      ["Rarest masterwork", rarest(now.stockRarityWeights), rarest(next.stockRarityWeights)],
+    ];
+  }
+
+  /* Flat stat labels, spelled as gearText.ts spells them. */
+  const STAT_LABELS = {
+    meleeDamage: ["Melee damage", false], rangedDamage: ["Ranged damage", false],
+    damagePct: ["Weapon damage", true], attackSpeedPct: ["Attack speed", true],
+    critChancePct: ["Crit chance", true], critDamagePct: ["Crit damage", true],
+    maxHp: ["Max HP", false], armour: ["Armour", false], moveSpeedPct: ["Move speed", true],
+    meleeRangePct: ["Melee range", true], flatDamageReduction: ["Damage reduction", false],
+    knockbackPct: ["Knockback", true], projectileSpeedPct: ["Projectile speed", true],
+    spellPowerPct: ["Spell power", true],
+  };
+
+  /** The implicit every item of a base's subtype rolls (items.json \u2192 subtype.implicit). */
+  function implicitOf(it) {
+    const base = it.base ? config.items?.bases?.[it.base] : null;
+    const def = base?.subtype ? config.items?.subtypes?.[base.subtype]?.implicit : null;
+    if (!def) return null;
+    const [label, pct] = STAT_LABELS[def.stat] ?? [def.stat, false];
+    const span = def.min === def.max ? `${def.min}` : `${def.min}\u2013${def.max}`;
+    return { text: `+${span}${pct ? "%" : ""} ${label}` };
+  }
+
+  /* ---------------- card ---------------- */
+  const shortSlot = (it) => {
+    const last = it.tier.split(" ").pop();
+    return last.charAt(0).toUpperCase() + last.slice(1);
+  };
+
+  function flagsHTML(flags) {
+    if (!flags || !flags.length) return "";
+    return `<div class="cflags">${flags
+      .map((f) => `<span class="flag ${FLAG_CLASS[f.k] || "gold"}">${f.t}</span>`)
+      .join("")}</div>`;
+  }
+
+  function deltaHTML(deltas) {
+    return deltas
+      .map(([dir, text]) => `<span class="d ${dir}">${dir === "up" ? "▲" : dir === "down" ? "▼" : ""}${text}</span>`)
+      .join("");
+  }
+
+  function cardHTML(it, shop, selected) {
+    const R = RARITY[it.rarity];
+    const locked = it.locked != null;
+    const sold = !!it.sold;
+    const afford = shop.gold >= it.price;
+    const priceTxt = sold ? "Sold out" : `${it.price}g`;
+    const priceCls = sold || locked ? "muted" : afford ? "" : "short";
+
+    let strip;
+    if (sold) {
+      strip = `<div class="ccmp"><span class="ccmp-vs">Back after night 13</span><span class="ccmp-d"></span></div>`;
+    } else if (locked) {
+      strip = `<div class="ccmp"><span class="ccmp-vs">${icon("lock", 11)} Sealed until night ${it.locked}</span>
+        <span class="ccmp-d"><span class="d flat">${it.locked - 12} night${it.locked - 12 === 1 ? "" : "s"} away</span></span></div>`;
+    } else if (it.consumable) {
+      strip = `<div class="ccmp"><span class="ccmp-vs">In your bag <i>${it.owned}</i></span>
+        <span class="ccmp-d"><span class="d flat">×${it.qty} here</span></span></div>`;
+    } else {
+      strip = `<div class="ccmp"><span class="ccmp-vs">vs <i>${it.vs}</i></span>
+        <span class="ccmp-d">${deltaHTML(it.deltas)}</span></div>`;
+    }
+
+    const twoLine = it.name.length > 22;
+    const nameCls = twoLine ? " n2" : it.name.length > 18 ? " xlong" : it.name.length > 15 ? " long" : "";
+    // Keep a rolled suffix together so the break falls before it, not mid-phrase.
+    const shownName = twoLine ? it.name.replace(/ of /g, " of\u00a0") : it.name;
+    // Each stat is one unbreakable fact group; the row packs them and wraps at that boundary.
+    const statsHTML = (it.stats || [])
+      .filter(Boolean)
+      .map((s) => `<span>${s}</span>`)
+      .join("");
+
+    return `
+      <button class="card gilt ${selected ? "sel" : ""} ${locked ? "islocked" : ""} ${sold ? "issold" : ""}${twoLine ? " n2" : ""}"
+        data-item="${it.id}" data-shop="${shop.key}" style="--rar:${R.color};--rarl:${R.light}">
+        <span class="tile">
+          ${icon(it.icon, 27)}
+          ${it.unique ? `<span class="mark">${icon("star", 11)}</span>` : ""}
+          <span class="lv">${it.badge || it.ilvl || "×"}</span>
+        </span>
+        <span class="cname${nameCls}">${shownName}</span>
+        <span class="cprice ${priceCls}">
+          ${sold ? "" : icon("coinsgame", 11)}
+          ${priceTxt}
+        </span>
+        <span class="cmeta"><b>${R.label}</b> · ${shortSlot(it)}</span>
+        ${statsHTML ? `<span class="cstats">${statsHTML}</span>` : ""}
+        ${flagsHTML(it.flags)}
+        ${strip}
+      </button>`;
+  }
+
+  /* ---------------- detail ---------------- */
+  function detailHTML(it) {
+    const R = RARITY[it.rarity];
+    const watermark = `<div class="wm">${icon(it.icon, 150)}</div>`;
+    const implicit = implicitOf(it);
+    /* The implicit and the base rolls belong to the title block; only the rolled
+       affixes are listed underneath it. */
+    const baseFacts = [
+      ...(implicit ? [{ icon: "sparkles", text: implicit.text, tag: "Implicit" }] : []),
+      ...it.lines.filter((l) => l.tag === "Base"),
+    ];
+    const baseStrip = baseFacts.length
+      ? `<div class="dbase">${baseFacts.map((f) => `<span class="bf">${f.text}</span>`).join("")}</div>`
+      : "";
+    const affixes = it.lines.filter((l) => l.tag !== "Base");
+    const lines = affixes
+      .map((l) => `<div class="dline">${icon(l.icon, 12)}<span>${l.text}</span><span class="tag">${l.tag || ""}</span></div>`)
+      .join("");
+    const set = it.set ? `<div class="dset">${icon("sparkles", 12)}<span>${it.set}</span></div>` : "";
+    const rows = it.rows
+      .map(
+        ([label, from, to, delta, dir]) => `
+        <div class="dr">
+          <span class="lab">${label}</span>
+          <span class="dots"></span>
+          <span class="to">${from} → ${to}</span>
+          <span class="delta ${dir}">${delta}</span>
+        </div>`,
+      )
+      .join("");
+
+    return `
+      ${watermark}
+      <div class="dhead">
+        <div class="dtile" style="--rar:${R.color};--rarl:${R.light}">${icon(it.icon, 24)}<span class="lv">${it.badge || it.ilvl || "×"}</span></div>
+        <div class="dname">${it.name}</div>
+        <div class="dsub">${it.sub}</div>
+        <div class="dbtns"><span class="rnd">–</span><span class="rnd seal">i</span></div>
+        ${baseStrip}
+      </div>
+      ${lines ? `<div class="dlines">${lines}</div>` : ""}
+      ${set}
+      <div class="dcmp">
+        <div class="dcmp-head">
+          <span>${it.consumable ? "If bought" : "If equipped"}</span>
+          <span>${it.consumable ? "" : `against <i>${it.vsFull || ""}</i>`}</span>
+        </div>
+        ${rows}
+      </div>`;
+  }
+
+  /* ---------------- level belt & upgrade sheet ---------------- */
+  function levelBelt(shop) {
+    const cost = upgradeCost(shop.key, shop.levelN);
+    const atMax = cost == null;
+    const reroll = shop.key === "trader" ? shopAt("trader", shop.levelN)?.rerollCost : 0;
+    const label = atMax
+      ? `${icon("check", 10)} Max level <span class="chev">\u203a</span>`
+      : `${icon("arrow", 10, "up")} Upgrade \u00b7 ${cost}g <span class="chev">\u203a</span>`;
+    return `
+        <div class="levelbar">
+          <span class="lv">${icon("laurel", 10)} LV ${shop.levelN} / ${shopMax(shop.key)}</span>
+          <span class="upbtns">
+            <button class="upbtn ${atMax ? "maxed" : ""}" data-upgrade="${shop.key}"
+              title="${atMax ? "Every level is bought" : "What the next level buys"}">${label}</button>
+            ${reroll > 0 ? `<span class="upbtn">${icon("refresh", 10)} Reroll \u00b7 ${reroll}g</span>` : ""}
+          </span>
+        </div>`;
+  }
+
+  function upgradeSheet(shop) {
+    const level = shop.levelN;
+    const max = shopMax(shop.key);
+    const atMax = level >= max;
+    const cost = upgradeCost(shop.key, level);
+    const rows = levelRows(shop.key, level);
+    const changed = rows.filter(([, now, next]) => now !== next);
+    const shown = atMax ? rows : changed;
+    const body = shown.length
+      ? shown
+          .map(
+            ([label, now, next]) => `
+          <div class="mrow">
+            <span class="mlabel">${label}</span>
+            ${
+              atMax
+                ? `<span class="mval">${icon("check", 9)} ${now}</span>`
+                : `<span class="mnow">${now}</span><span class="mnext">${icon("arrow", 9, "up")} ${next}</span>`
+            }
+          </div>`,
+          )
+          .join("")
+      : `<div class="mrow"><span class="mlabel">${config.error ? "Shop config not loaded" : "This level changes nothing"}</span></div>`;
+    const short = cost != null && shop.gold < cost;
+    const confirm = atMax
+      ? `<span class="mbtn gold done">${icon("check", 14)} Max level</span>`
+      : short
+        ? `<span class="mbtn gold off">${icon("coinsgame", 14)} <span class="amt">${cost}g</span></span>`
+        : `<button class="mbtn gold" data-confirm="${shop.key}">${icon(shop.crest, 14)} Upgrade \u00b7 <span class="amt">${cost}g</span></button>`;
+    return `
+      <div class="modal" data-modal="${shop.key}">
+        <div class="mscrim" data-close></div>
+        <div class="msheet ${atMax ? "maxed" : ""}" role="dialog" aria-modal="true" aria-label="${shop.title} upgrade">
+          <div class="mhead">
+            <span class="mseal">${icon(shop.crest, 22)}</span>
+            <div>
+              <div class="mkick">${shop.title} \u00b7 shop level ${level} of ${max}</div>
+              <div class="mtitle">${atMax ? "Fully upgraded" : "What the next level buys"}</div>
+            </div>
+            <button class="mclose" data-close aria-label="Close">${icon("close", 12)}</button>
+          </div>
+          <div class="mcols">
+            <span class="mlabel">${atMax ? "Every benefit, in force" : "Benefit"}</span>
+            ${
+              atMax
+                ? `<span class="mval">At LV ${level}</span>`
+                : `<span class="mnow">Today \u00b7 LV ${level}</span><span class="mnext">At LV ${level + 1}</span>`
+            }
+          </div>
+          ${body}
+          <div class="mbtns">
+            ${confirm}
+            <button class="mbtn ghost" data-close>${atMax ? "Close" : "Not now"}</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /* ---------------- screen ---------------- */
+  function screenHTML(shop) {
+    const tabs = shop.tabs
+      .map((t) => `<button class="tab ${t.on ? "on" : ""}">${icon(t.icon, 13)}<span>${t.label}</span><span class="count">${t.count}</span></button>`)
+      .join("");
+    const chips = shop.chips
+      .map((c, i) => `<button class="chip ${i === 0 ? "on" : ""}">${c}</button>`)
+      .join("");
+    const pager = shop.section.pager
+      ? `<span class="pager"><span class="chev">‹</span> ${shop.section.pager} <span class="chev">›</span></span>`
+      : "";
+    const stall = shopAt(shop.key, shop.levelN)?.itemCount ?? shop.items.length;
+    const sectionRight =
+      shop.key === "trader"
+        ? stall > shop.items.length
+          ? `<b>${shop.items.length} of ${stall} shown</b> · new each night`
+          : `<b>${plural(stall, "item")}</b> · new each night`
+        : shop.section.right;
+
+    return `
+      <div class="phead gilt">
+        <div class="prow">
+          <span class="crest">${icon(shop.crest, 24)}</span>
+          <div>
+            <div class="ptitle">${shop.title}</div>
+            <div class="psub">${shop.sub}</div>
+          </div>
+          <span class="purse">${icon("coinsgame", 14)} ${shop.gold}g</span>
+          <span class="close">${icon("close", 15)}</span>
+        </div>
+        ${levelBelt(shop)}
+      </div>
+      <div class="tabs">${tabs}</div>
+      <div class="chips">${chips}</div>
+      <div class="sect">
+        <span class="sect-l">${shop.section.left}</span>
+        <span class="sect-r"><span>${sectionRight}</span>${pager}</span>
+      </div>
+      <div class="grid" data-grid="${shop.key}"></div>
+      <div class="detail" data-detail="${shop.key}"></div>
+      <div class="actions" data-actions="${shop.key}"></div>
+      ${upgradeSheet(shop)}`;
+  }
+
+  function actionsHTML(it, shop) {
+    /* No helper sentence: the card already carries the price, the state and the
+       deltas, so the action row keeps only the two buttons. */
+    const afford = shop.gold >= it.price;
+    const disabled = !afford;
+    const buyLabel = it.sold
+      ? "Sold out"
+      : it.locked != null
+        ? `Sealed · night ${it.locked}`
+        : `Buy · <span class="amt">${it.price}g</span>`;
+    const equipOff = disabled || it.locked != null || it.sold || it.consumable;
+    return {
+      html: `
+        <button class="btn buy ${disabled || it.sold || it.locked != null ? "off" : ""}">
+          ${icon("coinsgame", 15)} ${buyLabel}
+        </button>
+        <button class="btn equip ${equipOff ? "off" : ""}">${icon("check", 13)} Buy &amp; Equip</button>`,
+    };
+  }
+
+  /* ---------------- wiring ---------------- */
+  const selected = { blacksmith: "steel_helm", trader: "fiery_long_bow" };
+  const SPRITE_SEL = '[data-grid] .card';
+  const SCREEN_ID = { blacksmith: "smithScreen", trader: "traderScreen" };
+  const closeSheets = () => document.querySelectorAll(".modal.open").forEach((m) => m.classList.remove("open"));
+
+  function renderShop(key) {
+    const shop = shops[key];
+    const grid = document.querySelector(`[data-grid="${key}"]`);
+    const detail = document.querySelector(`[data-detail="${key}"]`);
+    const actions = document.querySelector(`[data-actions="${key}"]`);
+
+    grid.innerHTML = shop.items.map((it) => cardHTML(it, shop, it.id === selected[key])).join("");
+    grid.querySelectorAll(SPRITE_SEL).forEach((el) => {
+      el.addEventListener("click", () => {
+        selected[key] = el.dataset.item;
+        renderShop(key);
+      });
+    });
+
+    const it = shop.items.find((i) => i.id === selected[key]) || shop.items[0];
+    detail.innerHTML = detailHTML(it);
+    actions.innerHTML = actionsHTML(it, shop).html;
+  }
+
+  function renderBefore() {
+    const it = shops.blacksmith.items[0];
+    const R = RARITY[it.rarity];
+    const stat = (it.stats[0] + " · " + (it.stats[1] || ""))
+      .replace(/<[^>]+>/g, "")
+      .replace(/ · $/, "");
+    document.getElementById("beforeCards").innerHTML = `
+      <div class="oldcard">
+        <span class="tile">${icon(it.icon, 26)}<span class="lv">${it.ilvl}</span></span>
+        <span class="cname">${it.name}</span>
+        <span class="cprice">${icon("coinsgame", 12)} ${it.price}g</span>
+        <span class="cmeta">Helm · 1 left</span>
+        <span class="cstat">${stat.length > 34 ? stat.slice(0, 34) + "…" : stat}</span>
+      </div>`;
+    document.getElementById("afterCards").innerHTML = cardHTML(it, shops.blacksmith, true);
+  }
+
+  function renderStates() {
+    const smith = shops.blacksmith;
+    const trader = shops.trader;
+    const pick = (shop, id) => shop.items.find((i) => i.id === id);
+    const soldSword = { ...pick(trader, "iron_sword"), sold: true };
+    // A real rolled name: prefix + base + suffix, the widest the shop shows.
+    const affixed = {
+      id: "affixed_greaves", name: "Sturdy Plated Greaves of the Last Gate", rarity: "rare", icon: "legs",
+      base: "plated_greaves", tier: "Plate legs", ilvl: 11, price: 306,
+      stats: ["<span class='good'>+18</span> Armour", "<span class='good'>+21</span> Max HP"],
+      flags: [{ t: "Masterwork", k: "gold" }, { t: "Sturdy", k: "violet" }],
+      vs: "Chain Leggings", deltas: [["up", "14 armour"], ["up", "9 hp"]],
+      sub: "Rare · Plate legs · Masterwork",
+      lines: [
+        { icon: "shield", text: "<span class='good'>+18</span> Armour", tag: "Sturdy" },
+        { icon: "heart", text: "<span class='good'>+21</span> Max HP", tag: "Vital" },
+        { icon: "target", text: "+14% damage near walls", tag: "of the Last Gate" },
+      ],
+      rows: [
+        ["Armour", "28", "46", "▲18", "up"],
+        ["Max HP", "129", "150", "▲21", "up"],
+      ],
+      vsFull: "Chain Leggings (Rare)",
+    };
+
+    const entries = [
+      { it: pick(smith, "steel_helm"), shop: smith, cap: "Upgrade · affordable",
+        why: "The delta band states the upgrade and the price is the only gold figure, so a slip reads in one pass." },
+      { it: pick(trader, "emberbrand"), shop: trader, cap: "Upgrade · cannot afford",
+        why: "The price turns crimson and the deltas still show what the gold would buy." },
+      { it: pick(trader, "warden_helm"), shop: trader, cap: "Unique",
+        why: "A star pinned to the tile and an orange Unique tag; a tinted name alone does not say it is authored gear." },
+      { it: soldSword, shop: trader, cap: "Sold out",
+        why: "Same slip, faded, with the restock night in the band and no buy state." },
+      { it: pick(smith, "great_axe"), shop: smith, cap: "Sealed (blacksmith)",
+        why: "Catalogue rows wait in the grid with their unlock night instead of a second section." },
+      { it: affixed, shop: smith, cap: "Long name · prefix + suffix",
+        why: "A rolled name (prefix · base · suffix) wraps to a second line instead of clipping; the rows below tighten a few pixels and the slip keeps its shape." },
+    ];
+
+    document.getElementById("states").innerHTML = entries
+      .map(
+        (e) => `
+        <div class="state">
+          <div class="zoom z12" style="width:295px;height:142px">${cardHTML(e.it, e.shop, e.cap === "Upgrade · affordable")}</div>
+          <div class="cap">${e.cap}</div>
+          <div class="why">${e.why}</div>
+        </div>`,
+      )
+      .join("");
+
+    document.getElementById("anatomyCard").innerHTML = cardHTML(pick(smith, "steel_helm"), smith, true);
+
+    /* [number, text, note centre, row centre] — the card is zoomed 1.35, so the
+       row centres are its own rows scaled: name 22, meta 45, stat line 1 67,
+       stat line 2 86, tags 105, compare band 134. */
+    const calls = [
+      ["1", "Name in pixel type · price in the corner", 15, 22],
+      ["2", "Rarity · slot · square tile and level tag", 43, 45],
+      ["3", "Stat row: facts pack, green ink for rolls", 71, 67],
+      ["4", "Only what cannot fit steps down, then wraps", 99, 86],
+      ["5", "Flat tags: masterwork · unique · set", 127, 105],
+      ["6", "Delta band, or the card’s own state", 155, 134],
+    ];
+    /* Elbows drop into one gutter lane at x=8, 28px right of the card edge, so
+       no two leaders cross. ViewBox is widened left to hold the lane plus the
+       stub that reaches the card. */
+    const leads = calls
+      .map(
+        ([, , noteY, rowY]) =>
+          `<path d="M30 ${noteY} H8 V${rowY} H-20"/><circle cx="-20" cy="${rowY}" r="1.6"/>`,
+      )
+      .join("");
+    document.getElementById("calls").innerHTML =
+      `<svg class="leads" viewBox="-28 0 400 178" aria-hidden="true">${leads}</svg>` +
+      calls
+        .map(
+          ([n, t, y]) => `
+        <div class="call" style="top:${y - 9}px">
+          <span class="num">${n}</span>
+          <span class="bar"></span>
+          <span class="txt">${t}</span>
+        </div>`,
+        )
+        .join("");
+  }
+
+  function renderScreen(key, reopenSheet = false) {
+    const host = document.getElementById(SCREEN_ID[key]);
+    host.innerHTML = screenHTML(shops[key]);
+    wireUpgrades(host);
+    renderShop(key);
+    if (reopenSheet) host.querySelector(`[data-modal="${key}"]`)?.classList.add("open");
+  }
+
+  /* The belt's button opens the sheet; its Upgrade buys the level in this mockup. */
+  function wireUpgrades(root) {
+    root.querySelectorAll("[data-modal]").forEach((modal) => {
+      const key = modal.dataset.modal;
+      root.querySelector(`[data-upgrade="${key}"]`)?.addEventListener("click", () => {
+        closeSheets();
+        modal.classList.add("open");
+      });
+      modal.querySelectorAll("[data-close]").forEach((el) => {
+        el.addEventListener("click", () => modal.classList.remove("open"));
+      });
+      modal.querySelector("[data-confirm]")?.addEventListener("click", () => {
+        const shop = shops[key];
+        const cost = upgradeCost(key, shop.levelN);
+        if (cost == null || shop.gold < cost) return;
+        shop.gold -= cost;
+        shop.levelN = Math.min(shopMax(key), shop.levelN + 1);
+        renderScreen(key, true); /* the sheet reopens on the level just bought */
+      });
+    });
+  }
+
+  renderBefore();
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeSheets();
+  });
+  loadConfig()
+    .catch((err) => {
+      config.error = err.message;
+      const note = document.createElement("div");
+      note.className = "datanote";
+      note.innerHTML = `${icon("scroll", 13)} <b>Shop config not loaded</b> \u2014 ${err.message}. Serve the repo root
+        (<code>python3 mockups/serve.py</code>) so <code>public/data/*.json</code> resolves.`;
+      document.querySelector(".sheet").prepend(note);
+    })
+    .then(() => {
+      renderScreen("blacksmith");
+      renderScreen("trader");
+      renderStates();
+    });
+</script>
+</body>
+</html>
