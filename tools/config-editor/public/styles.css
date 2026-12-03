@@ -658,9 +658,17 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 
 /* ---------------------------------------------------------------- mobile */
 .app.mobile { grid-template-columns: 1fr; }
+/* Phone chrome makes 100vh taller than the screen, and the rail's Connect button
+   sits at its bottom: track the visible viewport and drop the desktop min-height. */
+.app.mobile { min-height: 0; height: calc(100vh - 44px); }
+@supports (height: 100dvh) {
+  .app.mobile { height: calc(100dvh - 44px); }
+}
 .app.mobile .rail {
   position: absolute; top: 0; bottom: 0; left: 0; width: 86%;
   transform: translateX(-102%); transition: transform .2s ease; box-shadow: 20px 0 50px #0008;
+  /* Above the scrim (35), which blurs and swallows taps on the open drawer. */
+  z-index: 45;
 }
 .app.mobile .rail.open { transform: none; }
 .app.mobile .rail-close, .app.mobile .menu-btn, .app.mobile .mobile-only-inline { display: grid; }
