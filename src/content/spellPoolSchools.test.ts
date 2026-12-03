@@ -23,8 +23,8 @@ function spell(
     cooldownMs: 1000,
     channelMs: 0,
     iconFile: `${id}.png`,
-    damageType,
-    healAmount,
+    ...(damageType === undefined ? {} : { damageType }),
+    ...(healAmount === undefined ? {} : { healAmount }),
   };
 }
 
