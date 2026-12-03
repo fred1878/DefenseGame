@@ -1576,7 +1576,10 @@
     }
     paintSave();
     new ResizeObserver(applyViewport).observe($("#app"));
-    applyViewport();
+    window.addEventListener("resize", applyViewport);
+    requestAnimationFrame(applyViewport);
+    // Late layout (fonts, mobile browser chrome) can settle after first paint.
+    setTimeout(applyViewport, 300);
   }
 
   boot();
