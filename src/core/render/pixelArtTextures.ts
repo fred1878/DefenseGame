@@ -1,4 +1,5 @@
 import { UI_PART_ASSETS } from "../../content/uiParts";
+import { PARCHMENT_ASSETS } from "../../content/parchment";
 import Phaser from "phaser";
 import {
   COMBAT_FX_ASSETS,
@@ -79,6 +80,7 @@ export function allPixelArtTextureKeys(): readonly string[] {
     ...WALL_BAND_ASSETS.map((a) => a.key),
     ...UI_ASSETS.map((a) => a.key),
     ...UI_PART_ASSETS.map((a) => a.key),
+    ...PARCHMENT_ASSETS.map((a) => a.key),
     TOWN_ISO_ATLAS.ground,
     ...TOWN_ISO_LINEAR_TEXTURE_KEYS,
     ...HOLY_FX_ASSETS.map((a) => a.key),

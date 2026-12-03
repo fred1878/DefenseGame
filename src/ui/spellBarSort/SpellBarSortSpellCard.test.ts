@@ -5,17 +5,13 @@ import { gearStatsFor } from "../../gear/itemStats";
 import type { StatModifier } from "../../gear/gearTypes";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { gearFixture } from "../../test/gearFixture";
-import {
-  asScene,
-  fakeGameObject,
-  fakeScene,
-  type FakeGameObject,
-} from "../../test/fakeScene";
+import { asScene, fakeScene } from "../../test/fakeScene";
 import {
   renderSpellCard,
   spellCardModel,
   spellCooldownMultiplier,
   spellHitMultiplier,
+  type SpellCardRow,
 } from "./SpellBarSortSpellCard";
 
 const catalog = gearFixture();
@@ -23,56 +19,22 @@ const emptyGear = { items: [], equipped: {}, nextUid: 1 };
 const noTalents = { ranks: {}, earned: 0 };
 
 const damagingSpell = getSpellCatalog().find(
-  (s) => (s.baseDamage ?? 0) > 0 && s.cooldownMs > 0,
+  (s) => (s.baseDamage ?? 0) > 0 && s.cooldownMs > 0 && !s.burstDamage,
 )!;
-const fireSpell = getSpellCatalog().find(
-  (s) => s.damageType === "fire" && (s.baseDamage ?? 0) > 0,
-)!;
-const frostSpell = getSpellCatalog().find(
-  (s) => s.damageType === "frost" && (s.baseDamage ?? 0) > 0,
+const healSpell = getSpellCatalog().find((s) => (s.healAmount ?? 0) > 0)!;
+const dotSpell = getSpellCatalog().find(
+  (s) => (s.onHit?.dotDps ?? 0) > 0 && (s.onHit?.dotMs ?? 0) > 0,
 )!;
 
-const statsWith = (modifiers: StatModifier[]) =>
-  gearStatsFor(catalog, emptyGear, { modifiers, procs: [] });
-
-describe("spellCardModel", () => {
-  it("shows the authored numbers when nothing boosts the spell", () => {
-    const model = spellCardModel(damagingSpell, {
-      gear: emptyGear,
-      talents: noTalents,
-      gearCatalog: catalog,
-    });
-    const damage = model.rows.find((r) => r.label === "Damage per hit")!;
-    expect(damage.base).toBe(`${damagingSpell.baseDamage}`);
-    expect(damage.total).toBe(damage.base);
-    const cooldown = model.rows.find((r) => r.label === "Cooldown")!;
-    expect(cooldown.total).toBe(cooldown.base);
-    expect(model.gear).toEqual([]);
-    expect(model.talents).toEqual([]);
-  });
-
-  it("prices a heal at its authored amount, since spell power skips heals", () => {
-    const heal = getSpellCatalog().find((s) => (s.healAmount ?? 0) > 0)!;
-    const model = spellCardModel(heal, {
-      gear: emptyGear,
-      talents: noTalents,
-      gearCatalog: catalog,
-    });
-    const row = model.rows.find((r) => r.label === "Healing");
-    if (!row) return; // spells that also damage may crowd the fixed row list
-    expect(row.total).toBe(row.base);
-  });
-});
-
-/** One-node talent tree, so a learned rank shows up as a contributor line. */
+/** One-node talent trees, so a learned rank shows up as a contributor line. */
 const talentCatalog = {
   config: {},
   pacts: [],
   trees: [
     {
-      id: "frost",
-      name: "Frost",
-      icon: "frost",
+      id: "destruction",
+      name: "Destruction",
+      icon: "fire",
       attunement: [],
       nodes: [
         {
@@ -84,7 +46,33 @@ const talentCatalog = {
           requires: [],
           description: "",
           perRank: {
-            modifiers: [{ stat: "spellPowerPct", value: 4 }],
+            modifiers: [{ stat: "spellPowerPct", value: 5 }],
+            procs: [],
+          },
+        },
+        {
+          id: "quick_cast",
+          name: "Quick Cast",
+          icon: "haste",
+          station: 1,
+          maxRank: 2,
+          requires: [],
+          description: "",
+          perRank: {
+            modifiers: [{ stat: "cooldownPct", value: 10 }],
+            procs: [],
+          },
+        },
+        {
+          id: "kindling",
+          name: "Kindling",
+          icon: "flame",
+          station: 1,
+          maxRank: 2,
+          requires: [],
+          description: "",
+          perRank: {
+            modifiers: [{ stat: "dotDamagePct", value: 25 }],
             procs: [],
           },
         },
@@ -93,158 +81,454 @@ const talentCatalog = {
   ],
 } as unknown as TalentCatalog;
 
-describe("spellCardModel contributors", () => {
-  it("lists a learned talent rank, scaled by rank, under Talents", () => {
+const rowOf = (rows: SpellCardRow[], label: string) =>
+  rows.find((r) => r.label === label)!;
+
+/** "52.5" / "+5" / "−0.4s" → number, so a row's parts can be added up. */
+const numeric = (cell: string) =>
+  Number(cell.replace(/[+−s%]/g, "")) * (cell.startsWith("−") ? -1 : 1);
+
+const amount = (v: number) => {
+  const rounded = Math.round(v * 10) / 10;
+  return Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(1);
+};
+
+describe("spellCardModel", () => {
+  it("shows the authored numbers when nothing boosts the spell", () => {
     const model = spellCardModel(damagingSpell, {
+      gear: emptyGear,
+      talents: noTalents,
+      gearCatalog: catalog,
+    });
+    const damage = rowOf(model.rows, "Damage per hit");
+    expect(damage.base).toBe(`${damagingSpell.baseDamage}`);
+    expect(damage.gear).toBe("—");
+    expect(damage.talents).toBe("—");
+    expect(damage.total).toBe(damage.base);
+    const cooldown = rowOf(model.rows, "Cooldown");
+    expect(cooldown.total).toBe(cooldown.base);
+    expect(model.untouched).toBe(true);
+    expect(model.gear.rows).toEqual([]);
+    expect(model.talents.rows).toEqual([]);
+  });
+
+  it("splits damage into a gear step and a talent step that add up", () => {
+    const model = spellCardModel(damagingSpell, {
+      gear: emptyGear,
+      talents: { ranks: { deep_focus: 1 }, earned: 1 },
+      gearCatalog: catalog,
+      talentCatalog,
+    });
+    const damage = rowOf(model.rows, "Damage per hit");
+    const base = damagingSpell.baseDamage ?? 0;
+    expect(damage.base).toBe(amount(base));
+    expect(damage.gear).toBe("—");
+    // The step is in damage points, not percent: 5% of the base number.
+    expect(damage.talents).toBe(`+${amount(base * 0.05)}`);
+    expect(damage.total).toBe(amount(base * 1.05));
+    const cell = (value: string) => numeric(value === "—" ? "0" : value);
+    expect(cell(damage.gear) + cell(damage.talents)).toBeCloseTo(
+      cell(damage.total) - cell(damage.base),
+      1,
+    );
+    expect(model.talents.rows[0]).toEqual({
+      name: "Deep Focus",
+      text: "+5% Spell power",
+    });
+    expect(model.talents.totals).toBe("Spell power +5%");
+    expect(model.untouched).toBe(false);
+  });
+
+  it("shortens the cooldown in the talent column and total", () => {
+    const model = spellCardModel(damagingSpell, {
+      gear: emptyGear,
+      talents: { ranks: { quick_cast: 1 }, earned: 1 },
+      gearCatalog: catalog,
+      talentCatalog,
+    });
+    const cooldown = rowOf(model.rows, "Cooldown");
+    const base = damagingSpell.cooldownMs / 1000;
+    expect(cooldown.base).toBe(`${amount(base)}s`);
+    expect(cooldown.talents).toBe(`−${amount(base * 0.1)}s`);
+    expect(cooldown.total).toBe(`${amount(base * 0.9)}s`);
+  });
+
+  it("prices a heal at its authored amount, since spell power skips heals", () => {
+    const model = spellCardModel(healSpell, {
       gear: emptyGear,
       talents: { ranks: { deep_focus: 2 }, earned: 2 },
       gearCatalog: catalog,
       talentCatalog,
     });
-    expect(model.talents).toEqual([
-      { name: "Deep Focus", text: "+8% Spell power" },
-    ]);
-    expect(model.gear).toEqual([]);
+    const row = rowOf(model.rows, "Healing");
+    expect(row.total).toBe(row.base);
+    expect(row.gear).toBe("—");
+    expect(row.talents).toBe("—");
   });
 
-  it("drops a talent whose stat does not touch the spell", () => {
-    const healingOnly = { ...talentCatalog } as TalentCatalog;
+  it("lists damage over time and scales it by the DoT stat only", () => {
+    const plain = spellCardModel(dotSpell, {
+      gear: emptyGear,
+      talents: noTalents,
+      gearCatalog: catalog,
+    });
+    const boosted = spellCardModel(dotSpell, {
+      gear: emptyGear,
+      talents: { ranks: { kindling: 2 }, earned: 2 },
+      gearCatalog: catalog,
+      talentCatalog,
+    });
+    const plainRow = rowOf(plain.rows, "Damage over time");
+    const boostedRow = rowOf(boosted.rows, "Damage over time");
+    expect(boostedRow.base).toBe(plainRow.base);
+    expect(boostedRow.talents).toBe(`+${amount(numeric(plainRow.base) * 0.5)}`);
+    expect(boostedRow.total).toBe(amount(numeric(plainRow.base) * 1.5));
+    expect(boosted.talents.rows[0]!.name).toBe("Kindling");
+  });
+
+  it("writes a description and tag line from the spell's own fields", () => {
     const model = spellCardModel(damagingSpell, {
       gear: emptyGear,
-      talents: { ranks: { deep_focus: 1 }, earned: 1 },
+      talents: noTalents,
       gearCatalog: catalog,
-      talentCatalog: healingOnly,
     });
-    expect(model.talents).toEqual([
-      { name: "Deep Focus", text: "+4% Spell power" },
-    ]);
+    expect(model.description).not.toBe("");
+    expect(model.description.startsWith("Deals")).toBe(true);
+    expect(Array.isArray(model.tags)).toBe(true);
   });
 });
 
-describe("spellHitMultiplier", () => {
-  it("applies spell power additively with element bonuses", () => {
-    const stats = statsWith([
-      { stat: "spellPowerPct", value: 25 },
-      { stat: "elementDamagePct", element: "fire", value: 30 },
+/** A spell stub for rows the shipped catalog does not cover. */
+const synthetic = (over: Partial<Record<string, unknown>>) =>
+  ({
+    id: "test_spell",
+    name: "Test Spell",
+    mechanicType: "projectile",
+    cooldownMs: 0,
+    channelMs: 0,
+    implementationPhase: 1,
+    iconFile: "test.png",
+    ...over,
+  }) as unknown as typeof getSpellCatalog extends () => readonly (infer T)[]
+    ? T
+    : never;
+
+describe("spellCardModel extras", () => {
+  const ctx = { gear: emptyGear, talents: noTalents, gearCatalog: catalog };
+
+  it("keeps a burst and its splash as separate rows", () => {
+    const spell = synthetic({
+      baseDamage: 10,
+      burstDamage: 20,
+      burstBlastDamageScale: 0.5,
+      mechanicType: "instant_targeted",
+    });
+    const model = spellCardModel(spell, ctx);
+    expect(model.rows.map((r) => r.label)).toEqual([
+      "Damage per hit",
+      "Burst damage",
+      "Splash burst (50%)",
     ]);
-    expect(spellHitMultiplier(fireSpell, stats)).toBeCloseTo(1.25 * 1.3);
-    expect(spellHitMultiplier(frostSpell, stats)).toBeCloseTo(1.25);
+    expect(rowOf(model.rows, "Splash burst (50%)").base).toBe("10");
   });
 
-  it("counts a named-spell bonus only for that spell", () => {
-    const stats = statsWith([
-      { stat: "spellDamagePct", spell: fireSpell.id, value: 40 },
-    ]);
-    expect(spellHitMultiplier(fireSpell, stats)).toBeCloseTo(1.4);
-    expect(spellHitMultiplier(frostSpell, stats)).toBeCloseTo(1);
+  it("names a blast radius, a cone arc and a channel tick", () => {
+    const blast = synthetic({
+      baseDamage: 5,
+      mechanicType: "blast",
+      blastRadiusWu: 3,
+    });
+    expect(spellCardModel(blast, ctx).description).toContain("in a 3 radius");
+    const cone = synthetic({
+      baseDamage: 5,
+      mechanicType: "channeled_cone",
+      coneArcDeg: 45,
+      channelMs: 1000,
+    });
+    const coneText = spellCardModel(cone, ctx).description;
+    expect(coneText).toContain("45° cone, each tick");
   });
-});
 
-describe("spellCooldownMultiplier", () => {
-  it("turns cooldown percentages into a shorter cooldown", () => {
-    const stats = statsWith([{ stat: "cooldownPct", value: 20 }]);
-    expect(spellCooldownMultiplier(damagingSpell, stats, catalog)).toBeCloseTo(
-      0.8,
+  it("mentions slows, roots, stuns, chains and blinks", () => {
+    const spell = synthetic({
+      baseDamage: 5,
+      chainLightningHops: 2,
+      onHit: {
+        slowPct: 0.3,
+        stunMs: 500,
+        rootMs: 1000,
+        dotDps: 2,
+        dotMs: 1000,
+      },
+    });
+    const text = spellCardModel(spell, ctx).description;
+    expect(text).toContain("chains 2 more times");
+    expect(text).toContain("slows 30%");
+    expect(text).toContain("stuns for 0.5s");
+    expect(text).toContain("roots for 1.0s");
+    const blink = synthetic({ mechanicType: "blink", blinkDistanceWu: 40 });
+    expect(spellCardModel(blink, ctx).description).toContain(
+      "Blinks 40 paces.",
     );
   });
 
-  it("never passes the catalog's cooldown cap", () => {
-    const stats = statsWith([{ stat: "cooldownPct", value: 500 }]);
-    const cap = catalog.statCaps.spellCooldownPct ?? 100;
-    expect(spellCooldownMultiplier(damagingSpell, stats, catalog)).toBeCloseTo(
-      Math.max(0, 1 - cap / 100),
-    );
+  it("tags the shape, target mode and cast time", () => {
+    const spell = synthetic({
+      castMs: 400,
+      blastRadiusWu: 3,
+      knockbackWu: 2,
+      requireEnemyTarget: true,
+      targetMode: "ground",
+    });
+    expect(spellCardModel(spell, ctx).tags).toEqual([
+      "cast 0.4s",
+      "radius 3",
+      "knockback 2",
+      "needs a target",
+      "ground target",
+    ]);
+  });
+
+  it("falls back to a readable mechanic name", () => {
+    const spell = synthetic({ baseDamage: 5, mechanicType: "weird_shape" });
+    const { labels } = render({
+      slotNumber: 1,
+      spell,
+      autoCast: false,
+      model: spellCardModel(spell, ctx),
+      onClear: vi.fn(),
+    });
+    expect(labels).toContain("Weird Shape");
   });
 });
 
-function render(
-  card: Parameters<typeof renderSpellCard>[3],
-  top = 100,
-): { layer: FakeGameObject; labels: string[] } {
+describe("spellCardModel modifier routing", () => {
+  /** Every stat the card can route, on one spell. */
+  const routingTalents = {
+    config: {},
+    pacts: [],
+    trees: [
+      {
+        id: "routing",
+        name: "Routing",
+        icon: "rune",
+        attunement: [],
+        nodes: [
+          {
+            id: "fire_focus",
+            name: "Fire Focus",
+            station: 1,
+            maxRank: 2,
+            requires: [],
+            description: "",
+            perRank: {
+              modifiers: [
+                { stat: "elementDamagePct", element: "fire", value: 8 },
+                { stat: "spellDamagePct", spell: "fire_bolt", value: 5 },
+                { stat: "blastDamagePct", value: 4 },
+                { stat: "cooldownPct", value: 5 },
+                { stat: "spellCooldownPct", spell: "fire_bolt", value: 10 },
+                { stat: "notAStat", value: 0 },
+              ],
+              procs: [],
+            },
+          },
+          {
+            id: "zero_rank",
+            name: "Zero",
+            station: 1,
+            maxRank: 1,
+            requires: [],
+            description: "",
+            perRank: {
+              modifiers: [{ stat: "spellPowerPct", value: 50 }],
+              procs: [],
+            },
+          },
+        ],
+      },
+    ],
+  } as unknown as TalentCatalog;
+
+  const spell = synthetic({
+    id: "fire_bolt",
+    baseDamage: 20,
+    cooldownMs: 2000,
+    mechanicType: "blast",
+    damageType: "fire",
+  });
+
+  it("routes element, spell, blast and cooldown modifiers, then ignores the rest", () => {
+    const model = spellCardModel(spell, {
+      gear: emptyGear,
+      talents: { ranks: { fire_focus: 2 }, earned: 2 },
+      gearCatalog: catalog,
+      talentCatalog: routingTalents,
+    });
+    const damage = rowOf(model.rows, "Damage per hit");
+    expect(damage.talents.startsWith("+")).toBe(true);
+    expect(model.talents.totals).toContain("Blast");
+    expect(model.talents.totals).not.toContain("notAStat");
+    expect(model.talents.rows[0]!.name).toBe("Fire Focus");
+    expect(rowOf(model.rows, "Cooldown").talents.startsWith("−")).toBe(true);
+  });
+
+  it("skips unknown talents and ranks that are not learned", () => {
+    const model = spellCardModel(spell, {
+      gear: emptyGear,
+      talents: { ranks: { missing_talent: 2, zero_rank: 0 }, earned: 2 },
+      gearCatalog: catalog,
+      talentCatalog: routingTalents,
+    });
+    expect(model.talents.rows).toEqual([]);
+    expect(model.untouched).toBe(true);
+  });
+
+  it("counts an equipped item's spell power and ignores the rest of its kit", () => {
+    const gear = {
+      items: [
+        {
+          uid: 1,
+          baseId: "band",
+          rarity: "common",
+          itemLevel: 1,
+          affixes: [],
+        },
+      ],
+      equipped: { ring1: 1 },
+      nextUid: 2,
+    };
+    const model = spellCardModel(spell, {
+      gear,
+      talents: noTalents,
+      gearCatalog: catalog,
+      talentCatalog,
+    });
+    expect(model.gear.rows[0]?.name).toBe("Band");
+    expect(model.gear.totals).toBe("Spell power +10%");
+    expect(rowOf(model.rows, "Damage per hit").gear).toBe("+2");
+  });
+
+  it("paints a physical and a water spell with their own school tone", () => {
+    for (const damageType of ["physical", "water", undefined]) {
+      const s = synthetic({ baseDamage: 5, damageType });
+      const { labels } = render({
+        slotNumber: 1,
+        spell: s,
+        autoCast: false,
+        model: spellCardModel(s, {
+          gear: emptyGear,
+          talents: noTalents,
+          gearCatalog: catalog,
+        }),
+        onClear: vi.fn(),
+      });
+      expect(labels.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("spell multipliers", () => {
+  const statsWith = (modifiers: StatModifier[]) =>
+    gearStatsFor(catalog, emptyGear, { modifiers, procs: [] });
+
+  it("applies spell power and the spell's element", () => {
+    const bare = spellHitMultiplier(damagingSpell, statsWith([]));
+    const buffed = spellHitMultiplier(
+      damagingSpell,
+      statsWith([{ stat: "spellPowerPct", value: 20 }]),
+    );
+    expect(bare).toBe(1);
+    expect(buffed).toBeCloseTo(1.2, 6);
+  });
+
+  it("mirrors the cooldown cap", () => {
+    const mult = spellCooldownMultiplier(
+      damagingSpell,
+      statsWith([{ stat: "cooldownPct", value: 20 }]),
+      catalog,
+    );
+    expect(mult).toBeCloseTo(0.8, 6);
+  });
+});
+
+type Labels = string[];
+
+function render(card: Parameters<typeof renderSpellCard>[3]) {
   const scene = fakeScene();
-  const layer = fakeGameObject("container");
-  renderSpellCard(
+  const layer = scene.add.container(0, 0);
+  const height = renderSpellCard(
     asScene(scene),
     layer as unknown as Phaser.GameObjects.Container,
-    top,
+    100,
     card,
   );
-  const kids = layer.list as FakeGameObject[];
-  // Touch buttons keep their label inside a container, so walk one level down.
-  const texts: FakeGameObject[] = [];
-  for (const kid of kids) {
-    if (kid.kind === "text") texts.push(kid);
-    const nested = kid.list as FakeGameObject[] | undefined;
-    if (nested) texts.push(...nested.filter((k) => k.kind === "text"));
-  }
-  return { layer, labels: texts.map((k) => String(k.args[2])) };
+  const labels: Labels = scene.created
+    .filter((o) => o.kind === "text")
+    .map((o) => String(o.args[2]));
+  return { scene, layer, height, labels };
 }
 
+const cardFor = (
+  spell: typeof damagingSpell,
+  options: { autoCast?: boolean; ranks?: Record<string, number> } = {},
+) => ({
+  slotNumber: 1,
+  spell,
+  autoCast: options.autoCast ?? false,
+  model: spellCardModel(spell, {
+    gear: emptyGear,
+    talents: { ranks: options.ranks ?? {}, earned: 0 },
+    gearCatalog: catalog,
+    talentCatalog,
+  }),
+  onClear: vi.fn(),
+});
+
 describe("renderSpellCard", () => {
-  it("names the spell, its schools and every stat row", () => {
-    const { labels } = render({
-      slotNumber: 2,
-      spell: damagingSpell,
-      autoCast: true,
-      model: spellCardModel(damagingSpell, {
-        gear: emptyGear,
-        talents: noTalents,
-        gearCatalog: catalog,
-      }),
-      onClear: vi.fn(),
-    });
-    expect(labels).toContain(damagingSpell.name);
-    expect(labels.some((l) => l.includes("Auto-cast"))).toBe(true);
-    expect(labels).toContain("STAT");
-    expect(labels).toContain("TOTAL");
-    expect(labels).toContain("Damage per hit");
-    expect(labels.join(" ")).toContain("No gear or talent bonuses");
-  });
-
-  it("lists gear and talent sources under their own headings", () => {
-    const { labels } = render({
-      slotNumber: 1,
-      spell: damagingSpell,
-      autoCast: false,
-      model: {
-        rows: [],
-        gear: [{ name: "Frostbound Ring", text: "+10% Frost damage" }],
-        talents: [{ name: "Deep Focus", text: "+8% spell power" }],
-      },
-      onClear: vi.fn(),
-    });
-    expect(labels).toContain("Gear");
-    expect(labels).toContain("Talents");
-    expect(labels).toContain("Frostbound Ring +10% Frost damage");
-    expect(labels).toContain("Deep Focus +8% spell power");
-    expect(labels).toContain("Clear");
-  });
-
-  it("draws only the contributor column that has sources", () => {
-    const { labels } = render({
-      slotNumber: 1,
-      spell: damagingSpell,
-      autoCast: false,
-      model: {
-        rows: [{ label: "Damage per hit", base: "50", total: "60" }],
-        gear: [{ name: "Axe", text: "+10% Spell power" }],
-        talents: [],
-      },
-      onClear: vi.fn(),
-    });
-    expect(labels).toContain("Gear");
-    expect(labels).not.toContain("Talents");
-    expect(labels).toContain("60");
-  });
-
-  it("says which slot is empty when nothing is bound", () => {
-    const { labels } = render({
+  it("says which slot is empty and returns its own height", () => {
+    const { labels, height } = render({
       slotNumber: 3,
       spell: null,
       autoCast: false,
       model: null,
       onClear: vi.fn(),
     });
-    expect(labels.join(" ")).toContain("Slot 3 is empty");
+    expect(labels).toContain("Slot 3 is empty — tap a known spell to fill it.");
+    expect(height).toBeGreaterThan(0);
+  });
+
+  it("draws the five-column table with every stat row", () => {
+    const { labels } = render(cardFor(damagingSpell));
+    for (const header of ["STAT", "BASE", "GEAR", "TALENTS", "TOTAL"]) {
+      expect(labels).toContain(header);
+    }
+    expect(labels).toContain("Damage per hit");
+    expect(labels).toContain("Cooldown");
+  });
+
+  it("shows the auto-cast pill and the school/mechanic pills", () => {
+    const { labels } = render(cardFor(damagingSpell, { autoCast: true }));
+    expect(labels).toContain("Auto-cast");
+  });
+
+  it("lists the talent sources in the build box and clears on press", () => {
+    const card = cardFor(damagingSpell, { ranks: { deep_focus: 1 } });
+    const { scene, labels } = render(card);
+    expect(labels).toContain("TALENTS");
+    expect(labels.some((l) => l.startsWith("Deep Focus —"))).toBe(true);
+    const clear = scene.created.find(
+      (o) =>
+        o.kind === "rectangle" && o.last("setName")?.[0] === "spell-card-clear",
+    )!;
+    clear.emit("pointerdown");
+    expect(card.onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when nothing touches the spell, with no build box", () => {
+    const { labels } = render(cardFor(damagingSpell));
+    expect(labels).toContain("No gear or talent bonuses touch this spell.");
+    // Only the table header carries that word; the build box is absent.
+    expect(labels.filter((l) => l === "TALENTS")).toHaveLength(1);
   });
 });

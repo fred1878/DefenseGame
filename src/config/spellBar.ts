@@ -26,18 +26,20 @@ const TOWN_SORT_BAR_SCALE = HUD_SPELL_BAR_2X_SCALE;
  * Bar grid top is below the wrapped hint so 2× slots do not cover instruction copy.
  */
 export const TOWN_SPELL_SORT_PANEL = {
-  titleY: 58,
+  titleY: 40,
   /** Loadout page tabs between the title and the wrapped hint. */
-  pageTabsY: 96,
+  pageTabsY: 72,
   pageTabHeightPx: 32,
-  pageTabSideMarginPx: 18,
-  pageTabGapPx: 6,
-  hintY: 118,
-  barGridTopY: 206,
+  pageTabSideMarginPx: 10,
+  pageTabGapPx: 5,
+  hintY: 100,
+  barGridTopY: 182,
   /** Selected-slot card between the bar grid and the school chips. */
-  cardTopGapY: 16,
-  poolHeaderToGridGapY: 18,
-  doneBelowPoolGapY: 18,
+  cardTopGapY: 18,
+  /** Card bottom to the school chips; the card height changes with the slot. */
+  cardToChipsGapY: 14,
+  poolHeaderToGridGapY: 14,
+  doneBelowPoolGapY: 16,
   /** Side-by-side footer: Clear all + Done. */
   footerButtonWidthPx: 140,
   footerButtonGapPx: 12,

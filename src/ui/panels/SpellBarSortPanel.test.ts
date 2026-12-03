@@ -102,6 +102,24 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
       )!;
     tapButton({ container });
   };
+  /** The card's Clear button is a labelled rectangle, not a touch button. */
+  const tapCardClear = () => {
+    const rect = [...scene.created]
+      .reverse()
+      .find(
+        (o) =>
+          o.kind === "rectangle" &&
+          o.last("setName")?.[0] === "spell-card-clear",
+      )!;
+    const r = interactiveObjectScreenRect(asGo(rect))!;
+    rect.emit(
+      "pointerdown",
+      ptr(r.x + r.width / 2, r.y + r.height / 2),
+      0,
+      0,
+      fakeEventData(),
+    );
+  };
   const done = () => {
     tapLabelButton("Done");
     return onDone.mock.calls[0]![0];
@@ -118,6 +136,7 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
     done,
     tapButton,
     tapLabelButton,
+    tapCardClear,
   };
 }
 
@@ -174,15 +193,12 @@ describe("SpellBarSortPanel", () => {
   });
 
   it("tapping a filled slot selects it; the card's Clear empties it", () => {
-    const { panel, views, slotGesture, done, tapLabelButton } = open(
-      [A, B],
-      [],
-    );
+    const { panel, views, slotGesture, done, tapCardClear } = open([A, B], []);
     slotGesture(1, SPELL_BAR.longPressMs + 50);
     expect(views.slotViews[1]!.autoBorder.visible).toBe(true);
     slotGesture(0);
     expect(panel.e2eBarSlots()[0]).toBe(A);
-    tapLabelButton("Clear");
+    tapCardClear();
     expect(panel.e2eBarSlots()[0]).toBe("");
     const result = done();
     expect(result.autoCastSpellIds).toEqual([B]);

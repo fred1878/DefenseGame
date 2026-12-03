@@ -2,6 +2,10 @@ import Phaser from "phaser";
 import { SFX_ASSETS, SFX_ASSET_ROOT } from "../../content/audioAssets";
 import { UI_PART_ASSETS, UI_PART_ROOT } from "../../content/uiParts";
 import {
+  PARCHMENT_ASSETS,
+  PARCHMENT_ASSET_ROOT,
+} from "../../content/parchment";
+import {
   COMBAT_FX_ASSETS,
   ALLY_SPRITE_ASSETS,
   ENEMY_SPRITE_ASSETS,
@@ -98,6 +102,11 @@ export function queueMinimalTownBootAssets(
   }
   for (const { key, file } of UI_PART_ASSETS) {
     loader.image(key, `${UI_PART_ROOT}/${file}`);
+  }
+  // Parchment sheets for the town spell bar: the overlay can open on the first
+  // frame, so its art cannot wait for the post-boot icon batch.
+  for (const { key, file } of PARCHMENT_ASSETS) {
+    loader.image(key, `${PARCHMENT_ASSET_ROOT}/${file}`);
   }
   // Panel line icons: the town HUD draws the `coins` frame in its purse, status
   // cost and plate cost, so the strip has to exist before those bake.

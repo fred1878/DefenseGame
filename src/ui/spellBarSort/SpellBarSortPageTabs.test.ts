@@ -7,7 +7,7 @@ import {
   fakeScene,
   type FakeGameObject,
 } from "../../test/fakeScene";
-import { PALETTE } from "../theme/uiPalette";
+import { PARCHMENT } from "./spellBarParchment";
 import {
   renderSpellBarPageTabs,
   type SpellBarPageTabRow,
@@ -56,7 +56,7 @@ describe("renderSpellBarPageTabs", () => {
   it("highlights only the active tab", () => {
     const { frames } = render();
     const active = frames.filter(
-      (frame) => frame.args[4] === PALETTE.indigo900,
+      (frame) => frame.args[4] === PARCHMENT.paperPanel,
     );
     expect(active).toHaveLength(1);
     expect(frames.indexOf(active[0]!)).toBe(0);

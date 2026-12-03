@@ -1,7 +1,8 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { GAME } from "../../config";
-import { getSpellCatalog } from "../../content/spells";
+import type { SpellBarPages } from "../../content/spellBarPages";
+import { getSpellCatalog, setSpellCatalog } from "../../content/spells";
 import {
   asScene,
   fakeGameObject,
@@ -9,8 +10,9 @@ import {
   type FakeGameObject,
   type FakeScene,
 } from "../../test/fakeScene";
-import { PALETTE } from "../theme/uiPalette";
+import { PARCHMENT } from "./spellBarParchment";
 import {
+  buildSpellBarSortPanelUi,
   renderSpellPoolSchoolChips,
   type SpellPoolChipRow,
 } from "./SpellBarSortPanelBuild";
@@ -63,7 +65,9 @@ describe("renderSpellPoolSchoolChips", () => {
 
   it("fills only the selected chip", () => {
     const { pills } = render({ filter: "frost" });
-    const filled = pills.filter((pill) => pill.args[4] === PALETTE.indigo500);
+    const filled = pills.filter(
+      (pill) => pill.args[4] === PARCHMENT.paperPanel,
+    );
     expect(filled).toHaveLength(1);
     // Frost is the fourth chip (All, Physical, Fire, Frost).
     expect(pills.indexOf(filled[0]!)).toBe(3);
@@ -94,5 +98,80 @@ describe("renderSpellPoolSchoolChips", () => {
     expect((layer.list as FakeGameObject[]).length).toBeGreaterThan(
       labels.length,
     );
+  });
+});
+
+describe("pool pagination", () => {
+  /** Forty known spells: more than one pool page at the default four rows. */
+  function longCatalog() {
+    const template = getSpellCatalog()[0]!;
+    return Array.from({ length: 40 }, (_, i) => ({
+      ...template,
+      id: `pool_spell_${i}`,
+      name: `Pool Spell ${i}`,
+    }));
+  }
+
+  function build(catalog: ReturnType<typeof getSpellCatalog>) {
+    const scene = fakeScene();
+    (scene.add as unknown as Record<string, unknown>).nineslice = vi.fn(() =>
+      fakeGameObject("nineslice"),
+    );
+    const handlers = {
+      onSlotTap: vi.fn(),
+      onSlotLongPress: vi.fn(),
+      onPoolPointerDown: vi.fn(),
+      onSchoolFilter: vi.fn(),
+      onPageTap: vi.fn(),
+      onPoolPage: vi.fn(),
+      onClearAll: vi.fn(),
+      onDone: vi.fn(),
+    };
+    const slots = catalog.slice(0, 8).map((s) => s.id);
+    const root = fakeGameObject("container");
+    const ui = buildSpellBarSortPanelUi(
+      asScene(scene),
+      root as unknown as Phaser.GameObjects.Container,
+      {
+        pages: [
+          {
+            slots: [...slots, ...Array(8 - slots.length).fill(null)],
+            autoCastSpellIds: [],
+          },
+        ],
+        activePage: 0,
+      } as unknown as SpellBarPages,
+      handlers,
+    );
+    return { scene, root, ui, handlers };
+  }
+
+  it("splits a long pool into pages with arrows for the rest", () => {
+    const catalog = longCatalog();
+    const previous = getSpellCatalog();
+    setSpellCatalog(catalog);
+    try {
+      const { ui, handlers, root } = build(catalog);
+      expect(ui.poolPage()).toBe(0);
+      const firstPage = ui.poolChips().map((c) => c.spellId);
+      expect(firstPage.length).toBeGreaterThan(0);
+      expect(firstPage.length).toBeLessThan(catalog.length);
+
+      ui.renderPool("all", 1);
+      expect(ui.poolPage()).toBe(1);
+      const secondPage = ui.poolChips().map((c) => c.spellId);
+      expect(secondPage).not.toEqual(firstPage);
+      expect(secondPage.filter((id) => firstPage.includes(id))).toEqual([]);
+
+      // The header arrows call the panel's onPoolPage so it can keep state.
+      const arrows = (root.list as FakeGameObject[])
+        .flatMap((child) => (child.list as FakeGameObject[] | undefined) ?? [])
+        .filter((child) => child.kind === "rectangle" && child.interactive);
+      expect(arrows.length).toBeGreaterThan(0);
+      for (const arrow of arrows) arrow.emit("pointerdown");
+      expect(handlers.onPoolPage).toHaveBeenCalled();
+    } finally {
+      setSpellCatalog(previous);
+    }
   });
 });

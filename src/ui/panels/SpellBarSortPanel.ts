@@ -70,7 +70,16 @@ export class SpellBarSortPanel {
   private readonly state: SpellBarPages;
   private readonly onDone: (result: SpellBarSortResult) => void;
   private readonly slotViews: SlotView[];
-  private readonly renderPool: (filter: SpellPoolFilter) => PoolChip[];
+  private readonly renderPool: (
+    filter: SpellPoolFilter,
+    page?: number,
+  ) => PoolChip[];
+  /** Chips currently drawn; the card's height can resize the pool page. */
+  private readonly poolChipsNow: () => PoolChip[];
+  private readonly poolPageNow: () => number;
+  private readonly setSelectedSlotUi: (slotIndex: number) => void;
+  /** Filter the pool is showing; pagination keeps it. */
+  private poolFilter: SpellPoolFilter = "all";
   private readonly renderPageTabs: (
     pages: readonly SpellBarPage[],
     active: number,
@@ -112,12 +121,16 @@ export class SpellBarSortPanel {
         this.dragCtl.onPoolPointerDown(spellId, pointer),
       onSchoolFilter: (filter) => this.applyPoolFilter(filter),
       onPageTap: (index) => this.onPageTap(index),
+      onPoolPage: (delta) => this.changePoolPage(delta),
       onClearAll: () => this.clearAllBar(),
       onDone: () => this.finish(),
     });
     this.slotViews = ui.slotViews;
     this.renderPool = ui.renderPool;
-    this.poolChips = ui.poolChips;
+    this.poolChipsNow = ui.poolChips;
+    this.poolPageNow = ui.poolPage;
+    this.setSelectedSlotUi = ui.setSelectedSlot;
+    this.poolChips = ui.poolChips();
     this.renderPageTabs = ui.renderPageTabs;
     this.pageTabs = ui.pageTabs;
     this.renderCardUi = ui.renderCard;
@@ -216,6 +229,7 @@ export class SpellBarSortPanel {
         : null,
       onClear: () => this.clearSelectedSlot(),
     });
+    this.syncPoolChips();
   }
 
   /** The card's Clear button: empty the slot it describes. */
@@ -249,7 +263,24 @@ export class SpellBarSortPanel {
   private applyPoolFilter(filter: SpellPoolFilter): void {
     // The rebuild destroys the chips the press started on.
     this.dragCtl.reset();
-    this.poolChips = this.renderPool(filter);
+    this.poolFilter = filter;
+    this.renderPool(filter, 0);
+    this.syncPoolChips();
+  }
+
+  /** Pool page arrow: keep the filter, move a page, re-read what got drawn. */
+  private changePoolPage(delta: number): void {
+    this.dragCtl.reset();
+    this.renderPool(this.poolFilter, this.poolPageNow() + delta);
+    this.syncPoolChips();
+  }
+
+  /**
+   * The pool is rebuilt from inside the card render too (a taller card holds
+   * fewer rows), so the chip list is always read back instead of cached.
+   */
+  private syncPoolChips(): void {
+    this.poolChips = this.poolChipsNow();
     this.refreshPoolAssignmentState();
   }
 
@@ -346,11 +377,13 @@ export class SpellBarSortPanel {
    */
   private onSlotTap(index: number): void {
     this.selectedSlot = index;
+    this.setSelectedSlotUi(index);
     this.onDropOnSlot(index);
   }
 
   private onDropOnSlot(index: number): void {
     this.selectedSlot = index;
+    this.setSelectedSlotUi(index);
     const incoming = this.dragCtl.takeDraggedSpell();
     if (incoming === null) {
       this.renderCard();

@@ -1,8 +1,8 @@
 import type Phaser from "phaser";
 import { GAME, TOWN_SPELL_SORT_PANEL } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
-import { PALETTE, PALETTE_CSS } from "../theme/uiPalette";
 import { uiTextStyle } from "../layout/uiTextStyle";
+import { PARCHMENT, PARCHMENT_CSS } from "./spellBarParchment";
 
 /** One loadout page tab: its numeral line and its (optional) name. */
 export type SpellBarPageTab = {
@@ -60,12 +60,12 @@ export function renderSpellBarPageTabs(
         row.y,
         width,
         height,
-        selected ? PALETTE.indigo900 : PALETTE.indigo950,
-        0.95,
+        selected ? PARCHMENT.paperPanel : PARCHMENT.paper2,
+        selected ? 1 : 0.62,
       )
       .setStrokeStyle(
         selected ? 2 : 1,
-        selected ? PALETTE.amber400 : PALETTE.indigo500,
+        selected ? PARCHMENT.wax : PARCHMENT.paper3,
       );
     const numeral = scene.add
       .text(
@@ -74,7 +74,7 @@ export function renderSpellBarPageTabs(
         tab.numeral,
         uiTextStyle(scene, {
           fontSize: `${scaleUiX(NUMERAL_FONT_PX)}px`,
-          color: selected ? PALETTE_CSS.amber200 : PALETTE_CSS.zinc400,
+          color: selected ? PARCHMENT_CSS.wax : PARCHMENT_CSS.ink3,
         }),
       )
       .setOrigin(0.5);
@@ -90,7 +90,7 @@ export function renderSpellBarPageTabs(
             tab.name,
             uiTextStyle(scene, {
               fontSize: `${scaleUiX(NAME_FONT_PX)}px`,
-              color: selected ? PALETTE_CSS.amber200 : PALETTE_CSS.zinc300,
+              color: selected ? PARCHMENT_CSS.waxBright : PARCHMENT_CSS.ink2,
             }),
           )
           .setOrigin(0.5, 0),
