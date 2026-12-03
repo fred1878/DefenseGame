@@ -10,6 +10,7 @@ import {
   SpellBarSortPanel,
   type SpellBarSortResult,
 } from "./SpellBarSortPanel";
+import { poolLabel } from "../spellBarSort/SpellBarSortPanelBuild";
 
 const selectable = getSpellCatalog()
   .filter(isSpellPoolSelectable)
@@ -32,7 +33,23 @@ type Views = {
     frame: FakeGameObject;
   }[];
   clearAllBtn: { container: FakeGameObject };
+  chipLayer: FakeGameObject;
+  poolHeader: FakeGameObject;
 };
+
+/** Latest school chip in the (fake, append-only) chip layer that shows `label`. */
+function chipPill(layer: FakeGameObject, label: string): FakeGameObject {
+  const kids = layer.list as FakeGameObject[];
+  for (let i = kids.length - 1; i >= 0; i--) {
+    const kid = kids[i]!;
+    if (kid.kind === "text" && kid.args[2] === label) {
+      const pill = kids[i - 1];
+      if (!pill) throw new Error(`no pill for ${label}`);
+      return pill;
+    }
+  }
+  throw new Error(`no chip labelled ${label}`);
+}
 
 function open(slots: string[] = empty(), autoCast: string[] = []) {
   const scene = fakeScene({
@@ -225,6 +242,48 @@ describe("SpellBarSortPanel", () => {
       expect(t.y).toBeGreaterThan(r.y);
       expect(t.y).toBeLessThan(r.y + r.height);
     }
+  });
+});
+
+describe("SpellBarSortPanel school filter", () => {
+  it("starts with one chip per shipped school and the whole pool", () => {
+    const { views } = open();
+    expect(views.poolChips).toHaveLength(getSpellCatalog().length);
+    expect(views.poolHeader.last("setText")).toBeUndefined();
+    const chips = (views.chipLayer.list as FakeGameObject[]).filter(
+      (o) => o.kind === "text",
+    );
+    expect(chips.map((o) => o.args[2])).toEqual([
+      "All",
+      "Physical",
+      "Fire",
+      "Frost",
+      "Lightning",
+      "Water",
+      "Healing",
+    ]);
+  });
+
+  it("keeps only that school's spells and updates the pool count", () => {
+    const { views } = open();
+    const fireIds = getSpellCatalog()
+      .filter((def) => def.damageType === "fire")
+      .map((def) => def.id);
+    chipPill(views.chipLayer, "Fire").emit("pointerdown");
+    expect(views.poolChips.map((c) => c.spellId).sort()).toEqual(
+      fireIds.sort(),
+    );
+    expect(views.poolHeader.last("setText")).toEqual([
+      poolLabel(fireIds.length),
+    ]);
+  });
+
+  it("returns to the full pool when All is tapped again", () => {
+    const { views } = open();
+    chipPill(views.chipLayer, "Frost").emit("pointerdown");
+    expect(views.poolChips.length).toBeLessThan(getSpellCatalog().length);
+    chipPill(views.chipLayer, "All").emit("pointerdown");
+    expect(views.poolChips).toHaveLength(getSpellCatalog().length);
   });
 });
 

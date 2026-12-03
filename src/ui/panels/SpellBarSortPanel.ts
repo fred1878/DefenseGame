@@ -13,15 +13,27 @@ import {
   clearAllDefenseBarSlots,
   toggleSpellOnDefenseBar,
 } from "../../content/spellBarSortSlots";
-import { spellById, type SpellId } from "../../content/spells";
+import {
+  filterSpellsByPoolSchool,
+  type SpellPoolFilter,
+} from "../../content/spellPoolSchools";
+import {
+  spellById,
+  type SpellDefinition,
+  type SpellId,
+} from "../../content/spells";
 import { spellIconTextureKey } from "../../content/assets";
 import { INPUT_MODALITY } from "../../input/inputModality";
 import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
 import type { createTouchButton } from "../touch/touchButton";
 import {
   buildSpellBarSortPanelUi,
+  poolLabel,
   type PoolChip,
+  renderSpellPoolGrid,
+  renderSpellPoolSchoolChips,
   type SlotView,
+  type SpellPoolGrid,
 } from "../spellBarSort/SpellBarSortPanelBuild";
 import { SpellBarSortDrag } from "../spellBarSort/SpellBarSortDrag";
 import {
@@ -46,7 +58,13 @@ export class SpellBarSortPanel {
   private autoCastSpellIds: SpellId[];
   private readonly onDone: (result: SpellBarSortResult) => void;
   private readonly slotViews: SlotView[];
-  private readonly poolChips: PoolChip[];
+  private readonly chipLayer: Phaser.GameObjects.Container;
+  private readonly chipRowY: number;
+  private readonly poolLayer: Phaser.GameObjects.Container;
+  private readonly poolHeader: Phaser.GameObjects.Text;
+  private readonly poolGrid: SpellPoolGrid;
+  private readonly poolCatalog: SpellDefinition[];
+  private poolChips: PoolChip[];
   private readonly dragCtl: SpellBarSortDrag;
   private clearAllBtn: ReturnType<typeof createTouchButton> | null = null;
   private readonly modal: ModalPanel;
@@ -79,11 +97,18 @@ export class SpellBarSortPanel {
         onSlotLongPress: (slotIndex) => this.toggleAutoCast(slotIndex),
         onPoolPointerDown: (spellId, pointer) =>
           this.dragCtl.onPoolPointerDown(spellId, pointer),
+        onSchoolFilter: (filter) => this.applyPoolFilter(filter),
         onClearAll: () => this.clearAllBar(),
         onDone: () => this.finish(),
       },
     );
     this.slotViews = ui.slotViews;
+    this.chipLayer = ui.chipLayer;
+    this.chipRowY = ui.chipRowY;
+    this.poolLayer = ui.poolLayer;
+    this.poolHeader = ui.poolHeader;
+    this.poolGrid = ui.poolGrid;
+    this.poolCatalog = ui.poolCatalog;
     this.poolChips = ui.poolChips;
     this.clearAllBtn = ui.clearAllBtn;
     this.dragCtl = new SpellBarSortDrag(scene, this.slotViews, {
@@ -153,6 +178,30 @@ export class SpellBarSortPanel {
     if (!id) return;
     this.autoCastSpellIds = toggleAutoCastSpellId(this.autoCastSpellIds, id);
     this.refreshAutoCastBorders();
+  }
+
+  /** Re-draws the school chips and the pool for the chosen filter. */
+  private applyPoolFilter(filter: SpellPoolFilter): void {
+    renderSpellPoolSchoolChips(
+      this.scene,
+      this.chipLayer,
+      filter,
+      this.chipRowY,
+      (next) => this.applyPoolFilter(next),
+    );
+    const spells = filterSpellsByPoolSchool(this.poolCatalog, filter);
+    this.poolChips = renderSpellPoolGrid(
+      this.scene,
+      this.poolLayer,
+      spells,
+      {
+        onPoolPointerDown: (spellId, pointer) =>
+          this.dragCtl.onPoolPointerDown(spellId, pointer),
+      },
+      this.poolGrid,
+    );
+    this.poolHeader.setText(poolLabel(spells.length));
+    this.refreshPoolAssignmentState();
   }
 
   private refreshPoolAssignmentState(): void {
