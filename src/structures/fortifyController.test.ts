@@ -5,6 +5,7 @@ import type { SaveGame } from "../core/save/saveTypes";
 import { FortifyController } from "./fortifyController";
 import { rockReservedTiles, tileKey } from "./placement";
 import { getStructuresConfig } from "./structuresConfig";
+import { useStructuresFixture } from "../test/structuresFixture";
 
 const cfg = () => getStructuresConfig();
 
@@ -21,6 +22,8 @@ function freeTiles(row: number, count: number): number[] {
   }
   return out;
 }
+
+useStructuresFixture();
 
 describe("FortifyController", () => {
   it("lists only the types the Yard level unlocks", () => {

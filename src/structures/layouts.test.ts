@@ -25,6 +25,7 @@ import {
 } from "./layouts";
 import { rockReservedTiles, tileKey } from "./placement";
 import { getStructuresConfig } from "./structuresConfig";
+import { useStructuresFixture } from "../test/structuresFixture";
 import type { LayoutStructure, PlacedStructure } from "./structureTypes";
 
 const cfg = () => getStructuresConfig();
@@ -60,6 +61,8 @@ function baseSave(): SaveGame {
     defense: { ...save.defense, structures },
   };
 }
+
+useStructuresFixture();
 
 describe("layout refs and names", () => {
   it("parses refs and falls back to the base layout", () => {

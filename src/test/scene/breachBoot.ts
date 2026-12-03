@@ -5,6 +5,7 @@ import { registerDefenseSceneE2eHostFactory } from "../../scenes/defense/defense
 import type { SaveGame } from "../../core/save/saveTypes";
 import { structureWorldRect } from "../../structures/structureRuntime";
 import { getStructuresConfig } from "../../structures/structuresConfig";
+import { palisadeMaxHp } from "../structuresFixture";
 import { seedMathRandom, bootToTown, type TownBoot } from "./townBoot";
 import { waitForDefense, tapTown } from "./sceneFlow";
 
@@ -20,7 +21,7 @@ function rowSave(gaps: number[]) {
         tileX: x,
         tileY: 13,
         level: 1,
-        hp: 120,
+        hp: palisadeMaxHp(),
       });
     }
     return { ...base, defense: { structures, layouts: [] } };

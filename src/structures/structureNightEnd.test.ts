@@ -7,6 +7,10 @@ import {
   wearForWonNight,
 } from "./structureNightEnd";
 import { getStructuresConfig } from "./structuresConfig";
+import {
+  structuresFixture,
+  useStructuresFixture,
+} from "../test/structuresFixture";
 import type { PlacedStructure } from "./structureTypes";
 
 const cfg = () => getStructuresConfig();
@@ -37,6 +41,8 @@ const trap = (uid: string, charges: number): PlacedStructure => ({
   charges,
 });
 
+useStructuresFixture();
+
 describe("structureNightEnd", () => {
   it("applies the night's hp, charges and ruins to the saved layout", () => {
     const before = [palisade("a", 120), palisade("b", 120), trap("t", 12)];
@@ -61,21 +67,35 @@ describe("structureNightEnd", () => {
   });
 
   it("wears standing solids by structureWinWearPct of max hp, never below 1", () => {
-    const wear = Math.ceil((120 * cfg().structureWinWearPct) / 100);
-    const worn = wearForWonNight(cfg(), [
-      palisade("full", 120),
-      palisade("low", 5),
-      palisade("ruin", 0, { ruined: true }),
-      trap("t", 3),
-    ]);
-    expect(worn[0]?.hp).toBe(120 - wear);
+    // The knob under test is pinned here, not read from the shipped config.
+    const worn = wearForWonNight(
+      structuresFixture({ structureWinWearPct: 10 }),
+      [
+        palisade("full", 120),
+        palisade("low", 5),
+        palisade("ruin", 0, { ruined: true }),
+        trap("t", 3),
+      ],
+    );
+    expect(worn[0]?.hp).toBe(120 - 12); // ceil(10% of the L1 max hp of 120)
     expect(worn[1]?.hp).toBe(1);
     expect(worn[2]?.hp).toBe(0);
     expect(worn[3]?.charges).toBe(3); // traps wear through use, not time
   });
 
+  it("wear scales with the configured percentage, off at 0", () => {
+    const structures = [palisade("a", 120)];
+    const hpAt = (structureWinWearPct: number) =>
+      wearForWonNight(structuresFixture({ structureWinWearPct }), structures)[0]
+        ?.hp;
+    expect(hpAt(0)).toBe(120);
+    expect(hpAt(10)).toBe(108);
+    expect(hpAt(50)).toBe(60);
+    expect(hpAt(100)).toBe(1); // never wears a standing wall to a ruin
+  });
+
   it("wear can be switched off", () => {
-    const off = { ...cfg(), structureWinWearPct: 0 };
+    const off = structuresFixture({ structureWinWearPct: 0 });
     expect(wearForWonNight(off, [palisade("a", 100)])[0]?.hp).toBe(100);
   });
 
@@ -85,12 +105,26 @@ describe("structureNightEnd", () => {
       { uid: "a", hp: 120, alive: true },
       { uid: "b", hp: 0, alive: false },
     ];
-    const won = settleStructuresAtNightEnd(cfg(), before, ends, true);
-    const lost = settleStructuresAtNightEnd(cfg(), before, ends, false);
+    const worn = structuresFixture({ structureWinWearPct: 10 });
+    const won = settleStructuresAtNightEnd(worn, before, ends, true);
+    const lost = settleStructuresAtNightEnd(worn, before, ends, false);
     expect(won.structures[0]?.hp).toBeLessThan(120);
     expect(lost.structures[0]?.hp).toBe(120);
     expect(won.structures[1]?.ruined).toBe(true);
     expect(lost.structures[1]?.ruined).toBe(true);
+  });
+
+  it("with wear off, a won night settles exactly like a lost one", () => {
+    const before = [palisade("a", 120), palisade("b", 120)];
+    const ends = [
+      { uid: "a", hp: 120, alive: true },
+      { uid: "b", hp: 0, alive: false },
+    ];
+    const off = structuresFixture({ structureWinWearPct: 0 });
+    const won = settleStructuresAtNightEnd(off, before, ends, true);
+    const lost = settleStructuresAtNightEnd(off, before, ends, false);
+    expect(won.structures).toEqual(lost.structures);
+    expect(won.summary).toEqual(lost.summary);
   });
 
   it("summarises what was lost and what repair costs (old ruins are not 'lost')", () => {

@@ -26,6 +26,7 @@ import {
   yardLevelForTier,
 } from "./structureEconomy";
 import { getStructuresConfig } from "./structuresConfig";
+import { useStructuresFixture } from "../test/structuresFixture";
 
 const cfg = () => getStructuresConfig();
 
@@ -43,6 +44,8 @@ function freeTiles(row: number, count: number): number[] {
   }
   return out;
 }
+
+useStructuresFixture();
 
 describe("structureEconomy", () => {
   it("needs the Yard before anything can be built", () => {
