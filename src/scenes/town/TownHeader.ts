@@ -16,6 +16,9 @@ import {
   TOWN_NIGHT_COUNTER,
   TOWN_PURSE,
   TOWN_TOP_BAR_H,
+  townBottomBarTop,
+  townBottomContentLeft,
+  townBottomContentRight,
   townFullscreenButtonPosition,
   townGearButtonPosition,
   townGrowthBarY,
@@ -170,7 +173,9 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
   // and every full-screen layer is costly under software-rendered WebGL.
   scene.cameras?.main?.setBackgroundColor(0x0e0d10);
   addHudBar(scene, TOWN_ISO_TEXTURE.topBar, 0, TOWN_TOP_BAR_H, 16, 32);
-  const bottomY = GAME.height - TOWN_BOTTOM_BAR_H;
+  // The bar and everything it carries ride above the home indicator as one unit.
+  const safe = readSafeInsets();
+  const bottomY = townBottomBarTop(GAME.height, safe);
   addHudBar(
     scene,
     TOWN_ISO_TEXTURE.bottomBar,
@@ -267,26 +272,27 @@ export function createTownHeader(scene: Phaser.Scene): TownHud {
     .setOrigin(1, 0.5)
     .setDepth(HUD_DEPTH + 2);
 
-  const lvY = townLevelRowY(GAME.height);
+  // The level line and the growth bar share the menu row's content column.
+  const lvY = townLevelRowY(GAME.height, safe);
+  const contentX = townBottomContentLeft(safe);
   const lvText = scene.add
-    .text(18, lvY, "", hudText(scene, 18, GOLD_TEXT))
+    .text(contentX, lvY, "", hudText(scene, 18, GOLD_TEXT))
     .setOrigin(0, 0.5)
     .setDepth(HUD_DEPTH + 1);
   const hintText = scene.add
     .text(0, lvY + 1, "", hudText(scene, 13, PARCHMENT))
     .setOrigin(0, 0.5)
     .setDepth(HUD_DEPTH + 1);
-  const barX = 16;
-  const barY = townGrowthBarY(GAME.height);
-  const barW = GAME.width - 32;
+  const barY = townGrowthBarY(GAME.height, safe);
+  const barW = townBottomContentRight(GAME.width, safe) - contentX;
   const barH = 12;
   const track = scene.add
-    .rectangle(barX, barY, barW, barH, 0x15120f)
+    .rectangle(contentX, barY, barW, barH, 0x15120f)
     .setOrigin(0)
     .setStrokeStyle(2, 0x6b5a3a)
     .setDepth(HUD_DEPTH + 1);
   const fill = scene.add
-    .image(barX + 2, barY + 2, uiPartKey("da-fill-gold-hi"))
+    .image(contentX + 2, barY + 2, uiPartKey("da-fill-gold-hi"))
     .setOrigin(0)
     .setDepth(HUD_DEPTH + 2);
   void track;

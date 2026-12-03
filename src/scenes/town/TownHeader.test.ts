@@ -65,6 +65,7 @@ function chain(init: Record<string, unknown> = {}): Record<string, unknown> {
   return proxy;
 }
 
+import { GAME } from "../../config";
 import {
   createTownHeader,
   createTownHeaderButtons,
@@ -72,6 +73,8 @@ import {
 } from "./TownHeader";
 import {
   TOWN_NIGHT_COUNTER,
+  townBottomContentLeft,
+  townBottomContentRight,
   townNightCounterLeft,
 } from "../../ui/hud/townHudLayout";
 import { uiPartKey } from "../../content/uiParts";
@@ -101,8 +104,8 @@ function fakeScene() {
       },
       graphics: () => chain(),
       container: () => chain(),
-      rectangle: () => {
-        const r = chain();
+      rectangle: (x: number, y: number, width: number, height: number) => {
+        const r = chain({ x, y, width, height });
         rects.push(r);
         return r;
       },
@@ -181,6 +184,29 @@ describe("TownHeader", () => {
       { ...(growth as object), nextStageTownLevel: null } as never,
     );
     expect(texts.some((t) => String(t.text).includes("Max stage"))).toBe(true);
+  });
+
+  it("keeps the town level line and growth bar inside the bar's framed panel", () => {
+    const { scene, texts, rects } = fakeScene();
+    const hud = createTownHeader(scene);
+    hud.update({ night: 1, gold: 0 } as never, growth);
+    // The level line starts where the Debug cog does, not on the frame ornament.
+    const noInset = { top: 0, right: 0, bottom: 0, left: 0 };
+    const lv = texts.find((t) => t.text === "Town Lv 2") as Record<
+      string,
+      unknown
+    >;
+    expect(lv).toBeDefined();
+    expect(lv.x).toBe(townBottomContentLeft(noInset));
+    // The growth bar spans that column and ends over the Gear plate's outer
+    // edge, so neither end runs on to the frame's side trim.
+    const track = rects.find(
+      (r) => ((r as Record<string, unknown>).width as number) > 100,
+    ) as Record<string, unknown>;
+    expect(track.x).toBe(townBottomContentLeft(noInset));
+    expect((track.x as number) + (track.width as number)).toBe(
+      townBottomContentRight(GAME.width, noInset),
+    );
   });
 
   it("drops the Town — Day title line", () => {

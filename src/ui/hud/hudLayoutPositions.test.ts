@@ -12,10 +12,14 @@ import {
   TOWN_BOTTOM_BAR_H,
   TOWN_BOTTOM_BAR_TOP_CAP,
   TOWN_MENU_BUTTON,
-  townBottomWellBottom,
+  townBottomBarTop,
+  townBottomContentLeft,
+  townBottomContentRight,
+  townBottomInset,
   townGearButtonPosition,
   townGrowthBarY,
   townLevelRowY,
+  townMenuRowBaseline,
   townTalentsButtonPosition,
 } from "./townHudLayout";
 
@@ -34,17 +38,18 @@ describe("hud layout positions", () => {
     expect(pos.y).toBeGreaterThan(GAME.height / 2);
   });
 
-  it("aligns Debug, Talents and Gear on one baseline with even spacing", () => {
+  it("hangs Debug, Talents and Gear off the bar's one row baseline", () => {
     const debug = debugButtonPosition(scene, safe);
     const talents = townTalentsButtonPosition(scene, safe);
     const gear = townGearButtonPosition(scene, safe);
     const { height, debugSize, gearWidth, talentsWidth, gap } =
       TOWN_MENU_BUTTON;
-    const debugBottom = debug.y + debugSize / 2;
-    const talentsBottom = talents.y + height / 2;
-    const gearBottom = gear.y + height / 2;
-    expect(debugBottom).toBe(gearBottom);
-    expect(talentsBottom).toBe(gearBottom);
+    const baseline = townMenuRowBaseline(GAME.height, safe);
+    // Bottom-aligned: each box's art ends on the one anchor, so box heights
+    // cannot push the row around.
+    expect(debug.y + debugSize / 2).toBe(baseline);
+    expect(talents.y + height / 2).toBe(baseline);
+    expect(gear.y + height / 2).toBe(baseline);
     expect(talents.y).toBe(gear.y);
     const talentsRight = talents.x + talentsWidth / 2;
     const gearLeft = gear.x - gearWidth / 2;
@@ -52,12 +57,11 @@ describe("hud layout positions", () => {
     expect(debug.x).toBeLessThan(talents.x);
     expect(talents.x).toBeLessThan(gear.x);
 
-    // The art ends a 4 px gap above the well's inner silver rail, and the art's
-    // top edge stays clear of the town-level growth bar.
-    const wellBottom = townBottomWellBottom(GAME.height);
-    expect(wellBottom).toBe(GAME.height - 18);
-    expect(wellBottom - gearBottom).toBe(TOWN_MENU_BUTTON.wellGap);
-    const growthBarBottom = townGrowthBarY(GAME.height) + 12;
+    // The anchor sits 22 px above the bar's bottom edge (16 px art cap, 2 px
+    // silver rail, 4 px of air), and the art's top edge stays clear of the
+    // town-level growth bar.
+    expect(baseline).toBe(GAME.height - 22);
+    const growthBarBottom = townGrowthBarY(GAME.height, safe) + 12;
     expect(talents.y - height / 2).toBeGreaterThanOrEqual(growthBarBottom);
     // 4 px after the well's inner vertical trim (x 22).
     expect(debug.x - debugSize / 2).toBe(27);
@@ -65,17 +69,44 @@ describe("hud layout positions", () => {
     expect(gear.x + gearWidth / 2).toBe(GAME.width - 28);
   });
 
+  it("keeps the row seated in the bar above a home-indicator inset", () => {
+    const inset = { ...safe, bottom: 34 };
+    const shift = townBottomInset(inset);
+    const baseline = townMenuRowBaseline(GAME.height, safe);
+    const seatedBaseline = townMenuRowBaseline(GAME.height, inset);
+    // 34 CSS px at the 390×844 design pass is 48 canvas px, and the bar art
+    // moves with it, so the row keeps its clearance inside the well.
+    expect(shift).toBe(48);
+    expect(townBottomBarTop(GAME.height, inset)).toBe(
+      GAME.height - shift - TOWN_BOTTOM_BAR_H,
+    );
+    expect(seatedBaseline).toBe(baseline - shift);
+    const gear = townGearButtonPosition(scene, inset);
+    expect(gear.y + TOWN_MENU_BUTTON.height / 2).toBe(seatedBaseline);
+  });
+
   it("keeps the town level line and growth bar inside the bottom bar", () => {
     // The bar's ornamental top cap is not content space: the level line's text
     // box (27 px around an 18 px line) starts below it, and the growth bar sits
     // under the line but above the menu buttons.
-    const innerTop = GAME.height - TOWN_BOTTOM_BAR_H + TOWN_BOTTOM_BAR_TOP_CAP;
-    const lvY = townLevelRowY(GAME.height);
+    const innerTop =
+      townBottomBarTop(GAME.height, safe) + TOWN_BOTTOM_BAR_TOP_CAP;
+    const lvY = townLevelRowY(GAME.height, safe);
     expect(lvY - 27 / 2).toBeGreaterThan(innerTop);
-    expect(townGrowthBarY(GAME.height)).toBeGreaterThan(lvY + 27 / 2);
-    expect(townGrowthBarY(GAME.height) + 12).toBeLessThan(
+    expect(townGrowthBarY(GAME.height, safe)).toBeGreaterThan(lvY + 27 / 2);
+    expect(townGrowthBarY(GAME.height, safe) + 12).toBeLessThan(
       townGearButtonPosition(scene, safe).y - TOWN_MENU_BUTTON.height / 2,
     );
+
+    // Horizontally the line and the bar sit in the art's dark panel (x 23–513),
+    // level with the outer buttons: they start over the Debug cog and end under
+    // the Gear plate, clear of the silver side trim (x 21–22 / 514–517).
+    const left = townBottomContentLeft(safe);
+    const right = townBottomContentRight(GAME.width, safe);
+    expect(left).toBe(27);
+    expect(right).toBe(GAME.width - 28);
+    expect(left).toBeGreaterThan(23);
+    expect(right).toBeLessThan(513);
   });
 
   it("places the combat debug button from chrome", () => {
