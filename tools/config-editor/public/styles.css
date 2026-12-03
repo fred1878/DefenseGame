@@ -193,7 +193,8 @@ body.device .app { width: 404px; height: 848px; max-width: 404px; min-height: 0;
 .field.invalid .stepper, .field.invalid .text-input, .field.invalid .select-input {
   border-color: var(--red);
 }
-.field.invalid .stepper input { color: var(--red); }
+.field.invalid .stepper input, .field.invalid .num-cell input { color: var(--red); }
+.field.invalid .num-cell input { border-color: var(--red); }
 .field.invalid .stepper:focus-within { border-color: var(--red); box-shadow: 0 0 0 3px rgba(229, 83, 61, 0.1); }
 .field.invalid .field-key { color: var(--red); }
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -330,6 +331,18 @@ body.device .app { width: 404px; height: 848px; max-width: 404px; min-height: 0;
 }
 .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .stepper input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+
+.num-array { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-start; }
+.num-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.num-cell span {
+  font: 600 9px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #7f7466;
+}
+.num-cell input {
+  width: 64px; height: 28px; text-align: center; padding: 0 6px; border-radius: 6px;
+  background: #13100d; border: 1px solid var(--line); font: 500 12px/1 var(--mono);
+  color: var(--ink); outline: none;
+}
+.num-cell input:focus { border-color: #6b522c; color: var(--gold-bright); box-shadow: 0 0 0 3px rgba(212, 166, 74, 0.08); }
 
 .text-input, .select-input {
   height: 28px; padding: 0 8px; border-radius: 6px; background: #13100d;
