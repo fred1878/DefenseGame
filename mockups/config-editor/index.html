@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Config Studio — DefenseGame mockup</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="stage">
+      <div class="app" id="app">
+        <aside class="rail" id="rail">
+          <div class="brand">
+            <div class="brand-mark">D</div>
+            <div>
+              <div class="brand-name">Config Studio</div>
+              <div class="brand-sub">DefenseGame · public/data</div>
+            </div>
+            <button class="mini-btn rail-close" data-act="close-rail" aria-label="Close menu">✕</button>
+          </div>
+
+          <div class="nav-search">
+            <input placeholder="Filter configs…" aria-label="Filter configs" />
+            <kbd>/</kbd>
+          </div>
+
+          <nav class="nav" id="nav"></nav>
+
+          <div class="rail-foot">
+            <div class="branch"><i></i> main · e20387d</div>
+            <div class="row"><span>20 config files</span><span class="ok">schema ✓</span></div>
+            <div class="row"><span>static mockup</span><span>no writes</span></div>
+          </div>
+        </aside>
+
+        <main class="main">
+          <header class="topbar">
+            <button class="mini-btn menu-btn" data-act="menu" aria-label="Open configs">☰</button>
+            <div class="crumb">
+              <span class="group" id="crumbGroup">Content</span>
+              <span class="slash">/</span>
+              <span class="file" id="crumbFile">enemies.json</span>
+              <span class="schema-ok" id="schemaPill"><span>✓</span> schema ok</span>
+            </div>
+            <div class="top-actions">
+              <div class="seg" role="group" aria-label="Preview size">
+                <button data-act="device" data-device="desktop" class="on">▭ Desktop</button>
+                <button data-act="device" data-device="mobile">▯ Mobile</button>
+              </div>
+              <button class="mini-btn mobile-only-inline" data-act="device" data-device="desktop" title="Back to desktop width" aria-label="Back to desktop width">▭</button>
+              <button class="btn ghost-text" data-act="json">{ } JSON</button>
+              <button class="btn ghost-text" data-act="revert">Revert</button>
+              <button class="btn primary" id="saveBtn" data-act="save" disabled>Saved</button>
+            </div>
+          </header>
+
+          <section class="page" id="page"></section>
+
+          <footer class="statusbar">
+            <span id="fileStatus">public/data/enemies.json</span>
+            <span class="sep"></span>
+            <span id="rowStatus" class="hide-m">36 entries</span>
+            <span class="sep hide-m"></span>
+            <span class="hide-m">snapshot · 3 Dec 2026</span>
+            <span class="right">
+              <span class="hide-m">⌘S save · / filter</span>
+              <span id="dirtyFlag" class="ok">all changes saved</span>
+              <span class="sep"></span>
+              <span>mockup — nothing is written</span>
+            </span>
+          </footer>
+
+          <div class="scrim" id="scrim" data-act="scrim"></div>
+
+          <aside class="drawer" id="jsonDrawer" aria-label="Raw JSON">
+            <header class="drawer-head">
+              <span class="f" id="jsonTitle">enemies.json</span>
+              <span class="k" id="jsonMeta">raw</span>
+              <button class="btn subtle" data-act="copy" style="margin-left:auto">Copy</button>
+              <button class="mini-btn" data-act="json-close" aria-label="Close JSON">✕</button>
+            </header>
+            <div class="drawer-body"><pre id="jsonBody"></pre></div>
+          </aside>
+        </main>
+      </div>
+      <div class="stage-caption" id="stageCaption">Phone preview · <b>402 × 848</b> · resize or use the toggle</div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script src="sample-data.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
