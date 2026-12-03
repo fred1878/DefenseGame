@@ -10,6 +10,12 @@ import { spellIconTextureKey } from "../../content/assets";
 import { autoCastFlagsForSlots } from "../../content/spellBarAutoCast";
 import { isSpellPoolSelectable } from "../../content/spellPoolReadiness";
 import {
+  filterSpellsByPoolSchool,
+  SPELL_POOL_SCHOOL_LABEL,
+  spellPoolFilterOptions,
+  type SpellPoolFilter,
+} from "../../content/spellPoolSchools";
+import {
   getSpellCatalog,
   type SpellDefinition,
   type SpellId,
@@ -34,15 +40,32 @@ export type PoolChip = {
   nameLabel: Phaser.GameObjects.Text;
 };
 
+/** Where the pool grid starts and how it steps, so a filter change can re-lay it out. */
+type SpellPoolGrid = {
+  columns: number;
+  cell: number;
+  gap: number;
+  rowStride: number;
+  left: number;
+  top: number;
+};
+
 const POOL_COLUMNS = 7;
 const SLOT_NAME_FONT_PX = 10;
 const POOL_NAME_FONT_PX = 9;
 const POOL_LABEL_BELOW_ICON_Y = 30;
+/** School chips sit between the bar grid and the pool header. */
+const CHIP_SIDE_MARGIN_PX = 18;
+const CHIP_HEIGHT_PX = 26;
+const CHIP_GAP_PX = 3;
+const CHIP_ROW_BELOW_BAR_PX = 18;
+const CHIP_TO_POOL_HEADER_PX = 26;
 
 export type SpellBarSortPanelHandlers = {
   onSlotTap(slotIndex: number): void;
   onSlotLongPress(slotIndex: number): void;
   onPoolPointerDown(spellId: SpellId, pointer: Phaser.Input.Pointer): void;
+  onSchoolFilter(filter: SpellPoolFilter): void;
   onClearAll(): void;
   onDone(): void;
 };
@@ -52,11 +75,13 @@ export type SpellBarSortPanelUi = {
   poolChips: PoolChip[];
   clearAllBtn: ReturnType<typeof createTouchButton>;
   doneBtn: ReturnType<typeof createTouchButton>;
+  /** Rebuilds the chips, pool and count for `filter`; returns the new pool chips. */
+  renderPool(filter: SpellPoolFilter): PoolChip[];
 };
 
 /**
- * Builds the spell sort overlay contents (title, hint, 4×2 bar, spell pool,
- * Clear all / Done) into `root`, in the original creation order.
+ * Builds the spell sort overlay contents (title, hint, 4×2 bar, school chips,
+ * spell pool, Clear all / Done) into `root`, in the original creation order.
  */
 export function buildSpellBarSortPanelUi(
   scene: Phaser.Scene,
@@ -66,7 +91,6 @@ export function buildSpellBarSortPanelUi(
   handlers: SpellBarSortPanelHandlers,
 ): SpellBarSortPanelUi {
   const slotViews: SlotView[] = [];
-  const poolChips: PoolChip[] = [];
   const panelLayout = TOWN_SPELL_SORT_PANEL;
   const title = scene.add
     .text(
@@ -170,93 +194,68 @@ export function buildSpellBarSortPanelUi(
     bar.rowCount > 0
       ? bar.rowCount
       : Math.ceil(SPELL_BAR.slotCount / bar.columnCount);
+  const barBottom = gridTop + barRows * barCell + (barRows - 1) * barRowGap;
+  const chipRowY = barBottom + scaleUiY(CHIP_ROW_BELOW_BAR_PX);
   const poolHeaderY =
-    gridTop +
-    barRows * barCell +
-    (barRows - 1) * barRowGap +
-    scaleUiY(panelLayout.poolBelowBarGapY);
-  scene.add
+    chipRowY + scaleUiY(CHIP_HEIGHT_PX) + scaleUiY(CHIP_TO_POOL_HEADER_PX);
+
+  const chipLayer = scene.add.container(0, 0);
+  root.add(chipLayer);
+  const poolHeader = scene.add
     .text(
       GAME.width / 2,
       poolHeaderY,
-      `Spell pool (${getSpellCatalog().length})`,
+      "",
       uiTextStyle(scene, {
         fontSize: `${scaleUiX(16)}px`,
         color: PALETTE_CSS.zinc300,
       }),
     )
     .setOrigin(0.5);
+  root.add(poolHeader);
+  const poolLayer = scene.add.container(0, 0);
+  root.add(poolLayer);
 
+  const catalog = townSpellPoolCatalog();
   const poolCell = scaleUiX(44);
   const poolGap = scaleUiX(4);
   const poolTop = poolHeaderY + scaleUiY(panelLayout.poolHeaderToGridGapY);
-  const poolGridW = POOL_COLUMNS * poolCell + (POOL_COLUMNS - 1) * poolGap;
-  const poolLeft = GAME.width / 2 - poolGridW / 2 + poolCell / 2;
+  const poolGrid: SpellPoolGrid = {
+    columns: POOL_COLUMNS,
+    cell: poolCell,
+    gap: poolGap,
+    rowStride: poolCell + scaleUiY(POOL_LABEL_BELOW_ICON_Y),
+    left:
+      GAME.width / 2 -
+      (POOL_COLUMNS * poolCell + (POOL_COLUMNS - 1) * poolGap) / 2 +
+      poolCell / 2,
+    top: poolTop,
+  };
 
-  const catalog = [...getSpellCatalog()].sort((a, b) => {
-    const aReady = isSpellPoolSelectable(a);
-    const bReady = isSpellPoolSelectable(b);
-    if (aReady !== bReady) return aReady ? -1 : 1;
-    return a.name.localeCompare(b.name);
-  });
-
-  const poolRowStride = poolCell + scaleUiY(POOL_LABEL_BELOW_ICON_Y);
-
-  for (let i = 0; i < catalog.length; i++) {
-    const def = catalog[i]!;
-    const col = i % POOL_COLUMNS;
-    const row = Math.floor(i / POOL_COLUMNS);
-    const x = poolLeft + col * (poolCell + poolGap);
-    const y = poolTop + row * poolRowStride;
-    const poolSelectable = isSpellPoolSelectable(def);
-    const frame = scene.add
-      .rectangle(
-        x,
-        y,
-        poolCell,
-        poolCell,
-        poolSelectable ? PALETTE.indigo900 : PALETTE.zinc800,
-        poolSelectable ? 1 : 0.85,
-      )
-      .setStrokeStyle(2, poolSelectable ? PALETTE.indigo400 : PALETTE.zinc600);
-    const icon = tryAddSpellIcon(scene, x, y, def, poolCell);
-    const nameLabel = scene.add
-      .text(
-        x,
-        y + poolCell / 2 + scaleUiY(4),
-        def.shortLabel || def.name,
-        uiTextStyle(scene, {
-          fontSize: `${scaleUiX(POOL_NAME_FONT_PX)}px`,
-          color: poolSelectable ? PALETTE_CSS.zinc200 : PALETTE_CSS.zinc500,
-        }),
-      )
-      .setOrigin(0.5, 0);
-    if (poolSelectable) {
-      frame.setInteractive({ useHandCursor: true });
-      frame.on("pointerdown", (p: Phaser.Input.Pointer) =>
-        handlers.onPoolPointerDown(def.id, p),
-      );
-      icon?.setInteractive({ useHandCursor: true });
-      icon?.on("pointerdown", (p: Phaser.Input.Pointer) =>
-        handlers.onPoolPointerDown(def.id, p),
-      );
-    }
-    poolChips.push({
-      spellId: def.id,
-      poolSelectable,
-      frame,
-      icon,
-      nameLabel,
+  const renderPool = (filter: SpellPoolFilter): PoolChip[] => {
+    renderSpellPoolSchoolChips(scene, chipLayer, {
+      catalog,
+      filter,
+      y: chipRowY,
+      onSelect: (next) => handlers.onSchoolFilter(next),
     });
-    root.add(frame);
-    if (icon) root.add(icon);
-    root.add(nameLabel);
-  }
+    const spells = filterSpellsByPoolSchool(catalog, filter);
+    poolHeader.setText(poolLabel(spells.length));
+    return renderSpellPoolGrid(
+      scene,
+      poolLayer,
+      spells,
+      handlers.onPoolPointerDown,
+      poolGrid,
+    );
+  };
+  const poolChips = renderPool("all");
 
+  // Footer height follows the whole catalog so a school filter does not move it.
   const poolRows = Math.ceil(catalog.length / POOL_COLUMNS);
   const footerY =
     poolTop +
-    poolRows * poolRowStride +
+    poolRows * poolGrid.rowStride +
     scaleUiY(panelLayout.doneBelowPoolGapY);
   const footerBtnY = Math.min(footerY, GAME.height - scaleUiY(56));
   const footerBtnW = scaleUiX(panelLayout.footerButtonWidthPx);
@@ -292,7 +291,143 @@ export function buildSpellBarSortPanelUi(
   root.add(clearAllBtn.container);
   root.add(doneBtn.container);
 
-  return { slotViews, poolChips, clearAllBtn, doneBtn };
+  return { slotViews, poolChips, clearAllBtn, doneBtn, renderPool };
+}
+
+function poolLabel(count: number): string {
+  return `Spell pool (${count})`;
+}
+
+/** Pool order: ready spells first, then alphabetical. */
+function townSpellPoolCatalog(): SpellDefinition[] {
+  return [...getSpellCatalog()].sort((a, b) => {
+    const aReady = isSpellPoolSelectable(a);
+    const bReady = isSpellPoolSelectable(b);
+    if (aReady !== bReady) return aReady ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+export type SpellPoolChipRow = {
+  catalog: readonly SpellDefinition[];
+  filter: SpellPoolFilter;
+  /** Chip row centre, in game coords. */
+  y: number;
+  onSelect(filter: SpellPoolFilter): void;
+};
+
+/** School chips above the pool; the active one is filled in. */
+export function renderSpellPoolSchoolChips(
+  scene: Phaser.Scene,
+  layer: Phaser.GameObjects.Container,
+  row: SpellPoolChipRow,
+): void {
+  layer.removeAll(true);
+  const { catalog, filter, y } = row;
+  const options = spellPoolFilterOptions(catalog);
+  const gap = scaleUiX(CHIP_GAP_PX);
+  const height = scaleUiY(CHIP_HEIGHT_PX);
+  // Share the row evenly so the chips always stay inside the 540-wide panel,
+  // however many schools the catalog ships.
+  const width = Math.floor(
+    (GAME.width -
+      scaleUiX(CHIP_SIDE_MARGIN_PX) * 2 -
+      (options.length - 1) * gap) /
+      options.length,
+  );
+  const total = options.length * width + (options.length - 1) * gap;
+  const left = GAME.width / 2 - total / 2 + width / 2;
+  options.forEach((option, index) => {
+    const selected = option === filter;
+    const label = option === "all" ? "All" : SPELL_POOL_SCHOOL_LABEL[option];
+    const x = left + index * (width + gap);
+    // Plain shapes, not createTouchButton: the chips are rebuilt on every tap,
+    // and bindPress only detaches its scene listeners on scene shutdown.
+    const pill = scene.add
+      .rectangle(
+        x,
+        y,
+        width,
+        height,
+        selected ? PALETTE.indigo500 : PALETTE.indigo950,
+        selected ? 1 : 0.9,
+      )
+      .setStrokeStyle(1, selected ? PALETTE.indigo400 : PALETTE.indigo500);
+    const text = scene.add
+      .text(
+        x,
+        y,
+        label,
+        uiTextStyle(scene, {
+          fontSize: `${scaleUiX(9)}px`,
+          color: selected ? PALETTE_CSS.zinc100 : PALETTE_CSS.zinc300,
+        }),
+      )
+      .setOrigin(0.5);
+    pill.setInteractive({ useHandCursor: true });
+    pill.on("pointerdown", () => row.onSelect(option));
+    layer.add([pill, text]);
+  });
+}
+
+/** Fills `layer` with the given spells, in `grid` order. */
+function renderSpellPoolGrid(
+  scene: Phaser.Scene,
+  layer: Phaser.GameObjects.Container,
+  spells: readonly SpellDefinition[],
+  onPoolPointerDown: SpellBarSortPanelHandlers["onPoolPointerDown"],
+  grid: SpellPoolGrid,
+): PoolChip[] {
+  layer.removeAll(true);
+  const chips: PoolChip[] = [];
+  spells.forEach((def, index) => {
+    const x = grid.left + (index % grid.columns) * (grid.cell + grid.gap);
+    const y = grid.top + Math.floor(index / grid.columns) * grid.rowStride;
+    const poolSelectable = isSpellPoolSelectable(def);
+    const frame = scene.add
+      .rectangle(
+        x,
+        y,
+        grid.cell,
+        grid.cell,
+        poolSelectable ? PALETTE.indigo900 : PALETTE.zinc800,
+        poolSelectable ? 1 : 0.85,
+      )
+      .setStrokeStyle(2, poolSelectable ? PALETTE.indigo400 : PALETTE.zinc600);
+    const icon = tryAddSpellIcon(scene, x, y, def, grid.cell);
+    const nameLabel = scene.add
+      .text(
+        x,
+        y + grid.cell / 2 + scaleUiY(4),
+        def.shortLabel || def.name,
+        uiTextStyle(scene, {
+          fontSize: `${scaleUiX(POOL_NAME_FONT_PX)}px`,
+          color: poolSelectable ? PALETTE_CSS.zinc200 : PALETTE_CSS.zinc500,
+        }),
+      )
+      .setOrigin(0.5, 0);
+    if (poolSelectable) {
+      frame.setInteractive({ useHandCursor: true });
+      frame.on("pointerdown", (p: Phaser.Input.Pointer) =>
+        onPoolPointerDown(def.id, p),
+      );
+      icon?.setInteractive({ useHandCursor: true });
+      icon?.on("pointerdown", (p: Phaser.Input.Pointer) =>
+        onPoolPointerDown(def.id, p),
+      );
+    }
+    chips.push({
+      spellId: def.id,
+      poolSelectable,
+      frame,
+      icon,
+      nameLabel,
+    });
+    layer.add(frame);
+    if (icon) layer.add(icon);
+    layer.add(nameLabel);
+  });
+  return chips;
 }
 
 function tryAddSpellIcon(
