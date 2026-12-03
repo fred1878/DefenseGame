@@ -237,15 +237,13 @@ describe("talent screen vertical rhythm", () => {
     );
   });
 
-  it("keeps the header emblem and red close inside the header card", () => {
+  it("keeps the header sigil and red close inside the header card", () => {
     const L = TALENT_LAYOUT;
     const midY = L.headerY + L.headerH / 2;
     const headTop = L.headerY;
     const headBottom = L.headerY + L.headerH;
-    // The emblem's oval and the close's enamel frame both need air above and
-    // below them, not just room to squeeze in.
-    expect(midY - L.headerEmblemH / 2).toBeGreaterThanOrEqual(headTop + 4);
-    expect(midY + L.headerEmblemH / 2).toBeLessThanOrEqual(headBottom - 4);
+    // The close's enamel frame needs air above and below it, not just room to
+    // squeeze in.
     expect(midY - L.headerCloseD / 2).toBeGreaterThanOrEqual(headTop + 4);
     expect(midY + L.headerCloseD / 2).toBeLessThanOrEqual(headBottom - 4);
     // The close floats inside the card's right border rather than hugging it,
@@ -255,7 +253,6 @@ describe("talent screen vertical rhythm", () => {
       8,
     );
     expect(closeCx - L.headerCloseD / 2).toBeGreaterThan(370 + 100);
-    expect(L.pad + 30 + L.headerEmblemW / 2).toBeLessThan(L.pad + 56);
   });
 
   it("wraps names inside their column instead of over the next orb", () => {

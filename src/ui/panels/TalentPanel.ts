@@ -45,12 +45,11 @@ import type {
   TalentPactDef,
   TalentTreeDef,
 } from "../../talents/talentTypes";
-import { type UiFrameName, uiPartKey } from "../../content/uiParts";
+import type { UiFrameName } from "../../content/uiParts";
 
 import {
   addUiFrame,
   frameTouchButton,
-  hasUiPart,
   skinRedCloseButton,
 } from "../layout/uiFrame";
 import { talentIconFrame } from "../talentPanel/talentIcons";
@@ -613,15 +612,9 @@ export class TalentPanel {
       panel("btn", L.attuneY, L.attuneH, DG.panel, DG.iron, 12, 1);
     }
 
-    // Header emblem and vigil pill, matching `DgKit.header`.
+    // Header sigil and vigil pill. The sigil stands on its own: the ornate
+    // `gp-oval` crest used elsewhere crops at this card's header height.
     const midY = L.headerY + L.headerH / 2;
-    if (hasUiPart(this.scene, "gp-oval")) {
-      this.frameLayer.add(
-        this.scene.add
-          .image(L.pad + 30, midY, uiPartKey("gp-oval"))
-          .setDisplaySize(L.headerEmblemW, L.headerEmblemH),
-      );
-    }
     this.drawTalentSigil(L.pad + 30, midY);
     const pillW = 100;
     const pillH = L.headerH - 16;
@@ -682,9 +675,8 @@ export class TalentPanel {
   }
 
   /**
-   * Header crest glyph: one bold gold talent star. The line icons the gear
-   * panels use are thin enough to blur into the ornate oval at crest size, so
-   * this is a solid silhouette with a darker gold edge instead.
+   * Header sigil: one bold gold talent star, drawn as a solid silhouette with
+   * a darker gold edge so it still reads at header size.
    */
   private drawTalentSigil(cx: number, cy: number): void {
     const g = this.scene.add.graphics();

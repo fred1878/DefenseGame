@@ -9,11 +9,9 @@ export const TALENT_LAYOUT = {
   headerY: 16,
   headerH: 56,
   /**
-   * Header ornaments, sized to the card's height the way `DgKit.header` sizes
-   * its own (65–76% of the card), so neither crowds the card's edges.
+   * The red close, sized to the card's height the way `DgKit.header` sizes its
+   * ornaments (65–76% of the card), so it does not crowd the card's edges.
    */
-  headerEmblemW: 36,
-  headerEmblemH: 44,
   headerCloseD: 38,
   /**
    * Close centre, measured in from the right edge: enough that the enamel
