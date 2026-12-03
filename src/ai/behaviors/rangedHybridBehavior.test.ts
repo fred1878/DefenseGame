@@ -1,13 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resolveEnemyCombat } from "../../core/enemyTuning";
 import { createRangedHybridCombatState } from "../../entities/EnemyRangedCombat";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
-import { buildNavGrid } from "../../pathfinding/grid";
+import { buildNavGrid, type NavGrid } from "../../pathfinding/grid";
 import { shippedEnemyCombat } from "../../test/shippedEnemyCombat";
 import { createEnemyNav } from "../brainShared";
 import { rangedHybridBehavior } from "./rangedHybrid";
+import { useDefenseMap } from "../../test/defenseMapFixture";
 
-const grid = buildNavGrid([], 40);
+// Built per test, after the fixture map is installed (the grid is sized from the field).
+let grid: NavGrid;
 const base = shippedEnemyCombat("reaver");
 const combatTuning = resolveEnemyCombat(
   "rangedHybrid",
@@ -66,6 +68,11 @@ function setup(mode: "ranged" | "melee" | "retreat" | null, x = 0, y = 0) {
   };
   return { enemy, tick, lastV };
 }
+
+useDefenseMap();
+beforeEach(() => {
+  grid = buildNavGrid([], 40);
+});
 
 describe("rangedHybridBehavior", () => {
   it("retreat mode backs away from the player", () => {

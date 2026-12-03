@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import type { Damageable } from "../../combat/rules/DamageSystem";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
+import { spellById } from "../../content/spells";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import type { Player } from "../../entities/Player";
 import {
@@ -148,6 +149,8 @@ describe("tickDefenseProjectiles onHit", () => {
     tickDefenseProjectiles(base, 16);
 
     expect(setActive).toHaveBeenCalledWith(false);
-    expect(base.status.moveSpeedMultiplier("grunt")).toBeCloseTo(0.3);
+    // ice_bolt's slow comes from spells.json: slowPct 0.7 leaves 30% speed.
+    const slowPct = spellById("ice_bolt")!.onHit!.slowPct!;
+    expect(base.status.moveSpeedMultiplier("grunt")).toBeCloseTo(1 - slowPct);
   });
 });

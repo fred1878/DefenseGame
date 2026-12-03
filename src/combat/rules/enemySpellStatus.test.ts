@@ -8,6 +8,10 @@ import {
   type DamageType,
 } from "./DamageSystem";
 import { EnemySpellStatusMap } from "./enemySpellStatus";
+import { useTuning } from "../../test/tuningFixture";
+
+// 250 ms DoT ticks: the arithmetic below is written for that, not the shipped value.
+useTuning("gameplay", { combat: { dotTickMs: 250 } });
 
 describe("EnemySpellStatusMap", () => {
   it("tracks stun duration independently from root", () => {

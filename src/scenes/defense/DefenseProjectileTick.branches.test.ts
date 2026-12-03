@@ -22,6 +22,7 @@ import {
   tickDefenseProjectiles,
   type DefenseProjectileTickHost,
 } from "./DefenseProjectileTick";
+import { useTuning } from "../../test/tuningFixture";
 
 /** Ground-impact smoke art the lobber FX expects to find in the atlas. */
 const SMOKE_TEXTURES = ["fx_smoke_vfx_a", "fx_smoke_vfx_b"];
@@ -106,6 +107,17 @@ function makeHost(
     ...over,
   } as DefenseProjectileTickHost & HostExtras;
 }
+
+// Hit slack and lob geometry below are written for these values, not the shipped ones.
+useTuning("gameplay", {
+  combat: {
+    enemyProjectileHitSlackPx: 6,
+    playerProjectileHitSlackPx: 6,
+    lobOvershootPx: 12,
+    lobMinTravelPx: 80,
+  },
+});
+useTuning("player", { bodyRadiusWu: 21 });
 
 describe("tickDefenseProjectiles enemy shots", () => {
   afterEach(() => {

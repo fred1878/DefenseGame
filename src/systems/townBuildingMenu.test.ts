@@ -10,6 +10,10 @@ import {
   upgradeYard,
 } from "./townBuildingMenu";
 import { getStructuresConfig } from "../structures/structuresConfig";
+import { useTuning } from "../test/tuningFixture";
+
+// Wall HP maths below is written for a 100 HP base and +50 per level.
+useTuning("gameplay", { wall: { baseHp: 100, hpPerLevel: 50 } });
 
 describe("townBuildingMenu", () => {
   const store = new DataStore();

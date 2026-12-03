@@ -17,6 +17,8 @@ import {
   type PlacementRules,
 } from "./placement";
 import { getStructuresConfig } from "./structuresConfig";
+import { useStructuresFixture } from "../test/structuresFixture";
+import { useDefenseMap } from "../test/defenseMapFixture";
 
 const cfg = () => getStructuresConfig();
 const yard = (yardLevel: number): PlacementRules => ({
@@ -34,6 +36,10 @@ function freeTileOnRow(row: number, skip: number[] = []): number {
   }
   throw new Error("no free tile");
 }
+
+useStructuresFixture();
+
+useDefenseMap();
 
 describe("placement rules", () => {
   it("accepts a legal palisade inside the band", () => {
@@ -211,7 +217,11 @@ describe("placement rules", () => {
       ).toBeNull();
       placed.push({ typeId: "palisade", tileX: x, tileY: row });
     }
-    expect(placed.length).toBeGreaterThanOrEqual(cols - 2);
+    // Every tile that is not a rock took a palisade, whatever the rocks are.
+    let rocks = 0;
+    for (let x = 0; x < cols; x++) if (reserved.has(tileKey(x, row))) rocks++;
+    expect(placed.length).toBeGreaterThan(0);
+    expect(placed.length).toBe(cols - rocks);
   });
 });
 

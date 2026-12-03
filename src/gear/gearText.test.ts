@@ -36,6 +36,7 @@ import type {
   SaveGear,
 } from "./gearTypes";
 import { RIDER_CONDITIONS } from "./gearTypes";
+import { useTuning } from "../test/tuningFixture";
 
 const catalog = gearFixture();
 
@@ -50,6 +51,16 @@ const inst = (
   itemLevel: 1,
   affixes: [],
   ...extra,
+});
+
+// The crit summary rounds to 2 places, and the shot time diff is written for a
+// 100 + 50 + 380 ms ranged cycle: pin those inputs, not the shipped values.
+useTuning("player", {
+  critChancePct: 10,
+  critDamagePct: 50,
+  rangedWindupMs: 100,
+  rangedActiveMs: 50,
+  rangedRecoveryMs: 380,
 });
 
 describe("gearText labels", () => {
