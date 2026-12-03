@@ -6,7 +6,7 @@ import {
   TOWN_SPELL_SORT_PANEL,
 } from "../../config";
 import { spellIconTextureKey } from "../../content/assets";
-import { PARCHMENT_TEXTURE } from "../../content/parchment";
+import { PARCHMENT_SLICE, PARCHMENT_TEXTURE } from "../../content/parchment";
 import { autoCastFlagsForSlots } from "../../content/spellBarAutoCast";
 import { isSpellPoolSelectable } from "../../content/spellPoolReadiness";
 import {
@@ -452,7 +452,7 @@ function addSlotFrame(
     ? PARCHMENT_TEXTURE.slotSelected
     : PARCHMENT_TEXTURE.slot;
   if (!scene.textures?.exists?.(key) || !scene.add?.nineslice) return null;
-  const inset = 10;
+  const { inset } = PARCHMENT_SLICE[key];
   const ns = scene.add
     .nineslice(
       x - cell / 2,
@@ -606,7 +606,7 @@ function parchmentButton(
 }
 
 /** Chips above the pool; the active one is wax-outlined. */
-type SpellPoolChipRow = {
+export type SpellPoolChipRow = {
   catalog: readonly SpellDefinition[];
   filter: SpellPoolFilter;
   /** Chip row centre, in layer coords. */

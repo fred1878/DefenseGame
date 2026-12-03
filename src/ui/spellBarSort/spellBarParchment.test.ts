@@ -6,16 +6,16 @@ import {
   addPaperBox,
   addPaperRule,
   addParchment,
-  canAddParchment,
-  parchmentFill,
 } from "./spellBarParchment";
 
 /** Scene with just the pieces the paper helpers touch. */
-function paperScene(options: { textures?: boolean; nineslice?: boolean } = {}) {
+function paperScene(
+  options: { textures?: boolean; nineslice?: boolean; renderer?: number } = {},
+) {
   const ns = fakeGameObject("nineslice");
   const nineslice = vi.fn(() => ns);
   const scene = {
-    game: { renderer: { type: 2 } },
+    game: { renderer: { type: options.renderer ?? 2 } },
     textures: {
       exists: () => options.textures !== false,
       get: () => ({ setFilter: () => undefined }),
@@ -26,34 +26,12 @@ function paperScene(options: { textures?: boolean; nineslice?: boolean } = {}) {
         fakeGameObject("rectangle", [x, y, w, h, c]),
     },
   };
-  return { scene: asScene(scene), ns, nineslice };
+  return {
+    scene: asScene(scene as unknown as Parameters<typeof asScene>[0]),
+    ns,
+    nineslice,
+  };
 }
-
-describe("canAddParchment", () => {
-  it("needs both the texture and a nine-slice factory", () => {
-    expect(canAddParchment(paperScene().scene, PARCHMENT_TEXTURE.paper)).toBe(
-      true,
-    );
-    expect(
-      canAddParchment(
-        paperScene({ textures: false }).scene,
-        PARCHMENT_TEXTURE.paper,
-      ),
-    ).toBe(false);
-    expect(
-      canAddParchment(
-        paperScene({ nineslice: false }).scene,
-        PARCHMENT_TEXTURE.paper,
-      ),
-    ).toBe(false);
-  });
-
-  it("treats the Canvas renderer as unable to stretch frames", () => {
-    const { scene } = paperScene();
-    (scene.game as unknown as { renderer: { type: number } }).renderer.type = 1;
-    expect(canAddParchment(scene, PARCHMENT_TEXTURE.paper)).toBe(false);
-  });
-});
 
 describe("addParchment", () => {
   it("stretches the piece to the box at its slice scale", () => {
@@ -83,16 +61,19 @@ describe("addParchment", () => {
       addParchment(scene, PARCHMENT_TEXTURE.slot, 0, 0, 40, 40),
     ).toBeNull();
   });
-});
 
-describe("parchmentFill", () => {
-  it("picks the tone each piece is baked against", () => {
-    expect(parchmentFill(PARCHMENT_TEXTURE.paper)).toBe(PARCHMENT.paperPanel);
-    expect(parchmentFill(PARCHMENT_TEXTURE.panel)).toBe(PARCHMENT.paper2);
-    expect(parchmentFill(PARCHMENT_TEXTURE.slot)).toBe(PARCHMENT.paper2);
-    expect(parchmentFill(PARCHMENT_TEXTURE.slotSelected)).toBe(
-      PARCHMENT.paper2,
-    );
+  it("returns null without a nine-slice factory", () => {
+    const { scene } = paperScene({ nineslice: false });
+    expect(
+      addParchment(scene, PARCHMENT_TEXTURE.paper, 0, 0, 40, 40),
+    ).toBeNull();
+  });
+
+  it("returns null on the Canvas renderer, where NineSlice cannot draw", () => {
+    const { scene } = paperScene({ renderer: 1 });
+    expect(
+      addParchment(scene, PARCHMENT_TEXTURE.paper, 0, 0, 40, 40),
+    ).toBeNull();
   });
 });
 
@@ -101,7 +82,26 @@ describe("addPaperBox", () => {
     const { scene } = paperScene();
     const parts = addPaperBox(scene, 0, 0, 100, 50, PARCHMENT_TEXTURE.paper);
     expect(parts).toHaveLength(2);
-    expect((parts[0] as unknown as { kind: string }).kind).toBe("rectangle");
+    const backing = parts[0] as unknown as {
+      kind: string;
+      args: number[];
+    };
+    expect(backing.kind).toBe("rectangle");
+    expect(backing.args[4]).toBe(PARCHMENT.paperPanel);
+  });
+
+  it("backs a slot frame in the darker paper tone", () => {
+    const { scene } = paperScene();
+    const parts = addPaperBox(
+      scene,
+      0,
+      0,
+      40,
+      40,
+      PARCHMENT_TEXTURE.slotSelected,
+    );
+    const backing = parts[0] as unknown as { args: number[] };
+    expect(backing.args[4]).toBe(PARCHMENT.paper2);
   });
 
   it("draws the backing alone without the art", () => {

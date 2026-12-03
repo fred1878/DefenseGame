@@ -15,7 +15,7 @@ const PARCHMENT_HEX = {
   paper: "#dfcdab",
   /** Panel fill: the tone the parchment art is baked against. */
   paperPanel: "#e3d29a",
-  /** Secondary paper: inactive tabs, chips, buttons. */
+  /** Secondary paper: inactive tabs, chips, slot frames, buttons. */
   paper2: "#c4a685",
   /** Rules and hairlines. */
   paper3: "#a58871",
@@ -53,20 +53,6 @@ export const PARCHMENT: Readonly<Record<ParchmentColor, number>> =
 /** Phaser.CANVAS: NineSlice is WebGL only (its canvas renderer is a no-op). */
 const CANVAS_RENDERER = 1;
 
-function canDrawNineSlice(scene: Phaser.Scene): boolean {
-  return (
-    !!scene.add?.nineslice && scene.game?.renderer?.type !== CANVAS_RENDERER
-  );
-}
-
-/** True once `which` art is loaded and the renderer can stretch it. */
-export function canAddParchment(
-  scene: Phaser.Scene,
-  which: ParchmentTexture,
-): boolean {
-  return canDrawNineSlice(scene) && !!scene.textures?.exists?.(which);
-}
-
 /**
  * Stretch a parchment piece to `w × h` at `x, y` (top-left), 9-slice style.
  * Returns null without the texture or on the Canvas renderer, so callers draw
@@ -79,11 +65,16 @@ export function addParchment(
   y: number,
   w: number,
   h: number,
-  alpha = 1,
 ): Phaser.GameObjects.NineSlice | null {
-  if (!canAddParchment(scene, which)) return null;
+  if (
+    !scene.add?.nineslice ||
+    scene.game?.renderer?.type === CANVAS_RENDERER ||
+    !scene.textures?.exists?.(which)
+  ) {
+    return null;
+  }
   const { inset, scale } = PARCHMENT_SLICE[which];
-  const ns = scene.add
+  return scene.add
     .nineslice(
       x,
       y,
@@ -97,22 +88,7 @@ export function addParchment(
       inset,
     )
     .setOrigin(0, 0)
-    .setScale(scale)
-    .setAlpha(alpha);
-  return ns;
-}
-
-/** Flat paper fill for the piece, used when the art cannot draw. */
-export function parchmentFill(which: ParchmentTexture): number {
-  switch (which) {
-    case PARCHMENT_TEXTURE.slot:
-    case PARCHMENT_TEXTURE.slotSelected:
-      return PARCHMENT.paper2;
-    case PARCHMENT_TEXTURE.panel:
-      return PARCHMENT.paper2;
-    default:
-      return PARCHMENT.paperPanel;
-  }
+    .setScale(scale);
 }
 
 /**
@@ -128,8 +104,10 @@ export function addPaperBox(
   h: number,
   which: ParchmentTexture = PARCHMENT_TEXTURE.paper,
 ): Phaser.GameObjects.GameObject[] {
+  const tone =
+    which === PARCHMENT_TEXTURE.paper ? PARCHMENT.paperPanel : PARCHMENT.paper2;
   const parts: Phaser.GameObjects.GameObject[] = [
-    scene.add.rectangle(x, y, w, h, parchmentFill(which), 1).setOrigin(0, 0),
+    scene.add.rectangle(x, y, w, h, tone, 1).setOrigin(0, 0),
   ];
   const art = addParchment(scene, which, x, y, w, h);
   if (art) parts.push(art);

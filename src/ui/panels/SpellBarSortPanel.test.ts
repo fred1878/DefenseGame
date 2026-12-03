@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SPELL_BAR } from "../../config";
 import { spellIconTextureKey } from "../../content/assets";
 import { isSpellPoolSelectable } from "../../content/spellPoolReadiness";
-import { getSpellCatalog } from "../../content/spells";
+import { getSpellCatalog, setSpellCatalog } from "../../content/spells";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { interactiveObjectScreenRect } from "../touch/touchButton";
@@ -306,6 +306,57 @@ describe("SpellBarSortPanel school filter", () => {
     expect(onBar.icon!.alpha).toBeLessThan(1);
     const offBar = views.poolChips.find((c) => c.spellId === B)!;
     expect(offBar.icon!.alpha).toBe(1);
+  });
+});
+
+describe("SpellBarSortPanel pool paging", () => {
+  /** A pool long enough to page, cloned from one selectable shipped spell. */
+  function longCatalog() {
+    const template = getSpellCatalog().find(isSpellPoolSelectable)!;
+    return Array.from({ length: 40 }, (_, i) => ({
+      ...template,
+      id: `page_spell_${i}`,
+      name: `Page Spell ${i}`,
+    }));
+  }
+
+  it("goes back to the first page when the filter changes", () => {
+    const previous = getSpellCatalog();
+    setSpellCatalog(longCatalog());
+    try {
+      const { panel, views } = open();
+      const pageOf = () =>
+        views.poolChips
+          .map((c) => c.spellId)
+          .sort()
+          .join(",");
+      const firstPage = pageOf();
+      expect(firstPage.split(",")).toHaveLength(32);
+      const changePage = (delta: number) =>
+        (
+          panel as unknown as { changePoolPage(d: number): void }
+        ).changePoolPage(delta);
+
+      changePage(1);
+      const secondPage = pageOf();
+      expect(secondPage).not.toBe(firstPage);
+      expect(secondPage.split(",")).toHaveLength(8);
+
+      // A page past the end clamps instead of emptying the pool.
+      changePage(9);
+      expect(pageOf()).toBe(secondPage);
+      changePage(-9);
+      expect(pageOf()).toBe(firstPage);
+
+      // Filtering rebuilds from page one, not from wherever the user was.
+      changePage(1);
+      (
+        panel as unknown as { applyPoolFilter(f: string): void }
+      ).applyPoolFilter("fire");
+      expect(pageOf()).toBe(firstPage);
+    } finally {
+      setSpellCatalog(previous);
+    }
   });
 });
 

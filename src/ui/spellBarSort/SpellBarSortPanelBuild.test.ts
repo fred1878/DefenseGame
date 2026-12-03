@@ -102,9 +102,29 @@ describe("renderSpellPoolSchoolChips", () => {
 });
 
 describe("pool pagination", () => {
+  /** The "Known spells (N)" container, where the page arrows live. */
+  const poolHeader = (root: FakeGameObject) =>
+    (root.list as FakeGameObject[]).find(
+      (child) =>
+        child.kind === "container" &&
+        (child.list as FakeGameObject[]).some(
+          (kid) =>
+            kid.kind === "text" && String(kid.args[2]).startsWith("Known"),
+        ),
+    );
+
+  /** Page arrows the header drew, if any. */
+  const poolArrows = (root: FakeGameObject) => {
+    const header = poolHeader(root);
+    if (!header) return [];
+    return (header.list as FakeGameObject[]).filter(
+      (child) => child.kind === "rectangle" && child.interactive,
+    );
+  };
+
   /** Forty known spells: more than one pool page at the default four rows. */
   function longCatalog() {
-    const template = getSpellCatalog()[0]!;
+    const template = getSpellCatalog().find((s) => (s.baseDamage ?? 0) > 0)!;
     return Array.from({ length: 40 }, (_, i) => ({
       ...template,
       id: `pool_spell_${i}`,
@@ -164,12 +184,41 @@ describe("pool pagination", () => {
       expect(secondPage.filter((id) => firstPage.includes(id))).toEqual([]);
 
       // The header arrows call the panel's onPoolPage so it can keep state.
-      const arrows = (root.list as FakeGameObject[])
-        .flatMap((child) => (child.list as FakeGameObject[] | undefined) ?? [])
-        .filter((child) => child.kind === "rectangle" && child.interactive);
+      // (The fake container never clears, so each render queues another pair.)
+      const arrows = poolArrows(root);
       expect(arrows.length).toBeGreaterThan(0);
-      for (const arrow of arrows) arrow.emit("pointerdown");
-      expect(handlers.onPoolPage).toHaveBeenCalled();
+      expect(arrows.length % 2).toBe(0);
+      for (const arrow of arrows.slice(-2)) arrow.emit("pointerdown");
+      expect(handlers.onPoolPage).toHaveBeenCalledTimes(2);
+    } finally {
+      setSpellCatalog(previous);
+    }
+  });
+
+  it("clamps the page when the filter or a redraw leaves fewer pages", () => {
+    const catalog = longCatalog();
+    const previous = getSpellCatalog();
+    setSpellCatalog(catalog);
+    try {
+      const { ui, root } = build(catalog);
+      ui.renderPool("all", 1);
+      expect(ui.poolPage()).toBe(1);
+
+      // Past the last page (a taller card shrinks the page count): clamp.
+      ui.renderPool("all", 99);
+      expect(ui.poolPage()).toBe(1);
+      expect(ui.poolChips().length).toBeGreaterThan(0);
+
+      // Before the first page: clamp.
+      ui.renderPool("all", -4);
+      expect(ui.poolPage()).toBe(0);
+
+      // A filter with nothing in it has one empty page and draws no arrows.
+      const arrowsBefore = poolArrows(root).length;
+      ui.renderPool("heal", 1);
+      expect(ui.poolPage()).toBe(0);
+      expect(ui.poolChips()).toEqual([]);
+      expect(poolArrows(root)).toHaveLength(arrowsBefore);
     } finally {
       setSpellCatalog(previous);
     }

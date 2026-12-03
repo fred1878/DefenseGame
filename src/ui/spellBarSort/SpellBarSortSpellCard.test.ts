@@ -1,16 +1,12 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { getSpellCatalog } from "../../content/spells";
-import { gearStatsFor } from "../../gear/itemStats";
-import type { StatModifier } from "../../gear/gearTypes";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { gearFixture } from "../../test/gearFixture";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import {
   renderSpellCard,
   spellCardModel,
-  spellCooldownMultiplier,
-  spellHitMultiplier,
   type SpellCardRow,
 } from "./SpellBarSortSpellCard";
 
@@ -151,6 +147,96 @@ describe("spellCardModel", () => {
     expect(cooldown.base).toBe(`${amount(base)}s`);
     expect(cooldown.talents).toBe(`−${amount(base * 0.1)}s`);
     expect(cooldown.total).toBe(`${amount(base * 0.9)}s`);
+  });
+
+  it("keeps the split exact when a talent rescales what gear already adds", () => {
+    // Gear gives +20% fire, the talent +5% spell power. Combat multiplies the
+    // two factors, so the talent step is 6% of the base: the 5% and the 1% it
+    // adds to gear's fire bonus. A plain percent split would lose that point.
+    const fireSpell =
+      getSpellCatalog().find((s) => s.id === "flamestrike") ??
+      getSpellCatalog().find(
+        (s) => s.damageType === "fire" && (s.baseDamage ?? 0) > 0,
+      )!;
+    const model = spellCardModel(fireSpell, {
+      gear: {
+        items: [
+          {
+            uid: 4,
+            baseId: "idol",
+            rarity: "common" as const,
+            itemLevel: 4,
+            affixes: [],
+          },
+        ],
+        equipped: { trinket1: 4 },
+        nextUid: 5,
+      },
+      talents: { ranks: { deep_focus: 1 }, earned: 1 },
+      gearCatalog: catalog,
+      talentCatalog,
+    });
+    const base = fireSpell.baseDamage ?? 0;
+    const damage = rowOf(model.rows, "Damage per hit");
+    expect(numeric(damage.base)).toBeCloseTo(base, 5);
+    expect(numeric(damage.gear)).toBeCloseTo(base * 0.2, 5);
+    expect(numeric(damage.talents)).toBeCloseTo(base * 0.06, 5);
+    expect(numeric(damage.total)).toBeCloseTo(base * 1.26, 5);
+    // The three cells still reconstruct the game's total exactly.
+    expect(
+      numeric(damage.base) + numeric(damage.gear) + numeric(damage.talents),
+    ).toBeCloseTo(numeric(damage.total), 5);
+    // Each column claims only its own stats: gear's fire, the talent's power.
+    expect(model.gear.totals).toBe("Fire +20%");
+    expect(model.talents.totals).toBe("Spell power +5%");
+    expect(model.talents.rows).toEqual([
+      { name: "Deep Focus", text: "+5% Spell power" },
+    ]);
+  });
+
+  it("caps the cooldown at the item cap the runtime uses", () => {
+    const overCap = {
+      config: {},
+      pacts: [],
+      trees: [
+        {
+          id: "haste",
+          name: "Haste",
+          icon: "haste",
+          attunement: [],
+          nodes: [
+            {
+              id: "time_lord",
+              name: "Time Lord",
+              icon: "haste",
+              station: 1,
+              maxRank: 1,
+              requires: [],
+              description: "",
+              perRank: {
+                modifiers: [{ stat: "cooldownPct", value: 120 }],
+                procs: [],
+              },
+            },
+          ],
+        },
+      ],
+    } as unknown as TalentCatalog;
+    const model = spellCardModel(damagingSpell, {
+      gear: emptyGear,
+      talents: { ranks: { time_lord: 1 }, earned: 1 },
+      gearCatalog: catalog,
+      talentCatalog: overCap,
+    });
+    const base = damagingSpell.cooldownMs / 1000;
+    const cap = catalog.statCaps.spellCooldownPct ?? 99;
+    const cooldown = rowOf(model.rows, "Cooldown");
+    expect(cooldown.total).toBe(`${amount(base * (1 - cap / 100))}s`);
+    // Cells are rounded to a tenth, so allow half a tenth of slack.
+    expect(
+      Math.abs(numeric(cooldown.talents) - (base * (1 - cap / 100) - base)),
+    ).toBeLessThan(0.05);
+    expect(model.talents.totals).toBe(`Cooldown −${cap}%`);
   });
 
   it("prices a heal at its authored amount, since spell power skips heals", () => {
@@ -390,7 +476,7 @@ describe("spellCardModel modifier routing", () => {
         {
           uid: 1,
           baseId: "band",
-          rarity: "common",
+          rarity: "common" as const,
           itemLevel: 1,
           affixes: [],
         },
@@ -428,35 +514,11 @@ describe("spellCardModel modifier routing", () => {
   });
 });
 
-describe("spell multipliers", () => {
-  const statsWith = (modifiers: StatModifier[]) =>
-    gearStatsFor(catalog, emptyGear, { modifiers, procs: [] });
-
-  it("applies spell power and the spell's element", () => {
-    const bare = spellHitMultiplier(damagingSpell, statsWith([]));
-    const buffed = spellHitMultiplier(
-      damagingSpell,
-      statsWith([{ stat: "spellPowerPct", value: 20 }]),
-    );
-    expect(bare).toBe(1);
-    expect(buffed).toBeCloseTo(1.2, 6);
-  });
-
-  it("mirrors the cooldown cap", () => {
-    const mult = spellCooldownMultiplier(
-      damagingSpell,
-      statsWith([{ stat: "cooldownPct", value: 20 }]),
-      catalog,
-    );
-    expect(mult).toBeCloseTo(0.8, 6);
-  });
-});
-
 type Labels = string[];
 
 function render(card: Parameters<typeof renderSpellCard>[3]) {
   const scene = fakeScene();
-  const layer = scene.add.container(0, 0);
+  const layer = scene.add.container!(0, 0);
   const height = renderSpellCard(
     asScene(scene),
     layer as unknown as Phaser.GameObjects.Container,

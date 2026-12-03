@@ -61,7 +61,7 @@ export type SpellCardContext = {
 };
 
 /** Card chrome in the panel's 844-tall design units. */
-export const SPELL_CARD_LAYOUT = {
+const SPELL_CARD_LAYOUT = {
   sideMargin: 8,
   padX: 9,
   padY: 10,
@@ -142,12 +142,9 @@ function cooldownPercents(spell: SpellDefinition, p: SpellPercents): number {
   return (p.spellCooldown[spell.id] ?? 0) + p.cooldown;
 }
 
-function cooldownSeconds(
-  spell: SpellDefinition,
-  pct: number,
-  cap: number,
-): number {
-  return (spell.cooldownMs / 1000) * (1 - Math.min(cap, pct) / 100);
+/** Same fallback as the gear runtime, so the card cannot show a shorter cast. */
+function cooldownCapPct(catalog: GearCatalog): number {
+  return catalog.statCaps.spellCooldownPct ?? 99;
 }
 
 /**
@@ -172,19 +169,6 @@ function multiplicationSplit(
   };
 }
 
-function deltaSplit(
-  base: number,
-  gearAfter: number,
-  totalAfter: number,
-): Split {
-  return {
-    base,
-    gear: gearAfter - base,
-    talents: totalAfter - gearAfter,
-    total: totalAfter,
-  };
-}
-
 /**
  * What the selected slot's spell does before and after the gear and talents the
  * save carries. Every number runs the same stat math combat uses (`gearStatsFor`
@@ -206,20 +190,16 @@ export function spellCardModel(
   // Talents alone: subtract the gear step back out of the combined sums.
   const talentsOnly = subtractPercents(totalPercents, gearPercents);
 
-  const gear = column(
-    "Gear",
-    gearPercents,
-    spell,
-    gearContributors(spell, ctx.gear, gearCatalog),
-    gearCatalog,
-  );
-  const talents = column(
-    "Talents",
-    talentsOnly,
-    spell,
-    talentContributors(spell, ctx.talents, talentCatalog),
-    gearCatalog,
-  );
+  const gear: SpellCardColumn = {
+    title: "Gear",
+    totals: totalsLine(gearPercents, spell, gearCatalog),
+    rows: gearContributors(spell, ctx.gear, gearCatalog),
+  };
+  const talents: SpellCardColumn = {
+    title: "Talents",
+    totals: totalsLine(talentsOnly, spell, gearCatalog),
+    rows: talentContributors(spell, ctx.talents, talentCatalog),
+  };
   const rows = statRows(spell, gearPercents, totalPercents, gearCatalog);
 
   return {
@@ -247,7 +227,8 @@ function statRows(
       damageMultiplier(spell, total),
     );
   const addDamage = (label: string, base: number | undefined) => {
-    if ((base ?? 0) > 0) rows.push(row(label, damageSplit(base ?? 0), ""));
+    if (!base || base <= 0) return;
+    rows.push(row(label, damageSplit(base), ""));
   };
 
   addDamage("Damage per hit", spell.baseDamage);
@@ -276,14 +257,16 @@ function statRows(
     addDamage(`Splash burst (${formatAmount(scale * 100)}%)`, splash);
   }
   if (spell.cooldownMs > 0) {
-    const cap = catalog.statCaps.spellCooldownPct ?? 100;
+    const cap = cooldownCapPct(catalog);
+    const coolMult = (p: SpellPercents) =>
+      1 - Math.min(cap, cooldownPercents(spell, p)) / 100;
     rows.push(
       row(
         "Cooldown",
-        deltaSplit(
+        multiplicationSplit(
           spell.cooldownMs / 1000,
-          cooldownSeconds(spell, cooldownPercents(spell, gear), cap),
-          cooldownSeconds(spell, cooldownPercents(spell, total), cap),
+          coolMult(gear),
+          coolMult(total),
         ),
         "s",
       ),
@@ -299,14 +282,10 @@ function subtractPercents(
   const sub = (
     x: Readonly<Record<string, number>>,
     y: Readonly<Record<string, number>>,
-  ) => {
-    const out: Record<string, number> = {};
-    for (const [key, value] of Object.entries(x)) {
-      const left = value - (y[key] ?? 0);
-      if (left !== 0) out[key] = left;
-    }
-    return out;
-  };
+  ) =>
+    Object.fromEntries(
+      Object.entries(x).map(([key, value]) => [key, value - (y[key] ?? 0)]),
+    );
   return {
     spellPower: total.spellPower - gear.spellPower,
     blast: total.blast - gear.blast,
@@ -317,16 +296,6 @@ function subtractPercents(
     element: sub(total.element, gear.element),
     spellCooldown: sub(total.spellCooldown, gear.spellCooldown),
   };
-}
-
-function column(
-  title: string,
-  percents: SpellPercents,
-  spell: SpellDefinition,
-  rows: SpellCardContributor[],
-  catalog: GearCatalog,
-): SpellCardColumn {
-  return { title, totals: totalsLine(percents, spell, catalog), rows };
 }
 
 /** Aggregate of a contributor column, limited to the stats this card shows. */
@@ -369,28 +338,8 @@ function cooldownTotals(
   catalog: GearCatalog,
 ): string[] {
   if (spell.cooldownMs <= 0) return [];
-  const cap = catalog.statCaps.spellCooldownPct ?? 100;
-  const pct = Math.min(cap, cooldownPercents(spell, p));
+  const pct = Math.min(cooldownCapPct(catalog), cooldownPercents(spell, p));
   return pct ? [`Cooldown −${formatAmount(pct)}%`] : [];
-}
-
-/** Damage multiplier the defense scene applies to one cast of `spell`. */
-export function spellHitMultiplier(
-  spell: SpellDefinition,
-  stats: ReturnType<typeof gearStatsFor>,
-): number {
-  return damageMultiplier(spell, percentsFrom(stats));
-}
-
-/** Cooldown multiplier for one spell, capped the way the gear runtime caps it. */
-export function spellCooldownMultiplier(
-  spell: SpellDefinition,
-  stats: ReturnType<typeof gearStatsFor>,
-  gearCatalog: GearCatalog,
-): number {
-  const cap = gearCatalog.statCaps.spellCooldownPct ?? 100;
-  const pct = Math.min(cap, cooldownPercents(spell, percentsFrom(stats)));
-  return Math.max(0, 1 - pct / 100);
 }
 
 function dotTotal(spell: SpellDefinition): number {
