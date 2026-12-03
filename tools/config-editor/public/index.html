@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0908" />
+    <title>Config Studio — DefenseGame</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="stage">
+      <div class="app" id="app">
+        <aside class="rail" id="rail">
+          <div class="brand">
+            <div class="brand-mark">D</div>
+            <div>
+              <div class="brand-name">Config Studio</div>
+              <div class="brand-sub">DefenseGame · public/data</div>
+            </div>
+            <button class="mini-btn rail-close" data-act="close-rail" aria-label="Close menu">✕</button>
+          </div>
+
+          <div class="nav-search">
+            <input placeholder="Filter configs…" aria-label="Filter configs" />
+            <kbd>/</kbd>
+          </div>
+
+          <nav class="nav" id="nav"></nav>
+
+          <div class="rail-foot">
+            <button class="repo-btn" id="repoBtn" data-act="github">
+              <span class="repo-dot" id="repoDot"></span>
+              <span id="repoLabel">Connect GitHub</span>
+            </button>
+            <div class="row"><span id="repoMeta">offline snapshot</span><span class="ok" id="repoState">read-only</span></div>
+          </div>
+        </aside>
+
+        <main class="main">
+          <header class="topbar">
+            <button class="mini-btn menu-btn" data-act="menu" aria-label="Open configs">☰</button>
+            <div class="crumb">
+              <span class="group" id="crumbGroup">Content</span>
+              <span class="slash">/</span>
+              <span class="file" id="crumbFile">enemies.json</span>
+              <span class="schema-ok" id="schemaPill"><span>✓</span> schema ok</span>
+            </div>
+            <div class="top-actions">
+              <div class="seg" role="group" aria-label="Preview size">
+                <button data-act="device" data-device="desktop" class="on">▭ Desktop</button>
+                <button data-act="device" data-device="mobile">▯ Mobile</button>
+              </div>
+              <button class="mini-btn mobile-only-inline" data-act="device" data-device="desktop" title="Back to desktop width" aria-label="Back to desktop width">▭</button>
+              <button class="btn ghost-text" data-act="json">{ } JSON</button>
+              <button class="btn ghost-text" data-act="revert">Revert</button>
+              <button class="btn primary" id="saveBtn" data-act="save" disabled>Saved</button>
+            </div>
+          </header>
+
+          <button class="pr-resume" id="prResume" data-act="pr-resume" hidden></button>
+
+          <section class="page" id="page"></section>
+
+          <footer class="statusbar">
+            <span id="fileStatus">public/data/enemies.json</span>
+            <span class="sep"></span>
+            <span id="rowStatus" class="hide-m">36 entries</span>
+            <span class="sep hide-m"></span>
+            <span class="hide-m" id="syncStatus">snapshot</span>
+            <span class="right">
+              <span class="hide-m">⌘S save · / filter</span>
+              <span id="dirtyFlag" class="ok">all changes saved</span>
+              <span class="sep"></span>
+              <span id="modeStatus">read-only snapshot</span>
+            </span>
+          </footer>
+
+          <div class="scrim" id="scrim" data-act="scrim"></div>
+
+          <aside class="drawer" id="jsonDrawer" aria-label="Raw JSON">
+            <header class="drawer-head">
+              <span class="f" id="jsonTitle">enemies.json</span>
+              <span class="k" id="jsonMeta">raw</span>
+              <button class="btn subtle" data-act="copy" style="margin-left:auto">Copy</button>
+              <button class="mini-btn" data-act="json-close" aria-label="Close JSON">✕</button>
+            </header>
+            <div class="drawer-body"><pre id="jsonBody"></pre></div>
+          </aside>
+        </main>
+      </div>
+      <div class="stage-caption" id="stageCaption">Phone preview · <b>402 × 848</b> · resize or use the toggle</div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <div class="sheet" id="connectSheet" hidden>
+      <div class="sheet-card">
+        <header class="sheet-head">
+          <h2>Connect GitHub</h2>
+          <button class="mini-btn" data-act="sheet-close" aria-label="Close">✕</button>
+        </header>
+        <p class="sheet-copy">
+          Editing from this browser commits to a branch and opens a pull request — this app never writes files directly.
+          Create a <b>fine-grained token</b> for <code>fred1878/DefenseGame</code> with
+          <b>Contents: read and write</b>, <b>Pull requests: read and write</b> and
+          <b>Checks: read</b>, then paste it below.
+          It is kept in this browser only and sent to <code>api.github.com</code>.
+        </p>
+        <label class="sheet-field">Token
+          <input id="ghToken" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" />
+        </label>
+        <div class="sheet-grid">
+          <label class="sheet-field">Owner <input id="ghOwner" value="fred1878" autocomplete="off" spellcheck="false" /></label>
+          <label class="sheet-field">Repository <input id="ghRepo" value="DefenseGame" autocomplete="off" spellcheck="false" /></label>
+          <label class="sheet-field">Base branch <input id="ghBase" value="main" autocomplete="off" spellcheck="false" /></label>
+        </div>
+        <p class="sheet-error" id="connectError" hidden></p>
+        <footer class="sheet-foot">
+          <button class="btn" data-act="demo-mode">Use the offline snapshot</button>
+          <button class="btn primary" data-act="connect">Connect</button>
+        </footer>
+      </div>
+    </div>
+
+    <div class="sheet" id="prSheet" hidden>
+      <div class="sheet-card">
+        <header class="sheet-head">
+          <h2 id="prTitle">Pull request</h2>
+          <button class="mini-btn" data-act="sheet-close" aria-label="Close">✕</button>
+        </header>
+        <div id="prBody" class="pr-body"></div>
+        <footer class="sheet-foot">
+          <button class="btn" id="prCheck" data-act="pr-check">Re-check</button>
+          <a class="btn" id="prLink" href="#" target="_blank" rel="noreferrer">Open on GitHub ↗</a>
+          <button class="btn primary" id="prMerge" data-act="pr-merge" disabled>Merge</button>
+        </footer>
+      </div>
+    </div>
+
+    <script src="sample-data.js"></script>
+    <script src="github.js"></script>
+    <script src="validate.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
