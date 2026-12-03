@@ -1,5 +1,4 @@
 import { tuning } from "../../tuning/gameTuning";
-import { SPELL_BAR } from "../../config";
 import { basePlayerTuning } from "../../config/player";
 import { getGearCatalog } from "../../gear/gearCatalog";
 import { gearStatsFor } from "../../gear/itemStats";
@@ -12,6 +11,8 @@ import {
   normalizeAutoCastSpellIds,
 } from "../../content/spellBarAutoCast";
 import { createDefaultSpellBarSlots } from "../../content/spells";
+import { spellBarFromPages, spellBarPages } from "../../content/spellBarPages";
+import { normalizeBarSlots } from "../../content/spellBarSortSlots";
 import {
   createEmptySaveDefense,
   normalizeSaveDefense,
@@ -43,24 +44,15 @@ export function createNewSave(): SaveGame {
     shops: { trader: null, blacksmith: null, requests: null },
     talents: createEmptyTalents(getTalentCatalog()),
     learnedTraits: [],
-    spellBar: {
-      slots: createDefaultSpellBarSlots(),
-      autoCastSpellIds: createDefaultAutoCastSpellIds(),
-    },
+    spellBar: spellBarFromPages(
+      spellBarPages({
+        slots: createDefaultSpellBarSlots(),
+        autoCastSpellIds: createDefaultAutoCastSpellIds(),
+      }),
+    ),
     defense: createEmptySaveDefense(),
     flags: [],
   };
-}
-
-function normalizeSpellBar(raw?: Partial<SaveSpellBar>): SaveSpellBar {
-  const base = createNewSave().spellBar;
-  const slots = [...(raw?.slots ?? base.slots)];
-  while (slots.length < SPELL_BAR.slotCount) slots.push("");
-  if (slots.length > SPELL_BAR.slotCount) slots.length = SPELL_BAR.slotCount;
-
-  const autoCastSpellIds = normalizeAutoCastSpellIds(slots, raw);
-
-  return { slots, autoCastSpellIds };
 }
 
 const LEGACY_SPELL_ID: Record<string, string> = {
@@ -68,11 +60,22 @@ const LEGACY_SPELL_ID: Record<string, string> = {
   fireball: "fire_bolt",
 };
 
-function remapSpellBarIds(spellBar: SaveSpellBar): SaveSpellBar {
-  return {
-    ...spellBar,
-    slots: spellBar.slots.map((id) => LEGACY_SPELL_ID[id] ?? id),
-  };
+/** One pass: legacy ids remapped, pages built, active page mirrored. */
+function normalizeSpellBar(raw?: Partial<SaveSpellBar>): SaveSpellBar {
+  const base = createNewSave().spellBar;
+  const slots = normalizeBarSlots(raw?.slots ?? base.slots);
+  const autoCastSpellIds = normalizeAutoCastSpellIds(slots, raw);
+  return spellBarFromPages(
+    spellBarPages(
+      {
+        slots,
+        autoCastSpellIds,
+        pages: raw?.pages,
+        activePage: raw?.activePage,
+      },
+      (id) => LEGACY_SPELL_ID[id] ?? id,
+    ),
+  );
 }
 
 export type LegacySavePlayer = Partial<SaveGame["player"]> & {
@@ -109,13 +112,7 @@ function migrateSave(
   },
 ): SaveGame {
   const base = createNewSave();
-  const spellBar = remapSpellBarIds(normalizeSpellBar(save.spellBar));
-  if (save.spellBar?.slots?.length === 3) {
-    spellBar.slots = [
-      ...save.spellBar.slots.map((id) => LEGACY_SPELL_ID[id] ?? id),
-      ...Array(Math.max(0, SPELL_BAR.slotCount - 3)).fill(""),
-    ].slice(0, SPELL_BAR.slotCount);
-  }
+  const spellBar = normalizeSpellBar(save.spellBar);
   return syncPlayerHpMax({
     ...base,
     ...save,
@@ -208,8 +205,18 @@ export function prepareDefenseNight(save: SaveGame): SaveGame {
     player: { ...save.player },
     buildings: { ...save.buildings },
     spellBar: {
+      ...save.spellBar,
       slots: [...save.spellBar.slots],
       autoCastSpellIds: [...save.spellBar.autoCastSpellIds],
+      ...(save.spellBar.pages
+        ? {
+            pages: save.spellBar.pages.map((page) => ({
+              ...page,
+              slots: [...page.slots],
+              autoCastSpellIds: [...page.autoCastSpellIds],
+            })),
+          }
+        : {}),
     },
     flags: [...save.flags],
   };

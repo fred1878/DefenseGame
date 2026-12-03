@@ -4,6 +4,7 @@ import {
 } from "../touch/touchButton";
 import { addButtonTapTarget, type E2eTapTargets } from "../panels/panelE2E";
 import type { PoolChip, SlotView } from "./SpellBarSortPanelBuild";
+import type { PageTabView } from "./SpellBarSortPageTabs";
 
 export type SpellSortSlotHitRect = {
   index: number;
@@ -13,15 +14,19 @@ export type SpellSortSlotHitRect = {
   height: number;
 };
 
-/** Slot / pool / Clear all centers in game coords (540×1200), keyed by test id. */
+/** Slot / page tab / pool / Clear all centers in game coords, keyed by test id. */
 export function spellBarSortE2eTapTargets(
   slotViews: readonly SlotView[],
   poolChips: readonly PoolChip[],
+  pageTabs: readonly PageTabView[],
   clearAllBtn: ReturnType<typeof createTouchButton> | null,
 ): E2eTapTargets {
   const out: E2eTapTargets = {};
   for (let i = 0; i < slotViews.length; i++) {
     addButtonTapTarget(out, `spell-sort-slot-${i}`, slotViews[i]!.frame);
+  }
+  for (const tab of pageTabs) {
+    addButtonTapTarget(out, `spell-sort-page-${tab.index}`, tab.frame);
   }
   for (const chip of poolChips) {
     if (!chip.poolSelectable) continue;

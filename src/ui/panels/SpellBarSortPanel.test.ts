@@ -7,6 +7,7 @@ import { fakeEventData, fakePointer } from "../../test/fakeInput";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { interactiveObjectScreenRect } from "../touch/touchButton";
 import {
+  PAGE_TAB_DOUBLE_TAP_MS,
   SpellBarSortPanel,
   type SpellBarSortResult,
 } from "./SpellBarSortPanel";
@@ -40,7 +41,11 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
     textures: [A, B, C].map((id) => spellIconTextureKey(id)),
   });
   const onDone = vi.fn<(r: SpellBarSortResult) => void>();
-  const panel = new SpellBarSortPanel(asScene(scene), slots, autoCast, onDone);
+  const panel = new SpellBarSortPanel(
+    asScene(scene),
+    { slots, autoCastSpellIds: autoCast },
+    onDone,
+  );
   const views = panel as unknown as Views;
   const targets = () => panel.e2eTapTargets();
   const at = (id: string) => {
@@ -189,7 +194,7 @@ describe("SpellBarSortPanel", () => {
     tapButton(views.clearAllBtn);
     expect(panel.e2eBarSlots()).toEqual(empty());
     expect(views.slotViews[0]!.autoBorder.visible).toBe(false);
-    expect(done()).toEqual({ slots: empty(), autoCastSpellIds: [] });
+    expect(done()).toMatchObject({ slots: empty(), autoCastSpellIds: [] });
   });
 
   it("finishing reports once, destroys the panel and detaches scene listeners", () => {
@@ -360,5 +365,93 @@ describe("SpellBarSortPanel remaining leftover branches", () => {
     } finally {
       def.shortLabel = prev;
     }
+  });
+});
+
+describe("SpellBarSortPanel loadout pages", () => {
+  type PageBox = {
+    state: {
+      activePage: number;
+      pages: { name: string; slots: string[]; autoCastSpellIds: string[] }[];
+    };
+    selectPage(index: number): void;
+    renamePage(index: number): void;
+    onPageTap(index: number): void;
+  };
+  const boxOf = (panel: SpellBarSortPanel) => panel as unknown as PageBox;
+
+  it("starts on the first page with three tabs", () => {
+    const { panel } = open([A]);
+    const box = boxOf(panel);
+    expect(box.state.activePage).toBe(0);
+    expect(box.state.pages).toHaveLength(3);
+    expect(panel.e2eTapTargets()["spell-sort-page-0"]).toBeDefined();
+    expect(panel.e2eTapTargets()["spell-sort-page-2"]).toBeDefined();
+  });
+
+  it("shows each page's own bar and keeps edits apart", () => {
+    const { panel, poolGesture } = open([A]);
+    const box = boxOf(panel);
+    box.selectPage(1);
+    expect(panel.e2eBarSlots()).toEqual(empty());
+    poolGesture(B);
+    expect(panel.e2eBarSlots()[0]).toBe(B);
+
+    box.selectPage(0);
+    expect(panel.e2eBarSlots()[0]).toBe(A);
+    expect(panel.e2eBarSlots()).not.toContain(B);
+  });
+
+  it("ignores a page index that does not exist", () => {
+    const { panel } = open([A]);
+    boxOf(panel).selectPage(9);
+    expect(panel.e2eBarSlots()[0]).toBe(A);
+  });
+
+  it("reports every page on Done, on the page it was left on", () => {
+    const { panel, poolGesture, done } = open([A]);
+    const box = boxOf(panel);
+    box.selectPage(2);
+    poolGesture(B);
+    const result = done();
+    expect(result.activePage).toBe(2);
+    expect(result.slots[0]).toBe(B);
+    expect(result.pages[0]!.slots[0]).toBe(A);
+    expect(result.pages[2]!.slots[0]).toBe(B);
+    // The active page and the saved mirror are the same loadout.
+    expect(result.slots).toEqual(result.pages[2]!.slots);
+  });
+
+  it("renames on a second tap on the same tab inside the window", () => {
+    const { panel } = open([A]);
+    const box = boxOf(panel);
+    const rename = vi.spyOn(box, "renamePage").mockImplementation(() => {});
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    box.onPageTap(1);
+    now.mockReturnValue(1000 + PAGE_TAB_DOUBLE_TAP_MS - 1);
+    box.onPageTap(1);
+    expect(rename).toHaveBeenCalledWith(1);
+  });
+
+  it("treats a slow second tap as another switch, not a rename", () => {
+    const { panel } = open([A]);
+    const box = boxOf(panel);
+    const rename = vi.spyOn(box, "renamePage").mockImplementation(() => {});
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    box.onPageTap(0);
+    now.mockReturnValue(1000 + PAGE_TAB_DOUBLE_TAP_MS + 1);
+    box.onPageTap(0);
+    expect(rename).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page name when a rename is cancelled", () => {
+    const { panel } = open([A]);
+    const box = boxOf(panel);
+    box.state.pages[0]!.name = "Ember";
+    // No document in unit tests: the overlay no-ops and the name stays.
+    box.renamePage(0);
+    expect(box.state.pages[0]!.name).toBe("Ember");
+    box.renamePage(7);
+    expect(box.state.pages[0]!.name).toBe("Ember");
   });
 });
