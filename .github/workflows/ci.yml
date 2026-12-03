@@ -92,6 +92,24 @@ jobs:
           echo "Planned run_e2e=$run_e2e (e2e_paths=$e2e_paths event=$event conflict=$conflict)"
           echo "run_e2e=$run_e2e" >> "$GITHUB_OUTPUT"
 
+  # Cheap front-end gate for the e2e shards: typecheck + lint only (~50 s with
+  # `npm ci`). The heavy checks — coverage, knip, the atlas check, the menu
+  # counters, the build — stay in `verify`, which the shards no longer wait on.
+  # `verify` keeps its own typecheck/lint so the required check stands alone.
+  static:
+    needs: changes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --include=dev
+      - run: npm run typecheck
+      - name: Lint (Biome)
+        run: npm run lint
+
   verify:
     needs: changes
     runs-on: ubuntu-24.04
@@ -147,29 +165,14 @@ jobs:
           name: vitest-coverage
           path: coverage/
           retention-days: 14
+      # Production build only: the e2e shards build their own VITE_E2E dist.
       - name: Production build
-        if: needs.changes.outputs.run_e2e != 'true'
         run: npm run build:app
         env:
           VITE_BUILD_ID: ${{ github.sha }}
-      - name: E2E production build
-        if: needs.changes.outputs.run_e2e == 'true'
-        run: npm run build:app
-        env:
-          VITE_E2E: "true"
-          # Same id as `npm run build:e2e`: the Town header prints it.
-          VITE_BUILD_ID: e2e-local
-          VITE_BASE: /
-      - name: Upload e2e dist
-        if: needs.changes.outputs.run_e2e == 'true'
-        uses: actions/upload-artifact@v6
-        with:
-          name: dist-e2e
-          path: dist/
-          retention-days: 1
 
   e2e-shard:
-    needs: [changes, verify]
+    needs: [changes, static]
     runs-on: ubuntu-24.04
     # Sharded: 3 jobs x 3 workers was the fastest reliable layout in the
     # worker/shard benchmark (see docs/TESTING.md). One 8-worker job on a
@@ -199,12 +202,17 @@ jobs:
       - if: needs.changes.outputs.run_e2e == 'true'
         run: npm ci --include=dev
 
-      - name: Download e2e dist from verify
+      # Each shard builds its own dist so it can start alongside `verify`
+      # instead of waiting for its build step. `build:app` is ~1.2 s (Phaser is
+      # a prebuilt UMD alias), cheaper than the artifact round trip it replaces.
+      - name: Build e2e dist
         if: needs.changes.outputs.run_e2e == 'true'
-        uses: actions/download-artifact@v7
-        with:
-          name: dist-e2e
-          path: dist/
+        run: npm run build:app
+        env:
+          VITE_E2E: "true"
+          # Same id as `npm run build:e2e`: the Town header prints it.
+          VITE_BUILD_ID: e2e-local
+          VITE_BASE: /
 
       - name: Cache Playwright browsers
         if: needs.changes.outputs.run_e2e == 'true'

@@ -26,13 +26,14 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 
 **The economy sim is not a gate, and it is opt-in.** `src/sim/**` tests describe the balance (win rates, what each strategy buys, how much gold a night is worth), so they live in `vitest.sim.config.ts` and run with `npm run test:sim`. A failed sim run means "the sim says the balance moved" — a warning to read, not a build to fix. `npm run verify` never runs it, and **no CI workflow runs it automatically** — the only runner is the hand-dispatched `sim.yml` (Actions → *Simulation sweeps* → *Run workflow*), which exists because a full sweep can exhaust an agent container: run `test:sim` or any `sim:*` script only when the user explicitly asks for a sim run. Keep game-behaviour assertions that must never drift in the normal suite; keep anything that depends on the tuned numbers in the sim suite.
 
-The **`e2e`** job **needs `verify`** (they run sequentially, not in parallel). Each job still has its own `npm ci --include=dev`. When e2e is skipped, the e2e job is a single skip step (still green).
+The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the small `static` job (`typecheck` + `lint`), so they run **alongside** the coverage/knip/atlas/menu-counter work and each shard builds its own `dist` (`build:app` with `VITE_E2E=true`, about a second). `verify` keeps its own `typecheck` and `lint` so the required check stands alone. Each job still has its own `npm ci --include=dev`. When e2e is skipped, the e2e job is a single skip step (still green).
 
 | Job | Steps |
 |-----|--------|
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then `build:app` (Vite build without a second `tsc`; production, or E2E build when `run_e2e`) |
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
-| `e2e` | Starts after `verify`. When `run_e2e`: downloads the e2e `dist` artifact, Playwright (Chromium). Otherwise one skip step (job still green). |
+| `static` | `typecheck` + `lint` only. The gate the e2e shards wait on |
+| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
+| `e2e` | Starts after `static`, in parallel with `verify`. When `run_e2e`: each shard runs `build:app` with `VITE_E2E=true` for its own `dist`, then Playwright (Chromium). Otherwise one skip step (job still green). |
 
 **When Playwright runs**
 
@@ -41,11 +42,11 @@ The **`e2e`** job **needs `verify`** (they run sequentially, not in parallel). E
 | **PR → `main`** | Only if the diff touches gameplay paths (`src/`, `e2e/`, `public/`, `index.html`, Vite/TS/Playwright config, `package*.json`). Docs / other `.github/workflows` → skipped. |
 | **Push to `main`** | Only if paths match **and** the commit is a **merge commit that resolved conflicts** (auto-merge tree ≠ landed tree, or `merge-tree` reports conflicts). Clean squash/merge → skipped on `main`. |
 
-Wall-clock time is roughly **verify + e2e** when e2e runs (e2e waits for verify); doc-only PRs are usually **`verify` only**.
+Wall-clock time is roughly **`max(verify, e2e)`** when e2e runs, because the shards overlap `verify`; doc-only PRs are usually **`verify` only** (plus the short `static` job).
 
 **Menu open cost.** `verify` also runs `npm run perf:menus:check`: the headless build benchmark with `MENU_BENCH_GATE=1`, which fails when a Town menu builds more `objects` / `texts` / `labels` / `textures` / `icons` than `scripts/data/menu-build-baseline.json` allows (see [MENU_PERF.md](./MENU_PERF.md)). It takes about a second and never reads the millisecond columns. What it cannot see — Phaser text shaping, GPU texture uploads, tap→frame — is measured by `scripts/perf/menu-audit.mjs`: `menu-performance.yml` on PRs that touch UI paths, and `.github/workflows/menu-perf-trend.yml` daily at DPR 3 (trend only, no gate, results in the job summary and a 30-day artifact).
 
-**Job failure:** a failure in `verify` skips a real e2e run (`e2e` needs `verify`). A failure leaves the workflow at conclusion **failure**, not self-cancelled. PR pushes use workflow **concurrency** (`cancel-in-progress`) to drop superseded runs on the same PR.
+**Job failure:** a failure in `static` (`typecheck` / `lint`) skips the e2e shards; a failure in `verify`'s later steps no longer stops them, so a verify-red PR still runs the shards and reports red on both checks. A failure leaves the workflow at conclusion **failure**, not self-cancelled. PR pushes use workflow **concurrency** (`cancel-in-progress`) to drop superseded runs on the same PR.
 
 Local inner loop: `npm run verify` (typecheck + Vitest). The full gate (`knip`, the town atlas check, coverage, the menu counters, the build) runs on **GitHub runners in the PR's `verify` job** — `main` only accepts PRs with green `verify` and `e2e`, so a lean local run plus that PR check is the expected loop. Before a merge-ready PR you can still run `npm run build` locally, and when gameplay paths change `npm run build:e2e && npm run test:e2e`.
 
