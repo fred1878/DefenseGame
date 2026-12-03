@@ -1672,7 +1672,7 @@
     el.textContent = message;
   }
 
-  function openConnect() {
+  function openConnect(focus = true) {
     const c = GH.current();
     if (c) {
       $("#ghOwner").value = c.owner;
@@ -1681,7 +1681,8 @@
     }
     $("#connectError").hidden = true;
     $("#connectSheet").hidden = false;
-    $("#ghToken").focus();
+    // Focusing on load would throw up the phone keyboard and zoom the page.
+    if (focus) $("#ghToken").focus();
   }
 
   function closeSheets() {
@@ -1800,6 +1801,9 @@
       rerender();
       updateCrumb(pageOf(state.page));
     }
+    // With nothing saved there is nowhere useful to land, so ask for the token
+    // straight away instead of showing a read-only snapshot nobody can save from.
+    if (!GH.isConnected()) openConnect(false);
     paintSave();
     new ResizeObserver(applyViewport).observe($("#app"));
     window.addEventListener("resize", applyViewport);
