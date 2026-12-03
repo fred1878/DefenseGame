@@ -129,8 +129,10 @@
           <button class="mini-btn" data-act="sheet-close" aria-label="Close">✕</button>
         </header>
         <div id="prBody" class="pr-body"></div>
+        <p class="sheet-error" id="prError" hidden></p>
         <footer class="sheet-foot">
           <button class="btn" id="prCheck" data-act="pr-check">Re-check</button>
+          <button class="btn" id="prSync" data-act="pr-sync" hidden>Update branch</button>
           <a class="btn" id="prLink" href="#" target="_blank" rel="noreferrer">Open on GitHub ↗</a>
           <button class="btn primary" id="prMerge" data-act="pr-merge" disabled>Merge</button>
         </footer>

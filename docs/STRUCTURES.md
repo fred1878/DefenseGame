@@ -78,9 +78,9 @@ Turret logic is `tickTurret` / `pickTurretTarget` in `src/structures/structureCo
 
 ## Upgrades and Yard levels (P9)
 
-- Every type has up to three tiers in `levels`; `levels[n].cost` is the **increment** to reach tier n+1 from n. `structureUpgradeQuote` / `upgradeStructure` (`structureEconomy.ts`) price and apply it; Fortify's card shows an **Upgrade** button (`L2 · 13g`), or `Yard L2` when the Yard is too low (`tierByYardLevel`).
+- Every type has three or more tiers in `levels`; `levels[n].cost` is the **increment** to reach tier n+1 from n. `structureUpgradeQuote` / `upgradeStructure` (`structureEconomy.ts`) price and apply it; Fortify's card shows an **Upgrade** button (`L2 · 13g`), or `Yard L2` when the Yard is too low (`tierByYardLevel`).
 - Upgrading keeps the **HP and charge fraction** (a damaged wall stays proportionally damaged: an upgrade is not a free repair) and never lowers either. Selling refunds `refundPct` of **all** gold invested (build + upgrades), scaled by condition (the lower of HP share and charge share); repair never costs more than selling and rebuying (`invested - refund`). Ruins cannot be upgraded (rebuild first).
-- Yard level gates: types (`types[].yardLevel`), tier (`tierByYardLevel`), cap (`maxStructuresByYardLevel` 8 / 14 / 20) and the build band (Yard 3 widens it to rows 1-18). The sandbox ignores all of these.
+- Yard level gates: types (`types[].yardLevel`), tier (`tierByYardLevel`), cap (`maxStructuresByYardLevel` 8 / 14 / 20) and the build band (Yard 3 widens it to rows 1-18). Both Yard arrays carry one row per Yard level, so a longer pair (with `buildings.json` `yard.maxLevel`) extends the Yard past L3. The sandbox ignores all of these.
 - Art: the palisade has per-tier sprites (woodpile, stone fence, castle wall); other types reuse their body sprite for every tier.
 - Tests: `structureEconomy.test.ts` (quote, gating, fractions, refund), `fortifyController.test.ts`, `FortifyScene.scene.test.ts` (real pointer taps through the Yard gate), `e2e/fortify.spec.ts`.
 

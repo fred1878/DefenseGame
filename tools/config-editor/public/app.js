@@ -988,35 +988,83 @@
         const max = Math.max(...costs, 1);
         const total = costs.reduce((a, c) => a + c, 0);
         return card(human(id), `
-          <div class="build-head"><div class="build-effect">${esc(b.effect || "—")}</div><span class="chip">max level ${b.maxLevel}</span></div>
+          <div class="build-head"><div class="build-effect">${esc(b.effect || "—")}</div>
+            <label class="build-max">max level
+              <input class="cell-input" type="number" min="1" step="1" value="${fmt(b.maxLevel)}" data-dirty-input data-path="${esc(`${id}.maxLevel`)}" aria-label="${esc(id)} max level">
+            </label>
+          </div>
           <div class="cost-bars">${costs.map((c, i) => `<div class="cost-bar" title="L${i + 1} · ${c}g">
-            <span class="c">${c}</span><i style="height:${Math.max(4, (c / max) * 100)}%"></i><span>L${i + 1}</span>
+            <input class="cell-input cost-input" type="number" min="0" step="1" value="${fmt(c)}" data-dirty-input data-path="${esc(`${id}.costByLevel.${i}`)}" aria-label="${esc(id)} L${i + 1} cost">
+            <i style="height:${Math.max(4, (c / max) * 100)}%"></i><span>L${i + 1}</span>
           </div>`).join("")}</div>
           <div class="total-row"><span>${costs.length} levels</span><b>${total}g to max</b></div>
-          <div class="k">${id} · costByLevel[${costs.length}]</div>`, "cost curve");
+          <div class="card-actions">
+            <button class="btn subtle small" data-act="level-add" data-kind="building" data-id="${id}">+ Level</button>
+            <button class="btn subtle danger small" data-act="level-remove" data-kind="building" data-id="${id}"${costs.length <= 1 ? " disabled" : ""}>− Level</button>
+            <span class="k">${id} · costByLevel[${costs.length}]</span>
+          </div>`, "cost curve");
       }).join("")}</div>
-      ${note("The bars make a steep late level obvious at a glance: wall L7→L8 costs as much as L1→L3 combined.")}`;
+      ${note(`Each rung's number is its cost. <b>+ Level</b> adds the next rung and raises <code class="k">maxLevel</code> with it, so <code class="k">yard</code> can reach L5 — then add matching Yard rows on <b>Structures</b>.`)}`;
   }
 
   /* ---------------------------------------------------------------- page: structures */
   function renderStructures() {
     const s = D.structures;
     const typeRows = Object.entries(s.types || {});
-    return pageHead("Structures", `${typeRows.length} types`, "Placement rules sit above the per-type cost and HP ladder.")
+    const columns = Math.max(0, ...typeRows.map(([, t]) => (t.levels || []).length));
+    const yardLevels = (s.maxStructuresByYardLevel || []).length;
+    const ladderHead = Array.from({ length: columns }, (_, i) => `<th class="num">L${i + 1} hp / cost</th>`).join("");
+
+    // hp and cost per tier are one editable pair, so a wide ladder still fits.
+    const ladderCells = (id, levels) => Array.from({ length: columns }, (_, i) => {
+      const lv = levels[i];
+      if (!lv) return `<td class="num"><span class="k">—</span></td>`;
+      const base = `types.${id}.levels.${i}`;
+      return `<td class="num"><div class="pair">
+        <label class="ladder-pair"><span>hp</span><input class="cell-input" type="number" min="0" step="1" value="${fmt(lv.hp)}" data-dirty-input data-path="${esc(`${base}.hp`)}" aria-label="${esc(id)} L${i + 1} HP"></label>
+        <label class="ladder-pair"><span>cost</span><input class="cell-input" type="number" min="0" step="1" value="${fmt(lv.cost)}" data-dirty-input data-path="${esc(`${base}.cost`)}" aria-label="${esc(id)} L${i + 1} cost"></label>
+      </div></td>`;
+    }).join("");
+
+    const table = `<div class="table-wrap"><table>
+      <thead><tr>
+        <th>Type</th><th class="num">W × H</th>
+        <th class="num" title="Per-type cap on one layout; 0 = only the total cap applies">Max</th>
+        <th class="num" title="Yard level that unlocks this type">Yard</th>
+        ${ladderHead}<th class="num">Levels</th>
+      </tr></thead>
+      <tbody>${typeRows.map(([id, t]) => {
+        const levels = t.levels || [];
+        const base = `types.${id}`;
+        return `<tr>
+          <td><span class="row-name">${esc(t.label || id)}</span><span class="id block">${id}</span></td>
+          <td class="num"><div class="pair">
+            <input class="cell-input" type="number" min="1" step="1" value="${fmt(t.w)}" data-dirty-input data-path="${esc(`${base}.w`)}" aria-label="${esc(id)} width">
+            <span class="x">×</span>
+            <input class="cell-input" type="number" min="1" step="1" value="${fmt(t.h)}" data-dirty-input data-path="${esc(`${base}.h`)}" aria-label="${esc(id)} height">
+          </div></td>
+          <td class="num"><input class="cell-input" type="number" min="0" step="1" value="${fmt(t.maxPerLayout)}" data-dirty-input data-path="${esc(`${base}.maxPerLayout`)}" aria-label="${esc(id)} max per layout"></td>
+          <td class="num"><input class="cell-input" type="number" min="1" step="1" value="${fmt(t.yardLevel)}" data-dirty-input data-path="${esc(`${base}.yardLevel`)}" aria-label="${esc(id)} yard level"></td>
+          ${ladderCells(id, levels)}
+          <td class="num"><div class="pair">
+            <button class="mini-btn" data-act="level-add" data-kind="type" data-id="${id}" title="Add a level to this ladder" aria-label="Add a level to ${esc(id)}">+</button>
+            <button class="mini-btn" data-act="level-remove" data-kind="type" data-id="${id}" title="Remove the last level" aria-label="Remove the last ${esc(id)} level"${levels.length <= 3 ? " disabled" : ""}>−</button>
+          </div></td>
+        </tr>`;
+      }).join("")}</tbody>
+    </table></div>`;
+
+    return pageHead("Structures", `${typeRows.length} types`, "Every cap, size and ladder rung is editable in place.")
       + `<div class="settings-grid">
-        ${card("Rules", rowsOf(s, ["types", "breach"]), "placement, economy & repair")}
+        ${card("Rules", rowsOf(s, ["types", "breach"]) + `<div class="num-array-foot">
+          <span class="k">${yardLevels} yard levels · cap ${(s.maxStructuresByYardLevel || []).join(" / ")} · tier ${(s.tierByYardLevel || []).join(" / ")}</span>
+          <button class="btn subtle small" data-act="yard-add">+ Yard level</button>
+          <button class="btn subtle danger small" data-act="yard-remove"${yardLevels <= 3 ? " disabled" : ""}>− Yard level</button>
+        </div>`, "placement, economy & repair")}
         ${s.breach ? card("Breach", rowsOf(s.breach, [], ["breach"]), "breach") : ""}
-        <div class="wide">${`<div class="table-wrap"><table>
-          <thead><tr><th>Type</th><th class="num">Size</th><th class="num">Max</th><th class="num">Yard</th>${(typeRows[0]?.[1].levels || []).map((_, i) => `<th class="num">L${i + 1} hp / cost</th>`).join("")}</tr></thead>
-          <tbody>${typeRows.map(([id, t]) => `<tr>
-            <td><span class="row-name">${esc(t.label || id)}</span><span class="id block">${id}</span></td>
-            <td class="num"><span class="k">${t.w}×${t.h}</span></td>
-            <td class="num"><span class="k">${t.maxPerLayout}${t.maxPerLayout === 0 ? " (off)" : ""}</span></td>
-            <td class="num"><span class="chip tiny">${t.yardLevel}</span></td>
-            ${(t.levels || []).map((lv) => `<td class="num"><span class="k">${lv.hp} / ${lv.cost}g</span></td>`).join("")}
-          </tr>`).join("")}</tbody>
-        </table></div>`}</div>
-      </div>`;
+        <div class="wide">${table}</div>
+      </div>
+      ${note(`A type's ladder is its hp/cost per tier. <b>+ Yard level</b> adds a matching cap/tier row so the Yard can pass L3; the Yard's own top level is <code class="k">buildings.json → yard.maxLevel</code>.`)}`;
   }
 
   /* ---------------------------------------------------------------- page: spells */
@@ -1265,6 +1313,82 @@
     validateDirty();
   }
 
+  /** Dirty bookkeeping for a change that is not a single input (array length edits). */
+  function touchPath(path) {
+    changedPaths.add(`${state.page}:${path}`);
+    state.dirty = changedPaths.size;
+    state.dirtyPages.add(state.page);
+    paintSave();
+    renderNav();
+    validateDirty();
+  }
+
+  /** Next rung of a ladder: continue the step of the last two levels, never shrink. */
+  function stepValue(last, prev, floor) {
+    const value = last ?? floor;
+    if (value === 0 && floor === 0) return 0; // traps keep hp 0
+    const gap = value - (prev ?? value);
+    return Math.max(floor, Math.round(value + (gap > 0 ? gap : Math.max(1, value * 0.4))));
+  }
+
+  /** Add or remove the last level of one structure type (its hp/cost ladder). */
+  function changeTypeLevels(id, dir) {
+    const type = D.structures.types?.[id];
+    if (!type || !Array.isArray(type.levels)) return null;
+    const levels = type.levels;
+    if (dir > 0) {
+      const last = levels[levels.length - 1] || { hp: 0, cost: 1 };
+      const prev = levels[levels.length - 2];
+      levels.push({ ...last, hp: stepValue(last.hp, prev?.hp, 0), cost: stepValue(last.cost, prev?.cost, 1) });
+      return `types.${id}.levels.${levels.length - 1}.hp`;
+    }
+    // The loader needs at least three tiers per type.
+    if (levels.length <= 3) return null;
+    levels.pop();
+    return `types.${id}.levels.${levels.length - 1}.cost`;
+  }
+
+  /** Add or remove the last upgrade level of a town building (the Yard's top level). */
+  function changeBuildingLevels(id, dir) {
+    const building = D.buildings[id];
+    if (!building) return null;
+    if (!Array.isArray(building.costByLevel)) building.costByLevel = [];
+    const costs = building.costByLevel;
+    if (dir > 0) {
+      const last = costs[costs.length - 1] ?? 10;
+      costs.push(stepValue(last, costs[costs.length - 2], 1));
+      building.maxLevel = costs.length;
+      return `${id}.costByLevel.${costs.length - 1}`;
+    }
+    if (costs.length <= 1) return null;
+    costs.pop();
+    building.maxLevel = costs.length;
+    return `${id}.maxLevel`;
+  }
+
+  /** Add or remove a Yard level: the cap and tier tables always grow together. */
+  function changeYardLevels(dir) {
+    const s = D.structures;
+    const caps = s?.maxStructuresByYardLevel;
+    const tiers = s?.tierByYardLevel;
+    if (!Array.isArray(caps) || !Array.isArray(tiers)) return null;
+    if (dir > 0) {
+      const lastCap = caps[caps.length - 1] ?? 0;
+      caps.push(stepValue(lastCap, caps[caps.length - 2], 1));
+      const top = Math.max(
+        tiers[tiers.length - 1] ?? 1,
+        ...Object.values(s.types || {}).map((t) => (t.levels || []).length),
+      );
+      // A new Yard level unlocks one tier above the last, when a ladder has it.
+      tiers.push(Math.min(top, (tiers[tiers.length - 1] ?? 1) + 1));
+      return `maxStructuresByYardLevel.${caps.length - 1}`;
+    }
+    if (caps.length <= 3) return null;
+    caps.pop();
+    tiers.pop();
+    return `maxStructuresByYardLevel.${caps.length - 1}`;
+  }
+
   function clearDirty() {
     changedPaths.clear();
     state.dirty = 0;
@@ -1438,6 +1562,8 @@
     $("#prTitle").textContent = `PR #${pull.number}`;
     $("#prLink").href = pull.html_url;
     $("#prBody").innerHTML = `<div class="pr-branch">${esc(branch)} → ${esc(GH.current()?.base || "main")}</div><p class="k">Loading checks…</p>`;
+    $("#prError").hidden = true;
+    $("#prSync").hidden = true;
     $("#prMerge").disabled = true;
     $("#prCheck").disabled = true;
     $("#prSheet").hidden = false;
@@ -1474,20 +1600,33 @@
           })
           .join("")
       : `<div class="pr-check"><span>no checks yet</span><span class="wait">waiting</span></div>`;
+    const base = GH.current()?.base || "main";
+    const behind = !status.merged && status.mergeableState === "behind";
     const line = status.merged
       ? "Merged"
-      : status.state === "success"
-        ? "All checks passed — ready to merge"
-        : status.state === "failure"
-          ? "A check failed"
-          : status.checks.length
-            ? "Checks running…"
-            : "Waiting for checks to start…";
+      : behind
+        ? "Checks passed on an older commit"
+        : status.state === "success"
+          ? "All checks passed — ready to merge"
+          : status.state === "failure"
+            ? "A check failed"
+            : status.checks.length
+              ? "Checks running…"
+              : "Waiting for checks to start…";
+    const ruled = status.mergeableState === "dirty"
+      ? "This branch has conflicts — resolve them on GitHub, then re-check."
+      : status.mergeableState === "blocked"
+        ? "A branch rule holds the merge until the checks pass."
+        : "";
     $("#prBody").innerHTML = `
-      <div class="pr-branch">${esc(branch)} → ${esc(GH.current()?.base || "main")}</div>
+      <div class="pr-branch">${esc(branch)} → ${esc(base)}</div>
       <div class="k">${line}</div>
+      ${behind ? `<p class="pr-note">${esc(base)} moved on — this branch is behind. Update it to rerun the checks, then merge.</p>` : ""}
+      ${ruled ? `<p class="pr-note">${esc(ruled)}</p>` : ""}
       <div class="pr-checks">${rows}</div>`;
-    $("#prMerge").disabled = status.merged || !(status.state === "success" && status.mergeable !== false);
+    $("#prSync").hidden = status.merged || !behind;
+    $("#prSync").disabled = false;
+    $("#prMerge").disabled = status.merged || behind || !(status.state === "success" && status.mergeable !== false);
     $("#prCheck").disabled = false;
     stopPolling();
     // GitHub starts the check runs after the commit lands, so the first look is almost
@@ -1503,6 +1642,7 @@
     const btn = $("#prMerge");
     btn.disabled = true;
     btn.textContent = "Merging…";
+    showPrError("");
     try {
       await GH.mergePull(pull.number, state.pullStatus?.sha);
       stopPolling();
@@ -1512,11 +1652,56 @@
       closeSheets();
       await loadFromGitHub(GH.current());
     } catch (error) {
-      toast(`Merge failed: ${error.message}`);
+      // GitHub refuses the merge once the base moved on. Say so in the sheet and
+      // offer the branch update that fixes it, instead of only a toast under the blur.
+      const base = GH.current()?.base || "main";
+      const message = movedOn(error)
+        ? `${base} moved on — update the branch, then merge again`
+        : `Merge failed: ${error.message}`;
+      showPrError(message);
+      toast(message);
+      if (movedOn(error)) $("#prSync").hidden = false;
       btn.disabled = false;
       $("#prCheck").disabled = false;
     } finally {
       btn.textContent = "Merge";
+    }
+  }
+
+  /** GitHub's "not up to date" refusal: a 409, or a 405 naming the base branch. */
+  function movedOn(error) {
+    const message = String(error?.message || "");
+    return error?.status === 409 || /base branch was modified|not up to date|behind/i.test(message);
+  }
+
+  /** Sheet-level error line, so an open sheet's blur never hides the reason. */
+  function showPrError(message) {
+    const el = $("#prError");
+    if (!el) return;
+    el.hidden = !message;
+    el.textContent = message || "";
+  }
+
+  /** Merge the base branch into the PR's head, then re-check on the new commit. */
+  async function updatePullBranch() {
+    const pull = state.pull;
+    const btn = $("#prSync");
+    if (!pull) return;
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Updating…";
+    showPrError("");
+    try {
+      await GH.updateBranch(pull.number, state.pullStatus?.sha);
+      toast(`Branch updated from ${GH.current()?.base || "main"} — checks restarting`);
+      // GitHub answers 202 before the merge commit exists; give it a moment.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await showPull(pull, state.pullBranch, true);
+    } catch (error) {
+      showPrError(`Update failed: ${error.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
     }
   }
 
@@ -1597,7 +1782,23 @@
     if (act === "sheet-close") return closeSheets();
     if (act === "pr-check") return showPull(state.pull, state.pullBranch, true);
     if (act === "pr-merge") return mergePull();
+    if (act === "pr-sync") return updatePullBranch();
     if (act === "pr-resume") return resumePull();
+    if (act === "level-add" || act === "level-remove") {
+      const dir = act === "level-add" ? 1 : -1;
+      const path = target.dataset.kind === "building"
+        ? changeBuildingLevels(target.dataset.id, dir)
+        : changeTypeLevels(target.dataset.id, dir);
+      if (!path) return;
+      touchPath(path);
+      return refresh();
+    }
+    if (act === "yard-add" || act === "yard-remove") {
+      const path = changeYardLevels(act === "yard-add" ? 1 : -1);
+      if (!path) return;
+      touchPath(path);
+      return refresh();
+    }
     if (act === "copy") {
       navigator.clipboard?.writeText($("#jsonBody").textContent)
         .then(() => toast("Copied JSON"), () => toast("Copy blocked by the browser"));

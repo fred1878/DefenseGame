@@ -82,7 +82,65 @@ window.CONFIG_VALIDATE = (() => {
     }
   }
 
-  const BY_FILE = { "enemies.json": validateEnemies };
+  /** Mirrors `normalizeStructures`: at least 3 tiers per type, one cap/tier row per Yard level. */
+  function validateStructures(doc, _ctx, out) {
+    const caps = doc.maxStructuresByYardLevel;
+    const tiers = doc.tierByYardLevel;
+    const topTier = Math.max(
+      3,
+      ...Object.values(doc.types || {}).map((t) => (Array.isArray(t?.levels) ? t.levels.length : 0)),
+    );
+    if (!Array.isArray(caps) || caps.length < 3) {
+      out.push({ path: "maxStructuresByYardLevel", message: "needs one entry per yard level (at least 3)" });
+    }
+    if (!Array.isArray(tiers) || tiers.length < 3) {
+      out.push({ path: "tierByYardLevel", message: "needs one entry per yard level (at least 3)" });
+    }
+    if (Array.isArray(caps) && Array.isArray(tiers) && caps.length !== tiers.length) {
+      out.push({ path: "tierByYardLevel", message: `must match maxStructuresByYardLevel (${caps.length} entries)` });
+    }
+    (Array.isArray(tiers) ? tiers : []).forEach((t, i) => {
+      if (!Number.isFinite(t) || t < 1 || t > topTier) {
+        out.push({ path: `tierByYardLevel.${i}`, message: `must be a tier 1..${topTier}` });
+      }
+    });
+    for (const [id, t] of Object.entries(doc.types || {})) {
+      if (!t || typeof t !== "object") continue;
+      const levels = Array.isArray(t.levels) ? t.levels : [];
+      if (levels.length < 3) out.push({ path: `types.${id}.levels`, message: "needs at least 3 levels" });
+      if (!Number.isInteger(t.w) || !Number.isInteger(t.h) || !(t.w > 0) || !(t.h > 0)) {
+        out.push({ path: `types.${id}.w`, message: "footprint must be whole tiles" });
+      }
+      if (!Number.isFinite(t.yardLevel) || t.yardLevel < 1) {
+        out.push({ path: `types.${id}.yardLevel`, message: "must be 1 or more" });
+      }
+      if (!Number.isFinite(t.maxPerLayout) || t.maxPerLayout < 0) {
+        out.push({ path: `types.${id}.maxPerLayout`, message: "must be 0 or more" });
+      }
+      if (t.solid) {
+        levels.forEach((lv, i) => {
+          if (!(lv?.hp > 0)) out.push({ path: `types.${id}.levels.${i}.hp`, message: "a solid type needs hp > 0" });
+        });
+      }
+    }
+  }
+
+  /** `buildings.json`: every level has a cost, and `maxLevel` counts them. */
+  function validateBuildings(doc, _ctx, out) {
+    for (const [id, b] of Object.entries(doc)) {
+      if (!b || typeof b !== "object") continue;
+      const costs = Array.isArray(b.costByLevel) ? b.costByLevel : [];
+      if (costs.length < 1) out.push({ path: `${id}.costByLevel`, message: "needs at least 1 level" });
+      if (b.maxLevel !== costs.length) {
+        out.push({ path: `${id}.maxLevel`, message: `must match costByLevel (${costs.length} levels)` });
+      }
+      costs.forEach((c, i) => {
+        if (!Number.isFinite(c) || c < 0) out.push({ path: `${id}.costByLevel.${i}`, message: "must be 0 or more" });
+      });
+    }
+  }
+
+  const BY_FILE = { "enemies.json": validateEnemies, "structures.json": validateStructures, "buildings.json": validateBuildings };
 
   /** Issues in one document: [{ path, message }]. `path` matches the editor's data-path. */
   function validate(file, doc, ctx = {}) {
