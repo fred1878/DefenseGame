@@ -44,6 +44,18 @@ The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the 
 
 Wall-clock time is roughly **`max(verify, e2e)`** when e2e runs, because the shards overlap `verify`; doc-only PRs are usually **`verify` only** (plus the short `static` job).
 
+**One measured pair (3 Dec 2026).** The first PR to run the shards on this layout, #436 (run `47104709436`), against the last run before the change (`46985475280`):
+
+| | `46985475280` (before) | `47104709436` (after) |
+|---|---|---|
+| shards start | 115 s after `changes` starts (it waits for `verify`) | 56 s after `changes` starts, 59 s earlier (it waits for `static`) |
+| shard wall clock | 155 / 142 / 113 s | 98 / 192 / 118 s |
+| `Playwright e2e` step | 135 / 101 / 87 s | 80 / 165 / 83 s |
+| `dist` build (per shard) | none — one `dist` from `verify` | 1 s |
+| run total | 279 s | 254 s |
+
+`verify` took 102 s before and 73 s after, `static` 33 s, so the wait removed is bounded by about `verify − static` (69 s on this pair), not by `verify` alone. One shard also landed on a slow runner here (165 s of Playwright where that slot took 101 s before), which ate most of the gain. Different commits and a single sample: read the shards starting earlier as the durable result, and treat any "saves N seconds" figure as run-dependent.
+
 **Menu open cost.** `verify` also runs `npm run perf:menus:check`: the headless build benchmark with `MENU_BENCH_GATE=1`, which fails when a Town menu builds more `objects` / `texts` / `labels` / `textures` / `icons` than `scripts/data/menu-build-baseline.json` allows (see [MENU_PERF.md](./MENU_PERF.md)). It takes about a second and never reads the millisecond columns. What it cannot see — Phaser text shaping, GPU texture uploads, tap→frame — is measured by `scripts/perf/menu-audit.mjs`: `menu-performance.yml` on PRs that touch UI paths, and `.github/workflows/menu-perf-trend.yml` daily at DPR 3 (trend only, no gate, results in the job summary and a 30-day artifact).
 
 **Job failure:** a failure in `static` (`typecheck` / `lint`) skips the e2e shards; a failure in `verify`'s later steps no longer stops them, so a verify-red PR still runs the shards and reports red on both checks. A failure leaves the workflow at conclusion **failure**, not self-cancelled. PR pushes use workflow **concurrency** (`cancel-in-progress`) to drop superseded runs on the same PR.
