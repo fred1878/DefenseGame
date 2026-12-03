@@ -6,7 +6,6 @@ import { talentFixture } from "../../test/talentFixture";
 import {
   layoutPactRing,
   layoutTalentBoard,
-  rowLabelWidths,
   TALENT_LAYOUT,
 } from "./talentPanelLayout";
 
@@ -209,24 +208,41 @@ describe("talent board layout", () => {
   });
 });
 
-describe("node name widths", () => {
-  it("keeps a name whole while its neighbours leave it room", () => {
-    const widths = rowLabelWidths([
-      { x: 76, w: 40 },
-      { x: 180, w: 60 },
-      { x: 285, w: 96 },
-    ]);
-    expect(widths).toEqual([40, 60, 96]);
+describe("talent screen vertical rhythm", () => {
+  it("keeps the same air between every stacked panel", () => {
+    const L = TALENT_LAYOUT;
+    const board = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    // The frame art runs 8 px above and below the board's own bounds.
+    const boardTop = L.boardY - 8;
+    const boardBottom = board.boardBottom + 8;
+    const actionTop = L.actionCenterY - L.actionH / 2;
+    const actionBottom = L.actionCenterY + L.actionH / 2;
+    const gaps = [
+      boardTop - (L.stripY + L.stripH),
+      L.navY - boardBottom,
+      L.detailY - (L.navY + L.navH),
+      L.attuneY - (L.detailY + L.detailH),
+      actionTop - (L.attuneY + L.attuneH),
+      1200 - actionBottom,
+    ];
+    expect(gaps).toEqual(Array(gaps.length).fill(L.panelGap));
   });
 
-  it("makes the longer of two names give way when their halves meet", () => {
-    // Orbs 104 apart, 4 px of air between the names: 100 px each at most.
-    const widths = rowLabelWidths([
-      { x: 76, w: 120 },
-      { x: 180, w: 100 },
-    ]);
-    expect(widths[0]).toBeCloseTo(100, 5);
-    expect(widths[1]).toBeCloseTo(100, 5);
+  it("leaves a two-line name's room under the last station", () => {
+    const L = TALENT_LAYOUT;
+    const board = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const last = board.stationCentersY.at(-1)!;
+    expect(board.boardBottom).toBeGreaterThanOrEqual(
+      last + L.orbR + L.labelDy + L.labelLines * L.labelLineH,
+    );
+  });
+
+  it("wraps names inside their column instead of over the next orb", () => {
+    const L = TALENT_LAYOUT;
+    const board = layoutTalentBoard(getTalentCatalog(), 540, 1200);
+    const xs = [...new Set(board.nodes.map((n) => n.x))].sort((a, b) => a - b);
+    const step = Math.min(...xs.slice(1).map((x, i) => x - xs[i]!));
+    expect(step).toBeGreaterThan(L.labelWrapW + 4);
   });
 });
 
