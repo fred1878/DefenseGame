@@ -30,6 +30,7 @@ type Views = {
     spellId: string;
     poolSelectable: boolean;
     frame: FakeGameObject;
+    icon: FakeGameObject | null;
   }[];
   clearAllBtn: { container: FakeGameObject };
 };
@@ -225,6 +226,53 @@ describe("SpellBarSortPanel", () => {
       expect(t.y).toBeGreaterThan(r.y);
       expect(t.y).toBeLessThan(r.y + r.height);
     }
+  });
+});
+
+describe("SpellBarSortPanel school filter", () => {
+  const fireIds = getSpellCatalog()
+    .filter((def) => def.damageType === "fire")
+    .map((def) => def.id);
+  const applyFilter = (panel: SpellBarSortPanel, filter: string) =>
+    (panel as unknown as { applyPoolFilter(f: string): void }).applyPoolFilter(
+      filter,
+    );
+
+  it("starts on the whole pool", () => {
+    const { views } = open();
+    expect(views.poolChips).toHaveLength(getSpellCatalog().length);
+  });
+
+  it("keeps only that school's spells, and only their pool tap targets", () => {
+    const { panel, views } = open();
+    applyFilter(panel, "fire");
+    expect(views.poolChips.map((c) => c.spellId).sort()).toEqual(
+      [...fireIds].sort(),
+    );
+    const poolTargets = Object.keys(panel.e2eTapTargets()).filter((key) =>
+      key.startsWith("spell-sort-pool-"),
+    );
+    expect(poolTargets.length).toBeGreaterThan(0);
+    for (const key of poolTargets) {
+      expect(fireIds).toContain(key.slice("spell-sort-pool-".length));
+    }
+  });
+
+  it("returns to the full pool when All is applied again", () => {
+    const { panel, views } = open();
+    applyFilter(panel, "frost");
+    expect(views.poolChips.length).toBeLessThan(getSpellCatalog().length);
+    applyFilter(panel, "all");
+    expect(views.poolChips).toHaveLength(getSpellCatalog().length);
+  });
+
+  it("re-applies the on-bar dimming to the rebuilt pool", () => {
+    const { panel, views } = open([A]);
+    applyFilter(panel, "all");
+    const onBar = views.poolChips.find((c) => c.spellId === A)!;
+    expect(onBar.icon!.alpha).toBeLessThan(1);
+    const offBar = views.poolChips.find((c) => c.spellId === B)!;
+    expect(offBar.icon!.alpha).toBe(1);
   });
 });
 

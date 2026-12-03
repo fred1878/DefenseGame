@@ -29,7 +29,6 @@ export const TOWN_SPELL_SORT_PANEL = {
   titleY: 64,
   hintY: 98,
   barGridTopY: 200,
-  poolBelowBarGapY: 28,
   poolHeaderToGridGapY: 24,
   doneBelowPoolGapY: 28,
   /** Side-by-side footer: Clear all + Done. */
