@@ -251,7 +251,10 @@ export function normalizeStructures(raw: unknown): StructuresConfig {
   }
   // `tierByYardLevel` names the top structure tier each Yard level unlocks, so it
   // needs one row per cap row and must never point past the longest ladder.
-  const topTier = Math.max(3, ...Object.values(types).map((t) => t.levels.length));
+  const topTier = Math.max(
+    3,
+    ...Object.values(types).map((t) => t.levels.length),
+  );
   if (cfg.maxStructuresByYardLevel.length !== cfg.tierByYardLevel.length) {
     throw new ConfigLoadError(
       "structures.tierByYardLevel must have one entry per maxStructuresByYardLevel entry",

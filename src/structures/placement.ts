@@ -56,7 +56,9 @@ export function structureCap(
 export function maxTier(cfg: StructuresConfig, rules: PlacementRules): number {
   if (rules.sandbox) return topTier(cfg);
   return (
-    cfg.tierByYardLevel[clampYardLevel(rules.yardLevel, cfg.tierByYardLevel.length) - 1] ?? 1
+    cfg.tierByYardLevel[
+      clampYardLevel(rules.yardLevel, cfg.tierByYardLevel.length) - 1
+    ] ?? 1
   );
 }
 
