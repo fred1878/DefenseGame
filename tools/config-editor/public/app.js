@@ -99,6 +99,8 @@
     slot: null,
     damageStyle: null,
     pull: null,
+    pullStatus: null,
+    savedPull: null,
     issues: [],           // { page, path, message } for the dirty documents
   };
 
@@ -1290,6 +1292,7 @@
       await snapshotDocuments();
       clearDirty();
       state.pull = result.pull;
+      recordPull(result.pull, result.branch);
       state.pullBranch = result.branch;
       showPull(result.pull, result.branch);
       toast(`Committed to ${result.branch} — PR #${result.pull.number} opened`);
@@ -1321,9 +1324,101 @@
   }
 
   let pollTimer = 0;
+  let resumeTimer = 0;
   function stopPolling() {
     clearTimeout(pollTimer);
     pollTimer = 0;
+  }
+
+  /** Keep the branch, number and last check state for the PR this browser opened. */
+  function recordPull(pull, branch, status) {
+    const conn = GH.current();
+    if (!conn || !pull?.number || !branch) return;
+    const previous = GH.savedPull();
+    const checks = status?.checks || [];
+    GH.rememberPull({
+      owner: conn.owner,
+      repo: conn.repo,
+      base: conn.base,
+      number: pull.number,
+      branch,
+      url: pull.html_url || previous?.url || "",
+      title: pull.title || previous?.title || "",
+      openedAt: previous?.number === pull.number ? previous.openedAt : Date.now(),
+      checkState: status?.state || "none",
+      passed: checks.filter((c) => c.conclusion === "success").length,
+      total: checks.length,
+    });
+  }
+
+  /** Show a bar for the remembered PR when it belongs to the connected repository. */
+  function paintResume() {
+    const saved = GH.savedPull();
+    const conn = GH.current();
+    const bar = $("#prResume");
+    state.savedPull = saved && conn && saved.owner === conn.owner && saved.repo === conn.repo ? saved : null;
+    if (!state.savedPull) {
+      bar.hidden = true;
+      return;
+    }
+    const pull = state.savedPull;
+    const copy =
+      pull.checkState === "success"
+        ? "checks passed — ready to merge"
+        : pull.checkState === "failure"
+          ? "a check failed"
+          : pull.total
+            ? `${pull.passed}/${pull.total} checks passed`
+            : "checks starting";
+    bar.hidden = false;
+    bar.className = `pr-resume${pull.checkState === "success" ? " ok" : pull.checkState === "failure" ? " bad" : ""}`;
+    bar.innerHTML = `<span class="pr-resume-label">PR #${pull.number}</span>
+      <span class="pr-resume-branch">${esc(pull.branch)}</span>
+      <span class="pr-resume-state">${esc(copy)}</span>
+      <span class="pr-resume-open">Reopen</span>`;
+    bar.title = `${pull.branch} → ${pull.base} · tap to reopen PR #${pull.number}`;
+    scheduleResume();
+  }
+
+  /** Keep the remembered status honest while a PR is still running checks. */
+  function scheduleResume() {
+    clearTimeout(resumeTimer);
+    resumeTimer = 0;
+    const saved = state.savedPull;
+    const settled = !saved || saved.checkState === "success" || saved.checkState === "failure";
+    if (settled || !$("#prSheet").hidden) return;
+    resumeTimer = setTimeout(async () => {
+      if ($("#prSheet").hidden) await refreshResume(true);
+      scheduleResume();
+    }, 10000);
+  }
+
+  /** Paint the remembered PR, and optionally confirm it is still open on GitHub. */
+  async function refreshResume(verify) {
+    paintResume();
+    const saved = state.savedPull;
+    if (!verify || !saved) return;
+    let status;
+    try {
+      status = await GH.pullStatus(saved.number);
+    } catch {
+      return; // keep the remembered state; the sheet shows the real error
+    }
+    if (status.merged || status.open === false) {
+      GH.forgetPull();
+      state.savedPull = null;
+      paintResume();
+      if (!status.merged) toast(`PR #${saved.number} was closed — nothing to merge`);
+      return;
+    }
+    recordPull({ number: saved.number, html_url: saved.url, title: saved.title }, saved.branch, status);
+    paintResume();
+  }
+
+  async function resumePull() {
+    const saved = state.savedPull || GH.savedPull();
+    if (!saved) return toast("No remembered pull request");
+    return showPull({ number: saved.number, html_url: saved.url, merged: false }, saved.branch);
   }
 
   async function openPullStatus(pull, branch) {
@@ -1351,6 +1446,15 @@
       return;
     }
     state.pullStatus = status;
+    // The tab can die before the checks finish, so every look updates the
+    // remembered PR (or drops it once it is merged or closed).
+    if (status.merged || status.open === false) {
+      GH.forgetPull();
+      paintResume();
+    } else {
+      recordPull(pull, branch, status);
+      paintResume();
+    }
     const rows = status.checks.length
       ? status.checks
           .map((c) => {
@@ -1392,6 +1496,8 @@
     try {
       await GH.mergePull(pull.number, state.pullStatus?.sha);
       stopPolling();
+      GH.forgetPull();
+      paintResume();
       toast(`PR #${pull.number} merged`);
       closeSheets();
       await loadFromGitHub(GH.current());
@@ -1481,6 +1587,7 @@
     if (act === "sheet-close") return closeSheets();
     if (act === "pr-check") return showPull(state.pull, state.pullBranch, true);
     if (act === "pr-merge") return mergePull();
+    if (act === "pr-resume") return resumePull();
     if (act === "copy") {
       navigator.clipboard?.writeText($("#jsonBody").textContent)
         .then(() => toast("Copied JSON"), () => toast("Copy blocked by the browser"));
@@ -1581,6 +1688,9 @@
     stopPolling();
     $("#connectSheet").hidden = true;
     $("#prSheet").hidden = true;
+    // The sheet's own poll stops here; hand the bar its timer back so a pending
+    // PR stays fresh without the sheet open.
+    scheduleResume();
   }
 
   async function runConnect() {
@@ -1597,6 +1707,7 @@
       $("#ghToken").value = "";
       closeSheets();
       await loadFromGitHub(info);
+      await refreshResume(true);
       toast(`Connected to ${info.repo} · ${info.base}`);
     } catch (error) {
       showConnectError(error.message);
@@ -1655,6 +1766,7 @@
 
   function useSnapshot() {
     GH.disconnect();
+    paintResume();
     closeSheets();
     loadSnapshot();
     paintChrome();
@@ -1670,6 +1782,7 @@
     if (GH.isConnected()) {
       try {
         await loadFromGitHub(GH.current());
+        await refreshResume(true);
         ready = true;
       } catch (error) {
         toast(`GitHub: ${error.message}`);
