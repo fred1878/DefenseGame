@@ -1452,10 +1452,8 @@ export class TalentPanel {
 
   private reset(): void {
     const save = this.getSave();
-    if (!canResetTalents(save.talents)) {
-      this.statusText.setText("Nothing to reset");
-      return;
-    }
+    // The greyed-out button already says there is nothing to refund.
+    if (!canResetTalents(save.talents)) return;
     if (!this.resetArmed) {
       this.resetArmed = true;
       this.statusText.setText("Tap again to refund every vigil");
