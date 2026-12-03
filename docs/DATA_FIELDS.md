@@ -778,8 +778,8 @@ Daytime build mode: the Gravewright's Yard and the Fortify scene let the player 
 | `repairChargePct` | Refilling all charges of a trap, tar pit or keg in Fortify costs this percent of what was invested in the structure; a partial refill pays the missing share (rounded up). |
 | `structureWinWearPct` | Percent of max HP every standing solid structure loses at the end of a night that was won (never below 1 HP, so wear alone does not destroy it); 0 turns wear off. A lost night adds no wear. |
 | `yardUnlockNight` | Campaign night from which the Yard can be built in town (and Fortify is offered). |
-| `maxStructuresByYardLevel` | Array of 3 whole numbers: total structure cap at Yard level 1, 2 and 3. |
-| `tierByYardLevel` | Array of 3 numbers (1-3): highest structure level (tier) available at Yard level 1, 2 and 3. |
+| `maxStructuresByYardLevel` | One whole number per Yard level (at least 3): the total structure cap. Extra entries extend the Yard, e.g. `8 / 14 / 20 / 26 / 32` for a level-5 Yard. |
+| `tierByYardLevel` | One number per `maxStructuresByYardLevel` entry (1..the longest `types[].levels`): the highest structure tier that Yard level unlocks. |
 | `maxSavedLayouts` | Sandbox layouts the player can save (Endless / Wave Planner debug modes). |
 | `layoutNameMaxLen` | Longest saved layout name, in characters. |
 | `sandboxMaxStructures` | Structure cap in the sandbox layout editor (every type and tier is unlocked there). |

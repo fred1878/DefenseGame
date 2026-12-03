@@ -3,7 +3,11 @@ import raw from "../../../public/data/structures.json";
 import { STRUCTURE_TYPE_IDS } from "../../structures/structureTypes";
 import { normalizeStructures } from "./normalizeStructures";
 
-type TypeRaw = { solid: boolean; w: number; levels: Array<{ hp: number }> };
+type TypeRaw = {
+  solid: boolean;
+  w: number;
+  levels: Array<{ hp: number; cost?: number }>;
+};
 type Raw = {
   breach: Record<string, unknown>;
   types: Record<string, TypeRaw>;
@@ -22,6 +26,19 @@ describe("normalizeStructures", () => {
     expect(cfg.types.palisade.solid).toBe(true);
     expect(cfg.types.spike_trap.solid).toBe(false);
     expect(cfg.breach.defaultDetourCells).toBeGreaterThan(0);
+  });
+
+  it("extends a type's ladder and the yard tables past three levels", () => {
+    const a = clone();
+    type(a, "palisade").levels.push({ hp: 520, cost: 30 });
+    a.maxStructuresByYardLevel = [8, 14, 20, 26, 32];
+    (a as Raw & { tierByYardLevel: number[] }).tierByYardLevel = [
+      1, 2, 3, 4, 4,
+    ];
+    const cfg = normalizeStructures(a);
+    expect(cfg.types.palisade.levels).toHaveLength(4);
+    expect(cfg.maxStructuresByYardLevel).toHaveLength(5);
+    expect(cfg.tierByYardLevel).toHaveLength(5);
   });
 
   it("level stats rise with tier for every type", () => {

@@ -27,7 +27,7 @@ export type PlacementError =
 
 /** Rules the placement check runs under (the Fortify scene vs the sandbox). */
 export type PlacementRules = {
-  /** Yard level (1..3); ignored when `sandbox`. */
+  /** Yard level (1..the configured yard levels); ignored when `sandbox`. */
   yardLevel: number;
   /** Debug sandbox: every type + tier unlocked, widest band, sandbox cap. */
   sandbox: boolean;
@@ -37,8 +37,8 @@ export function tileKey(tileX: number, tileY: number): number {
   return tileY * 1000 + tileX;
 }
 
-export function clampYardLevel(level: number): number {
-  return Math.min(3, Math.max(1, Math.floor(level) || 1));
+export function clampYardLevel(level: number, max = 3): number {
+  return Math.min(max, Math.max(1, Math.floor(level) || 1));
 }
 
 export function structureCap(
@@ -46,12 +46,25 @@ export function structureCap(
   rules: PlacementRules,
 ): number {
   if (rules.sandbox) return cfg.sandboxMaxStructures;
-  return cfg.maxStructuresByYardLevel[clampYardLevel(rules.yardLevel) - 1] ?? 0;
+  return (
+    cfg.maxStructuresByYardLevel[
+      clampYardLevel(rules.yardLevel, cfg.maxStructuresByYardLevel.length) - 1
+    ] ?? 0
+  );
 }
 
 export function maxTier(cfg: StructuresConfig, rules: PlacementRules): number {
-  if (rules.sandbox) return 3;
-  return cfg.tierByYardLevel[clampYardLevel(rules.yardLevel) - 1] ?? 1;
+  if (rules.sandbox) return topTier(cfg);
+  return (
+    cfg.tierByYardLevel[
+      clampYardLevel(rules.yardLevel, cfg.tierByYardLevel.length) - 1
+    ] ?? 1
+  );
+}
+
+/** Highest tier any type authors; the sandbox unlocks all of them. */
+function topTier(cfg: StructuresConfig): number {
+  return Math.max(3, ...Object.values(cfg.types).map((t) => t.levels.length));
 }
 
 export function isTypeUnlocked(

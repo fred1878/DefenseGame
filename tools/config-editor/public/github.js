@@ -231,6 +231,8 @@ window.GH = (() => {
       state,
       merged: pull.merged,
       mergeable: pull.mergeable,
+      /** `clean`, `behind` (base moved on), `dirty` (conflicts), `blocked`, `unstable`. */
+      mergeableState: pull.mergeable_state || null,
       sha: pull.head.sha,
       checks,
     };
@@ -240,6 +242,17 @@ window.GH = (() => {
     return request(repoPath(`/pulls/${number}/merge`), { method: "PUT", body: { merge_method: "merge", sha } });
   }
 
+  /**
+   * Merge the base branch into the PR's head so its checks run again on the new
+   * commit. GitHub answers 202 before the merge commit exists, so re-check after.
+   */
+  async function updateBranch(number, sha) {
+    return request(repoPath(`/pulls/${number}/update-branch`), {
+      method: "PUT",
+      body: sha ? { expected_head_sha: sha } : {},
+    });
+  }
+
   /** Files changed on the base branch since these blobs were read. */
   async function baseHeadSha() {
     const head = await request(repoPath(`/git/ref/${branchRef(conn.base)}`));
@@ -247,7 +260,7 @@ window.GH = (() => {
   }
 
   return {
-    isConnected, current, connect, disconnect, loadFiles, commitFiles, pullStatus, mergePull, baseHeadSha,
+    isConnected, current, connect, disconnect, loadFiles, commitFiles, pullStatus, mergePull, updateBranch, baseHeadSha,
     rememberPull, savedPull, forgetPull, GitHubError,
   };
 })();
