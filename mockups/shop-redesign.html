@@ -1888,6 +1888,12 @@
     background-repeat: repeat !important;
     background-size: 320px 320px !important;
   }
+  /* The level badge hung 3px off the icon box's right edge and floated over its
+     ring, so it read as a loose tab. It sits inside the box now, on the same 2px
+     inset the frame uses, and its edges line up with the icon box. */
+  .tile .lv, .dtile .lv {
+    right: 3px !important; bottom: 3px !important;
+  }
 </style>
 </head>
 <body>
