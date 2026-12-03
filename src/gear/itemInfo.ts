@@ -23,7 +23,7 @@ import {
   spellLabel,
   traitEffectSummary,
 } from "./gearText";
-import { equipSlotsForType } from "./itemGen";
+import { affixDisplayName, equipSlotsForType } from "./itemGen";
 import { affixRollRange, type ResolvedItem } from "./itemStats";
 import type {
   AffixDef,
@@ -378,7 +378,10 @@ function affixSections(
         value: `${spellLabel(rolled.spell)} (${rolled.spell})`,
       });
     }
-    return { title: `Roll #${i + 1} · ${def?.label ?? rolled.id}`, fields };
+    return {
+      title: `Roll #${i + 1} · ${affixDisplayName(def, rolled)}`,
+      fields,
+    };
   });
 }
 
