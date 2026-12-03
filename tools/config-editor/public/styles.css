@@ -189,6 +189,13 @@ body.device .app { width: 404px; height: 848px; max-width: 404px; min-height: 0;
   border: 1px solid rgba(95, 191, 138, 0.22); border-radius: 999px; padding: 4px 8px;
   white-space: nowrap;
 }
+.schema-ok.bad { color: var(--red); background: rgba(207, 92, 92, 0.08); border-color: rgba(207, 92, 92, 0.28); }
+.field.invalid .stepper, .field.invalid .text-input, .field.invalid .select-input {
+  border-color: var(--red);
+}
+.field.invalid .stepper input { color: var(--red); }
+.field.invalid .stepper:focus-within { border-color: var(--red); box-shadow: 0 0 0 3px rgba(229, 83, 61, 0.1); }
+.field.invalid .field-key { color: var(--red); }
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .seg { display: flex; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: #0f0c0a; }
 .seg button { font-size: 11px; padding: 4px 9px; border-radius: 5px; color: var(--faint); display: flex; gap: 5px; align-items: center; }

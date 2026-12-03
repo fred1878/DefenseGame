@@ -16,6 +16,13 @@ GitHub and saves by committing to a branch and opening a PR.
   JSON path, and Save commits the changed files to a fresh `config-studio/<stamp>` branch, opens a
   PR, and shows its checks with a Merge button.
 
+Save validates the changed documents first (`public/validate.js`, mirroring
+`src/core/data/normalize*.ts`): non-finite numbers (a number field typed as `1e999` becomes
+`Infinity`, which JSON writes as `null`), empty strings, `null`, and the enemy checks boot
+enforces — damage above 0, challenge rating 0 or more, a known behaviour and damage type, and
+`combat.melee.meleeChaseStandoffWu` for melee chasers. Anything invalid outlines the field and
+blocks the commit; the header pill counts the problems.
+
 ## Token
 
 Create a fine-grained token for `fred1878/DefenseGame` with:

@@ -7,6 +7,7 @@
 */
 (() => {
   const SNAPSHOT = window.CONFIG_MOCK || null;
+  const V = window.CONFIG_VALIDATE;
   const D = {};
   let counts = {};
   let PAGES = [];
@@ -98,6 +99,7 @@
     slot: null,
     damageStyle: null,
     pull: null,
+    issues: [],           // { page, path, message } for the dirty documents
   };
 
   function hydrateState() {
@@ -243,11 +245,28 @@
     const last = segs[segs.length - 1];
     if (node == null || !(last in node)) return false;
     const current = node[last];
-    const value = typeof current === "number" ? Number(raw) : typeof current === "boolean" ? Boolean(raw) : String(raw);
-    if (typeof value === "number" && Number.isNaN(value)) return false;
+    // A blank number input is not 0: a number input rejects "1e999" and reports "",
+    // and writing 0 there would silently commit a value nobody typed.
+    if (typeof current === "number") {
+      const num = typeof raw === "string" && !raw.trim() ? NaN : Number(raw);
+      if (!Number.isFinite(num)) return false;
+      if (current === num) return false;
+      node[last] = num;
+      return true;
+    }
+    const value = typeof current === "boolean" ? Boolean(raw) : String(raw);
     if (current === value) return false;
     node[last] = value;
     return true;
+  }
+
+  /** Flag the field the input belongs to without touching the loaded document. */
+  function markFieldInvalid(el, message) {
+    const field = el.closest(".field");
+    if (!field) return;
+    field.classList.add("invalid");
+    field.title = `${el.dataset.path} ${message}`;
+    el.setAttribute("aria-invalid", "true");
   }
   const modRows = (list) => (list || [])
     .map((m) => `<div class="mod-row"><span>${esc(m.stat)}</span><b>${m.value > 0 ? "+" : ""}${m.value}</b></div>`)
@@ -300,6 +319,47 @@
     $("#dirtyFlag").className = state.dirty ? "live" : "ok";
   }
 
+  function paintSchema() {
+    const n = state.issues.length;
+    const pill = $("#schemaPill");
+    pill.classList.toggle("bad", n > 0);
+    pill.innerHTML = n ? `<span>!</span> ${n} issue${n === 1 ? "" : "s"}` : "<span>✓</span> schema ok";
+    pill.title = n ? state.issues.slice(0, 5).map((i) => `${i.path} ${i.message}`).join("\n") : "";
+  }
+
+  /** Outline the fields on this page that the save would reject. */
+  function paintIssues() {
+    const here = new Map(state.issues.filter((i) => i.page === state.page).map((i) => [i.path, i.message]));
+    for (const el of document.querySelectorAll("#page [data-path]")) {
+      const field = el.closest(".field");
+      if (!field) continue;
+      const message = here.get(el.dataset.path);
+      field.classList.toggle("invalid", Boolean(message));
+      if (message) {
+        field.title = `${el.dataset.path} ${message}`;
+        el.setAttribute("aria-invalid", "true");
+      } else {
+        field.removeAttribute("title");
+        el.removeAttribute("aria-invalid");
+      }
+    }
+  }
+
+  /** Validate the documents a save would commit, and paint the result. */
+  function validateDirty() {
+    const issues = [];
+    for (const pageId of state.dirtyPages) {
+      const p = pageOf(pageId);
+      for (const issue of V.validate(p.file, dataOf(p), { behaviors: BEHAVIORS, damageTypes: DAMAGE_TYPES })) {
+        issues.push({ page: pageId, ...issue });
+      }
+    }
+    state.issues = issues;
+    paintSchema();
+    paintIssues();
+    return issues;
+  }
+
   function updateCrumb(p) {
     $("#crumbGroup").textContent = p.group;
     $("#crumbFile").textContent = p.file;
@@ -310,6 +370,8 @@
   function rerender() {
     $("#page").innerHTML = renderPage(pageOf(state.page));
     paintSave();
+    paintSchema();
+    paintIssues();
   }
 
   function setPage(id) {
@@ -1188,13 +1250,16 @@
     el?.closest(".field")?.classList.add("changed");
     paintSave();
     renderNav();
+    validateDirty();
   }
 
   function clearDirty() {
     changedPaths.clear();
     state.dirty = 0;
     state.dirtyPages.clear();
+    state.issues = [];
     paintSave();
+    paintSchema();
     renderNav();
   }
 
@@ -1207,6 +1272,9 @@
   /* ---------------------------------------------------------------- saving */
   async function saveAll() {
     if (!state.dirty) return;
+    // Never commit a value the game's loader would reject.
+    const issues = validateDirty();
+    if (issues.length) return showIssues(issues);
     if (mode !== "github" || !GH.isConnected()) {
       toast("Offline snapshot — connect GitHub to save this edit");
       return openConnect();
@@ -1229,6 +1297,17 @@
       toast(`Save failed: ${error.message}`);
       paintSave();
     }
+  }
+
+  function showIssues(issues) {
+    const first = issues[0];
+    if (first.page !== state.page) setPage(first.page);
+    paintIssues();
+    const el = [...document.querySelectorAll("#page [data-path]")].find((node) => node.dataset.path === first.path);
+    el?.scrollIntoView({ block: "center" });
+    el?.focus();
+    const more = issues.length > 1 ? ` (+${issues.length - 1} more)` : "";
+    toast(`${pageOf(first.page).file} · ${first.path} ${first.message}${more}`);
   }
 
   function revertAll() {
@@ -1456,6 +1535,9 @@
       return;
     }
     if (el.matches("input, select") && el.dataset.path) {
+      if (el.type === "number" && (el.value.trim() === "" || !Number.isFinite(Number(el.value)))) {
+        return markFieldInvalid(el, "must be a number");
+      }
       if (setPath(el.dataset.path, el.value)) markDirty(el);
       return;
     }
@@ -1552,6 +1634,7 @@
     }
     mode = "github";
     hydrateState();
+    clearDirty();
     paintChrome();
     renderNav();
     rerender();
@@ -1566,6 +1649,7 @@
     }
     mode = "snapshot";
     hydrateState();
+    clearDirty();
     return true;
   }
 
