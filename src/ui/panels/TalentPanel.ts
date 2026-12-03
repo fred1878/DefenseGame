@@ -622,14 +622,7 @@ export class TalentPanel {
           .setDisplaySize(L.headerEmblemW, L.headerEmblemH),
       );
     }
-    this.layerIcon(
-      this.frameLayer,
-      L.pad + 30,
-      midY,
-      "sparkles",
-      18,
-      DG.goldBright,
-    );
+    this.drawTalentSigil(L.pad + 30, midY);
     const pillW = 100;
     const pillH = L.headerH - 16;
     if (
@@ -686,6 +679,33 @@ export class TalentPanel {
     alpha = 1,
   ): Phaser.GameObjects.Image | null {
     return addIcon(this.scene, layer, x, y, icon, size, tint, alpha);
+  }
+
+  /**
+   * Header crest glyph: one bold gold talent star. The line icons the gear
+   * panels use are thin enough to blur into the ornate oval at crest size, so
+   * this is a solid silhouette with a darker gold edge instead.
+   */
+  private drawTalentSigil(cx: number, cy: number): void {
+    const g = this.scene.add.graphics();
+    const points: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < 10; i++) {
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 === 0 ? 11 : 4.6;
+      points.push({
+        x: cx + Math.cos(angle) * r,
+        y: cy + 1 + Math.sin(angle) * r,
+      });
+    }
+    g.fillStyle(DG.goldBright, 1);
+    g.lineStyle(1.5, DG.gold, 1);
+    g.beginPath();
+    g.moveTo(points[0]!.x, points[0]!.y);
+    for (const p of points.slice(1)) g.lineTo(p.x, p.y);
+    g.closePath();
+    g.fillPath();
+    g.strokePath();
+    this.frameLayer.add(g);
   }
 
   // ------------------------------------------------------------- tree views

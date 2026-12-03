@@ -248,9 +248,13 @@ describe("talent screen vertical rhythm", () => {
     expect(midY + L.headerEmblemH / 2).toBeLessThanOrEqual(headBottom - 4);
     expect(midY - L.headerCloseD / 2).toBeGreaterThanOrEqual(headTop + 4);
     expect(midY + L.headerCloseD / 2).toBeLessThanOrEqual(headBottom - 4);
-    // The close sits inside the card's right border, and clear of the title.
+    // The close floats inside the card's right border rather than hugging it,
+    // and its frame still clears the gold pill at the header's centre.
     const closeCx = 540 - L.pad - L.headerCloseInset;
-    expect(closeCx + L.headerCloseD / 2).toBeLessThanOrEqual(540 - L.pad);
+    expect(540 - L.pad - (closeCx + L.headerCloseD / 2)).toBeGreaterThanOrEqual(
+      8,
+    );
+    expect(closeCx - L.headerCloseD / 2).toBeGreaterThan(370 + 100);
     expect(L.pad + 30 + L.headerEmblemW / 2).toBeLessThan(L.pad + 56);
   });
 

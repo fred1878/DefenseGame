@@ -15,8 +15,11 @@ export const TALENT_LAYOUT = {
   headerEmblemW: 36,
   headerEmblemH: 44,
   headerCloseD: 38,
-  /** Close centre, measured in from the right edge. */
-  headerCloseInset: 22,
+  /**
+   * Close centre, measured in from the right edge: enough that the enamel
+   * frame floats inside the card's border instead of hugging it.
+   */
+  headerCloseInset: 30,
   /** Scrollable tree chips. */
   barY: 80,
   barH: 44,
