@@ -56,7 +56,7 @@
       waves: Object.keys(D.waves).length,
       talents: (D.talents.trees || []).reduce((n, t) => n + (t.nodes || []).length, 0),
       spells: (D.spells.spells || D.spells || []).length,
-      consumables: (D.consumables.items || D.consumables || []).length,
+      consumables: Object.keys(D.consumables.items || D.consumables || {}).length,
       structures: Object.keys(D.structures.types || {}).length,
       maps: D["defense-maps"].maps.length,
       town: Object.keys(D.town_buildings).length,
@@ -1241,13 +1241,21 @@
     toast(mode === "github" ? "Reverted to the files loaded from GitHub" : "Reverted to the offline snapshot");
   }
 
+  let pollTimer = 0;
+  function stopPolling() {
+    clearTimeout(pollTimer);
+    pollTimer = 0;
+  }
+
   async function openPullStatus(pull, branch) {
     state.pull = pull;
     state.pullBranch = branch;
+    stopPolling();
     $("#prTitle").textContent = `PR #${pull.number}`;
     $("#prLink").href = pull.html_url;
     $("#prBody").innerHTML = `<div class="pr-branch">${esc(branch)} → ${esc(GH.current()?.base || "main")}</div><p class="k">Loading checks…</p>`;
     $("#prMerge").disabled = true;
+    $("#prCheck").disabled = true;
     $("#prSheet").hidden = false;
   }
 
@@ -1258,6 +1266,8 @@
     try {
       status = await GH.pullStatus(pull.number);
     } catch (error) {
+      stopPolling();
+      $("#prCheck").disabled = false;
       $("#prBody").innerHTML = `<div class="pr-branch">${esc(branch)}</div><p class="sheet-error">${esc(error.message)}</p>`;
       return;
     }
@@ -1271,11 +1281,27 @@
           })
           .join("")
       : `<div class="pr-check"><span>no checks yet</span><span class="wait">waiting</span></div>`;
+    const line = status.merged
+      ? "Merged"
+      : status.state === "success"
+        ? "All checks passed — ready to merge"
+        : status.state === "failure"
+          ? "A check failed"
+          : status.checks.length
+            ? "Checks running…"
+            : "Waiting for checks to start…";
     $("#prBody").innerHTML = `
       <div class="pr-branch">${esc(branch)} → ${esc(GH.current()?.base || "main")}</div>
-      <div class="k">${status.state === "success" ? "All checks passed — ready to merge" : status.state === "failure" ? "A check failed" : "Checks running"}</div>
+      <div class="k">${line}</div>
       <div class="pr-checks">${rows}</div>`;
-    $("#prMerge").disabled = !(status.state === "success" && status.mergeable !== false);
+    $("#prMerge").disabled = status.merged || !(status.state === "success" && status.mergeable !== false);
+    $("#prCheck").disabled = false;
+    stopPolling();
+    // GitHub starts the check runs after the commit lands, so the first look is almost
+    // always empty or running: keep asking while the sheet is open.
+    if (!status.merged && status.state !== "success" && status.state !== "failure" && !$("#prSheet").hidden) {
+      pollTimer = setTimeout(() => showPull(pull, branch, true), 4000);
+    }
   }
 
   async function mergePull() {
@@ -1286,12 +1312,14 @@
     btn.textContent = "Merging…";
     try {
       await GH.mergePull(pull.number, state.pullStatus?.sha);
+      stopPolling();
       toast(`PR #${pull.number} merged`);
       closeSheets();
       await loadFromGitHub(GH.current());
     } catch (error) {
       toast(`Merge failed: ${error.message}`);
       btn.disabled = false;
+      $("#prCheck").disabled = false;
     } finally {
       btn.textContent = "Merge";
     }
@@ -1468,6 +1496,7 @@
   }
 
   function closeSheets() {
+    stopPolling();
     $("#connectSheet").hidden = true;
     $("#prSheet").hidden = true;
   }

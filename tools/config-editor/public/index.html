@@ -100,7 +100,8 @@
         <p class="sheet-copy">
           Editing from this browser commits to a branch and opens a pull request — this app never writes files directly.
           Create a <b>fine-grained token</b> for <code>fred1878/DefenseGame</code> with
-          <b>Contents: read and write</b> and <b>Pull requests: read and write</b>, then paste it below.
+          <b>Contents: read and write</b>, <b>Pull requests: read and write</b> and
+          <b>Checks: read</b>, then paste it below.
           It is kept in this browser only and sent to <code>api.github.com</code>.
         </p>
         <label class="sheet-field">Token
@@ -127,6 +128,7 @@
         </header>
         <div id="prBody" class="pr-body"></div>
         <footer class="sheet-foot">
+          <button class="btn" id="prCheck" data-act="pr-check">Re-check</button>
           <a class="btn" id="prLink" href="#" target="_blank" rel="noreferrer">Open on GitHub ↗</a>
           <button class="btn primary" id="prMerge" data-act="pr-merge" disabled>Merge</button>
         </footer>

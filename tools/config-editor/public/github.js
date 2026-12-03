@@ -10,7 +10,20 @@
  * branch, so the repository's own CI gates the change.
  */
 window.GH = (() => {
-  const API = "https://api.github.com";
+  // api.github.com, or the local stub when the page is opened with
+  // `?api=http://127.0.0.1:8788` (see stub/server.js). Only a loopback origin is
+  // honoured, so a crafted link can never send the token to another host.
+  const API = (() => {
+    try {
+      const override = new URLSearchParams(location.search).get("api");
+      if (override && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(override)) {
+        return override.replace(/\/$/, "");
+      }
+    } catch {
+      /* no location (file://) — use the real API */
+    }
+    return "https://api.github.com";
+  })();
   const STORE_KEY = "config-studio.connection";
   const DATA_DIR = "public/data";
   const CHECK_RUNS = "application/vnd.github+json";
@@ -69,7 +82,9 @@ window.GH = (() => {
         res.status === 401
           ? " — the token was rejected; check it has not expired"
           : res.status === 403
-            ? " — the token needs Contents and Pull requests write access on this repository"
+            ? path.includes("/check-runs")
+              ? " — the token needs Checks: read to see the pull request's checks"
+              : " — the token needs Contents and Pull requests write access on this repository"
             : res.status === 404
               ? " — repository, branch or file not found (or the token cannot see it)"
               : "";

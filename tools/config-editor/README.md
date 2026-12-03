@@ -21,7 +21,8 @@ GitHub and saves by committing to a branch and opening a PR.
 Create a fine-grained token for `fred1878/DefenseGame` with:
 
 - **Contents: read and write** (read the configs, write the branch)
-- **Pull requests: read and write** (open the PR, read checks, merge)
+- **Pull requests: read and write** (open the PR, merge it)
+- **Checks: read** (show the PR's check runs)
 
 Paste it into the app's *Connect GitHub* sheet. It is stored in that browser's `localStorage` and
 sent only to `api.github.com`; it is never committed or logged. To revoke access, delete the token
@@ -30,6 +31,26 @@ on GitHub (or use *Use the offline snapshot*, which clears the stored session).
 `main` is protected, so the app cannot write to it directly: every save is a branch plus a PR, and
 the repository's `verify`/`e2e` checks still gate the merge. The merge button is disabled until the
 head commit's checks are green.
+
+## Rehearsing a save without touching the repository
+
+`stub/server.js` is a Bun-only, dependency-free, in-memory stand-in for the handful of
+`api.github.com` endpoints the app uses. Nothing leaves the process: it seeds the blobs at
+`HEAD` from git, and commits, branches, PRs and merges exist only in memory.
+
+```sh
+"$FREEBUFF_BUN" run tools/config-editor/stub/server.js      # http://127.0.0.1:8788
+python -m http.server 8792 --bind 127.0.0.1                 # in tools/config-editor/public
+# open http://127.0.0.1:8792/?api=http://127.0.0.1:8788, token: stub-token
+```
+
+`?api=` is honoured only for `127.0.0.1`/`localhost`, so a link can never redirect the token
+to another host. The stub enforces the token (401), rejects a duplicate ref (422), refuses to
+merge before the checks finish (405) or when the head sha moved (409), and starts the check
+runs a couple of seconds after the PR opens — which is what the editor's 4 s polling and
+*Re-check* button are for. `GET /__stub/state` (with the token) reports branches, PRs, the
+request log and a line diff of every config that differs from the seed, so a run can be
+checked without opening GitHub.
 
 ## Layout
 
@@ -40,3 +61,5 @@ head commit's checks are green.
 - `github.js` — contents/blob/tree/commit/ref/pull API calls.
 - `styles.css` — the layout, including the container-driven mobile mode.
 - `sample-data.js` — offline snapshot.
+
+`stub/` (outside `public/`, so it is never deployed) holds the local API stub.
