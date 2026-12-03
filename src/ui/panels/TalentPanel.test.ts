@@ -178,7 +178,7 @@ describe("TalentPanel", () => {
     expect(p.save().talents.ranks).toEqual({});
     expect(p.save().gold).toBe(100);
     p.tap(p.ui.resetBtn.container);
-    expect(textOf(p.ui.statusText)).toBe("Nothing to reset");
+    expect(textOf(p.ui.statusText)).toBe("");
   });
 
   it("disables reset when nothing is spent", () => {

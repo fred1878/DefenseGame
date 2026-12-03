@@ -8,6 +8,16 @@ export const TALENT_LAYOUT = {
   pad: 16,
   headerY: 16,
   headerH: 56,
+  /**
+   * The red close, sized to the card's height the way `DgKit.header` sizes its
+   * ornaments (65–76% of the card), so it does not crowd the card's edges.
+   */
+  headerCloseD: 38,
+  /**
+   * Close centre, measured in from the right edge: enough that the enamel
+   * frame floats inside the card's border instead of hugging it.
+   */
+  headerCloseInset: 30,
   /** Scrollable tree chips. */
   barY: 80,
   barH: 44,
@@ -17,10 +27,10 @@ export const TALENT_LAYOUT = {
   stripY: 132,
   stripH: 32,
   /** One flat board, five stations. */
-  boardY: 172,
-  boardPad: 12,
-  /** Room for a row's name plus the lit band's edge between two orb rows. */
-  stationPitch: 99,
+  boardY: 188,
+  boardPad: 8,
+  /** Room for a two-line name plus the lit band's edge between two orb rows. */
+  stationPitch: 103,
   orbR: 30,
   /** Left gutter for the station numerals, so no orb can cover them. */
   stationGutter: 30,
@@ -30,20 +40,36 @@ export const TALENT_LAYOUT = {
    * even past it), so the column span tucks in by this much.
    */
   gridInset: 16,
+  /**
+   * Node names sit under their orb and wrap to a second line when the first is
+   * wider than `labelWrapW`, so a long name never runs into the panel frame or
+   * its neighbour.
+   */
+  labelDy: 11,
+  labelLineH: 13,
+  labelLines: 2,
+  labelWrapW: 72,
+  /** Air under the last station's names, inside the board frame. */
+  boardBottomPad: 8,
+  /**
+   * The stack below the board. Every panel keeps the same `panelGap` of air, so
+   * the screen reads as one evenly spaced column.
+   */
+  panelGap: 16,
   /** Pacts nav row under the board. */
-  navY: 688,
+  navY: 737,
   navH: 56,
   /** Node card: short enough that its spare air goes to the board instead. */
-  detailY: 756,
-  detailH: 186,
+  detailY: 809,
+  detailH: 177,
   /** Attunement box under the node card (tree view only). */
-  attuneY: 962,
-  attuneH: 124,
+  attuneY: 1002,
+  attuneH: 110,
   actionH: 56,
-  bottomPad: 24,
-  /** Learn / reset buttons, and the status line above them. */
-  actionCenterY: 1148,
-  actionLabelY: 1106,
+  bottomPad: 16,
+  /** Learn / reset buttons; the status line sits in the gap above them. */
+  actionCenterY: 1156,
+  actionLabelY: 1120,
   /** Pacts screen: ring of trees inside the board area. */
   ringPad: 40,
   gemR: 14,
@@ -250,41 +276,6 @@ function buildConnectors(
   return connectors;
 }
 
-/** One name in a station row: its orb centre and its natural text width. */
-export type RowLabel = { x: number; w: number };
-
-/**
- * Width each name of one station row may take, left to right. A name keeps its
- * natural width when it fits: two neighbours share the gap between their orbs,
- * and the longer of the pair gives way only when their halves would meet. A
- * name at the row's end slides in from the board's edge rather than shrinking.
- */
-export function rowLabelWidths(row: readonly RowLabel[]): number[] {
-  /** Air between two neighbouring names. */
-  const AIR = 4;
-  /** Narrower than this, an ellipsis would say more than the name does. */
-  const MIN_W = 56;
-  const widths = row.map((n) => n.w);
-  // Shrinking one name by c frees c / 2 of the pair's shared gap, so a pair over
-  // its gap by `over` needs 2 * over from whichever name is longer. A few passes
-  // settle a row of three or more (one name shared by two neighbours).
-  for (let pass = 0; pass < row.length; pass++) {
-    let cut = false;
-    for (let i = 0; i + 1 < row.length; i++) {
-      const gap = row[i + 1]!.x - row[i]!.x - AIR;
-      const over = (widths[i]! + widths[i + 1]!) / 2 - gap;
-      if (over <= 0) continue;
-      const long = widths[i]! >= widths[i + 1]! ? i : i + 1;
-      const give = Math.min(over * 2, widths[long]! - MIN_W);
-      if (give <= 0) continue;
-      widths[long] = widths[long]! - give;
-      cut = true;
-    }
-    if (!cut) break;
-  }
-  return widths;
-}
-
 export function layoutTalentBoard(
   catalog: TalentCatalog,
   width: number,
@@ -327,7 +318,13 @@ export function layoutTalentBoard(
   }
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const connectors = buildConnectors(catalog, byId);
-  const boardBottom = stationCentersY.at(-1)! + L.orbR + 24;
+  // The frame has to clear the last row's two-line name, not just its orb.
+  const boardBottom =
+    stationCentersY.at(-1)! +
+    L.orbR +
+    L.labelDy +
+    L.labelLines * L.labelLineH +
+    L.boardBottomPad;
   void height;
   return { stations, boardBottom, nodes, connectors, stationCentersY };
 }
