@@ -1,0 +1,1260 @@
+/* Config Studio — static, interactive mockup.
+   Renders a snapshot of public/data (sample-data.js). Nothing is written anywhere. */
+(() => {
+  const { counts, data: D } = window.CONFIG_MOCK;
+
+  /* ------------------------------------------------------------------ model */
+  const PAGES = [
+    { id: "enemies", group: "Content", badge: "EN", title: "Enemies", file: "enemies.json", kind: "enemies", count: counts.enemies },
+    { id: "items", group: "Content", badge: "IT", title: "Items", file: "items.json", kind: "items", count: counts.bases },
+    { id: "waves", group: "Content", badge: "WV", title: "Waves", file: "waves.json", kind: "waves", count: counts.waves },
+    { id: "talents", group: "Content", badge: "TA", title: "Talents", file: "talents.json", kind: "talents", count: counts.talents },
+    { id: "spells", group: "Content", badge: "SP", title: "Spells", file: "spells.json", kind: "spells", count: counts.spells },
+    { id: "consumables", group: "Content", badge: "CN", title: "Consumables", file: "consumables.json", kind: "consumables", count: counts.consumables },
+
+    { id: "gameplay", group: "Rules", badge: "GP", title: "Gameplay", file: "gameplay.json", kind: "settings", count: leafCount(D.gameplay) },
+    { id: "player", group: "Rules", badge: "PL", title: "Player", file: "player.json", kind: "player", count: Object.keys(D.player).length },
+    { id: "loot", group: "Rules", badge: "LT", title: "Loot", file: "loot.json", kind: "loot", count: Object.keys(D.loot.tables).length },
+    { id: "shops", group: "Rules", badge: "SH", title: "Shops", file: "shops.json", kind: "shops", count: Object.keys(D.shops).length },
+    { id: "buildings", group: "Rules", badge: "BD", title: "Buildings", file: "buildings.json", kind: "buildings", count: Object.keys(D.buildings).length },
+    { id: "structures", group: "Rules", badge: "ST", title: "Structures", file: "structures.json", kind: "structures", count: counts.structures },
+
+    { id: "defense-maps", group: "World", badge: "MP", title: "Defense maps", file: "defense-maps.json", kind: "maps", count: counts.maps },
+    { id: "town-layout", group: "World", badge: "TW", title: "Town layout", file: "town_layout.json", kind: "town", count: D.town_layout.slots.length },
+    { id: "town-buildings", group: "World", badge: "TB", title: "Town buildings", file: "town_buildings.json", kind: "townBuildings", count: counts.town },
+
+    { id: "damage-numbers", group: "Feel", badge: "DN", title: "Damage numbers", file: "damage-numbers.json", kind: "damage", count: Object.keys(D["damage-numbers"].styles).length },
+    { id: "hit-flash", group: "Feel", badge: "HF", title: "Hit flash", file: "hit-flash.json", kind: "hitFlash", count: Object.keys(D["hit-flash"].families).length },
+    {
+      id: "enemy-ai", group: "Feel", badge: "AI", title: "Enemy AI", file: "enemy-ai.json", kind: "settings", count: leafCount(D["enemy-ai"]),
+      sub: "Aggro, pathing and per-behaviour ranges.",
+      link: { page: "enemies", label: "Open Enemies →", note: "Per-enemy combat windows live on <b>enemies.json</b>; these are the shared pursuit and pathing values." },
+    },
+    { id: "entity-physics", group: "Feel", badge: "PH", title: "Entity physics", file: "entity-physics.json", kind: "settings", count: leafCount(D["entity-physics"]), sub: "Nav clearance and knockback caps." },
+    { id: "spell-input", group: "Feel", badge: "SI", title: "Spell input", file: "spell_input.json", kind: "settings", count: leafCount(D.spell_input), sub: "Stick gestures, aim assist and auto-cast." },
+  ];
+
+  // Page ids that differ from their data key (`_` vs `-`, or a longer name).
+  const DATA_KEYS = {
+    "town-layout": "town_layout",
+    "town-buildings": "town_buildings",
+    "defense-maps": "defense-maps",
+    "damage-numbers": "damage-numbers",
+    "hit-flash": "hit-flash",
+    "enemy-ai": "enemy-ai",
+    "spell-input": "spell_input",
+  };
+
+  const state = {
+    page: "enemies",
+    mobile: false,
+    device: "desktop",
+    railOpen: false,
+    dirty: 0,
+    dirtyPages: new Set(),
+    navQuery: "",
+    search: "",
+    enemy: Object.keys(D.enemies)[0],
+    enemyView: "list",
+    itemTab: "bases",
+    itemType: "all",
+    item: Object.keys(D.items.bases)[0],
+    night: Object.keys(D.waves)[0],
+    group: 0,
+    tree: D.talents.trees[0].id,
+    node: null,
+    shop: "trader",
+    map: D["defense-maps"].maps[0].id,
+    slot: null,
+    damageStyle: Object.keys(D["damage-numbers"].styles)[0],
+  };
+
+  /* ---------------------------------------------------------------- helpers */
+  const $ = (sel) => document.querySelector(sel);
+  const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const fmt = (v) => (typeof v === "number" && !Number.isInteger(v) ? String(+v.toFixed(3)) : String(v));
+  const note = (html) => `<p class="note">${html}</p>`;
+
+  const LABELS = {
+    hp: "Hit points", maxHp: "Max HP", speedWu: "Move speed", damage: "Damage",
+    damageType: "Damage type", behavior: "Behaviour", weight: "Loot weight",
+    challengeRating: "Challenge rating", bodyRadiusWu: "Body radius", textureKey: "Texture key",
+    placeholderArt: "Placeholder art", breachDetourCells: "Breach detour cells",
+    displayName: "Display name", triggerRangeWu: "Trigger range", rangeWu: "Strike range",
+    arcDeg: "Arc", windupMs: "Windup", activeMs: "Active", recoveryMs: "Recovery",
+    cooldownMs: "Cooldown", critChancePct: "Crit chance", critDamagePct: "Crit damage",
+    hitRangeWu: "Hit range", damagePct: "Damage", baseHp: "Base HP", hpPerLevel: "HP per level",
+    campaignWinWear: "Win wear", winHealHp: "Win heal", eliteHpMul: "Elite HP multiplier",
+    marginXWu: "Side margin", southInsetWu: "South inset", jitterYWu: "Spawn jitter",
+    moveSpeedWu: "Move speed", meleeDamage: "Melee damage", rangedDamage: "Ranged damage",
+    meleeStrikeRangeWu: "Strike range", meleeArcDeg: "Swing arc", rangedMaxRangeWu: "Max range",
+    projectileSpeedWu: "Projectile speed", meleeKnockbackWu: "Melee knockback",
+    rangedKnockbackWu: "Ranged knockback", autoAttackRangedRange: "Auto-attack range",
+    targetTapRadiusWu: "Tap radius", playerHitInvulnMs: "Hit invulnerability",
+    nightSpawnInvulnMs: "Spawn invulnerability", endlessPanelDefaultConcurrent: "Endless default concurrency",
+    maxRolls: "Max rolls", minRolls: "Min rolls", rollWeights: "Roll weights",
+    minItemLevelOffset: "Min ilvl offset", maxItemLevelOffset: "Max ilvl offset",
+    inventoryCapacity: "Inventory capacity", sellBackPct: "Sell-back", lostNightGoldPct: "Gold lost on a lost night",
+    itemCount: "Stock size", priceMulPct: "Price multiplier", rerollCost: "Reroll cost",
+    requestCount: "Requests", startingPoints: "Starting points", pointsPerNightWon: "Points per night won",
+    pointsPerNightLost: "Points per night lost", rowGates: "Station gates", treeCap: "Tree cap",
+    capstoneAttunement: "Capstone attunement", pactGates: "Pact gates", freeResetAfterLoss: "Free reset after a loss",
+    baseDamage: "Base damage", playerAggroRadiusWu: "Aggro radius", playerChaseMemoryMs: "Chase memory",
+    buildRowMin: "Build row min", buildRowMax: "Build row max", buildRowMinYard3: "Build row min (yard 3)",
+    buildRowMaxYard3: "Build row max (yard 3)", heroClearingColMin: "Hero clearing col min",
+    heroClearingColMax: "Hero clearing col max", heroClearingRowMin: "Hero clearing row min",
+    heroClearingRowMax: "Hero clearing row max", refundPct: "Refund", ruinRebuildPct: "Ruin rebuild",
+    repairGoldPerHp: "Repair gold per HP", repairChargePct: "Repair charge", structureWinWearPct: "Win wear",
+    yardUnlockNight: "Yard unlock night", maxStructuresByYardLevel: "Max structures by yard level",
+    tierByYardLevel: "Tier by yard level", maxSavedLayouts: "Saved layouts", layoutNameMaxLen: "Layout name length",
+    sandboxMaxStructures: "Sandbox max structures", turretBoltSpeedWu: "Turret bolt speed",
+    buildingDisplayScale: "Building display scale",
+  };
+  const human = (k) => LABELS[k] || k
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .replace(/\bWu\b/g, "WU").replace(/\bMs\b/g, "ms").replace(/\bHp\b/g, "HP")
+    .replace(/\bAi\b/g, "AI").replace(/\bPct\b/g, "%").replace(/\bDeg\b/g, "°");
+  const unitFor = (k) => {
+    if (/Wu$/.test(k)) return "WU";
+    if (/Ms$/.test(k)) return "ms";
+    if (/Pct$/.test(k)) return "%";
+    if (/Deg$/.test(k)) return "°";
+    if (/Mul$/.test(k)) return "×";
+    if (/Hp$|^hp$/i.test(k)) return "HP";
+    return "";
+  };
+  function leafCount(o) {
+    return Object.values(o).reduce((n, v) => n + (v && typeof v === "object" ? leafCount(v) : 1), 0);
+  }
+  const pageOf = (id) => PAGES.find((p) => p.id === id) || PAGES[0];
+  const dataOf = (p) => D[DATA_KEYS[p.id] || p.id];
+
+  /* ---------------------------------------------------------------- controls */
+  function stepper(value, step = 1) {
+    return `<div class="stepper">
+      <button data-act="step" data-delta="-1" aria-label="Decrease">−</button>
+      <input type="number" value="${fmt(value)}" step="${step}" data-dirty-input>
+      <button data-act="step" data-delta="1" aria-label="Increase">+</button>
+    </div>`;
+  }
+  const toggle = (on) => `<button class="toggle ${on ? "on" : ""}" data-act="toggle" role="switch" aria-checked="${on}"></button>`;
+
+  function field({ key, value, label, unit, type, step, options, note: hint }) {
+    let control;
+    if (type === "bool") control = toggle(Boolean(value));
+    else if (type === "enum") control = `<select class="select-input" data-dirty-input>${(options || []).map((o) => `<option${o === value ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+    else if (type === "text") control = `<input class="text-input" value="${esc(value)}" data-dirty-input>`;
+    else if (type === "chips") control = `<div class="chips">${(value || []).map((v) => `<span class="chip tiny">${esc(v)}</span>`).join("") || `<span class="k">—</span>`}</div>`;
+    else control = stepper(value, step ?? (Number.isInteger(value) ? 1 : 0.1));
+    const u = unit ?? unitFor(key);
+    return `<div class="field${type === "chips" ? " wide" : ""}">
+      <div class="field-label"><span class="name">${esc(label ?? human(key))}</span>${u ? `<span class="unit">${esc(u)}</span>` : ""}</div>
+      ${control}
+      <div class="field-key">${esc(key)}</div>
+      ${hint ? `<div class="field-note">${esc(hint)}</div>` : ""}
+    </div>`;
+  }
+  function autoField(key, value) {
+    if (Array.isArray(value)) return field({ key, value, type: "chips" });
+    if (typeof value === "boolean") return field({ key, value, type: "bool" });
+    if (typeof value === "number") return field({ key, value });
+    return field({ key, value, type: "text" });
+  }
+  const isScalar = (v) => v === null || typeof v !== "object";
+  const isGroup = (v) => v && typeof v === "object" && !Array.isArray(v);
+  function rowsOf(obj, skip = []) {
+    return Object.entries(obj)
+      .filter(([k, v]) => !skip.includes(k) && (isScalar(v) || Array.isArray(v)))
+      .map(([k, v]) => autoField(k, v))
+      .join("");
+  }
+  const modRows = (list) => (list || [])
+    .map((m) => `<div class="mod-row"><span>${esc(m.stat)}</span><b>${m.value > 0 ? "+" : ""}${m.value}</b></div>`)
+    .join("");
+  function derivedField(label, value, unit = "") {
+    return `<div class="field">
+      <div class="field-label"><span class="name">${esc(label)}</span>${unit ? `<span class="unit">${esc(unit)}</span>` : ""}</div>
+      <div class="field-value">${esc(value)}</div>
+      <div class="field-key">derived</div>
+    </div>`;
+  }
+  function card(title, body, hint = "") {
+    return `<section class="card"><header class="card-head"><span class="card-title">${esc(title)}</span>${hint ? `<span class="hint">${esc(hint)}</span>` : ""}</header><div class="card-body">${body}</div></section>`;
+  }
+  function pageHead(title, count, sub, actions = "") {
+    return `<div class="page-head">
+      <div><div class="page-title">${esc(title)} <span class="count">${esc(count)}</span></div>
+      ${sub ? `<div class="page-sub">${sub}</div>` : ""}</div>
+      ${actions ? `<div class="actions">${actions}</div>` : ""}
+    </div>`;
+  }
+  const searchBox = (placeholder, value) => `<label class="search"><span>⌕</span><input placeholder="${esc(placeholder)}" value="${esc(value)}" data-act="search"></label>`;
+  const valColors = (v) => (v > 0 ? "var(--green)" : v < 0 ? "var(--red)" : "var(--muted)");
+
+  /* ---------------------------------------------------------------- chrome */
+  function renderNav() {
+    const q = state.navQuery.trim().toLowerCase();
+    let html = "";
+    let lastGroup = "";
+    for (const p of PAGES) {
+      if (q && !`${p.title} ${p.file} ${p.group}`.toLowerCase().includes(q)) continue;
+      if (p.group !== lastGroup) {
+        html += `<div class="nav-group">${p.group}</div>`;
+        lastGroup = p.group;
+      }
+      const dirty = state.dirtyPages.has(p.id);
+      html += `<button class="nav-item ${p.id === state.page ? "active" : ""} ${dirty ? "dirty" : ""}" data-act="page" data-page="${p.id}">
+        <span class="nav-badge">${p.badge}</span>
+        <span class="nav-label">${esc(p.title)}</span>
+        <span class="nav-meta">${dirty ? `<i class="nav-dot"></i>` : ""}${p.count}</span>
+      </button>`;
+    }
+    $("#nav").innerHTML = html || note(`No config matches “${esc(state.navQuery)}”.`);
+  }
+
+  function paintSave() {
+    $("#saveBtn").innerHTML = state.dirty ? `Save changes <span class="n">${state.dirty}</span>` : "Saved";
+    $("#saveBtn").disabled = state.dirty === 0;
+    $("#dirtyFlag").textContent = state.dirty ? `${state.dirty} unsaved` : "all changes saved";
+    $("#dirtyFlag").className = state.dirty ? "live" : "ok";
+  }
+
+  function updateCrumb(p) {
+    $("#crumbGroup").textContent = p.group;
+    $("#crumbFile").textContent = p.file;
+    $("#fileStatus").textContent = `public/data/${p.file}`;
+    $("#rowStatus").textContent = `${p.count} entries`;
+  }
+
+  function rerender() {
+    $("#page").innerHTML = renderPage(pageOf(state.page));
+    paintSave();
+  }
+
+  function setPage(id) {
+    state.page = id;
+    state.search = "";
+    state.enemyView = "list";
+    const p = pageOf(id);
+    rerender();
+    renderNav();
+    updateCrumb(p);
+    $("#page").scrollTop = 0;
+    closeRail();
+  }
+
+  function closeRail() {
+    state.railOpen = false;
+    $("#rail").classList.remove("open");
+    if (!$("#jsonDrawer").classList.contains("on")) $("#scrim").classList.remove("on");
+  }
+
+  /* ---------------------------------------------------------------- page: enemies */
+  const ENEMY_LEAD = ["combat", "displayName", "behavior", "damageType", "textureKey", "placeholderArt", "weight", "challengeRating", "breachDetourCells"];
+  const BEHAVIORS = [...new Set(Object.values(D.enemies).map((e) => e.behavior).filter(Boolean))];
+  const DAMAGE_TYPES = [...new Set(Object.values(D.enemies).map((e) => e.damageType).filter(Boolean))];
+  const enemyInitials = (e) => (e.displayName || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase();
+
+  function renderEnemies() {
+    const all = Object.entries(D.enemies);
+    const q = state.search.trim().toLowerCase();
+    const list = all.filter(([id, e]) => !q || `${id} ${e.displayName || ""}`.toLowerCase().includes(q));
+    if (!D.enemies[state.enemy] && all.length) state.enemy = all[0][0];
+
+    const listHtml = list
+      .map(([id, e]) => `<button class="entity-row ${id === state.enemy ? "on" : ""}" data-act="enemy" data-id="${id}">
+        <span class="avatar">${esc(enemyInitials(e))}</span>
+        <span class="entity-copy">
+          <span class="entity-name">${esc(e.displayName || id)}</span>
+          <span class="entity-id">${id}</span>
+        </span>
+        <span class="entity-vitals"><span class="vital hp">${e.hp}hp</span><span class="vital dmg">${e.damage}</span></span>
+      </button>`)
+      .join("");
+
+    if (state.mobile) {
+      if (state.enemyView === "detail") return renderEnemyDetail(state.enemy, D.enemies[state.enemy] || {});
+      return pageHead("Enemies", counts.enemies, "Tap a body to edit its profile.", `<button class="btn" data-act="add">+ New enemy</button>`)
+        + `<div class="list-toolbar">${searchBox("Search id or name…", state.search)}</div>`
+        + `<div class="entity-list">${listHtml}</div>`
+        + `<p class="note">Snapshot shows ${all.length} of ${counts.enemies} rows. The list shows HP, contact damage and tier at a glance; the editor is one tap away.</p>`;
+    }
+    return `<div class="split">
+      <div class="split-list">
+        <div class="list-toolbar">${searchBox("Search enemies…", state.search)}<span class="count">${list.length}/${counts.enemies}</span></div>
+        <div class="entity-list">${listHtml}</div>
+      </div>
+      <div class="split-detail">${renderEnemyDetail(state.enemy, D.enemies[state.enemy] || {})}</div>
+    </div>`;
+  }
+
+  function renderEnemyDetail(id, e) {
+    if (!Object.keys(e).length) return note("No enemy selected.");
+    const coreKeys = Object.keys(e).filter((k) => !ENEMY_LEAD.includes(k) && typeof e[k] !== "object");
+    const otherCombat = Object.entries(e.combat || {}).filter(([k]) => k !== "melee" && k !== "wall");
+    const back = state.mobile ? `<div class="back-bar"><button data-act="back">← All enemies</button><span class="k">${esc(id)}</span></div>` : "";
+
+    return `${back}
+      <div class="detail-head">
+        <div>
+          <h1>${esc(e.displayName || id)}</h1>
+          <div class="id">${esc(id)}</div>
+          <div class="chips">
+            <span class="chip gold">${esc(e.behavior || "behaviour")}</span>
+            <span class="chip blue">${esc(e.damageType || "untyped")}</span>
+            <span class="chip">weight ${e.weight ?? "—"}</span>
+            ${e.placeholderArt ? `<span class="chip amber">placeholder art</span>` : ""}
+          </div>
+        </div>
+        <div class="actions">
+          <button class="mini-btn" title="Duplicate">⧉</button>
+          <button class="mini-btn" title="Delete">🗑</button>
+          <button class="btn">Preview fight</button>
+        </div>
+      </div>
+
+      <div class="hero-stats">
+        <div class="hero-stat hp"><div class="lbl">Hit points</div><div class="val">${e.hp}<small>hp</small></div></div>
+        <div class="hero-stat dmg"><div class="lbl">Damage</div><div class="val">${e.damage}<small>${esc(e.damageType || "")}</small></div></div>
+        <div class="hero-stat spd"><div class="lbl">Move speed</div><div class="val">${e.speedWu}<small>WU/s</small></div></div>
+        <div class="hero-stat"><div class="lbl">Challenge</div><div class="val">${e.challengeRating ?? "—"}</div></div>
+      </div>
+
+      <div class="grid-2">
+        ${card("Identity", `
+          ${field({ key: "displayName", value: e.displayName || "", type: "text", label: "Display name" })}
+          ${field({ key: "behavior", value: e.behavior || BEHAVIORS[0], type: "enum", options: BEHAVIORS, label: "Behaviour" })}
+          ${field({ key: "damageType", value: e.damageType || DAMAGE_TYPES[0], type: "enum", options: DAMAGE_TYPES, label: "Damage type" })}
+          ${field({ key: "textureKey", value: e.textureKey || "", type: "text", label: "Texture key" })}
+          ${field({ key: "placeholderArt", value: !!e.placeholderArt, type: "bool", label: "Placeholder art" })}
+        `, "row fields")}
+        ${card("Core stats", `
+          ${coreKeys.map((k) => autoField(k, e[k])).join("")}
+          ${field({ key: "weight", value: e.weight ?? 100, label: "Loot weight" })}
+          ${field({ key: "bodyRadiusWu", value: e.bodyRadiusWu ?? 0, label: "Body radius" })}
+          ${field({ key: "breachDetourCells", value: e.breachDetourCells ?? 0, label: "Breach detour cells", note: "Cells a breaching body walks around the wall." })}
+        `, "shared row")}
+        ${card("Melee attack", e.combat?.melee ? rowsOf(e.combat.melee) : note("This body has no melee block."), "combat.melee")}
+        ${card("Wall attack", e.combat?.wall ? rowsOf(e.combat.wall) : note("No wall attack."), "combat.wall")}
+        ${otherCombat
+          .map(([k, v]) => card(human(k), isGroup(v) ? rowsOf(v) : autoField(k, v), `combat.${k}`))
+          .join("")}
+        ${card("Behaviour link", `${note(`Behaviour <b>${esc(e.behavior)}</b> reads aggro, pathing and standoff values from <b>enemy-ai.json</b>.`)}<button class="btn" data-act="page" data-page="enemy-ai">Open Enemy AI →</button>`, "shared")}
+      </div>`;
+  }
+
+  /* ---------------------------------------------------------------- page: items */
+  const ITEM_TYPE_LABEL = { meleeWeapon: "Melee weapon", rangedWeapon: "Ranged weapon", helm: "Helm", chest: "Chest", hands: "Hands", legs: "Legs", boots: "Boots", ring: "Ring", trinket: "Trinket" };
+  const itemTypeLabel = (t) => ITEM_TYPE_LABEL[t] || t;
+  const RARITY_ORDER = Object.keys(D.items.rarities);
+  const rarityColor = (r) => D.items.rarities[r]?.color || "#d4d4d8";
+
+  // One profile per base: the short grid string and the inspector's stat lines.
+  function baseProfile(b) {
+    if (b.melee) {
+      const d = b.melee;
+      return {
+        short: `${d.damage} dmg · ${((d.windupMs + d.activeMs + d.recoveryMs) / 1000).toFixed(2)}s · ${d.rangeWu} WU`,
+        lines: [
+          ["Damage", d.damage],
+          ["Swing phases", `${d.windupMs} · ${d.activeMs} · ${d.recoveryMs} ms`],
+          ["Range", `${d.rangeWu} WU · ${d.arcDeg}°`],
+        ],
+      };
+    }
+    if (b.ranged) {
+      const d = b.ranged;
+      return {
+        short: `${d.damage} dmg · ${d.rangeWu} WU · ${d.projectileSpeedWu} WU/s`,
+        lines: [
+          ["Damage", d.damage],
+          ["Range", `${d.rangeWu} WU`],
+          ["Projectile", `${d.projectileSpeedWu} WU/s · ${esc(d.projectile || "")}`],
+        ],
+      };
+    }
+    const mods = b.modifiers || [];
+    return {
+      short: mods.map((m) => `${human(m.stat)} ${m.value > 0 ? "+" : ""}${m.value}`).join(" · ") || "—",
+      lines: mods.map((m) => [human(m.stat), `${m.value > 0 ? "+" : ""}${m.value}`]),
+    };
+  }
+
+  function renderItems() {
+    const tabs = [
+      ["bases", "Bases", counts.bases],
+      ["affixes", "Affixes", counts.affixes],
+      ["uniques", "Uniques", counts.uniques],
+      ["families", "Families", Object.keys(D.items.families).length],
+    ];
+    const bodies = { bases: renderBases, affixes: renderAffixes, uniques: renderUniques, families: renderFamilies };
+
+    return pageHead("Items", counts.bases + counts.affixes + counts.uniques,
+      `${tabs.length} collections in <code>items.json</code> — one dense grid, one inspector.`,
+      `<button class="btn" data-act="add">Import JSON</button><button class="btn" data-act="add">+ Add base</button>`)
+      + `<div class="tabs">${tabs
+        .map(([id, label, n]) => `<button class="tab ${state.itemTab === id ? "on" : ""}" data-act="item-tab" data-tab="${id}">${label}<span class="n">${n}</span></button>`)
+        .join("")}</div>`
+      + (bodies[state.itemTab] || renderBases)();
+  }
+
+  function renderBases() {
+    const bases = Object.entries(D.items.bases);
+    const types = ["all", ...Object.keys(ITEM_TYPE_LABEL).filter((t) => bases.some(([, b]) => b.type === t))];
+    const rows = bases.filter(([, b]) => state.itemType === "all" || b.type === state.itemType);
+    if (!D.items.bases[state.item]) state.item = bases[0][0];
+    const sel = D.items.bases[state.item];
+
+    const table = `<div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Base</th><th>Slot</th><th class="hide-m">Subtype</th>
+          <th class="num">ilvl</th><th class="num">Price</th><th class="hide-m">Stats</th>
+        </tr></thead>
+        <tbody>${rows
+          .map(([id, b]) => `<tr class="row-click ${id === state.item ? "on" : ""}" data-act="item" data-id="${id}">
+            <td><span class="row-name">${esc(b.name)}</span><span class="id block">${id}</span></td>
+            <td><span class="chip tiny">${itemTypeLabel(b.type)}</span></td>
+            <td class="hide-m"><span class="k">${esc(b.subtype || "—")}</span></td>
+            <td class="num"><input class="cell-input" type="number" value="${b.minItemLevel ?? 1}" data-dirty-input></td>
+            <td class="num"><input class="cell-input" type="number" value="${b.price ?? 0}" data-dirty-input></td>
+            <td class="hide-m"><span class="table-stat">${baseProfile(b).short}</span></td>
+          </tr>`)
+          .join("")}</tbody>
+      </table>
+    </div>`;
+
+    const profile = sel ? baseProfile(sel) : null;
+    const preview = profile ? `<aside class="item-preview desktop-only">
+      <div class="item-card">
+        <div class="slot">${itemTypeLabel(sel.type)}${sel.subtype ? ` · ${esc(sel.subtype)}` : ""}</div>
+        <h3>${esc(sel.name)}</h3>
+        <div class="price">${sel.price}g · ilvl ${sel.minItemLevel}</div>
+        <div class="item-stats">
+          ${profile.lines.map(([k, v]) => `<div class="item-stat"><span>${esc(k)}</span><b>${v}</b></div>`).join("")}
+        </div>
+        <div class="note-line">Bases roll affixes; uniques are authored on top of them.</div>
+      </div>
+      <p class="note">Editing a base never touches authored uniques: they keep their own price and stats.</p>
+    </aside>` : "";
+
+    return `<div class="items-layout">
+      <div class="stack">
+        <div class="filter-row">
+          ${types.map((t) => `<button class="chip ${state.itemType === t ? "gold" : ""}" data-act="item-type" data-type="${t}">${t === "all" ? "All slots" : itemTypeLabel(t)}</button>`).join("")}
+          <span class="k filter-count">${rows.length} shown</span>
+        </div>
+        ${table}
+        ${note(`Snapshot shows ${bases.length} of ${counts.bases} bases. Price and item level are editable in place; the row you pick fills the inspector.`)}
+      </div>
+      ${preview}
+    </div>`;
+  }
+
+  function renderAffixes() {
+    return `<div class="table-wrap"><table>
+      <thead><tr><th>Affix</th><th>Position</th><th class="hide-m">Allowed slots</th><th class="num">Weight</th><th>Effect</th><th class="num hide-m">Tiers</th></tr></thead>
+      <tbody>${Object.entries(D.items.affixes).map(([id, a]) => `<tr>
+        <td><span class="row-name">${esc(a.label)}</span><span class="id block">${id}</span></td>
+        <td><span class="chip tiny ${a.position === "prefix" ? "gold" : "violet"}">${esc(a.position)}</span></td>
+        <td class="hide-m"><span class="k">${(a.types || []).length} slots</span></td>
+        <td class="num"><input class="cell-input" type="number" value="${a.weight ?? 0}" data-dirty-input></td>
+        <td>${esc(a.effect?.stat || "—")}${a.effect?.element ? ` <span class="chip tiny blue">${esc(a.effect.element)}</span>` : ""}</td>
+        <td class="num hide-m"><span class="k">${(a.tiers || []).length}</span></td>
+      </tr>`).join("")}</tbody>
+    </table></div>
+    ${note(`Weights are relative inside one drop band. Tier values live under <code class="k">tiers[]</code>, keyed by item level.`)}`;
+  }
+
+  function renderUniques() {
+    return `<div class="table-wrap"><table>
+      <thead><tr><th>Unique</th><th>Rarity</th><th class="hide-m">Base</th><th class="num">ilvl</th><th class="num">Price</th><th>Payload</th></tr></thead>
+      <tbody>${Object.entries(D.items.uniques).map(([id, u]) => `<tr>
+        <td><span class="row-name">${esc(u.name)}</span><span class="id block">${id}</span></td>
+        <td><span class="row-name"><i class="rarity-dot" style="background:${rarityColor(u.rarity)}"></i>${esc(u.rarity)}</span></td>
+        <td class="hide-m"><span class="k">${esc(u.baseId)}</span></td>
+        <td class="num"><input class="cell-input" type="number" value="${u.itemLevel}" data-dirty-input></td>
+        <td class="num"><input class="cell-input" type="number" value="${u.price}" data-dirty-input></td>
+        <td><span class="k">${(u.modifiers || []).length} modifiers · ${(u.procs || []).length} procs</span></td>
+      </tr>`).join("")}</tbody>
+    </table></div>
+    ${note(`Unique chance comes from <code class="k">uniqueChanceByRarity</code> (magic 20% → legendary 100%), shifted by roll source.`)}`;
+  }
+
+  function renderFamilies() {
+    return `<div class="grid-2">${Object.entries(D.items.families)
+      .map(([id, f]) => card(f.label || id, `
+        <div class="mod-list">${(f.bonuses || []).map((b) => `<div class="mod-row"><span>${b.pieces} pieces</span><b>${esc(b.label)}</b></div>`).join("")}</div>
+        <div class="k">${id} · ${(f.bonuses || []).length} thresholds</div>`, "set family"))
+      .join("")}</div>
+      ${note("Families count equipped pieces; bonuses apply at each threshold. Subtype sets grant the implicit bonus on every base of that subtype.")}`;
+  }
+
+  /* ---------------------------------------------------------------- page: waves */
+  const FACTION_COLORS = [
+    [/archer|sentry/, { color: "#c9a24a", bg: "rgba(201,162,74,.22)", border: "#8a6c2a" }],
+    [/siege|ward|lobber/, { color: "#a78bfa", bg: "rgba(167,139,250,.18)", border: "#5f4b8c" }],
+    [/sapper|charger|skirmisher/, { color: "#6ea8fe", bg: "rgba(110,168,254,.16)", border: "#3c5b83" }],
+    [/reaver|bruiser/, { color: "#e5533d", bg: "rgba(229,83,61,.18)", border: "#7c3a2d" }],
+  ];
+  const enemyFamily = (id) => FACTION_COLORS.find(([re]) => re.test(id))?.[1]
+    || { color: "#d4a64a", bg: "rgba(212,166,74,.16)", border: "#6d5427" };
+
+  const groupLength = (g) => Math.max(1, g.count || 1) - 1;
+  const groupDuration = (g) => Math.max(400, groupLength(g) * (g.intervalMs || 0) + 500);
+  function waveStats(w) {
+    const groups = w.groups || [];
+    return {
+      bodies: groups.reduce((n, g) => n + (g.count || 0), 0),
+      groups: groups.length,
+      end: Math.max(0, ...groups.map((g) => (g.atMs || 0) + groupLength(g) * (g.intervalMs || 0))),
+    };
+  }
+  function packLanes(groups) {
+    const lanes = [];
+    const placed = [...groups]
+      .sort((a, b) => (a.atMs || 0) - (b.atMs || 0))
+      .map((g) => {
+        const start = g.atMs || 0;
+        const end = start + groupDuration(g);
+        let lane = lanes.findIndex((last) => last <= start);
+        if (lane === -1) lane = lanes.length;
+        lanes[lane] = end;
+        return { g, start, end, lane };
+      });
+    return { placed, laneCount: Math.max(1, lanes.length) };
+  }
+
+  function renderWaves() {
+    const nights = Object.keys(D.waves);
+    if (!D.waves[state.night]) state.night = nights[0];
+    const w = D.waves[state.night];
+    const stats = waveStats(w);
+    const groups = w.groups || [];
+    if (state.group >= groups.length) state.group = 0;
+    const chosen = groups[state.group] || null;
+
+    const nightList = nights
+      .map((n) => {
+        const s = waveStats(D.waves[n]);
+        return `<button class="night-row ${n === state.night ? "on" : ""}" data-act="night" data-id="${n}">
+          <span class="night-n">${n}</span>
+          <span class="night-main"><span class="night-name">Night ${n}</span>
+          <span class="night-sub">${s.bodies} bodies · ${s.groups} group${s.groups === 1 ? "" : "s"}</span></span>
+          <span class="night-gold">${D.waves[n].rewardGold}g</span>
+        </button>`;
+      })
+      .join("");
+
+    return pageHead("Waves", `${counts.waves} nights`,
+      "A night is a set of timed spawn groups, so it is drawn on a timeline, not in a table.",
+      `<button class="btn" data-act="page" data-page="enemy-ai">Enemy AI →</button><button class="btn primary" data-act="add">+ Add group</button>`)
+      + `<div class="waves-layout">
+        <div><div class="night-list">${nightList}</div><p class="note">Nights 1–${nights.length} of ${counts.waves} in the snapshot.</p></div>
+        <div class="stack">
+          <section class="card">
+            <header class="card-head">
+              <span class="card-title">Night ${state.night}</span>
+              <span class="hint">${stats.bodies} bodies · ${stats.groups} group${stats.groups === 1 ? "" : "s"} · ${(stats.end / 1000).toFixed(1)}s window</span>
+            </header>
+            <div class="card-body">
+              <div class="grid-3">
+                ${field({ key: "rewardGold", value: w.rewardGold, label: "Reward gold" })}
+                ${derivedField("Bodies", stats.bodies, "count")}
+                ${derivedField("Last spawn", (stats.end / 1000).toFixed(1), "s")}
+              </div>
+              ${renderTimeline(w, groups, chosen)}
+            </div>
+          </section>
+          ${chosen ? renderGroupEditor(chosen) : note("This night has no spawn groups. Add one to start the timeline.")}
+        </div>
+      </div>`;
+  }
+
+  function renderTimeline(w, groups, chosen) {
+    const maxT = Math.max(9000, waveStats(w).end + 1000);
+    const { placed, laneCount } = packLanes(groups);
+    const ticks = [];
+    for (let t = 0; t <= maxT; t += 3000) ticks.push(t);
+    const tickLabels = ticks.map((t) => `<span>${(t / 1000).toFixed(0)}s</span>`).join("");
+
+    const lanes = Array.from({ length: laneCount }, (_, lane) => `<div class="lane">${placed
+      .filter((p) => p.lane === lane)
+      .map((p) => {
+        const f = enemyFamily(p.g.enemyId);
+        const tick = Math.max(1.5, ((p.g.intervalMs || 0) / maxT) * 100);
+        const cadence = p.g.intervalMs
+          ? `repeating-linear-gradient(90deg, rgba(255,255,255,.32) 0 1px, transparent 1px ${tick}%)`
+          : "none";
+        return `<button class="wave-block ${chosen === p.g ? "on" : ""}"
+          style="left:${(p.start / maxT) * 100}%;width:${Math.max(5, ((p.end - p.start) / maxT) * 100)}%;background:${cadence}, ${f.bg};border-color:${f.border}"
+          data-act="group" data-idx="${groups.indexOf(p.g)}" title="${esc(p.g.enemyId)} ×${p.g.count}">
+          <span class="bl-name">${esc(p.g.enemyId)} ×${p.g.count}</span>
+          <span class="bl-meta">${p.g.intervalMs ? `every ${(p.g.intervalMs / 1000).toFixed(1)}s` : "one volley"}</span>
+        </button>`;
+      })
+      .join("")}</div>`).join("");
+
+    return `<div class="timeline desktop-only">
+      <div class="ruler">${tickLabels}</div>
+      <div class="lanes">${lanes}</div>
+      <div class="tl-axis">${tickLabels}</div>
+      <div class="legend">
+        <span><i style="background:#d4a64a"></i>core</span>
+        <span><i style="background:#6ea8fe"></i>fast</span>
+        <span><i style="background:#c9a24a"></i>ranged</span>
+        <span><i style="background:#a78bfa"></i>siege / ward</span>
+        <span><i style="background:#e5533d"></i>heavy</span>
+        <span class="legend-hint">click a block to edit that group</span>
+      </div>
+    </div>
+    ${renderMobileWaveStack(groups, chosen)}`;
+  }
+
+  function renderMobileWaveStack(groups, chosen) {
+    const longest = Math.max(1, ...groups.map(groupDuration));
+    return `<div class="mobile-only">
+      <div class="wave-stack">${groups.map((g, i) => {
+        const f = enemyFamily(g.enemyId);
+        const dur = groupDuration(g);
+        return `<button class="wave-stack-row ${chosen === g ? "on" : ""}" data-act="group" data-idx="${i}">
+          <span class="t">${((g.atMs || 0) / 1000).toFixed(1)}s</span>
+          <span class="wave-stack-copy"><span class="en" style="color:${f.color}">${esc(g.enemyId)} ×${g.count}</span>
+          <span class="sub">${g.intervalMs ? `every ${(g.intervalMs / 1000).toFixed(1)}s` : "single volley"} · ${(dur / 1000).toFixed(1)}s long</span></span>
+          <span class="bar"><i style="width:${Math.max(8, (dur / longest) * 100)}%;background:${f.color}"></i></span>
+        </button>`;
+      }).join("")}</div>
+      <div class="legend"><span class="legend-hint">tap a row to edit it</span></div>
+    </div>`;
+  }
+
+  function renderGroupEditor(g) {
+    return `<section class="card">
+      <header class="card-head"><span class="card-title">Spawn group ${state.group + 1}</span><span class="hint">${esc(g.enemyId)}</span></header>
+      <div class="card-body">
+        <div class="wave-detail">
+          ${field({ key: "enemyId", value: g.enemyId, type: "enum", options: Object.keys(D.enemies), label: "Enemy" })}
+          ${field({ key: "count", value: g.count, label: "Bodies" })}
+          ${field({ key: "atMs", value: g.atMs ?? 0, label: "Starts at", unit: "ms" })}
+          ${field({ key: "intervalMs", value: g.intervalMs ?? 0, label: "Interval", unit: "ms", note: "0 spawns the whole group at once." })}
+          ${field({ key: "hpMul", value: g.hpMul ?? 1, label: "HP multiplier" })}
+          ${field({ key: "damageMul", value: g.damageMul ?? 1, label: "Damage multiplier" })}
+        </div>
+        <div class="group-footer">
+          <label class="elite-label">${toggle(false)} Elite group <span class="k">hpMul ≥ 2</span></label>
+          <button class="btn subtle">Duplicate</button>
+          <button class="btn subtle danger">Remove</button>
+        </div>
+      </div>
+    </section>`;
+  }
+
+  /* ---------------------------------------------------------------- page: talents */
+  const nodeDesc = (node) => `<div class="node-desc">${esc(node.description || "No description.")}</div>`;
+  const nodeMods = (node) => `<div class="mod-list">${modRows(node.perRank?.modifiers) || `<span class="k">No per-rank modifiers.</span>`}</div>`;
+
+  function renderTalents() {
+    const t = D.talents;
+    const tree = t.trees.find((x) => x.id === state.tree) || t.trees[0];
+    const cfg = t.config;
+    const gates = cfg.rowGates || [];
+    const stations = new Map();
+    for (const n of tree.nodes) stations.set(n.station || 1, [...(stations.get(n.station || 1) || []), n]);
+    const node = tree.nodes.find((n) => n.id === state.node) || tree.nodes[0];
+
+    const treeTabs = t.trees
+      .map((x) => `<button class="tab ${x.id === tree.id ? "on" : ""}" data-act="tree" data-id="${x.id}"><i class="tree-dot"></i>${esc(x.name)}<span class="n">${x.nodes.length}</span></button>`)
+      .join("");
+
+    const stationBlocks = [...stations.keys()].sort((a, b) => a - b)
+      .map((s) => `<div class="station">
+        <div class="station-head"><span class="station-n">STATION ${["I", "II", "III", "IV", "V"][s - 1] || s}</span><span class="station-rule"></span><span class="station-gate">opens at ${gates[s - 1] ?? 0} pts</span></div>
+        <div class="node-grid">${stations.get(s).map((n) => `<button class="node ${state.node === n.id ? "on" : ""}" data-act="node" data-id="${n.id}">
+          <span class="nm">${esc(n.name)}</span>
+          <span class="meta"><span>0/${n.maxRank}</span><span>${esc(n.icon || "")}</span></span>
+        </button>`).join("")}</div>
+      </div>`)
+      .join("");
+
+    const inspector = `<aside class="talent-inspector desktop-only stack">
+      ${card("Node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · ${esc(node.icon || "no icon")}</div>
+        ${nodeDesc(node)}
+        ${field({ key: "maxRank", value: node.maxRank, label: "Max rank" })}
+        <div class="k">Per rank</div>${nodeMods(node)}`, `station ${node.station}`)}
+      ${card("Attunement", `<div class="mod-list">${tree.attunement.map((a, i) => `<div class="mod-row"><span>Tier ${i + 1}</span><b>${(a.modifiers || []).map((m) => `${m.stat} +${m.value}`).join(", ")}</b></div>`).join("")}</div>`, tree.name)}
+    </aside>`;
+
+    return pageHead("Talents", `${counts.talents} nodes`,
+      "A tree is spatial, so the editor mirrors the game's station grid — not a flat list.",
+      `<button class="btn" data-act="add">+ Node</button>`)
+      + `<div class="tabs">${treeTabs}</div>
+      <div class="grid-3 talent-config">
+        ${field({ key: "startingPoints", value: cfg.startingPoints, label: "Starting points" })}
+        ${field({ key: "pointsPerNightWon", value: cfg.pointsPerNightWon, label: "Per night won" })}
+        ${field({ key: "treeCap", value: cfg.treeCap, label: "Tree cap" })}
+      </div>
+      <div class="talent-layout">
+        <div>${stationBlocks}
+          ${card("Pacts", `<div class="chips">${t.pacts.map((p) => `<span class="chip violet" title="${esc(p.trees.join(" + "))}">${esc(p.name)} <span class="pact-trees">${p.trees.map((x) => t.trees.find((y) => y.id === x)?.name || x).join(" + ")}</span></span>`).join("")}</div>`, `${t.pacts.length} pairs`)}
+        </div>
+        ${inspector}
+      </div>
+      <div class="mobile-only">${card("Selected node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · station ${node.station} · rank 0/${node.maxRank}</div>${nodeDesc(node)}${nodeMods(node)}`, "tap any node")}</div>`;
+  }
+
+  /* ---------------------------------------------------------------- page: player */
+  function renderPlayer() {
+    const p = D.player;
+    const meleeCycle = (p.meleeWindupMs + p.meleeActiveMs + p.meleeRecoveryMs) / 1000;
+    const rangedCycle = (p.rangedWindupMs + p.rangedActiveMs + p.rangedRecoveryMs) / 1000;
+    const assigned = new Set();
+
+    const panels = [
+      ["Melee", "#e5533d", ["meleeDamage", "meleeStrikeRangeWu", "meleeArcDeg", "meleeWindupMs", "meleeActiveMs", "meleeRecoveryMs", "meleeKnockbackWu", "meleeEngageTargetRadiusWu", "meleeActivationSlackWu"]],
+      ["Ranged", "#6ea8fe", ["rangedDamage", "rangedMaxRangeWu", "projectileSpeedWu", "rangedWindupMs", "rangedActiveMs", "rangedRecoveryMs", "rangedKnockbackWu", "autoAttackRangedRange"]],
+      ["Defence", "#5fbf8a", ["maxHp", "playerHitInvulnMs", "nightSpawnInvulnMs", "critChancePct", "critDamagePct", "bodyRadiusWu"]],
+      ["Movement & targeting", "#a78bfa", ["moveSpeedWu", "targetTapRadiusWu", "endlessPanelDefaultConcurrent"]],
+    ].map(([title, color, keys]) => {
+      const fields = keys.filter((k) => k in p);
+      fields.forEach((k) => assigned.add(k));
+      return `<section class="card"><header class="card-head"><span class="panel-title"><i class="dot" style="background:${color}"></i><span class="card-title">${esc(title)}</span></span></header>
+        <div class="card-body">${fields.map((k) => autoField(k, p[k])).join("")}</div></section>`;
+    });
+
+    const rest = Object.keys(p).filter((k) => !assigned.has(k));
+    const vitals = [
+      ["Max HP", p.maxHp, "before gear", "#e79a88"],
+      ["Melee DPS", (p.meleeDamage / meleeCycle).toFixed(1), `${p.meleeDamage} dmg / ${meleeCycle.toFixed(2)}s cycle`, "#e8bd62"],
+      ["Ranged DPS", (p.rangedDamage / rangedCycle).toFixed(1), `${p.rangedDamage} dmg / ${rangedCycle.toFixed(2)}s cycle`, "#8fb6dd"],
+      ["Move speed", p.moveSpeedWu, "WU per second", "#86c8a8"],
+    ].map(([label, value, sub, color]) => `<div class="sheet-vital"><div class="l">${label}</div><div class="v" style="color:${color}">${value}</div><div class="s">${sub}</div></div>`).join("");
+
+    const reaches = [
+      ["Melee reach", p.meleeStrikeRangeWu, "#e5533d"],
+      ["Auto-attack", p.autoAttackRangedRange, "#c9a24a"],
+      ["Max range", p.rangedMaxRangeWu, "#6ea8fe"],
+    ].map(([label, wu, color]) => `<div><div class="k">${label} · ${wu} WU</div>
+      <div class="bar tall"><i style="width:${Math.min(100, (wu / p.rangedMaxRangeWu) * 100)}%;background:${color}"></i></div></div>`).join("");
+
+    return pageHead("Player", `${Object.keys(p).length} fields`, "Attack phases, range and body — with the derived numbers you actually tune against.")
+      + `<div class="sheet-top">${vitals}</div>
+      <div class="grid-2">${panels.join("")}</div>
+      <div class="grid-2 spaced">
+        ${rest.length ? card("Other", rowsOf(Object.fromEntries(rest.map((k) => [k, p[k]])))) : ""}
+        ${card("Reach", `<div class="reach-list">${reaches}</div>
+          ${note("The field is 9 × 22 tiles, so 340 WU covers a little over half a lane. Bars are relative to <code class=\"k\">rangedMaxRangeWu</code>.")}`, "derived")}
+      </div>`;
+  }
+
+  /* ---------------------------------------------------------------- page: loot */
+  function lootMatrix(table, label) {
+    const rows = table.rarityByLevel || [];
+    return card(label, `<div class="table-wrap flush-wrap">
+      <table class="matrix">
+        <thead><tr><th>ilvl from</th>${RARITY_ORDER.map((r) => `<th class="num" style="color:${rarityColor(r)}">${r}</th>`).join("")}<th>mix</th></tr></thead>
+        <tbody>${rows.map((r) => {
+          const total = RARITY_ORDER.reduce((n, k) => n + (r.weights[k] || 0), 0) || 1;
+          return `<tr>
+            <td class="from"><input class="cell-input" type="number" value="${r.fromLevel}" data-dirty-input></td>
+            ${RARITY_ORDER.map((k) => `<td class="num"><input class="cell-input" type="number" value="${r.weights[k] ?? 0}" data-dirty-input></td>`).join("")}
+            <td><div class="stack-bar">${RARITY_ORDER.map((k) => `<i style="width:${((r.weights[k] || 0) / total) * 100}%;background:${rarityColor(k)}"></i>`).join("")}</div></td>
+          </tr>`;
+        }).join("")}
+          <tr class="total"><td class="from">rolls</td>
+            <td colspan="${RARITY_ORDER.length}">${table.minRolls}–${table.maxRolls} items · ilvl ${fmt(table.minItemLevelOffset)}…${fmt(table.maxItemLevelOffset)}</td>
+            <td><span class="k">${rows.length} bands</span></td></tr>
+        </tbody>
+      </table>
+    </div>`, "rarityByLevel");
+  }
+
+  function renderLoot() {
+    const l = D.loot;
+    return pageHead("Loot", `${Object.keys(l.tables).length} tables`,
+      "Weights only mean something next to each other, so each band is a row with its mix drawn beside it.")
+      + `<div class="grid-3 spaced-sm">
+        ${field({ key: "inventoryCapacity", value: l.inventoryCapacity, label: "Inventory capacity" })}
+        ${field({ key: "sellBackPct", value: l.sellBackPct, label: "Sell-back" })}
+        ${field({ key: "lostNightGoldPct", value: l.lostNightGoldPct, label: "Gold lost on a lost night" })}
+      </div>
+      <div class="stack">${lootMatrix(l.tables.nightWon, "Night won")}${lootMatrix(l.tables.nightLost, "Night lost")}</div>
+      <p class="note">Rows are keyed by <b>item level</b>, not night. A rarity missing from a band has weight 0. Night lost rolls nothing today (<code class="k">maxRolls: 0</code>); its bands stay in the file for design work.</p>`;
+  }
+
+  /* ---------------------------------------------------------------- page: shops */
+  function renderShops() {
+    const shops = D.shops;
+    const id = state.shop in shops ? state.shop : Object.keys(shops)[0];
+    const s = shops[id];
+    const weights = s.rarityWeights || s.stockRarityWeights || {};
+    const wTotal = Object.values(weights).reduce((a, b) => a + b, 0) || 1;
+    const stockKeys = Object.keys(s).filter((k) => isScalar(s[k]));
+    const levels = s.levels || [];
+
+    return pageHead("Shops", Object.keys(shops).length, "Stock size, price and rarity odds per shop level.")
+      + `<div class="tabs">${Object.keys(shops).map((k) => `<button class="tab ${k === id ? "on" : ""}" data-act="shop" data-id="${k}">${esc(shops[k].title || k)}<span class="n">${(shops[k].levels || []).length} levels</span></button>`).join("")}</div>
+      <div class="grid-2">
+        ${card("Stock", `${stockKeys.map((k) => autoField(k, s[k])).join("")}<div class="k">Max item level today: night + ${s.maxItemLevelOffset ?? 0}</div>`, id)}
+        ${card("Rarity weights", `<div class="weight-rows">${Object.keys(weights)
+          .sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b))
+          .map((r) => `<div class="weight-row">
+            <span class="row-name"><i class="rarity-dot" style="background:${rarityColor(r)}"></i>${r}</span>
+            <div class="bar"><i style="width:${(weights[r] / wTotal) * 100}%;background:${rarityColor(r)}"></i></div>
+            <input class="cell-input" type="number" value="${weights[r]}" data-dirty-input>
+          </div>`).join("")}</div>
+          <div class="k">weights sum to ${wTotal}%</div>`, "relative")}
+        ${levels.length ? card("Level ladder", `<div class="ladder">${levels.map((lv, i) => `<div class="ladder-row"><span class="lv">L${i + 2}</span>
+          ${Object.entries(lv).filter(([, v]) => isScalar(v)).slice(0, 4).map(([k, v]) => `<span class="ladder-cell"><span class="l">${esc(k)}</span><span class="v">${esc(v)}</span></span>`).join("")}
+        </div>`).join("")}</div>`, "overrides L1") : ""}
+        ${s.consumables ? card("Consumables on the shelf", `<div class="table-wrap flush-wrap"><table><tbody>${s.consumables.map((c) => `<tr>
+          <td><span class="row-name">${esc(c.id)}</span></td>
+          <td class="num"><span class="k">×${c.qty}</span></td>
+          <td class="num"><span class="chip tiny ${c.chancePct >= 100 ? "green" : ""}">${c.chancePct}%</span></td>
+        </tr>`).join("")}</tbody></table></div>`, `${s.consumables.length} rows`) : ""}
+        ${s.requests ? card("Requests", `${rowsOf(s.requests, ["kindWeights", "minRarityWeights"])}<div class="k">kind weights</div>${rowsOf(s.requests.kindWeights)}`, "trader errands") : ""}
+      </div>`;
+  }
+
+  /* ---------------------------------------------------------------- page: buildings */
+  function renderBuildings() {
+    const entries = Object.entries(D.buildings);
+    return pageHead("Buildings", entries.length, "Upgrade curves: a level is a cost, so the card draws the ramp instead of hiding it in an array.")
+      + `<div class="grid-2">${entries.map(([id, b]) => {
+        const costs = b.costByLevel || [];
+        const max = Math.max(...costs, 1);
+        const total = costs.reduce((a, c) => a + c, 0);
+        return card(human(id), `
+          <div class="build-head"><div class="build-effect">${esc(b.effect || "—")}</div><span class="chip">max level ${b.maxLevel}</span></div>
+          <div class="cost-bars">${costs.map((c, i) => `<div class="cost-bar" title="L${i + 1} · ${c}g">
+            <span class="c">${c}</span><i style="height:${Math.max(4, (c / max) * 100)}%"></i><span>L${i + 1}</span>
+          </div>`).join("")}</div>
+          <div class="total-row"><span>${costs.length} levels</span><b>${total}g to max</b></div>
+          <div class="k">${id} · costByLevel[${costs.length}]</div>`, "cost curve");
+      }).join("")}</div>
+      ${note("The bars make a steep late level obvious at a glance: wall L7→L8 costs as much as L1→L3 combined.")}`;
+  }
+
+  /* ---------------------------------------------------------------- page: structures */
+  function renderStructures() {
+    const s = D.structures;
+    const typeRows = Object.entries(s.types || {});
+    return pageHead("Structures", `${typeRows.length} types`, "Placement rules sit above the per-type cost and HP ladder.")
+      + `<div class="settings-grid">
+        ${card("Rules", rowsOf(s, ["types", "breach"]), "placement, economy & repair")}
+        ${s.breach ? card("Breach", rowsOf(s.breach), "breach") : ""}
+        <div class="wide">${`<div class="table-wrap"><table>
+          <thead><tr><th>Type</th><th class="num">Size</th><th class="num">Max</th><th class="num">Yard</th>${(typeRows[0]?.[1].levels || []).map((_, i) => `<th class="num">L${i + 1} hp / cost</th>`).join("")}</tr></thead>
+          <tbody>${typeRows.map(([id, t]) => `<tr>
+            <td><span class="row-name">${esc(t.label || id)}</span><span class="id block">${id}</span></td>
+            <td class="num"><span class="k">${t.w}×${t.h}</span></td>
+            <td class="num"><span class="k">${t.maxPerLayout}${t.maxPerLayout === 0 ? " (off)" : ""}</span></td>
+            <td class="num"><span class="chip tiny">${t.yardLevel}</span></td>
+            ${(t.levels || []).map((lv) => `<td class="num"><span class="k">${lv.hp} / ${lv.cost}g</span></td>`).join("")}
+          </tr>`).join("")}</tbody>
+        </table></div>`}</div>
+      </div>`;
+  }
+
+  /* ---------------------------------------------------------------- page: spells */
+  function renderSpells() {
+    const spells = D.spells.spells;
+    return pageHead("Spells", spells.length, "One card per spell: damage, cadence and the on-hit payload it applies.", `<button class="btn" data-act="add">+ Spell</button>`)
+      + `<div class="grid-3">${spells.map((sp) => {
+        const hits = Object.entries(sp.onHit || {});
+        const element = sp.damageType === "fire" ? "amber" : sp.damageType === "frost" ? "blue" : "violet";
+        return `<section class="card spell-card">
+          <header class="card-head"><span class="name">${esc(sp.name)}</span><span class="hint">${esc(sp.id)}</span></header>
+          <div class="card-body">
+            <div class="spell-damage"><span class="dmg">${sp.baseDamage ?? sp.healAmount ?? "—"}</span>
+              <span class="chip ${element}">${esc(sp.damageType || "utility")}</span></div>
+            <div class="spell-meta"><span>${esc(sp.mechanicType || "—")}</span><span>${sp.castMs ?? 0} ms cast</span></div>
+            ${hits.length ? `<div class="spell-tags">${hits.map(([k, v]) => `<span class="chip tiny">${esc(k)} ${esc(v)}</span>`).join("")}</div>` : `<span class="k">no on-hit payload</span>`}
+            <div class="spell-tags spell-footer">
+              <span class="chip tiny">cd ${sp.cooldownMs ?? 0} ms</span>
+              <span class="chip tiny">${sp.projectileSpeedWu ? `${sp.projectileSpeedWu} WU/s` : `range ${sp.blastRadiusWu ?? "—"}`}</span>
+              ${sp.castableInDefense === false ? `<span class="chip tiny red">town only</span>` : ""}
+            </div>
+          </div>
+        </section>`;
+      }).join("")}</div>`;
+  }
+
+  /* ---------------------------------------------------------------- page: consumables */
+  function renderConsumables() {
+    const items = Object.entries(D.consumables.items);
+    return pageHead("Consumables", items.length, "Short rows: price, stack, cooldown, payload.")
+      + `<div class="table-wrap"><table>
+        <thead><tr><th>Item</th><th>Kind</th><th class="num">Price</th><th class="num">Stack</th><th class="num">Cooldown</th><th>Payload</th></tr></thead>
+        <tbody>${items.map(([id, c]) => {
+          const payload = c.healHp ? `heal ${c.healHp} HP` : c.bomb ? `bomb ${c.bomb.damage} dmg · ${c.bomb.radiusWu} WU` : "—";
+          return `<tr>
+            <td><span class="row-name">${esc(c.name)}</span><span class="id block">${id}</span></td>
+            <td><span class="chip tiny ${c.kind === "heal" ? "green" : "amber"}">${esc(c.kind)}</span></td>
+            <td class="num"><input class="cell-input" type="number" value="${c.price}" data-dirty-input></td>
+            <td class="num"><input class="cell-input" type="number" value="${c.maxStack}" data-dirty-input></td>
+            <td class="num"><span class="k">${c.cooldownMs} ms</span></td>
+            <td><span class="k">${esc(payload)}</span></td>
+          </tr>`;
+        }).join("")}</tbody>
+      </table></div>`;
+  }
+
+  /* ---------------------------------------------------------------- page: maps */
+  function renderMaps() {
+    const maps = D["defense-maps"].maps;
+    const map = maps.find((m) => m.id === state.map) || maps[0];
+    const obstacles = map.obstacles || [];
+    const obstacleAt = new Set(obstacles.map((o) => `${o.tileX},${o.tileY}`));
+    const { cols, rows } = map.field;
+    const cells = Array.from({ length: rows * cols }, (_, i) => {
+      const x = i % cols;
+      const y = Math.floor(i / cols);
+      const obstacle = obstacleAt.has(`${x},${y}`);
+      return `<div class="map-cell${obstacle ? " obstacle" : ""}" title="${obstacle ? "obstacle" : `tile ${x},${y}`}"></div>`;
+    }).join("");
+
+    return pageHead("Defense maps", maps.length, "Obstacle coordinates are hard to read as JSON, so the map is drawn at tile scale.", `<button class="btn" data-act="add">+ Map</button>`)
+      + `<div class="tabs">${maps.map((m) => `<button class="tab ${m.id === map.id ? "on" : ""}" data-act="map" data-id="${m.id}">${esc(m.id)}<span class="n">${m.obstacles.length}</span></button>`).join("")}</div>
+      <div class="map-layout">
+        <div class="stack">
+          <div class="map-stage"><div>
+            <div class="map-grid" style="grid-template-columns:repeat(${cols},19px)">${cells}</div>
+            <div class="map-legend"><span><i class="legend-field"></i>field</span><span><i class="legend-rock"></i>obstacle</span><span class="k">${cols} × ${rows} tiles</span></div>
+          </div></div>
+          <div class="table-wrap"><table>
+            <thead><tr><th class="num">Column</th><th class="num">Row</th><th>Texture</th><th></th></tr></thead>
+            <tbody>${obstacles.map((o) => `<tr>
+              <td class="num"><input class="cell-input" type="number" value="${o.tileX}" data-dirty-input></td>
+              <td class="num"><input class="cell-input" type="number" value="${o.tileY}" data-dirty-input></td>
+              <td><span class="chip tiny">${esc(o.textureKey)}</span></td>
+              <td class="num"><button class="btn subtle danger small">Remove</button></td>
+            </tr>`).join("")}</tbody>
+          </table></div>
+        </div>
+        <div class="stack">
+          ${card("Field", `${field({ key: "cols", value: cols, label: "Columns" })}${field({ key: "rows", value: rows, label: "Rows" })}`, "tile grid")}
+          ${card("Default", field({ key: "defaultMapId", value: D["defense-maps"].defaultMapId, type: "enum", options: maps.map((m) => m.id), label: "Default map" }), "boot")}
+          ${note("Tiles are one WU-grid cell. Obstacles block pathing; hero and spawn bands are derived from the field in code.")}
+        </div>
+      </div>`;
+  }
+
+  /* ---------------------------------------------------------------- page: town */
+  function renderTown() {
+    const t = D.town_layout;
+    const maxX = Math.max(...t.slots.map((s) => s.x), 540);
+    const maxY = Math.max(...t.slots.map((s) => s.y), 1000);
+    const buildings = D.town_buildings;
+    const labelOf = (s) => buildings[s.buildingId]?.label || s.buildingId;
+
+    const slots = t.slots.map((s, i) => `<button class="town-slot ${state.slot === i ? "on" : ""}" data-act="slot" data-idx="${i}"
+      style="left:${(s.x / maxX) * 100}%;top:${(s.y / maxY) * 100}%" title="${esc(labelOf(s))}">
+      <i>${esc(labelOf(s).slice(0, 2).toUpperCase())}</i>
+      ${state.slot === i ? `<span>${esc(labelOf(s))}</span>` : ""}
+    </button>`).join("");
+
+    const rows = t.slots.map((s, i) => `<button class="slot-row ${state.slot === i ? "on" : ""}" data-act="slot" data-idx="${i}">
+      <span class="nm">${esc(labelOf(s))}</span>
+      <input class="cell-input" type="number" value="${fmt(s.x)}" data-dirty-input>
+      <input class="cell-input" type="number" value="${fmt(s.y)}" data-dirty-input>
+    </button>`).join("");
+
+    return pageHead("Town layout", `${t.slots.length} slots`, "Coordinates only make sense on the map — pick a dot, then type exact x/y.")
+      + `<div class="grid-2 stretch">
+        <div class="town-canvas">${slots}</div>
+        <div class="stack">
+          ${card("Placement", `${field({ key: "buildingDisplayScale", value: t.buildingDisplayScale, label: "Building display scale" })}<div class="k">Positions are in the town's design space; the glow marks the selected slot.</div>`, "town_layout")}
+          ${card("Slots", `<div class="slot-head k"><span>building</span><span>x · y</span></div><div class="slot-rows">${rows}</div>`, `${t.slots.length} rows`)}
+        </div>
+      </div>`;
+  }
+
+  function renderTownBuildings() {
+    const entries = Object.entries(D.town_buildings);
+    return pageHead("Town buildings", entries.length, "Props, their footprint and what interacting with them unlocks.")
+      + `<div class="grid-3">${entries.map(([id, b]) => {
+        const flags = Object.entries(b).filter(([k, v]) => k !== "label" && (typeof v === "boolean" || typeof v === "string"));
+        return card(b.label || id, `<div class="row-name"><span class="chip">${b.width} × ${b.height} px</span><span class="k">${id}</span></div>
+          <div class="spell-tags">${flags.map(([k, v]) => `<span class="chip tiny ${v === true ? "green" : "violet"}">${esc(k)}${v === true ? "" : `: ${esc(v)}`}</span>`).join("") || `<span class="k">no unlocks</span>`}</div>`, "town prop");
+      }).join("")}</div>`;
+  }
+
+  /* ---------------------------------------------------------------- page: damage numbers */
+  function renderDamage() {
+    const dn = D["damage-numbers"];
+    const styles = Object.entries(dn.styles);
+    const [name, st] = styles.find(([k]) => k === state.damageStyle) || styles[0];
+    const previewStyle = (s) => `color:${s.fill};-webkit-text-stroke:${s.strokeThickness || 0}px ${s.stroke};paint-order:stroke fill;font-weight:800`;
+
+    return pageHead("Damage numbers", `${styles.length} styles`, "Colour and motion are the config — preview them on the actual numbers.")
+      + `<div class="dmg-preview">
+        ${styles.slice(0, 7).map(([k, s]) => `<div class="dmg-sample"><span class="num" style="${previewStyle(s)};font-size:${Math.min(30, s.fontSize || 18)}px">${Math.round((s.fontSize || 18) * 1.4)}</span><span class="lbl" style="color:${s.fill}">${esc(k)}</span></div>`).join("")}
+        <div class="dmg-sample"><span class="num" style="${previewStyle(styles[0][1])};color:${dn.critFill};font-size:30px">84</span><span class="lbl">crit</span></div>
+        <div class="dmg-sample"><span class="num" style="color:${dn.incomingFill};font-size:24px">−12</span><span class="lbl">incoming</span></div>
+      </div>
+      <div class="grid-2 spaced-sm">
+        ${card("Global", `
+          ${field({ key: "enabled", value: dn.enabled, type: "bool", label: "Enabled" })}
+          ${field({ key: "maxActive", value: dn.maxActive, label: "Max active" })}
+          ${field({ key: "aggregateWindowMs", value: dn.aggregateWindowMs, label: "Aggregation window", unit: "ms" })}
+          ${field({ key: "offsetY", value: dn.offsetY, label: "Vertical offset", unit: "px" })}
+          ${field({ key: "anchorHeightFrac", value: dn.anchorHeightFrac, label: "Anchor height", unit: "×body" })}
+          <div class="field wide"><div class="field-label"><span class="name">Fixed colours</span></div>
+            <div class="swatch-row">
+              <i class="swatch" style="background:${dn.critFill}"></i><input class="text-input short" value="${dn.critFill}" data-dirty-input>
+              <i class="swatch" style="background:${dn.incomingFill}"></i><input class="text-input short" value="${dn.incomingFill}" data-dirty-input>
+            </div><div class="field-key">critFill · incomingFill</div>
+          </div>`, "damage-numbers.json")}
+        ${card("Style", `
+          <div class="chips">${styles.map(([k, s]) => `<button class="chip ${k === name ? "gold" : ""}" data-act="damage-style" data-id="${k}"><i class="rarity-dot" style="background:${s.fill}"></i>${esc(k)}</button>`).join("")}</div>
+          ${field({ key: "fontSize", value: st.fontSize, label: "Font size", unit: "px" })}
+          ${field({ key: "critFontSize", value: st.critFontSize, label: "Crit font size", unit: "px" })}
+          ${field({ key: "strokeThickness", value: st.strokeThickness, label: "Outline", unit: "px" })}
+          ${field({ key: "motion.durationMs", value: st.motion?.durationMs ?? 0, label: "Rise duration", unit: "ms" })}
+          ${field({ key: "motion.fadeStartT", value: st.motion?.fadeStartT ?? 0, label: "Fade start", unit: "0–1", step: 0.05 })}
+          ${field({ key: "motion.driftY", value: st.motion?.driftY ?? 0, label: "Drift", unit: "px" })}
+          ${field({ key: "motion.popScale", value: st.motion?.popScale ?? 1, label: "Pop scale" })}
+        `, name)}
+      </div>`;
+  }
+
+  function renderHitFlash() {
+    const hf = D["hit-flash"];
+    const families = Object.entries(hf.families);
+    const hex = (n) => `#${(Number(n) >>> 0).toString(16).padStart(6, "0")}`;
+
+    return pageHead("Hit flash", `${families.length} families`, "A tint number is unreadable, so each family shows its actual flash colour.")
+      + `<div class="grid-3 spaced-sm">
+        ${field({ key: "durationMs", value: hf.durationMs, label: "Flash duration", unit: "ms" })}
+        ${derivedField("Families", families.length)}
+      </div>
+      <div class="flash-grid">${families.map(([k, f]) => `<div class="flash-tile">
+        <div class="flash-swatch" style="background:linear-gradient(135deg, ${hex(f.tint)}, ${hex(f.tint)}aa 55%, #17120f)"></div>
+        <div class="flash-body">
+          <div class="flash-name">${esc(k)}</div>
+          <div class="flash-meta"><span>${esc(f.mode)}</span><span>${hex(f.tint)}</span></div>
+          <div class="spell-tags tight">
+            <span class="chip tiny ${f.alphaFade ? "green" : ""}">alpha</span>
+            <span class="chip tiny ${f.colorFade ? "violet" : ""}">colour</span>
+            <span class="chip tiny">${f.peakAlpha}</span>
+          </div>
+        </div>
+      </div>`).join("")}</div>
+      ${card("Behaviour", `${note(`A tint is multiplied or filled over the body for <b>${hf.durationMs} ms</b>. <b>mode</b> picks fill vs multiply; <b>colorFade</b> eases the tint back, <b>alphaFade</b> fades the overlay out.`)}
+        ${note("Each tile shows its decimal tint as the colour it actually paints, so you can tune it without guessing hex.")}`, "per family")}`;
+  }
+
+  /* ---------------------------------------------------------------- generic settings */
+  function renderSettings(p) {
+    const data = dataOf(p);
+    const scalars = Object.keys(data).filter((k) => isScalar(data[k]));
+    const groups = Object.keys(data).filter((k) => isGroup(data[k]));
+    const arrays = Object.keys(data).filter((k) => Array.isArray(data[k]));
+
+    const groupCards = groups.map((k) => {
+      const entries = Object.entries(data[k]);
+      const body = [
+        ...entries.filter(([, v]) => isScalar(v)).map(([ik, iv]) => autoField(ik, iv)),
+        ...entries.filter(([, v]) => Array.isArray(v)).map(([ik, iv]) => field({ key: ik, value: iv, type: "chips" })),
+        ...entries.filter(([, v]) => isGroup(v)).map(([ik, iv]) => `<div class="subhead">${esc(human(ik))}</div>${rowsOf(iv)}`),
+      ].join("");
+      return card(k, body, `${entries.length} fields`);
+    }).join("");
+
+    return pageHead(p.title, `${p.count} fields`, p.sub)
+      + `<div class="settings-grid">
+        ${scalars.length ? card("Global", scalars.map((k) => autoField(k, data[k])).join(""), `${scalars.length} fields`) : ""}
+        ${groupCards}
+        ${arrays.length ? card("Lists", arrays.map((k) => field({ key: k, value: data[k], type: "chips" })).join(""), "read-only here") : ""}
+        ${p.link ? card("Cross-links", `${note(p.link.note)}<button class="btn" data-act="page" data-page="${p.link.page}">${esc(p.link.label)}</button>`, "shared") : ""}
+      </div>`;
+  }
+
+  /* ---------------------------------------------------------------- router */
+  const RENDERERS = {
+    enemies: renderEnemies, items: renderItems, waves: renderWaves, talents: renderTalents,
+    player: renderPlayer, loot: renderLoot, shops: renderShops, buildings: renderBuildings,
+    structures: renderStructures, spells: renderSpells, consumables: renderConsumables,
+    maps: renderMaps, town: renderTown, townBuildings: renderTownBuildings,
+    damage: renderDamage, hitFlash: renderHitFlash,
+  };
+  const renderPage = (p) => (RENDERERS[p.kind] || renderSettings)(p);
+
+  /* ---------------------------------------------------------------- events */
+  let toastTimer;
+  function toast(msg) {
+    const el = $("#toast");
+    el.innerHTML = `<span class="dot"></span>${esc(msg)}`;
+    el.classList.add("on");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("on"), 2600);
+  }
+
+  function markDirty(el) {
+    state.dirty += 1;
+    state.dirtyPages.add(state.page);
+    el?.closest(".field")?.classList.add("changed");
+    paintSave();
+    renderNav();
+  }
+
+  function clearDirty() {
+    state.dirty = 0;
+    state.dirtyPages.clear();
+    paintSave();
+    renderNav();
+  }
+
+  function applyViewport() {
+    const app = $("#app");
+    const mobile = app.clientWidth < 900;
+    app.classList.toggle("mobile", mobile);
+    if (mobile === state.mobile) return;
+    state.mobile = mobile;
+    state.enemyView = "list";
+    rerender();
+  }
+
+  function openJson() {
+    const p = pageOf(state.page);
+    $("#jsonBody").innerHTML = highlight(dataOf(p));
+    $("#jsonTitle").textContent = p.file;
+    $("#jsonMeta").textContent = `${p.count} entries · read-only view`;
+    $("#jsonDrawer").classList.add("on");
+    $("#scrim").classList.add("on");
+  }
+
+  function closeJson() {
+    $("#jsonDrawer").classList.remove("on");
+    if (!state.railOpen) $("#scrim").classList.remove("on");
+  }
+
+  function highlight(obj) {
+    return JSON.stringify(obj, null, 2)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/("(?:\\u[\da-f]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g, (m) => {
+        if (/^"/.test(m)) return /:$/.test(m) ? `<span class="j-k">${m}</span>` : `<span class="j-s">${m}</span>`;
+        if (/true|false|null/.test(m)) return `<span class="j-b">${m}</span>`;
+        return `<span class="j-n">${m}</span>`;
+      });
+  }
+
+  document.addEventListener("click", (e) => {
+    const target = e.target.closest("[data-act]");
+    if (!target) return;
+    const act = target.dataset.act;
+
+    if (act === "page") return setPage(target.dataset.page);
+    if (act === "step") {
+      const input = target.parentElement.querySelector("input");
+      const step = Number(input.step) || 1;
+      const decimals = (String(step).split(".")[1] || "").length;
+      input.value = String(+((Number(input.value) || 0) + Number(target.dataset.delta) * step).toFixed(Math.max(decimals, 3)));
+      return markDirty(input);
+    }
+    if (act === "toggle") {
+      target.setAttribute("aria-checked", String(target.classList.toggle("on")));
+      return markDirty(target);
+    }
+    if (act === "device") {
+      state.device = target.dataset.device;
+      document.body.classList.toggle("device", state.device === "mobile");
+      document.querySelectorAll("[data-act='device']").forEach((b) => b.classList.toggle("on", b.dataset.device === state.device));
+      return applyViewport();
+    }
+    if (act === "menu") {
+      state.railOpen = true;
+      $("#rail").classList.add("open");
+      $("#scrim").classList.add("on");
+      return;
+    }
+    if (act === "close-rail" || act === "scrim") return closeRail();
+    if (act === "json") return openJson();
+    if (act === "json-close") return closeJson();
+    if (act === "save") {
+      const file = pageOf(state.page).file;
+      clearDirty();
+      return toast(`Mockup only — a real editor writes public/data/${file}; nothing was written`);
+    }
+    if (act === "revert") {
+      clearDirty();
+      rerender();
+      return toast("Reverted to the last snapshot (mockup)");
+    }
+    if (act === "copy") {
+      navigator.clipboard?.writeText($("#jsonBody").textContent)
+        .then(() => toast("Copied JSON"), () => toast("Copy blocked by the browser"));
+      return;
+    }
+    if (act === "add") return toast("Mockup: adding rows is not wired up");
+
+    const selections = {
+      enemy: () => { state.enemy = target.dataset.id; if (state.mobile) state.enemyView = "detail"; },
+      "item-tab": () => { state.itemTab = target.dataset.tab; },
+      "item-type": () => { state.itemType = target.dataset.type; },
+      item: () => { state.item = target.dataset.id; },
+      night: () => { state.night = target.dataset.id; state.group = 0; },
+      group: () => { state.group = Number(target.dataset.idx); },
+      tree: () => { state.tree = target.dataset.id; state.node = null; },
+      node: () => { state.node = target.dataset.id; },
+      shop: () => { state.shop = target.dataset.id; },
+      map: () => { state.map = target.dataset.id; },
+      slot: () => { state.slot = Number(target.dataset.idx); },
+      "damage-style": () => { state.damageStyle = target.dataset.id; },
+    };
+    if (act === "back") {
+      state.enemyView = "list";
+      return rerender();
+    }
+    if (selections[act]) {
+      selections[act]();
+      return rerender();
+    }
+  });
+
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (el.dataset.act === "search") {
+      state.search = el.value;
+      $("#page").innerHTML = renderPage(pageOf(state.page));
+      const again = $("[data-act='search']");
+      if (again) {
+        again.focus();
+        again.value = state.search;
+      }
+      return;
+    }
+    if (el.closest(".nav-search")) {
+      state.navQuery = el.value;
+      renderNav();
+      const input = $(".nav-search input");
+      if (input) {
+        input.focus();
+        input.value = state.navQuery;
+      }
+      return;
+    }
+    if (el.matches("input, select")) markDirty(el);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && !/input|select|textarea/i.test(document.activeElement.tagName)) {
+      e.preventDefault();
+      $(".nav-search input")?.focus();
+    }
+    if (e.key === "Escape") {
+      closeJson();
+      closeRail();
+    }
+  });
+
+  /* ---------------------------------------------------------------- boot */
+  renderNav();
+  const first = pageOf(state.page);
+  $("#page").innerHTML = renderPage(first);
+  updateCrumb(first);
+  paintSave();
+  new ResizeObserver(applyViewport).observe($("#app"));
+  applyViewport();
+})();
