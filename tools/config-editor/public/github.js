@@ -1,0 +1,211 @@
+/* GitHub data layer for Config Studio.
+ *
+ * Talks to api.github.com straight from the browser with a fine-grained token
+ * the user pastes in (Contents: read/write, Pull requests: read/write on one
+ * repository). The token lives in this browser's localStorage and is only ever
+ * sent to api.github.com.
+ *
+ * Nothing here writes to a checked-out tree: saving commits the edited configs
+ * to a fresh `config-studio/<stamp>` branch and opens a PR against the base
+ * branch, so the repository's own CI gates the change.
+ */
+window.GH = (() => {
+  // api.github.com, or the local stub when the page is opened with
+  // `?api=http://127.0.0.1:8788` (see stub/server.js). Only a loopback origin is
+  // honoured, so a crafted link can never send the token to another host.
+  const API = (() => {
+    try {
+      const override = new URLSearchParams(location.search).get("api");
+      if (override && /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(override)) {
+        return override.replace(/\/$/, "");
+      }
+    } catch {
+      /* no location (file://) — use the real API */
+    }
+    return "https://api.github.com";
+  })();
+  const STORE_KEY = "config-studio.connection";
+  const DATA_DIR = "public/data";
+  const CHECK_RUNS = "application/vnd.github+json";
+
+  let conn = null;
+  try {
+    const raw = localStorage.getItem(STORE_KEY);
+    if (raw) conn = JSON.parse(raw);
+  } catch {
+    conn = null;
+  }
+
+  const isConnected = () => Boolean(conn?.token && conn?.owner && conn?.repo);
+
+  function current() {
+    return conn ? { owner: conn.owner, repo: conn.repo, base: conn.base } : null;
+  }
+
+  function remember(next) {
+    conn = next;
+    try {
+      if (next) localStorage.setItem(STORE_KEY, JSON.stringify(next));
+      else localStorage.removeItem(STORE_KEY);
+    } catch {
+      /* private mode: keep the in-memory session only */
+    }
+  }
+
+  class GitHubError extends Error {
+    constructor(message, status, body) {
+      super(message);
+      this.status = status;
+      this.body = body;
+    }
+  }
+
+  async function request(path, { method = "GET", body, headers = {}, raw = false } = {}) {
+    if (!isConnected()) throw new GitHubError("Not connected to GitHub", 0);
+    const res = await fetch(path.startsWith("http") ? path : API + path, {
+      method,
+      headers: {
+        Authorization: `Bearer ${conn.token}`,
+        Accept: CHECK_RUNS,
+        "X-GitHub-Api-Version": "2022-11-28",
+        ...(body ? { "Content-Type": "application/json" } : {}),
+        ...headers,
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    if (raw) return res;
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!res.ok) {
+      const detail = data?.message || res.statusText;
+      const hint =
+        res.status === 401
+          ? " — the token was rejected; check it has not expired"
+          : res.status === 403
+            ? path.includes("/check-runs")
+              ? " — the token needs Checks: read to see the pull request's checks"
+              : " — the token needs Contents and Pull requests write access on this repository"
+            : res.status === 404
+              ? " — repository, branch or file not found (or the token cannot see it)"
+              : "";
+      throw new GitHubError(`${detail}${hint}`, res.status, data);
+    }
+    return data;
+  }
+
+  const repoPath = (suffix) => `/repos/${conn.owner}/${conn.repo}${suffix}`;
+  const decode = (base64) => new TextDecoder().decode(Uint8Array.from(atob(base64.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+  const branchRef = (branch) => `heads/${branch.split("/").map(encodeURIComponent).join("/")}`;
+
+  /** Verify the token/repo pair and keep the session. Returns the default branch. */
+  async function connect({ token, owner, repo, base }) {
+    const previous = conn;
+    conn = { token, owner, repo, base: base || "" };
+    try {
+      const info = await request(repoPath(""));
+      const branch = base || info.default_branch || "main";
+      const head = await request(repoPath(`/git/ref/${branchRef(branch)}`));
+      remember({ token, owner: info.owner.login, repo: info.name, base: branch });
+      return { repo: `${info.owner.login}/${info.name}`, base: branch, head: head.object.sha };
+    } catch (error) {
+      conn = previous;
+      throw error;
+    }
+  }
+
+  function disconnect() {
+    remember(null);
+  }
+
+  /** Load the named config files at the base branch: { [file]: { doc, sha } }. */
+  async function loadFiles(files) {
+    const out = {};
+    for (const file of files) {
+      const data = await request(repoPath(`/contents/${DATA_DIR}/${encodeURIComponent(file)}?ref=${encodeURIComponent(conn.base)}`));
+      if (Array.isArray(data) || data.type !== "file") throw new GitHubError(`${file} is not a file`, 0, data);
+      out[file] = { doc: JSON.parse(decode(data.content)), sha: data.sha };
+    }
+    return out;
+  }
+
+  const stamp = () => {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
+  };
+
+  /** Create a branch from the base head containing one commit with the given files. */
+  async function commitFiles(docs, message) {
+    const baseHead = await request(repoPath(`/git/ref/${branchRef(conn.base)}`));
+    const baseCommit = await request(repoPath(`/git/commits/${baseHead.object.sha}`));
+
+    const blobs = [];
+    for (const [file, doc] of Object.entries(docs)) {
+      const blob = await request(repoPath("/git/blobs"), {
+        method: "POST",
+        body: { content: JSON.stringify(doc, null, 2) + "\n", encoding: "utf-8" },
+      });
+      blobs.push({ path: `${DATA_DIR}/${file}`, mode: "100644", type: "blob", sha: blob.sha });
+    }
+
+    const tree = await request(repoPath("/git/trees"), {
+      method: "POST",
+      body: { base_tree: baseCommit.tree.sha, tree: blobs },
+    });
+    const commit = await request(repoPath("/git/commits"), {
+      method: "POST",
+      body: { message, tree: tree.sha, parents: [baseHead.object.sha] },
+    });
+
+    const branch = `config-studio/${stamp()}`;
+    await request(repoPath("/git/refs"), {
+      method: "POST",
+      body: { ref: `refs/heads/${branch}`, sha: commit.sha },
+    });
+
+    const changed = Object.keys(docs).map((f) => `\`${DATA_DIR}/${f}\``).join(", ");
+    const pull = await openPull({
+      branch,
+      title: message,
+      body: `Edited with Config Studio.\n\nFiles: ${changed}\n\nOpened from the hosted editor; the repository's checks gate the merge.`,
+    });
+    return { branch, commit: commit.sha, pull };
+  }
+
+  async function openPull({ branch, title, body }) {
+    try {
+      return await request(repoPath("/pulls"), {
+        method: "POST",
+        body: { title, head: branch, base: conn.base, body },
+      });
+    } catch (error) {
+      if (error.status !== 422) throw error;
+      const open = await request(repoPath(`/pulls?state=open&head=${encodeURIComponent(`${conn.owner}:${branch}`)}`));
+      if (open?.length) return open[0];
+      throw error;
+    }
+  }
+
+  /** Check state for a PR's head commit: { state, checks: [{name, status, conclusion}] }. */
+  async function pullStatus(number) {
+    const pull = await request(repoPath(`/pulls/${number}`));
+    const runs = await request(repoPath(`/commits/${pull.head.sha}/check-runs?per_page=100`));
+    const checks = (runs.check_runs || []).map((r) => ({ name: r.name, status: r.status, conclusion: r.conclusion }));
+    const failed = checks.some((c) => c.status === "completed" && !["success", "neutral", "skipped"].includes(c.conclusion));
+    const pending = checks.some((c) => c.status !== "completed");
+    const state = failed ? "failure" : pending ? "pending" : checks.length ? "success" : "none";
+    return { number: pull.number, url: pull.html_url, state, merged: pull.merged, mergeable: pull.mergeable, sha: pull.head.sha, checks };
+  }
+
+  async function mergePull(number, sha) {
+    return request(repoPath(`/pulls/${number}/merge`), { method: "PUT", body: { merge_method: "merge", sha } });
+  }
+
+  /** Files changed on the base branch since these blobs were read. */
+  async function baseHeadSha() {
+    const head = await request(repoPath(`/git/ref/${branchRef(conn.base)}`));
+    return head.object.sha;
+  }
+
+  return { isConnected, current, connect, disconnect, loadFiles, commitFiles, pullStatus, mergePull, baseHeadSha, GitHubError };
+})();
