@@ -33,7 +33,7 @@ import {
 import { affixRollColor, isPerfectAffixRoll } from "./affixQuality";
 import { mergeMechanics, withMechanicSource } from "./gearMechanics";
 import { setTotals } from "./setBonuses";
-import { affixTierFor, affixTierName } from "./itemGen";
+import { affixDisplayName, affixTierFor } from "./itemGen";
 
 export type ResolvedItem = {
   item: ItemInstance;
@@ -484,9 +484,7 @@ function applyAffixes(
     if (c.split) splits.push(c.split);
     if (c.rider) riders.push(c.rider);
     if (c.ramp) ramps.push(c.ramp);
-    // The rolled tier's band name is what the item is called (`Solid Blade`);
-    // the affix's own label stays the identity when no band or roll is saved.
-    const name = affixTierName(def, rolled.roll?.tier) ?? def.label;
+    const name = affixDisplayName(def, rolled);
     if (def.position === "prefix") prefix ??= name;
     else suffix ??= name;
   }

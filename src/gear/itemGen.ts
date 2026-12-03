@@ -80,6 +80,17 @@ export function affixTierName(
   return name;
 }
 
+/**
+ * How a rolled affix is named: the band its own rolled tier sits in when the
+ * affix authors `tierBands` ("of Lightning" at tier 3), else its `label`. A
+ * banded affix's `label` is only its first band ("of Thunder"), so a higher
+ * tier must not fall back to it. Shared by the item title and every card that
+ * tags an affix line, so the two can never disagree.
+ */
+export function affixDisplayName(def: AffixDef, rolled: RolledAffix): string {
+  return affixTierName(def, rolled.roll?.tier) ?? def.label;
+}
+
 /** Uniques of `rarity` whose roll level is reached and whose base fits `types`. */
 function eligibleUniques(
   catalog: GearCatalog,
