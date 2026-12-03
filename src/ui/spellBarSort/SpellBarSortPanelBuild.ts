@@ -21,8 +21,17 @@ import {
   type SpellId,
 } from "../../content/spells";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import {
+  SPELL_BAR_PAGE_NUMERALS,
+  type SpellBarPage,
+  type SpellBarPages,
+} from "../../content/spellBarPages";
 import { bindTapOrLongPress, createTouchButton } from "../touch/touchButton";
 import { uiTextStyle } from "../layout/uiTextStyle";
+import {
+  renderSpellBarPageTabs,
+  type PageTabView,
+} from "./SpellBarSortPageTabs";
 
 export type SlotView = {
   frame: Phaser.GameObjects.Rectangle;
@@ -66,6 +75,7 @@ export type SpellBarSortPanelHandlers = {
   onSlotLongPress(slotIndex: number): void;
   onPoolPointerDown(spellId: SpellId, pointer: Phaser.Input.Pointer): void;
   onSchoolFilter(filter: SpellPoolFilter): void;
+  onPageTap(index: number): void;
   onClearAll(): void;
   onDone(): void;
 };
@@ -73,10 +83,13 @@ export type SpellBarSortPanelHandlers = {
 export type SpellBarSortPanelUi = {
   slotViews: SlotView[];
   poolChips: PoolChip[];
+  pageTabs: PageTabView[];
   clearAllBtn: ReturnType<typeof createTouchButton>;
   doneBtn: ReturnType<typeof createTouchButton>;
   /** Rebuilds the chips, pool and count for `filter`; returns the new pool chips. */
   renderPool(filter: SpellPoolFilter): PoolChip[];
+  /** Rebuilds the loadout tabs; returns the new tab views. */
+  renderPageTabs(pages: readonly SpellBarPage[], active: number): PageTabView[];
 };
 
 /**
@@ -86,12 +99,13 @@ export type SpellBarSortPanelUi = {
 export function buildSpellBarSortPanelUi(
   scene: Phaser.Scene,
   root: Phaser.GameObjects.Container,
-  slots: readonly SpellId[],
-  autoCastSpellIds: readonly SpellId[],
+  bar: SpellBarPages,
   handlers: SpellBarSortPanelHandlers,
 ): SpellBarSortPanelUi {
   const slotViews: SlotView[] = [];
   const panelLayout = TOWN_SPELL_SORT_PANEL;
+  const slots = bar.pages[bar.activePage]!.slots;
+  const autoCastSpellIds = bar.pages[bar.activePage]!.autoCastSpellIds;
   const title = scene.add
     .text(
       GAME.width / 2,
@@ -104,6 +118,23 @@ export function buildSpellBarSortPanelUi(
     )
     .setOrigin(0.5);
   root.add(title);
+
+  const pageTabLayer = scene.add.container(0, 0);
+  root.add(pageTabLayer);
+  const renderPageTabs = (
+    pages: readonly SpellBarPage[],
+    active: number,
+  ): PageTabView[] =>
+    renderSpellBarPageTabs(scene, pageTabLayer, {
+      tabs: pages.map((page, index) => ({
+        numeral: SPELL_BAR_PAGE_NUMERALS[index] ?? String(index + 1),
+        name: page.name,
+      })),
+      active,
+      y: scaleUiY(panelLayout.pageTabsY),
+      onTap: (index) => handlers.onPageTap(index),
+    });
+  const pageTabs = renderPageTabs(bar.pages, bar.activePage);
 
   const hint = scene.add
     .text(
@@ -120,17 +151,18 @@ export function buildSpellBarSortPanelUi(
     .setOrigin(0.5, 0);
   root.add(hint);
 
-  const bar = TOWN_SPELL_SORT_BAR;
-  const barCell = bar.slotSizePx;
-  const barGap = bar.slotGapPx;
-  const barRowGap = bar.rowGapPx;
+  const barGrid = TOWN_SPELL_SORT_BAR;
+  const barCell = barGrid.slotSizePx;
+  const barGap = barGrid.slotGapPx;
+  const barRowGap = barGrid.rowGapPx;
   const gridTop = scaleUiY(panelLayout.barGridTopY);
-  const gridW = bar.columnCount * barCell + (bar.columnCount - 1) * barGap;
+  const gridW =
+    barGrid.columnCount * barCell + (barGrid.columnCount - 1) * barGap;
   const gridLeft = GAME.width / 2 - gridW / 2 + barCell / 2;
 
   for (let i = 0; i < SPELL_BAR.slotCount; i++) {
-    const col = i % bar.columnCount;
-    const row = Math.floor(i / bar.columnCount);
+    const col = i % barGrid.columnCount;
+    const row = Math.floor(i / barGrid.columnCount);
     const x = gridLeft + col * (barCell + barGap);
     const y = gridTop + row * (barCell + barRowGap);
     const frame = scene.add
@@ -140,7 +172,11 @@ export function buildSpellBarSortPanelUi(
 
     const autoBorder = scene.add
       .rectangle(x, y, barCell, barCell)
-      .setStrokeStyle(bar.autoCastBorderWidthPx, bar.autoCastBorderColor, 1)
+      .setStrokeStyle(
+        barGrid.autoCastBorderWidthPx,
+        barGrid.autoCastBorderColor,
+        1,
+      )
       .setFillStyle(PALETTE.black, 0)
       .setVisible(autoCastFlagsForSlots(slots, autoCastSpellIds)[i] ?? false);
 
@@ -151,7 +187,7 @@ export function buildSpellBarSortPanelUi(
       {
         onTap: () => handlers.onSlotTap(slotIndex),
         onLongPress: () => handlers.onSlotLongPress(slotIndex),
-        longPressMs: bar.longPressMs,
+        longPressMs: barGrid.longPressMs,
       },
       {
         bg: frame,
@@ -191,9 +227,9 @@ export function buildSpellBarSortPanelUi(
   }
 
   const barRows =
-    bar.rowCount > 0
-      ? bar.rowCount
-      : Math.ceil(SPELL_BAR.slotCount / bar.columnCount);
+    barGrid.rowCount > 0
+      ? barGrid.rowCount
+      : Math.ceil(SPELL_BAR.slotCount / barGrid.columnCount);
   const barBottom = gridTop + barRows * barCell + (barRows - 1) * barRowGap;
   const chipRowY = barBottom + scaleUiY(CHIP_ROW_BELOW_BAR_PX);
   const poolHeaderY =
@@ -291,7 +327,15 @@ export function buildSpellBarSortPanelUi(
   root.add(clearAllBtn.container);
   root.add(doneBtn.container);
 
-  return { slotViews, poolChips, clearAllBtn, doneBtn, renderPool };
+  return {
+    slotViews,
+    poolChips,
+    pageTabs,
+    clearAllBtn,
+    doneBtn,
+    renderPool,
+    renderPageTabs,
+  };
 }
 
 function poolLabel(count: number): string {
