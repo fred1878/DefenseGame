@@ -103,6 +103,7 @@ export class TownOverlays {
         this.host.onSpellBarSorted(result);
         this.spellSortPanel = null;
       },
+      save,
     );
   }
 

@@ -34,8 +34,10 @@ export const TOWN_SPELL_SORT_PANEL = {
   pageTabGapPx: 6,
   hintY: 118,
   barGridTopY: 206,
-  poolHeaderToGridGapY: 24,
-  doneBelowPoolGapY: 28,
+  /** Selected-slot card between the bar grid and the school chips. */
+  cardTopGapY: 16,
+  poolHeaderToGridGapY: 18,
+  doneBelowPoolGapY: 18,
   /** Side-by-side footer: Clear all + Done. */
   footerButtonWidthPx: 140,
   footerButtonGapPx: 12,

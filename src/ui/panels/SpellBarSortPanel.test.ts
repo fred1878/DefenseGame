@@ -89,15 +89,21 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
     btn.container.emit("pointerdown", p, 0, 0, fakeEventData());
     scene.input.emit("pointerup", { ...p, isDown: false });
   };
-  const done = () => {
-    const container = scene.created.find(
-      (o) =>
-        o.kind === "container" &&
-        (o.list as FakeGameObject[] | undefined)?.some(
-          (c) => c.kind === "text" && c.args[2] === "Done",
-        ),
-    )!;
+  /** Most recent touch button labelled `label` (the card rebuilds its own). */
+  const tapLabelButton = (label: string) => {
+    const container = [...scene.created]
+      .reverse()
+      .find(
+        (o) =>
+          o.kind === "container" &&
+          (o.list as FakeGameObject[] | undefined)?.some(
+            (c) => c.kind === "text" && c.args[2] === label,
+          ),
+      )!;
     tapButton({ container });
+  };
+  const done = () => {
+    tapLabelButton("Done");
     return onDone.mock.calls[0]![0];
   };
   return {
@@ -111,6 +117,7 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
     chip,
     done,
     tapButton,
+    tapLabelButton,
   };
 }
 
@@ -166,11 +173,16 @@ describe("SpellBarSortPanel", () => {
     expect(panel.e2eBarSlots()).toEqual([A, ...empty().slice(1)]);
   });
 
-  it("tapping a filled slot clears it; long-pressing toggles auto-cast", () => {
-    const { panel, views, slotGesture, done } = open([A, B], []);
+  it("tapping a filled slot selects it; the card's Clear empties it", () => {
+    const { panel, views, slotGesture, done, tapLabelButton } = open(
+      [A, B],
+      [],
+    );
     slotGesture(1, SPELL_BAR.longPressMs + 50);
     expect(views.slotViews[1]!.autoBorder.visible).toBe(true);
     slotGesture(0);
+    expect(panel.e2eBarSlots()[0]).toBe(A);
+    tapLabelButton("Clear");
     expect(panel.e2eBarSlots()[0]).toBe("");
     const result = done();
     expect(result.autoCastSpellIds).toEqual([B]);

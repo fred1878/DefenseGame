@@ -39,11 +39,24 @@ import {
   spellBarSortE2eTapTargets,
   type SpellSortSlotHitRect,
 } from "../spellBarSort/SpellBarSortPanelE2E";
+import {
+  spellCardModel,
+  type SpellCardRender,
+} from "../spellBarSort/SpellBarSortSpellCard";
+import type { SaveGame } from "../../core/save/saveTypes";
+import type { SaveGear } from "../../gear/gearTypes";
+import type { SaveTalents } from "../../talents/talentTypes";
 
 export type SpellBarSortResult = ReturnType<typeof spellBarFromPages>;
 
 /** Second tap on the same tab inside this window renames it. */
 export const PAGE_TAB_DOUBLE_TAP_MS = 400;
+
+/** A panel opened without a save loadout still shows the authored numbers. */
+const EMPTY_LOADOUT: { gear: SaveGear; talents: SaveTalents } = {
+  gear: { items: [], equipped: {}, nextUid: 1 },
+  talents: { ranks: {}, earned: 0 },
+};
 
 /**
  * Town overlay: drag spells between the 4-slot bar and the full catalog pool,
@@ -65,6 +78,11 @@ export class SpellBarSortPanel {
   private pageTabs: PageTabView[];
   private poolChips: PoolChip[];
   private readonly dragCtl: SpellBarSortDrag;
+  private readonly renderCardUi: (card: SpellCardRender) => void;
+  /** Gear and talents the card prices; null reads as an empty loadout. */
+  private readonly loadout: Pick<SaveGame, "gear" | "talents"> | null;
+  /** Slot the contribution card describes; taps and drops set it. */
+  private selectedSlot = 0;
   private clearAllBtn: ReturnType<typeof createTouchButton> | null = null;
   private closeNameInput: (() => void) | null = null;
   private lastPageTap = { index: -1, at: 0 };
@@ -74,9 +92,11 @@ export class SpellBarSortPanel {
     scene: Phaser.Scene,
     spellBar: SpellBarSource,
     onDone: (result: SpellBarSortResult) => void,
+    loadout: Pick<SaveGame, "gear" | "talents"> | null = null,
   ) {
     this.scene = scene;
     this.onDone = onDone;
+    this.loadout = loadout;
     this.state = spellBarPages(spellBar);
 
     const modal = openModalPanel(scene, {
@@ -86,7 +106,7 @@ export class SpellBarSortPanel {
     this.modal = modal;
 
     const ui = buildSpellBarSortPanelUi(scene, this.root, this.state, {
-      onSlotTap: (slotIndex) => this.onDropOnSlot(slotIndex),
+      onSlotTap: (slotIndex) => this.onSlotTap(slotIndex),
       onSlotLongPress: (slotIndex) => this.toggleAutoCast(slotIndex),
       onPoolPointerDown: (spellId, pointer) =>
         this.dragCtl.onPoolPointerDown(spellId, pointer),
@@ -100,6 +120,7 @@ export class SpellBarSortPanel {
     this.poolChips = ui.poolChips;
     this.renderPageTabs = ui.renderPageTabs;
     this.pageTabs = ui.pageTabs;
+    this.renderCardUi = ui.renderCard;
     this.clearAllBtn = ui.clearAllBtn;
     this.dragCtl = new SpellBarSortDrag(scene, this.slotViews, {
       onDropOnSlot: (index) => this.onDropOnSlot(index),
@@ -173,6 +194,39 @@ export class SpellBarSortPanel {
       border.setVisible(Boolean(flags[i]));
       if (flags[i]) this.root.bringToTop(border);
     }
+    // Every bar or auto-cast change re-prices the selected slot.
+    this.renderCard();
+  }
+
+  /** Redraws the selected slot's card from the bar and the save loadout. */
+  private renderCard(): void {
+    const spell = spellById(this.slots[this.selectedSlot] ?? "") ?? null;
+    this.renderCardUi({
+      slotNumber: this.selectedSlot + 1,
+      spell,
+      autoCast:
+        autoCastFlagsForSlots(this.slots, this.autoCastSpellIds)[
+          this.selectedSlot
+        ] ?? false,
+      model: spell
+        ? spellCardModel(spell, {
+            gear: this.loadout?.gear ?? EMPTY_LOADOUT.gear,
+            talents: this.loadout?.talents ?? EMPTY_LOADOUT.talents,
+          })
+        : null,
+      onClear: () => this.clearSelectedSlot(),
+    });
+  }
+
+  /** The card's Clear button: empty the slot it describes. */
+  private clearSelectedSlot(): void {
+    if (!this.slots[this.selectedSlot]) return;
+    const next = [...this.slots];
+    next[this.selectedSlot] = "";
+    this.setSlots(next);
+    this.setAutoCastIds(
+      pruneAutoCastSpellIdsForSlots(this.autoCastSpellIds, next),
+    );
   }
 
   private toggleAutoCast(slotIndex: number): void {
@@ -286,15 +340,20 @@ export class SpellBarSortPanel {
     }
   }
 
+  /**
+   * Tap on a bar slot: make it the one the card describes. A pool spell being
+   * dragged still lands here; clearing moved to the card's Clear button.
+   */
+  private onSlotTap(index: number): void {
+    this.selectedSlot = index;
+    this.onDropOnSlot(index);
+  }
+
   private onDropOnSlot(index: number): void {
+    this.selectedSlot = index;
     const incoming = this.dragCtl.takeDraggedSpell();
     if (incoming === null) {
-      const id = this.slots[index] ?? "";
-      if (id) {
-        const next = [...this.slots];
-        next[index] = "";
-        this.setSlots(next);
-      }
+      this.renderCard();
       return;
     }
 

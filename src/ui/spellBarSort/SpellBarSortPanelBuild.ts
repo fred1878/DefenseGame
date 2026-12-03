@@ -32,6 +32,11 @@ import {
   renderSpellBarPageTabs,
   type PageTabView,
 } from "./SpellBarSortPageTabs";
+import {
+  renderSpellCard,
+  SPELL_CARD_LAYOUT,
+  type SpellCardRender,
+} from "./SpellBarSortSpellCard";
 
 export type SlotView = {
   frame: Phaser.GameObjects.Rectangle;
@@ -59,10 +64,11 @@ type SpellPoolGrid = {
   top: number;
 };
 
-const POOL_COLUMNS = 7;
+// Eight columns keep the pool three rows tall now the card sits above it.
+const POOL_COLUMNS = 8;
 const SLOT_NAME_FONT_PX = 10;
-const POOL_NAME_FONT_PX = 9;
-const POOL_LABEL_BELOW_ICON_Y = 30;
+const POOL_NAME_FONT_PX = 7;
+const POOL_LABEL_BELOW_ICON_Y = 22;
 /** School chips sit between the bar grid and the pool header. */
 const CHIP_SIDE_MARGIN_PX = 18;
 const CHIP_HEIGHT_PX = 26;
@@ -90,6 +96,8 @@ export type SpellBarSortPanelUi = {
   renderPool(filter: SpellPoolFilter): PoolChip[];
   /** Rebuilds the loadout tabs; returns the new tab views. */
   renderPageTabs(pages: readonly SpellBarPage[], active: number): PageTabView[];
+  /** Rebuilds the selected slot's card (stats, gear and talent sources). */
+  renderCard(card: SpellCardRender): void;
 };
 
 /**
@@ -231,7 +239,17 @@ export function buildSpellBarSortPanelUi(
       ? barGrid.rowCount
       : Math.ceil(SPELL_BAR.slotCount / barGrid.columnCount);
   const barBottom = gridTop + barRows * barCell + (barRows - 1) * barRowGap;
-  const chipRowY = barBottom + scaleUiY(CHIP_ROW_BELOW_BAR_PX);
+  // The selected-slot card sits between the bar and the school chips, so the
+  // pool and footer below it move down by the card's fixed height.
+  const cardLayer = scene.add.container(0, 0);
+  root.add(cardLayer);
+  const cardTop = barBottom + scaleUiY(panelLayout.cardTopGapY);
+  const renderCard = (card: SpellCardRender): void =>
+    renderSpellCard(scene, cardLayer, cardTop, card);
+  const chipRowY =
+    cardTop +
+    scaleUiY(SPELL_CARD_LAYOUT.height) +
+    scaleUiY(CHIP_ROW_BELOW_BAR_PX);
   const poolHeaderY =
     chipRowY + scaleUiY(CHIP_HEIGHT_PX) + scaleUiY(CHIP_TO_POOL_HEADER_PX);
 
@@ -335,6 +353,7 @@ export function buildSpellBarSortPanelUi(
     doneBtn,
     renderPool,
     renderPageTabs,
+    renderCard,
   };
 }
 
@@ -443,7 +462,7 @@ function renderSpellPoolGrid(
       .text(
         x,
         y + grid.cell / 2 + scaleUiY(4),
-        def.shortLabel || def.name,
+        poolLabelText(def),
         uiTextStyle(scene, {
           fontSize: `${scaleUiX(POOL_NAME_FONT_PX)}px`,
           color: poolSelectable ? PALETTE_CSS.zinc200 : PALETTE_CSS.zinc500,
@@ -472,6 +491,12 @@ function renderSpellPoolGrid(
     layer.add(nameLabel);
   });
   return chips;
+}
+
+/** Pool captions share a ~67px cell, so long names are cut with an ellipsis. */
+function poolLabelText(def: SpellDefinition): string {
+  const label = def.shortLabel || def.name;
+  return label.length > 7 ? `${label.slice(0, 6)}\u2026` : label;
 }
 
 function tryAddSpellIcon(
