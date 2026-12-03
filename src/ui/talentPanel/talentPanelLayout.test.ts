@@ -18,11 +18,16 @@ describe("talent board layout", () => {
       getTalentCatalog().trees.reduce((n, t) => n + t.nodes.length, 0),
     );
     for (const n of lay.nodes) {
+      // A five-wide row used to reach the board frame; every orb now keeps the
+      // grid inset's air from the frame's inner edge (plus the numeral gutter
+      // on the left).
       expect(n.x - TALENT_LAYOUT.orbR).toBeGreaterThanOrEqual(
-        TALENT_LAYOUT.pad,
+        TALENT_LAYOUT.pad +
+          TALENT_LAYOUT.stationGutter +
+          TALENT_LAYOUT.gridInset,
       );
       expect(n.x + TALENT_LAYOUT.orbR).toBeLessThanOrEqual(
-        540 - TALENT_LAYOUT.pad,
+        540 - TALENT_LAYOUT.pad - TALENT_LAYOUT.gridInset,
       );
       expect(n.y).toBeGreaterThan(TALENT_LAYOUT.boardY);
       expect(n.y).toBeLessThan(lay.boardBottom);
