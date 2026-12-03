@@ -8,8 +8,10 @@
  *
  * It implements only the calls public/github.js makes, with GitHub's status codes and
  * merge rules: a ref that already exists is a 422, a merge before the checks finish is a
- * 405, a stale head sha is a 409. `/__stub/state` reports branches, PRs, the request log
- * and a line diff of every config whose blob differs from the seed.
+ * 405, a stale head sha is a 409. `PATCH /pulls/:n {"state":"closed"}` closes a pull
+ * request unmerged, so the editor's "the PR was closed" path can be rehearsed.
+ * `/__stub/state` reports branches, PRs, the request log and a line diff of every config
+ * whose blob differs from the seed.
  */
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -141,14 +143,15 @@ function contentsJson(file, ref) {
 }
 
 function pullJson(pr) {
+  const closed = pr.merged || pr.closed;
   return {
     number: pr.number,
-    state: pr.merged ? "closed" : "open",
+    state: closed ? "closed" : "open",
     title: pr.title,
     body: pr.body,
     html_url: `${ORIGIN}/pull/${pr.number}`,
     merged: pr.merged,
-    mergeable: pr.merged ? null : Date.now() - pr.createdAt < 1500 ? null : true,
+    mergeable: closed ? null : Date.now() - pr.createdAt < 1500 ? null : true,
     head: { ref: pr.head, sha: pr.headSha, label: `${OWNER}:${pr.head}` },
     base: { ref: pr.base },
     user: { login: OWNER },
@@ -226,7 +229,7 @@ function listPulls(query) {
   const state = query.get("state") || "open";
   const head = query.get("head");
   return pulls
-    .filter((p) => (state === "all" ? true : state === "closed" ? p.merged : !p.merged))
+    .filter((p) => (state === "all" ? true : state === "closed" ? p.merged || p.closed : !p.merged && !p.closed))
     .filter((p) => (head ? `${OWNER}:${p.head}` === head : true))
     .map(pullJson);
 }
@@ -236,7 +239,7 @@ function createPull(body) {
   const base = String(body?.base || "");
   if (!refs.has(head)) fail(422, `Validation Failed: head sha can't be blank, head is invalid ("${head}")`);
   if (!refs.has(base)) fail(422, `Validation Failed: base is invalid ("${base}")`);
-  if (pulls.some((p) => p.head === head && p.base === base && !p.merged)) {
+  if (pulls.some((p) => p.head === head && p.base === base && !p.merged && !p.closed)) {
     fail(422, `Validation Failed: A pull request already exists for ${OWNER}:${head}.`);
   }
   const pr = {
@@ -260,10 +263,20 @@ function getPull(number) {
   return pullJson(pr);
 }
 
+function updatePull(number, body) {
+  const pr = pulls.find((p) => p.number === number);
+  if (!pr) fail(404, "Not Found");
+  if (pr.merged) fail(422, "Cannot reopen a merged pull request");
+  if (body?.state === "closed") pr.closed = true;
+  else if (body?.state === "open") pr.closed = false;
+  else fail(422, "Invalid state");
+  return json(200, pullJson(pr));
+}
+
 function mergePull(number, body) {
   const pr = pulls.find((p) => p.number === number);
   if (!pr) fail(404, "Not Found");
-  if (pr.merged) fail(405, "Pull Request is not mergeable");
+  if (pr.merged || pr.closed) fail(405, "Pull Request is not mergeable");
   if (body?.sha && body.sha !== pr.headSha) {
     fail(409, "Head branch was modified. Review and try the merge again.");
   }
@@ -306,6 +319,7 @@ function stateJson() {
       base: p.base,
       sha: p.headSha,
       merged: p.merged,
+      closed: Boolean(p.closed),
       title: p.title,
       changedFiles: changedFiles(p.head),
     })),
@@ -359,6 +373,7 @@ function handle(method, url, body) {
     if (rest.length === 1 && method === "GET") return json(200, listPulls(url.searchParams));
     if (rest.length === 1 && method === "POST") return createPull(body);
     if (rest.length === 2 && method === "GET") return json(200, getPull(Number(rest[1])));
+    if (rest.length === 2 && method === "PATCH") return updatePull(Number(rest[1]), body);
     if (rest.length === 3 && rest[2] === "merge" && method === "PUT") return mergePull(Number(rest[1]), body);
   }
 
@@ -368,7 +383,7 @@ function handle(method, url, body) {
 const cors = (req) => ({
   "Access-Control-Allow-Origin": req.headers.get("origin") || "*",
   "Access-Control-Allow-Headers": "authorization, content-type, x-github-api-version, accept",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, OPTIONS",
   "Access-Control-Expose-Headers": "Content-Type",
   "Access-Control-Max-Age": "600",
   Vary: "Origin",
