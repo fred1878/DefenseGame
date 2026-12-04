@@ -660,14 +660,16 @@ function paintTab(
   tab.count.setColor(on && skin ? skin.tabCount : ink);
   tab.icon?.setAlpha(on ? 1 : 0.55);
   tab.count.setText(count);
-  // Centre icon + label + count as one group.
+  // Centre icon, label and count as one group, on the tab's own midline: the
+  // mockup's 7px gap between the mark and the name, 6px before the count.
   const lw = tab.label.width();
   const cw = tab.count.width();
-  const total = 26 + lw + (cw ? 8 + cw : 0);
+  const total = 12 + 7 + lw + (cw ? 6 + cw : 0);
   const left = tab.x + w / 2 - total / 2;
-  tab.icon?.setPosition(left + 9, 133);
-  tab.label.setPosition(left + 26, 133);
-  tab.count.setPosition(left + 26 + lw + 8, 134);
+  const mid = tab.box.y + tab.box.h / 2;
+  tab.icon?.setPosition(left + 6, mid);
+  tab.label.setPosition(left + 19, mid);
+  tab.count.setPosition(left + 19 + lw + 6, mid);
 }
 
 export class DgKit {
@@ -1277,10 +1279,11 @@ export class DgKit {
           },
     );
     this.drawEmblem(56, mid, emblem);
-    // The mockup's pixel pass sets the header at 17/9px: the panel is the
-    // quiet frame around the slips, not a second title screen.
-    const titleText = this.label(96, opts.belt ? 26 : 30, title, {
-      size: 17,
+    // A shop's name carries its plate: the mockup sets it at 26px, centred on
+    // the crest's line. The shared DG panels keep the quieter 17px title.
+    const titlePx = skin && opts.belt ? 26 : 17;
+    const titleText = this.label(96, opts.belt ? mid - 13 : 30, title, {
+      size: titlePx,
       title: true,
       ...(skin ? { color: skin.titleInk } : {}),
     });
@@ -1390,14 +1393,14 @@ export class DgKit {
       });
       // The tab face's tooth, over the fill and under its own contents.
       if (skin) this.grain(x, 114, w, 32);
-      const icon = this.icon(x + w / 2 - 34, 133, d.icon, 12);
-      const label = this.label(x + w / 2 - 24, 133, d.label.toUpperCase(), {
+      const icon = this.icon(x + w / 2 - 34, 130, d.icon, 12);
+      const label = this.label(x + w / 2 - 24, 130, d.label.toUpperCase(), {
         size: 9,
         title: true,
         originY: 0.5,
         ...(skin ? { color: skin.tabInk } : {}),
       });
-      const count = this.label(x + w / 2, 134, "", {
+      const count = this.label(x + w / 2, 130, "", {
         size: 8,
         color: skin?.tabInk ?? DG_THEME.textSecondary,
         originY: 0.5,
