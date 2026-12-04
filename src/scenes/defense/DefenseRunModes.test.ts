@@ -15,7 +15,14 @@ import {
 import type { DefenseRunState } from "./DefenseRunState";
 
 function ctx(): DefenseRunModeContext {
-  const telemetry = { dealt: {}, taken: {}, kills: {}, spellSchools: {} };
+  const telemetry = {
+    dealt: {},
+    taken: {},
+    kills: {},
+    spellSchools: {},
+    landed: {},
+    mitigation: { incoming: 0, landed: 0, dodged: 0, healed: 0, lifesteal: 0 },
+  };
   const run = {
     save: { night: 4 },
     wallHp: 30,
@@ -65,7 +72,20 @@ describe("defenseRunModeStrategy", () => {
         jackpotGold: 3,
         save: c.run.save,
         progress: { slain: 2, spawned: 3 },
-        telemetry: { dealt: {}, taken: {}, kills: {}, spellSchools: {} },
+        telemetry: {
+          dealt: {},
+          taken: {},
+          kills: {},
+          spellSchools: {},
+          landed: {},
+          mitigation: {
+            incoming: 0,
+            landed: 0,
+            dodged: 0,
+            healed: 0,
+            lifesteal: 0,
+          },
+        },
       },
     );
     defenseRunModeStrategy("endless").endNight(c, true, "wall");

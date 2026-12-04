@@ -32,6 +32,28 @@ export const NIGHT_DAMAGE_TAKEN_SOURCES = [
 export type NightDamageTakenSource =
   (typeof NIGHT_DAMAGE_TAKEN_SOURCES)[number];
 
+/**
+ * What enemy damage reached besides the hero: the report's "Where it landed"
+ * rows. Hero damage is already in `taken` and is not repeated here.
+ */
+export const NIGHT_LANDED_TARGETS = ["allies", "structures", "wall"] as const;
+
+export type NightLandedTarget = (typeof NIGHT_LANDED_TARGETS)[number];
+
+/** What the hero's defences did with the night's incoming hits. */
+export type NightMitigationSnapshot = {
+  /** HP that reached the hero after talents and enemy crits, before gear. */
+  incoming: number;
+  /** HP that got through the gear / talent mitigation of `incoming`. */
+  landed: number;
+  /** Hits a talent ignored outright (De-sync). */
+  dodged: number;
+  /** HP actually restored to the hero, every source. */
+  healed: number;
+  /** The lifesteal share of `healed`. */
+  lifesteal: number;
+};
+
 /** Totals for one night, sparse so an unused source costs nothing. */
 export type NightTelemetrySnapshot = {
   dealt: Partial<Record<NightDamageSource, number>>;
@@ -39,6 +61,9 @@ export type NightTelemetrySnapshot = {
   kills: Partial<Record<NightDamageSource, number>>;
   /** Player spell damage (the "spells" dealt row) split by damage school. */
   spellSchools: Partial<Record<PresentationFamily, number>>;
+  /** Enemy damage that reached an ally, a structure or the wall. */
+  landed: Partial<Record<NightLandedTarget, number>>;
+  mitigation: NightMitigationSnapshot;
 };
 
 /**
@@ -79,6 +104,14 @@ export class NightTelemetry {
   private taken: Partial<Record<NightDamageTakenSource, number>> = {};
   private kills: Partial<Record<NightDamageSource, number>> = {};
   private spellSchools: Partial<Record<PresentationFamily, number>> = {};
+  private landed: Partial<Record<NightLandedTarget, number>> = {};
+  private mitigation: NightMitigationSnapshot = {
+    incoming: 0,
+    landed: 0,
+    dodged: 0,
+    healed: 0,
+    lifesteal: 0,
+  };
 
   /** Damage an enemy took, after mitigation. */
   recordDealt(hit: DamageHit, amount: number): void {
@@ -106,6 +139,36 @@ export class NightTelemetry {
     this.kills[key] = (this.kills[key] ?? 0) + 1;
   }
 
+  /** Damage an enemy hit that did not reach the hero (HP actually removed). */
+  recordLanded(target: NightLandedTarget, amount: number): void {
+    if (!(amount > 0)) return;
+    this.landed[target] = (this.landed[target] ?? 0) + amount;
+  }
+
+  /** A hit that reached the hero, before and after its gear / talent mitigation. */
+  recordMitigated(incoming: number, landed: number): void {
+    if (!(incoming > 0)) return;
+    this.mitigation.incoming += incoming;
+    this.mitigation.landed += Math.max(0, Math.min(incoming, landed));
+  }
+
+  /** A talent made a hit miss the hero entirely. */
+  recordDodge(): void {
+    this.mitigation.dodged += 1;
+  }
+
+  /** HP the hero actually regained. */
+  recordHealed(amount: number): void {
+    if (!(amount > 0)) return;
+    this.mitigation.healed += amount;
+  }
+
+  /** The lifesteal part of the hero's healing. */
+  recordLifesteal(amount: number): void {
+    if (!(amount > 0)) return;
+    this.mitigation.lifesteal += amount;
+  }
+
   /** Copy of the totals; the live tally keeps accumulating. */
   snapshot(): NightTelemetrySnapshot {
     return {
@@ -113,6 +176,8 @@ export class NightTelemetry {
       taken: { ...this.taken },
       kills: { ...this.kills },
       spellSchools: { ...this.spellSchools },
+      landed: { ...this.landed },
+      mitigation: { ...this.mitigation },
     };
   }
 
@@ -121,5 +186,13 @@ export class NightTelemetry {
     this.taken = {};
     this.kills = {};
     this.spellSchools = {};
+    this.landed = {};
+    this.mitigation = {
+      incoming: 0,
+      landed: 0,
+      dodged: 0,
+      healed: 0,
+      lifesteal: 0,
+    };
   }
 }

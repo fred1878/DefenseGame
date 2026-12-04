@@ -64,6 +64,8 @@ export type DefenseWorldBootstrapInput = {
   endless: boolean;
   /** Damage the hero took, for the night report's telemetry. */
   onPlayerHit?: (amount: number, hit: DamageHit) => void;
+  /** HP the hero actually regained, for the night report's telemetry. */
+  onPlayerHealed?: (amount: number) => void;
 };
 
 /** Nav, ground, obstacles, player, play-area camera viewport. */
@@ -106,6 +108,7 @@ export function bootstrapDefenseWorld(
     });
   };
   player.damageable.onHealed = (amount) => {
+    input.onPlayerHealed?.(amount);
     if (isE2EEnabled()) recordPlayerHealed(amount);
     damageNumbers.floatFromSource(player.damageable.id, player.sprite, amount, {
       heal: true,

@@ -15,6 +15,8 @@ import type {
   NightReport,
   NightReportDamage,
   NightReportDamageRow,
+  NightReportLandedSource,
+  NightReportMitigationCell,
   NightReportTone,
 } from "../../gear/nightReportView";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
@@ -47,10 +49,13 @@ const TONE_COLOR: Record<NightReportTone, string> = {
 };
 
 /** Damage-tab shares: one colour per source / delivery / school bucket. */
-const SHARE_COLOR: Record<
-  NightDamageSource | NightDamageTakenSource | PresentationFamily,
-  string
-> = {
+type ShareSource =
+  | NightDamageSource
+  | NightDamageTakenSource
+  | PresentationFamily
+  | NightReportLandedSource;
+
+const SHARE_COLOR: Record<ShareSource, string> = {
   weapon: DG_THEME.accentGoldBright,
   spells: "#A78BFA",
   structures: "#93C5FD",
@@ -59,6 +64,8 @@ const SHARE_COLOR: Record<
   melee: "#F87171",
   ranged: "#FB923C",
   lingering: "#C084FC",
+  hero: "#FCA5A5",
+  wall: "#A8A29E",
   physical: DG_THEME.textSecondary,
   fire: DG_THEME.schoolFire,
   frost: DG_THEME.schoolFrost,
@@ -75,9 +82,7 @@ const REPORT_TABS: ReadonlyArray<readonly [ReportTab, string]> = [
   ["damage", "DAMAGE"],
 ];
 
-type ShareRow = NightReportDamageRow & {
-  source: NightDamageSource | NightDamageTakenSource | PresentationFamily;
-};
+type ShareRow = NightReportDamageRow & { source: ShareSource };
 
 export class NightReportPanel {
   readonly root: Phaser.GameObjects.Container;
@@ -310,6 +315,17 @@ export class NightReportPanel {
       damage.taken.text,
       DG_THEME.stateNegative,
     );
+    // The mockup leaves this panel's header without a total: its bar is the
+    // whole story (the hero's share is the damage-taken total).
+    this.sharePanel(
+      kit,
+      L,
+      L.landed,
+      "Where it landed",
+      damage.landed.rows,
+      "",
+    );
+    this.mitigationPanel(kit, L, damage.mitigation);
     this.sharePanel(
       kit,
       L,
@@ -668,6 +684,44 @@ export class NightReportPanel {
         originX: 1,
         originY: 0.5,
       });
+    });
+  }
+
+  /** The Damage tab's four-cell mitigation strip. */
+  private mitigationPanel(
+    kit: DgKit,
+    L: NightReportDamageLayout,
+    cells: readonly NightReportMitigationCell[],
+  ): void {
+    const panel = L.mitigation;
+    this.panelHeader(kit, L, panel.y, panel.h, "Mitigation");
+    const x0 = L.innerL + 12;
+    const w = (L.innerW - 24 - panel.gap * 3) / 4;
+    cells.forEach((cell, i) => {
+      const x = x0 + i * (w + panel.gap);
+      kit.box(x, panel.cellsY, w, panel.cellH, {
+        fill: DG_THEME.bgPanel,
+        stroke: DG_THEME.borderIron,
+        radius: 4,
+        frame: FRAME,
+      });
+      kit
+        .label(x + 8, panel.cellsY + 8, cell.key.toUpperCase(), {
+          size: 9,
+          bold: true,
+          letterSpacing: 1,
+          color: DG_THEME.textMuted,
+        })
+        .fit(cell.key.toUpperCase(), w - 16);
+      kit
+        .text(x + w - 8, panel.cellsY + panel.cellH - 10, cell.value, {
+          size: 16,
+          title: true,
+          color: TONE_COLOR[cell.tone],
+          originX: 1,
+          originY: 0.5,
+        })
+        .setStroke("#000000", 3);
     });
   }
 

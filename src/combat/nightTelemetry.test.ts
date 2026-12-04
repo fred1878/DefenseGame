@@ -72,6 +72,39 @@ describe("NightTelemetry", () => {
       taken: { melee: 3, ranged: 4, lingering: 5 },
       kills: { weapon: 1, spells: 1, allies: 1 },
       spellSchools: {},
+      landed: {},
+      mitigation: {
+        incoming: 0,
+        landed: 0,
+        dodged: 0,
+        healed: 0,
+        lifesteal: 0,
+      },
+    });
+  });
+
+  it("tracks where damage landed and what the hero's defences did", () => {
+    const t = new NightTelemetry();
+    t.recordLanded("allies", 120);
+    t.recordLanded("structures", 400);
+    t.recordLanded("structures", 50);
+    t.recordLanded("wall", 30);
+    t.recordLanded("wall", 0);
+    t.recordMitigated(200, 120);
+    t.recordMitigated(100, 100);
+    t.recordDodge();
+    t.recordDodge();
+    t.recordHealed(90);
+    t.recordLifesteal(40);
+    t.recordLifesteal(0);
+    const snap = t.snapshot();
+    expect(snap.landed).toEqual({ allies: 120, structures: 450, wall: 30 });
+    expect(snap.mitigation).toEqual({
+      incoming: 300,
+      landed: 220,
+      dodged: 2,
+      healed: 90,
+      lifesteal: 40,
     });
   });
 
@@ -106,6 +139,14 @@ describe("NightTelemetry", () => {
       taken: {},
       kills: {},
       spellSchools: {},
+      landed: {},
+      mitigation: {
+        incoming: 0,
+        landed: 0,
+        dodged: 0,
+        healed: 0,
+        lifesteal: 0,
+      },
     });
   });
 });

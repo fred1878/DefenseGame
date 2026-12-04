@@ -7,6 +7,7 @@ import {
   NIGHT_DAMAGE_TAKEN_SOURCES,
   type NightDamageSource,
   type NightDamageTakenSource,
+  type NightLandedTarget,
   type NightTelemetrySnapshot,
 } from "../combat/nightTelemetry";
 import {
@@ -72,6 +73,20 @@ export type NightReportSpellRow = NightReportDamageRow & {
   source: PresentationFamily;
 };
 
+/** The hero plus everything else an enemy hit landed on. */
+export type NightReportLandedSource = "hero" | NightLandedTarget;
+
+export type NightReportLandedRow = NightReportDamageRow & {
+  source: NightReportLandedSource;
+};
+
+/** One cell of the Damage tab's mitigation strip. */
+export type NightReportMitigationCell = {
+  key: string;
+  value: string;
+  tone: NightReportTone;
+};
+
 /** One bar's worth of rows plus its formatted total. */
 export type NightReportShare<Row> = {
   text: string;
@@ -88,6 +103,8 @@ export type NightReportDamage = {
   dealt: NightReportShare<NightReportDealtRow>;
   spells: NightReportShare<NightReportSpellRow>;
   taken: NightReportShare<NightReportTakenRow>;
+  landed: NightReportShare<NightReportLandedRow>;
+  mitigation: readonly NightReportMitigationCell[];
   kills: NightReportShare<NightReportDealtRow>;
 };
 
@@ -138,6 +155,18 @@ const TAKEN_LABEL: Record<NightDamageTakenSource, string> = {
   ranged: "Ranged",
   lingering: "Lingering",
 };
+const LANDED_ORDER = [
+  "hero",
+  "allies",
+  "structures",
+  "wall",
+] as const satisfies readonly NightReportLandedSource[];
+const LANDED_LABEL: Record<NightReportLandedSource, string> = {
+  hero: "Hero",
+  allies: "Allies",
+  structures: "Structures",
+  wall: "Wall",
+};
 const SCHOOL_LABEL: Record<PresentationFamily, string> = {
   physical: "Physical",
   fire: "Fire",
@@ -172,7 +201,8 @@ function shareRows<S extends string>(
         amount: row.amount,
         text: reportCount(row.amount),
         pct,
-        pctText: `${Math.round(pct * 100)}%`,
+        // Keep a source that landed at least once visible next to a big one.
+        pctText: pct > 0 && pct < 0.01 ? "<1%" : `${Math.round(pct * 100)}%`,
       };
     });
   return { text: reportCount(total), rows };
@@ -195,12 +225,61 @@ function buildNightDamage(
     SCHOOL_LABEL,
     telemetry.spellSchools,
   );
+  // "Where it landed": the hero's share is the damage taken total, and the
+  // wall's share is HP it lost, not damage it dealt back.
+  const heroTaken = NIGHT_DAMAGE_TAKEN_SOURCES.reduce(
+    (sum, key) => sum + (telemetry.taken[key] ?? 0),
+    0,
+  );
+  const landed = shareRows(LANDED_ORDER, LANDED_LABEL, {
+    hero: heroTaken,
+    allies: telemetry.landed.allies,
+    structures: telemetry.landed.structures,
+    wall: telemetry.landed.wall,
+  });
+  const landedRows = landed.rows.map((row) =>
+    row.source === "wall" ? { ...row, text: `${row.text} HP` } : row,
+  );
+
+  const mitigation = telemetry.mitigation;
+  const armourPct =
+    mitigation.incoming > 0
+      ? Math.round(
+          Math.max(
+            0,
+            Math.min(1, 1 - mitigation.landed / mitigation.incoming),
+          ) * 100,
+        )
+      : null;
   return {
     title: "Damage",
     sub: `Night ${night} · ${dealt.text} dealt · ${taken.text} taken`,
     dealt,
     spells,
     taken,
+    landed: { ...landed, rows: landedRows },
+    mitigation: [
+      {
+        key: "Armour",
+        value: armourPct === null ? "—" : `${armourPct}%`,
+        tone: "gold",
+      },
+      {
+        key: "Dodged",
+        value: reportCount(mitigation.dodged),
+        tone: "cold",
+      },
+      {
+        key: "Healed",
+        value: reportCount(mitigation.healed),
+        tone: "good",
+      },
+      {
+        key: "Lifesteal",
+        value: reportCount(mitigation.lifesteal),
+        tone: "good",
+      },
+    ],
     kills: { ...kills, text: `${kills.text} slain` },
   };
 }

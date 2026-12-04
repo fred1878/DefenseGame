@@ -49,6 +49,14 @@ const telemetry = {
   taken: { melee: 620, ranged: 410, lingering: 310 },
   kills: { weapon: 32, spells: 21, structures: 12, allies: 3 },
   spellSchools: { fire: 7000, lightning: 610 },
+  landed: { allies: 620, structures: 3980, wall: 26 },
+  mitigation: {
+    incoming: 2000,
+    landed: 1340,
+    dodged: 4,
+    healed: 340,
+    lifesteal: 186,
+  },
 };
 
 describe("layoutNightReport", () => {
@@ -124,7 +132,11 @@ describe("layoutNightReport", () => {
       tabbed.innerW,
       5,
     );
-    expect(tabbed.kpis.y).toBeGreaterThan(plain.kpis.y);
+    // The tabs push the body down inside the card (absolute positions differ
+    // too because the tabbed card is taller and centres higher on the canvas).
+    expect(tabbed.kpis.y - tabbed.cardTop).toBeGreaterThan(
+      plain.kpis.y - plain.cardTop,
+    );
     expect(tabbed.tabs?.y).toBeLessThan(tabbed.kpis.y);
     expect(tabbed.cardTop + tabbed.cardH).toBeLessThanOrEqual(1200);
   });
@@ -152,7 +164,8 @@ describe("layoutNightReport", () => {
     const L = layoutNightReportDamage(report);
     const overview = layoutNightReport(report);
     expect(L.tabs?.h).toBe(38);
-    // Switching tabs keeps the card, header and footer where they were.
+    // Both boards share the taller of the two bodies, so switching tabs
+    // keeps the card, header, footer and tabs where they were.
     expect(L.cardTop).toBe(overview.cardTop);
     expect(L.cardH).toBe(overview.cardH);
     expect(L.tabs?.y).toBe(overview.tabs?.y);
@@ -160,7 +173,13 @@ describe("layoutNightReport", () => {
     expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
     expect(L.dealt.y).toBeLessThan(L.spells.y);
     expect(L.spells.y).toBeLessThan(L.taken.y);
-    expect(L.taken.y).toBeLessThan(L.kills.y);
+    expect(L.taken.y).toBeLessThan(L.landed.y);
+    expect(L.landed.y).toBeLessThan(L.mitigation.y);
+    expect(L.mitigation.y).toBeLessThan(L.kills.y);
+    expect(L.mitigation.cellsY).toBeGreaterThan(L.mitigation.y);
+    expect(L.mitigation.cellsY + L.mitigation.cellH).toBeLessThan(
+      L.mitigation.y + L.mitigation.h,
+    );
     expect(L.dealt.barY).toBeGreaterThan(L.dealt.y);
     expect(L.dealt.rowsY).toBeGreaterThan(L.dealt.barY);
     expect(L.dealt.barY).toBeLessThan(L.dealt.rowsY);
@@ -177,7 +196,20 @@ describe("layoutNightReport", () => {
     const L = layoutNightReportDamage(
       buildNightReport(summary(), {
         ...counters,
-        telemetry: { dealt: {}, taken: {}, kills: {}, spellSchools: {} },
+        telemetry: {
+          dealt: {},
+          taken: {},
+          kills: {},
+          spellSchools: {},
+          landed: {},
+          mitigation: {
+            incoming: 0,
+            landed: 0,
+            dodged: 0,
+            healed: 0,
+            lifesteal: 0,
+          },
+        },
       }),
     );
     expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
@@ -200,6 +232,14 @@ describe("layoutNightReport", () => {
             water: 1,
             shadow: 1,
             arcane: 1,
+          },
+          landed: { allies: 1 },
+          mitigation: {
+            incoming: 2,
+            landed: 1,
+            dodged: 0,
+            healed: 1,
+            lifesteal: 0,
           },
         },
       }),

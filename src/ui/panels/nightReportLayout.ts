@@ -37,6 +37,9 @@ const KPI_GAP = 7;
 const PANEL_PAD = 10;
 const PANEL_HEAD = 22;
 const WALL_BAR_H = 26;
+/** Height of one mitigation cell and the gap between them. */
+const MITIGATION_CELL_H = 34;
+const MITIGATION_CELL_GAP = 8;
 
 type NightReportTabsLayout = {
   y: number;
@@ -80,10 +83,20 @@ export type NightReportSharePanelLayout = {
   rowsY: number;
 };
 
+export type NightReportMitigationPanelLayout = {
+  y: number;
+  h: number;
+  cellsY: number;
+  cellH: number;
+  gap: number;
+};
+
 export type NightReportDamageLayout = NightReportHeaderLayout & {
   dealt: NightReportSharePanelLayout;
   spells: NightReportSharePanelLayout;
   taken: NightReportSharePanelLayout;
+  landed: NightReportSharePanelLayout;
+  mitigation: NightReportMitigationPanelLayout;
   kills: NightReportSharePanelLayout;
 };
 
@@ -189,9 +202,18 @@ function cardLayout(
   };
 }
 
-/** Pure layout of the Overview board (absolute canvas coordinates). */
-export function layoutNightReport(report: NightReport): NightReportLayout {
-  const f = headerFrame(report);
+type OverviewBodyLayout = {
+  verdict: NightReportLayout["verdict"];
+  kpis: NightReportLayout["kpis"];
+  ledger: NightReportLayout["ledger"];
+  wall: NightReportLayout["wall"];
+  spoils: NightReportLayout["spoils"];
+  noteY: number | null;
+  bodyEndY: number;
+};
+
+/** The Overview body, in card-relative coordinates. */
+function overviewBody(report: NightReport, f: HeaderFrame): OverviewBodyLayout {
   let y = f.contentY;
 
   const verdict = { y: y + 2, h: 78 };
@@ -231,16 +253,55 @@ export function layoutNightReport(report: NightReport): NightReportLayout {
   const noteY = report.progressNote ? y + 2 : null;
   if (noteY !== null) y = noteY + 48;
 
-  const { header, off } = cardLayout(f, y, 10);
+  return { verdict, kpis, ledger, wall, spoils, noteY, bodyEndY: y };
+}
+
+/** Height a card needs for a body ending at `bodyEndY`. */
+function cardContentHeight(bodyEndY: number, gapBeforeButton: number): number {
+  return bodyEndY + gapBeforeButton + 52 + 8 + 24;
+}
+
+/**
+ * One report frame for both boards: the taller of the Overview and Damage
+ * bodies, centred on the canvas. Without a Damage board the Overview keeps a
+ * board-sized card.
+ */
+function sharedFrame(
+  f: HeaderFrame,
+  report: NightReport,
+): { cardTop: number; cardH: number } | undefined {
+  if (!report.damage) return undefined;
+  const overview = overviewBody(report, f);
+  const damage = damageBody(report, f);
+  const cardH = Math.max(
+    cardContentHeight(overview.bodyEndY, 10),
+    cardContentHeight(damage.bodyEndY, 8),
+  );
+  return {
+    cardH,
+    cardTop: Math.max(28, Math.round((GAME.height - cardH) / 2)),
+  };
+}
+
+/** Pure layout of the Overview board (absolute canvas coordinates). */
+export function layoutNightReport(report: NightReport): NightReportLayout {
+  const f = headerFrame(report);
+  const body = overviewBody(report, f);
+  const { header, off } = cardLayout(
+    f,
+    body.bodyEndY,
+    10,
+    sharedFrame(f, report),
+  );
 
   return {
     ...header,
-    verdict: { ...verdict, y: off(verdict.y) },
-    kpis: { ...kpis, y: off(kpis.y) },
-    ledger: { ...ledger, y: off(ledger.y) },
-    wall: { ...wall, y: off(wall.y) },
-    spoils: { ...spoils, y: off(spoils.y) },
-    noteY: noteY === null ? null : off(noteY),
+    verdict: { ...body.verdict, y: off(body.verdict.y) },
+    kpis: { ...body.kpis, y: off(body.kpis.y) },
+    ledger: { ...body.ledger, y: off(body.ledger.y) },
+    wall: { ...body.wall, y: off(body.wall.y) },
+    spoils: { ...body.spoils, y: off(body.spoils.y) },
+    noteY: body.noteY === null ? null : off(body.noteY),
   };
 }
 
@@ -251,11 +312,30 @@ function sharePanel(y: number, rows: number): NightReportSharePanelLayout {
   return { y, barY, rowsY, h: rowsY - y + rows * REPORT_ROW_H + PANEL_PAD };
 }
 
-/** Pure layout of the Damage board (absolute canvas coordinates). */
-export function layoutNightReportDamage(
-  report: NightReport,
-): NightReportDamageLayout {
-  const f = headerFrame(report);
+/** A Damage strip of four mini-KPI cells under one panel header. */
+function mitigationPanel(y: number): NightReportMitigationPanelLayout {
+  const cellsY = y + PANEL_PAD + PANEL_HEAD;
+  return {
+    y,
+    cellsY,
+    cellH: MITIGATION_CELL_H,
+    gap: MITIGATION_CELL_GAP,
+    h: cellsY - y + MITIGATION_CELL_H + PANEL_PAD,
+  };
+}
+
+type DamageBodyLayout = {
+  dealt: NightReportSharePanelLayout;
+  spells: NightReportSharePanelLayout;
+  taken: NightReportSharePanelLayout;
+  landed: NightReportSharePanelLayout;
+  mitigation: NightReportMitigationPanelLayout;
+  kills: NightReportSharePanelLayout;
+  bodyEndY: number;
+};
+
+/** The Damage body, in card-relative coordinates. */
+function damageBody(report: NightReport, f: HeaderFrame): DamageBodyLayout {
   const damage = report.damage;
 
   let y = f.contentY + 2;
@@ -265,15 +345,35 @@ export function layoutNightReportDamage(
   y += spells.h + 10;
   const taken = sharePanel(y, Math.max(1, damage?.taken.rows.length ?? 0));
   y += taken.h + 10;
+  const landed = sharePanel(y, Math.max(1, damage?.landed.rows.length ?? 0));
+  y += landed.h + 10;
+  const mitigation = mitigationPanel(y);
+  y += mitigation.h + 10;
   const kills = sharePanel(y, Math.max(1, damage?.kills.rows.length ?? 0));
 
-  // Share the Overview card's frame: the header, tabs and footer stay put when
-  // the player switches boards. Very tall boards grow past it and re-centre.
-  const overview = layoutNightReport(report);
-  const { header, off } = cardLayout(f, kills.y + kills.h, 8, {
-    cardTop: overview.cardTop,
-    cardH: overview.cardH,
-  });
+  return {
+    dealt,
+    spells,
+    taken,
+    landed,
+    mitigation,
+    kills,
+    bodyEndY: kills.y + kills.h,
+  };
+}
+
+/** Pure layout of the Damage board (absolute canvas coordinates). */
+export function layoutNightReportDamage(
+  report: NightReport,
+): NightReportDamageLayout {
+  const f = headerFrame(report);
+  const body = damageBody(report, f);
+  const { header, off } = cardLayout(
+    f,
+    body.bodyEndY,
+    8,
+    sharedFrame(f, report),
+  );
   const place = (panel: NightReportSharePanelLayout) => ({
     ...panel,
     y: off(panel.y),
@@ -283,9 +383,15 @@ export function layoutNightReportDamage(
 
   return {
     ...header,
-    dealt: place(dealt),
-    spells: place(spells),
-    taken: place(taken),
-    kills: place(kills),
+    dealt: place(body.dealt),
+    spells: place(body.spells),
+    taken: place(body.taken),
+    landed: place(body.landed),
+    mitigation: {
+      ...body.mitigation,
+      y: off(body.mitigation.y),
+      cellsY: off(body.mitigation.cellsY),
+    },
+    kills: place(body.kills),
   };
 }

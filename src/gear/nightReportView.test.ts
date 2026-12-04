@@ -165,6 +165,14 @@ describe("buildNightReport damage", () => {
     taken: { melee: 620, ranged: 410, lingering: 310 },
     kills: { weapon: 32, spells: 21, structures: 12, allies: 3 },
     spellSchools: { fire: 7000, lightning: 610 },
+    landed: { allies: 620, structures: 3980, wall: 26 },
+    mitigation: {
+      incoming: 2000,
+      landed: 1340,
+      dodged: 4,
+      healed: 340,
+      lifesteal: 186,
+    },
   };
 
   it("turns the night's telemetry into the Damage tab", () => {
@@ -228,6 +236,35 @@ describe("buildNightReport damage", () => {
     ]);
   });
 
+  it("shows where the damage landed and what the defences did", () => {
+    const report = buildNightReport(summary(), { ...counters, telemetry });
+    const damage = report.damage;
+    expect(damage?.landed.text).toBe("5,966");
+    expect(damage?.landed.rows.map((r) => r.label)).toEqual([
+      "Hero",
+      "Allies",
+      "Structures",
+      "Wall",
+    ]);
+    expect(damage?.landed.rows.map((r) => r.amount)).toEqual([
+      1340, 620, 3980, 26,
+    ]);
+    expect(damage?.landed.rows.map((r) => r.pctText)).toEqual([
+      "22%",
+      "10%",
+      "67%",
+      "<1%",
+    ]);
+    // The wall's row is HP it lost, not damage it dealt back.
+    expect(damage?.landed.rows[3]?.text).toBe("26 HP");
+    expect(damage?.mitigation).toEqual([
+      { key: "Armour", value: "33%", tone: "gold" },
+      { key: "Dodged", value: "4", tone: "cold" },
+      { key: "Healed", value: "340", tone: "good" },
+      { key: "Lifesteal", value: "186", tone: "good" },
+    ]);
+  });
+
   it("keeps zero sources off the rows and shares the rest", () => {
     const report = buildNightReport(summary(), {
       ...counters,
@@ -236,6 +273,14 @@ describe("buildNightReport damage", () => {
         taken: { ranged: 30 },
         kills: { spells: 1 },
         spellSchools: { fire: 12 },
+        landed: { wall: 8 },
+        mitigation: {
+          incoming: 0,
+          landed: 0,
+          dodged: 0,
+          healed: 0,
+          lifesteal: 0,
+        },
       },
     });
     const damage = report.damage;
@@ -251,10 +296,28 @@ describe("buildNightReport damage", () => {
   it("keeps an all-zero tally readable", () => {
     const report = buildNightReport(summary(), {
       ...counters,
-      telemetry: { dealt: {}, taken: {}, kills: {}, spellSchools: {} },
+      telemetry: {
+        dealt: {},
+        taken: {},
+        kills: {},
+        spellSchools: {},
+        landed: {},
+        mitigation: {
+          incoming: 0,
+          landed: 0,
+          dodged: 0,
+          healed: 0,
+          lifesteal: 0,
+        },
+      },
     });
     expect(report.damage?.sub).toBe("Night 18 · 0 dealt · 0 taken");
     expect(report.damage?.dealt.rows).toEqual([]);
+    expect(report.damage?.landed.rows).toEqual([]);
+    expect(report.damage?.mitigation[0]).toMatchObject({
+      key: "Armour",
+      value: "—",
+    });
     expect(report.damage?.kills.text).toBe("0 slain");
   });
 

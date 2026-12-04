@@ -272,6 +272,14 @@ describe("NightLootSummaryPanel report link", () => {
             taken: { melee: 30 },
             kills: { weapon: 2, spells: 1 },
             spellSchools: { fire: 60, frost: 20 },
+            landed: { allies: 40, wall: 12 },
+            mitigation: {
+              incoming: 60,
+              landed: 30,
+              dodged: 1,
+              healed: 40,
+              lifesteal: 10,
+            },
           },
         },
       },
@@ -298,6 +306,10 @@ describe("NightLootSummaryPanel report link", () => {
     expect(damage).toContain("DAMAGE DEALT");
     expect(damage).toContain("SPELL DAMAGE BY SCHOOL");
     expect(damage).toContain("DAMAGE TAKEN");
+    expect(damage).toContain("WHERE IT LANDED");
+    expect(damage).toContain("MITIGATION");
+    expect(damage).toContain("ARMOUR");
+    expect(damage).toContain("DODGED");
     expect(damage).toContain("WHO GOT THE KILL");
     expect(damage).toContain("Fire");
     expect(damage).toContain("Weapon");

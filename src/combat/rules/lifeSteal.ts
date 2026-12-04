@@ -15,6 +15,8 @@ type LifeStealSink = {
 };
 
 let sink: LifeStealSink | null = null;
+/** Night report: HP actually restored by a lifesteal heal. */
+let healSink: ((healed: number) => void) | null = null;
 
 export function setLifeStealSink(next: LifeStealSink): void {
   sink = next;
@@ -22,6 +24,17 @@ export function setLifeStealSink(next: LifeStealSink): void {
 
 export function clearLifeStealSink(): void {
   sink = null;
+}
+
+export function setLifeStealHealSink(
+  next: ((healed: number) => void) | null,
+): void {
+  healSink = next;
+}
+
+/** Report HP a lifesteal heal actually restored (overheal is not healing). */
+export function noteLifeStealHeal(healed: number): void {
+  if (healed > 0) healSink?.(healed);
 }
 
 /** Called from `DamageSystem` for every physical proc hit the player lands. */
