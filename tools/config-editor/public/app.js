@@ -1506,14 +1506,38 @@
    * A shop's upgrade level lives in two files: `shops.<id>.levels[i]` is what
    * L(i+2) overrides, and `buildings.<id>.costByLevel[i]` is what buys it. The
    * game caps purchases at `min(maxLevel, levels.length)`, so the rows move together.
+   *
+   * A hand-authored shop can be missing rows for levels it already pays for. Rows
+   * are safe to synthesize — an empty row inherits L1 — unlike a cost, which is
+   * real data, so the shop side is the one that gets padded.
    */
+  function padShopRows(id, target) {
+    const shop = D.shops?.[id];
+    const costs = D.buildings?.[id]?.costByLevel;
+    if (!shop || !Array.isArray(costs) || !costs.length) return 0;
+    if (!Array.isArray(shop.levels)) shop.levels = [];
+    let padded = 0;
+    while (shop.levels.length < target) {
+      shop.levels.push({});
+      padded += 1;
+    }
+    return padded;
+  }
+
+  /** Append the override row for one level, copying the row below it. */
+  function addShopRow(id) {
+    const shop = D.shops?.[id];
+    if (!shop) return null;
+    if (!Array.isArray(shop.levels)) shop.levels = [];
+    shop.levels.push(clone(shop.levels[shop.levels.length - 1] ?? {}));
+    return `${id}.levels.${shop.levels.length - 1}`;
+  }
+
+  /** Add or remove the last shop override row (the building rung is the caller's). */
   function growShopLevels(id, dir) {
     const levels = D.shops?.[id]?.levels;
     if (!Array.isArray(levels)) return null;
-    if (dir > 0) {
-      levels.push(clone(levels[levels.length - 1] ?? {}));
-      return `${id}.levels.${levels.length - 1}`;
-    }
+    if (dir > 0) return addShopRow(id);
     if (levels.length <= 1) return null;
     levels.pop();
     return `${id}.levels.${levels.length - 1}`;
@@ -1526,10 +1550,13 @@
     if (!Array.isArray(building.costByLevel)) building.costByLevel = [];
     const costs = building.costByLevel;
     if (dir > 0) {
+      // Pad first: there must be a row for every level the shop already pays for,
+      // or the new rung is a second paid level with no override behind it.
+      const padded = padShopRows(id, costs.length);
       const last = costs[costs.length - 1] ?? 10;
       costs.push(stepValue(last, costs[costs.length - 2], 1));
       building.maxLevel = costs.length;
-      return { path: `${id}.costByLevel.${costs.length - 1}`, shopPath: growShopLevels(id, 1) };
+      return { path: `${id}.costByLevel.${costs.length - 1}`, shopPath: growShopLevels(id, 1), padded };
     }
     if (costs.length <= 1) return null;
     costs.pop();
@@ -1541,19 +1568,23 @@
   function changeShopLevels(id, dir) {
     const shop = D.shops?.[id];
     const building = D.buildings?.[id];
-    if (!shop || !Array.isArray(shop.levels)) return null;
+    if (!shop) return null;
+    if (!Array.isArray(shop.levels)) shop.levels = [];
     const levels = shop.levels;
     const costs = Array.isArray(building?.costByLevel) ? building.costByLevel : null;
     let buildingPath = null;
     if (dir > 0) {
+      const padded = padShopRows(id, costs ? costs.length : levels.length);
       levels.push(clone(levels[levels.length - 1] ?? {}));
+      let cost = null;
       if (costs) {
         const last = costs[costs.length - 1] ?? 10;
         costs.push(stepValue(last, costs[costs.length - 2], 1));
         building.maxLevel = costs.length;
         buildingPath = `${id}.costByLevel.${costs.length - 1}`;
+        cost = costs[costs.length - 1];
       }
-      return { path: `${id}.levels.${levels.length - 1}`, buildingPath };
+      return { path: `${id}.levels.${levels.length - 1}`, buildingPath, cost, padded };
     }
     if (levels.length <= 1) return null;
     levels.pop();
@@ -2563,7 +2594,8 @@
           touchPathOn("shops", change.shopPath);
           paintSave();
           renderNav();
-          toast(`Shop level ${dir > 0 ? "added" : "removed"} too — tune it on Shops`);
+          const filled = change.padded ? ` (${change.padded} missing row${change.padded > 1 ? "s" : ""} filled in)` : "";
+          toast(`Shop level ${dir > 0 ? "added" : "removed"} too — tune it on Shops${filled}`);
         }
         refresh();
         if (dir > 0) focusPath(change.path);
@@ -2585,6 +2617,7 @@
         touchPathOn("buildings", change.buildingPath);
         paintSave();
         renderNav();
+        if (dir > 0) toast(`Cost rung ${change.cost}g added too — tune it on Buildings`);
       }
       refresh();
       if (dir > 0) focusFirstUnder(change.path);
