@@ -94,6 +94,7 @@ export class SpellBarSortPanel {
   /** Slot the contribution card describes; taps and drops set it. */
   private selectedSlot = 0;
   private clearAllBtn: ReturnType<typeof createTouchButton> | null = null;
+  private readonly doneBtn: ReturnType<typeof createTouchButton> | null;
   private closeNameInput: (() => void) | null = null;
   private lastPageTap = { index: -1, at: 0 };
   private readonly modal: ModalPanel;
@@ -136,6 +137,7 @@ export class SpellBarSortPanel {
     this.pageTabs = ui.pageTabs;
     this.renderCardUi = ui.renderCard;
     this.clearAllBtn = ui.clearAllBtn;
+    this.doneBtn = ui.doneBtn;
     this.dragCtl = new SpellBarSortDrag(scene, this.slotViews, {
       onDropOnSlot: (index) => this.onDropOnSlot(index),
       onPoolTap: (spellId) => this.togglePoolSpell(spellId),
@@ -427,6 +429,7 @@ export class SpellBarSortPanel {
       this.poolChips,
       this.pageTabs,
       this.clearAllBtn,
+      this.doneBtn,
     );
   }
 

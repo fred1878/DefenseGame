@@ -353,9 +353,13 @@ window.CONFIG_VALIDATE = (() => {
     // A shop level is bought by a building rung: the game caps purchases at
     // min(maxLevel, levels.length), so a paid level with no override row is inert.
     for (const [id, b] of Object.entries(docs["buildings.json"] || {})) {
-      const levels = docs["shops.json"]?.[id]?.levels;
-      if (Array.isArray(levels) && Array.isArray(b?.costByLevel) && levels.length !== b.costByLevel.length) {
-        add("shops.json", `${id}.levels`, `needs one row per ${id} level (${b.costByLevel.length} costs)`);
+      const shop = docs["shops.json"]?.[id];
+      const costs = Array.isArray(b?.costByLevel) ? b.costByLevel : null;
+      if (!shop || !costs || !costs.length) continue;
+      if (!Array.isArray(shop.levels)) {
+        add("shops.json", `${id}.levels`, `needs a levels array with one row per ${id} level (${costs.length} costs)`);
+      } else if (shop.levels.length !== costs.length) {
+        add("shops.json", `${id}.levels`, `needs one row per ${id} level (${costs.length} costs)`);
       }
     }
 

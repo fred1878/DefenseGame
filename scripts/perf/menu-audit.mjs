@@ -8,9 +8,9 @@
  *   node scripts/perf/menu-audit.mjs --dist dist --baseline-dist dist-base --gate
  *
  * Menus: endless (Haunted Well), wavePlanner (Plague Clinic), trader (Market
- * Stall), blacksmith (Moon Brazier). Each run is a fresh browser context, so
- * the first open of a menu is "cold" (lazy chunk, first-time work) and the
- * second is "warm". With --baseline-dist the two builds run interleaved
+ * Stall), blacksmith (Moon Brazier), spellSort (Daylit Beacon). Each run is a
+ * fresh browser context, so the first open of a menu is "cold" (lazy chunk,
+ * first-time work) and the second is "warm". With --baseline-dist the two builds run interleaved
  * (A, B, A, B, …) so runner drift hits both equally, and the report compares
  * them.
  *
@@ -28,9 +28,10 @@
  *   --runs <n>             fresh-context runs per build (default 5)
  *   --cpu <rate>           CDP CPU throttling (default 4 ≈ mid-range phone)
  *   --dpr <n>              device pixel ratio (default 1; Text renders at DPR)
- *   --menus a,b            subset of endless,wavePlanner,trader,blacksmith
- *   --early                also open Endless / Wave Planner before the Town
- *                          prefetch settles (a player who taps straight away)
+ *   --menus a,b            subset of endless,wavePlanner,trader,blacksmith,spellSort
+ *   --early                also open Endless / Wave Planner / spell bar before
+ *                          the Town prefetch settles (a player who taps
+ *                          straight away)
  *   --cpuprofile           write a .cpuprofile per open of run 1 (early,
  *                          cold and warm)
  *   --gate                 exit 1 when the build regresses past the thresholds
@@ -105,6 +106,13 @@ const MENUS = {
     building: "town-building-town_special_moon_brazier",
     ready: ["shop-close", "shop-tab-sell", "shop-card-0"],
     close: "shop-close",
+  },
+  spellSort: {
+    // Slot 0 alone proves the sheet is up, so a base build from before the
+    // Done tap target still reports ready (and is timed).
+    building: "town-building-town_special_witchlight_beacon_daylit",
+    ready: ["spell-sort-slot-0"],
+    close: "spell-sort-done",
   },
 };
 const MENU_IDS = (args.menus ?? Object.keys(MENUS).join(",")).split(",");
@@ -198,7 +206,7 @@ async function startProfile(cdp) {
   await cdp.send("Profiler.start");
 }
 
-async function measureOpen(page, menuId, { cdp, profileName } = {}) {
+async function measureOpen(page, menuId, { cdp, profileName, origin } = {}) {
   const menu = MENUS[menuId];
   const pt = await stableTarget(page, menu.building);
   await page.evaluate((ready) => window.__menuProbe.arm(ready), menu.ready);
@@ -221,14 +229,24 @@ async function measureOpen(page, menuId, { cdp, profileName } = {}) {
     profileTop = topSelfTime(profile);
   }
   // Close and let Town settle before the next open.
-  await tapGame(page, await stableTarget(page, menu.close));
-  await page.waitForFunction(
-    (id) =>
-      !(id in (window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets?.() ?? {})),
-    menu.close,
-    { timeout: 20_000, polling: 50 },
-  );
-  await sleep(300);
+  const close = (await tapTargets(page))[menu.close];
+  if (close) {
+    await tapGame(page, close);
+    await page.waitForFunction(
+      (id) =>
+        !(id in (window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets?.() ?? {})),
+      menu.close,
+      { timeout: 20_000, polling: 50 },
+    );
+    await sleep(300);
+  } else {
+    // A base build from before this menu grew its close target (the PR that
+    // adds the menu runs against the old build): there is no button to tap, so
+    // reload Town rather than leave the modal blocking the next open.
+    await page.reload({ waitUntil: "load" });
+    await bootTown(page, origin);
+    await sleep(300);
+  }
   return profileTop ? { ...result, profileName, profileTop } : result;
 }
 
@@ -247,9 +265,9 @@ async function bootTown(page, origin) {
   );
 }
 
-async function earlyOpens(page, { cdp, build, run } = {}) {
+async function earlyOpens(page, { cdp, build, run, origin } = {}) {
   const out = [];
-  for (const menuId of ["endless", "wavePlanner"]) {
+  for (const menuId of ["endless", "wavePlanner", "spellSort"]) {
     if (!MENU_IDS.includes(menuId)) continue;
     const prefetchDone = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
@@ -258,7 +276,7 @@ async function earlyOpens(page, { cdp, build, run } = {}) {
     // too: it is where the worst frame lives.
     const profileName =
       CPU_PROFILE && run === 1 ? `${build.label}-${menuId}-early` : undefined;
-    const r = await measureOpen(page, menuId, { cdp, profileName });
+    const r = await measureOpen(page, menuId, { cdp, profileName, origin });
     out.push({ menu: menuId, phase: "early", prefetchDone, ...r });
   }
   return out;
@@ -275,7 +293,9 @@ async function oneRun(browser, origin, build, run) {
   const cdp = await context.newCDPSession(page);
   if (CPU > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: CPU });
   await bootTown(page, origin);
-  const opens = EARLY ? await earlyOpens(page, { cdp, build, run }) : [];
+  const opens = EARLY
+    ? await earlyOpens(page, { cdp, build, run, origin })
+    : [];
   await page.waitForFunction(
     () => window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
     null,
@@ -288,7 +308,7 @@ async function oneRun(browser, origin, build, run) {
         CPU_PROFILE && run === 1
           ? `${build.label}-${menuId}-${phase}`
           : undefined;
-      const r = await measureOpen(page, menuId, { cdp, profileName });
+      const r = await measureOpen(page, menuId, { cdp, profileName, origin });
       opens.push({ menu: menuId, phase, ...r });
     }
   }
