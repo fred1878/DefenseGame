@@ -47,8 +47,6 @@ Prototype-only stand-ins for twelve enemies, marked `placeholderArt: true` on th
 - **CraftPix.net** ([OpenGameArt](https://opengameart.org/content/4-direction-vampire-pixel-pack-2)), *4-Direction Vampire Pixel Pack 2*, **OGA-BY 3.0**: `reaver/*.png` (idle / walk / attack, 4 directions, 64 px cells, `_full` layers so the baked drop shadow is kept). The same pack family as the skirmisher's stalker.
 - **wulax** ([OpenGameArt](https://opengameart.org/content/lpc-medieval-fantasy-character-sprites)), *[LPC] Medieval fantasy character sprites* plus expansion pack 0.04, **OGA-BY 3.0** (also offered as CC-BY-SA 3.0 / GPL 3.0; the share-alike never applied to the game's own code or unmodified art): `javelineer/*.png` (leather raider, spear thrust), `sentry_archer/*.png` (plate-armoured archer, bow draw) and `arrow_rain_archer/*.png` (skeleton archer, expansion bow and quiver), 4 directions, 64 px cells, plus the 9-frame walk cycle each. LPC ships one transparent layer per body part and per clip, so the packer composites body, gear and weapon layers; the pack has no idle clip, so the stand pose that opens its walk sheet is held as the idle, and only the attack clip carries a weapon because the pack draws none on its walk.
 
-Higher tiers reuse this art rather than new art: `scripts/assets/pack-enemy-placeholder-sheets.py --tiers` derives a `*_t2` (ember red) and a `*_t3` (arcane violet) palette swap from each packed sheet, so every tier row has its own texture key and sheet set while the silhouette, shading and frame timing stay the base line's.
-
 These are placeholders for fidelity, not final art: replace the sheets and delete the matching `placeholderArt` keys when real sprites ship.
 
 ## Sound effects
@@ -64,8 +62,17 @@ Town menu sounds in `public/assets/audio/sfx/ui_*.mp3` (trimmed, mono, levelled)
 
 - **Pixelify Sans** by The Pixelify Sans Project Authors, SIL Open Font License 1.1 (`public/fonts/pixelify-sans/`; the `liga` feature is emptied so "fi" does not read as "A", see its README).
 - **Departure Mono** by Helena Zhang, SIL Open Font License 1.1 (`public/fonts/departure-mono/`), used for digits.
+- **Cinzel** (Natanael Gama), **EB Garamond** (Georg Duffner, Octavio Pardo) and **Pirata One** (Rodrigo Fuenzalida, Peter V. Meiser Umarik), SIL Open Font License 1.1: the shop-redesign study's faces (`mockups/assets/fonts/`, licence texts beside them). Not used by the game.
 
 ## Icons
 
 - **Lucide** icons, ISC licence (see `public/assets/ui/icons/README.md`): the panel line icons the gear, shop and HUD screens share.
 - **game-icons.net** ([game-icons.net](https://game-icons.net)), CC BY 3.0: the talent tree's own silhouettes, one per talent in `public/assets/talent/talent-icons-48.png`. Icons made by Lorc, Delapouite, Skoll, Sbed, Carl Olsen, Willdabeast, Caro Asercion, Quoting, Faithtoken, Zeromancer and John Redman. Available on game-icons.net. Per-icon authors are in `scripts/data/talent-icons.json`, the licence note and author list in `public/assets/talent/README.md`.
+
+## Shop-redesign study (`mockups/assets/`)
+
+Art for the Blacksmith / Trader card mockup only; none of it is loaded by the game yet.
+
+- **Engraved icons** in `mockups/assets/fantasy-icons.svg`, cut and recoloured from [game-icons.net](https://game-icons.net), CC BY 3.0. Icons made by **Lorc**, **Delapouite**, **Skoll** and **Sbed**; available on game-icons.net.
+- **Paper and leather scans** from [ambientCG](https://ambientcg.com) (Paper001, Leather008), CC0 1.0 (public domain).
+- Fonts as listed under *Fonts* above (Cinzel, EB Garamond, Pirata One; OFL 1.1).
