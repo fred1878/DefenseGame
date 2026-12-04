@@ -37,8 +37,13 @@ const KPI_GAP = 7;
 const PANEL_PAD = 10;
 const PANEL_HEAD = 22;
 const WALL_BAR_H = 26;
-/** Height of one mitigation cell and the gap between them. */
-const MITIGATION_CELL_H = 34;
+/**
+ * The Damage board's tighter rows, panel gaps and mitigation cells: its body
+ * is the taller of the two, and these are what keep it on a 1,200 px screen.
+ */
+const DAMAGE_ROW_H = 22;
+const DAMAGE_PANEL_GAP = 8;
+const MITIGATION_CELL_H = 30;
 const MITIGATION_CELL_GAP = 8;
 
 type NightReportTabsLayout = {
@@ -81,6 +86,8 @@ export type NightReportSharePanelLayout = {
   h: number;
   barY: number;
   rowsY: number;
+  /** Row pitch of this panel's sources. */
+  rowH: number;
 };
 
 export type NightReportMitigationPanelLayout = {
@@ -158,7 +165,9 @@ function headerFrame(report: NightReport): HeaderFrame {
 /**
  * The framed card and footer under a board's body. A board-sized card centres
  * on the canvas (never above 28 px); `frame` instead borrows another board's
- * card so switching tabs does not move the header or the footer.
+ * card top and takes its height as a floor, so switching tabs does not move
+ * the header and only a taller body pushes the footer down. A body too tall for
+ * the borrowed top shifts the card up, but never above 28 px.
  */
 function cardLayout(
   f: HeaderFrame,
@@ -262,21 +271,17 @@ function cardContentHeight(bodyEndY: number, gapBeforeButton: number): number {
 }
 
 /**
- * One report frame for both boards: the taller of the Overview and Damage
- * bodies, centred on the canvas. Without a Damage board the Overview keeps a
- * board-sized card.
+ * The Overview's own card, sized to its body and centred on the canvas. The
+ * Damage board borrows this top and height as a floor: on a typical night the
+ * header, tabs and footer stay put when tabs switch, and only a taller Damage
+ * body grows the card (and moves its footer) downwards. A body that would then
+ * leave the screen shifts the whole card up instead.
  */
-function sharedFrame(
+function overviewCard(
   f: HeaderFrame,
   report: NightReport,
-): { cardTop: number; cardH: number } | undefined {
-  if (!report.damage) return undefined;
-  const overview = overviewBody(report, f);
-  const damage = damageBody(report, f);
-  const cardH = Math.max(
-    cardContentHeight(overview.bodyEndY, 10),
-    cardContentHeight(damage.bodyEndY, 8),
-  );
+): { cardTop: number; cardH: number } {
+  const cardH = cardContentHeight(overviewBody(report, f).bodyEndY, 10);
   return {
     cardH,
     cardTop: Math.max(28, Math.round((GAME.height - cardH) / 2)),
@@ -287,12 +292,8 @@ function sharedFrame(
 export function layoutNightReport(report: NightReport): NightReportLayout {
   const f = headerFrame(report);
   const body = overviewBody(report, f);
-  const { header, off } = cardLayout(
-    f,
-    body.bodyEndY,
-    10,
-    sharedFrame(f, report),
-  );
+  // Overview keeps its own body-sized card; Damage borrows it.
+  const { header, off } = cardLayout(f, body.bodyEndY, 10);
 
   return {
     ...header,
@@ -309,7 +310,13 @@ export function layoutNightReport(report: NightReport): NightReportLayout {
 function sharePanel(y: number, rows: number): NightReportSharePanelLayout {
   const barY = y + PANEL_PAD + PANEL_HEAD + 2;
   const rowsY = barY + 10 + 8;
-  return { y, barY, rowsY, h: rowsY - y + rows * REPORT_ROW_H + PANEL_PAD };
+  return {
+    y,
+    barY,
+    rowsY,
+    rowH: DAMAGE_ROW_H,
+    h: rowsY - y + rows * DAMAGE_ROW_H + PANEL_PAD,
+  };
 }
 
 /** A Damage strip of four mini-KPI cells under one panel header. */
@@ -340,15 +347,15 @@ function damageBody(report: NightReport, f: HeaderFrame): DamageBodyLayout {
 
   let y = f.contentY + 2;
   const dealt = sharePanel(y, Math.max(1, damage?.dealt.rows.length ?? 0));
-  y += dealt.h + 10;
+  y += dealt.h + DAMAGE_PANEL_GAP;
   const spells = sharePanel(y, Math.max(1, damage?.spells.rows.length ?? 0));
-  y += spells.h + 10;
+  y += spells.h + DAMAGE_PANEL_GAP;
   const taken = sharePanel(y, Math.max(1, damage?.taken.rows.length ?? 0));
-  y += taken.h + 10;
+  y += taken.h + DAMAGE_PANEL_GAP;
   const landed = sharePanel(y, Math.max(1, damage?.landed.rows.length ?? 0));
-  y += landed.h + 10;
+  y += landed.h + DAMAGE_PANEL_GAP;
   const mitigation = mitigationPanel(y);
-  y += mitigation.h + 10;
+  y += mitigation.h + DAMAGE_PANEL_GAP;
   const kills = sharePanel(y, Math.max(1, damage?.kills.rows.length ?? 0));
 
   return {
@@ -372,7 +379,7 @@ export function layoutNightReportDamage(
     f,
     body.bodyEndY,
     8,
-    sharedFrame(f, report),
+    overviewCard(f, report),
   );
   const place = (panel: NightReportSharePanelLayout) => ({
     ...panel,

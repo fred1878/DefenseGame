@@ -164,12 +164,17 @@ describe("layoutNightReport", () => {
     const L = layoutNightReportDamage(report);
     const overview = layoutNightReport(report);
     expect(L.tabs?.h).toBe(38);
-    // Both boards share the taller of the two bodies, so switching tabs
-    // keeps the card, header, footer and tabs where they were.
+    // Damage borrows the Overview card's top and height, so the header and
+    // tabs stay where they were; only a taller Damage body grows the card
+    // downwards and moves its own footer.
     expect(L.cardTop).toBe(overview.cardTop);
-    expect(L.cardH).toBe(overview.cardH);
+    expect(L.cardH).toBeGreaterThanOrEqual(overview.cardH);
     expect(L.tabs?.y).toBe(overview.tabs?.y);
-    expect(L.button.y).toBe(overview.button.y);
+    expect(L.button.y).toBeGreaterThanOrEqual(overview.button.y);
+    // The Damage board uses its own tighter rows, gaps and cells.
+    expect(L.dealt.rowH).toBe(22);
+    expect(L.mitigation.cellH).toBe(30);
+    expect(L.spells.y).toBe(L.dealt.y + L.dealt.h + 8);
     expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
     expect(L.dealt.y).toBeLessThan(L.spells.y);
     expect(L.spells.y).toBeLessThan(L.taken.y);
@@ -247,5 +252,60 @@ describe("layoutNightReport", () => {
     expect(L.spells.h).toBeGreaterThan(L.taken.h);
     expect(L.cardTop).toBeGreaterThanOrEqual(28);
     expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
+  });
+
+  it("keeps the worst case on a 1,200 px screen", () => {
+    const report = buildNightReport(
+      summary({
+        items: Array.from({ length: 5 }, (_, i) => ({
+          name: `Drop ${i}`,
+          rarityLabel: "Rare",
+          color: "#facc15",
+          sold: false,
+        })),
+      }),
+      {
+        ...counters,
+        telemetry: {
+          dealt: { weapon: 9, spells: 7, structures: 5, allies: 3 },
+          taken: { melee: 6, ranged: 4, lingering: 2 },
+          kills: { weapon: 4, spells: 3, structures: 2, allies: 1 },
+          spellSchools: {
+            physical: 1,
+            fire: 1,
+            frost: 1,
+            lightning: 1,
+            water: 1,
+            shadow: 1,
+            arcane: 1,
+          },
+          landed: { allies: 1, structures: 1, wall: 1 },
+          mitigation: {
+            incoming: 2,
+            landed: 1,
+            dodged: 0,
+            healed: 1,
+            lifesteal: 0,
+          },
+        },
+      },
+    );
+    // Every row the two boards can draw: seven schools, the hero plus all
+    // three targets a hit can land on, and a five-item spoil list.
+    expect(report.damage?.spells.rows).toHaveLength(7);
+    expect(report.damage?.landed.rows).toHaveLength(4);
+    expect(report.spoils).toHaveLength(5);
+
+    const overview = layoutNightReport(report);
+    const L = layoutNightReportDamage(report);
+    expect(overview.cardTop + overview.cardH).toBeLessThanOrEqual(1200);
+    expect(L.cardTop).toBeGreaterThanOrEqual(28);
+    expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
+    expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
+    expect(L.button.y + L.button.h).toBeLessThan(L.hintY);
+    expect(L.hintY).toBeLessThanOrEqual(1200);
+    // The tightened rows, gaps and cells are what buy the room.
+    expect(L.dealt.rowH).toBe(22);
+    expect(L.mitigation.cellH).toBe(30);
   });
 });

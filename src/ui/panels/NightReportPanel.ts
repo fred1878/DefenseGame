@@ -643,7 +643,7 @@ export class NightReportPanel {
     this.panelHeader(kit, L, panel.y, panel.h, label, value, valueColor);
     this.shareBar(kit, L, panel, rows);
     if (rows.length === 0) {
-      kit.label(L.innerL + 12, panel.rowsY + REPORT_ROW_H / 2, "None.", {
+      kit.label(L.innerL + 12, panel.rowsY + panel.rowH / 2, "None.", {
         size: T.row,
         color: DG_THEME.textMuted,
         originY: 0.5,
@@ -653,7 +653,7 @@ export class NightReportPanel {
     const trackX = L.innerL + 142;
     const trackW = L.innerW - 142 - 96;
     rows.forEach((row, i) => {
-      const cy = panel.rowsY + i * REPORT_ROW_H + REPORT_ROW_H / 2;
+      const cy = panel.rowsY + i * panel.rowH + panel.rowH / 2;
       const color = SHARE_COLOR[row.source];
       const g = this.scene.add.graphics();
       g.fillStyle(hexToInt(color), 1);
