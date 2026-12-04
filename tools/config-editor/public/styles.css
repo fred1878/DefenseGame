@@ -807,6 +807,18 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 .num-array-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .num-array-foot .k { margin-right: auto; font-size: 10px; }
 .btn.small { height: 26px; padding: 0 8px; font-size: 10.5px; }
+
+/* ------------------------------------------ repeated object rows (families, pacts, shop levels) */
+.subblock { display: grid; gap: 8px; padding-top: 9px; border-top: 1px dashed #332a22; min-width: 0; }
+.subblock:first-child { border-top: 0; padding-top: 0; }
+.subblock > .subhead { margin: 0; grid-column: auto; }
+.level-editor { display: grid; gap: 10px; }
+.level-row { display: grid; gap: 9px; padding: 11px; border: 1px solid #2e2620; border-radius: 8px; background: #15110e; min-width: 0; }
+.level-row-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.level-row-head .lv { font: 600 11px/1 var(--mono); color: var(--gold); }
+.level-row-head .k { margin-left: auto; }
+.level-weights { display: grid; gap: 6px; border-top: 1px dashed #332a22; padding-top: 8px; }
+.level-weights .weight-row { grid-template-columns: 92px 1fr auto; }
 .pr-note { margin: 0; font-size: 11.5px; line-height: 1.5; color: #e8c07a; background: #241c11; border: 1px solid #5a4626; border-radius: 6px; padding: 7px 9px; }
 .sheet-foot .btn[hidden] { display: none; }
 
