@@ -1196,8 +1196,24 @@ export class DgKit {
     return tile;
   }
 
-  /** Crimson disc + gold ring + line icon (mockup header emblem). */
+  /**
+   * Header emblem: a shop material takes the mockup's crest — a dark shield
+   * tile, a 2px brass frame with a dark inner rule, the mark in gold — and the
+   * shared DG panels keep the crimson disc in its ornate oval.
+   */
   private drawEmblem(cx: number, cy: number, icon: UiIconName): void {
+    if (this.skin) {
+      this.box(cx - 22, cy - 22, 44, 44, {
+        fill: "#3a2a16",
+        radius: 0,
+        bands: [
+          ["#a8863f", 2],
+          ["#1a120b", 2],
+        ],
+      });
+      this.icon(cx, cy, icon, 24, "#f0d897");
+      return;
+    }
     const g = this.scene.add.graphics({ x: 0, y: 0 });
     g.fillStyle(0x2a211a, 1);
     g.fillEllipse(cx, cy, 34, 42);
@@ -1228,7 +1244,7 @@ export class DgKit {
     title: string,
     onClose: () => void,
     emblem: UiIconName,
-    opts: { pill?: boolean } = {},
+    opts: { pill?: boolean; belt?: boolean } = {},
   ): {
     title: CardLabel;
     subtitle: CardLabel;
@@ -1236,6 +1252,9 @@ export class DgKit {
     close: Tap;
   } {
     const skin = this.skin;
+    // A shop leaves the plate's foot to its level belt, so the title row (and
+    // with it the crest, the purse and the close) lifts to sit above it.
+    const mid = opts.belt ? 45 : 52;
     this.box(
       16,
       20,
@@ -1257,10 +1276,10 @@ export class DgKit {
             frame: "ornate",
           },
     );
-    this.drawEmblem(56, 52, emblem);
+    this.drawEmblem(56, mid, emblem);
     // The mockup's pixel pass sets the header at 17/9px: the panel is the
     // quiet frame around the slips, not a second title screen.
-    const titleText = this.label(96, 30, title, {
+    const titleText = this.label(96, opts.belt ? 26 : 30, title, {
       size: 17,
       title: true,
       ...(skin ? { color: skin.titleInk } : {}),
@@ -1269,10 +1288,10 @@ export class DgKit {
       size: 9,
       color: skin?.inkSoft ?? DG_THEME.textSecondary,
     });
-    const gold = opts.pill === false ? this.noGold() : this.goldPill();
-    this.closeButton(492, 60);
+    const gold = opts.pill === false ? this.noGold() : this.goldPill(mid);
+    this.closeButton(492, mid);
     // Generous hit area for the close button (touch).
-    const close = this.tap(464, 28, 60, 64, onClose);
+    const close = this.tap(464, mid - 32, 60, 64, onClose);
     return { title: titleText, subtitle, gold, close };
   }
 
@@ -1282,7 +1301,7 @@ export class DgKit {
   }
 
   /** Current-gold pill in the header (shared by Blacksmith, Trader and Inventory). */
-  private goldPill(): CardLabel {
+  private goldPill(mid: number): CardLabel {
     const skin = this.skin;
     if (!skin) {
       this.box(350, 38, 110, 44, {
@@ -1303,8 +1322,8 @@ export class DgKit {
     // The mockup's material header runs the purse bare: an 18px coin and a 20px
     // figure, no plate, right-aligned so it keeps its distance from the close.
     const right = 466;
-    const coin = this.icon(0, 52, "coins", 18, skin.purseInk);
-    const label = this.label(right, 52, "", {
+    const coin = this.icon(0, mid, "coins", 18, skin.purseInk);
+    const label = this.label(right, mid, "", {
       size: 20,
       title: true,
       color: skin.purseInk,
@@ -1315,21 +1334,8 @@ export class DgKit {
     return label;
   }
 
-  /**
-   * The header's close: a material takes the mockup's flat enamel square with a
-   * circled ×; the shared DG panels keep the plated disc art.
-   */
+  /** Red enamel close (×) in a gold frame; falls back to the plain button frame. */
   private closeButton(cx: number, cy: number): void {
-    if (this.skin) {
-      this.box(cx - 16, cy - 16, 32, 32, {
-        fill: "#9f1d2b",
-        stroke: "#7a1f2b",
-        strokeWidth: 2,
-        radius: 0,
-      });
-      this.circledCross(cx, cy, 6.5, "#ffe6d6");
-      return;
-    }
     if (hasUiPart(this.scene, "dg-close-red")) {
       this.root.add(
         this.scene.add
@@ -1346,18 +1352,6 @@ export class DgKit {
       frame: "btn",
     });
     this.icon(cx, cy, "close", 20);
-  }
-
-  /** The mockup's close mark: a 2px ring with an × inside it. */
-  private circledCross(cx: number, cy: number, r: number, ink: string): void {
-    const g = this.scene.add.graphics({ x: 0, y: 0 });
-    const c = hexToInt(ink);
-    g.lineStyle(2, c, 1);
-    g.strokeCircle(cx, cy, r);
-    const d = r * 0.45;
-    g.lineBetween(cx - d, cy - d, cx + d, cy + d);
-    g.lineBetween(cx + d, cy - d, cx - d, cy + d);
-    this.root.add(g);
   }
 
   /** Two-tab segmented control (y 110–150): 9px caps, count pill, underrule. */

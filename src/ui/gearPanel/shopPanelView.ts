@@ -145,6 +145,15 @@ export type ShopHeaderView = {
   gold: string;
   buyCount: string;
   sellCount: string;
+  /** The level belt under the title: where the shop stands and what's next. */
+  level: {
+    level: number;
+    maxLevel: number;
+    /** Gold for the next level, or null at the cap (and with no data). */
+    cost: number | null;
+    /** Trader reroll price at this level (0 = not offered). */
+    reroll: number;
+  };
 };
 
 export function shopHeader(
@@ -165,6 +174,12 @@ export function shopHeader(
   return {
     title: shopTitle(shop.ctx, shop.id),
     subtitle: parts.join(" · "),
+    level: {
+      level: info?.level ?? 0,
+      maxLevel: info?.maxLevel ?? 0,
+      cost: info?.nextCost ?? null,
+      reroll: info?.rerollCost ?? 0,
+    },
     gold: `${save.gold}g`,
     buyCount: String(
       shopEntries(ctx, save).filter((e) => entryMatches(e, filterOn("shop")))
@@ -687,30 +702,9 @@ export function shopActions(
     state.selectedOffer === null
       ? undefined
       : shopEntries(ctx, save).find((e) => e.key === state.selectedOffer);
-  if (!entry) {
-    const info = shopUpgradeInfo(ctx, save);
-    const out: ActionView[] = [];
-    if (info) {
-      out.push({
-        id: "upgrade",
-        label:
-          info.nextCost !== null ? `Upgrade · ${info.nextCost}g` : "Max level",
-        icon: "arrowUp",
-        style: "buy",
-        enabled: info.nextCost !== null,
-      });
-    }
-    if (info && info.rerollCost > 0) {
-      out.push({
-        id: "reroll",
-        label: `Reroll · ${info.rerollCost}g`,
-        icon: "refresh",
-        style: "neutral",
-        enabled: true,
-      });
-    }
-    return out;
-  }
+  // The header's level belt buys the next level and rerolls the stall, so the
+  // action bar keeps only what acts on the chosen item.
+  if (!entry) return [];
   const affordable =
     entry.price !== null &&
     hasEnoughGold(save, entry.price, policy) &&

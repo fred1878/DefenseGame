@@ -271,30 +271,30 @@ describe("shopPanelView", () => {
     });
   });
 
-  it("offers buy / buy & equip, upgrade / reroll and sell / equip", () => {
+  it("leaves the level belt to the header and the bar to the item", () => {
     const s = panelSave(1, 10);
-    const idle = shopActions(smith, s, buy());
-    expect(idle).toEqual([
-      expect.objectContaining({
-        id: "upgrade",
-        label: `Upgrade · ${panelBuildings.blacksmith.costByLevel[0]}g`,
-        enabled: true,
-      }),
-    ]);
+    // The belt buys the next level and rerolls the stall, so an idle buy tab
+    // has nothing for the action bar.
+    expect(shopActions(smith, s, buy())).toEqual([]);
+    expect(shopHeader(smith, s, buy()).level).toMatchObject({
+      level: 0,
+      maxLevel: smithMax,
+      cost: panelBuildings.blacksmith.costByLevel[0],
+      reroll: 0,
+    });
     const t = panelSave(1, 10);
     t.buildings.trader = 1;
-    expect(shopActions(trader, t, buy()).map((a) => a.id)).toEqual([
-      "upgrade",
-      "reroll",
-    ]);
-    t.buildings.trader = panelBuildings.trader.maxLevel;
-    expect(shopActions(trader, t, buy())[0]).toMatchObject({
-      label: "Max level",
-      enabled: false,
+    expect(shopActions(trader, t, buy())).toEqual([]);
+    expect(shopHeader(trader, t, buy()).level).toMatchObject({
+      level: 1,
+      cost: expect.any(Number),
+      reroll: expect.any(Number),
     });
-    expect(
-      shopActions(shopPanelCtx("trader"), t, buy()).map((x) => x.enabled),
-    ).toEqual([false, true]);
+    t.buildings.trader = traderMax;
+    expect(shopHeader(trader, t, buy()).level).toMatchObject({
+      maxLevel: traderMax,
+      cost: null,
+    });
     expect(shopActions(inventoryPanelCtx, t, buy())).toEqual([]);
 
     const cards = shopCards(smith, s, buy());

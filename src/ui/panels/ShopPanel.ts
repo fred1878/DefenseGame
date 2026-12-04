@@ -88,8 +88,11 @@ export class ShopPanel {
   private readonly kit: DgKit;
   private readonly skin: ShopSkin;
   private readonly modal: ModalPanel;
-  private readonly subtitle: CardLabel;
   private readonly goldText: CardLabel;
+  /** The level belt under the title: rank, next price and the stall's reroll. */
+  private readonly levelText: CardLabel;
+  private readonly upgradeBtn: ReturnType<DgKit["button"]>;
+  private readonly rerollBtn: ReturnType<DgKit["button"]>;
   private readonly closeTap: Tap;
   private readonly tabs: ReturnType<DgKit["tabs"]>;
   private readonly chips: Chip[] = [];
@@ -130,10 +133,48 @@ export class ShopPanel {
       shopHeader(ctx, getSave(), this.state).title,
       () => this.close(),
       ctx.shop.id === "blacksmith" ? "hammer" : "coins",
+      { belt: true },
     );
-    this.subtitle = head.subtitle;
     this.goldText = head.gold;
     this.closeTap = head.close;
+    // The mockup's level belt: a rule across the plate's foot, the shop's rank
+    // at the left and what the next level (and a trader reroll) costs at the
+    // right. It replaces the old night/level subtitle line.
+    kit.box(32, 68, 476, 2, { fill: skin.plateEdge, radius: 0 });
+    kit.box(32, 72, 96, 22, {
+      fill: skin.lvFace,
+      stroke: skin.lvEdge,
+      strokeWidth: 1,
+      radius: 0,
+    });
+    this.levelText = kit.label(42, 83, "", {
+      size: 9,
+      bold: true,
+      color: skin.lvInk,
+      originY: 0.5,
+    });
+    this.upgradeBtn = kit.button(
+      340,
+      72,
+      168,
+      22,
+      "",
+      "neutral",
+      "arrowUp",
+      () => this.dispatch({ type: "upgradeShop" }),
+      { size: 9 },
+    );
+    this.rerollBtn = kit.button(
+      212,
+      72,
+      122,
+      22,
+      "",
+      "neutral",
+      "refresh",
+      () => this.dispatch({ type: "reroll" }),
+      { size: 9 },
+    );
     this.tabs = kit.tabs([
       {
         label: "Buy",
@@ -302,12 +343,22 @@ export class ShopPanel {
     const st = this.state;
     const skin = this.skin;
     const head = shopHeader(ctx, save, st);
-    // Shrink rather than trim: the trader's line ends in "New stock every
-    // night" and the tail is the part worth keeping.
-    this.subtitle.shrink(head.subtitle, 244);
     // The material header runs the purse at 20px, so it gets the room between
-    // the subtitle's gap and the coin before it shrinks a digit at all.
+    // the title and the coin before it shrinks a digit at all.
     this.goldText.shrink(head.gold, 90, 12);
+    // The level belt: the rank, then what the next level (and a reroll) costs.
+    const lv = head.level;
+    this.levelText.setText(`LV ${lv.level} / ${lv.maxLevel}`);
+    this.upgradeBtn.set({
+      label: lv.cost !== null ? `Upgrade · ${lv.cost}g` : "Max level",
+      enabled: lv.cost !== null,
+    });
+    const rerollOn = lv.reroll > 0;
+    this.rerollBtn.set({
+      label: `Reroll · ${lv.reroll}g`,
+      visible: rerollOn,
+      enabled: rerollOn,
+    });
     const wants = st.tab === "requests";
     this.tabs.set(st.tab === "shop" ? 0 : wants ? 2 : 1, [
       head.buyCount,
@@ -501,6 +552,8 @@ export class ShopPanel {
     add("shop-tab-sell", this.tabs.taps[1]!);
     if (this.tabs.taps[2]) add("shop-tab-wants", this.tabs.taps[2]);
     add("shop-sort", this.sortTap);
+    add("shop-level-upgrade", this.upgradeBtn.tap);
+    if (this.rerollBtn.visible) add("shop-level-reroll", this.rerollBtn.tap);
     add("shop-prev", this.pager.prev);
     add("shop-next", this.pager.next);
     for (const chip of this.chips) {
