@@ -337,6 +337,22 @@ export class ShopPanel {
     this.refresh();
   }
 
+  /** The belt's reroll: the skin's lit chip while it is affordable, else a plate. */
+  private paintRerollChip(affordable: boolean): void {
+    const skin = this.skin;
+    const ink = affordable ? skin.chipOnInk : skin.btnNeutralInk;
+    this.rerollBtn.box.paint({
+      fill: affordable ? skin.chipOn : skin.btnNeutral,
+      stroke: affordable ? skin.chipEdge : skin.btnNeutralEdge,
+      strokeWidth: 2,
+      radius: 0,
+    });
+    this.rerollBtn.label
+      .setColor(ink)
+      .setFontStyle(affordable ? "bold" : "normal");
+    this.rerollBtn.icon?.setTint(hexToInt(ink));
+  }
+
   private refresh(): void {
     const save = this.getSave();
     const ctx = this.ctx;
@@ -353,12 +369,18 @@ export class ShopPanel {
       label: lv.cost !== null ? `Upgrade · ${lv.cost}g` : "Max level",
       enabled: lv.cost !== null,
     });
+    // The stall's reroll is the one thing worth reaching for when the gold is
+    // there, so it wears the mockup's gold chip while it is affordable: a bright
+    // face, dark ink and a bold name against the quiet plates beside it. Without
+    // the gold it stays a plain plate that still taps for the refusal.
     const rerollOn = lv.reroll > 0;
+    const canReroll = rerollOn && save.gold >= lv.reroll;
     this.rerollBtn.set({
       label: `Reroll · ${lv.reroll}g`,
       visible: rerollOn,
       enabled: rerollOn,
     });
+    this.paintRerollChip(canReroll);
     const wants = st.tab === "requests";
     this.tabs.set(st.tab === "shop" ? 0 : wants ? 2 : 1, [
       head.buyCount,

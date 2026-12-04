@@ -294,6 +294,15 @@ describe("ShopPanel", () => {
     const trader = open("trader", stall);
     expect(trader.ids()).toContain("shop-level-reroll");
     expect(trader.texts().join("\n")).toMatch(/Reroll · \d+g/);
+
+    // Without the gold the chip drops back to a plain plate, but stays tappable
+    // so the refusal can still be shown.
+    const broke = panelSave(1, 0);
+    broke.buildings.trader = 1;
+    const poor = open("trader", broke);
+    expect(poor.ids()).toContain("shop-level-reroll");
+    poor.tap("shop-level-reroll");
+    expect(poor.save().gold).toBe(0);
   });
 
   it("refuses to reopen after destroy", () => {
