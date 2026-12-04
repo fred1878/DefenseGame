@@ -124,4 +124,31 @@ describe("normalizeHitFlash", () => {
     expect(out.families.physical.colorFade).toBe(false);
     expect(out.families.water.tint).toBe(7254992);
   });
+
+  it("lets a family override the root flash duration", () => {
+    const out = normalizeHitFlash({
+      ...completeFixture,
+      families: {
+        ...completeFixture.families,
+        fire: { ...completeFixture.families.fire, durationMs: 320 },
+      },
+    });
+    expect(out.families.fire.durationMs).toBe(320);
+    expect(out.families.frost.durationMs).toBe(190);
+  });
+
+  it("rejects a non-numeric family flash duration", () => {
+    expect(() =>
+      normalizeHitFlash({
+        ...completeFixture,
+        families: {
+          ...completeFixture.families,
+          fire: {
+            ...completeFixture.families.fire,
+            durationMs: "fast",
+          } as unknown as (typeof completeFixture.families)["fire"],
+        },
+      }),
+    ).toThrow(ConfigLoadError);
+  });
 });

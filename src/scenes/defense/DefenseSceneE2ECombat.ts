@@ -314,6 +314,13 @@ export function defenseSceneE2eNightEnded(
   return scene.run.nightEnded;
 }
 
+/** Which night-report board is open (null until the card's link is tapped). */
+export function defenseSceneE2eNightReportBoard(
+  scene: DefenseSceneE2eDelegate,
+): "overview" | "damage" | null {
+  return scene.run.nightSummary?.e2eReportBoard() ?? null;
+}
+
 export function defenseSceneE2eHasReturnButton(
   scene: DefenseSceneE2eDelegate,
 ): boolean {
@@ -359,6 +366,7 @@ export function defenseSceneE2eGetUiTapTargets(
     const c = centerOf(btn.container);
     if (c) out[id] = c;
   }
+  scene.run.nightSummary?.e2eTapTargets(out);
   if (scene.run.returnToTownBtn) {
     const ret = centerOf(scene.run.returnToTownBtn.container);
     if (ret) out["defense-return-to-town"] = ret;

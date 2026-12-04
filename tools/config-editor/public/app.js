@@ -204,16 +204,16 @@
   };
   const pathOf = (key, base = PATH) => [...base, ...String(key).split(".")].join(".");
 
-  function stepper(value, step, path) {
+  function stepper(value, step, path, create = false) {
     return `<div class="stepper">
       <button data-act="step" data-delta="-1" aria-label="Decrease">−</button>
-      <input type="number" value="${fmt(value)}" step="${step}" data-dirty-input data-path="${esc(path)}">
+      <input type="number" value="${fmt(value)}" step="${step}" data-dirty-input${create ? " data-create-path" : ""} data-path="${esc(path)}">
       <button data-act="step" data-delta="1" aria-label="Increase">+</button>
     </div>`;
   }
   const toggle = (on, path) => `<button class="toggle ${on ? "on" : ""}" data-act="toggle" role="switch" aria-checked="${on}" data-path="${esc(path)}"></button>`;
 
-  function field({ key, value, label, unit, type, step, options, note: hint, path }) {
+  function field({ key, value, label, unit, type, step, options, note: hint, path, create }) {
     const full = path || pathOf(key);
     let control;
     if (type === "bool") control = toggle(Boolean(value), full);
@@ -225,9 +225,9 @@
         <span>${esc(arraySlotLabel(key, i))}</span>
         <input type="number" value="${fmt(v)}" step="${Number.isInteger(v) ? 1 : 0.1}" data-dirty-input data-path="${esc(`${full}.${i}`)}">
       </label>`).join("")}</div>`;
-    else control = stepper(value, step ?? (Number.isInteger(value) ? 1 : 0.1), full);
+    else control = stepper(value, step ?? (Number.isInteger(value) ? 1 : 0.1), full, create);
     const u = unit ?? unitFor(key);
-    return `<div class="field${type === "chips" || type === "numbers" ? " wide" : ""}">
+    return `<div class="field${type === "chips" || type === "numbers" ? " wide" : ""}${isMarked(full) ? " changed" : ""}">
       <div class="field-label"><span class="name">${esc(label ?? human(key))}</span>${u ? `<span class="unit">${esc(u)}</span>` : ""}</div>
       ${control}
       <div class="field-key">${esc(key)}</div>
@@ -336,6 +336,24 @@
     field.title = `${el.dataset.path} ${message}`;
     el.setAttribute("aria-invalid", "true");
   }
+  /**
+   * Write one input's value into the live doc. Typing and the stepper buttons both
+   * come through here, so an opt-in key (`data-create-path`) is created either way
+   * and a blank number box is refused instead of written as 0.
+   */
+  function commitInput(el) {
+    if (el.type === "number" && (el.value.trim() === "" || !Number.isFinite(Number(el.value)))) {
+      return markFieldInvalid(el, "must be a number");
+    }
+    if (el.hasAttribute("data-create-path") && valueAt(dataRoot(), el.dataset.path) === undefined) {
+      const raw = el.type === "number" ? Number(el.value) : el.value;
+      if (putPath(dataRoot(), el.dataset.path, raw)) markDirty(el);
+      return undefined;
+    }
+    if (setPath(el.dataset.path, el.value)) markDirty(el);
+    return undefined;
+  }
+
   const modRows = (list) => (list || [])
     .map((m) => `<div class="mod-row"><span>${esc(m.stat)}</span><b>${m.value > 0 ? "+" : ""}${m.value}</b></div>`)
     .join("");
@@ -436,8 +454,33 @@
     $("#rowStatus").textContent = `${p.count} entries`;
   }
 
+  /**
+   * A scroll offset lives on the node, so rebuilding the page drops it: picking
+   * a night near the bottom of the night selector threw the list back to the
+   * top. Elements marked `data-keep-scroll` keep the offset they had.
+   */
+  function pageScroll() {
+    return [...$("#page").querySelectorAll("[data-keep-scroll]")].map((el) => ({
+      key: el.dataset.keepScroll,
+      top: el.scrollTop,
+      left: el.scrollLeft,
+    }));
+  }
+
+  function restorePageScroll(kept) {
+    for (const { key, top, left } of kept) {
+      const el = $("#page").querySelector(`[data-keep-scroll="${key}"]`);
+      if (!el) continue;
+      el.scrollTop = top;
+      el.scrollLeft = left;
+    }
+  }
+
   function rerender() {
-    $("#page").innerHTML = renderPage(pageOf(state.page));
+    const page = $("#page");
+    const kept = pageScroll();
+    page.innerHTML = renderPage(pageOf(state.page));
+    restorePageScroll(kept);
     paintSave();
     paintSchema();
     paintIssues();
@@ -608,7 +651,7 @@
 
     return pageHead("Items", counts.bases + counts.affixes + counts.uniques,
       `${tabs.length} collections in <code>items.json</code> — one dense grid, one inspector.`,
-      `<button class="btn" data-act="import-json">Import JSON</button><button class="btn" data-act="add">+ Add base</button>`)
+      `<button class="btn" data-act="import-json">Import JSON</button><input id="itemsImport" type="file" accept="application/json,.json" hidden><button class="btn" data-act="add">+ Add base</button>`)
       + `<div class="tabs">${tabs
         .map(([id, label, n]) => `<button class="tab ${state.itemTab === id ? "on" : ""}" data-act="item-tab" data-tab="${id}">${label}<span class="n">${n}</span></button>`)
         .join("")}</div>`
@@ -728,9 +771,17 @@
   const groupDuration = (g) => Math.max(400, groupLength(g) * (g.intervalMs || 0) + 500);
   function waveStats(w) {
     const groups = w.groups || [];
+    // Challenge rating is authored per enemy, so a night's total is what it
+    // spawns: every group's bodies times the rating of the enemy in it.
+    const cr = groups.reduce(
+      (sum, g) =>
+        sum + (g.count || 0) * (D.enemies[g.enemyId]?.challengeRating ?? 0),
+      0,
+    );
     return {
       bodies: groups.reduce((n, g) => n + (g.count || 0), 0),
       groups: groups.length,
+      cr: Math.round(cr * 100) / 100,
       end: Math.max(0, ...groups.map((g) => (g.atMs || 0) + groupLength(g) * (g.intervalMs || 0))),
     };
   }
@@ -773,13 +824,14 @@
 
     return pageHead("Waves", `${counts.waves} nights`,
       "A night is a set of timed spawn groups, so it is drawn on a timeline, not in a table.",
-      `<button class="btn" data-act="page" data-page="enemy-ai">Enemy AI →</button><button class="btn primary" data-act="add">+ Add group</button>`)
+      `<button class="btn" data-act="page" data-page="enemy-ai">Enemy AI →</button><button class="btn" data-act="night-add">+ Night</button><button class="btn primary" data-act="add">+ Add group</button>`)
       + `<div class="waves-layout">
-        <div><div class="night-list">${nightList}</div><p class="note">Nights 1–${nights.length} of ${counts.waves} in the snapshot.</p></div>
+        <div><div class="night-list" data-keep-scroll="nights">${nightList}</div><p class="note">Nights 1–${nights.length} of ${counts.waves} in the snapshot.</p></div>
         <div class="stack">
           <section class="card">
             <header class="card-head">
               <span class="card-title">Night ${state.night}</span>
+              <span class="chip gold" title="Total challenge rating of the enemies this night spawns">CR ${fmt(stats.cr)}</span>
               <span class="hint">${stats.bodies} bodies · ${stats.groups} group${stats.groups === 1 ? "" : "s"} · ${(stats.end / 1000).toFixed(1)}s window</span>
             </header>
             <div class="card-body">
@@ -907,7 +959,11 @@
       ${card("Node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · ${esc(node.icon || "no icon")}</div>
         ${nodeDesc(node)}
         ${at(["trees", treeIndex, "nodes", nodeIndex], () => field({ key: "maxRank", value: node.maxRank, label: "Max rank" }))}
-        <div class="k">Per rank</div>${nodeMods(node)}`, `station ${node.station}`)}
+        <div class="k">Per rank</div>${nodeMods(node)}
+        <div class="card-actions">
+          <button class="btn subtle danger small" data-act="node-del" data-id="${esc(node.id)}">Delete node</button>
+          ${(node.requires || []).length ? `<span class="k">needs ${node.requires.map((r) => esc(r.node)).join(", ")}</span>` : ""}
+        </div>`, `station ${node.station}`)}
       ${card("Attunement", `<div class="mod-list">${tree.attunement.map((a, i) => `<div class="mod-row"><span>Tier ${i + 1}</span><b>${(a.modifiers || []).map((m) => `${m.stat} +${m.value}`).join(", ")}</b></div>`).join("")}</div>`, tree.name)}
     </aside>`;
 
@@ -1097,7 +1153,8 @@
   /* ---------------------------------------------------------------- page: buildings */
   function renderBuildings() {
     const entries = Object.entries(D.buildings);
-    return pageHead("Buildings", entries.length, "Upgrade curves: a level is a cost, so the card draws the ramp instead of hiding it in an array.")
+    return pageHead("Buildings", entries.length, "Upgrade curves: a level is a cost, so the card draws the ramp instead of hiding it in an array.",
+      `<button class="btn" data-act="add">+ Building</button>`)
       + `<div class="grid-2">${entries.map(([id, b]) => {
         const costs = b.costByLevel || [];
         const max = Math.max(...costs, 1);
@@ -1297,13 +1354,18 @@
       ${state.slot === i ? `<span>${esc(labelOf(s))}</span>` : ""}
     </button>`).join("");
 
-    const rows = t.slots.map((s, i) => `<button class="slot-row ${state.slot === i ? "on" : ""}" data-act="slot" data-idx="${i}">
-      <span class="nm">${esc(labelOf(s))}</span>
-      <input class="cell-input" type="number" value="${fmt(s.x)}" data-dirty-input data-path="slots.${i}.x">
-      <input class="cell-input" type="number" value="${fmt(s.y)}" data-dirty-input data-path="slots.${i}.y">
-    </button>`).join("");
+    // The select action is its own button: an input nested in a button is not
+    // focusable in practice, because clicking it also selects the row and the
+    // re-render then throws the typed coordinate away.
+    const rows = t.slots.map((s, i) => `<div class="slot-row ${state.slot === i ? "on" : ""}">
+      <button class="slot-pick" data-act="slot" data-idx="${i}" title="Show ${esc(labelOf(s))} on the map"><span class="nm">${esc(labelOf(s))}</span></button>
+      <input class="cell-input" type="number" value="${fmt(s.x)}" data-dirty-input data-path="slots.${i}.x" aria-label="${esc(labelOf(s))} x">
+      <input class="cell-input" type="number" value="${fmt(s.y)}" data-dirty-input data-path="slots.${i}.y" aria-label="${esc(labelOf(s))} y">
+      <button class="slot-del" data-act="slot-del" data-idx="${i}" title="Remove ${esc(labelOf(s))}" aria-label="Remove ${esc(labelOf(s))}">×</button>
+    </div>`).join("");
 
-    return pageHead("Town layout", `${t.slots.length} slots`, "Coordinates only make sense on the map — pick a dot, then type exact x/y.")
+    return pageHead("Town layout", `${t.slots.length} slots`, "Coordinates only make sense on the map — pick a dot, then type exact x/y.",
+      `<button class="btn" data-act="slot-add">+ Slot</button>`)
       + `<div class="grid-2 stretch">
         <div class="town-canvas">${slots}</div>
         <div class="stack">
@@ -1369,7 +1431,7 @@
 
     return pageHead("Hit flash", `${families.length} families`, "A tint number is unreadable, so each family shows its actual flash colour.")
       + `<div class="grid-3 spaced-sm">
-        ${field({ key: "durationMs", value: hf.durationMs, label: "Flash duration", unit: "ms" })}
+        ${field({ key: "durationMs", value: hf.durationMs, label: "Default duration", unit: "ms" })}
         ${derivedField("Families", families.length)}
       </div>
       <div class="flash-grid">${families.map(([k, f]) => `<div class="flash-tile">
@@ -1382,9 +1444,10 @@
             <span class="chip tiny ${f.colorFade ? "violet" : ""}">colour</span>
             <span class="chip tiny">${f.peakAlpha}</span>
           </div>
+          ${field({ key: `families.${k}.durationMs`, value: f.durationMs ?? hf.durationMs, label: "Flash", unit: "ms", create: true })}
         </div>
       </div>`).join("")}</div>
-      ${card("Behaviour", `${note(`A tint is multiplied or filled over the body for <b>${hf.durationMs} ms</b>. <b>mode</b> picks fill vs multiply; <b>colorFade</b> eases the tint back, <b>alphaFade</b> fades the overlay out.`)}
+      ${card("Behaviour", `${note(`A tint is multiplied or filled over the body for that family's <b>Flash</b> duration — the <b>Default duration</b> when a family has none. <b>mode</b> picks fill vs multiply; <b>colorFade</b> eases the tint back, <b>alphaFade</b> fades the overlay out.`)}
         ${note("Each tile shows its decimal tint as the colour it actually paints, so you can tune it without guessing hex.")}`, "per family")}`;
   }
 
@@ -1451,9 +1514,10 @@
   const changedPaths = new Set();
   function markDirty(el) {
     if (el?.dataset.path) changedPaths.add(`${state.page}:${el.dataset.path}`);
-    state.dirty = changedPaths.size;
-    state.dirtyPages.add(state.page);
-    if (el?.closest) el.closest(".field")?.classList.add("changed");
+    reconcileEdits();
+    // Typing the loaded value back clears the marker on the field in hand, not just
+    // on the next render.
+    if (el?.closest) el.closest(".field")?.classList.toggle("changed", isMarked(el?.dataset.path));
     paintSave();
     renderNav();
     validateDocs();
@@ -1463,19 +1527,77 @@
   /** Dirty bookkeeping for a change that is not a single input (array length edits). */
   function touchPath(path) {
     changedPaths.add(`${state.page}:${path}`);
-    state.dirty = changedPaths.size;
-    state.dirtyPages.add(state.page);
+    reconcileEdits();
     paintSave();
     renderNav();
     validateDocs();
     scheduleDraft();
   }
 
+  /**
+   * Is this path among the recorded edits? Renders ask this, so a change made with a
+   * stepper button (which re-renders at once) keeps its marker like a typed one.
+   */
+  function isMarked(path) {
+    const key = `${state.page}:${path}`;
+    if (changedPaths.has(key)) return true;
+    for (const entry of changedPaths) if (entry.startsWith(`${key}.`)) return true;
+    return false;
+  }
+
   /** One edit can span two documents (a shop level is also a building cost rung). */
   function touchPathOn(pageId, path) {
     if (!path) return;
     changedPaths.add(`${pageId}:${path}`);
-    state.dirtyPages.add(pageId);
+    reconcileEdits();
+  }
+
+  /** Each file as it was loaded, parsed once per load (the text changes on reload). */
+  const loadedCache = new Map();
+  function loadedDoc(dataKey) {
+    const text = canonical[dataKey];
+    if (!text) return null;
+    const hit = loadedCache.get(dataKey);
+    if (hit && hit.text === text) return hit.doc;
+    let doc = null;
+    try {
+      doc = JSON.parse(text);
+    } catch {
+      doc = null;
+    }
+    loadedCache.set(dataKey, { text, doc });
+    return doc;
+  }
+
+  /**
+   * Does this path hold the value its file was loaded with? A path that resolves in
+   * neither document (`add.<key>`, `obstacles.remove`) is bookkeeping for a row that
+   * was added or removed, so it is never settled here and keeps its entry.
+   */
+  function matchesLoaded(pageId, path) {
+    const page = PAGES.find((p) => p.id === pageId);
+    const dataKey = page ? DATA_KEYS[page.id] || page.id : null;
+    if (!dataKey) return false;
+    const before = valueAt(loadedDoc(dataKey), path);
+    const after = valueAt(pageRoot(pageId), path);
+    if (before === undefined && after === undefined) return false;
+    return JSON.stringify(before) === JSON.stringify(after);
+  }
+
+  /**
+   * Forget edits that are back to the loaded file (55 → 56 → 55), so the unsaved
+   * count and the review sheet only cover what a save would really commit.
+   */
+  function reconcileEdits() {
+    const pages = new Set();
+    for (const entry of [...changedPaths]) {
+      const cut = entry.indexOf(":");
+      if (cut < 1) continue;
+      const pageId = entry.slice(0, cut);
+      if (matchesLoaded(pageId, entry.slice(cut + 1))) changedPaths.delete(entry);
+      else pages.add(pageId);
+    }
+    state.dirtyPages = pages;
     state.dirty = changedPaths.size;
   }
 
@@ -1726,6 +1848,145 @@
     renderNav();
   }
 
+  /** Collections the game's items loader reads; a file missing one is not items. */
+  const ITEMS_FILE_KEYS = ["rarities", "bases", "affixes", "uniques"];
+
+  /** Open the file picker behind the Items header's Import JSON button. */
+  function importItems() {
+    $("#itemsImport")?.click();
+  }
+
+  /** Load a whole `items.json` over the open one; Save still validates it. */
+  async function loadItemsFile(file) {
+    if (!file) return;
+    let parsed;
+    try {
+      parsed = JSON.parse(await file.text());
+    } catch (error) {
+      return toast(`${file.name} is not JSON: ${error.message}`);
+    }
+    const missing = ITEMS_FILE_KEYS.filter((k) => !isPlainObject(parsed?.[k]));
+    if (missing.length) {
+      return toast(`${file.name} is not an items file — no ${missing.join(", ")}`);
+    }
+    // Replace in place: every page and the save diff read this same doc object.
+    for (const key of Object.keys(D.items)) delete D.items[key];
+    Object.assign(D.items, parsed);
+    RARITY_ORDER = Object.keys(D.items.rarities);
+    state.itemTab = "bases";
+    state.itemType = "all";
+    state.item = Object.keys(D.items.bases)[0] ?? null;
+    buildPages();
+    buildVocab();
+    structural("items.import");
+    refresh();
+    renderNav();
+    updateCrumb(pageOf(state.page));
+    toast(`Loaded ${file.name} — ${Object.keys(D.items.bases).length} bases; Save to commit`);
+  }
+
+  function addNight() {
+    const last = Math.max(
+      0,
+      ...Object.keys(D.waves).map(Number).filter(Number.isFinite),
+    );
+    const id = String(last + 1);
+    D.waves[id] = { rewardGold: 0, groups: [] };
+    state.night = id;
+    state.group = 0;
+    buildPages();
+    structural(`night.add.${id}`);
+    refresh();
+    // The list keeps its offset now, so bring the row just added into view.
+    $(".night-row.on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    renderNav();
+    updateCrumb(pageOf(state.page));
+    toast(`Night ${id} added — set its reward and spawn groups`);
+  }
+
+  function addSlot() {
+    const t = D.town_layout;
+    const used = new Set(t.slots.map((s) => s.buildingId));
+    const free = Object.keys(D.town_buildings).find((id) => !used.has(id));
+    const buildingId = free || Object.keys(D.town_buildings)[0];
+    if (!buildingId) return toast("No town building to place");
+    // The map is the design's own space (540 × 1000), so a new slot lands centred.
+    t.slots.push({ buildingId, x: 270, y: 500 });
+    state.slot = t.slots.length - 1;
+    buildPages();
+    structural(`slots.add.${state.slot}`);
+    refresh();
+    renderNav();
+    updateCrumb(pageOf(state.page));
+    toast(`Placed ${buildingId}${free ? "" : " again"} — type its x and y, then Save`);
+  }
+
+  function removeSlot(index) {
+    const t = D.town_layout;
+    const slot = t.slots[index];
+    if (!slot) return;
+    const label = D.town_buildings[slot.buildingId]?.label || slot.buildingId;
+    if (!confirm(`Remove ${label} from the town map?`)) return;
+    t.slots.splice(index, 1);
+    state.slot = t.slots.length
+      ? Math.max(0, Math.min(index, t.slots.length - 1))
+      : null;
+    buildPages();
+    structural("slots.remove");
+    refresh();
+    renderNav();
+    updateCrumb(pageOf(state.page));
+    toast(`Removed ${label}`);
+  }
+
+  function deleteNode(id) {
+    const tree = D.talents.trees.find((t) =>
+      (t.nodes || []).some((n) => n.id === id),
+    );
+    const node = tree?.nodes?.find((n) => n.id === id);
+    if (!tree || !node) return;
+    if (tree.nodes.length <= 1) {
+      return toast(`Keep at least one node in ${tree.name}`);
+    }
+    const dependents = tree.nodes.filter((n) =>
+      (n.requires || []).some((r) => r.node === id),
+    );
+    const warning = dependents.length
+      ? ` — ${dependents.map((n) => n.name).join(", ")} need it, their links are removed`
+      : "";
+    if (!confirm(`Delete ${node.name} from ${tree.name}${warning}?`)) return;
+    tree.nodes = tree.nodes.filter((n) => n.id !== id);
+    for (const n of tree.nodes) {
+      if (Array.isArray(n.requires)) {
+        n.requires = n.requires.filter((r) => r.node !== id);
+      }
+    }
+    if (state.node === id) state.node = tree.nodes[0]?.id ?? null;
+    buildPages();
+    structural(`nodes.delete.${id}`);
+    refresh();
+    renderNav();
+    updateCrumb(pageOf(state.page));
+    toast(`Deleted ${node.name} from ${tree.name}`);
+  }
+
+  function addBuilding() {
+    const template = Object.values(D.buildings)[0];
+    if (!template) return toast("No building to model the new one on");
+    const id = uniqueId(D.buildings, "new_building");
+    D.buildings[id] = {
+      ...clone(template),
+      costByLevel: [Math.max(1, template.costByLevel?.[0] ?? 100)],
+      maxLevel: 1,
+    };
+    buildPages();
+    structural(`buildings.add.${id}`);
+    refresh();
+    renderNav();
+    updateCrumb(pageOf(state.page));
+    toast(`Added ${id} — set its max level and cost rungs`);
+  }
+
   function addSpell() {
     const list = D.spells.spells;
     const template = list?.[0];
@@ -1942,8 +2203,7 @@
     }
     changedPaths.clear();
     for (const entry of draft.changedPaths || []) changedPaths.add(entry);
-    state.dirtyPages = new Set(draft.dirtyPages || []);
-    state.dirty = changedPaths.size;
+    reconcileEdits();
     buildPages();
     buildVocab();
     validateDocs();
@@ -2150,7 +2410,7 @@
         applied += 1;
       }
     }
-    state.dirty = changedPaths.size;
+    reconcileEdits();
     validateDocs();
     paintSave();
     renderNav();
@@ -2542,7 +2802,7 @@
       const step = Number(input.step) || 1;
       const decimals = (String(step).split(".")[1] || "").length;
       input.value = String(+((Number(input.value) || 0) + Number(target.dataset.delta) * step).toFixed(Math.max(decimals, 3)));
-      if (setPath(input.dataset.path, input.value)) markDirty(input);
+      commitInput(input);
       return refresh();
     }
     if (act === "toggle") {
@@ -2700,9 +2960,14 @@
       if (state.page === "consumables") return addConsumable();
       if (state.page === "defense-maps") return addMap();
       if (state.page === "talents") return addNode();
+      if (state.page === "buildings") return addBuilding();
       return toast("Adding rows is not available on this page");
     }
-    if (act === "import-json") return toast("Importing a whole item file is not wired up yet");
+    if (act === "import-json") return importItems();
+    if (act === "night-add") return addNight();
+    if (act === "slot-add") return addSlot();
+    if (act === "slot-del") return removeSlot(Number(target.dataset.idx));
+    if (act === "node-del") return deleteNode(target.dataset.id);
     if (act === "enemy-dup") return duplicateEnemy(target.dataset.id);
     if (act === "enemy-del") return deleteEnemy(target.dataset.id);
     if (act === "group-dup") return duplicateGroup(Number(target.dataset.idx));
@@ -2774,16 +3039,11 @@
       }
       return;
     }
-    if (el.matches("input, select") && el.dataset.path) {
-      if (el.type === "number" && (el.value.trim() === "" || !Number.isFinite(Number(el.value)))) {
-        return markFieldInvalid(el, "must be a number");
-      }
-      if (setPath(el.dataset.path, el.value)) markDirty(el);
-      return;
-    }
+    if (el.matches("input, select") && el.dataset.path) return commitInput(el);
   });
 
   document.addEventListener("change", (e) => {
+    if (e.target.id === "itemsImport") return loadItemsFile(e.target.files?.[0]);
     if (e.target.matches("[data-path]")) refresh();
   });
 
