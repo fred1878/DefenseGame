@@ -51,6 +51,7 @@ test.describe("town spell panel tap toggle", () => {
     );
     expect(slotsAfterAdd?.[0]).toBe("heal");
 
+    // The card above the pool gets its own band, so the cell is still here.
     await tapCanvas(page, healPool.x, healPool.y);
 
     await expect

@@ -57,14 +57,15 @@ export function townBuildingPlateInfo(
   const level = save.buildings[id] ?? 0;
   const cost = up.costByLevel[level];
   if (def.opensFortify && level === 0) {
-    // Empty plot: a locked plate until the unlock night, then "Build".
+    // Empty plot: a locked plate until the unlock night, then "Build" on the
+    // normal plate (still no upgrade badge until level 1 exists).
     const unlock = getStructuresConfig().yardUnlockNight;
     const open = save.night >= unlock;
     return {
       ...info,
       action: open ? "Build" : `Night ${unlock}`,
       cost: open ? `${cost ?? "?"}g` : null,
-      locked: true,
+      ...(open ? {} : { locked: true }),
       upgradeReady: false,
     };
   }

@@ -4,7 +4,7 @@ import { normalizeBarSlots } from "./spellBarSortSlots";
 
 /** One loadout page: the 4×2 bar and its auto-cast ids. */
 export type SpellBarPage = {
-  /** Player-given name; empty means the tab shows only its numeral. */
+  /** Player-given name, or the page's default when it was never renamed. */
   name: string;
   slots: SpellId[];
   autoCastSpellIds: SpellId[];
@@ -27,6 +27,19 @@ export type SpellBarSource = {
 export const SPELL_BAR_PAGE_COUNT = 3;
 export const SPELL_BAR_PAGE_NAME_MAX = 20;
 export const SPELL_BAR_PAGE_NUMERALS = ["I", "II", "III"] as const;
+
+/**
+ * The mockup's starting names (`mockups/spell-bar-menu`), shown until the player
+ * renames a page. An empty stored name falls back to the default, so a tab
+ * always carries a name.
+ */
+export const SPELL_BAR_PAGE_NAMES = ["Ember", "Rime", "Storm"] as const;
+
+/** Default name for page `index` (wraps for any page count). */
+export function defaultPageName(index: number): string {
+  const names = SPELL_BAR_PAGE_NAMES;
+  return names[index % names.length] ?? `Page ${index + 1}`;
+}
 
 /** Trim + clip a typed page name; anything non-string reads as unnamed. */
 export function normalizePageName(raw: unknown): string {
@@ -84,7 +97,7 @@ export function spellBarPages(
     if (page && typeof page === "object") {
       const slots = normalizeSlots(page.slots, remapId);
       pages.push({
-        name: normalizePageName(page.name),
+        name: normalizePageName(page.name) || defaultPageName(i),
         slots,
         autoCastSpellIds: normalizePageAutoCast(page.autoCastSpellIds, slots),
       });
@@ -93,14 +106,14 @@ export function spellBarPages(
     if (i === 0) {
       const slots = normalizeSlots(raw.slots, remapId);
       pages.push({
-        name: "",
+        name: defaultPageName(0),
         slots,
         autoCastSpellIds: normalizePageAutoCast(raw.autoCastSpellIds, slots),
       });
       continue;
     }
     pages.push({
-      name: "",
+      name: defaultPageName(i),
       slots: normalizeSlots([], NO_REMAP),
       autoCastSpellIds: [],
     });

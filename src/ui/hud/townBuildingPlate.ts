@@ -25,8 +25,12 @@ export type TownPlateInfo = {
 export type TownPlate = {
   container: Phaser.GameObjects.Container;
   update: (info: TownPlateInfo) => void;
-  /** Move the plate's anchor (centre x, top y); it stays clamped inside the canvas. */
-  moveTo: (x: number, y: number) => void;
+  /**
+   * Move the plate's anchor (centre x, top y). It stays clamped inside the
+   * canvas horizontally, and lifted when `maxBottom` would put its box past it
+   * (e.g. above the Town bottom bar on a screen with a home-indicator inset).
+   */
+  moveTo: (x: number, y: number, maxBottom?: number) => void;
   /** Make the plate (box + crest) a tap target. */
   makeTappable: (onTap: () => void) => void;
   /** Changes whenever what the plate draws changes (content, position, font re-render). */
@@ -164,6 +168,9 @@ export function createTownPlate(
 ): TownPlate {
   const container = scene.add.container(x, y).setDepth(depth);
   let anchorX = x;
+  let anchorY = y;
+  /** Bottom limit for the plate box (and tap area); null = no vertical clamp. */
+  let maxBottom: number | null = null;
   let frame: Phaser.GameObjects.NineSlice | null = null;
   let frameLocked: boolean | null = null;
   const crest = scene.add
@@ -285,6 +292,9 @@ export function createTownPlate(
     const minX = width / 2 + EDGE;
     const maxX = GAME.width - width / 2 - EDGE - extra;
     container.setX(Math.min(Math.max(anchorX, minX), maxX));
+    container.setY(
+      maxBottom === null ? anchorY : Math.min(anchorY, maxBottom - height),
+    );
     const top = plateTop - 16;
     const hit = container.input?.hitArea as Phaser.Geom.Rectangle | undefined;
     hit?.setTo?.(-width / 2, top, width, height - top);
@@ -364,9 +374,10 @@ export function createTownPlate(
   return {
     container,
     update,
-    moveTo: (nx: number, ny: number) => {
+    moveTo: (nx: number, ny: number, bottomLimit?: number) => {
       anchorX = nx;
-      container.setY(ny);
+      anchorY = ny;
+      maxBottom = bottomLimit ?? maxBottom;
       layout();
     },
     makeTappable: (onTap: () => void) => {

@@ -212,8 +212,8 @@ building on the canvas through the real input path, and records per open:
 2. `node scripts/perf/menu-audit.mjs --dist dist --baseline-dist dist-base
    --runs 7 --cpu 4` runs builds interleaved (A B B A …) so machine drift hits
    both; use 5–7 runs locally, 5 in CI. Add `--dpr 3` for a phone-like text
-   cost and `--early` to include the before-prefetch Endless / Wave Planner
-   case.
+   cost and `--early` to include the before-prefetch Endless / Wave Planner /
+   spell bar case.
 3. Compare medians of tap→frame for cold and warm per menu, plus the counters.
    A fix should move its counter (e.g. Text objects) by a predictable amount;
    if ms moves without the counter, suspect noise.
@@ -474,6 +474,18 @@ included), so these are the worst case a small save cannot show: wave planner
 goes 164 → 308 objects and 47 → 87 labels and Endless 93 → 165 / 31 → 55. They
 are separate menu ids, so the gate covers them too and a change that only scales
 with row count cannot pass on the small save.
+
+**Spell bar sheet (4 Dec 2026).** The spell-sort panel (`spellSort`, opened at
+the Daylit Beacon) joined both halves of the check: the bench above builds it
+from a full 8-slot bar, and `scripts/perf/menu-audit.mjs` opens and closes it
+from the building like the other menus (its Done button is the close target,
+and `--early` opens it before the Town prefetch settles too). On this fixture it
+builds the whole sheet — parchment page and bar plate, 8 slot frames, the
+selected slot's card, the school chips, 24 pool chips and the footer — in
+**2.05 ms** (199 objects, 102 labels), mid-pack on time. It does build the most
+canvas `Text` objects of any menu (wave planner's late roster builds 87), so at
+DPR the audit's `new Text` and texture-upload counters are the ones to watch;
+the A/B gate holds them to the same 10 % as every other menu.
 
 Shop and bag rows show `texts: 0` and three `textures`: every label there draws
 from a baked atlas. The roster and talent rows still build canvas Texts (their

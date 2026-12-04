@@ -924,6 +924,8 @@
         <div>${stationBlocks}</div>
         ${inspector}
       </div>
+      <div class="mobile-only spaced">${card("Selected node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · station ${node.station}</div>${nodeDesc(node)}
+        ${at(["trees", treeIndex, "nodes", nodeIndex], () => field({ key: "maxRank", value: node.maxRank, label: "Max rank" }))}${nodeMods(node)}`, "tap any node")}</div>
       <div class="spaced">${card("Pacts", `<div class="grid-2">${t.pacts.map((p, i) => at(["pacts", i], () => `<div class="subblock">
           <div class="subhead">${esc(p.name || p.id)}</div>
           ${field({ key: "name", value: p.name || "", type: "text", label: "Name" })}
@@ -935,9 +937,7 @@
             ${objectList(rank.modifiers, [...PATH, "ranks", r, "modifiers"], "Modifier")}
             ${objectList(rank.procs, [...PATH, "ranks", r, "procs"], "Proc")}
           </div>`).join("")}
-        </div>`)).join("")}</div>`, `${t.pacts.length} pairs`)}</div>
-      <div class="mobile-only">${card("Selected node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · station ${node.station}</div>${nodeDesc(node)}
-        ${at(["trees", treeIndex, "nodes", nodeIndex], () => field({ key: "maxRank", value: node.maxRank, label: "Max rank" }))}${nodeMods(node)}`, "tap any node")}</div>`;
+        </div>`)).join("")}</div>`, `${t.pacts.length} pairs`)}</div>`;
   }
 
   /* ---------------------------------------------------------------- page: player */
@@ -993,8 +993,8 @@
         <tbody>${rows.map((r) => {
           const total = RARITY_ORDER.reduce((n, k) => n + (r.weights[k] || 0), 0) || 1;
           return `<tr>
-            <td class="from"><input class="cell-input" type="number" value="${r.fromLevel}" data-dirty-input data-path="rarityByLevel.${base}.${rows.indexOf(r)}.fromLevel"></td>
-            ${RARITY_ORDER.map((k) => `<td class="num"><input class="cell-input" type="number" value="${r.weights[k] ?? 0}" data-dirty-input data-path="rarityByLevel.${base}.${rows.indexOf(r)}.weights.${k}"></td>`).join("")}
+            <td class="from"><input class="cell-input" type="number" value="${r.fromLevel}" data-dirty-input data-path="tables.${base}.rarityByLevel.${rows.indexOf(r)}.fromLevel"></td>
+            ${RARITY_ORDER.map((k) => `<td class="num"><input class="cell-input" type="number" value="${r.weights[k] ?? 0}" data-dirty-input data-path="tables.${base}.rarityByLevel.${rows.indexOf(r)}.weights.${k}"></td>`).join("")}
             <td><div class="stack-bar">${RARITY_ORDER.map((k) => `<i style="width:${((r.weights[k] || 0) / total) * 100}%;background:${rarityColor(k)}"></i>`).join("")}</div></td>
           </tr>`;
         }).join("")}
@@ -1205,25 +1205,27 @@
           </div>
         </div>
       </section>`;
-    }).join("");
+    });
 
     const editor = chosen
-      ? `<div class="spaced">${at(["spells", index], () => card(`Edit ${chosen.name}`,
+      ? `<div class="spell-editor">${at(["spells", index], () => card(`Edit ${chosen.name}`,
         `${field({ key: "name", value: chosen.name, type: "text", label: "Name" })}
         ${rowsOf(chosen, ["id", "name", "onHit"])}
         ${chosen.onHit ? `<div class="subhead">On hit</div>${rowsOf(chosen.onHit, [], ["spells", index, "onHit"])}` : ""}`,
         chosen.id))}</div>`
       : "";
+    // The editor is a grid item straight after the card it edits, so it opens on
+    // the row under that spell instead of under the whole deck.
+    const cells = cards.flatMap((html, i) => (i === index ? [html, editor] : [html]));
 
-    return pageHead("Spells", spells.length, "One card per spell — tap a card to edit its numbers below.", `<button class="btn" data-act="add">+ Spell</button>`)
-      + `<div class="grid-3">${cards}</div>`
-      + editor;
+    return pageHead("Spells", spells.length, "One card per spell — tap a card to edit its numbers right under it.", `<button class="btn" data-act="add">+ Spell</button>`)
+      + `<div class="grid-3">${cells.join("")}</div>`;
   }
 
   /* ---------------------------------------------------------------- page: consumables */
   function renderConsumables() {
     const items = Object.entries(D.consumables.items);
-    return pageHead("Consumables", items.length, "Short rows: price, stack, cooldown, payload.")
+    return pageHead("Consumables", items.length, "Short rows: price, stack, cooldown, payload.", `<button class="btn" data-act="add">+ Consumable</button>`)
       + `<div class="table-wrap"><table>
         <thead><tr><th>Item</th><th>Kind</th><th class="num">Price</th><th class="num">Stack</th><th class="num">Cooldown</th><th>Payload</th></tr></thead>
         <tbody>${items.map(([id, c]) => {
@@ -1295,11 +1297,14 @@
       ${state.slot === i ? `<span>${esc(labelOf(s))}</span>` : ""}
     </button>`).join("");
 
-    const rows = t.slots.map((s, i) => `<button class="slot-row ${state.slot === i ? "on" : ""}" data-act="slot" data-idx="${i}">
-      <span class="nm">${esc(labelOf(s))}</span>
-      <input class="cell-input" type="number" value="${fmt(s.x)}" data-dirty-input data-path="slots.${i}.x">
-      <input class="cell-input" type="number" value="${fmt(s.y)}" data-dirty-input data-path="slots.${i}.y">
-    </button>`).join("");
+    // The select action is its own button: an input nested in a button is not
+    // focusable in practice, because clicking it also selects the row and the
+    // re-render then throws the typed coordinate away.
+    const rows = t.slots.map((s, i) => `<div class="slot-row ${state.slot === i ? "on" : ""}">
+      <button class="slot-pick" data-act="slot" data-idx="${i}" title="Show ${esc(labelOf(s))} on the map"><span class="nm">${esc(labelOf(s))}</span></button>
+      <input class="cell-input" type="number" value="${fmt(s.x)}" data-dirty-input data-path="slots.${i}.x" aria-label="${esc(labelOf(s))} x">
+      <input class="cell-input" type="number" value="${fmt(s.y)}" data-dirty-input data-path="slots.${i}.y" aria-label="${esc(labelOf(s))} y">
+    </div>`).join("");
 
     return pageHead("Town layout", `${t.slots.length} slots`, "Coordinates only make sense on the map — pick a dot, then type exact x/y.")
       + `<div class="grid-2 stretch">
@@ -1506,14 +1511,38 @@
    * A shop's upgrade level lives in two files: `shops.<id>.levels[i]` is what
    * L(i+2) overrides, and `buildings.<id>.costByLevel[i]` is what buys it. The
    * game caps purchases at `min(maxLevel, levels.length)`, so the rows move together.
+   *
+   * A hand-authored shop can be missing rows for levels it already pays for. Rows
+   * are safe to synthesize — an empty row inherits L1 — unlike a cost, which is
+   * real data, so the shop side is the one that gets padded.
    */
+  function padShopRows(id, target) {
+    const shop = D.shops?.[id];
+    const costs = D.buildings?.[id]?.costByLevel;
+    if (!shop || !Array.isArray(costs) || !costs.length) return 0;
+    if (!Array.isArray(shop.levels)) shop.levels = [];
+    let padded = 0;
+    while (shop.levels.length < target) {
+      shop.levels.push({});
+      padded += 1;
+    }
+    return padded;
+  }
+
+  /** Append the override row for one level, copying the row below it. */
+  function addShopRow(id) {
+    const shop = D.shops?.[id];
+    if (!shop) return null;
+    if (!Array.isArray(shop.levels)) shop.levels = [];
+    shop.levels.push(clone(shop.levels[shop.levels.length - 1] ?? {}));
+    return `${id}.levels.${shop.levels.length - 1}`;
+  }
+
+  /** Add or remove the last shop override row (the building rung is the caller's). */
   function growShopLevels(id, dir) {
     const levels = D.shops?.[id]?.levels;
     if (!Array.isArray(levels)) return null;
-    if (dir > 0) {
-      levels.push(clone(levels[levels.length - 1] ?? {}));
-      return `${id}.levels.${levels.length - 1}`;
-    }
+    if (dir > 0) return addShopRow(id);
     if (levels.length <= 1) return null;
     levels.pop();
     return `${id}.levels.${levels.length - 1}`;
@@ -1526,10 +1555,13 @@
     if (!Array.isArray(building.costByLevel)) building.costByLevel = [];
     const costs = building.costByLevel;
     if (dir > 0) {
+      // Pad first: there must be a row for every level the shop already pays for,
+      // or the new rung is a second paid level with no override behind it.
+      const padded = padShopRows(id, costs.length);
       const last = costs[costs.length - 1] ?? 10;
       costs.push(stepValue(last, costs[costs.length - 2], 1));
       building.maxLevel = costs.length;
-      return { path: `${id}.costByLevel.${costs.length - 1}`, shopPath: growShopLevels(id, 1) };
+      return { path: `${id}.costByLevel.${costs.length - 1}`, shopPath: growShopLevels(id, 1), padded };
     }
     if (costs.length <= 1) return null;
     costs.pop();
@@ -1541,19 +1573,23 @@
   function changeShopLevels(id, dir) {
     const shop = D.shops?.[id];
     const building = D.buildings?.[id];
-    if (!shop || !Array.isArray(shop.levels)) return null;
+    if (!shop) return null;
+    if (!Array.isArray(shop.levels)) shop.levels = [];
     const levels = shop.levels;
     const costs = Array.isArray(building?.costByLevel) ? building.costByLevel : null;
     let buildingPath = null;
     if (dir > 0) {
+      const padded = padShopRows(id, costs ? costs.length : levels.length);
       levels.push(clone(levels[levels.length - 1] ?? {}));
+      let cost = null;
       if (costs) {
         const last = costs[costs.length - 1] ?? 10;
         costs.push(stepValue(last, costs[costs.length - 2], 1));
         building.maxLevel = costs.length;
         buildingPath = `${id}.costByLevel.${costs.length - 1}`;
+        cost = costs[costs.length - 1];
       }
-      return { path: `${id}.levels.${levels.length - 1}`, buildingPath };
+      return { path: `${id}.levels.${levels.length - 1}`, buildingPath, cost, padded };
     }
     if (levels.length <= 1) return null;
     levels.pop();
@@ -1706,6 +1742,22 @@
     refresh();
     renderNav();
     toast("Spell added — edit its damage, cast and cooldown below");
+  }
+
+  function addConsumable() {
+    const items = D.consumables.items;
+    const template = Object.values(items)[0];
+    if (!template) return toast("No consumable to model the new one on");
+    const id = uniqueId(items, "new_consumable");
+    // Clone a real row: kind decides which payload the game reads, so a blank
+    // item would load with neither heal nor bomb and fail the schema check.
+    items[id] = { ...clone(template), name: "New consumable" };
+    buildPages();
+    structural(`consumables.add.${id}`);
+    refresh();
+    renderNav();
+    updateCrumb(pageOf(state.page));
+    toast(`Added ${id} — edit its price, stack and payload, then Save`);
   }
 
   function addBase() {
@@ -1988,6 +2040,22 @@
 
   const isPlainObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 
+  /**
+   * Leaves of a value that exists only on one side. A new shop level is a whole
+   * object, so reviewing it as `{…}` would hide the values being committed.
+   */
+  function addedLeaves(value, path, file, out) {
+    if (Array.isArray(value) && value.length) {
+      value.forEach((item, i) => addedLeaves(item, `${path}.${i}`, file, out));
+      return;
+    }
+    if (isPlainObject(value) && Object.keys(value).length) {
+      for (const [key, item] of Object.entries(value)) addedLeaves(item, `${path}.${key}`, file, out);
+      return;
+    }
+    out.push({ file, path, before: undefined, after: value, kind: "added" });
+  }
+
   /** Every leaf that differs between the loaded document and the live one. */
   function diffDocs(before, after, path, file, out) {
     if (isPlainObject(before) && isPlainObject(after)) {
@@ -1995,7 +2063,7 @@
       for (const key of keys) {
         const at = path ? `${path}.${key}` : key;
         if (!(key in after)) out.push({ file, path: at, before: before[key], after: undefined, kind: "removed" });
-        else if (!(key in before)) out.push({ file, path: at, before: undefined, after: after[key], kind: "added" });
+        else if (!(key in before)) addedLeaves(after[key], at, file, out);
         else diffDocs(before[key], after[key], at, file, out);
       }
       return;
@@ -2005,7 +2073,7 @@
       for (let i = 0; i < length; i += 1) {
         const at = `${path}.${i}`;
         if (i >= after.length) out.push({ file, path: at, before: before[i], after: undefined, kind: "removed" });
-        else if (i >= before.length) out.push({ file, path: at, before: undefined, after: after[i], kind: "added" });
+        else if (i >= before.length) addedLeaves(after[i], at, file, out);
         else diffDocs(before[i], after[i], at, file, out);
       }
       return;
@@ -2547,7 +2615,8 @@
           touchPathOn("shops", change.shopPath);
           paintSave();
           renderNav();
-          toast(`Shop level ${dir > 0 ? "added" : "removed"} too — tune it on Shops`);
+          const filled = change.padded ? ` (${change.padded} missing row${change.padded > 1 ? "s" : ""} filled in)` : "";
+          toast(`Shop level ${dir > 0 ? "added" : "removed"} too — tune it on Shops${filled}`);
         }
         refresh();
         if (dir > 0) focusPath(change.path);
@@ -2569,6 +2638,7 @@
         touchPathOn("buildings", change.buildingPath);
         paintSave();
         renderNav();
+        if (dir > 0) toast(`Cost rung ${change.cost}g added too — tune it on Buildings`);
       }
       refresh();
       if (dir > 0) focusFirstUnder(change.path);
@@ -2630,6 +2700,7 @@
       if (state.page === "waves") return addGroup();
       if (state.page === "spells") return addSpell();
       if (state.page === "items") return addBase();
+      if (state.page === "consumables") return addConsumable();
       if (state.page === "defense-maps") return addMap();
       if (state.page === "talents") return addNode();
       return toast("Adding rows is not available on this page");

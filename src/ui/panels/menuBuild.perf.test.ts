@@ -9,9 +9,11 @@ import {
 } from "../../test/gearPanelFixture";
 import { fakeScene, asScene } from "../../test/fakeScene";
 import { rosterStore } from "../../test/rosterStore";
+import { getSpellCatalog } from "../../content/spells";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import { EndlessModePanel } from "./EndlessModePanel";
 import { InventoryPanel } from "./InventoryPanel";
+import { SpellBarSortPanel } from "./SpellBarSortPanel";
 import { ShopPanel } from "./ShopPanel";
 import { TalentPanel } from "./TalentPanel";
 import { WavePlannerPanel } from "./WavePlannerPanel";
@@ -202,6 +204,35 @@ function bagMenu(): MenuSpec {
         },
         () => undefined,
         inventoryPanelCtx,
+      );
+      return countBuild(scene, panel);
+    },
+  };
+}
+
+/**
+ * The Daylit Beacon's spell bar sheet: the bar, the selected slot's card, the
+ * school chips, the paginated pool and the footer, all built on open. A full
+ * bar is the worst case the card can price (every slot has a spell to show).
+ */
+function spellSortMenu(): MenuSpec {
+  return {
+    menu: "spellSort",
+    from: "Daylit Beacon",
+    build: () => {
+      const slots = getSpellCatalog()
+        .slice(0, 8)
+        .map((def) => def.id);
+      const save: SaveGame = {
+        ...createNewSave(),
+        spellBar: { slots, autoCastSpellIds: [] },
+      };
+      const scene = fakeScene({ bitmapFont: true });
+      const panel = new SpellBarSortPanel(
+        asScene(scene),
+        save.spellBar,
+        () => undefined,
+        save,
       );
       return countBuild(scene, panel);
     },
@@ -542,6 +573,7 @@ describe.skipIf(!enabled)("Town menu build perf", () => {
       wavePlannerMenu(LATE_ROSTER, "wavePlannerLate"),
       bagMenu(),
       talentsMenu(),
+      spellSortMenu(),
     ];
     const rows = specs.map(measure).sort((a, b) => b.medianMs - a.medianMs);
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SPELL_BAR } from "../../config";
 import { spellIconTextureKey } from "../../content/assets";
 import { isSpellPoolSelectable } from "../../content/spellPoolReadiness";
-import { getSpellCatalog } from "../../content/spells";
+import { getSpellCatalog, setSpellCatalog } from "../../content/spells";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import { interactiveObjectScreenRect } from "../touch/touchButton";
@@ -23,6 +23,7 @@ type Views = {
   slotViews: {
     frame: FakeGameObject;
     icon: FakeGameObject;
+    nameStrip: FakeGameObject;
     nameLabel: FakeGameObject;
     indexLabel: FakeGameObject;
     autoBorder: FakeGameObject;
@@ -89,15 +90,39 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
     btn.container.emit("pointerdown", p, 0, 0, fakeEventData());
     scene.input.emit("pointerup", { ...p, isDown: false });
   };
-  const done = () => {
-    const container = scene.created.find(
-      (o) =>
-        o.kind === "container" &&
-        (o.list as FakeGameObject[] | undefined)?.some(
-          (c) => c.kind === "text" && c.args[2] === "Done",
-        ),
-    )!;
+  /** Most recent touch button labelled `label` (the card rebuilds its own). */
+  const tapLabelButton = (label: string) => {
+    const container = [...scene.created]
+      .reverse()
+      .find(
+        (o) =>
+          o.kind === "container" &&
+          (o.list as FakeGameObject[] | undefined)?.some(
+            (c) => c.kind === "text" && c.args[2] === label,
+          ),
+      )!;
     tapButton({ container });
+  };
+  /** The card's Clear button is a labelled rectangle, not a touch button. */
+  const tapCardClear = () => {
+    const rect = [...scene.created]
+      .reverse()
+      .find(
+        (o) =>
+          o.kind === "rectangle" &&
+          o.last("setName")?.[0] === "spell-card-clear",
+      )!;
+    const r = interactiveObjectScreenRect(asGo(rect))!;
+    rect.emit(
+      "pointerdown",
+      ptr(r.x + r.width / 2, r.y + r.height / 2),
+      0,
+      0,
+      fakeEventData(),
+    );
+  };
+  const done = () => {
+    tapLabelButton("Done");
     return onDone.mock.calls[0]![0];
   };
   return {
@@ -111,6 +136,8 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
     chip,
     done,
     tapButton,
+    tapLabelButton,
+    tapCardClear,
   };
 }
 
@@ -124,6 +151,9 @@ describe("SpellBarSortPanel", () => {
     const { panel, views } = open([A]);
     expect(panel.e2eBarSlots()).toEqual([A, ...empty().slice(1)]);
     expect(views.slotViews[0]!.nameLabel.visible).toBe(true);
+    // The name sits on its own paper tag, which empty slots do not show.
+    expect(views.slotViews[0]!.nameStrip.visible).toBe(true);
+    expect(views.slotViews[1]!.nameStrip.visible).toBe(false);
     expect(views.slotViews[0]!.indexLabel.visible).toBe(false);
     expect(views.slotViews[0]!.icon.visible).toBe(true);
     expect(views.slotViews[1]!.indexLabel.visible).toBe(true);
@@ -166,11 +196,13 @@ describe("SpellBarSortPanel", () => {
     expect(panel.e2eBarSlots()).toEqual([A, ...empty().slice(1)]);
   });
 
-  it("tapping a filled slot clears it; long-pressing toggles auto-cast", () => {
-    const { panel, views, slotGesture, done } = open([A, B], []);
+  it("tapping a filled slot selects it; the card's Clear empties it", () => {
+    const { panel, views, slotGesture, done, tapCardClear } = open([A, B], []);
     slotGesture(1, SPELL_BAR.longPressMs + 50);
     expect(views.slotViews[1]!.autoBorder.visible).toBe(true);
     slotGesture(0);
+    expect(panel.e2eBarSlots()[0]).toBe(A);
+    tapCardClear();
     expect(panel.e2eBarSlots()[0]).toBe("");
     const result = done();
     expect(result.autoCastSpellIds).toEqual([B]);
@@ -216,6 +248,8 @@ describe("SpellBarSortPanel", () => {
       expect(targets[`spell-sort-slot-${i}`]).toBeDefined();
     }
     expect(targets["spell-sort-clear-all"]).toBeDefined();
+    // The audit's close target: the sheet must be dismissible by tap.
+    expect(targets["spell-sort-done"]).toBeDefined();
     if (notSelectable) {
       expect(targets[`spell-sort-pool-${notSelectable.id}`]).toBeUndefined();
       expect(
@@ -278,6 +312,58 @@ describe("SpellBarSortPanel school filter", () => {
     expect(onBar.icon!.alpha).toBeLessThan(1);
     const offBar = views.poolChips.find((c) => c.spellId === B)!;
     expect(offBar.icon!.alpha).toBe(1);
+  });
+});
+
+describe("SpellBarSortPanel pool paging", () => {
+  /** A pool long enough to page, cloned from one selectable shipped spell. */
+  function longCatalog() {
+    const template = getSpellCatalog().find(isSpellPoolSelectable)!;
+    return Array.from({ length: 40 }, (_, i) => ({
+      ...template,
+      id: `page_spell_${i}`,
+      name: `Page Spell ${i}`,
+    }));
+  }
+
+  it("goes back to the first page when the filter changes", () => {
+    const previous = getSpellCatalog();
+    setSpellCatalog(longCatalog());
+    try {
+      const { panel, views } = open();
+      const pageOf = () =>
+        views.poolChips
+          .map((c) => c.spellId)
+          .sort()
+          .join(",");
+      const firstPage = pageOf();
+      // Three rows of eight fit under the card's reserved band.
+      expect(firstPage.split(",")).toHaveLength(24);
+      const changePage = (delta: number) =>
+        (
+          panel as unknown as { changePoolPage(d: number): void }
+        ).changePoolPage(delta);
+
+      changePage(1);
+      const secondPage = pageOf();
+      expect(secondPage).not.toBe(firstPage);
+      expect(secondPage.split(",")).toHaveLength(16);
+
+      // A page past the end clamps instead of emptying the pool.
+      changePage(9);
+      expect(pageOf()).toBe(secondPage);
+      changePage(-9);
+      expect(pageOf()).toBe(firstPage);
+
+      // Filtering rebuilds from page one, not from wherever the user was.
+      changePage(1);
+      (
+        panel as unknown as { applyPoolFilter(f: string): void }
+      ).applyPoolFilter("fire");
+      expect(pageOf()).toBe(firstPage);
+    } finally {
+      setSpellCatalog(previous);
+    }
   });
 });
 

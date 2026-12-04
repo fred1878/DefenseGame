@@ -645,6 +645,8 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 .spell-meta { display: flex; justify-content: space-between; font: 10px/1 var(--mono); color: #887d6f; }
 .spell-tags { display: flex; gap: 5px; flex-wrap: wrap; }
 .spell-footer { border-top: 1px solid var(--line-soft); padding-top: 8px; }
+/* The selected spell's editor spans the row under that spell's card. */
+.spell-editor { grid-column: 1 / -1; }
 .spell-tags.tight { margin-top: 3px; }
 
 /* ---------------------------------------------------------------- maps / town */
@@ -671,6 +673,11 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 .slot-row:hover { background: #1d1813; }
 .slot-row.on { background: #231c14; box-shadow: inset 2px 0 0 var(--gold); }
 .slot-row .nm { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot-pick {
+  display: block; min-width: 0; padding: 0; border: 0; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.slot-pick:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
 /* ---------------------------------------------------------------- damage / flash */
 .dmg-preview { background: radial-gradient(ellipse at 50% 30%, #221b15, #0d0a08 75%); border: 1px solid var(--line); border-radius: 10px; padding: 22px 16px; display: flex; gap: 28px; justify-content: center; align-items: center; flex-wrap: wrap; position: relative; overflow: hidden; }

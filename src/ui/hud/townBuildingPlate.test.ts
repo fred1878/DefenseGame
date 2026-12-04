@@ -71,6 +71,26 @@ describe("town name plate", () => {
     expect(c.last("setY")).toEqual([50]);
   });
 
+  it("lifts its box above a bottom limit so the bar cannot cover it", () => {
+    const scene = fakeScene({ textures: parts });
+    const plate = createTownPlate(
+      asScene(scene),
+      200,
+      1004,
+      { name: "Gravewright's Yard", action: "Build", cost: "15g" },
+      20,
+    );
+    const c = plate.container as unknown as FakeGameObject;
+    // The box is 44 px tall (20 px above the anchor, 24 below).
+    plate.moveTo(200, 1004, 1048);
+    expect(c.last("setY")).toEqual([1004]);
+    plate.moveTo(200, 1004, 1000);
+    expect(c.last("setY")).toEqual([956]);
+    // A locked plate is 6 px shorter, so the same limit lifts it less.
+    plate.update({ name: "Empty plot", action: "Night 3", locked: true });
+    expect(c.last("setY")).toEqual([962]);
+  });
+
   it("puts the coin between the action and its gold cost", () => {
     const scene = fakeScene({ textures: [...parts, "ui_icons_24"] });
     createTownPlate(

@@ -1,9 +1,10 @@
 name: Menu performance
 
-# How long do the Town menus (Endless, Wave Planner, Trader, Blacksmith) take
-# to open? Builds the PR head and its base as E2E builds, opens every menu in
-# both (interleaved, fresh browser context per run, CPU throttled) and fails
-# when the head is slower past the thresholds in scripts/perf/menu-audit.mjs.
+# How long do the Town menus (Endless, Wave Planner, Trader, Blacksmith, spell
+# bar) take to open? Builds the PR head and its base as E2E builds, opens every
+# menu in both (interleaved, fresh browser context per run, CPU throttled) and
+# fails when the head is slower past the thresholds in
+# scripts/perf/menu-audit.mjs.
 #
 # The gate leans on the deterministic counters (Text objects created, GPU
 # texture uploads per open), which do not depend on runner speed; the timing

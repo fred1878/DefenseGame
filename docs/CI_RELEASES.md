@@ -34,6 +34,7 @@ Tagged releases (`v*.*.*`) also deploy the same way and add an optional zip on t
 | `pages.yml` | Push to `main` | Publish playable site |
 | `release.yml` | Push tag `v*.*.*` | Pages deploy + GitHub Release notes + optional zip |
 | `sim.yml` | **workflow_dispatch** | Run the economy sim on a runner (runs, seed, strategy, jobs, optional band-tolerance reseeds) and upload `sim-output/` as the `economy-sim` artifact. With **write_baseline** ticked it also rewrites and commits `docs/sim-baselines/economy.json` |
+| `update-behind-prs.yml` | **schedule** (every 15 min) and **workflow_dispatch** | Merge `main` into every open, non-draft PR that has auto-merge enabled, is behind, and has green checks (`PUT /repos/{owner}/{repo}/pulls/{n}/update-branch`), so auto-merge is not blocked by an out-of-date branch. Needs the **`AUTO_UPDATE_TOKEN`** secret (see below) |
 
 **Town atlas drift:** the `verify` job also installs `scripts/requirements.txt` and runs
 `python scripts/build-town-iso-assets.py --check`, which fails when the committed lit atlas differs
@@ -54,7 +55,7 @@ The `verify` job also writes the coverage table — the four gated metrics, thei
 3. Let **`verify`** run on the PR head; **`e2e`** also runs when gameplay paths change (see `docs/TESTING.md`). A red check means fix on the branch and push again — the ruleset will not merge it.
 4. Merge the PR. The post-merge `ci.yml` run and **Pages** then update the public link within a few minutes.
 
-Because the branch must be up to date, GitHub re-runs the checks when `main` moves. That is what catches a PR that merges cleanly but breaks the merged tree (two green branches with a semantic conflict) before it lands.
+Because the branch must be up to date, GitHub re-runs the checks when `main` moves — and it does not move the branch for you: a PR that falls behind waits until its branch is updated. **`update-behind-prs.yml`** does that every 15 minutes for PRs that have auto-merge enabled, are behind and have green checks (`PUT /repos/{owner}/{repo}/pulls/{n}/update-branch`), so auto-merge does not stall on it. That job authenticates as the **`AUTO_UPDATE_TOKEN`** secret — a fine-grained PAT on this repository with *Contents: read and write* and *Pull requests: read and write* — because a branch update pushed with `GITHUB_TOKEN` does not run the PR's CI (the `synchronize` runs it starts wait for manual approval), which would leave the new head without the required checks. Until the secret exists the workflow only reports what is waiting; **Update branch** in the PR still works by hand. GitHub's **merge queue**, which would sync and retest entries in order, is only offered to organization-owned repositories: this one belongs to a personal account, so the `merge_queue` rule is rejected by the API. `ci.yml` already listens for `merge_group`, so enabling a queue after a move to an organization needs no workflow change. Re-running the checks on the merged tree is what catches a PR that merges cleanly but breaks it (two green branches with a semantic conflict) before it lands.
 
 ---
 

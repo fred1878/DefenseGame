@@ -20,6 +20,7 @@ import {
   townGrowthBarY,
   townLevelRowY,
   townMenuRowBaseline,
+  townPlateBottomLimit,
   townTalentsButtonPosition,
 } from "./townHudLayout";
 
@@ -83,6 +84,22 @@ describe("hud layout positions", () => {
     expect(seatedBaseline).toBe(baseline - shift);
     const gear = townGearButtonPosition(scene, inset);
     expect(gear.y + TOWN_MENU_BUTTON.height / 2).toBe(seatedBaseline);
+  });
+
+  it("keeps name plates above the bar as the inset lifts it", () => {
+    // At rest the lowest plot (Gravewright's Yard, plate anchor y 1004, box 44
+    // px tall) ends 4 px above the bar, so the limit leaves it where it is.
+    expect(townPlateBottomLimit(GAME.height, safe)).toBe(1048);
+    expect(townPlateBottomLimit(GAME.height, safe)).toBe(
+      townBottomBarTop(GAME.height, safe) - 4,
+    );
+    // A 34 px home indicator moves the bar 48 canvas px up, over that plate:
+    // the limit has to move with it or the Yard draws and taps under the bar.
+    const inset = { ...safe, bottom: 34 };
+    expect(townPlateBottomLimit(GAME.height, inset)).toBe(1000);
+    expect(townPlateBottomLimit(GAME.height, inset)).toBe(
+      townBottomBarTop(GAME.height, inset) - 4,
+    );
   });
 
   it("keeps the town level line and growth bar inside the bottom bar", () => {

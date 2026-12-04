@@ -461,6 +461,8 @@ describe("shop upgrades", () => {
       const plate = townBuildingPlateInfo(yardStore, save, yardDef);
       expect(plate.action).toBe("Build");
       expect(plate.cost).toBe("30g");
+      // The unlock night ends the locked look: the plot is a normal Build plate.
+      expect(plate.locked).toBeUndefined();
       const { save: next, result } = handleTownBuildingTap(
         yardStore,
         save,
