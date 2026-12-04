@@ -924,6 +924,8 @@
         <div>${stationBlocks}</div>
         ${inspector}
       </div>
+      <div class="mobile-only spaced">${card("Selected node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · station ${node.station}</div>${nodeDesc(node)}
+        ${at(["trees", treeIndex, "nodes", nodeIndex], () => field({ key: "maxRank", value: node.maxRank, label: "Max rank" }))}${nodeMods(node)}`, "tap any node")}</div>
       <div class="spaced">${card("Pacts", `<div class="grid-2">${t.pacts.map((p, i) => at(["pacts", i], () => `<div class="subblock">
           <div class="subhead">${esc(p.name || p.id)}</div>
           ${field({ key: "name", value: p.name || "", type: "text", label: "Name" })}
@@ -935,9 +937,7 @@
             ${objectList(rank.modifiers, [...PATH, "ranks", r, "modifiers"], "Modifier")}
             ${objectList(rank.procs, [...PATH, "ranks", r, "procs"], "Proc")}
           </div>`).join("")}
-        </div>`)).join("")}</div>`, `${t.pacts.length} pairs`)}</div>
-      <div class="mobile-only">${card("Selected node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · station ${node.station}</div>${nodeDesc(node)}
-        ${at(["trees", treeIndex, "nodes", nodeIndex], () => field({ key: "maxRank", value: node.maxRank, label: "Max rank" }))}${nodeMods(node)}`, "tap any node")}</div>`;
+        </div>`)).join("")}</div>`, `${t.pacts.length} pairs`)}</div>`;
   }
 
   /* ---------------------------------------------------------------- page: player */
