@@ -15,6 +15,7 @@ import {
 import type { DefenseRunState } from "./DefenseRunState";
 
 function ctx(): DefenseRunModeContext {
+  const telemetry = { dealt: {}, taken: {}, kills: {} };
   const run = {
     save: { night: 4 },
     wallHp: 30,
@@ -22,6 +23,7 @@ function ctx(): DefenseRunModeContext {
     rewardGold: 70,
     jackpotGold: 3,
     endlessSelections: [{ enemyId: "grunt" }],
+    telemetry: { snapshot: () => telemetry },
   } as unknown as DefenseRunState;
   const store = {
     enemies: { grunt: { displayName: "Grunt" } },
@@ -63,6 +65,7 @@ describe("defenseRunModeStrategy", () => {
         jackpotGold: 3,
         save: c.run.save,
         progress: { slain: 2, spawned: 3 },
+        telemetry: { dealt: {}, taken: {}, kills: {} },
       },
     );
     defenseRunModeStrategy("endless").endNight(c, true, "wall");

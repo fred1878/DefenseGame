@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { NightTelemetry } from "../../combat/nightTelemetry";
 import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
@@ -125,6 +126,8 @@ export class DefenseRunState
   nightEnded = false;
   /** Beat before the end screen, so the deciding moment is visible. */
   readonly nightEndHold = new DefenseNightEndHold();
+  /** Damage dealt / taken and kills this run (the report's Damage tab). */
+  readonly telemetry = new NightTelemetry();
   /**
    * False once the night has ended or a loss is holding its beat. A held win
    * still lets the player act while the last kills play out.

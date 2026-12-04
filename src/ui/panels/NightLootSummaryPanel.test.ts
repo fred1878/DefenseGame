@@ -246,6 +246,47 @@ describe("NightLootSummaryPanel report link", () => {
     panel.openReport();
     expect(textsOf(scene)).not.toContain("Back to summary");
   });
+
+  it("switches from Overview to the Damage board and back", () => {
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      {
+        report: {
+          ...report,
+          telemetry: {
+            dealt: { weapon: 120, spells: 80 },
+            taken: { melee: 30 },
+            kills: { weapon: 2, spells: 1 },
+          },
+        },
+      },
+    );
+    panel.openReport();
+    expect(textsOf(scene)).toContain("OVERVIEW");
+    expect(textsOf(scene)).toContain("DAMAGE");
+    expect(textsOf(scene)).not.toContain("DAMAGE DEALT");
+
+    const tab = (id: string) =>
+      scene
+        .made("rectangle")
+        .find(
+          (z) => (z as FakeGameObject).last("setData")?.[1] === id,
+        ) as unknown as { emit(e: string): void } | undefined;
+    tab("defense-report-tab-damage")?.emit("pointerup");
+    const damage = textsOf(scene);
+    expect(damage).toContain("DAMAGE DEALT");
+    expect(damage).toContain("DAMAGE TAKEN");
+    expect(damage).toContain("WHO GOT THE KILL");
+    expect(damage).toContain("Weapon");
+    expect(damage).toContain("120");
+    expect(damage).toContain("60%");
+
+    tab("defense-report-tab-overview")?.emit("pointerup");
+    expect(textsOf(scene)).toContain("ENEMIES SLAIN");
+  });
 });
 
 describe("NightLootSummaryPanel drops and tips", () => {

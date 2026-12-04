@@ -54,6 +54,7 @@ function campaignEndNight(
     jackpotGold: run.jackpotGold,
     save: run.save,
     progress: ctx.progress,
+    telemetry: run.telemetry.snapshot(),
     ...(run.structures?.persists
       ? { structureEnds: run.structures.endStates() }
       : {}),

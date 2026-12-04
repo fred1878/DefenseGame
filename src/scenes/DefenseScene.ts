@@ -482,6 +482,7 @@ export class DefenseScene extends Phaser.Scene {
       night: this.run.save.night,
       playerHpMax: this.run.save.player.hpMax,
       endless,
+      onPlayerHit: (amount, hit) => this.run.telemetry.recordTaken(hit, amount),
     });
     this.run.player = world.player;
     this.run.wallBand = world.wallBand;

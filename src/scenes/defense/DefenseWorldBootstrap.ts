@@ -10,6 +10,7 @@ import {
   defenseHalfWidth,
   defenseObstacleSpriteDisplayPosition,
 } from "../../config";
+import type { DamageHit } from "../../combat/rules/DamageSystem";
 import { flashSpriteTint } from "../../combat/fx/HitFlash";
 import { playBlockedHitSfx } from "../../audio/blockedHitSfx";
 import { Player } from "../../entities/Player";
@@ -61,6 +62,8 @@ export type DefenseWorldBootstrapInput = {
   night: number;
   playerHpMax: number;
   endless: boolean;
+  /** Damage the hero took, for the night report's telemetry. */
+  onPlayerHit?: (amount: number, hit: DamageHit) => void;
 };
 
 /** Nav, ground, obstacles, player, play-area camera viewport. */
@@ -85,6 +88,7 @@ export function bootstrapDefenseWorld(
   player.damageable.alive = true;
   const damageNumbers = new DamageNumberFx(scene);
   player.damageable.onDamaged = (amount, hit) => {
+    input.onPlayerHit?.(amount, hit);
     if (isE2EEnabled()) recordPlayerHit(amount);
     flashSpriteTint(scene, player.sprite, hit.type);
     damageNumbers.floatFromSource(player.damageable.id, player.sprite, amount, {

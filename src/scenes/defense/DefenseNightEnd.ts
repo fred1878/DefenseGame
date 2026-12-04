@@ -24,6 +24,7 @@ import { getGearCatalog } from "../../gear/gearCatalog";
 import { rollNightDrops } from "../../gear/loot";
 import { createRng, randomSeed } from "../../core/rng";
 import { NightLootSummaryPanel } from "../../ui/panels/NightLootSummaryPanel";
+import type { NightTelemetrySnapshot } from "../../combat/nightTelemetry";
 import type { CampaignNightLossReason } from "../../systems/nightEndMessaging";
 import type { DefenseNightEndHold } from "./DefenseNightEndHold";
 import {
@@ -203,6 +204,8 @@ export type DefenseCampaignNightEndInput = {
   save: SaveGame;
   /** Enemies spawned and slain this run, for the night report. */
   progress: { slain: number; spawned: number };
+  /** Damage dealt / taken and kills this run, for the report's Damage tab. */
+  telemetry?: NightTelemetrySnapshot;
   /** Final state of the base-layout structures; omitted for runs that must not persist them. */
   structureEnds?: StructureEndState[];
 };
@@ -288,6 +291,7 @@ export function runDefenseCampaignNightEnd(
         spawned: input.progress.spawned,
         playerHp: ctx.player.damageable.hp,
         playerHpMax: ctx.player.damageable.maxHp,
+        ...(input.telemetry ? { telemetry: input.telemetry } : {}),
       },
     },
   );

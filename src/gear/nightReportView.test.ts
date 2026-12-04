@@ -158,3 +158,95 @@ describe("buildNightReport", () => {
     });
   });
 });
+
+describe("buildNightReport damage", () => {
+  const telemetry = {
+    dealt: { weapon: 9840, spells: 7610, structures: 5120, allies: 1610 },
+    taken: { melee: 620, ranged: 410, lingering: 310 },
+    kills: { weapon: 32, spells: 21, structures: 12, allies: 3 },
+  };
+
+  it("turns the night's telemetry into the Damage tab", () => {
+    const report = buildNightReport(summary(), { ...counters, telemetry });
+    const damage = report.damage;
+    expect(damage).toMatchObject({
+      title: "Damage",
+      sub: "Night 18 · 24,180 dealt · 1,340 taken",
+      empty: false,
+    });
+    expect(damage?.dealt.total).toBe(24180);
+    expect(damage?.dealt.text).toBe("24,180");
+    expect(damage?.dealt.rows.map((r) => r.label)).toEqual([
+      "Weapon",
+      "Spells",
+      "Structures",
+      "Allies",
+    ]);
+    expect(damage?.dealt.rows[0]).toMatchObject({
+      source: "weapon",
+      amount: 9840,
+      text: "9,840",
+      pctText: "41%",
+    });
+    expect(damage?.dealt.rows.map((r) => r.pctText)).toEqual([
+      "41%",
+      "31%",
+      "21%",
+      "7%",
+    ]);
+    expect(damage?.taken.total).toBe(1340);
+    expect(damage?.taken.rows.map((r) => r.label)).toEqual([
+      "Melee",
+      "Ranged",
+      "Lingering",
+    ]);
+    expect(damage?.taken.rows.map((r) => r.pctText)).toEqual([
+      "46%",
+      "31%",
+      "23%",
+    ]);
+    expect(damage?.kills.total).toBe(68);
+    expect(damage?.kills.text).toBe("68 slain");
+    expect(damage?.kills.rows.map((r) => r.pctText)).toEqual([
+      "47%",
+      "31%",
+      "18%",
+      "4%",
+    ]);
+  });
+
+  it("keeps zero sources off the rows and shares the rest", () => {
+    const report = buildNightReport(summary(), {
+      ...counters,
+      telemetry: {
+        dealt: { weapon: 0, spells: 12, other: 4 },
+        taken: { ranged: 30 },
+        kills: { spells: 1 },
+      },
+    });
+    const damage = report.damage;
+    expect(damage?.empty).toBe(false);
+    expect(damage?.dealt.rows.map((r) => r.label)).toEqual(["Spells", "Other"]);
+    expect(damage?.dealt.rows.map((r) => r.pctText)).toEqual(["75%", "25%"]);
+    expect(damage?.taken.rows.map((r) => r.label)).toEqual(["Ranged"]);
+    expect(damage?.taken.rows[0]?.pctText).toBe("100%");
+    expect(damage?.kills.text).toBe("1 slain");
+  });
+
+  it("marks an all-zero tally as empty", () => {
+    const report = buildNightReport(summary(), {
+      ...counters,
+      telemetry: { dealt: {}, taken: {}, kills: {} },
+    });
+    expect(report.damage).toMatchObject({
+      empty: true,
+      sub: "Night 18 · 0 dealt · 0 taken",
+    });
+    expect(report.damage?.dealt.rows).toEqual([]);
+    expect(report.damage?.kills.text).toBe("0 slain");
+  });
+
+  it("has no Damage tab without telemetry", () => {
+    expect(buildNightReport(summary(), counters).damage).toBeNull();
+  });
+});

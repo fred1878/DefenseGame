@@ -17,6 +17,7 @@ export function resetDefenseRun(
   },
 ): void {
   run.nightEnded = false;
+  run.telemetry.reset();
   run.nightEndHold.reset();
   run.spawnPlanComplete = false;
   run.returnToTownBtn = null;

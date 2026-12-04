@@ -2,6 +2,11 @@
  * What the night report screen shows, built from the night-end summary and the
  * run counters the scene already keeps. Pure: the panel only draws this.
  */
+import type {
+  NightDamageSource,
+  NightDamageTakenSource,
+  NightTelemetrySnapshot,
+} from "../combat/nightTelemetry";
 import type { NightLootSummary } from "./nightLootSummary";
 
 /** Accent used for a report number or line. */
@@ -36,6 +41,42 @@ export type NightReportCounters = {
   spawned: number;
   playerHp: number;
   playerHpMax: number;
+  /** Damage dealt / taken and kills; without it the report has no Damage tab. */
+  telemetry?: NightTelemetrySnapshot;
+};
+
+/** One Damage-tab row: a source's share of the total. */
+export type NightReportDamageRow = {
+  label: string;
+  amount: number;
+  text: string;
+  pct: number;
+  pctText: string;
+};
+
+export type NightReportDealtRow = NightReportDamageRow & {
+  source: NightDamageSource;
+};
+
+export type NightReportTakenRow = NightReportDamageRow & {
+  source: NightDamageTakenSource;
+};
+
+/** One bar's worth of rows plus its total. */
+export type NightReportShare<Row> = {
+  total: number;
+  text: string;
+  rows: readonly Row[];
+};
+
+/** The Damage tab: damage dealt, damage taken and kills, each by source. */
+export type NightReportDamage = {
+  title: string;
+  sub: string;
+  empty: boolean;
+  dealt: NightReportShare<NightReportDealtRow>;
+  taken: NightReportShare<NightReportTakenRow>;
+  kills: NightReportShare<NightReportDealtRow>;
 };
 
 export type NightReport = {
@@ -59,6 +100,7 @@ export type NightReport = {
   spoilsNote: string | null;
   emptyLootText: string;
   progressNote: string;
+  damage: NightReportDamage | null;
 };
 
 /** "1,240": grouped whole numbers, never negative. */
@@ -70,6 +112,80 @@ function reportCount(n: number): string {
 /** A signed line value: "+180" / "−26" / "0" (a true minus sign). */
 function signed(n: number, sign: "+" | "−"): string {
   return n > 0 ? `${sign}${reportCount(n)}` : reportCount(n);
+}
+
+const DEALT_ORDER: readonly NightDamageSource[] = [
+  "weapon",
+  "spells",
+  "structures",
+  "allies",
+  "other",
+];
+const TAKEN_ORDER: readonly NightDamageTakenSource[] = [
+  "melee",
+  "ranged",
+  "lingering",
+];
+const DEALT_LABEL: Record<NightDamageSource, string> = {
+  weapon: "Weapon",
+  spells: "Spells",
+  structures: "Structures",
+  allies: "Allies",
+  other: "Other",
+};
+const TAKEN_LABEL: Record<NightDamageTakenSource, string> = {
+  melee: "Melee",
+  ranged: "Ranged",
+  lingering: "Lingering",
+};
+
+/** Row list for one share bar: non-zero rows in display order, with percents. */
+function shareRows<S extends string>(
+  order: readonly S[],
+  labels: Record<S, string>,
+  amounts: Partial<Record<S, number>>,
+): {
+  total: number;
+  text: string;
+  rows: Array<NightReportDamageRow & { source: S }>;
+} {
+  const counted = order.map((source) => ({
+    source,
+    amount: Math.max(0, Math.floor(amounts[source] ?? 0)),
+  }));
+  const total = counted.reduce((sum, row) => sum + row.amount, 0);
+  const rows = counted
+    .filter((row) => row.amount > 0)
+    .map((row) => {
+      const pct = total > 0 ? row.amount / total : 0;
+      return {
+        source: row.source,
+        label: labels[row.source],
+        amount: row.amount,
+        text: reportCount(row.amount),
+        pct,
+        pctText: `${Math.round(pct * 100)}%`,
+      };
+    });
+  return { total, text: reportCount(total), rows };
+}
+
+/** The Damage tab for a night's telemetry. */
+function buildNightDamage(
+  night: number,
+  telemetry: NightTelemetrySnapshot,
+): NightReportDamage {
+  const dealt = shareRows(DEALT_ORDER, DEALT_LABEL, telemetry.dealt);
+  const taken = shareRows(TAKEN_ORDER, TAKEN_LABEL, telemetry.taken);
+  const kills = shareRows(DEALT_ORDER, DEALT_LABEL, telemetry.kills);
+  return {
+    title: "Damage",
+    sub: `Night ${night} · ${dealt.text} dealt · ${taken.text} taken`,
+    empty: dealt.total + taken.total + kills.total === 0,
+    dealt,
+    taken,
+    kills: { ...kills, text: `${kills.text} slain` },
+  };
 }
 
 /** The report screen for a finished campaign night. */
@@ -204,5 +320,8 @@ export function buildNightReport(
     spoilsNote: summary.soldNote ?? "Every kept drop waits in town.",
     emptyLootText: summary.emptyLootText ?? "No loot this night.",
     progressNote: summary.progressNote,
+    damage: counters.telemetry
+      ? buildNightDamage(summary.night, counters.telemetry)
+      : null,
   };
 }

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { NightLootSummary } from "../../gear/nightLootSummary";
 import { buildNightReport } from "../../gear/nightReportView";
-import { layoutNightReport } from "./nightReportLayout";
+import {
+  layoutNightReport,
+  layoutNightReportDamage,
+} from "./nightReportLayout";
 
 function summary(patch: Partial<NightLootSummary> = {}): NightLootSummary {
   return {
@@ -39,6 +42,12 @@ const counters = {
   spawned: 68,
   playerHp: 142,
   playerHpMax: 220,
+};
+
+const telemetry = {
+  dealt: { weapon: 9840, spells: 7610, structures: 5120, allies: 1610 },
+  taken: { melee: 620, ranged: 410, lingering: 310 },
+  kills: { weapon: 32, spells: 21, structures: 12, allies: 3 },
 };
 
 describe("layoutNightReport", () => {
@@ -101,5 +110,67 @@ describe("layoutNightReport", () => {
     const L = layoutNightReport(buildNightReport(summary(), counters));
     expect(L.kpis.w * 3 + L.kpis.gap * 2).toBeCloseTo(L.innerW, 5);
     expect(L.kpis.h).toBe(72 * 2 + L.kpis.gap);
+  });
+
+  it("makes room for the tabs when the Damage board exists", () => {
+    const plain = layoutNightReport(buildNightReport(summary(), counters));
+    const tabbed = layoutNightReport(
+      buildNightReport(summary(), { ...counters, telemetry }),
+    );
+    expect(plain.tabs).toBeNull();
+    expect(tabbed.tabs?.h).toBe(38);
+    expect((tabbed.tabs?.w ?? 0) * 2 + (tabbed.tabs?.gap ?? 0)).toBeCloseTo(
+      tabbed.innerW,
+      5,
+    );
+    expect(tabbed.kpis.y).toBeGreaterThan(plain.kpis.y);
+    expect(tabbed.tabs?.y).toBeLessThan(tabbed.kpis.y);
+    expect(tabbed.cardTop + tabbed.cardH).toBeLessThanOrEqual(1200);
+  });
+
+  it("still fits a five-spoil won night with the tab row", () => {
+    const L = layoutNightReport(
+      buildNightReport(
+        summary({
+          items: Array.from({ length: 5 }, (_, i) => ({
+            name: `Drop ${i}`,
+            rarityLabel: "Rare",
+            color: "#facc15",
+            sold: false,
+          })),
+        }),
+        { ...counters, telemetry },
+      ),
+    );
+    expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
+    expect(L.spoils.y + L.spoils.h).toBeLessThan(L.button.y);
+  });
+
+  it("stacks the Damage board's panels inside its card", () => {
+    const L = layoutNightReportDamage(
+      buildNightReport(summary(), { ...counters, telemetry }),
+    );
+    expect(L.tabs?.h).toBe(38);
+    expect(L.dealt.y).toBeLessThan(L.taken.y);
+    expect(L.taken.y).toBeLessThan(L.kills.y);
+    expect(L.dealt.barY).toBeGreaterThan(L.dealt.y);
+    expect(L.dealt.rowsY).toBeGreaterThan(L.dealt.barY);
+    expect(L.dealt.barY).toBeLessThan(L.dealt.rowsY);
+    expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
+    expect(L.button.y + L.button.h).toBeLessThan(L.hintY);
+    expect(L.cardTop).toBeGreaterThanOrEqual(28);
+    expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
+    expect(L.centerX).toBe(270);
+  });
+
+  it("keeps an empty Damage board's panels on the screen too", () => {
+    const L = layoutNightReportDamage(
+      buildNightReport(summary(), {
+        ...counters,
+        telemetry: { dealt: {}, taken: {}, kills: {} },
+      }),
+    );
+    expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
+    expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
   });
 });
