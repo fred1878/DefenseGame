@@ -37,8 +37,14 @@ export const TOWN_SPELL_SORT_PANEL = {
   /** Selected-slot card below the bar plate. */
   cardTopGapY: 12,
   /**
-   * Card bottom to the top edge of the school chips; the card height changes
-   * with the slot. Chips are drawn centred, so the panel adds half their height.
+   * Floor for the selected slot's card band. The band itself is the height the
+   * pool's rows leave free, so no card can be tall enough to move the chips or
+   * the pool out from under the finger tapping them.
+   */
+  cardBandMinHeightPx: 120,
+  /**
+   * Reserved card band to the top edge of the school chips. Chips are drawn
+   * centred, so the panel adds half their height.
    */
   cardToChipsGapY: 12,
   /** Chips to the "Known spells" line, and that line to the pool grid. */
