@@ -600,7 +600,7 @@
 
     return pageHead("Items", counts.bases + counts.affixes + counts.uniques,
       `${tabs.length} collections in <code>items.json</code> — one dense grid, one inspector.`,
-      `<button class="btn" data-act="add">Import JSON</button><button class="btn" data-act="add">+ Add base</button>`)
+      `<button class="btn" data-act="import-json">Import JSON</button><button class="btn" data-act="add">+ Add base</button>`)
       + `<div class="tabs">${tabs
         .map(([id, label, n]) => `<button class="tab ${state.itemTab === id ? "on" : ""}" data-act="item-tab" data-tab="${id}">${label}<span class="n">${n}</span></button>`)
         .join("")}</div>`
@@ -1573,6 +1573,66 @@
     toast("Spell added — edit its damage, cast and cooldown");
   }
 
+  function addBase() {
+    const bases = D.items.bases;
+    const template = Object.values(bases)[0];
+    if (!template) return toast("No item base to model the new one on");
+    const id = uniqueId(bases, "new_base");
+    bases[id] = { ...clone(template), name: "New base" };
+    // The new row must be visible even if the table was filtered to another slot.
+    state.itemTab = "bases";
+    state.itemType = "all";
+    state.item = id;
+    buildPages();
+    structural(`bases.add`);
+    refresh();
+    renderNav();
+    updateCrumb(pageOf(state.page));
+    toast("New base added — edit its slot, price and stats");
+  }
+
+  function addMap() {
+    const maps = D["defense-maps"].maps;
+    const template = maps?.[0];
+    if (!template) return toast("No map to model the new one on");
+    const id = uniqueId(Object.fromEntries(maps.map((m) => [m.id, m])), "map");
+    maps.push({ id, field: clone(template.field), obstacles: [] });
+    state.map = id;
+    buildPages();
+    structural("maps.add");
+    refresh();
+    renderNav();
+    updateCrumb(pageOf(state.page));
+    toast("Map added — its field is empty; set the tile grid and obstacles");
+  }
+
+  /** Node ids are read across the whole catalog, not just one tree. */
+  function uniqueNodeId(base) {
+    const taken = new Set(D.talents.trees.flatMap((t) => (t.nodes || []).map((n) => n.id)));
+    if (!taken.has(base)) return base;
+    let n = 2;
+    while (taken.has(`${base}_${n}`)) n += 1;
+    return `${base}_${n}`;
+  }
+
+  function addNode() {
+    const tree = D.talents.trees.find((t) => t.id === state.tree) || D.talents.trees[0];
+    const template = tree?.nodes?.[0];
+    if (!template) return toast("No talent node to model the new one on");
+    const id = uniqueNodeId("new_node");
+    // Drop the chain and pick-one links: a clone should stand on its own.
+    const node = { ...clone(template), id, name: "New node", description: "New talent node.", requires: [] };
+    delete node.group;
+    tree.nodes.push(node);
+    state.node = id;
+    buildPages();
+    structural("nodes.add");
+    refresh();
+    renderNav();
+    updateCrumb(pageOf(state.page));
+    toast(`Node added to ${tree.name} — tune its station, rank and per-rank effect`);
+  }
+
   function removeObstacle(index) {
     const maps = D["defense-maps"].maps || [];
     const map = maps.find((m) => m.id === state.map) || maps[0];
@@ -2348,8 +2408,12 @@
       if (state.page === "enemies") return addEnemy();
       if (state.page === "waves") return addGroup();
       if (state.page === "spells") return addSpell();
+      if (state.page === "items") return addBase();
+      if (state.page === "defense-maps") return addMap();
+      if (state.page === "talents") return addNode();
       return toast("Adding rows is not available on this page");
     }
+    if (act === "import-json") return toast("Importing a whole item file is not wired up yet");
     if (act === "enemy-dup") return duplicateEnemy(target.dataset.id);
     if (act === "enemy-del") return deleteEnemy(target.dataset.id);
     if (act === "group-dup") return duplicateGroup(Number(target.dataset.idx));

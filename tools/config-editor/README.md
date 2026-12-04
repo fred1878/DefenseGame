@@ -39,14 +39,21 @@ The add, duplicate and delete controls edit the live document, not a mockup:
 - **+ Add group** (Waves) appends a spawn group after the night's last one, selects it, and **Duplicate
   / Remove** on the group card work on that array. The Elite switch writes `hpMul` 1 ↔ 2.
 - **+ Spell** (Spells) clones the first spell definition with a new id and name.
+- **+ Add base** (Items) clones the first base as `new_base`, switches to the Bases tab, clears the
+  slot filter and selects the new row.
+- **+ Map** (Defense maps) adds `map` with the first map's tile grid and no obstacles, so a new map
+  starts blank; the default map is unchanged.
+- **+ Node** (Talents) clones the selected tree's first node as `new_node`, drops the clone's
+  `requires`/`group` links so it stands alone, and selects it in the inspector.
 - A map obstacle row's **Remove** deletes that obstacle.
 - **+ Key** on a free-form settings page (Gameplay, Enemy AI, Entity physics, Spell input) adds a
   scalar to that card after a name/type/value check, so a new tuning key can be authored here and
   saved with the rest of the document.
 
-Ids are generated to avoid collisions, every one of these changes marks the page dirty, and the
-whole document is what gets committed — so an added or removed row survives both a reload (see the
-draft below) and a save.
+Ids are generated to avoid collisions (node ids are checked across every tree), every one of these
+changes marks the page dirty, and the whole document is what gets committed — so an added or removed
+row survives both a reload (see the draft below) and a save. `Import JSON` on Items is still just a
+notice: it would be a bulk paste of a whole file, not another row add.
 
 ## Unsaved edits survive a reload
 
