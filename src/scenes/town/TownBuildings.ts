@@ -56,6 +56,11 @@ export type TownBakeArt = {
 export type SpawnTownBuildingControlsOpts = {
   viewFor: (buildingId: string, def: TownBuildingDef) => TownBuildingView;
   onTap: (buildingId: string, def: TownBuildingDef) => void;
+  /**
+   * Lowest y a name plate's box (and tap area) may reach, so the lowest plots
+   * stay clear of the Town bottom bar (which rises with the safe-area inset).
+   */
+  plateBottomLimit?: number;
 };
 
 /**
@@ -169,7 +174,7 @@ export function spawnTownBuildingControls(
         r.width = tapBox.width;
         r.height = tapBox.height;
       }
-      plate.moveTo(foot.x, foot.y + 4);
+      plate.moveTo(foot.x, foot.y + 4, opts.plateBottomLimit);
       plate.update(view.plate);
     };
     update(first);
