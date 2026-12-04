@@ -1,19 +1,62 @@
 {
   "inventoryCapacity": 40,
-  "sellBackPct": 30, "lostNightGoldPct": 15,
+  "sellBackPct": 30,
+  "lostNightGoldPct": 40,
   "tables": {
     "nightWon": {
       "minRolls": 1,
       "maxRolls": 2,
-      "rollWeights": [80, 20],
+      "rollWeights": [
+        80,
+        20
+      ],
       "minItemLevelOffset": -1,
       "maxItemLevelOffset": 0,
       "rarityByLevel": [
-        { "fromLevel": 1, "weights": { "common": 80, "magic": 20 } },
-        { "fromLevel": 3, "weights": { "common": 65, "magic": 28, "rare": 7 } },
-        { "fromLevel": 6, "weights": { "common": 50, "magic": 35, "rare": 12, "epic": 3 } },
-        { "fromLevel": 9, "weights": { "common": 42, "magic": 38, "rare": 15, "epic": 4, "legendary": 1 } },
-        { "fromLevel": 14, "weights": { "common": 36, "magic": 39, "rare": 18, "epic": 5.5, "legendary": 1.5 } }
+        {
+          "fromLevel": 1,
+          "weights": {
+            "common": 80,
+            "magic": 20
+          }
+        },
+        {
+          "fromLevel": 3,
+          "weights": {
+            "common": 65,
+            "magic": 28,
+            "rare": 7
+          }
+        },
+        {
+          "fromLevel": 6,
+          "weights": {
+            "common": 50,
+            "magic": 35,
+            "rare": 12,
+            "epic": 3
+          }
+        },
+        {
+          "fromLevel": 9,
+          "weights": {
+            "common": 42,
+            "magic": 38,
+            "rare": 15,
+            "epic": 4,
+            "legendary": 1
+          }
+        },
+        {
+          "fromLevel": 14,
+          "weights": {
+            "common": 36,
+            "magic": 39,
+            "rare": 18,
+            "epic": 5.5,
+            "legendary": 1.5
+          }
+        }
       ]
     },
     "nightLost": {
@@ -22,8 +65,21 @@
       "minItemLevelOffset": -1,
       "maxItemLevelOffset": 0,
       "rarityByLevel": [
-        { "fromLevel": 1, "weights": { "common": 80, "magic": 20 } },
-        { "fromLevel": 4, "weights": { "common": 60, "magic": 32, "rare": 8 } }
+        {
+          "fromLevel": 1,
+          "weights": {
+            "common": 80,
+            "magic": 20
+          }
+        },
+        {
+          "fromLevel": 4,
+          "weights": {
+            "common": 60,
+            "magic": 32,
+            "rare": 8
+          }
+        }
       ]
     }
   }
