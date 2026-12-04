@@ -7,7 +7,12 @@ import type { ModalPanel } from "../../input/modalBackdrop";
 import { hexToInt } from "../theme/dgTheme";
 import { shopSkin, skinInk, type ShopSkin } from "../theme/shopTheme";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
-import type { DgKit, Box, Tap } from "../gearPanel/dgPanelKit";
+import {
+  paintLevelPlate,
+  type Box,
+  type DgKit,
+  type Tap,
+} from "../gearPanel/dgPanelKit";
 import {
   createActionBar,
   createCard,
@@ -62,13 +67,13 @@ const ACTION_Y = 1100;
 /** Chips row: 20px caps under the 26px tab belt, as in the mockup. */
 const CHIP_Y = 158;
 const CHIP_H = 26;
-/** Belt rows, laid out right to left from the belt's own width. */
-const BELT_RANK_W = 56;
-const BELT_REROLL_W = 122;
-const BELT_UPGRADE_W = 168;
+/** The belt's controls: each hugs its own text, laid out from the right. */
 const BELT_GAP = 6;
-/** The rank chip's inset, from the mockup's `.lv` padding. */
+/** Pad inside the mockup's `.lv` (6px) and `.upbtn` (7px). */
 const BELT_RANK_PAD = 6;
+const BELT_BTN_PAD = 7;
+/** Room a belt button gives its 10px mark and the 4px gap after it. */
+const BELT_BTN_ICON = 24;
 
 type Chip = {
   id: GearFilter | null;
@@ -151,26 +156,25 @@ export class ShopPanel {
     // costs, flush right against the plate.
     const belt = head.belt;
     const mid = belt.y + belt.h / 2;
-    const upgradeX = belt.x + belt.w - BELT_UPGRADE_W;
-    const rerollX = upgradeX - BELT_GAP - BELT_REROLL_W;
+    // Nominal widths, replaced by `fitBeltButtons` on the first refresh.
+    const btnW = BELT_BTN_ICON + BELT_BTN_PAD * 2;
+    const upgradeX = belt.x + belt.w - btnW;
+    const rerollX = upgradeX - BELT_GAP - btnW;
     this.beltRow = belt;
     // The rank chip hugs its text like the mockup's `.lv`; `refresh` resizes it.
-    this.levelBox = kit.box(belt.x, belt.y, BELT_RANK_W, belt.h, {
+    this.levelBox = kit.box(belt.x, belt.y, BELT_RANK_PAD * 2, belt.h, {
       fill: skin.lvFace,
-      stroke: skin.lvEdge,
-      strokeWidth: 1,
       radius: 0,
     });
     this.levelText = kit.label(belt.x + BELT_RANK_PAD, mid, "", {
       size: 9,
-      bold: true,
-      color: skin.lvInk,
+      color: skin.levelPlate.ink,
       originY: 0.5,
     });
     this.upgradeBtn = kit.button(
       upgradeX,
       belt.y,
-      BELT_UPGRADE_W,
+      btnW,
       belt.h,
       "",
       "neutral",
@@ -181,7 +185,7 @@ export class ShopPanel {
     this.rerollBtn = kit.button(
       rerollX,
       belt.y,
-      BELT_REROLL_W,
+      btnW,
       belt.h,
       "",
       "neutral",
@@ -351,20 +355,39 @@ export class ShopPanel {
     this.refresh();
   }
 
+  /**
+   * Lay the belt's two buttons out from the plate's right edge, each one only as
+   * wide as its own mark and label: the mockup's `.upbtn` hugs its text.
+   */
+  private fitBeltButtons(): void {
+    const belt = this.beltRow;
+    const width = (label: CardLabel): number =>
+      label.width() + BELT_BTN_ICON + BELT_BTN_PAD * 2;
+    const upgradeW = width(this.upgradeBtn.label);
+    const upgradeX = belt.x + belt.w - upgradeW;
+    this.upgradeBtn.set({ x: upgradeX, w: upgradeW });
+    if (!this.rerollBtn.visible) return;
+    const rerollW = width(this.rerollBtn.label);
+    this.rerollBtn.set({ x: upgradeX - BELT_GAP - rerollW, w: rerollW });
+  }
+
   /** The belt's reroll: the skin's lit chip while it is affordable, else a plate. */
   private paintRerollChip(affordable: boolean): void {
     const skin = this.skin;
-    const ink = affordable ? skin.chipOnInk : skin.btnNeutralInk;
+    if (!affordable) {
+      paintLevelPlate(this.rerollBtn.box, skin.levelPlate);
+      this.rerollBtn.label.setColor(skin.levelPlate.ink).setFontStyle("normal");
+      this.rerollBtn.icon?.setTint(hexToInt(skin.levelPlate.ink));
+      return;
+    }
     this.rerollBtn.box.paint({
-      fill: affordable ? skin.chipOn : skin.btnNeutral,
-      stroke: affordable ? skin.chipEdge : skin.btnNeutralEdge,
+      fill: skin.chipOn,
+      stroke: skin.chipEdge,
       strokeWidth: 2,
       radius: 0,
     });
-    this.rerollBtn.label
-      .setColor(ink)
-      .setFontStyle(affordable ? "bold" : "normal");
-    this.rerollBtn.icon?.setTint(hexToInt(ink));
+    this.rerollBtn.label.setColor(skin.chipOnInk).setFontStyle("bold");
+    this.rerollBtn.icon?.setTint(hexToInt(skin.chipOnInk));
   }
 
   private refresh(): void {
@@ -379,24 +402,29 @@ export class ShopPanel {
     // The level belt: the rank, then what the next level (and a reroll) costs.
     const lv = head.level;
     this.levelText.setText(`LV ${lv.level} / ${lv.maxLevel}`);
-    const rankW = this.levelText.width() + BELT_RANK_PAD * 2;
-    if (Math.abs(rankW - this.levelBox.w) > 0.5) {
-      this.levelBox.move(this.beltRow.x, this.beltRow.y, rankW, this.beltRow.h);
-    }
+    const rankW = BELT_RANK_PAD * 2 + this.levelText.width();
+    this.levelBox.move(this.beltRow.x, this.beltRow.y, rankW, this.beltRow.h);
+    paintLevelPlate(this.levelBox, skin.levelPlate);
+    // The mockup's belt controls: uppercase, a trailing › on the one that opens
+    // the sheet, and the same lit plate under the rank chip and both buttons.
     this.upgradeBtn.set({
-      label: lv.cost !== null ? `Upgrade · ${lv.cost}g` : "Max level",
+      label:
+        lv.cost !== null
+          ? `Upgrade · ${lv.cost}g ›`.toUpperCase()
+          : "Max level ›".toUpperCase(),
       enabled: lv.cost !== null,
     });
-    // The stall's reroll is the one thing worth reaching for when the gold is
-    // there, so it wears the mockup's gold chip while it is affordable: a bright
-    // face, dark ink and a bold name against the quiet plates beside it. Without
-    // the gold it stays a plain plate that still taps for the refusal.
     const rerollOn = lv.reroll > 0;
     this.rerollBtn.set({
-      label: `Reroll · ${lv.reroll}g`,
+      label: `Reroll · ${lv.reroll}g`.toUpperCase(),
       visible: rerollOn,
       enabled: rerollOn,
     });
+    // Widths come from the labels just written, so fit before the faces paint.
+    this.fitBeltButtons();
+    paintLevelPlate(this.upgradeBtn.box, skin.levelPlate);
+    this.upgradeBtn.label.setColor(skin.levelPlate.ink);
+    this.upgradeBtn.icon?.setTint(hexToInt(skin.levelPlate.ink));
     this.paintRerollChip(lv.canReroll);
     const wants = st.tab === "requests";
     this.tabs.set(st.tab === "shop" ? 0 : wants ? 2 : 1, [

@@ -54,7 +54,7 @@ describe("ShopPanel", () => {
     expect(t).toMatch(/FORGE STOCK/);
     expect(t).toMatch(/Unlocks night \d+/);
     expect(t).toContain(
-      `Upgrade · ${panelBuildings.blacksmith.costByLevel[0]}g`,
+      `UPGRADE · ${panelBuildings.blacksmith.costByLevel[0]}G ›`,
     );
   });
 
@@ -281,19 +281,21 @@ describe("ShopPanel", () => {
     const t = h.texts().join("\n");
     expect(t).toMatch(/LV 0 \/ \d+/);
     expect(t).toContain(
-      `Upgrade · ${panelBuildings.blacksmith.costByLevel[0]}g`,
+      `UPGRADE · ${panelBuildings.blacksmith.costByLevel[0]}G ›`,
     );
     expect(h.ids()).not.toContain("shop-level-reroll");
 
     const capped = panelSave(1, 5000);
     capped.buildings.blacksmith = panelBuildings.blacksmith.maxLevel;
-    expect(open("blacksmith", capped).texts().join("\n")).toMatch(/Max level/);
+    expect(open("blacksmith", capped).texts().join("\n")).toMatch(
+      /MAX LEVEL ›/,
+    );
 
     const stall = panelSave(1, 5000);
     stall.buildings.trader = 1;
     const trader = open("trader", stall);
     expect(trader.ids()).toContain("shop-level-reroll");
-    expect(trader.texts().join("\n")).toMatch(/Reroll · \d+g/);
+    expect(trader.texts().join("\n")).toMatch(/REROLL · \d+G/);
 
     // Without the gold the chip drops back to a plain plate, but stays tappable
     // so the refusal can still be shown.

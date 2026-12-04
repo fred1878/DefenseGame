@@ -95,6 +95,19 @@ export type ShopSkin = {
   lvFace: string;
   lvInk: string;
   lvEdge: string;
+  /**
+   * The level belt's controls (rank chip, upgrade, reroll): the mockup's lit
+   * plate — a brighter step across the top `step` of the face, held in a 1px
+   * brass rim with a dark ring inside it.
+   */
+  levelPlate: {
+    top: string;
+    face: string;
+    edge: string;
+    inner: string;
+    ink: string;
+    step: number;
+  };
   /** Action buttons, filled flat with a 2px edge. */
   btnBuy: string;
   btnBuyEdge: string;
@@ -165,6 +178,14 @@ const STEEL: ShopSkin = {
   lvFace: "#101619",
   lvInk: "#f0d897",
   lvEdge: "#5c6e7a",
+  levelPlate: {
+    top: "#46525c",
+    face: "#2b343c",
+    edge: "#c9a24a",
+    inner: "#0c1114",
+    ink: "#f0d897",
+    step: 0.34,
+  },
   btnBuy: "#5a3c12",
   btnBuyEdge: "#7d5412",
   btnBuyInk: "#ffe9a8",
@@ -234,6 +255,14 @@ const OAK: ShopSkin = {
   lvFace: "#3a2610",
   lvInk: "#f4dca4",
   lvEdge: "#6d4a24",
+  levelPlate: {
+    top: "#4b453c",
+    face: "#2a2620",
+    edge: "#e0be78",
+    inner: "#12100b",
+    ink: "#f8e7bd",
+    step: 0.4,
+  },
   btnBuy: "#5a3c12",
   btnBuyEdge: "#7d5412",
   btnBuyInk: "#ffe9a8",

@@ -74,6 +74,10 @@ export type BoxStyle = {
   bands?: readonly (readonly [string, number])[];
   /** A square stud of this colour in each corner, over the bands. */
   studs?: { color: string; inset: number; size: number };
+  /** A dark band along the face's foot, inside the frame (the mockup's inset). */
+  bottomBand?: { color: string; height: number; alpha?: number };
+  /** A hard shadow just under the box: the mockup's `0 2px 0` on its buttons. */
+  drop?: { color: string; height: number; alpha?: number };
 };
 
 /**
@@ -115,6 +119,11 @@ function paintBoxFace(
   s: BoxStyle,
 ): void {
   const r = s.radius ?? 10;
+  if (s.drop) {
+    // Outside the rect, so it never eats into the face or its frame.
+    g.fillStyle(hexToInt(s.drop.color), s.drop.alpha ?? 1);
+    g.fillRect(box.x, box.y + box.h, box.w, s.drop.height);
+  }
   g.fillStyle(hexToInt(s.fill), s.fillAlpha ?? 1);
   g.fillRoundedRect(box.x, box.y, box.w, box.h, r);
   if (s.stroke) {
@@ -129,6 +138,15 @@ function paintBoxFace(
     );
   }
   if (s.bands) paintFrameBands(g, box, s.bands, s.studs);
+  if (s.bottomBand) {
+    g.fillStyle(hexToInt(s.bottomBand.color), s.bottomBand.alpha ?? 1);
+    g.fillRect(
+      box.x,
+      box.y + box.h - s.bottomBand.height,
+      box.w,
+      s.bottomBand.height,
+    );
+  }
   if (s.topRule) {
     g.fillStyle(hexToInt(s.topRule), 1);
     g.fillRect(box.x, box.y, box.w, 1);
@@ -649,6 +667,27 @@ const CLOSE_GILT = "#ff9c8a";
 const CLOSE_INK = "#ffe6d6";
 
 /**
+ * Paint the mockup's level-belt plate on an existing box: one hard step of light
+ * across the top of the face, a 1px brass rim, the dark ring inside it and a pale
+ * hairline under the rim. Repaints the box, so call it after `Button.set`.
+ */
+export function paintLevelPlate(box: Box, plate: ShopSkin["levelPlate"]): void {
+  const g = box.g;
+  const { x, y, w, h } = box;
+  g.clear();
+  g.fillStyle(hexToInt(plate.face), 1);
+  g.fillRect(x, y, w, h);
+  g.fillStyle(hexToInt(plate.top), 1);
+  g.fillRect(x, y, w, Math.max(2, Math.round(h * plate.step)));
+  g.lineStyle(1, hexToInt(plate.edge), 1);
+  g.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  g.lineStyle(1, hexToInt(plate.inner), 1);
+  g.strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  g.fillStyle(0xffffff, 0.15);
+  g.fillRect(x + 2, y + 2, Math.max(0, w - 4), 1);
+}
+
+/**
  * The mockup's close mark: a thin ring with a heavy × inside it. Drawn from
  * primitives because the panel icon sheet's `close` is a bare cross.
  */
@@ -991,6 +1030,10 @@ export class DgKit {
             radius: 0,
             bands: STRIKE_BANDS,
             studs: STRIKE_STUDS,
+            // The mockup's own button shadows: a 4px well inside the foot and
+            // a hard 2px shadow under the frame.
+            bottomBand: { color: "#000000", height: 4, alpha: 0.27 },
+            drop: { color: "#000000", height: 2, alpha: 0.33 },
           };
         }
         return {
