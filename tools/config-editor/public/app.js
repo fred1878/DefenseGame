@@ -1295,11 +1295,14 @@
       ${state.slot === i ? `<span>${esc(labelOf(s))}</span>` : ""}
     </button>`).join("");
 
-    const rows = t.slots.map((s, i) => `<button class="slot-row ${state.slot === i ? "on" : ""}" data-act="slot" data-idx="${i}">
-      <span class="nm">${esc(labelOf(s))}</span>
-      <input class="cell-input" type="number" value="${fmt(s.x)}" data-dirty-input data-path="slots.${i}.x">
-      <input class="cell-input" type="number" value="${fmt(s.y)}" data-dirty-input data-path="slots.${i}.y">
-    </button>`).join("");
+    // The select action is its own button: an input nested in a button is not
+    // focusable in practice, because clicking it also selects the row and the
+    // re-render then throws the typed coordinate away.
+    const rows = t.slots.map((s, i) => `<div class="slot-row ${state.slot === i ? "on" : ""}">
+      <button class="slot-pick" data-act="slot" data-idx="${i}" title="Show ${esc(labelOf(s))} on the map"><span class="nm">${esc(labelOf(s))}</span></button>
+      <input class="cell-input" type="number" value="${fmt(s.x)}" data-dirty-input data-path="slots.${i}.x" aria-label="${esc(labelOf(s))} x">
+      <input class="cell-input" type="number" value="${fmt(s.y)}" data-dirty-input data-path="slots.${i}.y" aria-label="${esc(labelOf(s))} y">
+    </div>`).join("");
 
     return pageHead("Town layout", `${t.slots.length} slots`, "Coordinates only make sense on the map — pick a dot, then type exact x/y.")
       + `<div class="grid-2 stretch">
