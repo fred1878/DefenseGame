@@ -20,7 +20,6 @@ on:
       - "src/core/**"
       - "src/input/**"
       - "src/systems/**"
-      - "public/data/**"
       - "package.json"
       - "package-lock.json"
       - "vite.config.ts"
