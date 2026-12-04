@@ -6,49 +6,56 @@
       "mode": "fill",
       "peakAlpha": 0.9,
       "colorFade": false,
-      "alphaFade": true
+      "alphaFade": true,
+      "durationMs": 190
     },
     "physical": {
       "tint": 16777215,
       "mode": "fill",
       "peakAlpha": 1,
       "colorFade": false,
-      "alphaFade": true
+      "alphaFade": true,
+      "durationMs": 190
     },
     "fire": {
       "tint": 16724738,
       "mode": "multiply",
       "peakAlpha": 1,
       "colorFade": true,
-      "alphaFade": true
+      "alphaFade": true,
+      "durationMs": 190
     },
     "frost": {
       "tint": 10075895,
       "mode": "multiply",
       "peakAlpha": 1,
       "colorFade": true,
-      "alphaFade": true
+      "alphaFade": true,
+      "durationMs": 190
     },
     "shadow": {
       "tint": 10976637,
       "mode": "multiply",
       "peakAlpha": 1,
       "colorFade": true,
-      "alphaFade": true
+      "alphaFade": true,
+      "durationMs": 190
     },
     "water": {
       "tint": 7254992,
       "mode": "multiply",
       "peakAlpha": 1,
       "colorFade": true,
-      "alphaFade": true
+      "alphaFade": true,
+      "durationMs": 190
     },
     "lightning": {
       "tint": 16761446,
       "mode": "fill",
       "peakAlpha": 1,
       "colorFade": false,
-      "alphaFade": true
+      "alphaFade": true,
+      "durationMs": 190
     }
   }
 }

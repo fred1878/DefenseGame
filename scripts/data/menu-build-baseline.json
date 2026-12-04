@@ -90,12 +90,12 @@
   {
     "menu": "spellSort",
     "from": "Daylit Beacon",
-    "medianMs": 2.09,
-    "minMs": 1.92,
-    "objects": 199,
+    "medianMs": 3.62,
+    "minMs": 3.0,
+    "objects": 281,
     "texts": 102,
     "labels": 102,
-    "textures": 0,
-    "icons": 0
+    "textures": 12,
+    "icons": 33
   }
 ]

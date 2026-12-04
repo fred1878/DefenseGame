@@ -5,6 +5,7 @@ import { normalizeHitFlash } from "../../core/data/normalizeHitFlash";
 import {
   flashSpriteTint,
   hitFlashDurationMs,
+  hitFlashDurationMsFor,
   hitFlashTintAtStrength,
   hitFlashTintFor,
   reapplySpriteHitFlashIfActive,
@@ -28,6 +29,7 @@ function hitFlashFixtureRaw(): Record<string, unknown> {
         peakAlpha: 1,
         colorFade: true,
         alphaFade: true,
+        durationMs: 320,
       },
       frost: {
         tint: 0x99bef7,
@@ -114,6 +116,11 @@ describe("HitFlash", () => {
 
   it("uses the authored flash duration from the fixture", () => {
     expect(hitFlashDurationMs()).toBe(200);
+  });
+
+  it("uses a family's own flash duration when it overrides the root", () => {
+    expect(hitFlashDurationMsFor("fire")).toBe(320);
+    expect(hitFlashDurationMsFor("impact")).toBe(200);
   });
 
   it("applies tint fill and alpha fade for impact at peak strength", () => {

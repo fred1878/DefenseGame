@@ -290,10 +290,13 @@ export function tickDefenseWorld(
         ?.targetableAllies()
         .map((a) => allyBody(a, h.wu(ALLY_BODY_RADIUS_WU))),
       swingAllies: allyBodies,
-      damageAlly: (id, amount, damageType) =>
-        run.allies?.hurtAllyById(id, amount, damageType),
+      damageAlly: (id, amount, damageType) => {
+        const dealt = run.allies?.hurtAllyById(id, amount, damageType) ?? 0;
+        run.telemetry.recordLanded("allies", dealt);
+      },
       onWallImpact: (x, y, material) =>
         spawnWallImpactFx(h.scene, x, y, material, h.registerWorldDraw),
+      onWallDamaged: (amount) => run.telemetry.recordLanded("wall", amount),
     },
     delta,
   );

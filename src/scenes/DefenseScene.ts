@@ -76,8 +76,11 @@ import {
 } from "../combat/rules/spellVamp";
 import {
   clearLifeStealSink,
+  noteLifeStealHeal,
+  setLifeStealHealSink,
   setLifeStealSink,
 } from "../combat/rules/lifeSteal";
+import { setPlayerHitGuardSink } from "../combat/rules/DamageSystem";
 import { talentLifestealScale } from "../combat/rules/talentHooks";
 import { setPlayerDamagedEnemySink } from "../combat/rules/allyAggro";
 import { gearSpellVampPct } from "../gear/gearRuntime";
@@ -272,6 +275,8 @@ export class DefenseScene extends Phaser.Scene {
     setPlayerDamagedEnemySink(null);
     clearSpellVampSink();
     clearLifeStealSink();
+    setLifeStealHealSink(null);
+    setPlayerHitGuardSink(null);
     setTalentPlayer(null);
     setTalentSceneHooks(null);
     clearCrushingBlows();
@@ -482,6 +487,13 @@ export class DefenseScene extends Phaser.Scene {
       night: this.run.save.night,
       playerHpMax: this.run.save.player.hpMax,
       endless,
+      onPlayerHit: (amount, hit) => this.run.telemetry.recordTaken(hit, amount),
+      onPlayerHealed: (amount) => this.run.telemetry.recordHealed(amount),
+    });
+    setPlayerHitGuardSink({
+      dodged: () => this.run.telemetry.recordDodge(),
+      mitigated: (incoming, landed) =>
+        this.run.telemetry.recordMitigated(incoming, landed),
     });
     this.run.player = world.player;
     this.run.wallBand = world.wallBand;
@@ -558,6 +570,8 @@ export class DefenseScene extends Phaser.Scene {
       registerWorld: world.registerWorldDraw,
       enemyBreachInfo: createEnemyBreachInfoLookup(store),
       onSolidDestroyed: (fallen) => this.onStructureFell(fallen.uid),
+      onDamaged: (amount) =>
+        this.run.telemetry.recordLanded("structures", amount),
     });
     this.rebuildNavGrid();
     this.registerUiDraw = world.registerUiDraw;
@@ -711,9 +725,16 @@ export class DefenseScene extends Phaser.Scene {
           damage,
           talentLifestealScale(body.hp, body.maxHp),
         );
-        if (heal > 0) applyHealAmount(body, heal);
+        if (heal > 0) {
+          const beforeHp = body.hp;
+          applyHealAmount(body, heal);
+          noteLifeStealHeal(body.hp - beforeHp);
+        }
       },
     });
+    setLifeStealHealSink((healed) =>
+      this.run.telemetry.recordLifesteal(healed),
+    );
     this.run.leaveEndlessBtn = hud.leaveEndlessBtn;
     this.minimap = hud.minimap;
     this.minimapLayout = hud.minimapLayout;
@@ -1460,7 +1481,12 @@ export class DefenseScene extends Phaser.Scene {
   private runModeContext(
     store = getDataStore(this.registry),
   ): DefenseRunModeContext {
-    return { run: this.run, store, nightEnd: () => this.nightEndContext() };
+    return {
+      run: this.run,
+      store,
+      progress: this.waveProgress,
+      nightEnd: () => this.nightEndContext(),
+    };
   }
 
   /**

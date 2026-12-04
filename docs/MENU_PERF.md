@@ -225,20 +225,22 @@ building on the canvas through the real input path, and records per open:
 open **< 300 ms** (panel up, Start may wait); Text objects per open: shop
 < 80, roster < 60.
 
-**Regression gate (CI):** fail when tap→frame median grows > 30 % and
-> 75 ms, or new-Text / texture-upload medians grow > 10 % and ≥ 10, versus the
-PR base. Thresholds are flags on the script (`--time-regress`,
-`--time-floor-ms`, `--work-regress`).
+**Regression gate (`--gate`, the dispatch default):** fail when tap→frame
+median grows > 30 % and > 75 ms, or new-Text / texture-upload medians grow
+> 10 % and ≥ 10, versus the baseline. Thresholds are flags on the script
+(`--time-regress`, `--time-floor-ms`, `--work-regress`).
 
 ## CI
 
-`.github/workflows/menu-performance.yml` runs on PRs to `main` that touch
-`src/ui`, `src/scenes`, `src/gear`, `src/content`, `src/core`, `src/input`,
-`src/systems`, the build or the harness, and on manual dispatch
-(inputs: `baseline_ref`, `runs`, `cpu`, `dpr`, `gate`). It builds the PR head
-and base as E2E builds, runs the interleaved A/B, writes the table to the job
-summary and uploads `perf-menu-results/` (JSON, markdown) for 14 days. No
-secrets needed. Roughly 6–10 minutes per run.
+`.github/workflows/menu-performance.yml` is **on demand only** — Actions →
+Menu performance → Run workflow, inputs `baseline_ref`, `runs`, `cpu`, `dpr`,
+`gate` — and not a PR check. A run builds the chosen ref and its baseline as
+E2E builds, runs the interleaved A/B, writes the table to the job summary and
+uploads `perf-menu-results/` (JSON, markdown) for 14 days. No secrets needed.
+Roughly 6–10 minutes per run, and its numbers move with the runner, so leaving
+it on every UI PR only added a pending `measure` that never gated a merge:
+those PRs are covered by the deterministic counters in `verify`
+(`npm run perf:menus:check`) and by the daily trend below.
 
 ## Nightly phone-DPR trend
 
@@ -481,11 +483,15 @@ from a full 8-slot bar, and `scripts/perf/menu-audit.mjs` opens and closes it
 from the building like the other menus (its Done button is the close target,
 and `--early` opens it before the Town prefetch settles too). On this fixture it
 builds the whole sheet — parchment page and bar plate, 8 slot frames, the
-selected slot's card, the school chips, 24 pool chips and the footer — in
-**2.05 ms** (199 objects, 102 labels), mid-pack on time. It does build the most
-canvas `Text` objects of any menu (wave planner's late roster builds 87), so at
-DPR the audit's `new Text` and texture-upload counters are the ones to watch;
-the A/B gate holds them to the same 10 % as every other menu.
+selected slot's card, the school chips, 24 pool chips and the footer — with the
+shipped art loaded (four parchment nine-slices, the five grain tiles and every
+spell icon), so the row prices the menu the player sees: **3.6 ms** (281
+objects, 102 labels, 12 grain bakes, 33 icons), at the top of the nine rows on
+the reference machine. It builds the most canvas `Text` objects of any menu
+(wave planner's late roster builds 87), so at DPR the audit's `new Text` and
+texture-upload counters are the ones to watch; the A/B gate holds them to the
+same 10 % as every other menu. Its `textures` are the grain canvases it stamps
+on open, unlike the shop and bag rows' label atlases.
 
 Shop and bag rows show `texts: 0` and three `textures`: every label there draws
 from a baked atlas. The roster and talent rows still build canvas Texts (their
