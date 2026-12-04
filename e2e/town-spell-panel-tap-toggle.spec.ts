@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { gotoE2E } from "./helpers/game";
-import { getTapTarget, tapCanvas, waitForTapTargets } from "./helpers/touch";
+import { tapCanvas, waitForTapTargets } from "./helpers/touch";
 
 test.describe("town spell panel tap toggle", () => {
   test("pool tap adds to first empty slot and tap again removes", async ({
@@ -51,11 +51,8 @@ test.describe("town spell panel tap toggle", () => {
     );
     expect(slotsAfterAdd?.[0]).toBe("heal");
 
-    // Filling the slot shows its card above the pool, which re-lays the grid
-    // (a taller card takes a pool row away), so the cell is not where it was:
-    // read it again before the tap that empties the slot.
-    const healPoolAfterAdd = await getTapTarget(page, "spell-sort-pool-heal");
-    await tapCanvas(page, healPoolAfterAdd.x, healPoolAfterAdd.y);
+    // The card above the pool gets its own band, so the cell is still here.
+    await tapCanvas(page, healPool.x, healPool.y);
 
     await expect
       .poll(

@@ -516,7 +516,7 @@ describe("spellCardModel modifier routing", () => {
 
 type Labels = string[];
 
-function render(card: Parameters<typeof renderSpellCard>[3]) {
+function render(card: Parameters<typeof renderSpellCard>[3], band?: number) {
   const scene = fakeScene();
   const layer = scene.add.container!(0, 0);
   const height = renderSpellCard(
@@ -524,6 +524,7 @@ function render(card: Parameters<typeof renderSpellCard>[3]) {
     layer as unknown as Phaser.GameObjects.Container,
     100,
     card,
+    band,
   );
   const labels: Labels = scene.created
     .filter((o) => o.kind === "text")
@@ -558,6 +559,24 @@ describe("renderSpellCard", () => {
     });
     expect(labels).toContain("Slot 3 is empty — tap a known spell to fill it.");
     expect(height).toBeGreaterThan(0);
+  });
+
+  it("keeps its paper inside a band it outgrows, counting the rows it drops", () => {
+    const band = 20;
+    const { scene, labels, height } = render(
+      cardFor(damagingSpell, { ranks: { kindling: 2, deep_focus: 3 } }),
+      band,
+    );
+    expect(height).toBeLessThanOrEqual(band);
+    // Every paper box the card starts at `top` is the card's own sheet.
+    const papers = scene.created.filter(
+      (o) => o.kind === "rectangle" && Number(o.args[1]) === 100,
+    );
+    expect(papers.length).toBeGreaterThan(0);
+    for (const paper of papers) {
+      expect(Number(paper.args[3])).toBeLessThanOrEqual(band);
+    }
+    expect(labels.some((label) => /^\+\d+ more$/.test(label))).toBe(true);
   });
 
   it("draws the five-column table with every stat row", () => {
