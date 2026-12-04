@@ -6,7 +6,9 @@ on:
   pull_request:
     branches: [main]
   # Merge queue: the queue builds its own gh-readonly-queue merge commit and
-  # waits for the required `verify`/`e2e` checks on it.
+  # waits for the required `verify`/`e2e` checks on it. GitHub only offers
+  # merge queues to organization-owned repositories, so this is inert while
+  # fred1878/DefenseGame belongs to a personal account.
   merge_group:
 
 concurrency:
