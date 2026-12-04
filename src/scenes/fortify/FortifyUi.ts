@@ -35,9 +35,10 @@ export type FortifyUiHandlers = {
   onUpgradeYard(): void;
   onArm(typeId: StructureTypeId | null): void;
   onSell(): void;
-  onMove(): void;
   onDone(): void;
   onRepairAll(): void;
+  /** Repair just the selected structure. */
+  onRepair(): void;
   onRebuild(): void;
   onUpgrade(): void;
   /** Switch between the base layout and the Sandbox. */
@@ -67,7 +68,8 @@ export type FortifyUiView = {
     refund: number;
     /** HP share of a solid structure (0..1), or null for traps. */
     hpRatio: number | null;
-    moving: boolean;
+    /** Gold repairing just this structure costs (0 hides the button). */
+    repairCost: number;
     /** Gold to rebuild a selected ruin (null: not a ruin). */
     rebuildCost: number | null;
     /** Next tier (null: top tier or a ruin); `locked` says why it cannot be bought yet. */
@@ -116,9 +118,9 @@ export class FortifyUi {
   private readonly cardDetail: CardLabel;
   private readonly cardBar: Phaser.GameObjects.Graphics;
   private readonly sellBtn: Button;
-  private readonly moveBtn: Button;
   private readonly upgradeBtn: Button;
   private readonly doneBtn: Button;
+  private readonly repairOneBtn: Button;
   private readonly rebuildBtn: Button;
   private readonly repairBtn: Button;
   private readonly layoutsBtn: Button;
@@ -225,18 +227,7 @@ export class FortifyUi {
       "sell",
       null,
       () => handlers.onSell(),
-      { size: 15 },
-    );
-    this.moveBtn = kit.button(
-      at(1),
-      by,
-      w4,
-      44,
-      "Move",
-      "neutral",
-      null,
-      () => handlers.onMove(),
-      { size: 15 },
+      { size: 14 },
     );
     this.upgradeBtn = kit.button(
       at(2),
@@ -245,9 +236,9 @@ export class FortifyUi {
       44,
       "Upgrade",
       "equip",
-      "arrowUp",
+      null,
       () => handlers.onUpgrade(),
-      { size: 15 },
+      { size: 14 },
     );
     this.doneBtn = kit.button(
       at(3),
@@ -258,7 +249,18 @@ export class FortifyUi {
       "neutral",
       null,
       () => handlers.onDone(),
-      { size: 15 },
+      { size: 14 },
+    );
+    this.repairOneBtn = kit.button(
+      at(3),
+      by,
+      w4,
+      44,
+      "Repair",
+      "equip",
+      null,
+      () => handlers.onRepair(),
+      { size: 14 },
     );
     this.rebuildBtn = kit.button(
       at(1),
@@ -267,9 +269,9 @@ export class FortifyUi {
       44,
       "Rebuild",
       "equip",
-      "hammer",
+      null,
       () => handlers.onRebuild(),
-      { size: 15 },
+      { size: 14 },
     );
     this.repairBtn = kit.button(
       PAD,
@@ -333,9 +335,9 @@ export class FortifyUi {
     out.close = this.head.close.center();
     add("yard", this.yardBtn);
     add("sell", this.sellBtn);
-    add("move", this.moveBtn);
     add("done", this.doneBtn);
     add("rebuild", this.rebuildBtn);
+    add("repair-one", this.repairOneBtn);
     add("upgrade", this.upgradeBtn);
     add("layouts", this.layoutsBtn);
     add("copy-base", this.copyBaseBtn);
@@ -391,18 +393,23 @@ export class FortifyUi {
     const sandbox = view.sandbox;
     const card = view.card;
     const ruin = card?.rebuildCost != null;
-    const upgrade = card && !card.moving && !ruin ? card.upgrade : null;
+    const upgrade = card && !ruin ? card.upgrade : null;
     this.cardBox.g.setVisible(card !== null);
     this.cardTitle.setVisible(card !== null);
     this.cardDetail.setVisible(card !== null);
     this.cardBar.clear().setVisible(card !== null);
-    this.sellBtn.set({ visible: card !== null && !card.moving });
-    this.moveBtn.set({ visible: card !== null && !card.moving && !ruin });
+    this.sellBtn.set({ visible: card !== null });
     this.rebuildBtn.set({ visible: card !== null && ruin });
+    this.repairOneBtn.set({
+      visible: card !== null && !ruin && card.repairCost > 0,
+      label: card ? `Repair ${card.repairCost}g` : "",
+    });
     this.doneBtn.set({ visible: card !== null });
     this.upgradeBtn.set({ visible: upgrade !== null });
-    this.layoutCardButtons(ruin, upgrade !== null);
-    if (!card) return;
+    if (!card) {
+      this.layoutCardButtons();
+      return;
+    }
     this.cardTitle.setText(card.title);
     this.cardDetail.setText(card.detail);
     if (card.hpRatio !== null) {
@@ -417,38 +424,46 @@ export class FortifyUi {
       );
     }
     this.sellBtn.set({ label: sellLabel(card.refund, sandbox !== null) });
-    this.doneBtn.set({ label: card.moving ? "Cancel" : "Done" });
     if (upgrade) {
-      this.upgradeBtn.set({
-        label: upgradeLabel(upgrade, sandbox !== null),
-        icon: upgrade.locked ? "lock" : "arrowUp",
-      });
-      // A tier the Yard level has not unlocked yet reads as greyed out (a tap still explains why).
-      const dim = upgrade.locked ? 0.5 : 1;
-      for (const go of [
-        this.upgradeBtn.box.g,
-        this.upgradeBtn.label,
-        this.upgradeBtn.icon,
-      ]) {
-        go?.setAlpha(dim);
-      }
+      this.upgradeBtn.set({ label: upgradeLabel(upgrade, sandbox !== null) });
     }
     if (card.rebuildCost !== null) {
-      this.rebuildBtn.set({ label: `Rebuild · ${card.rebuildCost}g` });
+      this.rebuildBtn.set({ label: `Rebuild ${card.rebuildCost}g` });
     }
+    // Last, once every label reads its final text: the row is measured and fitted.
+    this.layoutCardButtons();
+    // A tier the Yard level has not unlocked yet reads as greyed out (a tap still
+    // explains why). After the fit: re-centring the row repaints the label alpha.
+    const dim = upgrade?.locked ? 0.5 : 1;
+    this.upgradeBtn.box.g.setAlpha(dim);
+    this.upgradeBtn.label.setAlpha(dim);
   }
 
-  /** The visible card buttons share one row, left to right, equally wide. */
-  private layoutCardButtons(ruin: boolean, withUpgrade: boolean): void {
-    const row: Button[] = [this.sellBtn];
-    row.push(ruin ? this.rebuildBtn : this.moveBtn);
-    if (withUpgrade) row.push(this.upgradeBtn);
-    row.push(this.doneBtn);
+  /**
+   * The visible card buttons share one row, left to right, equally wide. These
+   * buttons carry no icon (five of them leave ~95px each, and a 20px icon plus
+   * its space would eat half of that), and a label that still does not fit the
+   * button shrinks before it trims, so nothing spills into its neighbour.
+   */
+  private layoutCardButtons(): void {
+    const row: Button[] = [
+      this.sellBtn,
+      this.rebuildBtn,
+      this.upgradeBtn,
+      this.repairOneBtn,
+      this.doneBtn,
+    ];
     const shown = row.filter((b) => b.visible);
+    if (shown.length === 0) return;
     const gap = 8;
+    /** Frame padding on each side of the label's box. */
+    const inset = 8;
     const w = (GAME.width - 2 * PAD - gap * (shown.length - 1)) / shown.length;
     shown.forEach((b, i) => {
       b.set({ x: PAD + i * (w + gap), w });
+      b.label.shrink(b.label.text, w - 2 * inset, 11);
+      // Re-centre: the fitted label can be narrower than the one just placed.
+      b.set({});
     });
   }
 

@@ -70,7 +70,7 @@ test.describe("town spell panel tap toggle", () => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       api?.setSave({
         spellBar: {
-          slots: ["nova", "", "", "", "", "", "", ""],
+          slots: ["fire_nova", "", "", "", "", "", "", ""],
           autoCastSpellIds: [],
         },
       });
@@ -103,7 +103,7 @@ test.describe("town spell panel tap toggle", () => {
         { timeout: 5_000 },
       )
       .toEqual(
-        expect.arrayContaining(["nova", "heal", "", "", "", "", "", ""]),
+        expect.arrayContaining(["fire_nova", "heal", "", "", "", "", "", ""]),
       );
   });
 });

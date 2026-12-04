@@ -50,8 +50,8 @@ describe("FortifyController", () => {
     expect(c.armedType).toBeNull();
     expect(c.selected()?.tileX).toBe(a);
 
-    expect(c.startMove()).toBe(true);
-    expect(c.tap(b, 6).kind).toBe("moved");
+    expect(c.beginDragMove(c.selected()!.uid)).toBe(true);
+    expect(c.dropDragged(b, 6).kind).toBe("moved");
     expect(c.selected()?.tileX).toBe(b);
     expect(c.movingUid).toBeNull();
 
@@ -74,16 +74,20 @@ describe("FortifyController", () => {
     expect(c.placementProblem(a, 0)).toBe("outOfBand");
   });
 
-  it("moving onto an occupied tile is refused and keeps the move armed", () => {
-    const c = new FortifyController(cfg(), saveWith(1, 500), () => {});
+  it("a drag dropped on an occupied tile is refused and changes nothing", () => {
+    const onChange = vi.fn();
+    const c = new FortifyController(cfg(), saveWith(1, 500), onChange);
     const [a, b] = freeTiles(6, 2) as [number, number];
     c.armType("palisade");
     c.tap(a, 6);
     c.tap(b, 6);
-    c.select(c.structureAt(a, 6)!.uid);
-    c.startMove();
-    expect(c.tap(b, 6).kind).toBe("refused");
-    expect(c.movingUid).not.toBeNull();
+    const uid = c.structureAt(a, 6)!.uid;
+    c.select(uid);
+    expect(c.beginDragMove(uid)).toBe(true);
+    expect(c.dropDragged(b, 6).kind).toBe("refused");
+    expect(c.movingUid).toBeNull();
+    expect(c.structureAt(a, 6)?.uid).toBe(uid); // stayed on its own tile
+    expect(onChange).toHaveBeenCalledTimes(2); // the two placements only
   });
 
   it("classifies tiles for the overlay", () => {
@@ -156,11 +160,53 @@ describe("FortifyController", () => {
 
     c.tap(b, 6);
     expect(c.rebuildCost()).toBeGreaterThan(0);
-    expect(c.startMove()).toBe(false); // a ruin cannot be moved
+    expect(c.beginDragMove("s2")).toBe(false); // a ruin cannot be moved
     expect(c.rebuildSelected().kind).toBe("selected");
     expect(c.save.defense.structures[1]?.ruined).toBeUndefined();
     expect(c.rebuildCost()).toBeNull();
     expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("repairs only the selected structure, for its own price", () => {
+    const onChange = vi.fn();
+    const base = saveWith(1, 300);
+    const [a, b] = freeTiles(6, 2) as [number, number];
+    const save: SaveGame = {
+      ...base,
+      defense: {
+        ...base.defense,
+        structures: [
+          {
+            uid: "s1",
+            typeId: "palisade",
+            tileX: a,
+            tileY: 6,
+            level: 1,
+            hp: 40,
+          },
+          {
+            uid: "s2",
+            typeId: "palisade",
+            tileX: b,
+            tileY: 6,
+            level: 1,
+            hp: 90,
+          },
+        ],
+      },
+    };
+    const c = new FortifyController(cfg(), save, onChange);
+    expect(c.selectedRepairCost()).toBe(0); // nothing selected
+    expect(c.repairSelected().message).toBe("Select a structure");
+    c.tap(a, 6);
+    const cost = c.selectedRepairCost();
+    expect(cost).toBeGreaterThan(0);
+    const gold = c.save.gold;
+    expect(c.repairSelected()).toMatchObject({ kind: "selected", uid: "s1" });
+    expect(c.save.gold).toBe(gold - cost);
+    expect(c.save.defense.structures.map((s) => s.hp)).toEqual([120, 90]);
+    expect(c.selectedRepairCost()).toBe(0);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it("upgrades the selected structure only when the Yard allows the tier", () => {
@@ -213,7 +259,7 @@ describe("FortifyController refusals and idle getters", () => {
     expect(c.rebuildCost()).toBeNull();
     expect(c.upgradeQuote()).toBeNull();
     expect(c.repairCost()).toBe(0);
-    expect(c.startMove()).toBe(false);
+    expect(c.beginDragMove("s1")).toBe(false);
     expect(c.upgradeSelected().kind).toBe("refused");
     expect(c.rebuildSelected().message).toBe("Select a ruin");
     expect(c.sellSelected().message).toBe("Select a structure");
@@ -259,7 +305,7 @@ describe("FortifyController refusals and idle getters", () => {
     );
     c.select("s1");
     expect(c.rebuildCost()).toBeGreaterThan(0);
-    expect(c.startMove()).toBe(false);
+    expect(c.beginDragMove("s1")).toBe(false); // a ruin cannot be moved
     expect(c.upgradeSelected().kind).toBe("refused");
     expect(c.rebuildSelected().kind).toBe("refused"); // 3g is not enough
     expect(c.sellSelected().message).toBe("Cleared");
@@ -282,7 +328,7 @@ describe("FortifyController refusals and idle getters", () => {
     expect(c.terrainMap()[6 * cols + a]).toBeNull();
     c.armType(null);
     c.tap(a, 6);
-    expect(c.startMove()).toBe(true);
+    expect(c.beginDragMove(c.selected()!.uid)).toBe(true);
     expect(c.placementMap()![6 * cols + a]).toBeNull(); // its own tile is free to it
     expect(c.placementProblem(b, 6)).toBeNull();
     expect(c.placingSize()).toEqual({ w: 1, h: 1 });

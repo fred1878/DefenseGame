@@ -230,6 +230,7 @@ describe("placement edge cases", () => {
     expect(clampYardLevel(Number.NaN)).toBe(1);
     expect(clampYardLevel(0)).toBe(1);
     expect(clampYardLevel(9)).toBe(3);
+    expect(clampYardLevel(9, 5)).toBe(5);
     expect(maxTier(cfg(), SANDBOX)).toBe(3);
     expect(structureCap(cfg(), SANDBOX)).toBe(cfg().sandboxMaxStructures);
   });

@@ -101,6 +101,7 @@
     pull: null,
     pullStatus: null,
     savedPull: null,
+    authError: null,      // set when GitHub refuses the saved token
     issues: [],           // { page, path, message } for the dirty documents
   };
 
@@ -207,17 +208,27 @@
     else if (type === "enum") control = `<select class="select-input" data-dirty-input data-path="${esc(full)}">${(options || []).map((o) => `<option${o === value ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
     else if (type === "text") control = `<input class="text-input" value="${esc(value)}" data-dirty-input data-path="${esc(full)}">`;
     else if (type === "chips") control = `<div class="chips">${(value || []).map((v) => `<span class="chip tiny">${esc(v)}</span>`).join("") || `<span class="k">—</span>`}</div>`;
+    // A list of numbers is editable in place: one box per slot, keyed by its index.
+    else if (type === "numbers") control = `<div class="num-array">${(value || []).map((v, i) => `<label class="num-cell">
+        <span>${esc(arraySlotLabel(key, i))}</span>
+        <input type="number" value="${fmt(v)}" step="${Number.isInteger(v) ? 1 : 0.1}" data-dirty-input data-path="${esc(`${full}.${i}`)}">
+      </label>`).join("")}</div>`;
     else control = stepper(value, step ?? (Number.isInteger(value) ? 1 : 0.1), full);
     const u = unit ?? unitFor(key);
-    return `<div class="field${type === "chips" ? " wide" : ""}">
+    return `<div class="field${type === "chips" || type === "numbers" ? " wide" : ""}">
       <div class="field-label"><span class="name">${esc(label ?? human(key))}</span>${u ? `<span class="unit">${esc(u)}</span>` : ""}</div>
       ${control}
       <div class="field-key">${esc(key)}</div>
       ${hint ? `<div class="field-note">${esc(hint)}</div>` : ""}
     </div>`;
   }
+  /** Slot captions for a numeric list: yard-level tables read L1…, everything else 1… */
+  const arraySlotLabel = (key, i) => (/ByYardLevel$/.test(key) ? `L${i + 1}` : `#${i + 1}`);
+  const isNumberArray = (v) => Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "number");
+  const arrayField = (key, value, base = PATH) =>
+    field({ key, value, type: isNumberArray(value) ? "numbers" : "chips", path: pathOf(key, base) });
   function autoField(key, value, base = PATH) {
-    if (Array.isArray(value)) return field({ key, value, type: "chips", path: pathOf(key, base) });
+    if (Array.isArray(value)) return arrayField(key, value, base);
     if (typeof value === "boolean") return field({ key, value, type: "bool", path: pathOf(key, base) });
     if (typeof value === "number") return field({ key, value, path: pathOf(key, base) });
     return field({ key, value, type: "text", path: pathOf(key, base) });
@@ -978,35 +989,83 @@
         const max = Math.max(...costs, 1);
         const total = costs.reduce((a, c) => a + c, 0);
         return card(human(id), `
-          <div class="build-head"><div class="build-effect">${esc(b.effect || "—")}</div><span class="chip">max level ${b.maxLevel}</span></div>
+          <div class="build-head"><div class="build-effect">${esc(b.effect || "—")}</div>
+            <label class="build-max">max level
+              <input class="cell-input" type="number" min="1" step="1" value="${fmt(b.maxLevel)}" data-dirty-input data-path="${esc(`${id}.maxLevel`)}" aria-label="${esc(id)} max level">
+            </label>
+          </div>
           <div class="cost-bars">${costs.map((c, i) => `<div class="cost-bar" title="L${i + 1} · ${c}g">
-            <span class="c">${c}</span><i style="height:${Math.max(4, (c / max) * 100)}%"></i><span>L${i + 1}</span>
+            <input class="cell-input cost-input" type="number" min="0" step="1" value="${fmt(c)}" data-dirty-input data-path="${esc(`${id}.costByLevel.${i}`)}" aria-label="${esc(id)} L${i + 1} cost">
+            <i style="height:${Math.max(4, (c / max) * 100)}%"></i><span>L${i + 1}</span>
           </div>`).join("")}</div>
           <div class="total-row"><span>${costs.length} levels</span><b>${total}g to max</b></div>
-          <div class="k">${id} · costByLevel[${costs.length}]</div>`, "cost curve");
+          <div class="card-actions">
+            <button class="btn subtle small" data-act="level-add" data-kind="building" data-id="${id}">+ Level</button>
+            <button class="btn subtle danger small" data-act="level-remove" data-kind="building" data-id="${id}"${costs.length <= 1 ? " disabled" : ""}>− Level</button>
+            <span class="k">${id} · costByLevel[${costs.length}]</span>
+          </div>`, "cost curve");
       }).join("")}</div>
-      ${note("The bars make a steep late level obvious at a glance: wall L7→L8 costs as much as L1→L3 combined.")}`;
+      ${note(`Each rung's number is its cost. <b>+ Level</b> adds the next rung and raises <code class="k">maxLevel</code> with it, so <code class="k">yard</code> can reach L5 — then add matching Yard rows on <b>Structures</b>.`)}`;
   }
 
   /* ---------------------------------------------------------------- page: structures */
   function renderStructures() {
     const s = D.structures;
     const typeRows = Object.entries(s.types || {});
-    return pageHead("Structures", `${typeRows.length} types`, "Placement rules sit above the per-type cost and HP ladder.")
+    const columns = Math.max(0, ...typeRows.map(([, t]) => (t.levels || []).length));
+    const yardLevels = (s.maxStructuresByYardLevel || []).length;
+    const ladderHead = Array.from({ length: columns }, (_, i) => `<th class="num">L${i + 1} hp / cost</th>`).join("");
+
+    // hp and cost per tier are one editable pair, so a wide ladder still fits.
+    const ladderCells = (id, levels) => Array.from({ length: columns }, (_, i) => {
+      const lv = levels[i];
+      if (!lv) return `<td class="num"><span class="k">—</span></td>`;
+      const base = `types.${id}.levels.${i}`;
+      return `<td class="num"><div class="pair">
+        <label class="ladder-pair"><span>hp</span><input class="cell-input" type="number" min="0" step="1" value="${fmt(lv.hp)}" data-dirty-input data-path="${esc(`${base}.hp`)}" aria-label="${esc(id)} L${i + 1} HP"></label>
+        <label class="ladder-pair"><span>cost</span><input class="cell-input" type="number" min="0" step="1" value="${fmt(lv.cost)}" data-dirty-input data-path="${esc(`${base}.cost`)}" aria-label="${esc(id)} L${i + 1} cost"></label>
+      </div></td>`;
+    }).join("");
+
+    const table = `<div class="table-wrap"><table>
+      <thead><tr>
+        <th>Type</th><th class="num">W × H</th>
+        <th class="num" title="Per-type cap on one layout; 0 = only the total cap applies">Max</th>
+        <th class="num" title="Yard level that unlocks this type">Yard</th>
+        ${ladderHead}<th class="num">Levels</th>
+      </tr></thead>
+      <tbody>${typeRows.map(([id, t]) => {
+        const levels = t.levels || [];
+        const base = `types.${id}`;
+        return `<tr>
+          <td><span class="row-name">${esc(t.label || id)}</span><span class="id block">${id}</span></td>
+          <td class="num"><div class="pair">
+            <input class="cell-input" type="number" min="1" step="1" value="${fmt(t.w)}" data-dirty-input data-path="${esc(`${base}.w`)}" aria-label="${esc(id)} width">
+            <span class="x">×</span>
+            <input class="cell-input" type="number" min="1" step="1" value="${fmt(t.h)}" data-dirty-input data-path="${esc(`${base}.h`)}" aria-label="${esc(id)} height">
+          </div></td>
+          <td class="num"><input class="cell-input" type="number" min="0" step="1" value="${fmt(t.maxPerLayout)}" data-dirty-input data-path="${esc(`${base}.maxPerLayout`)}" aria-label="${esc(id)} max per layout"></td>
+          <td class="num"><input class="cell-input" type="number" min="1" step="1" value="${fmt(t.yardLevel)}" data-dirty-input data-path="${esc(`${base}.yardLevel`)}" aria-label="${esc(id)} yard level"></td>
+          ${ladderCells(id, levels)}
+          <td class="num"><div class="pair">
+            <button class="mini-btn" data-act="level-add" data-kind="type" data-id="${id}" title="Add a level to this ladder" aria-label="Add a level to ${esc(id)}">+</button>
+            <button class="mini-btn" data-act="level-remove" data-kind="type" data-id="${id}" title="Remove the last level" aria-label="Remove the last ${esc(id)} level"${levels.length <= 3 ? " disabled" : ""}>−</button>
+          </div></td>
+        </tr>`;
+      }).join("")}</tbody>
+    </table></div>`;
+
+    return pageHead("Structures", `${typeRows.length} types`, "Every cap, size and ladder rung is editable in place.")
       + `<div class="settings-grid">
-        ${card("Rules", rowsOf(s, ["types", "breach"]), "placement, economy & repair")}
+        ${card("Rules", rowsOf(s, ["types", "breach"]) + `<div class="num-array-foot">
+          <span class="k">${yardLevels} yard levels · cap ${(s.maxStructuresByYardLevel || []).join(" / ")} · tier ${(s.tierByYardLevel || []).join(" / ")}</span>
+          <button class="btn subtle small" data-act="yard-add">+ Yard level</button>
+          <button class="btn subtle danger small" data-act="yard-remove"${yardLevels <= 3 ? " disabled" : ""}>− Yard level</button>
+        </div>`, "placement, economy & repair")}
         ${s.breach ? card("Breach", rowsOf(s.breach, [], ["breach"]), "breach") : ""}
-        <div class="wide">${`<div class="table-wrap"><table>
-          <thead><tr><th>Type</th><th class="num">Size</th><th class="num">Max</th><th class="num">Yard</th>${(typeRows[0]?.[1].levels || []).map((_, i) => `<th class="num">L${i + 1} hp / cost</th>`).join("")}</tr></thead>
-          <tbody>${typeRows.map(([id, t]) => `<tr>
-            <td><span class="row-name">${esc(t.label || id)}</span><span class="id block">${id}</span></td>
-            <td class="num"><span class="k">${t.w}×${t.h}</span></td>
-            <td class="num"><span class="k">${t.maxPerLayout}${t.maxPerLayout === 0 ? " (off)" : ""}</span></td>
-            <td class="num"><span class="chip tiny">${t.yardLevel}</span></td>
-            ${(t.levels || []).map((lv) => `<td class="num"><span class="k">${lv.hp} / ${lv.cost}g</span></td>`).join("")}
-          </tr>`).join("")}</tbody>
-        </table></div>`}</div>
-      </div>`;
+        <div class="wide">${table}</div>
+      </div>
+      ${note(`A type's ladder is its hp/cost per tier. <b>+ Yard level</b> adds a matching cap/tier row so the Yard can pass L3; the Yard's own top level is <code class="k">buildings.json → yard.maxLevel</code>.`)}`;
   }
 
   /* ---------------------------------------------------------------- page: spells */
@@ -1209,7 +1268,7 @@
       const entries = Object.entries(data[k]);
       const body = [
         ...entries.filter(([, v]) => isScalar(v)).map(([ik, iv]) => autoField(ik, iv, [k])),
-        ...entries.filter(([, v]) => Array.isArray(v)).map(([ik, iv]) => field({ key: ik, value: iv, type: "chips", path: pathOf(ik, [k]) })),
+        ...entries.filter(([, v]) => Array.isArray(v)).map(([ik, iv]) => arrayField(ik, iv, [k])),
         ...entries.filter(([, v]) => isGroup(v)).map(([ik, iv]) => `<div class="subhead">${esc(human(ik))}</div>${rowsOf(iv, [], [k, ik])}`),
       ].join("");
       return card(k, body, `${entries.length} fields`);
@@ -1219,7 +1278,7 @@
       + `<div class="settings-grid">
         ${scalars.length ? card("Global", scalars.map((k) => autoField(k, data[k])).join(""), `${scalars.length} fields`) : ""}
         ${groupCards}
-        ${arrays.length ? card("Lists", arrays.map((k) => field({ key: k, value: data[k], type: "chips" })).join(""), "read-only here") : ""}
+        ${arrays.length ? card("Lists", arrays.map((k) => arrayField(k, data[k])).join(""), "one box per slot") : ""}
         ${p.link ? card("Cross-links", `${note(p.link.note)}<button class="btn" data-act="page" data-page="${p.link.page}">${esc(p.link.label)}</button>`, "shared") : ""}
       </div>`;
   }
@@ -1255,6 +1314,82 @@
     validateDirty();
   }
 
+  /** Dirty bookkeeping for a change that is not a single input (array length edits). */
+  function touchPath(path) {
+    changedPaths.add(`${state.page}:${path}`);
+    state.dirty = changedPaths.size;
+    state.dirtyPages.add(state.page);
+    paintSave();
+    renderNav();
+    validateDirty();
+  }
+
+  /** Next rung of a ladder: continue the step of the last two levels, never shrink. */
+  function stepValue(last, prev, floor) {
+    const value = last ?? floor;
+    if (value === 0 && floor === 0) return 0; // traps keep hp 0
+    const gap = value - (prev ?? value);
+    return Math.max(floor, Math.round(value + (gap > 0 ? gap : Math.max(1, value * 0.4))));
+  }
+
+  /** Add or remove the last level of one structure type (its hp/cost ladder). */
+  function changeTypeLevels(id, dir) {
+    const type = D.structures.types?.[id];
+    if (!type || !Array.isArray(type.levels)) return null;
+    const levels = type.levels;
+    if (dir > 0) {
+      const last = levels[levels.length - 1] || { hp: 0, cost: 1 };
+      const prev = levels[levels.length - 2];
+      levels.push({ ...last, hp: stepValue(last.hp, prev?.hp, 0), cost: stepValue(last.cost, prev?.cost, 1) });
+      return `types.${id}.levels.${levels.length - 1}.hp`;
+    }
+    // The loader needs at least three tiers per type.
+    if (levels.length <= 3) return null;
+    levels.pop();
+    return `types.${id}.levels.${levels.length - 1}.cost`;
+  }
+
+  /** Add or remove the last upgrade level of a town building (the Yard's top level). */
+  function changeBuildingLevels(id, dir) {
+    const building = D.buildings[id];
+    if (!building) return null;
+    if (!Array.isArray(building.costByLevel)) building.costByLevel = [];
+    const costs = building.costByLevel;
+    if (dir > 0) {
+      const last = costs[costs.length - 1] ?? 10;
+      costs.push(stepValue(last, costs[costs.length - 2], 1));
+      building.maxLevel = costs.length;
+      return `${id}.costByLevel.${costs.length - 1}`;
+    }
+    if (costs.length <= 1) return null;
+    costs.pop();
+    building.maxLevel = costs.length;
+    return `${id}.maxLevel`;
+  }
+
+  /** Add or remove a Yard level: the cap and tier tables always grow together. */
+  function changeYardLevels(dir) {
+    const s = D.structures;
+    const caps = s?.maxStructuresByYardLevel;
+    const tiers = s?.tierByYardLevel;
+    if (!Array.isArray(caps) || !Array.isArray(tiers)) return null;
+    if (dir > 0) {
+      const lastCap = caps[caps.length - 1] ?? 0;
+      caps.push(stepValue(lastCap, caps[caps.length - 2], 1));
+      const top = Math.max(
+        tiers[tiers.length - 1] ?? 1,
+        ...Object.values(s.types || {}).map((t) => (t.levels || []).length),
+      );
+      // A new Yard level unlocks one tier above the last, when a ladder has it.
+      tiers.push(Math.min(top, (tiers[tiers.length - 1] ?? 1) + 1));
+      return `maxStructuresByYardLevel.${caps.length - 1}`;
+    }
+    if (caps.length <= 3) return null;
+    caps.pop();
+    tiers.pop();
+    return `maxStructuresByYardLevel.${caps.length - 1}`;
+  }
+
   function clearDirty() {
     changedPaths.clear();
     state.dirty = 0;
@@ -1279,7 +1414,9 @@
     if (issues.length) return showIssues(issues);
     if (mode !== "github" || !GH.isConnected()) {
       toast("Offline snapshot — connect GitHub to save this edit");
-      return openConnect();
+      openConnect();
+      if (state.authError) showConnectError(state.authError);
+      return;
     }
     const docs = {};
     for (const pageId of state.dirtyPages) docs[pageOf(pageId).file] = dataOf(pageOf(pageId));
@@ -1297,8 +1434,14 @@
       showPull(result.pull, result.branch);
       toast(`Committed to ${result.branch} — PR #${result.pull.number} opened`);
     } catch (error) {
-      toast(`Save failed: ${error.message}`);
       paintSave();
+      // A refused token is why the save failed: say so and offer a new one.
+      if (noteAuthFailure(error)) {
+        openConnect(false);
+        showConnectError(state.authError);
+        return;
+      }
+      toast(`Save failed: ${error.message}`);
     }
   }
 
@@ -1401,7 +1544,8 @@
     let status;
     try {
       status = await GH.pullStatus(saved.number);
-    } catch {
+    } catch (error) {
+      noteAuthFailure(error);
       return; // keep the remembered state; the sheet shows the real error
     }
     if (status.merged || status.open === false) {
@@ -1428,6 +1572,8 @@
     $("#prTitle").textContent = `PR #${pull.number}`;
     $("#prLink").href = pull.html_url;
     $("#prBody").innerHTML = `<div class="pr-branch">${esc(branch)} → ${esc(GH.current()?.base || "main")}</div><p class="k">Loading checks…</p>`;
+    $("#prError").hidden = true;
+    $("#prSync").hidden = true;
     $("#prMerge").disabled = true;
     $("#prCheck").disabled = true;
     $("#prSheet").hidden = false;
@@ -1442,6 +1588,7 @@
     } catch (error) {
       stopPolling();
       $("#prCheck").disabled = false;
+      noteAuthFailure(error);
       $("#prBody").innerHTML = `<div class="pr-branch">${esc(branch)}</div><p class="sheet-error">${esc(error.message)}</p>`;
       return;
     }
@@ -1464,20 +1611,33 @@
           })
           .join("")
       : `<div class="pr-check"><span>no checks yet</span><span class="wait">waiting</span></div>`;
+    const base = GH.current()?.base || "main";
+    const behind = !status.merged && status.mergeableState === "behind";
     const line = status.merged
       ? "Merged"
-      : status.state === "success"
-        ? "All checks passed — ready to merge"
-        : status.state === "failure"
-          ? "A check failed"
-          : status.checks.length
-            ? "Checks running…"
-            : "Waiting for checks to start…";
+      : behind
+        ? "Checks passed on an older commit"
+        : status.state === "success"
+          ? "All checks passed — ready to merge"
+          : status.state === "failure"
+            ? "A check failed"
+            : status.checks.length
+              ? "Checks running…"
+              : "Waiting for checks to start…";
+    const ruled = status.mergeableState === "dirty"
+      ? "This branch has conflicts — resolve them on GitHub, then re-check."
+      : status.mergeableState === "blocked"
+        ? "A branch rule holds the merge until the checks pass."
+        : "";
     $("#prBody").innerHTML = `
-      <div class="pr-branch">${esc(branch)} → ${esc(GH.current()?.base || "main")}</div>
+      <div class="pr-branch">${esc(branch)} → ${esc(base)}</div>
       <div class="k">${line}</div>
+      ${behind ? `<p class="pr-note">${esc(base)} moved on — this branch is behind. Update it to rerun the checks, then merge.</p>` : ""}
+      ${ruled ? `<p class="pr-note">${esc(ruled)}</p>` : ""}
       <div class="pr-checks">${rows}</div>`;
-    $("#prMerge").disabled = status.merged || !(status.state === "success" && status.mergeable !== false);
+    $("#prSync").hidden = status.merged || !behind;
+    $("#prSync").disabled = false;
+    $("#prMerge").disabled = status.merged || behind || !(status.state === "success" && status.mergeable !== false);
     $("#prCheck").disabled = false;
     stopPolling();
     // GitHub starts the check runs after the commit lands, so the first look is almost
@@ -1493,6 +1653,7 @@
     const btn = $("#prMerge");
     btn.disabled = true;
     btn.textContent = "Merging…";
+    showPrError("");
     try {
       await GH.mergePull(pull.number, state.pullStatus?.sha);
       stopPolling();
@@ -1502,11 +1663,58 @@
       closeSheets();
       await loadFromGitHub(GH.current());
     } catch (error) {
-      toast(`Merge failed: ${error.message}`);
+      // GitHub refuses the merge once the base moved on. Say so in the sheet and
+      // offer the branch update that fixes it, instead of only a toast under the blur.
+      const base = GH.current()?.base || "main";
+      const message = movedOn(error)
+        ? `${base} moved on — update the branch, then merge again`
+        : `Merge failed: ${error.message}`;
+      showPrError(message);
+      noteAuthFailure(error);
+      if (movedOn(error)) $("#prSync").hidden = false;
+      else toast(message);
       btn.disabled = false;
       $("#prCheck").disabled = false;
     } finally {
       btn.textContent = "Merge";
+    }
+  }
+
+  /** GitHub's "not up to date" refusal: a 409, or a 405 naming the base branch. */
+  function movedOn(error) {
+    const message = String(error?.message || "");
+    return error?.status === 409 || /base branch was modified|not up to date|behind/i.test(message);
+  }
+
+  /** Sheet-level error line, so an open sheet's blur never hides the reason. */
+  function showPrError(message) {
+    const el = $("#prError");
+    if (!el) return;
+    el.hidden = !message;
+    el.textContent = message || "";
+  }
+
+  /** Merge the base branch into the PR's head, then re-check on the new commit. */
+  async function updatePullBranch() {
+    const pull = state.pull;
+    const btn = $("#prSync");
+    if (!pull) return;
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Updating…";
+    showPrError("");
+    try {
+      await GH.updateBranch(pull.number, state.pullStatus?.sha);
+      toast(`Branch updated from ${GH.current()?.base || "main"} — checks restarting`);
+      // GitHub answers 202 before the merge commit exists; give it a moment.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await showPull(pull, state.pullBranch, true);
+    } catch (error) {
+      showPrError(`Update failed: ${error.message}`);
+      noteAuthFailure(error);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
     }
   }
 
@@ -1584,10 +1792,31 @@
     if (act === "github") return openConnect();
     if (act === "connect") return runConnect();
     if (act === "demo-mode") return useSnapshot();
+    if (act === "reconnect") {
+      openConnect();
+      if (state.authError) showConnectError(state.authError);
+      return;
+    }
     if (act === "sheet-close") return closeSheets();
     if (act === "pr-check") return showPull(state.pull, state.pullBranch, true);
     if (act === "pr-merge") return mergePull();
+    if (act === "pr-sync") return updatePullBranch();
     if (act === "pr-resume") return resumePull();
+    if (act === "level-add" || act === "level-remove") {
+      const dir = act === "level-add" ? 1 : -1;
+      const path = target.dataset.kind === "building"
+        ? changeBuildingLevels(target.dataset.id, dir)
+        : changeTypeLevels(target.dataset.id, dir);
+      if (!path) return;
+      touchPath(path);
+      return refresh();
+    }
+    if (act === "yard-add" || act === "yard-remove") {
+      const path = changeYardLevels(act === "yard-add" ? 1 : -1);
+      if (!path) return;
+      touchPath(path);
+      return refresh();
+    }
     if (act === "copy") {
       navigator.clipboard?.writeText($("#jsonBody").textContent)
         .then(() => toast("Copied JSON"), () => toast("Copy blocked by the browser"));
@@ -1666,6 +1895,39 @@
   });
 
   /* ---------------------------------------------------------------- connection */
+
+  /** A 401, or a 403 that names the credentials, means the stored token is dead. */
+  function isAuthError(error) {
+    if (!error) return false;
+    const message = String(error.message || "");
+    return error.status === 401 || /bad credentials|token (?:was|is) (?:expired|revoked|invalid)/i.test(message);
+  }
+
+  /**
+   * A refused token used to drop the editor to the read-only snapshot behind a
+   * toast, so unsaved edits only surfaced when Save did nothing. Keep the reason
+   * on screen, with the path to a new token.
+   */
+  function noteAuthFailure(error) {
+    if (!isAuthError(error)) return false;
+    const where = mode === "github"
+      ? "Saving is blocked until you paste a new token."
+      : "You are on the read-only snapshot, so edits will not save.";
+    state.authError =
+      "GitHub refused the saved token — it may have expired or been revoked. " +
+      `${where} Paste a new token to keep editing.`;
+    paintAuth();
+    paintChrome();
+    return true;
+  }
+
+  function paintAuth() {
+    const el = $("#authBanner");
+    if (!el) return;
+    el.hidden = !state.authError;
+    if (state.authError) $("#authText").textContent = state.authError;
+  }
+
   function showConnectError(message) {
     const el = $("#connectError");
     el.hidden = false;
@@ -1705,6 +1967,8 @@
     button.textContent = "Connecting…";
     try {
       const info = await GH.connect({ token, owner, repo, base });
+      state.authError = null;
+      paintAuth();
       $("#ghToken").value = "";
       closeSheets();
       await loadFromGitHub(info);
@@ -1721,11 +1985,16 @@
   function paintChrome() {
     const c = GH.current();
     const live = mode === "github" && c;
-    $("#repoBtn").classList.toggle("live", Boolean(live));
+    const refused = Boolean(state.authError);
+    $("#repoBtn").classList.toggle("live", Boolean(live) && !refused);
     $("#repoLabel").textContent = live ? `${c.owner}/${c.repo}` : "Connect GitHub";
     $("#repoMeta").textContent = live ? `base ${c.base}` : "offline snapshot";
-    $("#repoState").textContent = live ? "connected" : "read-only";
-    $("#modeStatus").textContent = live ? "commits to a branch" : "read-only snapshot";
+    $("#repoState").textContent = refused ? "token refused" : live ? "connected" : "read-only";
+    $("#repoState").classList.toggle("bad", refused);
+    $("#repoState").classList.toggle("ok", !refused);
+    $("#modeStatus").textContent = refused
+      ? "token refused — not saving"
+      : live ? "commits to a branch" : "read-only snapshot";
     $("#syncStatus").textContent = live ? `github · ${c.base}` : "snapshot";
   }
 
@@ -1767,6 +2036,8 @@
 
   function useSnapshot() {
     GH.disconnect();
+    state.authError = null;
+    paintAuth();
     paintResume();
     closeSheets();
     loadSnapshot();
@@ -1786,7 +2057,8 @@
         await refreshResume(true);
         ready = true;
       } catch (error) {
-        toast(`GitHub: ${error.message}`);
+        // The token is stored but refused: keep the reason visible, not just a toast.
+        if (!noteAuthFailure(error)) toast(`GitHub: ${error.message}`);
       }
     }
     if (!ready) {
@@ -1801,9 +2073,13 @@
       rerender();
       updateCrumb(pageOf(state.page));
     }
-    // With nothing saved there is nowhere useful to land, so ask for the token
-    // straight away instead of showing a read-only snapshot nobody can save from.
-    if (!GH.isConnected()) openConnect(false);
+    // With nothing saved, or with a refused token, there is nowhere useful to
+    // land: ask for a token straight away instead of a snapshot nobody can save.
+    if (!GH.isConnected() || state.authError) {
+      openConnect(false);
+      if (state.authError) showConnectError(state.authError);
+    }
+    paintAuth();
     paintSave();
     new ResizeObserver(applyViewport).observe($("#app"));
     window.addEventListener("resize", applyViewport);

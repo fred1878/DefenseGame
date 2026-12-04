@@ -1,10 +1,17 @@
 import Phaser from "phaser";
-import { SPELL_BAR, townSpellBarIconDisplayPx } from "../../config";
+import { townSpellBarIconDisplayPx } from "../../config";
 import {
   autoCastFlagsForSlots,
   pruneAutoCastSpellIdsForSlots,
   toggleAutoCastSpellId,
 } from "../../content/spellBarAutoCast";
+import {
+  spellBarFromPages,
+  spellBarPages,
+  type SpellBarPage,
+  type SpellBarPages,
+  type SpellBarSource,
+} from "../../content/spellBarPages";
 import {
   poolSpellIconAlpha,
   isSpellPoolSelectable,
@@ -25,45 +32,52 @@ import {
   type SlotView,
 } from "../spellBarSort/SpellBarSortPanelBuild";
 import { SpellBarSortDrag } from "../spellBarSort/SpellBarSortDrag";
+import type { PageTabView } from "../spellBarSort/SpellBarSortPageTabs";
+import { openPageNameInput } from "../spellBarSort/pageNameInput";
 import {
   spellBarSortE2eSlotHitRects,
   spellBarSortE2eTapTargets,
   type SpellSortSlotHitRect,
 } from "../spellBarSort/SpellBarSortPanelE2E";
 
-export type SpellBarSortResult = {
-  slots: SpellId[];
-  autoCastSpellIds: SpellId[];
-};
+export type SpellBarSortResult = ReturnType<typeof spellBarFromPages>;
+
+/** Second tap on the same tab inside this window renames it. */
+export const PAGE_TAB_DOUBLE_TAP_MS = 400;
 
 /**
- * Town overlay: drag spells between the 4-slot bar and the full catalog pool.
- * Build, drag-and-drop and e2e helpers live in `ui/spellBarSort/`.
+ * Town overlay: drag spells between the 4-slot bar and the full catalog pool,
+ * across loadout pages. Build, drag-and-drop and e2e helpers live in
+ * `ui/spellBarSort/`.
  */
 export class SpellBarSortPanel {
   private readonly root: Phaser.GameObjects.Container;
   private readonly scene: Phaser.Scene;
-  private slots: SpellId[];
-  private autoCastSpellIds: SpellId[];
+  /** The only copy of the pages; the bar below is read from the active one. */
+  private readonly state: SpellBarPages;
   private readonly onDone: (result: SpellBarSortResult) => void;
   private readonly slotViews: SlotView[];
   private readonly renderPool: (filter: SpellPoolFilter) => PoolChip[];
+  private readonly renderPageTabs: (
+    pages: readonly SpellBarPage[],
+    active: number,
+  ) => PageTabView[];
+  private pageTabs: PageTabView[];
   private poolChips: PoolChip[];
   private readonly dragCtl: SpellBarSortDrag;
   private clearAllBtn: ReturnType<typeof createTouchButton> | null = null;
+  private closeNameInput: (() => void) | null = null;
+  private lastPageTap = { index: -1, at: 0 };
   private readonly modal: ModalPanel;
 
   constructor(
     scene: Phaser.Scene,
-    initialSlots: SpellId[],
-    autoCastSpellIds: SpellId[],
+    spellBar: SpellBarSource,
     onDone: (result: SpellBarSortResult) => void,
   ) {
     this.scene = scene;
     this.onDone = onDone;
-    this.slots = initialSlots.slice(0, SPELL_BAR.slotCount);
-    while (this.slots.length < SPELL_BAR.slotCount) this.slots.push("");
-    this.autoCastSpellIds = [...autoCastSpellIds];
+    this.state = spellBarPages(spellBar);
 
     const modal = openModalPanel(scene, {
       token: INPUT_MODALITY.townSpellSort,
@@ -71,24 +85,21 @@ export class SpellBarSortPanel {
     this.root = modal.root;
     this.modal = modal;
 
-    const ui = buildSpellBarSortPanelUi(
-      scene,
-      this.root,
-      this.slots,
-      this.autoCastSpellIds,
-      {
-        onSlotTap: (slotIndex) => this.onDropOnSlot(slotIndex),
-        onSlotLongPress: (slotIndex) => this.toggleAutoCast(slotIndex),
-        onPoolPointerDown: (spellId, pointer) =>
-          this.dragCtl.onPoolPointerDown(spellId, pointer),
-        onSchoolFilter: (filter) => this.applyPoolFilter(filter),
-        onClearAll: () => this.clearAllBar(),
-        onDone: () => this.finish(),
-      },
-    );
+    const ui = buildSpellBarSortPanelUi(scene, this.root, this.state, {
+      onSlotTap: (slotIndex) => this.onDropOnSlot(slotIndex),
+      onSlotLongPress: (slotIndex) => this.toggleAutoCast(slotIndex),
+      onPoolPointerDown: (spellId, pointer) =>
+        this.dragCtl.onPoolPointerDown(spellId, pointer),
+      onSchoolFilter: (filter) => this.applyPoolFilter(filter),
+      onPageTap: (index) => this.onPageTap(index),
+      onClearAll: () => this.clearAllBar(),
+      onDone: () => this.finish(),
+    });
     this.slotViews = ui.slotViews;
     this.renderPool = ui.renderPool;
     this.poolChips = ui.poolChips;
+    this.renderPageTabs = ui.renderPageTabs;
+    this.pageTabs = ui.pageTabs;
     this.clearAllBtn = ui.clearAllBtn;
     this.dragCtl = new SpellBarSortDrag(scene, this.slotViews, {
       onDropOnSlot: (index) => this.onDropOnSlot(index),
@@ -108,6 +119,18 @@ export class SpellBarSortPanel {
   }
 
   private finishCleanup: () => void = () => {};
+
+  private get page(): SpellBarPage {
+    return this.state.pages[this.state.activePage]!;
+  }
+
+  private get slots(): SpellId[] {
+    return this.page.slots;
+  }
+
+  private get autoCastSpellIds(): SpellId[] {
+    return this.page.autoCastSpellIds;
+  }
 
   private refreshSlotDisplay(): void {
     const iconSize = townSpellBarIconDisplayPx();
@@ -155,7 +178,16 @@ export class SpellBarSortPanel {
   private toggleAutoCast(slotIndex: number): void {
     const id = this.slots[slotIndex] ?? "";
     if (!id) return;
-    this.autoCastSpellIds = toggleAutoCastSpellId(this.autoCastSpellIds, id);
+    this.setAutoCastIds(toggleAutoCastSpellId(this.autoCastSpellIds, id));
+  }
+
+  private setSlots(next: SpellId[]): void {
+    this.page.slots = next;
+    this.refreshSlotDisplay();
+  }
+
+  private setAutoCastIds(ids: SpellId[]): void {
+    this.page.autoCastSpellIds = ids;
     this.refreshAutoCastBorders();
   }
 
@@ -179,27 +211,79 @@ export class SpellBarSortPanel {
     }
   }
 
-  private clearAllBar(): void {
-    this.slots = clearAllDefenseBarSlots();
-    this.autoCastSpellIds = pruneAutoCastSpellIdsForSlots(
-      this.autoCastSpellIds,
-      this.slots,
-    );
+  /**
+   * Tab press: the second tap inside the window renames. Tracking the tap here
+   * (not in the tab row) keeps the window across the rebuild a switch causes.
+   */
+  private onPageTap(index: number): void {
+    const now = performance.now();
+    const twice =
+      this.lastPageTap.index === index &&
+      now - this.lastPageTap.at < PAGE_TAB_DOUBLE_TAP_MS;
+    this.lastPageTap = { index, at: now };
+    if (twice) this.renamePage(index);
+    else this.selectPage(index);
+  }
+
+  /** Switch loadout pages; the bar, auto-cast rings and tabs follow. */
+  private selectPage(index: number): void {
+    if (!this.state.pages[index] || index === this.state.activePage) return;
+    this.dragCtl.reset();
+    this.state.activePage = index;
+    this.pageTabs = this.renderPageTabs(this.state.pages, index);
     this.refreshSlotDisplay();
+  }
+
+  /** Second tap on a tab: edit its name in place. */
+  private renamePage(index: number): void {
+    const page = this.state.pages[index];
+    if (!page) return;
+    // A click on the input to dismiss it must not count as another tab tap.
+    this.lastPageTap = { index: -1, at: 0 };
+    this.closeNameInput?.();
+    this.closeNameInput = null;
+    const frame = this.pageTabs.find((tab) => tab.index === index)?.frame;
+    if (!frame) return;
+    const bounds = frame.getBounds();
+    this.closeNameInput = openPageNameInput(this.scene, {
+      rect: {
+        x: bounds.centerX,
+        y: bounds.centerY,
+        width: bounds.width,
+        height: bounds.height,
+      },
+      initial: page.name,
+      onSubmit: (name) => {
+        this.closeNameInput = null;
+        page.name = name;
+        this.pageTabs = this.renderPageTabs(
+          this.state.pages,
+          this.state.activePage,
+        );
+      },
+      onCancel: () => {
+        this.closeNameInput = null;
+      },
+    });
+  }
+
+  private clearAllBar(): void {
+    this.setSlots(clearAllDefenseBarSlots());
+    this.setAutoCastIds(
+      pruneAutoCastSpellIdsForSlots(this.autoCastSpellIds, this.slots),
+    );
   }
 
   private togglePoolSpell(spellId: SpellId): void {
     const def = spellById(spellId);
     if (!def || !isSpellPoolSelectable(def)) return;
     const wasOnBar = this.slots.includes(spellId);
-    this.slots = toggleSpellOnDefenseBar(this.slots, spellId);
+    this.setSlots(toggleSpellOnDefenseBar(this.slots, spellId));
     if (wasOnBar) {
-      this.autoCastSpellIds = pruneAutoCastSpellIdsForSlots(
-        this.autoCastSpellIds,
-        this.slots,
+      this.setAutoCastIds(
+        pruneAutoCastSpellIdsForSlots(this.autoCastSpellIds, this.slots),
       );
     }
-    this.refreshSlotDisplay();
   }
 
   private onDropOnSlot(index: number): void {
@@ -207,33 +291,36 @@ export class SpellBarSortPanel {
     if (incoming === null) {
       const id = this.slots[index] ?? "";
       if (id) {
-        this.slots[index] = "";
-        this.refreshSlotDisplay();
+        const next = [...this.slots];
+        next[index] = "";
+        this.setSlots(next);
       }
       return;
     }
 
-    const existingAt = this.slots.indexOf(incoming);
-    if (existingAt >= 0) this.slots[existingAt] = "";
-    const displaced = this.slots[index] ?? "";
-    this.slots[index] = incoming;
+    const next = [...this.slots];
+    const existingAt = next.indexOf(incoming);
+    if (existingAt >= 0) next[existingAt] = "";
+    const displaced = next[index] ?? "";
+    next[index] = incoming;
     if (displaced && displaced !== incoming) {
-      const empty = this.slots.indexOf("");
-      if (empty >= 0) this.slots[empty] = displaced;
+      const empty = next.indexOf("");
+      if (empty >= 0) next[empty] = displaced;
     }
-    this.refreshSlotDisplay();
+    this.setSlots(next);
   }
 
   private finish(): void {
     this.finishCleanup();
-    this.onDone({
-      slots: [...this.slots],
-      autoCastSpellIds: [...this.autoCastSpellIds],
-    });
+    this.closeNameInput?.();
+    this.closeNameInput = null;
+    this.onDone(spellBarFromPages(this.state));
     this.destroy();
   }
 
   destroy(): void {
+    this.closeNameInput?.();
+    this.closeNameInput = null;
     this.dragCtl.reset();
     this.finishCleanup();
     this.modal.close();
@@ -244,6 +331,7 @@ export class SpellBarSortPanel {
     return spellBarSortE2eTapTargets(
       this.slotViews,
       this.poolChips,
+      this.pageTabs,
       this.clearAllBtn,
     );
   }

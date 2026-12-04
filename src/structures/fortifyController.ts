@@ -17,9 +17,11 @@ import {
   rebuildStructure,
   repairAllCost,
   repairAllStructures,
+  repairStructure,
   sellStructure,
   structureBuildCost,
   structureRebuildCost,
+  structureRepairCost,
   structureSellRefund,
   type StructureUpgradeQuote,
   structureUpgradeQuote,
@@ -52,7 +54,7 @@ export class FortifyController {
   /** Type armed for placing (tap a free tile to build). */
   armedType: StructureTypeId | null = null;
   selectedUid: string | null = null;
-  /** Structure being moved: the next tap on a free tile drops it there. */
+  /** Structure being dragged: it lands where the pointer is released. */
   movingUid: string | null = null;
 
   /**
@@ -222,6 +224,28 @@ export class FortifyController {
     return { kind: "selected", uid: this.selectedUid, message: r.message };
   }
 
+  /** Gold repairing just the selected structure costs right now (0: none, a ruin, or undamaged). */
+  selectedRepairCost(): number {
+    const s = this.selected();
+    return s ? structureRepairCost(this.cfg, s) : 0;
+  }
+
+  /** Repair the selected structure only (HP and charges), leaving the rest alone. */
+  repairSelected(): FortifyTapOutcome {
+    if (!this.selectedUid) {
+      return { kind: "refused", message: "Select a structure" };
+    }
+    const r = repairStructure(
+      this.cfg,
+      this.save,
+      this.selectedUid,
+      this.policy,
+    );
+    if (!r.ok) return { kind: "refused", message: r.message };
+    this.commit(r.save);
+    return { kind: "selected", uid: this.selectedUid, message: r.message };
+  }
+
   repairAll(): FortifyTapOutcome {
     const r = repairAllStructures(this.cfg, this.save, this.policy);
     if (!r.ok) return { kind: "refused", message: r.message };
@@ -256,10 +280,19 @@ export class FortifyController {
     return buildBand(this.cfg, this.rules());
   }
 
-  startMove(): boolean {
-    if (!this.selectedUid || this.selected()?.ruined === true) return false;
-    this.movingUid = this.selectedUid;
+  /** Pick a structure up for a drag: it follows the pointer until dropped. */
+  beginDragMove(uid: string): boolean {
+    const s = this.save.defense.structures.find((x) => x.uid === uid);
+    if (!s || s.ruined === true) return false;
+    this.selectedUid = uid;
+    this.movingUid = uid;
+    this.armedType = null;
     return true;
+  }
+
+  /** End a drag with the structure left where it was. */
+  cancelDrag(): void {
+    this.movingUid = null;
   }
 
   sellSelected(): FortifyTapOutcome {
@@ -280,9 +313,6 @@ export class FortifyController {
 
   tap(tileX: number, tileY: number): FortifyTapOutcome {
     const here = this.structureAt(tileX, tileY);
-    if (this.movingUid) {
-      return this.dropMoving(tileX, tileY);
-    }
     if (here) {
       this.select(here.uid);
       return {
@@ -312,8 +342,11 @@ export class FortifyController {
     return { kind: "refused", message: "Pick a structure below" };
   }
 
-  private dropMoving(tileX: number, tileY: number): FortifyTapOutcome {
-    const uid = this.movingUid!;
+  /** Drop the dragged structure on a tile: a refused tile leaves it where it was. */
+  dropDragged(tileX: number, tileY: number): FortifyTapOutcome {
+    const uid = this.movingUid;
+    if (!uid) return { kind: "refused", message: "Nothing is being moved" };
+    this.movingUid = null;
     const r = moveStructure(
       this.cfg,
       this.save,
@@ -322,11 +355,8 @@ export class FortifyController {
       tileY,
       this.rules(),
     );
-    if (!r.ok) {
-      return { kind: "refused", message: r.message };
-    }
+    if (!r.ok) return { kind: "refused", message: r.message };
     this.commit(r.save);
-    this.movingUid = null;
     return { kind: "moved", uid, message: r.message };
   }
 

@@ -328,10 +328,15 @@ describe("FortifyScene (real Phaser)", () => {
     );
   });
 
-  it("the footer buttons: Move, Done, Repair, Rebuild and Sell", () => {
+  it("a drag moves a structure to a valid tile only, and the card buttons act", () => {
+    type P = Phaser.Input.Pointer;
     type Inner = {
       ctl: { save: SaveGame; replaceSave(s: SaveGame): void };
       refresh(): void;
+      onDown(p: P): void;
+      onMove(p: P): void;
+      onUp(p: P): void;
+      downLayer: string;
     };
     const inner = fortify as unknown as Inner;
     const press = (name: string) => {
@@ -340,29 +345,67 @@ describe("FortifyScene (real Phaser)", () => {
       h().tap(t!.x, t!.y);
     };
     const first = () => fortify.e2eState().structures[0]!;
+    const ptr = fortify.input.activePointer;
+    const drag = (from: [number, number], to: [number, number]): void => {
+      const a = fortify.e2eTileScreenPoint(from[0], from[1]);
+      const b = fortify.e2eTileScreenPoint(to[0], to[1]);
+      ptr.x = a.x;
+      ptr.y = a.y;
+      Object.defineProperty(ptr, "isDown", { value: true, configurable: true });
+      inner.onDown(ptr);
+      ptr.x = b.x;
+      ptr.y = b.y;
+      inner.onMove(ptr);
+      inner.onUp(ptr);
+      Object.defineProperty(ptr, "isDown", {
+        value: false,
+        configurable: true,
+      });
+    };
+    inner.downLayer = "main";
     expect(fortify.e2eState().selected).toBe(first().uid);
 
-    // Move: the next free tile tap puts it there.
-    press("move");
-    expect(fortify.e2eState().hint).toMatch(/free tile/);
+    // Dragging the structure onto a free tile moves it there (no Move button).
+    expect(fortify.e2eGetUiTapTargets().move).toBeUndefined();
+    const gold = fortify.e2eState().gold;
     const to = freeTileOnRow(7);
-    fortify.e2eTapTile(to, 7);
+    drag([first().tileX, 6], [to, 7]);
     expect(first().tileX).toBe(to);
     expect(first().tileY).toBe(7);
+    expect(fortify.e2eState().gold).toBe(gold);
+
+    // A drop outside the build band is refused: it stays on its tile.
+    drag([to, 7], [to, 0]);
+    expect(first().tileX).toBe(to);
+    expect(first().tileY).toBe(7);
+    expect(fortify.e2eState().hint).toMatch(/edge/i);
     press("done");
     expect(fortify.e2eState().selected).toBeNull();
 
-    // Repair all: wear it down, then the header button restores it.
+    // Repair one: wear it down, select it, then the card's own Repair button.
     const max = getStructuresConfig().types.palisade.levels[1]!.hp;
-    const worn = inner.ctl.save;
-    inner.ctl.replaceSave({
-      ...worn,
-      defense: {
-        ...worn.defense,
-        structures: worn.defense.structures.map((st) => ({ ...st, hp: 10 })),
-      },
-    });
-    inner.refresh();
+    const wearTo = (hp: number): void => {
+      const s = inner.ctl.save;
+      inner.ctl.replaceSave({
+        ...s,
+        gold: 500,
+        defense: {
+          ...s.defense,
+          structures: s.defense.structures.map((st) => ({ ...st, hp })),
+        },
+      });
+      inner.refresh();
+    };
+    wearTo(10);
+    fortify.e2eTapTile(to, 7);
+    const goldBefore = fortify.e2eState().gold;
+    press("repair-one");
+    expect(first().hp).toBe(max);
+    expect(fortify.e2eState().gold).toBeLessThan(goldBefore);
+
+    // Repair all: wear it down again, then the header button restores it.
+    press("done");
+    wearTo(10);
     press("repair");
     expect(first().hp).toBe(max);
 
@@ -385,6 +428,52 @@ describe("FortifyScene (real Phaser)", () => {
     press("rebuild");
     expect(first().ruined).not.toBe(true);
     expect(first().hp).toBeGreaterThan(0);
+    press("sell");
+    expect(fortify.e2eState().structures).toHaveLength(0);
+
+    // A wide structure grabbed off its anchor keeps the grab offset: the ghost
+    // is anchored where it was grabbed, and releasing back on that tile is a
+    // no-op instead of shifting it by the corner it was held by.
+    const open = inner.ctl.save;
+    inner.ctl.replaceSave({
+      ...open,
+      gold: 500,
+      buildings: { ...open.buildings, yard: 2 },
+    });
+    inner.refresh();
+    fortify.e2eArm("ballista");
+    let spot: [number, number] | null = null;
+    for (let y = 2; y <= 4 && !spot; y++) {
+      for (let x = 0; x < defenseFieldTiles().cols - 1 && !spot; x++) {
+        fortify.e2eTapTile(x, y);
+        if (fortify.e2eState().structures.length === 1) spot = [x, y];
+      }
+    }
+    expect(spot).not.toBeNull();
+    fortify.e2eArm(null);
+    const [sx, sy] = spot!;
+    const held = fortify.e2eTileScreenPoint(sx + 1, sy + 1);
+    const away = fortify.e2eTileScreenPoint(sx + 3, sy + 1);
+    ptr.x = held.x;
+    ptr.y = held.y;
+    Object.defineProperty(ptr, "isDown", { value: true, configurable: true });
+    inner.onDown(ptr);
+    ptr.x = away.x;
+    ptr.y = away.y;
+    inner.onMove(ptr);
+    expect(fortify.e2eState().ghost).toMatchObject({
+      tileX: sx + 2,
+      tileY: sy,
+    });
+    ptr.x = held.x;
+    ptr.y = held.y;
+    inner.onMove(ptr);
+    inner.onUp(ptr);
+    Object.defineProperty(ptr, "isDown", {
+      value: false,
+      configurable: true,
+    });
+    expect(first()).toMatchObject({ tileX: sx, tileY: sy });
     press("sell");
     expect(fortify.e2eState().structures).toHaveLength(0);
   });

@@ -1,5 +1,6 @@
 import type { ItemDraft } from "../../gear/itemGen";
 import type { SpellId } from "../../content/spells";
+import type { SpellBarPage } from "../../content/spellBarPages";
 import type { SaveGear } from "../../gear/gearTypes";
 import type { SaveShops } from "../../gear/shops";
 import type {
@@ -16,6 +17,13 @@ export type SaveSpellBar = {
   slots: SpellId[];
   /** Spell ids with auto-cast enabled (long-press); follows the spell, not the slot index. */
   autoCastSpellIds: SpellId[];
+  /**
+   * Loadout pages (`SPELL_BAR_PAGE_COUNT`); `slots` / `autoCastSpellIds`
+   * mirror `pages[activePage]`, which is what defense reads. Filled in on
+   * load, so an older save can omit both.
+   */
+  pages?: SpellBarPage[];
+  activePage?: number;
   /** @deprecated Migrated to `autoCastSpellIds` on load. */
   autoCast?: boolean[];
 };

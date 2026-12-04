@@ -286,6 +286,41 @@ export function repairAllStructures(
   };
 }
 
+/**
+ * Pay for and apply a full repair (HP and charges) to one standing structure,
+ * leaving the rest of the layout alone. Ruins are rebuilt, not repaired.
+ */
+export function repairStructure(
+  cfg: StructuresConfig,
+  save: SaveGame,
+  uid: string,
+  policy?: EconomyPolicy,
+): StructureEconomyResult {
+  const target = save.defense.structures.find((s) => s.uid === uid);
+  if (!target) return fail(save, "Nothing there");
+  if (target.ruined === true) return fail(save, "Rebuild it instead");
+  const cost = structureRepairCost(cfg, target);
+  if (cost <= 0) return fail(save, "Nothing to repair");
+  if (!hasEnoughGold(save, cost, policy)) {
+    return fail(save, `Need ${cost}g (have ${save.gold}g)`);
+  }
+  const repaired: PlacedStructure = {
+    ...target,
+    ...freshStats(cfg.types[target.typeId], target.level),
+  };
+  const structures = save.defense.structures.map((s) =>
+    s.uid === uid ? repaired : s,
+  );
+  return {
+    ok: true,
+    save: {
+      ...withStructures(save, structures),
+      gold: spendGold(save.gold, cost, policy),
+    },
+    message: `${cfg.types[target.typeId].label} repaired for ${cost}g`,
+  };
+}
+
 /** Rebuild a ruin in place at full HP and charges. */
 export function rebuildStructure(
   cfg: StructuresConfig,
