@@ -1480,9 +1480,10 @@
   const changedPaths = new Set();
   function markDirty(el) {
     if (el?.dataset.path) changedPaths.add(`${state.page}:${el.dataset.path}`);
-    state.dirty = changedPaths.size;
-    state.dirtyPages.add(state.page);
-    if (el?.closest) el.closest(".field")?.classList.add("changed");
+    reconcileEdits();
+    // Typing the loaded value back clears the marker on the field in hand, not just
+    // on the next render.
+    if (el?.closest) el.closest(".field")?.classList.toggle("changed", isMarked(el?.dataset.path));
     paintSave();
     renderNav();
     validateDocs();
@@ -1492,8 +1493,7 @@
   /** Dirty bookkeeping for a change that is not a single input (array length edits). */
   function touchPath(path) {
     changedPaths.add(`${state.page}:${path}`);
-    state.dirty = changedPaths.size;
-    state.dirtyPages.add(state.page);
+    reconcileEdits();
     paintSave();
     renderNav();
     validateDocs();
@@ -1515,7 +1515,55 @@
   function touchPathOn(pageId, path) {
     if (!path) return;
     changedPaths.add(`${pageId}:${path}`);
-    state.dirtyPages.add(pageId);
+    reconcileEdits();
+  }
+
+  /** Each file as it was loaded, parsed once per load (the text changes on reload). */
+  const loadedCache = new Map();
+  function loadedDoc(dataKey) {
+    const text = canonical[dataKey];
+    if (!text) return null;
+    const hit = loadedCache.get(dataKey);
+    if (hit && hit.text === text) return hit.doc;
+    let doc = null;
+    try {
+      doc = JSON.parse(text);
+    } catch {
+      doc = null;
+    }
+    loadedCache.set(dataKey, { text, doc });
+    return doc;
+  }
+
+  /**
+   * Does this path hold the value its file was loaded with? A path that resolves in
+   * neither document (`add.<key>`, `obstacles.remove`) is bookkeeping for a row that
+   * was added or removed, so it is never settled here and keeps its entry.
+   */
+  function matchesLoaded(pageId, path) {
+    const page = PAGES.find((p) => p.id === pageId);
+    const dataKey = page ? DATA_KEYS[page.id] || page.id : null;
+    if (!dataKey) return false;
+    const before = valueAt(loadedDoc(dataKey), path);
+    const after = valueAt(pageRoot(pageId), path);
+    if (before === undefined && after === undefined) return false;
+    return JSON.stringify(before) === JSON.stringify(after);
+  }
+
+  /**
+   * Forget edits that are back to the loaded file (55 → 56 → 55), so the unsaved
+   * count and the review sheet only cover what a save would really commit.
+   */
+  function reconcileEdits() {
+    const pages = new Set();
+    for (const entry of [...changedPaths]) {
+      const cut = entry.indexOf(":");
+      if (cut < 1) continue;
+      const pageId = entry.slice(0, cut);
+      if (matchesLoaded(pageId, entry.slice(cut + 1))) changedPaths.delete(entry);
+      else pages.add(pageId);
+    }
+    state.dirtyPages = pages;
     state.dirty = changedPaths.size;
   }
 
@@ -2119,8 +2167,7 @@
     }
     changedPaths.clear();
     for (const entry of draft.changedPaths || []) changedPaths.add(entry);
-    state.dirtyPages = new Set(draft.dirtyPages || []);
-    state.dirty = changedPaths.size;
+    reconcileEdits();
     buildPages();
     buildVocab();
     validateDocs();
@@ -2327,7 +2374,7 @@
         applied += 1;
       }
     }
-    state.dirty = changedPaths.size;
+    reconcileEdits();
     validateDocs();
     paintSave();
     renderNav();
