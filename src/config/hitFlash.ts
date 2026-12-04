@@ -18,9 +18,7 @@ export function hitFlashDurationMs(): number {
 }
 
 /** Flash tween for one family; it carries its own duration, defaulted at load. */
-export function hitFlashDurationMsFor(
-  family: PresentationFamily,
-): number {
+export function hitFlashDurationMsFor(family: PresentationFamily): number {
   return hitFlashFamilyEntry(family).durationMs;
 }
 
