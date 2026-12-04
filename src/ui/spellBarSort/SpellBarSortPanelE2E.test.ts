@@ -36,6 +36,18 @@ describe("spellBarSortE2e leftover branches", () => {
     expect(out["spell-sort-slot-0"]).toEqual({ x: 5, y: 5 });
     expect(out["spell-sort-pool-fire_bolt"]).toEqual({ x: 5, y: 5 });
     expect(out["spell-sort-clear-all"]).toBeUndefined();
+    expect(out["spell-sort-done"]).toBeUndefined();
+    rect.mockRestore();
+  });
+
+  it("exposes the Done button as the close target", () => {
+    const rect = vi
+      .spyOn(touchButton, "interactiveObjectScreenRect")
+      .mockReturnValue({ x: 0, y: 0, width: 10, height: 10 });
+    const out = spellBarSortE2eTapTargets([], [], [], null, {
+      container: {},
+    } as never);
+    expect(out["spell-sort-done"]).toEqual({ x: 5, y: 5 });
     rect.mockRestore();
   });
 
