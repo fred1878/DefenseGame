@@ -337,6 +337,15 @@ window.CONFIG_VALIDATE = (() => {
       }
     });
 
+    // A shop level is bought by a building rung: the game caps purchases at
+    // min(maxLevel, levels.length), so a paid level with no override row is inert.
+    for (const [id, b] of Object.entries(docs["buildings.json"] || {})) {
+      const levels = docs["shops.json"]?.[id]?.levels;
+      if (Array.isArray(levels) && Array.isArray(b?.costByLevel) && levels.length !== b.costByLevel.length) {
+        add("shops.json", `${id}.levels`, `needs one row per ${id} level (${b.costByLevel.length} costs)`);
+      }
+    }
+
     const mapIds = new Set((docs["defense-maps.json"]?.maps || []).map((m) => m?.id).filter(Boolean));
     const defaultMap = docs["defense-maps.json"]?.defaultMapId;
     if (defaultMap && !mapIds.has(defaultMap)) {
