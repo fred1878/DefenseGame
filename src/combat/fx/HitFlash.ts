@@ -62,7 +62,7 @@ function applyTint(
     return;
   }
 
-  const entry = hitFlashFamilyEntry(presentationFamily(damageType));
+  const entry = hitFlashFamilyEntry(damageType);
 
   if (entry.alphaFade) {
     sprite.setAlpha(Math.max(entry.peakAlpha * strength, 0.001));
