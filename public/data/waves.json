@@ -1,6 +1,6 @@
 {
   "1": {
-    "rewardGold": 25,
+    "rewardGold": 70,
     "groups": [
       {
         "atMs": 0,
@@ -11,7 +11,7 @@
     ]
   },
   "2": {
-    "rewardGold": 32,
+    "rewardGold": 100,
     "groups": [
       {
         "atMs": 0,
@@ -28,7 +28,7 @@
     ]
   },
   "3": {
-    "rewardGold": 40,
+    "rewardGold": 140,
     "groups": [
       {
         "atMs": 0,
@@ -63,7 +63,7 @@
     ]
   },
   "4": {
-    "rewardGold": 55,
+    "rewardGold": 170,
     "groups": [
       {
         "atMs": 0,
@@ -104,12 +104,12 @@
     ]
   },
   "5": {
-    "rewardGold": 70,
+    "rewardGold": 200,
     "groups": [
       {
         "atMs": 0,
-        "enemyId": "grunt_t2",
-        "count": 4,
+        "enemyId": "grunt",
+        "count": 5,
         "intervalMs": 4170
       },
       {
@@ -143,13 +143,13 @@
         "intervalMs": 12000
       },
       {
-        "atMs": 12000,
+        "atMs": 32000,
         "enemyId": "reaver",
         "count": 1,
         "intervalMs": 0
       },
       {
-        "atMs": 15000,
+        "atMs": 35000,
         "enemyId": "slow_siege",
         "count": 1,
         "intervalMs": 0
@@ -163,7 +163,7 @@
     ]
   },
   "6": {
-    "rewardGold": 85,
+    "rewardGold": 220,
     "groups": [
       {
         "atMs": 0,
@@ -175,13 +175,13 @@
         "atMs": 0,
         "enemyId": "grunt_t2",
         "count": 5,
-        "intervalMs": 4380
+        "intervalMs": 6000
       },
       {
         "atMs": 3000,
         "enemyId": "fast_sapper_t2",
-        "count": 3,
-        "intervalMs": 900
+        "count": 4,
+        "intervalMs": 9000
       },
       {
         "atMs": 3000,
@@ -196,44 +196,56 @@
         "intervalMs": 0
       },
       {
-        "atMs": 6000,
+        "atMs": 40000,
+        "enemyId": "lobber_t2",
+        "count": 1,
+        "intervalMs": 0
+      },
+      {
+        "atMs": 20001,
         "enemyId": "bruiser_t2",
         "count": 2,
-        "intervalMs": 20000
+        "intervalMs": 30000
       },
       {
         "atMs": 7000,
         "enemyId": "arrow_rain_archer_t2",
-        "count": 2,
-        "intervalMs": 8000
+        "count": 3,
+        "intervalMs": 12000
       },
       {
-        "atMs": 15000,
+        "atMs": 32000,
         "enemyId": "charger",
+        "count": 1,
+        "intervalMs": 0
+      },
+      {
+        "atMs": 50000,
+        "enemyId": "bruiser",
         "count": 1,
         "intervalMs": 0
       }
     ]
   },
   "7": {
-    "rewardGold": 100,
+    "rewardGold": 240,
     "groups": [
       {
         "atMs": 0,
         "enemyId": "grunt_t2",
         "count": 8,
-        "intervalMs": 630
+        "intervalMs": 8000
       },
       {
-        "atMs": 2600,
+        "atMs": 26000,
         "enemyId": "fast_sapper_t2",
         "count": 2,
-        "intervalMs": 850
+        "intervalMs": 8500
       },
       {
-        "atMs": 3000,
+        "atMs": 7002,
         "enemyId": "slow_siege",
-        "count": 1,
+        "count": 2,
         "intervalMs": 0
       },
       {
@@ -243,7 +255,7 @@
         "intervalMs": 0
       },
       {
-        "atMs": 3200,
+        "atMs": 15000,
         "enemyId": "bruiser_t2",
         "count": 2,
         "intervalMs": 1050
@@ -267,10 +279,10 @@
         "intervalMs": 2100
       },
       {
-        "atMs": 5600,
+        "atMs": 15600,
         "enemyId": "javelineer_t2",
         "count": 2,
-        "intervalMs": 2100
+        "intervalMs": 6000
       },
       {
         "atMs": 8500,
@@ -281,13 +293,13 @@
     ]
   },
   "8": {
-    "rewardGold": 115,
+    "rewardGold": 240,
     "groups": [
       {
         "atMs": 0,
         "enemyId": "grunt_t2",
         "count": 11,
-        "intervalMs": 650
+        "intervalMs": 1800
       },
       {
         "atMs": 2200,
@@ -303,14 +315,8 @@
       },
       {
         "atMs": 2800,
-        "enemyId": "charger_t2",
-        "count": 2,
-        "intervalMs": 950
-      },
-      {
-        "atMs": 2800,
         "enemyId": "bruiser_t2",
-        "count": 3,
+        "count": 2,
         "intervalMs": 1000
       },
       {
@@ -320,13 +326,19 @@
         "intervalMs": 0
       },
       {
-        "atMs": 3200,
-        "enemyId": "ward",
+        "atMs": 26000,
+        "enemyId": "lobber",
         "count": 1,
         "intervalMs": 0
       },
       {
-        "atMs": 3200,
+        "atMs": 22000,
+        "enemyId": "ward",
+        "count": 2,
+        "intervalMs": 0
+      },
+      {
+        "atMs": 22000,
         "enemyId": "arrow_rain_archer_t2",
         "count": 2,
         "intervalMs": 2000
@@ -334,13 +346,13 @@
       {
         "atMs": 4800,
         "enemyId": "javelineer_t2",
-        "count": 2,
-        "intervalMs": 1900
+        "count": 5,
+        "intervalMs": 9000
       }
     ]
   },
   "9": {
-    "rewardGold": 130,
+    "rewardGold": 300,
     "groups": [
       {
         "atMs": 0,
@@ -399,7 +411,7 @@
     ]
   },
   "10": {
-    "rewardGold": 170,
+    "rewardGold": 320,
     "groups": [
       {
         "atMs": 0,
@@ -464,7 +476,7 @@
     ]
   },
   "11": {
-    "rewardGold": 175,
+    "rewardGold": 340,
     "groups": [
       {
         "atMs": 0,
@@ -523,7 +535,7 @@
     ]
   },
   "12": {
-    "rewardGold": 200,
+    "rewardGold": 370,
     "groups": [
       {
         "atMs": 0,
@@ -588,7 +600,7 @@
     ]
   },
   "13": {
-    "rewardGold": 215,
+    "rewardGold": 400,
     "groups": [
       {
         "atMs": 0,
@@ -671,7 +683,7 @@
     ]
   },
   "14": {
-    "rewardGold": 230,
+    "rewardGold": 500,
     "groups": [
       {
         "atMs": 0,
@@ -754,7 +766,7 @@
     ]
   },
   "15": {
-    "rewardGold": 245,
+    "rewardGold": 600,
     "groups": [
       {
         "atMs": 0,
@@ -843,7 +855,7 @@
     ]
   },
   "16": {
-    "rewardGold": 260,
+    "rewardGold": 700,
     "groups": [
       {
         "atMs": 0,
@@ -932,7 +944,7 @@
     ]
   },
   "17": {
-    "rewardGold": 280,
+    "rewardGold": 800,
     "groups": [
       {
         "atMs": 0,
@@ -1027,7 +1039,7 @@
     ]
   },
   "18": {
-    "rewardGold": 300,
+    "rewardGold": 1000,
     "groups": [
       {
         "atMs": 0,
@@ -1128,7 +1140,7 @@
     ]
   },
   "19": {
-    "rewardGold": 320,
+    "rewardGold": 1500,
     "groups": [
       {
         "atMs": 0,
@@ -1229,7 +1241,7 @@
     ]
   },
   "20": {
-    "rewardGold": 360,
+    "rewardGold": 2000,
     "groups": [
       {
         "atMs": 0,
