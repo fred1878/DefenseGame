@@ -26,11 +26,6 @@ import {
 const YARD = "town_special_gravewright_yard";
 const YARD_TAP = `town-building-${YARD}`;
 
-/** Town's private building controls, read through a structural view (tests only). */
-type TownInternals = TownScene & {
-  buildingControls: ReadonlyMap<string, TownBuildingControl>;
-};
-
 /**
  * Regression: the night that unlocks the Yard must leave its plot usable in
  * Town once the night is won. A plate that kept the locked state after the
@@ -38,11 +33,20 @@ type TownInternals = TownScene & {
  */
 describe("Gravewright's Yard after the unlock night (real Phaser)", () => {
   let boot: TownBoot;
-  let town: TownInternals;
+  let town: TownScene;
   const h = () => boot.h;
 
+  /** Town's private building controls, read through a structural view (tests only). */
+  function controls(): ReadonlyMap<string, TownBuildingControl> {
+    return (
+      town as unknown as {
+        buildingControls: ReadonlyMap<string, TownBuildingControl>;
+      }
+    ).buildingControls;
+  }
+
   const plate = (buildingId: string) =>
-    town.buildingControls.get(buildingId)!.bakeArt().plate;
+    controls().get(buildingId)!.bakeArt().plate;
 
   /** Text on a building's plate (baked plates hide their parts, not remove them). */
   const plateTexts = (buildingId: string): string[] =>
@@ -59,7 +63,7 @@ describe("Gravewright's Yard after the unlock night (real Phaser)", () => {
         buildings: { ...s.buildings, yard: 0 },
       }),
     });
-    town = boot.town as TownInternals;
+    town = boot.town;
     await h().stepUntil(
       () => isTownReachableReady(h().game, getDataStore(town.registry)),
       { maxFrames: 3000 },
@@ -84,7 +88,7 @@ describe("Gravewright's Yard after the unlock night (real Phaser)", () => {
     h().step(5);
     expect(e2e.nightEnded()).toBe(true);
     tapDefense(h(), defense, "defense-return-to-town");
-    town = (await waitForScene<TownScene>(h(), "Town")) as TownInternals;
+    town = await waitForScene<TownScene>(h(), "Town");
     expect(peekSave(town.registry)?.night).toBe(unlock);
 
     // The won night unlocks the plot: it now shows "Build", and the plate is
