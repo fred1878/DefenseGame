@@ -86,5 +86,16 @@
     "labels": 31,
     "textures": 0,
     "icons": 0
+  },
+  {
+    "menu": "spellSort",
+    "from": "Daylit Beacon",
+    "medianMs": 2.09,
+    "minMs": 1.92,
+    "objects": 199,
+    "texts": 102,
+    "labels": 102,
+    "textures": 0,
+    "icons": 0
   }
 ]

@@ -20,6 +20,7 @@ export function spellBarSortE2eTapTargets(
   poolChips: readonly PoolChip[],
   pageTabs: readonly PageTabView[],
   clearAllBtn: ReturnType<typeof createTouchButton> | null,
+  doneBtn: ReturnType<typeof createTouchButton> | null = null,
 ): E2eTapTargets {
   const out: E2eTapTargets = {};
   for (let i = 0; i < slotViews.length; i++) {
@@ -33,6 +34,7 @@ export function spellBarSortE2eTapTargets(
     addButtonTapTarget(out, `spell-sort-pool-${chip.spellId}`, chip.frame);
   }
   addButtonTapTarget(out, "spell-sort-clear-all", clearAllBtn?.container);
+  addButtonTapTarget(out, "spell-sort-done", doneBtn?.container);
   return out;
 }
 
