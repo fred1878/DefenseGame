@@ -125,6 +125,10 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      # Before `npm ci`: the check only reads JSON and validate.js, and a config
+      # PR should go red in seconds rather than after the install.
+      - name: Config data (public/data references and level counts)
+        run: npm run check:data
       - run: npm ci --include=dev
       - name: Lean install lock in sync (package-lock.lean.json)
         run: node scripts/write-lean-lock.mjs --check
