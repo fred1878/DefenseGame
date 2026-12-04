@@ -26,8 +26,9 @@ damage above 0, challenge rating 0 or more, a known behaviour and damage type, a
 `defaultDetourCells <= maxDetourCells`). It also checks references *between* files: a wave group's
 `enemyId`, a unique's `baseId`, a shop's consumables, a town slot's `buildingId`, a town building's
 `opensShop` (a `shops.json` id) and `upgradeId` (a `buildings.json` id), the default map and a
-pact's trees must all exist. Anything invalid outlines the field (or the table cell), blocks
-the commit and is counted in the header pill, so a stale reference cannot reach a PR.
+pact's trees must all exist, and a shop's `levels` needs one row per `buildings.<id>.costByLevel`
+rung (a missing array counts as zero rows). Anything invalid outlines the field (or the table cell),
+blocks the commit and is counted in the header pill, so a stale reference cannot reach a PR.
 
 A hand-edited PR never goes through the editor, so CI runs the same file: `npm run check:data`
 (`scripts/check-config-data.mjs`) loads every `public/data/*.json` through `public/validate.js` and
@@ -61,7 +62,10 @@ The add, duplicate and delete controls edit the live document, not a mockup:
   price multiplier, item-level offsets, reroll and request counts, and the rarity spread — and adds
   missing keys from L1 with **+ set** / **+ 0**. **+ Level / − Level** add or remove the override row
   and the building cost rung that buys it together; **+ Level** on trader/blacksmith under Buildings
-  does the same from the other side.
+  does the same from the other side. If a hand-authored shop has no `levels` array — or fewer rows
+  than the costs it already pays for — **+ Level** fills the gap first (an empty row inherits L1) and
+  the toast says how many rows it added, so the two counts end up equal instead of a paid level with
+  nothing behind it.
 - **Families** (Items) edit each threshold's piece count, description and its modifier/mechanic
   rows in place; **Town buildings** edit label, footprint and unlock flags; **Pacts** edit name,
   icon, the two paired trees (tap a tree to pair or swap) and each rank's modifiers/procs.
