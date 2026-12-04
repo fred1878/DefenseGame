@@ -68,7 +68,7 @@ export class SpellBarSortPanel {
   private readonly root: Phaser.GameObjects.Container;
   private readonly scene: Phaser.Scene;
   /** The only copy of the pages; the bar below is read from the active one. */
-  private readonly state: SpellBarPages;
+  private state: SpellBarPages;
   private readonly onDone: (result: SpellBarSortResult) => void;
   private readonly slotViews: SlotView[];
   private readonly renderPool: (
@@ -90,7 +90,7 @@ export class SpellBarSortPanel {
   private readonly dragCtl: SpellBarSortDrag;
   private readonly renderCardUi: (card: SpellCardRender) => void;
   /** Gear and talents the card prices; null reads as an empty loadout. */
-  private readonly loadout: Pick<SaveGame, "gear" | "talents"> | null;
+  private loadout: Pick<SaveGame, "gear" | "talents"> | null;
   /** Slot the contribution card describes; taps and drops set it. */
   private selectedSlot = 0;
   private clearAllBtn: ReturnType<typeof createTouchButton> | null = null;
@@ -98,6 +98,13 @@ export class SpellBarSortPanel {
   private closeNameInput: (() => void) | null = null;
   private lastPageTap = { index: -1, at: 0 };
   private readonly modal: ModalPanel;
+  /** Scene listeners are attached only while the sheet is open. */
+  private inputAttached = false;
+  /** Last card drawn, so a reopen that changed nothing rebuilds nothing. */
+  private lastCardKey: string | null = null;
+  /** Page names + active index the tab row was built for. */
+  private lastTabsKey = "";
+  private destroyed = false;
 
   constructor(
     scene: Phaser.Scene,
@@ -135,6 +142,7 @@ export class SpellBarSortPanel {
     this.poolChips = ui.poolChips();
     this.renderPageTabs = ui.renderPageTabs;
     this.pageTabs = ui.pageTabs;
+    this.lastTabsKey = this.tabsKey();
     this.renderCardUi = ui.renderCard;
     this.clearAllBtn = ui.clearAllBtn;
     this.doneBtn = ui.doneBtn;
@@ -145,20 +153,49 @@ export class SpellBarSortPanel {
 
     this.refreshSlotDisplay();
     this.refreshAutoCastBorders();
-
-    const { onPointerMove, onPointerUp } = this.dragCtl;
-    scene.input.on("pointermove", onPointerMove);
-    scene.input.on("pointerup", onPointerUp);
-    this.finishCleanup = () => {
-      scene.input.off("pointermove", onPointerMove);
-      scene.input.off("pointerup", onPointerUp);
-    };
+    this.attachInput();
   }
 
-  private finishCleanup: () => void = () => {};
+  private attachInput(): void {
+    if (this.inputAttached) return;
+    this.inputAttached = true;
+    this.scene.input.on("pointermove", this.dragCtl.onPointerMove);
+    this.scene.input.on("pointerup", this.dragCtl.onPointerUp);
+  }
+
+  private detachInput(): void {
+    if (!this.inputAttached) return;
+    this.inputAttached = false;
+    this.scene.input.off("pointermove", this.dragCtl.onPointerMove);
+    this.scene.input.off("pointerup", this.dragCtl.onPointerUp);
+  }
+
+  /** True while the sheet is on screen (a closed sheet stays built for reuse). */
+  get isOpen(): boolean {
+    return !this.destroyed && !this.modal.suspended;
+  }
 
   private get page(): SpellBarPage {
     return this.state.pages[this.state.activePage]!;
+  }
+
+  /** What the tab row shows, so a refresh can tell whether it is stale. */
+  private tabsKey(): string {
+    return JSON.stringify({
+      active: this.state.activePage,
+      names: this.state.pages.map((page) => page.name),
+    });
+  }
+
+  /** Rebuild the tab row only when a name or the active page changed. */
+  private syncPageTabs(): void {
+    const key = this.tabsKey();
+    if (key === this.lastTabsKey) return;
+    this.lastTabsKey = key;
+    this.pageTabs = this.renderPageTabs(
+      this.state.pages,
+      this.state.activePage,
+    );
   }
 
   private get slots(): SpellId[] {
@@ -218,19 +255,31 @@ export class SpellBarSortPanel {
   /** Redraws the selected slot's card from the bar and the save loadout. */
   private renderCard(): void {
     const spell = spellById(this.slots[this.selectedSlot] ?? "") ?? null;
+    const autoCast =
+      autoCastFlagsForSlots(this.slots, this.autoCastSpellIds)[
+        this.selectedSlot
+      ] ?? false;
+    const model = spell
+      ? spellCardModel(spell, {
+          gear: this.loadout?.gear ?? EMPTY_LOADOUT.gear,
+          talents: this.loadout?.talents ?? EMPTY_LOADOUT.talents,
+        })
+      : null;
+    // A warm reopen redraws the same card: the card is ~40 labels, so only a
+    // different slot, spell, auto-cast flag or loadout rebuilds it.
+    const key = JSON.stringify({
+      slot: this.selectedSlot,
+      spell: spell?.id ?? "",
+      autoCast,
+      model,
+    });
+    if (key === this.lastCardKey) return;
+    this.lastCardKey = key;
     this.renderCardUi({
       slotNumber: this.selectedSlot + 1,
       spell,
-      autoCast:
-        autoCastFlagsForSlots(this.slots, this.autoCastSpellIds)[
-          this.selectedSlot
-        ] ?? false,
-      model: spell
-        ? spellCardModel(spell, {
-            gear: this.loadout?.gear ?? EMPTY_LOADOUT.gear,
-            talents: this.loadout?.talents ?? EMPTY_LOADOUT.talents,
-          })
-        : null,
+      autoCast,
+      model,
       onClear: () => this.clearSelectedSlot(),
     });
     this.syncPoolChips();
@@ -319,7 +368,7 @@ export class SpellBarSortPanel {
     if (!this.state.pages[index] || index === this.state.activePage) return;
     this.dragCtl.reset();
     this.state.activePage = index;
-    this.pageTabs = this.renderPageTabs(this.state.pages, index);
+    this.syncPageTabs();
     this.refreshSlotDisplay();
   }
 
@@ -345,10 +394,7 @@ export class SpellBarSortPanel {
       onSubmit: (name) => {
         this.closeNameInput = null;
         page.name = name;
-        this.pageTabs = this.renderPageTabs(
-          this.state.pages,
-          this.state.activePage,
-        );
+        this.syncPageTabs();
       },
       onCancel: () => {
         this.closeNameInput = null;
@@ -406,24 +452,74 @@ export class SpellBarSortPanel {
     this.setSlots(next);
   }
 
+  /**
+   * Done: report the pages and close without destroying, like a shop panel.
+   * Town keeps the built sheet, so the next open is a refresh (reopen).
+   */
   private finish(): void {
-    this.finishCleanup();
     this.closeNameInput?.();
     this.closeNameInput = null;
     this.onDone(spellBarFromPages(this.state));
-    this.destroy();
+    this.close();
   }
 
-  destroy(): void {
+  /** Hide the sheet but keep everything built, releasing the modal input. */
+  close(): void {
+    if (this.destroyed || this.modal.suspended) return;
     this.closeNameInput?.();
     this.closeNameInput = null;
     this.dragCtl.reset();
-    this.finishCleanup();
+    this.detachInput();
+    this.modal.suspend();
+  }
+
+  /**
+   * Show the closed sheet again on the current save. The pages are re-read from
+   * `spellBar` (spells unlocked or the bar changed since it closed), the active
+   * page is kept when it still exists, and the card only rebuilds if its slot,
+   * spell or loadout changed.
+   */
+  reopen(
+    spellBar: SpellBarSource,
+    loadout: Pick<SaveGame, "gear" | "talents"> | null = null,
+  ): void {
+    if (this.destroyed)
+      throw new Error("SpellBarSortPanel.reopen after destroy");
+    if (this.isOpen) return;
+    const next = spellBarPages(spellBar);
+    this.state.pages = next.pages;
+    this.state.activePage = Math.min(
+      this.state.activePage,
+      Math.max(0, next.pages.length - 1),
+    );
+    this.loadout = loadout;
+    this.selectedSlot = Math.min(this.selectedSlot, this.page.slots.length - 1);
+    this.modal.resume();
+    this.attachInput();
+    // Tabs and pool chips are only stale if what they show changed; the bar,
+    // the markers and the card are re-read from the page below.
+    this.syncPageTabs();
+    this.setSelectedSlotUi(this.selectedSlot);
+    this.refreshSlotDisplay();
+  }
+
+  destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    this.closeNameInput?.();
+    this.closeNameInput = null;
+    this.dragCtl.reset();
+    this.detachInput();
+    // A suspended root is inactive, and `close` only destroys an active one:
+    // resume just so the teardown can take effect (it re-acquires the lease the
+    // close below releases).
+    if (this.modal.suspended) this.modal.resume();
     this.modal.close();
   }
 
-  /** E2E: slot centers in game coords (540×1200). */
+  /** E2E: slot centers in game coords (540×1200), only while the sheet is up. */
   e2eTapTargets(): Record<string, { x: number; y: number }> {
+    if (!this.isOpen) return {};
     return spellBarSortE2eTapTargets(
       this.slotViews,
       this.poolChips,

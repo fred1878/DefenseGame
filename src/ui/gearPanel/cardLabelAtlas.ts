@@ -40,7 +40,7 @@ import {
 } from "../hud/plateBitmapFont";
 import { UI_FONT_FAMILY } from "../layout/uiTextStyle";
 import { DG_TITLE_FONT, hexToInt } from "../theme/dgTheme";
-import type { DgKit } from "./dgPanelKit";
+import type { DgKit, TextOpts } from "./dgPanelKit";
 
 /**
  * Paint and fit helpers for labels that are canvas `Text`s: colour, weight and
@@ -361,7 +361,13 @@ export type CardLabel = {
   readonly bitmap: boolean;
   /** The string the label shows, tracked rather than read back from an object. */
   readonly text: string;
+  /** The drawn object's placement and paint state, for layout that reads it. */
+  readonly x: number;
+  readonly y: number;
+  readonly visible: boolean;
   width(): number;
+  /** Drawn height (a canvas Text's line box; a BitmapText's laid-out run). */
+  height(): number;
   setText(str: string): CardLabel;
   setColor(color: string): CardLabel;
   setFontStyle(style: string): CardLabel;
@@ -384,6 +390,18 @@ export type CardLabel = {
 const CARD_CHARSET = `${Array.from({ length: 95 }, (_, i) =>
   String.fromCharCode(32 + i),
 ).join("")}·…—–×°’`;
+
+const CARD_GLYPHS = new Set(CARD_CHARSET);
+
+/**
+ * True when the shared atlas has a glyph for every character of `str`. A label
+ * whose text can carry something else (a typed page name, say) has to stay a
+ * canvas Text: a missing glyph would silently drop out of the run.
+ */
+export function cardAtlasHasGlyphs(str: string): boolean {
+  for (const ch of str) if (!CARD_GLYPHS.has(ch)) return false;
+  return true;
+}
 
 /** What a label's width is summed from: the atlas, not the drawn object. */
 type CardFontMetrics = {
@@ -751,6 +769,16 @@ export function textLabel(t: Phaser.GameObjects.Text): CardLabel {
       return shown.current;
     },
     width: () => t.width,
+    height: () => t.height,
+    get x() {
+      return t.x;
+    },
+    get y() {
+      return t.y;
+    },
+    get visible() {
+      return t.visible;
+    },
     setText: (str) => {
       shown.current = str;
       t.setText(str);
@@ -868,6 +896,16 @@ function bitmapLabel(
     },
     // Measured, not read back: BitmapText.width is inflated until it drew.
     width: () => metricsWidth(metrics, shown.current, fontSize, spacing),
+    height: () => b.height,
+    get x() {
+      return b.x;
+    },
+    get y() {
+      return b.y;
+    },
+    get visible() {
+      return b.visible;
+    },
     setText: (next) => {
       put(next);
       return label;
@@ -944,23 +982,26 @@ type BitmapFactory = {
 };
 
 /**
- * A label from the shared atlas, added to `kit.root` like a canvas Text would
- * be, or null when the scene cannot draw one (headless test, no BitmapText, or
- * a `glow` label that needs the canvas shadow).
+ * The part of a panel kit a label needs: the scene that bakes and draws it, the
+ * layer it is added to, and the canvas-Text factory it falls back to. A whole
+ * `DgKit` satisfies it, and so does a small adapter for panels (the spell
+ * sheet) that own their layers instead of building a kit.
  */
-export function createLabel(
-  kit: DgKit,
+export type LabelHost = Pick<DgKit, "scene" | "root" | "text">;
+
+export function createHostLabel(
+  host: LabelHost,
   x: number,
   y: number,
   str: string,
   style: CardLabelStyle,
 ): CardLabel | null {
   if (style.glow) return null;
-  const metrics = ensureCardLabelFont(kit.scene, style);
+  const metrics = ensureCardLabelFont(host.scene, style);
   if (metrics === null) return null;
   // The BitmapText lays the string out as it is created: the table first.
   ensurePairs(metrics, str);
-  const label = (kit.scene as unknown as BitmapFactory).add.bitmapText(
+  const label = (host.scene as unknown as BitmapFactory).add.bitmapText(
     x,
     y,
     cardFontKey(style),
@@ -974,8 +1015,23 @@ export function createLabel(
   label.setOrigin(style.originX ?? 0, style.originY ?? 0);
   (label as unknown as Tintable).setTint?.(hexToInt(style.color));
   if (style.letterSpacing) label.setLetterSpacing(style.letterSpacing);
-  kit.root.add(label);
-  return bitmapLabel(kit.scene, label, metrics, style, str);
+  host.root.add(label);
+  return bitmapLabel(host.scene, label, metrics, style, str);
+}
+
+/**
+ * A label from the shared atlas, added to `kit.root` like a canvas Text would
+ * be, or null when the scene cannot draw one (headless test, no BitmapText, or
+ * a `glow` label that needs the canvas shadow).
+ */
+export function createLabel(
+  kit: DgKit,
+  x: number,
+  y: number,
+  str: string,
+  style: CardLabelStyle,
+): CardLabel | null {
+  return createHostLabel(kit, x, y, str, style);
 }
 
 /**
@@ -983,17 +1039,17 @@ export function createLabel(
  * one, else (a glow name, a headless test, a build without BitmapText) the
  * canvas Text the cards used before.
  */
-export function createCardLabel(
-  kit: DgKit,
+export function createHostCardLabel(
+  host: LabelHost,
   x: number,
   y: number,
   str: string,
   style: CardLabelStyle,
 ): CardLabel {
-  const label = createLabel(kit, x, y, str, style);
+  const label = createHostLabel(host, x, y, str, style);
   if (label) return label;
   return textLabel(
-    kit.text(x, y, str, {
+    host.text(x, y, str, {
       size: style.size,
       color: style.color,
       ...(style.bold ? { bold: true } : {}),
@@ -1001,6 +1057,16 @@ export function createCardLabel(
       ...(style.originX !== undefined ? { originX: style.originX } : {}),
       ...(style.originY !== undefined ? { originY: style.originY } : {}),
       ...(style.letterSpacing ? { letterSpacing: style.letterSpacing } : {}),
-    }),
+    } satisfies TextOpts),
   );
+}
+
+export function createCardLabel(
+  kit: DgKit,
+  x: number,
+  y: number,
+  str: string,
+  style: CardLabelStyle,
+): CardLabel {
+  return createHostCardLabel(kit, x, y, str, style);
 }

@@ -266,7 +266,7 @@ export class TownScene extends Phaser.Scene {
   }
 
   e2eIsSpellSortPanelOpen(): boolean {
-    return this.overlays.spellSortPanel !== null;
+    return this.overlays.spellSortPanel?.isOpen ?? false;
   }
 
   e2eOpenEndlessPanel(): void {

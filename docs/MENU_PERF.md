@@ -485,13 +485,19 @@ and `--early` opens it before the Town prefetch settles too). On this fixture it
 builds the whole sheet — parchment page and bar plate, 8 slot frames, the
 selected slot's card, the school chips, 24 pool chips and the footer — with the
 shipped art loaded (four parchment nine-slices, the five grain tiles and every
-spell icon), so the row prices the menu the player sees: **3.6 ms** (281
-objects, 102 labels, 12 grain bakes, 33 icons), at the top of the nine rows on
-the reference machine. It builds the most canvas `Text` objects of any menu
-(wave planner's late roster builds 87), so at DPR the audit's `new Text` and
-texture-upload counters are the ones to watch; the A/B gate holds them to the
-same 10 % as every other menu. Its `textures` are the grain canvases it stamps
-on open, unlike the shop and bag rows' label atlases.
+spell icon), so the row prices the menu the player sees: **3.8 ms** (246
+objects, 80 labels, 12 grain bakes + one label atlas, 32 icons) on the
+reference machine.
+
+Its labels now draw from the same baked glyph atlas as the shops — one texture
+instead of the 102 canvas `Text` objects it built before, and 12 % fewer game
+objects. The 27 canvas Texts it still builds are the wrapped card copy and the
+renamable page-name tab: a `BitmapText` cannot wrap, and the atlas charset is a
+fixed ASCII set. Like the shops, the sheet is kept alive between opens: Done
+suspends the modal and Town reuses the built sheet, so the next tap is a
+refresh (see the reopen table below) and creates no objects at all. That warm
+open is what the e2e audit's tap→frame number measures: the sheet used to be
+the slowest menu it opens, because both opens rebuilt every label from canvas.
 
 Shop and bag rows show `texts: 0` and three `textures`: every label there draws
 from a baked atlas. The roster and talent rows still build canvas Texts (their
@@ -561,13 +567,15 @@ reopen after destroy), `modalBackdrop.openModalPanel.test.ts`
 `TownSceneFlows.scene.test.ts` that asserts the scene graph does not grow.
 
 **Reopen vs a fresh open (measured 1 Dec 2026).** `perf:menus:headless` also
-times closing and reopening the same shop panel against building a fresh one, so
-the keep-alive win is a number rather than an inference from object counts:
+times closing and reopening the same panel (both shops, then the spell sheet)
+against building a fresh one, so the keep-alive win is a number rather than an
+inference from object counts:
 
 | menu | fresh open | close | reopen | close + reopen | vs fresh |
 |---|---:|---:|---:|---:|---:|
-| trader | 2.58 ms | 0.01 ms | 0.18 ms | 0.19 ms | 7 % |
-| blacksmith | 2.87 ms | 0.01 ms | 0.58 ms | 0.59 ms | 21 % |
+| trader | 2.26 ms | 0.01 ms | 0.12 ms | 0.13 ms | 6 % |
+| blacksmith | 3.61 ms | 0.02 ms | 0.90 ms | 0.92 ms | 25 % |
+| spellSort | 1.98 ms | 0.01 ms | 0.09 ms | 0.10 ms | 5 % |
 
 JS only — the fake scene builds no canvases, so text shaping and GPU upload are
 absent from both columns; what the table compares is *build + refresh* against
