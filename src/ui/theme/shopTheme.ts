@@ -37,6 +37,8 @@ export type ShopSkin = {
   beltRim: string;
   /** Tabs and chips. */
   tabInk: string;
+  /** 1px rule around a tab, so it reads as a plate set into the belt. */
+  tabEdge: string;
   tabOn: string;
   tabOnInk: string;
   tabCount: string;
@@ -121,6 +123,7 @@ const STEEL: ShopSkin = {
   belt: "#1b252b",
   beltRim: "#4e5d68",
   tabInk: "#a3b3bd",
+  tabEdge: "#5a431f",
   tabOn: "#3a4852",
   tabOnInk: "#f2f8fb",
   tabCount: "#f0d897",
@@ -162,12 +165,12 @@ const STEEL: ShopSkin = {
   lvFace: "#101619",
   lvInk: "#f0d897",
   lvEdge: "#5c6e7a",
-  btnBuy: "#e8c075",
-  btnBuyEdge: "#5c420f",
-  btnBuyInk: "#241806",
-  btnEquip: "#2c6b3a",
+  btnBuy: "#5a3c12",
+  btnBuyEdge: "#7d5412",
+  btnBuyInk: "#ffe9a8",
+  btnEquip: "#1d6537",
   btnEquipEdge: "#143a1e",
-  btnEquipInk: "#f4f0d8",
+  btnEquipInk: "#f2fff5",
   btnSell: "#9f1d2b",
   btnSellEdge: "#6d1c17",
   btnSellInk: "#ffe6d6",
@@ -189,6 +192,7 @@ const OAK: ShopSkin = {
   belt: "#7f5d36",
   beltRim: "#a88250",
   tabInk: "#efdbb8",
+  tabEdge: "#5a431f",
   tabOn: "#c9a571",
   tabOnInk: "#2b1c0d",
   tabCount: "#4a3118",
@@ -230,12 +234,12 @@ const OAK: ShopSkin = {
   lvFace: "#3a2610",
   lvInk: "#f4dca4",
   lvEdge: "#6d4a24",
-  btnBuy: "#c9a571",
-  btnBuyEdge: "#5c3f0f",
-  btnBuyInk: "#2b1c0d",
-  btnEquip: "#2c6b3a",
+  btnBuy: "#5a3c12",
+  btnBuyEdge: "#7d5412",
+  btnBuyInk: "#ffe9a8",
+  btnEquip: "#1d6537",
   btnEquipEdge: "#143a1e",
-  btnEquipInk: "#f4f0d8",
+  btnEquipInk: "#f2fff5",
   btnSell: "#9f1d2b",
   btnSellEdge: "#6d1c17",
   btnSellInk: "#ffe6d6",

@@ -28,6 +28,7 @@ import {
   hexToInt,
 } from "../theme/dgTheme";
 import type { ShopSkin } from "../theme/shopTheme";
+import { grainTexture } from "../theme/pixelGrain";
 import type { StatPart, TileView } from "./gearPanelView";
 import type { ActionStyle } from "./shopPanelView";
 import {
@@ -66,7 +67,115 @@ export type BoxStyle = {
   rimInset?: number;
   /** 1px rule along the top edge (the compare band's divider). */
   topRule?: string;
+  /**
+   * Concentric bands inset from the edge, outermost first: the mockup's struck
+   * gold action frame, which a fill and a single stroke cannot give.
+   */
+  bands?: readonly (readonly [string, number])[];
+  /** A square stud of this colour in each corner, over the bands. */
+  studs?: { color: string; inset: number; size: number };
 };
+
+/**
+ * Keep a material header's coin just left of its gold figure: the figure is
+ * right-aligned so a long purse grows leftwards instead of walking into the
+ * close button, and the panels lay it out with `shrink` (sometimes `setText`),
+ * so both re-place the coin.
+ */
+function attachPurseCoin(
+  label: CardLabel,
+  coin: Phaser.GameObjects.Image | null,
+  right: number,
+): void {
+  const place = (): void => {
+    coin?.setX(right - label.width() - 9);
+  };
+  const setText = label.setText.bind(label);
+  const shrink = label.shrink.bind(label);
+  label.setText = (str: string) => {
+    setText(str);
+    place();
+    return label;
+  };
+  label.shrink = (str: string, maxW: number, minPx?: number) => {
+    shrink(str, maxW, minPx);
+    place();
+    return label;
+  };
+  place();
+}
+
+/**
+ * A box's own face: fill, border, the action frame's bands and studs, its top
+ * rule and its inner rim, all inside its rect.
+ */
+function paintBoxFace(
+  g: Phaser.GameObjects.Graphics,
+  box: { x: number; y: number; w: number; h: number },
+  s: BoxStyle,
+): void {
+  const r = s.radius ?? 10;
+  g.fillStyle(hexToInt(s.fill), s.fillAlpha ?? 1);
+  g.fillRoundedRect(box.x, box.y, box.w, box.h, r);
+  if (s.stroke) {
+    const sw = s.strokeWidth ?? 1;
+    g.lineStyle(sw, hexToInt(s.stroke), 1);
+    g.strokeRoundedRect(
+      box.x + sw / 2,
+      box.y + sw / 2,
+      box.w - sw,
+      box.h - sw,
+      Math.max(0, r - sw / 2),
+    );
+  }
+  if (s.bands) paintFrameBands(g, box, s.bands, s.studs);
+  if (s.topRule) {
+    g.fillStyle(hexToInt(s.topRule), 1);
+    g.fillRect(box.x, box.y, box.w, 1);
+  }
+  if (!s.rim) return;
+  const inset = s.rimInset ?? 2;
+  g.lineStyle(1, hexToInt(s.rim), 1);
+  g.strokeRect(
+    box.x + inset + 0.5,
+    box.y + inset + 0.5,
+    box.w - inset * 2 - 1,
+    box.h - inset * 2 - 1,
+  );
+}
+
+/**
+ * Paint a box's inset bands (outermost first) and their corner studs: the
+ * mockup's struck-gold action frame, drawn over the face inside its rect.
+ */
+function paintFrameBands(
+  g: Phaser.GameObjects.Graphics,
+  box: { x: number; y: number; w: number; h: number },
+  bands: readonly (readonly [string, number])[],
+  studs?: { color: string; inset: number; size: number },
+): void {
+  let at = 0;
+  for (const [ink, width] of bands) {
+    g.fillStyle(hexToInt(ink), 1);
+    g.fillRect(box.x + at, box.y + at, box.w - at * 2, width);
+    g.fillRect(box.x + at, box.y + box.h - at - width, box.w - at * 2, width);
+    g.fillRect(box.x + at, box.y + at, width, box.h - at * 2);
+    g.fillRect(box.x + box.w - at - width, box.y + at, width, box.h - at * 2);
+    at += width;
+  }
+  if (!studs) return;
+  const { color, inset, size } = studs;
+  g.fillStyle(hexToInt(color), 1);
+  const far = (span: number) => span - inset - size;
+  for (const [sx, sy] of [
+    [inset, inset],
+    [far(box.w), inset],
+    [inset, far(box.h)],
+    [far(box.w), far(box.h)],
+  ] as const) {
+    g.fillRect(box.x + sx, box.y + sy, size, size);
+  }
+}
 
 /**
  * A tile's material: the shop cards draw their mark on a flat disc edged in the
@@ -181,6 +290,22 @@ const BUTTON_FILL: Record<ActionStyle, string> = {
   sell: DG_THEME.buttonSell,
   neutral: DG_THEME.buttonNeutral,
 };
+
+/**
+ * The mockup's struck-gold action frame (`.btn.buy, .btn.equip` border-image):
+ * a near-black outer rule, a bright band, bronze, a wood line and a dark rule,
+ * 10px in all, with cream studs at the corners. It is the same frame on both
+ * actions, which is why their faces are dark plates rather than gold.
+ */
+const STRIKE_BANDS = [
+  ["#1a0e04", 2],
+  ["#f5d68b", 2],
+  ["#b3812a", 2],
+  ["#7d5412", 2],
+  ["#33200e", 2],
+] as const;
+
+const STRIKE_STUDS = { color: "#fff2c0", inset: 4, size: 4 } as const;
 
 /**
  * A filled action face in a shop material: flat fill, 2px edge, dark or light
@@ -486,6 +611,34 @@ function paintTileFace(
   }
 }
 
+/**
+ * A tab's face: the chosen one on the lighter plate with the mockup's 3px brass
+ * underline, the others on the belt itself. A material also gives each tab its
+ * own 1px rule, so it reads as a plate set into the belt, not a patch of it.
+ */
+function paintTabFace(
+  skin: ShopSkin | undefined,
+  tab: { x: number; box: Box },
+  on: boolean,
+  w: number,
+): void {
+  const face = on
+    ? { fill: skin ? skin.tabOn : DG_THEME.accentGoldBright }
+    : { fill: skin ? skin.belt : DG_THEME.bgSlot };
+  tab.box.paint({
+    ...face,
+    fillAlpha: skin ? 1 : on ? 0.1 : 0,
+    radius: 0,
+    ...(skin ? { stroke: skin.tabEdge, strokeWidth: 1 } : {}),
+  });
+  if (!on) return;
+  tab.box.g.fillStyle(
+    hexToInt(skin ? skin.accent : DG_THEME.accentGoldBright),
+    1,
+  );
+  tab.box.g.fillRect(tab.x + 1, tab.box.y + tab.box.h - 4, w - 2, 3);
+}
+
 /** One tab of the segmented control: face, underline, label and count inks. */
 function paintTab(
   skin: ShopSkin | undefined,
@@ -500,27 +653,7 @@ function paintTab(
   w: number,
   count: string,
 ): void {
-  tab.box.paint(
-    on
-      ? {
-          fill: skin ? skin.tabOn : DG_THEME.accentGoldBright,
-          fillAlpha: skin ? 1 : 0.1,
-          radius: 0,
-        }
-      : {
-          fill: skin ? skin.belt : DG_THEME.bgSlot,
-          fillAlpha: skin ? 1 : 0,
-          radius: 0,
-        },
-  );
-  // Active tab: gold underline (mockup `.tab.active`).
-  if (on) {
-    tab.box.g.fillStyle(
-      hexToInt(skin ? skin.accent : DG_THEME.accentGoldBright),
-      1,
-    );
-    tab.box.g.fillRect(tab.x, tab.box.y + tab.box.h - 2, w, 2);
-  }
+  paintTabFace(skin, tab, on, w);
   const ink = skin?.tabInk ?? DG_THEME.textSecondary;
   tab.label.setColor(on ? (skin?.tabOnInk ?? DG_THEME.accentGoldBright) : ink);
   // The count pill inverts with the tab: brass on the active face.
@@ -607,34 +740,7 @@ export class DgKit {
           nsFrame = null;
           (ns as Phaser.GameObjects.NineSlice).setVisible(false);
         }
-        const r = s.radius ?? 10;
-        g.fillStyle(hexToInt(s.fill), s.fillAlpha ?? 1);
-        g.fillRoundedRect(box.x, box.y, box.w, box.h, r);
-        if (s.stroke) {
-          const sw = s.strokeWidth ?? 1;
-          g.lineStyle(sw, hexToInt(s.stroke), 1);
-          g.strokeRoundedRect(
-            box.x + sw / 2,
-            box.y + sw / 2,
-            box.w - sw,
-            box.h - sw,
-            Math.max(0, r - sw / 2),
-          );
-        }
-        if (s.topRule) {
-          g.fillStyle(hexToInt(s.topRule), 1);
-          g.fillRect(box.x, box.y, box.w, 1);
-        }
-        if (s.rim) {
-          const inset = s.rimInset ?? 2;
-          g.lineStyle(1, hexToInt(s.rim), 1);
-          g.strokeRect(
-            box.x + inset + 0.5,
-            box.y + inset + 0.5,
-            box.w - inset * 2 - 1,
-            box.h - inset * 2 - 1,
-          );
-        }
+        paintBoxFace(g, box, s);
       },
       move: (nx, ny, nw, nh) => {
         box.x = nx;
@@ -736,6 +842,24 @@ export class DgKit {
     return img;
   }
 
+  /**
+   * The material's grain over a face (a tab, a chip): the mockup's 32px dither
+   * tiled across it. Null on a scene that cannot bake a canvas, so a headless
+   * build keeps its flat faces instead of losing them.
+   */
+  grain(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+  ): Phaser.GameObjects.Image | null {
+    const key = grainTexture(this.scene, w, h);
+    if (!key) return null;
+    const img = this.scene.add.image(x, y, key).setOrigin(0, 0);
+    this.root.add(img);
+    return img;
+  }
+
   setIcon(
     img: Phaser.GameObjects.Image | null,
     name: UiIconName,
@@ -801,6 +925,16 @@ export class DgKit {
     const paintBox = (s: ActionStyle): BoxStyle => {
       if (skin) {
         const face = skinButtonFace(skin, s);
+        // BUY and BUY & EQUIP take the mockup's struck-gold frame; the sell and
+        // neutral actions keep their own flat face and 2px edge.
+        if (s === "buy" || s === "equip") {
+          return {
+            fill: face.fill,
+            radius: 0,
+            bands: STRIKE_BANDS,
+            studs: STRIKE_STUDS,
+          };
+        }
         return {
           fill: face.fill,
           stroke: face.edge,
@@ -1150,8 +1284,6 @@ export class DgKit {
   /** Current-gold pill in the header (shared by Blacksmith, Trader and Inventory). */
   private goldPill(): CardLabel {
     const skin = this.skin;
-    // The mockup's material header runs the purse bare: gold digits and a coin,
-    // with no second plate beside the title.
     if (!skin) {
       this.box(350, 38, 110, 44, {
         fill: DG_THEME.bgSlot,
@@ -1160,24 +1292,44 @@ export class DgKit {
         radius: 16,
         frame: "dark",
       });
+      this.icon(368, 52, "coins", 14, DG_THEME.accentGold);
+      return this.label(380, 52, "", {
+        size: 12,
+        title: true,
+        color: DG_THEME.accentGoldBright,
+        originY: 0.5,
+      });
     }
-    this.icon(
-      skin ? 380 : 368,
-      52,
-      "coins",
-      14,
-      skin?.purseInk ?? DG_THEME.accentGold,
-    );
-    return this.label(skin ? 392 : 380, 52, "", {
-      size: 12,
+    // The mockup's material header runs the purse bare: an 18px coin and a 20px
+    // figure, no plate, right-aligned so it keeps its distance from the close.
+    const right = 466;
+    const coin = this.icon(0, 52, "coins", 18, skin.purseInk);
+    const label = this.label(right, 52, "", {
+      size: 20,
       title: true,
-      color: skin?.purseInk ?? DG_THEME.accentGoldBright,
+      color: skin.purseInk,
+      originX: 1,
       originY: 0.5,
     });
+    attachPurseCoin(label, coin, right);
+    return label;
   }
 
-  /** Red enamel close (×) in a gold frame; falls back to the plain button frame. */
+  /**
+   * The header's close: a material takes the mockup's flat enamel square with a
+   * circled ×; the shared DG panels keep the plated disc art.
+   */
   private closeButton(cx: number, cy: number): void {
+    if (this.skin) {
+      this.box(cx - 16, cy - 16, 32, 32, {
+        fill: "#9f1d2b",
+        stroke: "#7a1f2b",
+        strokeWidth: 2,
+        radius: 0,
+      });
+      this.circledCross(cx, cy, 6.5, "#ffe6d6");
+      return;
+    }
     if (hasUiPart(this.scene, "dg-close-red")) {
       this.root.add(
         this.scene.add
@@ -1194,6 +1346,18 @@ export class DgKit {
       frame: "btn",
     });
     this.icon(cx, cy, "close", 20);
+  }
+
+  /** The mockup's close mark: a 2px ring with an × inside it. */
+  private circledCross(cx: number, cy: number, r: number, ink: string): void {
+    const g = this.scene.add.graphics({ x: 0, y: 0 });
+    const c = hexToInt(ink);
+    g.lineStyle(2, c, 1);
+    g.strokeCircle(cx, cy, r);
+    const d = r * 0.45;
+    g.lineBetween(cx - d, cy - d, cx + d, cy + d);
+    g.lineBetween(cx + d, cy - d, cx - d, cy + d);
+    this.root.add(g);
   }
 
   /** Two-tab segmented control (y 110–150): 9px caps, count pill, underrule. */
@@ -1230,6 +1394,8 @@ export class DgKit {
         fill: skin?.belt ?? DG_THEME.bgSlot,
         radius: skin ? 0 : 9,
       });
+      // The tab face's tooth, over the fill and under its own contents.
+      if (skin) this.grain(x, 114, w, 32);
       const icon = this.icon(x + w / 2 - 34, 133, d.icon, 12);
       const label = this.label(x + w / 2 - 24, 133, d.label.toUpperCase(), {
         size: 9,

@@ -66,6 +66,9 @@ const CHIP_H = 26;
 type Chip = {
   id: GearFilter | null;
   box: ReturnType<DgKit["box"]>;
+  /** The face's grain (null on a scene without a canvas) and the width baked. */
+  grain: Phaser.GameObjects.Image | null;
+  grainW: number;
   label: CardLabel;
   tap: Tap;
 };
@@ -161,6 +164,8 @@ export class ShopPanel {
         strokeWidth: 2,
         radius: 0,
       });
+      // The chip face carries the same grain as the tabs, clear of its underrule.
+      const grain = kit.grain(16, CHIP_Y, 60, CHIP_H - 2);
       const label = kit.label(23, CHIP_Y + CHIP_H / 2, "", {
         size: 8,
         color: skin.chipInk,
@@ -169,6 +174,8 @@ export class ShopPanel {
       const chip: Chip = {
         id: null,
         box,
+        grain,
+        grainW: 60,
         label,
         tap: kit.tap(16, CHIP_Y - 4, 60, CHIP_H + 8, () => {
           if (chip.id) this.dispatch({ type: "filter", filter: chip.id });
@@ -298,7 +305,9 @@ export class ShopPanel {
     // Shrink rather than trim: the trader's line ends in "New stock every
     // night" and the tail is the part worth keeping.
     this.subtitle.shrink(head.subtitle, 244);
-    this.goldText.shrink(head.gold, 62, 12);
+    // The material header runs the purse at 20px, so it gets the room between
+    // the subtitle's gap and the coin before it shrinks a digit at all.
+    this.goldText.shrink(head.gold, 90, 12);
     const wants = st.tab === "requests";
     this.tabs.set(st.tab === "shop" ? 0 : wants ? 2 : 1, [
       head.buyCount,
@@ -394,6 +403,7 @@ export class ShopPanel {
       chip.id = v?.id ?? null;
       chip.box.g.setVisible(!!v);
       chip.label.setVisible(!!v);
+      chip.grain?.setVisible(!!v);
       chip.tap.setEnabled(!!v);
       if (!v) continue;
       chip.label.setText(v.label.toUpperCase());
@@ -401,6 +411,14 @@ export class ShopPanel {
       chip.label.setFontStyle(v.active ? "bold" : "normal");
       const w = chip.label.width() + 14;
       chip.box.move(cx, CHIP_Y, w, CHIP_H);
+      // The grain is baked for one face size: a chip that changed width gets a
+      // new one, so the tooth always stops at the chip's own edge.
+      if (w !== chip.grainW) {
+        chip.grain?.destroy();
+        chip.grain = this.kit.grain(cx, CHIP_Y, w, CHIP_H - 2);
+        chip.grainW = w;
+      }
+      chip.grain?.setPosition(cx, CHIP_Y);
       chip.box.paint({
         fill: v.active ? skin.chipOn : skin.chipFace,
         stroke: skin.chipEdge,
