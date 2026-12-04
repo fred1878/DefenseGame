@@ -1,0 +1,295 @@
+/**
+ * Config Studio is a plain browser bundle (`public/*.js`, no module exports) and
+ * nothing tested it, so its write path regressed twice unseen: a stepper button
+ * that wrote through a different function than typing, and a field that kept its
+ * "changed" dot after the value was stepped back to the file.
+ *
+ * These tests boot the shipped markup and scripts in jsdom and drive that path
+ * through the DOM as a person does — typing into a box, clicking the `+`/`−`
+ * buttons, adding and deleting rows, hitting Revert — and assert the dirty
+ * bookkeeping: `#dirtyFlag`, the save button, the per-field dot
+ * (`.field.changed`) and the nav dot (`.nav-item.dirty`).
+ *
+ * The run happens in the `config-editor` vitest project (jsdom); the snapshot in
+ * `sample-data.js` means no network is involved.
+ *
+ * The editor boots once for the file: its click handler is attached to the
+ * document, which no test can detach, so a second boot would answer every click.
+ * Each test therefore starts from the snapshot again by pressing Revert.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+
+const PUBLIC_DIR = path.join(process.cwd(), "tools/config-editor/public");
+const readFile = (file: string) =>
+  fs.readFileSync(path.join(PUBLIC_DIR, file), "utf8");
+
+/** index.html's markup, minus the script tags this file evaluates itself. */
+const BODY_MARKUP = (() => {
+  const html = readFile("index.html");
+  const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(html)?.[1] ?? "";
+  return body.replace(/<script[\s\S]*?<\/script>/gi, "");
+})();
+
+/** Everything after the snapshot index.html loads, in load order. */
+const SCRIPTS = ["github.js", "validate.js", "app.js"];
+
+/** Read one dotted path out of a parsed config file. */
+function at(doc: unknown, configPath: string): unknown {
+  return configPath
+    .split(".")
+    .reduce<unknown>(
+      (node, seg) => (node as Record<string, unknown> | null)?.[seg],
+      doc,
+    );
+}
+
+function q<T extends Element = HTMLElement>(selector: string): T {
+  const el = document.querySelector<T>(selector);
+  if (!el) throw new Error(`the editor did not render ${selector}`);
+  return el;
+}
+
+function boot(): void {
+  document.body.innerHTML = BODY_MARKUP;
+  new Function(readFile("sample-data.js"))();
+  // The editor can create a per-family flash duration the file does not have
+  // yet (the default is shown until the first save writes it), so start from a
+  // snapshot without them and let the tests exercise that path.
+  const snapshot = (
+    window as unknown as {
+      CONFIG_MOCK: {
+        data: {
+          "hit-flash": { families: Record<string, { durationMs?: number }> };
+        };
+      };
+    }
+  ).CONFIG_MOCK;
+  for (const family of Object.values(snapshot.data["hit-flash"].families)) {
+    delete family.durationMs;
+  }
+  for (const file of SCRIPTS) new Function(readFile(file))();
+}
+
+/** The `.field` row that owns one dotted config path. */
+function fieldOf(configPath: string): HTMLElement {
+  const field = q<HTMLInputElement>(
+    `input[data-path="${configPath}"]`,
+  ).closest(".field");
+  if (!field) throw new Error(`no field row for ${configPath}`);
+  return field as HTMLElement;
+}
+
+const valueOf = (configPath: string) =>
+  q<HTMLInputElement>(`input[data-path="${configPath}"]`).value;
+
+/** A person typing into a box: the editor listens for `input`, not `change`. */
+function typeInto(configPath: string, next: string): void {
+  const input = q<HTMLInputElement>(`input[data-path="${configPath}"]`);
+  input.value = next;
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+function clickStepper(configPath: string, direction: 1 | -1): void {
+  const button = fieldOf(configPath).querySelector<HTMLButtonElement>(
+    `button[data-delta="${direction}"]`,
+  );
+  if (!button) throw new Error(`no stepper button on ${configPath}`);
+  button.click();
+}
+
+const dirtyFlag = () => q("#dirtyFlag").textContent;
+const saveButton = () => q<HTMLButtonElement>("#saveBtn");
+const markedFields = () => [...document.querySelectorAll(".field.changed")];
+const dirtyPages = () =>
+  [...document.querySelectorAll(".nav-item.dirty")].map((el) =>
+    el.getAttribute("data-page"),
+  );
+
+/** Open the detail pane of one enemy, the way a person picks a row. */
+function selectEnemy(id: string): string {
+  q(`[data-act='enemy'][data-id="${id}"]`).click();
+  return id;
+}
+
+/** The first enemy the editor lists, read from its own markup. */
+function firstEnemyId(): string {
+  const id = q("[data-act='enemy']").dataset.id;
+  if (!id) throw new Error("the enemy list rendered a row without an id");
+  return id;
+}
+
+beforeAll(() => {
+  // jsdom has no layout, so scrolling is a no-op the editor may still call.
+  Element.prototype.scrollIntoView = () => {};
+  // Boot-time timers (draft saves, viewport probes) must not fire mid-test, and
+  // a viewport probe would flip the layout to mobile: jsdom reports width 0.
+  vi.useFakeTimers();
+  vi.stubGlobal("requestAnimationFrame", () => 0);
+  vi.stubGlobal("confirm", () => true);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  boot();
+});
+
+beforeEach(() => {
+  const drawer = q("#jsonDrawer");
+  if (drawer.classList.contains("on")) q("[data-act='json-close']").click();
+  localStorage.clear();
+  q("[data-page='enemies']").click();
+  q<HTMLButtonElement>("[data-act='revert']").click();
+  // Every test starts from the file as it was loaded.
+  expect(dirtyFlag()).toBe("all changes saved");
+});
+
+afterAll(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("Config Studio write path", () => {
+  it("marks the field, the page and the save count when a value is typed", () => {
+    const id = selectEnemy(firstEnemyId());
+
+    typeInto(`${id}.hp`, "777");
+
+    expect(valueOf(`${id}.hp`)).toBe("777");
+    expect(fieldOf(`${id}.hp`).classList.contains("changed")).toBe(true);
+    expect(dirtyFlag()).toBe("1 unsaved");
+    expect(saveButton().textContent).toContain("Save changes 1");
+    expect(saveButton().disabled).toBe(false);
+    expect(dirtyPages()).toEqual(["enemies"]);
+  });
+
+  it("writes through the stepper buttons like typing", () => {
+    const id = selectEnemy(firstEnemyId());
+    const before = Number(valueOf(`${id}.hp`));
+
+    clickStepper(`${id}.hp`, 1);
+
+    expect(valueOf(`${id}.hp`)).toBe(String(before + 1));
+    expect(fieldOf(`${id}.hp`).classList.contains("changed")).toBe(true);
+    expect(dirtyFlag()).toBe("1 unsaved");
+
+    // The document, not just the box: the JSON drawer is the page's live file.
+    q("[data-act='json']").click();
+    const doc = JSON.parse(q("#jsonBody").textContent ?? "null");
+    expect(doc[id].hp).toBe(before + 1);
+  });
+
+  it("clears the edit when a stepper steps the value back to the file", () => {
+    const id = selectEnemy(firstEnemyId());
+    const before = valueOf(`${id}.hp`);
+
+    clickStepper(`${id}.hp`, 1);
+    expect(dirtyFlag()).toBe("1 unsaved");
+
+    clickStepper(`${id}.hp`, -1);
+
+    expect(valueOf(`${id}.hp`)).toBe(before);
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(saveButton().textContent).toBe("Saved");
+    expect(saveButton().disabled).toBe(true);
+    expect(markedFields()).toHaveLength(0);
+    expect(dirtyPages()).toEqual([]);
+  });
+
+  it("clears the edit when the loaded value is typed back", () => {
+    const id = selectEnemy(firstEnemyId());
+    const before = valueOf(`${id}.damage`);
+
+    typeInto(`${id}.damage`, "9");
+    expect(dirtyFlag()).toBe("1 unsaved");
+
+    typeInto(`${id}.damage`, before);
+
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(fieldOf(`${id}.damage`).classList.contains("changed")).toBe(false);
+    expect(dirtyPages()).toEqual([]);
+  });
+
+  it("keeps a second field's edit when the first settles back", () => {
+    const id = selectEnemy(firstEnemyId());
+
+    clickStepper(`${id}.hp`, 1);
+    typeInto(`${id}.damage`, "9");
+    expect(dirtyFlag()).toBe("2 unsaved");
+
+    clickStepper(`${id}.hp`, -1);
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    expect(fieldOf(`${id}.hp`).classList.contains("changed")).toBe(false);
+    expect(fieldOf(`${id}.damage`).classList.contains("changed")).toBe(true);
+    expect(dirtyPages()).toEqual(["enemies"]);
+  });
+
+  it("counts an added row and keeps it while a field edit settles", () => {
+    const id = firstEnemyId();
+
+    q("[data-act='add']").click();
+    expect(dirtyFlag()).toBe("1 unsaved");
+
+    selectEnemy(id);
+    const before = valueOf(`${id}.damage`);
+    typeInto(`${id}.damage`, "9");
+    expect(dirtyFlag()).toBe("2 unsaved");
+
+    typeInto(`${id}.damage`, before);
+
+    // The new row is still there, so one change remains.
+    expect(dirtyFlag()).toBe("1 unsaved");
+    expect(dirtyPages()).toEqual(["enemies"]);
+  });
+
+  it("creates a per-family value the file does not have, from the stepper", () => {
+    q("[data-page='hit-flash']").click();
+    const configPath = q<HTMLInputElement>("#page input[data-path^='families.']").dataset
+      .path;
+    if (!configPath) throw new Error("the hit flash page has no family duration");
+    const before = Number(valueOf(configPath));
+
+    clickStepper(configPath, 1);
+
+    expect(valueOf(configPath)).toBe(String(before + 1));
+    expect(dirtyFlag()).toBe("1 unsaved");
+    q("[data-act='json']").click();
+    const doc = JSON.parse(q("#jsonBody").textContent ?? "null");
+    expect(at(doc, configPath)).toBe(before + 1);
+  });
+
+  it("counts a deleted row and Revert puts the file back", () => {
+    const rows = [...document.querySelectorAll("[data-act='enemy']")];
+    const victim = rows[1]?.getAttribute("data-id");
+    if (!victim) throw new Error("expected at least two enemy rows");
+
+    selectEnemy(victim);
+    q("[data-act='enemy-del']").click();
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    expect(
+      document.querySelector(`[data-act='enemy'][data-id="${victim}"]`),
+    ).toBeNull();
+
+    q("[data-act='revert']").click();
+
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(
+      document.querySelector(`[data-act='enemy'][data-id="${victim}"]`),
+    ).not.toBeNull();
+  });
+});
