@@ -71,7 +71,26 @@ describe("NightTelemetry", () => {
       dealt: {},
       taken: { melee: 3, ranged: 4, lingering: 5 },
       kills: { weapon: 1, spells: 1, allies: 1 },
+      spellSchools: {},
     });
+  });
+
+  it("splits player spell damage by school", () => {
+    const t = new NightTelemetry();
+    t.recordDealt(playerSpellHit(7000, "fire", "blast"), 7000);
+    t.recordDealt(playerTalentHit(610, "lightning", "instant"), 610);
+    t.recordDealt(playerSpellHit(40, "frost", "dot"), 40);
+    // Weapon, proc and structure hits are not spells.
+    t.recordDealt(playerWeaponHit(90, "impact", "melee"), 90);
+    t.recordDealt(playerProcHit(30, "fire", "dot"), 30);
+    t.recordDealt(structureHit(50, "impact", "projectile"), 50);
+    expect(t.snapshot().spellSchools).toEqual({
+      fire: 7000,
+      frost: 40,
+      lightning: 610,
+    });
+    // The school rows add up to the report's "spells" row.
+    expect(t.snapshot().dealt.spells).toBe(7650);
   });
 
   it("snapshots a copy and reset clears the tallies", () => {
@@ -82,6 +101,11 @@ describe("NightTelemetry", () => {
     expect(snap.dealt).toEqual({ weapon: 10 });
     expect(t.snapshot().dealt).toEqual({ weapon: 20 });
     t.reset();
-    expect(t.snapshot()).toEqual({ dealt: {}, taken: {}, kills: {} });
+    expect(t.snapshot()).toEqual({
+      dealt: {},
+      taken: {},
+      kills: {},
+      spellSchools: {},
+    });
   });
 });

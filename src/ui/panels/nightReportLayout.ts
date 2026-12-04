@@ -82,6 +82,7 @@ export type NightReportSharePanelLayout = {
 
 export type NightReportDamageLayout = NightReportHeaderLayout & {
   dealt: NightReportSharePanelLayout;
+  spells: NightReportSharePanelLayout;
   taken: NightReportSharePanelLayout;
   kills: NightReportSharePanelLayout;
 };
@@ -253,6 +254,8 @@ export function layoutNightReportDamage(
   let y = f.contentY + 2;
   const dealt = sharePanel(y, Math.max(1, damage?.dealt.rows.length ?? 0));
   y += dealt.h + 10;
+  const spells = sharePanel(y, Math.max(1, damage?.spells.rows.length ?? 0));
+  y += spells.h + 10;
   const taken = sharePanel(y, Math.max(1, damage?.taken.rows.length ?? 0));
   y += taken.h + 10;
   const kills = sharePanel(y, Math.max(1, damage?.kills.rows.length ?? 0));
@@ -268,6 +271,7 @@ export function layoutNightReportDamage(
   return {
     ...header,
     dealt: place(dealt),
+    spells: place(spells),
     taken: place(taken),
     kills: place(kills),
   };

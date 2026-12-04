@@ -164,6 +164,7 @@ describe("buildNightReport damage", () => {
     dealt: { weapon: 9840, spells: 7610, structures: 5120, allies: 1610 },
     taken: { melee: 620, ranged: 410, lingering: 310 },
     kills: { weapon: 32, spells: 21, structures: 12, allies: 3 },
+    spellSchools: { fire: 7000, lightning: 610 },
   };
 
   it("turns the night's telemetry into the Damage tab", () => {
@@ -192,6 +193,21 @@ describe("buildNightReport damage", () => {
       "21%",
       "7%",
     ]);
+    expect(damage?.spells.text).toBe("7,610");
+    expect(damage?.spells.rows.map((r) => r.source)).toEqual([
+      "fire",
+      "lightning",
+    ]);
+    expect(damage?.spells.rows.map((r) => r.label)).toEqual([
+      "Fire",
+      "Lightning",
+    ]);
+    expect(damage?.spells.rows.map((r) => r.amount)).toEqual([7000, 610]);
+    expect(damage?.spells.rows.map((r) => r.pctText)).toEqual(["92%", "8%"]);
+    // The school rows are the Spells row split up, never a second total.
+    expect(damage?.spells.rows.reduce((n, r) => n + r.amount, 0)).toBe(
+      damage?.dealt.rows.find((r) => r.source === "spells")?.amount,
+    );
     expect(damage?.taken.text).toBe("1,340");
     expect(damage?.taken.rows.map((r) => r.label)).toEqual([
       "Melee",
@@ -219,6 +235,7 @@ describe("buildNightReport damage", () => {
         dealt: { weapon: 0, spells: 12, other: 4 },
         taken: { ranged: 30 },
         kills: { spells: 1 },
+        spellSchools: { fire: 12 },
       },
     });
     const damage = report.damage;
@@ -227,12 +244,14 @@ describe("buildNightReport damage", () => {
     expect(damage?.taken.rows.map((r) => r.label)).toEqual(["Ranged"]);
     expect(damage?.taken.rows[0]?.pctText).toBe("100%");
     expect(damage?.kills.text).toBe("1 slain");
+    expect(damage?.spells.rows.map((r) => r.label)).toEqual(["Fire"]);
+    expect(damage?.spells.rows[0]?.pctText).toBe("100%");
   });
 
   it("keeps an all-zero tally readable", () => {
     const report = buildNightReport(summary(), {
       ...counters,
-      telemetry: { dealt: {}, taken: {}, kills: {} },
+      telemetry: { dealt: {}, taken: {}, kills: {}, spellSchools: {} },
     });
     expect(report.damage?.sub).toBe("Night 18 · 0 dealt · 0 taken");
     expect(report.damage?.dealt.rows).toEqual([]);

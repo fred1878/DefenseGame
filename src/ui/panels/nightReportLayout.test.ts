@@ -48,6 +48,7 @@ const telemetry = {
   dealt: { weapon: 9840, spells: 7610, structures: 5120, allies: 1610 },
   taken: { melee: 620, ranged: 410, lingering: 310 },
   kills: { weapon: 32, spells: 21, structures: 12, allies: 3 },
+  spellSchools: { fire: 7000, lightning: 610 },
 };
 
 describe("layoutNightReport", () => {
@@ -151,11 +152,14 @@ describe("layoutNightReport", () => {
       buildNightReport(summary(), { ...counters, telemetry }),
     );
     expect(L.tabs?.h).toBe(38);
-    expect(L.dealt.y).toBeLessThan(L.taken.y);
+    expect(L.dealt.y).toBeLessThan(L.spells.y);
+    expect(L.spells.y).toBeLessThan(L.taken.y);
     expect(L.taken.y).toBeLessThan(L.kills.y);
     expect(L.dealt.barY).toBeGreaterThan(L.dealt.y);
     expect(L.dealt.rowsY).toBeGreaterThan(L.dealt.barY);
     expect(L.dealt.barY).toBeLessThan(L.dealt.rowsY);
+    expect(L.spells.barY).toBeGreaterThan(L.spells.y);
+    expect(L.spells.rowsY).toBeGreaterThan(L.spells.barY);
     expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
     expect(L.button.y + L.button.h).toBeLessThan(L.hintY);
     expect(L.cardTop).toBeGreaterThanOrEqual(28);
@@ -167,10 +171,35 @@ describe("layoutNightReport", () => {
     const L = layoutNightReportDamage(
       buildNightReport(summary(), {
         ...counters,
-        telemetry: { dealt: {}, taken: {}, kills: {} },
+        telemetry: { dealt: {}, taken: {}, kills: {}, spellSchools: {} },
       }),
     );
     expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
     expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
+  });
+
+  it("fits a night whose spells hit every school", () => {
+    const L = layoutNightReportDamage(
+      buildNightReport(summary(), {
+        ...counters,
+        telemetry: {
+          dealt: { weapon: 9, spells: 7, structures: 5, allies: 3 },
+          taken: { melee: 6, ranged: 4, lingering: 2 },
+          kills: { weapon: 4, spells: 3, structures: 2, allies: 1 },
+          spellSchools: {
+            physical: 1,
+            fire: 1,
+            frost: 1,
+            lightning: 1,
+            water: 1,
+            shadow: 1,
+            arcane: 1,
+          },
+        },
+      }),
+    );
+    expect(L.spells.h).toBeGreaterThan(L.taken.h);
+    expect(L.cardTop).toBeGreaterThanOrEqual(28);
+    expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
   });
 });

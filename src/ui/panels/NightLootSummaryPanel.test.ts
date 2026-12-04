@@ -260,6 +260,7 @@ describe("NightLootSummaryPanel report link", () => {
             dealt: { weapon: 120, spells: 80 },
             taken: { melee: 30 },
             kills: { weapon: 2, spells: 1 },
+            spellSchools: { fire: 60, frost: 20 },
           },
         },
       },
@@ -278,8 +279,10 @@ describe("NightLootSummaryPanel report link", () => {
     tab("defense-report-tab-damage")?.emit("pointerup");
     const damage = textsOf(scene);
     expect(damage).toContain("DAMAGE DEALT");
+    expect(damage).toContain("SPELL DAMAGE BY SCHOOL");
     expect(damage).toContain("DAMAGE TAKEN");
     expect(damage).toContain("WHO GOT THE KILL");
+    expect(damage).toContain("Fire");
     expect(damage).toContain("Weapon");
     expect(damage).toContain("120");
     expect(damage).toContain("60%");

@@ -10,6 +10,7 @@ import type {
   NightDamageSource,
   NightDamageTakenSource,
 } from "../../combat/nightTelemetry";
+import type { PresentationFamily } from "../../combat/rules/damageTypes";
 import type {
   NightReport,
   NightReportDamage,
@@ -44,18 +45,27 @@ const TONE_COLOR: Record<NightReportTone, string> = {
   cold: DG_THEME.schoolFrost,
 };
 
-/** Damage-tab shares: one colour per source / delivery bucket. */
-const SHARE_COLOR: Record<NightDamageSource | NightDamageTakenSource, string> =
-  {
-    weapon: DG_THEME.accentGoldBright,
-    spells: "#A78BFA",
-    structures: "#93C5FD",
-    allies: "#86EFAC",
-    other: DG_THEME.textMuted,
-    melee: "#F87171",
-    ranged: "#FB923C",
-    lingering: "#C084FC",
-  };
+/** Damage-tab shares: one colour per source / delivery / school bucket. */
+const SHARE_COLOR: Record<
+  NightDamageSource | NightDamageTakenSource | PresentationFamily,
+  string
+> = {
+  weapon: DG_THEME.accentGoldBright,
+  spells: "#A78BFA",
+  structures: "#93C5FD",
+  allies: "#86EFAC",
+  other: DG_THEME.textMuted,
+  melee: "#F87171",
+  ranged: "#FB923C",
+  lingering: "#C084FC",
+  physical: DG_THEME.textSecondary,
+  fire: DG_THEME.schoolFire,
+  frost: DG_THEME.schoolFrost,
+  lightning: DG_THEME.accentGoldBright,
+  water: "#60A5FA",
+  shadow: "#C084FC",
+  arcane: DG_THEME.schoolArcane,
+};
 
 type ReportTab = "overview" | "damage";
 
@@ -65,7 +75,7 @@ const REPORT_TABS: ReadonlyArray<readonly [ReportTab, string]> = [
 ];
 
 type ShareRow = NightReportDamageRow & {
-  source: NightDamageSource | NightDamageTakenSource;
+  source: NightDamageSource | NightDamageTakenSource | PresentationFamily;
 };
 
 export class NightReportPanel {
@@ -251,6 +261,14 @@ export class NightReportPanel {
       "Damage dealt",
       damage.dealt.rows,
       damage.dealt.text,
+    );
+    this.sharePanel(
+      kit,
+      L,
+      L.spells,
+      "Spell damage by school",
+      damage.spells.rows,
+      damage.spells.text,
     );
     this.sharePanel(
       kit,

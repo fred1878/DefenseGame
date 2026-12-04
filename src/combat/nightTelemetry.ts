@@ -5,7 +5,11 @@
  * read once at night end; never a rule input.
  */
 import type { DamageHit } from "./rules/DamageSystem";
-import type { DamageDelivery } from "./rules/damageTypes";
+import {
+  presentationFamily,
+  type DamageDelivery,
+  type PresentationFamily,
+} from "./rules/damageTypes";
 
 /** What dealt the damage: the report's Damage dealt / kill rows. */
 export const NIGHT_DAMAGE_SOURCES = [
@@ -33,6 +37,8 @@ export type NightTelemetrySnapshot = {
   dealt: Partial<Record<NightDamageSource, number>>;
   taken: Partial<Record<NightDamageTakenSource, number>>;
   kills: Partial<Record<NightDamageSource, number>>;
+  /** Player spell damage (the "spells" dealt row) split by damage school. */
+  spellSchools: Partial<Record<PresentationFamily, number>>;
 };
 
 /**
@@ -72,12 +78,19 @@ export class NightTelemetry {
   private dealt: Partial<Record<NightDamageSource, number>> = {};
   private taken: Partial<Record<NightDamageTakenSource, number>> = {};
   private kills: Partial<Record<NightDamageSource, number>> = {};
+  private spellSchools: Partial<Record<PresentationFamily, number>> = {};
 
   /** Damage an enemy took, after mitigation. */
   recordDealt(hit: DamageHit, amount: number): void {
     if (!(amount > 0)) return;
     const key = dealtSourceOf(hit);
     this.dealt[key] = (this.dealt[key] ?? 0) + amount;
+    // The school rows are the "spells" row split by damage type, so they
+    // always add up to it.
+    if (key === "spells") {
+      const school = presentationFamily(hit.type);
+      this.spellSchools[school] = (this.spellSchools[school] ?? 0) + amount;
+    }
   }
 
   /** Damage the hero took (aegis blocks never reach here). */
@@ -99,6 +112,7 @@ export class NightTelemetry {
       dealt: { ...this.dealt },
       taken: { ...this.taken },
       kills: { ...this.kills },
+      spellSchools: { ...this.spellSchools },
     };
   }
 
@@ -106,5 +120,6 @@ export class NightTelemetry {
     this.dealt = {};
     this.taken = {};
     this.kills = {};
+    this.spellSchools = {};
   }
 }

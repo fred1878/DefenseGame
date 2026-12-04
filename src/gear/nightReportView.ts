@@ -9,6 +9,10 @@ import {
   type NightDamageTakenSource,
   type NightTelemetrySnapshot,
 } from "../combat/nightTelemetry";
+import {
+  PRESENTATION_FAMILIES,
+  type PresentationFamily,
+} from "../combat/rules/damageTypes";
 import type { NightLootSummary } from "./nightLootSummary";
 
 /** Accent used for a report number or line. */
@@ -64,17 +68,25 @@ export type NightReportTakenRow = NightReportDamageRow & {
   source: NightDamageTakenSource;
 };
 
+export type NightReportSpellRow = NightReportDamageRow & {
+  source: PresentationFamily;
+};
+
 /** One bar's worth of rows plus its formatted total. */
 export type NightReportShare<Row> = {
   text: string;
   rows: readonly Row[];
 };
 
-/** The Damage tab: damage dealt, damage taken and kills, each by source. */
+/**
+ * The Damage tab: damage dealt (with the spell share by school), damage taken
+ * and kills, each by source.
+ */
 export type NightReportDamage = {
   title: string;
   sub: string;
   dealt: NightReportShare<NightReportDealtRow>;
+  spells: NightReportShare<NightReportSpellRow>;
   taken: NightReportShare<NightReportTakenRow>;
   kills: NightReportShare<NightReportDealtRow>;
 };
@@ -126,6 +138,15 @@ const TAKEN_LABEL: Record<NightDamageTakenSource, string> = {
   ranged: "Ranged",
   lingering: "Lingering",
 };
+const SCHOOL_LABEL: Record<PresentationFamily, string> = {
+  physical: "Physical",
+  fire: "Fire",
+  frost: "Frost",
+  lightning: "Lightning",
+  water: "Water",
+  shadow: "Shadow",
+  arcane: "Arcane",
+};
 
 /** Row list for one share bar: non-zero rows in display order, with percents. */
 function shareRows<S extends string>(
@@ -169,10 +190,16 @@ function buildNightDamage(
     telemetry.taken,
   );
   const kills = shareRows(NIGHT_DAMAGE_SOURCES, DEALT_LABEL, telemetry.kills);
+  const spells = shareRows(
+    PRESENTATION_FAMILIES,
+    SCHOOL_LABEL,
+    telemetry.spellSchools,
+  );
   return {
     title: "Damage",
     sub: `Night ${night} · ${dealt.text} dealt · ${taken.text} taken`,
     dealt,
+    spells,
     taken,
     kills: { ...kills, text: `${kills.text} slain` },
   };
