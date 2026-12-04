@@ -208,6 +208,29 @@ function shareRows<S extends string>(
   return { text: reportCount(total), rows };
 }
 
+/**
+ * "Where it landed": the hero's share is the damage-taken total, and the wall's
+ * share is HP it lost, not damage it dealt back.
+ */
+function landedShares(
+  telemetry: NightTelemetrySnapshot,
+): NightReportShare<NightReportLandedRow> {
+  const heroTaken = NIGHT_DAMAGE_TAKEN_SOURCES.reduce(
+    (sum, key) => sum + (telemetry.taken[key] ?? 0),
+    0,
+  );
+  const landed = shareRows(LANDED_ORDER, LANDED_LABEL, {
+    hero: heroTaken,
+    allies: telemetry.landed.allies ?? 0,
+    structures: telemetry.landed.structures ?? 0,
+    wall: telemetry.landed.wall ?? 0,
+  });
+  const rows = landed.rows.map((row) =>
+    row.source === "wall" ? { ...row, text: `${row.text} HP` } : row,
+  );
+  return { ...landed, rows };
+}
+
 /** The Damage tab for a night's telemetry. */
 function buildNightDamage(
   night: number,
@@ -225,21 +248,7 @@ function buildNightDamage(
     SCHOOL_LABEL,
     telemetry.spellSchools,
   );
-  // "Where it landed": the hero's share is the damage taken total, and the
-  // wall's share is HP it lost, not damage it dealt back.
-  const heroTaken = NIGHT_DAMAGE_TAKEN_SOURCES.reduce(
-    (sum, key) => sum + (telemetry.taken[key] ?? 0),
-    0,
-  );
-  const landed = shareRows(LANDED_ORDER, LANDED_LABEL, {
-    hero: heroTaken,
-    allies: telemetry.landed.allies ?? 0,
-    structures: telemetry.landed.structures ?? 0,
-    wall: telemetry.landed.wall ?? 0,
-  });
-  const landedRows = landed.rows.map((row) =>
-    row.source === "wall" ? { ...row, text: `${row.text} HP` } : row,
-  );
+  const landed = landedShares(telemetry);
 
   const mitigation = telemetry.mitigation;
   const armourPct =
@@ -257,7 +266,7 @@ function buildNightDamage(
     dealt,
     spells,
     taken,
-    landed: { ...landed, rows: landedRows },
+    landed,
     mitigation: [
       {
         key: "Armour",
@@ -284,22 +293,51 @@ function buildNightDamage(
   };
 }
 
-/** The report screen for a finished campaign night. */
-export function buildNightReport(
+/** The night's counted figures, floored so a bad counter cannot go negative. */
+type NightTally = {
+  won: boolean;
+  slain: number;
+  spawned: number;
+  living: number;
+  playerHp: number;
+  playerHpMax: number;
+  kept: number;
+  wallHp: number;
+  wallMax: number;
+};
+
+function nightTally(
   summary: NightLootSummary,
   counters: NightReportCounters,
-): NightReport {
-  const won = summary.won;
+): NightTally {
   const slain = Math.max(0, Math.floor(counters.slain));
   const spawned = Math.max(0, Math.floor(counters.spawned));
-  const living = Math.max(0, spawned - slain);
-  const playerHp = Math.max(0, Math.floor(counters.playerHp));
-  const playerHpMax = Math.max(1, Math.floor(counters.playerHpMax));
-  const kept = summary.items.filter((item) => !item.sold).length;
-  const wallHp = Math.max(0, Math.floor(summary.wallHp));
-  const wallMax = Math.max(0, Math.floor(summary.wallHpMax));
+  return {
+    won: summary.won,
+    slain,
+    spawned,
+    living: Math.max(0, spawned - slain),
+    playerHp: Math.max(0, Math.floor(counters.playerHp)),
+    playerHpMax: Math.max(1, Math.floor(counters.playerHpMax)),
+    kept: summary.items.filter((item) => !item.sold).length,
+    wallHp: Math.max(0, Math.floor(summary.wallHp)),
+    wallMax: Math.max(0, Math.floor(summary.wallHpMax)),
+  };
+}
 
-  const kpis: NightReportKpi[] = [
+/** The six KPI plates: the night's counters, gold and spoils. */
+function nightKpis(summary: NightLootSummary, t: NightTally): NightReportKpi[] {
+  const {
+    slain,
+    spawned,
+    living,
+    playerHp,
+    playerHpMax,
+    kept,
+    wallHp,
+    wallMax,
+  } = t;
+  return [
     {
       key: "ENEMIES SLAIN",
       value: spawned > 0 ? `${slain} / ${spawned}` : `${slain}`,
@@ -348,6 +386,16 @@ export function buildNightReport(
       tone: kept > 0 ? "gold" : "plain",
     },
   ];
+}
+
+/** The report screen for a finished campaign night. */
+export function buildNightReport(
+  summary: NightLootSummary,
+  counters: NightReportCounters,
+): NightReport {
+  const t = nightTally(summary, counters);
+  const { won, slain, spawned, kept, wallHp, wallMax } = t;
+  const kpis = nightKpis(summary, t);
 
   const ledger: NightReportLine[] = [
     {
