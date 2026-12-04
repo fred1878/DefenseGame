@@ -72,6 +72,8 @@ export type DefenseEnemyTickHost = {
   onPlayerHit?: () => void;
   /** A wall / structure took a hit: impact point and what it is made of. */
   onWallImpact?: (x: number, y: number, material: ImpactMaterial) => void;
+  /** HP the night wall actually lost to a hit (structures report separately). */
+  onWallDamaged?: (amount: number) => void;
   /** Living zombies: an enemy takes the closer of these and the player. */
   allies?: readonly EnemyAggroAlly[] | undefined;
   /** Every living body: a swing that lands also catches these in its arc. */
@@ -431,7 +433,9 @@ export function tickDefenseEnemies(
       breachAttack,
       attackTarget,
       (wallDamage) => {
+        const beforeHp = wallHp;
         wallHp = Math.max(0, wallHp - wallDamage);
+        host.onWallDamaged?.(beforeHp - wallHp);
       },
     );
     const playerHit = enemyCombatTick(e.behavior)({

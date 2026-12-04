@@ -14,6 +14,8 @@ export type DefenseRunModeKind = "campaign" | "endless" | "wavePlanner";
 export type DefenseRunModeContext = {
   run: DefenseRunState;
   store: DataStore;
+  /** Enemies spawned and slain this run (the report's counters). */
+  progress: { slain: number; spawned: number };
   nightEnd: () => DefenseNightEndShared;
 };
 
@@ -51,6 +53,8 @@ function campaignEndNight(
     rewardGold: run.rewardGold,
     jackpotGold: run.jackpotGold,
     save: run.save,
+    progress: ctx.progress,
+    telemetry: run.telemetry.snapshot(),
     ...(run.structures?.persists
       ? { structureEnds: run.structures.endStates() }
       : {}),

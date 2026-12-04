@@ -72,6 +72,7 @@ export type DefenseGameE2EApi = {
   setManualReturnToTown(on: boolean): void;
   nightEnded(): boolean;
   hasReturnButton(): boolean;
+  nightReportBoard(): "overview" | "damage" | null;
   returnToTown(): void;
   getUiTapTargets(): Record<string, { x: number; y: number }>;
   getSpellSlotHitRects(): Array<{

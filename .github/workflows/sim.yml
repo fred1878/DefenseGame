@@ -63,9 +63,17 @@ permissions:
   contents: write
 
 concurrency:
-  # A reseed fit is 20 sequential campaigns and a fight sweep is over a
-  # thousand real fights; a second queued run only burns runner minutes.
-  group: simulation-sweeps
+  # One group per run, not one group per workflow: GitHub keeps a single
+  # pending run per group and cancels the previously pending one, so a shared
+  # group made queueing a refit drop a queued sweep. The group names the
+  # measurement (mode, task, and the inputs that set the sample or the values
+  # tried) on the commit it runs on, so a sweep and a refit queue side by side
+  # and no two different measurements cancel each other. An identical run
+  # shares that group, so it never runs alongside its own copy (the worker
+  # count and the output path are left out: they do not change what is
+  # measured), and `cancel-in-progress: false` keeps a queued duplicate from
+  # cancelling the run it duplicates.
+  group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
