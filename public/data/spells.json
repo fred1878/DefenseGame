@@ -9,19 +9,19 @@
       "implementationPhase": 1,
       "cooldownMs": 0,
       "channelMs": 0,
-      "baseDamage": 40,
+      "baseDamage": 38,
       "projectileSpeedWu": 320,
       "iconFile": "fire_bolt.png",
       "projectileTextureKey": "fx_spell_fire_bolt",
       "projectileFile": "fire-bolt-mrpg-16.png",
       "damageType": "fire",
-      "castMs": 650,
+      "castMs": 400,
       "onHit": {
-        "dotDps": 6,
+        "dotDps": 8,
         "dotMs": 2500
       },
-      "knockbackWu": 70,
-      "projectileMaxTravelWu": 320
+      "knockbackWu": 60,
+      "projectileMaxTravelWu": 500
     },
     {
       "id": "ice_bolt",

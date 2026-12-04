@@ -611,23 +611,30 @@ function cardDraw(
 
 /**
  * Draws the selected slot's card (and the gear | talents box under it) into
- * `layer` at `top`, and returns how tall the two boxes are. Rebuilds are
- * `removeAll(true)`, like the page tabs: every object here is disposable.
+ * `layer` at `top`, and returns how tall the two boxes are. `maxHeight` is the
+ * band the panel reserves and nothing draws past it: stat and source rows that
+ * do not fit are counted into a "+N more" line, so a rich card cannot push the
+ * pool down. Rebuilds are `removeAll(true)`, like the page tabs: every object
+ * here is disposable.
  */
 export function renderSpellCard(
   scene: Phaser.Scene,
   layer: Phaser.GameObjects.Container,
   top: number,
   card: SpellCardRender,
+  maxHeight: number = Number.POSITIVE_INFINITY,
 ): number {
   layer.removeAll(true);
   if (!card.spell || !card.model) {
-    return renderEmptyCard(scene, layer, top, card.slotNumber);
+    return renderEmptyCard(scene, layer, top, card.slotNumber, maxHeight);
   }
   const layout = SPELL_CARD_LAYOUT;
   const width = GAME.width - scaleUiX(layout.sideMargin) * 2;
   const left = GAME.width / 2 - width / 2;
   const draw = cardDraw(scene, layer, left, width);
+
+  /** Nothing may draw past this, however the description wraps. */
+  const cardBottom = top + maxHeight;
 
   let y = renderCardHead(draw, top, card, card.spell);
   const desc = draw.label(
@@ -642,11 +649,19 @@ export function renderSpellCard(
   layer.add(desc);
   y += desc.height + scaleUiY(layout.gap);
 
-  y = renderStatTable(draw, y, card.model.rows);
-  y = renderTagRow(draw, y, card.model.tags);
+  const table = renderStatTable(draw, y, card.model.rows, cardBottom);
+  y =
+    table.dropped > 0
+      ? renderMoreLine(draw, table.y, table.dropped, cardBottom)
+      : renderTagRow(draw, table.y, card.model.tags, cardBottom);
   // Slack under the last line: a text box is tighter than its ink, and the
-  // paper border eats a few pixels at the edge.
-  const cardHeight = y + scaleUiY(layout.padY) + scaleUiY(12) - top;
+  // paper border eats a few pixels at the edge. The paper is clamped to the
+  // band too, so a card that outgrows it ends on the band's edge rather than
+  // drawing over the chips below.
+  const cardHeight = Math.min(
+    y + scaleUiY(layout.padY) + scaleUiY(12) - top,
+    maxHeight,
+  );
   addBehind(
     layer,
     // The spell details sit on the lighter sheet, like the bar plate above.
@@ -666,22 +681,34 @@ export function renderSpellCard(
   );
 
   if (card.model.untouched) {
+    const noteY = top + cardHeight + scaleUiY(4);
     const note = draw.label(
       draw.contentLeft,
-      top + cardHeight + scaleUiY(4),
+      noteY,
       "No gear or talent bonuses touch this spell.",
       layout.tagsFont,
       PARCHMENT_CSS.ink3,
       0,
       draw.tableW,
     );
+    if (noteY + note.height > cardBottom) {
+      note.destroy();
+      return cardHeight;
+    }
     layer.add(note);
-    return cardHeight + note.height + scaleUiY(6);
+    return noteY + note.height - top;
   }
 
-  const buildTop = top + cardHeight + scaleUiY(layout.buildGap);
-  const buildHeight = renderBuildBox(draw, buildTop, card.model);
-  return cardHeight + scaleUiY(layout.buildGap) + buildHeight;
+  // The build box gets whatever the band leaves under the card, and trims its
+  // own source rows to that; no room at all drops the box whole.
+  const buildGap = Math.min(scaleUiY(layout.buildGap), maxHeight - cardHeight);
+  const buildHeight = renderBuildBox(
+    draw,
+    top + cardHeight + buildGap,
+    card.model,
+    maxHeight - cardHeight - buildGap,
+  );
+  return cardHeight + buildGap + buildHeight;
 }
 
 /** Icon, name, school/mechanic pills and the Clear button; returns the next y. */
@@ -758,12 +785,16 @@ function renderCardHead(
   return y;
 }
 
-/** STAT | BASE | GEAR | TALENTS | TOTAL and one row per stat; returns the next y. */
+/**
+ * STAT | BASE | GEAR | TALENTS | TOTAL and one row per stat. Rows that would
+ * cross `bottom` are counted into `dropped` and left for the caller's "+N more".
+ */
 function renderStatTable(
   draw: CardDraw,
   top: number,
   rows: readonly SpellCardRow[],
-): number {
+  bottom: number = Number.POSITIVE_INFINITY,
+): { y: number; dropped: number } {
   const { scene, layer, label, contentLeft, contentRight, tableW } = draw;
   const layout = SPELL_CARD_LAYOUT;
   const colX = {
@@ -791,7 +822,12 @@ function renderStatTable(
   layer.add(addPaperRule(scene, contentLeft, y, tableW, 0.5));
   y += scaleUiY(2);
 
+  let dropped = 0;
   for (const statRow of rows) {
+    if (y + scaleUiY(layout.rowStep) > bottom) {
+      dropped++;
+      continue;
+    }
     layer.add([
       label(
         contentLeft,
@@ -830,18 +866,19 @@ function renderStatTable(
     y += scaleUiY(layout.rowStep);
     layer.add(addPaperRule(scene, contentLeft, y - scaleUiY(2), tableW, 0.18));
   }
-  return y;
+  return { y, dropped };
 }
 
 function stepColor(value: string, color: string): string {
   return value === "—" ? PARCHMENT_CSS.dash : color;
 }
 
-/** One wrapped line of short facts; returns the next y. */
+/** One wrapped line of short facts; returns the next y, or skips if it overflows. */
 function renderTagRow(
   draw: CardDraw,
   top: number,
   tags: readonly string[],
+  bottom: number = Number.POSITIVE_INFINITY,
 ): number {
   const layout = SPELL_CARD_LAYOUT;
   if (tags.length === 0) return top + scaleUiY(2);
@@ -854,15 +891,50 @@ function renderTagRow(
     0,
     draw.tableW,
   );
+  if (top + scaleUiY(4) + text.height > bottom) {
+    text.destroy();
+    return top + scaleUiY(2);
+  }
   draw.layer.add(text);
   return top + text.height + scaleUiY(6);
 }
 
-/** Gear | talents box: per-column totals and every contributing source. */
+/**
+ * Muted "+N more" for rows that did not fit the band. Skipped when even that
+ * line would cross `bottom`, so the count never draws over the chips.
+ */
+function renderMoreLine(
+  draw: CardDraw,
+  top: number,
+  count: number,
+  bottom: number,
+): number {
+  const more = draw.label(
+    draw.contentLeft,
+    top,
+    `+${count} more`,
+    SPELL_CARD_LAYOUT.contributorFont,
+    PARCHMENT_CSS.ink3,
+    0,
+  );
+  if (top + more.height > bottom) {
+    more.destroy();
+    return top;
+  }
+  draw.layer.add(more);
+  return top + more.height;
+}
+
+/**
+ * Gear | talents box: per-column totals and every contributing source. Rows
+ * past `room` are dropped and counted into a "+N more" line, so the box stays
+ * inside the card's reserved band; no room for a heading drops it whole.
+ */
 function renderBuildBox(
   draw: CardDraw,
   top: number,
   model: SpellCardModel,
+  room: number = Number.POSITIVE_INFINITY,
 ): number {
   const { scene, layer, label } = draw;
   const layout = SPELL_CARD_LAYOUT;
@@ -873,7 +945,13 @@ function renderBuildBox(
   const columnGap = scaleUiX(6);
   const columnW =
     (draw.tableW - columnGap * (columns.length - 1)) / columns.length;
+  /** Last y a source row may reach, keeping the box's own bottom pad. */
+  const rowLimit = top + room - padY - scaleUiY(8);
+  // No room even for a column heading: drop the box whole rather than draw
+  // half a heading at the card's cut edge.
+  if (top + padY + scaleUiY(9) > rowLimit) return 0;
   let bottom = top + padY;
+  let dropped = 0;
   columns.forEach((column, index) => {
     const x = draw.contentLeft + index * (columnW + columnGap);
     const accent = index === 0 ? PARCHMENT.frost : PARCHMENT.arcane;
@@ -903,11 +981,6 @@ function renderBuildBox(
       cy += totals.height + scaleUiY(2);
     }
     for (const contributor of column.rows) {
-      layer.add(
-        scene.add
-          .circle(x + scaleUiX(2), cy + scaleUiY(3.5), scaleUiX(1.6), accent, 1)
-          .setOrigin(0.5),
-      );
       const rowText = label(
         x + scaleUiX(7),
         cy,
@@ -916,6 +989,16 @@ function renderBuildBox(
         PARCHMENT_CSS.ink2,
         0,
         columnW - scaleUiX(7),
+      );
+      if (cy + rowText.height > rowLimit) {
+        rowText.destroy();
+        dropped++;
+        continue;
+      }
+      layer.add(
+        scene.add
+          .circle(x + scaleUiX(2), cy + scaleUiY(3.5), scaleUiX(1.6), accent, 1)
+          .setOrigin(0.5),
       );
       layer.add(rowText);
       cy += rowText.height + scaleUiY(2);
@@ -926,7 +1009,13 @@ function renderBuildBox(
     bottom = Math.max(bottom, cy);
   });
 
-  const height = bottom + padY + scaleUiY(8) - top;
+  if (dropped > 0) {
+    const moreY = Math.min(bottom, rowLimit);
+    const nextY = renderMoreLine(draw, moreY, dropped, top + room - padY);
+    bottom = Math.max(bottom, nextY);
+  }
+
+  const height = Math.min(bottom + padY + scaleUiY(8) - top, room);
   addBehind(
     layer,
     addPaperBox(scene, draw.left, top, draw.width, height, undefined, {
@@ -945,21 +1034,27 @@ function addBehind(
   for (const part of [...parts].reverse()) layer.addAt(part, 0);
 }
 
-/** Empty slot: the card is a single parchment line telling you what to do. */
+/**
+ * Empty slot: the card says which slot the spell details will fill. It takes
+ * the whole reserved band when it is given one, so replacing it with a spell's
+ * card cannot move the pool under it.
+ */
 function renderEmptyCard(
   scene: Phaser.Scene,
   layer: Phaser.GameObjects.Container,
   top: number,
   slotNumber: number,
+  maxHeight: number = Number.POSITIVE_INFINITY,
 ): number {
   const layout = SPELL_CARD_LAYOUT;
   const width = GAME.width - scaleUiX(layout.sideMargin) * 2;
   const left = GAME.width / 2 - width / 2;
-  const height = scaleUiY(layout.padY * 2 + layout.cellFont + 4);
+  const natural = scaleUiY(layout.padY * 2 + layout.cellFont + 4);
+  const height = Number.isFinite(maxHeight) ? maxHeight : natural;
   const text = scene.add
     .text(
       left + scaleUiX(layout.padX),
-      top + scaleUiY(layout.padY),
+      top + height / 2,
       `Slot ${slotNumber} is empty — tap a known spell to fill it.`,
       uiTextStyle(scene, {
         fontSize: `${scaleUiX(layout.cellFont)}px`,
@@ -968,7 +1063,7 @@ function renderEmptyCard(
         lineSpacing: 1,
       }),
     )
-    .setOrigin(0, 0);
+    .setOrigin(0, 0.5);
   layer.add(text);
   addBehind(
     layer,
