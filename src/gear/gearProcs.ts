@@ -7,6 +7,7 @@ import {
   noteTalentWeaponHitTalent,
   talentLifestealScale,
 } from "../combat/rules/talentHooks";
+import { noteLifeStealHeal } from "../combat/rules/lifeSteal";
 import { gearWeaponProcs, takeLifestealHeal } from "./gearRuntime";
 import type { Rng } from "../core/rng";
 
@@ -23,7 +24,11 @@ export function applyWeaponHitEffects(opts: {
     opts.damage,
     talentLifestealScale(opts.player.hp, opts.player.maxHp),
   );
-  if (heal > 0) applyHealAmount(opts.player, heal);
+  if (heal > 0) {
+    const beforeHp = opts.player.hp;
+    applyHealAmount(opts.player, heal);
+    noteLifeStealHeal(opts.player.hp - beforeHp);
+  }
   for (const proc of gearWeaponProcs()) {
     if (rng() * 100 >= proc.chancePct) continue;
     if (proc.kind === "dot") {

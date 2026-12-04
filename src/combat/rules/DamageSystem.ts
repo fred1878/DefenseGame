@@ -313,6 +313,24 @@ export function setDamageDealtModifier(next: DamageDealtModifier | null): void {
   damageDealtModifier = next;
 }
 
+/**
+ * Night-report hooks for hits on the hero, installed by the defense scene.
+ * Null outside a run (sims and tests have no report to fill).
+ */
+export type PlayerHitGuardSink = {
+  /** A talent made the hit miss the hero outright. */
+  dodged: () => void;
+  /** A hit reached the hero: HP before and after its gear / talent mitigation. */
+  mitigated: (incoming: number, landed: number) => void;
+};
+
+let playerHitGuardSink: PlayerHitGuardSink | null = null;
+
+/** Install / clear the night-report hooks for hits on the hero. */
+export function setPlayerHitGuardSink(next: PlayerHitGuardSink | null): void {
+  playerHitGuardSink = next;
+}
+
 /** Install / clear the hit-on-player resolver (gear runtime sets it). */
 export function setPlayerHitResolver(next: PlayerHitResolver | null): void {
   playerHitResolver = next;
@@ -336,6 +354,7 @@ function guardPlayerHit(
 ): boolean {
   if (talentDodgePlayerHit()) {
     // De-sync: the hit never lands. Stolen Frame returns it to its attacker.
+    playerHitGuardSink?.dodged();
     noteTalentHitIgnored(dealt, hit.attackerId);
     return true;
   }
@@ -412,6 +431,8 @@ function resolvePlayerHit(
   let dealt = talentIncomingHitDamage(amount, playerTuning().critChancePct);
   // An enemy crit hits harder by its kit's crit damage.
   if (enemyCrit) dealt = enemyCritDamage(dealt, hit.attackerCrit);
+  // What reached the hero before the gear resolver's armour / flat cuts.
+  const beforeMitigation = dealt;
   if (playerHitResolver) {
     const resolved = playerHitResolver(dealt, hit.attackerId);
     if (resolved.blocked === true) {
@@ -425,6 +446,7 @@ function resolvePlayerHit(
   ) {
     return { damage: 0, stopped: true };
   }
+  playerHitGuardSink?.mitigated(beforeMitigation, dealt);
   if (dealt > 0) noteTalentPlayerHitTaken();
   return { damage: dealt, stopped: false };
 }

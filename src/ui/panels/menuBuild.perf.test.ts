@@ -9,6 +9,8 @@ import {
 } from "../../test/gearPanelFixture";
 import { fakeScene, asScene } from "../../test/fakeScene";
 import { rosterStore } from "../../test/rosterStore";
+import { SPELL_ICON_ASSETS } from "../../content/assets";
+import { PARCHMENT_GRAIN, PARCHMENT_TEXTURE } from "../../content/parchment";
 import { getSpellCatalog } from "../../content/spells";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import { EndlessModePanel } from "./EndlessModePanel";
@@ -211,6 +213,50 @@ function bagMenu(): MenuSpec {
 }
 
 /**
+ * The sheet's shipped art: the four parchment nine-slices, the five grain tiles
+ * and every spell icon. A panel built without them draws its flat-paper
+ * fallbacks and no icons, so the row would price a menu the player never sees.
+ */
+const SPELL_SHEET_ART = [
+  ...Object.values(PARCHMENT_TEXTURE),
+  ...Object.values(PARCHMENT_GRAIN).map((tile) => tile.key),
+  ...SPELL_ICON_ASSETS.map((asset) => asset.key),
+];
+
+/**
+ * The fake scene with the canvas the grain is stamped into. Its texture manager
+ * has no `createCanvas` and a loaded tile needs a source size, so without this
+ * the bake returns null and every surface draws bare paper. Baked keys are
+ * remembered like real textures, so a surface already baked in this open is
+ * reused (and not counted twice).
+ */
+function spellSheetScene(): ReturnType<typeof fakeScene> {
+  const scene = fakeScene({ textures: SPELL_SHEET_ART, bitmapFont: true });
+  const textures = scene.textures as unknown as {
+    exists(key: string): boolean;
+    get(key: string): unknown;
+    createCanvas?: unknown;
+  };
+  const exists = textures.exists.bind(textures);
+  const get = textures.get.bind(textures);
+  const baked = new Set<string>();
+  textures.exists = (key) => baked.has(key) || exists(key);
+  textures.get = (key) =>
+    key.endsWith("_tile")
+      ? { getSourceImage: () => ({ width: 64, height: 64 }) }
+      : get(key);
+  textures.createCanvas = (key: string) => {
+    baked.add(key);
+    scene.textureBakes.push(key);
+    return {
+      getContext: () => ({ drawImage: () => undefined }),
+      refresh: () => undefined,
+    };
+  };
+  return scene;
+}
+
+/**
  * The Daylit Beacon's spell bar sheet: the bar, the selected slot's card, the
  * school chips, the paginated pool and the footer, all built on open. A full
  * bar is the worst case the card can price (every slot has a spell to show).
@@ -227,14 +273,19 @@ function spellSortMenu(): MenuSpec {
         ...createNewSave(),
         spellBar: { slots, autoCastSpellIds: [] },
       };
-      const scene = fakeScene({ bitmapFont: true });
+      const scene = spellSheetScene();
       const panel = new SpellBarSortPanel(
         asScene(scene),
         save.spellBar,
         () => undefined,
         save,
       );
-      return countBuild(scene, panel);
+      // Icon art loaded (not baked): count the icons the sheet draws with it.
+      const icons = scene.created.filter(
+        (go) =>
+          go.kind === "image" && String(go.args[2]).startsWith("spell_icon_"),
+      ).length;
+      return countBuild(scene, panel, icons);
     },
   };
 }

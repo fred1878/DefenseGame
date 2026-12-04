@@ -6,6 +6,7 @@ import {
   playerProcHit,
   playerThornsHit,
   playerWeaponHit,
+  setPlayerHitGuardSink,
   setPlayerHitResolver,
   structureHit,
   worldHit,
@@ -372,5 +373,40 @@ describe("sustain from proc damage", () => {
     applyDamage(makeTarget(100), structureHit(10, "impact", "instant"));
     expect(spellVamp).not.toHaveBeenCalled();
     expect(lifeSteal).not.toHaveBeenCalled();
+  });
+});
+
+describe("player hit guard sink", () => {
+  afterEach(() => {
+    setPlayerHitGuardSink(null);
+    setPlayerHitResolver(null);
+    setTalentHooks(null);
+    applyPlayerTuning(BASE_TUNING);
+  });
+
+  function player(hp = 30): Damageable {
+    return { ...makeTarget(hp), team: "player" };
+  }
+
+  it("reports a hit's HP before and after mitigation", () => {
+    const mitigated = vi.fn();
+    const dodged = vi.fn();
+    setPlayerHitGuardSink({ dodged, mitigated });
+    setPlayerHitResolver((dealt) => ({ damage: dealt - 4, blocked: false }));
+    applyDamage(player(), enemyHit(10, "impact", "weapon", "melee"));
+    expect(mitigated).toHaveBeenCalledWith(10, 6);
+    expect(dodged).not.toHaveBeenCalled();
+  });
+
+  it("reports a talent dodge and leaves the hero untouched", () => {
+    const mitigated = vi.fn();
+    const dodged = vi.fn();
+    setPlayerHitGuardSink({ dodged, mitigated });
+    setTalentHooks({ dodgePlayerHit: () => true });
+    const t = player();
+    applyDamage(t, enemyHit(10, "impact", "weapon", "melee"));
+    expect(dodged).toHaveBeenCalledOnce();
+    expect(mitigated).not.toHaveBeenCalled();
+    expect(t.hp).toBe(30);
   });
 });
