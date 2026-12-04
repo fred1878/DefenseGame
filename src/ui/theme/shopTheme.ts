@@ -297,10 +297,16 @@ export function shopSkin(id: string): ShopSkin {
  * on a light oak sheet those inks vanish. Mapping them by role keeps one view
  * model for every panel while each material keeps its own contrast.
  */
-const INK_ROLES: ReadonlyMap<string, keyof ShopSkin> = new Map<
-  string,
-  keyof ShopSkin
->([
+type InkRole =
+  | "ink"
+  | "inkSoft"
+  | "inkFaint"
+  | "accent"
+  | "accentHi"
+  | "good"
+  | "bad";
+
+const INK_ROLES: ReadonlyMap<string, InkRole> = new Map<string, InkRole>([
   ["#f4ede1", "ink"],
   ["#b5aa9a", "inkSoft"],
   ["#7a7064", "inkFaint"],

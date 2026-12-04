@@ -58,7 +58,7 @@ describe("grainTexture", () => {
   it("rounds the size into the key and keeps every block on the canvas", () => {
     const f = fakeScene();
     expect(grainTexture(asScene(f.scene), 0.4, 0.4)).toBe("dg-grain-1x1");
-    expect(f.rects.every(([x, y]) => x >= 0 && y >= 0)).toBe(true);
+    expect(f.rects.every(([x = -1, y = -1]) => x >= 0 && y >= 0)).toBe(true);
   });
 
   it("leaves the face flat on a scene that cannot bake a canvas", () => {
