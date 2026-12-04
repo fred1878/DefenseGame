@@ -8,6 +8,7 @@ import {
   scaledEnemyDef,
   scheduleWave,
 } from "./WaveSpawner";
+import { useTuning } from "../test/tuningFixture";
 
 const grunt: EnemyDef = {
   hp: 10,
@@ -21,6 +22,9 @@ const grunt: EnemyDef = {
 function store(enemies: Record<string, EnemyDef>): DataStore {
   return { enemies } as DataStore;
 }
+
+// "Elite" labelling below is written for a 2x threshold.
+useTuning("gameplay", { waves: { eliteHpMul: 2 } });
 
 describe("scheduleWave", () => {
   it("marks the spawn plan complete immediately when no groups resolve", () => {

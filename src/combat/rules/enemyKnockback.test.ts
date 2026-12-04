@@ -9,6 +9,12 @@ import {
   knockbackStrengthForEnemyWeight,
   setEnemyChaseVelocity,
 } from "./enemyKnockback";
+import { useTuning } from "../../test/tuningFixture";
+
+// The weight and decay expectations below are written for a baseline weight of 100 and a 260 ms decay.
+useTuning("gameplay", {
+  combat: { knockbackWeightBaseline: 100, enemyKnockbackDecayMs: 260 },
+});
 
 describe("knockbackRadialUnit", () => {
   it("points from blast origin toward the target", () => {

@@ -19,6 +19,10 @@ import {
   normalizeSave,
 } from "./GameState";
 import { loadSave, persistSave } from "./saveRepository";
+import { useTuning } from "../../test/tuningFixture";
+
+// Wall HP maths below is written for a 100 HP base and +50 per level.
+useTuning("gameplay", { wall: { baseHp: 100, hpPerLevel: 50 } });
 
 describe("GameState", () => {
   it("loadSave drops legacy player.moveSpeed from save blob", () => {

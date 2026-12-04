@@ -47,6 +47,7 @@ import {
 } from "./gearRuntime";
 import type { GearCatalog, ItemInstance, SaveGear } from "./gearTypes";
 import { createEmptyGear } from "./saveGear";
+import { useTuning } from "../test/tuningFixture";
 
 const catalog = gearFixture();
 
@@ -243,6 +244,12 @@ const REACTION_GEAR = gearOf(
   ],
   ["meleeWeapon"],
 );
+
+// The DoT tick test below is written for 250 ms ticks, not the shipped value.
+useTuning("gameplay", { combat: { dotTickMs: 250 } });
+
+// The "while hurt" riders below use a 100 HP wearer at 40 HP: pin the pool, not the shipped value.
+useTuning("player", { maxHp: 100 });
 
 describe("gearRuntime", () => {
   afterEach(() => {
