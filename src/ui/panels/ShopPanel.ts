@@ -78,6 +78,11 @@ const BELT_BTN_PAD = 7;
  * the same 22px plate still leaves air above and below it.
  */
 const BELT_BTN_MARK = 12;
+/**
+ * A belt control's caps: the mockup sets the level bar at 8.5px, and 10 in the
+ * same 22px plate still leaves air above and below the line.
+ */
+const BELT_BTN_TEXT = 10;
 
 /** A button the kit built, as the belt holds the header's two. */
 type BeltButton = ReturnType<DgKit["button"]>;
@@ -187,7 +192,7 @@ export class ShopPanel {
       "neutral",
       "arrowUp",
       () => this.dispatch({ type: "upgradeShop" }),
-      { size: 9, iconPx: BELT_BTN_MARK },
+      { size: BELT_BTN_TEXT, iconPx: BELT_BTN_MARK },
     );
     this.rerollBtn = kit.button(
       rerollX,
@@ -198,7 +203,7 @@ export class ShopPanel {
       "neutral",
       "refresh",
       () => this.dispatch({ type: "reroll" }),
-      { size: 9, iconPx: BELT_BTN_MARK },
+      { size: BELT_BTN_TEXT, iconPx: BELT_BTN_MARK },
     );
     this.tabs = kit.tabs([
       {
