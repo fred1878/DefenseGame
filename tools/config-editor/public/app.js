@@ -101,6 +101,7 @@
     pull: null,
     pullStatus: null,
     savedPull: null,
+    authError: null,      // set when GitHub refuses the saved token
     issues: [],           // { page, path, message } for the dirty documents
   };
 
@@ -1413,7 +1414,9 @@
     if (issues.length) return showIssues(issues);
     if (mode !== "github" || !GH.isConnected()) {
       toast("Offline snapshot — connect GitHub to save this edit");
-      return openConnect();
+      openConnect();
+      if (state.authError) showConnectError(state.authError);
+      return;
     }
     const docs = {};
     for (const pageId of state.dirtyPages) docs[pageOf(pageId).file] = dataOf(pageOf(pageId));
@@ -1431,8 +1434,14 @@
       showPull(result.pull, result.branch);
       toast(`Committed to ${result.branch} — PR #${result.pull.number} opened`);
     } catch (error) {
-      toast(`Save failed: ${error.message}`);
       paintSave();
+      // A refused token is why the save failed: say so and offer a new one.
+      if (noteAuthFailure(error)) {
+        openConnect(false);
+        showConnectError(state.authError);
+        return;
+      }
+      toast(`Save failed: ${error.message}`);
     }
   }
 
@@ -1535,7 +1544,8 @@
     let status;
     try {
       status = await GH.pullStatus(saved.number);
-    } catch {
+    } catch (error) {
+      noteAuthFailure(error);
       return; // keep the remembered state; the sheet shows the real error
     }
     if (status.merged || status.open === false) {
@@ -1578,6 +1588,7 @@
     } catch (error) {
       stopPolling();
       $("#prCheck").disabled = false;
+      noteAuthFailure(error);
       $("#prBody").innerHTML = `<div class="pr-branch">${esc(branch)}</div><p class="sheet-error">${esc(error.message)}</p>`;
       return;
     }
@@ -1659,8 +1670,9 @@
         ? `${base} moved on — update the branch, then merge again`
         : `Merge failed: ${error.message}`;
       showPrError(message);
-      toast(message);
+      noteAuthFailure(error);
       if (movedOn(error)) $("#prSync").hidden = false;
+      else toast(message);
       btn.disabled = false;
       $("#prCheck").disabled = false;
     } finally {
@@ -1699,6 +1711,7 @@
       await showPull(pull, state.pullBranch, true);
     } catch (error) {
       showPrError(`Update failed: ${error.message}`);
+      noteAuthFailure(error);
     } finally {
       btn.disabled = false;
       btn.textContent = label;
@@ -1779,6 +1792,11 @@
     if (act === "github") return openConnect();
     if (act === "connect") return runConnect();
     if (act === "demo-mode") return useSnapshot();
+    if (act === "reconnect") {
+      openConnect();
+      if (state.authError) showConnectError(state.authError);
+      return;
+    }
     if (act === "sheet-close") return closeSheets();
     if (act === "pr-check") return showPull(state.pull, state.pullBranch, true);
     if (act === "pr-merge") return mergePull();
@@ -1877,6 +1895,39 @@
   });
 
   /* ---------------------------------------------------------------- connection */
+
+  /** A 401, or a 403 that names the credentials, means the stored token is dead. */
+  function isAuthError(error) {
+    if (!error) return false;
+    const message = String(error.message || "");
+    return error.status === 401 || /bad credentials|token (?:was|is) (?:expired|revoked|invalid)/i.test(message);
+  }
+
+  /**
+   * A refused token used to drop the editor to the read-only snapshot behind a
+   * toast, so unsaved edits only surfaced when Save did nothing. Keep the reason
+   * on screen, with the path to a new token.
+   */
+  function noteAuthFailure(error) {
+    if (!isAuthError(error)) return false;
+    const where = mode === "github"
+      ? "Saving is blocked until you paste a new token."
+      : "You are on the read-only snapshot, so edits will not save.";
+    state.authError =
+      "GitHub refused the saved token — it may have expired or been revoked. " +
+      `${where} Paste a new token to keep editing.`;
+    paintAuth();
+    paintChrome();
+    return true;
+  }
+
+  function paintAuth() {
+    const el = $("#authBanner");
+    if (!el) return;
+    el.hidden = !state.authError;
+    if (state.authError) $("#authText").textContent = state.authError;
+  }
+
   function showConnectError(message) {
     const el = $("#connectError");
     el.hidden = false;
@@ -1916,6 +1967,8 @@
     button.textContent = "Connecting…";
     try {
       const info = await GH.connect({ token, owner, repo, base });
+      state.authError = null;
+      paintAuth();
       $("#ghToken").value = "";
       closeSheets();
       await loadFromGitHub(info);
@@ -1932,11 +1985,16 @@
   function paintChrome() {
     const c = GH.current();
     const live = mode === "github" && c;
-    $("#repoBtn").classList.toggle("live", Boolean(live));
+    const refused = Boolean(state.authError);
+    $("#repoBtn").classList.toggle("live", Boolean(live) && !refused);
     $("#repoLabel").textContent = live ? `${c.owner}/${c.repo}` : "Connect GitHub";
     $("#repoMeta").textContent = live ? `base ${c.base}` : "offline snapshot";
-    $("#repoState").textContent = live ? "connected" : "read-only";
-    $("#modeStatus").textContent = live ? "commits to a branch" : "read-only snapshot";
+    $("#repoState").textContent = refused ? "token refused" : live ? "connected" : "read-only";
+    $("#repoState").classList.toggle("bad", refused);
+    $("#repoState").classList.toggle("ok", !refused);
+    $("#modeStatus").textContent = refused
+      ? "token refused — not saving"
+      : live ? "commits to a branch" : "read-only snapshot";
     $("#syncStatus").textContent = live ? `github · ${c.base}` : "snapshot";
   }
 
@@ -1978,6 +2036,8 @@
 
   function useSnapshot() {
     GH.disconnect();
+    state.authError = null;
+    paintAuth();
     paintResume();
     closeSheets();
     loadSnapshot();
@@ -1997,7 +2057,8 @@
         await refreshResume(true);
         ready = true;
       } catch (error) {
-        toast(`GitHub: ${error.message}`);
+        // The token is stored but refused: keep the reason visible, not just a toast.
+        if (!noteAuthFailure(error)) toast(`GitHub: ${error.message}`);
       }
     }
     if (!ready) {
@@ -2012,9 +2073,13 @@
       rerender();
       updateCrumb(pageOf(state.page));
     }
-    // With nothing saved there is nowhere useful to land, so ask for the token
-    // straight away instead of showing a read-only snapshot nobody can save from.
-    if (!GH.isConnected()) openConnect(false);
+    // With nothing saved, or with a refused token, there is nowhere useful to
+    // land: ask for a token straight away instead of a snapshot nobody can save.
+    if (!GH.isConnected() || state.authError) {
+      openConnect(false);
+      if (state.authError) showConnectError(state.authError);
+    }
+    paintAuth();
     paintSave();
     new ResizeObserver(applyViewport).observe($("#app"));
     window.addEventListener("resize", applyViewport);

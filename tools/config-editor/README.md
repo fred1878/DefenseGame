@@ -47,6 +47,12 @@ Paste it into the app's *Connect GitHub* sheet. It is stored in that browser's `
 sent only to `api.github.com`; it is never committed or logged. To revoke access, delete the token
 on GitHub (or use *Use the offline snapshot*, which clears the stored session).
 
+When GitHub answers 401 (an expired or revoked token), the app no longer drops to the read-only
+snapshot silently: a red banner stays under the header — *GitHub refused the saved token …paste a
+new token to keep editing* — the sidebar and status bar read **token refused**, and the connect
+sheet opens with the same reason and a token field. It is raised both when the stored token fails
+at load and when a save, check refresh, branch update or merge is refused mid-session.
+
 `main` is protected, so the app cannot write to it directly: every save is a branch plus a PR, and
 the repository's `verify`/`e2e` checks still gate the merge. The merge button is disabled until the
 head commit's checks are green.
