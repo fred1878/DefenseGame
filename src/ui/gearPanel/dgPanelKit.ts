@@ -296,7 +296,18 @@ function endCut(
     return;
   }
   const kept = wholeWords(t.text, part.text);
-  t.setText(kept.length > 1 ? `${kept.join(" ")}…` : "…");
+  if (kept.length > 1) {
+    t.setText(`${kept.join(" ")}…`);
+    return;
+  }
+  // A bare marker: take the separator's place, so the line reads "Armour …"
+  // rather than "Armour · …" with a dot leading nowhere.
+  const prev = runs[runs.length - 2];
+  if (prev?.obj.visible && SEPARATOR.test(prev.text)) {
+    prev.setVisible(false);
+    t.setPosition(prev.obj.x, y);
+  }
+  t.setText("…");
 }
 
 /**
@@ -405,12 +416,25 @@ export function layoutRuns(
     // A trimmed run ends in "…", so nothing after it can fit either.
     cut = t.text !== part.text;
   }
-  // A separator whose stat did not fit would dangle at the end of the line.
+  // Nothing may dangle at the end of the line: a separator whose stat did not
+  // fit, or one left in front of a bare "…" marker — a dot leading nowhere.
+  let tail = -1;
   for (let i = runs.length - 1; i >= 0; i--) {
-    const t = runs[i]!;
-    if (!t.obj.visible) continue;
-    if (SEPARATOR.test(t.text)) t.setVisible(false);
-    break;
+    if (runs[i]!.obj.visible) {
+      tail = i;
+      break;
+    }
+  }
+  if (tail < 0) return px;
+  const last = runs[tail]!;
+  if (SEPARATOR.test(last.text)) {
+    last.setVisible(false);
+    return px;
+  }
+  const before = runs[tail - 1];
+  if (last.text === "…" && before?.obj.visible && SEPARATOR.test(before.text)) {
+    before.setVisible(false);
+    last.setPosition(before.obj.x, y);
   }
   return px;
 }

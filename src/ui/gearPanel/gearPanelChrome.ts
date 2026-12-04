@@ -117,6 +117,8 @@ const BAND_MIN_LEAD = 76;
 /** Tag row: two lozenges, the count the mockup's slips carry. */
 const TAGS = 2;
 const FLAG_H = 11;
+/** A stat line's separator run: a dim dot with the space around it. */
+const SEPARATOR = /^[\s·]+$/;
 
 /** Tag faces: the mockup's flat pixel lozenges, by what the tag says. */
 const FLAG_TONE: Record<string, { face: string; ink: string }> = {
@@ -187,8 +189,16 @@ function statRows(
       if (parts.length === 0) return;
       while (runs.length < parts.length) grow(parts[runs.length]!, base);
       layoutRuns(runs, parts, x, y, right, base);
-      const cut = firstCut(runs, parts);
-      // The fact that overflowed row one starts row two, whole.
+      let cut = firstCut(runs, parts);
+      // The fact that overflowed row one starts row two — never the separator
+      // it broke on, which would open the second row with a lone dot.
+      while (
+        cut > 0 &&
+        cut < parts.length &&
+        SEPARATOR.test(parts[cut]!.text)
+      ) {
+        cut++;
+      }
       if (cut <= 0 || cut >= parts.length) return;
       layoutRuns(runs, parts.slice(0, cut), x, y, right, base);
       layoutRuns(runs.slice(cut), parts.slice(cut), x, y + pitch, right, base);
