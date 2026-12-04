@@ -253,6 +253,13 @@
       .map(([k, v]) => autoField(k, v, base))
       .join("");
   }
+  /** An array of small objects (modifiers, mechanics, ranks, set thresholds): scalars editable. */
+  function objectList(list, base, title) {
+    return (list || []).map((entry, i) => `<div class="subblock">
+      <div class="subhead">${esc(title)} ${i + 1}</div>
+      ${rowsOf(entry || {}, [], [...base, i])}
+    </div>`).join("");
+  }
 
   /* ---------------------------------------------------------------- editing */
   function dataRoot() {
@@ -693,11 +700,18 @@
 
   function renderFamilies() {
     return `<div class="grid-2">${Object.entries(D.items.families)
-      .map(([id, f]) => card(f.label || id, `
-        <div class="mod-list">${(f.bonuses || []).map((b) => `<div class="mod-row"><span>${b.pieces} pieces</span><b>${esc(b.label)}</b></div>`).join("")}</div>
-        <div class="k">${id} · ${(f.bonuses || []).length} thresholds</div>`, "set family"))
+      .map(([id, f]) => at(["families", id], () => card(f.label || id, `
+        ${field({ key: "label", value: f.label || "", type: "text", label: "Label" })}
+        ${(f.bonuses || []).map((b, i) => `<div class="subblock">
+          <div class="subhead">Threshold ${i + 1}</div>
+          ${field({ key: "pieces", value: b.pieces, path: pathOf(`bonuses.${i}.pieces`), label: "Pieces" })}
+          ${field({ key: "label", value: b.label || "", type: "text", path: pathOf(`bonuses.${i}.label`), label: "Shown as" })}
+          ${objectList(b.modifiers, [...PATH, "bonuses", i, "modifiers"], "Modifier")}
+          ${objectList(b.mechanics, [...PATH, "bonuses", i, "mechanics"], "Mechanic")}
+        </div>`).join("")}
+        <div class="k">${esc(id)} · ${(f.bonuses || []).length} thresholds · items.json</div>`, "bonuses")))
       .join("")}</div>
-      ${note("Families count equipped pieces; bonuses apply at each threshold. Subtype sets grant the implicit bonus on every base of that subtype.")}`;
+      ${note("Families count equipped pieces; bonuses apply at each threshold. A threshold's modifiers and mechanics here are what the set adds when it is met.")}`;
   }
 
   /* ---------------------------------------------------------------- page: waves */
@@ -907,11 +921,21 @@
         ${field({ key: "treeCap", value: cfg.treeCap, label: "Tree cap" })}`)}
       </div>
       <div class="talent-layout">
-        <div>${stationBlocks}
-          ${card("Pacts", `<div class="chips">${t.pacts.map((p) => `<span class="chip violet" title="${esc(p.trees.join(" + "))}">${esc(p.name)} <span class="pact-trees">${p.trees.map((x) => t.trees.find((y) => y.id === x)?.name || x).join(" + ")}</span></span>`).join("")}</div>`, `${t.pacts.length} pairs`)}
-        </div>
+        <div>${stationBlocks}</div>
         ${inspector}
       </div>
+      <div class="spaced">${card("Pacts", `<div class="grid-2">${t.pacts.map((p, i) => at(["pacts", i], () => `<div class="subblock">
+          <div class="subhead">${esc(p.name || p.id)}</div>
+          ${field({ key: "name", value: p.name || "", type: "text", label: "Name" })}
+          ${field({ key: "icon", value: p.icon || "", type: "text", label: "Icon" })}
+          <div class="chips">${t.trees.map((tree) => `<button class="chip ${p.trees.includes(tree.id) ? "gold" : ""}" data-act="pact-tree" data-idx="${i}" data-id="${esc(tree.id)}" title="Pair with ${esc(tree.name)}">${esc(tree.name)}</button>`).join("")}</div>
+          <div class="k">tap a tree to pair or swap it; a pact needs two different trees</div>
+          ${(p.ranks || []).map((rank, r) => `<div class="subblock">
+            <div class="subhead">Rank ${r + 1}</div>
+            ${objectList(rank.modifiers, [...PATH, "ranks", r, "modifiers"], "Modifier")}
+            ${objectList(rank.procs, [...PATH, "ranks", r, "procs"], "Proc")}
+          </div>`).join("")}
+        </div>`)).join("")}</div>`, `${t.pacts.length} pairs`)}</div>
       <div class="mobile-only">${card("Selected node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · station ${node.station}</div>${nodeDesc(node)}
         ${at(["trees", treeIndex, "nodes", nodeIndex], () => field({ key: "maxRank", value: node.maxRank, label: "Max rank" }))}${nodeMods(node)}`, "tap any node")}</div>`;
   }
@@ -996,6 +1020,12 @@
   }
 
   /* ---------------------------------------------------------------- page: shops */
+  /** Fields a shop's upgrade row can override (mirrors normalizeShops.ts). */
+  const SHOP_LEVEL_FIELDS = {
+    trader: ["itemCount", "priceMulPct", "minItemLevelOffset", "maxItemLevelOffset", "rerollCost", "requestCount"],
+    blacksmith: ["priceMulPct", "stockCount", "stockItemLevelOffset", "unlockNightsEarly"],
+  };
+
   function renderShops() {
     const shops = D.shops;
     const id = state.shop in shops ? state.shop : Object.keys(shops)[0];
@@ -1005,29 +1035,63 @@
     const stockKeys = Object.keys(s).filter((k) => isScalar(s[k]));
     const levels = s.levels || [];
     const weightKey = s.rarityWeights ? "rarityWeights" : "stockRarityWeights";
+    const levelFields = SHOP_LEVEL_FIELDS[id] || [];
+    const weightKeys = Object.keys(weights).sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b));
 
-    return pageHead("Shops", Object.keys(shops).length, "Stock size, price and rarity odds per shop level.")
+    // A shop level is authored in two files: the overrides here and the building
+    // cost that buys it, so this card shows every field the level can override.
+    const levelCards = levels.map((lv, i) => {
+      const path = (key) => `${id}.levels.${i}.${key}`;
+      const lvWeights = lv[weightKey];
+      return `<div class="level-row">
+        <div class="level-row-head"><span class="lv">L${i + 2}</span><span class="k">levels[${i}] · costs ${D.buildings[id]?.costByLevel?.[i] ?? "—"}g</span></div>
+        <div class="grid-2">
+          ${levelFields.map((k) => (k in lv
+            ? field({ key: k, value: lv[k], path: path(k) })
+            : `<div class="field"><div class="field-label"><span class="name">${esc(human(k))}</span></div>
+               <button class="btn subtle small" data-act="level-key" data-path="${esc(path(k))}" data-value="${esc(String(s[k] ?? 0))}">+ set</button>
+               <div class="field-key">inherits L1 (${esc(String(s[k] ?? "—"))})</div></div>`)).join("")}
+        </div>
+        <div class="level-weights">
+          <div class="field-label"><span class="name">${id === "trader" ? "Rarity weights" : "Stock rarity weights"}</span></div>
+          ${lvWeights
+            ? `<div class="weight-rows">${weightKeys.map((r) => `<div class="weight-row">
+                <span class="row-name"><i class="rarity-dot" style="background:${rarityColor(r)}"></i>${esc(r)}</span>
+                <span class="k">L1 ${esc(String(weights[r] ?? 0))}</span>
+                ${r in lvWeights
+                  ? `<input class="cell-input" type="number" value="${esc(String(lvWeights[r]))}" data-dirty-input data-path="${esc(`${path(weightKey)}.${r}`)}" aria-label="${esc(`${id} L${i + 2} ${r} weight`)}">`
+                  : `<button class="btn subtle small" data-act="level-key" data-path="${esc(`${path(weightKey)}.${r}`)}" data-value="0">+ 0</button>`}
+              </div>`).join("")}</div>`
+            : `<button class="btn subtle small" data-act="level-weights" data-id="${esc(id)}" data-idx="${i}">+ Copy L1 rarity spread</button>`}
+        </div>
+      </div>`;
+    }).join("");
+
+    return pageHead("Shops", Object.keys(shops).length, "Stock size, price and rarity odds per shop level — every level's values edit in place below.")
       + `<div class="tabs">${Object.keys(shops).map((k) => `<button class="tab ${k === id ? "on" : ""}" data-act="shop" data-id="${k}">${esc(shops[k].title || k)}<span class="n">${(shops[k].levels || []).length} levels</span></button>`).join("")}</div>
       <div class="grid-2">
         ${card("Stock", at([id], () => `${stockKeys.map((k) => autoField(k, s[k])).join("")}<div class="k">Max item level today: night + ${s.maxItemLevelOffset ?? 0}</div>`), id)}
-        ${card("Rarity weights", `<div class="weight-rows">${Object.keys(weights)
-          .sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b))
+        ${card("Rarity weights", `<div class="weight-rows">${weightKeys
           .map((r) => `<div class="weight-row">
             <span class="row-name"><i class="rarity-dot" style="background:${rarityColor(r)}"></i>${r}</span>
             <div class="bar"><i style="width:${(weights[r] / wTotal) * 100}%;background:${rarityColor(r)}"></i></div>
             <input class="cell-input" type="number" value="${weights[r]}" data-dirty-input data-path="${id}.${weightKey}.${r}">
           </div>`).join("")}</div>
           <div class="k">weights sum to ${wTotal}%</div>`, "relative")}
-        ${levels.length ? card("Level ladder", `<div class="ladder">${levels.map((lv, i) => `<div class="ladder-row"><span class="lv">L${i + 2}</span>
-          ${Object.entries(lv).filter(([, v]) => isScalar(v)).slice(0, 4).map(([k, v]) => `<label class="ladder-cell"><span class="l">${esc(k)}</span><input class="cell-input ladder-input" type="${typeof v === "number" ? "number" : "text"}" value="${esc(fmt(v))}" data-dirty-input data-path="${esc(`${id}.levels.${i}.${k}`)}" aria-label="${esc(`${id} L${i + 2} ${k}`)}"></label>`).join("")}
-        </div>`).join("")}</div><div class="k">A level only lists what it overrides; a missing key inherits L1.</div>`, `${levels.length} overrides`) : ""}
         ${s.consumables ? card("Consumables on the shelf", `<div class="table-wrap flush-wrap"><table><tbody>${s.consumables.map((c) => `<tr>
           <td><span class="row-name">${esc(c.id)}</span></td>
           <td class="num"><span class="k">×${c.qty}</span></td>
           <td class="num"><span class="chip tiny ${c.chancePct >= 100 ? "green" : ""}">${c.chancePct}%</span></td>
         </tr>`).join("")}</tbody></table></div><div class="k">Prices and stack sizes are edited on the Consumables page.</div><button class="btn subtle small" data-act="page" data-page="consumables">Manage consumables →</button>`, `${s.consumables.length} rows`) : ""}
         ${s.requests ? card("Requests", `${rowsOf(s.requests, ["kindWeights", "minRarityWeights"], [id, "requests"])}<div class="k">kind weights</div>${rowsOf(s.requests.kindWeights, [], [id, "requests", "kindWeights"])}`, "trader errands") : ""}
-      </div>`;
+      </div>
+      ${card("Upgrade levels", `<div class="level-editor">${levelCards || `<p class="k">No upgrade rows yet.</p>`}</div>
+        <div class="card-actions">
+          <button class="btn subtle small" data-act="shop-level-add" data-id="${esc(id)}">+ Level</button>
+          <button class="btn subtle danger small" data-act="shop-level-remove" data-id="${esc(id)}"${levels.length <= 1 ? " disabled" : ""}>− Level</button>
+          <span class="k">${levels.length} overrides · L2–L${levels.length + 1} · ${D.buildings[id]?.maxLevel ?? "?"} building levels</span>
+        </div>
+        <div class="k">A level only lists what it overrides; a missing key inherits L1. Levels and the building's cost rungs are added and removed together.</div>`, "shops.json + buildings.json")}`;
   }
 
   /* ---------------------------------------------------------------- page: buildings */
@@ -1055,7 +1119,7 @@
             <span class="k">${id} · costByLevel[${costs.length}]</span>
           </div>`, "cost curve");
       }).join("")}</div>
-      ${note(`Each rung's number is its cost. <b>+ Level</b> adds the next rung and raises <code class="k">maxLevel</code> with it, so <code class="k">yard</code> can reach L5 — then add matching Yard rows on <b>Structures</b>.`)}`;
+      ${note(`Each rung's number is its cost. <b>+ Level</b> adds the next rung and raises <code class="k">maxLevel</code> with it, so <code class="k">yard</code> can reach L5 — then add matching Yard rows on <b>Structures</b>. For <b>trader</b> and <b>blacksmith</b> it also adds the matching shop level, so the new level's item count, price and rarity spread are editable on <b>Shops</b>.`)}`;
   }
 
   /* ---------------------------------------------------------------- page: structures */
@@ -1249,12 +1313,13 @@
 
   function renderTownBuildings() {
     const entries = Object.entries(D.town_buildings);
-    return pageHead("Town buildings", entries.length, "Props, their footprint and what interacting with them unlocks.")
-      + `<div class="grid-3">${entries.map(([id, b]) => {
-        const flags = Object.entries(b).filter(([k, v]) => k !== "label" && (typeof v === "boolean" || typeof v === "string"));
-        return card(b.label || id, `<div class="row-name"><span class="chip">${b.width} × ${b.height} px</span><span class="k">${id}</span></div>
-          <div class="spell-tags">${flags.map(([k, v]) => `<span class="chip tiny ${v === true ? "green" : "violet"}">${esc(k)}${v === true ? "" : `: ${esc(v)}`}</span>`).join("") || `<span class="k">no unlocks</span>`}</div>`, "town prop");
-      }).join("")}</div>`;
+    return pageHead("Town buildings", entries.length, "Props, their footprint and what interacting with them unlocks — every field edits in place.")
+      + `<div class="grid-3">${entries.map(([id, b]) => card(b.label || id, at([id], () => `
+        ${field({ key: "label", value: b.label || "", type: "text", label: "Label" })}
+        ${field({ key: "width", value: b.width, label: "Width", unit: "px" })}
+        ${field({ key: "height", value: b.height, label: "Height", unit: "px" })}
+        ${Object.keys(b).filter((k) => !["label", "width", "height"].includes(k)).map((k) => autoField(k, b[k])).join("")}
+        <div class="k">${esc(id)} · town_buildings.json</div>`), "town prop")).join("")}</div>`;
   }
 
   /* ---------------------------------------------------------------- page: damage numbers */
@@ -1404,6 +1469,14 @@
     scheduleDraft();
   }
 
+  /** One edit can span two documents (a shop level is also a building cost rung). */
+  function touchPathOn(pageId, path) {
+    if (!path) return;
+    changedPaths.add(`${pageId}:${path}`);
+    state.dirtyPages.add(pageId);
+    state.dirty = changedPaths.size;
+  }
+
   /** Next rung of a ladder: continue the step of the last two levels, never shrink. */
   function stepValue(last, prev, floor) {
     const value = last ?? floor;
@@ -1429,6 +1502,23 @@
     return `types.${id}.levels.${levels.length - 1}.cost`;
   }
 
+  /**
+   * A shop's upgrade level lives in two files: `shops.<id>.levels[i]` is what
+   * L(i+2) overrides, and `buildings.<id>.costByLevel[i]` is what buys it. The
+   * game caps purchases at `min(maxLevel, levels.length)`, so the rows move together.
+   */
+  function growShopLevels(id, dir) {
+    const levels = D.shops?.[id]?.levels;
+    if (!Array.isArray(levels)) return null;
+    if (dir > 0) {
+      levels.push(clone(levels[levels.length - 1] ?? {}));
+      return `${id}.levels.${levels.length - 1}`;
+    }
+    if (levels.length <= 1) return null;
+    levels.pop();
+    return `${id}.levels.${levels.length - 1}`;
+  }
+
   /** Add or remove the last upgrade level of a town building (the Yard's top level). */
   function changeBuildingLevels(id, dir) {
     const building = D.buildings[id];
@@ -1439,12 +1529,40 @@
       const last = costs[costs.length - 1] ?? 10;
       costs.push(stepValue(last, costs[costs.length - 2], 1));
       building.maxLevel = costs.length;
-      return `${id}.costByLevel.${costs.length - 1}`;
+      return { path: `${id}.costByLevel.${costs.length - 1}`, shopPath: growShopLevels(id, 1) };
     }
     if (costs.length <= 1) return null;
     costs.pop();
     building.maxLevel = costs.length;
-    return `${id}.maxLevel`;
+    return { path: `${id}.maxLevel`, shopPath: growShopLevels(id, -1) };
+  }
+
+  /** Add or remove a shop level (and the building rung that buys it). */
+  function changeShopLevels(id, dir) {
+    const shop = D.shops?.[id];
+    const building = D.buildings?.[id];
+    if (!shop || !Array.isArray(shop.levels)) return null;
+    const levels = shop.levels;
+    const costs = Array.isArray(building?.costByLevel) ? building.costByLevel : null;
+    let buildingPath = null;
+    if (dir > 0) {
+      levels.push(clone(levels[levels.length - 1] ?? {}));
+      if (costs) {
+        const last = costs[costs.length - 1] ?? 10;
+        costs.push(stepValue(last, costs[costs.length - 2], 1));
+        building.maxLevel = costs.length;
+        buildingPath = `${id}.costByLevel.${costs.length - 1}`;
+      }
+      return { path: `${id}.levels.${levels.length - 1}`, buildingPath };
+    }
+    if (levels.length <= 1) return null;
+    levels.pop();
+    if (costs && costs.length > 1) {
+      costs.pop();
+      building.maxLevel = costs.length;
+      buildingPath = `${id}.maxLevel`;
+    }
+    return { path: `${id}.levels.${levels.length - 1}`, buildingPath };
   }
 
   /** Add or remove a Yard level: the cap and tier tables always grow together. */
@@ -1802,6 +1920,15 @@
     const el = [...document.querySelectorAll("#page [data-path]")].find((node) => node.dataset.path === path);
     if (!el) return;
     el.scrollIntoView({ block: "nearest", inline: "center" });
+    el.focus({ preventScroll: true });
+    if (typeof el.select === "function") el.select();
+  }
+
+  /** Focus the first input of a newly created row (a shop level has many fields). */
+  function focusFirstUnder(prefix) {
+    const el = [...document.querySelectorAll("#page [data-path]")].find((node) => node.dataset.path.startsWith(`${prefix}.`));
+    if (!el) return;
+    el.scrollIntoView({ block: "nearest" });
     el.focus({ preventScroll: true });
     if (typeof el.select === "function") el.select();
   }
@@ -2412,14 +2539,78 @@
     if (act === "pr-resume") return resumePull();
     if (act === "level-add" || act === "level-remove") {
       const dir = act === "level-add" ? 1 : -1;
-      const path = target.dataset.kind === "building"
-        ? changeBuildingLevels(target.dataset.id, dir)
-        : changeTypeLevels(target.dataset.id, dir);
+      if (target.dataset.kind === "building") {
+        const change = changeBuildingLevels(target.dataset.id, dir);
+        if (!change) return;
+        touchPath(change.path);
+        if (change.shopPath) {
+          touchPathOn("shops", change.shopPath);
+          paintSave();
+          renderNav();
+          toast(`Shop level ${dir > 0 ? "added" : "removed"} too — tune it on Shops`);
+        }
+        refresh();
+        if (dir > 0) focusPath(change.path);
+        return;
+      }
+      const path = changeTypeLevels(target.dataset.id, dir);
       if (!path) return;
       touchPath(path);
       refresh();
       if (dir > 0) focusPath(path);
       return;
+    }
+    if (act === "shop-level-add" || act === "shop-level-remove") {
+      const dir = act === "shop-level-add" ? 1 : -1;
+      const change = changeShopLevels(target.dataset.id, dir);
+      if (!change) return;
+      touchPath(change.path);
+      if (change.buildingPath) {
+        touchPathOn("buildings", change.buildingPath);
+        paintSave();
+        renderNav();
+      }
+      refresh();
+      if (dir > 0) focusFirstUnder(change.path);
+      return;
+    }
+    if (act === "level-key") {
+      const path = target.dataset.path;
+      const raw = target.dataset.value ?? "";
+      const value = raw !== "" && Number.isFinite(Number(raw)) ? Number(raw) : raw;
+      if (!putPath(dataRoot(), path, value)) return;
+      touchPath(`add.${path}`);
+      refresh();
+      focusPath(path);
+      return;
+    }
+    if (act === "level-weights") {
+      const shop = D.shops?.[target.dataset.id];
+      const level = shop?.levels?.[Number(target.dataset.idx)];
+      const base = shop?.rarityWeights || shop?.stockRarityWeights;
+      if (!level || !base) return;
+      const key = shop.rarityWeights ? "rarityWeights" : "stockRarityWeights";
+      level[key] = clone(base);
+      touchPath(`${target.dataset.id}.levels.${target.dataset.idx}.${key}`);
+      return refresh();
+    }
+    if (act === "pact-tree") {
+      const pact = D.talents.pacts[Number(target.dataset.idx)];
+      if (!pact || !Array.isArray(pact.trees)) return;
+      const treeId = target.dataset.id;
+      const found = pact.trees.indexOf(treeId);
+      if (found >= 0) {
+        if (pact.trees.length <= 1) return toast("A pact needs two trees");
+        pact.trees.splice(found, 1);
+      } else if (pact.trees.length < 2) {
+        pact.trees.push(treeId);
+      } else {
+        const dropped = pact.trees[1];
+        pact.trees[1] = treeId;
+        toast(`Swapped ${dropped} for ${treeId}`);
+      }
+      touchPath(`pacts.${target.dataset.idx}.trees`);
+      return refresh();
     }
     if (act === "yard-add" || act === "yard-remove") {
       const path = changeYardLevels(act === "yard-add" ? 1 : -1);
