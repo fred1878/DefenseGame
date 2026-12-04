@@ -177,6 +177,151 @@ describe("NightLootSummaryPanel", () => {
   });
 });
 
+describe("NightLootSummaryPanel report link", () => {
+  const report = {
+    slain: 2,
+    spawned: 2,
+    playerHp: 60,
+    playerHpMax: 100,
+  };
+
+  it("opens the night report from the card and Esc goes back", () => {
+    const listeners = new Map<string, EventListener>();
+    vi.stubGlobal("window", {
+      addEventListener: (type: string, fn: EventListener) => {
+        listeners.set(type, fn);
+      },
+      removeEventListener: (type: string) => {
+        listeners.delete(type);
+      },
+      devicePixelRatio: 1,
+    });
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      { report },
+    );
+    expect(textsOf(scene)).toContain("NIGHT REPORT");
+    const link = scene
+      .made("rectangle")
+      .find(
+        (z) =>
+          (z as FakeGameObject).last("setData")?.[1] ===
+          "defense-night-report-link",
+      ) as unknown as { emit(e: string): void } | undefined;
+    expect(link).toBeDefined();
+    link?.emit("pointerup");
+
+    const labels = textsOf(scene);
+    expect(labels).toContain("Night 3");
+    expect(labels).toContain("The wall held.");
+    expect(labels).toContain("ENEMIES SLAIN");
+    expect(labels).toContain("Back to summary");
+    expect(labels).toContain("Esc to close · Enter returns to town");
+    expect((panel.root as unknown as FakeGameObject).visible).toBe(false);
+
+    // A second tap while the report is open is ignored.
+    panel.openReport();
+
+    // e2e taps follow the open report; the card's link is not tappable under it.
+    const reportTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(reportTargets);
+    expect(panel.e2eReportBoard()).toBe("overview");
+    expect(reportTargets["defense-report-close"]).toBeDefined();
+    expect(reportTargets["defense-night-report-link"]).toBeUndefined();
+
+    listeners.get("keydown")?.({
+      key: "Escape",
+      code: "Escape",
+      preventDefault: vi.fn(),
+    } as unknown as Event);
+    expect((panel.root as unknown as FakeGameObject).visible).toBe(true);
+    const returnBtn = panel.returnBtn.container as unknown as FakeGameObject;
+    expect(returnBtn.visible).toBe(true);
+    const cardTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(cardTargets);
+    expect(panel.e2eReportBoard()).toBeNull();
+    expect(cardTargets["defense-night-report-link"]).toBeDefined();
+  });
+
+  it("has no report link without run counters", () => {
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+    );
+    expect(textsOf(scene)).not.toContain("NIGHT REPORT");
+    panel.openReport();
+    expect(textsOf(scene)).not.toContain("Back to summary");
+  });
+
+  it("switches from Overview to the Damage board and back", () => {
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      {
+        report: {
+          ...report,
+          telemetry: {
+            dealt: { weapon: 120, spells: 80 },
+            taken: { melee: 30 },
+            kills: { weapon: 2, spells: 1 },
+            spellSchools: { fire: 60, frost: 20 },
+            landed: { allies: 40, wall: 12 },
+            mitigation: {
+              incoming: 60,
+              landed: 30,
+              dodged: 1,
+              healed: 40,
+              lifesteal: 10,
+            },
+          },
+        },
+      },
+    );
+    panel.openReport();
+    expect(textsOf(scene)).toContain("OVERVIEW");
+    expect(textsOf(scene)).toContain("DAMAGE");
+    expect(textsOf(scene)).not.toContain("DAMAGE DEALT");
+
+    // The Damage layer's zones are created last; they are the ones on top.
+    const tab = (id: string) =>
+      [...scene.made("rectangle")]
+        .reverse()
+        .find(
+          (z) => (z as FakeGameObject).last("setData")?.[1] === id,
+        ) as unknown as { emit(e: string): void } | undefined;
+    tab("defense-report-tab-damage")?.emit("pointerup");
+    expect(panel.e2eReportBoard()).toBe("damage");
+    const damageTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(damageTargets);
+    expect(damageTargets["defense-report-tab-overview"]).toBeDefined();
+    expect(damageTargets["defense-report-close"]).toBeDefined();
+    const damage = textsOf(scene);
+    expect(damage).toContain("DAMAGE DEALT");
+    expect(damage).toContain("SPELL DAMAGE BY SCHOOL");
+    expect(damage).toContain("DAMAGE TAKEN");
+    expect(damage).toContain("WHERE IT LANDED");
+    expect(damage).toContain("MITIGATION");
+    expect(damage).toContain("ARMOUR");
+    expect(damage).toContain("DODGED");
+    expect(damage).toContain("WHO GOT THE KILL");
+    expect(damage).toContain("Fire");
+    expect(damage).toContain("Weapon");
+    expect(damage).toContain("120");
+    expect(damage).toContain("60%");
+
+    tab("defense-report-tab-overview")?.emit("pointerup");
+    expect(panel.e2eReportBoard()).toBe("overview");
+    expect(textsOf(scene)).toContain("ENEMIES SLAIN");
+  });
+});
+
 describe("NightLootSummaryPanel drops and tips", () => {
   it("shows a verdict per kept drop and Equip swaps even with a full bag", () => {
     const worn = owned(1, "cap");
@@ -344,5 +489,18 @@ describe("layoutNightLootSummary", () => {
     expect(L.soldY).toBeNull();
     expect(L.tips?.y).toBeGreaterThan(L.emptyY ?? 0);
     expect(L.button.y).toBeGreaterThan((L.tips?.y ?? 0) + 2 * 56);
+  });
+
+  it("makes room for the night report link above Back to Town", () => {
+    const plain = layoutNightLootSummary(summaryWon(), { rows: 2 });
+    const linked = layoutNightLootSummary(summaryWon(), {
+      rows: 2,
+      report: true,
+    });
+    expect(plain.reportRow).toBeNull();
+    expect(linked.reportRow?.h).toBe(44);
+    expect(linked.reportRow?.y ?? 0).toBeLessThan(linked.button.y);
+    expect(linked.button.y).toBeGreaterThan(plain.button.y);
+    expect(linked.cardTop + linked.cardH).toBeLessThanOrEqual(1200);
   });
 });

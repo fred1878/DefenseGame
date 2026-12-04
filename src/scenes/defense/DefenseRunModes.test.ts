@@ -15,6 +15,14 @@ import {
 import type { DefenseRunState } from "./DefenseRunState";
 
 function ctx(): DefenseRunModeContext {
+  const telemetry = {
+    dealt: {},
+    taken: {},
+    kills: {},
+    spellSchools: {},
+    landed: {},
+    mitigation: { incoming: 0, landed: 0, dodged: 0, healed: 0, lifesteal: 0 },
+  };
   const run = {
     save: { night: 4 },
     wallHp: 30,
@@ -22,12 +30,18 @@ function ctx(): DefenseRunModeContext {
     rewardGold: 70,
     jackpotGold: 3,
     endlessSelections: [{ enemyId: "grunt" }],
+    telemetry: { snapshot: () => telemetry },
   } as unknown as DefenseRunState;
   const store = {
     enemies: { grunt: { displayName: "Grunt" } },
   } as unknown as DataStore;
   const shared = { tag: "shared" };
-  return { run, store, nightEnd: () => shared as never };
+  return {
+    run,
+    store,
+    progress: { slain: 2, spawned: 3 },
+    nightEnd: () => shared as never,
+  };
 }
 
 describe("defenseRunModeStrategy", () => {
@@ -57,6 +71,21 @@ describe("defenseRunModeStrategy", () => {
         rewardGold: 70,
         jackpotGold: 3,
         save: c.run.save,
+        progress: { slain: 2, spawned: 3 },
+        telemetry: {
+          dealt: {},
+          taken: {},
+          kills: {},
+          spellSchools: {},
+          landed: {},
+          mitigation: {
+            incoming: 0,
+            landed: 0,
+            dodged: 0,
+            healed: 0,
+            lifesteal: 0,
+          },
+        },
       },
     );
     defenseRunModeStrategy("endless").endNight(c, true, "wall");

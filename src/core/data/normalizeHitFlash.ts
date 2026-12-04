@@ -17,6 +17,8 @@ export type HitFlashFamilyEntry = {
   peakAlpha: number;
   colorFade: boolean;
   alphaFade: boolean;
+  /** Flash tween for this family; a family without one uses the root `durationMs`. */
+  durationMs: number;
 };
 
 export type HitFlashInput = {
@@ -30,6 +32,7 @@ export type HitFlashFamilyInput = {
   peakAlpha?: number;
   colorFade?: boolean;
   alphaFade?: boolean;
+  durationMs?: number;
 };
 
 export type HitFlashConfig = {
@@ -64,7 +67,11 @@ function requireHitFlashMode(value: unknown, path: string): HitFlashMode {
   return value;
 }
 
-function normalizeFamilyEntry(raw: unknown, path: string): HitFlashFamilyEntry {
+function normalizeFamilyEntry(
+  raw: unknown,
+  path: string,
+  fallbackDurationMs: number,
+): HitFlashFamilyEntry {
   const entry = requireRecord(raw, path);
   return {
     tint: requireTint(entry.tint, `${path}.tint`),
@@ -72,6 +79,10 @@ function normalizeFamilyEntry(raw: unknown, path: string): HitFlashFamilyEntry {
     peakAlpha: requireFiniteNumber(entry.peakAlpha, `${path}.peakAlpha`),
     colorFade: requireBoolean(entry.colorFade, `${path}.colorFade`),
     alphaFade: requireBoolean(entry.alphaFade, `${path}.alphaFade`),
+    durationMs:
+      entry.durationMs === undefined
+        ? fallbackDurationMs
+        : requireFiniteNumber(entry.durationMs, `${path}.durationMs`),
   };
 }
 
@@ -80,15 +91,20 @@ export function normalizeHitFlash(
 ): HitFlashConfig {
   const root = requireRecord(raw, "hit-flash");
   const familiesRaw = requireRecord(root.families, "hit-flash.families");
+  const durationMs = requireFiniteNumber(
+    root.durationMs,
+    "hit-flash.durationMs",
+  );
   const families = {} as Record<PresentationFamily, HitFlashFamilyEntry>;
   for (const family of PRESENTATION_FAMILIES) {
     families[family] = normalizeFamilyEntry(
       familiesRaw[family],
       `hit-flash.families.${family}`,
+      durationMs,
     );
   }
   return {
-    durationMs: requireFiniteNumber(root.durationMs, "hit-flash.durationMs"),
+    durationMs,
     families,
   };
 }

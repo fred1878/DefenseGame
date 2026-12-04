@@ -495,14 +495,15 @@ export class DefenseAllies {
    * attacking kit's authored type rides along, so the ally sees the same
    * element the player would.
    */
-  hurtAllyById(allyId: string, amount: number, damageType: DamageType): void {
+  hurtAllyById(allyId: string, amount: number, damageType: DamageType): number {
     const ally = this.allies.find((a) => a.id === allyId);
-    if (ally) {
-      applyDamage(
-        ally.damageable,
-        enemyHit(amount, damageType, "weapon", "melee"),
-      );
-    }
+    if (!ally) return 0;
+    const beforeHp = ally.damageable.hp;
+    applyDamage(
+      ally.damageable,
+      enemyHit(amount, damageType, "weapon", "melee"),
+    );
+    return Math.max(0, beforeHp - ally.damageable.hp);
   }
 
   /** The player cast a frost spell: open Cold Hands' window. */

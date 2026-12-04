@@ -405,7 +405,7 @@ Damage-type hit flash duration and per-family tint application (`normalizeHitFla
 
 | Field | Unit | Meaning |
 |-------|------|---------|
-| `durationMs` | ms | Linear tween length for hit-flash strength 1→0 on damaged sprites. |
+| `durationMs` | ms | Linear tween length for hit-flash strength 1→0 on damaged sprites; inside a `families` entry it overrides the root duration for that family, which otherwise inherits it. |
 | `families` | object | Required map keyed by presentation family (`physical`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`); one entry per family. `impact` renders with `physical`. |
 | `tint` | dimensionless | ARGB tint integer (0–16777215) applied at flash peak via fill or multiply mode. |
 | `mode` | string | `fill` uses `setTintFill` at full tint; `multiply` uses `setTint` (optionally lerped toward white). |

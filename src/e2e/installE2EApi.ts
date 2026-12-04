@@ -217,6 +217,9 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     hasReturnButton() {
       return activeDefenseE2e(game)?.hasReturnButton() ?? false;
     },
+    nightReportBoard() {
+      return activeDefenseE2e(game)?.nightReportBoard() ?? null;
+    },
     returnToTown() {
       activeDefense(game)?.e2eReturnToTown();
     },
