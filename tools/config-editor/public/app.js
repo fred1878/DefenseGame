@@ -1205,25 +1205,27 @@
           </div>
         </div>
       </section>`;
-    }).join("");
+    });
 
     const editor = chosen
-      ? `<div class="spaced">${at(["spells", index], () => card(`Edit ${chosen.name}`,
+      ? `<div class="spell-editor">${at(["spells", index], () => card(`Edit ${chosen.name}`,
         `${field({ key: "name", value: chosen.name, type: "text", label: "Name" })}
         ${rowsOf(chosen, ["id", "name", "onHit"])}
         ${chosen.onHit ? `<div class="subhead">On hit</div>${rowsOf(chosen.onHit, [], ["spells", index, "onHit"])}` : ""}`,
         chosen.id))}</div>`
       : "";
+    // The editor is a grid item straight after the card it edits, so it opens on
+    // the row under that spell instead of under the whole deck.
+    const cells = cards.flatMap((html, i) => (i === index ? [html, editor] : [html]));
 
-    return pageHead("Spells", spells.length, "One card per spell — tap a card to edit its numbers below.", `<button class="btn" data-act="add">+ Spell</button>`)
-      + `<div class="grid-3">${cards}</div>`
-      + editor;
+    return pageHead("Spells", spells.length, "One card per spell — tap a card to edit its numbers right under it.", `<button class="btn" data-act="add">+ Spell</button>`)
+      + `<div class="grid-3">${cells.join("")}</div>`;
   }
 
   /* ---------------------------------------------------------------- page: consumables */
   function renderConsumables() {
     const items = Object.entries(D.consumables.items);
-    return pageHead("Consumables", items.length, "Short rows: price, stack, cooldown, payload.")
+    return pageHead("Consumables", items.length, "Short rows: price, stack, cooldown, payload.", `<button class="btn" data-act="add">+ Consumable</button>`)
       + `<div class="table-wrap"><table>
         <thead><tr><th>Item</th><th>Kind</th><th class="num">Price</th><th class="num">Stack</th><th class="num">Cooldown</th><th>Payload</th></tr></thead>
         <tbody>${items.map(([id, c]) => {
@@ -1706,6 +1708,22 @@
     refresh();
     renderNav();
     toast("Spell added — edit its damage, cast and cooldown below");
+  }
+
+  function addConsumable() {
+    const items = D.consumables.items;
+    const template = Object.values(items)[0];
+    if (!template) return toast("No consumable to model the new one on");
+    const id = uniqueId(items, "new_consumable");
+    // Clone a real row: kind decides which payload the game reads, so a blank
+    // item would load with neither heal nor bomb and fail the schema check.
+    items[id] = { ...clone(template), name: "New consumable" };
+    buildPages();
+    structural(`consumables.add.${id}`);
+    refresh();
+    renderNav();
+    updateCrumb(pageOf(state.page));
+    toast(`Added ${id} — edit its price, stack and payload, then Save`);
   }
 
   function addBase() {
@@ -2646,6 +2664,7 @@
       if (state.page === "waves") return addGroup();
       if (state.page === "spells") return addSpell();
       if (state.page === "items") return addBase();
+      if (state.page === "consumables") return addConsumable();
       if (state.page === "defense-maps") return addMap();
       if (state.page === "talents") return addNode();
       return toast("Adding rows is not available on this page");
