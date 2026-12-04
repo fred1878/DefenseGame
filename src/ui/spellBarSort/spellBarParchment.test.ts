@@ -22,6 +22,9 @@ import {
   addParchmentDeskSheet,
 } from "./spellBarParchment";
 
+/** The helpers return Phaser objects; the fakes record what was drawn. */
+const fakes = (parts: unknown[]) => parts as FakeGameObject[];
+
 /** Scene with just the pieces the paper helpers touch. */
 function paperScene(
   options: {
@@ -32,7 +35,7 @@ function paperScene(
   } = {},
 ) {
   const ns = fakeGameObject("nineslice");
-  const nineslice = vi.fn(() => ns);
+  const nineslice = vi.fn((..._args: unknown[]) => ns);
   /** Baked grain keys, so a repeated size hits the cache instead of rebaking. */
   const baked = new Set<string>();
   const drawImage = vi.fn();
@@ -203,64 +206,50 @@ describe("addPaperGrain", () => {
 describe("addPaperBox", () => {
   it("lays a flat backing, the art and then the grain over its middle", () => {
     const { scene } = paperScene();
-    const parts = addPaperBox(scene, 0, 0, 100, 50, PARCHMENT_TEXTURE.paper);
+    const parts = fakes(
+      addPaperBox(scene, 0, 0, 100, 50, PARCHMENT_TEXTURE.paper),
+    );
     expect(parts).toHaveLength(3);
-    const backing = parts[0] as unknown as {
-      kind: string;
-      args: number[];
-    };
+    const backing = parts[0]!;
     expect(backing.kind).toBe("rectangle");
     expect(backing.args[4]).toBe(PARCHMENT.paperPanel);
     expect(parts[1]!.kind).toBe("nineslice");
-    const grain = parts[2] as unknown as { kind: string };
-    expect(grain.kind).toBe("image");
+    expect(parts[2]!.kind).toBe("image");
   });
 
   it("backs a slot frame in the darker paper tone", () => {
     const { scene } = paperScene();
-    const parts = addPaperBox(
-      scene,
-      0,
-      0,
-      40,
-      40,
-      PARCHMENT_TEXTURE.slotSelected,
+    const parts = fakes(
+      addPaperBox(scene, 0, 0, 40, 40, PARCHMENT_TEXTURE.slotSelected),
     );
-    const backing = parts[0] as unknown as { args: number[] };
-    expect(backing.args[4]).toBe(PARCHMENT.paper2);
+    expect(parts[0]!.args[4]).toBe(PARCHMENT.paper2);
   });
 
   it("backs the light sheet in the lighter tone, with its own grain", () => {
     const { scene, nineslice } = paperScene();
-    const parts = addPaperBox(
-      scene,
-      0,
-      0,
-      100,
-      50,
-      PARCHMENT_TEXTURE.paperLight,
-      { variant: "light" },
+    const parts = fakes(
+      addPaperBox(scene, 0, 0, 100, 50, PARCHMENT_TEXTURE.paperLight, {
+        variant: "light",
+      }),
     );
-    const backing = parts[0] as unknown as { args: number[] };
-    expect(backing.args[4]).toBe(PARCHMENT.paperLight);
+    expect(parts[0]!.args[4]).toBe(PARCHMENT.paperLight);
     expect(nineslice.mock.calls[0]?.[2]).toBe(PARCHMENT_TEXTURE.paperLight);
-    const grain = parts[2] as unknown as { args: unknown[] };
-    expect(String(grain.args[2])).toContain("ui_parch_grain_light_");
+    expect(String(parts[2]!.args[2])).toContain("ui_parch_grain_light_");
   });
 
   it("draws the backing alone without the art", () => {
     const { scene } = paperScene({ textures: false });
-    const parts = addPaperBox(scene, 0, 0, 100, 50, PARCHMENT_TEXTURE.paper);
+    const parts = fakes(
+      addPaperBox(scene, 0, 0, 100, 50, PARCHMENT_TEXTURE.paper),
+    );
     expect(parts).toHaveLength(1);
   });
 });
 
 describe("addParchmentDeskSheet", () => {
-  const objects = (parts: unknown[]) => parts as FakeGameObject[];
-
   it("lays the desk strip, the sheet edge and the page inside it", () => {
     const { scene, nineslice } = paperScene();
-    const parts = objects(addParchmentDeskSheet(scene, 540, 900));
+    const parts = fakes(addParchmentDeskSheet(scene, 540, 900));
 
     const desk = parts[0]!;
     expect(desk.kind).toBe("rectangle");
@@ -301,7 +290,7 @@ describe("addParchmentDeskSheet", () => {
 
   it("keeps the desk one flat tone and grains only the page", () => {
     const { scene } = paperScene();
-    const parts = objects(addParchmentDeskSheet(scene, 540, 900));
+    const parts = fakes(addParchmentDeskSheet(scene, 540, 900));
     const images = parts.filter((part) => part.kind === "image");
     expect(images).toHaveLength(1);
     expect(String(images[0]!.args[2])).toContain("ui_parch_grain_paper_");
@@ -309,7 +298,7 @@ describe("addParchmentDeskSheet", () => {
 
   it("washes a rim inside the torn edge, under the page", () => {
     const { scene } = paperScene();
-    const parts = objects(addParchmentDeskSheet(scene, 540, 900));
+    const parts = fakes(addParchmentDeskSheet(scene, 540, 900));
     const rim = parts.find(
       (part) => part.kind === "rectangle" && part.args[4] === PARCHMENT.paper2,
     )!;
@@ -328,7 +317,7 @@ describe("addParchmentDeskSheet", () => {
 
   it("falls back to the bare desk when the page is too small for a sheet", () => {
     const { scene } = paperScene();
-    const parts = objects(addParchmentDeskSheet(scene, 24, 24));
+    const parts = fakes(addParchmentDeskSheet(scene, 24, 24));
     expect(parts.some((part) => part.kind === "nineslice")).toBe(false);
     expect(parts[0]!.args[4]).toBe(PARCHMENT.desk);
   });
@@ -337,7 +326,13 @@ describe("addParchmentDeskSheet", () => {
 describe("addPaperRule", () => {
   it("draws a one-pixel rule in the paper tone", () => {
     const { scene } = paperScene();
-    const rule = addPaperRule(scene, 0, 10, 120, 0.4);
+    const rule = addPaperRule(
+      scene,
+      0,
+      10,
+      120,
+      0.4,
+    ) as unknown as FakeGameObject;
     expect(rule.args[2]).toBe(120);
     expect(rule.args[4]).toBe(PARCHMENT.paper3);
   });

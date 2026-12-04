@@ -206,8 +206,9 @@ describe("pool pagination", () => {
   it("gives every slot a hidden paper tag for its name", () => {
     const { ui } = build(getSpellCatalog());
     for (const view of ui.slotViews) {
+      const nameStrip = view.nameStrip as unknown as FakeGameObject;
       expect(view.nameStrip.visible).toBe(false);
-      expect(view.nameStrip.last("setStrokeStyle")).toEqual([
+      expect(nameStrip.last("setStrokeStyle")).toEqual([
         1,
         PARCHMENT.paper3,
         0.45,
@@ -218,12 +219,13 @@ describe("pool pagination", () => {
   it("fits and shows the name tag, and hides it when the slot empties", () => {
     const { ui } = build(getSpellCatalog());
     const view = ui.slotViews[0]!;
+    const nameStrip = view.nameStrip as unknown as FakeGameObject;
     view.nameLabel.setVisible(true);
     fitSlotNameStrip(view, "Fire");
-    expect(view.nameStrip.last("setVisible")).toEqual([true]);
-    expect(view.nameStrip.last("setDisplaySize")).toBeDefined();
+    expect(nameStrip.last("setVisible")).toEqual([true]);
+    expect(nameStrip.last("setDisplaySize")).toBeDefined();
     fitSlotNameStrip(view, "");
-    expect(view.nameStrip.last("setVisible")).toEqual([false]);
+    expect(nameStrip.last("setVisible")).toEqual([false]);
   });
 
   it("draws no tutorial line above the bar", () => {
