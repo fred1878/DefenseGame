@@ -290,10 +290,11 @@ describe("GameState spell bar pages", () => {
       }),
     );
     const loaded = loadSave();
+    // The third page was never stored, so it takes the default name.
     expect(loaded.spellBar.pages?.map((page) => page.name)).toEqual([
       "Ember",
       "Rime",
-      "",
+      "Storm",
     ]);
     expect(loaded.spellBar.activePage).toBe(1);
     expect(loaded.spellBar.slots[0]).toBe("heal");

@@ -1,7 +1,9 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { GAME } from "../../config";
-import { getSpellCatalog } from "../../content/spells";
+import { PARCHMENT_GRAIN } from "../../content/parchment";
+import { type SpellBarPages, spellBarPages } from "../../content/spellBarPages";
+import { getSpellCatalog, setSpellCatalog } from "../../content/spells";
 import {
   asScene,
   fakeGameObject,
@@ -9,8 +11,10 @@ import {
   type FakeGameObject,
   type FakeScene,
 } from "../../test/fakeScene";
-import { PALETTE } from "../theme/uiPalette";
+import { PARCHMENT } from "./spellBarParchment";
 import {
+  buildSpellBarSortPanelUi,
+  fitSlotNameStrip,
   renderSpellPoolSchoolChips,
   type SpellPoolChipRow,
 } from "./SpellBarSortPanelBuild";
@@ -63,7 +67,9 @@ describe("renderSpellPoolSchoolChips", () => {
 
   it("fills only the selected chip", () => {
     const { pills } = render({ filter: "frost" });
-    const filled = pills.filter((pill) => pill.args[4] === PALETTE.indigo500);
+    const filled = pills.filter(
+      (pill) => pill.args[4] === PARCHMENT.paperPanel,
+    );
     expect(filled).toHaveLength(1);
     // Frost is the fourth chip (All, Physical, Fire, Frost).
     expect(pills.indexOf(filled[0]!)).toBe(3);
@@ -94,5 +100,218 @@ describe("renderSpellPoolSchoolChips", () => {
     expect((layer.list as FakeGameObject[]).length).toBeGreaterThan(
       labels.length,
     );
+  });
+});
+
+describe("pool pagination", () => {
+  /** The "Known spells (N)" container, where the page arrows live. */
+  const poolHeader = (root: FakeGameObject) =>
+    (root.list as FakeGameObject[]).find(
+      (child) =>
+        child.kind === "container" &&
+        (child.list as FakeGameObject[]).some(
+          (kid) =>
+            kid.kind === "text" && String(kid.args[2]).startsWith("Known"),
+        ),
+    );
+
+  /** Page arrows the header drew, if any. */
+  const poolArrows = (root: FakeGameObject) => {
+    const header = poolHeader(root);
+    if (!header) return [];
+    return (header.list as FakeGameObject[]).filter(
+      (child) => child.kind === "rectangle" && child.interactive,
+    );
+  };
+
+  /** Forty known spells: more than one pool page at the default four rows. */
+  function longCatalog() {
+    const template = getSpellCatalog().find((s) => (s.baseDamage ?? 0) > 0)!;
+    return Array.from({ length: 40 }, (_, i) => ({
+      ...template,
+      id: `pool_spell_${i}`,
+      name: `Pool Spell ${i}`,
+    }));
+  }
+
+  function build(
+    catalog: ReturnType<typeof getSpellCatalog>,
+    bar?: SpellBarPages,
+    textures: string[] = [],
+  ) {
+    const scene = fakeScene({ textures });
+    if (textures.some((key) => key.includes("_tile"))) {
+      // The grain is drawn through a canvas bake the fake texture manager lacks.
+      Object.assign(scene.textures, {
+        get: () => ({
+          setFilter: () => undefined,
+          getSourceImage: () => ({ width: 128, height: 128 }),
+        }),
+        createCanvas: () => ({
+          getContext: () => ({ drawImage: () => undefined }),
+          refresh: () => undefined,
+        }),
+      });
+    }
+    (scene.add as unknown as Record<string, unknown>).nineslice = vi.fn(() =>
+      fakeGameObject("nineslice"),
+    );
+    const handlers = {
+      onSlotTap: vi.fn(),
+      onSlotLongPress: vi.fn(),
+      onPoolPointerDown: vi.fn(),
+      onSchoolFilter: vi.fn(),
+      onPageTap: vi.fn(),
+      onPoolPage: vi.fn(),
+      onClearAll: vi.fn(),
+      onDone: vi.fn(),
+    };
+    const slots = catalog.slice(0, 8).map((s) => s.id);
+    const root = fakeGameObject("container");
+    const ui = buildSpellBarSortPanelUi(
+      asScene(scene),
+      root as unknown as Phaser.GameObjects.Container,
+      bar ??
+        ({
+          pages: [
+            {
+              slots: [...slots, ...Array(8 - slots.length).fill(null)],
+              autoCastSpellIds: [],
+            },
+          ],
+          activePage: 0,
+        } as unknown as SpellBarPages),
+      handlers,
+    );
+    return { scene, root, ui, handlers };
+  }
+
+  it("grains the page when the paper tile is loaded", () => {
+    const { scene } = build(getSpellCatalog(), undefined, [
+      PARCHMENT_GRAIN.paper.key,
+      PARCHMENT_GRAIN.chip.key,
+      PARCHMENT_GRAIN.pool.key,
+      PARCHMENT_GRAIN.tab.key,
+    ]);
+    const grains = scene.created.filter(
+      (o) =>
+        o.kind === "image" && String(o.args[2]).startsWith("ui_parch_grain_"),
+    );
+    expect(grains.length).toBeGreaterThan(0);
+    for (const grain of grains) {
+      expect(grain.last("setAlpha")).toEqual([expect.any(Number)]);
+    }
+  });
+
+  it("gives every slot a hidden paper tag for its name", () => {
+    const { ui } = build(getSpellCatalog());
+    for (const view of ui.slotViews) {
+      const nameStrip = view.nameStrip as unknown as FakeGameObject;
+      expect(view.nameStrip.visible).toBe(false);
+      expect(nameStrip.last("setStrokeStyle")).toEqual([
+        1,
+        PARCHMENT.paper3,
+        0.45,
+      ]);
+    }
+  });
+
+  it("fits and shows the name tag, and hides it when the slot empties", () => {
+    const { ui } = build(getSpellCatalog());
+    const view = ui.slotViews[0]!;
+    const nameStrip = view.nameStrip as unknown as FakeGameObject;
+    view.nameLabel.setVisible(true);
+    fitSlotNameStrip(view, "Fire");
+    expect(nameStrip.last("setVisible")).toEqual([true]);
+    expect(nameStrip.last("setDisplaySize")).toBeDefined();
+    fitSlotNameStrip(view, "");
+    expect(nameStrip.last("setVisible")).toEqual([false]);
+  });
+
+  it("draws no tutorial line above the bar", () => {
+    const { scene } = build(getSpellCatalog());
+    const texts = scene.created
+      .filter((o) => o.kind === "text")
+      .map((o) => String(o.args[2]));
+    expect(texts.some((t) => t.startsWith("Tap a slot"))).toBe(false);
+  });
+
+  it("labels every page tab with the mockup's Page numeral and a name", () => {
+    const catalog = getSpellCatalog();
+    const { scene } = build(
+      catalog,
+      spellBarPages({ slots: catalog.slice(0, 8).map((s) => s.id) }),
+    );
+    const texts = scene.created
+      .filter((o) => o.kind === "text")
+      .map((o) => String(o.args[2]));
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        "Page I",
+        "Ember",
+        "Page II",
+        "Rime",
+        "Page III",
+        "Storm",
+      ]),
+    );
+  });
+
+  it("splits a long pool into pages with arrows for the rest", () => {
+    const catalog = longCatalog();
+    const previous = getSpellCatalog();
+    setSpellCatalog(catalog);
+    try {
+      const { ui, handlers, root } = build(catalog);
+      expect(ui.poolPage()).toBe(0);
+      const firstPage = ui.poolChips().map((c) => c.spellId);
+      expect(firstPage.length).toBeGreaterThan(0);
+      expect(firstPage.length).toBeLessThan(catalog.length);
+
+      ui.renderPool("all", 1);
+      expect(ui.poolPage()).toBe(1);
+      const secondPage = ui.poolChips().map((c) => c.spellId);
+      expect(secondPage).not.toEqual(firstPage);
+      expect(secondPage.filter((id) => firstPage.includes(id))).toEqual([]);
+
+      // The header arrows call the panel's onPoolPage so it can keep state.
+      // (The fake container never clears, so each render queues another pair.)
+      const arrows = poolArrows(root);
+      expect(arrows.length).toBeGreaterThan(0);
+      expect(arrows.length % 2).toBe(0);
+      for (const arrow of arrows.slice(-2)) arrow.emit("pointerdown");
+      expect(handlers.onPoolPage).toHaveBeenCalledTimes(2);
+    } finally {
+      setSpellCatalog(previous);
+    }
+  });
+
+  it("clamps the page when the filter or a redraw leaves fewer pages", () => {
+    const catalog = longCatalog();
+    const previous = getSpellCatalog();
+    setSpellCatalog(catalog);
+    try {
+      const { ui, root } = build(catalog);
+      ui.renderPool("all", 1);
+      expect(ui.poolPage()).toBe(1);
+
+      // Past the last page (a taller card shrinks the page count): clamp.
+      ui.renderPool("all", 99);
+      expect(ui.poolPage()).toBe(1);
+      expect(ui.poolChips().length).toBeGreaterThan(0);
+
+      // Before the first page: clamp.
+      ui.renderPool("all", -4);
+      expect(ui.poolPage()).toBe(0);
+
+      // A filter with nothing in it has one empty page and draws no arrows.
+      const arrowsBefore = poolArrows(root).length;
+      ui.renderPool("heal", 1);
+      expect(ui.poolPage()).toBe(0);
+      expect(ui.poolChips()).toEqual([]);
+      expect(poolArrows(root)).toHaveLength(arrowsBefore);
+    } finally {
+      setSpellCatalog(previous);
+    }
   });
 });

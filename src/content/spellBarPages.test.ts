@@ -16,6 +16,7 @@ const withFirst = () => [first, ...empty().slice(1)];
 
 describe("spellBarPages", () => {
   it("turns a save without pages into page I and empty pages after it", () => {
+    // Unnamed pages fall back to the mockup's names, so a tab is never blank.
     const state = spellBarPages({
       slots: withFirst(),
       autoCastSpellIds: [first],
@@ -26,7 +27,18 @@ describe("spellBarPages", () => {
     expect(state.pages[0]!.autoCastSpellIds).toEqual([first]);
     expect(state.pages[1]!.slots).toEqual(empty());
     expect(state.pages[1]!.autoCastSpellIds).toEqual([]);
-    expect(state.pages[2]!.name).toBe("");
+    expect(state.pages[0]!.name).toBe("Ember");
+    expect(state.pages[2]!.name).toBe("Storm");
+  });
+
+  it("keeps a renamed page over its default name", () => {
+    const state = spellBarPages({
+      slots: [],
+      pages: [{ name: "Ash", slots: [], autoCastSpellIds: [] }],
+    });
+    expect(state.pages[0]!.name).toBe("Ash");
+    // An unnamed stored page still gets the default for its slot.
+    expect(state.pages[1]!.name).toBe("Rime");
   });
 
   it("keeps stored pages and their names", () => {
