@@ -541,11 +541,14 @@ export function createCard(
       tile.show(v.tile, { dim: v.locked });
       paintNamePrice(v);
       paintMeta(v);
+      // The right edge is card-local like TEXT_X: >0 card x offset otherwise
+      // puts it left of the line's start, and a second-column card lost every
+      // stat it had.
       stats.layout(
         v.statParts ?? [{ text: v.stat }],
         x + TEXT_X,
         y + STAT_Y,
-        TEXT_R,
+        x + TEXT_R,
         skin.statInk,
       );
       paintTags(v);
