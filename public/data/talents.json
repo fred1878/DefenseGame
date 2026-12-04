@@ -1,8 +1,8 @@
 {
   "config": {
-    "pointsPerNightWon": 1,
+    "pointsPerNightWon": 2,
     "pointsPerNightLost": 0,
-    "startingPoints": 1,
+    "startingPoints": 2,
     "rowGates": [
       0,
       3,
