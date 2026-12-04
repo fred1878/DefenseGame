@@ -639,6 +639,38 @@ function paintTabFace(
   tab.box.g.fillRect(tab.x + 1, tab.box.y + tab.box.h - 4, w - 2, 3);
 }
 
+/** The mockup's `.purse .ic`: the coin stays gold on either plate. */
+const PURSE_COIN = "#e8c877";
+
+/** The mockup's `.close`: crimson enamel, darker edge, pale gilt and ink. */
+const CLOSE_FACE = "#9f1d2b";
+const CLOSE_EDGE = "#7a1f2b";
+const CLOSE_GILT = "#ff9c8a";
+const CLOSE_INK = "#ffe6d6";
+
+/**
+ * The mockup's close mark: a thin ring with a heavy × inside it. Drawn from
+ * primitives because the panel icon sheet's `close` is a bare cross.
+ */
+function drawCloseMark(
+  scene: Phaser.Scene,
+  root: Phaser.GameObjects.Container,
+  cx: number,
+  cy: number,
+  size: number,
+  ink: string,
+): void {
+  const g = scene.add.graphics({ x: 0, y: 0 });
+  root.add(g);
+  const color = hexToInt(ink);
+  g.lineStyle(Math.max(1, size / 15), color, 1);
+  g.strokeCircle(cx, cy, size * 0.33);
+  g.lineStyle(Math.max(1, Math.round(size * 0.13)), color, 1);
+  const arm = size * 0.2;
+  g.lineBetween(cx - arm, cy - arm, cx + arm, cy + arm);
+  g.lineBetween(cx - arm, cy + arm, cx + arm, cy - arm);
+}
+
 /** Every panel's header plate, and the belt row inside its foot. */
 const HEADER = { x: 16, y: 20, w: 508, h: 80 } as const;
 const BELT = { x: 32, y: 72, w: 476, h: 22 } as const;
@@ -1366,7 +1398,9 @@ export class DgKit {
     // The mockup's material header runs the purse bare: an 18px coin and a 20px
     // figure, no plate, right-aligned so it keeps its distance from the close.
     const right = 466;
-    const coin = this.icon(0, mid, "coins", 18, skin.purseInk);
+    // The mockup inks the coin gold on both plates and only the figure follows
+    // the material, so the oak's dark purse still carries a gold coin.
+    const coin = this.icon(0, mid, "coins", 18, PURSE_COIN);
     const label = this.label(right, mid, "", {
       size: 20,
       title: true,
@@ -1378,8 +1412,35 @@ export class DgKit {
     return label;
   }
 
-  /** Red enamel close (×) in a gold frame; falls back to the plain button frame. */
+  /**
+   * The mockup's close: a flat crimson plate with its darker edge, a pale gilt
+   * line along the top and the circled × cut into it. The shared DG panels keep
+   * the plated disc, so this is the shop's own badge.
+   */
+  private closeBadge(cx: number, cy: number): void {
+    const size = 34;
+    const x = cx - size / 2;
+    const y = cy - size / 2;
+    this.box(x, y, size, size, {
+      fill: CLOSE_FACE,
+      stroke: CLOSE_EDGE,
+      strokeWidth: 2,
+      radius: 0,
+    });
+    this.box(x + 2, y + 2, size - 4, 1, {
+      fill: CLOSE_GILT,
+      fillAlpha: 0.2,
+      radius: 0,
+    });
+    drawCloseMark(this.scene, this.root, cx, cy, 15, CLOSE_INK);
+  }
+
+  /** The close button: the shop's badge, else the plated disc or a plain frame. */
   private closeButton(cx: number, cy: number): void {
+    if (this.skin) {
+      this.closeBadge(cx, cy);
+      return;
+    }
     if (hasUiPart(this.scene, "dg-close-red")) {
       this.root.add(
         this.scene.add

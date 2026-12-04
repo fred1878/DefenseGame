@@ -218,7 +218,7 @@ const OAK: ShopSkin = {
   priceMuted: "#452c12",
   purseFace: "#3a2610",
   purseEdge: "#7a5220",
-  purseInk: "#f4d79a",
+  purseInk: "#2a1a08",
   cardFace: "#bd9a68",
   cardEdge: "#2a1a0c",
   cardRim: "#8a6438",
