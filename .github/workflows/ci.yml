@@ -5,10 +5,14 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Merge queue: the queue builds its own gh-readonly-queue merge commit and
+  # waits for the required `verify`/`e2e` checks on it.
+  merge_group:
 
 concurrency:
   # PRs: one active run per PR; superseded pushes cancel. Main: let each push finish
-  # (rapid merges should not kill an in-flight e2e).
+  # (rapid merges should not kill an in-flight e2e). Merge queue: `github.ref` is the
+  # entry's gh-readonly-queue ref, so each entry gets its own run.
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -83,7 +87,7 @@ jobs:
           event="${{ github.event_name }}"
           run_e2e=false
           if [ "$e2e_paths" = "true" ]; then
-            if [ "$event" = "pull_request" ]; then
+            if [ "$event" = "pull_request" ] || [ "$event" = "merge_group" ]; then
               run_e2e=true
             elif [ "$event" = "push" ] && [ "$conflict" = "true" ]; then
               run_e2e=true

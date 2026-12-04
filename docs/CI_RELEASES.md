@@ -47,14 +47,14 @@ The `verify` job also writes the coverage table — the four gated metrics, thei
 
 ## Day-to-day development
 
-**PRs are the CI gate.** `main` has a ruleset (**PR gate for main**) that requires a pull request, a green **`verify`** check and a green **`e2e`** check, plus an up-to-date branch; direct pushes, force pushes and branch deletion are blocked. The heavy work — the full toolchain, `knip`, the town atlas check, coverage, the menu counters and the production build — runs on GitHub runners, so a **lean local tree is expected** (`npm run setup -- --with-tsc-biome --with-coverage`).
+**PRs are the CI gate.** `main` has a ruleset (**PR gate for main**) that requires a pull request, a green **`verify`** check and a green **`e2e`** check, plus an up-to-date branch, and merges go through a **merge queue** that keeps merge commits as the strategy; direct pushes, force pushes and branch deletion are blocked. The heavy work — the full toolchain, `knip`, the town atlas check, coverage, the menu counters and the production build — runs on GitHub runners, so a **lean local tree is expected** (`npm run setup -- --with-tsc-biome --with-coverage`).
 
 1. Refresh and branch from `main`, commit there: `git fetch origin main:refs/remotes/origin/main` then `git switch -c <branch> origin/main`. A plain `git fetch origin main` updates only `FETCH_HEAD`, so `origin/main` stays stale and a branch cut from it starts behind the real `main`. Never commit or push on `main`.
 2. Push the branch and open a PR into `main`.
 3. Let **`verify`** run on the PR head; **`e2e`** also runs when gameplay paths change (see `docs/TESTING.md`). A red check means fix on the branch and push again — the ruleset will not merge it.
-4. Merge the PR. The post-merge `ci.yml` run and **Pages** then update the public link within a few minutes.
+4. Merge the PR. It joins the merge queue; the queue syncs the entry with `main`, runs `verify` and `e2e` on it, and merges it as a merge commit once they pass. The post-merge `ci.yml` run and **Pages** then update the public link within a few minutes.
 
-Because the branch must be up to date, GitHub re-runs the checks when `main` moves. That is what catches a PR that merges cleanly but breaks the merged tree (two green branches with a semantic conflict) before it lands.
+Because the branch must be up to date, GitHub re-runs the checks when `main` moves. The merge queue does that for you instead of leaving the PR behind: each entry is rebuilt against the current `main` and retested before it merges, in order. That is what catches a PR that merges cleanly but breaks the merged tree (two green branches with a semantic conflict) before it lands.
 
 ---
 

@@ -40,6 +40,7 @@ The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the 
 | Event | E2E |
 |--------|-----|
 | **PR → `main`** | Only if the diff touches gameplay paths (`src/`, `e2e/`, `public/`, `index.html`, Vite/TS/Playwright config, `package*.json`). Docs / other `.github/workflows` → skipped. |
+| **Merge queue (`merge_group`)** | Same path filter as the pull request the entry carries, so a gameplay PR is retested on the queue's merge commit; `verify` always runs there. |
 | **Push to `main`** | Only if paths match **and** the commit is a **merge commit that resolved conflicts** (auto-merge tree ≠ landed tree, or `merge-tree` reports conflicts). Clean squash/merge → skipped on `main`. |
 
 Wall-clock time is roughly **`max(verify, e2e)`** when e2e runs, because the shards overlap `verify`; doc-only PRs are usually **`verify` only** (plus the short `static` job).
