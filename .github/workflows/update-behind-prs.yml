@@ -1,0 +1,129 @@
+name: Update behind PRs
+
+# `main` requires an up-to-date branch, so a PR that falls behind cannot merge —
+# and neither GitHub's auto-merge nor its "Update branch" button moves the branch
+# by itself, so auto-merge sits on "This branch is out-of-date" indefinitely.
+# This merges `main` into every open, non-draft PR that has auto-merge enabled,
+# is behind, and has green checks, and lets its auto-merge land it.
+#
+# Why it needs its own token: a branch update pushed with the repository's
+# `GITHUB_TOKEN` does not run the PR's CI — the `pull_request: synchronize` runs
+# it starts wait for manual approval — so the new head commit would have no
+# checks at all and the PR would swap "out of date" for "Expected — waiting for
+# status to be reported". The sweep therefore authenticates as
+# **`AUTO_UPDATE_TOKEN`**: a fine-grained PAT on this repository with
+# *Contents: read and write* and *Pull requests: read and write*. Until that
+# secret exists the job reports what is waiting and touches nothing.
+#
+# `workflow_dispatch` runs are not a substitute for the PR's checks either:
+# checks from any event other than push/pull_request/pull_request_review/
+# pull_request_target/deployment/deployment_status cannot satisfy a ruleset.
+
+on:
+  schedule:
+    # `main` only moves when a PR lands, so a 15-minute sweep is cheap: it is a
+    # single GraphQL read when nothing is behind.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  # Reading the PR list only; the branch updates run as AUTO_UPDATE_TOKEN.
+  contents: read
+  pull-requests: read
+
+concurrency:
+  # One sweep at a time (a cancelled sweep could report an update it never sent).
+  group: update-behind-prs
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Merge main into behind auto-merge PRs with green checks
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.AUTO_UPDATE_TOKEN || github.token }}
+          HAS_UPDATE_TOKEN: ${{ secrets.AUTO_UPDATE_TOKEN != '' }}
+        run: |
+          set -euo pipefail
+
+          # One read answers the whole question: auto-merge enabled, branch
+          # behind, and every check on the head commit passed. `first: 50` is
+          # well past this repo's open-PR count.
+          query='query ($owner: String!, $repo: String!) {
+            repository(owner: $owner, name: $repo) {
+              pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
+                nodes {
+                  number
+                  headRefOid
+                  isDraft
+                  mergeable
+                  mergeStateStatus
+                  autoMergeRequest { enabledAt }
+                  statusCheckRollup { state }
+                }
+              }
+            }
+          }'
+          prs=$(gh api graphql -f query="$query" \
+            -f owner="${GH_REPO%%/*}" -f repo="${GH_REPO#*/}")
+
+          ready=$(jq -r '
+            .data.repository.pullRequests.nodes[]
+            | select(.autoMergeRequest != null)
+            | select(.isDraft == false)
+            | select(.mergeable == "MERGEABLE")
+            | select(.mergeStateStatus == "BEHIND")
+            | select(.statusCheckRollup.state == "SUCCESS")
+            | "\(.number)\t\(.headRefOid)"
+          ' <<<"$prs")
+
+          if [ -z "$ready" ]; then
+            echo "No open PR is behind with auto-merge on and green checks."
+            exit 0
+          fi
+
+          mapfile -t rows <<<"$ready"
+          echo "${#rows[@]} PR(s) behind with auto-merge on and green checks."
+          waiting=$(cut -f1 <<<"$ready" | sed 's/^/#/' | paste -sd' ' -)
+
+          if [ "$HAS_UPDATE_TOKEN" != "true" ]; then
+            echo "::warning::AUTO_UPDATE_TOKEN is not set, so nothing was updated: a branch update pushed with GITHUB_TOKEN does not start the PR's CI. Add a fine-grained PAT (Contents: read and write, Pull requests: read and write) as the AUTO_UPDATE_TOKEN secret."
+            {
+              echo "### Update behind PRs"
+              echo
+              echo "Waiting for the \`AUTO_UPDATE_TOKEN\` secret: ${waiting}"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          updated=0
+          for row in "${rows[@]}"; do
+            number=${row%%$'\t'*}
+            sha=${row#*$'\t'}
+            # `expected_head_sha` makes the call fail instead of force-pushing
+            # over a head that moved since the read above.
+            if out=$(gh api --method PUT \
+              "repos/${GH_REPO}/pulls/${number}/update-branch" \
+              -f expected_head_sha="$sha" 2>&1); then
+              updated=$((updated + 1))
+              echo "Updated #${number} with the latest main: ${out}"
+            else
+              # A 422 is usually a race with `main` moving between the read and
+              # this call; the next sweep picks it up. Anything else is a broken
+              # token or setting and should be red.
+              if grep -qE 'HTTP 40[13]' <<<"$out"; then
+                echo "::error::#${number} was not updated: ${out}"
+                exit 1
+              fi
+              echo "::warning::#${number} was not updated: ${out}"
+            fi
+          done
+
+          {
+            echo "### Update behind PRs"
+            echo
+            echo "Updated ${updated} of ${#rows[@]}: ${waiting}"
+          } >> "$GITHUB_STEP_SUMMARY"
