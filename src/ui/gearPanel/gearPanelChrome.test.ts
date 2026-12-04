@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
-import { asScene, fakeScene } from "../../test/fakeScene";
+import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import { SHOP_SKINS } from "../theme/shopTheme";
 import { DgKit } from "./dgPanelKit";
 import { CARD_H, createCard } from "./gearPanelChrome";
@@ -8,9 +8,29 @@ import type { ShopCardView } from "./shopPanelView";
 
 const SKIN = SHOP_SKINS.blacksmith;
 
-function makeCard() {
+/**
+ * Every printable glyph 16 px wide at 30 px: a 12 px character is 6.4 px, so
+ * a name of 24 or more characters is too wide for the slip's title row. Only
+ * the UI faces are registered, so the price stays a canvas Text (width 0).
+ */
+function registerWideFont(scene: ReturnType<typeof fakeScene>) {
+  const chars: Record<number, { xAdvance: number }> = {};
+  for (let code = 32; code < 127; code++) chars[code] = { xAdvance: 16 };
+  const data = { size: 30, chars };
+  (scene.cache as unknown as { bitmapFont: unknown }).bitmapFont = {
+    exists: (key: string) => key.startsWith("dg-card-u-"),
+    get: (key: string) => (key.startsWith("dg-card-u-") ? { data } : undefined),
+    add: () => undefined,
+  };
+}
+
+function makeCard(opts: { wideFont?: boolean } = {}) {
   // The coin icon needs its strip loaded, or `kit.icon` skips the image.
-  const scene = fakeScene({ textures: ["ui_icons_24"] });
+  const scene = fakeScene({
+    textures: ["ui_icons_24"],
+    bitmapFont: !!opts.wideFont,
+  });
+  if (opts.wideFont) registerWideFont(scene);
   const root = (
     scene.add as unknown as {
       container: (...args: unknown[]) => unknown;
@@ -24,15 +44,16 @@ function makeCard() {
   const card = createCard(kit, 20, 40, null, { skin: SKIN });
   // Built after the card: anything the card builds later must stay below it.
   const marker = kit.box(0, 0, 1, 1, { fill: "#000000" });
-  const texts = () => scene.made("text");
+  const texts = () => [...scene.made("text"), ...scene.made("bitmapText")];
   const images = () => scene.made("image");
+  /** What a label shows: the last paint, else the text it was built with. */
+  const shown = (t: FakeGameObject | undefined) =>
+    (t?.last("setText")?.[0] as string | undefined) ??
+    ((t?.args as unknown[])?.[t?.kind === "bitmapText" ? 3 : 2] as
+      | string
+      | undefined);
   /** A label by the text it shows now: most are created empty and painted. */
-  const label = (text: string) =>
-    texts().find(
-      (t) =>
-        ((t.last("setText")?.[0] as string | undefined) ??
-          (t.args as unknown[])[2]) === text,
-    );
+  const label = (text: string) => texts().find((t) => shown(t) === text);
   const style = (text: string) => {
     const found = label(text);
     if (!found) return {} as { color?: string; fontStyle?: string };
@@ -157,5 +178,31 @@ describe("createCard", () => {
     const lead = label("Sold out")! as unknown as Phaser.GameObjects.GameObject;
     expect(root.getIndex(lead)).toBeGreaterThanOrEqual(0);
     expect(root.getIndex(lead)).toBeLessThan(root.getIndex(marker.g));
+  });
+
+  it("gives a rolled-long name a second line and tightens the rows under it", () => {
+    const { card, label, images } = makeCard({ wideFont: true });
+    card.show(
+      view({
+        name: "Sturdy Mithril Cuirass of Mastery",
+        metaRarity: "RARE",
+        metaSlot: "Helm",
+        stat: "12 damage",
+        flags: [{ text: "Honed", tone: "gold" }],
+      }),
+    );
+    const name = label("Sturdy Mithril Cuirass\nof Mastery")!;
+    // The mockup's tall slip: two lines on the smaller face, a pixel higher.
+    expect(name.kind).toBe("bitmapText");
+    expect(name.y).toBe(40 + 5);
+    expect(name.last("setFontSize")).toEqual([10]);
+    // "of" keeps its noun, and the rows beneath tighten around the name.
+    expect(label("RARE")!.y).toBe(40 + 32);
+    expect(label("12 damage")!.y).toBe(40 + 45);
+    // The tag sits 2 px down in its lozenge, as on the short slip.
+    expect(label("Honed")!.y).toBe(40 + 73 + 2);
+    // The price and the level tag stay on the title row.
+    expect(label("10")!.y).toBe(40 + 6);
+    expect(images().length).toBeGreaterThan(0);
   });
 });

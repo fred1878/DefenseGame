@@ -106,6 +106,18 @@ const META_Y = 25;
 const STAT_Y = 41;
 const STAT_PITCH = 13;
 const FLAG_Y = 71;
+/**
+ * A two-line name (the mockup's `.card.n2`): it sits a pixel higher in the
+ * smaller face, and the rows under it tighten so the slip keeps its six rows
+ * and the compare band stays at the foot.
+ */
+const NAME_TALL_Y = 5;
+const META_TALL_Y = 32;
+const STAT_TALL_Y = 45;
+const FLAG_TALL_Y = 73;
+/** Face of the name on one line, and of a name that needs two. */
+const NAME_PX = 12;
+const NAME_TALL_PX = 10;
 const BAND_Y = 90;
 const BAND_H = 22;
 /** Middle of the compare band: its lead and its changes share this line. */
@@ -316,6 +328,8 @@ export function createCard(
   let slot: CardLabel | null = null;
   const tagBoxes: Box[] = [];
   const tagLabels: CardLabel[] = [];
+  /** True while the slip gives the name two lines (see `paintNamePrice`). */
+  let tall = false;
   let bandBox: Box | null = null;
   let bandVs: CardLabel | null = null;
   let bandLead: CardLabel | null = null;
@@ -337,7 +351,7 @@ export function createCard(
   const ensureLabels = (v: ShopCardView): void => {
     if (name) return;
     name = createCardLabel(kit, x + TEXT_X, y + NAME_Y, v.name, {
-      size: 12,
+      size: NAME_PX,
       bold: true,
       color: skin.nameInk,
       ...(v.glow ? { glow: true } : {}),
@@ -435,7 +449,16 @@ export function createCard(
       .setColor(v.locked ? skin.inkFaint : skin.nameInk)
       .setVisible(true)
       .setGlow(v.tile.color, !!v.glow);
-    name.fit(v.name, CARD_W - TEXT_X - pw - 22);
+    const maxW = CARD_W - TEXT_X - pw - 22;
+    // A rolled name wider than the row takes a second line on the smaller
+    // face, as the mockup's tall slip does, instead of losing its suffix.
+    name.setSize(NAME_PX);
+    tall = !name.wrap(v.name, maxW, 1);
+    if (tall) {
+      name.setSize(NAME_TALL_PX);
+      name.wrap(v.name, maxW, 2);
+    }
+    name.setPosition(x + TEXT_X, y + (tall ? NAME_TALL_Y : NAME_Y));
     return pw;
   };
 
@@ -443,14 +466,16 @@ export function createCard(
   const paintMeta = (v: ShopCardView): void => {
     if (!rarity || !slot) return;
     const word = v.metaRarity ?? "";
+    const top = y + (tall ? META_TALL_Y : META_Y);
     rarity
       .setText(word)
       .setColor(v.locked ? skin.inkFaint : v.tile.color)
-      .setVisible(!!word);
+      .setVisible(!!word)
+      .setPosition(x + TEXT_X, top);
     const tail = v.metaSlot ? `${word ? " · " : ""}${v.metaSlot}` : "";
     slot.setText(tail).setVisible(!!tail);
     const shift = word ? rarity.width() : 0;
-    slot.setPosition(x + TEXT_X + shift, y + META_Y);
+    slot.setPosition(x + TEXT_X + shift, top);
     // The width left between the rarity word and the card's right edge.
     slot.fit(tail, TEXT_R - TEXT_X - shift);
   };
@@ -459,6 +484,7 @@ export function createCard(
     const flags = v.flags ?? [];
     if (flags.length === 0) return;
     ensureTags();
+    const flagsY = y + (tall ? FLAG_TALL_Y : FLAG_Y);
     let px = x + TEXT_X;
     tagLabels.forEach((label, i) => {
       const flag = flags[i];
@@ -474,7 +500,7 @@ export function createCard(
         label.setVisible(false);
         return;
       }
-      tagBoxes[i]?.move(px, y + FLAG_Y, w, FLAG_H);
+      tagBoxes[i]?.move(px, flagsY, w, FLAG_H);
       // The mockup's tag is a lozenge with a hairline of its own ink around it.
       tagBoxes[i]?.paint({
         fill: tone.face,
@@ -482,7 +508,7 @@ export function createCard(
         strokeWidth: 1,
         radius: 3,
       });
-      label.setPosition(px + 4, y + FLAG_Y + 2);
+      label.setPosition(px + 4, flagsY + 2);
       px += w + 3;
     });
   };
@@ -547,7 +573,7 @@ export function createCard(
       stats.layout(
         v.statParts ?? [{ text: v.stat }],
         x + TEXT_X,
-        y + STAT_Y,
+        y + (tall ? STAT_TALL_Y : STAT_Y),
         x + TEXT_R,
         skin.statInk,
       );

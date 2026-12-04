@@ -374,6 +374,13 @@ export type CardLabel = {
   /** Show `str`, trimmed with "…" while it is wider than `maxW`. */
   fit(str: string, maxW: number): CardLabel;
   /**
+   * Show `str` over at most `lines` lines of `maxW`: whole words on each line
+   * and only the last one cut with "…". True when nothing had to be cut.
+   */
+  wrap(str: string, maxW: number, lines: number): boolean;
+  /** Draw at `px` CSS pixels from here on (a two-line slip's smaller name). */
+  setSize(px: number): CardLabel;
+  /**
    * Shrink the font down to `minPx` so the whole line finds room, then trim,
    * exactly like `fitTextShrinking` on a canvas Text.
    */
@@ -788,12 +795,106 @@ export function textLabel(t: Phaser.GameObjects.Text): CardLabel {
       shown.current = fitText(t, str, maxW);
       return label;
     },
+    wrap: (str, maxW, lines) => {
+      // Measured on the Text's own context; a stand-in cannot, and stays on
+      // one line exactly like `fit`.
+      const wrapped = wrapLines((s) => lineWidth(t, s), str, maxW, lines);
+      if (shown.current !== wrapped.out) {
+        shown.current = wrapped.out;
+        t.setText(wrapped.out);
+      }
+      return wrapped.whole;
+    },
+    setSize: (px) => {
+      const style = (t as unknown as LiveText).style;
+      if (Number.parseFloat(String(style?.fontSize)) === px) return label;
+      t.setFontSize(px);
+      return label;
+    },
     shrink: (str, maxW, minPx) => {
       shown.current = fitTextShrinking(t, str, maxW, minPx);
       return label;
     },
   };
   return label;
+}
+
+/** The widest prefix of `str` that fits `maxW` with an "…" (or `str` whole). */
+function trimmedBy(
+  measure: (str: string) => number | null,
+  str: string,
+  maxW: number,
+): string {
+  const full = measure(str);
+  if (full === null || full <= maxW) return str;
+  let lo = 1;
+  let hi = str.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    const w = measure(`${str.slice(0, mid).trimEnd()}…`);
+    if (w !== null && w <= maxW) lo = mid;
+    else hi = mid - 1;
+  }
+  return `${str.slice(0, lo).trimEnd()}…`;
+}
+
+/** `str`'s words, except that "of" stays with the noun that follows it. */
+function wordGroups(str: string): string[] {
+  const words = str.split(" ");
+  const groups: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    if (words[i] === "of" && i + 1 < words.length) {
+      groups.push(`${words[i]} ${words[i + 1]}`);
+      i++;
+    } else {
+      groups.push(words[i]!);
+    }
+  }
+  return groups;
+}
+
+/**
+ * `str` over at most `lines` lines of `maxW` (whole words, joined with "\n")
+ * and whether nothing had to be cut. "of" keeps the noun after it (`wordGroups`),
+ * as on the mockup's tall slip, so the break falls before the suffix rather
+ * than inside it.
+ */
+function wrapLines(
+  measure: (str: string) => number | null,
+  str: string,
+  maxW: number,
+  lines: number,
+): { out: string; whole: boolean } {
+  const full = measure(str);
+  if (full === null || full <= maxW) return { out: str, whole: true };
+  const groups = wordGroups(str);
+  const out: string[] = [];
+  let whole = true;
+  let i = 0;
+  while (i < groups.length && out.length < lines) {
+    if (out.length === lines - 1) {
+      // The last line takes the rest, cut with "…" only if it must.
+      const rest = groups.slice(i).join(" ");
+      const kept = trimmedBy(measure, rest, maxW);
+      if (kept !== rest) whole = false;
+      out.push(kept);
+      i = groups.length;
+      break;
+    }
+    let line = groups[i]!;
+    i++;
+    while (i < groups.length) {
+      const next = `${line} ${groups[i]}`;
+      const w = measure(next);
+      if (w === null || w > maxW) break;
+      line = next;
+      i++;
+    }
+    const kept = trimmedBy(measure, line, maxW);
+    if (kept !== line) whole = false;
+    out.push(kept);
+  }
+  return { out: out.join("\n"), whole };
 }
 
 /**
@@ -913,6 +1014,22 @@ function bitmapLabel(
     setGlow: () => label,
     fit: (next, maxW) => {
       fitBitmap(put, metrics, fontSize, next, maxW, spacing);
+      return label;
+    },
+    wrap: (next, maxW, lines) => {
+      const wrapped = wrapLines(
+        (s) => metricsWidth(metrics, s, fontSize, spacing),
+        next,
+        maxW,
+        lines,
+      );
+      put(wrapped.out);
+      return wrapped.whole;
+    },
+    setSize: (px) => {
+      if (px === fontSize) return label;
+      fontSize = px;
+      extras.setFontSize?.(px);
       return label;
     },
     shrink: (next, maxW, minPx = 10) => {
