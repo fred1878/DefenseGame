@@ -50,6 +50,14 @@ The add, duplicate and delete controls edit the live document, not a mockup:
 - **+ Key** on a free-form settings page (Gameplay, Enemy AI, Entity physics, Spell input) adds a
   scalar to that card after a name/type/value check, so a new tuning key can be authored here and
   saved with the rest of the document.
+- **Shop levels** (Shops): each L2+ card shows every field that level can override — item count,
+  price multiplier, item-level offsets, reroll and request counts, and the rarity spread — and adds
+  missing keys from L1 with **+ set** / **+ 0**. **+ Level / − Level** add or remove the override row
+  and the building cost rung that buys it together; **+ Level** on trader/blacksmith under Buildings
+  does the same from the other side.
+- **Families** (Items) edit each threshold's piece count, description and its modifier/mechanic
+  rows in place; **Town buildings** edit label, footprint and unlock flags; **Pacts** edit name,
+  icon, the two paired trees (tap a tree to pair or swap) and each rank's modifiers/procs.
 
 On a phone every control is at least ~32–36px tall (buttons, mini-buttons, table cells, steppers,
 switches), and a summary that used to be read-only either edits in place (a shop level's scalar
