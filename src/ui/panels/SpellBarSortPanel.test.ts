@@ -248,6 +248,8 @@ describe("SpellBarSortPanel", () => {
       expect(targets[`spell-sort-slot-${i}`]).toBeDefined();
     }
     expect(targets["spell-sort-clear-all"]).toBeDefined();
+    // The audit's close target: the sheet must be dismissible by tap.
+    expect(targets["spell-sort-done"]).toBeDefined();
     if (notSelectable) {
       expect(targets[`spell-sort-pool-${notSelectable.id}`]).toBeUndefined();
       expect(
