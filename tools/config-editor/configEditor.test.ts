@@ -120,6 +120,31 @@ const dirtyPages = () =>
   );
 
 /**
+ * jsdom has no layout, so it drops scroll offsets the moment they are set. Keep
+ * them in a map instead, so the editor's offset handling can be observed the
+ * way a browser shows it (a rebuilt node otherwise reports 0).
+ */
+const scrollBoxes = new WeakMap<Element, { top: number; left: number }>();
+
+function stubScrollOffsets(): void {
+  for (const axis of ["scrollTop", "scrollLeft"] as const) {
+    Object.defineProperty(Element.prototype, axis, {
+      configurable: true,
+      get(this: Element) {
+        const box = scrollBoxes.get(this);
+        return (axis === "scrollTop" ? box?.top : box?.left) ?? 0;
+      },
+      set(this: Element, value: number) {
+        const box = scrollBoxes.get(this) ?? { top: 0, left: 0 };
+        if (axis === "scrollTop") box.top = value;
+        else box.left = value;
+        scrollBoxes.set(this, box);
+      },
+    });
+  }
+}
+
+/**
  * jsdom reports every element as 0×0, and the editor chooses its mobile layout
  * from `#app`'s client width, so stand in for a real frame before asking for
  * either layout.
@@ -147,6 +172,7 @@ function firstEnemyId(): string {
 beforeAll(() => {
   // jsdom has no layout, so scrolling is a no-op the editor may still call.
   Element.prototype.scrollIntoView = () => {};
+  stubScrollOffsets();
   // Boot-time timers (draft saves, viewport probes) must not fire mid-test, and
   // a viewport probe would flip the layout to mobile: jsdom reports width 0.
   vi.useFakeTimers();
@@ -379,6 +405,25 @@ describe("Config Studio items editor", () => {
 
     expect(valueOf(configPath)).toBe(String(Number(before) + 1));
     expect(dirtyFlag()).toBe("1 unsaved");
+  });
+});
+
+describe("Config Studio night selector", () => {
+  it("keeps the list where it was when a night is picked", () => {
+    q("[data-page='waves']").click();
+    const list = q(".night-list");
+    list.scrollTop = 120;
+    list.scrollLeft = 40;
+    const nights = [...document.querySelectorAll("[data-act='night']")];
+    const target = nights[nights.length - 1]?.getAttribute("data-id");
+    if (!target) throw new Error("the waves page has no nights");
+
+    q(`[data-act='night'][data-id="${target}"]`).click();
+
+    expect(q("[data-act='night'].on").getAttribute("data-id")).toBe(target);
+    // Picking a night rebuilds the page; the selector must not jump to the top.
+    expect(q(".night-list").scrollTop).toBe(120);
+    expect(q(".night-list").scrollLeft).toBe(40);
   });
 });
 

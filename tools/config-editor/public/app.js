@@ -454,8 +454,33 @@
     $("#rowStatus").textContent = `${p.count} entries`;
   }
 
+  /**
+   * A scroll offset lives on the node, so rebuilding the page drops it: picking
+   * a night near the bottom of the night selector threw the list back to the
+   * top. Elements marked `data-keep-scroll` keep the offset they had.
+   */
+  function pageScroll() {
+    return [...$("#page").querySelectorAll("[data-keep-scroll]")].map((el) => ({
+      key: el.dataset.keepScroll,
+      top: el.scrollTop,
+      left: el.scrollLeft,
+    }));
+  }
+
+  function restorePageScroll(kept) {
+    for (const { key, top, left } of kept) {
+      const el = $("#page").querySelector(`[data-keep-scroll="${key}"]`);
+      if (!el) continue;
+      el.scrollTop = top;
+      el.scrollLeft = left;
+    }
+  }
+
   function rerender() {
-    $("#page").innerHTML = renderPage(pageOf(state.page));
+    const page = $("#page");
+    const kept = pageScroll();
+    page.innerHTML = renderPage(pageOf(state.page));
+    restorePageScroll(kept);
     paintSave();
     paintSchema();
     paintIssues();
@@ -793,7 +818,7 @@
       "A night is a set of timed spawn groups, so it is drawn on a timeline, not in a table.",
       `<button class="btn" data-act="page" data-page="enemy-ai">Enemy AI →</button><button class="btn" data-act="night-add">+ Night</button><button class="btn primary" data-act="add">+ Add group</button>`)
       + `<div class="waves-layout">
-        <div><div class="night-list">${nightList}</div><p class="note">Nights 1–${nights.length} of ${counts.waves} in the snapshot.</p></div>
+        <div><div class="night-list" data-keep-scroll="nights">${nightList}</div><p class="note">Nights 1–${nights.length} of ${counts.waves} in the snapshot.</p></div>
         <div class="stack">
           <section class="card">
             <header class="card-head">
@@ -1863,6 +1888,8 @@
     buildPages();
     structural(`night.add.${id}`);
     refresh();
+    // The list keeps its offset now, so bring the row just added into view.
+    $(".night-row.on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
     renderNav();
     updateCrumb(pageOf(state.page));
     toast(`Night ${id} added — set its reward and spawn groups`);
