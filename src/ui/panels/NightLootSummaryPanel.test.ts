@@ -225,6 +225,13 @@ describe("NightLootSummaryPanel report link", () => {
     // A second tap while the report is open is ignored.
     panel.openReport();
 
+    // e2e taps follow the open report; the card's link is not tappable under it.
+    const reportTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(reportTargets);
+    expect(panel.e2eReportBoard()).toBe("overview");
+    expect(reportTargets["defense-report-close"]).toBeDefined();
+    expect(reportTargets["defense-night-report-link"]).toBeUndefined();
+
     listeners.get("keydown")?.({
       key: "Escape",
       code: "Escape",
@@ -233,6 +240,10 @@ describe("NightLootSummaryPanel report link", () => {
     expect((panel.root as unknown as FakeGameObject).visible).toBe(true);
     const returnBtn = panel.returnBtn.container as unknown as FakeGameObject;
     expect(returnBtn.visible).toBe(true);
+    const cardTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(cardTargets);
+    expect(panel.e2eReportBoard()).toBeNull();
+    expect(cardTargets["defense-night-report-link"]).toBeDefined();
   });
 
   it("has no report link without run counters", () => {
@@ -270,13 +281,19 @@ describe("NightLootSummaryPanel report link", () => {
     expect(textsOf(scene)).toContain("DAMAGE");
     expect(textsOf(scene)).not.toContain("DAMAGE DEALT");
 
+    // The Damage layer's zones are created last; they are the ones on top.
     const tab = (id: string) =>
-      scene
-        .made("rectangle")
+      [...scene.made("rectangle")]
+        .reverse()
         .find(
           (z) => (z as FakeGameObject).last("setData")?.[1] === id,
         ) as unknown as { emit(e: string): void } | undefined;
     tab("defense-report-tab-damage")?.emit("pointerup");
+    expect(panel.e2eReportBoard()).toBe("damage");
+    const damageTargets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(damageTargets);
+    expect(damageTargets["defense-report-tab-overview"]).toBeDefined();
+    expect(damageTargets["defense-report-close"]).toBeDefined();
     const damage = textsOf(scene);
     expect(damage).toContain("DAMAGE DEALT");
     expect(damage).toContain("SPELL DAMAGE BY SCHOOL");
@@ -288,6 +305,7 @@ describe("NightLootSummaryPanel report link", () => {
     expect(damage).toContain("60%");
 
     tab("defense-report-tab-overview")?.emit("pointerup");
+    expect(panel.e2eReportBoard()).toBe("overview");
     expect(textsOf(scene)).toContain("ENEMIES SLAIN");
   });
 });

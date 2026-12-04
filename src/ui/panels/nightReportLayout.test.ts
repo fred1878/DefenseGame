@@ -148,10 +148,16 @@ describe("layoutNightReport", () => {
   });
 
   it("stacks the Damage board's panels inside its card", () => {
-    const L = layoutNightReportDamage(
-      buildNightReport(summary(), { ...counters, telemetry }),
-    );
+    const report = buildNightReport(summary(), { ...counters, telemetry });
+    const L = layoutNightReportDamage(report);
+    const overview = layoutNightReport(report);
     expect(L.tabs?.h).toBe(38);
+    // Switching tabs keeps the card, header and footer where they were.
+    expect(L.cardTop).toBe(overview.cardTop);
+    expect(L.cardH).toBe(overview.cardH);
+    expect(L.tabs?.y).toBe(overview.tabs?.y);
+    expect(L.button.y).toBe(overview.button.y);
+    expect(L.kills.y + L.kills.h).toBeLessThan(L.button.y);
     expect(L.dealt.y).toBeLessThan(L.spells.y);
     expect(L.spells.y).toBeLessThan(L.taken.y);
     expect(L.taken.y).toBeLessThan(L.kills.y);

@@ -60,6 +60,9 @@ export function defenseNightEndContext(
       }
       run.returnToTownBtn = btn;
     },
+    setNightSummaryPanel: (panel) => {
+      run.nightSummary = panel;
+    },
     onReturnToTown: h.onReturnToTown,
   };
 }

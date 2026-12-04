@@ -15,7 +15,13 @@ import {
   type TouchButtonHandle,
 } from "../touch/touchButton";
 import { frameTouchButton, hasUiPart } from "../layout/uiFrame";
-import { DgKit, fitText, setTextGlow, statLine } from "../gearPanel/dgPanelKit";
+import {
+  DgKit,
+  fitText,
+  setTextGlow,
+  statLine,
+  type Tap,
+} from "../gearPanel/dgPanelKit";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import {
   nightDropCompare,
@@ -34,6 +40,7 @@ import {
   type NightSummaryLayout,
 } from "./nightLootSummaryLayout";
 import { NightReportPanel } from "./NightReportPanel";
+import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import {
   VERDICT_COLOR,
   VERDICT_LINE,
@@ -89,6 +96,7 @@ export class NightLootSummaryPanel {
   private readonly summary: NightLootSummary;
   private readonly reportCounters: NightReportCounters | undefined;
   private reportPanel: NightReportPanel | null = null;
+  private reportTap: Tap | null = null;
   private tip: {
     layer: Phaser.GameObjects.Container;
     uid: number;
@@ -133,6 +141,23 @@ export class NightLootSummaryPanel {
   /** Open the compare tooltip for a kept drop (same as tapping its "i"). */
   openCompare(uid: number): void {
     this.showTip(uid, true);
+  }
+
+  /** e2e taps: the report link, or the open report's tabs and Back. */
+  e2eTapTargets(out: E2eTapTargets): void {
+    if (this.tornDown) return;
+    if (this.reportPanel) {
+      this.reportPanel.e2eTapTargets(out);
+      return;
+    }
+    addTapTarget(out, "defense-night-report-link", this.reportTap, {
+      requireVisible: true,
+    });
+  }
+
+  /** Which report board is showing, or null when the card is up. */
+  e2eReportBoard(): "overview" | "damage" | null {
+    return this.reportPanel?.board() ?? null;
   }
 
   private returnToTown(): void {
@@ -394,6 +419,7 @@ export class NightLootSummaryPanel {
     });
     const tap = kit.tap(L.innerL, y, L.innerW, h, () => this.openReport());
     tap.zone.setData("testid", "defense-night-report-link");
+    this.reportTap = tap;
   }
 
   /** Swap the card for the report screen; the report's Back returns here. */

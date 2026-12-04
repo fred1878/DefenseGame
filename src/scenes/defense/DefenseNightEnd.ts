@@ -85,6 +85,7 @@ type DefenseNightEndUi = {
   safe: SafeInsets;
   registerUiDraw: (go: Phaser.GameObjects.GameObject) => void;
   setReturnToTownBtn: (btn: TouchButtonHandle | null) => void;
+  setNightSummaryPanel: (panel: NightLootSummaryPanel | null) => void;
   onReturnToTown: () => void;
 };
 
@@ -295,6 +296,7 @@ export function runDefenseCampaignNightEnd(
       },
     },
   );
+  ctx.setNightSummaryPanel(panel);
   ctx.registerUiDraw(panel.root);
   ctx.registerUiDraw(panel.returnBtn.container);
   ctx.setReturnToTownBtn(panel.returnBtn);

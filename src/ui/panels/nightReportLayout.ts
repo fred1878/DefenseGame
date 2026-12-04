@@ -143,19 +143,26 @@ function headerFrame(report: NightReport): HeaderFrame {
 }
 
 /**
- * The framed card and footer under a board's body. The card grows from the
- * body, then centres on the canvas (never above 28 px).
+ * The framed card and footer under a board's body. A board-sized card centres
+ * on the canvas (never above 28 px); `frame` instead borrows another board's
+ * card so switching tabs does not move the header or the footer.
  */
 function cardLayout(
   f: HeaderFrame,
   bodyEndY: number,
   gapBeforeButton: number,
+  frame?: { cardTop: number; cardH: number },
 ): { header: NightReportHeaderLayout; off: (v: number) => number } {
-  const button = { y: bodyEndY + gapBeforeButton, w: f.innerW, h: 52 };
-  const hintY = button.y + button.h + 8;
-  const cardH = hintY + 24;
-  const cardTop = Math.max(28, Math.round((GAME.height - cardH) / 2));
+  const contentH = bodyEndY + gapBeforeButton + 52 + 8 + 24;
+  const cardH = Math.max(contentH, frame?.cardH ?? 0);
+  const cardTop = frame
+    ? Math.max(28, Math.min(frame.cardTop, GAME.height - 28 - cardH))
+    : Math.max(28, Math.round((GAME.height - cardH) / 2));
   const off = (v: number) => cardTop + v;
+  // A borrowed frame pins the footer to its bottom edge, so both boards share
+  // the same button and hint; a board-sized card keeps the button after its body.
+  const buttonRelY = frame ? cardH - 24 - 8 - 52 : bodyEndY + gapBeforeButton;
+  const hintRelY = buttonRelY + 52 + 8;
   return {
     off,
     header: {
@@ -176,8 +183,8 @@ function cardLayout(
         h: 38,
       },
       tabs: f.tabs ? { ...f.tabs, y: off(f.tabs.y) } : null,
-      button: { ...button, y: off(button.y) },
-      hintY: off(hintY),
+      button: { y: off(buttonRelY), w: f.innerW, h: 52 },
+      hintY: off(hintRelY),
     },
   };
 }
@@ -260,7 +267,13 @@ export function layoutNightReportDamage(
   y += taken.h + 10;
   const kills = sharePanel(y, Math.max(1, damage?.kills.rows.length ?? 0));
 
-  const { header, off } = cardLayout(f, kills.y + kills.h, 8);
+  // Share the Overview card's frame: the header, tabs and footer stay put when
+  // the player switches boards. Very tall boards grow past it and re-centre.
+  const overview = layoutNightReport(report);
+  const { header, off } = cardLayout(f, kills.y + kills.h, 8, {
+    cardTop: overview.cardTop,
+    cardH: overview.cardH,
+  });
   const place = (panel: NightReportSharePanelLayout) => ({
     ...panel,
     y: off(panel.y),

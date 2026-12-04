@@ -21,6 +21,7 @@ import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
 import { DgKit, fitText } from "../gearPanel/dgPanelKit";
 import { DG_THEME, hexToInt } from "../theme/dgTheme";
 import { drawMedallion } from "./nightLootSummaryDraw";
+import type { E2eTapTargets } from "./panelE2E";
 import {
   layoutNightReport,
   layoutNightReportDamage,
@@ -88,6 +89,7 @@ export class NightReportPanel {
   private readonly shutdownHandler: () => void;
   private overviewLayer: Phaser.GameObjects.Container | null = null;
   private damageLayer: Phaser.GameObjects.Container | null = null;
+  private activeTab: ReportTab = "overview";
 
   constructor(scene: Phaser.Scene, report: NightReport, onClose: () => void) {
     this.scene = scene;
@@ -97,6 +99,33 @@ export class NightReportPanel {
     this.unbindKeys = this.bindEscape();
     this.shutdownHandler = () => this.destroy();
     scene.events.once("shutdown", this.shutdownHandler);
+  }
+
+  /** Which board is showing (the e2e tap-target probe). */
+  board(): ReportTab {
+    return this.activeTab;
+  }
+
+  /** Screen centres for e2e taps: both board tabs and Back. */
+  e2eTapTargets(out: E2eTapTargets): void {
+    if (this.tornDown) return;
+    const L =
+      this.activeTab === "damage" && this.report.damage
+        ? layoutNightReportDamage(this.report)
+        : layoutNightReport(this.report);
+    const tabs = L.tabs;
+    if (tabs) {
+      REPORT_TABS.forEach(([tab], i) => {
+        out[`defense-report-tab-${tab}`] = {
+          x: L.innerL + i * (tabs.w + tabs.gap) + tabs.w / 2,
+          y: tabs.y + tabs.h / 2,
+        };
+      });
+    }
+    out["defense-report-close"] = {
+      x: L.centerX,
+      y: L.button.y + L.button.h / 2,
+    };
   }
 
   /** Close the screen (also tears down on scene shutdown). */
@@ -131,6 +160,7 @@ export class NightReportPanel {
   /** Switch boards; the Damage board is built the first time it is opened. */
   private showTab(tab: ReportTab): void {
     if (tab === "overview") {
+      this.activeTab = "overview";
       this.overviewLayer?.setVisible(true);
       this.damageLayer?.setVisible(false);
       return;
@@ -141,6 +171,7 @@ export class NightReportPanel {
       this.damageLayer = this.buildDamage(damage);
       this.root.add(this.damageLayer);
     }
+    this.activeTab = "damage";
     this.overviewLayer?.setVisible(false);
     this.damageLayer.setVisible(true);
   }

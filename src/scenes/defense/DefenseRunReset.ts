@@ -21,6 +21,7 @@ export function resetDefenseRun(
   run.nightEndHold.reset();
   run.spawnPlanComplete = false;
   run.returnToTownBtn = null;
+  run.nightSummary = null;
   run.enemies = [];
   run.structures = null;
   run.enemyTargetCache.length = 0;

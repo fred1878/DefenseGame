@@ -31,6 +31,7 @@ import type { SpellBar } from "../../ui/hud/SpellBar";
 import type { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
 import type { SafeInsets } from "../../ui/layout/screenLayout";
 import type { TouchButtonHandle } from "../../ui/touch/touchButton";
+import type { NightLootSummaryPanel } from "../../ui/panels/NightLootSummaryPanel";
 import type { DefenseTargeting } from "./DefenseTargeting";
 import { DefenseNightEndHold } from "./DefenseNightEndHold";
 import type { DefensePlayerCombatHost } from "./DefensePlayerCombat";
@@ -140,6 +141,8 @@ export class DefenseRunState
   wavePlannerMode = false;
   returnToTownBtn: TouchButtonHandle | null = null;
   leaveEndlessBtn: TouchButtonHandle | null = null;
+  /** The campaign night-end card, while it is on screen (e2e panel taps). */
+  nightSummary: NightLootSummaryPanel | null = null;
 
   // Spells.
   spellCaster = new SpellCastController();
