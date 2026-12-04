@@ -18,6 +18,7 @@ import {
   renderSpellPoolSchoolChips,
   type SpellPoolChipRow,
 } from "./SpellBarSortPanelBuild";
+import { spellCardModel } from "./SpellBarSortSpellCard";
 
 function row(overrides: Partial<SpellPoolChipRow> = {}): SpellPoolChipRow {
   return {
@@ -216,6 +217,27 @@ describe("pool pagination", () => {
     }
   });
 
+  it("anchors the chips and pool to the card band, not to the card drawn", () => {
+    const { ui } = build(getSpellCatalog());
+    const chip = ui.chipCenterY();
+    const pool = ui.poolTopY();
+    const spell = getSpellCatalog().find((s) => (s.baseDamage ?? 0) > 0)!;
+    ui.renderCard({
+      slotNumber: 1,
+      spell,
+      autoCast: false,
+      model: spellCardModel(spell, {
+        gear: { items: [], equipped: {}, nextUid: 1 },
+        talents: { ranks: {}, earned: 0 },
+      }),
+      onClear: () => undefined,
+    });
+    // The band is reserved in the layout, so the card's own height (its rows,
+    // its build box) cannot move what sits under it.
+    expect(ui.chipCenterY()).toBe(chip);
+    expect(ui.poolTopY()).toBe(pool);
+  });
+
   it("fits and shows the name tag, and hides it when the slot empties", () => {
     const { ui } = build(getSpellCatalog());
     const view = ui.slotViews[0]!;
@@ -295,7 +317,7 @@ describe("pool pagination", () => {
       ui.renderPool("all", 1);
       expect(ui.poolPage()).toBe(1);
 
-      // Past the last page (a taller card shrinks the page count): clamp.
+      // Past the last page (a filter or redraw can leave fewer pages): clamp.
       ui.renderPool("all", 99);
       expect(ui.poolPage()).toBe(1);
       expect(ui.poolChips().length).toBeGreaterThan(0);

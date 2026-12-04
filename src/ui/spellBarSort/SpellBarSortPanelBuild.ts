@@ -72,8 +72,8 @@ type SpellPoolGrid = {
 
 // Eight columns keep the pool three rows tall now the card sits above it.
 const POOL_COLUMNS = 8;
-/** Never give the pool more than four rows, however short the card is. */
-const POOL_MAX_ROWS = 4;
+/** Rows the pool is always laid out for; the card takes the height above them. */
+const POOL_ROWS = 3;
 const SLOT_NAME_FONT_PX = 10;
 /** Clear space between the slot name and the frame's bottom border. */
 const SLOT_NAME_BOTTOM_PAD_PX = 3;
@@ -82,6 +82,8 @@ const SLOT_NAME_STRIP_PAD_X_PX = 3;
 const SLOT_NAME_STRIP_PAD_Y_PX = 1;
 const POOL_NAME_FONT_PX = 7;
 const POOL_LABEL_BELOW_ICON_Y = 16;
+/** Clear space between the pool's last row and the footer buttons. */
+const POOL_TO_FOOTER_GAP_Y = 10;
 /**
  * Content margin, in 844-tall design units: wide enough to clear the sheet's
  * desk strip and torn edge (`PAGE_SHEET_MARGIN_PX + PAPER_SHEET_EDGE_PX`), so
@@ -123,13 +125,17 @@ export type SpellBarSortPanelUi = {
   doneBtn: ReturnType<typeof createTouchButton>;
   /** Rebuilds the chips, pool and count for `filter` (and `page`); returns them. */
   renderPool(filter: SpellPoolFilter, page?: number): PoolChip[];
-  /** Chips currently drawn: a card-height change can resize the pool page. */
+  /** Chips currently drawn. */
   poolChips(): PoolChip[];
+  /** Centre of the school chips, in panel space: fixed, the card cannot move it. */
+  chipCenterY(): number;
+  /** Top of the pool grid, in panel space: fixed, the card cannot move it. */
+  poolTopY(): number;
   /** Page of the pool the chips show (0-based). */
   poolPage(): number;
   /** Rebuilds the loadout tabs; returns the new tab views. */
   renderPageTabs(pages: readonly SpellBarPage[], active: number): PageTabView[];
-  /** Rebuilds the selected slot's card; may re-lay the pool under it. */
+  /** Rebuilds the selected slot's card inside its reserved band. */
   renderCard(card: SpellCardRender): void;
   /** Which slot the parchment frame marks as selected. */
   setSelectedSlot(slotIndex: number): void;
@@ -312,30 +318,11 @@ export function buildSpellBarSortPanelUi(
     root.add([icon, nameStrip, nameLabel, indexLabel, autoBorder]);
   }
 
-  // --- the selected slot's card, and everything that follows its height ----
+  // --- the selected slot's card, in the band the chips and pool hang from --
   const cardLayer = scene.add.container(0, 0);
   root.add(cardLayer);
   // Measured from the paper, so the roomier plate does not crowd the card.
   const cardTop = plateBottomY + scaleUiY(panelLayout.cardTopGapY);
-  let cardHeight = 0;
-
-  const chipLayer = scene.add.container(0, 0);
-  root.add(chipLayer);
-  const headerLayer = scene.add.container(0, 0);
-  root.add(headerLayer);
-  const poolLayer = scene.add.container(0, 0);
-  root.add(poolLayer);
-
-  const chipTopY = (): number =>
-    cardTop + cardHeight + scaleUiY(panelLayout.cardToChipsGapY);
-  /** Chips are centred on their layer row, hence the half height. */
-  const chipY = (): number => chipTopY() + scaleUiY(CHIP_HEIGHT_PX) / 2;
-  const headerY = (): number =>
-    chipTopY() +
-    scaleUiY(CHIP_HEIGHT_PX) +
-    scaleUiY(panelLayout.chipToPoolHeaderGapY);
-  const poolTopY = (): number =>
-    headerY() + scaleUiY(panelLayout.poolHeaderToGridGapY);
 
   const catalog = townSpellPoolCatalog();
   const poolGap = scaleUiX(4);
@@ -362,6 +349,47 @@ export function buildSpellBarSortPanelUi(
     GAME.height - scaleUiY(panelLayout.doneBelowPoolGapY) - footerBtnH / 2;
   const clearAllX = GAME.width / 2 - footerRowW / 2 + footerBtnW / 2;
   const doneX = GAME.width / 2 + footerRowW / 2 - footerBtnW / 2;
+  /** Lowest the pool may draw: the footer buttons, less a clear gap. */
+  const poolBottomLimit =
+    footerBtnY - footerBtnH / 2 - scaleUiY(POOL_TO_FOOTER_GAP_Y);
+
+  /** Card top to pool top: the chips row and the pool's header, all fixed. */
+  const cardTopToPoolTopY =
+    scaleUiY(panelLayout.cardToChipsGapY) +
+    scaleUiY(CHIP_HEIGHT_PX) +
+    scaleUiY(panelLayout.chipToPoolHeaderGapY) +
+    scaleUiY(panelLayout.poolHeaderToGridGapY);
+  /** The pool's rows plus the gaps between them, which is what it claims. */
+  const poolGridHeight = POOL_ROWS * poolGrid.rowStride - poolGap;
+  /**
+   * Room the card gets whatever it draws. The pool claims its rows first and
+   * the card takes what is left above them: a card that grows a stat row or a
+   * build box shrinks inside the band instead of pushing the chips and the pool
+   * down, and the band never has to be re-measured against the tallest card in
+   * the catalog. Past the band the card drops what does not fit.
+   */
+  const cardBand = Math.max(
+    scaleUiY(panelLayout.cardBandMinHeightPx),
+    poolBottomLimit - poolGridHeight - cardTop - cardTopToPoolTopY,
+  );
+
+  const chipLayer = scene.add.container(0, 0);
+  root.add(chipLayer);
+  const headerLayer = scene.add.container(0, 0);
+  root.add(headerLayer);
+  const poolLayer = scene.add.container(0, 0);
+  root.add(poolLayer);
+
+  const chipTopY = (): number =>
+    cardTop + cardBand + scaleUiY(panelLayout.cardToChipsGapY);
+  /** Chips are centred on their layer row, hence the half height. */
+  const chipY = (): number => chipTopY() + scaleUiY(CHIP_HEIGHT_PX) / 2;
+  const headerY = (): number =>
+    chipTopY() +
+    scaleUiY(CHIP_HEIGHT_PX) +
+    scaleUiY(panelLayout.chipToPoolHeaderGapY);
+  const poolTopY = (): number =>
+    headerY() + scaleUiY(panelLayout.poolHeaderToGridGapY);
 
   const clearAllBtn = parchmentButton(
     scene,
@@ -388,27 +416,29 @@ export function buildSpellBarSortPanelUi(
 
   // --- pool -----------------------------------------------------------------
   let drawnChips: PoolChip[] = [];
-  let currentFilter: SpellPoolFilter = "all";
   let currentPage = 0;
-  let currentCapacity = 0;
 
-  const poolBottomLimit = (): number =>
-    footerBtnY - footerBtnH / 2 - scaleUiY(10);
-
-  const rowsThatFit = (): number => {
-    const available = poolBottomLimit() - poolTopY();
-    const rows = Math.floor((available + poolGap) / poolGrid.rowStride);
-    return Math.max(1, Math.min(POOL_MAX_ROWS, rows));
-  };
+  /**
+   * Rows the pool can lay out. The band paid for `POOL_ROWS`; a panel too short
+   * for them fits fewer rather than running the pool into the footer.
+   */
+  const rowsThatFit = (): number =>
+    Math.max(
+      1,
+      Math.min(
+        POOL_ROWS,
+        Math.floor(
+          (poolBottomLimit - poolTopY() + poolGap) / poolGrid.rowStride,
+        ),
+      ),
+    );
 
   const renderPool = (filter: SpellPoolFilter, page = 0): PoolChip[] => {
-    currentFilter = filter;
     const spells = filterSpellsByPoolSchool(catalog, filter);
     const rows = rowsThatFit();
     const capacity = rows * POOL_COLUMNS;
     const pages = Math.max(1, Math.ceil(spells.length / capacity));
     currentPage = Math.min(Math.max(0, page), pages - 1);
-    currentCapacity = capacity;
 
     chipLayer.y = chipY();
     headerLayer.y = headerY();
@@ -437,16 +467,9 @@ export function buildSpellBarSortPanelUi(
   };
 
   const renderCard = (card: SpellCardRender): void => {
-    cardHeight = renderSpellCard(scene, cardLayer, cardTop, card);
-    const fits = rowsThatFit() * POOL_COLUMNS;
-    if (fits !== currentCapacity) {
-      // A taller card takes a pool row away: redraw the page it can hold.
-      renderPool(currentFilter, currentPage);
-    } else {
-      chipLayer.y = chipY();
-      headerLayer.y = headerY();
-      poolLayer.y = poolTopY();
-    }
+    // Clamped to the band: a taller card trims its own build box instead of
+    // moving the chips and the pool under it.
+    renderSpellCard(scene, cardLayer, cardTop, card, cardBand);
   };
 
   const setSelectedSlot = (slotIndex: number): void => {
@@ -475,6 +498,8 @@ export function buildSpellBarSortPanelUi(
     poolPage: () => currentPage,
     renderPageTabs,
     renderCard,
+    chipCenterY: chipY,
+    poolTopY,
     setSelectedSlot,
   };
 }

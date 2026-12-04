@@ -278,8 +278,8 @@ export class SpellBarSortPanel {
   }
 
   /**
-   * The pool is rebuilt from inside the card render too (a taller card holds
-   * fewer rows), so the chip list is always read back instead of cached.
+   * The pool owns the chip list and rebuilds it on every filter or page, so
+   * the panel always reads it back instead of caching it.
    */
   private syncPoolChips(): void {
     this.poolChips = this.poolChipsNow();
