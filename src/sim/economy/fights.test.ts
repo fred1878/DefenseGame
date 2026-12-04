@@ -8,6 +8,7 @@ import {
   fightSummaryMarkdown,
   type FitSample,
   fitPowerModel,
+  FIT_GRID,
   logLoss,
   logitCoefficients,
   modelLogLoss,
@@ -105,6 +106,10 @@ describe("fights", () => {
     expect(c.wallWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.wallWeight);
     // The fit can drop a ratio entirely (no 0.1 floor on the wall).
     expect(WEIGHT_GRID).toContain(0);
+    // The zero floors are explicit: both grids reach below 0, so a fit at 0 is
+    // an interior estimate rather than the edge of the search.
+    expect(Math.min(...WEIGHT_GRID)).toBeLessThan(0);
+    expect(Math.min(...(FIT_GRID.exposure ?? []))).toBeLessThan(0);
   });
 
   it("sweeps one knob with every other knob pinned", () => {

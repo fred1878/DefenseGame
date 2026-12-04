@@ -246,20 +246,28 @@ export type NumericKnob = Exclude<
 >;
 
 /**
- * Values tried per knob by `fitPowerModel` (weights are searched as a
- * simplex). `rangedThreat` is signed: the fit can decide that a night's
- * ranged share makes it harder (reach shoots over the wall) or easier
- * (ranged bodies are cheaper to answer than the line they replace).
+ * Values tried per knob by `fitPowerModel`. `rangedThreat` is signed: the fit
+ * can decide that a night's ranged share makes it harder (reach shoots over
+ * the wall) or easier (ranged bodies are cheaper to answer than the line they
+ * replace).
+ *
+ * The zero floors are explicit: `exposure` and the three `WEIGHT_GRID` ratios
+ * are searched through 0 into negative values, so a fit at 0 is an interior
+ * estimate ("this term adds nothing") instead of the edge of the search. The
+ * share caps stay physical and are not widened — see `meleeUptime` below.
  */
 export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   steepness: [1, 1.5, 2, 3, 4, 5, 6, 8],
   crowdAreaWu2: [5000, 10000, 20000, 40000, 80000, 160000, 320000, 640000],
   castStillShare: [0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   castMovingShare: [0.1, 0.25, 0.5, 0.75, 1],
+  // `meleeUptime`, `rangedUptime` and `lifestealUptime` are shares capped at
+  // 1, so their top edge is a physical cap: a fit at 1 means "always in
+  // contact", not "wants to go further". They are deliberately not widened.
   meleeUptime: [0.3, 0.5, 0.65, 0.8, 1],
   rangedUptime: [0.15, 0.3, 0.5, 0.75, 1],
   weaponCrowd: [0, 0.25, 0.5, 1],
-  exposure: [0, 0.5, 1, 1.5, 2],
+  exposure: [-0.5, -0.25, 0, 0.5, 1, 1.5, 2],
   threatScale: [0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   lifestealUptime: [0, 0.25, 0.5, 1],
   crowdControl: [0, 0.3, 0.6, 1],
@@ -273,11 +281,12 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
  * only thing the data can identify is the log-odds contribution of each
  * ratio: `ln odds = steepness × (o·ln O + d·ln D + w·ln W)`. A coefficient can
  * therefore legitimately fit to 0 — including the wall, which the previous
- * fit held at 0.1 by hand.
+ * fit held at 0.1 by hand — and past it: the grid reaches negative weights,
+ * so a fit at 0 says "adds nothing", not "could not go lower".
  */
 export const WEIGHT_GRID = [
-  0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5,
-  1.6,
+  -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9,
+  1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6,
 ];
 
 export const WEIGHT_KNOBS = [
@@ -332,7 +341,12 @@ function knobsAtBound(
     if (value === lo || value === hi) out.push(`${knob}=${value}`);
   }
   for (const knob of WEIGHT_KNOBS) {
-    if (model[knob] === 0 || model[knob] === Math.max(...WEIGHT_GRID)) {
+    // Both ends of the search, not the old 0 floor: the grid reaches below 0 so
+    // a ratio can fit negative (the ratio pushes the other way).
+    if (
+      model[knob] === Math.min(...WEIGHT_GRID) ||
+      model[knob] === Math.max(...WEIGHT_GRID)
+    ) {
       out.push(`${knob}=${model[knob]}`);
     }
   }
