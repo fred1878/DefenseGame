@@ -1,6 +1,5 @@
 import Phaser from "phaser";
 import {
-  hitFlashDurationMs,
   hitFlashDurationMsFor as hitFlashFamilyDurationMs,
   hitFlashFamilyEntry as hitFlashFamilyConfigEntry,
   hitFlashTintFor as hitFlashFamilyTint,
@@ -63,7 +62,7 @@ function applyTint(
     return;
   }
 
-  const entry = hitFlashFamilyEntry(damageType);
+  const entry = hitFlashFamilyEntry(presentationFamily(damageType));
 
   if (entry.alphaFade) {
     sprite.setAlpha(Math.max(entry.peakAlpha * strength, 0.001));
@@ -112,7 +111,7 @@ export function flashSpriteTint(
   const tween = scene.tweens.add({
     targets: counter,
     strength: 0,
-    duration: hitFlashFamilyConfigEntry(damageType).durationMs,
+    duration: hitFlashDurationMsFor(damageType),
     ease: "Linear",
     onUpdate: () => {
       sprite.setData(STRENGTH_KEY, counter.strength);
