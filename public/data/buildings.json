@@ -1,22 +1,46 @@
 {
   "wall": {
-    "maxLevel": 8,
-    "costByLevel": [50, 80, 120, 180, 250, 320, 400, 480],
+    "maxLevel": 10,
+    "costByLevel": [
+      50,
+      80,
+      120,
+      180,
+      250,
+      320,
+      400,
+      470,
+      540,
+      610
+    ],
     "effect": "wallHpMax"
   },
   "trader": {
-    "maxLevel": 3,
-    "costByLevel": [60, 120, 200],
+    "maxLevel": 4,
+    "costByLevel": [
+      60,
+      120,
+      180,
+      240
+    ],
     "effect": "shopLevel"
   },
   "blacksmith": {
     "maxLevel": 3,
-    "costByLevel": [80, 140, 220],
+    "costByLevel": [
+      80,
+      140,
+      220
+    ],
     "effect": "shopLevel"
   },
   "yard": {
     "maxLevel": 3,
-    "costByLevel": [15, 45, 90],
+    "costByLevel": [
+      15,
+      45,
+      90
+    ],
     "effect": "fortifyLevel"
   }
 }
