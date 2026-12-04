@@ -335,7 +335,8 @@ describe("SpellBarSortPanel pool paging", () => {
           .sort()
           .join(",");
       const firstPage = pageOf();
-      expect(firstPage.split(",")).toHaveLength(32);
+      // Three rows of eight fit under the card's reserved band.
+      expect(firstPage.split(",")).toHaveLength(24);
       const changePage = (delta: number) =>
         (
           panel as unknown as { changePoolPage(d: number): void }
@@ -344,7 +345,7 @@ describe("SpellBarSortPanel pool paging", () => {
       changePage(1);
       const secondPage = pageOf();
       expect(secondPage).not.toBe(firstPage);
-      expect(secondPage.split(",")).toHaveLength(8);
+      expect(secondPage.split(",")).toHaveLength(16);
 
       // A page past the end clamps instead of emptying the pool.
       changePage(9);

@@ -30,6 +30,12 @@ pact's trees must all exist, and a shop's `levels` needs one row per `buildings.
 rung (a missing array counts as zero rows). Anything invalid outlines the field (or the table cell),
 blocks the commit and is counted in the header pill, so a stale reference cannot reach a PR.
 
+A hand-edited PR never goes through the editor, so CI runs the same file: `npm run check:data`
+(`scripts/check-config-data.mjs`) loads every `public/data/*.json` through `public/validate.js` and
+fails `verify` with the file, path and message the editor would have shown — an unparseable file
+included. Fixing the JSON, not the check, is what the gate asks for; running the command locally
+reproduces a red PR in a second.
+
 ## Adding, duplicating and deleting rows
 
 The add, duplicate and delete controls edit the live document, not a mockup:
