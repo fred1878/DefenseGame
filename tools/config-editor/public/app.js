@@ -204,16 +204,16 @@
   };
   const pathOf = (key, base = PATH) => [...base, ...String(key).split(".")].join(".");
 
-  function stepper(value, step, path) {
+  function stepper(value, step, path, create = false) {
     return `<div class="stepper">
       <button data-act="step" data-delta="-1" aria-label="Decrease">−</button>
-      <input type="number" value="${fmt(value)}" step="${step}" data-dirty-input data-path="${esc(path)}">
+      <input type="number" value="${fmt(value)}" step="${step}" data-dirty-input${create ? " data-create-path" : ""} data-path="${esc(path)}">
       <button data-act="step" data-delta="1" aria-label="Increase">+</button>
     </div>`;
   }
   const toggle = (on, path) => `<button class="toggle ${on ? "on" : ""}" data-act="toggle" role="switch" aria-checked="${on}" data-path="${esc(path)}"></button>`;
 
-  function field({ key, value, label, unit, type, step, options, note: hint, path }) {
+  function field({ key, value, label, unit, type, step, options, note: hint, path, create }) {
     const full = path || pathOf(key);
     let control;
     if (type === "bool") control = toggle(Boolean(value), full);
@@ -225,7 +225,7 @@
         <span>${esc(arraySlotLabel(key, i))}</span>
         <input type="number" value="${fmt(v)}" step="${Number.isInteger(v) ? 1 : 0.1}" data-dirty-input data-path="${esc(`${full}.${i}`)}">
       </label>`).join("")}</div>`;
-    else control = stepper(value, step ?? (Number.isInteger(value) ? 1 : 0.1), full);
+    else control = stepper(value, step ?? (Number.isInteger(value) ? 1 : 0.1), full, create);
     const u = unit ?? unitFor(key);
     return `<div class="field${type === "chips" || type === "numbers" ? " wide" : ""}">
       <div class="field-label"><span class="name">${esc(label ?? human(key))}</span>${u ? `<span class="unit">${esc(u)}</span>` : ""}</div>
@@ -1390,7 +1390,7 @@
             <span class="chip tiny ${f.colorFade ? "violet" : ""}">colour</span>
             <span class="chip tiny">${f.peakAlpha}</span>
           </div>
-          ${field({ key: `families.${k}.durationMs`, value: f.durationMs ?? hf.durationMs, label: "Flash", unit: "ms" })}
+          ${field({ key: `families.${k}.durationMs`, value: f.durationMs ?? hf.durationMs, label: "Flash", unit: "ms", create: true })}
         </div>
       </div>`).join("")}</div>
       ${card("Behaviour", `${note(`A tint is multiplied or filled over the body for that family's <b>Flash</b> duration — the <b>Default duration</b> when a family has none. <b>mode</b> picks fill vs multiply; <b>colorFade</b> eases the tint back, <b>alphaFade</b> fades the overlay out.`)}
@@ -2878,6 +2878,13 @@
     if (el.matches("input, select") && el.dataset.path) {
       if (el.type === "number" && (el.value.trim() === "" || !Number.isFinite(Number(el.value)))) {
         return markFieldInvalid(el, "must be a number");
+      }
+      // Opt-in fields (a per-family value the loader may not ship yet) write their
+      // key along with the value instead of silently doing nothing.
+      if (el.hasAttribute("data-create-path") && valueAt(dataRoot(), el.dataset.path) === undefined) {
+        const raw = el.type === "number" ? Number(el.value) : el.value;
+        if (putPath(dataRoot(), el.dataset.path, raw)) markDirty(el);
+        return;
       }
       if (setPath(el.dataset.path, el.value)) markDirty(el);
       return;
