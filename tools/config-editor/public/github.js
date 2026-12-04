@@ -90,24 +90,37 @@ window.GH = (() => {
 
   async function request(path, { method = "GET", body, headers = {}, raw = false } = {}) {
     if (!isConnected()) throw new GitHubError("Not connected to GitHub", 0);
-    const res = await fetch(path.startsWith("http") ? path : API + path, {
-      method,
-      headers: {
-        Authorization: `Bearer ${conn.token}`,
-        Accept: CHECK_RUNS,
-        "X-GitHub-Api-Version": "2022-11-28",
-        ...(body ? { "Content-Type": "application/json" } : {}),
-        ...headers,
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
+    let res;
+    try {
+      res = await fetch(path.startsWith("http") ? path : API + path, {
+        method,
+        headers: {
+          Authorization: `Bearer ${conn.token}`,
+          Accept: CHECK_RUNS,
+          "X-GitHub-Api-Version": "2022-11-28",
+          ...(body ? { "Content-Type": "application/json" } : {}),
+          ...headers,
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      // A dead connection must read as unreachable, not as a rejected token.
+      throw new GitHubError("Could not reach api.github.com — check the connection", 0);
+    }
     if (raw) return res;
     const text = await res.text();
-    const data = text ? JSON.parse(text) : null;
+    let data = null;
+    try {
+      data = text ? JSON.parse(text) : null;
+    } catch {
+      data = null;
+    }
     if (!res.ok) {
-      const detail = data?.message || res.statusText;
-      const hint =
-        res.status === 401
+      const detail = data?.message || res.statusText || `HTTP ${res.status}`;
+      const limited = (res.status === 403 || res.status === 429) && /rate limit/i.test(detail);
+      const hint = limited
+        ? " — the GitHub API rate limit is exhausted; wait a minute and retry"
+        : res.status === 401
           ? " — the token was rejected; check it has not expired"
           : res.status === 403
             ? path.includes("/check-runs")
@@ -145,14 +158,22 @@ window.GH = (() => {
     remember(null);
   }
 
-  /** Load the named config files at the base branch: { [file]: { doc, sha } }. */
-  async function loadFiles(files) {
+  /**
+   * Load the named config files at the base branch: { [file]: { doc, sha } }.
+   * A handful at a time: twenty serial round trips make Connect feel broken on a phone.
+   */
+  async function loadFiles(files, limit = 6) {
     const out = {};
-    for (const file of files) {
-      const data = await request(repoPath(`/contents/${DATA_DIR}/${encodeURIComponent(file)}?ref=${encodeURIComponent(conn.base)}`));
-      if (Array.isArray(data) || data.type !== "file") throw new GitHubError(`${file} is not a file`, 0, data);
-      out[file] = { doc: JSON.parse(decode(data.content)), sha: data.sha };
-    }
+    let next = 0;
+    const loadOne = async () => {
+      while (next < files.length) {
+        const file = files[next++];
+        const data = await request(repoPath(`/contents/${DATA_DIR}/${encodeURIComponent(file)}?ref=${encodeURIComponent(conn.base)}`));
+        if (Array.isArray(data) || data.type !== "file") throw new GitHubError(`${file} is not a file`, 0, data);
+        out[file] = { doc: JSON.parse(decode(data.content)), sha: data.sha };
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, files.length) }, loadOne));
     return out;
   }
 
@@ -162,11 +183,8 @@ window.GH = (() => {
     return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
   };
 
-  /** Create a branch from the base head containing one commit with the given files. */
-  async function commitFiles(docs, message) {
-    const baseHead = await request(repoPath(`/git/ref/${branchRef(conn.base)}`));
-    const baseCommit = await request(repoPath(`/git/commits/${baseHead.object.sha}`));
-
+  /** One blob per document, ready for a tree. */
+  async function blobsFor(docs) {
     const blobs = [];
     for (const [file, doc] of Object.entries(docs)) {
       const blob = await request(repoPath("/git/blobs"), {
@@ -175,10 +193,20 @@ window.GH = (() => {
       });
       blobs.push({ path: `${DATA_DIR}/${file}`, mode: "100644", type: "blob", sha: blob.sha });
     }
+    return blobs;
+  }
 
+  const changedList = (docs) => Object.keys(docs).map((f) => `\`${DATA_DIR}/${f}\``).join(", ");
+  const pullBody = (docs, note) =>
+    `Edited with Config Studio.\n\nFiles: ${changedList(docs)}\n${note ? `\n${note}\n` : ""}\nOpened from the hosted editor; the repository's checks gate the merge.`;
+
+  /** Create a branch from the base head containing one commit with the given files. */
+  async function commitFiles(docs, message, note) {
+    const baseHead = await request(repoPath(`/git/ref/${branchRef(conn.base)}`));
+    const baseCommit = await request(repoPath(`/git/commits/${baseHead.object.sha}`));
     const tree = await request(repoPath("/git/trees"), {
       method: "POST",
-      body: { base_tree: baseCommit.tree.sha, tree: blobs },
+      body: { base_tree: baseCommit.tree.sha, tree: await blobsFor(docs) },
     });
     const commit = await request(repoPath("/git/commits"), {
       method: "POST",
@@ -191,13 +219,32 @@ window.GH = (() => {
       body: { ref: `refs/heads/${branch}`, sha: commit.sha },
     });
 
-    const changed = Object.keys(docs).map((f) => `\`${DATA_DIR}/${f}\``).join(", ");
-    const pull = await openPull({
-      branch,
-      title: message,
-      body: `Edited with Config Studio.\n\nFiles: ${changed}\n\nOpened from the hosted editor; the repository's checks gate the merge.`,
-    });
+    const pull = await openPull({ branch, title: message, body: pullBody(docs, note) });
     return { branch, commit: commit.sha, pull };
+  }
+
+  /**
+   * Add one commit to a branch this browser already opened a PR from, so a
+   * session's edits stay one PR (and one run of the repository's checks).
+   */
+  async function commitToBranch(branch, docs, message, note) {
+    const ref = await request(repoPath(`/git/ref/${branchRef(branch)}`));
+    const head = await request(repoPath(`/git/commits/${ref.object.sha}`));
+    const tree = await request(repoPath("/git/trees"), {
+      method: "POST",
+      body: { base_tree: head.tree.sha, tree: await blobsFor(docs) },
+    });
+    const commit = await request(repoPath("/git/commits"), {
+      method: "POST",
+      body: { message, tree: tree.sha, parents: [ref.object.sha] },
+    });
+    await request(repoPath(`/git/refs/${branchRef(branch)}`), {
+      method: "PATCH",
+      body: { sha: commit.sha, force: false },
+    });
+    const open = await request(repoPath(`/pulls?state=open&head=${encodeURIComponent(`${conn.owner}:${branch}`)}`));
+    const pull = open?.length ? open[0] : await openPull({ branch, title: message, body: pullBody(docs, note) });
+    return { branch, commit: commit.sha, pull, reused: Boolean(open?.length) };
   }
 
   async function openPull({ branch, title, body }) {
@@ -259,8 +306,25 @@ window.GH = (() => {
     return head.object.sha;
   }
 
+  /**
+   * Blob shas of every `public/data` file at the base branch's head, one tree
+   * request. Compared with the shas captured when the docs were loaded, this
+   * catches a file someone else changed since this tab read it.
+   */
+  async function dataShas() {
+    const head = await request(repoPath(`/git/ref/${branchRef(conn.base)}`));
+    const tree = await request(repoPath(`/git/trees/${head.object.sha}?recursive=1`));
+    const out = {};
+    for (const node of tree.tree || []) {
+      if (node.type === "blob" && node.path.startsWith(`${DATA_DIR}/`)) {
+        out[node.path.slice(DATA_DIR.length + 1)] = node.sha;
+      }
+    }
+    return out;
+  }
+
   return {
-    isConnected, current, connect, disconnect, loadFiles, commitFiles, pullStatus, mergePull, updateBranch, baseHeadSha,
-    rememberPull, savedPull, forgetPull, GitHubError,
+    isConnected, current, connect, disconnect, loadFiles, commitFiles, commitToBranch, pullStatus, mergePull, updateBranch,
+    baseHeadSha, dataShas, rememberPull, savedPull, forgetPull, GitHubError,
   };
 })();
