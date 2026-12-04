@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import { showChainLightningFx } from "./ChainLightningFx";
+import { useTuning } from "../../test/tuningFixture";
+
+// The fade duration below is hold - 80 ms for a 280 ms hold.
+useTuning("gameplay", { feel: { chainLightningHoldMs: 280 } });
 
 describe("showChainLightningFx", () => {
   it("draws nothing without hops", () => {

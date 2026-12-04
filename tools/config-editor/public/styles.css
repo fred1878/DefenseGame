@@ -249,6 +249,18 @@ body.device .app { width: 404px; height: 848px; max-width: 404px; min-height: 0;
 .pr-resume.bad .pr-resume-state { color: var(--red); }
 .pr-resume .pr-resume-open { color: var(--gold); white-space: nowrap; }
 
+/* Unsaved work from a tab the phone discarded. */
+.draft-bar {
+  flex: none; display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 7px 14px; border-bottom: 1px solid #5a4626; background: #241c11;
+  color: #e8c07a; font: 11px/1.3 var(--mono);
+}
+.draft-bar[hidden] { display: none; }
+.draft-bar .pr-resume-label { color: var(--gold-bright); font-weight: 650; white-space: nowrap; }
+.draft-bar .draft-copy { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draft-bar .btn { margin-left: 0; }
+.app.mobile .draft-bar { flex-wrap: wrap; }
+
 /* A refused token must not read as an ordinary read-only snapshot. */
 .auth-banner {
   flex: none; display: flex; align-items: center; gap: 10px; width: 100%;
@@ -608,11 +620,13 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 .ladder { display: grid; gap: 6px; }
 .ladder-row { display: grid; grid-template-columns: 34px repeat(4, minmax(0, 1fr)); gap: 6px; align-items: center; padding: 6px 7px; border-radius: 6px; background: #15110e; border: 1px solid #261f19; }
 .ladder-row .lv { font: 600 10px/1 var(--mono); color: var(--gold); }
+.ladder-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .ladder-cell .l { font: 8.5px/1 var(--mono); color: #776c5e; text-transform: uppercase; letter-spacing: .06em; }
 .ladder-cell .v { font: 500 11px/1.3 var(--mono); color: #ddd0bd; margin-top: 2px; }
+.ladder-input { width: 100%; max-width: 64px; height: 26px; }
 .build-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .build-effect { font: 9.5px/1 var(--mono); color: #8a7e6f; }
-.cost-bars { display: flex; align-items: flex-end; gap: 4px; height: 84px; margin-top: 4px; padding: 0 2px; overflow-x: auto; }
+.cost-bars { display: flex; align-items: flex-end; gap: 4px; height: 98px; margin-top: 4px; padding: 0 2px; overflow-x: auto; }
 .cost-bar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
 .cost-bar i { width: 100%; max-width: 38px; background: linear-gradient(180deg, #d4a64a, #8a6425); border-radius: 2px 2px 0 0; min-height: 3px; }
 .cost-bar span { font: 8.5px/1 var(--mono); color: #857a6c; }
@@ -621,6 +635,10 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 .total-row b { color: var(--gold); font-weight: 500; }
 
 /* ---------------------------------------------------------------- spells / consumables */
+.spell-card { cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+.spell-card:hover { border-color: #4a3a22; }
+.spell-card.on { border-color: #7b5c2b; box-shadow: inset 0 0 0 1px #7b5c2b55; }
+.spell-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .spell-card .name { font-size: 13.5px; font-weight: 600; }
 .spell-damage { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .spell-card .dmg { font: 500 16px/1 var(--mono); color: var(--gold-bright); }
@@ -740,6 +758,26 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 .app.mobile .map-cell { width: 15px; height: 15px; }
 .app.mobile .legend-hint { margin-left: 0; }
 
+/* Touch targets: phone taps need roughly 36px, not the desktop 22–26px controls. */
+.app.mobile .mini-btn { width: 36px; height: 36px; font-size: 14px; }
+.app.mobile .btn { height: 36px; padding: 0 12px; font-size: 12px; }
+.app.mobile .btn.small { height: 32px; padding: 0 10px; font-size: 11px; }
+.app.mobile .cell-input { width: 64px; height: 34px; font-size: 12.5px; }
+.app.mobile .ladder-input { max-width: 76px; height: 32px; }
+.app.mobile .cost-bar .cost-input { height: 30px; max-width: 56px; font-size: 11px; }
+.app.mobile .cost-bars { height: 116px; }
+.app.mobile .stepper { height: 36px; }
+.app.mobile .stepper button { width: 32px; font-size: 16px; }
+.app.mobile .toggle { width: 46px; height: 24px; }
+.app.mobile .toggle::after { top: 3px; left: 3px; width: 16px; height: 16px; }
+.app.mobile .toggle.on::after { transform: translateX(22px); }
+.app.mobile .text-input, .app.mobile .select-input, .app.mobile .num-cell input { height: 34px; }
+.app.mobile .tab { padding: 11px 12px; }
+.app.mobile button.chip { min-height: 34px; padding: 0 10px; }
+.app.mobile .item-preview { position: static; }
+.app.mobile .back-bar button { padding: 9px 0; }
+.app.mobile .build-max .cell-input { width: 56px; }
+
 .mobile-only { display: none; }
 .mobile-only-inline { display: none; }
 .app.mobile .mobile-only { display: block; }
@@ -763,14 +801,36 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 .ladder-pair .cell-input { width: 52px; }
 .build-max { display: inline-flex; align-items: center; gap: 6px; font: 600 8.5px/1 var(--mono); letter-spacing: .07em; text-transform: uppercase; color: #8f8374; }
 .build-max .cell-input { width: 44px; text-align: center; border-color: #322a22; }
-.cost-bar .cost-input { width: 100%; min-width: 28px; max-width: 42px; height: 20px; padding: 0 3px; text-align: center; font-size: 10px; border-color: #2e2620; }
+.cost-bar .cost-input { width: 100%; min-width: 34px; max-width: 46px; height: 26px; padding: 0 3px; text-align: center; font-size: 11px; border-color: #2e2620; }
 .card-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .card-actions .k { margin-left: auto; }
 .num-array-foot { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .num-array-foot .k { margin-right: auto; font-size: 10px; }
-.btn.small { height: 24px; padding: 0 8px; font-size: 10.5px; }
+.btn.small { height: 26px; padding: 0 8px; font-size: 10.5px; }
 .pr-note { margin: 0; font-size: 11.5px; line-height: 1.5; color: #e8c07a; background: #241c11; border: 1px solid #5a4626; border-radius: 6px; padding: 7px 9px; }
 .sheet-foot .btn[hidden] { display: none; }
+
+/* ------------------------------------------------- pre-save review */
+.diff-body { display: grid; gap: 2px; max-height: 46vh; overflow: auto; border: 1px solid var(--line-soft); border-radius: 8px; padding: 8px 10px; }
+.diff-file { font: 600 10px/1.8 var(--mono); letter-spacing: .04em; color: var(--gold); margin-top: 7px; }
+.diff-file:first-child { margin-top: 0; }
+.diff-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 10px auto; gap: 6px; align-items: baseline; font: 10.5px/1.6 var(--mono); }
+.diff-path { color: #b9ab97; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.diff-before { color: #d09284; text-decoration: line-through; }
+.diff-after { color: #93cfae; }
+.diff-arrow { color: #6d6255; text-align: center; }
+.diff-row.removed .diff-after, .diff-row.added .diff-before { opacity: .35; }
+.diff-row.added .diff-path { color: var(--green); }
+.diff-row.removed .diff-path { color: var(--red); }
+
+/* A rejected value in a table cell has no .field wrapper to outline. */
+.invalid-input { border-color: #e5533d !important; box-shadow: 0 0 0 1px #e5533d66; }
+
+/* ------------------------------------------------- add a key on settings pages */
+.key-add { margin-top: 9px; }
+.key-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 7px; padding-top: 9px; border-top: 1px dashed #332a22; }
+.key-form .text-input, .key-form .select-input { flex: 1 1 100px; min-width: 90px; }
+.key-form .btn { margin-left: 0; }
 
 @media (max-width: 1180px) {
   .app { grid-template-columns: 236px minmax(0, 1fr); }

@@ -4,6 +4,7 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { createLayout } from "../../structures/layouts";
 import { getStructuresConfig } from "../../structures/structuresConfig";
 import { placedStructuresForRun, structuresPersist } from "./DefenseStructures";
+import { useDefenseMap } from "../../test/defenseMapFixture";
 
 function save(): SaveGame {
   const s = createNewSave();
@@ -19,6 +20,8 @@ function save(): SaveGame {
 }
 
 const night = { endless: false, wavePlanner: false } as const;
+
+useDefenseMap();
 
 describe("structuresPersist", () => {
   it("only a campaign night writes structure wear back; debug modes never do", () => {

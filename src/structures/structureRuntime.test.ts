@@ -8,6 +8,7 @@ import {
   structureWorldRect,
 } from "./structureRuntime";
 import { getStructuresConfig } from "./structuresConfig";
+import { useStructuresFixture } from "../test/structuresFixture";
 import type { PlacedStructure } from "./structureTypes";
 
 const placed = (over: Partial<PlacedStructure> = {}): PlacedStructure => ({
@@ -19,6 +20,8 @@ const placed = (over: Partial<PlacedStructure> = {}): PlacedStructure => ({
   hp: 120,
   ...over,
 });
+
+useStructuresFixture();
 
 describe("structure runtime", () => {
   it("centres a 1x1 footprint on its tile and a 2x2 on the tile corner", () => {
