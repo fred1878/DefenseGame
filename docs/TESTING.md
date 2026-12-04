@@ -158,6 +158,7 @@ Locally mirror CI: `npm run test:e2e:ci` (Chromium only, same filter as Actions)
 | `gear.spec.ts` | Inventory screen (town Gear): equip, sell, consumables tab; loot drops |
 | `shops.spec.ts` | Trader and blacksmith shop panels: buy, Buy & Equip, sell tab, upgrade + reroll |
 | `town-spell-panel-tap-toggle.spec.ts` | Town spell pool tap add/remove |
+| `town-spell-panel-load-time.spec.ts` | Daylit Beacon opens the spell sheet from a building tap; tap→sheet-up is timed cold and warm and must stay under 6 s |
 | `defense-hud-layout.spec.ts` | Core HUD chrome + combat anchor layout (minimap / play-band projection probes are `@manual`) |
 | `defense-camera-scroll.spec.ts` | Camera follows player on tall map |
 | `defense-hud-reentry.spec.ts` | HUD bands still drawn after a Defense → Town → Defense round-trip (compares the second entry with the first and checks each band has HUD content, so it does not depend on HUD colours) |
