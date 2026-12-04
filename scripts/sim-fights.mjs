@@ -1,7 +1,7 @@
 // Real-fight harness for the economy sim's win model (docs/ECONOMY_SIM.md,
 // "Checking the model against real fights").
 //
-//   npm run sim:fights -- [run] [--nights 3,5,10] [--strategies balanced,no-spend]
+//   npm run sim:fights -- [run] [--nights 3,5,10] [--strategies all|diverse|balanced,no-spend]
 //       [--tiers p10,p50,p90] [--behind] [--repeats 1] [--runs 150]
 //       [--overrides candidate.json] [--out sim-output/fights/NAME]
 //       [--workers 8] [--build] [--full-cast] [--bars cooldown,frost,lightning]
@@ -339,13 +339,39 @@ function outcomes(dirs, model) {
   return rows;
 }
 
-/** `--strategies all` is the 27-strategy roster the fit used, not the sweeps. */
+/**
+ * Strategies the `diverse` sample replays. The 30-strategy roster repeats
+ * itself: blade / melee-dps / balanced / lookahead and the four caster bars
+ * hold nearly the same covariates, so the sample pays for near neighbours
+ * instead of the ends of each axis. One build per archetype and spend plan
+ * covers the axes the fit has to separate — spend (none, gear, walls), gear
+ * focus (melee, ranged, spell, survivability), wall HP and control.
+ */
+const DIVERSE_STRATEGIES = [
+  "walls-first", // wall spend first, melee bar: the wall axis
+  "gear-first", // gear spend first, no wall: the other spend end
+  "no-spend", // drops only: the zero-spend floor
+  "balanced", // best upgrade per gold: the median policy
+  "destruction", // low gear, fastest clears: the cheap high-damage build
+  "ranged", // ranged DPS gear: kiting
+  "frost-caster", // element bar, spell gear: the spell axis
+  "tank", // wall HP and survivability
+  "survivor", // survivor gear profile (the other survivability build)
+  "kairos", // control build, longest campaigns
+];
+
+/**
+ * `--strategies all` is the 30-strategy roster, not the sweeps;
+ * `--strategies diverse` is the ten varied builds above.
+ */
 function requestedStrategies() {
   const requested = list(
     "--strategies",
     "balanced,spell-caster,ranged,no-spend",
   );
-  return requested.includes("all") ? [...sim.STRATEGY_IDS] : requested;
+  if (requested.includes("all")) return [...sim.STRATEGY_IDS];
+  if (requested.includes("diverse")) return [...DIVERSE_STRATEGIES];
+  return requested;
 }
 
 function runFights() {

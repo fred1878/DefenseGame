@@ -54,6 +54,15 @@ on:
       nights:
         description: Fight mode - comma-separated nights to replay
         default: "7,8,9,10,11,12,13,14,15,16,17,18,19,20"
+      fight_strategies:
+        description: Fight mode - all, diverse (ten varied builds) or comma-separated ids
+        default: "diverse"
+      fight_runs:
+        description: Fight mode - campaigns per strategy the night saves are sampled from
+        default: "600"
+      fight_tiers:
+        description: Fight mode - power quantiles replayed per night (each one is a fight)
+        default: "p05,p20,p35,p50,p65,p80,p95"
       commit_results_to:
         description: Repo path for the headline numbers / sweep JSON (blank uses the default path)
         default: ""
@@ -264,18 +273,26 @@ jobs:
         run: npm run build:e2e
 
       - name: Play the real fights
-        # The refit's sample: all 30 strategies, p10/p50/p90 starting saves,
-        # 150 campaigns per strategy, fixed-step fights. `nights` defaults to
-        # the whole campaign span the refit scores on.
+        # The refit's sample: ten varied builds instead of the 30-strategy
+        # roster (whose near neighbours restate each other), 600 campaigns per
+        # strategy and seven power quantiles a night. That is the same runner
+        # budget as 30 strategies at p10/p50/p90, but 98 fights per strategy
+        # instead of 42, seven points on each night's power spread instead of
+        # three, and saves sampled from four times as many campaigns. `nights`
+        # defaults to the whole campaign span the refit scores on.
         env:
           NIGHTS: ${{ inputs.nights }}
+          STRATEGIES: ${{ inputs.fight_strategies }}
+          CAMPAIGNS: ${{ inputs.fight_runs }}
+          TIERS: ${{ inputs.fight_tiers }}
         run: |
           set -euo pipefail
           mkdir -p sim-output/fights
           npm run sim:fights -- run \
             --nights "${NIGHTS}" \
-            --strategies all \
-            --runs 150 \
+            --strategies "${STRATEGIES}" \
+            --tiers "${TIERS}" \
+            --runs "${CAMPAIGNS}" \
             --workers 8 \
             --seed 1 \
             --out sim-output/fights/sweep | tee sim-output/fights/run.log
