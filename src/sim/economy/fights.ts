@@ -251,10 +251,12 @@ export type NumericKnob = Exclude<
  * the wall) or easier (ranged bodies are cheaper to answer than the line they
  * replace).
  *
- * The zero floors are explicit: `exposure` and the three `WEIGHT_GRID` ratios
- * are searched through 0 into negative values, so a fit at 0 is an interior
- * estimate ("this term adds nothing") instead of the edge of the search. The
- * share caps stay physical and are not widened — see `meleeUptime` below.
+ * The three `WEIGHT_GRID` ratios are searched through 0 into negative
+ * values, so a fit at 0 is an interior estimate ("this term adds nothing")
+ * instead of the edge of the search. `exposure` is an exponent that
+ * multiplies incoming damage, so it starts from a physical floor of 0 (a
+ * negative exponent would say fast kills take more damage) and `atBound`
+ * reporting `exposure=0` means the search stopped at that floor.
  */
 export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   steepness: [1, 1.5, 2, 3, 4, 5, 6, 8],
@@ -262,12 +264,14 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
   castStillShare: [0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   castMovingShare: [0.1, 0.25, 0.5, 0.75, 1],
   // `meleeUptime`, `rangedUptime` and `lifestealUptime` are shares capped at
-  // 1, so their top edge is a physical cap: a fit at 1 means "always in
-  // contact", not "wants to go further". They are deliberately not widened.
+  // 1, so both edges are physical: a fit at 1 means "always in contact", not
+  // "wants to go further". They are deliberately not widened.
   meleeUptime: [0.3, 0.5, 0.65, 0.8, 1],
   rangedUptime: [0.15, 0.3, 0.5, 0.75, 1],
   weaponCrowd: [0, 0.25, 0.5, 1],
-  exposure: [-0.5, -0.25, 0, 0.5, 1, 1.5, 2],
+  // Exponent on kill time ÷ fight time, multiplying damage taken: 0 (flat
+  // threat) is the physical floor, so a fit at 0 is reported by `atBound`.
+  exposure: [0, 0.5, 1, 1.5, 2],
   threatScale: [0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   lifestealUptime: [0, 0.25, 0.5, 1],
   crowdControl: [0, 0.3, 0.6, 1],
