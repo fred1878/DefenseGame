@@ -172,9 +172,7 @@ describe("buildNightReport damage", () => {
     expect(damage).toMatchObject({
       title: "Damage",
       sub: "Night 18 · 24,180 dealt · 1,340 taken",
-      empty: false,
     });
-    expect(damage?.dealt.total).toBe(24180);
     expect(damage?.dealt.text).toBe("24,180");
     expect(damage?.dealt.rows.map((r) => r.label)).toEqual([
       "Weapon",
@@ -194,7 +192,7 @@ describe("buildNightReport damage", () => {
       "21%",
       "7%",
     ]);
-    expect(damage?.taken.total).toBe(1340);
+    expect(damage?.taken.text).toBe("1,340");
     expect(damage?.taken.rows.map((r) => r.label)).toEqual([
       "Melee",
       "Ranged",
@@ -205,7 +203,6 @@ describe("buildNightReport damage", () => {
       "31%",
       "23%",
     ]);
-    expect(damage?.kills.total).toBe(68);
     expect(damage?.kills.text).toBe("68 slain");
     expect(damage?.kills.rows.map((r) => r.pctText)).toEqual([
       "47%",
@@ -225,7 +222,6 @@ describe("buildNightReport damage", () => {
       },
     });
     const damage = report.damage;
-    expect(damage?.empty).toBe(false);
     expect(damage?.dealt.rows.map((r) => r.label)).toEqual(["Spells", "Other"]);
     expect(damage?.dealt.rows.map((r) => r.pctText)).toEqual(["75%", "25%"]);
     expect(damage?.taken.rows.map((r) => r.label)).toEqual(["Ranged"]);
@@ -233,15 +229,12 @@ describe("buildNightReport damage", () => {
     expect(damage?.kills.text).toBe("1 slain");
   });
 
-  it("marks an all-zero tally as empty", () => {
+  it("keeps an all-zero tally readable", () => {
     const report = buildNightReport(summary(), {
       ...counters,
       telemetry: { dealt: {}, taken: {}, kills: {} },
     });
-    expect(report.damage).toMatchObject({
-      empty: true,
-      sub: "Night 18 · 0 dealt · 0 taken",
-    });
+    expect(report.damage?.sub).toBe("Night 18 · 0 dealt · 0 taken");
     expect(report.damage?.dealt.rows).toEqual([]);
     expect(report.damage?.kills.text).toBe("0 slain");
   });

@@ -30,7 +30,7 @@ export const REPORT_ROW_H = 24;
 /** Height of one spoil row. */
 export const REPORT_SPOIL_H = 42;
 /** Height of the Overview / Damage tab bar. */
-export const REPORT_TAB_H = 38;
+const REPORT_TAB_H = 38;
 const REPORT_TAB_GAP = 8;
 const KPI_H = 72;
 const KPI_GAP = 7;
@@ -38,7 +38,7 @@ const PANEL_PAD = 10;
 const PANEL_HEAD = 22;
 const WALL_BAR_H = 26;
 
-export type NightReportTabsLayout = {
+type NightReportTabsLayout = {
   y: number;
   h: number;
   gap: number;
@@ -92,7 +92,7 @@ function panelHeight(rows: number): number {
 }
 
 /** Header geometry above any board's body, in card-relative coordinates. */
-function headerFrame(report: NightReport): {
+type HeaderFrame = {
   cardX: number;
   cardW: number;
   innerL: number;
@@ -103,7 +103,9 @@ function headerFrame(report: NightReport): {
   subY: number;
   tabs: NightReportTabsLayout | null;
   contentY: number;
-} {
+};
+
+function headerFrame(report: NightReport): HeaderFrame {
   const cardX = 16;
   const cardW = GAME.width - cardX * 2;
   const innerL = cardX + 22;
@@ -139,35 +141,43 @@ function headerFrame(report: NightReport): {
   };
 }
 
-/** Offset every card-relative header value once the card's top is known. */
-function placeHeader(
-  f: ReturnType<typeof headerFrame>,
-  cardTop: number,
-  cardH: number,
-  button: { y: number; w: number; h: number },
-  hintY: number,
-): NightReportHeaderLayout {
+/**
+ * The framed card and footer under a board's body. The card grows from the
+ * body, then centres on the canvas (never above 28 px).
+ */
+function cardLayout(
+  f: HeaderFrame,
+  bodyEndY: number,
+  gapBeforeButton: number,
+): { header: NightReportHeaderLayout; off: (v: number) => number } {
+  const button = { y: bodyEndY + gapBeforeButton, w: f.innerW, h: 52 };
+  const hintY = button.y + button.h + 8;
+  const cardH = hintY + 24;
+  const cardTop = Math.max(28, Math.round((GAME.height - cardH) / 2));
   const off = (v: number) => cardTop + v;
   return {
-    cardX: f.cardX,
-    cardW: f.cardW,
-    cardTop,
-    cardH,
-    innerL: f.innerL,
-    innerW: f.innerW,
-    centerX: f.centerX,
-    kickerY: off(f.kickerY),
-    titleY: off(f.titleY),
-    subY: off(f.subY),
-    seal: {
-      x: f.cardX + f.cardW - 22 - 128,
-      y: off(f.kickerY) - 10,
-      w: 128,
-      h: 38,
+    off,
+    header: {
+      cardX: f.cardX,
+      cardW: f.cardW,
+      cardTop,
+      cardH,
+      innerL: f.innerL,
+      innerW: f.innerW,
+      centerX: f.centerX,
+      kickerY: off(f.kickerY),
+      titleY: off(f.titleY),
+      subY: off(f.subY),
+      seal: {
+        x: f.cardX + f.cardW - 22 - 128,
+        y: off(f.kickerY) - 10,
+        w: 128,
+        h: 38,
+      },
+      tabs: f.tabs ? { ...f.tabs, y: off(f.tabs.y) } : null,
+      button: { ...button, y: off(button.y) },
+      hintY: off(hintY),
     },
-    tabs: f.tabs ? { ...f.tabs, y: off(f.tabs.y) } : null,
-    button: { ...button, y: off(button.y) },
-    hintY: off(hintY),
   };
 }
 
@@ -213,13 +223,7 @@ export function layoutNightReport(report: NightReport): NightReportLayout {
   const noteY = report.progressNote ? y + 2 : null;
   if (noteY !== null) y = noteY + 48;
 
-  const button = { y: y + 10, w: f.innerW, h: 52 };
-  y = button.y + button.h + 8;
-  const hintY = y;
-  const cardH = hintY + 24;
-  const cardTop = Math.max(28, Math.round((GAME.height - cardH) / 2));
-  const off = (v: number) => cardTop + v;
-  const header = placeHeader(f, cardTop, cardH, button, hintY);
+  const { header, off } = cardLayout(f, y, 10);
 
   return {
     ...header,
@@ -236,12 +240,7 @@ export function layoutNightReport(report: NightReport): NightReportLayout {
 function sharePanel(y: number, rows: number): NightReportSharePanelLayout {
   const barY = y + PANEL_PAD + PANEL_HEAD + 2;
   const rowsY = barY + 10 + 8;
-  return {
-    y,
-    h: rowsY - y + Math.max(1, rows) * REPORT_ROW_H + PANEL_PAD,
-    barY,
-    rowsY,
-  };
+  return { y, barY, rowsY, h: rowsY - y + rows * REPORT_ROW_H + PANEL_PAD };
 }
 
 /** Pure layout of the Damage board (absolute canvas coordinates). */
@@ -250,43 +249,26 @@ export function layoutNightReportDamage(
 ): NightReportDamageLayout {
   const f = headerFrame(report);
   const damage = report.damage;
-  const rows = (n: number) => Math.max(1, n);
 
   let y = f.contentY + 2;
-  const dealt = sharePanel(y, rows(damage?.dealt.rows.length ?? 0));
+  const dealt = sharePanel(y, Math.max(1, damage?.dealt.rows.length ?? 0));
   y += dealt.h + 10;
-  const taken = sharePanel(y, rows(damage?.taken.rows.length ?? 0));
+  const taken = sharePanel(y, Math.max(1, damage?.taken.rows.length ?? 0));
   y += taken.h + 10;
-  const kills = sharePanel(y, rows(damage?.kills.rows.length ?? 0));
-  y += kills.h + 8;
+  const kills = sharePanel(y, Math.max(1, damage?.kills.rows.length ?? 0));
 
-  const button = { y, w: f.innerW, h: 52 };
-  y = button.y + button.h + 8;
-  const hintY = y;
-  const cardH = hintY + 24;
-  const cardTop = Math.max(28, Math.round((GAME.height - cardH) / 2));
-  const off = (v: number) => cardTop + v;
-  const header = placeHeader(f, cardTop, cardH, button, hintY);
+  const { header, off } = cardLayout(f, kills.y + kills.h, 8);
+  const place = (panel: NightReportSharePanelLayout) => ({
+    ...panel,
+    y: off(panel.y),
+    barY: off(panel.barY),
+    rowsY: off(panel.rowsY),
+  });
 
   return {
     ...header,
-    dealt: {
-      ...dealt,
-      y: off(dealt.y),
-      barY: off(dealt.barY),
-      rowsY: off(dealt.rowsY),
-    },
-    taken: {
-      ...taken,
-      y: off(taken.y),
-      barY: off(taken.barY),
-      rowsY: off(taken.rowsY),
-    },
-    kills: {
-      ...kills,
-      y: off(kills.y),
-      barY: off(kills.barY),
-      rowsY: off(kills.rowsY),
-    },
+    dealt: place(dealt),
+    taken: place(taken),
+    kills: place(kills),
   };
 }

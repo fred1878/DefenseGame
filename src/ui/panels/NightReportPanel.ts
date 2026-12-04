@@ -7,9 +7,13 @@
 import type Phaser from "phaser";
 import { GAME } from "../../config";
 import type {
+  NightDamageSource,
+  NightDamageTakenSource,
+} from "../../combat/nightTelemetry";
+import type {
   NightReport,
+  NightReportDamage,
   NightReportDamageRow,
-  NightReportShare,
   NightReportTone,
 } from "../../gear/nightReportView";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
@@ -41,20 +45,28 @@ const TONE_COLOR: Record<NightReportTone, string> = {
 };
 
 /** Damage-tab shares: one colour per source / delivery bucket. */
-const SHARE_COLOR: Record<string, string> = {
-  weapon: DG_THEME.accentGoldBright,
-  spells: "#A78BFA",
-  structures: "#93C5FD",
-  allies: "#86EFAC",
-  other: DG_THEME.textMuted,
-  melee: "#F87171",
-  ranged: "#FB923C",
-  lingering: "#C084FC",
-};
+const SHARE_COLOR: Record<NightDamageSource | NightDamageTakenSource, string> =
+  {
+    weapon: DG_THEME.accentGoldBright,
+    spells: "#A78BFA",
+    structures: "#93C5FD",
+    allies: "#86EFAC",
+    other: DG_THEME.textMuted,
+    melee: "#F87171",
+    ranged: "#FB923C",
+    lingering: "#C084FC",
+  };
 
 type ReportTab = "overview" | "damage";
 
-type ShareRows = NightReportShare<NightReportDamageRow & { source: string }>;
+const REPORT_TABS: ReadonlyArray<readonly [ReportTab, string]> = [
+  ["overview", "OVERVIEW"],
+  ["damage", "DAMAGE"],
+];
+
+type ShareRow = NightReportDamageRow & {
+  source: NightDamageSource | NightDamageTakenSource;
+};
 
 export class NightReportPanel {
   readonly root: Phaser.GameObjects.Container;
@@ -113,9 +125,10 @@ export class NightReportPanel {
       this.damageLayer?.setVisible(false);
       return;
     }
-    if (!this.report.damage) return;
+    const damage = this.report.damage;
+    if (!damage) return;
     if (!this.damageLayer) {
-      this.damageLayer = this.buildDamage();
+      this.damageLayer = this.buildDamage(damage);
       this.root.add(this.damageLayer);
     }
     this.overviewLayer?.setVisible(false);
@@ -221,14 +234,11 @@ export class NightReportPanel {
     return layer;
   }
 
-  private buildDamage(): Phaser.GameObjects.Container {
+  private buildDamage(damage: NightReportDamage): Phaser.GameObjects.Container {
     const scene = this.scene;
-    const report = this.report;
-    const damage = report.damage;
     const layer = scene.add.container(0, 0);
-    if (!damage) return layer;
     const kit = new DgKit(scene, layer);
-    const L = layoutNightReportDamage(report);
+    const L = layoutNightReportDamage(this.report);
 
     this.frame(kit, L);
     this.header(kit, L, damage.title, damage.sub);
@@ -239,16 +249,15 @@ export class NightReportPanel {
       L,
       L.dealt,
       "Damage dealt",
-      damage.dealt,
+      damage.dealt.rows,
       damage.dealt.text,
-      DG_THEME.accentGoldBright,
     );
     this.sharePanel(
       kit,
       L,
       L.taken,
       "Damage taken",
-      damage.taken,
+      damage.taken.rows,
       damage.taken.text,
       DG_THEME.stateNegative,
     );
@@ -257,9 +266,8 @@ export class NightReportPanel {
       L,
       L.kills,
       "Who got the kill",
-      damage.kills,
+      damage.kills.rows,
       damage.kills.text,
-      DG_THEME.accentGoldBright,
     );
 
     this.footer(kit, L);
@@ -316,11 +324,7 @@ export class NightReportPanel {
   ): void {
     const tabs = L.tabs;
     if (!tabs) return;
-    const defs: ReadonlyArray<readonly [ReportTab, string]> = [
-      ["overview", "OVERVIEW"],
-      ["damage", "DAMAGE"],
-    ];
-    defs.forEach(([tab, label], i) => {
+    REPORT_TABS.forEach(([tab, label], i) => {
       const x = L.innerL + i * (tabs.w + tabs.gap);
       const on = tab === active;
       kit.box(x, tabs.y, tabs.w, tabs.h, {
@@ -418,6 +422,7 @@ export class NightReportPanel {
     h: number,
     label: string,
     value?: string,
+    valueColor: string = DG_THEME.accentGoldBright,
   ): void {
     kit.box(L.innerL, y, L.innerW, h, {
       fill: DG_THEME.bgSlot,
@@ -438,7 +443,7 @@ export class NightReportPanel {
         .text(L.innerL + L.innerW - 12, y + 7, value, {
           size: T.panelValue,
           title: true,
-          color: DG_THEME.accentGoldBright,
+          color: valueColor,
           originX: 1,
         })
         .setStroke("#000000", 3);
@@ -566,54 +571,13 @@ export class NightReportPanel {
     L: NightReportDamageLayout,
     panel: NightReportSharePanelLayout,
     label: string,
-    share: ShareRows,
+    rows: readonly ShareRow[],
     value: string,
-    valueColor: string,
+    valueColor?: string,
   ): void {
-    kit.box(L.innerL, panel.y, L.innerW, panel.h, {
-      fill: DG_THEME.bgSlot,
-      stroke: DG_THEME.borderIron,
-      radius: 6,
-      frame: FRAME,
-    });
-    kit
-      .label(L.innerL + 12, panel.y + 12, label.toUpperCase(), {
-        size: T.panelLabel,
-        bold: true,
-        letterSpacing: 1.5,
-        color: DG_THEME.accentGold,
-      })
-      .fit(label.toUpperCase(), L.innerW - 160);
-    kit
-      .text(L.innerL + L.innerW - 12, panel.y + 7, value, {
-        size: T.panelValue,
-        title: true,
-        color: valueColor,
-        originX: 1,
-      })
-      .setStroke("#000000", 3);
-
-    const barX = L.innerL + 12;
-    const barW = L.innerW - 24;
-    const bars = this.scene.add.graphics();
-    bars.fillStyle(0x000000, 0.7).fillRect(barX, panel.barY, barW, 10);
-    let px = barX;
-    for (const row of share.rows) {
-      const segW = Math.min(Math.round(barW * row.pct), barX + barW - px);
-      if (segW <= 0) continue;
-      bars.fillStyle(
-        hexToInt(SHARE_COLOR[row.source] ?? DG_THEME.textMuted),
-        1,
-      );
-      bars.fillRect(px, panel.barY + 1, Math.max(1, segW - 1), 8);
-      px += segW;
-    }
-    bars
-      .lineStyle(1, hexToInt(DG_THEME.borderIron), 1)
-      .strokeRect(barX, panel.barY, barW, 10);
-    kit.root.add(bars);
-
-    if (share.rows.length === 0) {
+    this.panelHeader(kit, L, panel.y, panel.h, label, value, valueColor);
+    this.shareBar(kit, L, panel, rows);
+    if (rows.length === 0) {
       kit.label(L.innerL + 12, panel.rowsY + REPORT_ROW_H / 2, "None.", {
         size: T.row,
         color: DG_THEME.textMuted,
@@ -623,9 +587,9 @@ export class NightReportPanel {
     }
     const trackX = L.innerL + 142;
     const trackW = L.innerW - 142 - 96;
-    share.rows.forEach((row, i) => {
+    rows.forEach((row, i) => {
       const cy = panel.rowsY + i * REPORT_ROW_H + REPORT_ROW_H / 2;
-      const color = SHARE_COLOR[row.source] ?? DG_THEME.textMuted;
+      const color = SHARE_COLOR[row.source];
       const g = this.scene.add.graphics();
       g.fillStyle(hexToInt(color), 1);
       g.fillRect(L.innerL + 12, cy - 3, 6, 6);
@@ -656,6 +620,31 @@ export class NightReportPanel {
         originY: 0.5,
       });
     });
+  }
+
+  /** The stacked bar above a Damage panel's rows. */
+  private shareBar(
+    kit: DgKit,
+    L: NightReportDamageLayout,
+    panel: NightReportSharePanelLayout,
+    rows: readonly ShareRow[],
+  ): void {
+    const barX = L.innerL + 12;
+    const barW = L.innerW - 24;
+    const bars = this.scene.add.graphics();
+    bars.fillStyle(0x000000, 0.7).fillRect(barX, panel.barY, barW, 10);
+    let px = barX;
+    for (const row of rows) {
+      const segW = Math.min(Math.round(barW * row.pct), barX + barW - px);
+      if (segW <= 0) continue;
+      bars.fillStyle(hexToInt(SHARE_COLOR[row.source]), 1);
+      bars.fillRect(px, panel.barY + 1, Math.max(1, segW - 1), 8);
+      px += segW;
+    }
+    bars
+      .lineStyle(1, hexToInt(DG_THEME.borderIron), 1)
+      .strokeRect(barX, panel.barY, barW, 10);
+    kit.root.add(bars);
   }
 
   /** Back to the night-end card: the card's inset plate, not a second primary. */

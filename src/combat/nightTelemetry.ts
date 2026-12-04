@@ -42,29 +42,29 @@ export type NightTelemetrySnapshot = {
  */
 export function dealtSourceOf(hit: DamageHit): NightDamageSource {
   if (hit.origin === "ally") return "allies";
-  if (hit.origin === "structure" || hit.cause === "structure") {
-    return "structures";
-  }
+  if (hit.origin === "structure") return "structures";
+  // A world hazard is nobody's row but its own.
   if (hit.origin !== "player") return "other";
   if (hit.cause === "weapon") return "weapon";
   if (hit.cause === "spell" || hit.cause === "talent") return "spells";
+  // Gear procs, reflects and thorns are not spells.
   return "other";
 }
+
+/** Deliveries that tick over time rather than land as one hit. */
+const LINGERING_DELIVERIES = new Set<DamageDelivery>([
+  "dot",
+  "lingerTick",
+  "channelTick",
+  "channelAoeTick",
+]);
 
 /** Which report row a hit on the hero belongs to, read from its delivery. */
 export function takenSourceOf(
   delivery: DamageDelivery,
 ): NightDamageTakenSource {
   if (delivery === "melee") return "melee";
-  if (
-    delivery === "dot" ||
-    delivery === "lingerTick" ||
-    delivery === "channelTick" ||
-    delivery === "channelAoeTick"
-  ) {
-    return "lingering";
-  }
-  return "ranged";
+  return LINGERING_DELIVERIES.has(delivery) ? "lingering" : "ranged";
 }
 
 /** Mutable tally of one defense run; the scene resets it when a run starts. */

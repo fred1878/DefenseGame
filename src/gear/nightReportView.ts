@@ -2,10 +2,12 @@
  * What the night report screen shows, built from the night-end summary and the
  * run counters the scene already keeps. Pure: the panel only draws this.
  */
-import type {
-  NightDamageSource,
-  NightDamageTakenSource,
-  NightTelemetrySnapshot,
+import {
+  NIGHT_DAMAGE_SOURCES,
+  NIGHT_DAMAGE_TAKEN_SOURCES,
+  type NightDamageSource,
+  type NightDamageTakenSource,
+  type NightTelemetrySnapshot,
 } from "../combat/nightTelemetry";
 import type { NightLootSummary } from "./nightLootSummary";
 
@@ -62,9 +64,8 @@ export type NightReportTakenRow = NightReportDamageRow & {
   source: NightDamageTakenSource;
 };
 
-/** One bar's worth of rows plus its total. */
+/** One bar's worth of rows plus its formatted total. */
 export type NightReportShare<Row> = {
-  total: number;
   text: string;
   rows: readonly Row[];
 };
@@ -73,7 +74,6 @@ export type NightReportShare<Row> = {
 export type NightReportDamage = {
   title: string;
   sub: string;
-  empty: boolean;
   dealt: NightReportShare<NightReportDealtRow>;
   taken: NightReportShare<NightReportTakenRow>;
   kills: NightReportShare<NightReportDealtRow>;
@@ -114,18 +114,6 @@ function signed(n: number, sign: "+" | "−"): string {
   return n > 0 ? `${sign}${reportCount(n)}` : reportCount(n);
 }
 
-const DEALT_ORDER: readonly NightDamageSource[] = [
-  "weapon",
-  "spells",
-  "structures",
-  "allies",
-  "other",
-];
-const TAKEN_ORDER: readonly NightDamageTakenSource[] = [
-  "melee",
-  "ranged",
-  "lingering",
-];
 const DEALT_LABEL: Record<NightDamageSource, string> = {
   weapon: "Weapon",
   spells: "Spells",
@@ -145,7 +133,6 @@ function shareRows<S extends string>(
   labels: Record<S, string>,
   amounts: Partial<Record<S, number>>,
 ): {
-  total: number;
   text: string;
   rows: Array<NightReportDamageRow & { source: S }>;
 } {
@@ -167,7 +154,7 @@ function shareRows<S extends string>(
         pctText: `${Math.round(pct * 100)}%`,
       };
     });
-  return { total, text: reportCount(total), rows };
+  return { text: reportCount(total), rows };
 }
 
 /** The Damage tab for a night's telemetry. */
@@ -175,13 +162,16 @@ function buildNightDamage(
   night: number,
   telemetry: NightTelemetrySnapshot,
 ): NightReportDamage {
-  const dealt = shareRows(DEALT_ORDER, DEALT_LABEL, telemetry.dealt);
-  const taken = shareRows(TAKEN_ORDER, TAKEN_LABEL, telemetry.taken);
-  const kills = shareRows(DEALT_ORDER, DEALT_LABEL, telemetry.kills);
+  const dealt = shareRows(NIGHT_DAMAGE_SOURCES, DEALT_LABEL, telemetry.dealt);
+  const taken = shareRows(
+    NIGHT_DAMAGE_TAKEN_SOURCES,
+    TAKEN_LABEL,
+    telemetry.taken,
+  );
+  const kills = shareRows(NIGHT_DAMAGE_SOURCES, DEALT_LABEL, telemetry.kills);
   return {
     title: "Damage",
     sub: `Night ${night} · ${dealt.text} dealt · ${taken.text} taken`,
-    empty: dealt.total + taken.total + kills.total === 0,
     dealt,
     taken,
     kills: { ...kills, text: `${kills.text} slain` },
