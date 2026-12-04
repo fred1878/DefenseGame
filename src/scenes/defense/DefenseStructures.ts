@@ -100,6 +100,8 @@ export type DefenseStructuresInput = {
    * wear) is written back to the save. Debug-mode copies never persist.
    */
   persists: boolean;
+  /** HP a hit actually removed (night report telemetry). */
+  onDamaged?: (amount: number) => void;
 };
 
 /** Night-time structures: art, Arcade colliders, HP. Pure rules live in `src/structures/`. */
@@ -471,7 +473,9 @@ export class DefenseStructures {
     const entry = this.entries.get(uid);
     if (!entry) return false;
     const { runtime } = entry;
+    const hpBefore = runtime.hp;
     const destroyed = damageStructureRuntime(runtime, amount);
+    if (runtime.hp < hpBefore) this.input.onDamaged?.(hpBefore - runtime.hp);
     const solidIndex = this.solidIndex.get(runtime.uid);
     if (solidIndex !== undefined) {
       const bucket = hpBucket(runtime.hp, runtime.hpMax);

@@ -1,0 +1,206 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { NightLootSummary } from "../../gear/nightLootSummary";
+import { buildNightReport } from "../../gear/nightReportView";
+import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
+import { NightReportPanel } from "./NightReportPanel";
+
+function summary(patch: Partial<NightLootSummary> = {}): NightLootSummary {
+  return {
+    won: true,
+    night: 18,
+    headline: "Night 18 defended!",
+    flavor: "Dawn breaks over the settlement.",
+    progressNote: "Campaign advances — next defense is night 19.",
+    goldEarned: 180,
+    goldTotal: 1240,
+    goldEarnedText: "+180 gold",
+    goldTotalText: "1240 gold",
+    items: [
+      {
+        name: "Warden's Cinderblade",
+        rarityLabel: "Rare",
+        color: "#facc15",
+        sold: false,
+      },
+      { name: "Ash Ring", rarityLabel: "Magic", color: "#60a5fa", sold: true },
+    ],
+    emptyLootText: null,
+    soldCount: 1,
+    soldGold: 6,
+    soldNote: "1 item auto-sold because the bag was full (6 gold)",
+    wallHp: 74,
+    wallHpMax: 100,
+    wallDamage: 26,
+    wallText: "74 / 100 HP",
+    wallRatio: 0.74,
+    wallFill: 0x4ade80,
+    structureNote: "Lost 2 palisades · repair 38g",
+    vigilsEarned: 1,
+    ...patch,
+  };
+}
+
+const counters = {
+  slain: 68,
+  spawned: 68,
+  playerHp: 142,
+  playerHpMax: 220,
+};
+
+const telemetry = {
+  dealt: { weapon: 9840, spells: 7610, structures: 5120, allies: 1610 },
+  taken: { melee: 620, ranged: 410, lingering: 310 },
+  kills: { weapon: 32, spells: 21, structures: 12, allies: 3 },
+  spellSchools: { fire: 7000, lightning: 610 },
+  landed: { allies: 620, structures: 3980, wall: 26 },
+  mitigation: {
+    incoming: 2000,
+    landed: 1340,
+    dodged: 4,
+    healed: 340,
+    lifesteal: 186,
+  },
+};
+
+function richReport() {
+  return buildNightReport(summary(), { ...counters, telemetry });
+}
+
+function textsOf(scene: ReturnType<typeof fakeScene>): string[] {
+  const out: string[] = [];
+  for (const go of scene.made("text")) {
+    const initial = go.args[2];
+    if (typeof initial === "string" && initial) out.push(initial);
+    for (const call of go.callsTo("setText")) {
+      if (typeof call[0] === "string") out.push(call[0]);
+    }
+  }
+  return out;
+}
+
+/** The tap plate the kit made for a testid, fired like a real pointer-up. */
+function tap(scene: ReturnType<typeof fakeScene>, testid: string): void {
+  const zones = scene.made("rectangle") as FakeGameObject[];
+  const zone = zones
+    .filter((go) =>
+      go
+        .callsTo("setData")
+        .some((call) => call[0] === "testid" && call[1] === testid),
+    )
+    .at(-1);
+  if (!zone) throw new Error(`no tap zone for ${testid}`);
+  zone.emit("pointerup");
+}
+
+describe("NightReportPanel", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("renders the Overview board with both tab targets and Back", () => {
+    const scene = fakeScene();
+    const panel = new NightReportPanel(asScene(scene), richReport(), vi.fn());
+
+    expect(panel.board()).toBe("overview");
+    const labels = textsOf(scene);
+    expect(labels).toContain("Night 18");
+    expect(labels).toContain("OVERVIEW");
+    expect(labels).toContain("DAMAGE");
+    expect(labels).toContain("SPOILS OF THE NIGHT");
+    expect(labels).toContain("Warden's Cinderblade");
+    expect(labels).toContain("Back to summary");
+
+    const targets: Record<string, { x: number; y: number }> = {};
+    panel.e2eTapTargets(targets);
+    expect(Object.keys(targets).sort()).toEqual([
+      "defense-report-close",
+      "defense-report-tab-damage",
+      "defense-report-tab-overview",
+    ]);
+  });
+
+  it("draws where the damage landed and what the defences did", () => {
+    const scene = fakeScene();
+    const panel = new NightReportPanel(asScene(scene), richReport(), vi.fn());
+
+    tap(scene, "defense-report-tab-damage");
+    expect(panel.board()).toBe("damage");
+
+    const labels = textsOf(scene);
+    expect(labels).toContain("WHERE IT LANDED");
+    expect(labels).toContain("MITIGATION");
+    expect(labels).toContain("Hero");
+    expect(labels).toContain("Structures");
+    expect(labels).toContain("26 HP");
+    expect(labels).toContain("ARMOUR");
+    expect(labels).toContain("33%");
+    expect(labels).toContain("LIFESTEAL");
+    expect(labels).toContain("186");
+
+    // Back to the Overview keeps the same card on screen.
+    tap(scene, "defense-report-tab-overview");
+    expect(panel.board()).toBe("overview");
+  });
+
+  it("draws an empty spoils plate and the None row of a quiet board", () => {
+    const scene = fakeScene();
+    const report = buildNightReport(
+      summary({
+        items: [],
+        emptyLootText: "No loot this night.",
+        soldCount: 0,
+        soldGold: 0,
+        soldNote: null,
+      }),
+      {
+        ...counters,
+        slain: 1,
+        telemetry: {
+          ...telemetry,
+          kills: {},
+        },
+      },
+    );
+    const panel = new NightReportPanel(asScene(scene), report, vi.fn());
+
+    tap(scene, "defense-report-tab-damage");
+    expect(panel.board()).toBe("damage");
+    const labels = textsOf(scene);
+    expect(labels).toContain("No loot this night.");
+    expect(labels).toContain("None.");
+  });
+
+  it("closes on the Back plate and on Escape", () => {
+    const listeners = new Map<string, EventListener>();
+    vi.stubGlobal("window", {
+      addEventListener: (type: string, fn: EventListener) => {
+        listeners.set(type, fn);
+      },
+      removeEventListener: (type: string) => {
+        listeners.delete(type);
+      },
+      devicePixelRatio: 1,
+    });
+    const onClose = vi.fn();
+    const scene = fakeScene();
+    new NightReportPanel(asScene(scene), richReport(), onClose);
+    tap(scene, "defense-report-close");
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    const escapeScene = fakeScene();
+    new NightReportPanel(asScene(escapeScene), richReport(), onClose);
+    const keydown = listeners.get("keydown");
+    expect(keydown).toBeTypeOf("function");
+    const escapeKey = {
+      key: "Escape",
+      code: "Escape",
+      preventDefault: vi.fn(),
+    };
+    const other = { key: "s", code: "KeyS", preventDefault: vi.fn() };
+    keydown?.(other as unknown as Event);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    keydown?.(escapeKey as unknown as Event);
+    expect(escapeKey.preventDefault).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});

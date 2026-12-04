@@ -35,6 +35,8 @@ export type DefenseEnemySpawnerHost = {
     hit: DamageHit,
     crit?: boolean,
   ) => void;
+  /** A killing blow on an enemy; credited to what landed it. */
+  notifyKilled?: (hit: DamageHit) => void;
 };
 
 type SceneEnemyPool = {
@@ -175,6 +177,9 @@ export function spawnDefenseEnemyAt(
   enemy.damageable.onDamaged = (amount, hit, crit) => {
     flashSpriteTint(host.scene, enemy.sprite, hit.type);
     host.notifyDamaged?.(enemy, amount, hit, crit);
+    // `onDeath` carries no hit, so credit the killing blow here: the enemy's
+    // HP is already at zero and `alive` flips just after this hook.
+    if (enemy.damageable.hp <= 0) host.notifyKilled?.(hit);
   };
   // Elites read as elite before their nameplate is read: bigger + amber aura.
   syncEliteEnemyLook(
