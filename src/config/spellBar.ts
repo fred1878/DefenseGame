@@ -27,17 +27,19 @@ const TOWN_SORT_BAR_SCALE = HUD_SPELL_BAR_2X_SCALE;
  */
 export const TOWN_SPELL_SORT_PANEL = {
   titleY: 40,
-  /** Loadout page tabs between the title and the wrapped hint. */
+  /** Loadout page tabs under the title. */
   pageTabsY: 72,
   pageTabHeightPx: 32,
   pageTabSideMarginPx: 10,
   pageTabGapPx: 5,
-  hintY: 100,
   barGridTopY: 182,
-  /** Selected-slot card between the bar grid and the school chips. */
-  cardTopGapY: 18,
-  /** Card bottom to the school chips; the card height changes with the slot. */
-  cardToChipsGapY: 14,
+  /** Selected-slot card below the bar plate. */
+  cardTopGapY: 12,
+  /**
+   * Card bottom to the top edge of the school chips; the card height changes
+   * with the slot. Chips are drawn centred, so the panel adds half their height.
+   */
+  cardToChipsGapY: 16,
   poolHeaderToGridGapY: 14,
   doneBelowPoolGapY: 16,
   /** Side-by-side footer: Clear all + Done. */

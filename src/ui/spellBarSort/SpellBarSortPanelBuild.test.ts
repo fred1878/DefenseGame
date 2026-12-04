@@ -166,6 +166,14 @@ describe("pool pagination", () => {
     return { scene, root, ui, handlers };
   }
 
+  it("draws no tutorial line above the bar", () => {
+    const { scene } = build(getSpellCatalog());
+    const texts = scene.created
+      .filter((o) => o.kind === "text")
+      .map((o) => String(o.args[2]));
+    expect(texts.some((t) => t.startsWith("Tap a slot"))).toBe(false);
+  });
+
   it("splits a long pool into pages with arrows for the rest", () => {
     const catalog = longCatalog();
     const previous = getSpellCatalog();

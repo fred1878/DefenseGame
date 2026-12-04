@@ -73,8 +73,12 @@ const POOL_LABEL_BELOW_ICON_Y = 16;
 const CHIP_SIDE_MARGIN_PX = 10;
 const CHIP_HEIGHT_PX = 22;
 const CHIP_GAP_PX = 3;
-const CHIP_TO_POOL_HEADER_PX = 22;
+const CHIP_TO_POOL_HEADER_PX = 16;
 const CARD_SIDE_MARGIN_PX = 8;
+/** Paper around the bar grid: inner gap only, the slots do not move. */
+const BAR_PLATE_SIDE_PAD_PX = 22;
+const BAR_PLATE_TOP_PAD_PX = 30;
+const BAR_PLATE_BOTTOM_PAD_PX = 16;
 
 export type SpellBarSortPanelHandlers = {
   onSlotTap(slotIndex: number): void;
@@ -166,21 +170,6 @@ export function buildSpellBarSortPanelUi(
     });
   const pageTabs = renderPageTabs(bar.pages, bar.activePage);
 
-  const hint = scene.add
-    .text(
-      GAME.width / 2,
-      scaleUiY(panelLayout.hintY),
-      "Tap a slot to inspect it · drag a bright pool spell on the bar · long-press a filled slot for auto-cast",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(11)}px`,
-        color: PARCHMENT_CSS.ink3,
-        align: "center",
-        wordWrap: { width: GAME.width - scaleUiX(36) },
-      }),
-    )
-    .setOrigin(0.5, 0);
-  root.add(hint);
-
   // --- bar grid on its own parchment panel ---------------------------------
   const barGrid = TOWN_SPELL_SORT_BAR;
   const barCell = barGrid.slotSizePx;
@@ -198,12 +187,17 @@ export function buildSpellBarSortPanelUi(
   const barBottom =
     gridTop + (barRows - 1) * (barCell + barRowGap) + barCell / 2;
 
+  // The plate is padding around the untouched slot grid: widening it only
+  // grows the paper, never the icons.
+  const plateW = gridW + scaleUiX(BAR_PLATE_SIDE_PAD_PX * 2);
+  const plateTop = barTop - scaleUiY(BAR_PLATE_TOP_PAD_PX);
+  const plateBottomY = barBottom + scaleUiY(BAR_PLATE_BOTTOM_PAD_PX);
   for (const part of addPaperBox(
     scene,
-    GAME.width / 2 - (gridW + scaleUiX(14)) / 2,
-    barTop - scaleUiY(10),
-    gridW + scaleUiX(14),
-    barBottom - barTop + scaleUiY(20),
+    GAME.width / 2 - plateW / 2,
+    plateTop,
+    plateW,
+    plateBottomY - plateTop,
   )) {
     root.add(part);
   }
@@ -283,7 +277,8 @@ export function buildSpellBarSortPanelUi(
   // --- the selected slot's card, and everything that follows its height ----
   const cardLayer = scene.add.container(0, 0);
   root.add(cardLayer);
-  const cardTop = barBottom + scaleUiY(panelLayout.cardTopGapY);
+  // Measured from the paper, so the roomier plate does not crowd the card.
+  const cardTop = plateBottomY + scaleUiY(panelLayout.cardTopGapY);
   let cardHeight = 0;
 
   const chipLayer = scene.add.container(0, 0);
@@ -293,10 +288,12 @@ export function buildSpellBarSortPanelUi(
   const poolLayer = scene.add.container(0, 0);
   root.add(poolLayer);
 
-  const chipY = (): number =>
+  const chipTopY = (): number =>
     cardTop + cardHeight + scaleUiY(panelLayout.cardToChipsGapY);
+  /** Chips are centred on their layer row, hence the half height. */
+  const chipY = (): number => chipTopY() + scaleUiY(CHIP_HEIGHT_PX) / 2;
   const headerY = (): number =>
-    chipY() + scaleUiY(CHIP_HEIGHT_PX) + scaleUiY(CHIP_TO_POOL_HEADER_PX);
+    chipTopY() + scaleUiY(CHIP_HEIGHT_PX) + scaleUiY(CHIP_TO_POOL_HEADER_PX);
   const poolTopY = (): number =>
     headerY() + scaleUiY(panelLayout.poolHeaderToGridGapY);
 
