@@ -227,7 +227,7 @@
       </label>`).join("")}</div>`;
     else control = stepper(value, step ?? (Number.isInteger(value) ? 1 : 0.1), full, create);
     const u = unit ?? unitFor(key);
-    return `<div class="field${type === "chips" || type === "numbers" ? " wide" : ""}">
+    return `<div class="field${type === "chips" || type === "numbers" ? " wide" : ""}${isMarked(full) ? " changed" : ""}">
       <div class="field-label"><span class="name">${esc(label ?? human(key))}</span>${u ? `<span class="unit">${esc(u)}</span>` : ""}</div>
       ${control}
       <div class="field-key">${esc(key)}</div>
@@ -1498,6 +1498,17 @@
     renderNav();
     validateDocs();
     scheduleDraft();
+  }
+
+  /**
+   * Is this path among the recorded edits? Renders ask this, so a change made with a
+   * stepper button (which re-renders at once) keeps its marker like a typed one.
+   */
+  function isMarked(path) {
+    const key = `${state.page}:${path}`;
+    if (changedPaths.has(key)) return true;
+    for (const entry of changedPaths) if (entry.startsWith(`${key}.`)) return true;
+    return false;
   }
 
   /** One edit can span two documents (a shop level is also a building cost rung). */
