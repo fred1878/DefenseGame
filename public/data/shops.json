@@ -57,6 +57,20 @@
           "epic": 13,
           "legendary": 2
         }
+      },
+      {
+        "itemCount": 10,
+        "priceMulPct": 100,
+        "maxItemLevelOffset": 3,
+        "rerollCost": 12,
+        "requestCount": 4,
+        "rarityWeights": {
+          "common": 5,
+          "magic": 45,
+          "rare": 35,
+          "epic": 13,
+          "legendary": 3
+        }
       }
     ],
     "consumables": [

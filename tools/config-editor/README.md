@@ -24,8 +24,9 @@ damage above 0, challenge rating 0 or more, a known behaviour and damage type, a
 (three or more tiers per type, one Yard cap/tier row per level, whole-number costs and caps,
 `tierByYardLevel` inside the longest ladder, breach percentages in `(0, 1]` and
 `defaultDetourCells <= maxDetourCells`). It also checks references *between* files: a wave group's
-`enemyId`, a unique's `baseId`, a shop's consumables, a town slot's `buildingId`, the default map
-and a pact's trees must all exist. Anything invalid outlines the field (or the table cell), blocks
+`enemyId`, a unique's `baseId`, a shop's consumables, a town slot's `buildingId`, a town building's
+`opensShop` (a `shops.json` id) and `upgradeId` (a `buildings.json` id), the default map and a
+pact's trees must all exist. Anything invalid outlines the field (or the table cell), blocks
 the commit and is counted in the header pill, so a stale reference cannot reach a PR.
 
 ## Adding, duplicating and deleting rows
@@ -88,8 +89,10 @@ anything structural (an added row) is reported as skipped instead of silently ov
 change.
 
 Otherwise a review sheet lists every value that differs from the loaded file (`file · path · before →
-after`), grouped by file, and only **Commit N changes** writes them. The commit message names the
-files, and the PR body carries the first dozen value changes.
+after`), grouped by file, and only **Commit N changes** writes them. An added object is listed key
+by key rather than as `{…}`, so a new shop level's item count, price and rarity spread are readable
+before the commit. The commit message names the files, and the PR body carries the first dozen value
+changes.
 
 The first save of a session opens `config-studio/<stamp>` and its PR; later saves in the same session
 (or a restored tab with a remembered open PR) append a commit to that branch, so two edits cost one
