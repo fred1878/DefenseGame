@@ -1205,19 +1205,21 @@
           </div>
         </div>
       </section>`;
-    }).join("");
+    });
 
     const editor = chosen
-      ? `<div class="spaced">${at(["spells", index], () => card(`Edit ${chosen.name}`,
+      ? `<div class="spell-editor">${at(["spells", index], () => card(`Edit ${chosen.name}`,
         `${field({ key: "name", value: chosen.name, type: "text", label: "Name" })}
         ${rowsOf(chosen, ["id", "name", "onHit"])}
         ${chosen.onHit ? `<div class="subhead">On hit</div>${rowsOf(chosen.onHit, [], ["spells", index, "onHit"])}` : ""}`,
         chosen.id))}</div>`
       : "";
+    // The editor is a grid item straight after the card it edits, so it opens on
+    // the row under that spell instead of under the whole deck.
+    const cells = cards.flatMap((html, i) => (i === index ? [html, editor] : [html]));
 
-    return pageHead("Spells", spells.length, "One card per spell — tap a card to edit its numbers below.", `<button class="btn" data-act="add">+ Spell</button>`)
-      + `<div class="grid-3">${cards}</div>`
-      + editor;
+    return pageHead("Spells", spells.length, "One card per spell — tap a card to edit its numbers right under it.", `<button class="btn" data-act="add">+ Spell</button>`)
+      + `<div class="grid-3">${cells.join("")}</div>`;
   }
 
   /* ---------------------------------------------------------------- page: consumables */
