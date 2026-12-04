@@ -6,6 +6,7 @@ import { registerDefenseSceneE2eHostFactory } from "./defenseSceneE2eHook";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { peekSave } from "../../core/registryKeys";
 import { getStructuresConfig } from "../../structures/structuresConfig";
+import { palisadeMaxHp } from "../../test/structuresFixture";
 import {
   seedMathRandom,
   bootToTown,
@@ -26,7 +27,11 @@ function layoutSave(base: SaveGame): SaveGame {
   return {
     ...base,
     defense: {
-      structures: [mk("p0", 0, 120), mk("p1", 1, 120), mk("p2", 2, 0, true)],
+      structures: [
+        mk("p0", 0, palisadeMaxHp()),
+        mk("p1", 1, palisadeMaxHp()),
+        mk("p2", 2, 0, true),
+      ],
       layouts: [],
     },
   };
@@ -58,10 +63,15 @@ describe("campaign night end writes the base layout back (real Phaser)", () => {
     e2e.forceWinNight();
     boot.h.step(3);
     const saved = peekSave(defense.registry)!.defense.structures;
+    // Whatever the shipped wear is (0 switches it off): this checks the wiring
+    // from night end to the save; the wear arithmetic lives in structureNightEnd.test.ts.
+    const maxHp = palisadeMaxHp();
     const wear = Math.ceil(
-      (120 * getStructuresConfig().structureWinWearPct) / 100,
+      (maxHp * getStructuresConfig().structureWinWearPct) / 100,
     );
-    expect(saved.find((s) => s.uid === "p0")?.hp).toBe(120 - 30 - wear);
+    expect(saved.find((s) => s.uid === "p0")?.hp).toBe(
+      Math.max(1, maxHp - 30 - wear),
+    );
     expect(saved.find((s) => s.uid === "p1")).toMatchObject({
       ruined: true,
       hp: 0,

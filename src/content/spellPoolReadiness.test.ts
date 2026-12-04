@@ -1,26 +1,44 @@
 import { describe, expect, it } from "vitest";
 import {
-  poolSpellIconAlpha,
   isSpellPoolSelectable,
+  poolSpellIconAlpha,
+  SHIPPED_DEFENSE_SPELL_PHASE,
 } from "./spellPoolReadiness";
-import { spellById } from "./spells";
+import type { SpellDefinition } from "./spells";
+
+/**
+ * Inline spell rows: which spells ship in the pool is a design decision in
+ * `spells.json`, so these tests pin the rule (castable and phase <= shipped
+ * phase), not which shipped spells currently satisfy it.
+ */
+const spell = (castableInDefense: boolean, implementationPhase: number) =>
+  ({ castableInDefense, implementationPhase }) as SpellDefinition;
 
 describe("spellPoolReadiness", () => {
-  it("treats meteor as pool-ready (bright when off bar)", () => {
-    const meteor = spellById("meteor");
-    expect(meteor).toBeDefined();
-    expect(isSpellPoolSelectable(meteor!)).toBe(true);
+  it("is pool-ready when castable in defense and within the shipped phase", () => {
+    expect(isSpellPoolSelectable(spell(true, 1))).toBe(true);
+    expect(
+      isSpellPoolSelectable(spell(true, SHIPPED_DEFENSE_SPELL_PHASE)),
+    ).toBe(true);
+  });
+
+  it("is not pool-ready past the shipped phase or when not castable", () => {
+    expect(
+      isSpellPoolSelectable(spell(true, SHIPPED_DEFENSE_SPELL_PHASE + 1)),
+    ).toBe(false);
+    expect(isSpellPoolSelectable(spell(false, 1))).toBe(false);
+  });
+
+  it("shows a pool-ready spell bright when it is off the bar", () => {
     expect(poolSpellIconAlpha("meteor", ["fire_bolt", "heal"], true)).toBe(1);
+    expect(poolSpellIconAlpha("blink", [], true)).toBe(1);
   });
 
   it("dims pool icons that are already on the bar", () => {
     expect(poolSpellIconAlpha("meteor", ["meteor", ""], true)).toBe(0.5);
   });
 
-  it("treats blink as pool-ready", () => {
-    const blink = spellById("blink");
-    expect(blink).toBeDefined();
-    expect(isSpellPoolSelectable(blink!)).toBe(true);
-    expect(poolSpellIconAlpha("blink", [], true)).toBe(1);
+  it("dims spells that are not pool-ready yet", () => {
+    expect(poolSpellIconAlpha("meteor", [], false)).toBe(0.48);
   });
 });

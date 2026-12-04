@@ -104,9 +104,9 @@ export type StructuresConfig = {
   structureWinWearPct: number;
   /** Night the Yard becomes buildable. */
   yardUnlockNight: number;
-  /** Structure cap by Yard level 1..3. */
+  /** Structure cap, one entry per Yard level (at least 3). */
   maxStructuresByYardLevel: number[];
-  /** Highest tier unlocked by Yard level 1..3. */
+  /** Highest tier each Yard level unlocks; one entry per cap entry. */
   tierByYardLevel: number[];
   maxSavedLayouts: number;
   layoutNameMaxLen: number;
@@ -124,7 +124,7 @@ export type PlacedStructure = {
   /** Top-left tile of the footprint. */
   tileX: number;
   tileY: number;
-  /** 1..3 */
+  /** 1..the type's level count */
   level: number;
   hp: number;
   /** Trap/keg uses left; undefined for structures without charges. */
@@ -153,7 +153,7 @@ export type SaveDefense = {
 
 /**
  * Stats row for a level, clamped to 1..levels.length (config validation
- * guarantees exactly three rows). The one level lookup every caller uses.
+ * guarantees at least three rows). The one level lookup every caller uses.
  */
 export function levelStats(
   def: Pick<StructureDef, "levels">,

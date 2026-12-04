@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AFFIX_ROLL_COLORS } from "../../gear/affixQuality";
 import type { ConsumableDef } from "../../gear/consumableTypes";
 import type { AffixDef, GearCatalog, SetBonus } from "../../gear/gearTypes";
+import { itemInfoView } from "../../gear/itemInfo";
 import { resolveItem } from "../../gear/itemStats";
 import { equipDiff } from "../../gear/gearText";
 import { gearFixture } from "../../test/gearFixture";
@@ -316,6 +317,55 @@ describe("gearPanelView", () => {
       20,
     );
     expect(rows.find((x) => x.label === "Move speed")?.value).toBe("+10%");
+  });
+
+  it("names an affix by its rolled tier band, not its first band", () => {
+    const banded: AffixDef = {
+      id: "of_static_gen2",
+      label: "of Thunder",
+      position: "suffix",
+      types: ["meleeWeapon"],
+      weight: 1,
+      pool: "stat",
+      trigger: "hit",
+      tierBands: [
+        { from: 1, name: "of Thunder" },
+        { from: 2, name: "of Tempests" },
+        { from: 3, name: "of Lightning" },
+      ],
+      tiers: [
+        { minItemLevel: 9, min: 10, max: 15 },
+        { minItemLevel: 12, min: 12, max: 17 },
+        { minItemLevel: 15, min: 15, max: 20 },
+      ],
+      effect: { split: "convert", from: "physical", to: "lightning" },
+    };
+    const bandedCatalog: GearCatalog = {
+      ...catalog,
+      affixes: { ...catalog.affixes, of_static_gen2: banded },
+    };
+    const item = resolveItem(
+      bandedCatalog,
+      owned(31, "blade", {
+        rarity: "magic",
+        itemLevel: 16,
+        affixes: [
+          {
+            id: "of_static_gen2",
+            value: 18,
+            roll: { raw: 18, min: 15, max: 20, tier: 15 },
+          },
+        ],
+      }),
+    )!;
+    // The title already names the rolled band; every card must match it.
+    expect(item.name).toBe("Blade of Lightning");
+    const lines = itemDetailLines(bandedCatalog, item).filter((l) => l.tag);
+    expect(lines.map((l) => l.tag)).toEqual(["of Lightning"]);
+    const rollSection = itemInfoView(bandedCatalog, item).sections.find((s) =>
+      s.title.startsWith("Roll #"),
+    );
+    expect(rollSection?.title).toBe("Roll #1 · of Lightning");
   });
 
   it("reads split affixes on the card, detail box, tooltip and sheet", () => {

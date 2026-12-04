@@ -13,6 +13,7 @@ import {
   rebuildStructure,
   repairAllCost,
   repairAllStructures,
+  repairStructure,
   sellStructure,
   structureRebuildCost,
   structureRepairCost,
@@ -26,6 +27,7 @@ import {
   yardLevelForTier,
 } from "./structureEconomy";
 import { getStructuresConfig } from "./structuresConfig";
+import { useStructuresFixture } from "../test/structuresFixture";
 
 const cfg = () => getStructuresConfig();
 
@@ -43,6 +45,8 @@ function freeTiles(row: number, count: number): number[] {
   }
   return out;
 }
+
+useStructuresFixture();
 
 describe("structureEconomy", () => {
   it("needs the Yard before anything can be built", () => {
@@ -250,6 +254,38 @@ describe("structureEconomy", () => {
       expect(r.save.gold).toBe(500 - cost);
       expect(r.save.defense.structures.map((s) => s.hp)).toEqual([120, 120, 0]);
       expect(r.save.defense.structures[2]?.ruined).toBe(true);
+    });
+
+    it("repairs one structure only, priced like its share of Repair all", () => {
+      const save = withLayout([
+        palisade({ uid: "a", hp: 60 }),
+        palisade({ uid: "b", tileX: 1, hp: 90 }),
+        palisade({ uid: "c", tileX: 2, hp: 0, ruined: true }),
+      ]);
+      const cost = structureRepairCost(cfg(), save.defense.structures[0]!);
+      const r = repairStructure(cfg(), save, "a");
+      expect(r.ok).toBe(true);
+      expect(r.save.gold).toBe(500 - cost);
+      expect(r.save.defense.structures.map((s) => s.hp)).toEqual([120, 90, 0]);
+      expect(r.message).toMatch(/repaired for/);
+      // Nothing else charges: the others are untouched, a repair has a price.
+      expect(repairAllCost(cfg(), r.save.defense.structures)).toBe(
+        repairAllCost(cfg(), save.defense.structures) - cost,
+      );
+    });
+
+    it("refuses to repair a ruin, a missing uid, or an undamaged structure", () => {
+      const save = withLayout([palisade({ hp: 0, ruined: true })]);
+      expect(repairStructure(cfg(), save, "s1").message).toBe(
+        "Rebuild it instead",
+      );
+      expect(repairStructure(cfg(), save, "nope").message).toBe(
+        "Nothing there",
+      );
+      const fine = withLayout([palisade()]);
+      expect(repairStructure(cfg(), fine, "s1").message).toBe(
+        "Nothing to repair",
+      );
     });
 
     it("refuses repair when broke or when nothing is damaged", () => {

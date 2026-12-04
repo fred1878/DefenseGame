@@ -11,6 +11,7 @@ import {
 } from "./saveRepository";
 import { SAVE_VERSION } from "./saveTypes";
 import { saveStorageKey } from "./storageKeys";
+import { useTuning } from "../../test/tuningFixture";
 
 function stubStorage(): Map<string, string> {
   const items = new Map<string, string>();
@@ -25,6 +26,9 @@ function stubStorage(): Map<string, string> {
   });
   return items;
 }
+
+// The v1 fixture stores hp 80 of 100; migration tops hp up when the max grows, so pin the max.
+useTuning("player", { maxHp: 100 });
 
 describe("parseStoredSave", () => {
   it("reads a current-version fixture", () => {

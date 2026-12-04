@@ -45,12 +45,11 @@ import type {
   TalentPactDef,
   TalentTreeDef,
 } from "../../talents/talentTypes";
-import { type UiFrameName, uiPartKey } from "../../content/uiParts";
+import type { UiFrameName } from "../../content/uiParts";
 
 import {
   addUiFrame,
   frameTouchButton,
-  hasUiPart,
   skinRedCloseButton,
 } from "../layout/uiFrame";
 import { talentIconFrame } from "../talentPanel/talentIcons";
@@ -59,7 +58,6 @@ import {
   layoutPactRing,
   layoutTalentBoard,
   type NodeSlot,
-  rowLabelWidths,
   TALENT_LAYOUT as L,
 } from "../talentPanel/talentPanelLayout";
 import {
@@ -69,7 +67,6 @@ import {
 import { drawPactRing, pactRingView } from "../talentPanel/pactRing";
 import { addIcon, addText } from "../talentPanel/talentPanelDraw";
 import { DG, PIXEL_FONT } from "../talentPanel/talentPanelTheme";
-import { fitText } from "../gearPanel/dgPanelKit";
 import { createTouchButton } from "../touch/touchButton";
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 import { rerenderTextsWhenFontReady } from "../layout/uiTextStyle";
@@ -84,20 +81,14 @@ type TalentTapRect = {
   onTap: () => void;
 };
 
-/** A drawn node name, before its row decides how much width it may keep. */
+/** A drawn node name, before it is kept inside the board's frame. */
 type NodeLabel = {
-  station: number;
   x: number;
-  name: string;
   text: Phaser.GameObjects.Text;
 };
 
 const DISABLED_ALPHA = 0.4;
 const REGISTRY_TREE = "talentTreeId";
-/** Name top below its orb: close enough that icon, rank and name read as one. */
-const NODE_LABEL_DY = 11;
-/** The box one 12 px name line fills from that top. */
-const NODE_LABEL_H = 13;
 
 /** A tree opens on its station-1 node, or its first node when it has no gate. */
 function firstNodeId(tree: TalentTreeDef): string {
@@ -277,13 +268,13 @@ export class TalentPanel {
     );
     this.closeBtn = createTouchButton(
       scene,
-      GAME.width - L.pad - 20,
+      GAME.width - L.pad - L.headerCloseInset,
       midY,
       "",
       () => this.destroy(),
       {
-        width: 40,
-        height: 40,
+        width: L.headerCloseD,
+        height: L.headerCloseD,
         depth: 501,
         fontSize: "20px",
         fillColor: DG.neutral,
@@ -292,7 +283,7 @@ export class TalentPanel {
         activateOn: "pointerup",
       },
     );
-    skinRedCloseButton(scene, this.closeBtn.container, 44);
+    skinRedCloseButton(scene, this.closeBtn.container, L.headerCloseD);
     this.root.add(this.closeBtn.container);
 
     this.statusText = this.text(
@@ -621,23 +612,10 @@ export class TalentPanel {
       panel("btn", L.attuneY, L.attuneH, DG.panel, DG.iron, 12, 1);
     }
 
-    // Header emblem and vigil pill, matching `DgKit.header`.
+    // Header sigil and vigil pill. The sigil stands on its own: the ornate
+    // `gp-oval` crest used elsewhere crops at this card's header height.
     const midY = L.headerY + L.headerH / 2;
-    if (hasUiPart(this.scene, "gp-oval")) {
-      this.frameLayer.add(
-        this.scene.add
-          .image(L.pad + 30, midY, uiPartKey("gp-oval"))
-          .setDisplaySize(40, 48),
-      );
-    }
-    this.layerIcon(
-      this.frameLayer,
-      L.pad + 30,
-      midY,
-      "sparkles",
-      18,
-      DG.goldBright,
-    );
+    this.drawTalentSigil(L.pad + 30, midY);
     const pillW = 100;
     const pillH = L.headerH - 16;
     if (
@@ -694,6 +672,32 @@ export class TalentPanel {
     alpha = 1,
   ): Phaser.GameObjects.Image | null {
     return addIcon(this.scene, layer, x, y, icon, size, tint, alpha);
+  }
+
+  /**
+   * Header sigil: one bold gold talent star, drawn as a solid silhouette with
+   * a darker gold edge so it still reads at header size.
+   */
+  private drawTalentSigil(cx: number, cy: number): void {
+    const g = this.scene.add.graphics();
+    const points: Array<{ x: number; y: number }> = [];
+    for (let i = 0; i < 10; i++) {
+      const angle = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 === 0 ? 11 : 4.6;
+      points.push({
+        x: cx + Math.cos(angle) * r,
+        y: cy + 1 + Math.sin(angle) * r,
+      });
+    }
+    g.fillStyle(DG.goldBright, 1);
+    g.lineStyle(1.5, DG.gold, 1);
+    g.beginPath();
+    g.moveTo(points[0]!.x, points[0]!.y);
+    for (const p of points.slice(1)) g.lineTo(p.x, p.y);
+    g.closePath();
+    g.fillPath();
+    g.strokePath();
+    this.frameLayer.add(g);
   }
 
   // ------------------------------------------------------------- tree views
@@ -829,9 +833,9 @@ export class TalentPanel {
       const slot = layout.nodes.find((n) => n.id === node.id);
       if (slot) labels.push(this.drawNode(tree, node, slot, talents));
     }
-    // Fitted last, a row at a time: a name may borrow the width its neighbours
-    // are not using, which needs every name drawn and measured first.
-    this.fitBoardLabels(labels);
+    // Kept inside the frame last: a wrapped name is no wider than its column,
+    // but the outermost orbs still need their labels nudged in from the edge.
+    this.clampBoardLabels(labels);
   }
 
   /** The lit band that covers every open station row. */
@@ -842,13 +846,13 @@ export class TalentPanel {
     const lastOpen = Math.max(0, open.lastIndexOf(true));
     const bandX = L.pad + 6;
     const bandW = GAME.width - 2 * bandX;
-    const bandTop = centersY[0]! - L.orbR - 14;
+    const bandTop = centersY[0]! - L.orbR - 10;
     // No outline: the fill is the divider, and it ends halfway between the last
     // open row's names and the next row's orbs, so a pitch change can never tuck
     // it under an orb. A fully open board has no next row to divide, so the fill
     // stops inside the frame rather than under its bottom border.
     const rowY = centersY[lastOpen]!;
-    const namesBottom = rowY + L.orbR + NODE_LABEL_DY + NODE_LABEL_H;
+    const namesBottom = rowY + L.orbR + L.labelDy + L.labelLines * L.labelLineH;
     const nextOrbTop = rowY + L.stationPitch - L.orbR;
     const bandBottom = Math.min(
       Math.round((namesBottom + nextOrbTop) / 2),
@@ -937,7 +941,7 @@ export class TalentPanel {
     this.tap(`node-${node.id}`, slot.x, slot.y + 8, 76, 96, () =>
       this.selectNode(node.id),
     );
-    return { station: slot.station, x: slot.x, name: node.name, text };
+    return { x: slot.x, text };
   }
 
   private paintNodeRing(
@@ -999,7 +1003,10 @@ export class TalentPanel {
     ).setOrigin(0.5);
   }
 
-  /** The name at its natural width; `fitBoardLabels` fits it to its row. */
+  /**
+   * The name under its orb: one line when it fits `labelWrapW`, otherwise two,
+   * the second centred under the first.
+   */
   private drawNodeLabel(
     node: TalentNode,
     slot: NodeSlot,
@@ -1008,36 +1015,26 @@ export class TalentPanel {
     return this.layerText(
       this.boardLayer,
       slot.x,
-      slot.y + L.orbR + NODE_LABEL_DY,
+      slot.y + L.orbR + L.labelDy,
       node.name,
       12,
       nodeLabelColor(state),
-      { align: "center", fontFamily: PIXEL_FONT },
+      {
+        align: "center",
+        fontFamily: PIXEL_FONT,
+        wordWrap: { width: L.labelWrapW },
+      },
     ).setOrigin(0.5, 0);
   }
 
-  /** Give each name what its row can spare, then centre it over its orb. */
-  private fitBoardLabels(labels: readonly NodeLabel[]): void {
-    const byStation = new Map<number, NodeLabel[]>();
-    for (const label of labels) {
-      const row = byStation.get(label.station);
-      if (row) row.push(label);
-      else byStation.set(label.station, [label]);
-    }
-    for (const row of byStation.values()) {
-      row.sort((a, b) => a.x - b.x);
-      const widths = rowLabelWidths(
-        row.map((l) => ({ x: l.x, w: l.text.width || 0 })),
+  /** Keep every name inside the board frame, even on the outermost columns. */
+  private clampBoardLabels(labels: readonly NodeLabel[]): void {
+    for (const l of labels) {
+      const half = Math.max((l.text.width || 0) / 2, 28);
+      l.text.x = Math.min(
+        Math.max(l.x, L.pad + half),
+        GAME.width - L.pad - half,
       );
-      row.forEach((l, i) => {
-        fitText(l.text, l.name, widths[i] ?? GAME.width);
-        // Keep the name inside the board even on the outermost columns.
-        const half = Math.max((l.text.width || 0) / 2, 28);
-        l.text.x = Math.min(
-          Math.max(l.x, L.pad + half),
-          GAME.width - L.pad - half,
-        );
-      });
     }
   }
 
@@ -1467,10 +1464,8 @@ export class TalentPanel {
 
   private reset(): void {
     const save = this.getSave();
-    if (!canResetTalents(save.talents)) {
-      this.statusText.setText("Nothing to reset");
-      return;
-    }
+    // The greyed-out button already says there is nothing to refund.
+    if (!canResetTalents(save.talents)) return;
     if (!this.resetArmed) {
       this.resetArmed = true;
       this.statusText.setText("Tap again to refund every vigil");

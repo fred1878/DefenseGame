@@ -14,6 +14,7 @@ import {
 import { waitForDefense, tapTown } from "../../test/scene/sceneFlow";
 import { structureWorldRect } from "../../structures/structureRuntime";
 import { getStructuresConfig } from "../../structures/structuresConfig";
+import { palisadeMaxHp } from "../../test/structuresFixture";
 
 /** A palisade row across the field at tile row 12 (rocks leave a few tiles free). */
 function sealedRowSave(base: SaveGame): SaveGame {
@@ -25,7 +26,7 @@ function sealedRowSave(base: SaveGame): SaveGame {
       tileX: x,
       tileY: 13,
       level: 1,
-      hp: 120,
+      hp: palisadeMaxHp(),
     });
   }
   return { ...base, defense: { structures, layouts: [] } };
@@ -53,7 +54,7 @@ describe("DefenseScene structures (real Phaser)", () => {
   it("loads the saved layout as blockers, colliders and art", () => {
     const states = e2e.structureStates();
     expect(states).toHaveLength(9);
-    expect(states.every((s) => s.alive && s.hp === 120)).toBe(true);
+    expect(states.every((s) => s.alive && s.hp === palisadeMaxHp())).toBe(true);
     // 8 rocks + 9 palisades are live blockers; colliders mirror them.
     expect(defense.run.obstacleBlockers).toHaveLength(17);
     expect(defense.run.obstacleGroup.getChildren()).toHaveLength(17);
@@ -77,13 +78,17 @@ describe("DefenseScene structures (real Phaser)", () => {
     const cell = worldToCell(before, mid.x, mid.y)!;
     expect(before.blocked[cell.row * before.cols + cell.col]).toBe(1);
 
-    expect(e2e.damageStructure("p4", 60)).toBe(false);
-    expect(e2e.structureStates().find((s) => s.uid === "p4")?.hp).toBe(60);
+    const maxHp = palisadeMaxHp();
+    const firstHit = Math.floor(maxHp / 2); // leaves it standing
+    expect(e2e.damageStructure("p4", firstHit)).toBe(false);
+    expect(e2e.structureStates().find((s) => s.uid === "p4")?.hp).toBe(
+      maxHp - firstHit,
+    );
     expect(defense.getNavGrid()).toBe(before);
 
     const scene = defense as unknown as { rebuildNavGrid(): void };
     const rebuild = vi.spyOn(scene, "rebuildNavGrid");
-    expect(e2e.damageStructure("p4", 60)).toBe(true);
+    expect(e2e.damageStructure("p4", maxHp - firstHit)).toBe(true); // finishes it
     expect(e2e.damageStructure("p5", 500)).toBe(true);
     expect(rebuild).not.toHaveBeenCalled(); // B10: deferred to the next nav read
     boot.h.step(2);

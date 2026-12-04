@@ -14,6 +14,7 @@ import {
 } from "./structureCombat";
 import { createStructureRuntimes } from "./structureRuntime";
 import { getStructuresConfig } from "./structuresConfig";
+import { useStructuresFixture } from "../test/structuresFixture";
 import type {
   PlacedStructure,
   StructureLevelStats,
@@ -49,6 +50,8 @@ const on = (r: { rect: { x: number; y: number } }, id = "e"): CombatTarget => ({
 function sinks() {
   return { hurt: vi.fn(), slow: vi.fn() } satisfies TrapSinks;
 }
+
+useStructuresFixture();
 
 describe("spike trap", () => {
   it("hurts an enemy on the tile once per cooldown and spends a charge", () => {

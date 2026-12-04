@@ -69,6 +69,20 @@ import {
 /** Which UI owns input: the Fortify screen, the layouts manager, or the rename box on top of it. */
 type InputLayer = "main" | "layouts" | "rename";
 
+/** A press that picked up a structure: a drag past the threshold moves it. */
+type StructureGrab = {
+  uid: string;
+  /** Tile the press landed on (a tap there selects the structure). */
+  tileX: number;
+  tileY: number;
+  /** Pressed tile minus the structure's anchor tile, so a drop lands under the body. */
+  offX: number;
+  offY: number;
+  /** Screen point the press started at (for the drag threshold). */
+  x: number;
+  y: number;
+};
+
 /** Pointer travel (screen px) that turns a press into a camera drag instead of a tap. */
 const DRAG_THRESHOLD_PX = 10;
 
@@ -107,6 +121,7 @@ export class FortifyScene extends Phaser.Scene {
   /** Overlay kinds from the last draw (e2e). */
   private lastOverlay: OverlayTile[] = [];
   private dragFrom: { x: number; y: number; scrollY: number } | null = null;
+  private structureDrag: StructureGrab | null = null;
   private dragging = false;
 
   constructor() {
@@ -118,6 +133,7 @@ export class FortifyScene extends Phaser.Scene {
     this.art.clear();
     this.ui = null;
     this.dragFrom = null;
+    this.structureDrag = null;
     this.dragging = false;
     this.hint = "";
     this.downLayer = "main";
@@ -174,9 +190,9 @@ export class FortifyScene extends Phaser.Scene {
         onUpgradeYard: this.guard("main", () => this.buyYardLevel()),
         onArm: this.guard("main", (typeId) => this.arm(typeId)),
         onSell: this.guard("main", () => this.sell()),
-        onMove: this.guard("main", () => this.move()),
         onDone: this.guard("main", () => this.done()),
         onRepairAll: this.guard("main", () => this.repairAll()),
+        onRepair: this.guard("main", () => this.repairOne()),
         onRebuild: this.guard("main", () => this.rebuild()),
         onUpgrade: this.guard("main", () => this.upgrade()),
         onToggleMode: this.guard("main", () => this.toggleMode()),
@@ -202,6 +218,8 @@ export class FortifyScene extends Phaser.Scene {
     zone.on("pointerup", (p: Phaser.Input.Pointer) => this.onUp(p));
     zone.on("pointerupoutside", () => {
       this.dragFrom = null;
+      this.structureDrag = null;
+      if (this.ctl.movingUid) this.cancelStructureDrag();
     });
 
     const focus = defenseTileCenter(
@@ -256,6 +274,7 @@ export class FortifyScene extends Phaser.Scene {
     this.art.clear();
     this.previewTile = null;
     this.ghostTile = null;
+    this.structureDrag = null;
     this.ctl = this.makeController();
     this.hint = this.defaultHint();
     this.refresh();
@@ -526,17 +545,49 @@ export class FortifyScene extends Phaser.Scene {
 
   private onDown(p: Phaser.Input.Pointer): void {
     if (this.activeLayer() !== "main") return;
-    this.dragFrom = { x: p.x, y: p.y, scrollY: this.worldCam.midPoint.y };
+    // A press also ends a drag whose release the window swallowed.
+    if (this.ctl.movingUid !== null) this.cancelStructureDrag();
     this.dragging = false;
+    this.structureDrag = this.grabStructure(p);
+    // A press on a structure drags it; only open ground pans the field.
+    this.dragFrom = this.structureDrag
+      ? null
+      : { x: p.x, y: p.y, scrollY: this.worldCam.midPoint.y };
+  }
+
+  /** Field tile under the pointer. */
+  private tileAt(p: Phaser.Input.Pointer): { tileX: number; tileY: number } {
+    const world = p.positionToCamera(this.worldCam) as Phaser.Math.Vector2;
+    return worldToFieldTile(world.x, world.y, this.registry);
+  }
+
+  /** The structure a press picks up for a drag (null: there is none to move). */
+  private grabStructure(p: Phaser.Input.Pointer): StructureGrab | null {
+    if (this.ctl.armedType) return null;
+    const { tileX, tileY } = this.tileAt(p);
+    const hit = this.ctl.structureAt(tileX, tileY);
+    if (!hit || hit.ruined === true) return null;
+    return {
+      uid: hit.uid,
+      tileX,
+      tileY,
+      offX: tileX - hit.tileX,
+      offY: tileY - hit.tileY,
+      x: p.x,
+      y: p.y,
+    };
   }
 
   private onMove(p: Phaser.Input.Pointer): void {
-    const from = this.dragFrom;
-    if (!p.isDown && (this.ctl.armedType || this.ctl.movingUid)) {
-      // Mouse hover: the ghost (and a turret's range) follow the pointer.
-      const world = p.positionToCamera(this.worldCam) as Phaser.Math.Vector2;
-      this.hoverTile(worldToFieldTile(world.x, world.y, this.registry));
+    if (p.isDown && this.structureDrag) {
+      this.dragStructure(p);
+      return;
     }
+    if (!p.isDown && this.ctl.armedType) {
+      // Mouse hover: the ghost (and a turret's range) follow the pointer.
+      this.hoverTile(this.tileAt(p));
+    }
+    const from = this.dragFrom;
     if (!from || !p.isDown) return;
     const dy = p.y - from.y;
     if (!this.dragging && Math.hypot(p.x - from.x, dy) < DRAG_THRESHOLD_PX)
@@ -545,17 +596,90 @@ export class FortifyScene extends Phaser.Scene {
     this.centerCameraY(from.scrollY - dy / this.zoom);
   }
 
+  /** Where a grabbed structure's anchor tile sits under the pointer now. */
+  private anchorUnder(
+    grab: StructureGrab,
+    p: Phaser.Input.Pointer,
+  ): { tileX: number; tileY: number } {
+    const { tileX, tileY } = this.tileAt(p);
+    return { tileX: tileX - grab.offX, tileY: tileY - grab.offY };
+  }
+
+  /**
+   * Follow the pointer with the grabbed structure: past the drag threshold it
+   * joins the controller's move, so the overlay and the ghost show where it can
+   * land before it is released. The grab offset is kept, so a wide structure
+   * dragged by a corner does not snap its anchor under the pointer.
+   */
+  private dragStructure(p: Phaser.Input.Pointer): void {
+    const grab = this.structureDrag;
+    if (!grab) return;
+    if (Math.hypot(p.x - grab.x, p.y - grab.y) < DRAG_THRESHOLD_PX) return;
+    if (this.ctl.movingUid === null && !this.ctl.beginDragMove(grab.uid)) {
+      this.structureDrag = null;
+      return;
+    }
+    this.hoverTile(this.anchorUnder(grab, p));
+  }
+
   private onUp(p: Phaser.Input.Pointer): void {
+    const grab = this.structureDrag;
+    const moving = this.ctl.movingUid !== null;
+    this.structureDrag = null;
     if (this.downLayer !== "main" || this.activeLayer() !== "main") {
       this.dragFrom = null;
+      if (moving) this.cancelStructureDrag();
       return;
     }
     const from = this.dragFrom;
     this.dragFrom = null;
+    if (moving) {
+      if (grab) this.dropStructure(grab, p);
+      else this.cancelStructureDrag();
+      return;
+    }
+    if (grab) {
+      // No travel (or a grab that could not move): a tap on the structure.
+      this.tapTile(grab.tileX, grab.tileY);
+      return;
+    }
     if (!from || this.dragging) return;
-    const world = p.positionToCamera(this.worldCam) as Phaser.Math.Vector2;
-    const { tileX, tileY } = worldToFieldTile(world.x, world.y, this.registry);
+    const { tileX, tileY } = this.tileAt(p);
     this.tapTile(tileX, tileY);
+  }
+
+  /** Drop the dragged structure: a tile that refuses it leaves it where it was. */
+  private dropStructure(grab: StructureGrab, p: Phaser.Input.Pointer): void {
+    const anchor = this.anchorUnder(grab, p);
+    const dragged = this.ctl.save.defense.structures.find(
+      (s) => s.uid === this.ctl.movingUid,
+    );
+    const { cols, rows } = defenseFieldTiles();
+    const sameTile =
+      dragged !== undefined &&
+      dragged.tileX === anchor.tileX &&
+      dragged.tileY === anchor.tileY;
+    const inside =
+      anchor.tileX >= 0 &&
+      anchor.tileY >= 0 &&
+      anchor.tileX < cols &&
+      anchor.tileY < rows;
+    if (!inside || sameTile) {
+      this.cancelStructureDrag();
+      return;
+    }
+    const out = this.ctl.dropDragged(anchor.tileX, anchor.tileY);
+    this.previewTile = anchor;
+    this.ghostTile = out.kind === "refused" ? anchor : null;
+    this.hint = out.message || this.defaultHint();
+    this.refresh();
+  }
+
+  /** End a drag with the structure staying on its tile. */
+  private cancelStructureDrag(): void {
+    this.ghostTile = null;
+    this.ctl.cancelDrag();
+    this.refresh();
   }
 
   /** A tap on a field tile (pointer or e2e). */
@@ -599,13 +723,13 @@ export class FortifyScene extends Phaser.Scene {
     this.refresh();
   }
 
-  private move(): void {
-    if (this.ctl.startMove()) this.hint = "Tap a free tile to move it there";
+  private repairAll(): void {
+    this.hint = this.ctl.repairAll().message;
     this.refresh();
   }
 
-  private repairAll(): void {
-    this.hint = this.ctl.repairAll().message;
+  private repairOne(): void {
+    this.hint = this.ctl.repairSelected().message;
     this.refresh();
   }
 

@@ -19,6 +19,7 @@ import {
   updateSpellProjectile,
   type PlayerProjectile,
 } from "./Projectile";
+import { useTuning } from "../test/tuningFixture";
 
 type FakeSprite = ReturnType<typeof fakeGameObject>;
 
@@ -65,6 +66,15 @@ function enemyAt(id: string, x: number, y: number) {
   };
   return { id, x, y, radius: 8, damageable, sprite: enemy.sprite, enemy };
 }
+
+// The lob and intercept expectations below assume a 12 px overshoot, an 80 px minimum travel and 6 px hit slack.
+useTuning("gameplay", {
+  combat: {
+    lobOvershootPx: 12,
+    lobMinTravelPx: 80,
+    enemyProjectileHitSlackPx: 6,
+  },
+});
 
 describe("spawnPlayerProjectile", () => {
   it("creates a physics sprite moving along the angle, sized by texture family", () => {

@@ -19,6 +19,10 @@ import {
   normalizeSave,
 } from "./GameState";
 import { loadSave, persistSave } from "./saveRepository";
+import { useTuning } from "../../test/tuningFixture";
+
+// Wall HP maths below is written for a 100 HP base and +50 per level.
+useTuning("gameplay", { wall: { baseHp: 100, hpPerLevel: 50 } });
 
 describe("GameState", () => {
   it("loadSave drops legacy player.moveSpeed from save blob", () => {
@@ -241,6 +245,61 @@ describe("GameState bar length", () => {
     items.set(key, JSON.stringify({ version: SAVE_VERSION, save: oversized }));
     const loaded = loadSave();
     expect(loaded.spellBar.slots).toHaveLength(SPELL_BAR.slotCount);
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("GameState spell bar pages", () => {
+  it("round-trips pages, names and the active page through a save", () => {
+    const key = saveStorageKey();
+    const items = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => items.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        items.set(k, v);
+      },
+      removeItem: (k: string) => {
+        items.delete(k);
+      },
+    });
+    const save = createNewSave();
+    const empty = Array(SPELL_BAR.slotCount).fill("");
+    const ember = {
+      name: "Ember",
+      slots: [...save.spellBar.slots],
+      autoCastSpellIds: [],
+    };
+    const rime = {
+      name: "Rime",
+      slots: ["heal", ...empty.slice(1)],
+      autoCastSpellIds: ["heal"],
+    };
+    items.set(
+      key,
+      JSON.stringify({
+        version: SAVE_VERSION,
+        save: {
+          ...save,
+          spellBar: {
+            slots: [...rime.slots],
+            autoCastSpellIds: [...rime.autoCastSpellIds],
+            pages: [ember, rime],
+            activePage: 1,
+          },
+        },
+      }),
+    );
+    const loaded = loadSave();
+    expect(loaded.spellBar.pages?.map((page) => page.name)).toEqual([
+      "Ember",
+      "Rime",
+      "",
+    ]);
+    expect(loaded.spellBar.activePage).toBe(1);
+    expect(loaded.spellBar.slots[0]).toBe("heal");
+    expect(loaded.spellBar.autoCastSpellIds).toEqual(["heal"]);
+    // The saved mirror is the active page's own loadout.
+    expect(loaded.spellBar.slots).toEqual(loaded.spellBar.pages?.[1]?.slots);
     vi.unstubAllGlobals();
   });
 });

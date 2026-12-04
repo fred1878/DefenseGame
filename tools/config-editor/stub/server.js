@@ -151,7 +151,8 @@ function pullJson(pr) {
     body: pr.body,
     html_url: `${ORIGIN}/pull/${pr.number}`,
     merged: pr.merged,
-    mergeable: closed ? null : Date.now() - pr.createdAt < 1500 ? null : true,
+    mergeable: closed ? null : Date.now() - pr.createdAt < 1500 ? null : isAncestor(refs.get(pr.base), pr.headSha),
+    mergeable_state: closed ? "unknown" : isAncestor(refs.get(pr.base), pr.headSha) ? "clean" : "behind",
     head: { ref: pr.head, sha: pr.headSha, label: `${OWNER}:${pr.head}` },
     base: { ref: pr.base },
     user: { login: OWNER },
@@ -225,6 +226,23 @@ function createRef(body) {
   return json(201, { ref, object: { sha: body.sha, type: "commit" } });
 }
 
+/** A push to an existing branch: fast-forward only, and open PRs follow it. */
+function updateRef(body, refPath) {
+  const name = String(refPath || "").replace(/^heads\//, "");
+  const current = refs.get(name);
+  if (!current) fail(404, "Not Found");
+  if (!commits.has(body?.sha)) fail(422, `Object does not exist [${body.sha}]`);
+  if (!body?.force && !isAncestor(current, body.sha)) fail(422, "Update is not a fast forward");
+  refs.set(name, body.sha);
+  for (const pr of pulls) {
+    if (!pr.merged && !pr.closed && pr.head === name) {
+      pr.headSha = body.sha;
+      scheduleChecks(body.sha);
+    }
+  }
+  return json(200, refJson(name));
+}
+
 function listPulls(query) {
   const state = query.get("state") || "open";
   const head = query.get("head");
@@ -283,10 +301,51 @@ function mergePull(number, body) {
   const runs = checkRunsJson(pr.headSha).check_runs;
   const pending = runs.find((r) => r.status !== "completed" || r.conclusion !== "success");
   if (pending) fail(405, `Required status check "${pending.name}" is expected.`);
+  if (!isAncestor(refs.get(pr.base), pr.headSha)) {
+    fail(405, "Base branch was modified. Review and try the merge again.");
+  }
   const mergeSha = mkCommit(commits.get(pr.headSha).tree, [refs.get(pr.base), pr.headSha], `Merge pull request #${pr.number}`);
   refs.set(pr.base, mergeSha);
   pr.merged = true;
   return json(200, { sha: mergeSha, merged: true, message: "Pull Request successfully merged" });
+}
+
+/* ------------------------------------------------------------------ prs */
+
+/** True when `ancestor` is reachable from `sha` (a merge commit counts). */
+function isAncestor(ancestor, sha) {
+  const seen = new Set();
+  const stack = [sha];
+  while (stack.length) {
+    const cur = stack.pop();
+    if (cur === ancestor) return true;
+    if (seen.has(cur)) continue;
+    seen.add(cur);
+    for (const parent of commits.get(cur)?.parents || []) stack.push(parent);
+  }
+  return false;
+}
+
+/** Merge the base branch into the pull request's head, as GitHub's button does. */
+function updateBranch(number, body) {
+  const pr = pulls.find((p) => p.number === number);
+  if (!pr) fail(404, "Not Found");
+  if (pr.merged || pr.closed) fail(405, "Pull Request is not mergeable");
+  if (body?.expected_head_sha && body.expected_head_sha !== pr.headSha) {
+    fail(409, "Head branch was modified. Review and try the merge again.");
+  }
+  if (isAncestor(refs.get(pr.base), pr.headSha)) fail(422, "This branch is not behind the upstream.");
+  pr.headSha = mkCommit(commits.get(pr.headSha).tree, [refs.get(pr.base), pr.headSha], "Merge base into " + pr.head);
+  scheduleChecks(pr.headSha);
+  return json(202, { message: "Updating pull request branch." });
+}
+
+/** Test hook: move `main` on so an open pull request is behind. */
+function advanceBase() {
+  const cur = refs.get(BASE);
+  const sha = mkCommit(commits.get(cur).tree, [cur], "Advance main");
+  refs.set(BASE, sha);
+  return json(200, { sha });
 }
 
 function changedFiles(branch = BASE) {
@@ -336,6 +395,7 @@ function handle(method, url, body) {
 
   if (seg[0] === "__stub") {
     if (seg[1] === "state") return json(200, stateJson());
+    if (seg[1] === "advance" && method === "POST") return advanceBase();
     fail(404, "Not Found");
   }
 
@@ -354,8 +414,16 @@ function handle(method, url, body) {
     const [, kind, ...more] = rest;
     if (kind === "ref" && method === "GET") return json(200, refJson(more.join("/").replace(/^heads\//, "")));
     if (kind === "refs" && method === "POST") return createRef(body);
+    if (kind === "refs" && method === "PATCH") return updateRef(body, more.join("/"));
     if (kind === "blobs" && method === "POST") return createBlob(body);
     if (kind === "trees" && method === "POST") return createTree(body);
+    if (kind === "trees" && method === "GET") {
+      // GitHub resolves a commit sha to its tree here; the editor asks for both.
+      const sha = trees.has(more[0]) ? more[0] : commits.get(more[0])?.tree;
+      const entries = trees.get(sha);
+      if (!entries) fail(404, "Not Found");
+      return json(200, { sha, tree: entries });
+    }
     if (kind === "commits" && method === "GET") {
       if (!commits.has(more[0])) fail(404, "Not Found");
       return json(200, commitJson(more[0]));
@@ -374,6 +442,7 @@ function handle(method, url, body) {
     if (rest.length === 1 && method === "POST") return createPull(body);
     if (rest.length === 2 && method === "GET") return json(200, getPull(Number(rest[1])));
     if (rest.length === 2 && method === "PATCH") return updatePull(Number(rest[1]), body);
+    if (rest.length === 3 && rest[2] === "update-branch" && method === "PUT") return updateBranch(Number(rest[1]), body);
     if (rest.length === 3 && rest[2] === "merge" && method === "PUT") return mergePull(Number(rest[1]), body);
   }
 

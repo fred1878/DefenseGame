@@ -82,10 +82,14 @@ export const STRUCTURES_LEVEL_OPTIONAL_KEYS = [
   "triggerWu",
 ] as const;
 
-function numberTriple(raw: unknown, path: string): number[] {
+/**
+ * One entry per Yard level. The first three are the shipped levels; more
+ * entries extend the Yard (a level-5 Yard needs five cap/tier rows).
+ */
+function yardLevels(raw: unknown, path: string): number[] {
   const arr = requireArray(raw, path);
-  if (arr.length !== 3) {
-    throw new ConfigLoadError(`Expected 3 entries at ${path}`);
+  if (arr.length < 3) {
+    throw new ConfigLoadError(`Expected at least 3 entries at ${path}`);
   }
   return arr.map((v, i) => requireWholeNumber(v, `${path}[${i}]`));
 }
@@ -165,8 +169,8 @@ function normalizeType(id: string, raw: unknown): StructureDef {
   const levels = requireArray(r.levels, `${path}.levels`).map((l, i) =>
     normalizeLevel(l, `${path}.levels[${i}]`, solid),
   );
-  if (levels.length !== 3) {
-    throw new ConfigLoadError(`Expected 3 levels at ${path}.levels`);
+  if (levels.length < 3) {
+    throw new ConfigLoadError(`Expected at least 3 levels at ${path}.levels`);
   }
   const def: StructureDef = {
     label: requireString(r.label, `${path}.label`),
@@ -214,11 +218,11 @@ export function normalizeStructures(raw: unknown): StructuresConfig {
     repairChargePct: nn("repairChargePct"),
     structureWinWearPct: nn("structureWinWearPct"),
     yardUnlockNight: whole("yardUnlockNight"),
-    maxStructuresByYardLevel: numberTriple(
+    maxStructuresByYardLevel: yardLevels(
       r.maxStructuresByYardLevel,
       "structures.maxStructuresByYardLevel",
     ),
-    tierByYardLevel: numberTriple(
+    tierByYardLevel: yardLevels(
       r.tierByYardLevel,
       "structures.tierByYardLevel",
     ),
@@ -233,13 +237,6 @@ export function normalizeStructures(raw: unknown): StructuresConfig {
   ) {
     throw new ConfigLoadError("structures build row range is inverted");
   }
-  for (const [i, t] of cfg.tierByYardLevel.entries()) {
-    if (t < 1 || t > 3) {
-      throw new ConfigLoadError(
-        `Expected tier 1..3 at structures.tierByYardLevel[${i}]`,
-      );
-    }
-  }
   const typesRaw = requireRecord(r.types, "structures.types");
   const types = {} as Record<StructureTypeId, StructureDef>;
   for (const id of STRUCTURE_TYPE_IDS) {
@@ -249,6 +246,24 @@ export function normalizeStructures(raw: unknown): StructuresConfig {
     if (!(STRUCTURE_TYPE_IDS as readonly string[]).includes(key)) {
       throw new ConfigLoadError(
         `Unknown structure type "${key}" at structures.types`,
+      );
+    }
+  }
+  // `tierByYardLevel` names the top structure tier each Yard level unlocks, so it
+  // needs one row per cap row and must never point past the longest ladder.
+  const topTier = Math.max(
+    3,
+    ...Object.values(types).map((t) => t.levels.length),
+  );
+  if (cfg.maxStructuresByYardLevel.length !== cfg.tierByYardLevel.length) {
+    throw new ConfigLoadError(
+      "structures.tierByYardLevel must have one entry per maxStructuresByYardLevel entry",
+    );
+  }
+  for (const [i, t] of cfg.tierByYardLevel.entries()) {
+    if (t < 1 || t > topTier) {
+      throw new ConfigLoadError(
+        `Expected tier 1..${topTier} at structures.tierByYardLevel[${i}]`,
       );
     }
   }

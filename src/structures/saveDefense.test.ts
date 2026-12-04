@@ -6,6 +6,7 @@ import {
   normalizeSaveDefense,
 } from "./saveDefense";
 import { getStructuresConfig } from "./structuresConfig";
+import { useStructuresFixture } from "../test/structuresFixture";
 
 const palisade = (uid: string, tileX: number, tileY: number, extra = {}) => ({
   uid,
@@ -16,6 +17,8 @@ const palisade = (uid: string, tileX: number, tileY: number, extra = {}) => ({
   hp: 120,
   ...extra,
 });
+
+useStructuresFixture();
 
 describe("SaveGame.defense", () => {
   it("a new save starts empty", () => {

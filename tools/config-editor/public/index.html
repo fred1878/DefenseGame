@@ -59,6 +59,15 @@
 
           <button class="pr-resume" id="prResume" data-act="pr-resume" hidden></button>
 
+          <div class="draft-bar" id="draftBar" hidden role="status"></div>
+
+          <div class="auth-banner" id="authBanner" hidden role="alert">
+            <span class="auth-banner-icon" aria-hidden="true">!</span>
+            <p id="authText">GitHub refused the saved token.</p>
+            <button class="btn" data-act="reconnect">Paste a new token</button>
+            <button class="btn" data-act="retry-load" hidden>Retry</button>
+          </div>
+
           <section class="page" id="page"></section>
 
           <footer class="statusbar">
@@ -122,6 +131,36 @@
       </div>
     </div>
 
+    <div class="sheet" id="diffSheet" hidden>
+      <div class="sheet-card">
+        <header class="sheet-head">
+          <h2 id="diffTitle">Review changes</h2>
+          <button class="mini-btn" data-act="diff-cancel" aria-label="Close">✕</button>
+        </header>
+        <p class="sheet-copy" id="diffCopy">These values are about to be committed to a branch and opened as a pull request.</p>
+        <div class="diff-body" id="diffBody"></div>
+        <footer class="sheet-foot">
+          <button class="btn" data-act="diff-cancel">Cancel</button>
+          <button class="btn primary" id="diffCommit" data-act="diff-commit">Commit</button>
+        </footer>
+      </div>
+    </div>
+
+    <div class="sheet" id="staleSheet" hidden>
+      <div class="sheet-card">
+        <header class="sheet-head">
+          <h2>The base branch moved on</h2>
+          <button class="mini-btn" data-act="sheet-close" aria-label="Close">✕</button>
+        </header>
+        <p class="sheet-copy" id="staleCopy"></p>
+        <p class="sheet-error">Committing this tab's copy would overwrite someone else's change to the same file.</p>
+        <footer class="sheet-foot">
+          <button class="btn" data-act="stale-cancel">Cancel</button>
+          <button class="btn primary" data-act="stale-reload">Reload and keep my edits</button>
+        </footer>
+      </div>
+    </div>
+
     <div class="sheet" id="prSheet" hidden>
       <div class="sheet-card">
         <header class="sheet-head">
@@ -129,8 +168,10 @@
           <button class="mini-btn" data-act="sheet-close" aria-label="Close">✕</button>
         </header>
         <div id="prBody" class="pr-body"></div>
+        <p class="sheet-error" id="prError" hidden></p>
         <footer class="sheet-foot">
           <button class="btn" id="prCheck" data-act="pr-check">Re-check</button>
+          <button class="btn" id="prSync" data-act="pr-sync" hidden>Update branch</button>
           <a class="btn" id="prLink" href="#" target="_blank" rel="noreferrer">Open on GitHub ↗</a>
           <button class="btn primary" id="prMerge" data-act="pr-merge" disabled>Merge</button>
         </footer>

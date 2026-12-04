@@ -38,6 +38,7 @@ import {
   targetSlotFor,
   unequipSlot,
 } from "../../gear/inventory";
+import { affixDisplayName } from "../../gear/itemGen";
 import {
   affixContribution,
   affixValueColor,
@@ -391,15 +392,16 @@ export function itemRolledLines(
     if (!def) continue;
     const c = affixContribution(def, rolled);
     const valueColor = affixValueColor(catalog, r.item.itemLevel, rolled);
+    const tag = affixDisplayName(def, rolled);
     if (c.modifier) {
-      lines.push(rolledLine(modifierLine(c.modifier, def.label), valueColor));
+      lines.push(rolledLine(modifierLine(c.modifier, tag), valueColor));
     }
     if (c.rider) {
       lines.push({
         icon: "star",
         text: riderLabel(c.rider),
         iconColor: DG_THEME.accentGold,
-        tag: def.label,
+        tag,
       });
     }
     if (c.ramp) {
@@ -407,19 +409,19 @@ export function itemRolledLines(
         icon: "star",
         text: rampLabel(c.ramp),
         iconColor: DG_THEME.accentGold,
-        tag: def.label,
+        tag,
       });
     }
-    if (c.split) lines.push(splitLine(c.split, def.label, valueColor));
+    if (c.split) lines.push(splitLine(c.split, tag, valueColor));
     if (c.mechanic) {
       lines.push({
         icon: "star",
         text: mechanicLabel(c.mechanic),
         iconColor: DG_THEME.textPrimary,
-        tag: def.label,
+        tag,
       });
     }
-    if (c.proc) lines.push(procDetailLine(c.proc, def.label, valueColor));
+    if (c.proc) lines.push(procDetailLine(c.proc, tag, valueColor));
   }
   return lines;
 }
