@@ -233,9 +233,9 @@ function buildNightDamage(
   );
   const landed = shareRows(LANDED_ORDER, LANDED_LABEL, {
     hero: heroTaken,
-    allies: telemetry.landed.allies,
-    structures: telemetry.landed.structures,
-    wall: telemetry.landed.wall,
+    allies: telemetry.landed.allies ?? 0,
+    structures: telemetry.landed.structures ?? 0,
+    wall: telemetry.landed.wall ?? 0,
   });
   const landedRows = landed.rows.map((row) =>
     row.source === "wall" ? { ...row, text: `${row.text} HP` } : row,
