@@ -205,4 +205,35 @@ describe("createCard", () => {
     expect(label("10")!.y).toBe(40 + 6);
     expect(images().length).toBeGreaterThan(0);
   });
+
+  it("gives a slip with no tag row a third stat line", () => {
+    const { card, label } = makeCard({ wideFont: true });
+    const parts = Array.from({ length: 6 }, (_, i) => ({
+      text: `Fact ${i} is long`,
+    }));
+    card.show(view({ statParts: parts, stat: "" }));
+    // Two facts a line: rows at 41, 54 and 67, where the tags would sit.
+    expect(label(parts[0]!.text)!.y).toBe(40 + 41);
+    expect(label(parts[2]!.text)!.y).toBe(40 + 54);
+    expect(label(parts[4]!.text)!.y).toBe(40 + 67);
+  });
+
+  it("keeps two stat lines when the tags need their row", () => {
+    const { card, label } = makeCard({ wideFont: true });
+    const parts = Array.from({ length: 6 }, (_, i) => ({
+      text: `Fact ${i} is long`,
+    }));
+    card.show(
+      view({
+        statParts: parts,
+        stat: "",
+        flags: [{ text: "Honed", tone: "gold" }],
+      }),
+    );
+    // The third line's facts are cut short on row two instead of a new row.
+    expect(label(parts[0]!.text)!.y).toBe(40 + 41);
+    expect(label(parts[2]!.text)!.y).toBe(40 + 54);
+    expect(label(parts[4]!.text)).toBeUndefined();
+    expect(label("Honed")!.y).toBe(40 + 71 + 2);
+  });
 });

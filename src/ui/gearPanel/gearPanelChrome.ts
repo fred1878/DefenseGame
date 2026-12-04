@@ -141,16 +141,20 @@ const FLAG_TONE: Record<string, { face: string; ink: string }> = {
   blue: { face: "#2c5286", ink: "#e2efff" },
 };
 
-/** A stat row's labels, laid out by `layoutRuns` (one pool, up to two rows). */
+/** A stat row's labels, laid out by `layoutRuns` (one pool, up to `rows`). */
 type StatRows = {
   hide(): void;
-  /** Place `parts` from (x, y); wraps at a separator when a row runs out. */
+  /**
+   * Place `parts` from (x, y) over at most `rows` rows (`pitch` apart),
+   * wrapping at a separator when one runs out.
+   */
   layout(
     parts: readonly StatPart[],
     x: number,
     y: number,
     right: number,
     base: string,
+    rows?: number,
   ): void;
 };
 
@@ -170,10 +174,11 @@ function firstCut(
 }
 
 /**
- * A card's stat facts across up to two rows. The facts pack left to right and
- * the row breaks at a separator: a weapon's damage, timing and affixes share
- * one row, and a magic piece with four affixes spills the rest onto the second
- * instead of stacking every fact on a line of its own.
+ * A card's stat facts across up to `rows` rows. The facts pack left to right
+ * and a row breaks at a separator: a weapon's damage, timing and affixes share
+ * one row, and a magic piece with four affixes spills the rest onto the next
+ * instead of stacking every fact on a line of its own. A slip with no tag row
+ * takes a third (the mockup's six rows left one spare).
  */
 function statRows(
   kit: DgKit,
@@ -197,23 +202,37 @@ function statRows(
     hide: () => {
       for (const t of runs) t.setVisible(false);
     },
-    layout: (parts, x, y, right, base) => {
+    layout: (parts, x, y, right, base, rows = 2) => {
       if (parts.length === 0) return;
       while (runs.length < parts.length) grow(parts[runs.length]!, base);
-      layoutRuns(runs, parts, x, y, right, base);
-      let cut = firstCut(runs, parts);
-      // The fact that overflowed row one starts row two — never the separator
-      // it broke on, which would open the second row with a lone dot.
-      while (
-        cut > 0 &&
-        cut < parts.length &&
-        SEPARATOR.test(parts[cut]!.text)
-      ) {
-        cut++;
+      let start = 0;
+      for (let row = 0; row < rows; row++) {
+        const left = parts.slice(start);
+        layoutRuns(runs.slice(start), left, x, y + row * pitch, right, base);
+        if (row === rows - 1 || left.length === 0) return;
+        // The fact that overflowed this row starts the next one — never the
+        // separator it broke on, which would open a row with a lone dot.
+        let cut = firstCut(runs.slice(start), left);
+        while (
+          cut > 0 &&
+          cut < left.length &&
+          SEPARATOR.test(left[cut]!.text)
+        ) {
+          cut++;
+        }
+        if (cut <= 0 || cut >= left.length) return;
+        // The row keeps only what it shows: its last run must not stay
+        // trimmed now that the rest of the facts moved down.
+        layoutRuns(
+          runs.slice(start),
+          left.slice(0, cut),
+          x,
+          y + row * pitch,
+          right,
+          base,
+        );
+        start += cut;
       }
-      if (cut <= 0 || cut >= parts.length) return;
-      layoutRuns(runs, parts.slice(0, cut), x, y, right, base);
-      layoutRuns(runs.slice(cut), parts.slice(cut), x, y + pitch, right, base);
     },
   };
 }
@@ -576,6 +595,9 @@ export function createCard(
         y + (tall ? STAT_TALL_Y : STAT_Y),
         x + TEXT_R,
         skin.statInk,
+        // A slip with no tags gives their row to a third stat line, so an
+        // item whose facts need three rows does not end in "…".
+        v.flags?.length ? 2 : 3,
       );
       paintTags(v);
       paintBand(v);
