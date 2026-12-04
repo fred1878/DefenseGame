@@ -1,0 +1,208 @@
+/**
+ * What the night report screen shows, built from the night-end summary and the
+ * run counters the scene already keeps. Pure: the panel only draws this.
+ */
+import type { NightLootSummary } from "./nightLootSummary";
+
+/** Accent used for a report number or line. */
+export type NightReportTone = "plain" | "gold" | "good" | "bad" | "cold";
+
+/** One plate of the report's KPI grid. */
+export type NightReportKpi = {
+  key: string;
+  value: string;
+  sub: string;
+  tone: NightReportTone;
+};
+
+/** A label / value line inside a report panel. */
+export type NightReportLine = {
+  label: string;
+  value: string;
+  tone?: NightReportTone;
+};
+
+/** A kept (or auto-sold) drop, as the report lists it. */
+export type NightReportSpoil = {
+  name: string;
+  rarity: string;
+  color: string;
+  sold: boolean;
+};
+
+/** Run counters the scene holds when the night ends. */
+export type NightReportCounters = {
+  slain: number;
+  spawned: number;
+  playerHp: number;
+  playerHpMax: number;
+};
+
+export type NightReport = {
+  night: number;
+  won: boolean;
+  kicker: string;
+  title: string;
+  sub: string;
+  seal: { label: string; lost: boolean };
+  verdict: { title: string; body: string; lost: boolean };
+  kpis: readonly NightReportKpi[];
+  ledger: readonly NightReportLine[];
+  wall: {
+    value: string;
+    ratio: number;
+    fill: number;
+    lines: readonly NightReportLine[];
+    note: string | null;
+  };
+  spoils: readonly NightReportSpoil[];
+  spoilsNote: string | null;
+  emptyLootText: string;
+  progressNote: string;
+};
+
+/** "1,240": grouped whole numbers, never negative. */
+function reportCount(n: number): string {
+  const v = Math.max(0, Math.floor(n));
+  return String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+/** A signed line value: "+180" / "−26" / "0" (a true minus sign). */
+function signed(n: number, sign: "+" | "−"): string {
+  return n > 0 ? `${sign}${reportCount(n)}` : reportCount(n);
+}
+
+/** The report screen for a finished campaign night. */
+export function buildNightReport(
+  summary: NightLootSummary,
+  counters: NightReportCounters,
+): NightReport {
+  const won = summary.won;
+  const slain = Math.max(0, Math.floor(counters.slain));
+  const spawned = Math.max(0, Math.floor(counters.spawned));
+  const living = Math.max(0, spawned - slain);
+  const playerHp = Math.max(0, Math.floor(counters.playerHp));
+  const playerHpMax = Math.max(1, Math.floor(counters.playerHpMax));
+  const kept = summary.items.filter((item) => !item.sold).length;
+  const wallHp = Math.max(0, Math.floor(summary.wallHp));
+  const wallMax = Math.max(0, Math.floor(summary.wallHpMax));
+
+  const kpis: NightReportKpi[] = [
+    {
+      key: "ENEMIES SLAIN",
+      value: spawned > 0 ? `${slain} / ${spawned}` : `${slain}`,
+      sub:
+        spawned > 0
+          ? living > 0
+            ? `${living} still standing`
+            : "none left standing"
+          : "no fixed spawn plan",
+      tone: living > 0 ? "plain" : "good",
+    },
+    {
+      key: "HERO",
+      value: `${playerHp} / ${playerHpMax}`,
+      sub: playerHp > 0 ? "standing at dawn" : "fell this night",
+      tone: playerHp > 0 ? "plain" : "bad",
+    },
+    {
+      key: "WALL",
+      value: `${wallHp} / ${wallMax}`,
+      sub:
+        summary.wallDamage > 0
+          ? `${signed(summary.wallDamage, "−")} this night`
+          : "untouched",
+      tone: wallHp <= 0 ? "bad" : "plain",
+    },
+    {
+      key: "GOLD EARNED",
+      value: signed(summary.goldEarned, "+"),
+      sub: `${reportCount(summary.goldTotal)} in the purse`,
+      tone: "gold",
+    },
+    {
+      key: "VIGILS",
+      value: signed(summary.vigilsEarned, "+"),
+      sub: "earned this night",
+      tone: "cold",
+    },
+    {
+      key: "SPOILS",
+      value: `${kept} kept`,
+      sub:
+        summary.soldCount > 0
+          ? `${summary.soldCount} auto-sold · ${reportCount(summary.soldGold)} g`
+          : "nothing auto-sold",
+      tone: kept > 0 ? "gold" : "plain",
+    },
+  ];
+
+  const ledger: NightReportLine[] = [
+    {
+      label: "Gold earned",
+      value: signed(summary.goldEarned, "+"),
+      tone: "gold",
+    },
+    ...(summary.soldCount > 0
+      ? [
+          {
+            label: "Auto-sold",
+            value: `${summary.soldCount} · ${reportCount(summary.soldGold)} g`,
+          },
+        ]
+      : []),
+    { label: "Vigils", value: signed(summary.vigilsEarned, "+"), tone: "cold" },
+    { label: "Drops kept", value: `${kept}` },
+    {
+      label: "Total gold",
+      value: reportCount(summary.goldTotal),
+      tone: "gold",
+    },
+  ];
+
+  return {
+    night: summary.night,
+    won,
+    kicker: "Night report",
+    title: `Night ${summary.night}`,
+    sub:
+      spawned > 0
+        ? `${won ? "Survived" : "Lost"} · ${slain} of ${spawned} slain`
+        : `${won ? "Survived" : "Lost"} · ${slain} slain`,
+    seal: { label: won ? "Survived" : "Lost", lost: !won },
+    verdict: {
+      title: won
+        ? "The wall held."
+        : wallHp <= 0
+          ? "The wall fell."
+          : "The night was lost.",
+      body: summary.flavor,
+      lost: !won,
+    },
+    kpis,
+    ledger,
+    wall: {
+      value: `${wallHp} / ${wallMax} HP`,
+      ratio: summary.wallRatio,
+      fill: summary.wallFill,
+      lines: [
+        { label: "Damage taken", value: signed(summary.wallDamage, "−") },
+        {
+          label: "Wall at dawn",
+          value: `${wallHp} / ${wallMax}`,
+          ...(wallHp <= 0 ? { tone: "bad" as const } : {}),
+        },
+      ],
+      note: summary.structureNote,
+    },
+    spoils: summary.items.map((item) => ({
+      name: item.name,
+      rarity: item.rarityLabel,
+      color: item.color,
+      sold: item.sold,
+    })),
+    spoilsNote: summary.soldNote ?? "Every kept drop waits in town.",
+    emptyLootText: summary.emptyLootText ?? "No loot this night.",
+    progressNote: summary.progressNote,
+  };
+}

@@ -201,6 +201,8 @@ export type DefenseCampaignNightEndInput = {
   /** Jackpot gold banked by won coin flips; paid only on a won night. */
   jackpotGold: number;
   save: SaveGame;
+  /** Enemies spawned and slain this run, for the night report. */
+  progress: { slain: number; spawned: number };
   /** Final state of the base-layout structures; omitted for runs that must not persist them. */
   structureEnds?: StructureEndState[];
 };
@@ -281,6 +283,12 @@ export function runDefenseCampaignNightEnd(
         },
       },
       tips: input.won ? [] : lossTips(ctx.registry, next, catalog),
+      report: {
+        slain: input.progress.slain,
+        spawned: input.progress.spawned,
+        playerHp: ctx.player.damageable.hp,
+        playerHpMax: ctx.player.damageable.maxHp,
+      },
     },
   );
   ctx.registerUiDraw(panel.root);

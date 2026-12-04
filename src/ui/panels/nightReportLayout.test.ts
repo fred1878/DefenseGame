@@ -1,0 +1,105 @@
+import { describe, expect, it } from "vitest";
+import type { NightLootSummary } from "../../gear/nightLootSummary";
+import { buildNightReport } from "../../gear/nightReportView";
+import { layoutNightReport } from "./nightReportLayout";
+
+function summary(patch: Partial<NightLootSummary> = {}): NightLootSummary {
+  return {
+    won: true,
+    night: 18,
+    headline: "Night 18 defended!",
+    flavor: "Dawn breaks over the settlement.",
+    progressNote: "Campaign advances — next defense is night 19.",
+    goldEarned: 180,
+    goldTotal: 1240,
+    goldEarnedText: "+180 gold",
+    goldTotalText: "1240 gold",
+    items: [
+      { name: "Blade", rarityLabel: "Rare", color: "#facc15", sold: false },
+      { name: "Ring", rarityLabel: "Magic", color: "#60a5fa", sold: false },
+    ],
+    emptyLootText: null,
+    soldCount: 0,
+    soldGold: 0,
+    soldNote: null,
+    wallHp: 74,
+    wallHpMax: 100,
+    wallDamage: 26,
+    wallText: "74 / 100 HP",
+    wallRatio: 0.74,
+    wallFill: 0x4ade80,
+    structureNote: null,
+    vigilsEarned: 1,
+    ...patch,
+  };
+}
+
+const counters = {
+  slain: 68,
+  spawned: 68,
+  playerHp: 142,
+  playerHpMax: 220,
+};
+
+describe("layoutNightReport", () => {
+  it("stacks every section top to bottom inside a card that fits the screen", () => {
+    const L = layoutNightReport(buildNightReport(summary(), counters));
+    const ys = [
+      L.kickerY,
+      L.titleY,
+      L.subY,
+      L.verdict.y,
+      L.kpis.y,
+      L.ledger.y,
+      L.wall.y,
+      L.spoils.y,
+      L.noteY ?? 0,
+      L.button.y,
+      L.hintY,
+    ];
+    expect([...ys].sort((a, b) => a - b)).toEqual(ys);
+    expect(L.cardTop).toBeGreaterThanOrEqual(28);
+    expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
+    expect(L.verdict.y + L.verdict.h).toBeLessThan(L.kpis.y);
+    expect(L.spoils.y + L.spoils.h).toBeLessThan(L.button.y);
+    expect(L.centerX).toBe(270);
+  });
+
+  it("keeps a five-spoil won night and an empty lost night inside the card", () => {
+    const big = layoutNightReport(
+      buildNightReport(
+        summary({
+          items: Array.from({ length: 5 }, (_, i) => ({
+            name: `Drop ${i}`,
+            rarityLabel: "Rare",
+            color: "#facc15",
+            sold: false,
+          })),
+        }),
+        counters,
+      ),
+    );
+    expect(big.cardTop + big.cardH).toBeLessThanOrEqual(1200);
+
+    const empty = layoutNightReport(
+      buildNightReport(
+        summary({
+          won: false,
+          items: [],
+          emptyLootText: "No loot this night.",
+          vigilsEarned: 0,
+        }),
+        { slain: 0, spawned: 0, playerHp: 0, playerHpMax: 100 },
+      ),
+    );
+    expect(empty.cardTop + empty.cardH).toBeLessThanOrEqual(1200);
+    // The empty spoils panel still holds one row for its message.
+    expect(empty.spoils.h).toBeGreaterThan(big.spoils.h - 5 * 44);
+  });
+
+  it("keeps the six KPI plates on two rows of three", () => {
+    const L = layoutNightReport(buildNightReport(summary(), counters));
+    expect(L.kpis.w * 3 + L.kpis.gap * 2).toBeCloseTo(L.innerW, 5);
+    expect(L.kpis.h).toBe(72 * 2 + L.kpis.gap);
+  });
+});

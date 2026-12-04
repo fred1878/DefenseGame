@@ -1460,7 +1460,12 @@ export class DefenseScene extends Phaser.Scene {
   private runModeContext(
     store = getDataStore(this.registry),
   ): DefenseRunModeContext {
-    return { run: this.run, store, nightEnd: () => this.nightEndContext() };
+    return {
+      run: this.run,
+      store,
+      progress: this.waveProgress,
+      nightEnd: () => this.nightEndContext(),
+    };
   }
 
   /**

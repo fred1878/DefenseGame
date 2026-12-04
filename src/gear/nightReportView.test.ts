@@ -1,0 +1,160 @@
+import { describe, expect, it } from "vitest";
+import type { NightLootSummary } from "./nightLootSummary";
+import { buildNightReport } from "./nightReportView";
+
+function summary(patch: Partial<NightLootSummary> = {}): NightLootSummary {
+  return {
+    won: true,
+    night: 18,
+    headline: "Night 18 defended!",
+    flavor: "Dawn breaks over the settlement.",
+    progressNote: "Campaign advances — next defense is night 19.",
+    goldEarned: 180,
+    goldTotal: 1240,
+    goldEarnedText: "+180 gold",
+    goldTotalText: "1240 gold",
+    items: [
+      {
+        name: "Warden's Cinderblade",
+        rarityLabel: "Rare",
+        color: "#facc15",
+        sold: false,
+      },
+      { name: "Ash Ring", rarityLabel: "Magic", color: "#60a5fa", sold: true },
+    ],
+    emptyLootText: null,
+    soldCount: 1,
+    soldGold: 6,
+    soldNote: "1 item auto-sold because the bag was full (6 gold)",
+    wallHp: 74,
+    wallHpMax: 100,
+    wallDamage: 26,
+    wallText: "74 / 100 HP",
+    wallRatio: 0.74,
+    wallFill: 0x4ade80,
+    structureNote: "Lost 2 palisades · repair 38g",
+    vigilsEarned: 1,
+    ...patch,
+  };
+}
+
+const counters = {
+  slain: 68,
+  spawned: 68,
+  playerHp: 142,
+  playerHpMax: 220,
+};
+
+describe("buildNightReport", () => {
+  it("builds a won night from the summary and the run counters", () => {
+    const report = buildNightReport(summary(), counters);
+    expect(report.title).toBe("Night 18");
+    expect(report.sub).toBe("Survived · 68 of 68 slain");
+    expect(report.seal).toEqual({ label: "Survived", lost: false });
+    expect(report.verdict).toMatchObject({
+      title: "The wall held.",
+      lost: false,
+    });
+    expect(report.kpis).toHaveLength(6);
+    expect(report.kpis[0]).toMatchObject({
+      key: "ENEMIES SLAIN",
+      value: "68 / 68",
+      sub: "none left standing",
+      tone: "good",
+    });
+    expect(report.kpis[1]).toMatchObject({
+      value: "142 / 220",
+      sub: "standing at dawn",
+    });
+    expect(report.kpis[2]).toMatchObject({
+      value: "74 / 100",
+      sub: "−26 this night",
+    });
+    expect(report.kpis[3]).toMatchObject({
+      value: "+180",
+      sub: "1,240 in the purse",
+    });
+    expect(report.kpis[5]).toMatchObject({
+      value: "1 kept",
+      sub: "1 auto-sold · 6 g",
+    });
+    expect(report.ledger.map((l) => l.label)).toEqual([
+      "Gold earned",
+      "Auto-sold",
+      "Vigils",
+      "Drops kept",
+      "Total gold",
+    ]);
+    expect(report.wall).toMatchObject({
+      value: "74 / 100 HP",
+      ratio: 0.74,
+      note: "Lost 2 palisades · repair 38g",
+    });
+    expect(report.wall.lines[0]).toEqual({
+      label: "Damage taken",
+      value: "−26",
+    });
+    expect(report.spoils).toEqual([
+      {
+        name: "Warden's Cinderblade",
+        rarity: "Rare",
+        color: "#facc15",
+        sold: false,
+      },
+      { name: "Ash Ring", rarity: "Magic", color: "#60a5fa", sold: true },
+    ]);
+    expect(report.progressNote).toContain("next defense is night 19");
+  });
+
+  it("reads a lost night in blood: standing enemies, a downed hero, no loot", () => {
+    const report = buildNightReport(
+      summary({
+        won: false,
+        wallHp: 0,
+        wallDamage: 100,
+        items: [],
+        emptyLootText: "No loot this night.",
+        soldCount: 0,
+        soldGold: 0,
+        soldNote: null,
+        goldEarned: 54,
+        structureNote: null,
+        vigilsEarned: 0,
+      }),
+      { slain: 51, spawned: 68, playerHp: 0, playerHpMax: 220 },
+    );
+    expect(report.sub).toBe("Lost · 51 of 68 slain");
+    expect(report.seal).toEqual({ label: "Lost", lost: true });
+    expect(report.verdict.title).toBe("The wall fell.");
+    expect(report.kpis[0]).toMatchObject({
+      value: "51 / 68",
+      sub: "17 still standing",
+      tone: "plain",
+    });
+    expect(report.kpis[1]).toMatchObject({
+      sub: "fell this night",
+      tone: "bad",
+    });
+    expect(report.kpis[2]).toMatchObject({ tone: "bad" });
+    expect(report.kpis[5]).toMatchObject({ value: "0 kept", tone: "plain" });
+    expect(report.ledger.map((l) => l.label)).not.toContain("Auto-sold");
+    expect(report.spoils).toEqual([]);
+    expect(report.emptyLootText).toBe("No loot this night.");
+    expect(report.spoilsNote).toBe("Every kept drop waits in town.");
+    expect(report.wall.note).toBeNull();
+    expect(report.wall.lines[1]).toMatchObject({ tone: "bad" });
+  });
+
+  it("names the player loss and the plan-less count without a spawn plan", () => {
+    const report = buildNightReport(
+      summary({ won: false, wallHp: 40, wallDamage: 60 }),
+      { slain: 9, spawned: 0, playerHp: 0, playerHpMax: 100 },
+    );
+    expect(report.verdict.title).toBe("The night was lost.");
+    expect(report.sub).toBe("Lost · 9 slain");
+    expect(report.kpis[0]).toMatchObject({
+      value: "9",
+      sub: "no fixed spawn plan",
+    });
+  });
+});

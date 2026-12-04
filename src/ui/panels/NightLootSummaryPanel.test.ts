@@ -177,6 +177,77 @@ describe("NightLootSummaryPanel", () => {
   });
 });
 
+describe("NightLootSummaryPanel report link", () => {
+  const report = {
+    slain: 2,
+    spawned: 2,
+    playerHp: 60,
+    playerHpMax: 100,
+  };
+
+  it("opens the night report from the card and Esc goes back", () => {
+    const listeners = new Map<string, EventListener>();
+    vi.stubGlobal("window", {
+      addEventListener: (type: string, fn: EventListener) => {
+        listeners.set(type, fn);
+      },
+      removeEventListener: (type: string) => {
+        listeners.delete(type);
+      },
+      devicePixelRatio: 1,
+    });
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+      { report },
+    );
+    expect(textsOf(scene)).toContain("NIGHT REPORT");
+    const link = scene
+      .made("rectangle")
+      .find(
+        (z) =>
+          (z as FakeGameObject).last("setData")?.[1] ===
+          "defense-night-report-link",
+      ) as unknown as { emit(e: string): void } | undefined;
+    expect(link).toBeDefined();
+    link?.emit("pointerup");
+
+    const labels = textsOf(scene);
+    expect(labels).toContain("Night 3");
+    expect(labels).toContain("The wall held.");
+    expect(labels).toContain("ENEMIES SLAIN");
+    expect(labels).toContain("Back to summary");
+    expect(labels).toContain("Esc to close · Enter returns to town");
+    expect((panel.root as unknown as FakeGameObject).visible).toBe(false);
+
+    // A second tap while the report is open is ignored.
+    panel.openReport();
+
+    listeners.get("keydown")?.({
+      key: "Escape",
+      code: "Escape",
+      preventDefault: vi.fn(),
+    } as unknown as Event);
+    expect((panel.root as unknown as FakeGameObject).visible).toBe(true);
+    const returnBtn = panel.returnBtn.container as unknown as FakeGameObject;
+    expect(returnBtn.visible).toBe(true);
+  });
+
+  it("has no report link without run counters", () => {
+    const scene = fakeScene();
+    const panel = new NightLootSummaryPanel(
+      asScene(scene),
+      summaryWon(),
+      vi.fn(),
+    );
+    expect(textsOf(scene)).not.toContain("NIGHT REPORT");
+    panel.openReport();
+    expect(textsOf(scene)).not.toContain("Back to summary");
+  });
+});
+
 describe("NightLootSummaryPanel drops and tips", () => {
   it("shows a verdict per kept drop and Equip swaps even with a full bag", () => {
     const worn = owned(1, "cap");
@@ -344,5 +415,18 @@ describe("layoutNightLootSummary", () => {
     expect(L.soldY).toBeNull();
     expect(L.tips?.y).toBeGreaterThan(L.emptyY ?? 0);
     expect(L.button.y).toBeGreaterThan((L.tips?.y ?? 0) + 2 * 56);
+  });
+
+  it("makes room for the night report link above Back to Town", () => {
+    const plain = layoutNightLootSummary(summaryWon(), { rows: 2 });
+    const linked = layoutNightLootSummary(summaryWon(), {
+      rows: 2,
+      report: true,
+    });
+    expect(plain.reportRow).toBeNull();
+    expect(linked.reportRow?.h).toBe(44);
+    expect(linked.reportRow?.y ?? 0).toBeLessThan(linked.button.y);
+    expect(linked.button.y).toBeGreaterThan(plain.button.y);
+    expect(linked.cardTop + linked.cardH).toBeLessThanOrEqual(1200);
   });
 });

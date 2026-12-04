@@ -27,7 +27,12 @@ function ctx(): DefenseRunModeContext {
     enemies: { grunt: { displayName: "Grunt" } },
   } as unknown as DataStore;
   const shared = { tag: "shared" };
-  return { run, store, nightEnd: () => shared as never };
+  return {
+    run,
+    store,
+    progress: { slain: 2, spawned: 3 },
+    nightEnd: () => shared as never,
+  };
 }
 
 describe("defenseRunModeStrategy", () => {
@@ -57,6 +62,7 @@ describe("defenseRunModeStrategy", () => {
         rewardGold: 70,
         jackpotGold: 3,
         save: c.run.save,
+        progress: { slain: 2, spawned: 3 },
       },
     );
     defenseRunModeStrategy("endless").endNight(c, true, "wall");

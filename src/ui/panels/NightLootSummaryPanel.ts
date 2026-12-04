@@ -1,6 +1,10 @@
 import type Phaser from "phaser";
 import { GAME } from "../../config";
 import type { NightLootSummary } from "../../gear/nightLootSummary";
+import {
+  buildNightReport,
+  type NightReportCounters,
+} from "../../gear/nightReportView";
 import type { GearCatalog } from "../../gear/gearTypes";
 import type { SaveGame } from "../../core/save/saveTypes";
 import { uiPartKey } from "../../content/uiParts";
@@ -29,6 +33,7 @@ import {
   layoutNightLootSummary,
   type NightSummaryLayout,
 } from "./nightLootSummaryLayout";
+import { NightReportPanel } from "./NightReportPanel";
 import {
   VERDICT_COLOR,
   VERDICT_LINE,
@@ -61,6 +66,8 @@ export type NightSummaryExtras = {
   drops?: NightDropsContext;
   /** Lost-night Tips (from {@link nightLossTips}). */
   tips?: readonly NightTip[];
+  /** Run counters: with these the card links to the night report screen. */
+  report?: NightReportCounters;
 };
 
 /**
@@ -79,6 +86,9 @@ export class NightLootSummaryPanel {
   private readonly onReturnToTown: () => void;
   private readonly rows: DropRowView[] = [];
   private readonly drops: NightDropsContext | undefined;
+  private readonly summary: NightLootSummary;
+  private readonly reportCounters: NightReportCounters | undefined;
+  private reportPanel: NightReportPanel | null = null;
   private tip: {
     layer: Phaser.GameObjects.Container;
     uid: number;
@@ -94,6 +104,8 @@ export class NightLootSummaryPanel {
     this.scene = scene;
     this.onReturnToTown = onReturnToTown;
     this.drops = extras.drops;
+    this.summary = summary;
+    this.reportCounters = extras.report;
     const built = runDefenseUiFactory(scene, () => this.build(summary, extras));
     this.root = built.root;
     this.returnBtn = built.returnBtn;
@@ -135,6 +147,8 @@ export class NightLootSummaryPanel {
     this.tornDown = true;
     this.unbindKeys();
     this.scene.events.off("shutdown", this.shutdownHandler);
+    this.reportPanel?.destroy();
+    this.reportPanel = null;
     this.root.destroy();
     if (this.returnBtn.container.active !== false) {
       this.returnBtn.container.destroy();
@@ -171,6 +185,7 @@ export class NightLootSummaryPanel {
     const L = layoutNightLootSummary(summary, {
       rows: dropRows ? dropRows.length : fallbackRows.length,
       tips: tips.length,
+      report: !!this.reportCounters,
     });
 
     kit.box(L.cardX, L.cardTop, L.cardW, L.cardH, {
@@ -314,6 +329,8 @@ export class NightLootSummaryPanel {
       });
     }
 
+    if (L.reportRow) this.reportLink(kit, L, L.reportRow.y, L.reportRow.h);
+
     const returnBtn = createTouchButton(
       scene,
       L.centerX,
@@ -338,6 +355,66 @@ export class NightLootSummaryPanel {
       originX: 0.5,
     });
     return { root, returnBtn };
+  }
+
+  /** The card's "Night report" row: the report screen's own link inside the card. */
+  private reportLink(
+    kit: DgKit,
+    L: NightSummaryLayout,
+    y: number,
+    h: number,
+  ): void {
+    kit.box(L.innerL, y, L.innerW, h, {
+      fill: DG_THEME.bgSlot,
+      radius: 6,
+      frame: "dark",
+    });
+    // A two-page book, the report's mark: no icon-strip glyph for it in-game.
+    const gold = hexToInt(DG_THEME.accentGold);
+    const g = this.scene.add.graphics();
+    const gx = L.innerL + 14;
+    const gy = y + h / 2 - 5;
+    g.fillStyle(gold, 1);
+    g.fillRect(gx, gy, 5, 10);
+    g.fillRect(gx + 6, gy, 5, 10);
+    g.fillStyle(0x000000, 1).fillRect(gx + 5, gy, 1, 10);
+    kit.root.add(g);
+    kit.label(L.innerL + 28, y + h / 2, "NIGHT REPORT", {
+      size: 10,
+      bold: true,
+      letterSpacing: 1.2,
+      color: DG_THEME.accentGold,
+      originY: 0.5,
+    });
+    kit.label(L.innerL + L.innerW - 14, y + h / 2, "›", {
+      size: 16,
+      color: DG_THEME.accentGold,
+      originX: 1,
+      originY: 0.5,
+    });
+    const tap = kit.tap(L.innerL, y, L.innerW, h, () => this.openReport());
+    tap.zone.setData("testid", "defense-night-report-link");
+  }
+
+  /** Swap the card for the report screen; the report's Back returns here. */
+  openReport(): void {
+    if (!this.reportCounters || this.reportPanel || this.tornDown) return;
+    playUiSfx(this.scene, "click");
+    this.hideTip();
+    this.root.setVisible(false);
+    this.returnBtn.container.setVisible(false).disableInteractive();
+    this.reportPanel = new NightReportPanel(
+      this.scene,
+      buildNightReport(this.summary, this.reportCounters),
+      () => this.closeReport(),
+    );
+  }
+
+  private closeReport(): void {
+    this.reportPanel = null;
+    if (this.tornDown) return;
+    this.root.setVisible(true);
+    this.returnBtn.container.setVisible(true).setInteractive();
   }
 
   private dropRow(
