@@ -645,6 +645,8 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 .spell-meta { display: flex; justify-content: space-between; font: 10px/1 var(--mono); color: #887d6f; }
 .spell-tags { display: flex; gap: 5px; flex-wrap: wrap; }
 .spell-footer { border-top: 1px solid var(--line-soft); padding-top: 8px; }
+/* The selected spell's editor spans the row under that spell's card. */
+.spell-editor { grid-column: 1 / -1; }
 .spell-tags.tight { margin-top: 3px; }
 
 /* ---------------------------------------------------------------- maps / town */

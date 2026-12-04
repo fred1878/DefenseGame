@@ -192,6 +192,25 @@ function detectResources() {
   };
 }
 
+/**
+ * Drop a worktree registration whose checkout is gone (a deleted Freebuff
+ * chat, a scratch worktree someone removed by hand). `git worktree prune`
+ * deletes only the administration of a missing directory; it never removes
+ * or touches a live checkout, so it is safe from a linked worktree on the
+ * shared bare repo, and a no-op in a plain clone.
+ */
+function pruneStaleWorktrees() {
+  const res = spawnSync("git", ["worktree", "prune", "-v"], {
+    cwd: repoRoot,
+    encoding: "utf8",
+  });
+  // No git, or not a repository: nothing to prune, and setup still runs.
+  if (res.status !== 0) return;
+  const pruned = `${res.stdout ?? ""}${res.stderr ?? ""}`.trim();
+  if (!pruned) return;
+  console.log(`setup: pruned stale worktrees\n${pruned}`);
+}
+
 const destNm = path.join(repoRoot, "node_modules");
 const installed = (rel) => fs.existsSync(path.join(destNm, rel));
 
@@ -213,6 +232,10 @@ const extras = [
 /** `lean`, `lean + coverage`, `lean + tsc + biome + coverage`, ... */
 const label = extras.length ? `lean + ${extras.join(" + ")}` : "lean";
 const resources = detectResources();
+
+// Workspace bootstrap is the one command a fresh checkout runs, so it also
+// clears worktree registrations left behind by checkouts that are gone.
+pruneStaleWorktrees();
 
 // Versions come from package-lock.lean.json (a pruned copy of
 // package-lock.json; see scripts/write-lean-lock.mjs). Refuse a stale one
