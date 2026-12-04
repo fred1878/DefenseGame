@@ -336,6 +336,24 @@
     field.title = `${el.dataset.path} ${message}`;
     el.setAttribute("aria-invalid", "true");
   }
+  /**
+   * Write one input's value into the live doc. Typing and the stepper buttons both
+   * come through here, so an opt-in key (`data-create-path`) is created either way
+   * and a blank number box is refused instead of written as 0.
+   */
+  function commitInput(el) {
+    if (el.type === "number" && (el.value.trim() === "" || !Number.isFinite(Number(el.value)))) {
+      return markFieldInvalid(el, "must be a number");
+    }
+    if (el.hasAttribute("data-create-path") && valueAt(dataRoot(), el.dataset.path) === undefined) {
+      const raw = el.type === "number" ? Number(el.value) : el.value;
+      if (putPath(dataRoot(), el.dataset.path, raw)) markDirty(el);
+      return undefined;
+    }
+    if (setPath(el.dataset.path, el.value)) markDirty(el);
+    return undefined;
+  }
+
   const modRows = (list) => (list || [])
     .map((m) => `<div class="mod-row"><span>${esc(m.stat)}</span><b>${m.value > 0 ? "+" : ""}${m.value}</b></div>`)
     .join("");
@@ -2690,7 +2708,7 @@
       const step = Number(input.step) || 1;
       const decimals = (String(step).split(".")[1] || "").length;
       input.value = String(+((Number(input.value) || 0) + Number(target.dataset.delta) * step).toFixed(Math.max(decimals, 3)));
-      if (setPath(input.dataset.path, input.value)) markDirty(input);
+      commitInput(input);
       return refresh();
     }
     if (act === "toggle") {
@@ -2927,20 +2945,7 @@
       }
       return;
     }
-    if (el.matches("input, select") && el.dataset.path) {
-      if (el.type === "number" && (el.value.trim() === "" || !Number.isFinite(Number(el.value)))) {
-        return markFieldInvalid(el, "must be a number");
-      }
-      // Opt-in fields (a per-family value the loader may not ship yet) write their
-      // key along with the value instead of silently doing nothing.
-      if (el.hasAttribute("data-create-path") && valueAt(dataRoot(), el.dataset.path) === undefined) {
-        const raw = el.type === "number" ? Number(el.value) : el.value;
-        if (putPath(dataRoot(), el.dataset.path, raw)) markDirty(el);
-        return;
-      }
-      if (setPath(el.dataset.path, el.value)) markDirty(el);
-      return;
-    }
+    if (el.matches("input, select") && el.dataset.path) return commitInput(el);
   });
 
   document.addEventListener("change", (e) => {
