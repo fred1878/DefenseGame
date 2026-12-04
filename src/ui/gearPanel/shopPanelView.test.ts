@@ -55,16 +55,9 @@ describe("shopPanelView", () => {
     const s = panelSave(4, 321, [owned(1, "iron_sword")]);
     expect(shopHeader(smith, s, buy())).toMatchObject({
       title: panelShops.blacksmith.title,
-      subtitle: `Night 4 · Level 0/${smithMax}`,
       gold: "321g",
       sellCount: "1 in bag",
     });
-    expect(shopHeader(trader, s, buy()).subtitle).toBe(
-      `Night 4 · Level 0/${traderMax} · New stock every night`,
-    );
-    expect(shopHeader(shopPanelCtx("blacksmith"), s, buy()).subtitle).toMatch(
-      /^Night 4 · Level 0\/0$/,
-    );
     // On the Sell tab the Sell badge counts the filtered list, like the cards
     // and the "Sell all" total beside it.
     const bag = panelSave(4, 321, [
@@ -281,15 +274,21 @@ describe("shopPanelView", () => {
       maxLevel: smithMax,
       cost: panelBuildings.blacksmith.costByLevel[0],
       reroll: 0,
+      canReroll: false,
     });
     const t = panelSave(1, 10);
     t.buildings.trader = 1;
     expect(shopActions(trader, t, buy())).toEqual([]);
-    expect(shopHeader(trader, t, buy()).level).toMatchObject({
+    // Ten gold does not reach a stall's reroll, so its belt chip stays a plate.
+    const tLevel = shopHeader(trader, t, buy()).level;
+    expect(tLevel).toMatchObject({
       level: 1,
       cost: expect.any(Number),
       reroll: expect.any(Number),
+      canReroll: false,
     });
+    t.gold = 5000;
+    expect(shopHeader(trader, t, buy()).level.canReroll).toBe(true);
     t.buildings.trader = traderMax;
     expect(shopHeader(trader, t, buy()).level).toMatchObject({
       maxLevel: traderMax,

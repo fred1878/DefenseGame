@@ -141,7 +141,6 @@ export function filterChips(
 
 export type ShopHeaderView = {
   title: string;
-  subtitle: string;
   gold: string;
   buyCount: string;
   sellCount: string;
@@ -153,6 +152,8 @@ export type ShopHeaderView = {
     cost: number | null;
     /** Trader reroll price at this level (0 = not offered). */
     reroll: number;
+    /** The gold in hand covers that reroll, under the shop's own policy. */
+    canReroll: boolean;
   };
 };
 
@@ -163,9 +164,9 @@ export function shopHeader(
 ): ShopHeaderView {
   const shop = ctx.shop!;
   const info = shopUpgradeInfo(ctx, save);
-  const parts = [`Night ${save.night}`];
-  if (info) parts.push(`Level ${info.level}/${info.maxLevel}`);
-  if (shop.id === "trader") parts.push("New stock every night");
+  // The belt replaces the old night/level line, so it is the one place that
+  // says what the next level costs and whether the gold in hand reaches it.
+  const reroll = info?.rerollCost ?? 0;
   // A chip filters the tab it was tapped on, and switching tabs starts the new
   // one on All. So each badge counts its own tab's current list, and the whole
   // list of the other tab, which reopens unfiltered.
@@ -173,12 +174,13 @@ export function shopHeader(
     state.tab === tab ? state.filter : "all";
   return {
     title: shopTitle(shop.ctx, shop.id),
-    subtitle: parts.join(" · "),
     level: {
       level: info?.level ?? 0,
       maxLevel: info?.maxLevel ?? 0,
       cost: info?.nextCost ?? null,
-      reroll: info?.rerollCost ?? 0,
+      reroll,
+      canReroll:
+        reroll > 0 && hasEnoughGold(save, reroll, shopEconomyPolicy(ctx)),
     },
     gold: `${save.gold}g`,
     buyCount: String(

@@ -62,6 +62,13 @@ const ACTION_Y = 1100;
 /** Chips row: 20px caps under the 26px tab belt, as in the mockup. */
 const CHIP_Y = 158;
 const CHIP_H = 26;
+/** Belt rows, laid out right to left from the belt's own width. */
+const BELT_RANK_W = 56;
+const BELT_REROLL_W = 122;
+const BELT_UPGRADE_W = 168;
+const BELT_GAP = 6;
+/** The rank chip's inset, from the mockup's `.lv` padding. */
+const BELT_RANK_PAD = 6;
 
 type Chip = {
   id: GearFilter | null;
@@ -90,6 +97,8 @@ export class ShopPanel {
   private readonly modal: ModalPanel;
   private readonly goldText: CardLabel;
   /** The level belt under the title: rank, next price and the stall's reroll. */
+  private readonly levelBox: Box;
+  private readonly beltRow: { x: number; y: number; w: number; h: number };
   private readonly levelText: CardLabel;
   private readonly upgradeBtn: ReturnType<DgKit["button"]>;
   private readonly rerollBtn: ReturnType<DgKit["button"]>;
@@ -137,27 +146,32 @@ export class ShopPanel {
     );
     this.goldText = head.gold;
     this.closeTap = head.close;
-    // The mockup's level belt: a rule across the plate's foot, the shop's rank
-    // at the left and what the next level (and a trader reroll) costs at the
-    // right. It replaces the old night/level subtitle line.
-    kit.box(32, 68, 476, 2, { fill: skin.plateEdge, radius: 0 });
-    kit.box(32, 72, 96, 22, {
+    // The mockup's level belt, in the plate's foot the kit opened for it: the
+    // shop's rank at the left, then what the next level (and a stall's reroll)
+    // costs, flush right against the plate.
+    const belt = head.belt;
+    const mid = belt.y + belt.h / 2;
+    const upgradeX = belt.x + belt.w - BELT_UPGRADE_W;
+    const rerollX = upgradeX - BELT_GAP - BELT_REROLL_W;
+    this.beltRow = belt;
+    // The rank chip hugs its text like the mockup's `.lv`; `refresh` resizes it.
+    this.levelBox = kit.box(belt.x, belt.y, BELT_RANK_W, belt.h, {
       fill: skin.lvFace,
       stroke: skin.lvEdge,
       strokeWidth: 1,
       radius: 0,
     });
-    this.levelText = kit.label(42, 83, "", {
+    this.levelText = kit.label(belt.x + BELT_RANK_PAD, mid, "", {
       size: 9,
       bold: true,
       color: skin.lvInk,
       originY: 0.5,
     });
     this.upgradeBtn = kit.button(
-      340,
-      72,
-      168,
-      22,
+      upgradeX,
+      belt.y,
+      BELT_UPGRADE_W,
+      belt.h,
       "",
       "neutral",
       "arrowUp",
@@ -165,10 +179,10 @@ export class ShopPanel {
       { size: 9 },
     );
     this.rerollBtn = kit.button(
-      212,
-      72,
-      122,
-      22,
+      rerollX,
+      belt.y,
+      BELT_REROLL_W,
+      belt.h,
       "",
       "neutral",
       "refresh",
@@ -365,6 +379,10 @@ export class ShopPanel {
     // The level belt: the rank, then what the next level (and a reroll) costs.
     const lv = head.level;
     this.levelText.setText(`LV ${lv.level} / ${lv.maxLevel}`);
+    const rankW = this.levelText.width() + BELT_RANK_PAD * 2;
+    if (Math.abs(rankW - this.levelBox.w) > 0.5) {
+      this.levelBox.move(this.beltRow.x, this.beltRow.y, rankW, this.beltRow.h);
+    }
     this.upgradeBtn.set({
       label: lv.cost !== null ? `Upgrade · ${lv.cost}g` : "Max level",
       enabled: lv.cost !== null,
@@ -374,13 +392,12 @@ export class ShopPanel {
     // face, dark ink and a bold name against the quiet plates beside it. Without
     // the gold it stays a plain plate that still taps for the refusal.
     const rerollOn = lv.reroll > 0;
-    const canReroll = rerollOn && save.gold >= lv.reroll;
     this.rerollBtn.set({
       label: `Reroll · ${lv.reroll}g`,
       visible: rerollOn,
       enabled: rerollOn,
     });
-    this.paintRerollChip(canReroll);
+    this.paintRerollChip(lv.canReroll);
     const wants = st.tab === "requests";
     this.tabs.set(st.tab === "shop" ? 0 : wants ? 2 : 1, [
       head.buyCount,

@@ -639,6 +639,39 @@ function paintTabFace(
   tab.box.g.fillRect(tab.x + 1, tab.box.y + tab.box.h - 4, w - 2, 3);
 }
 
+/** Every panel's header plate, and the belt row inside its foot. */
+const HEADER = { x: 16, y: 20, w: 508, h: 80 } as const;
+const BELT = { x: 32, y: 72, w: 476, h: 22 } as const;
+
+/** Tab contents: a 12px mark, 7px to the name, 6px before the count. */
+const TAB_ICON = 12;
+const TAB_GAP = 7;
+const TAB_COUNT_GAP = 6;
+
+/**
+ * Centre a tab's mark, name and count as one group on the tab's own midline.
+ * Run after the texts change: the group is measured from what it shows.
+ */
+function placeTabContents(
+  tab: {
+    x: number;
+    box: Box;
+    label: CardLabel;
+    count: CardLabel;
+    icon: Phaser.GameObjects.Image | null;
+  },
+  w: number,
+): void {
+  const lw = tab.label.width();
+  const cw = tab.count.width();
+  const total = TAB_ICON + TAB_GAP + lw + (cw ? TAB_COUNT_GAP + cw : 0);
+  const left = tab.x + w / 2 - total / 2;
+  const mid = tab.box.y + tab.box.h / 2;
+  tab.icon?.setPosition(left + TAB_ICON / 2, mid);
+  tab.label.setPosition(left + TAB_ICON + TAB_GAP, mid);
+  tab.count.setPosition(left + TAB_ICON + TAB_GAP + lw + TAB_COUNT_GAP, mid);
+}
+
 /** One tab of the segmented control: face, underline, label and count inks. */
 function paintTab(
   skin: ShopSkin | undefined,
@@ -660,16 +693,7 @@ function paintTab(
   tab.count.setColor(on && skin ? skin.tabCount : ink);
   tab.icon?.setAlpha(on ? 1 : 0.55);
   tab.count.setText(count);
-  // Centre icon, label and count as one group, on the tab's own midline: the
-  // mockup's 7px gap between the mark and the name, 6px before the count.
-  const lw = tab.label.width();
-  const cw = tab.count.width();
-  const total = 12 + 7 + lw + (cw ? 6 + cw : 0);
-  const left = tab.x + w / 2 - total / 2;
-  const mid = tab.box.y + tab.box.h / 2;
-  tab.icon?.setPosition(left + 6, mid);
-  tab.label.setPosition(left + 19, mid);
-  tab.count.setPosition(left + 19 + lw + 6, mid);
+  placeTabContents(tab, w);
 }
 
 export class DgKit {
@@ -1252,16 +1276,18 @@ export class DgKit {
     subtitle: CardLabel;
     gold: CardLabel;
     close: Tap;
+    /** The plate's foot: where a level belt's row goes (drawn with `belt`). */
+    belt: { x: number; y: number; w: number; h: number };
   } {
     const skin = this.skin;
     // A shop leaves the plate's foot to its level belt, so the title row (and
     // with it the crest, the purse and the close) lifts to sit above it.
     const mid = opts.belt ? 45 : 52;
     this.box(
-      16,
-      20,
-      508,
-      80,
+      HEADER.x,
+      HEADER.y,
+      HEADER.w,
+      HEADER.h,
       skin
         ? {
             fill: skin.plate,
@@ -1282,20 +1308,35 @@ export class DgKit {
     // A shop's name carries its plate: the mockup sets it at 26px, centred on
     // the crest's line. The shared DG panels keep the quieter 17px title.
     const titlePx = skin && opts.belt ? 26 : 17;
-    const titleText = this.label(96, opts.belt ? mid - 13 : 30, title, {
-      size: titlePx,
-      title: true,
-      ...(skin ? { color: skin.titleInk } : {}),
-    });
+    const titleText = this.label(
+      96,
+      opts.belt ? mid - titlePx / 2 : 30,
+      title,
+      {
+        size: titlePx,
+        title: true,
+        ...(skin ? { color: skin.titleInk } : {}),
+      },
+    );
+    // The belt says what the subtitle used to, so a belted header leaves it
+    // empty rather than letting a caller write a second line into the belt row.
     const subtitle = this.label(97, 56, "", {
       size: 9,
       color: skin?.inkSoft ?? DG_THEME.textSecondary,
-    });
+    }).setVisible(!opts.belt);
+    if (opts.belt) {
+      // The mockup's `.levelbar`: a dark rule across the plate's foot, with the
+      // belt's own row (rank, buttons) laid out by the caller inside it.
+      this.box(BELT.x, BELT.y - 4, BELT.w, 2, {
+        fill: skin ? skin.plateEdge : DG_THEME.borderIron,
+        radius: 0,
+      });
+    }
     const gold = opts.pill === false ? this.noGold() : this.goldPill(mid);
     this.closeButton(492, mid);
     // Generous hit area for the close button (touch).
     const close = this.tap(464, mid - 32, 60, 64, onClose);
-    return { title: titleText, subtitle, gold, close };
+    return { title: titleText, subtitle, gold, close, belt: { ...BELT } };
   }
 
   /** Header without a gold pill: a hidden text keeps the return shape. */
@@ -1385,28 +1426,33 @@ export class DgKit {
           },
     );
     const w = (508 - 8 - 4 * (defs.length - 1)) / defs.length;
+    const y = 114;
+    const h = 32;
     const parts = defs.map((d, i) => {
       const x = 20 + i * (w + 4);
-      const box = this.box(x, 114, w, 32, {
+      const box = this.box(x, y, w, h, {
         fill: skin?.belt ?? DG_THEME.bgSlot,
         radius: skin ? 0 : 9,
       });
       // The tab face's tooth, over the fill and under its own contents.
-      if (skin) this.grain(x, 114, w, 32);
-      const icon = this.icon(x + w / 2 - 34, 130, d.icon, 12);
-      const label = this.label(x + w / 2 - 24, 130, d.label.toUpperCase(), {
+      if (skin) this.grain(x, y, w, h);
+      const icon = this.icon(x, y + h / 2, d.icon, TAB_ICON);
+      const label = this.label(x, y + h / 2, d.label.toUpperCase(), {
         size: 9,
         title: true,
         originY: 0.5,
         ...(skin ? { color: skin.tabInk } : {}),
       });
-      const count = this.label(x + w / 2, 130, "", {
+      const count = this.label(x, y + h / 2, "", {
         size: 8,
         color: skin?.tabInk ?? DG_THEME.textSecondary,
         originY: 0.5,
       });
-      const tap = this.tap(x, 114, w, 32, d.onTap);
-      return { x, box, icon, label, count, tap };
+      const tap = this.tap(x, y, w, h, d.onTap);
+      const part = { x, box, icon, label, count, tap };
+      // Laid out once here with the count still empty, then on every `set`.
+      placeTabContents(part, w);
+      return part;
     });
     return {
       taps: parts.map((p) => p.tap),
