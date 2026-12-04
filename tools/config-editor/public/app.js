@@ -993,8 +993,8 @@
         <tbody>${rows.map((r) => {
           const total = RARITY_ORDER.reduce((n, k) => n + (r.weights[k] || 0), 0) || 1;
           return `<tr>
-            <td class="from"><input class="cell-input" type="number" value="${r.fromLevel}" data-dirty-input data-path="rarityByLevel.${base}.${rows.indexOf(r)}.fromLevel"></td>
-            ${RARITY_ORDER.map((k) => `<td class="num"><input class="cell-input" type="number" value="${r.weights[k] ?? 0}" data-dirty-input data-path="rarityByLevel.${base}.${rows.indexOf(r)}.weights.${k}"></td>`).join("")}
+            <td class="from"><input class="cell-input" type="number" value="${r.fromLevel}" data-dirty-input data-path="tables.${base}.rarityByLevel.${rows.indexOf(r)}.fromLevel"></td>
+            ${RARITY_ORDER.map((k) => `<td class="num"><input class="cell-input" type="number" value="${r.weights[k] ?? 0}" data-dirty-input data-path="tables.${base}.rarityByLevel.${rows.indexOf(r)}.weights.${k}"></td>`).join("")}
             <td><div class="stack-bar">${RARITY_ORDER.map((k) => `<i style="width:${((r.weights[k] || 0) / total) * 100}%;background:${rarityColor(k)}"></i>`).join("")}</div></td>
           </tr>`;
         }).join("")}
