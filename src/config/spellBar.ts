@@ -26,9 +26,9 @@ const TOWN_SORT_BAR_SCALE = HUD_SPELL_BAR_2X_SCALE;
  * Bar grid top is below the wrapped hint so 2× slots do not cover instruction copy.
  */
 export const TOWN_SPELL_SORT_PANEL = {
-  titleY: 40,
-  /** Loadout page tabs under the title. */
-  pageTabsY: 72,
+  titleY: 55,
+  /** Loadout page tabs under the title, close to the bar plate. */
+  pageTabsY: 98,
   pageTabHeightPx: 32,
   pageTabSideMarginPx: 10,
   pageTabGapPx: 5,
@@ -39,7 +39,9 @@ export const TOWN_SPELL_SORT_PANEL = {
    * Card bottom to the top edge of the school chips; the card height changes
    * with the slot. Chips are drawn centred, so the panel adds half their height.
    */
-  cardToChipsGapY: 16,
+  cardToChipsGapY: 12,
+  /** Chips to the "Known spells" line, and that line to the pool grid. */
+  chipToPoolHeaderGapY: 20,
   poolHeaderToGridGapY: 14,
   doneBelowPoolGapY: 16,
   /** Side-by-side footer: Clear all + Done. */

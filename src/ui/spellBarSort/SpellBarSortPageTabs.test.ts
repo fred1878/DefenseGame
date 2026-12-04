@@ -7,6 +7,9 @@ import {
   fakeScene,
   type FakeGameObject,
 } from "../../test/fakeScene";
+import { scaleUiX } from "../../config/uiScale";
+import { PARCHMENT_TEXTURE } from "../../content/parchment";
+import { fakeGameObject as fakeObject } from "../../test/fakeScene";
 import { PARCHMENT } from "./spellBarParchment";
 import {
   renderSpellBarPageTabs,
@@ -78,6 +81,33 @@ describe("renderSpellBarPageTabs", () => {
     frames[0]!.emit("pointerdown");
     expect(onTap).toHaveBeenLastCalledWith(0);
     expect(onTap).toHaveBeenCalledTimes(2);
+  });
+
+  it("lays a torn paper sheet under each tab face", () => {
+    const scene = fakeScene({ textures: [PARCHMENT_TEXTURE.paper] });
+    (scene.add as unknown as Record<string, unknown>).nineslice = () =>
+      fakeObject("nineslice");
+    const layer = fakeGameObject("container");
+    renderSpellBarPageTabs(
+      asScene(scene),
+      layer as unknown as Phaser.GameObjects.Container,
+      row(),
+    );
+    const art = (layer.list as FakeGameObject[]).filter(
+      (k) => k.kind === "nineslice",
+    );
+    expect(art).toHaveLength(tabs.length);
+    expect(art[0]!.args[2]).toBe(PARCHMENT_TEXTURE.paper);
+  });
+
+  it("rings the active tab in wax and leaves the others plain", () => {
+    const { frames } = render();
+    expect(frames[0]!.last("setStrokeStyle")).toEqual([
+      scaleUiX(2),
+      PARCHMENT.wax,
+      0.5,
+    ]);
+    expect(frames[1]!.last("setStrokeStyle")).toEqual([1, PARCHMENT.paper3, 1]);
   });
 
   it("destroys the previous row when rebuilt", () => {

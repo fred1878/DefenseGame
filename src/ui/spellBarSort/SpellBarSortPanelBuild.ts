@@ -73,11 +73,10 @@ const POOL_LABEL_BELOW_ICON_Y = 16;
 const CHIP_SIDE_MARGIN_PX = 10;
 const CHIP_HEIGHT_PX = 22;
 const CHIP_GAP_PX = 3;
-const CHIP_TO_POOL_HEADER_PX = 16;
 const CARD_SIDE_MARGIN_PX = 8;
 /** Paper around the bar grid: inner gap only, the slots do not move. */
-const BAR_PLATE_SIDE_PAD_PX = 22;
-const BAR_PLATE_TOP_PAD_PX = 30;
+const BAR_PLATE_SIDE_PAD_PX = 24;
+const BAR_PLATE_TOP_PAD_PX = 24;
 const BAR_PLATE_BOTTOM_PAD_PX = 16;
 
 export type SpellBarSortPanelHandlers = {
@@ -293,7 +292,9 @@ export function buildSpellBarSortPanelUi(
   /** Chips are centred on their layer row, hence the half height. */
   const chipY = (): number => chipTopY() + scaleUiY(CHIP_HEIGHT_PX) / 2;
   const headerY = (): number =>
-    chipTopY() + scaleUiY(CHIP_HEIGHT_PX) + scaleUiY(CHIP_TO_POOL_HEADER_PX);
+    chipTopY() +
+    scaleUiY(CHIP_HEIGHT_PX) +
+    scaleUiY(panelLayout.chipToPoolHeaderGapY);
   const poolTopY = (): number =>
     headerY() + scaleUiY(panelLayout.poolHeaderToGridGapY);
 
