@@ -26,16 +26,31 @@ const TOWN_SORT_BAR_SCALE = HUD_SPELL_BAR_2X_SCALE;
  * Bar grid top is below the wrapped hint so 2× slots do not cover instruction copy.
  */
 export const TOWN_SPELL_SORT_PANEL = {
-  titleY: 58,
-  /** Loadout page tabs between the title and the wrapped hint. */
-  pageTabsY: 96,
-  pageTabHeightPx: 32,
-  pageTabSideMarginPx: 18,
-  pageTabGapPx: 6,
-  hintY: 118,
-  barGridTopY: 206,
-  poolHeaderToGridGapY: 24,
-  doneBelowPoolGapY: 28,
+  titleY: 45,
+  /** Loadout page tabs under the title, close to the bar plate. */
+  pageTabsY: 87,
+  pageTabHeightPx: 42,
+  /** Clears the page sheet's desk strip and torn edge, like the chips. */
+  pageTabSideMarginPx: 15,
+  pageTabGapPx: 5,
+  barGridTopY: 182,
+  /** Selected-slot card below the bar plate. */
+  cardTopGapY: 12,
+  /**
+   * Floor for the selected slot's card band. The band itself is the height the
+   * pool's rows leave free, so no card can be tall enough to move the chips or
+   * the pool out from under the finger tapping them.
+   */
+  cardBandMinHeightPx: 120,
+  /**
+   * Reserved card band to the top edge of the school chips. Chips are drawn
+   * centred, so the panel adds half their height.
+   */
+  cardToChipsGapY: 12,
+  /** Chips to the "Known spells" line, and that line to the pool grid. */
+  chipToPoolHeaderGapY: 20,
+  poolHeaderToGridGapY: 14,
+  doneBelowPoolGapY: 16,
   /** Side-by-side footer: Clear all + Done. */
   footerButtonWidthPx: 140,
   footerButtonGapPx: 12,
