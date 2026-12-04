@@ -420,15 +420,15 @@ export class ShopPanel {
     const rankW = BELT_RANK_PAD * 2 + this.levelText.width();
     this.levelBox.move(this.beltRow.x, this.beltRow.y, rankW, this.beltRow.h);
     paintLevelPlate(this.levelBox, skin.levelPlate);
-    // The mockup's belt controls: uppercase, a trailing › on the one that opens
-    // the sheet, and the same lit plate under the rank chip and both buttons.
+    // The mockup's belt controls: uppercase, their price in the purse's own
+    // lowercase `g`, and the same lit plate under the rank chip and both.
     this.upgradeBtn.set({
-      label: lv.cost !== null ? `UPGRADE · ${lv.cost}G ›` : "MAX LEVEL ›",
+      label: lv.cost !== null ? `UPGRADE · ${lv.cost}g` : "MAX LEVEL",
       enabled: lv.cost !== null,
     });
     const showsReroll = lv.reroll > 0;
     this.rerollBtn.set({
-      label: `REROLL · ${lv.reroll}G`,
+      label: `REROLL · ${lv.reroll}g`,
       visible: showsReroll,
       enabled: showsReroll,
     });
