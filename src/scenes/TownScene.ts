@@ -71,6 +71,11 @@ import {
   type TownHud,
 } from "./town/TownHeader";
 import { TownOverlays } from "./town/TownOverlays";
+import { GAME } from "../config";
+import {
+  readSafeInsets,
+  townPlateBottomLimit,
+} from "../ui/layout/screenLayout";
 import { dismissTownSetupScenes } from "./town/townSetupSceneLifecycle";
 import {
   collectTownUiTapTargets,
@@ -154,6 +159,9 @@ export class TownScene extends Phaser.Scene {
           this.buildingView(store, buildingId, def, growth),
         onTap: (buildingId, def) =>
           this.onTownBuildingTap(store, buildingId, def),
+        // The bar rides above the home indicator; the lowest plates (the Yard)
+        // stop with it instead of sliding under it.
+        plateBottomLimit: townPlateBottomLimit(GAME.height, readSafeInsets()),
       },
     );
     for (const c of controls) {

@@ -141,6 +141,25 @@ export function townBottomBarTop(
 }
 
 /**
+ * Clearance a town name plate keeps above the bottom bar. At rest the lowest
+ * plot (Gravewright's Yard, plate anchor y 1004) ends exactly this far above
+ * the bar, so the limit below leaves the default layout untouched.
+ */
+const TOWN_PLATE_BAR_GAP = 4;
+
+/**
+ * Lowest y a town name plate (and its tap box) may reach: the top edge of the
+ * bottom bar less its clearance. Without it a home-indicator inset lifts the
+ * bar over the Yard's plate, which then draws and taps under the bar.
+ */
+export function townPlateBottomLimit(
+  sceneHeight: number,
+  safe: SafeInsets,
+): number {
+  return townBottomBarTop(sceneHeight, safe) - TOWN_PLATE_BAR_GAP;
+}
+
+/**
  * The bottom row's one anchor: the bottom edge of the Debug / Talents / Gear art,
  * 22 px above the bar's bottom edge (16 px art cap, 2 px silver rail, 4 px of
  * air). Nothing else feeds the row's Y: each button hangs off this baseline by
