@@ -352,18 +352,35 @@ function moveButton(box: Box, btn: Button, o: ButtonSetOpts): void {
   btn.tap.move(box.x, box.y, box.w, box.h);
 }
 
-/** Icon sits left of the label; together they are centred. */
+/** A button's leading mark, and the gap it leaves before the label. */
+const BUTTON_MARK = 20;
+const BUTTON_MARK_GAP = 4;
+
+/**
+ * Room a button's mark and the gap after it take before its label — the width
+ * the mark adds to a button, so a button sized to its own text adds this and
+ * its padding and the mark still clears the edge.
+ */
+export function buttonMarkWidth(markPx: number = BUTTON_MARK): number {
+  return markPx + BUTTON_MARK_GAP;
+}
+
+/** Mark left of the label; together they are centred as one group in `box`. */
 function layoutButtonContent(
   box: Box,
   text: CardLabel,
   iconImg: Phaser.GameObjects.Image | null,
   icon: UiIconName | null,
+  markPx: number,
 ): void {
   const labelW = text.width();
-  const iconW = icon && iconImg ? 28 : 0;
+  const markW = icon && iconImg ? buttonMarkWidth(markPx) : 0;
   const cx = box.x + box.w / 2;
-  text.setPosition(cx + iconW / 2, box.y + box.h / 2);
-  iconImg?.setPosition(cx - labelW / 2 - iconW / 2 + 4, box.y + box.h / 2);
+  text.setPosition(cx + markW / 2, box.y + box.h / 2);
+  iconImg?.setPosition(
+    cx - labelW / 2 - markW / 2 + markPx / 2,
+    box.y + box.h / 2,
+  );
 }
 
 /** Visibility / pressability pass for the box, label and icon. */
@@ -636,7 +653,7 @@ function paintTileFace(
  */
 function paintTabFace(
   skin: ShopSkin | undefined,
-  tab: { x: number; box: Box },
+  tab: Pick<TabPart, "x" | "box">,
   on: boolean,
   w: number,
 ): void {
@@ -719,20 +736,20 @@ const TAB_ICON = 12;
 const TAB_GAP = 7;
 const TAB_COUNT_GAP = 6;
 
+/** One tab of the segmented control: its plate, mark, name and count. */
+type TabPart = {
+  x: number;
+  box: Box;
+  icon: Phaser.GameObjects.Image | null;
+  label: CardLabel;
+  count: CardLabel;
+};
+
 /**
  * Centre a tab's mark, name and count as one group on the tab's own midline.
  * Run after the texts change: the group is measured from what it shows.
  */
-function placeTabContents(
-  tab: {
-    x: number;
-    box: Box;
-    label: CardLabel;
-    count: CardLabel;
-    icon: Phaser.GameObjects.Image | null;
-  },
-  w: number,
-): void {
+function placeTabContents(tab: TabPart, w: number): void {
   const lw = tab.label.width();
   const cw = tab.count.width();
   const total = TAB_ICON + TAB_GAP + lw + (cw ? TAB_COUNT_GAP + cw : 0);
@@ -746,13 +763,7 @@ function placeTabContents(
 /** One tab of the segmented control: face, underline, label and count inks. */
 function paintTab(
   skin: ShopSkin | undefined,
-  tab: {
-    x: number;
-    box: Box;
-    label: CardLabel;
-    count: CardLabel;
-    icon: Phaser.GameObjects.Image | null;
-  },
+  tab: TabPart,
   on: boolean,
   w: number,
   count: string,
@@ -1015,9 +1026,10 @@ export class DgKit {
     style: ActionStyle,
     icon: UiIconName | null,
     onTap: () => void,
-    opts: { size?: number; radius?: number } = {},
+    opts: { size?: number; radius?: number; iconPx?: number } = {},
   ): Button {
     const radius = opts.radius ?? 12;
+    const markPx = opts.iconPx ?? BUTTON_MARK;
     const skin = this.skin;
     const paintBox = (s: ActionStyle): BoxStyle => {
       if (skin) {
@@ -1053,7 +1065,13 @@ export class DgKit {
     };
     const ink = skin ? skinButtonFace(skin, style).ink : undefined;
     const box = this.box(x, y, w, h, paintBox(style));
-    const iconImg = this.icon(x + w / 2, y + h / 2, icon ?? "coins", 20, ink);
+    const iconImg = this.icon(
+      x + w / 2,
+      y + h / 2,
+      icon ?? "coins",
+      markPx,
+      ink,
+    );
     const text = this.label(x + w / 2, y + h / 2, label, {
       size: opts.size ?? 16,
       title: true,
@@ -1076,10 +1094,10 @@ export class DgKit {
         moveButton(box, btn, o);
         if (o.label !== undefined) text.setText(o.label);
         if (o.icon !== undefined) curIcon = o.icon;
-        if (curIcon) this.setIcon(iconImg, curIcon, 20);
+        if (curIcon) this.setIcon(iconImg, curIcon, markPx);
         if (o.enabled !== undefined) btn.enabled = o.enabled;
         if (o.visible !== undefined) btn.visible = o.visible;
-        layoutButtonContent(box, text, iconImg, curIcon);
+        layoutButtonContent(box, text, iconImg, curIcon, markPx);
         paintButtonVisibility(box, text, iconImg, btn, !!curIcon);
       },
     };
