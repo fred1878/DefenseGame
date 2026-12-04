@@ -234,7 +234,7 @@ PR base. Thresholds are flags on the script (`--time-regress`,
 
 `.github/workflows/menu-performance.yml` runs on PRs to `main` that touch
 `src/ui`, `src/scenes`, `src/gear`, `src/content`, `src/core`, `src/input`,
-`src/systems`, `public/data`, the build or the harness, and on manual dispatch
+`src/systems`, the build or the harness, and on manual dispatch
 (inputs: `baseline_ref`, `runs`, `cpu`, `dpr`, `gate`). It builds the PR head
 and base as E2E builds, runs the interleaved A/B, writes the table to the job
 summary and uploads `perf-menu-results/` (JSON, markdown) for 14 days. No
