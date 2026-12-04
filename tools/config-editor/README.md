@@ -16,14 +16,62 @@ GitHub and saves by committing to a branch and opening a PR.
   JSON path, and Save commits the changed files to a fresh `config-studio/<stamp>` branch, opens a
   PR, and shows its checks with a Merge button.
 
-Save validates the changed documents first (`public/validate.js`, mirroring
+Save validates every loaded document first (`public/validate.js`, mirroring
 `src/core/data/normalize*.ts`): non-finite numbers (a number field typed as `1e999` becomes
-`Infinity`, which JSON writes as `null`), empty strings, `null`, and the enemy checks boot
-enforces — damage above 0, challenge rating 0 or more, a known behaviour and damage type, and
-`combat.melee.meleeChaseStandoffWu` for melee chasers, plus the structures/buildings rules boot
-enforces (three or more tiers per type, one Yard cap/tier row per level, `maxLevel` matching
-`costByLevel`). Anything invalid outlines the field and blocks the commit; the header pill counts the
-problems.
+`Infinity`, which JSON writes as `null`), empty strings, `null`, the enemy checks boot enforces —
+damage above 0, challenge rating 0 or more, a known behaviour and damage type, and
+`combat.melee.meleeChaseStandoffWu` for melee chasers — and the structures rules boot enforces
+(three or more tiers per type, one Yard cap/tier row per level, whole-number costs and caps,
+`tierByYardLevel` inside the longest ladder, breach percentages in `(0, 1]` and
+`defaultDetourCells <= maxDetourCells`). It also checks references *between* files: a wave group's
+`enemyId`, a unique's `baseId`, a shop's consumables, a town slot's `buildingId`, the default map
+and a pact's trees must all exist. Anything invalid outlines the field (or the table cell), blocks
+the commit and is counted in the header pill, so a stale reference cannot reach a PR.
+
+## Adding, duplicating and deleting rows
+
+The add, duplicate and delete controls edit the live document, not a mockup:
+
+- **+ New enemy** (Enemies, desktop toolbar or mobile header) clones the first enemy's shape under
+  a fresh `enemy` id, selects it, and marks `enemies.json` dirty. **⧉ / 🗑** on the detail header
+  duplicate (`<id>_copy`) or delete a row; deleting an enemy a wave still spawns is allowed, and the
+  cross-file check then names every group that needs a new enemy.
+- **+ Add group** (Waves) appends a spawn group after the night's last one, selects it, and **Duplicate
+  / Remove** on the group card work on that array. The Elite switch writes `hpMul` 1 ↔ 2.
+- **+ Spell** (Spells) clones the first spell definition with a new id and name.
+- A map obstacle row's **Remove** deletes that obstacle.
+- **+ Key** on a free-form settings page (Gameplay, Enemy AI, Entity physics, Spell input) adds a
+  scalar to that card after a name/type/value check, so a new tuning key can be authored here and
+  saved with the rest of the document.
+
+Ids are generated to avoid collisions, every one of these changes marks the page dirty, and the
+whole document is what gets committed — so an added or removed row survives both a reload (see the
+draft below) and a save.
+
+## Unsaved edits survive a reload
+
+Each edit writes a debounced draft to `localStorage` (`config-studio.draft`): the dirty documents,
+the changed paths and the time. A discarded phone tab therefore comes back with an **Unsaved edits —
+… Restore / Discard** bar under the header after the configs load. Restore re-applies the stored
+documents; Discard drops them. The draft is cleared on a successful commit, on Revert, and when the
+app is pointed at the offline snapshot. It is only offered when it came from the same mode and
+repository as the documents currently loaded.
+
+## Review, stale files and one PR per session
+
+Save validates, then asks GitHub for the blob shas of the files it is about to write. If one of them
+changed on the base branch since this tab read it, a sheet names the file and offers **Reload and keep
+my edits**: the documents are reloaded, the scalar values typed here are re-applied by path, and
+anything structural (an added row) is reported as skipped instead of silently overwriting the other
+change.
+
+Otherwise a review sheet lists every value that differs from the loaded file (`file · path · before →
+after`), grouped by file, and only **Commit N changes** writes them. The commit message names the
+files, and the PR body carries the first dozen value changes.
+
+The first save of a session opens `config-studio/<stamp>` and its PR; later saves in the same session
+(or a restored tab with a remembered open PR) append a commit to that branch, so two edits cost one
+pull request and one run of `verify`/`e2e`. The branch is forgotten after a merge.
 
 ## Reopening a pull request
 
@@ -53,6 +101,11 @@ new token to keep editing* — the sidebar and status bar read **token refused**
 sheet opens with the same reason and a token field. It is raised both when the stored token fails
 at load and when a save, check refresh, branch update or merge is refused mid-session.
 
+The same banner covers every other reason a load can fail: offline (a fetch that never reaches
+`api.github.com`), GitHub's rate limit, a 5xx, or a bad repository/branch. In those cases it says
+why, the status bar reads **github unreachable — not saving**, and the banner offers **Retry**
+instead of a token field — so an unreachable API cannot look like a valid read-only snapshot either.
+
 `main` is protected, so the app cannot write to it directly: every save is a branch plus a PR, and
 the repository's `verify`/`e2e` checks still gate the merge. The merge button is disabled until the
 head commit's checks are green.
@@ -61,7 +114,10 @@ head commit's checks are green.
 
 `stub/server.js` is a Bun-only, dependency-free, in-memory stand-in for the handful of
 `api.github.com` endpoints the app uses. Nothing leaves the process: it seeds the blobs at
-`HEAD` from git, and commits, branches, PRs and merges exist only in memory.
+`HEAD` from git, and commits, branches, PRs and merges exist only in memory. It implements the
+read path (`contents`, `git/ref`, `git/trees` at a commit or tree sha), the write path (`blobs`,
+`trees`, `commits`, `refs` create and PATCH — a push to an existing branch fast-forwards it and
+moves its open PR), and the PR path (`pulls` list/get/create/patch, `update-branch`, `merge`).
 
 ```sh
 "$FREEBUFF_BUN" run tools/config-editor/stub/server.js      # http://127.0.0.1:8788
@@ -83,10 +139,24 @@ checked without opening GitHub.
 
 `public/` is the whole app (no build step, no dependencies):
 
-- `index.html` — shell, connect and PR sheets.
-- `app.js` — the twenty page renderers, path-tagged editing, save/revert, PR panel.
-- `github.js` — contents/blob/tree/commit/ref/pull API calls.
+- `index.html` — shell, connect, review, stale and PR sheets.
+- `app.js` — the twenty page renderers, path-tagged editing, add/duplicate/delete, drafts,
+  save/revert, review and PR panel.
+- `github.js` — contents/blob/tree/commit/ref/pull API calls, parallel loads, base-branch shas.
+- `validate.js` — per-file boot parity plus cross-file references.
 - `styles.css` — the layout, including the container-driven mobile mode.
-- `sample-data.js` — offline snapshot.
+- `sample-data.js` — offline snapshot, generated (see below).
 
-`stub/` (outside `public/`, so it is never deployed) holds the local API stub.
+`stub/` (outside `public/`, so it is never deployed) holds the local API stub, and
+`scripts/make-snapshot.mjs` regenerates the fallback.
+
+## Regenerating the offline snapshot
+
+`public/sample-data.js` is generated from `public/data`, not hand-copied, so the read-only fallback
+cannot drift from the configs it stands in for. Run it before deploying and commit the result:
+
+```sh
+"$FREEBUFF_BUN" tools/config-editor/scripts/make-snapshot.mjs
+```
+
+The file records `generatedAt` and the file list, and the editor only reads its `data`.

@@ -226,6 +226,23 @@ function createRef(body) {
   return json(201, { ref, object: { sha: body.sha, type: "commit" } });
 }
 
+/** A push to an existing branch: fast-forward only, and open PRs follow it. */
+function updateRef(body, refPath) {
+  const name = String(refPath || "").replace(/^heads\//, "");
+  const current = refs.get(name);
+  if (!current) fail(404, "Not Found");
+  if (!commits.has(body?.sha)) fail(422, `Object does not exist [${body.sha}]`);
+  if (!body?.force && !isAncestor(current, body.sha)) fail(422, "Update is not a fast forward");
+  refs.set(name, body.sha);
+  for (const pr of pulls) {
+    if (!pr.merged && !pr.closed && pr.head === name) {
+      pr.headSha = body.sha;
+      scheduleChecks(body.sha);
+    }
+  }
+  return json(200, refJson(name));
+}
+
 function listPulls(query) {
   const state = query.get("state") || "open";
   const head = query.get("head");
@@ -397,8 +414,16 @@ function handle(method, url, body) {
     const [, kind, ...more] = rest;
     if (kind === "ref" && method === "GET") return json(200, refJson(more.join("/").replace(/^heads\//, "")));
     if (kind === "refs" && method === "POST") return createRef(body);
+    if (kind === "refs" && method === "PATCH") return updateRef(body, more.join("/"));
     if (kind === "blobs" && method === "POST") return createBlob(body);
     if (kind === "trees" && method === "POST") return createTree(body);
+    if (kind === "trees" && method === "GET") {
+      // GitHub resolves a commit sha to its tree here; the editor asks for both.
+      const sha = trees.has(more[0]) ? more[0] : commits.get(more[0])?.tree;
+      const entries = trees.get(sha);
+      if (!entries) fail(404, "Not Found");
+      return json(200, { sha, tree: entries });
+    }
     if (kind === "commits" && method === "GET") {
       if (!commits.has(more[0])) fail(404, "Not Found");
       return json(200, commitJson(more[0]));

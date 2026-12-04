@@ -101,8 +101,13 @@
     pull: null,
     pullStatus: null,
     savedPull: null,
+    sessionBranch: null,  // the branch this session's PR uses, so later saves append to it
     authError: null,      // set when GitHub refuses the saved token
-    issues: [],           // { page, path, message } for the dirty documents
+    loadError: null,      // set when the configs could not be read (offline, rate limit, 5xx)
+    issues: [],           // { page, path, message } for the loaded documents
+    keyTarget: null,      // settings card waiting for a new key (null = root)
+    diff: null,           // { docs, entries } waiting on the review sheet
+    staleFiles: [],       // files whose base-branch blob changed since this tab read them
   };
 
   function hydrateState() {
@@ -178,6 +183,11 @@
   }
   const pageOf = (id) => PAGES.find((p) => p.id === id) || PAGES[0];
   const dataOf = (p) => D[DATA_KEYS[p.id] || p.id];
+  const pageRoot = (id) => D[DATA_KEYS[id] || id];
+  const keyOfFile = (file) => {
+    const page = PAGES.find((p) => p.file === file);
+    return page ? DATA_KEYS[page.id] || page.id : null;
+  };
 
   /* ---------------------------------------------------------------- controls */
   let PATH = [];
@@ -247,10 +257,10 @@
     return dataOf(pageOf(state.page));
   }
 
-  /** Write a dotted path (relative to the page's data root) into the live doc. */
-  function setPath(pathStr, raw) {
+  /** Write a dotted path into one document root; only keys that already exist. */
+  function setPathIn(root, pathStr, raw) {
     const segs = String(pathStr).split(".");
-    let node = dataRoot();
+    let node = root;
     for (let i = 0; i < segs.length - 1; i += 1) {
       if (node == null) return false;
       node = node[segs[i]];
@@ -272,6 +282,42 @@
     node[last] = value;
     return true;
   }
+
+  /** Write a dotted path (relative to the page's data root) into the live doc. */
+  const setPath = (pathStr, raw) => setPathIn(dataRoot(), pathStr, raw);
+
+  /** Write a value, creating a key that is missing (used when re-applying edits). */
+  function putPath(root, pathStr, value) {
+    const segs = String(pathStr).split(".");
+    let node = root;
+    for (let i = 0; i < segs.length - 1; i += 1) {
+      if (node == null || typeof node !== "object") return false;
+      node = node[segs[i]];
+    }
+    if (node == null || typeof node !== "object") return false;
+    node[segs[segs.length - 1]] = value;
+    return true;
+  }
+
+  function valueAt(root, pathStr) {
+    return String(pathStr).split(".").reduce((node, seg) => (node == null ? undefined : node[seg]), root);
+  }
+
+  const clone = (value) => JSON.parse(JSON.stringify(value));
+
+  /** `base`, or `base_2`, `base_3`… so a duplicate never overwrites its source. */
+  function uniqueId(map, base) {
+    if (!(base in map)) return base;
+    let n = 2;
+    while (`${base}_${n}` in map) n += 1;
+    return `${base}_${n}`;
+  }
+
+  const fmtChange = (value) => {
+    if (value === undefined) return "∅";
+    if (value && typeof value === "object") return Array.isArray(value) ? `[${value.length}]` : "{…}";
+    return String(value);
+  };
 
   /** Flag the field the input belongs to without touching the loaded document. */
   function markFieldInvalid(el, message) {
@@ -345,32 +391,33 @@
     const here = new Map(state.issues.filter((i) => i.page === state.page).map((i) => [i.path, i.message]));
     for (const el of document.querySelectorAll("#page [data-path]")) {
       const field = el.closest(".field");
-      if (!field) continue;
       const message = here.get(el.dataset.path);
-      field.classList.toggle("invalid", Boolean(message));
+      // Tables have no `.field` wrapper, so the input itself carries the mark.
+      field?.classList.toggle("invalid", Boolean(message));
+      el.classList.toggle("invalid-input", Boolean(message));
       if (message) {
-        field.title = `${el.dataset.path} ${message}`;
+        const note = `${el.dataset.path} ${message}`;
+        if (field) field.title = note;
+        el.title = note;
         el.setAttribute("aria-invalid", "true");
       } else {
-        field.removeAttribute("title");
+        if (field) field.removeAttribute("title");
+        el.removeAttribute("title");
         el.removeAttribute("aria-invalid");
       }
     }
   }
 
-  /** Validate the documents a save would commit, and paint the result. */
-  function validateDirty() {
-    const issues = [];
-    for (const pageId of state.dirtyPages) {
-      const p = pageOf(pageId);
-      for (const issue of V.validate(p.file, dataOf(p), { behaviors: BEHAVIORS, damageTypes: DAMAGE_TYPES })) {
-        issues.push({ page: pageId, ...issue });
-      }
-    }
-    state.issues = issues;
+  /** Validate every loaded document (plus references between them), and paint it. */
+  function validateDocs() {
+    const docs = {};
+    for (const p of PAGES) docs[p.file] = dataOf(p);
+    const pageByFile = new Map(PAGES.map((p) => [p.file, p.id]));
+    state.issues = V.validateAll(docs, { behaviors: BEHAVIORS, damageTypes: DAMAGE_TYPES })
+      .map((issue) => ({ page: pageByFile.get(issue.file) || state.page, ...issue }));
     paintSchema();
     paintIssues();
-    return issues;
+    return state.issues;
   }
 
   function updateCrumb(p) {
@@ -391,6 +438,7 @@
     state.page = id;
     state.search = "";
     state.enemyView = "list";
+    state.keyTarget = null;
     const p = pageOf(id);
     rerender();
     renderNav();
@@ -441,7 +489,7 @@
     }
     return `<div class="split">
       <div class="split-list">
-        <div class="list-toolbar">${searchBox("Search enemies…", state.search)}<span class="count">${list.length}/${counts.enemies}</span></div>
+        <div class="list-toolbar">${searchBox("Search enemies…", state.search)}<span class="count">${list.length}/${counts.enemies}</span><button class="btn subtle small" data-act="add">+ New enemy</button></div>
         <div class="entity-list">${listHtml}</div>
       </div>
       <div class="split-detail">${renderEnemyDetail(state.enemy, D.enemies[state.enemy] || {})}</div>
@@ -468,8 +516,8 @@
           </div>
         </div>
         <div class="actions">
-          <button class="mini-btn" title="Duplicate">⧉</button>
-          <button class="mini-btn" title="Delete">🗑</button>
+          <button class="mini-btn" title="Duplicate" aria-label="Duplicate ${esc(id)}" data-act="enemy-dup" data-id="${esc(id)}">⧉</button>
+          <button class="mini-btn" title="Delete" aria-label="Delete ${esc(id)}" data-act="enemy-del" data-id="${esc(id)}">🗑</button>
           <button class="btn">Preview fight</button>
         </div>
       </div>
@@ -803,9 +851,9 @@
           ${field({ key: "damageMul", value: g.damageMul ?? 1, label: "Damage multiplier" })}
         </div>
         <div class="group-footer">
-          <label class="elite-label">${toggle(false)} Elite group <span class="k">hpMul ≥ 2</span></label>
-          <button class="btn subtle">Duplicate</button>
-          <button class="btn subtle danger">Remove</button>
+          <label class="elite-label"><button class="toggle ${(g.hpMul ?? 1) >= 2 ? "on" : ""}" data-act="elite" data-idx="${index}" role="switch" aria-checked="${(g.hpMul ?? 1) >= 2}" aria-label="Elite group"></button> Elite group <span class="k">hpMul ≥ 2</span></label>
+          <button class="btn subtle" data-act="group-dup" data-idx="${index}">Duplicate</button>
+          <button class="btn subtle danger" data-act="group-del" data-idx="${index}">Remove</button>
         </div>
       </div>
     </section>`);
@@ -1141,7 +1189,7 @@
               <td class="num"><input class="cell-input" type="number" value="${o.tileX}" data-dirty-input data-path="maps.${mapIndex}.obstacles.${obstacles.indexOf(o)}.tileX"></td>
               <td class="num"><input class="cell-input" type="number" value="${o.tileY}" data-dirty-input data-path="maps.${mapIndex}.obstacles.${obstacles.indexOf(o)}.tileY"></td>
               <td><span class="chip tiny">${esc(o.textureKey)}</span></td>
-              <td class="num"><button class="btn subtle danger small">Remove</button></td>
+              <td class="num"><button class="btn subtle danger small" data-act="obstacle-del" data-idx="${obstacles.indexOf(o)}">Remove</button></td>
             </tr>`).join("")}</tbody>
           </table></div>
         </div>
@@ -1258,6 +1306,20 @@
   }
 
   /* ---------------------------------------------------------------- generic settings */
+  const keyButton = (target) => `<div class="key-add"><button class="btn subtle small" data-act="key-new" data-target="${esc(target ?? "")}">+ Key</button>${state.keyTarget === target ? keyForm(target) : ""}</div>`;
+
+  function keyForm(target) {
+    return `<div class="key-form">
+      <input class="text-input" id="newKeyName" placeholder="keyName" autocomplete="off" spellcheck="false" aria-label="New key name">
+      <select class="select-input" id="newKeyType" aria-label="New key type">
+        <option value="number">number</option><option value="text">text</option><option value="bool">true / false</option>
+      </select>
+      <input class="text-input" id="newKeyValue" placeholder="0" autocomplete="off" spellcheck="false" aria-label="New key value">
+      <button class="btn primary small" data-act="key-add" data-target="${esc(target ?? "")}">Add key</button>
+      <button class="btn subtle small" data-act="key-cancel">Cancel</button>
+    </div>`;
+  }
+
   function renderSettings(p) {
     const data = dataOf(p);
     const scalars = Object.keys(data).filter((k) => isScalar(data[k]));
@@ -1271,12 +1333,12 @@
         ...entries.filter(([, v]) => Array.isArray(v)).map(([ik, iv]) => arrayField(ik, iv, [k])),
         ...entries.filter(([, v]) => isGroup(v)).map(([ik, iv]) => `<div class="subhead">${esc(human(ik))}</div>${rowsOf(iv, [], [k, ik])}`),
       ].join("");
-      return card(k, body, `${entries.length} fields`);
+      return card(k, body + keyButton(k), `${entries.length} fields`);
     }).join("");
 
     return pageHead(p.title, `${p.count} fields`, p.sub)
       + `<div class="settings-grid">
-        ${scalars.length ? card("Global", scalars.map((k) => autoField(k, data[k])).join(""), `${scalars.length} fields`) : ""}
+        ${scalars.length ? card("Global", scalars.map((k) => autoField(k, data[k])).join("") + keyButton(null), `${scalars.length} fields`) : ""}
         ${groupCards}
         ${arrays.length ? card("Lists", arrays.map((k) => arrayField(k, data[k])).join(""), "one box per slot") : ""}
         ${p.link ? card("Cross-links", `${note(p.link.note)}<button class="btn" data-act="page" data-page="${p.link.page}">${esc(p.link.label)}</button>`, "shared") : ""}
@@ -1308,10 +1370,11 @@
     if (el?.dataset.path) changedPaths.add(`${state.page}:${el.dataset.path}`);
     state.dirty = changedPaths.size;
     state.dirtyPages.add(state.page);
-    el?.closest(".field")?.classList.add("changed");
+    if (el?.closest) el.closest(".field")?.classList.add("changed");
     paintSave();
     renderNav();
-    validateDirty();
+    validateDocs();
+    scheduleDraft();
   }
 
   /** Dirty bookkeeping for a change that is not a single input (array length edits). */
@@ -1321,7 +1384,8 @@
     state.dirtyPages.add(state.page);
     paintSave();
     renderNav();
-    validateDirty();
+    validateDocs();
+    scheduleDraft();
   }
 
   /** Next rung of a ladder: continue the step of the last two levels, never shrink. */
@@ -1390,6 +1454,262 @@
     return `maxStructuresByYardLevel.${caps.length - 1}`;
   }
 
+  /* ------------------------------------------------------------- add & delete */
+  /** A change that is a new or removed row rather than one typed value. */
+  function structural(path) {
+    touchPath(path);
+    updateCrumb(pageOf(state.page));
+  }
+
+  function addEnemy() {
+    const template = Object.values(D.enemies)[0];
+    if (!template) return toast("No enemy to model the new one on");
+    const id = uniqueId(D.enemies, "enemy");
+    D.enemies[id] = { ...clone(template), displayName: "New enemy", placeholderArt: true };
+    state.enemy = id;
+    state.enemyView = state.mobile ? "detail" : "list";
+    buildPages();
+    buildVocab();
+    structural(`add.${id}`);
+    refresh();
+    renderNav();
+    toast("New enemy added — edit it, then Save");
+  }
+
+  function duplicateEnemy(id) {
+    const source = D.enemies[id];
+    if (!source) return;
+    const next = uniqueId(D.enemies, `${id}_copy`);
+    D.enemies[next] = { ...clone(source), displayName: `${source.displayName || id} copy` };
+    state.enemy = next;
+    state.enemyView = state.mobile ? "detail" : "list";
+    buildPages();
+    buildVocab();
+    structural(`duplicate.${id}`);
+    refresh();
+    renderNav();
+    toast(`Duplicated ${id} → ${next}`);
+  }
+
+  function deleteEnemy(id) {
+    const row = D.enemies[id];
+    if (!row) return;
+    if (Object.keys(D.enemies).length <= 1) return toast("Keep at least one enemy");
+    const name = row.displayName || id;
+    const used = Object.values(D.waves).some((w) => (w.groups || []).some((g) => g.enemyId === id));
+    if (!confirm(`Delete ${name}${used ? " — it is used by a wave group, which will fail the save" : ""}?`)) return;
+    delete D.enemies[id];
+    if (state.enemy === id) state.enemy = Object.keys(D.enemies)[0];
+    buildPages();
+    buildVocab();
+    structural(`delete.${id}`);
+    refresh();
+    renderNav();
+    toast(`Deleted ${name}`);
+  }
+
+  function addGroup() {
+    const night = D.waves[state.night];
+    if (!night) return;
+    if (!Array.isArray(night.groups)) night.groups = [];
+    const groups = night.groups;
+    const end = groups.reduce(
+      (n, g) => Math.max(n, (g.atMs || 0) + Math.max(0, (g.count || 1) - 1) * (g.intervalMs || 0)),
+      0,
+    );
+    const last = groups[groups.length - 1];
+    groups.push({
+      enemyId: last?.enemyId || Object.keys(D.enemies)[0],
+      count: 5,
+      atMs: end + 1000,
+      intervalMs: last?.intervalMs || 1200,
+      hpMul: 1,
+      damageMul: 1,
+    });
+    state.group = groups.length - 1;
+    buildPages();
+    structural("groups.add");
+    refresh();
+    renderNav();
+    toast("Spawn group added — pick its enemy and timing");
+  }
+
+  function duplicateGroup(index) {
+    const night = D.waves[state.night];
+    const group = night?.groups?.[index];
+    if (!group) return;
+    night.groups.splice(index + 1, 0, clone(group));
+    state.group = index + 1;
+    buildPages();
+    structural("groups.duplicate");
+    refresh();
+    renderNav();
+  }
+
+  function removeGroup(index) {
+    const night = D.waves[state.night];
+    const group = night?.groups?.[index];
+    if (!group) return;
+    if (!confirm(`Remove ${group.enemyId} ×${group.count} from night ${state.night}?`)) return;
+    night.groups.splice(index, 1);
+    state.group = Math.max(0, Math.min(index, night.groups.length - 1));
+    buildPages();
+    structural("groups.remove");
+    refresh();
+    renderNav();
+  }
+
+  function addSpell() {
+    const list = D.spells.spells;
+    const template = list?.[0];
+    if (!template) return toast("No spell to model the new one on");
+    const map = Object.fromEntries(list.map((sp) => [sp.id, sp]));
+    const id = uniqueId(map, "spell");
+    list.push({ ...clone(template), id, name: "New spell" });
+    buildPages();
+    structural("spells.add");
+    refresh();
+    renderNav();
+    toast("Spell added — edit its damage, cast and cooldown");
+  }
+
+  function removeObstacle(index) {
+    const maps = D["defense-maps"].maps || [];
+    const map = maps.find((m) => m.id === state.map) || maps[0];
+    if (!map?.obstacles?.[index]) return;
+    map.obstacles.splice(index, 1);
+    buildPages();
+    structural("obstacles.remove");
+    refresh();
+    renderNav();
+  }
+
+  function addKey(target) {
+    const container = target ? dataRoot()?.[target] : dataRoot();
+    if (!container || typeof container !== "object") return toast("That card cannot take a new key");
+    const name = $("#newKeyName")?.value.trim() || "";
+    const type = $("#newKeyType")?.value || "number";
+    const raw = $("#newKeyValue")?.value ?? "";
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(name)) {
+      return toast("Key names start with a letter and use letters, digits or _");
+    }
+    if (name in container) return toast(`${name} already exists here`);
+    let value;
+    if (type === "bool") value = /^true$/i.test(raw.trim());
+    else if (type === "number") {
+      value = Number(raw);
+      if (raw.trim() === "" || !Number.isFinite(value)) return toast("Enter a number for the new key");
+    } else value = raw;
+    container[name] = value;
+    state.keyTarget = null;
+    buildPages();
+    structural(`key.${target ? `${target}.` : ""}${name}`);
+    refresh();
+    renderNav();
+    toast(`Added ${target ? `${target}.` : ""}${name}`);
+  }
+
+  /* ------------------------------------------------------------------ drafts */
+  const DRAFT_KEY = "config-studio.draft";
+  let draftTimer = 0;
+
+  /** What a discarded tab would need to put its edits back. */
+  function draftPayload() {
+    if (!state.dirty) return null;
+    const conn = GH.current();
+    const docs = {};
+    for (const pageId of state.dirtyPages) docs[pageId] = pageRoot(pageId);
+    return {
+      savedAt: Date.now(),
+      mode,
+      repo: conn ? `${conn.owner}/${conn.repo}` : null,
+      base: conn?.base || null,
+      docs,
+      changedPaths: [...changedPaths],
+      dirtyPages: [...state.dirtyPages],
+    };
+  }
+
+  function writeDraft() {
+    try {
+      const payload = draftPayload();
+      if (payload) localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+      else localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* storage full or private mode: the edits still live in this tab */
+    }
+  }
+
+  function scheduleDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = setTimeout(writeDraft, 400);
+  }
+
+  function readDraft() {
+    try {
+      return JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+    } catch {
+      return null;
+    }
+  }
+
+  function clearDraft() {
+    clearTimeout(draftTimer);
+    draftTimer = 0;
+    try {
+      localStorage.removeItem(DRAFT_KEY);
+    } catch {
+      /* nothing stored */
+    }
+    const bar = $("#draftBar");
+    if (bar) bar.hidden = true;
+  }
+
+  /** Offer the stored draft only when it came from the same place these docs did. */
+  function paintDraft() {
+    const bar = $("#draftBar");
+    if (!bar) return;
+    const draft = readDraft();
+    if (!draft?.changedPaths?.length) {
+      bar.hidden = true;
+      return;
+    }
+    const conn = GH.current();
+    const repo = conn ? `${conn.owner}/${conn.repo}` : null;
+    if (draft.mode !== mode || (mode === "github" && draft.repo !== repo)) {
+      bar.hidden = true;
+      return;
+    }
+    const when = new Date(draft.savedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const n = draft.changedPaths.length;
+    bar.hidden = false;
+    bar.innerHTML = `<span class="pr-resume-label">Unsaved edits</span>
+      <span class="draft-copy">${n} change${n === 1 ? "" : "s"} from ${esc(when)}${mode === "snapshot" ? " (snapshot)" : ""}</span>
+      <button class="btn subtle small" data-act="draft-restore">Restore</button>
+      <button class="btn subtle small" data-act="draft-discard">Discard</button>`;
+  }
+
+  function restoreDraft() {
+    const draft = readDraft();
+    if (!draft) return;
+    for (const pageId of draft.dirtyPages || []) {
+      const key = DATA_KEYS[pageId] || pageId;
+      if (draft.docs?.[pageId] !== undefined) D[key] = draft.docs[pageId];
+    }
+    changedPaths.clear();
+    for (const entry of draft.changedPaths || []) changedPaths.add(entry);
+    state.dirtyPages = new Set(draft.dirtyPages || []);
+    state.dirty = changedPaths.size;
+    buildPages();
+    buildVocab();
+    validateDocs();
+    paintSave();
+    renderNav();
+    rerender();
+    $("#draftBar").hidden = true;
+    toast(`Restored ${state.dirty} unsaved change${state.dirty === 1 ? "" : "s"}`);
+  }
+
   function clearDirty() {
     changedPaths.clear();
     state.dirty = 0;
@@ -1407,10 +1727,22 @@
   }
 
   /* ---------------------------------------------------------------- saving */
+  /** The documents a save would commit, keyed by file name. */
+  function dirtyDocs() {
+    const docs = {};
+    for (const pageId of state.dirtyPages) docs[pageOf(pageId).file] = pageRoot(pageId);
+    return docs;
+  }
+
+  /**
+   * Save now does three things before it commits: validate, make sure nobody
+   * else changed these files on the base branch, and show the values that are
+   * about to land. The commit itself is `commitDocs`.
+   */
   async function saveAll() {
     if (!state.dirty) return;
     // Never commit a value the game's loader would reject.
-    const issues = validateDirty();
+    const issues = validateDocs();
     if (issues.length) return showIssues(issues);
     if (mode !== "github" || !GH.isConnected()) {
       toast("Offline snapshot — connect GitHub to save this edit");
@@ -1418,21 +1750,177 @@
       if (state.authError) showConnectError(state.authError);
       return;
     }
-    const docs = {};
-    for (const pageId of state.dirtyPages) docs[pageOf(pageId).file] = dataOf(pageOf(pageId));
+    const docs = dirtyDocs();
+    const btn = $("#saveBtn");
+    btn.disabled = true;
+    btn.textContent = "Checking…";
+    try {
+      const live = await GH.dataShas();
+      const stale = Object.keys(docs).filter((file) => {
+        const key = keyOfFile(file);
+        const known = key ? fileShas[key] : null;
+        // Missing on main counts: somebody moved or deleted the file.
+        return Boolean(known) && live[file] !== known;
+      });
+      if (stale.length) return showStale(stale);
+      showDiff(docs);
+    } catch (error) {
+      if (!noteAuthFailure(error) && !noteLoadFailure(error)) {
+        toast(`Could not check ${GH.current()?.base || "main"}: ${error.message}`);
+      }
+    } finally {
+      paintSave();
+    }
+  }
+
+  const isPlainObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
+
+  /** Every leaf that differs between the loaded document and the live one. */
+  function diffDocs(before, after, path, file, out) {
+    if (isPlainObject(before) && isPlainObject(after)) {
+      const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+      for (const key of keys) {
+        const at = path ? `${path}.${key}` : key;
+        if (!(key in after)) out.push({ file, path: at, before: before[key], after: undefined, kind: "removed" });
+        else if (!(key in before)) out.push({ file, path: at, before: undefined, after: after[key], kind: "added" });
+        else diffDocs(before[key], after[key], at, file, out);
+      }
+      return;
+    }
+    if (Array.isArray(before) && Array.isArray(after)) {
+      const length = Math.max(before.length, after.length);
+      for (let i = 0; i < length; i += 1) {
+        const at = `${path}.${i}`;
+        if (i >= after.length) out.push({ file, path: at, before: before[i], after: undefined, kind: "removed" });
+        else if (i >= before.length) out.push({ file, path: at, before: undefined, after: after[i], kind: "added" });
+        else diffDocs(before[i], after[i], at, file, out);
+      }
+      return;
+    }
+    if (JSON.stringify(before) !== JSON.stringify(after)) {
+      out.push({ file, path: path || "(root)", before, after, kind: "changed" });
+    }
+  }
+
+  function showDiff(docs) {
+    const entries = [];
+    for (const [file, doc] of Object.entries(docs)) {
+      let before = null;
+      try {
+        before = JSON.parse(canonical[keyOfFile(file)] || "null");
+      } catch {
+        before = null;
+      }
+      diffDocs(before, doc, "", file, entries);
+    }
+    state.diff = { docs, entries };
+    const rows = [];
+    let lastFile = "";
+    for (const entry of entries.slice(0, 150)) {
+      if (entry.file !== lastFile) {
+        rows.push(`<div class="diff-file">${esc(entry.file)}</div>`);
+        lastFile = entry.file;
+      }
+      rows.push(`<div class="diff-row ${entry.kind}">
+        <span class="diff-path" title="${esc(entry.path)}">${esc(entry.path)}</span>
+        <span class="diff-before">${esc(fmtChange(entry.before))}</span>
+        <span class="diff-arrow">→</span>
+        <span class="diff-after">${esc(fmtChange(entry.after))}</span>
+      </div>`);
+    }
+    const more = entries.length > 150 ? `<p class="k">…and ${entries.length - 150} more</p>` : "";
+    $("#diffTitle").textContent = `${entries.length} change${entries.length === 1 ? "" : "s"}`;
+    $("#diffCopy").textContent = `Committing to a branch on ${GH.current()?.owner}/${GH.current()?.repo} — the pull request's checks still gate the merge.`;
+    $("#diffBody").innerHTML = rows.join("") + more || `<p class="k">No value differs from the loaded files.</p>`;
+    $("#diffCommit").textContent = `Commit ${entries.length} change${entries.length === 1 ? "" : "s"}`;
+    $("#diffSheet").hidden = false;
+  }
+
+  function showStale(files) {
+    state.staleFiles = files;
+    const base = GH.current()?.base || "main";
+    $("#staleCopy").textContent =
+      `${files.join(", ")} changed on ${base} since this tab loaded it. Reloading re-applies the values you typed; rows you added or removed cannot be carried over.`;
+    $("#staleSheet").hidden = false;
+  }
+
+  /** Reload the base branch, then replay the scalar edits this tab still holds. */
+  async function reloadKeepingEdits() {
+    const kept = [];
+    for (const entry of changedPaths) {
+      const cut = entry.indexOf(":");
+      const pageId = entry.slice(0, cut);
+      const path = entry.slice(cut + 1);
+      const value = valueAt(pageRoot(pageId), path);
+      if (value !== undefined) kept.push({ pageId, path, value });
+    }
+    const before = kept.length;
+    $("#staleSheet").hidden = true;
+    try {
+      await loadFromGitHub(GH.current());
+    } catch (error) {
+      if (!noteAuthFailure(error)) noteLoadFailure(error);
+      return;
+    }
+    let applied = 0;
+    for (const { pageId, path, value } of kept) {
+      const root = pageRoot(pageId);
+      if (!root || valueAt(root, path) === undefined) continue;
+      if (putPath(root, path, value)) {
+        changedPaths.add(`${pageId}:${path}`);
+        state.dirtyPages.add(pageId);
+        applied += 1;
+      }
+    }
+    state.dirty = changedPaths.size;
+    validateDocs();
+    paintSave();
+    renderNav();
+    rerender();
+    const skipped = before - applied;
+    toast(`Reloaded ${applied} edit${applied === 1 ? "" : "s"}${skipped ? `, skipped ${skipped}` : ""}`);
+  }
+
+  /** The commit itself, after validation, the stale check and the review sheet. */
+  async function commitDocs() {
+    const docs = state.diff?.docs || dirtyDocs();
     const count = Object.keys(docs).length;
+    const entries = state.diff?.entries || [];
+    const note = entries
+      .slice(0, 12)
+      .map((e) => `- \`${e.path}\` ${fmtChange(e.before)} → ${fmtChange(e.after)}`)
+      .join("\n");
+    const message = `Update ${count === 1 ? Object.keys(docs)[0] : `${count} configs`} from Config Studio`;
     const btn = $("#saveBtn");
     btn.disabled = true;
     btn.textContent = "Committing…";
     try {
-      const result = await GH.commitFiles(docs, `Update ${count === 1 ? Object.keys(docs)[0] : `${count} configs`} from Config Studio`);
+      // One PR per session: a second save appends to the branch this browser
+      // already opened instead of spending another full CI run.
+      const session = state.sessionBranch || GH.savedPull()?.branch;
+      let result;
+      if (session) {
+        try {
+          result = await GH.commitToBranch(session, docs, message, note);
+        } catch (error) {
+          if (![404, 409, 422].includes(error.status)) throw error;
+          result = await GH.commitFiles(docs, message, note);
+        }
+      } else {
+        result = await GH.commitFiles(docs, message, note);
+      }
+      state.sessionBranch = result.branch;
+      state.loadError = null;
+      paintAuth();
       await snapshotDocuments();
       clearDirty();
+      clearDraft();
+      state.diff = null;
       state.pull = result.pull;
       recordPull(result.pull, result.branch);
       state.pullBranch = result.branch;
       showPull(result.pull, result.branch);
-      toast(`Committed to ${result.branch} — PR #${result.pull.number} opened`);
+      toast(`Committed to ${result.branch} — PR #${result.pull.number} ${result.reused ? "updated" : "opened"}`);
     } catch (error) {
       paintSave();
       // A refused token is why the save failed: say so and offer a new one.
@@ -1441,7 +1929,9 @@
         showConnectError(state.authError);
         return;
       }
-      toast(`Save failed: ${error.message}`);
+      if (!noteLoadFailure(error)) toast(`Save failed: ${error.message}`);
+    } finally {
+      paintSave();
     }
   }
 
@@ -1462,6 +1952,7 @@
       if (canonical[key]) D[key] = JSON.parse(canonical[key]);
     }
     clearDirty();
+    clearDraft();
     rerender();
     toast(mode === "github" ? "Reverted to the files loaded from GitHub" : "Reverted to the offline snapshot");
   }
@@ -1545,7 +2036,15 @@
     try {
       status = await GH.pullStatus(saved.number);
     } catch (error) {
-      noteAuthFailure(error);
+      if (noteAuthFailure(error)) return;
+      // A remembered PR that no longer exists is not a failure to read the configs.
+      if (error.status === 404) {
+        GH.forgetPull();
+        state.savedPull = null;
+        paintResume();
+        return;
+      }
+      noteLoadFailure(error);
       return; // keep the remembered state; the sheet shows the real error
     }
     if (status.merged || status.open === false) {
@@ -1658,6 +2157,8 @@
       await GH.mergePull(pull.number, state.pullStatus?.sha);
       stopPolling();
       GH.forgetPull();
+      state.sessionBranch = null;
+      state.savedPull = null;
       paintResume();
       toast(`PR #${pull.number} merged`);
       closeSheets();
@@ -1797,6 +2298,27 @@
       if (state.authError) showConnectError(state.authError);
       return;
     }
+    if (act === "retry-load") return retryLoad();
+    if (act === "draft-restore") return restoreDraft();
+    if (act === "draft-discard") {
+      clearDraft();
+      return toast("Discarded the stored draft");
+    }
+    if (act === "diff-cancel") {
+      state.diff = null;
+      $("#diffSheet").hidden = true;
+      return;
+    }
+    if (act === "diff-commit") {
+      $("#diffSheet").hidden = true;
+      return commitDocs();
+    }
+    if (act === "stale-cancel") {
+      state.staleFiles = [];
+      $("#staleSheet").hidden = true;
+      return;
+    }
+    if (act === "stale-reload") return reloadKeepingEdits();
     if (act === "sheet-close") return closeSheets();
     if (act === "pr-check") return showPull(state.pull, state.pullBranch, true);
     if (act === "pr-merge") return mergePull();
@@ -1822,7 +2344,35 @@
         .then(() => toast("Copied JSON"), () => toast("Copy blocked by the browser"));
       return;
     }
-    if (act === "add") return toast("Mockup: adding rows is not wired up");
+    if (act === "add") {
+      if (state.page === "enemies") return addEnemy();
+      if (state.page === "waves") return addGroup();
+      if (state.page === "spells") return addSpell();
+      return toast("Adding rows is not available on this page");
+    }
+    if (act === "enemy-dup") return duplicateEnemy(target.dataset.id);
+    if (act === "enemy-del") return deleteEnemy(target.dataset.id);
+    if (act === "group-dup") return duplicateGroup(Number(target.dataset.idx));
+    if (act === "group-del") return removeGroup(Number(target.dataset.idx));
+    if (act === "obstacle-del") return removeObstacle(Number(target.dataset.idx));
+    if (act === "elite") {
+      const group = D.waves[state.night]?.groups?.[Number(target.dataset.idx)];
+      if (!group) return;
+      group.hpMul = (group.hpMul ?? 1) >= 2 ? 1 : 2;
+      touchPath(`groups.${target.dataset.idx}.hpMul`);
+      return refresh();
+    }
+    if (act === "key-new") {
+      state.keyTarget = target.dataset.target || null;
+      refresh();
+      $("#newKeyName")?.focus();
+      return;
+    }
+    if (act === "key-add") return addKey(target.dataset.target || null);
+    if (act === "key-cancel") {
+      state.keyTarget = null;
+      return refresh();
+    }
 
     const selections = {
       enemy: () => { state.enemy = target.dataset.id; if (state.mobile) state.enemyView = "detail"; },
@@ -1904,6 +2454,24 @@
   }
 
   /**
+   * Anything else that stops the configs loading — offline, rate limit, a 5xx —
+   * needs the same treatment as a refused token: a reason on screen, not a
+   * toast that disappears over a read-only snapshot.
+   */
+  function noteLoadFailure(error) {
+    if (!error || isAuthError(error)) return false;
+    const message = String(error.message || "");
+    state.loadError = error.status === 0
+      ? "Could not reach GitHub — check the connection, then retry."
+      : /rate limit/i.test(message)
+        ? "GitHub's API rate limit is exhausted — wait a minute, then retry."
+        : `GitHub could not load the configs: ${message}`;
+    paintAuth();
+    paintChrome();
+    return true;
+  }
+
+  /**
    * A refused token used to drop the editor to the read-only snapshot behind a
    * toast, so unsaved edits only surfaced when Save did nothing. Keep the reason
    * on screen, with the path to a new token.
@@ -1924,8 +2492,32 @@
   function paintAuth() {
     const el = $("#authBanner");
     if (!el) return;
-    el.hidden = !state.authError;
-    if (state.authError) $("#authText").textContent = state.authError;
+    const message = state.authError || state.loadError;
+    el.hidden = !message;
+    if (!message) return;
+    $("#authText").textContent = message;
+    const reconnect = el.querySelector("[data-act='reconnect']");
+    const retry = el.querySelector("[data-act='retry-load']");
+    if (reconnect) reconnect.hidden = !state.authError;
+    if (retry) retry.hidden = Boolean(state.authError) || !state.loadError;
+  }
+
+  /** Try the stored connection again after an offline or rate-limited load. */
+  async function retryLoad() {
+    state.loadError = null;
+    paintAuth();
+    if (!GH.isConnected()) return openConnect();
+    $("#modeStatus").textContent = "loading configs…";
+    try {
+      await loadFromGitHub(GH.current());
+      await refreshResume(true);
+      state.loadError = null;
+      paintAuth();
+      paintChrome();
+      toast("Reloaded from GitHub");
+    } catch (error) {
+      if (!noteAuthFailure(error)) noteLoadFailure(error);
+    }
   }
 
   function showConnectError(message) {
@@ -1951,6 +2543,8 @@
     stopPolling();
     $("#connectSheet").hidden = true;
     $("#prSheet").hidden = true;
+    $("#diffSheet").hidden = true;
+    $("#staleSheet").hidden = true;
     // The sheet's own poll stops here; hand the bar its timer back so a pending
     // PR stays fresh without the sheet open.
     scheduleResume();
@@ -1968,6 +2562,8 @@
     try {
       const info = await GH.connect({ token, owner, repo, base });
       state.authError = null;
+      state.loadError = null;
+      state.sessionBranch = null;
       paintAuth();
       $("#ghToken").value = "";
       closeSheets();
@@ -1975,6 +2571,7 @@
       await refreshResume(true);
       toast(`Connected to ${info.repo} · ${info.base}`);
     } catch (error) {
+      if (!noteAuthFailure(error)) noteLoadFailure(error);
       showConnectError(error.message);
     } finally {
       button.disabled = false;
@@ -1989,12 +2586,16 @@
     $("#repoBtn").classList.toggle("live", Boolean(live) && !refused);
     $("#repoLabel").textContent = live ? `${c.owner}/${c.repo}` : "Connect GitHub";
     $("#repoMeta").textContent = live ? `base ${c.base}` : "offline snapshot";
-    $("#repoState").textContent = refused ? "token refused" : live ? "connected" : "read-only";
-    $("#repoState").classList.toggle("bad", refused);
-    $("#repoState").classList.toggle("ok", !refused);
+    const unreachable = Boolean(state.loadError);
+    $("#repoState").textContent = refused
+      ? "token refused"
+      : unreachable ? "unreachable" : live ? "connected" : "read-only";
+    $("#repoState").classList.toggle("bad", refused || unreachable);
+    $("#repoState").classList.toggle("ok", !refused && !unreachable);
     $("#modeStatus").textContent = refused
       ? "token refused — not saving"
-      : live ? "commits to a branch" : "read-only snapshot";
+      : unreachable ? "github unreachable — not saving"
+        : live ? "commits to a branch" : "read-only snapshot";
     $("#syncStatus").textContent = live ? `github · ${c.base}` : "snapshot";
   }
 
@@ -2014,12 +2615,16 @@
       fileShas[key] = loaded[def.file].sha;
     }
     mode = "github";
+    state.loadError = null;
     hydrateState();
     clearDirty();
+    paintAuth();
     paintChrome();
     renderNav();
     rerender();
     updateCrumb(pageOf(state.page));
+    validateDocs();
+    paintDraft();
   }
 
   function loadSnapshot() {
@@ -2037,6 +2642,9 @@
   function useSnapshot() {
     GH.disconnect();
     state.authError = null;
+    state.loadError = null;
+    state.sessionBranch = null;
+    clearDraft();
     paintAuth();
     paintResume();
     closeSheets();
@@ -2044,6 +2652,7 @@
     paintChrome();
     renderNav();
     rerender();
+    validateDocs();
     toast("Offline snapshot — connect GitHub to save edits");
   }
 
@@ -2057,8 +2666,11 @@
         await refreshResume(true);
         ready = true;
       } catch (error) {
-        // The token is stored but refused: keep the reason visible, not just a toast.
-        if (!noteAuthFailure(error)) toast(`GitHub: ${error.message}`);
+        // A refused token or an unreachable API: keep the reason visible, not just a toast.
+        if (!noteAuthFailure(error)) {
+          noteLoadFailure(error);
+          toast(`GitHub: ${error.message}`);
+        }
       }
     }
     if (!ready) {
@@ -2072,6 +2684,8 @@
       renderNav();
       rerender();
       updateCrumb(pageOf(state.page));
+      validateDocs();
+      paintDraft();
     }
     // With nothing saved, or with a refused token, there is nowhere useful to
     // land: ask for a token straight away instead of a snapshot nobody can save.
