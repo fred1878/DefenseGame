@@ -168,6 +168,7 @@ body.device .app { width: 404px; height: 848px; max-width: 404px; min-height: 0;
 .pr-check .bad { color: #ee8069; }
 .pr-check .wait { color: var(--amber); }
 .rail-foot .ok { color: var(--green); }
+.rail-foot .bad { color: var(--red); }
 .branch { display: flex; align-items: center; gap: 6px; font: 10.5px/1 var(--mono); color: var(--muted); }
 .branch i { width: 6px; height: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 8px #5fbf8a88; }
 
@@ -247,6 +248,23 @@ body.device .app { width: 404px; height: 848px; max-width: 404px; min-height: 0;
 .pr-resume.ok .pr-resume-state { color: var(--green); }
 .pr-resume.bad .pr-resume-state { color: var(--red); }
 .pr-resume .pr-resume-open { color: var(--gold); white-space: nowrap; }
+
+/* A refused token must not read as an ordinary read-only snapshot. */
+.auth-banner {
+  flex: none; display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 9px 14px; border: 0; border-bottom: 1px solid #5a2f28; background: #241412;
+  color: #f0c0b4; font-size: 12px; line-height: 1.35;
+}
+.auth-banner[hidden] { display: none; }
+.auth-banner p { margin: 0; min-width: 0; }
+.auth-banner-icon {
+  flex: none; width: 17px; height: 17px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: #5a2f28; color: #ffd9cf; font: 700 10px/1 var(--mono);
+}
+.auth-banner .btn { margin-left: auto; white-space: nowrap; }
+.app.mobile .auth-banner { flex-wrap: wrap; align-items: flex-start; }
+.app.mobile .auth-banner .btn { margin-left: 27px; }
 
 /* ---------------------------------------------------------------- page head */
 .page-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
