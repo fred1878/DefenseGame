@@ -248,7 +248,8 @@ export function createDetailBox(
   // Bitmap labels from the shared atlas: the card no longer uploads a texture
   // per name/subline, and the empty card still paints them for nothing.
   const name = kit.label(NAME_X, top + 15, "", {
-    size: 24,
+    // The mockup's item sheet sets its name at 15px, not the old 24px title.
+    size: skin ? 15 : 24,
     title: true,
     ...(skin ? { color: skin.titleInk } : {}),
   });

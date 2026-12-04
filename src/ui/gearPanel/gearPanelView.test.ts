@@ -50,9 +50,11 @@ const consumables: Record<string, ConsumableDef> = {
 
 describe("gearPanelView", () => {
   it("summarises weapons and gear in one card line", () => {
-    expect(itemStatText(catalog, r(owned(1, "blade")))).toBe("20 dmg");
+    expect(itemStatText(catalog, r(owned(1, "blade")))).toBe(
+      "20 dmg · 0.40s · 100 reach",
+    );
     expect(itemStatText(catalog, r(owned(1, "bow", { itemLevel: 2 })))).toBe(
-      "10 dmg · 400 range",
+      "10 dmg · 0.45s · 400 range",
     );
     expect(itemStatText(catalog, r(owned(1, "cap")))).toBe(
       "+10 Armour · +5 Max HP",
@@ -69,7 +71,7 @@ describe("gearPanelView", () => {
       }),
     );
     expect(itemStatText(catalog, rolled)).toBe(
-      "20 dmg · +10% Attack speed · Burn 4/s",
+      "20 dmg · 0.40s · 100 reach · +10% Attack speed · Burn 4/s",
     );
     // Cards and night-end rows share the compact wording, so the rolled number
     // stays on the line instead of sitting behind "100% on hit:" prose.
@@ -77,7 +79,7 @@ describe("gearPanelView", () => {
       itemKeyStatParts(catalog, rolled)
         .map((p) => p.text)
         .join(""),
-    ).toBe("20 dmg · +10% Attack speed · Burn 4/s");
+    ).toBe("20 dmg · 0.40s · 100 reach · +10% Attack speed · Burn 4/s");
     const bareCatalog = {
       ...catalog,
       bases: {
@@ -422,7 +424,7 @@ describe("gearPanelView", () => {
     });
     const item = resolveItem(splitCatalog, blade)!;
     expect(itemStatText(splitCatalog, item)).toBe(
-      "20 dmg · Gain 20% Fire · Convert 30% Water",
+      "20 dmg · 0.40s · 100 reach · Gain 20% Fire · Convert 30% Water",
     );
     const lines = itemDetailLines(splitCatalog, item).filter((l) => l.tag);
     expect(lines.map((l) => [l.icon, l.text, l.tag])).toEqual([

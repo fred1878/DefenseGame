@@ -82,6 +82,10 @@ export type TileSkin = {
   ring?: boolean;
   /** Tint the mark with the rarity colour instead of the panel ink. */
   rarityMark?: boolean;
+  /** The item-level tag in the tile's corner (default: black wash, white ink). */
+  badgeFace?: string;
+  badgeInk?: string;
+  badgeEdge?: string;
 };
 
 export type Box = {
@@ -491,7 +495,7 @@ function paintTab(
       hexToInt(skin ? skin.accent : DG_THEME.accentGoldBright),
       1,
     );
-    tab.box.g.fillRect(tab.x, 156, w, 2);
+    tab.box.g.fillRect(tab.x, tab.box.y + tab.box.h - 2, w, 2);
   }
   const ink = skin?.tabInk ?? DG_THEME.textSecondary;
   tab.label.setColor(on ? (skin?.tabOnInk ?? DG_THEME.accentGoldBright) : ink);
@@ -504,9 +508,9 @@ function paintTab(
   const cw = tab.count.width();
   const total = 26 + lw + (cw ? 8 + cw : 0);
   const left = tab.x + w / 2 - total / 2;
-  tab.icon?.setPosition(left + 9, 137);
-  tab.label.setPosition(left + 26, 137);
-  tab.count.setPosition(left + 26 + lw + 8, 138);
+  tab.icon?.setPosition(left + 9, 133);
+  tab.label.setPosition(left + 26, 133);
+  tab.count.setPosition(left + 26 + lw + 8, 134);
 }
 
 export class DgKit {
@@ -867,7 +871,9 @@ export class DgKit {
     this.root.add(ring);
     const iconPx = Math.round(size * 0.56);
     const icon = this.icon(x + size / 2, y + size / 2, "sparkles", iconPx);
-    const bw = Math.round(size * 0.42);
+    // A material's level tag is square-cornered and sized to its digits; the
+    // shared slot keeps the wide wash that a bag cell's level sits in.
+    const bw = Math.round(size * (tileSkin ? 0.34 : 0.42));
     const bh = Math.round(size * 0.26);
     let visible = true;
     let hasBadge = false;
@@ -882,17 +888,35 @@ export class DgKit {
     const badgeAnchor = icon ?? ring;
     const ensureBadge = (): void => {
       if (!hasBadge || badge) return;
-      badgeBox = this.box(x + size - bw - 4, y + size - bh - 4, bw, bh, {
-        fill: PALETTE_CSS.black,
-        fillAlpha: 0.7,
-        radius: 4,
-      });
-      badge = this.label(x + size - 4 - bw / 2, y + size - 4 - bh / 2, "", {
-        size: Math.max(10, Math.round(size * 0.19)),
-        bold: true,
-        originX: 0.5,
-        originY: 0.5,
-      });
+      // A material's tag is a flat, bordered tile in the corner, like the
+      // mockup's `LV`; the shared panel keeps its black wash and round corners.
+      const inset = tileSkin ? 1 : 4;
+      badgeBox = this.box(
+        x + size - bw - inset,
+        y + size - bh - inset,
+        bw,
+        bh,
+        {
+          fill: tileSkin?.badgeFace ?? PALETTE_CSS.black,
+          fillAlpha: tileSkin ? 1 : 0.7,
+          ...(tileSkin?.badgeEdge
+            ? { stroke: tileSkin.badgeEdge, strokeWidth: 1 }
+            : {}),
+          radius: tileSkin ? 0 : 4,
+        },
+      );
+      badge = this.label(
+        x + size - inset - bw / 2,
+        y + size - inset - bh / 2,
+        "",
+        {
+          size: Math.max(10, Math.round(size * 0.19)),
+          bold: true,
+          originX: 0.5,
+          originY: 0.5,
+          ...(tileSkin?.badgeInk ? { color: tileSkin.badgeInk } : {}),
+        },
+      );
       this.root.moveTo(badgeBox.g, this.root.getIndex(badgeAnchor) + 1);
       this.root.moveTo(badge.obj, this.root.getIndex(badgeBox.g) + 1);
     };
@@ -1075,16 +1099,16 @@ export class DgKit {
             frame: "ornate",
           },
     );
-    this.drawEmblem(58, 60, emblem);
-    const titleText = this.label(96, 28, title, {
-      size: 32,
+    this.drawEmblem(56, 52, emblem);
+    // The mockup's pixel pass sets the header at 17/9px: the panel is the
+    // quiet frame around the slips, not a second title screen.
+    const titleText = this.label(96, 30, title, {
+      size: 17,
       title: true,
       ...(skin ? { color: skin.titleInk } : {}),
     });
-    // Secondary rather than muted: the line sits on the dark header card and
-    // was reading as barely-there at 13px.
-    const subtitle = this.label(97, 72, "", {
-      size: 13,
+    const subtitle = this.label(97, 56, "", {
+      size: 9,
       color: skin?.inkSoft ?? DG_THEME.textSecondary,
     });
     const gold = opts.pill === false ? this.noGold() : this.goldPill();
@@ -1102,29 +1126,26 @@ export class DgKit {
   /** Current-gold pill in the header (shared by Blacksmith, Trader and Inventory). */
   private goldPill(): CardLabel {
     const skin = this.skin;
-    this.box(
-      350,
-      38,
-      110,
-      44,
-      skin
-        ? {
-            fill: skin.purseFace,
-            stroke: skin.purseEdge,
-            strokeWidth: 2,
-            radius: 0,
-          }
-        : {
-            fill: DG_THEME.bgSlot,
-            stroke: DG_THEME.accentGold,
-            strokeWidth: 1,
-            radius: 16,
-            frame: "dark",
-          },
+    // The mockup's material header runs the purse bare: gold digits and a coin,
+    // with no second plate beside the title.
+    if (!skin) {
+      this.box(350, 38, 110, 44, {
+        fill: DG_THEME.bgSlot,
+        stroke: DG_THEME.accentGold,
+        strokeWidth: 1,
+        radius: 16,
+        frame: "dark",
+      });
+    }
+    this.icon(
+      skin ? 380 : 368,
+      52,
+      "coins",
+      14,
+      skin?.purseInk ?? DG_THEME.accentGold,
     );
-    this.icon(370, 60, "coins", 20, skin?.purseInk ?? DG_THEME.accentGold);
-    return this.label(385, 60, "", {
-      size: 22,
+    return this.label(skin ? 392 : 380, 52, "", {
+      size: 12,
       title: true,
       color: skin?.purseInk ?? DG_THEME.accentGoldBright,
       originY: 0.5,
@@ -1137,11 +1158,11 @@ export class DgKit {
       this.root.add(
         this.scene.add
           .image(cx, cy, uiPartKey("dg-close-red"))
-          .setDisplaySize(52, 52),
+          .setDisplaySize(36, 36),
       );
       return;
     }
-    this.box(cx - 22, cy - 20, 44, 40, {
+    this.box(cx - 18, cy - 18, 36, 36, {
       fill: DG_THEME.buttonNeutral,
       stroke: DG_THEME.borderSteel,
       strokeWidth: 1,
@@ -1151,7 +1172,7 @@ export class DgKit {
     this.icon(cx, cy, "close", 20);
   }
 
-  /** Two-tab segmented control (y 112–162). */
+  /** Two-tab segmented control (y 110–150): 9px caps, count pill, underrule. */
   tabs(defs: { label: string; icon: UiIconName; onTap: () => void }[]): {
     set(active: number, counts: string[]): void;
     taps: Tap[];
@@ -1159,9 +1180,9 @@ export class DgKit {
     const skin = this.skin;
     this.box(
       16,
-      112,
+      110,
       508,
-      50,
+      40,
       skin
         ? {
             fill: skin.belt,
@@ -1181,23 +1202,23 @@ export class DgKit {
     const w = (508 - 8 - 4 * (defs.length - 1)) / defs.length;
     const parts = defs.map((d, i) => {
       const x = 20 + i * (w + 4);
-      const box = this.box(x, 116, w, 42, {
+      const box = this.box(x, 114, w, 32, {
         fill: skin?.belt ?? DG_THEME.bgSlot,
         radius: skin ? 0 : 9,
       });
-      const icon = this.icon(x + w / 2 - 40, 137, d.icon, 18);
-      const label = this.label(x + w / 2 - 26, 137, d.label, {
-        size: 16,
+      const icon = this.icon(x + w / 2 - 34, 133, d.icon, 12);
+      const label = this.label(x + w / 2 - 24, 133, d.label.toUpperCase(), {
+        size: 9,
         title: true,
         originY: 0.5,
         ...(skin ? { color: skin.tabInk } : {}),
       });
-      const count = this.label(x + w / 2, 138, "", {
-        size: 12,
+      const count = this.label(x + w / 2, 134, "", {
+        size: 8,
         color: skin?.tabInk ?? DG_THEME.textSecondary,
         originY: 0.5,
       });
-      const tap = this.tap(x, 116, w, 42, d.onTap);
+      const tap = this.tap(x, 114, w, 32, d.onTap);
       return { x, box, icon, label, count, tap };
     });
     return {
@@ -1220,10 +1241,10 @@ export class DgKit {
     const part = (x: number, glyph: string, delta: number) => {
       const skin = this.skin;
       const box = this.box(
-        x - 18,
-        y - 13,
-        36,
+        x - 13,
+        y - 10,
         26,
+        20,
         skin
           ? {
               fill: skin.btnNeutral,
@@ -1239,7 +1260,7 @@ export class DgKit {
             },
       );
       const t = this.label(x, y - 1, glyph, {
-        size: 18,
+        size: 12,
         bold: true,
         color: skin?.accentHi ?? DG_THEME.accentGold,
         originX: 0.5,
@@ -1271,14 +1292,14 @@ export class DgKit {
   section(y: number): { left: CardLabel; right: CardLabel } {
     return {
       left: this.label(16, y, "", {
-        size: 12,
+        size: 9,
         bold: true,
         color: this.skin?.sectInk ?? DG_THEME.accentGold,
         originY: 0.5,
-        letterSpacing: 1.5,
+        letterSpacing: 1,
       }),
       right: this.label(524, y, "", {
-        size: 12,
+        size: 9,
         color: this.skin?.inkSoft ?? DG_THEME.textSecondary,
         originX: 1,
         originY: 0.5,

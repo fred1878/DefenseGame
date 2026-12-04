@@ -49,6 +49,8 @@ export type ShopSkin = {
   ink: string;
   inkSoft: string;
   inkFaint: string;
+  /** A slip's stat facts — a step brighter than its meta line. */
+  statInk: string;
   /** Brass: `accent` for rules and section labels, `accentHi` for a highlight. */
   accent: string;
   accentHi: string;
@@ -82,9 +84,15 @@ export type ShopSkin = {
   bandRule: string;
   bandInk: string;
   bandLead: string;
-  /** The item tile: a flat disc with a rim, the mark inked in the rarity colour. */
+  /** The item named in the band's lead ("vs **Iron Helm**"). */
+  bandName: string;
+  /** The item tile: a flat plate with a rim, the mark inked in the rarity colour. */
   tileFace: string;
   tileRim: string;
+  /** The item-level tag in the tile's corner. */
+  lvFace: string;
+  lvInk: string;
+  lvEdge: string;
   /** Action buttons, filled flat with a 2px edge. */
   btnBuy: string;
   btnBuyEdge: string;
@@ -124,6 +132,7 @@ const STEEL: ShopSkin = {
   ink: "#e8eff4",
   inkSoft: "#9cafba",
   inkFaint: "#8a99a3",
+  statInk: "#dbe7ee",
   accent: "#d4a64a",
   accentHi: "#f0d897",
   sectInk: "#d4a64a",
@@ -147,8 +156,12 @@ const STEEL: ShopSkin = {
   bandRule: "#7f939f",
   bandInk: "#dbe7ee",
   bandLead: "#a3b3bd",
+  bandName: "#eef5f9",
   tileFace: "#0d1216",
   tileRim: "#44535d",
+  lvFace: "#101619",
+  lvInk: "#f0d897",
+  lvEdge: "#5c6e7a",
   btnBuy: "#e8c075",
   btnBuyEdge: "#5c420f",
   btnBuyInk: "#241806",
@@ -187,6 +200,7 @@ const OAK: ShopSkin = {
   ink: "#2b1c0d",
   inkSoft: "#452c12",
   inkFaint: "#5a4529",
+  statInk: "#2b1c0d",
   accent: "#5c3b0d",
   accentHi: "#f4d79a",
   sectInk: "#f4d79a",
@@ -210,8 +224,12 @@ const OAK: ShopSkin = {
   bandRule: "#5c3f1f",
   bandInk: "#2b1c0d",
   bandLead: "#4a3118",
+  bandName: "#2b1c0d",
   tileFace: "#d8bc8c",
   tileRim: "#6d4a24",
+  lvFace: "#3a2610",
+  lvInk: "#f4dca4",
+  lvEdge: "#6d4a24",
   btnBuy: "#c9a571",
   btnBuyEdge: "#5c3f0f",
   btnBuyInk: "#2b1c0d",

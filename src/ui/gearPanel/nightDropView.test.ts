@@ -91,7 +91,7 @@ describe("night drop rows", () => {
     );
     const [row] = nightDropRows(catalog, s.gear, [2]);
     expect(row?.statParts.map((p) => p.text).join("")).toBe(
-      "20 dmg · +10% Attack speed",
+      "20 dmg · 0.40s · 100 reach · +10% Attack speed",
     );
     expect(row?.statParts[2]).toMatchObject({
       text: "+10%",

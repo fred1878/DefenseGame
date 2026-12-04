@@ -172,8 +172,19 @@ export function itemKeyStatParts(
   const entries: StatEntry[] = [];
   const m = r.base.melee;
   const g = r.base.ranged;
-  if (m) entries.push([{ text: `${m.damage} dmg` }]);
-  else if (g) entries.push([{ text: `${g.damage} dmg · ${g.rangeWu} range` }]);
+  // The mockup's weapon slip carries the three facts that decide a swing:
+  // damage, how long it takes and how far it reaches.
+  if (m) {
+    const swing = (m.windupMs + m.activeMs + m.recoveryMs) / 1000;
+    entries.push([
+      { text: `${m.damage} dmg · ${swing.toFixed(2)}s · ${m.rangeWu} reach` },
+    ]);
+  } else if (g) {
+    const swing = (g.windupMs + g.activeMs + g.recoveryMs) / 1000;
+    entries.push([
+      { text: `${g.damage} dmg · ${swing.toFixed(2)}s · ${g.rangeWu} range` },
+    ]);
+  }
   for (const mod of r.modifiers.slice(0, r.baseModifierCount)) {
     entries.push([{ text: modifierLabel(mod) }]);
   }

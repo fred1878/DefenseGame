@@ -383,7 +383,7 @@ export type CardLabel = {
 /** Printable ASCII plus the glyphs panel labels actually use. */
 const CARD_CHARSET = `${Array.from({ length: 95 }, (_, i) =>
   String.fromCharCode(32 + i),
-).join("")}·…—–×°’`;
+).join("")}·…—–×°’▲▼‹›`;
 
 /** What a label's width is summed from: the atlas, not the drawn object. */
 type CardFontMetrics = {

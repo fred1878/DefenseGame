@@ -4,6 +4,7 @@ import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { ModalPanel } from "../../input/modalBackdrop";
+import { hexToInt } from "../theme/dgTheme";
 import { shopSkin, skinInk, type ShopSkin } from "../theme/shopTheme";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
 import type { DgKit, Box, Tap } from "../gearPanel/dgPanelKit";
@@ -52,12 +53,15 @@ import {
 } from "../gearPanel/shopPanelView";
 
 /** First row of the grid: the taller slips still leave four rows above the item sheet. */
-const GRID_TOP = 242;
+const GRID_TOP = 214;
 const ROW_PITCH = 126;
 const COLS_X = [16, 278] as const;
-const DETAIL_TOP = 742;
+const DETAIL_TOP = 726;
 const DETAIL_BOTTOM = 1086;
 const ACTION_Y = 1100;
+/** Chips row: 20px caps under the 26px tab belt, as in the mockup. */
+const CHIP_Y = 158;
+const CHIP_H = 26;
 
 type Chip = {
   id: GearFilter | null;
@@ -151,14 +155,14 @@ export class ShopPanel {
     ]);
 
     for (let i = 0; i < 5; i++) {
-      const box = kit.box(16, 176, 60, 32, {
+      const box = kit.box(16, CHIP_Y, 60, CHIP_H, {
         fill: skin.chipFace,
         stroke: skin.chipEdge,
         strokeWidth: 2,
         radius: 0,
       });
-      const label = kit.label(28, 192, "", {
-        size: 13,
+      const label = kit.label(23, CHIP_Y + CHIP_H / 2, "", {
+        size: 8,
         color: skin.chipInk,
         originY: 0.5,
       });
@@ -166,25 +170,31 @@ export class ShopPanel {
         id: null,
         box,
         label,
-        tap: kit.tap(16, 172, 60, 40, () => {
+        tap: kit.tap(16, CHIP_Y - 4, 60, CHIP_H + 8, () => {
           if (chip.id) this.dispatch({ type: "filter", filter: chip.id });
         }),
       };
       this.chips.push(chip);
     }
-    this.sortBox = kit.box(476, 176, 48, 32, {
+    this.sortBox = kit.box(476, CHIP_Y, 48, CHIP_H, {
       fill: skin.btnNeutral,
       stroke: skin.btnNeutralEdge,
       strokeWidth: 2,
       radius: 0,
     });
-    this.sortIcon = kit.icon(500, 192, "sort", 18, skin.btnNeutralInk);
-    this.sortTap = kit.tap(470, 170, 60, 44, () =>
+    this.sortIcon = kit.icon(
+      500,
+      CHIP_Y + CHIP_H / 2,
+      "sort",
+      12,
+      skin.btnNeutralInk,
+    );
+    this.sortTap = kit.tap(470, CHIP_Y - 4, 60, CHIP_H + 8, () =>
       this.dispatch({ type: "sort" }),
     );
 
-    this.stockLabel = kit.section(226);
-    this.pager = kit.pager(456, 506, 226, (delta) =>
+    this.stockLabel = kit.section(198);
+    this.pager = kit.pager(442, 506, 198, (delta) =>
       this.dispatch({ type: "page", delta }),
     );
 
@@ -357,7 +367,7 @@ export class ShopPanel {
           ? `${stock.right}${sortNote} · ${page + 1}/${pages}`
           : `${stock.right}${sortNote}`,
       )
-      .setPosition(paged ? 432 : 524, 226);
+      .setPosition(paged ? 408 : 524, 198);
     this.pager.set(page, pages);
   }
 
@@ -386,20 +396,25 @@ export class ShopPanel {
       chip.label.setVisible(!!v);
       chip.tap.setEnabled(!!v);
       if (!v) continue;
-      chip.label.setText(v.label);
+      chip.label.setText(v.label.toUpperCase());
       chip.label.setColor(v.active ? skin.chipOnInk : skin.chipInk);
       chip.label.setFontStyle(v.active ? "bold" : "normal");
-      const w = chip.label.width() + 26;
-      chip.box.move(cx, 176, w, 32);
+      const w = chip.label.width() + 14;
+      chip.box.move(cx, CHIP_Y, w, CHIP_H);
       chip.box.paint({
         fill: v.active ? skin.chipOn : skin.chipFace,
         stroke: skin.chipEdge,
         strokeWidth: 2,
         radius: 0,
       });
-      chip.label.setPosition(cx + 13, 192);
-      chip.tap.move(cx, 172, w, 40);
-      cx += w + 8;
+      // The chosen chip keeps the mockup's 2px brass underrule.
+      if (v.active) {
+        chip.box.g.fillStyle(hexToInt(skin.accent), 1);
+        chip.box.g.fillRect(cx, CHIP_Y + CHIP_H - 2, w, 2);
+      }
+      chip.label.setPosition(cx + 7, CHIP_Y + CHIP_H / 2);
+      chip.tap.move(cx, CHIP_Y - 4, w, CHIP_H + 8);
+      cx += w + 6;
     }
   }
 

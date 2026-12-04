@@ -363,9 +363,8 @@ describe("shopPanelView", () => {
   });
 
   it("shows the status or a hint under the bar", () => {
-    expect(shopFootnote(smith, buy()).text).toBe(
-      "Bought gear goes to your bag.",
-    );
+    // The mockup ends on the action bar: the buy tab has no helper sentence.
+    expect(shopFootnote(smith, buy()).text).toBe("");
     // The sell-back rate already sits next to the bag count in the heading, so
     // the footnote does not repeat it.
     expect(shopFootnote(smith, sell()).text).toBe("");

@@ -121,7 +121,7 @@ describe("createCard", () => {
   it("builds the compare band and the tags only for a card that has them", () => {
     const { card, label } = makeCard();
     card.show(view());
-    expect(label("vs Iron Helm")).toBeUndefined();
+    expect(label("Iron Helm")).toBeUndefined();
     card.show(
       view({
         band: {
@@ -131,13 +131,16 @@ describe("createCard", () => {
         flags: [{ text: "Honed", tone: "gold" }],
       }),
     );
-    expect(label("vs Iron Helm")?.visible).toBe(true);
+    // The lead splits its two inks: a quiet "vs", then the item's name.
+    expect(label("vs")?.visible).toBe(true);
+    expect(label("Iron Helm")?.visible).toBe(true);
     expect(label("▲8 armour")?.visible).toBe(true);
     expect(label("Honed")?.visible).toBe(true);
     // A different view repaints the band instead of stacking a second one.
     card.show(view({ band: { lead: "Sold out", changes: [] } }));
     expect(label("Sold out")?.visible).toBe(true);
-    expect(label("▲8 armour")?.visible).toBe(false);
+    // The change labels are reused: the old fact's text is cleared, not kept.
+    expect(label("▲8 armour")).toBeUndefined();
   });
 
   it("keeps lazily built stat runs under the objects created after the card", () => {

@@ -32,7 +32,7 @@ import {
   type TileSkin,
 } from "./dgPanelKit";
 import type { StatPart } from "./gearPanelView";
-import type { ActionView, ShopCardView } from "./shopPanelView";
+import type { ActionView, CardBandChange, ShopCardView } from "./shopPanelView";
 
 export { createDetailBox, type DetailBox } from "./gearPanelDetail";
 
@@ -112,6 +112,8 @@ const BAND_H = 22;
 const BAND_MID = BAND_Y + BAND_H / 2;
 /** Gap between two changes in the band. */
 const BAND_GAP = 8;
+/** Least run the band's lead may keep before a second change is dropped. */
+const BAND_MIN_LEAD = 76;
 /** Tag row: two lozenges, the count the mockup's slips carry. */
 const TAGS = 2;
 const FLAG_H = 11;
@@ -195,6 +197,70 @@ function statRows(
 }
 
 /**
+ * The band's changes, right to left from the band's edge, and the x the lead
+ * may use. A pair that would leave the lead nothing readable collapses to the
+ * biggest change: a fact trimmed at the band's edge is worse than one fact.
+ */
+function paintBandChanges(
+  skin: ShopSkin,
+  labels: readonly CardLabel[],
+  changes: readonly CardBandChange[],
+  left: number,
+  right: number,
+  mid: number,
+  locked: boolean,
+): number {
+  let total = 0;
+  for (let i = 0; i < labels.length; i++) {
+    const change = changes[i];
+    labels[i]!.setText(change?.text ?? "").setVisible(!!change);
+    if (change) total += labels[i]!.width() + (i ? BAND_GAP : 0);
+  }
+  const keep = total <= right - left - BAND_MIN_LEAD ? changes.length : 1;
+  let px = right;
+  for (let i = 0; i < labels.length; i++) {
+    const change = changes[i];
+    const label = labels[i]!;
+    if (!change || i >= keep) {
+      label.setVisible(false);
+      continue;
+    }
+    label
+      .setColor(change.better ? skin.good : locked ? skin.flat : skin.bad)
+      .setVisible(true)
+      .setPosition(px, mid);
+    px -= label.width() + BAND_GAP;
+  }
+  return px;
+}
+
+/**
+ * The band's lead: a quiet "vs", then the name it compares against in the
+ * slip's brightest ink, fitted into what the changes left of the row.
+ */
+function paintBandLead(
+  skin: ShopSkin,
+  labels: { vs: CardLabel; lead: CardLabel },
+  bandLead: string,
+  locked: boolean,
+  left: number,
+  right: number,
+  mid: number,
+): void {
+  const named = bandLead.startsWith("vs ") ? bandLead.slice(3) : "";
+  const ink = locked ? skin.accentHi : skin.bandLead;
+  labels.vs.setVisible(!!named).setPosition(left, mid).setColor(ink);
+  const nameX = left + (named ? labels.vs.width() + 4 : 0);
+  const name = named || bandLead;
+  labels.lead
+    .setText(name)
+    .setColor(locked ? skin.accentHi : skin.bandName)
+    .setVisible(true)
+    .setPosition(nameX, mid);
+  labels.lead.fit(name, right - nameX - 4);
+}
+
+/**
  * One grid card. The frame, tile and tap are built up front — a slot needs them
  * whether or not the page fills it — while the item's labels, tags and band are
  * built by the first view that needs them, so an empty slot costs a frame and a
@@ -218,11 +284,16 @@ export function createCard(
     rimInset: selected ? 3 : 2,
   });
   const box = kit.box(x, y, CARD_W, CARD_H, paintFrame(false, false));
+  // The mockup's pixel pass squares every tile: a flat plate with a 2px rim,
+  // the mark in the rarity ink and the level in a bordered corner tag.
   const tileSkin: TileSkin = {
     fill: skin.tileFace,
     rim: skin.tileRim,
-    radius: TILE / 2,
+    radius: 0,
     rarityMark: true,
+    badgeFace: skin.lvFace,
+    badgeInk: skin.lvInk,
+    badgeEdge: skin.lvEdge,
   };
   const tile = kit.tile(x + PAD, y + PAD, TILE, null, { skin: tileSkin });
   const stats = statRows(kit, 10, STAT_PITCH, tile.ring);
@@ -236,6 +307,7 @@ export function createCard(
   const tagBoxes: Box[] = [];
   const tagLabels: CardLabel[] = [];
   let bandBox: Box | null = null;
+  let bandVs: CardLabel | null = null;
   let bandLead: CardLabel | null = null;
   let bandChanges: CardLabel[] = [];
 
@@ -308,9 +380,17 @@ export function createCard(
       radius: 0,
       topRule: skin.bandRule,
     });
-    bandLead = kit.label(x + PAD + 7, y + BAND_MID, "", {
+    // The lead is two inks in the mockup: a quiet "vs", then the item's name
+    // in the slip's brightest ink, so the band names what it compares against.
+    bandVs = kit.label(x + PAD + 7, y + BAND_MID, "vs", {
       size: 9,
       color: skin.bandLead,
+      originY: 0.5,
+    });
+    bandLead = kit.label(x + PAD + 7, y + BAND_MID, "", {
+      size: 9,
+      bold: true,
+      color: skin.bandName,
       originY: 0.5,
     });
     bandChanges = Array.from({ length: 2 }, () =>
@@ -325,7 +405,8 @@ export function createCard(
     // The band is part of the slip, not an overlay: put it back under whatever
     // the panel built after the card (the detail card grows across the grid).
     kit.root.moveTo(bandBox.g, kit.root.getIndex(anchor) + 1);
-    kit.root.moveTo(bandLead.obj, kit.root.getIndex(bandBox.g) + 1);
+    kit.root.moveTo(bandVs.obj, kit.root.getIndex(bandBox.g) + 1);
+    kit.root.moveTo(bandLead.obj, kit.root.getIndex(bandVs.obj) + 1);
     for (const t of bandChanges) {
       kit.root.moveTo(t.obj, kit.root.getIndex(bandLead.obj) + 1);
     }
@@ -384,7 +465,13 @@ export function createCard(
         return;
       }
       tagBoxes[i]?.move(px, y + FLAG_Y, w, FLAG_H);
-      tagBoxes[i]?.paint({ fill: tone.face, radius: 0 });
+      // The mockup's tag is a lozenge with a hairline of its own ink around it.
+      tagBoxes[i]?.paint({
+        fill: tone.face,
+        stroke: tone.ink,
+        strokeWidth: 1,
+        radius: 3,
+      });
       label.setPosition(px + 4, y + FLAG_Y + 2);
       px += w + 3;
     });
@@ -395,30 +482,26 @@ export function createCard(
     if (!band) return;
     ensureBand();
     bandBox?.g.setVisible(true);
-    // Changes sit right to left from the band's right edge, so the pair always
-    // ends on the same x whatever their widths; the lead takes what is left.
-    let px = x + TEXT_R;
-    for (let i = 0; i < bandChanges.length; i++) {
-      const change = band.changes[i];
-      const label = bandChanges[i]!;
-      if (!change) {
-        label.setVisible(false);
-        continue;
-      }
-      label
-        .setText(change.text)
-        .setColor(change.better ? skin.good : v.locked ? skin.flat : skin.bad)
-        .setVisible(true);
-      label.setPosition(px, y + BAND_MID);
-      px -= label.width() + BAND_GAP;
+    const px = paintBandChanges(
+      skin,
+      bandChanges,
+      band.changes,
+      x + PAD + 7,
+      x + TEXT_R - 2,
+      y + BAND_MID,
+      v.locked,
+    );
+    if (bandVs && bandLead) {
+      paintBandLead(
+        skin,
+        { vs: bandVs, lead: bandLead },
+        band.lead,
+        v.locked,
+        x + PAD + 7,
+        px,
+        y + BAND_MID,
+      );
     }
-    const leadX = x + PAD + 7;
-    bandLead
-      ?.setText(band.lead)
-      .setColor(v.locked ? skin.accentHi : skin.bandLead)
-      .setVisible(true)
-      .setPosition(leadX, y + BAND_MID);
-    bandLead?.fit(band.lead, px - leadX - 4);
   };
 
   const card: Card = {
@@ -439,6 +522,7 @@ export function createCard(
       for (const t of tagLabels) t.setVisible(false);
       for (const b of tagBoxes) b.g.setVisible(false);
       bandBox?.g.setVisible(false);
+      bandVs?.setVisible(false);
       bandLead?.setVisible(false);
       for (const t of bandChanges) t.setVisible(false);
       if (!v) return;
@@ -452,7 +536,7 @@ export function createCard(
         x + TEXT_X,
         y + STAT_Y,
         TEXT_R,
-        skin.inkSoft,
+        skin.statInk,
       );
       paintTags(v);
       paintBand(v);

@@ -191,7 +191,9 @@ function compareBand(cmp: CompareView): CardBand {
     .sort((a, b) => deltaSize(b.delta) - deltaSize(a.delta))
     .slice(0, 2)
     .map((r) => ({
-      text: `${r.delta} ${r.label.toLowerCase()}`,
+      // The card's meta line already says Melee or Ranged, so the band keeps
+      // only the fact ("▲6 hit", "▲13.3 dps") and leaves room for the lead.
+      text: `${r.delta} ${r.label.replace(/^(melee|ranged)\s+/i, "").toLowerCase()}`,
       better: r.better,
     }));
   return {
@@ -750,8 +752,7 @@ export function shopFootnote(
       color: DG_THEME.textSecondary,
     };
   }
-  return {
-    text: state.tab === "shop" ? "Bought gear goes to your bag." : "",
-    color: DG_THEME.textSecondary,
-  };
+  // The mockup ends on the action bar: a card already carries its price and
+  // state, so the buy tab has nothing left to say under it.
+  return { text: "", color: DG_THEME.textSecondary };
 }
