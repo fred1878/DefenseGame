@@ -427,6 +427,48 @@ describe("Config Studio night selector", () => {
   });
 });
 
+describe("Config Studio night challenge", () => {
+  it("shows the night's total challenge rating, and follows its groups", () => {
+    q("[data-page='waves']").click();
+    const night = q("[data-act='night'].on").getAttribute("data-id") ?? "";
+    const data = (
+      window as unknown as {
+        CONFIG_MOCK: {
+          data: {
+            waves: Record<
+              string,
+              { groups?: { enemyId: string; count?: number }[] }
+            >;
+            enemies: Record<string, { challengeRating?: number }>;
+          };
+        };
+      }
+    ).CONFIG_MOCK.data;
+    const groups = data.waves[night]?.groups ?? [];
+    const first = groups[0];
+    if (!first) throw new Error(`night ${night} has no groups`);
+    const crOf = (enemyId: string) =>
+      data.enemies[enemyId]?.challengeRating ?? 0;
+    // The panel's own total: every body the night spawns at its enemy's rating.
+    const total = groups.reduce(
+      (sum, g) => sum + (g.count ?? 0) * crOf(g.enemyId),
+      0,
+    );
+    const shown = () => q("#page .card-head .chip").textContent;
+
+    expect(shown()).toBe(`CR ${total}`);
+
+    // A count belongs to that total, which refreshes on `change` like Bodies.
+    const countPath = `${night}.groups.0.count`;
+    typeInto(countPath, String((first.count ?? 0) + 1));
+    q<HTMLInputElement>(
+      `input[data-path="${countPath}"]`,
+    ).dispatchEvent(new Event("change", { bubbles: true }));
+
+    expect(shown()).toBe(`CR ${total + crOf(first.enemyId)}`);
+  });
+});
+
 describe("Config Studio shop levels", () => {
   it("adds a shop level with its building cost rung, and Revert undoes both", () => {
     q("[data-page='shops']").click();

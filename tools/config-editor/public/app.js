@@ -771,9 +771,17 @@
   const groupDuration = (g) => Math.max(400, groupLength(g) * (g.intervalMs || 0) + 500);
   function waveStats(w) {
     const groups = w.groups || [];
+    // Challenge rating is authored per enemy, so a night's total is what it
+    // spawns: every group's bodies times the rating of the enemy in it.
+    const cr = groups.reduce(
+      (sum, g) =>
+        sum + (g.count || 0) * (D.enemies[g.enemyId]?.challengeRating ?? 0),
+      0,
+    );
     return {
       bodies: groups.reduce((n, g) => n + (g.count || 0), 0),
       groups: groups.length,
+      cr: Math.round(cr * 100) / 100,
       end: Math.max(0, ...groups.map((g) => (g.atMs || 0) + groupLength(g) * (g.intervalMs || 0))),
     };
   }
@@ -823,6 +831,7 @@
           <section class="card">
             <header class="card-head">
               <span class="card-title">Night ${state.night}</span>
+              <span class="chip gold" title="Total challenge rating of the enemies this night spawns">CR ${fmt(stats.cr)}</span>
               <span class="hint">${stats.bodies} bodies · ${stats.groups} group${stats.groups === 1 ? "" : "s"} · ${(stats.end / 1000).toFixed(1)}s window</span>
             </header>
             <div class="card-body">
