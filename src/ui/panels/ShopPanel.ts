@@ -4,9 +4,9 @@ import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { ModalPanel } from "../../input/modalBackdrop";
-import { DG_THEME } from "../theme/dgTheme";
+import { shopSkin, skinInk, type ShopSkin } from "../theme/shopTheme";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
-import { DgKit, type Box, type Tap } from "../gearPanel/dgPanelKit";
+import type { DgKit, Box, Tap } from "../gearPanel/dgPanelKit";
 import {
   createActionBar,
   createCard,
@@ -18,6 +18,7 @@ import {
 } from "../gearPanel/gearPanelChrome";
 import {
   createGearPanelState,
+  listEntries,
   pageCount,
   pageSize,
   reduceGearPanel,
@@ -38,6 +39,7 @@ import {
   type ItemInfoOverlay,
 } from "../gearPanel/itemInfoOverlay";
 import {
+  type ChipView,
   filterChips,
   lockedCards,
   shopActions,
@@ -47,11 +49,11 @@ import {
   shopHeader,
   shopSections,
   type ActionView,
-  type ShopCardView,
 } from "../gearPanel/shopPanelView";
 
+/** First row of the grid: the taller slips still leave four rows above the item sheet. */
 const GRID_TOP = 242;
-const ROW_PITCH = 78;
+const ROW_PITCH = 126;
 const COLS_X = [16, 278] as const;
 const DETAIL_TOP = 742;
 const DETAIL_BOTTOM = 1086;
@@ -65,14 +67,19 @@ type Chip = {
 };
 
 /**
- * Blacksmith / Trader overlay (DG Theme): Buy / Sell tabs, filter chips, a
- * 2-column card grid with "Coming soon" stock, detail + compare and one
- * bottom action bar. Upgrade / reroll show in the bar when nothing is selected.
- * The Sell tab's "Sell all" sells what the active filter shows at the usual
- * sell-back rate.
+ * Blacksmith / Trader overlay: Buy / Sell / Wants tabs, filter chips and a
+ * 2-column grid of the mockup's comparison slips. Every surface takes the
+ * shop's material — blued steel at the forge, oiled oak at the stall — and the
+ * cards on a page carry their own compare band, so a purchase is decided on the
+ * grid instead of one card at a time.
+ *
+ * Upgrade / reroll still live in the bottom bar when nothing is selected; the
+ * mockup's level belt in the header (and the sheet that buys a level) is the
+ * next step, not this one.
  */
 export class ShopPanel {
   private readonly kit: DgKit;
+  private readonly skin: ShopSkin;
   private readonly modal: ModalPanel;
   private readonly subtitle: CardLabel;
   private readonly goldText: CardLabel;
@@ -83,19 +90,14 @@ export class ShopPanel {
   private readonly sortBox: Box;
   private readonly sortIcon: Phaser.GameObjects.Image | null;
   private readonly stockLabel: ReturnType<DgKit["section"]>;
-  private readonly soonLabel: ReturnType<DgKit["section"]>;
   private readonly pager: ReturnType<DgKit["pager"]>;
   private readonly cards: Card[] = [];
-  /** "Coming soon" cards, built the first time locked stock is shown. */
-  private readonly locked: Card[] = [];
-  private readonly lockedKit: DgKit;
-  private readonly lockedLayer: Phaser.GameObjects.Container;
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
   private readonly footnote: CardLabel;
   private readonly itemInfo: ItemInfoOverlay;
   private state: GearPanelState;
-  private perPage = 12;
+  private perPage = 8;
   private tornDown = false;
   /** Closed but kept built; `reopen()` shows it again without rebuilding. */
   private closed = false;
@@ -109,7 +111,9 @@ export class ShopPanel {
   ) {
     if (!ctx.shop) throw new Error("ShopPanel needs a shop context");
     this.state = createGearPanelState("shop");
-    const o = createOverlayRoot(scene);
+    this.skin = shopSkin(ctx.shop.id);
+    const skin = this.skin;
+    const o = createOverlayRoot(scene, undefined, skin);
     playUiSfx(scene, "panelOpen");
     this.kit = o.kit;
     this.modal = o.modal;
@@ -148,10 +152,16 @@ export class ShopPanel {
 
     for (let i = 0; i < 5; i++) {
       const box = kit.box(16, 176, 60, 32, {
-        fill: DG_THEME.bgRaised,
-        radius: 16,
+        fill: skin.chipFace,
+        stroke: skin.chipEdge,
+        strokeWidth: 2,
+        radius: 0,
       });
-      const label = kit.label(28, 192, "", { size: 13, originY: 0.5 });
+      const label = kit.label(28, 192, "", {
+        size: 13,
+        color: skin.chipInk,
+        originY: 0.5,
+      });
       const chip: Chip = {
         id: null,
         box,
@@ -163,12 +173,12 @@ export class ShopPanel {
       this.chips.push(chip);
     }
     this.sortBox = kit.box(476, 176, 48, 32, {
-      fill: DG_THEME.buttonNeutral,
-      stroke: DG_THEME.borderSteel,
-      radius: 10,
-      frame: "btn",
+      fill: skin.btnNeutral,
+      stroke: skin.btnNeutralEdge,
+      strokeWidth: 2,
+      radius: 0,
     });
-    this.sortIcon = kit.icon(500, 192, "sort", 18);
+    this.sortIcon = kit.icon(500, 192, "sort", 18, skin.btnNeutralInk);
     this.sortTap = kit.tap(470, 170, 60, 44, () =>
       this.dispatch({ type: "sort" }),
     );
@@ -178,13 +188,6 @@ export class ShopPanel {
       this.dispatch({ type: "page", delta }),
     );
 
-    this.soonLabel = kit.section(GRID_TOP + 5 * ROW_PITCH + 12);
-    // Locked stock is rare (the trader never has any), so its cards are built
-    // on first use. The layer keeps them under the detail card, which can grow
-    // up over this row.
-    this.lockedLayer = scene.add.container(0, 0);
-    kit.root.add(this.lockedLayer);
-    this.lockedKit = new DgKit(scene, this.lockedLayer);
     // A wide item's card may cover the stock grid to show all of its compare
     // rows; its minimise button gives the grid back.
     this.detail = createDetailBox(
@@ -193,6 +196,7 @@ export class ShopPanel {
       DETAIL_BOTTOM,
       (view) => this.itemInfo.open(view),
       GRID_TOP - 24,
+      skin,
     );
     this.actionBar = createActionBar(
       kit,
@@ -203,7 +207,7 @@ export class ShopPanel {
     );
     this.footnote = kit.label(270, 1172, "", {
       size: 12,
-      color: DG_THEME.textSecondary,
+      color: skin.inkSoft,
       originX: 0.5,
       originY: 0.5,
     });
@@ -211,7 +215,7 @@ export class ShopPanel {
     this.refresh();
     kit.whenTitleFontReady(() => {
       if (!this.tornDown) this.refresh();
-    }, [this.lockedKit]);
+    });
   }
 
   private readonly onCardTap = (card: Card): void => {
@@ -223,15 +227,11 @@ export class ShopPanel {
     );
   };
 
-  /** The card's `i` button opens the item's expanded info card. */
-  private readonly openCardInfo = (view: ShopCardView): void => {
-    if (view.info) this.itemInfo.open(view.info);
-  };
-
   /**
-   * Build the grid's card slots up to `count`, the items the current page
-   * actually shows, so a nine-item shop does not pay for twelve cards' worth of
-   * boxes and labels. A card keeps its grid position by index.
+   * Build the grid's card slots up to `count`, the cards the current page
+   * actually shows (stock first, then any locked rows that fill the page), so a
+   * nine-item shop does not pay for eight slips' worth of text it never paints.
+   * A card keeps its grid position by index.
    */
   private ensureCards(count: number): void {
     while (this.cards.length < count) {
@@ -242,25 +242,7 @@ export class ShopPanel {
           COLS_X[i % 2]!,
           GRID_TOP + Math.floor(i / 2) * ROW_PITCH,
           this.onCardTap,
-          { onInfo: this.openCardInfo },
-        ),
-      );
-    }
-  }
-
-  /** Build "Coming soon" cards up to `count` (0 while no stock is locked). */
-  private ensureLockedCards(count: number): void {
-    while (this.locked.length < count) {
-      const i = this.locked.length;
-      this.locked.push(
-        createCard(
-          this.lockedKit,
-          COLS_X[i]!,
-          GRID_TOP + 5 * ROW_PITCH + 28,
-          null,
-          {
-            lock: true,
-          },
+          { skin: this.skin },
         ),
       );
     }
@@ -301,6 +283,7 @@ export class ShopPanel {
     const save = this.getSave();
     const ctx = this.ctx;
     const st = this.state;
+    const skin = this.skin;
     const head = shopHeader(ctx, save, st);
     // Shrink rather than trim: the trader's line ends in "New stock every
     // night" and the tail is the part worth keeping.
@@ -313,89 +296,41 @@ export class ShopPanel {
       String(traderRequests(ctx, save).length),
     ]);
 
-    // Chips: lay out left to right from their label widths (none on Wants).
-    const chips = wants ? [] : filterChips(ctx, save, st);
-    this.sortBox.g.setVisible(!wants);
-    this.sortIcon?.setVisible(!wants);
-    this.sortTap.setEnabled(!wants);
-    let cx = 16;
-    this.chips.forEach((chip, i) => {
-      const v = chips[i];
-      chip.id = v?.id ?? null;
-      const on = !!v;
-      chip.box.g.setVisible(on);
-      chip.label.setVisible(on);
-      chip.tap.setEnabled(on);
-      if (!v) return;
-      chip.label.setText(v.label);
-      chip.label.setColor(
-        v.active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
-      );
-      chip.label.setFontStyle(v.active ? "bold" : "normal");
-      const w = chip.label.width() + 26;
-      chip.box.move(cx, 176, w, 32);
-      chip.box.paint(
-        v.active
-          ? { fill: DG_THEME.accentGold, radius: 16, frame: "plateCrest" }
-          : {
-              fill: DG_THEME.bgRaised,
-              stroke: DG_THEME.borderIron,
-              radius: 16,
-              frame: "plate",
-            },
-      );
-      chip.label.setPosition(cx + 13, 192);
-      chip.tap.move(cx, 172, w, 40);
-      cx += w + 8;
-    });
+    this.layoutChips(wants ? [] : filterChips(ctx, save, st));
 
-    const locked = wants ? [] : lockedCards(ctx, save, st);
-    this.perPage = pageSize(ctx, locked.length > 0);
-    const all = wants ? requestCards(ctx, save, st) : shopCards(ctx, save, st);
-    const pages = pageCount(all.length, this.perPage);
+    // The page decides which slips get their compare band: only the cards on
+    // screen pay for walking the equipped gear.
+    this.perPage = pageSize(ctx, !wants);
+    const requestCards0 = wants ? requestCards(ctx, save, st) : null;
+    const entries = wants ? null : listEntries(ctx, save, st);
+    const total = requestCards0 ? requestCards0.length : (entries?.length ?? 0);
+    const pages = pageCount(total, this.perPage);
     const page = Math.min(st.page, pages - 1);
+    const pageKeys = new Set(
+      visibleRows(entries ?? [], page, this.perPage).map((e) => e.key),
+    );
+    const all =
+      requestCards0 ?? shopCards(ctx, save, st, { visible: pageKeys });
     const shown = visibleRows(all, page, this.perPage);
-    this.ensureCards(shown.length);
+
+    // Locked catalogue rows are dimmed slips in the same grid: on the last page
+    // they take the slots the stock did not fill.
+    const locked = wants
+      ? []
+      : lockedCards(ctx, save, st, Math.max(0, this.perPage - shown.length));
+    const slots = [...shown, ...locked];
+    this.ensureCards(slots.length);
     this.cards.forEach((card, i) => {
-      // Slots built for a larger page (before "Coming soon" took a row) are
-      // hidden here, since `shown` has nothing for them.
-      card.show(shown[i] ?? null);
+      // Slots built for a larger page are hidden here, since `slots` has
+      // nothing for them.
+      card.show(slots[i] ?? null);
     });
 
     const sec = wants
-      ? {
-          stock: { left: "Trader wants", right: `${all.length} today` },
-          soon: { left: "", right: "" },
-        }
+      ? { stock: { left: "Trader wants", right: `${all.length} today` } }
       : shopSections(ctx, save, st, all.length);
-    const sortNote = st.sort === "slot" ? "" : ` · by ${st.sort}`;
-    this.stockLabel.left.setText(sec.stock.left.toUpperCase());
-    const paged = pages > 1;
-    this.stockLabel.right
-      .setText(
-        paged
-          ? `${sec.stock.right}${sortNote} · ${page + 1}/${pages}`
-          : `${sec.stock.right}${sortNote}`,
-      )
-      .setPosition(paged ? 432 : 524, 226);
-    this.pager.set(page, pages);
-    if (all.length === 0) {
-      this.stockLabel.right.setText(
-        st.tab === "bag"
-          ? "Bag is empty — win nights to find gear"
-          : wants
-            ? "No requests left — new ones after the next night"
-            : "Sold out — new stock after the next night",
-      );
-    }
-
-    const showSoon = locked.length > 0;
-    this.ensureLockedCards(locked.length);
-    this.soonLabel.left.setText(showSoon ? sec.soon.left.toUpperCase() : "");
-    this.soonLabel.right.setText(showSoon ? sec.soon.right : "");
-    this.locked.forEach((card, i) => {
-      card.show(showSoon ? (locked[i] ?? null) : null);
-    });
+    this.layoutHeading(sec.stock, page, pages);
+    if (all.length === 0) this.stockLabel.right.setText(this.emptyNote(wants));
 
     this.showDetail(save, st);
     this.actionBar.show(
@@ -403,7 +338,69 @@ export class ShopPanel {
     );
     const foot = shopFootnote(ctx, st);
     this.footnote.setText(foot.text);
-    this.footnote.setColor(foot.color);
+    this.footnote.setColor(skinInk(skin, foot.color));
+  }
+
+  /** Grid heading: the section, how much it holds, the sort and the page. */
+  private layoutHeading(
+    stock: { left: string; right: string },
+    page: number,
+    pages: number,
+  ): void {
+    const sortNote =
+      this.state.sort === "slot" ? "" : ` · by ${this.state.sort}`;
+    const paged = pages > 1;
+    this.stockLabel.left.setText(stock.left.toUpperCase());
+    this.stockLabel.right
+      .setText(
+        paged
+          ? `${stock.right}${sortNote} · ${page + 1}/${pages}`
+          : `${stock.right}${sortNote}`,
+      )
+      .setPosition(paged ? 432 : 524, 226);
+    this.pager.set(page, pages);
+  }
+
+  /** What the heading says in place of a count when there is nothing to list. */
+  private emptyNote(wants: boolean): string {
+    if (this.state.tab === "bag")
+      return "Bag is empty — win nights to find gear";
+    if (wants) return "No requests left — new ones after the next night";
+    return "Sold out — new stock after the next night";
+  }
+
+  /**
+   * Filter chips: laid out left to right from their own label widths, in the
+   * shop's material, and none at all on the Wants tab.
+   */
+  private layoutChips(chips: readonly ChipView[]): void {
+    const skin = this.skin;
+    this.sortBox.g.setVisible(chips.length > 0);
+    this.sortIcon?.setVisible(chips.length > 0);
+    this.sortTap.setEnabled(chips.length > 0);
+    let cx = 16;
+    for (const chip of this.chips) {
+      const v = chips[this.chips.indexOf(chip)];
+      chip.id = v?.id ?? null;
+      chip.box.g.setVisible(!!v);
+      chip.label.setVisible(!!v);
+      chip.tap.setEnabled(!!v);
+      if (!v) continue;
+      chip.label.setText(v.label);
+      chip.label.setColor(v.active ? skin.chipOnInk : skin.chipInk);
+      chip.label.setFontStyle(v.active ? "bold" : "normal");
+      const w = chip.label.width() + 26;
+      chip.box.move(cx, 176, w, 32);
+      chip.box.paint({
+        fill: v.active ? skin.chipOn : skin.chipFace,
+        stroke: skin.chipEdge,
+        strokeWidth: 2,
+        radius: 0,
+      });
+      chip.label.setPosition(cx + 13, 192);
+      chip.tap.move(cx, 172, w, 40);
+      cx += w + 8;
+    }
   }
 
   /**

@@ -1,6 +1,12 @@
 /**
  * Shared pieces of the Blacksmith / Trader and Inventory overlays: the dim
  * modal root, card widgets, the detail + compare box and the action bar.
+ *
+ * The shop cards follow `mockups/shop-redesign.html`: one 246×118 slip with a
+ * fixed six-row anatomy — name and price, rarity · slot, the stat facts over up
+ * to two wrapped rows, flat tags, and a compare band along the foot. A shop
+ * material (`../theme/shopTheme`) decides every colour, so the smith's blued
+ * steel and the trader's oiled oak are the same card with a different face.
  */
 import type Phaser from "phaser";
 import { GAME } from "../../config";
@@ -13,9 +19,19 @@ import {
   type ModalInputLease,
   type ModalPanel,
 } from "../../input/modalBackdrop";
-import { DG_THEME } from "../theme/dgTheme";
+import { DG_THEME, hexToInt } from "../theme/dgTheme";
+import type { ShopSkin } from "../theme/shopTheme";
 import { createCardLabel, type CardLabel } from "./cardLabelAtlas";
-import { DgKit, statLine, type Box, type Button, type Tap } from "./dgPanelKit";
+import {
+  DgKit,
+  type Box,
+  type BoxStyle,
+  type Button,
+  layoutRuns,
+  type Tap,
+  type TileSkin,
+} from "./dgPanelKit";
+import type { StatPart } from "./gearPanelView";
 import type { ActionView, ShopCardView } from "./shopPanelView";
 
 export { createDetailBox, type DetailBox } from "./gearPanelDetail";
@@ -29,12 +45,14 @@ export type OverlayRoot = {
 };
 
 /**
- * Full-screen container (depth 500) over the warm near-black mockup backdrop,
- * holding the modal lease for `token` (the Town gear panel by default).
+ * Full-screen container (depth 500) over the modal backdrop, holding the modal
+ * lease for `token` (the Town gear panel by default). A shop passes its
+ * material, which paints the ground and every plate the kit draws.
  */
 export function createOverlayRoot(
   scene: Phaser.Scene,
   token: InputModalityToken = INPUT_MODALITY.townGear,
+  skin?: ShopSkin,
 ): OverlayRoot {
   const modal = openModalPanel(scene, {
     token,
@@ -45,14 +63,20 @@ export function createOverlayRoot(
   });
   const root = modal.root;
   const lease = modal.lease;
-  // Mockup `.screen` background: warm near-black vertical gradient.
   const grad = scene.add.graphics();
-  grad.fillGradientStyle(0x1b1511, 0x1b1511, 0x0f0c0a, 0x0f0c0a, 1);
-  grad.fillRect(0, 0, GAME.width, GAME.height * 0.45);
-  grad.fillGradientStyle(0x0f0c0a, 0x0f0c0a, 0x0a0807, 0x0a0807, 1);
-  grad.fillRect(0, GAME.height * 0.45, GAME.width, GAME.height * 0.55);
+  if (skin) {
+    // A material ground is flat: the mockup's pixel pass dropped the vignettes.
+    grad.fillStyle(hexToInt(skin.ground), 1);
+    grad.fillRect(0, 0, GAME.width, GAME.height);
+  } else {
+    // Mockup `.screen` background: warm near-black vertical gradient.
+    grad.fillGradientStyle(0x1b1511, 0x1b1511, 0x0f0c0a, 0x0f0c0a, 1);
+    grad.fillRect(0, 0, GAME.width, GAME.height * 0.45);
+    grad.fillGradientStyle(0x0f0c0a, 0x0f0c0a, 0x0a0807, 0x0a0807, 1);
+    grad.fillRect(0, GAME.height * 0.45, GAME.width, GAME.height * 0.55);
+  }
   root.add(grad);
-  return { root, kit: new DgKit(scene, root), lease, modal };
+  return { root, kit: new DgKit(scene, root, skin), lease, modal };
 }
 
 export type Card = {
@@ -62,235 +86,378 @@ export type Card = {
   show(view: ShopCardView | null): void;
 };
 
-/** Options of a card slot: both widget layers are built only when needed. */
+/** Options of a card slot: the material it is drawn in. */
 type CardOpts = {
-  /** The "Coming soon" layer's lock, built with the card. */
-  lock?: boolean;
-  /** Opens the item's expanded info card; without it no `i` badge is built. */
-  onInfo?: ((view: ShopCardView) => void) | null;
+  skin: ShopSkin;
 };
 
 export const CARD_W = 246;
-export const CARD_H = 70;
-/** Baseline of the title row: the name, the price and its coin all centre here. */
-const TITLE_ROW_Y = 19;
-/** Right padding shared by the price and the two text rows below it. */
-const CARD_PAD_R = 10;
-/** Gap between the price's left edge and the coin icon. */
-const COIN_GAP = 10;
-/** Extra room the corner `i` badge needs on the stat and meta rows. */
-const BADGE_PAD = 40;
+export const CARD_H = 118;
+
+/** Inner padding of a slip, and the tile it holds at its top-left. */
+const PAD = 8;
+const TILE = 54;
+/** Left edge of the slip's text column (right of the tile) and its right edge. */
+const TEXT_X = PAD + TILE + PAD;
+const TEXT_R = CARD_W - 9;
+/** Rows of the slip, top to bottom. */
+const NAME_Y = 6;
+const META_Y = 25;
+const STAT_Y = 41;
+const STAT_PITCH = 13;
+const FLAG_Y = 71;
+const BAND_Y = 90;
+const BAND_H = 22;
+/** Middle of the compare band: its lead and its changes share this line. */
+const BAND_MID = BAND_Y + BAND_H / 2;
+/** Gap between two changes in the band. */
+const BAND_GAP = 8;
+/** Tag row: two lozenges, the count the mockup's slips carry. */
+const TAGS = 2;
+const FLAG_H = 11;
+
+/** Tag faces: the mockup's flat pixel lozenges, by what the tag says. */
+const FLAG_TONE: Record<string, { face: string; ink: string }> = {
+  gold: { face: "#8a6a2a", ink: "#fbe7b6" },
+  violet: { face: "#553a78", ink: "#e8ddff" },
+  rose: { face: "#8a2b23", ink: "#ffe3d9" },
+  orange: { face: "#95501a", ink: "#ffe6c9" },
+  blue: { face: "#2c5286", ink: "#e2efff" },
+};
+
+/** A stat row's labels, laid out by `layoutRuns` (one pool, up to two rows). */
+type StatRows = {
+  hide(): void;
+  /** Place `parts` from (x, y); wraps at a separator when a row runs out. */
+  layout(
+    parts: readonly StatPart[],
+    x: number,
+    y: number,
+    right: number,
+    base: string,
+  ): void;
+};
 
 /**
- * One grid card. The frame, tile and tap are built up front — a slot needs
- * them whether or not the page fills it — while the item's labels are built by
- * the first view that fills it, so each is created with the text and colour it
- * shows. A canvas Text costs three texture uploads to create whatever it holds
- * and more to restyle afterwards, so a label created empty and painted later
- * pays twice.
+ * Index of the first stat the first row could not show whole — the fact the
+ * next row has to start with, or -1 when the whole line fits.
+ */
+function firstCut(
+  runs: readonly CardLabel[],
+  parts: readonly { text: string }[],
+): number {
+  for (let i = 0; i < runs.length; i++) {
+    if (!runs[i]!.obj.visible) return i;
+    if (runs[i]!.text !== parts[i]!.text) return i;
+  }
+  return -1;
+}
+
+/**
+ * A card's stat facts across up to two rows. The facts pack left to right and
+ * the row breaks at a separator: a weapon's damage, timing and affixes share
+ * one row, and a magic piece with four affixes spills the rest onto the second
+ * instead of stacking every fact on a line of its own.
+ */
+function statRows(
+  kit: DgKit,
+  size: number,
+  pitch: number,
+  after: Phaser.GameObjects.GameObject,
+): StatRows {
+  const runs: CardLabel[] = [];
+  /** A run is built with the text and colour of the fact it lays out. */
+  const grow = (part: StatPart, base: string): void => {
+    const t = createCardLabel(kit, 0, 0, part.text, {
+      size,
+      color: part.color ?? base,
+      ...(part.bold ? { bold: true } : {}),
+    });
+    const prev = runs[runs.length - 1]?.obj ?? after;
+    kit.root.moveTo(t.obj, kit.root.getIndex(prev) + 1);
+    runs.push(t);
+  };
+  return {
+    hide: () => {
+      for (const t of runs) t.setVisible(false);
+    },
+    layout: (parts, x, y, right, base) => {
+      if (parts.length === 0) return;
+      while (runs.length < parts.length) grow(parts[runs.length]!, base);
+      layoutRuns(runs, parts, x, y, right, base);
+      const cut = firstCut(runs, parts);
+      // The fact that overflowed row one starts row two, whole.
+      if (cut <= 0 || cut >= parts.length) return;
+      layoutRuns(runs, parts.slice(0, cut), x, y, right, base);
+      layoutRuns(runs.slice(cut), parts.slice(cut), x, y + pitch, right, base);
+    },
+  };
+}
+
+/**
+ * One grid card. The frame, tile and tap are built up front — a slot needs them
+ * whether or not the page fills it — while the item's labels, tags and band are
+ * built by the first view that needs them, so an empty slot costs a frame and a
+ * tile rather than a slip's worth of text.
  */
 export function createCard(
   kit: DgKit,
   x: number,
   y: number,
   onTap: ((card: Card) => void) | null,
-  opts: CardOpts = {},
+  opts: CardOpts,
 ): Card {
-  const box = kit.box(x, y, CARD_W, CARD_H, {
-    fill: DG_THEME.bgRaised,
-    stroke: DG_THEME.borderIron,
-    radius: 10,
-    frame: "dark",
+  const { skin } = opts;
+  const paintFrame = (selected: boolean, muted: boolean): BoxStyle => ({
+    fill: muted ? skin.cardMuted : skin.cardFace,
+    stroke: skin.cardEdge,
+    strokeWidth: 2,
+    radius: 0,
+    // The chosen slip swaps its inner rim for the material's selection gold.
+    rim: selected ? skin.sel : skin.cardRim,
+    rimInset: selected ? 3 : 2,
   });
-  const tile = kit.tile(x + 8, y + 8, 54, null);
-  // Only the "Coming soon" layer shows a lock, so a stock card never builds
-  // the image; a card that starts showing one builds it then.
-  let lock: Phaser.GameObjects.Image | null = null;
-  const ensureLock = (): void => {
-    lock ??= kit.icon(x + 35, y + 35, "lock", 30, DG_THEME.textMuted);
+  const box = kit.box(x, y, CARD_W, CARD_H, paintFrame(false, false));
+  const tileSkin: TileSkin = {
+    fill: skin.tileFace,
+    rim: skin.tileRim,
+    radius: TILE / 2,
+    rarityMark: true,
   };
-  if (opts.lock) ensureLock();
-  /** Stat line: runs grow to fit the item, so no stat is dropped by a pool. */
-  // Anchored to the tile's ring, the first object of the card: a run built on
-  // the first show still draws under whatever the panel built after the card.
-  const stats = statLine(kit, 12, tile.ring);
+  const tile = kit.tile(x + PAD, y + PAD, TILE, null, { skin: tileSkin });
+  const stats = statRows(kit, 10, STAT_PITCH, tile.ring);
+  /** Where a lazily built part of the card goes back to: right after its frame. */
+  const anchor: Phaser.GameObjects.GameObject = box.g;
   let name: CardLabel | null = null;
   let price: CardLabel | null = null;
   let coin: Phaser.GameObjects.Image | null = null;
-  let meta: CardLabel | null = null;
+  let rarity: CardLabel | null = null;
+  let slot: CardLabel | null = null;
+  const tagBoxes: Box[] = [];
+  const tagLabels: CardLabel[] = [];
+  let bandBox: Box | null = null;
+  let bandLead: CardLabel | null = null;
+  let bandChanges: CardLabel[] = [];
+
+  /** Price ink by what the price is saying (payable, short, unavailable). */
+  const priceInk = (color: string): string => {
+    const c = color.toLowerCase();
+    if (c === DG_THEME.accentGoldBright.toLowerCase()) return skin.priceInk;
+    if (c === DG_THEME.stateNegative.toLowerCase()) return skin.priceShort;
+    return skin.priceMuted;
+  };
 
   /**
-   * Build the item's labels with the first view's text and colours. They are
+   * The item's labels, built with the first view's text and colours. They are
    * bitmap labels from the shared atlas when the scene can bake one, which is
    * what keeps a trader open from uploading a texture per label.
    */
   const ensureLabels = (v: ShopCardView): void => {
     if (name) return;
-    name = createCardLabel(kit, x + 72, y + 9, v.name, {
-      size: 15,
+    name = createCardLabel(kit, x + TEXT_X, y + NAME_Y, v.name, {
+      size: 12,
       bold: true,
-      color: v.nameColor,
+      color: skin.nameInk,
       ...(v.glow ? { glow: true } : {}),
     });
-    // The price shares the name row, centred on the coin icon and directly
-    // beside it, so the meta and stat rows below are clear of it.
-    price = createCardLabel(
-      kit,
-      x + CARD_W - CARD_PAD_R,
-      y + TITLE_ROW_Y,
-      v.price,
-      {
-        size: 16,
-        title: true,
-        color: v.priceColor,
+    price = createCardLabel(kit, x + TEXT_R, y + NAME_Y, v.price, {
+      size: 12,
+      title: true,
+      color: priceInk(v.priceColor),
+      originX: 1,
+    });
+    coin = kit.icon(x + TEXT_R - 4, y + NAME_Y + 7, "coins", 12, skin.priceInk);
+    rarity = createCardLabel(kit, x + TEXT_X, y + META_Y, "", {
+      size: 9,
+      bold: true,
+      color: v.tile.color,
+    });
+    slot = createCardLabel(kit, x + TEXT_X, y + META_Y, "", {
+      size: 9,
+      color: skin.inkSoft,
+    });
+  };
+
+  /** The tag row, built the first time a card carries tags. */
+  const ensureTags = (): void => {
+    if (tagLabels.length > 0) return;
+    for (let i = 0; i < TAGS; i++) {
+      const tagBox = kit.box(x + TEXT_X, y + FLAG_Y, 10, FLAG_H, {
+        fill: skin.band,
+        radius: 0,
+      });
+      tagBoxes.push(tagBox);
+      const tagLabel = kit.label(x + TEXT_X + 4, y + FLAG_Y + 2, "", {
+        size: 7,
+        bold: true,
+        color: skin.ink,
+      });
+      tagLabels.push(tagLabel);
+      // Built after the card's own parts: put them back at the card's z so the
+      // detail card that grows up over the grid still draws above them.
+      kit.root.moveTo(tagBox.g, kit.root.getIndex(anchor) + 1);
+      kit.root.moveTo(tagLabel.obj, kit.root.getIndex(tagBox.g) + 1);
+    }
+  };
+
+  /** The compare band, built the first time a card has one to show. */
+  const ensureBand = (): void => {
+    if (bandBox) return;
+    bandBox = kit.box(x + PAD, y + BAND_Y, CARD_W - PAD - 9, BAND_H, {
+      fill: skin.band,
+      radius: 0,
+      topRule: skin.bandRule,
+    });
+    bandLead = kit.label(x + PAD + 7, y + BAND_MID, "", {
+      size: 9,
+      color: skin.bandLead,
+      originY: 0.5,
+    });
+    bandChanges = Array.from({ length: 2 }, () =>
+      kit.label(x + TEXT_R, y + BAND_MID, "", {
+        size: 9,
+        bold: true,
+        color: skin.good,
         originX: 1,
         originY: 0.5,
-      },
+      }),
     );
-    coin = kit.icon(
-      x + CARD_W - 60,
-      y + TITLE_ROW_Y,
-      "coins",
-      14,
-      DG_THEME.accentGold,
-    );
+    // The band is part of the slip, not an overlay: put it back under whatever
+    // the panel built after the card (the detail card grows across the grid).
+    kit.root.moveTo(bandBox.g, kit.root.getIndex(anchor) + 1);
+    kit.root.moveTo(bandLead.obj, kit.root.getIndex(bandBox.g) + 1);
+    for (const t of bandChanges) {
+      kit.root.moveTo(t.obj, kit.root.getIndex(bandLead.obj) + 1);
+    }
   };
 
-  /** Selected / locked frame of the card. */
-  const paintFrame = (v: ShopCardView): void => {
-    box.paint(
-      v.selected
-        ? {
-            fill: DG_THEME.bgSelected,
-            stroke: DG_THEME.accentGoldBright,
-            strokeWidth: 2,
-            radius: 10,
-            frame: "ornate",
-          }
-        : {
-            fill: v.locked ? DG_THEME.bgSlot : DG_THEME.bgRaised,
-            stroke: DG_THEME.borderIron,
-            radius: 10,
-            frame: "dark",
-          },
-    );
-  };
-
-  /** Name + price on the title row; returns the price's width. */
+  /** Name, price and coin: the name gives way to the price, never the reverse. */
   const paintNamePrice = (v: ShopCardView): number => {
-    if (!name || !price) return 0;
-    // A bitmap label is tinted and re-laid out for a new price, not
-    // re-rasterised and re-uploaded like a canvas Text.
-    price.setText(v.price);
-    price.setColor(v.priceColor);
-    price.setVisible(true);
+    if (!name || !price || !coin) return 0;
+    price.setText(v.price).setColor(priceInk(v.priceColor)).setVisible(true);
     const pw = price.width();
     coin
-      ?.setVisible(true)
-      .setPosition(x + CARD_W - CARD_PAD_R - pw - COIN_GAP, y + TITLE_ROW_Y)
+      .setVisible(true)
+      .setPosition(x + TEXT_R - pw - 8, y + NAME_Y + 7)
       .setAlpha(v.locked ? 0.5 : 1);
-    name.setVisible(true);
-    name.setColor(v.nameColor);
-    // Only a canvas Text can draw the halo; `glow` kept the name a Text.
-    name.setGlow(v.tile.color, !!v.glow);
-    name.fit(v.name, CARD_W - 72 - pw - 30);
+    name
+      .setColor(v.locked ? skin.inkFaint : skin.nameInk)
+      .setVisible(true)
+      .setGlow(v.tile.color, !!v.glow);
+    name.fit(v.name, CARD_W - TEXT_X - pw - 22);
     return pw;
   };
 
-  /** The meta line, built by the first view that carries one. */
-  const paintMeta = (v: ShopCardView, textRight: number): void => {
-    if (!v.meta) return;
-    if (!meta) {
-      meta = createCardLabel(kit, x + 72, y + 31, v.meta, {
-        size: 12,
-        color: v.metaColor,
-      });
-    }
-    meta.setText(v.meta);
-    meta.setColor(v.metaColor);
-    meta.setVisible(true);
-    meta.fit(v.meta, textRight - (x + 72));
+  /** `RARE · Helm`: the rarity in capitals, then the slot, on one line. */
+  const paintMeta = (v: ShopCardView): void => {
+    if (!rarity || !slot) return;
+    const word = v.metaRarity ?? "";
+    rarity
+      .setText(word)
+      .setColor(v.locked ? skin.inkFaint : v.tile.color)
+      .setVisible(!!word);
+    const tail = v.metaSlot ? `${word ? " · " : ""}${v.metaSlot}` : "";
+    slot.setText(tail).setVisible(!!tail);
+    const shift = word ? rarity.width() : 0;
+    slot.setPosition(x + TEXT_X + shift, y + META_Y);
+    // The width left between the rarity word and the card's right edge.
+    slot.fit(tail, TEXT_R - TEXT_X - shift);
   };
 
-  // Expanded-info button: bottom-right corner, above the card's own tap target.
-  // Most cards never show one (sold-out stock, consumables, hidden cards), so
-  // both are built the first time a card holds an item with info.
-  let infoBox: Box | null = null;
-  let infoGlyph: CardLabel | null = null;
-  let infoTap: Tap | null = null;
-  const ensureInfo = (): void => {
-    if (infoGlyph) return;
-    infoBox = kit.box(x + CARD_W - 26, y + CARD_H - 26, 18, 18, {
-      fill: DG_THEME.bgSlot,
-      stroke: DG_THEME.borderSteel,
-      strokeWidth: 1,
-      radius: 9,
+  const paintTags = (v: ShopCardView): void => {
+    const flags = v.flags ?? [];
+    if (flags.length === 0) return;
+    ensureTags();
+    let px = x + TEXT_X;
+    tagLabels.forEach((label, i) => {
+      const flag = flags[i];
+      const on = !!flag;
+      tagBoxes[i]?.g.setVisible(on);
+      label.setVisible(on);
+      if (!flag) return;
+      const tone = FLAG_TONE[flag.tone] ?? FLAG_TONE.gold!;
+      label.setText(flag.text).setColor(tone.ink);
+      const w = label.width() + 8;
+      if (px + w > TEXT_R) {
+        tagBoxes[i]?.g.setVisible(false);
+        label.setVisible(false);
+        return;
+      }
+      tagBoxes[i]?.move(px, y + FLAG_Y, w, FLAG_H);
+      tagBoxes[i]?.paint({ fill: tone.face, radius: 0 });
+      label.setPosition(px + 4, y + FLAG_Y + 2);
+      px += w + 3;
     });
-    infoGlyph = kit.label(x + CARD_W - 17, y + CARD_H - 16, "i", {
-      size: 11,
-      title: true,
-      bold: true,
-      color: DG_THEME.accentGold,
-      originX: 0.5,
-      originY: 0.5,
-    });
-    // Keep the card's z position: built last, it would draw over the detail
-    // card that grows up across the grid.
-    kit.root.moveTo(infoBox.g, kit.root.getIndex(box.g) + 1);
-    kit.root.moveTo(infoGlyph.obj, kit.root.getIndex(infoBox.g) + 1);
   };
-  let current: ShopCardView | null = null;
+
+  const paintBand = (v: ShopCardView): void => {
+    const band = v.band;
+    if (!band) return;
+    ensureBand();
+    bandBox?.g.setVisible(true);
+    // Changes sit right to left from the band's right edge, so the pair always
+    // ends on the same x whatever their widths; the lead takes what is left.
+    let px = x + TEXT_R;
+    for (let i = 0; i < bandChanges.length; i++) {
+      const change = band.changes[i];
+      const label = bandChanges[i]!;
+      if (!change) {
+        label.setVisible(false);
+        continue;
+      }
+      label
+        .setText(change.text)
+        .setColor(change.better ? skin.good : v.locked ? skin.flat : skin.bad)
+        .setVisible(true);
+      label.setPosition(px, y + BAND_MID);
+      px -= label.width() + BAND_GAP;
+    }
+    const leadX = x + PAD + 7;
+    bandLead
+      ?.setText(band.lead)
+      .setColor(v.locked ? skin.accentHi : skin.bandLead)
+      .setVisible(true)
+      .setPosition(leadX, y + BAND_MID);
+    bandLead?.fit(band.lead, px - leadX - 4);
+  };
 
   const card: Card = {
     key: null,
     tap: null,
     show: (v) => {
       const on = v !== null;
-      current = v;
       card.key = v?.key ?? null;
       box.g.setVisible(on);
       tile.setVisible(on);
-      if (v?.locked) ensureLock();
-      lock?.setVisible(on && !!v?.locked);
       card.tap?.setEnabled(on && !v?.locked);
-      const showInfo = on && !!v?.info && !!opts.onInfo;
-      if (showInfo) ensureInfo();
-      infoBox?.g.setVisible(showInfo);
-      infoGlyph?.setVisible(showInfo);
-      infoTap?.setEnabled(showInfo);
       stats.hide();
       name?.setVisible(false);
       price?.setVisible(false);
       coin?.setVisible(false);
-      meta?.setVisible(false);
+      rarity?.setVisible(false);
+      slot?.setVisible(false);
+      for (const t of tagLabels) t.setVisible(false);
+      for (const b of tagBoxes) b.g.setVisible(false);
+      bandBox?.g.setVisible(false);
+      bandLead?.setVisible(false);
+      for (const t of bandChanges) t.setVisible(false);
       if (!v) return;
       ensureLabels(v);
-      paintFrame(v);
+      box.paint(paintFrame(v.selected, v.locked));
       tile.show(v.tile, { dim: v.locked });
-      tile.icon?.setVisible(!v.locked);
-      // Meta and stats share one right edge, clear of the corner badge.
-      const textRight = x + CARD_W - (showInfo ? BADGE_PAD : CARD_PAD_R + 4);
       paintNamePrice(v);
-      paintMeta(v, textRight);
-      // Stat line: every stat, measured left to right; once it is full the
-      // next one keeps its readable head and the line ends in "…".
+      paintMeta(v);
       stats.layout(
         v.statParts ?? [{ text: v.stat }],
-        x + 72,
-        y + 48,
-        textRight,
-        DG_THEME.textSecondary,
+        x + TEXT_X,
+        y + STAT_Y,
+        TEXT_R,
+        skin.inkSoft,
       );
+      paintTags(v);
+      paintBand(v);
     },
   };
-  if (opts.onInfo) {
-    const onInfo = opts.onInfo;
-    infoTap = kit.tap(x + CARD_W - 28, y + CARD_H - 28, 22, 22, (event) => {
-      // Sits inside the card's own tap: only one of them should act.
-      event?.stopPropagation?.();
-      if (current?.info) onInfo(current);
-    });
-  }
   if (onTap) card.tap = kit.tap(x, y, CARD_W, CARD_H, () => onTap(card));
   card.show(null);
   return card;

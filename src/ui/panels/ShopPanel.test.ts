@@ -52,7 +52,6 @@ describe("ShopPanel", () => {
     expect(ids).not.toContain("shop-buy");
     const t = h.texts().join("\n");
     expect(t).toMatch(/FORGE STOCK/);
-    expect(t).toMatch(/COMING SOON/);
     expect(t).toMatch(/Unlocks night \d+/);
     expect(t).toContain(
       `Upgrade · ${panelBuildings.blacksmith.costByLevel[0]}g`,

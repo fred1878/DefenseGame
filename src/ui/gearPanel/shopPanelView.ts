@@ -11,7 +11,9 @@ import { bagItems } from "../../gear/inventory";
 import { createBaseItem } from "../../gear/itemGen";
 import { resolveItem } from "../../gear/itemStats";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
+import { equippedItems, type ResolvedItem } from "../../gear/itemStats";
 import type { GearCatalog } from "../../gear/gearTypes";
+import { setProgressDetails } from "../../gear/setBonuses";
 import {
   blacksmithAt,
   nextBlacksmithUnlock,
@@ -50,6 +52,7 @@ import {
   itemTypeShort,
   perfectAffixGlow,
   ownedItemCompare,
+  type CompareView,
   type DetailLine,
   type StatPart,
   type TileView,
@@ -58,6 +61,20 @@ import { shopUpgradeInfo } from "./shopPanelLogic";
 function shopEconomyPolicy(ctx: GearPanelContext): EconomyPolicy | undefined {
   return ctx.registry ? debugEconomyPolicy(ctx.registry) : undefined;
 }
+
+/** A flat tag on a card: what the item is beyond its numbers. */
+export type CardFlagTone = "gold" | "violet" | "blue" | "rose" | "orange";
+export type CardFlag = { text: string; tone: CardFlagTone };
+
+/** One change on a card's compare band ("▲8 armour"). */
+export type CardBandChange = { text: string; better: boolean };
+
+/**
+ * The band along the foot of a card: what it is measured against and the
+ * changes that decide the purchase, so the answer is on the slip instead of
+ * behind a tap.
+ */
+export type CardBand = { lead: string; changes: CardBandChange[] };
 
 export type ShopCardView = {
   key: number;
@@ -68,6 +85,14 @@ export type ShopCardView = {
   glow?: boolean;
   meta: string;
   metaColor: string;
+  /** The rarity in capitals ("RARE"), drawn in its own colour. */
+  metaRarity?: string;
+  /** The slot it fills in words ("Helm", "Potion"). */
+  metaSlot?: string;
+  /** Flat tags: unique, set progress, the first trait. */
+  flags?: CardFlag[];
+  /** Compare band; only the cards on screen carry one. */
+  band?: CardBand;
   stat: string;
   /** Stat line segments with roll-quality colours (falls back to `stat`). */
   statParts?: StatPart[];
@@ -149,6 +174,80 @@ export function shopHeader(
   };
 }
 
+/** `▲7` → 7: the size of a compare change, for picking the two biggest. */
+function deltaSize(delta: string): number {
+  const n = Number.parseFloat(delta.replace(/[^\d.]/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
+/**
+ * The band a card carries for an item: what it replaces and the two biggest
+ * changes, so the reason to buy (or not) is on the slip. The against name
+ * drops its rarity — the card's own rarity line is the one that matters.
+ */
+function compareBand(cmp: CompareView): CardBand {
+  const against = cmp.against.replace(/\s*\([^)]*\)$/, "");
+  const changes = [...cmp.rows]
+    .sort((a, b) => deltaSize(b.delta) - deltaSize(a.delta))
+    .slice(0, 2)
+    .map((r) => ({
+      text: `${r.delta} ${r.label.toLowerCase()}`,
+      better: r.better,
+    }));
+  return {
+    lead: changes.length > 0 ? `vs ${against}` : "No stat change",
+    changes,
+  };
+}
+
+/**
+ * The flat tags an item earns: an authored unique, its set progress, then its
+ * first trait — the three things that make a piece special rather than strong.
+ * Two at most, since the row has to stay one line.
+ */
+function itemFlags(
+  catalog: GearCatalog,
+  save: SaveGame,
+  r: ResolvedItem,
+): CardFlag[] {
+  const flags: CardFlag[] = [];
+  if (r.unique) flags.push({ text: "Unique", tone: "violet" });
+  const set = setProgressDetails(
+    catalog,
+    equippedItems(catalog, save.gear),
+    r,
+  )[0];
+  const count = set?.label.match(/(\d+\/\d+)$/)?.[1];
+  if (count) flags.push({ text: `Set ${count}`, tone: "blue" });
+  const trait = r.traits[0];
+  if (trait) flags.push({ text: trait.label, tone: "gold" });
+  return flags.slice(0, 2);
+}
+
+/**
+ * The band an item card carries: its own state when it has one, else what it
+ * would change against the gear you wear.
+ */
+function itemBand(
+  entry: PanelEntry & { kind: "item" },
+  save: SaveGame,
+  selling: boolean,
+  catalog: GearCatalog,
+  soldOut: boolean,
+): CardBand {
+  if (soldOut) return { lead: "Sold out", changes: [] };
+  return compareBand(
+    selling
+      ? ownedItemCompare(catalog, save.gear, entry.key)
+      : draftItemCompare(catalog, save.gear, entry.item),
+  );
+}
+
+/**
+ * One card's view. `onPage` asks for the row's expensive half — the compare
+ * band and the tags, which walk the equipped gear — and is only true for the
+ * cards a page actually shows.
+ */
 function entryCard(
   entry: PanelEntry,
   save: SaveGame,
@@ -156,6 +255,7 @@ function entryCard(
   selling: boolean,
   catalog: GearCatalog,
   policy?: EconomyPolicy,
+  onPage = false,
 ): ShopCardView {
   const price = entry.price;
   const soldOut = entry.qty === 0;
@@ -181,20 +281,30 @@ function entryCard(
       // The owned count is the tile's badge; the line keeps type and stock.
       meta: `${consumableTypeLabel(entry.def)}${left}`,
       metaColor: DG_THEME.textSecondary,
+      metaRarity: "",
+      metaSlot: consumableTypeLabel(entry.def),
       stat: consumableEffectLine(entry.def),
       price: priceText,
       priceColor,
       selected,
       locked: false,
+      ...(onPage && entry.count > 0
+        ? { band: { lead: `${entry.count} in your bag`, changes: [] } }
+        : {}),
     };
   }
   const r = entry.item;
   const statParts = itemKeyStatParts(catalog, r);
+  const band = onPage ? itemBand(entry, save, selling, catalog, soldOut) : null;
   return {
     key: entry.key,
     tile: itemTile(r),
     name: r.name,
     nameColor: r.rarity.color,
+    metaRarity: r.rarity.label.toUpperCase(),
+    metaSlot: itemTypeShort(r.base.type),
+    ...(onPage ? { flags: itemFlags(catalog, save, r) } : {}),
+    ...(band ? { band } : {}),
     ...(perfectAffixGlow(r) ? { glow: true } : {}),
     // The tile badge already shows the item level; the row keeps type and stock.
     meta: `${itemTypeShort(r.base.type)}${left}`,
@@ -214,12 +324,21 @@ export function shopCards(
   ctx: GearPanelContext,
   save: SaveGame,
   state: GearPanelState,
+  opts: { visible?: ReadonlySet<number> } = {},
 ): ShopCardView[] {
   const selling = state.tab === "bag";
   const selectedKey = selling ? state.selectedUid : state.selectedOffer;
   const policy = shopEconomyPolicy(ctx);
   return listEntries(ctx, save, state).map((e) =>
-    entryCard(e, save, e.key === selectedKey, selling, ctx.catalog, policy),
+    entryCard(
+      e,
+      save,
+      e.key === selectedKey,
+      selling,
+      ctx.catalog,
+      policy,
+      !!opts.visible?.has(e.key),
+    ),
   );
 }
 
@@ -271,8 +390,12 @@ export function lockedCards(
         locked: true,
         meta: `Unlocks night ${shownNight}`,
         metaColor: DG_THEME.accentGold,
+        metaRarity: "",
         price: price === null ? "—" : `${price}g`,
         priceColor: DG_THEME.textMuted,
+        // The locked slip says so in its compare band, where the stock slips
+        // carry their deltas: one anatomy for every state.
+        band: { lead: `Unlocks night ${shownNight}`, changes: [] },
       };
       if (offer.kind === "consumable") {
         const def = shop.ctx.consumables.items[offer.id]!;
@@ -294,6 +417,7 @@ export function lockedCards(
           },
           name: def.name,
           nameColor: DG_THEME.textMuted,
+          metaSlot: consumableTypeLabel(def),
           stat: consumableEffectLine(def),
         });
         return;
@@ -312,6 +436,8 @@ export function lockedCards(
         tile: { ...itemTile(r), color: DG_THEME.borderIron },
         name: r.name,
         nameColor: DG_THEME.textMuted,
+        metaRarity: r.rarity.label.toUpperCase(),
+        metaSlot: itemTypeShort(r.base.type),
         stat: itemStatText(ctx.catalog, r),
         info: itemInfoView(ctx.catalog, r, {
           sellBackPct: ctx.loot.sellBackPct,
