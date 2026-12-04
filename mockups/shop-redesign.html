@@ -1971,6 +1971,44 @@
      the same low seat the smith's header row had. It lifts the same way, a few
      px clear of the frame so the buttons and the level badge keep their air. */
   #traderScreen .levelbar { position: relative; top: -5px; }
+
+  /* The smith's two sheet buttons were the same slate plate with only the rim
+     changed, so they read as one button twice. The close goes red-hot iron —
+     the heat stepped in hard bands out of a blackened edge, the same crisp
+     steps the rest of the skin is drawn in — and the info button steps back to
+     cool steel under a brass rim, so the pair can never be mistaken again. */
+  #smithScreen .rnd {
+    background-color: #2a0a06 !important;
+    background-image: radial-gradient(closest-side at 50% 50%,
+      #ff8a4a 0 16%,
+      #ef5326 16% 34%,
+      #b32510 34% 56%,
+      #6d1209 56% 78%,
+      #340d07 78% 100%) !important;
+    background-repeat: no-repeat !important;
+    background-size: 100% 100% !important;
+    border-color: #7d1a0d !important;
+    color: #240705 !important;
+    text-shadow: 0 1px 0 #ff9a5a66 !important;
+    box-shadow:
+      inset 0 0 0 1px #ff9a5a33,
+      inset 0 1px 0 #ffb18355,
+      0 0 7px #c8331a55,
+      0 1px 2px #00000077 !important;
+  }
+  #smithScreen .rnd.seal {
+    background-color: #2b343c !important;
+    background-image: linear-gradient(180deg, #46525c 0 34%, #2b343c 34% 100%) !important;
+    background-repeat: no-repeat !important;
+    background-size: 100% 100% !important;
+    border-color: #c9a24a !important;
+    color: #f0d897 !important;
+    text-shadow: none !important;
+    box-shadow:
+      inset 0 0 0 1px #0c1114,
+      inset 0 1px 0 #ffffff26,
+      0 1px 2px #00000066 !important;
+  }
 </style>
 </head>
 <body>
