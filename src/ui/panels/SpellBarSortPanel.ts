@@ -28,6 +28,7 @@ import { openModalPanel, type ModalPanel } from "../../input/modalBackdrop";
 import type { createTouchButton } from "../touch/touchButton";
 import {
   buildSpellBarSortPanelUi,
+  fitSlotNameStrip,
   type PoolChip,
   type SlotView,
 } from "../spellBarSort/SpellBarSortPanelBuild";
@@ -186,13 +187,14 @@ export class SpellBarSortPanel {
         } else {
           view.icon.setVisible(false);
         }
-        view.nameLabel
-          .setVisible(true)
-          .setText(def?.shortLabel || def?.name || "");
+        const name = def?.shortLabel || def?.name || "";
+        view.nameLabel.setVisible(true).setText(name);
+        fitSlotNameStrip(view, name);
         view.indexLabel.setVisible(false);
       } else {
         view.icon.setVisible(false);
         view.nameLabel.setVisible(false).setText("");
+        view.nameStrip.setVisible(false);
         view.indexLabel.setVisible(true).setText(`${i + 1}`);
       }
     }

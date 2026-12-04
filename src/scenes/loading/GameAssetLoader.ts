@@ -4,6 +4,7 @@ import { UI_PART_ASSETS, UI_PART_ROOT } from "../../content/uiParts";
 import {
   PARCHMENT_ASSETS,
   PARCHMENT_ASSET_ROOT,
+  PARCHMENT_GRAIN_ASSETS,
 } from "../../content/parchment";
 import {
   COMBAT_FX_ASSETS,
@@ -106,6 +107,11 @@ export function queueMinimalTownBootAssets(
   // Parchment sheets for the town spell bar: the overlay can open on the first
   // frame, so its art cannot wait for the post-boot icon batch.
   for (const { key, file } of PARCHMENT_ASSETS) {
+    loader.image(key, `${PARCHMENT_ASSET_ROOT}/${file}`);
+  }
+  // Grain tiles for the paper surfaces: drawn at a whole-pixel scale, so they
+  // have to be there with the sheets the overlay can open on.
+  for (const { key, file } of PARCHMENT_GRAIN_ASSETS) {
     loader.image(key, `${PARCHMENT_ASSET_ROOT}/${file}`);
   }
   // Panel line icons: the town HUD draws the `coins` frame in its purse, status

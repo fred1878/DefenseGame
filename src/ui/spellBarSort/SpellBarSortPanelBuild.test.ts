@@ -1,6 +1,7 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { GAME } from "../../config";
+import { PARCHMENT_GRAIN } from "../../content/parchment";
 import { type SpellBarPages, spellBarPages } from "../../content/spellBarPages";
 import { getSpellCatalog, setSpellCatalog } from "../../content/spells";
 import {
@@ -13,6 +14,7 @@ import {
 import { PARCHMENT } from "./spellBarParchment";
 import {
   buildSpellBarSortPanelUi,
+  fitSlotNameStrip,
   renderSpellPoolSchoolChips,
   type SpellPoolChipRow,
 } from "./SpellBarSortPanelBuild";
@@ -135,8 +137,22 @@ describe("pool pagination", () => {
   function build(
     catalog: ReturnType<typeof getSpellCatalog>,
     bar?: SpellBarPages,
+    textures: string[] = [],
   ) {
-    const scene = fakeScene();
+    const scene = fakeScene({ textures });
+    if (textures.some((key) => key.includes("_tile"))) {
+      // The grain is drawn through a canvas bake the fake texture manager lacks.
+      Object.assign(scene.textures, {
+        get: () => ({
+          setFilter: () => undefined,
+          getSourceImage: () => ({ width: 128, height: 128 }),
+        }),
+        createCanvas: () => ({
+          getContext: () => ({ drawImage: () => undefined }),
+          refresh: () => undefined,
+        }),
+      });
+    }
     (scene.add as unknown as Record<string, unknown>).nineslice = vi.fn(() =>
       fakeGameObject("nineslice"),
     );
@@ -169,6 +185,46 @@ describe("pool pagination", () => {
     );
     return { scene, root, ui, handlers };
   }
+
+  it("grains the page when the paper tile is loaded", () => {
+    const { scene } = build(getSpellCatalog(), undefined, [
+      PARCHMENT_GRAIN.paper.key,
+      PARCHMENT_GRAIN.chip.key,
+      PARCHMENT_GRAIN.pool.key,
+      PARCHMENT_GRAIN.tab.key,
+    ]);
+    const grains = scene.created.filter(
+      (o) =>
+        o.kind === "image" && String(o.args[2]).startsWith("ui_parch_grain_"),
+    );
+    expect(grains.length).toBeGreaterThan(0);
+    for (const grain of grains) {
+      expect(grain.last("setAlpha")).toEqual([expect.any(Number)]);
+    }
+  });
+
+  it("gives every slot a hidden paper tag for its name", () => {
+    const { ui } = build(getSpellCatalog());
+    for (const view of ui.slotViews) {
+      expect(view.nameStrip.visible).toBe(false);
+      expect(view.nameStrip.last("setStrokeStyle")).toEqual([
+        1,
+        PARCHMENT.paper3,
+        0.45,
+      ]);
+    }
+  });
+
+  it("fits and shows the name tag, and hides it when the slot empties", () => {
+    const { ui } = build(getSpellCatalog());
+    const view = ui.slotViews[0]!;
+    view.nameLabel.setVisible(true);
+    fitSlotNameStrip(view, "Fire");
+    expect(view.nameStrip.last("setVisible")).toEqual([true]);
+    expect(view.nameStrip.last("setDisplaySize")).toBeDefined();
+    fitSlotNameStrip(view, "");
+    expect(view.nameStrip.last("setVisible")).toEqual([false]);
+  });
 
   it("draws no tutorial line above the bar", () => {
     const { scene } = build(getSpellCatalog());

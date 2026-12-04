@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   PARCHMENT_ASSETS,
   PARCHMENT_ASSET_ROOT,
+  PARCHMENT_GRAIN_ASSETS,
   PARCHMENT_SLICE,
   PARCHMENT_TEXTURE,
 } from "./parchment";
@@ -29,6 +30,16 @@ describe("parchment UI art", () => {
       expect(slice.scale).toBeGreaterThan(0);
       expect(slice.inset * 2).toBeLessThanOrEqual(png.readUInt32BE(16));
       expect(slice.inset * 2).toBeLessThanOrEqual(png.readUInt32BE(20));
+    }
+  });
+
+  it("ships one square PNG per grain variant", () => {
+    const keys = PARCHMENT_GRAIN_ASSETS.map((asset) => asset.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    for (const { key, file } of PARCHMENT_GRAIN_ASSETS) {
+      const png = fs.readFileSync(`public/${PARCHMENT_ASSET_ROOT}/${file}`);
+      expect(png.subarray(1, 4).toString("ascii"), key).toBe("PNG");
+      expect(png.readUInt32BE(16)).toBe(png.readUInt32BE(20));
     }
   });
 });

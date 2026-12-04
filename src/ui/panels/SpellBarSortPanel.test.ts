@@ -23,6 +23,7 @@ type Views = {
   slotViews: {
     frame: FakeGameObject;
     icon: FakeGameObject;
+    nameStrip: FakeGameObject;
     nameLabel: FakeGameObject;
     indexLabel: FakeGameObject;
     autoBorder: FakeGameObject;
@@ -150,6 +151,9 @@ describe("SpellBarSortPanel", () => {
     const { panel, views } = open([A]);
     expect(panel.e2eBarSlots()).toEqual([A, ...empty().slice(1)]);
     expect(views.slotViews[0]!.nameLabel.visible).toBe(true);
+    // The name sits on its own paper tag, which empty slots do not show.
+    expect(views.slotViews[0]!.nameStrip.visible).toBe(true);
+    expect(views.slotViews[1]!.nameStrip.visible).toBe(false);
     expect(views.slotViews[0]!.indexLabel.visible).toBe(false);
     expect(views.slotViews[0]!.icon.visible).toBe(true);
     expect(views.slotViews[1]!.indexLabel.visible).toBe(true);

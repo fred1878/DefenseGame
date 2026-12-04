@@ -30,7 +30,8 @@ export const TOWN_SPELL_SORT_PANEL = {
   /** Loadout page tabs under the title, close to the bar plate. */
   pageTabsY: 87,
   pageTabHeightPx: 42,
-  pageTabSideMarginPx: 10,
+  /** Clears the page sheet's desk strip and torn edge, like the chips. */
+  pageTabSideMarginPx: 15,
   pageTabGapPx: 5,
   barGridTopY: 182,
   /** Selected-slot card below the bar plate. */

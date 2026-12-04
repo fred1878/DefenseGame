@@ -62,7 +62,8 @@ export type SpellCardContext = {
 
 /** Card chrome in the panel's 844-tall design units. */
 const SPELL_CARD_LAYOUT = {
-  sideMargin: 8,
+  /** Clears the page sheet's desk strip and torn edge, like the chips. */
+  sideMargin: 15,
   padX: 9,
   padY: 10,
   iconSize: 28,
@@ -646,7 +647,23 @@ export function renderSpellCard(
   // Slack under the last line: a text box is tighter than its ink, and the
   // paper border eats a few pixels at the edge.
   const cardHeight = y + scaleUiY(layout.padY) + scaleUiY(12) - top;
-  addBehind(layer, addPaperBox(scene, left, top, width, cardHeight));
+  addBehind(
+    layer,
+    // The spell details sit on the lighter sheet, like the bar plate above.
+    addPaperBox(
+      scene,
+      left,
+      top,
+      width,
+      cardHeight,
+      PARCHMENT_TEXTURE.paperLight,
+      {
+        variant: "light",
+        offsetX: 23,
+        offsetY: 7,
+      },
+    ),
+  );
 
   if (card.model.untouched) {
     const note = draw.label(
@@ -686,6 +703,7 @@ function renderCardHead(
       iconSize,
       iconSize,
       PARCHMENT_TEXTURE.slotSelected,
+      { offsetX: 31, offsetY: 19 },
     ),
   );
   const iconKey = spellIconTextureKey(spell.id);
@@ -909,7 +927,13 @@ function renderBuildBox(
   });
 
   const height = bottom + padY + scaleUiY(8) - top;
-  addBehind(layer, addPaperBox(scene, draw.left, top, draw.width, height));
+  addBehind(
+    layer,
+    addPaperBox(scene, draw.left, top, draw.width, height, undefined, {
+      offsetX: 47,
+      offsetY: 11,
+    }),
+  );
   return height;
 }
 
@@ -946,7 +970,14 @@ function renderEmptyCard(
     )
     .setOrigin(0, 0);
   layer.add(text);
-  addBehind(layer, addPaperBox(scene, left, top, width, height));
+  addBehind(
+    layer,
+    addPaperBox(scene, left, top, width, height, PARCHMENT_TEXTURE.paperLight, {
+      variant: "light",
+      offsetX: 5,
+      offsetY: 41,
+    }),
+  );
   return height;
 }
 

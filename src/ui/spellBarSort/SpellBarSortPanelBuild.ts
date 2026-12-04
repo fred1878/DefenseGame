@@ -33,13 +33,21 @@ import {
   type PageTabView,
 } from "./SpellBarSortPageTabs";
 import { renderSpellCard, type SpellCardRender } from "./SpellBarSortSpellCard";
-import { PARCHMENT, PARCHMENT_CSS, addPaperBox } from "./spellBarParchment";
+import {
+  PARCHMENT,
+  PARCHMENT_CSS,
+  addPaperBox,
+  addPaperGrain,
+  addParchmentDeskSheet,
+} from "./spellBarParchment";
 
 export type SlotView = {
   frame: Phaser.GameObjects.Rectangle;
   /** Parchment corner art over the frame, swapped with the selection. */
   frameArt: Phaser.GameObjects.GameObject | null;
   icon: Phaser.GameObjects.Image;
+  /** Light paper tag under the name, so it reads over any icon. */
+  nameStrip: Phaser.GameObjects.Rectangle;
   nameLabel: Phaser.GameObjects.Text;
   indexLabel: Phaser.GameObjects.Text;
   autoBorder: Phaser.GameObjects.Rectangle;
@@ -67,17 +75,34 @@ const POOL_COLUMNS = 8;
 /** Never give the pool more than four rows, however short the card is. */
 const POOL_MAX_ROWS = 4;
 const SLOT_NAME_FONT_PX = 10;
+/** Clear space between the slot name and the frame's bottom border. */
+const SLOT_NAME_BOTTOM_PAD_PX = 3;
+/** Paper tag behind the slot name: horizontal and vertical overhang. */
+const SLOT_NAME_STRIP_PAD_X_PX = 3;
+const SLOT_NAME_STRIP_PAD_Y_PX = 1;
 const POOL_NAME_FONT_PX = 7;
 const POOL_LABEL_BELOW_ICON_Y = 16;
+/**
+ * Content margin, in 844-tall design units: wide enough to clear the sheet's
+ * desk strip and torn edge (`PAGE_SHEET_MARGIN_PX + PAPER_SHEET_EDGE_PX`), so
+ * no chip, tab or card sits on the page border.
+ */
+const PANEL_SIDE_MARGIN_PX = 15;
 /** School chips sit between the card and the pool header. */
-const CHIP_SIDE_MARGIN_PX = 10;
 const CHIP_HEIGHT_PX = 22;
 const CHIP_GAP_PX = 3;
-const CARD_SIDE_MARGIN_PX = 8;
+/** Room for the pool header's page arrows on the right of the sheet. */
+const CARD_SIDE_MARGIN_PX = 15;
 /** Paper around the bar grid: inner gap only, the slots do not move. */
 const BAR_PLATE_SIDE_PAD_PX = 24;
 const BAR_PLATE_TOP_PAD_PX = 24;
 const BAR_PLATE_BOTTOM_PAD_PX = 24;
+/** Page grain: the sheet's whole surface carries the paper's fibre. */
+const PAGE_GRAIN_ALPHA = 0.75;
+/** Chip grain: the school pills get their own finer tile, over the page. */
+const CHIP_GRAIN_ALPHA = 0.55;
+/** Pool-cell grain: coarser tile, so 44 px cells still read as paper. */
+const POOL_GRAIN_ALPHA = 0.6;
 
 export type SpellBarSortPanelHandlers = {
   onSlotTap(slotIndex: number): void;
@@ -126,18 +151,12 @@ export function buildSpellBarSortPanelUi(
   const slots = bar.pages[bar.activePage]!.slots;
   const autoCastSpellIds = bar.pages[bar.activePage]!.autoCastSpellIds;
 
-  // --- parchment page ------------------------------------------------------
-  const pageWidth = GAME.width;
-  root.add(
-    scene.add
-      .rectangle(0, 0, pageWidth, GAME.height, PARCHMENT.paper, 1)
-      .setOrigin(0, 0),
-  );
-  root.add(
-    scene.add
-      .rectangle(0, 0, pageWidth, GAME.height, PARCHMENT.paperPanel, 0.35)
-      .setOrigin(0, 0),
-  );
+  // --- the page, as a parchment sheet lying on a desk ----------------------
+  for (const part of addParchmentDeskSheet(scene, GAME.width, GAME.height, {
+    alpha: PAGE_GRAIN_ALPHA,
+  })) {
+    root.add(part);
+  }
 
   const title = scene.add
     .text(
@@ -197,6 +216,9 @@ export function buildSpellBarSortPanelUi(
     plateTop,
     plateW,
     plateBottomY - plateTop,
+    // Lighter sheet than the page: the bar reads as its own paper on top.
+    PARCHMENT_TEXTURE.paperLight,
+    { variant: "light", offsetX: 37, offsetY: 13 },
   )) {
     root.add(part);
   }
@@ -236,17 +258,33 @@ export function buildSpellBarSortPanelUi(
     const icon = scene.add
       .image(x, y, "spell_icon_fire_bolt")
       .setVisible(false);
+    // Sits on the icon like the mockup's slot label, but bottom-anchored inside
+    // the frame so a long name never crosses the slot's border.
     const nameLabel = scene.add
       .text(
         x,
-        y + barCell * 0.36,
+        y + barCell / 2 - scaleUiY(SLOT_NAME_BOTTOM_PAD_PX),
         "",
         uiTextStyle(scene, {
           fontSize: `${scaleUiX(SLOT_NAME_FONT_PX)}px`,
           color: PARCHMENT_CSS.ink2,
         }),
       )
-      .setOrigin(0.5, 0);
+      .setOrigin(0.5, 1);
+    // A light tag under the name: the slots sit on artwork, so the name needs
+    // its own paper to read against whatever icon is behind it.
+    const nameStrip = scene.add
+      .rectangle(
+        nameLabel.x,
+        nameLabel.y,
+        scaleUiX(10),
+        nameLabel.height + scaleUiY(SLOT_NAME_STRIP_PAD_Y_PX * 2),
+        PARCHMENT.paperLight,
+        0.96,
+      )
+      .setOrigin(0.5, 1)
+      .setStrokeStyle(1, PARCHMENT.paper3, 0.45)
+      .setVisible(false);
     const indexLabel = scene.add
       .text(
         x,
@@ -263,6 +301,7 @@ export function buildSpellBarSortPanelUi(
       frame,
       frameArt,
       icon,
+      nameStrip,
       nameLabel,
       indexLabel,
       autoBorder,
@@ -270,7 +309,7 @@ export function buildSpellBarSortPanelUi(
     // Auto-cast ring drawn above the icon so it is not covered.
     root.add([frame]);
     if (frameArt) root.add(frameArt);
-    root.add([icon, nameLabel, indexLabel, autoBorder]);
+    root.add([icon, nameStrip, nameLabel, indexLabel, autoBorder]);
   }
 
   // --- the selected slot's card, and everything that follows its height ----
@@ -299,17 +338,19 @@ export function buildSpellBarSortPanelUi(
     headerY() + scaleUiY(panelLayout.poolHeaderToGridGapY);
 
   const catalog = townSpellPoolCatalog();
-  const poolCell = scaleUiX(44);
   const poolGap = scaleUiX(4);
+  // Cells are sized to the content box, so the pool can never run onto the
+  // sheet's torn edge however wide the side margins get.
+  const poolSide = scaleUiX(PANEL_SIDE_MARGIN_PX);
+  const poolCell = Math.floor(
+    (GAME.width - poolSide * 2 - (POOL_COLUMNS - 1) * poolGap) / POOL_COLUMNS,
+  );
   const poolGrid: SpellPoolGrid = {
     columns: POOL_COLUMNS,
     cell: poolCell,
     gap: poolGap,
     rowStride: poolCell + scaleUiY(POOL_LABEL_BELOW_ICON_Y),
-    left:
-      GAME.width / 2 -
-      (POOL_COLUMNS * poolCell + (POOL_COLUMNS - 1) * poolGap) / 2 +
-      poolCell / 2,
+    left: poolSide + poolCell / 2,
   };
 
   // --- footer --------------------------------------------------------------
@@ -436,6 +477,30 @@ export function buildSpellBarSortPanelUi(
     renderCard,
     setSelectedSlot,
   };
+}
+
+/**
+ * Fits a slot's paper tag to its name and hides it while the slot is empty, so
+ * the name always sits on paper instead of on whatever icon is behind it.
+ */
+export function fitSlotNameStrip(view: SlotView, name: string): void {
+  const { nameLabel, nameStrip } = view;
+  if (!nameLabel.visible || !name.trim()) {
+    nameStrip.setVisible(false);
+    return;
+  }
+  const padX = scaleUiX(SLOT_NAME_STRIP_PAD_X_PX);
+  const padY = scaleUiY(SLOT_NAME_STRIP_PAD_Y_PX);
+  nameStrip
+    .setDisplaySize(
+      Math.min(
+        view.frame.width - scaleUiX(6),
+        Math.ceil(Number(nameLabel.width) || 0) + padX * 2,
+      ),
+      Math.ceil(Number(nameLabel.height) || 0) + padY * 2,
+    )
+    .setPosition(nameLabel.x, nameLabel.y + padY)
+    .setVisible(true);
 }
 
 /** Parchment corner art for a bar slot; null when the texture is missing. */
@@ -626,7 +691,7 @@ export function renderSpellPoolSchoolChips(
   // however many schools the catalog ships.
   const width = Math.floor(
     (GAME.width -
-      scaleUiX(CHIP_SIDE_MARGIN_PX) * 2 -
+      scaleUiX(PANEL_SIDE_MARGIN_PX) * 2 -
       (options.length - 1) * gap) /
       options.length,
   );
@@ -661,7 +726,22 @@ export function renderSpellPoolSchoolChips(
       .setOrigin(0.5);
     pill.setInteractive({ useHandCursor: true });
     pill.on("pointerdown", () => row.onSelect(option));
-    layer.add([pill, text]);
+    layer.add(pill);
+    const grain = addPaperGrain(
+      scene,
+      x - width / 2,
+      y - height / 2,
+      width,
+      height,
+      {
+        variant: "chip",
+        alpha: CHIP_GRAIN_ALPHA,
+        offsetX: 12,
+        offsetY: 4,
+      },
+    );
+    if (grain) layer.add(grain);
+    layer.add(text);
   });
 }
 
@@ -719,6 +799,23 @@ function renderSpellPoolGrid(
       nameLabel,
     });
     layer.add(frame);
+    // Each cell samples the coarse pool tile at its own offset, so a row of
+    // cells does not repeat the same splotches.
+    const grain = addPaperGrain(
+      scene,
+      x - grid.cell / 2,
+      y - grid.cell / 2,
+      grid.cell,
+      grid.cell,
+      {
+        variant: "pool",
+        alpha: POOL_GRAIN_ALPHA,
+        // Four offsets in a 2×2 rotation: varied cells, but only four bakes.
+        offsetX: 9 + (index % 2) * 61,
+        offsetY: 3 + (Math.floor(index / 2) % 2) * 47,
+      },
+    );
+    if (grain) layer.add(grain);
     if (icon) layer.add(icon);
     layer.add(nameLabel);
   });
