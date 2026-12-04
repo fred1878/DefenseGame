@@ -337,6 +337,19 @@ window.CONFIG_VALIDATE = (() => {
       }
     });
 
+    // A town prop's tap action resolves these against the other documents: `opensShop`
+    // opens `shops.json[opensShop]`, `upgradeId` buys `buildings.json[upgradeId]`.
+    const shopIds = new Set(Object.keys(docs["shops.json"] || {}));
+    const buildingIds = new Set(Object.keys(docs["buildings.json"] || {}));
+    for (const [id, b] of Object.entries(docs["town_buildings.json"] || {})) {
+      if (typeof b?.opensShop === "string" && b.opensShop && !shopIds.has(b.opensShop)) {
+        add("town_buildings.json", `${id}.opensShop`, `unknown shop "${b.opensShop}"; shops.json has ${[...shopIds].join(", ") || "none"}`);
+      }
+      if (typeof b?.upgradeId === "string" && b.upgradeId && !buildingIds.has(b.upgradeId)) {
+        add("town_buildings.json", `${id}.upgradeId`, `unknown building "${b.upgradeId}"; buildings.json has ${[...buildingIds].join(", ") || "none"}`);
+      }
+    }
+
     // A shop level is bought by a building rung: the game caps purchases at
     // min(maxLevel, levels.length), so a paid level with no override row is inert.
     for (const [id, b] of Object.entries(docs["buildings.json"] || {})) {

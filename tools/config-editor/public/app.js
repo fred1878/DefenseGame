@@ -1988,6 +1988,22 @@
 
   const isPlainObject = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 
+  /**
+   * Leaves of a value that exists only on one side. A new shop level is a whole
+   * object, so reviewing it as `{…}` would hide the values being committed.
+   */
+  function addedLeaves(value, path, file, out) {
+    if (Array.isArray(value) && value.length) {
+      value.forEach((item, i) => addedLeaves(item, `${path}.${i}`, file, out));
+      return;
+    }
+    if (isPlainObject(value) && Object.keys(value).length) {
+      for (const [key, item] of Object.entries(value)) addedLeaves(item, `${path}.${key}`, file, out);
+      return;
+    }
+    out.push({ file, path, before: undefined, after: value, kind: "added" });
+  }
+
   /** Every leaf that differs between the loaded document and the live one. */
   function diffDocs(before, after, path, file, out) {
     if (isPlainObject(before) && isPlainObject(after)) {
@@ -1995,7 +2011,7 @@
       for (const key of keys) {
         const at = path ? `${path}.${key}` : key;
         if (!(key in after)) out.push({ file, path: at, before: before[key], after: undefined, kind: "removed" });
-        else if (!(key in before)) out.push({ file, path: at, before: undefined, after: after[key], kind: "added" });
+        else if (!(key in before)) addedLeaves(after[key], at, file, out);
         else diffDocs(before[key], after[key], at, file, out);
       }
       return;
@@ -2005,7 +2021,7 @@
       for (let i = 0; i < length; i += 1) {
         const at = `${path}.${i}`;
         if (i >= after.length) out.push({ file, path: at, before: before[i], after: undefined, kind: "removed" });
-        else if (i >= before.length) out.push({ file, path: at, before: undefined, after: after[i], kind: "added" });
+        else if (i >= before.length) addedLeaves(after[i], at, file, out);
         else diffDocs(before[i], after[i], at, file, out);
       }
       return;
