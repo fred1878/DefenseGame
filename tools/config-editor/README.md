@@ -38,7 +38,8 @@ The add, duplicate and delete controls edit the live document, not a mockup:
   cross-file check then names every group that needs a new enemy.
 - **+ Add group** (Waves) appends a spawn group after the night's last one, selects it, and **Duplicate
   / Remove** on the group card work on that array. The Elite switch writes `hpMul` 1 ↔ 2.
-- **+ Spell** (Spells) clones the first spell definition with a new id and name.
+- **+ Spell** (Spells) clones the first spell definition with a new id and name; tap a spell card
+  to load its fields into the editor card under the grid.
 - **+ Add base** (Items) clones the first base as `new_base`, switches to the Bases tab, clears the
   slot filter and selects the new row.
 - **+ Map** (Defense maps) adds `map` with the first map's tile grid and no obstacles, so a new map
@@ -49,6 +50,12 @@ The add, duplicate and delete controls edit the live document, not a mockup:
 - **+ Key** on a free-form settings page (Gameplay, Enemy AI, Entity physics, Spell input) adds a
   scalar to that card after a name/type/value check, so a new tuning key can be authored here and
   saved with the rest of the document.
+
+On a phone every control is at least ~32–36px tall (buttons, mini-buttons, table cells, steppers,
+switches), and a summary that used to be read-only either edits in place (a shop level's scalar
+overrides, a talent's max rank) or links to the page that owns it (a shop's consumable shelf →
+**Consumables**). **+ Level** on a building, or on a structure type's ladder, focuses the new rung
+so its cost is typed straight away and lands in the same commit as the added level.
 
 Ids are generated to avoid collisions (node ids are checked across every tree), every one of these
 changes marks the page dirty, and the whole document is what gets committed — so an added or removed

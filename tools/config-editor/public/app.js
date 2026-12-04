@@ -95,6 +95,7 @@
     tree: null,
     node: null,
     shop: null,
+    spell: null,
     map: null,
     slot: null,
     damageStyle: null,
@@ -119,6 +120,7 @@
     state.night = Object.keys(D.waves)[0];
     state.tree = D.talents.trees[0].id;
     state.shop = Object.keys(D.shops)[0];
+    state.spell = D.spells.spells[0].id;
     state.map = D["defense-maps"].maps[0].id;
     state.damageStyle = Object.keys(D["damage-numbers"].styles)[0];
   }
@@ -518,7 +520,6 @@
         <div class="actions">
           <button class="mini-btn" title="Duplicate" aria-label="Duplicate ${esc(id)}" data-act="enemy-dup" data-id="${esc(id)}">⧉</button>
           <button class="mini-btn" title="Delete" aria-label="Delete ${esc(id)}" data-act="enemy-del" data-id="${esc(id)}">🗑</button>
-          <button class="btn">Preview fight</button>
         </div>
       </div>
 
@@ -634,7 +635,7 @@
     </div>`;
 
     const profile = sel ? baseProfile(sel) : null;
-    const preview = profile ? `<aside class="item-preview desktop-only">
+    const preview = profile ? `<aside class="item-preview" aria-label="Selected base">
       <div class="item-card">
         <div class="slot">${itemTypeLabel(sel.type)}${sel.subtype ? ` · ${esc(sel.subtype)}` : ""}</div>
         <h3>${esc(sel.name)}</h3>
@@ -654,7 +655,7 @@
           <span class="k filter-count">${rows.length} shown</span>
         </div>
         ${table}
-        ${note(`Snapshot shows ${bases.length} of ${counts.bases} bases. Price and item level are editable in place; the row you pick fills the inspector.`)}
+        ${note(`Snapshot shows ${bases.length} of ${counts.bases} bases. Price and item level are editable in the table; pick a row to see its full stats.`)}
       </div>
       ${preview}
     </div>`;
@@ -911,7 +912,8 @@
         </div>
         ${inspector}
       </div>
-      <div class="mobile-only">${card("Selected node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · station ${node.station} · rank 0/${node.maxRank}</div>${nodeDesc(node)}${nodeMods(node)}`, "tap any node")}</div>`;
+      <div class="mobile-only">${card("Selected node", `<div class="node-title">${esc(node.name)}</div><div class="k">${esc(node.id)} · station ${node.station}</div>${nodeDesc(node)}
+        ${at(["trees", treeIndex, "nodes", nodeIndex], () => field({ key: "maxRank", value: node.maxRank, label: "Max rank" }))}${nodeMods(node)}`, "tap any node")}</div>`;
   }
 
   /* ---------------------------------------------------------------- page: player */
@@ -1017,13 +1019,13 @@
           </div>`).join("")}</div>
           <div class="k">weights sum to ${wTotal}%</div>`, "relative")}
         ${levels.length ? card("Level ladder", `<div class="ladder">${levels.map((lv, i) => `<div class="ladder-row"><span class="lv">L${i + 2}</span>
-          ${Object.entries(lv).filter(([, v]) => isScalar(v)).slice(0, 4).map(([k, v]) => `<span class="ladder-cell"><span class="l">${esc(k)}</span><span class="v">${esc(v)}</span></span>`).join("")}
-        </div>`).join("")}</div>`, "overrides L1") : ""}
+          ${Object.entries(lv).filter(([, v]) => isScalar(v)).slice(0, 4).map(([k, v]) => `<label class="ladder-cell"><span class="l">${esc(k)}</span><input class="cell-input ladder-input" type="${typeof v === "number" ? "number" : "text"}" value="${esc(fmt(v))}" data-dirty-input data-path="${esc(`${id}.levels.${i}.${k}`)}" aria-label="${esc(`${id} L${i + 2} ${k}`)}"></label>`).join("")}
+        </div>`).join("")}</div><div class="k">A level only lists what it overrides; a missing key inherits L1.</div>`, `${levels.length} overrides`) : ""}
         ${s.consumables ? card("Consumables on the shelf", `<div class="table-wrap flush-wrap"><table><tbody>${s.consumables.map((c) => `<tr>
           <td><span class="row-name">${esc(c.id)}</span></td>
           <td class="num"><span class="k">×${c.qty}</span></td>
           <td class="num"><span class="chip tiny ${c.chancePct >= 100 ? "green" : ""}">${c.chancePct}%</span></td>
-        </tr>`).join("")}</tbody></table></div>`, `${s.consumables.length} rows`) : ""}
+        </tr>`).join("")}</tbody></table></div><div class="k">Prices and stack sizes are edited on the Consumables page.</div><button class="btn subtle small" data-act="page" data-page="consumables">Manage consumables →</button>`, `${s.consumables.length} rows`) : ""}
         ${s.requests ? card("Requests", `${rowsOf(s.requests, ["kindWeights", "minRarityWeights"], [id, "requests"])}<div class="k">kind weights</div>${rowsOf(s.requests.kindWeights, [], [id, "requests", "kindWeights"])}`, "trader errands") : ""}
       </div>`;
   }
@@ -1119,25 +1121,39 @@
   /* ---------------------------------------------------------------- page: spells */
   function renderSpells() {
     const spells = D.spells.spells;
-    return pageHead("Spells", spells.length, "One card per spell: damage, cadence and the on-hit payload it applies.", `<button class="btn" data-act="add">+ Spell</button>`)
-      + `<div class="grid-3">${spells.map((sp) => {
-        const hits = Object.entries(sp.onHit || {});
-        const element = sp.damageType === "fire" ? "amber" : sp.damageType === "frost" ? "blue" : "violet";
-        return `<section class="card spell-card">
-          <header class="card-head"><span class="name">${esc(sp.name)}</span><span class="hint">${esc(sp.id)}</span></header>
-          <div class="card-body">
-            <div class="spell-damage"><span class="dmg">${sp.baseDamage ?? sp.healAmount ?? "—"}</span>
-              <span class="chip ${element}">${esc(sp.damageType || "utility")}</span></div>
-            <div class="spell-meta"><span>${esc(sp.mechanicType || "—")}</span><span>${sp.castMs ?? 0} ms cast</span></div>
-            ${hits.length ? `<div class="spell-tags">${hits.map(([k, v]) => `<span class="chip tiny">${esc(k)} ${esc(v)}</span>`).join("")}</div>` : `<span class="k">no on-hit payload</span>`}
-            <div class="spell-tags spell-footer">
-              <span class="chip tiny">cd ${sp.cooldownMs ?? 0} ms</span>
-              <span class="chip tiny">${sp.projectileSpeedWu ? `${sp.projectileSpeedWu} WU/s` : `range ${sp.blastRadiusWu ?? "—"}`}</span>
-              ${sp.castableInDefense === false ? `<span class="chip tiny red">town only</span>` : ""}
-            </div>
+    const chosen = spells.find((sp) => sp.id === state.spell) || spells[0];
+    const index = spells.indexOf(chosen);
+    const element = (sp) => (sp.damageType === "fire" ? "amber" : sp.damageType === "frost" ? "blue" : "violet");
+
+    const cards = spells.map((sp) => {
+      const hits = Object.entries(sp.onHit || {});
+      return `<section class="card spell-card ${sp === chosen ? "on" : ""}" data-act="spell" data-id="${esc(sp.id)}" role="button" tabindex="0" aria-pressed="${sp === chosen}" title="Edit ${esc(sp.name)}">
+        <header class="card-head"><span class="name">${esc(sp.name)}</span><span class="hint">${esc(sp.id)}</span></header>
+        <div class="card-body">
+          <div class="spell-damage"><span class="dmg">${sp.baseDamage ?? sp.healAmount ?? "—"}</span>
+            <span class="chip ${element(sp)}">${esc(sp.damageType || "utility")}</span></div>
+          <div class="spell-meta"><span>${esc(sp.mechanicType || "—")}</span><span>${sp.castMs ?? 0} ms cast</span></div>
+          ${hits.length ? `<div class="spell-tags">${hits.map(([k, v]) => `<span class="chip tiny">${esc(k)} ${esc(v)}</span>`).join("")}</div>` : `<span class="k">no on-hit payload</span>`}
+          <div class="spell-tags spell-footer">
+            <span class="chip tiny">cd ${sp.cooldownMs ?? 0} ms</span>
+            <span class="chip tiny">${sp.projectileSpeedWu ? `${sp.projectileSpeedWu} WU/s` : `range ${sp.blastRadiusWu ?? "—"}`}</span>
+            ${sp.castableInDefense === false ? `<span class="chip tiny red">town only</span>` : ""}
           </div>
-        </section>`;
-      }).join("")}</div>`;
+        </div>
+      </section>`;
+    }).join("");
+
+    const editor = chosen
+      ? `<div class="spaced">${at(["spells", index], () => card(`Edit ${chosen.name}`,
+        `${field({ key: "name", value: chosen.name, type: "text", label: "Name" })}
+        ${rowsOf(chosen, ["id", "name", "onHit"])}
+        ${chosen.onHit ? `<div class="subhead">On hit</div>${rowsOf(chosen.onHit, [], ["spells", index, "onHit"])}` : ""}`,
+        chosen.id))}</div>`
+      : "";
+
+    return pageHead("Spells", spells.length, "One card per spell — tap a card to edit its numbers below.", `<button class="btn" data-act="add">+ Spell</button>`)
+      + `<div class="grid-3">${cards}</div>`
+      + editor;
   }
 
   /* ---------------------------------------------------------------- page: consumables */
@@ -1566,11 +1582,12 @@
     const map = Object.fromEntries(list.map((sp) => [sp.id, sp]));
     const id = uniqueId(map, "spell");
     list.push({ ...clone(template), id, name: "New spell" });
+    state.spell = id;
     buildPages();
     structural("spells.add");
     refresh();
     renderNav();
-    toast("Spell added — edit its damage, cast and cooldown");
+    toast("Spell added — edit its damage, cast and cooldown below");
   }
 
   function addBase() {
@@ -1778,6 +1795,15 @@
     paintSave();
     paintSchema();
     renderNav();
+  }
+
+  /** Put the caret in a box a button just created, so a new rung is edited at once. */
+  function focusPath(path) {
+    const el = [...document.querySelectorAll("#page [data-path]")].find((node) => node.dataset.path === path);
+    if (!el) return;
+    el.scrollIntoView({ block: "nearest", inline: "center" });
+    el.focus({ preventScroll: true });
+    if (typeof el.select === "function") el.select();
   }
 
   function refresh() {
@@ -2391,13 +2417,17 @@
         : changeTypeLevels(target.dataset.id, dir);
       if (!path) return;
       touchPath(path);
-      return refresh();
+      refresh();
+      if (dir > 0) focusPath(path);
+      return;
     }
     if (act === "yard-add" || act === "yard-remove") {
       const path = changeYardLevels(act === "yard-add" ? 1 : -1);
       if (!path) return;
       touchPath(path);
-      return refresh();
+      refresh();
+      if (act === "yard-add") focusPath(path);
+      return;
     }
     if (act === "copy") {
       navigator.clipboard?.writeText($("#jsonBody").textContent)
@@ -2451,6 +2481,7 @@
       map: () => { state.map = target.dataset.id; },
       slot: () => { state.slot = Number(target.dataset.idx); },
       "damage-style": () => { state.damageStyle = target.dataset.id; },
+      spell: () => { state.spell = target.dataset.id; },
     };
     if (act === "back") {
       state.enemyView = "list";
@@ -2498,6 +2529,12 @@
   });
 
   document.addEventListener("keydown", (e) => {
+    // A card that behaves like a button still needs Enter/Space to select it.
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-act][role='button']")) {
+      e.preventDefault();
+      e.target.click();
+      return;
+    }
     if (e.key === "/" && !/input|select|textarea/i.test(document.activeElement.tagName)) {
       e.preventDefault();
       $(".nav-search input")?.focus();
