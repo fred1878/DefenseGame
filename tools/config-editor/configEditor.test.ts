@@ -40,6 +40,10 @@ const BODY_MARKUP = (() => {
   return body.replace(/<script[\s\S]*?<\/script>/gi, "");
 })();
 
+/** The editor picks its mobile layout below 900px of app width. */
+const DESKTOP_WIDTH = 1280;
+const MOBILE_WIDTH = 390;
+
 /** Everything after the snapshot index.html loads, in load order. */
 const SCRIPTS = ["github.js", "validate.js", "app.js"];
 
@@ -115,6 +119,18 @@ const dirtyPages = () =>
     el.getAttribute("data-page"),
   );
 
+/**
+ * jsdom reports every element as 0×0, and the editor chooses its mobile layout
+ * from `#app`'s client width, so stand in for a real frame before asking for
+ * either layout.
+ */
+function useViewport(width: number): void {
+  Object.defineProperty(q("#app"), "clientWidth", {
+    value: width,
+    configurable: true,
+  });
+}
+
 /** Open the detail pane of one enemy, the way a person picks a row. */
 function selectEnemy(id: string): string {
   q(`[data-act='enemy'][data-id="${id}"]`).click();
@@ -151,6 +167,8 @@ beforeEach(() => {
   const drawer = q("#jsonDrawer");
   if (drawer.classList.contains("on")) q("[data-act='json-close']").click();
   localStorage.clear();
+  useViewport(DESKTOP_WIDTH);
+  q("[data-act='device'][data-device='desktop']").click();
   q("[data-page='enemies']").click();
   q<HTMLButtonElement>("[data-act='revert']").click();
   // Every test starts from the file as it was loaded.
@@ -291,5 +309,121 @@ describe("Config Studio write path", () => {
     expect(
       document.querySelector(`[data-act='enemy'][data-id="${victim}"]`),
     ).not.toBeNull();
+  });
+});
+
+describe("Config Studio mobile layout", () => {
+  it("writes and settles through the list and the detail view", () => {
+    useViewport(MOBILE_WIDTH);
+    q("[data-act='device'][data-device='mobile']").click();
+
+    expect(q("#app").classList.contains("mobile")).toBe(true);
+    // The list is the page: tapping a row is what opens the editor.
+    expect(document.querySelectorAll("#page .field")).toHaveLength(0);
+
+    const id = firstEnemyId();
+    q(`[data-act='enemy'][data-id="${id}"]`).click();
+    expect(document.querySelector("#page .back-bar")).not.toBeNull();
+
+    const before = valueOf(`${id}.hp`);
+    clickStepper(`${id}.hp`, 1);
+    expect(valueOf(`${id}.hp`)).toBe(String(Number(before) + 1));
+    expect(dirtyFlag()).toBe("1 unsaved");
+    expect(fieldOf(`${id}.hp`).classList.contains("changed")).toBe(true);
+
+    clickStepper(`${id}.hp`, -1);
+    expect(valueOf(`${id}.hp`)).toBe(before);
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(dirtyPages()).toEqual([]);
+
+    q("[data-act='back']").click();
+    expect(document.querySelector("#page .back-bar")).toBeNull();
+    expect(document.querySelectorAll("[data-act='enemy']").length).toBeGreaterThan(1);
+  });
+});
+
+describe("Config Studio items editor", () => {
+  it("writes a base's price in the table and settles back", () => {
+    q("[data-page='items']").click();
+    const cell = q<HTMLInputElement>("input[data-path$='.price']");
+    const configPath = cell.dataset.path ?? "";
+    const before = cell.value;
+    if (!configPath) throw new Error("the bases table has no price column");
+
+    typeInto(configPath, String(Number(before) + 5));
+
+    expect(dirtyFlag()).toBe("1 unsaved");
+    expect(dirtyPages()).toEqual(["items"]);
+
+    // The write reached items.json, not just the table cell.
+    q("[data-act='json']").click();
+    const doc = JSON.parse(q("#jsonBody").textContent ?? "null");
+    expect(at(doc, configPath)).toBe(Number(before) + 5);
+    q("[data-act='json-close']").click();
+
+    typeInto(configPath, before);
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(dirtyPages()).toEqual([]);
+  });
+
+  it("keeps a base's edit across the item tabs", () => {
+    q("[data-page='items']").click();
+    const cell = q<HTMLInputElement>("input[data-path$='.price']");
+    const configPath = cell.dataset.path ?? "";
+    const before = cell.value;
+    if (!configPath) throw new Error("the bases table has no price column");
+
+    typeInto(configPath, String(Number(before) + 1));
+    q("[data-act='item-tab'][data-tab='affixes']").click();
+    q("[data-act='item-tab'][data-tab='bases']").click();
+
+    expect(valueOf(configPath)).toBe(String(Number(before) + 1));
+    expect(dirtyFlag()).toBe("1 unsaved");
+  });
+});
+
+describe("Config Studio shop levels", () => {
+  it("adds a shop level with its building cost rung, and Revert undoes both", () => {
+    q("[data-page='shops']").click();
+    const add = q<HTMLButtonElement>("[data-act='shop-level-add']");
+    const shopId = add.dataset.id ?? "";
+    const rowsBefore = document.querySelectorAll(".level-row").length;
+    if (!shopId) throw new Error("the shop level button has no shop id");
+
+    add.click();
+
+    expect(document.querySelectorAll(".level-row")).toHaveLength(rowsBefore + 1);
+    // The level lives in shops.json and its cost in buildings.json.
+    expect(dirtyFlag()).toBe("2 unsaved");
+    expect([...dirtyPages()].sort()).toEqual(["buildings", "shops"]);
+
+    q("[data-page='buildings']").click();
+    expect(
+      document.querySelector(
+        `input[data-path="${shopId}.costByLevel.${rowsBefore}"]`,
+      ),
+    ).not.toBeNull();
+
+    q("[data-act='revert']").click();
+    expect(dirtyFlag()).toBe("all changes saved");
+
+    q("[data-page='shops']").click();
+    expect(document.querySelectorAll(".level-row")).toHaveLength(rowsBefore);
+  });
+
+  it("settles a shop level field back to the file", () => {
+    q("[data-page='shops']").click();
+    const cell = q<HTMLInputElement>("#page .level-row input[data-path]");
+    const configPath = cell.dataset.path ?? "";
+    const before = cell.value;
+    if (!configPath) throw new Error("the shop level has no editable field");
+
+    typeInto(configPath, String(Number(before) + 1));
+    expect(dirtyFlag()).toBe("1 unsaved");
+    expect(fieldOf(configPath).classList.contains("changed")).toBe(true);
+
+    typeInto(configPath, before);
+    expect(dirtyFlag()).toBe("all changes saved");
+    expect(dirtyPages()).toEqual([]);
   });
 });
