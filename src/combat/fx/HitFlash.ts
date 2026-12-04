@@ -1,12 +1,17 @@
 import Phaser from "phaser";
 import {
-  hitFlashDurationMs,
+  hitFlashDurationMsFor as hitFlashFamilyDurationMs,
   hitFlashFamilyEntry as hitFlashFamilyConfigEntry,
   hitFlashTintFor as hitFlashFamilyTint,
 } from "../../config/hitFlash";
 import { presentationFamily, type DamageType } from "../rules/damageTypes";
 
 export { hitFlashDurationMs } from "../../config/hitFlash";
+
+/** Flash tween for a damage type's presentation family (each may differ). */
+export function hitFlashDurationMsFor(type: DamageType): number {
+  return hitFlashFamilyDurationMs(presentationFamily(type));
+}
 
 /** Entry for the type's presentation family (`impact` reads `physical`). */
 export function hitFlashFamilyEntry(type: DamageType) {
@@ -106,7 +111,7 @@ export function flashSpriteTint(
   const tween = scene.tweens.add({
     targets: counter,
     strength: 0,
-    duration: hitFlashDurationMs(),
+    duration: hitFlashDurationMsFor(damageType),
     ease: "Linear",
     onUpdate: () => {
       sprite.setData(STRENGTH_KEY, counter.strength);

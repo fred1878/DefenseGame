@@ -225,20 +225,22 @@ building on the canvas through the real input path, and records per open:
 open **< 300 ms** (panel up, Start may wait); Text objects per open: shop
 < 80, roster < 60.
 
-**Regression gate (CI):** fail when tap→frame median grows > 30 % and
-> 75 ms, or new-Text / texture-upload medians grow > 10 % and ≥ 10, versus the
-PR base. Thresholds are flags on the script (`--time-regress`,
-`--time-floor-ms`, `--work-regress`).
+**Regression gate (`--gate`, the dispatch default):** fail when tap→frame
+median grows > 30 % and > 75 ms, or new-Text / texture-upload medians grow
+> 10 % and ≥ 10, versus the baseline. Thresholds are flags on the script
+(`--time-regress`, `--time-floor-ms`, `--work-regress`).
 
 ## CI
 
-`.github/workflows/menu-performance.yml` runs on PRs to `main` that touch
-`src/ui`, `src/scenes`, `src/gear`, `src/content`, `src/core`, `src/input`,
-`src/systems`, the build or the harness, and on manual dispatch
-(inputs: `baseline_ref`, `runs`, `cpu`, `dpr`, `gate`). It builds the PR head
-and base as E2E builds, runs the interleaved A/B, writes the table to the job
-summary and uploads `perf-menu-results/` (JSON, markdown) for 14 days. No
-secrets needed. Roughly 6–10 minutes per run.
+`.github/workflows/menu-performance.yml` is **on demand only** — Actions →
+Menu performance → Run workflow, inputs `baseline_ref`, `runs`, `cpu`, `dpr`,
+`gate` — and not a PR check. A run builds the chosen ref and its baseline as
+E2E builds, runs the interleaved A/B, writes the table to the job summary and
+uploads `perf-menu-results/` (JSON, markdown) for 14 days. No secrets needed.
+Roughly 6–10 minutes per run, and its numbers move with the runner, so leaving
+it on every UI PR only added a pending `measure` that never gated a merge:
+those PRs are covered by the deterministic counters in `verify`
+(`npm run perf:menus:check`) and by the daily trend below.
 
 ## Nightly phone-DPR trend
 

@@ -65,6 +65,19 @@ export default defineConfig({
         test: { name: "isolated", include: MOCKING_TESTS },
       },
       {
+        // Config Studio ships as plain browser scripts with no exports, so its
+        // tests boot the real markup and drive the DOM (see the file header).
+        // No game setup: nothing here reads public/data or Phaser.
+        extends: true,
+        test: {
+          name: "config-editor",
+          include: ["tools/**/*.test.ts"],
+          setupFiles: [],
+          environment: "jsdom",
+          environmentOptions: { jsdom: { pretendToBeVisual: true } },
+        },
+      },
+      {
         extends: true,
         resolve: { alias: { phaser: PHASER_REAL } },
         test: {
