@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { GAME } from "../../config";
-import type { SpellBarPages } from "../../content/spellBarPages";
+import { type SpellBarPages, spellBarPages } from "../../content/spellBarPages";
 import { getSpellCatalog, setSpellCatalog } from "../../content/spells";
 import {
   asScene,
@@ -132,7 +132,10 @@ describe("pool pagination", () => {
     }));
   }
 
-  function build(catalog: ReturnType<typeof getSpellCatalog>) {
+  function build(
+    catalog: ReturnType<typeof getSpellCatalog>,
+    bar?: SpellBarPages,
+  ) {
     const scene = fakeScene();
     (scene.add as unknown as Record<string, unknown>).nineslice = vi.fn(() =>
       fakeGameObject("nineslice"),
@@ -152,15 +155,16 @@ describe("pool pagination", () => {
     const ui = buildSpellBarSortPanelUi(
       asScene(scene),
       root as unknown as Phaser.GameObjects.Container,
-      {
-        pages: [
-          {
-            slots: [...slots, ...Array(8 - slots.length).fill(null)],
-            autoCastSpellIds: [],
-          },
-        ],
-        activePage: 0,
-      } as unknown as SpellBarPages,
+      bar ??
+        ({
+          pages: [
+            {
+              slots: [...slots, ...Array(8 - slots.length).fill(null)],
+              autoCastSpellIds: [],
+            },
+          ],
+          activePage: 0,
+        } as unknown as SpellBarPages),
       handlers,
     );
     return { scene, root, ui, handlers };
@@ -172,6 +176,27 @@ describe("pool pagination", () => {
       .filter((o) => o.kind === "text")
       .map((o) => String(o.args[2]));
     expect(texts.some((t) => t.startsWith("Tap a slot"))).toBe(false);
+  });
+
+  it("labels every page tab with the mockup's Page numeral and a name", () => {
+    const catalog = getSpellCatalog();
+    const { scene } = build(
+      catalog,
+      spellBarPages({ slots: catalog.slice(0, 8).map((s) => s.id) }),
+    );
+    const texts = scene.created
+      .filter((o) => o.kind === "text")
+      .map((o) => String(o.args[2]));
+    expect(texts).toEqual(
+      expect.arrayContaining([
+        "Page I",
+        "Ember",
+        "Page II",
+        "Rime",
+        "Page III",
+        "Storm",
+      ]),
+    );
   });
 
   it("splits a long pool into pages with arrows for the rest", () => {

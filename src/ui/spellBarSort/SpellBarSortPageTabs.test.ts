@@ -103,9 +103,9 @@ describe("renderSpellBarPageTabs", () => {
   it("rings the active tab in wax and leaves the others plain", () => {
     const { frames } = render();
     expect(frames[0]!.last("setStrokeStyle")).toEqual([
-      scaleUiX(2),
+      scaleUiX(3),
       PARCHMENT.wax,
-      0.5,
+      0.6,
     ]);
     expect(frames[1]!.last("setStrokeStyle")).toEqual([1, PARCHMENT.paper3, 1]);
   });

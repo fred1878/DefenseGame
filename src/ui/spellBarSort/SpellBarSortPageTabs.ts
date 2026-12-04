@@ -26,9 +26,11 @@ export type PageTabView = {
 };
 
 const NUMERAL_FONT_PX = 8;
-const NAME_FONT_PX = 13;
+const NAME_FONT_PX = 12;
+/** Gap between the numeral line and the name, below the numeral. */
+const NUMERAL_TO_NAME_PX = 11;
 /** Torn paper edge around the flat tab face, like the mockup's border-image. */
-const TAB_EDGE_PX = 3;
+const TAB_EDGE_PX = 6;
 const TAB_PAD_X_PX = 5;
 const TAB_PAD_Y_PX = 3;
 
@@ -85,9 +87,9 @@ export function renderSpellBarPageTabs(
         selected ? 1 : 0.92,
       )
       .setStrokeStyle(
-        selected ? scaleUiX(2) : 1,
+        selected ? scaleUiX(3) : 1,
         selected ? PARCHMENT.wax : PARCHMENT.paper3,
-        selected ? 0.5 : 1,
+        selected ? 0.6 : 1,
       );
     frame.setInteractive({ useHandCursor: true });
     frame.on("pointerdown", () => row.onTap(index));
@@ -101,7 +103,7 @@ export function renderSpellBarPageTabs(
         tab.numeral,
         uiTextStyle(scene, {
           fontSize: `${scaleUiX(NUMERAL_FONT_PX)}px`,
-          color: selected ? PARCHMENT_CSS.wax : PARCHMENT_CSS.ink3,
+          color: selected ? PARCHMENT_CSS.wax : PARCHMENT_CSS.ink2,
         }),
       )
       .setOrigin(0, 0)
@@ -112,7 +114,7 @@ export function renderSpellBarPageTabs(
         scene.add
           .text(
             textLeft,
-            textTop + scaleUiY(NUMERAL_FONT_PX + 4),
+            textTop + scaleUiY(NUMERAL_TO_NAME_PX),
             tab.name,
             uiTextStyle(scene, {
               fontSize: `${scaleUiX(NAME_FONT_PX)}px`,

@@ -77,7 +77,7 @@ const CARD_SIDE_MARGIN_PX = 8;
 /** Paper around the bar grid: inner gap only, the slots do not move. */
 const BAR_PLATE_SIDE_PAD_PX = 24;
 const BAR_PLATE_TOP_PAD_PX = 24;
-const BAR_PLATE_BOTTOM_PAD_PX = 16;
+const BAR_PLATE_BOTTOM_PAD_PX = 24;
 
 export type SpellBarSortPanelHandlers = {
   onSlotTap(slotIndex: number): void;
@@ -160,7 +160,7 @@ export function buildSpellBarSortPanelUi(
   ): PageTabView[] =>
     renderSpellBarPageTabs(scene, pageTabLayer, {
       tabs: pages.map((page, index) => ({
-        numeral: SPELL_BAR_PAGE_NUMERALS[index] ?? String(index + 1),
+        numeral: `Page ${SPELL_BAR_PAGE_NUMERALS[index] ?? index + 1}`,
         name: page.name,
       })),
       active,
