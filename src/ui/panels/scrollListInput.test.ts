@@ -8,16 +8,15 @@ vi.mock("../touch/touchButton", () => ({
       .rect ?? null,
 }));
 
-function zone(
-  y: number,
-  height: number,
-  enabled = true,
-): Phaser.GameObjects.GameObject & { rect: { y: number; height: number } } {
+type FakeZone = {
+  rect: { x: number; y: number; width: number; height: number };
+  input: { enabled: boolean; hitArea: object };
+};
+
+function zone(y: number, height: number, enabled = true): FakeZone {
   return {
     rect: { x: 0, y, width: 40, height },
     input: { enabled, hitArea: {} },
-  } as unknown as Phaser.GameObjects.GameObject & {
-    rect: { y: number; height: number };
   };
 }
 
@@ -27,9 +26,7 @@ describe("syncListInputToViewport", () => {
     const offScreen = zone(700, 40);
     const panelDisabled = zone(700, 40, false);
     const unmeasured = {
-      input: { enabled: true, hitArea: {} },
-    } as unknown as Phaser.GameObjects.GameObject & {
-      input: { enabled: boolean };
+      input: { enabled: true, hitArea: {} as object },
     };
     const list = {
       list: [onScreen, offScreen, panelDisabled, unmeasured],
