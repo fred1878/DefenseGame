@@ -145,6 +145,17 @@ describe("compareGear", () => {
     expect(rows.find((r) => r.label === "Lifesteal")?.to).toMatch(/%$/);
   });
 
+  it("shows projectile speed when equipping a ranged weapon", () => {
+    const bow = item(1, "bow", { itemLevel: 2 });
+    const g = gear([bow]);
+    const rows = compareGear(catalog, g, equipItem(catalog, g, 1));
+    expect(rows.find((r) => r.label === "Projectile speed")).toMatchObject({
+      to: "500",
+      delta: "▲80",
+      better: true,
+    });
+  });
+
   it("builds gold-after rows", () => {
     expect(goldAfterRow("Gold after purchase", 105, -100)).toEqual({
       label: "Gold after purchase",

@@ -62,6 +62,7 @@ const MEASURES: Measure[] = [
   { label: "Ranged hit", value: ({ t }) => t.rangedDamage },
   { label: "Melee reach", value: ({ t }) => t.meleeStrikeRangeWu },
   { label: "Ranged range", value: ({ t }) => t.rangedMaxRangeWu },
+  { label: "Projectile speed", value: ({ t }) => t.projectileSpeedWu },
   {
     label: "Attack speed",
     value: ({ s }) => s.flat.attackSpeedPct,
