@@ -28,7 +28,7 @@ import {
   hexToInt,
 } from "../theme/dgTheme";
 import type { ShopSkin } from "../theme/shopTheme";
-import { grainTexture } from "../theme/pixelGrain";
+import { grainCrop, grainTexture } from "../theme/pixelGrain";
 import type { StatPart, TileView } from "./gearPanelView";
 import type { ActionStyle } from "./shopPanelView";
 import {
@@ -964,6 +964,9 @@ export class DgKit {
     const key = grainTexture(this.scene, w, h);
     if (!key) return null;
     const img = this.scene.add.image(x, y, key).setOrigin(0, 0);
+    // Faces share one baked sheet: show only this face's top-left corner of it.
+    const crop = grainCrop(key, w, h);
+    if (crop) img.setCrop(0, 0, crop.w, crop.h);
     this.root.add(img);
     return img;
   }

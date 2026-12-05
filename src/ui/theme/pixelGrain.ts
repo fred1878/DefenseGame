@@ -36,23 +36,32 @@ const DARK_INK = "rgba(28, 18, 6, 0.07)";
 const LIGHT_INK = "rgba(255, 237, 196, 0.07)";
 
 /**
- * Canvas texture of the grain tiled over a `w`×`h` face, or null on a scene
- * without a canvas (the headless test scene, a cold open): the face then stays
- * flat rather than the panel failing to build.
+ * One shared sheet the faces are cut from. The grain tiles from the face's own
+ * top-left corner, so a `w`×`h` face is exactly the top-left `w`×`h` of a bigger
+ * sheet: every tab and chip crops the same texture instead of baking (and
+ * uploading to the GPU) a canvas of its own size. A Trader open used to pay for
+ * six of those, one per distinct face; now it pays for one.
  */
-export function grainTexture(
-  scene: Phaser.Scene,
+const SHEET_KEY = "dg-grain-sheet";
+const SHEET_W = 512;
+const SHEET_H = 128;
+
+/** Pixels of the face a texture from {@link grainTexture} must be cropped to. */
+export function grainCrop(
+  key: string,
   w: number,
   h: number,
-): string | null {
-  const width = Math.max(1, Math.round(w));
-  const height = Math.max(1, Math.round(h));
-  const key = `dg-grain-${width}x${height}`;
-  if (scene.textures.exists(key)) return key;
-  if (typeof scene.textures.createCanvas !== "function") return null;
-  const tex = scene.textures.createCanvas(key, width, height);
-  const ctx = tex?.getContext();
-  if (!tex || !ctx) return null;
+): { w: number; h: number } | null {
+  if (key !== SHEET_KEY) return null;
+  return { w: Math.max(1, Math.round(w)), h: Math.max(1, Math.round(h)) };
+}
+
+/** The dither laid over a `width`×`height` canvas, tile by tile from 0,0. */
+function paintGrain(
+  ctx: { fillStyle: unknown; fillRect: (...a: number[]) => void },
+  width: number,
+  height: number,
+): void {
   const pass = (
     ink: string,
     cells: readonly number[],
@@ -72,6 +81,59 @@ export function grainTexture(
       pass(LIGHT_INK, LIGHT_CELLS, tx, ty);
     }
   }
+}
+
+/** Bakes `key` at `width`×`height`; false on a scene that cannot make a canvas. */
+function bake(
+  scene: Phaser.Scene,
+  key: string,
+  width: number,
+  height: number,
+): boolean {
+  // A canvas painted before it is handed over uploads once; `createCanvas`
+  // uploads it blank and again on `refresh()`, which is a third of a Trader
+  // open's texture work on its own.
+  if (
+    typeof scene.textures.addCanvas === "function" &&
+    typeof document !== "undefined"
+  ) {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      paintGrain(ctx, width, height);
+      if (scene.textures.addCanvas(key, canvas)) return true;
+    }
+  }
+  if (typeof scene.textures.createCanvas !== "function") return false;
+  const tex = scene.textures.createCanvas(key, width, height);
+  const ctx = tex?.getContext();
+  if (!tex || !ctx) return false;
+  paintGrain(ctx, width, height);
   tex.refresh();
-  return key;
+  return true;
+}
+
+/**
+ * Canvas texture of the grain for a `w`×`h` face, or null on a scene without a
+ * canvas (the headless test scene, a cold open): the face then stays flat rather
+ * than the panel failing to build. Faces that fit the shared sheet get its key
+ * (crop the image with {@link grainCrop}); a larger one gets a texture of its
+ * own size.
+ */
+export function grainTexture(
+  scene: Phaser.Scene,
+  w: number,
+  h: number,
+): string | null {
+  const width = Math.max(1, Math.round(w));
+  const height = Math.max(1, Math.round(h));
+  const shared = width <= SHEET_W && height <= SHEET_H;
+  const key = shared ? SHEET_KEY : `dg-grain-${width}x${height}`;
+  if (scene.textures.exists(key)) return key;
+  const ok = shared
+    ? bake(scene, key, SHEET_W, SHEET_H)
+    : bake(scene, key, width, height);
+  return ok ? key : null;
 }

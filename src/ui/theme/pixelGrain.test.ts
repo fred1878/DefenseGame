@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
-import { grainTexture } from "./pixelGrain";
+import { grainCrop, grainTexture } from "./pixelGrain";
 
 /** A scene whose texture manager bakes canvases and records their painting. */
 function fakeScene(opts: { canvas?: boolean } = {}) {
@@ -40,25 +40,36 @@ function fakeScene(opts: { canvas?: boolean } = {}) {
 const asScene = (scene: unknown) => scene as Phaser.Scene;
 
 describe("grainTexture", () => {
-  it("bakes the mockup's dither at the face size and reuses it", () => {
+  it("bakes the mockup's dither once into a shared sheet that every small face crops", () => {
     const f = fakeScene();
     const key = grainTexture(asScene(f.scene), 60, 26);
-    expect(key).toBe("dg-grain-60x26");
-    // Two 32px tiles across, one down: every 2×2 block of both passes.
-    expect(f.rects).toHaveLength(2 * (50 + 64));
+    expect(key).toBe("dg-grain-sheet");
+    // The 512×128 sheet is 16×4 tiles of 32px, each tile 50 dark + 64 light
+    // 2×2 blocks.
+    expect(f.rects).toHaveLength(16 * 4 * (50 + 64));
     expect(f.rects.every(([, , w, h]) => w === 2 && h === 2)).toBe(true);
     expect(f.inks).toContain("rgba(28, 18, 6, 0.07)");
     expect(f.inks).toContain("rgba(255, 237, 196, 0.07)");
     expect(f.refreshed()).toBe(1);
-    // A second face of the same size is the texture already baked.
+    // Faces of other sizes are the same texture, not another bake.
     expect(grainTexture(asScene(f.scene), 60, 26)).toBe(key);
+    expect(grainTexture(asScene(f.scene), 164, 32)).toBe(key);
+    expect(grainTexture(asScene(f.scene), 0.4, 0.4)).toBe(key);
     expect(f.bakes()).toBe(1);
   });
 
-  it("rounds the size into the key and keeps every block on the canvas", () => {
+  it("crops a shared-sheet face to its rounded size and nothing else", () => {
+    expect(grainCrop("dg-grain-sheet", 59.6, 25.5)).toEqual({ w: 60, h: 26 });
+    expect(grainCrop("dg-grain-sheet", 0.4, 0.4)).toEqual({ w: 1, h: 1 });
+    expect(grainCrop("dg-grain-600x40", 600, 40)).toBeNull();
+  });
+
+  it("bakes a face bigger than the sheet at its own size, keeping every block on the canvas", () => {
     const f = fakeScene();
-    expect(grainTexture(asScene(f.scene), 0.4, 0.4)).toBe("dg-grain-1x1");
+    expect(grainTexture(asScene(f.scene), 600, 40)).toBe("dg-grain-600x40");
     expect(f.rects.every(([x = -1, y = -1]) => x >= 0 && y >= 0)).toBe(true);
+    expect(grainTexture(asScene(f.scene), 600, 40)).toBe("dg-grain-600x40");
+    expect(f.bakes()).toBe(1);
   });
 
   it("leaves the face flat on a scene that cannot bake a canvas", () => {
