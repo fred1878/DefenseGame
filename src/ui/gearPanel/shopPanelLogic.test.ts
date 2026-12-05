@@ -6,7 +6,11 @@ import {
   panelShopCtx,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
-import { shopPerksLine, shopUpgradeInfo } from "./shopPanelLogic";
+import {
+  shopPerksLine,
+  shopUpgradeInfo,
+  shopUpgradeView,
+} from "./shopPanelLogic";
 
 describe("shopPanelLogic", () => {
   it("describes shop levels, costs and perks", () => {
@@ -46,5 +50,68 @@ describe("shopPanelLogic", () => {
       shopUpgradeInfo(shopPanelCtx("blacksmith", true), panelSave(1))!
         .rerollCost,
     ).toBe(0);
+  });
+
+  it("lists only the benefits the next level changes", () => {
+    const trader = shopUpgradeView(shopPanelCtx("trader", true), panelSave(3))!;
+    expect(trader).toEqual({
+      title: "Test Market",
+      level: 0,
+      maxLevel: 3,
+      cost: panelBuildings.trader.costByLevel[0],
+      maxed: false,
+      affordable: true,
+      // The fixture's first level only adds a stall item and a reroll price.
+      rows: [
+        { label: "Stock on the stall", now: "2 items", next: "3 items" },
+        { label: "Reroll price", now: "not offered", next: "20g" },
+      ],
+    });
+    // The smith's first level changes prices, stock and the rarest stock roll.
+    expect(
+      shopUpgradeView(shopPanelCtx("blacksmith", true), panelSave(1))!.rows,
+    ).toEqual([
+      { label: "Buy prices", now: "list price", next: "10% off" },
+      { label: "Masterwork stock", now: "none", next: "1 a day" },
+      { label: "Rarest masterwork", now: "Magic", next: "Rare" },
+    ]);
+  });
+
+  it("reads the top level as fully upgraded", () => {
+    const s = panelSave(1);
+    s.buildings.blacksmith = panelBuildings.blacksmith.maxLevel;
+    const atMax = shopUpgradeView(shopPanelCtx("blacksmith", true), s)!;
+    expect(atMax).toMatchObject({
+      level: 3,
+      maxLevel: 3,
+      cost: null,
+      maxed: true,
+      affordable: false,
+    });
+    // Every benefit in force, with no next column to compare against.
+    expect(atMax.rows).toEqual([
+      { label: "Buy prices", now: "20% off", next: "" },
+      { label: "Masterwork stock", now: "3 a day", next: "" },
+      { label: "Masterwork item level", now: "+2", next: "" },
+      { label: "Catalogue opens", now: "2 nights early", next: "" },
+      { label: "Rarest masterwork", now: "Epic", next: "" },
+    ]);
+    const trader = panelSave(1);
+    trader.buildings.trader = panelBuildings.trader.maxLevel;
+    expect(shopUpgradeView(shopPanelCtx("trader", true), trader)!.rows).toEqual(
+      [
+        { label: "Stock on the stall", now: "5 items", next: "" },
+        { label: "Price markup", now: "+5% of value", next: "" },
+        { label: "Stock item level", now: "+3", next: "" },
+        { label: "Buy requests", now: "4 requests a night", next: "" },
+        { label: "Reroll price", now: "10g", next: "" },
+      ],
+    );
+  });
+
+  it("has no sheet without a shop or upgrade levels", () => {
+    expect(shopUpgradeView(inventoryPanelCtx, panelSave())).toBeNull();
+    // Shop rules without buildings costs: nothing is for sale.
+    expect(shopUpgradeView(shopPanelCtx("trader"), panelSave())).toBeNull();
   });
 });

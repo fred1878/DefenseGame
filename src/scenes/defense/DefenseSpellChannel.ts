@@ -268,6 +268,7 @@ function endChannel(
   shouldLockMeleeAimFacing: () => boolean,
 ): void {
   host.castBar.setVisible(false);
+  host.telemetry?.recordSpellInterrupt();
   director.clearGroundCastTelegraphs();
   director.clearSpellChannelState();
   director.resumeMovementFromStick(dir, shouldLockMeleeAimFacing);

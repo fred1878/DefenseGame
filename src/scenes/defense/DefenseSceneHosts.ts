@@ -92,9 +92,14 @@ export function defenseEnemySpawnerHost(
       onFocusEnemy: (id) => run.targeting.setFocusEnemy(id),
     },
     maskWorldObject: (go) => h.registerWorldDraw(go),
-    notifyKilled: (hit) => run.telemetry.recordKill(hit),
+    notifySpawned: (defId, name, wave) =>
+      run.telemetry.recordSpawn(defId, name, wave),
+    notifyKilled: (hit, defId) => {
+      run.telemetry.recordKill(hit);
+      run.telemetry.recordEnemyKill(defId);
+    },
     notifyDamaged: (enemy, amount, hit, crit) => {
-      run.telemetry.recordDealt(hit, amount);
+      run.telemetry.recordDealt(hit, amount, crit, enemy.displayName);
       // The E2E tally groups by the spell that dealt it, or by what kind of hit
       // it was; this is diagnostics only and never feeds a rule.
       if (isE2EEnabled()) {

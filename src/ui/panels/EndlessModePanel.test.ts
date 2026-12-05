@@ -264,8 +264,10 @@ describe("EndlessModePanel accordion", () => {
     c.emit("pointerup", pointer(), 0, 0, fakeEventData());
 
   it("expands a tier line in place and lets its variants be selected", () => {
-    const { panel, scene, row } = open(tiered);
-    expect(row("grunt_t2").visible).toBe(false);
+    const { panel, scene, row, rows } = open(tiered);
+    // Collapsed tiers are not built: the open only pays for the base rows.
+    expect(rows.map((r) => r.enemyId)).toEqual(["grunt", "ward"]);
+    expect(panel.e2eRosterEnemyIds()).toEqual(tiered);
     expect(row("ward").chevron).toBeNull();
     const before = panel.e2eEnemyListScrollState().contentHeight;
 

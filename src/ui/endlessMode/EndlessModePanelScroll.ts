@@ -51,6 +51,10 @@ export class EndlessModePanelScroll extends RosterListScroll<
     }
   };
 
+  protected override viewportTopSlop(): number {
+    return scaleUiY(LIST_VIEWPORT_TOP_HIT_SLOP_PX);
+  }
+
   override destroy(): void {
     this.detachSceneDragListeners();
     super.destroy();

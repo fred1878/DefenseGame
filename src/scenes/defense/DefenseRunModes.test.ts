@@ -30,7 +30,7 @@ function ctx(): DefenseRunModeContext {
     rewardGold: 70,
     jackpotGold: 3,
     endlessSelections: [{ enemyId: "grunt" }],
-    telemetry: { snapshot: () => telemetry },
+    telemetry: { snapshot: () => telemetry, end: vi.fn() },
   } as unknown as DefenseRunState;
   const store = {
     enemies: { grunt: { displayName: "Grunt" } },

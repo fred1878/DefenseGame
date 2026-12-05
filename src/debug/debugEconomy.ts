@@ -3,7 +3,7 @@ import type { EconomyPolicy } from "../core/economyPolicy";
 export const DEBUG_INFINITE_GOLD_KEY = "debugInfiniteGold";
 export const DEBUG_INFINITE_TALENT_POINTS_KEY = "debugInfiniteTalentPoints";
 
-/** Session-only: all gold costs pass affordability checks without spending balance. */
+/** Per save: gold costs pass affordability checks without spending balance. */
 export function debugInfiniteGold(registry: Phaser.Data.DataManager): boolean {
   return registry.get(DEBUG_INFINITE_GOLD_KEY) === true;
 }
@@ -15,7 +15,7 @@ export function setDebugInfiniteGold(
   registry.set(DEBUG_INFINITE_GOLD_KEY, value);
 }
 
-/** Session-only: talent learn / spend checks treat points as unlimited (earned total unchanged). */
+/** Per save: talent learn / spend checks treat points as unlimited (earned total unchanged). */
 export function debugInfiniteTalentPoints(
   registry: Phaser.Data.DataManager,
 ): boolean {

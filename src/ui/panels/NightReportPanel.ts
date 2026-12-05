@@ -15,8 +15,13 @@ import type {
   NightReport,
   NightReportDamage,
   NightReportDamageRow,
+  NightReportField,
   NightReportLandedSource,
+  NightReportMeter,
   NightReportMitigationCell,
+  NightReportMoment,
+  NightReportShape,
+  NightReportSpells,
   NightReportTone,
 } from "../../gear/nightReportView";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
@@ -27,13 +32,20 @@ import type { E2eTapTargets } from "./panelE2E";
 import {
   layoutNightReport,
   layoutNightReportDamage,
+  layoutNightReportField,
+  layoutNightReportSpells,
   REPORT_ROW_H,
   REPORT_SPOIL_H,
   REPORT_TYPE as T,
+  type NightReportCellsPanelLayout,
   type NightReportDamageLayout,
+  type NightReportFieldLayout,
   type NightReportHeaderLayout,
   type NightReportLayout,
+  type NightReportMeterPanelLayout,
   type NightReportSharePanelLayout,
+  type NightReportSpellsLayout,
+  type NightReportTableLayout,
 } from "./nightReportLayout";
 
 const FRAME = "dark";
@@ -75,11 +87,13 @@ const SHARE_COLOR: Record<ShareSource, string> = {
   arcane: DG_THEME.schoolArcane,
 };
 
-type ReportTab = "overview" | "damage";
+export type ReportTab = "overview" | "damage" | "spells" | "field";
 
 const REPORT_TABS: ReadonlyArray<readonly [ReportTab, string]> = [
   ["overview", "OVERVIEW"],
   ["damage", "DAMAGE"],
+  ["spells", "SPELLS"],
+  ["field", "FIELD"],
 ];
 
 type ShareRow = NightReportDamageRow & { source: ShareSource };
@@ -94,6 +108,8 @@ export class NightReportPanel {
   private readonly shutdownHandler: () => void;
   private overviewLayer: Phaser.GameObjects.Container | null = null;
   private damageLayer: Phaser.GameObjects.Container | null = null;
+  private spellsLayer: Phaser.GameObjects.Container | null = null;
+  private fieldLayer: Phaser.GameObjects.Container | null = null;
   private activeTab: ReportTab = "overview";
 
   constructor(scene: Phaser.Scene, report: NightReport, onClose: () => void) {
@@ -114,10 +130,7 @@ export class NightReportPanel {
   /** Screen centres for e2e taps: both board tabs and Back. */
   e2eTapTargets(out: E2eTapTargets): void {
     if (this.tornDown) return;
-    const L =
-      this.activeTab === "damage" && this.report.damage
-        ? layoutNightReportDamage(this.report)
-        : layoutNightReport(this.report);
+    const L = this.activeLayout();
     const tabs = L.tabs;
     if (tabs) {
       REPORT_TABS.forEach(([tab], i) => {
@@ -162,23 +175,73 @@ export class NightReportPanel {
     go();
   }
 
-  /** Switch boards; the Damage board is built the first time it is opened. */
+  /** Header geometry of the board on screen (all boards share one frame). */
+  private activeLayout(): NightReportHeaderLayout {
+    switch (this.activeTab) {
+      case "damage":
+        return this.report.damage
+          ? layoutNightReportDamage(this.report)
+          : layoutNightReport(this.report);
+      case "spells":
+        return this.report.spells
+          ? layoutNightReportSpells(this.report)
+          : layoutNightReport(this.report);
+      case "field":
+        return this.report.field
+          ? layoutNightReportField(this.report)
+          : layoutNightReport(this.report);
+      default:
+        return layoutNightReport(this.report);
+    }
+  }
+
+  /** Switch boards; each extra board is built the first time it is opened. */
   private showTab(tab: ReportTab): void {
     if (tab === "overview") {
       this.activeTab = "overview";
-      this.overviewLayer?.setVisible(true);
-      this.damageLayer?.setVisible(false);
+      this.showOnly("overview");
       return;
     }
-    const damage = this.report.damage;
-    if (!damage) return;
-    if (!this.damageLayer) {
-      this.damageLayer = this.buildDamage(damage);
-      this.root.add(this.damageLayer);
+    const layer = this.ensureLayer(tab);
+    if (!layer) return;
+    this.activeTab = tab;
+    this.showOnly(tab);
+  }
+
+  /** Build (once) and return the board's layer, or null when it has no data. */
+  private ensureLayer(tab: ReportTab): Phaser.GameObjects.Container | null {
+    if (tab === "damage") {
+      const damage = this.report.damage;
+      if (!damage) return null;
+      if (!this.damageLayer) {
+        this.damageLayer = this.buildDamage(damage);
+        this.root.add(this.damageLayer);
+      }
+      return this.damageLayer;
     }
-    this.activeTab = "damage";
-    this.overviewLayer?.setVisible(false);
-    this.damageLayer.setVisible(true);
+    if (tab === "spells") {
+      const spells = this.report.spells;
+      if (!spells) return null;
+      if (!this.spellsLayer) {
+        this.spellsLayer = this.buildSpells(spells);
+        this.root.add(this.spellsLayer);
+      }
+      return this.spellsLayer;
+    }
+    const field = this.report.field;
+    if (!field) return null;
+    if (!this.fieldLayer) {
+      this.fieldLayer = this.buildField(field);
+      this.root.add(this.fieldLayer);
+    }
+    return this.fieldLayer;
+  }
+
+  private showOnly(tab: ReportTab): void {
+    this.overviewLayer?.setVisible(tab === "overview");
+    this.damageLayer?.setVisible(tab === "damage");
+    this.spellsLayer?.setVisible(tab === "spells");
+    this.fieldLayer?.setVisible(tab === "field");
   }
 
   private build(): Phaser.GameObjects.Container {
@@ -213,17 +276,18 @@ export class NightReportPanel {
     this.verdictPlate(kit, L, report);
 
     // Six KPI plates on the report's 3 x 2 grid.
+    const kpiH = (L.kpis.h - L.kpis.gap) / 2;
     report.kpis.forEach((kpi, i) => {
       const x = L.innerL + (i % 3) * (L.kpis.w + L.kpis.gap);
-      const y = L.kpis.y + Math.floor(i / 3) * (72 + L.kpis.gap);
-      kit.box(x, y, L.kpis.w, 72, {
+      const y = L.kpis.y + Math.floor(i / 3) * (kpiH + L.kpis.gap);
+      kit.box(x, y, L.kpis.w, kpiH, {
         fill: DG_THEME.bgSlot,
         stroke: DG_THEME.borderIron,
         radius: 6,
         frame: FRAME,
       });
       kit
-        .label(x + 12, y + 14, kpi.key, {
+        .label(x + 12, y + 10, kpi.key, {
           size: T.kpiKey,
           bold: true,
           letterSpacing: 1,
@@ -232,20 +296,25 @@ export class NightReportPanel {
         })
         .fit(kpi.key, L.kpis.w - 20);
       kit
-        .text(x + 12, y + 33, kpi.value, {
+        .text(x + 12, y + 24, kpi.value, {
           size: T.kpiValue,
           title: true,
           color: TONE_COLOR[kpi.tone],
         })
         .setStroke("#000000", 3);
       kit
-        .label(x + 12, y + 62, kpi.sub, {
+        .label(x + 12, y + 50, kpi.sub, {
           size: T.kpiSub,
           color: DG_THEME.textSecondary,
           originY: 0.5,
         })
         .fit(kpi.sub, L.kpis.w - 16);
     });
+
+    if (report.shape) this.shapePanel(kit, L, report.shape);
+    if (report.moments.length > 0) {
+      this.momentsPanel(kit, L, report.moments);
+    }
 
     // Night ledger.
     this.panelHeader(kit, L, L.ledger.y, L.ledger.h, "Night ledger");
@@ -334,6 +403,69 @@ export class NightReportPanel {
       damage.kills.rows,
       damage.kills.text,
     );
+
+    this.footer(kit, L);
+    return layer;
+  }
+
+  private buildSpells(spells: NightReportSpells): Phaser.GameObjects.Container {
+    const scene = this.scene;
+    const layer = scene.add.container(0, 0);
+    const kit = new DgKit(scene, layer);
+    const L = layoutNightReportSpells(this.report);
+
+    this.frame(kit, L);
+    this.header(kit, L, spells.title, spells.sub);
+    this.tabBar(kit, L, "spells");
+
+    this.miniCells(kit, L, L.kpis, spells.kpis);
+    this.spellTable(kit, L, L.table, spells);
+    this.miniCells(kit, L, L.notable, spells.notable);
+    this.panelHeader(
+      kit,
+      L,
+      L.allies.y,
+      L.allies.h,
+      "Allies raised",
+      spells.allies.text,
+    );
+    this.rows(kit, L, L.allies.y, spells.allies.lines);
+    if (L.allies.footY !== null) {
+      kit
+        .label(L.innerL + 12, L.allies.footY, spells.allies.foot, {
+          size: T.foot,
+          color: DG_THEME.textMuted,
+          originY: 0.5,
+        })
+        .fit(spells.allies.foot, L.innerW - 24);
+    }
+    this.meterBlock(kit, L, L.discipline, "Cast discipline", spells.discipline);
+    this.meterBlock(kit, L, L.upkeep, "Utility & upkeep", spells.upkeep);
+
+    this.footer(kit, L);
+    return layer;
+  }
+
+  private buildField(field: NightReportField): Phaser.GameObjects.Container {
+    const scene = this.scene;
+    const layer = scene.add.container(0, 0);
+    const kit = new DgKit(scene, layer);
+    const L = layoutNightReportField(this.report);
+
+    this.frame(kit, L);
+    this.header(kit, L, field.title, field.sub);
+    this.tabBar(kit, L, "field");
+
+    this.meterBlock(kit, L, L.dealt, "Damage from buildings", field.dealt);
+    this.meterBlock(kit, L, L.taken, "Damage to buildings", field.taken);
+    this.meterBlock(kit, L, L.slain, "Enemies slain", field.slain);
+
+    this.panelHeader(kit, L, L.wall.y, L.wall.h, "The wall", field.wall.value);
+    this.wallBar(kit, L, L.wall.barY, field.wall.ratio, field.wall.fill);
+    this.lineRows(kit, L, L.wall.rowsY, field.wall.lines);
+
+    this.panelHeader(kit, L, L.log.y, L.log.h, "Breach log");
+    this.breachLog(kit, L, field.log);
 
     this.footer(kit, L);
     return layer;
@@ -466,13 +598,13 @@ export class NightReportPanel {
     );
     const tx = L.innerL + 78;
     kit
-      .text(tx, L.verdict.y + 16, v.title, {
+      .text(tx, L.verdict.y + 14, v.title, {
         size: T.verdictTitle,
         title: true,
         color: v.lost ? LOST_TEXT : DG_THEME.textPrimary,
       })
       .setStroke("#000000", 3);
-    kit.text(tx, L.verdict.y + 44, v.body, {
+    kit.text(tx, L.verdict.y + 40, v.body, {
       size: T.verdictBody,
       color: DG_THEME.textSecondary,
       wrap: L.innerW - 96,
@@ -521,7 +653,16 @@ export class NightReportPanel {
     panelY: number,
     lines: NightReport["ledger"],
   ): void {
-    const top = panelY + 10 + 22;
+    this.lineRows(kit, L, panelY + 8 + 20, lines);
+  }
+
+  /** Label / value lines starting at an absolute y (no panel header). */
+  private lineRows(
+    kit: DgKit,
+    L: NightReportHeaderLayout,
+    top: number,
+    lines: NightReport["ledger"],
+  ): void {
     const g = this.scene.add.graphics();
     g.lineStyle(1, hexToInt("#2F2B1E"), 1);
     kit.root.add(g);
@@ -625,6 +766,305 @@ export class NightReportPanel {
         })
         .fit(report.spoilsNote, w - 24);
     }
+  }
+
+  /** The Overview's per-wave bar chart and its peak / wall-floor line. */
+  private shapePanel(
+    kit: DgKit,
+    L: NightReportLayout,
+    shape: NightReportShape,
+  ): void {
+    const p = L.shape;
+    if (!p) return;
+    this.panelHeader(kit, L, p.y, p.h, shape.title);
+    kit
+      .label(L.innerL + L.innerW - 12, p.y + 12, shape.sub.toUpperCase(), {
+        size: 8,
+        bold: true,
+        letterSpacing: 1,
+        color: DG_THEME.textMuted,
+        originX: 1,
+      })
+      .fit(shape.sub.toUpperCase(), L.innerW - 160);
+    const areaX = L.innerL + 12;
+    const areaW = L.innerW - 24;
+    const count = shape.bars.length;
+    const gap = 4;
+    const barW = count > 0 ? (areaW - gap * (count - 1)) / count : 0;
+    const barH = p.barsH - 12;
+    const base = p.barsY + barH;
+    const bars = this.scene.add.graphics();
+    kit.root.add(bars);
+    shape.bars.forEach((bar, i) => {
+      const x = areaX + i * (barW + gap);
+      bars.fillStyle(0x1a1613, 1).fillRect(x, base - barH, barW, barH);
+      const h = Math.max(2, Math.round(barH * bar.pct));
+      bars.fillStyle(
+        hexToInt(bar.peak ? DG_THEME.accentGoldBright : "#8A6A2F"),
+        1,
+      );
+      bars.fillRect(x, base - h, barW, h);
+      kit.label(x + barW / 2, base + 7, bar.label.replace(/^Wave /, ""), {
+        size: 8,
+        color: DG_THEME.textMuted,
+        originX: 0.5,
+        originY: 0.5,
+      });
+    });
+    const foot = `${shape.peakText} ${shape.lowText}`;
+    kit
+      .label(L.innerL + 12, p.footY, foot, {
+        size: T.foot,
+        color: DG_THEME.textMuted,
+        originY: 0.5,
+      })
+      .fit(foot, L.innerW - 24);
+  }
+
+  /** The Overview's four "significant moments" cells. */
+  private momentsPanel(
+    kit: DgKit,
+    L: NightReportLayout,
+    moments: readonly NightReportMoment[],
+  ): void {
+    const p = L.moments;
+    if (!p) return;
+    this.panelHeader(kit, L, p.y, p.h, "Significant moments");
+    const w = (L.innerW - 24 - p.gap * 3) / 4;
+    moments.slice(0, 4).forEach((moment, i) => {
+      const x = L.innerL + 12 + i * (w + p.gap);
+      kit
+        .label(x, p.cellsY + 2, moment.key.toUpperCase(), {
+          size: 8,
+          bold: true,
+          letterSpacing: 1,
+          color: DG_THEME.textMuted,
+        })
+        .fit(moment.key.toUpperCase(), w);
+      kit
+        .text(x, p.cellsY + 16, moment.value, {
+          size: 16,
+          title: true,
+          color: TONE_COLOR[moment.tone],
+        })
+        .setStroke("#000000", 3);
+      kit
+        .label(x, p.cellsY + 34, moment.sub, {
+          size: 8,
+          color: DG_THEME.textSecondary,
+        })
+        .fit(moment.sub, w);
+    });
+  }
+
+  /** A strip of mini-KPI cells (Spells tab's casts and notables). */
+  private miniCells(
+    kit: DgKit,
+    L: NightReportHeaderLayout,
+    panel: NightReportCellsPanelLayout,
+    cells: NightReportSpells["kpis"],
+  ): void {
+    const count = cells.length;
+    if (count === 0) return;
+    const w = (L.innerW - 24 - panel.gap * (count - 1)) / count;
+    cells.forEach((cell, i) => {
+      const x = L.innerL + 12 + i * (w + panel.gap);
+      kit.box(x, panel.cellsY, w, panel.cellH, {
+        fill: DG_THEME.bgPanel,
+        stroke: DG_THEME.borderIron,
+        radius: 4,
+        frame: FRAME,
+      });
+      kit
+        .label(x + 8, panel.cellsY + 8, cell.key.toUpperCase(), {
+          size: 8,
+          bold: true,
+          letterSpacing: 1,
+          color: DG_THEME.textMuted,
+        })
+        .fit(cell.key.toUpperCase(), w - 14);
+      kit
+        .text(x + 8, panel.cellsY + 19, cell.value, {
+          size: 16,
+          title: true,
+          color: TONE_COLOR[cell.tone],
+        })
+        .setStroke("#000000", 3);
+      kit
+        .label(x + 8, panel.cellsY + panel.cellH - 7, cell.sub, {
+          size: 8,
+          color: DG_THEME.textSecondary,
+          originY: 0.5,
+        })
+        .fit(cell.sub, w - 12);
+    });
+  }
+
+  /** The Spells tab's "Every spell" table. */
+  private spellTable(
+    kit: DgKit,
+    L: NightReportSpellsLayout,
+    panel: NightReportTableLayout,
+    spells: NightReportSpells,
+  ): void {
+    this.panelHeader(kit, L, panel.y, panel.h, "Every spell", spells.totalText);
+    const colX = (dx: number) => L.innerL + L.innerW + dx;
+    kit.label(L.innerL + 12, panel.headY + 8, "SPELL", {
+      size: 8,
+      bold: true,
+      letterSpacing: 1,
+      color: DG_THEME.textMuted,
+      originY: 0.5,
+    });
+    const heads: ReadonlyArray<readonly [string, number]> = [
+      ["CASTS", -128],
+      ["HIT", -92],
+      ["CRIT", -58],
+      ["DMG", -12],
+    ];
+    heads.forEach(([label, dx]) => {
+      kit.label(colX(dx), panel.headY + 8, label, {
+        size: 8,
+        bold: true,
+        letterSpacing: 1,
+        color: DG_THEME.textMuted,
+        originX: 1,
+        originY: 0.5,
+      });
+    });
+    if (spells.rows.length === 0) {
+      kit.label(
+        L.innerL + 12,
+        panel.rowsY + panel.rowH / 2,
+        "No casts this night.",
+        {
+          size: T.row,
+          color: DG_THEME.textMuted,
+          originY: 0.5,
+        },
+      );
+    }
+    spells.rows.forEach((row, i) => {
+      const cy = panel.rowsY + i * panel.rowH + panel.rowH / 2;
+      const dot = this.scene.add.graphics();
+      dot.fillStyle(hexToInt(SHARE_COLOR[row.family ?? "physical"]), 1);
+      dot.fillRect(L.innerL + 12, cy - 3, 6, 6);
+      kit.root.add(dot);
+      kit
+        .label(L.innerL + 22, cy, row.name, {
+          size: T.row,
+          color: DG_THEME.textPrimary,
+          originY: 0.5,
+        })
+        .fit(row.name, 148);
+      kit
+        .label(L.innerL + 176, cy, row.school, {
+          size: 9,
+          color: DG_THEME.textMuted,
+          originY: 0.5,
+        })
+        .fit(row.school, 68);
+      const values = [row.casts, row.hits, row.crits, row.damage];
+      values.forEach((value, j) => {
+        kit.label(colX(heads[j]![1]), cy, value, {
+          size: T.row,
+          color: DG_THEME.textPrimary,
+          originX: 1,
+          originY: 0.5,
+        });
+      });
+    });
+    if (panel.footY !== null && spells.moreNote) {
+      kit
+        .label(L.innerL + 12, panel.footY, spells.moreNote, {
+          size: T.foot,
+          color: DG_THEME.textMuted,
+          originY: 0.5,
+        })
+        .fit(spells.moreNote, L.innerW - 24);
+    }
+  }
+
+  /** A panel of label / track / value rows. */
+  private meterBlock(
+    kit: DgKit,
+    L: NightReportHeaderLayout,
+    panel: NightReportMeterPanelLayout,
+    label: string,
+    meter: NightReportMeter,
+  ): void {
+    this.panelHeader(kit, L, panel.y, panel.h, label, meter.text);
+    if (meter.rows.length === 0) {
+      kit.label(L.innerL + 12, panel.rowsY + panel.rowH / 2, "None.", {
+        size: T.row,
+        color: DG_THEME.textMuted,
+        originY: 0.5,
+      });
+      return;
+    }
+    const trackX = L.innerL + 132;
+    const trackW = L.innerW - 132 - 84;
+    const marks = this.scene.add.graphics();
+    kit.root.add(marks);
+    meter.rows.forEach((row, i) => {
+      const cy = panel.rowsY + i * panel.rowH + panel.rowH / 2;
+      marks.fillStyle(hexToInt(TONE_COLOR[row.tone]), 1);
+      marks.fillRect(L.innerL + 12, cy - 3, 6, 6);
+      marks.fillStyle(0x1a1613, 1).fillRect(trackX, cy - 4, trackW, 8);
+      const fillW = Math.round(
+        (trackW - 2) * Math.max(0, Math.min(1, row.pct)),
+      );
+      if (fillW > 0) {
+        marks.fillStyle(hexToInt(TONE_COLOR[row.tone]), 1);
+        marks.fillRect(trackX + 1, cy - 3, fillW, 6);
+      }
+      kit
+        .label(L.innerL + 22, cy, row.label, {
+          size: T.row,
+          color: DG_THEME.textPrimary,
+          originY: 0.5,
+        })
+        .fit(row.label, 106);
+      kit.label(L.innerL + L.innerW - 12, cy, row.value, {
+        size: T.row,
+        color: DG_THEME.textPrimary,
+        originX: 1,
+        originY: 0.5,
+      });
+    });
+  }
+
+  /** The Field tab's breach log, one dated line per event. */
+  private breachLog(
+    kit: DgKit,
+    L: NightReportFieldLayout,
+    log: NightReportField["log"],
+  ): void {
+    if (log.length === 0) {
+      kit.label(
+        L.innerL + 12,
+        L.log.rowsY + L.log.rowH / 2,
+        "No breaches or walls lost this night.",
+        { size: T.row, color: DG_THEME.textMuted, originY: 0.5 },
+      );
+      return;
+    }
+    log.forEach((entry, i) => {
+      const cy = L.log.rowsY + i * L.log.rowH + L.log.rowH / 2;
+      kit.label(L.innerL + 12, cy, entry.at, {
+        size: 9,
+        bold: true,
+        color: DG_THEME.accentGold,
+        originY: 0.5,
+      });
+      kit
+        .label(L.innerL + 52, cy, entry.text, {
+          size: 10,
+          color: DG_THEME.textSecondary,
+          originY: 0.5,
+        })
+        .fit(entry.text, L.innerW - 64);
+    });
   }
 
   /**
