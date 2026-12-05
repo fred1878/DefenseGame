@@ -286,18 +286,18 @@ function afterDefenseFxLoaded(scene: Phaser.Scene): void {
 
 const SCENE_STOPPED_MESSAGE = "Scene stopped before its assets loaded";
 
-/** A deferred batch lost the scene that queued it (a night start stops Town). */
+/** A batch lost the scene that queued it (a night start stops Town). */
 function isSceneStoppedError(err: unknown): boolean {
   return err instanceof Error && err.message === SCENE_STOPPED_MESSAGE;
 }
 
 /**
- * `runQueuedLoader`, but it settles when the scene stops instead of hanging on
- * a loader Phaser clears at shutdown. Deferred batches (FX, SFX) can outlive
- * the scene that queued them — a night start shuts Town's loader down — and a
- * promise stuck on a cleared queue would never let the prefetch retry.
+ * Queue `queue` onto the scene's loader and settle when it completes, fails or
+ * the scene stops. A stop rejects instead of hanging on a queue Phaser clears
+ * at shutdown: a night start shuts Town's loader down mid-batch, and a promise
+ * stuck there would never let the prefetch retry or hand its batches over.
  */
-function runDeferredLoader(
+export function runQueuedLoader(
   scene: Phaser.Scene,
   queue: (loader: Phaser.Loader.LoaderPlugin) => void,
 ): Promise<void> {
@@ -315,13 +315,13 @@ function runDeferredLoader(
         configurePixelArtTextures(scene);
         resolve();
       });
-    const failed = (file: { key: string }): void =>
-      settle(() => reject(new Error(`Failed to load asset: ${file.key}`)));
-    const stopped = (): void =>
-      settle(() => reject(new Error(SCENE_STOPPED_MESSAGE)));
     loader.once(Phaser.Loader.Events.COMPLETE, complete);
-    loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, failed);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, stopped);
+    loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: { key: string }) =>
+      settle(() => reject(new Error(`Failed to load asset: ${file.key}`))),
+    );
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      settle(() => reject(new Error(SCENE_STOPPED_MESSAGE))),
+    );
     if (loader.list.size === 0) {
       complete();
       return;
@@ -347,32 +347,6 @@ function loadDeferredNightBatches(scene: Phaser.Scene): Promise<void> {
       throw err;
     },
   );
-}
-
-export function runQueuedLoader(
-  scene: Phaser.Scene,
-  queue: (loader: Phaser.Loader.LoaderPlugin) => void,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const loader = scene.load;
-    queue(loader);
-    loader.once(Phaser.Loader.Events.COMPLETE, () => {
-      configurePixelArtTextures(scene);
-      resolve();
-    });
-    loader.once(
-      Phaser.Loader.Events.FILE_LOAD_ERROR,
-      (file: { key: string }) => {
-        reject(new Error(`Failed to load asset: ${file.key}`));
-      },
-    );
-    if (loader.list.size === 0) {
-      configurePixelArtTextures(scene);
-      resolve();
-      return;
-    }
-    loader.start();
-  });
 }
 
 /** Town HUD icons — the night gate waits for these, not for the SFX decode. */
@@ -409,7 +383,7 @@ export function ensureTownSfxLoaded(scene: Phaser.Scene): Promise<void> {
   const base = import.meta.env.BASE_URL;
   const promise = ensureTownFluffLoaded(scene)
     .then(() =>
-      runDeferredLoader(scene, (loader) =>
+      runQueuedLoader(scene, (loader) =>
         queueSfxAssets(loader, base, (key) => scene.cache.audio.exists(key)),
       ),
     )
@@ -453,7 +427,7 @@ export function ensureDefenseFxLoaded(scene: Phaser.Scene): Promise<void> {
   const base = import.meta.env.BASE_URL;
   const promise = ensureDefenseAssetsLoaded(scene)
     .then(() =>
-      runDeferredLoader(scene, (loader) =>
+      runQueuedLoader(scene, (loader) =>
         queueDefenseFxAssets(loader, base, (key) => scene.textures.exists(key)),
       ),
     )
