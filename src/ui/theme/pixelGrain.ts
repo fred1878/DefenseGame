@@ -122,9 +122,15 @@ function bake(
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext("2d");
-    if (ctx) {
+    // A DOM without a real 2D context (a headless test's stub) falls through to
+    // the scene's own `createCanvas`, as before.
+    if (ctx && typeof ctx.fillRect === "function") {
       // A face smaller than a tile would stamp past its own edge: paint it whole.
-      if (width >= TILE && height >= TILE) {
+      if (
+        width >= TILE &&
+        height >= TILE &&
+        typeof ctx.drawImage === "function"
+      ) {
         paintGrainStamped(canvas, ctx, width, height);
       } else {
         paintGrain(ctx, width, height);
