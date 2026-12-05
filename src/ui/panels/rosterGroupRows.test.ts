@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
-import { asScene, fakeScene } from "../../test/fakeScene";
+import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
 import {
   addRosterRowParts,
   createGroupChevron,
@@ -99,12 +99,7 @@ describe("createGroupChevron", () => {
       { w: 30, h: 36 },
       onToggle,
     );
-    expect((chevron as unknown as { args: unknown[] }).args[2]).toBe("▸");
-    expect(
-      (chevron as unknown as { last: (m: string) => unknown[] }).last(
-        "setOrigin",
-      ),
-    ).toEqual([0.5, undefined]);
+    expect((chevron as unknown as FakeGameObject).kind).toBe("graphics");
 
     const down = fakeEventData();
     const stopDown = vi.spyOn(down, "stopPropagation");

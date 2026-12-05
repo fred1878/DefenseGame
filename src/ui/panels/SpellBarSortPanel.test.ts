@@ -566,6 +566,37 @@ describe("SpellBarSortPanel loadout pages", () => {
     expect(rename).not.toHaveBeenCalled();
   });
 
+  it("paints a spell icon that arrives after the sheet opened", () => {
+    const scene = fakeScene();
+    let handler: ((key: string) => void) | undefined;
+    Object.assign(scene.textures, {
+      on: (_event: string, fn: (key: string) => void) => {
+        handler = fn;
+      },
+      off: (_event: string, fn: (key: string) => void) => {
+        if (handler === fn) handler = undefined;
+      },
+    });
+    const panel = new SpellBarSortPanel(
+      asScene(scene),
+      { slots: [A, ...empty().slice(1)], autoCastSpellIds: [] },
+      () => undefined,
+    );
+    const icon = (panel as unknown as Views).slotViews[0]!.icon;
+    expect(icon.visible).toBe(false);
+    handler?.("parchment");
+    expect(icon.visible).toBe(false);
+    const key = spellIconTextureKey(A);
+    scene.textures.addCanvas(key, {});
+    handler?.(key);
+    expect(icon.visible).toBe(true);
+    const saved = handler;
+    panel.destroy();
+    expect(handler).toBeUndefined();
+    saved?.(key);
+    expect(icon.visible).toBe(true);
+  });
+
   it("keeps the page name when a rename is cancelled", () => {
     const { panel } = open([A]);
     const box = boxOf(panel);

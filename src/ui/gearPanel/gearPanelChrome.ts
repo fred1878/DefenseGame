@@ -559,10 +559,14 @@ export function createCard(
     }
   };
 
+  let shownKey = "";
   const card: Card = {
     key: null,
     tap: null,
     show: (v) => {
+      const key = v ? cardShowKey(v) : "";
+      if (key === shownKey) return;
+      shownKey = key;
       const on = v !== null;
       card.key = v?.key ?? null;
       box.g.setVisible(on);
@@ -670,4 +674,41 @@ export function createActionBar(
     );
   }
   return bar;
+}
+
+/**
+ * Everything `Card.show` paints. A reopen that builds the same slips skips the
+ * redraw; the blacksmith's locked rows made that redraw most of a warm open.
+ */
+function cardShowKey(v: ShopCardView): string {
+  const flags = (v.flags ?? []).map((flag) => `${flag.tone}:${flag.text}`);
+  const changes = (v.band?.changes ?? []).map(
+    (change) => `${change.better ? 1 : 0}:${change.text}`,
+  );
+  const parts = (v.statParts ?? []).map(
+    (part) => `${part.color ?? ""}:${part.bold ? 1 : 0}:${part.text}`,
+  );
+  return [
+    v.key,
+    v.name,
+    v.nameColor,
+    v.glow ? 1 : 0,
+    v.meta,
+    v.metaColor,
+    v.metaRarity ?? "",
+    v.metaSlot ?? "",
+    v.stat,
+    v.price,
+    v.priceColor,
+    v.selected ? 1 : 0,
+    v.locked ? 1 : 0,
+    v.tile.icon,
+    v.tile.color,
+    v.tile.badge,
+    v.tile.glow ? 1 : 0,
+    flags.join(","),
+    v.band?.lead ?? "",
+    changes.join(","),
+    parts.join("|"),
+  ].join("\u001f");
 }

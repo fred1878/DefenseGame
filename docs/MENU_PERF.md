@@ -539,11 +539,13 @@ bake, not per-label textures. Rows are `reportOverview`, `reportDamage`,
 `reportSpells`, `reportField`, and they gate like every other menu.
 
 The two "late game" rows build the same panels against a 16-rival roster
-instead of 8. Roster panels build one row per enemy (collapsed groups
-included), so these are the worst case a small save cannot show: wave planner
-goes 164 → 308 objects and 47 → 87 labels and Endless 93 → 165 / 31 → 55. They
-are separate menu ids, so the gate covers them too and a change that only scales
-with row count cannot pass on the small save.
+instead of 8. The open builds the rows that intersect the viewport (and one
+stride of buffer), so a longer roster costs the window rather than one object
+tree per enemy. On the current baseline that is wave planner 164 → 200 objects
+and 39 → 47 labels, Endless 93 → 102 / 22 → 24. They are separate menu ids, so
+the gate covers them too and a change that only scales with row count cannot
+pass on the small save. Idle frames finish the rows below the window, including
+collapsed tier rows, before the first chevron tap.
 
 **Spell bar sheet (4 Dec 2026).** The spell-sort panel (`spellSort`, opened at
 the Daylit Beacon) joined both halves of the check: the bench above builds it
@@ -568,8 +570,11 @@ open is what the e2e audit's tap→frame number measures: the sheet used to be
 the slowest menu it opens, because both opens rebuilt every label from canvas.
 
 Shop and bag rows show `texts: 0` and three `textures`: every label there draws
-from a baked atlas. The roster and talent rows still build canvas Texts (their
-panels have not moved onto `kit.label`).
+from a baked atlas. Talent labels that fit the atlas charset draw from that same
+atlas (one texture for the regular face and one for bold); wrapped copy and
+glyphs outside the charset stay canvas.
+Roster checks and chevrons are graphics. A roster open builds the rows that
+intersect the viewport and finishes the rest one row per frame.
 
 **Measured change (4 Dec 2026).** The shop cards became the six-row slip from
 `mockups/shop-redesign.html`: name, `RARE · Helm`, two stat rows, a tag row and a

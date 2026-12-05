@@ -11,7 +11,6 @@ import { scaleUiX, scaleUiY } from "../../config/uiScale";
 import { type UiPartName, uiPartKey } from "../../content/uiParts";
 import { addUiFrame, hasUiPart } from "../layout/uiFrame";
 import type { createTouchButton } from "../touch/touchButton";
-import { setTextColor } from "../gearPanel/dgPanelKit";
 
 /** Content card shared by the roster overlays (matches the gear/shop panels' band). */
 export const ROSTER_CARD_X = 16;
@@ -152,7 +151,10 @@ export function layoutRosterScrollbar(
 
 /** Row background + checkbox paint for selected / unselected roster rows. */
 export function paintRosterRowSelection(
-  row: { bg: Phaser.GameObjects.Rectangle; check: Phaser.GameObjects.Text },
+  row: {
+    bg: Phaser.GameObjects.Rectangle;
+    check: { setText(glyph: string): unknown };
+  },
   on: boolean,
 ): void {
   row.bg.setFillStyle(on ? themeInt("bgSelected") : themeInt("bgSlot"));
@@ -160,10 +162,8 @@ export function paintRosterRowSelection(
     2,
     on ? themeInt("accentGold") : themeInt("borderIron"),
   );
+  // The mark is graphics: the glyph chooses the colour, and nothing uploads.
   row.check.setText(on ? "☑" : "☐");
-  // Cached: a reopen repaints every row, and an unchanged colour must not
-  // re-rasterise (and re-upload) the label.
-  setTextColor(row.check, on ? DG_THEME.accentGoldBright : DG_THEME.textMuted);
 }
 
 /** Dim and disable the Start button when nothing is selected. */

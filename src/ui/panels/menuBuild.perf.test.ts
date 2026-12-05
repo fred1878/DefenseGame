@@ -695,6 +695,35 @@ function waveReopenFixture(): ReopenFixture {
   };
 }
 
+/** Talent tree, closed and shown again on the same save. */
+function talentReopenFixture(): ReopenFixture {
+  return {
+    menu: "talents",
+    build: () => {
+      let save: SaveGame = {
+        ...createNewSave(),
+        talents: { ranks: {}, earned: 4 },
+        gold: 100,
+      };
+      const scene = fakeScene({ bitmapFont: true });
+      Object.assign(scene.textures, {
+        on: () => undefined,
+        off: () => undefined,
+      });
+      const panel = new TalentPanel(
+        asScene(scene),
+        () => save,
+        (next) => {
+          save = next;
+        },
+        () => undefined,
+        getTalentCatalog(),
+      );
+      return { panel, scene, reopen: () => panel.reopen() };
+    },
+  };
+}
+
 /** The spell sheet from a full 8-slot bar, closed and shown again. */
 function spellReopenFixture(): ReopenFixture {
   return {
@@ -886,10 +915,11 @@ describe.skipIf(!enabled)("Town menu build perf", () => {
       measureReopen(endlessReopenFixture()),
       measureReopen(waveReopenFixture()),
       measureReopen(spellReopenFixture()),
+      measureReopen(talentReopenFixture()),
     ];
     printReopen(rows);
     // Reuse is structural, so the assertion is exact rather than a timing: a
     // reopen that rebuilt the panel would create objects here.
-    expect(rows.map((r) => r.objectsPerReopen)).toEqual([0, 0, 0, 0, 0]);
+    expect(rows.map((r) => r.objectsPerReopen)).toEqual([0, 0, 0, 0, 0, 0]);
   });
 });
