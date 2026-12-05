@@ -129,6 +129,14 @@ export const PVFX_FX_ASSETS = [
     frameCount: 22,
     frameRate: 1000 / 60,
   },
+  {
+    key: "fx_pvfx_small_explosion",
+    file: "explosions-small-explosion.png",
+    frameWidth: 64,
+    frameHeight: 64,
+    frameCount: 14,
+    frameRate: 1000 / 60,
+  },
 ] as const;
 
 export const PVFX_TEXTURE = {
@@ -147,6 +155,7 @@ export const PVFX_TEXTURE = {
   regenAura: "fx_pvfx_regen_aura",
   blinkOut: "fx_pvfx_blink_out",
   blinkDash: "fx_pvfx_blink_dash",
+  smallExplosion: "fx_pvfx_small_explosion",
 } as const;
 
 export const PVFX_ANIM = {
@@ -166,6 +175,7 @@ export const PVFX_ANIM = {
   regenAuraLoop: "pvfx_regen_aura_loop",
   blinkOut: "pvfx_blink_out",
   blinkDash: "pvfx_blink_dash",
+  smallExplosion: "pvfx_small_explosion",
 } as const;
 
 export const PVFX_ICE_SHATTER_STUN_LOOP_FRAMES = 3;
@@ -342,6 +352,11 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
       anim: PVFX_ANIM.blinkDash,
       texture: PVFX_TEXTURE.blinkDash,
       key: PVFX_TEXTURE.blinkDash,
+    },
+    {
+      anim: PVFX_ANIM.smallExplosion,
+      texture: PVFX_TEXTURE.smallExplosion,
+      key: PVFX_TEXTURE.smallExplosion,
     },
     {
       anim: PVFX_ANIM.flameRing,
