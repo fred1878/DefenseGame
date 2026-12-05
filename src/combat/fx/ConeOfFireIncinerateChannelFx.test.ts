@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { asScene, fakeScene } from "../../test/fakeScene";
-import {
-  PVFX_ANIM,
-  PVFX_FX_ASSETS,
-  PVFX_TEXTURE,
-} from "../../content/combatPvfxAssets";
+import { PVFX_ANIM, PVFX_FX_ASSETS } from "../../content/combatPvfxAssets";
 import { ConeOfFireIncinerateChannelFx } from "./ConeOfFireIncinerateChannelFx";
 import {
   coneOfFireIncinerateCancelPolicy,
