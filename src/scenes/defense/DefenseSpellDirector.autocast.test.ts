@@ -75,6 +75,7 @@ function spellDirectorTestHost(
     enemyIceStunFx: { tick: vi.fn(), reset: vi.fn() },
     channelAreaStarted: false,
     shadowformEndsAt: 0,
+    shadowformStartedAt: 0,
     iceWallExpires: [],
     wu: (n: number) => n,
     enemyTargets: () => [],

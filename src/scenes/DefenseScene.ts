@@ -66,6 +66,7 @@ import {
   wagerCoinPct,
 } from "../talents/talentCombat";
 import type { TalentBuffBar } from "../ui/hud/talentBuffBar";
+import { shadowformBuffEntry } from "../ui/hud/shadowformBuffHud";
 import { TalentHudFx } from "./defense/TalentHudFx";
 import {
   applyHealAmount,
@@ -1001,9 +1002,16 @@ export class DefenseScene extends Phaser.Scene {
 
   /** Buff strip: talent and gear-ramp stacks, caps and seconds left. */
   private refreshTalentBuffs(): void {
+    const now = this.time.now;
+    const shadowformBuff = shadowformBuffEntry(
+      this.run.shadowformEndsAt,
+      this.run.shadowformStartedAt,
+      now,
+    );
     this.talentBuffBar?.update([
       ...talentBuffViews(),
-      ...gearRampBuffViews(this.time.now),
+      ...(shadowformBuff ? [shadowformBuff] : []),
+      ...gearRampBuffViews(now),
     ]);
   }
 

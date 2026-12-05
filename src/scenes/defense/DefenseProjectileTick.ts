@@ -28,6 +28,7 @@ import {
   finishIceBoltProjectileHit,
   syncIceBoltProjectileFx,
 } from "../../combat/fx/SpellIceBoltProjectileFx";
+import { showArcBombDetonationFx } from "../../combat/fx/ArcBombDetonationFx";
 import {
   destroyPvfxProjectileFx,
   syncPvfxProjectileFx,
@@ -216,6 +217,16 @@ function detonatePlayerProjectile(
     host.spellDamageMult(def),
     host.enemySpellStatus,
   );
+  const blastRadiusPx = host.wu(detonation.radiusWu);
+  if (def.id === "arc_bomb") {
+    showArcBombDetonationFx(
+      host.scene,
+      detonation.x,
+      detonation.y,
+      blastRadiusPx,
+      host.registerWorldDraw,
+    );
+  }
   host.flashNova(detonation.x, detonation.y, detonation.radiusWu, {
     blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
   });
