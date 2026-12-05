@@ -99,12 +99,7 @@ describe("createGroupChevron", () => {
       { w: 30, h: 36 },
       onToggle,
     );
-    expect((chevron as unknown as { args: unknown[] }).args[2]).toBe("▸");
-    expect(
-      (chevron as unknown as { last: (m: string) => unknown[] }).last(
-        "setOrigin",
-      ),
-    ).toEqual([0.5, undefined]);
+    expect(chevron.kind).toBe("graphics");
 
     const down = fakeEventData();
     const stopDown = vi.spyOn(down, "stopPropagation");

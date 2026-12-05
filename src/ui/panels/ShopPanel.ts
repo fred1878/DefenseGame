@@ -306,7 +306,10 @@ export class ShopPanel {
     this.itemInfo = createItemInfoOverlay(scene);
     this.refresh();
     kit.whenTitleFontReady(() => {
-      if (!this.tornDown) this.refresh();
+      if (this.tornDown) return;
+      // The face arrived: measure the titles again even if the save matches.
+      this.paintKey = "";
+      this.refresh();
     });
   }
 
@@ -414,10 +417,32 @@ export class ShopPanel {
     btn.icon?.setTint(hexToInt(skin.chipOnInk));
   }
 
+  /** Last save + view the slips were painted for. A matching reopen paints nothing. */
+  private paintKey = "";
+
   private refresh(): void {
     const save = this.getSave();
     const ctx = this.ctx;
     const st = this.state;
+    const key = JSON.stringify({
+      gold: save.gold,
+      night: save.night,
+      buildings: save.buildings,
+      shops: save.shops,
+      gear: save.gear,
+      talents: save.talents,
+      tab: st.tab,
+      view: st.view,
+      filter: st.filter,
+      sort: st.sort,
+      page: st.page,
+      offer: st.selectedOffer,
+      uid: st.selectedUid,
+      consumable: st.selectedConsumable,
+      status: st.status,
+    });
+    if (key === this.paintKey) return;
+    this.paintKey = key;
     const skin = this.skin;
     const head = shopHeader(ctx, save, st);
     // The material header runs the purse at 20px, so it gets the room between

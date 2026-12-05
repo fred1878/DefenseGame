@@ -40,6 +40,8 @@ export abstract class RosterListScroll<
   private dragStartScroll = 0;
   private dragStartPointerY = 0;
   private dragAccum = 0;
+  /** Parent the visible rows after the scroll position changes. */
+  afterScroll: (() => void) | null = null;
   private readonly onWheel = (
     _pointer: Phaser.Input.Pointer,
     _objects: Phaser.GameObjects.GameObject[],
@@ -81,6 +83,7 @@ export abstract class RosterListScroll<
     this.scrollYValue = Phaser.Math.Clamp(next, 0, layout.maxScroll);
     listContent.y = layout.listTop - this.scrollYValue;
     this.refreshScrollbar();
+    this.afterScroll?.();
   }
 
   private refreshScrollbar(): void {
