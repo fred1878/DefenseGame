@@ -126,8 +126,21 @@ function cell(rows: readonly FightOutcome[]): FightCell {
   };
 }
 
-/** Share of a cell's lost fights that ended with the wall gone. */
-export function wallLossShare(c: FightCell): number {
+/**
+ * The columns `findRegimeShift` reads: a night's losses, how many of them
+ * ended with the wall gone, and its real win rate. `FightCell` carries all of
+ * them; so does a night built from fit samples, which record the loss cause
+ * but have no prediction to score.
+ */
+export type RegimeNight = {
+  night: number;
+  lost: number;
+  wallLosses: number;
+  real: number;
+};
+
+/** Share of a night's lost fights that ended with the wall gone. */
+export function wallLossShare(c: RegimeNight): number {
   return c.lost ? c.wallLosses / c.lost : 0;
 }
 
@@ -155,7 +168,7 @@ export type RegimeShift = {
  * move is no move at all.
  */
 export function findRegimeShift(
-  byNight: readonly ({ night: number } & FightCell)[],
+  byNight: readonly RegimeNight[],
 ): RegimeShift | null {
   let best: RegimeShift | null = null;
   for (let i = 1; i < byNight.length; i++) {
@@ -393,19 +406,40 @@ export type NumericKnob = Exclude<
 >;
 
 /**
- * Values tried per knob by `fitPowerModel` (weights are searched as a
- * simplex). `rangedThreat` is signed: the fit can decide that a night's
- * ranged share makes it harder (reach shoots over the wall) or easier
- * (ranged bodies are cheaper to answer than the line they replace).
+ * Values tried per knob by `fitPowerModel`. `rangedThreat` is signed: the fit
+ * can decide that a night's ranged share makes it harder (reach shoots over
+ * the wall) or easier (ranged bodies are cheaper to answer than the line they
+ * replace).
+ *
+ * `steepness` is deliberately **not** searched. It multiplies all three ratio
+ * exponents and `winChance` only reads the products, so changing it alone is a
+ * change of scale on the coefficients, not a direction the data can pull in:
+ * halving it and doubling every weight leaves every prediction identical (the
+ * full 1,173-fight replay reports the same log loss and Brier). The two
+ * free-steepness refits on that replay landed on 0.5 and 1, so the fitted
+ * value read the search path, not the fights. `fit` keeps the start model's
+ * steepness (1 by default), so the three weights it searches are the
+ * log-odds coefficients.
+ *
+ * The three `WEIGHT_GRID` ratios stop at 0, so a fit at 0 is the edge of the
+ * search — the negative half (searched on the widened 5 Dec run) did not
+ * improve held-out log loss. `exposure` is an exponent that
+ * multiplies incoming damage, so it starts from a physical floor of 0 (a
+ * negative exponent would say fast kills take more damage) and `atBound`
+ * reporting `exposure=0` means the search stopped at that floor.
  */
 export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
-  steepness: [1, 1.5, 2, 3, 4, 5, 6, 8],
   crowdAreaWu2: [5000, 10000, 20000, 40000, 80000, 160000, 320000, 640000],
   castStillShare: [0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   castMovingShare: [0.1, 0.25, 0.5, 0.75, 1],
+  // `meleeUptime`, `rangedUptime` and `lifestealUptime` are shares capped at
+  // 1, so both edges are physical: a fit at 1 means "always in contact", not
+  // "wants to go further". They are deliberately not widened.
   meleeUptime: [0.3, 0.5, 0.65, 0.8, 1],
   rangedUptime: [0.15, 0.3, 0.5, 0.75, 1],
   weaponCrowd: [0, 0.25, 0.5, 1],
+  // Exponent on kill time ÷ fight time, multiplying damage taken: 0 (flat
+  // threat) is the physical floor, so a fit at 0 is reported by `atBound`.
   exposure: [0, 0.5, 1, 1.5, 2],
   threatScale: [0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   lifestealUptime: [0, 0.25, 0.5, 1],
@@ -420,7 +454,9 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
  * only thing the data can identify is the log-odds contribution of each
  * ratio: `ln odds = steepness × (o·ln O + d·ln D + w·ln W)`. A coefficient can
  * therefore legitimately fit to 0 — including the wall, which the previous
- * fit held at 0.1 by hand.
+ * fit held at 0.1 by hand. The grid stops there: the widened 5 Dec run that
+ * searched negative weights did not improve held-out log loss, so `atBound`
+ * names a weight at 0 as the edge of the search.
  */
 export const WEIGHT_GRID = [
   0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5,
@@ -479,7 +515,12 @@ function knobsAtBound(
     if (value === lo || value === hi) out.push(`${knob}=${value}`);
   }
   for (const knob of WEIGHT_KNOBS) {
-    if (model[knob] === 0 || model[knob] === Math.max(...WEIGHT_GRID)) {
+    // Both ends of the search. The grid stops at 0, so a ratio at 0 or at 1.6
+    // is an edge the data did not pull away from.
+    if (
+      model[knob] === Math.min(...WEIGHT_GRID) ||
+      model[knob] === Math.max(...WEIGHT_GRID)
+    ) {
       out.push(`${knob}=${model[knob]}`);
     }
   }
@@ -536,6 +577,70 @@ export function fitPowerModel(
     startLogLoss,
     coefficients: logitCoefficients(model),
     atBound: knobsAtBound(model, grid),
+  };
+}
+
+/** A fit sample with what ended the fight, for splitting it by regime. */
+export type RegimeFitSample = FitSample & {
+  endedOn?: "wall" | "player";
+};
+
+/** One model per regime, split at `shift`. */
+export type RegimeFit = {
+  shift: RegimeShift;
+  /** Fit on the nights before the shift; null when that side has no fights. */
+  before: FitResult | null;
+  /** Fit on the nights from the shift on; null when that side has no fights. */
+  after: FitResult | null;
+};
+
+/** Each night's loss counts and win rate, from fit samples alone. */
+function regimeNights(samples: readonly RegimeFitSample[]): RegimeNight[] {
+  const byNight = new Map<number, RegimeFitSample[]>();
+  for (const s of samples) {
+    const list = byNight.get(s.night.night) ?? [];
+    list.push(s);
+    byNight.set(s.night.night, list);
+  }
+  return [...byNight.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([night, list]) => {
+      const won = list.filter((s) => s.won).length;
+      return {
+        night,
+        lost: list.length - won,
+        wallLosses: list.filter((s) => !s.won && s.endedOn === "wall").length,
+        real: won / list.length,
+      };
+    });
+}
+
+/**
+ * Fit one model on either side of the detected regime shift, instead of one
+ * model over both regimes. A campaign whose difficulty changes kind is two
+ * fits: the early nights price surviving the wall and the late nights price
+ * clearing fast, and one averaged model is wrong on both. Each side is
+ * trained on its own nights only, so with the default `--min-night` the early
+ * model is fitted on the nights the whole-campaign fit holds out: read the
+ * two sides' coefficients as the comparison, not their log losses. Returns
+ * null when the campaigns show no shift.
+ */
+export function fitPowerModelPerRegime(
+  samples: readonly RegimeFitSample[],
+  start: PowerModel,
+  grid: Partial<Record<NumericKnob, number[]>> = FIT_GRID,
+  passes = 3,
+): RegimeFit | null {
+  const shift = findRegimeShift(regimeNights(samples));
+  if (!shift) return null;
+  const fitSide = (keep: (s: RegimeFitSample) => boolean): FitResult | null => {
+    const train = samples.filter(keep);
+    return train.length ? fitPowerModel(train, start, grid, passes) : null;
+  };
+  return {
+    shift,
+    before: fitSide((s) => s.night.night <= shift.before),
+    after: fitSide((s) => s.night.night >= shift.after),
   };
 }
 
