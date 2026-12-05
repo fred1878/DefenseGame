@@ -14,10 +14,10 @@ import { RosterPanelBase, type RosterChallengeRow } from "./rosterPanelBase";
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
 import {
   buildWavePlannerPanelUi,
-  fitPlannerValue,
   type NumField,
   type PlannerRow,
 } from "../wavePlanner/WavePlannerPanelBuild";
+import { setRosterLabelText } from "./rosterLabels";
 import { LayoutPicker } from "./LayoutPicker";
 import { WavePlannerPanelScroll } from "../wavePlanner/WavePlannerPanelScroll";
 
@@ -141,12 +141,12 @@ export class WavePlannerPanel extends RosterPanelBase {
     }
     const row = this.rows.find((r) => r.enemyId === enemyId);
     if (row) {
-      row.values.count.setText(`${this.counts.get(enemyId)}`);
-      fitPlannerValue(row.values.count);
-      row.values.atMs.setText(`${this.atMs.get(enemyId)}`);
-      fitPlannerValue(row.values.atMs);
-      row.values.intervalMs.setText(`${this.intervalMs.get(enemyId)}`);
-      fitPlannerValue(row.values.intervalMs);
+      setRosterLabelText(row.values.count, `${this.counts.get(enemyId)}`);
+      setRosterLabelText(row.values.atMs, `${this.atMs.get(enemyId)}`);
+      setRosterLabelText(
+        row.values.intervalMs,
+        `${this.intervalMs.get(enemyId)}`,
+      );
     }
     this.refreshChallengeRating();
   }

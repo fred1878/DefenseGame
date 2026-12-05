@@ -5,8 +5,7 @@ import {
   runQueuedLoader,
 } from "./loading/GameAssetLoader";
 import { DataStore } from "../core/data/DataStore";
-import { getDebugFlags } from "../debug/DebugState";
-import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
+import { applySaveDebugSettings } from "../debug/saveDebugSettings";
 import { loadSave } from "../core/save/saveRepository";
 import { saveProgress } from "../core/save/autoSave";
 import { seedGameplay } from "../core/rng";
@@ -61,9 +60,8 @@ export class BootScene extends Phaser.Scene {
       });
       return;
     }
-    getDebugFlags(this.registry);
-    applyPixelRenderDebugSettings(this.game);
     const save = loadSave();
+    applySaveDebugSettings(this.game, save.debug);
     // One seed per run: every gameplay roll draws from it, and `?seed=` replays
     // a reported run. The seed is stored so the debug menu can show it.
     save.runSeed = runSeedOverride() ?? resolveRunSeed(save.runSeed);

@@ -113,6 +113,35 @@ export function layoutRosterGroupRows(
 }
 
 /**
+ * Build a line's tier rows the first time it opens. A collapsed line only
+ * draws its base body, so the open does not pay for variants the player has
+ * not asked to see. Later opens of the same line find the rows already there.
+ */
+export function insertHiddenVariants<
+  Row extends Pick<RosterGroupRow, "baseId" | "isGroupHeader">,
+>(
+  rows: Row[],
+  line: EnemyLine,
+  mount: (enemyId: string, index: number) => Row,
+): void {
+  if (line.ids.length < 2) return;
+  const built = rows.some(
+    (row) => row.baseId === line.baseId && !row.isGroupHeader,
+  );
+  if (built) return;
+  const at = rows.findIndex(
+    (row) => row.isGroupHeader && row.baseId === line.baseId,
+  );
+  if (at < 0) return;
+  const made: Row[] = [];
+  for (let i = 1; i < line.ids.length; i++) {
+    const enemyId = line.ids[i];
+    if (enemyId) made.push(mount(enemyId, i));
+  }
+  rows.splice(at + 1, 0, ...made);
+}
+
+/**
  * Expansion chevron for a line's base row. Both pointer events are cancelled
  * so the list viewport / row background underneath does not also treat the tap
  * as a selection (Phaser only stops propagation via the event container).
