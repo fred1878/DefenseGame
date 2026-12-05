@@ -39,7 +39,9 @@ export type ShopUpgradeInfo = {
 const priceLabel = (priceMulPct: number) =>
   priceMulPct === 100 ? "list prices" : `${priceMulPct}% prices`;
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+/** `1 item` / `2 items`: a count with its word. */
+export const plural = (n: number, word: string) =>
+  `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function rarityOdds(weights: Partial<Record<string, number>>): string {
   return Object.entries(weights)

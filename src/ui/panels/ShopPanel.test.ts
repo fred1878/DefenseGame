@@ -276,6 +276,34 @@ describe("ShopPanel", () => {
     expect(t).toContain("Nothing in your bag");
   });
 
+  it("puts a verdict in each bag slip's band and prices the bag", () => {
+    const h = open("blacksmith", panelSave(1, 0, [owned(2, "leather_cap")]));
+    h.tap("shop-tab-sell");
+    const t = h.texts().join("\n");
+    // An empty helm slot takes the cap, and the band says which slot it fills:
+    // a sale is the tab's one question, so the slip answers it.
+    expect(t).toContain("KEEP");
+    expect(t).toContain("fills your empty helm");
+    expect(t).toMatch(/1 item · worth \d+g/);
+    h.tap("shop-tab-buy");
+    expect(h.texts().join("\n")).not.toContain("fills your empty helm");
+  });
+
+  it("tells a slip to sell when nothing beats the worn piece", () => {
+    const h = open(
+      "blacksmith",
+      panelSave(1, 0, [owned(1, "steel_sword"), owned(2, "rusty_sword")], {
+        meleeWeapon: 1,
+      }),
+    );
+    h.tap("shop-tab-sell");
+    const t = h.texts().join("\n");
+    // The worn steel sword is better in every measure, so the band lets the
+    // rusty one go and says exactly that.
+    expect(t).toContain("SELL");
+    expect(t).toContain("beats nothing you wear");
+  });
+
   it("opens without building the detail card's slots", () => {
     const stocked = panelSave(2, 5000);
     stocked.shops.trader = [{ kind: "consumable", id: "fire_bomb", qty: 1 }];

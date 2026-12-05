@@ -5,8 +5,10 @@
 import type { SaveGame } from "../../core/save/saveTypes";
 import { type EconomyPolicy, hasEnoughGold } from "../../core/economyPolicy";
 import { consumableEffectLine } from "../../gear/consumables";
+import { requestMatchesInBag, requestPayout } from "../../gear/buyRequests";
 import { goldAfterRow, type CompareRow } from "../../gear/gearCompare";
 import { bagItems } from "../../gear/inventory";
+import { setTotals } from "../../gear/setBonuses";
 import { createBaseItem } from "../../gear/itemGen";
 import { resolveItem } from "../../gear/itemStats";
 import { itemInfoView, type ItemInfoView } from "../../gear/itemInfo";
@@ -56,7 +58,7 @@ import {
   type StatPart,
   type TileView,
 } from "./gearPanelView";
-import { shopEconomyPolicy, shopUpgradeInfo } from "./shopPanelLogic";
+import { plural, shopEconomyPolicy, shopUpgradeInfo } from "./shopPanelLogic";
 
 /** A flat tag on a card: what the item is beyond its numbers. */
 export type CardFlagTone = "gold" | "violet" | "blue" | "rose" | "orange";
@@ -66,11 +68,25 @@ export type CardFlag = { text: string; tone: CardFlagTone };
 export type CardBandChange = { text: string; better: boolean };
 
 /**
+ * A bag slip's verdict: let the piece go, or keep it, and the one fact that
+ * decides it, so the Sell tab answers the question it asks.
+ */
+export type CardVerdict = {
+  action: "sell" | "keep";
+  reason: string;
+};
+
+/**
  * The band along the foot of a card: what it is measured against and the
  * changes that decide the purchase, so the answer is on the slip instead of
- * behind a tap.
+ * behind a tap. A bag slip carries a verdict in the same row instead of the
+ * compare changes: the stock slips decide a purchase, the bag slips a sale.
  */
-export type CardBand = { lead: string; changes: CardBandChange[] };
+export type CardBand = {
+  lead: string;
+  changes: CardBandChange[];
+  verdict?: CardVerdict;
+};
 
 export type ShopCardView = {
   key: number;
@@ -240,23 +256,120 @@ function itemFlags(
   return flags.slice(0, 2);
 }
 
+/** The biggest change of a compare, or null when nothing about it helps. */
+function biggestGain(rows: readonly CompareRow[]): CompareRow | null {
+  let best: CompareRow | null = null;
+  for (const r of rows) {
+    if (!r.better) continue;
+    if (!best || deltaSize(r.delta) > deltaSize(best.delta)) best = r;
+  }
+  return best;
+}
+
 /**
- * The band an item card carries: its own state when it has one, else what it
- * would change against the gear you wear.
+ * The set this piece would finish: a top threshold the worn gear is short of
+ * and that this piece reaches. Counted with and without it, because each kind
+ * counts its own way (a family counts affixes, an authored set and a subtype
+ * set count items).
+ */
+function finishedSet(
+  catalog: GearCatalog,
+  gear: SaveGame["gear"],
+  r: ResolvedItem,
+): string | null {
+  const worn = equippedItems(catalog, gear);
+  const before = setTotals(catalog, worn).progress;
+  for (const p of setTotals(catalog, [...worn, r]).progress) {
+    const top = p.bonuses[p.bonuses.length - 1];
+    if (!top || p.pieces < top.pieces) continue;
+    const was = before.find((b) => b.kind === p.kind && b.id === p.id);
+    if ((was?.pieces ?? 0) < top.pieces) return p.label;
+  }
+  return null;
+}
+
+/**
+ * What the trader's requests ask out of the bag: each request's best-paying
+ * match, and what it pays for it. Empty at a shop that posts no requests.
+ */
+function requestAsks(
+  ctx: GearPanelContext,
+  save: SaveGame,
+): { uid: number; gold: number }[] {
+  const shop = ctx.shop;
+  if (shop?.id !== "trader") return [];
+  const config = shop.ctx.shops.trader.requests;
+  const asks: { uid: number; gold: number }[] = [];
+  for (const request of save.shops.requests ?? []) {
+    // The matches come best-paying first, so the first is the one it wants.
+    const best = requestMatchesInBag(save, ctx.catalog, request)[0];
+    if (!best) continue;
+    asks.push({ uid: best.item.uid, gold: requestPayout(best, config) });
+  }
+  return asks;
+}
+
+/**
+ * A bag slip's verdict, one rule read in order: KEEP when the piece fills an
+ * empty slot or beats what the player wears in it, would finish a set, or is a
+ * unique — the band names the fact. SELL otherwise, and the band says why: a
+ * stall's request asks for it (with what that pays), or nothing about it beats
+ * the worn piece. The tab never calls a piece junk: that would teach nothing.
+ */
+export function sellVerdict(
+  ctx: GearPanelContext,
+  save: SaveGame,
+  r: ResolvedItem,
+  uid: number,
+  cmp: CompareView,
+): CardVerdict {
+  // A piece with no counterpart has nothing to beat: the slot wants it.
+  if (cmp.against === "Empty slot") {
+    const slot = itemTypeShort(r.base.type).toLowerCase();
+    return { action: "keep", reason: `fills your empty ${slot}` };
+  }
+  const gain = biggestGain(cmp.rows);
+  if (gain) {
+    const against = cmp.against.replace(/\s*\([^)]*\)$/, "");
+    const delta = gain.delta.replace("▲", "+").replace("▼", "−");
+    return {
+      action: "keep",
+      reason: `${delta} ${gain.label} over ${against}`,
+    };
+  }
+  const set = finishedSet(ctx.catalog, save.gear, r);
+  if (set) return { action: "keep", reason: `completes the ${set} set` };
+  if (r.unique) {
+    return { action: "keep", reason: "a unique — nothing else rolls like it" };
+  }
+  const ask = requestAsks(ctx, save).find((a) => a.uid === uid);
+  if (ask) {
+    return { action: "sell", reason: `the trader asks for it · ${ask.gold}g` };
+  }
+  return { action: "sell", reason: "beats nothing you wear" };
+}
+
+/**
+ * The band an item card carries: its own state when it has one, a verdict on
+ * the Sell tab, else what it would change against the gear you wear.
  */
 function itemBand(
   entry: PanelEntry & { kind: "item" },
   save: SaveGame,
   selling: boolean,
-  catalog: GearCatalog,
+  ctx: GearPanelContext,
   soldOut: boolean,
 ): CardBand {
   if (soldOut) return { lead: "Sold out", changes: [] };
-  return compareBand(
-    selling
-      ? ownedItemCompare(catalog, save.gear, entry.key)
-      : draftItemCompare(catalog, save.gear, entry.item),
-  );
+  if (!selling) {
+    return compareBand(draftItemCompare(ctx.catalog, save.gear, entry.item));
+  }
+  const cmp = ownedItemCompare(ctx.catalog, save.gear, entry.key);
+  return {
+    lead: "",
+    changes: [],
+    verdict: sellVerdict(ctx, save, entry.item, entry.key, cmp),
+  };
 }
 
 /**
@@ -269,10 +382,11 @@ function entryCard(
   save: SaveGame,
   selected: boolean,
   selling: boolean,
-  catalog: GearCatalog,
+  ctx: GearPanelContext,
   policy?: EconomyPolicy,
   onPage = false,
 ): ShopCardView {
+  const catalog = ctx.catalog;
   const price = entry.price;
   const soldOut = entry.qty === 0;
   const unaffordable =
@@ -311,7 +425,7 @@ function entryCard(
   }
   const r = entry.item;
   const statParts = itemKeyStatParts(catalog, r);
-  const band = onPage ? itemBand(entry, save, selling, catalog, soldOut) : null;
+  const band = onPage ? itemBand(entry, save, selling, ctx, soldOut) : null;
   return {
     key: entry.key,
     tile: itemTile(r),
@@ -351,7 +465,7 @@ export function shopCards(
       save,
       e.key === selectedKey,
       selling,
-      ctx.catalog,
+      ctx,
       policy,
       !!opts.visible?.has(e.key),
     ),
@@ -727,13 +841,52 @@ export function shopActions(
   ];
 }
 
+/** How many upgrade levels the gold in hand reaches, from the shop's prices. */
+function upgradesInReach(ctx: GearPanelContext, save: SaveGame): number {
+  const shop = ctx.shop;
+  const info = shopUpgradeInfo(ctx, save);
+  if (!shop || !info) return 0;
+  const costs = shop.buildings?.[shop.id]?.costByLevel ?? [];
+  let gold = save.gold;
+  let levels = 0;
+  for (let l = info.level; l < info.maxLevel; l++) {
+    const cost = costs[l];
+    if (cost === undefined || cost > gold) break;
+    gold -= cost;
+    levels++;
+  }
+  return levels;
+}
+
 /**
- * Line under the action bar: the last status message, else a hint. The
- * sell-back rate is not repeated here: the heading already shows it next to
- * the item count.
+ * The money side of the whole bag, under the grid: how much it holds and what
+ * it is worth at the shop's sell-back rate, then what a stall's requests ask
+ * for out of it (and what they pay), and the upgrade levels the purse in hand
+ * already reaches.
+ */
+export function bagPurseLine(ctx: GearPanelContext, save: SaveGame): string {
+  const entries = bagEntries(ctx, save);
+  const worth = entries.reduce((n, e) => n + (e.price ?? 0), 0);
+  const parts = [plural(entries.length, "item"), `worth ${worth}g`];
+  const asks = requestAsks(ctx, save);
+  if (asks.length > 0) {
+    const paid = asks.reduce((n, a) => n + a.gold, 0);
+    parts.push(`${plural(asks.length, "request")} · ${paid}g`);
+  }
+  const upgrades = upgradesInReach(ctx, save);
+  if (upgrades > 0) parts.push(`${plural(upgrades, "upgrade")} waiting`);
+  return parts.join(" · ");
+}
+
+/**
+ * Line under the action bar: the last status message, else a hint. The buy tab
+ * keeps the bar bare (a card already carries its price and state); the Sell tab
+ * spends it on the bag's money, which is the one thing a sale panel owes the
+ * player and the grid itself never says.
  */
 export function shopFootnote(
   ctx: GearPanelContext,
+  save: SaveGame,
   state: GearPanelState,
 ): { text: string; color: string } {
   if (state.status)
@@ -744,6 +897,9 @@ export function shopFootnote(
       text: `Requests pay ${pays}%.`,
       color: DG_THEME.textSecondary,
     };
+  }
+  if (state.tab === "bag") {
+    return { text: bagPurseLine(ctx, save), color: DG_THEME.textSecondary };
   }
   // The mockup ends on the action bar: a card already carries its price and
   // state, so the buy tab has nothing left to say under it.
