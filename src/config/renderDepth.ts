@@ -43,6 +43,8 @@ export const DEFENSE_RENDER_DEPTH = {
   castBarBg: 18,
   castBarFill: 19,
   enemyNameplate: 20,
+  /** Risen ally HP bar and leash-disposition icon (just above the enemy plate). */
+  allyNameplate: 20.02,
   damageNumber: 21,
 } as const;
 

@@ -42,6 +42,8 @@ import {
 } from "../../audio/fireWhooshSfx";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 import {
+  interruptDefenseConeOfFireIncinerateFx,
+  syncDefenseConeOfFireIncinerateFx,
   syncDefenseHealChannelFx,
   syncDefenseIceCastWindupFx,
 } from "./DefenseSpellTelegraphs";
@@ -251,6 +253,7 @@ function showChannelProgress(
   director.syncGroundCastTelegraphs(def, channel.type, channel.progress, delta);
   syncDefenseHealChannelFx(host, def, channel.type, px, py);
   syncDefenseIceCastWindupFx(host, def, channel.type, px, py);
+  syncDefenseConeOfFireIncinerateFx(host, def, channel.type, px, py, delta);
   if (
     channel.type === "channeling" &&
     !host.channelAreaStarted &&
@@ -269,6 +272,7 @@ function endChannel(
 ): void {
   host.castBar.setVisible(false);
   host.telemetry?.recordSpellInterrupt();
+  interruptDefenseConeOfFireIncinerateFx(host);
   director.clearGroundCastTelegraphs();
   director.clearSpellChannelState();
   director.resumeMovementFromStick(dir, shouldLockMeleeAimFacing);
@@ -299,6 +303,7 @@ function completeChannel(
       impactCenter.y,
     );
   }
+  host.coneOfFireIncinerateFx?.onChannelComplete();
   director.clearGroundCastTelegraphs();
   director.clearSpellChannelState();
   if (channel.inputMode === "manual" && isStickMoving(dir.x, dir.y)) {
