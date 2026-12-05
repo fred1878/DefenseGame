@@ -5,10 +5,9 @@
  * Biome already fails any function above 25 (biome.json). This check covers the
  * band underneath it: every function at or above BUDGET is recorded per file in
  * scripts/data/complexity-baseline.json, and the file's count and highest
- * complexity may only go down. Growing either fails with the file and numbers.
- * Shrinking either passes and is reported, so a refactor is never blocked by
- * having improved things: the improvement is locked in with `--update-baseline`
- * (CI keeps the last recorded baseline until someone does).
+ * complexity may only go down. Growing either fails with the file and numbers;
+ * shrinking either also fails, so the improvement is locked in with
+ * `--update-baseline` instead of quietly eroding.
  *
  * Run: node scripts/check-complexity.mjs [--update-baseline]
  */
@@ -131,37 +130,33 @@ function summarize(files) {
   return { count, worst, files: files.size };
 }
 
-/**
- * Compare measurements with the baseline. Growth is a `blocked` problem (the
- * file got worse); an improvement is a `note` to lock in later, never a
- * failure — otherwise a refactor that reduces complexity goes red and reads as
- * a regression.
- */
+/** Compare measurements with the baseline; returns human-readable problems. */
 function compare(current, baseline) {
-  const blocked = [];
-  const notes = [];
+  const problems = [];
   for (const [file, now] of current) {
     const before = baseline.files[file] ?? { count: 0, max: BUDGET - 1 };
     if (now.count > before.count) {
-      blocked.push(
+      problems.push(
         `${file}: ${now.count} function(s) at or above ${BUDGET} (baseline ${before.count}) — split one out`,
       );
     } else if (now.max > before.max) {
-      blocked.push(
+      problems.push(
         `${file}: complexity ${now.max} (baseline ${before.max}) — split the function`,
       );
     } else if (now.count < before.count || now.max < before.max) {
-      notes.push(
-        `${file}: improved to ${now.count} function(s) / max ${now.max} (baseline ${before.count} / ${before.max})`,
+      problems.push(
+        `${file}: improved to ${now.count} function(s) / max ${now.max} (baseline ${before.count} / ${before.max}) — run with --update-baseline to lock it in`,
       );
     }
   }
   for (const file of Object.keys(baseline.files)) {
     if (!current.has(file)) {
-      notes.push(`${file}: no longer has functions at or above ${BUDGET}`);
+      problems.push(
+        `${file}: no longer has functions at or above ${BUDGET} — run with --update-baseline to lock it in`,
+      );
     }
   }
-  return { blocked, notes };
+  return problems;
 }
 
 const current = measure();
@@ -173,16 +168,10 @@ if (process.argv.includes("--update-baseline")) {
     `complexity: baseline updated — ${totals.count} functions at or above ${BUDGET} in ${totals.files} files (worst ${totals.worst})`,
   );
 } else {
-  const { blocked, notes } = compare(current, loadBaseline());
-  if (notes.length > 0) {
-    console.log(
-      "complexity: better than the baseline — run `node scripts/check-complexity.mjs --update-baseline` to lock it in:",
-    );
-    for (const note of notes) console.log(`  - ${note}`);
-  }
-  if (blocked.length > 0) {
+  const problems = compare(current, loadBaseline());
+  if (problems.length > 0) {
     console.error("complexity ratchet failed:");
-    for (const problem of blocked) console.error(`  - ${problem}`);
+    for (const problem of problems) console.error(`  - ${problem}`);
     process.exit(1);
   }
   console.log(
