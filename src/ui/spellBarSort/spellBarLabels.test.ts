@@ -120,6 +120,27 @@ describe("spellLabel", () => {
     }
   });
 
+  it("gives a wrapped canvas label bold weight, spacing and no origin", () => {
+    const { scene, root } = build(false);
+    // A style with no origin: the canvas label defaults to top-left.
+    const l = spellLabel(
+      asScene(scene),
+      root as unknown as Phaser.GameObjects.Container,
+      10,
+      20,
+      "Éclair",
+      { size: 24, color: "#2b1d10", bold: true, letterSpacing: 1 },
+      90,
+    );
+    expect(l.bitmap).toBe(false);
+    expect((l.obj as unknown as { args: unknown[] }).args[3]).toMatchObject({
+      fontStyle: "bold",
+      letterSpacing: 1,
+      wordWrap: { width: 90 },
+    });
+    expect(l.x).toBe(10);
+  });
+
   it("works without BitmapText at all (headless scenes)", () => {
     const { label } = build(false);
     const l = label("Ember");

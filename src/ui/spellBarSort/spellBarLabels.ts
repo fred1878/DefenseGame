@@ -35,10 +35,6 @@ function hostFor(
           fontSize: `${o.size}px`,
           color: o.color,
           ...(o.bold ? { fontStyle: "bold" } : {}),
-          ...(o.wrap ? { wordWrap: { width: o.wrap } } : {}),
-          ...(o.lineSpacing !== undefined
-            ? { lineSpacing: o.lineSpacing }
-            : {}),
           ...(o.letterSpacing ? { letterSpacing: o.letterSpacing } : {}),
         }),
       );
@@ -50,7 +46,6 @@ function hostFor(
 /** A canvas Text behind the label calls: wrapped copy and atlas-less glyphs. */
 function canvasLabel(
   scene: Phaser.Scene,
-  root: Phaser.GameObjects.Container,
   x: number,
   y: number,
   str: string,
@@ -70,7 +65,6 @@ function canvasLabel(
     }),
   );
   text.setOrigin(style.originX ?? 0, style.originY ?? 0);
-  root.add(text);
   const shown = { current: str };
   const label: SpellLabel = {
     obj: text,
@@ -136,7 +130,8 @@ function canvasLabel(
 }
 
 /**
- * A label for the spell sheet, added to `root`. The shop panels get their speed
+ * A label for the spell sheet, drawn in `root`'s atlas and returned unparented
+ * (the caller adds it where it belongs in the layer). The shops get their speed
  * from drawing every label out of one baked glyph atlas instead of one canvas
  * `Text` (and its texture upload) per label; the sheet's fixed-position labels
  * use the same route through the shared atlas. Wrapped card copy keeps a canvas
@@ -153,10 +148,16 @@ export function spellLabel(
   wrapWidth?: number,
 ): SpellLabel {
   if (wrapWidth !== undefined && wrapWidth > 0) {
-    return canvasLabel(scene, root, x, y, str, style, wrapWidth);
+    return canvasLabel(scene, x, y, str, style, wrapWidth);
   }
   if (!cardAtlasHasGlyphs(str)) {
-    return canvasLabel(scene, root, x, y, str, style);
+    return canvasLabel(scene, x, y, str, style);
   }
-  return createHostCardLabel(hostFor(scene, root), x, y, str, style);
+  const made = createHostCardLabel(hostFor(scene, root), x, y, str, style);
+  // The sheet adds every piece of a layer in its own order (chip pill, grain,
+  // then the name; slot frame, icon, then the labels). A label the helper
+  // parented while creating it would sit under the pieces added after it, so
+  // it is handed back unparented and the caller's `add` decides z.
+  made.obj.parentContainer?.remove(made.obj);
+  return made;
 }
