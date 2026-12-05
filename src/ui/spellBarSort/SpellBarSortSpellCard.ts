@@ -543,8 +543,6 @@ function tagLabels(spell: SpellDefinition): string[] {
 }
 
 export type SpellCardRender = {
-  /** 1-based slot the card describes, for the empty state. */
-  slotNumber: number;
   spell: SpellDefinition | null;
   autoCast: boolean;
   model: SpellCardModel | null;
@@ -626,7 +624,7 @@ export function renderSpellCard(
 ): number {
   layer.removeAll(true);
   if (!card.spell || !card.model) {
-    return renderEmptyCard(scene, layer, top, card.slotNumber, maxHeight);
+    return renderEmptyCard(scene, layer, top, maxHeight);
   }
   const layout = SPELL_CARD_LAYOUT;
   const width = GAME.width - scaleUiX(layout.sideMargin) * 2;
@@ -1035,36 +1033,130 @@ function addBehind(
 }
 
 /**
- * Empty slot: the card says which slot the spell details will fill. It takes
- * the whole reserved band when it is given one, so replacing it with a spell's
- * card cannot move the pool under it.
+ * Placeholder bars: the sheet keeps the card's silhouette while the slot is
+ * empty, so dropping a spell into it swaps ink for ink instead of replacing a
+ * caption with a layout. Nothing here is text or interactive.
+ */
+const SKELETON_TEXT_ALPHA = 0.3;
+const SKELETON_CONTROL_ALPHA = 0.45;
+
+/**
+ * Empty slot: a grey skeleton of the card. It takes the whole reserved band
+ * when it is given one (the stat table grows rows to fill it), so replacing it
+ * with a spell's card cannot move the pool under it.
  */
 function renderEmptyCard(
   scene: Phaser.Scene,
   layer: Phaser.GameObjects.Container,
   top: number,
-  slotNumber: number,
   maxHeight: number = Number.POSITIVE_INFINITY,
 ): number {
   const layout = SPELL_CARD_LAYOUT;
   const width = GAME.width - scaleUiX(layout.sideMargin) * 2;
   const left = GAME.width / 2 - width / 2;
-  const natural = scaleUiY(layout.padY * 2 + layout.cellFont + 4);
+  const padX = scaleUiX(layout.padX);
+  const contentLeft = left + padX;
+  const contentRight = left + width - padX - scaleUiX(6);
+  const tableW = contentRight - contentLeft;
+  const bottom = top + maxHeight;
+  /** Bar height for a line of text at `font` design units. */
+  const textBarH = (font: number): number => Math.max(2, scaleUiY(font + 1));
+  /** One placeholder block, clipped so nothing crosses the band's edge. */
+  const bar = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    tone: number = PARCHMENT.paper3,
+    alpha: number = SKELETON_TEXT_ALPHA,
+  ): void => {
+    const height = Math.min(h, bottom - y);
+    if (w <= 0 || height <= 0) return;
+    layer.add(
+      scene.add.rectangle(x, y, w, height, tone, alpha).setOrigin(0, 0),
+    );
+  };
+
+  // Head: icon, name, school/mechanic pills and the Clear button's outline.
+  let y = top + scaleUiY(layout.padY);
+  const iconSize = scaleUiX(layout.iconSize);
+  bar(
+    contentLeft,
+    y,
+    iconSize,
+    iconSize,
+    PARCHMENT.paper2,
+    SKELETON_CONTROL_ALPHA,
+  );
+  const titleX = contentLeft + iconSize + scaleUiX(layout.gap) * 2;
+  const clearX = contentRight - scaleUiX(layout.clearWidth);
+  const titleW = Math.max(0, clearX - titleX - scaleUiX(6));
+  const nameH = textBarH(layout.nameFont);
+  bar(titleX, y, titleW * 0.58, nameH);
+  const pillY = y + nameH + scaleUiY(3);
+  const pillH = scaleUiY(layout.pillHeight * 0.5);
+  bar(titleX, pillY, tableW * 0.13, pillH);
+  bar(titleX + tableW * 0.15, pillY, tableW * 0.17, pillH);
+  bar(
+    clearX,
+    y,
+    scaleUiX(layout.clearWidth),
+    scaleUiY(layout.clearHeight),
+    PARCHMENT.paper2,
+    SKELETON_CONTROL_ALPHA,
+  );
+  y += iconSize + scaleUiY(layout.gap);
+
+  // Two description lines, the second short like wrapped prose.
+  const descH = textBarH(layout.descFont);
+  bar(contentLeft, y, tableW, descH);
+  bar(contentLeft, y + descH + scaleUiY(3), tableW * 0.64, descH);
+  y += descH * 2 + scaleUiY(3) + scaleUiY(layout.gap);
+
+  // STAT | BASE | GEAR | TALENTS | TOTAL, then as many rows as fit.
+  const colX = [
+    contentLeft + tableW * COLUMN_EDGE.base,
+    contentLeft + tableW * COLUMN_EDGE.gear,
+    contentLeft + tableW * COLUMN_EDGE.talents,
+    contentRight,
+  ];
+  const numW = tableW * 0.055;
+  const headH = textBarH(layout.headerFont);
+  bar(contentLeft, y, tableW * 0.16, headH);
+  for (const x of colX) bar(x - numW, y, numW, headH);
+  y += scaleUiY(layout.rowStep);
+  layer.add(addPaperRule(scene, contentLeft, y, tableW, 0.5));
+  y += scaleUiY(2);
+
+  const tagsH = textBarH(layout.tagsFont);
+  const rowStep = scaleUiY(layout.rowStep);
+  const tail =
+    scaleUiY(layout.gap) + tagsH + scaleUiY(layout.padY) + scaleUiY(12);
+  const rows = Number.isFinite(maxHeight)
+    ? Math.max(3, Math.min(6, Math.floor((bottom - y - tail) / rowStep)))
+    : 4;
+  const labelWidths = [0.24, 0.18, 0.27, 0.2];
+  const cellH = textBarH(layout.cellFont);
+  for (let row = 0; row < rows; row++) {
+    bar(contentLeft, y, tableW * labelWidths[row % labelWidths.length], cellH);
+    for (const x of colX) bar(x - numW, y, numW, cellH);
+    y += rowStep;
+  }
+
+  // Tag row under the table: cast, radius, knockback and friends.
+  y += scaleUiY(layout.gap);
+  let tagX = contentLeft;
+  for (const share of [0.1, 0.14, 0.08]) {
+    const tagW = tableW * share;
+    bar(tagX, y, tagW, tagsH);
+    tagX += tagW + scaleUiX(4);
+  }
+
+  const natural = Math.min(
+    y + tagsH + scaleUiY(layout.padY + 12) - top,
+    maxHeight,
+  );
   const height = Number.isFinite(maxHeight) ? maxHeight : natural;
-  const text = scene.add
-    .text(
-      left + scaleUiX(layout.padX),
-      top + height / 2,
-      `Slot ${slotNumber} is empty — tap a known spell to fill it.`,
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(layout.cellFont)}px`,
-        color: PARCHMENT_CSS.ink2,
-        wordWrap: { width: width - scaleUiX(layout.padX) * 2 },
-        lineSpacing: 1,
-      }),
-    )
-    .setOrigin(0, 0.5);
-  layer.add(text);
   addBehind(
     layer,
     addPaperBox(scene, left, top, width, height, PARCHMENT_TEXTURE.paperLight, {
