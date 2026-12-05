@@ -17,6 +17,8 @@ export const DG = {
   neutral: themeInt("buttonNeutral"),
   text: DG_THEME.textPrimary,
   textSecondary: DG_THEME.textSecondary,
+  /** Parchment secondary as a Phaser int (requirement links). */
+  textSecondaryInt: themeInt("textSecondary"),
   textMuted: DG_THEME.textMuted,
   goldText: DG_THEME.accentGold,
   goldBrightText: DG_THEME.accentGoldBright,

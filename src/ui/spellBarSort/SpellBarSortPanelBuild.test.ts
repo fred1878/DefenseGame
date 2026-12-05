@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
 import { GAME } from "../../config";
-import { PARCHMENT_GRAIN } from "../../content/parchment";
+import { PARCHMENT_GRAIN, PARCHMENT_TEXTURE } from "../../content/parchment";
 import { type SpellBarPages, spellBarPages } from "../../content/spellBarPages";
 import { getSpellCatalog, setSpellCatalog } from "../../content/spells";
 import {
@@ -236,6 +236,81 @@ describe("pool pagination", () => {
     // its build box) cannot move what sits under it.
     expect(ui.chipCenterY()).toBe(chip);
     expect(ui.poolTopY()).toBe(pool);
+  });
+
+  it("marks auto-cast with the gilt parchment frame", () => {
+    const catalog = getSpellCatalog();
+    const id = catalog[0]!.id;
+    const { ui } = build(
+      catalog,
+      spellBarPages({ slots: ["", id], autoCastSpellIds: [id] }),
+      [
+        PARCHMENT_TEXTURE.slot,
+        PARCHMENT_TEXTURE.slotSelected,
+        PARCHMENT_TEXTURE.slotAuto,
+      ],
+    );
+    const selected = ui.slotViews[0]!.frameArt as unknown as FakeGameObject;
+    const autoSlot = ui.slotViews[1]!.frameArt as unknown as FakeGameObject;
+    const border = ui.slotViews[1]!.autoBorder as unknown as FakeGameObject;
+    const idleBorder = ui.slotViews[0]!.autoBorder as unknown as FakeGameObject;
+    expect(selected.last("setTexture")).toEqual([
+      PARCHMENT_TEXTURE.slotSelected,
+    ]);
+    expect(autoSlot.last("setTexture")).toEqual([PARCHMENT_TEXTURE.slot]);
+    expect(border.kind).toBe("nineslice");
+    expect(border.args[2]).toBe(PARCHMENT_TEXTURE.slotAuto);
+    expect(border.visible).toBe(true);
+    expect(idleBorder.visible).toBe(false);
+    ui.setSelectedSlot(1);
+    expect(autoSlot.last("setTexture")).toEqual([
+      PARCHMENT_TEXTURE.slotSelected,
+    ]);
+    expect(border.visible).toBe(true);
+    ui.setAutoCastFlags([false, false]);
+    expect(border.visible).toBe(false);
+  });
+
+  it("strokes a fallback border when the parchment frame is missing", () => {
+    const catalog = getSpellCatalog();
+    const id = catalog[0]!.id;
+    const { ui } = build(
+      catalog,
+      spellBarPages({ slots: [id], autoCastSpellIds: [id] }),
+    );
+    const on = ui.slotViews[0]!.autoBorder as unknown as FakeGameObject;
+    const off = ui.slotViews[1]!.autoBorder as unknown as FakeGameObject;
+    expect(on.kind).toBe("rectangle");
+    expect(on.visible).toBe(true);
+    expect(off.visible).toBe(false);
+    expect(on.last("setStrokeStyle")?.[1]).toBe(PARCHMENT.brass);
+    ui.setAutoCastFlags([false, true]);
+    expect(on.visible).toBe(false);
+    expect(off.visible).toBe(true);
+  });
+
+  it("selects a slot by swapping in the wax frame", () => {
+    const { scene, ui } = build(getSpellCatalog(), undefined, [
+      PARCHMENT_TEXTURE.slot,
+      PARCHMENT_TEXTURE.slotSelected,
+    ]);
+    const first = ui.slotViews[0]!.frameArt as unknown as FakeGameObject;
+    const second = ui.slotViews[1]!.frameArt as unknown as FakeGameObject;
+    expect(first.last("setTexture")).toEqual([PARCHMENT_TEXTURE.slotSelected]);
+    ui.setSelectedSlot(1);
+    expect(first.last("setTexture")).toEqual([PARCHMENT_TEXTURE.slot]);
+    expect(second.last("setTexture")).toEqual([PARCHMENT_TEXTURE.slotSelected]);
+    // The flat rectangle keeps its rest stroke; the frame art is the selection.
+    const frame = ui.slotViews[0]!.frame as unknown as FakeGameObject;
+    expect(frame.last("setStrokeStyle")).toEqual([1, PARCHMENT.paper3]);
+    // The wax texture going missing must not swap the frame to a blank key.
+    const callsBefore = second.callsTo("setTexture").length;
+    scene.textures.exists = (key: string) => key !== PARCHMENT_TEXTURE.slot;
+    ui.setSelectedSlot(0);
+    expect(second.callsTo("setTexture")).toHaveLength(callsBefore);
+    // Art without setTexture (a stub) is left alone.
+    ui.slotViews[2]!.frameArt = {} as (typeof ui.slotViews)[2]["frameArt"];
+    ui.setSelectedSlot(2);
   });
 
   it("fits and shows the name tag, and hides it when the slot empties", () => {

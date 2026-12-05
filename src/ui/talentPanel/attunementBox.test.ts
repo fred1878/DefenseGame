@@ -15,7 +15,7 @@ describe("attunementBoxView", () => {
     );
     expect(view.fullTier).toBe(3);
     expect(view.tier).toBe(3);
-    expect(view.label).toBe("3 / 3 VIGILS");
+    expect(view.label).toBe("3 / 3 TO ATTUNE");
     expect(view.bar.fillW).toBe(view.bar.w);
     expect(view.tiers.map((t) => t.need)).toEqual([1, 2, 3]);
     expect(view.tiers.every((t) => t.earned)).toBe(true);
@@ -28,7 +28,7 @@ describe("attunementBoxView", () => {
       { ranks: { a1: 2 }, earned: 4 },
       tree,
     );
-    expect(view.label).toBe("2 / 3 VIGILS");
+    expect(view.label).toBe("2 / 3 TO ATTUNE");
     expect(view.tiers.map((t) => t.earned)).toEqual([true, true, false]);
     expect(view.tiers.map((t) => t.next)).toEqual([false, false, true]);
     // One notch per tier boundary before the last.
@@ -51,6 +51,6 @@ describe("attunementBoxView", () => {
     );
     expect(view.tier).toBe(1);
     expect(view.bar.fillW).toBeCloseTo(view.bar.w / 3);
-    expect(view.label).toBe("1 / 3 VIGILS");
+    expect(view.label).toBe("1 / 3 TO ATTUNE");
   });
 });

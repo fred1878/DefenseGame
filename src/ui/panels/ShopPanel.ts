@@ -380,9 +380,9 @@ export class ShopPanel {
 
   /**
    * The sheet's confirm: buy the level, then keep the sheet open to report
-   * what it bought — the level's own changes, the ledger and the shopkeeper's
-   * line, which is the purchase feedback a shop with no undo can honestly
-   * give. A refused purchase keeps the sheet on the refusal instead.
+   * what it bought — the level's own changes and the shopkeeper's line, which
+   * is the purchase feedback a shop with no undo can honestly give. A refused
+   * purchase keeps the sheet on the refusal instead.
    */
   private confirmUpgrade(): void {
     const shop = this.ctx.shop!.id;

@@ -82,8 +82,6 @@ export const TOWN_SPELL_SORT_BAR = {
   slotSizePx: SPELL_BAR.slotSizePx * TOWN_SORT_BAR_SCALE,
   slotGapPx: SPELL_BAR.slotGapPx * TOWN_SORT_BAR_SCALE,
   rowGapPx: SPELL_BAR.rowGapPx * TOWN_SORT_BAR_SCALE,
-  autoCastBorderWidthPx: SPELL_BAR.autoCastBorderWidthPx * TOWN_SORT_BAR_SCALE,
-  autoCastBorderColor: SPELL_BAR.autoCastBorderColor,
   longPressMs: SPELL_BAR.longPressMs,
   iconInsetFrac: SPELL_BAR.iconInsetFrac,
 } as const;

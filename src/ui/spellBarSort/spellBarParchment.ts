@@ -35,6 +35,8 @@ const PARCHMENT_HEX = {
   ink3: "#6a5a52",
   /** Sealing wax: totals, selection, the Clear action. */
   wax: "#6b3f3f",
+  /** Gilt ink on the auto-cast slot frame. */
+  brass: "#b0843e",
   waxBright: "#7d3b3d",
   gold: "#5a443c",
   frost: "#3b5b78",
@@ -305,6 +307,7 @@ const BACKING_TONE: Record<ParchmentTexture, ParchmentColor> = {
   [PARCHMENT_TEXTURE.paperLight]: "paperLight",
   [PARCHMENT_TEXTURE.slot]: "paper2",
   [PARCHMENT_TEXTURE.slotSelected]: "paper2",
+  [PARCHMENT_TEXTURE.slotAuto]: "paper2",
 };
 
 /**

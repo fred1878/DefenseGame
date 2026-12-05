@@ -5,6 +5,7 @@ import type { SaveTalents, TalentAbility } from "./talentTypes";
 import {
   abilityLine,
   attunementLabel,
+  nextStationStrip,
   effectLines,
   formatModifierValue,
   lockLine,
@@ -87,6 +88,22 @@ describe("talentText", () => {
   it("names ranks", () => {
     expect(attunementLabel(2)).toBe("ATTUNED 2/3");
     expect(rankLabel(empty, loc("a1"))).toBe("RANK 0 / 2");
+  });
+
+  it("names the next locked station, then says every station is open", () => {
+    expect(nextStationStrip(cat, empty)).toBe("2 TO OPEN STATION II");
+    expect(nextStationStrip(cat, { ranks: { a1: 2 }, earned: 4 })).toBe(
+      "2 TO OPEN STATION III",
+    );
+    expect(nextStationStrip(cat, { ranks: { a1: 2, b1: 2 }, earned: 4 })).toBe(
+      "ALL OPEN",
+    );
+    expect(
+      nextStationStrip(
+        { ...cat, config: { ...cat.config, rowGates: [] } },
+        empty,
+      ),
+    ).toBe("ALL OPEN");
   });
 
   it("formats effects, procs and modifiers", () => {
