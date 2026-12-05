@@ -12,7 +12,6 @@
 import type Phaser from "phaser";
 import { GAME } from "../../config";
 import type { ShopSkin } from "../theme/shopTheme";
-import type { CardLabel } from "./cardLabelAtlas";
 import { DgKit, type Tap, type TapEvent } from "./dgPanelKit";
 import type { ShopUpgradeView, UpgradeRow } from "./shopPanelLogic";
 
@@ -32,6 +31,10 @@ const LABEL_W = 176;
 const NOW_W = 100;
 const NEXT_W = 130;
 const ROW_PX = 11;
+/** Room under the rows for the shopkeeper's line, wrapped over two at most. */
+const ROAST_H = 30;
+/** And the ledger line under it: paid so far, this level, the bill to the cap. */
+const LEDGER_H = 20;
 /** Above the shop panel (depth 500), below the item info card (560). */
 const DEPTH = 545;
 
@@ -119,12 +122,19 @@ function buildSheet(
   }
 
   function paint(view: ShopUpgradeView): void {
-    const rows: UpgradeRow[] = view.rows.length
-      ? view.rows
+    // A bought level reports what it changed; the shop's next level is only
+    // worth showing once the player asks for it again.
+    const bought = view.bought;
+    const listed = bought ? bought.rows : view.rows;
+    const rows: UpgradeRow[] = listed.length
+      ? listed
       : [{ label: "This level changes nothing", now: "", next: "" }];
     const rowsTop = SHEET_TOP + HEAD_H;
-    const footY = rowsTop + rows.length * ROW_H + 14;
+    const roastY = rowsTop + rows.length * ROW_H + 8;
+    const ledgerY = roastY + ROAST_H;
+    const footY = ledgerY + LEDGER_H + 2;
     const sheetH = footY + 44 + PAD - SHEET_TOP;
+    const level = bought ? bought.level : view.level;
 
     // The broad zones come first: a tap outside closes the sheet, a tap on its
     // face does nothing, and the content's own zones (newer) run before both.
@@ -154,13 +164,17 @@ function buildSheet(
     kit.label(
       SHEET_X + PAD,
       SHEET_TOP + 16,
-      `${view.title.toUpperCase()} · SHOP LEVEL ${view.level} OF ${view.maxLevel}`,
+      `${view.title.toUpperCase()} · SHOP LEVEL ${level} OF ${view.maxLevel}`,
       { size: 9, bold: true, color: skin.inkSoft, letterSpacing: 1 },
     );
     kit.label(
       SHEET_X + PAD,
       SHEET_TOP + 34,
-      view.maxed ? "Fully upgraded" : "What the next level buys",
+      bought
+        ? `Level ${bought.level} bought`
+        : view.maxed
+          ? "Fully upgraded"
+          : "What the next level buys",
       { size: 17, title: true, color: skin.titleInk },
     );
     kit.box(SHEET_X + PAD, SHEET_TOP + 76, SHEET_W - PAD * 2, 2, {
@@ -176,7 +190,16 @@ function buildSheet(
       letterSpacing: 1,
     } as const;
     kit.label(SHEET_X + PAD, colsY, "Benefit".toUpperCase(), colStyle);
-    if (view.maxed) {
+    if (bought) {
+      kit.label(NOW_R, colsY, `Before · LV ${bought.level - 1}`, {
+        ...colStyle,
+        originX: 1,
+      });
+      kit.label(NEXT_R, colsY, `Now · LV ${bought.level}`, {
+        ...colStyle,
+        originX: 1,
+      });
+    } else if (view.maxed) {
       kit.label(NEXT_R, colsY, "In force", {
         ...colStyle,
         originX: 1,
@@ -192,48 +215,104 @@ function buildSheet(
       });
     }
 
-    const rowLabels: CardLabel[] = [];
+    paintRows(rows, rowsTop, view.maxed && !bought);
+
+    // The shopkeeper's line: the sheet's purchase feedback, and its answer to a
+    // purse that cannot reach the price.
+    kit.label(SHEET_X + PAD, roastY, bought ? bought.roast : view.roast, {
+      size: 11,
+      color: skin.inkSoft,
+      wrap: SHEET_W - PAD * 2,
+      lineSpacing: 2,
+    });
+    // The ledger: what the shop has cost, what this level asks (or what the one
+    // just bought cost), what the cap still wants — the whole path priced, not
+    // just the next step.
+    const parts = [`PAID ${view.ledger.spent}g`];
+    if (bought) parts.push(`LEVEL ${bought.level} COST ${bought.gold}g`);
+    else if (!view.maxed) parts.push(`THIS LEVEL ${view.cost ?? 0}g`);
+    parts.push(
+      view.maxed
+        ? "TOP LEVEL"
+        : `${view.ledger.toMax}g TO MAX (${view.ledger.levelsLeft} MORE)`,
+    );
+    const ledger = parts.join(" · ");
+    kit.label(SHEET_X + PAD, ledgerY, ledger, {
+      size: 8,
+      bold: true,
+      color: skin.inkFaint,
+      letterSpacing: 1,
+    });
+    const confirmTap = paintFooter(view, footY);
+
+    // The content's zones, newest last so they run before the panel's.
+    const closeTap = kit.tap(
+      SHEET_X + SHEET_W - 50,
+      SHEET_TOP + 6,
+      40,
+      40,
+      stop(() => hooks.close()),
+    );
+    taps = { confirm: confirmTap, close: closeTap };
+  }
+
+  /**
+   * The benefit rows: the label, then today's value against the level's, or the
+   * single value a top-level sheet reads in force.
+   */
+  function paintRows(
+    rows: readonly UpgradeRow[],
+    rowsTop: number,
+    single: boolean,
+  ): void {
     rows.forEach((row, i) => {
       const y = rowsTop + i * ROW_H + ROW_H / 2;
-      const label = kit.label(SHEET_X + PAD, y, row.label, {
-        size: ROW_PX,
-        color: skin.ink,
-        originY: 0.5,
-      });
-      label.fit(row.label, LABEL_W);
-      rowLabels.push(label);
-      if (view.maxed) {
-        const value = kit.label(NEXT_R, y, row.now, {
+      kit
+        .label(SHEET_X + PAD, y, row.label, {
+          size: ROW_PX,
+          color: skin.ink,
+          originY: 0.5,
+        })
+        .fit(row.label, LABEL_W);
+      if (single) {
+        kit
+          .label(NEXT_R, y, row.now, {
+            size: ROW_PX,
+            bold: true,
+            color: skin.accentHi,
+            originX: 1,
+            originY: 0.5,
+          })
+          .fit(row.now, NEXT_W);
+        return;
+      }
+      // Today's value is quiet; what the level becomes is the sheet's gold.
+      kit
+        .label(NOW_R, y, row.now, {
+          size: ROW_PX,
+          color: skin.inkSoft,
+          originX: 1,
+          originY: 0.5,
+        })
+        .fit(row.now, NOW_W);
+      kit
+        .label(NEXT_R, y, row.next, {
           size: ROW_PX,
           bold: true,
           color: skin.accentHi,
           originX: 1,
           originY: 0.5,
-        });
-        value.fit(row.now, NEXT_W);
-        rowLabels.push(value);
-        return;
-      }
-      // Today's value is quiet; what the level becomes is the sheet's gold.
-      const now = kit.label(NOW_R, y, row.now, {
-        size: ROW_PX,
-        color: skin.inkSoft,
-        originX: 1,
-        originY: 0.5,
-      });
-      now.fit(row.now, NOW_W);
-      const next = kit.label(NEXT_R, y, row.next, {
-        size: ROW_PX,
-        bold: true,
-        color: skin.accentHi,
-        originX: 1,
-        originY: 0.5,
-      });
-      next.fit(row.next, NEXT_W);
-      rowLabels.push(now, next);
+        })
+        .fit(row.next, NEXT_W);
     });
+  }
 
-    // Close mark, then the two buttons: confirm pays, "Not now" leaves.
+  /**
+   * The close mark and the buttons: confirm pays, "Not now" leaves, and a level
+   * just bought offers only the way back to the grid. Returns the confirm zone,
+   * which is null exactly when there is nothing left to buy.
+   */
+  function paintFooter(view: ShopUpgradeView, footY: number): Tap | null {
     kit.box(SHEET_X + SHEET_W - 44, SHEET_TOP + 12, 28, 28, {
       fill: skin.btnNeutral,
       stroke: skin.btnNeutralEdge,
@@ -247,6 +326,20 @@ function buildSheet(
       originX: 0.5,
       originY: 0.5,
     });
+    if (view.bought) {
+      kit.button(
+        SHEET_X + PAD,
+        footY,
+        SHEET_W - PAD * 2,
+        44,
+        "DONE",
+        "neutral",
+        null,
+        () => {},
+        { size: 13 },
+      );
+      return null;
+    }
     const confirmW = 250;
     const dismissX = SHEET_X + PAD + confirmW + 12;
     const dismissW = SHEET_W - PAD * 2 - confirmW - 12;
@@ -274,15 +367,6 @@ function buildSheet(
       () => {},
       { size: 13 },
     );
-
-    // The content's zones, newest last so they run before the panel's.
-    const closeTap = kit.tap(
-      SHEET_X + SHEET_W - 50,
-      SHEET_TOP + 6,
-      40,
-      40,
-      stop(() => hooks.close()),
-    );
     const confirmTap = kit.tap(
       SHEET_X + PAD,
       footY,
@@ -298,7 +382,7 @@ function buildSheet(
       44,
       stop(() => hooks.close()),
     );
-    taps = { confirm: confirmTap, close: closeTap };
+    return confirmTap;
   }
 
   function open(view: ShopUpgradeView): void {

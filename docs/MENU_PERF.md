@@ -935,3 +935,31 @@ object-heavy-first (bag, trader, blacksmith), not the audit's cold-open order
 (Trader 557 ms, Wave Planner 305, Blacksmith 283, Endless 269), which is
 dominated by text and upload work. Use it to compare two builds under the same
 harness; use `npm run perf:menus` for anything a player would feel.
+
+## Shop tap → repaint budget (5 Dec 2026)
+
+Opening a menu is half of what a player feels; the other half is every tap on
+the one already open. `menuBuild.perf.test.ts` now closes that gap for the two
+shops with a second, structural budget: open a shop panel once, drive its tabs,
+chips, sort, pages and cards through the panel's own e2e tap targets — the same
+point-and-fire the panel tests and the golden e2e taps use — and then run the
+same sequence again on the warm panel.
+
+The first pass is the warm-up: the first visit to each tab is where the lazily
+built parts (bands, tags, the detail card, the selection ring) are made. The
+second pass is the budget, and it gates on counters only, like the reopen check:
+
+| menu | taps | objects / tap | textures / tap | tap | fresh open | share |
+|---|---|---|---|---|---|---|
+| trader | 10 | 0 | 0 | 0.47 ms | 4.1 ms | 11% |
+| blacksmith | 11 | 0 | 0 | 0.84 ms | 3.56 ms | 24% |
+
+`objectsPerTap` and `texturesPerTap` must stay at **0**: a tap on a built shop
+spends a redraw, not a build. A card that builds its band when it scrolls in, a
+chip that bakes a new grain tile on every filter, or a tab that rebuilds a slip
+each visit each show up here as a non-zero budget, on any machine, without a
+millisecond being compared. The millisecond columns are for ranking only — the
+same caveat as the build bench applies, since the fake scene draws no text.
+
+The first pass is also why the trader row fires ten taps and the blacksmith
+eleven: paging is only in the sequence when the day's stock has a second page.
