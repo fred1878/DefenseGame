@@ -18,8 +18,8 @@ describe("town growth (placeholder thresholds)", () => {
   it("sums the configured upgrade levels and ignores the rest", () => {
     expect(townGrowthScore({})).toBe(0);
     expect(
-      townGrowthScore({ wall: 3, trader: 1, blacksmith: 2, other: 9 }),
-    ).toBe(6);
+      townGrowthScore({ wall: 3, trader: 1, blacksmith: 2, yard: 2, other: 9 }),
+    ).toBe(8);
     expect(townGrowthScore({ wall: -2, trader: Number.NaN })).toBe(0);
   });
 
@@ -52,7 +52,10 @@ describe("town growth (placeholder thresholds)", () => {
       }
     }
     expect([...stages].sort()).toEqual([0, 1, 2]);
-    const max = townGrowthView({ wall: 8, trader: 3, blacksmith: 3 });
+    // The old cap (wall 8 + both shops at 3) is one yard short of Town Lv 6.
+    const shy = townGrowthView({ wall: 8, trader: 3, blacksmith: 3 });
+    expect(shy.townLevel).toBe(shy.maxTownLevel - 1);
+    const max = townGrowthView({ wall: 8, trader: 3, blacksmith: 3, yard: 3 });
     expect(max.stage).toBe(2);
     expect(max.progress).toBe(1);
     expect(max.nextStageTownLevel).toBeNull();
