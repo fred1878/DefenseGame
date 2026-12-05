@@ -280,7 +280,9 @@ describe("ensure asset loaders", () => {
     (scene.textures as unknown as { exists: () => boolean }).exists = () => {
       throw new Error("textures gone");
     };
-    (scene.cache.audio as { exists: () => boolean }).exists = () => {
+    (
+      scene.cache.audio as unknown as { exists: (key: string) => boolean }
+    ).exists = () => {
       throw new Error("audio gone");
     };
     // Defense calls this fire-and-forget: it must not surface as an unhandled
