@@ -30,7 +30,6 @@ type State = {
   stepMs: number;
   renderEvery: number;
   frames: number;
-  random: () => number;
 };
 
 let state: State | null = null;
@@ -68,7 +67,6 @@ export function startFixedStep(
     stepMs,
     renderEvery,
     frames: 0,
-    random,
   };
 }
 
