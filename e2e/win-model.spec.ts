@@ -71,6 +71,16 @@ const TRACE_EVERY_STEPS = Math.max(1, Math.round(1000 / STEP_MS));
  * with `timedOut: true` (not won).
  */
 const MAX_GAME_MS = 20 * 60_000;
+/**
+ * Per-test budget. A fight the bot cannot finish still plays MAX_GAME_MS of
+ * game time before its row is written, and that capped night is the slowest
+ * thing in a run: the four that went the whole cap in run #32 took 69-81 s
+ * of wall time, and the run's slowest fight took 88 s. The config's 90 s
+ * cap therefore ends the test inside the stepping loop, before the row
+ * exists (runs #32 and #33 both died on `walls-first-n13-p35` that way),
+ * so budget the whole capped night with room for a slower runner.
+ */
+const FIGHT_TIMEOUT_MS = 5 * 60_000;
 
 /** Stable 32-bit seed for a night/tier/repeat (same for every variant). */
 function fightSeed(snap: Snapshot, rep: number): number {
@@ -509,7 +519,7 @@ async function runFight(page: Page, snap: Snapshot, rep: number) {
 }
 
 test.describe("win model validation @manual", () => {
-  test.describe.configure({ mode: "parallel" });
+  test.describe.configure({ mode: "parallel", timeout: FIGHT_TIMEOUT_MS });
   test.skip(snapshots.length === 0, `no snapshots at ${snapshotFile}`);
 
   for (const snap of snapshots) {
