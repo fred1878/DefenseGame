@@ -8,7 +8,7 @@ import { gotoE2E, startDefense } from "./game";
 import { tapGameButton } from "./touch";
 
 /** Match `playwright.config.ts` game viewport (chromium project). */
-export const E2E_VIEWPORT = { width: 540, height: 1200 } as const;
+const VIEWPORT = { width: 540, height: 1200 } as const;
 
 export type BootHandle = {
   page: Page;
@@ -17,19 +17,15 @@ export type BootHandle = {
 
 async function newBootedPage(
   browser: Browser,
-  options: {
-    defense: boolean;
-    afterBoot?: (page: Page) => Promise<void>;
-  },
+  defense: boolean,
 ): Promise<BootHandle> {
   const context = await browser.newContext({
-    viewport: E2E_VIEWPORT,
+    viewport: VIEWPORT,
     hasTouch: true,
   });
   const page = await context.newPage();
   await gotoE2E(page);
-  if (options.defense) await startDefense(page);
-  await options.afterBoot?.(page);
+  if (defense) await startDefense(page);
   return { page, context };
 }
 
@@ -38,18 +34,14 @@ async function newBootedPage(
  * the full page load, boot scene and asset wait (several seconds under CI's
  * software GL), and a file of Town tests only differs in what it taps.
  */
-export async function newTownBootedPage(
-  browser: Browser,
-  options?: { afterBoot?: (page: Page) => Promise<void> },
-): Promise<BootHandle> {
-  return newBootedPage(browser, { defense: false, ...options });
+export async function newTownBootedPage(browser: Browser): Promise<BootHandle> {
+  return newBootedPage(browser, false);
 }
 
 export async function newDefenseBootedPage(
   browser: Browser,
-  options?: { afterBoot?: (page: Page) => Promise<void> },
 ): Promise<BootHandle> {
-  return newBootedPage(browser, { defense: true, ...options });
+  return newBootedPage(browser, true);
 }
 
 export async function closeBootHandle(
@@ -58,15 +50,15 @@ export async function closeBootHandle(
   await handle?.context.close();
 }
 
-type SharedPanel = "endless" | "spellSort" | "shop";
+type SharedPanel = "endless" | "spellSort";
 
 /** In-page: is this panel still up on the shared page? */
 function readPanelOpen(page: Page, panel: SharedPanel): Promise<boolean> {
   return page.evaluate((which) => {
     const api = window.__DEFENSEGAME_E2E__?.api;
-    if (which === "endless") return Boolean(api?.isEndlessPanelOpen());
-    if (which === "spellSort") return Boolean(api?.isSpellSortPanelOpen());
-    return "shop-close" in (api?.getUiTapTargets() ?? {});
+    return which === "endless"
+      ? Boolean(api?.isEndlessPanelOpen())
+      : Boolean(api?.isSpellSortPanelOpen());
   }, panel);
 }
 
@@ -79,13 +71,10 @@ export async function closePanelIfOpen(
   panel: SharedPanel,
 ): Promise<void> {
   if (!(await readPanelOpen(page, panel))) return;
-  const closeTarget =
-    panel === "endless"
-      ? "endless-close"
-      : panel === "spellSort"
-        ? "spell-sort-done"
-        : "shop-close";
-  await tapGameButton(page, closeTarget);
+  await tapGameButton(
+    page,
+    panel === "endless" ? "endless-close" : "spell-sort-done",
+  );
   await expect
     .poll(() => readPanelOpen(page, panel), { timeout: 10_000 })
     .toBe(false);
@@ -100,17 +89,14 @@ export async function returnToTownIfNeeded(page: Page): Promise<void> {
 }
 
 /** Serial shared-defense specs: melee tests can leave attack wind-up / cooldown active. */
-export async function waitCombatAttackIdle(
-  page: Page,
-  timeoutMs = 20_000,
-): Promise<void> {
+export async function waitCombatAttackIdle(page: Page): Promise<void> {
   await expect
     .poll(
       async () =>
         page.evaluate(
           () => window.__DEFENSEGAME_E2E__?.flags.attackPhase ?? "idle",
         ),
-      { timeout: timeoutMs },
+      { timeout: 20_000 },
     )
     .toBe("idle");
 }

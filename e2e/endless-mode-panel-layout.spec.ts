@@ -35,12 +35,11 @@ test.describe("endless mode panel layout", () => {
     await closeBootHandle(boot);
   });
 
-  // Each test opens the panel itself; the one before may have left it open.
+  // Every test opens the panel itself: the setup scene is built per open, so
+  // selection and caps start at their defaults rather than on what the previous
+  // test left behind.
   test.beforeEach(async () => {
     await closePanelIfOpen(page, "endless");
-  });
-
-  test("infinite HP defaults on when panel opens", async () => {
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
     );
@@ -53,7 +52,9 @@ test.describe("endless mode panel layout", () => {
         { timeout: 15_000 },
       )
       .toBe(true);
+  });
 
+  test("infinite HP defaults on when panel opens", async () => {
     expect(
       await page.evaluate(
         () => window.__DEFENSEGAME_E2E__?.api?.getEndlessInfiniteHp() ?? false,
@@ -62,19 +63,6 @@ test.describe("endless mode panel layout", () => {
   });
 
   test("challenge rating sits between infinite HP and start", async () => {
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
-    );
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() =>
-            Boolean(window.__DEFENSEGAME_E2E__?.api?.isEndlessPanelOpen()),
-          ),
-        { timeout: 15_000 },
-      )
-      .toBe(true);
-
     const layout = await page.evaluate(() => {
       const targets = window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {};
       return {
@@ -93,19 +81,6 @@ test.describe("endless mode panel layout", () => {
   });
 
   test("footer actions stay in viewport and roster scrolls", async () => {
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
-    );
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() =>
-            Boolean(window.__DEFENSEGAME_E2E__?.api?.isEndlessPanelOpen()),
-          ),
-        { timeout: 15_000 },
-      )
-      .toBe(true);
-
     const targets = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets() ?? {},
     );
@@ -129,21 +104,20 @@ test.describe("endless mode panel layout", () => {
         rosterLen: (api?.getEndlessRosterEnemyIds() ?? []).length,
       };
     });
+    const list = scrollState.state;
+    if (!list) throw new Error("endless roster scroll state missing");
     const visibleBefore = await visibleEndlessRows(page);
 
     expect(scrollState.rosterLen).toBeGreaterThan(0);
     expect(visibleBefore.length).toBeGreaterThan(0);
-    expect(visibleBefore.length).toBeLessThanOrEqual(
-      scrollState.state!.maxVisibleRows,
-    );
-    expect(scrollState.state).toBeTruthy();
+    expect(visibleBefore.length).toBeLessThanOrEqual(list.maxVisibleRows);
     // The list fills the card, so at least six rows are on screen; collapsed
     // enemy lines keep the roster scrollable at this size.
-    expect(scrollState.state!.maxVisibleRows).toBeGreaterThanOrEqual(6);
-    if (scrollState.state!.maxScroll > 0) {
-      expect(scrollState.state!.scrollbarVisible).toBe(true);
-    }
-    if (scrollState.state && scrollState.state.maxScroll > 0) {
+    expect(list.maxVisibleRows).toBeGreaterThanOrEqual(6);
+
+    if (list.maxScroll > 0) {
+      expect(list.scrollbarVisible).toBe(true);
+
       await page.evaluate(() => {
         const api = window.__DEFENSEGAME_E2E__?.api;
         const max = api?.getEndlessEnemyListScrollState()?.maxScroll ?? 0;
@@ -161,13 +135,9 @@ test.describe("endless mode panel layout", () => {
         lastInView!.minus!,
         lastInView!.plus!,
       ]) {
-        expect(pt!.y).toBeGreaterThanOrEqual(
-          scrollState.state.listTop + VIEWPORT_MARGIN,
-        );
+        expect(pt!.y).toBeGreaterThanOrEqual(list.listTop + VIEWPORT_MARGIN);
         expect(pt!.y).toBeLessThanOrEqual(
-          scrollState.state.listTop +
-            scrollState.state.listViewportH -
-            VIEWPORT_MARGIN,
+          list.listTop + list.listViewportH - VIEWPORT_MARGIN,
         );
         expect(pt!.x).toBeGreaterThanOrEqual(VIEWPORT_MARGIN);
         expect(pt!.x).toBeLessThanOrEqual(GAME_WIDTH - VIEWPORT_MARGIN);
@@ -183,7 +153,7 @@ test.describe("endless mode panel layout", () => {
     const firstEnemy = (await visibleEndlessRows(page))[0];
     expect(firstEnemy).toBeTruthy();
     expect(firstEnemy!.point.y).toBeGreaterThanOrEqual(
-      scrollState.state!.listTop + VIEWPORT_MARGIN,
+      list.listTop + VIEWPORT_MARGIN,
     );
     expect(firstEnemy!.point.y).toBeLessThanOrEqual(
       GAME_HEIGHT - VIEWPORT_MARGIN,
@@ -191,10 +161,6 @@ test.describe("endless mode panel layout", () => {
   });
 
   test("roster drag scroll shifts list offset", async () => {
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
-    );
-
     // One poll for "panel open + roster laid out": while the modal is up every
     // page round trip waits on a (software-rendered) frame on CI, so keep them few.
     type DragPlan =
@@ -229,6 +195,7 @@ test.describe("endless mode panel layout", () => {
         { timeout: 15_000 },
       )
       .toBe(true);
+    // The poll wrote through the closure, which the type checker cannot see.
     const drag = plan as DragPlan | null;
     test.skip(!drag?.scrollable, "Roster fits without scrolling");
     if (!drag?.scrollable) return;
@@ -260,19 +227,6 @@ test.describe("endless mode panel layout", () => {
   });
 
   test("start is blocked when no enemies are selected", async () => {
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
-    );
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() =>
-            Boolean(window.__DEFENSEGAME_E2E__?.api?.isEndlessPanelOpen()),
-          ),
-        { timeout: 15_000 },
-      )
-      .toBe(true);
-
     const firstId = await page.evaluate(
       () =>
         window.__DEFENSEGAME_E2E__?.api?.getEndlessSelectedEnemyIds()[0] ?? "",
@@ -305,19 +259,6 @@ test.describe("endless mode panel layout", () => {
   });
 
   test("enemy name row tap toggles selection", async () => {
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
-    );
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() =>
-            Boolean(window.__DEFENSEGAME_E2E__?.api?.isEndlessPanelOpen()),
-          ),
-        { timeout: 15_000 },
-      )
-      .toBe(true);
-
     const target = await firstUnselectedEndlessRow(page);
     expect(target).toBeTruthy();
 
@@ -330,19 +271,6 @@ test.describe("endless mode panel layout", () => {
   });
 
   test("chevron expands a roster line, scrolls its variants, then collapses", async () => {
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
-    );
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() =>
-            Boolean(window.__DEFENSEGAME_E2E__?.api?.isEndlessPanelOpen()),
-          ),
-        { timeout: 15_000 },
-      )
-      .toBe(true);
-
     const fold = (await visibleEndlessFolds(page))[0];
     expect(fold, "no collapsible roster line on screen").toBeTruthy();
     const baseId = fold!.baseId;
@@ -446,19 +374,6 @@ test.describe("endless mode panel layout", () => {
   });
 
   test("cap plus/minus adjusts count without toggling selection", async () => {
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
-    );
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() =>
-            Boolean(window.__DEFENSEGAME_E2E__?.api?.isEndlessPanelOpen()),
-          ),
-        { timeout: 15_000 },
-      )
-      .toBe(true);
-
     const enemyId = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.getEndlessSelectedEnemyId() ?? "",
     );
@@ -493,19 +408,6 @@ test.describe("endless mode panel layout", () => {
   });
 
   test("footer taps do not change hidden roster selection", async () => {
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
-    );
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() =>
-            Boolean(window.__DEFENSEGAME_E2E__?.api?.isEndlessPanelOpen()),
-          ),
-        { timeout: 15_000 },
-      )
-      .toBe(true);
-
     const initial = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.getEndlessSelectedEnemyId() ?? "",
     );
@@ -536,19 +438,6 @@ test.describe("endless mode panel layout", () => {
   });
 
   test("multi-select and per-type caps reach defense spawn", async () => {
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
-    );
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() =>
-            Boolean(window.__DEFENSEGAME_E2E__?.api?.isEndlessPanelOpen()),
-          ),
-        { timeout: 15_000 },
-      )
-      .toBe(true);
-
     const pair = await page.evaluate(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       const roster = api?.getEndlessRosterEnemyIds() ?? [];
