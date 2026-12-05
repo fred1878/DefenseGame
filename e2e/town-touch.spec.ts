@@ -1,5 +1,12 @@
-import { test, expect } from "@playwright/test";
-import { gotoE2E, startDefense } from "./helpers/game";
+import { test, expect, type Page } from "@playwright/test";
+import { startDefense } from "./helpers/game";
+import {
+  closeBootHandle,
+  closePanelIfOpen,
+  newTownBootedPage,
+  returnToTownIfNeeded,
+  type BootHandle,
+} from "./helpers/hooks";
 import {
   dragCanvas,
   getTapTarget,
@@ -8,10 +15,28 @@ import {
   waitForTapTargets,
 } from "./helpers/touch";
 
-test("drag-off Start night clears pressed visual and stays in Town", async ({
-  page,
-}) => {
-  await gotoE2E(page);
+// Boot once for the file: the Town and its buildings are the same every test.
+test.describe.configure({ mode: "serial" });
+
+let boot: BootHandle;
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  boot = await newTownBootedPage(browser);
+  page = boot.page;
+});
+
+test.afterAll(async () => {
+  await closeBootHandle(boot);
+});
+
+// Two tests end a night (one leaves the endless panel open); reset to Town.
+test.beforeEach(async () => {
+  await returnToTownIfNeeded(page);
+  await closePanelIfOpen(page, "endless");
+});
+
+test("drag-off Start night clears pressed visual and stays in Town", async () => {
   await waitForTapTargets(page, ["start-night"]);
   const start = await getTapTarget(page, "start-night");
   await dragCanvas(page, start.x, start.y, start.x, start.y - 200);
@@ -33,10 +58,7 @@ test("drag-off Start night clears pressed visual and stays in Town", async ({
     .toBe(true);
 });
 
-test("Haunted Well opens endless after campaign night when panel was left open", async ({
-  page,
-}) => {
-  await gotoE2E(page);
+test("Haunted Well opens endless after campaign night when panel was left open", async () => {
   await page.evaluate(() =>
     window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
   );
@@ -78,10 +100,7 @@ test("Haunted Well opens endless after campaign night when panel was left open",
     .toBe(true);
 });
 
-test("Haunted Well reopens endless panel after close and campaign night", async ({
-  page,
-}) => {
-  await gotoE2E(page);
+test("Haunted Well reopens endless panel after close and campaign night", async () => {
   await page.evaluate(() =>
     window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
   );
@@ -123,10 +142,7 @@ test("Haunted Well reopens endless panel after close and campaign night", async 
     .toBe(true);
 });
 
-test("Haunted Well opens endless panel without leaving Town", async ({
-  page,
-}) => {
-  await gotoE2E(page);
+test("Haunted Well opens endless panel without leaving Town", async () => {
   const target = await getTapTarget(
     page,
     "town-building-town_special_haunted_well",
@@ -145,10 +161,7 @@ test("Haunted Well opens endless panel without leaving Town", async ({
     .toBe(true);
 });
 
-test("@manual touch debug overlays town interactive hit rects", async ({
-  page,
-}) => {
-  await gotoE2E(page);
+test("@manual touch debug overlays town interactive hit rects", async () => {
   await page.evaluate(() => {
     window.__DEFENSEGAME_E2E__?.api?.setShowTouchInput(true);
   });
@@ -164,10 +177,7 @@ test("@manual touch debug overlays town interactive hit rects", async ({
     .toBeGreaterThanOrEqual(8);
 });
 
-test("start night via a real canvas tap on Gallows Square", async ({
-  page,
-}) => {
-  await gotoE2E(page);
+test("start night via a real canvas tap on Gallows Square", async () => {
   await tapGameButton(page, "start-night");
   await expect
     .poll(

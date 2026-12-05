@@ -5,9 +5,9 @@
  */
 import { test, expect } from "@playwright/test";
 import {
-  closeDefenseBootHandle,
+  closeBootHandle,
   newDefenseBootedPage,
-  type DefenseBootHandle,
+  type BootHandle,
 } from "./helpers/hooks";
 
 const GAME_WIDTH = 540;
@@ -21,14 +21,14 @@ const BOTTOM_HUD_STRIP_SHIFT_PX = 6;
 test.describe("defense HUD layout", () => {
   test.describe.configure({ mode: "serial" });
 
-  let boot: DefenseBootHandle;
+  let boot: BootHandle;
 
   test.beforeAll(async ({ browser }) => {
     boot = await newDefenseBootedPage(browser);
   });
 
   test.afterAll(async () => {
-    await closeDefenseBootHandle(boot);
+    await closeBootHandle(boot);
   });
 
   test("no bottom panel chrome, spell row left of MEL", async () => {
