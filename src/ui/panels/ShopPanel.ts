@@ -57,6 +57,11 @@ import {
   shopSections,
   type ActionView,
 } from "../gearPanel/shopPanelView";
+import { shopUpgradeView } from "../gearPanel/shopPanelLogic";
+import {
+  createShopUpgradeSheet,
+  type ShopUpgradeSheet,
+} from "../gearPanel/shopUpgradeSheet";
 
 /** First row of the grid: the taller slips still leave four rows above the item sheet. */
 const GRID_TOP = 214;
@@ -136,6 +141,8 @@ export class ShopPanel {
   private readonly actionBar: ActionBar;
   private readonly footnote: CardLabel;
   private readonly itemInfo: ItemInfoOverlay;
+  /** The mockup's upgrade sheet: the belt's Upgrade opens it instead of buying. */
+  private readonly upgradeSheet: ShopUpgradeSheet;
   private state: GearPanelState;
   private perPage = 8;
   private tornDown = false;
@@ -195,7 +202,7 @@ export class ShopPanel {
       "",
       "neutral",
       "arrowUp",
-      () => this.dispatch({ type: "upgradeShop" }),
+      () => this.openUpgradeSheet(),
       { size: BELT_BTN_TEXT, iconPx: BELT_BTN_MARK },
     );
     this.rerollBtn = kit.button(
@@ -304,6 +311,11 @@ export class ShopPanel {
       originY: 0.5,
     });
     this.itemInfo = createItemInfoOverlay(scene);
+    // Built on its first open: a shop that never upgrades never pays for it.
+    this.upgradeSheet = createShopUpgradeSheet(scene, this.skin, {
+      confirm: () => this.confirmUpgrade(),
+      close: () => this.upgradeSheet.close(),
+    });
     this.refresh();
     kit.whenTitleFontReady(() => {
       if (this.tornDown) return;
@@ -356,6 +368,28 @@ export class ShopPanel {
       fill: { type: "fillRequest" },
     };
     this.dispatch(cmd[id]);
+  }
+
+  /** Open the sheet on today's level: what the next one would buy. */
+  private openUpgradeSheet(): void {
+    const view = shopUpgradeView(this.ctx, this.getSave());
+    if (!view) return;
+    this.itemInfo.close();
+    this.upgradeSheet.open(view);
+  }
+
+  /**
+   * The sheet's confirm: buy the level, then show it again only when that was
+   * the last one (the mockup's "Fully upgraded" card), else give the grid back.
+   */
+  private confirmUpgrade(): void {
+    const shop = this.ctx.shop!.id;
+    const before = this.getSave().buildings[shop] ?? 0;
+    this.dispatch({ type: "upgradeShop" });
+    const view = shopUpgradeView(this.ctx, this.getSave());
+    const after = this.getSave().buildings[shop] ?? 0;
+    if (view?.maxed && after > before) this.upgradeSheet.open(view);
+    else this.upgradeSheet.close();
   }
 
   private dispatch(cmd: GearPanelCommand): void {
@@ -456,9 +490,11 @@ export class ShopPanel {
     paintLevelPlate(this.levelBox, skin.levelPlate);
     // The mockup's belt controls: uppercase, their price in the purse's own
     // lowercase `g`, and the same lit plate under the rank chip and both.
+    // Even at the cap the belt opens the sheet, which then reads "Fully
+    // upgraded" — the mockup keeps its maxed control tappable for that.
     this.upgradeBtn.set({
       label: lv.cost !== null ? `UPGRADE · ${lv.cost}g` : "MAX LEVEL",
-      enabled: lv.cost !== null,
+      enabled: lv.maxLevel > 0,
     });
     const showsReroll = lv.reroll > 0;
     this.rerollBtn.set({
@@ -645,6 +681,7 @@ export class ShopPanel {
     this.closed = true;
     playUiSfx(this.kit.scene, "panelClose");
     this.itemInfo.close();
+    this.upgradeSheet.close();
     this.modal.suspend();
     this.onDismiss?.();
   }
@@ -664,6 +701,7 @@ export class ShopPanel {
     const wasOpen = !this.closed;
     this.tornDown = true;
     this.itemInfo.destroy();
+    this.upgradeSheet.destroy();
     this.modal.close();
     if (wasOpen) this.onDismiss?.();
   }
@@ -691,6 +729,11 @@ export class ShopPanel {
       if (card.key !== null && card.tap) add(`shop-card-${i}`, card.tap);
     });
     if (this.detail.infoTap) add("shop-item-info", this.detail.infoTap);
+    const sheet = this.upgradeSheet.taps();
+    if (sheet) {
+      add("shop-upgrade-close", sheet.close);
+      if (sheet.confirm) add("shop-upgrade-confirm", sheet.confirm);
+    }
     this.actionBar.buttons.forEach((b, i) => {
       const id = this.actionBar.ids[i];
       if (id && b.visible && b.enabled) add(`shop-${id}`, b.tap);
