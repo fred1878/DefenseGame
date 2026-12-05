@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traitwright — affix reroll mockup</title>
+<style>
+  @font-face {
+    font-family: "Cinzel";
+    src: url("/mockups/assets/fonts/cinzel-400.woff2") format("woff2");
+    font-weight: 400 700;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "EB Garamond";
+    src: url("/mockups/assets/fonts/eb-garamond-400.woff2") format("woff2");
+    font-weight: 400 600;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Pixelify Sans";
+    src: url("/mockups/assets/fonts/PixelifySans-Variable.woff2") format("woff2");
+    font-weight: 400 700;
+    font-display: block;
+  }
+  @font-face {
+    font-family: "Departure Mono";
+    src: url("/mockups/assets/fonts/DepartureMono-Regular.woff2") format("woff2");
+    font-weight: 400;
+    font-display: block;
+  }
+
+  :root {
+    --abyss: #0c0a09;
+    --panel: #1a1613;
+    --raised: #241e19;
+    --slot: #12100d;
+    --selected: #2e2416;
+    --iron: #3d342c;
+    --steel: #6b625a;
+    --gold: #d4a64a;
+    --gold-bright: #fbbf24;
+    --text: #f4ede1;
+    --muted: #b5aa9a;
+    --tertiary: #7a7064;
+    --pos: #4ade80;
+    --neg: #f87171;
+    --buy: #8a5a0b;
+    --equip: #166534;
+    --sell: #881337;
+    --neutral: #3a322b;
+    --magic: #60a5fa;
+    --rare: #facc15;
+    --epic: #c084fc;
+    --parch: #e9d6b2;
+    --ink: #2b2117;
+    --rule: #a8863f;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background:
+      radial-gradient(1100px 700px at 50% -12%, #3c2a1a 0%, transparent 62%),
+      #0a0705;
+    font-family: "EB Garamond", Georgia, serif;
+    color: var(--ink);
+    padding: 34px 22px 60px;
+  }
+
+  .sheet {
+    position: relative;
+    max-width: 1180px;
+    margin: 0 auto 40px;
+    padding: 48px 56px 42px;
+    background:
+      radial-gradient(ellipse at 18% -4%, #fdf3d8 0%, transparent 58%),
+      url("/mockups/assets/paper.jpg");
+    background-size: cover, 620px;
+    background-color: var(--parch);
+    background-blend-mode: normal, multiply;
+    border: 1px solid #8a6a2a88;
+    box-shadow: 0 40px 90px -34px #000;
+  }
+  .eyebrow {
+    font-family: Cinzel, serif;
+    font-size: 10px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: #7c5b1d;
+    text-align: center;
+  }
+  h1 {
+    font-family: Cinzel, serif;
+    font-size: clamp(26px, 3.2vw, 38px);
+    text-align: center;
+    margin: 8px auto 10px;
+    color: #3a2a17;
+  }
+  .lede {
+    max-width: 820px;
+    margin: 0 auto 22px;
+    text-align: center;
+    font-size: 17px;
+    line-height: 1.45;
+    color: #4d3c29;
+  }
+  .goals {
+    display: flex; flex-wrap: wrap; gap: 8px 14px;
+    justify-content: center;
+    list-style: none;
+    padding: 0;
+    margin: 0 auto 28px;
+    max-width: 900px;
+    font-size: 14px;
+    color: #52341a;
+  }
+  .goals li {
+    padding: 4px 10px;
+    border: 1px solid #a8863f66;
+    background: #f6e9c888;
+  }
+
+  .block { margin-top: 36px; }
+  .block-head h2 {
+    font-family: Cinzel, serif;
+    font-size: 22px;
+    margin: 0 0 8px;
+    color: #3a2a17;
+  }
+  .block-head p {
+    margin: 0;
+    max-width: 900px;
+    line-height: 1.45;
+    color: #4d3c29;
+  }
+  .kicker {
+    font-family: Cinzel, serif;
+    font-size: 10px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: #8c2b24;
+    margin-bottom: 6px;
+  }
+  .board-row {
+    display: flex; flex-wrap: wrap; gap: 24px;
+    align-items: flex-start; justify-content: center;
+    margin-top: 18px;
+  }
+  .notes {
+    flex: 1 1 280px;
+    max-width: 360px;
+    font-size: 15px;
+    line-height: 1.42;
+    color: #4d3c29;
+  }
+  .notes h3 {
+    font-family: Cinzel, serif;
+    font-size: 14px;
+    margin: 0 0 8px;
+    color: #3a2a17;
+  }
+  .notes ul { margin: 0; padding-left: 1.1em; }
+  .notes li { margin-bottom: 6px; }
+  .notes code {
+    font-family: "Departure Mono", monospace;
+    font-size: 12px;
+    background: #e0cfa088;
+    padding: 1px 4px;
+  }
+  .pin {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-left: 3px solid var(--rule);
+    background: #f0e2c566;
+    font-size: 14px;
+  }
+
+  .phone {
+    flex: 0 0 auto;
+    padding: 13px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #2a2118, #0f0a06);
+    border: 1px solid #6b625a;
+    box-shadow: 0 34px 60px -26px #000;
+  }
+  .screen {
+    position: relative;
+    width: 540px; height: 1200px;
+    padding: 16px;
+    display: flex; flex-direction: column;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--abyss);
+    color: var(--text);
+    font-family: "EB Garamond", Georgia, serif;
+    box-shadow: inset 0 0 0 1px #000;
+  }
+  .screen::after {
+    content: "";
+    position: absolute; inset: 0;
+    pointer-events: none;
+    background: radial-gradient(120% 70% at 50% 0%, #ffd88a0a, transparent 50%);
+  }
+
+  .ic { display: inline-block; flex: 0 0 auto; fill: currentColor; vertical-align: -0.12em; }
+
+  /* ---- in-game panel chrome ---- */
+  .dg-head {
+    position: relative;
+    z-index: 2;
+    padding: 4px 2px 10px;
+    border-bottom: 1px solid var(--iron);
+    margin-bottom: 8px;
+  }
+  .dg-row {
+    display: flex; align-items: center; gap: 10px;
+    min-height: 44px;
+  }
+  .dg-title {
+    font-family: "Pixelify Sans", system-ui, sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: .5px;
+    color: var(--text);
+    text-shadow: 0 2px 0 #000;
+  }
+  .dg-sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .dg-gold {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 5px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--gold);
+    background: var(--raised);
+    font-family: "Departure Mono", monospace;
+    font-size: 14px;
+    color: var(--gold-bright);
+  }
+  .dg-close {
+    width: 36px; height: 36px;
+    display: grid; place-items: center;
+    border-radius: 8px;
+    border: 1px solid #fb7185;
+    background: var(--sell);
+    color: #fecdd3;
+    margin-left: 8px;
+  }
+
+  .mode-tabs {
+    display: flex; gap: 6px;
+    margin-top: 10px;
+  }
+  .mode-tab {
+    flex: 1;
+    height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--iron);
+    background: var(--neutral);
+    color: var(--muted);
+    font-family: Cinzel, serif;
+    font-size: 10px;
+    letter-spacing: 1.8px;
+    text-transform: uppercase;
+    cursor: pointer;
+  }
+  .mode-tab.active {
+    border-color: var(--gold);
+    background: var(--selected);
+    color: var(--gold-bright);
+    box-shadow: inset 0 0 0 1px #fbbf2433;
+  }
+
+  .sec-row {
+    display: flex; align-items: center;
+    margin: 8px 0 6px;
+    font-family: Cinzel, serif;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .sec-row .sort {
+    margin-left: auto;
+    display: flex; align-items: center; gap: 4px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--steel);
+    background: var(--neutral);
+    font-size: 9px;
+    letter-spacing: 1px;
+  }
+  .pager {
+    margin-left: 8px;
+    display: flex; gap: 4px;
+    color: var(--tertiary);
+    font-family: "Departure Mono", monospace;
+    font-size: 11px;
+  }
+  .pager button {
+    width: 22px; height: 22px;
+    border: 1px solid var(--iron);
+    background: var(--raised);
+    color: var(--muted);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+  }
+
+  .bag-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 60px);
+    gap: 8px;
+    justify-content: start;
+    margin-bottom: 10px;
+  }
+  .tile {
+    width: 60px; height: 60px;
+    border-radius: 10px;
+    border: 2px solid var(--iron);
+    background: var(--slot);
+    position: relative;
+    cursor: pointer;
+    display: grid; place-items: center;
+  }
+  .tile.sel {
+    border-color: var(--gold-bright);
+    background: var(--selected);
+    box-shadow: 0 0 0 1px #fbbf2444;
+  }
+  .tile .lvl {
+    position: absolute; right: 4px; bottom: 2px;
+    font-family: "Departure Mono", monospace;
+    font-size: 9px;
+    color: var(--tertiary);
+  }
+  .tile .mark {
+    width: 32px; height: 32px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #3a322b, #12100d);
+    border: 1px solid var(--iron);
+    display: grid; place-items: center;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .tile.empty { opacity: .35; cursor: default; }
+
+  .chips {
+    display: grid;
+    grid-template-columns: repeat(5, 96px);
+    gap: 7px 7px;
+    margin-bottom: 8px;
+    min-height: 80px;
+  }
+  .chip {
+    height: 32px;
+    border-radius: 12px;
+    border: 1px solid var(--iron);
+    background: var(--raised);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+    display: grid; place-items: center;
+    padding: 0 6px;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .chip.ready { border-color: var(--pos); color: var(--pos); }
+  .chip.sel { border-color: var(--gold); color: var(--gold-bright); background: var(--selected); }
+
+  .detail {
+    flex: 1;
+    min-height: 0;
+    border-radius: 12px;
+    border: 1px solid var(--iron);
+    background: var(--panel);
+    padding: 12px 14px 10px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .detail .name {
+    font-family: "Pixelify Sans", sans-serif;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+  .detail .name.rare { color: var(--rare); }
+  .detail .name.magic { color: var(--magic); }
+  .detail .sub {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 4px 0 10px;
+  }
+  .dline {
+    display: flex; gap: 8px; align-items: baseline;
+    font-size: 14px;
+    line-height: 1.35;
+    margin-bottom: 4px;
+  }
+  .dline .tag {
+    flex: 0 0 auto;
+    font-family: Cinzel, serif;
+    font-size: 8px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--tertiary);
+    min-width: 52px;
+  }
+  .dline .val { color: var(--text); }
+  .dline .val.high { color: var(--pos); }
+  .dline .val.dim { color: var(--tertiary); }
+
+  .affix-pick {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed var(--iron);
+  }
+  .affix-pick .hint {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .affix-btn {
+    width: 100%;
+    text-align: left;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    border-radius: 10px;
+    border: 1px solid var(--iron);
+    background: var(--raised);
+    color: var(--text);
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .affix-btn .side {
+    font-family: Cinzel, serif;
+    font-size: 8px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--tertiary);
+  }
+  .affix-btn.pick {
+    border-color: var(--gold);
+    background: var(--selected);
+    box-shadow: inset 0 0 0 1px #fbbf2433;
+  }
+  .affix-btn.locked {
+    opacity: .55;
+    cursor: not-allowed;
+  }
+
+  .actions {
+    display: flex; gap: 8px;
+    margin-top: 10px;
+  }
+  .btn {
+    flex: 1;
+    height: 50px;
+    border-radius: 10px;
+    border: 1px solid;
+    font-family: Cinzel, serif;
+    font-size: 10px;
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    cursor: pointer;
+    color: var(--text);
+  }
+  .btn.sell { background: var(--sell); border-color: #fb7185; }
+  .btn.equip { background: var(--equip); border-color: var(--pos); }
+  .btn.buy { background: var(--buy); border-color: var(--gold); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn.wide { flex: 1 1 100%; }
+
+  .foot {
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--muted);
+    min-height: 36px;
+  }
+  .foot.gold { color: var(--gold-bright); }
+
+  .workshop {
+    flex: 1;
+    margin-top: 12px;
+    border-radius: 8px;
+    background:
+      linear-gradient(180deg, #241e19aa, #12100ddd),
+      url("/public/assets/ui/traitwright/traitwright-workshop.jpg") center/cover;
+    opacity: .92;
+    min-height: 180px;
+  }
+
+  .modal {
+    position: absolute; inset: 0;
+    z-index: 20;
+    display: none;
+    align-items: center; justify-content: center;
+    padding: 24px;
+    background: #0c0a09dd;
+  }
+  .modal.open { display: flex; }
+  .modal-card {
+    width: 100%;
+    max-width: 420px;
+    border-radius: 12px;
+    border: 1px solid var(--gold);
+    background: var(--panel);
+    padding: 18px 18px 14px;
+    box-shadow: 0 24px 48px #000;
+  }
+  .modal-card h3 {
+    font-family: Cinzel, serif;
+    font-size: 16px;
+    margin: 0 0 10px;
+    color: var(--gold-bright);
+  }
+  .modal-card p { margin: 0 0 10px; font-size: 15px; color: var(--muted); line-height: 1.4; }
+  .swap {
+    display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px;
+    align-items: center;
+    margin: 12px 0 14px;
+    font-size: 14px;
+  }
+  .swap .box {
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--iron);
+    background: var(--raised);
+    text-align: center;
+  }
+  .swap .arr { color: var(--gold); font-size: 22px; }
+  .modal-actions { display: flex; gap: 8px; }
+  .modal-actions .btn { height: 44px; }
+
+  .cap {
+    text-align: center;
+    font-size: 13px;
+    color: #77613f;
+    margin-top: 8px;
+    font-style: italic;
+  }
+
+  @media (max-width: 640px) {
+    .phone { zoom: .58; }
+    body { padding: 16px 10px 40px; }
+    .sheet { padding: 28px 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="eyebrow">Traitwright's Hall · design mockup</div>
+  <h1>Affix rerolls at the Traitwright</h1>
+  <p class="lede">
+    The hall already moves <b>traits</b> between items (salvage → learn, imprint for gold).
+    This mockup adds a second mode — <b>Reforge</b> — that rerolls one rolled affix on a bag item,
+    using the same ilvl pool as generation. ROADMAP already points at “reforging affixes” at town smiths;
+    putting it here keeps all <i>item surgery</i> in one building and reuses the bag grid the panel already trusts.
+  </p>
+  <ul class="goals">
+    <li>Mode tabs: Traits · Reforge</li>
+    <li>Tap an affix row to reroll it</li>
+    <li>Bag-only, same as imprint</li>
+    <li>Price scales with ilvl + tier</li>
+    <li>Confirm sheet shows before → after</li>
+    <li>Pure rules in new <code>affixSmith</code> module</li>
+  </ul>
+
+  <section class="block">
+    <div class="block-head">
+      <div class="kicker">Plate I · Today</div>
+      <h2>Traits mode (shipped)</h2>
+      <p>Salvage teaches a learnable trait; known traits imprint onto a selected bag piece. Equipped gear never appears in the grid.</p>
+    </div>
+    <div class="board-row">
+      <div>
+        <div class="phone"><div class="screen" id="screenTraits"></div></div>
+        <p class="cap">Static board · traits only</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head">
+      <div class="kicker">Plate II · Proposal</div>
+      <h2>Reforge mode — pick one affix, pay once</h2>
+      <p>
+        The known-trait chip band hides in Reforge; the detail card grows into an affix picker.
+        Base implicit and traits stay fixed; only prefix/suffix rows that came from the affix roll are eligible.
+        Uniques refuse rows that are authored stats, not rolled affixes.
+      </p>
+    </div>
+    <div class="board-row">
+      <div>
+        <div class="phone"><div class="screen" id="screenReforge"></div></div>
+        <p class="cap">Interactive · tap tiles, affixes, and Reforge</p>
+      </div>
+      <aside class="notes">
+        <h3>UI choices</h3>
+        <ul>
+          <li><b>Tabs, not a third foot button</b> — salvage and imprint are a pair; reroll is a different intent and would crowd the 250×50 action row.</li>
+          <li><b>Affix rows in the detail card</b> — same scroll region players already read before imprinting; roll quality keeps green top-band ink from <code>gearPanelView</code>.</li>
+          <li><b>Confirm sheet</b> — reroll is irreversible; show old → new name and stat line before gold leaves (trader reroll is stock-only; this is sharper).</li>
+          <li><b>Footnote copies imprint tone</b> — “Equip something else first” / “Commons carry no affixes” / “Not enough gold”.</li>
+        </ul>
+        <h3>Rules sketch (for implementation)</h3>
+        <ul>
+          <li>Eligible: magic+ bag item with ≥1 rolled affix on the chosen index.</li>
+          <li>Slot-locked: a prefix reroll draws prefixes only (<code>itemGen</code> pool at ilvl).</li>
+          <li>Traits, base implicit, item level, rarity, and uid unchanged.</li>
+          <li>Cost: <code>round((10 + 5×ilvl + 8×tier) / 5) × 5</code> gold (mock constant in the interactive phone).</li>
+          <li>Data: no save version bump if reroll only mutates <code>ItemInstance.affixes[]</code> like loot already does.</li>
+        </ul>
+        <div class="pin">Open with <code>python3 mockups/serve.py</code> and visit <code>/mockups/traitwright-affix-reroll.html</code> (fonts and workshop art load from the repo root).</div>
+      </aside>
+    </div>
+  </section>
+</div>
+
+<script>
+const icon = (id, n = 16) =>
+  `<svg class="ic" width="${n}" height="${n}" aria-hidden="true"><use href="/mockups/assets/fantasy-icons.svg#${id}"></use></svg>`;
+
+const SAMPLE_BAG = [
+  { uid: 12, mark: "CH", lvl: 11, rarity: "magic", name: "Runed Chain Hauberk", slot: "Chest · ilvl 11",
+    lines: [
+      { tag: "Base", val: "+4 Armour", dim: true },
+      { tag: "Prefix", val: "+12 Max HP", high: true },
+      { tag: "Suffix", val: "+3% Move speed" },
+      { tag: "Trait", val: "Nimble", dim: true },
+    ],
+    affixes: [
+      { id: "hp", label: "+12 Max HP", position: "prefix", tier: 2, high: true },
+      { id: "spd", label: "+3% Move speed", position: "suffix", tier: 1 },
+    ],
+    traitLearn: null,
+  },
+  { uid: 9, mark: "LG", lvl: 14, rarity: "rare", name: "Sturdy Plated Greaves of the Gate", slot: "Legs · ilvl 14",
+    lines: [
+      { tag: "Base", val: "+6 Armour", dim: true },
+      { tag: "Prefix", val: "Sturdy · +10 Armour" },
+      { tag: "Suffix", val: "of the Gate · +8 Max HP" },
+      { tag: "Family", val: "Frostbound (1 piece)", dim: true },
+    ],
+    affixes: [
+      { id: "sturdy", label: "Sturdy · +10 Armour", position: "prefix", tier: 2 },
+      { id: "gate", label: "of the Gate · +8 Max HP", position: "suffix", tier: 2 },
+    ],
+    traitLearn: null,
+  },
+  { uid: 4, mark: "HM", lvl: 8, rarity: "magic", name: "Keen Steel Helm", slot: "Helm · ilvl 8",
+    lines: [
+      { tag: "Base", val: "+3 Armour", dim: true },
+      { tag: "Prefix", val: "+6% Crit chance", high: true },
+      { tag: "Trait", val: "Keen", dim: true },
+    ],
+    affixes: [{ id: "crit", label: "+6% Crit chance", position: "prefix", tier: 2, high: true }],
+    traitLearn: { label: "Keen" },
+  },
+];
+
+const KNOWN_TRAITS = ["Keen", "Nimble", "Swift", "Wallforged", "Hungry", "Runed", "Twin", "Cursed"];
+
+function rerollCost(item, affix) {
+  const tier = affix?.tier ?? 1;
+  return Math.round((10 + 5 * item.lvl + 8 * tier) / 5) * 5;
+}
+
+function emptyTiles(selectedUid) {
+  const cells = [];
+  for (let i = 0; i < 21; i++) {
+    const it = SAMPLE_BAG[i];
+    if (it) {
+      cells.push(`<button type="button" class="tile${it.uid === selectedUid ? " sel" : ""}" data-uid="${it.uid}">
+        <span class="mark">${it.mark}</span><span class="lvl">${it.lvl}</span>
+      </button>`);
+    } else {
+      cells.push(`<div class="tile empty"></div>`);
+    }
+  }
+  return `<div class="bag-grid">${cells.join("")}</div>`;
+}
+
+function detailLines(item) {
+  return item.lines
+    .map((l) => `<div class="dline"><span class="tag">${l.tag}</span><span class="val${l.high ? " high" : ""}${l.dim ? " dim" : ""}">${l.val}</span></div>`)
+    .join("");
+}
+
+function renderTraitsStatic() {
+  const item = SAMPLE_BAG[2];
+  document.getElementById("screenTraits").innerHTML = `
+    <div class="dg-head">
+      <div class="dg-row">
+        <div>
+          <div class="dg-title">${icon("sparkles", 20)} Traitwright</div>
+          <div class="dg-sub">8 traits known · 14 in bag</div>
+        </div>
+        <div class="dg-gold">${icon("coins", 14)} 240g</div>
+        <div class="dg-close">${icon("close", 18)}</div>
+      </div>
+    </div>
+    <div class="sec-row">Bag <span class="pager">‹ <span>1/1</span> ›</span>
+      <span class="sort">${icon("bag", 12)} Level</span>
+    </div>
+    ${emptyTiles(4)}
+    <div class="sec-row">Known traits <span class="pager">‹ <span>1/2</span> ›</span></div>
+    <div class="chips">${KNOWN_TRAITS.slice(0, 10).map((t, i) =>
+      `<div class="chip${t === "Keen" ? " sel ready" : ""}">${t}</div>`).join("")}</div>
+    <div class="detail">
+      <div class="name magic">${item.name}</div>
+      <div class="sub">${item.slot}</div>
+      ${detailLines(item)}
+    </div>
+    <div class="actions">
+      <button type="button" class="btn sell" disabled>${icon("hammer", 14)} Salvage · learn Keen</button>
+      <button type="button" class="btn equip">${icon("sparkles", 14)} Imprint Keen · 65g</button>
+    </div>
+    <div class="foot">Salvaging destroys the item and teaches Keen for good.</div>
+  `;
+}
+
+function mountReforge() {
+  const root = document.getElementById("screenReforge");
+  const state = { mode: "reforge", uid: 9, affixId: "gate", note: null, modal: false };
+
+  const item = () => SAMPLE_BAG.find((i) => i.uid === state.uid) ?? SAMPLE_BAG[1];
+  const affix = () => item().affixes.find((a) => a.id === state.affixId) ?? item().affixes[0];
+
+  const previewRoll = () => {
+    const pos = affix().position;
+    return pos === "prefix"
+      ? { label: "Balanced · +9 Armour", tier: 2 }
+      : { label: "of the Fox · +5% Crit chance", tier: 2, high: true };
+  };
+
+  function paint() {
+    const it = item();
+    const ax = affix();
+    const cost = rerollCost(it, ax);
+    const chipsHidden = state.mode === "reforge";
+
+    root.innerHTML = `
+      <div class="dg-head">
+        <div class="dg-row">
+          <div>
+            <div class="dg-title">${icon("sparkles", 20)} Traitwright</div>
+            <div class="dg-sub">${state.mode === "traits" ? "8 traits known · 14 in bag" : "Reforge · bag items only"}</div>
+          </div>
+          <div class="dg-gold">${icon("coins", 14)} 240g</div>
+          <div class="dg-close">${icon("close", 18)}</div>
+        </div>
+        <div class="mode-tabs">
+          <button type="button" class="mode-tab${state.mode === "traits" ? " active" : ""}" data-mode="traits">Traits</button>
+          <button type="button" class="mode-tab${state.mode === "reforge" ? " active" : ""}" data-mode="reforge">Reforge</button>
+        </div>
+      </div>
+      <div class="sec-row">Bag <span class="pager">‹ <span>1/1</span> ›</span>
+        <span class="sort">${icon("bag", 12)} Level</span>
+      </div>
+      ${emptyTiles(state.uid)}
+      ${chipsHidden ? "" : `
+        <div class="sec-row">Known traits <span class="pager">‹ <span>1/2</span> ›</span></div>
+        <div class="chips">${KNOWN_TRAITS.slice(0, 5).map((t) => `<div class="chip">${t}</div>`).join("")}</div>
+      `}
+      <div class="detail">
+        <div class="name ${it.rarity}">${it.name}</div>
+        <div class="sub">${it.slot}</div>
+        ${state.mode === "traits" ? detailLines(it) : `
+          ${it.lines.filter((l) => ["Base", "Trait", "Family"].includes(l.tag)).map((l) =>
+            `<div class="dline"><span class="tag">${l.tag}</span><span class="val${l.dim ? " dim" : ""}">${l.val}</span></div>`).join("")}
+          <div class="affix-pick">
+            <div class="hint">Tap the affix to reforge. Position stays; name and values reroll.</div>
+            ${it.affixes.map((a) => `
+              <button type="button" class="affix-btn${a.id === state.affixId ? " pick" : ""}" data-affix="${a.id}">
+                <span class="${a.high ? "val high" : ""}">${a.label}</span>
+                <span class="side">${a.position}</span>
+              </button>`).join("")}
+          </div>
+        `}
+      </div>
+      ${state.mode === "traits" ? `
+        <div class="actions">
+          <button type="button" class="btn sell" disabled>${icon("hammer", 14)} Salvage</button>
+          <button type="button" class="btn equip" disabled>${icon("sparkles", 14)} Imprint</button>
+        </div>
+      ` : `
+        <div class="actions">
+          <button type="button" class="btn buy wide" id="btnReroll">${icon("refresh", 14)} Reroll ${ax.label.split("·")[0].trim()} · ${cost}g</button>
+        </div>
+      `}
+      <div class="foot${state.note ? " gold" : ""}">${state.note ?? (state.mode === "reforge"
+        ? `Same ${ax.position} pool at ilvl ${it.lvl}. Traits and base stay.`
+        : "Pick a bag item, then a known trait to imprint it.")}</div>
+      <div class="modal${state.modal ? " open" : ""}" id="modal">
+        <div class="modal-card">
+          <h3>Confirm reforge</h3>
+          <p>Gold is spent when you confirm. The item keeps its level, rarity, traits, and other affixes.</p>
+          <div class="swap">
+            <div class="box">${ax.label}</div>
+            <div class="arr">→</div>
+            <div class="box">${previewRoll().label}</div>
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn sell" id="modalCancel">Cancel</button>
+            <button type="button" class="btn buy" id="modalOk">${icon("coins", 14)} Pay ${cost}g</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    root.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => {
+      state.mode = b.dataset.mode;
+      state.note = null;
+      paint();
+    }));
+    root.querySelectorAll("[data-uid]").forEach((b) => b.addEventListener("click", () => {
+      state.uid = Number(b.dataset.uid);
+      const next = item();
+      state.affixId = next.affixes[0]?.id ?? state.affixId;
+      state.note = null;
+      paint();
+    }));
+    root.querySelectorAll("[data-affix]").forEach((b) => b.addEventListener("click", () => {
+      state.affixId = b.dataset.affix;
+      paint();
+    }));
+    const rr = root.querySelector("#btnReroll");
+    if (rr) rr.addEventListener("click", () => { state.modal = true; paint(); });
+    const ok = root.querySelector("#modalOk");
+    if (ok) ok.addEventListener("click", () => {
+      const roll = previewRoll();
+      const target = item().affixes.find((a) => a.id === state.affixId);
+      if (target) {
+        target.label = roll.label;
+        target.tier = roll.tier;
+        target.high = !!roll.high;
+        const line = item().lines.find((l) => l.tag.toLowerCase() === target.position);
+        if (line) {
+          line.val = roll.label;
+          line.high = !!roll.high;
+        }
+      }
+      state.modal = false;
+      state.note = `Reforged — ${roll.label}.`;
+      paint();
+    });
+    const cancel = root.querySelector("#modalCancel");
+    if (cancel) cancel.addEventListener("click", () => { state.modal = false; paint(); });
+  }
+
+  paint();
+}
+
+renderTraitsStatic();
+mountReforge();
+</script>
+</body>
+</html>
