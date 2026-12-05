@@ -24,7 +24,7 @@ Outputs (public/assets/town/iso/):
   town-iso-lit.{json,png}    tappable buildings: full colour, ~12% brighter
   town-iso-dim*.{json,png}   scenery: desaturated, darkened, cool tint (tint per item at runtime)
   town-iso-ground.{json,png} Antahonist ground tiles + corner autotiles, darkened/desaturated
-  town-iso-fog-{1,2,3}.png   fog outside the town footprint (alpha), drawn over the ground
+  town-iso-fog-{1,2,3}.webp  fog outside the town footprint (alpha), drawn over the ground
   town-iso-vignette.png      screen vignette, town-iso-light.png (additive light), town-iso-smoke.png
 """
 import json, os, subprocess, sys
@@ -247,8 +247,10 @@ def main():
         a[..., 0], a[..., 1], a[..., 2] = 16, 17, 24
         a[..., 3] = (fog * 255).astype(np.uint8)
         im = Image.fromarray(a).crop(CROP).resize((225, 500), Image.LANCZOS)
-        im.save(os.path.join(OUT, f'town-iso-fog-{i}.png'), optimize=True)
-        written.append(f'town-iso-fog-{i}.png')
+        # WebP q90: a quarter of the PNG bytes, and the town draws this at a
+        # 2.4x upscale anyway (mean abs error 0.7/255 against the source).
+        im.save(os.path.join(OUT, f'town-iso-fog-{i}.webp'), quality=90, method=6)
+        written.append(f'town-iso-fog-{i}.webp')
     vg = np.clip(1 - (((xx - 540) / 760) ** 2 + ((yy - 1300) / 1500) ** 2) * 0.55, 0.35, 1)
     a = np.zeros((H, W, 4), np.uint8)
     a[..., 3] = ((1 - vg) * 255).astype(np.uint8)

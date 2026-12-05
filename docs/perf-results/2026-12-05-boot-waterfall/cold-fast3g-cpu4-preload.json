@@ -1,0 +1,775 @@
+{
+  "scenario": "cold",
+  "dist": "dist",
+  "profile": "fast3g",
+  "cpuThrottle": 4,
+  "link": {
+    "bytesPerSec": 200000,
+    "rttMs": 150
+  },
+  "summary": {
+    "nosw": {
+      "runs": 2,
+      "handoffMs": 10193.1,
+      "prefetchMs": 22675.3,
+      "bootMs": {
+        "assets": 3296.9,
+        "data": 2086.5,
+        "freshCheck": 23.9,
+        "gamemainImport": 5103.9,
+        "phaserImport": 167.7,
+        "phaserGameInit": 72.2
+      },
+      "servedKBAtHandoff": 1593,
+      "servedKBAtPrefetch": 3521,
+      "requestsAtHandoff": 149,
+      "longTaskMs": 2348,
+      "repeatVisitMs": 3488.3,
+      "swPrecachedEntries": 0
+    }
+  },
+  "runs": [
+    {
+      "label": "cold-nosw-0",
+      "profile": "fast3g",
+      "cpuThrottle": 4,
+      "serviceWorker": false,
+      "navigationToHandoffMs": 10193.1,
+      "navigationToPrefetchDoneMs": 22654.2,
+      "serverWallMs": {
+        "handoff": 10065,
+        "prefetch": 22556
+      },
+      "pwaMs": 1796470758678,
+      "paints": {
+        "first-paint": 133.2,
+        "first-contentful-paint": 133.2
+      },
+      "nav": {
+        "ttfb": 81.8,
+        "dcl": 217.6,
+        "load": 222.2
+      },
+      "boot": {
+        "defensegame:ensure-fresh-build": 23.9,
+        "defensegame:gamemain-import": 5005.2,
+        "defensegame:phaser-import": 167.5,
+        "defensegame:phaser-game-init": 72.2,
+        "defensegame:boot-assets": 3229.3,
+        "defensegame:boot-data": 2086.5
+      },
+      "marks": {
+        "defensegame:bootstrap-start": 187.9,
+        "defensegame:ensure-fresh-build-start": 188.1,
+        "defensegame:gamemain-import-start": 188.5,
+        "defensegame:ensure-fresh-build-end": 212,
+        "defensegame:phaser-import-start": 5164.6,
+        "defensegame:gamemain-import-end": 5193.7,
+        "defensegame:phaser-import-end": 5332.1,
+        "defensegame:phaser-game-start": 5332.8,
+        "defensegame:phaser-game-end": 5405,
+        "defensegame:boot-start": 5515.2,
+        "defensegame:boot-assets-start": 5515.2,
+        "defensegame:boot-data-start": 5544.1,
+        "defensegame:boot-data-end": 7630.6,
+        "defensegame:boot-assets-end": 8744.5,
+        "defensegame:town-handoff": 8864,
+        "defensegame:town-prefetch-start": 9561.6
+      },
+      "longTasks": [
+        {
+          "start": 4838.699999999255,
+          "dur": 355
+        },
+        {
+          "start": 5330.699999999255,
+          "dur": 84
+        },
+        {
+          "start": 5452.39999999851,
+          "dur": 98
+        },
+        {
+          "start": 7356.0999999996275,
+          "dur": 76
+        },
+        {
+          "start": 7934.199999999255,
+          "dur": 147
+        },
+        {
+          "start": 8090.0999999996275,
+          "dur": 205
+        },
+        {
+          "start": 8669.5,
+          "dur": 194
+        },
+        {
+          "start": 8864.89999999851,
+          "dur": 1189
+        }
+      ],
+      "longTaskTotalMs": 2348,
+      "served": {
+        "atHandoff": {
+          "requests": 149,
+          "bytes": 1631244,
+          "pageBytes": 1419975,
+          "workerRequests": 16,
+          "workerBytes": 211269,
+          "byKind": {
+            "html": {
+              "requests": 1,
+              "bytes": 932
+            },
+            "js": {
+              "requests": 18,
+              "bytes": 477983
+            },
+            "image": {
+              "requests": 111,
+              "bytes": 1067607
+            },
+            "json": {
+              "requests": 17,
+              "bytes": 39294
+            },
+            "font": {
+              "requests": 2,
+              "bytes": 45428
+            }
+          }
+        },
+        "atPrefetch": {
+          "requests": 401,
+          "bytes": 3605183,
+          "pageBytes": 3271792,
+          "workerRequests": 23,
+          "workerBytes": 333391,
+          "byKind": {
+            "html": {
+              "requests": 1,
+              "bytes": 932
+            },
+            "js": {
+              "requests": 25,
+              "bytes": 600105
+            },
+            "image": {
+              "requests": 334,
+              "bytes": 2730438
+            },
+            "json": {
+              "requests": 23,
+              "bytes": 41277
+            },
+            "font": {
+              "requests": 3,
+              "bytes": 68360
+            },
+            "audio": {
+              "requests": 15,
+              "bytes": 164071
+            }
+          }
+        }
+      },
+      "requestsAtHandoff": 116,
+      "backgroundRequests": 287,
+      "sw": {
+        "registrations": 0,
+        "states": [],
+        "cacheNames": [],
+        "cachedEntries": 0,
+        "controller": false
+      },
+      "slowest": [
+        {
+          "url": "/assets/town/iso/town-iso-dim.webp",
+          "type": "link",
+          "start": 96.6,
+          "dur": 4994,
+          "transfer": 311122,
+          "encoded": 310822
+        },
+        {
+          "url": "/assets/phaser-Bm1s_J98.js",
+          "type": "other",
+          "start": 96.5,
+          "dur": 4733.6,
+          "transfer": 265377,
+          "encoded": 265077
+        },
+        {
+          "url": "/assets/town/iso/town-iso-lit.webp",
+          "type": "link",
+          "start": 96.6,
+          "dur": 4126.8,
+          "transfer": 187028,
+          "encoded": 186728
+        },
+        {
+          "url": "/assets/debugEconomy-un3t3e2u.js",
+          "type": "script",
+          "start": 211.2,
+          "dur": 3684.6,
+          "transfer": 478,
+          "encoded": 178
+        },
+        {
+          "url": "/assets/wavePlannerTiming-B-f_uQvq.js",
+          "type": "script",
+          "start": 207.8,
+          "dur": 3441.7,
+          "transfer": 453,
+          "encoded": 153
+        },
+        {
+          "url": "/assets/gearPanelView-BJ-_S9yz.js",
+          "type": "script",
+          "start": 204.6,
+          "dur": 3417.9,
+          "transfer": 5738,
+          "encoded": 5438
+        },
+        {
+          "url": "/assets/coinEconomySfx-BLqTLhjl.js",
+          "type": "script",
+          "start": 204.6,
+          "dur": 3335.1,
+          "transfer": 658,
+          "encoded": 358
+        },
+        {
+          "url": "/assets/GameState-DGB1JkVT.js",
+          "type": "script",
+          "start": 194.9,
+          "dur": 3067.9,
+          "transfer": 71628,
+          "encoded": 71328
+        },
+        {
+          "url": "/assets/dgPanelKit-C-yX9dHE.js",
+          "type": "script",
+          "start": 201.4,
+          "dur": 3056.9,
+          "transfer": 17591,
+          "encoded": 17291
+        },
+        {
+          "url": "/assets/endlessLimits-Djesj-rg.js",
+          "type": "script",
+          "start": 203.9,
+          "dur": 2973.8,
+          "transfer": 405,
+          "encoded": 105
+        },
+        {
+          "url": "/assets/gameMain-D4g6eK4Z.js",
+          "type": "script",
+          "start": 192,
+          "dur": 2486.2,
+          "transfer": 83668,
+          "encoded": 83368
+        },
+        {
+          "url": "/assets/screenLayout-BVa1DVKN.js",
+          "type": "script",
+          "start": 201.3,
+          "dur": 2214.6,
+          "transfer": 3574,
+          "encoded": 3274
+        }
+      ],
+      "largest": [
+        {
+          "url": "/assets/town/iso/town-iso-dim.webp",
+          "kb": 304,
+          "start": 96.6,
+          "dur": 4994
+        },
+        {
+          "url": "/assets/phaser-Bm1s_J98.js",
+          "kb": 259,
+          "start": 96.5,
+          "dur": 4733.6
+        },
+        {
+          "url": "/assets/town/iso/town-iso-lit.webp",
+          "kb": 183,
+          "start": 96.6,
+          "dur": 4126.8
+        },
+        {
+          "url": "/assets/ui/traitwright/traitwright-workshop.jpg",
+          "kb": 105,
+          "start": 5531.2,
+          "dur": 1789.3
+        },
+        {
+          "url": "/assets/gameMain-D4g6eK4Z.js",
+          "kb": 82,
+          "start": 192,
+          "dur": 2486.2
+        },
+        {
+          "url": "/assets/GameState-DGB1JkVT.js",
+          "kb": 70,
+          "start": 194.9,
+          "dur": 3067.9
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-1.png",
+          "kb": 67,
+          "start": 5526.1,
+          "dur": 1231.5
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-2.png",
+          "kb": 58,
+          "start": 5526.5,
+          "dur": 1122.8
+        },
+        {
+          "url": "/assets/town/iso/town-iso-ground.png",
+          "kb": 32,
+          "start": 96.6,
+          "dur": 1328.8
+        },
+        {
+          "url": "/assets/ui/icons/ui-icons-48.png",
+          "kb": 29,
+          "start": 7507.3,
+          "dur": 937.8
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-3.png",
+          "kb": 25,
+          "start": 5526.7,
+          "dur": 743.8
+        },
+        {
+          "url": "/fonts/pixelify-sans/PixelifySans-Variable.woff2?v=e2e-local",
+          "kb": 23,
+          "start": 5543.9,
+          "dur": 854.9
+        },
+        {
+          "url": "/fonts/departure-mono/DepartureMono-Regular.woff2?v=e2e-local",
+          "kb": 22,
+          "start": 5544,
+          "dur": 886.9
+        },
+        {
+          "url": "/assets/dgPanelKit-C-yX9dHE.js",
+          "kb": 17,
+          "start": 201.4,
+          "dur": 3056.9
+        },
+        {
+          "url": "/assets/ui/parchment/parch-paper-tile-aged.png",
+          "kb": 17,
+          "start": 7349.1,
+          "dur": 664.5
+        }
+      ],
+      "repeatVisit": {
+        "navigationToHandoffMs": 3107.8,
+        "boot": {
+          "defensegame:ensure-fresh-build": 10.6,
+          "defensegame:gamemain-import": 212.5,
+          "defensegame:phaser-import": 63.8,
+          "defensegame:phaser-game-init": 45.7,
+          "defensegame:boot-assets": 1280.3,
+          "defensegame:boot-data": 255.7
+        },
+        "served": {
+          "requests": 1,
+          "bytes": 932,
+          "pageBytes": 0,
+          "workerRequests": 1,
+          "workerBytes": 932,
+          "byKind": {
+            "html": {
+              "requests": 1,
+              "bytes": 932
+            }
+          }
+        },
+        "longTaskTotalMs": 1881
+      }
+    },
+    {
+      "label": "cold-nosw-1",
+      "profile": "fast3g",
+      "cpuThrottle": 4,
+      "serviceWorker": false,
+      "navigationToHandoffMs": 10145.3,
+      "navigationToPrefetchDoneMs": 22675.3,
+      "serverWallMs": {
+        "handoff": 10011,
+        "prefetch": 22546
+      },
+      "pwaMs": 1796470784810,
+      "paints": {
+        "first-paint": 127,
+        "first-contentful-paint": 127
+      },
+      "nav": {
+        "ttfb": 77.8,
+        "dcl": 195,
+        "load": 195.1
+      },
+      "boot": {
+        "defensegame:ensure-fresh-build": 7.2,
+        "defensegame:gamemain-import": 5103.9,
+        "defensegame:phaser-import": 167.7,
+        "defensegame:phaser-game-init": 55.2,
+        "defensegame:boot-assets": 3296.9,
+        "defensegame:boot-data": 2047.9
+      },
+      "marks": {
+        "defensegame:bootstrap-start": 181.5,
+        "defensegame:ensure-fresh-build-start": 181.6,
+        "defensegame:gamemain-import-start": 183.6,
+        "defensegame:ensure-fresh-build-end": 188.8,
+        "defensegame:phaser-import-start": 5256.4,
+        "defensegame:gamemain-import-end": 5287.5,
+        "defensegame:phaser-import-end": 5424.1,
+        "defensegame:phaser-game-start": 5425,
+        "defensegame:phaser-game-end": 5480.2,
+        "defensegame:boot-start": 5568.9,
+        "defensegame:boot-assets-start": 5568.9,
+        "defensegame:boot-data-start": 5620.1,
+        "defensegame:boot-data-end": 7668,
+        "defensegame:boot-assets-end": 8865.8,
+        "defensegame:town-handoff": 8972,
+        "defensegame:town-prefetch-start": 9560.6
+      },
+      "longTasks": [
+        {
+          "start": 4831.199999999255,
+          "dur": 456
+        },
+        {
+          "start": 5422.199999999255,
+          "dur": 64
+        },
+        {
+          "start": 5517.299999998882,
+          "dur": 114
+        },
+        {
+          "start": 7409.4000000003725,
+          "dur": 73
+        },
+        {
+          "start": 8034.5999999996275,
+          "dur": 149
+        },
+        {
+          "start": 8192.400000000373,
+          "dur": 183
+        },
+        {
+          "start": 8774.299999998882,
+          "dur": 198
+        },
+        {
+          "start": 8973.799999998882,
+          "dur": 1025
+        }
+      ],
+      "longTaskTotalMs": 2262,
+      "served": {
+        "atHandoff": {
+          "requests": 147,
+          "bytes": 1627625,
+          "pageBytes": 1416356,
+          "workerRequests": 16,
+          "workerBytes": 211269,
+          "byKind": {
+            "html": {
+              "requests": 1,
+              "bytes": 932
+            },
+            "js": {
+              "requests": 18,
+              "bytes": 477983
+            },
+            "image": {
+              "requests": 111,
+              "bytes": 1067607
+            },
+            "json": {
+              "requests": 15,
+              "bytes": 35675
+            },
+            "font": {
+              "requests": 2,
+              "bytes": 45428
+            }
+          }
+        },
+        "atPrefetch": {
+          "requests": 401,
+          "bytes": 3605183,
+          "pageBytes": 3271792,
+          "workerRequests": 23,
+          "workerBytes": 333391,
+          "byKind": {
+            "html": {
+              "requests": 1,
+              "bytes": 932
+            },
+            "js": {
+              "requests": 25,
+              "bytes": 600105
+            },
+            "image": {
+              "requests": 334,
+              "bytes": 2730438
+            },
+            "json": {
+              "requests": 23,
+              "bytes": 41277
+            },
+            "font": {
+              "requests": 3,
+              "bytes": 68360
+            },
+            "audio": {
+              "requests": 15,
+              "bytes": 164071
+            }
+          }
+        }
+      },
+      "requestsAtHandoff": 116,
+      "backgroundRequests": 287,
+      "sw": {
+        "registrations": 0,
+        "states": [],
+        "cacheNames": [],
+        "cachedEntries": 0,
+        "controller": false
+      },
+      "slowest": [
+        {
+          "url": "/assets/town/iso/town-iso-dim.webp",
+          "type": "link",
+          "start": 87.5,
+          "dur": 4995.5,
+          "transfer": 311122,
+          "encoded": 310822
+        },
+        {
+          "url": "/assets/phaser-Bm1s_J98.js",
+          "type": "other",
+          "start": 87.3,
+          "dur": 4735.6,
+          "transfer": 265377,
+          "encoded": 265077
+        },
+        {
+          "url": "/assets/town/iso/town-iso-lit.webp",
+          "type": "link",
+          "start": 87.3,
+          "dur": 4131,
+          "transfer": 187028,
+          "encoded": 186728
+        },
+        {
+          "url": "/assets/debugEconomy-un3t3e2u.js",
+          "type": "script",
+          "start": 188.8,
+          "dur": 3704.7,
+          "transfer": 478,
+          "encoded": 178
+        },
+        {
+          "url": "/assets/wavePlannerTiming-B-f_uQvq.js",
+          "type": "script",
+          "start": 188.6,
+          "dur": 3454.2,
+          "transfer": 453,
+          "encoded": 153
+        },
+        {
+          "url": "/assets/gearPanelView-BJ-_S9yz.js",
+          "type": "script",
+          "start": 188.6,
+          "dur": 3426.7,
+          "transfer": 5738,
+          "encoded": 5438
+        },
+        {
+          "url": "/assets/coinEconomySfx-BLqTLhjl.js",
+          "type": "script",
+          "start": 188.5,
+          "dur": 3341.9,
+          "transfer": 658,
+          "encoded": 358
+        },
+        {
+          "url": "/assets/GameState-DGB1JkVT.js",
+          "type": "script",
+          "start": 188.1,
+          "dur": 3068.1,
+          "transfer": 71628,
+          "encoded": 71328
+        },
+        {
+          "url": "/assets/dgPanelKit-C-yX9dHE.js",
+          "type": "script",
+          "start": 188.4,
+          "dur": 3063,
+          "transfer": 17591,
+          "encoded": 17291
+        },
+        {
+          "url": "/assets/endlessLimits-Djesj-rg.js",
+          "type": "script",
+          "start": 188.4,
+          "dur": 2984.4,
+          "transfer": 405,
+          "encoded": 105
+        },
+        {
+          "url": "/assets/gameMain-D4g6eK4Z.js",
+          "type": "script",
+          "start": 185.4,
+          "dur": 2484.5,
+          "transfer": 83668,
+          "encoded": 83368
+        },
+        {
+          "url": "/assets/screenLayout-BVa1DVKN.js",
+          "type": "script",
+          "start": 188.3,
+          "dur": 2220.9,
+          "transfer": 3574,
+          "encoded": 3274
+        }
+      ],
+      "largest": [
+        {
+          "url": "/assets/town/iso/town-iso-dim.webp",
+          "kb": 304,
+          "start": 87.5,
+          "dur": 4995.5
+        },
+        {
+          "url": "/assets/phaser-Bm1s_J98.js",
+          "kb": 259,
+          "start": 87.3,
+          "dur": 4735.6
+        },
+        {
+          "url": "/assets/town/iso/town-iso-lit.webp",
+          "kb": 183,
+          "start": 87.3,
+          "dur": 4131
+        },
+        {
+          "url": "/assets/ui/traitwright/traitwright-workshop.jpg",
+          "kb": 105,
+          "start": 5604.7,
+          "dur": 1771.8
+        },
+        {
+          "url": "/assets/gameMain-D4g6eK4Z.js",
+          "kb": 82,
+          "start": 185.4,
+          "dur": 2484.5
+        },
+        {
+          "url": "/assets/GameState-DGB1JkVT.js",
+          "kb": 70,
+          "start": 188.1,
+          "dur": 3068.1
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-1.png",
+          "kb": 67,
+          "start": 5582.9,
+          "dur": 1229.4
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-2.png",
+          "kb": 58,
+          "start": 5583,
+          "dur": 1119.6
+        },
+        {
+          "url": "/assets/town/iso/town-iso-ground.png",
+          "kb": 32,
+          "start": 90.7,
+          "dur": 1327.1
+        },
+        {
+          "url": "/assets/ui/icons/ui-icons-48.png",
+          "kb": 29,
+          "start": 7586.4,
+          "dur": 920.9
+        },
+        {
+          "url": "/assets/town/iso/town-iso-fog-3.png",
+          "kb": 25,
+          "start": 5583.2,
+          "dur": 740.8
+        },
+        {
+          "url": "/fonts/pixelify-sans/PixelifySans-Variable.woff2?v=e2e-local",
+          "kb": 23,
+          "start": 5619.9,
+          "dur": 832.1
+        },
+        {
+          "url": "/fonts/departure-mono/DepartureMono-Regular.woff2?v=e2e-local",
+          "kb": 22,
+          "start": 5620.1,
+          "dur": 865.3
+        },
+        {
+          "url": "/assets/dgPanelKit-C-yX9dHE.js",
+          "kb": 17,
+          "start": 188.4,
+          "dur": 3063
+        },
+        {
+          "url": "/assets/ui/parchment/parch-paper-tile-aged.png",
+          "kb": 17,
+          "start": 7401.9,
+          "dur": 670
+        }
+      ],
+      "repeatVisit": {
+        "navigationToHandoffMs": 3488.3,
+        "boot": {
+          "defensegame:ensure-fresh-build": 12.8,
+          "defensegame:gamemain-import": 193.3,
+          "defensegame:phaser-import": 54.2,
+          "defensegame:phaser-game-init": 48.9,
+          "defensegame:boot-assets": 1528.5,
+          "defensegame:boot-data": 208.6
+        },
+        "served": {
+          "requests": 1,
+          "bytes": 932,
+          "pageBytes": 0,
+          "workerRequests": 1,
+          "workerBytes": 932,
+          "byKind": {
+            "html": {
+              "requests": 1,
+              "bytes": 932
+            }
+          }
+        },
+        "longTaskTotalMs": 2138
+      }
+    }
+  ]
+}
