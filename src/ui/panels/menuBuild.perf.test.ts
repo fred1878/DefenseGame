@@ -4,6 +4,7 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { createNewSave } from "../../core/save/GameState";
 import {
   inventoryPanelCtx,
+  owned,
   panelSave,
   shopPanelCtx,
 } from "../../test/gearPanelFixture";
@@ -833,6 +834,158 @@ function printReopen(rows: readonly ReopenRow[]): void {
   );
 }
 
+/** Taps a warm shop takes to repaint itself: the panel's own zones, by id. */
+const SHOP_TAPS = [
+  "shop-tab-sell",
+  "shop-card-0",
+  "shop-card-0",
+  "shop-chip-weapons",
+  "shop-chip-all",
+  "shop-sort",
+  "shop-tab-buy",
+  "shop-card-0",
+  "shop-chip-armour",
+  "shop-chip-all",
+  "shop-sort",
+  "shop-next",
+  "shop-prev",
+] as const;
+
+/**
+ * What a tap may build once the panel is up. Zero: a tap on a built shop
+ * repaints the slips, the detail card and the belt it already made, so the tap
+ * costs a redraw instead of a build.
+ */
+const SHOP_TAP_BUDGET = { objects: 0, textures: 0 };
+
+type TapRow = {
+  menu: string;
+  /** Taps the fixture found and fired. */
+  taps: number;
+  /** Game objects a repaint created (the gated counter). */
+  objectsPerTap: number;
+  /** Canvas textures a repaint baked (the gated counter). */
+  texturesPerTap: number;
+  /** Median JS time per tap, for scale only. */
+  tapMs: number;
+  /** A fresh open of the same panel, for scale only. */
+  freshMs: number;
+};
+
+type TapResult = { ms: number; objects: number; textures: number };
+
+/**
+ * Fire one e2e tap target like a real pointer-up and report what it built. The
+ * harness finds the zone by the point the panel reports, the way the panel
+ * tests and the golden e2e taps do.
+ */
+function tapShopTarget(
+  scene: ReturnType<typeof fakeScene>,
+  panel: { e2eTapTargets(): Record<string, { x: number; y: number }> },
+  id: string,
+): TapResult | null {
+  const at = panel.e2eTapTargets()[id];
+  if (!at) return null;
+  const zone = scene
+    .made("rectangle")
+    .filter(
+      (z) =>
+        z.x === at.x &&
+        z.y === at.y &&
+        (z.input as { enabled?: boolean } | undefined)?.enabled !== false,
+    )
+    .at(-1);
+  if (!zone) return null;
+  const objects = scene.created.length;
+  const textures = scene.textureBakes.length;
+  const t0 = performance.now();
+  zone.emit("pointerup");
+  return {
+    ms: performance.now() - t0,
+    objects: scene.created.length - objects,
+    textures: scene.textureBakes.length - textures,
+  };
+}
+
+/**
+ * The tap → repaint half of the budget: open a shop once, then drive its tabs,
+ * chips, sort, pages and cards. The first pass is the warm-up — the first visit
+ * to each tab is where the lazily built parts (bands, tags, the detail card)
+ * are made — and the second pass is measured, so every tap it fires is a tap on
+ * a panel that already knows how to draw that state.
+ */
+function measureShopTaps(id: "trader" | "blacksmith"): TapRow {
+  const build = () => {
+    let save: SaveGame = panelSave(3, 5000, [
+      owned(1, "iron_sword"),
+      owned(2, "leather_cap"),
+    ]);
+    const scene = fakeScene({ bitmapFont: true });
+    const panel = new ShopPanel(
+      asScene(scene),
+      () => save,
+      (next) => {
+        save = next;
+      },
+      () => undefined,
+      shopPanelCtx(id, true),
+    );
+    return { panel, scene };
+  };
+  const fresh: number[] = [];
+  for (let i = 0; i < WARMUP; i++) build().panel.destroy();
+  for (let i = 0; i < RUNS; i++) {
+    const t0 = performance.now();
+    const { panel } = build();
+    fresh.push(performance.now() - t0);
+    panel.destroy();
+  }
+
+  const { panel, scene } = build();
+  const run = () =>
+    SHOP_TAPS.map((target) => tapShopTarget(scene, panel, target)).filter(
+      (r): r is TapResult => r !== null,
+    );
+  run();
+  const samples = run();
+  panel.destroy();
+  return {
+    menu: id,
+    taps: samples.length,
+    objectsPerTap: Math.max(...samples.map((s) => s.objects)),
+    texturesPerTap: Math.max(...samples.map((s) => s.textures)),
+    tapMs: median(samples.map((s) => s.ms)),
+    freshMs: median(fresh),
+  };
+}
+
+function printTapBudget(rows: readonly TapRow[]): void {
+  const head = ["menu", "taps", "obj/tap", "tex/tap", "tap", "open", "share"];
+  const table = rows.map((r) => [
+    r.menu,
+    String(r.taps),
+    String(r.objectsPerTap),
+    String(r.texturesPerTap),
+    `${r.tapMs}ms`,
+    `${r.freshMs}ms`,
+    r.freshMs > 0 ? `${Math.round((r.tapMs / r.freshMs) * 100)}%` : "—",
+  ]);
+  const width = head.map((h, c) =>
+    Math.max(h.length, ...table.map((t) => t[c]!.length)),
+  );
+  const line = (cells: string[]) =>
+    cells
+      .map((c, i) => c.padEnd(width[i]!))
+      .join("  ")
+      .trimEnd();
+  process.stdout.write(
+    `\nShop tap → repaint (headless, second pass over a built panel):\n` +
+      `  ${line(head)}\n` +
+      table.map((t) => `  ${line(t)}`).join("\n") +
+      `\n  perf:menus:taps ${JSON.stringify(rows)}\n`,
+  );
+}
+
 /**
  * A 2D context stand-in for the label atlases (shops and the spell sheet). The node test environment has
  * no canvas and the atlas refuses to bake without one, so without this the
@@ -921,5 +1074,18 @@ describe.skipIf(!enabled)("Town menu build perf", () => {
     // Reuse is structural, so the assertion is exact rather than a timing: a
     // reopen that rebuilt the panel would create objects here.
     expect(rows.map((r) => r.objectsPerReopen)).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
+  it("repaints a shop on a tap without building anything", () => {
+    const rows = [measureShopTaps("trader"), measureShopTaps("blacksmith")];
+    printTapBudget(rows);
+    // Taps are structural too: the spend of a chip, a sort, a page or a card on
+    // a built shop is a redraw. A tap that builds a slip, a band or a texture is
+    // a tap the player waits for, and this is the budget that catches it.
+    for (const r of rows) {
+      expect(r.taps).toBeGreaterThan(8);
+      expect(r.objectsPerTap).toBeLessThanOrEqual(SHOP_TAP_BUDGET.objects);
+      expect(r.texturesPerTap).toBeLessThanOrEqual(SHOP_TAP_BUDGET.textures);
+    }
   });
 });
