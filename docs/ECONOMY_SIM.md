@@ -901,6 +901,7 @@ grunt it replaces. Night 19 is now the spike (42%, flagged too hard, p50 power
 ratio 0.74) while 20 holds 37%: shave 19 or add to 20 before reading the top
 of the curve. `mode=fights` is still the arbiter for the late nights, and
 `docs/sim-baselines/economy.json` is stale until the bands are re-recorded.
+The live nights 13–20 were retimed after this pass: the same groups and counts, with `atMs` and `intervalMs` spread so the last spawn falls at 52–80 s (see [WAVES.md](./WAVES.md)). The windows described above are the ones this re-author measured.
 
 ### Composition re-author, nights 5–12 (30 November 2026)
 
