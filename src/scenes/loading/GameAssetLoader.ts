@@ -63,6 +63,7 @@ import {
 import { queueUiIcons } from "../../ui/icons/uiIcons";
 import { queueTalentIcons } from "../../ui/talentPanel/talentIcons";
 import { configurePixelArtTextures } from "../../core/render/pixelArtTextures";
+import { markE2EAssetsLoaded } from "../../e2e/e2eAssets";
 import type { DataStore } from "../../core/data/DataStore";
 import {
   ensureDebugMenuScene,
@@ -78,13 +79,28 @@ import {
 } from "../../config/damageNumbers";
 
 const ASSET_ROOT = "assets";
+/** Field art a night start needs (sprites, sheets, terrain, fonts). */
 export const DEFENSE_ASSETS_READY_KEY = "defenseAssetsReady";
+/** Deferred spell/effect sheets: loaded behind the night start, not before it. */
+export const DEFENSE_FX_READY_KEY = "defenseFxReady";
+/** Town HUD icons: the night gate waits for these. */
 export const TOWN_FLUFF_READY_KEY = "townFluffReady";
+/** Deferred SFX decode: loaded behind the night start, not before it. */
+export const TOWN_SFX_READY_KEY = "townSfxReady";
 export const TOWN_REACHABLE_READY_KEY = "townReachableReady";
 
 let defenseLoadPromise: Promise<void> | null = null;
 let townFluffPromise: Promise<void> | null = null;
 let townReachablePromise: Promise<void> | null = null;
+/**
+ * The deferred batches are owned by the scene whose loader queued them. Town
+ * shuts its loader down the moment a night starts, which clears a queue that is
+ * still in flight, so Defense re-queues what is missing instead of waiting on a
+ * promise that can never settle.
+ */
+let defenseFxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null =
+  null;
+let townSfxLoad: { scene: Phaser.Scene; promise: Promise<void> } | null = null;
 
 /** First paint Town: isometric town atlases, its overlays, the UI parts its HUD uses and the UI fonts. */
 export function queueMinimalTownBootAssets(
@@ -160,9 +176,11 @@ export function queueTownIconAssets(
 export function queueSfxAssets(
   loader: Phaser.Loader.LoaderPlugin,
   baseUrl: string,
+  loaded: (key: string) => boolean = () => false,
 ): void {
   loader.setBaseURL(baseUrl);
   for (const { key, file } of SFX_ASSETS) {
+    if (loaded(key)) continue;
     loader.audio(key, `${SFX_ASSET_ROOT}/${file}`);
   }
 }
@@ -206,6 +224,11 @@ export function queueDefenseBootAssets(
   for (const { key, file } of GROUND_DECOR_ASSETS) {
     loader.image(key, `${ASSET_ROOT}/tilesets/ground/decor/${file}`);
   }
+  // The flat projectile/melee/slash frames stay here: the player's first
+  // strikes and the enemy that walks in use them within seconds of the start.
+  // The spell and special-effect *sheets* are ~430 KB no opening needs, so they
+  // are queued after this batch (queueDefenseFxAssets) and the night gate does
+  // not wait for them.
   for (const entry of COMBAT_FX_ASSETS) {
     loader.image(entry.key, `${ASSET_ROOT}/combat/fx/${entry.file}`);
   }
@@ -213,44 +236,47 @@ export function queueDefenseBootAssets(
     const root = entry.root ?? "assets/spells/fx";
     loader.image(entry.key, `${root}/${entry.file}`);
   }
-  for (const entry of HOLY_FX_ASSETS) {
-    loader.spritesheet(entry.key, `${HOLY_FX_ROOT}/${entry.file}`, {
-      frameWidth: entry.frameWidth,
-      frameHeight: entry.frameHeight,
-    });
-  }
-  for (const entry of ICE_FX_ASSETS) {
-    loader.spritesheet(entry.key, `${ICE_FX_ROOT}/${entry.file}`, {
-      frameWidth: entry.frameWidth,
-      frameHeight: entry.frameHeight,
-    });
-  }
-  for (const entry of PVFX_FX_ASSETS) {
-    loader.spritesheet(entry.key, `${PVFX_FX_ROOT}/${entry.file}`, {
-      frameWidth: entry.frameWidth,
-      frameHeight: entry.frameHeight,
-    });
-  }
-  for (const entry of MELEE_FX_ASSETS) {
-    loader.spritesheet(entry.key, `${MELEE_FX_ROOT}/${entry.file}`, {
-      frameWidth: entry.frameWidth,
-      frameHeight: entry.frameHeight,
-    });
-  }
-  for (const entry of SMOKE_FX_ASSETS) {
-    loader.spritesheet(entry.key, `${SMOKE_FX_ROOT}/${entry.file}`, {
-      frameWidth: entry.frameWidth,
-      frameHeight: entry.frameHeight,
-    });
-  }
   const assetRev = import.meta.env.VITE_BUILD_ID ?? "";
   const fontQ = assetRev ? `?v=${encodeURIComponent(String(assetRev))}` : "";
   queueDamageNumberFont(loader, `${DAMAGE_NUMBER_FONT_PATH}${fontQ}`);
   queueDigitFont(loader, `${DIGIT_FONT_PATH}${fontQ}`);
 }
 
-function afterDefenseAssetsLoaded(scene: Phaser.Scene): void {
-  registerEnemySpriteSheetAnimations(scene);
+/**
+ * Deferred night art: the holy / ice / pvfx / melee / smoke effect sheets
+ * (~430 KB). Queued after the field art, never part of the night gate;
+ * `loaded` skips sheets another loader already finished (Defense re-queues
+ * after Town shuts down).
+ */
+export function queueDefenseFxAssets(
+  loader: Phaser.Loader.LoaderPlugin,
+  baseUrl: string,
+  loaded: (key: string) => boolean = () => false,
+): void {
+  loader.setBaseURL(baseUrl);
+  const sheet = (
+    entry: {
+      key: string;
+      file: string;
+      frameWidth: number;
+      frameHeight: number;
+    },
+    root: string,
+  ): void => {
+    if (loaded(entry.key)) return;
+    loader.spritesheet(entry.key, `${root}/${entry.file}`, {
+      frameWidth: entry.frameWidth,
+      frameHeight: entry.frameHeight,
+    });
+  };
+  for (const entry of HOLY_FX_ASSETS) sheet(entry, HOLY_FX_ROOT);
+  for (const entry of ICE_FX_ASSETS) sheet(entry, ICE_FX_ROOT);
+  for (const entry of PVFX_FX_ASSETS) sheet(entry, PVFX_FX_ROOT);
+  for (const entry of MELEE_FX_ASSETS) sheet(entry, MELEE_FX_ROOT);
+  for (const entry of SMOKE_FX_ASSETS) sheet(entry, SMOKE_FX_ROOT);
+}
+
+function afterDefenseFxLoaded(scene: Phaser.Scene): void {
   registerHolyFxAnimations(scene);
   registerIceFxAnimations(scene);
   registerCombatPvfxAnimations(scene);
@@ -258,6 +284,19 @@ function afterDefenseAssetsLoaded(scene: Phaser.Scene): void {
   registerSmokeFxAnimations(scene);
 }
 
+const SCENE_STOPPED_MESSAGE = "Scene stopped before its assets loaded";
+
+/** A batch lost the scene that queued it (a night start stops Town). */
+function isSceneStoppedError(err: unknown): boolean {
+  return err instanceof Error && err.message === SCENE_STOPPED_MESSAGE;
+}
+
+/**
+ * Queue `queue` onto the scene's loader and settle when it completes, fails or
+ * the scene stops. A stop rejects instead of hanging on a queue Phaser clears
+ * at shutdown: a night start shuts Town's loader down mid-batch, and a promise
+ * stuck there would never let the prefetch retry or hand its batches over.
+ */
 export function runQueuedLoader(
   scene: Phaser.Scene,
   queue: (loader: Phaser.Loader.LoaderPlugin) => void,
@@ -265,39 +304,61 @@ export function runQueuedLoader(
   return new Promise((resolve, reject) => {
     const loader = scene.load;
     queue(loader);
-    loader.once(Phaser.Loader.Events.COMPLETE, () => {
-      configurePixelArtTextures(scene);
-      resolve();
-    });
-    loader.once(
-      Phaser.Loader.Events.FILE_LOAD_ERROR,
-      (file: { key: string }) => {
-        reject(new Error(`Failed to load asset: ${file.key}`));
-      },
+    let settled = false;
+    const settle = (fn: () => void): void => {
+      if (settled) return;
+      settled = true;
+      fn();
+    };
+    const complete = (): void =>
+      settle(() => {
+        configurePixelArtTextures(scene);
+        resolve();
+      });
+    loader.once(Phaser.Loader.Events.COMPLETE, complete);
+    loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: { key: string }) =>
+      settle(() => reject(new Error(`Failed to load asset: ${file.key}`))),
+    );
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () =>
+      settle(() => reject(new Error(SCENE_STOPPED_MESSAGE))),
     );
     if (loader.list.size === 0) {
-      configurePixelArtTextures(scene);
-      resolve();
+      complete();
       return;
     }
     loader.start();
   });
 }
 
+/**
+ * The two deferred batches a Town prefetch finishes last. A night start shuts
+ * Town's loader down mid-batch, and that is a hand-off rather than a failure:
+ * Defense re-queues what is missing on create (ensureNightExtras) and reports
+ * the batches once they land, so the prefetch must not fail Town for it.
+ */
+function loadDeferredNightBatches(scene: Phaser.Scene): Promise<void> {
+  return Promise.all([
+    ensureDefenseFxLoaded(scene),
+    ensureTownSfxLoaded(scene),
+  ]).then(
+    () => undefined,
+    (err: unknown) => {
+      if (isSceneStoppedError(err)) return;
+      throw err;
+    },
+  );
+}
+
+/** Town HUD icons — the night gate waits for these, not for the SFX decode. */
 export function ensureTownFluffLoaded(scene: Phaser.Scene): Promise<void> {
   if (scene.game.registry.get(TOWN_FLUFF_READY_KEY)) {
     return Promise.resolve();
   }
   if (townFluffPromise) return townFluffPromise;
   const base = import.meta.env.BASE_URL;
-  // Two batches: icons (what the HUD pops first) then the SFX decode, so the
-  // audio work lands after the first frames instead of inside them.
   townFluffPromise = runQueuedLoader(scene, (loader) =>
     queueTownIconAssets(loader, base),
   )
-    .then(() =>
-      runQueuedLoader(scene, (loader) => queueSfxAssets(loader, base)),
-    )
     .then(() => {
       scene.game.registry.set(TOWN_FLUFF_READY_KEY, true);
     })
@@ -307,6 +368,34 @@ export function ensureTownFluffLoaded(scene: Phaser.Scene): Promise<void> {
       throw err;
     });
   return townFluffPromise;
+}
+
+/**
+ * SFX decode, the heaviest CPU of the prefetch and something a night start does
+ * not wait for. Queued only after the icons so the audio work still lands after
+ * the first Town frames instead of inside them (docs/MENU_PERF.md, "Early
+ * roster opens").
+ */
+export function ensureTownSfxLoaded(scene: Phaser.Scene): Promise<void> {
+  if (scene.game.registry.get(TOWN_SFX_READY_KEY)) return Promise.resolve();
+  const inFlight = townSfxLoad;
+  if (inFlight && inFlight.scene === scene) return inFlight.promise;
+  const base = import.meta.env.BASE_URL;
+  const promise = ensureTownFluffLoaded(scene)
+    .then(() =>
+      runQueuedLoader(scene, (loader) =>
+        queueSfxAssets(loader, base, (key) => scene.cache.audio.exists(key)),
+      ),
+    )
+    .then(() => {
+      scene.game.registry.set(TOWN_SFX_READY_KEY, true);
+    })
+    .catch((err) => {
+      if (townSfxLoad?.scene === scene) townSfxLoad = null;
+      throw err;
+    });
+  townSfxLoad = { scene, promise };
+  return promise;
 }
 
 export function ensureDefenseAssetsLoaded(scene: Phaser.Scene): Promise<void> {
@@ -319,7 +408,7 @@ export function ensureDefenseAssetsLoaded(scene: Phaser.Scene): Promise<void> {
     queueDefenseBootAssets(loader, base),
   )
     .then(() => {
-      afterDefenseAssetsLoaded(scene);
+      registerEnemySpriteSheetAnimations(scene);
       scene.game.registry.set(DEFENSE_ASSETS_READY_KEY, true);
     })
     .catch((err) => {
@@ -330,7 +419,55 @@ export function ensureDefenseAssetsLoaded(scene: Phaser.Scene): Promise<void> {
   return defenseLoadPromise;
 }
 
-/** Synchronous gate before starting Defense (subset of town-reachable prefetch). */
+/** Deferred spell/effect sheets; queued after the field art, never gated. */
+export function ensureDefenseFxLoaded(scene: Phaser.Scene): Promise<void> {
+  if (scene.game.registry.get(DEFENSE_FX_READY_KEY)) return Promise.resolve();
+  const inFlight = defenseFxLoad;
+  if (inFlight && inFlight.scene === scene) return inFlight.promise;
+  const base = import.meta.env.BASE_URL;
+  const promise = ensureDefenseAssetsLoaded(scene)
+    .then(() =>
+      runQueuedLoader(scene, (loader) =>
+        queueDefenseFxAssets(loader, base, (key) => scene.textures.exists(key)),
+      ),
+    )
+    .then(() => {
+      afterDefenseFxLoaded(scene);
+      scene.game.registry.set(DEFENSE_FX_READY_KEY, true);
+    })
+    .catch((err) => {
+      if (defenseFxLoad?.scene === scene) defenseFxLoad = null;
+      throw err;
+    });
+  defenseFxLoad = { scene, promise };
+  return promise;
+}
+
+/**
+ * What a night start no longer waits for: the deferred effect sheets and the
+ * SFX decode. Defense calls this on create because Town's loader stops with
+ * Town, so a night started mid-prefetch would otherwise leave both half-loaded.
+ * A failure here only leaves cosmetic art or a clip missing for the run; the
+ * Town prefetch reports the same failure while it owns the load.
+ *
+ * The batches land here when the night interrupted Town's prefetch, so the E2E
+ * `assetsLoaded` flag (every combat / spell FX texture present) is reported from
+ * here too: the prefetch stopped before it could publish them.
+ */
+export function ensureNightExtras(scene: Phaser.Scene): Promise<void> {
+  return Promise.all([
+    ensureDefenseFxLoaded(scene).catch(() => undefined),
+    ensureTownSfxLoaded(scene).catch(() => undefined),
+  ]).then(() => {
+    markE2EAssetsLoaded(scene.game);
+  });
+}
+
+/**
+ * Synchronous gate before starting Defense: the field art, the Town HUD icons
+ * and the data. The deferred effect sheets and the SFX decode are deliberately
+ * absent — a night start queues them behind itself (ensureNightExtras).
+ */
 export function isNightReady(game: Phaser.Game, store: DataStore): boolean {
   return (
     !!game.registry.get(TOWN_FLUFF_READY_KEY) &&
@@ -354,12 +491,20 @@ export function ensureRosterDataReady(store: DataStore): Promise<void> {
   return store.ensureDefenseDataLoaded(import.meta.env.BASE_URL);
 }
 
-/** Everything launchable from Town: fluff, defense assets/data, Defense + DebugMenu chunks. */
+/**
+ * Everything launchable from Town is loaded: the night gate plus the deferred
+ * FX and SFX, the data, and the Defense + DebugMenu chunks.
+ */
 export function isTownReachableReady(
   game: Phaser.Game,
   store: DataStore,
 ): boolean {
-  return isNightReady(game, store) && game.scene.getScene("DebugMenu") !== null;
+  return (
+    isNightReady(game, store) &&
+    !!game.registry.get(TOWN_SFX_READY_KEY) &&
+    !!game.registry.get(DEFENSE_FX_READY_KEY) &&
+    game.scene.getScene("DebugMenu") !== null
+  );
 }
 
 /** Background Town prefetch and on-demand gate (deduped with per-asset loaders). */
@@ -372,6 +517,7 @@ export function ensureTownReachableReady(
   const base = import.meta.env.BASE_URL;
   townReachablePromise = Promise.all([
     ensureTownFluffLoaded(scene),
+    loadDeferredNightBatches(scene),
     ensureDefenseAssetsLoaded(scene),
     store.ensureDefenseDataLoaded(base),
     ensureDefenseScene(scene.game),
@@ -382,6 +528,13 @@ export function ensureTownReachableReady(
     ensureWavePlannerSetupScene(scene.game),
   ])
     .then(() => {
+      if (!isTownReachableReady(scene.game, store)) {
+        // A night took the deferred batches over mid-prefetch, so not
+        // everything is loaded: keep the prefetch retryable for the next Town
+        // visit instead of answering every later caller with a stale success.
+        townReachablePromise = null;
+        return;
+      }
       scene.game.registry.set(TOWN_REACHABLE_READY_KEY, true);
     })
     .catch((err) => {
@@ -391,10 +544,30 @@ export function ensureTownReachableReady(
   return townReachablePromise;
 }
 
-/** Night, endless, spell sort, or full combat E2E readiness. */
+/** Drop the memoised loads (tests boot several games in one process). */
+export function resetGameAssetLoaderForTests(): void {
+  defenseLoadPromise = null;
+  townFluffPromise = null;
+  townReachablePromise = null;
+  defenseFxLoad = null;
+  townSfxLoad = null;
+}
+
+/**
+ * Night start: the field art, HUD icons, data and the Defense chunk, nothing
+ * else. The deferred effect sheets and the SFX decode keep loading behind the
+ * start (Defense re-queues them if Town's loader stopped first).
+ */
 export function ensureNightReady(
   scene: Phaser.Scene,
   store: DataStore,
 ): Promise<void> {
-  return ensureTownReachableReady(scene, store);
+  if (isNightReady(scene.game, store)) return Promise.resolve();
+  const base = import.meta.env.BASE_URL;
+  return Promise.all([
+    ensureTownFluffLoaded(scene),
+    ensureDefenseAssetsLoaded(scene),
+    store.ensureDefenseDataLoaded(base),
+    ensureDefenseScene(scene.game),
+  ]).then(() => undefined);
 }

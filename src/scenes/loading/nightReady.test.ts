@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFENSE_ASSETS_READY_KEY,
+  DEFENSE_FX_READY_KEY,
   ensureNightReady,
   ensureTownReachableReady,
   isNightReady,
   isTownReachableReady,
   TOWN_FLUFF_READY_KEY,
+  TOWN_SFX_READY_KEY,
 } from "./GameAssetLoader";
 import type { DataStore } from "../../core/data/DataStore";
 
@@ -50,10 +52,37 @@ describe("isNightReady", () => {
     expect(isNightReady(gameReady, store)).toBe(true);
   });
 
-  it("isTownReachableReady also requires DebugMenu scene", () => {
+  it("does not wait for the deferred FX sheets or the SFX decode", () => {
     const registry: Record<string, unknown> = {
       [TOWN_FLUFF_READY_KEY]: true,
       [DEFENSE_ASSETS_READY_KEY]: true,
+    };
+    const store = { defenseDataReady: true } as DataStore;
+    expect(isNightReady(mockGame(registry, { defense: true }), store)).toBe(
+      true,
+    );
+    // Everything launchable from Town still needs both.
+    expect(
+      isTownReachableReady(
+        mockGame(registry, { defense: true, debugMenu: true }),
+        store,
+      ),
+    ).toBe(false);
+    registry[TOWN_SFX_READY_KEY] = true;
+    expect(
+      isTownReachableReady(
+        mockGame(registry, { defense: true, debugMenu: true }),
+        store,
+      ),
+    ).toBe(false);
+  });
+
+  it("isTownReachableReady also requires the FX, SFX and DebugMenu", () => {
+    const registry: Record<string, unknown> = {
+      [TOWN_FLUFF_READY_KEY]: true,
+      [DEFENSE_ASSETS_READY_KEY]: true,
+      [TOWN_SFX_READY_KEY]: true,
+      [DEFENSE_FX_READY_KEY]: true,
     };
     const store = { defenseDataReady: true } as DataStore;
     expect(
@@ -73,6 +102,8 @@ describe("ensureNightReady fast path", () => {
     const registry: Record<string, unknown> = {
       [TOWN_FLUFF_READY_KEY]: true,
       [DEFENSE_ASSETS_READY_KEY]: true,
+      [TOWN_SFX_READY_KEY]: true,
+      [DEFENSE_FX_READY_KEY]: true,
     };
     const store = { defenseDataReady: true } as DataStore;
     const game = mockGame(registry, { defense: true, debugMenu: true });

@@ -432,6 +432,21 @@ describe("TownOverlays debug and night transitions", () => {
     expect(state.open.debugLaunches).toBe(1);
   });
 
+  it("drops a pending debug launch when a night starts first", async () => {
+    state.ready = false;
+    const { scene, overlays } = setUp();
+    overlays.launchDebugMenu();
+    expect(state.open.debugLaunches).toBe(0);
+    // The night starts while the prefetch is still running. Town stops, and the
+    // prefetch settles once Defense takes the deferred art over: the overlay
+    // must not open on top of the run.
+    scene.sys.isActive = () => false;
+    state.reachable.shift()?.();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(state.open.debugLaunches).toBe(0);
+  });
+
   it("runs the night straight away once the assets are ready", () => {
     const { overlays } = setUp();
     const run = vi.fn();

@@ -253,12 +253,21 @@ export class TownOverlays {
 
   launchDebugMenu(): void {
     const store = getDataStore(this.scene.registry);
-    const launch = () => launchDebugMenuFromHost(this.scene);
+    const launch = () => {
+      // A night can start while the prefetch is still running: Town is stopped
+      // by the time it settles, and there is no host left to open the overlay
+      // over (it would land on the night instead).
+      if (!this.scene.sys.isActive()) return;
+      launchDebugMenuFromHost(this.scene);
+    };
     if (isTownReachableReady(this.scene.game, store)) {
       launch();
       return;
     }
-    void ensureTownReachableReady(this.scene, store).then(launch);
+    void ensureTownReachableReady(this.scene, store)
+      .then(launch)
+      // A failed load already surfaces through Town's own prefetch panel.
+      .catch(() => undefined);
   }
 
   teardown(): void {
