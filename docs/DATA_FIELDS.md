@@ -586,7 +586,7 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 | `pool` | Optional roll pool: `stat` (default) or `mechanic`. Pools carry the per-rarity weight multipliers and caps in `generation.pools`. |
 | `family` | Optional family id (pseudo-set). Pieces are counted across equipped items whenever stats are summed, so nothing is stored in the save. |
 | `trigger` | Optional event that fires the effect: `hit` (default, weapon hits) or `kill`. A `kill` trigger must carry a kill mechanic and a `hit` trigger must not (boot rejects the mismatch). |
-| `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat: classDamagePct, class }`, `{ stat, spells }`, `{ proc, … }`, `{ mechanic }` or `{ split, … }`. |
+| `effect` | What the affix adds: `{ stat }`, `{ stat: elementDamagePct, element }`, `{ stat: classDamagePct, class }`, `{ stat: spellDamagePct, spells }`, `{ stat: spellCooldownPct, schools }`, `{ proc, … }`, `{ mechanic }` or `{ split, … }`. |
 | `mechanic` | Mechanic-keyed affixes: a kind string (`thorns`, `killHeal`, `killRefund`) or a row `{ kind, … }` for `execute` (`belowPct`), `wallbond` (`rangeWu`), `flurry` (`weapon`, `maxStacks`, `durationMs`) and `momentum` (`maxStacks`, `durationMs`). The rolled value fills the magnitude: `flat`, `bonusPct`, `damagePct`, `perStackPct`, `healPct` or `ms`. Each named field may itself be a band. |
 | `tiers` | Array of `{ minItemLevel, min, max }`; the highest unlocked tier rolls a value in [min, max], kept to 2 decimal places. |
 | `maxItemLevel` | Item level at which the affix stops rolling (exclusive: a 1–9 window writes 10); items that already carry the affix keep their saved tier. Required on every unique, where it ends that unique's drop band. |
@@ -595,7 +595,8 @@ Each affix (`label`, `weight` and `minItemLevel` are also used here):
 | `min` | Lowest rolled value of a tier (stat value, or the proc's power: dot dps, slowPct, stun ms). |
 | `max` | Highest rolled value of a tier (inclusive). |
 | `proc` | Effect kind for on-hit affixes: dot, slow or stun (the rolled value fills dps, slowPct or ms). |
-| `spells` | For spellDamagePct / spellCooldownPct effects: spell ids, one picked at roll time. |
+| `spells` | For spellDamagePct effects: spell ids, one picked at roll time. |
+| `schools` | For spellCooldownPct effects: pool schools (`physical`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`, `heal`), one picked at roll time. The roll shortens every spell in that school. |
 | `split` | Conversion (`convert`) or gain (`gain`) effect. Convert moves a slice of the hit's physical damage into `to` (total unchanged); gain copies that slice and adds it on top, so the physical hit keeps every point. The rolled tier value is the share in percent. |
 | `to` | Damage type a split lands as: an elemental (magic) type — fire, frost, lightning, water, shadow or arcane. |
 | `scope` | Gain rows only: `weapon` fires on weapon-caused hits and `any` (the default) on every physical hit. Convert rows take no scope. |
@@ -632,7 +633,8 @@ Modifiers and procs:
 | `value` | Amount added; flat for damage, HP and armour, percent for every *Pct stat. |
 | `element` | Damage type for `elementDamagePct` (`impact`, `slashing`, `piercing`, `bludgeoning`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`); boosts damage of that type. |
 | `class` | Damage class for `classDamagePct` (`physical` or `magic`); boosts every type of that class (Obsidian Glaive's +10% physical). |
-| `spell` | Spell id for spellDamagePct (more damage) or spellCooldownPct (shorter cooldown). |
+| `spell` | Spell id for spellDamagePct (more damage). Talents may still name one spell on spellCooldownPct. |
+| `school` | Pool school for a spellCooldownPct modifier. Shortens every spell in that school. |
 | `kind` | Proc kind on weapon hits: dot (damage over time), slow or stun. |
 | `damageType` | Damage type of a dot proc (sets its damage-number colour), or of a weapon subtype (`items.json` `subtypes`): every player melee/ranged hit carries its weapon subtype's type. |
 | `chancePct` | Percent chance per weapon hit that the proc triggers. |
@@ -1078,6 +1080,8 @@ For **channeled** and **channeled_area** ground zones, `baseDamage` is the **tot
 #### `damageType` (string; required on damaging spells)
 
 Hit-flash tint and DoT damage type when the spell deals damage. Allowed values: `impact`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`. There is no default type in gameplay — every damage path must pass an explicit type. Omit on pure heals; non-damaging buffs/movement (`shadowform`, `blink`) may set `impact` for metadata only.
+
+`poolSchool` (optional) is the town spell-pool filter family (`physical`, `fire`, `frost`, `lightning`, `water`, `shadow`, `arcane`, `heal`) when it should not follow `damageType`. Shadowform sets `shadow` and keeps `damageType: impact`.
 
 Allowed enum tokens (spell damage type): `impact` (melee, enemy projectiles, Rend), `fire` (bolts, novas, bombs, combustion), `frost` (ice, cold cone, blizzard, roots), `lightning` (lightning bolt, chain lightning), `water` (water bolt), `shadow` (Deathless, Necrotic Bloom) and `arcane` (Stolen Frame).
 

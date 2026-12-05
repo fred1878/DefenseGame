@@ -212,13 +212,26 @@ describe("simulate", { timeout: 60_000 }, () => {
     }
     expect(bars["frost-caster"]).toEqual([
       "heal",
-      "frost_nova",
       "deep_freeze",
+      "frost_nova",
       "cone_of_cold",
       "flash_heal",
       "blizzard",
     ]);
     expect(bars.balanced).not.toEqual(bars["frost-caster"]);
+    simulateRun(
+      data,
+      opts({
+        strategy: "kairos",
+        nights: 1,
+        onNightStart: (save) => {
+          bars.kairos = save.spellBar.slots.filter(Boolean);
+        },
+      }),
+      1,
+    );
+    expect(bars.kairos?.[0]).toBe("shadowform");
+    expect(bars.kairos).not.toContain("ice_wall");
   });
 
   it("uses a fixed win rate when asked", () => {

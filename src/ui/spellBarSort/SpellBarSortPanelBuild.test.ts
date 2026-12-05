@@ -60,6 +60,7 @@ describe("renderSpellPoolSchoolChips", () => {
       "Frost",
       "Lightning",
       "Water",
+      "Shadow",
       "Healing",
     ]);
     expect(pills).toHaveLength(labels.length);

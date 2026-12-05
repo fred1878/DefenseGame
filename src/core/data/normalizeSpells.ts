@@ -1,4 +1,5 @@
 import { DAMAGE_TYPES } from "../../combat/rules/damageTypes";
+import { SPELL_POOL_SCHOOL_ORDER } from "../../content/spellPoolSchools";
 import type { SpellDefinition, SpellMechanicType } from "../../content/spells";
 import type { ShadowformMechanics } from "../../config/shadowformMechanics";
 import { ConfigLoadError, requireFiniteNumber } from "./configValidation";
@@ -119,6 +120,17 @@ function validateSpellDamageType(def: SpellDefinition, path: string): void {
   if (!DAMAGE_TYPE_SET.has(def.damageType)) {
     throw new ConfigLoadError(
       `${path}.damageType must be one of ${DAMAGE_TYPES.join(", ")}`,
+    );
+  }
+}
+
+function validatePoolSchool(def: SpellDefinition, path: string): void {
+  if (def.poolSchool === undefined) return;
+  if (
+    !(SPELL_POOL_SCHOOL_ORDER as readonly string[]).includes(def.poolSchool)
+  ) {
+    throw new ConfigLoadError(
+      `${path}.poolSchool must be one of ${SPELL_POOL_SCHOOL_ORDER.join(", ")}`,
     );
   }
 }
@@ -349,6 +361,7 @@ export function normalizeSpellCatalog(
       throw new ConfigLoadError(`Missing string at ${path}.mechanicType`);
     }
     validateSpellDamageType(row, path);
+    validatePoolSchool(row, path);
     return validateSpellKnockbackFields(row, path);
   });
 }

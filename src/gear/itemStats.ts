@@ -1,5 +1,11 @@
 import type { DamageType } from "../combat/rules/DamageSystem";
 import type { DamageClass } from "../combat/rules/damageTypes";
+import {
+  SPELL_POOL_SCHOOL_ORDER,
+  spellPoolSchool,
+  type SpellPoolSchool,
+} from "../content/spellPoolSchools";
+import { spellById } from "../content/spells";
 import type { PlayerTuning } from "../config/player";
 import {
   FLAT_STAT_IDS,
@@ -77,7 +83,10 @@ export type GearStats = {
   elementDamagePct: Partial<Record<DamageType, number>>;
   classDamagePct: Partial<Record<DamageClass, number>>;
   spellDamagePct: Record<string, number>;
+  /** Talent or legacy per-spell cooldown reduction. */
   spellCooldownPct: Record<string, number>;
+  /** Cooldown reduction that covers every spell in a pool school. */
+  spellSchoolCooldownPct: Partial<Record<SpellPoolSchool, number>>;
   procs: OnHitProc[];
   /** Equipped mechanics, merged (see `mergeMechanics`). */
   mechanics: GearMechanic[];
@@ -234,6 +243,22 @@ function affixMechanic(
   }
 }
 
+const POOL_SCHOOLS = new Set<string>(SPELL_POOL_SCHOOL_ORDER);
+
+/**
+ * School a cooldown affix covers. A saved roll names `school`; an older item
+ * that stored one spell id covers that spell's school instead.
+ */
+function cooldownSchool(
+  schools: readonly SpellPoolSchool[],
+  rolled: RolledAffix,
+): SpellPoolSchool {
+  if (rolled.school && POOL_SCHOOLS.has(rolled.school)) return rolled.school;
+  const fromSpell = rolled.spell ? spellById(rolled.spell) : undefined;
+  if (fromSpell) return spellPoolSchool(fromSpell);
+  return schools[0]!;
+}
+
 /** What one rolled affix adds (a stat modifier, an on-hit proc, a mechanic or a split). */
 export function affixContribution(
   def: AffixDef,
@@ -288,9 +313,15 @@ export function affixContribution(
     modifier = { stat: e.stat, element: e.element, value };
   } else if (e.stat === "classDamagePct") {
     modifier = { stat: e.stat, class: e.class, value };
-  } else if (e.stat === "spellDamagePct" || e.stat === "spellCooldownPct") {
+  } else if (e.stat === "spellDamagePct") {
     const spell = rolled.spell ?? e.spells[0]!;
     modifier = { stat: e.stat, spell, value };
+  } else if (e.stat === "spellCooldownPct") {
+    modifier = {
+      stat: e.stat,
+      school: cooldownSchool(e.schools, rolled),
+      value,
+    };
   } else {
     modifier = { stat: e.stat, value };
   }
@@ -310,6 +341,9 @@ function withValue(base: StatModifier, value: number): StatModifier {
   }
   if (base.stat === "classDamagePct") {
     return { stat: base.stat, class: base.class, value };
+  }
+  if (base.stat === "spellCooldownPct" && "school" in base) {
+    return { stat: base.stat, school: base.school, value };
   }
   if (base.stat === "spellDamagePct" || base.stat === "spellCooldownPct") {
     return { stat: base.stat, spell: base.spell, value };
@@ -536,6 +570,7 @@ export function emptyGearStats(): GearStats {
     classDamagePct: {},
     spellDamagePct: {},
     spellCooldownPct: {},
+    spellSchoolCooldownPct: {},
     procs: [],
     mechanics: [],
     splits: [],
@@ -554,6 +589,9 @@ function addModifier(stats: GearStats, m: StatModifier): void {
   } else if (m.stat === "classDamagePct") {
     stats.classDamagePct[m.class] =
       (stats.classDamagePct[m.class] ?? 0) + m.value;
+  } else if (m.stat === "spellCooldownPct" && "school" in m) {
+    stats.spellSchoolCooldownPct[m.school] =
+      (stats.spellSchoolCooldownPct[m.school] ?? 0) + m.value;
   } else if (m.stat === "spellDamagePct" || m.stat === "spellCooldownPct") {
     const bucket = stats[m.stat];
     bucket[m.spell] = (bucket[m.spell] ?? 0) + m.value;
@@ -611,13 +649,22 @@ export function sumItemStats(
     const cap = catalog.statCaps[id];
     if (cap !== undefined) stats.flat[id] = Math.min(cap, stats.flat[id]);
   }
-  const cdCap = catalog.statCaps.spellCooldownPct;
-  if (cdCap !== undefined) {
-    for (const [spell, v] of Object.entries(stats.spellCooldownPct)) {
-      stats.spellCooldownPct[spell] = Math.min(cdCap, v);
-    }
-  }
+  capCooldown(stats, catalog.statCaps.spellCooldownPct);
   return stats;
+}
+
+function capCooldown(stats: GearStats, cdCap: number | undefined): void {
+  if (cdCap === undefined) return;
+  for (const [spell, v] of Object.entries(stats.spellCooldownPct)) {
+    stats.spellCooldownPct[spell] = Math.min(cdCap, v);
+  }
+  for (const school of Object.keys(stats.spellSchoolCooldownPct)) {
+    const key = school as SpellPoolSchool;
+    stats.spellSchoolCooldownPct[key] = Math.min(
+      cdCap,
+      stats.spellSchoolCooldownPct[key] ?? 0,
+    );
+  }
 }
 
 /** Resolved items currently equipped (missing uids / data rows are skipped). */

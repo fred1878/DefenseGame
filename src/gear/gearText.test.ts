@@ -157,6 +157,9 @@ describe("gearText labels", () => {
     expect(
       modifierLabel({ stat: "spellCooldownPct", spell: "meteor", value: 20 }),
     ).toBe("−20% Meteor cooldown");
+    expect(
+      modifierLabel({ stat: "spellCooldownPct", school: "fire", value: 20 }),
+    ).toBe("−20% Fire cooldown");
     setSpellCatalog([{ id: "meteor", name: "Sky Rock" } as never]);
     expect(spellLabel("meteor")).toBe("Sky Rock");
     setSpellCatalog([]);
@@ -498,8 +501,8 @@ describe("gear diffs", () => {
       text: "−15% Fire Bolt damage",
       better: false,
     });
-    expect(byLabel["Meteor cooldown"]).toMatchObject({
-      text: "−25% Meteor cooldown",
+    expect(byLabel["Fire cooldown"]).toMatchObject({
+      text: "−25% Fire cooldown",
       better: true,
     });
     expect(byLabel.Armour).toBeUndefined();

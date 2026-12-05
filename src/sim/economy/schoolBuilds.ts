@@ -23,7 +23,7 @@ import { type ElementBar, elementBar } from "./spellBars";
  *   the school's pool (re-keyed to its spells) and uniques stay. Every
  *   other affix becomes the school's first legal pick for its
  *   position (prefix: element damage, then Arcane spell power; suffix:
- *   of Mastery / of Quickening on the school's spells, then the school's
+ *   of Mastery on the school's spells and of Quickening for the school, then the school's
  *   weapon proc), rolled at the same point of the new affix's tier for the
  *   item level as the old roll. With no legal unused pick the old affix
  *   stays, so no item carries an affix twice.
@@ -38,9 +38,8 @@ type SchoolSpec = {
   bar: ElementBar;
   prefixes: string[];
   suffixes: string[];
-  /** Spells for of Mastery / of Quickening, used in turn. */
+  /** Spells for of Mastery, used in turn. Quickening covers the whole school. */
   mastery: SpellId[];
-  quickening: SpellId[];
   /** Caster tree's tier-3 pick (pick one). Every school takes Dirge. */
   tier3: string;
 };
@@ -51,7 +50,6 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
     prefixes: ["fiery", "arcane"],
     suffixes: ["of_mastery", "of_quickening", "of_embers"],
     mastery: ["cone_of_fire", "flamestrike", "combustion", "fire_nova"],
-    quickening: ["fire_nova", "flamestrike", "combustion", "arc_bomb"],
     tier3: "dirge",
   },
   frost: {
@@ -59,7 +57,6 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
     prefixes: ["icy", "arcane"],
     suffixes: ["of_quickening", "of_mastery", "of_frost"],
     mastery: ["blizzard"],
-    quickening: ["cone_of_cold", "deep_freeze", "frost_nova"],
     tier3: "dirge",
   },
   lightning: {
@@ -67,7 +64,6 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
     prefixes: ["shocking", "arcane"],
     suffixes: ["of_mastery", "of_quickening", "of_thunder"],
     mastery: ["chain_lightning", "lightning_bolt"],
-    quickening: ["chain_lightning", "lightning_bolt"],
     tier3: "dirge",
   },
 };
@@ -115,19 +111,23 @@ function rollLike(
 function keyedSpell(
   id: string,
   spec: SchoolSpec,
-  turn: { mastery: number; quickening: number },
-): string | undefined {
-  if (id !== "of_mastery" && id !== "of_quickening") return undefined;
-  const kind = id === "of_mastery" ? "mastery" : "quickening";
-  const spells = spec[kind];
-  return spells[turn[kind]++ % spells.length];
+  turn: { mastery: number },
+): { spell?: string; school?: School } {
+  if (id === "of_quickening") {
+    const school: School =
+      spec.bar === "fire" || spec.bar === "lightning" ? spec.bar : "frost";
+    return { school };
+  }
+  if (id !== "of_mastery") return {};
+  const spell = spec.mastery[turn.mastery++ % spec.mastery.length];
+  return spell ? { spell } : {};
 }
 
 function schoolItem(
   catalog: GearCatalog,
   item: ItemInstance,
   spec: SchoolSpec,
-  turn: { mastery: number; quickening: number },
+  turn: { mastery: number },
 ): ItemInstance {
   const base = catalog.bases[item.baseId];
   if (item.uniqueId || !base) return item;
@@ -139,8 +139,14 @@ function schoolItem(
     const old = catalog.affixes[rolled.id];
     if (!old || KEPT_AFFIXES.includes(rolled.id)) return rolled;
     if (pool.has(rolled.id)) {
-      const spell = keyedSpell(rolled.id, spec, turn);
-      return spell ? { ...rolled, spell } : rolled;
+      const key = keyedSpell(rolled.id, spec, turn);
+      if (key.school) {
+        const next: RolledAffix = { ...rolled, school: key.school };
+        delete next.spell;
+        return next;
+      }
+      if (key.spell) return { ...rolled, spell: key.spell };
+      return rolled;
     }
     const picks = old.position === "prefix" ? spec.prefixes : spec.suffixes;
     const pick = picks
@@ -155,8 +161,10 @@ function schoolItem(
     if (!pick) return rolled;
     used.add(pick.id);
     const value = rollLike(old, rolled.value, pick, item.itemLevel);
-    const spell = keyedSpell(pick.id, spec, turn);
-    return spell ? { id: pick.id, value, spell } : { id: pick.id, value };
+    const key = keyedSpell(pick.id, spec, turn);
+    if (key.school) return { id: pick.id, value, school: key.school };
+    if (key.spell) return { id: pick.id, value, spell: key.spell };
+    return { id: pick.id, value };
   });
   return { ...item, affixes };
 }
@@ -167,7 +175,7 @@ export function schoolGear(
   school: School,
 ): SaveGear {
   const spec = SCHOOLS[school];
-  const turn = { mastery: 0, quickening: 0 };
+  const turn = { mastery: 0 };
   const equipped = new Set(Object.values(gear.equipped));
   return {
     ...gear,

@@ -263,6 +263,7 @@ describe("gearRuntime", () => {
     expect(gearDamageTakenMult()).toBe(1);
     expect(gearSpellDamageMult()).toBe(1);
     expect(gearSpellCooldownMul("meteor")).toBe(1);
+    expect(gearSpellCooldownMul("not_a_spell")).toBe(1);
     expect(gearWeaponProcs()).toEqual([]);
     expect(gearRangedProjectile()).toBeNull();
     expect(takeLifestealHeal(100)).toBe(0);

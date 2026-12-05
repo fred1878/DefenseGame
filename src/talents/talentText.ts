@@ -1,3 +1,4 @@
+import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
 import {
@@ -41,8 +42,10 @@ export function modifierParts(m: StatModifier): {
     };
   }
   if (m.stat === "spellCooldownPct") {
+    const name =
+      "school" in m ? SPELL_POOL_SCHOOL_LABEL[m.school] : spellLabel(m.spell);
     return {
-      label: `${spellLabel(m.spell)} cooldown`,
+      label: `${name} cooldown`,
       pct: true,
       negate: true,
     };

@@ -199,7 +199,7 @@ export function gearFixtureRaw(): Record<string, unknown> {
         position: "suffix",
         types: ["ring", "helm"],
         weight: 5,
-        effect: { stat: "spellCooldownPct", spells: ["meteor"] },
+        effect: { stat: "spellCooldownPct", schools: ["fire"] },
         tiers: [{ minItemLevel: 1, min: 25, max: 25 }],
       },
       late: {
@@ -254,7 +254,7 @@ export function gearFixtureRaw(): Record<string, unknown> {
         price: 300,
         modifiers: [
           { stat: "lifestealPct", value: 50 },
-          { stat: "spellCooldownPct", spell: "meteor", value: 30 },
+          { stat: "spellCooldownPct", school: "fire", value: 30 },
         ],
         procs: [
           { kind: "dot", damageType: "fire", chancePct: 50, dps: 5, ms: 2000 },

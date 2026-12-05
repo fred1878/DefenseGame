@@ -1,7 +1,10 @@
 import type { SpellDefinition, SpellId } from "./spells";
 
-/** Highest `implementationPhase` wired for defense combat (pool + bar). */
-export const SHIPPED_DEFENSE_SPELL_PHASE = 4;
+/**
+ * Highest `implementationPhase` wired for defense combat (pool + bar).
+ * Ice Wall and Shadowform are the phase-5 rows; both resolve in defense.
+ */
+export const SHIPPED_DEFENSE_SPELL_PHASE = 5;
 
 const POOL_READY_ALPHA = 1;
 const POOL_ON_BAR_ALPHA = 0.5;
@@ -9,7 +12,8 @@ const POOL_COMING_SOON_ALPHA = 0.48;
 
 /**
  * Spells that can be dragged from the town pool onto the night bar.
- * Phase-5 catalog rows may remain `castableInDefense` for data parity but are not pool-ready yet.
+ * A later `implementationPhase` may stay `castableInDefense` for data parity
+ * and still be greyed out until that phase ships.
  */
 export function isSpellPoolSelectable(def: SpellDefinition): boolean {
   return (

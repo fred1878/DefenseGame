@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import { damageClass } from "../../combat/rules/damageTypes";
 import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import { spellPoolSchool } from "../../content/spellPoolSchools";
 import type { SpellDefinition } from "../../content/spells";
 import { spellIconTextureKey } from "../../content/assets";
 import { PARCHMENT_TEXTURE } from "../../content/parchment";
@@ -105,6 +106,7 @@ type SpellPercents = {
   spell: Readonly<Record<string, number>>;
   element: Readonly<Record<string, number>>;
   spellCooldown: Readonly<Record<string, number>>;
+  schoolCooldown: Readonly<Record<string, number>>;
 };
 
 function percentsFrom(stats: ReturnType<typeof gearStatsFor>): SpellPercents {
@@ -117,6 +119,7 @@ function percentsFrom(stats: ReturnType<typeof gearStatsFor>): SpellPercents {
     spell: stats.spellDamagePct,
     element: stats.elementDamagePct,
     spellCooldown: stats.spellCooldownPct,
+    schoolCooldown: stats.spellSchoolCooldownPct,
   };
 }
 
@@ -140,7 +143,12 @@ function damageMultiplier(spell: SpellDefinition, p: SpellPercents): number {
 }
 
 function cooldownPercents(spell: SpellDefinition, p: SpellPercents): number {
-  return (p.spellCooldown[spell.id] ?? 0) + p.cooldown;
+  const school = spellPoolSchool(spell);
+  return (
+    (p.spellCooldown[spell.id] ?? 0) +
+    (p.schoolCooldown[school] ?? 0) +
+    p.cooldown
+  );
 }
 
 /** Same fallback as the gear runtime, so the card cannot show a shorter cast. */
@@ -296,6 +304,7 @@ function subtractPercents(
     spell: sub(total.spell, gear.spell),
     element: sub(total.element, gear.element),
     spellCooldown: sub(total.spellCooldown, gear.spellCooldown),
+    schoolCooldown: sub(total.schoolCooldown, gear.schoolCooldown),
   };
 }
 
@@ -425,7 +434,12 @@ function modifierAppliesTo(m: StatModifier, spell: SpellDefinition): boolean {
     case "cooldownPct":
       return spell.cooldownMs > 0;
     case "spellCooldownPct":
-      return spell.cooldownMs > 0 && m.spell === spell.id;
+      return (
+        spell.cooldownMs > 0 &&
+        ("school" in m
+          ? m.school === spellPoolSchool(spell)
+          : m.spell === spell.id)
+      );
     default:
       return false;
   }

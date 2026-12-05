@@ -1,5 +1,6 @@
 import { SPELL_BAR } from "../config/spellBar";
 import type { DamageType } from "../combat/rules/DamageSystem";
+import type { SpellPoolSchool } from "./spellPoolSchools";
 import type { SpellTargetMode } from "./spellTargeting";
 import bundledSpells from "../../public/data/spells.json";
 
@@ -99,6 +100,11 @@ export type SpellDefinition = {
   blastTextureKey?: string;
   blastFile?: string;
   damageType?: DamageType;
+  /**
+   * Town-pool filter family when it should not follow `damageType`.
+   * Shadowform stays `impact` for combat metadata and files under Shadow.
+   */
+  poolSchool?: SpellPoolSchool;
 };
 
 type SpellsJson = { spells: SpellDefinition[] };

@@ -94,7 +94,7 @@ describe("school builds", () => {
     const frost = schoolGear(data.catalog, GEAR, "frost");
     expect(affixes(frost, 1)).toEqual([
       { id: "vital", value: 45 },
-      { id: "of_quickening", value: 22, spell: "cone_of_cold" },
+      { id: "of_quickening", value: 22, school: "frost" },
     ]);
     // Weapon: element prefix, then no other legal prefix keeps Brutal;
     // suffixes: the frost proc, then the old affix.
@@ -104,7 +104,7 @@ describe("school builds", () => {
       "of_frost",
       "of_haste",
     ]);
-    expect(affixes(frost, 2)[0]!.value).toBe(42);
+    expect(affixes(frost, 2)[0]!.value).toBe(16);
     // Hands take no element or spell prefix: unchanged. Uniques and
     // unequipped items too.
     expect(affixes(frost, 3)).toEqual([{ id: "sharp", value: 24 }]);
@@ -122,7 +122,7 @@ describe("school builds", () => {
     const fire = schoolGear(data.catalog, GEAR, "fire");
     expect(affixes(fire, 1)[1]).toEqual({
       id: "of_mastery",
-      value: 54,
+      value: 40,
       spell: "cone_of_fire",
     });
   });
@@ -246,8 +246,8 @@ describe("school builds", () => {
       "fire_nova",
       "flamestrike",
       "combustion",
-      "arc_bomb",
       "cone_of_fire",
+      "arc_bomb",
       "heal",
       "flash_heal",
       "fire_bolt",

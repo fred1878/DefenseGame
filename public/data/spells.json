@@ -376,6 +376,7 @@
       "channelMs": 0,
       "iconFile": "shadowform.png",
       "damageType": "impact",
+      "poolSchool": "shadow",
       "shadowformDurationMs": 7000,
       "shadowformMoveSpeedMult": 1.7,
       "shadowformDamageTakenMult": 0.6,
