@@ -1,6 +1,6 @@
 {
   "measuredAt": "2026-12-05",
-  "source": "GitHub Actions CI runs 47505958129 (@4859dc7b3) and 47511273101 (@1c889953a) on PR #499: the mean of the per-spec seconds the list reporter printed in each run's four shard job logs (downloaded as the run log archives). Two runs are averaged because a single run's wall clock swings with runner load (shops 81.8 s vs 132.1 s, gear 67.5 vs 36.7); @manual-only specs and capture passes are 0 because CI never runs them (grepInvert). endless-mode-panel-layout was one serial file of 87.7 s; it is now two files, layout 45.0 + selection 42.7, the same runs' mean seconds for the tests each one owns.",
+  "source": "GitHub Actions CI runs 47505958129 (@4859dc7b3) and 47511273101 (@1c889953a) on PR #499: the mean of the per-spec seconds the list reporter printed in each run's four shard job logs (downloaded as the run log archives). Two runs are averaged because a single run's wall clock swings with runner load (shops 81.8 s vs 132.1 s, gear 67.5 vs 36.7); @manual-only specs and capture passes are 0 because CI never runs them (grepInvert). endless-mode-panel-layout was one serial file of 87.7 s; it is now two files, layout 26.6 + selection 33.8, re-cut from run 47524366358 (PR #519) where the two halves ran 26.6 s and 33.8 s. obstacle-bump-capture was 21.4 s, which no logged run supports; it is now the mean of the three runs that measured it (59.4, 59.5, 92.1 = 70.3).",
   "defaultWeight": 20,
   "files": {
     "e2e/combat-real.spec.ts": 9,
@@ -8,8 +8,8 @@
     "e2e/defense-hud-layout.spec.ts": 1,
     "e2e/defense-hud-reentry.spec.ts": 20.3,
     "e2e/defense-play-area-viewport.spec.ts": 0,
-    "e2e/endless-mode-panel-layout.spec.ts": 45,
-    "e2e/endless-mode-panel-selection.spec.ts": 42.7,
+    "e2e/endless-mode-panel-layout.spec.ts": 26.6,
+    "e2e/endless-mode-panel-selection.spec.ts": 33.8,
     "e2e/endless-mode.spec.ts": 23.5,
     "e2e/endless-respawn-targeting.spec.ts": 12.1,
     "e2e/fortify.spec.ts": 42.3,
@@ -20,7 +20,7 @@
     "e2e/night-end.spec.ts": 29,
     "e2e/night-report.spec.ts": 76.8,
     "e2e/obstacle-above-entities-capture.spec.ts": 0,
-    "e2e/obstacle-bump-capture.spec.ts": 21.4,
+    "e2e/obstacle-bump-capture.spec.ts": 70.3,
     "e2e/obstacle-bump-metrics.spec.ts": 0,
     "e2e/obstacle-sprite-y6-capture.spec.ts": 0,
     "e2e/obstacle-v2-visual-proof.spec.ts": 0,
