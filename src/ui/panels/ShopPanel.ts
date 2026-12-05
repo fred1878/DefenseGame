@@ -745,6 +745,7 @@ export class ShopPanel {
     if (sheet) {
       add("shop-upgrade-close", sheet.close);
       if (sheet.confirm) add("shop-upgrade-confirm", sheet.confirm);
+      if (sheet.done) add("shop-upgrade-done", sheet.done);
     }
     this.actionBar.buttons.forEach((b, i) => {
       const id = this.actionBar.ids[i];

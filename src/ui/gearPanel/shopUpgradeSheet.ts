@@ -42,7 +42,7 @@ export type ShopUpgradeSheet = {
   close(): void;
   destroy(): void;
   /** The sheet's live zones for the panel's e2e map; null while it is closed. */
-  taps(): { confirm: Tap | null; close: Tap } | null;
+  taps(): { confirm: Tap | null; close: Tap; done?: Tap } | null;
 };
 
 type SheetHooks = { confirm: () => void; close: () => void };
@@ -51,7 +51,7 @@ type Built = {
   open(view: ShopUpgradeView): void;
   close(): void;
   destroy(): void;
-  taps(): { confirm: Tap | null; close: Tap } | null;
+  taps(): { confirm: Tap | null; close: Tap; done?: Tap } | null;
 };
 
 /**
@@ -107,7 +107,7 @@ function buildSheet(
   );
   /** Everything above the backdrop is a build; closing destroys it again. */
   const base = root.list.length;
-  let taps: { confirm: Tap | null; close: Tap } | null = null;
+  let taps: { confirm: Tap | null; close: Tap; done?: Tap } | null = null;
 
   /** The scene runs with `topOnly` off: stop the panel under the sheet acting. */
   const stop = (fn: () => void) => (event?: TapEvent) => {
@@ -165,7 +165,7 @@ function buildSheet(
       wrap: SHEET_W - PAD * 2,
       lineSpacing: 2,
     });
-    const confirmTap = paintFooter(view, footY);
+    const footer = paintFooter(view, footY);
 
     // The content's zones, newest last so they run before the panel's.
     const closeTap = kit.tap(
@@ -175,7 +175,11 @@ function buildSheet(
       40,
       stop(() => hooks.close()),
     );
-    taps = { confirm: confirmTap, close: closeTap };
+    taps = {
+      confirm: footer.confirm,
+      close: closeTap,
+      ...(footer.done !== undefined ? { done: footer.done } : {}),
+    };
   }
 
   /**
@@ -292,7 +296,10 @@ function buildSheet(
    * just bought offers only the way back to the grid. Returns the confirm zone,
    * which is null exactly when there is nothing left to buy.
    */
-  function paintFooter(view: ShopUpgradeView, footY: number): Tap | null {
+  function paintFooter(
+    view: ShopUpgradeView,
+    footY: number,
+  ): { confirm: Tap | null; done?: Tap } {
     kit.box(SHEET_X + SHEET_W - 44, SHEET_TOP + 12, 28, 28, {
       fill: skin.btnNeutral,
       stroke: skin.btnNeutralEdge,
@@ -307,7 +314,7 @@ function buildSheet(
       originY: 0.5,
     });
     if (view.bought) {
-      kit.button(
+      const done = kit.button(
         SHEET_X + PAD,
         footY,
         SHEET_W - PAD * 2,
@@ -315,10 +322,10 @@ function buildSheet(
         "DONE",
         "neutral",
         null,
-        () => {},
+        stop(() => hooks.close()),
         { size: 13 },
       );
-      return null;
+      return { confirm: null, done: done.tap };
     }
     const confirmW = 250;
     const dismissX = SHEET_X + PAD + confirmW + 12;
@@ -362,7 +369,7 @@ function buildSheet(
       44,
       stop(() => hooks.close()),
     );
-    return confirmTap;
+    return { confirm: confirmTap };
   }
 
   function open(view: ShopUpgradeView): void {
