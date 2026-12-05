@@ -23,8 +23,8 @@
     "enemyProjectileKnockbackMul": 0.65,
     "enemyProjectileHitSlackPx": 6,
     "playerProjectileHitSlackPx": 6,
-    "lobOvershootPx": 12,
-    "lobMinTravelPx": 80
+    "lobOvershootPx": 14,
+    "lobMinTravelPx": 72
   },
   "feel": {
     "novaFlashDurationMs": 320,

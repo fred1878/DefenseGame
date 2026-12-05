@@ -46,17 +46,30 @@ describe("ShopPanel", () => {
         "shop-chip-all",
         "shop-chip-weapons",
         "shop-card-0",
-        "shop-upgrade",
+        "shop-level-upgrade",
       ]),
     );
     expect(ids).not.toContain("shop-buy");
     const t = h.texts().join("\n");
     expect(t).toMatch(/FORGE STOCK/);
-    expect(t).toMatch(/COMING SOON/);
     expect(t).toMatch(/Unlocks night \d+/);
     expect(t).toContain(
-      `Upgrade · ${panelBuildings.blacksmith.costByLevel[0]}g`,
+      `UPGRADE · ${panelBuildings.blacksmith.costByLevel[0]}g`,
     );
+  });
+
+  it("keeps every chip in its own slot when the filter changes", () => {
+    const h = open("trader");
+    const row = () =>
+      ["all", "weapons", "armour", "jewellery", "consumables"].map(
+        (id) => h.panel.e2eTapTargets()[`shop-chip-${id}`]?.x,
+      );
+    // All five are drawn, so the row has the same slots on every open.
+    expect(row().every((x) => x !== undefined)).toBe(true);
+    const before = row();
+    h.tap("shop-chip-armour");
+    // The lit chip goes bold; its width was measured that way, so nothing moves.
+    expect(row()).toEqual(before);
   });
 
   it("buys, buys & equips, filters, sorts and sells", () => {
@@ -85,7 +98,9 @@ describe("ShopPanel", () => {
     expect(h.save().gear.items).toHaveLength(1);
     expect(h.texts().join("\n")).toMatch(/Bag is empty/);
     h.tap("shop-tab-buy");
-    h.tap("shop-upgrade");
+    // The level belt in the header buys the level; the bar has no upgrade left.
+    expect(h.ids()).not.toContain("shop-upgrade");
+    h.tap("shop-level-upgrade");
     expect(h.save().buildings.blacksmith).toBe(1);
     h.tap("shop-close");
     expect(h.onDismiss).toHaveBeenCalledTimes(1);
@@ -155,12 +170,13 @@ describe("ShopPanel", () => {
     s.shops.trader = [{ kind: "consumable", id: "fire_bomb", qty: 1 }];
     const h = open("trader", s, []);
     expect(h.texts().join("\n")).toMatch(/TODAY'S STOCK/);
-    expect(h.ids()).toContain("shop-reroll");
+    // The stall's reroll lives in the header's level belt now.
+    expect(h.ids()).toContain("shop-level-reroll");
     h.tap("shop-card-0");
     h.tap("shop-buy");
     expect(h.save().consumables.fire_bomb).toBe(1);
     expect(h.texts().join("\n")).toMatch(/Sold out/);
-    h.tap("shop-reroll");
+    h.tap("shop-level-reroll");
     expect(h.onChange).toHaveBeenCalled();
     const empty = panelSave(2, 0);
     empty.shops.trader = [];
@@ -272,6 +288,35 @@ describe("ShopPanel", () => {
     h.tap("shop-close");
     h.panel.reopen();
     expect(styleWrites(h)).toBeGreaterThan(atOpen);
+  });
+
+  it("shows the level belt, its price and a stall's reroll", () => {
+    const h = open("blacksmith");
+    const t = h.texts().join("\n");
+    expect(t).toMatch(/LV 0 \/ \d+/);
+    expect(t).toContain(
+      `UPGRADE · ${panelBuildings.blacksmith.costByLevel[0]}g`,
+    );
+    expect(h.ids()).not.toContain("shop-level-reroll");
+
+    const capped = panelSave(1, 5000);
+    capped.buildings.blacksmith = panelBuildings.blacksmith.maxLevel;
+    expect(open("blacksmith", capped).texts().join("\n")).toMatch(/MAX LEVEL/);
+
+    const stall = panelSave(1, 5000);
+    stall.buildings.trader = 1;
+    const trader = open("trader", stall);
+    expect(trader.ids()).toContain("shop-level-reroll");
+    expect(trader.texts().join("\n")).toMatch(/REROLL · \d+g/);
+
+    // Without the gold the chip drops back to a plain plate, but stays tappable
+    // so the refusal can still be shown.
+    const broke = panelSave(1, 0);
+    broke.buildings.trader = 1;
+    const poor = open("trader", broke);
+    expect(poor.ids()).toContain("shop-level-reroll");
+    poor.tap("shop-level-reroll");
+    expect(poor.save().gold).toBe(0);
   });
 
   it("refuses to reopen after destroy", () => {

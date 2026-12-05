@@ -91,7 +91,12 @@ describe("defenseEnemySpawnerHost", () => {
   });
 
   const make = () => {
-    const run = { enemies: [], targeting: { setFocusEnemy: vi.fn() } };
+    const telemetry = { recordDealt: vi.fn(), recordKill: vi.fn() };
+    const run = {
+      enemies: [],
+      targeting: { setFocusEnemy: vi.fn() },
+      telemetry,
+    };
     const damageNumbers = { floatFromSource: vi.fn() };
     const onRemovedFromPlay = vi.fn();
     const registerWorldDraw = vi.fn();
@@ -104,7 +109,14 @@ describe("defenseEnemySpawnerHost", () => {
       registerWorldDraw,
       onRemovedFromPlay,
     });
-    return { run, damageNumbers, onRemovedFromPlay, registerWorldDraw, host };
+    return {
+      run,
+      telemetry,
+      damageNumbers,
+      onRemovedFromPlay,
+      registerWorldDraw,
+      host,
+    };
   };
   const enemy = { damageable: { id: "e1" }, sprite: {} } as never;
 
@@ -118,11 +130,11 @@ describe("defenseEnemySpawnerHost", () => {
     const go = {} as Phaser.GameObjects.GameObject;
     t.host.maskWorldObject?.(go);
     expect(t.registerWorldDraw).toHaveBeenCalledWith(go);
-    t.host.notifyDamaged?.(
-      enemy,
-      7,
-      playerSpellHit(7, "fire", "instant", { sourceId: "spell" }),
-    );
+    const hit = playerSpellHit(7, "fire", "instant", { sourceId: "spell" });
+    t.host.notifyDamaged?.(enemy, 7, hit);
+    expect(t.telemetry.recordDealt).toHaveBeenCalledWith(hit, 7);
+    t.host.notifyKilled?.(hit);
+    expect(t.telemetry.recordKill).toHaveBeenCalledWith(hit);
     expect(t.damageNumbers.floatFromSource).toHaveBeenCalledWith(
       "e1",
       {},

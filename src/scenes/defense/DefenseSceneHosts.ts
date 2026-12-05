@@ -60,6 +60,9 @@ export function defenseNightEndContext(
       }
       run.returnToTownBtn = btn;
     },
+    setNightSummaryPanel: (panel) => {
+      run.nightSummary = panel;
+    },
     onReturnToTown: h.onReturnToTown,
   };
 }
@@ -89,7 +92,9 @@ export function defenseEnemySpawnerHost(
       onFocusEnemy: (id) => run.targeting.setFocusEnemy(id),
     },
     maskWorldObject: (go) => h.registerWorldDraw(go),
+    notifyKilled: (hit) => run.telemetry.recordKill(hit),
     notifyDamaged: (enemy, amount, hit, crit) => {
+      run.telemetry.recordDealt(hit, amount);
       // The E2E tally groups by the spell that dealt it, or by what kind of hit
       // it was; this is diagnostics only and never feeds a rule.
       if (isE2EEnabled()) {

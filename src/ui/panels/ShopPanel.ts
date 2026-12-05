@@ -4,9 +4,16 @@ import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import { gearCommandSfx, playPanelSfx } from "../gearPanel/panelSfx";
 import type { SaveGame } from "../../core/save/saveTypes";
 import type { ModalPanel } from "../../input/modalBackdrop";
-import { DG_THEME } from "../theme/dgTheme";
+import { hexToInt } from "../theme/dgTheme";
+import { shopSkin, skinInk, type ShopSkin } from "../theme/shopTheme";
 import type { CardLabel } from "../gearPanel/cardLabelAtlas";
-import { DgKit, type Box, type Tap } from "../gearPanel/dgPanelKit";
+import {
+  buttonMarkWidth,
+  paintLevelPlate,
+  type Box,
+  type DgKit,
+  type Tap,
+} from "../gearPanel/dgPanelKit";
 import {
   createActionBar,
   createCard,
@@ -18,6 +25,7 @@ import {
 } from "../gearPanel/gearPanelChrome";
 import {
   createGearPanelState,
+  listEntries,
   pageCount,
   pageSize,
   reduceGearPanel,
@@ -38,6 +46,7 @@ import {
   type ItemInfoOverlay,
 } from "../gearPanel/itemInfoOverlay";
 import {
+  type ChipView,
   filterChips,
   lockedCards,
   shopActions,
@@ -47,55 +56,88 @@ import {
   shopHeader,
   shopSections,
   type ActionView,
-  type ShopCardView,
 } from "../gearPanel/shopPanelView";
 
-const GRID_TOP = 242;
-const ROW_PITCH = 78;
+/** First row of the grid: the taller slips still leave four rows above the item sheet. */
+const GRID_TOP = 214;
+const ROW_PITCH = 126;
 const COLS_X = [16, 278] as const;
-const DETAIL_TOP = 742;
+const DETAIL_TOP = 726;
 const DETAIL_BOTTOM = 1086;
 const ACTION_Y = 1100;
+/** Chips row: 20px caps under the 26px tab belt, as in the mockup. */
+const CHIP_Y = 158;
+const CHIP_H = 26;
+/** Pad either side of a chip's caps, inside its 2px edge. */
+const CHIP_PAD_X = 7;
+/** The belt's controls: each hugs its own text, laid out from the right. */
+const BELT_GAP = 6;
+/** Pad inside the mockup's `.lv` (6px) and `.upbtn` (7px). */
+const BELT_RANK_PAD = 6;
+const BELT_BTN_PAD = 7;
+/**
+ * A belt control's mark: the mockup draws its `.upbtn` icons at 10px, and 12 in
+ * the same 22px plate still leaves air above and below it.
+ */
+const BELT_BTN_MARK = 12;
+/**
+ * A belt control's caps: the mockup sets the level bar at 8.5px, and 10 in the
+ * same 22px plate still leaves air above and below the line.
+ */
+const BELT_BTN_TEXT = 10;
+
+/** A button the kit built, as the belt holds the header's two. */
+type BeltButton = ReturnType<DgKit["button"]>;
 
 type Chip = {
   id: GearFilter | null;
   box: ReturnType<DgKit["box"]>;
+  /** The face's grain (null on a scene without a canvas) and the width baked. */
+  grain: Phaser.GameObjects.Image | null;
+  grainW: number;
   label: CardLabel;
   tap: Tap;
 };
 
 /**
- * Blacksmith / Trader overlay (DG Theme): Buy / Sell tabs, filter chips, a
- * 2-column card grid with "Coming soon" stock, detail + compare and one
- * bottom action bar. Upgrade / reroll show in the bar when nothing is selected.
- * The Sell tab's "Sell all" sells what the active filter shows at the usual
- * sell-back rate.
+ * Blacksmith / Trader overlay: Buy / Sell / Wants tabs, filter chips and a
+ * 2-column grid of the mockup's comparison slips. Every surface takes the
+ * shop's material — blued steel at the forge, oiled oak at the stall — and the
+ * cards on a page carry their own compare band, so a purchase is decided on the
+ * grid instead of one card at a time.
+ *
+ * The header carries the mockup's level belt — the rank, what the next level
+ * costs, and a stall's reroll — while the bar at the foot keeps the card's own
+ * actions.
  */
 export class ShopPanel {
   private readonly kit: DgKit;
+  private readonly skin: ShopSkin;
   private readonly modal: ModalPanel;
-  private readonly subtitle: CardLabel;
   private readonly goldText: CardLabel;
+  /** The level belt under the title: rank, next price and the stall's reroll. */
+  private readonly levelBox: Box;
+  private readonly beltRow: { x: number; y: number; w: number; h: number };
+  private readonly levelText: CardLabel;
+  private readonly upgradeBtn: BeltButton;
+  private readonly rerollBtn: BeltButton;
   private readonly closeTap: Tap;
   private readonly tabs: ReturnType<DgKit["tabs"]>;
   private readonly chips: Chip[] = [];
+  /** Each chip's width per label, measured once so the row never rescales. */
+  private readonly chipWidths = new Map<string, number>();
   private readonly sortTap: Tap;
   private readonly sortBox: Box;
   private readonly sortIcon: Phaser.GameObjects.Image | null;
   private readonly stockLabel: ReturnType<DgKit["section"]>;
-  private readonly soonLabel: ReturnType<DgKit["section"]>;
   private readonly pager: ReturnType<DgKit["pager"]>;
   private readonly cards: Card[] = [];
-  /** "Coming soon" cards, built the first time locked stock is shown. */
-  private readonly locked: Card[] = [];
-  private readonly lockedKit: DgKit;
-  private readonly lockedLayer: Phaser.GameObjects.Container;
   private readonly detail: DetailBox;
   private readonly actionBar: ActionBar;
   private readonly footnote: CardLabel;
   private readonly itemInfo: ItemInfoOverlay;
   private state: GearPanelState;
-  private perPage = 12;
+  private perPage = 8;
   private tornDown = false;
   /** Closed but kept built; `reopen()` shows it again without rebuilding. */
   private closed = false;
@@ -109,7 +151,9 @@ export class ShopPanel {
   ) {
     if (!ctx.shop) throw new Error("ShopPanel needs a shop context");
     this.state = createGearPanelState("shop");
-    const o = createOverlayRoot(scene);
+    this.skin = shopSkin(ctx.shop.id);
+    const skin = this.skin;
+    const o = createOverlayRoot(scene, undefined, skin);
     playUiSfx(scene, "panelOpen");
     this.kit = o.kit;
     this.modal = o.modal;
@@ -119,10 +163,52 @@ export class ShopPanel {
       shopHeader(ctx, getSave(), this.state).title,
       () => this.close(),
       ctx.shop.id === "blacksmith" ? "hammer" : "coins",
+      { belt: true },
     );
-    this.subtitle = head.subtitle;
     this.goldText = head.gold;
     this.closeTap = head.close;
+    // The mockup's level belt, in the plate's foot the kit opened for it: the
+    // shop's rank at the left, then what the next level (and a stall's reroll)
+    // costs, flush right against the plate.
+    const belt = head.belt;
+    const mid = belt.y + belt.h / 2;
+    // Nominal widths, replaced by `fitBeltButtons` on the first refresh.
+    const btnW = buttonMarkWidth(BELT_BTN_MARK) + BELT_BTN_PAD * 2;
+    const upgradeX = belt.x + belt.w - btnW;
+    const rerollX = upgradeX - BELT_GAP - btnW;
+    this.beltRow = belt;
+    // The rank chip hugs its text like the mockup's `.lv`; `refresh` resizes it.
+    this.levelBox = kit.box(belt.x, belt.y, BELT_RANK_PAD * 2, belt.h, {
+      fill: skin.levelPlate.face,
+      radius: 0,
+    });
+    this.levelText = kit.label(belt.x + BELT_RANK_PAD, mid, "", {
+      size: 9,
+      color: skin.levelPlate.ink,
+      originY: 0.5,
+    });
+    this.upgradeBtn = kit.button(
+      upgradeX,
+      belt.y,
+      btnW,
+      belt.h,
+      "",
+      "neutral",
+      "arrowUp",
+      () => this.dispatch({ type: "upgradeShop" }),
+      { size: BELT_BTN_TEXT, iconPx: BELT_BTN_MARK },
+    );
+    this.rerollBtn = kit.button(
+      rerollX,
+      belt.y,
+      btnW,
+      belt.h,
+      "",
+      "neutral",
+      "refresh",
+      () => this.dispatch({ type: "reroll" }),
+      { size: BELT_BTN_TEXT, iconPx: BELT_BTN_MARK },
+    );
     this.tabs = kit.tabs([
       {
         label: "Buy",
@@ -147,44 +233,53 @@ export class ShopPanel {
     ]);
 
     for (let i = 0; i < 5; i++) {
-      const box = kit.box(16, 176, 60, 32, {
-        fill: DG_THEME.bgRaised,
-        radius: 16,
+      const box = kit.box(16, CHIP_Y, 60, CHIP_H, {
+        fill: skin.chipFace,
+        stroke: skin.chipEdge,
+        strokeWidth: 2,
+        radius: 0,
       });
-      const label = kit.label(28, 192, "", { size: 13, originY: 0.5 });
+      // The chip face carries the same grain as the tabs, clear of its underrule.
+      const grain = kit.grain(16, CHIP_Y, 60, CHIP_H - 2);
+      const label = kit.label(23, CHIP_Y + CHIP_H / 2, "", {
+        size: 8,
+        color: skin.chipInk,
+        originY: 0.5,
+      });
       const chip: Chip = {
         id: null,
         box,
+        grain,
+        grainW: 60,
         label,
-        tap: kit.tap(16, 172, 60, 40, () => {
+        tap: kit.tap(16, CHIP_Y - 4, 60, CHIP_H + 8, () => {
           if (chip.id) this.dispatch({ type: "filter", filter: chip.id });
         }),
       };
       this.chips.push(chip);
     }
-    this.sortBox = kit.box(476, 176, 48, 32, {
-      fill: DG_THEME.buttonNeutral,
-      stroke: DG_THEME.borderSteel,
-      radius: 10,
-      frame: "btn",
+    this.sortBox = kit.box(476, CHIP_Y, 48, CHIP_H, {
+      fill: skin.btnNeutral,
+      stroke: skin.btnNeutralEdge,
+      strokeWidth: 2,
+      radius: 0,
     });
-    this.sortIcon = kit.icon(500, 192, "sort", 18);
-    this.sortTap = kit.tap(470, 170, 60, 44, () =>
+    this.sortIcon = kit.icon(
+      500,
+      CHIP_Y + CHIP_H / 2,
+      "sort",
+      12,
+      skin.btnNeutralInk,
+    );
+    this.sortTap = kit.tap(470, CHIP_Y - 4, 60, CHIP_H + 8, () =>
       this.dispatch({ type: "sort" }),
     );
 
-    this.stockLabel = kit.section(226);
-    this.pager = kit.pager(456, 506, 226, (delta) =>
+    this.stockLabel = kit.section(198);
+    this.pager = kit.pager(442, 506, 198, (delta) =>
       this.dispatch({ type: "page", delta }),
     );
 
-    this.soonLabel = kit.section(GRID_TOP + 5 * ROW_PITCH + 12);
-    // Locked stock is rare (the trader never has any), so its cards are built
-    // on first use. The layer keeps them under the detail card, which can grow
-    // up over this row.
-    this.lockedLayer = scene.add.container(0, 0);
-    kit.root.add(this.lockedLayer);
-    this.lockedKit = new DgKit(scene, this.lockedLayer);
     // A wide item's card may cover the stock grid to show all of its compare
     // rows; its minimise button gives the grid back.
     this.detail = createDetailBox(
@@ -193,6 +288,7 @@ export class ShopPanel {
       DETAIL_BOTTOM,
       (view) => this.itemInfo.open(view),
       GRID_TOP - 24,
+      skin,
     );
     this.actionBar = createActionBar(
       kit,
@@ -203,7 +299,7 @@ export class ShopPanel {
     );
     this.footnote = kit.label(270, 1172, "", {
       size: 12,
-      color: DG_THEME.textSecondary,
+      color: skin.inkSoft,
       originX: 0.5,
       originY: 0.5,
     });
@@ -211,7 +307,7 @@ export class ShopPanel {
     this.refresh();
     kit.whenTitleFontReady(() => {
       if (!this.tornDown) this.refresh();
-    }, [this.lockedKit]);
+    });
   }
 
   private readonly onCardTap = (card: Card): void => {
@@ -223,15 +319,11 @@ export class ShopPanel {
     );
   };
 
-  /** The card's `i` button opens the item's expanded info card. */
-  private readonly openCardInfo = (view: ShopCardView): void => {
-    if (view.info) this.itemInfo.open(view.info);
-  };
-
   /**
-   * Build the grid's card slots up to `count`, the items the current page
-   * actually shows, so a nine-item shop does not pay for twelve cards' worth of
-   * boxes and labels. A card keeps its grid position by index.
+   * Build the grid's card slots up to `count`, the cards the current page
+   * actually shows (stock first, then any locked rows that fill the page), so a
+   * nine-item shop does not pay for eight slips' worth of text it never paints.
+   * A card keeps its grid position by index.
    */
   private ensureCards(count: number): void {
     while (this.cards.length < count) {
@@ -242,25 +334,7 @@ export class ShopPanel {
           COLS_X[i % 2]!,
           GRID_TOP + Math.floor(i / 2) * ROW_PITCH,
           this.onCardTap,
-          { onInfo: this.openCardInfo },
-        ),
-      );
-    }
-  }
-
-  /** Build "Coming soon" cards up to `count` (0 while no stock is locked). */
-  private ensureLockedCards(count: number): void {
-    while (this.locked.length < count) {
-      const i = this.locked.length;
-      this.locked.push(
-        createCard(
-          this.lockedKit,
-          COLS_X[i]!,
-          GRID_TOP + 5 * ROW_PITCH + 28,
-          null,
-          {
-            lock: true,
-          },
+          { skin: this.skin },
         ),
       );
     }
@@ -297,15 +371,80 @@ export class ShopPanel {
     this.refresh();
   }
 
+  /**
+   * Lay the belt's two buttons out from the plate's right edge, each one only as
+   * wide as its own mark and label: the mockup's `.upbtn` hugs its text.
+   */
+  private fitBeltButtons(): void {
+    const belt = this.beltRow;
+    const width = (label: CardLabel): number =>
+      label.width() + buttonMarkWidth(BELT_BTN_MARK) + BELT_BTN_PAD * 2;
+    const upgradeW = width(this.upgradeBtn.label);
+    const upgradeX = belt.x + belt.w - upgradeW;
+    this.upgradeBtn.set({ x: upgradeX, w: upgradeW });
+    if (!this.rerollBtn.visible) return;
+    const rerollW = width(this.rerollBtn.label);
+    this.rerollBtn.set({ x: upgradeX - BELT_GAP - rerollW, w: rerollW });
+  }
+
+  /** A belt control on the skin's lit plate, its name and mark in the plate ink. */
+  private paintBeltPlate(btn: BeltButton): void {
+    const plate = this.skin.levelPlate;
+    paintLevelPlate(btn.box, plate);
+    btn.label.setColor(plate.ink);
+    btn.icon?.setTint(hexToInt(plate.ink));
+  }
+
+  /** The belt's reroll: the skin's lit chip while it is affordable, else a plate. */
+  private paintRerollChip(affordable: boolean): void {
+    const btn = this.rerollBtn;
+    if (!affordable) {
+      this.paintBeltPlate(btn);
+      btn.label.setFontStyle("normal");
+      return;
+    }
+    const skin = this.skin;
+    btn.box.paint({
+      fill: skin.chipOn,
+      stroke: skin.chipEdge,
+      strokeWidth: 2,
+      radius: 0,
+    });
+    btn.label.setColor(skin.chipOnInk).setFontStyle("bold");
+    btn.icon?.setTint(hexToInt(skin.chipOnInk));
+  }
+
   private refresh(): void {
     const save = this.getSave();
     const ctx = this.ctx;
     const st = this.state;
+    const skin = this.skin;
     const head = shopHeader(ctx, save, st);
-    // Shrink rather than trim: the trader's line ends in "New stock every
-    // night" and the tail is the part worth keeping.
-    this.subtitle.shrink(head.subtitle, 244);
-    this.goldText.shrink(head.gold, 62, 12);
+    // The material header runs the purse at 20px, so it gets the room between
+    // the title and the coin before it shrinks a digit at all.
+    this.goldText.shrink(head.gold, 90, 12);
+    // The level belt: the rank, then what the next level (and a reroll) costs.
+    const lv = head.level;
+    this.levelText.setText(`LV ${lv.level} / ${lv.maxLevel}`);
+    const rankW = BELT_RANK_PAD * 2 + this.levelText.width();
+    this.levelBox.move(this.beltRow.x, this.beltRow.y, rankW, this.beltRow.h);
+    paintLevelPlate(this.levelBox, skin.levelPlate);
+    // The mockup's belt controls: uppercase, their price in the purse's own
+    // lowercase `g`, and the same lit plate under the rank chip and both.
+    this.upgradeBtn.set({
+      label: lv.cost !== null ? `UPGRADE · ${lv.cost}g` : "MAX LEVEL",
+      enabled: lv.cost !== null,
+    });
+    const showsReroll = lv.reroll > 0;
+    this.rerollBtn.set({
+      label: `REROLL · ${lv.reroll}g`,
+      visible: showsReroll,
+      enabled: showsReroll,
+    });
+    // Widths come from the labels just written, so fit before the faces paint.
+    this.fitBeltButtons();
+    this.paintBeltPlate(this.upgradeBtn);
+    this.paintRerollChip(lv.canReroll);
     const wants = st.tab === "requests";
     this.tabs.set(st.tab === "shop" ? 0 : wants ? 2 : 1, [
       head.buyCount,
@@ -313,89 +452,41 @@ export class ShopPanel {
       String(traderRequests(ctx, save).length),
     ]);
 
-    // Chips: lay out left to right from their label widths (none on Wants).
-    const chips = wants ? [] : filterChips(ctx, save, st);
-    this.sortBox.g.setVisible(!wants);
-    this.sortIcon?.setVisible(!wants);
-    this.sortTap.setEnabled(!wants);
-    let cx = 16;
-    this.chips.forEach((chip, i) => {
-      const v = chips[i];
-      chip.id = v?.id ?? null;
-      const on = !!v;
-      chip.box.g.setVisible(on);
-      chip.label.setVisible(on);
-      chip.tap.setEnabled(on);
-      if (!v) return;
-      chip.label.setText(v.label);
-      chip.label.setColor(
-        v.active ? DG_THEME.accentGoldBright : DG_THEME.textSecondary,
-      );
-      chip.label.setFontStyle(v.active ? "bold" : "normal");
-      const w = chip.label.width() + 26;
-      chip.box.move(cx, 176, w, 32);
-      chip.box.paint(
-        v.active
-          ? { fill: DG_THEME.accentGold, radius: 16, frame: "plateCrest" }
-          : {
-              fill: DG_THEME.bgRaised,
-              stroke: DG_THEME.borderIron,
-              radius: 16,
-              frame: "plate",
-            },
-      );
-      chip.label.setPosition(cx + 13, 192);
-      chip.tap.move(cx, 172, w, 40);
-      cx += w + 8;
-    });
+    this.layoutChips(wants ? [] : filterChips(st));
 
-    const locked = wants ? [] : lockedCards(ctx, save, st);
-    this.perPage = pageSize(ctx, locked.length > 0);
-    const all = wants ? requestCards(ctx, save, st) : shopCards(ctx, save, st);
-    const pages = pageCount(all.length, this.perPage);
+    // The page decides which slips get their compare band: only the cards on
+    // screen pay for walking the equipped gear.
+    this.perPage = pageSize(ctx, !wants);
+    const requestCards0 = wants ? requestCards(ctx, save, st) : null;
+    const entries = wants ? null : listEntries(ctx, save, st);
+    const total = requestCards0 ? requestCards0.length : (entries?.length ?? 0);
+    const pages = pageCount(total, this.perPage);
     const page = Math.min(st.page, pages - 1);
+    const pageKeys = new Set(
+      visibleRows(entries ?? [], page, this.perPage).map((e) => e.key),
+    );
+    const all =
+      requestCards0 ?? shopCards(ctx, save, st, { visible: pageKeys });
     const shown = visibleRows(all, page, this.perPage);
-    this.ensureCards(shown.length);
+
+    // Locked catalogue rows are dimmed slips in the same grid: on the last page
+    // they take the slots the stock did not fill.
+    const locked = wants
+      ? []
+      : lockedCards(ctx, save, st, Math.max(0, this.perPage - shown.length));
+    const slots = [...shown, ...locked];
+    this.ensureCards(slots.length);
     this.cards.forEach((card, i) => {
-      // Slots built for a larger page (before "Coming soon" took a row) are
-      // hidden here, since `shown` has nothing for them.
-      card.show(shown[i] ?? null);
+      // Slots built for a larger page are hidden here, since `slots` has
+      // nothing for them.
+      card.show(slots[i] ?? null);
     });
 
     const sec = wants
-      ? {
-          stock: { left: "Trader wants", right: `${all.length} today` },
-          soon: { left: "", right: "" },
-        }
+      ? { stock: { left: "Trader wants", right: `${all.length} today` } }
       : shopSections(ctx, save, st, all.length);
-    const sortNote = st.sort === "slot" ? "" : ` · by ${st.sort}`;
-    this.stockLabel.left.setText(sec.stock.left.toUpperCase());
-    const paged = pages > 1;
-    this.stockLabel.right
-      .setText(
-        paged
-          ? `${sec.stock.right}${sortNote} · ${page + 1}/${pages}`
-          : `${sec.stock.right}${sortNote}`,
-      )
-      .setPosition(paged ? 432 : 524, 226);
-    this.pager.set(page, pages);
-    if (all.length === 0) {
-      this.stockLabel.right.setText(
-        st.tab === "bag"
-          ? "Bag is empty — win nights to find gear"
-          : wants
-            ? "No requests left — new ones after the next night"
-            : "Sold out — new stock after the next night",
-      );
-    }
-
-    const showSoon = locked.length > 0;
-    this.ensureLockedCards(locked.length);
-    this.soonLabel.left.setText(showSoon ? sec.soon.left.toUpperCase() : "");
-    this.soonLabel.right.setText(showSoon ? sec.soon.right : "");
-    this.locked.forEach((card, i) => {
-      card.show(showSoon ? (locked[i] ?? null) : null);
-    });
+    this.layoutHeading(sec.stock, page, pages);
+    if (all.length === 0) this.stockLabel.right.setText(this.emptyNote(wants));
 
     this.showDetail(save, st);
     this.actionBar.show(
@@ -403,7 +494,100 @@ export class ShopPanel {
     );
     const foot = shopFootnote(ctx, st);
     this.footnote.setText(foot.text);
-    this.footnote.setColor(foot.color);
+    this.footnote.setColor(skinInk(skin, foot.color));
+  }
+
+  /** Grid heading: the section, how much it holds, the sort and the page. */
+  private layoutHeading(
+    stock: { left: string; right: string },
+    page: number,
+    pages: number,
+  ): void {
+    const sortNote =
+      this.state.sort === "slot" ? "" : ` · by ${this.state.sort}`;
+    const paged = pages > 1;
+    this.stockLabel.left.setText(stock.left.toUpperCase());
+    this.stockLabel.right
+      .setText(
+        paged
+          ? `${stock.right}${sortNote} · ${page + 1}/${pages}`
+          : `${stock.right}${sortNote}`,
+      )
+      .setPosition(paged ? 408 : 524, 198);
+    this.pager.set(page, pages);
+  }
+
+  /** What the heading says in place of a count when there is nothing to list. */
+  private emptyNote(wants: boolean): string {
+    if (this.state.tab === "bag")
+      return "Bag is empty — win nights to find gear";
+    if (wants) return "No requests left — new ones after the next night";
+    return "Sold out — new stock after the next night";
+  }
+
+  /**
+   * The width a chip keeps for a label: its caps set bold, the widest the row
+   * ever draws, plus the pad either side. Measured once per label and cached,
+   * so a chip does not resize when it becomes the filter — the row stays put
+   * and the face's grain is cut once instead of on every change.
+   */
+  private chipWidth(chip: Chip, label: string): number {
+    const cached = this.chipWidths.get(label);
+    if (cached !== undefined) return cached;
+    chip.label.setText(label).setFontStyle("bold");
+    const w = chip.label.width() + CHIP_PAD_X * 2;
+    this.chipWidths.set(label, w);
+    return w;
+  }
+
+  /**
+   * Filter chips: laid out left to right from their own label widths, in the
+   * shop's material, and none at all on the Wants tab.
+   */
+  private layoutChips(chips: readonly ChipView[]): void {
+    const skin = this.skin;
+    this.sortBox.g.setVisible(chips.length > 0);
+    this.sortIcon?.setVisible(chips.length > 0);
+    this.sortTap.setEnabled(chips.length > 0);
+    let cx = 16;
+    for (const chip of this.chips) {
+      const v = chips[this.chips.indexOf(chip)];
+      chip.id = v?.id ?? null;
+      chip.box.g.setVisible(!!v);
+      chip.label.setVisible(!!v);
+      chip.grain?.setVisible(!!v);
+      chip.tap.setEnabled(!!v);
+      if (!v) continue;
+      const text = v.label.toUpperCase();
+      chip.label.setText(text);
+      // Width first (it measures in bold), then the state's own ink and weight.
+      const w = this.chipWidth(chip, text);
+      chip.label.setColor(v.active ? skin.chipOnInk : skin.chipInk);
+      chip.label.setFontStyle(v.active ? "bold" : "normal");
+      chip.box.move(cx, CHIP_Y, w, CHIP_H);
+      // The grain is baked for one face size: a chip that changed width gets a
+      // new one, so the tooth always stops at the chip's own edge.
+      if (w !== chip.grainW) {
+        chip.grain?.destroy();
+        chip.grain = this.kit.grain(cx, CHIP_Y, w, CHIP_H - 2);
+        chip.grainW = w;
+      }
+      chip.grain?.setPosition(cx, CHIP_Y);
+      chip.box.paint({
+        fill: v.active ? skin.chipOn : skin.chipFace,
+        stroke: skin.chipEdge,
+        strokeWidth: 2,
+        radius: 0,
+      });
+      // The chosen chip keeps the mockup's 2px brass underrule.
+      if (v.active) {
+        chip.box.g.fillStyle(hexToInt(skin.accent), 1);
+        chip.box.g.fillRect(cx, CHIP_Y + CHIP_H - 2, w, 2);
+      }
+      chip.label.setPosition(cx + CHIP_PAD_X, CHIP_Y + CHIP_H / 2);
+      chip.tap.move(cx, CHIP_Y - 4, w, CHIP_H + 8);
+      cx += w + 6;
+    }
   }
 
   /**
@@ -471,6 +655,8 @@ export class ShopPanel {
     add("shop-tab-sell", this.tabs.taps[1]!);
     if (this.tabs.taps[2]) add("shop-tab-wants", this.tabs.taps[2]);
     add("shop-sort", this.sortTap);
+    add("shop-level-upgrade", this.upgradeBtn.tap);
+    if (this.rerollBtn.visible) add("shop-level-reroll", this.rerollBtn.tap);
     add("shop-prev", this.pager.prev);
     add("shop-next", this.pager.next);
     for (const chip of this.chips) {

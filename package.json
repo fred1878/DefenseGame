@@ -20,6 +20,7 @@
     "check:arch": "node scripts/check-architecture.mjs",
     "check:complexity": "node scripts/check-complexity.mjs",
     "check:data": "node scripts/check-config-data.mjs",
+    "docs:sync": "node scripts/sync-config-docs.mjs",
     "check:coverage": "node scripts/check-coverage-baseline.mjs",
     "test": "vitest run",
     "test:sim": "vitest run --config vitest.sim.config.ts",

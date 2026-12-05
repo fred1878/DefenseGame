@@ -225,20 +225,22 @@ building on the canvas through the real input path, and records per open:
 open **< 300 ms** (panel up, Start may wait); Text objects per open: shop
 < 80, roster < 60.
 
-**Regression gate (CI):** fail when tap→frame median grows > 30 % and
-> 75 ms, or new-Text / texture-upload medians grow > 10 % and ≥ 10, versus the
-PR base. Thresholds are flags on the script (`--time-regress`,
-`--time-floor-ms`, `--work-regress`).
+**Regression gate (`--gate`, the dispatch default):** fail when tap→frame
+median grows > 30 % and > 75 ms, or new-Text / texture-upload medians grow
+> 10 % and ≥ 10, versus the baseline. Thresholds are flags on the script
+(`--time-regress`, `--time-floor-ms`, `--work-regress`).
 
 ## CI
 
-`.github/workflows/menu-performance.yml` runs on PRs to `main` that touch
-`src/ui`, `src/scenes`, `src/gear`, `src/content`, `src/core`, `src/input`,
-`src/systems`, the build or the harness, and on manual dispatch
-(inputs: `baseline_ref`, `runs`, `cpu`, `dpr`, `gate`). It builds the PR head
-and base as E2E builds, runs the interleaved A/B, writes the table to the job
-summary and uploads `perf-menu-results/` (JSON, markdown) for 14 days. No
-secrets needed. Roughly 6–10 minutes per run.
+`.github/workflows/menu-performance.yml` is **on demand only** — Actions →
+Menu performance → Run workflow, inputs `baseline_ref`, `runs`, `cpu`, `dpr`,
+`gate` — and not a PR check. A run builds the chosen ref and its baseline as
+E2E builds, runs the interleaved A/B, writes the table to the job summary and
+uploads `perf-menu-results/` (JSON, markdown) for 14 days. No secrets needed.
+Roughly 6–10 minutes per run, and its numbers move with the runner, so leaving
+it on every UI PR only added a pending `measure` that never gated a merge:
+those PRs are covered by the deterministic counters in `verify`
+(`npm run perf:menus:check`) and by the daily trend below.
 
 ## Nightly phone-DPR trend
 
@@ -461,9 +463,9 @@ charges the bake to the shop rows' millisecond column; real shaping is
 |---|---|---|---|---|---|---|---|---|
 | 1 | bag | Gear header | 3.44 ms | 206 | 0 | 45 | 3 | 0 |
 | 2 | wave planner (late game) | Plague Clinic | 3.38 ms | 308 | 87 | 87 | 0 | 0 |
-| 3 | trader | Market Stall | 3.33 ms | 70 | 0 | 26 | 3 | 0 |
-| 4 | talents | Talent header | 2.55 ms | 123 | 66 | 66 | 0 | 0 |
-| 5 | blacksmith | Moon Brazier | 2.48 ms | 117 | 0 | 49 | 3 | 0 |
+| 3 | trader | Market Stall | 3.33 ms | 67 | 0 | 24 | 3 | 0 |
+| 4 | talents | Talent header | 2.55 ms | 124 | 66 | 66 | 0 | 0 |
+| 5 | blacksmith | Moon Brazier | 2.48 ms | 175 | 0 | 89 | 3 | 0 |
 | 6 | endless (late game) | Haunted Well | 2.36 ms | 165 | 55 | 55 | 0 | 0 |
 | 7 | wave planner | Plague Clinic | 2.29 ms | 164 | 47 | 47 | 0 | 0 |
 | 8 | endless | Haunted Well | 1.53 ms | 93 | 31 | 31 | 0 | 0 |
@@ -481,15 +483,37 @@ from a full 8-slot bar, and `scripts/perf/menu-audit.mjs` opens and closes it
 from the building like the other menus (its Done button is the close target,
 and `--early` opens it before the Town prefetch settles too). On this fixture it
 builds the whole sheet — parchment page and bar plate, 8 slot frames, the
-selected slot's card, the school chips, 24 pool chips and the footer — in
-**2.05 ms** (199 objects, 102 labels), mid-pack on time. It does build the most
-canvas `Text` objects of any menu (wave planner's late roster builds 87), so at
-DPR the audit's `new Text` and texture-upload counters are the ones to watch;
-the A/B gate holds them to the same 10 % as every other menu.
+selected slot's card, the school chips, 24 pool chips and the footer — with the
+shipped art loaded (four parchment nine-slices, the five grain tiles and every
+spell icon), so the row prices the menu the player sees: **3.8 ms** (246
+objects, 80 labels, 12 grain bakes + one label atlas, 32 icons) on the
+reference machine.
+
+Its labels now draw from the same baked glyph atlas as the shops — one texture
+instead of the 102 canvas `Text` objects it built before, and 12 % fewer game
+objects. The 27 canvas Texts it still builds are the wrapped card copy and the
+renamable page-name tab: a `BitmapText` cannot wrap, and the atlas charset is a
+fixed ASCII set. Like the shops, the sheet is kept alive between opens: Done
+suspends the modal and Town reuses the built sheet, so the next tap is a
+refresh (see the reopen table below) and creates no objects at all. That warm
+open is what the e2e audit's tap→frame number measures: the sheet used to be
+the slowest menu it opens, because both opens rebuilt every label from canvas.
 
 Shop and bag rows show `texts: 0` and three `textures`: every label there draws
 from a baked atlas. The roster and talent rows still build canvas Texts (their
 panels have not moved onto `kit.label`).
+
+**Measured change (4 Dec 2026).** The shop cards became the six-row slip from
+`mockups/shop-redesign.html`: name, `RARE · Helm`, two stat rows, a tag row and a
+compare band, where the old card had a name, a price, one stat line, a corner `i`
+and a selection ring. Every card that has a band or tags therefore builds two to
+five more atlas labels and two to four more graphics, and the grid went from 12
+cards a page to 8 (locked stock now shares the grid instead of a separate
+section): blacksmith 117 → 175 objects and 49 → 89 labels, trader 70 → 67 / 26 →
+24 (a shorter page costs more than the band adds), bag 206 objects unchanged. The
+counters are deliberate, so the baseline was re-recorded with `MENU_BENCH_WRITE=1`;
+the `talents` row also moved 123 → 124, which the committed baseline was already
+one object behind on. The millisecond column above predates the change.
 
 Compare or re-record against the committed baseline
 (`scripts/data/menu-build-baseline.json`):
@@ -555,13 +579,15 @@ reopen after destroy), `modalBackdrop.openModalPanel.test.ts`
 `TownSceneFlows.scene.test.ts` that asserts the scene graph does not grow.
 
 **Reopen vs a fresh open (measured 1 Dec 2026).** `perf:menus:headless` also
-times closing and reopening the same shop panel against building a fresh one, so
-the keep-alive win is a number rather than an inference from object counts:
+times closing and reopening the same panel (both shops, then the spell sheet)
+against building a fresh one, so the keep-alive win is a number rather than an
+inference from object counts:
 
 | menu | fresh open | close | reopen | close + reopen | vs fresh |
 |---|---:|---:|---:|---:|---:|
-| trader | 2.58 ms | 0.01 ms | 0.18 ms | 0.19 ms | 7 % |
-| blacksmith | 2.87 ms | 0.01 ms | 0.58 ms | 0.59 ms | 21 % |
+| trader | 2.26 ms | 0.01 ms | 0.12 ms | 0.13 ms | 6 % |
+| blacksmith | 3.61 ms | 0.02 ms | 0.90 ms | 0.92 ms | 25 % |
+| spellSort | 1.98 ms | 0.01 ms | 0.09 ms | 0.10 ms | 5 % |
 
 JS only — the fake scene builds no canvases, so text shaping and GPU upload are
 absent from both columns; what the table compares is *build + refresh* against
