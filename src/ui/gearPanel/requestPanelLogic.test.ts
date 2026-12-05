@@ -176,7 +176,7 @@ describe("requestPanelLogic", () => {
     expect(requestPayoutFor(trader, save(), null)).toBeNull();
     expect(requestPayoutFor(trader, save(), 9)).toBeNull();
     expect(requestPayoutFor(plain, save(), 0)).toBeNull();
-    expect(shopFootnote(trader, wants()).text).toBe(
+    expect(shopFootnote(trader, save(), wants()).text).toBe(
       `Requests pay ${payoutPct}%.`,
     );
   });

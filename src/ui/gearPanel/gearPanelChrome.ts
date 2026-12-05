@@ -32,7 +32,12 @@ import {
   type TileSkin,
 } from "./dgPanelKit";
 import type { StatPart } from "./gearPanelView";
-import type { ActionView, CardBandChange, ShopCardView } from "./shopPanelView";
+import type {
+  ActionView,
+  CardBandChange,
+  CardVerdict,
+  ShopCardView,
+} from "./shopPanelView";
 
 export { createDetailBox, type DetailBox } from "./gearPanelDetail";
 
@@ -276,6 +281,32 @@ function paintBandChanges(
 }
 
 /**
+ * The verdict: KEEP in the material's brass, SELL in its own green, then the
+ * reason beside it in the band's quiet ink, fitted into what the word left.
+ */
+function paintVerdict(
+  skin: ShopSkin,
+  labels: { word: CardLabel; why: CardLabel },
+  verdict: CardVerdict,
+  left: number,
+  right: number,
+  mid: number,
+): void {
+  const keep = verdict.action === "keep";
+  labels.word
+    .setText(keep ? "KEEP" : "SELL")
+    .setColor(keep ? skin.accentHi : skin.good)
+    .setVisible(true)
+    .setPosition(left, mid);
+  const whyX = left + labels.word.width() + 6;
+  labels.why
+    .setText(verdict.reason)
+    .setVisible(true)
+    .setPosition(whyX, mid)
+    .fit(verdict.reason, right - whyX);
+}
+
+/**
  * The band's lead: a quiet "vs", then the name it compares against in the
  * slip's brightest ink, fitted into what the changes left of the row.
  */
@@ -290,7 +321,13 @@ function paintBandLead(
 ): void {
   const named = bandLead.startsWith("vs ") ? bandLead.slice(3) : "";
   const ink = locked ? skin.accentHi : skin.bandLead;
-  labels.vs.setVisible(!!named).setPosition(left, mid).setColor(ink);
+  // The quiet label is shared with a bag slip's verdict, so its word is set
+  // here rather than left from the card this one replaced.
+  labels.vs
+    .setText(named ? "vs" : "")
+    .setVisible(!!named)
+    .setPosition(left, mid)
+    .setColor(ink);
   const nameX = left + (named ? labels.vs.width() + 4 : 0);
   const name = named || bandLead;
   labels.lead
@@ -537,13 +574,33 @@ export function createCard(
     if (!band) return;
     ensureBand();
     bandBox?.g.setVisible(true);
+    const left = x + PAD + 7;
+    const right = x + TEXT_R - 2;
+    const mid = y + BAND_MID;
+    // A bag slip answers its own question in the band: keep the piece or let
+    // it go, and why — a sale is decided here, not on a compare row.
+    if (band.verdict) {
+      if (bandVs && bandLead) {
+        paintVerdict(
+          skin,
+          // The lead is the bold label, the quiet one the reason beside it.
+          { word: bandLead, why: bandVs },
+          band.verdict,
+          left,
+          right,
+          mid,
+        );
+      }
+      for (const t of bandChanges) t.setVisible(false);
+      return;
+    }
     const px = paintBandChanges(
       skin,
       bandChanges,
       band.changes,
-      x + PAD + 7,
-      x + TEXT_R - 2,
-      y + BAND_MID,
+      left,
+      right,
+      mid,
       v.locked,
     );
     if (bandVs && bandLead) {
@@ -552,9 +609,9 @@ export function createCard(
         { vs: bandVs, lead: bandLead },
         band.lead,
         v.locked,
-        x + PAD + 7,
+        left,
         px,
-        y + BAND_MID,
+        mid,
       );
     }
   };
@@ -708,6 +765,7 @@ function cardShowKey(v: ShopCardView): string {
     v.tile.glow ? 1 : 0,
     flags.join(","),
     v.band?.lead ?? "",
+    v.band?.verdict ? `${v.band.verdict.action}:${v.band.verdict.reason}` : "",
     changes.join(","),
     parts.join("|"),
   ].join("\u001f");

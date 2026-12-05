@@ -565,7 +565,7 @@ export class ShopPanel {
     this.actionBar.show(
       wants ? requestActions(ctx, save, st) : shopActions(ctx, save, st),
     );
-    const foot = shopFootnote(ctx, st);
+    const foot = shopFootnote(ctx, save, st);
     this.footnote.setText(foot.text);
     this.footnote.setColor(skinInk(skin, foot.color));
   }
