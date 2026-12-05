@@ -105,6 +105,37 @@ export type SpellEnemyTarget = EnemyHitTarget & {
   enemy: import("../../entities/Enemy").EnemyInstance;
 };
 
+function attachSpellProjectileVisuals(
+  scene: Phaser.Scene,
+  def: SpellDefinition,
+  projectile: PlayerProjectile,
+  textureKey: string,
+): void {
+  if (def.id === ICE_BOLT_SPELL_ID) {
+    projectile.sprite.setAlpha(0);
+    attachIceBoltProjectileFx(scene, projectile);
+    return;
+  }
+  if (
+    textureKey !== PVFX_TEXTURE.fireballFlight &&
+    textureKey !== PVFX_TEXTURE.lightningFlight
+  ) {
+    return;
+  }
+  if (
+    textureKey === PVFX_TEXTURE.lightningFlight &&
+    (def.id === LIGHTNING_BOLT_SPELL_ID || def.id === CHAIN_LIGHTNING_SPELL_ID)
+  ) {
+    assertPvfxClipReady(
+      scene,
+      PVFX_TEXTURE.lightningImpact,
+      PVFX_ANIM.lightningImpact,
+      `${def.id} impact`,
+    );
+  }
+  attachPvfxProjectileFx(scene, projectile, textureKey);
+}
+
 export function spawnSpellProjectile(
   scene: Phaser.Scene,
   playerX: number,
@@ -175,27 +206,7 @@ export function spawnSpellProjectile(
     projectile.spellBehavior = "pierce";
   }
   projectile.spellId = def.id;
-  if (def.id === ICE_BOLT_SPELL_ID) {
-    projectile.sprite.setAlpha(0);
-    attachIceBoltProjectileFx(scene, projectile);
-  } else if (
-    textureKey === PVFX_TEXTURE.fireballFlight ||
-    textureKey === PVFX_TEXTURE.lightningFlight
-  ) {
-    if (
-      textureKey === PVFX_TEXTURE.lightningFlight &&
-      (def.id === LIGHTNING_BOLT_SPELL_ID ||
-        def.id === CHAIN_LIGHTNING_SPELL_ID)
-    ) {
-      assertPvfxClipReady(
-        scene,
-        PVFX_TEXTURE.lightningImpact,
-        PVFX_ANIM.lightningImpact,
-        `${def.id} impact`,
-      );
-    }
-    attachPvfxProjectileFx(scene, projectile, textureKey);
-  }
+  attachSpellProjectileVisuals(scene, def, projectile, textureKey);
   return projectile;
 }
 
