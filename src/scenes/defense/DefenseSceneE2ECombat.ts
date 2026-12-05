@@ -15,6 +15,10 @@ import {
   enemyMeleeFxSpec,
   enemyMeleeFxTransform,
 } from "../../content/meleeFxAssets";
+import {
+  playBlinkArriveFx,
+  playBlinkDepartFx,
+} from "../../combat/fx/SpellBlinkFx";
 import { showFlashHealPulseFx } from "../../combat/fx/SpellFlashHealFx";
 import { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import type { SpellBar } from "../../ui/hud/SpellBar";
@@ -469,6 +473,33 @@ export function defenseSceneE2eDamageFirstLivingEnemy(
   const e = scene.run.enemies.find((entry) => entry.damageable.alive);
   if (!e) return;
   applyDamage(e.damageable, worldHit(amount, "impact", "instant"));
+}
+
+/** E2E: trigger blink PVFX clips for depart / arrive capture compares. */
+export function defenseSceneE2ePreviewBlinkFx(
+  scene: DefenseSceneE2eDelegate,
+  kind: "depart" | "arrive",
+): void {
+  defenseSceneE2eKillAllEnemies(scene);
+  scene.run.spawnPlanComplete = true;
+  setShowHitboxes(scene.registry, false);
+  const px = scene.run.player.sprite.x;
+  const py = scene.run.player.sprite.y;
+  scene.cameras.main.centerOn(px, py);
+  if (kind === "depart") {
+    playBlinkDepartFx(scene, px, py, (go) => scene.run.registerWorldDraw(go));
+    return;
+  }
+  const landX = px + 140;
+  const landY = py;
+  scene.run.player.sprite.setPosition(landX, landY);
+  const body = scene.run.player.sprite.body as Phaser.Physics.Arcade.Body;
+  body?.reset(landX, landY);
+  body?.updateCenter();
+  scene.cameras.main.centerOn(landX, landY);
+  playBlinkArriveFx(scene, landX, landY, (go) =>
+    scene.run.registerWorldDraw(go),
+  );
 }
 
 /** E2E: trigger holy heal VFX at the player for before/after capture compares. */

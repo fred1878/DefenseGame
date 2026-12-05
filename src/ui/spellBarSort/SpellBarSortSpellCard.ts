@@ -2,7 +2,10 @@ import type Phaser from "phaser";
 import { damageClass } from "../../combat/rules/damageTypes";
 import { GAME } from "../../config";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
-import { spellPoolSchool } from "../../content/spellPoolSchools";
+import {
+  SPELL_POOL_SCHOOL_LABEL,
+  spellPoolSchool,
+} from "../../content/spellPoolSchools";
 import type { SpellDefinition } from "../../content/spells";
 import { spellIconTextureKey } from "../../content/assets";
 import { PARCHMENT_TEXTURE } from "../../content/parchment";
@@ -1193,9 +1196,9 @@ function drawPills(
   y: number,
   font: number,
 ): void {
-  const school = spell.damageType ?? "physical";
+  const school = spellPoolSchool(spell);
   const pills: Array<{ text: string; color: string }> = [
-    { text: capitalize(school), color: schoolColor(school) },
+    { text: SPELL_POOL_SCHOOL_LABEL[school], color: schoolColor(school) },
     { text: mechanicLabel(spell.mechanicType), color: PARCHMENT_CSS.ink2 },
   ];
   if (card.autoCast) {
@@ -1237,9 +1240,20 @@ function schoolColor(school: string): string {
       return PARCHMENT_CSS.lightning;
     case "water":
       return PARCHMENT_CSS.water;
+    case "shadow":
+      return PARCHMENT_CSS.arcane;
+    case "arcane":
+      return PARCHMENT_CSS.arcane;
+    case "heal":
+      return PARCHMENT_CSS.positive;
     default:
       return PARCHMENT_CSS.physical;
   }
+}
+
+/** School chip on the spell card (pool school when authored, else damage family). */
+export function spellCardSchoolLabel(spell: SpellDefinition): string {
+  return SPELL_POOL_SCHOOL_LABEL[spellPoolSchool(spell)];
 }
 
 const MECHANIC_LABEL: Record<string, string> = {

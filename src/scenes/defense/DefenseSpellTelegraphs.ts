@@ -2,6 +2,8 @@ import type { SpellDefinition } from "../../content/spells";
 import { tuning } from "../../tuning/gameTuning";
 import { SpellBlizzardChannelFx } from "../../combat/fx/SpellBlizzardChannelFx";
 import { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
+import { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIncinerateChannelFx";
+import { INCINERATE_SOURCE_SIZE } from "../../combat/fx/ConeOfFireIncinerateFx";
 import { SpellIceCastWindupFx } from "../../combat/fx/SpellIceCastWindupFx";
 import { spellUsesIceCastWindupFx } from "../../content/iceFxSpells";
 import {
@@ -13,7 +15,10 @@ import {
   updateSpellGroundAoeTelegraph,
 } from "../../combat/fx/SpellGroundAoeTelegraph";
 import { spellCastMs } from "../../content/spellTargeting";
-import { spellBlastRadiusWu } from "../../combat/rules/spellRadius";
+import {
+  spellBlastRadiusWu,
+  spellConeRangeWu,
+} from "../../combat/rules/spellRadius";
 import { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
 import type { DefenseSpellDirectorHost } from "./DefenseSpellDirector";
 
@@ -180,4 +185,54 @@ export function syncDefenseIceCastWindupFx(
   }
   host.iceCastWindupFx?.stop();
   host.iceCastWindupFx = null;
+}
+
+/** Manual frame incinerate cone FX during {@link cone_of_fire} channel; may outlive the cast while finishing a tail or 5→7 extension. */
+export function tickDefenseConeOfFireIncinerateFx(
+  host: DefenseSpellDirectorHost,
+  deltaMs: number,
+): void {
+  const fx = host.coneOfFireIncinerateFx;
+  if (!fx?.isActive()) {
+    host.coneOfFireIncinerateFx = null;
+    return;
+  }
+  fx.update(deltaMs);
+  if (!fx.isActive()) host.coneOfFireIncinerateFx = null;
+}
+
+export function interruptDefenseConeOfFireIncinerateFx(
+  host: DefenseSpellDirectorHost,
+): void {
+  host.coneOfFireIncinerateFx?.onChannelInterrupt();
+  if (!host.coneOfFireIncinerateFx?.isActive()) {
+    host.coneOfFireIncinerateFx = null;
+  }
+}
+
+export function syncDefenseConeOfFireIncinerateFx(
+  host: DefenseSpellDirectorHost,
+  def: SpellDefinition,
+  phase: "windup" | "channeling",
+  px: number,
+  py: number,
+  deltaMs: number,
+): void {
+  if (def.id !== "cone_of_fire" || def.mechanicType !== "channeled_cone") {
+    return;
+  }
+  if (phase !== "channeling") return;
+  const facingRad = host.player.getFacingAngle();
+  if (!host.coneOfFireIncinerateFx) {
+    const fx = new ConeOfFireIncinerateChannelFx(host.scene);
+    const display = Math.max(
+      host.wu(spellConeRangeWu(def)),
+      INCINERATE_SOURCE_SIZE,
+    );
+    fx.start(px, py, facingRad, display, host.maskWorldObject);
+    host.coneOfFireIncinerateFx = fx;
+  } else {
+    host.coneOfFireIncinerateFx.follow(px, py, facingRad);
+  }
+  host.coneOfFireIncinerateFx.update(deltaMs);
 }
