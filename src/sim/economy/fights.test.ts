@@ -4,6 +4,7 @@ import {
   brierScore,
   carriedBoost,
   type FightOutcome,
+  FIT_GRID,
   fightSample,
   fightSummaryMarkdown,
   type FitSample,
@@ -176,8 +177,34 @@ describe("fights", () => {
     expect(c.offenceWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.offenceWeight);
     expect(c.defenceWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.defenceWeight);
     expect(c.wallWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.wallWeight);
-    // The fit can drop a ratio entirely (no 0.1 floor on the wall).
+    // The fit can drop a ratio entirely (no 0.1 floor on the wall), and 0 is
+    // the floor of the grid: the negative half did not improve held-out log
+    // loss, so a fit at 0 is the edge of the search again.
     expect(WEIGHT_GRID).toContain(0);
+    expect(Math.min(...WEIGHT_GRID)).toBe(0);
+    // Steepness is a scale on all three weights, not a direction: the fit
+    // keeps the start model's value and searches the coefficients instead.
+    expect(FIT_GRID.steepness).toBeUndefined();
+  });
+
+  it("reads steepness as a scale on the coefficients", () => {
+    const save = createNewSave();
+    const sample = { ...fightSample(data, save), won: true };
+    const samples = [sample, { ...sample, won: false }];
+    const model = { ...DEFAULT_POWER_MODEL, steepness: 2 };
+    const halved = {
+      ...model,
+      steepness: 1,
+      offenceWeight: model.offenceWeight * 2,
+      defenceWeight: model.defenceWeight * 2,
+      wallWeight: model.wallWeight * 2,
+    };
+    expect(modelLogLoss(samples, halved)).toBeCloseTo(
+      modelLogLoss(samples, model),
+      9,
+    );
+    // Not a searched knob: the fit never moves it off the start model.
+    expect(fitPowerModel(samples, model).model.steepness).toBe(2);
   });
 
   it("sweeps one knob with every other knob pinned", () => {

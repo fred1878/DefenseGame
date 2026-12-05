@@ -393,19 +393,40 @@ export type NumericKnob = Exclude<
 >;
 
 /**
- * Values tried per knob by `fitPowerModel` (weights are searched as a
- * simplex). `rangedThreat` is signed: the fit can decide that a night's
- * ranged share makes it harder (reach shoots over the wall) or easier
- * (ranged bodies are cheaper to answer than the line they replace).
+ * Values tried per knob by `fitPowerModel`. `rangedThreat` is signed: the fit
+ * can decide that a night's ranged share makes it harder (reach shoots over
+ * the wall) or easier (ranged bodies are cheaper to answer than the line they
+ * replace).
+ *
+ * `steepness` is deliberately **not** searched. It multiplies all three ratio
+ * exponents and `winChance` only reads the products, so changing it alone is a
+ * change of scale on the coefficients, not a direction the data can pull in:
+ * halving it and doubling every weight leaves every prediction identical (the
+ * full 1,173-fight replay reports the same log loss and Brier). The two
+ * free-steepness refits on that replay landed on 0.5 and 1, so the fitted
+ * value read the search path, not the fights. `fit` keeps the start model's
+ * steepness (1 by default), so the three weights it searches are the
+ * log-odds coefficients.
+ *
+ * The three `WEIGHT_GRID` ratios stop at 0, so a fit at 0 is the edge of the
+ * search — the negative half (searched on the widened 5 Dec run) did not
+ * improve held-out log loss. `exposure` is an exponent that
+ * multiplies incoming damage, so it starts from a physical floor of 0 (a
+ * negative exponent would say fast kills take more damage) and `atBound`
+ * reporting `exposure=0` means the search stopped at that floor.
  */
 export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
-  steepness: [1, 1.5, 2, 3, 4, 5, 6, 8],
   crowdAreaWu2: [5000, 10000, 20000, 40000, 80000, 160000, 320000, 640000],
   castStillShare: [0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   castMovingShare: [0.1, 0.25, 0.5, 0.75, 1],
+  // `meleeUptime`, `rangedUptime` and `lifestealUptime` are shares capped at
+  // 1, so both edges are physical: a fit at 1 means "always in contact", not
+  // "wants to go further". They are deliberately not widened.
   meleeUptime: [0.3, 0.5, 0.65, 0.8, 1],
   rangedUptime: [0.15, 0.3, 0.5, 0.75, 1],
   weaponCrowd: [0, 0.25, 0.5, 1],
+  // Exponent on kill time ÷ fight time, multiplying damage taken: 0 (flat
+  // threat) is the physical floor, so a fit at 0 is reported by `atBound`.
   exposure: [0, 0.5, 1, 1.5, 2],
   threatScale: [0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   lifestealUptime: [0, 0.25, 0.5, 1],
@@ -420,7 +441,9 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
  * only thing the data can identify is the log-odds contribution of each
  * ratio: `ln odds = steepness × (o·ln O + d·ln D + w·ln W)`. A coefficient can
  * therefore legitimately fit to 0 — including the wall, which the previous
- * fit held at 0.1 by hand.
+ * fit held at 0.1 by hand. The grid stops there: the widened 5 Dec run that
+ * searched negative weights did not improve held-out log loss, so `atBound`
+ * names a weight at 0 as the edge of the search.
  */
 export const WEIGHT_GRID = [
   0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5,
@@ -479,7 +502,12 @@ function knobsAtBound(
     if (value === lo || value === hi) out.push(`${knob}=${value}`);
   }
   for (const knob of WEIGHT_KNOBS) {
-    if (model[knob] === 0 || model[knob] === Math.max(...WEIGHT_GRID)) {
+    // Both ends of the search. The grid stops at 0, so a ratio at 0 or at 1.6
+    // is an edge the data did not pull away from.
+    if (
+      model[knob] === Math.min(...WEIGHT_GRID) ||
+      model[knob] === Math.max(...WEIGHT_GRID)
+    ) {
       out.push(`${knob}=${model[knob]}`);
     }
   }
