@@ -15,6 +15,7 @@ import {
 import { asScene, fakeScene } from "../../test/fakeScene";
 import { playBruiserMeleeCritHitOnPlayerFx } from "./BruiserPlayerCritHitFx";
 import { playIceWallSegmentEndFx } from "./IceWallEndFx";
+import { playBlinkArriveFx, playBlinkDepartFx } from "./SpellBlinkFx";
 import { playShadowformCastFx } from "./ShadowformCastFx";
 import { SpellIceCastWindupFx } from "./SpellIceCastWindupFx";
 import { playMeteorStrikeFx } from "./SpellMeteorStrikeFx";
@@ -44,6 +45,46 @@ describe("playMeteorStrikeFx", () => {
     expect(register).toHaveBeenCalledWith(big);
     big!.emit("animationcomplete");
     expect(big!.destroyed).toBe(true);
+  });
+});
+
+describe("playBlinkDepartFx", () => {
+  it("throws when the PVFX blink-out clip is not loaded", () => {
+    expect(() => playBlinkDepartFx(asScene(fakeScene()), 0, 0)).toThrow(
+      /PVFX texture missing \(blink depart\)/,
+    );
+  });
+
+  it("plays blink-out at the caster origin and self-destroys", () => {
+    const scene = fakeScene({ textures: pvfxTextures });
+    const register = vi.fn();
+    playBlinkDepartFx(asScene(scene), 9, 10, register);
+    const [s] = scene.made("sprite");
+    expect(s!.args).toEqual([9, 10, PVFX_TEXTURE.blinkOut]);
+    expect(s!.last("play")).toEqual([PVFX_ANIM.blinkOut]);
+    expect(register).toHaveBeenCalledWith(s);
+    s!.emit("animationcomplete");
+    expect(s!.destroyed).toBe(true);
+  });
+});
+
+describe("playBlinkArriveFx", () => {
+  it("throws when the PVFX blink-dash clip is not loaded", () => {
+    expect(() => playBlinkArriveFx(asScene(fakeScene()), 0, 0)).toThrow(
+      /PVFX texture missing \(blink arrive\)/,
+    );
+  });
+
+  it("plays blink-dash at the landing tile and self-destroys", () => {
+    const scene = fakeScene({ textures: pvfxTextures });
+    const register = vi.fn();
+    playBlinkArriveFx(asScene(scene), 1, 2, register);
+    const [s] = scene.made("sprite");
+    expect(s!.args).toEqual([1, 2, PVFX_TEXTURE.blinkDash]);
+    expect(s!.last("play")).toEqual([PVFX_ANIM.blinkDash]);
+    expect(register).toHaveBeenCalledWith(s);
+    s!.emit("animationcomplete");
+    expect(s!.destroyed).toBe(true);
   });
 });
 

@@ -26,6 +26,10 @@ import {
   meteorStrikeFxFlipX,
   playMeteorStrikeFx,
 } from "../../combat/fx/SpellMeteorStrikeFx";
+import {
+  playBlinkArriveFx,
+  playBlinkDepartFx,
+} from "../../combat/fx/SpellBlinkFx";
 import { playShadowformCastFx } from "../../combat/fx/ShadowformCastFx";
 import {
   DEFENSE_RENDER_DEPTH,
@@ -411,10 +415,7 @@ export function castDefenseBlink(
       partialMoveEpsilonPx: host.wu(def.blinkPartialMoveEpsilonWu!),
     },
   );
-  const blinkFxR = playerR * 1.4;
-  host.flashNova(px, py, blinkFxR, {
-    blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
-  });
+  playBlinkDepartFx(host.scene, px, py, host.maskWorldObject);
   host.player.sprite.setPosition(landing.x, landing.y);
   const body = host.player.sprite.body as Phaser.Physics.Arcade.Body;
   body?.reset(landing.x, landing.y);
@@ -424,9 +425,7 @@ export function castDefenseBlink(
     host.obstacleBlockers,
   );
   if (landing.moved) {
-    host.flashNova(landing.x, landing.y, blinkFxR, {
-      blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
-    });
+    playBlinkArriveFx(host.scene, landing.x, landing.y, host.maskWorldObject);
   }
 }
 
