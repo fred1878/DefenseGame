@@ -97,7 +97,11 @@ describe("DefenseAllies movement (real Phaser)", () => {
   it("draws HP bars and leash icons above risen allies", () => {
     quietField();
     const p = defense.run.player.sprite;
-    const zombie = defense.run.allies.summon("zombie", p.x + wu(36), p.y + wu(24));
+    const zombie = defense.run.allies.summon(
+      "zombie",
+      p.x + wu(36),
+      p.y + wu(24),
+    );
     const wraithIdle = defense.run.allies.summon(
       "wraith",
       p.x - wu(36),
@@ -108,11 +112,16 @@ describe("DefenseAllies movement (real Phaser)", () => {
       p.x + wu(350),
       p.y,
     );
-    zombie.damageable.hp = Math.max(1, Math.floor(zombie.damageable.maxHp * 0.55));
+    zombie.damageable.hp = Math.max(
+      1,
+      Math.floor(zombie.damageable.maxHp * 0.55),
+    );
     defense.spawnEnemyAt(p.x, p.y - wu(70), undefined, "grunt", 500);
     expect(defense.run.allies.dispositionFor(zombie)).toBe("attacking");
     expect(defense.run.allies.dispositionFor(wraithIdle)).toBe("idle_follow");
-    expect(defense.run.allies.dispositionFor(wraithRecall)).toBe("leash_recall");
+    expect(defense.run.allies.dispositionFor(wraithRecall)).toBe(
+      "leash_recall",
+    );
     boot.h.step(20);
     wraithRecall.sprite.x = p.x + wu(350);
     wraithRecall.sprite.y = p.y;
