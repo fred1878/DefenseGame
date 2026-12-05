@@ -91,7 +91,12 @@ describe("defenseEnemySpawnerHost", () => {
   });
 
   const make = () => {
-    const telemetry = { recordDealt: vi.fn(), recordKill: vi.fn() };
+    const telemetry = {
+      recordDealt: vi.fn(),
+      recordKill: vi.fn(),
+      recordSpawn: vi.fn(),
+      recordEnemyKill: vi.fn(),
+    };
     const run = {
       enemies: [],
       targeting: { setFocusEnemy: vi.fn() },
@@ -132,9 +137,15 @@ describe("defenseEnemySpawnerHost", () => {
     expect(t.registerWorldDraw).toHaveBeenCalledWith(go);
     const hit = playerSpellHit(7, "fire", "instant", { sourceId: "spell" });
     t.host.notifyDamaged?.(enemy, 7, hit);
-    expect(t.telemetry.recordDealt).toHaveBeenCalledWith(hit, 7);
-    t.host.notifyKilled?.(hit);
+    expect(t.telemetry.recordDealt).toHaveBeenCalledWith(
+      hit,
+      7,
+      undefined,
+      undefined,
+    );
+    t.host.notifyKilled?.(hit, "grunt");
     expect(t.telemetry.recordKill).toHaveBeenCalledWith(hit);
+    expect(t.telemetry.recordEnemyKill).toHaveBeenCalledWith("grunt");
     expect(t.damageNumbers.floatFromSource).toHaveBeenCalledWith(
       "e1",
       {},

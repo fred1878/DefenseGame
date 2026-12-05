@@ -21,7 +21,14 @@ export type DefenseSpawnPlanInput = {
   wavePlanner: boolean;
   progress: DefenseWaveProgress;
   setSpawnPlanComplete: (done: boolean) => void;
-  spawnEnemyAt: (x: number, y: number, def: EnemyDef, defId: string) => void;
+  spawnEnemyAt: (
+    x: number,
+    y: number,
+    def: EnemyDef,
+    defId: string,
+    hpOverride?: number,
+    wave?: number,
+  ) => void;
   ensureEndlessSpawnCap: () => void;
 };
 
@@ -48,7 +55,8 @@ export function startDefenseSpawnPlan(input: DefenseSpawnPlanInput): void {
       input.store,
       wave,
       {
-        spawnEnemy: (x, y, def, defId) => input.spawnEnemyAt(x, y, def, defId),
+        spawnEnemy: (x, y, def, defId, group) =>
+          input.spawnEnemyAt(x, y, def, defId, undefined, group),
         markSpawnPlanComplete: () => input.setSpawnPlanComplete(true),
       },
       isE2EEnabled() && !e2eCampaignWavesFromQuery(),

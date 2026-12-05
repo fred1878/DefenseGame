@@ -143,6 +143,7 @@ import {
 import type { CampaignNightLossReason } from "../systems/nightEndMessaging";
 import { DefenseTargeting } from "./defense/DefenseTargeting";
 import { createDefenseHudController } from "./defense/DefenseHudController";
+import { getStructuresConfig } from "../structures/structuresConfig";
 import { createSaveFailureNotice } from "../ui/panels/SaveFailureNotice";
 import {
   bindPlayerObstacleCorrection,
@@ -561,7 +562,7 @@ export class DefenseScene extends Phaser.Scene {
       () => this.run.obstacleBlockers,
     );
     this.registerWorldDraw = world.registerWorldDraw;
-    this.run.structures = createRunStructures({
+    const runStructures = createRunStructures({
       scene: this,
       save: this.run.save,
       setup,
@@ -569,10 +570,27 @@ export class DefenseScene extends Phaser.Scene {
       obstacleBlockers: this.run.obstacleBlockers,
       registerWorld: world.registerWorldDraw,
       enemyBreachInfo: createEnemyBreachInfoLookup(store),
-      onSolidDestroyed: (fallen) => this.onStructureFell(fallen.uid),
-      onDamaged: (amount) =>
-        this.run.telemetry.recordLanded("structures", amount),
+      onSolidDestroyed: (fallen) => {
+        this.run.telemetry.recordStructureLost(fallen.typeId, this.time.now);
+        this.onStructureFell(fallen.uid);
+      },
+      onDamaged: (amount, typeId) => {
+        this.run.telemetry.recordStructureTaken(typeId, amount);
+        this.run.telemetry.recordLanded("structures", amount);
+      },
     });
+    this.run.structures = runStructures;
+    if (runStructures) {
+      // The report names a structure's kind from the uid its hits carry.
+      const structureCfg = getStructuresConfig();
+      this.run.telemetry.registerStructures(
+        runStructures.runtimes.map((r) => ({
+          uid: r.uid,
+          id: r.typeId,
+          label: structureCfg.types[r.typeId].label,
+        })),
+      );
+    }
     this.rebuildNavGrid();
     this.registerUiDraw = world.registerUiDraw;
     this.uiCamera = world.cameraRig.uiCamera;
@@ -699,13 +717,17 @@ export class DefenseScene extends Phaser.Scene {
         this.run.enemySpellStatus.applySlow(id, pct, ms),
       healPlayer: (n) => applyHealAmount(this.run.player.damageable, n),
       onSummon: () => {
+        this.run.telemetry.recordAllyRaised();
         const bonus = summonMaxHpBonus();
         if (bonus <= 0) return;
         const body = this.run.player.damageable;
         body.maxHp += bonus;
         body.hp = Math.min(body.maxHp, body.hp + bonus);
       },
-      onAllyDeath: () => noteAllyDeath(this.run.player.damageable.maxHp),
+      onAllyDeath: () => {
+        this.run.telemetry.recordAllyLost();
+        noteAllyDeath(this.run.player.damageable.maxHp);
+      },
       onAllyHit: (allyId) => noteAllyHit(allyId),
       bounds: () => this.physics.world.bounds,
     });
@@ -792,12 +814,12 @@ export class DefenseScene extends Phaser.Scene {
     };
     this.run.structures?.attachCombat({
       targets: () => this.run.enemyTargetCache,
-      hurt: (id, amount, damageType, delivery) => {
+      hurt: (id, amount, damageType, delivery, sourceId) => {
         const target = this.run.enemyTargetCache.find((t) => t.id === id);
         if (target?.damageable.alive) {
           applyDamage(
             target.damageable,
-            structureHit(amount, damageType, delivery),
+            structureHit(amount, damageType, delivery, { sourceId }),
           );
         }
       },
@@ -850,7 +872,8 @@ export class DefenseScene extends Phaser.Scene {
       setSpawnPlanComplete: (done) => {
         this.run.spawnPlanComplete = done;
       },
-      spawnEnemyAt: (x, y, def, defId) => this.spawnEnemyAt(x, y, def, defId),
+      spawnEnemyAt: (x, y, def, defId, hpOverride, wave) =>
+        this.spawnEnemyAt(x, y, def, defId, hpOverride, wave),
       ensureEndlessSpawnCap: () => this.ensureEndlessSpawnCap(),
     });
 
@@ -1456,11 +1479,20 @@ export class DefenseScene extends Phaser.Scene {
     def?: EnemyDef,
     defId = "grunt",
     hpOverride?: number,
+    wave: number | null = null,
   ): void {
     this.waveProgress.spawned += 1;
     // Dust where the enemy steps on, so a spawn is visible before the sprite is.
     spawnEnemySpawnFx(this, x, y, (go) => this.registerWorldDraw(go));
-    spawnDefenseEnemyAt(this.enemySpawnerHost(), x, y, def, defId, hpOverride);
+    spawnDefenseEnemyAt(
+      this.enemySpawnerHost(),
+      x,
+      y,
+      def,
+      defId,
+      hpOverride,
+      wave,
+    );
   }
 
   leaveTrainingRun(): void {
