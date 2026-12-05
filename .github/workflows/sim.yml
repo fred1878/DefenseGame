@@ -201,36 +201,9 @@ jobs:
         if: inputs.write_baseline
         run: |
           set -euo pipefail
-          if git diff --quiet -- docs/sim-baselines/economy.json; then
-            echo "Bands unchanged for this data."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/sim-baselines/economy.json
-          git commit -m "Refresh economy sim bands (${RUNS:-60} runs, seed ${SEED:-1})"
-          # Land the result on the branch tip instead of replaying commits.
-          # Main can move while the sim runs, and the checkout commit can
-          # itself be a merge from another branch: rebasing that commit
-          # replays the merge into add/add conflicts. The branch can also be
-          # merged away mid-run, when the fetch fails and the commit is never
-          # pushed. Save this run's files on the tip instead.
-          if git fetch --quiet origin "${GITHUB_REF_NAME}" &&
-            git rev-parse --verify --quiet FETCH_HEAD >/dev/null; then
-            git reset --quiet --mixed FETCH_HEAD
-            git add docs/sim-baselines/economy.json
-            if git diff --cached --quiet; then
-              echo "${GITHUB_REF_NAME} already has this result."
-              exit 0
-            fi
-            git commit -m "Refresh economy sim bands (${RUNS:-60} runs, seed ${SEED:-1})"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          else
-            # The branch was merged or deleted while this run played: keep the
-            # result on a result branch of its own instead of losing it.
-            echo "* ${GITHUB_REF_NAME} moved away mid-run: landing the result on sim/results-${GITHUB_RUN_ID:-local}"
-            git push origin "HEAD:refs/heads/sim/results-${GITHUB_RUN_ID:-local}"
-          fi
+          bash scripts/land-sim-result.sh \
+            "Refresh economy sim bands (${RUNS:-60} runs, seed ${SEED:-1})" \
+            docs/sim-baselines/economy.json
 
       - name: Commit the run's results
         if: inputs.commit_results_to != ''
@@ -241,36 +214,9 @@ jobs:
           mkdir -p "$(dirname "$OUT")"
           cp sim-output/sim/headline.json "$OUT"
           cp sim-output/sim/curve.md "${OUT%.json}.curve.md"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$OUT" "${OUT%.json}.curve.md"
-          if git diff --cached --quiet; then
-            echo "Results unchanged."
-            exit 0
-          fi
-          git commit -m "Record economy sim results (${{ inputs.strategy }}, ${{ inputs.runs }} runs, seed ${{ inputs.seed }})"
-          # Land the result on the branch tip instead of replaying commits.
-          # Main can move while the sim runs, and the checkout commit can
-          # itself be a merge from another branch: rebasing that commit
-          # replays the merge into add/add conflicts. The branch can also be
-          # merged away mid-run, when the fetch fails and the commit is never
-          # pushed. Save this run's files on the tip instead.
-          if git fetch --quiet origin "${GITHUB_REF_NAME}" &&
-            git rev-parse --verify --quiet FETCH_HEAD >/dev/null; then
-            git reset --quiet --mixed FETCH_HEAD
-            git add "$OUT" "${OUT%.json}.curve.md"
-            if git diff --cached --quiet; then
-              echo "${GITHUB_REF_NAME} already has this result."
-              exit 0
-            fi
-            git commit -m "Record economy sim results (${{ inputs.strategy }}, ${{ inputs.runs }} runs, seed ${{ inputs.seed }})"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          else
-            # The branch was merged or deleted while this run played: keep the
-            # result on a result branch of its own instead of losing it.
-            echo "* ${GITHUB_REF_NAME} moved away mid-run: landing the result on sim/results-${GITHUB_RUN_ID:-local}"
-            git push origin "HEAD:refs/heads/sim/results-${GITHUB_RUN_ID:-local}"
-          fi
+          bash scripts/land-sim-result.sh \
+            "Record economy sim results (${{ inputs.strategy }}, ${{ inputs.runs }} runs, seed ${{ inputs.seed }})" \
+            "$OUT" "${OUT%.json}.curve.md"
 
       - name: Upload economy sim report
         if: always()
@@ -387,36 +333,9 @@ jobs:
           out="${OUT:-docs/sim-baselines/perturbation-replay.md}"
           mkdir -p "$(dirname "$out")"
           cp sim-output/perturb/replay/summary.md "$out"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$out"
-          if git diff --cached --quiet; then
-            echo "Results unchanged."
-            exit 0
-          fi
-          git commit -m "Record the one-covariate replay (wall $WALL, armour $ARMOUR)"
-          # Land the result on the branch tip instead of replaying commits.
-          # Main can move while the sim runs, and the checkout commit can
-          # itself be a merge from another branch: rebasing that commit
-          # replays the merge into add/add conflicts. The branch can also be
-          # merged away mid-run, when the fetch fails and the commit is never
-          # pushed. Save this run's files on the tip instead.
-          if git fetch --quiet origin "${GITHUB_REF_NAME}" &&
-            git rev-parse --verify --quiet FETCH_HEAD >/dev/null; then
-            git reset --quiet --mixed FETCH_HEAD
-            git add "$out"
-            if git diff --cached --quiet; then
-              echo "${GITHUB_REF_NAME} already has this result."
-              exit 0
-            fi
-            git commit -m "Record the one-covariate replay (wall $WALL, armour $ARMOUR)"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          else
-            # The branch was merged or deleted while this run played: keep the
-            # result on a result branch of its own instead of losing it.
-            echo "* ${GITHUB_REF_NAME} moved away mid-run: landing the result on sim/results-${GITHUB_RUN_ID:-local}"
-            git push origin "HEAD:refs/heads/sim/results-${GITHUB_RUN_ID:-local}"
-          fi
+          bash scripts/land-sim-result.sh \
+            "Record the one-covariate replay (wall $WALL, armour $ARMOUR)" \
+            "$out"
 
       - name: Sweep the knob
         if: inputs.task == 'sweep'
@@ -444,36 +363,9 @@ jobs:
           mkdir -p "$(dirname "$out")"
           cp sim-output/sweep/result.json "$out"
           cp sim-output/sweep/result.md "${out%.json}.md"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$out" "${out%.json}.md"
-          if git diff --cached --quiet; then
-            echo "Results unchanged."
-            exit 0
-          fi
-          git commit -m "Record ${KNOB} isolation sweep (all strategies, nights 7-20)"
-          # Land the result on the branch tip instead of replaying commits.
-          # Main can move while the sim runs, and the checkout commit can
-          # itself be a merge from another branch: rebasing that commit
-          # replays the merge into add/add conflicts. The branch can also be
-          # merged away mid-run, when the fetch fails and the commit is never
-          # pushed. Save this run's files on the tip instead.
-          if git fetch --quiet origin "${GITHUB_REF_NAME}" &&
-            git rev-parse --verify --quiet FETCH_HEAD >/dev/null; then
-            git reset --quiet --mixed FETCH_HEAD
-            git add "$out" "${out%.json}.md"
-            if git diff --cached --quiet; then
-              echo "${GITHUB_REF_NAME} already has this result."
-              exit 0
-            fi
-            git commit -m "Record ${KNOB} isolation sweep (all strategies, nights 7-20)"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          else
-            # The branch was merged or deleted while this run played: keep the
-            # result on a result branch of its own instead of losing it.
-            echo "* ${GITHUB_REF_NAME} moved away mid-run: landing the result on sim/results-${GITHUB_RUN_ID:-local}"
-            git push origin "HEAD:refs/heads/sim/results-${GITHUB_RUN_ID:-local}"
-          fi
+          bash scripts/land-sim-result.sh \
+            "Record ${KNOB} isolation sweep (all strategies, nights 7-20)" \
+            "$out" "${out%.json}.md"
 
       # Report only: the shipped model on these nights, no new fit. The summary
       # carries predicted / real / residual per night, strategy and cell.
@@ -496,36 +388,9 @@ jobs:
           out="${OUT:-docs/sim-baselines/fight-report.md}"
           mkdir -p "$(dirname "$out")"
           cp sim-output/report/summary.md "$out"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$out"
-          if git diff --cached --quiet; then
-            echo "Results unchanged."
-            exit 0
-          fi
-          git commit -m "Record the real-fight report (nights ${NIGHTS})"
-          # Land the result on the branch tip instead of replaying commits.
-          # Main can move while the sim runs, and the checkout commit can
-          # itself be a merge from another branch: rebasing that commit
-          # replays the merge into add/add conflicts. The branch can also be
-          # merged away mid-run, when the fetch fails and the commit is never
-          # pushed. Save this run's files on the tip instead.
-          if git fetch --quiet origin "${GITHUB_REF_NAME}" &&
-            git rev-parse --verify --quiet FETCH_HEAD >/dev/null; then
-            git reset --quiet --mixed FETCH_HEAD
-            git add "$out"
-            if git diff --cached --quiet; then
-              echo "${GITHUB_REF_NAME} already has this result."
-              exit 0
-            fi
-            git commit -m "Record the real-fight report (nights ${NIGHTS})"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          else
-            # The branch was merged or deleted while this run played: keep the
-            # result on a result branch of its own instead of losing it.
-            echo "* ${GITHUB_REF_NAME} moved away mid-run: landing the result on sim/results-${GITHUB_RUN_ID:-local}"
-            git push origin "HEAD:refs/heads/sim/results-${GITHUB_RUN_ID:-local}"
-          fi
+          bash scripts/land-sim-result.sh \
+            "Record the real-fight report (nights ${NIGHTS})" \
+            "$out"
 
       - name: Refit the model
         if: inputs.task == 'refit'
@@ -554,36 +419,9 @@ jobs:
           mkdir -p "$(dirname "$out")"
           cp sim-output/fit/result.json "$out"
           cp sim-output/fit/report.md "${out%.json}.md"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$out" "${out%.json}.md"
-          if git diff --cached --quiet; then
-            echo "Results unchanged."
-            exit 0
-          fi
-          git commit -m "Refit the power model on the current fights"
-          # Land the result on the branch tip instead of replaying commits.
-          # Main can move while the sim runs, and the checkout commit can
-          # itself be a merge from another branch: rebasing that commit
-          # replays the merge into add/add conflicts. The branch can also be
-          # merged away mid-run, when the fetch fails and the commit is never
-          # pushed. Save this run's files on the tip instead.
-          if git fetch --quiet origin "${GITHUB_REF_NAME}" &&
-            git rev-parse --verify --quiet FETCH_HEAD >/dev/null; then
-            git reset --quiet --mixed FETCH_HEAD
-            git add "$out" "${out%.json}.md"
-            if git diff --cached --quiet; then
-              echo "${GITHUB_REF_NAME} already has this result."
-              exit 0
-            fi
-            git commit -m "Refit the power model on the current fights"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          else
-            # The branch was merged or deleted while this run played: keep the
-            # result on a result branch of its own instead of losing it.
-            echo "* ${GITHUB_REF_NAME} moved away mid-run: landing the result on sim/results-${GITHUB_RUN_ID:-local}"
-            git push origin "HEAD:refs/heads/sim/results-${GITHUB_RUN_ID:-local}"
-          fi
+          bash scripts/land-sim-result.sh \
+            "Refit the power model on the current fights" \
+            "$out" "${out%.json}.md"
 
       - name: Upload the fight run
         if: always()
