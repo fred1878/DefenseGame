@@ -640,6 +640,15 @@ landed on 0.5 and 1, so the fitted value read the search path, not the
 fights. `fit` keeps the start model's steepness (1 by default), and the three
 weights it searches are the log-odds coefficients.
 
+`fit --per-regime` splits the fights at that regime shift instead: it fits
+one model on the nights before it and one from the shift on, so the early
+nights get coefficients for surviving the wall and the late nights for
+clearing fast, rather than one model averaging the two. Each side is trained
+on that side's nights only, so with the default `--min-night 13` the early
+model is fitted on the nights the plain fit holds out — read the two sides'
+coefficients, not their log losses, as the comparison, and use the `shift`
+the result names to see where it split.
+
 ### Refit (29 November 2026)
 
 After the talent rework, crits, 69 uniques and the enemy changes, the

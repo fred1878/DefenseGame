@@ -126,8 +126,21 @@ function cell(rows: readonly FightOutcome[]): FightCell {
   };
 }
 
-/** Share of a cell's lost fights that ended with the wall gone. */
-export function wallLossShare(c: FightCell): number {
+/**
+ * The columns `findRegimeShift` reads: a night's losses, how many of them
+ * ended with the wall gone, and its real win rate. `FightCell` carries all of
+ * them; so does a night built from fit samples, which record the loss cause
+ * but have no prediction to score.
+ */
+export type RegimeNight = {
+  night: number;
+  lost: number;
+  wallLosses: number;
+  real: number;
+};
+
+/** Share of a night's lost fights that ended with the wall gone. */
+export function wallLossShare(c: RegimeNight): number {
   return c.lost ? c.wallLosses / c.lost : 0;
 }
 
@@ -155,7 +168,7 @@ export type RegimeShift = {
  * move is no move at all.
  */
 export function findRegimeShift(
-  byNight: readonly ({ night: number } & FightCell)[],
+  byNight: readonly RegimeNight[],
 ): RegimeShift | null {
   let best: RegimeShift | null = null;
   for (let i = 1; i < byNight.length; i++) {
@@ -564,6 +577,70 @@ export function fitPowerModel(
     startLogLoss,
     coefficients: logitCoefficients(model),
     atBound: knobsAtBound(model, grid),
+  };
+}
+
+/** A fit sample with what ended the fight, for splitting it by regime. */
+export type RegimeFitSample = FitSample & {
+  endedOn?: "wall" | "player";
+};
+
+/** One model per regime, split at `shift`. */
+export type RegimeFit = {
+  shift: RegimeShift;
+  /** Fit on the nights before the shift; null when that side has no fights. */
+  before: FitResult | null;
+  /** Fit on the nights from the shift on; null when that side has no fights. */
+  after: FitResult | null;
+};
+
+/** Each night's loss counts and win rate, from fit samples alone. */
+function regimeNights(samples: readonly RegimeFitSample[]): RegimeNight[] {
+  const byNight = new Map<number, RegimeFitSample[]>();
+  for (const s of samples) {
+    const list = byNight.get(s.night.night) ?? [];
+    list.push(s);
+    byNight.set(s.night.night, list);
+  }
+  return [...byNight.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .map(([night, list]) => {
+      const won = list.filter((s) => s.won).length;
+      return {
+        night,
+        lost: list.length - won,
+        wallLosses: list.filter((s) => !s.won && s.endedOn === "wall").length,
+        real: won / list.length,
+      };
+    });
+}
+
+/**
+ * Fit one model on either side of the detected regime shift, instead of one
+ * model over both regimes. A campaign whose difficulty changes kind is two
+ * fits: the early nights price surviving the wall and the late nights price
+ * clearing fast, and one averaged model is wrong on both. Each side is
+ * trained on its own nights only, so with the default `--min-night` the early
+ * model is fitted on the nights the whole-campaign fit holds out: read the
+ * two sides' coefficients as the comparison, not their log losses. Returns
+ * null when the campaigns show no shift.
+ */
+export function fitPowerModelPerRegime(
+  samples: readonly RegimeFitSample[],
+  start: PowerModel,
+  grid: Partial<Record<NumericKnob, number[]>> = FIT_GRID,
+  passes = 3,
+): RegimeFit | null {
+  const shift = findRegimeShift(regimeNights(samples));
+  if (!shift) return null;
+  const fitSide = (keep: (s: RegimeFitSample) => boolean): FitResult | null => {
+    const train = samples.filter(keep);
+    return train.length ? fitPowerModel(train, start, grid, passes) : null;
+  };
+  return {
+    shift,
+    before: fitSide((s) => s.night.night <= shift.before),
+    after: fitSide((s) => s.night.night >= shift.after),
   };
 }
 
