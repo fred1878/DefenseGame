@@ -34,6 +34,7 @@ import type {
   GearMechanic,
   ItemType,
   RarityId,
+  RolledAffix,
   StatModifier,
 } from "./gearTypes";
 import { traitHasRuntimeEffect } from "./traitSmith";
@@ -331,6 +332,21 @@ function weaponFields(r: ResolvedItem): ItemInfoField[] {
   return [];
 }
 
+/** The school or spell a roll was keyed to, when the affix names one. */
+function keyedRollField(rolled: RolledAffix): ItemInfoField | undefined {
+  if (rolled.school) {
+    return {
+      label: "school",
+      value: SPELL_POOL_SCHOOL_LABEL[rolled.school],
+    };
+  }
+  if (!rolled.spell) return undefined;
+  return {
+    label: "spell",
+    value: `${spellLabel(rolled.spell)} (${rolled.spell})`,
+  };
+}
+
 /** One section per rolled affix: the range, the raw draw and the band. */
 function affixSections(
   catalog: GearCatalog,
@@ -379,17 +395,8 @@ function affixSections(
       });
     }
     if (def) fields.push({ label: "effect", value: effectText(def.effect) });
-    if (rolled.school) {
-      fields.push({
-        label: "school",
-        value: SPELL_POOL_SCHOOL_LABEL[rolled.school],
-      });
-    } else if (rolled.spell) {
-      fields.push({
-        label: "spell",
-        value: `${spellLabel(rolled.spell)} (${rolled.spell})`,
-      });
-    }
+    const keyed = keyedRollField(rolled);
+    if (keyed) fields.push(keyed);
     return {
       title: `Roll #${i + 1} · ${affixDisplayName(def, rolled)}`,
       fields,
