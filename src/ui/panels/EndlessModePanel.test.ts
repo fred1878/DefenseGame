@@ -204,6 +204,20 @@ describe("EndlessModePanel", () => {
     );
   });
 
+  it("idle frames finish the rows the first window left out", () => {
+    const { panel, rows } = open(manyIds);
+    expect(rows.length).toBeLessThan(manyIds.length);
+    for (let i = 0; i < 40; i++) panel.pumpIdle();
+    expect([...rows.map((r) => r.enemyId)].sort()).toEqual([...manyIds].sort());
+  });
+
+  it("builds rows below the first window when the list scrolls to them", () => {
+    const { panel, rows } = open(manyIds);
+    expect(rows.length).toBeLessThan(manyIds.length);
+    panel.e2eScrollEnemyList(10_000);
+    expect([...rows.map((r) => r.enemyId)].sort()).toEqual([...manyIds].sort());
+  });
+
   it("rows overflow the filled viewport: list scrolls and clamps at the end", () => {
     const { panel } = open(manyIds);
     const state = panel.e2eEnemyListScrollState();

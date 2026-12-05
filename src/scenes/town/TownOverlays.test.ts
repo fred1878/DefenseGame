@@ -222,34 +222,12 @@ describe("TownOverlays spell sorting", () => {
     expect(spy.reopened).toBe(1);
   });
 
-  it("waits for the town prefetch before building the panel", async () => {
+  it("opens before the combat prefetch has finished", () => {
     state.ready = false;
     const { overlays } = setUp();
     overlays.openSpellSortPanel();
-    expect(state.created).toHaveLength(0);
-
-    state.ready = true;
-    state.reachable.shift()?.();
-    await Promise.resolve();
-
     expect(state.created.map((c) => c.kind)).toEqual(["spellSort"]);
-  });
-
-  it("drops the late build when the panel opened meanwhile", async () => {
-    state.ready = false;
-    const { overlays } = setUp();
-    overlays.openSpellSortPanel();
-    // Another path opened it before the prefetch finished.
-    overlays.spellSortPanel = {
-      isOpen: true,
-      destroy: () => undefined,
-    } as never;
-
-    state.reachable.shift()?.();
-    await Promise.resolve();
-
-    // The late build is dropped: the panel that is already open is kept.
-    expect(state.created).toHaveLength(0);
+    expect(state.reachable).toHaveLength(0);
   });
 });
 
@@ -425,6 +403,9 @@ describe("TownOverlays panels", () => {
     expect(spies.onGearChanged).toHaveBeenCalledWith(SAVE);
     talentClose();
     expect(overlays.talentPanel).toBeNull();
+    overlays.openTalentPanel();
+    expect(state.created.filter((c) => c.kind === "talent")).toHaveLength(1);
+    expect(lastPanel("talent").reopened).toBe(1);
 
     const traitArgs = lastPanel("traitwright").args;
     (traitArgs[2] as (s: SaveGame) => void)(SAVE);

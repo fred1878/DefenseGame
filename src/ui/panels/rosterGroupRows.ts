@@ -5,9 +5,7 @@
  */
 import Phaser from "phaser";
 import { enemyTierBaseId } from "../../systems/endlessEnemyRoster";
-import { DG_THEME } from "../theme/dgTheme";
-import { scaleUiX } from "../../config/uiScale";
-import { uiTextStyle } from "../layout/uiTextStyle";
+import { DG_THEME, hexToInt } from "../theme/dgTheme";
 
 /** One object that moves with its row, with its offset from the row center. */
 export type RosterRowPart = {
@@ -38,7 +36,15 @@ export type RosterGroupRow = {
   slot: number;
   visible: boolean;
   parts: RosterRowPart[];
-  chevron: Phaser.GameObjects.Text | null;
+  /**
+   * Expansion mark. Drawn as graphics (a canvas glyph here is its own texture
+   * upload). `setText` still takes "▸" / "▾" so a repaint stays one call.
+   */
+  chevron:
+    | (Phaser.GameObjects.Graphics & {
+        setText(glyph: string): unknown;
+      })
+    | null;
 };
 
 export type EnemyLine = { baseId: string; ids: string[] };
@@ -141,6 +147,65 @@ export function insertHiddenVariants<
   rows.splice(at + 1, 0, ...made);
 }
 
+/** A graphics object that accepts the same glyph string a text chevron did. */
+export type RosterGlyph = Phaser.GameObjects.Graphics & {
+  setText(glyph: string): RosterGlyph;
+};
+
+/**
+ * Draw `glyph` into `g` without a canvas text. "☑" fills the box, "▾" points
+ * down, anything else is an empty box or a right-pointing mark.
+ */
+export function paintRosterGlyph(
+  g: Phaser.GameObjects.Graphics,
+  glyph: string,
+  px: number,
+): void {
+  if (typeof g.clear !== "function") return;
+  g.clear();
+  const on = glyph === "☑" || glyph === "▾";
+  const color = hexToInt(on ? DG_THEME.accentGoldBright : DG_THEME.textMuted);
+  const s = Math.max(8, px);
+  g.lineStyle(2, color, 1);
+  if (glyph === "▸" || glyph === "▾") {
+    g.fillStyle(color, 1);
+    if (glyph === "▾") g.fillTriangle(-s / 2, -s / 4, s / 2, -s / 4, 0, s / 3);
+    else g.fillTriangle(-s / 4, -s / 2, -s / 4, s / 2, s / 3, 0);
+    return;
+  }
+  g.strokeRect(-s / 2, -s / 2, s, s);
+  if (glyph === "☑") {
+    g.lineStyle(2, color, 1);
+    g.beginPath();
+    g.moveTo(-s / 4, 0);
+    g.lineTo(-s / 10, s / 4);
+    g.lineTo(s / 3, -s / 4);
+    g.strokePath();
+  }
+}
+
+/**
+ * Remember `setText` and draw the glyph. A recording stand-in already has
+ * `setText`; calling it keeps `last("setText")` assertions working.
+ */
+export function bindRosterGlyph(
+  g: Phaser.GameObjects.Graphics,
+  px: number,
+  initial: string,
+): RosterGlyph {
+  const host = g as RosterGlyph;
+  const prior = host.setText?.bind(host);
+  host.setText = (glyph: string) => {
+    paintRosterGlyph(g, glyph, px);
+    if (prior && prior !== host.setText) prior(glyph);
+    return host;
+  };
+  // Paint the first glyph without a setText call: the row's own repaint is
+  // the first one a test (and a reopen) should see.
+  paintRosterGlyph(g, initial, px);
+  return host;
+}
+
 /**
  * Expansion chevron for a line's base row. Both pointer events are cancelled
  * so the list viewport / row background underneath does not also treat the tap
@@ -153,18 +218,13 @@ export function createGroupChevron(
   glyphPx: number,
   hit: { w: number; h: number },
   onToggle: () => void,
-): Phaser.GameObjects.Text {
-  return scene.add
-    .text(
-      x,
-      y,
-      "▸",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(glyphPx)}px`,
-        color: DG_THEME.accentGold,
-      }),
-    )
-    .setOrigin(0.5)
+): RosterGlyph {
+  const g = bindRosterGlyph(
+    scene.add.graphics().setPosition(x, y),
+    glyphPx,
+    "▸",
+  );
+  return g
     .setInteractive(
       new Phaser.Geom.Rectangle(-hit.w / 2, -hit.h / 2, hit.w, hit.h),
       Phaser.Geom.Rectangle.Contains,
@@ -190,4 +250,14 @@ export function createGroupChevron(
         onToggle();
       },
     );
+}
+
+/** Checkbox drawn as a box (and a tick when `glyph` is "☑"), not a canvas text. */
+export function createRosterCheck(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  px: number,
+): RosterGlyph {
+  return bindRosterGlyph(scene.add.graphics().setPosition(x, y), px, "☐");
 }
