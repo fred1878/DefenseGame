@@ -23,8 +23,8 @@
  * spec that filters to nothing is not free to stack — without it a 0 s file
  * looks free, and the greedy packer piled every one onto whichever shard was
  * lowest: run 47534301506 gave shard 3 18 files and it ran 106 s against
- * 62-74 s in the other three jobs. At 8-13 files per job its 1 s/file adds
- * 8-13 s to each shard, which shapes the split without claiming a measured
+ * 62-74 s in the other three jobs. At 6-13 files per job its 1 s/file adds
+ * 6-13 s to each shard, which shapes the split without claiming a measured
  * cost.
  *
  * Usage:
