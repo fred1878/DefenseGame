@@ -280,10 +280,40 @@ describe("wraith behaviour", () => {
     const wraith = allies.summon("wraith", 0, 0);
     wraith.holdId = "e1";
     allies.tick(50);
-    expect(wraith.holdId).toBeNull();
+    expect(wraith.holdId).toBe("e1");
     expect(
       Math.hypot(wraith.sprite.x - player.x, wraith.sprite.y - player.y),
     ).toBeLessThan(Math.hypot(0 - player.x, 0 - player.y));
+  });
+
+  it("keeps the squad target when one wraith forgot the hold but another still has it", () => {
+    install({ wraiths: 2 });
+    const { allies, player, enemies } = setUp();
+    const near = allies.summon("wraith", player.x + 12, player.y - 40);
+    const far = allies.summon("wraith", player.x - 12, player.y - 40);
+    const enemy = makeEnemy("e1", player.x, player.y - 60, 5000);
+    enemies.push(enemy);
+    near.holdId = "e1";
+    far.holdId = null;
+    for (let t = 0; t < 200 && enemy.damageable.hp === 5000; t++)
+      allies.tick(50);
+    expect(enemy.damageable.hp).toBeLessThan(5000);
+    expect(far.sprite.y).toBeLessThan(player.y);
+  });
+
+  it("has both wraiths from the night start pressure the player’s target", () => {
+    install({ wraiths: 2 });
+    const { allies, player, enemies } = setUp();
+    allies.spawnNight();
+    const enemy = makeEnemy("e1", player.x, player.y - 100, 8000);
+    enemies.push(enemy);
+    allies.notePlayerDamaged("e1");
+    const hp0 = enemy.damageable.hp;
+    for (let t = 0; t < 400 && enemy.damageable.hp === hp0; t++)
+      allies.tick(50);
+    expect(enemy.damageable.hp).toBeLessThan(hp0);
+    const moved = allies.livingAllies().filter((w) => w.sprite.y < player.y);
+    expect(moved.length).toBe(2);
   });
 
   it("drops a hold target that died and settles near the player", () => {
@@ -548,6 +578,27 @@ describe("chase and phase bookkeeping", () => {
     const x = zombie.sprite.x;
     allies.tick(16);
     expect(zombie.sprite.x).toBeGreaterThan(x);
+  });
+});
+
+describe("leash disposition labels", () => {
+  it("reads attacking, idle follow and leash recall from movement rules", () => {
+    const { allies, player, enemies } = setUp();
+    const wraith = allies.summon("wraith", player.x, player.y);
+    expect(allies.dispositionFor(wraith)).toBe("idle_follow");
+    enemies.push(makeEnemy("e1", player.x, player.y - 50));
+    wraith.holdId = "e1";
+    expect(allies.dispositionFor(wraith)).toBe("attacking");
+    wraith.sprite.x = 0;
+    wraith.sprite.y = 0;
+    expect(allies.dispositionFor(wraith)).toBe("leash_recall");
+
+    const zombie = allies.summon("zombie", player.x + 40, player.y);
+    enemies.push(makeEnemy("e2", player.x + 200, player.y));
+    expect(allies.dispositionFor(zombie)).toBe("attacking");
+    enemies.length = 0;
+    zombie.sprite.x = player.x + 500;
+    expect(allies.dispositionFor(zombie)).toBe("leash_recall");
   });
 });
 
