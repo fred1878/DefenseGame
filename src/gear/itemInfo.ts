@@ -5,6 +5,7 @@
  * whole shelf of shop cards.
  */
 import { damageTypeLabel } from "../combat/rules/damageTypes";
+import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
 import type { DamageType } from "../combat/rules/DamageSystem";
 import { affixRollBand, affixRollPercent } from "./affixQuality";
 import {
@@ -72,6 +73,9 @@ const list = (values: readonly string[]) =>
 function statKey(m: StatModifier): string {
   if (m.stat === "elementDamagePct") return `${m.stat}:${m.element}`;
   if (m.stat === "classDamagePct") return `${m.stat}:${m.class}`;
+  if (m.stat === "spellCooldownPct" && "school" in m) {
+    return `${m.stat}:${m.school}`;
+  }
   if (m.stat === "spellDamagePct" || m.stat === "spellCooldownPct") {
     return `${m.stat}:${m.spell}`;
   }
@@ -135,8 +139,11 @@ function effectText(effect: AffixEffect): string {
   if (effect.stat === "classDamagePct") {
     return `stat: ${effect.stat}:${effect.class}`;
   }
-  if (effect.stat === "spellDamagePct" || effect.stat === "spellCooldownPct") {
+  if (effect.stat === "spellDamagePct") {
     return `stat: ${effect.stat} · ${effect.spells.join(", ")}`;
+  }
+  if (effect.stat === "spellCooldownPct") {
+    return `stat: ${effect.stat} · ${effect.schools.join(", ")}`;
   }
   return `stat: ${effect.stat}`;
 }
@@ -372,7 +379,12 @@ function affixSections(
       });
     }
     if (def) fields.push({ label: "effect", value: effectText(def.effect) });
-    if (rolled.spell) {
+    if (rolled.school) {
+      fields.push({
+        label: "school",
+        value: SPELL_POOL_SCHOOL_LABEL[rolled.school],
+      });
+    } else if (rolled.spell) {
       fields.push({
         label: "spell",
         value: `${spellLabel(rolled.spell)} (${rolled.spell})`,

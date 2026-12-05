@@ -25,15 +25,16 @@ describe("spell bars", () => {
   it("treats no-cooldown damage spells as fillers", () => {
     expect(isFillerSpell(spellById("fire_bolt")!)).toBe(true);
     expect(isFillerSpell(spellById("ice_bolt")!)).toBe(true);
-    expect(isFillerSpell(spellById("water_bolt")!)).toBe(true);
+    // 400 ms is above the filler cutoff, so water bolt keeps a real cooldown.
+    expect(isFillerSpell(spellById("water_bolt")!)).toBe(false);
     expect(isFillerSpell(spellById("lightning_bolt")!)).toBe(false);
     // Blizzard's 1.5 s cooldown runs out during its own 4 s channel.
     expect(isFillerSpell(spellById("blizzard")!)).toBe(true);
     expect(isFillerSpell(spellById("cone_of_fire")!)).toBe(false);
     expect(isFillerSpell(spellById("heal")!)).toBe(false);
     expect(isFillerSpell(spellById("frost_nova")!)).toBe(false);
-    // Fire bolt: 55 damage per 800 ms cast.
-    expect(fillerDps(spellById("fire_bolt")!)).toBeCloseTo(68.75);
+    // Fire bolt: 38 hit plus 20 burn, every 400 ms cast.
+    expect(fillerDps(spellById("fire_bolt")!)).toBeCloseTo(145);
   });
 
   it("orders cooldown spells and heals by cooldown, then one filler", () => {
@@ -43,6 +44,7 @@ describe("spell bars", () => {
       "arc_bomb",
       "flash_heal",
       "lightning_bolt",
+      "water_bolt",
       "fire_bolt",
     ]);
     expect(autoCastOrder([...SAVE, "", "fire_nova"], "ice_bolt").at(-1)).toBe(
@@ -56,13 +58,14 @@ describe("spell bars", () => {
   });
 
   it("builds legal element bars with heals and a fitting filler", () => {
-    // ice_wall ships with phase 5, so it leads the frost bars (12s cooldown).
-    const frostLead = ["ice_wall", "deep_freeze", "frost_nova", "cone_of_cold"];
+    // Ice wall is never placed on a sim bar.
+    const frostLead = ["deep_freeze", "frost_nova", "cone_of_cold"];
     const filled = ["fire_nova", "heal", "arc_bomb", "flash_heal"];
     expect(elementBar(SAVE, "frost", 8)).toEqual([
       ...frostLead,
       "fire_nova",
       "heal",
+      "arc_bomb",
       "flash_heal",
       "blizzard",
     ]);
@@ -70,6 +73,7 @@ describe("spell bars", () => {
       ...frostLead,
       "fire_nova",
       "heal",
+      "arc_bomb",
       "flash_heal",
       "ice_bolt",
     ]);
@@ -77,13 +81,14 @@ describe("spell bars", () => {
       "chain_lightning",
       "lightning_bolt",
       ...filled,
+      "water_bolt",
       "fire_bolt",
     ]);
     // Too few slots: the element spells come first.
-    expect(elementBar(["ice_bolt"], "frost", 4)).toEqual([
-      "ice_wall",
+    expect(elementBar(["ice_bolt", "ice_wall"], "frost", 4)).toEqual([
       "deep_freeze",
       "frost_nova",
+      "cone_of_cold",
       "blizzard",
     ]);
     expect(elementBar([], "lightning", 8)).toEqual([

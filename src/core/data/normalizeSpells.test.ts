@@ -200,6 +200,17 @@ describe("normalizeSpellCatalog", () => {
         ],
       }),
     ).toThrow(/damageType/);
+    expect(() =>
+      normalizeSpellCatalog({
+        spells: [
+          spellRow({
+            id: "x",
+            mechanicType: "heal",
+            poolSchool: "void" as never,
+          }),
+        ],
+      }),
+    ).toThrow(/poolSchool/);
   });
 
   it("requires damageType on every damaging spell", () => {

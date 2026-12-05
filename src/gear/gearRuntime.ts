@@ -22,6 +22,8 @@ import { planAffixSplits } from "./affixSplits";
 import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setDotDamageMult } from "../combat/rules/dotDamage";
 import { damageClass } from "../combat/rules/damageTypes";
+import { spellPoolSchool } from "../content/spellPoolSchools";
+import { spellById } from "../content/spells";
 import {
   talentFlatReductionMult,
   talentFlatReductionBonus,
@@ -846,19 +848,28 @@ export function gearBombKnockbackMult(): number {
   return flatPctMult(runtime.stats.flat.bombKnockbackPct);
 }
 
-/** Cooldown multiplier for a spell (0.8 = 20% shorter); named + global, capped. */
+/** Cooldown multiplier for a spell (0.8 = 20% shorter); school + named + global, capped. */
 export function gearSpellCooldownMul(spellId: string): number {
   const s = runtime.stats;
+  const def = spellById(spellId);
+  const school = def ? spellPoolSchool(def) : undefined;
   let rampPct = 0;
   for (const m of activeRampModifiers()) {
     if (m.stat === "cooldownPct") rampPct += m.value;
-    else if (m.stat === "spellCooldownPct" && m.spell === spellId) {
+    else if (
+      m.stat === "spellCooldownPct" &&
+      "school" in m &&
+      m.school === school
+    ) {
       rampPct += m.value;
     }
   }
   const pct = Math.min(
     runtime.cooldownCapPct,
-    (s.spellCooldownPct[spellId] ?? 0) + s.flat.cooldownPct + rampPct,
+    (s.spellCooldownPct[spellId] ?? 0) +
+      (school ? (s.spellSchoolCooldownPct[school] ?? 0) : 0) +
+      s.flat.cooldownPct +
+      rampPct,
   );
   return Math.max(0, 1 - pct / 100);
 }

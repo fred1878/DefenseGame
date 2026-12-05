@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SpellDefinition } from "./spells";
+import { spellById, type SpellDefinition } from "./spells";
 import {
   filterSpellsByPoolSchool,
   SPELL_POOL_SCHOOL_LABEL,
@@ -64,6 +64,13 @@ describe("spellPoolSchool", () => {
   it("files rows without a damage type under Healing", () => {
     expect(spellPoolSchool(spell("heal"))).toBe("heal");
     expect(spellPoolSchool(spell("flash_heal", undefined, 40))).toBe("heal");
+  });
+
+  it("uses an authored pool school ahead of the damage type", () => {
+    const shade = spell("shadowform", "impact");
+    shade.poolSchool = "shadow";
+    expect(spellPoolSchool(shade)).toBe("shadow");
+    expect(spellPoolSchool(spellById("shadowform")!)).toBe("shadow");
   });
 });
 

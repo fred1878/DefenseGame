@@ -200,9 +200,14 @@ describe("ramp affix generations", () => {
         expect(def.weight).toBe(baseDef.weight);
         expect(def.pool).toBe("stat");
         expect(def.trigger).toBe("hit");
-        if (base === "of_mastery" || base === "of_quickening") {
+        if (base === "of_mastery") {
           expect(def.effect).toMatchObject({
             spells: (baseDef.effect as { spells: string[] }).spells,
+          });
+        }
+        if (base === "of_quickening") {
+          expect(def.effect).toMatchObject({
+            schools: (baseDef.effect as { schools: string[] }).schools,
           });
         }
       }

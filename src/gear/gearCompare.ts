@@ -1,4 +1,5 @@
 import { basePlayerTuning, type PlayerTuning } from "../config/player";
+import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
 import { MINUS, spellLabel, splitStatLabel } from "./gearText";
 import {
   armourReduction,
@@ -225,6 +226,13 @@ export function compareGear(
       sb.spellCooldownPct,
       sa.spellCooldownPct,
       (k) => `${spellLabel(k)} cooldown`,
+      true,
+    ),
+    ...keyedRows(
+      sb.spellSchoolCooldownPct,
+      sa.spellSchoolCooldownPct,
+      (k) =>
+        `${SPELL_POOL_SCHOOL_LABEL[k as keyof typeof SPELL_POOL_SCHOOL_LABEL] ?? k} cooldown`,
       true,
     ),
     ...splitRows(sb.splits, sa.splits),

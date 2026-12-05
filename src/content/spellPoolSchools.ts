@@ -39,6 +39,7 @@ export const SPELL_POOL_SCHOOL_ORDER: readonly SpellPoolSchool[] = [
 ];
 
 export function spellPoolSchool(def: SpellDefinition): SpellPoolSchool {
+  if (def.poolSchool) return def.poolSchool;
   if (def.damageType) return presentationFamily(def.damageType);
   return "heal";
 }

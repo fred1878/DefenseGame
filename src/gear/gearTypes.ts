@@ -1,5 +1,6 @@
 import type { DamageType } from "../combat/rules/DamageSystem";
 import type { DamageClass } from "../combat/rules/damageTypes";
+import type { SpellPoolSchool } from "../content/spellPoolSchools";
 
 /** Player equipment slots (11). Rings and trinkets have two slots each. */
 export const EQUIP_SLOTS = [
@@ -195,6 +196,11 @@ export type StatModifier =
   | {
       stat: "spellDamagePct" | "spellCooldownPct";
       spell: string;
+      value: number;
+    }
+  | {
+      stat: "spellCooldownPct";
+      school: SpellPoolSchool;
       value: number;
     };
 
@@ -442,8 +448,14 @@ export type AffixEffect =
       ramp?: AffixRamp;
     }
   | {
-      stat: "spellDamagePct" | "spellCooldownPct";
+      stat: "spellDamagePct";
       spells: string[];
+      rider?: AffixRider;
+      ramp?: AffixRamp;
+    }
+  | {
+      stat: "spellCooldownPct";
+      schools: SpellPoolSchool[];
       rider?: AffixRider;
       ramp?: AffixRamp;
     }
@@ -880,6 +892,8 @@ export type RolledAffix = {
   id: string;
   value: number;
   spell?: string;
+  /** Pool school for a cooldown affix. Shortens every spell in that school. */
+  school?: SpellPoolSchool;
   /** Roll provenance; absent on items rolled before it was recorded. */
   roll?: AffixRoll;
   /**

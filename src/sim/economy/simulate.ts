@@ -368,6 +368,12 @@ const FROST_BAR: readonly SpellId[] = [
   "blizzard",
 ];
 
+/**
+ * Kairos opens on Shadowform, then the frost control bar. Auto-cast order
+ * puts the 15s buff first. Ice wall is never on a sim bar.
+ */
+const KAIROS_BAR: readonly SpellId[] = ["shadowform", ...FROST_BAR];
+
 /** Fire bar for the Kairos sweep: the area blasts, with the fire-bolt filler. */
 const FIRE_BAR: readonly SpellId[] = [
   "cone_of_fire",
@@ -485,14 +491,14 @@ const BASE_PROFILES: Record<StrategyId, Profile> = {
     talentBranches: ["bonechoir"],
     bar: LIGHTNING_BAR,
   },
-  // Kairos is the time/control tree: its frost bar gives the tree's slow and
-  // stun synergies something to act on, and it is scored by power ratio. It
-  // carries bombs so their knockback (a control source too) is in its score.
+  // Kairos is the time/control tree: Shadowform plus a frost bar give the
+  // tree's slow and stun synergies something to act on, and it is scored by
+  // power ratio. It carries bombs so their knockback is in its score.
   kairos: {
     plan: "balanced",
     spareToShops: true,
     talentBranches: ["kairos"],
-    bar: FROST_BAR,
+    bar: KAIROS_BAR,
     fillBombs: true,
   },
   blade: {
@@ -587,7 +593,7 @@ const KAIROS_BASE: Profile = {
   plan: "balanced",
   spareToShops: true,
   talentBranches: ["kairos"],
-  bar: FROST_BAR,
+  bar: KAIROS_BAR,
   fillBombs: true,
 };
 
@@ -709,10 +715,11 @@ const orderVariant = (
  */
 const ORDER_PROFILES: Record<OrderSweepId, Profile> = {
   "order-blade-kairos": orderVariant(ORDER_BLADE, ["blade", "kairos"], {
-    bar: FROST_BAR,
+    bar: KAIROS_BAR,
     fillBombs: true,
   }),
   "order-bone-kairos": orderVariant(ORDER_BONE, ["bonechoir", "kairos"], {
+    bar: KAIROS_BAR,
     fillBombs: true,
   }),
   "order-blade-bone": orderVariant(ORDER_BLADE, ["blade", "bonechoir"], {
@@ -738,12 +745,12 @@ const ORDER_PROFILES: Record<OrderSweepId, Profile> = {
   "order-blade-kairos-investor": orderVariant(
     ORDER_BLADE,
     ["blade", "kairos"],
-    { plan: "investor", bar: FROST_BAR, fillBombs: true },
+    { plan: "investor", bar: KAIROS_BAR, fillBombs: true },
   ),
   "order-bone-kairos-investor": orderVariant(
     ORDER_BONE,
     ["bonechoir", "kairos"],
-    { plan: "investor", fillBombs: true },
+    { plan: "investor", bar: KAIROS_BAR, fillBombs: true },
   ),
   "order-blade-bone-investor": orderVariant(
     ORDER_BLADE,

@@ -45,7 +45,7 @@ function defsOf(ids: readonly SpellId[]): SpellDefinition[] {
   const out: SpellDefinition[] = [];
   for (const id of ids) {
     const def = spellById(id);
-    if (!def || seen.has(def.id)) continue;
+    if (!def || def.id === "ice_wall" || seen.has(def.id)) continue;
     seen.add(def.id);
     out.push(def);
   }
@@ -87,11 +87,11 @@ export const ELEMENT_BARS = {
     filler: "fire_bolt",
   },
   frost: {
-    spells: ["cone_of_cold", "deep_freeze", "frost_nova", "ice_wall"],
+    spells: ["cone_of_cold", "deep_freeze", "frost_nova"],
     filler: "blizzard",
   },
   "frost-bolt": {
-    spells: ["cone_of_cold", "deep_freeze", "frost_nova", "ice_wall"],
+    spells: ["cone_of_cold", "deep_freeze", "frost_nova"],
     filler: "ice_bolt",
   },
   lightning: {

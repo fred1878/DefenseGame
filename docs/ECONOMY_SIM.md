@@ -170,9 +170,10 @@ Mixed / deeper agents:
 - **request-flipper** – balanced, then buys shop items that match an
   outstanding trader buy request when the payout beats the price (150% of
   value), and sells them to the request.
-- **kairos** – balanced spending, every talent point in Kairos, with a frost
-  bar (slows, roots, stuns) so the tree's control synergies are live, and
-  bombs carried for their knockback.
+- **kairos** – balanced spending, every talent point in Kairos. The bar
+  opens on Shadowform, then a frost bar (slows, roots, stuns) so the tree's
+  control synergies are live, and bombs are carried for their knockback.
+  Ice Wall is never placed on a sim bar.
 - **blade** – balanced spending, every talent point in Blade (melee).
 - **destruction** – balanced spending, every talent point in Destruction, with
   a fire / blast / burn bar and bombs carried: Detonate and Fuse Cutter pay
@@ -476,8 +477,8 @@ and the bar it used.
 ### Spell bars
 
 Auto-cast takes the first ready slot from the left. A filler, a damage
-spell that is ready again as soon as it finishes (`fire_bolt`, `ice_bolt`,
-`water_bolt` at 150 ms, and `blizzard`, whose 1.5 s cooldown runs out during
+spell that is ready again as soon as it finishes (`fire_bolt` and `ice_bolt`
+at 150 ms or under, and `blizzard`, whose 1.5 s cooldown runs out during
 its own 4 s channel), starves every slot after it, so a bar has exactly one
 filler, last. `src/sim/economy/spellBars.ts` builds the bars the sim and the
 harness use:
@@ -489,13 +490,13 @@ harness use:
   `combustion`, `arc_bomb`, `fire_nova` (fire's five best cooldown spells
   by damage per cooldown second), heals, then `fire_bolt`.
 - **frost**, **frost-bolt**, **lightning** (`--bars`): an element-focused bar
-  for the same save: the element's spells first (frost: `ice_wall`,
-  `deep_freeze`, `frost_nova`, `cone_of_cold`; lightning: `chain_lightning`,
+  for the same save: the element's spells first (frost: `deep_freeze`,
+  `frost_nova`, `cone_of_cold`; lightning: `chain_lightning`,
   `lightning_bolt`), then `heal`, `flash_heal` and the save's other cooldown
   spells in cooldown order, then one filler: `blizzard` (frost), `ice_bolt`
-  (frost-bolt) or the save's own (lightning). Every spell up to
-  implementation phase 5, including `shadowform`, can be put on the bar from
-  night 1, so these bars are legal on every night.
+  (frost-bolt) or the save's own (lightning). `ice_wall` is left off every
+  sim bar. Every other spell up to implementation phase 5, including
+  `shadowform` on the Kairos bar, can be put on the bar from night 1.
 
 Heals in the game auto-cast whenever they are ready, at any HP.
 
@@ -560,11 +561,12 @@ build (`src/sim/economy/schoolBuilds.ts`), labelled `strategy/fire` etc.;
 
 - **Gear**: Sturdy, Vital, of Speed, the crit affixes (Precise, of Ruin; a
   crit lands on spells too), uniques and affixes already in the
-  school's pool (Mastery / Quickening re-keyed to its spells) stay. Every
+  school's pool (Mastery re-keyed to its spells, Quickening to the
+  school) stay. Every
   other affix on an equipped item becomes the school's first legal pick for its position
   and item type: prefixes the element (Fiery / Icy / Shocking), then
-  Arcane; suffixes of Mastery and of Quickening keyed to the school's
-  spells (frost: Quickening first), then the school's weapon proc (of
+  Arcane; suffixes of Mastery (one of the school's spells) and of
+  Quickening (the school itself; frost takes it first), then the school's weapon proc (of
   Embers / of Frost / of Thunder). The new roll sits at the same point of
   its tier for the item level as the old one. With no legal unused pick
   (e.g. Sharp on gloves) the old affix stays, so no item has an affix twice.
