@@ -122,17 +122,14 @@ function tabEntries(
   return state.tab === "shop" ? shopEntries(ctx, save) : bagEntries(ctx, save);
 }
 
-/** Chips for the active tab: "All" plus every category that has something. */
-export function filterChips(
-  ctx: GearPanelContext,
-  save: SaveGame,
-  state: GearPanelState,
-): ChipView[] {
-  const all = tabEntries(ctx, save, state);
-  return GEAR_FILTERS.filter(
-    (f) =>
-      f === "all" || f === state.filter || all.some((e) => entryMatches(e, f)),
-  ).map((id) => ({
+/**
+ * Chips for the active tab: every category, always, the way the mockup's
+ * `.chips` row draws them. A fixed set holds each chip in the same slot from
+ * one open to the next, whatever the night's stock (or the bag) happens to
+ * carry; a category with nothing in it filters to the panel's own empty note.
+ */
+export function filterChips(state: GearPanelState): ChipView[] {
+  return GEAR_FILTERS.map((id) => ({
     id,
     label: FILTER_LABELS[id],
     active: id === state.filter,

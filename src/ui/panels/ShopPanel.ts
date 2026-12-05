@@ -68,6 +68,8 @@ const ACTION_Y = 1100;
 /** Chips row: 20px caps under the 26px tab belt, as in the mockup. */
 const CHIP_Y = 158;
 const CHIP_H = 26;
+/** Pad either side of a chip's caps, inside its 2px edge. */
+const CHIP_PAD_X = 7;
 /** The belt's controls: each hugs its own text, laid out from the right. */
 const BELT_GAP = 6;
 /** Pad inside the mockup's `.lv` (6px) and `.upbtn` (7px). */
@@ -122,6 +124,8 @@ export class ShopPanel {
   private readonly closeTap: Tap;
   private readonly tabs: ReturnType<DgKit["tabs"]>;
   private readonly chips: Chip[] = [];
+  /** Each chip's width per label, measured once so the row never rescales. */
+  private readonly chipWidths = new Map<string, number>();
   private readonly sortTap: Tap;
   private readonly sortBox: Box;
   private readonly sortIcon: Phaser.GameObjects.Image | null;
@@ -448,7 +452,7 @@ export class ShopPanel {
       String(traderRequests(ctx, save).length),
     ]);
 
-    this.layoutChips(wants ? [] : filterChips(ctx, save, st));
+    this.layoutChips(wants ? [] : filterChips(st));
 
     // The page decides which slips get their compare band: only the cards on
     // screen pay for walking the equipped gear.
@@ -522,6 +526,21 @@ export class ShopPanel {
   }
 
   /**
+   * The width a chip keeps for a label: its caps set bold, the widest the row
+   * ever draws, plus the pad either side. Measured once per label and cached,
+   * so a chip does not resize when it becomes the filter — the row stays put
+   * and the face's grain is cut once instead of on every change.
+   */
+  private chipWidth(chip: Chip, label: string): number {
+    const cached = this.chipWidths.get(label);
+    if (cached !== undefined) return cached;
+    chip.label.setText(label).setFontStyle("bold");
+    const w = chip.label.width() + CHIP_PAD_X * 2;
+    this.chipWidths.set(label, w);
+    return w;
+  }
+
+  /**
    * Filter chips: laid out left to right from their own label widths, in the
    * shop's material, and none at all on the Wants tab.
    */
@@ -539,10 +558,12 @@ export class ShopPanel {
       chip.grain?.setVisible(!!v);
       chip.tap.setEnabled(!!v);
       if (!v) continue;
-      chip.label.setText(v.label.toUpperCase());
+      const text = v.label.toUpperCase();
+      chip.label.setText(text);
+      // Width first (it measures in bold), then the state's own ink and weight.
+      const w = this.chipWidth(chip, text);
       chip.label.setColor(v.active ? skin.chipOnInk : skin.chipInk);
       chip.label.setFontStyle(v.active ? "bold" : "normal");
-      const w = chip.label.width() + 14;
       chip.box.move(cx, CHIP_Y, w, CHIP_H);
       // The grain is baked for one face size: a chip that changed width gets a
       // new one, so the tooth always stops at the chip's own edge.
@@ -563,7 +584,7 @@ export class ShopPanel {
         chip.box.g.fillStyle(hexToInt(skin.accent), 1);
         chip.box.g.fillRect(cx, CHIP_Y + CHIP_H - 2, w, 2);
       }
-      chip.label.setPosition(cx + 7, CHIP_Y + CHIP_H / 2);
+      chip.label.setPosition(cx + CHIP_PAD_X, CHIP_Y + CHIP_H / 2);
       chip.tap.move(cx, CHIP_Y - 4, w, CHIP_H + 8);
       cx += w + 6;
     }
