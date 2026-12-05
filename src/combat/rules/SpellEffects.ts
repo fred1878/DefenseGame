@@ -36,7 +36,6 @@ import {
   CONE_OF_FIRE_INCINERATE_PLAYBACK_MS,
   playConeOfFireIncinerateFx,
 } from "../fx/ConeOfFireIncinerateFx";
-import { spellChannelTickMs } from "../../content/spellTargeting";
 import { showSpellConeFx } from "../fx/SpellConeFx";
 import { showChainLightningFx } from "../fx/ChainLightningFx";
 import { ICE_BOLT_SPELL_ID } from "../../content/iceFxSpells";
@@ -365,19 +364,17 @@ export function applySpellCone(
   if (opts?.showFx !== false) {
     const coneRangeWu = spellConeRangeWu(def);
     if (def.id === "cone_of_fire") {
-      const playbackMs =
-        def.mechanicType === "channeled_cone"
-          ? spellChannelTickMs(def) * 2
-          : CONE_OF_FIRE_INCINERATE_PLAYBACK_MS;
-      playConeOfFireIncinerateFx(
-        scene,
-        playerX,
-        playerY,
-        facingRad,
-        coneRangeWu,
-        opts?.registerWorldDraw,
-        playbackMs,
-      );
+      if (def.mechanicType !== "channeled_cone") {
+        playConeOfFireIncinerateFx(
+          scene,
+          playerX,
+          playerY,
+          facingRad,
+          coneRangeWu,
+          opts?.registerWorldDraw,
+          CONE_OF_FIRE_INCINERATE_PLAYBACK_MS,
+        );
+      }
     } else {
       showSpellConeFx(
         scene,
