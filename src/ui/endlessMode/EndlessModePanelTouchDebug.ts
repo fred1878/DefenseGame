@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
+import { clipScreenRect } from "../../debug/touchDebugClip";
 import type { ScreenRect } from "../layout/screenLayout";
 import { interactiveObjectScreenRect } from "../touch/touchButton";
 import { endlessRowCenterOverlapsViewport } from "../panels/endlessModePanelPick";
@@ -53,13 +54,23 @@ export function collectEndlessModeTouchDebugScreenRects(
     if (!overlaps) continue;
 
     const cy = listContentY + row.bg.y;
-    out.push({
+    const clip = {
+      top: layout.listTop,
+      bottom: layout.listTop + layout.listViewportH,
+      left: layout.listLeft,
+      right: layout.listLeft + layout.rowW,
+    };
+    const pushClipped = (rect: ScreenRect): void => {
+      const clipped = clipScreenRect(rect, clip);
+      if (clipped) out.push(clipped);
+    };
+    pushClipped({
       x: layout.listLeft,
       y: cy - layout.rowH / 2,
       width: layout.nameColW,
       height: layout.rowH,
     });
-    out.push({
+    pushClipped({
       x: layout.capColLeft,
       y: cy - layout.rowH / 2,
       width: layout.capColW,
@@ -70,7 +81,7 @@ export function collectEndlessModeTouchDebugScreenRects(
     const minus = scroll.capControlCenter(row, "minus");
     const plus = scroll.capControlCenter(row, "plus");
     if (minus) {
-      out.push({
+      pushClipped({
         x: minus.x - btnW / 2,
         y: minus.y - btnH / 2,
         width: btnW,
@@ -78,7 +89,7 @@ export function collectEndlessModeTouchDebugScreenRects(
       });
     }
     if (plus) {
-      out.push({
+      pushClipped({
         x: plus.x - btnW / 2,
         y: plus.y - btnH / 2,
         width: btnW,

@@ -106,6 +106,8 @@ export function openModalPanel(
   root.once("destroy", releaseOcclusion);
   let closed = false;
   let isSuspended = false;
+  /** Inputs that were live when the panel was hidden, restored on resume. */
+  let heldInput: Phaser.GameObjects.GameObject[] = [];
   const panel: ModalPanel = {
     root,
     dim,
@@ -120,6 +122,7 @@ export function openModalPanel(
       isSuspended = true;
       releaseOcclusion();
       modalLease.release();
+      heldInput = disableLiveInput(root);
       root.setVisible?.(false);
       root.setActive?.(false);
     },
@@ -127,6 +130,8 @@ export function openModalPanel(
       if (closed || !isSuspended) return;
       isSuspended = false;
       modalLease = acquireModalInput(scene, opts.token);
+      restoreLiveInput(heldInput);
+      heldInput = [];
       root.setVisible?.(true);
       root.setActive?.(true);
       applyOcclusion();
@@ -139,6 +144,36 @@ export function openModalPanel(
     },
   };
   return panel;
+}
+
+type InputNode = Phaser.GameObjects.GameObject & {
+  input?: { enabled: boolean } | null;
+  list?: Phaser.GameObjects.GameObject[];
+};
+
+/** Turn off every enabled hit target under `root`. Returns the ones to restore. */
+function disableLiveInput(
+  root: Phaser.GameObjects.GameObject,
+): Phaser.GameObjects.GameObject[] {
+  const held: Phaser.GameObjects.GameObject[] = [];
+  const visit = (go: InputNode): void => {
+    if (go.input?.enabled) {
+      go.input.enabled = false;
+      held.push(go);
+    }
+    for (const child of go.list ?? []) visit(child as InputNode);
+  };
+  visit(root as InputNode);
+  return held;
+}
+
+function restoreLiveInput(
+  held: readonly Phaser.GameObjects.GameObject[],
+): void {
+  for (const go of held) {
+    const input = (go as InputNode).input;
+    if (input) input.enabled = true;
+  }
 }
 
 type Occludable = {

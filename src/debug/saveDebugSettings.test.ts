@@ -17,7 +17,7 @@ import {
 } from "../core/save/saveTypes";
 import { saveSlotStorageKey, saveStorageKey } from "../core/save/storageKeys";
 import { debugInfiniteGold, debugInfiniteTalentPoints } from "./debugEconomy";
-import { showCombatRanges, showHitboxes } from "./DebugState";
+import { setShowHitboxes, showHitboxes } from "./DebugState";
 import {
   applySaveDebugSettings,
   commitLiveDebugSettings,
@@ -69,10 +69,9 @@ afterEach(() => {
 describe("applySaveDebugSettings", () => {
   it("replaces the previous run's debug state with the loaded save", () => {
     const { game } = fakeGame();
+    setShowHitboxes(game.registry, true);
     const custom: SaveDebug = {
       ...createDefaultSaveDebug(),
-      showHitboxes: true,
-      showCombatRanges: true,
       worldTextureFilter: "hybrid",
       cameraRoundPixels: false,
       rendererRoundPixels: false,
@@ -82,9 +81,12 @@ describe("applySaveDebugSettings", () => {
       infiniteGold: true,
       infiniteTalentPoints: true,
     };
-    applySaveDebugSettings(game, custom);
+    applySaveDebugSettings(game, {
+      ...custom,
+      showHitboxes: true,
+      showCombatRanges: true,
+    });
     expect(showHitboxes(game.registry)).toBe(true);
-    expect(showCombatRanges(game.registry)).toBe(true);
     expect(getDebugWorldTextureFilter(game.registry)).toBe("hybrid");
     expect(getDebugCameraRoundPixels(game.registry)).toBe(false);
     expect(getDebugRendererRoundPixels(game.registry)).toBe(false);
@@ -96,8 +98,7 @@ describe("applySaveDebugSettings", () => {
     expect(game.scale.autoRound).toBe(false);
 
     applySaveDebugSettings(game, createDefaultSaveDebug());
-    expect(showHitboxes(game.registry)).toBe(false);
-    expect(showCombatRanges(game.registry)).toBe(false);
+    expect(showHitboxes(game.registry)).toBe(true);
     expect(getDebugWorldTextureFilter(game.registry)).toBe("nearest");
     expect(getDebugCameraRoundPixels(game.registry)).toBe(true);
     expect(getWorldPixelScale(game.registry)).toBe(2);
@@ -135,6 +136,7 @@ describe("commitLiveDebugSettings", () => {
     live.debug = shared;
     const defenseCopy = { ...live };
     const { game, registry } = fakeGame({ save: live });
+    setShowHitboxes(registry, true);
     applySaveDebugSettings(game, {
       ...createDefaultSaveDebug(),
       showHitboxes: true,
@@ -147,17 +149,18 @@ describe("commitLiveDebugSettings", () => {
     const storedAuto = JSON.parse(items.get(saveStorageKey()) ?? "{}");
     expect(storedAuto.save.gold).toBe(50);
     expect(storedAuto.save.night).toBe(4);
-    expect(storedAuto.save.debug.showHitboxes).toBe(true);
-    expect(storedAuto.save.debug.showEnemyPaths).toBe(true);
+    expect(storedAuto.save.debug.showHitboxes).toBeUndefined();
+    expect(storedAuto.save.debug.showEnemyPaths).toBeUndefined();
     expect(storedAuto.save.debug.sfxVolumePercent).toBe(50);
     expect(storedAuto.save.debug.infiniteGold).toBe(true);
+    expect(showHitboxes(registry)).toBe(true);
 
     const storedSlot = JSON.parse(items.get(saveSlotStorageKey(2)) ?? "{}");
     expect(storedSlot.savedAt).toBe(5);
     expect(storedSlot.save.gold).toBe(9);
-    expect(storedSlot.save.debug.showHitboxes).toBe(true);
+    expect(storedSlot.save.debug.showHitboxes).toBeUndefined();
     expect(defenseCopy.debug).toBe(shared);
-    expect(defenseCopy.debug.showHitboxes).toBe(true);
+    expect(defenseCopy.debug).not.toHaveProperty("showHitboxes");
     expect(live.gold).toBe(1);
   });
 
@@ -174,13 +177,14 @@ describe("commitLiveDebugSettings", () => {
     const { game, registry } = fakeGame({ save: live });
     applySaveDebugSettings(game, {
       ...createDefaultSaveDebug(),
-      showFpsCounter: true,
+      infiniteTalentPoints: true,
     });
     commitLiveDebugSettings(registry);
-    expect(live.debug.showFpsCounter).toBe(true);
+    expect(live.debug.infiniteTalentPoints).toBe(true);
     const stored = JSON.parse(items.get(saveStorageKey()) ?? "{}");
     expect(stored.save.gold).toBe(3);
-    expect(stored.save.debug.showFpsCounter).toBe(true);
+    expect(stored.save.debug.infiniteTalentPoints).toBe(true);
+    expect(stored.save.debug.showFpsCounter).toBeUndefined();
     expect(items.get(saveSlotStorageKey(1))).toBe("null");
   });
 
@@ -194,10 +198,7 @@ describe("commitLiveDebugSettings", () => {
     items.set(saveSlotStorageKey(0), "{nope");
     setActiveSaveSlot(0);
     const { game, registry } = fakeGame();
-    applySaveDebugSettings(game, {
-      ...createDefaultSaveDebug(),
-      showTouchInput: true,
-    });
+    applySaveDebugSettings(game, createDefaultSaveDebug());
     commitLiveDebugSettings(registry);
     expect(items.get(saveStorageKey())).toBe(newer);
     expect(items.get(saveSlotStorageKey(0))).toBe("{nope");
