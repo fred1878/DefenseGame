@@ -28,10 +28,15 @@ import {
   finishIceBoltProjectileHit,
   syncIceBoltProjectileFx,
 } from "../../combat/fx/SpellIceBoltProjectileFx";
+import { showArcBombDetonationFx } from "../../combat/fx/ArcBombDetonationFx";
 import {
   destroyPvfxProjectileFx,
   syncPvfxProjectileFx,
 } from "../../combat/fx/SpellPvfxProjectileFx";
+import {
+  finishLightningBoltProjectileHit,
+  LIGHTNING_BOLT_SPELL_ID,
+} from "../../combat/fx/SpellLightningBoltImpactFx";
 import type { Player } from "../../entities/Player";
 
 export type DefenseProjectileEnemyTarget = {
@@ -153,7 +158,13 @@ function stepPlayerProjectile(
     syncPvfxProjectileFx(p);
   }
   const result = updateSpellProjectile(p, ctx);
-  if (!result.alive && p.pvfxFlightFx) {
+  if (
+    !result.alive &&
+    p.spellId === LIGHTNING_BOLT_SPELL_ID &&
+    p.pvfxFlightFx
+  ) {
+    finishLightningBoltProjectileHit(host.scene, p, host.registerWorldDraw);
+  } else if (!result.alive && p.pvfxFlightFx) {
     destroyPvfxProjectileFx(p);
   }
   if (!result.alive && p.spellId === ICE_BOLT_SPELL_ID && p.iceBoltFx) {
@@ -216,6 +227,16 @@ function detonatePlayerProjectile(
     host.spellDamageMult(def),
     host.enemySpellStatus,
   );
+  const blastRadiusPx = host.wu(detonation.radiusWu);
+  if (def.id === "arc_bomb") {
+    showArcBombDetonationFx(
+      host.scene,
+      detonation.x,
+      detonation.y,
+      blastRadiusPx,
+      host.registerWorldDraw,
+    );
+  }
   host.flashNova(detonation.x, detonation.y, detonation.radiusWu, {
     blastTextureKey: COMBAT_FX_TEXTURE.spellShockwave,
   });

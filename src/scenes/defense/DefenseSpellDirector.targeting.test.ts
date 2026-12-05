@@ -79,9 +79,11 @@ function makeHost(
     lingerAoeTelegraph: null,
     blizzardChannelFx: null,
     healChannelFx: null,
+    coneOfFireIncinerateFx: null,
     iceCastWindupFx: null,
     channelAreaStarted: false,
     shadowformEndsAt: 0,
+    shadowformStartedAt: 0,
     iceWallExpires: [],
     wu: (n: number) => n,
     enemies: [
