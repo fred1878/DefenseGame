@@ -616,6 +616,11 @@ that sums to 1, and nothing is pinned: the win chance is
 reports those log-odds coefficients and may legitimately drop a ratio to zero
 (the previous fit floored the wall weight at 0.1 by hand; the fit no longer
 does, and if the data wants wall help it moves the coefficient up instead).
+The weight grid stops at 0 again: the widened 5 Dec run that searched
+negative weights did not improve held-out log loss over the grid that stops at
+0 (from one start it fit defence at −0.1), so a coefficient at 0 is the edge
+of the search (`atBound` names it). Steepness is searched down to 0.25, so a
+fit at 1 is no longer pinned to the bottom of its old grid.
 
 ### Refit (29 November 2026)
 

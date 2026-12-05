@@ -251,15 +251,17 @@ export type NumericKnob = Exclude<
  * the wall) or easier (ranged bodies are cheaper to answer than the line they
  * replace).
  *
- * The three `WEIGHT_GRID` ratios are searched through 0 into negative
- * values, so a fit at 0 is an interior estimate ("this term adds nothing")
- * instead of the edge of the search. `exposure` is an exponent that
+ * `steepness` is the sigmoid's slope, so its grid reaches below the old
+ * minimum of 1 (0.25 / 0.5 / 0.75): a fit at 1 is no longer an edge of the
+ * search. The three `WEIGHT_GRID` ratios stop at 0, so a fit at 0 is the edge
+ * again — the negative half (searched on the widened 5 Dec run) did not
+ * improve held-out log loss. `exposure` is an exponent that
  * multiplies incoming damage, so it starts from a physical floor of 0 (a
  * negative exponent would say fast kills take more damage) and `atBound`
  * reporting `exposure=0` means the search stopped at that floor.
  */
 export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
-  steepness: [1, 1.5, 2, 3, 4, 5, 6, 8],
+  steepness: [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 8],
   crowdAreaWu2: [5000, 10000, 20000, 40000, 80000, 160000, 320000, 640000],
   castStillShare: [0.05, 0.1, 0.2, 0.35, 0.5, 0.75, 1],
   castMovingShare: [0.1, 0.25, 0.5, 0.75, 1],
@@ -285,12 +287,13 @@ export const FIT_GRID: Partial<Record<NumericKnob, number[]>> = {
  * only thing the data can identify is the log-odds contribution of each
  * ratio: `ln odds = steepness × (o·ln O + d·ln D + w·ln W)`. A coefficient can
  * therefore legitimately fit to 0 — including the wall, which the previous
- * fit held at 0.1 by hand — and past it: the grid reaches negative weights,
- * so a fit at 0 says "adds nothing", not "could not go lower".
+ * fit held at 0.1 by hand. The grid stops there: the widened 5 Dec run that
+ * searched negative weights did not improve held-out log loss, so `atBound`
+ * names a weight at 0 as the edge of the search.
  */
 export const WEIGHT_GRID = [
-  -0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9,
-  1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6,
+  0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5,
+  1.6,
 ];
 
 export const WEIGHT_KNOBS = [
@@ -345,8 +348,8 @@ function knobsAtBound(
     if (value === lo || value === hi) out.push(`${knob}=${value}`);
   }
   for (const knob of WEIGHT_KNOBS) {
-    // Both ends of the search, not the old 0 floor: the grid reaches below 0 so
-    // a ratio can fit negative (the ratio pushes the other way).
+    // Both ends of the search. The grid stops at 0, so a ratio at 0 or at 1.6
+    // is an edge the data did not pull away from.
     if (
       model[knob] === Math.min(...WEIGHT_GRID) ||
       model[knob] === Math.max(...WEIGHT_GRID)

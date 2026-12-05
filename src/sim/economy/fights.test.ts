@@ -4,6 +4,7 @@ import {
   brierScore,
   carriedBoost,
   type FightOutcome,
+  FIT_GRID,
   fightSample,
   fightSummaryMarkdown,
   type FitSample,
@@ -103,11 +104,13 @@ describe("fights", () => {
     expect(c.offenceWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.offenceWeight);
     expect(c.defenceWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.defenceWeight);
     expect(c.wallWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.wallWeight);
-    // The fit can drop a ratio entirely (no 0.1 floor on the wall).
+    // The fit can drop a ratio entirely (no 0.1 floor on the wall), and 0 is
+    // the floor of the grid: the negative half did not improve held-out log
+    // loss, so a fit at 0 is the edge of the search again.
     expect(WEIGHT_GRID).toContain(0);
-    // The grid reaches below 0, so a fit at 0 is an interior estimate rather
-    // than the edge of the search.
-    expect(Math.min(...WEIGHT_GRID)).toBeLessThan(0);
+    expect(Math.min(...WEIGHT_GRID)).toBe(0);
+    // Steepness is searched below 1, so a fit at 1 is not stuck on the edge.
+    expect(Math.min(...FIT_GRID.steepness!)).toBeLessThan(1);
   });
 
   it("sweeps one knob with every other knob pinned", () => {
