@@ -79,6 +79,20 @@ export function createShopUpgradeSheet(
   };
 }
 
+/** The whole path priced: paid, this level (or the one just bought), to the cap. */
+function ledgerLine(view: ShopUpgradeView): string {
+  const bought = view.bought;
+  const parts = [`PAID ${view.ledger.spent}g`];
+  if (bought) parts.push(`LEVEL ${bought.level} COST ${bought.gold}g`);
+  else if (!view.maxed) parts.push(`THIS LEVEL ${view.cost ?? 0}g`);
+  parts.push(
+    view.maxed
+      ? "TOP LEVEL"
+      : `${view.ledger.toMax}g TO MAX (${view.ledger.levelsLeft} MORE)`,
+  );
+  return parts.join(" · ");
+}
+
 function buildSheet(
   scene: Phaser.Scene,
   skin: ShopSkin,
@@ -134,8 +148,6 @@ function buildSheet(
     const ledgerY = roastY + ROAST_H;
     const footY = ledgerY + LEDGER_H + 2;
     const sheetH = footY + 44 + PAD - SHEET_TOP;
-    const level = bought ? bought.level : view.level;
-
     // The broad zones come first: a tap outside closes the sheet, a tap on its
     // face does nothing, and the content's own zones (newer) run before both.
     kit.tap(
@@ -153,6 +165,46 @@ function buildSheet(
       stop(() => {}),
     );
 
+    paintHead(view, bought, sheetH);
+    paintRows(rows, rowsTop, view.maxed && !bought);
+
+    // The shopkeeper's line: the sheet's purchase feedback, and its answer to a
+    // purse that cannot reach the price.
+    kit.label(SHEET_X + PAD, roastY, bought ? bought.roast : view.roast, {
+      size: 11,
+      color: skin.inkSoft,
+      wrap: SHEET_W - PAD * 2,
+      lineSpacing: 2,
+    });
+    kit.label(SHEET_X + PAD, ledgerY, ledgerLine(view), {
+      size: 8,
+      bold: true,
+      color: skin.inkFaint,
+      letterSpacing: 1,
+    });
+    const confirmTap = paintFooter(view, footY);
+
+    // The content's zones, newest last so they run before the panel's.
+    const closeTap = kit.tap(
+      SHEET_X + SHEET_W - 50,
+      SHEET_TOP + 6,
+      40,
+      40,
+      stop(() => hooks.close()),
+    );
+    taps = { confirm: confirmTap, close: closeTap };
+  }
+
+  /**
+   * The sheet's face and title, then the column headings: which level the two
+   * value columns belong to, and what they mean for this state.
+   */
+  function paintHead(
+    view: ShopUpgradeView,
+    bought: ShopUpgradeView["bought"],
+    sheetH: number,
+  ): void {
+    const level = bought ? bought.level : view.level;
     kit.box(SHEET_X, SHEET_TOP, SHEET_W, sheetH, {
       fill: skin.plate,
       stroke: skin.plateEdge,
@@ -160,7 +212,6 @@ function buildSheet(
       radius: 0,
       rim: skin.plateRim,
     });
-    // Header: the shop and its rank, then the sheet's own title.
     kit.label(
       SHEET_X + PAD,
       SHEET_TOP + 16,
@@ -181,79 +232,32 @@ function buildSheet(
       fill: skin.plateEdge,
       radius: 0,
     });
-    // Column headings, right-aligned over the value columns.
-    const colsY = SHEET_TOP + 82;
+    paintColumns(view);
+  }
+
+  /** Column headings, right-aligned over the value columns. */
+  function paintColumns(view: ShopUpgradeView): void {
+    const y = SHEET_TOP + 82;
     const colStyle = {
       size: 8,
       bold: true,
       color: skin.inkFaint,
       letterSpacing: 1,
+      originX: 1,
     } as const;
-    kit.label(SHEET_X + PAD, colsY, "Benefit".toUpperCase(), colStyle);
+    kit.label(SHEET_X + PAD, y, "BENEFIT", { ...colStyle, originX: 0 });
+    const bought = view.bought;
     if (bought) {
-      kit.label(NOW_R, colsY, `Before · LV ${bought.level - 1}`, {
-        ...colStyle,
-        originX: 1,
-      });
-      kit.label(NEXT_R, colsY, `Now · LV ${bought.level}`, {
-        ...colStyle,
-        originX: 1,
-      });
-    } else if (view.maxed) {
-      kit.label(NEXT_R, colsY, "In force", {
-        ...colStyle,
-        originX: 1,
-      });
-    } else {
-      kit.label(NOW_R, colsY, `Today · LV ${view.level}`, {
-        ...colStyle,
-        originX: 1,
-      });
-      kit.label(NEXT_R, colsY, `At LV ${view.level + 1}`, {
-        ...colStyle,
-        originX: 1,
-      });
+      kit.label(NOW_R, y, `Before · LV ${bought.level - 1}`, colStyle);
+      kit.label(NEXT_R, y, `Now · LV ${bought.level}`, colStyle);
+      return;
     }
-
-    paintRows(rows, rowsTop, view.maxed && !bought);
-
-    // The shopkeeper's line: the sheet's purchase feedback, and its answer to a
-    // purse that cannot reach the price.
-    kit.label(SHEET_X + PAD, roastY, bought ? bought.roast : view.roast, {
-      size: 11,
-      color: skin.inkSoft,
-      wrap: SHEET_W - PAD * 2,
-      lineSpacing: 2,
-    });
-    // The ledger: what the shop has cost, what this level asks (or what the one
-    // just bought cost), what the cap still wants — the whole path priced, not
-    // just the next step.
-    const parts = [`PAID ${view.ledger.spent}g`];
-    if (bought) parts.push(`LEVEL ${bought.level} COST ${bought.gold}g`);
-    else if (!view.maxed) parts.push(`THIS LEVEL ${view.cost ?? 0}g`);
-    parts.push(
-      view.maxed
-        ? "TOP LEVEL"
-        : `${view.ledger.toMax}g TO MAX (${view.ledger.levelsLeft} MORE)`,
-    );
-    const ledger = parts.join(" · ");
-    kit.label(SHEET_X + PAD, ledgerY, ledger, {
-      size: 8,
-      bold: true,
-      color: skin.inkFaint,
-      letterSpacing: 1,
-    });
-    const confirmTap = paintFooter(view, footY);
-
-    // The content's zones, newest last so they run before the panel's.
-    const closeTap = kit.tap(
-      SHEET_X + SHEET_W - 50,
-      SHEET_TOP + 6,
-      40,
-      40,
-      stop(() => hooks.close()),
-    );
-    taps = { confirm: confirmTap, close: closeTap };
+    if (view.maxed) {
+      kit.label(NEXT_R, y, "In force", colStyle);
+      return;
+    }
+    kit.label(NOW_R, y, `Today · LV ${view.level}`, colStyle);
+    kit.label(NEXT_R, y, `At LV ${view.level + 1}`, colStyle);
   }
 
   /**
