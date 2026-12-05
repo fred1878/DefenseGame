@@ -58,6 +58,20 @@ describe("ShopPanel", () => {
     );
   });
 
+  it("keeps every chip in its own slot when the filter changes", () => {
+    const h = open("trader");
+    const row = () =>
+      ["all", "weapons", "armour", "jewellery", "consumables"].map(
+        (id) => h.panel.e2eTapTargets()[`shop-chip-${id}`]?.x,
+      );
+    // All five are drawn, so the row has the same slots on every open.
+    expect(row().every((x) => x !== undefined)).toBe(true);
+    const before = row();
+    h.tap("shop-chip-armour");
+    // The lit chip goes bold; its width was measured that way, so nothing moves.
+    expect(row()).toEqual(before);
+  });
+
   it("buys, buys & equips, filters, sorts and sells", () => {
     const h = open("blacksmith");
     h.tap("shop-card-0");
