@@ -37,9 +37,9 @@
     "from": "Daylit Beacon",
     "medianMs": 3.76,
     "minMs": 3.66,
-    "objects": 246,
+    "objects": 274,
     "texts": 27,
-    "labels": 80,
+    "labels": 89,
     "textures": 13,
     "icons": 32
   },
