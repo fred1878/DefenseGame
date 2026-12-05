@@ -28,7 +28,7 @@ npm run dev          # Vite web game
 npm test             # Vitest
 npm run perf         # perf tests
 npm run build:app    # Vite bundle (no tsc)
-npx tsc -b --noEmit  # missing Phaser typings on the lean tree are expected
+npm run typecheck    # full tsconfig.json in CI, tsconfig.lean.json here
 npx biome check --error-on-warnings <files>
 npm run test:coverage # CI's gate; needs --with-coverage above
 ```

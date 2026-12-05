@@ -20,18 +20,18 @@ npm run setup -- --with-tsc-biome
 
 **Never run** `npm ci`, `npm install`, or `npm install --no-save typescript @biomejs/biome` (or any `npm install` after setup). The command above already installs TypeScript (locked 5.9.3) and Biome (2.6.9). `CI=true` does not make those safe.
 
-Then: `npm run dev`, `npm test`, `npm run perf`, `npm run build:app`, `npx tsc -b --noEmit` (missing Phaser typings on the lean tree are expected), `npx biome check --error-on-warnings <files>`. Details: [.cursor/rules/install.mdc](../.cursor/rules/install.mdc).
+Then: `npm run dev`, `npm test`, `npm run perf`, `npm run build:app`, `npm run typecheck` (full `tsconfig.json` in CI, `tsconfig.lean.json` here), `npx biome check --error-on-warnings <files>`. Details: [.cursor/rules/install.mdc](../.cursor/rules/install.mdc).
 
 Full toolchain (Playwright, knip, coverage, `build:phaser`; ~700 MB, big machines only): `DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`. GitHub Actions runs `npm ci --include=dev`. `.npmrc` sets `omit=dev`, so a stray `npm install` skips the heavy devDependencies, and `node_modules/phaser` on the lean tree is a stub around the vendored bundle.
 
 ```bash
 npm run dev              # Vite, http://127.0.0.1:5173
 npm run verify           # typecheck + lint + check:arch + check:data + vitest (default agent check)
-npm run typecheck        # tsc: src, e2e, configs
+npm run typecheck        # tsc: src + configs (e2e too on a full install)
 npm run lint             # Biome check: lint + formatting; warnings fail too (CI gate)
 npm run knip             # unused files/exports/deps (CI only — never run this in an agent session)
 npm run check:arch       # import cycles + layer rules vs scripts/data/architecture-baseline.json (CI gate)
-npm run check:complexity # complexity ratchet: functions at/above 20 per file may only go down (CI gate)
+npm run check:complexity # complexity ratchet: functions at/above 20 per file may only grow (CI gate; an improvement is reported, not failed)
 npm run check:data       # public/data refs + shop/building level drift, via config-editor validate.js (CI gate)
 npm run docs:sync        # rewrite the config-derived doc rows that docParity.test.ts checks
 npm run format           # Biome formatter (fix what `lint` reports as unformatted)
