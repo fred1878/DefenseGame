@@ -247,6 +247,7 @@ describe("public data fixtures", () => {
           peakAlpha: number;
           colorFade: boolean;
           alphaFade: boolean;
+          durationMs: number;
         }
       >;
     };
@@ -262,6 +263,10 @@ describe("public data fixtures", () => {
       );
       expect(typeof entry!.colorFade).toBe("boolean");
       expect(typeof entry!.alphaFade).toBe("boolean");
+      expectFiniteNumber(
+        entry!.durationMs,
+        `hit-flash.families.${family}.durationMs`,
+      );
     }
   });
 

@@ -79,14 +79,14 @@ test("shops: upgrade the trader, then pay to reroll its stock", async ({
   });
   await waitForTapTargets(page, [TRADER]);
   await tapGameButton(page, TRADER);
-  // Upgrade / Reroll sit in the action bar while no card is selected.
-  await waitForTapTargets(page, ["shop-upgrade", "shop-card-0"]);
-  await tapGameButton(page, "shop-upgrade");
+  // Upgrade / Reroll sit in the header's level belt, with no card selected.
+  await waitForTapTargets(page, ["shop-level-upgrade", "shop-card-0"]);
+  await tapGameButton(page, "shop-level-upgrade");
   await expect.poll(() => saveField<number>(page, "buildings.trader")).toBe(1);
   await expect.poll(() => saveField<number>(page, "gold")).toBeLessThan(500);
   const afterUpgrade = await saveField<number>(page, "gold");
-  await waitForTapTargets(page, ["shop-reroll"]);
-  await tapGameButton(page, "shop-reroll");
+  await waitForTapTargets(page, ["shop-level-reroll"]);
+  await tapGameButton(page, "shop-level-reroll");
   await expect
     .poll(() => saveField<number>(page, "gold"))
     .toBeLessThan(afterUpgrade);

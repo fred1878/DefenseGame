@@ -58,7 +58,7 @@ Wall-clock time is roughly **`max(verify, e2e)`** when e2e runs, because the sha
 
 `verify` took 102 s before and 73 s after, `static` 33 s, so the wait removed is bounded by about `verify − static` (69 s on this pair), not by `verify` alone. One shard also landed on a slow runner here (165 s of Playwright where that slot took 101 s before), which ate most of the gain. Different commits and a single sample: read the shards starting earlier as the durable result, and treat any "saves N seconds" figure as run-dependent.
 
-**Menu open cost.** `verify` also runs `npm run perf:menus:check`: the headless build benchmark with `MENU_BENCH_GATE=1`, which fails when a menu (Town panels and the night report's Overview / Damage / Spells / Field boards) builds more `objects` / `texts` / `labels` / `textures` / `icons` than `scripts/data/menu-build-baseline.json` allows (see [MENU_PERF.md](./MENU_PERF.md)). It takes about a second and never reads the millisecond columns. What it cannot see — Phaser text shaping, GPU texture uploads, tap→frame — is measured by `scripts/perf/menu-audit.mjs`: `menu-performance.yml` on PRs that touch UI paths, and `.github/workflows/menu-perf-trend.yml` daily at DPR 3 (trend only, no gate, results in the job summary and a 30-day artifact).
+**Menu open cost.** `verify` also runs `npm run perf:menus:check`: the headless build benchmark with `MENU_BENCH_GATE=1`, which fails when a Town menu builds more `objects` / `texts` / `labels` / `textures` / `icons` than `scripts/data/menu-build-baseline.json` allows (see [MENU_PERF.md](./MENU_PERF.md)). It takes about a second and never reads the millisecond columns. What it cannot see — Phaser text shaping, GPU texture uploads, tap→frame — is measured by `scripts/perf/menu-audit.mjs`: `menu-performance.yml`, run by hand when a menu change needs a before/after (it is not a PR check), and `.github/workflows/menu-perf-trend.yml` daily at DPR 3 (trend only, no gate, results in the job summary and a 30-day artifact).
 
 **Job failure:** a failure in `static` (`typecheck` / `lint`) skips the e2e shards; a failure in `verify`'s later steps no longer stops them, so a verify-red PR still runs the shards and reports red on both checks. A failure leaves the workflow at conclusion **failure**, not self-cancelled. PR pushes use workflow **concurrency** (`cancel-in-progress`) to drop superseded runs on the same PR.
 
@@ -158,6 +158,7 @@ Locally mirror CI: `npm run test:e2e:ci` (Chromium only, same filter as Actions)
 | `gear.spec.ts` | Inventory screen (town Gear): equip, sell, consumables tab; loot drops |
 | `shops.spec.ts` | Trader and blacksmith shop panels: buy, Buy & Equip, sell tab, upgrade + reroll |
 | `town-spell-panel-tap-toggle.spec.ts` | Town spell pool tap add/remove |
+| `town-spell-panel-load-time.spec.ts` | Daylit Beacon opens the spell sheet from a building tap; tap→sheet-up is timed cold and warm and must stay under 6 s |
 | `defense-hud-layout.spec.ts` | Core HUD chrome + combat anchor layout (minimap / play-band projection probes are `@manual`) |
 | `defense-camera-scroll.spec.ts` | Camera follows player on tall map |
 | `defense-hud-reentry.spec.ts` | HUD bands still drawn after a Defense → Town → Defense round-trip (compares the second entry with the first and checks each band has HUD content, so it does not depend on HUD colours) |

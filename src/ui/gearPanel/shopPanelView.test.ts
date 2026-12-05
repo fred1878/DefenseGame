@@ -55,16 +55,9 @@ describe("shopPanelView", () => {
     const s = panelSave(4, 321, [owned(1, "iron_sword")]);
     expect(shopHeader(smith, s, buy())).toMatchObject({
       title: panelShops.blacksmith.title,
-      subtitle: `Night 4 · Level 0/${smithMax}`,
       gold: "321g",
       sellCount: "1 in bag",
     });
-    expect(shopHeader(trader, s, buy()).subtitle).toBe(
-      `Night 4 · Level 0/${traderMax} · New stock every night`,
-    );
-    expect(shopHeader(shopPanelCtx("blacksmith"), s, buy()).subtitle).toMatch(
-      /^Night 4 · Level 0\/0$/,
-    );
     // On the Sell tab the Sell badge counts the filtered list, like the cards
     // and the "Sell all" total beside it.
     const bag = panelSave(4, 321, [
@@ -271,30 +264,36 @@ describe("shopPanelView", () => {
     });
   });
 
-  it("offers buy / buy & equip, upgrade / reroll and sell / equip", () => {
+  it("leaves the level belt to the header and the bar to the item", () => {
     const s = panelSave(1, 10);
-    const idle = shopActions(smith, s, buy());
-    expect(idle).toEqual([
-      expect.objectContaining({
-        id: "upgrade",
-        label: `Upgrade · ${panelBuildings.blacksmith.costByLevel[0]}g`,
-        enabled: true,
-      }),
-    ]);
+    // The belt buys the next level and rerolls the stall, so an idle buy tab
+    // has nothing for the action bar.
+    expect(shopActions(smith, s, buy())).toEqual([]);
+    expect(shopHeader(smith, s, buy()).level).toMatchObject({
+      level: 0,
+      maxLevel: smithMax,
+      cost: panelBuildings.blacksmith.costByLevel[0],
+      reroll: 0,
+      canReroll: false,
+    });
     const t = panelSave(1, 10);
     t.buildings.trader = 1;
-    expect(shopActions(trader, t, buy()).map((a) => a.id)).toEqual([
-      "upgrade",
-      "reroll",
-    ]);
-    t.buildings.trader = panelBuildings.trader.maxLevel;
-    expect(shopActions(trader, t, buy())[0]).toMatchObject({
-      label: "Max level",
-      enabled: false,
+    expect(shopActions(trader, t, buy())).toEqual([]);
+    // Ten gold does not reach a stall's reroll, so its belt chip stays a plate.
+    const tLevel = shopHeader(trader, t, buy()).level;
+    expect(tLevel).toMatchObject({
+      level: 1,
+      cost: expect.any(Number),
+      reroll: expect.any(Number),
+      canReroll: false,
     });
-    expect(
-      shopActions(shopPanelCtx("trader"), t, buy()).map((x) => x.enabled),
-    ).toEqual([false, true]);
+    t.gold = 5000;
+    expect(shopHeader(trader, t, buy()).level.canReroll).toBe(true);
+    t.buildings.trader = traderMax;
+    expect(shopHeader(trader, t, buy()).level).toMatchObject({
+      maxLevel: traderMax,
+      cost: null,
+    });
     expect(shopActions(inventoryPanelCtx, t, buy())).toEqual([]);
 
     const cards = shopCards(smith, s, buy());
@@ -363,9 +362,8 @@ describe("shopPanelView", () => {
   });
 
   it("shows the status or a hint under the bar", () => {
-    expect(shopFootnote(smith, buy()).text).toBe(
-      "Bought gear goes to your bag.",
-    );
+    // The mockup ends on the action bar: the buy tab has no helper sentence.
+    expect(shopFootnote(smith, buy()).text).toBe("");
     // The sell-back rate already sits next to the bag count in the heading, so
     // the footnote does not repeat it.
     expect(shopFootnote(smith, sell()).text).toBe("");

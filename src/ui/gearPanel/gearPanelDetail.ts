@@ -9,10 +9,12 @@
  */
 import type Phaser from "phaser";
 import { DG_THEME, hexToInt } from "../theme/dgTheme";
+import { type ShopSkin, skinInk } from "../theme/shopTheme";
 import {
   type DgKit,
   fitText,
   type Box,
+  type BoxStyle,
   type Tap,
   type Tile,
 } from "./dgPanelKit";
@@ -175,11 +177,41 @@ type DetailParts = {
   content: DetailContent | null;
 };
 
+/** A view-model ink read on a material (identity without one). */
+function skinInkOr(skin: ShopSkin | undefined, color: string): string {
+  return skin ? skinInk(skin, color) : color;
+}
+
+/**
+ * The item sheet's face. Without a material it stays the shared dark DG card;
+ * with one it is that shop's plate, so opening a slip reads as the slip made
+ * bigger (oak at the stall, blued steel at the forge).
+ */
+function detailPlate(skin: ShopSkin | undefined, border?: string): BoxStyle {
+  if (!skin) {
+    return {
+      fill: DG_THEME.bgPanel,
+      stroke: border ?? DG_THEME.accentGold,
+      strokeWidth: 1.5,
+      radius: 14,
+      frame: "dark",
+    };
+  }
+  return {
+    fill: skin.detailFace,
+    stroke: skin.plateEdge,
+    strokeWidth: 2,
+    radius: 0,
+    rim: border ?? skin.plateRim,
+  };
+}
+
 /**
  * Detail + compare box (`top`..`bottom`): tile, name, subline, stat lines,
  * then "COMPARED WITH EQUIPPED" rows. The card keeps its base top for a short
  * item and grows for one with more to say: up to `growTop`, which may sit over
- * the panel's own content. A minimise button gives that content back.
+ * the panel's own content. A minimise button gives that content back. `skin`
+ * paints it in a shop's material; without one it keeps the DG panel look.
  */
 export function createDetailBox(
   kit: DgKit,
@@ -187,14 +219,9 @@ export function createDetailBox(
   bottom: number,
   onInfo: ((view: ItemInfoView) => void) | null = null,
   growTop = top,
+  skin?: ShopSkin,
 ): DetailBox {
-  const panel = kit.box(16, top, DETAIL_RIGHT, bottom - top, {
-    fill: DG_THEME.bgPanel,
-    stroke: DG_THEME.accentGold,
-    strokeWidth: 1.5,
-    radius: 14,
-    frame: "dark",
-  });
+  const panel = kit.box(16, top, DETAIL_RIGHT, bottom - top, detailPlate(skin));
   // The card may grow over the panel's grid, so its own area swallows taps: a
   // press on the card must never select the item behind it. The scene hands
   // events to the newest zone first, so this is created before the corner
@@ -202,13 +229,33 @@ export function createDetailBox(
   const blockTap = kit.tap(16, top, DETAIL_RIGHT, bottom - top, (event) => {
     event?.stopPropagation?.();
   });
-  const tile = kit.tile(TEXT_X, top + 16, 60, null);
+  const tile = kit.tile(
+    TEXT_X,
+    top + 16,
+    60,
+    null,
+    skin
+      ? {
+          skin: {
+            fill: skin.tileFace,
+            rim: skin.tileRim,
+            radius: 30,
+            rarityMark: true,
+          },
+        }
+      : {},
+  );
   // Bitmap labels from the shared atlas: the card no longer uploads a texture
   // per name/subline, and the empty card still paints them for nothing.
-  const name = kit.label(NAME_X, top + 15, "", { size: 24, title: true });
+  const name = kit.label(NAME_X, top + 15, "", {
+    // The mockup's item sheet sets its name at 15px, not the old 24px title.
+    size: skin ? 15 : 24,
+    title: true,
+    ...(skin ? { color: skin.titleInk } : {}),
+  });
   const subline = kit.label(NAME_X, top + 46, "", {
     size: 12,
-    color: DG_THEME.textSecondary,
+    color: skin?.inkSoft ?? DG_THEME.textSecondary,
   });
   let currentInfo: ItemInfoView | null = null;
   const infoTap = onInfo
@@ -319,7 +366,7 @@ export function createDetailBox(
     setCardTop(card, plan?.top ?? card.baseTop);
     paintCorners(card.top, showInfo, canShrink);
     resetCard(card, d, shownHint);
-    if (d && plan) paintCard(card, d, showInfo, canShrink, plan);
+    if (d && plan) paintCard(card, d, showInfo, canShrink, plan, skin);
   };
   const shrinkTap = kit.tap(DETAIL_RIGHT - 66, top + 12, 26, 26, (event) => {
     event?.stopPropagation?.();
@@ -396,7 +443,10 @@ function setCardTop(card: DetailParts, top: number): void {
 }
 
 /** Build the card's slots once, the first time there is an item to show. */
-function ensureContent(card: DetailParts): DetailContent {
+function ensureContent(
+  card: DetailParts,
+  skin: ShopSkin | undefined,
+): DetailContent {
   if (card.content) return card.content;
   const { kit } = card;
   const lines: DetailLineSlot[] = Array.from({ length: DETAIL_LINES }, () => ({
@@ -407,7 +457,7 @@ function ensureContent(card: DetailParts): DetailContent {
     ),
     tag: kit.label(DETAIL_RIGHT, 0, "", {
       size: 12,
-      color: DG_THEME.textSecondary,
+      color: skin?.inkSoft ?? DG_THEME.textSecondary,
       originX: 1,
       originY: 0.5,
     }),
@@ -415,18 +465,18 @@ function ensureContent(card: DetailParts): DetailContent {
   // Wrapped paragraph: the atlas draws one line, so this one stays a Text.
   const info = kit.text(TEXT_X, 0, "", {
     size: 13,
-    color: DG_THEME.textSecondary,
+    color: skin?.inkSoft ?? DG_THEME.textSecondary,
     wrap: TEXT_W,
     lineSpacing: 4,
   });
   const divider = kit.box(TEXT_X, 0, TEXT_W, 1, {
-    fill: DG_THEME.borderIron,
+    fill: skin?.plateRim ?? DG_THEME.borderIron,
     radius: 0,
   });
   const cmpTitle = kit.label(TEXT_X, 0, "", {
     size: 12,
     bold: true,
-    color: DG_THEME.accentGold,
+    color: skin?.accent ?? DG_THEME.accentGold,
     originY: 0.5,
     letterSpacing: 1.5,
   });
@@ -438,7 +488,7 @@ function ensureContent(card: DetailParts): DetailContent {
   const rows: CompareRowSlot[] = Array.from({ length: DETAIL_ROWS }, () => ({
     label: kit.label(TEXT_X, 0, "", {
       size: 14,
-      color: DG_THEME.textSecondary,
+      color: skin?.inkSoft ?? DG_THEME.textSecondary,
       originY: 0.5,
     }),
     from: kit.label(370, 0, "", {
@@ -503,20 +553,17 @@ function paintCard(
   showInfo: boolean,
   showShrink: boolean,
   plan: CardPlan,
+  skin: ShopSkin | undefined,
 ): void {
   const { kit, top, panel, subline } = card;
   // A glowing name stays a canvas Text; the atlas label otherwise.
   const name = ensureName(card, !!d.glow);
-  const content = ensureContent(card);
+  const content = ensureContent(card, skin);
   const textX = d.tile ? NAME_X : TEXT_X;
-  panel.paint({
-    fill: DG_THEME.bgPanel,
-    stroke: d.borderColor ?? DG_THEME.accentGold,
-    strokeWidth: 1.5,
-    radius: 14,
-    frame: "dark",
-  });
-  name.setColor(d.nameColor).setGlow(d.nameColor, !!d.glow);
+  panel.paint(detailPlate(skin, d.borderColor));
+  name
+    .setColor(skin ? skin.titleInk : d.nameColor)
+    .setGlow(d.nameColor, !!d.glow);
   // Each corner button takes 30 px of the title row, plus the card's padding.
   const buttons = (showInfo ? 30 : 0) + (showShrink ? 30 : 0);
   const nameRight = DETAIL_RIGHT - textX - buttons - 16;
@@ -525,7 +572,7 @@ function paintCard(
   const limit = card.bottom - CARD_PAD;
   // The lines start under the title block, with or without a tile beside it.
   let y = d.tile ? top + HEADER_TILE : top + HEADER_PLAIN;
-  y = layoutStatLines(kit, content.lines, d.lines, y, plan.lines);
+  y = layoutStatLines(kit, content.lines, d.lines, y, plan.lines, skin);
   // A roll too wide for the box says so instead of dropping lines silently.
   const hidden = d.lines.length - plan.lines.shown;
   const notes =
@@ -541,6 +588,7 @@ function paintCard(
     y: y + CMP_DIVIDER_GAP,
     limit,
     shown: plan.rows,
+    skin,
   });
 }
 
@@ -567,6 +615,7 @@ function layoutStatLines(
   lines: DetailView["lines"],
   startY: number,
   fit: DetailLineFit,
+  skin: ShopSkin | undefined,
 ): number {
   let y = startY;
   lines.slice(0, fit.shown).forEach((line, i) => {
@@ -575,14 +624,14 @@ function layoutStatLines(
     if (line.icon) {
       slot.icon?.setPosition(STAT_ICON_X, y).setVisible(true);
       kit.setIcon(slot.icon, line.icon, STAT_ICON_SIZE);
-      slot.icon?.setTint(hexToInt(line.iconColor));
+      slot.icon?.setTint(hexToInt(skinInkOr(skin, line.iconColor)));
     } else {
       slot.icon?.setVisible(false);
     }
     // Absolute right edges: only a tagged line has to stop before the tag.
     const right = line.tag ? 342 : DETAIL_RIGHT;
     for (const t of slot.runs) t.setFontSize(line.size ?? 14);
-    layoutStatRuns(line, slot, right, y);
+    layoutStatRuns(line, slot, right, y, skin);
     slot.tag
       .setPosition(DETAIL_RIGHT, y)
       .setText(line.tag)
@@ -598,6 +647,7 @@ function layoutStatRuns(
   slot: DetailLineSlot,
   right: number,
   y: number,
+  skin: ShopSkin | undefined,
 ): void {
   const style = line.tag ? "bold" : "normal";
   const runs = line.segments ?? [{ text: line.text }];
@@ -608,10 +658,13 @@ function layoutStatRuns(
     if (px >= right) break;
     t.setPosition(px, y)
       .setColor(
-        line.color ??
-          (seg.value
-            ? (line.valueColor ?? DG_THEME.textPrimary)
-            : DG_THEME.textPrimary),
+        skinInkOr(
+          skin,
+          line.color ??
+            (seg.value
+              ? (line.valueColor ?? DG_THEME.textPrimary)
+              : DG_THEME.textPrimary),
+        ),
       )
       .setFontStyle(style)
       .setVisible(true);
@@ -665,8 +718,12 @@ function layoutCompareRows(input: {
   limit: number;
   /** Rows to draw: all of them unless the card ran out of room. */
   shown: number;
+  /** Shop material, for the row inks; undefined keeps the DG panel palette. */
+  skin?: ShopSkin | undefined;
 }): void {
-  const { rows, detail, divider, cmpTitle, against } = input;
+  const { rows, detail, divider, cmpTitle, against, skin } = input;
+  const good = skin?.good ?? DG_THEME.statePositive;
+  const bad = skin?.bad ?? DG_THEME.stateNegative;
   let y = input.y;
   divider.move(TEXT_X, y, TEXT_W, 1);
   divider.g.setVisible(true);
@@ -675,7 +732,9 @@ function layoutCompareRows(input: {
     .setPosition(TEXT_X, y)
     .setText(detail.compareTitle!.toUpperCase())
     .setVisible(true);
-  against.setPosition(DETAIL_RIGHT, y).setColor(detail.againstColor);
+  against
+    .setPosition(DETAIL_RIGHT, y)
+    .setColor(skinInkOr(skin, detail.againstColor));
   against.setVisible(true);
   against.fit(detail.against, 260);
   y += CMP_ROWS_GAP;
@@ -687,9 +746,7 @@ function layoutCompareRows(input: {
   fitCompareRows(detail.rows, Math.min(DETAIL_ROWS, input.shown)).forEach(
     (row, i) => {
       const slot = rows[i]!;
-      const color = row.better
-        ? DG_THEME.statePositive
-        : DG_THEME.stateNegative;
+      const color = row.better ? good : bad;
       slot.label.setPosition(TEXT_X, y).setText(row.label).setVisible(true);
       slot.from.setPosition(372, y).setText(`${row.from} →`).setVisible(true);
       slot.to

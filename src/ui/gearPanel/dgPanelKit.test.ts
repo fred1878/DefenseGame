@@ -319,6 +319,9 @@ describe("statLine", () => {
     line.layout(parts, 0, 0, 114, "#ffffff");
     expect(line.runs[2]!.text).toBe("…");
     expect(line.runs[2]!.obj.visible).toBe(true);
+    // The marker takes the separator's place, so the line cannot read "· …".
+    expect(line.runs[1]!.obj.visible).toBe(false);
+    expect(line.runs[2]!.obj.x).toBe(line.runs[1]!.obj.x);
   });
 
   it("marks a full line with a spaced ellipsis when the next stat has no room", () => {
@@ -329,6 +332,18 @@ describe("statLine", () => {
     expect(line.runs[1]!.text).toBe(" …");
     expect(line.runs[1]!.obj.visible).toBe(true);
     expect(line.runs[1]!.obj.x).toBe(24);
+  });
+
+  it("drops the dot in front of a bare ellipsis", () => {
+    const line = statLine(statKit());
+    const parts = [
+      { text: "+5 Armour" },
+      { text: " · " },
+      { text: "+10 Max HP" },
+    ];
+    line.layout(parts, 0, 0, 114, "#ffffff");
+    expect(line.runs[1]!.obj.visible).toBe(false);
+    expect(line.runs[2]!.obj.visible).toBe(true);
   });
 
   it("never ends the line on a separator", () => {

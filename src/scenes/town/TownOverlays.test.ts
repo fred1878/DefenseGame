@@ -35,6 +35,7 @@ function panelClass(kind: string) {
   return class implements Panel {
     readonly args: unknown[];
     readonly kind = kind;
+    isOpen = true;
     reopened = 0;
     constructor(...args: unknown[]) {
       this.args = args;
@@ -212,7 +213,13 @@ describe("TownOverlays spell sorting", () => {
 
     (panel.args[2] as (r: SaveGame["spellBar"]) => void)(SAVE.spellBar);
     expect(spies.onSpellBarSorted).toHaveBeenCalledWith(SAVE.spellBar);
-    expect(overlays.spellSortPanel).toBeNull();
+    // Done reports and closes; Town keeps the built sheet for the next open.
+    expect(overlays.spellSortPanel).toBe(panel);
+    const spy = panel as unknown as { isOpen: boolean; reopened: number };
+    spy.isOpen = false;
+    overlays.openSpellSortPanel();
+    expect(state.created).toHaveLength(1);
+    expect(spy.reopened).toBe(1);
   });
 
   it("waits for the town prefetch before building the panel", async () => {
@@ -233,7 +240,10 @@ describe("TownOverlays spell sorting", () => {
     const { overlays } = setUp();
     overlays.openSpellSortPanel();
     // Another path opened it before the prefetch finished.
-    overlays.spellSortPanel = { destroy: () => undefined } as never;
+    overlays.spellSortPanel = {
+      isOpen: true,
+      destroy: () => undefined,
+    } as never;
 
     state.reachable.shift()?.();
     await Promise.resolve();

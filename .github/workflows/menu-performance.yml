@@ -1,36 +1,24 @@
 name: Menu performance
 
 # How long do the Town menus (Endless, Wave Planner, Trader, Blacksmith, spell
-# bar) and the night report's four boards take to open? Builds the PR head and
-# its base as E2E builds, opens every menu in both (interleaved, fresh browser
-# context per run, CPU throttled) and fails when the head is slower past the
-# thresholds in scripts/perf/menu-audit.mjs. The report is reached from a
-# deterministic night-end card and each board is timed from its tab tap; a base
-# build without the report reports those rows as not in the build.
+# bar) take to open? Builds the chosen ref and its baseline as E2E builds, opens
+# every menu in both (interleaved, fresh browser context per run, CPU throttled)
+# and, with `gate`, fails when the head is slower past the thresholds in
+# scripts/perf/menu-audit.mjs.
+#
+# On demand only: this is not a PR check. A run costs 6-10 minutes of shared
+# runner time, and every push restarts it, so on a UI PR it only ever reported
+# "still running" while the merge waited on the checks that do gate (`verify`,
+# `e2e`). PRs keep the deterministic menu counters in `verify`
+# (`npm run perf:menus:check`) and the daily DPR-3 trend in
+# `menu-perf-trend.yml`; this audit is the before/after a menu change is
+# measured with, from Actions -> Menu performance -> Run workflow.
 #
 # The gate leans on the deterministic counters (Text objects created, GPU
 # texture uploads per open), which do not depend on runner speed; the timing
 # gate is loose (30 % and 75 ms) because shared runners are noisy and render
 # WebGL in software. Results land in the job summary and the artifact.
 on:
-  pull_request:
-    branches: [main]
-    paths:
-      - "src/ui/**"
-      - "src/scenes/**"
-      - "src/gear/**"
-      - "src/content/**"
-      - "src/core/**"
-      - "src/input/**"
-      - "src/systems/**"
-      - "package.json"
-      - "package-lock.json"
-      - "vite.config.ts"
-      - "vendor/**"
-      - "scripts/build/**"
-      - "scripts/perf/menu-audit.mjs"
-      - "scripts/perf/menuProbe.js"
-      - ".github/workflows/menu-performance.yml"
   workflow_dispatch:
     inputs:
       baseline_ref:
@@ -55,7 +43,7 @@ on:
         default: true
 
 concurrency:
-  group: menu-perf-${{ github.event.pull_request.number || github.ref }}
+  group: menu-perf-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -69,8 +57,8 @@ jobs:
       RUNS: ${{ inputs.runs || '5' }}
       CPU: ${{ inputs.cpu || '4' }}
       DPR: ${{ inputs.dpr || '1' }}
-      GATE: ${{ github.event_name == 'pull_request' || inputs.gate }}
-      BASE_REF: ${{ github.event.pull_request.base.sha || inputs.baseline_ref }}
+      GATE: ${{ inputs.gate }}
+      BASE_REF: ${{ inputs.baseline_ref }}
       RESULTS: perf-menu-results
 
     steps:
@@ -111,7 +99,7 @@ jobs:
           mv dist "$GITHUB_WORKSPACE/dist-base"
           echo "built=true" >> "$GITHUB_OUTPUT"
 
-      - name: Open every menu (interleaved A/B)
+      - name: Open every Town menu (interleaved A/B)
         run: |
           set -euo pipefail
           extra=()

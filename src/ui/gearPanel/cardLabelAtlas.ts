@@ -40,7 +40,7 @@ import {
 } from "../hud/plateBitmapFont";
 import { UI_FONT_FAMILY } from "../layout/uiTextStyle";
 import { DG_TITLE_FONT, hexToInt } from "../theme/dgTheme";
-import type { DgKit } from "./dgPanelKit";
+import type { DgKit, TextOpts } from "./dgPanelKit";
 
 /**
  * Paint and fit helpers for labels that are canvas `Text`s: colour, weight and
@@ -340,7 +340,7 @@ function trimByRendering(
   return out;
 }
 
-type CardLabelStyle = {
+export type CardLabelStyle = {
   /** CSS pixel size. */
   size: number;
   color: string;
@@ -361,7 +361,13 @@ export type CardLabel = {
   readonly bitmap: boolean;
   /** The string the label shows, tracked rather than read back from an object. */
   readonly text: string;
+  /** The drawn object's placement and paint state, for layout that reads it. */
+  readonly x: number;
+  readonly y: number;
+  readonly visible: boolean;
   width(): number;
+  /** Drawn height (a canvas Text's line box; a BitmapText's laid-out run). */
+  height(): number;
   setText(str: string): CardLabel;
   setColor(color: string): CardLabel;
   setFontStyle(style: string): CardLabel;
@@ -374,6 +380,13 @@ export type CardLabel = {
   /** Show `str`, trimmed with "…" while it is wider than `maxW`. */
   fit(str: string, maxW: number): CardLabel;
   /**
+   * Show `str` over at most `lines` lines of `maxW`: whole words on each line
+   * and only the last one cut with "…". True when nothing had to be cut.
+   */
+  wrap(str: string, maxW: number, lines: number): boolean;
+  /** Draw at `px` CSS pixels from here on (a two-line slip's smaller name). */
+  setSize(px: number): CardLabel;
+  /**
    * Shrink the font down to `minPx` so the whole line finds room, then trim,
    * exactly like `fitTextShrinking` on a canvas Text.
    */
@@ -383,7 +396,19 @@ export type CardLabel = {
 /** Printable ASCII plus the glyphs panel labels actually use. */
 const CARD_CHARSET = `${Array.from({ length: 95 }, (_, i) =>
   String.fromCharCode(32 + i),
-).join("")}·…—–×°’`;
+).join("")}·…—–−×°’▲▼‹›`;
+
+const CARD_GLYPHS = new Set(CARD_CHARSET);
+
+/**
+ * True when the shared atlas has a glyph for every character of `str`. A label
+ * whose text can carry something else (a typed page name, say) has to stay a
+ * canvas Text: a missing glyph would silently drop out of the run.
+ */
+export function cardAtlasHasGlyphs(str: string): boolean {
+  for (const ch of str) if (!CARD_GLYPHS.has(ch)) return false;
+  return true;
+}
 
 /** What a label's width is summed from: the atlas, not the drawn object. */
 type CardFontMetrics = {
@@ -751,6 +776,16 @@ export function textLabel(t: Phaser.GameObjects.Text): CardLabel {
       return shown.current;
     },
     width: () => t.width,
+    height: () => t.height,
+    get x() {
+      return t.x;
+    },
+    get y() {
+      return t.y;
+    },
+    get visible() {
+      return t.visible;
+    },
     setText: (str) => {
       shown.current = str;
       t.setText(str);
@@ -788,12 +823,115 @@ export function textLabel(t: Phaser.GameObjects.Text): CardLabel {
       shown.current = fitText(t, str, maxW);
       return label;
     },
+    wrap: (str, maxW, lines) => {
+      // Measured on the Text's own context; a stand-in cannot, and stays on
+      // one line exactly like `fit`.
+      const wrapped = wrapTextLabel(t, str, maxW, lines);
+      if (shown.current !== wrapped.out) {
+        shown.current = wrapped.out;
+        t.setText(wrapped.out);
+      }
+      return wrapped.whole;
+    },
+    setSize: (px) => {
+      const style = (t as unknown as LiveText).style;
+      if (Number.parseFloat(String(style?.fontSize)) === px) return label;
+      t.setFontSize(px);
+      return label;
+    },
     shrink: (str, maxW, minPx) => {
       shown.current = fitTextShrinking(t, str, maxW, minPx);
       return label;
     },
   };
   return label;
+}
+
+/** The widest prefix of `str` that fits `maxW` with an "…" (or `str` whole). */
+function trimmedBy(
+  measure: (str: string) => number | null,
+  str: string,
+  maxW: number,
+): string {
+  const full = measure(str);
+  if (full === null || full <= maxW) return str;
+  let lo = 1;
+  let hi = str.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    const w = measure(`${str.slice(0, mid).trimEnd()}…`);
+    if (w !== null && w <= maxW) lo = mid;
+    else hi = mid - 1;
+  }
+  return `${str.slice(0, lo).trimEnd()}…`;
+}
+
+/** `str`'s words, except that "of" stays with the noun that follows it. */
+function wordGroups(str: string): string[] {
+  const words = str.split(" ");
+  const groups: string[] = [];
+  for (let i = 0; i < words.length; i++) {
+    if (words[i] === "of" && i + 1 < words.length) {
+      groups.push(`${words[i]} ${words[i + 1]}`);
+      i++;
+    } else {
+      groups.push(words[i]!);
+    }
+  }
+  return groups;
+}
+
+/**
+ * `str` over at most `lines` lines of a Text's width (whole words, joined with
+ * "\n") and whether nothing had to be cut. "of" keeps the noun after it
+ * (`wordGroups`), as on the mockup's tall slip, so the break falls before the
+ * suffix rather than inside it.
+ */
+function wrapTextLabel(
+  t: Phaser.GameObjects.Text,
+  str: string,
+  maxW: number,
+  lines: number,
+): { out: string; whole: boolean } {
+  return wrapLines((s) => lineWidth(t, s), str, maxW, lines);
+}
+
+function wrapLines(
+  measure: (str: string) => number | null,
+  str: string,
+  maxW: number,
+  lines: number,
+): { out: string; whole: boolean } {
+  const full = measure(str);
+  if (full === null || full <= maxW) return { out: str, whole: true };
+  const groups = wordGroups(str);
+  const out: string[] = [];
+  let whole = true;
+  let i = 0;
+  while (i < groups.length && out.length < lines) {
+    if (out.length === lines - 1) {
+      // The last line takes the rest, cut with "…" only if it must.
+      const rest = groups.slice(i).join(" ");
+      const kept = trimmedBy(measure, rest, maxW);
+      if (kept !== rest) whole = false;
+      out.push(kept);
+      i = groups.length;
+      break;
+    }
+    let line = groups[i]!;
+    i++;
+    while (i < groups.length) {
+      const next = `${line} ${groups[i]}`;
+      const w = measure(next);
+      if (w === null || w > maxW) break;
+      line = next;
+      i++;
+    }
+    const kept = trimmedBy(measure, line, maxW);
+    if (kept !== line) whole = false;
+    out.push(kept);
+  }
+  return { out: out.join("\n"), whole };
 }
 
 /**
@@ -868,6 +1006,16 @@ function bitmapLabel(
     },
     // Measured, not read back: BitmapText.width is inflated until it drew.
     width: () => metricsWidth(metrics, shown.current, fontSize, spacing),
+    height: () => b.height,
+    get x() {
+      return b.x;
+    },
+    get y() {
+      return b.y;
+    },
+    get visible() {
+      return b.visible;
+    },
     setText: (next) => {
       put(next);
       return label;
@@ -915,6 +1063,22 @@ function bitmapLabel(
       fitBitmap(put, metrics, fontSize, next, maxW, spacing);
       return label;
     },
+    wrap: (next, maxW, lines) => {
+      const wrapped = wrapLines(
+        (s) => metricsWidth(metrics, s, fontSize, spacing),
+        next,
+        maxW,
+        lines,
+      );
+      put(wrapped.out);
+      return wrapped.whole;
+    },
+    setSize: (px) => {
+      if (px === fontSize) return label;
+      fontSize = px;
+      extras.setFontSize?.(px);
+      return label;
+    },
     shrink: (next, maxW, minPx = 10) => {
       let px = style.size;
       while (px > minPx && metricsWidth(metrics, next, px, spacing) > maxW) {
@@ -944,23 +1108,30 @@ type BitmapFactory = {
 };
 
 /**
- * A label from the shared atlas, added to `kit.root` like a canvas Text would
+ * The part of a panel kit a label needs: the scene that bakes and draws it, the
+ * layer it is added to, and the canvas-Text factory it falls back to. A whole
+ * `DgKit` satisfies it, and so does the small adapter the spell sheet builds.
+ */
+export type LabelHost = Pick<DgKit, "scene" | "root" | "text">;
+
+/**
+ * A label from the shared atlas, added to `host.root` like a canvas Text would
  * be, or null when the scene cannot draw one (headless test, no BitmapText, or
  * a `glow` label that needs the canvas shadow).
  */
 export function createLabel(
-  kit: DgKit,
+  host: LabelHost,
   x: number,
   y: number,
   str: string,
   style: CardLabelStyle,
 ): CardLabel | null {
   if (style.glow) return null;
-  const metrics = ensureCardLabelFont(kit.scene, style);
+  const metrics = ensureCardLabelFont(host.scene, style);
   if (metrics === null) return null;
   // The BitmapText lays the string out as it is created: the table first.
   ensurePairs(metrics, str);
-  const label = (kit.scene as unknown as BitmapFactory).add.bitmapText(
+  const label = (host.scene as unknown as BitmapFactory).add.bitmapText(
     x,
     y,
     cardFontKey(style),
@@ -974,8 +1145,32 @@ export function createLabel(
   label.setOrigin(style.originX ?? 0, style.originY ?? 0);
   (label as unknown as Tintable).setTint?.(hexToInt(style.color));
   if (style.letterSpacing) label.setLetterSpacing(style.letterSpacing);
-  kit.root.add(label);
-  return bitmapLabel(kit.scene, label, metrics, style, str);
+  host.root.add(label);
+  return bitmapLabel(host.scene, label, metrics, style, str);
+}
+
+/**
+ * The canvas Text a card label falls back to: the weights and spacing the
+ * atlas path would draw, handed to the host's own `text` factory.
+ */
+export function canvasCardLabel(
+  host: LabelHost,
+  x: number,
+  y: number,
+  str: string,
+  style: CardLabelStyle,
+): CardLabel {
+  return textLabel(
+    host.text(x, y, str, {
+      size: style.size,
+      color: style.color,
+      ...(style.bold ? { bold: true } : {}),
+      ...(style.title ? { title: true } : {}),
+      ...(style.originX !== undefined ? { originX: style.originX } : {}),
+      ...(style.originY !== undefined ? { originY: style.originY } : {}),
+      ...(style.letterSpacing ? { letterSpacing: style.letterSpacing } : {}),
+    } satisfies TextOpts),
+  );
 }
 
 /**
@@ -984,23 +1179,14 @@ export function createLabel(
  * canvas Text the cards used before.
  */
 export function createCardLabel(
-  kit: DgKit,
+  host: LabelHost,
   x: number,
   y: number,
   str: string,
   style: CardLabelStyle,
 ): CardLabel {
-  const label = createLabel(kit, x, y, str, style);
-  if (label) return label;
-  return textLabel(
-    kit.text(x, y, str, {
-      size: style.size,
-      color: style.color,
-      ...(style.bold ? { bold: true } : {}),
-      ...(style.title ? { title: true } : {}),
-      ...(style.originX !== undefined ? { originX: style.originX } : {}),
-      ...(style.originY !== undefined ? { originY: style.originY } : {}),
-      ...(style.letterSpacing ? { letterSpacing: style.letterSpacing } : {}),
-    }),
+  return (
+    createLabel(host, x, y, str, style) ??
+    canvasCardLabel(host, x, y, str, style)
   );
 }

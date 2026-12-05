@@ -9,6 +9,7 @@ import {
   addPaperGrain,
   addParchment,
 } from "./spellBarParchment";
+import { spellSheetLabel } from "./spellBarLabels";
 
 /** One loadout page tab: its numeral line and its (optional) name. */
 export type SpellBarPageTab = {
@@ -179,20 +180,21 @@ function drawTabLabels(
   const { x, y, insetW, insetH, selected } = box;
   const textLeft = x - insetW / 2 + scaleUiX(TAB_PAD_X_PX);
   const textTop = y - insetH / 2 + scaleUiY(TAB_PAD_Y_PX);
-  layer.add(
-    scene.add
-      .text(
-        textLeft,
-        textTop,
-        tab.numeral,
-        uiTextStyle(scene, {
-          fontSize: `${scaleUiX(NUMERAL_FONT_PX)}px`,
-          color: selected ? PARCHMENT_CSS.ink2 : PARCHMENT_CSS.ink3,
-        }),
-      )
-      .setOrigin(0, 0)
-      .setLetterSpacing(scaleUiX(1.5)),
+  const numeral = spellSheetLabel(
+    scene,
+    layer,
+    textLeft,
+    textTop,
+    tab.numeral,
+    {
+      size: scaleUiX(NUMERAL_FONT_PX),
+      color: selected ? PARCHMENT_CSS.ink2 : PARCHMENT_CSS.ink3,
+      originX: 0,
+      originY: 0,
+      letterSpacing: scaleUiX(1.5),
+    },
   );
+  layer.add(numeral.obj);
   if (!tab.name) return;
   layer.add(
     scene.add

@@ -9,6 +9,8 @@ import {
 } from "../../test/gearPanelFixture";
 import { fakeScene, asScene } from "../../test/fakeScene";
 import { rosterStore } from "../../test/rosterStore";
+import { SPELL_ICON_ASSETS } from "../../content/assets";
+import { PARCHMENT_GRAIN, PARCHMENT_TEXTURE } from "../../content/parchment";
 import { getSpellCatalog } from "../../content/spells";
 import type { NightLootSummary } from "../../gear/nightLootSummary";
 import { buildNightReport } from "../../gear/nightReportView";
@@ -214,6 +216,50 @@ function bagMenu(): MenuSpec {
 }
 
 /**
+ * The sheet's shipped art: the four parchment nine-slices, the five grain tiles
+ * and every spell icon. A panel built without them draws its flat-paper
+ * fallbacks and no icons, so the row would price a menu the player never sees.
+ */
+const SPELL_SHEET_ART = [
+  ...Object.values(PARCHMENT_TEXTURE),
+  ...Object.values(PARCHMENT_GRAIN).map((tile) => tile.key),
+  ...SPELL_ICON_ASSETS.map((asset) => asset.key),
+];
+
+/**
+ * The fake scene with the canvas the grain is stamped into. Its texture manager
+ * has no `createCanvas` and a loaded tile needs a source size, so without this
+ * the bake returns null and every surface draws bare paper. Baked keys are
+ * remembered like real textures, so a surface already baked in this open is
+ * reused (and not counted twice).
+ */
+function spellSheetScene(): ReturnType<typeof fakeScene> {
+  const scene = fakeScene({ textures: SPELL_SHEET_ART, bitmapFont: true });
+  const textures = scene.textures as unknown as {
+    exists(key: string): boolean;
+    get(key: string): unknown;
+    createCanvas?: unknown;
+  };
+  const exists = textures.exists.bind(textures);
+  const get = textures.get.bind(textures);
+  const baked = new Set<string>();
+  textures.exists = (key) => baked.has(key) || exists(key);
+  textures.get = (key) =>
+    key.endsWith("_tile")
+      ? { getSourceImage: () => ({ width: 64, height: 64 }) }
+      : get(key);
+  textures.createCanvas = (key: string) => {
+    baked.add(key);
+    scene.textureBakes.push(key);
+    return {
+      getContext: () => ({ drawImage: () => undefined }),
+      refresh: () => undefined,
+    };
+  };
+  return scene;
+}
+
+/**
  * The Daylit Beacon's spell bar sheet: the bar, the selected slot's card, the
  * school chips, the paginated pool and the footer, all built on open. A full
  * bar is the worst case the card can price (every slot has a spell to show).
@@ -230,14 +276,19 @@ function spellSortMenu(): MenuSpec {
         ...createNewSave(),
         spellBar: { slots, autoCastSpellIds: [] },
       };
-      const scene = fakeScene({ bitmapFont: true });
+      const scene = spellSheetScene();
       const panel = new SpellBarSortPanel(
         asScene(scene),
         save.spellBar,
         () => undefined,
         save,
       );
-      return countBuild(scene, panel);
+      // Icon art loaded (not baked): count the icons the sheet draws with it.
+      const icons = scene.created.filter(
+        (go) =>
+          go.kind === "image" && String(go.args[2]).startsWith("spell_icon_"),
+      ).length;
+      return countBuild(scene, panel, icons);
     },
   };
 }
@@ -579,20 +630,59 @@ function median(samples: readonly number[]): number {
   return Number(sorted[Math.floor(sorted.length / 2)]!.toFixed(2));
 }
 
+/** One keep-alive panel, the way Town opens it: fresh scene, save and panel. */
+type ReopenFixture = {
+  menu: string;
+  build: () => {
+    panel: ShopPanel | SpellBarSortPanel;
+    scene: ReturnType<typeof fakeScene>;
+    reopen: () => void;
+  };
+};
+
 /** A shop panel the way Town opens it: fresh scene, fresh save, fresh panel. */
-function buildShopPanel(id: "trader" | "blacksmith") {
-  let save: SaveGame = panelSave(1, 5000);
-  const scene = fakeScene({ bitmapFont: true });
-  const panel = new ShopPanel(
-    asScene(scene),
-    () => save,
-    (next) => {
-      save = next;
+function shopReopenFixture(id: "trader" | "blacksmith"): ReopenFixture {
+  return {
+    menu: id,
+    build: () => {
+      let save: SaveGame = panelSave(1, 5000);
+      const scene = fakeScene({ bitmapFont: true });
+      const panel = new ShopPanel(
+        asScene(scene),
+        () => save,
+        (next) => {
+          save = next;
+        },
+        () => undefined,
+        shopPanelCtx(id, true),
+      );
+      return { panel, scene, reopen: () => panel.reopen() };
     },
-    () => undefined,
-    shopPanelCtx(id, true),
-  );
-  return { panel, scene };
+  };
+}
+
+/** The spell sheet from a full 8-slot bar, closed and shown again. */
+function spellReopenFixture(): ReopenFixture {
+  return {
+    menu: "spellSort",
+    build: () => {
+      const slots = getSpellCatalog()
+        .slice(0, 8)
+        .map((def) => def.id);
+      const save: SaveGame = {
+        ...createNewSave(),
+        spellBar: { slots, autoCastSpellIds: [] },
+      };
+      const scene = fakeScene({ bitmapFont: true });
+      const panel = new SpellBarSortPanel(
+        asScene(scene),
+        save.spellBar,
+        () => undefined,
+        save,
+      );
+      return { panel, scene, reopen: () => panel.reopen(save.spellBar, save) };
+    },
+  };
 }
 
 /**
@@ -604,17 +694,18 @@ function buildShopPanel(id: "trader" | "blacksmith") {
  * deterministic half is `objectsPerReopen`: a reopen that rebuilt anything
  * fails instead of merely looking slower.
  */
-function measureReopen(id: "trader" | "blacksmith"): ReopenRow {
+function measureReopen(fixture: ReopenFixture): ReopenRow {
   const fresh: number[] = [];
-  for (let i = 0; i < WARMUP; i++) buildShopPanel(id).panel.destroy();
+  for (let i = 0; i < WARMUP; i++) fixture.build().panel.destroy();
   for (let i = 0; i < RUNS; i++) {
     const t0 = performance.now();
-    const { panel } = buildShopPanel(id);
+    const { panel } = fixture.build();
     fresh.push(performance.now() - t0);
     panel.destroy();
   }
 
-  const { panel, scene } = buildShopPanel(id);
+  const built = fixture.build();
+  const { panel, scene } = built;
   const close: number[] = [];
   const reopen: number[] = [];
   let objectsPerReopen = 0;
@@ -623,7 +714,7 @@ function measureReopen(id: "trader" | "blacksmith"): ReopenRow {
     const c0 = performance.now();
     panel.close();
     const c1 = performance.now();
-    panel.reopen();
+    built.reopen();
     const c2 = performance.now();
     if (i < WARMUP) continue;
     close.push(c1 - c0);
@@ -635,7 +726,7 @@ function measureReopen(id: "trader" | "blacksmith"): ReopenRow {
   }
   panel.destroy();
   return {
-    menu: id,
+    menu: fixture.menu,
     freshMs: median(fresh),
     closeMs: median(close),
     reopenMs: median(reopen),
@@ -672,7 +763,7 @@ function printReopen(rows: readonly ReopenRow[]): void {
       .join("  ")
       .trimEnd();
   process.stdout.write(
-    `\nShop panel close + reopen vs a fresh open (headless, median of ${RUNS}):\n` +
+    `\nPanel close + reopen vs a fresh open (headless, median of ${RUNS}):\n` +
       `  ${line(head)}\n` +
       table.map((t) => `  ${line(t)}`).join("\n") +
       `\n  perf:menus:reopen ${JSON.stringify(rows)}\n`,
@@ -680,7 +771,7 @@ function printReopen(rows: readonly ReopenRow[]): void {
 }
 
 /**
- * A 2D context stand-in for the label atlases. The node test environment has
+ * A 2D context stand-in for the label atlases (shops and the spell sheet). The node test environment has
  * no canvas and the atlas refuses to bake without one, so without this the
  * benchmark would only ever see canvas Texts. Each glyph measures as a fixed
  * fraction of the font size: the bake still runs for real (layout, texture,
@@ -754,11 +845,15 @@ describe.skipIf(!enabled)("Town menu build perf", () => {
     assertGate(rows, base);
   });
 
-  it("reopens a shop panel for less than a fresh open costs", () => {
-    const rows = [measureReopen("trader"), measureReopen("blacksmith")];
+  it("reopens a kept panel for less than a fresh open costs", () => {
+    const rows = [
+      measureReopen(shopReopenFixture("trader")),
+      measureReopen(shopReopenFixture("blacksmith")),
+      measureReopen(spellReopenFixture()),
+    ];
     printReopen(rows);
     // Reuse is structural, so the assertion is exact rather than a timing: a
     // reopen that rebuilt the panel would create objects here.
-    expect(rows.map((r) => r.objectsPerReopen)).toEqual([0, 0]);
+    expect(rows.map((r) => r.objectsPerReopen)).toEqual([0, 0, 0]);
   });
 });

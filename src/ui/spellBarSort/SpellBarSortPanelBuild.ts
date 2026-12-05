@@ -40,6 +40,7 @@ import {
   addPaperGrain,
   addParchmentDeskSheet,
 } from "./spellBarParchment";
+import { spellSheetLabel, type SpellSheetLabel } from "./spellBarLabels";
 
 export type SlotView = {
   frame: Phaser.GameObjects.Rectangle;
@@ -48,8 +49,8 @@ export type SlotView = {
   icon: Phaser.GameObjects.Image;
   /** Light paper tag under the name, so it reads over any icon. */
   nameStrip: Phaser.GameObjects.Rectangle;
-  nameLabel: Phaser.GameObjects.Text;
-  indexLabel: Phaser.GameObjects.Text;
+  nameLabel: SpellSheetLabel;
+  indexLabel: SpellSheetLabel;
   autoBorder: Phaser.GameObjects.Rectangle;
 };
 
@@ -58,7 +59,7 @@ export type PoolChip = {
   poolSelectable: boolean;
   frame: Phaser.GameObjects.Rectangle;
   icon: Phaser.GameObjects.Image | null;
-  nameLabel: Phaser.GameObjects.Text;
+  nameLabel: SpellSheetLabel;
 };
 
 /** Where the pool grid starts and how it steps, so a filter change can re-lay it out. */
@@ -164,18 +165,22 @@ export function buildSpellBarSortPanelUi(
     root.add(part);
   }
 
-  const title = scene.add
-    .text(
-      GAME.width / 2,
-      scaleUiY(panelLayout.titleY),
-      "Spell bar",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(24)}px`,
-        color: PARCHMENT_CSS.ink,
-      }),
-    )
-    .setOrigin(0.5);
-  root.add(title);
+  // The first label of the open, and the largest: it bakes the shared atlas
+  // every smaller label on the sheet then draws from.
+  const title = spellSheetLabel(
+    scene,
+    root,
+    GAME.width / 2,
+    scaleUiY(panelLayout.titleY),
+    "Spell bar",
+    {
+      size: scaleUiX(24),
+      color: PARCHMENT_CSS.ink,
+      originX: 0.5,
+      originY: 0.5,
+    },
+  );
+  root.add(title.obj);
 
   const pageTabLayer = scene.add.container(0, 0);
   root.add(pageTabLayer);
@@ -266,17 +271,19 @@ export function buildSpellBarSortPanelUi(
       .setVisible(false);
     // Sits on the icon like the mockup's slot label, but bottom-anchored inside
     // the frame so a long name never crosses the slot's border.
-    const nameLabel = scene.add
-      .text(
-        x,
-        y + barCell / 2 - scaleUiY(SLOT_NAME_BOTTOM_PAD_PX),
-        "",
-        uiTextStyle(scene, {
-          fontSize: `${scaleUiX(SLOT_NAME_FONT_PX)}px`,
-          color: PARCHMENT_CSS.ink2,
-        }),
-      )
-      .setOrigin(0.5, 1);
+    const nameLabel = spellSheetLabel(
+      scene,
+      root,
+      x,
+      y + barCell / 2 - scaleUiY(SLOT_NAME_BOTTOM_PAD_PX),
+      "",
+      {
+        size: scaleUiX(SLOT_NAME_FONT_PX),
+        color: PARCHMENT_CSS.ink2,
+        originX: 0.5,
+        originY: 1,
+      },
+    );
     // A light tag under the name: the slots sit on artwork, so the name needs
     // its own paper to read against whatever icon is behind it.
     const nameStrip = scene.add
@@ -284,24 +291,19 @@ export function buildSpellBarSortPanelUi(
         nameLabel.x,
         nameLabel.y,
         scaleUiX(10),
-        nameLabel.height + scaleUiY(SLOT_NAME_STRIP_PAD_Y_PX * 2),
+        nameLabel.height() + scaleUiY(SLOT_NAME_STRIP_PAD_Y_PX * 2),
         PARCHMENT.paperLight,
         0.96,
       )
       .setOrigin(0.5, 1)
       .setStrokeStyle(1, PARCHMENT.paper3, 0.45)
       .setVisible(false);
-    const indexLabel = scene.add
-      .text(
-        x,
-        y,
-        `${i + 1}`,
-        uiTextStyle(scene, {
-          fontSize: `${scaleUiX(22)}px`,
-          color: PARCHMENT_CSS.paper3,
-        }),
-      )
-      .setOrigin(0.5);
+    const indexLabel = spellSheetLabel(scene, root, x, y, `${i + 1}`, {
+      size: scaleUiX(22),
+      color: PARCHMENT_CSS.paper3,
+      originX: 0.5,
+      originY: 0.5,
+    });
 
     slotViews.push({
       frame,
@@ -315,7 +317,7 @@ export function buildSpellBarSortPanelUi(
     // Auto-cast ring drawn above the icon so it is not covered.
     root.add([frame]);
     if (frameArt) root.add(frameArt);
-    root.add([icon, nameStrip, nameLabel, indexLabel, autoBorder]);
+    root.add([icon, nameStrip, nameLabel.obj, indexLabel.obj, autoBorder]);
   }
 
   // --- the selected slot's card, in the band the chips and pool hang from --
@@ -520,9 +522,9 @@ export function fitSlotNameStrip(view: SlotView, name: string): void {
     .setDisplaySize(
       Math.min(
         view.frame.width - scaleUiX(6),
-        Math.ceil(Number(nameLabel.width) || 0) + padX * 2,
+        Math.ceil(nameLabel.width() || 0) + padX * 2,
       ),
-      Math.ceil(Number(nameLabel.height) || 0) + padY * 2,
+      Math.ceil(nameLabel.height() || 0) + padY * 2,
     )
     .setPosition(nameLabel.x, nameLabel.y + padY)
     .setVisible(true);
@@ -589,19 +591,13 @@ function renderPoolHeader(
     row.pages > 1
       ? `Known spells (${row.count}) · ${row.page + 1}/${row.pages}`
       : `Known spells (${row.count})`;
-  layer.add(
-    scene.add
-      .text(
-        GAME.width / 2,
-        0,
-        label,
-        uiTextStyle(scene, {
-          fontSize: `${scaleUiX(13)}px`,
-          color: PARCHMENT_CSS.ink3,
-        }),
-      )
-      .setOrigin(0.5),
-  );
+  const caption = spellSheetLabel(scene, layer, GAME.width / 2, 0, label, {
+    size: scaleUiX(13),
+    color: PARCHMENT_CSS.ink3,
+    originX: 0.5,
+    originY: 0.5,
+  });
+  layer.add(caption.obj);
   if (row.pages <= 1) return;
   const arrowW = scaleUiX(26);
   const arrowH = scaleUiY(18);
@@ -674,20 +670,13 @@ function parchmentButton(
   // contrast runs the other way, so the ink label is drawn here instead.
   button.setLabel("");
   button.container.add(
-    scene.add
-      .text(
-        0,
-        0,
-        label,
-        uiTextStyle(scene, {
-          fontSize: `${scaleUiX(13)}px`,
-          color:
-            fill === PARCHMENT.wax
-              ? PARCHMENT_CSS.paperPanel
-              : PARCHMENT_CSS.ink,
-        }),
-      )
-      .setOrigin(0.5),
+    spellSheetLabel(scene, button.container, 0, 0, label, {
+      size: scaleUiX(13),
+      color:
+        fill === PARCHMENT.wax ? PARCHMENT_CSS.paperPanel : PARCHMENT_CSS.ink,
+      originX: 0.5,
+      originY: 0.5,
+    }).obj,
   );
   root.add(button.container);
   return button;
@@ -738,17 +727,12 @@ export function renderSpellPoolSchoolChips(
         selected ? 1 : 0.6,
       )
       .setStrokeStyle(1, selected ? PARCHMENT.wax : PARCHMENT.paper3);
-    const text = scene.add
-      .text(
-        x,
-        y,
-        label,
-        uiTextStyle(scene, {
-          fontSize: `${scaleUiX(9)}px`,
-          color: selected ? PARCHMENT_CSS.wax : PARCHMENT_CSS.ink2,
-        }),
-      )
-      .setOrigin(0.5);
+    const text = spellSheetLabel(scene, layer, x, y, label, {
+      size: scaleUiX(9),
+      color: selected ? PARCHMENT_CSS.wax : PARCHMENT_CSS.ink2,
+      originX: 0.5,
+      originY: 0.5,
+    });
     pill.setInteractive({ useHandCursor: true });
     pill.on("pointerdown", () => row.onSelect(option));
     layer.add(pill);
@@ -766,7 +750,7 @@ export function renderSpellPoolSchoolChips(
       },
     );
     if (grain) layer.add(grain);
-    layer.add(text);
+    layer.add(text.obj);
   });
 }
 
@@ -795,17 +779,19 @@ function renderSpellPoolGrid(
       )
       .setStrokeStyle(1, poolSelectable ? PARCHMENT.paper3 : PARCHMENT.paper3);
     const icon = tryAddSpellIcon(scene, x, y, def, grid.cell);
-    const nameLabel = scene.add
-      .text(
-        x,
-        y + grid.cell / 2 + scaleUiY(3),
-        poolLabelText(def),
-        uiTextStyle(scene, {
-          fontSize: `${scaleUiX(POOL_NAME_FONT_PX)}px`,
-          color: poolSelectable ? PARCHMENT_CSS.ink2 : PARCHMENT_CSS.paper3,
-        }),
-      )
-      .setOrigin(0.5, 0);
+    const nameLabel = spellSheetLabel(
+      scene,
+      layer,
+      x,
+      y + grid.cell / 2 + scaleUiY(3),
+      poolLabelText(def),
+      {
+        size: scaleUiX(POOL_NAME_FONT_PX),
+        color: poolSelectable ? PARCHMENT_CSS.ink2 : PARCHMENT_CSS.paper3,
+        originX: 0.5,
+        originY: 0,
+      },
+    );
     if (poolSelectable) {
       frame.setInteractive({ useHandCursor: true });
       frame.on("pointerdown", (p: Phaser.Input.Pointer) =>
@@ -842,7 +828,7 @@ function renderSpellPoolGrid(
     );
     if (grain) layer.add(grain);
     if (icon) layer.add(icon);
-    layer.add(nameLabel);
+    layer.add(nameLabel.obj);
   });
   return chips;
 }

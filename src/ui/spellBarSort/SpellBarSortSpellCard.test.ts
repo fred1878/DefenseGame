@@ -378,7 +378,6 @@ describe("spellCardModel extras", () => {
   it("falls back to a readable mechanic name", () => {
     const spell = synthetic({ baseDamage: 5, mechanicType: "weird_shape" });
     const { labels } = render({
-      slotNumber: 1,
       spell,
       autoCast: false,
       model: spellCardModel(spell, ctx),
@@ -499,7 +498,6 @@ describe("spellCardModel modifier routing", () => {
     for (const damageType of ["physical", "water", undefined]) {
       const s = synthetic({ baseDamage: 5, damageType });
       const { labels } = render({
-        slotNumber: 1,
         spell: s,
         autoCast: false,
         model: spellCardModel(s, {
@@ -536,7 +534,6 @@ const cardFor = (
   spell: typeof damagingSpell,
   options: { autoCast?: boolean; ranks?: Record<string, number> } = {},
 ) => ({
-  slotNumber: 1,
   spell,
   autoCast: options.autoCast ?? false,
   model: spellCardModel(spell, {
@@ -549,15 +546,24 @@ const cardFor = (
 });
 
 describe("renderSpellCard", () => {
-  it("says which slot is empty and returns its own height", () => {
-    const { labels, height } = render({
-      slotNumber: 3,
+  it("draws a card skeleton instead of empty-slot copy", () => {
+    const { scene, labels, height } = render(
+      { spell: null, autoCast: false, model: null, onClear: vi.fn() },
+      240,
+    );
+    expect(labels).toEqual([]);
+    const bars = scene.created.filter((o) => o.kind === "rectangle");
+    expect(bars.length).toBeGreaterThan(10);
+    expect(height).toBe(240);
+  });
+
+  it("gives the skeleton its own height when no band is set", () => {
+    const { height } = render({
       spell: null,
       autoCast: false,
       model: null,
       onClear: vi.fn(),
     });
-    expect(labels).toContain("Slot 3 is empty — tap a known spell to fill it.");
     expect(height).toBeGreaterThan(0);
   });
 
