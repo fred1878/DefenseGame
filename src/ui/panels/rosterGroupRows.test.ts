@@ -99,7 +99,7 @@ describe("createGroupChevron", () => {
       { w: 30, h: 36 },
       onToggle,
     );
-    expect((chevron as FakeGameObject).kind).toBe("graphics");
+    expect((chevron as unknown as FakeGameObject).kind).toBe("graphics");
 
     const down = fakeEventData();
     const stopDown = vi.spyOn(down, "stopPropagation");
