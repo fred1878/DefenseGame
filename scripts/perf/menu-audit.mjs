@@ -715,8 +715,11 @@ function summaryTable(label, summary) {
 
 /**
  * Label the one long task every open pays. Without this the `longest task ms`
- * column reads as a mystery number, or worse as our code; the profiles show it
- * is native canvas → texture work, so say that under the table people read.
+ * column reads as a mystery number, or worse as our code. The profiles and the
+ * worst-frame probe together say one frame rasterised on the CPU (SwiftShader)
+ * and composited: no texture uploads, no text work, no app JS in the gap. A
+ * paired x1/x4 reading of the same board shows most of the stall survives the
+ * throttle change, so it is the software rasteriser, not CPU throughput.
  * Printed only when this run profiled opens (`--cpuprofile`), because the
  * percentages come from those samples.
  */
@@ -739,11 +742,23 @@ function constantTaskNote(opens) {
     "### What the constant long task is",
     "",
     `Every open — cold or warm — pays one long task of ${taskMs == null ? "a constant" : `~${Math.round(taskMs)} ms`} (\`longest task ms\` above).`,
-    "The profiled opens identify it as native canvas → texture work, not our JavaScript:",
-    `V8's \`(program)\` bucket plus \`texImage2D\` are ${Math.round(nativeShare)} % of the sampled time,`,
-    "and no app function gets past a few milliseconds. That is the panel's labels being",
-    `rasterised and uploaded at DPR ${DPR} (SwiftShader here): fewer labels lower the new-Text`,
-    "and upload counters, not this number. The per-open breakdown follows below.",
+    `The profiled opens put ${Math.round(nativeShare)} % of samples in V8's \`(program)\` bucket`,
+    "plus `texImage2D`, and no app function gets past a few milliseconds. With the worst-frame",
+    "probe that is **one frame rasterised on the CPU (SwiftShader here) and composited**, not",
+    "our JavaScript and not label uploads: the gap starts with the panel already up and holds",
+    "only the scene's draw calls — 0 texture uploads, 0 `measureText`, 0 px uploaded.",
+    "",
+    "It is mostly the capture environment rather than CPU throughput. The same board on the same",
+    "build, profiler off, 2 runs per rate, cold and warm (5 Dec 2026, night report Spells, DPR 1):",
+    "",
+    "| cpu | longest task ms | long-task total ms | tap→frame ms |",
+    "|---|---|---|---|",
+    "| x1 | 287 / 269 / 309 / 272 | 528–793 | 741 / 1042 / 1013 / 1052 |",
+    "| x4 | 357 / 400 / 403 / 386 | 704–1124 | 1217 / 1460 / 1583 / 1162 |",
+    "",
+    "x4 adds ~110 ms to a ~280 ms floor, so ~70–75 % of the stall is throttle-invariant",
+    "raster/composite work. Fewer labels lower the new-Text and upload counters, not this number.",
+    "The per-open breakdown follows below.",
     "",
   ].join("\n");
 }

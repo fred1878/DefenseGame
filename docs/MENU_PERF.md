@@ -337,22 +337,42 @@ open pays is **not our JavaScript**:
 * The remaining JS (Phaser's `save`, `e.exports`, `syncFont`, `initialize`) is
   single-digit milliseconds per function.
 
-So on this runner the constant task is texture rasterisation and upload through
-SwiftShader's software WebGL — a CI artifact in absolute terms, since a real GPU
-does that off-thread. It also sets the priority: cutting object and text counts
-(what the shop work does) shrinks the *named* JS and the counters, but cannot
-move these tap→frame medians much, because the time is not in JS. The levers
-that would are fewer pixels drawn per open (Town still renders behind the panel)
-and less to upload, not less JavaScript.
+So on this runner the constant task is **one frame rasterised on the CPU and
+composited** through SwiftShader — not label uploads and not our JavaScript. The
+worst-frame probe says the same: on all four of the report's boards the gap
+starts with the panel already up and holds only the scene's 9 draw calls, with 0
+texture uploads, 0 `measureText` and 0 px uploaded inside it.
+
+**How much of it is the capture method.** Re-running the same board on the same
+build with the profiler off, 2 runs per rate, cold and warm (5 Dec 2026, night
+report Spells, E2E `dist`, DPR 1):
+
+| cpu | longest task ms | long-task total ms | tap→frame ms |
+|---|---:|---:|---:|
+| x1 | 287 / 269 / 309 / 272 | 528–793 | 741 / 1042 / 1013 / 1052 |
+| x4 | 357 / 400 / 403 / 386 | 704–1,124 | 1217 / 1460 / 1583 / 1162 |
+
+x4 adds ~110 ms to a ~280 ms floor, so ~70–75 % of the stall is
+throttle-invariant: a fixed amount of raster/composite work per open, which is
+what a software rasteriser costs, not CPU throughput. The profiler adds nothing
+on top (profiled cold Spells 1393 ms against 1400 ms unprofiled). At DPR 3 the
+same gap grows with the frame, as the frame section below reads.
+
+It also sets the priority: cutting object and text counts (what the shop work
+does) shrinks the *named* JS and the counters, but cannot move these tap→frame
+medians much, because the time is not in JS. The levers that would are fewer
+pixels drawn per open (Town still renders behind the panel) and less to upload,
+not less JavaScript.
 
 **The report labels that task now.** Under the summary table, `menu-audit.mjs`
 prints a "What the constant long task is" block, computed from the profiles of
 that run: the median longest task and the share of sampled time in V8's
 `(program)` bucket plus `texImage2D`. Someone reading the CI summary (or an
-`--cpuprofile` PR audit) gets "~340 ms of native canvas → texture work, not our
-JavaScript" next to the numbers instead of a long task with no owner. The block
-only appears when opens were profiled, because the percentages come from those
-samples.
+`--cpuprofile` PR audit) gets "~340 ms of one frame rasterised on the CPU, not
+our JavaScript", the paired x1/x4 reading that shows it is the rasteriser, and
+the probe's zero uploads inside the gap, next to the numbers instead of a long
+task with no owner. The block only appears when opens were profiled, because the
+percentages come from those samples.
 
 ### Why a warm reopen still re-rendered 98 labels
 
@@ -429,11 +449,46 @@ and the ~345 ms task every open pays is rasterisation, so the next lever there
 is fewer pixels drawn per open (Town still renders behind the panel), not less
 JavaScript.
 
+## Where the assets arrive (cold boot waterfall)
+
+A fresh profile (no cache, no service worker; E2E `dist`, local HTTP/1.1, cpu
+x4) recorded every request from navigation to the end of the Town prefetch plus
+the `performance` marks, 2 runs. 337 network requests / 5.3 MB uncompressed
+(the local server does not gzip; GitHub Pages serves ~1.8 MB to Town).
+
+| what | requests | KB | first start ms | last end ms |
+|---|---:|---:|---:|---:|
+| JS (phaser 1.0 MB, GameState 265 KB, gameMain 253 KB, Defense 244 KB) | 21 | 2,024 | 23 | 3,154 |
+| town atlases (boot batch) | 12 | 725 | 789 | 1,623 |
+| UI parts | 62 | 261 | 813 | 3,114 |
+| data JSON | 20 | 279 | 860 | 3,134 |
+| fonts | 5 | 112 | 855 | 4,160 |
+| **spell bar icons** | **23** | **36** | **2,961** | **3,093** |
+| talent icons | 1 | 120 | 4,148 | 4,154 |
+| combat sprites | 170 | 1,100 | 4,368 | 9,080 |
+| combat FX (+ spell FX) | 43 | 430 | 9,047 | 9,995 |
+| SFX | 15 | 163 | 11,704 | 11,743 |
+
+Marks: boot assets 780 → 2,278 ms, Town handoff 2,373 ms, prefetch
+2,959 → 12,342 ms. Before the handoff the boot pulls **2.9 MB in 195
+requests**; the prefetch then adds 2.4 MB.
+
+The spell bar's 23 icons are already the prefetch's first batch: 36 KB, done at
+2.96–3.09 s, **9.2 s before the prefetch settles** and 0.7 % of the boot. Moving
+them ahead of the town atlases would delay Town's first paint for assets the
+night cannot use sooner — a night start is gated on the whole prefetch
+(`isNightReady`), and the report opens only after it. The cold-start bytes are
+elsewhere: JS, the two town atlases, and the 1.1 MB of combat sprites the
+prefetch pulls afterwards.
+
 ## Caveats
 
 * CI and this box render WebGL with SwiftShader (CPU), which inflates GPU-side
   time (texture uploads, frame render); ms are comparable within a run, not to
   a phone. The counters are exact.
+* The constant long task is mostly that rasteriser, not CPU work: x4 CPU adds
+  ~110 ms to a ~280 ms floor on the same board (x1 vs x4, 5 Dec 2026). Read it
+  as one software-rendered frame per open; see "What the profiles name".
 * Trader stock is rolled with a random seed on first open, so trader counters
   wobble by a few objects run to run (242–249 Text); the 10 % / 10-object
   floor absorbs it. Pinning the shop seed in the E2E API would make it exact.
