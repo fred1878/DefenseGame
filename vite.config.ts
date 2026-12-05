@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import { phaserModulePreloadPlugin } from "./vite-plugin-phaser-preload.ts";
+import { townAtlasPreloadPlugin } from "./vite-plugin-town-atlas-preload.ts";
 
 const repoRoot = path.dirname(fileURLToPath(import.meta.url));
 const packageVersion = (
@@ -17,7 +18,7 @@ export default defineConfig(({ mode }) => {
   }
 
   return {
-    plugins: [phaserModulePreloadPlugin()],
+    plugins: [phaserModulePreloadPlugin(), townAtlasPreloadPlugin()],
     /**
      * Dev: `/`. Production: GitHub Pages project path.
      * Override with VITE_BASE (used by e2e).

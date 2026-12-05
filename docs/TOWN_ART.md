@@ -15,7 +15,7 @@ their licences forbid redistributing them as packs. See [CREDITS.md](../CREDITS.
 | `town-iso-lit.{json,png}` | Tappable buildings. Full colour, +12% value. |
 | `town-iso-dim.{json,png}` | Scenery. Desaturated, darkened, cool tint. |
 | `town-iso-ground.{json,png}` | Ground tiles + corner autotiles, darkened and desaturated. |
-| `town-iso-fog-{1,2,3}.png` | Fog outside the town footprint, per stage. |
+| `town-iso-fog-{1,2,3}.webp` | Fog outside the town footprint, per stage. |
 | `town-iso-vignette.png`, `town-iso-light.png`, `town-iso-smoke.png` | Screen vignette, additive light, smoke. |
 
 Fog, vignette, light and smoke are **whole-screen overlays**, not per-sprite bakes: a building joins
