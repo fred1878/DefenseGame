@@ -516,18 +516,24 @@ export class ShopPanel {
     this.layoutChips(wants ? [] : filterChips(st));
 
     // The page decides which slips get their compare band: only the cards on
-    // screen pay for walking the equipped gear.
+    // screen pay for walking the equipped gear (or the bag, on a request).
     this.perPage = pageSize(ctx, !wants);
-    const requestCards0 = wants ? requestCards(ctx, save, st) : null;
     const entries = wants ? null : listEntries(ctx, save, st);
-    const total = requestCards0 ? requestCards0.length : (entries?.length ?? 0);
+    const total = wants
+      ? traderRequests(ctx, save).length
+      : (entries?.length ?? 0);
     const pages = pageCount(total, this.perPage);
     const page = Math.min(st.page, pages - 1);
+    // A request's row is its index: there is no entry list behind it, so the
+    // page's keys come from the indices the page will show.
+    const rows: readonly { key: number }[] =
+      entries ?? Array.from({ length: total }, (_, i) => ({ key: i }));
     const pageKeys = new Set(
-      visibleRows(entries ?? [], page, this.perPage).map((e) => e.key),
+      visibleRows(rows, page, this.perPage).map((e) => e.key),
     );
-    const all =
-      requestCards0 ?? shopCards(ctx, save, st, { visible: pageKeys });
+    const all = wants
+      ? requestCards(ctx, save, st, { visible: pageKeys })
+      : shopCards(ctx, save, st, { visible: pageKeys });
     const shown = visibleRows(all, page, this.perPage);
 
     // Locked catalogue rows are dimmed slips in the same grid: on the last page
