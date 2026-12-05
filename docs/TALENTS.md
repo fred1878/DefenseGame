@@ -174,9 +174,9 @@ only Bone Wall's flat points land. Enemies target the zombie with the same
 priority as the player — whichever is closer — while the wraith is never
 targeted and only takes damage from a hitbox it stands in (an enemy shot that
 flies through it still hits, like any other body). The zombie chases the closest enemy within
-220 WU of itself wherever the player is, and with nothing in reach walks back
-inside 120 WU of the player; the wraith follows the enemy you last damaged and
-returns when it drifts past 300 WU. Spell vamp heals on every spell hit,
+320 WU of itself wherever the player is, and with nothing in reach walks back
+inside 180 WU of the player; the wraith follows the enemy you last damaged and
+returns when it drifts past 420 WU. Spell vamp heals on every spell hit,
 including DoT ticks, bombs and Necrotic Bloom's shadow rider; Requiem's windows
 are tracked per ally so two allies reach 10%. Grave Pact joins armour and flat
 reduction in the player-hit resolver, so its halving is the last multiplier.

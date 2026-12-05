@@ -18,5 +18,11 @@ describe("DEFENSE_RENDER_DEPTH", () => {
     expect(DEFENSE_RENDER_DEPTH.damageNumber).toBeGreaterThan(
       DEFENSE_RENDER_DEPTH.enemyNameplate,
     );
+    expect(DEFENSE_RENDER_DEPTH.allyNameplate).toBeGreaterThan(
+      DEFENSE_RENDER_DEPTH.enemyNameplate,
+    );
+    expect(DEFENSE_RENDER_DEPTH.damageNumber).toBeGreaterThan(
+      DEFENSE_RENDER_DEPTH.allyNameplate,
+    );
   });
 });

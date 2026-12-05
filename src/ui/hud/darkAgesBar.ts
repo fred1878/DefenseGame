@@ -11,6 +11,8 @@ export type DarkAgesBarColors = {
 export const BAR_RED: DarkAgesBarColors = { fill: 0x9f1d1d, lit: 0xe0483e };
 /** Structure bars: warm amber so they never read as an enemy's HP. */
 export const BAR_AMBER: DarkAgesBarColors = { fill: 0x9a6a14, lit: 0xe8b64c };
+/** Ally bars: cool green so they read friendly beside enemy red. */
+export const BAR_ALLY: DarkAgesBarColors = { fill: 0x2f6b3a, lit: 0x7bcf8e };
 
 /**
  * Dark Ages-style bar shared by nameplates and structures: dark trough, tinted
