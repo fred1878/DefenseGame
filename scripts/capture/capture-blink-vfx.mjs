@@ -13,7 +13,7 @@ import {
   gotoTownReady,
   withGamePreview,
 } from "./lib/capture-preview.mjs";
-import { md5File, reportCapture, reviewCapturePath } from "./lib/capture-review.mjs";
+import { reportCapture, reviewCapturePath } from "./lib/capture-review.mjs";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const CLIP_SIZE = 360;
@@ -21,7 +21,10 @@ const CLIP_SIZE = 360;
 function shortSha() {
   return (
     process.env.SHORT_SHA?.trim() ||
-    execSync("git rev-parse --short HEAD", { cwd: repoRoot, encoding: "utf8" }).trim()
+    execSync("git rev-parse --short HEAD", {
+      cwd: repoRoot,
+      encoding: "utf8",
+    }).trim()
   );
 }
 
