@@ -52,7 +52,7 @@ import {
   frameTouchButton,
   skinRedCloseButton,
 } from "../layout/uiFrame";
-import { talentIconFrame } from "../talentPanel/talentIcons";
+import { TALENT_ICON_SHEET, talentIconFrame } from "../talentPanel/talentIcons";
 import {
   type Connector,
   layoutPactRing,
@@ -65,7 +65,11 @@ import {
   drawAttunementBox,
 } from "../talentPanel/attunementBox";
 import { drawPactRing, pactRingView } from "../talentPanel/pactRing";
-import { addIcon, addText } from "../talentPanel/talentPanelDraw";
+import {
+  addIcon,
+  addTalentLabel,
+  type TalentLabel,
+} from "../talentPanel/talentPanelDraw";
 import { DG, PIXEL_FONT } from "../talentPanel/talentPanelTheme";
 import { createTouchButton } from "../touch/touchButton";
 import { addButtonTapTarget, type E2eTapTargets } from "./panelE2E";
@@ -84,7 +88,7 @@ type TalentTapRect = {
 /** A drawn node name, before it is kept inside the board's frame. */
 type NodeLabel = {
   x: number;
-  text: Phaser.GameObjects.Text;
+  text: TalentLabel;
 };
 
 const DISABLED_ALPHA = 0.4;
@@ -147,12 +151,16 @@ export class TalentPanel {
   private readonly hoverLayer: Phaser.GameObjects.Container;
   private hoverNodeId: string | null = null;
   private readonly boardBottom: number;
-  private readonly headerPill: Phaser.GameObjects.Text;
+  private readonly headerPill: TalentLabel;
   /** The vigil strip: remaining · spent · the tree's attunement tier. */
-  private readonly stripLeft: Phaser.GameObjects.Text;
-  private readonly stripMid: Phaser.GameObjects.Text;
-  private readonly stripRight: Phaser.GameObjects.Text;
-  private readonly statusText: Phaser.GameObjects.Text;
+  private readonly stripLeft: TalentLabel;
+  private readonly stripMid: TalentLabel;
+  private readonly stripRight: TalentLabel;
+  private readonly statusText: TalentLabel;
+  /** Last board paint. A reopen with the same key builds nothing. */
+  private paintKey = "";
+  /** Closed but kept built. `reopen()` shows it again. */
+  private closed = false;
   private readonly learnBtn: Button;
   private readonly resetBtn: Button;
   private readonly closeBtn: Button;
@@ -163,7 +171,10 @@ export class TalentPanel {
    * builds new texts, so reacting to every key repainted the panel every frame.
    */
   private readonly onTextureAdded = (key: string): void => {
-    if (isTalentPanelArtKey(key)) this.scheduleRefresh();
+    if (!isTalentPanelArtKey(key)) return;
+    // The sheet can already exist when a replacement arrives: force one paint.
+    this.paintKey = "";
+    this.scheduleRefresh();
   };
   /**
    * Tap rectangles rebuilt with every paint. Taps are hit-tested here against
@@ -236,9 +247,9 @@ export class TalentPanel {
     const midY = L.headerY + L.headerH / 2;
     // Same header card as the gear panels: emblem, Pixelify title, vigil pill,
     // red enamel close.
-    this.text(L.pad + 56, midY, "Talents", 24, DG.text, true)
-      .setOrigin(0, 0.5)
-      .setFontStyle("bold");
+    this.text(L.pad + 56, midY, "Talents", 24, DG.text, true, {
+      fontStyle: "bold",
+    }).setOrigin(0, 0.5);
     const stripMid = L.stripY + L.stripH / 2;
     this.stripLeft = this.text(
       L.pad + 14,
@@ -271,7 +282,7 @@ export class TalentPanel {
       GAME.width - L.pad - L.headerCloseInset,
       midY,
       "",
-      () => this.destroy(),
+      () => this.close(),
       {
         width: L.headerCloseD,
         height: L.headerCloseD,
@@ -352,7 +363,10 @@ export class TalentPanel {
     rerenderTextsWhenFontReady(
       `700 16px "${PIXEL_FONT}"`,
       () => (this.tornDown ? [] : this.pixelTexts),
-      () => this.refresh(),
+      () => {
+        this.paintKey = "";
+        this.refresh();
+      },
     );
     this.refresh();
   }
@@ -365,13 +379,22 @@ export class TalentPanel {
     color: string | number,
     pixel = false,
     extra: Phaser.Types.GameObjects.Text.TextStyle = {},
-  ): Phaser.GameObjects.Text {
-    const t = addText(this.scene, this.root, x, y, value, size, color, {
-      ...(pixel ? { fontFamily: PIXEL_FONT } : {}),
-      ...extra,
-    });
-    if (pixel) this.pixelTexts.push(t);
-    return t;
+  ): TalentLabel {
+    const made = addTalentLabel(
+      this.scene,
+      this.root,
+      x,
+      y,
+      value,
+      size,
+      color,
+      {
+        ...(pixel ? { fontFamily: PIXEL_FONT } : {}),
+        ...extra,
+      },
+    );
+    if (made.canvas) this.pixelTexts.push(made.obj as Phaser.GameObjects.Text);
+    return made.obj;
   }
 
   private talents(): SaveTalents {
@@ -658,8 +681,9 @@ export class TalentPanel {
     size: number,
     color: string | number,
     extra: Phaser.Types.GameObjects.Text.TextStyle = {},
-  ): Phaser.GameObjects.Text {
-    return addText(this.scene, layer, x, y, value, size, color, extra);
+  ): TalentLabel {
+    return addTalentLabel(this.scene, layer, x, y, value, size, color, extra)
+      .obj;
   }
 
   private layerIcon(
@@ -1011,7 +1035,7 @@ export class TalentPanel {
     node: TalentNode,
     slot: NodeSlot,
     state: TalentNodeState,
-  ): Phaser.GameObjects.Text {
+  ): TalentLabel {
     return this.layerText(
       this.boardLayer,
       slot.x,
@@ -1083,8 +1107,9 @@ export class TalentPanel {
       DG.text,
       {
         fontFamily: PIXEL_FONT,
+        fontStyle: "bold",
       },
-    ).setFontStyle("bold");
+    );
     this.layerText(
       this.sheetLayer,
       left,
@@ -1148,8 +1173,8 @@ export class TalentPanel {
       loc.node.name,
       24,
       DG.text,
-      { fontFamily: PIXEL_FONT },
-    ).setFontStyle("bold");
+      { fontFamily: PIXEL_FONT, fontStyle: "bold" },
+    );
     let y = top + 52;
     const lines = nodeEffectLines(loc, talentRank(talents, loc.node.id));
     // Every effect line, wrapped rather than trimmed: a five-line capstone used
@@ -1261,7 +1286,8 @@ export class TalentPanel {
     ).setOrigin(1, 0);
     this.layerText(this.sheetLayer, left, top + 18, pact.name, 24, DG.text, {
       fontFamily: PIXEL_FONT,
-    }).setFontStyle("bold");
+      fontStyle: "bold",
+    });
     const lines = pactGateLines(this.catalog, talents, pact);
     const rank = pactRank(this.catalog, talents, pact);
     lines.forEach((line, i) => {
@@ -1479,12 +1505,30 @@ export class TalentPanel {
     this.refresh();
   }
 
+  /** Everything a repaint draws. Unchanged, the kept panel builds nothing. */
+  private boardKey(talents: SaveTalents): string {
+    return JSON.stringify({
+      view: this.view,
+      tree: this.selectedTreeId,
+      node: this.selectedNodeId,
+      pact: this.selectedPactId,
+      reset: this.resetArmed,
+      ranks: talents.ranks,
+      earned: talents.earned,
+      free: pointsAvailable(talents, debugEconomyPolicy(this.scene.registry)),
+      art: this.scene.textures.exists(TALENT_ICON_SHEET.key),
+    });
+  }
+
   private refresh(): void {
     if (this.tornDown) return;
     // A repaint rebuilds the node taps, so a preview from the old board can be
     // pointing at a node that is no longer there.
     this.hideHoverPreview();
     const talents = this.talents();
+    const key = this.boardKey(talents);
+    if (key === this.paintKey) return;
+    this.paintKey = key;
     const free = pointsAvailable(
       talents,
       debugEconomyPolicy(this.scene.registry),
@@ -1536,18 +1580,47 @@ export class TalentPanel {
     );
   }
 
+  /** True while the panel is on screen (a closed panel stays built). */
+  get isOpen(): boolean {
+    return !this.closed && !this.tornDown;
+  }
+
+  /**
+   * Close without destroying: hide the overlay and keep the board, so the next
+   * open is a refresh instead of a rebuild of every node label.
+   */
+  close(): void {
+    if (this.tornDown || this.closed) return;
+    this.closed = true;
+    playUiSfx(this.scene, "panelClose");
+    this.hideHoverPreview();
+    this.modal.suspend();
+    this.onDismiss?.();
+  }
+
+  /** Show a closed panel again. An unchanged save paints nothing new. */
+  reopen(): void {
+    if (this.tornDown) throw new Error("TalentPanel.reopen after destroy");
+    if (!this.closed) return;
+    this.closed = false;
+    this.modal.resume();
+    playUiSfx(this.scene, "panelOpen");
+    this.refresh();
+  }
+
   destroy(): void {
     if (this.tornDown) return;
+    const wasOpen = !this.closed;
     this.tornDown = true;
-    playUiSfx(this.scene, "panelClose");
     this.scene.input.off("pointerdown", this.onPointerDown);
     this.scene.input.off("pointerup", this.onPointerUp);
     this.scene.input.off("pointercancel", this.onPointerCancel);
     this.scene.input.off("pointermove", this.onPointerMove);
     this.hideHoverPreview();
     this.scene.textures.off("addtexture", this.onTextureAdded);
+    if (this.modal.suspended) this.modal.resume();
     this.modal.close();
-    this.onDismiss?.();
+    if (wasOpen) this.onDismiss?.();
   }
 
   selectedTalentId(): string {
@@ -1563,6 +1636,7 @@ export class TalentPanel {
   }
 
   e2eTapTargets(): E2eTapTargets {
+    if (!this.isOpen) return {};
     const out: E2eTapTargets = {};
     const add = (id: string, btn: Button): void => {
       if (btn.container.alpha < 0.5) return;

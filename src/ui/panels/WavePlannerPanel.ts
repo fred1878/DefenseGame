@@ -34,6 +34,7 @@ export class WavePlannerPanel extends RosterPanelBase {
   private readonly onStart: (groups: WaveGroup[]) => void;
   private readonly layoutPicker: LayoutPicker;
   private readonly scroll: WavePlannerPanelScroll;
+  private pumpRows: () => boolean = () => false;
 
   constructor(
     scene: Phaser.Scene,
@@ -88,6 +89,8 @@ export class WavePlannerPanel extends RosterPanelBase {
     this.challengeRatingText = ui.challengeRatingText;
     this.startBtn = ui.startBtn;
     this.closeBtn = ui.closeBtn;
+    this.pumpRows = () => ui.pumpIdleRows();
+    scroll.afterScroll = () => ui.syncRows(scroll.scrollY);
     scroll.attach({
       listContent: ui.listContent,
       scrollTrack: ui.scrollTrack,
@@ -105,7 +108,23 @@ export class WavePlannerPanel extends RosterPanelBase {
     scroll.bindWheel();
   }
 
+  /**
+   * The frame that shows the panel again is a refresh, not a build. Idle
+   * construction resumes on the frame after, so a warm open measures nothing.
+   */
+  private skipIdle = false;
+
+  /** Build one not-yet-mounted roster row. The setup scene calls this each frame. */
+  pumpIdle(): void {
+    if (this.skipIdle) {
+      this.skipIdle = false;
+      return;
+    }
+    this.pumpRows();
+  }
+
   protected override afterReopen(): void {
+    this.skipIdle = true;
     this.scroll.applyScroll(this.scroll.scrollY);
     this.layoutPicker.refresh();
   }
