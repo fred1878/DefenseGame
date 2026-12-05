@@ -1,6 +1,11 @@
 import type Phaser from "phaser";
 import type { ScreenRect } from "../ui/layout/screenLayout";
 import { interactiveObjectScreenRect } from "../ui/touch/touchButton";
+import {
+  clipScreenRect,
+  readTouchDebugClip,
+  type TouchDebugClip,
+} from "./touchDebugClip";
 
 export type CollectInteractiveScreenRectsOptions = {
   /** Game objects to omit (e.g. touch-debug overlay graphics). */
@@ -44,28 +49,37 @@ export function collectInteractiveScreenRects(
   const out: ScreenRect[] = [];
   const camera = options?.camera ?? scene.cameras?.main;
 
-  const pushObject = (go: Phaser.GameObjects.GameObject): void => {
+  const pushObject = (
+    go: Phaser.GameObjects.GameObject,
+    clip: TouchDebugClip | null,
+  ): void => {
     if (skip.has(go) || seen.has(go)) return;
     const input = go.input;
     if (!go.active || !input?.enabled || !input.hitArea) return;
-    const rect = interactiveObjectScreenRect(go, camera);
-    if (!rect || rect.width <= 0 || rect.height <= 0) return;
+    const raw = interactiveObjectScreenRect(go, camera);
+    if (!raw || raw.width <= 0 || raw.height <= 0) return;
+    const rect = clip ? clipScreenRect(raw, clip) : raw;
+    if (!rect) return;
     seen.add(go);
     out.push(rect);
   };
 
-  const visit = (go: Phaser.GameObjects.GameObject): void => {
+  const visit = (
+    go: Phaser.GameObjects.GameObject,
+    parentClip: TouchDebugClip | null,
+  ): void => {
     if (skip.has(go) || !rendersForInput(go, camera)) return;
-    pushObject(go);
+    const clip = readTouchDebugClip(go) ?? parentClip;
+    pushObject(go, clip);
     const container = go as Phaser.GameObjects.Container;
     if (!container.list?.length) return;
     for (const child of container.list) {
-      visit(child as Phaser.GameObjects.GameObject);
+      visit(child as Phaser.GameObjects.GameObject, clip);
     }
   };
 
   for (const child of scene.children.list) {
-    visit(child as Phaser.GameObjects.GameObject);
+    visit(child as Phaser.GameObjects.GameObject, null);
   }
 
   return out;

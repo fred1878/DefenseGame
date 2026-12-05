@@ -6,11 +6,6 @@ import type { SaveDebug } from "./saveTypes";
 
 export function createDefaultSaveDebug(): SaveDebug {
   return {
-    showHitboxes: false,
-    showCombatRanges: false,
-    showTouchInput: false,
-    showEnemyPaths: false,
-    showFpsCounter: false,
     worldTextureFilter: "nearest",
     cameraRoundPixels: true,
     rendererRoundPixels: true,
@@ -35,11 +30,6 @@ export function normalizeSaveDebug(raw: unknown): SaveDebug {
   const volume = src.sfxVolumePercent;
   const scale = src.worldPixelScale;
   return {
-    showHitboxes: readBool(src.showHitboxes, base.showHitboxes),
-    showCombatRanges: readBool(src.showCombatRanges, base.showCombatRanges),
-    showTouchInput: readBool(src.showTouchInput, base.showTouchInput),
-    showEnemyPaths: readBool(src.showEnemyPaths, base.showEnemyPaths),
-    showFpsCounter: readBool(src.showFpsCounter, base.showFpsCounter),
     worldTextureFilter:
       filter === "linear" || filter === "hybrid" || filter === "nearest"
         ? filter
@@ -68,11 +58,6 @@ export function normalizeSaveDebug(raw: unknown): SaveDebug {
 
 /** Copy fields onto an existing object so other holders of that object see it. */
 export function assignSaveDebug(target: SaveDebug, source: SaveDebug): void {
-  target.showHitboxes = source.showHitboxes;
-  target.showCombatRanges = source.showCombatRanges;
-  target.showTouchInput = source.showTouchInput;
-  target.showEnemyPaths = source.showEnemyPaths;
-  target.showFpsCounter = source.showFpsCounter;
   target.worldTextureFilter = source.worldTextureFilter;
   target.cameraRoundPixels = source.cameraRoundPixels;
   target.rendererRoundPixels = source.rendererRoundPixels;

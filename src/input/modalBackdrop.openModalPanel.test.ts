@@ -178,15 +178,23 @@ describe("suspend / resume", () => {
     const popped = pops();
     expect(world.cameraFilter).toBe(5);
 
+    const live = { input: { enabled: true }, list: [] as unknown[] };
+    const alreadyOff = { input: { enabled: false }, list: [] as unknown[] };
+    (root as { list?: unknown[] }).list = [live, alreadyOff];
+
     modal.suspend();
     expect(modal.suspended).toBe(true);
     expect(root.visible).toBe(false);
     expect(root.active).toBe(false);
+    expect(live.input.enabled).toBe(false);
+    expect(alreadyOff.input.enabled).toBe(false);
     expect(pops()).toBe(popped + 1);
     expect(world.cameraFilter).toBe(0);
 
     modal.resume();
     expect(modal.suspended).toBe(false);
+    expect(live.input.enabled).toBe(true);
+    expect(alreadyOff.input.enabled).toBe(false);
     expect(root.visible).toBe(true);
     expect(root.active).toBe(true);
     expect(pushes()).toBe(pushed + 1);

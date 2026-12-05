@@ -33,22 +33,12 @@ import {
   debugInfiniteGold,
   debugInfiniteTalentPoints,
 } from "./debugEconomy";
-import {
-  getDebugFlags,
-  setShowCombatRanges,
-  setShowEnemyPaths,
-  setShowFpsCounter,
-  setShowHitboxes,
-  setShowTouchInput,
-} from "./DebugState";
 
-/** Live debug menu state (registry plus the SFX module). */
+/** Live debug menu state that belongs on the save (registry plus the SFX module). */
 export function readLiveDebugSettings(
   registry: Phaser.Data.DataManager,
 ): SaveDebug {
-  const flags = getDebugFlags(registry);
   return normalizeSaveDebug({
-    ...flags,
     worldTextureFilter: getDebugWorldTextureFilter(registry),
     cameraRoundPixels: getDebugCameraRoundPixels(registry),
     rendererRoundPixels: getDebugRendererRoundPixels(registry),
@@ -62,7 +52,7 @@ export function readLiveDebugSettings(
 
 /**
  * Push a save's debug block into the session. Call this whenever the live run
- * changes (boot, load slot, new game) so the previous run's toggles do not leak.
+ * changes (boot, load slot, new game). Draw overlays stay on the session.
  */
 export function applySaveDebugSettings(
   game: Phaser.Game,
@@ -70,11 +60,6 @@ export function applySaveDebugSettings(
 ): SaveDebug {
   const debug = normalizeSaveDebug(raw);
   const registry = game.registry;
-  setShowHitboxes(registry, debug.showHitboxes);
-  setShowCombatRanges(registry, debug.showCombatRanges);
-  setShowTouchInput(registry, debug.showTouchInput);
-  setShowEnemyPaths(registry, debug.showEnemyPaths);
-  setShowFpsCounter(registry, debug.showFpsCounter);
   registry.set(DEBUG_WORLD_TEXTURE_FILTER_KEY, debug.worldTextureFilter);
   registry.set(DEBUG_CAMERA_ROUND_PIXELS_KEY, debug.cameraRoundPixels);
   registry.set(DEBUG_RENDERER_ROUND_PIXELS_KEY, debug.rendererRoundPixels);
