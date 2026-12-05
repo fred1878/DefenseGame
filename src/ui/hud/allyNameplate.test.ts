@@ -5,7 +5,12 @@ import {
   createAllyNameplate,
   updateAllyNameplate,
 } from "./allyNameplate";
-import { asScene, fakeGameObject, fakeScene } from "../../test/fakeScene";
+import {
+  asScene,
+  fakeGameObject,
+  fakeScene,
+  type FakeGameObject,
+} from "../../test/fakeScene";
 
 vi.mock("../talentPanel/talentIcons", () => ({
   talentIconFrame: () => ({
@@ -25,7 +30,7 @@ describe("ally nameplate", () => {
 
   it("draws HP and swaps the disposition icon", () => {
     const scene = fakeScene({ textures: ["talent_icons_48"] });
-    const container = fakeGameObject("container", [], 10, 20);
+    const container = fakeGameObject("container", [10, 20]);
     const gfx = {
       clear: vi.fn(),
       fillStyle: vi.fn().mockReturnThis(),
@@ -46,7 +51,7 @@ describe("ally nameplate", () => {
         setTexture: vi.fn().mockReturnThis(),
       }),
     };
-    (container as { addAt: (c: unknown, i: number) => void }).addAt = vi.fn();
+    (container as FakeGameObject).addAt = vi.fn();
 
     const plate = createAllyNameplate(asScene(scene), 10, 20, 48);
     updateAllyNameplate(
