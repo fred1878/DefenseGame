@@ -359,7 +359,13 @@ describe("TownScene flows (real Phaser)", () => {
   });
   it("a fully upgraded town reads as the max growth stage", async () => {
     const save = getSave(town.registry);
-    save.buildings = { ...save.buildings, wall: 8, trader: 3, blacksmith: 3 };
+    save.buildings = {
+      ...save.buildings,
+      wall: 8,
+      trader: 3,
+      blacksmith: 3,
+      yard: 3,
+    };
     await restartTown();
     const texts = town.children.list.flatMap(textsUnder);
     expect(texts).toContain("Town Lv 6");
