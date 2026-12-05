@@ -126,6 +126,7 @@ export type DefenseSpellDirectorHost = {
   enemyIceStunFx: EnemyIceStunFxController;
   channelAreaStarted: boolean;
   shadowformEndsAt: number;
+  shadowformStartedAt: number;
   iceWallExpires: Array<{
     sprite: Phaser.Physics.Arcade.Image;
     expiresAt: number;

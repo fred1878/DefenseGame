@@ -160,6 +160,7 @@ export class DefenseRunState
   readonly enemyIceStunFx: EnemyIceStunFxController;
   channelAreaStarted = false;
   shadowformEndsAt = 0;
+  shadowformStartedAt = 0;
   iceWallExpires: IceWallExpiry[] = [];
   private pendingGroundCastId: string | null = null;
 
