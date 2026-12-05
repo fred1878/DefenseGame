@@ -1,14 +1,10 @@
 import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
 import { FLAT_STAT_LABELS, procLabel, spellLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
-import type { EconomyPolicy } from "../core/economyPolicy";
 import {
-  canLearn,
-  findTalent,
   lockReason,
   nodeEffectAt,
   pactRank,
-  pointsAvailable,
   pointsSpent,
   romanNumeral,
   rowGate,
@@ -264,39 +260,10 @@ export function nextStationStrip(
   for (let i = 0; i < catalog.config.rowGates.length; i++) {
     const need = rowGate(catalog, i + 1);
     if (spent < need) {
-      return `${need - spent} TO OPEN ${romanNumeral(i + 1)}`;
+      return `${need - spent} TO OPEN STATION ${romanNumeral(i + 1)}`;
     }
   }
   return "ALL OPEN";
-}
-
-/**
- * When the selected node is already maxed and a vigil is free, name the next
- * node that can take it. The open tree comes first, then the others.
- */
-export function nextRankHint(
-  catalog: TalentCatalog,
-  talents: SaveTalents,
-  selectedId: string,
-  policy?: EconomyPolicy,
-): string | null {
-  const loc = findTalent(catalog, selectedId);
-  if (!loc || talentRank(talents, selectedId) < loc.node.maxRank) return null;
-  if (pointsAvailable(talents, policy) < 1) return null;
-  const trees = [
-    loc.tree,
-    ...catalog.trees.filter((tree) => tree.id !== loc.tree.id),
-  ];
-  for (const tree of trees) {
-    const nodes = [...tree.nodes].sort((a, b) => a.station - b.station);
-    for (const node of nodes) {
-      if (node.id === selectedId) continue;
-      if (canLearn(catalog, talents, node.id, policy)) {
-        return `Next · ${node.name}`;
-      }
-    }
-  }
-  return null;
 }
 
 /** "ATTUNED 2/3" — the free tier for depth in one tree. */

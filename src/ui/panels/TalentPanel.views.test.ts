@@ -126,7 +126,7 @@ describe("TalentPanel views", () => {
       { registry: { [DEBUG_INFINITE_TALENT_POINTS_KEY]: true } },
     );
     expect(p.texts()).toContain("0 SPENT\n∞ AVAILABLE");
-    expect(p.texts()).toContain("2 TO OPEN II");
+    expect(p.texts()).toContain("2 TO OPEN STATION II");
     p.tapButton(p.ui.learnBtn.container);
     expect(p.save().talents.ranks.a1).toBe(1);
   });
@@ -164,16 +164,7 @@ describe("TalentPanel views", () => {
     expect(p.texts()).not.toContain("Alpha");
     expect(p.texts()).toContain("ALPHA · 0 SPENT");
     expect(p.texts()).toContain("0 SPENT\n4 AVAILABLE");
-    // Each chip shows its own spend, and a locked station shows its gate.
     expect(p.texts().filter((t) => t === "0")).toHaveLength(2);
-    expect(p.texts()).toContain("2");
-    expect(p.texts()).toContain("4");
-  });
-
-  it("names the next node that can take a vigil once this one is maxed", () => {
-    const p = openPanel({ talents: { ranks: { a1: 2 }, earned: 4 } });
-    p.ui.selectNode("a1");
-    expect(textOf(p.ui.statusText)).toBe("Next · A Two X");
   });
 
   it("lights a requirement link once both ends have a rank", () => {

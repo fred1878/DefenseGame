@@ -70,9 +70,9 @@
     "from": "Talent header",
     "medianMs": 2.3,
     "minMs": 1.93,
-    "objects": 135,
+    "objects": 131,
     "texts": 32,
-    "labels": 77,
+    "labels": 73,
     "textures": 2,
     "icons": 0
   },

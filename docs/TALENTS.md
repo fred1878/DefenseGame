@@ -353,14 +353,13 @@ All 21 pairs of the seven trees are on the ring; the gates are the same
 
 One tree per screen: an icon-only tree bar (each chip is the tree's icon, its
 rank count including zero, and three attunement pips), the vigil strip
-(`N TO OPEN III · TREE · N SPENT · ATTUNED n/3`, or `ALL OPEN` once every
-station gate is met), the flat board with connectors drawn behind the orbs,
+(`N TO OPEN STATION III · TREE · N SPENT · ATTUNED n/3`, or `ALL OPEN` once
+every station gate is met), the flat board with connectors drawn behind the orbs,
 the pacts nav row (`Pacts · N earned`), the node card, the attunement box and
 `LEARN · 1 VIGIL` / `RESET · FREE`. The strip's left side is how many more
 vigils open the next station; `N SPENT` beside the tree name is vigils spent
 in the open tree. The header pill, on two lines, is the purse: total vigils
-spent, then vigils still available. A locked station's numeral carries the
-absolute gate under the roman. Requirement links are parchment with a dark
+spent, then vigils still available. Requirement links are parchment with a dark
 edge until the parent is learned, gold once it is, and bright gold once the
 child is learned too. The crossbar sits just under the parent orb, and a
 same-column link steps outside the drawn name so it does not cut the label.
@@ -384,9 +383,8 @@ Node states are the three locks: **row-locked** (silhouette, no ring — the tot
 spend is short), **prerequisite-locked** (dull steel ring, dim icon and label),
 then **available** (gold-bright ring and glow), **partial** (gold ring, rank
 pill) and **maxed**. Selecting a chained node pulses the card line naming the
-parent it needs, with its rank. A maxed node with vigils still to spend names
-the next node that can take one (`Next · Flurry`); the learn button stays
-`MAXED`.
+parent it needs, with its rank. The learn button stays `MAXED` on a finished
+node.
 
 The pact screen is a ring: trees on the rim, one chord per pair, the pact's gem
 on one of two inner rings (28 px drawn, 40 px touch) so 21 of them do not pile

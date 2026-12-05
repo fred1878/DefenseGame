@@ -8,7 +8,6 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import {
   attunementLabel,
-  nextRankHint,
   nextStationStrip,
   effectLines,
   lockLine,
@@ -35,7 +34,6 @@ import {
   pointsSpent,
   resetTalents,
   romanNumeral,
-  rowGate,
   rowUnlocked,
   talentParents,
   talentRank,
@@ -342,7 +340,9 @@ export class TalentPanel {
       DG.goldBrightText,
       false,
       { align: "center" },
-    ).setOrigin(0.5);
+    )
+      .setOrigin(0.5)
+      .setVisible(false);
 
     const bw = (GAME.width - 2 * L.pad - 12) / 2;
     this.learnBtn = createTouchButton(
@@ -840,7 +840,7 @@ export class TalentPanel {
     this.add(
       this.barLayer,
       this.scene.add
-        .image(x + w / 2, L.barY + (empty ? 15 : 19), icon.key, icon.frame)
+        .image(x + w / 2 - 8, L.barY + (empty ? 15 : 19), icon.key, icon.frame)
         .setDisplaySize(size, size)
         .setTint(treeChipTint(selected, spent))
         .setAlpha(empty ? 0.45 : 1),
@@ -877,10 +877,10 @@ export class TalentPanel {
   private chipCount(x: number, w: number, spent: number): void {
     this.layerText(
       this.barLayer,
-      x + w - 7,
+      x + w - 5,
       L.barY + 18,
       String(spent),
-      10,
+      16,
       spent > 0 ? DG.goldBrightText : DG.textMuted,
     ).setOrigin(1, 0.5);
   }
@@ -1015,18 +1015,6 @@ export class TalentPanel {
         isOpen ? DG.goldBrightText : DG.textMuted,
         { fontFamily: PIXEL_FONT },
       ).setOrigin(0.5);
-      // The absolute gate. The strip says how many more vigils open the next one.
-      if (!isOpen) {
-        this.layerText(
-          this.boardLayer,
-          L.pad + L.stationGutter / 2,
-          y + 14,
-          String(rowGate(this.catalog, i + 1)),
-          10,
-          DG.textMuted,
-          { fontFamily: PIXEL_FONT },
-        ).setOrigin(0.5);
-      }
     });
   }
 
@@ -1627,15 +1615,6 @@ export class TalentPanel {
     // pointing at a node that is no longer there.
     this.hideHoverPreview();
     const talents = this.talents();
-    if (!this.resetArmed && this.view === "tree") {
-      const hint = nextRankHint(
-        this.catalog,
-        talents,
-        this.selectedNodeId,
-        debugEconomyPolicy(this.scene.registry),
-      );
-      if (hint) this.statusText.setText(hint);
-    }
     const key = this.boardKey(talents);
     if (key === this.paintKey) return;
     this.paintKey = key;
