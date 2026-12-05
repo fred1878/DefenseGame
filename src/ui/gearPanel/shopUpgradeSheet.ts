@@ -314,18 +314,26 @@ function buildSheet(
       originY: 0.5,
     });
     if (view.bought) {
-      const done = kit.button(
+      const doneW = SHEET_W - PAD * 2;
+      kit.button(
         SHEET_X + PAD,
         footY,
-        SHEET_W - PAD * 2,
+        doneW,
         44,
         "DONE",
         "neutral",
         null,
-        stop(() => hooks.close()),
+        () => {},
         { size: 13 },
       );
-      return { confirm: null, done: done.tap };
+      const doneTap = kit.tap(
+        SHEET_X + PAD,
+        footY,
+        doneW,
+        44,
+        stop(() => hooks.close()),
+      );
+      return { confirm: null, done: doneTap };
     }
     const confirmW = 250;
     const dismissX = SHEET_X + PAD + confirmW + 12;
