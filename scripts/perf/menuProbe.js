@@ -173,6 +173,24 @@
     probe.armed = null;
   };
 
+  /**
+   * Ready entries are a tap-target id, or `api:<method>:<value>` for screens
+   * whose open is not a new target (a report board swapping in place).
+   */
+  const readyAt = (entry) => {
+    if (entry.startsWith("api:")) {
+      const [method, want] = entry.slice(4).split(":");
+      try {
+        return (
+          String(window.__DEFENSEGAME_E2E__?.api?.[method]?.() ?? null) === want
+        );
+      } catch {
+        return false;
+      }
+    }
+    return tapTargets()[entry] != null;
+  };
+
   /** rAF loop: ready = targets reported; frame = the next rAF; then 500 ms tail. */
   const watch = (a) => {
     const s = {
@@ -190,8 +208,7 @@
       const spent = deltaSince(s.prev);
       s.prev = snapshot();
       if (s.readyAt === null) {
-        const t = tapTargets();
-        if (a.ready.every((id) => t[id] != null)) {
+        if (a.ready.every(readyAt)) {
           s.readyAt = now;
           s.work = workSince(a);
         }

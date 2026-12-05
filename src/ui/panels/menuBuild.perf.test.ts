@@ -10,8 +10,11 @@ import {
 import { fakeScene, asScene } from "../../test/fakeScene";
 import { rosterStore } from "../../test/rosterStore";
 import { getSpellCatalog } from "../../content/spells";
+import type { NightLootSummary } from "../../gear/nightLootSummary";
+import { buildNightReport } from "../../gear/nightReportView";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import { EndlessModePanel } from "./EndlessModePanel";
+import { NightReportPanel } from "./NightReportPanel";
 import { InventoryPanel } from "./InventoryPanel";
 import { SpellBarSortPanel } from "./SpellBarSortPanel";
 import { ShopPanel } from "./ShopPanel";
@@ -271,6 +274,165 @@ function talentsMenu(): MenuSpec {
       return countBuild(scene, panel, icons);
     },
   };
+}
+
+/** A night-end card with telemetry-rich boards: the late-game worst case. */
+function nightReportMenu(
+  tab: "overview" | "damage" | "spells" | "field",
+): MenuSpec {
+  return {
+    menu: `report${tab[0]!.toUpperCase()}${tab.slice(1)}`,
+    from: "Night-end card",
+    build: () => {
+      const scene = fakeScene({ bitmapFont: true });
+      const panel = new NightReportPanel(
+        asScene(scene),
+        richNightReport(),
+        () => undefined,
+      );
+      if (tab !== "overview") tapReportTab(scene, tab);
+      return countBuild(scene, panel);
+    },
+  };
+}
+
+/** The tap plate the kit made for a testid, fired like a real pointer-up. */
+function tapReportTab(scene: ReturnType<typeof fakeScene>, tab: string): void {
+  const testid = `defense-report-tab-${tab}`;
+  const zone = scene
+    .made("rectangle")
+    .filter((go) =>
+      go
+        .callsTo("setData")
+        .some((call) => call[0] === "testid" && call[1] === testid),
+    )
+    .at(-1);
+  if (!zone) throw new Error(`no tap zone for ${testid}`);
+  zone.emit("pointerup");
+}
+
+function richNightReport() {
+  const summary: NightLootSummary = {
+    won: true,
+    night: 18,
+    headline: "Night 18 defended!",
+    flavor: "Dawn breaks over the settlement.",
+    progressNote: "Campaign advances — next defense is night 19.",
+    goldEarned: 180,
+    goldTotal: 1240,
+    goldEarnedText: "+180 gold",
+    goldTotalText: "1240 gold",
+    items: [
+      {
+        name: "Warden's Cinderblade",
+        rarityLabel: "Rare",
+        color: "#facc15",
+        sold: false,
+      },
+      { name: "Ash Ring", rarityLabel: "Magic", color: "#60a5fa", sold: true },
+      {
+        name: "Ember Sigil",
+        rarityLabel: "Magic",
+        color: "#60a5fa",
+        sold: false,
+      },
+    ],
+    emptyLootText: null,
+    soldCount: 1,
+    soldGold: 6,
+    soldNote: "1 item auto-sold because the bag was full (6 gold)",
+    wallHp: 74,
+    wallHpMax: 100,
+    wallDamage: 26,
+    wallText: "74 / 100 HP",
+    wallRatio: 0.74,
+    wallFill: 0x4ade80,
+    structureNote: "Lost 2 palisades · repair 38g",
+    vigilsEarned: 1,
+  };
+  const spells = Object.fromEntries(
+    [
+      "fire_bolt",
+      "meteor",
+      "frost_nova",
+      "chain_lightning",
+      "holy_ward",
+      "ember_rain",
+    ].map((id, i) => [
+      id,
+      {
+        id,
+        name: id.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
+        school: (i % 2 ? "lightning" : "fire") as "fire" | "lightning",
+        casts: 34 - i * 4,
+        hits: 33 - i * 4,
+        crits: 6 - (i % 3),
+        damage: 3180 - i * 320,
+      },
+    ]),
+  );
+  return buildNightReport(summary, {
+    slain: 68,
+    spawned: 72,
+    playerHp: 142,
+    playerHpMax: 220,
+    telemetry: {
+      dealt: { weapon: 9840, spells: 7610, structures: 5120, allies: 1610 },
+      taken: { melee: 620, ranged: 410, lingering: 310 },
+      kills: { weapon: 32, spells: 21, structures: 12, allies: 3 },
+      spellSchools: { fire: 7000, lightning: 610 },
+      landed: { allies: 620, structures: 3980, wall: 26 },
+      mitigation: {
+        incoming: 2000,
+        landed: 1340,
+        dodged: 4,
+        healed: 340,
+        lifesteal: 186,
+      },
+      spells,
+      enemies: {
+        grunt: { id: "grunt", name: "Grunt", spawned: 28, slain: 28 },
+        bruiser: { id: "bruiser", name: "Bruiser", spawned: 12, slain: 11 },
+        lobber: { id: "lobber", name: "Lobber", spawned: 9, slain: 9 },
+      },
+      structures: {
+        arrow_turret: {
+          id: "arrow_turret",
+          label: "Arrow turret",
+          dealt: 2240,
+          taken: 900,
+          lost: 1,
+        },
+        palisade: {
+          id: "palisade",
+          label: "Palisades",
+          dealt: 0,
+          taken: 2620,
+          lost: 2,
+        },
+        keg: { id: "keg", label: "Powder keg", dealt: 880, taken: 0, lost: 1 },
+      },
+      waves: [
+        { label: "Wave 1", spawned: 4 },
+        { label: "Wave 2", spawned: 9 },
+        { label: "Wave 3", spawned: 12 },
+        { label: "Wave 4", spawned: 15 },
+      ],
+      moments: [
+        { atMs: 161000, text: "Palisades fell" },
+        { atMs: 192000, text: "Wall bottomed at 61 HP" },
+      ],
+      allies: { raised: 6, lost: 2, kills: 29, damage: 1610 },
+      spellsCast: 81,
+      spellsInterrupted: 2,
+      manualCasts: 50,
+      autoCasts: 29,
+      biggestHit: { amount: 1180, label: "Meteor · Bruiser" },
+      wallLow: 61,
+      wallLowAtMs: 192000,
+      elapsedMs: 278000,
+    },
+  });
 }
 
 function measure(spec: MenuSpec): Row {
@@ -574,6 +736,10 @@ describe.skipIf(!enabled)("Town menu build perf", () => {
       bagMenu(),
       talentsMenu(),
       spellSortMenu(),
+      nightReportMenu("overview"),
+      nightReportMenu("damage"),
+      nightReportMenu("spells"),
+      nightReportMenu("field"),
     ];
     const rows = specs.map(measure).sort((a, b) => b.medianMs - a.medianMs);
 

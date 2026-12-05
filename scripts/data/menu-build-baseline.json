@@ -1,9 +1,31 @@
 [
   {
+    "menu": "reportDamage",
+    "from": "Night-end card",
+    "medianMs": 5.1,
+    "minMs": 2.62,
+    "objects": 237,
+    "texts": 30,
+    "labels": 153,
+    "textures": 2,
+    "icons": 0
+  },
+  {
+    "menu": "reportSpells",
+    "from": "Night-end card",
+    "medianMs": 4.15,
+    "minMs": 2.65,
+    "objects": 249,
+    "texts": 37,
+    "labels": 176,
+    "textures": 2,
+    "icons": 0
+  },
+  {
     "menu": "bag",
     "from": "Gear header",
-    "medianMs": 3.54,
-    "minMs": 3.13,
+    "medianMs": 3.07,
+    "minMs": 2.89,
     "objects": 206,
     "texts": 0,
     "labels": 45,
@@ -11,32 +33,10 @@
     "icons": 0
   },
   {
-    "menu": "blacksmith",
-    "from": "Moon Brazier",
-    "medianMs": 3.18,
-    "minMs": 2.17,
-    "objects": 117,
-    "texts": 0,
-    "labels": 49,
-    "textures": 3,
-    "icons": 0
-  },
-  {
-    "menu": "talents",
-    "from": "Talent header",
-    "medianMs": 2.84,
-    "minMs": 2.4,
-    "objects": 123,
-    "texts": 66,
-    "labels": 66,
-    "textures": 0,
-    "icons": 0
-  },
-  {
     "menu": "trader",
     "from": "Market Stall",
-    "medianMs": 2.78,
-    "minMs": 2.1,
+    "medianMs": 2.93,
+    "minMs": 2.19,
     "objects": 70,
     "texts": 0,
     "labels": 26,
@@ -44,10 +44,21 @@
     "icons": 0
   },
   {
+    "menu": "blacksmith",
+    "from": "Moon Brazier",
+    "medianMs": 2.77,
+    "minMs": 2.35,
+    "objects": 117,
+    "texts": 0,
+    "labels": 49,
+    "textures": 3,
+    "icons": 0
+  },
+  {
     "menu": "wavePlannerLate",
     "from": "Plague Clinic",
-    "medianMs": 2.27,
-    "minMs": 2.2,
+    "medianMs": 2.67,
+    "minMs": 2.26,
     "objects": 308,
     "texts": 87,
     "labels": 87,
@@ -55,10 +66,54 @@
     "icons": 0
   },
   {
+    "menu": "talents",
+    "from": "Talent header",
+    "medianMs": 2.64,
+    "minMs": 2.34,
+    "objects": 123,
+    "texts": 66,
+    "labels": 66,
+    "textures": 0,
+    "icons": 0
+  },
+  {
+    "menu": "spellSort",
+    "from": "Daylit Beacon",
+    "medianMs": 2.44,
+    "minMs": 2.23,
+    "objects": 199,
+    "texts": 102,
+    "labels": 102,
+    "textures": 0,
+    "icons": 0
+  },
+  {
+    "menu": "reportOverview",
+    "from": "Night-end card",
+    "medianMs": 2.16,
+    "minMs": 2.06,
+    "objects": 112,
+    "texts": 21,
+    "labels": 74,
+    "textures": 2,
+    "icons": 0
+  },
+  {
+    "menu": "reportField",
+    "from": "Night-end card",
+    "medianMs": 2.11,
+    "minMs": 2.01,
+    "objects": 179,
+    "texts": 29,
+    "labels": 117,
+    "textures": 2,
+    "icons": 0
+  },
+  {
     "menu": "wavePlanner",
     "from": "Plague Clinic",
-    "medianMs": 1.9,
-    "minMs": 1.68,
+    "medianMs": 2.09,
+    "minMs": 1.94,
     "objects": 164,
     "texts": 47,
     "labels": 47,
@@ -68,8 +123,8 @@
   {
     "menu": "endlessLate",
     "from": "Haunted Well",
-    "medianMs": 1.81,
-    "minMs": 1.57,
+    "medianMs": 1.92,
+    "minMs": 1.79,
     "objects": 165,
     "texts": 55,
     "labels": 55,
@@ -79,22 +134,11 @@
   {
     "menu": "endless",
     "from": "Haunted Well",
-    "medianMs": 1.33,
-    "minMs": 1.27,
+    "medianMs": 1.46,
+    "minMs": 1.26,
     "objects": 93,
     "texts": 31,
     "labels": 31,
-    "textures": 0,
-    "icons": 0
-  },
-  {
-    "menu": "spellSort",
-    "from": "Daylit Beacon",
-    "medianMs": 2.09,
-    "minMs": 1.92,
-    "objects": 199,
-    "texts": 102,
-    "labels": 102,
     "textures": 0,
     "icons": 0
   }

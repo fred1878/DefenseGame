@@ -1,7 +1,9 @@
-# Town menu open time: diagnosis and benchmark
+# Menu open time: diagnosis and benchmark
 
 Why the Endless, Wave Planner, Trader and Blacksmith menus are slow to open from
-Town, what to try, and how to measure it. Measured 30 Nov 2026 on `origin/main`
+Town, what to try, and how to measure it. The same pipeline now also measures
+the four night-end report boards (Overview, Damage, Spells, Field), opened from
+the night-end card. Measured 30 Nov 2026 on `origin/main`
 ab84edad. **No game code changed**: this branch adds the benchmark
 (`scripts/perf/menu-audit.mjs`, `scripts/perf/menuProbe.js`), the
 `menu-performance.yml` workflow and this note.
@@ -440,8 +442,11 @@ JavaScript.
 ## Headless build benchmark (no browser)
 
 `npm run perf:menus:headless` (`src/ui/panels/menuBuild.perf.test.ts`, `PERF=1`)
-builds every Town menu on the fake scene and ranks construction cost, so a
-change can be judged on a box without Playwright. It runs 2 warm-ups then 7
+builds every menu on the fake scene and ranks construction cost, so a change can
+be judged on a box without Playwright: the Town panels plus the night report's
+four boards. A report board is measured the way a player opens it — the Overview
+is built, then the board's tab is tapped — so its row includes the report frame
+and its own layer, not just the layer. It runs 2 warm-ups then 7
 builds per menu and prints the median; `objects` / `texts` / `labels` /
 `textures` / `icons` are deterministic counters (same build and save → same
 numbers on any machine), so they are the regression signal rather than the
@@ -467,6 +472,14 @@ charges the bake to the shop rows' millisecond column; real shaping is
 | 6 | endless (late game) | Haunted Well | 2.36 ms | 165 | 55 | 55 | 0 | 0 |
 | 7 | wave planner | Plague Clinic | 2.29 ms | 164 | 47 | 47 | 0 | 0 |
 | 8 | endless | Haunted Well | 1.53 ms | 93 | 31 | 31 | 0 | 0 |
+
+**Night report boards (4 Dec 2026).** Spells builds the most labels of any
+measured menu (249 objects / 176 labels; wave planner's late roster is
+308 / 87) and Damage is next (237 / 153), ahead of the bag (206 / 45). Overview
+(112 / 74) and Field (179 / 117) sit mid-pack. They are fully atlas-backed
+(20–37 canvas Texts, 2 textures), so the remaining cost is layout and the atlas
+bake, not per-label textures. Rows are `reportOverview`, `reportDamage`,
+`reportSpells`, `reportField`, and they gate like every other menu.
 
 The two "late game" rows build the same panels against a 16-rival roster
 instead of 8. Roster panels build one row per enemy (collapsed groups
@@ -512,6 +525,49 @@ well, so deleting the slow menu from the list is not a way to pass. The
 comparison lives in `src/ui/panels/menuBuildGate.ts`, with its own tests
 (`menuBuildGate.test.ts`) for the threshold boundary, missing and unmeasured
 rows, and the lowering merge.
+
+The e2e half covers the report too. `scripts/perf/menu-audit.mjs` boots a
+deterministic night-end card, then times the report link and each board tab
+through the real touch path. The night is seeded so the boards are not empty:
+night 18, four structure kinds on the wall side of the field (one damaged, one
+destroyed for the Field tab's meters and breach log), the first three instant
+projectile spells cast one at a time (the Spells tab's table), one kill, some
+damage, god mode and a forced win. The save is seeded and the page reloaded
+before the night starts, because Town keeps the save it booted with and
+overwrites the registry on `startNight`; the seeding itself is never timed.
+A tab is timed from the tab tap, with `menuProbe`'s ready predicate taken from
+the `nightReportBoard()` e2e API rather than a new tap target; the report is
+opened unmeasured first. On a base build without the report, the link is absent,
+and a base build with an older report has no Spells/Field tab, so those rows are
+reported as "not in this build" instead of timing out. When the two builds have
+different report boards, the report rows are printed but excluded from the A/B
+gate: a branch that adds a board must not fail on its own new panels. Menu ids:
+`nightReport`, `nightReportDamage`, `nightReportSpells`, `nightReportField`.
+
+Measured on this VM (Chromium, SwiftShader software GL, CPU×4, DPR 1, 3 fresh
+contexts, seeded night), the report's cold/warm medians are:
+
+| screen | tap→frame cold | warm | new Text | new objects | texture uploads | measureText |
+|---|---|---|---|---|---|---|
+| report link → Overview | 1,176 ms | 686 ms | 20 | 77 | 77 | 315 |
+| Damage tab | 850 ms | 955 ms | 9 | 61 | 36 | 75 |
+| Spells tab | 1,004 ms | 934 ms | 16 | 68 | 61 | 119 |
+| Field tab | 880 ms | 917 ms | 8 | 44 | 29 | 52 |
+
+The deterministic columns are identical on every run (3/3 for each row), which
+is what the gate compares; the millisecond columns on this box carried a lot of
+noise (warm rows up to 1,096 ms, no cold/warm ordering). The page reload that
+boots on the seeded save makes the report's cold open a genuinely cold page
+here, which is why the times are higher than a run where Town menus had already
+warmed the scene. Treat the absolute times as relative to this box.
+
+Spells is the heavier seeded board (68 objects, 61 uploads, 119 measureText)
+and Field the lighter one (44 / 29 / 52), but the gap is small: both are
+dominated by the fixed report frame and its section plates, and their measured
+content is three spell rows and four structure kinds respectively. "Damage from
+buildings" reads `None.` in this night, because a turret's damage depends on how
+long a live enemy stays in range; that part is left empty rather than making
+the counters depend on battle timing.
 
 CI runs the gate on every push as `npm run perf:menus:check` (the `verify` job,
 right after the coverage ratchet). It never asserts milliseconds — only the
