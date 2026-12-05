@@ -24,10 +24,11 @@ function registerWideFont(scene: ReturnType<typeof fakeScene>) {
   };
 }
 
-function makeCard(opts: { wideFont?: boolean } = {}) {
+function makeCard(opts: { wideFont?: boolean; skin?: typeof SKIN } = {}) {
+  const skin = opts.skin ?? SKIN;
   // The coin icon needs its strip loaded, or `kit.icon` skips the image.
   const scene = fakeScene({
-    textures: ["ui_icons_24"],
+    textures: ["ui_icons_24", "ui_icons_48"],
     bitmapFont: !!opts.wideFont,
   });
   if (opts.wideFont) registerWideFont(scene);
@@ -39,9 +40,9 @@ function makeCard(opts: { wideFont?: boolean } = {}) {
   const kit = new DgKit(
     asScene(scene),
     root as unknown as Phaser.GameObjects.Container,
-    SKIN,
+    skin,
   );
-  const card = createCard(kit, 20, 40, null, { skin: SKIN });
+  const card = createCard(kit, 20, 40, null, { skin });
   // Built after the card: anything the card builds later must stay below it.
   const marker = kit.box(0, 0, 1, 1, { fill: "#000000" });
   const texts = () => [...scene.made("text"), ...scene.made("bitmapText")];
@@ -116,6 +117,41 @@ describe("createCard", () => {
     // The rarity moved to the meta line, where it is a word.
     expect(ink("Sword")).toBe(SKIN.nameInk);
     expect(style("Sword").fontStyle).toBe("bold");
+  });
+
+  it("paints magic and epic in jewel ink on oak and keeps them on steel", () => {
+    const oak = makeCard({ skin: SHOP_SKINS.trader });
+    oak.card.show(
+      view({
+        tile: { icon: "sword", color: "#60a5fa", badge: "2" },
+        metaRarity: "MAGIC",
+      }),
+    );
+    expect(oak.ink("MAGIC")).toBe("#1e40af");
+    const magicMark = oak
+      .images()
+      .find((img) => img.last("setTint")?.[0] === 0x1e40af);
+    expect(magicMark).toBeDefined();
+    oak.card.show(
+      view({
+        tile: { icon: "gloves", color: "#C084FC", badge: "8" },
+        metaRarity: "EPIC",
+      }),
+    );
+    expect(oak.ink("EPIC")).toBe("#6b21a8");
+
+    const steel = makeCard();
+    steel.card.show(
+      view({
+        tile: { icon: "sword", color: "#60a5fa", badge: "2" },
+        metaRarity: "MAGIC",
+      }),
+    );
+    expect(steel.ink("MAGIC")).toBe("#60a5fa");
+    const steelMark = steel
+      .images()
+      .find((img) => img.last("setTint")?.[0] === 0x60a5fa);
+    expect(steelMark).toBeDefined();
   });
 
   it("reads rarity · slot under the name", () => {
