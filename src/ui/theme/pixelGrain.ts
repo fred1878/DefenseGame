@@ -43,8 +43,8 @@ const LIGHT_INK = "rgba(255, 237, 196, 0.07)";
  * six of those, one per distinct face; now it pays for one.
  */
 const SHEET_KEY = "dg-grain-sheet";
-const SHEET_W = 512;
-const SHEET_H = 128;
+const SHEET_W = 256;
+const SHEET_H = 64;
 
 /** Pixels of the face a texture from {@link grainTexture} must be cropped to. */
 export function grainCrop(
@@ -83,6 +83,27 @@ function paintGrain(
   }
 }
 
+/**
+ * The same sheet, cheaper: one tile painted block by block, then stamped across
+ * the rest. No block crosses a tile edge, so a stamp is pixel-for-pixel what
+ * painting that tile again would give (and the sheet costs 114 fills, not
+ * thousands, on the open that bakes it).
+ */
+function paintGrainStamped(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+): void {
+  paintGrain(ctx, Math.min(TILE, width), Math.min(TILE, height));
+  for (let ty = 0; ty < height; ty += TILE) {
+    for (let tx = 0; tx < width; tx += TILE) {
+      if (tx === 0 && ty === 0) continue;
+      ctx.drawImage(canvas, 0, 0, TILE, TILE, tx, ty, TILE, TILE);
+    }
+  }
+}
+
 /** Bakes `key` at `width`×`height`; false on a scene that cannot make a canvas. */
 function bake(
   scene: Phaser.Scene,
@@ -102,7 +123,12 @@ function bake(
     canvas.height = height;
     const ctx = canvas.getContext("2d");
     if (ctx) {
-      paintGrain(ctx, width, height);
+      // A face smaller than a tile would stamp past its own edge: paint it whole.
+      if (width >= TILE && height >= TILE) {
+        paintGrainStamped(canvas, ctx, width, height);
+      } else {
+        paintGrain(ctx, width, height);
+      }
       if (scene.textures.addCanvas(key, canvas)) return true;
     }
   }

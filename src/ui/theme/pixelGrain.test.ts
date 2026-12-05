@@ -44,9 +44,9 @@ describe("grainTexture", () => {
     const f = fakeScene();
     const key = grainTexture(asScene(f.scene), 60, 26);
     expect(key).toBe("dg-grain-sheet");
-    // The 512×128 sheet is 16×4 tiles of 32px, each tile 50 dark + 64 light
+    // The 256×64 sheet is 8×2 tiles of 32px, each tile 50 dark + 64 light
     // 2×2 blocks.
-    expect(f.rects).toHaveLength(16 * 4 * (50 + 64));
+    expect(f.rects).toHaveLength(8 * 2 * (50 + 64));
     expect(f.rects.every(([, , w, h]) => w === 2 && h === 2)).toBe(true);
     expect(f.inks).toContain("rgba(28, 18, 6, 0.07)");
     expect(f.inks).toContain("rgba(255, 237, 196, 0.07)");
