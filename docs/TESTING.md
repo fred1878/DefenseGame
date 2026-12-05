@@ -378,8 +378,8 @@ Under that hard cap sits a ratchet (`npm run check:complexity`, also in
 `verify` and CI). Every function at or above **20** is recorded per file in
 `scripts/data/complexity-baseline.json`; a file's count and its highest
 complexity may only go **down**. Growing either fails with the file and the
-numbers; shrinking either also fails, so the improvement is locked in instead
-of eroding:
+numbers. Shrinking either passes and is reported, so a refactor is never
+blocked by its own improvement; lock it in when convenient:
 
 ```bash
 npm run check:complexity                 # compare with the baseline
