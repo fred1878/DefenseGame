@@ -40,7 +40,7 @@ import {
   addPaperGrain,
   addParchmentDeskSheet,
 } from "./spellBarParchment";
-import { spellLabel, type SpellLabel } from "./spellBarLabels";
+import { spellSheetLabel, type SpellSheetLabel } from "./spellBarLabels";
 
 export type SlotView = {
   frame: Phaser.GameObjects.Rectangle;
@@ -49,8 +49,8 @@ export type SlotView = {
   icon: Phaser.GameObjects.Image;
   /** Light paper tag under the name, so it reads over any icon. */
   nameStrip: Phaser.GameObjects.Rectangle;
-  nameLabel: SpellLabel;
-  indexLabel: SpellLabel;
+  nameLabel: SpellSheetLabel;
+  indexLabel: SpellSheetLabel;
   autoBorder: Phaser.GameObjects.Rectangle;
 };
 
@@ -59,7 +59,7 @@ export type PoolChip = {
   poolSelectable: boolean;
   frame: Phaser.GameObjects.Rectangle;
   icon: Phaser.GameObjects.Image | null;
-  nameLabel: SpellLabel;
+  nameLabel: SpellSheetLabel;
 };
 
 /** Where the pool grid starts and how it steps, so a filter change can re-lay it out. */
@@ -167,7 +167,7 @@ export function buildSpellBarSortPanelUi(
 
   // The first label of the open, and the largest: it bakes the shared atlas
   // every smaller label on the sheet then draws from.
-  const title = spellLabel(
+  const title = spellSheetLabel(
     scene,
     root,
     GAME.width / 2,
@@ -271,7 +271,7 @@ export function buildSpellBarSortPanelUi(
       .setVisible(false);
     // Sits on the icon like the mockup's slot label, but bottom-anchored inside
     // the frame so a long name never crosses the slot's border.
-    const nameLabel = spellLabel(
+    const nameLabel = spellSheetLabel(
       scene,
       root,
       x,
@@ -298,7 +298,7 @@ export function buildSpellBarSortPanelUi(
       .setOrigin(0.5, 1)
       .setStrokeStyle(1, PARCHMENT.paper3, 0.45)
       .setVisible(false);
-    const indexLabel = spellLabel(scene, root, x, y, `${i + 1}`, {
+    const indexLabel = spellSheetLabel(scene, root, x, y, `${i + 1}`, {
       size: scaleUiX(22),
       color: PARCHMENT_CSS.paper3,
       originX: 0.5,
@@ -591,7 +591,7 @@ function renderPoolHeader(
     row.pages > 1
       ? `Known spells (${row.count}) · ${row.page + 1}/${row.pages}`
       : `Known spells (${row.count})`;
-  const caption = spellLabel(scene, layer, GAME.width / 2, 0, label, {
+  const caption = spellSheetLabel(scene, layer, GAME.width / 2, 0, label, {
     size: scaleUiX(13),
     color: PARCHMENT_CSS.ink3,
     originX: 0.5,
@@ -670,7 +670,7 @@ function parchmentButton(
   // contrast runs the other way, so the ink label is drawn here instead.
   button.setLabel("");
   button.container.add(
-    spellLabel(scene, button.container, 0, 0, label, {
+    spellSheetLabel(scene, button.container, 0, 0, label, {
       size: scaleUiX(13),
       color:
         fill === PARCHMENT.wax ? PARCHMENT_CSS.paperPanel : PARCHMENT_CSS.ink,
@@ -727,7 +727,7 @@ export function renderSpellPoolSchoolChips(
         selected ? 1 : 0.6,
       )
       .setStrokeStyle(1, selected ? PARCHMENT.wax : PARCHMENT.paper3);
-    const text = spellLabel(scene, layer, x, y, label, {
+    const text = spellSheetLabel(scene, layer, x, y, label, {
       size: scaleUiX(9),
       color: selected ? PARCHMENT_CSS.wax : PARCHMENT_CSS.ink2,
       originX: 0.5,
@@ -779,7 +779,7 @@ function renderSpellPoolGrid(
       )
       .setStrokeStyle(1, poolSelectable ? PARCHMENT.paper3 : PARCHMENT.paper3);
     const icon = tryAddSpellIcon(scene, x, y, def, grid.cell);
-    const nameLabel = spellLabel(
+    const nameLabel = spellSheetLabel(
       scene,
       layer,
       x,
