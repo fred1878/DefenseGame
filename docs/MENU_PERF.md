@@ -340,8 +340,8 @@ open pays is **not our JavaScript**:
 So on this runner the constant task is **one frame rasterised on the CPU and
 composited** through SwiftShader — not label uploads and not our JavaScript. The
 worst-frame probe says the same: on all four of the report's boards the gap
-starts with the panel already up and holds only the scene's 9 draw calls, with 0
-texture uploads, 0 `measureText` and 0 px uploaded inside it.
+starts with the panel already up and holds only the scene's 8–10 draw calls,
+with 0 texture uploads, 0 `measureText` and 0 px uploaded inside it.
 
 **How much of it is the capture method.** Re-running the same board on the same
 build with the profiler off, 2 runs per rate, cold and warm (5 Dec 2026, night
