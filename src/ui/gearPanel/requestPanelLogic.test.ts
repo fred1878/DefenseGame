@@ -36,10 +36,13 @@ const sword = (uid: number, rarity: ItemInstance["rarity"] = "common") => ({
   affixes: [],
 });
 
+/** The fixture's one unique, named so the test can read its rarity. */
+const UNIQUE_ID = Object.keys(catalog.uniques)[0]!;
+
 const REQUESTS: BuyRequest[] = [
   { kind: "base", baseId: "rusty_sword" },
   { kind: "type", itemType: "ring", minRarity: "rare" },
-  { kind: "unique", uniqueId: Object.keys(catalog.uniques)[0]! },
+  { kind: "unique", uniqueId: UNIQUE_ID },
 ];
 
 function save(items: ItemInstance[] = [sword(1), sword(2, "magic")]): SaveGame {
@@ -122,12 +125,9 @@ describe("requestPanelLogic", () => {
       lead: "Nothing in your bag",
       changes: [],
     });
-    const unique = catalog.uniques[REQUESTS[2]!.uniqueId as string]!;
-    if (unique) {
-      expect(cards[2]!.metaRarity).toBe(
-        catalog.rarities[unique.rarity].label.toUpperCase(),
-      );
-    }
+    expect(cards[2]!.metaRarity).toBe(
+      catalog.rarities[catalog.uniques[UNIQUE_ID]!.rarity].label.toUpperCase(),
+    );
     // Only the cards on the page walk the bag: an off-page card keeps its slot,
     // its rarity line and the request's own tag, without a match or a band.
     const off = requestCards(trader, save(), wants(0), {
