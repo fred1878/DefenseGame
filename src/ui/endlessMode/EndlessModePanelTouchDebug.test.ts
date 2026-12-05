@@ -51,4 +51,33 @@ describe("collectEndlessModeTouchDebugScreenRects leftover branches", () => {
     expect(out.length).toBe(3);
     rect.mockRestore();
   });
+
+  it("clips a row that hangs out of the viewport", () => {
+    const rect = vi
+      .spyOn(touchButton, "interactiveObjectScreenRect")
+      .mockReturnValue(null);
+    const overhang = { enemyId: "grunt", bg: { y: 5 } } as EnemyRow;
+    const scroll = {
+      scrollY: 0,
+      capControlCenter: () => null,
+    } as unknown as EndlessModePanelScroll;
+    const out = collectEndlessModeTouchDebugScreenRects({
+      layout,
+      scroll,
+      rows: [overhang],
+      listViewport: {} as never,
+      scrollTrack: {} as never,
+      scrollThumb: {} as never,
+      infiniteHpBg: {} as never,
+      startBtn: null,
+      closeBtn: null,
+    });
+    expect(out).toContainEqual({
+      x: layout.listLeft,
+      y: layout.listTop,
+      width: layout.nameColW,
+      height: 30,
+    });
+    rect.mockRestore();
+  });
 });

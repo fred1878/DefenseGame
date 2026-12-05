@@ -32,19 +32,18 @@ describe("normalizeSaveDebug", () => {
     });
     expect(debug).toEqual({
       ...createDefaultSaveDebug(),
-      showHitboxes: true,
-      showEnemyPaths: true,
       worldTextureFilter: "linear",
       cameraRoundPixels: false,
       sfxVolumePercent: 100,
       worldPixelScale: 3,
       infiniteGold: true,
     });
+    expect(debug).not.toHaveProperty("showHitboxes");
+    expect(debug).not.toHaveProperty("showEnemyPaths");
   });
 
   it("survives a night result on the same debug object", () => {
     const save = createNewSave();
-    save.debug.showFpsCounter = true;
     save.debug.infiniteTalentPoints = true;
     const next = applyNightResult(save, {
       won: true,
@@ -53,7 +52,7 @@ describe("normalizeSaveDebug", () => {
       night: save.night,
     });
     expect(next.debug).toBe(save.debug);
-    expect(next.debug.showFpsCounter).toBe(true);
+    expect(next.debug.infiniteTalentPoints).toBe(true);
     expect(next.gold).toBe(save.gold + 4);
   });
 
@@ -62,10 +61,10 @@ describe("normalizeSaveDebug", () => {
     const copy = { debug: shared };
     assignSaveDebug(shared, {
       ...createDefaultSaveDebug(),
-      showTouchInput: true,
+      infiniteGold: true,
       sfxVolumePercent: 25,
     });
-    expect(copy.debug.showTouchInput).toBe(true);
+    expect(copy.debug.infiniteGold).toBe(true);
     expect(copy.debug.sfxVolumePercent).toBe(25);
   });
 });

@@ -15,6 +15,7 @@ import {
 import type { DamageType } from "../../combat/rules/DamageSystem";
 import type { DamageDelivery } from "../../combat/rules/damageTypes";
 import type { PlayerProjectile } from "../../entities/Projectile";
+import type { StructureTypeId } from "../../structures/structureTypes";
 import {
   blastVictims,
   type CombatTarget,
@@ -61,6 +62,8 @@ export type StructureCombatHost = {
     amount: number,
     damageType: DamageType,
     delivery: DamageDelivery,
+    /** The firing structure's type id, for the report's per-kind rows. */
+    sourceId?: string,
   ) => void;
   slow: (targetId: string, slowFraction: number, durationMs: number) => void;
   wu: (atDefault2x: number) => number;
@@ -101,7 +104,7 @@ export type DefenseStructuresInput = {
    */
   persists: boolean;
   /** HP a hit actually removed (night report telemetry). */
-  onDamaged?: (amount: number) => void;
+  onDamaged?: (amount: number, typeId: StructureTypeId) => void;
 };
 
 /** Night-time structures: art, Arcade colliders, HP. Pure rules live in `src/structures/`. */
@@ -217,12 +220,13 @@ export class DefenseStructures {
     if (!host) return;
     const cfg = getStructuresConfig();
     const targets = host.targets();
-    const sinks: TrapSinks = {
-      hurt: (id, amount, delivery) => host.hurt(id, amount, "impact", delivery),
-      slow: (id, pct, ms) => host.slow(id, pct, ms),
-    };
     for (const entry of this.entries.values()) {
       const r = entry.runtime;
+      const sinks: TrapSinks = {
+        hurt: (id, amount, delivery) =>
+          host.hurt(id, amount, "impact", delivery, r.typeId),
+        slow: (id, pct, ms) => host.slow(id, pct, ms),
+      };
       const stats = levelStats(cfg.types[r.typeId], r.level);
       if (r.typeId === "spike_trap") {
         this.tickSpike(entry, stats, targets, dtMs, sinks);
@@ -329,7 +333,7 @@ export class DefenseStructures {
     const radius = host.wu(stats.radiusWu ?? 80);
     const damage = kegBlastDamage(stats, mul, mul > 1);
     for (const id of blastVictims(r.rect.x, r.rect.y, radius, host.targets())) {
-      host.hurt(id, damage, "fire", "blast");
+      host.hurt(id, damage, "fire", "blast", r.typeId);
     }
     this.spawnExplosion(r.rect.x, r.rect.y, radius);
     for (const other of this.runtimes) {
@@ -475,7 +479,9 @@ export class DefenseStructures {
     const { runtime } = entry;
     const hpBefore = runtime.hp;
     const destroyed = damageStructureRuntime(runtime, amount);
-    if (runtime.hp < hpBefore) this.input.onDamaged?.(hpBefore - runtime.hp);
+    if (runtime.hp < hpBefore) {
+      this.input.onDamaged?.(hpBefore - runtime.hp, runtime.typeId);
+    }
     const solidIndex = this.solidIndex.get(runtime.uid);
     if (solidIndex !== undefined) {
       const bucket = hpBucket(runtime.hp, runtime.hpMax);

@@ -1,7 +1,9 @@
-# Town menu open time: diagnosis and benchmark
+# Menu open time: diagnosis and benchmark
 
 Why the Endless, Wave Planner, Trader and Blacksmith menus are slow to open from
-Town, what to try, and how to measure it. Measured 30 Nov 2026 on `origin/main`
+Town, what to try, and how to measure it. The same pipeline now also measures
+the four night-end report boards (Overview, Damage, Spells, Field), opened from
+the night-end card. Measured 30 Nov 2026 on `origin/main`
 ab84edad. **No game code changed**: this branch adds the benchmark
 (`scripts/perf/menu-audit.mjs`, `scripts/perf/menuProbe.js`), the
 `menu-performance.yml` workflow and this note.
@@ -335,22 +337,42 @@ open pays is **not our JavaScript**:
 * The remaining JS (Phaser's `save`, `e.exports`, `syncFont`, `initialize`) is
   single-digit milliseconds per function.
 
-So on this runner the constant task is texture rasterisation and upload through
-SwiftShader's software WebGL — a CI artifact in absolute terms, since a real GPU
-does that off-thread. It also sets the priority: cutting object and text counts
-(what the shop work does) shrinks the *named* JS and the counters, but cannot
-move these tap→frame medians much, because the time is not in JS. The levers
-that would are fewer pixels drawn per open (Town still renders behind the panel)
-and less to upload, not less JavaScript.
+So on this runner the constant task is **one frame rasterised on the CPU and
+composited** through SwiftShader — not label uploads and not our JavaScript. The
+worst-frame probe says the same: on all four of the report's boards the gap
+starts with the panel already up and holds only the scene's 8–10 draw calls,
+with 0 texture uploads, 0 `measureText` and 0 px uploaded inside it.
+
+**How much of it is the capture method.** Re-running the same board on the same
+build with the profiler off, 2 runs per rate, cold and warm (5 Dec 2026, night
+report Spells, E2E `dist`, DPR 1):
+
+| cpu | longest task ms | long-task total ms | tap→frame ms |
+|---|---:|---:|---:|
+| x1 | 287 / 269 / 309 / 272 | 528–793 | 741 / 1042 / 1013 / 1052 |
+| x4 | 357 / 400 / 403 / 386 | 704–1,124 | 1217 / 1460 / 1583 / 1162 |
+
+x4 adds ~110 ms to a ~280 ms floor, so ~70–75 % of the stall is
+throttle-invariant: a fixed amount of raster/composite work per open, which is
+what a software rasteriser costs, not CPU throughput. The profiler adds nothing
+on top (profiled cold Spells 1393 ms against 1400 ms unprofiled). At DPR 3 the
+same gap grows with the frame, as the frame section below reads.
+
+It also sets the priority: cutting object and text counts (what the shop work
+does) shrinks the *named* JS and the counters, but cannot move these tap→frame
+medians much, because the time is not in JS. The levers that would are fewer
+pixels drawn per open (Town still renders behind the panel) and less to upload,
+not less JavaScript.
 
 **The report labels that task now.** Under the summary table, `menu-audit.mjs`
 prints a "What the constant long task is" block, computed from the profiles of
 that run: the median longest task and the share of sampled time in V8's
 `(program)` bucket plus `texImage2D`. Someone reading the CI summary (or an
-`--cpuprofile` PR audit) gets "~340 ms of native canvas → texture work, not our
-JavaScript" next to the numbers instead of a long task with no owner. The block
-only appears when opens were profiled, because the percentages come from those
-samples.
+`--cpuprofile` PR audit) gets "~340 ms of one frame rasterised on the CPU, not
+our JavaScript", the paired x1/x4 reading that shows it is the rasteriser, and
+the probe's zero uploads inside the gap, next to the numbers instead of a long
+task with no owner. The block only appears when opens were profiled, because the
+percentages come from those samples.
 
 ### Why a warm reopen still re-rendered 98 labels
 
@@ -427,11 +449,46 @@ and the ~345 ms task every open pays is rasterisation, so the next lever there
 is fewer pixels drawn per open (Town still renders behind the panel), not less
 JavaScript.
 
+## Where the assets arrive (cold boot waterfall)
+
+A fresh profile (no cache, no service worker; E2E `dist`, local HTTP/1.1, cpu
+x4) recorded every request from navigation to the end of the Town prefetch plus
+the `performance` marks, 2 runs. 337 network requests / 5.3 MB uncompressed
+(the local server does not gzip; GitHub Pages serves ~1.8 MB to Town).
+
+| what | requests | KB | first start ms | last end ms |
+|---|---:|---:|---:|---:|
+| JS (phaser 1.0 MB, GameState 265 KB, gameMain 253 KB, Defense 244 KB) | 21 | 2,024 | 23 | 3,154 |
+| town atlases (boot batch) | 12 | 725 | 789 | 1,623 |
+| UI parts | 62 | 261 | 813 | 3,114 |
+| data JSON | 20 | 279 | 860 | 3,134 |
+| fonts | 5 | 112 | 855 | 4,160 |
+| **spell bar icons** | **23** | **36** | **2,961** | **3,093** |
+| talent icons | 1 | 120 | 4,148 | 4,154 |
+| combat sprites | 170 | 1,100 | 4,368 | 9,080 |
+| combat FX (+ spell FX) | 43 | 430 | 9,047 | 9,995 |
+| SFX | 15 | 163 | 11,704 | 11,743 |
+
+Marks: boot assets 780 → 2,278 ms, Town handoff 2,373 ms, prefetch
+2,959 → 12,342 ms. Before the handoff the boot pulls **2.9 MB in 195
+requests**; the prefetch then adds 2.4 MB.
+
+The spell bar's 23 icons are already the prefetch's first batch: 36 KB, done at
+2.96–3.09 s, **9.2 s before the prefetch settles** and 0.7 % of the boot. Moving
+them ahead of the town atlases would delay Town's first paint for assets the
+night cannot use sooner — a night start is gated on the whole prefetch
+(`isNightReady`), and the report opens only after it. The cold-start bytes are
+elsewhere: JS, the two town atlases, and the 1.1 MB of combat sprites the
+prefetch pulls afterwards.
+
 ## Caveats
 
 * CI and this box render WebGL with SwiftShader (CPU), which inflates GPU-side
   time (texture uploads, frame render); ms are comparable within a run, not to
   a phone. The counters are exact.
+* The constant long task is mostly that rasteriser, not CPU work: x4 CPU adds
+  ~110 ms to a ~280 ms floor on the same board (x1 vs x4, 5 Dec 2026). Read it
+  as one software-rendered frame per open; see "What the profiles name".
 * Trader stock is rolled with a random seed on first open, so trader counters
   wobble by a few objects run to run (242–249 Text); the 10 % / 10-object
   floor absorbs it. Pinning the shop seed in the E2E API would make it exact.
@@ -442,8 +499,11 @@ JavaScript.
 ## Headless build benchmark (no browser)
 
 `npm run perf:menus:headless` (`src/ui/panels/menuBuild.perf.test.ts`, `PERF=1`)
-builds every Town menu on the fake scene and ranks construction cost, so a
-change can be judged on a box without Playwright. It runs 2 warm-ups then 7
+builds every menu on the fake scene and ranks construction cost, so a change can
+be judged on a box without Playwright: the Town panels plus the night report's
+four boards. A report board is measured the way a player opens it — the Overview
+is built, then the board's tab is tapped — so its row includes the report frame
+and its own layer, not just the layer. It runs 2 warm-ups then 7
 builds per menu and prints the median; `objects` / `texts` / `labels` /
 `textures` / `icons` are deterministic counters (same build and save → same
 numbers on any machine), so they are the regression signal rather than the
@@ -469,6 +529,14 @@ charges the bake to the shop rows' millisecond column; real shaping is
 | 6 | endless (late game) | Haunted Well | 2.36 ms | 165 | 55 | 55 | 0 | 0 |
 | 7 | wave planner | Plague Clinic | 2.29 ms | 164 | 47 | 47 | 0 | 0 |
 | 8 | endless | Haunted Well | 1.53 ms | 93 | 31 | 31 | 0 | 0 |
+
+**Night report boards (4 Dec 2026).** Spells builds the most labels of any
+measured menu (249 objects / 176 labels; wave planner's late roster is
+308 / 87) and Damage is next (237 / 153), ahead of the bag (206 / 45). Overview
+(112 / 74) and Field (179 / 117) sit mid-pack. They are fully atlas-backed
+(20–37 canvas Texts, 2 textures), so the remaining cost is layout and the atlas
+bake, not per-label textures. Rows are `reportOverview`, `reportDamage`,
+`reportSpells`, `reportField`, and they gate like every other menu.
 
 The two "late game" rows build the same panels against a 16-rival roster
 instead of 8. Roster panels build one row per enemy (collapsed groups
@@ -536,6 +604,49 @@ well, so deleting the slow menu from the list is not a way to pass. The
 comparison lives in `src/ui/panels/menuBuildGate.ts`, with its own tests
 (`menuBuildGate.test.ts`) for the threshold boundary, missing and unmeasured
 rows, and the lowering merge.
+
+The e2e half covers the report too. `scripts/perf/menu-audit.mjs` boots a
+deterministic night-end card, then times the report link and each board tab
+through the real touch path. The night is seeded so the boards are not empty:
+night 18, four structure kinds on the wall side of the field (one damaged, one
+destroyed for the Field tab's meters and breach log), the first three instant
+projectile spells cast one at a time (the Spells tab's table), one kill, some
+damage, god mode and a forced win. The save is seeded and the page reloaded
+before the night starts, because Town keeps the save it booted with and
+overwrites the registry on `startNight`; the seeding itself is never timed.
+A tab is timed from the tab tap, with `menuProbe`'s ready predicate taken from
+the `nightReportBoard()` e2e API rather than a new tap target; the report is
+opened unmeasured first. On a base build without the report, the link is absent,
+and a base build with an older report has no Spells/Field tab, so those rows are
+reported as "not in this build" instead of timing out. When the two builds have
+different report boards, the report rows are printed but excluded from the A/B
+gate: a branch that adds a board must not fail on its own new panels. Menu ids:
+`nightReport`, `nightReportDamage`, `nightReportSpells`, `nightReportField`.
+
+Measured on this VM (Chromium, SwiftShader software GL, CPU×4, DPR 1, 3 fresh
+contexts, seeded night), the report's cold/warm medians are:
+
+| screen | tap→frame cold | warm | new Text | new objects | texture uploads | measureText |
+|---|---|---|---|---|---|---|
+| report link → Overview | 1,176 ms | 686 ms | 20 | 77 | 77 | 315 |
+| Damage tab | 850 ms | 955 ms | 9 | 61 | 36 | 75 |
+| Spells tab | 1,004 ms | 934 ms | 16 | 68 | 61 | 119 |
+| Field tab | 880 ms | 917 ms | 8 | 44 | 29 | 52 |
+
+The deterministic columns are identical on every run (3/3 for each row), which
+is what the gate compares; the millisecond columns on this box carried a lot of
+noise (warm rows up to 1,096 ms, no cold/warm ordering). The page reload that
+boots on the seeded save makes the report's cold open a genuinely cold page
+here, which is why the times are higher than a run where Town menus had already
+warmed the scene. Treat the absolute times as relative to this box.
+
+Spells is the heavier seeded board (68 objects, 61 uploads, 119 measureText)
+and Field the lighter one (44 / 29 / 52), but the gap is small: both are
+dominated by the fixed report frame and its section plates, and their measured
+content is three spell rows and four structure kinds respectively. "Damage from
+buildings" reads `None.` in this night, because a turret's damage depends on how
+long a live enemy stays in range; that part is left empty rather than making
+the counters depend on battle timing.
 
 CI runs the gate on every push as `npm run perf:menus:check` (the `verify` job,
 right after the coverage ratchet). It never asserts milliseconds — only the

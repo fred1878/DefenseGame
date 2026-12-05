@@ -67,7 +67,7 @@ describe("NightTelemetry", () => {
     t.recordKill(playerWeaponHit(1, "impact", "melee"));
     t.recordKill(playerSpellHit(1, "fire", "projectile"));
     t.recordKill(allyWeaponHit(1, "impact", "melee"));
-    expect(t.snapshot()).toEqual({
+    expect(t.snapshot()).toMatchObject({
       dealt: {},
       taken: { melee: 3, ranged: 4, lingering: 5 },
       kills: { weapon: 1, spells: 1, allies: 1 },
@@ -126,6 +126,111 @@ describe("NightTelemetry", () => {
     expect(t.snapshot().dealt.spells).toBe(7650);
   });
 
+  it("tracks casts, spawns, structure kinds, the wall floor and the clock", () => {
+    const t = new NightTelemetry();
+    t.begin(1000);
+    t.registerStructures([
+      { uid: "s1", id: "arrow_turret", label: "Arrow turret" },
+    ]);
+    t.recordSpawn("grunt", "Grunt", 0);
+    t.recordSpawn("grunt", "Grunt", 0);
+    t.recordSpawn("bruiser", "Bruiser", 1);
+    t.recordEnemyKill("grunt");
+    t.recordCast(
+      { id: "fire_bolt", name: "Fire Bolt", damageType: "fire" } as never,
+      "manual",
+    );
+    t.recordSpellInterrupt();
+    t.recordDealt(
+      playerSpellHit(100, "fire", "projectile", { sourceId: "fire_bolt" }),
+      100,
+      true,
+      "Grunt",
+    );
+    t.recordDealt(
+      structureHit(50, "impact", "projectile", { sourceId: "s1" }),
+      50,
+    );
+    t.recordStructureTaken("arrow_turret", 40);
+    t.recordStructureLost("arrow_turret", 61000);
+    t.recordWall(50, 100, 30000);
+    t.recordWall(40, 100, 32000);
+    t.recordWall(70, 100, 34000);
+    t.recordAllyRaised();
+    t.recordAllyLost();
+    t.end(61000);
+
+    const s = t.snapshot();
+    expect(s.spells?.fire_bolt).toMatchObject({
+      name: "Fire Bolt",
+      school: "fire",
+      casts: 1,
+      hits: 1,
+      crits: 1,
+      damage: 100,
+    });
+    expect(s.enemies?.grunt).toMatchObject({ spawned: 2, slain: 1 });
+    expect(s.waves?.map((w) => w.spawned)).toEqual([2, 1]);
+    expect(s.structures?.arrow_turret).toMatchObject({
+      label: "Arrow turret",
+      dealt: 50,
+      taken: 40,
+      lost: 1,
+    });
+    expect(s.wallLow).toBe(40);
+    expect(s.wallLowAtMs).toBe(32000);
+    expect(s.moments?.map((m) => m.text)).toEqual([
+      "Arrow turret fell",
+      "Wall bottomed at 40 HP",
+    ]);
+    expect(s.spellsCast).toBe(1);
+    expect(s.manualCasts).toBe(1);
+    expect(s.spellsInterrupted).toBe(1);
+    expect(s.allies).toMatchObject({ raised: 1, lost: 1 });
+    expect(s.biggestHit).toEqual({ amount: 100, label: "Fire Bolt · Grunt" });
+    expect(s.elapsedMs).toBe(60000);
+  });
+
+  it("ignores unknown kinds and keeps only the latest breach lines", () => {
+    const t = new NightTelemetry();
+    t.recordEnemyKill("never_spawned");
+    t.recordStructureTaken("never_built", 40);
+    t.recordStructureLost("never_built", 1000);
+    t.recordSpawn("grunt", "Grunt", null);
+    t.recordWall(80, 0, 1000);
+    t.recordWall(Number.NaN, 100, 2000);
+    t.recordTaken(enemyHit(1, "impact", "weapon", "melee"), 0);
+    t.recordMitigated(0, 0);
+    t.recordHealed(0);
+    t.recordLifesteal(Number.NaN);
+    expect(t.snapshot().elapsedMs).toBe(0);
+    t.recordCast(
+      { id: "frost_nova", name: "Frost Nova", damageType: undefined } as never,
+      "auto",
+    );
+    t.recordCast(
+      { id: "frost_nova", name: "Frost Nova", damageType: "frost" } as never,
+      "auto",
+    );
+    t.recordDealt(allyWeaponHit(25, "impact", "melee"), 25);
+    t.recordDealt(
+      structureHit(30, "impact", "projectile", { sourceId: "unknown" }),
+      30,
+    );
+    t.registerStructures([{ uid: "p1", id: "palisade", label: "Palisades" }]);
+    for (let i = 0; i < 8; i++) t.recordStructureLost("palisade", 1000 + i);
+
+    const s = t.snapshot();
+    expect(s.waves).toEqual([]);
+    expect(s.wallLow).toBe(80);
+    expect(s.allies?.damage).toBe(25);
+    expect(s.structures?.unknown).toBeUndefined();
+    expect(s.structures?.palisade?.lost).toBe(8);
+    expect(s.moments).toHaveLength(6);
+    expect(s.autoCasts).toBe(2);
+    expect(s.spells?.frost_nova?.school).toBe("frost");
+  });
+
   it("snapshots a copy and reset clears the tallies", () => {
     const t = new NightTelemetry();
     t.recordDealt(playerWeaponHit(10, "impact", "melee"), 10);
@@ -134,7 +239,7 @@ describe("NightTelemetry", () => {
     expect(snap.dealt).toEqual({ weapon: 10 });
     expect(t.snapshot().dealt).toEqual({ weapon: 20 });
     t.reset();
-    expect(t.snapshot()).toEqual({
+    expect(t.snapshot()).toMatchObject({
       dealt: {},
       taken: {},
       kills: {},

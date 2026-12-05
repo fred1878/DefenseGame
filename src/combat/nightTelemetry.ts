@@ -1,9 +1,11 @@
 /**
- * Per-night combat telemetry for the night report's Damage tab: damage the
- * enemies took (by what dealt it), damage the hero took (by how it arrived),
- * and who landed the killing blows. Recorded from the scene's damage hooks and
- * read once at night end; never a rule input.
+ * Per-night combat telemetry for the night report: damage the enemies took (by
+ * what dealt it), damage the hero took (by how it arrived), who landed the
+ * killing blows, the spells and structures the night ran on, and the moments
+ * worth remembering. Recorded from the scene's own hooks and read once at
+ * night end; never a rule input.
  */
+import type { SpellDefinition } from "../content/spells";
 import type { DamageHit } from "./rules/DamageSystem";
 import {
   presentationFamily,
@@ -54,6 +56,74 @@ export type NightMitigationSnapshot = {
   lifesteal: number;
 };
 
+/** One spell's night: how often it was cast, what it hit and for how much. */
+export type NightSpellTally = {
+  /** Spell id (`spells.json`). */
+  id: string;
+  /** Display name at cast time. */
+  name: string;
+  /** Damage school; null for a spell that never dealt damage. */
+  school: PresentationFamily | null;
+  casts: number;
+  /** Hits that dealt damage. */
+  hits: number;
+  crits: number;
+  damage: number;
+};
+
+/** One enemy kind's night: how many came and how many stayed. */
+export type NightEnemyTally = {
+  /** Enemy def id (`enemies.json`). */
+  id: string;
+  name: string;
+  spawned: number;
+  slain: number;
+};
+
+/** One structure kind's night: what it dealt, what it took, what fell. */
+export type NightStructureTally = {
+  /** Structure type id (`structures.json`). */
+  id: string;
+  label: string;
+  dealt: number;
+  taken: number;
+  lost: number;
+};
+
+/** One spawn group of the night's wave plan. */
+export type NightWaveTally = {
+  /** Bar label: the group's index in the wave, 1-based. */
+  label: string;
+  spawned: number;
+};
+
+/** A dated line for the Field tab's breach log. */
+export type NightMoment = {
+  atMs: number;
+  text: string;
+};
+
+/** The Bone Choir's night. */
+export type NightAllyTally = {
+  raised: number;
+  lost: number;
+  kills: number;
+  damage: number;
+};
+
+/** The largest single hit the hero dealt, with what landed it. */
+export type NightBiggestHit = {
+  amount: number;
+  label: string;
+};
+
+/** One structure's place in the night's roster (uid → type, label). */
+export type NightStructureRow = {
+  uid: string;
+  id: string;
+  label: string;
+};
+
 /** Totals for one night, sparse so an unused source costs nothing. */
 export type NightTelemetrySnapshot = {
   dealt: Partial<Record<NightDamageSource, number>>;
@@ -64,6 +134,30 @@ export type NightTelemetrySnapshot = {
   /** Enemy damage that reached an ally, a structure or the wall. */
   landed: Partial<Record<NightLandedTarget, number>>;
   mitigation: NightMitigationSnapshot;
+  /** Per-spell rows (Damage dealt's spell share, the Spells tab). */
+  spells?: Partial<Record<string, NightSpellTally>>;
+  /** Per-enemy-kind spawned / slain counts (the Field tab). */
+  enemies?: Partial<Record<string, NightEnemyTally>>;
+  /** Per-structure-kind dealt / taken / lost (the Field tab). */
+  structures?: Partial<Record<string, NightStructureTally>>;
+  /** The night's spawn groups, in order (the Overview's shape). */
+  waves?: readonly NightWaveTally[];
+  /** Dated events for the Field tab's breach log. */
+  moments?: readonly NightMoment[];
+  /** The Bone Choir's night. */
+  allies?: NightAllyTally;
+  /** Spells begun, and how they were begun. */
+  spellsCast?: number;
+  spellsInterrupted?: number;
+  manualCasts?: number;
+  autoCasts?: number;
+  /** The largest single hit dealt this night. */
+  biggestHit?: NightBiggestHit | null;
+  /** Lowest wall HP seen, and when. */
+  wallLow?: number | null;
+  wallLowAtMs?: number | null;
+  /** Run length, from the first spawn to the night-end card. */
+  elapsedMs?: number;
 };
 
 /**
@@ -98,6 +192,9 @@ export function takenSourceOf(
   return LINGERING_DELIVERIES.has(delivery) ? "lingering" : "ranged";
 }
 
+/** How many dated events the breach log keeps. */
+const MOMENT_CAP = 6;
+
 /** Mutable tally of one defense run; the scene resets it when a run starts. */
 export class NightTelemetry {
   private dealt: Partial<Record<NightDamageSource, number>> = {};
@@ -112,9 +209,90 @@ export class NightTelemetry {
     healed: 0,
     lifesteal: 0,
   };
+  private spells: Record<string, NightSpellTally> = {};
+  private enemies: Record<string, NightEnemyTally> = {};
+  private structures: Record<string, NightStructureTally> = {};
+  private structureByUid = new Map<string, string>();
+  private waves: NightWaveTally[] = [];
+  private moments: NightMoment[] = [];
+  private allies: NightAllyTally = {
+    raised: 0,
+    lost: 0,
+    kills: 0,
+    damage: 0,
+  };
+  private spellsCast = 0;
+  private spellsInterrupted = 0;
+  private manualCasts = 0;
+  private autoCasts = 0;
+  private biggestHit: NightBiggestHit | null = null;
+  private wallLow: number | null = null;
+  private wallLowAtMs: number | null = null;
+  private wallHalfNoted = false;
+  private startedAtMs = 0;
+  private endedAtMs: number | null = null;
+
+  /** Start the night's clock; every other counter starts at zero too. */
+  begin(nowMs: number): void {
+    this.reset();
+    this.startedAtMs = Math.max(0, nowMs);
+  }
+
+  /** Stop the clock; a snapshot after this reports the run's length. */
+  end(nowMs: number): void {
+    this.endedAtMs = Math.max(this.startedAtMs, nowMs);
+  }
+
+  /** The night's structures, so a hit's source uid can name its kind. */
+  registerStructures(rows: readonly NightStructureRow[]): void {
+    this.structureByUid.clear();
+    for (const row of rows) {
+      this.structureByUid.set(row.uid, row.id);
+      this.structureTally(row.id, row.label);
+    }
+  }
+
+  /** An enemy joined the field; `wave` is its spawn group, null with no plan. */
+  recordSpawn(defId: string, name: string, wave: number | null = null): void {
+    const tally = this.enemyTally(defId, name);
+    tally.spawned += 1;
+    if (wave !== null && wave >= 0) {
+      const row = this.waves[wave] ?? { label: `Wave ${wave + 1}`, spawned: 0 };
+      row.spawned += 1;
+      this.waves[wave] = row;
+    }
+  }
+
+  /** An enemy died; counted per kind. */
+  recordEnemyKill(defId: string): void {
+    const tally = this.enemies[defId];
+    if (tally) tally.slain += 1;
+  }
+
+  /** A spell began its cast (windup, channel or instant). */
+  recordCast(def: SpellDefinition, inputMode: "manual" | "auto"): void {
+    const tally = this.spellTally(def.id, def.name, def.damageType);
+    tally.casts += 1;
+    if (tally.school === null && def.damageType !== undefined) {
+      tally.school = presentationFamily(def.damageType);
+    }
+    this.spellsCast += 1;
+    if (inputMode === "manual") this.manualCasts += 1;
+    else this.autoCasts += 1;
+  }
+
+  /** A windup / channel was cut short before it resolved. */
+  recordSpellInterrupt(): void {
+    this.spellsInterrupted += 1;
+  }
 
   /** Damage an enemy took, after mitigation. */
-  recordDealt(hit: DamageHit, amount: number): void {
+  recordDealt(
+    hit: DamageHit,
+    amount: number,
+    crit = false,
+    enemyName = "",
+  ): void {
     if (!(amount > 0)) return;
     const key = dealtSourceOf(hit);
     this.dealt[key] = (this.dealt[key] ?? 0) + amount;
@@ -123,6 +301,20 @@ export class NightTelemetry {
     if (key === "spells") {
       const school = presentationFamily(hit.type);
       this.spellSchools[school] = (this.spellSchools[school] ?? 0) + amount;
+      // Talents share the "spells" row but are not cast spells.
+      if (hit.cause === "spell") this.tallySpellHit(hit, amount, crit, school);
+    } else if (key === "structures") {
+      this.tallyStructureHit(hit, amount);
+    } else if (key === "allies") {
+      this.allies.damage += amount;
+    }
+    if (amount > (this.biggestHit?.amount ?? 0)) {
+      this.biggestHit = {
+        amount,
+        label:
+          sourceLabel(hit, this.spells[hit.sourceId ?? ""]?.name) +
+          (enemyName ? ` · ${enemyName}` : ""),
+      };
     }
   }
 
@@ -137,6 +329,7 @@ export class NightTelemetry {
   recordKill(hit: DamageHit): void {
     const key = dealtSourceOf(hit);
     this.kills[key] = (this.kills[key] ?? 0) + 1;
+    if (key === "allies") this.allies.kills += 1;
   }
 
   /** Damage an enemy hit that did not reach the hero (HP actually removed). */
@@ -169,8 +362,53 @@ export class NightTelemetry {
     this.mitigation.lifesteal += amount;
   }
 
+  /** Damage a structure took from a breach. */
+  recordStructureTaken(id: string, amount: number): void {
+    if (!(amount > 0)) return;
+    const tally = this.structures[id];
+    if (tally) tally.taken += amount;
+  }
+
+  /** A solid structure fell; the breach log keeps a dated line. */
+  recordStructureLost(id: string, nowMs: number): void {
+    const tally = this.structures[id];
+    if (!tally) return;
+    tally.lost += 1;
+    this.pushMoment(nowMs, `${tally.label} fell`);
+  }
+
+  /**
+   * The wall's HP after this frame. The first drop below half earns a breach
+   * line; the night's floor is what "closest call" reads.
+   */
+  recordWall(hp: number, hpStart: number, nowMs: number): void {
+    const value = Math.max(0, Math.floor(hp));
+    if (this.wallLow === null || value < this.wallLow) {
+      this.wallLow = value;
+      this.wallLowAtMs = Math.max(0, nowMs);
+    }
+    if (!this.wallHalfNoted && hpStart > 0 && value < hpStart / 2) {
+      this.wallHalfNoted = true;
+      this.pushMoment(nowMs, `Wall bottomed at ${value} HP`);
+    }
+  }
+
+  /** The Bone Choir raised one more ally. */
+  recordAllyRaised(): void {
+    this.allies.raised += 1;
+  }
+
+  /** An ally fell. */
+  recordAllyLost(): void {
+    this.allies.lost += 1;
+  }
+
   /** Copy of the totals; the live tally keeps accumulating. */
   snapshot(): NightTelemetrySnapshot {
+    const elapsedMs =
+      this.endedAtMs === null
+        ? 0
+        : Math.max(0, Math.round(this.endedAtMs - this.startedAtMs));
     return {
       dealt: { ...this.dealt },
       taken: { ...this.taken },
@@ -178,6 +416,20 @@ export class NightTelemetry {
       spellSchools: { ...this.spellSchools },
       landed: { ...this.landed },
       mitigation: { ...this.mitigation },
+      spells: { ...this.spells },
+      enemies: { ...this.enemies },
+      structures: { ...this.structures },
+      waves: this.waves.map((w) => ({ ...w })),
+      moments: this.moments.map((m) => ({ ...m })),
+      allies: { ...this.allies },
+      spellsCast: this.spellsCast,
+      spellsInterrupted: this.spellsInterrupted,
+      manualCasts: this.manualCasts,
+      autoCasts: this.autoCasts,
+      biggestHit: this.biggestHit,
+      wallLow: this.wallLow,
+      wallLowAtMs: this.wallLowAtMs,
+      elapsedMs,
     };
   }
 
@@ -194,5 +446,107 @@ export class NightTelemetry {
       healed: 0,
       lifesteal: 0,
     };
+    this.spells = {};
+    this.enemies = {};
+    this.structures = {};
+    this.structureByUid.clear();
+    this.waves = [];
+    this.moments = [];
+    this.allies = { raised: 0, lost: 0, kills: 0, damage: 0 };
+    this.spellsCast = 0;
+    this.spellsInterrupted = 0;
+    this.manualCasts = 0;
+    this.autoCasts = 0;
+    this.biggestHit = null;
+    this.wallLow = null;
+    this.wallLowAtMs = null;
+    this.wallHalfNoted = false;
+    this.startedAtMs = 0;
+    this.endedAtMs = null;
   }
+
+  private enemyTally(id: string, name: string): NightEnemyTally {
+    let tally = this.enemies[id];
+    if (!tally) {
+      tally = { id, name, spawned: 0, slain: 0 };
+      this.enemies[id] = tally;
+    }
+    return tally;
+  }
+
+  private spellTally(
+    id: string,
+    name: string,
+    damageType: DamageHit["type"] | undefined,
+  ): NightSpellTally {
+    let tally = this.spells[id];
+    if (!tally) {
+      tally = {
+        id,
+        name,
+        school:
+          damageType === undefined ? null : presentationFamily(damageType),
+        casts: 0,
+        hits: 0,
+        crits: 0,
+        damage: 0,
+      };
+      this.spells[id] = tally;
+    }
+    return tally;
+  }
+
+  private structureTally(id: string, label: string): NightStructureTally {
+    let tally = this.structures[id];
+    if (!tally) {
+      tally = { id, label, dealt: 0, taken: 0, lost: 0 };
+      this.structures[id] = tally;
+    }
+    return tally;
+  }
+
+  private tallySpellHit(
+    hit: DamageHit,
+    amount: number,
+    crit: boolean,
+    school: PresentationFamily,
+  ): void {
+    const id = hit.sourceId ?? "unknown";
+    const tally = this.spellTally(id, id, undefined);
+    if (tally.school === null) tally.school = school;
+    tally.hits += 1;
+    tally.damage += amount;
+    if (crit) tally.crits += 1;
+  }
+
+  private tallyStructureHit(hit: DamageHit, amount: number): void {
+    const source = hit.sourceId;
+    if (source === undefined) return;
+    const id = this.structureByUid.get(source) ?? source;
+    const tally = this.structures[id];
+    // A hit whose source is neither a uid nor a known kind (a hazard's bolt)
+    // stays in the "structures" dealt total without inventing a row.
+    if (tally) tally.dealt += amount;
+  }
+
+  private pushMoment(atMs: number, text: string): void {
+    this.moments.push({ atMs: clockMs(atMs), text });
+    if (this.moments.length > MOMENT_CAP) this.moments.shift();
+  }
+}
+
+/** Guard against a NaN clock reading from a paused scene timer. */
+function clockMs(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
+/** A row label for the biggest hit: what landed it, never a bare id. */
+function sourceLabel(hit: DamageHit, spellName?: string): string {
+  if (hit.origin === "ally") return "Ally";
+  if (hit.origin === "structure") return "Structure";
+  if (hit.cause === "weapon") return "Weapon";
+  if (hit.cause === "spell" || hit.cause === "talent") {
+    return spellName ?? "Spell";
+  }
+  return "Other";
 }

@@ -1,4 +1,5 @@
 import type { SaveGame } from "../core/save/saveTypes";
+import type { ReportTab } from "../ui/panels/NightReportPanel";
 import { isE2EEnabled } from "./e2eMode";
 
 export type DefenseGameE2EState = {
@@ -72,7 +73,7 @@ export type DefenseGameE2EApi = {
   setManualReturnToTown(on: boolean): void;
   nightEnded(): boolean;
   hasReturnButton(): boolean;
-  nightReportBoard(): "overview" | "damage" | null;
+  nightReportBoard(): ReportTab | null;
   returnToTown(): void;
   getUiTapTargets(): Record<string, { x: number; y: number }>;
   getSpellSlotHitRects(): Array<{

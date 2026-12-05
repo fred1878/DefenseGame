@@ -39,7 +39,7 @@ import {
   layoutNightLootSummary,
   type NightSummaryLayout,
 } from "./nightLootSummaryLayout";
-import { NightReportPanel } from "./NightReportPanel";
+import { NightReportPanel, type ReportTab } from "./NightReportPanel";
 import { addTapTarget, type E2eTapTargets } from "./panelE2E";
 import {
   VERDICT_COLOR,
@@ -156,7 +156,7 @@ export class NightLootSummaryPanel {
   }
 
   /** Which report board is showing, or null when the card is up. */
-  e2eReportBoard(): "overview" | "damage" | null {
+  e2eReportBoard(): ReportTab | null {
     return this.reportPanel?.board() ?? null;
   }
 

@@ -65,15 +65,11 @@ export type SaveGame = {
 };
 
 /**
- * Debug menu state stored with a run: overlays, pixel-render toggles, world
- * scale, SFX volume and cheats. Fullscreen stays a device gesture.
+ * Debug menu state stored with a run: pixel-render toggles, world scale, SFX
+ * volume and cheats. Draw overlays (hitboxes, ranges, touch, paths, FPS) stay
+ * on the session. Fullscreen stays a device gesture.
  */
 export type SaveDebug = {
-  showHitboxes: boolean;
-  showCombatRanges: boolean;
-  showTouchInput: boolean;
-  showEnemyPaths: boolean;
-  showFpsCounter: boolean;
   worldTextureFilter: "nearest" | "linear" | "hybrid";
   cameraRoundPixels: boolean;
   rendererRoundPixels: boolean;
