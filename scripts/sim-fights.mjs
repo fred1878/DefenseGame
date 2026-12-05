@@ -74,7 +74,6 @@ fs.writeFileSync(
     "spellBars",
     "schoolBuilds",
     "perturb",
-    "talentLogic",
   ]
     .map(
       (m) =>
@@ -95,7 +94,6 @@ const {
   spellBars,
   schoolBuilds,
   perturb,
-  talentLogic,
 } = lib;
 
 const argv = process.argv.slice(2);
@@ -767,16 +765,7 @@ const safeName = (text) => text.replace(/[^\w.-]+/g, "_");
  * Player power the save's own bar gives (the model's default bar would keep a
  * control swap invisible), so the covariate columns read the game's input.
  */
-function barPower(data, save) {
-  return power.playerPower(
-    data.catalog,
-    save.gear,
-    power.DEFAULT_POWER_MODEL,
-    talentLogic.talentBonus(data.talents, save.talents),
-    talentLogic.talentAbilities(data.talents, save.talents),
-    save.spellBar.slots,
-  );
-}
+const barPower = (data, save) => fights.saveBarPower(data, save);
 
 /** The variants a run is replayed as: the baseline and one input each. */
 function perturbVariants({ walls, armours, control }) {

@@ -16,6 +16,7 @@ import {
   modelLogLoss,
   nightFor,
   nightTrend,
+  saveBarPower,
   savePressure,
   summarizeFights,
   summarizePerturbations,
@@ -69,6 +70,11 @@ describe("fights", () => {
     const s = fightSample(data, save);
     expect(s.night.night).toBe(save.night);
     expect(s.wallHpMax).toBe(save.townWallHpMax);
+    // The save's own bar: a different bar is a different DPS read.
+    const bar = { ...save, spellBar: { ...save.spellBar, slots: [] } };
+    expect(saveBarPower(data, bar).offenceDps).toBeLessThan(
+      saveBarPower(data, save).offenceDps,
+    );
   });
 
   it("scores and summarises outcomes", () => {
