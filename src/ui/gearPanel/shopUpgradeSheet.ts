@@ -175,7 +175,11 @@ function buildSheet(
       40,
       stop(() => hooks.close()),
     );
-    taps = { confirm: footer.confirm, close: closeTap, done: footer.done };
+    taps = {
+      confirm: footer.confirm,
+      close: closeTap,
+      ...(footer.done !== undefined ? { done: footer.done } : {}),
+    };
   }
 
   /**
