@@ -11,7 +11,7 @@ export function worldScaleDebugLabel(scale: number): string {
   return `World scale: ${scale}×`;
 }
 
-/** Session-only debug override; restarts an active Defense run so art and colliders rebuild. */
+/** Debug override stored on the current save; restarts an active Defense run so art and colliders rebuild. */
 export function setDebugWorldPixelScale(
   game: Phaser.Game,
   value: number,
