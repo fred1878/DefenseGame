@@ -143,6 +143,9 @@ function scaled(base: StatModifier, value: number): StatModifier {
   if (base.stat === "classDamagePct") {
     return { stat: base.stat, class: base.class, value };
   }
+  if (base.stat === "spellCooldownPct" && "school" in base) {
+    return { stat: base.stat, school: base.school, value };
+  }
   if (base.stat === "spellDamagePct" || base.stat === "spellCooldownPct") {
     return { stat: base.stat, spell: base.spell, value };
   }

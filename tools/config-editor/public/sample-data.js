@@ -26,7 +26,7 @@ window.CONFIG_MOCK = {
   "data": {
     "buildings": {
       "wall": {
-        "maxLevel": 8,
+        "maxLevel": 10,
         "costByLevel": [
           50,
           80,
@@ -35,16 +35,19 @@ window.CONFIG_MOCK = {
           250,
           320,
           400,
-          480
+          470,
+          540,
+          610
         ],
         "effect": "wallHpMax"
       },
       "trader": {
-        "maxLevel": 3,
+        "maxLevel": 4,
         "costByLevel": [
           60,
           120,
-          200
+          180,
+          240
         ],
         "effect": "shopLevel"
       },
@@ -2218,8 +2221,8 @@ window.CONFIG_MOCK = {
         "enemyProjectileKnockbackMul": 0.65,
         "enemyProjectileHitSlackPx": 6,
         "playerProjectileHitSlackPx": 6,
-        "lobOvershootPx": 12,
-        "lobMinTravelPx": 80
+        "lobOvershootPx": 14,
+        "lobMinTravelPx": 72
       },
       "feel": {
         "novaFlashDurationMs": 320,
@@ -2254,49 +2257,56 @@ window.CONFIG_MOCK = {
           "mode": "fill",
           "peakAlpha": 0.9,
           "colorFade": false,
-          "alphaFade": true
+          "alphaFade": true,
+          "durationMs": 190
         },
         "physical": {
           "tint": 16777215,
           "mode": "fill",
           "peakAlpha": 1,
           "colorFade": false,
-          "alphaFade": true
+          "alphaFade": true,
+          "durationMs": 190
         },
         "fire": {
           "tint": 16724738,
           "mode": "multiply",
           "peakAlpha": 1,
           "colorFade": true,
-          "alphaFade": true
+          "alphaFade": true,
+          "durationMs": 190
         },
         "frost": {
           "tint": 10075895,
           "mode": "multiply",
           "peakAlpha": 1,
           "colorFade": true,
-          "alphaFade": true
+          "alphaFade": true,
+          "durationMs": 190
         },
         "shadow": {
           "tint": 10976637,
           "mode": "multiply",
           "peakAlpha": 1,
           "colorFade": true,
-          "alphaFade": true
+          "alphaFade": true,
+          "durationMs": 190
         },
         "water": {
           "tint": 7254992,
           "mode": "multiply",
           "peakAlpha": 1,
           "colorFade": true,
-          "alphaFade": true
+          "alphaFade": true,
+          "durationMs": 190
         },
         "lightning": {
           "tint": 16761446,
           "mode": "fill",
           "peakAlpha": 1,
           "colorFade": false,
-          "alphaFade": true
+          "alphaFade": true,
+          "durationMs": 190
         }
       }
     },
@@ -5301,21 +5311,15 @@ window.CONFIG_MOCK = {
           ],
           "effect": {
             "stat": "spellCooldownPct",
-            "spells": [
-              "lightning_bolt",
-              "fire_nova",
-              "heal",
-              "arc_bomb",
-              "cone_of_cold",
-              "fire_blast",
-              "meteor",
-              "frost_nova",
-              "ice_wall",
-              "flamestrike",
-              "deep_freeze",
-              "chain_lightning",
-              "blink",
-              "combustion"
+            "schools": [
+              "physical",
+              "fire",
+              "frost",
+              "lightning",
+              "water",
+              "shadow",
+              "arcane",
+              "heal"
             ]
           },
           "tiers": [
@@ -5363,21 +5367,15 @@ window.CONFIG_MOCK = {
           ],
           "effect": {
             "stat": "spellCooldownPct",
-            "spells": [
-              "lightning_bolt",
-              "fire_nova",
-              "heal",
-              "arc_bomb",
-              "cone_of_cold",
-              "fire_blast",
-              "meteor",
-              "frost_nova",
-              "ice_wall",
-              "flamestrike",
-              "deep_freeze",
-              "chain_lightning",
-              "blink",
-              "combustion"
+            "schools": [
+              "physical",
+              "fire",
+              "frost",
+              "lightning",
+              "water",
+              "shadow",
+              "arcane",
+              "heal"
             ],
             "ramp": {
               "source": "skillUsed",
@@ -5440,21 +5438,15 @@ window.CONFIG_MOCK = {
           ],
           "effect": {
             "stat": "spellCooldownPct",
-            "spells": [
-              "lightning_bolt",
-              "fire_nova",
-              "heal",
-              "arc_bomb",
-              "cone_of_cold",
-              "fire_blast",
-              "meteor",
-              "frost_nova",
-              "ice_wall",
-              "flamestrike",
-              "deep_freeze",
-              "chain_lightning",
-              "blink",
-              "combustion"
+            "schools": [
+              "physical",
+              "fire",
+              "frost",
+              "lightning",
+              "water",
+              "shadow",
+              "arcane",
+              "heal"
             ],
             "ramp": {
               "source": "skillUsed",
@@ -8525,12 +8517,12 @@ window.CONFIG_MOCK = {
             },
             {
               "stat": "spellCooldownPct",
-              "spell": "meteor",
+              "school": "fire",
               "value": 20
             }
           ],
           "procs": [],
-          "note": "Meteors answer sooner."
+          "note": "Fire answers sooner."
         },
         "stormcaller_band": {
           "name": "Stormcaller Band",
@@ -8547,7 +8539,7 @@ window.CONFIG_MOCK = {
             },
             {
               "stat": "spellCooldownPct",
-              "spell": "chain_lightning",
+              "school": "lightning",
               "value": 25
             }
           ],
@@ -9042,7 +9034,7 @@ window.CONFIG_MOCK = {
     "loot": {
       "inventoryCapacity": 40,
       "sellBackPct": 30,
-      "lostNightGoldPct": 15,
+      "lostNightGoldPct": 40,
       "tables": {
         "nightWon": {
           "minRolls": 1,
@@ -9159,7 +9151,7 @@ window.CONFIG_MOCK = {
       "trader": {
         "title": "Trader",
         "itemCount": 6,
-        "minItemLevelOffset": 0,
+        "minItemLevelOffset": -1,
         "maxItemLevelOffset": 2,
         "priceMulPct": 125,
         "rarityWeights": {
@@ -9169,10 +9161,10 @@ window.CONFIG_MOCK = {
           "epic": 7,
           "legendary": 1
         },
-        "rerollCost": 0,
+        "rerollCost": 1,
         "requestCount": 3,
         "requests": {
-          "payoutPct": 150,
+          "payoutPct": 155,
           "kindWeights": {
             "base": 50,
             "type": 35,
@@ -9213,6 +9205,20 @@ window.CONFIG_MOCK = {
               "rare": 35,
               "epic": 13,
               "legendary": 2
+            }
+          },
+          {
+            "itemCount": 10,
+            "priceMulPct": 100,
+            "maxItemLevelOffset": 3,
+            "rerollCost": 12,
+            "requestCount": 4,
+            "rarityWeights": {
+              "common": 5,
+              "magic": 45,
+              "rare": 35,
+              "epic": 13,
+              "legendary": 3
             }
           }
         ],
@@ -9447,19 +9453,19 @@ window.CONFIG_MOCK = {
           "implementationPhase": 1,
           "cooldownMs": 0,
           "channelMs": 0,
-          "baseDamage": 40,
+          "baseDamage": 38,
           "projectileSpeedWu": 320,
           "iconFile": "fire_bolt.png",
           "projectileTextureKey": "fx_spell_fire_bolt",
           "projectileFile": "fire-bolt-mrpg-16.png",
           "damageType": "fire",
-          "castMs": 650,
+          "castMs": 400,
           "onHit": {
-            "dotDps": 6,
+            "dotDps": 8,
             "dotMs": 2500
           },
-          "knockbackWu": 70,
-          "projectileMaxTravelWu": 320
+          "knockbackWu": 60,
+          "projectileMaxTravelWu": 500
         },
         {
           "id": "ice_bolt",
@@ -9814,6 +9820,7 @@ window.CONFIG_MOCK = {
           "channelMs": 0,
           "iconFile": "shadowform.png",
           "damageType": "impact",
+          "poolSchool": "shadow",
           "shadowformDurationMs": 7000,
           "shadowformMoveSpeedMult": 1.7,
           "shadowformDamageTakenMult": 0.6,
@@ -10148,9 +10155,9 @@ window.CONFIG_MOCK = {
     },
     "talents": {
       "config": {
-        "pointsPerNightWon": 1,
+        "pointsPerNightWon": 2,
         "pointsPerNightLost": 0,
-        "startingPoints": 1,
+        "startingPoints": 2,
         "rowGates": [
           0,
           3,
@@ -14165,7 +14172,7 @@ window.CONFIG_MOCK = {
     },
     "waves": {
       "1": {
-        "rewardGold": 25,
+        "rewardGold": 70,
         "groups": [
           {
             "atMs": 0,
@@ -14176,7 +14183,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "2": {
-        "rewardGold": 32,
+        "rewardGold": 100,
         "groups": [
           {
             "atMs": 0,
@@ -14193,7 +14200,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "3": {
-        "rewardGold": 40,
+        "rewardGold": 140,
         "groups": [
           {
             "atMs": 0,
@@ -14228,7 +14235,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "4": {
-        "rewardGold": 55,
+        "rewardGold": 170,
         "groups": [
           {
             "atMs": 0,
@@ -14269,12 +14276,12 @@ window.CONFIG_MOCK = {
         ]
       },
       "5": {
-        "rewardGold": 70,
+        "rewardGold": 200,
         "groups": [
           {
             "atMs": 0,
-            "enemyId": "grunt_t2",
-            "count": 4,
+            "enemyId": "grunt",
+            "count": 5,
             "intervalMs": 4170
           },
           {
@@ -14308,13 +14315,13 @@ window.CONFIG_MOCK = {
             "intervalMs": 12000
           },
           {
-            "atMs": 12000,
+            "atMs": 32000,
             "enemyId": "reaver",
             "count": 1,
             "intervalMs": 0
           },
           {
-            "atMs": 15000,
+            "atMs": 35000,
             "enemyId": "slow_siege",
             "count": 1,
             "intervalMs": 0
@@ -14328,7 +14335,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "6": {
-        "rewardGold": 85,
+        "rewardGold": 220,
         "groups": [
           {
             "atMs": 0,
@@ -14340,13 +14347,13 @@ window.CONFIG_MOCK = {
             "atMs": 0,
             "enemyId": "grunt_t2",
             "count": 5,
-            "intervalMs": 4380
+            "intervalMs": 6000
           },
           {
             "atMs": 3000,
             "enemyId": "fast_sapper_t2",
-            "count": 3,
-            "intervalMs": 900
+            "count": 4,
+            "intervalMs": 9000
           },
           {
             "atMs": 3000,
@@ -14361,44 +14368,56 @@ window.CONFIG_MOCK = {
             "intervalMs": 0
           },
           {
-            "atMs": 6000,
+            "atMs": 40000,
+            "enemyId": "lobber_t2",
+            "count": 1,
+            "intervalMs": 0
+          },
+          {
+            "atMs": 20001,
             "enemyId": "bruiser_t2",
             "count": 2,
-            "intervalMs": 20000
+            "intervalMs": 30000
           },
           {
             "atMs": 7000,
             "enemyId": "arrow_rain_archer_t2",
-            "count": 2,
-            "intervalMs": 8000
+            "count": 3,
+            "intervalMs": 12000
           },
           {
-            "atMs": 15000,
+            "atMs": 32000,
             "enemyId": "charger",
+            "count": 1,
+            "intervalMs": 0
+          },
+          {
+            "atMs": 50000,
+            "enemyId": "bruiser",
             "count": 1,
             "intervalMs": 0
           }
         ]
       },
       "7": {
-        "rewardGold": 100,
+        "rewardGold": 240,
         "groups": [
           {
             "atMs": 0,
             "enemyId": "grunt_t2",
             "count": 8,
-            "intervalMs": 630
+            "intervalMs": 8000
           },
           {
-            "atMs": 2600,
+            "atMs": 26000,
             "enemyId": "fast_sapper_t2",
             "count": 2,
-            "intervalMs": 850
+            "intervalMs": 8500
           },
           {
-            "atMs": 3000,
+            "atMs": 7002,
             "enemyId": "slow_siege",
-            "count": 1,
+            "count": 2,
             "intervalMs": 0
           },
           {
@@ -14408,7 +14427,7 @@ window.CONFIG_MOCK = {
             "intervalMs": 0
           },
           {
-            "atMs": 3200,
+            "atMs": 15000,
             "enemyId": "bruiser_t2",
             "count": 2,
             "intervalMs": 1050
@@ -14432,10 +14451,10 @@ window.CONFIG_MOCK = {
             "intervalMs": 2100
           },
           {
-            "atMs": 5600,
+            "atMs": 15600,
             "enemyId": "javelineer_t2",
             "count": 2,
-            "intervalMs": 2100
+            "intervalMs": 6000
           },
           {
             "atMs": 8500,
@@ -14446,13 +14465,13 @@ window.CONFIG_MOCK = {
         ]
       },
       "8": {
-        "rewardGold": 115,
+        "rewardGold": 240,
         "groups": [
           {
             "atMs": 0,
             "enemyId": "grunt_t2",
             "count": 11,
-            "intervalMs": 650
+            "intervalMs": 1800
           },
           {
             "atMs": 2200,
@@ -14468,14 +14487,8 @@ window.CONFIG_MOCK = {
           },
           {
             "atMs": 2800,
-            "enemyId": "charger_t2",
-            "count": 2,
-            "intervalMs": 950
-          },
-          {
-            "atMs": 2800,
             "enemyId": "bruiser_t2",
-            "count": 3,
+            "count": 2,
             "intervalMs": 1000
           },
           {
@@ -14485,13 +14498,19 @@ window.CONFIG_MOCK = {
             "intervalMs": 0
           },
           {
-            "atMs": 3200,
-            "enemyId": "ward",
+            "atMs": 26000,
+            "enemyId": "lobber",
             "count": 1,
             "intervalMs": 0
           },
           {
-            "atMs": 3200,
+            "atMs": 22000,
+            "enemyId": "ward",
+            "count": 2,
+            "intervalMs": 0
+          },
+          {
+            "atMs": 22000,
             "enemyId": "arrow_rain_archer_t2",
             "count": 2,
             "intervalMs": 2000
@@ -14499,13 +14518,13 @@ window.CONFIG_MOCK = {
           {
             "atMs": 4800,
             "enemyId": "javelineer_t2",
-            "count": 2,
-            "intervalMs": 1900
+            "count": 5,
+            "intervalMs": 9000
           }
         ]
       },
       "9": {
-        "rewardGold": 130,
+        "rewardGold": 300,
         "groups": [
           {
             "atMs": 0,
@@ -14564,7 +14583,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "10": {
-        "rewardGold": 170,
+        "rewardGold": 320,
         "groups": [
           {
             "atMs": 0,
@@ -14629,7 +14648,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "11": {
-        "rewardGold": 175,
+        "rewardGold": 340,
         "groups": [
           {
             "atMs": 0,
@@ -14688,7 +14707,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "12": {
-        "rewardGold": 200,
+        "rewardGold": 370,
         "groups": [
           {
             "atMs": 0,
@@ -14753,7 +14772,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "13": {
-        "rewardGold": 215,
+        "rewardGold": 400,
         "groups": [
           {
             "atMs": 0,
@@ -14836,7 +14855,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "14": {
-        "rewardGold": 230,
+        "rewardGold": 500,
         "groups": [
           {
             "atMs": 0,
@@ -14919,7 +14938,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "15": {
-        "rewardGold": 245,
+        "rewardGold": 600,
         "groups": [
           {
             "atMs": 0,
@@ -15008,7 +15027,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "16": {
-        "rewardGold": 260,
+        "rewardGold": 700,
         "groups": [
           {
             "atMs": 0,
@@ -15097,7 +15116,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "17": {
-        "rewardGold": 280,
+        "rewardGold": 800,
         "groups": [
           {
             "atMs": 0,
@@ -15192,7 +15211,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "18": {
-        "rewardGold": 300,
+        "rewardGold": 1000,
         "groups": [
           {
             "atMs": 0,
@@ -15293,7 +15312,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "19": {
-        "rewardGold": 320,
+        "rewardGold": 1500,
         "groups": [
           {
             "atMs": 0,
@@ -15394,7 +15413,7 @@ window.CONFIG_MOCK = {
         ]
       },
       "20": {
-        "rewardGold": 360,
+        "rewardGold": 2000,
         "groups": [
           {
             "atMs": 0,

@@ -4,12 +4,12 @@ import {
   poolSpellIconAlpha,
   SHIPPED_DEFENSE_SPELL_PHASE,
 } from "./spellPoolReadiness";
-import type { SpellDefinition } from "./spells";
+import { spellById, type SpellDefinition } from "./spells";
 
 /**
- * Inline spell rows: which spells ship in the pool is a design decision in
- * `spells.json`, so these tests pin the rule (castable and phase <= shipped
- * phase), not which shipped spells currently satisfy it.
+ * Inline spell rows pin the rule (castable and phase <= shipped phase).
+ * Ice Wall and Shadowform are pinned by id because the town pool was
+ * greying them out after their defense mechanics had already shipped.
  */
 const spell = (castableInDefense: boolean, implementationPhase: number) =>
   ({ castableInDefense, implementationPhase }) as SpellDefinition;
@@ -27,6 +27,11 @@ describe("spellPoolReadiness", () => {
       isSpellPoolSelectable(spell(true, SHIPPED_DEFENSE_SPELL_PHASE + 1)),
     ).toBe(false);
     expect(isSpellPoolSelectable(spell(false, 1))).toBe(false);
+  });
+
+  it("lets Ice Wall and Shadowform be dragged onto the bar", () => {
+    expect(isSpellPoolSelectable(spellById("ice_wall")!)).toBe(true);
+    expect(isSpellPoolSelectable(spellById("shadowform")!)).toBe(true);
   });
 
   it("shows a pool-ready spell bright when it is off the bar", () => {

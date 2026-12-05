@@ -1,6 +1,7 @@
 import { damageTypeLabel } from "../combat/rules/damageTypes";
 import { basePlayerTuning } from "../config/player";
 import type { PlayerTuning } from "../config/player";
+import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
 import { spellById } from "../content/spells";
 import { equipItem } from "./inventory";
 import type { ItemDraft } from "./itemGen";
@@ -157,6 +158,9 @@ export function modifierStatLabel(m: StatModifier): string {
     return `${capitalize(m.class)} damage`;
   }
   if (m.stat === "spellDamagePct") return `${spellLabel(m.spell)} damage`;
+  if (m.stat === "spellCooldownPct" && "school" in m) {
+    return `${SPELL_POOL_SCHOOL_LABEL[m.school]} cooldown`;
+  }
   if (m.stat === "spellCooldownPct") return `${spellLabel(m.spell)} cooldown`;
   return FLAT_STAT_LABELS[m.stat].label;
 }
@@ -721,6 +725,13 @@ export function diffGear(
       sb.spellCooldownPct,
       sa.spellCooldownPct,
       (k) => `${spellLabel(k)} cooldown`,
+      true,
+    ),
+    ...keyedDiffs(
+      sb.spellSchoolCooldownPct,
+      sa.spellSchoolCooldownPct,
+      (k) =>
+        `${SPELL_POOL_SCHOOL_LABEL[k as keyof typeof SPELL_POOL_SCHOOL_LABEL] ?? k} cooldown`,
       true,
     ),
     ...splitDiffs(sb.splits, sa.splits),

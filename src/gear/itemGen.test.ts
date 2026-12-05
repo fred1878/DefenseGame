@@ -144,7 +144,7 @@ describe("itemGen", () => {
       expect(prefixes.length).toBeLessThanOrEqual(2);
       for (const a of item.affixes) {
         if (a.id === "of_mastery") expect(a.spell).toBe("fire_bolt");
-        if (a.id === "of_quick") expect(a.spell).toBe("meteor");
+        if (a.id === "of_quick") expect(a.school).toBe("fire");
       }
     }
   });

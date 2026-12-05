@@ -49,7 +49,7 @@ const RAMP_CATALOG: GearCatalog = (() => {
     weight: 1,
     effect: {
       stat: "spellCooldownPct",
-      spells: ["meteor"],
+      schools: ["fire"],
       ramp: {
         source: "skillUsed",
         perStack: 5,
@@ -167,7 +167,7 @@ describe("gearRuntime ramps", () => {
   it("feeds skill-used stacks into spell cooldown and spell damage", () => {
     applyGearLoadout(
       gearOf([
-        { id: "skill_cooldown_ramp", value: 10, spell: "meteor" },
+        { id: "skill_cooldown_ramp", value: 10, school: "fire" },
         { id: "skill_damage_ramp", value: 10, spell: "meteor" },
       ]),
       RAMP_CATALOG,
@@ -178,6 +178,7 @@ describe("gearRuntime ramps", () => {
     gearNoteSkillUsed(1000);
     gearNoteSkillUsed(1100);
     expect(gearSpellCooldownMul("meteor")).toBeCloseTo(0.8);
+    expect(gearSpellCooldownMul("frost_nova")).toBe(1);
     expect(gearSpellDamageMult({ id: "meteor" })).toBeCloseTo(1.18);
   });
 

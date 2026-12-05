@@ -204,17 +204,21 @@ describe("addPaperGrain", () => {
 });
 
 describe("addPaperBox", () => {
-  it("lays a flat backing, the art and then the grain over its middle", () => {
+  it("lays the backing, the aged art, its tone and then the grain", () => {
     const { scene } = paperScene();
     const parts = fakes(
       addPaperBox(scene, 0, 0, 100, 50, PARCHMENT_TEXTURE.paper),
     );
-    expect(parts).toHaveLength(3);
+    expect(parts).toHaveLength(5);
     const backing = parts[0]!;
     expect(backing.kind).toBe("rectangle");
     expect(backing.args[4]).toBe(PARCHMENT.paperPanel);
     expect(parts[1]!.kind).toBe("nineslice");
-    expect(parts[2]!.kind).toBe("image");
+    // The edge wash, then the sheet's own tone back over the art's middle.
+    expect(parts[2]!.kind).toBe("rectangle");
+    expect(parts[2]!.args[4]).toBe(PARCHMENT.paper2);
+    expect(parts[3]!.args[4]).toBe(PARCHMENT.paperPanel);
+    expect(parts[4]!.kind).toBe("image");
   });
 
   it("backs a slot frame in the darker paper tone", () => {
@@ -234,7 +238,7 @@ describe("addPaperBox", () => {
     );
     expect(parts[0]!.args[4]).toBe(PARCHMENT.paperLight);
     expect(nineslice.mock.calls[0]?.[2]).toBe(PARCHMENT_TEXTURE.paperLight);
-    expect(String(parts[2]!.args[2])).toContain("ui_parch_grain_light_");
+    expect(String(parts[4]!.args[2])).toContain("ui_parch_grain_light_");
   });
 
   it("draws the backing alone without the art", () => {

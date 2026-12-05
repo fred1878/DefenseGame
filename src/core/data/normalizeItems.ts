@@ -7,6 +7,10 @@ import {
 import type { DamageType } from "../../combat/rules/DamageSystem";
 import { COMBAT_FX_TEXTURE } from "../../content/assets";
 import {
+  SPELL_POOL_SCHOOL_ORDER,
+  type SpellPoolSchool,
+} from "../../content/spellPoolSchools";
+import {
   AFFIX_CONDITION_KINDS,
   AFFIX_POOLS,
   AFFIX_TRIGGERS,
@@ -197,6 +201,7 @@ export const ITEMS_AFFIX_BOOT_KEYS = [
   "max",
   "proc",
   "spells",
+  "schools",
   "pool",
   "trigger",
   "mechanic",
@@ -279,6 +284,7 @@ export const ITEMS_MODIFIER_BOOT_KEYS = [
   "element",
   "class",
   "spell",
+  "school",
   "kind",
   "damageType",
   "chancePct",
@@ -324,7 +330,21 @@ export function normalizeStatModifier(
       value,
     };
   }
-  if (stat === "spellDamagePct" || stat === "spellCooldownPct") {
+  if (stat === "spellDamagePct") {
+    return { stat, spell: requireString(row.spell, `${path}.spell`), value };
+  }
+  if (stat === "spellCooldownPct") {
+    if (row.school !== undefined) {
+      return {
+        stat,
+        school: requireOneOf<SpellPoolSchool>(
+          row.school,
+          SPELL_POOL_SCHOOL_ORDER,
+          `${path}.school`,
+        ),
+        value,
+      };
+    }
     return { stat, spell: requireString(row.spell, `${path}.spell`), value };
   }
   return {
@@ -795,7 +815,7 @@ function normalizeStatEffect(
       ...extras,
     };
   }
-  if (row.stat === "spellDamagePct" || row.stat === "spellCooldownPct") {
+  if (row.stat === "spellDamagePct") {
     const spells = requireArray(row.spells, `${path}.spells`).map((s, i) =>
       requireString(s, `${path}.spells[${i}]`),
     );
@@ -803,6 +823,19 @@ function normalizeStatEffect(
       throw new ConfigLoadError(`${path}.spells must not be empty`);
     }
     return { stat: row.stat, spells, ...extras };
+  }
+  if (row.stat === "spellCooldownPct") {
+    const schools = requireArray(row.schools, `${path}.schools`).map((s, i) =>
+      requireOneOf<SpellPoolSchool>(
+        s,
+        SPELL_POOL_SCHOOL_ORDER,
+        `${path}.schools[${i}]`,
+      ),
+    );
+    if (schools.length === 0) {
+      throw new ConfigLoadError(`${path}.schools must not be empty`);
+    }
+    return { stat: row.stat, schools, ...extras };
   }
   return {
     stat: requireOneOf<FlatStatId>(row.stat, FLAT_STAT_IDS, `${path}.stat`),

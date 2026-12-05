@@ -27,6 +27,9 @@ describe("talentText", () => {
     expect(
       modifierLine({ stat: "classDamagePct", class: "physical", value: 12 }),
     ).toBe("+12% Physical damage");
+    expect(
+      modifierLine({ stat: "spellCooldownPct", school: "shadow", value: 15 }),
+    ).toBe("−15% Shadow cooldown");
     expect(formatModifierValue({ stat: "cooldownPct", value: 6 }, 0)).toBe(
       "0%",
     );

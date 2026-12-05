@@ -192,7 +192,7 @@ describe("resolveItem", () => {
     ]);
     expect(blade.modifiers).toContainEqual({
       stat: "spellCooldownPct",
-      spell: "meteor",
+      school: "fire",
       value: 25,
     });
     const unique = resolveItem(
@@ -209,14 +209,30 @@ describe("resolveItem", () => {
     expect(unique.procs).toHaveLength(1);
   });
 
-  it("falls back to the first listed spell when a keyed affix has none", () => {
+  it("maps an older per-spell cooldown roll onto that spell's school", () => {
+    const r = resolveItem(
+      catalog,
+      item({
+        uid: 9,
+        baseId: "band",
+        affixes: [{ id: "of_quick", value: 12, spell: "meteor" }],
+      }),
+    )!;
+    expect(r.modifiers).toContainEqual({
+      stat: "spellCooldownPct",
+      school: "fire",
+      value: 12,
+    });
+  });
+
+  it("falls back to the first listed school when a cooldown affix has none", () => {
     const r = resolveItem(
       catalog,
       item({ uid: 4, baseId: "band", affixes: [{ id: "of_quick", value: 5 }] }),
     )!;
     expect(r.modifiers).toContainEqual({
       stat: "spellCooldownPct",
-      spell: "meteor",
+      school: "fire",
       value: 5,
     });
   });
@@ -298,7 +314,7 @@ describe("gear stats", () => {
     expect(s.flat.spellPowerPct).toBe(20);
     expect(s.flat.attackSpeedPct).toBe(70); // no attack-speed cap ships
     expect(s.elementDamagePct.fire).toBe(3);
-    expect(s.spellCooldownPct.meteor).toBe(25);
+    expect(s.spellSchoolCooldownPct.fire).toBe(25);
     expect(s.melee?.damage).toBe(20);
     expect(s.ranged?.projectile).toBe("fx_fire_bolt");
   });
@@ -325,7 +341,7 @@ describe("gear stats", () => {
         )!,
     );
     const s = sumItemStats(catalog, [flame, ...bands]);
-    expect(s.spellCooldownPct.meteor).toBe(99); // 30 + 75 = 105, capped
+    expect(s.spellSchoolCooldownPct.fire).toBe(99); // 30 + 75 = 105, capped
     expect(s.flat.lifestealPct).toBe(50); // no lifesteal cap ships
     expect(s.procs).toHaveLength(1);
   });
@@ -352,7 +368,7 @@ describe("gear stats", () => {
         affixes: [{ id: "of_quick", value: 90 }],
       }),
     )!;
-    expect(sumItemStats(c, [band]).spellCooldownPct.meteor).toBe(90);
+    expect(sumItemStats(c, [band]).spellSchoolCooldownPct.fire).toBe(90);
   });
 
   it("computes armour reduction with a cap", () => {

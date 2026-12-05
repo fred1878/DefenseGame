@@ -361,6 +361,9 @@ function rollAffixes(
     if ("spells" in affix.effect) {
       const spells = affix.effect.spells;
       rolled.spell = spells[randInt(rng, 0, spells.length - 1)]!;
+    } else if ("schools" in affix.effect) {
+      const schools = affix.effect.schools;
+      rolled.school = schools[randInt(rng, 0, schools.length - 1)]!;
     }
     const params = resolveAffixParams(affix, rng);
     if (params) rolled.params = params;

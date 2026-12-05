@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SPELL_BAR } from "../../config";
 import { spellIconTextureKey } from "../../content/assets";
-import { isSpellPoolSelectable } from "../../content/spellPoolReadiness";
+import {
+  isSpellPoolSelectable,
+  SHIPPED_DEFENSE_SPELL_PHASE,
+} from "../../content/spellPoolReadiness";
 import { getSpellCatalog, setSpellCatalog } from "../../content/spells";
 import { fakeEventData, fakePointer } from "../../test/fakeInput";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
@@ -294,6 +297,35 @@ describe("SpellBarSortPanel", () => {
       expect(t.x).toBeLessThan(r.x + r.width);
       expect(t.y).toBeGreaterThan(r.y);
       expect(t.y).toBeLessThan(r.y + r.height);
+    }
+  });
+
+  it("greys a spell past the shipped phase and leaves it untappable", () => {
+    const previous = getSpellCatalog();
+    const template = previous.find(isSpellPoolSelectable)!;
+    const later = {
+      ...template,
+      id: "later_phase",
+      name: "Later Phase",
+      implementationPhase: SHIPPED_DEFENSE_SPELL_PHASE + 1,
+    };
+    setSpellCatalog([template, later]);
+    try {
+      const { panel, views } = open();
+      const grey = views.poolChips.find((c) => c.spellId === later.id)!;
+      const ready = views.poolChips.find((c) => c.spellId === template.id)!;
+      expect(grey.poolSelectable).toBe(false);
+      expect(grey.frame.alpha).toBe(0.72);
+      expect(grey.frame.callsTo("setInteractive")).toHaveLength(0);
+      expect(ready.poolSelectable).toBe(true);
+      expect(
+        panel.e2eTapTargets()[`spell-sort-pool-${later.id}`],
+      ).toBeUndefined();
+      expect(
+        panel.e2eTapTargets()[`spell-sort-pool-${template.id}`],
+      ).toBeDefined();
+    } finally {
+      setSpellCatalog(previous);
     }
   });
 });
