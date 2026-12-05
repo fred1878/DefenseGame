@@ -1,23 +1,23 @@
 import type Phaser from "phaser";
 import {
+  canvasCardLabel,
   cardAtlasHasGlyphs,
-  createHostCardLabel,
+  createCardLabel,
   type CardLabel,
   type CardLabelStyle,
   type LabelHost,
-  wrapTextLabel,
 } from "../gearPanel/cardLabelAtlas";
 import { uiTextStyle } from "../layout/uiTextStyle";
 
 /** A spell-sheet label: a BitmapText from the shared atlas when it can draw one. */
-export type SpellLabel = CardLabel;
+export type SpellSheetLabel = CardLabel;
 
 /** The atlas face is picked by size and weight only (its size is not a key). */
-export type SpellLabelStyle = Omit<CardLabelStyle, "title" | "glow">;
+export type SpellSheetLabelStyle = Omit<CardLabelStyle, "title" | "glow">;
 
 /**
- * Bridge the sheet's plain scene + layer to the shared label atlas, which the
- * shop panels hand a `DgKit`. The fallback Text is what a scene without
+ * The sheet's plain scene + layer as the shared atlas needs them, which the
+ * shop panels hand a `DgKit`. The canvas Text is what a scene without
  * BitmapText (a headless test) or before the webfont has loaded draws.
  */
 function hostFor(
@@ -27,119 +27,21 @@ function hostFor(
   return {
     scene,
     root,
-    text: (x, y, str, o) => {
-      const text = scene.add.text(
-        x,
-        y,
-        str,
-        uiTextStyle(scene, {
-          fontSize: `${o.size}px`,
-          ...(o.color ? { color: o.color } : {}),
-          ...(o.bold ? { fontStyle: "bold" } : {}),
-          ...(o.letterSpacing ? { letterSpacing: o.letterSpacing } : {}),
-        }),
-      );
-      return text.setOrigin(o.originX ?? 0, o.originY ?? 0);
-    },
+    text: (x, y, str, o) =>
+      scene.add
+        .text(
+          x,
+          y,
+          str,
+          uiTextStyle(scene, {
+            fontSize: `${o.size}px`,
+            ...(o.color ? { color: o.color } : {}),
+            ...(o.bold ? { fontStyle: "bold" } : {}),
+            ...(o.letterSpacing ? { letterSpacing: o.letterSpacing } : {}),
+          }),
+        )
+        .setOrigin(o.originX ?? 0, o.originY ?? 0),
   };
-}
-
-/** A canvas Text behind the label calls: wrapped copy and atlas-less glyphs. */
-function canvasLabel(
-  scene: Phaser.Scene,
-  x: number,
-  y: number,
-  str: string,
-  style: SpellLabelStyle,
-  wrapWidth?: number,
-): SpellLabel {
-  const text = scene.add.text(
-    x,
-    y,
-    str,
-    uiTextStyle(scene, {
-      fontSize: `${style.size}px`,
-      color: style.color,
-      ...(style.bold ? { fontStyle: "bold" } : {}),
-      ...(wrapWidth ? { wordWrap: { width: wrapWidth }, lineSpacing: 1 } : {}),
-      ...(style.letterSpacing ? { letterSpacing: style.letterSpacing } : {}),
-    }),
-  );
-  text.setOrigin(style.originX ?? 0, style.originY ?? 0);
-  const shown = { current: str };
-  const label: SpellLabel = {
-    obj: text,
-    bitmap: false,
-    get text() {
-      return shown.current;
-    },
-    width: () => text.width,
-    height: () => text.height,
-    get x() {
-      return text.x;
-    },
-    get y() {
-      return text.y;
-    },
-    get visible() {
-      return text.visible;
-    },
-    setText: (next) => {
-      shown.current = next;
-      text.setText(next);
-      return label;
-    },
-    setColor: (color) => {
-      text.setColor(color);
-      return label;
-    },
-    setFontStyle: (next) => {
-      text.setFontStyle(next);
-      return label;
-    },
-    setVisible: (on) => {
-      text.setVisible(on);
-      return label;
-    },
-    setAlpha: (alpha) => {
-      text.setAlpha(alpha);
-      return label;
-    },
-    setPosition: (nextX, nextY) => {
-      text.setPosition(nextX, nextY);
-      return label;
-    },
-    setOrigin: (originX, originY) => {
-      text.setOrigin(originX, originY);
-      return label;
-    },
-    setGlow: () => label,
-    // Wrapped copy is laid out by its own container; the atlas path is what
-    // fits a single line to a width.
-    fit: (next) => {
-      shown.current = next;
-      text.setText(next);
-      return label;
-    },
-    wrap: (next, maxW, lines) => {
-      const wrapped = wrapTextLabel(text, next, maxW, lines);
-      if (shown.current !== wrapped.out) {
-        shown.current = wrapped.out;
-        text.setText(wrapped.out);
-      }
-      return wrapped.whole;
-    },
-    setSize: (px) => {
-      text.setFontSize(px);
-      return label;
-    },
-    shrink: (next) => {
-      shown.current = next;
-      text.setText(next);
-      return label;
-    },
-  };
-  return label;
 }
 
 /**
@@ -147,26 +49,22 @@ function canvasLabel(
  * (the caller adds it where it belongs in the layer). The shops get their speed
  * from drawing every label out of one baked glyph atlas instead of one canvas
  * `Text` (and its texture upload) per label; the sheet's fixed-position labels
- * use the same route through the shared atlas. Wrapped card copy keeps a canvas
- * Text (a `BitmapText` cannot wrap), and so does text that can carry a glyph
- * the atlas does not have (its charset is a fixed ASCII set).
+ * use the same route. A string with a glyph the atlas lacks has to stay a
+ * canvas Text — a missing glyph would silently drop out of the bitmap run.
  */
-export function spellLabel(
+export function spellSheetLabel(
   scene: Phaser.Scene,
   root: Phaser.GameObjects.Container,
   x: number,
   y: number,
   str: string,
-  style: SpellLabelStyle,
-  wrapWidth?: number,
-): SpellLabel {
-  if (wrapWidth !== undefined && wrapWidth > 0) {
-    return canvasLabel(scene, x, y, str, style, wrapWidth);
-  }
+  style: SpellSheetLabelStyle,
+): SpellSheetLabel {
+  const host = hostFor(scene, root);
   if (!cardAtlasHasGlyphs(str)) {
-    return canvasLabel(scene, x, y, str, style);
+    return canvasCardLabel(host, x, y, str, style);
   }
-  const made = createHostCardLabel(hostFor(scene, root), x, y, str, style);
+  const made = createCardLabel(host, x, y, str, style);
   // The sheet adds every piece of a layer in its own order (chip pill, grain,
   // then the name; slot frame, icon, then the labels). A label the helper
   // parented while creating it would sit under the pieces added after it, so
