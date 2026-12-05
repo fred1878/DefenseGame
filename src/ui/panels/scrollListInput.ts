@@ -14,6 +14,39 @@ type InputNode = Phaser.GameObjects.GameObject & {
   list?: Phaser.GameObjects.GameObject[];
 };
 
+function overlapsViewport(
+  rect: { y: number; height: number },
+  viewportTop: number,
+  viewportBottom: number,
+): boolean {
+  return (
+    rect.height > 0 &&
+    rect.y < viewportBottom &&
+    rect.y + rect.height > viewportTop
+  );
+}
+
+/** Turn one hit target off when it misses the viewport, and back on when it returns. */
+function syncHitToViewport(
+  go: InputNode,
+  input: { enabled: boolean },
+  viewportTop: number,
+  viewportBottom: number,
+): void {
+  const rect = interactiveObjectScreenRect(go);
+  // No measured rect means we cannot tell, so leave the flag alone.
+  if (rect == null) return;
+  if (!overlapsViewport(rect, viewportTop, viewportBottom)) {
+    if (!input.enabled) return;
+    input.enabled = false;
+    heldOffscreen.add(go);
+    return;
+  }
+  if (!heldOffscreen.has(go)) return;
+  input.enabled = true;
+  heldOffscreen.delete(go);
+}
+
 /** Enable hit targets that overlap the viewport; disable the ones that do not. */
 export function syncListInputToViewport(
   listContent: Phaser.GameObjects.GameObject,
@@ -23,23 +56,7 @@ export function syncListInputToViewport(
   const visit = (go: InputNode): void => {
     const input = go.input;
     if (input?.hitArea) {
-      const rect = interactiveObjectScreenRect(go);
-      // No measured rect means we cannot tell, so leave the flag alone.
-      if (rect != null) {
-        const onScreen =
-          rect.height > 0 &&
-          rect.y < viewportBottom &&
-          rect.y + rect.height > viewportTop;
-        if (!onScreen) {
-          if (input.enabled) {
-            input.enabled = false;
-            heldOffscreen.add(go);
-          }
-        } else if (heldOffscreen.has(go)) {
-          input.enabled = true;
-          heldOffscreen.delete(go);
-        }
-      }
+      syncHitToViewport(go, input, viewportTop, viewportBottom);
     }
     for (const child of go.list ?? []) visit(child as InputNode);
   };
