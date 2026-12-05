@@ -1,10 +1,13 @@
 import { expect, type Page, test } from "@playwright/test";
+import type { SaveGame } from "../src/core/save/saveTypes";
 import { startDefense } from "./helpers/game";
 import {
   closeBootHandle,
   closePanelIfOpen,
   newTownBootedPage,
+  restoreSave,
   returnToTownIfNeeded,
+  snapshotSave,
   type BootHandle,
 } from "./helpers/hooks";
 import { tapGameButton, waitForTapTargets } from "./helpers/touch";
@@ -14,10 +17,12 @@ test.describe.configure({ mode: "serial" });
 
 let boot: BootHandle;
 let page: Page;
+let bootSave: SaveGame | null;
 
 test.beforeAll(async ({ browser }) => {
   boot = await newTownBootedPage(browser);
   page = boot.page;
+  bootSave = await snapshotSave(page);
 });
 
 test.afterAll(async () => {
@@ -28,6 +33,9 @@ test.afterAll(async () => {
 test.beforeEach(async () => {
   await returnToTownIfNeeded(page);
   await closePanelIfOpen(page, "shop");
+  // These tests buy, sell and upgrade against absolute counts ("one item in
+  // the bag"), so a shared page has to start from the save it booted with.
+  await restoreSave(page, bootSave);
 });
 
 const TRADER = "town-building-town_market_stall";

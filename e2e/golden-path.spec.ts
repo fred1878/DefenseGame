@@ -1,9 +1,9 @@
 import { type Page, test, expect } from "@playwright/test";
 import {
-  closeDefenseBootHandle,
+  closeBootHandle,
   newDefenseBootedPage,
   waitCombatAttackIdle,
-  type DefenseBootHandle,
+  type BootHandle,
 } from "./helpers/hooks";
 import { gotoE2E, startDefense } from "./helpers/game";
 import { tapGameButton } from "./helpers/touch";
@@ -20,14 +20,14 @@ async function apiEval(page: Page, body: string) {
 test.describe("golden paths — combat", () => {
   test.describe.configure({ mode: "serial" });
 
-  let boot: DefenseBootHandle;
+  let boot: BootHandle;
 
   test.beforeAll(async ({ browser }) => {
     boot = await newDefenseBootedPage(browser);
   });
 
   test.afterAll(async () => {
-    await closeDefenseBootHandle(boot);
+    await closeBootHandle(boot);
   });
 
   test("defense-movement", async () => {

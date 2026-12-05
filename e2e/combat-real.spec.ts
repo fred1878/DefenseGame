@@ -1,22 +1,22 @@
 import { test, expect } from "@playwright/test";
 import {
-  closeDefenseBootHandle,
+  closeBootHandle,
   newDefenseBootedPage,
   waitCombatAttackIdle,
-  type DefenseBootHandle,
+  type BootHandle,
 } from "./helpers/hooks";
 
 test.describe("combat without cheats", () => {
   test.describe.configure({ mode: "serial" });
 
-  let boot: DefenseBootHandle;
+  let boot: BootHandle;
 
   test.beforeAll(async ({ browser }) => {
     boot = await newDefenseBootedPage(browser);
   });
 
   test.afterAll(async () => {
-    await closeDefenseBootHandle(boot);
+    await closeBootHandle(boot);
   });
 
   test("melee kills spawned enemy", async () => {
