@@ -9,7 +9,20 @@ import {
   type AllyNameplate,
 } from "../../ui/hud/allyNameplate";
 import { TALENT_ICON_SHEET } from "../../ui/talentPanel/talentIcons";
+import type { AllyInstance } from "../../entities/Ally";
+import { allyKindDisplayName } from "../../entities/Ally";
 import type { DefenseAllies } from "./DefenseAllies";
+
+function allyPlateDisplayName(
+  ally: AllyInstance,
+  living: AllyInstance[],
+): string {
+  const base = allyKindDisplayName(ally.kind);
+  const peers = living.filter((a) => a.kind === ally.kind);
+  if (peers.length < 2) return base;
+  const index = peers.findIndex((a) => a.id === ally.id) + 1;
+  return `${base} ${index}`;
+}
 
 export class DefenseAllyNameplates {
   private plates = new Map<string, AllyNameplate>();
@@ -40,8 +53,15 @@ export class DefenseAllyNameplates {
     const side = worldDisplayPx(SPRITE_DISPLAY.ally, scene.registry);
     for (const ally of living) {
       let plate = this.plates.get(ally.id);
+      const displayName = allyPlateDisplayName(ally, living);
       if (!plate) {
-        plate = createAllyNameplate(scene, ally.sprite.x, ally.sprite.y, side);
+        plate = createAllyNameplate(
+          scene,
+          ally.sprite.x,
+          ally.sprite.y,
+          displayName,
+          side,
+        );
         this.plates.set(ally.id, plate);
         maskWorldObject?.(plate.container);
       }
@@ -51,13 +71,10 @@ export class DefenseAllyNameplates {
         ally.sprite.x,
         ally.sprite.y,
         side,
+        displayName,
         ally.damageable,
         allies.dispositionFor(ally),
       );
-      if (plate.icon && maskWorldObject && !plate.iconMasked) {
-        maskWorldObject(plate.icon);
-        plate.iconMasked = true;
-      }
     }
   }
 

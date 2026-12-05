@@ -186,13 +186,15 @@ export class DefenseAllies {
     const p = this.host.player();
     const toPlayer = Math.hypot(p.x - ally.sprite.x, p.y - ally.sprite.y);
     if (ally.kind === "wraith") {
-      if (toPlayer > this.host.wu(WRAITH_LEASH_WU)) return "leash_recall";
+      const leash = this.host.wu(WRAITH_LEASH_WU);
+      if (ally.leashRecallHud || toPlayer > leash) return "leash_recall";
       if (this.wraithHoldEnemy(ally)) return "attacking";
       return "idle_follow";
     }
     const target = this.pickClosest(ally, this.host.wu(ZOMBIE_PICK_RANGE_WU));
     if (target) return "attacking";
-    if (toPlayer > this.host.wu(ZOMBIE_LEASH_WU)) return "leash_recall";
+    const leash = this.host.wu(ZOMBIE_LEASH_WU);
+    if (ally.leashRecallHud || toPlayer > leash) return "leash_recall";
     return "idle_follow";
   }
 
@@ -247,7 +249,12 @@ export class DefenseAllies {
   private tetherZombie(ally: AllyInstance, deltaMs: number): void {
     const p = this.host.player();
     const toPlayer = Math.hypot(p.x - ally.sprite.x, p.y - ally.sprite.y);
-    if (toPlayer <= this.host.wu(ZOMBIE_LEASH_WU)) return;
+    const leash = this.host.wu(ZOMBIE_LEASH_WU);
+    if (toPlayer <= leash) {
+      ally.leashRecallHud = false;
+      return;
+    }
+    ally.leashRecallHud = true;
     this.pathTo(ally, p.x, p.y, deltaMs, this.host.wu(ZOMBIE_RETURN_STOP_WU));
   }
 
@@ -273,11 +280,14 @@ export class DefenseAllies {
     const p = this.host.player();
     const leash = this.host.wu(WRAITH_LEASH_WU);
     const toPlayer = Math.hypot(p.x - ally.sprite.x, p.y - ally.sprite.y);
+    const standoff = this.host.wu(WRAITH_STANDOFF_WU);
     if (toPlayer > leash) {
       // The leash pulls the body home; it does not forget what the player hit.
-      this.walkTo(ally, p.x, p.y, deltaMs, this.host.wu(WRAITH_STANDOFF_WU));
+      ally.leashRecallHud = true;
+      this.walkTo(ally, p.x, p.y, deltaMs, standoff);
       return;
     }
+    if (toPlayer <= standoff) ally.leashRecallHud = false;
     const hold = this.wraithHoldEnemy(ally);
     if (!hold) ally.holdId = null;
     if (!hold) {

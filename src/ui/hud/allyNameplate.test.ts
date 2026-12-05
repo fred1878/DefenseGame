@@ -39,10 +39,15 @@ describe("ally nameplate", () => {
       strokeRect: vi.fn().mockReturnThis(),
     };
     const hpText = { setText: vi.fn(), setOrigin: vi.fn().mockReturnThis() };
+    const nameText = { setText: vi.fn(), setOrigin: vi.fn().mockReturnThis() };
+    const text = vi
+      .fn()
+      .mockReturnValueOnce(nameText)
+      .mockReturnValueOnce(hpText);
     (scene as unknown as { add: unknown }).add = {
       container: () => container,
       graphics: () => gfx,
-      text: () => hpText,
+      text,
       image: () => ({
         setOrigin: vi.fn().mockReturnThis(),
         setDisplaySize: vi.fn().mockReturnThis(),
@@ -53,13 +58,20 @@ describe("ally nameplate", () => {
     };
     (container as FakeGameObject).addAt = vi.fn();
 
-    const plate = createAllyNameplate(asScene(scene), 10, 20, 48);
+    const plate = createAllyNameplate(
+      asScene(scene),
+      10,
+      20,
+      "Wraith",
+      48,
+    );
     updateAllyNameplate(
       asScene(scene),
       plate,
       30,
       40,
       48,
+      "Wraith",
       { id: "a", hp: 8, maxHp: 10, alive: true, team: "ally" },
       "attacking",
     );
@@ -71,6 +83,7 @@ describe("ally nameplate", () => {
       30,
       40,
       48,
+      "Wraith",
       { id: "a", hp: 8, maxHp: 10, alive: true, team: "ally" },
       "leash_recall",
     );
