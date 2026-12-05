@@ -1,4 +1,5 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import { closePanelIfOpen } from "./hooks";
 
 type TapPoint = { x: number; y: number };
 
@@ -12,6 +13,27 @@ export type EndlessRowTarget = {
 
 /** An expansion chevron the Endless panel is drawing right now. */
 export type EndlessFoldTarget = { baseId: string; point: TapPoint };
+
+/**
+ * Serial panel specs: every test opens the panel itself. The setup scene is
+ * built per open, so selection and caps start at their defaults instead of on
+ * what the previous test left behind.
+ */
+export async function openFreshEndlessPanel(page: Page): Promise<void> {
+  await closePanelIfOpen(page, "endless");
+  await page.evaluate(() =>
+    window.__DEFENSEGAME_E2E__?.api?.openEndlessPanel(),
+  );
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          Boolean(window.__DEFENSEGAME_E2E__?.api?.isEndlessPanelOpen()),
+        ),
+      { timeout: 15_000 },
+    )
+    .toBe(true);
+}
 
 /**
  * Rows drawn at this moment, top to bottom. A collapsed line only draws its
