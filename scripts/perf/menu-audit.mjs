@@ -500,6 +500,34 @@ async function earlyOpens(page, { cdp, build, run, origin } = {}) {
   return out;
 }
 
+/** Time every report board twice, and report which boards this build has. */
+async function reportOpens(page, { cdp, build, run, origin, reportIds }) {
+  const opens = [];
+  await bootNightEnd(page);
+  // A base build from before the report exists has no link: say so instead
+  // of timing four 30 s timeouts in every run.
+  const supported =
+    (await targetWithin(page, "defense-night-report-link", 5_000)) !== null;
+  for (const phase of ["cold", "warm"]) {
+    for (const menuId of reportIds) {
+      const profileName =
+        CPU_PROFILE && run === 1
+          ? `${build.label}-${menuId}-${phase}`
+          : undefined;
+      const r = supported
+        ? await measureOpen(page, menuId, { cdp, profileName, origin })
+        : { unsupported: true };
+      opens.push({ menu: menuId, phase, ...r });
+    }
+  }
+  // A base build with fewer boards is known from what was measured, without
+  // opening the report again.
+  const screens = reportIds.filter((id) =>
+    opens.some((o) => o.menu === id && !o.unsupported),
+  );
+  return { opens, screens };
+}
+
 async function oneRun(browser, origin, build, run) {
   const context = await browser.newContext({
     viewport: { width: 540, height: 1200 },
@@ -533,31 +561,16 @@ async function oneRun(browser, origin, build, run) {
     }
   }
   if (reportIds.length) {
-    await bootNightEnd(page);
-    // A base build from before the report exists has no link: say so instead
-    // of timing four 30 s timeouts in every run.
-    const supported =
-      (await targetWithin(page, "defense-night-report-link", 5_000)) !== null;
-    for (const phase of ["cold", "warm"]) {
-      for (const menuId of reportIds) {
-        const profileName =
-          CPU_PROFILE && run === 1
-            ? `${build.label}-${menuId}-${phase}`
-            : undefined;
-        const r = supported
-          ? await measureOpen(page, menuId, { cdp, profileName, origin })
-          : { unsupported: true };
-        opens.push({ menu: menuId, phase, ...r });
-      }
-    }
-    // Which report screens this build has, for the comparison below: a base
-    // build with fewer boards is known from what was measured, without
-    // opening the report again.
-    const screens = reportIds.filter((id) =>
-      opens.some((o) => o.menu === id && !o.unsupported),
-    );
+    const report = await reportOpens(page, {
+      cdp,
+      build,
+      run,
+      origin,
+      reportIds,
+    });
+    opens.push(...report.opens);
     await context.close();
-    return { build: build.label, run, opens, reportScreens: screens };
+    return { build: build.label, run, opens, reportScreens: report.screens };
   }
   await context.close();
   return { build: build.label, run, opens };
