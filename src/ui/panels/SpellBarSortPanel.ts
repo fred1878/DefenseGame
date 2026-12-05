@@ -79,6 +79,7 @@ export class SpellBarSortPanel {
   private readonly poolChipsNow: () => PoolChip[];
   private readonly poolPageNow: () => number;
   private readonly setSelectedSlotUi: (slotIndex: number) => void;
+  private readonly setAutoCastFlags: (flags: readonly boolean[]) => void;
   /** Filter the pool is showing; pagination keeps it. */
   private poolFilter: SpellPoolFilter = "all";
   private readonly renderPageTabs: (
@@ -139,6 +140,7 @@ export class SpellBarSortPanel {
     this.poolChipsNow = ui.poolChips;
     this.poolPageNow = ui.poolPage;
     this.setSelectedSlotUi = ui.setSelectedSlot;
+    this.setAutoCastFlags = ui.setAutoCastFlags;
     this.poolChips = ui.poolChips();
     this.renderPageTabs = ui.renderPageTabs;
     this.pageTabs = ui.pageTabs;
@@ -259,10 +261,9 @@ export class SpellBarSortPanel {
   }
 
   private refreshAutoCastBorders(): void {
-    const flags = autoCastFlagsForSlots(this.slots, this.autoCastSpellIds);
-    for (let i = 0; i < this.slotViews.length; i++) {
-      this.slotViews[i]!.autoBorder.setVisible(Boolean(flags[i]));
-    }
+    this.setAutoCastFlags(
+      autoCastFlagsForSlots(this.slots, this.autoCastSpellIds),
+    );
     // Every bar or auto-cast change re-prices the selected slot.
     this.renderCard();
   }

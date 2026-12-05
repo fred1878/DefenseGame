@@ -51,8 +51,11 @@ export type SlotView = {
   nameStrip: Phaser.GameObjects.Rectangle;
   nameLabel: SpellSheetLabel;
   indexLabel: SpellSheetLabel;
-  /** Wax rule inside the parchment frame. Shown while this slot auto-casts. */
-  autoBorder: Phaser.GameObjects.Rectangle;
+  /**
+   * Gilt parchment frame drawn over the icon. Hidden unless this slot auto-casts.
+   * A flat stroke only when that frame texture is missing.
+   */
+  autoBorder: Phaser.GameObjects.GameObject;
 };
 
 export type PoolChip = {
@@ -141,6 +144,8 @@ export type SpellBarSortPanelUi = {
   renderCard(card: SpellCardRender): void;
   /** Which slot the parchment frame marks as selected. */
   setSelectedSlot(slotIndex: number): void;
+  /** Which slots show the gilt auto-cast frame. */
+  setAutoCastFlags(flags: readonly boolean[]): void;
 };
 
 /**
@@ -235,6 +240,7 @@ export function buildSpellBarSortPanelUi(
     root.add(part);
   }
 
+  let autoOn = autoCastFlagsForSlots(slots, autoCastSpellIds);
   for (let i = 0; i < SPELL_BAR.slotCount; i++) {
     const col = i % barGrid.columnCount;
     const row = Math.floor(i / barGrid.columnCount);
@@ -244,14 +250,6 @@ export function buildSpellBarSortPanelUi(
       .rectangle(x, y, barCell, barCell, PARCHMENT.paperPanel, 1)
       .setStrokeStyle(1, PARCHMENT.paper3);
     frame.setInteractive({ useHandCursor: true });
-
-    const autoBorder = addAutoCastBorder(
-      scene,
-      x,
-      y,
-      barCell,
-      autoCastFlagsForSlots(slots, autoCastSpellIds)[i] ?? false,
-    );
 
     const slotIndex = i;
     bindTapOrLongPress(
@@ -269,7 +267,10 @@ export function buildSpellBarSortPanelUi(
     );
 
     // Slot 0 is the selection the panel opens on.
+    const auto = autoOn[i] === true;
     const frameArt = addSlotFrame(scene, x, y, barCell, i === 0);
+    // Over the icon: the slot frame sits under the art, so a recolor would not show.
+    const autoBorder = addAutoCastFrame(scene, x, y, barCell, auto);
     const icon = scene.add
       .image(x, y, "spell_icon_fire_bolt")
       .setVisible(false);
@@ -318,7 +319,6 @@ export function buildSpellBarSortPanelUi(
       indexLabel,
       autoBorder,
     });
-    // Border sits on the icon and under the name, inside the parchment frame.
     root.add([frame]);
     if (frameArt) root.add(frameArt);
     root.add([icon, autoBorder, nameStrip, nameLabel.obj, indexLabel.obj]);
@@ -478,20 +478,33 @@ export function buildSpellBarSortPanelUi(
     renderSpellCard(scene, cardLayer, cardTop, card, cardBand);
   };
 
-  const setSelectedSlot = (slotIndex: number): void => {
+  let selectedIndex = 0;
+  const paintSlotFrames = (): void => {
     slotViews.forEach((view, index) => {
-      const selected = index === slotIndex;
+      const selected = index === selectedIndex;
+      const auto = autoOn[index] === true;
       if (view.frameArt) {
-        // The wax frame is the selection. A stroke on the flat rectangle
-        // would draw a second box through any gap in that art.
+        // The wax frame is the selection. Auto-cast is its own gilt frame,
+        // drawn over the icon, so this art stays the idle or selected frame.
         updateSlotFrame(scene, view.frameArt, selected);
-        return;
+      } else {
+        view.frame.setStrokeStyle(
+          selected ? 2 : 1,
+          selected ? PARCHMENT.wax : PARCHMENT.paper3,
+        );
       }
-      view.frame.setStrokeStyle(
-        selected ? 2 : 1,
-        selected ? PARCHMENT.wax : PARCHMENT.paper3,
-      );
+      view.autoBorder.setVisible(auto);
     });
+  };
+
+  const setSelectedSlot = (slotIndex: number): void => {
+    selectedIndex = slotIndex;
+    paintSlotFrames();
+  };
+
+  const setAutoCastFlags = (flags: readonly boolean[]): void => {
+    autoOn = flags.slice();
+    paintSlotFrames();
   };
 
   renderPool("all");
@@ -510,6 +523,7 @@ export function buildSpellBarSortPanelUi(
     chipCenterY: chipY,
     poolTopY,
     setSelectedSlot,
+    setAutoCastFlags,
   };
 }
 
@@ -538,26 +552,50 @@ export function fitSlotNameStrip(view: SlotView, name: string): void {
 }
 
 /**
- * Auto-cast as a wax rule set inside the parchment frame. The frame's own
- * ornament stays visible; the line is the ink border, not a box over it.
+ * The auto-cast border: the slot's own corner frame, gilt, with a clear
+ * centre so it draws over the icon. A flat stroke stands in when the texture
+ * or nine-slice is missing.
  */
-function addAutoCastBorder(
+function addAutoCastFrame(
+  scene: Phaser.Scene,
+  x: number,
+  y: number,
+  cell: number,
+  visible: boolean,
+): Phaser.GameObjects.GameObject {
+  const key = PARCHMENT_TEXTURE.slotAuto;
+  if (scene.textures?.exists?.(key) && scene.add?.nineslice) {
+    const { inset } = PARCHMENT_SLICE[key];
+    return scene.add
+      .nineslice(
+        x - cell / 2,
+        y - cell / 2,
+        key,
+        undefined,
+        cell,
+        cell,
+        inset,
+        inset,
+        inset,
+        inset,
+      )
+      .setOrigin(0, 0)
+      .setVisible(visible);
+  }
+  return addAutoCastFallback(scene, x, y, cell, visible);
+}
+
+function addAutoCastFallback(
   scene: Phaser.Scene,
   x: number,
   y: number,
   cell: number,
   visible: boolean,
 ): Phaser.GameObjects.Rectangle {
-  const edge = PARCHMENT_SLICE[PARCHMENT_TEXTURE.slot].inset + 2;
-  // The name sits in the bottom of the frame, so the rule stops above it.
-  const nameClear =
-    scaleUiY(SLOT_NAME_BOTTOM_PAD_PX + SLOT_NAME_STRIP_PAD_Y_PX * 2) +
-    scaleUiX(SLOT_NAME_FONT_PX);
-  const width = cell - edge * 2;
-  const height = cell - edge - nameClear;
+  const inset = 4;
   return scene.add
-    .rectangle(x, y + (edge - nameClear) / 2, width, height)
-    .setStrokeStyle(scaleUiX(2), PARCHMENT.wax, 1)
+    .rectangle(x, y, cell - inset * 2, cell - inset * 2)
+    .setStrokeStyle(scaleUiX(2), PARCHMENT.brass, 1)
     .setFillStyle(0x000000, 0)
     .setVisible(visible);
 }
@@ -570,9 +608,7 @@ function addSlotFrame(
   cell: number,
   selected: boolean,
 ): Phaser.GameObjects.GameObject | null {
-  const key = selected
-    ? PARCHMENT_TEXTURE.slotSelected
-    : PARCHMENT_TEXTURE.slot;
+  const key = slotFrameKey(selected);
   if (!scene.textures?.exists?.(key) || !scene.add?.nineslice) return null;
   const { inset } = PARCHMENT_SLICE[key];
   const ns = scene.add
@@ -592,6 +628,10 @@ function addSlotFrame(
   return ns;
 }
 
+function slotFrameKey(selected: boolean): string {
+  return selected ? PARCHMENT_TEXTURE.slotSelected : PARCHMENT_TEXTURE.slot;
+}
+
 function updateSlotFrame(
   scene: Phaser.Scene,
   art: Phaser.GameObjects.GameObject,
@@ -599,9 +639,7 @@ function updateSlotFrame(
 ): void {
   const ns = art as Phaser.GameObjects.NineSlice;
   if (typeof ns.setTexture !== "function") return;
-  const key = selected
-    ? PARCHMENT_TEXTURE.slotSelected
-    : PARCHMENT_TEXTURE.slot;
+  const key = slotFrameKey(selected);
   if (scene.textures?.exists?.(key)) ns.setTexture(key);
 }
 
