@@ -307,6 +307,7 @@ export function tickDefenseWorld(
       ? enemyTick.wallHp
       : Math.max(enemyTick.wallHp, e2eWallHp);
   run.playerInvulnMs = enemyTick.playerInvulnMs;
+  run.telemetry.recordWall(run.wallHp, run.wallHpStart, h.scene.time.now);
   syncWallBandDamage(
     run.wallBand,
     run.wallHpStart > 0 ? run.wallHp / run.wallHpStart : 1,

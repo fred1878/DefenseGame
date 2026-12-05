@@ -325,3 +325,127 @@ describe("buildNightReport damage", () => {
     expect(buildNightReport(summary(), counters).damage).toBeNull();
   });
 });
+
+const emptyTelemetry = {
+  dealt: {},
+  taken: {},
+  kills: {},
+  spellSchools: {},
+  landed: {},
+  mitigation: {
+    incoming: 0,
+    landed: 0,
+    dodged: 0,
+    healed: 0,
+    lifesteal: 0,
+  },
+};
+
+function manySpells(count: number) {
+  return Object.fromEntries(
+    Array.from({ length: count }, (_, i) => [
+      `spell_${i}`,
+      {
+        id: `spell_${i}`,
+        name: `Spell ${i}`,
+        school: "fire" as const,
+        casts: 2,
+        hits: 1,
+        crits: i % 2,
+        damage: 100 - i,
+      },
+    ]),
+  );
+}
+
+describe("buildNightReport sections", () => {
+  it("carries the shape, moments, spells and field when telemetry exists", () => {
+    const report = buildNightReport(summary(), {
+      ...counters,
+      telemetry: {
+        ...emptyTelemetry,
+        spellSchools: { fire: 900, frost: 100 },
+        spells: manySpells(10),
+        enemies: Object.fromEntries(
+          Array.from({ length: 9 }, (_, i) => [
+            `enemy_${i}`,
+            {
+              id: `enemy_${i}`,
+              name: `Enemy ${i}`,
+              spawned: 10 - i,
+              slain: 10 - i,
+            },
+          ]),
+        ),
+        structures: {
+          arrow_turret: {
+            id: "arrow_turret",
+            label: "Arrow turret",
+            dealt: 900,
+            taken: 300,
+            lost: 1,
+          },
+        },
+        waves: [
+          { label: "Wave 1", spawned: 4 },
+          { label: "Wave 2", spawned: 8 },
+        ],
+        moments: [{ atMs: 61000, text: "Palisade fell" }],
+        allies: { raised: 3, lost: 1, kills: 7, damage: 500 },
+        spellsCast: 20,
+        spellsInterrupted: 1,
+        manualCasts: 12,
+        autoCasts: 7,
+        biggestHit: { amount: 480, label: "Spell 0 · Enemy 0" },
+        wallLow: 61,
+        wallLowAtMs: 192000,
+        elapsedMs: 278000,
+      },
+    });
+    expect(report.shape?.bars).toHaveLength(2);
+    expect(report.shape?.bars[1]?.peak).toBe(true);
+    expect(report.shape?.peakText).toContain("Wave 2 peaked at 8");
+    expect(report.shape?.lowText).toContain("61 HP at 03:12");
+    expect(report.moments.map((m) => m.key)).toEqual([
+      "Biggest hit",
+      "Closest call",
+      "Peak wave",
+      "Top school",
+    ]);
+    expect(report.moments[3]?.sub).toBe("Fire damage");
+    expect(report.spells?.rows).toHaveLength(8);
+    expect(report.spells?.moreNote).toBe("2 more spells this night.");
+    expect(report.spells?.totalText).toBe("955 dmg");
+    expect(report.spells?.allies.text).toBe("3 / 4");
+    expect(report.spells?.notable[2]?.value).toBe("48");
+    expect(report.field?.slain.rows).toHaveLength(8);
+    expect(report.field?.log).toEqual([{ at: "01:01", text: "Palisade fell" }]);
+    expect(report.field?.wall.lines[2]?.tone).toBe("bad");
+  });
+
+  it("falls back to dashes on a quiet night and to null without telemetry", () => {
+    const quiet = buildNightReport(summary(), {
+      ...counters,
+      telemetry: emptyTelemetry,
+    });
+    expect(quiet.shape?.bars).toEqual([]);
+    expect(quiet.shape?.peakText).toContain("came as they came");
+    expect(quiet.shape?.lowText).toBe("The wall was never touched.");
+    expect(quiet.moments.map((m) => m.value)).toEqual(["—", "—", "—", "—"]);
+    expect(quiet.spells?.rows).toEqual([]);
+    expect(quiet.spells?.notable[0]?.value).toBe("—");
+    expect(quiet.spells?.notable[2]?.value).toBe("—");
+    expect(quiet.spells?.discipline.rows[0]?.pct).toBe(0);
+    expect(quiet.spells?.upkeep.rows[1]?.pct).toBe(0);
+    expect(quiet.field?.dealt.rows).toEqual([]);
+    expect(quiet.field?.slain.text).toBe("0 / 0");
+    expect(quiet.field?.wall.lines[1]?.value).toBe("—");
+    expect(quiet.field?.log).toEqual([]);
+
+    const none = buildNightReport(summary(), counters);
+    expect(none.shape).toBeNull();
+    expect(none.moments).toEqual([]);
+    expect(none.spells).toBeNull();
+    expect(none.field).toBeNull();
+  });
+});

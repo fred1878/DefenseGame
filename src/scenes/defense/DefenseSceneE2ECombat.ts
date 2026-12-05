@@ -28,6 +28,7 @@ import {
   gearUseActiveAbility,
 } from "../../gear/gearRuntime";
 import type { DefenseSceneE2eDelegate } from "./DefenseSceneE2ETypes";
+import type { ReportTab } from "../../ui/panels/NightReportPanel";
 
 /** E2E hooks: readiness, input, combat, enemies, night/endless state, tap targets. */
 
@@ -317,7 +318,7 @@ export function defenseSceneE2eNightEnded(
 /** Which night-report board is open (null until the card's link is tapped). */
 export function defenseSceneE2eNightReportBoard(
   scene: DefenseSceneE2eDelegate,
-): "overview" | "damage" | null {
+): ReportTab | null {
   return scene.run.nightSummary?.e2eReportBoard() ?? null;
 }
 

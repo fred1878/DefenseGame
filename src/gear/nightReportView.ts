@@ -108,6 +108,86 @@ export type NightReportDamage = {
   kills: NightReportShare<NightReportDealtRow>;
 };
 
+/** One bar of the Overview's "night's shape" (a spawn group). */
+export type NightReportShapeBar = {
+  label: string;
+  pct: number;
+  peak: boolean;
+};
+
+/** The Overview's "night's shape": the wave plan and the wall's floor. */
+export type NightReportShape = {
+  title: string;
+  sub: string;
+  bars: readonly NightReportShapeBar[];
+  peakText: string;
+  lowText: string;
+};
+
+/** One cell of the Overview's "significant moments". */
+export type NightReportMoment = {
+  key: string;
+  value: string;
+  sub: string;
+  tone: NightReportTone;
+};
+
+/** One row of a Field / Spells meter panel. */
+export type NightReportMeterRow = {
+  label: string;
+  value: string;
+  pct: number;
+  tone: NightReportTone;
+};
+
+/** A labelled list of bars with a formatted total. */
+export type NightReportMeter = {
+  text: string;
+  rows: readonly NightReportMeterRow[];
+};
+
+/** One spell row of the Spells tab's table. */
+export type NightReportSpellTableRow = {
+  name: string;
+  school: string;
+  /** damage school for the row's dot; null when the spell never dealt damage. */
+  family: PresentationFamily | null;
+  casts: string;
+  hits: string;
+  crits: string;
+  damage: string;
+};
+
+/** The Spells tab: casts, every spell, notables, allies and upkeep. */
+export type NightReportSpells = {
+  title: string;
+  sub: string;
+  kpis: readonly NightReportKpi[];
+  rows: readonly NightReportSpellTableRow[];
+  totalText: string;
+  moreNote: string | null;
+  notable: readonly NightReportKpi[];
+  allies: { text: string; lines: readonly NightReportLine[]; foot: string };
+  discipline: NightReportMeter;
+  upkeep: NightReportMeter;
+};
+
+/** The Field tab: structures, kills by kind, the wall and the breach log. */
+export type NightReportField = {
+  title: string;
+  sub: string;
+  dealt: NightReportMeter;
+  taken: NightReportMeter;
+  slain: NightReportMeter;
+  wall: {
+    value: string;
+    ratio: number;
+    fill: number;
+    lines: readonly NightReportLine[];
+  };
+  log: readonly { at: string; text: string }[];
+};
+
 export type NightReport = {
   night: number;
   won: boolean;
@@ -130,6 +210,10 @@ export type NightReport = {
   emptyLootText: string;
   progressNote: string;
   damage: NightReportDamage | null;
+  shape: NightReportShape | null;
+  moments: readonly NightReportMoment[];
+  spells: NightReportSpells | null;
+  field: NightReportField | null;
 };
 
 /** "1,240": grouped whole numbers, never negative. */
@@ -388,6 +472,386 @@ function nightKpis(summary: NightLootSummary, t: NightTally): NightReportKpi[] {
   ];
 }
 
+/** "02:41": a run-clock reading in minutes and seconds. */
+function clock(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return "";
+  const total = Math.max(0, Math.round(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** Rows the Spells / Field tables show before folding the rest into a foot. */
+const SPELL_TABLE_ROWS = 8;
+const KILL_TABLE_ROWS = 8;
+
+/** A list of bars whose widths are shares of the largest row, not the total. */
+function topMeter(
+  rows: readonly { label: string; amount: number; tone: NightReportTone }[],
+): NightReportMeter {
+  const amounts = rows.map((row) => Math.max(0, Math.floor(row.amount)));
+  const peak = amounts.length > 0 ? Math.max(...amounts) : 0;
+  const shown = rows
+    .filter((row, i) => amounts[i]! > 0 && row.amount > 0)
+    .sort((a, b) => b.amount - a.amount)
+    .map((row) => ({
+      label: row.label,
+      value: reportCount(row.amount),
+      pct: peak > 0 ? Math.max(0, row.amount) / peak : 0,
+      tone: row.tone,
+    }));
+  return {
+    text: reportCount(amounts.reduce((sum, n) => sum + n, 0)),
+    rows: shown,
+  };
+}
+
+/** The Overview's per-wave bars and its two summary lines. */
+function buildShape(telemetry: NightTelemetrySnapshot): NightReportShape {
+  const waves = telemetry.waves ?? [];
+  const counts = waves.map((w) => Math.max(0, Math.floor(w.spawned)));
+  const peak = counts.length > 0 ? Math.max(...counts) : 0;
+  const peakIndex = counts.indexOf(peak);
+  const total = counts.reduce((sum, n) => sum + n, 0);
+  const low = telemetry.wallLow ?? null;
+  const at = clock(telemetry.wallLowAtMs);
+  return {
+    title: "The night's shape",
+    sub: waves.length > 0 ? "Enemies per wave" : "No fixed spawn plan",
+    bars: waves.map((wave, i) => ({
+      label: wave.label,
+      pct: peak > 0 ? counts[i]! / peak : 0,
+      peak: peak > 0 && counts[i] === peak,
+    })),
+    peakText:
+      waves.length > 0
+        ? `${waves[peakIndex]?.label ?? "Wave 1"} peaked at ${reportCount(peak)} ${peak === 1 ? "enemy" : "enemies"}.`
+        : `Enemies came as they came — ${reportCount(total)} in all.`,
+    lowText:
+      low === null
+        ? "The wall was never touched."
+        : `The wall bottomed at ${reportCount(low)} HP${at ? ` at ${at}` : ""}.`,
+  };
+}
+
+/** The strongest spell school of the night, if any damage landed. */
+function topSchool(
+  telemetry: NightTelemetrySnapshot,
+): { family: PresentationFamily; amount: number } | null {
+  let best: { family: PresentationFamily; amount: number } | null = null;
+  for (const family of PRESENTATION_FAMILIES) {
+    const amount = telemetry.spellSchools[family] ?? 0;
+    if (amount > 0 && (!best || amount > best.amount)) {
+      best = { family, amount };
+    }
+  }
+  return best;
+}
+
+/** The Overview's four "significant moments". */
+function buildMoments(telemetry: NightTelemetrySnapshot): NightReportMoment[] {
+  const biggest = telemetry.biggestHit ?? null;
+  const low = telemetry.wallLow ?? null;
+  const counts = (telemetry.waves ?? []).map((w) =>
+    Math.max(0, Math.floor(w.spawned)),
+  );
+  const peak = counts.length > 0 ? Math.max(...counts) : 0;
+  const peakIndex = counts.indexOf(peak);
+  const school = topSchool(telemetry);
+  const at = clock(telemetry.wallLowAtMs);
+  return [
+    {
+      key: "Biggest hit",
+      value: biggest ? reportCount(biggest.amount) : "—",
+      sub: biggest?.label ?? "no hit recorded",
+      tone: "gold",
+    },
+    {
+      key: "Closest call",
+      value: low === null ? "—" : `${reportCount(low)} HP`,
+      sub: low === null ? "wall untouched" : `Wall${at ? ` · ${at}` : ""}`,
+      tone: low === null ? "plain" : "bad",
+    },
+    {
+      key: "Peak wave",
+      value: peak > 0 ? `${peak}` : "—",
+      sub: peak > 0 ? `Wave ${peakIndex + 1}` : "no wave plan",
+      tone: "cold",
+    },
+    {
+      key: "Top school",
+      value: school ? reportCount(school.amount) : "—",
+      sub: school ? `${SCHOOL_LABEL[school.family]} damage` : "no spell damage",
+      tone: "plain",
+    },
+  ];
+}
+
+/** A partial record's present values (a sparse tally has no holes). */
+function present<T>(record: Partial<Record<string, T>> | undefined): T[] {
+  return Object.values(record ?? {}).filter((value): value is T => {
+    return value !== undefined;
+  });
+}
+
+/** One spell row / the table's spill-over note. */
+function spellRows(telemetry: NightTelemetrySnapshot): {
+  rows: NightReportSpellTableRow[];
+  moreNote: string | null;
+} {
+  const spells = present(telemetry.spells).sort(
+    (a, b) => b.damage - a.damage || b.casts - a.casts,
+  );
+  const rows = spells.slice(0, SPELL_TABLE_ROWS).map((spell) => ({
+    name: spell.name,
+    school: spell.school ? SCHOOL_LABEL[spell.school] : "—",
+    family: spell.school,
+    casts: reportCount(spell.casts),
+    hits: reportCount(spell.hits),
+    crits: reportCount(spell.crits),
+    damage: spell.damage > 0 ? reportCount(spell.damage) : "—",
+  }));
+  const hidden = spells.length - rows.length;
+  return {
+    rows,
+    moreNote:
+      hidden > 0
+        ? `${hidden} more spell${hidden === 1 ? "" : "s"} this night.`
+        : null,
+  };
+}
+
+/** The four mini-KPIs above the Spells tab's table. */
+function spellKpis(
+  telemetry: NightTelemetrySnapshot,
+  totals: { casts: number; hits: number; crits: number },
+): NightReportKpi[] {
+  return [
+    {
+      key: "Casts",
+      value: reportCount(totals.casts),
+      sub: "begun this night",
+      tone: "plain",
+    },
+    {
+      key: "Hit",
+      value: reportCount(totals.hits),
+      sub: "casts that landed",
+      tone: "good",
+    },
+    {
+      key: "Crits",
+      value: reportCount(totals.crits),
+      sub: "of those hits",
+      tone: "gold",
+    },
+    {
+      key: "Interrupted",
+      value: reportCount(telemetry.spellsInterrupted ?? 0),
+      sub: "casts cut short",
+      tone: "bad",
+    },
+  ];
+}
+
+/** The Spells tab for a night's telemetry. */
+function buildNightSpells(
+  night: number,
+  telemetry: NightTelemetrySnapshot,
+): NightReportSpells {
+  const spells = present(telemetry.spells);
+  const totals = {
+    casts: telemetry.spellsCast ?? spells.reduce((sum, s) => sum + s.casts, 0),
+    hits: spells.reduce((sum, s) => sum + s.hits, 0),
+    crits: spells.reduce((sum, s) => sum + s.crits, 0),
+  };
+  const damage = spells.reduce((sum, s) => sum + s.damage, 0);
+  const biggest = spells.reduce((max, s) => Math.max(max, s.damage), 0);
+  const allies = telemetry.allies ?? {
+    raised: 0,
+    lost: 0,
+    kills: 0,
+    damage: 0,
+  };
+  const manual = telemetry.manualCasts ?? 0;
+  const auto = telemetry.autoCasts ?? 0;
+  const interrupted = telemetry.spellsInterrupted ?? 0;
+  // Interrupted casts are already inside the manual / auto counts.
+  const castTotal = manual + auto;
+  const { rows, moreNote } = spellRows(telemetry);
+  return {
+    title: "Spells",
+    sub: `Night ${night} · ${reportCount(totals.casts)} casts · ${reportCount(allies.raised)} ${allies.raised === 1 ? "ally" : "allies"} raised`,
+    kpis: spellKpis(telemetry, totals),
+    rows,
+    totalText: `${reportCount(damage)} dmg`,
+    moreNote,
+    notable: [
+      {
+        key: "Biggest",
+        value: biggest > 0 ? reportCount(biggest) : "—",
+        sub: "single spell hit",
+        tone: "gold",
+      },
+      {
+        key: "Hits",
+        value: reportCount(totals.hits),
+        sub: "spell hits landed",
+        tone: "plain",
+      },
+      {
+        key: "Per cast",
+        value:
+          totals.casts > 0
+            ? reportCount(Math.round(damage / totals.casts))
+            : "—",
+        sub: "damage per cast",
+        tone: "cold",
+      },
+      {
+        key: "Crits",
+        value: reportCount(totals.crits),
+        sub: "of those hits",
+        tone: "gold",
+      },
+    ],
+    allies: {
+      text: `${allies.raised} / ${allies.raised + allies.lost}`,
+      lines: [
+        { label: "Allies raised", value: reportCount(allies.raised) },
+        {
+          label: "Lost",
+          value: reportCount(allies.lost),
+          ...(allies.lost > 0 ? { tone: "bad" as const } : {}),
+        },
+        { label: "Kills credited", value: reportCount(allies.kills) },
+      ],
+      foot: `${reportCount(allies.damage)} damage from allies.`,
+    },
+    discipline: {
+      text: `${reportCount(telemetry.spellsCast ?? castTotal)} casts`,
+      rows: [
+        {
+          label: "Auto-cast",
+          value: reportCount(auto),
+          pct: castTotal > 0 ? auto / castTotal : 0,
+          tone: "cold",
+        },
+        {
+          label: "Manual",
+          value: reportCount(manual),
+          pct: castTotal > 0 ? manual / castTotal : 0,
+          tone: "gold",
+        },
+        {
+          label: "Interrupted",
+          value: reportCount(interrupted),
+          pct: castTotal > 0 ? interrupted / castTotal : 0,
+          tone: "bad",
+        },
+      ],
+    },
+    upkeep: {
+      text: `${reportCount(telemetry.mitigation.healed)} healed`,
+      rows: [
+        {
+          label: "Healed",
+          value: reportCount(telemetry.mitigation.healed),
+          pct: 1,
+          tone: "good",
+        },
+        {
+          label: "Lifesteal",
+          value: reportCount(telemetry.mitigation.lifesteal),
+          pct:
+            telemetry.mitigation.healed > 0
+              ? Math.min(
+                  1,
+                  telemetry.mitigation.lifesteal / telemetry.mitigation.healed,
+                )
+              : 0,
+          tone: "good",
+        },
+        {
+          label: "Dodged",
+          value: reportCount(telemetry.mitigation.dodged),
+          pct: 0,
+          tone: "cold",
+        },
+      ],
+    },
+  };
+}
+
+/** The Field tab for a night's telemetry and the summary's wall. */
+function buildNightField(
+  night: number,
+  telemetry: NightTelemetrySnapshot,
+  summary: NightLootSummary,
+): NightReportField {
+  const structures = present(telemetry.structures);
+  const enemies = present(telemetry.enemies).sort((a, b) => b.slain - a.slain);
+  const killed = enemies.reduce((sum, e) => sum + e.slain, 0);
+  const spawned = enemies.reduce((sum, e) => sum + e.spawned, 0);
+  const lost = structures.reduce((sum, s) => sum + s.lost, 0);
+  const shownKills = enemies.slice(0, KILL_TABLE_ROWS);
+  const peakKills = shownKills.reduce((max, e) => Math.max(max, e.slain), 0);
+  const low = telemetry.wallLow ?? null;
+  const lowAt = clock(telemetry.wallLowAtMs);
+  return {
+    title: "Field",
+    sub: `Night ${night} · ${reportCount(structures.length)} structure kinds · ${reportCount(killed)} slain`,
+    dealt: topMeter(
+      structures.map((s) => ({
+        label: s.label,
+        amount: s.dealt,
+        tone: "cold",
+      })),
+    ),
+    taken: topMeter(
+      structures.map((s) => ({ label: s.label, amount: s.taken, tone: "bad" })),
+    ),
+    slain: {
+      text: `${reportCount(killed)} / ${reportCount(spawned)}`,
+      rows: shownKills
+        .filter((enemy) => enemy.slain > 0)
+        .map((enemy) => ({
+          label: enemy.name,
+          value: reportCount(enemy.slain),
+          pct: peakKills > 0 ? enemy.slain / peakKills : 0,
+          tone: "plain" as const,
+        })),
+    },
+    wall: {
+      value: `${summary.wallHp} / ${summary.wallHpMax} HP`,
+      ratio: summary.wallRatio,
+      fill: summary.wallFill,
+      lines: [
+        {
+          label: "Stood at dawn",
+          value: `${summary.wallHp} / ${summary.wallHpMax}`,
+        },
+        {
+          label: "Worst moment",
+          value:
+            low === null
+              ? "—"
+              : `${reportCount(low)} HP${lowAt ? ` · ${lowAt}` : ""}`,
+        },
+        {
+          label: "Structures lost",
+          value: reportCount(lost),
+          ...(lost > 0 ? { tone: "bad" as const } : {}),
+        },
+      ],
+    },
+    log: (telemetry.moments ?? []).map((moment) => ({
+      at: clock(moment.atMs),
+      text: moment.text,
+    })),
+  };
+}
+
 /** The report screen for a finished campaign night. */
 export function buildNightReport(
   summary: NightLootSummary,
@@ -466,6 +930,14 @@ export function buildNightReport(
     progressNote: summary.progressNote,
     damage: counters.telemetry
       ? buildNightDamage(summary.night, counters.telemetry)
+      : null,
+    shape: counters.telemetry ? buildShape(counters.telemetry) : null,
+    moments: counters.telemetry ? buildMoments(counters.telemetry) : [],
+    spells: counters.telemetry
+      ? buildNightSpells(summary.night, counters.telemetry)
+      : null,
+    field: counters.telemetry
+      ? buildNightField(summary.night, counters.telemetry, summary)
       : null,
   };
 }

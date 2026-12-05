@@ -1,16 +1,20 @@
 #!/usr/bin/env node
 /**
- * Town menu open-time audit. Serves an E2E build, drives Chromium and times
- * each Town menu from the real canvas tap to the first frame that draws it.
+ * Menu open-time audit. Serves an E2E build, drives Chromium and times each
+ * menu from the real canvas tap to the first frame that draws it: the Town
+ * menus, and the night report's four boards from the night-end card.
  *
  *   npm run build:e2e
  *   npm run perf:menus                       # 5 runs, cpu x4
  *   node scripts/perf/menu-audit.mjs --dist dist --baseline-dist dist-base --gate
+ *   node scripts/perf/menu-audit.mjs --menus nightReport,nightReportSpells
  *
  * Menus: endless (Haunted Well), wavePlanner (Plague Clinic), trader (Market
- * Stall), blacksmith (Moon Brazier), spellSort (Daylit Beacon). Each run is a
- * fresh browser context, so the first open of a menu is "cold" (lazy chunk,
- * first-time work) and the second is "warm". With --baseline-dist the two builds run interleaved
+ * Stall), blacksmith (Moon Brazier), spellSort (Daylit Beacon), and the
+ * night-end report's four boards (Overview, Damage, Spells, Field), timed on a
+ * seeded night with a few structures and casts so the report is not empty. Each
+ * run is a fresh browser context, so the first open of a menu is "cold" (lazy
+ * chunk, first-time work) and the second is "warm". With --baseline-dist the two builds run interleaved
  * (A, B, A, B, …) so runner drift hits both equally, and the report compares
  * them.
  *
@@ -28,7 +32,9 @@
  *   --runs <n>             fresh-context runs per build (default 5)
  *   --cpu <rate>           CDP CPU throttling (default 4 ≈ mid-range phone)
  *   --dpr <n>              device pixel ratio (default 1; Text renders at DPR)
- *   --menus a,b            subset of endless,wavePlanner,trader,blacksmith,spellSort
+ *   --menus a,b            subset of endless,wavePlanner,trader,blacksmith,
+ *                          spellSort,nightReport,nightReportDamage,
+ *                          nightReportSpells,nightReportField
  *   --early                also open Endless / Wave Planner / spell bar before
  *                          the Town prefetch settles (a player who taps
  *                          straight away)
@@ -78,6 +84,50 @@ const OUT = path.resolve(
 );
 const PROBE = path.join(root, "scripts/perf/menuProbe.js");
 
+/**
+ * The night the report boards are timed on. Seeds come from the shipped data,
+ * so a balance change cannot leave a stale hp here: four structure kinds along
+ * the wall side of the field (two are hit below), and the first three instant
+ * projectile spells (cast below) for the Spells board.
+ */
+const STRUCTURES = JSON.parse(
+  fs.readFileSync(path.join(root, "public/data/structures.json"), "utf8"),
+);
+const SPELLS = JSON.parse(
+  fs.readFileSync(path.join(root, "public/data/spells.json"), "utf8"),
+).spells;
+
+function placedStructure(uid, typeId, tileX, tileY) {
+  const stats = STRUCTURES.types[typeId].levels[0];
+  return {
+    uid,
+    typeId,
+    tileX,
+    tileY,
+    level: 1,
+    hp: stats.hp,
+    ...(stats.charges === undefined ? {} : { charges: stats.charges }),
+  };
+}
+
+const SEED_STRUCTURES = [
+  placedStructure("seed-palisade", "palisade", 0, 14),
+  placedStructure("seed-turret", "arrow_turret", 2, 14),
+  placedStructure("seed-trap", "spike_trap", 5, 15),
+  placedStructure("seed-keg", "powder_keg", 6, 15),
+];
+const SEED_BAR = SPELLS.filter(
+  (spell) =>
+    spell.castableInDefense &&
+    spell.channelMs === 0 &&
+    spell.mechanicType === "projectile",
+)
+  .slice(0, 3)
+  .map((spell) => spell.id);
+if (SEED_BAR.length < 3) {
+  throw new Error("no instant projectile spells to seed the report night");
+}
+
 const BUILDS = [
   { label: "head", dist: path.resolve(root, args.dist ?? "dist") },
   ...(args["baseline-dist"]
@@ -85,7 +135,15 @@ const BUILDS = [
     : []),
 ];
 
-/** Building tap target → ids that prove the menu is open, and its close button. */
+/** Every report board closes the shared report frame with this target. */
+const REPORT_CLOSE = "defense-report-close";
+
+/**
+ * Building tap target → ids that prove the menu is open, and its close button.
+ * The night report opens from the night-end card, not Town (it has `target`,
+ * no `building`); a `tab` entry is one board switched in place after the report
+ * is up, so its ready predicate is the e2e API, not a tap target.
+ */
 const MENUS = {
   endless: {
     building: "town-building-town_special_haunted_well",
@@ -114,7 +172,24 @@ const MENUS = {
     ready: ["spell-sort-slot-0"],
     close: "spell-sort-done",
   },
+  nightReport: {
+    target: "defense-night-report-link",
+    ready: ["defense-report-tab-overview", REPORT_CLOSE],
+    close: REPORT_CLOSE,
+  },
+  ...Object.fromEntries(
+    ["damage", "spells", "field"].map((board) => [
+      `nightReport${board[0].toUpperCase()}${board.slice(1)}`,
+      {
+        tab: board,
+        ready: [`api:nightReportBoard:${board}`],
+        close: REPORT_CLOSE,
+      },
+    ]),
+  ),
 };
+/** Report screens are the menus with no Town building to tap. */
+const isReport = (id) => MENUS[id].building === undefined;
 const MENU_IDS = (args.menus ?? Object.keys(MENUS).join(",")).split(",");
 for (const id of MENU_IDS) {
   if (!MENUS[id]) throw new Error(`unknown menu ${id}`);
@@ -191,6 +266,15 @@ async function stableTarget(page, id, timeout = 30_000) {
   throw new Error(`tap target ${id} never settled`);
 }
 
+/** `stableTarget` with a null instead of a throw (does this build have it?). */
+async function targetWithin(page, id, timeout = 5_000) {
+  try {
+    return await stableTarget(page, id, timeout);
+  } catch {
+    return null;
+  }
+}
+
 /** Tap game coordinates (540×1200 logical canvas) through the real input path. */
 async function tapGame(page, pt) {
   const box = await page.locator("canvas").first().boundingBox();
@@ -206,10 +290,9 @@ async function startProfile(cdp) {
   await cdp.send("Profiler.start");
 }
 
-async function measureOpen(page, menuId, { cdp, profileName, origin } = {}) {
-  const menu = MENUS[menuId];
-  const pt = await stableTarget(page, menu.building);
-  await page.evaluate((ready) => window.__menuProbe.arm(ready), menu.ready);
+/** Time one tap (the screen is already reachable) and read the probe. */
+async function measureTap(page, pt, ready, { cdp, profileName } = {}) {
+  await page.evaluate((r) => window.__menuProbe.arm(r), ready);
   if (profileName) await startProfile(cdp);
   await tapGame(page, pt);
   await page.waitForFunction(() => window.__menuProbe.result !== null, null, {
@@ -228,26 +311,161 @@ async function measureOpen(page, menuId, { cdp, profileName, origin } = {}) {
     );
     profileTop = topSelfTime(profile);
   }
-  // Close and let Town settle before the next open.
-  const close = (await tapTargets(page))[menu.close];
+  return profileTop ? { ...result, profileName, profileTop } : result;
+}
+
+/** The report is only reachable from the night-end card; tap it unmeasured. */
+async function openReport(page) {
+  const board = await page.evaluate(
+    () => window.__DEFENSEGAME_E2E__?.api?.nightReportBoard?.() ?? null,
+  );
+  if (board !== null) return;
+  const link = await stableTarget(page, "defense-night-report-link");
+  await tapGame(page, link);
+  await page.waitForFunction(
+    () => window.__DEFENSEGAME_E2E__?.api?.nightReportBoard?.() === "overview",
+    null,
+    { timeout: 20_000, polling: 50 },
+  );
+  await stableTarget(page, "defense-report-close");
+}
+
+/** Close a measured menu and let the card (or Town) settle. */
+async function closeMenu(page, menuId, origin) {
+  const close = (await tapTargets(page))[MENUS[menuId].close];
   if (close) {
     await tapGame(page, close);
     await page.waitForFunction(
       (id) =>
         !(id in (window.__DEFENSEGAME_E2E__?.api?.getUiTapTargets?.() ?? {})),
-      menu.close,
+      MENUS[menuId].close,
       { timeout: 20_000, polling: 50 },
     );
     await sleep(300);
-  } else {
-    // A base build from before this menu grew its close target (the PR that
-    // adds the menu runs against the old build): there is no button to tap, so
-    // reload Town rather than leave the modal blocking the next open.
-    await page.reload({ waitUntil: "load" });
-    await bootTown(page, origin);
-    await sleep(300);
+    return;
   }
-  return profileTop ? { ...result, profileName, profileTop } : result;
+  // A base build from before this menu grew its close target (the PR that
+  // adds the menu runs against the old build): there is no button to tap, so
+  // reload rather than leave the modal blocking the next open.
+  await page.reload({ waitUntil: "load" });
+  await bootTown(page, origin);
+  if (isReport(menuId)) await bootNightEnd(page);
+  await sleep(300);
+}
+
+async function measureOpen(page, menuId, { cdp, profileName, origin } = {}) {
+  const menu = MENUS[menuId];
+  if (menu.tab) await openReport(page);
+  // A base build's older report may not have this board: give up quickly
+  // instead of waiting out the settle timeout, then leave the frame closed.
+  const pt = menu.tab
+    ? await targetWithin(page, `defense-report-tab-${menu.tab}`, 5_000)
+    : await stableTarget(page, menu.target ?? menu.building);
+  if (!pt) {
+    await closeMenu(page, menuId, origin);
+    return { unsupported: true };
+  }
+  const result = await measureTap(page, pt, menu.ready, { cdp, profileName });
+  await closeMenu(page, menuId, origin);
+  return result;
+}
+
+/**
+ * A deterministic night-end card: three structures, three casts, one kill, some
+ * damage and a win, so the Spells and Field boards have real rows. The report's
+ * own screens are what is timed, not getting here.
+ */
+async function bootNightEnd(page) {
+  await page.evaluate(
+    ({ structures, spellIds }) => {
+      const api = window.__DEFENSEGAME_E2E__?.api;
+      const save = api?.getSave();
+      if (!api || !save) return;
+      // Structures are read from the save when the night starts.
+      const slots = [...save.spellBar.slots];
+      spellIds.forEach((id, i) => {
+        slots[i] = id;
+      });
+      api.setSave({
+        gold: 5000,
+        night: 18,
+        defense: { ...save.defense, structures },
+        spellBar: { ...save.spellBar, slots },
+      });
+    },
+    { structures: SEED_STRUCTURES, spellIds: SEED_BAR },
+  );
+  // Town starts the night from the save it booted with, so boot it on the
+  // seeded save: a setSave after boot is overwritten when the run starts.
+  await page.reload({ waitUntil: "load" });
+  await page.waitForFunction(
+    () =>
+      window.__DEFENSEGAME_E2E__?.ready === true &&
+      window.__DEFENSEGAME_E2E__.scene === "Town",
+    null,
+    { timeout: 90_000, polling: 50 },
+  );
+  await page.waitForFunction(
+    () => window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
+    null,
+    { timeout: 120_000, polling: 100 },
+  );
+  await page.evaluate(() => {
+    const api = window.__DEFENSEGAME_E2E__?.api;
+    api?.setManualReturnToTown(true);
+    api?.startNight();
+  });
+  await page.waitForFunction(
+    () => {
+      const s = window.__DEFENSEGAME_E2E__;
+      return s?.scene === "Defense" && s?.ready === true;
+    },
+    null,
+    { timeout: 90_000, polling: 50 },
+  );
+  await page.evaluate(async (castCount) => {
+    const api = window.__DEFENSEGAME_E2E__?.api;
+    api?.setGodMode(true);
+    for (let slot = 0; slot < castCount; slot++) {
+      await api?.castSpell(slot);
+      // The bar queues (and drops) a cast asked for mid-windup: let each one
+      // finish so all three spells reach the board.
+      const until = performance.now() + 5_000;
+      while (
+        api?.getSpellCastState?.().phase !== null &&
+        performance.now() < until
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+    // Field's taken / lost meters and breach log: one damaged, one destroyed.
+    api?.damageDefenseStructure("seed-palisade", 40);
+    api?.damageDefenseStructure("seed-keg", 200);
+    api?.spawnTestEnemy(80, 0);
+    api?.spawnTestEnemy(-60, 0);
+    api?.damageFirstLivingEnemy(120);
+    api?.killAllEnemies();
+    api?.damagePlayer(20);
+    api?.forceWinNight();
+  }, SEED_BAR.length);
+  // An empty Spells board would silently be the old measurement: fail if the
+  // seeded casts did not land.
+  await page.waitForFunction(
+    (n) => {
+      const casts = window.__DEFENSEGAME_E2E__?.api?.getCastTally?.().casts;
+      return Object.keys(casts ?? {}).length >= n;
+    },
+    SEED_BAR.length,
+    { timeout: 15_000, polling: 50 },
+  );
+  await page.waitForFunction(
+    () => {
+      const api = window.__DEFENSEGAME_E2E__?.api;
+      return api?.nightEnded?.() === true && api?.hasReturnButton?.() === true;
+    },
+    null,
+    { timeout: 30_000, polling: 50 },
+  );
 }
 
 async function bootTown(page, origin) {
@@ -282,6 +500,34 @@ async function earlyOpens(page, { cdp, build, run, origin } = {}) {
   return out;
 }
 
+/** Time every report board twice, and report which boards this build has. */
+async function reportOpens(page, { cdp, build, run, origin, reportIds }) {
+  const opens = [];
+  await bootNightEnd(page);
+  // A base build from before the report exists has no link: say so instead
+  // of timing four 30 s timeouts in every run.
+  const supported =
+    (await targetWithin(page, "defense-night-report-link", 5_000)) !== null;
+  for (const phase of ["cold", "warm"]) {
+    for (const menuId of reportIds) {
+      const profileName =
+        CPU_PROFILE && run === 1
+          ? `${build.label}-${menuId}-${phase}`
+          : undefined;
+      const r = supported
+        ? await measureOpen(page, menuId, { cdp, profileName, origin })
+        : { unsupported: true };
+      opens.push({ menu: menuId, phase, ...r });
+    }
+  }
+  // A base build with fewer boards is known from what was measured, without
+  // opening the report again.
+  const screens = reportIds.filter((id) =>
+    opens.some((o) => o.menu === id && !o.unsupported),
+  );
+  return { opens, screens };
+}
+
 async function oneRun(browser, origin, build, run) {
   const context = await browser.newContext({
     viewport: { width: 540, height: 1200 },
@@ -302,8 +548,10 @@ async function oneRun(browser, origin, build, run) {
     { timeout: 120_000, polling: 100 },
   );
   await sleep(500);
+  const townIds = MENU_IDS.filter((id) => !isReport(id));
+  const reportIds = MENU_IDS.filter(isReport);
   for (const phase of ["cold", "warm"]) {
-    for (const menuId of MENU_IDS) {
+    for (const menuId of townIds) {
       const profileName =
         CPU_PROFILE && run === 1
           ? `${build.label}-${menuId}-${phase}`
@@ -311,6 +559,18 @@ async function oneRun(browser, origin, build, run) {
       const r = await measureOpen(page, menuId, { cdp, profileName, origin });
       opens.push({ menu: menuId, phase, ...r });
     }
+  }
+  if (reportIds.length) {
+    const report = await reportOpens(page, {
+      cdp,
+      build,
+      run,
+      origin,
+      reportIds,
+    });
+    opens.push(...report.opens);
+    await context.close();
+    return { build: build.label, run, opens, reportScreens: report.screens };
   }
   await context.close();
   return { build: build.label, run, opens };
@@ -337,6 +597,7 @@ function summarise(runs) {
   const groups = {};
   for (const run of runs) {
     for (const o of run.opens) {
+      if (o.unsupported) continue;
       const k = `${o.menu}:${o.phase}`;
       groups[k] ??= [];
       groups[k].push(o);
@@ -454,8 +715,11 @@ function summaryTable(label, summary) {
 
 /**
  * Label the one long task every open pays. Without this the `longest task ms`
- * column reads as a mystery number, or worse as our code; the profiles show it
- * is native canvas → texture work, so say that under the table people read.
+ * column reads as a mystery number, or worse as our code. The profiles and the
+ * worst-frame probe together say one frame rasterised on the CPU (SwiftShader)
+ * and composited: no texture uploads, no text work, no app JS in the gap. A
+ * paired x1/x4 reading of the same board shows most of the stall survives the
+ * throttle change, so it is the software rasteriser, not CPU throughput.
  * Printed only when this run profiled opens (`--cpuprofile`), because the
  * percentages come from those samples.
  */
@@ -478,11 +742,23 @@ function constantTaskNote(opens) {
     "### What the constant long task is",
     "",
     `Every open — cold or warm — pays one long task of ${taskMs == null ? "a constant" : `~${Math.round(taskMs)} ms`} (\`longest task ms\` above).`,
-    "The profiled opens identify it as native canvas → texture work, not our JavaScript:",
-    `V8's \`(program)\` bucket plus \`texImage2D\` are ${Math.round(nativeShare)} % of the sampled time,`,
-    "and no app function gets past a few milliseconds. That is the panel's labels being",
-    `rasterised and uploaded at DPR ${DPR} (SwiftShader here): fewer labels lower the new-Text`,
-    "and upload counters, not this number. The per-open breakdown follows below.",
+    `The profiled opens put ${Math.round(nativeShare)} % of samples in V8's \`(program)\` bucket`,
+    "plus `texImage2D`, and no app function gets past a few milliseconds. With the worst-frame",
+    "probe that is **one frame rasterised on the CPU (SwiftShader here) and composited**, not",
+    "our JavaScript and not label uploads: the gap starts with the panel already up and holds",
+    "only the scene's draw calls — 0 texture uploads, 0 `measureText`, 0 px uploaded.",
+    "",
+    "It is mostly the capture environment rather than CPU throughput. The same board on the same",
+    "build, profiler off, 2 runs per rate, cold and warm (5 Dec 2026, night report Spells, DPR 1):",
+    "",
+    "| cpu | longest task ms | long-task total ms | tap→frame ms |",
+    "|---|---|---|---|",
+    "| x1 | 287 / 269 / 309 / 272 | 528–793 | 741 / 1042 / 1013 / 1052 |",
+    "| x4 | 357 / 400 / 403 / 386 | 704–1124 | 1217 / 1460 / 1583 / 1162 |",
+    "",
+    "x4 adds ~110 ms to a ~280 ms floor, so ~70–75 % of the stall is throttle-invariant",
+    "raster/composite work. Fewer labels lower the new-Text and upload counters, not this number.",
+    "The per-open breakdown follows below.",
     "",
   ].join("\n");
 }
@@ -493,13 +769,18 @@ const grew = (head, base, frac, floor) =>
   head > base * (1 + frac) &&
   head - base >= floor;
 
-/** Head vs base per menu:phase; `regressions` lists what breaks the gate. */
-function compare(head, base) {
+/**
+ * Head vs base per menu:phase; `regressions` lists what breaks the gate. The
+ * night report is only compared when both builds have the same boards: a
+ * branch that adds one would otherwise gate its own new panels.
+ */
+function compare(head, base, { reportComparable = true } = {}) {
   const rows = [];
   const regressions = [];
   for (const [k, h] of Object.entries(head)) {
     const b = base[k];
     if (!b) continue;
+    if (!reportComparable && isReport(k.split(":")[0])) continue;
     const pct = (x, y) =>
       x == null || !y ? "-" : `${(((x - y) / y) * 100).toFixed(0)}%`;
     rows.push(
@@ -550,7 +831,13 @@ async function runAll(server, browser) {
       const line = r.opens
         .map(
           (o) =>
-            `${o.menu}:${o.phase}=${o.tapToFrameMs == null ? "timeout" : o.tapToFrameMs.toFixed(0)}`,
+            `${o.menu}:${o.phase}=${
+              o.unsupported
+                ? "skip"
+                : o.tapToFrameMs == null
+                  ? "timeout"
+                  : o.tapToFrameMs.toFixed(0)
+            }`,
         )
         .join(" ");
       console.log(`run ${i}/${RUNS} ${build.label}: ${line}`);
@@ -586,19 +873,49 @@ async function main() {
     ]),
   );
   const parts = [
-    `### Town menu open times — cpu x${CPU}, dpr ${DPR}, ${RUNS} run(s) per build`,
+    `### Menu open times — cpu x${CPU}, dpr ${DPR}, ${RUNS} run(s) per build`,
     "",
     ...BUILDS.map((b) => summaryTable(b.label, summaries[b.label])),
     ...BUILDS.map((b) => worstFrameSection(b.label, summaries[b.label])),
   ].filter(Boolean);
   const opens = runs.flatMap((r) => r.opens);
+  const unsupported = opens
+    .filter((o) => o.unsupported)
+    .map((o) => `${o.menu}:${o.phase}`);
+  if (unsupported.length) {
+    parts.push(
+      [
+        "#### Not in this build",
+        "",
+        `Skipped (this build does not have the screen): ${[...new Set(unsupported)].join(", ")}.`,
+        "",
+      ].join("\n"),
+    );
+  }
   const taskNote = constantTaskNote(opens);
   if (taskNote) parts.push(taskNote);
   const profiles = profileSection(opens);
   if (profiles) parts.push(profiles);
+  const screensFor = (label) =>
+    runs.find((x) => x.build === label && x.reportScreens)?.reportScreens ?? [];
+  const headScreens = screensFor("head");
+  const baseScreens = screensFor("base");
+  const reportComparable =
+    headScreens.length > 0 && headScreens.join("|") === baseScreens.join("|");
+  const boardName = (id) => MENUS[id].tab ?? "overview";
   let regressions = [];
   if (summaries.base) {
-    const c = compare(summaries.head, summaries.base);
+    if (!reportComparable && MENU_IDS.some(isReport)) {
+      parts.push(
+        [
+          "#### Report boards not compared",
+          "",
+          `The base build's report has a different set of boards (base: ${baseScreens.map(boardName).join(", ") || "none"}; head: ${headScreens.map(boardName).join(", ") || "none"}), so the report rows are measured but excluded from the gate.`,
+          "",
+        ].join("\n"),
+      );
+    }
+    const c = compare(summaries.head, summaries.base, { reportComparable });
     parts.push(c.md);
     regressions = c.regressions;
   }

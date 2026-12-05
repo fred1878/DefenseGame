@@ -60,6 +60,63 @@ const telemetry = {
     healed: 340,
     lifesteal: 186,
   },
+  spells: {
+    fire_bolt: {
+      id: "fire_bolt",
+      name: "Fire Bolt",
+      school: "fire" as const,
+      casts: 34,
+      hits: 33,
+      crits: 6,
+      damage: 3180,
+    },
+    meteor: {
+      id: "meteor",
+      name: "Meteor",
+      school: "fire" as const,
+      casts: 4,
+      hits: 4,
+      crits: 1,
+      damage: 1410,
+    },
+  },
+  enemies: {
+    grunt: { id: "grunt", name: "Grunt", spawned: 28, slain: 28 },
+    bruiser: { id: "bruiser", name: "Bruiser", spawned: 12, slain: 11 },
+  },
+  structures: {
+    arrow_turret: {
+      id: "arrow_turret",
+      label: "Arrow turret",
+      dealt: 2240,
+      taken: 900,
+      lost: 1,
+    },
+    palisade: {
+      id: "palisade",
+      label: "Palisades",
+      dealt: 0,
+      taken: 2620,
+      lost: 2,
+    },
+  },
+  waves: [
+    { label: "Wave 1", spawned: 4 },
+    { label: "Wave 2", spawned: 9 },
+  ],
+  moments: [
+    { atMs: 161000, text: "Palisades fell" },
+    { atMs: 192000, text: "Wall bottomed at 61 HP" },
+  ],
+  allies: { raised: 6, lost: 2, kills: 29, damage: 1610 },
+  spellsCast: 81,
+  spellsInterrupted: 2,
+  manualCasts: 50,
+  autoCasts: 29,
+  biggestHit: { amount: 1180, label: "Meteor · Bruiser" },
+  wallLow: 61,
+  wallLowAtMs: 192000,
+  elapsedMs: 278000,
 };
 
 function richReport() {
@@ -115,8 +172,41 @@ describe("NightReportPanel", () => {
     expect(Object.keys(targets).sort()).toEqual([
       "defense-report-close",
       "defense-report-tab-damage",
+      "defense-report-tab-field",
       "defense-report-tab-overview",
+      "defense-report-tab-spells",
     ]);
+    expect(labels).toContain("THE NIGHT'S SHAPE");
+    expect(labels).toContain("SIGNIFICANT MOMENTS");
+    expect(labels).toContain("1,180");
+  });
+
+  it("draws the Spells board's casts, table and allies", () => {
+    const scene = fakeScene();
+    const panel = new NightReportPanel(asScene(scene), richReport(), vi.fn());
+
+    tap(scene, "defense-report-tab-spells");
+    expect(panel.board()).toBe("spells");
+    const labels = textsOf(scene);
+    expect(labels).toContain("EVERY SPELL");
+    expect(labels).toContain("Fire Bolt");
+    expect(labels).toContain("Meteor");
+    expect(labels).toContain("4,590 dmg");
+    expect(labels).toContain("ALLIES RAISED");
+    expect(labels).toContain("CAST DISCIPLINE");
+    expect(labels).toContain("UTILITY & UPKEEP");
+    expect(labels).not.toContain("No casts this night.");
+
+    tap(scene, "defense-report-tab-field");
+    expect(panel.board()).toBe("field");
+    const fieldLabels = textsOf(scene);
+    expect(fieldLabels).toContain("DAMAGE FROM BUILDINGS");
+    expect(fieldLabels).toContain("Arrow turret");
+    expect(fieldLabels).toContain("BREACH LOG");
+    expect(fieldLabels).toContain("Wall bottomed at 61 HP");
+
+    tap(scene, "defense-report-tab-overview");
+    expect(panel.board()).toBe("overview");
   });
 
   it("draws where the damage landed and what the defences did", () => {
@@ -140,6 +230,71 @@ describe("NightReportPanel", () => {
     // Back to the Overview keeps the same card on screen.
     tap(scene, "defense-report-tab-overview");
     expect(panel.board()).toBe("overview");
+  });
+
+  it("folds a long spell list into the table's foot", () => {
+    const scene = fakeScene();
+    const spells = Object.fromEntries(
+      Array.from({ length: 10 }, (_, i) => [
+        `spell_${i}`,
+        {
+          id: `spell_${i}`,
+          name: `Spell ${i}`,
+          school: "fire" as const,
+          casts: 2,
+          hits: 1,
+          crits: 1,
+          damage: 100 - i,
+        },
+      ]),
+    );
+    const report = buildNightReport(summary(), {
+      ...counters,
+      telemetry: { ...telemetry, spells },
+    });
+    const panel = new NightReportPanel(asScene(scene), report, vi.fn());
+    tap(scene, "defense-report-tab-spells");
+    expect(panel.board()).toBe("spells");
+    expect(textsOf(scene)).toContain("2 more spells this night.");
+  });
+
+  it("draws the quiet night's empty shape, spell and field boards", () => {
+    const scene = fakeScene();
+    const report = buildNightReport(summary(), {
+      ...counters,
+      slain: 0,
+      spawned: 0,
+      telemetry: {
+        dealt: {},
+        taken: {},
+        kills: {},
+        spellSchools: {},
+        landed: {},
+        mitigation: {
+          incoming: 0,
+          landed: 0,
+          dodged: 0,
+          healed: 0,
+          lifesteal: 0,
+        },
+      },
+    });
+    const panel = new NightReportPanel(asScene(scene), report, vi.fn());
+    const overview = textsOf(scene);
+    expect(overview).toContain("NO FIXED SPAWN PLAN");
+    expect(
+      overview.some((text) => text.includes("wall was never touched")),
+    ).toBe(true);
+
+    tap(scene, "defense-report-tab-spells");
+    expect(panel.board()).toBe("spells");
+    expect(textsOf(scene)).toContain("No casts this night.");
+
+    tap(scene, "defense-report-tab-field");
+    expect(panel.board()).toBe("field");
+    const fieldLabels = textsOf(scene);
+    expect(fieldLabels).toContain("None.");
+    expect(fieldLabels).toContain("No breaches or walls lost this night.");
   });
 
   it("draws an empty spoils plate and the None row of a quiet board", () => {

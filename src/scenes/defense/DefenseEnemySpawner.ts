@@ -35,8 +35,10 @@ export type DefenseEnemySpawnerHost = {
     hit: DamageHit,
     crit?: boolean,
   ) => void;
+  /** An enemy joined the field, with its wave group (null: no plan). */
+  notifySpawned?: (defId: string, name: string, wave: number | null) => void;
   /** A killing blow on an enemy; credited to what landed it. */
-  notifyKilled?: (hit: DamageHit) => void;
+  notifyKilled?: (hit: DamageHit, defId: string) => void;
 };
 
 type SceneEnemyPool = {
@@ -148,6 +150,7 @@ export function spawnDefenseEnemyAt(
   def?: EnemyDef,
   defId = "grunt",
   hpOverride?: number,
+  wave: number | null = null,
 ): void {
   const base = def ?? enemyDefById(host.dataStore, defId);
   const spawnDef =
@@ -179,7 +182,7 @@ export function spawnDefenseEnemyAt(
     host.notifyDamaged?.(enemy, amount, hit, crit);
     // `onDeath` carries no hit, so credit the killing blow here: the enemy's
     // HP is already at zero and `alive` flips just after this hook.
-    if (enemy.damageable.hp <= 0) host.notifyKilled?.(hit);
+    if (enemy.damageable.hp <= 0) host.notifyKilled?.(hit, defId);
   };
   // Elites read as elite before their nameplate is read: bigger + amber aura.
   syncEliteEnemyLook(
@@ -192,6 +195,7 @@ export function spawnDefenseEnemyAt(
     ),
     host.maskWorldObject,
   );
+  host.notifySpawned?.(defId, base.displayName, wave);
   host.enemyGroup.add(enemy.sprite);
   host.maskWorldObject?.(enemy.sprite);
   host.maskWorldObject?.(enemy.nameplate.container);
