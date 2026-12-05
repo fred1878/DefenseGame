@@ -5,8 +5,10 @@
 #
 # Usage: land-sim-result.sh "<commit message>" <file>...
 #
-# When the branch moved away while the run played (merged, then deleted), the
-# commit goes to a result branch of its own instead of being lost.
+# Nothing is replaced: when the branch moved away while the run played
+# (merged, then deleted) or its tip already changed one of these files (a
+# newer run, or a hand edit), the commit goes to a result branch of its own
+# and the run summary says so.
 set -euo pipefail
 
 message=$1
@@ -20,24 +22,31 @@ if git diff --cached --quiet; then
   exit 0
 fi
 
-target="refs/heads/${GITHUB_REF_NAME}"
-if git fetch --quiet origin "${GITHUB_REF_NAME}"; then
-  # Replaying no longer conflicts, so say when the tip already changed one of
-  # these files: this run's numbers replace that change.
+branch="${GITHUB_REF_NAME}"
+result_branch="sim/results-${GITHUB_RUN_ID:-local}"
+target="refs/heads/${result_branch}"
+
+if git fetch --quiet origin "${branch}"; then
+  # The tip already changed one of these files: this run's numbers are older
+  # than that change, so land them where they replace nothing and say where
+  # they went. Committing here keeps the checked-out tree (this run's files).
   if ! git diff --quiet HEAD FETCH_HEAD -- "$@"; then
-    echo "::warning title=Sim result overwritten::${GITHUB_REF_NAME} changed $* after this run's checkout; this run's numbers replace it"
+    echo "::warning title=Sim result on a result branch::${branch} changed $* after this run's checkout; landing the result on ${result_branch} instead of replacing it"
+    git commit -m "$message"
+    git push origin "HEAD:${target}"
+    exit 0
   fi
   # The fetch put the tip's tree in the index; the worktree still holds this
   # run's files, so re-adding them keeps everything else at the tip.
   git reset --quiet FETCH_HEAD
   git add -- "$@"
   if git diff --cached --quiet; then
-    echo "${GITHUB_REF_NAME} already has this result."
+    echo "${branch} already has this result."
     exit 0
   fi
+  target="refs/heads/${branch}"
 else
-  echo "* ${GITHUB_REF_NAME} moved away mid-run: landing the result on sim/results-${GITHUB_RUN_ID:-local}"
-  target="refs/heads/sim/results-${GITHUB_RUN_ID:-local}"
+  echo "* ${branch} moved away mid-run: landing the result on ${result_branch}"
 fi
 git commit -m "$message"
 git push origin "HEAD:${target}"
