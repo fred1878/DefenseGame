@@ -87,7 +87,7 @@ const SHARE_COLOR: Record<ShareSource, string> = {
   arcane: DG_THEME.schoolArcane,
 };
 
-type ReportTab = "overview" | "damage" | "spells" | "field";
+export type ReportTab = "overview" | "damage" | "spells" | "field";
 
 const REPORT_TABS: ReadonlyArray<readonly [ReportTab, string]> = [
   ["overview", "OVERVIEW"],
