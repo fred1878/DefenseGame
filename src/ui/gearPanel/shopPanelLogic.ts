@@ -103,16 +103,6 @@ export function shopUpgradeInfo(
 /** One benefit line of the upgrade sheet: its value today and at the next level. */
 export type UpgradeRow = { label: string; now: string; next: string };
 
-/** The gold side of the sheet: what the shop has cost and what is left to its cap. */
-export type ShopUpgradeLedger = {
-  /** Gold already paid into this shop's levels. */
-  spent: number;
-  /** Gold the remaining levels ask for (0 at the cap). */
-  toMax: number;
-  /** Levels left to buy (0 at the cap). */
-  levelsLeft: number;
-};
-
 /** A level bought, as the sheet reports it back: what it changed, and for how much. */
 export type ShopUpgradeBought = {
   level: number;
@@ -125,9 +115,9 @@ export type ShopUpgradeBought = {
 
 /**
  * What the upgrade sheet shows: the shop's rank, what the next level costs and
- * whether the purse reaches it, one row per benefit the level changes, the
- * ledger behind it and the shopkeeper's own line. At the top level every
- * benefit is listed with the value it is in force at, and `next` is empty.
+ * whether the purse reaches it, one row per benefit the level changes and the
+ * shopkeeper's own line. At the top level every benefit is listed with the value
+ * it is in force at, and `next` is empty.
  */
 export type ShopUpgradeView = {
   title: string;
@@ -139,8 +129,6 @@ export type ShopUpgradeView = {
   /** The gold in hand covers that cost, under the shop's own policy. */
   affordable: boolean;
   rows: UpgradeRow[];
-  /** What the shop has cost so far, and the bill to its cap. */
-  ledger: ShopUpgradeLedger;
   /** The shopkeeper's line for this visit (see `ROASTS`). */
   roast: string;
   /** Set while the sheet is reporting a level the player just paid for. */
@@ -272,9 +260,8 @@ function rowsBetween(
 /**
  * The upgrade sheet's view: one row per benefit the next level changes, priced
  * from `buildings.json` and read from the shops.json level rows, so the sheet
- * cannot quote a benefit the build does not give. The ledger prices the whole
- * path (paid so far, and what the cap still asks) and the roast is the
- * shopkeeper's line on it. `opts.bought` reports a level just paid for instead:
+ * cannot quote a benefit the build does not give. The roast is the
+ * shopkeeper's line on this visit. `opts.bought` reports a level just paid for instead:
  * the sheet then shows what that level changed and what it cost. Null when the
  * shop has no levels to buy (or this is not a shop panel).
  */
@@ -288,8 +275,6 @@ export function shopUpgradeView(
   const shop = ctx.shop!;
   const maxed = info.level >= info.maxLevel;
   const costs = shop.buildings?.[shop.id]?.costByLevel ?? [];
-  const gold = (from: number, to: number) =>
-    costs.slice(from, to).reduce((sum, c) => sum + c, 0);
   const affordable =
     info.nextCost !== null &&
     hasEnoughGold(save, info.nextCost, shopEconomyPolicy(ctx));
@@ -312,11 +297,6 @@ export function shopUpgradeView(
     maxed,
     affordable,
     rows: rowsBetween(ctx, shop, info.level, maxed ? null : info.level + 1),
-    ledger: {
-      spent: gold(0, info.level),
-      toMax: gold(info.level, info.maxLevel),
-      levelsLeft: Math.max(0, info.maxLevel - info.level),
-    },
     roast: maxed
       ? voice.capped
       : affordable
