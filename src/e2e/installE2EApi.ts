@@ -522,6 +522,9 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     previewHolyFx(kind: "flash" | "channel") {
       activeDefenseE2e(game)?.previewHolyFx(kind);
     },
+    previewBlinkFx(kind: "depart" | "arrive") {
+      activeDefenseE2e(game)?.previewBlinkFx(kind);
+    },
     showcaseEnemyMeleeSwipe(defId: string, offX: number) {
       const defense = activeDefense(game);
       if (!defense) return;
