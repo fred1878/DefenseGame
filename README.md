@@ -95,7 +95,7 @@ Keyboard is not a first-class control path; the game targets touch.
 npm run setup -- --with-tsc-biome
 ```
 
-**Never run** `npm ci`, `npm install`, or `npm install --no-save typescript @biomejs/biome` (or any `npm install` after setup). The command above already installs Vite, Vitest, jsdom, TypeScript (locked 5.9.3), Biome (2.6.9) and the vendored Phaser bundle (~230 MB). Then `npm run dev`, `npm test`, `npm run perf`, `npm run build:app`, `npx tsc -b --noEmit` (missing Phaser typings on the lean tree are expected). `npm run setup` without the flag is a smaller tree without tsc/Biome.
+**Never run** `npm ci`, `npm install`, or `npm install --no-save typescript @biomejs/biome` (or any `npm install` after setup). The command above already installs Vite, Vitest, jsdom, TypeScript (locked 5.9.3), Biome (2.6.9) and the vendored Phaser bundle (~230 MB). Then `npm run dev`, `npm test`, `npm run perf`, `npm run build:app`, `npm run typecheck` (full `tsconfig.json` in CI, `tsconfig.lean.json` on the lean tree). `npm run setup` without the flag is a smaller tree without tsc/Biome.
 
 Full toolchain (Playwright, knip, coverage, `build:phaser`; ~700 MB, big machines only): `DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`. GitHub Actions runs `npm ci --include=dev`.
 
