@@ -5,7 +5,9 @@ import {
   lockReason,
   nodeEffectAt,
   pactRank,
+  pointsSpent,
   romanNumeral,
+  rowGate,
   talentRank,
   treePointsSpent,
   type TalentLocation,
@@ -244,6 +246,24 @@ export function nodeEffectLines(loc: TalentLocation, rank = 0): string[] {
 /** "RANK 2 / 3". */
 export function rankLabel(talents: SaveTalents, loc: TalentLocation): string {
   return `RANK ${talentRank(talents, loc.node.id)} / ${loc.node.maxRank}`;
+}
+
+/**
+ * Strip line for the next locked station. The cost is how many more vigils
+ * anywhere open it. Every station open reads as `ALL OPEN`.
+ */
+export function nextStationStrip(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+): string {
+  const spent = pointsSpent(talents);
+  for (let i = 0; i < catalog.config.rowGates.length; i++) {
+    const need = rowGate(catalog, i + 1);
+    if (spent < need) {
+      return `${need - spent} TO OPEN STATION ${romanNumeral(i + 1)}`;
+    }
+  }
+  return "ALL OPEN";
 }
 
 /** "ATTUNED 2/3" — the free tier for depth in one tree. */

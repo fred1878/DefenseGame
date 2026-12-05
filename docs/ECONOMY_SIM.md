@@ -628,6 +628,18 @@ that sums to 1, and nothing is pinned: the win chance is
 reports those log-odds coefficients and may legitimately drop a ratio to zero
 (the previous fit floored the wall weight at 0.1 by hand; the fit no longer
 does, and if the data wants wall help it moves the coefficient up instead).
+The weight grid stops at 0 again: the widened 5 Dec run that searched
+negative weights did not improve held-out log loss over the grid that stops at
+0 (from one start it fit defence at −0.1), so a coefficient at 0 is the edge
+of the search (`atBound` names it). `steepness` is not searched at all: it
+multiplies all three weights and `winChance` reads only the products, so it is
+a scale on the coefficients rather than a direction the data can pull in —
+halving it and doubling every weight leaves every prediction (log loss and
+Brier) unchanged, and the two free-steepness refits on the same 1,173 fights
+landed on 0.5 and 1, so the fitted value read the search path, not the
+fights. `fit` keeps the start model's steepness (1 by default), and the three
+weights it searches are the log-odds coefficients.
+
 `fit --per-regime` splits the fights at that regime shift instead: it fits
 one model on the nights before it and one from the shift on, so the early
 nights get coefficients for surviving the wall and the late nights for

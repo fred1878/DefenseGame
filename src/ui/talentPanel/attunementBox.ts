@@ -38,7 +38,7 @@ export type AttunementBoxView = {
   left: number;
   right: number;
   top: number;
-  /** "3 / 12 VIGILS"; clamped at the last tier. */
+  /** "6 / 12 TO ATTUNE"; clamped at the last tier, not the tree cap. */
   label: string;
   fullTier: number;
   tier: number;
@@ -102,7 +102,7 @@ export function attunementBoxView(
     left,
     right,
     top: L.attuneY,
-    label: `${Math.min(spent, fullTier)} / ${fullTier} VIGILS`,
+    label: `${Math.min(spent, fullTier)} / ${fullTier} TO ATTUNE`,
     fullTier,
     tier,
     colW,

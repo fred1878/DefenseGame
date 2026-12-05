@@ -885,22 +885,23 @@
         <span class="legend-hint">click a block to edit that group</span>
       </div>
     </div>
-    ${renderMobileWaveStack(groups, chosen)}`;
+    ${renderMobileWaveStack(groups, chosen, maxT)}`;
   }
 
-  function renderMobileWaveStack(groups, chosen) {
-    const longest = Math.max(1, ...groups.map(groupDuration));
+  function renderMobileWaveStack(groups, chosen, maxT) {
     return `<div class="mobile-only">
       <div class="wave-stack">${groups.map((g, i) => {
         const f = enemyFamily(g.enemyId);
+        const start = g.atMs || 0;
         const dur = groupDuration(g);
         return `<button class="wave-stack-row ${chosen === g ? "on" : ""}" data-act="group" data-idx="${i}">
-          <span class="t">${((g.atMs || 0) / 1000).toFixed(1)}s</span>
+          <span class="t">${(start / 1000).toFixed(1)}s</span>
           <span class="wave-stack-copy"><span class="en" style="color:${f.color}">${esc(g.enemyId)} ×${g.count}</span>
           <span class="sub">${g.intervalMs ? `every ${(g.intervalMs / 1000).toFixed(1)}s` : "single volley"} · ${(dur / 1000).toFixed(1)}s long</span></span>
-          <span class="bar"><i style="width:${Math.max(8, (dur / longest) * 100)}%;background:${f.color}"></i></span>
+          <span class="bar" aria-hidden="true"><i style="left:${(start / maxT) * 100}%;width:${Math.max(3, (dur / maxT) * 100)}%;background:${f.color}"></i></span>
         </button>`;
       }).join("")}</div>
+      <div class="wave-stack-scale"><span>0s</span><span>${(maxT / 1000).toFixed(0)}s</span></div>
       <div class="legend"><span class="legend-hint">tap a row to edit it</span></div>
     </div>`;
   }

@@ -4,6 +4,9 @@ import { normalizeTalents } from "../../core/data/normalizeTalents";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import { talentFixture } from "../../test/talentFixture";
 import {
+  connectorSideX,
+  fitConnectorPoints,
+  headerVigilBox,
   layoutPactRing,
   layoutTalentBoard,
   TALENT_LAYOUT,
@@ -193,6 +196,25 @@ describe("talent board layout", () => {
       }
       expect(c.points[0]!.y).toBe(parent.y + TALENT_LAYOUT.orbR);
       expect(c.points.at(-1)!.y).toBe(child.y - TALENT_LAYOUT.orbR);
+      // The crossbar sits under the parent orb and above its name.
+      const neck = parent.y + TALENT_LAYOUT.orbR + TALENT_LAYOUT.connectorNeck;
+      expect(neck).toBeLessThan(
+        parent.y + TALENT_LAYOUT.orbR + TALENT_LAYOUT.labelDy,
+      );
+      expect(c.points[1]!.y).toBe(neck);
+      if (parent.x === child.x) {
+        // Same column: the drop steps outside the name instead of through it.
+        expect(c.points).toHaveLength(6);
+        expect(Math.abs(c.points[2]!.x - parent.x)).toBeGreaterThan(
+          TALENT_LAYOUT.labelWrapW / 2,
+        );
+        expect(c.points[3]!.x).toBe(c.points[2]!.x);
+        expect(c.points[4]!.x).toBe(child.x);
+      } else {
+        expect(c.points).toHaveLength(4);
+        expect(c.points[2]!.y).toBe(neck);
+        expect(c.points[2]!.x).toBe(child.x);
+      }
     }
   });
 
@@ -235,6 +257,9 @@ describe("talent screen vertical rhythm", () => {
     expect(board.boardBottom).toBeGreaterThanOrEqual(
       last + L.orbR + L.labelDy + L.labelLines * L.labelLineH,
     );
+    // A name on one station stays clear of the next station's orb.
+    const nameBlock = L.labelDy + L.labelLines * L.labelLineH;
+    expect(L.stationPitch - L.orbR * 2).toBeGreaterThan(nameBlock);
   });
 
   it("keeps the header sigil and red close inside the header card", () => {
@@ -247,12 +272,88 @@ describe("talent screen vertical rhythm", () => {
     expect(midY - L.headerCloseD / 2).toBeGreaterThanOrEqual(headTop + 4);
     expect(midY + L.headerCloseD / 2).toBeLessThanOrEqual(headBottom - 4);
     // The close floats inside the card's right border rather than hugging it,
-    // and its frame still clears the gold pill at the header's centre.
+    // and its frame still clears the vigil pill (a short count, or a wide one).
     const closeCx = 540 - L.pad - L.headerCloseInset;
     expect(540 - L.pad - (closeCx + L.headerCloseD / 2)).toBeGreaterThanOrEqual(
       8,
     );
-    expect(closeCx - L.headerCloseD / 2).toBeGreaterThan(370 + 100);
+    for (const box of [
+      headerVigilBox(0, 0, 540),
+      headerVigilBox(150, 44, 540),
+    ]) {
+      expect(box.y).toBeGreaterThanOrEqual(headTop + 2);
+      expect(box.y + box.h).toBeLessThanOrEqual(headBottom - 2);
+      expect(closeCx - L.headerCloseD / 2).toBeGreaterThan(box.x + box.w);
+      expect(box.x).toBeGreaterThan(L.pad + 140);
+    }
+  });
+
+  it("steps a same-column link outside the measured name and stays on the card", () => {
+    const L = TALENT_LAYOUT;
+    expect(connectorSideX(200, 40, 540)).toBe(200 + 20 + 6);
+    expect(connectorSideX(200, 0, 540)).toBe(200 + L.labelWrapW / 2 + 6);
+    expect(connectorSideX(270, 600, 540)).toBe(540 - L.pad - 6);
+    expect(connectorSideX(400, 800, 540)).toBe(L.pad + 6);
+
+    const drop = {
+      parentId: "p",
+      childId: "c",
+      points: [
+        { x: 200, y: 10 },
+        { x: 200, y: 20 },
+        { x: 240, y: 20 },
+        { x: 240, y: 80 },
+        { x: 200, y: 80 },
+        { x: 200, y: 90 },
+      ],
+    };
+    const nodes = [
+      { id: "p", x: 200, y: 0 },
+      { id: "above", x: 200, y: -10 },
+      { id: "other", x: 300, y: 40 },
+      { id: "mid", x: 200, y: 40 },
+      { id: "ghost", x: 200, y: 50 },
+      { id: "c", x: 200, y: 100 },
+    ];
+    const shifted = fitConnectorPoints(
+      drop,
+      nodes,
+      new Map([
+        ["p", 30],
+        ["mid", 50],
+      ]),
+      540,
+    );
+    expect(shifted[2]!.x).toBe(connectorSideX(200, 50, 540));
+    expect(shifted[3]!.x).toBe(shifted[2]!.x);
+    expect(shifted[0]).toEqual(drop.points[0]);
+    expect(fitConnectorPoints(drop, nodes.slice(1), new Map(), 540)).toBe(
+      drop.points,
+    );
+    expect(
+      fitConnectorPoints(
+        drop,
+        nodes.map((n) => (n.id === "c" ? { ...n, id: "gone" } : n)),
+        new Map(),
+        540,
+      ),
+    ).toBe(drop.points);
+    expect(
+      fitConnectorPoints(
+        drop,
+        nodes.map((n) => (n.id === "c" ? { ...n, x: 280 } : n)),
+        new Map(),
+        540,
+      ),
+    ).toBe(drop.points);
+    expect(
+      fitConnectorPoints(
+        { ...drop, points: drop.points.slice(0, 4) },
+        nodes,
+        new Map(),
+        540,
+      ),
+    ).toHaveLength(4);
   });
 
   it("wraps names inside their column instead of over the next orb", () => {
