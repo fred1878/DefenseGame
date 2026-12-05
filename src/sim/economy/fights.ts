@@ -50,6 +50,26 @@ export function savePressure(
   );
 }
 
+/**
+ * Player power with the save's own bar, which is the bar the game replays
+ * (its active page). `savePressure` prices the starting bar, so a replay that
+ * changes the bar has to read this one to see the change.
+ */
+export function saveBarPower(
+  data: SimData,
+  save: SaveGame,
+  model: PowerModel = DEFAULT_POWER_MODEL,
+): PlayerPower {
+  return playerPower(
+    data.catalog,
+    save.gear,
+    model,
+    talentBonus(data.talents, save.talents),
+    talentAbilities(data.talents, save.talents),
+    save.spellBar.slots,
+  );
+}
+
 /** One replayed fight: what the model said and what happened. */
 export type FightOutcome = {
   night: number;
