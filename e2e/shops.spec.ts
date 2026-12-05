@@ -88,6 +88,10 @@ test("shops: upgrade the trader, then pay to reroll its stock", async ({
   await expect.poll(() => saveField<number>(page, "buildings.trader")).toBe(1);
   await expect.poll(() => saveField<number>(page, "gold")).toBeLessThan(500);
   const afterUpgrade = await saveField<number>(page, "gold");
+  // The sheet keeps the level it bought on screen, so it is closed before the
+  // belt is reachable again.
+  await waitForTapTargets(page, ["shop-upgrade-close"]);
+  await tapGameButton(page, "shop-upgrade-close");
   await waitForTapTargets(page, ["shop-level-reroll"]);
   await tapGameButton(page, "shop-level-reroll");
   await expect

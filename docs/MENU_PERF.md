@@ -454,7 +454,8 @@ JavaScript.
 A fresh profile (no cache, no service worker; E2E `dist`, local HTTP/1.1, cpu
 x4) recorded every request from navigation to the end of the Town prefetch plus
 the `performance` marks, 2 runs. 337 network requests / 5.3 MB uncompressed
-(the local server does not gzip; GitHub Pages serves ~1.8 MB to Town).
+(the local server does not gzip; GitHub Pages serves ~1.8 MB to Town). Captured
+before the atlas preload / WebP fog change below, so the fog row is now 35 KB.
 
 | what | requests | KB | first start ms | last end ms |
 |---|---:|---:|---:|---:|
@@ -480,6 +481,54 @@ night cannot use sooner — a night start is gated on the whole prefetch
 (`isNightReady`), and the report opens only after it. The cold-start bytes are
 elsewhere: JS, the two town atlases, and the 1.1 MB of combat sprites the
 prefetch pulls afterwards.
+
+### What each cold-start candidate is worth
+
+| candidate | before the handoff | when it arrives | first-paint effect |
+|---|---:|---|---|
+| combat sprite prefetch | 1,100 KB (170 requests) | 4.37–9.08 s, after the 2.37 s handoff | **none** — every sprite is requested once Town is already up, so cutting it moves night readiness, not first paint |
+| JS | 1,666 KB in 14 files (Phaser 1.0 MB) | 38–640 ms; the 7 lazy chunks (Defense 244 KB, …) load in the prefetch at 3.3 s | **full**, but it is the engine and the entry/shared core (`GameState` 265 KB, `gameMain` 253 KB); the only inert chunk is the 24 KB E2E installer, which ships in E2E builds only |
+| town atlases | 725 KB (12 requests) | 789–1,623 ms locally, but the boot's tail on a shaped link (started 5.55 s, ran 3.4 s) | **full** — the last thing `boot-assets` waits for |
+
+That ranking is why the cut below is the atlas block: it is the only one of the
+three that is both on the path to Town's first frame and reducible.
+
+### The atlases were the boot's tail (5 Dec 2026)
+
+Phaser requests a multiatlas image only after its JSON parses, and that request
+lands behind every file the boot queued: on a shaped link the two atlas images
+started at 5.55 s and ran 3.44 s / 2.82 s, so `boot-assets` ended at 9.35 s and
+the handoff at 9.49 s. Two changes, no visible pixel change:
+
+* the build preloads the three atlases and the three fog layers from the
+  document head (`vite-plugin-town-atlas-preload.ts`), so the loader's own
+  request hits the HTTP cache. No double download: the image bytes drop by
+  exactly the fog saving below;
+* the fog layers are WebP q90 (148 → 35 KB; mean abs error 0.7/255 against the
+  PNG pixels, and the town draws them at a 2.4× upscale anyway).
+
+`node scripts/perf/load-audit.mjs --scenario cold --profile fast3g --cpu 4
+--runs 2`, 2 runs each; raw captures in
+[`docs/perf-results/2026-12-05-boot-waterfall/`](./perf-results/2026-12-05-boot-waterfall/README.md):
+
+| | before | preload only | preload + WebP fog |
+|---|---:|---:|---:|
+| navigation → Town handoff | 10,950 ms | 10,169 ms | **9,681 ms** (−11.6 %) |
+| `boot-assets` | 6,127 ms | 3,263 ms | 2,559 ms |
+| page bytes to handoff | 1,420 KB | 1,418 KB | 1,304 KB |
+| `boot-start` | 3.23 s | 5.54 s | 5.74 s |
+
+The preload moves no bytes and is worth 781 ms: it removes the queue tail. The
+fog is the other 489 ms, as bytes. The trade is visible in the last row — the
+preloads share the link with the app chunks, so the boot starts ~2.5 s later,
+but it no longer waits on a 6 s asset batch. The audit server is HTTP/1.1 (six
+connections); on GitHub Pages (HTTP/2) the queue tail is shorter to begin with,
+so the preload is worth less there — the 113 KB of fog holds on any link.
+
+Still on the table: the 105 KB Traitwright workshop JPEG in the boot batch (only
+the panel uses it, and `openTraitwrightPanel` is synchronous, so deferring it
+needs a lazy-load path), and splitting the 1.1 MB prefetch so a night start does
+not wait on FX and SFX — that is night readiness, not Town's first paint.
 
 ## Caveats
 
@@ -935,3 +984,31 @@ object-heavy-first (bag, trader, blacksmith), not the audit's cold-open order
 (Trader 557 ms, Wave Planner 305, Blacksmith 283, Endless 269), which is
 dominated by text and upload work. Use it to compare two builds under the same
 harness; use `npm run perf:menus` for anything a player would feel.
+
+## Shop tap → repaint budget (5 Dec 2026)
+
+Opening a menu is half of what a player feels; the other half is every tap on
+the one already open. `menuBuild.perf.test.ts` now closes that gap for the two
+shops with a second, structural budget: open a shop panel once, drive its tabs,
+chips, sort, pages and cards through the panel's own e2e tap targets — the same
+point-and-fire the panel tests and the golden e2e taps use — and then run the
+same sequence again on the warm panel.
+
+The first pass is the warm-up: the first visit to each tab is where the lazily
+built parts (bands, tags, the detail card, the selection ring) are made. The
+second pass is the budget, and it gates on counters only, like the reopen check:
+
+| menu | taps | objects / tap | textures / tap | tap | fresh open | share |
+|---|---|---|---|---|---|---|
+| trader | 10 | 0 | 0 | 0.47 ms | 4.1 ms | 11% |
+| blacksmith | 11 | 0 | 0 | 0.84 ms | 3.56 ms | 24% |
+
+`objectsPerTap` and `texturesPerTap` must stay at **0**: a tap on a built shop
+spends a redraw, not a build. A card that builds its band when it scrolls in, a
+chip that bakes a new grain tile on every filter, or a tab that rebuilds a slip
+each visit each show up here as a non-zero budget, on any machine, without a
+millisecond being compared. The millisecond columns are for ranking only — the
+same caveat as the build bench applies, since the fake scene draws no text.
+
+The first pass is also why the trader row fires ten taps and the blacksmith
+eleven: paging is only in the sequence when the day's stock has a second page.

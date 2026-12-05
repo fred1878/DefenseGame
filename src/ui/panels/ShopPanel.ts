@@ -379,16 +379,22 @@ export class ShopPanel {
   }
 
   /**
-   * The sheet's confirm: buy the level, then show it again only when that was
-   * the last one (the mockup's "Fully upgraded" card), else give the grid back.
+   * The sheet's confirm: buy the level, then keep the sheet open to report
+   * what it bought — the level's own changes, the ledger and the shopkeeper's
+   * line, which is the purchase feedback a shop with no undo can honestly
+   * give. A refused purchase keeps the sheet on the refusal instead.
    */
   private confirmUpgrade(): void {
     const shop = this.ctx.shop!.id;
     const before = this.getSave().buildings[shop] ?? 0;
     this.dispatch({ type: "upgradeShop" });
-    const view = shopUpgradeView(this.ctx, this.getSave());
     const after = this.getSave().buildings[shop] ?? 0;
-    if (view?.maxed && after > before) this.upgradeSheet.open(view);
+    const view = shopUpgradeView(
+      this.ctx,
+      this.getSave(),
+      after > before ? { bought: after } : {},
+    );
+    if (view) this.upgradeSheet.open(view);
     else this.upgradeSheet.close();
   }
 
@@ -516,18 +522,24 @@ export class ShopPanel {
     this.layoutChips(wants ? [] : filterChips(st));
 
     // The page decides which slips get their compare band: only the cards on
-    // screen pay for walking the equipped gear.
+    // screen pay for walking the equipped gear (or the bag, on a request).
     this.perPage = pageSize(ctx, !wants);
-    const requestCards0 = wants ? requestCards(ctx, save, st) : null;
     const entries = wants ? null : listEntries(ctx, save, st);
-    const total = requestCards0 ? requestCards0.length : (entries?.length ?? 0);
+    const total = wants
+      ? traderRequests(ctx, save).length
+      : (entries?.length ?? 0);
     const pages = pageCount(total, this.perPage);
     const page = Math.min(st.page, pages - 1);
+    // A request's row is its index: there is no entry list behind it, so the
+    // page's keys come from the indices the page will show.
+    const rows: readonly { key: number }[] =
+      entries ?? Array.from({ length: total }, (_, i) => ({ key: i }));
     const pageKeys = new Set(
-      visibleRows(entries ?? [], page, this.perPage).map((e) => e.key),
+      visibleRows(rows, page, this.perPage).map((e) => e.key),
     );
-    const all =
-      requestCards0 ?? shopCards(ctx, save, st, { visible: pageKeys });
+    const all = wants
+      ? requestCards(ctx, save, st, { visible: pageKeys })
+      : shopCards(ctx, save, st, { visible: pageKeys });
     const shown = visibleRows(all, page, this.perPage);
 
     // Locked catalogue rows are dimmed slips in the same grid: on the last page

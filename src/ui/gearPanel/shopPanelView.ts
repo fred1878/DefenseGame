@@ -194,6 +194,10 @@ function deltaSize(delta: string): number {
  * The band a card carries for an item: what it replaces and the two biggest
  * changes, so the reason to buy (or not) is on the slip. The against name
  * drops its rarity — the card's own rarity line is the one that matters.
+ *
+ * Each change carries its total as well as its delta — "48 armour ▲8", not a
+ * bare "▲8 armour": a delta says how much a piece moves a stat, the total says
+ * what the stat becomes, and a purchase is decided on where the number lands.
  */
 function compareBand(cmp: CompareView): CardBand {
   const against = cmp.against.replace(/\s*\([^)]*\)$/, "");
@@ -202,8 +206,8 @@ function compareBand(cmp: CompareView): CardBand {
     .slice(0, 2)
     .map((r) => ({
       // The card's meta line already says Melee or Ranged, so the band keeps
-      // only the fact ("▲6 hit", "▲13.3 dps") and leaves room for the lead.
-      text: `${r.delta} ${r.label.replace(/^(melee|ranged)\s+/i, "").toLowerCase()}`,
+      // only the fact ("48 armour ▲8") and leaves room for the lead.
+      text: `${r.to} ${r.label.replace(/^(melee|ranged)\s+/i, "").toLowerCase()} ${r.delta}`,
       better: r.better,
     }));
   return {

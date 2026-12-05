@@ -29,9 +29,18 @@ export const TOWN_ISO_TEXTURE = {
 } as const;
 
 export const TOWN_ISO_IMAGE_ASSETS = [
-  { key: TOWN_ISO_TEXTURE.fog[0], path: `${TOWN_ISO_ROOT}/town-iso-fog-1.png` },
-  { key: TOWN_ISO_TEXTURE.fog[1], path: `${TOWN_ISO_ROOT}/town-iso-fog-2.png` },
-  { key: TOWN_ISO_TEXTURE.fog[2], path: `${TOWN_ISO_ROOT}/town-iso-fog-3.png` },
+  {
+    key: TOWN_ISO_TEXTURE.fog[0],
+    path: `${TOWN_ISO_ROOT}/town-iso-fog-1.webp`,
+  },
+  {
+    key: TOWN_ISO_TEXTURE.fog[1],
+    path: `${TOWN_ISO_ROOT}/town-iso-fog-2.webp`,
+  },
+  {
+    key: TOWN_ISO_TEXTURE.fog[2],
+    path: `${TOWN_ISO_ROOT}/town-iso-fog-3.webp`,
+  },
   {
     key: TOWN_ISO_TEXTURE.vignette,
     path: `${TOWN_ISO_ROOT}/town-iso-vignette.png`,
