@@ -6,7 +6,11 @@ import {
   TOWN_SPELL_SORT_PANEL,
 } from "../../config";
 import { spellIconTextureKey } from "../../content/assets";
-import { PARCHMENT_SLICE, PARCHMENT_TEXTURE } from "../../content/parchment";
+import {
+  PARCHMENT_SLICE,
+  PARCHMENT_TEXTURE,
+  type ParchmentTexture,
+} from "../../content/parchment";
 import { autoCastFlagsForSlots } from "../../content/spellBarAutoCast";
 import { isSpellPoolSelectable } from "../../content/spellPoolReadiness";
 import {
@@ -51,11 +55,8 @@ export type SlotView = {
   nameStrip: Phaser.GameObjects.Rectangle;
   nameLabel: SpellSheetLabel;
   indexLabel: SpellSheetLabel;
-  /**
-   * Gilt parchment frame drawn over the icon. Hidden unless this slot auto-casts.
-   * A flat stroke only when that frame texture is missing.
-   */
-  autoBorder: Phaser.GameObjects.GameObject;
+  /** Gilt parchment frame over the icon, or a flat stroke when that art is missing. */
+  autoBorder: Phaser.GameObjects.Rectangle | Phaser.GameObjects.NineSlice;
 };
 
 export type PoolChip = {
@@ -562,7 +563,7 @@ function addAutoCastFrame(
   y: number,
   cell: number,
   visible: boolean,
-): Phaser.GameObjects.GameObject {
+): Phaser.GameObjects.Rectangle | Phaser.GameObjects.NineSlice {
   const key = PARCHMENT_TEXTURE.slotAuto;
   if (scene.textures?.exists?.(key) && scene.add?.nineslice) {
     const { inset } = PARCHMENT_SLICE[key];
@@ -628,7 +629,7 @@ function addSlotFrame(
   return ns;
 }
 
-function slotFrameKey(selected: boolean): string {
+function slotFrameKey(selected: boolean): ParchmentTexture {
   return selected ? PARCHMENT_TEXTURE.slotSelected : PARCHMENT_TEXTURE.slot;
 }
 

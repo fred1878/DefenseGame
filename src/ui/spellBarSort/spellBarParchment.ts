@@ -307,6 +307,7 @@ const BACKING_TONE: Record<ParchmentTexture, ParchmentColor> = {
   [PARCHMENT_TEXTURE.paperLight]: "paperLight",
   [PARCHMENT_TEXTURE.slot]: "paper2",
   [PARCHMENT_TEXTURE.slotSelected]: "paper2",
+  [PARCHMENT_TEXTURE.slotAuto]: "paper2",
 };
 
 /**
