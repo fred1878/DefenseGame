@@ -15,8 +15,11 @@ import {
   logitCoefficients,
   modelLogLoss,
   nightFor,
+  nightTrend,
+  saveBarPower,
   savePressure,
   summarizeFights,
+  summarizePerturbations,
   sweepKnob,
   WEIGHT_GRID,
 } from "./fights";
@@ -67,6 +70,11 @@ describe("fights", () => {
     const s = fightSample(data, save);
     expect(s.night.night).toBe(save.night);
     expect(s.wallHpMax).toBe(save.townWallHpMax);
+    // The save's own bar: a different bar is a different DPS read.
+    const bar = { ...save, spellBar: { ...save.spellBar, slots: [] } };
+    expect(saveBarPower(data, bar).offenceDps).toBeLessThan(
+      saveBarPower(data, save).offenceDps,
+    );
   });
 
   it("scores and summarises outcomes", () => {
@@ -331,5 +339,84 @@ describe("fights", () => {
     expect(fitPowerModel(samples, start).logLoss).toBeLessThanOrEqual(
       r.startLogLoss,
     );
+  });
+
+  it("reads the win-rate trend over nights", () => {
+    const rows = [
+      { night: 1, won: true },
+      { night: 1, won: true },
+      { night: 3, won: false },
+      { night: 3, won: false },
+    ];
+    const t = nightTrend(rows);
+    expect(t.firstNight).toBe(1);
+    expect(t.lastNight).toBe(3);
+    // 100% at night 1 and 0% at night 3: −50 win points a night.
+    expect(t.slope).toBeCloseTo(-50);
+    expect(t.se).not.toBeNull();
+    expect(nightTrend([]).se).toBeNull();
+    expect(nightTrend([{ night: 2, won: true }])).toMatchObject({
+      slope: 0,
+      se: null,
+    });
+  });
+
+  it("summarises a one-covariate perturbation by night", () => {
+    const rows: FightOutcome[] = [];
+    for (const night of [1, 2, 3]) {
+      // The baseline wins every fight; the wall hurts one more night of the
+      // same save than the baseline does.
+      rows.push({
+        night,
+        strategy: "balanced",
+        tier: "p50",
+        predicted: 0,
+        won: true,
+        variant: "baseline",
+        source: `s${night}`,
+      });
+      rows.push({
+        night,
+        strategy: "balanced",
+        tier: "p50",
+        predicted: 0,
+        won: night < 3,
+        variant: "wall×1.5",
+        source: `s${night}`,
+      });
+    }
+    // The source run itself: a baseline that replays the same fight agrees.
+    const source = rows.filter((r) => r.variant === "baseline");
+    const s = summarizePerturbations(rows, "baseline", source);
+    expect(s).not.toBeNull();
+    expect(s!.reproduced).toEqual({ agree: 3, total: 3 });
+    expect(s!.baseline.paired).toBeNull();
+    expect(s!.baseline.real).toBe(1);
+    expect(s!.baseline.trend.slope).toBe(0);
+    expect(s!.variants.map((v) => v.variant)).toEqual(["wall×1.5"]);
+    const v = s!.variants[0]!;
+    expect(v.real).toBeCloseTo(2 / 3);
+    expect(v.trend.slope).toBeCloseTo(-50);
+    // Paired save by save: the variant lost two of the baseline's wins.
+    expect(v.paired).not.toBeNull();
+    expect(v.paired!.pairs).toBe(3);
+    expect(v.paired!.won).toBe(0);
+    expect(v.paired!.lost).toBe(1);
+    expect(v.paired!.slope).toBeCloseTo(-50);
+    expect(s!.baseline.trend.slope).toBeGreaterThan(v.paired!.slope);
+    // Without the source run's result the pairs are not read at all.
+    const unread = summarizePerturbations(rows)!;
+    expect(unread.reproduced).toEqual({ agree: 0, total: 0 });
+    expect(unread.variants[0]!.paired).toBeNull();
+    // A source save the baseline replayed differently is a different fight,
+    // so every paired slope is withheld rather than read as a clean pair.
+    const flipped = source.map((r) =>
+      r.night === 2 ? { ...r, won: !r.won } : r,
+    );
+    const partial = summarizePerturbations(rows, "baseline", flipped)!;
+    expect(partial.reproduced).toEqual({ agree: 2, total: 3 });
+    expect(partial.variants[0]!.paired).toBeNull();
+    expect(summarizePerturbations([])).toBeNull();
+    expect(summarizePerturbations([rows[1]!])).toBeNull();
   });
 });

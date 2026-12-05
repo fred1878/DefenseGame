@@ -5,8 +5,9 @@ name: Simulation sweeps
 # campaign sim (fresh numbers or a band refit); `mode: fight-model` replays the
 # saved nights in the real game (`nights`) and then either sweeps one
 # power-model knob with every other knob pinned (`task: sweep`), refits every
-# knob on the same fights (`task: refit`) or only scores the shipped model
-# against them, predicted vs real with residuals (`task: report`). See
+# knob on the same fights (`task: refit`), scores the shipped model against
+# them, predicted vs real with residuals (`task: report`) or replays a small
+# sample with one input changed at a time (`task: perturb`). See
 # docs/ECONOMY_SIM.md, "The crowdControl 0".
 on:
   workflow_dispatch:
@@ -44,6 +45,7 @@ on:
           - sweep
           - refit
           - report
+          - perturb
         default: sweep
       knob:
         description: Fight mode - power-model knob to sweep (every other knob stays at the refit)
@@ -63,6 +65,15 @@ on:
       fight_tiers:
         description: Fight mode - power quantiles replayed per night (each one is a fight)
         default: "p05,p20,p35,p50,p65,p80,p95"
+      wall:
+        description: Perturb - comma-separated wall HP factors to replay
+        default: "1.25,0.8"
+      armour:
+        description: Perturb - comma-separated item armour factors to replay
+        default: "1.25,0.8"
+      perturb_runs:
+        description: Perturb - campaigns per strategy for the source saves
+        default: "3"
       commit_results_to:
         description: Repo path for the headline numbers / sweep JSON (blank uses the default path)
         default: ""
@@ -82,7 +93,7 @@ concurrency:
   # count and the output path are left out: they do not change what is
   # measured), and `cancel-in-progress: false` keeps a queued duplicate from
   # cancelling the run it duplicates.
-  group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ github.sha }}
+  group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ inputs.wall }}-${{ inputs.armour }}-${{ inputs.perturb_runs }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
@@ -273,6 +284,7 @@ jobs:
         run: npm run build:e2e
 
       - name: Play the real fights
+        if: inputs.task != 'perturb'
         # The refit's sample: ten varied builds instead of the 30-strategy
         # roster (whose near neighbours restate each other), 600 campaigns per
         # strategy and seven power quantiles a night. That is the same runner
@@ -296,6 +308,67 @@ jobs:
             --workers 8 \
             --seed 1 \
             --out sim-output/fights/sweep | tee sim-output/fights/run.log
+
+      # Perturb: a small sample played once, then replayed with one input
+      # changed (wall HP, item armour, control swap), paired by save.
+      - name: Play the perturbation sample
+        if: inputs.task == 'perturb'
+        env:
+          NIGHTS: ${{ inputs.nights }}
+          RUNS: ${{ inputs.perturb_runs }}
+        run: |
+          set -euo pipefail
+          mkdir -p sim-output/fights
+          npm run sim:fights -- run \
+            --nights "$NIGHTS" \
+            --strategies balanced \
+            --tiers p50 \
+            --runs "$RUNS" \
+            --workers 8 \
+            --seed 1 \
+            --out sim-output/fights/perturb-source | tee sim-output/fights/run.log
+
+      - name: Replay one input at a time
+        if: inputs.task == 'perturb'
+        env:
+          WALL: ${{ inputs.wall }}
+          ARMOUR: ${{ inputs.armour }}
+        run: |
+          set -euo pipefail
+          mkdir -p sim-output/perturb
+          node scripts/sim-fights.mjs perturb sim-output/fights/perturb-source \
+            --wall "$WALL" \
+            --armour "$ARMOUR" \
+            --strategies balanced \
+            --tiers p50 \
+            --out sim-output/perturb/replay | tee sim-output/perturb/replay.log
+          { echo '```'; cat sim-output/perturb/replay/summary.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the perturbation replay
+        if: inputs.task == 'perturb'
+        env:
+          OUT: ${{ inputs.commit_results_to }}
+          WALL: ${{ inputs.wall }}
+          ARMOUR: ${{ inputs.armour }}
+        run: |
+          set -euo pipefail
+          out="${OUT:-docs/sim-baselines/perturbation-replay.md}"
+          mkdir -p "$(dirname "$out")"
+          cp sim-output/perturb/replay/summary.md "$out"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$out"
+          if git diff --cached --quiet; then
+            echo "Results unchanged."
+            exit 0
+          fi
+          git commit -m "Record the one-covariate replay (wall $WALL, armour $ARMOUR)"
+          # Main can move while the sim runs (another branch landing, another
+          # workflow). Replay the bot's commit on top instead of failing the
+          # push and losing the result the run just paid for.
+          git fetch --quiet origin "${GITHUB_REF_NAME}"
+          git rebase --quiet "origin/${GITHUB_REF_NAME}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
 
       - name: Sweep the knob
         if: inputs.task == 'sweep'

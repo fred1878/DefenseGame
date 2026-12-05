@@ -519,6 +519,8 @@ npm run sim:fights -- report sim-output/fights/cand [--model fitted.json]   # pr
 npm run sim:fights -- tally sim-output/fights/*                             # damage tally vs model DPS
 npm run sim:fights -- fit sim-output/fights/* --fix steepness=2 --out fitted.json
 npm run sim:fights -- sweep sim-output/fights/* --knob crowdControl --values 0,0.1,0.3,1
+# one input at a time: the same saves with wall HP / armour scaled, or control swapped
+npm run sim:fights -- perturb sim-output/fights/2026-12-05T12-00-00 --wall 1.25,0.8 --armour 1.25,0.8
 ```
 
 Two replay options change the bot, not the game: `--full-cast` makes it
@@ -530,6 +532,23 @@ per bar above (gear and talents stay the save's own, labelled
 run's saves instead of playing the sim again, so a rerun uses the very same
 saves. `--resume` keeps the out folder's results and plays only the
 fights still missing one (use it with `--saves` so the snapshots match).
+
+`perturb` replays one run's saves with exactly one input changed: wall HP
+(`--wall 1.25,0.8`), every item's armour (`--armour`, served to the game as
+an `items.json` data override) or the bar's control spells swapped for the
+closest-cooldown non-control damage spell (`--no-control` turns that off).
+The unperturbed save is replayed next to every variant with the same
+night/tier/repeat seed, so the report's paired change is that one input's
+effect; its slope by night is the read the fit cannot give `defenceWeight`
+or `crowdControl` — an input that matters more on the harder nights moves
+the slope, while one that only shifts the level does not. `--strategies
+balanced` and `--tiers p50` are the defaults, because a full run's
+strategies would multiply every variant's fight count. The paired change
+is only reported when the unperturbed replay wins/loses every one of the
+source run's saves the same way (the report's `reproduced` line): a save
+that replays as a different fight makes a paired slope a comparison of two
+fights, so the report withholds the pairs and keeps the per-variant
+slopes.
 
 Fights run in fixed steps: once Town has loaded the harness stops the
 browser's frame loop and drives the game itself, 1/60 s of game time per
