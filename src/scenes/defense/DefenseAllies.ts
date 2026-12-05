@@ -233,20 +233,34 @@ export class DefenseAllies {
     this.pathTo(ally, p.x, p.y, deltaMs, this.host.wu(ZOMBIE_RETURN_STOP_WU));
   }
 
+  /** Any living wraith's hold id — so a body recalled on the leash still fights. */
+  private squadWraithHoldId(): string | null {
+    for (const a of this.allies) {
+      if (a.kind === "wraith" && a.damageable.alive && a.holdId) {
+        return a.holdId;
+      }
+    }
+    return null;
+  }
+
+  private wraithHoldEnemy(ally: AllyInstance): EnemyInstance | undefined {
+    const holdId = ally.holdId ?? this.squadWraithHoldId();
+    if (!holdId) return undefined;
+    return this.host
+      .enemies()
+      .find((e) => e.id === holdId && e.damageable.alive);
+  }
+
   private tickWraith(ally: AllyInstance, deltaMs: number, now: number): void {
     const p = this.host.player();
     const leash = this.host.wu(WRAITH_LEASH_WU);
     const toPlayer = Math.hypot(p.x - ally.sprite.x, p.y - ally.sprite.y);
     if (toPlayer > leash) {
-      ally.holdId = null;
+      // The leash pulls the body home; it does not forget what the player hit.
       this.walkTo(ally, p.x, p.y, deltaMs, this.host.wu(WRAITH_STANDOFF_WU));
       return;
     }
-    const hold = ally.holdId
-      ? this.host
-          .enemies()
-          .find((e) => e.id === ally.holdId && e.damageable.alive)
-      : undefined;
+    const hold = this.wraithHoldEnemy(ally);
     if (!hold) ally.holdId = null;
     if (!hold) {
       this.walkTo(ally, p.x, p.y, deltaMs, this.host.wu(WRAITH_STANDOFF_WU));

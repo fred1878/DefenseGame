@@ -280,10 +280,40 @@ describe("wraith behaviour", () => {
     const wraith = allies.summon("wraith", 0, 0);
     wraith.holdId = "e1";
     allies.tick(50);
-    expect(wraith.holdId).toBeNull();
+    expect(wraith.holdId).toBe("e1");
     expect(
       Math.hypot(wraith.sprite.x - player.x, wraith.sprite.y - player.y),
     ).toBeLessThan(Math.hypot(0 - player.x, 0 - player.y));
+  });
+
+  it("keeps the squad target when one wraith forgot the hold but another still has it", () => {
+    install({ wraiths: 2 });
+    const { allies, player, enemies } = setUp();
+    const near = allies.summon("wraith", player.x + 12, player.y - 40);
+    const far = allies.summon("wraith", player.x - 12, player.y - 40);
+    const enemy = makeEnemy("e1", player.x, player.y - 60, 5000);
+    enemies.push(enemy);
+    near.holdId = "e1";
+    far.holdId = null;
+    for (let t = 0; t < 200 && enemy.damageable.hp === 5000; t++)
+      allies.tick(50);
+    expect(enemy.damageable.hp).toBeLessThan(5000);
+    expect(far.sprite.y).toBeLessThan(player.y);
+  });
+
+  it("has both wraiths from the night start pressure the player’s target", () => {
+    install({ wraiths: 2 });
+    const { allies, player, enemies } = setUp();
+    allies.spawnNight();
+    const enemy = makeEnemy("e1", player.x, player.y - 100, 8000);
+    enemies.push(enemy);
+    allies.notePlayerDamaged("e1");
+    const hp0 = enemy.damageable.hp;
+    for (let t = 0; t < 400 && enemy.damageable.hp === hp0; t++)
+      allies.tick(50);
+    expect(enemy.damageable.hp).toBeLessThan(hp0);
+    const moved = allies.livingAllies().filter((w) => w.sprite.y < player.y);
+    expect(moved.length).toBe(2);
   });
 
   it("drops a hold target that died and settles near the player", () => {
