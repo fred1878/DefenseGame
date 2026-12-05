@@ -1,0 +1,13 @@
+{
+  "link": {
+    "bytesPerSec": 200000,
+    "rttMs": 150,
+    "connections": 6
+  },
+  "deferred": {
+    "requests": 46,
+    "kb": 579,
+    "firstRunMs": 3042,
+    "secondRunMs": 3033
+  }
+}

@@ -527,8 +527,49 @@ so the preload is worth less there — the 113 KB of fog holds on any link.
 
 Still on the table: the 105 KB Traitwright workshop JPEG in the boot batch (only
 the panel uses it, and `openTraitwrightPanel` is synchronous, so deferring it
-needs a lazy-load path), and splitting the 1.1 MB prefetch so a night start does
-not wait on FX and SFX — that is night readiness, not Town's first paint.
+needs a lazy-load path).
+
+### A night start no longer waits on the effect sheets or the SFX (5 Dec 2026)
+
+`isNightReady` used to wait for the whole prefetch: every effect sheet the
+combat sprites batch queued and the SFX decode (the fluff gate was icons *and*
+SFX). The gate is now the field art — player/enemy/ally sprites, enemy sheets,
+obstacles, ground, wall band, decor, the flat strike and projectile frames, the
+UI fonts — plus the HUD icons, the defense data and the Defense chunk. The five
+effect-sheet groups (holy, ice, pvfx, melee, smoke; 31 files, 428 KB) moved to
+`queueDefenseFxAssets`, and the 15 SFX clips (164 KB) to `ensureTownSfxLoaded`;
+both queue after those batches, and the full prefetch (`isTownReachableReady`,
+the DebugMenu launch, the E2E `assetsLoaded` flag) still waits for them.
+
+Town's loader stops with the scene, so a night taken mid-prefetch would leave
+both half-loaded: `DefenseScene.create` calls `ensureNightExtras`, which
+re-queues what is missing on the Defense loader. Files already in the texture or
+audio cache are skipped, so the retry only fetches what the night lacks (a file
+in flight on both loaders can still land twice — Phaser logs "Texture key
+already in use" and keeps the same pixels). That stop is a hand-off, not a load
+failure: the prefetch neither fails nor claims a ready Town for it, the night
+publishes the E2E `assetsLoaded` flag once its own copies land, and a pending
+debug-menu launch is dropped rather than opening over the run — so nothing is
+left waiting on Town's dead loader.
+
+Measured on the Fast 3G profile (200,000 B/s, 150 ms RTT, gzip for text) with
+the tap taken as soon as Town is up, so the prefetch is still in flight, CPU ×4,
+cold cache, three runs per build: tap → Defense ready fell from **14,095 ms to
+8,727 ms (median), ~5.4 s / 38% sooner**, with no overlap between the runs
+(13,340–14,255 ms vs 8,656–9,051 ms). Tap → the Defense scene existing went from
+1,758 to 1,541 ms. The gate opens having served 3.07 MB / 372 requests against
+base's 3.50 MB / 402: it no longer waits for the ~428 KB effect batch. Those
+bytes still land — kept 60 s past the gate, one split run had `defenseFxReady`
+and `townSfxReady` both true 13,881 ms after the tap, ~3.9 s behind a ready at
+9,971 ms, with the run then at base's 3.50 MB / 402 and no console errors.
+[`docs/perf-results/2026-12-05-night-split/`](./perf-results/2026-12-05-night-split/README.md)
+has the runs and the recipe; a plain replay of the deferred 46 files alone is
+**3.04 s** (3,042 / 3,033 ms, 579 KB).
+
+The trade: those bytes and the audio decode now land during the night's first
+seconds. The flat strike/projectile frames stay in the gate, so the opening
+melee and shots are unaffected; a deferred sheet used before it arrives (a spell
+cast in the first ~3 s on a shaped link) simply does not draw.
 
 ## Caveats
 

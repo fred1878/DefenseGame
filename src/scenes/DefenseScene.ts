@@ -21,6 +21,7 @@ import {
   northWallAttackY,
 } from "../config";
 import type { EnemyDef } from "../core/data/DataStore";
+import { ensureNightExtras } from "./loading/GameAssetLoader";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { applyWeaponHitEffects } from "../gear/gearProcs";
 import { showChainLightningFx } from "../combat/fx/ChainLightningFx";
@@ -446,6 +447,10 @@ export class DefenseScene extends Phaser.Scene {
 
   create(): void {
     configureSceneInput(this);
+    // A night can start before the Town prefetch settles its deferred art: Town's
+    // loader stops with Town, so this scene re-queues the effect sheets and SFX
+    // that are still missing (the night gate does not wait for them).
+    ensureNightExtras(this);
     this.fallenStructureUids.clear();
     applyPixelRenderDebugSettings(this.game);
     this.run.save = { ...getSave(this.registry) };
