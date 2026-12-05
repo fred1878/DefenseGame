@@ -249,6 +249,56 @@ function isTextureInUse(scene: Phaser.Scene, key: string): boolean {
   return children.some(usesTexture);
 }
 
+/**
+ * Torn edge shared by every sheet on the page. The 9-slice art's border is a
+ * pale grey band (`#9d9991`), which reads as an un-aged outline once a sheet
+ * lies on the tan page, so the art is tinted into the aged palette and the band
+ * just inside its torn line is washed in — the page's own edge gets exactly the
+ * same treatment, so every surface on the page is framed in one colour.
+ */
+export const SHEET_EDGE_TINT = 0xc0a088;
+/** Worn rim inside the torn line, in game px, and the strength of its wash. */
+const SHEET_EDGE_RIM_PX = 5;
+const SHEET_EDGE_RIM_ALPHA = 0.8;
+
+/** Channel-wise product of two tints, for Phaser's single-tint API. */
+export function multiplyTint(a: number, b: number): number {
+  let out = 0;
+  for (let shift = 0; shift < 24; shift += 8) {
+    const channel = (((a >>> shift) & 0xff) * ((b >>> shift) & 0xff)) / 255;
+    out |= (Math.round(channel) & 0xff) << shift;
+  }
+  return out >>> 0;
+}
+
+/**
+ * Ages a sheet's torn edge: tints `art` into the aged palette and returns the
+ * rim wash that darkens the band just inside its torn line. The caller adds the
+ * art, then this wash, then its own fill over the art's middle.
+ */
+export function ageSheetEdge(
+  scene: Phaser.Scene,
+  art: Phaser.GameObjects.NineSlice,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  edge: number,
+): Phaser.GameObjects.Rectangle {
+  art.setTint?.(SHEET_EDGE_TINT);
+  const rim = Math.max(0, edge - SHEET_EDGE_RIM_PX);
+  return scene.add
+    .rectangle(
+      x + rim,
+      y + rim,
+      w - rim * 2,
+      h - rim * 2,
+      PARCHMENT.paper2,
+      SHEET_EDGE_RIM_ALPHA,
+    )
+    .setOrigin(0, 0);
+}
+
 /** Backing tone per sheet: what shows through the border's torn notches. */
 const BACKING_TONE: Record<ParchmentTexture, ParchmentColor> = {
   [PARCHMENT_TEXTURE.paper]: "paperPanel",
@@ -275,19 +325,31 @@ export function addPaperBox(
   const parts: Phaser.GameObjects.GameObject[] = [
     scene.add.rectangle(x, y, w, h, tone, 1).setOrigin(0, 0),
   ];
-  // Sheet art first, then grain over its flat middle (inset, so the torn edge
-  // still frames it). The art's middle is opaque tan, so grain under it is
-  // invisible — the box would read as bare paper.
-  const art = addParchment(scene, which, x, y, w, h);
-  if (art) parts.push(art);
   const { inset, scale } = PARCHMENT_SLICE[which];
   const edge = inset * scale;
+  const innerW = w - edge * 2;
+  const innerH = h - edge * 2;
+  // Sheet art with its torn edge aged like the page's, then the sheet's own
+  // tone back over the art's (now tinted) middle, then grain over that. Without
+  // the tone fill the surface inside the edge would read as the tinted art
+  // rather than as the paper the surface is meant to be.
+  const art = addParchment(scene, which, x, y, w, h);
+  if (art) {
+    parts.push(art, ageSheetEdge(scene, art, x, y, w, h, edge));
+    if (innerW > 0 && innerH > 0) {
+      parts.push(
+        scene.add
+          .rectangle(x + edge, y + edge, innerW, innerH, tone, 1)
+          .setOrigin(0, 0),
+      );
+    }
+  }
   const grain = addPaperGrain(
     scene,
     x + edge,
     y + edge,
-    w - edge * 2,
-    h - edge * 2,
+    innerW,
+    innerH,
     grainOptions,
   );
   if (grain) parts.push(grain);
@@ -304,20 +366,6 @@ export const PAGE_SHEET_MARGIN_PX = 10;
 
 /** How far the sheet's shadow falls onto the desk, in game px. */
 const PAGE_SHEET_SHADOW_PX = 4;
-
-/**
- * Worn rim inside the sheet's torn edge, in game px. The art's border is a flat
- * grey band, so all but its outer pixels get a wash in the page's tan: a dark
- * torn line stays around a rim that reads as old paper, not a metal frame.
- */
-const PAGE_SHEET_RIM_PX = 5;
-const PAGE_SHEET_RIM_ALPHA = 0.8;
-
-/**
- * Shade on the sheet art. Its border is a pale grey outline that disappears
- * against the desk, so it is tinted down to read as the sheet's shaded edge.
- */
-const PAGE_SHEET_ART_TINT = 0xc0a088;
 
 /**
  * The page as one sheet of parchment lying on a desk: the dark desk strip
@@ -370,24 +418,11 @@ export function addParchmentDeskSheet(
     sheetH,
   );
   if (art) {
-    art.setTint?.(PAGE_SHEET_ART_TINT);
     parts.push(art);
     // One wash over the whole border: the page below covers its middle, so only
     // the band between the torn line and the page shows, leaving that line dark
     // against the desk.
-    const rim = edge - PAGE_SHEET_RIM_PX;
-    parts.push(
-      scene.add
-        .rectangle(
-          sheetX + rim,
-          sheetY + rim,
-          sheetW - rim * 2,
-          sheetH - rim * 2,
-          PARCHMENT.paper2,
-          PAGE_SHEET_RIM_ALPHA,
-        )
-        .setOrigin(0, 0),
-    );
+    parts.push(ageSheetEdge(scene, art, sheetX, sheetY, sheetW, sheetH, edge));
   }
 
   // Page tone over the art's flat middle, inset by exactly its torn edge: no
