@@ -531,10 +531,13 @@ describe("gear diffs", () => {
       equipped: {},
       nextUid: 2,
     };
-    const shot = equipDiff(catalog, gear, 1).find(
-      (d) => d.label === "Shot time",
-    );
+    const diff = equipDiff(catalog, gear, 1);
+    const shot = diff.find((d) => d.label === "Shot time");
     expect(shot).toMatchObject({ text: "−0.08s Shot time", better: true });
+    expect(diff.find((d) => d.label === "Projectile speed")).toMatchObject({
+      text: "+80 Projectile speed",
+      better: true,
+    });
   });
 });
 
