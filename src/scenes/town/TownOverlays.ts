@@ -82,27 +82,32 @@ export class TownOverlays {
   ) {}
 
   openSpellSortPanel(): void {
-    if (this.spellSortPanel) return;
+    if (this.spellSortPanel?.isOpen) return;
     const store = getDataStore(this.scene.registry);
     if (isTownReachableReady(this.scene.game, store)) {
-      this.createSpellSortPanel();
+      this.showSpellSortPanel();
       return;
     }
     void ensureTownReachableReady(this.scene, store).then(() => {
-      if (this.spellSortPanel) return;
-      this.createSpellSortPanel();
+      if (this.spellSortPanel?.isOpen) return;
+      this.showSpellSortPanel();
     });
   }
 
-  private createSpellSortPanel(): void {
+  /**
+   * Open the sheet, or reuse the one Town keeps built from its last open: a
+   * reopen costs a refresh, not a rebuild of every paper piece and label.
+   */
+  private showSpellSortPanel(): void {
     const save = this.host.getSave();
+    if (this.spellSortPanel) {
+      this.spellSortPanel.reopen(save.spellBar, save);
+      return;
+    }
     this.spellSortPanel = new SpellBarSortPanel(
       this.scene,
       save.spellBar,
-      (result) => {
-        this.host.onSpellBarSorted(result);
-        this.spellSortPanel = null;
-      },
+      (result) => this.host.onSpellBarSorted(result),
       save,
     );
   }
