@@ -35,6 +35,7 @@ import {
   type AllyKind,
   type AllySpec,
 } from "../../entities/Ally";
+import type { AllyHudDisposition } from "../../ui/hud/allyNameplate";
 
 /** World units: with nothing in reach, the zombie walks back inside this ring. */
 const ZOMBIE_LEASH_WU = 120;
@@ -76,6 +77,8 @@ export type AllyReviveState = {
   zombies: number;
   canRaise: boolean;
 };
+
+export type { AllyHudDisposition };
 
 /**
  * The night's risen allies. One controller owns both bodies: spawn at night
@@ -176,6 +179,21 @@ export class DefenseAllies {
       lifeStealPct,
       frostRiderPct: src.allyFrostRiderPct,
     };
+  }
+
+  /** What the leash icon should show above this ally's HP bar. */
+  dispositionFor(ally: AllyInstance): AllyHudDisposition {
+    const p = this.host.player();
+    const toPlayer = Math.hypot(p.x - ally.sprite.x, p.y - ally.sprite.y);
+    if (ally.kind === "wraith") {
+      if (toPlayer > this.host.wu(WRAITH_LEASH_WU)) return "leash_recall";
+      if (this.wraithHoldEnemy(ally)) return "attacking";
+      return "idle_follow";
+    }
+    const target = this.pickClosest(ally, this.host.wu(ZOMBIE_PICK_RANGE_WU));
+    if (target) return "attacking";
+    if (toPlayer > this.host.wu(ZOMBIE_LEASH_WU)) return "leash_recall";
+    return "idle_follow";
   }
 
   /** The frame step: movement, swings, ally deaths. */

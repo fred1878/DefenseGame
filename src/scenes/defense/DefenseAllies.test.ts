@@ -581,6 +581,27 @@ describe("chase and phase bookkeeping", () => {
   });
 });
 
+describe("leash disposition labels", () => {
+  it("reads attacking, idle follow and leash recall from movement rules", () => {
+    const { allies, player, enemies } = setUp();
+    const wraith = allies.summon("wraith", player.x, player.y);
+    expect(allies.dispositionFor(wraith)).toBe("idle_follow");
+    enemies.push(makeEnemy("e1", player.x, player.y - 50));
+    wraith.holdId = "e1";
+    expect(allies.dispositionFor(wraith)).toBe("attacking");
+    wraith.sprite.x = 0;
+    wraith.sprite.y = 0;
+    expect(allies.dispositionFor(wraith)).toBe("leash_recall");
+
+    const zombie = allies.summon("zombie", player.x + 40, player.y);
+    enemies.push(makeEnemy("e2", player.x + 200, player.y));
+    expect(allies.dispositionFor(zombie)).toBe("attacking");
+    enemies.length = 0;
+    zombie.sprite.x = player.x + 500;
+    expect(allies.dispositionFor(zombie)).toBe("leash_recall");
+  });
+});
+
 describe("holds and lifesteal edges", () => {
   it("walks to the player when it has nothing to hold", () => {
     const { allies, player } = setUp();
