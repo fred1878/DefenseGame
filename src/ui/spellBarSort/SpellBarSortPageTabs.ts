@@ -6,8 +6,11 @@ import { uiTextStyle } from "../layout/uiTextStyle";
 import {
   PARCHMENT,
   PARCHMENT_CSS,
+  SHEET_EDGE_TINT,
   addPaperGrain,
   addParchment,
+  ageSheetEdge,
+  multiplyTint,
 } from "./spellBarParchment";
 import { spellSheetLabel } from "./spellBarLabels";
 
@@ -136,8 +139,22 @@ function drawTabFace(
     height,
   );
   if (art) {
-    if (selected) art.setTint(TAB_SELECTED_TINT);
+    // The torn edge takes the page's aged tint, and the selected tab darkens it
+    // so the uneven edge shades with its face instead of showing a bright ring.
     layer.add(art);
+    layer.add(
+      ageSheetEdge(
+        scene,
+        art,
+        x - width / 2,
+        y - height / 2,
+        width,
+        height,
+        TAB_BORDER_PX,
+      ),
+    );
+    if (selected)
+      art.setTint?.(multiplyTint(SHEET_EDGE_TINT, TAB_SELECTED_TINT));
   }
   const frame = scene.add.rectangle(
     x,
