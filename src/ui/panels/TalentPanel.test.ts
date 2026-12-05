@@ -177,7 +177,7 @@ describe("TalentPanel", () => {
       p.scene
         .made("text")
         .map(textOf)
-        .some((t) => t === "2 SPENT\n2 AVAILABLE"),
+        .some((t) => t === "2 AVAILABLE"),
     ).toBe(true);
   });
 

@@ -8,8 +8,8 @@ export const TALENT_LAYOUT = {
   pad: 16,
   headerY: 16,
   /**
-   * Tall enough for the vigil pill's two lines (spent, then available) at
-   * `HEADER_PILL.font`, with air above the close button.
+   * Tall enough for the vigil pill at `HEADER_PILL.font`, with air above the
+   * close button.
    */
   headerH: 64,
   /**
@@ -87,21 +87,21 @@ export const TALENT_LAYOUT = {
 } as const;
 
 /**
- * Header vigil pill: total spent over vigils still available. The box grows
- * with the label and stays clear of the close button.
+ * Header vigil pill: vigils still available. The box grows with the label and
+ * stays clear of the close button.
  */
 export const HEADER_PILL = {
   font: 17,
   padX: 12,
   padY: 6,
-  /** Floor so a short count still reads as a two-line plate. */
+  /** Floor so a short count still reads as a plate. */
   minW: 132,
-  minH: 50,
+  minH: 34,
   /** Air between the plate and the close button. */
   gap: 8,
 } as const;
 
-/** Plate around the header's spent / available label. */
+/** Plate around the header's available-vigil label. */
 export function headerVigilBox(
   textW: number,
   textH: number,

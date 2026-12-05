@@ -31,7 +31,6 @@ import {
   nodeState,
   pactRank,
   pointsAvailable,
-  pointsSpent,
   resetTalents,
   romanNumeral,
   rowUnlocked,
@@ -301,16 +300,16 @@ export class TalentPanel {
       12,
       DG.goldText,
     ).setOrigin(1, 0.5);
-    // Canvas text (the newline keeps it off the glyph atlas) so the count uses
-    // DG Digits. Pixelify's 2, 5 and 8 read alike, and this plate is two lines.
+    // Canvas text (the wrap keeps it off the glyph atlas) so the count uses
+    // DG Digits. Pixelify's 2, 5 and 8 read alike.
     this.headerPill = this.text(
       0,
       midY,
-      "0 SPENT\n0 AVAILABLE",
+      "0 AVAILABLE",
       HEADER_PILL.font,
       DG.goldBrightText,
       false,
-      { align: "center" },
+      { align: "center", wordWrap: { width: 220 } },
     ).setOrigin(0.5);
     this.closeBtn = createTouchButton(
       scene,
@@ -679,7 +678,7 @@ export class TalentPanel {
     this.placeHeaderPill(g);
   }
 
-  /** Spent / available plate, sized to the two-line label and clear of close. */
+  /** Available-vigil plate, sized to the label and clear of close. */
   private placeHeaderPill(g: Phaser.GameObjects.Graphics): void {
     const box = headerVigilBox(
       this.headerPill.width,
@@ -1624,9 +1623,7 @@ export class TalentPanel {
     );
     const infinite = free > 1_000_000;
     const treeSpent = treePointsSpent(talents, this.tree());
-    this.headerPill.setText(
-      `${pointsSpent(talents)} SPENT\n${infinite ? "∞" : free} AVAILABLE`,
-    );
+    this.headerPill.setText(`${infinite ? "∞" : free} AVAILABLE`);
     // Vigil strip: the next station gate, this tree's spend, and its tier.
     // Available vigils already sit in the header plate.
     this.stripLeft.setText(nextStationStrip(this.catalog, talents));

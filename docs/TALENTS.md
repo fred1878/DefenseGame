@@ -358,8 +358,7 @@ every station gate is met), the flat board with connectors drawn behind the orbs
 the pacts nav row (`Pacts · N earned`), the node card, the attunement box and
 `LEARN · 1 VIGIL` / `RESET · FREE`. The strip's left side is how many more
 vigils open the next station; `N SPENT` beside the tree name is vigils spent
-in the open tree. The header pill, on two lines, is the purse: total vigils
-spent, then vigils still available. Requirement links are parchment with a dark
+in the open tree. The header pill is the vigils still available. Requirement links are parchment with a dark
 edge until the parent is learned, gold once it is, and bright gold once the
 child is learned too. The crossbar sits just under the parent orb, and a
 same-column link steps outside the drawn name so it does not cut the label.

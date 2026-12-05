@@ -272,7 +272,7 @@ describe("talent screen vertical rhythm", () => {
     expect(midY - L.headerCloseD / 2).toBeGreaterThanOrEqual(headTop + 4);
     expect(midY + L.headerCloseD / 2).toBeLessThanOrEqual(headBottom - 4);
     // The close floats inside the card's right border rather than hugging it,
-    // and its frame still clears the vigil pill (a two-line count, or a wide one).
+    // and its frame still clears the vigil pill (a short count, or a wide one).
     const closeCx = 540 - L.pad - L.headerCloseInset;
     expect(540 - L.pad - (closeCx + L.headerCloseD / 2)).toBeGreaterThanOrEqual(
       8,
