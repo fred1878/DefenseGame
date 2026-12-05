@@ -3,7 +3,12 @@ import { PALETTE } from "../ui/theme/uiPalette";
 import type { ScreenRect, VirtualStick } from "../input/VirtualStick";
 import { interactiveObjectScreenRect } from "../ui/touch/touchButton";
 
-const SCREEN_DEPTH = 248;
+/**
+ * Above menus (500–510), the item-info card (560), the spell drag ghost (600)
+ * and the loading / consumable fly layer (900). Under the fatal-error panel
+ * (950) so that dialog stays readable.
+ */
+const SCREEN_DEPTH = 940;
 const WORLD_DEPTH = 29;
 /** Focus-tap flash lifetime; the ring fades out over it. */
 const FLASH_MS = 900;

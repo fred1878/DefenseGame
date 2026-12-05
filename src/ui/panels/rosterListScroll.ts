@@ -1,4 +1,6 @@
 import Phaser from "phaser";
+import { writeTouchDebugClip } from "../../debug/touchDebugClip";
+import { syncListInputToViewport } from "./scrollListInput";
 import { layoutRosterScrollbar } from "./rosterPanelShared";
 
 /** Tap-vs-drag slop: a press that travels further than this is a scroll, not a tap. */
@@ -13,6 +15,9 @@ type RosterScrollLayout = {
   contentHeight: number;
   rowStride: number;
   maxScroll: number;
+  /** Present on the real roster layouts; used to clip debug outlines. */
+  listLeft?: number;
+  rowW?: number;
 };
 
 /** List widgets the scroll controller drives (set once by `attach`). */
@@ -78,12 +83,28 @@ export abstract class RosterListScroll<
     this.unbindWheel();
   }
 
+  /** Extra pixels above the list that still count as a touch (endless top slop). */
+  protected viewportTopSlop(): number {
+    return 0;
+  }
+
   applyScroll(next: number): void {
     const { layout, listContent } = this.view;
     this.scrollYValue = Phaser.Math.Clamp(next, 0, layout.maxScroll);
     listContent.y = layout.listTop - this.scrollYValue;
     this.refreshScrollbar();
+    // Parent the window first so the hit sync only enables rows on screen.
     this.afterScroll?.();
+    const top = layout.listTop - this.viewportTopSlop();
+    const bottom = layout.listTop + layout.listViewportH;
+    syncListInputToViewport(listContent, top, bottom);
+    const left = layout.listLeft;
+    const width = layout.rowW;
+    writeTouchDebugClip(listContent, {
+      top,
+      bottom,
+      ...(left != null && width != null ? { left, right: left + width } : {}),
+    });
   }
 
   private refreshScrollbar(): void {

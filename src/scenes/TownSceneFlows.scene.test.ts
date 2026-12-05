@@ -224,8 +224,8 @@ describe("TownScene flows (real Phaser)", () => {
     const fresh = getSave(town.registry);
     expect(fresh.night).toBe(1);
     expect(fresh.gold).toBe(0);
-    expect(fresh.debug.showHitboxes).toBe(false);
-    expect(showHitboxes(town.registry)).toBe(false);
+    expect(fresh.debug).not.toHaveProperty("showHitboxes");
+    expect(showHitboxes(town.registry)).toBe(true);
 
     tapTown(h(), town, "town-building-town_market_stall_daylit");
     h().step(2);
@@ -235,8 +235,9 @@ describe("TownScene flows (real Phaser)", () => {
     h().step(5);
     town = await waitForScene<TownScene>(h(), "Town");
     expect(getSave(town.registry).gold).toBe(goldBefore);
-    expect(getSave(town.registry).debug.showHitboxes).toBe(true);
+    expect(getSave(town.registry).debug).not.toHaveProperty("showHitboxes");
     expect(showHitboxes(town.registry)).toBe(true);
+    setShowHitboxes(town.registry, false);
   });
 
   it("touch-input debug overlay draws town hit rects", () => {
