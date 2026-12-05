@@ -1,0 +1,266 @@
+{
+  "summary": {
+    "link": {
+      "bytesPerSec": 200000,
+      "rttMs": 150
+    },
+    "cpuThrottle": 4,
+    "summary": [
+      {
+        "build": "base",
+        "runs": 3,
+        "townHeadedAtWallMs": 9981,
+        "tapMs": 10144.4,
+        "gateMs": 1758.1,
+        "activeMs": 14095.2,
+        "readyMs": 14095.2,
+        "prefetchDoneAfterTapMs": 14095.2,
+        "fxReadyAfterTapMs": null,
+        "sfxReadyAfterTapMs": null,
+        "servedBytes": 3499366,
+        "servedRequests": 402,
+        "consoleErrors": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "build": "split",
+        "runs": 3,
+        "townHeadedAtWallMs": 9483,
+        "tapMs": 9633.9,
+        "gateMs": 1540.9,
+        "activeMs": 8727.1,
+        "readyMs": 8727.1,
+        "prefetchDoneAfterTapMs": null,
+        "fxReadyAfterTapMs": null,
+        "sfxReadyAfterTapMs": null,
+        "servedBytes": 3067346,
+        "servedRequests": 372,
+        "consoleErrors": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "label": "base-0",
+      "build": "base",
+      "townHeadedAtWallMs": 10137,
+      "marks": {
+        "prefetchStart": 9560,
+        "tap": 10271.1,
+        "gate": 1569.2,
+        "active": 14255.2,
+        "prefetchDone": 14255.2,
+        "ready": 14255.2
+      },
+      "flags": {
+        "townReachableReady": true
+      },
+      "frames": 54,
+      "longTasks": {
+        "count": 73,
+        "ms": 14357
+      },
+      "consoleErrors": 0,
+      "consoleErrorSamples": [],
+      "consoleWarnings": 10,
+      "consoleWarningSamples": [
+        {
+          "type": "warning",
+          "text": "[.WebGL-0x2c0400e6ff00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+        },
+        {
+          "type": "warning",
+          "text": "[.WebGL-0x2c0400e6ff00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+        },
+        {
+          "type": "warning",
+          "text": "[.WebGL-0x2c0400e6ff00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+        },
+        {
+          "type": "warning",
+          "text": "[.WebGL-0x2c0400e6ff00]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+        },
+        {
+          "type": "warning",
+          "text": "The resource http://127.0.0.1:48201/assets/town/iso/town-iso-dim.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        },
+        {
+          "type": "warning",
+          "text": "The resource http://127.0.0.1:48201/assets/town/iso/town-iso-ground.png was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        }
+      ],
+      "served": {
+        "requests": 402,
+        "bytes": 3499366
+      }
+    },
+    {
+      "label": "base-1",
+      "build": "base",
+      "townHeadedAtWallMs": 9981,
+      "marks": {
+        "prefetchStart": 9381.7,
+        "tap": 10144.4,
+        "gate": 1913.4,
+        "active": 14095.2,
+        "prefetchDone": 14095.2,
+        "ready": 14095.2
+      },
+      "flags": {
+        "townReachableReady": true
+      },
+      "frames": 56,
+      "longTasks": {
+        "count": 74,
+        "ms": 14232
+      },
+      "consoleErrors": 0,
+      "consoleErrorSamples": [],
+      "consoleWarnings": 12,
+      "consoleWarningSamples": [
+        {
+          "type": "warning",
+          "text": "The resource http://127.0.0.1:48201/assets/town/iso/town-iso-dim.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        },
+        {
+          "type": "warning",
+          "text": "The resource http://127.0.0.1:48201/assets/town/iso/town-iso-ground.png was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        },
+        {
+          "type": "warning",
+          "text": "The resource http://127.0.0.1:48201/assets/town/iso/town-iso-fog-3.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        },
+        {
+          "type": "warning",
+          "text": "The resource http://127.0.0.1:48201/assets/town/iso/town-iso-fog-1.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        },
+        {
+          "type": "warning",
+          "text": "The resource http://127.0.0.1:48201/assets/town/iso/town-iso-fog-2.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        },
+        {
+          "type": "warning",
+          "text": "The resource http://127.0.0.1:48201/assets/town/iso/town-iso-lit.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        }
+      ],
+      "served": {
+        "requests": 402,
+        "bytes": 3499366
+      }
+    },
+    {
+      "label": "base-2",
+      "build": "base",
+      "townHeadedAtWallMs": 9972,
+      "marks": {
+        "prefetchStart": 9330.1,
+        "tap": 10113.7,
+        "gate": 1758.1,
+        "active": 13339.5,
+        "prefetchDone": 13339.5,
+        "ready": 13339.5
+      },
+      "flags": {
+        "townReachableReady": true
+      },
+      "frames": 67,
+      "longTasks": {
+        "count": 82,
+        "ms": 13781
+      },
+      "consoleErrors": 0,
+      "consoleErrorSamples": [],
+      "consoleWarnings": 0,
+      "consoleWarningSamples": [],
+      "served": {
+        "requests": 402,
+        "bytes": 3499366
+      }
+    },
+    {
+      "label": "split-0",
+      "build": "split",
+      "townHeadedAtWallMs": 9483,
+      "marks": {
+        "prefetchStart": 8948.9,
+        "tap": 9633.9,
+        "gate": 1540.9,
+        "active": 8656,
+        "ready": 8656
+      },
+      "flags": {},
+      "frames": 39,
+      "longTasks": {
+        "count": 52,
+        "ms": 8925
+      },
+      "consoleErrors": 0,
+      "consoleErrorSamples": [],
+      "consoleWarnings": 0,
+      "consoleWarningSamples": [],
+      "served": {
+        "requests": 370,
+        "bytes": 3056488
+      }
+    },
+    {
+      "label": "split-1",
+      "build": "split",
+      "townHeadedAtWallMs": 9315,
+      "marks": {
+        "prefetchStart": 8889.7,
+        "tap": 9483.4,
+        "gate": 1597.1,
+        "active": 9050.8,
+        "ready": 9050.8
+      },
+      "flags": {},
+      "frames": 45,
+      "longTasks": {
+        "count": 56,
+        "ms": 9363
+      },
+      "consoleErrors": 0,
+      "consoleErrorSamples": [],
+      "consoleWarnings": 0,
+      "consoleWarningSamples": [],
+      "served": {
+        "requests": 372,
+        "bytes": 3067346
+      }
+    },
+    {
+      "label": "split-2",
+      "build": "split",
+      "townHeadedAtWallMs": 9550,
+      "marks": {
+        "prefetchStart": 8893.9,
+        "tap": 9721.8,
+        "gate": 1510.5,
+        "active": 8727.1,
+        "ready": 8727.1
+      },
+      "flags": {},
+      "frames": 43,
+      "longTasks": {
+        "count": 55,
+        "ms": 9229
+      },
+      "consoleErrors": 0,
+      "consoleErrorSamples": [],
+      "consoleWarnings": 0,
+      "consoleWarningSamples": [],
+      "served": {
+        "requests": 373,
+        "bytes": 3074075
+      }
+    }
+  ]
+}

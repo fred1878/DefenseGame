@@ -150,7 +150,12 @@ export class FortifyScene extends Phaser.Scene {
       return;
     }
     void ensureTownReachableReady(this, store)
-      .then(open)
+      .then(() => {
+        // A night can take the prefetch over mid-flight; Fortify is stopped by
+        // the time it settles, so there is nothing left to build into.
+        if (!this.sys.isActive()) return;
+        open();
+      })
       .catch((err) => {
         reportFatal(this, {
           title: "Could not load Fortify",

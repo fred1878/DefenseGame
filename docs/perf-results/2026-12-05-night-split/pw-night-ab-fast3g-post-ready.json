@@ -1,0 +1,86 @@
+{
+  "summary": {
+    "link": {
+      "bytesPerSec": 200000,
+      "rttMs": 150
+    },
+    "cpuThrottle": 4,
+    "summary": [
+      {
+        "build": "split",
+        "runs": 1,
+        "townHeadedAtWallMs": 9970,
+        "tapMs": 10156.6,
+        "gateMs": 1408.9,
+        "activeMs": 9971.1,
+        "readyMs": 9971.1,
+        "prefetchDoneAfterTapMs": null,
+        "fxReadyAfterTapMs": 13881.2,
+        "sfxReadyAfterTapMs": 13881.2,
+        "servedBytes": 3499745,
+        "servedRequests": 402,
+        "consoleErrors": [
+          0
+        ]
+      }
+    ]
+  },
+  "rows": [
+    {
+      "label": "split-0",
+      "build": "split",
+      "townHeadedAtWallMs": 9970,
+      "marks": {
+        "prefetchStart": 9421.4,
+        "tap": 10156.6,
+        "gate": 1408.9,
+        "active": 9971.1,
+        "ready": 9971.1,
+        "fxReady": 13881.2,
+        "sfxReady": 13881.2
+      },
+      "flags": {
+        "defenseFxReady": true,
+        "townSfxReady": true
+      },
+      "frames": 529,
+      "longTasks": {
+        "count": 547,
+        "ms": 69600
+      },
+      "consoleErrors": 0,
+      "consoleErrorSamples": [],
+      "consoleWarnings": 10,
+      "consoleWarningSamples": [
+        {
+          "type": "warning",
+          "text": "[.WebGL-0x292c00c18600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+        },
+        {
+          "type": "warning",
+          "text": "[.WebGL-0x292c00c18600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+        },
+        {
+          "type": "warning",
+          "text": "[.WebGL-0x292c00c18600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels"
+        },
+        {
+          "type": "warning",
+          "text": "[.WebGL-0x292c00c18600]GL Driver Message (OpenGL, Performance, GL_CLOSE_PATH_NV, High): GPU stall due to ReadPixels (this message will no longer repeat)"
+        },
+        {
+          "type": "warning",
+          "text": "The resource http://127.0.0.1:48201/assets/town/iso/town-iso-dim.webp was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        },
+        {
+          "type": "warning",
+          "text": "The resource http://127.0.0.1:48201/assets/town/iso/town-iso-ground.png was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally."
+        }
+      ],
+      "served": {
+        "requests": 402,
+        "bytes": 3499745
+      }
+    }
+  ]
+}
