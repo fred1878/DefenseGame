@@ -11,6 +11,7 @@ import {
 import { DEFENSE_MAP } from "../../config/defense";
 import { playerTuning } from "../../config/player";
 import { worldUnit } from "../../config/worldScale";
+import { gameplayRandom } from "../../core/rng";
 import {
   gearAllySource,
   gearArmourReduction,
@@ -445,7 +446,9 @@ export class DefenseAllies {
     enemy: EnemyInstance,
     now: number,
   ): void {
-    const crit = Math.random() * 100 < ally.spec.critChancePct;
+    // Enemy kits roll crits from the seeded gameplay stream; an ally crit
+    // must draw from it too, or a ?seed= replay diverges.
+    const crit = gameplayRandom() * 100 < ally.spec.critChancePct;
     const amount =
       ally.spec.damage * (crit ? 1 + ally.spec.critDamagePct / 100 : 1);
     applyDamage(

@@ -3,8 +3,9 @@
  * animation-frame loop is put to sleep and the harness advances the game
  * itself, `stepMs` of game time per frame, as fast as the CPU allows. Game
  * time, spawns and physics then no longer depend on the machine's frame
- * rate, and Math.random is seeded so a replay can repeat a fight. Frames are
- * stepped headless (update only, no rendering) unless asked to render.
+ * rate, the clock starts at 0 instead of the page's boot time, and
+ * Math.random is seeded so a replay can repeat a fight. Frames are stepped
+ * headless (update only, no rendering) unless asked to render.
  */
 import { createRng, seedGameplay } from "../core/rng";
 
@@ -49,6 +50,7 @@ export function startFixedStep(
   seed: number,
   renderEvery = 0,
 ): void {
+  const resuming = state !== null;
   if (state) stopFixedStep(game);
   game.loop.sleep();
   nativeRandom = Math.random;
@@ -56,7 +58,18 @@ export function startFixedStep(
   Math.random = random;
   // Gameplay rolls use their own seeded stream; replay them from the same seed.
   seedGameplay(seed);
-  state = { time: game.loop.time, stepMs, renderEvery, frames: 0, random };
+  // A fresh page starts the fight clock at 0, not at the page's boot time: a
+  // night's timers fire on game time, so a boot clock of 0.3-2 s puts a delay
+  // that is an exact multiple of the step either side of its boundary (the
+  // 1600 ms spawn fired at frame 96 or 97), and the same save played a
+  // different fight. A restart keeps the clock it already has.
+  state = {
+    time: resuming ? game.loop.time : 0,
+    stepMs,
+    renderEvery,
+    frames: 0,
+    random,
+  };
 }
 
 /** Advance `frames` fixed steps; returns the game time reached. */
