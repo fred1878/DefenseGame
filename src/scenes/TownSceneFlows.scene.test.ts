@@ -249,6 +249,37 @@ describe("TownScene flows (real Phaser)", () => {
     h().step(1);
   });
 
+  it("closed building menus drop out of the touch debug overlay", async () => {
+    await restartTown();
+    setShowTouchInput(town.registry, true);
+    h().step(2);
+    const townOnly = town.e2eTownTouchDebugRectCount();
+    expect(townOnly).toBeGreaterThan(0);
+
+    const openAndClose = (buildingId: string, closeId: string) => {
+      tapTown(h(), town, buildingId);
+      h().step(2);
+      const open = town.e2eTownTouchDebugRectCount();
+      expect(open).not.toBe(townOnly);
+      tapTown(h(), town, closeId);
+      h().step(2);
+      expect(town.e2eTownTouchDebugRectCount()).toBe(townOnly);
+    };
+
+    // Each menu stays built after close. A later menu must not resurrect the
+    // earlier ones' hit rects on the town.
+    openAndClose("town-building-town_special_moon_brazier", "shop-close");
+    openAndClose(
+      "town-building-town_special_witchlight_beacon_daylit",
+      "spell-sort-done",
+    );
+    openAndClose("town-building-town_market_stall", "shop-close");
+
+    setShowTouchInput(town.registry, false);
+    h().step(1);
+    await restartTown();
+  });
+
   it("Debug header button opens the DebugMenu over Town", async () => {
     tapTown(h(), town, "town-debug");
     const menu = await waitForScene(h(), "DebugMenu");
