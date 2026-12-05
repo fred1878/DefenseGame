@@ -28,6 +28,7 @@ import type {
 } from "../../combat/rules/SpellCastController";
 import type { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import type { SpellBlizzardChannelFx } from "../../combat/fx/SpellBlizzardChannelFx";
+import type { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIncinerateChannelFx";
 import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import type { SpellIceCastWindupFx } from "../../combat/fx/SpellIceCastWindupFx";
 import type { EnemyIceRootFxController } from "../../combat/fx/EnemyIceRootFx";
@@ -121,6 +122,7 @@ export type DefenseSpellDirectorHost = {
   lingerAoeTelegraph: SpellGroundAoeTelegraph | null;
   blizzardChannelFx: SpellBlizzardChannelFx | null;
   healChannelFx: SpellHealChannelFx | null;
+  coneOfFireIncinerateFx: ConeOfFireIncinerateChannelFx | null;
   iceCastWindupFx: SpellIceCastWindupFx | null;
   enemyIceRootFx: EnemyIceRootFxController;
   enemyIceStunFx: EnemyIceStunFxController;

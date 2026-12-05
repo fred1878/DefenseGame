@@ -79,6 +79,7 @@ function makeHost(
     lingerAoeTelegraph: null,
     blizzardChannelFx: null,
     healChannelFx: null,
+    coneOfFireIncinerateFx: null,
     iceCastWindupFx: null,
     channelAreaStarted: false,
     shadowformEndsAt: 0,
