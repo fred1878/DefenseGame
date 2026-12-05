@@ -13,6 +13,7 @@ import {
 } from "../../test/scene/townBoot";
 import { startNightFromTown } from "../../test/scene/sceneFlow";
 import { worldUnit } from "../../config/worldScale";
+import { WRAITH_LEASH_WU, ZOMBIE_LEASH_WU } from "./DefenseAllies";
 
 /**
  * A zombie's aggro radius is measured from its own body: it chases a target
@@ -57,11 +58,11 @@ describe("DefenseAllies movement (real Phaser)", () => {
     return Math.hypot(x - p.x, y - p.y);
   };
 
-  it("chases a target past the 120 WU player ring", () => {
+  it("chases a target past the player leash ring", () => {
     quietField();
     const p = defense.run.player.sprite;
-    const zombie = defense.run.allies.summon("zombie", p.x + wu(60), p.y);
-    defense.spawnEnemyAt(p.x + wu(210), p.y, undefined, "lobber", 100_000);
+    const zombie = defense.run.allies.summon("zombie", p.x + wu(40), p.y);
+    defense.spawnEnemyAt(p.x + wu(280), p.y, undefined, "lobber", 100_000);
     boot.h.step(1);
     const lobber = defense.run.enemies.find((e) => e.behavior === "lobber");
     if (!lobber) throw new Error("lobber spawn failed");
@@ -72,13 +73,13 @@ describe("DefenseAllies movement (real Phaser)", () => {
       );
     const startGap = gap();
 
-    boot.h.step(90);
+    boot.h.step(120);
 
     // It closed the distance even though the target sat outside the ring...
     expect(gap()).toBeLessThan(startGap - wu(10));
     // ...which means it left the ring, the old stand-still behaviour.
     expect(playerGap(zombie.sprite.x, zombie.sprite.y)).toBeGreaterThan(
-      wu(120),
+      wu(ZOMBIE_LEASH_WU),
     );
   });
 
@@ -90,7 +91,7 @@ describe("DefenseAllies movement (real Phaser)", () => {
     boot.h.step(240);
 
     expect(playerGap(zombie.sprite.x, zombie.sprite.y)).toBeLessThanOrEqual(
-      wu(120) + 1,
+      wu(ZOMBIE_LEASH_WU) + 1,
     );
   });
 
@@ -107,9 +108,10 @@ describe("DefenseAllies movement (real Phaser)", () => {
       p.x - wu(36),
       p.y + wu(24),
     );
+    const wraithFar = WRAITH_LEASH_WU + 40;
     const wraithRecall = defense.run.allies.summon(
       "wraith",
-      p.x + wu(350),
+      p.x + wu(wraithFar),
       p.y,
     );
     zombie.damageable.hp = Math.max(
@@ -123,7 +125,7 @@ describe("DefenseAllies movement (real Phaser)", () => {
       "leash_recall",
     );
     boot.h.step(20);
-    wraithRecall.sprite.x = p.x + wu(350);
+    wraithRecall.sprite.x = p.x + wu(wraithFar);
     wraithRecall.sprite.y = p.y;
     boot.h.step(4);
     const png = boot.h.renderPng();

@@ -38,15 +38,15 @@ import {
 import type { AllyHudDisposition } from "../../ui/hud/allyNameplate";
 
 /** World units: with nothing in reach, the zombie walks back inside this ring. */
-const ZOMBIE_LEASH_WU = 120;
+export const ZOMBIE_LEASH_WU = 180;
 /** World units: how close to the player counts as back inside the ring. */
 const ZOMBIE_RETURN_STOP_WU = 24;
 /** World units: the zombie chases the closest enemy within this reach of itself. */
-const ZOMBIE_PICK_RANGE_WU = 220;
+export const ZOMBIE_PICK_RANGE_WU = 320;
 /** World units: how close a waypoint counts as reached (`enemy-ai.json` pathing). */
 const ZOMBIE_WAYPOINT_WU = 14;
 /** World units: the wraith comes back when it drifts this far away. */
-const WRAITH_LEASH_WU = 300;
+export const WRAITH_LEASH_WU = 420;
 /** World units: how close the wraith settles to the player when idle. */
 const WRAITH_STANDOFF_WU = 46;
 
