@@ -25,7 +25,9 @@ Counts below are per-night totals (grunt groups summed). Nights **1–2** are a 
 | 17 | 800 | 85 enemies, 19,467 HP; HP ×2.47, damage ×2.98; elite bruisers ×2, chargers ×2, ward |
 | 18 | 1000 | 97 enemies, 26,699 HP; HP ×2.79, damage ×3.33; elite bruisers ×3, chargers ×2, ward, siege ×2 |
 | 19 | 1500 | 100 enemies, 33,091 HP; HP ×3.27, damage ×3.8; elite bruisers ×3, chargers ×3, wards ×2, siege ×3 |
-| 20 | 2000 | Finale: 113 enemies, 50,618 HP in a 19 s spawn window; HP ×3.78, damage ×4.2; 6 elite bruisers (3 at ×9.8 HP), chargers ×3, wards ×2, siege ×4 |
+| 20 | 2000 | Finale: 113 enemies, 50,618 HP; HP ×3.78, damage ×4.2; 6 elite bruisers (3 at ×9.8 HP), chargers ×3, wards ×2, siege ×4 |
+
+**Spawn timing, nights 13–20.** The groups and counts stay as authored. Each group's `atMs` and `intervalMs` are spread so the mix changes across the night instead of arriving as one pile: fodder opens, sappers and ranged cut through, then chargers, siege and wards, then bruisers and javelineers, then a second push and a closer that is different each night (skirmishers, a siege coda, or the night-20 bruiser pack). The last enemy spawns at 52 / 56 / 60 / 64 / 68 / 72 / 76 / 80 seconds. Nights 1–12 are untouched.
 
 **Measured 30 November 2026.** The tier-2 waves were replayed in the real game (648 fixed-step
 fights: 27 strategies, p10/p50/p90 saves, seed 1) and the win rate per night is 75 / 90 / 63 /
