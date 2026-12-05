@@ -3,6 +3,7 @@ import type { DataStore } from "../../core/data/DataStore";
 import type { ModalPanel } from "../../input/modalBackdrop";
 import { sumChallengeRating } from "../../systems/challengeRating";
 import type { createTouchButton } from "../touch/touchButton";
+import { setRosterLabelText, type RosterLabelObject } from "./rosterLabels";
 import { setRosterStartEnabled } from "./rosterPanelShared";
 
 /** One counted selection: the endless per-enemy cap, or the planner count. */
@@ -23,7 +24,7 @@ export abstract class RosterPanelBase {
   protected readonly store: DataStore;
   protected root!: Phaser.GameObjects.Container;
   protected maskGraphics!: Phaser.GameObjects.Graphics;
-  protected challengeRatingText!: Phaser.GameObjects.Text;
+  protected challengeRatingText!: RosterLabelObject;
   protected modal!: ModalPanel;
   protected startBtn: ReturnType<typeof createTouchButton> | null = null;
   protected closeBtn: ReturnType<typeof createTouchButton> | null = null;
@@ -79,7 +80,7 @@ export abstract class RosterPanelBase {
 
   protected refreshChallengeRating(): void {
     const total = sumChallengeRating(this.store, [...this.challengeRows()]);
-    this.challengeRatingText.setText(`Challenge rating: ${total}`);
+    setRosterLabelText(this.challengeRatingText, `Challenge rating: ${total}`);
   }
 
   /**

@@ -45,6 +45,7 @@ function campaignEndNight(
   lossReason?: CampaignNightLossReason,
 ): void {
   const { run } = ctx;
+  run.telemetry.end(run.scene?.time?.now ?? 0);
   runDefenseCampaignNightEnd(ctx.nightEnd(), {
     won,
     ...(!won && lossReason !== undefined ? { lossReason } : {}),

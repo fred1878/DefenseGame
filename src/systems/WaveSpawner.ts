@@ -9,7 +9,14 @@ import type {
 import { pickWaveSpawnPoint } from "../world/defenseSpawns";
 
 export type WaveSpawnerCallbacks = {
-  spawnEnemy: (x: number, y: number, def: EnemyDef, defId: string) => void;
+  /** `group` is the wave-group index, for the night report's shape. */
+  spawnEnemy: (
+    x: number,
+    y: number,
+    def: EnemyDef,
+    defId: string,
+    group: number,
+  ) => void;
   markSpawnPlanComplete: () => void;
 };
 
@@ -95,9 +102,9 @@ export function scheduleWave(
 ): void {
   let maxAt = 0;
   let total = 0;
-  for (const group of wave.groups) {
+  wave.groups.forEach((group, groupIndex) => {
     const baseDef = store.enemies[group.enemyId];
-    if (!baseDef) continue;
+    if (!baseDef) return;
     const enemyDef = scaledEnemyDef(
       baseDef,
       groupHpMul(group),
@@ -109,10 +116,10 @@ export function scheduleWave(
       maxAt = Math.max(maxAt, at);
       scene.time.delayedCall(at, () => {
         const { x, y } = pickWaveSpawnPoint(e2eMode, scene.registry);
-        callbacks.spawnEnemy(x, y, enemyDef, group.enemyId);
+        callbacks.spawnEnemy(x, y, enemyDef, group.enemyId, groupIndex);
       });
     }
-  }
+  });
   if (total === 0) {
     callbacks.markSpawnPlanComplete();
     return;

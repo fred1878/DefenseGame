@@ -5,6 +5,7 @@ import {
   addRosterRowParts,
   createGroupChevron,
   enemyLines,
+  insertHiddenVariants,
   layoutRosterGroupRows,
   type RosterGroupRow,
 } from "./rosterGroupRows";
@@ -143,5 +144,47 @@ describe("layoutRosterGroupRows", () => {
     expect(rows[1]!.parts[0]!.obj.y).toBe(85);
     expect(rows[2]!.centerY).toBe(145);
     expect(rows[2]!.slot).toBe(2);
+  });
+});
+
+describe("insertHiddenVariants", () => {
+  it("inserts tier rows under the base the first time a line opens", () => {
+    const rows = [
+      row("grunt", "grunt", true, ["grunt_t2", "grunt_t3"]),
+      row("ward", "ward", true),
+    ];
+    const mounted: string[] = [];
+    const line = {
+      baseId: "grunt",
+      ids: ["grunt", "grunt_t2", "grunt_t3"],
+    };
+    const mount = (enemyId: string) => {
+      mounted.push(enemyId);
+      return row(enemyId, "grunt", false);
+    };
+    insertHiddenVariants(rows, line, mount);
+    expect(mounted).toEqual(["grunt_t2", "grunt_t3"]);
+    expect(rows.map((r) => r.enemyId)).toEqual([
+      "grunt",
+      "grunt_t2",
+      "grunt_t3",
+      "ward",
+    ]);
+    insertHiddenVariants(rows, line, mount);
+    expect(mounted).toEqual(["grunt_t2", "grunt_t3"]);
+    expect(rows).toHaveLength(4);
+  });
+
+  it("does nothing for a line with no variants or no header", () => {
+    const rows = [row("ward", "ward", true)];
+    insertHiddenVariants(rows, { baseId: "ward", ids: ["ward"] }, () =>
+      row("nope", "ward", false),
+    );
+    insertHiddenVariants(
+      rows,
+      { baseId: "grunt", ids: ["grunt", "grunt_t2"] },
+      () => row("grunt_t2", "grunt", false),
+    );
+    expect(rows.map((r) => r.enemyId)).toEqual(["ward"]);
   });
 });

@@ -285,7 +285,9 @@ function hitProjectileTarget(
     applyDamage(
       hit.target.damageable,
       projectile.sourceStructureId
-        ? structureHit(projectile.damage, projectile.damageType, "projectile")
+        ? structureHit(projectile.damage, projectile.damageType, "projectile", {
+            sourceId: projectile.sourceStructureId,
+          })
         : projectile.spellId
           ? playerSpellHit(
               projectile.damage,
