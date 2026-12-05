@@ -13,7 +13,7 @@
     "build": "tsc -b && npm run build:app",
     "build:app": "node scripts/build/install-phaser-defense.mjs && vite build && node scripts/build/assert-phaser-chunk-size.mjs && node scripts/build/write-version.mjs",
     "preview": "vite preview",
-    "typecheck": "tsc -b --noEmit",
+    "typecheck": "node scripts/typecheck.mjs",
     "lint": "biome check --error-on-warnings",
     "format": "biome format --write",
     "knip": "knip",

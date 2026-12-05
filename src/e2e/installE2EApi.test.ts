@@ -64,6 +64,7 @@ const E2E_METHODS = [
   "canFocusFirstLivingEnemy",
   "damageFirstLivingEnemy",
   "previewHolyFx",
+  "previewBlinkFx",
   "showcaseEnemyMeleeSwipe",
   "previewEnemyMeleeFx",
 ] as const;
@@ -340,6 +341,7 @@ describe("buildApi", () => {
     api.setShowHitboxes(true);
     api.damageFirstLivingEnemy(2);
     api.previewHolyFx("flash");
+    api.previewBlinkFx("depart");
     api.showcaseEnemyMeleeSwipe("grunt", 10);
     api.previewEnemyMeleeFx("grunt");
     expect(api.getAttackPhase()).toBe("idle");

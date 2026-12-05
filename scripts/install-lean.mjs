@@ -465,8 +465,8 @@ const size = spawnSync("du", ["-sh", destNm], { encoding: "utf8" });
 const rule = "=".repeat(64);
 const tools =
   (withTscBiome
-    ? "   npx tsc -b --noEmit    npx biome check --error-on-warnings <files>\n" +
-      "   (lean tsc has no Phaser typings; Phaser type errors are expected)\n"
+    ? "   npm run typecheck      npx biome check --error-on-warnings <files>\n" +
+      "   (lean typecheck: src + configs from tsconfig.lean.json; the PR checks the rest)\n"
     : "   (no tsc/biome in this tree: add --with-tsc-biome)\n") +
   (withCoverage
     ? "   npm run test:coverage  # CI's gate (vitest.config.ts thresholds), not npm test\n"
