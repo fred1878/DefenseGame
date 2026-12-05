@@ -7,6 +7,7 @@ import {
   clampEndlessConcurrent,
   ENDLESS_CONCURRENT_MIN,
 } from "../../core/endlessLimits";
+import { setRosterLabelText } from "./rosterLabels";
 import { paintRosterRowSelection } from "./rosterPanelShared";
 import { RosterPanelBase, type RosterChallengeRow } from "./rosterPanelBase";
 import type { ScreenRect } from "../layout/screenLayout";
@@ -38,6 +39,8 @@ import {
  */
 export class EndlessModePanel extends RosterPanelBase {
   private readonly rows: EnemyRow[];
+  /** Every playable id, including tier variants that are not built until expanded. */
+  private readonly rosterIds: readonly string[];
   private readonly layoutPicker: LayoutPicker;
   private readonly layout: EndlessListLayout;
   private readonly caps = new Map<string, number>();
@@ -68,6 +71,7 @@ export class EndlessModePanel extends RosterPanelBase {
 
     const enemyIds = listPlayableDefenseEnemyIds(store);
     if (enemyIds.length === 0) enemyIds.push("grunt");
+    this.rosterIds = enemyIds;
 
     const scroll = new EndlessModePanelScroll(scene, (id) =>
       this.toggleSelect(id),
@@ -158,7 +162,7 @@ export class EndlessModePanel extends RosterPanelBase {
     const next = clampEndlessConcurrent(cur + delta);
     this.caps.set(enemyId, next);
     const row = this.rows.find((r) => r.enemyId === enemyId);
-    row?.capValue.setText(`${next}`);
+    if (row) setRosterLabelText(row.capValue, `${next}`);
     this.refreshChallengeRating();
   }
 
@@ -213,7 +217,7 @@ export class EndlessModePanel extends RosterPanelBase {
   }
 
   e2eRosterEnemyIds(): string[] {
-    return this.rows.map((r) => r.enemyId);
+    return [...this.rosterIds];
   }
 
   e2eEnemyConcurrentCap(enemyId: string): number | null {
@@ -284,7 +288,7 @@ export class EndlessModePanel extends RosterPanelBase {
     );
     this.caps.set(enemyId, defaultCap);
     const row = this.rows.find((r) => r.enemyId === enemyId);
-    row?.capValue.setText(`${defaultCap}`);
+    if (row) setRosterLabelText(row.capValue, `${defaultCap}`);
     this.selectOnly(enemyId);
     this.refreshSelection();
     this.refreshChallengeRating();
@@ -301,6 +305,6 @@ export class EndlessModePanel extends RosterPanelBase {
   e2eSetEnemyCap(enemyId: string, cap: number): void {
     this.caps.set(enemyId, clampEndlessConcurrent(cap));
     const row = this.rows.find((r) => r.enemyId === enemyId);
-    row?.capValue.setText(`${this.caps.get(enemyId)}`);
+    if (row) setRosterLabelText(row.capValue, `${this.caps.get(enemyId)}`);
   }
 }

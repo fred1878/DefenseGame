@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { PALETTE } from "../theme/uiPalette";
-import { DG_THEME, DG_TITLE_FONT, hexToInt } from "../theme/dgTheme";
+import { DG_THEME, hexToInt } from "../theme/dgTheme";
 import { GAME } from "../../config";
 import type { DataStore } from "../../core/data/DataStore";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
@@ -15,9 +15,15 @@ import {
   addRosterRowParts,
   createGroupChevron,
   enemyLines,
+  insertHiddenVariants,
   layoutRosterGroupRows,
+  type EnemyLine,
   type RosterGroupRow,
 } from "../panels/rosterGroupRows";
+import {
+  placeRosterLabel,
+  type RosterLabelObject,
+} from "../panels/rosterLabels";
 import { enemyTierBaseId } from "../../systems/endlessEnemyRoster";
 import {
   createTouchButton,
@@ -35,21 +41,10 @@ export const MAX_VISIBLE_ROWS = 6;
 /** Lenient top edge for the invisible list hit layer (matches HUD tap padding). */
 export const LIST_VIEWPORT_TOP_HIT_SLOP_PX = 4;
 
-/** Shrink a long roster name a pixel at a time so it stays inside its plate. */
-function fitRowName(t: Phaser.GameObjects.Text, maxW: number): void {
-  const basePx = (t.getData("basePx") as number | undefined) ?? 15;
-  t.setFontSize(basePx);
-  let px = basePx;
-  while (px > 10 && (t.width || 0) > maxW) {
-    px -= 1;
-    t.setFontSize(px);
-  }
-}
-
 export type EnemyRow = RosterGroupRow & {
   label: string;
   bg: Phaser.GameObjects.Rectangle;
-  text: Phaser.GameObjects.Text;
+  text: RosterLabelObject;
   check: Phaser.GameObjects.Text;
   capBg: Phaser.GameObjects.Rectangle;
   capMinus: UiRoundedRect;
@@ -59,7 +54,7 @@ export type EnemyRow = RosterGroupRow & {
   /** `−` / `+` fallbacks; null while the painted stepper art draws the glyph. */
   capMinusGlyph: Phaser.GameObjects.Text | null;
   capPlusGlyph: Phaser.GameObjects.Text | null;
-  capValue: Phaser.GameObjects.Text;
+  capValue: RosterLabelObject;
 };
 
 /** Roster list geometry shared by the panel, scroll/drag and e2e helpers. */
@@ -122,7 +117,7 @@ export type EndlessModePanelUi = {
   infiniteHpBg: UiRoundedRect;
   infiniteHpCheck: Phaser.GameObjects.Text;
   challengeRatingY: number;
-  challengeRatingText: Phaser.GameObjects.Text;
+  challengeRatingText: RosterLabelObject;
   startButtonY: number;
   startBtn: ReturnType<typeof createTouchButton>;
   closeBtn: ReturnType<typeof createTouchButton>;
@@ -162,6 +157,7 @@ type EndlessRowSpec = {
 
 function buildEndlessRow(
   scene: Phaser.Scene,
+  layer: Phaser.GameObjects.Container,
   geo: EndlessRowGeo,
   spec: EndlessRowSpec,
 ): { row: EnemyRow; objects: Phaser.GameObjects.GameObject[] } {
@@ -194,21 +190,22 @@ function buildEndlessRow(
     .setOrigin(0.5);
   const namePx = scaleUiX(spec.tier ? 14 : 15);
   const indent = spec.tier ? geo.tierIndent : 0;
-  const text = scene.add
-    .text(
-      geo.nameX + indent,
-      cy,
-      spec.label,
-      uiTextStyle(scene, {
-        fontSize: `${namePx}px`,
-        color: spec.tier ? DG_THEME.textSecondary : DG_THEME.textPrimary,
-      }),
-    )
-    .setOrigin(0, 0.5);
-  text.setData("basePx", namePx);
-  fitRowName(
-    text,
-    geo.nameColW - (geo.nameX - geo.listLeft) - indent - scaleUiX(8),
+  const text = placeRosterLabel(
+    scene,
+    layer,
+    geo.nameX + indent,
+    cy,
+    spec.label,
+    {
+      size: namePx,
+      color: spec.tier ? DG_THEME.textSecondary : DG_THEME.textPrimary,
+      originX: 0,
+      originY: 0.5,
+    },
+    {
+      maxW: geo.nameColW - (geo.nameX - geo.listLeft) - indent - scaleUiX(8),
+      minPx: 10,
+    },
   );
 
   const capBg = scene.add
@@ -273,17 +270,19 @@ function buildEndlessRow(
         .setOrigin(0.5);
   if (capMinusArt) capMinus.setVisible(false);
   if (capPlusArt) capPlus.setVisible(false);
-  const capValue = scene.add
-    .text(
-      geo.capCx,
-      cy,
-      `${spec.capDefault}`,
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(15)}px`,
-        color: DG_THEME.textPrimary,
-      }),
-    )
-    .setOrigin(0.5);
+  const capValue = placeRosterLabel(
+    scene,
+    layer,
+    geo.capCx,
+    cy,
+    `${spec.capDefault}`,
+    {
+      size: scaleUiX(15),
+      color: DG_THEME.textPrimary,
+      originX: 0.5,
+      originY: 0.5,
+    },
+  );
 
   const onCapMinus = (pointer: Phaser.Input.Pointer) => {
     pointer.event.stopPropagation();
@@ -416,20 +415,22 @@ export function buildEndlessModePanelUi(
 
   // Gothic header card, matching the Trader / Inventory panels.
   addRosterPanelCard(scene, root, scaleUiY(46), scaleUiY(60));
-  const title = scene.add
-    .text(
+  root.add(
+    placeRosterLabel(
+      scene,
+      root,
       GAME.width / 2,
       scaleUiY(76),
       "Endless training",
-      uiTextStyle(scene, {
-        fontFamily: DG_TITLE_FONT,
-        fontStyle: "bold",
-        fontSize: `${scaleUiX(26)}px`,
+      {
+        size: scaleUiX(26),
         color: DG_THEME.accentGoldBright,
-      }),
-    )
-    .setOrigin(0.5);
-  root.add(title);
+        title: true,
+        originX: 0.5,
+        originY: 0.5,
+      },
+    ),
+  );
 
   const rowW = GAME.width - scaleUiX(48);
   const capColW = scaleUiX(96);
@@ -511,18 +512,13 @@ export function buildEndlessModePanelUi(
 
   // "CAP" column label above the concurrent-cap steppers.
   root.add(
-    scene.add
-      .text(
-        capCx,
-        listTop - scaleUiY(8),
-        "CAP",
-        uiTextStyle(scene, {
-          fontSize: `${scaleUiX(11)}px`,
-          color: DG_THEME.accentGold,
-        }),
-      )
-      .setOrigin(0.5)
-      .setLetterSpacing(1),
+    placeRosterLabel(scene, root, capCx, listTop - scaleUiY(8), "CAP", {
+      size: scaleUiX(11),
+      color: DG_THEME.accentGold,
+      originX: 0.5,
+      originY: 0.5,
+      letterSpacing: 1,
+    }),
   );
 
   const geo: EndlessRowGeo = {
@@ -547,33 +543,40 @@ export function buildEndlessModePanelUi(
   const expanded = new Set<string>();
   /** UI seed from `player.json` only — defense spawns use `buildSelections()` caps. */
   const capDefault = store.player.endlessPanelDefaultConcurrent;
-  for (const line of lines) {
-    line.ids.forEach((enemyId, index) => {
-      const def = store.enemies[enemyId];
-      const label =
-        index === 0
-          ? (store.enemies[line.baseId]?.displayName ??
-            def?.displayName ??
-            enemyId)
-          : (def?.displayName ?? enemyId);
-      caps.set(enemyId, capDefault);
-      const tier = enemyTierBaseId(enemyId) !== undefined;
-      const { row, objects } = buildEndlessRow(scene, geo, {
-        enemyId,
-        label,
-        baseId: line.baseId,
-        isGroupHeader: index === 0,
-        variantIds: line.ids.slice(1),
-        tier,
-        cy: 0,
-        capDefault,
-        onBumpCap: (delta) => h.onBumpCap(enemyId, delta),
-        onToggleGroup: () => toggleGroup(line.baseId),
-      });
-      wireEndlessRowHitTests(h, row, geo);
-      rows.push(row);
-      addRosterRowParts(listContent, row, row.centerY, objects);
+  const mountRow = (
+    enemyId: string,
+    index: number,
+    line: EnemyLine,
+  ): EnemyRow => {
+    const def = store.enemies[enemyId];
+    const label =
+      index === 0
+        ? (store.enemies[line.baseId]?.displayName ??
+          def?.displayName ??
+          enemyId)
+        : (def?.displayName ?? enemyId);
+    caps.set(enemyId, caps.get(enemyId) ?? capDefault);
+    const tier = enemyTierBaseId(enemyId) !== undefined;
+    const { row, objects } = buildEndlessRow(scene, listContent, geo, {
+      enemyId,
+      label,
+      baseId: line.baseId,
+      isGroupHeader: index === 0,
+      variantIds: line.ids.slice(1),
+      tier,
+      cy: 0,
+      capDefault: caps.get(enemyId) ?? capDefault,
+      onBumpCap: (delta) => h.onBumpCap(enemyId, delta),
+      onToggleGroup: () => toggleGroup(line.baseId),
     });
+    wireEndlessRowHitTests(h, row, geo);
+    addRosterRowParts(listContent, row, row.centerY, objects);
+    return row;
+  };
+  for (const line of lines) {
+    for (const enemyId of line.ids) caps.set(enemyId, capDefault);
+    const headerId = line.ids[0];
+    if (headerId) rows.push(mountRow(headerId, 0, line));
   }
 
   let contentHeight = Math.max(
@@ -601,8 +604,15 @@ export function buildEndlessModePanelUi(
     );
     if (!header || header.variantIds.length === 0) return;
     const open = !expanded.has(baseId);
-    if (open) expanded.add(baseId);
-    else expanded.delete(baseId);
+    if (open) {
+      expanded.add(baseId);
+      const line = lines.find((entry) => entry.baseId === baseId);
+      if (line) {
+        insertHiddenVariants(rows, line, (enemyId, index) =>
+          mountRow(enemyId, index, line),
+        );
+      }
+    } else expanded.delete(baseId);
     header.chevron?.setText(open ? "▾" : "▸");
     contentHeight = Math.max(rowH, layoutRosterGroupRows(rows, expanded, gap));
     layout.contentHeight = contentHeight;
@@ -655,34 +665,38 @@ export function buildEndlessModePanelUi(
     )
     .setOrigin(0.5)
     .setDepth(footerDepth + 1);
-  const infiniteLabel = scene.add
-    .text(
-      listLeft + scaleUiX(36),
-      infiniteHpRowY,
-      "Infinite HP",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(15)}px`,
-        color: DG_THEME.textPrimary,
-      }),
-    )
-    .setOrigin(0, 0.5)
-    .setDepth(footerDepth + 1);
+  const infiniteLabel = placeRosterLabel(
+    scene,
+    root,
+    listLeft + scaleUiX(36),
+    infiniteHpRowY,
+    "Infinite HP",
+    {
+      size: scaleUiX(15),
+      color: DG_THEME.textPrimary,
+      originX: 0,
+      originY: 0.5,
+    },
+    { depth: footerDepth + 1 },
+  );
   root.add([infiniteHpBg, infiniteHpCheck, infiniteLabel]);
 
   const crY =
     listBottom + scaleUiY(12) + infiniteRowH + gapAfterInfinite + crLineHalf;
-  const challengeRatingText = scene.add
-    .text(
-      GAME.width / 2,
-      crY,
-      "Challenge rating: 0",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(14)}px`,
-        color: DG_THEME.accentGoldBright,
-      }),
-    )
-    .setOrigin(0.5)
-    .setDepth(footerDepth + 4);
+  const challengeRatingText = placeRosterLabel(
+    scene,
+    root,
+    GAME.width / 2,
+    crY,
+    "Challenge rating: 0",
+    {
+      size: scaleUiX(14),
+      color: DG_THEME.accentGoldBright,
+      originX: 0.5,
+      originY: 0.5,
+    },
+    { depth: footerDepth + 4 },
+  );
   root.add(challengeRatingText);
 
   const startY = crY + crLineHalf + gapCrToStart + startBtnH / 2;
