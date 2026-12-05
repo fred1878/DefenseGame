@@ -1,6 +1,6 @@
 import Phaser from "phaser";
 import { PALETTE } from "../theme/uiPalette";
-import { DG_THEME, DG_TITLE_FONT, hexToInt } from "../theme/dgTheme";
+import { DG_THEME, hexToInt } from "../theme/dgTheme";
 import { GAME } from "../../config";
 import type { DataStore } from "../../core/data/DataStore";
 import { scaleUiX, scaleUiY } from "../../config/uiScale";
@@ -20,9 +20,15 @@ import {
   addRosterRowParts,
   createGroupChevron,
   enemyLines,
+  insertHiddenVariants,
   layoutRosterGroupRows,
+  type EnemyLine,
   type RosterGroupRow,
 } from "../panels/rosterGroupRows";
+import {
+  placeRosterLabel,
+  type RosterLabelObject,
+} from "../panels/rosterLabels";
 import { enemyTierBaseId } from "../../systems/endlessEnemyRoster";
 import { createTouchButton } from "../touch/touchButton";
 import { uiTextStyle } from "../layout/uiTextStyle";
@@ -34,14 +40,14 @@ export type NumField = "count" | "atMs" | "intervalMs";
 export type PlannerRow = RosterGroupRow & {
   bg: Phaser.GameObjects.Rectangle;
   check: Phaser.GameObjects.Text;
-  text: Phaser.GameObjects.Text;
+  text: RosterLabelObject;
   minus: Record<NumField, ReturnType<typeof createUiRoundedRect>>;
   plus: Record<NumField, ReturnType<typeof createUiRoundedRect>>;
   minusArt: Record<NumField, Phaser.GameObjects.Image | null>;
   plusArt: Record<NumField, Phaser.GameObjects.Image | null>;
   minusGlyph: Record<NumField, Phaser.GameObjects.Text | null>;
   plusGlyph: Record<NumField, Phaser.GameObjects.Text | null>;
-  values: Record<NumField, Phaser.GameObjects.Text>;
+  values: Record<NumField, RosterLabelObject>;
 };
 
 /** Roster list geometry shared by the panel and its scroll controller. */
@@ -73,7 +79,7 @@ export type WavePlannerPanelUi = {
   scrollTrack: Phaser.GameObjects.Rectangle;
   scrollThumb: Phaser.GameObjects.Rectangle;
   maskGraphics: Phaser.GameObjects.Graphics;
-  challengeRatingText: Phaser.GameObjects.Text;
+  challengeRatingText: RosterLabelObject;
   startBtn: ReturnType<typeof createTouchButton>;
   closeBtn: ReturnType<typeof createTouchButton>;
 };
@@ -105,7 +111,7 @@ type StepperField = {
   plusArt: Phaser.GameObjects.Image | null;
   minusGlyph: Phaser.GameObjects.Text | null;
   plusGlyph: Phaser.GameObjects.Text | null;
-  value: Phaser.GameObjects.Text;
+  value: RosterLabelObject;
 };
 
 /**
@@ -114,6 +120,7 @@ type StepperField = {
  */
 function buildStepperField(
   scene: Phaser.Scene,
+  layer: Phaser.GameObjects.Container,
   o: {
     cx: number;
     cy: number;
@@ -169,20 +176,20 @@ function buildStepperField(
   plusArt
     ?.setInteractive(hit, Phaser.Geom.Rectangle.Contains)
     .on("pointerup", onPlus);
-  const value = scene.add
-    .text(
-      cx,
-      cy + o.valueOffsetY,
-      o.initial,
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(12)}px`,
-        color: DG_THEME.textPrimary,
-      }),
-    )
-    .setOrigin(0.5);
-  value.setData("basePx", scaleUiX(12));
-  value.setData("maxW", o.valueMaxW);
-  fitPlannerValue(value);
+  const value = placeRosterLabel(
+    scene,
+    layer,
+    cx,
+    cy + o.valueOffsetY,
+    o.initial,
+    {
+      size: scaleUiX(12),
+      color: DG_THEME.textPrimary,
+      originX: 0.5,
+      originY: 0.5,
+    },
+    { maxW: o.valueMaxW, minPx: 9 },
+  );
   return { minus, plus, minusArt, plusArt, minusGlyph, plusGlyph, value };
 }
 
@@ -194,43 +201,18 @@ function addPlannerColumnLabels(
   y: number,
 ): void {
   ["Count", "At (ms)", "Every (ms)"].forEach((label, i) => {
+    const x = centers[i];
+    if (x === undefined) return;
     root.add(
-      scene.add
-        .text(
-          centers[i]!,
-          y,
-          label.toUpperCase(),
-          uiTextStyle(scene, {
-            fontSize: `${scaleUiX(11)}px`,
-            color: DG_THEME.accentGold,
-          }),
-        )
-        .setOrigin(0.5)
-        .setLetterSpacing(1),
+      placeRosterLabel(scene, root, x, y, label.toUpperCase(), {
+        size: scaleUiX(11),
+        color: DG_THEME.accentGold,
+        originX: 0.5,
+        originY: 0.5,
+        letterSpacing: 1,
+      }),
     );
   });
-}
-
-/** Shrink a long roster name a pixel at a time so it stays inside its plate. */
-function fitRowName(t: Phaser.GameObjects.Text, maxW: number): void {
-  const basePx = (t.getData("basePx") as number | undefined) ?? 13;
-  t.setFontSize(basePx);
-  let px = basePx;
-  while (px > 9 && (t.width || 0) > maxW) {
-    px -= 1;
-    t.setFontSize(px);
-  }
-}
-
-export function fitPlannerValue(t: Phaser.GameObjects.Text): void {
-  const basePx = (t.getData("basePx") as number | undefined) ?? 12;
-  const maxW = (t.getData("maxW") as number | undefined) ?? Infinity;
-  t.setFontSize(basePx);
-  let px = basePx;
-  while (px > 9 && (t.width || 0) > maxW) {
-    px -= 1;
-    t.setFontSize(px);
-  }
 }
 
 /** Column / gutter geometry shared by every planner row. */
@@ -267,6 +249,7 @@ type PlannerRowSpec = {
 
 function buildPlannerRow(
   scene: Phaser.Scene,
+  layer: Phaser.GameObjects.Container,
   geo: PlannerRowGeo,
   spec: PlannerRowSpec,
 ): { row: PlannerRow; objects: Phaser.GameObjects.GameObject[] } {
@@ -299,21 +282,22 @@ function buildPlannerRow(
     .setOrigin(0.5);
   const namePx = scaleUiX(spec.tier ? 12 : 13);
   const indent = spec.tier ? geo.tierIndent : 0;
-  const text = scene.add
-    .text(
-      geo.nameX + indent,
-      cy,
-      spec.label,
-      uiTextStyle(scene, {
-        fontSize: `${namePx}px`,
-        color: spec.tier ? DG_THEME.textSecondary : DG_THEME.textPrimary,
-      }),
-    )
-    .setOrigin(0, 0.5);
-  text.setData("basePx", namePx);
-  fitRowName(
-    text,
-    geo.nameColW - (geo.nameX - listLeft) - indent - scaleUiX(8),
+  const text = placeRosterLabel(
+    scene,
+    layer,
+    geo.nameX + indent,
+    cy,
+    spec.label,
+    {
+      size: namePx,
+      color: spec.tier ? DG_THEME.textSecondary : DG_THEME.textPrimary,
+      originX: 0,
+      originY: 0.5,
+    },
+    {
+      maxW: geo.nameColW - (geo.nameX - listLeft) - indent - scaleUiX(8),
+      minPx: 9,
+    },
   );
 
   const minus = {} as PlannerRow["minus"];
@@ -329,7 +313,7 @@ function buildPlannerRow(
     { key: "intervalMs", centerIndex: 2 },
   ];
   for (const { key, centerIndex } of fields) {
-    const parts = buildStepperField(scene, {
+    const parts = buildStepperField(scene, layer, {
       cx: geo.colCenters[centerIndex]!,
       cy,
       btnW: geo.btnW,
@@ -432,19 +416,20 @@ export function buildWavePlannerPanelUi(
   // Gothic header card, the same kit as the Trader / Inventory panels.
   addRosterPanelCard(scene, root, scaleUiY(46), scaleUiY(60));
   root.add(
-    scene.add
-      .text(
-        GAME.width / 2,
-        scaleUiY(76),
-        "Wave planner",
-        uiTextStyle(scene, {
-          fontFamily: DG_TITLE_FONT,
-          fontStyle: "bold",
-          fontSize: `${scaleUiX(26)}px`,
-          color: DG_THEME.accentGoldBright,
-        }),
-      )
-      .setOrigin(0.5),
+    placeRosterLabel(
+      scene,
+      root,
+      GAME.width / 2,
+      scaleUiY(76),
+      "Wave planner",
+      {
+        size: scaleUiX(26),
+        color: DG_THEME.accentGoldBright,
+        title: true,
+        originX: 0.5,
+        originY: 0.5,
+      },
+    ),
   );
 
   const rowW = GAME.width - scaleUiX(48);
@@ -525,40 +510,51 @@ export function buildWavePlannerPanelUi(
     WAVE_PLANNER_COUNT_MIN,
     store.player.endlessPanelDefaultConcurrent,
   );
-  for (const line of lines) {
-    line.ids.forEach((enemyId, index) => {
-      const def = store.enemies[enemyId];
-      const label =
-        index === 0
-          ? (store.enemies[line.baseId]?.displayName ??
-            def?.displayName ??
-            enemyId)
-          : (def?.displayName ?? enemyId);
-      const initial = {
-        count: seedCount,
-        atMs: WAVE_PLANNER_DEFAULT_AT_MS,
-        intervalMs: WAVE_PLANNER_DEFAULT_INTERVAL_MS,
-      };
-      counts.set(enemyId, initial.count);
-      atMs.set(enemyId, initial.atMs);
-      intervalMs.set(enemyId, initial.intervalMs);
-      const tier = enemyTierBaseId(enemyId) !== undefined;
-      const { row, objects } = buildPlannerRow(scene, geo, {
-        enemyId,
-        label,
-        baseId: line.baseId,
-        isGroupHeader: index === 0,
-        variantIds: line.ids.slice(1),
-        tier,
-        cy: 0,
-        initial,
-        onBumpField: (field, delta) =>
-          handlers.onBumpField(enemyId, field, delta),
-        onToggleGroup: () => toggleGroup(line.baseId),
-      });
-      rows.push(row);
-      addRosterRowParts(listContent, row, row.centerY, objects);
+  const mountRow = (
+    enemyId: string,
+    index: number,
+    line: EnemyLine,
+  ): PlannerRow => {
+    const def = store.enemies[enemyId];
+    const label =
+      index === 0
+        ? (store.enemies[line.baseId]?.displayName ??
+          def?.displayName ??
+          enemyId)
+        : (def?.displayName ?? enemyId);
+    const initial = {
+      count: counts.get(enemyId) ?? seedCount,
+      atMs: atMs.get(enemyId) ?? WAVE_PLANNER_DEFAULT_AT_MS,
+      intervalMs: intervalMs.get(enemyId) ?? WAVE_PLANNER_DEFAULT_INTERVAL_MS,
+    };
+    counts.set(enemyId, initial.count);
+    atMs.set(enemyId, initial.atMs);
+    intervalMs.set(enemyId, initial.intervalMs);
+    const tier = enemyTierBaseId(enemyId) !== undefined;
+    const { row, objects } = buildPlannerRow(scene, listContent, geo, {
+      enemyId,
+      label,
+      baseId: line.baseId,
+      isGroupHeader: index === 0,
+      variantIds: line.ids.slice(1),
+      tier,
+      cy: 0,
+      initial,
+      onBumpField: (field, delta) =>
+        handlers.onBumpField(enemyId, field, delta),
+      onToggleGroup: () => toggleGroup(line.baseId),
     });
+    addRosterRowParts(listContent, row, row.centerY, objects);
+    return row;
+  };
+  for (const line of lines) {
+    for (const enemyId of line.ids) {
+      counts.set(enemyId, seedCount);
+      atMs.set(enemyId, WAVE_PLANNER_DEFAULT_AT_MS);
+      intervalMs.set(enemyId, WAVE_PLANNER_DEFAULT_INTERVAL_MS);
+    }
+    const headerId = line.ids[0];
+    if (headerId) rows.push(mountRow(headerId, 0, line));
   }
 
   let contentHeight = Math.max(
@@ -580,8 +576,15 @@ export function buildWavePlannerPanelUi(
     );
     if (!header || header.variantIds.length === 0) return;
     const open = !expanded.has(baseId);
-    if (open) expanded.add(baseId);
-    else expanded.delete(baseId);
+    if (open) {
+      expanded.add(baseId);
+      const line = lines.find((entry) => entry.baseId === baseId);
+      if (line) {
+        insertHiddenVariants(rows, line, (enemyId, index) =>
+          mountRow(enemyId, index, line),
+        );
+      }
+    } else expanded.delete(baseId);
     header.chevron?.setText(open ? "▾" : "▸");
     contentHeight = Math.max(rowH, layoutRosterGroupRows(rows, expanded, gap));
     layout.contentHeight = contentHeight;
@@ -600,17 +603,19 @@ export function buildWavePlannerPanelUi(
 
   const footerAnchorY = listBottom + scaleUiY(11);
   const crTextY = footerAnchorY - scaleUiY(9);
-  const challengeRatingText = scene.add
-    .text(
-      GAME.width / 2,
-      crTextY,
-      "Challenge rating: 0",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(14)}px`,
-        color: DG_THEME.accentGoldBright,
-      }),
-    )
-    .setOrigin(0.5);
+  const challengeRatingText = placeRosterLabel(
+    scene,
+    root,
+    GAME.width / 2,
+    crTextY,
+    "Challenge rating: 0",
+    {
+      size: scaleUiX(14),
+      color: DG_THEME.accentGoldBright,
+      originX: 0.5,
+      originY: 0.5,
+    },
+  );
   root.add(challengeRatingText);
 
   const startY = footerAnchorY + scaleUiY(26);

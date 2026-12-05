@@ -269,12 +269,11 @@ describe("WavePlannerPanel accordion", () => {
 
   it("collapses tier lines to their base body and expands them from the chevron", () => {
     const { ui, row } = open(tiered);
-    expect(ui.rows.map((r) => r.enemyId)).toEqual(tiered);
-    expect(row("grunt_t2").visible).toBe(false);
-    expect(row("grunt_t3").visible).toBe(false);
+    expect(ui.rows.map((r) => r.enemyId)).toEqual(["grunt", "ward"]);
     expect(row("ward").chevron).toBeNull();
 
     chevronTap(row("grunt").chevron!);
+    expect(ui.rows.map((r) => r.enemyId)).toEqual(tiered);
     expect(row("grunt_t2").visible).toBe(true);
     expect(row("grunt_t3").visible).toBe(true);
     expect(row("grunt").chevron!.last("setText")).toEqual(["\u25be"]);

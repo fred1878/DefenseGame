@@ -472,7 +472,7 @@ function median(samples: readonly number[]): number {
 type ReopenFixture = {
   menu: string;
   build: () => {
-    panel: ShopPanel | SpellBarSortPanel;
+    panel: { close(): void; destroy(): void };
     scene: ReturnType<typeof fakeScene>;
     reopen: () => void;
   };
@@ -493,6 +493,40 @@ function shopReopenFixture(id: "trader" | "blacksmith"): ReopenFixture {
         },
         () => undefined,
         shopPanelCtx(id, true),
+      );
+      return { panel, scene, reopen: () => panel.reopen() };
+    },
+  };
+}
+
+/** Haunted Well: the kept roster, closed and shown again. */
+function endlessReopenFixture(): ReopenFixture {
+  return {
+    menu: "endless",
+    build: () => {
+      const scene = fakeScene({ textures: STEPPER_ART, bitmapFont: true });
+      const panel = new EndlessModePanel(
+        asScene(scene),
+        rosterStore(ROSTER),
+        () => undefined,
+        () => undefined,
+      );
+      return { panel, scene, reopen: () => panel.reopen() };
+    },
+  };
+}
+
+/** Plague Clinic: the kept planner, closed and shown again. */
+function waveReopenFixture(): ReopenFixture {
+  return {
+    menu: "wavePlanner",
+    build: () => {
+      const scene = fakeScene({ textures: STEPPER_ART, bitmapFont: true });
+      const panel = new WavePlannerPanel(
+        asScene(scene),
+        rosterStore(ROSTER),
+        () => undefined,
+        () => undefined,
       );
       return { panel, scene, reopen: () => panel.reopen() };
     },
@@ -683,11 +717,13 @@ describe.skipIf(!enabled)("Town menu build perf", () => {
     const rows = [
       measureReopen(shopReopenFixture("trader")),
       measureReopen(shopReopenFixture("blacksmith")),
+      measureReopen(endlessReopenFixture()),
+      measureReopen(waveReopenFixture()),
       measureReopen(spellReopenFixture()),
     ];
     printReopen(rows);
     // Reuse is structural, so the assertion is exact rather than a timing: a
     // reopen that rebuilt the panel would create objects here.
-    expect(rows.map((r) => r.objectsPerReopen)).toEqual([0, 0, 0]);
+    expect(rows.map((r) => r.objectsPerReopen)).toEqual([0, 0, 0, 0, 0]);
   });
 });
