@@ -20,7 +20,7 @@ import {
   type ModalPanel,
 } from "../../input/modalBackdrop";
 import { DG_THEME, hexToInt } from "../theme/dgTheme";
-import type { ShopSkin } from "../theme/shopTheme";
+import { skinInk, type ShopSkin } from "../theme/shopTheme";
 import { createCardLabel, type CardLabel } from "./cardLabelAtlas";
 import {
   DgKit,
@@ -467,7 +467,7 @@ export function createCard(
     name
       .setColor(v.locked ? skin.inkFaint : skin.nameInk)
       .setVisible(true)
-      .setGlow(v.tile.color, !!v.glow);
+      .setGlow(skinInk(skin, v.tile.color), !!v.glow);
     const maxW = CARD_W - TEXT_X - pw - 22;
     // A rolled name wider than the row takes a second line on the smaller
     // face, as the mockup's tall slip does, instead of losing its suffix.
@@ -488,7 +488,7 @@ export function createCard(
     const top = y + (tall ? META_TALL_Y : META_Y);
     rarity
       .setText(word)
-      .setColor(v.locked ? skin.inkFaint : v.tile.color)
+      .setColor(v.locked ? skin.inkFaint : skinInk(skin, v.tile.color))
       .setVisible(!!word)
       .setPosition(x + TEXT_X, top);
     const tail = v.metaSlot ? `${word ? " · " : ""}${v.metaSlot}` : "";
@@ -583,7 +583,10 @@ export function createCard(
       if (!v) return;
       ensureLabels(v);
       box.paint(paintFrame(v.selected, v.locked));
-      tile.show(v.tile, { dim: v.locked });
+      tile.show(
+        { ...v.tile, color: skinInk(skin, v.tile.color) },
+        { dim: v.locked },
+      );
       paintNamePrice(v);
       paintMeta(v);
       // The right edge is card-local like TEXT_X: >0 card x offset otherwise
