@@ -33,7 +33,7 @@ function hostFor(
         str,
         uiTextStyle(scene, {
           fontSize: `${o.size}px`,
-          color: o.color,
+          ...(o.color ? { color: o.color } : {}),
           ...(o.bold ? { fontStyle: "bold" } : {}),
           ...(o.letterSpacing ? { letterSpacing: o.letterSpacing } : {}),
         }),
@@ -118,6 +118,27 @@ function canvasLabel(
     fit: (next) => {
       shown.current = next;
       text.setText(next);
+      return label;
+    },
+    // The sheet wraps its copy when it builds the Text (`wrapWidth` above), so
+    // the atlas path's runtime wrap only has to keep the contract: wrap to
+    // `lines`, cut the last one, and say whether anything was cut.
+    wrap: (next, maxW, lines) => {
+      text.setText(next);
+      text.setWordWrapWidth(maxW, false);
+      const rows = text.getWrappedText(next);
+      if (rows.length <= lines) {
+        shown.current = next;
+        return true;
+      }
+      const cut = rows.slice(0, lines);
+      cut[cut.length - 1] = `${cut[cut.length - 1] ?? ""}…`;
+      shown.current = cut.join("\n");
+      text.setText(shown.current);
+      return false;
+    },
+    setSize: (px) => {
+      text.setFontSize(px);
       return label;
     },
     shrink: (next) => {

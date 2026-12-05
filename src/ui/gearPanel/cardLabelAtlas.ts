@@ -340,7 +340,7 @@ function trimByRendering(
   return out;
 }
 
-type CardLabelStyle = {
+export type CardLabelStyle = {
   /** CSS pixel size. */
   size: number;
   color: string;

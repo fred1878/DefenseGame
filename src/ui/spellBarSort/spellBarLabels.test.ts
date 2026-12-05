@@ -1,9 +1,14 @@
 import type Phaser from "phaser";
 import { afterEach, describe, expect, it } from "vitest";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
-import { spellLabel } from "./spellBarLabels";
+import { spellLabel, type SpellLabelStyle } from "./spellBarLabels";
 
-const STYLE = { size: 24, color: "#2b1d10", originX: 0.5, originY: 0.5 };
+const STYLE: SpellLabelStyle = {
+  size: 24,
+  color: "#2b1d10",
+  originX: 0.5,
+  originY: 0.5,
+};
 
 function build(bitmapFont = false) {
   const scene = fakeScene({ bitmapFont });
@@ -15,7 +20,11 @@ function build(bitmapFont = false) {
   return {
     scene,
     root,
-    label: (str: string, extra: Partial<typeof STYLE> = {}, wrap?: number) =>
+    label: (
+      str: string,
+      extra: Partial<SpellLabelStyle> = {},
+      wrap?: number,
+    ) =>
       spellLabel(
         asScene(scene),
         root as unknown as Phaser.GameObjects.Container,
