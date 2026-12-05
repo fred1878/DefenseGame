@@ -882,15 +882,12 @@ function wordGroups(str: string): string[] {
 }
 
 /**
- * Wrap a canvas Text's string to at most `lines` lines of `maxW`, and true
- * when nothing had to be cut.
- *
- * `str` over at most `lines` lines of `maxW` (whole words, joined with "\n")
- * and whether nothing had to be cut. "of" keeps the noun after it (`wordGroups`),
- * as on the mockup's tall slip, so the break falls before the suffix rather
- * than inside it.
+ * `str` over at most `lines` lines of a Text's width (whole words, joined with
+ * "\n") and whether nothing had to be cut. "of" keeps the noun after it
+ * (`wordGroups`), as on the mockup's tall slip, so the break falls before the
+ * suffix rather than inside it.
  */
-export function wrapTextLabel(
+function wrapTextLabel(
   t: Phaser.GameObjects.Text,
   str: string,
   maxW: number,
@@ -1113,12 +1110,16 @@ type BitmapFactory = {
 /**
  * The part of a panel kit a label needs: the scene that bakes and draws it, the
  * layer it is added to, and the canvas-Text factory it falls back to. A whole
- * `DgKit` satisfies it, and so does a small adapter for panels (the spell
- * sheet) that own their layers instead of building a kit.
+ * `DgKit` satisfies it, and so does the small adapter the spell sheet builds.
  */
 export type LabelHost = Pick<DgKit, "scene" | "root" | "text">;
 
-export function createHostLabel(
+/**
+ * A label from the shared atlas, added to `host.root` like a canvas Text would
+ * be, or null when the scene cannot draw one (headless test, no BitmapText, or
+ * a `glow` label that needs the canvas shadow).
+ */
+export function createLabel(
   host: LabelHost,
   x: number,
   y: number,
@@ -1149,34 +1150,16 @@ export function createHostLabel(
 }
 
 /**
- * A label from the shared atlas, added to `kit.root` like a canvas Text would
- * be, or null when the scene cannot draw one (headless test, no BitmapText, or
- * a `glow` label that needs the canvas shadow).
+ * The canvas Text a card label falls back to: the weights and spacing the
+ * atlas path would draw, handed to the host's own `text` factory.
  */
-export function createLabel(
-  kit: DgKit,
-  x: number,
-  y: number,
-  str: string,
-  style: CardLabelStyle,
-): CardLabel | null {
-  return createHostLabel(kit, x, y, str, style);
-}
-
-/**
- * A card label: a BitmapText from the shared atlas when this scene can draw
- * one, else (a glow name, a headless test, a build without BitmapText) the
- * canvas Text the cards used before.
- */
-export function createHostCardLabel(
+export function canvasCardLabel(
   host: LabelHost,
   x: number,
   y: number,
   str: string,
   style: CardLabelStyle,
 ): CardLabel {
-  const label = createHostLabel(host, x, y, str, style);
-  if (label) return label;
   return textLabel(
     host.text(x, y, str, {
       size: style.size,
@@ -1190,12 +1173,20 @@ export function createHostCardLabel(
   );
 }
 
+/**
+ * A card label: a BitmapText from the shared atlas when this scene can draw
+ * one, else (a glow name, a headless test, a build without BitmapText) the
+ * canvas Text the cards used before.
+ */
 export function createCardLabel(
-  kit: DgKit,
+  host: LabelHost,
   x: number,
   y: number,
   str: string,
   style: CardLabelStyle,
 ): CardLabel {
-  return createHostCardLabel(kit, x, y, str, style);
+  return (
+    createLabel(host, x, y, str, style) ??
+    canvasCardLabel(host, x, y, str, style)
+  );
 }
