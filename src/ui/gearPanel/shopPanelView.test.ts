@@ -149,6 +149,21 @@ describe("shopPanelView", () => {
     expect(sc[0]!.priceColor).toBe(DG_THEME.accentGoldBright);
   });
 
+  it("puts each band change's total beside its delta", () => {
+    const s = panelSave(1, 5000);
+    const listed = shopCards(smith, s, buy()).filter((c) => !c.locked);
+    const cards = shopCards(smith, s, buy(), {
+      visible: new Set(listed.map((c) => c.key)),
+    });
+    const band = cards.find((c) => (c.band?.changes.length ?? 0) > 0)!.band!;
+    // "48 armour ▲8": where the stat lands, then the change that gets it
+    // there — a bare delta never says what the piece is worth.
+    for (const change of band.changes) {
+      expect(change.text).toMatch(/^[\d.]+%? [a-z ]+ [▲▼][\d.]+%?$/);
+    }
+    expect(band.lead).toMatch(/^vs /);
+  });
+
   it("shows the next blacksmith unlocks as locked cards", () => {
     const s = panelSave(1);
     const locked = lockedCards(smith, s, buy(), 50);

@@ -379,16 +379,22 @@ export class ShopPanel {
   }
 
   /**
-   * The sheet's confirm: buy the level, then show it again only when that was
-   * the last one (the mockup's "Fully upgraded" card), else give the grid back.
+   * The sheet's confirm: buy the level, then keep the sheet open to report
+   * what it bought — the level's own changes, the ledger and the shopkeeper's
+   * line, which is the purchase feedback a shop with no undo can honestly
+   * give. A refused purchase keeps the sheet on the refusal instead.
    */
   private confirmUpgrade(): void {
     const shop = this.ctx.shop!.id;
     const before = this.getSave().buildings[shop] ?? 0;
     this.dispatch({ type: "upgradeShop" });
-    const view = shopUpgradeView(this.ctx, this.getSave());
     const after = this.getSave().buildings[shop] ?? 0;
-    if (view?.maxed && after > before) this.upgradeSheet.open(view);
+    const view = shopUpgradeView(
+      this.ctx,
+      this.getSave(),
+      after > before ? { bought: after } : {},
+    );
+    if (view) this.upgradeSheet.open(view);
     else this.upgradeSheet.close();
   }
 
