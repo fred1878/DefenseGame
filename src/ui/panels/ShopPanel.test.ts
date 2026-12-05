@@ -380,7 +380,7 @@ describe("ShopPanel", () => {
     // Tapping the belt alone buys nothing now.
     expect(h.save().buildings.blacksmith ?? 0).toBe(0);
     const t = h.texts().join("\n");
-    expect(t).toContain("What the next level buys");
+    expect(t).toContain("Test Forge · Level 0 of 3");
     expect(t).toContain("Buy prices");
     expect(t).toContain("list price");
     expect(t).toContain("10% off");
@@ -400,10 +400,8 @@ describe("ShopPanel", () => {
     // The sheet keeps the level it bought on screen — what it changed, what it
     // cost and the smith's line about it — so it offers only the way back.
     const bought = h.texts().join("\n");
-    expect(bought).toContain("Level 1 bought");
-    expect(bought).toContain(
-      `PAID ${panelBuildings.blacksmith.costByLevel[0]}g`,
-    );
+    expect(bought).toContain("Test Forge · Level 1 of 3");
+    expect(bought).not.toContain("PAID");
     expect(bought).toContain("Try not to break the good one.");
     expect(h.ids()).not.toContain("shop-upgrade-confirm");
     h.tap("shop-upgrade-close");
@@ -418,7 +416,7 @@ describe("ShopPanel", () => {
     const h = open("blacksmith", capped);
     h.tap("shop-level-upgrade");
     const t = h.texts().join("\n");
-    expect(t).toContain("Fully upgraded");
+    expect(t).toContain("Test Forge · Level 3 of 3");
     expect(t).toContain("MAX LEVEL");
     expect(t).toContain("20% off");
     // Nothing left to buy, so the sheet offers only the way out.
@@ -430,20 +428,14 @@ describe("ShopPanel", () => {
     );
   });
 
-  it("roasts a short purse and prices the path to the cap", () => {
+  it("roasts a short purse", () => {
     const h = open("blacksmith", panelSave(1, 0));
     h.tap("shop-level-upgrade");
     const t = h.texts().join("\n");
     expect(t).toContain(
       `Short ${panelBuildings.blacksmith.costByLevel[0]}g. The forge doesn't run a tab.`,
     );
-    const toMax = panelBuildings.blacksmith.costByLevel.reduce(
-      (a, b) => a + b,
-      0,
-    );
-    expect(t).toContain(
-      `PAID 0g · THIS LEVEL ${panelBuildings.blacksmith.costByLevel[0]}g · ${toMax}g TO MAX (${panelBuildings.blacksmith.maxLevel} MORE)`,
-    );
+    expect(t).not.toContain("PAID");
   });
 
   it("leaves the confirm disabled while the purse is short", () => {

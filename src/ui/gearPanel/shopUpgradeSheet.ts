@@ -1,9 +1,10 @@
 /**
  * The shop mockup's upgrade sheet (`mockups/shop-redesign.html`, plate II/III):
- * what the next shop level buys, one row per benefit with its value today
- * beside what it becomes, a confirm that pays for the level and a "Not now"
- * that leaves the belt alone. At the top level the same sheet reads as
- * "Fully upgraded", listing every benefit with the value it is in force at.
+ * the shop and its level in one title, one row per benefit with its value
+ * today beside what it becomes, a confirm that pays for the level and a "Not
+ * now" that leaves the belt alone. A level just bought is reported on the same
+ * sheet as before-and-after rows with the shopkeeper's line; at the top level
+ * every benefit is listed with the value it is in force at.
  *
  * The sheet is built on each open and torn down on close, so a panel that never
  * upgrades pays nothing for it; its tap zones are then always the newest on the
@@ -20,8 +21,8 @@ const SHEET_X = Math.round((GAME.width - SHEET_W) / 2);
 /** The sheet's top edge; it grows downward to fit the rows it carries. */
 const SHEET_TOP = 330;
 const PAD = 18;
-/** Kicker, title and the column headings, down to the first row. */
-const HEAD_H = 104;
+/** The title and the column headings, down to the first row. */
+const HEAD_H = 84;
 const ROW_H = 32;
 /** Right edges of the "today" and "next level" columns. */
 const NOW_R = SHEET_X + 306;
@@ -33,8 +34,6 @@ const NEXT_W = 130;
 const ROW_PX = 11;
 /** Room under the rows for the shopkeeper's line, wrapped over two at most. */
 const ROAST_H = 30;
-/** And the ledger line under it: paid so far, this level, the bill to the cap. */
-const LEDGER_H = 20;
 /** Above the shop panel (depth 500), below the item info card (560). */
 const DEPTH = 545;
 
@@ -79,18 +78,9 @@ export function createShopUpgradeSheet(
   };
 }
 
-/** The whole path priced: paid, this level (or the one just bought), to the cap. */
-function ledgerLine(view: ShopUpgradeView): string {
-  const bought = view.bought;
-  const parts = [`PAID ${view.ledger.spent}g`];
-  if (bought) parts.push(`LEVEL ${bought.level} COST ${bought.gold}g`);
-  else if (!view.maxed) parts.push(`THIS LEVEL ${view.cost ?? 0}g`);
-  parts.push(
-    view.maxed
-      ? "TOP LEVEL"
-      : `${view.ledger.toMax}g TO MAX (${view.ledger.levelsLeft} MORE)`,
-  );
-  return parts.join(" · ");
+/** The sheet's title: the shop's name and the level it stands at, out of its cap. */
+function headLine(view: ShopUpgradeView, level: number): string {
+  return `${view.title} · Level ${level} of ${view.maxLevel}`;
 }
 
 function buildSheet(
@@ -145,8 +135,7 @@ function buildSheet(
       : [{ label: "This level changes nothing", now: "", next: "" }];
     const rowsTop = SHEET_TOP + HEAD_H;
     const roastY = rowsTop + rows.length * ROW_H + 8;
-    const ledgerY = roastY + ROAST_H;
-    const footY = ledgerY + LEDGER_H + 2;
+    const footY = roastY + ROAST_H + 2;
     const sheetH = footY + 44 + PAD - SHEET_TOP;
     // The broad zones come first: a tap outside closes the sheet, a tap on its
     // face does nothing, and the content's own zones (newer) run before both.
@@ -176,12 +165,6 @@ function buildSheet(
       wrap: SHEET_W - PAD * 2,
       lineSpacing: 2,
     });
-    kit.label(SHEET_X + PAD, ledgerY, ledgerLine(view), {
-      size: 8,
-      bold: true,
-      color: skin.inkFaint,
-      letterSpacing: 1,
-    });
     const confirmTap = paintFooter(view, footY);
 
     // The content's zones, newest last so they run before the panel's.
@@ -196,8 +179,8 @@ function buildSheet(
   }
 
   /**
-   * The sheet's face and title, then the column headings: which level the two
-   * value columns belong to, and what they mean for this state.
+   * The sheet's face, its one title (the shop and the level it stands at), then
+   * the column headings: which level the two value columns belong to.
    */
   function paintHead(
     view: ShopUpgradeView,
@@ -212,23 +195,16 @@ function buildSheet(
       radius: 0,
       rim: skin.plateRim,
     });
-    kit.label(
-      SHEET_X + PAD,
-      SHEET_TOP + 16,
-      `${view.title.toUpperCase()} · SHOP LEVEL ${level} OF ${view.maxLevel}`,
-      { size: 9, bold: true, color: skin.inkSoft, letterSpacing: 1 },
-    );
-    kit.label(
-      SHEET_X + PAD,
-      SHEET_TOP + 34,
-      bought
-        ? `Level ${bought.level} bought`
-        : view.maxed
-          ? "Fully upgraded"
-          : "What the next level buys",
-      { size: 17, title: true, color: skin.titleInk },
-    );
-    kit.box(SHEET_X + PAD, SHEET_TOP + 76, SHEET_W - PAD * 2, 2, {
+    const title = headLine(view, level);
+    kit
+      .label(SHEET_X + PAD, SHEET_TOP + 18, title, {
+        size: 17,
+        title: true,
+        color: skin.titleInk,
+      })
+      // The close mark owns the sheet's top right corner.
+      .fit(title, SHEET_W - PAD * 2 - 60);
+    kit.box(SHEET_X + PAD, SHEET_TOP + 56, SHEET_W - PAD * 2, 2, {
       fill: skin.plateEdge,
       radius: 0,
     });
@@ -237,7 +213,7 @@ function buildSheet(
 
   /** Column headings, right-aligned over the value columns. */
   function paintColumns(view: ShopUpgradeView): void {
-    const y = SHEET_TOP + 82;
+    const y = SHEET_TOP + 62;
     const colStyle = {
       size: 8,
       bold: true,
