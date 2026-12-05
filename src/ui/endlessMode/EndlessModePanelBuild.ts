@@ -14,12 +14,13 @@ import {
 import {
   addRosterRowParts,
   createGroupChevron,
+  createRosterCheck,
+  type RosterGlyph,
   enemyLines,
-  insertHiddenVariants,
-  layoutRosterGroupRows,
   type EnemyLine,
   type RosterGroupRow,
 } from "../panels/rosterGroupRows";
+import { RosterListWindow } from "../panels/rosterListWindow";
 import {
   placeRosterLabel,
   type RosterLabelObject,
@@ -45,7 +46,7 @@ export type EnemyRow = RosterGroupRow & {
   label: string;
   bg: Phaser.GameObjects.Rectangle;
   text: RosterLabelObject;
-  check: Phaser.GameObjects.Text;
+  check: RosterGlyph;
   capBg: Phaser.GameObjects.Rectangle;
   capMinus: UiRoundedRect;
   capPlus: UiRoundedRect;
@@ -115,7 +116,11 @@ export type EndlessModePanelUi = {
   maskGraphics: Phaser.GameObjects.Graphics;
   infiniteHpRowY: number;
   infiniteHpBg: UiRoundedRect;
-  infiniteHpCheck: Phaser.GameObjects.Text;
+  infiniteHpCheck: ReturnType<typeof createRosterCheck>;
+  /** Builds the rest of the list after the first frame, one row at a time. */
+  pumpIdleRows(): boolean;
+  /** Parent the rows around `scrollY` and report the full list height. */
+  syncRows(scrollY: number): void;
   challengeRatingY: number;
   challengeRatingText: RosterLabelObject;
   startButtonY: number;
@@ -177,17 +182,7 @@ function buildEndlessRow(
         spec.onToggleGroup,
       )
     : null;
-  const check = scene.add
-    .text(
-      geo.checkX,
-      cy,
-      "☐",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(18)}px`,
-        color: DG_THEME.textMuted,
-      }),
-    )
-    .setOrigin(0.5);
+  const check = createRosterCheck(scene, geo.checkX, cy, scaleUiX(18));
   const namePx = scaleUiX(spec.tier ? 14 : 15);
   const indent = spec.tier ? geo.tierIndent : 0;
   const text = placeRosterLabel(
@@ -540,7 +535,6 @@ export function buildEndlessModePanelUi(
   };
 
   const rows: EnemyRow[] = [];
-  const expanded = new Set<string>();
   /** UI seed from `player.json` only — defense spawns use `buildSelections()` caps. */
   const capDefault = store.player.endlessPanelDefaultConcurrent;
   const mountRow = (
@@ -575,18 +569,23 @@ export function buildEndlessModePanelUi(
   };
   for (const line of lines) {
     for (const enemyId of line.ids) caps.set(enemyId, capDefault);
-    const headerId = line.ids[0];
-    if (headerId) rows.push(mountRow(headerId, 0, line));
   }
 
-  let contentHeight = Math.max(
+  const rowWindow = new RosterListWindow(lines, rows, mountRow, listContent, {
     rowH,
-    layoutRosterGroupRows(rows, expanded, gap),
-  );
+    rowStride,
+    gap,
+    viewportH: listViewportH,
+  });
+  const applyWindow = (scrollY: number): void => {
+    const laid = rowWindow.sync(scrollY);
+    layout.contentHeight = laid.contentHeight;
+    layout.maxScroll = laid.maxScroll;
+  };
   const layout: EndlessListLayout = {
     listTop,
     listViewportH,
-    contentHeight,
+    contentHeight: rowWindow.contentHeight(),
     rowH,
     rowStride,
     rowW,
@@ -594,29 +593,16 @@ export function buildEndlessModePanelUi(
     capColW,
     listLeft,
     capColLeft,
-    maxScroll: Math.max(0, contentHeight - listViewportH),
+    maxScroll: Math.max(0, rowWindow.contentHeight() - listViewportH),
     maxVisibleRows: Math.min(rowsFit, lines.length),
   };
+  applyWindow(0);
 
   function toggleGroup(baseId: string): void {
-    const header = rows.find(
-      (row) => row.isGroupHeader && row.baseId === baseId,
-    );
-    if (!header || header.variantIds.length === 0) return;
-    const open = !expanded.has(baseId);
-    if (open) {
-      expanded.add(baseId);
-      const line = lines.find((entry) => entry.baseId === baseId);
-      if (line) {
-        insertHiddenVariants(rows, line, (enemyId, index) =>
-          mountRow(enemyId, index, line),
-        );
-      }
-    } else expanded.delete(baseId);
-    header.chevron?.setText(open ? "▾" : "▸");
-    contentHeight = Math.max(rowH, layoutRosterGroupRows(rows, expanded, gap));
-    layout.contentHeight = contentHeight;
-    layout.maxScroll = Math.max(0, contentHeight - listViewportH);
+    const laid = rowWindow.toggle(baseId);
+    if (!laid) return;
+    layout.contentHeight = laid.contentHeight;
+    layout.maxScroll = laid.maxScroll;
     h.onGroupLayoutChanged();
   }
 
@@ -653,18 +639,13 @@ export function buildEndlessModePanelUi(
       Phaser.Geom.Rectangle.Contains,
     );
   infiniteHpBg.on("pointerup", () => h.onToggleInfiniteHp());
-  const infiniteHpCheck = scene.add
-    .text(
-      listLeft + scaleUiX(14),
-      infiniteHpRowY,
-      "☐",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(18)}px`,
-        color: DG_THEME.textMuted,
-      }),
-    )
-    .setOrigin(0.5)
-    .setDepth(footerDepth + 1);
+  const infiniteHpCheck = createRosterCheck(
+    scene,
+    listLeft + scaleUiX(14),
+    infiniteHpRowY,
+    scaleUiX(18),
+  );
+  infiniteHpCheck.setDepth(footerDepth + 1);
   const infiniteLabel = placeRosterLabel(
     scene,
     root,
@@ -765,5 +746,7 @@ export function buildEndlessModePanelUi(
     startButtonY: startY,
     startBtn,
     closeBtn,
+    pumpIdleRows: () => rowWindow.pump(),
+    syncRows: applyWindow,
   };
 }

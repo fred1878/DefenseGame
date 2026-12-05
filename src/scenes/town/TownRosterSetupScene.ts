@@ -22,7 +22,12 @@ import {
  * signal and the start/dismiss handshake. Subclasses only build their panel.
  */
 export abstract class TownRosterSetupScene<
-  Panel extends { destroy(): void; close(): void; reopen(): void },
+  Panel extends {
+    destroy(): void;
+    close(): void;
+    reopen(): void;
+    pumpIdle?(): void;
+  },
   LaunchData,
 > extends Phaser.Scene {
   protected panel: Panel | null = null;
@@ -109,6 +114,7 @@ export abstract class TownRosterSetupScene<
   }
 
   override update(_time: number, delta: number): void {
+    this.panel?.pumpIdle?.();
     if (this.town) pumpPausedTownPrefetch(this.town);
     this.fpsOverlay.tick(this.registry, delta, this.game);
     if (!showTouchInput(this.registry)) {

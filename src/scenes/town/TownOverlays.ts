@@ -73,6 +73,8 @@ export class TownOverlays {
   /** The closed Inventory panel, kept built for the same reason. */
   private inventoryPanel: InventoryPanel | null = null;
   talentPanel: TalentPanel | null = null;
+  /** Closed talent tree, kept built so the next open is a refresh. */
+  private keptTalent: TalentPanel | null = null;
   traitwrightPanel: TraitwrightPanel | null = null;
   private defenseLoadingOverlay: TownDefenseLoadingOverlay | null = null;
 
@@ -83,15 +85,10 @@ export class TownOverlays {
 
   openSpellSortPanel(): void {
     if (this.spellSortPanel?.isOpen) return;
-    const store = getDataStore(this.scene.registry);
-    if (isTownReachableReady(this.scene.game, store)) {
-      this.showSpellSortPanel();
-      return;
-    }
-    void ensureTownReachableReady(this.scene, store).then(() => {
-      if (this.spellSortPanel?.isOpen) return;
-      this.showSpellSortPanel();
-    });
+    // The sheet draws Town boot art (parchment, grain, fonts). Spell icons
+    // fill in as the icon batch arrives; it does not wait on combat sprites,
+    // sound or the Defense scene.
+    this.showSpellSortPanel();
   }
 
   /**
@@ -214,7 +211,12 @@ export class TownOverlays {
   /** Talent tree; learn / reset persist through `onGearChanged` (stats re-apply). */
   openTalentPanel(): void {
     if (this.talentPanel) return;
-    this.talentPanel = new TalentPanel(
+    if (this.keptTalent) {
+      this.talentPanel = this.keptTalent;
+      this.keptTalent.reopen();
+      return;
+    }
+    const panel = new TalentPanel(
       this.scene,
       () => this.host.getSave(),
       (save) => this.host.onGearChanged(save),
@@ -222,6 +224,8 @@ export class TownOverlays {
         this.talentPanel = null;
       },
     );
+    this.keptTalent = panel;
+    this.talentPanel = panel;
   }
 
   /** Traitwright's Hall: salvage to learn a trait, imprint a learned one for gold. */
@@ -264,7 +268,8 @@ export class TownOverlays {
     this.inventoryPanel = null;
     this.gearPanel?.destroy();
     this.gearPanel = null;
-    this.talentPanel?.destroy();
+    this.keptTalent?.destroy();
+    this.keptTalent = null;
     this.talentPanel = null;
     this.traitwrightPanel?.destroy();
     this.traitwrightPanel = null;

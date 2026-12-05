@@ -59,9 +59,9 @@
     "from": "Plague Clinic",
     "medianMs": 2.37,
     "minMs": 2.11,
-    "objects": 308,
-    "texts": 18,
-    "labels": 87,
+    "objects": 200,
+    "texts": 2,
+    "labels": 47,
     "textures": 2,
     "icons": 0
   },
@@ -71,9 +71,9 @@
     "medianMs": 2.3,
     "minMs": 1.93,
     "objects": 124,
-    "texts": 66,
+    "texts": 31,
     "labels": 66,
-    "textures": 0,
+    "textures": 2,
     "icons": 0
   },
   {
@@ -115,8 +115,8 @@
     "medianMs": 1.76,
     "minMs": 1.71,
     "objects": 164,
-    "texts": 10,
-    "labels": 47,
+    "texts": 2,
+    "labels": 39,
     "textures": 2,
     "icons": 0
   },
@@ -125,9 +125,9 @@
     "from": "Haunted Well",
     "medianMs": 1.5,
     "minMs": 1.2,
-    "objects": 165,
-    "texts": 19,
-    "labels": 55,
+    "objects": 102,
+    "texts": 2,
+    "labels": 24,
     "textures": 2,
     "icons": 0
   },
@@ -137,8 +137,8 @@
     "medianMs": 1.25,
     "minMs": 1.15,
     "objects": 93,
-    "texts": 11,
-    "labels": 31,
+    "texts": 2,
+    "labels": 22,
     "textures": 2,
     "icons": 0
   }
