@@ -14,6 +14,7 @@ import {
 import { saveProgress } from "../core/save/autoSave";
 import { setActiveSaveSlot } from "../core/save/activeSlot";
 import { showTouchInput } from "../debug/DebugState";
+import { applySaveDebugSettings } from "../debug/saveDebugSettings";
 import { applySaveLoadout } from "../talents/talentRuntime";
 import { pointsAvailable } from "../talents/talentLogic";
 import {
@@ -366,6 +367,7 @@ export class TownScene extends Phaser.Scene {
   /** Make the slot the live run (autosaves now go there) and restart Town. */
   private applyLoadedSave(save: SaveGame, slotIndex: number): void {
     const next = normalizeSave(save);
+    applySaveDebugSettings(this.game, next.debug);
     setActiveSaveSlot(slotIndex);
     saveProgress(next);
     setSave(this.registry, next);
@@ -375,6 +377,7 @@ export class TownScene extends Phaser.Scene {
   /** Start over in a slot: fresh save, autosaves from there, Town restarts. */
   private startNewSave(slotIndex: number): void {
     const fresh = createNewSave();
+    applySaveDebugSettings(this.game, fresh.debug);
     setActiveSaveSlot(slotIndex);
     saveProgress(fresh);
     setSave(this.registry, fresh);

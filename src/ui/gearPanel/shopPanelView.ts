@@ -4,7 +4,6 @@
  */
 import type { SaveGame } from "../../core/save/saveTypes";
 import { type EconomyPolicy, hasEnoughGold } from "../../core/economyPolicy";
-import { debugEconomyPolicy } from "../../debug/debugEconomy";
 import { consumableEffectLine } from "../../gear/consumables";
 import { goldAfterRow, type CompareRow } from "../../gear/gearCompare";
 import { bagItems } from "../../gear/inventory";
@@ -57,10 +56,7 @@ import {
   type StatPart,
   type TileView,
 } from "./gearPanelView";
-import { shopUpgradeInfo } from "./shopPanelLogic";
-function shopEconomyPolicy(ctx: GearPanelContext): EconomyPolicy | undefined {
-  return ctx.registry ? debugEconomyPolicy(ctx.registry) : undefined;
-}
+import { shopEconomyPolicy, shopUpgradeInfo } from "./shopPanelLogic";
 
 /** A flat tag on a card: what the item is beyond its numbers. */
 export type CardFlagTone = "gold" | "violet" | "blue" | "rose" | "orange";

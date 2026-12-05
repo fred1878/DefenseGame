@@ -72,6 +72,36 @@ describe("ShopPanel", () => {
     expect(row()).toEqual(before);
   });
 
+  it("keeps the row and says sold out in a category with no stock", () => {
+    // Stock with nothing in the jewellery category: that chip lists nothing.
+    const s = panelSave(2, 5000);
+    s.buildings.trader = 1;
+    s.shops.trader = [
+      { kind: "consumable", id: "fire_bomb", qty: 2 },
+      { kind: "consumable", id: "minor_healing_potion", qty: 1 },
+    ];
+    const h = open("trader", s);
+    const row = () =>
+      ["all", "weapons", "armour", "jewellery", "consumables"].map((id) => {
+        const t = h.panel.e2eTapTargets()[`shop-chip-${id}`];
+        return t ? { x: t.x, y: t.y } : null;
+      });
+    // Every category is a slot, stocked or not, from the first open.
+    expect(row().every((t) => t !== null)).toBe(true);
+    const before = row();
+    h.tap("shop-chip-jewellery");
+    expect(h.texts().join("\n")).toMatch(
+      /Sold out — new stock after the next night/,
+    );
+    // The empty list keeps the row where it was: no chip moved or vanished.
+    expect(row()).toEqual(before);
+    expect(h.ids().filter((id) => id.startsWith("shop-card-"))).toEqual([]);
+    // Picking a category that has stock lists it again in the same slots.
+    h.tap("shop-chip-consumables");
+    expect(row()).toEqual(before);
+    expect(h.ids()).toContain("shop-card-0");
+  });
+
   it("buys, buys & equips, filters, sorts and sells", () => {
     const h = open("blacksmith");
     h.tap("shop-card-0");
@@ -98,9 +128,12 @@ describe("ShopPanel", () => {
     expect(h.save().gear.items).toHaveLength(1);
     expect(h.texts().join("\n")).toMatch(/Bag is empty/);
     h.tap("shop-tab-buy");
-    // The level belt in the header buys the level; the bar has no upgrade left.
+    // The level belt in the header opens the upgrade sheet; the bar has no
+    // upgrade left of its own.
     expect(h.ids()).not.toContain("shop-upgrade");
     h.tap("shop-level-upgrade");
+    expect(h.save().buildings.blacksmith ?? 0).toBe(0);
+    h.tap("shop-upgrade-confirm");
     expect(h.save().buildings.blacksmith).toBe(1);
     h.tap("shop-close");
     expect(h.onDismiss).toHaveBeenCalledTimes(1);
@@ -317,6 +350,64 @@ describe("ShopPanel", () => {
     expect(poor.ids()).toContain("shop-level-reroll");
     poor.tap("shop-level-reroll");
     expect(poor.save().gold).toBe(0);
+  });
+
+  it("quotes the next level and buys it from the upgrade sheet", () => {
+    const h = open("blacksmith", panelSave(1, 5000));
+    const gold = h.save().gold;
+    h.tap("shop-level-upgrade");
+    // Tapping the belt alone buys nothing now.
+    expect(h.save().buildings.blacksmith ?? 0).toBe(0);
+    const t = h.texts().join("\n");
+    expect(t).toContain("What the next level buys");
+    expect(t).toContain("Buy prices");
+    expect(t).toContain("list price");
+    expect(t).toContain("10% off");
+    expect(t).toContain("Masterwork stock");
+    expect(t).toContain("Rarest masterwork");
+    expect(t).toContain(
+      `UPGRADE · ${panelBuildings.blacksmith.costByLevel[0]}g`,
+    );
+    expect(h.ids()).toEqual(
+      expect.arrayContaining(["shop-upgrade-confirm", "shop-upgrade-close"]),
+    );
+    h.tap("shop-upgrade-confirm");
+    expect(h.save().buildings.blacksmith).toBe(1);
+    expect(h.save().gold).toBe(
+      gold - panelBuildings.blacksmith.costByLevel[0]!,
+    );
+    // The sheet gives the grid back; the belt reads the new rank.
+    expect(h.ids()).not.toContain("shop-upgrade-confirm");
+    expect(h.texts().join("\n")).toMatch(/LV 1 \/ 3/);
+    h.tap("shop-close");
+  });
+
+  it("shows every benefit in force at the top level", () => {
+    const capped = panelSave(1, 5000);
+    capped.buildings.blacksmith = panelBuildings.blacksmith.maxLevel;
+    const h = open("blacksmith", capped);
+    h.tap("shop-level-upgrade");
+    const t = h.texts().join("\n");
+    expect(t).toContain("Fully upgraded");
+    expect(t).toContain("MAX LEVEL");
+    expect(t).toContain("20% off");
+    // Nothing left to buy, so the sheet offers only the way out.
+    expect(h.ids()).not.toContain("shop-upgrade-confirm");
+    h.tap("shop-upgrade-close");
+    expect(h.ids()).not.toContain("shop-upgrade-close");
+    expect(h.save().buildings.blacksmith).toBe(
+      panelBuildings.blacksmith.maxLevel,
+    );
+  });
+
+  it("leaves the confirm disabled while the purse is short", () => {
+    const h = open("blacksmith", panelSave(1, 0));
+    h.tap("shop-level-upgrade");
+    expect(h.texts().join("\n")).toContain(
+      `UPGRADE · ${panelBuildings.blacksmith.costByLevel[0]}g`,
+    );
+    expect(h.ids()).not.toContain("shop-upgrade-confirm");
+    expect(h.save().buildings.blacksmith ?? 0).toBe(0);
   });
 
   it("refuses to reopen after destroy", () => {

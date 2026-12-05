@@ -48,6 +48,7 @@ import type { DefenseObstacleRect } from "../../config/defense";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import type { Player } from "../../entities/Player";
+import type { NightTelemetry } from "../../combat/nightTelemetry";
 import type { SpellBar } from "../../ui/hud/SpellBar";
 import type { CastBar } from "../../ui/hud/CastBar";
 import { GroundTargetReticle } from "../../ui/hud/GroundTargetReticle";
@@ -104,6 +105,8 @@ export type DefenseSpellDirectorHost = {
   targeting: DefenseTargeting;
   spellCaster: SpellCastController;
   spellInputQueue: SpellInputQueue;
+  /** Night report counters; absent in tests that build the host by hand. */
+  telemetry?: NightTelemetry;
   enemySpellStatus: EnemySpellStatusMap;
   spellBar: SpellBar;
   castBar: CastBar;
@@ -367,6 +370,7 @@ export class DefenseSpellDirector {
       stickY,
     );
     if (begun === false) return;
+    this.host.telemetry?.recordCast(def, inputMode);
     const now = this.host.scene.time?.now;
     if (now !== undefined) gearNoteSkillUsed(now);
     if (isE2EEnabled()) recordSpellCast(spellId);

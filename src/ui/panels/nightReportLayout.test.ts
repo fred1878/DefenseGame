@@ -4,6 +4,8 @@ import { buildNightReport } from "../../gear/nightReportView";
 import {
   layoutNightReport,
   layoutNightReportDamage,
+  layoutNightReportField,
+  layoutNightReportSpells,
 } from "./nightReportLayout";
 
 function summary(patch: Partial<NightLootSummary> = {}): NightLootSummary {
@@ -57,6 +59,43 @@ const telemetry = {
     healed: 340,
     lifesteal: 186,
   },
+  spells: {
+    fire_bolt: {
+      id: "fire_bolt",
+      name: "Fire Bolt",
+      school: "fire" as const,
+      casts: 34,
+      hits: 33,
+      crits: 6,
+      damage: 3180,
+    },
+  },
+  enemies: {
+    grunt: { id: "grunt", name: "Grunt", spawned: 28, slain: 28 },
+  },
+  structures: {
+    arrow_turret: {
+      id: "arrow_turret",
+      label: "Arrow turret",
+      dealt: 2240,
+      taken: 900,
+      lost: 1,
+    },
+  },
+  waves: [
+    { label: "Wave 1", spawned: 4 },
+    { label: "Wave 2", spawned: 9 },
+  ],
+  moments: [{ atMs: 192000, text: "Arrow turret fell" }],
+  allies: { raised: 6, lost: 2, kills: 29, damage: 1610 },
+  spellsCast: 81,
+  spellsInterrupted: 2,
+  manualCasts: 50,
+  autoCasts: 29,
+  biggestHit: { amount: 1180, label: "Meteor · Bruiser" },
+  wallLow: 61,
+  wallLowAtMs: 192000,
+  elapsedMs: 278000,
 };
 
 describe("layoutNightReport", () => {
@@ -118,7 +157,7 @@ describe("layoutNightReport", () => {
   it("keeps the six KPI plates on two rows of three", () => {
     const L = layoutNightReport(buildNightReport(summary(), counters));
     expect(L.kpis.w * 3 + L.kpis.gap * 2).toBeCloseTo(L.innerW, 5);
-    expect(L.kpis.h).toBe(72 * 2 + L.kpis.gap);
+    expect(L.kpis.h).toBe(62 * 2 + L.kpis.gap);
   });
 
   it("makes room for the tabs when the Damage board exists", () => {
@@ -127,8 +166,8 @@ describe("layoutNightReport", () => {
       buildNightReport(summary(), { ...counters, telemetry }),
     );
     expect(plain.tabs).toBeNull();
-    expect(tabbed.tabs?.h).toBe(38);
-    expect((tabbed.tabs?.w ?? 0) * 2 + (tabbed.tabs?.gap ?? 0)).toBeCloseTo(
+    expect(tabbed.tabs?.h).toBe(34);
+    expect((tabbed.tabs?.w ?? 0) * 4 + (tabbed.tabs?.gap ?? 0) * 3).toBeCloseTo(
       tabbed.innerW,
       5,
     );
@@ -163,7 +202,7 @@ describe("layoutNightReport", () => {
     const report = buildNightReport(summary(), { ...counters, telemetry });
     const L = layoutNightReportDamage(report);
     const overview = layoutNightReport(report);
-    expect(L.tabs?.h).toBe(38);
+    expect(L.tabs?.h).toBe(34);
     // Damage borrows the Overview card's top and height, so the header and
     // tabs stay where they were; only a taller Damage body grows the card
     // downwards and moves its own footer.
@@ -195,6 +234,107 @@ describe("layoutNightReport", () => {
     expect(L.cardTop).toBeGreaterThanOrEqual(28);
     expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
     expect(L.centerX).toBe(270);
+  });
+
+  it("puts the night's shape and significant moments under the KPIs", () => {
+    const report = buildNightReport(summary(), { ...counters, telemetry });
+    const L = layoutNightReport(report);
+    expect(L.shape).not.toBeNull();
+    expect(L.moments).not.toBeNull();
+    expect(L.shape!.y).toBeGreaterThan(L.kpis.y + L.kpis.h);
+    expect(L.shape!.y + L.shape!.h).toBeLessThan(L.moments!.y);
+    expect(L.moments!.y + L.moments!.h).toBeLessThan(L.ledger.y);
+    expect(L.shape!.barsY).toBeGreaterThan(L.shape!.y);
+    expect(L.shape!.barsY + L.shape!.barsH).toBeLessThan(L.shape!.footY);
+    expect(report.shape?.bars).toHaveLength(2);
+    expect(report.shape?.bars[1]).toMatchObject({ peak: true, pct: 1 });
+    expect(report.moments).toHaveLength(4);
+    expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
+  });
+
+  it("lays out a quiet night's empty boards without a spill-over foot", () => {
+    const report = buildNightReport(summary(), {
+      ...counters,
+      telemetry: {
+        dealt: {},
+        taken: {},
+        kills: {},
+        spellSchools: {},
+        landed: {},
+        mitigation: {
+          incoming: 0,
+          landed: 0,
+          dodged: 0,
+          healed: 0,
+          lifesteal: 0,
+        },
+      },
+    });
+    const overview = layoutNightReport(report);
+    expect(report.shape?.bars).toEqual([]);
+    expect(report.moments).toHaveLength(4);
+    const spells = layoutNightReportSpells(report);
+    expect(report.spells?.moreNote).toBeNull();
+    expect(spells.table.footY).toBeNull();
+    const field = layoutNightReportField(report);
+    expect(field.log.rowsY + field.log.rowH).toBeLessThan(
+      field.log.y + field.log.h,
+    );
+    expect(overview.cardTop + overview.cardH).toBeLessThanOrEqual(1200);
+    expect(spells.cardTop + spells.cardH).toBeLessThanOrEqual(1200);
+    expect(field.cardTop + field.cardH).toBeLessThanOrEqual(1200);
+
+    const plain = buildNightReport(summary(), counters);
+    const noTabs = layoutNightReport(plain);
+    expect(noTabs.shape).toBeNull();
+    expect(noTabs.moments).toBeNull();
+    expect(noTabs.tabs).toBeNull();
+    // The board layouts tolerate a report without that board's data.
+    expect(layoutNightReportSpells(plain).table.footY).toBeNull();
+    expect(layoutNightReportField(plain).log.h).toBeGreaterThan(0);
+  });
+
+  it("drops the note row when the report has nothing to add", () => {
+    const L = layoutNightReport(
+      buildNightReport(summary({ progressNote: "" }), counters),
+    );
+    expect(L.noteY).toBeNull();
+    expect(L.spoils.y + L.spoils.h).toBeLessThan(L.button.y);
+  });
+
+  it("stacks the Spells and Field boards inside the shared card", () => {
+    const report = buildNightReport(summary(), { ...counters, telemetry });
+    const spells = layoutNightReportSpells(report);
+    const field = layoutNightReportField(report);
+    const overview = layoutNightReport(report);
+    for (const L of [spells, field]) {
+      expect(L.cardTop).toBe(overview.cardTop);
+      expect(L.cardH).toBeGreaterThanOrEqual(overview.cardH);
+      expect(L.tabs?.y).toBe(overview.tabs?.y);
+      expect(L.cardTop + L.cardH).toBeLessThanOrEqual(1200);
+    }
+    expect(spells.kpis.y).toBeGreaterThan(spells.tabs!.y + spells.tabs!.h);
+    expect(spells.table.y).toBeGreaterThan(spells.kpis.y + spells.kpis.h);
+    expect(spells.notable.y).toBeGreaterThan(spells.table.y + spells.table.h);
+    expect(spells.allies.y).toBeGreaterThan(
+      spells.notable.y + spells.notable.h,
+    );
+    expect(spells.discipline.y).toBeGreaterThan(
+      spells.allies.y + spells.allies.h,
+    );
+    expect(spells.upkeep.y).toBeGreaterThan(
+      spells.discipline.y + spells.discipline.h,
+    );
+    expect(spells.upkeep.y + spells.upkeep.h).toBeLessThan(spells.button.y);
+
+    expect(field.dealt.y).toBeGreaterThan(field.tabs!.y + field.tabs!.h);
+    expect(field.taken.y).toBeGreaterThan(field.dealt.y + field.dealt.h);
+    expect(field.slain.y).toBeGreaterThan(field.taken.y + field.taken.h);
+    expect(field.wall.y).toBeGreaterThan(field.slain.y + field.slain.h);
+    expect(field.log.y).toBeGreaterThan(field.wall.y + field.wall.h);
+    expect(field.log.y + field.log.h).toBeLessThan(field.button.y);
+    expect(report.field?.slain.text).toBe("28 / 28");
+    expect(report.spells?.rows[0]?.name).toBe("Fire Bolt");
   });
 
   it("keeps an empty Damage board's panels on the screen too", () => {

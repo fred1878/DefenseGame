@@ -1,5 +1,27 @@
 [
   {
+    "menu": "reportDamage",
+    "from": "Night-end card",
+    "medianMs": 5.1,
+    "minMs": 2.62,
+    "objects": 237,
+    "texts": 30,
+    "labels": 153,
+    "textures": 2,
+    "icons": 0
+  },
+  {
+    "menu": "reportSpells",
+    "from": "Night-end card",
+    "medianMs": 4.15,
+    "minMs": 2.65,
+    "objects": 249,
+    "texts": 37,
+    "labels": 176,
+    "textures": 2,
+    "icons": 0
+  },
+  {
     "menu": "blacksmith",
     "from": "Moon Brazier",
     "medianMs": 3.82,
@@ -9,6 +31,17 @@
     "labels": 99,
     "textures": 3,
     "icons": 0
+  },
+  {
+    "menu": "spellSort",
+    "from": "Daylit Beacon",
+    "medianMs": 3.76,
+    "minMs": 3.66,
+    "objects": 246,
+    "texts": 27,
+    "labels": 80,
+    "textures": 13,
+    "icons": 32
   },
   {
     "menu": "bag",
@@ -27,9 +60,9 @@
     "medianMs": 2.37,
     "minMs": 2.11,
     "objects": 308,
-    "texts": 87,
+    "texts": 18,
     "labels": 87,
-    "textures": 0,
+    "textures": 2,
     "icons": 0
   },
   {
@@ -55,14 +88,36 @@
     "icons": 0
   },
   {
+    "menu": "reportOverview",
+    "from": "Night-end card",
+    "medianMs": 2.16,
+    "minMs": 2.06,
+    "objects": 112,
+    "texts": 21,
+    "labels": 74,
+    "textures": 2,
+    "icons": 0
+  },
+  {
+    "menu": "reportField",
+    "from": "Night-end card",
+    "medianMs": 2.11,
+    "minMs": 2.01,
+    "objects": 179,
+    "texts": 29,
+    "labels": 117,
+    "textures": 2,
+    "icons": 0
+  },
+  {
     "menu": "wavePlanner",
     "from": "Plague Clinic",
     "medianMs": 1.76,
     "minMs": 1.71,
     "objects": 164,
-    "texts": 47,
+    "texts": 10,
     "labels": 47,
-    "textures": 0,
+    "textures": 2,
     "icons": 0
   },
   {
@@ -71,9 +126,9 @@
     "medianMs": 1.5,
     "minMs": 1.2,
     "objects": 165,
-    "texts": 55,
+    "texts": 19,
     "labels": 55,
-    "textures": 0,
+    "textures": 2,
     "icons": 0
   },
   {
@@ -82,20 +137,9 @@
     "medianMs": 1.25,
     "minMs": 1.15,
     "objects": 93,
-    "texts": 31,
+    "texts": 11,
     "labels": 31,
-    "textures": 0,
+    "textures": 2,
     "icons": 0
-  },
-  {
-    "menu": "spellSort",
-    "from": "Daylit Beacon",
-    "medianMs": 3.76,
-    "minMs": 3.66,
-    "objects": 246,
-    "texts": 27,
-    "labels": 80,
-    "textures": 13,
-    "icons": 32
   }
 ]
