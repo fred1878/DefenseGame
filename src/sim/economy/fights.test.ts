@@ -385,8 +385,11 @@ describe("fights", () => {
         source: `s${night}`,
       });
     }
-    const s = summarizePerturbations(rows);
+    // The source run itself: a baseline that replays the same fight agrees.
+    const source = rows.filter((r) => r.variant === "baseline");
+    const s = summarizePerturbations(rows, "baseline", source);
     expect(s).not.toBeNull();
+    expect(s!.reproduced).toEqual({ agree: 3, total: 3 });
     expect(s!.baseline.paired).toBeNull();
     expect(s!.baseline.real).toBe(1);
     expect(s!.baseline.trend.slope).toBe(0);
@@ -401,19 +404,18 @@ describe("fights", () => {
     expect(v.paired!.lost).toBe(1);
     expect(v.paired!.slope).toBeCloseTo(-50);
     expect(s!.baseline.trend.slope).toBeGreaterThan(v.paired!.slope);
-    expect(s!.reproduced).toEqual({ agree: 0, total: 0 });
-    // The source run itself: a baseline that replays the same fight agrees.
-    const source = rows.filter((r) => r.variant === "baseline");
-    expect(
-      summarizePerturbations(rows, "baseline", source)!.reproduced,
-    ).toEqual({ agree: 3, total: 3 });
-    // A source save the baseline replayed differently is a different fight.
+    // Without the source run's result the pairs are not read at all.
+    const unread = summarizePerturbations(rows)!;
+    expect(unread.reproduced).toEqual({ agree: 0, total: 0 });
+    expect(unread.variants[0]!.paired).toBeNull();
+    // A source save the baseline replayed differently is a different fight,
+    // so every paired slope is withheld rather than read as a clean pair.
     const flipped = source.map((r) =>
       r.night === 2 ? { ...r, won: !r.won } : r,
     );
-    expect(
-      summarizePerturbations(rows, "baseline", flipped)!.reproduced,
-    ).toEqual({ agree: 2, total: 3 });
+    const partial = summarizePerturbations(rows, "baseline", flipped)!;
+    expect(partial.reproduced).toEqual({ agree: 2, total: 3 });
+    expect(partial.variants[0]!.paired).toBeNull();
     expect(summarizePerturbations([])).toBeNull();
     expect(summarizePerturbations([rows[1]!])).toBeNull();
   });

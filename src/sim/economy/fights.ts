@@ -505,7 +505,10 @@ export type Perturbation = {
   trend: NightTrend;
   /** Real win rate per night, nights ascending. */
   byNight: Array<{ night: number; fights: number; real: number }>;
-  /** The same saves' paired comparison with the baseline. */
+  /**
+   * The same saves' paired comparison with the baseline; null unless the
+   * baseline replayed every source save (otherwise it compares two fights).
+   */
   paired: PairedTrend | null;
 };
 
@@ -525,9 +528,10 @@ export type PerturbationSummary = {
  * One-covariate replay summary: the win rate, its slope over nights and the
  * paired change, per variant next to the baseline. Only rows from `sim:fights
  * -- perturb` carry a variant; ordinary replays summarise as the baseline.
- * `source` is the run's own result per save: the summary counts how many of
- * them the baseline saved-spec replay wins/loses the same way. Returns null
- * when no baseline rows are present.
+ * `source` is the run's own result per save: the baseline's pairs are only
+ * reported when it reproduced every one of them, because a save that replays
+ * as a different fight makes the paired slope a comparison of two fights.
+ * Returns null when no baseline rows are present.
  */
 export function summarizePerturbations(
   rows: readonly FightOutcome[],
@@ -566,12 +570,18 @@ export function summarizePerturbations(
     reproduced.total += 1;
     if (won === r.won) reproduced.agree += 1;
   }
+  // Paired slopes need the baseline to be the same fight again on every
+  // save: until then they compare two fights and are not a clean read.
+  const exact = reproduced.total > 0 && reproduced.agree === reproduced.total;
   return {
     baseline: forecast(baseline, base),
     variants: [...groups.entries()]
       .filter(([variant]) => variant !== baseline)
       .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([variant, list]) => forecast(variant, list)),
+      .map(([variant, list]) => {
+        const p = forecast(variant, list);
+        return exact ? p : { ...p, paired: null };
+      }),
     reproduced,
   };
 }

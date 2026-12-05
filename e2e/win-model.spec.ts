@@ -122,6 +122,9 @@ async function bootCampaignNight(
   await waitForTown(page);
   if (seed !== null) {
     // Fixed steps from here on: the night starts and loads under stepGame.
+    // The Defense scene appears a frame or two after startNight: the fight
+    // loop below steps into it and counts frames from the fight's first
+    // frame, so the wait for the scene cannot shift where a replay starts.
     await page.evaluate(
       ({ stepMs, seed, renderEvery }) => {
         const api = window.__DEFENSEGAME_E2E__?.api;
@@ -129,27 +132,6 @@ async function bootCampaignNight(
         api?.startNight();
       },
       { stepMs: STEP_MS, seed, renderEvery: RENDER_EVERY },
-    );
-    await expect
-      .poll(
-        () =>
-          page.evaluate(async () => {
-            // The e2e state object is replaced on updates: re-read it.
-            const ready = () =>
-              window.__DEFENSEGAME_E2E__?.scene === "Defense" &&
-              window.__DEFENSEGAME_E2E__?.ready === true;
-            for (let i = 0; i < 30; i++) {
-              if (ready()) return true;
-              window.__DEFENSEGAME_E2E__?.api?.stepGame(1);
-              await new Promise((r) => setTimeout(r, 0));
-            }
-            return ready();
-          }),
-        { timeout: 30_000, intervals: [0] },
-      )
-      .toBe(true);
-    await page.evaluate(() =>
-      window.__DEFENSEGAME_E2E__?.api?.resetCombatTally(),
     );
     return;
   }
@@ -338,8 +320,12 @@ type NightOutcome = {
 };
 
 /**
- * Fixed steps: bot every 150 ms of game time, a trace sample every game second,
- * run until Town is back.
+ * Fixed steps: step Town into the night, then the bot every 150 ms of fight
+ * time and a trace sample every fight second until Town is back. Frames are
+ * counted from the fight's first frame, and the scene wait is inside this
+ * loop: the old wait stepped a variable number of fight frames before the
+ * bot started, so a replayed save began at a different frame with the
+ * player idle and the same seed played a different fight.
  */
 async function runFixedStepNight(page: Page): Promise<NightOutcome> {
   const out = await page.evaluate(
@@ -362,26 +348,37 @@ async function runFixedStepNight(page: Page): Promise<NightOutcome> {
         };
         trace.push([last.enemies, last.wall, last.hp]);
       };
-      while (scene() !== "Town") {
-        if (steps * stepMs > maxGameMs) {
-          timedOut = true;
-          break;
-        }
-        if (steps % traceEvery === 0) sample();
-        if (steps % botEvery === 0 && scene() === "Defense") {
-          w.__winModelBotTick?.();
-        }
-        api.stepGame(1);
-        steps += 1;
-        // HP right before the night ends (shows wall vs player loss).
-        if (scene() === "Defense") {
+      // Fight frames from the first Defense frame: bot and trace on the
+      // fight's own schedule (same night/tier/repeat gives the same frames).
+      const fight = async () => {
+        api.resetCombatTally();
+        sample();
+        while (scene() === "Defense") {
+          if (steps * stepMs > maxGameMs) {
+            timedOut = true;
+            break;
+          }
+          if (steps % traceEvery === 0 && steps > 0) sample();
+          if (steps % botEvery === 0) {
+            w.__winModelBotTick?.();
+          }
+          // HP right before the night ends (shows wall vs player loss).
           end = { wall: api.getDefenseWallHp(), hp: api.getPlayerHp() };
+          api.stepGame(1);
+          steps += 1;
+          // Let promises and events run now and then (fixed fight frames).
+          if (steps % (botEvery * 4) === 0) {
+            await new Promise((r) => setTimeout(r, 0));
+          }
         }
-        // Let promises and events run now and then.
-        if (steps % (botEvery * 4) === 0) {
-          await new Promise((r) => setTimeout(r, 0));
-        }
+      };
+      // Town hands over to the Defense scene in a frame or two: step it out
+      // before fight frame 0 (those frames do not touch the fight's state).
+      for (let i = 0; i < 600 && scene() === "Town"; i++) {
+        api.stepGame(1);
+        await new Promise((r) => setTimeout(r, 0));
       }
+      if (scene() === "Defense") await fight();
       return { trace, last, end, gameMs: steps * stepMs, timedOut };
     },
     {
