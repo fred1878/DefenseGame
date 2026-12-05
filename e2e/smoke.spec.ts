@@ -30,15 +30,8 @@ test.describe("smoke", () => {
   });
 
   test("smoke-assets", async () => {
-    await expect
-      .poll(
-        () =>
-          page.evaluate(
-            () => window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
-          ),
-        { timeout: 60_000 },
-      )
-      .toBe(true);
+    // `gotoE2E` already waited for `assetsLoaded`, so only the textures a night
+    // needs are asserted here.
     const keys = [
       COMBAT_FX_TEXTURE.fireBolt,
       COMBAT_FX_TEXTURE.stoneThrow,

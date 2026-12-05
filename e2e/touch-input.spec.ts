@@ -32,17 +32,20 @@ test.describe("real pointer / touch input", () => {
   });
 
   // One shared night: clear what the previous test spawned and restore the
-  // default auto attack, so each test starts from the HUD state it expects.
+  // defaults it may have changed (auto attack, the god mode one test needs),
+  // so each test starts from the HUD state it expects.
   test.beforeEach(async () => {
     await page.evaluate(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       api?.killAllEnemies();
       api?.setAutoAttackEnabled(true);
+      api?.setGodMode(false);
     });
     await waitCombatAttackIdle(page);
     await waitForTapTargets(page, [
       "combat-atk",
       "combat-mode",
+      "combat-auto",
       "spell-slot-0",
     ]);
   });
@@ -67,7 +70,6 @@ test.describe("real pointer / touch input", () => {
   test("MEL/RNG toggle then ranged ATK via canvas", async () => {
     // Auto attack is on by default and would fire on its own (and keep the
     // attack phase busy), so turn it off: only the ATK tap may hit.
-    await waitForTapTargets(page, ["combat-auto"]);
     const auto = await getTapTarget(page, "combat-auto");
     await tapCanvas(page, auto.x, auto.y);
     await expect
@@ -183,7 +185,6 @@ test.describe("real pointer / touch input", () => {
   });
 
   test("combat-auto toggles auto attack", async () => {
-    await waitForTapTargets(page, ["combat-auto"]);
     const before = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.getAutoAttackEnabled() ?? false,
     );
@@ -201,7 +202,6 @@ test.describe("real pointer / touch input", () => {
   });
 
   test("@manual pointer down shows pressed visual on combat-auto", async () => {
-    await waitForTapTargets(page, ["combat-auto"]);
     const auto = await getTapTarget(page, "combat-auto");
     await holdCanvas(page, auto.x, auto.y);
     await expect
