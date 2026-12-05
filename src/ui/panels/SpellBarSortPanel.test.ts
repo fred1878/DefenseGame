@@ -144,6 +144,10 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
 const asGo = (o: FakeGameObject) =>
   o as unknown as Parameters<typeof interactiveObjectScreenRect>[0];
 
+/** The fake scene's call log for a label's drawn object. */
+const lastCall = (o: unknown, method: string) =>
+  (o as FakeGameObject).last(method);
+
 afterEach(() => vi.restoreAllMocks());
 
 describe("SpellBarSortPanel", () => {
@@ -157,7 +161,9 @@ describe("SpellBarSortPanel", () => {
     expect(views.slotViews[0]!.indexLabel.visible).toBe(false);
     expect(views.slotViews[0]!.icon.visible).toBe(true);
     expect(views.slotViews[1]!.indexLabel.visible).toBe(true);
-    expect(views.slotViews[1]!.indexLabel.obj.last("setText")).toEqual(["2"]);
+    expect(lastCall(views.slotViews[1]!.indexLabel.obj, "setText")).toEqual([
+      "2",
+    ]);
   });
 
   it("tapping a pool spell adds it to the first empty slot, tapping again removes it", () => {
@@ -397,7 +403,7 @@ describe("SpellBarSortPanel leftover branches", () => {
     if (!extra) return;
     const { views } = open([extra]);
     expect(views.slotViews[0]!.icon.last("setVisible")?.[0]).toBe(false);
-    expect(views.slotViews[0]!.nameLabel.obj.last("setVisible")?.[0]).toBe(
+    expect(lastCall(views.slotViews[0]!.nameLabel.obj, "setVisible")?.[0]).toBe(
       true,
     );
   });
@@ -412,9 +418,9 @@ describe("SpellBarSortPanel leftover branches", () => {
     };
     delete box.slots[0];
     box.refreshSlotDisplay();
-    expect(views.slotViews[0]!.indexLabel.obj.last("setVisible")?.[0]).toBe(
-      true,
-    );
+    expect(
+      lastCall(views.slotViews[0]!.indexLabel.obj, "setVisible")?.[0],
+    ).toBe(true);
     box.toggleAutoCast(0);
     box.togglePoolSpell("not-a-spell");
     if (notSelectable) box.togglePoolSpell(notSelectable.id);
@@ -475,7 +481,7 @@ describe("SpellBarSortPanel remaining leftover branches", () => {
     (def as { shortLabel?: string }).shortLabel = "";
     try {
       box.refreshSlotDisplay();
-      expect(views.slotViews[0]!.nameLabel.obj.last("setText")?.[0]).toBe(
+      expect(lastCall(views.slotViews[0]!.nameLabel.obj, "setText")?.[0]).toBe(
         def.name,
       );
     } finally {

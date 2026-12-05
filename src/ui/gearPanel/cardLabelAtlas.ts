@@ -340,7 +340,7 @@ function trimByRendering(
   return out;
 }
 
-type CardLabelStyle = {
+export type CardLabelStyle = {
   /** CSS pixel size. */
   size: number;
   color: string;
@@ -826,7 +826,7 @@ export function textLabel(t: Phaser.GameObjects.Text): CardLabel {
     wrap: (str, maxW, lines) => {
       // Measured on the Text's own context; a stand-in cannot, and stays on
       // one line exactly like `fit`.
-      const wrapped = wrapLines((s) => lineWidth(t, s), str, maxW, lines);
+      const wrapped = wrapTextLabel(t, str, maxW, lines);
       if (shown.current !== wrapped.out) {
         shown.current = wrapped.out;
         t.setText(wrapped.out);
@@ -882,11 +882,23 @@ function wordGroups(str: string): string[] {
 }
 
 /**
+ * Wrap a canvas Text's string to at most `lines` lines of `maxW`, and true
+ * when nothing had to be cut.
+ *
  * `str` over at most `lines` lines of `maxW` (whole words, joined with "\n")
  * and whether nothing had to be cut. "of" keeps the noun after it (`wordGroups`),
  * as on the mockup's tall slip, so the break falls before the suffix rather
  * than inside it.
  */
+export function wrapTextLabel(
+  t: Phaser.GameObjects.Text,
+  str: string,
+  maxW: number,
+  lines: number,
+): { out: string; whole: boolean } {
+  return wrapLines((s) => lineWidth(t, s), str, maxW, lines);
+}
+
 function wrapLines(
   measure: (str: string) => number | null,
   str: string,

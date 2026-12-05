@@ -5,6 +5,7 @@ import {
   type CardLabel,
   type CardLabelStyle,
   type LabelHost,
+  wrapTextLabel,
 } from "../gearPanel/cardLabelAtlas";
 import { uiTextStyle } from "../layout/uiTextStyle";
 
@@ -118,6 +119,18 @@ function canvasLabel(
     fit: (next) => {
       shown.current = next;
       text.setText(next);
+      return label;
+    },
+    wrap: (next, maxW, lines) => {
+      const wrapped = wrapTextLabel(text, next, maxW, lines);
+      if (shown.current !== wrapped.out) {
+        shown.current = wrapped.out;
+        text.setText(wrapped.out);
+      }
+      return wrapped.whole;
+    },
+    setSize: (px) => {
+      text.setFontSize(px);
       return label;
     },
     shrink: (next) => {

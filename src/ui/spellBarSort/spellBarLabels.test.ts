@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { afterEach, describe, expect, it } from "vitest";
 import { asScene, fakeScene, type FakeGameObject } from "../../test/fakeScene";
-import { spellLabel } from "./spellBarLabels";
+import { spellLabel, type SpellLabelStyle } from "./spellBarLabels";
 
 const STYLE = { size: 24, color: "#2b1d10", originX: 0.5, originY: 0.5 };
 
@@ -15,7 +15,7 @@ function build(bitmapFont = false) {
   return {
     scene,
     root,
-    label: (str: string, extra: Partial<typeof STYLE> = {}, wrap?: number) =>
+    label: (str: string, extra: Partial<SpellLabelStyle> = {}, wrap?: number) =>
       spellLabel(
         asScene(scene),
         root as unknown as Phaser.GameObjects.Container,
@@ -95,8 +95,8 @@ describe("spellLabel", () => {
     const restore = installFakeDocument();
     try {
       const { label } = build(true);
-      // The page arrows and any non-ASCII name stay off the fixed charset.
-      expect(label("‹").bitmap).toBe(false);
+      // A name outside the fixed charset stays on a canvas Text.
+      expect(label("☾").bitmap).toBe(false);
       expect(label("Éclair").bitmap).toBe(false);
     } finally {
       restore();
@@ -162,9 +162,12 @@ describe("spellLabel", () => {
     l.setOrigin(0, 0).setPosition(3, 4);
     expect(l.x).toBe(3);
     expect(l.y).toBe(4);
-    expect(l.fit("Flash").text).toBe("Flash");
-    expect(l.shrink("Bolt").text).toBe("Bolt");
-    expect(l.setGlow(0xffffff, 2)).toBe(l);
+    expect(l.fit("Flash", 100).text).toBe("Flash");
+    expect(l.shrink("Bolt", 100).text).toBe("Bolt");
+    // The card's wrap/size calls, kept on the canvas label it is drawn with.
+    expect(typeof l.wrap("Bolt Spark", 40, 2)).toBe("boolean");
+    l.setSize(18);
+    expect(l.setGlow("#ffffff", true)).toBe(l);
     const text = l.obj as unknown as FakeGameObject & {
       last(method: string): unknown[] | undefined;
     };
@@ -172,5 +175,6 @@ describe("spellLabel", () => {
     expect(text.last("setFontStyle")).toEqual(["bold"]);
     expect(text.last("setAlpha")).toEqual([0.5]);
     expect(text.last("setOrigin")).toEqual([0, 0]);
+    expect(text.last("setFontSize")).toEqual([18]);
   });
 });
