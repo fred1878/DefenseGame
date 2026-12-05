@@ -70,6 +70,7 @@ function spellDirectorTestHost(
     lingerAoeTelegraph: null,
     blizzardChannelFx: null,
     healChannelFx: null,
+    coneOfFireIncinerateFx: null,
     iceCastWindupFx: null,
     enemyIceRootFx: { tick: vi.fn(), reset: vi.fn() },
     enemyIceStunFx: { tick: vi.fn(), reset: vi.fn() },

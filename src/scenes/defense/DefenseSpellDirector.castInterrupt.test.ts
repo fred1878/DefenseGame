@@ -74,6 +74,7 @@ describe("DefenseSpellDirector cast interrupt cleanup", () => {
       lingerAoeTelegraph: null,
       blizzardChannelFx: null,
       healChannelFx: null,
+      coneOfFireIncinerateFx: null,
       channelAreaStarted: false,
       shadowformEndsAt: 0,
       shadowformStartedAt: 0,

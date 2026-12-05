@@ -4,6 +4,7 @@ import { SpellCastController } from "../../combat/rules/SpellCastController";
 import { SpellInputQueue } from "../../combat/rules/spellInputQueue";
 import { EnemySpellStatusMap } from "../../combat/rules/enemySpellStatus";
 import type { SpellBlizzardChannelFx } from "../../combat/fx/SpellBlizzardChannelFx";
+import type { ConeOfFireIncinerateChannelFx } from "../../combat/fx/ConeOfFireIncinerateChannelFx";
 import type { SpellHealChannelFx } from "../../combat/fx/SpellHealChannelFx";
 import type { SpellIceCastWindupFx } from "../../combat/fx/SpellIceCastWindupFx";
 import { EnemyIceRootFxController } from "../../combat/fx/EnemyIceRootFx";
@@ -155,6 +156,7 @@ export class DefenseRunState
   lingerAoeTelegraph: SpellGroundAoeTelegraph | null = null;
   blizzardChannelFx: SpellBlizzardChannelFx | null = null;
   healChannelFx: SpellHealChannelFx | null = null;
+  coneOfFireIncinerateFx: ConeOfFireIncinerateChannelFx | null = null;
   iceCastWindupFx: SpellIceCastWindupFx | null = null;
   readonly enemyIceRootFx: EnemyIceRootFxController;
   readonly enemyIceStunFx: EnemyIceStunFxController;
