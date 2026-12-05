@@ -15,6 +15,7 @@ import {
   addRosterRowParts,
   createGroupChevron,
   createRosterCheck,
+  type RosterGlyph,
   enemyLines,
   type EnemyLine,
   type RosterGroupRow,
@@ -45,7 +46,7 @@ export type EnemyRow = RosterGroupRow & {
   label: string;
   bg: Phaser.GameObjects.Rectangle;
   text: RosterLabelObject;
-  check: Phaser.GameObjects.Text;
+  check: RosterGlyph;
   capBg: Phaser.GameObjects.Rectangle;
   capMinus: UiRoundedRect;
   capPlus: UiRoundedRect;
