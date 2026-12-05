@@ -296,7 +296,17 @@ export function shopSkin(id: string): ShopSkin {
  * good, bad) from the shared palette, which is tuned for the dark Figma panels;
  * on a light oak sheet those inks vanish. Mapping them by role keeps one view
  * model for every panel while each material keeps its own contrast.
+ *
+ * Magic (`#60a5fa`) and epic (`#c084fc`) are catalog colours tuned for the dark
+ * panels. On the oak card the stall paints a darker jewel of the same hue.
+ * The map is keyed by that catalog hex, so one view model serves every panel
+ * and steel keeps the catalog colour.
  */
+const OAK_RARITY_JEWEL: ReadonlyMap<string, string> = new Map([
+  ["#60a5fa", "#1e40af"],
+  ["#c084fc", "#6b21a8"],
+]);
+
 type InkRole =
   | "ink"
   | "inkSoft"
@@ -318,6 +328,9 @@ const INK_ROLES: ReadonlyMap<string, InkRole> = new Map<string, InkRole>([
 
 /** A view-model colour as this material paints it (unknown colours pass through). */
 export function skinInk(skin: ShopSkin, color: string): string {
-  const role = INK_ROLES.get(color.toLowerCase());
-  return role ? skin[role] : color;
+  const key = color.toLowerCase();
+  const role = INK_ROLES.get(key);
+  if (role) return skin[role];
+  if (skin === SHOP_SKINS.trader) return OAK_RARITY_JEWEL.get(key) ?? color;
+  return color;
 }

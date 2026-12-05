@@ -365,7 +365,7 @@ export function createDetailBox(
     const plan = shrunk ? planFor(d, true) : open;
     setCardTop(card, plan?.top ?? card.baseTop);
     paintCorners(card.top, showInfo, canShrink);
-    resetCard(card, d, shownHint);
+    resetCard(card, d, shownHint, skin);
     if (d && plan) paintCard(card, d, showInfo, canShrink, plan, skin);
   };
   const shrinkTap = kit.tap(DETAIL_RIGHT - 66, top + 12, 26, 26, (event) => {
@@ -519,11 +519,16 @@ function resetCard(
   card: DetailParts,
   d: DetailView | null,
   hint: string,
+  skin: ShopSkin | undefined,
 ): void {
   const { tile, name, subline, top } = card;
   if (card.content) hideDetailContent(card.content);
   tile.setVisible(!!d?.tile);
-  if (d?.tile) tile.show(d.tile);
+  if (d?.tile) {
+    tile.show(
+      skin ? { ...d.tile, color: skinInk(skin, d.tile.color) } : d.tile,
+    );
+  }
   const textX = d?.tile ? NAME_X : TEXT_X;
   name.setPosition(textX, top + 16);
   subline.setPosition(textX, top + 46);
@@ -563,7 +568,7 @@ function paintCard(
   panel.paint(detailPlate(skin, d.borderColor));
   name
     .setColor(skin ? skin.titleInk : d.nameColor)
-    .setGlow(d.nameColor, !!d.glow);
+    .setGlow(skinInkOr(skin, d.nameColor), !!d.glow);
   // Each corner button takes 30 px of the title row, plus the card's padding.
   const buttons = (showInfo ? 30 : 0) + (showShrink ? 30 : 0);
   const nameRight = DETAIL_RIGHT - textX - buttons - 16;
