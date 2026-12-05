@@ -91,19 +91,15 @@ describe("shopPanelView", () => {
     );
   });
 
-  it("shows chips only for categories in stock", () => {
-    const s = panelSave(1);
-    const ids = filterChips(smith, s, buy()).map((c) => c.id);
-    expect(ids).toEqual(["all", "weapons", "armour", "consumables"]);
-    const bag = panelSave(1, 0, [owned(1, "copper_ring")]);
-    expect(filterChips(smith, bag, sell()).map((c) => c.id)).toEqual([
-      "all",
-      "jewellery",
-    ]);
-    // An active empty filter stays visible.
+  it("shows every category chip, whatever the list holds", () => {
+    const all = ["all", "weapons", "armour", "jewellery", "consumables"];
+    // The row is the mockup's fixed one: empty categories stay as slots, so the
+    // row does not reshuffle from one open to the next.
+    expect(filterChips(buy()).map((c) => c.id)).toEqual(all);
+    expect(filterChips(sell()).map((c) => c.id)).toEqual(all);
+    // The chosen filter is the lit one, even when its list is empty.
     expect(
-      filterChips(smith, bag, sell({ filter: "weapons" })).find((c) => c.active)
-        ?.id,
+      filterChips(sell({ filter: "weapons" })).find((c) => c.active)?.id,
     ).toBe("weapons");
   });
 

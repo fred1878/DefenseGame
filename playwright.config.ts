@@ -13,7 +13,9 @@ const MUTE_AUDIO = process.env.E2E_SOUND !== "1";
 
 /**
  * Worker defaults come from the worker/shard benchmark in docs/TESTING.md:
- * - CI: 3 workers per shard (ci.yml runs 3 shards) on 4-vCPU runners.
+ * - CI: 3 workers per job on 4-vCPU runners. ci.yml runs 4 jobs, each with the
+ *   spec files the duration plan gives it (scripts/e2e-shard-plan.mjs), not
+ *   `--shard`, which balances by test count and left one job with 2x the work.
  * - Local: one worker per core (8 cores: 2.6 min vs 10.9 min at 1 worker).
  * `E2E_WORKERS` overrides both.
  */

@@ -87,4 +87,29 @@ describe("collectInteractiveScreenRects", () => {
     ]);
     expect(collectInteractiveScreenRects(scene)).toHaveLength(1);
   });
+
+  it("skips a hidden container and the hit areas kept inside it", () => {
+    const hidden = fakeContainer([fakeInteractive("b")]);
+    (hidden as { visible?: boolean }).visible = false;
+    const scene = fakeScene([hidden, fakeInteractive("a")]);
+    expect(collectInteractiveScreenRects(scene)).toEqual([
+      { x: 0, y: 0, width: 40, height: 40 },
+    ]);
+  });
+
+  it("uses willRender so a culled object is left out", () => {
+    const culled = fakeInteractive("b") as Phaser.GameObjects.GameObject & {
+      willRender: () => boolean;
+    };
+    culled.willRender = () => false;
+    const shown = fakeInteractive("a") as Phaser.GameObjects.GameObject & {
+      willRender: () => boolean;
+    };
+    shown.willRender = () => true;
+    const camera = {} as Phaser.Cameras.Scene2D.Camera;
+    const scene = fakeScene([culled, shown]);
+    expect(collectInteractiveScreenRects(scene, { camera })).toEqual([
+      { x: 0, y: 0, width: 40, height: 40 },
+    ]);
+  });
 });

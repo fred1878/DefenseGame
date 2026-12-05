@@ -60,9 +60,9 @@
     "medianMs": 2.37,
     "minMs": 2.11,
     "objects": 308,
-    "texts": 87,
+    "texts": 18,
     "labels": 87,
-    "textures": 0,
+    "textures": 2,
     "icons": 0
   },
   {
@@ -115,9 +115,9 @@
     "medianMs": 1.76,
     "minMs": 1.71,
     "objects": 164,
-    "texts": 47,
+    "texts": 10,
     "labels": 47,
-    "textures": 0,
+    "textures": 2,
     "icons": 0
   },
   {
@@ -126,9 +126,9 @@
     "medianMs": 1.5,
     "minMs": 1.2,
     "objects": 165,
-    "texts": 55,
+    "texts": 19,
     "labels": 55,
-    "textures": 0,
+    "textures": 2,
     "icons": 0
   },
   {
@@ -137,9 +137,9 @@
     "medianMs": 1.25,
     "minMs": 1.15,
     "objects": 93,
-    "texts": 31,
+    "texts": 11,
     "labels": 31,
-    "textures": 0,
+    "textures": 2,
     "icons": 0
   }
 ]

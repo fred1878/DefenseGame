@@ -10,7 +10,12 @@ import { registerDefenseSceneE2eHostFactory } from "./defense/defenseSceneE2eHoo
 import { getDataStore, getSave } from "../core/registryKeys";
 import { saveProgress } from "../core/save/autoSave";
 import { isTownReachableReady } from "./loading/GameAssetLoader";
-import { setShowTouchInput } from "../debug/DebugState";
+import {
+  setShowHitboxes,
+  setShowTouchInput,
+  showHitboxes,
+} from "../debug/DebugState";
+import { commitLiveDebugSettings } from "../debug/saveDebugSettings";
 import {
   bootToTown,
   seedMathRandom,
@@ -202,6 +207,8 @@ describe("TownScene flows (real Phaser)", () => {
     const goldBefore = getSave(town.registry).gold;
     // The scene harness clears storage after each test, so mirror the run now
     // (what any progress persist does) before opening the menu.
+    setShowHitboxes(town.registry, true);
+    commitLiveDebugSettings(town.registry);
     saveProgress(getSave(town.registry));
     tapTown(h(), town, "town-building-town_market_stall_daylit");
     h().step(2);
@@ -217,6 +224,8 @@ describe("TownScene flows (real Phaser)", () => {
     const fresh = getSave(town.registry);
     expect(fresh.night).toBe(1);
     expect(fresh.gold).toBe(0);
+    expect(fresh.debug.showHitboxes).toBe(false);
+    expect(showHitboxes(town.registry)).toBe(false);
 
     tapTown(h(), town, "town-building-town_market_stall_daylit");
     h().step(2);
@@ -226,6 +235,8 @@ describe("TownScene flows (real Phaser)", () => {
     h().step(5);
     town = await waitForScene<TownScene>(h(), "Town");
     expect(getSave(town.registry).gold).toBe(goldBefore);
+    expect(getSave(town.registry).debug.showHitboxes).toBe(true);
+    expect(showHitboxes(town.registry)).toBe(true);
   });
 
   it("touch-input debug overlay draws town hit rects", () => {
@@ -236,6 +247,37 @@ describe("TownScene flows (real Phaser)", () => {
     expect(town.e2eIsTouchButtonPressed("start-night")).toBe(false);
     setShowTouchInput(town.registry, false);
     h().step(1);
+  });
+
+  it("closed building menus drop out of the touch debug overlay", async () => {
+    await restartTown();
+    setShowTouchInput(town.registry, true);
+    h().step(2);
+    const townOnly = town.e2eTownTouchDebugRectCount();
+    expect(townOnly).toBeGreaterThan(0);
+
+    const openAndClose = (buildingId: string, closeId: string) => {
+      tapTown(h(), town, buildingId);
+      h().step(2);
+      const open = town.e2eTownTouchDebugRectCount();
+      expect(open).not.toBe(townOnly);
+      tapTown(h(), town, closeId);
+      h().step(2);
+      expect(town.e2eTownTouchDebugRectCount()).toBe(townOnly);
+    };
+
+    // Each menu stays built after close. A later menu must not resurrect the
+    // earlier ones' hit rects on the town.
+    openAndClose("town-building-town_special_moon_brazier", "shop-close");
+    openAndClose(
+      "town-building-town_special_witchlight_beacon_daylit",
+      "spell-sort-done",
+    );
+    openAndClose("town-building-town_market_stall", "shop-close");
+
+    setShowTouchInput(town.registry, false);
+    h().step(1);
+    await restartTown();
   });
 
   it("Debug header button opens the DebugMenu over Town", async () => {

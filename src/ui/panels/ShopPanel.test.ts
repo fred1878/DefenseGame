@@ -58,6 +58,50 @@ describe("ShopPanel", () => {
     );
   });
 
+  it("keeps every chip in its own slot when the filter changes", () => {
+    const h = open("trader");
+    const row = () =>
+      ["all", "weapons", "armour", "jewellery", "consumables"].map(
+        (id) => h.panel.e2eTapTargets()[`shop-chip-${id}`]?.x,
+      );
+    // All five are drawn, so the row has the same slots on every open.
+    expect(row().every((x) => x !== undefined)).toBe(true);
+    const before = row();
+    h.tap("shop-chip-armour");
+    // The lit chip goes bold; its width was measured that way, so nothing moves.
+    expect(row()).toEqual(before);
+  });
+
+  it("keeps the row and says sold out in a category with no stock", () => {
+    // Stock with nothing in the jewellery category: that chip lists nothing.
+    const s = panelSave(2, 5000);
+    s.buildings.trader = 1;
+    s.shops.trader = [
+      { kind: "consumable", id: "fire_bomb", qty: 2 },
+      { kind: "consumable", id: "minor_healing_potion", qty: 1 },
+    ];
+    const h = open("trader", s);
+    const row = () =>
+      ["all", "weapons", "armour", "jewellery", "consumables"].map((id) => {
+        const t = h.panel.e2eTapTargets()[`shop-chip-${id}`];
+        return t ? { x: t.x, y: t.y } : null;
+      });
+    // Every category is a slot, stocked or not, from the first open.
+    expect(row().every((t) => t !== null)).toBe(true);
+    const before = row();
+    h.tap("shop-chip-jewellery");
+    expect(h.texts().join("\n")).toMatch(
+      /Sold out — new stock after the next night/,
+    );
+    // The empty list keeps the row where it was: no chip moved or vanished.
+    expect(row()).toEqual(before);
+    expect(h.ids().filter((id) => id.startsWith("shop-card-"))).toEqual([]);
+    // Picking a category that has stock lists it again in the same slots.
+    h.tap("shop-chip-consumables");
+    expect(row()).toEqual(before);
+    expect(h.ids()).toContain("shop-card-0");
+  });
+
   it("buys, buys & equips, filters, sorts and sells", () => {
     const h = open("blacksmith");
     h.tap("shop-card-0");
