@@ -255,6 +255,27 @@ describe("ShopPanel", () => {
     expect(open("blacksmith").ids()).not.toContain("shop-tab-wants");
   });
 
+  it("draws a request on the shop's own slip, band and all", () => {
+    const s = panelSave(2, 0, [owned(1, "rusty_sword")]);
+    s.shops.trader = [];
+    s.shops.requests = [
+      { kind: "base", baseId: "rusty_sword" },
+      { kind: "type", itemType: "ring", minRarity: "rare" },
+    ];
+    const h = open("trader", s);
+    h.tap("shop-tab-wants");
+    const t = h.texts().join("\n");
+    // The request's own tag and the match count sit in the tag row the stock
+    // slips use, and the band names what the payout is measured against.
+    expect(t).toContain("Any rarity");
+    expect(t).toContain("1 in bag");
+    expect(t).toContain("selling it");
+    // A request with nothing to sell says so in the band, not with an empty
+    // strip: the slip looks the same in both states.
+    expect(t).toContain("No match");
+    expect(t).toContain("Nothing in your bag");
+  });
+
   it("opens without building the detail card's slots", () => {
     const stocked = panelSave(2, 5000);
     stocked.shops.trader = [{ kind: "consumable", id: "fire_bomb", qty: 1 }];
