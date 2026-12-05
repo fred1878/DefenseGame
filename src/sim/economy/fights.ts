@@ -64,6 +64,10 @@ export type FightOutcome = {
    * apart, so `summarizeFights` reads the two separately.
    */
   endedOn?: "wall" | "player";
+  /** Perturbation label of a `sim:fights -- perturb` variant; absent otherwise. */
+  variant?: string;
+  /** The unperturbed save a variant was replayed from, for the paired read. */
+  source?: string;
 };
 
 export type FightCell = {
@@ -356,6 +360,181 @@ export function fightSummaryMarkdown(s: FightSummary): string {
     `Residuals (predicted minus real): ${pts(s.overall.residual)} overall, mean absolute ${pts(meanAbsResidual(s.byNight))} per night and ${pts(meanAbsResidual(s.byStrategy))} per strategy.`,
   ];
   return `${lines.join("\n")}\n`;
+}
+
+/** A win-rate trend over the campaign's nights. */
+export type NightTrend = {
+  fights: number;
+  firstNight: number;
+  lastNight: number;
+  /** Win-rate change per night, in win-chance points (100 = every fight). */
+  slope: number;
+  /** Standard error of `slope`, in points; null for fewer than 3 fights. */
+  se: number | null;
+};
+
+/** Least-squares slope of `points` (`y` over `x`), with its standard error. */
+function leastSquares(points: readonly { x: number; y: number }[]): {
+  slope: number;
+  se: number | null;
+} {
+  const n = points.length;
+  if (!n) return { slope: 0, se: null };
+  let meanX = 0;
+  let meanY = 0;
+  for (const p of points) {
+    meanX += p.x;
+    meanY += p.y;
+  }
+  meanX /= n;
+  meanY /= n;
+  let sxx = 0;
+  let sxy = 0;
+  for (const p of points) {
+    const dx = p.x - meanX;
+    sxx += dx * dx;
+    sxy += dx * (p.y - meanY);
+  }
+  if (sxx <= 0) return { slope: 0, se: null };
+  const slope = sxy / sxx;
+  if (n < 3) return { slope, se: null };
+  let sse = 0;
+  for (const p of points) {
+    const fit = meanY + slope * (p.x - meanX);
+    sse += (p.y - fit) ** 2;
+  }
+  return { slope, se: Math.sqrt(sse / (n - 2) / sxx) };
+}
+
+/**
+ * The real win rate's slope over nights, in win-chance points per night. The
+ * campaign's difficulty ramp is this slope; a perturbation that changes one
+ * input should move the slope, not just the level, if the input matters more
+ * on the harder nights. `report` prints it both on its own and paired against
+ * the baseline save.
+ */
+export function nightTrend(
+  rows: readonly { night: number; won: boolean }[],
+): NightTrend {
+  if (!rows.length) {
+    return { fights: 0, firstNight: 0, lastNight: 0, slope: 0, se: null };
+  }
+  const nights = rows.map((r) => r.night);
+  const trend = leastSquares(
+    rows.map((r) => ({ x: r.night, y: r.won ? 1 : 0 })),
+  );
+  return {
+    fights: rows.length,
+    firstNight: Math.min(...nights),
+    lastNight: Math.max(...nights),
+    slope: trend.slope * 100,
+    se: trend.se === null ? null : trend.se * 100,
+  };
+}
+
+/**
+ * The win-rate slope of a perturbed replay next to the same save's baseline,
+ * paired save by save: the same snapshot (and fixed-step seed) is played with
+ * one input changed, so the difference in wins is the input's own effect and
+ * its slope over nights says whether that effect grows with difficulty.
+ */
+export type PairedTrend = {
+  pairs: number;
+  /** Win-rate change per night against the baseline, in win-chance points. */
+  slope: number;
+  /** Standard error of `slope`, in points; null for fewer than 3 pairs. */
+  se: number | null;
+  /** Saves the variant won that the baseline lost, and the reverse. */
+  won: number;
+  lost: number;
+};
+
+function pairedTrend(
+  rows: readonly FightOutcome[],
+  baselineWins: ReadonlyMap<string, boolean>,
+): PairedTrend | null {
+  const points: Array<{ x: number; y: number }> = [];
+  let won = 0;
+  let lost = 0;
+  for (const r of rows) {
+    if (!r.source) continue;
+    const base = baselineWins.get(r.source);
+    if (base === undefined) continue;
+    const diff = (r.won ? 1 : 0) - (base ? 1 : 0);
+    if (diff > 0) won += 1;
+    if (diff < 0) lost += 1;
+    points.push({ x: r.night, y: diff });
+  }
+  if (!points.length) return null;
+  const trend = leastSquares(points);
+  return {
+    pairs: points.length,
+    slope: trend.slope * 100,
+    se: trend.se === null ? null : trend.se * 100,
+    won,
+    lost,
+  };
+}
+
+/** One `sim:fights -- perturb` variant's win rates. */
+export type Perturbation = {
+  variant: string;
+  fights: number;
+  /** Observed win rate. */
+  real: number;
+  trend: NightTrend;
+  /** Real win rate per night, nights ascending. */
+  byNight: Array<{ night: number; fights: number; real: number }>;
+  /** The same saves' paired comparison with the baseline. */
+  paired: PairedTrend | null;
+};
+
+export type PerturbationSummary = {
+  baseline: Perturbation;
+  /** The other variants, sorted by label. */
+  variants: Perturbation[];
+};
+
+/**
+ * One-covariate replay summary: the win rate, its slope over nights and the
+ * paired change, per variant next to the baseline. Only rows from `sim:fights
+ * -- perturb` carry a variant; ordinary replays summarise as the baseline.
+ * Returns null when no baseline rows are present.
+ */
+export function summarizePerturbations(
+  rows: readonly FightOutcome[],
+  baseline = "baseline",
+): PerturbationSummary | null {
+  const groups = groupBy(rows, (r) => r.variant ?? baseline);
+  const base = groups.get(baseline);
+  if (!base?.length) return null;
+  const baselineWins = new Map<string, boolean>();
+  for (const r of base) if (r.source) baselineWins.set(r.source, r.won);
+  const forecast = (variant: string, list: FightOutcome[]): Perturbation => {
+    const wins = list.filter((r) => r.won).length;
+    const nights = [...groupBy(list, (r) => r.night)].sort(
+      (a, b) => a[0] - b[0],
+    );
+    return {
+      variant,
+      fights: list.length,
+      real: wins / list.length,
+      trend: nightTrend(list),
+      byNight: nights.map(([night, l]) => ({
+        night,
+        fights: l.length,
+        real: l.filter((r) => r.won).length / l.length,
+      })),
+      paired: variant === baseline ? null : pairedTrend(list, baselineWins),
+    };
+  };
+  return {
+    baseline: forecast(baseline, base),
+    variants: [...groups.entries()]
+      .filter(([variant]) => variant !== baseline)
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([variant, list]) => forecast(variant, list)),
+  };
 }
 
 /** Model inputs for one fight that don't depend on the model's knobs. */
