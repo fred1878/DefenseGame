@@ -34,10 +34,6 @@
       "count": 1,
       "max": 21
     },
-    "src/combat/rules/SpellEffects.ts": {
-      "count": 1,
-      "max": 20
-    },
     "src/core/data/normalizeItems.ts": {
       "count": 2,
       "max": 21
