@@ -1,6 +1,34 @@
 import { expect, type Page, test } from "@playwright/test";
-import { gotoE2E, startDefense } from "./helpers/game";
+import { startDefense } from "./helpers/game";
+import {
+  closeBootHandle,
+  closePanelIfOpen,
+  newTownBootedPage,
+  returnToTownIfNeeded,
+  type BootHandle,
+} from "./helpers/hooks";
 import { tapGameButton, waitForTapTargets } from "./helpers/touch";
+
+// Boot once for the file: five shop visits in the same Town, not five page loads.
+test.describe.configure({ mode: "serial" });
+
+let boot: BootHandle;
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+  boot = await newTownBootedPage(browser);
+  page = boot.page;
+});
+
+test.afterAll(async () => {
+  await closeBootHandle(boot);
+});
+
+// The consumables test enters a night; the rest leave a shop open.
+test.beforeEach(async () => {
+  await returnToTownIfNeeded(page);
+  await closePanelIfOpen(page, "shop");
+});
 
 const TRADER = "town-building-town_market_stall";
 const BLACKSMITH = "town-building-town_special_moon_brazier";
@@ -32,10 +60,7 @@ async function openShopAndBuyFirst(page: Page, building: string) {
   await expect.poll(() => saveField<number>(page, "gold")).toBeLessThan(5000);
 }
 
-test("shops: buy from the trader in the night Market Stall", async ({
-  page,
-}) => {
-  await gotoE2E(page);
+test("shops: buy from the trader in the night Market Stall", async () => {
   await openShopAndBuyFirst(page, TRADER);
   await expect
     .poll(() => saveField<unknown[]>(page, "gear.items").then((i) => i.length))
@@ -50,8 +75,7 @@ test("shops: buy from the trader in the night Market Stall", async ({
   await tapGameButton(page, "shop-close");
 });
 
-test("shops: buy from the blacksmith at the Moon Brazier", async ({ page }) => {
-  await gotoE2E(page);
+test("shops: buy from the blacksmith at the Moon Brazier", async () => {
   await openShopAndBuyFirst(page, BLACKSMITH);
   await expect
     .poll(() => saveField<unknown[]>(page, "gear.items").then((i) => i.length))
@@ -70,10 +94,7 @@ test("shops: buy from the blacksmith at the Moon Brazier", async ({ page }) => {
   await tapGameButton(page, "shop-close");
 });
 
-test("shops: upgrade the trader, then pay to reroll its stock", async ({
-  page,
-}) => {
-  await gotoE2E(page);
+test("shops: upgrade the trader, then pay to reroll its stock", async () => {
   await page.evaluate(() => {
     window.__DEFENSEGAME_E2E__?.api?.setSave({ gold: 500, night: 3 });
   });
@@ -93,8 +114,7 @@ test("shops: upgrade the trader, then pay to reroll its stock", async ({
   await tapGameButton(page, "shop-close");
 });
 
-test("consumables: drink a potion in combat", async ({ page }) => {
-  await gotoE2E(page);
+test("consumables: drink a potion in combat", async () => {
   await page.evaluate(() => {
     window.__DEFENSEGAME_E2E__?.api?.setSave({
       consumables: { minor_healing_potion: 2 },
@@ -143,10 +163,7 @@ test("consumables: drink a potion in combat", async ({ page }) => {
     .not.toContain("defense-potion");
 });
 
-test("shops: sell a bag item to a trader buy request on the Wants tab", async ({
-  page,
-}) => {
-  await gotoE2E(page);
+test("shops: sell a bag item to a trader buy request on the Wants tab", async () => {
   await page.evaluate(() => {
     window.__DEFENSEGAME_E2E__?.api?.setSave({
       gold: 0,

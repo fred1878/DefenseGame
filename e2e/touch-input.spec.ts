@@ -1,5 +1,10 @@
-import { test, expect } from "@playwright/test";
-import { gotoE2E, startDefense } from "./helpers/game";
+import { test, expect, type Page } from "@playwright/test";
+import {
+  closeBootHandle,
+  newDefenseBootedPage,
+  waitCombatAttackIdle,
+  type BootHandle,
+} from "./helpers/hooks";
 import {
   dragCanvas,
   getTapTarget,
@@ -10,9 +15,31 @@ import {
 } from "./helpers/touch";
 
 test.describe("real pointer / touch input", () => {
-  test.beforeEach(async ({ page }) => {
-    await gotoE2E(page);
-    await startDefense(page);
+  // Boot (and start the night) once for the spec: every test used to pay the
+  // full page load again just to reach the same Defense HUD.
+  test.describe.configure({ mode: "serial" });
+
+  let boot: BootHandle;
+  let page: Page;
+
+  test.beforeAll(async ({ browser }) => {
+    boot = await newDefenseBootedPage(browser);
+    page = boot.page;
+  });
+
+  test.afterAll(async () => {
+    await closeBootHandle(boot);
+  });
+
+  // One shared night: clear what the previous test spawned and restore the
+  // default auto attack, so each test starts from the HUD state it expects.
+  test.beforeEach(async () => {
+    await page.evaluate(() => {
+      const api = window.__DEFENSEGAME_E2E__?.api;
+      api?.killAllEnemies();
+      api?.setAutoAttackEnabled(true);
+    });
+    await waitCombatAttackIdle(page);
     await waitForTapTargets(page, [
       "combat-atk",
       "combat-mode",
@@ -20,7 +47,7 @@ test.describe("real pointer / touch input", () => {
     ]);
   });
 
-  test("canvas tap on ATK starts melee swing", async ({ page }) => {
+  test("canvas tap on ATK starts melee swing", async () => {
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.spawnTestEnemy(48, 0),
     );
@@ -37,7 +64,7 @@ test.describe("real pointer / touch input", () => {
       .not.toBe("idle");
   });
 
-  test("MEL/RNG toggle then ranged ATK via canvas", async ({ page }) => {
+  test("MEL/RNG toggle then ranged ATK via canvas", async () => {
     // Auto attack is on by default and would fire on its own (and keep the
     // attack phase busy), so turn it off: only the ATK tap may hit.
     await waitForTapTargets(page, ["combat-auto"]);
@@ -103,7 +130,7 @@ test.describe("real pointer / touch input", () => {
       .toBeLessThan(hpBefore);
   });
 
-  test("spell slot via canvas tap fires nova", async ({ page }) => {
+  test("spell slot via canvas tap fires nova", async () => {
     await page.evaluate(() =>
       window.__DEFENSEGAME_E2E__?.api?.spawnTestEnemy(80, 40),
     );
@@ -120,7 +147,7 @@ test.describe("real pointer / touch input", () => {
       .toBeLessThan(99);
   });
 
-  test("stick does not start inside ATK cluster", async ({ page }) => {
+  test("stick does not start inside ATK cluster", async () => {
     const atk = await getTapTarget(page, "combat-atk");
     const before = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.player,
@@ -132,9 +159,7 @@ test.describe("real pointer / touch input", () => {
     );
   });
 
-  test("drag-off ATK release clears pressed visual and does not attack", async ({
-    page,
-  }) => {
+  test("drag-off ATK release clears pressed visual and does not attack", async () => {
     const atk = await getTapTarget(page, "combat-atk");
     await dragCanvas(page, atk.x, atk.y, atk.x, atk.y - 160);
     await expect
@@ -157,7 +182,7 @@ test.describe("real pointer / touch input", () => {
       .toBe("idle");
   });
 
-  test("combat-auto toggles auto attack", async ({ page }) => {
+  test("combat-auto toggles auto attack", async () => {
     await waitForTapTargets(page, ["combat-auto"]);
     const before = await page.evaluate(
       () => window.__DEFENSEGAME_E2E__?.api?.getAutoAttackEnabled() ?? false,
@@ -175,9 +200,7 @@ test.describe("real pointer / touch input", () => {
       .toBe(!before);
   });
 
-  test("@manual pointer down shows pressed visual on combat-auto", async ({
-    page,
-  }) => {
+  test("@manual pointer down shows pressed visual on combat-auto", async () => {
     await waitForTapTargets(page, ["combat-auto"]);
     const auto = await getTapTarget(page, "combat-auto");
     await holdCanvas(page, auto.x, auto.y);

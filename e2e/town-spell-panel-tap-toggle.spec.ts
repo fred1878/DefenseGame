@@ -1,12 +1,34 @@
-import { test, expect } from "@playwright/test";
-import { gotoE2E } from "./helpers/game";
+import { test, expect, type Page } from "@playwright/test";
+import {
+  closeBootHandle,
+  closePanelIfOpen,
+  newTownBootedPage,
+  type BootHandle,
+} from "./helpers/hooks";
 import { tapCanvas, waitForTapTargets } from "./helpers/touch";
 
 test.describe("town spell panel tap toggle", () => {
-  test("pool tap adds to first empty slot and tap again removes", async ({
-    page,
-  }) => {
-    await gotoE2E(page);
+  // Boot once: both tests tap the same sheet in the same Town.
+  test.describe.configure({ mode: "serial" });
+
+  let boot: BootHandle;
+  let page: Page;
+
+  test.beforeAll(async ({ browser }) => {
+    boot = await newTownBootedPage(browser);
+    page = boot.page;
+  });
+
+  test.afterAll(async () => {
+    await closeBootHandle(boot);
+  });
+
+  // The first test leaves the sheet open with empty slots.
+  test.beforeEach(async () => {
+    await closePanelIfOpen(page, "spellSort");
+  });
+
+  test("pool tap adds to first empty slot and tap again removes", async () => {
     await page.evaluate(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       api?.setSave({
@@ -65,8 +87,7 @@ test.describe("town spell panel tap toggle", () => {
       .toEqual(["", "", "", "", "", "", "", ""]);
   });
 
-  test("second tap adds spell to next free slot", async ({ page }) => {
-    await gotoE2E(page);
+  test("second tap adds spell to next free slot", async () => {
     await page.evaluate(() => {
       const api = window.__DEFENSEGAME_E2E__?.api;
       api?.setSave({
