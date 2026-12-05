@@ -58,13 +58,7 @@ describe("ally nameplate", () => {
     };
     (container as FakeGameObject).addAt = vi.fn();
 
-    const plate = createAllyNameplate(
-      asScene(scene),
-      10,
-      20,
-      "Wraith",
-      48,
-    );
+    const plate = createAllyNameplate(asScene(scene), 10, 20, "Wraith", 48);
     updateAllyNameplate(
       asScene(scene),
       plate,
