@@ -56,17 +56,21 @@ describe("spell bars", () => {
   });
 
   it("builds legal element bars with heals and a fitting filler", () => {
-    // ice_wall is not pool-selectable yet (implementation phase 5).
-    const frostLead = ["frost_nova", "deep_freeze", "cone_of_cold"];
+    // ice_wall ships with phase 5, so it leads the frost bars (12s cooldown).
+    const frostLead = ["ice_wall", "deep_freeze", "frost_nova", "cone_of_cold"];
     const filled = ["fire_nova", "heal", "arc_bomb", "flash_heal"];
     expect(elementBar(SAVE, "frost", 8)).toEqual([
       ...frostLead,
-      ...filled,
+      "fire_nova",
+      "heal",
+      "flash_heal",
       "blizzard",
     ]);
     expect(elementBar(SAVE, "frost-bolt", 8)).toEqual([
       ...frostLead,
-      ...filled,
+      "fire_nova",
+      "heal",
+      "flash_heal",
       "ice_bolt",
     ]);
     expect(elementBar(SAVE, "lightning", 8)).toEqual([
@@ -77,7 +81,9 @@ describe("spell bars", () => {
     ]);
     // Too few slots: the element spells come first.
     expect(elementBar(["ice_bolt"], "frost", 4)).toEqual([
-      ...frostLead,
+      "ice_wall",
+      "deep_freeze",
+      "frost_nova",
       "blizzard",
     ]);
     expect(elementBar([], "lightning", 8)).toEqual([

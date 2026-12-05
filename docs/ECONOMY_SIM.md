@@ -489,13 +489,13 @@ harness use:
   `combustion`, `arc_bomb`, `fire_nova` (fire's five best cooldown spells
   by damage per cooldown second), heals, then `fire_bolt`.
 - **frost**, **frost-bolt**, **lightning** (`--bars`): an element-focused bar
-  for the same save: the element's spells first (frost: `frost_nova`,
-  `deep_freeze`, `cone_of_cold`; `ice_wall` is not pool-selectable yet;
-  lightning: `chain_lightning`, `lightning_bolt`), then `heal`,
-  `flash_heal` and the save's other cooldown spells in cooldown order, then
-  one filler: `blizzard` (frost), `ice_bolt` (frost-bolt) or the save's own
-  (lightning). Every spell up to implementation phase 4 can be put on the
-  bar from night 1, so these bars are legal on every night.
+  for the same save: the element's spells first (frost: `ice_wall`,
+  `deep_freeze`, `frost_nova`, `cone_of_cold`; lightning: `chain_lightning`,
+  `lightning_bolt`), then `heal`, `flash_heal` and the save's other cooldown
+  spells in cooldown order, then one filler: `blizzard` (frost), `ice_bolt`
+  (frost-bolt) or the save's own (lightning). Every spell up to
+  implementation phase 5, including `shadowform`, can be put on the bar from
+  night 1, so these bars are legal on every night.
 
 Heals in the game auto-cast whenever they are ready, at any HP.
 
