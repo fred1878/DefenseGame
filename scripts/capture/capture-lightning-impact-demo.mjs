@@ -34,7 +34,14 @@ function trimFromSec(inputWebm, outputWebm, startSec) {
   );
 }
 
-async function recordDemo(browser, base, spellId, outputName, setupFn, castWaitMs) {
+async function recordDemo(
+  browser,
+  base,
+  spellId,
+  outputName,
+  setupFn,
+  castWaitMs,
+) {
   const outPath = path.join(OUT_DIR, outputName);
   mkdirSync(OUT_DIR, { recursive: true });
   const videoDir = path.join(repoRoot, ".capture-videos");
