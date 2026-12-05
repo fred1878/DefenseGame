@@ -13,16 +13,10 @@ import { gotoE2E, startDefense } from "./helpers/game";
 
 /**
  * The deferred batches: the effect-sheet folders plus the SFX clips. The gate's
- * own FX art sits directly in `assets/combat/fx`, so these globs leave it alone.
+ * own FX art sits directly in `assets/combat/fx`, so this pattern leaves it alone.
  */
-const DEFERRED_URLS = [
-  "**/assets/combat/fx/holy/**",
-  "**/assets/combat/fx/ice/**",
-  "**/assets/combat/fx/pvfx/**",
-  "**/assets/combat/fx/melee/**",
-  "**/assets/combat/fx/smoke/**",
-  "**/assets/audio/sfx/**",
-];
+const DEFERRED_URLS =
+  /\/assets\/(?:combat\/fx\/(?:holy|ice|pvfx|melee|smoke)|audio\/sfx)\//;
 
 /** One deferred melee sheet: enough to show the night fetched the batch. */
 const DEFERRED_TEXTURE = "fx_melee_grunt";

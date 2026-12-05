@@ -514,7 +514,7 @@ describe("a night that interrupts the town prefetch", () => {
     const scene = fakeScene(fakeLoader(0), {
       [DEFENSE_ASSETS_READY_KEY]: true,
     });
-    (scene.cache.audio as { exists: () => boolean }).exists = () => {
+    (scene.cache.audio as unknown as { exists: () => boolean }).exists = () => {
       throw new Error("audio gone");
     };
 
