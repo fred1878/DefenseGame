@@ -466,6 +466,16 @@ advanced. `report` and `fit` rate every save with `playerPower` on its gear,
 talent stats and talent abilities — the same call the economy sim makes — so a
 behaviour-only talent (Ignite, Powder Keg, Wide Arc) moves the prediction too;
 the save's bar is the model's default one, not the `--bars` variant.
+
+`report` also prints what ended every lost fight — the wall or the player,
+from the fight's last frame (`endWallHp` / `endPlayerHp`) — and splits the
+strategies at the pair of nights where the wall's share of losses moves most
+(`regimeShift`, `byRegime`). That is the "which build is good when" table
+the per-night win rate cannot give: a smooth difficulty ramp keeps the share
+flat, so a night that starts knocking walls down changes what the night tests
+(survivability to clear speed), and the two regimes' strategies are not
+comparable in win rate alone.
+
 Each fight also records the game's damage tally by damage type
 (`impact` = weapon; elements = spells, procs, bombs), the same damage by
 source (`bySource`: a spell id, its DoTs included; `melee` / `ranged`

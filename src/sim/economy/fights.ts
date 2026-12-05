@@ -57,11 +57,23 @@ export type FightOutcome = {
   tier: string;
   predicted: number;
   won: boolean;
+  /**
+   * What ended a lost fight, from the fight's last frame: the wall fell or the
+   * player died. Absent when the row has no last frame (older runs) or the
+   * fight was won. A model with one win chance per night cannot tell these
+   * apart, so `summarizeFights` reads the two separately.
+   */
+  endedOn?: "wall" | "player";
 };
 
 export type FightCell = {
   fights: number;
   wins: number;
+  lost: number;
+  /** Lost fights whose last frame had the wall at or below 0 HP. */
+  wallLosses: number;
+  /** Lost fights whose last frame had the player at or below 0 HP. */
+  playerLosses: number;
   /** Mean predicted win chance. */
   predicted: number;
   /** Observed win rate. */
@@ -93,6 +105,11 @@ export function brierScore(rows: readonly FightOutcome[]): number {
 
 function cell(rows: readonly FightOutcome[]): FightCell {
   const wins = rows.filter((r) => r.won).length;
+  const lost = rows.length - wins;
+  const wallLosses = rows.filter((r) => !r.won && r.endedOn === "wall").length;
+  const playerLosses = rows.filter(
+    (r) => !r.won && r.endedOn === "player",
+  ).length;
   const predicted = rows.length
     ? rows.reduce((a, r) => a + r.predicted, 0) / rows.length
     : 0;
@@ -100,11 +117,87 @@ function cell(rows: readonly FightOutcome[]): FightCell {
   return {
     fights: rows.length,
     wins,
+    lost,
+    wallLosses,
+    playerLosses,
     predicted,
     real,
     residual: predicted - real,
   };
 }
+
+/** Share of a cell's lost fights that ended with the wall gone. */
+export function wallLossShare(c: FightCell): number {
+  return c.lost ? c.wallLosses / c.lost : 0;
+}
+
+/** The two regimes a night-on-night shift in the loss cause splits off. */
+export type RegimeShift = {
+  /** Last night of the first regime. */
+  before: number;
+  /** First night of the second regime. */
+  after: number;
+  wallShareBefore: number;
+  wallShareAfter: number;
+  realBefore: number;
+  realAfter: number;
+};
+
+/**
+ * The adjacent pair of nights where what ends a lost fight changes most: the
+ * shift in the wall's share of losses. A campaign whose difficulty ramps
+ * smoothly does not move that share, so a night that starts knocking walls
+ * down is a change in what the night tests (survivability → clear speed)
+ * rather than a harder version of the same test. `report` splits the
+ * strategies there, because a single win chance per night cannot express it.
+ * Nights with fewer than three losses on either side are skipped (one loss
+ * would read as a 100% share), and no shift is reported when the largest
+ * move is no move at all.
+ */
+export function findRegimeShift(
+  byNight: readonly ({ night: number } & FightCell)[],
+): RegimeShift | null {
+  let best: RegimeShift | null = null;
+  for (let i = 1; i < byNight.length; i++) {
+    const a = byNight[i - 1]!;
+    const b = byNight[i]!;
+    if (a.lost < 3 || b.lost < 3) continue;
+    const move = wallLossShare(b) - wallLossShare(a);
+    const widest = best
+      ? Math.abs(best.wallShareAfter - best.wallShareBefore)
+      : -1;
+    if (Math.abs(move) > widest) {
+      best = {
+        before: a.night,
+        after: b.night,
+        wallShareBefore: wallLossShare(a),
+        wallShareAfter: wallLossShare(b),
+        realBefore: a.real,
+        realAfter: b.real,
+      };
+    }
+  }
+  return best && best.wallShareAfter !== best.wallShareBefore ? best : null;
+}
+
+/** z of the change in win rate between two cells (pooled proportion). */
+function proportionZ(a: FightCell, b: FightCell): number {
+  if (!a.fights || !b.fights) return 0;
+  const p = (a.wins + b.wins) / (a.fights + b.fights);
+  const se = Math.sqrt(p * (1 - p) * (1 / a.fights + 1 / b.fights));
+  return se ? (b.real - a.real) / se : 0;
+}
+
+/** One strategy's record on either side of a `RegimeShift`. */
+export type RegimeRow = {
+  strategy: string;
+  before: FightCell;
+  after: FightCell;
+  /** Change in real win rate across the shift. */
+  deltaReal: number;
+  /** z of that change; −2 is a step down, not a place in the ranking. */
+  z: number;
+};
 
 function groupBy<K extends string | number>(
   rows: readonly FightOutcome[],
@@ -129,6 +222,10 @@ export type FightSummary = {
   byStrategy: Array<{ strategy: string } & FightCell>;
   /** Night × strategy cells, nights ascending. */
   byNightStrategy: Array<{ night: number; strategy: string } & FightCell>;
+  /** Where the loss cause steps, or null when it does not move. */
+  regimeShift: RegimeShift | null;
+  /** Each strategy on either side of the shift, worst z first. */
+  byRegime: RegimeRow[];
 };
 
 /** Predicted vs real win rates overall, per night, per strategy and per both. */
@@ -137,14 +234,14 @@ export function summarizeFights(rows: readonly FightOutcome[]): FightSummary {
   const strategies = [...groupBy(rows, (r) => r.strategy)].sort((a, b) =>
     a[0].localeCompare(b[0]),
   );
+  const byNight = nights.map(([night, list]) => ({ night, ...cell(list) }));
+  const shift = findRegimeShift(byNight);
   return {
     fights: rows.length,
     logLoss: logLoss(rows),
     brier: brierScore(rows),
-    overall: rows.length
-      ? cell(rows)
-      : { fights: 0, wins: 0, predicted: 0, real: 0, residual: 0 },
-    byNight: nights.map(([night, list]) => ({ night, ...cell(list) })),
+    overall: cell(rows),
+    byNight,
     byStrategy: strategies.map(([strategy, list]) => ({
       strategy,
       ...cell(list),
@@ -154,6 +251,23 @@ export function summarizeFights(rows: readonly FightOutcome[]): FightSummary {
         .sort((a, b) => a[0].localeCompare(b[0]))
         .map(([strategy, l]) => ({ night, strategy, ...cell(l) })),
     ),
+    regimeShift: shift,
+    byRegime: shift
+      ? strategies
+          .map(([strategy, list]) => {
+            const before = cell(list.filter((r) => r.night <= shift.before));
+            const after = cell(list.filter((r) => r.night >= shift.after));
+            return {
+              strategy,
+              before,
+              after,
+              deltaReal: after.real - before.real,
+              z: proportionZ(before, after),
+            };
+          })
+          .filter((r) => r.before.fights > 0 && r.after.fights > 0)
+          .sort((a, b) => a.z - b.z)
+      : [],
   };
 }
 
@@ -169,6 +283,9 @@ function meanAbsResidual(cells: readonly FightCell[]): number {
 
 /** Markdown tables for a summary (predicted / real / residual per night and strategy). */
 export function fightSummaryMarkdown(s: FightSummary): string {
+  const shift = s.regimeShift;
+  const causes = s.byNight.some((c) => c.wallLosses + c.playerLosses > 0);
+  const unknown = s.byNight.some((c) => c.lost > c.wallLosses + c.playerLosses);
   const lines = [
     `Fights: ${s.fights}. Predicted ${pct(s.overall.predicted)}, real ${s.overall.fights ? pct(s.overall.real) : "–"}. Log loss ${s.logLoss.toFixed(3)}, Brier ${s.brier.toFixed(3)}.`,
     "",
@@ -178,6 +295,23 @@ export function fightSummaryMarkdown(s: FightSummary): string {
       (c) =>
         `| ${c.night} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.real)} | ${pts(c.residual)} |`,
     ),
+    ...(causes
+      ? [
+          "",
+          "| Night | Losses | Wall fell | Player died |",
+          "|---|---|---|---|",
+          ...s.byNight.map(
+            (c) =>
+              `| ${c.night} | ${c.lost} | ${c.wallLosses} | ${c.playerLosses} |`,
+          ),
+          ...(unknown
+            ? [
+                "",
+                "Losses with neither side at 0 HP on the last frame (a capped night) count in Losses only.",
+              ]
+            : []),
+        ]
+      : []),
     "",
     "| Strategy | Fights | Predicted | Real | Residual |",
     "|---|---|---|---|---|",
@@ -193,6 +327,19 @@ export function fightSummaryMarkdown(s: FightSummary): string {
         `| ${c.night} | ${c.strategy} | ${c.fights} | ${pct(c.predicted)} | ${pct(c.real)} | ${pts(c.residual)} |`,
     ),
     "",
+    ...(shift
+      ? [
+          `Regime shift at ${shift.before} → ${shift.after}: the wall's share of losses moves ${pct(shift.wallShareBefore)} → ${pct(shift.wallShareAfter)} while the real win rate moves ${pct(shift.realBefore)} → ${pct(shift.realAfter)}.`,
+          "",
+          "| Strategy | Before | After | Δ | z |",
+          "|---|---|---|---|---|",
+          ...s.byRegime.map(
+            (r) =>
+              `| ${r.strategy} | ${pct(r.before.real)} | ${pct(r.after.real)} | ${pts(r.deltaReal)} | ${r.z.toFixed(1)} |`,
+          ),
+          "",
+        ]
+      : []),
     `Residuals (predicted minus real): ${pts(s.overall.residual)} overall, mean absolute ${pts(meanAbsResidual(s.byNight))} per night and ${pts(meanAbsResidual(s.byStrategy))} per strategy.`,
   ];
   return `${lines.join("\n")}\n`;

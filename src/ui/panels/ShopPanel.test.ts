@@ -397,8 +397,17 @@ describe("ShopPanel", () => {
     expect(h.save().gold).toBe(
       gold - panelBuildings.blacksmith.costByLevel[0]!,
     );
-    // The sheet gives the grid back; the belt reads the new rank.
+    // The sheet keeps the level it bought on screen — what it changed, what it
+    // cost and the smith's line about it — so it offers only the way back.
+    const bought = h.texts().join("\n");
+    expect(bought).toContain("Level 1 bought");
+    expect(bought).toContain(
+      `PAID ${panelBuildings.blacksmith.costByLevel[0]}g`,
+    );
+    expect(bought).toContain("Try not to break the good one.");
     expect(h.ids()).not.toContain("shop-upgrade-confirm");
+    h.tap("shop-upgrade-close");
+    // Back on the grid, the belt reads the new rank.
     expect(h.texts().join("\n")).toMatch(/LV 1 \/ 3/);
     h.tap("shop-close");
   });
@@ -421,6 +430,22 @@ describe("ShopPanel", () => {
     );
   });
 
+  it("roasts a short purse and prices the path to the cap", () => {
+    const h = open("blacksmith", panelSave(1, 0));
+    h.tap("shop-level-upgrade");
+    const t = h.texts().join("\n");
+    expect(t).toContain(
+      `Short ${panelBuildings.blacksmith.costByLevel[0]}g. The forge doesn't run a tab.`,
+    );
+    const toMax = panelBuildings.blacksmith.costByLevel.reduce(
+      (a, b) => a + b,
+      0,
+    );
+    expect(t).toContain(
+      `PAID 0g · THIS LEVEL ${panelBuildings.blacksmith.costByLevel[0]}g · ${toMax}g TO MAX (${panelBuildings.blacksmith.maxLevel} MORE)`,
+    );
+  });
+
   it("leaves the confirm disabled while the purse is short", () => {
     const h = open("blacksmith", panelSave(1, 0));
     h.tap("shop-level-upgrade");
@@ -429,6 +454,22 @@ describe("ShopPanel", () => {
     );
     expect(h.ids()).not.toContain("shop-upgrade-confirm");
     expect(h.save().buildings.blacksmith ?? 0).toBe(0);
+  });
+
+  it("takes a second close and a second reopen as no-ops", () => {
+    const h = open("trader");
+    // Already open: reopening has nothing to resume.
+    h.panel.reopen();
+    h.tap("shop-level-upgrade");
+    expect(h.ids()).toContain("shop-upgrade-confirm");
+    h.tap("shop-close");
+    // The overlay closed itself on the tap; closing again must not dismiss twice.
+    h.panel.close();
+    expect(h.onDismiss).toHaveBeenCalledTimes(1);
+    h.panel.reopen();
+    expect(h.ids()).toContain("shop-chip-all");
+    // A reopened panel starts with the sheet shut.
+    expect(h.ids()).not.toContain("shop-upgrade-confirm");
   });
 
   it("refuses to reopen after destroy", () => {
