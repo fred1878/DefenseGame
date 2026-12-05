@@ -50,6 +50,14 @@ export const PVFX_FX_ASSETS = [
     frameRate: 1000 / 60,
   },
   {
+    key: "fx_pvfx_lightning_impact",
+    file: "projectiles-lightning-bolt-impact.png",
+    frameWidth: 64,
+    frameHeight: 64,
+    frameCount: 10,
+    frameRate: 1000 / 60,
+  },
+  {
     key: "fx_pvfx_crit_hit",
     file: "impacts-crit-hit.png",
     frameWidth: 96,
@@ -145,6 +153,7 @@ export const PVFX_TEXTURE = {
   arrowFlight: "fx_pvfx_arrow_flight",
   fireballFlight: "fx_pvfx_fireball_flight",
   lightningFlight: "fx_pvfx_lightning_flight",
+  lightningImpact: "fx_pvfx_lightning_impact",
   critHit: "fx_pvfx_crit_hit",
   holyCast: "fx_pvfx_holy_cast",
   shadowCast: "fx_pvfx_shadow_cast",
@@ -165,6 +174,7 @@ export const PVFX_ANIM = {
   arrowFlight: "pvfx_arrow_flight",
   fireballFlight: "pvfx_fireball_flight",
   lightningFlight: "pvfx_lightning_flight",
+  lightningImpact: "pvfx_lightning_impact",
   critHit: "pvfx_crit_hit",
   holyCast: "pvfx_holy_cast",
   shadowCast: "pvfx_shadow_cast",
@@ -372,6 +382,11 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
       anim: PVFX_ANIM.firePillar,
       texture: PVFX_TEXTURE.firePillar,
       key: PVFX_TEXTURE.firePillar,
+    },
+    {
+      anim: PVFX_ANIM.lightningImpact,
+      texture: PVFX_TEXTURE.lightningImpact,
+      key: PVFX_TEXTURE.lightningImpact,
     },
   ] as const) {
     const entry = PVFX_FX_ASSETS.find((a) => a.key === oneShot.key)!;

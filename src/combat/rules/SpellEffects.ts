@@ -50,7 +50,15 @@ import {
 } from "../fx/SpellIceBoltProjectileFx";
 import { attachPvfxProjectileFx } from "../fx/SpellPvfxProjectileFx";
 import {
+  CHAIN_LIGHTNING_SPELL_ID,
+  LIGHTNING_BOLT_SPELL_ID,
+  playLightningBoltImpactFx,
+} from "../fx/SpellLightningBoltImpactFx";
+import {
+  assertPvfxClipReady,
+  PVFX_ANIM,
   PVFX_TEXTURE,
+  pvfxPackLoaded,
   spellProjectileTextureKey,
 } from "../../content/combatPvfxAssets";
 import { spellBlastRadiusWu, spellConeRangeWu } from "./spellRadius";
@@ -174,6 +182,18 @@ export function spawnSpellProjectile(
     textureKey === PVFX_TEXTURE.fireballFlight ||
     textureKey === PVFX_TEXTURE.lightningFlight
   ) {
+    if (
+      textureKey === PVFX_TEXTURE.lightningFlight &&
+      (def.id === LIGHTNING_BOLT_SPELL_ID ||
+        def.id === CHAIN_LIGHTNING_SPELL_ID)
+    ) {
+      assertPvfxClipReady(
+        scene,
+        PVFX_TEXTURE.lightningImpact,
+        PVFX_ANIM.lightningImpact,
+        `${def.id} impact`,
+      );
+    }
     attachPvfxProjectileFx(scene, projectile, textureKey);
   }
   return projectile;
@@ -516,6 +536,9 @@ export function applyChainLightning(
     worldUnit(spellChainKnockback(def), scene.registry),
   );
   applyHopHit(start.id);
+  if (def.id === CHAIN_LIGHTNING_SPELL_ID && pvfxPackLoaded(scene)) {
+    playLightningBoltImpactFx(scene, start.x, start.y);
+  }
   let fromX = start.x;
   let fromY = start.y;
   for (const hop of chain) {
@@ -532,6 +555,9 @@ export function applyChainLightning(
       worldUnit(spellChainHopKnockback(def), scene.registry),
     );
     applyHopHit(full.id);
+    if (def.id === CHAIN_LIGHTNING_SPELL_ID && pvfxPackLoaded(scene)) {
+      playLightningBoltImpactFx(scene, hop.x, hop.y);
+    }
     fromX = hop.x;
     fromY = hop.y;
   }
