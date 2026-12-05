@@ -14,7 +14,14 @@
 //   npm run sim:fights -- sweep DIR [DIR...]    one knob's log-loss curve, others pinned
 //       [--knob crowdControl] [--values 0,0.1,...] [--min-night 13] [--model x.json] [--out sweep.json]
 //   npm run sim:fights -- tally DIR [DIR...]    damage tally vs the model's DPS
+//   npm run sim:fights -- perturb DIR          replay DIR's saves with one input changed
+//       [--wall 1.25,0.8] [--armour 1.25,0.8] [--no-control]
+//       [--strategies balanced] [--tiers p50] [--nights 7,10,12]
 //   (report, fit and tally also take --model fitted.json)
+// `perturb` is the one-covariate experiment: the same save is replayed
+// (same night/tier/repeat seed) with wall HP or every item's armour scaled,
+// or the bar's control spells swapped out, and the report reads the win-rate
+// slope by night next to the baseline and paired save by save.
 //
 // `run` plays the economy sim per strategy, saves the starting save of each
 // chosen night at low / median / high power (and, with --behind, a save from
@@ -59,7 +66,16 @@ const entry = path.join(
 );
 fs.writeFileSync(
   entry,
-  ["simulate", "simData", "power", "fights", "spellBars", "schoolBuilds"]
+  [
+    "simulate",
+    "simData",
+    "power",
+    "fights",
+    "spellBars",
+    "schoolBuilds",
+    "perturb",
+    "talentLogic",
+  ]
     .map(
       (m) =>
         `export * as ${m} from ${JSON.stringify(path.join(root, "src/sim/economy", `${m}.ts`))};`,
@@ -71,10 +87,21 @@ const { module: lib } = await runnerImport(entry, {
   configFile: false,
   logLevel: "error",
 });
-const { simulate: sim, simData, power, fights, spellBars, schoolBuilds } = lib;
+const {
+  simulate: sim,
+  simData,
+  power,
+  fights,
+  spellBars,
+  schoolBuilds,
+  perturb,
+  talentLogic,
+} = lib;
 
 const argv = process.argv.slice(2);
-const command = ["run", "report", "fit", "sweep", "tally"].includes(argv[0])
+const command = ["run", "report", "fit", "sweep", "tally", "perturb"].includes(
+  argv[0],
+)
   ? argv.shift()
   : "run";
 const flags = new Map();
@@ -88,6 +115,7 @@ for (let i = 0; i < argv.length; i++) {
       "--build",
       "--full-cast",
       "--no-auto-attack",
+      "--no-control",
       "--per-regime",
       "--realtime",
       "--resume",
@@ -164,14 +192,7 @@ function withBars(snaps, bars) {
           ...snap,
           id: snap.id.replace(snap.strategy, `${snap.strategy}/${bar}`),
           strategy: `${snap.strategy}/${bar}`,
-          save: {
-            ...snap.save,
-            spellBar: {
-              ...snap.save.spellBar,
-              slots,
-              autoCastSpellIds: [...slots],
-            },
-          },
+          save: perturb.withBar(snap.save, slots),
         };
       }),
     ),
@@ -208,10 +229,8 @@ function withSchools(data, snaps, schools) {
 function forReplay(data, save) {
   const slots = barOrder(save.spellBar.slots, "cooldown");
   return {
-    save: {
-      ...save,
-      spellBar: { ...save.spellBar, slots, autoCastSpellIds: [...slots] },
-    },
+    // The save carries pages, so the bar edit has to go through them.
+    save: perturb.withBar(save, slots),
     mode: modeFor(data, save),
   };
 }
@@ -321,6 +340,8 @@ function outcomes(dirs, model) {
       rows.push({
         night: r.night,
         strategy: snap.strategy,
+        variant: snap.variant,
+        source: snap.source,
         tier: snap.tier,
         won: r.won,
         endedOn: endedOn(r),
@@ -426,16 +447,7 @@ function runFights() {
   console.log(
     `${snaps.length} snapshots × ${repeats} → ${path.relative(root, out)}`,
   );
-  if (
-    flags.has("--build") ||
-    !fs.existsSync(path.join(root, "dist/index.html"))
-  ) {
-    const b = spawnSync("npm", ["run", "build:e2e"], {
-      cwd: root,
-      stdio: "inherit",
-    });
-    if (b.status !== 0) process.exit(b.status ?? 1);
-  }
+  ensureBuild();
   const results = path.join(out, "results.jsonl");
   // --resume: keep finished fights and play only the snapshots missing a
   // result (needs the same snapshots, e.g. with --saves).
@@ -472,7 +484,28 @@ function runFights() {
  * @manual spec (playwright.config.ts filters those under CI) and commit a
  * 0-fight sweep as if it were evidence.
  */
-function playFights({ out, toPlay, results, dataDir, repeats }) {
+function ensureBuild() {
+  if (
+    flags.has("--build") ||
+    !fs.existsSync(path.join(root, "dist/index.html"))
+  ) {
+    const b = spawnSync("npm", ["run", "build:e2e"], {
+      cwd: root,
+      stdio: "inherit",
+    });
+    if (b.status !== 0) process.exit(b.status ?? 1);
+  }
+}
+
+/** `done` prints the out folder's summary (the perturb report overrides it). */
+function playFights({
+  out,
+  toPlay,
+  results,
+  dataDir,
+  repeats,
+  done = () => report([out]),
+}) {
   const p = spawnSync(
     "npx",
     [
@@ -507,10 +540,10 @@ function playFights({ out, toPlay, results, dataDir, repeats }) {
     : 0;
   if (p.status !== 0 || played === 0) {
     console.warn(`playwright exited ${p.status}; ${played} fight(s) recorded`);
-    report([out]);
+    done();
     process.exit(p.status || 1);
   }
-  report([out]);
+  done();
 }
 
 /** `--model file.json` (a fitted model, partial is fine) over the defaults. */
@@ -712,8 +745,258 @@ function tally(dirs) {
   if (out) fs.writeFileSync(out, JSON.stringify(perFight));
 }
 
+/**
+ * One-covariate settings: the wall / armour factors (positive, not 1) and
+ * whether the control swap is replayed, plus which saves to replay.
+ */
+function perturbSettings() {
+  const factor = (f) => Number.isFinite(f) && f > 0 && f !== 1;
+  return {
+    walls: list("--wall", "1.25,0.8").map(Number).filter(factor),
+    armours: list("--armour", "1.25,0.8").map(Number).filter(factor),
+    control: !flags.has("--no-control"),
+    strategies: list("--strategies", "balanced"),
+    tiers: list("--tiers", "p50"),
+    nights: flags.has("--nights") ? list("--nights", "").map(Number) : null,
+  };
+}
+
+const safeName = (text) => text.replace(/[^\w.-]+/g, "_");
+
+/**
+ * Player power the save's own bar gives (the model's default bar would keep a
+ * control swap invisible), so the covariate columns read the game's input.
+ */
+function barPower(data, save) {
+  return power.playerPower(
+    data.catalog,
+    save.gear,
+    power.DEFAULT_POWER_MODEL,
+    talentLogic.talentBonus(data.talents, save.talents),
+    talentLogic.talentAbilities(data.talents, save.talents),
+    save.spellBar.slots,
+  );
+}
+
+/** The variants a run is replayed as: the baseline and one input each. */
+function perturbVariants({ walls, armours, control }) {
+  return [
+    { name: "baseline" },
+    ...walls.map((f) => ({ name: `wall×${f}`, wall: f })),
+    ...armours.map((f) => ({ name: `armour×${f}`, armour: f })),
+    ...(control ? [{ name: "control-swap", control: true }] : []),
+  ];
+}
+
+/** One variant's save: the one input it changes, and nothing else. */
+function perturbSave(v, save) {
+  if (v.wall) return perturb.withWallHp(save, v.wall);
+  if (v.control) return perturb.withControlSwapped(save);
+  return save;
+}
+
+/**
+ * Every variant's snapshots and covariate means, plus the data overrides
+ * each variant is played under: armour variants get their own items.json,
+ * the other variants the run's own overrides (if any).
+ */
+function perturbSnapshots(base, variants, sourceOverrides, baseItems) {
+  const covariates = new Map();
+  const groups = new Map();
+  const snaps = [];
+  for (const v of variants) {
+    const overrides = v.armour
+      ? {
+          ...(sourceOverrides ?? {}),
+          items: perturb.withScaledArmour(baseItems, v.armour),
+        }
+      : sourceOverrides;
+    const key = v.armour ? v.name : "source";
+    const group = groups.get(key) ?? { overrides, snaps: [] };
+    groups.set(key, group);
+    const { data } = loadData(overrides);
+    const samples = [];
+    covariates.set(v.name, samples);
+    for (const s of base) {
+      const save = v.armour ? s.save : perturbSave(v, s.save);
+      const snap = {
+        ...s,
+        id: `${s.id}#${v.name}`,
+        source: s.id,
+        variant: v.name,
+        save,
+        mode: modeFor(data, save),
+      };
+      snaps.push(snap);
+      group.snaps.push(snap);
+      const own = barPower(data, save);
+      samples.push({
+        wallHp: save.townWallHpMax,
+        ehp: own.ehp,
+        control: own.ccUptime,
+        dps: own.offenceDps,
+      });
+    }
+  }
+  return { covariates, groups, snaps };
+}
+
+/** The variants with the mean input each one was replayed with. */
+function perturbTable(variants, covariates) {
+  const mean = (l, k) => l.reduce((a, x) => a + x[k], 0) / l.length;
+  return variants.map((v) => {
+    const l = covariates.get(v.name);
+    return {
+      name: v.name,
+      wall: v.wall ?? null,
+      armour: v.armour ?? null,
+      control: Boolean(v.control),
+      covariate: {
+        wallHp: mean(l, "wallHp"),
+        ehp: mean(l, "ehp"),
+        control: mean(l, "control"),
+        dps: mean(l, "dps"),
+      },
+    };
+  });
+}
+
+/** Each data group's override files, as the game reads /data/<name>.json. */
+function writePerturbData(out, groups) {
+  for (const [key, g] of groups) {
+    g.dataDir = "";
+    if (!g.overrides) continue;
+    const folder = path.join(out, "data", safeName(key));
+    fs.mkdirSync(folder, { recursive: true });
+    for (const name of [...GAME_FILES, "items"]) {
+      if (!(name in g.overrides)) continue;
+      fs.writeFileSync(
+        path.join(folder, `${name}.json`),
+        JSON.stringify(g.overrides[name]),
+      );
+    }
+    g.dataDir = folder;
+  }
+}
+
+/**
+ * Replay one run's saves with exactly one input changed: wall HP, every
+ * item's armour (served as an items.json data override) or the bar's control
+ * spells swapped out. The same night/tier/repeat seed is replayed for every
+ * variant, so a paired win difference is that one input's effect, and its
+ * slope over nights says whether the effect grows with difficulty.
+ */
+function runPerturb(dirs) {
+  const dir = dirs[0];
+  if (!dir) throw new Error("perturb needs a run folder (snapshots.json)");
+  const settings = perturbSettings();
+  const { strategies, tiers, nights } = settings;
+  const source = JSON.parse(
+    fs.readFileSync(path.join(dir, "snapshots.json"), "utf8"),
+  );
+  const base = source.filter(
+    (s) =>
+      strategies.includes(s.strategy) &&
+      tiers.includes(s.tier) &&
+      (!nights || nights.includes(s.night)),
+  );
+  if (!base.length)
+    throw new Error(
+      `no saves in ${dir} for ${strategies.join(",")} / ${tiers.join(",")}`,
+    );
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  const out = path.resolve(root, flag("--out", `sim-output/perturb/${stamp}`));
+  fs.mkdirSync(out, { recursive: true });
+  const variants = perturbVariants(settings);
+  const sourceOverrides = readOverrides(dir);
+  const { covariates, groups, snaps } = perturbSnapshots(
+    base,
+    variants,
+    sourceOverrides,
+    loadData(sourceOverrides).raw.items,
+  );
+  fs.writeFileSync(
+    path.join(out, "variants.json"),
+    `${JSON.stringify(perturbTable(variants, covariates), null, 1)}\n`,
+  );
+  writePerturbData(out, groups);
+  fs.writeFileSync(
+    path.join(out, "snapshots.json"),
+    `${JSON.stringify(snaps)}\n`,
+  );
+  const results = path.join(out, "results.jsonl");
+  fs.rmSync(results, { force: true });
+  ensureBuild();
+  const repeats = Number(flag("--repeats", "1"));
+  for (const [key, g] of groups) {
+    const toPlay = path.join(out, `pending-${safeName(key)}.json`);
+    fs.writeFileSync(toPlay, JSON.stringify(g.snaps));
+    console.log(
+      `${g.snaps.length} ${key} snapshots → ${path.relative(root, out)}`,
+    );
+    playFights({
+      out,
+      toPlay,
+      results,
+      dataDir: g.dataDir,
+      repeats,
+      done: () => {},
+    });
+  }
+  perturbReport([out]);
+}
+
+/** Win rates, slopes by night and the paired change, one row per variant. */
+function perturbReport(dirs) {
+  const out = dirs[0];
+  const variants = JSON.parse(
+    fs.readFileSync(path.join(out, "variants.json"), "utf8"),
+  );
+  const covariate = new Map(variants.map((v) => [v.name, v.covariate]));
+  const summary = fights.summarizePerturbations(outcomes(dirs, modelFlag()));
+  if (!summary) {
+    console.log("no baseline fights");
+    return;
+  }
+  const pct = (x) => `${Math.round(100 * x)}%`;
+  const pts = (x) => `${x >= 0 ? "+" : ""}${x.toFixed(1)}`;
+  const se = (x) => (x === null ? "" : ` ± ${x.toFixed(1)}`);
+  const z = (p) =>
+    p.paired?.se ? (p.paired.slope / p.paired.se).toFixed(1) : "–";
+  const all = [summary.baseline, ...summary.variants];
+  const lines = [
+    "# One-covariate replay",
+    "",
+    `Baseline: ${summary.baseline.fights} fights (nights ${summary.baseline.trend.firstNight}–${summary.baseline.trend.lastNight}), ${pct(summary.baseline.real)} won, slope ${pts(summary.baseline.trend.slope)}${se(summary.baseline.trend.se)} win points a night.`,
+    "",
+    "Every variant is the same save with one input changed. Paired compares it with the baseline save by save (same night, tier and seed); z is the paired slope over its own standard error.",
+    "",
+    "| Variant | Wall HP | EHP | Control | Offence DPS | Fights | Real | Slope (points/night) | Paired Δ slope | Won / lost pairs | z |",
+    "|---|---|---|---|---|---|---|---|---|---|---|",
+    ...all.map((p) => {
+      const c = covariate.get(p.variant);
+      return `| ${p.variant} | ${Math.round(c.wallHp)} | ${Math.round(c.ehp)} | ${pct(c.control)} | ${Math.round(c.dps)} | ${p.fights} | ${pct(p.real)} | ${pts(p.trend.slope)}${se(p.trend.se)} | ${p.paired ? `${pts(p.paired.slope)}${se(p.paired.se)}` : "–"} | ${p.paired ? `${p.paired.won} / ${p.paired.lost}` : "–"} | ${z(p)} |`;
+    }),
+    "",
+    `| Night | ${all.map((p) => p.variant).join(" | ")} |`,
+    `|---|${all.map(() => "---").join("|")}|`,
+    ...summary.baseline.byNight.map((n) => {
+      const cells = all.map((p) => {
+        const cell = p.byNight.find((c) => c.night === n.night);
+        return cell ? pct(cell.real) : "–";
+      });
+      return `| ${n.night} | ${cells.join(" | ")} |`;
+    }),
+    "",
+  ];
+  const text = `${lines.join("\n")}\n`;
+  fs.writeFileSync(path.join(out, "summary.md"), text);
+  console.log(text);
+}
+
 if (command === "run") runFights();
 else if (command === "tally") tally(positional);
+else if (command === "perturb") runPerturb(positional);
 else if (command === "report") report(positional);
 else if (command === "sweep") sweepKnob(positional);
 else runFit(positional);
