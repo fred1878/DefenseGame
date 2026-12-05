@@ -300,11 +300,7 @@ function connectorFor(
   // A same-column drop would bisect the name. Step it outside the name's
   // wrap width, toward the middle of the board so it stays on the card.
   if (parent.x === child.x) {
-    const dir = parent.x <= width / 2 ? 1 : -1;
-    const sideX = Math.max(
-      L.pad + 6,
-      Math.min(width - L.pad - 6, parent.x + dir * (L.labelWrapW / 2 + 4)),
-    );
+    const sideX = connectorSideX(parent.x, L.labelWrapW, width);
     const approachY = childTop - L.connectorNeck;
     return {
       parentId,
@@ -329,6 +325,47 @@ function connectorFor(
       { x: child.x, y: childTop },
     ],
   };
+}
+
+/**
+ * X of a same-column link's side run. `nameWidth` is the drawn label (0 uses
+ * the wrap width). The run stays on the card.
+ */
+/**
+ * Same-column links step outside the names they pass. A measured width of 0
+ * (or a link that is not a same-column drop) keeps the geometry it was given.
+ */
+export function fitConnectorPoints(
+  c: Connector,
+  nodes: readonly { id: string; x: number; y: number }[],
+  nameW: ReadonlyMap<string, number>,
+  screenW: number,
+): Connector["points"] {
+  if (c.points.length < 6) return c.points;
+  const parent = nodes.find((n) => n.id === c.parentId);
+  const child = nodes.find((n) => n.id === c.childId);
+  if (!parent || !child || parent.x !== child.x) return c.points;
+  let widest = 0;
+  for (const n of nodes) {
+    if (n.x !== parent.x || n.y < parent.y || n.y >= child.y) continue;
+    widest = Math.max(widest, nameW.get(n.id) ?? 0);
+  }
+  const sideX = connectorSideX(parent.x, widest, screenW);
+  return c.points.map((p, i) =>
+    i === 2 || i === 3 ? { x: sideX, y: p.y } : p,
+  );
+}
+
+export function connectorSideX(
+  parentX: number,
+  nameWidth: number,
+  screenW: number,
+): number {
+  const L = TALENT_LAYOUT;
+  const half = (nameWidth > 0 ? nameWidth : L.labelWrapW) / 2;
+  const dir = parentX <= screenW / 2 ? 1 : -1;
+  const raw = parentX + dir * (half + 6);
+  return Math.max(L.pad + 6, Math.min(screenW - L.pad - 6, raw));
 }
 
 /** Every requirement link of every tree, in catalog order. */

@@ -5,6 +5,8 @@ import type { SaveTalents, TalentAbility } from "./talentTypes";
 import {
   abilityLine,
   attunementLabel,
+  nextRankHint,
+  nextStationStrip,
   effectLines,
   formatModifierValue,
   lockLine,
@@ -87,6 +89,40 @@ describe("talentText", () => {
   it("names ranks", () => {
     expect(attunementLabel(2)).toBe("ATTUNED 2/3");
     expect(rankLabel(empty, loc("a1"))).toBe("RANK 0 / 2");
+  });
+
+  it("names the next locked station, then says every station is open", () => {
+    expect(nextStationStrip(cat, empty)).toBe("2 TO OPEN II");
+    expect(nextStationStrip(cat, { ranks: { a1: 2 }, earned: 4 })).toBe(
+      "2 TO OPEN III",
+    );
+    expect(nextStationStrip(cat, { ranks: { a1: 2, b1: 2 }, earned: 4 })).toBe(
+      "ALL OPEN",
+    );
+    expect(
+      nextStationStrip(
+        { ...cat, config: { ...cat.config, rowGates: [] } },
+        empty,
+      ),
+    ).toBe("ALL OPEN");
+  });
+
+  it("points a maxed node at the next rank that can be bought", () => {
+    const maxed = { ranks: { a1: 2 }, earned: 4 };
+    expect(nextRankHint(cat, maxed, "missing")).toBeNull();
+    expect(nextRankHint(cat, { ranks: { a1: 1 }, earned: 4 }, "a1")).toBeNull();
+    expect(nextRankHint(cat, { ranks: { a1: 2 }, earned: 2 }, "a1")).toBeNull();
+    expect(nextRankHint(cat, maxed, "a1")).toBe("Next · A Two X");
+    // A Two Y is closed by the pick, and station III is still shut, so the
+    // spare vigil is named on the other tree.
+    expect(
+      nextRankHint(cat, { ranks: { a1: 2, a2x: 1 }, earned: 6 }, "a2x"),
+    ).toBe("Next · B One");
+    const full: SaveTalents = {
+      ranks: { a1: 2, a2x: 1, a3: 2, b1: 2, b2: 1 },
+      earned: 9,
+    };
+    expect(nextRankHint(cat, full, "a1")).toBeNull();
   });
 
   it("formats effects, procs and modifiers", () => {

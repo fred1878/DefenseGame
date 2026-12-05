@@ -8,6 +8,8 @@ import type { SaveGame } from "../../core/save/saveTypes";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import {
   attunementLabel,
+  nextRankHint,
+  nextStationStrip,
   effectLines,
   lockLine,
   requirementLine,
@@ -33,6 +35,7 @@ import {
   pointsSpent,
   resetTalents,
   romanNumeral,
+  rowGate,
   rowUnlocked,
   talentParents,
   talentRank,
@@ -57,6 +60,7 @@ import {
   type Connector,
   HEADER_PILL,
   headerVigilBox,
+  fitConnectorPoints,
   layoutPactRing,
   layoutTalentBoard,
   type NodeSlot,
@@ -89,11 +93,36 @@ type TalentTapRect = {
 
 /** A drawn node name, before it is kept inside the board's frame. */
 type NodeLabel = {
+  id: string;
   x: number;
   text: TalentLabel;
 };
 
+/** How far a requirement link has been bought. */
+type LinkMark = "open" | "armed" | "lit";
+
 const DISABLED_ALPHA = 0.4;
+
+const LINK_STROKE: Record<
+  LinkMark,
+  { edge: number; edgeW: number; core: number; coreW: number }
+> = {
+  open: { edge: DG.abyss, edgeW: 4, core: DG.textSecondaryInt, coreW: 2.25 },
+  // A dark edge keeps the muted gold from reading as the bright learned line.
+  armed: { edge: DG.abyss, edgeW: 4, core: DG.gold, coreW: 2.5 },
+  lit: { edge: DG.gold, edgeW: 4.5, core: DG.goldBright, coreW: 2.5 },
+};
+
+function linkMark(
+  talents: SaveTalents,
+  c: { parentId: string; childId: string },
+): LinkMark {
+  const parent = talentRank(talents, c.parentId) > 0;
+  const child = talentRank(talents, c.childId) > 0;
+  if (parent && child) return "lit";
+  if (parent) return "armed";
+  return "open";
+}
 const REGISTRY_TREE = "talentTreeId";
 
 /** A tree opens on its station-1 node, or its first node when it has no gate. */
@@ -769,6 +798,7 @@ export class TalentPanel {
     this.chipFrame(x, w, selected);
     this.chipIcon(tree, x, w, selected, spent);
     this.chipPips(x + w / 2, tree.nodes.length === 0, earned);
+    this.chipCount(x, w, spent);
     this.tap(`tree-${tree.id}`, x + w / 2, L.barY + L.barH / 2, w, L.barH, () =>
       this.selectTree(tree.id),
     );
@@ -840,6 +870,21 @@ export class TalentPanel {
     this.add(this.barLayer, pips);
   }
 
+  /**
+   * Ranks in this tree, including zero. Beside the icon, clear of the
+   * selected frame's corner ornament.
+   */
+  private chipCount(x: number, w: number, spent: number): void {
+    this.layerText(
+      this.barLayer,
+      x + w - 7,
+      L.barY + 18,
+      String(spent),
+      10,
+      spent > 0 ? DG.goldBrightText : DG.textMuted,
+    ).setOrigin(1, 0.5);
+  }
+
   private buildBoard(talents: SaveTalents): void {
     this.clearLayer(this.boardLayer);
     this.clearLayer(this.ringLayer);
@@ -855,9 +900,6 @@ export class TalentPanel {
     );
     this.drawOpenBand(layout.stationCentersY, openStations);
 
-    // Connectors next: everything below draws over them.
-    this.drawConnectors(layout.connectors, ids, talents);
-
     // Station numerals down the gutter; an open station gets a lit badge.
     this.drawStationNumerals(layout.stationCentersY, openStations);
 
@@ -869,6 +911,17 @@ export class TalentPanel {
     // Kept inside the frame last: a wrapped name is no wider than its column,
     // but the outermost orbs still need their labels nudged in from the edge.
     this.clampBoardLabels(labels);
+    // Names are measured now, so a same-column link can step outside the
+    // glyphs. The stroke goes behind the orbs, above the open-station band.
+    const nameW = new Map(labels.map((l) => [l.id, l.text.width || 0]));
+    const links = this.drawConnectors(
+      layout.connectors,
+      ids,
+      talents,
+      layout.nodes,
+      nameW,
+    );
+    this.boardLayer.moveTo(links, 1);
   }
 
   /** The lit band that covers every open station row. */
@@ -900,44 +953,36 @@ export class TalentPanel {
   }
 
   /**
-   * Requirement links between this tree's nodes. Unspent links are parchment
-   * with a dark edge so they still read on an open station's gold band; a
-   * link lights gold once both ends have a rank.
+   * Requirement links. Parchment until the parent is learned, gold once it
+   * is, and bright gold when the child is learned too.
    */
   private drawConnectors(
     connectors: readonly Connector[],
     ids: ReadonlySet<string>,
     talents: SaveTalents,
-  ): void {
+    nodes: readonly NodeSlot[],
+    nameW: ReadonlyMap<string, number>,
+  ): Phaser.GameObjects.Graphics {
     const links = this.scene.add.graphics();
-    const drawn: Array<{ points: Connector["points"]; lit: boolean }> = [];
+    const drawn: Array<{ points: Connector["points"]; mark: LinkMark }> = [];
     for (const c of connectors) {
       if (!ids.has(c.childId) || !ids.has(c.parentId)) continue;
       drawn.push({
-        points: c.points,
-        lit:
-          talentRank(talents, c.parentId) > 0 &&
-          talentRank(talents, c.childId) > 0,
+        points: fitConnectorPoints(c, nodes, nameW, GAME.width),
+        mark: linkMark(talents, c),
       });
     }
     // Edge first, then the core, so a neighbour's outline never covers a line.
     for (const link of drawn) {
-      this.strokeConnector(
-        links,
-        link.points,
-        link.lit ? 4.5 : 4,
-        link.lit ? DG.gold : DG.abyss,
-      );
+      const stroke = LINK_STROKE[link.mark];
+      this.strokeConnector(links, link.points, stroke.edgeW, stroke.edge);
     }
     for (const link of drawn) {
-      this.strokeConnector(
-        links,
-        link.points,
-        2.25,
-        link.lit ? DG.goldBright : DG.textSecondaryInt,
-      );
+      const stroke = LINK_STROKE[link.mark];
+      this.strokeConnector(links, link.points, stroke.coreW, stroke.core);
     }
     this.add(this.boardLayer, links);
+    return links;
   }
 
   private strokeConnector(
@@ -970,6 +1015,18 @@ export class TalentPanel {
         isOpen ? DG.goldBrightText : DG.textMuted,
         { fontFamily: PIXEL_FONT },
       ).setOrigin(0.5);
+      // The absolute gate. The strip says how many more vigils open the next one.
+      if (!isOpen) {
+        this.layerText(
+          this.boardLayer,
+          L.pad + L.stationGutter / 2,
+          y + 14,
+          String(rowGate(this.catalog, i + 1)),
+          10,
+          DG.textMuted,
+          { fontFamily: PIXEL_FONT },
+        ).setOrigin(0.5);
+      }
     });
   }
 
@@ -1008,7 +1065,7 @@ export class TalentPanel {
     this.tap(`node-${node.id}`, slot.x, slot.y + 8, 76, 96, () =>
       this.selectNode(node.id),
     );
-    return { x: slot.x, text };
+    return { id: node.id, x: slot.x, text };
   }
 
   private paintNodeRing(
@@ -1528,6 +1585,7 @@ export class TalentPanel {
       ...save,
       talents: learnTalent(this.catalog, save.talents, id, reg),
     });
+    this.statusText.setText("");
     this.refresh();
   }
 
@@ -1569,6 +1627,15 @@ export class TalentPanel {
     // pointing at a node that is no longer there.
     this.hideHoverPreview();
     const talents = this.talents();
+    if (!this.resetArmed && this.view === "tree") {
+      const hint = nextRankHint(
+        this.catalog,
+        talents,
+        this.selectedNodeId,
+        debugEconomyPolicy(this.scene.registry),
+      );
+      if (hint) this.statusText.setText(hint);
+    }
     const key = this.boardKey(talents);
     if (key === this.paintKey) return;
     this.paintKey = key;
@@ -1581,10 +1648,9 @@ export class TalentPanel {
     this.headerPill.setText(
       `${pointsSpent(talents)} SPENT\n${infinite ? "∞" : free} AVAILABLE`,
     );
-    // Vigil strip: what is left, what this tree has spent, and its tier.
-    this.stripLeft.setText(
-      `${infinite ? "∞" : free} ${free === 1 ? "VIGIL" : "VIGILS"} REMAINING`,
-    );
+    // Vigil strip: the next station gate, this tree's spend, and its tier.
+    // Available vigils already sit in the header plate.
+    this.stripLeft.setText(nextStationStrip(this.catalog, talents));
     // The icon-only bar no longer prints names, so the strip names the tree
     // and counts only the vigils spent in it.
     this.stripMid.setText(

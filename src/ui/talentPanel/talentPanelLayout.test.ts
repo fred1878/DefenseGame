@@ -4,6 +4,8 @@ import { normalizeTalents } from "../../core/data/normalizeTalents";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import { talentFixture } from "../../test/talentFixture";
 import {
+  connectorSideX,
+  fitConnectorPoints,
   headerVigilBox,
   layoutPactRing,
   layoutTalentBoard,
@@ -284,6 +286,74 @@ describe("talent screen vertical rhythm", () => {
       expect(closeCx - L.headerCloseD / 2).toBeGreaterThan(box.x + box.w);
       expect(box.x).toBeGreaterThan(L.pad + 140);
     }
+  });
+
+  it("steps a same-column link outside the measured name and stays on the card", () => {
+    const L = TALENT_LAYOUT;
+    expect(connectorSideX(200, 40, 540)).toBe(200 + 20 + 6);
+    expect(connectorSideX(200, 0, 540)).toBe(200 + L.labelWrapW / 2 + 6);
+    expect(connectorSideX(270, 600, 540)).toBe(540 - L.pad - 6);
+    expect(connectorSideX(400, 800, 540)).toBe(L.pad + 6);
+
+    const drop = {
+      parentId: "p",
+      childId: "c",
+      points: [
+        { x: 200, y: 10 },
+        { x: 200, y: 20 },
+        { x: 240, y: 20 },
+        { x: 240, y: 80 },
+        { x: 200, y: 80 },
+        { x: 200, y: 90 },
+      ],
+    };
+    const nodes = [
+      { id: "p", x: 200, y: 0 },
+      { id: "above", x: 200, y: -10 },
+      { id: "other", x: 300, y: 40 },
+      { id: "mid", x: 200, y: 40 },
+      { id: "ghost", x: 200, y: 50 },
+      { id: "c", x: 200, y: 100 },
+    ];
+    const shifted = fitConnectorPoints(
+      drop,
+      nodes,
+      new Map([
+        ["p", 30],
+        ["mid", 50],
+      ]),
+      540,
+    );
+    expect(shifted[2]!.x).toBe(connectorSideX(200, 50, 540));
+    expect(shifted[3]!.x).toBe(shifted[2]!.x);
+    expect(shifted[0]).toEqual(drop.points[0]);
+    expect(fitConnectorPoints(drop, nodes.slice(1), new Map(), 540)).toBe(
+      drop.points,
+    );
+    expect(
+      fitConnectorPoints(
+        drop,
+        nodes.map((n) => (n.id === "c" ? { ...n, id: "gone" } : n)),
+        new Map(),
+        540,
+      ),
+    ).toBe(drop.points);
+    expect(
+      fitConnectorPoints(
+        drop,
+        nodes.map((n) => (n.id === "c" ? { ...n, x: 280 } : n)),
+        new Map(),
+        540,
+      ),
+    ).toBe(drop.points);
+    expect(
+      fitConnectorPoints(
+        { ...drop, points: drop.points.slice(0, 4) },
+        nodes,
+        new Map(),
+        540,
+      ),
+    ).toHaveLength(4);
   });
 
   it("wraps names inside their column instead of over the next orb", () => {

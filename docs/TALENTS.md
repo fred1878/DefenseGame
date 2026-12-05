@@ -351,27 +351,31 @@ All 21 pairs of the seven trees are on the ring; the gates are the same
 
 ## The screen
 
-One tree per screen: an icon-only tree bar (each chip is the tree's icon with
-three attunement pips), the vigil strip (`N VIGILS REMAINING · TREE · N SPENT ·
-ATTUNED n/3`), the flat board with connectors drawn behind the orbs, the pacts
-nav row (`Pacts · N earned`), the node card, the attunement box and `LEARN · 1
-VIGIL` / `RESET · FREE`. The strip's `N SPENT` is vigils spent in the open
-tree. The header pill, on two lines, is the purse: total vigils spent, then
-vigils still available. The selected tree's full name sits in the strip, since
-the chips no longer carry labels. Requirement links are a parchment line with a dark edge so they stay
-visible on an open station. The crossbar sits just under the parent orb, and
-a same-column link steps outside the name so it does not cut the label.
+One tree per screen: an icon-only tree bar (each chip is the tree's icon, its
+rank count including zero, and three attunement pips), the vigil strip
+(`N TO OPEN III · TREE · N SPENT · ATTUNED n/3`, or `ALL OPEN` once every
+station gate is met), the flat board with connectors drawn behind the orbs,
+the pacts nav row (`Pacts · N earned`), the node card, the attunement box and
+`LEARN · 1 VIGIL` / `RESET · FREE`. The strip's left side is how many more
+vigils open the next station; `N SPENT` beside the tree name is vigils spent
+in the open tree. The header pill, on two lines, is the purse: total vigils
+spent, then vigils still available. A locked station's numeral carries the
+absolute gate under the roman. Requirement links are parchment with a dark
+edge until the parent is learned, gold once it is, and bright gold once the
+child is learned too. The crossbar sits just under the parent orb, and a
+same-column link steps outside the drawn name so it does not cut the label.
 
 A node can be read and learned without leaving the board: tap it once to select
 it, tap the same node again within a moment to learn one rank (the second tap
 re-selects first). The card always lists every effect the node has — wrapped,
 not cut — and only adds its flavour description when there is room left.
 
-The attunement box says what the strip's `ATTUNED n/3` means: the bar runs from
-nothing to the last tier's cost (three-quarters of `treeCap`), so it fills only
-when the tree is fully attuned, with a steel tick standing proud of the bar at
-each earlier tier boundary (visible while that tier is still empty). Each tier
-gets a column — a downward chevron, then `n · m VIGILS` and the tier's bonus.
+The attunement box says what the strip's `ATTUNED n/3` means: the bar is
+labelled `spent / last tier TO ATTUNE` and runs from nothing to the last
+tier's cost (three-quarters of `treeCap`), so it fills only when the tree is
+fully attuned, with a steel tick standing proud of the bar at each earlier
+tier boundary (visible while that tier is still empty). Each tier gets a
+column — a downward chevron, then `n · m VIGILS` and the tier's bonus.
 The three columns read as one ladder, so every payoff is visible without
 tapping. The node card no longer repeats progress; it names the lock that still
 blocks the selected node.
@@ -380,7 +384,9 @@ Node states are the three locks: **row-locked** (silhouette, no ring — the tot
 spend is short), **prerequisite-locked** (dull steel ring, dim icon and label),
 then **available** (gold-bright ring and glow), **partial** (gold ring, rank
 pill) and **maxed**. Selecting a chained node pulses the card line naming the
-parent it needs, with its rank.
+parent it needs, with its rank. A maxed node with vigils still to spend names
+the next node that can take one (`Next · Flurry`); the learn button stays
+`MAXED`.
 
 The pact screen is a ring: trees on the rim, one chord per pair, the pact's gem
 on one of two inner rings (28 px drawn, 40 px touch) so 21 of them do not pile
