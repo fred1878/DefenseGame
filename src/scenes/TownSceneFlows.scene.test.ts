@@ -10,7 +10,12 @@ import { registerDefenseSceneE2eHostFactory } from "./defense/defenseSceneE2eHoo
 import { getDataStore, getSave } from "../core/registryKeys";
 import { saveProgress } from "../core/save/autoSave";
 import { isTownReachableReady } from "./loading/GameAssetLoader";
-import { setShowTouchInput } from "../debug/DebugState";
+import {
+  setShowHitboxes,
+  setShowTouchInput,
+  showHitboxes,
+} from "../debug/DebugState";
+import { commitLiveDebugSettings } from "../debug/saveDebugSettings";
 import {
   bootToTown,
   seedMathRandom,
@@ -202,6 +207,8 @@ describe("TownScene flows (real Phaser)", () => {
     const goldBefore = getSave(town.registry).gold;
     // The scene harness clears storage after each test, so mirror the run now
     // (what any progress persist does) before opening the menu.
+    setShowHitboxes(town.registry, true);
+    commitLiveDebugSettings(town.registry);
     saveProgress(getSave(town.registry));
     tapTown(h(), town, "town-building-town_market_stall_daylit");
     h().step(2);
@@ -217,6 +224,8 @@ describe("TownScene flows (real Phaser)", () => {
     const fresh = getSave(town.registry);
     expect(fresh.night).toBe(1);
     expect(fresh.gold).toBe(0);
+    expect(fresh.debug.showHitboxes).toBe(false);
+    expect(showHitboxes(town.registry)).toBe(false);
 
     tapTown(h(), town, "town-building-town_market_stall_daylit");
     h().step(2);
@@ -226,6 +235,8 @@ describe("TownScene flows (real Phaser)", () => {
     h().step(5);
     town = await waitForScene<TownScene>(h(), "Town");
     expect(getSave(town.registry).gold).toBe(goldBefore);
+    expect(getSave(town.registry).debug.showHitboxes).toBe(true);
+    expect(showHitboxes(town.registry)).toBe(true);
   });
 
   it("touch-input debug overlay draws town hit rects", () => {

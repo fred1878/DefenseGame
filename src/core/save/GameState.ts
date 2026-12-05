@@ -17,6 +17,7 @@ import {
   createEmptySaveDefense,
   normalizeSaveDefense,
 } from "../../structures/saveDefense";
+import { createDefaultSaveDebug, normalizeSaveDebug } from "./saveDebug";
 import type { NightResult, SaveGame, SaveSpellBar } from "./saveTypes";
 import { getTalentCatalog } from "../../talents/talentCatalog";
 import {
@@ -52,6 +53,7 @@ export function createNewSave(): SaveGame {
     ),
     defense: createEmptySaveDefense(),
     flags: [],
+    debug: createDefaultSaveDebug(),
   };
 }
 
@@ -130,6 +132,7 @@ function migrateSave(
     learnedTraits: normalizeLearnedTraits(save.learnedTraits),
     defense: normalizeSaveDefense(save.defense),
     spellBar,
+    debug: normalizeSaveDebug(save.debug),
   });
 }
 

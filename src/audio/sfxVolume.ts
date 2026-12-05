@@ -1,4 +1,4 @@
-/** Session-only SFX volume. The debug menu's AUDIO row sets it. */
+/** SFX volume for the current save. The debug menu's AUDIO row sets it. */
 
 /** Steps the debug menu cycles through, in percent. */
 export const SFX_VOLUME_STEPS = [0, 25, 50, 75, 100] as const;
