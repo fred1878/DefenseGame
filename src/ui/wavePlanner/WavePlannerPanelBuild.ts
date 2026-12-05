@@ -19,12 +19,12 @@ import {
 import {
   addRosterRowParts,
   createGroupChevron,
+  createRosterCheck,
   enemyLines,
-  insertHiddenVariants,
-  layoutRosterGroupRows,
   type EnemyLine,
   type RosterGroupRow,
 } from "../panels/rosterGroupRows";
+import { RosterListWindow } from "../panels/rosterListWindow";
 import {
   placeRosterLabel,
   type RosterLabelObject,
@@ -39,7 +39,7 @@ export type NumField = "count" | "atMs" | "intervalMs";
 
 export type PlannerRow = RosterGroupRow & {
   bg: Phaser.GameObjects.Rectangle;
-  check: Phaser.GameObjects.Text;
+  check: ReturnType<typeof createRosterCheck>;
   text: RosterLabelObject;
   minus: Record<NumField, ReturnType<typeof createUiRoundedRect>>;
   plus: Record<NumField, ReturnType<typeof createUiRoundedRect>>;
@@ -82,6 +82,8 @@ export type WavePlannerPanelUi = {
   challengeRatingText: RosterLabelObject;
   startBtn: ReturnType<typeof createTouchButton>;
   closeBtn: ReturnType<typeof createTouchButton>;
+  pumpIdleRows(): boolean;
+  syncRows(scrollY: number): void;
 };
 
 /** Small centred glyph inside a stepper button (fallback art). */
@@ -269,17 +271,7 @@ function buildPlannerRow(
         spec.onToggleGroup,
       )
     : null;
-  const check = scene.add
-    .text(
-      geo.checkX,
-      cy,
-      "☐",
-      uiTextStyle(scene, {
-        fontSize: `${scaleUiX(16)}px`,
-        color: DG_THEME.textMuted,
-      }),
-    )
-    .setOrigin(0.5);
+  const check = createRosterCheck(scene, geo.checkX, cy, scaleUiX(16));
   const namePx = scaleUiX(spec.tier ? 12 : 13);
   const indent = spec.tier ? geo.tierIndent : 0;
   const text = placeRosterLabel(
@@ -505,7 +497,6 @@ export function buildWavePlannerPanelUi(
 
   addPlannerColumnLabels(scene, root, colCenters, listTop - scaleUiY(14));
 
-  const expanded = new Set<string>();
   const seedCount = Math.max(
     WAVE_PLANNER_COUNT_MIN,
     store.player.endlessPanelDefaultConcurrent,
@@ -553,42 +544,34 @@ export function buildWavePlannerPanelUi(
       atMs.set(enemyId, WAVE_PLANNER_DEFAULT_AT_MS);
       intervalMs.set(enemyId, WAVE_PLANNER_DEFAULT_INTERVAL_MS);
     }
-    const headerId = line.ids[0];
-    if (headerId) rows.push(mountRow(headerId, 0, line));
   }
 
-  let contentHeight = Math.max(
+  const rowWindow = new RosterListWindow(lines, rows, mountRow, listContent, {
     rowH,
-    layoutRosterGroupRows(rows, expanded, gap),
-  );
+    rowStride,
+    gap,
+    viewportH: listViewportH,
+  });
+  const applyWindow = (scrollY: number): void => {
+    const laid = rowWindow.sync(scrollY);
+    layout.contentHeight = laid.contentHeight;
+    layout.maxScroll = laid.maxScroll;
+  };
   const layout: WavePlannerListLayout = {
     listTop,
     listViewportH,
-    contentHeight,
+    contentHeight: rowWindow.contentHeight(),
     rowStride,
     numericColLeft,
-    maxScroll: Math.max(0, contentHeight - listViewportH),
+    maxScroll: Math.max(0, rowWindow.contentHeight() - listViewportH),
   };
+  applyWindow(0);
 
   function toggleGroup(baseId: string): void {
-    const header = rows.find(
-      (row) => row.isGroupHeader && row.baseId === baseId,
-    );
-    if (!header || header.variantIds.length === 0) return;
-    const open = !expanded.has(baseId);
-    if (open) {
-      expanded.add(baseId);
-      const line = lines.find((entry) => entry.baseId === baseId);
-      if (line) {
-        insertHiddenVariants(rows, line, (enemyId, index) =>
-          mountRow(enemyId, index, line),
-        );
-      }
-    } else expanded.delete(baseId);
-    header.chevron?.setText(open ? "▾" : "▸");
-    contentHeight = Math.max(rowH, layoutRosterGroupRows(rows, expanded, gap));
-    layout.contentHeight = contentHeight;
-    layout.maxScroll = Math.max(0, contentHeight - listViewportH);
+    const laid = rowWindow.toggle(baseId);
+    if (!laid) return;
+    layout.contentHeight = laid.contentHeight;
+    layout.maxScroll = laid.maxScroll;
     handlers.onGroupLayoutChanged();
   }
 
@@ -677,5 +660,7 @@ export function buildWavePlannerPanelUi(
     challengeRatingText,
     startBtn,
     closeBtn,
+    pumpIdleRows: () => rowWindow.pump(),
+    syncRows: applyWindow,
   };
 }

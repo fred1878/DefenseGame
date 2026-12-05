@@ -293,10 +293,11 @@ describe("TalentPanel", () => {
     await Promise.resolve();
     p.tap(p.ui.closeBtn.container);
     expect(p.onDismiss).toHaveBeenCalledOnce();
-    expect(p.listeners.has("addtexture")).toBe(false);
+    // Close keeps the panel: the art listener stays until destroy.
+    expect(p.listeners.has("addtexture")).toBe(true);
     p.panel.destroy();
     expect(p.onDismiss).toHaveBeenCalledOnce();
-    p.listeners.get("addtexture")?.();
+    expect(p.listeners.has("addtexture")).toBe(false);
   });
 
   it("ignores a font load that finishes after close or fails", async () => {

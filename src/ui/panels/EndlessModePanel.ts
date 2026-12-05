@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { DG_THEME, themeInt } from "../theme/dgTheme";
+import { themeInt } from "../theme/dgTheme";
 import type { DataStore } from "../../core/data/DataStore";
 import type { EndlessRunSelection } from "../../core/defenseRunMode";
 import { listPlayableDefenseEnemyIds } from "../../systems/endlessEnemyRoster";
@@ -50,7 +50,8 @@ export class EndlessModePanel extends RosterPanelBase {
   ) => void;
   private infiniteHp = true;
   private infiniteHpBg!: UiRoundedRect;
-  private infiniteHpCheck!: Phaser.GameObjects.Text;
+  private infiniteHpCheck!: { setText(glyph: string): unknown };
+  private pumpRows: () => boolean = () => false;
   private infiniteHpRowY = 0;
   private readonly challengeRatingY: number;
   private readonly startButtonY: number;
@@ -123,6 +124,8 @@ export class EndlessModePanel extends RosterPanelBase {
     this.listViewport = ui.listViewport;
     this.scrollTrack = ui.scrollTrack;
     this.scrollThumb = ui.scrollThumb;
+    this.pumpRows = () => ui.pumpIdleRows();
+    scroll.afterScroll = () => ui.syncRows(scroll.scrollY);
     scroll.attach({
       listContent: ui.listContent,
       scrollTrack: ui.scrollTrack,
@@ -141,7 +144,23 @@ export class EndlessModePanel extends RosterPanelBase {
     scroll.bindWheel();
   }
 
+  /**
+   * The frame that shows the panel again is a refresh, not a build. Idle
+   * construction resumes on the frame after, so a warm open measures nothing.
+   */
+  private skipIdle = false;
+
+  /** Build one not-yet-mounted roster row. The setup scene calls this each frame. */
+  pumpIdle(): void {
+    if (this.skipIdle) {
+      this.skipIdle = false;
+      return;
+    }
+    this.pumpRows();
+  }
+
   protected override afterReopen(): void {
+    this.skipIdle = true;
     this.scroll.applyScroll(this.scroll.scrollY);
     this.layoutPicker.refresh();
   }
@@ -198,9 +217,6 @@ export class EndlessModePanel extends RosterPanelBase {
       this.infiniteHp ? themeInt("accentGold") : themeInt("borderIron"),
     );
     this.infiniteHpCheck.setText(this.infiniteHp ? "☑" : "☐");
-    this.infiniteHpCheck.setColor(
-      this.infiniteHp ? DG_THEME.accentGoldBright : DG_THEME.textMuted,
-    );
   }
 
   private toggleInfiniteHp(): void {

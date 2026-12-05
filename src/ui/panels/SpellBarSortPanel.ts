@@ -154,7 +154,24 @@ export class SpellBarSortPanel {
     this.refreshSlotDisplay();
     this.refreshAutoCastBorders();
     this.attachInput();
+    this.listenForIcons(true);
   }
+
+  /** `textures` is an emitter in the game and a plain map in some stand-ins. */
+  private listenForIcons(on: boolean): void {
+    const textures = this.scene.textures as {
+      on?(event: string, fn: (key: string) => void): void;
+      off?(event: string, fn: (key: string) => void): void;
+    };
+    const method = on ? textures.on : textures.off;
+    method?.call(textures, "addtexture", this.onSpellIcon);
+  }
+
+  /** An icon that lands after the sheet opened: show it, don't rebuild. */
+  private readonly onSpellIcon = (key: string): void => {
+    if (this.destroyed || !key.startsWith("spell_icon_")) return;
+    this.refreshSlotDisplay();
+  };
 
   private attachInput(): void {
     if (this.inputAttached) return;
@@ -506,6 +523,7 @@ export class SpellBarSortPanel {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.listenForIcons(false);
     this.closeNameInput?.();
     this.closeNameInput = null;
     this.dragCtl.reset();
