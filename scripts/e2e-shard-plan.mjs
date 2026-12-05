@@ -9,20 +9,23 @@
  * finished in 84 s, and the e2e check waits for the slowest shard.
  *
  * This planner keeps the same 3 workers per job but balances the work: files
- * are listed by measured seconds (e2e/shard-weights.json) plus a per-file boot
- * (`bootPerFile`, 1 s) and greedily packed onto the least-loaded shard
+ * are listed by measured seconds (e2e/shard-weights.json) plus a per-file
+ * packing weight (`bootPerFile`, 1 s) and greedily packed onto the
+ * least-loaded shard
  * (longest processing time first). A spec with no measurement still runs — it
  * gets `defaultWeight` and a warning — so a newly added spec does not break
  * CI; record its time after its first run.
  *
- * The boot is charged per file, not per test second: Playwright loads,
- * transpiles and collects every file in the job before the first test runs, so
- * a file costs its boot even when `@manual` filtering leaves it with nothing
- * to run. Without that term a 0 s file looks free, and the greedy packer
- * stacks every one of them onto whichever shard is lowest: run 47534301506
- * gave shard 3 18 files and it ran 106 s against 62-74 s in the other three
- * jobs. Across 24 shard jobs from six green runs, the wall a job spends
- * outside its test time is about 1 s per planned file.
+ * The per-file term is a packing weight, not a measured per-file cost: the
+ * wall a job spends outside its test time is about 19 s per job and roughly
+ * flat in file count (a re-fit over these runs' 12 planner jobs found a ~19 s
+ * per-job constant with ~0 s per-file slope). It is charged per file so a
+ * spec that filters to nothing is not free to stack — without it a 0 s file
+ * looks free, and the greedy packer piled every one onto whichever shard was
+ * lowest: run 47534301506 gave shard 3 18 files and it ran 106 s against
+ * 62-74 s in the other three jobs. At 6-13 files per job its 1 s/file adds
+ * 6-13 s to each shard, which shapes the split without claiming a measured
+ * cost.
  *
  * Usage:
  *   node scripts/e2e-shard-plan.mjs --shard 2 --shards 4   # files for one shard
@@ -93,9 +96,11 @@ if (stale.length > 0) {
 
 const weightOf = (spec) => weights[spec] ?? defaultWeight;
 /**
- * What a shard pays to carry one file: its measured tests plus the boot the
- * file costs before its first test. CI collects every file in the job, so a
- * spec it filters to nothing (`@manual`, weight 0) is still a file to load.
+ * What the packer charges a shard for one file: its measured tests plus the
+ * per-file packing weight. The weight is not a measured boot — the wall
+ * outside test time is a ~19 s per-job constant, flat in file count — but it
+ * stops a file that filters to nothing (`@manual`, weight 0) looking free to
+ * stack.
  */
 const costOf = (spec) => weightOf(spec) + bootPerFile;
 // Longest first, path as tie-break, so the plan is deterministic.
@@ -132,13 +137,13 @@ if (check) {
   const fastest = shards.reduce((a, b) => (b.seconds < a.seconds ? b : a));
   console.log(
     `e2e-shard-plan: ${specs.length} specs in ${shardCount} shards ` +
-      `(boot ${bootPerFile}s/file)`,
+      `(packing ${bootPerFile}s/file)`,
   );
   for (const shard of shards) {
     console.log(
       `  shard ${shard.index}: ${shard.seconds.toFixed(1)}s = ` +
         `${shard.testSeconds.toFixed(1)}s tests + ` +
-        `${(shard.seconds - shard.testSeconds).toFixed(1)}s boots, ` +
+        `${(shard.seconds - shard.testSeconds).toFixed(1)}s packing, ` +
         `${shard.files.length} files`,
     );
   }
