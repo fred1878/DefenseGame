@@ -1,4 +1,4 @@
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { DefenseScene } from "../DefenseScene";
 import {
@@ -126,9 +126,11 @@ describe("DefenseAllies movement (real Phaser)", () => {
     wraithRecall.sprite.x = p.x + wu(350);
     wraithRecall.sprite.y = p.y;
     boot.h.step(4);
-    writeFileSync(
-      "/opt/cursor/artifacts/ally-hp-leash-hud.png",
-      boot.h.renderPng(),
-    );
+    const png = boot.h.renderPng();
+    const out = process.env.SCENE_SNAPSHOT_DIR;
+    if (out) {
+      mkdirSync(out, { recursive: true });
+      writeFileSync(`${out}/ally-hp-leash-hud.png`, png);
+    }
   });
 });
