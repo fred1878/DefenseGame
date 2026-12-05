@@ -169,15 +169,15 @@ describe("commitLiveDebugSettings", () => {
     );
     items.set(saveSlotStorageKey(1), "null");
     setActiveSaveSlot(1);
-    const live = createNewSave() as Partial<SaveGame>;
-    delete live.debug;
+    const live = createNewSave();
+    delete (live as Partial<SaveGame>).debug;
     const { game, registry } = fakeGame({ save: live });
     applySaveDebugSettings(game, {
       ...createDefaultSaveDebug(),
       showFpsCounter: true,
     });
     commitLiveDebugSettings(registry);
-    expect(live.debug?.showFpsCounter).toBe(true);
+    expect(live.debug.showFpsCounter).toBe(true);
     const stored = JSON.parse(items.get(saveStorageKey()) ?? "{}");
     expect(stored.save.gold).toBe(3);
     expect(stored.save.debug.showFpsCounter).toBe(true);
