@@ -962,17 +962,22 @@ function perturbReport(dirs, sourceDir) {
     p.paired?.se ? (p.paired.slope / p.paired.se).toFixed(1) : "–";
   const all = [summary.baseline, ...summary.variants];
   const rep = summary.reproduced;
+  const exact = rep.total > 0 && rep.agree === rep.total;
   const lines = [
     "# One-covariate replay",
     "",
     `Baseline: ${summary.baseline.fights} fights (nights ${summary.baseline.trend.firstNight}–${summary.baseline.trend.lastNight}), ${pct(summary.baseline.real)} won, slope ${pts(summary.baseline.trend.slope)}${se(summary.baseline.trend.se)} win points a night.`,
     ...(rep.total
       ? [
-          `The baseline replay won/lost ${rep.agree} of the source run's ${rep.total} saves the same way${rep.agree < rep.total ? ": a replayed save is not always the same fight again, so the paired slopes compare two fights" : ""}.`,
+          `The baseline replay won/lost ${rep.agree} of the source run's ${rep.total} saves the same way${exact ? "." : ", so the pairs are not read as one fight replayed twice."}`,
         ]
       : []),
     "",
-    "Every variant is the same save with one input changed. Paired compares it with the baseline save by save (same night, tier and seed); z is the paired slope over its own standard error.",
+    exact
+      ? "Every variant is the same save with one input changed. Paired compares it with the baseline save by save (same night, tier and seed); z is the paired slope over its own standard error."
+      : rep.total
+        ? "Every variant is the same save with one input changed. Paired slopes are withheld until the baseline replay is the same fight again on every save; the per-variant win rates and slopes still stand."
+        : "Every variant is the same save with one input changed. No source result was read next to this replay, so no paired comparison is reported.",
     "",
     "| Variant | Wall HP | EHP | Control | Offence DPS | Fights | Real | Slope (points/night) | Paired Δ slope | Won / lost pairs | z |",
     "|---|---|---|---|---|---|---|---|---|---|---|",
