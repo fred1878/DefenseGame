@@ -55,6 +55,8 @@ import {
 import { TALENT_ICON_SHEET, talentIconFrame } from "../talentPanel/talentIcons";
 import {
   type Connector,
+  HEADER_PILL,
+  headerVigilBox,
   layoutPactRing,
   layoutTalentBoard,
   type NodeSlot,
@@ -272,11 +274,17 @@ export class TalentPanel {
       12,
       DG.goldText,
     ).setOrigin(1, 0.5);
-    // No pixel override: the pill is a count (`8 LEFT`), and Pixelify's 2, 5
-    // and 8 read alike. Letters still fall through to Pixelify from the stack.
-    this.headerPill = this.text(420, midY, "", 13, DG.goldBrightText).setOrigin(
-      0.5,
-    );
+    // Canvas text (the newline keeps it off the glyph atlas) so the count uses
+    // DG Digits. Pixelify's 2, 5 and 8 read alike, and this plate is two lines.
+    this.headerPill = this.text(
+      0,
+      midY,
+      "0 SPENT\n0 AVAILABLE",
+      HEADER_PILL.font,
+      DG.goldBrightText,
+      false,
+      { align: "center" },
+    ).setOrigin(0.5);
     this.closeBtn = createTouchButton(
       scene,
       GAME.width - L.pad - L.headerCloseInset,
@@ -639,23 +647,24 @@ export class TalentPanel {
     // `gp-oval` crest used elsewhere crops at this card's header height.
     const midY = L.headerY + L.headerH / 2;
     this.drawTalentSigil(L.pad + 30, midY);
-    const pillW = 100;
-    const pillH = L.headerH - 16;
-    if (
-      !this.frame(this.frameLayer, "dark", 370, L.headerY + 8, pillW, pillH)
-    ) {
-      g.fillStyle(DG.slot, 1).fillRoundedRect(
-        370,
-        L.headerY + 8,
-        pillW,
-        pillH,
-        10,
-      );
+    this.placeHeaderPill(g);
+  }
+
+  /** Spent / available plate, sized to the two-line label and clear of close. */
+  private placeHeaderPill(g: Phaser.GameObjects.Graphics): void {
+    const box = headerVigilBox(
+      this.headerPill.width,
+      this.headerPill.height,
+      GAME.width,
+    );
+    this.headerPill.setPosition(box.x + box.w / 2, box.y + box.h / 2);
+    if (!this.frame(this.frameLayer, "dark", box.x, box.y, box.w, box.h)) {
+      g.fillStyle(DG.slot, 1).fillRoundedRect(box.x, box.y, box.w, box.h, 10);
       g.lineStyle(1, DG.gold, 1).strokeRoundedRect(
-        370,
-        L.headerY + 8,
-        pillW,
-        pillH,
+        box.x,
+        box.y,
+        box.w,
+        box.h,
         10,
       );
     }
@@ -890,25 +899,59 @@ export class TalentPanel {
     this.add(this.boardLayer, band);
   }
 
-  /** Requirement links between this tree's nodes; lit when both ends are spent. */
+  /**
+   * Requirement links between this tree's nodes. Unspent links are parchment
+   * with a dark edge so they still read on an open station's gold band; a
+   * link lights gold once both ends have a rank.
+   */
   private drawConnectors(
     connectors: readonly Connector[],
     ids: ReadonlySet<string>,
     talents: SaveTalents,
   ): void {
     const links = this.scene.add.graphics();
+    const drawn: Array<{ points: Connector["points"]; lit: boolean }> = [];
     for (const c of connectors) {
       if (!ids.has(c.childId) || !ids.has(c.parentId)) continue;
-      const lit =
-        talentRank(talents, c.parentId) > 0 &&
-        talentRank(talents, c.childId) > 0;
-      links.lineStyle(lit ? 2.5 : 1.5, lit ? DG.gold : DG.iron, lit ? 1 : 0.7);
-      links.beginPath();
-      links.moveTo(c.points[0]!.x, c.points[0]!.y);
-      for (const p of c.points.slice(1)) links.lineTo(p.x, p.y);
-      links.strokePath();
+      drawn.push({
+        points: c.points,
+        lit:
+          talentRank(talents, c.parentId) > 0 &&
+          talentRank(talents, c.childId) > 0,
+      });
+    }
+    // Edge first, then the core, so a neighbour's outline never covers a line.
+    for (const link of drawn) {
+      this.strokeConnector(
+        links,
+        link.points,
+        link.lit ? 4.5 : 4,
+        link.lit ? DG.gold : DG.abyss,
+      );
+    }
+    for (const link of drawn) {
+      this.strokeConnector(
+        links,
+        link.points,
+        2.25,
+        link.lit ? DG.goldBright : DG.textSecondaryInt,
+      );
     }
     this.add(this.boardLayer, links);
+  }
+
+  private strokeConnector(
+    g: Phaser.GameObjects.Graphics,
+    points: Connector["points"],
+    width: number,
+    color: number,
+  ): void {
+    const first = points[0]!;
+    g.lineStyle(width, color, 1);
+    g.beginPath();
+    g.moveTo(first.x, first.y);
+    for (const p of points.slice(1)) g.lineTo(p.x, p.y);
+    g.strokePath();
   }
 
   private drawStationNumerals(
@@ -1534,14 +1577,18 @@ export class TalentPanel {
       debugEconomyPolicy(this.scene.registry),
     );
     const infinite = free > 1_000_000;
-    this.headerPill.setText(`✦ ${infinite ? "∞" : free} LEFT`);
-    // Vigil strip: what is left, what is spent, and this tree's tier.
+    const treeSpent = treePointsSpent(talents, this.tree());
+    this.headerPill.setText(
+      `${pointsSpent(talents)} SPENT\n${infinite ? "∞" : free} AVAILABLE`,
+    );
+    // Vigil strip: what is left, what this tree has spent, and its tier.
     this.stripLeft.setText(
       `${infinite ? "∞" : free} ${free === 1 ? "VIGIL" : "VIGILS"} REMAINING`,
     );
-    // The icon-only bar no longer prints names, so the strip names the tree.
+    // The icon-only bar no longer prints names, so the strip names the tree
+    // and counts only the vigils spent in it.
     this.stripMid.setText(
-      `${this.tree().name.toUpperCase()} · ${pointsSpent(talents)} SPENT`,
+      `${this.tree().name.toUpperCase()} · ${treeSpent} SPENT`,
     );
     this.stripRight.setText(
       attunementLabel(attunementTier(this.catalog, talents, this.tree())),

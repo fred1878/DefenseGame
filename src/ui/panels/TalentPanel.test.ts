@@ -8,6 +8,7 @@ import { getTalentCatalog } from "../../talents/talentCatalog";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { isTalentPanelArtKey, TalentPanel } from "./TalentPanel";
 import { TALENT_ICON_SHEET } from "../talentPanel/talentIcons";
+import { DG } from "../talentPanel/talentPanelTheme";
 
 type Internals = {
   learnBtn: { container: FakeGameObject };
@@ -159,6 +160,25 @@ describe("TalentPanel", () => {
     p.tap(p.ui.learnBtn.container);
     expect(textOf(p.ui.statusText)).toBe("2 vigils to open this station");
     expect(p.onChange).not.toHaveBeenCalled();
+  });
+
+  it("tints an unselected tree that already has vigils spent", () => {
+    const p = openPanel(
+      { talents: { ranks: { b1: 2 }, earned: 4 } },
+      { textures: [TALENT_ICON_SHEET.key] },
+    );
+    // Alpha is the open tree. Beta holds the spend, so its chip takes the
+    // part-spent tint rather than the selected-tree tint.
+    const tints = p.scene
+      .made("image")
+      .flatMap((img) => img.callsTo("setTint").map((args) => args[0]));
+    expect(tints).toContain(DG.gold);
+    expect(
+      p.scene
+        .made("text")
+        .map(textOf)
+        .some((t) => t === "2 SPENT\n2 AVAILABLE"),
+    ).toBe(true);
   });
 
   it("says what a chained node needs, by name and rank", () => {

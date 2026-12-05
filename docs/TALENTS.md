@@ -355,8 +355,12 @@ One tree per screen: an icon-only tree bar (each chip is the tree's icon with
 three attunement pips), the vigil strip (`N VIGILS REMAINING · TREE · N SPENT ·
 ATTUNED n/3`), the flat board with connectors drawn behind the orbs, the pacts
 nav row (`Pacts · N earned`), the node card, the attunement box and `LEARN · 1
-VIGIL` / `RESET · FREE`. The selected tree's full name sits in the strip, since
-the chips no longer carry labels.
+VIGIL` / `RESET · FREE`. The strip's `N SPENT` is vigils spent in the open
+tree. The header pill, on two lines, is the purse: total vigils spent, then
+vigils still available. The selected tree's full name sits in the strip, since
+the chips no longer carry labels. Requirement links are a parchment line with a dark edge so they stay
+visible on an open station. The crossbar sits just under the parent orb, and
+a same-column link steps outside the name so it does not cut the label.
 
 A node can be read and learned without leaving the board: tap it once to select
 it, tap the same node again within a moment to learn one rank (the second tap

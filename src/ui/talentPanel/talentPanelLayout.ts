@@ -7,7 +7,11 @@ import type { TalentCatalog } from "../../talents/talentTypes";
 export const TALENT_LAYOUT = {
   pad: 16,
   headerY: 16,
-  headerH: 56,
+  /**
+   * Tall enough for the vigil pill's two lines (spent, then available) at
+   * `HEADER_PILL.font`, with air above the close button.
+   */
+  headerH: 64,
   /**
    * The red close, sized to the card's height the way `DgKit.header` sizes its
    * ornaments (65–76% of the card), so it does not crowd the card's edges.
@@ -19,18 +23,18 @@ export const TALENT_LAYOUT = {
    */
   headerCloseInset: 30,
   /** Scrollable tree chips. */
-  barY: 80,
+  barY: 88,
   barH: 44,
   chipW: 128,
   chipGap: 8,
-  /** Vigil strip: remaining · spent/earned · attunement. */
-  stripY: 132,
+  /** Vigil strip: remaining · this tree's spend · attunement. */
+  stripY: 140,
   stripH: 32,
   /** One flat board, five stations. */
-  boardY: 188,
+  boardY: 196,
   boardPad: 8,
   /** Room for a two-line name plus the lit band's edge between two orb rows. */
-  stationPitch: 103,
+  stationPitch: 101,
   orbR: 30,
   /** Left gutter for the station numerals, so no orb can cover them. */
   stationGutter: 30,
@@ -51,6 +55,12 @@ export const TALENT_LAYOUT = {
   labelWrapW: 72,
   /** Air under the last station's names, inside the board frame. */
   boardBottomPad: 8,
+  /**
+   * Drop from a parent orb's edge to the requirement crossbar. It stays in
+   * the gap above the name (`labelDy`), so the link is not drawn through the
+   * station's labels.
+   */
+  connectorNeck: 5,
   /**
    * The stack below the board. Every panel keeps the same `panelGap` of air, so
    * the screen reads as one evenly spaced column.
@@ -75,6 +85,46 @@ export const TALENT_LAYOUT = {
   gemR: 14,
   treeDotR: 22,
 } as const;
+
+/**
+ * Header vigil pill: total spent over vigils still available. The box grows
+ * with the label and stays clear of the close button.
+ */
+export const HEADER_PILL = {
+  font: 17,
+  padX: 12,
+  padY: 6,
+  /** Floor so a short count still reads as a two-line plate. */
+  minW: 132,
+  minH: 50,
+  /** Air between the plate and the close button. */
+  gap: 8,
+} as const;
+
+/** Plate around the header's spent / available label. */
+export function headerVigilBox(
+  textW: number,
+  textH: number,
+  screenW: number,
+): { x: number; y: number; w: number; h: number } {
+  const L = TALENT_LAYOUT;
+  const w = Math.max(
+    HEADER_PILL.minW,
+    Math.ceil(Math.max(0, textW) + HEADER_PILL.padX * 2),
+  );
+  const h = Math.max(
+    HEADER_PILL.minH,
+    Math.ceil(Math.max(0, textH) + HEADER_PILL.padY * 2),
+  );
+  const closeLeft = screenW - L.pad - L.headerCloseInset - L.headerCloseD / 2;
+  const right = closeLeft - HEADER_PILL.gap;
+  return {
+    x: right - w,
+    y: L.headerY + (L.headerH - h) / 2,
+    w,
+    h,
+  };
+}
 
 export type NodeSlot = {
   id: string;
@@ -230,6 +280,7 @@ function connectorFor(
   childId: string,
   parent: NodeSlot,
   child: NodeSlot,
+  width: number,
 ): Connector {
   const L = TALENT_LAYOUT;
   if (parent.y === child.y) {
@@ -243,15 +294,39 @@ function connectorFor(
       ],
     };
   }
-  const elbow = Math.round((parent.y + L.orbR + child.y - L.orbR) / 2);
+  // Crossbar in the gap under the parent orb, above its name.
+  const neckY = parent.y + L.orbR + L.connectorNeck;
+  const childTop = child.y - L.orbR;
+  // A same-column drop would bisect the name. Step it outside the name's
+  // wrap width, toward the middle of the board so it stays on the card.
+  if (parent.x === child.x) {
+    const dir = parent.x <= width / 2 ? 1 : -1;
+    const sideX = Math.max(
+      L.pad + 6,
+      Math.min(width - L.pad - 6, parent.x + dir * (L.labelWrapW / 2 + 4)),
+    );
+    const approachY = childTop - L.connectorNeck;
+    return {
+      parentId,
+      childId,
+      points: [
+        { x: parent.x, y: parent.y + L.orbR },
+        { x: parent.x, y: neckY },
+        { x: sideX, y: neckY },
+        { x: sideX, y: approachY },
+        { x: child.x, y: approachY },
+        { x: child.x, y: childTop },
+      ],
+    };
+  }
   return {
     parentId,
     childId,
     points: [
       { x: parent.x, y: parent.y + L.orbR },
-      { x: parent.x, y: elbow },
-      { x: child.x, y: elbow },
-      { x: child.x, y: child.y - L.orbR },
+      { x: parent.x, y: neckY },
+      { x: child.x, y: neckY },
+      { x: child.x, y: childTop },
     ],
   };
 }
@@ -260,6 +335,7 @@ function connectorFor(
 function buildConnectors(
   catalog: TalentCatalog,
   byId: ReadonlyMap<string, NodeSlot>,
+  width: number,
 ): Connector[] {
   const connectors: Connector[] = [];
   for (const tree of catalog.trees) {
@@ -269,7 +345,7 @@ function buildConnectors(
       for (const req of node.requires) {
         const parent = byId.get(req.node);
         if (!parent) continue;
-        connectors.push(connectorFor(req.node, node.id, parent, child));
+        connectors.push(connectorFor(req.node, node.id, parent, child, width));
       }
     }
   }
@@ -317,7 +393,7 @@ export function layoutTalentBoard(
     nodes.push(...treeNodes);
   }
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const connectors = buildConnectors(catalog, byId);
+  const connectors = buildConnectors(catalog, byId, width);
   // The frame has to clear the last row's two-line name, not just its orb.
   const boardBottom =
     stationCentersY.at(-1)! +

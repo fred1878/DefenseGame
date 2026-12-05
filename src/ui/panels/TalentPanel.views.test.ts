@@ -125,7 +125,7 @@ describe("TalentPanel views", () => {
       { talents: { ranks: {}, earned: 0 } },
       { registry: { [DEBUG_INFINITE_TALENT_POINTS_KEY]: true } },
     );
-    expect(p.texts()).toContain("✦ ∞ LEFT");
+    expect(p.texts()).toContain("0 SPENT\n∞ AVAILABLE");
     expect(p.texts()).toContain("∞ VIGILS REMAINING");
     p.tapButton(p.ui.learnBtn.container);
     expect(p.save().talents.ranks.a1).toBe(1);
@@ -163,6 +163,23 @@ describe("TalentPanel views", () => {
     const p = openPanel();
     expect(p.texts()).not.toContain("Alpha");
     expect(p.texts()).toContain("ALPHA · 0 SPENT");
+    expect(p.texts()).toContain("0 SPENT\n4 AVAILABLE");
+  });
+
+  it("lights a requirement link once both ends have a rank", () => {
+    const p = openPanel({ talents: { ranks: { a1: 1, a2x: 1 }, earned: 4 } });
+    expect(p.texts()).toContain("ALPHA · 2 SPENT");
+  });
+
+  it("counts vigils in the open tree, and the purse in the header", () => {
+    const p = openPanel({
+      talents: { ranks: { a1: 2, b1: 1 }, earned: 6 },
+    });
+    expect(p.texts()).toContain("ALPHA · 2 SPENT");
+    expect(p.texts()).toContain("3 SPENT\n3 AVAILABLE");
+    p.tapTarget("talents-tree-b");
+    expect(p.texts()).toContain("BETA · 1 SPENT");
+    expect(p.texts()).toContain("3 SPENT\n3 AVAILABLE");
   });
 
   it("learns a rank when the same node is tapped twice", () => {
