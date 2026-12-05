@@ -202,7 +202,7 @@ GitHub `ubuntu-24.04` (4 vCPU), single job vs shards (slowest shard shown; run 1
 
 More than 4 workers on a 4-vCPU runner gives nothing; sharding is what helps. 3 × 3 matched 4 × 2 with one fewer job of setup overhead.
 
-That benchmark sharded by test count, which is why its slowest shard ranged from 75 s to 192 s on the same layout. The 5 Dec 2026 run of the old 3 × 3 split measured the imbalance directly: shard 1 carried 219 s of test time in 91 s of Playwright, shard 2 233 s in 84 s, and shard 3 477 s in 172 s. Splitting the same 929 s over four file-balanced shards puts about 232 s on each, so the slowest Playwright step should land near 90–100 s instead of 172 s; re-measure after the first run and update `e2e/shard-weights.json` if a job drifts.
+That benchmark sharded by test count, which is why its slowest shard ranged from 75 s to 192 s on the same layout. The 5 Dec 2026 run of the old 3 × 3 split measured the imbalance directly: shard 1 carried 219 s of test time in 91 s of Playwright, shard 2 233 s in 84 s, and shard 3 477 s in 172 s. Splitting the same 929 s over four file-balanced shards measured 85 / 69 / 96 / 110 s of Playwright on the first run (all four green, `e2e` green 2 m 25 s after the jobs started, against 3 m 16 s for the old split). The slowest job is now the one holding long individual tests rather than the one holding the most seconds, so further gains need test-level splitting or fewer per-test boots; refresh `e2e/shard-weights.json` from a run's list-reporter output when the suite shifts.
 
 Parallel PR e2e jobs are unchanged (no repo-wide queue); only per-spec file parallelism inside a job increases with worker count.
 
