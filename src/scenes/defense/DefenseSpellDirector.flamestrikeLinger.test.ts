@@ -60,6 +60,7 @@ function flamestrikeHost(
     healChannelFx: null,
     channelAreaStarted: false,
     shadowformEndsAt: 0,
+    shadowformStartedAt: 0,
     iceWallExpires: [],
     wu: (n: number) => n,
     enemyTargets: () => [],

@@ -252,8 +252,10 @@ function resolveHeal({ host, def, px, py }: SpellResolveFrame) {
 function resolveBuff({ host, def, px, py }: SpellResolveFrame) {
   if (def.shadowformDurationMs == null) return;
   // Deathless extends Shadowform's window; the spell's own value is the floor.
+  const startedAt = host.timeNow();
+  host.shadowformStartedAt = startedAt;
   host.shadowformEndsAt =
-    host.timeNow() + deathlessShadowformDurationMs(def.shadowformDurationMs);
+    startedAt + deathlessShadowformDurationMs(def.shadowformDurationMs);
   if (def.id === "shadowform") {
     playShadowformCastFx(host.scene, px, py, host.maskWorldObject);
   }

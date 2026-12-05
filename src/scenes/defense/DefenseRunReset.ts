@@ -48,6 +48,7 @@ export function resetDefenseRun(
   run.groundAim = null;
   services.groundAim.resetForNewRun();
   run.shadowformEndsAt = 0;
+  run.shadowformStartedAt = 0;
   resetShadowformRuntimeMults();
   syncShadowformPlayerFx(run.player, false);
   for (const wall of run.iceWallExpires) wall.sprite.destroy();
