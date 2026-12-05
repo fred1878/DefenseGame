@@ -628,6 +628,14 @@ that sums to 1, and nothing is pinned: the win chance is
 reports those log-odds coefficients and may legitimately drop a ratio to zero
 (the previous fit floored the wall weight at 0.1 by hand; the fit no longer
 does, and if the data wants wall help it moves the coefficient up instead).
+`fit --per-regime` splits the fights at that regime shift instead: it fits
+one model on the nights before it and one from the shift on, so the early
+nights get coefficients for surviving the wall and the late nights for
+clearing fast, rather than one model averaging the two. Each side is trained
+on that side's nights only, so with the default `--min-night 13` the early
+model is fitted on the nights the plain fit holds out — read the two sides'
+coefficients, not their log losses, as the comparison, and use the `shift`
+the result names to see where it split.
 
 ### Refit (29 November 2026)
 

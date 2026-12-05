@@ -9,7 +9,8 @@
 //       [--saves DIR/snapshots.json] [--resume] [--realtime] [--seed 1]
 //   npm run sim:fights -- report DIR [DIR...]   predicted vs real (current model)
 //   npm run sim:fights -- fit DIR [DIR...]      refit the model knobs
-//       [--min-night 13] [--model start.json] [--fix knob=v,...] [--out fitted.json]
+//       [--min-night 13] [--model start.json] [--fix knob=v,...]
+//       [--per-regime] [--out fitted.json]
 //   npm run sim:fights -- sweep DIR [DIR...]    one knob's log-loss curve, others pinned
 //       [--knob crowdControl] [--values 0,0.1,...] [--min-night 13] [--model x.json] [--out sweep.json]
 //   npm run sim:fights -- tally DIR [DIR...]    damage tally vs the model's DPS
@@ -87,6 +88,7 @@ for (let i = 0; i < argv.length; i++) {
       "--build",
       "--full-cast",
       "--no-auto-attack",
+      "--per-regime",
       "--realtime",
       "--resume",
     ].includes(a)
@@ -516,6 +518,22 @@ function runFit(dirs) {
     Object.entries(fights.FIT_GRID).filter(([k]) => !(k in fixed)),
   );
   const rows = outcomes(dirs, start);
+  if (flag("--per-regime", "")) {
+    // One model on either side of the regime shift, each trained on its own
+    // nights (with the default --min-night the early model has no held-out
+    // nights, so compare its coefficients, not its log loss).
+    const split = fights.fitPowerModelPerRegime(
+      rows.map((r) => ({ ...r.sample, won: r.won, endedOn: r.endedOn })),
+      start,
+      grid,
+    );
+    if (!split) throw new Error("no regime shift in these fights");
+    const text = `${JSON.stringify(split, null, 1)}\n`;
+    const out = flag("--out", "");
+    if (out) fs.writeFileSync(out, text);
+    console.log(text);
+    return;
+  }
   const minNight = Number(flag("--min-night", "13"));
   const sample = (r) => ({ ...r.sample, won: r.won });
   const train = rows.filter((r) => r.night >= minNight).map(sample);

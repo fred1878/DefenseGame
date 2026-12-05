@@ -9,6 +9,7 @@ import {
   type FitSample,
   findRegimeShift,
   fitPowerModel,
+  fitPowerModelPerRegime,
   logLoss,
   logitCoefficients,
   modelLogLoss,
@@ -254,6 +255,35 @@ describe("fights", () => {
     expect(fit.coefficients.wallWeight).toBeCloseTo(
       fit.model.wallWeight * fit.model.steepness,
     );
+  });
+
+  it("fits each regime on its own nights", () => {
+    const save = createNewSave();
+    const base = fightSample(data, save);
+    // Early nights are lost to the wall and late nights to the player, so the
+    // fit must split at that step instead of averaging the two regimes.
+    const samples = [7, 8, 9, 14, 15, 16].flatMap((night) =>
+      [40, 90, 240, 640].map((wall, i) => {
+        const def = nightFor(data, night);
+        return {
+          ...base,
+          night: def,
+          wallHpMax: wall,
+          won: i < 1,
+          endedOn: (night < 12 ? "wall" : "player") as "wall" | "player",
+        };
+      }),
+    );
+    const fit = fitPowerModelPerRegime(samples, DEFAULT_POWER_MODEL, {}, 2);
+    expect(fit).not.toBeNull();
+    expect(fit!.shift.before).toBe(9);
+    expect(fit!.shift.after).toBe(14);
+    for (const side of [fit!.before, fit!.after]) {
+      expect(side).not.toBeNull();
+      // Coordinate descent starts at the start model, so neither side can be
+      // worse than it on its own nights.
+      expect(side!.logLoss).toBeLessThanOrEqual(side!.startLogLoss);
+    }
   });
 
   it("fits model knobs to reduce log loss", () => {
