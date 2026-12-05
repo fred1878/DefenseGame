@@ -64,7 +64,10 @@ import { playCoinDeltaSfx } from "../audio/coinEconomySfx";
 import { playUiSfx } from "../audio/uiSfx";
 import { markBoot, measureBoot } from "../core/bootPerf";
 import { applyPixelRenderDebugSettings } from "../core/render/pixelRenderDebug";
-import { ensureTownReachableReady } from "./loading/GameAssetLoader";
+import {
+  ensureTownReachableReady,
+  isTownReachableReady,
+} from "./loading/GameAssetLoader";
 import { markE2EAssetsLoaded } from "../e2e/e2eAssets";
 import {
   createTownHeader,
@@ -292,16 +295,19 @@ export class TownScene extends Phaser.Scene {
         // The prefetch outlives the scene if the player leaves (or a test tears
         // the game down); the ScenePlugin's manager is null by then.
         if (!this.scene?.manager) return;
+        // A night start hands the deferred batches to Defense, which reports
+        // them when they land: an interrupted prefetch has not finished the
+        // job, so it must not end the boot mark or publish `assetsLoaded`.
+        if (!isTownReachableReady(this.game, store)) return;
         markBoot("defensegame:town-prefetch-end");
         measureBoot(
           "defensegame:town-prefetch",
           "defensegame:town-prefetch-start",
           "defensegame:town-prefetch-end",
         );
-        if (isE2EEnabled()) {
-          markE2EAssetsLoaded(this.game);
-          publishE2E({ assetsLoaded: true });
-        }
+        // Verifies the textures itself, so the flag cannot claim art that is
+        // not there (the night publishes the same flag when it took the load).
+        markE2EAssetsLoaded(this.game);
       })
       .catch((err) => {
         if (!this.scene?.manager || !this.scene.isActive()) return;

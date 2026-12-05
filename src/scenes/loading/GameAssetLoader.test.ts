@@ -1,21 +1,32 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Phaser from "phaser";
 import {
   DEFENSE_ASSETS_READY_KEY,
+  DEFENSE_FX_READY_KEY,
   TOWN_FLUFF_READY_KEY,
   TOWN_REACHABLE_READY_KEY,
+  TOWN_SFX_READY_KEY,
   ensureDefenseAssetsLoaded,
+  ensureDefenseFxLoaded,
+  ensureNightExtras,
   ensureRosterDataReady,
   ensureTownFluffLoaded,
   ensureTownReachableReady,
+  ensureNightReady,
+  ensureTownSfxLoaded,
   isRosterDataReady,
   queueDefenseBootAssets,
+  queueDefenseFxAssets,
   queueMinimalTownBootAssets,
   queueSfxAssets,
   queueTownIconAssets,
+  resetGameAssetLoaderForTests,
   runQueuedLoader,
 } from "./GameAssetLoader";
 import type { DataStore } from "../../core/data/DataStore";
+import { ENEMY_SPRITE_SHEET_ASSETS } from "../../content/enemySpriteSheets";
+import { HOLY_FX_ASSETS } from "../../content/holyFxAssets";
+import { SFX_ASSETS } from "../../content/audioAssets";
 
 function fakeLoader(listSize = 0) {
   const listeners = new Map<string, Array<(...args: unknown[]) => void>>();
@@ -56,10 +67,13 @@ function fakeScene(
       getScene: (key: string) => (registry[`scene:${key}`] ? {} : null),
       add: vi.fn(),
     },
+    textures: { exists: () => true },
   };
   const scene = {
     load: loader,
     game,
+    events: { once: vi.fn() },
+    cache: { audio: { exists: () => false } },
     textures: {
       exists: (key: string) => textures.has(key) || key === "player_s",
       get: (key: string) => {
@@ -82,6 +96,17 @@ function fakeScene(
     game: typeof game;
     texturesMap: typeof textures;
   };
+}
+
+/** Shutdown handlers the in-flight batches registered on the scene. */
+function shutdownHandlers(scene: Phaser.Scene): Array<() => void> {
+  return (
+    scene.events.once as unknown as {
+      mock: { calls: Array<[string, () => void]> };
+    }
+  ).mock.calls
+    .filter(([event]) => event === Phaser.Scenes.Events.SHUTDOWN)
+    .map(([, handler]) => handler);
 }
 
 describe("GameAssetLoader queues", () => {
@@ -119,8 +144,32 @@ describe("GameAssetLoader queues", () => {
     const defense = fakeLoader();
     queueDefenseBootAssets(defense as never, "/");
     expect(defense.image.mock.calls.length).toBeGreaterThan(0);
-    expect(defense.spritesheet.mock.calls.length).toBeGreaterThan(0);
     expect(defense.font.mock.calls.length).toBeGreaterThan(0);
+    const bootImageKeys = defense.image.mock.calls.map((c) => c[0]);
+    // A night start needs the flat strike/projectile frames...
+    expect(bootImageKeys).toContain("fx_player_melee");
+    // ...and the field sheets, but none of the deferred effect sheets.
+    expect(defense.spritesheet.mock.calls.map((c) => c[0])).toEqual(
+      ENEMY_SPRITE_SHEET_ASSETS.map((s) => s.key),
+    );
+
+    const fx = fakeLoader();
+    queueDefenseFxAssets(
+      fx as never,
+      "/",
+      (key) => key === HOLY_FX_ASSETS[0].key,
+    );
+    expect(fx.image).not.toHaveBeenCalled();
+    const fxSheetKeys = fx.spritesheet.mock.calls.map((c) => c[0]);
+    expect(fxSheetKeys).toContain("fx_melee_grunt");
+    // Already-loaded sheets are not queued again.
+    expect(fxSheetKeys).not.toContain(HOLY_FX_ASSETS[0].key);
+
+    const fxAll = fakeLoader();
+    queueDefenseFxAssets(fxAll as never, "/");
+    expect(fxAll.spritesheet.mock.calls.length).toBeGreaterThan(
+      fxSheetKeys.length,
+    );
   });
 });
 
@@ -174,15 +223,12 @@ describe("ensure asset loaders", () => {
     const fluffA = ensureTownFluffLoaded(scene);
     const fluffB = ensureTownFluffLoaded(scene);
     expect(fluffA).toBe(fluffB);
-    // Phased: the icon batch runs first and the SFX decode is queued only once
-    // it settles, so audio work does not share the first frames.
+    // The night gate stops at the icons: the SFX decode is a separate batch.
     expect(loader.audio).not.toHaveBeenCalled();
-    loader.emit(Phaser.Loader.Events.COMPLETE);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(loader.audio).toHaveBeenCalled();
     loader.emit(Phaser.Loader.Events.COMPLETE);
     await fluffA;
     expect(scene.game.registry.get(TOWN_FLUFF_READY_KEY)).toBe(true);
+    expect(loader.audio).not.toHaveBeenCalled();
 
     const defenseLoader = fakeLoader(2);
     const defenseScene = fakeScene(defenseLoader);
@@ -192,6 +238,106 @@ describe("ensure asset loaders", () => {
     defenseLoader.emit(Phaser.Loader.Events.COMPLETE);
     await defA;
     expect(defenseScene.game.registry.get(DEFENSE_ASSETS_READY_KEY)).toBe(true);
+    // The deferred effect sheets are not part of that batch.
+    expect(defenseLoader.spritesheet.mock.calls.map((c) => c[0])).not.toContain(
+      "fx_melee_grunt",
+    );
+  });
+
+  it("skips SFX clips that are already decoded", () => {
+    const loader = fakeLoader();
+    queueSfxAssets(loader as never, "/", (key) => key === SFX_ASSETS[0].key);
+    expect(loader.audio).toHaveBeenCalledTimes(SFX_ASSETS.length - 1);
+  });
+
+  it("queueing the deferred batches from a stopped scene clears them", async () => {
+    const loader = fakeLoader(2);
+    const scene = fakeScene(loader);
+    const fx = ensureDefenseFxLoaded(scene);
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await new Promise((r) => setTimeout(r, 0));
+    // Town shuts its loader down while the effect sheets are in flight.
+    shutdownHandlers(scene).at(-1)?.();
+    await expect(fx).rejects.toThrow("Scene stopped");
+    expect(scene.game.registry.get(DEFENSE_FX_READY_KEY)).toBeUndefined();
+    // A late COMPLETE from the cleared loader does not settle it twice.
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+
+    // The stopped attempt is dropped, so the next scene can re-queue it.
+    const retryLoader = fakeLoader(2);
+    const retryScene = fakeScene(retryLoader);
+    const retry = ensureDefenseFxLoaded(retryScene);
+    await new Promise((r) => setTimeout(r, 0));
+    retryLoader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+      key: "fx_melee_grunt",
+    });
+    await expect(retry).rejects.toThrow("fx_melee_grunt");
+  });
+
+  it("keeps a failed hand-off silent instead of failing the night", async () => {
+    const scene = fakeScene(fakeLoader(0));
+    // Both caches are unreachable, so queueing either batch throws.
+    (scene.textures as unknown as { exists: () => boolean }).exists = () => {
+      throw new Error("textures gone");
+    };
+    (
+      scene.cache.audio as unknown as { exists: (key: string) => boolean }
+    ).exists = () => {
+      throw new Error("audio gone");
+    };
+    // Defense calls this fire-and-forget: it must not surface as an unhandled
+    // rejection, and the run only loses cosmetic art and a clip.
+    await expect(ensureNightExtras(scene)).resolves.toBeUndefined();
+  });
+
+  it("night readiness waits for the field art and data, not the deferred batches", async () => {
+    const registry: Record<string, unknown> = { "scene:Defense": true };
+    const scene = fakeScene(fakeLoader(0), registry);
+    const store = {
+      defenseDataReady: false,
+      ensureDefenseDataLoaded: vi.fn(async () => {
+        (store as { defenseDataReady: boolean }).defenseDataReady = true;
+      }),
+    };
+    await ensureNightReady(scene, store as unknown as DataStore);
+    expect(store.ensureDefenseDataLoaded).toHaveBeenCalledTimes(1);
+    // Both deferred batches stay unqueued: the gate never asked for them.
+    expect(registry[DEFENSE_FX_READY_KEY]).toBeUndefined();
+    expect(registry[TOWN_SFX_READY_KEY]).toBeUndefined();
+  });
+
+  it("loads the deferred batches immediately when nothing is missing", async () => {
+    const registry: Record<string, unknown> = {};
+    const scene = fakeScene(fakeLoader(0), registry);
+    ensureNightExtras(scene);
+    await new Promise((r) => setTimeout(r, 0));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(registry[DEFENSE_FX_READY_KEY]).toBe(true);
+    expect(registry[TOWN_SFX_READY_KEY]).toBe(true);
+  });
+
+  it("queues the deferred SFX and FX behind the batches they follow", async () => {
+    const fluffLoader = fakeLoader(2);
+    const fluffScene = fakeScene(fluffLoader);
+    const sfx = ensureTownSfxLoaded(fluffScene);
+    expect(fluffLoader.audio).not.toHaveBeenCalled();
+    fluffLoader.emit(Phaser.Loader.Events.COMPLETE);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(fluffLoader.audio).toHaveBeenCalled();
+    fluffLoader.emit(Phaser.Loader.Events.COMPLETE);
+    await sfx;
+    expect(fluffScene.game.registry.get(TOWN_SFX_READY_KEY)).toBe(true);
+
+    const loader = fakeLoader(2);
+    const scene = fakeScene(loader);
+    const fx = ensureDefenseFxLoaded(scene);
+    expect(loader.spritesheet).not.toHaveBeenCalled();
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(loader.spritesheet).toHaveBeenCalled();
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await fx;
+    expect(scene.game.registry.get(DEFENSE_FX_READY_KEY)).toBe(true);
   });
 
   it("roster readiness is the defense data alone, not the prefetch", async () => {
@@ -242,5 +388,110 @@ describe("ensure asset loaders", () => {
     await expect(
       ensureTownReachableReady(scene, store),
     ).resolves.toBeUndefined();
+  });
+
+  it("clears a failed gate batch so Retry queues it again", async () => {
+    resetGameAssetLoaderForTests();
+    const fluffLoader = fakeLoader(2);
+    const fluff = ensureTownFluffLoaded(fakeScene(fluffLoader));
+    fluffLoader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "ui_coins" });
+    await expect(fluff).rejects.toThrow("ui_coins");
+    // The memo is dropped, so Town's Retry panel queues the icons again.
+    await expect(
+      ensureTownFluffLoaded(fakeScene(fakeLoader(0))),
+    ).resolves.toBeUndefined();
+
+    const defenseLoader = fakeLoader(2);
+    const defense = ensureDefenseAssetsLoaded(fakeScene(defenseLoader));
+    defenseLoader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+      key: "enemy_grunt",
+    });
+    await expect(defense).rejects.toThrow("enemy_grunt");
+    await expect(
+      ensureDefenseAssetsLoaded(fakeScene(fakeLoader(0))),
+    ).resolves.toBeUndefined();
+  });
+});
+
+describe("a night that interrupts the town prefetch", () => {
+  beforeEach(() => {
+    resetGameAssetLoaderForTests();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  /** Town's prefetch with every lazy scene already registered. */
+  function midPrefetch() {
+    const loader = fakeLoader(2);
+    const registry: Record<string, unknown> = {
+      "scene:Defense": true,
+      "scene:DebugMenu": true,
+      "scene:TownEndlessSetup": true,
+      "scene:TownWavePlannerSetup": true,
+    };
+    const scene = fakeScene(loader, registry);
+    const store = {
+      defenseDataReady: true,
+      ensureDefenseDataLoaded: async () => undefined,
+    } as unknown as DataStore;
+    return { loader, registry, scene, store };
+  }
+
+  it("hands the deferred batches to the night instead of failing the prefetch", async () => {
+    const { loader, registry, scene, store } = midPrefetch();
+
+    const prefetch = ensureTownReachableReady(scene, store);
+    // Icons and field art land, then the two deferred batches go in flight.
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(registry[DEFENSE_FX_READY_KEY]).toBeUndefined();
+
+    // The player starts a night: Town, and the loader it queued them on, stops.
+    for (const shutdown of shutdownHandlers(scene)) shutdown();
+
+    // That is a hand-off (Defense re-queues what is missing), not a failure, so
+    // the prefetch settles instead of hanging on the cleared loader...
+    await expect(prefetch).resolves.toBeUndefined();
+    // ...and it does not claim a reachable Town while the night still loads.
+    expect(registry[DEFENSE_FX_READY_KEY]).toBeUndefined();
+    expect(registry[TOWN_SFX_READY_KEY]).toBeUndefined();
+    expect(registry[TOWN_REACHABLE_READY_KEY]).toBeUndefined();
+  });
+
+  it("still fails the prefetch when a deferred batch fails on its own", async () => {
+    const { loader, registry, scene, store } = midPrefetch();
+
+    const prefetch = ensureTownReachableReady(scene, store);
+    loader.emit(Phaser.Loader.Events.COMPLETE);
+    await new Promise((r) => setTimeout(r, 0));
+    loader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+      key: "fx_melee_grunt",
+    });
+
+    await expect(prefetch).rejects.toThrow(
+      "Failed to load asset: fx_melee_grunt",
+    );
+    expect(registry[TOWN_REACHABLE_READY_KEY]).toBeUndefined();
+  });
+
+  it("reports the E2E assetsLoaded flag once the night loads the deferred art", async () => {
+    vi.stubEnv("VITE_E2E", "true");
+    const win: {
+      location: { href: string };
+      __DEFENSEGAME_E2E__?: { assetsLoaded?: boolean };
+    } = { location: { href: "http://localhost/?e2e=1" } };
+    vi.stubGlobal("window", win);
+    // The fake game reports every FX texture present once the batch landed.
+    const scene = fakeScene(fakeLoader(0), {});
+
+    await ensureNightExtras(scene);
+
+    expect(scene.game.registry.get(DEFENSE_FX_READY_KEY)).toBe(true);
+    expect(scene.game.registry.get(TOWN_SFX_READY_KEY)).toBe(true);
+    // Town's interrupted prefetch never published them; this path does.
+    expect(win.__DEFENSEGAME_E2E__?.assetsLoaded).toBe(true);
   });
 });
