@@ -1,14 +1,29 @@
 import { type Page, expect } from "@playwright/test";
 import { tapGameButton } from "./touch";
 
-export async function gotoE2E(page: Page): Promise<void> {
+export async function gotoE2E(
+  page: Page,
+  {
+    waitForAssets = true,
+    waitUntil = "networkidle",
+  }: {
+    /**
+     * Wait for the whole Town prefetch (including the deferred effect sheets
+     * and SFX). A spec that starts a night mid-prefetch passes `false`: with
+     * the background loads still in flight, `networkidle` would either wait
+     * them out or never arrive at all.
+     */
+    waitForAssets?: boolean;
+    waitUntil?: "load" | "domcontentloaded" | "networkidle";
+  } = {},
+): Promise<void> {
   await page.addInitScript(() => {
     localStorage.removeItem("defensegame-e2e-save");
     for (let i = 0; i < 5; i++) {
       localStorage.removeItem(`defensegame-e2e-save-slot-${i}`);
     }
   });
-  await page.goto("/?e2e=1", { waitUntil: "networkidle" });
+  await page.goto("/?e2e=1", { waitUntil });
   await expect
     .poll(
       async () =>
@@ -19,6 +34,7 @@ export async function gotoE2E(page: Page): Promise<void> {
       { timeout: 45_000 },
     )
     .toBe(true);
+  if (!waitForAssets) return;
   await expect
     .poll(
       async () =>
