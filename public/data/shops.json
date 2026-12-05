@@ -12,7 +12,7 @@
       "epic": 7,
       "legendary": 1
     },
-    "rerollCost": 1,
+    "rerollCost": 25,
     "requestCount": 3,
     "requests": {
       "payoutPct": 155,

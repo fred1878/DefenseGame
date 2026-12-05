@@ -432,7 +432,8 @@ describe("ShopPanel", () => {
     expect(bought).not.toContain("PAID");
     expect(bought).toContain("Try not to break the good one.");
     expect(h.ids()).not.toContain("shop-upgrade-confirm");
-    h.tap("shop-upgrade-close");
+    expect(h.ids()).toContain("shop-upgrade-done");
+    h.tap("shop-upgrade-done");
     // Back on the grid, the belt reads the new rank.
     expect(h.texts().join("\n")).toMatch(/LV 1 \/ 3/);
     h.tap("shop-close");
