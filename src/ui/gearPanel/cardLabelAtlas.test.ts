@@ -234,6 +234,31 @@ describe("createCardLabel", () => {
     expect(bmp.last("setText")).toEqual(["Sw…"]);
   });
 
+  it("wraps a name too wide for one line instead of cutting its tail", () => {
+    const { scene, kit } = makeKit();
+    registerFont(scene, cardFontKey(NAME));
+    const label = createCardLabel(kit, 10, 20, "Sword Sword", NAME);
+    const bmp = scene.made("bitmapText")[0]!;
+    // Each word is 35 px at 15 px: both fit, one per line.
+    expect(label.wrap("Sword Sword", 40, 2)).toBe(true);
+    expect(bmp.last("setText")).toEqual(["Sword\nSword"]);
+    // Given one line, the rest is cut with "…" rather than dropped.
+    expect(label.wrap("Sword Sword", 40, 1)).toBe(false);
+    expect(bmp.last("setText")).toEqual(["Sword…"]);
+  });
+
+  it("draws at the size a two-line slip asks for", () => {
+    const { scene, kit } = makeKit();
+    registerFont(scene, cardFontKey(NAME));
+    const label = createCardLabel(kit, 10, 20, "Sword", NAME);
+    const bmp = scene.made("bitmapText")[0]!;
+    expect(label.width()).toBeCloseTo(35, 5);
+    label.setSize(10);
+    expect(bmp.last("setFontSize")).toEqual([10]);
+    // 70 atlas px at 30 px, drawn at the smaller 10 px.
+    expect(label.width()).toBeCloseTo(70 / 3, 5);
+  });
+
   it("keeps a glowing name a canvas Text", () => {
     const { scene, kit } = makeKit();
     registerFont(scene, cardFontKey(NAME));

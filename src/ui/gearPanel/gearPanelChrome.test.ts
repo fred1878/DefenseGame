@@ -1,13 +1,36 @@
 import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
-import { asScene, fakeScene } from "../../test/fakeScene";
+import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
+import { SHOP_SKINS } from "../theme/shopTheme";
 import { DgKit } from "./dgPanelKit";
-import { createCard } from "./gearPanelChrome";
+import { CARD_H, createCard } from "./gearPanelChrome";
 import type { ShopCardView } from "./shopPanelView";
 
-function makeCard(onInfo = true) {
+const SKIN = SHOP_SKINS.blacksmith;
+
+/**
+ * Every printable glyph 16 px wide at 30 px: a 12 px character is 6.4 px, so
+ * a name of 24 or more characters is too wide for the slip's title row. Only
+ * the UI faces are registered, so the price stays a canvas Text (width 0).
+ */
+function registerWideFont(scene: ReturnType<typeof fakeScene>) {
+  const chars: Record<number, { xAdvance: number }> = {};
+  for (let code = 32; code < 127; code++) chars[code] = { xAdvance: 16 };
+  const data = { size: 30, chars };
+  (scene.cache as unknown as { bitmapFont: unknown }).bitmapFont = {
+    exists: (key: string) => key.startsWith("dg-card-u-"),
+    get: (key: string) => (key.startsWith("dg-card-u-") ? { data } : undefined),
+    add: () => undefined,
+  };
+}
+
+function makeCard(opts: { wideFont?: boolean } = {}) {
   // The coin icon needs its strip loaded, or `kit.icon` skips the image.
-  const scene = fakeScene({ textures: ["ui_icons_24"] });
+  const scene = fakeScene({
+    textures: ["ui_icons_24"],
+    bitmapFont: !!opts.wideFont,
+  });
+  if (opts.wideFont) registerWideFont(scene);
   const root = (
     scene.add as unknown as {
       container: (...args: unknown[]) => unknown;
@@ -16,20 +39,21 @@ function makeCard(onInfo = true) {
   const kit = new DgKit(
     asScene(scene),
     root as unknown as Phaser.GameObjects.Container,
+    SKIN,
   );
-  const card = createCard(
-    kit,
-    20,
-    40,
-    null,
-    onInfo ? { onInfo: () => undefined } : {},
-  );
-  // Built after the card: the badge must stay below it in draw order.
+  const card = createCard(kit, 20, 40, null, { skin: SKIN });
+  // Built after the card: anything the card builds later must stay below it.
   const marker = kit.box(0, 0, 1, 1, { fill: "#000000" });
-  const texts = () => scene.made("text");
+  const texts = () => [...scene.made("text"), ...scene.made("bitmapText")];
   const images = () => scene.made("image");
-  const label = (text: string) =>
-    texts().find((t) => (t.args as unknown[])[2] === text);
+  /** What a label shows: the last paint, else the text it was built with. */
+  const shown = (t: FakeGameObject | undefined) =>
+    (t?.last("setText")?.[0] as string | undefined) ??
+    ((t?.args as unknown[])?.[t?.kind === "bitmapText" ? 3 : 2] as
+      | string
+      | undefined);
+  /** A label by the text it shows now: most are created empty and painted. */
+  const label = (text: string) => texts().find((t) => shown(t) === text);
   const style = (text: string) => {
     const found = label(text);
     if (!found) return {} as { color?: string; fontStyle?: string };
@@ -38,22 +62,19 @@ function makeCard(onInfo = true) {
       fontStyle?: string;
     };
   };
-  // The badge glyph is a canvas Text here (the fake scene cannot bake a bitmap
-  // font), so it is the one label reading "i".
-  const glyphs = () => texts().filter((t) => (t.args as unknown[])[2] === "i");
-  return { card, root: kit.root, marker, texts, images, label, style, glyphs };
+  /** The colour it was last painted, which is what is on screen. */
+  const ink = (text: string): string | undefined => {
+    const found = label(text);
+    const writes = found?.callsTo("setColor") ?? [];
+    const last = writes[writes.length - 1]?.[0] as string | undefined;
+    return last ?? style(text).color;
+  };
+  return { card, root: kit.root, marker, texts, images, label, style, ink };
 }
-
-const info = () => ({
-  title: "Sword",
-  subtitle: "",
-  color: "#ffffff",
-  sections: [],
-});
 
 const view = (patch: Partial<ShopCardView> = {}): ShopCardView => ({
   key: 0,
-  tile: { icon: "sword", color: "#ff8800", badge: "" },
+  tile: { icon: "sword", color: "#ff8800", badge: "5" },
   name: "Sword",
   nameColor: "#ffffff",
   meta: "",
@@ -72,60 +93,75 @@ describe("createCard", () => {
     expect(texts()).toHaveLength(0);
   });
 
+  it("is the mockup's 118px slip", () => {
+    expect(CARD_H).toBe(118);
+  });
+
   it("puts the price on the title row with the coin beside it", () => {
     const { card, label, images } = makeCard();
     card.show({ ...view(), price: "120g" });
     const price = label("120g")!;
     // One title row: the amount and its icon share a centre line.
-    expect(price.y).toBe(40 + 19);
-    const coin = images().find((i) => i.y === 40 + 19);
+    expect(price.y).toBe(40 + 6);
+    const coin = images().find((i) => i.y === 40 + 6 + 7);
     expect(coin).toBeDefined();
     // Icon sits to the left of the amount, never above it.
     expect(coin!.x).toBeLessThan(price.x);
   });
 
-  it("creates each label with the text, colour and weight it shows", () => {
-    const { card, label, style } = makeCard();
-    card.show(view({ nameColor: "#60a5fa", priceColor: "#facc15" }));
+  it("names the item in the material's ink, not its rarity colour", () => {
+    const { card, label, style, ink } = makeCard();
+    card.show(view({ nameColor: "#60a5fa" }));
     expect(label("Sword")).toBeDefined();
-    expect(style("Sword").color).toBe("#60a5fa");
+    // The rarity moved to the meta line, where it is a word.
+    expect(ink("Sword")).toBe(SKIN.nameInk);
     expect(style("Sword").fontStyle).toBe("bold");
-    expect(label("10")).toBeDefined();
-    expect(style("10").color).toBe("#facc15");
   });
 
-  it("draws the meta line only when the view carries one", () => {
+  it("reads rarity · slot under the name", () => {
+    const { card, label, ink } = makeCard();
+    card.show(view({ metaRarity: "RARE", metaSlot: "Helm" }));
+    const word = label("RARE")!;
+    expect(ink("RARE")).toBe("#ff8800");
+    expect(ink(" · Helm")).toBe(SKIN.inkSoft);
+    // Hidden again with the next view that has neither.
+    card.show(view());
+    expect(word.visible).toBe(false);
+  });
+
+  it("prices in the material's own inks", () => {
+    const { card, ink } = makeCard();
+    card.show(view({ price: "90g", priceColor: "#fbbf24" }));
+    expect(ink("90g")).toBe(SKIN.priceInk);
+    card.show(view({ price: "90g", priceColor: "#f87171" }));
+    expect(ink("90g")).toBe(SKIN.priceShort);
+    card.show(view({ price: "—", priceColor: "#7a7064" }));
+    expect(ink("—")).toBe(SKIN.priceMuted);
+  });
+
+  it("builds the compare band and the tags only for a card that has them", () => {
     const { card, label } = makeCard();
     card.show(view());
-    expect(label("Unlocks night 5")).toBeUndefined();
-    // Stock cards carry type and stock left; "Coming soon" cards the unlock.
-    card.show(view({ meta: "Unlocks night 5" }));
-    expect(label("Unlocks night 5")?.visible).toBe(true);
-    // The label is built once, then hidden with the item.
-    card.show(view());
-    expect(label("Unlocks night 5")?.visible).toBe(false);
-  });
-
-  it("builds the corner `i` badge only for an item that has info", () => {
-    const { card, glyphs } = makeCard();
-    // Sold-out and consumable cards draw no badge and build none.
-    card.show(null);
-    card.show(view());
-    expect(glyphs()).toHaveLength(0);
-    // An item with an info view earns it.
-    card.show(view({ info: info() }));
-    expect(glyphs()).toHaveLength(1);
-    expect(glyphs()[0]!.visible).toBe(true);
-    // Built once, then hidden with the item.
-    card.show(null);
-    expect(glyphs()).toHaveLength(1);
-    expect(glyphs()[0]!.visible).toBe(false);
-  });
-
-  it("never builds the badge on a card without an info handler", () => {
-    const { card, glyphs } = makeCard(false);
-    card.show(view({ info: info() }));
-    expect(glyphs()).toHaveLength(0);
+    expect(label("Iron Helm")).toBeUndefined();
+    card.show(
+      view({
+        band: {
+          lead: "vs Iron Helm",
+          changes: [{ text: "▲8 armour", better: true }],
+        },
+        flags: [{ text: "Honed", tone: "gold" }],
+      }),
+    );
+    // The lead splits its two inks: a quiet "vs", then the item's name.
+    expect(label("vs")?.visible).toBe(true);
+    expect(label("Iron Helm")?.visible).toBe(true);
+    expect(label("▲8 armour")?.visible).toBe(true);
+    expect(label("Honed")?.visible).toBe(true);
+    // A different view repaints the band instead of stacking a second one.
+    card.show(view({ band: { lead: "Sold out", changes: [] } }));
+    expect(label("Sold out")?.visible).toBe(true);
+    // The change labels are reused: the old fact's text is cleared, not kept.
+    expect(label("▲8 armour")).toBeUndefined();
   });
 
   it("keeps lazily built stat runs under the objects created after the card", () => {
@@ -136,13 +172,68 @@ describe("createCard", () => {
     expect(root.getIndex(run)).toBeLessThan(root.getIndex(marker.g));
   });
 
-  it("keeps a lazily built badge under the objects created after the card", () => {
-    const { card, glyphs, root, marker } = makeCard();
-    card.show(view({ info: info() }));
-    const at = root.getIndex(
-      glyphs()[0]! as unknown as Phaser.GameObjects.GameObject,
+  it("keeps a lazily built band under the objects created after the card", () => {
+    const { card, label, root, marker } = makeCard();
+    card.show(view({ band: { lead: "Sold out", changes: [] } }));
+    const lead = label("Sold out")! as unknown as Phaser.GameObjects.GameObject;
+    expect(root.getIndex(lead)).toBeGreaterThanOrEqual(0);
+    expect(root.getIndex(lead)).toBeLessThan(root.getIndex(marker.g));
+  });
+
+  it("gives a rolled-long name a second line and tightens the rows under it", () => {
+    const { card, label, images } = makeCard({ wideFont: true });
+    card.show(
+      view({
+        name: "Sturdy Mithril Cuirass of Mastery",
+        metaRarity: "RARE",
+        metaSlot: "Helm",
+        stat: "12 damage",
+        flags: [{ text: "Honed", tone: "gold" }],
+      }),
     );
-    expect(at).toBeGreaterThanOrEqual(0);
-    expect(at).toBeLessThan(root.getIndex(marker.g));
+    const name = label("Sturdy Mithril Cuirass\nof Mastery")!;
+    // The mockup's tall slip: two lines on the smaller face, a pixel higher.
+    expect(name.kind).toBe("bitmapText");
+    expect(name.y).toBe(40 + 5);
+    expect(name.last("setFontSize")).toEqual([10]);
+    // "of" keeps its noun, and the rows beneath tighten around the name.
+    expect(label("RARE")!.y).toBe(40 + 32);
+    expect(label("12 damage")!.y).toBe(40 + 45);
+    // The tag sits 2 px down in its lozenge, as on the short slip.
+    expect(label("Honed")!.y).toBe(40 + 73 + 2);
+    // The price and the level tag stay on the title row.
+    expect(label("10")!.y).toBe(40 + 6);
+    expect(images().length).toBeGreaterThan(0);
+  });
+
+  it("gives a slip with no tag row a third stat line", () => {
+    const { card, label } = makeCard({ wideFont: true });
+    const parts = Array.from({ length: 6 }, (_, i) => ({
+      text: `Fact ${i} is long`,
+    }));
+    card.show(view({ statParts: parts, stat: "" }));
+    // Two facts a line: rows at 41, 54 and 67, where the tags would sit.
+    expect(label(parts[0]!.text)!.y).toBe(40 + 41);
+    expect(label(parts[2]!.text)!.y).toBe(40 + 54);
+    expect(label(parts[4]!.text)!.y).toBe(40 + 67);
+  });
+
+  it("keeps two stat lines when the tags need their row", () => {
+    const { card, label } = makeCard({ wideFont: true });
+    const parts = Array.from({ length: 6 }, (_, i) => ({
+      text: `Fact ${i} is long`,
+    }));
+    card.show(
+      view({
+        statParts: parts,
+        stat: "",
+        flags: [{ text: "Honed", tone: "gold" }],
+      }),
+    );
+    // The third line's facts are cut short on row two instead of a new row.
+    expect(label(parts[0]!.text)!.y).toBe(40 + 41);
+    expect(label(parts[2]!.text)!.y).toBe(40 + 54);
+    expect(label(parts[4]!.text)).toBeUndefined();
+    expect(label("Honed")!.y).toBe(40 + 71 + 2);
   });
 });
