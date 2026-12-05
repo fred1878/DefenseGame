@@ -34,7 +34,7 @@ function hostFor(
         str,
         uiTextStyle(scene, {
           fontSize: `${o.size}px`,
-          color: o.color,
+          ...(o.color ? { color: o.color } : {}),
           ...(o.bold ? { fontStyle: "bold" } : {}),
           ...(o.letterSpacing ? { letterSpacing: o.letterSpacing } : {}),
         }),
