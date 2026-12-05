@@ -318,14 +318,14 @@ hooks stay off their path.
 | Enemies target it? | Yes — same priority as the player, whichever is closer | No |
 | Can be hit? | Yes, by anything aimed at a body | Only by a hitbox it happens to stand in — a melee swing's arc, an area blast or a shot flying through it; no shot picks it as a target |
 | Collides? | No collider, but it is solid ground traffic: it paths the nav grid like an enemy, around rocks and standing structures, and only the map edge clamps it | Nothing; it passes through everything but cannot leave the map |
-| Position rule | Chases the closest enemy within 220 WU of itself, wherever the player is; with nothing in reach it walks back to within 120 WU of the player | More than 300 WU away it walks straight to the player until within 46 WU; otherwise it fights |
-| Target choice | Closest living enemy within 220 WU | The enemy the player most recently damaged, held until it dies; retargets when the player damages another |
+| Position rule | Chases the closest enemy within 320 WU of itself, wherever the player is; with nothing in reach it walks back to within 180 WU of the player | More than 420 WU away it walks straight to the player until within 46 WU; otherwise it fights |
+| Target choice | Closest living enemy within 320 WU | The enemy the player most recently damaged, held until it dies; retargets when the player damages another |
 | Death | Dies once, no respawn except the Gravecall charge | Can die; Deathless Vow's second wraith is a second body, not a re-raise |
 | Raised at | Night start | Night start |
 
-Zombie target priority is literal: its 220 WU aggro radius is measured from
+Zombie target priority is literal: its 320 WU aggro radius is measured from
 its own body, not from the player, so it will chase a stand-off shooter that
-the hero has walked away from. The 120 WU player ring is a leash of last
+the hero has walked away from. The 180 WU player ring is a leash of last
 resort: once nothing is in reach it walks back inside it. The wraith is the
 opposite: it follows the player's damage rather than proximity, which is why
 enemies cannot target it.
@@ -490,7 +490,7 @@ all.
 | 10 | Necrotic Bloom's shadow hit: a separate number and a separate hit that can feed spell vamp, or folded into the frost hit? | Separate shadow hit, feeds spell vamp |
 | 11 | Deathless' fireball/shadow bolt: only while Shadowform is up, and do they count as spells for spell vamp? Is +100% shadow a flat stat? | Yes; the twin bolts, the +20% spell and the +100% shadow all apply only while Shadowform is up |
 | 12 | The Choir's +20% attack speed: player only or allies too? Is the frost rider a separate 20% hit? | **Decided: allies too, separate frost hit.** A zombie therefore swings at +30% (node + inherited half) and a wraith at +40%; the double benefit is intended |
-| 13 | Wraith: does "hold this target" override the 300 WU leash, and what does it do before the player has damaged anything? | Leash wins; follows the player when it has no target |
+| 13 | Wraith: does "hold this target" override the 420 WU leash, and what does it do before the player has damaged anything? | Leash wins; follows the player when it has no target |
 | 14 | Zombie's "half melee combat stats": damage only at 50%, with timings, reach and arc cloned? Are HP and armour snapshotted at summon? | Damage 50%, rest cloned; snapshot HP/armour, read damage live |
 | 15 | Revive charge: a run resource that carries between nights, hidden until Gravecall, and does it floor at 35 kills? | **Decided:** starts at 0 every night (no carry-over), hidden until Gravecall, floor 5 kills per rank-off |
 | 16 | Art: the zombie pack is CC-BY-SA 3.0 (share-alike) — acceptable with a `CREDITS.md` line? | Yes |
