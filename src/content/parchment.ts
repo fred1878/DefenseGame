@@ -17,8 +17,16 @@ export const PARCHMENT_TEXTURE = {
   paperLight: "ui_parch_paper_light",
   /** Empty/filled spell slot frame. */
   slot: "ui_parch_slot",
-  /** The same slot frame, wax-red, for the selected slot. */
+  /**
+   * The same slot frame with wax ink, for the selected slot. The centre stays
+   * opaque paper, so an empty slot does not open a hole through the frame.
+   */
   slotSelected: "ui_parch_slot_selected",
+  /**
+   * The same slot frame in gilt, for a slot whose spell auto-casts. The border
+   * is the frame itself, not a second box drawn over the icon.
+   */
+  slotAuto: "ui_parch_slot_auto",
 } as const;
 
 export type ParchmentTexture =
@@ -65,6 +73,10 @@ export const PARCHMENT_ASSETS = [
     key: PARCHMENT_TEXTURE.slotSelected,
     file: "parch-slot-frame-sel-aged.png",
   },
+  {
+    key: PARCHMENT_TEXTURE.slotAuto,
+    file: "parch-slot-frame-auto-aged.png",
+  },
 ] as const;
 
 /**
@@ -81,4 +93,5 @@ export const PARCHMENT_SLICE: Record<
   [PARCHMENT_TEXTURE.paperLight]: { inset: 4, scale: 2 },
   [PARCHMENT_TEXTURE.slot]: { inset: 10, scale: 1 },
   [PARCHMENT_TEXTURE.slotSelected]: { inset: 10, scale: 1 },
+  [PARCHMENT_TEXTURE.slotAuto]: { inset: 10, scale: 1 },
 };
