@@ -40,9 +40,13 @@ import {
 } from "../../gear/shops";
 import { upgradeShop } from "../../systems/townBuildingMenu";
 
-/** Shop card grid: 2 columns × 6 rows, or × 5 when the "Coming soon" row shows. */
-export const SHOP_CARDS_PER_PAGE = 12;
-export const SHOP_CARDS_PER_PAGE_WITH_LOCKED = 10;
+/**
+ * Shop card grid: 2 columns × 4 rows of the taller comparison slips. Locked
+ * catalogue rows are no longer a separate band, so the page size is the same
+ * either way; the constant is kept because the panels pass it through.
+ */
+export const SHOP_CARDS_PER_PAGE = 8;
+export const SHOP_CARDS_PER_PAGE_WITH_LOCKED = 8;
 /** Inventory bag grid: 7 × 3 tiles per page. */
 export const BAG_TILES_PER_PAGE = 21;
 

@@ -463,9 +463,9 @@ charges the bake to the shop rows' millisecond column; real shaping is
 |---|---|---|---|---|---|---|---|---|
 | 1 | bag | Gear header | 3.44 ms | 206 | 0 | 45 | 3 | 0 |
 | 2 | wave planner (late game) | Plague Clinic | 3.38 ms | 308 | 87 | 87 | 0 | 0 |
-| 3 | trader | Market Stall | 3.33 ms | 70 | 0 | 26 | 3 | 0 |
-| 4 | talents | Talent header | 2.55 ms | 123 | 66 | 66 | 0 | 0 |
-| 5 | blacksmith | Moon Brazier | 2.48 ms | 117 | 0 | 49 | 3 | 0 |
+| 3 | trader | Market Stall | 3.33 ms | 67 | 0 | 24 | 3 | 0 |
+| 4 | talents | Talent header | 2.55 ms | 124 | 66 | 66 | 0 | 0 |
+| 5 | blacksmith | Moon Brazier | 2.48 ms | 175 | 0 | 89 | 3 | 0 |
 | 6 | endless (late game) | Haunted Well | 2.36 ms | 165 | 55 | 55 | 0 | 0 |
 | 7 | wave planner | Plague Clinic | 2.29 ms | 164 | 47 | 47 | 0 | 0 |
 | 8 | endless | Haunted Well | 1.53 ms | 93 | 31 | 31 | 0 | 0 |
@@ -496,6 +496,18 @@ on open, unlike the shop and bag rows' label atlases.
 Shop and bag rows show `texts: 0` and three `textures`: every label there draws
 from a baked atlas. The roster and talent rows still build canvas Texts (their
 panels have not moved onto `kit.label`).
+
+**Measured change (4 Dec 2026).** The shop cards became the six-row slip from
+`mockups/shop-redesign.html`: name, `RARE · Helm`, two stat rows, a tag row and a
+compare band, where the old card had a name, a price, one stat line, a corner `i`
+and a selection ring. Every card that has a band or tags therefore builds two to
+five more atlas labels and two to four more graphics, and the grid went from 12
+cards a page to 8 (locked stock now shares the grid instead of a separate
+section): blacksmith 117 → 175 objects and 49 → 89 labels, trader 70 → 67 / 26 →
+24 (a shorter page costs more than the band adds), bag 206 objects unchanged. The
+counters are deliberate, so the baseline was re-recorded with `MENU_BENCH_WRITE=1`;
+the `talents` row also moved 123 → 124, which the committed baseline was already
+one object behind on. The millisecond column above predates the change.
 
 Compare or re-record against the committed baseline
 (`scripts/data/menu-build-baseline.json`):
