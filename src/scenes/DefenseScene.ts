@@ -86,6 +86,7 @@ import { talentLifestealScale } from "../combat/rules/talentHooks";
 import { setPlayerDamagedEnemySink } from "../combat/rules/allyAggro";
 import { gearSpellVampPct } from "../gear/gearRuntime";
 import { DefenseAllies } from "./defense/DefenseAllies";
+import { DefenseAllyNameplates } from "./defense/DefenseAllyNameplates";
 import type { AllyReviveButton } from "../ui/hud/AllyReviveButton";
 import { dotDamageMult } from "../combat/rules/dotDamage";
 import { COMBAT_FX_TEXTURE } from "../content/assets";
@@ -289,6 +290,7 @@ export class DefenseScene extends Phaser.Scene {
     this.input?.off("pointerup", this.onPointerUpBound);
     this.input?.off("pointerdown", this.onPointerDownBound);
     this.input?.off("pointermove", this.onPointerMoveBound);
+    this.allyNameplates.clear();
     destroyDefenseSceneObjects({
       scene: this,
       stick: this.run.stick,
@@ -346,6 +348,7 @@ export class DefenseScene extends Phaser.Scene {
   private registerUiDraw!: (go: Phaser.GameObjects.GameObject) => void;
   private uiCamera!: Phaser.Cameras.Scene2D.Camera;
   private damageNumbers!: DamageNumberFx;
+  private readonly allyNameplates = new DefenseAllyNameplates();
   /** Talent buffs in the top bar (stacks / seconds) and their scene feedback. */
   private talentBuffBar: TalentBuffBar | null = null;
   private talentFx: TalentHudFx | null = null;
@@ -706,6 +709,7 @@ export class DefenseScene extends Phaser.Scene {
     // run already applied, and wire the two combat sinks the tree's identity
     // hangs on (spell vamp heals, and the wraith's held target).
     this.run.allies?.clear();
+    this.allyNameplates.clear();
     resetAllyTalentState();
     this.run.allies = new DefenseAllies({
       scene: this,
@@ -913,6 +917,15 @@ export class DefenseScene extends Phaser.Scene {
     gearFlushDeferredHits();
 
     syncDefenseEnemyNameplates(this.run.enemies, this.registry);
+    if (this.run.allies) {
+      this.allyNameplates.sync({
+        scene: this,
+        allies: this.run.allies,
+        maskWorldObject: (go) => this.registerWorldDraw(go),
+      });
+    } else {
+      this.allyNameplates.clear();
+    }
     this.damageNumbers.update();
     this.updateTalentFeedback();
 
