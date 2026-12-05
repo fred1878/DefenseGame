@@ -223,7 +223,6 @@ describe("pool pagination", () => {
     const pool = ui.poolTopY();
     const spell = getSpellCatalog().find((s) => (s.baseDamage ?? 0) > 0)!;
     ui.renderCard({
-      slotNumber: 1,
       spell,
       autoCast: false,
       model: spellCardModel(spell, {

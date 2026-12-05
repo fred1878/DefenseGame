@@ -277,7 +277,6 @@ export class SpellBarSortPanel {
     if (key === this.lastCardKey) return;
     this.lastCardKey = key;
     this.renderCardUi({
-      slotNumber: this.selectedSlot + 1,
       spell,
       autoCast,
       model,
