@@ -6,8 +6,7 @@ Warrior* by **Calciumtrice** ([OpenGameArt](https://opengameart.org/content/4-di
 Attribution 4.0 license." See `/CREDITS.md` for the full list.
 
 Rows are `n, e, s, w`; cells are the pack's native 64 px. `cast.png` repeats the attack
-rows because the pack has no cast clip. The `ward` enemy is cut from the same sheet, so
-the two look alike (also noted in `CREDITS.md`).
+rows because the pack has no cast clip.
 
 Rebuild from the pack with:
 

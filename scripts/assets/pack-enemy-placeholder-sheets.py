@@ -5,7 +5,7 @@ The source packs are third-party (no redistribution), so only the packed,
 game-sized sheets are committed under `public/assets/sprites/enemies/`. Point
 `--src` at a directory holding the unpacked packs:
 
-    <src>/warrior.png                                  # Calciumtrice, CC-BY 4.0
+    <src>/knight.png                                   # Calciumtrice, CC-BY 3.0
     <src>/skeleton/Skeleton_Idle.png                   # Zerie, CC-BY 4.0
     <src>/skeleton/Skeleton_Move.png
     <src>/goblin/Enemy_Goblin_{Idle,Walk,Attack}_NN.png  # CC0/CC-BY (see CREDITS)
@@ -176,6 +176,20 @@ def mirror(block: list[bytes], cell: int) -> list[bytes]:
         for x in range(cell - 1, -1, -1):
             flipped += line[x * 4 : x * 4 + 4]
         out.append(bytes(flipped))
+    return out
+
+
+def upscale(block: list[bytes], factor: int) -> list[bytes]:
+    """Nearest-neighbour scale, so 32 px art can stand in for a 64 px texture."""
+    wide: list[bytes] = []
+    for line in block:
+        scaled = bytearray()
+        for x in range(len(line) // 4):
+            scaled += line[x * 4 : x * 4 + 4] * factor
+        wide.append(bytes(scaled))
+    out: list[bytes] = []
+    for line in wide:
+        out.extend([line] * factor)
     return out
 
 
@@ -380,20 +394,36 @@ def pack_bruiser(src: Path) -> None:
 
 
 def pack_ward(src: Path) -> None:
-    """Calciumtrice 4-direction warrior, 64 px cells, sword variants."""
-    sheet = Image(src / "warrior.png")
-    cell, limit = 64, 14
-    # Labelled reference rows: back 19/21/23, right 1/3/5, front 7/9/11, left 13/15/17.
-    rows = {"idle": {"n": 19, "e": 1, "s": 7, "w": 13}, "walk": {"n": 21, "e": 3, "s": 9, "w": 15},
-            "attack": {"n": 23, "e": 5, "s": 11, "w": 17}}
+    """Calciumtrice Simple Knight, 32 px cells, four directions.
+
+    The pack draws front, back, right, left (the profile rows are exact mirrors,
+    the visor sits on the facing side) over two clips, and has no idle, so the
+    stand pose that opens the walk row is held as the idle.
+    """
+    sheet = Image(src / "knight.png")
+    cell = 32
+    rows = {
+        "walk": {"s": 0, "n": 1, "e": 2, "w": 3},
+        "attack": {"s": 4, "n": 5, "e": 6, "w": 7},
+    }
     clips: dict[str, list[list[bytes]]] = {}
     for clip, by_cardinal in rows.items():
         clips[clip] = []
         for cardinal in CARDINALS:
             row = by_cardinal[cardinal]
-            frames = sheet.row_frames(row, cell, limit)
+            frames = sheet.row_frames(row, cell, sheet.w // cell)
             clips[clip].append([sheet.cell(col, row, cell) for col in range(frames)])
+    clips["idle"] = [[block[0]] for block in clips["walk"]]
     pack(clips, cell, OUT / "ward")
+    # The static `enemy_ward_<cardinal>.png` art is never drawn once the sheets
+    # exist, but keep it the same knight: its 64 px cell is 2x this pack's art.
+    for cardinal, block in zip(CARDINALS, clips["idle"], strict=True):
+        write_png(
+            OUT / "ward" / f"{cardinal}.png",
+            cell * 2,
+            cell * 2,
+            upscale(block[0], 2),
+        )
 
 
 def pack_grunt(src: Path) -> None:
