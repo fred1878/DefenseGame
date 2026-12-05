@@ -374,6 +374,10 @@
   }
   .chip.ready { border-color: var(--pos); color: var(--pos); }
   .chip.sel { border-color: var(--gold); color: var(--gold-bright); background: var(--selected); }
+  button.chip {
+    cursor: pointer;
+    font-family: inherit;
+  }
 
   .detail {
     flex: 1;
@@ -563,12 +567,13 @@
   <div class="eyebrow">Traitwright's Hall · design mockup</div>
   <h1>Affix rerolls at the Traitwright</h1>
   <p class="lede">
-    The hall already moves <b>traits</b> between items (salvage → learn, imprint for gold).
-    This mockup adds a second mode — <b>Reforge</b> — that rerolls one rolled affix on a bag item,
-    using the same ilvl pool as generation. ROADMAP already points at “reforging affixes” at town smiths;
-    putting it here keeps all <i>item surgery</i> in one building and reuses the bag grid the panel already trusts.
+    The hall already moves <b>traits</b> between items (salvage → learn, imprint for gold) — that flow
+    <b>stays exactly as shipped</b> on the <b>Traits</b> tab. This mockup <b>adds</b> a second tab,
+    <b>Reforge</b>, that rerolls one rolled affix on a bag item using the same ilvl pool as generation.
+    Nothing about <code>learnedTraits</code>, salvage, or imprint is removed or repurposed.
   </p>
   <ul class="goals">
+    <li>Traits tab = today’s panel</li>
     <li>Mode tabs: Traits · Reforge</li>
     <li>Tap an affix row to reroll it</li>
     <li>Bag-only, same as imprint</li>
@@ -596,9 +601,9 @@
       <div class="kicker">Plate II · Proposal</div>
       <h2>Reforge mode — pick one affix, pay once</h2>
       <p>
-        The known-trait chip band hides in Reforge; the detail card grows into an affix picker.
-        Base implicit and traits stay fixed; only prefix/suffix rows that came from the affix roll are eligible.
-        Uniques refuse rows that are authored stats, not rolled affixes.
+        <b>In addition to</b> trait salvage/imprint: tap <b>Traits</b> again for the current panel.
+        In <b>Reforge</b>, the known-trait chip band hides and the detail card grows into an affix picker.
+        Base implicit and traits on the item stay fixed; only prefix/suffix rows from the affix roll are eligible.
       </p>
     </div>
     <div class="board-row">
@@ -609,6 +614,7 @@
       <aside class="notes">
         <h3>UI choices</h3>
         <ul>
+          <li><b>Additive scope</b> — same building, same bag grid; <code>traitSmith.ts</code> rules untouched on the Traits tab. Reforge is new rules beside them, not a replacement.</li>
           <li><b>Tabs, not a third foot button</b> — salvage and imprint are a pair; reroll is a different intent and would crowd the 250×50 action row.</li>
           <li><b>Affix rows in the detail card</b> — same scroll region players already read before imprinting; roll quality keeps green top-band ink from <code>gearPanelView</code>.</li>
           <li><b>Confirm sheet</b> — reroll is irreversible; show old → new name and stat line before gold leaves (trader reroll is stock-only; this is sharper).</li>
@@ -733,7 +739,7 @@ function renderTraitsStatic() {
 
 function mountReforge() {
   const root = document.getElementById("screenReforge");
-  const state = { mode: "reforge", uid: 9, affixId: "gate", note: null, modal: false };
+  const state = { mode: "reforge", uid: 9, affixId: "gate", traitId: "Keen", note: null, modal: false };
 
   const item = () => SAMPLE_BAG.find((i) => i.uid === state.uid) ?? SAMPLE_BAG[1];
   const affix = () => item().affixes.find((a) => a.id === state.affixId) ?? item().affixes[0];
@@ -750,6 +756,12 @@ function mountReforge() {
     const ax = affix();
     const cost = rerollCost(it, ax);
     const chipsHidden = state.mode === "reforge";
+    const lesson = it.traitLearn;
+    const imprintCost = 65;
+    const imprintOk =
+      state.mode === "traits" &&
+      state.traitId &&
+      !(it.uid === 4 && state.traitId === "Keen");
 
     root.innerHTML = `
       <div class="dg-head">
@@ -772,7 +784,8 @@ function mountReforge() {
       ${emptyTiles(state.uid)}
       ${chipsHidden ? "" : `
         <div class="sec-row">Known traits <span class="pager">‹ <span>1/2</span> ›</span></div>
-        <div class="chips">${KNOWN_TRAITS.slice(0, 5).map((t) => `<div class="chip">${t}</div>`).join("")}</div>
+        <div class="chips">${KNOWN_TRAITS.slice(0, 10).map((t) =>
+          `<button type="button" class="chip trait-chip${t === state.traitId ? " sel ready" : ""}" data-trait="${t}">${t}</button>`).join("")}</div>
       `}
       <div class="detail">
         <div class="name ${it.rarity}">${it.name}</div>
@@ -792,8 +805,8 @@ function mountReforge() {
       </div>
       ${state.mode === "traits" ? `
         <div class="actions">
-          <button type="button" class="btn sell" disabled>${icon("hammer", 14)} Salvage</button>
-          <button type="button" class="btn equip" disabled>${icon("sparkles", 14)} Imprint</button>
+          <button type="button" class="btn sell"${lesson ? "" : " disabled"}>${icon("hammer", 14)} ${lesson ? `Salvage · learn ${lesson.label}` : "Salvage"}</button>
+          <button type="button" class="btn equip"${imprintOk ? "" : " disabled"}>${icon("sparkles", 14)} ${state.traitId ? `Imprint ${state.traitId} · ${imprintCost}g` : "Imprint"}</button>
         </div>
       ` : `
         <div class="actions">
@@ -802,7 +815,9 @@ function mountReforge() {
       `}
       <div class="foot${state.note ? " gold" : ""}">${state.note ?? (state.mode === "reforge"
         ? `Same ${ax.position} pool at ilvl ${it.lvl}. Traits and base stay.`
-        : "Pick a bag item, then a known trait to imprint it.")}</div>
+        : lesson
+          ? `Salvaging destroys the item and teaches ${lesson.label} for good.`
+          : "Pick a bag item, then a known trait to imprint it.")}</div>
       <div class="modal${state.modal ? " open" : ""}" id="modal">
         <div class="modal-card">
           <h3>Confirm reforge</h3>
@@ -834,6 +849,11 @@ function mountReforge() {
     }));
     root.querySelectorAll("[data-affix]").forEach((b) => b.addEventListener("click", () => {
       state.affixId = b.dataset.affix;
+      paint();
+    }));
+    root.querySelectorAll("[data-trait]").forEach((b) => b.addEventListener("click", () => {
+      state.traitId = b.dataset.trait;
+      state.note = null;
       paint();
     }));
     const rr = root.querySelector("#btnReroll");
