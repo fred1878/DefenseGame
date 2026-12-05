@@ -57,6 +57,31 @@ export type SaveGame = {
   /** Fortify layout: placed structures and sandbox layouts (see docs/STRUCTURES.md). */
   defense: SaveDefense;
   flags: string[];
+  /**
+   * Debug-menu settings for this run. Older saves omit it; `normalizeSave`
+   * fills the defaults. Switching slots applies that slot's copy.
+   */
+  debug: SaveDebug;
+};
+
+/**
+ * Debug menu state stored with a run: overlays, pixel-render toggles, world
+ * scale, SFX volume and cheats. Fullscreen stays a device gesture.
+ */
+export type SaveDebug = {
+  showHitboxes: boolean;
+  showCombatRanges: boolean;
+  showTouchInput: boolean;
+  showEnemyPaths: boolean;
+  showFpsCounter: boolean;
+  worldTextureFilter: "nearest" | "linear" | "hybrid";
+  cameraRoundPixels: boolean;
+  rendererRoundPixels: boolean;
+  scaleAutoRound: boolean;
+  worldPixelScale: number;
+  sfxVolumePercent: number;
+  infiniteGold: boolean;
+  infiniteTalentPoints: boolean;
 };
 
 export type NightResult = {

@@ -57,6 +57,7 @@ import {
   setSfxVolumePercent,
 } from "../audio/sfxVolume";
 import { gameplaySeed } from "../core/rng";
+import { commitLiveDebugSettings } from "../debug/saveDebugSettings";
 
 const DEPTH = 401;
 const C = {
@@ -223,6 +224,7 @@ export class DebugMenuScene extends Phaser.Scene {
           L.rowH,
           () => {
             set(!get());
+            commitLiveDebugSettings(this.registry);
             paint();
           },
         );
@@ -278,6 +280,7 @@ export class DebugMenuScene extends Phaser.Scene {
         options.forEach((o, i) => {
           this.zone(x0 + 6 + segW * i, y - L.rowH / 2, segW, L.rowH, () => {
             set(o.value);
+            commitLiveDebugSettings(this.registry);
             paint();
           });
         });
