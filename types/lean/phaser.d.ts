@@ -30,20 +30,14 @@ declare namespace Phaser {
   interface AnyMember {
     [key: string]: any;
     destroy(fromScene?: boolean): void;
-    x: number;
-    y: number;
-    active: boolean;
-    visible: boolean;
+    /**
+     * Named because the game's own structural types require them: `depth` for
+     * the town bake list, `scaleX`/`scaleY` for a touch-button cast, and
+     * `list`/`add`/`remove` for the roster list containers.
+     */
     depth: number;
-    alpha: number;
-    angle: number;
     scaleX: number;
     scaleY: number;
-    width: number;
-    height: number;
-    scene: any;
-    registry: any;
-    body: any;
     list: any[];
     add(child: any): any;
     remove(child: any, destroy?: boolean): any;
@@ -58,7 +52,6 @@ declare namespace Phaser {
     setDisplaySize(width: number, height: number): this;
     setFillStyle(color?: number, alpha?: number): this;
     setFlipX(value: boolean): this;
-    setFlipY(value: boolean): this;
     setInteractive(
       hitArea?: any,
       callback?: (hitArea: any, x: number, y: number, gameObject: any) => any,
@@ -67,7 +60,6 @@ declare namespace Phaser {
     setMask(mask?: any): this;
     setName(name: string): this;
     setOrigin(x?: number, y?: number): this;
-    setPipeline(pipeline?: any): this;
     setPosition(x?: number, y?: number, z?: number, w?: number): this;
     setScale(x?: number, y?: number): this;
     setScrollFactor(x?: number, y?: number): this;
@@ -97,7 +89,6 @@ declare namespace Phaser {
     scale: any;
     scene: any;
     add: GameObjects.GameObjectFactory;
-    make: any;
     children: ChildrenList;
     time: any;
     tweens: TweenManager;
@@ -122,7 +113,6 @@ declare namespace Phaser {
     getScene(key: string): any;
     getScenes(active?: boolean, visible?: boolean): Scene[];
     isActive(key: string): boolean;
-    isVisible(key: string): boolean;
     isSleeping(key: string): boolean;
     start(key: string, data?: any): this;
     stop(key: string, data?: any): this;
@@ -159,10 +149,7 @@ declare namespace Phaser {
   interface TweenManager {
     [key: string]: any;
     add(config: any): any;
-    addCounter(config: any): any;
     killTweensOf(target: any): this;
-    pauseAll(): this;
-    resumeAll(): this;
   }
 
   const AUTO: number;
@@ -171,25 +158,8 @@ declare namespace Phaser {
 
   /** Also a type: blend modes are passed around as `Phaser.BlendModes`. */
   enum BlendModes {
-    NORMAL = 0,
     ADD = 1,
-    MULTIPLY = 2,
-    SCREEN = 3,
-    OVERLAY = 4,
-    DARKEN = 5,
-    LIGHTEN = 6,
-    COLOR_DODGE = 7,
-    COLOR_BURN = 8,
-    HARD_LIGHT = 9,
-    SOFT_LIGHT = 10,
-    DIFFERENCE = 11,
-    EXCLUSION = 12,
-    HUE = 13,
     SATURATION = 14,
-    COLOR = 15,
-    LUMINOSITY = 16,
-    ERASE = 17,
-    SOURCE_IN = 18,
   }
 
   enum TintModes {
@@ -203,7 +173,6 @@ declare namespace Phaser {
   namespace Animations {
     namespace Events {
       const ANIMATION_COMPLETE: string;
-      const ANIMATION_STOP: string;
     }
   }
 
@@ -372,13 +341,7 @@ declare namespace Phaser {
   namespace Scale {
     type ScaleManager = any;
     const ScaleManager: any;
-    const NONE: number;
-    const WIDTH_CONTROLS_HEIGHT: number;
-    const HEIGHT_CONTROLS_WIDTH: number;
     const FIT: number;
-    const ENVELOP: number;
-    const RESIZE: number;
-    const CENTER: number;
     const CENTER_BOTH: number;
   }
 
