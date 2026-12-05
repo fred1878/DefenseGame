@@ -153,7 +153,7 @@ describe("renderSpellBarPageTabs", () => {
     }
   });
 
-  it("tints the selected tab's sheet, so its torn edge darkens too", () => {
+  it("ages every tab's torn edge, the selected one darker", () => {
     const scene = fakeScene({
       textures: [PARCHMENT_TEXTURE.paper, PARCHMENT_GRAIN.tab.key],
     });
@@ -170,8 +170,11 @@ describe("renderSpellBarPageTabs", () => {
       (k) => k.kind === "nineslice",
     );
     expect(sheets).toHaveLength(tabs.length);
-    expect(typeof sheets[0]!.last("setTint")?.[0]).toBe("number");
-    expect(sheets[1]!.last("setTint")).toBeUndefined();
+    const selected = sheets[0]!.last("setTint")?.[0];
+    const plain = sheets[1]!.last("setTint")?.[0];
+    expect(typeof selected).toBe("number");
+    expect(typeof plain).toBe("number");
+    expect(selected).not.toBe(plain);
     // The grain over the selected face is tinted to match the darkened sheet.
     const grains = (layer.list as FakeGameObject[]).filter(
       (k) =>
