@@ -4,11 +4,13 @@ import {
   brierScore,
   carriedBoost,
   type FightOutcome,
+  FIT_GRID,
   fightSample,
   fightSummaryMarkdown,
   type FitSample,
   findRegimeShift,
   fitPowerModel,
+  fitPowerModelPerRegime,
   logLoss,
   logitCoefficients,
   modelLogLoss,
@@ -176,8 +178,34 @@ describe("fights", () => {
     expect(c.offenceWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.offenceWeight);
     expect(c.defenceWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.defenceWeight);
     expect(c.wallWeight).toBeCloseTo(2 * DEFAULT_POWER_MODEL.wallWeight);
-    // The fit can drop a ratio entirely (no 0.1 floor on the wall).
+    // The fit can drop a ratio entirely (no 0.1 floor on the wall), and 0 is
+    // the floor of the grid: the negative half did not improve held-out log
+    // loss, so a fit at 0 is the edge of the search again.
     expect(WEIGHT_GRID).toContain(0);
+    expect(Math.min(...WEIGHT_GRID)).toBe(0);
+    // Steepness is a scale on all three weights, not a direction: the fit
+    // keeps the start model's value and searches the coefficients instead.
+    expect(FIT_GRID.steepness).toBeUndefined();
+  });
+
+  it("reads steepness as a scale on the coefficients", () => {
+    const save = createNewSave();
+    const sample = { ...fightSample(data, save), won: true };
+    const samples = [sample, { ...sample, won: false }];
+    const model = { ...DEFAULT_POWER_MODEL, steepness: 2 };
+    const halved = {
+      ...model,
+      steepness: 1,
+      offenceWeight: model.offenceWeight * 2,
+      defenceWeight: model.defenceWeight * 2,
+      wallWeight: model.wallWeight * 2,
+    };
+    expect(modelLogLoss(samples, halved)).toBeCloseTo(
+      modelLogLoss(samples, model),
+      9,
+    );
+    // Not a searched knob: the fit never moves it off the start model.
+    expect(fitPowerModel(samples, model).model.steepness).toBe(2);
   });
 
   it("sweeps one knob with every other knob pinned", () => {
@@ -254,6 +282,35 @@ describe("fights", () => {
     expect(fit.coefficients.wallWeight).toBeCloseTo(
       fit.model.wallWeight * fit.model.steepness,
     );
+  });
+
+  it("fits each regime on its own nights", () => {
+    const save = createNewSave();
+    const base = fightSample(data, save);
+    // Early nights are lost to the wall and late nights to the player, so the
+    // fit must split at that step instead of averaging the two regimes.
+    const samples = [7, 8, 9, 14, 15, 16].flatMap((night) =>
+      [40, 90, 240, 640].map((wall, i) => {
+        const def = nightFor(data, night);
+        return {
+          ...base,
+          night: def,
+          wallHpMax: wall,
+          won: i < 1,
+          endedOn: (night < 12 ? "wall" : "player") as "wall" | "player",
+        };
+      }),
+    );
+    const fit = fitPowerModelPerRegime(samples, DEFAULT_POWER_MODEL, {}, 2);
+    expect(fit).not.toBeNull();
+    expect(fit!.shift.before).toBe(9);
+    expect(fit!.shift.after).toBe(14);
+    for (const side of [fit!.before, fit!.after]) {
+      expect(side).not.toBeNull();
+      // Coordinate descent starts at the start model, so neither side can be
+      // worse than it on its own nights.
+      expect(side!.logLoss).toBeLessThanOrEqual(side!.startLogLoss);
+    }
   });
 
   it("fits model knobs to reduce log loss", () => {
