@@ -6,6 +6,7 @@ import {
 } from "../../content/combatPvfxAssets";
 import type { PlayerProjectile } from "../../entities/Projectile";
 import { asScene, fakeGameObject, fakeScene } from "../../test/fakeScene";
+import { attachPvfxProjectileFx } from "./SpellPvfxProjectileFx";
 import {
   finishLightningBoltProjectileHit,
   playLightningBoltImpactFx,
@@ -44,12 +45,17 @@ describe("finishLightningBoltProjectileHit", () => {
   it("clears the flight overlay then plays impact at its position", () => {
     const scene = fakeScene({ textures: pvfxTextures });
     const projectile = projectileMovingEast();
-    const overlay = fakeGameObject("sprite", [8, 9]);
-    projectile.pvfxFlightFx = { sprite: overlay };
+    attachPvfxProjectileFx(
+      asScene(scene),
+      projectile,
+      PVFX_TEXTURE.lightningFlight,
+    );
+    const [overlay] = scene.made("sprite");
+    overlay!.setPosition(8, 9);
     finishLightningBoltProjectileHit(asScene(scene), projectile);
-    expect(overlay.destroyed).toBe(true);
+    expect(overlay!.destroyed).toBe(true);
     expect(projectile.pvfxFlightFx).toBeUndefined();
-    const [impact] = scene.made("sprite");
-    expect(impact!.args).toEqual([8, 9, PVFX_TEXTURE.lightningImpact]);
+    const impact = scene.made("sprite")[1]!;
+    expect(impact.args).toEqual([8, 9, PVFX_TEXTURE.lightningImpact]);
   });
 });
