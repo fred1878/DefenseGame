@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Phaser from "phaser";
 import {
+  BATCH_TIMEOUT_MS,
   DEFENSE_ASSETS_READY_KEY,
   DEFENSE_FX_READY_KEY,
   TOWN_FLUFF_READY_KEY,
-  TOWN_REACHABLE_READY_KEY,
   TOWN_SFX_READY_KEY,
   ensureDefenseAssetsLoaded,
   ensureDefenseFxLoaded,
@@ -51,6 +51,18 @@ function fakeLoader(listSize = 0) {
   return loader;
 }
 
+/**
+ * Phaser's scene status values (its `scene/const.js`), which this build does
+ * not expose on the Phaser namespace.
+ */
+const SCENE_STATUS = {
+  CREATING: 4,
+  RUNNING: 5,
+  PAUSED: 6,
+  SLEEPING: 7,
+  SHUTDOWN: 8,
+} as const;
+
 function fakeScene(
   loader: ReturnType<typeof fakeLoader>,
   registry: Record<string, unknown> = {},
@@ -72,6 +84,7 @@ function fakeScene(
   const scene = {
     load: loader,
     game,
+    sys: { settings: { status: SCENE_STATUS.RUNNING } },
     events: { once: vi.fn() },
     cache: { audio: { exists: () => false } },
     textures: {
@@ -376,7 +389,6 @@ describe("ensure asset loaders", () => {
     const second = ensureTownReachableReady(scene, store);
     expect(first).toBe(second);
     await expect(first).rejects.toThrow("data failed");
-    expect(registry[TOWN_REACHABLE_READY_KEY]).toBeUndefined();
 
     // After a failure the promise is cleared so a later call can retry.
     (
@@ -385,9 +397,25 @@ describe("ensure asset loaders", () => {
     registry[TOWN_FLUFF_READY_KEY] = true;
     registry[DEFENSE_ASSETS_READY_KEY] = true;
     (store as { defenseDataReady: boolean }).defenseDataReady = true;
+    // A stale memo would hand back the rejected attempt instead.
     await expect(
       ensureTownReachableReady(scene, store),
     ).resolves.toBeUndefined();
+  });
+
+  it("fails a stalled batch instead of waiting forever", async () => {
+    resetGameAssetLoaderForTests();
+    vi.useFakeTimers();
+    try {
+      const scene = fakeScene(fakeLoader(2));
+      const fluff = ensureTownFluffLoaded(scene);
+      const rejection = expect(fluff).rejects.toThrow("Timed out");
+      await vi.advanceTimersByTimeAsync(BATCH_TIMEOUT_MS);
+      await rejection;
+      expect(scene.game.registry.get(TOWN_FLUFF_READY_KEY)).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("clears a failed gate batch so Retry queues it again", async () => {
@@ -455,14 +483,13 @@ describe("a night that interrupts the town prefetch", () => {
     // That is a hand-off (Defense re-queues what is missing), not a failure, so
     // the prefetch settles instead of hanging on the cleared loader...
     await expect(prefetch).resolves.toBeUndefined();
-    // ...and it does not claim a reachable Town while the night still loads.
+    // ...and the deferred art is still missing, so nothing claims a ready Town.
     expect(registry[DEFENSE_FX_READY_KEY]).toBeUndefined();
     expect(registry[TOWN_SFX_READY_KEY]).toBeUndefined();
-    expect(registry[TOWN_REACHABLE_READY_KEY]).toBeUndefined();
   });
 
   it("still fails the prefetch when a deferred batch fails on its own", async () => {
-    const { loader, registry, scene, store } = midPrefetch();
+    const { loader, scene, store } = midPrefetch();
 
     const prefetch = ensureTownReachableReady(scene, store);
     loader.emit(Phaser.Loader.Events.COMPLETE);
@@ -474,24 +501,68 @@ describe("a night that interrupts the town prefetch", () => {
     await expect(prefetch).rejects.toThrow(
       "Failed to load asset: fx_melee_grunt",
     );
-    expect(registry[TOWN_REACHABLE_READY_KEY]).toBeUndefined();
   });
 
-  it("reports the E2E assetsLoaded flag once the night loads the deferred art", async () => {
+  it("reports the E2E assetsLoaded flag with the sheets, not the audio decode", async () => {
     vi.stubEnv("VITE_E2E", "true");
     const win: {
       location: { href: string };
       __DEFENSEGAME_E2E__?: { assetsLoaded?: boolean };
     } = { location: { href: "http://localhost/?e2e=1" } };
     vi.stubGlobal("window", win);
-    // The fake game reports every FX texture present once the batch landed.
-    const scene = fakeScene(fakeLoader(0), {});
+    // The field art is ready and the SFX decode can never land.
+    const scene = fakeScene(fakeLoader(0), {
+      [DEFENSE_ASSETS_READY_KEY]: true,
+    });
+    (scene.cache.audio as { exists: () => boolean }).exists = () => {
+      throw new Error("audio gone");
+    };
 
     await ensureNightExtras(scene);
 
     expect(scene.game.registry.get(DEFENSE_FX_READY_KEY)).toBe(true);
-    expect(scene.game.registry.get(TOWN_SFX_READY_KEY)).toBe(true);
-    // Town's interrupted prefetch never published them; this path does.
+    expect(scene.game.registry.get(TOWN_SFX_READY_KEY)).toBeUndefined();
+    // Town's interrupted prefetch never published the flag; this path does.
     expect(win.__DEFENSEGAME_E2E__?.assetsLoaded).toBe(true);
+  });
+
+  it("queues the field art on the night when Town's attempt was stopped", async () => {
+    // Town owns the field-art batch and its loader stops mid-batch.
+    const town = fakeScene(fakeLoader(2));
+    const gate = ensureDefenseAssetsLoaded(town);
+    // The night needs the effect sheets, which sit on that field art.
+    const defenseLoader = fakeLoader(0);
+    const defense = fakeScene(defenseLoader);
+    const fx = ensureDefenseFxLoaded(defense);
+    shutdownHandlers(town).at(-1)?.();
+
+    await expect(gate).rejects.toThrow("Scene stopped");
+    await expect(fx).resolves.toBeUndefined();
+    expect(defense.game.registry.get(DEFENSE_FX_READY_KEY)).toBe(true);
+    expect(defenseLoader.spritesheet).toHaveBeenCalled();
+  });
+
+  it("refuses to queue onto a scene that already stopped", async () => {
+    const loader = fakeLoader(2);
+    const scene = fakeScene(loader);
+    scene.sys.settings.status = SCENE_STATUS.SHUTDOWN;
+
+    await expect(ensureTownFluffLoaded(scene)).rejects.toThrow("Scene stopped");
+    expect(loader.start).not.toHaveBeenCalled();
+  });
+
+  it("still queues onto a scene that is creating, paused or sleeping", async () => {
+    for (const status of [
+      SCENE_STATUS.CREATING,
+      SCENE_STATUS.PAUSED,
+      SCENE_STATUS.SLEEPING,
+    ]) {
+      resetGameAssetLoaderForTests();
+      const scene = fakeScene(fakeLoader(0));
+      scene.sys.settings.status = status;
+
+      await expect(ensureTownFluffLoaded(scene)).resolves.toBeUndefined();
+      expect(scene.game.registry.get(TOWN_FLUFF_READY_KEY)).toBe(true);
+    }
   });
 });

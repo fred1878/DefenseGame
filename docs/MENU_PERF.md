@@ -539,7 +539,8 @@ UI fonts — plus the HUD icons, the defense data and the Defense chunk. The fiv
 effect-sheet groups (holy, ice, pvfx, melee, smoke; 31 files, 428 KB) moved to
 `queueDefenseFxAssets`, and the 15 SFX clips (164 KB) to `ensureTownSfxLoaded`;
 both queue after those batches, and the full prefetch (`isTownReachableReady`,
-the DebugMenu launch, the E2E `assetsLoaded` flag) still waits for them.
+the DebugMenu launch) still waits for them. The E2E `assetsLoaded` flag covers
+the effect textures, not the clips, so it is published with the sheets.
 
 Town's loader stops with the scene, so a night taken mid-prefetch would leave
 both half-loaded: `DefenseScene.create` calls `ensureNightExtras`, which
@@ -548,9 +549,9 @@ audio cache are skipped, so the retry only fetches what the night lacks (a file
 in flight on both loaders can still land twice — Phaser logs "Texture key
 already in use" and keeps the same pixels). That stop is a hand-off, not a load
 failure: the prefetch neither fails nor claims a ready Town for it, the night
-publishes the E2E `assetsLoaded` flag once its own copies land, and a pending
-debug-menu launch is dropped rather than opening over the run — so nothing is
-left waiting on Town's dead loader.
+publishes the E2E `assetsLoaded` flag once its own effect sheets land, and a
+pending debug-menu launch is dropped rather than opening over the run — so
+nothing is left waiting on Town's dead loader.
 
 Measured on the Fast 3G profile (200,000 B/s, 150 ms RTT, gzip for text) with
 the tap taken as soon as Town is up, so the prefetch is still in flight, CPU ×4,

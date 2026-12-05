@@ -87,7 +87,6 @@ export const DEFENSE_FX_READY_KEY = "defenseFxReady";
 export const TOWN_FLUFF_READY_KEY = "townFluffReady";
 /** Deferred SFX decode: loaded behind the night start, not before it. */
 export const TOWN_SFX_READY_KEY = "townSfxReady";
-export const TOWN_REACHABLE_READY_KEY = "townReachableReady";
 
 let defenseLoadPromise: Promise<void> | null = null;
 let townFluffPromise: Promise<void> | null = null;
@@ -285,6 +284,14 @@ function afterDefenseFxLoaded(scene: Phaser.Scene): void {
 }
 
 const SCENE_STOPPED_MESSAGE = "Scene stopped before its assets loaded";
+/**
+ * A batch that has not settled by now is reported as failed rather than leaving
+ * the gate and its Retry panel waiting forever on a stalled connection. The
+ * heaviest batch (the gate's own art, ~3 MB) needs ~15 s on Fast 3G, so this
+ * leaves room for a link several times slower than the profile.
+ */
+export const BATCH_TIMEOUT_MS = 45_000;
+const BATCH_TIMEOUT_MESSAGE = "Timed out loading assets";
 
 /** A batch lost the scene that queued it (a night start stops Town). */
 function isSceneStoppedError(err: unknown): boolean {
@@ -292,22 +299,60 @@ function isSceneStoppedError(err: unknown): boolean {
 }
 
 /**
- * Queue `queue` onto the scene's loader and settle when it completes, fails or
- * the scene stops. A stop rejects instead of hanging on a queue Phaser clears
- * at shutdown: a night start shuts Town's loader down mid-batch, and a promise
- * stuck there would never let the prefetch retry or hand its batches over.
+ * Phaser's two terminal scene states (its `scene/const.js`; this build does not
+ * export them on the Phaser namespace). A shut-down scene has already cleared
+ * its loader, so queueing onto it would settle an empty batch and mark art
+ * ready that was never fetched. Only the terminal states count: Town starts its
+ * prefetch while it is still creating, and keeps pumping it while a setup panel
+ * pauses the scene.
+ */
+const SCENE_STATUS_SHUTDOWN = 8;
+const SCENE_STATUS_DESTROYED = 9;
+
+function hasStopped(scene: Phaser.Scene): boolean {
+  const { status } = scene.sys.settings;
+  return status === SCENE_STATUS_SHUTDOWN || status === SCENE_STATUS_DESTROYED;
+}
+
+/**
+ * A batch the caller needs, queued on the calling scene when the attempt that
+ * owned it lost its scene. A night shuts Town's loader down mid-batch, and
+ * awaiting that promise from Defense would reject for good, leaving the effect
+ * sheets without the field art they sit on.
+ */
+function ensureOnScene(
+  scene: Phaser.Scene,
+  ensure: (scene: Phaser.Scene) => Promise<void>,
+): Promise<void> {
+  return ensure(scene).catch((err: unknown) => {
+    if (!isSceneStoppedError(err)) throw err;
+    return ensure(scene);
+  });
+}
+
+/**
+ * Queue `queue` onto the scene's loader and settle when it completes, fails,
+ * the scene stops or it times out. A stop rejects instead of hanging on a queue
+ * Phaser clears at shutdown: a night start shuts Town's loader down mid-batch,
+ * and a promise stuck there would never let the prefetch retry or hand its
+ * batches over.
  */
 export function runQueuedLoader(
   scene: Phaser.Scene,
   queue: (loader: Phaser.Loader.LoaderPlugin) => void,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
+    if (hasStopped(scene)) {
+      reject(new Error(SCENE_STOPPED_MESSAGE));
+      return;
+    }
     const loader = scene.load;
-    queue(loader);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let settled = false;
     const settle = (fn: () => void): void => {
       if (settled) return;
       settled = true;
+      if (timer !== undefined) clearTimeout(timer);
       fn();
     };
     const complete = (): void =>
@@ -315,6 +360,11 @@ export function runQueuedLoader(
         configurePixelArtTextures(scene);
         resolve();
       });
+    queue(loader);
+    timer = setTimeout(
+      () => settle(() => reject(new Error(BATCH_TIMEOUT_MESSAGE))),
+      BATCH_TIMEOUT_MS,
+    );
     loader.once(Phaser.Loader.Events.COMPLETE, complete);
     loader.once(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: { key: string }) =>
       settle(() => reject(new Error(`Failed to load asset: ${file.key}`))),
@@ -381,7 +431,7 @@ export function ensureTownSfxLoaded(scene: Phaser.Scene): Promise<void> {
   const inFlight = townSfxLoad;
   if (inFlight && inFlight.scene === scene) return inFlight.promise;
   const base = import.meta.env.BASE_URL;
-  const promise = ensureTownFluffLoaded(scene)
+  const promise = ensureOnScene(scene, ensureTownFluffLoaded)
     .then(() =>
       runQueuedLoader(scene, (loader) =>
         queueSfxAssets(loader, base, (key) => scene.cache.audio.exists(key)),
@@ -425,7 +475,7 @@ export function ensureDefenseFxLoaded(scene: Phaser.Scene): Promise<void> {
   const inFlight = defenseFxLoad;
   if (inFlight && inFlight.scene === scene) return inFlight.promise;
   const base = import.meta.env.BASE_URL;
-  const promise = ensureDefenseAssetsLoaded(scene)
+  const promise = ensureOnScene(scene, ensureDefenseAssetsLoaded)
     .then(() =>
       runQueuedLoader(scene, (loader) =>
         queueDefenseFxAssets(loader, base, (key) => scene.textures.exists(key)),
@@ -450,17 +500,18 @@ export function ensureDefenseFxLoaded(scene: Phaser.Scene): Promise<void> {
  * A failure here only leaves cosmetic art or a clip missing for the run; the
  * Town prefetch reports the same failure while it owns the load.
  *
- * The batches land here when the night interrupted Town's prefetch, so the E2E
- * `assetsLoaded` flag (every combat / spell FX texture present) is reported from
- * here too: the prefetch stopped before it could publish them.
+ * The sheets land here when the night interrupted Town's prefetch, so the E2E
+ * `assetsLoaded` flag is reported from their load: the flag is about the FX
+ * textures, so it does not wait on the audio decode that queued beside them.
  */
 export function ensureNightExtras(scene: Phaser.Scene): Promise<void> {
-  return Promise.all([
-    ensureDefenseFxLoaded(scene).catch(() => undefined),
-    ensureTownSfxLoaded(scene).catch(() => undefined),
-  ]).then(() => {
-    markE2EAssetsLoaded(scene.game);
-  });
+  // The clips are nobody's gate; they land when they land.
+  void ensureTownSfxLoaded(scene).catch(() => undefined);
+  return ensureDefenseFxLoaded(scene)
+    .catch(() => undefined)
+    .then(() => {
+      markE2EAssetsLoaded(scene.game);
+    });
 }
 
 /**
@@ -533,9 +584,7 @@ export function ensureTownReachableReady(
         // everything is loaded: keep the prefetch retryable for the next Town
         // visit instead of answering every later caller with a stale success.
         townReachablePromise = null;
-        return;
       }
-      scene.game.registry.set(TOWN_REACHABLE_READY_KEY, true);
     })
     .catch((err) => {
       townReachablePromise = null;
