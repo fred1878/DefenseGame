@@ -164,7 +164,9 @@ Locally mirror CI: `npm run test:e2e:ci` (Chromium only, same filter as Actions)
 | `defense-hud-reentry.spec.ts` | HUD bands still drawn after a Defense → Town → Defense round-trip (compares the second entry with the first and checks each band has HUD content, so it does not depend on HUD colours) |
 | `obstacle-bump-capture.spec.ts` | Player–obstacle separation (stick push cardinals) |
 
-**Parallel by default:** `fullyParallel: true` everywhere (specs that share one booted page use `test.describe.configure({ mode: "serial" })`). Workers: `E2E_WORKERS` when set; otherwise **3** in CI (`CI` set) and **one per core** locally (`os.availableParallelism()`). CI splits the suite into **3 shards** (`e2e (shard n/3)` jobs, 3 workers each); the `e2e` job is the single pass/fail status. For timing-sensitive `@manual` probes such as `fps.spec.ts`, run with `E2E_WORKERS=1`.
+**Parallel by default:** `fullyParallel: true` everywhere (specs that share one booted page use `test.describe.configure({ mode: "serial" })`). Workers: `E2E_WORKERS` when set; otherwise **3** in CI (`CI` set) and **one per core** locally (`os.availableParallelism()`). CI runs **4 jobs of 3 workers** (`e2e (shard n/4)`); the `e2e` job is the single pass/fail status.
+
+**Shards are balanced by measured time, not test count.** `playwright test --shard` divides the sorted test list by test count, which on 5 Dec 2026 put 477 s of test time in shard 3 of 3 against 219 s and 233 s in the other two: the slowest job ran 172 s of Playwright while another finished in 84 s, and the e2e gate waits for the slowest. Each CI job now runs the spec files assigned to it by `scripts/e2e-shard-plan.mjs`, which packs whole files (longest measured first) onto the least-loaded shard using the per-spec seconds in `e2e/shard-weights.json`. Re-record those seconds from a run's list-reporter output when the suite shifts; a spec missing from the table still runs at the `defaultWeight` with a warning. Check a plan locally with `npm run e2e:shard-files -- --check --shards 4`, and print one job's files with `-- --shard 2 --shards 4`. For timing-sensitive `@manual` probes such as `fps.spec.ts`, run with `E2E_WORKERS=1`.
 
 **Silent by default:** Chromium launches with `--mute-audio`, so a run never plays the game's SFX on the host machine. Set `E2E_SOUND=1` only for a spec that has to hear audio (none does today).
 
@@ -199,6 +201,8 @@ GitHub `ubuntu-24.04` (4 vCPU), single job vs shards (slowest shard shown; run 1
 | 4 shards × 2 workers | 89 | 75 | none |
 
 More than 4 workers on a 4-vCPU runner gives nothing; sharding is what helps. 3 × 3 matched 4 × 2 with one fewer job of setup overhead.
+
+That benchmark sharded by test count, which is why its slowest shard ranged from 75 s to 192 s on the same layout. The 5 Dec 2026 run of the old 3 × 3 split measured the imbalance directly: shard 1 carried 219 s of test time in 91 s of Playwright, shard 2 233 s in 84 s, and shard 3 477 s in 172 s. Splitting the same 929 s over four file-balanced shards puts about 232 s on each, so the slowest Playwright step should land near 90–100 s instead of 172 s; re-measure after the first run and update `e2e/shard-weights.json` if a job drifts.
 
 Parallel PR e2e jobs are unchanged (no repo-wide queue); only per-spec file parallelism inside a job increases with worker count.
 
