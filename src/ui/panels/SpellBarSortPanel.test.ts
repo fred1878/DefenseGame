@@ -144,6 +144,10 @@ function open(slots: string[] = empty(), autoCast: string[] = []) {
 const asGo = (o: FakeGameObject) =>
   o as unknown as Parameters<typeof interactiveObjectScreenRect>[0];
 
+/** The fake scene's call log for a label's drawn object. */
+const lastCall = (o: unknown, method: string) =>
+  (o as FakeGameObject).last(method);
+
 afterEach(() => vi.restoreAllMocks());
 
 describe("SpellBarSortPanel", () => {
@@ -157,7 +161,9 @@ describe("SpellBarSortPanel", () => {
     expect(views.slotViews[0]!.indexLabel.visible).toBe(false);
     expect(views.slotViews[0]!.icon.visible).toBe(true);
     expect(views.slotViews[1]!.indexLabel.visible).toBe(true);
-    expect(views.slotViews[1]!.indexLabel.last("setText")).toEqual(["2"]);
+    expect(lastCall(views.slotViews[1]!.indexLabel.obj, "setText")).toEqual([
+      "2",
+    ]);
   });
 
   it("tapping a pool spell adds it to the first empty slot, tapping again removes it", () => {
@@ -229,16 +235,40 @@ describe("SpellBarSortPanel", () => {
     expect(done()).toMatchObject({ slots: empty(), autoCastSpellIds: [] });
   });
 
-  it("finishing reports once, destroys the panel and detaches scene listeners", () => {
-    const { scene, onDone, done, poolGesture, panel } = open([A]);
+  it("finishing reports once, closes the sheet and detaches scene listeners", () => {
+    const { scene, onDone, done, panel } = open([A]);
+    const moves = scene.input.listenerCount("pointermove");
+    const ups = scene.input.listenerCount("pointerup");
     done();
     expect(onDone).toHaveBeenCalledTimes(1);
-    const before = panel.e2eBarSlots();
-    poolGesture(B);
-    expect(panel.e2eBarSlots()).toEqual(before);
-    expect(scene.created.find((o) => o.kind === "container")!.destroyed).toBe(
-      true,
-    );
+    expect(panel.isOpen).toBe(false);
+    expect(panel.e2eTapTargets()).toEqual({});
+    // The drag listener is the one that goes away; other UI keeps its own.
+    expect(scene.input.listenerCount("pointermove")).toBe(moves - 1);
+    expect(scene.input.listenerCount("pointerup")).toBe(ups - 1);
+    expect(panel.e2eBarSlots()).toEqual([A, ...empty().slice(1)]);
+    // Kept built for the next open, like a shop panel: only destroy tears it down.
+    const root = scene.created.find((o) => o.kind === "container")!;
+    expect(root.destroyed).toBe(false);
+    panel.destroy();
+    expect(root.destroyed).toBe(true);
+  });
+
+  it("reopening re-reads the bar from the save it is opened with", () => {
+    const { panel, done } = open([A]);
+    done();
+    panel.reopen({ slots: [B] });
+    expect(panel.isOpen).toBe(true);
+    expect(panel.e2eBarSlots()[0]).toBe(B);
+  });
+
+  it("reopening the same save rebuilds nothing", () => {
+    const { scene, panel, done } = open([A]);
+    done();
+    const created = scene.created.length;
+    panel.reopen({ slots: [A] });
+    expect(panel.isOpen).toBe(true);
+    expect(scene.created.length).toBe(created);
   });
 
   it("exposes e2e targets only for selectable pool spells, inside each slot rect", () => {
@@ -373,7 +403,9 @@ describe("SpellBarSortPanel leftover branches", () => {
     if (!extra) return;
     const { views } = open([extra]);
     expect(views.slotViews[0]!.icon.last("setVisible")?.[0]).toBe(false);
-    expect(views.slotViews[0]!.nameLabel.last("setVisible")?.[0]).toBe(true);
+    expect(lastCall(views.slotViews[0]!.nameLabel.obj, "setVisible")?.[0]).toBe(
+      true,
+    );
   });
 
   it("treats a hole in the slot list as empty and ignores a dead pool toggle", () => {
@@ -386,7 +418,9 @@ describe("SpellBarSortPanel leftover branches", () => {
     };
     delete box.slots[0];
     box.refreshSlotDisplay();
-    expect(views.slotViews[0]!.indexLabel.last("setVisible")?.[0]).toBe(true);
+    expect(
+      lastCall(views.slotViews[0]!.indexLabel.obj, "setVisible")?.[0],
+    ).toBe(true);
     box.toggleAutoCast(0);
     box.togglePoolSpell("not-a-spell");
     if (notSelectable) box.togglePoolSpell(notSelectable.id);
@@ -447,7 +481,9 @@ describe("SpellBarSortPanel remaining leftover branches", () => {
     (def as { shortLabel?: string }).shortLabel = "";
     try {
       box.refreshSlotDisplay();
-      expect(views.slotViews[0]!.nameLabel.last("setText")?.[0]).toBe(def.name);
+      expect(lastCall(views.slotViews[0]!.nameLabel.obj, "setText")?.[0]).toBe(
+        def.name,
+      );
     } finally {
       def.shortLabel = prev;
     }
