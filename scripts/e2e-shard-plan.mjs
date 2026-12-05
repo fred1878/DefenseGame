@@ -9,10 +9,20 @@
  * finished in 84 s, and the e2e check waits for the slowest shard.
  *
  * This planner keeps the same 3 workers per job but balances the work: files
- * are listed by measured seconds (e2e/shard-weights.json) and greedily packed
- * onto the least-loaded shard (longest processing time first). A spec with no
- * measurement still runs — it gets `defaultWeight` and a warning — so a newly
- * added spec does not break CI; record its time after its first run.
+ * are listed by measured seconds (e2e/shard-weights.json) plus a per-file boot
+ * (`bootPerFile`, 1 s) and greedily packed onto the least-loaded shard
+ * (longest processing time first). A spec with no measurement still runs — it
+ * gets `defaultWeight` and a warning — so a newly added spec does not break
+ * CI; record its time after its first run.
+ *
+ * The boot is charged per file, not per test second: Playwright loads,
+ * transpiles and collects every file in the job before the first test runs, so
+ * a file costs its boot even when `@manual` filtering leaves it with nothing
+ * to run. Without that term a 0 s file looks free, and the greedy packer
+ * stacks every one of them onto whichever shard is lowest: run 47534301506
+ * gave shard 3 18 files and it ran 106 s against 62-74 s in the other three
+ * jobs. Across 24 shard jobs from six green runs, the wall a job spends
+ * outside its test time is about 1 s per planned file.
  *
  * Usage:
  *   node scripts/e2e-shard-plan.mjs --shard 2 --shards 4   # files for one shard
@@ -55,9 +65,14 @@ if (
   );
 }
 
-const { defaultWeight = 20, files: weights } = JSON.parse(
-  readFileSync(weightsPath, "utf8"),
-);
+const {
+  defaultWeight = 20,
+  bootPerFile = 1,
+  files: weights,
+} = JSON.parse(readFileSync(weightsPath, "utf8"));
+if (!Number.isFinite(bootPerFile) || bootPerFile < 0) {
+  fail(`bootPerFile must be a non-negative number (got ${bootPerFile})`);
+}
 const specs = readdirSync(specDir)
   .filter((name) => name.endsWith(".spec.ts"))
   .map((name) => `e2e/${name}`)
@@ -77,6 +92,12 @@ if (stale.length > 0) {
 }
 
 const weightOf = (spec) => weights[spec] ?? defaultWeight;
+/**
+ * What a shard pays to carry one file: its measured tests plus the boot the
+ * file costs before its first test. CI collects every file in the job, so a
+ * spec it filters to nothing (`@manual`, weight 0) is still a file to load.
+ */
+const costOf = (spec) => weightOf(spec) + bootPerFile;
 // Longest first, path as tie-break, so the plan is deterministic.
 const ordered = [...specs].sort(
   (a, b) => weightOf(b) - weightOf(a) || a.localeCompare(b),
@@ -85,6 +106,7 @@ const ordered = [...specs].sort(
 const shards = Array.from({ length: shardCount }, (_, index) => ({
   index: index + 1,
   seconds: 0,
+  testSeconds: 0,
   files: [],
 }));
 for (const spec of ordered) {
@@ -93,7 +115,8 @@ for (const spec of ordered) {
     // Strict `<`: ties keep the lower-numbered shard.
     if (candidate.seconds < target.seconds) target = candidate;
   }
-  target.seconds += weightOf(spec);
+  target.seconds += costOf(spec);
+  target.testSeconds += weightOf(spec);
   target.files.push(spec);
 }
 for (const shard of shards) shard.files.sort();
@@ -107,10 +130,16 @@ if (check) {
   const empty = shards.filter((shard) => shard.files.length === 0);
   const slowest = shards.reduce((a, b) => (b.seconds > a.seconds ? b : a));
   const fastest = shards.reduce((a, b) => (b.seconds < a.seconds ? b : a));
-  console.log(`e2e-shard-plan: ${specs.length} specs in ${shardCount} shards`);
+  console.log(
+    `e2e-shard-plan: ${specs.length} specs in ${shardCount} shards ` +
+      `(boot ${bootPerFile}s/file)`,
+  );
   for (const shard of shards) {
     console.log(
-      `  shard ${shard.index}: ${shard.seconds.toFixed(1)}s, ${shard.files.length} files`,
+      `  shard ${shard.index}: ${shard.seconds.toFixed(1)}s = ` +
+        `${shard.testSeconds.toFixed(1)}s tests + ` +
+        `${(shard.seconds - shard.testSeconds).toFixed(1)}s boots, ` +
+        `${shard.files.length} files`,
     );
   }
   console.log(
