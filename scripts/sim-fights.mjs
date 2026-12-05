@@ -287,6 +287,19 @@ function snapshotsFor(data, strategy, nights, tiers, runs, behind) {
   return out;
 }
 
+/**
+ * What ended a lost fight, from its last frame: the wall fell or the player
+ * died. A report reads the two apart, so the fit can see a step in the test.
+ * Undefined for a won fight, a row without a last frame, or a capped night
+ * that ended with neither side at 0 HP.
+ */
+function endedOn(r) {
+  if (r.won) return undefined;
+  if ((r.endWallHp ?? 1) <= 0) return "wall";
+  if ((r.endPlayerHp ?? 1) <= 0) return "player";
+  return undefined;
+}
+
 function outcomes(dirs, model) {
   const rows = [];
   for (const dir of dirs) {
@@ -308,6 +321,7 @@ function outcomes(dirs, model) {
         strategy: snap.strategy,
         tier: snap.tier,
         won: r.won,
+        endedOn: endedOn(r),
         predicted: fights.savePressure(data, snap.save, model).winChance,
         sample: fights.fightSample(data, snap.save),
         tally: r.tally ?? {},

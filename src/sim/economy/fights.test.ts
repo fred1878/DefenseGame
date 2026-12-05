@@ -7,6 +7,7 @@ import {
   fightSample,
   fightSummaryMarkdown,
   type FitSample,
+  findRegimeShift,
   fitPowerModel,
   logLoss,
   logitCoefficients,
@@ -96,6 +97,78 @@ describe("fights", () => {
     expect(md).toContain("| Strategy | Fights | Predicted | Real | Residual |");
     expect(md).toContain("Residuals (predicted minus real):");
     expect(fightSummaryMarkdown(summarizeFights([]))).toContain("real –");
+  });
+
+  it("reads the step in what ends a fight", () => {
+    const rows: FightOutcome[] = [];
+    for (const night of [1, 2, 3, 4]) {
+      const late = night >= 3;
+      for (let i = 0; i < 20; i++) {
+        // A tank holds both regimes; a glass build wins the first two and
+        // then loses every night with its wall gone.
+        rows.push({
+          night,
+          strategy: "tank",
+          tier: "p50",
+          predicted: 0.8,
+          won: true,
+        });
+        rows.push({
+          night,
+          strategy: "glass",
+          tier: "p50",
+          predicted: 0.8,
+          won: !late && i < 12,
+          ...(late
+            ? { endedOn: "wall" as const }
+            : i >= 12
+              ? { endedOn: "player" as const }
+              : {}),
+        });
+      }
+    }
+    const s = summarizeFights(rows);
+    // Nights 1-2 only ever lost to the player, nights 3-4 only to the wall.
+    expect(s.regimeShift).toEqual({
+      before: 2,
+      after: 3,
+      wallShareBefore: 0,
+      wallShareAfter: 1,
+      realBefore: 0.8,
+      realAfter: 0.5,
+    });
+    expect(s.byRegime.map((r) => r.strategy)).toEqual(["glass", "tank"]);
+    const [glass, tank] = s.byRegime;
+    expect(glass!.before.real).toBeCloseTo(0.6);
+    expect(glass!.after.real).toBe(0);
+    expect(glass!.deltaReal).toBeCloseTo(-0.6);
+    // Six fights' worth of noise would not reach |z| 2; this does.
+    expect(glass!.z).toBeLessThan(-4);
+    expect(tank!.deltaReal).toBe(0);
+    expect(tank!.z).toBe(0);
+    // A night with one loss is not a 100% wall share.
+    const thin = rows.map((r) =>
+      r.night === 3 && r.strategy === "glass" ? { ...r, won: true } : r,
+    );
+    expect(findRegimeShift(summarizeFights(thin).byNight)?.before).not.toBe(3);
+    const md = fightSummaryMarkdown(s);
+    expect(md).toContain("| Night | Losses | Wall fell | Player died |");
+    expect(md).toContain("| 1 | 8 | 0 | 8 |");
+    expect(md).toContain("| 3 | 20 | 20 | 0 |");
+    expect(md).toContain("Regime shift at 2 → 3:");
+    expect(md).toContain("| glass | 60% | 0% | -60 pts | -5.9 |");
+    // No final frame in the rows: no cause table and no shift at all.
+    const old: FightOutcome[] = rows.map((r) => ({
+      night: r.night,
+      strategy: r.strategy,
+      tier: r.tier,
+      predicted: r.predicted,
+      won: r.won,
+    }));
+    const before = summarizeFights(old);
+    expect(before.regimeShift).toBeNull();
+    expect(before.byRegime).toEqual([]);
+    expect(fightSummaryMarkdown(before)).not.toContain("Wall fell");
   });
 
   it("reads the ratio exponents as log-odds coefficients", () => {
