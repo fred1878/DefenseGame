@@ -244,6 +244,16 @@ export function fakeGameObject(
       }
       return proxy;
     },
+    remove: (child) => {
+      calls.push(["remove", [child]]);
+      const list = target.list as unknown[];
+      const at = list.indexOf(child);
+      if (at >= 0) list.splice(at, 1);
+      if (child && typeof child === "object") {
+        (child as { parentContainer?: unknown }).parentContainer = undefined;
+      }
+      return proxy;
+    },
     getIndex: (child) => (target.list as unknown[]).indexOf(child),
     /** Container order is the render order: tests can check it directly. */
     moveTo: (child, index) => {
