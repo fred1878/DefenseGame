@@ -61,6 +61,8 @@ export type AllyInstance = {
   cardinal: PlayerCardinal;
   /** Fractional lifesteal carried between swings. */
   lifeStealCarry: number;
+  /** HUD: show leash-recall until the body finishes the pull home. */
+  leashRecallHud: boolean;
 };
 
 /** Ally body radius in world units at the default 2× scale. */
@@ -114,7 +116,12 @@ export function createAlly(
     facing: Math.PI / 2,
     cardinal: "s",
     lifeStealCarry: 0,
+    leashRecallHud: false,
   };
+}
+
+export function allyKindDisplayName(kind: AllyKind): string {
+  return kind === "wraith" ? "Wraith" : "Zombie";
 }
 
 /** Point the sprite's card art the way it is moving or swinging. */
