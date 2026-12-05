@@ -191,7 +191,6 @@ Edit these JSON files to change gameplay numbers. Boot fetches them at runtime; 
 |----------|---------|-----------|
 | `ci.yml` | PR to `main` (required check) / push to `main` | **verify** (typecheck, Biome lint, knip, Vitest coverage, build), then conditional **e2e** (Playwright) |
 | `pages.yml` | Push to `main` | Publish `dist/` to GitHub Pages |
-| `release.yml` | Tag `v*.*.*` | Pages deploy + GitHub Release notes + optional zip |
 
 Details: [docs/TESTING.md](./docs/TESTING.md), [docs/CI_RELEASES.md](./docs/CI_RELEASES.md).
 
@@ -210,7 +209,7 @@ Details: [docs/TESTING.md](./docs/TESTING.md), [docs/CI_RELEASES.md](./docs/CI_R
 | [docs/archive/REFACTOR_PLAN.md](./docs/archive/REFACTOR_PLAN.md) | Completed Nov 2026 file-split plan (historical; line counts are stale) |
 | [ROADMAP.md](./ROADMAP.md) | Milestones and known gaps |
 | [docs/WAVES.md](./docs/WAVES.md) | Night-by-night wave reference |
-| [docs/CI_RELEASES.md](./docs/CI_RELEASES.md) | Deploy, tags, GitHub Releases |
+| [docs/CI_RELEASES.md](./docs/CI_RELEASES.md) | Deploy and CI |
 
 ---
 

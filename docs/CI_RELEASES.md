@@ -20,8 +20,6 @@ Every merge to `main` runs **`pages.yml`**, which builds and publishes `dist/` t
 - On load, the game fetches `version.json` with `cache: 'no-store'`; if it differs from the embedded id, it **reloads once** with `?b=<sha>` so players pick up the new bundle without a manual hard refresh.
 - `index.html` includes **no-cache** meta tags to reduce stale HTML shell caching (GitHub Pages does not allow custom `Cache-Control` headers).
 
-Tagged releases (`v*.*.*`) also deploy the same way and add an optional zip on the GitHub Release page for archival only — normal web play is still the Pages URL.
-
 ---
 
 ## Workflows
@@ -32,7 +30,6 @@ Tagged releases (`v*.*.*`) also deploy the same way and add an optional zip on t
 
 **CI dependency caching:** `setup-node` caches **npm** (`~/.npm`) in both jobs. The **e2e** job also caches Playwright **browser binaries** under `~/.cache/ms-playwright`, keyed by runner OS plus `package-lock.json` (so the resolved `@playwright/test` version). `npx playwright install --with-deps chromium` still runs each time; on a cache hit it skips re-downloading browsers.
 | `pages.yml` | Push to `main` | Publish playable site |
-| `release.yml` | Push tag `v*.*.*` | Pages deploy + GitHub Release notes + optional zip |
 | `sim.yml` | **workflow_dispatch** | Run the economy sim on a runner (runs, seed, strategy, jobs, optional band-tolerance reseeds) and upload `sim-output/` as the `economy-sim` artifact. With **write_baseline** ticked it also rewrites and commits `docs/sim-baselines/economy.json` |
 | `update-behind-prs.yml` | **schedule** (every 15 min) and **workflow_dispatch** | Merge `main` into every open, non-draft PR that has auto-merge enabled, is behind, and has green checks (`PUT /repos/{owner}/{repo}/pulls/{n}/update-branch`), so auto-merge is not blocked by an out-of-date branch. Needs the **`AUTO_UPDATE_TOKEN`** secret (see below) |
 
@@ -56,19 +53,6 @@ The `verify` job also writes the coverage table — the four gated metrics, thei
 4. Merge the PR. The post-merge `ci.yml` run and **Pages** then update the public link within a few minutes.
 
 Because the branch must be up to date, GitHub re-runs the checks when `main` moves — and it does not move the branch for you: a PR that falls behind waits until its branch is updated. **`update-behind-prs.yml`** does that every 15 minutes for PRs that have auto-merge enabled, are behind and have green checks (`PUT /repos/{owner}/{repo}/pulls/{n}/update-branch`), so auto-merge does not stall on it. That job authenticates as the **`AUTO_UPDATE_TOKEN`** secret — a fine-grained PAT on this repository with *Contents: read and write* and *Pull requests: read and write* — because a branch update pushed with `GITHUB_TOKEN` does not run the PR's CI (the `synchronize` runs it starts wait for manual approval), which would leave the new head without the required checks. Until the secret exists the workflow only reports what is waiting; **Update branch** in the PR still works by hand. GitHub's **merge queue**, which would sync and retest entries in order, is only offered to organization-owned repositories: this one belongs to a personal account, so the `merge_queue` rule is rejected by the API. `ci.yml` already listens for `merge_group`, so enabling a queue after a move to an organization needs no workflow change. Re-running the checks on the merged tree is what catches a PR that merges cleanly but breaks it (two green branches with a semantic conflict) before it lands.
-
----
-
-## Version tags (optional milestones)
-
-```bash
-git tag v0.1.0
-git push origin v0.1.0
-```
-
-Creates a GitHub Release with auto-generated notes and an optional web zip. The playable web URL is the same Pages site (updated by that workflow).
-
-Update `package.json` `version` to match the tag when you cut releases.
 
 ---
 

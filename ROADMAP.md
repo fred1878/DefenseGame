@@ -4,8 +4,8 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 **Legend:** **Effort** — S (small), M (medium), L (large), XL (very large). **Baseline** — playable hook exists today; follow-up is polish or scope completion.
 
-**Playable web build:** https://fred1878.github.io/DefenseGame/  
-**Package version:** `0.1.0` (`package.json`) — tag `v0.1.0` not cut yet.
+**Playable web build:** https://fred1878.github.io/DefenseGame/ (every merge to `main` via Pages; no version tags or GitHub Releases in the workflow).  
+**Package version:** `0.1.0` (`package.json`) — informational only.
 
 ---
 
@@ -35,7 +35,7 @@ Every item below still needs **some amount of work** (polish, content, tests, or
 
 ## Execution order (agent / team)
 
-Do work in this sequence unless a PR blocks you. Steps **0** and **1** are **done**. Tag `v0.1.0` (step 2) can slip if a content milestone is ready first.
+Do work in this sequence unless a PR blocks you. Steps **0** and **1** are **done**. **Next:** Milestone **B** (more campaign nights past 20 and night polish).
 
 Spell interactions come next after remaining campaign polish because they sit on the spells already in the game. Town upgrades deepen the existing day phase and create the economy later systems spend into. Equipment shops need those buildings. Talents are a second progression layer on a character who can already wear gear. The wall-defense maze (Milestone J) was **moved ahead of G/H/I**: it is a large pathfinding and placement feature and a gold sink, and its first deliverable is the enemy breach AI, so nothing else blocks it. G/H/I follow-ups continue after it. Daytime adventuring is the largest new loop and is more rewarding once shops, gear, and upgrades exist to spend loot on.
 
@@ -43,15 +43,14 @@ Spell interactions come next after remaining campaign polish because they sit on
 |------|------|--------|
 | **0** | Merge [docs PR #108](https://github.com/fred1878/DefenseGame/pull/108) (`REFACTOR_PLAN.md`, README, this roadmap) — **done** | S |
 | **1** | **DefenseScene refactor** — **done** (PRs 1–12, P1, P2; pooling landed in `5bc75e1`). Historical plan: [docs/archive/REFACTOR_PLAN.md](./docs/archive/REFACTOR_PLAN.md) | L |
-| **2** | Tag **`v0.1.0`** + optional GitHub Release | S |
-| **3** | Milestone **B** remaining content (more campaign nights past 20, night polish) | M–L |
-| **4** | Milestone **C** remaining (cone art VFX, **spell interactions**; damage numbers — tuning only) | M–L |
-| **5** | Milestone **J** — Wall defenses (Fortify: Gravewright's Yard, structures, **enemy breach AI first**) — core **done** (see Recently landed); moved ahead of G/H/I by decision; follow-ups below, design in [docs/STRUCTURES.md](./docs/STRUCTURES.md) | XL |
-| **6** | Milestone **G** — Fully upgradeable town | L |
-| **7** | Milestone **H** — Equipment, shops, and traders — core **done** (see Recently landed); follow-ups below | L |
-| **8** | Milestone **I** — Talents — core **done** (see Recently landed); follow-ups below | L |
-| **9** | Milestone **K** — Daytime adventuring and quests | XL |
-| **10** | Milestone **D** — UX, audio, meta | L–XL |
+| **2** | Milestone **B** remaining content (more campaign nights past 20, night polish) | M–L |
+| **3** | Milestone **C** remaining (cone art VFX, **spell interactions**; damage numbers — tuning only) | M–L |
+| **4** | Milestone **J** — Wall defenses (Fortify: Gravewright's Yard, structures, **enemy breach AI first**) — core **done** (see Recently landed); moved ahead of G/H/I by decision; follow-ups below, design in [docs/STRUCTURES.md](./docs/STRUCTURES.md) | XL |
+| **5** | Milestone **G** — Fully upgradeable town | L |
+| **6** | Milestone **H** — Equipment, shops, and traders — core **done** (see Recently landed); follow-ups below | L |
+| **7** | Milestone **I** — Talents — core **done** (see Recently landed); follow-ups below | L |
+| **8** | Milestone **K** — Daytime adventuring and quests | XL |
+| **9** | Milestone **D** — UX, audio, meta | L–XL |
 
 The 2026 DefenseScene / touch-button / enemy-ranged file splits are done; history is in [docs/archive/REFACTOR_PLAN.md](./docs/archive/REFACTOR_PLAN.md).
 
@@ -65,7 +64,6 @@ The 2026 DefenseScene / touch-button / enemy-ranged file splits are done; histor
 | Portrait 540×1200 + touch input | M | Yes | Keyboard hints; accessibility |
 | `localStorage` saves | S | Yes | Migrations and `fixtures/save-vN.json` are in place; add a fixture and a step in `core/save/migrations.ts` whenever `SAVE_VERSION` is bumped |
 | CI + Pages deploy | S | Yes | Keep green under later feature PRs |
-| Tag `v0.1.0` | S | No | Cut tag when ready for a named web release |
 | README / agent docs | S | PR #108 | Keep synced as features land |
 
 ---
