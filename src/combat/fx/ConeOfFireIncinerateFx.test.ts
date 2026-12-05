@@ -30,11 +30,17 @@ describe("coneOfFireIncinerateFx", () => {
     const allKeys = PVFX_FX_ASSETS.map((a) => a.key);
     const anims = Object.values(PVFX_ANIM);
     const scene = fakeScene({ textures: allKeys, anims });
+    scene.anims.get = (key: string) =>
+      key === PVFX_ANIM.incinerate ? { key, duration: 1260 } : undefined;
     const register = vi.fn();
-    playConeOfFireIncinerateFx(asScene(scene), 10, 20, 0, 180, register);
+    playConeOfFireIncinerateFx(asScene(scene), 10, 20, 0, 180, register, 500);
     expect(scene.made("sprite")).toHaveLength(3);
     for (const call of scene.made("sprite")) {
       expect(call.args[2]).toBe(PVFX_TEXTURE.incinerate);
+      expect((call.anims as { timeScale: number }).timeScale).toBeCloseTo(
+        1260 / 500,
+        5,
+      );
     }
     expect(register).toHaveBeenCalledTimes(3);
   });

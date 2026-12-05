@@ -6,6 +6,7 @@ import {
   PVFX_TEXTURE,
 } from "../../content/combatPvfxAssets";
 import { worldUnit } from "../../config/worldScale";
+import { meleeFxPlaybackTimeScale } from "./meleeFxTiming";
 import { spawnOneShotSpriteFx } from "./oneShotSpriteFx";
 
 const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
@@ -35,6 +36,12 @@ export function coneOfFireFanAngles(
   return [facingRad - step, facingRad, facingRad + step];
 }
 
+/**
+ * Retimed incinerate playback (natural clip ~1.26 s at 18×70 ms) so the flame front
+ * reads active during the channeled cone damage window, not after it.
+ */
+export const CONE_OF_FIRE_INCINERATE_PLAYBACK_MS = 500;
+
 /** Three fanning `fire/incinerate` PVFX at the caster on the first cone tick. */
 export function playConeOfFireIncinerateFx(
   scene: Phaser.Scene,
@@ -43,6 +50,7 @@ export function playConeOfFireIncinerateFx(
   facingRad: number,
   coneRangeWu: number,
   registerWorldDraw?: (go: Phaser.GameObjects.GameObject) => void,
+  playbackMs: number = CONE_OF_FIRE_INCINERATE_PLAYBACK_MS,
 ): void {
   assertPvfxClipReady(
     scene,
@@ -52,8 +60,10 @@ export function playConeOfFireIncinerateFx(
   );
   const rangePx = worldUnit(coneRangeWu, scene.registry);
   const display = Math.max(rangePx, INCINERATE_SOURCE_SIZE);
+  const animMs = scene.anims.get(PVFX_ANIM.incinerate)?.duration ?? 0;
+  const timeScale = meleeFxPlaybackTimeScale(animMs, playbackMs);
   for (const aim of coneOfFireFanAngles(facingRad)) {
-    spawnOneShotSpriteFx(
+    const sprite = spawnOneShotSpriteFx(
       scene,
       {
         texture: PVFX_TEXTURE.incinerate,
@@ -70,5 +80,6 @@ export function playConeOfFireIncinerateFx(
       },
       registerWorldDraw,
     );
+    if (timeScale !== 1) sprite.anims.timeScale = timeScale;
   }
 }

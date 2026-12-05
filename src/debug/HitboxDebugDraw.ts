@@ -38,8 +38,8 @@ const SPELL_HIT_FILL = PALETTE.materialOrange300;
 const SPELL_HIT_FILL_ALPHA = 0.4;
 const SPELL_HIT_LINE = PALETTE.materialOrange500;
 const SPELL_HIT_LINE_ALPHA = 0.9;
-/** Shorter than the 250 ms channel / linger tick so each tick flashes then fades. */
-const SPELL_HIT_FADE_MS = 220;
+/** Fade duration for spell damage overlays (long enough to read across channel ticks). */
+const SPELL_HIT_FADE_MS = 500;
 const SPELL_HIT_MAX_AREAS = 32;
 
 type SpellHitFlash = { area: SpellHitArea; ageMs: number };

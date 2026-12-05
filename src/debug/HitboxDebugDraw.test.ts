@@ -49,11 +49,11 @@ describe("HitboxDebugDraw", () => {
     const fullAlpha = g.last("fillStyle")![1] as number;
     expect(fullAlpha).toBeGreaterThan(0);
 
-    // One frame later the area is still fresh; after 110 ms it has faded by half.
+    // One frame later the area is still fresh; after 250 ms it has faded by half.
     draw.drawSpellHitAreas(0);
     expect(g.last("fillStyle")![1]).toBeCloseTo(fullAlpha, 6);
-    draw.drawSpellHitAreas(110);
-    draw.drawSpellHitAreas(110);
+    draw.drawSpellHitAreas(250);
+    draw.drawSpellHitAreas(250);
     expect(g.last("fillStyle")![1]).toBeCloseTo(fullAlpha / 2, 5);
 
     // Fully faded: nothing is redrawn without a new tick.
