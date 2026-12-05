@@ -29,7 +29,7 @@ type Views = {
     nameStrip: FakeGameObject;
     nameLabel: FakeGameObject;
     indexLabel: FakeGameObject;
-    autoMark: FakeGameObject;
+    autoBorder: FakeGameObject;
   }[];
   poolChips: {
     spellId: string;
@@ -208,7 +208,7 @@ describe("SpellBarSortPanel", () => {
   it("tapping a filled slot selects it; the card's Clear empties it", () => {
     const { panel, views, slotGesture, done, tapCardClear } = open([A, B], []);
     slotGesture(1, SPELL_BAR.longPressMs + 50);
-    expect(views.slotViews[1]!.autoMark.visible).toBe(true);
+    expect(views.slotViews[1]!.autoBorder.visible).toBe(true);
     slotGesture(0);
     expect(panel.e2eBarSlots()[0]).toBe(A);
     tapCardClear();
@@ -221,7 +221,7 @@ describe("SpellBarSortPanel", () => {
   it("long-pressing an empty slot does nothing", () => {
     const { views, slotGesture } = open();
     slotGesture(0, SPELL_BAR.longPressMs + 50);
-    expect(views.slotViews[0]!.autoMark.visible).toBe(false);
+    expect(views.slotViews[0]!.autoBorder.visible).toBe(false);
   });
 
   it("removing an auto-cast spell from the bar prunes it from auto-cast", () => {
@@ -234,7 +234,7 @@ describe("SpellBarSortPanel", () => {
     const { views, panel, done, tapButton } = open([A, B], [A]);
     tapButton(views.clearAllBtn);
     expect(panel.e2eBarSlots()).toEqual(empty());
-    expect(views.slotViews[0]!.autoMark.visible).toBe(false);
+    expect(views.slotViews[0]!.autoBorder.visible).toBe(false);
     expect(done()).toMatchObject({ slots: empty(), autoCastSpellIds: [] });
   });
 

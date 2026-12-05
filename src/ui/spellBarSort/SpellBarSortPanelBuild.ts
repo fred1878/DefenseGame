@@ -51,8 +51,8 @@ export type SlotView = {
   nameStrip: Phaser.GameObjects.Rectangle;
   nameLabel: SpellSheetLabel;
   indexLabel: SpellSheetLabel;
-  /** Corner "A" chip. Shown only while this slot's spell auto-casts. */
-  autoMark: Phaser.GameObjects.Container;
+  /** Wax rule inside the parchment frame. Shown while this slot auto-casts. */
+  autoBorder: Phaser.GameObjects.Rectangle;
 };
 
 export type PoolChip = {
@@ -245,9 +245,8 @@ export function buildSpellBarSortPanelUi(
       .setStrokeStyle(1, PARCHMENT.paper3);
     frame.setInteractive({ useHandCursor: true });
 
-    const autoMark = addAutoCastMark(
+    const autoBorder = addAutoCastBorder(
       scene,
-      root,
       x,
       y,
       barCell,
@@ -317,12 +316,12 @@ export function buildSpellBarSortPanelUi(
       nameStrip,
       nameLabel,
       indexLabel,
-      autoMark,
+      autoBorder,
     });
-    // Auto-cast chip drawn above the icon so it is not covered.
+    // Border sits on the icon and under the name, inside the parchment frame.
     root.add([frame]);
     if (frameArt) root.add(frameArt);
-    root.add([icon, nameStrip, nameLabel.obj, indexLabel.obj, autoMark]);
+    root.add([icon, autoBorder, nameStrip, nameLabel.obj, indexLabel.obj]);
   }
 
   // --- the selected slot's card, in the band the chips and pool hang from --
@@ -539,36 +538,28 @@ export function fitSlotNameStrip(view: SlotView, name: string): void {
 }
 
 /**
- * Auto-cast as a small paper chip in the slot's top-right, inside the frame
- * rather than a box stroked around the whole slot.
+ * Auto-cast as a wax rule set inside the parchment frame. The frame's own
+ * ornament stays visible; the line is the ink border, not a box over it.
  */
-function addAutoCastMark(
+function addAutoCastBorder(
   scene: Phaser.Scene,
-  root: Phaser.GameObjects.Container,
   x: number,
   y: number,
   cell: number,
   visible: boolean,
-): Phaser.GameObjects.Container {
-  const framePad = PARCHMENT_SLICE[PARCHMENT_TEXTURE.slot].inset + 4;
-  const size = scaleUiX(14);
-  const mark = scene.add
-    .container(
-      x + cell / 2 - framePad - size / 2,
-      y - cell / 2 + framePad + size / 2,
-    )
+): Phaser.GameObjects.Rectangle {
+  const edge = PARCHMENT_SLICE[PARCHMENT_TEXTURE.slot].inset + 2;
+  // The name sits in the bottom of the frame, so the rule stops above it.
+  const nameClear =
+    scaleUiY(SLOT_NAME_BOTTOM_PAD_PX + SLOT_NAME_STRIP_PAD_Y_PX * 2) +
+    scaleUiX(SLOT_NAME_FONT_PX);
+  const width = cell - edge * 2;
+  const height = cell - edge - nameClear;
+  return scene.add
+    .rectangle(x, y + (edge - nameClear) / 2, width, height)
+    .setStrokeStyle(scaleUiX(2), PARCHMENT.wax, 1)
+    .setFillStyle(0x000000, 0)
     .setVisible(visible);
-  const chip = scene.add
-    .rectangle(0, 0, size, size, PARCHMENT.paperLight, 1)
-    .setStrokeStyle(1, PARCHMENT.wax);
-  const letter = spellSheetLabel(scene, root, 0, 0, "A", {
-    size: Math.round(size * 0.62),
-    color: PARCHMENT_CSS.wax,
-    originX: 0.5,
-    originY: 0.5,
-  });
-  mark.add([chip, letter.obj]);
-  return mark;
 }
 
 /** Parchment corner art for a bar slot; null when the texture is missing. */

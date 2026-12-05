@@ -261,9 +261,7 @@ export class SpellBarSortPanel {
   private refreshAutoCastBorders(): void {
     const flags = autoCastFlagsForSlots(this.slots, this.autoCastSpellIds);
     for (let i = 0; i < this.slotViews.length; i++) {
-      const mark = this.slotViews[i]!.autoMark;
-      mark.setVisible(Boolean(flags[i]));
-      if (flags[i]) this.root.bringToTop(mark);
+      this.slotViews[i]!.autoBorder.setVisible(Boolean(flags[i]));
     }
     // Every bar or auto-cast change re-prices the selected slot.
     this.renderCard();

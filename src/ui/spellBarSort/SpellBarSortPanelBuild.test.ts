@@ -238,29 +238,28 @@ describe("pool pagination", () => {
     expect(ui.poolTopY()).toBe(pool);
   });
 
-  it("marks auto-cast with a corner chip inside the slot", () => {
+  it("marks auto-cast with a wax border inset inside the parchment frame", () => {
     const catalog = getSpellCatalog();
     const id = catalog[0]!.id;
     const { ui } = build(
       catalog,
       spellBarPages({ slots: [id], autoCastSpellIds: [id] }),
     );
-    const on = ui.slotViews[0]!.autoMark as unknown as FakeGameObject;
-    const off = ui.slotViews[1]!.autoMark as unknown as FakeGameObject;
-    expect(on.kind).toBe("container");
+    const on = ui.slotViews[0]!.autoBorder as unknown as FakeGameObject;
+    const off = ui.slotViews[1]!.autoBorder as unknown as FakeGameObject;
+    const frame = ui.slotViews[0]!.frame as unknown as FakeGameObject;
+    const slot = TOWN_SPELL_SORT_BAR.slotSizePx;
+    expect(on.kind).toBe("rectangle");
     expect(on.visible).toBe(true);
     expect(off.visible).toBe(false);
-    const chip = (on.list as FakeGameObject[]).find(
-      (child) => child.kind === "rectangle",
-    )!;
-    const width = chip.args[2] as number;
-    expect(width).toBeGreaterThan(0);
-    expect(width).toBeLessThan(TOWN_SPELL_SORT_BAR.slotSizePx / 2);
-    expect(chip.args[3]).toBe(width);
-    const letter = (on.list as FakeGameObject[]).find(
-      (child) => child.kind === "text",
-    )!;
-    expect(letter.args[2]).toBe("A");
+    expect(on.args[0]).toBe(frame.args[0]);
+    const width = on.args[2] as number;
+    const height = on.args[3] as number;
+    expect(width).toBeLessThan(slot);
+    expect(height).toBeLessThan(width);
+    expect(height).toBeGreaterThan(slot * 0.5);
+    expect(on.last("setStrokeStyle")?.[1]).toBe(PARCHMENT.wax);
+    expect(on.last("setFillStyle")).toEqual([0x000000, 0]);
   });
 
   it("selects a slot by swapping in the wax frame", () => {
@@ -282,6 +281,9 @@ describe("pool pagination", () => {
     scene.textures.exists = (key: string) => key !== PARCHMENT_TEXTURE.slot;
     ui.setSelectedSlot(0);
     expect(second.callsTo("setTexture")).toHaveLength(callsBefore);
+    // Art without setTexture (a stub) is left alone.
+    ui.slotViews[2]!.frameArt = {} as typeof ui.slotViews[2]["frameArt"];
+    ui.setSelectedSlot(2);
   });
 
   it("fits and shows the name tag, and hides it when the slot empties", () => {
