@@ -15,6 +15,7 @@ import {
   reduceGearPanel,
   type GearPanelState,
 } from "./gearPanelLogic";
+import { itemTypeShort } from "./gearPanelView";
 import {
   requestActions,
   requestCards,
@@ -89,6 +90,53 @@ describe("requestPanelLogic", () => {
     const oddCards = requestCards(trader, odd, wants());
     expect(oddCards.map((c) => c.tile.icon)).toEqual(["coins", "coins"]);
     expect(requestDetail(trader, odd, wants(0)).tile?.icon).toBe("coins");
+  });
+
+  it("draws a request on the same slip as a stock card", () => {
+    const cards = requestCards(trader, save(), wants(0));
+    const first = cards[0]!;
+    // The meta line is the slip's rarity · slot; a base request takes any
+    // rarity, so it only names the slot.
+    expect(first.metaRarity).toBe("");
+    expect(first.metaSlot).toBe(itemTypeShort(catalog.bases.rusty_sword!.type));
+    expect(first.flags?.map((f) => f.text)).toEqual(["Any rarity", "2 in bag"]);
+    expect(first.statParts?.map((p) => p.text)).toEqual([
+      "Your ",
+      catalog.bases.rusty_sword!.name,
+    ]);
+    // The band prices the request against the bag's own sale: the trader pays
+    // the payout percent, so the change is what that is over the sale.
+    expect(first.band?.lead).toBe("vs selling it");
+    expect(first.band?.changes).toEqual([
+      { text: expect.stringMatching(/^[▲▼]\d+g$/), better: true },
+    ]);
+    // A type request names its rarity floor; an unmatched one says so in the
+    // tag row and the band, like a sold-out slip.
+    expect(cards[1]!.metaRarity).toBe("RARE");
+    expect(cards[1]!.metaSlot).toBe(itemTypeShort("ring"));
+    expect(cards[1]!.flags?.map((f) => f.text)).toEqual([
+      "Any match",
+      "No match",
+    ]);
+    expect(cards[1]!.band).toEqual({
+      lead: "Nothing in your bag",
+      changes: [],
+    });
+    const unique = catalog.uniques[REQUESTS[2]!.uniqueId as string]!;
+    if (unique) {
+      expect(cards[2]!.metaRarity).toBe(
+        catalog.rarities[unique.rarity].label.toUpperCase(),
+      );
+    }
+    // Only the cards on the page walk the bag: an off-page card keeps its slot,
+    // its rarity line and the request's own tag, without a match or a band.
+    const off = requestCards(trader, save(), wants(0), {
+      visible: new Set([1]),
+    });
+    expect(off[0]!.band).toBeUndefined();
+    expect(off[0]!.flags?.map((f) => f.text)).toEqual(["Any rarity"]);
+    expect(off[0]!.stat).toBe("No match in your bag");
+    expect(off[1]!.band).toBeDefined();
   });
 
   it("details a request with matches, or explains requests when none is picked", () => {
