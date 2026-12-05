@@ -266,12 +266,13 @@ export class SpellBarSortPanel {
         })
       : null;
     // A warm reopen redraws the same card: the card is ~40 labels, so only a
-    // different slot, spell, auto-cast flag or loadout rebuilds it.
+    // different slot, spell, auto-cast flag or loadout rebuilds it (the model
+    // is derived from the spell and the loadout, so those are the whole key).
     const key = JSON.stringify({
       slot: this.selectedSlot,
       spell: spell?.id ?? "",
       autoCast,
-      model,
+      loadout: this.loadout,
     });
     if (key === this.lastCardKey) return;
     this.lastCardKey = key;
