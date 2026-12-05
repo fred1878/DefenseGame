@@ -111,7 +111,7 @@ function rollLike(
 function keyedSpell(
   id: string,
   spec: SchoolSpec,
-  turn: { mastery: number; quickening: number },
+  turn: { mastery: number },
 ): { spell?: string; school?: School } {
   if (id === "of_quickening") {
     const school: School =
@@ -119,15 +119,15 @@ function keyedSpell(
     return { school };
   }
   if (id !== "of_mastery") return {};
-  const spells = spec.mastery;
-  return { spell: spells[turn.mastery++ % spells.length] };
+  const spell = spec.mastery[turn.mastery++ % spec.mastery.length];
+  return spell ? { spell } : {};
 }
 
 function schoolItem(
   catalog: GearCatalog,
   item: ItemInstance,
   spec: SchoolSpec,
-  turn: { mastery: number; quickening: number },
+  turn: { mastery: number },
 ): ItemInstance {
   const base = catalog.bases[item.baseId];
   if (item.uniqueId || !base) return item;
@@ -140,8 +140,11 @@ function schoolItem(
     if (!old || KEPT_AFFIXES.includes(rolled.id)) return rolled;
     if (pool.has(rolled.id)) {
       const key = keyedSpell(rolled.id, spec, turn);
-      if (key.school)
-        return { ...rolled, school: key.school, spell: undefined };
+      if (key.school) {
+        const next: RolledAffix = { ...rolled, school: key.school };
+        delete next.spell;
+        return next;
+      }
       if (key.spell) return { ...rolled, spell: key.spell };
       return rolled;
     }
@@ -172,7 +175,7 @@ export function schoolGear(
   school: School,
 ): SaveGear {
   const spec = SCHOOLS[school];
-  const turn = { mastery: 0, quickening: 0 };
+  const turn = { mastery: 0 };
   const equipped = new Set(Object.values(gear.equipped));
   return {
     ...gear,

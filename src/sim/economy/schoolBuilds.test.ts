@@ -94,7 +94,7 @@ describe("school builds", () => {
     const frost = schoolGear(data.catalog, GEAR, "frost");
     expect(affixes(frost, 1)).toEqual([
       { id: "vital", value: 45 },
-      { id: "of_quickening", value: 22, school: "frost", spell: undefined },
+      { id: "of_quickening", value: 22, school: "frost" },
     ]);
     // Weapon: element prefix, then no other legal prefix keeps Brutal;
     // suffixes: the frost proc, then the old affix.
