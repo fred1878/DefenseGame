@@ -4,7 +4,6 @@ import {
   type BrowserContext,
   type Page,
 } from "@playwright/test";
-import type { SaveGame } from "../../src/core/save/saveTypes";
 import { gotoE2E, startDefense } from "./game";
 import { tapGameButton } from "./touch";
 
@@ -98,25 +97,6 @@ export async function returnToTownIfNeeded(page: Page): Promise<void> {
   if ((await scene()) === "Town") return;
   await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.returnToTown());
   await expect.poll(scene, { timeout: 30_000 }).toBe("Town");
-}
-
-/** The save a freshly booted page starts with, for serial specs that mutate it. */
-export function snapshotSave(page: Page): Promise<SaveGame | null> {
-  return page.evaluate(
-    () => window.__DEFENSEGAME_E2E__?.api?.getSave() ?? null,
-  );
-}
-
-/** Put a shared page back on the save its boot started with. */
-export async function restoreSave(
-  page: Page,
-  save: SaveGame | null,
-): Promise<void> {
-  if (!save) return;
-  await page.evaluate(
-    (pristine) => window.__DEFENSEGAME_E2E__?.api?.setSave(pristine),
-    save,
-  );
 }
 
 /** Serial shared-defense specs: melee tests can leave attack wind-up / cooldown active. */
