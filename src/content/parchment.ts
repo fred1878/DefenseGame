@@ -17,7 +17,10 @@ export const PARCHMENT_TEXTURE = {
   paperLight: "ui_parch_paper_light",
   /** Empty/filled spell slot frame. */
   slot: "ui_parch_slot",
-  /** The same slot frame, wax-red, for the selected slot. */
+  /**
+   * The same slot frame with wax ink, for the selected slot. The centre stays
+   * opaque paper, so an empty slot does not open a hole through the frame.
+   */
   slotSelected: "ui_parch_slot_selected",
 } as const;
 

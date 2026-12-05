@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
-import { GAME } from "../../config";
-import { PARCHMENT_GRAIN } from "../../content/parchment";
+import { GAME, TOWN_SPELL_SORT_BAR } from "../../config";
+import { PARCHMENT_GRAIN, PARCHMENT_TEXTURE } from "../../content/parchment";
 import { type SpellBarPages, spellBarPages } from "../../content/spellBarPages";
 import { getSpellCatalog, setSpellCatalog } from "../../content/spells";
 import {
@@ -236,6 +236,52 @@ describe("pool pagination", () => {
     // its build box) cannot move what sits under it.
     expect(ui.chipCenterY()).toBe(chip);
     expect(ui.poolTopY()).toBe(pool);
+  });
+
+  it("marks auto-cast with a corner chip inside the slot", () => {
+    const catalog = getSpellCatalog();
+    const id = catalog[0]!.id;
+    const { ui } = build(
+      catalog,
+      spellBarPages({ slots: [id], autoCastSpellIds: [id] }),
+    );
+    const on = ui.slotViews[0]!.autoMark as unknown as FakeGameObject;
+    const off = ui.slotViews[1]!.autoMark as unknown as FakeGameObject;
+    expect(on.kind).toBe("container");
+    expect(on.visible).toBe(true);
+    expect(off.visible).toBe(false);
+    const chip = (on.list as FakeGameObject[]).find(
+      (child) => child.kind === "rectangle",
+    )!;
+    const width = chip.args[2] as number;
+    expect(width).toBeGreaterThan(0);
+    expect(width).toBeLessThan(TOWN_SPELL_SORT_BAR.slotSizePx / 2);
+    expect(chip.args[3]).toBe(width);
+    const letter = (on.list as FakeGameObject[]).find(
+      (child) => child.kind === "text",
+    )!;
+    expect(letter.args[2]).toBe("A");
+  });
+
+  it("selects a slot by swapping in the wax frame", () => {
+    const { scene, ui } = build(getSpellCatalog(), undefined, [
+      PARCHMENT_TEXTURE.slot,
+      PARCHMENT_TEXTURE.slotSelected,
+    ]);
+    const first = ui.slotViews[0]!.frameArt as unknown as FakeGameObject;
+    const second = ui.slotViews[1]!.frameArt as unknown as FakeGameObject;
+    expect(first.last("setTexture")).toEqual([PARCHMENT_TEXTURE.slotSelected]);
+    ui.setSelectedSlot(1);
+    expect(first.last("setTexture")).toEqual([PARCHMENT_TEXTURE.slot]);
+    expect(second.last("setTexture")).toEqual([PARCHMENT_TEXTURE.slotSelected]);
+    // The flat rectangle keeps its rest stroke; the frame art is the selection.
+    const frame = ui.slotViews[0]!.frame as unknown as FakeGameObject;
+    expect(frame.last("setStrokeStyle")).toEqual([1, PARCHMENT.paper3]);
+    // The wax texture going missing must not swap the frame to a blank key.
+    const callsBefore = second.callsTo("setTexture").length;
+    scene.textures.exists = (key: string) => key !== PARCHMENT_TEXTURE.slot;
+    ui.setSelectedSlot(0);
+    expect(second.callsTo("setTexture")).toHaveLength(callsBefore);
   });
 
   it("fits and shows the name tag, and hides it when the slot empties", () => {

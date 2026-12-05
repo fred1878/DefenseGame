@@ -51,7 +51,8 @@ export type SlotView = {
   nameStrip: Phaser.GameObjects.Rectangle;
   nameLabel: SpellSheetLabel;
   indexLabel: SpellSheetLabel;
-  autoBorder: Phaser.GameObjects.Rectangle;
+  /** Corner "A" chip. Shown only while this slot's spell auto-casts. */
+  autoMark: Phaser.GameObjects.Container;
 };
 
 export type PoolChip = {
@@ -244,11 +245,14 @@ export function buildSpellBarSortPanelUi(
       .setStrokeStyle(1, PARCHMENT.paper3);
     frame.setInteractive({ useHandCursor: true });
 
-    const autoBorder = scene.add
-      .rectangle(x, y, barCell, barCell)
-      .setStrokeStyle(barGrid.autoCastBorderWidthPx, PARCHMENT.waxBright, 1)
-      .setFillStyle(0x000000, 0)
-      .setVisible(autoCastFlagsForSlots(slots, autoCastSpellIds)[i] ?? false);
+    const autoMark = addAutoCastMark(
+      scene,
+      root,
+      x,
+      y,
+      barCell,
+      autoCastFlagsForSlots(slots, autoCastSpellIds)[i] ?? false,
+    );
 
     const slotIndex = i;
     bindTapOrLongPress(
@@ -265,7 +269,8 @@ export function buildSpellBarSortPanelUi(
       },
     );
 
-    const frameArt = addSlotFrame(scene, x, y, barCell, false);
+    // Slot 0 is the selection the panel opens on.
+    const frameArt = addSlotFrame(scene, x, y, barCell, i === 0);
     const icon = scene.add
       .image(x, y, "spell_icon_fire_bolt")
       .setVisible(false);
@@ -312,12 +317,12 @@ export function buildSpellBarSortPanelUi(
       nameStrip,
       nameLabel,
       indexLabel,
-      autoBorder,
+      autoMark,
     });
-    // Auto-cast ring drawn above the icon so it is not covered.
+    // Auto-cast chip drawn above the icon so it is not covered.
     root.add([frame]);
     if (frameArt) root.add(frameArt);
-    root.add([icon, nameStrip, nameLabel.obj, indexLabel.obj, autoBorder]);
+    root.add([icon, nameStrip, nameLabel.obj, indexLabel.obj, autoMark]);
   }
 
   // --- the selected slot's card, in the band the chips and pool hang from --
@@ -477,13 +482,16 @@ export function buildSpellBarSortPanelUi(
   const setSelectedSlot = (slotIndex: number): void => {
     slotViews.forEach((view, index) => {
       const selected = index === slotIndex;
+      if (view.frameArt) {
+        // The wax frame is the selection. A stroke on the flat rectangle
+        // would draw a second box through any gap in that art.
+        updateSlotFrame(scene, view.frameArt, selected);
+        return;
+      }
       view.frame.setStrokeStyle(
         selected ? 2 : 1,
         selected ? PARCHMENT.wax : PARCHMENT.paper3,
       );
-      if (view.frameArt) {
-        updateSlotFrame(scene, view.frameArt, selected);
-      }
     });
   };
 
@@ -528,6 +536,39 @@ export function fitSlotNameStrip(view: SlotView, name: string): void {
     )
     .setPosition(nameLabel.x, nameLabel.y + padY)
     .setVisible(true);
+}
+
+/**
+ * Auto-cast as a small paper chip in the slot's top-right, inside the frame
+ * rather than a box stroked around the whole slot.
+ */
+function addAutoCastMark(
+  scene: Phaser.Scene,
+  root: Phaser.GameObjects.Container,
+  x: number,
+  y: number,
+  cell: number,
+  visible: boolean,
+): Phaser.GameObjects.Container {
+  const framePad = PARCHMENT_SLICE[PARCHMENT_TEXTURE.slot].inset + 4;
+  const size = scaleUiX(14);
+  const mark = scene.add
+    .container(
+      x + cell / 2 - framePad - size / 2,
+      y - cell / 2 + framePad + size / 2,
+    )
+    .setVisible(visible);
+  const chip = scene.add
+    .rectangle(0, 0, size, size, PARCHMENT.paperLight, 1)
+    .setStrokeStyle(1, PARCHMENT.wax);
+  const letter = spellSheetLabel(scene, root, 0, 0, "A", {
+    size: Math.round(size * 0.62),
+    color: PARCHMENT_CSS.wax,
+    originX: 0.5,
+    originY: 0.5,
+  });
+  mark.add([chip, letter.obj]);
+  return mark;
 }
 
 /** Parchment corner art for a bar slot; null when the texture is missing. */
