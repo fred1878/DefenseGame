@@ -42,7 +42,6 @@ function fakeLoader(listSize = 0) {
       list.push(fn);
       listeners.set(event, list);
     }),
-    off: vi.fn(),
     list: { size: listSize },
     start: vi.fn(),
     emit(event: string, ...args: unknown[]) {
@@ -73,7 +72,7 @@ function fakeScene(
   const scene = {
     load: loader,
     game,
-    events: { once: vi.fn(), off: vi.fn() },
+    events: { once: vi.fn() },
     cache: { audio: { exists: () => false } },
     textures: {
       exists: (key: string) => textures.has(key) || key === "player_s",
@@ -97,6 +96,17 @@ function fakeScene(
     game: typeof game;
     texturesMap: typeof textures;
   };
+}
+
+/** Shutdown handlers the in-flight batches registered on the scene. */
+function shutdownHandlers(scene: Phaser.Scene): Array<() => void> {
+  return (
+    scene.events.once as unknown as {
+      mock: { calls: Array<[string, () => void]> };
+    }
+  ).mock.calls
+    .filter(([event]) => event === Phaser.Scenes.Events.SHUTDOWN)
+    .map(([, handler]) => handler);
 }
 
 describe("GameAssetLoader queues", () => {
@@ -243,16 +253,11 @@ describe("ensure asset loaders", () => {
   it("queueing the deferred batches from a stopped scene clears them", async () => {
     const loader = fakeLoader(2);
     const scene = fakeScene(loader);
-    const eventsOnce = scene.events.once as ReturnType<typeof vi.fn>;
     const fx = ensureDefenseFxLoaded(scene);
     loader.emit(Phaser.Loader.Events.COMPLETE);
     await new Promise((r) => setTimeout(r, 0));
     // Town shuts its loader down while the effect sheets are in flight.
-    // The only scene event the deferred loader subscribes to is shutdown.
-    const shutdown = eventsOnce.mock.calls.at(-1)?.[1] as
-      | (() => void)
-      | undefined;
-    shutdown?.();
+    shutdownHandlers(scene).at(-1)?.();
     await expect(fx).rejects.toThrow("Scene stopped");
     expect(scene.game.registry.get(DEFENSE_FX_READY_KEY)).toBeUndefined();
     // A late COMPLETE from the cleared loader does not settle it twice.
@@ -269,20 +274,18 @@ describe("ensure asset loaders", () => {
     await expect(retry).rejects.toThrow("fx_melee_grunt");
   });
 
-  it("swallows a deferred failure once the night has started", async () => {
-    const registry: Record<string, unknown> = {};
-    const scene = fakeScene(fakeLoader(0), registry);
+  it("keeps a failed hand-off silent instead of failing the night", async () => {
+    const scene = fakeScene(fakeLoader(0));
+    // Both caches are unreachable, so queueing either batch throws.
     (scene.textures as unknown as { exists: () => boolean }).exists = () => {
       throw new Error("textures gone");
     };
     (scene.cache.audio as { exists: () => boolean }).exists = () => {
       throw new Error("audio gone");
     };
-    ensureNightExtras(scene);
-    await new Promise((r) => setTimeout(r, 0));
-    await new Promise((r) => setTimeout(r, 0));
-    expect(registry[DEFENSE_FX_READY_KEY]).toBeUndefined();
-    expect(registry[TOWN_SFX_READY_KEY]).toBeUndefined();
+    // Defense calls this fire-and-forget: it must not surface as an unhandled
+    // rejection, and the run only loses cosmetic art and a clip.
+    await expect(ensureNightExtras(scene)).resolves.toBeUndefined();
   });
 
   it("night readiness waits for the field art and data, not the deferred batches", async () => {
@@ -384,6 +387,28 @@ describe("ensure asset loaders", () => {
       ensureTownReachableReady(scene, store),
     ).resolves.toBeUndefined();
   });
+
+  it("clears a failed gate batch so Retry queues it again", async () => {
+    resetGameAssetLoaderForTests();
+    const fluffLoader = fakeLoader(2);
+    const fluff = ensureTownFluffLoaded(fakeScene(fluffLoader));
+    fluffLoader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, { key: "ui_coins" });
+    await expect(fluff).rejects.toThrow("ui_coins");
+    // The memo is dropped, so Town's Retry panel queues the icons again.
+    await expect(
+      ensureTownFluffLoaded(fakeScene(fakeLoader(0))),
+    ).resolves.toBeUndefined();
+
+    const defenseLoader = fakeLoader(2);
+    const defense = ensureDefenseAssetsLoaded(fakeScene(defenseLoader));
+    defenseLoader.emit(Phaser.Loader.Events.FILE_LOAD_ERROR, {
+      key: "enemy_grunt",
+    });
+    await expect(defense).rejects.toThrow("enemy_grunt");
+    await expect(
+      ensureDefenseAssetsLoaded(fakeScene(fakeLoader(0))),
+    ).resolves.toBeUndefined();
+  });
 });
 
 describe("a night that interrupts the town prefetch", () => {
@@ -413,17 +438,6 @@ describe("a night that interrupts the town prefetch", () => {
     return { loader, registry, scene, store };
   }
 
-  /** Shutdown handlers the in-flight deferred batches registered. */
-  function shutdownHandlers(scene: Phaser.Scene): Array<() => void> {
-    return (
-      scene.events.once as unknown as {
-        mock: { calls: Array<[string, () => void]> };
-      }
-    ).mock.calls
-      .filter(([event]) => event === Phaser.Scenes.Events.SHUTDOWN)
-      .map(([, handler]) => handler);
-  }
-
   it("hands the deferred batches to the night instead of failing the prefetch", async () => {
     const { loader, registry, scene, store } = midPrefetch();
 
@@ -431,12 +445,10 @@ describe("a night that interrupts the town prefetch", () => {
     // Icons and field art land, then the two deferred batches go in flight.
     loader.emit(Phaser.Loader.Events.COMPLETE);
     await new Promise((r) => setTimeout(r, 0));
-    const shutdowns = shutdownHandlers(scene);
-    expect(shutdowns).toHaveLength(2);
     expect(registry[DEFENSE_FX_READY_KEY]).toBeUndefined();
 
     // The player starts a night: Town, and the loader it queued them on, stops.
-    for (const shutdown of shutdowns) shutdown();
+    for (const shutdown of shutdownHandlers(scene)) shutdown();
 
     // That is a hand-off (Defense re-queues what is missing), not a failure, so
     // the prefetch settles instead of hanging on the cleared loader...

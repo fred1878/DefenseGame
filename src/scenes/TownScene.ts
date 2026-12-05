@@ -305,10 +305,9 @@ export class TownScene extends Phaser.Scene {
           "defensegame:town-prefetch-start",
           "defensegame:town-prefetch-end",
         );
-        if (isE2EEnabled()) {
-          markE2EAssetsLoaded(this.game);
-          publishE2E({ assetsLoaded: true });
-        }
+        // Verifies the textures itself, so the flag cannot claim art that is
+        // not there (the night publishes the same flag when it took the load).
+        markE2EAssetsLoaded(this.game);
       })
       .catch((err) => {
         if (!this.scene?.manager || !this.scene.isActive()) return;
