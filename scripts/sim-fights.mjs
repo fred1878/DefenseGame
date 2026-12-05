@@ -932,17 +932,25 @@ function runPerturb(dirs) {
       done: () => {},
     });
   }
-  perturbReport([out]);
+  perturbReport([out], dir);
 }
 
-/** Win rates, slopes by night and the paired change, one row per variant. */
-function perturbReport(dirs) {
+/**
+ * Win rates, slopes by night and the paired change, one row per variant,
+ * next to how many baseline saves replayed their source fight the same way.
+ */
+function perturbReport(dirs, sourceDir) {
   const out = dirs[0];
   const variants = JSON.parse(
     fs.readFileSync(path.join(out, "variants.json"), "utf8"),
   );
   const covariate = new Map(variants.map((v) => [v.name, v.covariate]));
-  const summary = fights.summarizePerturbations(outcomes(dirs, modelFlag()));
+  const source = sourceDir ? outcomes([sourceDir], modelFlag()) : [];
+  const summary = fights.summarizePerturbations(
+    outcomes(dirs, modelFlag()),
+    "baseline",
+    source,
+  );
   if (!summary) {
     console.log("no baseline fights");
     return;
@@ -953,10 +961,16 @@ function perturbReport(dirs) {
   const z = (p) =>
     p.paired?.se ? (p.paired.slope / p.paired.se).toFixed(1) : "–";
   const all = [summary.baseline, ...summary.variants];
+  const rep = summary.reproduced;
   const lines = [
     "# One-covariate replay",
     "",
     `Baseline: ${summary.baseline.fights} fights (nights ${summary.baseline.trend.firstNight}–${summary.baseline.trend.lastNight}), ${pct(summary.baseline.real)} won, slope ${pts(summary.baseline.trend.slope)}${se(summary.baseline.trend.se)} win points a night.`,
+    ...(rep.total
+      ? [
+          `The baseline replay won/lost ${rep.agree} of the source run's ${rep.total} saves the same way${rep.agree < rep.total ? ": a replayed save is not always the same fight again, so the paired slopes compare two fights" : ""}.`,
+        ]
+      : []),
     "",
     "Every variant is the same save with one input changed. Paired compares it with the baseline save by save (same night, tier and seed); z is the paired slope over its own standard error.",
     "",

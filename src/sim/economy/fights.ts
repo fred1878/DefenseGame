@@ -513,17 +513,26 @@ export type PerturbationSummary = {
   baseline: Perturbation;
   /** The other variants, sorted by label. */
   variants: Perturbation[];
+  /**
+   * Baseline saves that replayed the way the source run played them. Fewer
+   * than all of them means a replayed save is not the same fight again, so a
+   * paired slope compares two different fights and understates its error.
+   */
+  reproduced: { agree: number; total: number };
 };
 
 /**
  * One-covariate replay summary: the win rate, its slope over nights and the
  * paired change, per variant next to the baseline. Only rows from `sim:fights
  * -- perturb` carry a variant; ordinary replays summarise as the baseline.
- * Returns null when no baseline rows are present.
+ * `source` is the run's own result per save: the summary counts how many of
+ * them the baseline saved-spec replay wins/loses the same way. Returns null
+ * when no baseline rows are present.
  */
 export function summarizePerturbations(
   rows: readonly FightOutcome[],
   baseline = "baseline",
+  source: readonly FightOutcome[] = [],
 ): PerturbationSummary | null {
   const groups = groupBy(rows, (r) => r.variant ?? baseline);
   const base = groups.get(baseline);
@@ -548,12 +557,22 @@ export function summarizePerturbations(
       paired: variant === baseline ? null : pairedTrend(list, baselineWins),
     };
   };
+  const sourceWins = new Map<string, boolean>();
+  for (const r of source) sourceWins.set(`${r.night}/${r.tier}`, r.won);
+  const reproduced = { agree: 0, total: 0 };
+  for (const r of base) {
+    const won = sourceWins.get(`${r.night}/${r.tier}`);
+    if (won === undefined) continue;
+    reproduced.total += 1;
+    if (won === r.won) reproduced.agree += 1;
+  }
   return {
     baseline: forecast(baseline, base),
     variants: [...groups.entries()]
       .filter(([variant]) => variant !== baseline)
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([variant, list]) => forecast(variant, list)),
+    reproduced,
   };
 }
 

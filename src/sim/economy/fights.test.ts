@@ -401,6 +401,19 @@ describe("fights", () => {
     expect(v.paired!.lost).toBe(1);
     expect(v.paired!.slope).toBeCloseTo(-50);
     expect(s!.baseline.trend.slope).toBeGreaterThan(v.paired!.slope);
+    expect(s!.reproduced).toEqual({ agree: 0, total: 0 });
+    // The source run itself: a baseline that replays the same fight agrees.
+    const source = rows.filter((r) => r.variant === "baseline");
+    expect(
+      summarizePerturbations(rows, "baseline", source)!.reproduced,
+    ).toEqual({ agree: 3, total: 3 });
+    // A source save the baseline replayed differently is a different fight.
+    const flipped = source.map((r) =>
+      r.night === 2 ? { ...r, won: !r.won } : r,
+    );
+    expect(
+      summarizePerturbations(rows, "baseline", flipped)!.reproduced,
+    ).toEqual({ agree: 2, total: 3 });
     expect(summarizePerturbations([])).toBeNull();
     expect(summarizePerturbations([rows[1]!])).toBeNull();
   });
