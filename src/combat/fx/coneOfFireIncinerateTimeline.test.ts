@@ -54,9 +54,7 @@ describe("coneOfFireIncinerateTimeline", () => {
     const elapsedMs = 650;
     expect(coneOfFireInterruptFrameIndex(elapsedMs)).toBeGreaterThanOrEqual(1);
     expect(coneOfFireInterruptFrameIndex(elapsedMs)).toBeLessThanOrEqual(3);
-    expect(coneOfFireIncinerateCancelPolicy(elapsedMs)).toBe(
-      "immediate",
-    );
+    expect(coneOfFireIncinerateCancelPolicy(elapsedMs)).toBe("immediate");
     expect(coneOfFirePostTickExtensionEndMs(elapsedMs)).toBeNull();
   });
 });
