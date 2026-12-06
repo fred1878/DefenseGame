@@ -105,7 +105,7 @@
   "statCaps": { "spellCooldownPct": 99, "critChancePct": 100, "windupPct": 40, "recoveryPct": 40 },
   "rarities": {
     "common": { "label": "Common", "color": "#d4d4d8", "minAffixes": 0, "maxAffixes": 0, "priceMul": 1, "minItemLevel": 1, "weight": 60 },
-    "magic": { "label": "Magic", "color": "#60a5fa", "minAffixes": 1, "maxAffixes": 3, "priceMul": 1.5, "minItemLevel": 1, "weight": 28 },
+    "magic": { "label": "Magic", "color": "#93c5fd", "minAffixes": 1, "maxAffixes": 3, "priceMul": 1.5, "minItemLevel": 1, "weight": 28 },
     "rare": { "label": "Rare", "color": "#facc15", "minAffixes": 2, "maxAffixes": 4, "priceMul": 2.2, "minItemLevel": 3, "weight": 9 },
     "epic": { "label": "Epic", "color": "#c084fc", "minAffixes": 3, "maxAffixes": 5, "priceMul": 3.2, "minItemLevel": 6, "weight": 2.5 },
     "legendary": { "label": "Legendary", "color": "#fb923c", "minAffixes": 0, "maxAffixes": 0, "priceMul": 1, "minItemLevel": 8, "weight": 0.5 }
