@@ -64,6 +64,6 @@ Production (Pages) builds use base `/DefenseGame/` for GitHub Pages project site
 
 ## Required checks for agents
 
-On a low-resource or agent session, run **`npm run setup -- --with-tsc-biome`** once, then `npm test` (and `npm run perf` when investigating performance). Never run `npm ci`, `npm install`, or `npm install --no-save typescript @biomejs/biome` after setup. `npm run verify && npm run build` needs the full toolchain (`DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`). Workflows run `npm ci --include=dev`: `.npmrc` sets `omit=dev`, so every new workflow install step must pass `--include=dev` too.
+On a low-resource or agent session, run **`npm run setup -- --with-tsc-biome`** once, then `npm test` (and `npm run perf` when investigating performance). Never run `npm ci`, `npm install`, or `npm install --no-save typescript @biomejs/biome` after setup. `npm run verify` runs on that lean tree; `npm run build` still needs the full toolchain (`DEFENSEGAME_FULL_INSTALL=1 npm install --include=dev`) because it runs plain `tsc -b` — on the lean tree build the bundle with `npm run build:app`. Workflows run `npm ci --include=dev`: `.npmrc` sets `omit=dev`, so every new workflow install step must pass `--include=dev` too.
 
 CI uses Node **24** (`.nvmrc`) on **`ubuntu-24.04`** runners (`ci.yml` jobs).

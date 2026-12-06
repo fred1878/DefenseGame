@@ -101,11 +101,11 @@ Full toolchain (Playwright, knip, coverage, `build:phaser`; ~700 MB, big machine
 
 ```bash
 npm run dev          # Vite dev server
-npm run build        # tsc + production bundle → dist/
+npm run build        # tsc + production bundle → dist/ (full install; lean: npm run build:app)
 npm run preview      # serve dist locally
-npm run verify       # typecheck + Biome lint + check:arch + check:complexity + Vitest (default check)
+npm run verify       # typecheck + Biome lint + check:arch + check:complexity + check:data + Vitest (default check)
 npm run sim:economy  # headless balance sim → sim-output/ (see docs/ECONOMY_SIM.md)
-npm run typecheck    # src, e2e, configs
+npm run typecheck    # src + configs here; adds e2e on a full install (what CI runs)
 npm run lint         # Biome lint + format check; any warning fails
 npm run format       # apply Biome formatting
 npm run knip         # dead files/exports/deps (CI only; not part of verify)

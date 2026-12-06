@@ -121,6 +121,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          # `check:complexity --changed=<base sha>` needs the PR base commit.
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
@@ -149,7 +152,17 @@ jobs:
       - name: Architecture (import cycles + layer rules)
         run: npm run check:arch
       - name: Complexity ratchet (functions at/above 20 per file)
-        run: npm run check:complexity
+        # Only a changed file can grow, so a PR measures its diff; a push to main
+        # and a merge-queue entry re-check the whole tree.
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            echo "Measuring files changed since $BASE_SHA"
+            node scripts/check-complexity.mjs "--changed=$BASE_SHA"
+          else
+            npm run check:complexity
+          fi
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
       - run: npm run test:coverage
         env:
           SCENE_SNAPSHOT_DIR: scene-snapshots
