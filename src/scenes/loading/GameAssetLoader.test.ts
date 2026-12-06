@@ -174,7 +174,10 @@ describe("GameAssetLoader queues", () => {
       "/",
       (key) => key === HOLY_FX_ASSETS[0].key,
     );
-    expect(fx.image).not.toHaveBeenCalled();
+    expect(fx.image.mock.calls.map((c) => c[0])).toEqual([
+      "fx_burn_status_pvfx_motes_ember",
+      "fx_burn_status_pvfx_rising_embers",
+    ]);
     const fxSheetKeys = fx.spritesheet.mock.calls.map((c) => c[0]);
     expect(fxSheetKeys).toContain("fx_melee_grunt");
     // Already-loaded sheets are not queued again.

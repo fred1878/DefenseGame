@@ -42,6 +42,11 @@ export function tickDefenseSpellWorld(
     host.enemySpellStatus,
     host.maskWorldObject,
   );
+  host.enemyBurnFx.tick(
+    host.enemies,
+    host.enemySpellStatus,
+    host.maskWorldObject,
+  );
   host.spellGroundZones = tickSpellGroundZones(
     host.scene,
     host.spellGroundZones,
