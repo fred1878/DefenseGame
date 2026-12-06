@@ -9,6 +9,7 @@ import {
   crushingBlowKnockbackMul,
   noteMeleeHit,
   sweepingStrikeChance,
+  talentCombatAbilities,
 } from "../../talents/talentCombat";
 
 /** What one landed weapon hit needs to reach the talent behaviours. */
@@ -25,6 +26,12 @@ export type TalentWeaponHitHost = {
   /** Adds invulnerability to the current run (riposte ward). */
   grantInvuln: (ms: number) => void;
   rng?: () => number;
+};
+
+/** What the once-per-swing talent step needs. */
+export type TalentMeleeSwingHost = {
+  /** Takes `ms` off every cooling spell (Second Cut), when all are cooling. */
+  reduceSpellCooldowns: (ms: number) => void;
 };
 
 export type TalentWeaponHit = {
@@ -101,6 +108,16 @@ export function applyTalentWeaponHit(
     host.status.applyStun(hit.enemyId, answer.riposteStunMs);
   }
   if (answer.wardMs > 0) host.grantInvuln(answer.wardMs);
+}
+
+/**
+ * Talents that belong to the swing rather than to each body it hit: Second
+ * Cut's refund is paid once per swing, so an arc that catches three enemies
+ * does not take three times the cooldown off.
+ */
+export function applyTalentMeleeSwing(host: TalentMeleeSwingHost): void {
+  const refund = talentCombatAbilities().meleeCooldownRefund;
+  if (refund) host.reduceSpellCooldowns(refund.ms);
 }
 
 /**

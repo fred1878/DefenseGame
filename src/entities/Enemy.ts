@@ -360,7 +360,7 @@ function bindEnemyDeath(
         y: enemy.sprite.y,
         maxHp: enemy.damageable.maxHp,
       });
-      noteTalentEnemyKilled(scene.time?.now ?? 0);
+      noteTalentEnemyKilled(scene.time?.now ?? 0, hit);
     }
     onDeath();
   };

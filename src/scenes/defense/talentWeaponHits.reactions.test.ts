@@ -12,6 +12,7 @@ import {
 } from "../../talents/talentCombat";
 import { mockEnemyInstance } from "../../test/testEnemyInstance";
 import {
+  applyTalentMeleeSwing,
   applyTalentWeaponHit,
   clearCrushingBlows,
   tickCrushingBlows,
@@ -58,6 +59,37 @@ beforeEach(() => {
   clearCrushingBlows();
   resetTalentCombat();
   install({});
+});
+
+describe("Second Cut's refund", () => {
+  const refunds: number[] = [];
+  const swing = { reduceSpellCooldowns: (ms: number) => refunds.push(ms) };
+
+  beforeEach(() => {
+    refunds.length = 0;
+  });
+
+  it("pays once per landing swing, not once per body the arc caught", () => {
+    install({ meleeCooldownRefund: { ms: 300 } });
+    const { host } = makeHost([
+      enemy("a", 40, 0),
+      enemy("b", 45, 0),
+      enemy("c", 50, 0),
+    ]);
+    // Three separate weapon hits in one arc: the per-body hook must not refund.
+    for (const id of ["a", "b", "c"]) {
+      applyTalentWeaponHit(host, { enemyId: id, damage: 10, source: "melee" });
+    }
+    expect(refunds).toEqual([]);
+    applyTalentMeleeSwing(swing);
+    expect(refunds).toEqual([300]);
+  });
+
+  it("pays nothing without the node", () => {
+    install({});
+    applyTalentMeleeSwing(swing);
+    expect(refunds).toEqual([]);
+  });
 });
 
 describe("applyTalentWeaponHit reactions", () => {
