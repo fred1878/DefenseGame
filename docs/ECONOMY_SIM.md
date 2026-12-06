@@ -697,9 +697,14 @@ build (`src/sim/economy/schoolBuilds.ts`), labelled `strategy/fire` etc.;
   Embers / of Frost / of Thunder). The new roll sits at the same point of
   its tier for the item level as the old one. With no legal unused pick
   (e.g. Sharp on gloves) the old affix stays, so no item has an affix twice.
-- **Talents**: Bone Choir first: Grave Touch 2, Ossuary 2, Choir Initiate 1,
-  Cold Hands 2, Dirge, The Choir. Points left keep the save's other talents,
-  shallowest tiers first.
+- **Talents**: every school build spends the same vigils as the save (rank
+  sum or `earned`, whichever is larger). All presets open Bone Choir the
+  same way (Grave Touch 2, Ossuary 2, Choir Initiate 1, Cold Hands 2, The
+  Choir, then Dirge or Requiem). `--school-talents` picks the rest
+  (`src/sim/economy/schoolTalentPresets.ts`, default `dirge-choir`): deep
+  choir, blade, survivor, requiem choir, or `save-then-choir` (re-place the
+  save's non–Bone Choir ranks, then choir). Labels are
+  `strategy/fire/dirge-choir` etc.; `generic` ignores presets.
 - **Bar**: the school's bar above (generic: cooldown).
 
 Superseded first full-cast check (spell-caster saves, nights 7–20 ×
