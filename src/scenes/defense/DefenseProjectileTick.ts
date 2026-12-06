@@ -34,6 +34,10 @@ import {
   syncPvfxProjectileFx,
 } from "../../combat/fx/SpellPvfxProjectileFx";
 import {
+  finishFireBoltProjectileHit,
+  FIRE_BOLT_SPELL_ID,
+} from "../../combat/fx/SpellFireBoltImpactFx";
+import {
   finishLightningBoltProjectileHit,
   LIGHTNING_BOLT_SPELL_ID,
 } from "../../combat/fx/SpellLightningBoltImpactFx";
@@ -158,7 +162,9 @@ function stepPlayerProjectile(
     syncPvfxProjectileFx(p);
   }
   const result = updateSpellProjectile(p, ctx);
-  if (
+  if (!result.alive && p.spellId === FIRE_BOLT_SPELL_ID && p.pvfxFlightFx) {
+    finishFireBoltProjectileHit(host.scene, p, host.registerWorldDraw);
+  } else if (
     !result.alive &&
     p.spellId === LIGHTNING_BOLT_SPELL_ID &&
     p.pvfxFlightFx
