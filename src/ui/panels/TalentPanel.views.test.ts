@@ -208,6 +208,77 @@ describe("TalentPanel views", () => {
     }
   });
 
+  it("prints every line of a stacked rank, and only the gate's additions next", () => {
+    const catalog = getTalentCatalog();
+    const pact = catalog.pacts.find((x) => x.id === "boneguard")!;
+    // Blade 8 / Bone Choir 8 holds the rank-2 gate; rank 3 adds two bonuses.
+    const p = openPanel(
+      {
+        talents: {
+          ranks: {
+            sharpened_edge: 3,
+            footwork: 2,
+            thick_skin: 1,
+            heavy_swing: 2,
+            grave_touch: 2,
+            ossuary: 2,
+            marrow_gift: 2,
+            bone_armour: 2,
+          },
+          earned: 16,
+        },
+      },
+      { catalog },
+    );
+    p.ui.toggleView();
+    p.tapTarget("talents-pact-boneguard");
+    expect(p.texts()).toContain("RANK 2 / 3");
+    expect(p.texts()).toContain("RANK 3 PAYS");
+    // The rank held, then the gate's additions, each printed once.
+    for (const line of [
+      ...effectLines(pact.ranks[1]!),
+      "+6 Armour",
+      "+5% Weapon damage",
+    ]) {
+      expect(p.texts().filter((t) => t === line)).toHaveLength(1);
+    }
+  });
+
+  it("a maxed stacked pact prints all five bonuses and previews nothing", () => {
+    const catalog = getTalentCatalog();
+    const pact = catalog.pacts.find((x) => x.id === "boneguard")!;
+    const p = openPanel(
+      {
+        talents: {
+          ranks: {
+            sharpened_edge: 3,
+            footwork: 2,
+            thick_skin: 1,
+            heavy_swing: 2,
+            bloodletting: 2,
+            blood_fury: 2,
+            grave_touch: 2,
+            ossuary: 2,
+            marrow_gift: 2,
+            bone_armour: 2,
+            cold_hands: 2,
+            grave_gift: 1,
+            chorus_master: 1,
+          },
+          earned: 24,
+        },
+      },
+      { catalog },
+    );
+    p.ui.toggleView();
+    p.tapTarget("talents-pact-boneguard");
+    expect(p.texts()).toContain("RANK 3 / 3");
+    for (const line of effectLines(pact.ranks[2]!)) {
+      expect(p.texts().filter((t) => t === line)).toHaveLength(1);
+    }
+    expect(p.texts().some((t) => t.startsWith("RANK 4"))).toBe(false);
+  });
+
   it("the pact web: tap a gem, read its rank, and jump to a tree", () => {
     const p = openPanel({
       talents: { ranks: { a1: 1, b1: 1 }, earned: 4 },

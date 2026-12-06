@@ -983,7 +983,7 @@ Each pact (a pair of trees):
 | `name` | Display name shown on the pact card. |
 | `icon` | Line icon name drawn on the pact's gem. |
 | `trees` | Array of exactly two tree ids; rank gates need the spend in both. |
-| `ranks` | Array with one effect per `config.pactGates` entry, in order. Ranks escalate rather than stack: the current rank's effect is the one that applies. |
+| `ranks` | Array with one effect per `config.pactGates` entry, in order. Ranks stack: each entry carries every bonus unlocked so far, so rank 3 pays ranks 1–3 together. Only the current rank's entry is read (`pactEffectWith`), so a new rank must repeat the bonuses of the ranks below it. |
 
 ## player.json
 
