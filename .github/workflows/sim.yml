@@ -39,6 +39,12 @@ on:
         description: Economy mode - rewrite and commit docs/sim-baselines/economy.json from this run
         type: boolean
         default: false
+      model:
+        description: Economy mode - fitted model JSON to score the run with (blank keeps the shipped power model)
+        default: ""
+      sets:
+        description: Economy mode - comma-separated --set overrides, e.g. waves.20.rewardGold=200 (blank keeps the shipped data)
+        default: ""
       task:
         description: Fight mode - sweep one knob, refit the whole model, fit each regime, or only score a model
         type: choice
@@ -152,8 +158,22 @@ jobs:
           JOBS: ${{ inputs.jobs }}
           RESEEDS: ${{ inputs.reseeds }}
           WRITE_BASELINE: ${{ inputs.write_baseline }}
+          MODEL: ${{ inputs.model }}
+          SETS: ${{ inputs.sets }}
         run: |
           set -euo pipefail
+
+          # --model and --set let a dispatch score a fitted model or swap one
+          # data value, so a lever can be tested without editing public/data.
+          override_args=()
+          if [ -n "${MODEL:-}" ]; then override_args+=(--model "$MODEL"); fi
+          if [ -n "${SETS:-}" ]; then
+            IFS=',' read -r -a set_exprs <<< "${SETS}"
+            for expr in "${set_exprs[@]}"; do
+              [ -z "$expr" ] && continue
+              override_args+=(--set "$expr")
+            done
+          fi
 
           # Extra seeds (2-20 or 2,3,4) become folders of the same run, which
           # --band-seeds then uses to fit per-strategy tolerances.
@@ -167,7 +187,7 @@ jobs:
               esac
             done)
             for s in $seeds; do
-              node scripts/econ-sim.mjs --runs "$RUNS" --seed "$s" --strategy "$STRATEGY" --jobs "$JOBS" --quiet --out "sim-output/seed-$s"
+              node scripts/econ-sim.mjs --runs "$RUNS" --seed "$s" --strategy "$STRATEGY" --jobs "$JOBS" --quiet --out "sim-output/seed-$s" "${override_args[@]}"
               dirs="${dirs:+$dirs,}sim-output/seed-$s"
             done
           fi
@@ -189,7 +209,7 @@ jobs:
           mkdir -p sim-output/sim
           if ! node scripts/econ-sim.mjs \
             --runs "$RUNS" --seed "$SEED" --strategy "$STRATEGY" --jobs "$JOBS" \
-            --quiet --out sim-output/sim "${band_args[@]}" > sim-output/sim/console.txt; then
+            --quiet --out sim-output/sim "${band_args[@]}" "${override_args[@]}" > sim-output/sim/console.txt; then
             tail -n 40 sim-output/sim/console.txt
             exit 1
           fi
