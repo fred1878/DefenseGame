@@ -970,6 +970,11 @@ function perturbReport(dirs, sourceDir) {
     ...(rep.total
       ? [
           `The baseline replay won/lost ${rep.agree} of the source run's ${rep.total} saves the same way${exact ? "." : ", so the pairs are not read as one fight replayed twice."}`,
+          ...(exact
+            ? []
+            : [
+                "Campaign-wave spawn positions are random per page unless the spawn roll is seeded, so a campaign-wave save can replay as a different fight.",
+              ]),
         ]
       : []),
     "",

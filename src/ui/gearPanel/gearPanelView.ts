@@ -188,6 +188,11 @@ export function itemKeyStatParts(
   for (const mod of r.modifiers.slice(0, r.baseModifierCount)) {
     entries.push([{ text: modifierLabel(mod) }]);
   }
+  // A unique's mechanic is what the piece is, so the slip leads with it: the
+  // base stats alone do not say why a one-of-a-kind costs what it does.
+  for (const m of r.unique?.mechanics ?? []) {
+    entries.push([{ text: mechanicCardLabel(m) }]);
+  }
   for (const p of r.unique?.procs ?? []) {
     entries.push(procRun(p, undefined));
   }
@@ -233,6 +238,8 @@ export type DetailLine = {
   valueColor?: string;
   /** Affix name ("Fiery", "of Haste") or "" for base stats. */
   tag: string;
+  /** Tag ink for a tag that names a kind of thing (unique, active, implicit). */
+  tagColor?: string;
 };
 
 const FLAVOR_ICON: Record<string, UiIconName> = {
@@ -310,6 +317,7 @@ function traitEffectLine(trait: ItemTraitDef): DetailLine {
     text: traitEffectSummary(trait) || trait.label,
     iconColor: DG_THEME.accentGold,
     tag: trait.label,
+    tagColor: DG_THEME.accentGold,
   };
 }
 
@@ -323,6 +331,7 @@ export function implicitDetailLine(r: ResolvedItem): DetailLine | null {
   return {
     ...modifierLine(r.implicit, "Implicit"),
     iconColor: DG_THEME.accentGold,
+    tagColor: DG_THEME.accentGold,
   };
 }
 
@@ -336,6 +345,9 @@ export function itemEffectLines(r: ResolvedItem): DetailLine[] {
     text: mechanicLabel(m),
     iconColor: DG_THEME.textPrimary,
     tag: "Unique",
+    // A violet tag reads as a kind of thing rather than another grey suffix;
+    // affix tags keep the muted ink.
+    tagColor: DG_THEME.rarityEpic,
   }));
   if (r.active) {
     lines.push({
@@ -343,6 +355,7 @@ export function itemEffectLines(r: ResolvedItem): DetailLine[] {
       text: activeAbilityLabel(r.active),
       iconColor: DG_THEME.schoolArcane,
       tag: "Active",
+      tagColor: DG_THEME.schoolArcane,
     });
   }
   return lines;
@@ -547,6 +560,7 @@ export function traitDetailLines(r: ResolvedItem): DetailLine[] {
         lines.push({
           ...modifierLine(m, trait.label),
           iconColor: DG_THEME.accentGold,
+          tagColor: DG_THEME.accentGold,
         });
       }
     }

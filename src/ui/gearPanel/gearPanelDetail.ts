@@ -81,6 +81,14 @@ const STAT_ICON_SIZE = 10;
 /** Widest a line's tag may take, and the air between it and the line text. */
 const TAG_MAX_W = 160;
 const TAG_GAP = 8;
+/** Inset of the compare table's value columns from the card's right edge. */
+const CMP_TO_INSET = 68;
+const CMP_FROM_INSET = 136;
+/**
+ * Widest the "compared with" name may get: a little over half the content
+ * column, so it cannot run into itself or the title beside it.
+ */
+const CMP_AGAINST_W = Math.round(TEXT_W * 0.55);
 
 export type DetailBox = {
   show(d: DetailView | null, hint: string): void;
@@ -348,11 +356,15 @@ export function createDetailBox(
     atTop: number,
     showInfo: boolean,
     canShrink: boolean,
+    /** Some shown line had to be cut with "…": the card has more to tell. */
+    trimmed: boolean,
   ): void => {
     if (showInfo) ensureInfoButton(atTop);
     if (canShrink) ensureShrinkButton(atTop);
     card.infoBox?.g.setVisible(showInfo);
-    card.infoGlyph?.setVisible(showInfo);
+    // The button keeps its "i" while every line reads whole; an ellipsis means
+    // a shown line was cut, and the tap opens the whole text.
+    card.infoGlyph?.setText(trimmed ? "…" : "i").setVisible(showInfo);
     card.infoTap?.setEnabled(showInfo);
     card.shrinkBox?.g.setVisible(canShrink);
     card.shrinkGlyph?.setText(shrunk ? "+" : "–").setVisible(canShrink);
@@ -367,9 +379,12 @@ export function createDetailBox(
     const canShrink = !!open && open.top < card.baseTop;
     const plan = shrunk ? planFor(d, true) : open;
     setCardTop(card, plan?.top ?? card.baseTop);
-    paintCorners(card.top, showInfo, canShrink);
     resetCard(card, d, shownHint, skin);
-    if (d && plan) paintCard(card, d, showInfo, canShrink, plan, skin);
+    // Painted before the corners so the info button knows whether a line was
+    // cut; the buttons are built on top of the text either way.
+    const trimmed =
+      d && plan ? paintCard(card, d, showInfo, canShrink, plan, skin) : false;
+    paintCorners(card.top, showInfo, canShrink, trimmed);
   };
   const shrinkTap = kit.tap(DETAIL_RIGHT - 66, top + 12, 26, 26, (event) => {
     event?.stopPropagation?.();
@@ -488,25 +503,26 @@ function ensureContent(
     originX: 1,
     originY: 0.5,
   });
+  const cols = compareColumns();
   const rows: CompareRowSlot[] = Array.from({ length: DETAIL_ROWS }, () => ({
     label: kit.label(TEXT_X, 0, "", {
       size: 14,
       color: skin?.inkSoft ?? DG_THEME.textSecondary,
       originY: 0.5,
     }),
-    from: kit.label(370, 0, "", {
+    from: kit.label(cols.from, 0, "", {
       size: 14,
       color: DG_THEME.textMuted,
       originX: 1,
       originY: 0.5,
     }),
-    to: kit.label(438, 0, "", {
+    to: kit.label(cols.to, 0, "", {
       size: 14,
       bold: true,
       originX: 1,
       originY: 0.5,
     }),
-    delta: kit.label(DETAIL_RIGHT, 0, "", {
+    delta: kit.label(cols.right, 0, "", {
       size: 13,
       bold: true,
       originX: 1,
@@ -562,7 +578,7 @@ function paintCard(
   showShrink: boolean,
   plan: CardPlan,
   skin: ShopSkin | undefined,
-): void {
+): boolean {
   const { kit, top, panel, subline } = card;
   // A glowing name stays a canvas Text; the atlas label otherwise.
   const name = ensureName(card, !!d.glow);
@@ -580,13 +596,21 @@ function paintCard(
   const limit = card.bottom - CARD_PAD;
   // The lines start under the title block, with or without a tile beside it.
   let y = d.tile ? top + HEADER_TILE : top + HEADER_PLAIN;
-  y = layoutStatLines(kit, content.lines, d.lines, y, plan.lines, skin);
+  const laid = layoutStatLines(
+    kit,
+    content.lines,
+    d.lines,
+    y,
+    plan.lines,
+    skin,
+  );
+  y = laid.y;
   // A roll too wide for the box says so instead of dropping lines silently.
   const hidden = d.lines.length - plan.lines.shown;
   const notes =
     hidden > 0 ? [...d.info, `+${hidden} more in the expanded card`] : d.info;
   y = layoutInfoBlock(content.info, notes, y);
-  if (!d.compareTitle || plan.rows === 0) return;
+  if (!d.compareTitle || plan.rows === 0) return laid.trimmed;
   layoutCompareRows({
     rows: content.rows,
     detail: d,
@@ -598,6 +622,7 @@ function paintCard(
     shown: plan.rows,
     skin,
   });
+  return laid.trimmed;
 }
 
 /** Hide every optional part before the next `show` (the card is reused). */
@@ -624,8 +649,9 @@ function layoutStatLines(
   startY: number,
   fit: DetailLineFit,
   skin: ShopSkin | undefined,
-): number {
+): { y: number; trimmed: boolean } {
   let y = startY;
+  let trimmed = false;
   lines.slice(0, fit.shown).forEach((line, i) => {
     const slot = slots[i]!;
     // An iconless row (the implicit summary) leaves the gutter empty.
@@ -640,14 +666,15 @@ function layoutStatLines(
     // fixed column cut a long unique ability short while its tag sat far right.
     slot.tag
       .setPosition(DETAIL_RIGHT, y)
+      .setColor(skinInkOr(skin, line.tagColor ?? DG_THEME.textSecondary))
       .fit(line.tag, TAG_MAX_W)
       .setVisible(!!line.tag);
     const right = detailTextRight(line.tag ? slot.tag.width() : undefined);
     for (const t of slot.runs) t.setFontSize(line.size ?? 14);
-    layoutStatRuns(line, slot, right, y, skin);
+    if (layoutStatRuns(line, slot, right, y, skin)) trimmed = true;
     y += fit.pitch;
   });
-  return y;
+  return { y, trimmed };
 }
 
 /**
@@ -659,21 +686,45 @@ export function detailTextRight(tagWidth: number | undefined): number {
   return DETAIL_RIGHT - tagWidth - TAG_GAP;
 }
 
-/** Runs grow left to right until the line is full; a trimmed run ends it. */
+/**
+ * Right edges of the compare table's columns, measured from the card's own
+ * right edge so the table moves with the card instead of sitting on numbers
+ * written for one width (the bug the stat-line column had).
+ */
+export function compareColumns(): {
+  from: number;
+  to: number;
+  right: number;
+} {
+  return {
+    from: DETAIL_RIGHT - CMP_FROM_INSET,
+    to: DETAIL_RIGHT - CMP_TO_INSET,
+    right: DETAIL_RIGHT,
+  };
+}
+
+/**
+ * Runs grow left to right until the line is full; a trimmed run ends it.
+ * Returns true when any part of the line had to be cut or left out.
+ */
 function layoutStatRuns(
   line: DetailView["lines"][number],
   slot: DetailLineSlot,
   right: number,
   y: number,
   skin: ShopSkin | undefined,
-): void {
+): boolean {
   const style = line.tag ? "bold" : "normal";
   const runs = line.segments ?? [{ text: line.text }];
   let px = TEXT_X;
+  let trimmed = false;
   for (let ri = 0; ri < runs.length && ri < slot.runs.length; ri++) {
     const seg = runs[ri]!;
     const t = slot.runs[ri]!;
-    if (px >= right) break;
+    if (px >= right) {
+      trimmed = true;
+      break;
+    }
     t.setPosition(px, y)
       .setColor(
         skinInkOr(
@@ -689,8 +740,12 @@ function layoutStatRuns(
     fitText(t, seg.text, right - px);
     px += t.width || 0;
     // A trimmed run ends in "…", so nothing after it can fit either.
-    if (t.text !== seg.text) break;
+    if (t.text !== seg.text) {
+      trimmed = true;
+      break;
+    }
   }
+  return trimmed;
 }
 
 /**
@@ -754,26 +809,48 @@ function layoutCompareRows(input: {
     .setPosition(DETAIL_RIGHT, y)
     .setColor(skinInkOr(skin, detail.againstColor));
   against.setVisible(true);
-  against.fit(detail.against, 260);
+  against.fit(detail.against, CMP_AGAINST_W);
   y += CMP_ROWS_GAP;
   if (detail.rows.length === 0) {
     rows[0]!.label.setPosition(TEXT_X, y).setText("No stat change");
     rows[0]!.label.setVisible(true);
     return;
   }
+  const cols = compareColumns();
   fitCompareRows(detail.rows, Math.min(DETAIL_ROWS, input.shown)).forEach(
     (row, i) => {
       const slot = rows[i]!;
       const color = row.better ? good : bad;
+      if (row.effect) {
+        // One sentence across the row: there is no before/after number to
+        // line up in the stat columns.
+        slot.label
+          .setPosition(TEXT_X, y)
+          .fit(row.label, DETAIL_RIGHT - TEXT_X - 60)
+          .setColor(color)
+          .setVisible(true);
+        slot.from.setVisible(false);
+        slot.to.setVisible(false);
+        slot.delta
+          .setPosition(DETAIL_RIGHT, y)
+          .setText(row.delta)
+          .setColor(color)
+          .setVisible(true);
+        y += CMP_ROW_PITCH;
+        return;
+      }
       slot.label.setPosition(TEXT_X, y).setText(row.label).setVisible(true);
-      slot.from.setPosition(372, y).setText(`${row.from} →`).setVisible(true);
+      slot.from
+        .setPosition(cols.from, y)
+        .setText(`${row.from} →`)
+        .setVisible(true);
       slot.to
-        .setPosition(440, y)
+        .setPosition(cols.to, y)
         .setText(row.to)
         .setColor(color)
         .setVisible(true);
       slot.delta
-        .setPosition(DETAIL_RIGHT, y)
+        .setPosition(cols.right, y)
         .setText(row.delta)
         .setColor(color)
         .setVisible(true);
