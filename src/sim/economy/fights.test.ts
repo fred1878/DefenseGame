@@ -23,6 +23,7 @@ import {
   nightFor,
   nightTrend,
   pairedDifferenceInterval,
+  sampleWinChance,
   saveBarPower,
   saveInvestment,
   savePressure,
@@ -557,6 +558,22 @@ describe("fights", () => {
     // Every knob is listed, changed or not.
     const knobs = md.split("\n").filter((l) => l.startsWith("| ")).length - 1;
     expect(knobs).toBe(Object.keys(start).length);
+  });
+
+  it("scores one fight sample the way the report does", () => {
+    const fit: FitSample = { ...fightSample(data, createNewSave()), won: true };
+    const chance = sampleWinChance(fit, DEFAULT_POWER_MODEL);
+    expect(chance).toBe(
+      nightPressure(
+        fit.power,
+        fit.night,
+        fit.wallHpMax,
+        DEFAULT_POWER_MODEL,
+        fit.boost,
+      ).winChance,
+    );
+    expect(chance).toBeGreaterThan(0);
+    expect(chance).toBeLessThan(1);
   });
 
   it("ranks a save by what it carries, not by the model", () => {
