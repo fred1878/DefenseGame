@@ -5,23 +5,25 @@
 #
 # Usage: land-sim-result.sh "<commit message>" <file>...
 #
-# The branch can be protected (`main` requires a pull request), so a rejected
-# direct push does not fail the run: the commit, which sits on the fetched
-# tip, goes to one shared result branch (`SIM_RESULT_BRANCH`, default
-# `sim/results`) and this opens the pull request that lands it, or rewrites the
-# one already open. Consecutive runs reuse both: a landing replaces the result
-# branch with this run's commit (built on the branch tip it just fetched) and
-# rewrites the same pull request, so results do not leave a branch and a pull
-# request behind for every run.
+# The branch can be protected (`main` requires a pull request) or hold code a
+# bot commit must not join, so a rejected or skipped direct push does not fail
+# the run: this run's result files are committed on the tip of `main` and go to
+# one shared result branch (`SIM_RESULT_BRANCH`, default `sim/results`), whose
+# pull request against `main` this opens, or rewrites. Consecutive runs reuse
+# both: a landing replaces the result branch with this run's commit (built on
+# `main`'s tip) and rewrites the same pull request, so results do not leave a
+# branch and a pull request behind for every run, and merging (then deleting)
+# the branch a run played on cannot close the result pull request and lose the
+# numbers.
 #
 # A code branch is never written to: a bot commit there would sit at a feature
 # pull request's head with no checks run on it, so its result takes the shared
 # branch the way a rejected push does.
 #
-# Nothing is replaced: when the branch moved away while the run played
-# (merged, then deleted) or its tip already changed one of these files (a
-# newer run, or a hand edit), the commit goes to the result branch and the run
-# summary says so.
+# Nothing is replaced on the branch: when the branch moved away while the run
+# played (merged, then deleted) or its tip already changed one of these files
+# (a newer run, or a hand edit), the commit goes to the result branch and the
+# run summary says so.
 set -euo pipefail
 
 message=$1
@@ -38,6 +40,7 @@ fi
 branch="${GITHUB_REF_NAME}"
 result_branch="${SIM_RESULT_BRANCH:-sim/results}"
 target="refs/heads/${result_branch}"
+base_branch="main"
 api_base="${GITHUB_API_URL:-https://api.github.com}"
 # A pull request opened with `GITHUB_TOKEN` starts no checks at all (GitHub
 # does not run workflows for events that token created; closing and reopening
@@ -75,6 +78,28 @@ land_on_result_branch() {
   exit 1
 }
 
+# Rebuild this run's result on the tip of `main`: the shared branch and its
+# pull request are against `main`, not the branch the run played on, so merging
+# (and deleting) that branch cannot close the pull request and take the numbers
+# with it.
+land_on_main() {
+  if ! git fetch --quiet origin "${base_branch}"; then
+    echo "::error title=Sim result not landed::${base_branch} could not be fetched to carry this run's result"
+    exit 1
+  fi
+  # The index becomes `main`'s tree; the worktree still holds this run's files,
+  # so re-adding them keeps everything else at `main`'s tip.
+  git reset --quiet FETCH_HEAD
+  git add -- "$@"
+  if git diff --cached --quiet; then
+    echo "${base_branch} already has this result."
+    exit 0
+  fi
+  git commit -m "$message"
+  land_on_result_branch
+  open_pull_request "$@"
+}
+
 # Open the shared result branch's pull request, or rewrite the open one so its
 # title, run link and file list name this run.
 open_pull_request() {
@@ -89,9 +114,9 @@ open_pull_request() {
   owner="${GITHUB_REPOSITORY%%/*}"
   files=$(printf '`%s`, ' "$@")
   files=${files%, }
-  body=$(printf 'This pull request carries the shared `%s` branch. Every simulation run that cannot push its result to `%s` replaces that branch with its own commit and rewrites this description, so it stays the only open result pull request.\n\nRun: https://github.com/%s/actions/runs/%s\nFiles: %s\n' \
-    "${result_branch}" "${branch}" "${GITHUB_REPOSITORY}" "${GITHUB_RUN_ID:-}" "$files")
-  payload=$(jq -n --arg title "$message" --arg body "$body" '{title: $title, body: $body}')
+  body=$(printf 'This pull request carries the shared `%s` branch, rebuilt on the tip of `%s` by every run that lands here. A simulation run whose result cannot be pushed to the branch it played on (a code branch, `%s` itself, or a branch that moved during the run) replaces this branch with its own commit and rewrites this description, so it stays the only open result pull request and merging the branch it played on cannot close it.\n\nRun: https://github.com/%s/actions/runs/%s\nFiles: %s\n' \
+    "${result_branch}" "${base_branch}" "${base_branch}" "${GITHUB_REPOSITORY}" "${GITHUB_RUN_ID:-}" "$files")
+  payload=$(jq -n --arg title "$message" --arg body "$body" --arg base "${base_branch}" '{title: $title, body: $body, base: $base}')
   list=$(mktemp)
   reply=$(mktemp)
 
@@ -111,7 +136,7 @@ open_pull_request() {
     -H "Authorization: Bearer ${token}" \
     -H "Accept: application/vnd.github+json" \
     -H "X-GitHub-Api-Version: 2022-11-28" \
-    "${api_base}/repos/${GITHUB_REPOSITORY}/pulls?state=open&head=${owner}:${result_branch}&base=${branch}") || status=000
+    "${api_base}/repos/${GITHUB_REPOSITORY}/pulls?state=open&head=${owner}:${result_branch}") || status=000
   number=""
   if [ "$status" = "200" ]; then
     number=$(jq -r 'if type == "array" then (.[0].number // empty) else empty end' "$list" 2>/dev/null || true)
@@ -122,7 +147,7 @@ open_pull_request() {
     method="updated"
   else
     api POST "/repos/${GITHUB_REPOSITORY}/pulls" "$(jq -n \
-      --arg title "$message" --arg head "$result_branch" --arg base "$branch" --arg body "$body" \
+      --arg title "$message" --arg head "$result_branch" --arg base "${base_branch}" --arg body "$body" \
       '{title: $title, head: $head, base: $base, body: $body}')"
     method="opened"
   fi
@@ -150,9 +175,7 @@ if git fetch --quiet origin "${branch}"; then
   # they went.
   if ! git diff --quiet HEAD FETCH_HEAD -- "$@"; then
     echo "::warning title=Sim result on the result branch::${branch} changed $* after this run's checkout; landing the result on ${result_branch} instead of replacing it"
-    git commit -m "$message"
-    land_on_result_branch
-    open_pull_request "$@"
+    land_on_main "$@"
     exit 0
   fi
   # The fetch put the tip's tree in the index; the worktree still holds this
@@ -163,26 +186,22 @@ if git fetch --quiet origin "${branch}"; then
     echo "${branch} already has this result."
     exit 0
   fi
-  git commit -m "$message"
   if is_code_branch "${branch}"; then
     echo "::notice title=Sim result on the result branch::${branch} is a code branch, so this result is not committed onto it; landing it on ${result_branch} and updating its pull request"
-    land_on_result_branch
-    open_pull_request "$@"
+    land_on_main "$@"
     exit 0
   fi
+  git commit -m "$message"
   if git push origin "HEAD:refs/heads/${branch}" 2>/dev/null; then
     echo "Landed the result on ${branch}."
     exit 0
   fi
-  # `main` requires a pull request, so it rejected the push: the commit sits
-  # on the fetched tip, so the shared result branch and its pull request show
-  # only the result files.
+  # The branch rejected the push (a required pull request): land the result on
+  # `main`'s tip, so the shared branch and its pull request show only the
+  # result files and outlive the branch the run played on.
   echo "::warning title=Sim result on the result branch::${branch} rejected the direct push (a pull request is required); landing the result on ${result_branch} and updating its pull request"
-  land_on_result_branch
-  open_pull_request "$@"
+  land_on_main "$@"
 else
   echo "* ${branch} moved away mid-run: landing the result on ${result_branch}"
-  git commit -m "$message"
-  land_on_result_branch
-  open_pull_request "$@"
+  land_on_main "$@"
 fi
