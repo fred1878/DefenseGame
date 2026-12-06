@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createNewSave, normalizeSave } from "../../core/save/GameState";
+import type { SaveGame } from "../../core/save/saveTypes";
 import type { SaveGear } from "../../gear/gearTypes";
 import { talentsLegal } from "../../talents/talentLogic";
 import { defaultRawData, loadSimData } from "./simData";
@@ -221,6 +223,62 @@ describe("school builds", () => {
         requiem: 1,
       }),
     ).toBe(false);
+  });
+
+  it("updates spell pages so normalizeSave keeps the school bar", () => {
+    const save = {
+      gear: GEAR,
+      talents: { ranks: { grave_touch: 1 }, earned: 1 },
+      spellBar: {
+        slots: [
+          "fire_nova",
+          "arc_bomb",
+          "lightning_bolt",
+          "water_bolt",
+          "fire_bolt",
+          "ice_bolt",
+          "heal",
+          "flash_heal",
+        ],
+        autoCastSpellIds: [],
+        pages: [
+          {
+            name: "Ember",
+            slots: [
+              "fire_nova",
+              "heal",
+              "arc_bomb",
+              "flash_heal",
+              "lightning_bolt",
+              "water_bolt",
+              "fire_bolt",
+              "",
+            ],
+            autoCastSpellIds: [
+              "fire_nova",
+              "heal",
+              "arc_bomb",
+              "flash_heal",
+              "lightning_bolt",
+              "water_bolt",
+              "fire_bolt",
+            ],
+          },
+        ],
+        activePage: 0,
+      },
+    };
+    const fire = schoolSave(data.catalog, data.talents, save, "fire");
+    const loaded = normalizeSave({
+      ...createNewSave(),
+      ...fire,
+      night: 7,
+    } as SaveGame);
+    expect(loaded.spellBar.slots).not.toContain("water_bolt");
+    expect(loaded.spellBar.slots).toContain("cone_of_fire");
+    expect(loaded.spellBar.slots.filter(Boolean)).toEqual(
+      fire.spellBar.slots.filter(Boolean),
+    );
   });
 
   it("rebuilds the whole save with the school's bar", () => {
