@@ -5,8 +5,9 @@ name: Simulation sweeps
 # campaign sim (fresh numbers or a band refit); `mode: fight-model` replays the
 # saved nights in the real game (`nights`) and then either sweeps one
 # power-model knob with every other knob pinned (`task: sweep`), refits every
-# knob on the same fights (`task: refit`), scores the shipped model against
-# them, predicted vs real with residuals (`task: report`) or replays a small
+# knob on the same fights (`task: refit`), scores a model against them (the
+# shipped one unless `fight_model` names another), predicted vs real with
+# residuals (`task: report`) or replays a small
 # sample with one input changed at a time (`task: perturb`). See
 # docs/ECONOMY_SIM.md, "The crowdControl 0".
 on:
@@ -65,6 +66,9 @@ on:
       fight_tiers:
         description: Fight mode - power quantiles replayed per night (each one is a fight)
         default: "p05,p20,p35,p50,p65,p80,p95"
+      fight_model:
+        description: Fight mode - report scores this model JSON instead of the shipped model (blank keeps it)
+        default: ""
       wall:
         description: Perturb - comma-separated wall HP factors to replay
         default: "1.25,0.8"
@@ -382,10 +386,18 @@ jobs:
       # carries predicted / real / residual per night, strategy and cell.
       - name: Report predicted vs real
         if: inputs.task == 'report'
+        env:
+          MODEL: ${{ inputs.fight_model }}
         run: |
           set -euo pipefail
           mkdir -p sim-output/report
-          node scripts/sim-fights.mjs report sim-output/fights/sweep \
+          # `fight_model` scores a refit (or any other model file) on the same
+          # fights; blank scores the shipped model.
+          model_args=()
+          if [ -n "${MODEL:-}" ]; then
+            model_args=(--model "$MODEL")
+          fi
+          node scripts/sim-fights.mjs report sim-output/fights/sweep "${model_args[@]}" \
             | tee sim-output/report/summary.md
           { echo '```'; cat sim-output/report/summary.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
