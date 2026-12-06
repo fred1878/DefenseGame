@@ -553,10 +553,10 @@ is only reported when the unperturbed replay wins/loses every one of the
 source run's saves the same way (the report's `reproduced` line): a save
 that replays as a different fight makes a paired slope a comparison of two
 fights, so the report withholds the pairs and keeps the per-variant
-slopes. Campaign-wave spawn positions come from Phaser's global `RND` rather
-than the replay's seeds (see the fixed-step note below), so a campaign-wave
-save can replay as a different fight even when the save and roll seed
-match, and the `reproduced` line then falls short of the full count.
+slopes. Campaign-wave spawn positions now draw from the seeded gameplay stream
+(`gameplayRandom` through `randInt`; see the fixed-step note below), so a
+campaign-wave save replays as the same fight when the save and roll seed
+match.
 
 Fights run in fixed steps: once Town has loaded the harness stops the
 browser's frame loop and drives the game itself, 1/60 s of game time per
@@ -565,12 +565,10 @@ e2e API `startFixedStep` / `stepGame` / `stopFixedStep`). The bot acts every
 9 frames (150 ms of game time), the trace is sampled every game second, and
 Math.random is seeded from the night, tier and repeat (`--seed N` changes
 the base seed), so every variant of a save meets the same rolls and the bot
-and trace follow a fixed schedule. Campaign-wave spawn positions are the
-exception: with `campaignWaves=1` the wave takes `pickWaveSpawnPoint`'s
-random branch, which draws from Phaser's global `RND` — seeded from the wall
-clock at boot, not from `--seed` — so every page load scatters the wave
-differently and a replayed save is a different fight today; it repeats the
-same fight only once the spawn roll comes from the seeded gameplay stream.
+and trace follow a fixed schedule. With `campaignWaves=1` the wave still takes `pickWaveSpawnPoint`'s
+random branch, but that branch now draws from the seeded gameplay stream
+(`gameplayRandom` through `randInt`) rather than Phaser's global `RND`, so a
+replayed save meets the same layout when the save and roll seed match.
 Spawn times, the bot's 150 ms cadence and the trace cadence stay
 deterministic, so the 12 fights (4 saves × 3 copies) at 8, 2 and 1 workers
 measured that schedule, not the spawn layout.
