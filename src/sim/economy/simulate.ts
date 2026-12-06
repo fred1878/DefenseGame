@@ -13,7 +13,13 @@ import {
   type SaveGear,
   type StatBonus,
 } from "../../gear/gearTypes";
-import { addItem, bagItems, equipItem, removeItem } from "../../gear/inventory";
+import {
+  addItem,
+  bagItems,
+  equipItem,
+  ownedUniqueIds,
+  removeItem,
+} from "../../gear/inventory";
 import { equipSlotsForType, type ItemDraft } from "../../gear/itemGen";
 import { resolveItem, sellValue } from "../../gear/itemStats";
 import { rollNightDrops } from "../../gear/loot";
@@ -1854,7 +1860,7 @@ function fightNight(run: Run, seed: number, attempt: number): NightFight {
     won,
     night,
     streams.drops,
-    data.loot,
+    { loot: data.loot, claimedUniques: ownedUniqueIds(run.save.gear) },
   );
   // Same night-end path as DefenseNightEnd: gold, wall, night advance, drops
   // into the bag (overflow auto-sold).

@@ -27,27 +27,30 @@ On a GitHub runner (an agent container can run out of resources on big sweeps):
 **Actions → Simulation sweeps → Run workflow** with `mode: economy`, or
 dispatch `sim.yml` with `workflow_dispatch`. It takes `runs`, `seed`,
 `strategy`, `jobs` and optional `reseeds` (e.g. `2-20`, which refits the band
-tolerances for the selected strategies), and uploads `sim-output/` as the
+tolerances for the selected strategies), plus optional `model` (a fitted model
+file to score the run with instead of the shipped defaults) and `sets`
+(comma-separated `--set` expressions such as `waves.20.rewardGold=200`, to test
+one data lever without editing `public/data`), and uploads `sim-output/` as the
 `economy-sim` artifact. `mode: fight-model` replays the saves in the real game
 and then either sweeps one power-model knob (`task: sweep`), refits the whole
 model on those fights (`task: refit`), fits one model per regime
 (`task: regimes`) or only scores a model against them (`task: report`); see
 "The `crowdControl` 0".
 
-### Full-size replay with `fight_model`
+### Full-size replay with `model`
 
 A dispatch reproduces either fight baseline without refitting anything: mode
 `fight-model`, `task: report`, `fight_strategies: all`, `fight_tiers:
 p10,p50,p90`, `fight_runs: 150`, and `nights` left at the default fourteen
 (7–20). Thirty strategies × three tiers × fourteen nights is 1,260 fights;
 with `commit_results_to: docs/sim-baselines/power-model-refit.md` and
-`fight_model: docs/sim-baselines/power-model-refit.json` the report scores the
+`model: docs/sim-baselines/power-model-refit.json` the report scores the
 refit's coefficients and lands its table in that file. `fight_runs: 150`
 campaigns per strategy is the same runner budget as the default 600 over ten
 `diverse` builds; the workflow's own comment prices the 7–20 replay at about
 100 minutes on a 4-vCPU runner, against the job's 300-minute timeout.
 
-For the nights 5–12 table, leave `fight_model` blank (the shipped model) and
+For the nights 5–12 table, leave `model` blank (the shipped model) and
 set `nights: 5,6,7,8,9,10,11,12` with
 `commit_results_to: docs/sim-baselines/fights-nights-5-12.md` — 720 fights at
 the same roster and tiers. `report` writes `summary.md` (the `Fights:` line,
@@ -56,7 +59,7 @@ copies to `commit_results_to` and lands via `scripts/land-sim-result.sh`: on
 the branch tip, or on a `sim/results-<run id>` branch and its pull request
 when `main` rejects the push.
 
-`fight_model` changes only what the fights are scored against; `task: refit`
+`model` changes only what the fights are scored against; `task: refit`
 is the task that replaces the coefficients. The sample is seeded (`--seed 1`,
 fixed 1/60 s fight steps), so the same inputs replay the same fights.
 
@@ -1096,7 +1099,8 @@ are re-recorded.
 
 ### The tier-2 price: split dropped, concentration priced (30 November 2026)
 
-The real-fight replay of nights 5–12 (648 fixed-step fights, see
+The real-fight replay of nights 5–12 (648 fixed-step fights on the 30 Nov counts; the
+baseline file now records the shipped-count replay, see
 [sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md))
 settled where the price is wrong. Nights 7–10 win 63 / 59 / 69 / 68% where the
 factored waves won 93 / 93 / 94 / 94% — at the same challenge, on the same
@@ -1112,9 +1116,12 @@ spawn schedule, for the same reward. The two runs differ in one thing:
 | 12 | 54 → 43 | 4,655 → 4,600 | 561 → 519 | 609 → 610 | 78 → 79% |
 
 That table is the 30 Nov pair's; the shipped counts have moved since (the
-table above and [WAVES.md](./WAVES.md) are live).
+table above and [WAVES.md](./WAVES.md) are live). Replayed on the shipped counts, nights 5–12
+win 97 / 90 / 97 / 93 / 97 / 93 / 97 / 90% (240 fights, ten `diverse` builds): the pass that
+raised the counts also roughly doubled the rewards, and what that gold buys outweighs the
+heavier waves.
 
-Fewer, individually heavier bodies at a *lower* HP and damage total is the
+Fewer, individually heavier bodies at a *lower* HP and damage total was the
 harder night, by 25–34 points at nights 7–10.
 
 **The axis split is dropped.** `cost^0.4 · pressure^0.6` was in the tree for a

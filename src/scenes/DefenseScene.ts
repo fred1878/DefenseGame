@@ -827,7 +827,7 @@ export class DefenseScene extends Phaser.Scene {
       onMeleeSwingLanded: () =>
         applyTalentMeleeSwing({
           reduceSpellCooldowns: (ms) =>
-            this.reduceSpellCooldownsIfAllCooling(ms),
+            this.run.spellCaster.reduceCooldowns(ms),
         }),
       enemyTarget: (e) => defenseEnemyTarget(e, (n) => this.wu(n)),
       enemyTargets: () => this.enemyTargets(),
@@ -1376,15 +1376,6 @@ export class DefenseScene extends Phaser.Scene {
         enemy.sprite.y,
       ) <= reach
     );
-  }
-
-  /** Second Cut: a melee hit shortens cooldowns only while all spells cool. */
-  private reduceSpellCooldownsIfAllCooling(ms: number): void {
-    const slots = this.run.save.spellBar.slots.filter((id) => id !== "");
-    if (slots.length === 0) return;
-    const caster = this.run.spellCaster;
-    if (!slots.every((id) => caster.getCooldownRemaining(id) > 0)) return;
-    caster.reduceCooldowns(ms);
   }
 
   /** Ignite: a spell crit burns until the target dies. */
