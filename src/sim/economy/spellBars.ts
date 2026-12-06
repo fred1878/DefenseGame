@@ -40,10 +40,18 @@ export function fillerDps(def: SpellDefinition): number {
 
 const isHeal = (def: SpellDefinition) => def.mechanicType === "heal";
 
+/** Instant water bolt on sim bars drowns school kits under the moving fight bot. */
+const SIM_CAST_BAR_EXCLUDED = new Set<SpellId>(["water_bolt"]);
+
+function simBarSpellId(id: SpellId): boolean {
+  return id !== "" && !SIM_CAST_BAR_EXCLUDED.has(id);
+}
+
 function defsOf(ids: readonly SpellId[]): SpellDefinition[] {
   const seen = new Set<SpellId>();
   const out: SpellDefinition[] = [];
   for (const id of ids) {
+    if (!simBarSpellId(id)) continue;
     const def = spellById(id);
     if (!def || def.id === "ice_wall" || seen.has(def.id)) continue;
     seen.add(def.id);
@@ -96,7 +104,7 @@ export const ELEMENT_BARS = {
   },
   lightning: {
     spells: ["chain_lightning", "lightning_bolt"],
-    filler: undefined,
+    filler: "fire_bolt",
   },
 } as const satisfies Record<
   string,
