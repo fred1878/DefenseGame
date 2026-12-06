@@ -595,9 +595,6 @@ td .id { font: 10px/1.4 var(--mono); color: #776c5e; }
 .node.on .meta { color: var(--gold); }
 .talent-inspector { min-width: 0; }
 .node-title { font-size: 15px; font-weight: 650; }
-.mod-list { display: grid; gap: 5px; }
-.mod-row { display: flex; justify-content: space-between; font: 10.5px/1.4 var(--mono); color: #b3a795; background: #15110e; border: 1px solid #28211a; border-radius: 5px; padding: 5px 7px; }
-.mod-row b { color: var(--green); font-weight: 500; }
 .pact-trees { color: #8b7f70; }
 
 /* ---------------------------------------------------------------- player */
