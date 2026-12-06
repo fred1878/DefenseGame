@@ -21,6 +21,7 @@ import {
   survivedPlayerHp,
 } from "../../systems/nightEndRules";
 import { getGearCatalog } from "../../gear/gearCatalog";
+import { ownedUniqueIds } from "../../gear/inventory";
 import { rollNightDrops } from "../../gear/loot";
 import { createRng, randomSeed } from "../../core/rng";
 import { NightLootSummaryPanel } from "../../ui/panels/NightLootSummaryPanel";
@@ -251,6 +252,7 @@ export function runDefenseCampaignNightEnd(
       input.save.night,
       // Fixed seed under e2e so the night-end screenshot is stable.
       createRng(isE2EEnabled() ? 1000 + input.save.night : randomSeed()),
+      { claimedUniques: ownedUniqueIds(input.save.gear) },
     ),
     catalog,
     ...(structures ? { structures } : {}),

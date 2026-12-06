@@ -120,6 +120,7 @@ describe("combatPvfxAssets scene helpers", () => {
     expect(byKey.get(PVFX_ANIM.iceShatterRelease)!.frames).toHaveLength(20);
     expect(byKey.get(PVFX_ANIM.critHit)).toMatchObject({ repeat: 0 });
     expect(byKey.get(PVFX_ANIM.fireballFlight)).toMatchObject({ repeat: -1 });
+    expect(byKey.get(PVFX_ANIM.fireballImpact)).toMatchObject({ repeat: 0 });
     expect(byKey.get(PVFX_ANIM.regenAuraLoop)).toMatchObject({ repeat: -1 });
     // Idempotent.
     registerCombatPvfxAnimations(asScene(scene));

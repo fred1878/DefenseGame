@@ -57,6 +57,9 @@ The add, duplicate and delete controls edit the live document, not a mockup:
   the node's editor: name, icon, station, max rank, description, the optional pick-one `group`
   and `attunement` tier, every `requires` entry, and every per-rank modifier, ability and proc —
   each one an input that writes the node's JSON path, so it saves with the rest of the file.
+  **+ Add prerequisite** appends a link (the nearest earlier station by default) and each row's
+  **Remove** drops it; the tree's attunement tiers are edited in their own card under the tree
+  settings, one modifier or proc row per tier.
 - A map obstacle row's **Remove** deletes that obstacle.
 - **+ Key** on a free-form settings page (Gameplay, Enemy AI, Entity physics, Spell input) adds a
   scalar to that card after a name/type/value check, so a new tuning key can be authored here and

@@ -48,6 +48,7 @@ import {
   playIceBoltHitFx,
 } from "../fx/SpellIceBoltProjectileFx";
 import { attachPvfxProjectileFx } from "../fx/SpellPvfxProjectileFx";
+import { FIRE_BOLT_SPELL_ID } from "../fx/SpellFireBoltImpactFx";
 import {
   CHAIN_LIGHTNING_SPELL_ID,
   LIGHTNING_BOLT_SPELL_ID,
@@ -120,6 +121,17 @@ function attachSpellProjectileVisuals(
     textureKey !== PVFX_TEXTURE.lightningFlight
   ) {
     return;
+  }
+  if (
+    textureKey === PVFX_TEXTURE.fireballFlight &&
+    def.id === FIRE_BOLT_SPELL_ID
+  ) {
+    assertPvfxClipReady(
+      scene,
+      PVFX_TEXTURE.fireballImpact,
+      PVFX_ANIM.fireballImpact,
+      "fire_bolt impact",
+    );
   }
   if (
     textureKey === PVFX_TEXTURE.lightningFlight &&

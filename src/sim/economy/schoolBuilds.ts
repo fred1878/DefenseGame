@@ -8,30 +8,26 @@ import type {
 } from "../../gear/gearTypes";
 import type { SpellId } from "../../content/spells";
 import type { SaveSpellBar } from "../../core/save/saveTypes";
-import { clampTalentRanks, talentsLegal } from "../../talents/talentLogic";
+import {
+  clampTalentRanks,
+  learnTalent,
+  pointsSpent,
+  talentsLegal,
+} from "../../talents/talentLogic";
 import type { TalentCatalog, SaveTalents } from "../../talents/talentTypes";
 import { type ElementBar, elementBar } from "./spellBars";
 import { withSpellBarSlots } from "./perturb";
+import {
+  DEFAULT_SCHOOL_TALENT_PRESET,
+  type SchoolTalentPresetId,
+  schoolTalentPreset,
+} from "./schoolTalentPresets";
 
 /**
  * School-specialised versions of a save for the real-fight harness
  * (`npm run sim:fights -- --schools fire,frost,lightning`). Each build keeps
- * the save's items (base, rarity, item level, affix count) and its total
- * talent points, so builds stay comparable with the save they come from:
- *
- * - Gear: defensive affixes (Sturdy, Vital, of Speed), crit affixes
- *   (Precise, of Ruin), affixes already in
- *   the school's pool (re-keyed to its spells) and uniques stay. Every
- *   other affix becomes the school's first legal pick for its
- *   position (prefix: element damage, then Arcane spell power; suffix:
- *   of Mastery on the school's spells and of Quickening for the school, then the school's
- *   weapon proc), rolled at the same point of the new affix's tier for the
- *   item level as the old roll. With no legal unused pick the old affix
- *   stays, so no item carries an affix twice.
- * - Talents: Bone Choir first (Grave Touch 2, Ossuary 2, Choir Initiate 1,
- *   Cold Hands 2, the school's station-3 node, The Choir 1); points left over
- *   keep the save's other talents, dropping the deepest stations first.
- * - Bar: the school's element bar (spellBars.ELEMENT_BARS).
+ * the save's items (base, rarity, item level, affix count) and spends the
+ * same total talent vigils via `schoolTalents` (see `schoolTalentPresets.ts`).
  */
 export type School = "fire" | "frost" | "lightning";
 
@@ -41,8 +37,6 @@ type SchoolSpec = {
   suffixes: string[];
   /** Spells for of Mastery, used in turn. Quickening covers the whole school. */
   mastery: SpellId[];
-  /** Caster tree's tier-3 pick (pick one). Every school takes Dirge. */
-  tier3: string;
 };
 
 export const SCHOOLS: Record<School, SchoolSpec> = {
@@ -51,23 +45,23 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
     prefixes: ["fiery", "arcane"],
     suffixes: ["of_mastery", "of_quickening", "of_embers"],
     mastery: ["cone_of_fire", "flamestrike", "combustion", "fire_nova"],
-    tier3: "dirge",
   },
   frost: {
     bar: "frost",
     prefixes: ["icy", "arcane"],
     suffixes: ["of_quickening", "of_mastery", "of_frost"],
     mastery: ["blizzard"],
-    tier3: "dirge",
   },
   lightning: {
     bar: "lightning",
     prefixes: ["shocking", "arcane"],
     suffixes: ["of_mastery", "of_quickening", "of_thunder"],
     mastery: ["chain_lightning", "lightning_bolt"],
-    tier3: "dirge",
   },
 };
+
+export { SCHOOL_TALENT_PRESET_IDS } from "./schoolTalentPresets";
+export type { SchoolTalentPresetId } from "./schoolTalentPresets";
 
 /**
  * Affixes a school build keeps as rolled: defence and speed, and the crit
@@ -133,7 +127,6 @@ function schoolItem(
   const base = catalog.bases[item.baseId];
   if (item.uniqueId || !base) return item;
   const pool = new Set([...spec.prefixes, ...spec.suffixes]);
-  // Kept and already-school affixes stay; nothing is picked twice.
   const stays = (id: string) => KEPT_AFFIXES.includes(id) || pool.has(id);
   const used = new Set(item.affixes.map((a) => a.id).filter(stays));
   const affixes = item.affixes.map((rolled): RolledAffix => {
@@ -186,48 +179,145 @@ export function schoolGear(
   };
 }
 
-type Rank = { tree: number; station: number; id: string };
+type RankPick = { tree: number; station: number; id: string };
 
-export function schoolTalents(
+function schoolTalentBudget(talents: SaveTalents): number {
+  const onSave = Object.values(talents.ranks).reduce((a, b) => a + b, 0);
+  return Math.max(onSave, talents.earned ?? 0);
+}
+
+const OPENER: readonly [string, number][] = [
+  ["grave_touch", 2],
+  ["ossuary", 2],
+  ["choir_initiate", 1],
+  ["cold_hands", 2],
+  ["the_choir", 1],
+];
+
+function learnUpTo(
   catalog: TalentCatalog,
   talents: SaveTalents,
-  school: School,
+  id: string,
+  max: number,
 ): SaveTalents {
-  let left = Object.values(talents.ranks).reduce((a, b) => a + b, 0);
-  // The caster school spends in Bone Choir (spell power, frost, cooldowns).
-  const caster = catalog.trees.find((t) => t.id === "bonechoir");
-  const path: [string, number][] = [
-    ["grave_touch", 2],
-    ["ossuary", 2],
-    ["choir_initiate", 1],
-    ["cold_hands", 2],
-    [SCHOOLS[school].tier3, 1],
-    ["the_choir", 1],
-  ];
-  const ranks: Record<string, number> = {};
-  for (const [id, max] of path) {
-    const n = Math.min(max, left);
-    if (n > 0) ranks[id] = n;
-    left -= n;
+  let out = talents;
+  for (let i = 0; i < max; i++) {
+    const next = learnTalent(catalog, out, id);
+    if (next === out) break;
+    out = next;
   }
+  return out;
+}
+
+function greedLearnList(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  budget: number,
+  ids: readonly string[],
+): SaveTalents {
+  let out = talents;
+  for (const id of ids) {
+    while (pointsSpent(out) < budget) {
+      const next = learnTalent(catalog, out, id);
+      if (next === out) break;
+      out = next;
+    }
+  }
+  return out;
+}
+
+function spillFromSaveRanks(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  source: SaveTalents,
+  budget: number,
+): SaveTalents {
+  const caster = catalog.trees.find((t) => t.id === "bonechoir");
   const casterIds = new Set(caster?.nodes.map((n) => n.id) ?? []);
-  const others: Rank[] = catalog.trees.flatMap((tree, t) =>
+  const picks: RankPick[] = catalog.trees.flatMap((tree, treeIndex) =>
     tree.nodes
       .filter((n) => !casterIds.has(n.id))
       .flatMap((n) =>
-        Array.from({ length: talents.ranks[n.id] ?? 0 }, () => ({
-          tree: t,
+        Array.from({ length: source.ranks[n.id] ?? 0 }, () => ({
+          tree: treeIndex,
           station: n.station,
           id: n.id,
         })),
       ),
   );
-  // Shallow stations first, so trimming drops the deepest nodes.
-  others.sort((a, b) => a.station - b.station || a.tree - b.tree);
-  for (const r of others.slice(0, Math.max(0, left))) {
-    ranks[r.id] = (ranks[r.id] ?? 0) + 1;
+  picks.sort((a, b) => a.station - b.station || a.tree - b.tree);
+  let out = talents;
+  for (const { id } of picks) {
+    while (pointsSpent(out) < budget) {
+      const next = learnTalent(catalog, out, id);
+      if (next === out) break;
+      out = next;
+    }
   }
-  return { ...talents, ranks: dropIllegal(catalog, ranks) };
+  return out;
+}
+
+/** Spend any remaining vigils on shallow legal nodes (deterministic). */
+function spendRemainder(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  budget: number,
+): SaveTalents {
+  const picks: RankPick[] = catalog.trees.flatMap((tree, treeIndex) =>
+    tree.nodes.map((n) => ({
+      tree: treeIndex,
+      station: n.station,
+      id: n.id,
+    })),
+  );
+  picks.sort(
+    (a, b) =>
+      a.station - b.station || a.tree - b.tree || a.id.localeCompare(b.id),
+  );
+  let out = talents;
+  for (const { id } of picks) {
+    while (pointsSpent(out) < budget) {
+      const next = learnTalent(catalog, out, id);
+      if (next === out) break;
+      out = next;
+    }
+    if (pointsSpent(out) >= budget) break;
+  }
+  return out;
+}
+
+/**
+ * Rebuild talents for a school fight: fixed Bone Choir opener, then a preset
+ * overflow path. Spends the same vigils as the source save (`ranks` sum or
+ * `earned`, whichever is larger).
+ */
+export function schoolTalents(
+  catalog: TalentCatalog,
+  talents: SaveTalents,
+  _school: School,
+  presetId: SchoolTalentPresetId = DEFAULT_SCHOOL_TALENT_PRESET,
+): SaveTalents {
+  const preset = schoolTalentPreset(presetId);
+  const budget = schoolTalentBudget(talents);
+  let out: SaveTalents = { ranks: {}, earned: budget };
+  for (const [id, max] of OPENER) {
+    out = learnUpTo(catalog, out, id, max);
+  }
+  out = learnUpTo(catalog, out, preset.tier3, 1);
+  if (preset.spillFromSave) {
+    out = spillFromSaveRanks(catalog, out, talents, budget);
+  }
+  out = greedLearnList(catalog, out, budget, preset.overflow);
+  out = spendRemainder(catalog, out, budget);
+  const ranks = clampTalentRanks(catalog, out.ranks);
+  if (!talentsLegal(catalog, ranks)) {
+    return {
+      ...talents,
+      ranks: dropIllegal(catalog, ranks),
+      earned: talents.earned,
+    };
+  }
+  return { ...talents, ranks, earned: budget };
 }
 
 /** Drop ranks from the deepest station until the tree is legal again. */
@@ -264,6 +354,7 @@ export function schoolSave<T extends SchoolSaveInput>(
   talentCatalog: TalentCatalog,
   save: T,
   school: School,
+  talentPreset: SchoolTalentPresetId = DEFAULT_SCHOOL_TALENT_PRESET,
 ): T {
   const slots = save.spellBar.slots;
   const bar = elementBar(
@@ -275,12 +366,10 @@ export function schoolSave<T extends SchoolSaveInput>(
     ...bar,
     ...Array(Math.max(0, slots.length - bar.length)).fill(""),
   ] as SpellId[];
-  // normalizeSave loads pages[activePage], not the mirrored slots alone (see
-  // perturb.withSpellBarSlots); fight replays reload the save through Town.
   return {
     ...save,
     gear: schoolGear(catalog, save.gear, school),
-    talents: schoolTalents(talentCatalog, save.talents, school),
+    talents: schoolTalents(talentCatalog, save.talents, school, talentPreset),
     spellBar: withSpellBarSlots(save.spellBar, padded),
   };
 }

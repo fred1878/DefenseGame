@@ -24,6 +24,19 @@ export function equippedSlotOf(
   return EQUIP_SLOTS.find((s) => gear.equipped[s] === uid);
 }
 
+/**
+ * Unique ids the inventory carries, worn or in the bag. A unique is one of a
+ * kind, so a shop, a loot roll or a night drop must never hand out a second
+ * copy of one of these.
+ */
+export function ownedUniqueIds(gear: SaveGear): Set<string> {
+  const out = new Set<string>();
+  for (const item of gear.items) {
+    if (item.uniqueId) out.add(item.uniqueId);
+  }
+  return out;
+}
+
 /** Owned items that are not equipped. */
 export function bagItems(gear: SaveGear): ItemInstance[] {
   const equipped = new Set(Object.values(gear.equipped));
