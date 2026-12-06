@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  compareColumns,
   detailTextRight,
   fitCompareRows,
   fitDetailLines,
@@ -18,6 +19,23 @@ describe("detail line width", () => {
     // A 40 px tag only costs the text those 40 px and an 8 px gap: the old
     // fixed 342 column threw 118 px away on the same line.
     expect(detailTextRight(40)).toBe(460);
+  });
+
+  it("keeps at least 300 px of text beside a tag at its widest", () => {
+    // 160 px is the tag cap, and 36 px is where the text starts: even a fully
+    // fitted tag leaves the line a readable column instead of an ellipsis.
+    expect(detailTextRight(160) - 36).toBeGreaterThanOrEqual(300);
+  });
+});
+
+describe("compare table geometry", () => {
+  it("keeps its columns ordered inside the card's text column", () => {
+    const cols = compareColumns();
+    // The table is pinned to the same right edge as the stat text, so it moves
+    // with the card instead of sitting on numbers written for one width.
+    expect(cols.right).toBe(detailTextRight(undefined));
+    expect(cols.from).toBeLessThan(cols.to);
+    expect(cols.to).toBeLessThan(cols.right);
   });
 });
 
