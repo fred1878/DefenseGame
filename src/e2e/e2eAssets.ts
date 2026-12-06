@@ -2,6 +2,8 @@ import type Phaser from "phaser";
 import { COMBAT_FX_ASSETS, SPELL_FX_ASSETS } from "../content/assets";
 import { HOLY_FX_ASSETS } from "../content/holyFxAssets";
 import { ICE_FX_ASSETS } from "../content/iceFxAssets";
+import { BURN_STATUS_FX_ASSETS } from "../content/burnStatusFxAssets";
+import { FROST_NOVA_FX_ASSETS } from "../content/frostNovaFxAssets";
 import { PVFX_FX_ASSETS } from "../content/combatPvfxAssets";
 import { MELEE_FX_ASSETS } from "../content/meleeFxAssets";
 import { SMOKE_FX_ASSETS } from "../content/smokeFxAssets";
@@ -17,6 +19,8 @@ export function markE2EAssetsLoaded(game: Phaser.Game): void {
     ...HOLY_FX_ASSETS.map((a) => a.key),
     ...ICE_FX_ASSETS.map((a) => a.key),
     ...PVFX_FX_ASSETS.map((a) => a.key),
+    ...FROST_NOVA_FX_ASSETS.map((a) => a.key),
+    ...BURN_STATUS_FX_ASSETS.map((a) => a.key),
     ...MELEE_FX_ASSETS.map((a) => a.key),
     ...SMOKE_FX_ASSETS.map((a) => a.key),
   ];

@@ -103,6 +103,7 @@ function makeHost(
     enemySpellStatus: {} as DefenseSpellDirectorHost["enemySpellStatus"],
     enemyIceRootFx: { tick: vi.fn(), reset: vi.fn() },
     enemyIceStunFx: { tick: vi.fn(), reset: vi.fn() },
+    enemyBurnFx: { tick: vi.fn(), reset: vi.fn() },
     spellInputQueue: new SpellInputQueue(),
     spellCaster: new SpellCastController(),
     ...overrides,
