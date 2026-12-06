@@ -77,7 +77,9 @@ export function rollCount(table: LootTable, rng: Rng): number {
  *
  * A unique is one of a kind: a roll that lands on one in `claimedUniques`
  * (what the save already carries) is rerolled in full, and each accepted drop
- * joins that set, so one night can never drop the same unique twice either.
+ * joins that set, so one night can never drop the same unique twice either. If
+ * nothing but claimed uniques can roll, the drop comes back as a plain item of
+ * the rarity it ended on.
  */
 export function rollLoot(
   catalog: GearCatalog,

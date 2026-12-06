@@ -301,10 +301,11 @@ function refillStockRow(
  * are healed together against one claimed set — the save's uniques, then the
  * trader's rows, then the blacksmith's — so a unique can sit in only one grid.
  *
- * Returns the same save when no row is hidden. A row is dropped only when every
- * replacement roll is hidden too (an exhausted pool has nothing sellable);
- * dropping also keeps this idempotent, since a kept hidden row would be rolled
- * again on every visit.
+ * Returns the same save when no row is hidden. A hidden slot always comes back:
+ * a roll whose fitting uniques are all claimed falls back to a plain item of
+ * its rarity. Only a roll that finds no base at all is dropped, which also
+ * keeps this idempotent, since a kept hidden row would be rolled again on every
+ * visit.
  */
 function refillHiddenStock(
   save: SaveGame,

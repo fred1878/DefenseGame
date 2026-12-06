@@ -181,14 +181,15 @@ describe("loot rolls", () => {
       maxItemLevelOffset: 0,
       rarityByLevel: [{ fromLevel: 6, weights: { legendary: 1 } }],
     };
-    // Both rolls are Flamebrand, so the second one is dropped rather than
-    // handing the player two copies of one unique.
-    expect(
-      rollLoot(catalog, table, 6, createRng(1)).map((d) => d.uniqueId),
-    ).toEqual(["flamebrand"]);
+    // Both rolls are Flamebrand, so the second one becomes a plain legendary
+    // rather than handing the player two copies of one unique.
+    const rolls = rollLoot(catalog, table, 6, createRng(1));
+    expect(rolls).toHaveLength(2);
+    expect(rolls.map((d) => d.uniqueId)).toEqual(["flamebrand", undefined]);
+    expect(rolls[1]!.rarity).toBe("legendary");
   });
 
-  it("never drops an owned unique at the end of a night", () => {
+  it("turns an owned unique into a plain drop at the end of a night", () => {
     const raw = lootRaw();
     raw.tables = {
       nightWon: {
@@ -204,12 +205,13 @@ describe("loot rolls", () => {
     expect(
       rollNightDrops(catalog, true, 6, createRng(1), { loot: nightLoot }),
     ).toHaveLength(1);
-    expect(
-      rollNightDrops(catalog, true, 6, createRng(1), {
-        loot: nightLoot,
-        claimedUniques: owned,
-      }),
-    ).toEqual([]);
+    const drops = rollNightDrops(catalog, true, 6, createRng(1), {
+      loot: nightLoot,
+      claimedUniques: owned,
+    });
+    expect(drops).toHaveLength(1);
+    expect(drops[0]!.uniqueId).toBeUndefined();
+    expect(drops[0]!.rarity).toBe("legendary");
   });
 
   it("uses the active config, falling back to the bundled file", () => {
