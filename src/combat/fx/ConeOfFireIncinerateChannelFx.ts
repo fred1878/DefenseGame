@@ -7,6 +7,7 @@ import {
 } from "../../content/combatPvfxAssets";
 import {
   coneOfFireFrameIndexAtMs,
+  coneOfFireTailFrameIndexAtMs,
   coneOfFireIncinerateCancelPolicy,
   coneOfFireInterruptFrameIndex,
   coneOfFireIncinerateEndMs,
@@ -25,7 +26,7 @@ const DEPTH = DEFENSE_RENDER_DEPTH.playerCombatFx;
 type SpriteRow = Phaser.GameObjects.Sprite;
 
 /**
- * Three fanning incinerate sprites driven by {@link CONE_OF_FIRE_INCINERATE_CUES}
+ * Three fanning incinerate sprites driven by the cone-of-fire channel + tail timelines
  * for the full channeled cone cast, with channel-interrupt rules.
  */
 export class ConeOfFireIncinerateChannelFx {
@@ -97,10 +98,12 @@ export class ConeOfFireIncinerateChannelFx {
       this.stop();
       return;
     }
-    const sampleMs = this.tailAfterChannel
-      ? this.elapsedMs
-      : Math.min(this.elapsedMs, CONE_FIRE_FINAL_TICK_MS);
-    this.applyFrame(coneOfFireFrameIndexAtMs(sampleMs));
+    const frame = this.tailAfterChannel
+      ? coneOfFireTailFrameIndexAtMs(this.elapsedMs)
+      : coneOfFireFrameIndexAtMs(
+          Math.min(this.elapsedMs, CONE_FIRE_FINAL_TICK_MS),
+        );
+    this.applyFrame(frame);
   }
 
   /** Movement or stick cancel during the channel. */

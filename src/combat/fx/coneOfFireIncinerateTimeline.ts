@@ -9,23 +9,48 @@ export type ConeFireIncinerateCue = { atMs: number; frame: number };
 
 const PULSE_AFTER_TICK: readonly number[] = [5, 6, 7, 1, 2, 3, 4];
 
-/** Piecewise frame schedule for channeled cone of fire (0-indexed incinerate frames). */
-export function buildConeOfFireIncinerateCues(): ConeFireIncinerateCue[] {
+function frameIndexAtMs(
+  elapsedMs: number,
+  cues: readonly ConeFireIncinerateCue[],
+): number {
+  let frame = 0;
+  for (const cue of cues) {
+    if (cue.atMs > elapsedMs) break;
+    frame = cue.frame;
+  }
+  return frame;
+}
+
+function pushPostTickPulse(
+  cues: ConeFireIncinerateCue[],
+  tickMs: number,
+): void {
+  if (tickMs > CONE_FIRE_TICK_MS) {
+    cues.push({ atMs: tickMs, frame: 4 });
+  }
+  PULSE_AFTER_TICK.forEach((frame, i) => {
+    cues.push({
+      atMs: tickMs + (i + 1) * CONE_FIRE_PULSE_FRAME_MS,
+      frame,
+    });
+  });
+}
+
+/** Schedule for the 750 ms channel (no post–tick-3 pulse loop). */
+export function buildConeOfFireChannelCues(): ConeFireIncinerateCue[] {
   const cues: ConeFireIncinerateCue[] = [];
   for (let f = 0; f <= 4; f++) {
     cues.push({ atMs: f * CONE_FIRE_WINDUP_FRAME_MS, frame: f });
   }
-  for (const tickMs of [CONE_FIRE_TICK_MS, 500, CONE_FIRE_FINAL_TICK_MS]) {
-    if (tickMs > CONE_FIRE_TICK_MS) {
-      cues.push({ atMs: tickMs, frame: 4 });
-    }
-    PULSE_AFTER_TICK.forEach((frame, i) => {
-      cues.push({
-        atMs: tickMs + (i + 1) * CONE_FIRE_PULSE_FRAME_MS,
-        frame,
-      });
-    });
-  }
+  pushPostTickPulse(cues, CONE_FIRE_TICK_MS);
+  pushPostTickPulse(cues, 500);
+  cues.push({ atMs: CONE_FIRE_FINAL_TICK_MS, frame: 4 });
+  return cues;
+}
+
+/** After natural channel end: linear 5→17 (starts one pulse step after the final tick). */
+export function buildConeOfFireTailCues(): ConeFireIncinerateCue[] {
+  const cues: ConeFireIncinerateCue[] = [];
   let t = CONE_FIRE_FINAL_TICK_MS + CONE_FIRE_PULSE_FRAME_MS;
   for (let f = 5; f <= 17; f++) {
     cues.push({ atMs: t, frame: f });
@@ -34,25 +59,32 @@ export function buildConeOfFireIncinerateCues(): ConeFireIncinerateCue[] {
   return cues;
 }
 
-export const CONE_OF_FIRE_INCINERATE_CUES = buildConeOfFireIncinerateCues();
+export const CONE_OF_FIRE_CHANNEL_CUES = buildConeOfFireChannelCues();
+export const CONE_OF_FIRE_TAIL_CUES = buildConeOfFireTailCues();
 
 export function coneOfFireIncinerateEndMs(
-  cues: ConeFireIncinerateCue[] = CONE_OF_FIRE_INCINERATE_CUES,
+  tailCues: ConeFireIncinerateCue[] = CONE_OF_FIRE_TAIL_CUES,
 ): number {
-  const last = cues[cues.length - 1]!;
+  const last = tailCues[tailCues.length - 1]!;
   return last.atMs + CONE_FIRE_PULSE_FRAME_MS;
 }
 
 export function coneOfFireFrameIndexAtMs(
   elapsedMs: number,
-  cues: ConeFireIncinerateCue[] = CONE_OF_FIRE_INCINERATE_CUES,
+  cues: readonly ConeFireIncinerateCue[] = CONE_OF_FIRE_CHANNEL_CUES,
 ): number {
-  let frame = 0;
-  for (const cue of cues) {
-    if (cue.atMs > elapsedMs) break;
-    frame = cue.frame;
+  return frameIndexAtMs(elapsedMs, cues);
+}
+
+/** Frames after {@link onChannelComplete}: hold tick-3 pose at 750 ms, then tail 5→17. */
+export function coneOfFireTailFrameIndexAtMs(elapsedMs: number): number {
+  if (elapsedMs < CONE_FIRE_FINAL_TICK_MS) {
+    return coneOfFireFrameIndexAtMs(elapsedMs);
   }
-  return frame;
+  if (elapsedMs < CONE_FIRE_FINAL_TICK_MS + CONE_FIRE_PULSE_FRAME_MS) {
+    return 4;
+  }
+  return frameIndexAtMs(elapsedMs, CONE_OF_FIRE_TAIL_CUES);
 }
 
 export type ConeFireIncinerateCancelPolicy =
