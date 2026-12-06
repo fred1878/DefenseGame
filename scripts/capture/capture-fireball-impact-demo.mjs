@@ -19,7 +19,7 @@ import {
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 const DATE_TAG = "2026-12-06";
-const VERSION = "v1";
+const VERSION = "v2";
 const OUT_DIR =
   process.env.FIREBALL_IMPACT_DEMO_OUT_DIR ?? "/opt/cursor/artifacts";
 
@@ -48,6 +48,16 @@ async function recordDemo(browser, base, outputName) {
   });
   const page = await context.newPage();
   await bootDefenseForCapture(page, base);
+  // bootDefenseForCapture marks spawnPlanComplete; keep a living target so the
+  // night does not end while deferred combat FX finish loading.
+  await page.evaluate(() => {
+    window.__DEFENSEGAME_E2E__?.api?.spawnTestEnemyByDef("grunt", 140, 0);
+  });
+  await page.waitForFunction(
+    () => window.__DEFENSEGAME_E2E__?.assetsLoaded === true,
+    null,
+    { timeout: 60_000 },
+  );
   const defenseTrimSec = Math.max(
     0,
     (Date.now() - recordStartMs) / 1000 - 0.15,
@@ -63,7 +73,6 @@ async function recordDemo(browser, base, outputName) {
     api?.setAutoAttackEnabled(false);
     api?.setManualReturnToTown(true);
     api?.setGodMode(true);
-    api?.setSpawnPlanComplete(false);
     api?.killAllEnemies();
     api?.setPlayerPosition(0, 80);
     api?.centerDefenseCameraOn(0, 80);
@@ -71,8 +80,8 @@ async function recordDemo(browser, base, outputName) {
   });
   await wait(300);
   await page.evaluate(() => window.__DEFENSEGAME_E2E__?.api?.castSpell(0));
-  // Windup + travel + impact animation (hold past win UI).
-  await wait(2600);
+  // Windup + travel + full 11-frame impact @ 70ms (~770ms) + margin.
+  await wait(3200);
 
   const video = page.video();
   await context.close();
