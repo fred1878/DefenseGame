@@ -18,7 +18,7 @@ describe("registerBurnStatusFxAnimations", () => {
     );
     expect(keys.sort()).toEqual(Object.values(BURN_STATUS_FX_ANIM).sort());
     for (const call of scene.anims.create.mock.calls) {
-      const cfg = call[0] as { repeat: number };
+      const cfg = call[0] as unknown as { repeat: number };
       expect(cfg.repeat).toBe(-1);
     }
   });

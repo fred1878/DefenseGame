@@ -138,9 +138,10 @@ function ensurePackedTextureFrames(
   const texture = scene.textures.get(textureKey);
   if (!texture) return;
   for (let i = 0; i < rects.length; i++) {
-    if (texture.has(i)) continue;
+    const name = String(i);
+    if (texture.has(name)) continue;
     const rect = rects[i]!;
-    texture.add(i, 0, rect.x, rect.y, rect.width, rect.height);
+    texture.add(name, 0, rect.x, rect.y, rect.width, rect.height);
   }
 }
 
