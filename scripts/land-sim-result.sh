@@ -14,6 +14,10 @@
 # rewrites the same pull request, so results do not leave a branch and a pull
 # request behind for every run.
 #
+# A code branch is never written to: a bot commit there would sit at a feature
+# pull request's head with no checks run on it, so its result takes the shared
+# branch the way a rejected push does.
+#
 # Nothing is replaced: when the branch moved away while the run played
 # (merged, then deleted) or its tip already changed one of these files (a
 # newer run, or a hand edit), the commit goes to the result branch and the run
@@ -40,6 +44,17 @@ api_base="${GITHUB_API_URL:-https://api.github.com}"
 # the pull request starts them), so use the `AUTO_UPDATE_TOKEN` PAT when the
 # secret exists.
 token="${RESULT_TOKEN:-${GITHUB_TOKEN:-}}"
+
+# A result must not be committed onto a code branch: the commit would be that
+# pull request's new head, and a push it triggered with a bot token runs no
+# checks. `main` is protected and a `sim/...` branch only carries results, so
+# both still take the result directly.
+is_code_branch() {
+  case "$1" in
+  main | sim/*) return 1 ;;
+  *) return 0 ;;
+  esac
+}
 
 # Put this run's commit on the shared result branch in place of whatever was
 # there. The lease catches a branch that moved between the read and the push;
@@ -149,6 +164,12 @@ if git fetch --quiet origin "${branch}"; then
     exit 0
   fi
   git commit -m "$message"
+  if is_code_branch "${branch}"; then
+    echo "::notice title=Sim result on the result branch::${branch} is a code branch, so this result is not committed onto it; landing it on ${result_branch} and updating its pull request"
+    land_on_result_branch
+    open_pull_request "$@"
+    exit 0
+  fi
   if git push origin "HEAD:refs/heads/${branch}" 2>/dev/null; then
     echo "Landed the result on ${branch}."
     exit 0
