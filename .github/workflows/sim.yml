@@ -7,7 +7,7 @@ name: Simulation sweeps
 # power-model knob with every other knob pinned (`task: sweep`), refits every
 # knob on the same fights (`task: refit`), fits one model on either side of the
 # regime shift (`task: regimes`), scores a model against them (the shipped one
-# unless `fight_model` names another), predicted vs real with residuals
+# unless `model` names another), predicted vs real with residuals
 # (`task: report`) or replays a small sample with one input changed at a time
 # (`task: perturb`). See docs/ECONOMY_SIM.md, "The crowdControl 0".
 on:
@@ -39,6 +39,12 @@ on:
         description: Economy mode - rewrite and commit docs/sim-baselines/economy.json from this run
         type: boolean
         default: false
+      model:
+        description: Model JSON to score with - economy mode passes it as --model, the fight report scores against it (blank keeps the shipped model)
+        default: ""
+      sets:
+        description: Economy mode - comma-separated --set overrides, e.g. waves.20.rewardGold=200 (blank keeps the shipped data)
+        default: ""
       task:
         description: Fight mode - sweep one knob, refit the whole model, fit each regime, or only score a model
         type: choice
@@ -80,9 +86,6 @@ on:
       fight_corpus:
         description: Fight mode - replay the saves of an earlier dispatch's artifact (its run id; blank plays the sim again)
         default: ""
-      fight_model:
-        description: Fight mode - report scores this model JSON instead of the shipped model (blank keeps it)
-        default: ""
       sweep_min_night:
         description: Fight mode - sweep trains on nights at or after this one and holds the earlier nights out
         default: "13"
@@ -119,7 +122,7 @@ concurrency:
   # count and the output path are left out: they do not change what is
   # measured), and `cancel-in-progress: false` keeps a queued duplicate from
   # cancelling the run it duplicates.
-  group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ inputs.wall }}-${{ inputs.armour }}-${{ inputs.perturb_runs }}-${{ inputs.fight_strategies }}-${{ inputs.fight_tiers }}-${{ inputs.fight_runs }}-${{ inputs.fight_stratify }}-${{ inputs.fight_seed }}-${{ inputs.fight_model }}-${{ inputs.fight_corpus }}-${{ github.sha }}
+  group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ inputs.wall }}-${{ inputs.armour }}-${{ inputs.perturb_runs }}-${{ inputs.fight_strategies }}-${{ inputs.fight_tiers }}-${{ inputs.fight_runs }}-${{ inputs.fight_stratify }}-${{ inputs.fight_seed }}-${{ inputs.model }}-${{ inputs.fight_corpus }}-${{ github.sha }}
   cancel-in-progress: false
 
 env:
@@ -152,8 +155,22 @@ jobs:
           JOBS: ${{ inputs.jobs }}
           RESEEDS: ${{ inputs.reseeds }}
           WRITE_BASELINE: ${{ inputs.write_baseline }}
+          MODEL: ${{ inputs.model }}
+          SETS: ${{ inputs.sets }}
         run: |
           set -euo pipefail
+
+          # --model and --set let a dispatch score a fitted model or swap one
+          # data value, so a lever can be tested without editing public/data.
+          override_args=()
+          if [ -n "${MODEL:-}" ]; then override_args+=(--model "$MODEL"); fi
+          if [ -n "${SETS:-}" ]; then
+            IFS=',' read -r -a set_exprs <<< "${SETS}"
+            for expr in "${set_exprs[@]}"; do
+              [ -z "$expr" ] && continue
+              override_args+=(--set "$expr")
+            done
+          fi
 
           # Extra seeds (2-20 or 2,3,4) become folders of the same run, which
           # --band-seeds then uses to fit per-strategy tolerances.
@@ -167,7 +184,7 @@ jobs:
               esac
             done)
             for s in $seeds; do
-              node scripts/econ-sim.mjs --runs "$RUNS" --seed "$s" --strategy "$STRATEGY" --jobs "$JOBS" --quiet --out "sim-output/seed-$s"
+              node scripts/econ-sim.mjs --runs "$RUNS" --seed "$s" --strategy "$STRATEGY" --jobs "$JOBS" --quiet --out "sim-output/seed-$s" "${override_args[@]}"
               dirs="${dirs:+$dirs,}sim-output/seed-$s"
             done
           fi
@@ -189,7 +206,7 @@ jobs:
           mkdir -p sim-output/sim
           if ! node scripts/econ-sim.mjs \
             --runs "$RUNS" --seed "$SEED" --strategy "$STRATEGY" --jobs "$JOBS" \
-            --quiet --out sim-output/sim "${band_args[@]}" > sim-output/sim/console.txt; then
+            --quiet --out sim-output/sim "${band_args[@]}" "${override_args[@]}" > sim-output/sim/console.txt; then
             tail -n 40 sim-output/sim/console.txt
             exit 1
           fi
@@ -281,7 +298,7 @@ jobs:
       # end of a 100-minute run.
       - name: Check the dispatch inputs
         env:
-          MODEL: ${{ inputs.fight_model }}
+          MODEL: ${{ inputs.model }}
           NIGHTS: ${{ inputs.nights }}
           TIERS: ${{ inputs.fight_tiers }}
           RUNS: ${{ inputs.fight_runs }}
@@ -297,9 +314,9 @@ jobs:
             if (model) {
               let parsed;
               try { parsed = JSON.parse(fs.readFileSync(model, "utf8")); }
-              catch (e) { fail(`fight_model: cannot read ${model} as JSON (${e.message})`); }
+              catch (e) { fail(`model: cannot read ${model} as JSON (${e.message})`); }
               if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-                fail("fight_model: not a model object");
+                fail("model: not a model object");
             }
             const nights = String(process.env.NIGHTS).split(",").map(Number);
             if (!nights.length || nights.some((n) => !Number.isInteger(n) || n < 1))
@@ -476,11 +493,11 @@ jobs:
       - name: Report predicted vs real
         if: inputs.task == 'report'
         env:
-          MODEL: ${{ inputs.fight_model }}
+          MODEL: ${{ inputs.model }}
         run: |
           set -euo pipefail
           mkdir -p sim-output/report
-          # `fight_model` scores a refit (or any other model file) on the same
+          # `model` scores a refit (or any other model file) on the same
           # fights; blank scores the shipped model.
           model_args=()
           if [ -n "${MODEL:-}" ]; then
