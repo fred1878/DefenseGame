@@ -805,6 +805,12 @@ knob on nights 13–20 (`crowdControl` pinned at 0, since the sweep cannot
 identify it), scores the refitted model on the same fights and commits both to
 `docs/sim-baselines/power-model-refit.json` and `.md`.
 
+On the shipped counts the checked-in model is stale: the 6 December 2026 replay
+(420 fights, nights 7–20, ten `diverse` builds) wins 88% where the refit predicts
+34% (log loss 0.998). The coefficients describe the 30 Nov content, not the
+current curve; the per-night table is in
+[sim-baselines/power-model-refit.md](./sim-baselines/power-model-refit.md).
+
 ### Calibration (November 2026)
 
 422 real fights: shipped waves (129, nights 3–20, plus `--behind` saves),
@@ -1014,7 +1020,8 @@ are re-recorded.
 
 ### The tier-2 price: split dropped, concentration priced (30 November 2026)
 
-The real-fight replay of nights 5–12 (648 fixed-step fights, see
+The real-fight replay of nights 5–12 (648 fixed-step fights on the 30 Nov counts; the
+baseline file now records the shipped-count replay, see
 [sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md))
 settled where the price is wrong. Nights 7–10 win 63 / 59 / 69 / 68% where the
 factored waves won 93 / 93 / 94 / 94% — at the same challenge, on the same
@@ -1030,9 +1037,12 @@ spawn schedule, for the same reward. The two runs differ in one thing:
 | 12 | 54 → 43 | 4,655 → 4,600 | 561 → 519 | 609 → 610 | 78 → 79% |
 
 That table is the 30 Nov pair's; the shipped counts have moved since (the
-table above and [WAVES.md](./WAVES.md) are live).
+table above and [WAVES.md](./WAVES.md) are live). Replayed on the shipped counts, nights 5–12
+win 97 / 90 / 97 / 93 / 97 / 93 / 97 / 90% (240 fights, ten `diverse` builds): the pass that
+raised the counts also roughly doubled the rewards, and what that gold buys outweighs the
+heavier waves.
 
-Fewer, individually heavier bodies at a *lower* HP and damage total is the
+Fewer, individually heavier bodies at a *lower* HP and damage total was the
 harder night, by 25–34 points at nights 7–10.
 
 **The axis split is dropped.** `cost^0.4 · pressure^0.6` was in the tree for a
