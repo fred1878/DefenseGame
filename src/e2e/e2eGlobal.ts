@@ -224,6 +224,7 @@ export type DefenseGameE2EApi = {
   canFocusFirstLivingEnemy(): boolean;
   damageFirstLivingEnemy(amount: number): void;
   previewHolyFx(kind: "flash" | "channel"): void;
+  previewBlinkFx(kind: "depart" | "arrive"): void;
   previewEnemyMeleeFx(enemyDefId: string, offX?: number): void;
   showcaseEnemyMeleeSwipe(defId: string, offX: number): void;
   clearEnemyMeleeFxFlag(): void;

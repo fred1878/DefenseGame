@@ -445,6 +445,27 @@ describe("applyChainLightning", () => {
     expect(scene.made("graphics")).toHaveLength(0);
   });
 
+  it("plays lightning impact PVFX on each chain_lightning hop when the PVFX pack is loaded", () => {
+    const a = target("a", 100, 0);
+    const b = target("b", 140, 0);
+    const c = target("c", 180, 0);
+    const scene = fakeScene({ textures: PVFX_FX_ASSETS.map((e) => e.key) });
+    applyChainLightning(
+      asScene(scene),
+      0,
+      0,
+      { ...chainDef, id: "chain_lightning" },
+      [a, b, c],
+      1,
+      "a",
+    );
+    const impacts = scene.made("sprite");
+    expect(impacts.length).toBe(3);
+    for (const s of impacts) {
+      expect(s!.last("play")).toEqual([PVFX_ANIM.lightningImpact]);
+    }
+  });
+
   it("starts from the nearest enemy when no start is given", () => {
     const near = target("near", 30, 0);
     const other = target("other", 300, 0);

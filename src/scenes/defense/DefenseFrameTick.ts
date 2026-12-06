@@ -113,6 +113,10 @@ export function tickDefensePlayer(
       h.spellDirector.clearSpellChannelState();
       h.spellDirector.clearGroundCastTelegraphs();
     }
+    run.coneOfFireIncinerateFx?.onChannelInterrupt();
+    if (!run.coneOfFireIncinerateFx?.isActive()) {
+      run.coneOfFireIncinerateFx = null;
+    }
     run.castBar.setVisible(false);
     run.player.sprite.setVelocity(0, 0);
     return { px, py };

@@ -10,11 +10,11 @@ Agents and low-resource VMs: run **`npm run setup -- --with-tsc-biome --with-cov
 
 | Command | What it runs |
 |---------|----------------|
-| `npm run verify` | Local inner loop: `typecheck` (src + e2e + configs) → `lint` → `check:arch` → `check:data` → Vitest |
+| `npm run verify` | Local inner loop: `typecheck` (src + configs on the lean tree, src + e2e + configs in CI) → `lint` → `check:arch` → `check:data` → `check:complexity` → Vitest |
 | `npm run lint` | `biome check`: lint + formatting; warnings fail too (`--error-on-warnings`) |
 | `npm run knip` | Unused files / exports / deps (config: `knip.json`). **CI only** — the `verify` job runs it; don't run it in agent sessions and it is not part of `npm run verify`. |
 | `npm run check:arch` | Runtime import cycles + folder layer rules in `src/` (`scripts/check-architecture.mjs`). Fails on new debt and on fixed debt still listed in `scripts/data/architecture-baseline.json`; refresh with `node scripts/check-architecture.mjs --update-baseline` after removing debt. The baseline has been **empty** since refactor phase P1 and `--update-baseline` can only remove entries, so any new cycle or layer violation fails the gate. |
-| `npm run check:complexity` | Complexity ratchet: functions at or above **20** per file may only go down (`scripts/check-complexity.mjs`, baseline `scripts/data/complexity-baseline.json`). Part of `verify` and CI |
+| `npm run check:complexity` | Complexity ratchet: functions at or above **20** per file may only go down (`scripts/check-complexity.mjs`, baseline `scripts/data/complexity-baseline.json`). Part of `verify` and CI; the PR job measures only the files it changed (`--changed=<base sha>`) |
 | `npm run check:data` | `public/data/*.json` through the Config Studio validator (`scripts/check-config-data.mjs` → `tools/config-editor/public/validate.js`): every reference between files, a shop's `levels` against `buildings.costByLevel`, the boot checks for enemies/structures/buildings, and a file that will not parse. Rules only — no game boot — so it runs before `npm ci`. Part of `verify` and CI |
 | `npm run check:coverage` | New-module floor: every `src/**` module must be listed in `scripts/data/coverage-baseline.json`, and a module that is not listed (i.e. new) must reach **80%** lines. Needs a `coverage/` report first, so it runs right after `test:coverage` in CI |
 | `npm run coverage:gaps` | Ranks uncovered branches by how many modules import the file that contains them (needs `coverage-final.json` from `test:coverage`). Pick the next test by weight instead of by whichever file a report lists first; `--limit N`, `--json` |
@@ -33,7 +33,7 @@ The **`e2e`** shards **do not wait for `verify`**: they need `changes` plus the 
 |-----|--------|
 | `changes` | Path filter + (on `main` only) conflict-merge detection → `run_e2e` |
 | `static` | `typecheck` + `lint` only. The gate the e2e shards wait on |
-| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity`, `check:data`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
+| `verify` | Always: `typecheck`, `lint`, `knip`, `check:arch`, `check:complexity` (PR: changed files only), `check:data`, `test:coverage`, `check:coverage`, `perf:menus:check` (headless menu build counters against `scripts/data/menu-build-baseline.json`; see `docs/MENU_PERF.md`), then the production `build:app` (Vite build without a second `tsc`, `VITE_BUILD_ID=<sha>`) |
 | `e2e` | Starts after `static`, in parallel with `verify`. When `run_e2e`: each shard runs `build:app` with `VITE_E2E=true` for its own `dist`, then Playwright (Chromium). Otherwise one skip step (job still green). |
 
 **When Playwright runs**
@@ -64,7 +64,7 @@ Wall-clock time is roughly **`max(verify, e2e)`** when e2e runs, because the sha
 
 **Job failure:** a failure in `static` (`typecheck` / `lint`) skips the e2e shards; a failure in `verify`'s later steps no longer stops them, so a verify-red PR still runs the shards and reports red on both checks. A failure leaves the workflow at conclusion **failure**, not self-cancelled. PR pushes use workflow **concurrency** (`cancel-in-progress`) to drop superseded runs on the same PR.
 
-Local inner loop: `npm run verify` (typecheck + Vitest). The full gate (`knip`, the town atlas check, coverage, the menu counters, the build) runs on **GitHub runners in the PR's `verify` job** — `main` only accepts PRs with green `verify` and `e2e`, so a lean local run plus that PR check is the expected loop. Before a merge-ready PR you can still run `npm run build` locally, and when gameplay paths change `npm run build:e2e && npm run test:e2e`.
+Local inner loop: `npm run verify` (`typecheck` + `lint` + `check:arch` + `check:complexity` + `check:data` + Vitest). The full gate (`knip`, the town atlas check, coverage, the menu counters, the build) runs on **GitHub runners in the PR's `verify` job** — `main` only accepts PRs with green `verify` and `e2e`, so a lean local run plus that PR check is the expected loop. Before a merge-ready PR you can still run `npm run build` locally, and when gameplay paths change `npm run build:e2e && npm run test:e2e`.
 
 ## E2E gate
 
@@ -378,15 +378,21 @@ Under that hard cap sits a ratchet (`npm run check:complexity`, also in
 `verify` and CI). Every function at or above **20** is recorded per file in
 `scripts/data/complexity-baseline.json`; a file's count and its highest
 complexity may only go **down**. Growing either fails with the file and the
-numbers; shrinking either also fails, so the improvement is locked in instead
-of eroding:
+numbers. Shrinking either passes and is reported, so a refactor is never
+blocked by its own improvement; lock it in when convenient:
 
 ```bash
-npm run check:complexity                 # compare with the baseline
-node scripts/check-complexity.mjs --update-baseline   # after a refactor
+npm run check:complexity                 # whole tree, compare with the baseline
+npm run check:complexity -- --changed    # files changed since origin/main
+node scripts/check-complexity.mjs --update-baseline   # re-record the whole tree
 ```
 
-The check runs Biome once over `src`, `e2e` and `scripts` (about 2 s) with a
-temporary config that reports everything at or above 20. It has no per-file
+The check runs Biome once with a temporary config that reports everything at or
+above 20. A full run covers `src`, `e2e` and `scripts` (about 2 s); CI's `verify`
+job measures only what a pull request changed (`--changed=<base sha>`, because
+only an edited file can grow), and a push to `main` measures the whole tree.
+`--changed` also picks up untracked files, so a local run sees work that is not
+committed yet. `--update-baseline` always re-records the whole tree, so a
+narrowed run can never drop a file from the baseline. It has no per-file
 exceptions: split a function, or record the deliberate new one in the baseline
 so the review sees it.

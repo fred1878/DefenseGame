@@ -5,11 +5,17 @@
  * Biome already fails any function above 25 (biome.json). This check covers the
  * band underneath it: every function at or above BUDGET is recorded per file in
  * scripts/data/complexity-baseline.json, and the file's count and highest
- * complexity may only go down. Growing either fails with the file and numbers;
- * shrinking either also fails, so the improvement is locked in with
- * `--update-baseline` instead of quietly eroding.
+ * complexity may only go down. Growing either fails with the file and numbers.
+ * Shrinking either passes and is reported, so a refactor is never blocked by
+ * having improved things: the improvement is locked in with `--update-baseline`
+ * (CI keeps the last recorded baseline until someone does).
  *
- * Run: node scripts/check-complexity.mjs [--update-baseline]
+ * Only a change can grow a file's complexity, so `--changed[=<ref>]` measures
+ * just the files the branch touched since `<ref>` (default `origin/main`).
+ * `--update-baseline` always re-records the whole tree, so a narrowed run can
+ * never drop a file from the baseline.
+ *
+ * Run: node scripts/check-complexity.mjs [--changed[=<ref>]] [--update-baseline]
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -21,6 +27,11 @@ const BUDGET = 20;
 const BASELINE_PATH = path.join(ROOT, "scripts/data/complexity-baseline.json");
 const TARGETS = ["src", "e2e", "scripts"];
 const CATEGORY = "lint/complexity/noExcessiveCognitiveComplexity";
+const LINTABLE = /\.[cm]?[jt]sx?$/;
+
+function git(args) {
+  return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" }).trim();
+}
 
 function biomeBinary() {
   const name = process.platform === "win32" ? "biome.cmd" : "biome";
@@ -58,13 +69,51 @@ function writeConfig() {
   return configPath;
 }
 
+/** Files under TARGETS that differ from `ref`'s merge base, plus untracked ones. */
+function changedFiles(ref) {
+  const base = git(["merge-base", ref, "HEAD"]);
+  const tracked = git([
+    "diff",
+    "--name-only",
+    "--diff-filter=ACMR",
+    base,
+  ]).split("\n");
+  const untracked = git(["ls-files", "--others", "--exclude-standard"]).split(
+    "\n",
+  );
+  return [...new Set([...tracked, ...untracked])]
+    .filter((file) => file.length > 0 && LINTABLE.test(file))
+    .filter((file) => TARGETS.some((dir) => file.startsWith(`${dir}/`)))
+    .filter((file) => existsSync(path.join(ROOT, file)))
+    .sort();
+}
+
+/** The base ref of `--changed[=<ref>]`, or null when the flag is absent. */
+function changedRef(argv) {
+  const flag = argv.find(
+    (arg) => arg === "--changed" || arg.startsWith("--changed="),
+  );
+  if (!flag) return null;
+  const ref = flag.includes("=") ? flag.slice(flag.indexOf("=") + 1) : "";
+  if (ref) return ref;
+  for (const candidate of ["origin/main", "main"]) {
+    try {
+      git(["rev-parse", "--verify", "--quiet", candidate]);
+      return candidate;
+    } catch {
+      // Not every clone has this ref; try the next one.
+    }
+  }
+  throw new Error("--changed needs a base ref: pass --changed=<ref>");
+}
+
 /** Run Biome and return its JSON diagnostics, even though it exits non-zero. */
-function lintDiagnostics(configPath) {
+function lintDiagnostics(configPath, files = null) {
   const args = [
     "lint",
     `--config-path=${configPath}`,
     "--reporter=json",
-    ...TARGETS,
+    ...(files ?? TARGETS),
   ];
   try {
     return parse(
@@ -89,8 +138,8 @@ function parse(stdout) {
 }
 
 /** `{ "src/a.ts": { count, max } }` for every file with a flagged function. */
-function measure() {
-  const report = lintDiagnostics(writeConfig());
+function measure(targets = null) {
+  const report = lintDiagnostics(writeConfig(), targets);
   const files = new Map();
   for (const d of report.diagnostics ?? []) {
     if (d.category !== CATEGORY) continue;
@@ -130,51 +179,72 @@ function summarize(files) {
   return { count, worst, files: files.size };
 }
 
-/** Compare measurements with the baseline; returns human-readable problems. */
-function compare(current, baseline) {
-  const problems = [];
+/**
+ * Compare measurements with the baseline. Growth is a `blocked` problem (the
+ * file got worse); an improvement is a `note` to lock in later, never a
+ * failure — otherwise a refactor that reduces complexity goes red and reads as
+ * a regression.
+ */
+function compare(current, baseline, changed = null) {
+  const blocked = [];
+  const notes = [];
   for (const [file, now] of current) {
     const before = baseline.files[file] ?? { count: 0, max: BUDGET - 1 };
     if (now.count > before.count) {
-      problems.push(
+      blocked.push(
         `${file}: ${now.count} function(s) at or above ${BUDGET} (baseline ${before.count}) — split one out`,
       );
     } else if (now.max > before.max) {
-      problems.push(
+      blocked.push(
         `${file}: complexity ${now.max} (baseline ${before.max}) — split the function`,
       );
     } else if (now.count < before.count || now.max < before.max) {
-      problems.push(
-        `${file}: improved to ${now.count} function(s) / max ${now.max} (baseline ${before.count} / ${before.max}) — run with --update-baseline to lock it in`,
+      notes.push(
+        `${file}: improved to ${now.count} function(s) / max ${now.max} (baseline ${before.count} / ${before.max})`,
       );
     }
   }
   for (const file of Object.keys(baseline.files)) {
-    if (!current.has(file)) {
-      problems.push(
-        `${file}: no longer has functions at or above ${BUDGET} — run with --update-baseline to lock it in`,
-      );
+    if (!current.has(file) && (!changed || changed.has(file))) {
+      notes.push(`${file}: no longer has functions at or above ${BUDGET}`);
     }
   }
-  return problems;
+  return { blocked, notes };
 }
 
-const current = measure();
-const totals = summarize(current);
+const argv = process.argv.slice(2);
+const updateBaseline = argv.includes("--update-baseline");
+const ref = updateBaseline ? null : changedRef(argv);
+const changed = ref ? new Set(changedFiles(ref)) : null;
 
-if (process.argv.includes("--update-baseline")) {
+if (changed && changed.size === 0) {
+  console.log(`complexity: no lintable files changed since ${ref}`);
+  process.exit(0);
+}
+
+const current = measure(changed ? [...changed] : null);
+const totals = summarize(current);
+const scope = changed ? `${changed.size} changed file(s)` : "whole tree";
+
+if (updateBaseline) {
   saveBaseline(current);
   console.log(
     `complexity: baseline updated — ${totals.count} functions at or above ${BUDGET} in ${totals.files} files (worst ${totals.worst})`,
   );
 } else {
-  const problems = compare(current, loadBaseline());
-  if (problems.length > 0) {
+  const { blocked, notes } = compare(current, loadBaseline(), changed);
+  if (notes.length > 0) {
+    console.log(
+      "complexity: better than the baseline — run `node scripts/check-complexity.mjs --update-baseline` to lock it in:",
+    );
+    for (const note of notes) console.log(`  - ${note}`);
+  }
+  if (blocked.length > 0) {
     console.error("complexity ratchet failed:");
-    for (const problem of problems) console.error(`  - ${problem}`);
+    for (const problem of blocked) console.error(`  - ${problem}`);
     process.exit(1);
   }
   console.log(
-    `complexity: ${totals.count} functions at or above ${BUDGET} in ${totals.files} files (worst ${totals.worst}), all within the baseline`,
+    `complexity: ${scope} — ${totals.count} functions at or above ${BUDGET} in ${totals.files} files (worst ${totals.worst}), all within the baseline`,
   );
 }

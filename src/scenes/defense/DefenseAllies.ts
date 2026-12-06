@@ -11,6 +11,7 @@ import {
 import { DEFENSE_MAP } from "../../config/defense";
 import { playerTuning } from "../../config/player";
 import { worldUnit } from "../../config/worldScale";
+import { gameplayRandom } from "../../core/rng";
 import {
   gearAllySource,
   gearArmourReduction,
@@ -35,17 +36,18 @@ import {
   type AllyKind,
   type AllySpec,
 } from "../../entities/Ally";
+import type { AllyHudDisposition } from "../../ui/hud/allyNameplate";
 
 /** World units: with nothing in reach, the zombie walks back inside this ring. */
-const ZOMBIE_LEASH_WU = 120;
+export const ZOMBIE_LEASH_WU = 180;
 /** World units: how close to the player counts as back inside the ring. */
 const ZOMBIE_RETURN_STOP_WU = 24;
 /** World units: the zombie chases the closest enemy within this reach of itself. */
-const ZOMBIE_PICK_RANGE_WU = 220;
+export const ZOMBIE_PICK_RANGE_WU = 320;
 /** World units: how close a waypoint counts as reached (`enemy-ai.json` pathing). */
 const ZOMBIE_WAYPOINT_WU = 14;
 /** World units: the wraith comes back when it drifts this far away. */
-const WRAITH_LEASH_WU = 300;
+export const WRAITH_LEASH_WU = 420;
 /** World units: how close the wraith settles to the player when idle. */
 const WRAITH_STANDOFF_WU = 46;
 
@@ -76,6 +78,8 @@ export type AllyReviveState = {
   zombies: number;
   canRaise: boolean;
 };
+
+export type { AllyHudDisposition };
 
 /**
  * The night's risen allies. One controller owns both bodies: spawn at night
@@ -178,6 +182,23 @@ export class DefenseAllies {
     };
   }
 
+  /** What the leash icon should show above this ally's HP bar. */
+  dispositionFor(ally: AllyInstance): AllyHudDisposition {
+    const p = this.host.player();
+    const toPlayer = Math.hypot(p.x - ally.sprite.x, p.y - ally.sprite.y);
+    if (ally.kind === "wraith") {
+      const leash = this.host.wu(WRAITH_LEASH_WU);
+      if (ally.leashRecallHud || toPlayer > leash) return "leash_recall";
+      if (this.wraithHoldEnemy(ally)) return "attacking";
+      return "idle_follow";
+    }
+    const target = this.pickClosest(ally, this.host.wu(ZOMBIE_PICK_RANGE_WU));
+    if (target) return "attacking";
+    const leash = this.host.wu(ZOMBIE_LEASH_WU);
+    if (ally.leashRecallHud || toPlayer > leash) return "leash_recall";
+    return "idle_follow";
+  }
+
   /** The frame step: movement, swings, ally deaths. */
   tick(deltaMs: number): void {
     const now = this.host.timeNow();
@@ -229,24 +250,46 @@ export class DefenseAllies {
   private tetherZombie(ally: AllyInstance, deltaMs: number): void {
     const p = this.host.player();
     const toPlayer = Math.hypot(p.x - ally.sprite.x, p.y - ally.sprite.y);
-    if (toPlayer <= this.host.wu(ZOMBIE_LEASH_WU)) return;
+    const leash = this.host.wu(ZOMBIE_LEASH_WU);
+    if (toPlayer <= leash) {
+      ally.leashRecallHud = false;
+      return;
+    }
+    ally.leashRecallHud = true;
     this.pathTo(ally, p.x, p.y, deltaMs, this.host.wu(ZOMBIE_RETURN_STOP_WU));
+  }
+
+  /** Any living wraith's hold id — so a body recalled on the leash still fights. */
+  private squadWraithHoldId(): string | null {
+    for (const a of this.allies) {
+      if (a.kind === "wraith" && a.damageable.alive && a.holdId) {
+        return a.holdId;
+      }
+    }
+    return null;
+  }
+
+  private wraithHoldEnemy(ally: AllyInstance): EnemyInstance | undefined {
+    const holdId = ally.holdId ?? this.squadWraithHoldId();
+    if (!holdId) return undefined;
+    return this.host
+      .enemies()
+      .find((e) => e.id === holdId && e.damageable.alive);
   }
 
   private tickWraith(ally: AllyInstance, deltaMs: number, now: number): void {
     const p = this.host.player();
     const leash = this.host.wu(WRAITH_LEASH_WU);
     const toPlayer = Math.hypot(p.x - ally.sprite.x, p.y - ally.sprite.y);
+    const standoff = this.host.wu(WRAITH_STANDOFF_WU);
     if (toPlayer > leash) {
-      ally.holdId = null;
-      this.walkTo(ally, p.x, p.y, deltaMs, this.host.wu(WRAITH_STANDOFF_WU));
+      // The leash pulls the body home; it does not forget what the player hit.
+      ally.leashRecallHud = true;
+      this.walkTo(ally, p.x, p.y, deltaMs, standoff);
       return;
     }
-    const hold = ally.holdId
-      ? this.host
-          .enemies()
-          .find((e) => e.id === ally.holdId && e.damageable.alive)
-      : undefined;
+    if (toPlayer <= standoff) ally.leashRecallHud = false;
+    const hold = this.wraithHoldEnemy(ally);
     if (!hold) ally.holdId = null;
     if (!hold) {
       this.walkTo(ally, p.x, p.y, deltaMs, this.host.wu(WRAITH_STANDOFF_WU));
@@ -445,7 +488,9 @@ export class DefenseAllies {
     enemy: EnemyInstance,
     now: number,
   ): void {
-    const crit = Math.random() * 100 < ally.spec.critChancePct;
+    // Enemy kits roll crits from the seeded gameplay stream; an ally crit
+    // must draw from it too, or a ?seed= replay diverges.
+    const crit = gameplayRandom() * 100 < ally.spec.critChancePct;
     const amount =
       ally.spec.damage * (crit ? 1 + ally.spec.critDamagePct / 100 : 1);
     applyDamage(

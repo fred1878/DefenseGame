@@ -1,12 +1,13 @@
 import type Phaser from "phaser";
 import { describe, expect, it, vi } from "vitest";
-import { getSpellCatalog } from "../../content/spells";
+import { getSpellCatalog, spellById } from "../../content/spells";
 import type { TalentCatalog } from "../../talents/talentTypes";
 import { gearFixture } from "../../test/gearFixture";
 import { asScene, fakeScene } from "../../test/fakeScene";
 import {
   renderSpellCard,
   spellCardModel,
+  spellCardSchoolLabel,
   type SpellCardRow,
 } from "./SpellBarSortSpellCard";
 
@@ -88,6 +89,12 @@ const amount = (v: number) => {
   const rounded = Math.round(v * 10) / 10;
   return Number.isInteger(rounded) ? `${rounded}` : rounded.toFixed(1);
 };
+
+describe("spellCardSchoolLabel", () => {
+  it("uses pool school instead of damage type for Shadowform", () => {
+    expect(spellCardSchoolLabel(spellById("shadowform")!)).toBe("Shadow");
+  });
+});
 
 describe("spellCardModel", () => {
   it("shows the authored numbers when nothing boosts the spell", () => {
