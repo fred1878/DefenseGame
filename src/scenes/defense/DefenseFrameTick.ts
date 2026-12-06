@@ -15,6 +15,7 @@ import {
   gearWallbondRangeWu,
 } from "../../gear/gearRuntime";
 import { playerBodyRadiusPx } from "../../entities/entityPhysics";
+import { meleeKnockbackWuForFrame } from "../../e2e/meleeKnockbackOverride";
 import { e2eWallHpOverride } from "../../e2e/wallHpOverride";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { NavGrid } from "../../pathfinding/grid";
@@ -189,10 +190,14 @@ export function tickDefensePlayer(
   h.combat.syncMeleeSwipeFx();
 
   // Skips dead enemies itself; no per-frame filtered copy needed.
+  const meleeKnockbackWu = meleeKnockbackWuForFrame(
+    h.scene.registry,
+    playerTuning().meleeKnockbackWu,
+  );
   run.player.damageEnemiesInArc(
     run.enemies,
     playerTuning().meleeDamage,
-    h.wu(playerTuning().meleeKnockbackWu),
+    h.wu(meleeKnockbackWu),
     (enemy, damage) => h.onWeaponHit(enemy.id, damage, "melee"),
     () => meleeHitMultiplier(h.scene.time.now),
     () => crushingBlowKnockbackMul(),
