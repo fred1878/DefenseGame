@@ -737,11 +737,19 @@ describe("Config Studio talent prerequisites", () => {
     expect(at(after, requiresPath)).toBeUndefined();
     q("[data-act='json-close']").click();
 
-    // A row add/remove stays pending until Save or Revert, like every other row.
-    q<HTMLButtonElement>("[data-act='revert']").click();
+    // Added and removed again is no change at all, so it settles without a save.
     expect(dirtyFlag()).toBe("all changes saved");
     expect(
       document.querySelector("#page .talent-inspector [data-act='require-del']"),
     ).toBeNull();
+
+    // Removing a link the file did have is still a pending change.
+    const linked = tree.nodes.find((entry) => entry.requires?.length);
+    if (!linked) throw new Error("no node in the first tree has a prerequisite");
+    q<HTMLButtonElement>(`[data-act='node'][data-id="${linked.id}"]`).click();
+    q<HTMLButtonElement>("#page .talent-inspector [data-act='require-del']").click();
+    expect(dirtyFlag()).toBe("1 unsaved");
+    q<HTMLButtonElement>("[data-act='revert']").click();
+    expect(dirtyFlag()).toBe("all changes saved");
   });
 });

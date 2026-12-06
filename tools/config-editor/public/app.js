@@ -1621,19 +1621,41 @@
     return doc;
   }
 
+  function dataKeyOf(pageId) {
+    const page = PAGES.find((p) => p.id === pageId);
+    return page ? DATA_KEYS[page.id] || page.id : null;
+  }
+
   /**
    * Does this path hold the value its file was loaded with? A path that resolves in
    * neither document (`add.<key>`, `obstacles.remove`) is bookkeeping for a row that
    * was added or removed, so it is never settled here and keeps its entry.
    */
   function matchesLoaded(pageId, path) {
-    const page = PAGES.find((p) => p.id === pageId);
-    const dataKey = page ? DATA_KEYS[page.id] || page.id : null;
+    const dataKey = dataKeyOf(pageId);
     if (!dataKey) return false;
     const before = valueAt(loadedDoc(dataKey), path);
     const after = valueAt(pageRoot(pageId), path);
     if (before === undefined && after === undefined) return false;
     return JSON.stringify(before) === JSON.stringify(after);
+  }
+
+  /**
+   * Forget the markers under a row that the file never had and the live tree no longer
+   * has either: a row added and then removed again is not a change, but its paths
+   * resolve in neither document, so `matchesLoaded` cannot settle them on its own.
+   * Only the code that removed the row knows both sides are empty. A deletion of a row
+   * the file did have keeps its entry, so this is a no-op for it.
+   */
+  function forgetAbsentRow(pageId, path) {
+    if (valueAt(pageRoot(pageId), path) !== undefined) return;
+    const dataKey = dataKeyOf(pageId);
+    if (!dataKey || valueAt(loadedDoc(dataKey), path) !== undefined) return;
+    const key = `${pageId}:${path}`;
+    for (const entry of [...changedPaths]) {
+      if (entry === key || entry.startsWith(`${key}.`)) changedPaths.delete(entry);
+    }
+    reconcileEdits();
   }
 
   /**
@@ -2048,7 +2070,10 @@
     if (!node || !link) return;
     node.requires.splice(index, 1);
     if (!node.requires.length) delete node.requires;
-    structural(`trees.${treeIndex}.nodes.${nodeIndex}.requires`);
+    const path = `trees.${treeIndex}.nodes.${nodeIndex}.requires`;
+    structural(path);
+    // A link added and then removed puts the node back where the file started.
+    forgetAbsentRow(state.page, path);
     refresh();
     toast(`Removed the ${link.node} prerequisite from ${node.name}`);
   }
