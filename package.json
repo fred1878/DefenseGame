@@ -22,6 +22,7 @@
     "check:data": "node scripts/check-config-data.mjs",
     "docs:sync": "node scripts/sync-config-docs.mjs",
     "check:coverage": "node scripts/check-coverage-baseline.mjs",
+    "check:sim-stamp": "node scripts/check-sim-stamp.mjs",
     "test": "vitest run",
     "test:sim": "vitest run --config vitest.sim.config.ts",
     "perf": "PERF=1 vitest run src/scenes/defense/DefenseEnemyTick.perf.test.ts src/scenes/defense/DefenseUiFrame.perf.scene.test.ts",
