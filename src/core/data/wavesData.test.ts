@@ -26,6 +26,7 @@ type Group = {
   count: number;
   atMs: number;
   intervalMs: number;
+  hpMul?: number;
 };
 
 type Wave = { rewardGold: number; groups: Group[] };
@@ -36,7 +37,7 @@ const readJson = <T>(name: string): T =>
   JSON.parse(readFileSync(path.join(dataDir, name), "utf8")) as T;
 
 const waves = readJson<Record<string, Wave>>("waves.json");
-const enemies = readJson<Record<string, unknown>>("enemies.json");
+const enemies = readJson<Record<string, { hp: number }>>("enemies.json");
 const nightNumbers = Object.keys(waves)
   .map(Number)
   .sort((a, b) => a - b);
@@ -58,6 +59,18 @@ const bodiesIn = (night: number): number =>
     0,
   );
 
+/** The night's HP pool as `enemy-challenge.mjs` prices it: tier rows, with any
+ * group `hpMul` folded in. Nights fielding a no-op `hpMul: 1` land unchanged. */
+const hpIn = (night: number): number =>
+  Math.round(
+    (waves[String(night)]?.groups ?? []).reduce(
+      (total, group) =>
+        total +
+        (enemies[group.enemyId]?.hp ?? 0) * group.count * (group.hpMul ?? 1),
+      0,
+    ),
+  );
+
 const wavesDoc = readFileSync(
   path.join(process.cwd(), "docs/WAVES.md"),
   "utf8",
@@ -65,10 +78,9 @@ const wavesDoc = readFileSync(
 
 /**
  * Rows of the `| Night | rewardGold | Summary |` table in `docs/WAVES.md`.
- * The summaries are prose about composition and are not held to the data here:
- * most rows were authored against an older curve and several still state body
- * and HP totals that no longer match `waves.json`. The reward column is the
- * one every row states exactly, so it is the one this file can hold.
+ * Every row states its reward, body total and HP pool, and the tests below hold
+ * all three to `waves.json`; the rest of the summary is prose about composition
+ * and is not parsed.
  */
 const docRows = (() => {
   const rows = new Map<number, { rewardGold: number; summary: string }>();
@@ -82,6 +94,22 @@ const docRows = (() => {
   }
   return rows;
 })();
+
+/** "8,475 HP" → 8475; anything else → undefined. */
+const documentedHp = (summary: string): number | undefined => {
+  const match = /([\d,]+)\s+HP\b/.exec(summary);
+  const digits = match?.[1]?.replace(/,/g, "");
+  return digits === undefined ? undefined : Number(digits);
+};
+
+/**
+ * "27 bodies (19 tier-2)" or "77 bodies" → 27; anything else → undefined. The
+ * first such phrase wins, because a row can also say "9 tier-3 bodies" later.
+ */
+const documentedBodies = (summary: string): number | undefined => {
+  const digits = /(\d+)\s+(?:tier-\d+\s+)?bodies\b/.exec(summary)?.[1];
+  return digits === undefined ? undefined : Number(digits);
+};
 
 describe("waves.json", () => {
   it("authors every night from 1 to the last one, without gaps", () => {
@@ -182,6 +210,24 @@ describe("docs/WAVES.md", () => {
         docRows.get(night)?.rewardGold,
         `night ${night} documented rewardGold`,
       ).toBe(waves[String(night)]?.rewardGold);
+    }
+  });
+
+  it("matches every documented body total to waves.json", () => {
+    for (const night of nightNumbers) {
+      expect(
+        documentedBodies(docRows.get(night)?.summary ?? ""),
+        `night ${night} documented body total`,
+      ).toBe(bodiesIn(night));
+    }
+  });
+
+  it("matches every documented HP total to waves.json", () => {
+    for (const night of nightNumbers) {
+      expect(
+        documentedHp(docRows.get(night)?.summary ?? ""),
+        `night ${night} documented HP total`,
+      ).toBe(hpIn(night));
     }
   });
 });
