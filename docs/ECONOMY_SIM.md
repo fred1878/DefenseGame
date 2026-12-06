@@ -553,7 +553,10 @@ is only reported when the unperturbed replay wins/loses every one of the
 source run's saves the same way (the report's `reproduced` line): a save
 that replays as a different fight makes a paired slope a comparison of two
 fights, so the report withholds the pairs and keeps the per-variant
-slopes.
+slopes. Campaign-wave spawn positions come from Phaser's global `RND` rather
+than the replay's seeds (see the fixed-step note below), so a campaign-wave
+save can replay as a different fight even when the save and roll seed
+match, and the `reproduced` line then falls short of the full count.
 
 Fights run in fixed steps: once Town has loaded the harness stops the
 browser's frame loop and drives the game itself, 1/60 s of game time per
@@ -561,9 +564,16 @@ frame, headless and as fast as the CPU allows (`src/e2e/fixedStep.ts`,
 e2e API `startFixedStep` / `stepGame` / `stopFixedStep`). The bot acts every
 9 frames (150 ms of game time), the trace is sampled every game second, and
 Math.random is seeded from the night, tier and repeat (`--seed N` changes
-the base seed), so every variant of a save meets the same random rolls. The
-same save then plays the same fight however busy the machine is: 12 fights
-(4 saves × 3 copies) gave one result per save at 8, 2 and 1 workers.
+the base seed), so every variant of a save meets the same rolls and the bot
+and trace follow a fixed schedule. Campaign-wave spawn positions are the
+exception: with `campaignWaves=1` the wave takes `pickWaveSpawnPoint`'s
+random branch, which draws from Phaser's global `RND` — seeded from the wall
+clock at boot, not from `--seed` — so every page load scatters the wave
+differently and a replayed save is a different fight today; it repeats the
+same fight only once the spawn roll comes from the seeded gameplay stream.
+Spawn times, the bot's 150 ms cadence and the trace cadence stay
+deterministic, so the 12 fights (4 saves × 3 copies) at 8, 2 and 1 workers
+measured that schedule, not the spawn layout.
 Result rows carry `stepping: "fixed"`, `seed`, `gameSeconds`, and
 `endWallHp` / `endPlayerHp` (HP on the night's last frame, which shows
 whether the wall or the player fell). A night still running after 20
