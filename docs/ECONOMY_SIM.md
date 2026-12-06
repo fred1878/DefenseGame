@@ -34,8 +34,10 @@ model on those fights (`task: refit`); see "The `crowdControl` 0".
 
 Result files land on the branch tip, so their diff is only the files the run
 recorded. `main` requires a pull request, so when the direct push is rejected
-the commit lands on a `sim/results-<run id>` branch and the step opens the
-pull request that lands it.
+the commit lands on the shared `sim/results` branch and the step opens the
+pull request that lands it, or rewrites the one already open: a later run
+replaces the branch with its own result and updates the same pull request, so
+consecutive runs leave one result pull request rather than one branch each.
 
 Output goes to `sim-output/` (gitignored):
 
