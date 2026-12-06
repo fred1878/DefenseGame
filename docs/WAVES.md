@@ -39,9 +39,18 @@ tier rows are HP-heavy (HP ×1.18–1.49, damage ×1.0–1.50 on eleven of the t
 `grunt_t2`), so it pushed the four nights that got harder down 2–4%. The price charges for the
 concentration instead — `(30 / bodies)^0.5`, so nights 5–8 carry ×1.07–1.20 and 10–12 ×0.84–0.89,
 +12–16% over their factored twins — which prices the swap's average cost but not which nights
-paid it (night 6 fields 21 bodies and wins 90%). Re-authoring the counts is the next pass. The power model reads the new nights closely (predicted 64%, real 72%);
-numbers and residuals in [sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md)
-and the pricing in [ECONOMY_SIM.md](./ECONOMY_SIM.md).
+paid it (that pass's night 6 fielded 21 bodies and won 90%). The shipped counts and rewards that
+followed re-authored the waves (night 6 now fields 25 bodies, night 12 82), and on them the replay
+is no longer the hard side. 240 fixed-step fights (the ten
+`diverse` builds, p10/p50/p90 saves, seed 1, 6 December 2026) win 97 / 90 / 97 / 93 / 97 / 93 /
+97 / 90% on nights 5–12, and the power model under-reads them (predicted 82%, real 94%). That
+sample is smaller than the 30 Nov one and covers the ten varied builds rather than the 27-strategy
+roster, but the builds that lost before now win (no-spend 54% → 83%, destruction 38% → 83%, ranged
+63% → 96%): the re-author roughly doubled rewards along with the counts
+(70 / 85 / 100 / 115 / 130 / 170 / 175 / 200 → 200 / 220 / 240 / 240 / 300 / 320 / 340 / 370), and
+what that gold buys outweighs the extra bodies. Numbers and residuals in
+[sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md) and the pricing in
+[ECONOMY_SIM.md](./ECONOMY_SIM.md).
 
 **Group multipliers.** A group can set `hpMul` (enemy HP; at `gameplay.json`
 `waves.eliteHpMul` or more — currently ×2 — the enemy is an **elite** and its
