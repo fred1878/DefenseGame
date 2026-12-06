@@ -32,6 +32,11 @@ tolerances for the selected strategies), and uploads `sim-output/` as the
 and either sweeps one power-model knob (`task: sweep`) or refits the whole
 model on those fights (`task: refit`); see "The `crowdControl` 0".
 
+Result files land on the branch tip, so their diff is only the files the run
+recorded. `main` requires a pull request, so when the direct push is rejected
+the commit lands on a `sim/results-<run id>` branch and the step opens the
+pull request that lands it.
+
 Output goes to `sim-output/` (gitignored):
 
 | File | Contents |

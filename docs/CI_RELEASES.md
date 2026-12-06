@@ -30,7 +30,7 @@ Every merge to `main` runs **`pages.yml`**, which builds and publishes `dist/` t
 
 **CI dependency caching:** `setup-node` caches **npm** (`~/.npm`) in both jobs. The **e2e** job also caches Playwright **browser binaries** under `~/.cache/ms-playwright`, keyed by runner OS plus `package-lock.json` (so the resolved `@playwright/test` version). `npx playwright install --with-deps chromium` still runs each time; on a cache hit it skips re-downloading browsers.
 | `pages.yml` | Push to `main` | Publish playable site |
-| `sim.yml` | **workflow_dispatch** | Run the economy sim on a runner (runs, seed, strategy, jobs, optional band-tolerance reseeds) and upload `sim-output/` as the `economy-sim` artifact. With **write_baseline** ticked it also rewrites and commits `docs/sim-baselines/economy.json` |
+| `sim.yml` | **workflow_dispatch** | Run the economy sim on a runner (runs, seed, strategy, jobs, optional band-tolerance reseeds) and upload `sim-output/` as the `economy-sim` artifact. With **write_baseline** ticked it also rewrites `docs/sim-baselines/economy.json`, landing the result on the branch tip or on a `sim/results-<run id>` branch and its pull request |
 | `update-behind-prs.yml` | **schedule** (every 15 min) and **workflow_dispatch** | Merge `main` into every open, non-draft PR that has auto-merge enabled, is behind, and has green checks (`PUT /repos/{owner}/{repo}/pulls/{n}/update-branch`), so auto-merge is not blocked by an out-of-date branch. Needs the **`AUTO_UPDATE_TOKEN`** secret (see below) |
 
 **Town atlas drift:** the `verify` job also installs `scripts/requirements.txt` and runs
@@ -40,6 +40,8 @@ from a fresh `--add` build (see [TOWN_ART.md](./TOWN_ART.md)).
 The `verify` job also writes the coverage table — the four gated metrics, their floors and any breach — into the run's **job summary** (`scripts/coverage-job-summary.mjs`), so a red `test:coverage` is diagnosable without opening the job log. CI uploads Actions artifacts: **`vitest-coverage`** (from `verify`), **`economy-sim`** (only from a hand-dispatched `sim.yml` run, retained 14 days) and **`playwright-report`** (on e2e failure, retained 7 days). Hosting is **Pages**.
 
 **The economy sim is not a CI gate.** Nothing runs it on push or on a schedule, and `npm run verify` never touches it. When a sim run is explicitly requested, either run it locally or dispatch **`sim.yml`** (Actions → *Simulation sweeps* → *Run workflow*, mode `economy`) and download the `economy-sim` artifact — the workflow exists because a full sweep can exhaust an agent container (see [ECONOMY_SIM.md](./ECONOMY_SIM.md)).
+
+**Sim results land on the branch, or through a pull request.** A result step commits on the fetched branch tip, so its diff is only the files it recorded, and pushes straight to the branch when it accepts one. `main` requires a pull request, so a rejected push instead publishes that commit on `sim/results-<run id>` (a re-run appends its attempt) and opens its pull request. With the **`AUTO_UPDATE_TOKEN`** secret set the pull request's checks start like any other PR's; without it they wait for an approval.
 
 ---
 

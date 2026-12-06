@@ -79,8 +79,10 @@ on:
         default: ""
 
 permissions:
-  # Read for the checkout; write only so the results steps can commit.
+  # Read for the checkout; write so the results steps can commit, and open the
+  # pull request that lands a result when the branch rejects a direct push.
   contents: write
+  pull-requests: write
 
 concurrency:
   # One group per run, not one group per workflow: GitHub keeps a single
@@ -95,6 +97,14 @@ concurrency:
   # cancelling the run it duplicates.
   group: simulation-${{ inputs.mode }}-${{ inputs.task }}-${{ inputs.knob }}-${{ inputs.values }}-${{ inputs.nights }}-${{ inputs.runs }}-${{ inputs.seed }}-${{ inputs.strategy }}-${{ inputs.reseeds }}-${{ inputs.wall }}-${{ inputs.armour }}-${{ inputs.perturb_runs }}-${{ github.sha }}
   cancel-in-progress: false
+
+env:
+  # The result steps commit and, on a protected branch, open a pull request. A
+  # pull request opened with `GITHUB_TOKEN` starts its checks only after an
+  # approval; `AUTO_UPDATE_TOKEN` (a PAT with Contents + Pull requests write)
+  # starts them like any other pull request.
+  GITHUB_TOKEN: ${{ github.token }}
+  RESULT_TOKEN: ${{ secrets.AUTO_UPDATE_TOKEN }}
 
 jobs:
   sim:
