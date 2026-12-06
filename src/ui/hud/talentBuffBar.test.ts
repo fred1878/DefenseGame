@@ -7,9 +7,11 @@ import {
   buffStackText,
   buffStatusText,
   createTalentBuffBar,
+  prewarmTalentBuffIcons,
   sortedBuffEntries,
   stripEntries,
   talentBuffBarLayout,
+  talentBuffIconArt,
   type TalentBuffEntry,
 } from "./talentBuffBar";
 
@@ -352,6 +354,47 @@ describe("talentBuffBar", () => {
     expect(shown()).toBe(true);
     bar.update([]);
     expect(shown()).toBe(false);
+  });
+
+  it("resolves spell art only when the texture exists", () => {
+    const scene = asScene(fakeScene({ textures: ["spell_icon_rend"] }));
+    expect(
+      talentBuffIconArt(scene, { sheet: "spell", key: "spell_icon_rend" }),
+    ).toEqual({ key: "spell_icon_rend" });
+    expect(
+      talentBuffIconArt(scene, { sheet: "spell", key: "spell_icon_missing" }),
+    ).toBeNull();
+  });
+
+  it("prewarms rounded art one icon per postrender", () => {
+    const scene = fakeScene({ textures: ["talent_icons_48"] });
+    const emits: Record<string, Array<() => void>> = {};
+    const phaserScene = asScene({
+      ...scene,
+      events: {
+        on: (ev: string, fn: () => void) => {
+          if (!emits[ev]) emits[ev] = [];
+          emits[ev]!.push(fn);
+        },
+        off: (ev: string, fn: () => void) => {
+          const list = emits[ev];
+          if (!list) return;
+          const at = list.indexOf(fn);
+          if (at >= 0) list.splice(at, 1);
+        },
+      },
+    } as never);
+    const stop = prewarmTalentBuffIcons(phaserScene, [
+      { sheet: "talent", name: "armadillo" },
+      { sheet: "talent", name: "spears" },
+    ]);
+    expect(emits.postrender).toHaveLength(1);
+    const tick = () => emits.postrender![0]!();
+    tick();
+    tick();
+    tick();
+    expect(emits.postrender).toHaveLength(0);
+    stop();
   });
 
   it("bakes a rounded black tile behind the art, so no mask filter is needed", () => {
