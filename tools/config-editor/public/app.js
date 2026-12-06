@@ -957,26 +957,33 @@
   /** The parent nodes a node needs, picked from its own tree. */
   function nodeRequires(node, tree, base) {
     const reqs = node.requires || [];
-    if (!reqs.length) return `<div class="k">No prerequisites — the station gate is the only lock.</div>`;
+    const addLink = `<div class="card-actions"><button class="btn subtle small" data-act="require-add">+ Add prerequisite</button></div>`;
+    if (!reqs.length) return `<div class="k">No prerequisites — the station gate is the only lock.</div>${addLink}`;
     // A node cannot require itself, so it is left out of the list; a parent that
     // is not in this tree still shows, so the loaded value is never hidden.
     const ids = tree.nodes.map((n) => n.id).filter((id) => id !== node.id);
     return `<div class="subhead">Requires</div>${reqs.map((req, i) => at([...base, "requires", i], () => `<div class="subblock">
       ${field({ key: "node", value: req.node, type: "enum", options: req.node && !ids.includes(req.node) ? [req.node, ...ids] : ids, label: "Parent node" })}
       ${field({ key: "minRank", value: req.minRank, label: "Min rank" })}
-    </div>`)).join("")}`;
+      <div class="card-actions"><button class="btn subtle danger small" data-act="require-del" data-idx="${i}">Remove</button></div>
+    </div>`)).join("")}${addLink}`;
+  }
+
+  /** The node the inspector edits; the tree's first node stands in when none is picked. */
+  function selectedNode() {
+    const trees = D.talents.trees;
+    const tree = trees.find((x) => x.id === state.tree) || trees[0];
+    const nodeIndex = Math.max(0, (tree?.nodes || []).findIndex((n) => n.id === state.node));
+    return { tree, node: tree?.nodes?.[nodeIndex], treeIndex: trees.indexOf(tree), nodeIndex };
   }
 
   function renderTalents() {
     const t = D.talents;
-    const tree = t.trees.find((x) => x.id === state.tree) || t.trees[0];
+    const { tree, node, treeIndex, nodeIndex } = selectedNode();
     const cfg = t.config;
     const gates = cfg.rowGates || [];
     const stations = new Map();
     for (const n of tree.nodes) stations.set(n.station || 1, [...(stations.get(n.station || 1) || []), n]);
-    const node = tree.nodes.find((n) => n.id === state.node) || tree.nodes[0];
-    const treeIndex = t.trees.indexOf(tree);
-    const nodeIndex = tree.nodes.indexOf(node);
     const nodeAt = ["trees", treeIndex, "nodes", nodeIndex];
 
     const treeTabs = t.trees
@@ -993,6 +1000,12 @@
       </div>`)
       .join("");
 
+    const tierBlocks = (tree.attunement || []).map((tier, i) => at(["trees", treeIndex, "attunement", i], () => `<div class="subblock">
+      <div class="subhead">Tier ${i + 1}</div>
+      ${objectList(tier.modifiers, [...PATH, "modifiers"], "Modifier")}
+      ${objectList(tier.procs, [...PATH, "procs"], "Proc")}
+    </div>`)).join("");
+
     const inspector = `<aside class="talent-inspector desktop-only stack">
       ${card("Node", `<div class="node-title">${esc(node.name)}</div>
         <div class="k">${esc(node.id)} · ${esc(node.icon || "no icon")}</div>
@@ -1002,7 +1015,6 @@
         <div class="card-actions">
           <button class="btn subtle danger small" data-act="node-del" data-id="${esc(node.id)}">Delete node</button>
         </div>`)}
-      ${card("Attunement", `<div class="mod-list">${tree.attunement.map((a, i) => `<div class="mod-row"><span>Tier ${i + 1}</span><b>${(a.modifiers || []).map((m) => `${m.stat} +${m.value}`).join(", ")}</b></div>`).join("")}</div>`, tree.name)}
     </aside>`;
 
     return pageHead("Talents", `${counts.talents} nodes`,
@@ -1014,6 +1026,8 @@
         ${field({ key: "pointsPerNightWon", value: cfg.pointsPerNightWon, label: "Per night won" })}
         ${field({ key: "treeCap", value: cfg.treeCap, label: "Tree cap" })}`)}
       </div>
+      <div class="spaced">${card("Attunement", `<div class="grid-3">${tierBlocks}</div>
+        <div class="k">A tier is one passive set the whole tree shares: modifiers, or a proc.</div>`, tree.name)}</div>
       <div class="talent-layout">
         <div>${stationBlocks}</div>
         ${inspector}
@@ -1607,19 +1621,59 @@
     return doc;
   }
 
+  function dataKeyOf(pageId) {
+    const page = PAGES.find((p) => p.id === pageId);
+    return page ? DATA_KEYS[page.id] || page.id : null;
+  }
+
   /**
    * Does this path hold the value its file was loaded with? A path that resolves in
    * neither document (`add.<key>`, `obstacles.remove`) is bookkeeping for a row that
    * was added or removed, so it is never settled here and keeps its entry.
    */
   function matchesLoaded(pageId, path) {
-    const page = PAGES.find((p) => p.id === pageId);
-    const dataKey = page ? DATA_KEYS[page.id] || page.id : null;
+    const dataKey = dataKeyOf(pageId);
     if (!dataKey) return false;
     const before = valueAt(loadedDoc(dataKey), path);
     const after = valueAt(pageRoot(pageId), path);
     if (before === undefined && after === undefined) return false;
     return JSON.stringify(before) === JSON.stringify(after);
+  }
+
+  /** A marker path neither the file nor the live page resolves, like `add.<id>`. */
+  function resolvesNowhere(pageId, path) {
+    const dataKey = dataKeyOf(pageId);
+    if (!dataKey) return false;
+    return (
+      valueAt(pageRoot(pageId), path) === undefined &&
+      valueAt(loadedDoc(dataKey), path) === undefined
+    );
+  }
+
+  /** Is the whole page back to the document its file loaded, value for value? */
+  function pageMatchesLoaded(pageId) {
+    const dataKey = dataKeyOf(pageId);
+    const loaded = dataKey ? loadedDoc(dataKey) : null;
+    if (!loaded) return false;
+    return JSON.stringify(pageRoot(pageId)) === JSON.stringify(loaded);
+  }
+
+  /**
+   * Forget the markers under a row that the file never had and the live tree no longer
+   * has either: a row added and then removed again is not a change, but its paths
+   * resolve in neither document, so `matchesLoaded` cannot settle them on its own.
+   * Only the code that removed the row knows both sides are empty. A deletion of a row
+   * the file did have keeps its entry, so this is a no-op for it.
+   */
+  function forgetAbsentRow(pageId, path) {
+    if (valueAt(pageRoot(pageId), path) !== undefined) return;
+    const dataKey = dataKeyOf(pageId);
+    if (!dataKey || valueAt(loadedDoc(dataKey), path) !== undefined) return;
+    const key = `${pageId}:${path}`;
+    for (const entry of [...changedPaths]) {
+      if (entry === key || entry.startsWith(`${key}.`)) changedPaths.delete(entry);
+    }
+    reconcileEdits();
   }
 
   /**
@@ -1628,12 +1682,29 @@
    */
   function reconcileEdits() {
     const pages = new Set();
+    const stuck = new Set();
     for (const entry of [...changedPaths]) {
       const cut = entry.indexOf(":");
       if (cut < 1) continue;
       const pageId = entry.slice(0, cut);
-      if (matchesLoaded(pageId, entry.slice(cut + 1))) changedPaths.delete(entry);
-      else pages.add(pageId);
+      const path = entry.slice(cut + 1);
+      if (matchesLoaded(pageId, path)) {
+        changedPaths.delete(entry);
+        continue;
+      }
+      pages.add(pageId);
+      if (resolvesNowhere(pageId, path)) stuck.add(pageId);
+    }
+    // A row added and removed again leaves markers like `add.<id>` or `groups.remove`,
+    // which name no value either document has, so no single path can settle them.
+    // When the page's whole document is back to its file, nothing on it is pending.
+    for (const pageId of stuck) {
+      if (!pageMatchesLoaded(pageId)) continue;
+      const prefix = `${pageId}:`;
+      for (const entry of [...changedPaths]) {
+        if (entry.startsWith(prefix)) changedPaths.delete(entry);
+      }
+      pages.delete(pageId);
     }
     state.dirtyPages = pages;
     state.dirty = changedPaths.size;
@@ -1880,6 +1951,13 @@
     if (!confirm(`Remove ${group.enemyId} ×${group.count} from night ${state.night}?`)) return;
     night.groups.splice(index, 1);
     state.group = Math.max(0, Math.min(index, night.groups.length - 1));
+    // An emptied list is dropped so a night the file has without groups reads like it;
+    // a night the file ships with `groups: []` keeps the key it had.
+    if (!night.groups.length) {
+      const loadedNight = loadedDoc("waves")?.[state.night];
+      if (loadedNight && Object.hasOwn(loadedNight, "groups")) night.groups = [];
+      else delete night.groups;
+    }
     buildPages();
     structural("groups.remove");
     refresh();
@@ -2006,6 +2084,40 @@
     renderNav();
     updateCrumb(pageOf(state.page));
     toast(`Deleted ${node.name} from ${tree.name}`);
+  }
+
+  /** Add a prerequisite link; the nearest earlier station is the usual parent. */
+  function addRequirement() {
+    const { tree, node, treeIndex, nodeIndex } = selectedNode();
+    if (!tree || !node) return toast("Pick a node first");
+    const taken = new Set((node.requires || []).map((r) => r.node));
+    const others = tree.nodes.filter((n) => n.id !== node.id && !taken.has(n.id));
+    if (!others.length) return toast(`Every other node in ${tree.name} is already a prerequisite`);
+    const station = node.station || 1;
+    const earlier = others
+      .filter((n) => (n.station || 1) < station)
+      .sort((a, b) => (b.station || 1) - (a.station || 1))[0];
+    const parent = earlier || others[0];
+    if (!Array.isArray(node.requires)) node.requires = [];
+    node.requires.push({ node: parent.id, minRank: 1 });
+    structural(`trees.${treeIndex}.nodes.${nodeIndex}.requires`);
+    refresh();
+    toast(`Prerequisite added to ${node.name} — pick its parent`);
+  }
+
+  /** Drop one link; an emptied list is removed so the node reads like the file again. */
+  function removeRequirement(index) {
+    const { node, treeIndex, nodeIndex } = selectedNode();
+    const link = node?.requires?.[index];
+    if (!node || !link) return;
+    node.requires.splice(index, 1);
+    if (!node.requires.length) delete node.requires;
+    const path = `trees.${treeIndex}.nodes.${nodeIndex}.requires`;
+    structural(path);
+    // A link added and then removed puts the node back where the file started.
+    forgetAbsentRow(state.page, path);
+    refresh();
+    toast(`Removed the ${link.node} prerequisite from ${node.name}`);
   }
 
   function addBuilding() {
@@ -3006,6 +3118,8 @@
     if (act === "slot-add") return addSlot();
     if (act === "slot-del") return removeSlot(Number(target.dataset.idx));
     if (act === "node-del") return deleteNode(target.dataset.id);
+    if (act === "require-add") return addRequirement();
+    if (act === "require-del") return removeRequirement(Number(target.dataset.idx));
     if (act === "enemy-dup") return duplicateEnemy(target.dataset.id);
     if (act === "enemy-del") return deleteEnemy(target.dataset.id);
     if (act === "group-dup") return duplicateGroup(Number(target.dataset.idx));
