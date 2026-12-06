@@ -381,10 +381,43 @@ export type RollItemOptions = {
   types?: readonly ItemType[];
   /** Where the roll came from; applies `uniqueChanceBySource` (`items.json`). */
   source?: ItemRollSource;
+  /**
+   * Uniques the save already carries, plus any another stock row or shop is
+   * already showing. A roll that lands on one is rerolled in full — rarity
+   * included — so the replacement is whatever the source normally rolls, not
+   * necessarily another unique. After `CLAIMED_UNIQUE_REROLLS` attempts the
+   * roll gives up (null) rather than hand out a duplicate.
+   */
+  claimedUniques?: ReadonlySet<string>;
 };
 
-/** Random item at `itemLevel`: rarity, base and affixes from the catalog. */
+/**
+ * Full rerolls one item may take when it keeps landing on a claimed unique.
+ * Rejection sampling keeps the roll's normal odds among the items that are
+ * still available.
+ */
+const CLAIMED_UNIQUE_REROLLS = 6;
+
+/**
+ * Random item at `itemLevel`: rarity, base and affixes from the catalog. A roll
+ * that lands on a claimed unique rerolls the whole item, so a unique the player
+ * already owns can never be rolled again.
+ */
 export function rollItem(
+  catalog: GearCatalog,
+  rng: Rng,
+  opts: RollItemOptions,
+): ItemDraft | null {
+  for (let attempt = 0; ; attempt++) {
+    const draft = rollItemOnce(catalog, rng, opts);
+    if (!draft?.uniqueId || !opts.claimedUniques?.has(draft.uniqueId)) {
+      return draft;
+    }
+    if (attempt + 1 >= CLAIMED_UNIQUE_REROLLS) return null;
+  }
+}
+
+function rollItemOnce(
   catalog: GearCatalog,
   rng: Rng,
   opts: RollItemOptions,

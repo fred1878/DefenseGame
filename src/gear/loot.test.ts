@@ -12,6 +12,7 @@ import {
   rollNightDrops,
   setLootConfig,
   type LootConfig,
+  type LootTable,
 } from "./loot";
 import { createRng } from "../core/rng";
 
@@ -127,10 +128,12 @@ describe("loot rolls", () => {
   it("drops nothing when the base pool is empty or the table is missing", () => {
     const empty = { ...catalog, bases: {} };
     expect(rollLoot(empty, table, 1, createRng(1))).toEqual([]);
-    expect(rollNightDrops(catalog, false, 1, createRng(1), loot)).toEqual([]);
-    expect(rollNightDrops(catalog, true, 1, createRng(1), loot)).toHaveLength(
-      2,
+    expect(rollNightDrops(catalog, false, 1, createRng(1), { loot })).toEqual(
+      [],
     );
+    expect(
+      rollNightDrops(catalog, true, 1, createRng(1), { loot }),
+    ).toHaveLength(2);
   });
 
   it("adds drops to the bag and sells overflow", () => {
@@ -146,6 +149,67 @@ describe("loot rolls", () => {
     expect(r.soldCount).toBe(2);
     expect(r.soldGold).toBe(10);
     expect(r.save.gold).toBe(20);
+  });
+
+  it("rerolls a unique the save already carries", () => {
+    // Legendary rolls are the fixture's one unique (Flamebrand); an epic roll
+    // is a plain item, so a reroll has somewhere to land.
+    const table: LootTable = {
+      minRolls: 1,
+      maxRolls: 1,
+      minItemLevelOffset: 0,
+      maxItemLevelOffset: 0,
+      rarityByLevel: [{ fromLevel: 6, weights: { legendary: 1, epic: 3 } }],
+    };
+    const owned = new Set(["flamebrand"]);
+    let sawOwnedUnique = false;
+    for (let seed = 1; seed <= 200 && !sawOwnedUnique; seed++) {
+      const plain = rollLoot(catalog, table, 6, createRng(seed));
+      if (plain[0]?.uniqueId !== "flamebrand") continue;
+      sawOwnedUnique = true;
+      const rolled = rollLoot(catalog, table, 6, createRng(seed), owned);
+      expect(rolled[0]?.uniqueId).not.toBe("flamebrand");
+    }
+    expect(sawOwnedUnique).toBe(true);
+  });
+
+  it("keeps one copy when a night rolls the same unique twice", () => {
+    const table: LootTable = {
+      minRolls: 2,
+      maxRolls: 2,
+      minItemLevelOffset: 0,
+      maxItemLevelOffset: 0,
+      rarityByLevel: [{ fromLevel: 6, weights: { legendary: 1 } }],
+    };
+    // Both rolls are Flamebrand, so the second one is dropped rather than
+    // handing the player two copies of one unique.
+    expect(
+      rollLoot(catalog, table, 6, createRng(1)).map((d) => d.uniqueId),
+    ).toEqual(["flamebrand"]);
+  });
+
+  it("never drops an owned unique at the end of a night", () => {
+    const raw = lootRaw();
+    raw.tables = {
+      nightWon: {
+        minRolls: 1,
+        maxRolls: 1,
+        minItemLevelOffset: 0,
+        maxItemLevelOffset: 0,
+        rarityByLevel: [{ fromLevel: 6, weights: { legendary: 1 } }],
+      },
+    };
+    const nightLoot = normalizeLoot(raw);
+    const owned = new Set(["flamebrand"]);
+    expect(
+      rollNightDrops(catalog, true, 6, createRng(1), { loot: nightLoot }),
+    ).toHaveLength(1);
+    expect(
+      rollNightDrops(catalog, true, 6, createRng(1), {
+        loot: nightLoot,
+        claimedUniques: owned,
+      }),
+    ).toEqual([]);
   });
 
   it("uses the active config, falling back to the bundled file", () => {

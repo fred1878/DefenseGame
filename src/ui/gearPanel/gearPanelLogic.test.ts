@@ -1,12 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { normalizeLoot } from "../../core/data/normalizeLoot";
+import { createRng } from "../../core/rng";
+import { createUniqueItem } from "../../gear/itemGen";
 import { sellValue } from "../../gear/itemStats";
-import { blacksmithOffers, offerPrice } from "../../gear/shops";
+import {
+  blacksmithOffers,
+  ensureShopStock,
+  offerPrice,
+  type ShopOffer,
+} from "../../gear/shops";
 import { gearFixture } from "../../test/gearFixture";
 import {
   inventoryPanelCtx,
   owned,
   panelBuildings,
+  panelCatalog,
   panelSave,
   panelShopCtx,
   shopPanelCtx,
@@ -112,6 +120,58 @@ describe("gearPanelLogic lists", () => {
       { kind: "consumable", id: "fire_bomb", qty: 2 },
     ];
     expect(shopEntries(trader, save).map((e) => e.key)).toEqual([2]);
+  });
+
+  it("splits a unique between the two grids and hides the one you own", () => {
+    const smithCtx = shopPanelCtx("blacksmith");
+    const traderCtx = shopPanelCtx("trader");
+    const ember = (): ShopOffer => ({
+      kind: "item",
+      qty: 1,
+      item: createUniqueItem(panelCatalog, "emberbrand", 8),
+    });
+    const uniques = (c: GearPanelContext, save: ReturnType<typeof panelSave>) =>
+      shopEntries(c, save).flatMap((e) =>
+        e.kind === "item" && e.item.item.uniqueId ? [e.item.item.uniqueId] : [],
+      );
+
+    // Unhealed stock (a save written before the rule spanned both shops):
+    // the forge grid still cannot show the trader's copy.
+    const stale = panelSave(8);
+    stale.shops = {
+      trader: [ember()],
+      blacksmith: [ember()],
+      requests: [],
+    };
+    expect(uniques(traderCtx, stale)).toEqual(["emberbrand"]);
+    expect(uniques(smithCtx, stale)).toEqual([]);
+
+    const fresh = panelSave(8);
+    fresh.shops = {
+      trader: [ember(), ember()],
+      blacksmith: [ember()],
+      requests: [],
+    };
+    const stocked = ensureShopStock(fresh, panelShopCtx, createRng(2));
+    // One copy on the trader grid; the forge keeps no second copy of it.
+    expect(uniques(traderCtx, stocked)).toEqual(["emberbrand"]);
+    expect(uniques(smithCtx, stocked)).toEqual([]);
+
+    const worn = panelSave(8, 5000, [
+      owned(1, "steel_sword", {
+        rarity: "legendary",
+        itemLevel: 8,
+        uniqueId: "emberbrand",
+      }),
+    ]);
+    worn.shops = {
+      trader: [ember()],
+      blacksmith: [ember()],
+      requests: [],
+    };
+    const healed = ensureShopStock(worn, panelShopCtx, createRng(2));
+    expect(uniques(traderCtx, healed)).toEqual([]);
+    expect(uniques(smithCtx, healed)).toEqual([]);
   });
 
   it("lists carried consumables for the inventory tab", () => {

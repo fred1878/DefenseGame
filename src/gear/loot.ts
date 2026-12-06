@@ -74,14 +74,20 @@ export function rollCount(table: LootTable, rng: Rng): number {
 /**
  * Roll a loot table at `level` (night number today; adventure areas later).
  * Returns item drafts; add them with `addLootToSave`.
+ *
+ * A unique is one of a kind: a roll that lands on one in `claimedUniques`
+ * (what the save already carries) is rerolled in full, and each accepted drop
+ * joins that set, so one night can never drop the same unique twice either.
  */
 export function rollLoot(
   catalog: GearCatalog,
   table: LootTable,
   level: number,
   rng: Rng,
+  claimedUniques?: ReadonlySet<string>,
 ): ItemDraft[] {
   const out: ItemDraft[] = [];
+  const claimed = new Set(claimedUniques ?? []);
   const rolls = rollCount(table, rng);
   for (let i = 0; i < rolls; i++) {
     const itemLevel = Math.max(
@@ -92,11 +98,22 @@ export function rollLoot(
       itemLevel,
       rarityWeights: rarityWeightsAt(table, itemLevel),
       source: "loot",
+      claimedUniques: claimed,
     });
-    if (item) out.push(item);
+    if (!item) continue;
+    if (item.uniqueId) claimed.add(item.uniqueId);
+    out.push(item);
   }
   return out;
 }
+
+/** Config and ownership for an end-of-night drop roll. */
+export type NightDropOptions = {
+  /** Loot config; defaults to the active one (`loot.json`). */
+  loot?: LootConfig;
+  /** Uniques the save carries; a drop never duplicates one. */
+  claimedUniques?: ReadonlySet<string>;
+};
 
 export type LootAddResult = {
   save: SaveGame;
@@ -137,9 +154,10 @@ export function rollNightDrops(
   won: boolean,
   night: number,
   rng: Rng,
-  loot: LootConfig = getLootConfig(),
+  opts: NightDropOptions = {},
 ): ItemDraft[] {
+  const { loot = getLootConfig(), claimedUniques } = opts;
   const table = loot.tables[won ? "nightWon" : "nightLost"];
   if (!table) return [];
-  return rollLoot(catalog, table, night, rng);
+  return rollLoot(catalog, table, night, rng, claimedUniques);
 }
