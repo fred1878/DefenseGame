@@ -20,7 +20,7 @@ function summary(patch: Partial<NightLootSummary> = {}): NightLootSummary {
         color: "#facc15",
         sold: false,
       },
-      { name: "Ash Ring", rarityLabel: "Magic", color: "#60a5fa", sold: true },
+      { name: "Ash Ring", rarityLabel: "Magic", color: "#93c5fd", sold: true },
     ],
     emptyLootText: null,
     soldCount: 1,
@@ -101,7 +101,7 @@ describe("buildNightReport", () => {
         color: "#facc15",
         sold: false,
       },
-      { name: "Ash Ring", rarity: "Magic", color: "#60a5fa", sold: true },
+      { name: "Ash Ring", rarity: "Magic", color: "#93c5fd", sold: true },
     ]);
     expect(report.progressNote).toContain("next defense is night 19");
   });
