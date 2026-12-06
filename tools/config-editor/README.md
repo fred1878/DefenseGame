@@ -53,7 +53,10 @@ The add, duplicate and delete controls edit the live document, not a mockup:
 - **+ Map** (Defense maps) adds `map` with the first map's tile grid and no obstacles, so a new map
   starts blank; the default map is unchanged.
 - **+ Node** (Talents) clones the selected tree's first node as `new_node`, drops the clone's
-  `requires`/`group` links so it stands alone, and selects it in the inspector.
+  `requires`/`group` links so it stands alone, and selects it in the inspector. The inspector is
+  the node's editor: name, icon, station, max rank, description, the optional pick-one `group`
+  and `attunement` tier, every `requires` entry, and every per-rank modifier, ability and proc —
+  each one an input that writes the node's JSON path, so it saves with the rest of the file.
 - A map obstacle row's **Remove** deletes that obstacle.
 - **+ Key** on a free-form settings page (Gameplay, Enemy AI, Entity physics, Spell input) adds a
   scalar to that card after a name/type/value check, so a new tuning key can be authored here and
@@ -72,7 +75,7 @@ The add, duplicate and delete controls edit the live document, not a mockup:
 
 On a phone every control is at least ~32–36px tall (buttons, mini-buttons, table cells, steppers,
 switches), and a summary that used to be read-only either edits in place (a shop level's scalar
-overrides, a talent's max rank) or links to the page that owns it (a shop's consumable shelf →
+overrides, a talent's whole node) or links to the page that owns it (a shop's consumable shelf →
 **Consumables**). **+ Level** on a building, or on a structure type's ladder, focuses the new rung
 so its cost is typed straight away and lands in the same commit as the added level.
 
