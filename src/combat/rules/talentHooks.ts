@@ -1,4 +1,9 @@
-import type { DamageCause, DamageType } from "./DamageSystem";
+import type {
+  DamageCause,
+  DamageDelivery,
+  DamageHit,
+  DamageType,
+} from "./DamageSystem";
 
 /**
  * Talent behaviours that non-talent layers need: the low-health lifesteal rate
@@ -21,8 +26,8 @@ type SpellDamageTarget = { damageType?: DamageType | undefined };
 export type TalentHooks = {
   /** Multiplier on the lifesteal rate for a player at `hp`/`maxHp`. */
   lifestealScale: (hp: number, maxHp: number) => number;
-  /** An enemy died at `nowMs`. */
-  onEnemyKilled: (nowMs: number) => void;
+  /** An enemy died at `nowMs`, with the hit that killed it when known. */
+  onEnemyKilled: (nowMs: number, hit?: DamageHit) => void;
   /** Echo chance and power from talents (null when none is learned). */
   spellEcho: () => TalentSpellEcho | null;
   /**
@@ -33,15 +38,17 @@ export type TalentHooks = {
   /** Extra lightning-spell knockback percent from talents. */
   lightningKnockbackPct: () => number;
   /** Extra crit chance for one player-dealt hit (percent). */
-  critChanceBonusPct: (targetId: string) => number;
+  critChanceBonusPct: (targetId: string, hit?: DamageHit) => number;
   /** Extra crit damage for player-dealt hits (percent). */
   critDamageBonusPct: () => number;
-  /** A player-dealt hit crit, with the chance and damage that roll used. */
+  /** A player-dealt hit crit, with the chance, damage and result of the roll. */
   onPlayerCrit: (
     targetId: string,
     cause: DamageCause | undefined,
     critChancePct: number,
     critDamagePct: number,
+    dealt?: number,
+    delivery?: DamageDelivery,
   ) => void;
   /** A player-dealt hit could have crit and did not. */
   onPlayerNonCrit: () => void;
@@ -55,8 +62,8 @@ export type TalentHooks = {
   negatePlayerHit: (critChancePct: number, incomingCrit: boolean) => boolean;
   /** Extra damage of a double crit (percent, Oddsmaker; 0 = none). */
   doubleCritBonusPct: () => number;
-  /** Extra damage multiplier against one target (Shatterpoint). */
-  damageDealtMult: (targetId: string) => number;
+  /** Extra damage multiplier against one target, for the hit that landed. */
+  damageDealtMult: (targetId: string, hit?: DamageHit) => number;
   /** HP floor to survive a lethal player hit at, or null to let it kill. */
   refuseLethal: (critChancePct: number) => number | null;
   /** A lethal player hit was refused; run the ability payload (Rewind). */
@@ -85,6 +92,10 @@ export type TalentHooks = {
   incomingDamageMult: () => number;
   /** Share of a frost spell's damage repeated as shadow (Necrotic Bloom). */
   frostShadowRiderPct: () => number;
+  /** Elemental rider share on melee hits (percent; 0 = none). */
+  meleeElementalRiderPct: () => number;
+  /** Slashing rider share on a spell landing on a close target (percent). */
+  spellPhysicalRiderPct: (targetId: string) => number;
   /** Multiplier on every slow the player applies (Winds of Change). */
   slowStrengthMult: () => number;
   /** Multiplier on the radius of every area the player casts. */
@@ -129,6 +140,8 @@ const NO_HOOKS: TalentHooks = {
   onPlayerHitTaken: () => undefined,
   incomingDamageMult: () => 1,
   frostShadowRiderPct: () => 0,
+  meleeElementalRiderPct: () => 0,
+  spellPhysicalRiderPct: () => 0,
   slowStrengthMult: () => 1,
   aoeRadiusMult: () => 1,
   stunDurationMs: (ms) => ms,
@@ -150,8 +163,8 @@ export function talentLifestealScale(hp: number, maxHp: number): number {
 }
 
 /** Report an enemy death to the talent runtime. */
-export function noteTalentEnemyKilled(nowMs: number): void {
-  hooks.onEnemyKilled(nowMs);
+export function noteTalentEnemyKilled(nowMs: number, hit?: DamageHit): void {
+  hooks.onEnemyKilled(nowMs, hit);
 }
 
 /** Echo chance and power a learned talent adds to a cast (null = none). */
@@ -170,8 +183,11 @@ export function talentLightningKnockbackPct(): number {
 }
 
 /** Extra crit chance percent for one hit. */
-export function talentCritChanceBonusPct(targetId: string): number {
-  return hooks.critChanceBonusPct(targetId);
+export function talentCritChanceBonusPct(
+  targetId: string,
+  hit?: DamageHit,
+): number {
+  return hooks.critChanceBonusPct(targetId, hit);
 }
 
 /** Extra crit damage percent for player-dealt hits. */
@@ -185,8 +201,17 @@ export function noteTalentCrit(
   cause?: DamageCause,
   critChancePct = 0,
   critDamagePct = 0,
+  dealt = 0,
+  delivery?: DamageDelivery,
 ): void {
-  hooks.onPlayerCrit(targetId, cause, critChancePct, critDamagePct);
+  hooks.onPlayerCrit(
+    targetId,
+    cause,
+    critChancePct,
+    critDamagePct,
+    dealt,
+    delivery,
+  );
 }
 
 /** Report a player-dealt hit that could crit and did not. */
@@ -225,9 +250,12 @@ export function talentDoubleCritBonusPct(): number {
   return hooks.doubleCritBonusPct();
 }
 
-/** Damage multiplier from talents against one target. */
-export function talentDamageDealtMult(targetId: string): number {
-  return hooks.damageDealtMult(targetId);
+/** Damage multiplier from talents against one target, for one hit. */
+export function talentDamageDealtMult(
+  targetId: string,
+  hit?: DamageHit,
+): number {
+  return hooks.damageDealtMult(targetId, hit);
 }
 
 /** HP floor a lethal player hit is refused at, or null to let it kill. */
@@ -298,6 +326,16 @@ export function talentIncomingDamageMult(): number {
 /** Share of a frost spell's damage repeated as shadow (Necrotic Bloom). */
 export function talentFrostShadowRiderPct(): number {
   return hooks.frostShadowRiderPct();
+}
+
+/** Elemental rider share a melee hit carries (percent; 0 = none). */
+export function talentMeleeElementalRiderPct(): number {
+  return hooks.meleeElementalRiderPct();
+}
+
+/** Slashing rider share a spell landing on `targetId` adds (percent). */
+export function talentSpellPhysicalRiderPct(targetId: string): number {
+  return hooks.spellPhysicalRiderPct(targetId);
 }
 
 /** Multiplier on every slow the player applies. */

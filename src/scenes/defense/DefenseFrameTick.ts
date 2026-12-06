@@ -36,6 +36,7 @@ import { spawnWallImpactFx } from "../../combat/fx/ImpactDebrisFx";
 import {
   coinHeadsBuffPct,
   crushingBlowKnockbackMul,
+  meleeHastePct,
   meleeHitMultiplier,
   movingSpeedMult,
   notePlayerHit,
@@ -80,6 +81,8 @@ export type DefenseFrameHost = {
     damage: number,
     source: "melee" | "ranged",
   ) => void;
+  /** The frame's melee swing caught at least one body (once per swing). */
+  onMeleeSwingLanded: () => void;
   enemyTarget: (e: EnemyInstance) => EnemyTarget;
   enemyTargets: () => EnemyTarget[];
   registerWorldDraw: (go: Phaser.GameObjects.GameObject) => void;
@@ -135,8 +138,11 @@ export function tickDefensePlayer(
   noteTalentCastPhase(run.spellCaster.getCastPhase());
   // The House Always Wins: the coin's heads window hastes attack and movement.
   const coinHaste = coinHeadsBuffPct();
+  // Second Cut: a melee hit hastes attack and movement for a moment.
+  const meleeHaste = meleeHastePct();
   gearSetTalentAttackSpeedPct(
     coinHaste.attackSpeedPct +
+      meleeHaste.attackSpeedPct +
       chorusAttackSpeedPct(run.allies?.aliveCount() ?? 0),
   );
   // The Survivor armour talents (Adaptive Armor, Bulwark Stance), and the
@@ -156,7 +162,8 @@ export function tickDefensePlayer(
       tuning("shadowform"),
     ) *
     movingSpeedMult() *
-    (1 + coinHaste.moveSpeedPct / 100);
+    (1 + coinHaste.moveSpeedPct / 100) *
+    (1 + meleeHaste.moveSpeedPct / 100);
 
   if (run.spellCaster.isChanneling()) {
     h.spellDirector.updateChanneling(delta, dir, () =>
@@ -194,14 +201,20 @@ export function tickDefensePlayer(
     h.scene.registry,
     playerTuning().meleeKnockbackWu,
   );
+  let meleeHits = 0;
   run.player.damageEnemiesInArc(
     run.enemies,
     playerTuning().meleeDamage,
     h.wu(meleeKnockbackWu),
-    (enemy, damage) => h.onWeaponHit(enemy.id, damage, "melee"),
+    (enemy, damage) => {
+      meleeHits += 1;
+      h.onWeaponHit(enemy.id, damage, "melee");
+    },
     () => meleeHitMultiplier(h.scene.time.now),
     () => crushingBlowKnockbackMul(),
   );
+  // Second Cut refunds once per landing swing, not once per body it caught.
+  if (meleeHits > 0) h.onMeleeSwingLanded();
 
   if (run.player.consumeRangedShot()) {
     h.combat.fireProjectile(playerTuning().rangedDamage);
