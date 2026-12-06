@@ -1,0 +1,436 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import {
+  applyDamage,
+  playerSpellHit,
+  playerWeaponHit,
+  type DamageHit,
+} from "../combat/rules/DamageSystem";
+import type { SaveGear } from "../gear/gearTypes";
+import { gearPhysicalDamagePct, gearSpellPowerPct } from "../gear/gearRuntime";
+import {
+  emptyAbilities,
+  learnTalent,
+  pactRank,
+  type TalentAbilities,
+} from "../talents/talentLogic";
+import { getTalentCatalog } from "../talents/talentCatalog";
+import {
+  setTalentAbilities,
+  talentCombatAbilities,
+} from "../talents/talentCombat";
+import type { SaveTalents } from "../talents/talentTypes";
+import {
+  bootToTown,
+  seedMathRandom,
+  type TownBoot,
+} from "../test/scene/townBoot";
+import { startNightFromTown } from "../test/scene/sceneFlow";
+import type { DefenseScene } from "./DefenseScene";
+import {
+  createDefenseSceneE2eHost,
+  type DefenseSceneE2eHost,
+} from "./defense/DefenseSceneE2EHost";
+import { registerDefenseSceneE2eHostFactory } from "./defense/defenseSceneE2eHook";
+
+/**
+ * The Blade pacts in a live night (Gambler's Edge, Second Cut, Fury of Flames).
+ * The save carries a legal build that reaches rank 3 in all three pacts and a
+ * loadout with spell power and physical damage, so the riders have a bonus to
+ * pay; every check below runs against the real scene, real enemies and the
+ * real damage pipeline, not a fixture.
+ */
+describe("Blade pacts in a live night (real Phaser)", () => {
+  let boot: TownBoot;
+  let defense: DefenseScene;
+  let e2e: DefenseSceneE2eHost;
+  const h = () => boot.h;
+
+  const install = (patch: Partial<TalentAbilities>) =>
+    setTalentAbilities({ ...emptyAbilities(), ...patch });
+
+  /** God mode, a wall that holds, no auto swings, and an empty field. */
+  const quietField = () => {
+    defense.registry.set("e2eGodMode", true);
+    const d = defense.run.player.damageable;
+    d.hp = d.maxHp;
+    defense.run.wallHp = 1_000_000;
+    defense.run.spawnPlanComplete = false;
+    defense.run.autoAttackEnabled = false;
+    e2e.killAllEnemies();
+    h().step(2);
+  };
+
+  /** Tanky grunt `dx, dy` from the player; returns its live enemy record. */
+  const spawnTank = (dx: number, dy: number, hp = 400_000) => {
+    const p = defense.run.player.sprite;
+    const before = new Set(defense.run.enemies.map((e) => e.id));
+    defense.spawnEnemyAt(p.x + dx, p.y + dy, undefined, "grunt", hp);
+    const enemy = defense.run.enemies.find((e) => !before.has(e.id));
+    if (!enemy) throw new Error("spawn failed");
+    return enemy;
+  };
+
+  /** Put an enemy back at `dx, dy` from the player (knockback and pathing move it). */
+  const pin = (
+    enemy: { sprite: { x: number; y: number } },
+    dx: number,
+    dy: number,
+  ) => {
+    const p = defense.run.player.sprite;
+    enemy.sprite.x = p.x + dx;
+    enemy.sprite.y = p.y + dy;
+  };
+
+  const burning = (id: string) => defense.run.enemySpellStatus.isBurning(id);
+
+  /** Every hit an enemy takes, in order (wrapping whatever hook it had). */
+  const captureHits = (enemy: {
+    damageable: DefenseScene["run"]["player"]["damageable"];
+  }) => {
+    const out: Array<{ amount: number; hit: DamageHit; crit: boolean }> = [];
+    const announce = enemy.damageable.onDamaged;
+    enemy.damageable.onDamaged = (
+      amount: number,
+      hit: DamageHit,
+      crit?: boolean,
+    ) => {
+      out.push({ amount, hit, crit: crit ?? false });
+      announce?.(amount, hit, crit ?? false);
+    };
+    return out;
+  };
+
+  beforeAll(async () => {
+    registerDefenseSceneE2eHostFactory(createDefenseSceneE2eHost);
+    seedMathRandom(23);
+    boot = await bootToTown({
+      save: (s) => ({ ...s, gold: 400, gear: GEAR, talents: pactBuild() }),
+    });
+    defense = await startNightFromTown(boot.h, boot.town);
+    e2e = defense.e2e as DefenseSceneE2eHost;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setTalentAbilities(emptyAbilities());
+  });
+
+  afterAll(async () => {
+    setTalentAbilities(emptyAbilities());
+    await boot?.teardown();
+    registerDefenseSceneE2eHostFactory(null);
+  });
+
+  it("a legal build arms all three rewritten pacts for the night", () => {
+    const catalog = getTalentCatalog();
+    const build = defense.run.save.talents;
+    for (const id of ["gamblers_edge", "second_cut", "skirmisher"]) {
+      const pact = catalog.pacts.find((p) => p.id === id);
+      if (!pact) throw new Error(`no pact ${id}`);
+      expect(pactRank(catalog, build, pact)).toBe(3);
+    }
+    // Ranks escalate, so a rank-3 pact keeps every earlier rank's effect.
+    const armed = talentCombatAbilities();
+    expect(armed.meleeCritChancePct).toBe(4);
+    expect(armed.critDamageOnMeleeKill).toEqual({
+      pctPerStack: 15,
+      maxStacks: 2,
+      ms: 6000,
+    });
+    expect(armed.meleeCritBleed).toEqual({ pct: 50, ms: 3000 });
+    expect(armed.meleeHaste).toEqual({
+      attackSpeedPct: 3,
+      moveSpeedPct: 6,
+      ms: 1000,
+    });
+    expect(armed.meleeDamageVsControlPct).toBe(10);
+    expect(armed.meleeCooldownRefund).toEqual({ ms: 300 });
+    expect(armed.meleeDamageVsBurningPct).toBe(10);
+    expect(armed.spellDamageInMeleeRangePct).toBe(25);
+    expect(armed.meleeElementalRider).toBe(true);
+    expect(armed.spellPhysicalRider).toEqual({ rangeWu: 30 });
+  });
+
+  it("a melee crit's bleed ticks beside a live burn", () => {
+    quietField();
+    install({
+      meleeCritBleed: { pct: 50, ms: 3000 },
+      meleeDamageVsBurningPct: 10,
+    });
+    const enemy = spawnTank(40, 0);
+    h().step(2);
+    // A real Fire Bolt leaves a fire DoT burning on the elemental channel.
+    defense.onSpellCastRequest("fire_bolt");
+    h().step(50);
+    expect(burning(enemy.id)).toBe(true);
+    const hits = captureHits(enemy);
+    const bleed = vi.spyOn(defense.run.enemySpellStatus, "applyBleed");
+
+    // Swing for real until a crit lands (the weapon crits about one hit in ten).
+    for (
+      let attempt = 0;
+      attempt < 60 && bleed.mock.calls.length === 0;
+      attempt++
+    ) {
+      if (!burning(enemy.id)) {
+        defense.onSpellCastRequest("fire_bolt");
+        h().step(40);
+      }
+      pin(enemy, 40, 0);
+      e2e.tapMelee();
+      h().step(45);
+    }
+    expect(bleed).toHaveBeenCalledTimes(1);
+    expect(bleed.mock.calls[0]?.[0]).toBe(enemy.id);
+    expect(bleed.mock.calls[0]?.[2]).toBe(3000);
+
+    // Cast a fresh burn (the spell carries it on its own DoT channel), then
+    // watch both channels tick side by side.
+    defense.onSpellCastRequest("fire_bolt");
+    h().step(70);
+    expect(burning(enemy.id)).toBe(true);
+    const hpBefore = enemy.damageable.hp;
+    const seenFrom = hits.length;
+    h().step(45);
+    const ticks = hits.slice(seenFrom);
+    const burnTicks = ticks.filter(
+      (t) => t.hit.delivery === "dot" && t.hit.type === "fire",
+    );
+    const bleedTicks = ticks.filter(
+      (t) =>
+        t.hit.delivery === "dot" &&
+        t.hit.type === "slashing" &&
+        t.hit.cause === "talent",
+    );
+    expect(burnTicks.length).toBeGreaterThan(0);
+    expect(bleedTicks.length).toBeGreaterThan(0);
+    // The bleed never took the burn's channel: Fury of Flames rank 1 stays live.
+    expect(burning(enemy.id)).toBe(true);
+    expect(enemy.damageable.hp).toBeLessThan(hpBefore);
+  });
+
+  it("one real swing that catches three enemies refunds Second Cut once", () => {
+    quietField();
+    install({ meleeCooldownRefund: { ms: 300 } });
+    const caster = defense.run.spellCaster;
+    const slots = defense.run.save.spellBar.slots;
+    for (let i = 0; i < slots.length; i++) slots[i] = "";
+    slots[0] = "heal";
+    caster.resetCooldowns();
+    // A real cast puts Heal on its 12 s cooldown, so every spell is cooling.
+    defense.onSpellCastRequest("heal");
+    h().step(70);
+    const before = caster.getCooldownRemaining("heal");
+    expect(before).toBeGreaterThan(8000);
+    const refunds = vi.spyOn(caster, "reduceCooldowns");
+    const north = spawnTank(60, 34);
+    const east = spawnTank(60, 0);
+    const south = spawnTank(60, -34);
+    h().step(1);
+    const startedAt = h().now;
+    e2e.tapMelee();
+    h().step(45);
+    const elapsed = h().now - startedAt;
+    const after = caster.getCooldownRemaining("heal");
+    for (const enemy of [north, east, south]) {
+      expect(enemy.damageable.hp).toBeLessThan(400_000);
+    }
+    // The arc took 0.3 s off once for the whole swing, not once per body.
+    expect(refunds.mock.calls).toEqual([[300]]);
+    expect(Math.abs(before - after - (300 + elapsed))).toBeLessThan(25);
+
+    // A spell with no cooldown at all is never "waiting": the refund still pays.
+    slots[1] = "fire_bolt";
+    expect(caster.getCooldownRemaining("fire_bolt")).toBe(0);
+    const beforeIdle = caster.getCooldownRemaining("heal");
+    const calls = refunds.mock.calls.length;
+    for (const [enemy, dy] of [
+      [north, 34],
+      [east, 0],
+      [south, -34],
+    ] as const) {
+      pin(enemy, 60, dy);
+    }
+    h().step(1);
+    const recalledAt = h().now;
+    e2e.tapMelee();
+    h().step(45);
+    const again = h().now - recalledAt;
+    const afterIdle = caster.getCooldownRemaining("heal");
+    expect(refunds.mock.calls.length).toBe(calls + 1);
+    expect(Math.abs(beforeIdle - afterIdle - (300 + again))).toBeLessThan(25);
+  });
+
+  it("Fury of Flames pays both riders on live enemies", () => {
+    quietField();
+    install({
+      meleeDamageVsBurningPct: 10,
+      spellDamageInMeleeRangePct: 25,
+      meleeElementalRider: true,
+      spellPhysicalRider: { rangeWu: 30 },
+    });
+    const near = spawnTank(40, 0);
+    h().step(2);
+    defense.onSpellCastRequest("fire_bolt");
+    h().step(50);
+    expect(burning(near.id)).toBe(true);
+    const far = spawnTank(300, 0);
+    h().step(1);
+    pin(near, 40, 0);
+    pin(far, 300, 0);
+    h().step(1);
+
+    const spellPower = gearSpellPowerPct();
+    const physical = gearPhysicalDamagePct();
+    expect(spellPower).toBeGreaterThan(0);
+    expect(physical).toBeGreaterThan(0);
+    const nearHits = captureHits(near);
+    const farHits = captureHits(far);
+    const melee = (target: typeof near) =>
+      applyDamage(target.damageable, playerWeaponHit(100, "slashing", "melee"));
+    const spell = (target: typeof near) =>
+      applyDamage(target.damageable, playerSpellHit(100, "fire", "blast"));
+
+    // Rank 3: every melee hit carries an extra hit in a random element, worth
+    // the build's spell power bonus.
+    melee(near);
+    const carried = nearHits.slice(0);
+    const weaponHit = carried.find((hit) => hit.hit.cause === "weapon");
+    const riders = carried.filter((hit) => hit.hit.cause === "talent");
+    if (!weaponHit) throw new Error("no weapon hit");
+    expect(riders).toHaveLength(1);
+    expect(["fire", "lightning", "shadow"]).toContain(riders[0]!.hit.type);
+    // The rider's own payload is the share of the hit it rode (crit included).
+    expect(riders[0]!.hit.amount).toBeCloseTo(
+      (weaponHit.amount * spellPower) / 100,
+      5,
+    );
+
+    // Rank 1: melee pays 10% more on an enemy that is burning. A crit can
+    // double either hit, so compare the smallest (never-crit) values.
+    for (let i = 0; i < 12; i++) {
+      melee(near);
+      melee(far);
+    }
+    const minOf = (hits: typeof nearHits, cause: string) =>
+      Math.min(
+        ...hits
+          .filter((hit) => hit.hit.cause === cause)
+          .map((hit) => hit.amount),
+      );
+    const minWeapon = (hits: typeof nearHits) => minOf(hits, "weapon");
+    expect(minWeapon(nearHits) / minWeapon(farHits)).toBeCloseTo(1.1, 2);
+    expect(minOf(farHits, "talent")).toBeGreaterThan(0);
+
+    // Rank 2 + rank 3: a spell on a target inside melee reach plus its 30 WU
+    // pays 25% more and adds a slashing hit worth the physical damage bonus.
+    const nearFrom = nearHits.length;
+    const farFrom = farHits.length;
+    for (let i = 0; i < 12; i++) {
+      spell(near);
+      spell(far);
+    }
+    const nearSpells = nearHits
+      .slice(nearFrom)
+      .filter((hit) => hit.hit.cause === "spell");
+    const farSpells = farHits
+      .slice(farFrom)
+      .filter((hit) => hit.hit.cause === "spell");
+    const minSpell = (hits: typeof nearSpells) =>
+      Math.min(...hits.map((hit) => hit.amount));
+    expect(minSpell(nearSpells) / minSpell(farSpells)).toBeCloseTo(1.25, 2);
+    const slashing = nearHits
+      .slice(nearFrom)
+      .filter(
+        (hit) => hit.hit.cause === "talent" && hit.hit.type === "slashing",
+      );
+    expect(slashing).toHaveLength(12);
+    for (const [i, rider] of slashing.entries()) {
+      expect(rider.hit.amount).toBeCloseTo(
+        (nearSpells[i]!.amount * physical) / 100,
+        5,
+      );
+    }
+    expect(
+      farHits.slice(farFrom).filter((hit) => hit.hit.cause === "talent"),
+    ).toHaveLength(0);
+  });
+});
+
+/** Gear the riders can pay from: a slashing sword, two rings and a relic. */
+const GEAR: SaveGear = {
+  items: [
+    {
+      uid: 1,
+      baseId: "rusty_sword",
+      rarity: "common",
+      itemLevel: 6,
+      affixes: [],
+    },
+    {
+      uid: 2,
+      baseId: "silver_ring",
+      rarity: "common",
+      itemLevel: 6,
+      affixes: [],
+    },
+    {
+      uid: 3,
+      baseId: "gold_ring",
+      rarity: "common",
+      itemLevel: 9,
+      affixes: [],
+    },
+    {
+      uid: 4,
+      baseId: "war_relic",
+      rarity: "common",
+      itemLevel: 14,
+      affixes: [],
+    },
+  ],
+  equipped: { meleeWeapon: 1, ring1: 2, ring2: 3, trinket1: 4 },
+  nextUid: 5,
+};
+
+/**
+ * A legal spend that reaches 12 vigils (pact rank 3) in each of the trees the
+ * three pacts pair: blade, kairos, wager and destruction.
+ */
+function pactBuild(): SaveTalents {
+  const catalog = getTalentCatalog();
+  const trees = ["blade", "kairos", "wager", "destruction"];
+  let talents: SaveTalents = { ranks: {}, earned: 400 };
+  const vigils = (treeId: string) => {
+    const tree = catalog.trees.find((t) => t.id === treeId);
+    return (tree?.nodes ?? []).reduce(
+      (n, node) => n + (talents.ranks[node.id] ?? 0),
+      0,
+    );
+  };
+  for (let pass = 0; pass < 40; pass++) {
+    let learned = false;
+    for (const treeId of trees) {
+      const tree = catalog.trees.find((t) => t.id === treeId);
+      if (!tree) continue;
+      for (const node of tree.nodes) {
+        if (vigils(treeId) >= 12) break;
+        const next = learnTalent(catalog, talents, node.id);
+        if (next !== talents) {
+          talents = next;
+          learned = true;
+        }
+      }
+    }
+    if (!learned) break;
+  }
+  return talents;
+}
