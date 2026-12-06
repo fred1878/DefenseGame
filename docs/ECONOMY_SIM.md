@@ -33,9 +33,16 @@ and either sweeps one power-model knob (`task: sweep`) or refits the whole
 model on those fights (`task: refit`); see "The `crowdControl` 0".
 
 Result files land on the branch tip, so their diff is only the files the run
-recorded. `main` requires a pull request, so when the direct push is rejected
-the commit lands on a `sim/results-<run id>` branch and the step opens the
-pull request that lands it.
+recorded, and a run dispatched on a code branch never commits to it: a bot
+commit at a feature pull request's head carries no checks, so that result
+lands on the shared `sim/results` branch instead. `main` requires a pull
+request, so its result takes the same branch. That branch is rebuilt on the tip
+of `main` and its pull request targets `main`, not the branch the run played
+on, so merging (then deleting) that branch leaves the result pull request open.
+The step opens the pull request that lands that branch or rewrites the one
+already open: a later run replaces the branch with its own result and updates
+the same pull request, so consecutive runs leave one result pull request rather
+than one branch each.
 
 Output goes to `sim-output/` (gitignored):
 
