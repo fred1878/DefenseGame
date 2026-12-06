@@ -7,10 +7,11 @@ import type {
   SaveGear,
 } from "../../gear/gearTypes";
 import type { SpellId } from "../../content/spells";
-import type { SaveSpellBar } from "../../core/save/saveTypes";
+import type { SaveGame, SaveSpellBar } from "../../core/save/saveTypes";
 import { clampTalentRanks, talentsLegal } from "../../talents/talentLogic";
 import type { TalentCatalog, SaveTalents } from "../../talents/talentTypes";
 import { type ElementBar, elementBar } from "./spellBars";
+import { withBar } from "./perturb";
 
 /**
  * School-specialised versions of a save for the real-fight harness
@@ -274,14 +275,12 @@ export function schoolSave<T extends SchoolSaveInput>(
     ...bar,
     ...Array(Math.max(0, slots.length - bar.length)).fill(""),
   ] as SpellId[];
-  return {
+  const rebuilt = {
     ...save,
     gear: schoolGear(catalog, save.gear, school),
     talents: schoolTalents(talentCatalog, save.talents, school),
-    spellBar: {
-      ...save.spellBar,
-      slots: padded,
-      autoCastSpellIds: [...padded],
-    },
   };
+  // normalizeSave loads pages[activePage], not the mirrored slots alone (see
+  // perturb.withBar); fight replays reload the save through Town.
+  return withBar(rebuilt as SaveGame, padded) as T;
 }
