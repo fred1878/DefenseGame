@@ -72,6 +72,79 @@ describe("ShopPanel", () => {
     expect(row()).toEqual(before);
   });
 
+  const emberbrand = {
+    kind: "item" as const,
+    qty: 1,
+    item: {
+      baseId: "steel_sword",
+      rarity: "legendary" as const,
+      itemLevel: 8,
+      uniqueId: "emberbrand",
+      affixes: [],
+    },
+  };
+  const cardIds = (h: ReturnType<typeof open>) =>
+    h.ids().filter((id) => id.startsWith("shop-card-"));
+
+  it("lists one copy of a unique the stock rolled twice", () => {
+    // Each stock slot rolls on its own, so a day's stock can hold one unique
+    // twice. The slip is the piece, not the roll: the day shows it once.
+    const s = panelSave(1, 5000);
+    s.shops.trader = [emberbrand, { ...emberbrand }];
+    const h = open("trader", s);
+    expect(cardIds(h)).toEqual(["shop-card-0"]);
+    expect(h.texts().filter((t) => t === "Unique")).toHaveLength(1);
+    h.panel.destroy();
+  });
+
+  it("hides a unique the player already has", () => {
+    // A unique is one of a kind: its copy in the bag, or the one worn, is the
+    // reason the shop has none of it to sell.
+    const inBag = panelSave(1, 5000, [
+      owned(1, "steel_sword", {
+        rarity: "legendary",
+        itemLevel: 8,
+        uniqueId: "emberbrand",
+      }),
+    ]);
+    inBag.shops.trader = [emberbrand];
+    const bag = open("trader", inBag);
+    expect(cardIds(bag)).toEqual([]);
+    expect(bag.texts()).not.toContain("Unique");
+    bag.panel.destroy();
+
+    const worn = panelSave(1, 5000, inBag.gear.items, { meleeWeapon: 1 });
+    worn.shops.trader = [emberbrand];
+    const h = open("trader", worn);
+    expect(cardIds(h)).toEqual([]);
+    expect(h.texts()).not.toContain("Unique");
+    h.panel.destroy();
+  });
+
+  it("keeps the rest of the stock beside a hidden unique", () => {
+    // Hiding a repeated unique leaves its neighbours on the grid.
+    const s = panelSave(1, 5000);
+    s.shops.trader = [
+      emberbrand,
+      {
+        kind: "item",
+        qty: 1,
+        item: {
+          baseId: "iron_sword",
+          rarity: "common" as const,
+          itemLevel: 4,
+          affixes: [],
+        },
+      },
+      { ...emberbrand },
+    ];
+    const h = open("trader", s);
+    expect(cardIds(h)).toEqual(["shop-card-0", "shop-card-1"]);
+    expect(h.texts()).toContain("Iron Sword");
+    expect(h.texts().filter((t) => t === "Unique")).toHaveLength(1);
+    h.panel.destroy();
+  });
+
   it("keeps the row and says sold out in a category with no stock", () => {
     // Stock with nothing in the jewellery category: that chip lists nothing.
     const s = panelSave(2, 5000);
