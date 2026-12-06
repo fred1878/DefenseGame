@@ -35,6 +35,7 @@ import {
   rerollTrader,
   shopLevel,
   shopOffers,
+  uniqueStockRule,
   type ShopContext,
   type ShopId,
 } from "../../gear/shops";
@@ -221,7 +222,9 @@ export function sortEntries(
  *
  * A unique is one of a kind, so the shop never lists one the player already
  * has — worn or in the bag — and a stock that rolled the same unique twice
- * shows the first copy only.
+ * shows the first copy only. The stock refills those rows when it is rolled,
+ * so the grid normally has no gap to hide; the rule itself lives in
+ * `uniqueStockRule` so both layers read the same one.
  */
 export function shopEntries(
   ctx: GearPanelContext,
@@ -230,13 +233,11 @@ export function shopEntries(
   if (!ctx.shop) return [];
   const { id, ctx: shopCtx } = ctx.shop;
   const level = shopLevel(save, shopCtx, id);
-  const uniques = new Set(
-    save.gear.items
-      .map((i) => i.uniqueId)
-      .filter((u): u is string => u !== undefined),
-  );
+  const offers = shopOffers(save, shopCtx, id);
+  const { hidden } = uniqueStockRule(save, offers);
   const out: PanelEntry[] = [];
-  shopOffers(save, shopCtx, id).forEach((offer, key) => {
+  offers.forEach((offer, key) => {
+    if (hidden[key]) return;
     const price = offerPrice(shopCtx, id, offer, level);
     if (offer.kind === "consumable") {
       const def = shopCtx.consumables.items[offer.id];
@@ -253,11 +254,6 @@ export function shopEntries(
     }
     const item = resolveItem(ctx.catalog, { ...offer.item, uid: 0 });
     if (!item) return;
-    const uniqueId = item.item.uniqueId;
-    if (uniqueId) {
-      if (uniques.has(uniqueId)) return;
-      uniques.add(uniqueId);
-    }
     out.push({ kind: "item", key, item, price, qty: offer.qty });
   });
   return out;
