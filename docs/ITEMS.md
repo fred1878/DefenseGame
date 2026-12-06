@@ -64,6 +64,15 @@ whatever level it rolled at (that level only gates which rolls can pick it).
 A unique only rolls at its own rarity: a legendary roll can only pick a
 legendary unique, an epic roll an epic one, and so on.
 
+**A unique you already own never shows up again.** Ownership is the uniques the
+save carries, worn or in the bag. Neither shop grid lists a unique you own, and
+a night drop never rolls one. Both shop stocks are claimed against one set
+before they refill (owned first, then the trader's rows, then the blacksmith's),
+and a night's drops are claimed as they land, so one night cannot hand out two
+copies either. A roll that lands on a claimed unique is rerolled in full —
+rarity included, not steered to a different unique — and after six tries the
+row or drop is omitted rather than duplicating one.
+
 Bramble Gloves (proc from a non-weapon slot) and Quickdraw Charm (all-spell
 cooldown) were promoted from magic to rare by **moving rarity only**: their
 stats and procs are unchanged, so they are still magic-sized stat lines and
