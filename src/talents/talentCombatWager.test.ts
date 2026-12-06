@@ -35,6 +35,9 @@ function hooks() {
     controlStatus: () => ({ rooted: false, stunned: false, slowed: false }),
     spawnKeg: () => undefined,
     applyBurn: () => undefined,
+    applyBleed: () => undefined,
+    isBurning: () => false,
+    inMeleeRange: () => false,
     reflectHit: () => undefined,
     stunLine: () => undefined,
     coinFlip: (heads, jackpotGold) => {

@@ -16,6 +16,7 @@ import { normalizeItems } from "../core/data/normalizeItems";
 import { gearFixture, gearFixtureRaw } from "../test/gearFixture";
 import { getGearCatalog, setGearCatalog } from "./gearCatalog";
 import { applyWeaponHitEffects } from "./gearProcs";
+import { configureRamps, noteRampEvent } from "./affixRamps";
 import {
   applyGearLoadout,
   gearActiveAbilities,
@@ -28,6 +29,7 @@ import {
   gearNotePlayerMotion,
   gearNoteEnemyKilled,
   gearNoteWeaponHit,
+  gearPhysicalDamagePct,
   gearRangedProjectile,
   gearSetTalentArmourBonus,
   gearSetTalentAttackSpeedPct,
@@ -455,6 +457,47 @@ describe("gearRuntime", () => {
     applyGearLoadout(createEmptyGear(), catalog);
     expect(gearWeaponDamageType("melee")).toBe("impact");
     expect(gearWeaponDamageType("ranged")).toBe("impact");
+  });
+
+  it("adds live ramps to the physical damage bonus it lends", () => {
+    applyGearLoadout(createEmptyGear(), catalog, {
+      modifiers: [
+        { stat: "damagePct", value: 7 },
+        { stat: "classDamagePct", class: "physical", value: 5 },
+        { stat: "classDamagePct", class: "magic", value: 99 },
+      ],
+      procs: [],
+    });
+    configureRamps([
+      {
+        key: "1:of_reprisal",
+        source: "hitTaken",
+        perStack: 2,
+        maxStacks: 2,
+        decayMs: 1000,
+        modifier: { stat: "damagePct", value: 2 },
+      },
+      {
+        key: "2:of_bulk",
+        source: "hitTaken",
+        perStack: 3,
+        maxStacks: 1,
+        decayMs: 1000,
+        modifier: { stat: "classDamagePct", class: "physical", value: 3 },
+      },
+      {
+        key: "3:of_sorcery",
+        source: "hitTaken",
+        perStack: 4,
+        maxStacks: 1,
+        decayMs: 1000,
+        modifier: { stat: "classDamagePct", class: "magic", value: 4 },
+      },
+    ]);
+    // The general bonus plus the physical class only; magic is not this build's.
+    expect(gearPhysicalDamagePct()).toBe(12);
+    noteRampEvent("hitTaken", 100);
+    expect(gearPhysicalDamagePct()).toBe(17);
   });
 
   it("carries fractional lifesteal between hits", () => {

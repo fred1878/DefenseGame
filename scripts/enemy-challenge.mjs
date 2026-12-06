@@ -53,7 +53,7 @@ const PRESSURE_SHARE = 0.5;
 /**
  * How a night's price responds to packing the same budget into fewer bodies.
  * Measured (30 Nov 2026): nights 5–12 were re-authored onto tier-2 bodies at
- * their old priced challenge with ~24% fewer bodies, and the replay lost 25–34
+ * their old challenge with ~24% fewer bodies, and the replay lost 25–34
  * points of win rate at nights 7–10 at that constant price — the sum is linear
  * in the count, the difficulty is not. A night's price is therefore its summed
  * body price times `(BODIES_REF / bodies) ** CONCENTRATION_EXP`.
@@ -490,17 +490,20 @@ if (variantsAt !== -1) {
     "## Night curve",
     "",
     "Total challenge of the authored wave beside the reward it pays. A group's price is scaled by",
-    "its own optional `hpMul`/`damageMul`; no campaign night sets either — the ramp lives in the",
-    "tier rows (`grunt_t2`, `grunt_t3`), so each night's curve is the sum of the bodies it spawns.",
+    "its own optional `hpMul`/`damageMul`; no campaign night sets either (night 12's reaver group",
+    "carries a no-op ×1) — the ramp lives in the tier rows (`grunt_t2`, `grunt_t3`), so each",
+    "night's curve is the sum of the bodies it spawns.",
     "",
-    "The sum is linear in the body count, and measured difficulty is not: nights 5–12 re-authored",
-    "onto tier-2 bodies at their old challenge with ~24% fewer bodies lost 25–34 points of win rate",
-    "at nights 7–10 (648 real fights, 30 Nov 2026). `conc` prices that — `(30 / bodies)^0.5`, the",
-    "quadratic-mean ratio rather than the sum — and `priced` is the challenge times it: the same",
-    "budget in fewer, heavier bodies costs more. The exponent is a shape, not a fit; the pair moved",
-    "price and count together, so it reproduces the swap's average cost, not which nights paid it",
-    "(the replay's night 6 fields 21 bodies and wins 90%). `/gold` divides `priced` by the reward:",
-    "the tuning target when re-authoring composition.",
+    "The sum is linear in the body count; measured difficulty is not. When nights 5–12 were",
+    "re-authored onto tier-2 bodies at their old challenge with ~24% fewer bodies, the replay lost",
+    "25–34 points of win rate at nights 7–10 (648 real fights, 30 Nov 2026). Counts and rewards",
+    "have moved since, so that loss describes the pass, not this table. `conc` prices it —",
+    "`(30 / bodies)^0.5`, the quadratic-mean ratio rather than the sum — and `priced` is the",
+    "challenge times it: the same budget in fewer, heavier bodies costs more. The exponent is a",
+    "shape, not a fit; the pair moved price and count together, so it reproduces the swap's average",
+    "cost, not which nights paid it (that pass's night 6 carried 21 bodies, the fewest of the run,",
+    "and won 90%). `/gold` divides `priced` by the reward: the tuning target when re-authoring",
+    "composition.",
     "",
     ...nightTable(rows, waves, eliteHpMul),
     "",

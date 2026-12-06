@@ -23,11 +23,70 @@ export type EnemySpellStatus = {
   /** Who applied the strongest running DoT (see applyDot). */
   dotSource?: string | undefined;
   dotTickAccumMs: number;
+  /**
+   * Bleeds run on their own channel: a bleed must never replace or retype the
+   * elemental DoT, which would delete the burn's damage and stop `isBurning`
+   * (Fury of Flames rank 1, thermal shock). The strongest bleed owns it.
+   */
+  bleedDps: number;
+  bleedRemainingMs: number;
+  bleedSource?: string | undefined;
+  bleedTickAccumMs: number;
 };
 
 /** DoT damage interval (`gameplay.json` combat). */
 function dotTickMs(): number {
   return tuning("gameplay").combat.dotTickMs;
+}
+
+type DotTickHandler = (
+  enemyId: string,
+  amount: number,
+  damageType: DamageType,
+  source?: string,
+  cause?: DamageCause,
+) => void;
+
+type DotChannel = {
+  dps: number;
+  remainingMs: number;
+  tickAccumMs: number;
+  damageType: DamageType;
+  cause: DamageCause;
+  source?: string | undefined;
+};
+
+/** Advance one DoT channel one frame and return its counters. */
+function advanceDot(
+  enemyId: string,
+  channel: DotChannel,
+  deltaMs: number,
+  applyDotDamage: DotTickHandler,
+): { dps: number; remainingMs: number; tickAccumMs: number } {
+  if (channel.remainingMs <= 0 || channel.dps <= 0) {
+    return {
+      dps: channel.dps,
+      remainingMs: channel.remainingMs,
+      tickAccumMs: channel.tickAccumMs,
+    };
+  }
+  const remainingMs = Math.max(0, channel.remainingMs - deltaMs);
+  let tickAccumMs = channel.tickAccumMs + deltaMs;
+  const tickMs = dotTickMs();
+  while (tickAccumMs >= tickMs) {
+    tickAccumMs -= tickMs;
+    applyDotDamage(
+      enemyId,
+      channel.dps * (tickMs / 1000),
+      channel.damageType,
+      channel.source,
+      channel.cause,
+    );
+  }
+  if (remainingMs <= 0) {
+    return { dps: 0, remainingMs: 0, tickAccumMs: 0 };
+  }
+  return { dps: channel.dps, remainingMs, tickAccumMs };
 }
 
 export class EnemySpellStatusMap {
@@ -46,6 +105,9 @@ export class EnemySpellStatusMap {
         dotDamageType: "impact",
         dotCause: "spell",
         dotTickAccumMs: 0,
+        bleedDps: 0,
+        bleedRemainingMs: 0,
+        bleedTickAccumMs: 0,
       };
       this.byEnemyId.set(enemyId, s);
     }
@@ -103,6 +165,26 @@ export class EnemySpellStatusMap {
     }
     s.dotDps = Math.max(dotDps, s.dotDps);
     s.dotRemainingMs = Math.max(durationMs, s.dotRemainingMs);
+  }
+
+  /**
+   * Apply a bleed: a physical talent DoT that ticks on its own channel rather
+   * than through `applyDot`. Sharing the elemental slot would let a strong
+   * bleed take the tick from a fire DoT — the enemy silently stops burning,
+   * losing the burn's damage and Fury of Flames rank 1 with it. The strongest
+   * bleed owns this channel, on the same terms as `applyDot`.
+   */
+  applyBleed(
+    enemyId: string,
+    dotDps: number,
+    durationMs: number,
+    source?: string,
+  ): void {
+    if (dotDps <= 0 || durationMs <= 0) return;
+    const s = this.ensure(enemyId);
+    if (dotDps >= s.bleedDps) s.bleedSource = source;
+    s.bleedDps = Math.max(dotDps, s.bleedDps);
+    s.bleedRemainingMs = Math.max(durationMs, s.bleedRemainingMs);
   }
 
   isRooted(enemyId: string): boolean {
@@ -165,36 +247,60 @@ export class EnemySpellStatusMap {
       status.slowRemainingMs = Math.max(0, status.slowRemainingMs - deltaMs);
       if (status.slowRemainingMs <= 0) status.slowPct = 0;
 
-      if (status.dotRemainingMs > 0 && status.dotDps > 0 && applyDotDamage) {
-        status.dotRemainingMs = Math.max(0, status.dotRemainingMs - deltaMs);
-        status.dotTickAccumMs += deltaMs;
-        const tickMs = dotTickMs();
-        while (status.dotTickAccumMs >= tickMs) {
-          status.dotTickAccumMs -= tickMs;
-          const amt = status.dotDps * (tickMs / 1000);
-          applyDotDamage(
-            id,
-            amt,
-            status.dotDamageType,
-            status.dotSource,
-            status.dotCause,
-          );
-        }
-        if (status.dotRemainingMs <= 0) {
-          status.dotDps = 0;
-          status.dotTickAccumMs = 0;
-        }
-      }
+      if (applyDotDamage) this.tickDots(id, status, deltaMs, applyDotDamage);
 
       if (
         status.rootRemainingMs <= 0 &&
         status.stunRemainingMs <= 0 &&
         status.slowRemainingMs <= 0 &&
-        status.dotRemainingMs <= 0
+        status.dotRemainingMs <= 0 &&
+        status.bleedRemainingMs <= 0
       ) {
         this.byEnemyId.delete(id);
       }
     }
+  }
+
+  /** Advance the elemental DoT and the bleed channel, one frame each. */
+  private tickDots(
+    enemyId: string,
+    status: EnemySpellStatus,
+    deltaMs: number,
+    applyDotDamage: DotTickHandler,
+  ): void {
+    const dot = advanceDot(
+      enemyId,
+      {
+        dps: status.dotDps,
+        remainingMs: status.dotRemainingMs,
+        tickAccumMs: status.dotTickAccumMs,
+        damageType: status.dotDamageType,
+        cause: status.dotCause,
+        source: status.dotSource,
+      },
+      deltaMs,
+      applyDotDamage,
+    );
+    status.dotDps = dot.dps;
+    status.dotRemainingMs = dot.remainingMs;
+    status.dotTickAccumMs = dot.tickAccumMs;
+
+    const bleed = advanceDot(
+      enemyId,
+      {
+        dps: status.bleedDps,
+        remainingMs: status.bleedRemainingMs,
+        tickAccumMs: status.bleedTickAccumMs,
+        damageType: "slashing",
+        cause: "talent",
+        source: status.bleedSource,
+      },
+      deltaMs,
+      applyDotDamage,
+    );
+    status.bleedDps = bleed.dps;
+    status.bleedRemainingMs = bleed.remainingMs;
+    status.bleedTickAccumMs = bleed.tickAccumMs;
   }
 
   /** Direct tick helper for unit tests. */

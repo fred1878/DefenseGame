@@ -1857,7 +1857,7 @@
           "name": "Loaded Dice",
           "icon": "dice-six-faces-six",
           "station": 1,
-          "maxRank": 2,
+          "maxRank": 1,
           "description": "The dice remember who holds them.",
           "perRank": {
             "modifiers": [
@@ -3042,7 +3042,7 @@
   "pacts": [
     {
       "id": "skirmisher",
-      "name": "Skirmisher",
+      "name": "Fury of Flames",
       "icon": "wind",
       "trees": [
         "blade",
@@ -3050,30 +3050,29 @@
       ],
       "ranks": [
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "attackSpeedPct",
-              "value": 4
+              "kind": "meleeDamageVsBurning",
+              "pct": 10
             }
           ]
         },
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "spellPowerPct",
-              "value": 3
+              "kind": "spellDamageInMeleeRange",
+              "pct": 25
             }
           ]
         },
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "attackSpeedPct",
-              "value": 6
+              "kind": "meleeElementalRider"
             },
             {
-              "stat": "spellPowerPct",
-              "value": 5
+              "kind": "spellPhysicalRider",
+              "rangeWu": 30
             }
           ]
         }
@@ -3132,30 +3131,28 @@
       ],
       "ranks": [
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "attackSpeedPct",
-              "value": 5
+              "kind": "meleeHasteOnHit",
+              "attackSpeedPct": 3,
+              "moveSpeedPct": 6,
+              "ms": 1000
             }
           ]
         },
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "damagePct",
-              "value": 6
+              "kind": "meleeDamageVsControl",
+              "pct": 10
             }
           ]
         },
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "attackSpeedPct",
-              "value": 6
-            },
-            {
-              "stat": "cooldownPct",
-              "value": 3
+              "kind": "meleeCooldownRefund",
+              "ms": 300
             }
           ]
         }
@@ -3171,30 +3168,29 @@
       ],
       "ranks": [
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "critChancePct",
-              "value": 4
+              "kind": "meleeCritChance",
+              "pct": 4
             }
           ]
         },
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "critDamagePct",
-              "value": 10
+              "kind": "critDamageOnMeleeKill",
+              "pctPerStack": 15,
+              "maxStacks": 2,
+              "ms": 6000
             }
           ]
         },
         {
-          "modifiers": [
+          "abilities": [
             {
-              "stat": "critChancePct",
-              "value": 5
-            },
-            {
-              "stat": "meleeDamage",
-              "value": 3
+              "kind": "meleeCritBleed",
+              "pct": 50,
+              "ms": 3000
             }
           ]
         }

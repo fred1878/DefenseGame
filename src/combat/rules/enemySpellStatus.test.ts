@@ -165,6 +165,103 @@ describe("EnemySpellStatusMap", () => {
   });
 });
 
+describe("bleeds", () => {
+  type Tick = {
+    amount: number;
+    damageType: DamageType;
+    source: string | undefined;
+    cause: DamageCause | undefined;
+  };
+
+  function collect(m: EnemySpellStatusMap, deltaMs: number): Tick[] {
+    const ticks: Tick[] = [];
+    m.tick(deltaMs, (_id, amount, damageType, source, cause) => {
+      ticks.push({ amount, damageType, source, cause });
+    });
+    return ticks;
+  }
+
+  it("ticks beside a fire DOT instead of replacing it", () => {
+    const m = new EnemySpellStatusMap();
+    m.applyDot("e1", 20, 2000, "fire", "flamestrike", "spell");
+    // Far stronger DPS: on the shared elemental slot this used to take the
+    // tick, retype it slashing, and silently end the burn.
+    m.applyBleed("e1", 60, 1000, "gamblers_edge_bleed");
+    expect(m.isBurning("e1")).toBe(true);
+    expect(collect(m, 250)).toEqual([
+      {
+        amount: 5,
+        damageType: "fire",
+        source: "flamestrike",
+        cause: "spell",
+      },
+      {
+        amount: 15,
+        damageType: "slashing",
+        source: "gamblers_edge_bleed",
+        cause: "talent",
+      },
+    ]);
+    // The burn outlives the short bleed, still fire and still credited to it.
+    m.tick(1000, () => undefined);
+    expect(m.isBurning("e1")).toBe(true);
+  });
+
+  it("ends on its own window while the burn keeps ticking", () => {
+    const m = new EnemySpellStatusMap();
+    m.applyDot("e1", 4, 4000, "fire", "combustion");
+    m.applyBleed("e1", 100, 250, "gamblers_edge_bleed");
+    expect(collect(m, 250).map((t) => t.damageType)).toEqual([
+      "fire",
+      "slashing",
+    ]);
+    expect(collect(m, 250).map((t) => t.damageType)).toEqual(["fire"]);
+    expect(m.isBurning("e1")).toBe(true);
+  });
+
+  it("never reads as burning on its own", () => {
+    const m = new EnemySpellStatusMap();
+    m.applyBleed("e1", 50, 1000, "gamblers_edge_bleed");
+    expect(m.isBurning("e1")).toBe(false);
+    expect(collect(m, 250)).toEqual([
+      {
+        amount: 12.5,
+        damageType: "slashing",
+        source: "gamblers_edge_bleed",
+        cause: "talent",
+      },
+    ]);
+    expect(m.isBurning("e1")).toBe(false);
+  });
+
+  it("ignores a bleed with no damage or no window", () => {
+    const m = new EnemySpellStatusMap();
+    m.applyBleed("e1", 0, 1000, "gamblers_edge_bleed");
+    m.applyBleed("e1", 50, 0, "gamblers_edge_bleed");
+    expect(collect(m, 250)).toEqual([]);
+  });
+
+  it("keeps the strongest bleed and the source that owns it", () => {
+    const m = new EnemySpellStatusMap();
+    m.applyBleed("e1", 40, 1000, "first");
+    // A weaker bleed adds nothing and cannot take the channel's credit.
+    m.applyBleed("e1", 10, 1000, "weaker");
+    expect(collect(m, 250)).toEqual([
+      { amount: 10, damageType: "slashing", source: "first", cause: "talent" },
+    ]);
+    // An equal or stronger one replaces the source, still on the bleed channel.
+    m.applyBleed("e1", 60, 1000, "stronger");
+    expect(collect(m, 250)).toEqual([
+      {
+        amount: 15,
+        damageType: "slashing",
+        source: "stronger",
+        cause: "talent",
+      },
+    ]);
+  });
+});
+
 describe("applyDotTickToDamageable", () => {
   it("applies one stored DOT tick and no-ops without a DOT", () => {
     const m = new EnemySpellStatusMap();
