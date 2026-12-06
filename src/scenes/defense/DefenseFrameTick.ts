@@ -15,7 +15,11 @@ import {
   gearWallbondRangeWu,
 } from "../../gear/gearRuntime";
 import { playerBodyRadiusPx } from "../../entities/entityPhysics";
-import { meleeKnockbackWuForFrame } from "../../e2e/meleeKnockbackOverride";
+import { isE2EEnabled } from "../../e2e/e2eMode";
+import {
+  meleeKnockbackWuForFrame,
+  recordE2EMeleeKnockbackHit,
+} from "../../e2e/meleeKnockbackOverride";
 import { e2eWallHpOverride } from "../../e2e/wallHpOverride";
 import type { EnemyInstance } from "../../entities/Enemy";
 import type { NavGrid } from "../../pathfinding/grid";
@@ -201,6 +205,8 @@ export function tickDefensePlayer(
     h.scene.registry,
     playerTuning().meleeKnockbackWu,
   );
+  const meleeKnockbackMul = crushingBlowKnockbackMul();
+  const meleeKnockbackPx = h.wu(meleeKnockbackWu) * meleeKnockbackMul;
   let meleeHits = 0;
   run.player.damageEnemiesInArc(
     run.enemies,
@@ -208,10 +214,13 @@ export function tickDefensePlayer(
     h.wu(meleeKnockbackWu),
     (enemy, damage) => {
       meleeHits += 1;
+      if (isE2EEnabled()) {
+        recordE2EMeleeKnockbackHit(h.scene.registry, meleeKnockbackPx);
+      }
       h.onWeaponHit(enemy.id, damage, "melee");
     },
     () => meleeHitMultiplier(h.scene.time.now),
-    () => crushingBlowKnockbackMul(),
+    () => meleeKnockbackMul,
   );
   // Second Cut refunds once per landing swing, not once per body it caught.
   if (meleeHits > 0) h.onMeleeSwingLanded();

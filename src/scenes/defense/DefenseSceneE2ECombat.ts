@@ -127,6 +127,18 @@ export function defenseSceneE2eLivingEnemyPositions(
     .map((e) => ({ x: e.sprite.x, y: e.sprite.y, hp: e.damageable.hp }));
 }
 
+/** Max planar knockback speed (px/s) among living enemies (harness verification). */
+export function defenseSceneE2eMaxEnemyKnockbackSpeed(
+  scene: DefenseSceneE2eDelegate,
+): number {
+  let max = 0;
+  for (const e of scene.run.enemies) {
+    if (!e.damageable.alive) continue;
+    max = Math.max(max, Math.hypot(e.knockbackVx, e.knockbackVy));
+  }
+  return max;
+}
+
 export function defenseSceneE2eProjectileCount(
   scene: DefenseSceneE2eDelegate,
 ): number {

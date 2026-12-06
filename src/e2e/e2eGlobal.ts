@@ -26,6 +26,14 @@ export type DefenseGameE2EApi = {
   setMeleeKnockbackWu(wu: number | null): void;
   /** Melee knockback after gear/talents (`playerTuning`). */
   getMeleeKnockbackWu(): number;
+  /** Harness readback: override, tuned WU, per-hit knockback stats, peak enemy KB. */
+  getMeleeKnockbackVerification(): {
+    overrideWu: number | null;
+    tunedWu: number;
+    effectiveWu: number;
+    hitStats: import("./meleeKnockbackOverride").E2EMeleeKnockbackHitStats;
+    peakEnemyKnockbackSpeed: number;
+  };
   spawnTestEnemy(x?: number, y?: number): void;
   spawnTestEnemyByDef(defId: string, offX?: number, offY?: number): void;
   setGodMode(on: boolean): void;

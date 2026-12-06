@@ -1,7 +1,12 @@
 import type Phaser from "phaser";
 import { SPELL_BAR, type AttackMode } from "../config";
 import { applyPlayerTuning, playerTuning } from "../config/player";
-import { setE2EMeleeKnockbackWu } from "./meleeKnockbackOverride";
+import {
+  getE2EMeleeKnockbackHitStats,
+  meleeKnockbackWuForFrame,
+  resetE2EMeleeKnockbackHitStats,
+  setE2EMeleeKnockbackWu,
+} from "./meleeKnockbackOverride";
 import { defenseHalfHeight, defenseHalfWidth } from "../config/defense";
 import type { SaveGame } from "../core/save/saveTypes";
 import { spellIconTextureKey } from "../content/assets";
@@ -92,6 +97,22 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     },
     getMeleeKnockbackWu() {
       return playerTuning().meleeKnockbackWu;
+    },
+    getMeleeKnockbackVerification() {
+      const defense = activeDefenseE2e(game);
+      const tunedWu = playerTuning().meleeKnockbackWu;
+      const override = game.registry.get("e2eMeleeKnockbackWu");
+      const overrideWu =
+        typeof override === "number" && Number.isFinite(override)
+          ? override
+          : null;
+      return {
+        overrideWu,
+        tunedWu,
+        effectiveWu: meleeKnockbackWuForFrame(game.registry, tunedWu),
+        hitStats: getE2EMeleeKnockbackHitStats(game.registry),
+        peakEnemyKnockbackSpeed: defense?.maxEnemyKnockbackSpeed() ?? 0,
+      };
     },
     spawnTestEnemy(x = 80, y = 0) {
       activeDefenseE2e(game)?.spawnEnemy(x, y);
@@ -209,6 +230,7 @@ export function buildApi(game: Phaser.Game): DefenseGameE2EApi {
     },
     resetCombatTally() {
       resetCombatTally();
+      resetE2EMeleeKnockbackHitStats(game.registry);
     },
     getEnemyCount() {
       return activeDefenseE2e(game)?.enemyCount() ?? 0;
