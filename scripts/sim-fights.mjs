@@ -79,6 +79,7 @@ fs.writeFileSync(
     "fights",
     "spellBars",
     "schoolBuilds",
+    "schoolTalentPresets",
     "perturb",
   ]
     .map(
@@ -99,6 +100,7 @@ const {
   fights,
   spellBars,
   schoolBuilds,
+  schoolTalentPresets,
   perturb,
 } = lib;
 
@@ -210,7 +212,7 @@ function withSchools(data, snaps, schools, talentPresets) {
   const presets =
     talentPresets.length > 0
       ? talentPresets
-      : [schoolBuilds.DEFAULT_SCHOOL_TALENT_PRESET];
+      : [schoolTalentPresets.DEFAULT_SCHOOL_TALENT_PRESET];
   return interleave(
     schools.map((school) => {
       const layoutPresets = school === "generic" ? [null] : presets;

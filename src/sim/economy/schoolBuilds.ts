@@ -60,10 +60,7 @@ export const SCHOOLS: Record<School, SchoolSpec> = {
   },
 };
 
-export {
-  DEFAULT_SCHOOL_TALENT_PRESET,
-  SCHOOL_TALENT_PRESET_IDS,
-} from "./schoolTalentPresets";
+export { SCHOOL_TALENT_PRESET_IDS } from "./schoolTalentPresets";
 export type { SchoolTalentPresetId } from "./schoolTalentPresets";
 
 /**
