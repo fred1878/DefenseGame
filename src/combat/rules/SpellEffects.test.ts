@@ -677,6 +677,24 @@ describe("spawnSpellProjectile", () => {
     );
     expect(p.pvfxFlightFx).toBeDefined();
   });
+
+  it("falls back to MRPG fire_bolt when the PVFX pack is incomplete", () => {
+    const textures = PVFX_FX_ASSETS.map((a) => a.key).filter(
+      (k) => k !== PVFX_TEXTURE.fireballImpact,
+    );
+    const scene = fakeScene({ textures });
+    const p = spawnSpellProjectile(
+      asScene(scene),
+      0,
+      0,
+      0,
+      bolt({ id: "fire_bolt" as SpellDefinition["id"] }),
+      1,
+      "f",
+    );
+    expect(p.pvfxFlightFx).toBeUndefined();
+    expect((p.sprite as unknown as { alpha: number }).alpha).toBe(1);
+  });
 });
 
 describe("SpellEffects fallbacks", () => {
