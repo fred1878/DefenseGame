@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { tuning } from "../../tuning/gameTuning";
 import {
   resolveAutoCastGroundAim,
   resolveManualDefaultGroundAim,
 } from "./spellGroundAim";
+
+/** No-enemy ground aim lands this fraction of ground max along facing (`spell_input.json`). */
+function facingRangeFrac(): number {
+  return tuning("spellInput").groundAimFacingRangeFrac;
+}
 
 const enemies = [
   { id: "near", x: 80, y: 0, radius: 10, alive: true },
@@ -121,7 +127,7 @@ describe("resolveAutoCastGroundAim", () => {
       80,
       groundMax,
     );
-    expect(aim.x).toBeCloseTo(groundMax * 0.55);
+    expect(aim.x).toBeCloseTo(groundMax * facingRangeFrac());
     expect(aim.y).toBeCloseTo(0);
   });
 
@@ -167,6 +173,6 @@ describe("resolveManualDefaultGroundAim", () => {
       groundMax,
     );
     expect(aim.x).toBeCloseTo(0);
-    expect(aim.y).toBeCloseTo(groundMax * 0.55);
+    expect(aim.y).toBeCloseTo(groundMax * facingRangeFrac());
   });
 });
