@@ -2,6 +2,7 @@ import {
   afterAll,
   afterEach,
   beforeAll,
+  beforeEach,
   describe,
   expect,
   it,
@@ -56,6 +57,8 @@ describe("Blade pacts in a live night (real Phaser)", () => {
   let defense: DefenseScene;
   let e2e: DefenseSceneE2eHost;
   const h = () => boot.h;
+  /** One seed for the boot and for every test, so a rerun replays the night. */
+  const RUN_SEED = 23;
 
   const install = (patch: Partial<TalentAbilities>) =>
     setTalentAbilities({ ...emptyAbilities(), ...patch });
@@ -135,12 +138,20 @@ describe("Blade pacts in a live night (real Phaser)", () => {
 
   beforeAll(async () => {
     registerDefenseSceneE2eHostFactory(createDefenseSceneE2eHost);
-    seedMathRandom(23);
+    seedMathRandom(RUN_SEED);
     boot = await bootToTown({
       save: (s) => ({ ...s, gold: 400, gear: GEAR, talents: pactBuild() }),
     });
     defense = await startNightFromTown(boot.h, boot.town);
     e2e = defense.e2e as DefenseSceneE2eHost;
+  });
+
+  // `restoreAllMocks` drops the seeded `Math.random`, and the tests that pin
+  // the crit roll clear the gameplay stream, so re-seed both before each test:
+  // determinism must not ride on what the previous test happened to leave.
+  beforeEach(() => {
+    seedMathRandom(RUN_SEED);
+    seedGameplay(RUN_SEED);
   });
 
   afterEach(() => {
@@ -344,6 +355,7 @@ describe("Blade pacts in a live night (real Phaser)", () => {
     pin(enemy, 40, 0);
     e2e.tapMelee();
     h().step(45);
+    expect(hits.length).toBeGreaterThan(0);
     expect(hits.some((h) => h.crit)).toBe(false);
     expect(meleeHastePct()).toEqual({ attackSpeedPct: 3, moveSpeedPct: 6 });
     // Attack speed is not cosmetic: the real swing phases shorten while the
@@ -371,7 +383,6 @@ describe("Blade pacts in a live night (real Phaser)", () => {
     h().step(45);
     const controlled = Math.min(...hits.map((h) => h.amount));
     expect(controlled / free).toBeCloseTo(1.1, 2);
-    seedGameplay(23);
   });
 
   it("Gambler's Edge's crit chance and kill stacks show on live hits", () => {
@@ -430,7 +441,6 @@ describe("Blade pacts in a live night (real Phaser)", () => {
     h().step(400);
     expect(talentCritDamageBonusPct()).toBe(0);
     expect(critRatio()).toBeCloseTo(critMul, 2);
-    seedGameplay(23);
   });
 
   it("Fury of Flames pays both riders on live enemies", () => {
