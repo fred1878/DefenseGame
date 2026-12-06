@@ -46,9 +46,9 @@ api_base="${GITHUB_API_URL:-https://api.github.com}"
 token="${RESULT_TOKEN:-${GITHUB_TOKEN:-}}"
 
 # A result must not be committed onto a code branch: the commit would be that
-# pull request's new head, and a push it triggered with a bot token runs no
-# checks. `main` is protected and a `sim/...` branch only carries results, so
-# both still take the result directly.
+# pull request's new head, and a push made with a bot token runs no checks.
+# Only `main` (where the ruleset rejects the push) and a `sim/...` branch
+# (which carries results only) may try the direct push.
 is_code_branch() {
   case "$1" in
   main | sim/*) return 1 ;;
