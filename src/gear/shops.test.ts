@@ -4,6 +4,7 @@ import { createRng } from "../core/rng";
 import { createNewSave } from "../core/save/GameState";
 import type { SaveGame } from "../core/save/saveTypes";
 import { shopFixture } from "../test/shopFixture";
+import { createUniqueItem } from "./itemGen";
 import {
   blacksmithOffers,
   buyOffer,
@@ -131,6 +132,171 @@ describe("shops", () => {
     expect(again.shops.requests?.length).toBe(ctx.shops.trader.requestCount);
     expect(shopOffers(stocked, ctx, "trader")).toBe(stocked.shops.trader);
     expect(shopOffers(save, ctx, "trader")).toEqual([]);
+  });
+
+  const uniqueOffer = (uniqueId: string, itemLevel?: number) => ({
+    kind: "item" as const,
+    item: createUniqueItem(catalog, uniqueId, itemLevel),
+    qty: 1,
+  });
+
+  const ownedUnique = (uniqueId: string) => {
+    const unique = catalog.uniques[uniqueId]!;
+    return {
+      uid: 1,
+      baseId: unique.baseId,
+      rarity: unique.rarity,
+      itemLevel: unique.itemLevel,
+      affixes: [],
+      uniqueId,
+    };
+  };
+
+  it("refills a stock slot whose unique the save already has", () => {
+    const save = richSave(2);
+    save.gear.items = [ownedUnique("flamebrand")];
+    const rest = { kind: "consumable" as const, id: "fire_bomb", qty: 1 };
+    save.shops = {
+      trader: [uniqueOffer("flamebrand"), rest],
+      blacksmith: [],
+      requests: [],
+    };
+    const filled = ensureShopStock(save, ctx, createRng(5));
+    expect(filled).not.toBe(save);
+    const rows = filled.shops.trader!;
+    // The hidden slot is refilled, not dropped: the day still has two rows.
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toBe(rest);
+    const first = rows[0]!;
+    if (first.kind !== "item") throw new Error("expected a refilled item");
+    expect(first.item.uniqueId).not.toBe("flamebrand");
+    // Nothing is hidden any more, so a later visit leaves the stock alone.
+    expect(ensureShopStock(filled, ctx, createRng(9))).toBe(filled);
+  });
+
+  it("refills a second roll of a unique in stock", () => {
+    const save = richSave(3);
+    const first = uniqueOffer("spark_band");
+    save.shops = {
+      trader: [first, uniqueOffer("spark_band", 3)],
+      blacksmith: [],
+      requests: [],
+    };
+    const filled = ensureShopStock(save, ctx, createRng(5));
+    const rows = filled.shops.trader!;
+    expect(rows).toHaveLength(2);
+    // The first copy stays; the repeat is rerolled into a plain item.
+    expect(rows[0]).toBe(first);
+    expect(
+      rows.flatMap((o) =>
+        o.kind === "item" && o.item.uniqueId ? [o.item.uniqueId] : [],
+      ),
+    ).toEqual(["spark_band"]);
+  });
+
+  it("refills every copy of a unique the save already has", () => {
+    const save = richSave(3);
+    save.gear.items = [ownedUnique("spark_band")];
+    save.shops = {
+      trader: [uniqueOffer("spark_band"), uniqueOffer("spark_band", 3)],
+      blacksmith: [],
+      requests: [],
+    };
+    const filled = ensureShopStock(save, ctx, createRng(5));
+    const rows = filled.shops.trader!;
+    expect(rows).toHaveLength(2);
+    expect(rows.some((o) => o.kind === "item" && o.item.uniqueId)).toBe(false);
+  });
+
+  it("drops a hidden slot when every roll is the owned unique", () => {
+    // A guaranteed-unique rarity has nothing else to roll for that slot, so
+    // the shop keeps its one-unique rule and the row goes.
+    const onlyLegendary: ShopContext = {
+      ...ctx,
+      shops: {
+        ...ctx.shops,
+        trader: {
+          ...ctx.shops.trader,
+          // Explicit zeros: a missing key falls back to the rarity's weight.
+          rarityWeights: {
+            common: 0,
+            magic: 0,
+            rare: 0,
+            epic: 0,
+            legendary: 1,
+          },
+        },
+      },
+    };
+    const save = richSave(8);
+    save.gear.items = [ownedUnique("flamebrand")];
+    save.shops = {
+      trader: [uniqueOffer("flamebrand")],
+      blacksmith: [],
+      requests: [],
+    };
+    const filled = ensureShopStock(save, onlyLegendary, createRng(1));
+    expect(filled.shops.trader).toEqual([]);
+  });
+
+  it("refills masterwork stock that rolled a unique the save has", () => {
+    const save = richSave(5);
+    save.buildings.blacksmith = 3;
+    save.gear.items = [ownedUnique("warden_idol")];
+    const rest = {
+      kind: "consumable" as const,
+      id: "healing_potion",
+      qty: 1,
+    };
+    save.shops = {
+      trader: [],
+      blacksmith: [uniqueOffer("warden_idol"), rest],
+      requests: [],
+    };
+    const filled = ensureShopStock(save, ctx, createRng(7));
+    const rows = filled.shops.blacksmith!;
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toBe(rest);
+    const first = rows[0]!;
+    if (first.kind !== "item") {
+      throw new Error("expected a refilled masterwork");
+    }
+    expect(first.item.uniqueId).not.toBe("warden_idol");
+  });
+
+  it("rerolls into a full stock without a unique the save already has", () => {
+    // Magic-only stock with a 50% unique chance: seed 17 rolls the owned
+    // unique into a slot, so the refill runs instead of merely being skipped.
+    const onlyMagic: ShopContext = {
+      ...ctx,
+      catalog: {
+        ...catalog,
+        uniqueChanceByRarity: {
+          ...catalog.uniqueChanceByRarity,
+          magic: 50,
+        },
+      },
+      shops: {
+        ...ctx.shops,
+        trader: {
+          ...ctx.shops.trader,
+          rarityWeights: { magic: 1 },
+          levels: [{ itemCount: 3, rerollCost: 20 }],
+        },
+      },
+    };
+    const save = richSave(3);
+    save.buildings.trader = 1;
+    save.gear.items = [ownedUnique("spark_band")];
+    const r = rerollTrader(save, onlyMagic, createRng(17));
+    expect(r.ok).toBe(true);
+    const rows = r.save.shops.trader!;
+    expect(rows.filter((o) => o.kind === "item")).toHaveLength(
+      traderAt(onlyMagic, 1).itemCount,
+    );
+    expect(
+      rows.some((o) => o.kind === "item" && o.item.uniqueId === "spark_band"),
+    ).toBe(false);
   });
 
   it("unlocks blacksmith stock by night", () => {
