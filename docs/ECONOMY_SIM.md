@@ -912,16 +912,21 @@ budget is reached with tiered bodies folded into `enemies.json`
   bodies tier up first at 16, and every group is tier 3 from 17. The 9000 ms+
   spawns that used to be "elite" (a large `hpMul`) are tier-3 from 13 — that
   is what those slots were for.
-- **Quantity.** Every group keeps its share of the night's priced challenge,
-  so the mix (ranged %, siege %) and the `/gold` curve stay put; the count
-  absorbs whatever the tier swap leaves, and the interval shrinks with it so
-  the group's spawn window is held rather than stretched.
+- **Quantity.** Every group keeps its share of the night's challenge, so the
+  mix (ranged %, siege %) stayed put, and so did `/gold` at the rewards then
+  in force; the count absorbs whatever the tier swap leaves, and the interval
+  shrinks with it so the group's spawn window is held rather than stretched.
 
 | night | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
 |---|---|---|---|---|---|---|---|---|
 | bodies | 77 | 83 | 98 | 110 | 114 | 147 | 174 | 223 |
 | challenge | 1157 | 1284 | 1545 | 1852 | 2180 | 2868 | 3410 | 4539 |
-| /gold | 5.38 | 5.58 | 6.30 | 7.12 | 7.79 | 9.56 | 10.66 | 12.61 |
+| /gold, 30 Nov rewards | 3.36 | 3.36 | 3.49 | 3.72 | 3.99 | 4.32 | 4.42 | 4.62 |
+| /gold, shipped | 1.81 | 1.54 | 1.42 | 1.38 | 1.4 | 1.3 | 0.94 | 0.83 |
+
+No later change touched these counts or the challenge; `#487` only re-priced
+the nights (13: 215 → 400, 20: 360 → 2000). `/gold` is `priced ÷ reward`, so
+the reward is the whole difference between the two rows.
 
 The factored version priced 1157 / 1279 / 1524 / 1867 / 2170 / 2833 / 3403 /
 4566 at 63 / 69 / 74 / 83 / 85 / 97 / 100 / 113 bodies. Counts rise because a
@@ -938,8 +943,9 @@ composition:
 | factored | 50 | 53 | 47 | 57 | 55 | 47 | 47 | 34 |
 | tiered | 53 | 56 | 50 | 61 | 55 | 46 | 42 | 37 |
 
-Nights 1–12 are untouched and read the same. The ladder lands within ~5 points
-everywhere, so the priced budget did hold while the body count nearly doubled:
+The swap left nights 1–12 alone, so they read the same. The ladder lands within
+~5 points everywhere, so the budget did hold while the body count nearly
+doubled:
 night 20 fields 223 bodies, but each is ~60% of the hp of the ×2.95 scaled
 grunt it replaces. Night 19 is now the spike (42%, flagged too hard, p50 power
 ratio 0.74) while 20 holds 37%: shave 19 or add to 20 before reading the top
@@ -952,36 +958,48 @@ The live nights 13–20 were retimed after this pass: the same groups and counts
 Nights 5–12 carried the last campaign `hpMul` / `damageMul`: one per-night
 factor on both stats (×1.03 at night 5 rising to ×1.12 at 12). They now field
 the tier-2 body of every line instead — `grunt` → `grunt_t2` is ×1.36 HP and
-×1.75 damage — spawned on the same schedule:
+×1.75 damage — with the spawn schedule held:
 
 - **Groups.** Every group keeps its slot, `atMs`, role and `intervalMs` shape.
   A one-body group cannot be re-tiered without moving its budget by ≥10% (a
-  tier-2 body is worth 1.2–1.6× the base at the same count), so the single
+  tier-2 body is worth 1.1–1.6× the base at the same count), so the single
   bodies — the night-5 javelineer, siege and reaver, night 7's charger, lobber
   and ward, and so on — keep the base row. That is the only place a base body
-  survives in the campaign.
-- **Counts.** `count` absorbs the swap at the group's old priced challenge, so
-  a night fields ~24% fewer, individually heavier bodies (5: 34 → 26 bodies,
-  12: 54 → 43).
+  survives after night 4.
+- **Counts.** `count` absorbs the swap at each group's share of the old
+  challenge, so the tiered wave fields ~24% fewer, individually heavier bodies
+  (5: 34 → 26 bodies, 12: 54 → 43). The shipped counts are newer: `#487` nudged
+  5–8, and Config Studio exports since have re-authored 7–12.
 - **Windows.** `intervalMs` shrinks with the count to hold the group's spawn
-  span; `atMs` is untouched, so the night's shape is unchanged.
+  span; the pass left `atMs` alone, so the night's shape is unchanged. Those
+  later exports retimed 5–12 along with the counts.
 - **Budget.** Rounding to whole bodies leaves the night off its old total, so
   one body is nudged on the chaff line. Every night lands within 1.1% of its
-  old priced challenge and within 0.04 of its old challenge/gold.
+  factored twin's summed challenge and within 0.04 of its challenge ÷ reward.
 
 | night | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 |---|---|---|---|---|---|---|---|---|
 | challenge, factored | 332 | 293 | 300 | 388 | 441 | 554 | 596 | 609 |
-| challenge, tiered | 330 | 291 | 303 | 387 | 441 | 550 | 600 | 610 |
+| challenge, tiered (30 Nov) | 330 | 291 | 303 | 387 | 441 | 550 | 600 | 610 |
+| challenge, shipped | 316 | 334 | 386 | 405 | 497 | 675 | 909 | 930 |
 | bodies, factored | 34 | 29 | 29 | 35 | 41 | 51 | 54 | 54 |
-| bodies, tiered | 26 | 21 | 22 | 26 | 31 | 38 | 42 | 43 |
-| /gold, factored | 4.75 | 3.45 | 3.00 | 3.37 | 3.39 | 3.26 | 3.41 | 3.04 |
-| /gold, tiered | 4.71 | 3.43 | 3.03 | 3.37 | 3.39 | 3.24 | 3.43 | 3.05 |
+| bodies, tiered (30 Nov) | 26 | 21 | 22 | 26 | 31 | 38 | 42 | 43 |
+| bodies, shipped | 27 | 25 | 30 | 32 | 38 | 49 | 63 | 82 |
+| /gold, factored (30 Nov rewards) | 4.46 | 3.50 | 3.05 | 3.12 | 2.90 | 2.50 | 2.54 | 2.27 |
+| /gold, tiered (30 Nov rewards) | 5.06 | 4.10 | 3.54 | 3.62 | 3.33 | 2.88 | 2.90 | 2.55 |
+| /gold, shipped | 1.66 | 1.67 | 1.61 | 1.63 | 1.47 | 1.65 | 1.84 | 1.52 |
 
-Ranged share moves ≤1.3 points (8–13% on every night) and siege share ≤1
-point. Raw HP falls 1–10% (night 8: 2,854 → 2,823; night 5: 1,731 → 1,554)
-because the priced challenge trades HP against damage: the budget is what is
-held, not the HP line. Nights 1–4 never had a multiplier and read the same.
+`/gold` is `priced ÷ reward` throughout: the `(30 Nov rewards)` rows use the
+rewards then in force, and the `shipped` rows are the live curve (`waves.json`)
+at today's rewards. [ENEMY_CHALLENGE.md](./ENEMY_CHALLENGE.md) carries the same
+curve.
+
+At that pass ranged share moved ≤1.3 points and siege ≤1.2, keeping both
+inside 8–14%, and raw HP fell 0.6–10% (night 8: 2,854 → 2,823; night 5:
+1,731 → 1,554) because the price trades HP against damage: the
+budget is what is held, not the HP line. Nights 1–4 never had a multiplier and
+read the same. The shipped mix and pools have moved since (table above,
+[WAVES.md](./WAVES.md)).
 This is an authoring change, not a measured one — the next `mode=fights` run
 is the arbiter, and `docs/sim-baselines/economy.json` is stale until the bands
 are re-recorded.
@@ -991,8 +1009,8 @@ are re-recorded.
 The real-fight replay of nights 5–12 (648 fixed-step fights, see
 [sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md))
 settled where the price is wrong. Nights 7–10 win 63 / 59 / 69 / 68% where the
-factored waves won 93 / 93 / 94 / 94% — at the same priced challenge, on the
-same spawn schedule, for the same reward. The two runs differ in one thing:
+factored waves won 93 / 93 / 94 / 94% — at the same challenge, on the same
+spawn schedule, for the same reward. The two runs differ in one thing:
 
 | night | bodies | total HP | total damage | challenge | real win |
 |---|---|---|---|---|---|
@@ -1002,6 +1020,9 @@ same spawn schedule, for the same reward. The two runs differ in one thing:
 | 10 | 51 → 38 | 3,860 → 3,704 | 495 → 472 | 554 → 550 | 94 → 68% |
 | 11 | 54 → 42 | 4,315 → 4,290 | 542 → 515 | 596 → 600 | 83 → 70% |
 | 12 | 54 → 43 | 4,655 → 4,600 | 561 → 519 | 609 → 610 | 78 → 79% |
+
+That table is the 30 Nov pair's; the shipped counts have moved since (the
+table above and [WAVES.md](./WAVES.md) are live).
 
 Fewer, individually heavier bodies at a *lower* HP and damage total is the
 harder night, by 25–34 points at nights 7–10.
@@ -1032,7 +1053,7 @@ equal price by construction and the pair carries no axis information at all.
 bought.
 
 **The concentration is priced.** The sum is linear in the body count and the
-measured difficulty is not: the swap cut bodies 20–26% on every night and cost
+measured difficulty is not: the swap cut bodies 20–28% on every night and cost
 25–34 points where it was felt. A night's price is now its summed body price
 times `(30 / bodies)^0.5` — the quadratic-mean ratio rather than the sum,
 anchored at a mid-campaign body count (`BODIES_REF`, `CONCENTRATION_EXP`) — so
@@ -1042,36 +1063,40 @@ the same budget in fewer, heavier bodies costs more.
 
 | night | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 |---|---|---|---|---|---|---|---|---|
-| bodies | 26 | 21 | 22 | 26 | 31 | 38 | 42 | 43 |
-| challenge | 330 | 291 | 303 | 387 | 441 | 550 | 600 | 610 |
-| conc | ×1.07 | ×1.20 | ×1.17 | ×1.07 | ×0.98 | ×0.89 | ×0.85 | ×0.84 |
-| priced | 354 | 348 | 354 | 416 | 433 | 489 | 507 | 510 |
-| /gold | 5.06 | 4.10 | 3.54 | 3.62 | 3.33 | 2.88 | 2.90 | 2.55 |
+| bodies | 27 | 25 | 30 | 32 | 38 | 49 | 63 | 82 |
+| challenge | 316 | 334 | 386 | 405 | 497 | 675 | 909 | 930 |
+| conc | ×1.05 | ×1.10 | ×1.00 | ×0.97 | ×0.89 | ×0.78 | ×0.69 | ×0.60 |
+| priced | 333 | 366 | 386 | 392 | 442 | 528 | 627 | 563 |
+| /gold | 1.66 | 1.67 | 1.61 | 1.63 | 1.47 | 1.65 | 1.84 | 1.52 |
 
-Against their factored twins the tiered nights now price +15 / +16 / +15 / +16 /
-+13 / +12% on nights 7–12: the swap's average cost, paid on every night.
+On the 30 Nov pair's own counts the tiered nights priced +16 / +16 / +15 /
++15 / +14 / +12% over their factored twins on nights 7–12: the swap's average
+cost, paid on every night. The table above is the shipped curve.
 
 What it does not do is reproduce *which* nights paid it, and that is worth
 stating rather than hiding. The measured cost was not uniform — 25–34 points at
-7–10, 0–13 at 11–12 — while the count cut was 20–26% everywhere, so the
+7–10, 0–13 at 11–12 — while the count cut was 20–28% everywhere, so the
 exponent is a shape, not a fit: the two runs moved price and count together,
 which leaves one degree of freedom and no way to separate the level from the
-slope. The counter-example is night 6 — 21 bodies, the fewest of the run, and a
-90% win rate — which `conc` calls the second-hardest night of the campaign. The
-measured curve is non-monotone (75 / 90 / 63 / 59 / 69 / 68 / 70 / 79%), and no
-smooth term in count, HP or damage follows it, so the price carries the level of
-the swap and the next `mode=fights` run has to settle the shape. The `/gold`
-line is the part that improved: the straight sum read 3.0–4.7 across nights
-5–12 and its bottom two were nights 7 and 12 (3.03, 3.05) against a measured
-63% and 79%; charged for concentration it reads 2.55–5.06 and its bottom three
-are 10–12 (2.88, 2.90, 2.55), the end of the ladder that measures easiest
-(70% and 79% at nights 11–12). Night 7 still reads mid (3.54) at 63%.
+slope. The counter-example is that pass's night 6 — 21 bodies, the fewest of the
+run, and a 90% win rate — which `conc` called the second-hardest night of the
+campaign. The measured curve is non-monotone (75 / 90 / 63 / 59 / 69 / 68 / 70 /
+79%), and no smooth term in count, HP or damage follows it, so the price carries
+the level of the swap and the next `mode=fights` run has to settle the shape.
+The `/gold` line is the part that improved at the rewards then in force: the
+straight sum (`challenge ÷ reward`) read 3.0–4.7 across nights 5–12 and its
+bottom two were nights 7 and 12 (3.03, 3.05) against a measured 63% and 79%;
+charged for concentration it read 2.55–5.06 and its bottom three were 10–12
+(2.88, 2.90, 2.55), the end of the ladder that measures easiest (70% and 79%
+at nights 11–12). Night 7 still read mid (3.54) at 63%. `#487` has since raised
+every reward, which lowers the whole column; the table above is the shipped
+reading.
 
-What this did not do: change any `challengeRating` in `enemies.json`, or a
-night's counts or reward. The Δ column still answers "which tier-2 rows are
+The pass changed no `challengeRating` in `enemies.json`, nor any night's
+counts or reward. The Δ column still answers "which tier-2 rows are
 under-authored against their own class" (grunt_t2 −0.4, sentry_archer_t2 −5.4,
-reaver_t2 −35.0); re-pricing those, or re-authoring the counts toward the
-measured win rate, is the next pass and would need its own `mode=fights` run.
+reaver_t2 −35.0); re-pricing those is still open, and the counts re-authored
+since on 7–12 need a fresh `mode=fights` run to show where they land.
 `docs/sim-baselines/economy.json` is stale until the bands are re-recorded.
 
 ### Composition in the power model
