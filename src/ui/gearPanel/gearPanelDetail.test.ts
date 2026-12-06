@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { describe, expect, it } from "vitest";
-import { asScene, fakeScene } from "../../test/fakeScene";
+import { asScene, type FakeGameObject, fakeScene } from "../../test/fakeScene";
 import { SHOP_SKINS } from "../theme/shopTheme";
 import { DgKit } from "./dgPanelKit";
 import { createDetailBox } from "./gearPanelDetail";
@@ -66,10 +66,10 @@ describe("createDetailBox rarity ink", () => {
     const detail = createDetailBox(kit, 500, 900, null, 500, SHOP_SKINS.trader);
     const d = emptyDetail();
     d.name = "Cinder Blade";
-    d.nameColor = "#60a5fa";
-    d.tile = { icon: "sword", color: "#60a5fa", badge: "2" };
+    d.nameColor = "#93c5fd";
+    d.tile = { icon: "sword", color: "#93c5fd", badge: "2" };
     d.against = "Rusty Sword";
-    d.againstColor = "#60a5fa";
+    d.againstColor = "#93c5fd";
     d.compareTitle = "COMPARED WITH EQUIPPED";
     d.rows = [
       { label: "Damage", from: "1", to: "2", delta: "▲1", better: true },
@@ -77,8 +77,93 @@ describe("createDetailBox rarity ink", () => {
     detail.show(d, "");
     const jewel = scene
       .made("image")
-      .find((img) => img.last("setTint")?.[0] === 0x1e40af);
+      .find((img) => img.last("setTint")?.[0] === 0x3b82f6);
     expect(jewel).toBeDefined();
+  });
+});
+
+describe("createDetailBox effect rows", () => {
+  it("draws a gained unique as one sentence, not a stat column", () => {
+    const { detail, scene } = makeDetail();
+    const d = emptyDetail();
+    d.name = "Spark Band";
+    d.compareTitle = "COMPARED WITH EQUIPPED";
+    d.rows = [
+      {
+        label: "Unique · 4 dmg back",
+        from: "",
+        to: "",
+        delta: "GAINED",
+        better: true,
+        effect: true,
+      },
+    ];
+    detail.show(d, "");
+    const texts = scene.made("text");
+    const shown = (want: string) =>
+      texts.some((t) => t.last("setText")?.[0] === want);
+    expect(shown("Unique · 4 dmg back")).toBe(true);
+    expect(shown("GAINED")).toBe(true);
+  });
+});
+
+/**
+ * The fake scene's Texts keep `width` 0 and never track `.text`, so `fitText`
+ * cannot trim and the card cannot tell a cut line from a whole one. Give every
+ * created Text the measuring `setText` Phaser's own Text has.
+ */
+function measureTexts(scene: ReturnType<typeof fakeScene>): void {
+  for (const t of scene.made("text")) {
+    const text = t as FakeGameObject & {
+      setText: (s: string) => FakeGameObject;
+      text: string;
+    };
+    const shown = (text.last("setText")?.[0] as string | undefined) ?? "";
+    text.setText = (s) => {
+      text.calls.push(["setText", [s]]);
+      text.text = s;
+      text.width = s.length * 7;
+      return text;
+    };
+    text.setText(shown);
+  }
+}
+
+/** One stat line with a tag, as a unique's card shows it. */
+function taggedView(text: string) {
+  const d = emptyDetail();
+  d.name = "Static Cuff";
+  d.lines = [{ text, iconColor: "#ffffff", tag: "Unique" }];
+  d.infoView = {
+    title: "Static Cuff",
+    subtitle: "",
+    color: "#ffffff",
+    sections: [],
+  };
+  return d;
+}
+
+describe("createDetailBox truncation cue", () => {
+  it("keeps the i while every shown line reads whole", () => {
+    const { scene, detail, glyph } = makeDetail();
+    // The first show builds the slots; measuring starts from the second.
+    detail.show(taggedView("6 aura"), "");
+    measureTexts(scene);
+    detail.show(taggedView("6 aura"), "");
+    expect(glyph("i")[0]!.text).toBe("i");
+  });
+
+  it("swaps the i for an ellipsis when a line had to be cut", () => {
+    const { scene, detail, glyph } = makeDetail();
+    detail.show(taggedView("6 aura"), "");
+    measureTexts(scene);
+    detail.show(
+      taggedView(
+        "a rolled line of stats that runs past the card edge and has to be cut",
+      ),
+      "",
+    );
+    expect(glyph("i")[0]!.text).toBe("…");
   });
 });
 
@@ -107,5 +192,22 @@ describe("createDetailBox corner buttons", () => {
     // Neither view earns them now.
     expect(info!.visible).toBe(false);
     expect(shrink!.visible).toBe(false);
+  });
+
+  it("shrinks back to its base top and flips the dash to a plus", () => {
+    const { scene, detail, glyph } = makeDetail();
+    detail.show(longView(), "");
+    const [infoGlyph] = glyph("i");
+    expect(infoGlyph!.y).toBeLessThan(525);
+    // The 26 px corner zones: the minimise button sits left of the info one.
+    const zones = scene
+      .made("rectangle")
+      .filter((r) => r.args[2] === 26 && r.args[3] === 26)
+      .sort((a, b) => (a.args[0] as number) - (b.args[0] as number));
+    zones[0]!.emit("pointerup");
+    const [shrink] = glyph("–");
+    expect(shrink!.last("setText")).toEqual(["+"]);
+    expect(shrink!.y).toBe(525);
+    expect(infoGlyph!.y).toBe(525);
   });
 });

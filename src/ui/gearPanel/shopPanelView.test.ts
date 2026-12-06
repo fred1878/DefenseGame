@@ -27,7 +27,9 @@ import {
   shopHeader,
   shopSections,
 } from "./shopPanelView";
+import { createUniqueItem } from "../../gear/itemGen";
 import { resolveItem } from "../../gear/itemStats";
+import type { GearCatalog } from "../../gear/gearTypes";
 
 const smith = shopPanelCtx("blacksmith", true);
 const trader = shopPanelCtx("trader", true);
@@ -205,6 +207,13 @@ describe("shopPanelView", () => {
     );
     expect(shopSections(smith, panelSave(99), buy(), 3).soon.right).toBe("");
     expect(shopSections(trader, s, buy(), 2).stock.left).toBe("Today's stock");
+    // A unique in the list is named: it is what a reroll is worth chasing.
+    expect(shopSections(trader, s, buy(), 2, 1).stock.right).toBe(
+      "2 items · 1 unique",
+    );
+    expect(shopSections(trader, s, buy(), 2, 2).stock.right).toBe(
+      "2 items · 2 uniques",
+    );
     expect(shopSections(trader, s, sell(), 2).stock).toEqual({
       left: "Your bag",
       right: `2 items · sell for ${panelLoot.sellBackPct}%`,
@@ -502,5 +511,58 @@ describe("shopPanelView", () => {
         reason: "the trader asks for it · 35g",
       },
     );
+  });
+
+  it("sells a spare copy of a unique", () => {
+    // Two copies of the same unique, one worn: the spare is safe to sell.
+    const spare = panelSave(
+      1,
+      0,
+      [
+        owned(1, "steel_sword", { uniqueId: "emberbrand" }),
+        owned(2, "steel_sword", { uniqueId: "emberbrand" }),
+      ],
+      { meleeWeapon: 1 },
+    );
+    expect(
+      shopCards(smith, spare, sell(), { visible: new Set([2]) })[0]!.band!
+        .verdict,
+    ).toEqual({ action: "sell", reason: "a spare — you already own this one" });
+  });
+
+  it("puts a gained unique effect on the shop band before any stat", () => {
+    const auraCatalog: GearCatalog = {
+      ...panelCatalog,
+      uniques: {
+        ...panelCatalog.uniques,
+        emberbrand: {
+          ...panelCatalog.uniques.emberbrand!,
+          mechanics: [{ kind: "thorns", flat: 4 }],
+        },
+      },
+    };
+    const auraCtx: GearPanelContext = {
+      ...shopPanelCtx("trader", true),
+      catalog: auraCatalog,
+    };
+    // A worn plain blade gives the swap something to compare against: an empty
+    // slot gains every effect anyway, and the card's own line already says so.
+    const s = panelSave(1, 5000, [owned(7, "steel_sword")], {
+      meleeWeapon: 7,
+    });
+    s.shops.trader = [
+      {
+        kind: "item",
+        item: createUniqueItem(auraCatalog, "emberbrand"),
+        qty: 1,
+      },
+    ];
+    const band = shopCards(auraCtx, s, buy(), { visible: new Set([0]) })[0]!
+      .band!;
+    expect(band.lead).toBe("vs Steel Sword");
+    expect(band.changes[0]).toEqual({
+      text: "Gains Unique · 4 dmg back",
+      better: true,
+    });
   });
 });

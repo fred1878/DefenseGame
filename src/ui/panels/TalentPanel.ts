@@ -52,7 +52,12 @@ import {
   frameTouchButton,
   skinRedCloseButton,
 } from "../layout/uiFrame";
-import { TALENT_ICON_SHEET, talentIconFrame } from "../talentPanel/talentIcons";
+import { ensureAllStripFrames } from "../icons/stripFrames";
+import {
+  TALENT_ICON_NAMES,
+  TALENT_ICON_SHEET,
+  talentIconFrame,
+} from "../talentPanel/talentIcons";
 import {
   type Connector,
   HEADER_PILL,
@@ -200,6 +205,9 @@ export class TalentPanel {
    */
   private readonly onTextureAdded = (key: string): void => {
     if (!isTalentPanelArtKey(key)) return;
+    if (key === TALENT_ICON_SHEET.key || key.startsWith("talent_icons_")) {
+      ensureAllStripFrames(this.scene, TALENT_ICON_SHEET, TALENT_ICON_NAMES);
+    }
     // The sheet can already exist when a replacement arrives: force one paint.
     this.paintKey = "";
     this.scheduleRefresh();

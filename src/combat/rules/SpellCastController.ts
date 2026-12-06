@@ -80,9 +80,19 @@ export class SpellCastController {
     this.cooldownRemainingMs.clear();
   }
 
+  /** Second Cut: take `ms` off every cooldown that is still running. */
+  reduceCooldowns(ms: number): void {
+    if (ms > 0) this.shiftCooldowns(ms);
+  }
+
   tickCooldowns(deltaMs: number): void {
-    for (const [id, ms] of this.cooldownRemainingMs) {
-      const next = Math.max(0, ms - deltaMs);
+    this.shiftCooldowns(deltaMs);
+  }
+
+  /** Move every running cooldown `ms` closer to zero, dropping finished ones. */
+  private shiftCooldowns(ms: number): void {
+    for (const [id, remain] of this.cooldownRemainingMs) {
+      const next = Math.max(0, remain - ms);
       if (next <= 0) this.cooldownRemainingMs.delete(id);
       else this.cooldownRemainingMs.set(id, next);
     }

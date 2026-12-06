@@ -910,7 +910,7 @@ window.CONFIG_MOCK = {
         },
         "magic": {
           "label": "Magic",
-          "color": "#60a5fa",
+          "color": "#93c5fd",
           "minAffixes": 1,
           "maxAffixes": 3,
           "priceMul": 1.5,

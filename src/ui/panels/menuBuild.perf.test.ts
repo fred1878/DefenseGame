@@ -381,11 +381,11 @@ function richNightReport() {
         color: "#facc15",
         sold: false,
       },
-      { name: "Ash Ring", rarityLabel: "Magic", color: "#60a5fa", sold: true },
+      { name: "Ash Ring", rarityLabel: "Magic", color: "#93c5fd", sold: true },
       {
         name: "Ember Sigil",
         rarityLabel: "Magic",
-        color: "#60a5fa",
+        color: "#93c5fd",
         sold: false,
       },
     ],

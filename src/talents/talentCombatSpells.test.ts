@@ -52,6 +52,9 @@ function hooks(status: Record<string, Partial<TalentControlStatus>> = {}) {
     controlStatus: (id) => ({ ...FREE, ...status[id] }),
     spawnKeg: (id) => calls.keg.push(id),
     applyBurn: (id, dps) => calls.burn.push([id, dps]),
+    applyBleed: () => undefined,
+    isBurning: () => false,
+    inMeleeRange: () => false,
     reflectHit: (id, amount, stunMs) =>
       calls.reflect.push([id, amount, stunMs]),
     stunLine: (id, stunMs, w, l) => calls.line.push([id, stunMs, w, l]),

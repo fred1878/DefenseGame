@@ -1,10 +1,43 @@
 import { describe, expect, it } from "vitest";
-import { fitCompareRows, fitDetailLines, planCard } from "./gearPanelDetail";
+import {
+  compareColumns,
+  detailTextRight,
+  fitCompareRows,
+  fitDetailLines,
+  planCard,
+} from "./gearPanelDetail";
 
 // Detail-box geometry of the two panels: lines start 90 px under the card top,
 // and a grown card may cover the panel's content up to its first row.
 const BAG = { baseTop: 838, growTop: 586, bottom: 1108, header: 90 };
 const SHOP = { baseTop: 742, growTop: 218, bottom: 1086, header: 90 };
+
+describe("detail line width", () => {
+  it("gives a tagged line all the room left of its tag", () => {
+    // Without a tag the line owns the whole content column (36..508).
+    expect(detailTextRight(undefined)).toBe(508);
+    // A 40 px tag only costs the text those 40 px and an 8 px gap: the old
+    // fixed 342 column threw 118 px away on the same line.
+    expect(detailTextRight(40)).toBe(460);
+  });
+
+  it("keeps at least 300 px of text beside a tag at its widest", () => {
+    // 160 px is the tag cap, and 36 px is where the text starts: even a fully
+    // fitted tag leaves the line a readable column instead of an ellipsis.
+    expect(detailTextRight(160) - 36).toBeGreaterThanOrEqual(300);
+  });
+});
+
+describe("compare table geometry", () => {
+  it("keeps its columns ordered inside the card's text column", () => {
+    const cols = compareColumns();
+    // The table is pinned to the same right edge as the stat text, so it moves
+    // with the card instead of sitting on numbers written for one width.
+    expect(cols.right).toBe(detailTextRight(undefined));
+    expect(cols.from).toBeLessThan(cols.to);
+    expect(cols.to).toBeLessThan(cols.right);
+  });
+});
 
 describe("detail line fit", () => {
   it("keeps the roomy pitch for a short roll", () => {

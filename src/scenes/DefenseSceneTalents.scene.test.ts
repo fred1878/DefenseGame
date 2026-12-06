@@ -14,6 +14,11 @@ import {
 } from "./defense/DefenseSceneE2EHost";
 import { registerDefenseSceneE2eHostFactory } from "./defense/defenseSceneE2eHook";
 import {
+  applyDamage,
+  playerSpellHit,
+  playerWeaponHit,
+} from "../combat/rules/DamageSystem";
+import {
   noteTalentCrit,
   noteTalentHitIgnored,
   noteTalentWeaponHitTalent,
@@ -177,6 +182,57 @@ describe("DefenseScene talent behaviours (real Phaser)", () => {
     expect(stunned(behind.id)).toBe(true);
     expect(stunned(beside.id)).toBe(false);
     expect(stunned(front.id)).toBe(false);
+  });
+
+  it("one swing that catches three enemies refunds Second Cut once", () => {
+    quietField();
+    install({ meleeCooldownRefund: { ms: 300 } });
+    const north = spawnTank(60, 34);
+    const east = spawnTank(60, 0);
+    const south = spawnTank(60, -34);
+    h().step(1);
+    const caster = defense.run.spellCaster;
+    // Every equipped spell is mid-cooldown, so the node's guard lets it through.
+    vi.spyOn(caster, "getCooldownRemaining").mockReturnValue(5000);
+    const refunds = vi.spyOn(caster, "reduceCooldowns");
+    e2e.tapMelee();
+    h().step(90);
+    // The arc caught all three bodies...
+    for (const enemy of [north, east, south]) {
+      expect(enemy.damageable.hp).toBeLessThan(100_000);
+    }
+    // ...and the swing took its 0.3 s off once, not once per body.
+    expect(refunds.mock.calls).toEqual([[300]]);
+  });
+
+  it("Fury of Flames reads the burn and reach hooks on a live enemy", () => {
+    quietField();
+    install({
+      spellCritBurn: { dps: 200 },
+      meleeDamageVsBurningPct: 10,
+      spellDamageInMeleeRangePct: 25,
+      spellPhysicalRider: { rangeWu: 30 },
+      meleeCritBleed: { pct: 50, ms: 3000 },
+    });
+    const enemy = spawnTank(40, 0);
+    h().step(1);
+    const bleed = vi.spyOn(defense.run.enemySpellStatus, "applyBleed");
+    // A spell crit leaves the enemy burning, which is what rank 1 pays on.
+    noteTalentCrit(enemy.id, "spell");
+    const hp0 = enemy.damageable.hp;
+    applyDamage(enemy.damageable, playerWeaponHit(100, "slashing", "melee"));
+    expect(hp0 - enemy.damageable.hp).toBeGreaterThan(100);
+    // Rank 2 pays on a spell landing inside melee reach plus its own 30 WU.
+    const hp1 = enemy.damageable.hp;
+    applyDamage(enemy.damageable, playerSpellHit(100, "fire", "blast"));
+    expect(hp1 - enemy.damageable.hp).toBeGreaterThan(100);
+    // A melee crit bleeds on its own channel: half the hit over three seconds.
+    noteTalentCrit(enemy.id, "weapon", 10, 50, 200, "melee");
+    expect(bleed).toHaveBeenCalledTimes(1);
+    expect(bleed.mock.calls[0]?.[0]).toBe(enemy.id);
+    // 100 total over 3 s reaches the status map as a per-second rate.
+    expect(bleed.mock.calls[0]?.[1]).toBeCloseTo(100 / 3);
+    expect(bleed.mock.calls[0]?.[2]).toBe(3000);
   });
 
   it("Stopped Clock stops nearby enemies on its timer", () => {

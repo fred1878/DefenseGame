@@ -21,7 +21,7 @@ function summary(patch: Partial<NightLootSummary> = {}): NightLootSummary {
     goldTotalText: "1240 gold",
     items: [
       { name: "Blade", rarityLabel: "Rare", color: "#facc15", sold: false },
-      { name: "Ring", rarityLabel: "Magic", color: "#60a5fa", sold: false },
+      { name: "Ring", rarityLabel: "Magic", color: "#93c5fd", sold: false },
     ],
     emptyLootText: null,
     soldCount: 0,

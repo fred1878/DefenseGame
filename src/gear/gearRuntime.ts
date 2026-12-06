@@ -828,6 +828,28 @@ function flatPctMult(pct: number): number {
   return Math.max(0, 1 + pct / 100);
 }
 
+/** The build's spell power bonus in percent (Fury of Flames borrows it). */
+export function gearSpellPowerPct(): number {
+  return runtime.stats.flat.spellPowerPct;
+}
+
+/**
+ * The build's physical damage bonus in percent: the general `damagePct` plus
+ * the physical `classDamagePct`, with the live ramps folded in the same way
+ * `gearDamageTypeMult` folds them.
+ */
+export function gearPhysicalDamagePct(): number {
+  const s = runtime.stats;
+  let pct = s.flat.damagePct + (s.classDamagePct.physical ?? 0);
+  for (const m of activeRampModifiers()) {
+    if (m.stat === "damagePct") pct += m.value;
+    else if (m.stat === "classDamagePct" && m.class === "physical") {
+      pct += m.value;
+    }
+  }
+  return pct;
+}
+
 /** Bomb damage multiplier from gear (flasks only). */
 export function gearBombDamageMult(): number {
   return flatPctMult(runtime.stats.flat.bombDamagePct);

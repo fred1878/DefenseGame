@@ -217,13 +217,21 @@ function deltaSize(delta: string): number {
  */
 function compareBand(cmp: CompareView): CardBand {
   const against = cmp.against.replace(/\s*\([^)]*\)$/, "");
-  const changes = [...cmp.rows]
-    .sort((a, b) => deltaSize(b.delta) - deltaSize(a.delta))
+  // A gained or lost unique effect leads the band: no stat delta can outrank
+  // gaining an aura, and "No stat change" must not hide one.
+  const effects = cmp.rows.filter((r) => r.effect);
+  const stats = cmp.rows.filter((r) => !r.effect);
+  const changes = [
+    ...effects,
+    ...stats.sort((a, b) => deltaSize(b.delta) - deltaSize(a.delta)),
+  ]
     .slice(0, 2)
     .map((r) => ({
       // The card's meta line already says Melee or Ranged, so the band keeps
       // only the fact ("48 armour ▲8") and leaves room for the lead.
-      text: `${r.to} ${r.label.replace(/^(melee|ranged)\s+/i, "").toLowerCase()} ${r.delta}`,
+      text: r.effect
+        ? `${r.better ? "Gains" : "Loses"} ${r.label}`
+        : `${r.to} ${r.label.replace(/^(melee|ranged)\s+/i, "").toLowerCase()} ${r.delta}`,
       better: r.better,
     }));
   return {
@@ -256,11 +264,32 @@ function itemFlags(
   return flags.slice(0, 2);
 }
 
-/** The biggest change of a compare, or null when nothing about it helps. */
+/**
+ * Whose copy of `uniqueId` the player holds, ignoring `exceptUid` (the copy
+ * being sold): worn on the body, in the bag, or not at all.
+ */
+function uniqueOwnership(
+  gear: SaveGame["gear"],
+  uniqueId: string,
+  exceptUid?: number,
+): "equipped" | "owned" | null {
+  const copies = gear.items.filter(
+    (i) => i.uniqueId === uniqueId && i.uid !== exceptUid,
+  );
+  if (copies.length === 0) return null;
+  const worn = new Set(Object.values(gear.equipped));
+  return copies.some((i) => worn.has(i.uid)) ? "equipped" : "owned";
+}
+
+/**
+ * The biggest stat change of a compare, or null when nothing about it helps.
+ * Effect rows read "GAINED", not a number, so they never become a sell reason;
+ * a unique that only hands over an effect earns its keep in the unique rule.
+ */
 function biggestGain(rows: readonly CompareRow[]): CompareRow | null {
   let best: CompareRow | null = null;
   for (const r of rows) {
-    if (!r.better) continue;
+    if (!r.better || r.effect) continue;
     if (!best || deltaSize(r.delta) > deltaSize(best.delta)) best = r;
   }
   return best;
@@ -340,7 +369,20 @@ export function sellVerdict(
   const set = finishedSet(ctx.catalog, save.gear, r);
   if (set) return { action: "keep", reason: `completes the ${set} set` };
   if (r.unique) {
-    return { action: "keep", reason: "a unique — nothing else rolls like it" };
+    // The first copy is worth keeping for what only it does; a spare is still
+    // worth selling, and the trader's request pays best for it.
+    const uniqueId = r.unique.id;
+    const spare = uniqueOwnership(save.gear, uniqueId, uid) !== null;
+    if (!spare) {
+      return {
+        action: "keep",
+        reason: "a unique — nothing else rolls like it",
+      };
+    }
+    const ask = requestAsks(ctx, save).find((a) => a.uid === uid);
+    return ask
+      ? { action: "sell", reason: `the trader asks for it · ${ask.gold}g` }
+      : { action: "sell", reason: "a spare — you already own this one" };
   }
   const ask = requestAsks(ctx, save).find((a) => a.uid === uid);
   if (ask) {
@@ -585,9 +627,12 @@ export function shopSections(
   save: SaveGame,
   state: GearPanelState,
   count: number,
+  /** Authored uniques in the listed stock: the pieces worth a reroll. */
+  uniques = 0,
 ): { stock: SectionView; soon: SectionView } {
   const shop = ctx.shop!;
-  const items = `${count} ${count === 1 ? "item" : "items"}`;
+  const items = plural(count, "item");
+  const uniqueNote = uniques > 0 ? ` · ${plural(uniques, "unique")}` : "";
   if (state.tab === "bag") {
     return {
       stock: {
@@ -605,7 +650,7 @@ export function shopSections(
   return {
     stock: {
       left: shop.id === "blacksmith" ? "Forge stock" : "Today's stock",
-      right: items,
+      right: `${items}${uniqueNote}`,
     },
     soon: {
       left: "Coming soon",

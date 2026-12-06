@@ -182,6 +182,46 @@ describe("gearPanelView", () => {
     expect(parts[3]).toEqual({ text: " Fire Bolt damage" });
   });
 
+  it("puts a unique's mechanic on its card, tagged and toned", () => {
+    const aura: GearCatalog = {
+      ...catalog,
+      uniques: {
+        ...catalog.uniques,
+        spark_band: {
+          ...catalog.uniques.spark_band!,
+          mechanics: [
+            {
+              kind: "arcAura",
+              intervalMs: 1200,
+              damage: 6,
+              radiusWu: 100,
+              damageType: "lightning",
+            },
+          ],
+        },
+      },
+    };
+    const band = resolveItem(
+      aura,
+      owned(5, "band", { rarity: "magic", uniqueId: "spark_band" }),
+    )!;
+    // The slip leads with the aura: the base stats alone do not explain it.
+    expect(
+      itemKeyStatParts(aura, band)
+        .map((p) => p.text)
+        .join(""),
+    ).toContain("6 aura / 1.2s");
+    expect(itemEffectLines(band)).toEqual([
+      {
+        icon: "star",
+        text: expect.stringContaining("Every 1.2s: 6 Lightning"),
+        iconColor: DG_THEME.textPrimary,
+        tag: "Unique",
+        tagColor: DG_THEME.rarityEpic,
+      },
+    ]);
+  });
+
   it("splits the leading rolled number off a stat line", () => {
     expect(splitRollValue("+6% Fire damage")).toEqual({
       value: "+6%",
@@ -296,6 +336,7 @@ describe("gearPanelView", () => {
         text: expect.stringContaining("Rally (tap)"),
         iconColor: DG_THEME.schoolArcane,
         tag: "Active",
+        tagColor: DG_THEME.schoolArcane,
       },
     ]);
 

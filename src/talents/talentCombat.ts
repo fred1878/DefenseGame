@@ -1,6 +1,8 @@
 import { gameplayRandom } from "../core/rng";
 import type {
   DamageCause,
+  DamageDelivery,
+  DamageHit,
   DamageType,
   Damageable,
 } from "../combat/rules/DamageSystem";
@@ -8,7 +10,12 @@ import type { StackBuffDef } from "../combat/rules/stackBuffs";
 import { setTalentHooks } from "../combat/rules/talentHooks";
 import { applyHealAmount } from "../combat/rules/healAmount";
 import { playerTuning } from "../config/player";
-import { gearArmourIsAllMail, gearMeleeDamageType } from "../gear/gearRuntime";
+import {
+  gearArmourIsAllMail,
+  gearMeleeDamageType,
+  gearPhysicalDamagePct,
+  gearSpellPowerPct,
+} from "../gear/gearRuntime";
 import { liveRamps, type LiveRamp } from "../gear/affixRamps";
 import { rampLabel } from "../gear/gearText";
 import type { StatModifier } from "../gear/gearTypes";
@@ -81,6 +88,10 @@ let nextWindAt = 0;
 /** Nine Lives: armed, and the hits it still ignores. */
 let nineLivesArmed = false;
 let nineLivesCharges = 0;
+/** Gambler's Edge: melee kills whose crit damage stack is still running. */
+const meleeKillAt: number[] = [];
+/** Second Cut: when the melee-hit haste window ends. */
+let meleeHasteUntil = 0;
 
 /**
  * Notifications the HUD shows for a moment (wind callouts, the Nine Lives
@@ -173,6 +184,12 @@ export type TalentSceneHooks = {
   controlStatus: (enemyId: string) => TalentControlStatus;
   spawnKeg: (targetId: string) => void;
   applyBurn: (targetId: string, dps: number) => void;
+  /** A melee crit bleeds the target for `totalDamage` over `ms` (Gambler's Edge). */
+  applyBleed: (targetId: string, totalDamage: number, ms: number) => void;
+  /** The enemy is burning with a fire DoT (Fury of Flames). */
+  isBurning: (enemyId: string) => boolean;
+  /** The enemy stands inside melee reach plus `extraWu` (Fury of Flames). */
+  inMeleeRange: (enemyId: string, extraWu: number) => boolean;
   /** Return an ignored hit to its attacker (Stolen Frame). */
   reflectHit: (attackerId: string, amount: number, stunMs: number) => void;
   /** Stun a target and every enemy in a line behind it (Kairos' Due). */
@@ -220,7 +237,7 @@ export function setTalentAbilities(next: TalentAbilities): void {
     incomingHitDamage,
     negatePlayerHit,
     doubleCritBonusPct,
-    damageDealtMult: damageAgainstControlled,
+    damageDealtMult: talentDamageMult,
     refuseLethal,
     onDeathRefused: deathRefused,
     playerWarding,
@@ -241,6 +258,8 @@ export function setTalentAbilities(next: TalentAbilities): void {
     nineLivesSave,
     onPlayerHitTaken: noteTalentPlayerHitTaken,
     frostShadowRiderPct: () => abilities.frostShadowRiderPct,
+    meleeElementalRiderPct,
+    spellPhysicalRiderPct,
   });
 }
 
@@ -627,6 +646,37 @@ function wardBuffView(): TalentBuffView | null {
   };
 }
 
+function meleeHasteBuffView(): TalentBuffView | null {
+  const haste = abilities.meleeHaste;
+  if (!haste || nowMs >= meleeHasteUntil) return null;
+  return {
+    id: "meleeHaste",
+    label: "Second Cut",
+    icon: { sheet: "talent", name: "windy-stripes" },
+    detail: abilityLine({ kind: "meleeHasteOnHit", ...haste }),
+    remainingMs: meleeHasteUntil - nowMs,
+    durationMs: haste.ms,
+  };
+}
+
+function meleeKillBuffView(): TalentBuffView | null {
+  const stack = abilities.critDamageOnMeleeKill;
+  if (!stack) return null;
+  const stacks = meleeKillStacks();
+  const newest = meleeKillAt[meleeKillAt.length - 1];
+  if (stacks <= 0 || newest === undefined) return null;
+  return {
+    id: "critDamageOnMeleeKill",
+    label: "Gambler's Edge",
+    icon: { sheet: "talent", name: "bloody-sword" },
+    detail: abilityLine({ kind: "critDamageOnMeleeKill", ...stack }),
+    stacks,
+    stacksMax: stack.maxStacks,
+    remainingMs: Math.max(0, stack.ms - (nowMs - newest)),
+    durationMs: stack.ms,
+  };
+}
+
 function coinBuffView(): TalentBuffView | null {
   const coin = abilities.coin;
   if (!coin || nowMs >= coinWindowUntil) return null;
@@ -653,8 +703,40 @@ export function talentBuffViews(): TalentBuffView[] {
     holdLineBuffView(),
     rebukeBuffView(),
     wardBuffView(),
+    meleeHasteBuffView(),
+    meleeKillBuffView(),
     coinBuffView(),
   ].filter((view): view is TalentBuffView => view !== null);
+}
+
+/** Icons the HUD may need this night — baked during load, not on first hit. */
+export function talentBuffWarmIcons(): TalentBuffIcon[] {
+  const icons: TalentBuffIcon[] = [];
+  if (abilities.armourStacks) {
+    icons.push({ sheet: "talent", name: "armadillo" });
+  }
+  if (abilities.gritStacks) {
+    icons.push({ sheet: "spell", key: "spell_icon_rend" });
+  }
+  if (abilities.holdTheLine) {
+    icons.push({ sheet: "talent", name: "spears" });
+  }
+  if (abilities.thunderousRebuke) {
+    icons.push({ sheet: "spell", key: "spell_icon_chain_lightning" });
+  }
+  if (abilities.rewind || abilities.refuseDeath || abilities.fateRoll) {
+    icons.push({ sheet: "talent", name: "templar-shield", tint: 0xf2c96b });
+  }
+  if (abilities.coin) {
+    icons.push({ sheet: "talent", name: "coinflip", tint: 0xe8c46a });
+  }
+  if (abilities.meleeHaste) {
+    icons.push({ sheet: "talent", name: "windy-stripes" });
+  }
+  if (abilities.critDamageOnMeleeKill) {
+    icons.push({ sheet: "talent", name: "bloody-sword" });
+  }
+  return icons;
 }
 
 /** A ramp's HUD title and icon, keyed by the stat it raises. */
@@ -848,6 +930,8 @@ export function resetTalentCombat(): void {
   nextWindAt = 0;
   nineLivesArmed = false;
   nineLivesCharges = 0;
+  meleeKillAt.length = 0;
+  meleeHasteUntil = 0;
   hudEvents.length = 0;
   coinHeadsUp = false;
   coinWindowUntil = 0;
@@ -917,6 +1001,9 @@ export function noteMeleeHit(now: number): {
   riposteStunMs: number;
   wardMs: number;
 } {
+  // Second Cut: a melee hit opens a short attack and move speed window.
+  const haste = abilities.meleeHaste;
+  if (haste) meleeHasteUntil = now + haste.ms;
   const wide = abilities.wideArc;
   if (wide) {
     pruneStacks(now);
@@ -936,7 +1023,14 @@ export function noteMeleeHit(now: number): {
  * rest of the fight (the scene hands back a fresh player every night). Momentum
  * stacks are the shared stack runtime's job, fed from the same kill.
  */
-export function noteTalentKill(_now: number): void {
+export function noteTalentKill(now: number, hit?: DamageHit): void {
+  nowMs = now;
+  // Gambler's Edge: a melee kill banks a crit damage stack, capped and timed.
+  const stack = abilities.critDamageOnMeleeKill;
+  if (stack && hit !== undefined && isMeleeWeaponHit(hit)) {
+    meleeKillAt.push(now);
+    while (meleeKillAt.length > stack.maxStacks) meleeKillAt.shift();
+  }
   // Every death banks toward Gravecall's revive; an ally's killing blow adds
   // one more from `noteAllyKillingBlow`.
   if (abilities.zombieRevive) bankReviveKill(1);
@@ -1000,10 +1094,25 @@ function stackedCritChancePct(): number {
   return comb ? nonCritStacks * comb.critChancePct : 0;
 }
 
-/** Combat crit damage from talent state alone (Combustion, All In). */
+/** Live melee-kill crit stacks, dropping every stack past its window. */
+function meleeKillStacks(): number {
+  const stack = abilities.critDamageOnMeleeKill;
+  if (!stack) {
+    meleeKillAt.length = 0;
+    return 0;
+  }
+  while (meleeKillAt.length > 0 && nowMs - meleeKillAt[0]! >= stack.ms) {
+    meleeKillAt.shift();
+  }
+  return meleeKillAt.length;
+}
+
+/** Combat crit damage from talent state alone (Combustion, All In, kills). */
 function stackedCritDamagePct(): number {
   const comb = abilities.combustion;
   let bonus = comb ? nonCritStacks * comb.critDamagePct : 0;
+  const killStack = abilities.critDamageOnMeleeKill;
+  if (killStack) bonus += meleeKillStacks() * killStack.pctPerStack;
   // All In: nothing at half health, the full cap on the last hit point.
   const allIn = abilities.critDamageAtLowHp;
   const player = playerRef;
@@ -1014,10 +1123,14 @@ function stackedCritDamagePct(): number {
   return bonus;
 }
 
-function critChanceBonus(targetId: string): number {
+function critChanceBonus(targetId: string, hit?: DamageHit): number {
   let bonus = stackedCritChancePct();
   if (abilities.critVsControlPct > 0 && isHardControlled(targetId)) {
     bonus += abilities.critVsControlPct;
+  }
+  // Gambler's Edge: the crit chance is bought for melee weapon hits only.
+  if (hit !== undefined && isMeleeWeaponHit(hit)) {
+    bonus += abilities.meleeCritChancePct;
   }
   // The Twenty-First: one hit in every `hits` is certain to crit.
   const sure = abilities.sureCrit;
@@ -1071,12 +1184,19 @@ function noteCrit(
   cause?: DamageCause,
   critChancePct = 0,
   critDamagePct = 0,
+  dealt = 0,
+  delivery?: DamageDelivery,
 ): void {
   if (abilities.combustion) nonCritStacks = 0;
   if (abilities.powderKeg) sceneHooks?.spawnKeg(targetId);
   const burn = abilities.spellCritBurn;
   // Ignite rides spell crits only, never weapon, proc, talent or reflect crits.
   if (burn && cause === "spell") sceneHooks?.applyBurn(targetId, burn.dps);
+  // Gambler's Edge: a melee weapon crit leaves a bleed worth a share of it.
+  const bleed = abilities.meleeCritBleed;
+  if (bleed && cause === "weapon" && delivery === "melee" && dealt > 0) {
+    sceneHooks?.applyBleed(targetId, (dealt * bleed.pct) / 100, bleed.ms);
+  }
   critCount += 1;
   flipWagerCoin(critChancePct, critDamagePct);
 }
@@ -1085,10 +1205,60 @@ function noteNonCrit(): void {
   if (abilities.combustion) nonCritStacks += 1;
 }
 
-function damageAgainstControlled(targetId: string): number {
-  const pct = abilities.damageVsControlPct;
-  const control = pct > 0 && isControlled(targetId) ? 1 + pct / 100 : 1;
-  return control * coinDamageMult() * corneredDamageMult();
+/** A melee swing with the equipped weapon (never a shot, spell or proc). */
+function isMeleeWeaponHit(hit: DamageHit): boolean {
+  return (
+    hit.origin === "player" &&
+    hit.cause === "weapon" &&
+    hit.delivery === "melee"
+  );
+}
+
+/** Whether the enemy is inside melee reach plus `extraWu` (false with no scene). */
+function isInMeleeRange(targetId: string, extraWu: number): boolean {
+  return sceneHooks ? sceneHooks.inMeleeRange(targetId, extraWu) : false;
+}
+
+/**
+ * Every damage multiplier a learned talent adds to one landed hit: the shared
+ * control bonus, the melee-only control and fire-DoT bonuses, the spell bonus
+ * inside melee reach, then the coin and Last Stand.
+ */
+function talentDamageMult(targetId: string, hit?: DamageHit): number {
+  const controlled = isControlled(targetId);
+  let pct = controlled ? abilities.damageVsControlPct : 0;
+  if (hit !== undefined && isMeleeWeaponHit(hit)) {
+    if (controlled) pct += abilities.meleeDamageVsControlPct;
+    if (
+      abilities.meleeDamageVsBurningPct > 0 &&
+      (sceneHooks?.isBurning(targetId) ?? false)
+    ) {
+      pct += abilities.meleeDamageVsBurningPct;
+    }
+  }
+  if (
+    hit !== undefined &&
+    hit.cause === "spell" &&
+    abilities.spellDamageInMeleeRangePct > 0 &&
+    isInMeleeRange(targetId, 0)
+  ) {
+    pct += abilities.spellDamageInMeleeRangePct;
+  }
+  return (
+    (pct > 0 ? 1 + pct / 100 : 1) * coinDamageMult() * corneredDamageMult()
+  );
+}
+
+/** Fury of Flames: melee hits carry extra damage worth the spell power bonus. */
+function meleeElementalRiderPct(): number {
+  return abilities.meleeElementalRider ? Math.max(0, gearSpellPowerPct()) : 0;
+}
+
+/** Fury of Flames: spells on a close target carry a slashing rider. */
+function spellPhysicalRiderPct(targetId: string): number {
+  const rider = abilities.spellPhysicalRider;
+  if (!rider || !isInMeleeRange(targetId, rider.rangeWu)) return 0;
+  return Math.max(0, gearPhysicalDamagePct());
 }
 
 /** Last Stand: more damage while cornered. */
@@ -1310,6 +1480,24 @@ export function coinHeadsBuffPct(): {
   const haste = abilities.coinHeadsHaste;
   if (!haste || !abilities.coin || !coinHeadsUp) return NO_HASTE;
   return nowMs < coinWindowUntil ? haste : NO_HASTE;
+}
+
+const NO_MELEE_HASTE = { attackSpeedPct: 0, moveSpeedPct: 0 };
+
+/**
+ * Second Cut: attack and move speed for a moment after a melee hit. Read per
+ * frame by the defense scene; zeros once the window lapses or is not learned.
+ */
+export function meleeHastePct(): {
+  attackSpeedPct: number;
+  moveSpeedPct: number;
+} {
+  const haste = abilities.meleeHaste;
+  if (!haste || nowMs >= meleeHasteUntil) return NO_MELEE_HASTE;
+  return {
+    attackSpeedPct: haste.attackSpeedPct,
+    moveSpeedPct: haste.moveSpeedPct,
+  };
 }
 
 /** The payout (heads) or cut (tails) of the coin as it stands now. */

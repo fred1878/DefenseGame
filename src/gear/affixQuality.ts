@@ -15,7 +15,7 @@ export type AffixRollBand = "common" | "magic" | "rare" | "epic" | "legendary";
 /** Colour of each band: the item rarity ramp, common grey to legendary orange. */
 export const AFFIX_ROLL_COLORS: Record<AffixRollBand, string> = {
   common: "#D4D4D8",
-  magic: "#60A5FA",
+  magic: "#93C5FD",
   rare: "#FACC15",
   epic: "#C084FC",
   legendary: "#FB923C",

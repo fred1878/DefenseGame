@@ -53,7 +53,11 @@ text, runtime), `src/ui/panels/TalentPanel.ts` +
   `riposteWard`, `hangOn`, `heavyBlow`, `flurryStacks`, `crushingBlow`,
   `momentumStacks`, `bloodthirst`, `spellEcho`, `stillness`, `combustion`,
   `spellCritBurn`, `powderKeg`, `damageVsControlPct`, `critVsControlPct`,
-  `empoweredBomb`. `talentAbilities()` collapses them into
+  `empoweredBomb`, plus the Blade pacts' melee-only kinds (`meleeCritChance`,
+  `critDamageOnMeleeKill`, `meleeCritBleed`, `meleeHasteOnHit`,
+  `meleeDamageVsControl`, `meleeCooldownRefund`, `meleeDamageVsBurning`,
+  `spellDamageInMeleeRange`, `meleeElementalRider`, `spellPhysicalRider`).
+  `talentAbilities()` collapses them into
   one runtime profile, `talentCombat` holds the per-fight state, and the melee
   hit path in the defense scene feeds them. Chances scale with rank; windows,
   cooldowns and caps do not. Flurry and momentum are stacking buffs, so they are
@@ -324,10 +328,10 @@ drawn and gated as before.
 
 | Pact | Pair | R1 (4 each) | R2 (8 each) | R3 (12 each) |
 |------|------|-------------|-------------|--------------|
-| **Skirmisher** | Blade + Destruction | +4% attack speed | +3% spell power | +6% attack speed, +5% spell power |
+| **Fury of Flames** | Blade + Destruction | +10% melee damage to enemies burning with a fire DoT | +25% spell damage to enemies in melee reach | Melee hits also deal random fire/lightning/shadow damage worth your spell power bonus, and spells on a target within melee reach + 30 WU also deal slashing damage worth your physical damage bonus |
 | **Bone Guard** | Blade + Bone Choir | +4 armour | +3% spell vamp, +8 max HP | +6 armour, +5% weapon damage |
-| **Second Cut** | Blade + Kairos | +5% attack speed | +6% weapon damage | +6% attack speed, −3% spell cooldowns |
-| **Gambler's Edge** | Blade + Wager | +4% crit chance | +10% crit damage | +5% crit chance, +3 melee damage |
+| **Second Cut** | Blade + Kairos | A melee hit grants +3% attack speed and +6% move speed for 1 s | +10% melee damage to rooted, stunned or slowed enemies | While every spell is cooling, a landing melee swing shortens each cooldown by 0.3 s, once per swing however many enemies it catches |
+| **Gambler's Edge** | Blade + Wager | +4% crit chance with melee weapons | A melee kill adds +15% crit damage for 6 s, to 2 stacks | A melee crit makes the target bleed for 50% of the hit over 3 s (bleeds tick on their own channel, so a fire DoT keeps burning) |
 | **Hard to Kill** | Blade + Survivor | +10 max HP | +5 armour | +12 max HP, +3% lifesteal |
 | **Shield Wall** | Blade + Defender | +3 armour | +1 damage reduction | +5 armour, +8 max HP |
 | **Grave Fire** | Destruction + Bone Choir | +3% spell power | +12% fire damage | +5% spell power, +10% fire damage |

@@ -165,7 +165,7 @@ export function queueTalentIcons(loader: Phaser.Loader.LoaderPlugin): void {
 }
 
 /**
- * Texture key + frame for `name`, adding every frame on first use (smooth
+ * Texture key + frame for `name`, slicing that cell on first use (smooth
  * filtering: the strip is drawn smaller than its 48 px cell). Null until the
  * strip has loaded, so the panel can skip the icon and repaint on arrival.
  */

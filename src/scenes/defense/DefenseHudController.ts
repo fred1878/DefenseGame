@@ -56,8 +56,11 @@ import {
 } from "../../ui/hud/defenseTopHud";
 import {
   createTalentBuffBar,
+  prewarmTalentBuffIcons,
   type TalentBuffBar,
+  type TalentBuffIcon,
 } from "../../ui/hud/talentBuffBar";
+import { talentBuffWarmIcons } from "../../talents/talentCombat";
 import { frameTouchButton, hasUiPart } from "../../ui/layout/uiFrame";
 import { hudBandHeight } from "../../ui/layout/screenLayoutCore";
 import { runDefenseUiFactory } from "../../world/defenseWorldAddHook";
@@ -292,6 +295,11 @@ function buildDefenseHudController(
     DEFENSE_UI_DEPTH.hud,
     registerUi,
   );
+  const warmBuffIcons: TalentBuffIcon[] = [...talentBuffWarmIcons()];
+  if (scene.textures.exists("spell_icon_shadowform")) {
+    warmBuffIcons.push({ sheet: "spell", key: "spell_icon_shadowform" });
+  }
+  prewarmTalentBuffIcons(scene, warmBuffIcons);
   const debugBtn = createTouchButton(
     scene,
     tl.debugX + tl.debugW / 2,

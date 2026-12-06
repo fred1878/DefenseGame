@@ -24,7 +24,9 @@ function registerWideFont(scene: ReturnType<typeof fakeScene>) {
   };
 }
 
-function makeCard(opts: { wideFont?: boolean; skin?: typeof SKIN } = {}) {
+function makeCard(
+  opts: { wideFont?: boolean; skin?: typeof SKIN; x?: number } = {},
+) {
   const skin = opts.skin ?? SKIN;
   // The coin icon needs its strip loaded, or `kit.icon` skips the image.
   const scene = fakeScene({
@@ -42,7 +44,7 @@ function makeCard(opts: { wideFont?: boolean; skin?: typeof SKIN } = {}) {
     root as unknown as Phaser.GameObjects.Container,
     skin,
   );
-  const card = createCard(kit, 20, 40, null, { skin });
+  const card = createCard(kit, opts.x ?? 20, 40, null, { skin });
   // Built after the card: anything the card builds later must stay below it.
   const marker = kit.box(0, 0, 1, 1, { fill: "#000000" });
   const texts = () => [...scene.made("text"), ...scene.made("bitmapText")];
@@ -112,7 +114,7 @@ describe("createCard", () => {
 
   it("names the item in the material's ink, not its rarity colour", () => {
     const { card, label, style, ink } = makeCard();
-    card.show(view({ nameColor: "#60a5fa" }));
+    card.show(view({ nameColor: "#93c5fd" }));
     expect(label("Sword")).toBeDefined();
     // The rarity moved to the meta line, where it is a word.
     expect(ink("Sword")).toBe(SKIN.nameInk);
@@ -123,14 +125,14 @@ describe("createCard", () => {
     const oak = makeCard({ skin: SHOP_SKINS.trader });
     oak.card.show(
       view({
-        tile: { icon: "sword", color: "#60a5fa", badge: "2" },
+        tile: { icon: "sword", color: "#93c5fd", badge: "2" },
         metaRarity: "MAGIC",
       }),
     );
-    expect(oak.ink("MAGIC")).toBe("#1e40af");
+    expect(oak.ink("MAGIC")).toBe("#3b82f6");
     const magicMark = oak
       .images()
-      .find((img) => img.last("setTint")?.[0] === 0x1e40af);
+      .find((img) => img.last("setTint")?.[0] === 0x3b82f6);
     expect(magicMark).toBeDefined();
     oak.card.show(
       view({
@@ -143,14 +145,14 @@ describe("createCard", () => {
     const steel = makeCard();
     steel.card.show(
       view({
-        tile: { icon: "sword", color: "#60a5fa", badge: "2" },
+        tile: { icon: "sword", color: "#93c5fd", badge: "2" },
         metaRarity: "MAGIC",
       }),
     );
-    expect(steel.ink("MAGIC")).toBe("#60a5fa");
+    expect(steel.ink("MAGIC")).toBe("#93c5fd");
     const steelMark = steel
       .images()
-      .find((img) => img.last("setTint")?.[0] === 0x60a5fa);
+      .find((img) => img.last("setTint")?.[0] === 0x93c5fd);
     expect(steelMark).toBeDefined();
   });
 
@@ -240,6 +242,15 @@ describe("createCard", () => {
     // The price and the level tag stay on the title row.
     expect(label("10")!.y).toBe(40 + 6);
     expect(images().length).toBeGreaterThan(0);
+  });
+
+  it("draws the tags of a slip in the grid's second column", () => {
+    // The tag row's fit check measured the card-absolute pen against the
+    // card-local right edge, so every slip right of the first column lost its
+    // tags: two copies of one unique showed one chip, on the left card only.
+    const { card, label } = makeCard({ x: 278 });
+    card.show(view({ flags: [{ text: "Unique", tone: "violet" }] }));
+    expect(label("Unique")?.visible).toBe(true);
   });
 
   it("gives a slip with no tag row a third stat line", () => {
