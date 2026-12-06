@@ -58,6 +58,14 @@ export const PVFX_FX_ASSETS = [
     frameRate: 1000 / 60,
   },
   {
+    key: "fx_pvfx_fireball_impact",
+    file: "projectiles-fireball-impact.png",
+    frameWidth: 64,
+    frameHeight: 56,
+    frameCount: 11,
+    frameRate: 1000 / 70,
+  },
+  {
     key: "fx_pvfx_crit_hit",
     file: "impacts-crit-hit.png",
     frameWidth: 96,
@@ -152,6 +160,7 @@ export const PVFX_TEXTURE = {
   iceShatter: "fx_pvfx_ice_shatter",
   arrowFlight: "fx_pvfx_arrow_flight",
   fireballFlight: "fx_pvfx_fireball_flight",
+  fireballImpact: "fx_pvfx_fireball_impact",
   lightningFlight: "fx_pvfx_lightning_flight",
   lightningImpact: "fx_pvfx_lightning_impact",
   critHit: "fx_pvfx_crit_hit",
@@ -173,6 +182,7 @@ export const PVFX_ANIM = {
   iceShatterRelease: "pvfx_ice_shatter_release",
   arrowFlight: "pvfx_arrow_flight",
   fireballFlight: "pvfx_fireball_flight",
+  fireballImpact: "pvfx_fireball_impact",
   lightningFlight: "pvfx_lightning_flight",
   lightningImpact: "pvfx_lightning_impact",
   critHit: "pvfx_crit_hit",
@@ -387,6 +397,11 @@ export function registerCombatPvfxAnimations(scene: Phaser.Scene): void {
       anim: PVFX_ANIM.lightningImpact,
       texture: PVFX_TEXTURE.lightningImpact,
       key: PVFX_TEXTURE.lightningImpact,
+    },
+    {
+      anim: PVFX_ANIM.fireballImpact,
+      texture: PVFX_TEXTURE.fireballImpact,
+      key: PVFX_TEXTURE.fireballImpact,
     },
   ] as const) {
     const entry = PVFX_FX_ASSETS.find((a) => a.key === oneShot.key)!;

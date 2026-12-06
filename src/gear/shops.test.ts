@@ -26,6 +26,7 @@ import {
   shopOffers,
   shopTitle,
   type ShopContext,
+  type ShopOffer,
 } from "./shops";
 
 const ctx: ShopContext = shopFixture();
@@ -208,9 +209,9 @@ describe("shops", () => {
     expect(rows.some((o) => o.kind === "item" && o.item.uniqueId)).toBe(false);
   });
 
-  it("drops a hidden slot when every roll is the owned unique", () => {
+  it("falls back to a plain item when every fitting unique is owned", () => {
     // A guaranteed-unique rarity has nothing else to roll for that slot, so
-    // the shop keeps its one-unique rule and the row goes.
+    // the reroll keeps the legendary rarity as a plain item and the row stays.
     const onlyLegendary: ShopContext = {
       ...ctx,
       shops: {
@@ -236,6 +237,56 @@ describe("shops", () => {
       requests: [],
     };
     const filled = ensureShopStock(save, onlyLegendary, createRng(1));
+    const rows = filled.shops.trader!;
+    expect(rows).toHaveLength(1);
+    const row = rows[0]!;
+    if (row.kind !== "item") throw new Error("expected a fallback item");
+    expect(row.item.uniqueId).toBeUndefined();
+    expect(row.item.rarity).toBe("legendary");
+  });
+
+  it("drops a hidden row when no base fits at all", () => {
+    // The fallback only saves the slot when a plain item can be built: with
+    // every base above this level there is nothing left to sell, so it goes.
+    const noBases: ShopContext = {
+      ...ctx,
+      catalog: {
+        ...catalog,
+        bases: Object.fromEntries(
+          Object.entries(catalog.bases).map(([id, base]) => [
+            id,
+            { ...base, minItemLevel: 99 },
+          ]),
+        ),
+        uniqueChanceByRarity: {
+          magic: 0,
+          rare: 0,
+          epic: 0,
+          legendary: 0,
+        },
+      },
+      shops: {
+        ...ctx.shops,
+        trader: {
+          ...ctx.shops.trader,
+          rarityWeights: {
+            common: 1,
+            magic: 0,
+            rare: 0,
+            epic: 0,
+            legendary: 0,
+          },
+        },
+      },
+    };
+    const save = richSave(3);
+    save.gear.items = [ownedUnique("spark_band")];
+    save.shops = {
+      trader: [uniqueOffer("spark_band")],
+      blacksmith: [],
+      requests: [],
+    };
+    const filled = ensureShopStock(save, noBases, createRng(1));
     expect(filled.shops.trader).toEqual([]);
   });
 
@@ -297,6 +348,123 @@ describe("shops", () => {
     expect(
       rows.some((o) => o.kind === "item" && o.item.uniqueId === "spark_band"),
     ).toBe(false);
+  });
+
+  it("refills a forge row that repeats a unique the trader shows", () => {
+    const save = richSave(5);
+    save.buildings.blacksmith = 1;
+    const traderRow = uniqueOffer("spark_band");
+    save.shops = {
+      trader: [traderRow],
+      blacksmith: [uniqueOffer("spark_band")],
+      requests: [],
+    };
+    const filled = ensureShopStock(save, ctx, createRng(9));
+    // The trader's copy is claimed first, so it stays and the forge refills.
+    expect(filled.shops.trader).toBe(save.shops.trader);
+    const rows = filled.shops.blacksmith!;
+    expect(rows).toHaveLength(1);
+    const row = rows[0]!;
+    if (row.kind !== "item") throw new Error("expected a refilled item");
+    expect(row.item.uniqueId).toBeUndefined();
+  });
+
+  it("refills both shops for a unique the save already has", () => {
+    const save = richSave(5);
+    save.buildings.blacksmith = 1;
+    save.gear.items = [ownedUnique("spark_band")];
+    save.shops = {
+      trader: [uniqueOffer("spark_band")],
+      blacksmith: [uniqueOffer("spark_band")],
+      requests: [],
+    };
+    const filled = ensureShopStock(save, ctx, createRng(9));
+    for (const stock of [filled.shops.trader!, filled.shops.blacksmith!]) {
+      expect(stock.some((o) => o.kind === "item" && o.item.uniqueId)).toBe(
+        false,
+      );
+    }
+  });
+
+  it("never shows one unique in both shops over a seed sweep", () => {
+    // 60% magic uniques: a slot lands on the fixture's one magic unique often
+    // enough that a day's stock collides across the two shops.
+    const collision: ShopContext = {
+      ...ctx,
+      catalog: {
+        ...catalog,
+        uniqueChanceByRarity: { ...catalog.uniqueChanceByRarity, magic: 60 },
+      },
+      shops: {
+        ...ctx.shops,
+        trader: {
+          ...ctx.shops.trader,
+          itemCount: 4,
+          // Explicit zeros: a missing key falls back to the rarity's weight.
+          rarityWeights: {
+            common: 0,
+            magic: 1,
+            rare: 0,
+            epic: 0,
+            legendary: 0,
+          },
+        },
+        blacksmith: {
+          ...ctx.shops.blacksmith,
+          levels: [
+            {
+              stockCount: 2,
+              stockRarityWeights: {
+                common: 0,
+                magic: 1,
+                rare: 0,
+                epic: 0,
+                legendary: 0,
+              },
+            },
+          ],
+        },
+      },
+    };
+    const uniqueIds = (stock: readonly ShopOffer[] | null) =>
+      (stock ?? []).flatMap((o) =>
+        o.kind === "item" && o.item.uniqueId ? [o.item.uniqueId] : [],
+      );
+    let healedCollisions = 0;
+    for (let seed = 1; seed <= 120; seed++) {
+      const save = richSave(3);
+      save.buildings.blacksmith = 1;
+      // Roll the day's stock the way a fresh visit does (each shop on its own
+      // stream), then heal it with the next visit's stream.
+      save.shops = {
+        trader: rollTraderStock(collision, 3, createRng(seed)),
+        blacksmith: rollBlacksmithStock(
+          collision,
+          3,
+          createRng(seed + 1000),
+          1,
+        ),
+        requests: [],
+      };
+      // Every other save already owns the one magic unique it can roll, so
+      // the sweep covers ownership too.
+      if (seed % 2 === 0) save.gear.items = [ownedUnique("spark_band")];
+      const before = [
+        ...uniqueIds(save.shops.trader),
+        ...uniqueIds(save.shops.blacksmith),
+      ];
+      const stocked = ensureShopStock(save, collision, createRng(seed));
+      const all = [
+        ...uniqueIds(stocked.shops.trader),
+        ...uniqueIds(stocked.shops.blacksmith),
+      ];
+      expect(new Set(all).size).toBe(all.length);
+      if (seed % 2 === 0) expect(all).toEqual([]);
+      if (new Set(before).size < before.length) healedCollisions++;
+    }
+    // The sweep has to roll a unique into both shops on some day, or the
+    // cross-shop half of the rule is never exercised.
+    expect(healedCollisions).toBeGreaterThan(0);
   });
 
   it("unlocks blacksmith stock by night", () => {

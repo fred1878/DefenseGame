@@ -27,10 +27,88 @@ On a GitHub runner (an agent container can run out of resources on big sweeps):
 **Actions → Simulation sweeps → Run workflow** with `mode: economy`, or
 dispatch `sim.yml` with `workflow_dispatch`. It takes `runs`, `seed`,
 `strategy`, `jobs` and optional `reseeds` (e.g. `2-20`, which refits the band
-tolerances for the selected strategies), and uploads `sim-output/` as the
+tolerances for the selected strategies), plus optional `model` (a fitted model
+file to score the run with instead of the shipped defaults) and `sets`
+(comma-separated `--set` expressions such as `waves.20.rewardGold=200`, to test
+one data lever without editing `public/data`), and uploads `sim-output/` as the
 `economy-sim` artifact. `mode: fight-model` replays the saves in the real game
-and either sweeps one power-model knob (`task: sweep`) or refits the whole
-model on those fights (`task: refit`); see "The `crowdControl` 0".
+and then either sweeps one power-model knob (`task: sweep`), refits the whole
+model on those fights (`task: refit`), fits one model per regime
+(`task: regimes`) or only scores a model against them (`task: report`); see
+"The `crowdControl` 0".
+
+### Full-size replay with `model`
+
+A dispatch reproduces either fight baseline without refitting anything: mode
+`fight-model`, `task: report`, `fight_strategies: all`, `fight_tiers:
+p10,p50,p90`, `fight_runs: 150`, and `nights` left at the default fourteen
+(7–20). Thirty strategies × three tiers × fourteen nights is 1,260 fights;
+with `commit_results_to: docs/sim-baselines/power-model-refit.md` and
+`model: docs/sim-baselines/power-model-refit.json` the report scores the
+refit's coefficients and lands its table in that file. `fight_runs: 150`
+campaigns per strategy is the same runner budget as the default 600 over ten
+`diverse` builds; the workflow's own comment prices the 7–20 replay at about
+100 minutes on a 4-vCPU runner, against the job's 300-minute timeout.
+
+For the nights 5–12 table, leave `model` blank (the shipped model) and
+set `nights: 5,6,7,8,9,10,11,12` with
+`commit_results_to: docs/sim-baselines/fights-nights-5-12.md` — 720 fights at
+the same roster and tiers. `report` writes `summary.md` (the `Fights:` line,
+then per-night, per-strategy and per-cell tables), which the commit step
+copies to `commit_results_to` and lands via `scripts/land-sim-result.sh`: on
+the branch tip, or on a `sim/results-<run id>` branch and its pull request
+when `main` rejects the push.
+
+`model` changes only what the fights are scored against; `task: refit`
+is the task that replaces the coefficients. The sample is seeded (`--seed 1`,
+fixed 1/60 s fight steps), so the same inputs replay the same fights.
+
+The sample a dispatch plays is chosen by `fight_stratify` (default `power`):
+`power` ranks each night's saves by the model's own power ratio, the axis the
+win model is read on and the one the committed baselines were played on, so a
+default dispatch replays their fights at the same tiers. `gear` is opt-in: it
+ranks by the summed item levels the run carries, a model-independent axis, so a
+`gear` run is not the same fights at the same tiers.
+`fight_seed` is the fight RNG seed, and `fight_corpus` names an earlier
+dispatch's run id: its artifact (kept 90 days) carries the saves, and the
+replay scores that run's fights again instead of playing the sim, which is how
+a report and a refit are compared on one sample.
+
+The run checks its inputs before the replay: a model path that does not parse,
+a malformed `nights` or `fight_tiers` list, or a corpus id that is not a run
+id fails in seconds instead of after the 100-minute replay.
+
+### What the report carries
+
+Four additions are there to read a result rather than trust it:
+
+- **Quality gates.** Rows whose telemetry says the fight did not happen are
+  dropped before scoring and counted on a `Dropped … recorded fights` line:
+  the time cap hit, no enemies ever on the map, a win that dealt no damage, a
+  win in under two seconds. A bot regression then reads as dropped fights,
+  not as a balance win. Older runs without the telemetry are kept.
+- **Intervals.** The `Fights:` line carries a 95% bootstrap interval on log
+  loss and Brier, resampling fights with a fixed seed, so a difference inside
+  the interval is not read as an effect. `--bootstrap 2000` sets the count and
+  `--bootstrap 0` turns intervals off.
+- **Model comparison.** `--model a.json,b.json` scores both models on the same
+  fights and prints a paired table: each model's log loss with its interval,
+  and the change against the first with an interval from resampling one fight
+  at a time and scoring both models on it.
+- **A content stamp.** The last line is
+  `Content: waves@… enemies@… player@… spells@… items@… model@…`.
+  `npm run check:sim-stamp` recomputes it and fails when a committed report
+  was measured on data that has since moved (reports written before the stamp
+  existed are listed as unstamped).
+
+`sweep` prints the same interval per value, so a knob's curve is read as a
+range; `fit` prints a start-vs-fitted coefficient table with the `atBound`
+edges marked, and the paired interval of the improvement on the fights it was
+fitted on — the "what changed" paragraph without the transcription.
+`task: regimes` fits one model on either side of the regime shift the report
+detects and commits `docs/sim-baselines/power-model-regimes.json` and `.md`;
+`sweep_min_night` and `fit_min_night` move the train / held-out split, which
+the two tasks used to pin at night 13.
 
 Result files land on the branch tip, so their diff is only the files the run
 recorded, and a run dispatched on a code branch never commits to it: a bot
@@ -619,9 +697,14 @@ build (`src/sim/economy/schoolBuilds.ts`), labelled `strategy/fire` etc.;
   Embers / of Frost / of Thunder). The new roll sits at the same point of
   its tier for the item level as the old one. With no legal unused pick
   (e.g. Sharp on gloves) the old affix stays, so no item has an affix twice.
-- **Talents**: Bone Choir first: Grave Touch 2, Ossuary 2, Choir Initiate 1,
-  Cold Hands 2, Dirge, The Choir. Points left keep the save's other talents,
-  shallowest tiers first.
+- **Talents**: every school build spends the same vigils as the save (rank
+  sum or `earned`, whichever is larger). All presets open Bone Choir the
+  same way (Grave Touch 2, Ossuary 2, Choir Initiate 1, Cold Hands 2, The
+  Choir, then Dirge or Requiem). `--school-talents` picks the rest
+  (`src/sim/economy/schoolTalentPresets.ts`, default `dirge-choir`): deep
+  choir, blade, survivor, requiem choir, or `save-then-choir` (re-place the
+  save's non–Bone Choir ranks, then choir). Labels are
+  `strategy/fire/dirge-choir` etc.; `generic` ignores presets.
 - **Bar**: the school's bar above (generic: cooldown).
 
 Superseded first full-cast check (spell-caster saves, nights 7–20 ×
@@ -1021,7 +1104,8 @@ are re-recorded.
 
 ### The tier-2 price: split dropped, concentration priced (30 November 2026)
 
-The real-fight replay of nights 5–12 (648 fixed-step fights, see
+The real-fight replay of nights 5–12 (648 fixed-step fights on the 30 Nov counts; the
+baseline file now records the shipped-count replay, see
 [sim-baselines/fights-nights-5-12.md](./sim-baselines/fights-nights-5-12.md))
 settled where the price is wrong. Nights 7–10 win 63 / 59 / 69 / 68% where the
 factored waves won 93 / 93 / 94 / 94% — at the same challenge, on the same
@@ -1037,9 +1121,12 @@ spawn schedule, for the same reward. The two runs differ in one thing:
 | 12 | 54 → 43 | 4,655 → 4,600 | 561 → 519 | 609 → 610 | 78 → 79% |
 
 That table is the 30 Nov pair's; the shipped counts have moved since (the
-table above and [WAVES.md](./WAVES.md) are live).
+table above and [WAVES.md](./WAVES.md) are live). Replayed on the shipped counts, nights 5–12
+win 97 / 90 / 97 / 93 / 97 / 93 / 97 / 90% (240 fights, ten `diverse` builds): the pass that
+raised the counts also roughly doubled the rewards, and what that gold buys outweighs the
+heavier waves.
 
-Fewer, individually heavier bodies at a *lower* HP and damage total is the
+Fewer, individually heavier bodies at a *lower* HP and damage total was the
 harder night, by 25–34 points at nights 7–10.
 
 **The axis split is dropped.** `cost^0.4 · pressure^0.6` was in the tree for a

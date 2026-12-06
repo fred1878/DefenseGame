@@ -2,12 +2,15 @@
 // "Checking the model against real fights").
 //
 //   npm run sim:fights -- [run] [--nights 3,5,10] [--strategies all|diverse|balanced,no-spend]
-//       [--tiers p10,p50,p90] [--behind] [--repeats 1] [--runs 150]
-//       [--overrides candidate.json] [--out sim-output/fights/NAME]
+//       [--tiers p10,p50,p90] [--stratify power|gear] [--behind] [--repeats 1]
+//       [--runs 150] [--overrides candidate.json] [--out sim-output/fights/NAME]
 //       [--workers 8] [--build] [--full-cast] [--bars cooldown,frost,lightning]
-//       [--schools generic,fire,frost,lightning] [--no-auto-attack]
+//       [--schools generic,fire,frost,lightning]
+//       [--school-talents dirge-choir,requiem-choir,...] [--no-auto-attack]
 //       [--saves DIR/snapshots.json] [--resume] [--realtime] [--seed 1]
-//   npm run sim:fights -- report DIR [DIR...]   predicted vs real (current model)
+//   npm run sim:fights -- report DIR [DIR...]   predicted vs real, with
+//       [--model a.json[,b.json]] [--bootstrap 2000]; several models are
+//       scored on the same fights with a paired interval
 //   npm run sim:fights -- fit DIR [DIR...]      refit the model knobs
 //       [--min-night 13] [--model start.json] [--fix knob=v,...]
 //       [--per-regime] [--out fitted.json]
@@ -40,7 +43,9 @@
 // --schools: replay each save once per school build: generic (the save
 // as it is, cooldown bar) or fire / frost / lightning (the same items and
 // talent points rebuilt for that school, src/sim/economy/schoolBuilds.ts).
-// Labelled strategy/school; replaces --bars.
+// `--school-talents` lists spend layouts (default dirge-choir); each
+// fire/frost/lightning copy is labelled strategy/school/preset. Generic
+// ignores presets. Replaces --bars.
 // --no-auto-attack: the bot turns the HUD auto attack off, so the
 // player never swings or shoots (only spells, bombs and potions).
 // --saves DIR/snapshots.json: replay an earlier run's saves instead of
@@ -56,6 +61,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runnerImport } from "vite";
+import { contentStamp } from "./sim-stamp.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 // One module graph for every import (configs are module state set by
@@ -73,6 +79,7 @@ fs.writeFileSync(
     "fights",
     "spellBars",
     "schoolBuilds",
+    "schoolTalentPresets",
     "perturb",
   ]
     .map(
@@ -93,6 +100,7 @@ const {
   fights,
   spellBars,
   schoolBuilds,
+  schoolTalentPresets,
   perturb,
 } = lib;
 
@@ -125,6 +133,8 @@ for (let i = 0; i < argv.length; i++) {
 const flag = (name, fallback) => flags.get(name) ?? fallback;
 const list = (name, fallback) =>
   flag(name, fallback).split(",").filter(Boolean);
+/** Bootstrap resamples for the report's intervals (0 turns them off). */
+const BOOTSTRAP = () => Number(flag("--bootstrap", "2000")) || 0;
 
 /** Served-to-game data files an overrides file may change. */
 const GAME_FILES = ["waves", "enemies", "spells", "player"];
@@ -197,25 +207,36 @@ function withBars(snaps, bars) {
   );
 }
 
-/** Copies of each snapshot per `--schools` build, labelled strategy/school. */
-function withSchools(data, snaps, schools) {
+/** Copies of each snapshot per `--schools` build (and optional talent preset). */
+function withSchools(data, snaps, schools, talentPresets) {
+  const presets =
+    talentPresets.length > 0
+      ? talentPresets
+      : [schoolTalentPresets.DEFAULT_SCHOOL_TALENT_PRESET];
   return interleave(
-    schools.map((school) =>
-      snaps.map((snap) => ({
-        ...snap,
-        id: snap.id.replace(snap.strategy, `${snap.strategy}/${school}`),
-        strategy: `${snap.strategy}/${school}`,
-        save:
-          school === "generic"
-            ? snap.save
-            : schoolBuilds.schoolSave(
-                data.catalog,
-                data.talents,
-                snap.save,
-                school,
-              ),
-      })),
-    ),
+    schools.map((school) => {
+      const layoutPresets = school === "generic" ? [null] : presets;
+      return layoutPresets.flatMap((preset) =>
+        snaps.map((snap) => {
+          const tag = preset ? `${school}/${preset}` : school;
+          return {
+            ...snap,
+            id: snap.id.replace(snap.strategy, `${snap.strategy}/${tag}`),
+            strategy: `${snap.strategy}/${tag}`,
+            save:
+              school === "generic"
+                ? snap.save
+                : schoolBuilds.schoolSave(
+                    data.catalog,
+                    data.talents,
+                    snap.save,
+                    school,
+                    preset,
+                  ),
+          };
+        }),
+      );
+    }),
   );
 }
 
@@ -249,7 +270,7 @@ function savedSnapshots(data, file, strategies, nights, tiers) {
     .map((snap) => ({ ...snap, ...forReplay(data, snap.save) }));
 }
 
-function snapshotsFor(data, strategy, nights, tiers, runs, behind) {
+function snapshotsFor(data, strategy, nights, tiers, runs, behind, stratify) {
   const byNight = new Map();
   for (let seed = 1; seed <= runs; seed++) {
     const seen = new Set();
@@ -270,10 +291,12 @@ function snapshotsFor(data, strategy, nights, tiers, runs, behind) {
     );
   }
   const out = [];
+  // `gear` ranks a night's saves by the item levels the run carries, an axis
+  // the win model does not read; `power` keeps the historical sample.
+  const rank = (s) =>
+    stratify === "gear" ? fights.saveInvestment(s.save) : s.pressure.powerRatio;
   const sorted = (n) =>
-    (byNight.get(n) ?? []).sort(
-      (a, b) => a.pressure.powerRatio - b.pressure.powerRatio,
-    );
+    (byNight.get(n) ?? []).sort((a, b) => rank(a) - rank(b));
   for (const night of nights) {
     const l = sorted(night);
     if (!l.length) continue;
@@ -335,6 +358,12 @@ function outcomes(dirs, model) {
       const r = JSON.parse(line);
       const snap = snaps.get(r.id);
       if (!snap) continue;
+      const tally = r.tally ?? {};
+      // Damage the player's own weapon and spells dealt, for the quality gate
+      // (a win that dealt nothing is a broken fight, not a balance win).
+      const damage = Object.keys(tally).length
+        ? Object.values(tally).reduce((a, t) => a + (t.damage ?? 0), 0)
+        : undefined;
       rows.push({
         night: r.night,
         strategy: snap.strategy,
@@ -345,13 +374,15 @@ function outcomes(dirs, model) {
         endedOn: endedOn(r),
         predicted: fights.savePressure(data, snap.save, model).winChance,
         sample: fights.fightSample(data, snap.save),
-        tally: r.tally ?? {},
-        // Mean enemies alive over the sampled seconds (trace rows are [alive, wall, hp]).
+        tally,
+        damage,
+        // Mean enemies alive over the sampled seconds (rows are [alive, wall, hp]).
         alive: r.trace?.length
           ? r.trace.reduce((a, t) => a + t[0], 0) / r.trace.length
-          : 0,
+          : undefined,
         // Game seconds for fixed-step fights, wall seconds for real-time ones.
         seconds: r.gameSeconds ?? r.seconds,
+        timedOut: r.timedOut === true,
       });
     }
   }
@@ -399,6 +430,9 @@ function runFights() {
   const tiers = list("--tiers", "p10,p50,p90");
   const runs = Number(flag("--runs", "150"));
   const repeats = Number(flag("--repeats", "1"));
+  const stratify = flag("--stratify", "power");
+  if (!["power", "gear"].includes(stratify))
+    throw new Error('--stratify needs "power" or "gear"');
   const overridesFile = flag("--overrides", "");
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const out = path.resolve(root, flag("--out", `sim-output/fights/${stamp}`));
@@ -433,10 +467,16 @@ function runFights() {
           tiers,
           runs,
           flags.has("--behind") && i === 0,
+          stratify,
         ),
       );
   const snaps = flags.has("--schools")
-    ? withSchools(data, base, list("--schools", ""))
+    ? withSchools(
+        data,
+        base,
+        list("--schools", ""),
+        list("--school-talents", ""),
+      )
     : withBars(base, list("--bars", "cooldown"));
   fs.writeFileSync(
     path.join(out, "snapshots.json"),
@@ -544,16 +584,78 @@ function playFights({
   done();
 }
 
-/** `--model file.json` (a fitted model, partial is fine) over the defaults. */
-function modelFlag() {
-  const file = flag("--model", "");
-  const m = file ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+/** `--model file.json[,other.json]` (a fitted model, partial is fine). */
+function modelFiles() {
+  return list("--model", "");
+}
+
+function readModel(file) {
+  const m = JSON.parse(fs.readFileSync(file, "utf8"));
   return { ...power.DEFAULT_POWER_MODEL, ...(m.model ?? m) };
 }
 
+/** `--model`'s first file over the defaults, for the tasks that fit one model. */
+function modelFlag() {
+  const [file] = modelFiles();
+  return file ? readModel(file) : { ...power.DEFAULT_POWER_MODEL };
+}
+
+/**
+ * The same fights scored by several models, paired model by model: the
+ * intervals come from resampling one fight at a time and scoring both
+ * models on it, so overlapping single-model intervals are not read as a
+ * difference.
+ */
+function modelComparisonMarkdown(scored) {
+  const pct = (x) => `${Math.round(100 * x)}%`;
+  const ci = (i) => (i ? `${i.lo.toFixed(3)}–${i.hi.toFixed(3)}` : "–");
+  const summaries = scored.map((m) => ({
+    ...m,
+    summary: fights.summarizeFights(m.rows, { resamples: BOOTSTRAP() }),
+  }));
+  const base = summaries[0];
+  const row = (entry, change) =>
+    `| ${entry.label} | ${entry.summary.fights} | ${entry.summary.logLoss.toFixed(3)} | ${ci(entry.summary.logLossInterval)} | ${pct(entry.summary.overall.predicted)} | ${pct(entry.summary.overall.real)} | ${change ? `${change.point >= 0 ? "+" : ""}${change.point.toFixed(3)}` : "–"} | ${change ? ci(change.interval) : "–"} |`;
+  return [
+    `Paired on the same ${base.summary.fights} fights, model by model. Change is log loss against ${base.label} (positive = worse).`,
+    "",
+    "| Model | Fights | Log loss | 95% CI | Predicted | Real | Change vs base | 95% CI |",
+    "|---|---|---|---|---|---|---|---|",
+    ...summaries.map((entry, i) =>
+      row(
+        entry,
+        i === 0
+          ? null
+          : {
+              point: entry.summary.logLoss - base.summary.logLoss,
+              interval: fights.pairedDifferenceInterval(
+                scored[i].rows,
+                scored[0].rows,
+                { resamples: BOOTSTRAP() },
+              ),
+            },
+      ),
+    ),
+  ].join("\n");
+}
+
 function report(dirs) {
-  const rows = outcomes(dirs, modelFlag());
-  const md = fights.fightSummaryMarkdown(fights.summarizeFights(rows));
+  const files = modelFiles();
+  const models = (files.length ? files : [null]).map((file) => ({
+    file,
+    label: file ? path.basename(file) : "shipped model",
+    model: file ? readModel(file) : { ...power.DEFAULT_POWER_MODEL },
+  }));
+  const scored = models.map((m) => ({ ...m, rows: outcomes(dirs, m.model) }));
+  const summary = fights.summarizeFights(scored[0].rows, {
+    resamples: BOOTSTRAP(),
+  });
+  const md = [
+    fights.fightSummaryMarkdown(summary),
+    ...(scored.length > 1 ? ["", modelComparisonMarkdown(scored), ""] : []),
+    contentStamp(root, scored[0].file ?? "").text,
+    "",
+  ].join("\n");
   if (dirs.length === 1) fs.writeFileSync(path.join(dirs[0], "summary.md"), md);
   console.log(md);
 }
@@ -589,6 +691,20 @@ function runFit(dirs) {
     const out = flag("--out", "");
     if (out) fs.writeFileSync(out, text);
     console.log(text);
+    const tables = [
+      ["Before the shift", split.before],
+      ["From the shift on", split.after],
+    ]
+      .filter(([, side]) => side)
+      .map(
+        ([label, side]) =>
+          `### ${label}\n\n${fights.fitDeltaMarkdown(start, side.model, side.atBound)}`,
+      );
+    if (tables.length) {
+      const md = `${tables.join("\n\n")}\n`;
+      if (out) fs.writeFileSync(`${out}.md`, md);
+      console.log(md);
+    }
     return;
   }
   const minNight = Number(flag("--min-night", "13"));
@@ -607,6 +723,33 @@ function runFit(dirs) {
   const out = flag("--out", "");
   if (out) fs.writeFileSync(out, text);
   console.log(text);
+  // What changed, transcribed from the fit instead of by hand, plus the
+  // paired interval of the improvement on the fights it was fitted on.
+  const score = (model) =>
+    train.map((s) => ({
+      night: s.night.night,
+      strategy: "",
+      tier: "",
+      won: s.won,
+      predicted: fights.sampleWinChance(s, model),
+    }));
+  const paired = fights.pairedDifferenceInterval(
+    score(best.model),
+    score(start),
+    {
+      resamples: BOOTSTRAP(),
+    },
+  );
+  const md = [
+    `Fitted on ${train.length} fights (nights >= ${minNight}); held out ${held.length}.`,
+    "",
+    fights.fitDeltaMarkdown(start, best.model, best.atBound),
+    "",
+    `Train log loss ${result.startLogLoss.toFixed(3)} → ${result.logLoss.toFixed(3)}, change ${(result.logLoss - result.startLogLoss).toFixed(3)}${paired ? ` (95% CI ${paired.lo.toFixed(3)}–${paired.hi.toFixed(3)})` : ""}. Positive change = worse; the interval is paired over the same fights.`,
+    "",
+  ].join("\n");
+  if (out) fs.writeFileSync(`${out}.md`, md);
+  console.log(md);
 }
 
 /**
@@ -633,12 +776,13 @@ function sweepSettings() {
 /** One knob's sweep rows as a Markdown table. */
 function sweepTable(knob, rows) {
   const pct = (x) => `${Math.round(100 * x)}%`;
+  const ci = (i) => (i ? `${i.lo.toFixed(3)}–${i.hi.toFixed(3)}` : "–");
   return [
-    `| ${knob} | Log loss | Change | Predicted | Real | Fights |`,
-    "|---|---|---|---|---|---|",
+    `| ${knob} | Log loss | 95% CI | Change | Predicted | Real | Fights |`,
+    "|---|---|---|---|---|---|---|",
     ...rows.map(
       (r) =>
-        `| ${r.value} | ${r.logLoss.toFixed(3)} | ${r.deltaLogLoss >= 0 ? "+" : ""}${r.deltaLogLoss.toFixed(3)} | ${pct(r.predicted)} | ${pct(r.real)} | ${r.fights} |`,
+        `| ${r.value} | ${r.logLoss.toFixed(3)} | ${ci(r.logLossInterval)} | ${r.deltaLogLoss >= 0 ? "+" : ""}${r.deltaLogLoss.toFixed(3)} | ${pct(r.predicted)} | ${pct(r.real)} | ${r.fights} |`,
     ),
   ];
 }
@@ -679,8 +823,12 @@ function sweepKnob(dirs) {
     values,
     trainFights: train.length,
     heldOutFights: held.length,
-    train: fights.sweepKnob(train, model, knob, values),
-    heldOut: fights.sweepKnob(held, model, knob, values),
+    train: fights.sweepKnob(train, model, knob, values, {
+      resamples: BOOTSTRAP(),
+    }),
+    heldOut: fights.sweepKnob(held, model, knob, values, {
+      resamples: BOOTSTRAP(),
+    }),
   };
   console.log(sweepMarkdown(result));
   const out = flag("--out", "");
