@@ -27,7 +27,10 @@ On a GitHub runner (an agent container can run out of resources on big sweeps):
 **Actions → Simulation sweeps → Run workflow** with `mode: economy`, or
 dispatch `sim.yml` with `workflow_dispatch`. It takes `runs`, `seed`,
 `strategy`, `jobs` and optional `reseeds` (e.g. `2-20`, which refits the band
-tolerances for the selected strategies), and uploads `sim-output/` as the
+tolerances for the selected strategies), plus optional `model` (a fitted model
+file to score the run with instead of the shipped defaults) and `sets`
+(comma-separated `--set` expressions such as `waves.20.rewardGold=200`, to test
+one data lever without editing `public/data`), and uploads `sim-output/` as the
 `economy-sim` artifact. `mode: fight-model` replays the saves in the real game
 and then either sweeps one power-model knob (`task: sweep`), refits the whole
 model on those fights (`task: refit`), fits one model per regime
