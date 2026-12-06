@@ -126,7 +126,7 @@ export function abilityLine(ability: TalentAbility): string {
     case "meleeDamageVsControl":
       return `+${round1(ability.pct)}% melee damage to rooted, stunned or slowed enemies`;
     case "meleeCooldownRefund":
-      return `While every spell is cooling, a melee hit shortens each cooldown by ${seconds(ability.ms)}`;
+      return `A melee hit shortens every cooling spell's cooldown by ${seconds(ability.ms)}`;
     case "meleeDamageVsBurning":
       return `+${round1(ability.pct)}% melee damage to enemies burning with a fire DoT`;
     case "spellDamageInMeleeRange":
