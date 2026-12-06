@@ -68,12 +68,12 @@ on:
         description: Fight mode - power quantiles replayed per night (each one is a fight)
         default: "p05,p20,p35,p50,p65,p80,p95"
       fight_stratify:
-        description: Fight mode - rank a night's saves by the model's power ratio (power) or by item levels (gear, not the model's own axis)
+        description: Fight mode - power ranks by the model's power ratio (the committed baselines' axis); gear ranks by summed item levels (opt-in, not the model's own axis)
         type: choice
         options:
-          - gear
           - power
-        default: gear
+          - gear
+        default: power
       fight_seed:
         description: Fight mode - fight RNG seed (fixed-step fights repeat for a seed)
         default: "1"

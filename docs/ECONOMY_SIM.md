@@ -60,11 +60,12 @@ when `main` rejects the push.
 is the task that replaces the coefficients. The sample is seeded (`--seed 1`,
 fixed 1/60 s fight steps), so the same inputs replay the same fights.
 
-The sample a dispatch plays is chosen by `fight_stratify` (default `gear`):
-`gear` ranks each night's saves by the summed item levels the run carries,
-`power` by the model's own power ratio. The historical sample used `power` —
-the axis the win model is read on — so a fresh `gear` run is not the same
-fights at the same tiers; set `power` to reproduce an older sample.
+The sample a dispatch plays is chosen by `fight_stratify` (default `power`):
+`power` ranks each night's saves by the model's own power ratio, the axis the
+win model is read on and the one the committed baselines were played on, so a
+default dispatch replays their fights at the same tiers. `gear` is opt-in: it
+ranks by the summed item levels the run carries, a model-independent axis, so a
+`gear` run is not the same fights at the same tiers.
 `fight_seed` is the fight RNG seed, and `fight_corpus` names an earlier
 dispatch's run id: its artifact (kept 90 days) carries the saves, and the
 replay scores that run's fights again instead of playing the sim, which is how
