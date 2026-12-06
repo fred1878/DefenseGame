@@ -1,11 +1,19 @@
 import { basePlayerTuning, type PlayerTuning } from "../config/player";
 import { SPELL_POOL_SCHOOL_LABEL } from "../content/spellPoolSchools";
-import { MINUS, spellLabel, splitStatLabel } from "./gearText";
+import {
+  activeAbilityLabel,
+  mechanicCardLabel,
+  MINUS,
+  spellLabel,
+  splitStatLabel,
+} from "./gearText";
 import {
   armourReduction,
   effectivePlayerTuning,
-  gearStatsFor,
+  equippedItems,
+  sumItemStats,
   type GearStats,
+  type ResolvedItem,
 } from "./itemStats";
 import type { AffixDamageSplit, GearCatalog, SaveGear } from "./gearTypes";
 
@@ -20,6 +28,11 @@ export type CompareRow = {
   better: boolean;
   /** Kept when the card is too short for every row (the gold rows). */
   keep?: boolean;
+  /**
+   * A gained or lost unique effect rather than a stat: it reads as one line
+   * (`Unique · Arc aura   GAINED`), since there is no from number to show.
+   */
+  effect?: boolean;
 };
 
 type Ctx = { catalog: GearCatalog; s: GearStats; t: PlayerTuning };
@@ -97,6 +110,43 @@ const MEASURES: Measure[] = [
 ];
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * The unique effects the equipped gear grants, keyed by what it does rather
+ * than by which item grants it: swapping one aura unique for another that does
+ * the same thing shows no change, which is the truth.
+ */
+function uniqueEffects(items: readonly ResolvedItem[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const item of items) {
+    const unique = item.unique;
+    if (!unique) continue;
+    for (const m of unique.mechanics ?? []) {
+      const label = mechanicCardLabel(m);
+      out.set(`mechanic:${label}`, `Unique · ${label}`);
+    }
+    if (unique.active) {
+      out.set(
+        `active:${unique.active.id}`,
+        `Active · ${activeAbilityLabel(unique.active)}`,
+      );
+    }
+  }
+  return out;
+}
+
+/** A gained or lost unique effect, as a sentence row rather than a stat. */
+function effectRow(label: string, gained: boolean): CompareRow {
+  return {
+    label,
+    from: "",
+    to: "",
+    delta: gained ? "GAINED" : "LOST",
+    better: gained,
+    keep: true,
+    effect: true,
+  };
+}
 
 /**
  * Rounded number with trailing zeros dropped (6.37, 6, 0.25). A bare value (no
@@ -190,11 +240,25 @@ export function compareGear(
   after: SaveGear,
   base: PlayerTuning = basePlayerTuning(),
 ): CompareRow[] {
-  const sb = gearStatsFor(catalog, before);
-  const sa = gearStatsFor(catalog, after);
+  // Resolve each side once: the stats and the unique effects read the same
+  // equipped items, so neither needs its own walk.
+  const beforeItems = equippedItems(catalog, before);
+  const afterItems = equippedItems(catalog, after);
+  const sb = sumItemStats(catalog, beforeItems);
+  const sa = sumItemStats(catalog, afterItems);
   const cb: Ctx = { catalog, s: sb, t: effectivePlayerTuning(base, sb) };
   const ca: Ctx = { catalog, s: sa, t: effectivePlayerTuning(base, sa) };
   const out: CompareRow[] = [];
+  // Unique identity first: a piece can change nothing numeric and still hand
+  // over an aura or an active, which a stat table would call "No stat change".
+  const beforeEffects = uniqueEffects(beforeItems);
+  const afterEffects = uniqueEffects(afterItems);
+  for (const [key, label] of afterEffects) {
+    if (!beforeEffects.has(key)) out.push(effectRow(label, true));
+  }
+  for (const [key, label] of beforeEffects) {
+    if (!afterEffects.has(key)) out.push(effectRow(label, false));
+  }
   for (const m of MEASURES) {
     const r = row(
       m.label,
