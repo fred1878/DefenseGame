@@ -13,6 +13,9 @@ import {
   playerWeaponHit,
   type DamageHit,
 } from "../combat/rules/DamageSystem";
+import { playerTuning } from "../config/player";
+import { seedGameplay } from "../core/rng";
+import { talentCritDamageBonusPct } from "../combat/rules/talentHooks";
 import type { SaveGear } from "../gear/gearTypes";
 import { gearPhysicalDamagePct, gearSpellPowerPct } from "../gear/gearRuntime";
 import {
@@ -23,6 +26,7 @@ import {
 } from "../talents/talentLogic";
 import { getTalentCatalog } from "../talents/talentCatalog";
 import {
+  meleeHastePct,
   setTalentAbilities,
   talentCombatAbilities,
 } from "../talents/talentCombat";
@@ -90,6 +94,27 @@ describe("Blade pacts in a live night (real Phaser)", () => {
   };
 
   const burning = (id: string) => defense.run.enemySpellStatus.isBurning(id);
+
+  /**
+   * Pin the gameplay roll between the bare weapon crit chance and the 4%
+   * Gambler's Edge buys, so a hit crits only once the pact is armed and every
+   * jittered damage roll lands on the same number: two hits compare exactly.
+   */
+  const pinRolls = () => {
+    seedGameplay(null);
+    vi.spyOn(Math, "random").mockReturnValue(
+      (playerTuning().critChancePct + 2) / 100,
+    );
+  };
+
+  /** The hero's walk speed in world units a frame, from a real stick push. */
+  const walkSpeed = () => {
+    e2e.setStick(1, 0);
+    h().step(3);
+    const dx = defense.run.player.sprite.body?.velocity.x ?? 0;
+    e2e.setStick(0, 0);
+    return Math.abs(dx);
+  };
 
   /** Every hit an enemy takes, in order (wrapping whatever hook it had). */
   const captureHits = (enemy: {
@@ -295,6 +320,117 @@ describe("Blade pacts in a live night (real Phaser)", () => {
     expect(caster.getCooldownRemaining("heal")).toBeGreaterThan(armed - 500);
     // Let that cast finish, so the next test starts with the hero idle.
     h().step(80);
+  });
+
+  it("Second Cut's haste window and control damage pay on live swings", () => {
+    quietField();
+    install({
+      meleeHaste: { attackSpeedPct: 3, moveSpeedPct: 6, ms: 1000 },
+      meleeDamageVsControlPct: 10,
+    });
+    pinRolls();
+    const enemy = spawnTank(40, 0);
+    h().step(2);
+
+    // Before any hit: no window, and the walk speed it multiplies.
+    const calmRecovery = playerTuning().meleeRecoveryMs;
+    expect(meleeHastePct()).toEqual({ attackSpeedPct: 0, moveSpeedPct: 0 });
+    const calmWalk = walkSpeed();
+    expect(calmWalk).toBeGreaterThan(0);
+    h().step(2);
+
+    // A real swing opens the 1 s window as it lands.
+    const hits = captureHits(enemy);
+    pin(enemy, 40, 0);
+    e2e.tapMelee();
+    h().step(45);
+    expect(hits.some((h) => h.crit)).toBe(false);
+    expect(meleeHastePct()).toEqual({ attackSpeedPct: 3, moveSpeedPct: 6 });
+    // Attack speed is not cosmetic: the real swing phases shorten while the
+    // window is open. Three points on top of the gear's own attack speed drop
+    // each phase by 3/(100 + total) of its length, not a flat 3%.
+    const hastedRecovery = playerTuning().meleeRecoveryMs;
+    expect(hastedRecovery).toBeLessThan(calmRecovery);
+    expect(1 - hastedRecovery / calmRecovery).toBeGreaterThan(0.015);
+    expect(1 - hastedRecovery / calmRecovery).toBeLessThan(0.0305);
+    // Move speed is the multiplier the frame tick puts on the walk.
+    const hastedWalk = walkSpeed();
+    expect(hastedWalk / calmWalk).toBeCloseTo(1.06, 3);
+
+    // The window shuts on its own after its second.
+    h().step(40);
+    expect(meleeHastePct()).toEqual({ attackSpeedPct: 0, moveSpeedPct: 0 });
+
+    // A rooted enemy takes the control damage on the same swing.
+    const free = Math.min(...hits.map((h) => h.amount));
+    hits.length = 0;
+    defense.run.enemySpellStatus.applyRoot(enemy.id, 8000);
+    pin(enemy, 40, 0);
+    h().step(1);
+    e2e.tapMelee();
+    h().step(45);
+    const controlled = Math.min(...hits.map((h) => h.amount));
+    expect(controlled / free).toBeCloseTo(1.1, 2);
+    seedGameplay(23);
+  });
+
+  it("Gambler's Edge's crit chance and kill stacks show on live hits", () => {
+    quietField();
+    install({});
+    pinRolls();
+    const tank = spawnTank(40, 0);
+    h().step(2);
+    const hits = captureHits(tank);
+
+    // The pinned roll sits under the bare weapon crit chance.
+    pin(tank, 40, 0);
+    e2e.tapMelee();
+    h().step(45);
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits.every((h) => !h.crit)).toBe(true);
+    const plain = Math.min(...hits.map((h) => h.amount));
+
+    // Gambler's Edge buys 4% more, and the same swing now crits.
+    const critMul = 1 + playerTuning().critDamagePct / 100;
+    install({
+      meleeCritChancePct: 4,
+      critDamageOnMeleeKill: { pctPerStack: 15, maxStacks: 2, ms: 6000 },
+    });
+    const critRatio = () => {
+      hits.length = 0;
+      pin(tank, 40, 0);
+      h().step(1);
+      e2e.tapMelee();
+      h().step(45);
+      expect(hits.every((h) => h.crit)).toBe(true);
+      return Math.min(...hits.map((h) => h.amount)) / plain;
+    };
+    expect(critRatio()).toBeCloseTo(critMul, 2);
+
+    // Each melee kill banks a stack the crit it lands then pays.
+    const meleeKill = () => {
+      pin(tank, 300, 0);
+      const victim = spawnTank(40, 0, 30);
+      h().step(1);
+      e2e.tapMelee();
+      h().step(45);
+      expect(victim.damageable.alive).toBe(false);
+    };
+    meleeKill();
+    expect(talentCritDamageBonusPct()).toBe(15);
+    expect(critRatio()).toBeCloseTo(critMul + 0.15, 2);
+    meleeKill();
+    expect(talentCritDamageBonusPct()).toBe(30);
+    expect(critRatio()).toBeCloseTo(critMul + 0.3, 2);
+    // A third kill is past the two-stack cap.
+    meleeKill();
+    expect(talentCritDamageBonusPct()).toBe(30);
+
+    // Six seconds after the last kill the stacks lapse and the crit shrinks.
+    h().step(400);
+    expect(talentCritDamageBonusPct()).toBe(0);
+    expect(critRatio()).toBeCloseTo(critMul, 2);
+    seedGameplay(23);
   });
 
   it("Fury of Flames pays both riders on live enemies", () => {
