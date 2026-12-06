@@ -114,7 +114,7 @@ describe("createCard", () => {
 
   it("names the item in the material's ink, not its rarity colour", () => {
     const { card, label, style, ink } = makeCard();
-    card.show(view({ nameColor: "#60a5fa" }));
+    card.show(view({ nameColor: "#93c5fd" }));
     expect(label("Sword")).toBeDefined();
     // The rarity moved to the meta line, where it is a word.
     expect(ink("Sword")).toBe(SKIN.nameInk);
@@ -125,14 +125,14 @@ describe("createCard", () => {
     const oak = makeCard({ skin: SHOP_SKINS.trader });
     oak.card.show(
       view({
-        tile: { icon: "sword", color: "#60a5fa", badge: "2" },
+        tile: { icon: "sword", color: "#93c5fd", badge: "2" },
         metaRarity: "MAGIC",
       }),
     );
-    expect(oak.ink("MAGIC")).toBe("#1e40af");
+    expect(oak.ink("MAGIC")).toBe("#3b82f6");
     const magicMark = oak
       .images()
-      .find((img) => img.last("setTint")?.[0] === 0x1e40af);
+      .find((img) => img.last("setTint")?.[0] === 0x3b82f6);
     expect(magicMark).toBeDefined();
     oak.card.show(
       view({
@@ -145,14 +145,14 @@ describe("createCard", () => {
     const steel = makeCard();
     steel.card.show(
       view({
-        tile: { icon: "sword", color: "#60a5fa", badge: "2" },
+        tile: { icon: "sword", color: "#93c5fd", badge: "2" },
         metaRarity: "MAGIC",
       }),
     );
-    expect(steel.ink("MAGIC")).toBe("#60a5fa");
+    expect(steel.ink("MAGIC")).toBe("#93c5fd");
     const steelMark = steel
       .images()
-      .find((img) => img.last("setTint")?.[0] === 0x60a5fa);
+      .find((img) => img.last("setTint")?.[0] === 0x93c5fd);
     expect(steelMark).toBeDefined();
   });
 

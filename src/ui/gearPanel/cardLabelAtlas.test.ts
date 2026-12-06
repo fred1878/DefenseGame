@@ -18,7 +18,7 @@ function makeKit() {
   return { scene, kit };
 }
 
-const NAME = { size: 15, bold: true, color: "#60a5fa" } as const;
+const NAME = { size: 15, bold: true, color: "#93c5fd" } as const;
 
 /** Glyph advances of a 30 px atlas for "Sword…". */
 const SWORD_FONT = {
@@ -216,7 +216,7 @@ describe("createCardLabel", () => {
     const bmp = scene.made("bitmapText")[0]!;
     expect(bmp.args).toEqual([10, 20, "dg-card-u-b", "Sword", 15]);
     expect(bmp.last("setOrigin")).toEqual([0, 0]);
-    expect(bmp.last("setTint")).toEqual([0x60a5fa]);
+    expect(bmp.last("setTint")).toEqual([0x93c5fd]);
     expect(scene.made("text")).toHaveLength(0);
     // 70 atlas px at 30 px, drawn at 15 px.
     expect(label.width()).toBeCloseTo(35, 5);

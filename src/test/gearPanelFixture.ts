@@ -45,7 +45,7 @@ function panelItemsRaw(): Record<string, unknown> {
       },
       magic: {
         label: "Magic",
-        color: "#60a5fa",
+        color: "#93c5fd",
         minAffixes: 1,
         maxAffixes: 2,
         priceMul: 2,
