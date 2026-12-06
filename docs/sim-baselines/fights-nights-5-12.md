@@ -119,3 +119,5 @@ Fights: 240. Predicted 82%, real 94%. Log loss 0.337, Brier 0.084.
 | 12 | walls-first | 3 | 89% | 100% | -11 pts |
 
 Residuals (predicted minus real): -13 pts overall, mean absolute +13 pts per night and +15 pts per strategy.
+
+Content: waves@f2255236 enemies@feccea4d player@8c6c0688 spells@98f9f382 items@0279c286 model@shipped
